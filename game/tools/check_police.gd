@@ -174,10 +174,10 @@ class FakeTraffic extends Node3D:
 		if d.route.is_empty():
 			return INF
 		return graph.remaining(d.route, d.edge, d.s)
-	func add_police(e: int, lane: int, s: float, _shape := 0):
-		if adds_before_failure == 0:
+	func add_police(e: int, lane: int, s: float, _shape := 0, reserved_scene := false):
+		if not reserved_scene and adds_before_failure == 0:
 			return null
-		if adds_before_failure > 0:
+		if not reserved_scene and adds_before_failure > 0:
 			adds_before_failure -= 1
 		var d := FakeDriver.new()
 		d.edge = e
@@ -420,6 +420,7 @@ func _run() -> void:
 	_check_report()
 	await _machine()
 	await _chase_regressions()
+	_chase_target_reversal()
 	await _second_reply()
 	await _primary_reply()
 	_caution_date()
@@ -1136,6 +1137,55 @@ func _drag_pull_over() -> void:
 				"an ordinary stop works again once the drag releases control")
 
 
+## The late searchlight pursuit may reach the line without taking control before staging.
+func _stadium_raid_pull_over() -> void:
+	_fresh(true)
+	var sent: int = p.raid(car.global_position, 3, 2, 0.0, false)
+	for u: Unit in p._engaged:
+		u.dist = 7.0
+		u.sees = true
+	p._chase_frame(Police.PULL_HOLD + DT)
+	_case("NM04 staging during the stadium pursuit", sent > 0 and p.chasing() and p.can_stage_drag() and p._still == 0.0,
+			"the late raid dispatches but a nearby chaser cannot prevent staging")
+	p.stand_down()
+	var u: Unit = _patrol(493.0)
+	p._start_chase(1, u, "check")
+	u.dist = 7.0
+	u.sees = true
+	p._chase_frame(Police.PULL_HOLD + DT)
+	_case("NM04 ordinary stop after the stadium pursuit", p.phase == Police.Phase.PULLOVER and not p.can_stage_drag(),
+			"the exception ends with the meet pursuit and an ordinary stop still gates staging")
+
+
+## Fill the real police car and unit pools, then release and reuse the dedicated scene slot.
+func _stadium_scene_pool() -> void:
+	_fresh(true)
+	p.set_process(false)
+	var road := preload("res://scripts/traffic.gd").new()
+	_world.add_child(road)
+	road.set_process(false)
+	await road.setup(p.graph, map, null, {})
+	road.police_released.connect(p._on_released)
+	p.traffic = road
+	var at := Vector3(500.0, 0.0, 20.0)
+	for i in Police.POOL:
+		p.scene_car(0, 0, 500.0 + i * 5.0, at + Vector3(i * 5.0, 0.0, 0.0), 0.0, 0)
+	_case("NM04 shared scene pool full", p._free.is_empty() and road.add_police(0, 0, 500.0) == null,
+			"all shared units and cars are in use")
+	for i in 2:
+		var d = p.scene_car(0, 0, 500.0, at, 0.0, 0, true)
+		_case("NM04 reserved patrol %d" % i, d != null and d.active and d.parked and d.lights and d.reg == -1
+				and d.pos == at and p._unit_of.get(d) == p._scene_reserve,
+				"the standby car parks lit off the road with its dedicated unit")
+		p.phase = Police.Phase.CHASE
+		_case("NM04 standby never pursues %d" % i, not p.scene_to_chaser(d) and p._engaged.is_empty(),
+				"even an active chase cannot recruit the standby car")
+		p.scene_leave(d)
+		_case("NM04 reserved patrol released %d" % i, d != null and not d.active and d.slot == -1
+				and p._scene_reserve.driver == null and p._free.is_empty() and road.drivers().size() == Police.POOL,
+				"releasing returns both reservations and leaves shared capacity intact")
+
+
 func _lizak_after_relocation() -> void:
 	for mode: String in ["map jump", "Fotka", "drive past"]:
 		_fresh(true)
@@ -1421,6 +1471,8 @@ func _chase_regressions() -> void:
 	await _occluded_pull_over()
 	_interrupted_pull_over()
 	_drag_pull_over()
+	_stadium_raid_pull_over()
+	await _stadium_scene_pool()
 	_occluded_lizak()
 	_lizak_after_relocation()
 	_raid_during_lizak()
@@ -1431,6 +1483,54 @@ func _chase_regressions() -> void:
 	_search_distance_log()
 	_autopilot_objective()
 	_world.free()
+
+
+## Sample the real chase route with a quicker U-turn and an open route round the block.
+func _chase_target_reversal() -> void:
+	const Graph := preload("res://scripts/lane_graph.gd")
+	const Roads := preload("res://scripts/traffic.gd")
+	const Planner := preload("res://scripts/race_planner.gd")
+	const Chase := preload("res://scripts/police/chase_route.gd")
+	const Session := preload("res://scripts/race_session.gd")
+	var points := PackedVector2Array([Vector2(-35, 0), Vector2.ZERO, Vector2(55, 0), Vector2(55, 90), Vector2(-35, 90)])
+	var data := {"nodes": [], "scc": [1, 1, 1, 1, 1], "ctrl": [], "poles": [], "portals": [], "edges": []}
+	for p in points:
+		data["nodes"].append_array([p.x, p.y])
+	for route: Vector2i in [Vector2i(0, 1), Vector2i(1, 0), Vector2i(1, 2), Vector2i(2, 3), Vector2i(3, 4), Vector2i(4, 0)]:
+		var a := points[route.x]
+		var b := points[route.y]
+		data["edges"].append({"a": route.x, "b": route.y, "p": [a.x, a.y, b.x, b.y],
+			"k": "residential", "n": 1, "lw": 3.5, "o": 1.75, "v": 13.9, "s0": 1.0, "s1": a.distance_to(b) - 1.0})
+	var map := Node3D.new()
+	var g := Graph.new(data, map)
+	var roads := Roads.new()
+	roads.graph = g
+	var planner := Planner.new(g)
+	var chaser := Chase.new()
+	chaser.setup(g, roads, planner)
+	var r := Session.Racer.new()
+	r.d = Roads.Driver.new()
+	r.d.plan = planner.plan(0, {}, 15.0, {}, 0.0, PackedInt32Array(), Vector2.INF, 0.0, null, false, true)
+	chaser.session.racers.append(r)
+	roads.player_on_road = true
+	roads.player_vel = Vector3.LEFT * 8.0
+	chaser.frame()
+	_case("idle chase samples no heading", chaser._target_forward == Vector2.ZERO, "idle chase sampled the player")
+	chaser.goal = 0
+	roads.player_vel = Vector3.RIGHT * 8.0
+	chaser.frame()
+	roads.player_vel = Vector3.LEFT * 8.0
+	g.clock += 0.21
+	chaser.frame()
+	var plan: Planner.Plan = r.d.plan
+	plan.step(0, 5000)
+	_case("one chase sample keeps the forward route", plan.choose(0, 12.0, 8.0) == 2, "one sample allowed an early U-turn")
+	g.clock += 0.21
+	chaser.frame()
+	plan.step(0, 5000)
+	_case("two chase samples allow the U-turn", plan.choose(0, 12.0, 8.0) == 1, "two agreed samples did not open the reversal")
+	roads.free()
+	map.free()
 
 
 ## A failed test ghost stays stopped for this chase, then the next objective can use a new one.

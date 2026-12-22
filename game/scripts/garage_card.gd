@@ -149,7 +149,7 @@ func _build() -> void:
 	names.add_theme_constant_override("separation", 0)
 	names.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	head.add_child(names)
-	_title = hud._label(UiKit.T_LABEL, UiKit.GOLD)  # the kicker: the place and the class, gold capitals
+	_title = hud._label(UiKit.T_FINE, UiKit.GOLD)  # the kicker: the place and the class, gold capitals
 	_title.add_theme_font_override("font", UiKit.caps_font(700, 1.3, pt))
 	_title.uppercase = true
 	_title.text = Lang.pick(str(garage.NAME[0]), str(garage.NAME[1]))
@@ -160,7 +160,7 @@ func _build() -> void:
 	_car_name.clip_text = true
 	_car_name.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
 	names.add_child(_car_name)
-	_title_en = hud._label(hud.T_LABEL, hud.SUB)
+	_title_en = hud._label(UiKit.T_FINE, hud.SUB)
 	_title_en.text = "%s, %s" % [garage.STREET, garage.DISTRICT]
 	names.add_child(_title_en)
 	_title_en.visible = false  # G1: the stage's back wall says where; the panel keeps its height
@@ -229,7 +229,7 @@ func _build() -> void:
 	_line.max_lines_visible = 2  # the panel is narrow; Mirek keeps it to two lines
 	_line.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
 	say_col.add_child(_line)
-	_line_en = hud._label(hud.T_LABEL, hud.SUB)
+	_line_en = hud._label(UiKit.T_FINE, hud.SUB)
 	hud._wrap(_line_en, width - 16.0)
 	say_col.add_child(_line_en)
 	# The pages: one grid of tiles a tab.
@@ -395,7 +395,7 @@ func _swatch(p: Dictionary) -> Button:
 		var sb := UiKit.box(paint, UiKit.FAINT if dark else paint, pt, 5.0, 1.0 if dark else 0.0, 0.0)
 		chip.draw_style_box(sb, Rect2(Vector2.ZERO, chip.size)))
 	box.add_child(chip)
-	var name_l: Label = hud._label(UiKit.T_LABEL, hud.INK)
+	var name_l: Label = hud._label(UiKit.T_FINE, hud.INK)
 	name_l.name = "name"
 	name_l.text = Lang.pick(str(p["name"][0]), str(p["name"][1])).get_slice(" ", 0)
 	name_l.add_theme_font_override("font", UiKit.font_for(600))
@@ -404,10 +404,10 @@ func _swatch(p: Dictionary) -> Button:
 	box.add_child(name_l)
 	# The price, or a drawn padlock and what opens the paint (mock 9: "🔒 5 sekretów"): the lock
 	# sits on the first line's start, a wide space keeps its room, the second line runs under it.
-	var price: Label = hud._label(UiKit.T_LABEL, UiKit.FAINT)
+	var price: Label = hud._label(UiKit.T_FINE, UiKit.FAINT)
 	price.name = "price"
 	price.add_theme_font_override("font", UiKit.font_for(600))
-	price.custom_minimum_size = Vector2(1.0, UiKit.T_LABEL * 1.25) * pt
+	price.custom_minimum_size = Vector2(1.0, UiKit.T_FINE * 1.25) * pt
 	price.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	price.max_lines_visible = 2
 	price.clip_text = true  # the tile's rest holds two lines; a short phone's tile one
@@ -464,12 +464,12 @@ func _item(id: String, width: float) -> Button:
 	name_l.text = short_name(id)
 	name_l.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	box.add_child(name_l)
-	var pips: Label = hud._label(hud.T_LABEL, UiKit.NEON_CYAN)
+	var pips: Label = hud._label(UiKit.T_FINE, UiKit.NEON_CYAN)
 	pips.name = "pips"
 	pips.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	pips.visible = Upgrades.kind(id) == "part"
 	box.add_child(pips)
-	var state: Label = hud._label(hud.T_LABEL, hud.SUB)
+	var state: Label = hud._label(UiKit.T_FINE, hud.SUB)
 	state.name = "price"
 	state.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	box.add_child(state)
@@ -949,7 +949,7 @@ class StatBars extends Control:
 			l.uppercase = true
 			l.mouse_filter = Control.MOUSE_FILTER_IGNORE
 			l.add_theme_font_override("font", UiKit.caps_font(700, 0.8, pt))
-			l.add_theme_font_size_override("font_size", UiKit.px(UiKit.T_LABEL, pt))
+			l.add_theme_font_size_override("font_size", UiKit.px(UiKit.T_FINE, pt))
 			l.add_theme_color_override("font_color", UiKit.SUB)
 			add_child(l)
 		resized.connect(_lay)

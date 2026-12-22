@@ -1,0 +1,4 @@
+- Escape reaches the game on screen. In Photo, Escape and the controller's Back buttons return to the city.
+- Switching away releases held touch controls, padel and Decks inputs, and map gestures.
+- In keyboard mode, clicking a HUD button keeps the touch pads hidden. Pressing the driving area brings them back. How to Play shows the controls for the input in use.
+- Floor 38 (MAC-3, one click counts once, Start and A per screen): already fixed on main by the Circle Back input rewrite, so this PR leaves floor 38 alone.

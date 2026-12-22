@@ -15,6 +15,11 @@ extends SceneTree
 ##           camera (its depth over the layer's bias at the 30° pitch, check_drape's rule), in m2 of
 ##           each layer, map-wide; SUNK is the same with any physical depth over 2 cm;
 ##   CLEAR   a deck over the track leaves less than 5.6 m (catenary; trains 4.4 m): the deficit;
+##   OVER    a street's or a path's deck (not the railway's own) at the track's height or under it
+##           by less than a train's height: the train runs on the bridge or through it, not under
+##           it (beta tester, build 20, "pociąg przejechał po moście na Woli zamiast pod nim": the
+##           outer tracks rode at the Towarowa slab's level at Plac Zawiszy before #1464). CLEAR
+##           counts only gaps over 0.5 m, so this case had no guard. Any one fails;
 ##   HELD    a track in the cutting (rail_cut.gd) drawn more than HELD m over its floor: a street's
 ##           apron or landing holds the ground up there, so the street covers the track (build 20,
 ##           Plac Zawiszy: its beds tore through the paving); make it a covered way (Trains.COVERED);
@@ -51,6 +56,8 @@ const INDEX_SCENE := "res://map/index.res"
 const STEP := 1.0
 const MAX_GRADE := 0.035
 const CLEARANCE := 5.6
+## OVER: a road or path deck within this far under the rails' height cuts through the train's body.
+const TRAIN_HEIGHT := 4.4
 ## HELD: a track more than this over its cutting's floor.
 const HELD := 1.0
 const BASELINE := "../tools/check_rail_network_baseline.json"
@@ -182,6 +189,10 @@ func _walk(map: MapBuilder, pts: PackedVector2Array, dk: int, ri: int) -> float:
 			var gap := top - hs[i]
 			if gap > 0.5 and gap < CLEARANCE:
 				_note("CLEAR", p, CLEARANCE - gap, ri)
+		for top: float in map._decks_at(p.x, p.y, null, true):
+			var gap := top - hs[i]
+			if gap <= 0.5 and gap > -TRAIN_HEIGHT:
+				_note("OVER", p, gap, ri)
 	return length
 
 
@@ -588,6 +599,10 @@ func _trains(map: MapBuilder) -> void:
 						continue
 					if absf(y - rail) > 0.15:
 						_note("TRAIN", q, y - rail, tr.kind)
+					# OVER on the running train itself (F 2026-12-19: follow every train end to end).
+					for top: float in map._decks_at(q.x, q.y, null, true):
+						if top - y <= 0.5 and top - y > -TRAIN_HEIGHT:
+							_note("OVER", q, top - y, tr.kind)
 	counts["TRAIN_SAMPLES"] = cars
 	t.queue_free()
 
@@ -649,7 +664,7 @@ func _process(_delta: float) -> bool:
 		print("  BURIED  %-8s %7.0f m2 hidden, %7.0f m2 sunk, of %7.0f m2" % [key, float(area_hid.get(key, 0.0)), float(area_sunk.get(key, 0.0)), float(area_total.get(key, 0.0))])
 	print("  MAST    %d of %d feet; TRAIN %d of %d car-end samples" % [int(counts.get("MAST", 0)), int(counts.get("MAST_ALL", 0)), int(counts.get("TRAIN", 0)), int(counts.get("TRAIN_SAMPLES", 0)) * 3])
 	print("  KINK    %d built edge samples checked" % kink_samples)
-	for k in ["STEP_V", "GRADE", "WOBBLE", "TRAIN", "CLEAR", "HELD", "PHASE", "KINK", "MAST"]:
+	for k in ["STEP_V", "GRADE", "WOBBLE", "TRAIN", "CLEAR", "OVER", "HELD", "PHASE", "KINK", "MAST"]:
 		var w: Array = worst.get(k, [0.0, 0.0, 0.0, -1])
 		print("  %-7s %6d m  worst %.2f at %.0f,%.0f (track %d)" % [k, int(counts.get(k, 0)), w[0], w[1], w[2], w[3]])
 	if _csv != "":
@@ -678,6 +693,8 @@ func _gate() -> int:
 		problems.append("coverage: %d mast feet" % int(counts.get("MAST_ALL", 0)))
 	if int(counts.get("KINK", 0)) > 0:
 		problems.append("KINK: %d island platform edge samples off their line (worst %s)" % [int(counts["KINK"]), str(worst.get("KINK"))])
+	if int(counts.get("OVER", 0)) > 0:
+		problems.append("OVER: %d m of track at or over a street's deck, the train runs on the bridge (worst %s)" % [int(counts["OVER"]), str(worst.get("OVER"))])
 	if int(counts.get("PHASE", 0)) > PHASE_LOOPS:
 		problems.append("PHASE: %d joins with the sleepers out of step (worst %s)" % [int(counts["PHASE"]), str(worst.get("PHASE"))])
 	if int(counts.get("PHASE_SEEN", 0)) < MIN_PHASE_JOINS:

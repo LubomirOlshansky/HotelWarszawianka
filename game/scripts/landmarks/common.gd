@@ -25,9 +25,6 @@ var signs: Array = []
 ## buildings would (Jabłkowski's corner by the glass block on the Chmielna square, PT-7). Opt-in:
 ## a site appends its own ring; filled anew by each `build`.
 var pocket_rings: Array[PackedVector2Array] = []
-## Night plan C1: the middles of the sites' red aviation lamps (`_red_lamp`, world x, y, z), for
-## map_builder's `_aviation_lamps`; filled anew by each `build`.
-var aviation := PackedVector3Array()
 ## The city objects plan, step 4: the site being built, the hint its colliders hand map_builder's
 ## `_solid` (game/tools/check_colliders.gd names the site in a finding).
 var _r2 := {}
@@ -41,6 +38,11 @@ var tree_set: Array = []
 ## Plans ([ring, its box], world x, z) no parked car stands in: a market or a fair on a car park
 ## (Jarmark Warszawski on Plac Defilad), read by map_builder's parked cars on both city paths.
 var parked_free: Array = []
+## Plans ([ring, its box], world x, z) a landmark has taken over from a mapped building site or plot: no
+## fence, wall or hedge line stands inside one (city_barriers.gd `_site_gaps` opens the line there) and no
+## building-site dirt lies there (map_builder.gd `_build_surfaces`). Mirek's workshop stands on a plot
+## OpenStreetMap maps as a fenced building site: its fence ran right across the forecourt (F, 2026-12-21).
+var site_free: Array = []
 ## F's look check (2026-11-03): kept LoD2 parts a model replaces above a height, for map_builder
 ## `_top_lod2`: [ring (world x, z), metres over the ground at `at`, at]. Set while finding the
 ## sites, so the LoD2 pass (before `build`) sees them.
@@ -256,11 +258,8 @@ const DUSK_RED := Color(1.0, 0.12, 0.1)
 func _red_lamp(poly: PackedVector2Array, y0: float, y1: float) -> void:
 	var c := _centre(poly)
 	var at := Vector3(c.x, (y0 + y1) * 0.5, c.y)
-	for p in aviation:
-		if p.distance_to(at) < 1.0:
-			return
-	_prism(poly, y0, y1, DUSK_RED, DUSK_RED, M_LAMP, M_LAMP)
-	aviation.append(at)
+	if _register_aviation(at):
+		_prism(poly, y0, y1, DUSK_RED, DUSK_RED, M_LAMP, M_LAMP)
 
 
 # --- Centrum LIM's podium (F's night photos, 2026-11-06) ----------------------------------------

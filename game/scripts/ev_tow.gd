@@ -547,6 +547,11 @@ static func story_spot(g: LaneGraph) -> Dictionary:
 	return best
 
 
+## The dead TESŁO's lane on the map while its chapter is next (story_quests.gd `_gold_at`).
+func gold_spot() -> Vector2:
+	return Vector2.INF if _story_spot.is_empty() else graph.point_at(int(_story_spot["e"]), float(_story_spot["s"]))
+
+
 ## QUESTS and the phone can choose this chapter out of order. Preview never reserves the slot.
 func story_ready() -> bool:
 	return enabled and graph != null and not _story_spot.is_empty() and charger_index(chargers, STORY_CHARGER) >= 0 \
@@ -621,7 +626,10 @@ func step(dt: float) -> void:
 	_strand_tick(dt, at, flying)
 	if phase == Phase.IDLE:
 		var invitation := STORY_ID if _story_run() else ""
-		if auto and automatic_story(invitation) and _free():
+		# F's rule (a finished mission's character never calls again; phone review 2026-12-20 B06):
+		# once his chapter is done Bartek's own call stays quiet; strangers' cars and replay stay.
+		var done := invitation == "" and story_closed_now(STORY_ID)
+		if auto and not done and automatic_story(invitation) and _free():
 			call_in -= dt
 			# Not again straight after its own call while another's waits (TD-3's variety): retry.
 			if call_in <= 0.0 and not (_ring_turn(invitation) and ring()):

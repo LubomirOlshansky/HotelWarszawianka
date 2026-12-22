@@ -3,36 +3,35 @@ extends "res://scripts/activity.gd"
 ##
 ## **The call.** At night (NIGHT_HOURS, the game clock) with nothing else on, Darek „Bawarka"
 ## (his car: the Bawarka 3.2, a parody of a Bavarian saloon) rings: the club meets tonight on Plac
-## Defilad. ODBIERZ / ODRZUĆ, then JADĘ! / NIE DZIŚ.
+## Teatralny. ODBIERZ / ODRZUĆ, then JADĘ! / NIE DZIŚ.
 ##
-## **Meet 1, Plac Defilad** (MEETS[0], the plaza east of the Palace, north-east of the Christmas market). Six tuned cars parked in a
+## **Meet 1, Plac Teatralny** (MEETS[0], the square in front of Teatr Wielki; the whole night moved to
+## the left bank in build 23, F 2026-12-21). Six tuned cars parked in a
 ## ring with neon under them, Darek's Bawarka, a ring of people with their phones out, and in the
 ## middle Lena „Bokiem" spinning donuts in her Porszę 912 (a parody of a Stuttgart coupe): tyre
-## smoke and a circle of black marks. Stop in the gap of the ring (the beacon): the club talks
-## (MEET_LINES) for MEET_TALK s.
+## smoke and a circle of black marks. The club talks as you drive in. Stop in the gap to cue the raid.
 ##
 ## **Raid 1.** Sirens: police.gd `raid` sends RAID_CARS patrol cars in from the roads round the
 ## plaza with a chase at koguty 2 on the player. The crowd runs, every car scatters (a glide off the
 ## plaza to the road, then racer mode away). Escape it (or let it end: the end of the shift, a
 ## caution: the night goes on either way).
 ##
-## **The pin and the race.** A COTAM message: the next meet, the car park by the National Stadium
-## (MEETS[1]). Every racer heads there too, from wherever it fled: first there gets the most
+## **The pin and the race.** A COTAM message: the next meet, by Śródmieście station
+## (MEETS[1]). The way goes through a gate on Plac Bankowy (GATE), down Marszałkowska to Aleje
+## (FINISH). Every racer heads there too, from wherever it fled: first there gets the most
 ## (PLACE_PAY by place). The status shows the place live. The racers who get there park in the
 ## new ring.
 ##
-## **Meet 2 and raid 2.** The club talks again; the police come again; the pin: the drag on Aleja
-## Zieleniecka (STRIP: a straight 900 m, four lanes, by the Stadion station).
+## **Meet 2 and raid 2.** The club talks on the way from the finish to the second ring. The next pin leads to
+## the Chałubińskiego flyover past Centralna (STRIP: 440 m of straight deck, two lanes, no junction).
 ##
-## **The drag.** Stop at the start (the beacon by the line): two pairs launch in front of you
-## (kinematic cars down the strip), then START DRAG (the context button) puts you on the line next
-## to Tadek's tinted Nisan Skajlajner (a parody of a Japanese GT). The tree (TREE_*): three ambers,
-## green; moving before green is FALSTART (a loss). Four gears (GEARS, a share of the drag top,
-## DRAG_TOP × the car's): at the top of each the button says BIEG!: on time (PERFECT s) is a burst
-## (SHIFT_BOOST), late is just a shift, never is an auto-shift after AUTO_SHIFT s. The nitro button
-## works (a bottle on loan from the second night, without the garage's). Tadek's run is the "ok" run of the same car
-## (sim_run) sped up to between it and a clean run (RIVAL_SKILL), so clean shifts or the nitro
-## win. On the line and in the run the car holds the strip's line and any gas is full gas
+## **The drag.** On night one an exhibition pair launches as you approach. Drive slowly onto the
+## start marker or use START DRAG (the context button) to stage next to Tadek's tinted Nisan
+## Skajlajner (a parody of a Japanese GT). The tree (TREE_*) counts three ambers to green. Moving
+## before green is FALSTART. Four shifts through five gears, with a burst for PERFECT, plain pull
+## for GOOD and reduced pull for early or late shifts. The box rescues a missed shift after
+## AUTO_SHIFT s. From night two the strip loans one single-use bottle. Tadek uses the same car
+## with the timing in TADEK for the current night. On the line and in the run the car holds the strip's line and any gas is full gas
 ## (hold_car): a drag is the launch and the shifts, not the steering (PT-33: the point-to-steer
 ## stick's aim and a part push lost 1.4 s against the sums). 402 m. A win: RESPECT, the club card (wallet.keep `wnrc_member`), the best time; a loss:
 ## REWANŻ.
@@ -45,8 +44,7 @@ extends "res://scripts/activity.gd"
 ## (stop on it to stage), a big 3-2-1-START! count, and a rev counter (DragTacho) you shift on
 ## yourself. Then, as in the CSR-style drag games: on the line the gas only revs the engine (keep the
 ## needle in the blue launch zone at green: a perfect launch; over it wheelspin, under it a bog;
-## no false start by gas any more), and a shift in the yellow is "good", in the green "perfect",
-## before the yellow "early", long on the limiter "late". During the drag the radio ticker,
+## no false start by gas any more). During the drag the radio ticker,
 ## info notes and flavour toasts wait (hud.set_hush) and the bubbles are cleared.
 ##
 ## **On the activity kit** (activity.gd, tech-debt TD-1): the kit holds the ringing phone, the offer
@@ -57,6 +55,12 @@ extends "res://scripts/activity.gd"
 ## RAID2, TO_DRAG, WATCH, LINE, DRAG, RESULT; `phase` is the kit's, RUN for all of them). The first
 ## activity with a race in it (the place as the status line's `badge`) and with stages that are not
 ## the kit's at all.
+##
+## **A4 (night meet B23, 2026-12-23).** The racers carry roster names by glow slot (dialogue.json
+## night_meet `rival_k`: Bąbel, Kombi, Żaba, Iskra, Kosa, Szefowa, Darek, Lena; their internal
+## `name` strings stay). The race's status hint names the nearest rival ahead and behind with the
+## metres (GapTrack, from the 0.2 s rank snapshot). The rival passed for first place answers with
+## one double horn, and the stadium crowd cheers or groans once on the way to meet 2 (sfx).
 ##
 ## Nothing here per frame when idle (a TICK s look). During the quest: the meet's few draw calls
 ## (marks, smoke, glow, the crowd, three own cars and their lights, the start gate at the drag), the
@@ -69,6 +73,7 @@ extends "res://scripts/activity.gd"
 ## --meet-at=raid|race|meet2|drag|stage (jump to that beat), --meet-log.
 
 const FirstSteps := preload("res://scripts/first_steps.gd")
+const DialogueTable := preload("res://scripts/dialogue.gd")
 const Models := preload("res://scripts/models.gd")
 const LaneGraph := preload("res://scripts/lane_graph.gd")
 const Notebook := preload("res://scripts/notebook.gd")
@@ -82,6 +87,12 @@ const RacePlanner := preload("res://scripts/race_planner.gd")
 const RaceSession := preload("res://scripts/race_session.gd")
 const RaceSignals := preload("res://scripts/race_signals.gd")
 const Ladder := preload("res://scripts/ladder.gd")
+const Settings := preload("res://scripts/settings.gd")
+const Sfx := preload("res://scripts/sfx.gd")  # A4: the effects' mute (Sfx.ui_effects_muted)
+const UiKit := preload("res://scripts/ui_kit.gd")
+const ScreenPoints := preload("res://scripts/screen_points.gd")
+## A4: the toast's wrap width (points) the race's hint line must fit in one line (hud.gd TOAST_W).
+const HINT_W: float = UiKit.TOAST_W
 
 const CLUB := "WARSAW NIGHT RACING CLUB"
 const FRIEND := "Darek „Bawarka”"
@@ -93,35 +104,51 @@ const COTAM_COLOUR := Color("#2fd36b")  ## COTAM's own green (the messenger paro
 const BUBBLE := Color("#ff8aa8")
 const MOTTO := ["Ćwiartka nie kłamie.", "The quarter mile doesn't lie."]
 
-## The meets: [lat, lon] of the ring's middle (map/centrum.json's plazas: Plac Defilad east of the
-## Palace; the paved square at the National Stadium's north foot, under its facade: F 2026-11-08
-## found the old spot south of the stadium cut by two fences through the ring, so the second meet
-## moved to the paving round the stadium with the most room from fences, roads, trees and the car
-## park's parked cars, about 15 m; check_street_meet.gd keeps both rings clear of fences and walls).
-## Meet 1 stood east of the Palace among the Christmas market's chalets once the market was built
-## (F 2026-11-22): it moved about 25 m east, to the paving between the market's north-east corner
-## and Marszałkowska, 19 m clear all round (check_street_meet.gd also keeps it clear of the market).
-## The Palace's west forecourt was tried first: the club's pack then leaves by Emilii Plater and
-## jams four wide at its first left turn (race bench Pack order); from here it leaves by
-## Marszałkowska as before.
+## The meets: `ll` [lat, lon] of the ring's middle. Since build 23 (F 2026-12-21: "through the best
+## modelled places, not Praga") the night stays on the left bank: the square in front of Teatr Wielki,
+## then the paving north of Aleje by Śródmieście station. check_street_meet.gd keeps both rings clear
+## of fences, walls, buildings and the Christmas market.
+## `door`: a point by the kerb of the road the club leaves by, where the nearest road is the wrong one
+## (at the theatre the near side of Senatorska leads the pack over Plac Piłsudskiego; the far side
+## leads it to Plac Bankowy). `exits`: the searchlight's two stops on Aleje at the second meet.
 const MEETS := [
-	{"id": "defilad", "name": ["Plac Defilad", "Plac Defilad"], "ll": [52.232447, 21.009215]},
-	{"id": "narodowy", "name": ["Parking pod Narodowym", "The car park by the National Stadium"], "ll": [52.241117, 21.043449]},
+	{"id": "teatralny", "name": ["Plac Teatralny", "Plac Teatralny"], "ll": [52.243767, 21.008980],
+			"door": [52.244091, 21.008935]},
+	{"id": "srodmiescie", "name": ["Pod Śródmieściem", "The lawn by Aleje"], "ll": [52.229080, 21.006325],
+			"exits": [Vector2(-1210.6, 572.8), Vector2(-1177.3, 561.9)]},
 ]
+## The race's course: the junction every car drives through first, and the one it ends at. The gate
+## keeps the pack off Plac Piłsudskiego, which the shortest way crosses past the Tomb.
+## `short`: the status title's word, where the full name would be cut off by "· WYŚCIG".
+const GATE := {"name": ["Plac Bankowy", "Plac Bankowy"], "short": "BANKOWY", "ll": [52.242313, 21.003389]}
+const FINISH := {"name": ["Aleje Jerozolimskie", "Aleje Jerozolimskie"], "short": "ALEJE", "ll": [52.228945, 21.007179]}
+## The gate's and the finish's junction stands within this of its point.
+const COURSE_SNAP := 12.0
 ## Where Darek waits in person (the questline's start pin, story_quests.gd): the kerb of Parkingowa
 ## by Rondo Dmowskiego (F 2026-11-11: "not so close to the game's start, not so far, it should not be
 ## visible from the starting scene"), about 380 m south of the spawn, past story_quests.gd's
-## BEACON_R, so the start's column and Darek are out of the first view. The meet itself stays on
-## Plac Defilad: after WCHODZĘ! the beacon sends you up Marszałkowska to the plaza.
+## BEACON_R, so the start's column and Darek are out of the first view. The meet itself is on
+## Plac Teatralny: after WCHODZĘ! the beacon sends you up Marszałkowska to the square.
 const START := {"street": "Parkingowa", "ll": [52.2287, 21.0137]}
-## The drag strip: Aleja Zieleniecka's straight, north end `a` to south end `b`; the line START_AT m
-## from `a`, the finish QUARTER m on.
-const STRIP := {"id": "zieleniecka", "name": ["Aleja Zieleniecka", "Aleja Zieleniecka"],
-		"a": [52.24683, 21.04752], "b": [52.23900, 21.05132]}
+## The drag strip: the northbound flyover of Chałubińskiego past Centralna, from `a` to `b`; the line
+## START_AT m from `a`, the finish QUARTER m on. Dead straight, two lanes between guard rails, no
+## junction, so no lights and no cross traffic, 800 m from the second meet. It is a deck: heights come
+## from the strip's own samples (`strip_at`), never from the ground under it.
+const STRIP := {"id": "chalubinskiego", "name": ["Wiadukt Chałubińskiego", "The Centralna flyover"], "short": "WIADUKT",
+		"a": [52.225402, 21.003569], "b": [52.230115, 21.000564]}
+## The strip's road heights are sampled this far apart (m).
+const STRIP_STEP := 5.0
+## The start gate over the line stands just outside the flyover's guard rails.
+const STRIP_GATE_W := 7.6
+## A car this far above or below the strip is on another road (the roundabout under the flyover).
+const STRIP_LEVEL := 2.5
+## The strip stays clear of traffic this far past the finish, m: a car over the line at full speed
+## coasts to a stop in about 110 m.
+const RUN_OUT := 160.0
 const START_AT := 80.0
 const QUARTER := 402.0
-## The beacon where you stop to watch: this far before the line, on the kerb lane.
-const WATCH_BACK := 30.0
+## Enable local staging as the player approaches the start line.
+const DRAG_APPROACH_R := 60.0
 
 ## Night: 21:00 to 04:00.
 static var NIGHT_HOURS: Vector2 = Pacer.span("meet", "hours")
@@ -134,6 +161,7 @@ const RING_LIFE := 25.0
 ## The ring of parked cars and the people at a meet.
 const RING_CARS := 6
 const RING_R := 13.0
+const STADIUM_RETIRE_M := 150.0
 const CROWD := 16
 const CROWD_R := 9.5
 ## The donut: radius (m), turn rate (rad/s), the tail out (rad).
@@ -151,9 +179,9 @@ const SMOKE_LIFE := 1.7
 const MEET_R := 9.0
 const STOP_KMH := 9.0
 const HOLD := 0.8
-## The club talks this long at a meet before the sirens (F 2026-11-08: the first meet's drift ran
-## too long at 15 s).
-const MEET_TALK := 9.0
+const MEET_APPROACH_R := 60.0
+const MEET_LINE_S := 2.5
+const MEET_WARNING_IN := 0.75
 ## The raid: patrol cars sent in and the chase's koguty.
 const RAID_CARS := 3
 const RAID_LEVEL := 2
@@ -184,6 +212,7 @@ const SEARCH_LIT := 4.0
 const SEARCH_R := 7.0
 const SEARCH_EXIT := 30.0
 const SEARCH_LEAVE := 50.0
+const SEARCH_OBJECTIVE := "meet_searchlight"
 const CHASER_AT := 3.2
 ## The pin (the next destination) comes this long after the sirens start, once the cordon has
 ## closed in, whether or not the chase is still on.
@@ -196,14 +225,10 @@ const GRID := 7.0
 ## A racer farther than this (m) from the meet's middle when the scatter begins glides from the
 ## middle (`_scatter`).
 const SCATTER_FROM := 80.0
-## The race to meet 2: arriving within ARRIVE_R m counts (any speed). The racers drive the race
-## session's driver (racer AI step 6b part 1b, race_session.gd): each its own profile (ladder.gd
-## `CLUB`, fitted on the race bench; F 2026-11-08 "they drive dumb and slow": locals with every
-## shortcut and yard, the player's own car, none over it), a plan by its own seconds, the racing
-## line, honest passing, the effort by the time gap; a racer is there on arriving or under
-## THERE_M m from the door's junction.
-const ARRIVE_R := 22.0
-const THERE_M := 12.0
+## A racer still in view after the finish drives into its slot from this near (m), in RING_GLIDE_T s at most.
+const RING_GLIDE_M := 70.0
+const RING_GLIDE_T := 6.0
+const ARRIVE_R := RaceSession.FINISH_RADIUS
 ## [złoty, respect] by place (1st, 2nd, 3rd, the rest).
 const PLACE_PAY := [[200, 40], [120, 25], [60, 12], [20, 5]]
 ## The drag win and the loss.
@@ -220,21 +245,18 @@ const GEARS := [0.26, 0.44, 0.62, 0.81, 1.0]
 const GEAR_PULL := [1.0, 0.60, 0.40, 0.29, 0.22]
 ## The BIEG! button: shown from SHIFT_SHOW of the gear's top, "TERAZ" from SHIFT_AT; pressed within
 ## PERFECT s of that, a perfect shift (accel × SHIFT_BOOST for BOOST_S s); before SHIFT_AT, early
-## (accel × EARLY_BOG for BOG_S s); nothing for AUTO_SHIFT s, the box shifts itself.
+## (reduced pull for SHORT_S s); nothing for AUTO_SHIFT s, the box shifts itself.
 const SHIFT_SHOW := 0.82
 const SHIFT_AT := 0.96
 const PERFECT := 0.12
 const SHIFT_BOOST := 1.7
 const BOOST_S := 1.1
-## A shift before the yellow (ZA WCZEŚNIE): pull x EARLY_BOG for EARLY_S s; a launch that bogs: x LAUNCH_BOG for
-## BOG_S s; in the yellow (KRÓTKO / SHORT) the pull is x SHORT_MIN to 1 by how near the green, for SHORT_S s;
-## later than GOOD_LATE s past the green (ZA PÓŹNO): x LATE_MULT for LATE_S s.
-const EARLY_BOG := 0.55
-const EARLY_S := 0.9
+## An early shift loses pull for SHORT_S s: SHORT_MIN before yellow, easing to full pull at green.
+## A bogged launch gets LAUNCH_BOG for BOG_S s. Late shifts get LATE_MULT for LATE_S s.
 const LAUNCH_BOG := 0.6
 const BOG_S := 0.6
-const SHORT_MIN := 0.55
-const SHORT_S := 0.7
+const SHORT_MIN := 0.40
+const SHORT_S := 1.0
 const LATE_MULT := 0.8
 const LATE_S := 0.5
 ## F 2026-11-08 ("a gearbox you shift yourself, with a rev counter and its zones"): the box never
@@ -242,10 +264,10 @@ const LATE_S := 0.5
 ## (a late, slow shift). The tacho (DragTacho) shows the zones: yellow from SHIFT_SHOW, green from
 ## SHIFT_AT, red the limiter.
 const AUTO_SHIFT := 2.5
-## The genre's grades (CSR-style drag games, F 2026-11-08 "look how arcade games do the shifting"):
-## a press in the yellow (from SHIFT_SHOW) or up to GOOD_LATE s past the green is "good" (no burst,
-## no bog); before the yellow "early" (a bog); later than GOOD_LATE on the limiter "late".
+## After PERFECT expires, the shift stays GOOD until this many seconds past green.
 const GOOD_LATE := 0.35
+## A finish within five milliseconds either way goes to the player.
+const FINISH_TIE_S := 0.005
 ## The launch (the same games): on the line the car is held and the gas only revs the engine; the
 ## needle climbs REV_UP a second with the gas, falls REV_DOWN without. At green the needle in the
 ## launch zone LAUNCH (shares of the dial's 0-1 rev range) is a perfect start (a burst); over
@@ -270,6 +292,7 @@ const FALSE_M := 1.2
 ## LINE_R m) stages the run. GATE_H m tall.
 const GATE_H := 7.0
 const LINE_R := 6.0
+const STAGE_KMH := 18.0
 ## Off the strip sideways by this much: out of the race.
 const STRIP_HALF := 9.0
 ## Tadek: his reaction, and how far between the "ok" run and a perfect one his time sits.
@@ -300,22 +323,18 @@ const TICK := 0.25
 ## is a surprise whatever we do; farther it just goes).
 const CLEAR_AHEAD := 6.0
 
-## What people say, [Polish, English] (each under 90 characters).
+## Approach speakers and their bilingual keys in dialogue.json. Keep the welcome and the drag challenge.
 const MEET_LINES := [
-	[FRIEND, "Jesteś! Stań tu, przy mnie. Tylko nie na krawężniku, Lena go za chwilę potrzebuje.", "You made it! Park here by me. Not on the kerb, Lena needs it in a second."],
-	[DRIFTER, "Kółko numer czterdzieści. Opony mówią, że mają dość. Ja nie.", "Lap forty. The tyres say they've had enough. I haven't."],
-	["Widz", "Ten dym to jej perfumy. Serio, tak mówi.", "That smoke is her perfume. Seriously, that's what she says."],
-	[BOSS, "Nowy? Zobaczymy na Zielenieckiej. Ćwiartka nie kłamie.", "New guy? We'll see on Zieleniecka. The quarter mile doesn't lie."],
+	[FRIEND, "theatre_arrival"],
+	[DRIFTER, "theatre_laps"],
 ]
 const MEET2_LINES := [
-	[FRIEND, "Ty to masz nogę. Psy jeszcze szukają nas na Marszałkowskiej.", "What a right foot. The cops are still looking for us on Marszałkowska."],
-	[DRIFTER, "Darek, trzymaj się mojego zderzaka! Tandem, nie wycieczka!", "Darek, stay on my bumper! It's a tandem, not a sightseeing tour!"],
-	[BOSS, "Dobra, nowy. Po tym wszystkim: ty i ja. Drag.", "Fine, new guy. After all this: you and me. A drag."],
-	["Widz", "Tu jest ciszej. Tylko stadion patrzy.", "It's quieter here. Only the stadium's watching."],
+	[FRIEND, "station_race"],
+	[BOSS, "station_tadek"],
 ]
 ## The night's pot ("pula", critique 2026-11-25 3.1): the whole night feeds one number and nothing is paid
-## until the drag. Arriving at meet 1 within POT_PUNCTUAL s of the yes +40; leaving the ring before the
-## sirens land is CZYSTO +60; the race pays its place; a caution in the night halves the pot (MANDAT);
+## until the drag. Arriving at meet 1 within POT_PUNCTUAL s of the yes +40; escaping during the
+## warning is CZYSTO +60; the race pays its place; a caution in the night halves the pot (MANDAT);
 ## the drag wins it doubled (and pays it) or loses it halved. The respect is paid as it is earned.
 const POT_PUNCTUAL := 60.0
 ## The limit grows with the way: PUNCT_PER_M s per straight metre from where the yes was said (PT-59: 140 m in a
@@ -323,10 +342,9 @@ const POT_PUNCTUAL := 60.0
 const PUNCT_PER_M := 0.85
 const POT_ON_TIME := 40
 const POT_CLEAN := 60
-## The siren tell (3.3): the sirens are heard this long before NALOT, so a player who was already rolling is
-## out of the ring when the cordon would close (CLEAN_M from the gap).
+## Leave the cordon radius plus clearance around the gap after the warning, before NALOT.
 const RAID_TELL := 2.0
-const CLEAN_M := 16.0
+const CLEAN_M := CORDON_R + 6.5
 ## The night bar's five beats (3.2), shown in the status line: SPOT · NALOT · WYŚCIG · SPOT 2 · DRAG.
 const PIPS := 5
 const RAID_LINES := [
@@ -336,7 +354,7 @@ const RAID_LINES := [
 ]
 const RACE_LINES := [
 	[FRIEND, "Kto pierwszy na miejscu, ten stawia. Znaczy: nie stawia.", "First one there buys. I mean: doesn't buy."],
-	[DRIFTER, "Bokiem przez rondo, prosto przez most!", "Sideways through the roundabout, straight over the bridge!"],
+	[DRIFTER, "Bokiem przez Bankowy, a potem prosto Marszałkowską!", "Sideways through Bankowy, then straight on south!"],
 ]
 const DRAG_LINES := {
 	"watch": [FRIEND, "Patrz na start. Zielone i noga w podłogę. Biegi na czas!", "Watch the line. Green, then floor it. Shift on time!"],
@@ -347,8 +365,19 @@ const DRAG_LINES := {
 }
 ## The cars at a meet: paints of the six parked cars (traffic's pool shapes).
 const RING_PAINTS := [Color("#ff4fd8"), Color("#3ad8ff"), Color("#7cff3a"), Color("#ffb03a"), Color("#f2f2f2"), Color("#7b2fbf")]
-const GLOWS := [Color("#ff4fd8"), Color("#38f6ff"), Color("#7cff3a"), Color("#ffb03a"), Color("#b44cff"), Color("#38f6ff"),
-		Color("#38f6ff"), Color("#ff3d6e")]
+## Each racer's own neon and map dot: no two alike, so "AHEAD Darek" is one dot (three were cyan once).
+const GLOWS := [Color("#ff4fd8"), Color("#38f6ff"), Color("#7cff3a"), Color("#ffb03a"), Color("#b44cff"), Color("#2f5bff"),
+		Color("#fff04a"), Color("#ff3d6e")]
+
+## A4 (night meet B23): the gap line goes to the HUD at most this often (s, race time); a name
+## that leaves (finished, inactive) goes at once.
+const GAP_PUBLISH := 0.5
+## A4: the overtaken rival answers the player's lead with a double horn only from this near (m).
+const HORN_NEAR := 60.0
+## A4: the smallest screen the gap line must fit on in one line (else only the nearer side shows).
+const GAP_FIT_SCREEN := Vector2(640, 360)
+## A4: the one-shots the race's moments play (sfx.gd SHOTS; check_sfx asserts each is a file with a level and a rule).
+const MOMENT_SFX := {"lead": "horn_double", "win": "crowd_cheer", "lost": "crowd_eee"}
 
 ## The run's own stages (the kit's `phase` is RUN for all of them): LINE is on the line under the
 ## tree, DRAG the quarter mile.
@@ -358,6 +387,8 @@ const STAGES := ["none", "to_meet", "meet", "raid", "race", "meet2", "raid2", "t
 var graph: LaneGraph
 var traffic: Node3D
 var police: Node
+## A4: the game's sounds (ctx.sfx; null in a check without them): the lead horn, the crowd.
+var sfx: Node = null
 ## settings.gd (its `rivals`, Ladder.level_of); null in a check: NORMAL.
 var settings: Variant = null
 var flat_mat: Material
@@ -379,7 +410,7 @@ var meets: Array[Dictionary] = []
 ## the player's lane), lane_gap: float (the rival's lane to the left), watch: Vector3, ok: bool}.
 var strip := {}
 ## The start's kerb (Rave.kerb_near on START's street), {} without a road there (main.gd then
-## uses Plac Defilad's door).
+## uses the first meet's door).
 var start_kerb := {}
 var meet_i := 0
 var place := 0
@@ -389,7 +420,6 @@ var drag_won := false
 var _drag_valid := false
 ## A real drag was lost this night: its halved pot is owed when the card closes (a later false start keeps it owed).
 var _pot_halved := false
-var nights := 0
 ## The night's pot in zł (unpaid until the drag), its sums for the result card, seconds since the yes,
 ## the siren tell's clock (-1: none), the cautions seen so far.
 var pot := 0
@@ -398,7 +428,11 @@ var _night_t := 0.0
 ## The seconds NA CZAS allows this night (POT_PUNCTUAL, more for a long way).
 var _punctual := POT_PUNCTUAL
 var _tell_t := -1.0
-var _cautions_seen := 0
+var _escape_inside := false
+var _escape_crossed := false
+var _cautions_seen := Vector2i.ZERO
+## Detection pays raid 2's fine up front. Its pursuit owns any caution through the pull-over.
+var _raid2_pursuit := false
 var raid_clean := false
 
 var _rng := RandomNumberGenerator.new()
@@ -418,18 +452,36 @@ var _chase_seen := false
 
 ## The racers: {d: traffic Driver, node: Node3D or null, name, glide: {} (from, to, yaw, t, then)}.
 var _racers: Array[Dictionary] = []
-## The player's metres to meet 2's door by road (`_player_left`) and that junction.
-var _race_dist := PackedFloat32Array()
-var _race_node := -1
+## Pool cars still waiting for room after the meet has handed its racers back to traffic.
+var _parked_to_release: Array = []
 ## The race (racer AI step 6b part 1b, race_session.gd): one session from the first raid (its
 ## distances and plans searched a slice a frame while the police come in) to meet 2 or the end;
 ## the racers' entries hold their session racer as "r" and their lamps as "lamps"
 ## (race_signals.gd, shown while the car is in view). Its clock, the 5 Hz step of the effort and
 ## the order, and the most one frame of its work took (µs, for the log).
-var _race: RaceSession
+var _race: PackRace
 var _race_t := 0.0
 var _rank_t := 0.0
 var race_most_usec := 0
+## A4: the race's nearest rival on each side and the settled place (GapTrack), from the 0.2 s
+## rank snapshot; the gap line [pl, en] as last published ([] none: the plain hint shows); the
+## race time it went out; the place of that same snapshot (0 before the first).
+var _gaps: GapTrack
+var gap_words: Array = []
+var _gap_pub_t := -INF
+var _race_place := 0
+## A4: the lead events of this night's races (one at most a race) and the crowd's answers on
+## the way to meet 2; the place the crowd answers on the second approach (0: none due).
+var lead_events := 0
+var crowd_reactions := 0
+var _crowd_due := 0
+## A4: the most one 0.2 s rank branch of `_race_frame` took (the rank, the place and the gaps), µs.
+var rank_most_usec := 0
+## A4: what the gap snapshot alone (`_gap_sample`) took: its most in one sample, its sum and
+## samples (µs; the check reports them).
+var gap_most_usec := 0
+var gap_spent_usec := 0
+var gap_samples := 0
 
 ## The scene's own nodes.
 var _scene: Node3D
@@ -450,6 +502,12 @@ var _drift_a := 0.0
 var _drifting := false
 ## Meet 2's tandem: Darek's Bawarka on Lena's bumper.
 var _tandem := false
+## We still own the parked stadium cast, possibly after the drag pin.
+var _stadium_cast := false
+## OP21-A1: racers in view at the race finish, still on their way to a ring slot: {r, slot, yaw}.
+var _ring_late: Array[Dictionary] = []
+## The lit patrol at search exit B belongs to the scene, never to the chasers.
+var _stadium_patrol: Variant
 ## The raid's cordon: {d: police Driver, from, to: Vector3, yaw, t, dur, e, s}; leaving once the
 ## player is away (out of sight, one a tick).
 var _cordon: Array[Dictionary] = []
@@ -458,6 +516,8 @@ var _cordon_leaving := false
 var _chasers_sent := false
 ## The searchlight (raid 2): seconds since NALOT! (-1 off), the two exits, the pool's disc, the verdict.
 var _search_t := -1.0
+var _search_sample_t := 0.0
+var _search_sample_at := Vector2.ZERO
 var _exit_a := Vector3.ZERO
 var _exit_b := Vector3.ZERO
 var _pool: MultiMeshInstance3D
@@ -474,24 +534,21 @@ var _flash_t := 0.0
 var _cuts: RaceCuts
 var _planner: RacePlanner
 
-## The drag: the exhibition pairs ({cars: [Node3D, Node3D], t, profile, lanes}), the run.
-var _shows: Array[Dictionary] = []
-## The line's arrow is set once the exhibition pairs are gone (it was tied to START DRAG coming up).
-var _drag_line_set := false
+## The first night's optional exhibition.
+var _show_profile := PackedFloat32Array()
+var _show_t := 0.0
 var _rival_profile := PackedFloat32Array()
-var _rival_k := 1.0
-## His run\'s time from the line (s): shown on the card when you beat him before he crossed.
-var _rival_time := 0.0
 var _tree: DragTree
-## The false-start lights timeout belongs to the attempt that armed it.
+## Delayed feedback belongs to the drag attempt that armed it.
 var _drag_attempt := 0
+var _banner_serial := -1
 var _tacho: DragTacho
 var _gate: MeshInstance3D
 var _tree_t := 0.0
 var _green_at := 0.0
 ## The drag's clock from green (the kit's `_run_t` is not this one).
 var _drag_t := 0.0
-var _react := -1.0
+var _launch_grade := ""
 var _gear := 0
 var _shift_w := -1.0
 var _boost_t := 0.0
@@ -509,10 +566,10 @@ var _accel_was := 1.0
 ## True from the line until `_restore_car`: the car wears the drag tune, so a second `_stage` (a
 ## rematch that skipped the restore) must not take that tune for the car's own.
 var _tuned := false
-var _nitro_was := false
+var _high_was := 1.0
+var _fade_was := -1.0
+## The difficulty of both races, frozen when the night is accepted.
 var _night := 1
-var _nitro_save: Array = []
-var _nitro_charge_was := 1.0
 var _gentle_was := false
 var _rival_s := 0.0
 var _player_s := 0.0
@@ -543,6 +600,7 @@ func install(ctx: GameCtx) -> bool:
 	graph = ctx.graph as LaneGraph
 	traffic = ctx.traffic
 	police = ctx.police
+	sfx = ctx.sfx
 	car = ctx.car
 	settings = ctx.settings
 	flat_mat = ctx.ground_mat
@@ -613,20 +671,19 @@ static func place_pay(p: int) -> Array:
 	return PLACE_PAY[clampi(p - 1, 0, PLACE_PAY.size() - 1)]
 
 
-## The shift's grade: pressed `w` s after the gear's top came (negative: before it): "early",
-## "perfect" or "late".
-static func shift_grade(w: float) -> String:
-	if w < 0.0:
-		return "early"
-	return "perfect" if w <= PERFECT else "late"
-
-
-## A press's grade with the needle at `k` of the gear's cap and `w` s since the green (negative:
-## not there yet): "perfect", "good", "early" or "late".
+## The dial and shift input share this grade for `k` of the gear cap and `w` seconds since green.
+## A negative `w` means green has yet to open for this gear.
 static func shift_grade_at(k: float, w: float) -> String:
-	if w >= 0.0:
-		return shift_grade(w) if w <= PERFECT else ("good" if w <= GOOD_LATE else "late")
-	return "short" if k >= SHIFT_SHOW else "early"
+	if w < 0.0:
+		return "short" if k >= SHIFT_SHOW else "early"
+	if w <= PERFECT:
+		return "perfect"
+	return "good" if w <= GOOD_LATE else "late"
+
+
+## Interpolate the time of a forward crossing between the two distance samples of a frame.
+static func crossing_time(before: float, after: float, frame_end: float, dt: float) -> float:
+	return frame_end - dt * (after - QUARTER) / (after - before)
 
 
 ## The pull a "short" shift (a tap in the yellow) leaves: SHORT_MIN at the yellow's start, 1 at the green.
@@ -692,10 +749,11 @@ static func sim_run(accel: float, top: float, react: float, delay: float, boost:
 					gear += 1
 					shifts += 1
 					at_cap = -1.0
-					last_perfect = boost and d <= PERFECT
+					var grade := shift_grade_at(SHIFT_AT, d)
+					last_perfect = boost and grade == "perfect"
 					if last_perfect:
 						boost_t = BOOST_S
-					elif d > GOOD_LATE:
+					elif grade == "late":
 						late_t = LATE_S
 					if gear == bottle_gear:
 						bottle_t = STRZAL_S if last_perfect else NITRO_S
@@ -742,7 +800,8 @@ static func find_meets(g: LaneGraph, m: Node3D, org: Array) -> Array[Dictionary]
 	for row: Dictionary in MEETS:
 		var ll: Array = row["ll"]
 		var at := Notebook.project(org, float(ll[0]), float(ll[1]))
-		var door := Rave.kerb_near(g, at, 160.0)
+		var by: Array = row.get("door", ll)
+		var door := Rave.kerb_near(g, Notebook.project(org, float(by[0]), float(by[1])), 160.0)
 		if door.is_empty():
 			continue
 		var y: float = m.terrain_height(at.x, at.y) if m != null and m.has_method("terrain_height") else 0.0
@@ -761,7 +820,365 @@ static func find_meets(g: LaneGraph, m: Node3D, org: Array) -> Array[Dictionary]
 			slots.append(Vector3(p.x, y, p.y))
 		found["slots"] = slots
 		out.append(found)
+	if out.size() == MEETS.size():
+		out[1]["finish"] = _course_ends(g, m, org, out[0]["door"]["e"])
+		if (out[1]["finish"] as Dictionary).is_empty():
+			# The meet is offered only with a finish (`ready_to_offer`): say why it never rings.
+			push_warning("street_meet: no way from the first meet by the gate to the finish; the night meet is off")
 	return out
+
+
+## The race's finish {node, at, approach, exit} with its gate's {gate, gate_at}; {} when the map
+## has no road from the first meet's door through the gate to the finish.
+static func _course_ends(g: LaneGraph, m: Node3D, org: Array, start_edge: int) -> Dictionary:
+	var gate := _course_node(g, m, org, GATE["ll"], g.distances_from(g.e_b[start_edge], false))
+	if gate.is_empty():
+		return {}
+	var finish := _course_node(g, m, org, FINISH["ll"], g.distances_from(gate["node"], false))
+	if not finish.is_empty():
+		finish["gate"] = gate["node"]
+		finish["gate_at"] = gate["at"]
+	return finish
+
+
+## The junction nearest `ll` with a ground road in (reached by the metres `from`) and one out.
+static func _course_node(g: LaneGraph, m: Node3D, org: Array, ll: Array, from: PackedFloat32Array) -> Dictionary:
+	var p := Notebook.project(org, float(ll[0]), float(ll[1]))
+	var best := COURSE_SNAP
+	var out := {}
+	for node in g.node_pos.size():
+		var at := g.node_pos[node]
+		if at.distance_to(p) >= best or not g.in_play(at):
+			continue
+		var level: float = m.terrain_height(at.x, at.y) if m != null and m.has_method("terrain_height") else NAN
+		for approach in g.node_in[node]:
+			var h := g.height(approach, g.e_s1[approach])
+			if is_nan(level):
+				level = h
+			if not _finish_lane(g, approach) or from[g.e_a[approach]] == INF or absf(h - level) >= RacePlanner.END_LEVEL:
+				continue
+			for exit in g.node_out[node]:
+				if _finish_lane(g, exit) and absf(g.height(exit, g.e_s0[exit]) - level) < RacePlanner.END_LEVEL:
+					best = at.distance_to(p)
+					out = {"node": node, "at": Vector3(at.x, level, at.y), "approach": approach, "exit": exit}
+	return out
+
+
+static func _finish_lane(g: LaneGraph, e: int) -> bool:
+	return g.node_scc[g.e_a[e]] != 0 and g.node_scc[g.e_b[e]] != 0 and g.e_shut[e] == INF \
+			and g.e_cf[e] == 0 and g.e_dk[e] < 0 and g.e_tn[e] < 0 and g.e_bridge[e] == 0 \
+			and g.e_s1[e] - g.e_s0[e] >= ARRIVE_R and g.in_play(g.point_at(e, g.e_s0[e])) \
+			and g.in_play(g.point_at(e, g.e_s1[e]))
+
+
+## The pack shares its local shortcut knowledge. Keep that field for placing all cars while
+## individual drivers replan around obstructions.
+class PackRace extends RaceSession:
+	## Lead in seconds at which easing starts and reaches its floor, then the effort floor.
+	const PACK_LEAD_EASE: Array[float] = [1.0, 6.0, 0.68]
+	## Lag in seconds at which boost starts and peaks. Leave room for a clean player win.
+	const BOOST_GAP := Vector2(2.5, 6.5)
+	## Lag in seconds at which the pack starts getting traffic help and gets all of it.
+	const TRAFFIC_HELP_FROM := 3.0
+	const TRAFFIC_HELP_FULL := 9.0
+	## Extra following time in seconds at Low and Busy traffic, with interpolation between them.
+	const LOW_HEADWAY := 0.12
+	const BUSY_HEADWAY := 0.22
+	const LOW_DENSITY: float = Settings.TRAFFIC[1]
+	const BUSY_DENSITY: float = Settings.TRAFFIC[-1]
+	## Nearby club racers leave a wider margin when passing on the opposite side of the road.
+	const NEAR_PASS_MARGIN := 1.35
+	## Seconds of simulated traffic delay a racer far behind can carry outside the active streets.
+	const AWAY_DEBT_LIMIT := 0.5
+
+	## The gate every car drives through before the finish counts: this far from its junction.
+	const GATE_R := 18.0
+
+	var goal: Vector3
+	## The metres to the finish, and with a gate the metres to the gate and the course after it.
+	var rank_dist := PackedFloat32Array()
+	var gate_dist := PackedFloat32Array()
+	var gate_after := 0.0
+	## The gate's junction (-1: none) and whether the player is through it (`player_gate`).
+	var gate := -1
+	var gate_passed := true
+
+	## The race to `finish` at junction `node`, through junction `through` first when it is given.
+	func stadium_course(node: int, finish: Vector3, through := -1) -> void:
+		goal = finish
+		gate = through
+		gate_passed = gate < 0
+		round_robin = true
+		course(PackedInt32Array([node] if gate < 0 else [gate, node]), Vector2(goal.x, goal.z), FINISH_RADIUS)
+
+	func prepare() -> void:
+		super.prepare()
+		rank_dist = distances(racers[0], legs.size() - 1)
+		if gate >= 0:
+			gate_dist = distances(racers[0], 0)
+			gate_after = rank_dist[gate]
+
+	## The player at `p`: true once through the gate (always without one).
+	func player_gate(p: Vector3) -> bool:
+		if not gate_passed and Vector2(p.x, p.z).distance_to(graph.node_pos[gate]) < GATE_R:
+			gate_passed = true
+		return gate_passed
+
+	## Both drivers use the same physical circle and its ground level.
+	func at_finish(p: Vector3) -> bool:
+		var xz := Vector2(p.x, p.z)
+		if absf(p.y - goal.y) >= RacePlanner.END_LEVEL or xz.distance_squared_to(at) >= radius * radius or not graph.in_play(xz):
+			return false
+		var hit := graph.snap(xz, HOME_SNAP, Vector2.ZERO, true, true, true, false, p.y)
+		if hit.is_empty():
+			return false
+		var e: int = hit[0]
+		return graph.e_dk[e] < 0 and graph.e_shut[e] == INF and (e in ends or graph.e_a[e] == legs[-1] or graph.e_b[e] == legs[-1])
+
+	func arrived(r: RaceSession.Racer) -> bool:
+		return at_finish(r.d.pos) if r.leg == legs.size() - 1 else bool(r.d.arrived)
+
+	func advance(now: float) -> void:
+		super.advance(now)
+		for r in racers:
+			if not r.started or r.home or r.leg < legs.size() - 1 or not r.d is RaceSession.Traffic.Driver:
+				continue
+			var d: RaceSession.Traffic.Driver = r.d
+			if d.arrived and d.edge in ends:
+				# The plan uses the earliest entry across all lanes. Keep rolling if this
+				# car's lane enters later, until it crosses the same circle as the player.
+				d.end_from = INF
+				d.arrived = false
+
+	## The player's metres of course left.
+	func left_at(p: Vector3) -> float:
+		return left_from(p, gate_passed)
+
+	func metres_left(r: RaceSession.Racer) -> float:
+		return left_from(r.d.pos, r.leg == legs.size() - 1)
+
+	## The metres left from `p`, before the gate or `past` it. One field for all, so a gap compares.
+	func left_from(p: Vector3, past: bool) -> float:
+		var xz := Vector2(p.x, p.z)
+		if past:
+			return RaceSession.remaining_from(graph, rank_dist, xz, goal, ends)
+		var at_gate := graph.node_pos[gate]
+		return RaceSession.remaining_from(graph, gate_dist, xz, Vector3(at_gate.x, p.y, at_gate.y)) + gate_after
+
+	## A4: true when `left` is `remaining_from`'s fallback for `p` (no lane within its snap: the
+	## straight line × 1.3, a finite number that is no gap). Read off the number, not a second
+	## snap (130 µs); check_street_meet's B23_neighbours holds the formula to race_session.gd's.
+	func fell_back(p: Vector3, left: float) -> bool:
+		var xz := Vector2(p.x, p.z)
+		if not gate_passed:
+			return is_equal_approx(left, xz.distance_to(graph.node_pos[gate]) * 1.3 + gate_after)
+		return is_equal_approx(left, xz.distance_to(Vector2(goal.x, goal.z)) * 1.3)
+
+	func pace_racer(r: RaceSession.Racer, player_left: float) -> void:
+		var d = r.d
+		var catch_most := catch_of(r.stats, r.ease)
+		pace_tick(r.effort, d, float(r.stats.get("mistake", 0.0)), r.left, player_left,
+				catch_most, PACK_LEAD_EASE, BOOST_GAP)
+		if not d is RaceSession.Traffic.Driver:
+			return
+		var with_player := is_finite(player_left)
+		# Pulling across to block the player can close the same lane another club racer is taking.
+		d.race_block = 0.0 if with_player else float(r.stats.get("block", 0.0))
+		var help := 0.0
+		if catch_most > 1.0 and is_finite(r.left) and is_finite(player_left):
+			var lag := (r.left - player_left) / own_pace(r.top, d.race_share)
+			help = smoothstep(TRAFFIC_HELP_FROM, TRAFFIC_HELP_FULL, lag)
+		var density: float = traffic.density if traffic is RaceSession.Traffic else LOW_DENSITY
+		var crowd := clampf(inverse_lerp(LOW_DENSITY, BUSY_DENSITY, density), 0.0, 1.0)
+		var extra := lerpf(LOW_HEADWAY, BUSY_HEADWAY, crowd) if with_player else 0.0
+		d.race_headway = RaceSession.Traffic.RACE_HEADWAY + extra
+		# Outside the live traffic, trim the estimated delay. In a live queue, use the normal
+		# passing clearance without the extra margin that cautious drivers usually ask for.
+		d.away_debt = lerpf(d.away_debt, minf(d.away_debt, AWAY_DEBT_LIMIT), help)
+		var dare := float(r.stats.get("dare", 1.0))
+		d.race_dare = lerpf(maxf(dare, NEAR_PASS_MARGIN), 1.0, help) if with_player else dare
+
+
+## A4 (night meet B23): the race HUD's nearest rival ahead and behind, from one rank snapshot
+## every 0.2 s (`_race_frame`). A slot is a racer's stable glow index (0..7, the roster's
+## `rival_k` names). A side is -1 ahead, +1 behind, 0 none: within TIE m it is a tie (shown on
+## neither side), and a new side needs CONFIRM samples in a row (no jitter). A slot with no rival
+## in the race this sample (missing, inactive, gliding, unstarted, finished) is dropped at once; a
+## number that jumped more than JUMP m in a sample (a snap onto another street, a hop, a finite
+## fallback of `remaining_from` where the snap failed) or is not finite is not trusted: the slot
+## keeps its last number, and after STALE such samples it is dropped. The same holds for the
+## player's own metres (then every slot waits). Pure state: check_street_meet's B23_neighbours
+## drives it alone. The HUD never settles the race (`place_of` at the finish does).
+class GapTrack extends RefCounted:
+	const SLOTS := 8
+	const TIE := 2.0
+	const CONFIRM := 2
+	const JUMP := 30.0
+	const STALE := 3
+
+	## Per slot: the side shown, the side last sampled and how many samples in a row, the
+	## metres left last sample, the last trusted gap (rival − player, m), the untrusted samples.
+	var side := PackedInt32Array()
+	var want := PackedInt32Array()
+	var seen := PackedInt32Array()
+	var left := PackedFloat32Array()
+	var delta := PackedFloat32Array()
+	var unsure := PackedInt32Array()
+	var player_left := INF
+	var player_unsure := 0
+	## The slots shown: nearest ahead and nearest behind (-1 none).
+	var ahead := -1
+	var behind := -1
+	## The player's place settled over CONFIRM samples (0 before), and the one lead event: armed
+	## once the player was settled behind someone, fired when the rival last shown ahead is settled
+	## behind while the player is settled first.
+	var place := 0
+	var lead_done := false
+	var _place_want := 0
+	var _place_seen := 0
+	var _armed := false
+	var _last_ahead := -1
+
+	func _init() -> void:
+		side.resize(SLOTS)
+		want.resize(SLOTS)
+		seen.resize(SLOTS)
+		unsure.resize(SLOTS)
+		left.resize(SLOTS)
+		delta.resize(SLOTS)
+		for k in SLOTS:
+			_reset(k)
+
+	func _reset(k: int) -> void:
+		side[k] = 0
+		want[k] = 0
+		seen[k] = 0
+		unsure[k] = 0
+		left[k] = INF
+		delta[k] = INF
+		if k == _last_ahead:
+			_last_ahead = -1
+
+	## One snapshot: the player's metres left (`sure` false when its snap failed), each slot's
+	## metres left and whether it has a rival in the race now. True when a shown name went away.
+	func sample(p_left: float, sure: bool, lefts: PackedFloat32Array, here: PackedByteArray) -> bool:
+		var was := Vector2i(ahead, behind)
+		var dropped := false
+		for k in SLOTS:
+			if k >= here.size() or here[k] == 0:
+				dropped = dropped or k == ahead or k == behind
+				_reset(k)
+		var jumped := is_finite(player_left) and is_finite(p_left) and absf(p_left - player_left) > JUMP
+		if not sure or not is_finite(p_left) or jumped:
+			if is_finite(p_left):
+				player_left = p_left
+			player_unsure += 1
+			if player_unsure >= STALE:
+				for k in SLOTS:
+					dropped = dropped or k == ahead or k == behind
+					_reset(k)
+			_pick()
+			return dropped and Vector2i(ahead, behind) != was
+		player_unsure = 0
+		player_left = p_left
+		for k in SLOTS:
+			if here[k] == 0:
+				continue
+			var l := lefts[k] if k < lefts.size() else INF
+			if not is_finite(l) or (is_finite(left[k]) and absf(l - left[k]) > JUMP):
+				if is_finite(l):
+					left[k] = l
+				unsure[k] += 1
+				if unsure[k] >= STALE:
+					dropped = dropped or k == ahead or k == behind
+					_reset(k)
+				continue
+			unsure[k] = 0
+			left[k] = l
+			var d := l - p_left
+			delta[k] = d
+			var raw := -1 if d < -TIE else (1 if d > TIE else 0)
+			if raw == want[k]:
+				seen[k] += 1
+			else:
+				want[k] = raw
+				seen[k] = 1
+			if seen[k] >= CONFIRM:
+				side[k] = raw
+		_pick()
+		return dropped and Vector2i(ahead, behind) != was
+
+	func _pick() -> void:
+		ahead = _nearest(-1, ahead)
+		behind = _nearest(1, behind)
+
+	## The nearest slot on side `s`; the one shown now stays unless another is nearer by over TIE.
+	func _nearest(s: int, now: int) -> int:
+		var best := -1
+		for k in SLOTS:
+			if side[k] == s and is_finite(delta[k]) and (best < 0 or absf(delta[k]) < absf(delta[best])):
+				best = k
+		if now >= 0 and best >= 0 and side[now] == s and is_finite(delta[now]) and absf(delta[now]) <= absf(delta[best]) + TIE:
+			return now
+		return best
+
+	## The shown slot's whole metres to the player (-1 when none).
+	func metres(k: int) -> int:
+		return roundi(absf(delta[k])) if k >= 0 and is_finite(delta[k]) else -1
+
+	## The place of the same snapshot; the slot of the rival that answers the lead, -1 none.
+	func settle_place(p: int) -> int:
+		if p == _place_want:
+			_place_seen += 1
+		else:
+			_place_want = p
+			_place_seen = 1
+		if _place_seen >= CONFIRM:
+			place = p
+		if place > 1:
+			_armed = true
+			if ahead >= 0:
+				_last_ahead = ahead
+		if lead_done or not _armed or place != 1 or _last_ahead < 0 or side[_last_ahead] != 1:
+			return -1
+		lead_done = true
+		return _last_ahead
+
+
+## A4: rival `k`'s name on the HUD [pl, en] (dialogue.json night_meet `rival_k`); the racers'
+## own `name` strings, seeds and order stay as they were.
+static func rival_name(k: int) -> Array:
+	return DialogueTable.words("night_meet", "rival_%d" % k)
+
+
+## A4: the gap line [pl, en] for the rival ahead and behind (a name [pl, en] or [] for none, the
+## whole metres): "Z PRZODU Lena 18 m · Z TYŁU Darek 9 m". When both do not fit one line of the
+## toast on a GAP_FIT_SCREEN screen in either language, only the nearer side (ahead on a tie).
+## [] when neither side has a rival.
+static func gap_line(front: Array, front_m: int, back: Array, back_m: int) -> Array:
+	var f := DialogueTable.words("night_meet", "gap_front")
+	var b := DialogueTable.words("night_meet", "gap_back")
+	var out: Array = []
+	for i in 2:
+		var parts := PackedStringArray()
+		if not front.is_empty():
+			parts.append(str(f[i]) % [front[i], front_m])
+		if not back.is_empty():
+			parts.append(str(b[i]) % [back[i], back_m])
+		out.append(" · ".join(parts))
+	if front.is_empty() and back.is_empty():
+		return []
+	if front.is_empty() or back.is_empty() or (gap_fits(out[0]) and gap_fits(out[1])):
+		return out
+	return gap_line(front, front_m, [], 0) if front_m <= back_m else gap_line([], 0, back, back_m)
+
+
+## A4: true when `text` stands in one line of the HUD's toast (hud.gd `_toast_now`: the title
+## size, TOAST_W points) on the smallest screen, GAP_FIT_SCREEN.
+static func gap_fits(text: String) -> bool:
+	var pt: float = ScreenPoints.measure(GAP_FIT_SCREEN)["pt"]
+	var size := maxi(1, roundi(UiKit.T_TITLE * pt))
+	return ThemeDB.fallback_font.get_string_size(text, HORIZONTAL_ALIGNMENT_LEFT, -1, size).x <= HINT_W * pt
 
 
 ## The questline's start on this map: a kerb on START's street near its point (searched in rings,
@@ -776,14 +1193,14 @@ static func find_start(g: LaneGraph, org: Array) -> Dictionary:
 	return {}
 
 
-## The drag strip on this map: the line START_AT m from the north end on the southbound lane
-## nearest the kerb; {} without a road there.
-static func find_strip(g: LaneGraph, m: Node3D, org: Array) -> Dictionary:
+## The drag strip on this map: the line START_AT m from `a` in the kerb lane, and the road's height
+## every STRIP_STEP m along it (`heights`, from `from` m); {ok: false} without a road there.
+static func find_strip(g: LaneGraph, _m: Node3D, org: Array) -> Dictionary:
 	var a := Notebook.project(org, float(STRIP["a"][0]), float(STRIP["a"][1]))
 	var b := Notebook.project(org, float(STRIP["b"][0]), float(STRIP["b"][1]))
 	var dir := (b - a).normalized()
 	var at := a + dir * START_AT
-	var hit: Array = g.snap(at, 25.0, dir, false, true)
+	var hit: Array = g.snap(at, 25.0, dir, false, false, true)
 	if hit.is_empty() or graph_dir_ok(g, hit, dir) == false:
 		return {"ok": false, "start": at}
 	var e: int = hit[0]
@@ -795,11 +1212,18 @@ static func find_strip(g: LaneGraph, m: Node3D, org: Array) -> Dictionary:
 	var right := Vector2(-dir.y, dir.x)
 	if (g.point_at(e, s, kerb + 1.0) - line).dot(right) < 0.0:
 		right = -right
-	var gap := absf(kerb - inner)
-	var w := line - dir * WATCH_BACK
-	var y: float = m.terrain_height(w.x, w.y) if m != null and m.has_method("terrain_height") else 0.0
+	var heights := PackedFloat32Array()
+	var y := g.height(e, s)
+	var along := -START_AT
+	while along <= QUARTER + START_AT:
+		var p := line + dir * along
+		var under: Array = g.snap(p, 8.0, dir, false, false, true)
+		if not under.is_empty():
+			y = g.surface(int(under[0]), p)
+		heights.append(y)
+		along += STRIP_STEP
 	return {"ok": (b - a).length() >= START_AT + QUARTER + 60.0, "a": a, "dir": dir, "right": right, "start": line,
-			"lane_gap": gap, "watch": Vector3(w.x, y, w.y), "e": e, "length": (b - a).length()}
+			"lane_gap": absf(kerb - inner), "e": e, "length": (b - a).length(), "heights": heights, "from": -START_AT}
 
 
 static func graph_dir_ok(g: LaneGraph, hit: Array, dir: Vector2) -> bool:
@@ -809,7 +1233,17 @@ static func graph_dir_ok(g: LaneGraph, hit: Array, dir: Vector2) -> bool:
 ## A point on the strip: `s` m past the line, `lat` m to the right of the player's lane.
 func strip_at(s: float, lat := 0.0) -> Vector3:
 	var p: Vector2 = strip["start"] + strip["dir"] * s + strip["right"] * lat
-	return Vector3(p.x, _terrain(p.x, p.y), p.y)
+	return Vector3(p.x, _strip_height(s, p), p.y)
+
+
+## The road's height `s` m past the line (the deck's, held past the samples' ends).
+func _strip_height(s: float, p: Vector2) -> float:
+	var heights: PackedFloat32Array = strip.get("heights", PackedFloat32Array())
+	if heights.is_empty():
+		return _terrain(p.x, p.y)
+	var k := clampf((s - float(strip["from"])) / STRIP_STEP, 0.0, heights.size() - 1.0)
+	var i := mini(int(k), heights.size() - 2)
+	return lerpf(heights[i], heights[i + 1], k - i)
 
 
 func strip_yaw() -> float:
@@ -822,7 +1256,7 @@ func _show_gate(on: bool) -> void:
 	if _gate == null or not bool(strip.get("ok", false)):
 		return
 	if on and _gate.mesh == null:
-		_gate.mesh = gate_mesh(float(strip["lane_gap"]) + 9.0)
+		_gate.mesh = gate_mesh(STRIP_GATE_W)
 	if on:
 		_gate.global_transform = Transform3D(Basis(Vector3.UP, strip_yaw()), strip_at(0.0, -float(strip["lane_gap"]) * 0.5))
 	_gate.visible = on
@@ -1030,7 +1464,7 @@ func _build_scene() -> void:
 	_bawarka = _car_node("bawarka", 4.6)
 	_porsze = _car_node("porsze", 4.4)
 	_skajlajner = _car_node("skajlajner", 4.6)
-	for k: String in ["show_a", "show_b", "show_a", "show_b"]:
+	for k: String in ["show_a", "show_b"]:
 		var n := _car_node(k, 4.4)
 		_show_cars.append(n)
 	for n: Node3D in [_bawarka, _porsze, _skajlajner] + _show_cars:
@@ -1139,9 +1573,8 @@ class DragTree extends Control:
 		draw_string(font, at, word, HORIZONTAL_ALIGNMENT_LEFT, -1, fs, col)
 
 
-## The drag's manual gearbox (F 2026-11-08): a rev counter at the bottom middle, 0-9 thousand, its
-## zones (yellow: get ready; green: shift now, a perfect shift; red: the limiter), the needle, the
-## gear and the speed in the middle. A tap anywhere on it shifts up (a second finger, the gas held);
+## The drag's manual gearbox (F 2026-11-08): a rev counter with the current shift grade, needle,
+## gear and speed. A tap off the HUD buttons shifts up (a second finger, the gas held);
 ## the context button (keyboard, pad A) still does too.
 class DragTacho extends Control:
 	signal shift
@@ -1153,17 +1586,41 @@ class DragTacho extends Control:
 	## Show / green from the street_meet constants (shares of the gear's cap).
 	var show_at := 0.82
 	var green_at := 0.96
-	var limiter := false
+	## Grade a tap receives at the displayed sample.
+	var grade := "early"
 	## On the line: the launch zone (shares of the rev range) shown instead of the shift zones.
 	var staging := false
 	var launch := Vector2(0.55, 0.78)
 	var _t := 0.0
+	var _touch_hint: Label
 
 	func _ready() -> void:
 		mouse_filter = Control.MOUSE_FILTER_IGNORE
 		# The offsets too (F 2026-11-08: with the anchors alone the control stayed 0 × 0 under the
 		# HUD's CanvasLayer and the tree drew as a sliver in the top-left corner).
 		set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+		_touch_hint = Label.new()
+		_touch_hint.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		_touch_hint.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+		_touch_hint.add_theme_color_override("font_outline_color", Color(0.03, 0.03, 0.04, 0.9))
+		_touch_hint.add_theme_constant_override("outline_size", 4)
+		_touch_hint.hide()
+		add_child(_touch_hint)
+		resized.connect(_layout_touch_hint)
+		_layout_touch_hint()
+
+	## An independent label keeps the instruction in place through the dial's grade changes.
+	func show_touch_hint(on: bool) -> void:
+		if on:
+			var words := DialogueTable.words("night_meet", "drag_touch_shift")
+			_touch_hint.text = Lang.pick(words[0], words[1])
+		_touch_hint.visible = on
+
+	func _layout_touch_hint() -> void:
+		var r := radius()
+		_touch_hint.add_theme_font_size_override("font_size", roundi(r * 0.18))
+		_touch_hint.position = Vector2(0.0, centre().y - r * 1.55)
+		_touch_hint.size.x = size.x
 
 	func radius() -> float:
 		return clampf(size.y * 0.15, 64.0, 200.0)
@@ -1176,16 +1633,21 @@ class DragTacho extends Control:
 	static func dial(x: float) -> float:
 		return (1000.0 + 7000.0 * clampf(x, 0.0, 1.1)) / 9000.0
 
+	## Needle bounce on the limiter is disabled in Calm.
+	func limiter_offset() -> float:
+		return 0.012 * sin(_t * 70.0) + 0.015 if k >= 0.995 and not Access.calm else 0.0
+
 	func _process(dt: float) -> void:
 		if visible:
 			_t += dt
 			queue_redraw()
 
 	func _input(event: InputEvent) -> void:
-		if not visible:
+		if not is_visible_in_tree() or staging or gear >= gears - 1:
 			return
-		if event is InputEventScreenTouch and (event as InputEventScreenTouch).pressed:
-			if (event as InputEventScreenTouch).position.distance_to(centre()) <= radius() * 1.2:
+		if event is InputEventScreenTouch and event.pressed:
+			var controls := get_parent()
+			if controls.has_method("allows_drag_shift_touch") and controls.allows_drag_shift_touch(event.position):
 				get_viewport().set_input_as_handled()
 				shift.emit()
 
@@ -1200,8 +1662,15 @@ class DragTacho extends Control:
 		var r := radius()
 		var c := centre()
 		var top := gear >= gears - 1
-		var in_green := not top and not staging and k >= green_at
-		var flash := limiter and fmod(_t, 0.2) < 0.1
+		var phase := grade
+		var in_green := not top and not staging and phase == "perfect"
+		var late := not top and not staging and phase == "late"
+		var limiter_red := late and (Access.calm or fmod(_t, 0.2) < 0.1)
+		var shift_colour := Color(1, 1, 1, 0.75)
+		if in_green:
+			shift_colour = Color("#3cff6a")
+		elif limiter_red:
+			shift_colour = Color("#ff2a2a")
 		draw_circle(c, r * 1.08, Color(0.04, 0.04, 0.05, 0.86))
 		var w := r * 0.13
 		_arc(c, r * 0.9, 0.0, 1.0, w, Color(1, 1, 1, 0.14))
@@ -1210,7 +1679,7 @@ class DragTacho extends Control:
 			_arc(c, r * 0.9, dial(launch.x), dial(launch.y), w * (1.35 if in_l else 1.0), Color("#38f6ff"))
 		elif not top:
 			_arc(c, r * 0.9, dial(show_at), dial(green_at), w, Color("#ffb21e"))
-			_arc(c, r * 0.9, dial(green_at), dial(1.0), w * (1.35 if in_green else 1.0), Color("#3cff6a"))
+			_arc(c, r * 0.9, dial(green_at), dial(1.0), w * (1.35 if in_green else 1.0), shift_colour)
 		_arc(c, r * 0.9, dial(1.0), 1.0, w, Color("#ff2a2a"))
 		var font := get_theme_default_font()
 		for n in 10:
@@ -1220,9 +1689,7 @@ class DragTacho extends Control:
 			var fs := int(r * 0.13)
 			var tw := font.get_string_size(str(n), HORIZONTAL_ALIGNMENT_LEFT, -1, fs).x
 			draw_string(font, c + dir * r * 0.6 + Vector2(-tw * 0.5, fs * 0.35), str(n), HORIZONTAL_ALIGNMENT_LEFT, -1, fs, Color(1, 1, 1, 0.6))
-		var f := dial(k)
-		if k >= 0.995:
-			f += 0.012 * sin(_t * 70.0) + 0.015  # bouncing on the limiter
+		var f := dial(k) + (0.0 if staging else limiter_offset())
 		var a := deg_to_rad(135.0) + deg_to_rad(270.0) * f
 		var nd := Vector2(cos(a), sin(a))
 		draw_line(c - nd * r * 0.12, c + nd * r * 0.86, Color("#ff3d6e"), maxf(3.0, r * 0.045), true)
@@ -1236,16 +1703,21 @@ class DragTacho extends Control:
 		var sw := font.get_string_size(sp, HORIZONTAL_ALIGNMENT_LEFT, -1, ss).x
 		draw_string(font, c + Vector2(-sw * 0.5, r * 0.5), sp, HORIZONTAL_ALIGNMENT_LEFT, -1, ss, Color(1, 1, 1, 0.8))
 		# PT-50: the shift word only from the yellow.
-		if (top or k < show_at) and not staging:
+		if (top or phase == "early") and not staging:
 			return
-		var word := Lang.pick("BIEG ⬆ TERAZ!", "SHIFT ⬆ NOW!") if in_green or limiter else Lang.pick("BIEG ⬆", "SHIFT ⬆")
+		var word := Lang.pick("BIEG ⬆", "SHIFT ⬆")
 		if staging:
 			word = Lang.pick("GAZ: OBROTY W NIEBIESKIM", "GAS: REVS IN THE BLUE")
+		elif in_green:
+			word = Lang.pick("BIEG ⬆ TERAZ!", "SHIFT ⬆ NOW!")
+		elif phase == "good":
+			word = Lang.pick("BIEG ⬆ DOBRZE", "SHIFT ⬆ GOOD")
+		elif late:
+			word = Lang.pick("BIEG ⬆ ZA PÓŹNO", "SHIFT ⬆ LATE")
 		var ws := int(r * 0.2)
 		var ww := font.get_string_size(word, HORIZONTAL_ALIGNMENT_LEFT, -1, ws).x
-		var col := Color("#ff2a2a") if flash else (Color("#3cff6a") if in_green else Color(1, 1, 1, 0.75))
 		draw_string_outline(font, c + Vector2(-ww * 0.5, -r * 1.16), word, HORIZONTAL_ALIGNMENT_LEFT, -1, ws, maxi(3, ws / 6), Color(0.03, 0.03, 0.04, 0.9))
-		draw_string(font, c + Vector2(-ww * 0.5, -r * 1.16), word, HORIZONTAL_ALIGNMENT_LEFT, -1, ws, col)
+		draw_string(font, c + Vector2(-ww * 0.5, -r * 1.16), word, HORIZONTAL_ALIGNMENT_LEFT, -1, ws, shift_colour)
 
 
 # --- the frame ------------------------------------------------------------------------------
@@ -1254,9 +1726,9 @@ func _process(dt: float) -> void:
 	if dt <= 0.0:
 		return
 	var t0 := Time.get_ticks_usec()
-	if _scene.visible:
+	if _scene.visible and (_drifting or _crowd_run > 0.0):
 		_scene_frame(dt)
-	if not _racers.is_empty():
+	if not _racers.is_empty() and (not _stadium_cast or _tandem or not _ring_late.is_empty()):
 		_glides(dt)
 		_racer_dots()
 	if _race != null:
@@ -1269,11 +1741,13 @@ func _process(dt: float) -> void:
 		_cordon_frame(dt)
 	if _search_t >= 0.0:
 		_search_frame(dt)
-	if not _shows.is_empty():
-		_shows_frame(dt)
+	if not _show_profile.is_empty():
+		_show_frame(dt)
 	if stage == Stage.LINE or stage == Stage.DRAG:
 		_drag_frame(dt)
 	super._process(dt)
+	if stage == Stage.MEET or stage == Stage.MEET2:
+		_meet_frame(dt)
 	spent_usec += Time.get_ticks_usec() - t0
 
 
@@ -1287,6 +1761,8 @@ func _tick(dt: float) -> void:
 		return
 	_due = _step_t
 	_step_t = 0.0
+	if not _parked_to_release.is_empty():
+		_release_parked()
 	var v: Array = vehicle.call() if vehicle.is_valid() else [Vector3.ZERO, 0.0, false]
 	_at = v[0]
 	_kmh = v[1]
@@ -1294,6 +1770,15 @@ func _tick(dt: float) -> void:
 	if stage != Stage.NONE:
 		_night_t += _due
 		_mandat_poll()
+	if _search_t >= 0.0:
+		_search_check()
+	if not _ring_late.is_empty():
+		var c2: Vector3 = meets[1]["at"]
+		_ring_late_step(Vector2(_at.x - c2.x, _at.z - c2.z).length() < MEET_R)
+	if _stadium_cast and not _tandem:
+		_stadium_leave()
+	if stage == Stage.DRAG:
+		_drag_touch_hint()
 	if not _cordon.is_empty():
 		var c0: Vector3 = (_cordon[0]["to"] as Vector3)
 		var raiding := stage == Stage.RAID or stage == Stage.RAID2
@@ -1322,47 +1807,40 @@ func _run_tick(_dt: float) -> void:
 		return
 	match stage:
 		Stage.TO_MEET:
-			var m: Dictionary = meets[0]
+			var m: Dictionary = meets[meet_i]
+			if not _airborne and (meet_i == 1 or _gap_distance(_at) <= MEET_APPROACH_R):
+				_approach_talk()
+			if _crowd_due > 0 and meet_i == 1 and not _airborne and _gap_distance(_at) <= MEET_APPROACH_R:
+				_crowd_react()
 			_status("%s · SPOT" % String(m["name"][0]).to_upper(), "Stań w luce między autami", "Park in the gap between the cars",
 					_at, m["gap"], COLOUR)
 			if _arrived(_due, _at, _kmh, m["gap"], MEET_R):
-				if _night_t <= _punctual:
+				if meet_i == 0 and _night_t <= _punctual:
 					_pot_add(POT_ON_TIME, "NA CZAS", "ON TIME")
-				_start_meet(0)
-		Stage.MEET, Stage.MEET2:
-			_talk_t -= _due
-			var lines: Array = MEET_LINES if stage == Stage.MEET else MEET2_LINES
-			if _talk_t <= 0.0 and _talk_i < lines.size():
-				_line(lines[_talk_i])
-				_talk_i += 1
-				_talk_t = MEET_TALK / float(lines.size())
-			elif _talk_t <= 0.0:
-				if _tell_t < 0.0:
-					_tell()
-				else:
-					_tell_t -= _due
-					if _tell_t <= 0.0:
-						_tell_t = -1.0
-						_raid()
+				_start_meet(meet_i)
 		Stage.RAID, Stage.RAID2:
 			_t_raid(_due)
 		Stage.RACE:
 			_race_status()
-		Stage.TO_DRAG:
-			_status("ZIELENIECKA · DRAG", "Zatrzymaj się przy starcie", "Stop by the start line", _at, strip["watch"], COLOUR)
-			if _arrived(_due, _at, _kmh, strip["watch"], MEET_R * 1.6):
+		Stage.TO_DRAG, Stage.WATCH:
+			var line_at := strip_at(0.0)
+			var distance := Vector2(_at.x, _at.z).distance_to(Vector2(line_at.x, line_at.z))
+			if absf(_at.y - line_at.y) > STRIP_LEVEL * 2.0:
+				distance = INF  # on the road under the flyover
+			if stage == Stage.TO_DRAG and not _airborne and distance <= DRAG_APPROACH_R:
 				_watch()
-		Stage.WATCH:
-			if _shows.is_empty():
-				if not _drag_line_set:
-					_drag_line_set = true
-					var line_at := strip_at(0.0)
-					set_target(Vector2(line_at.x, line_at.z), false, line_at, LINE_R * 0.6)
+			if stage == Stage.WATCH:
 				if _button_needed() and not hud.pill_shown("drag"):
 					hud.show_pill("START DRAG", "START DRAG", "drag")
-				_status("ZIELENIECKA · DRAG", "Stań na linii pod bramą", "Stop on the line under the gate", _at, strip_at(0.0), COLOUR)
-				if _arrived(_due, _at, _kmh, strip_at(0.0), LINE_R):
-					_stage()
+				elif not _button_needed() and hud.pill_shown("drag"):
+					hud.hide_pill()
+			# Keep the stage's automatic status toast from taking the search objective's slot.
+			var hint := "" if _search_t >= 0.0 else "Wjedź powoli na linię pod bramą"
+			var hint_en := "" if _search_t >= 0.0 else "Drive slowly onto the line under the gate"
+			_status("%s · DRAG" % STRIP["short"], hint, hint_en,
+					_at, line_at, COLOUR)
+			if stage == Stage.WATCH and not _airborne and distance <= LINE_R and _kmh <= STAGE_KMH:
+				_stage()
 
 
 func _hour() -> float:
@@ -1371,13 +1849,17 @@ func _hour() -> float:
 
 
 func _free() -> bool:
-	return free_now.is_valid() and bool(free_now.call()) and meets.size() >= 2 and bool(strip.get("ok", false))
+	return free_now.is_valid() and bool(free_now.call()) and _course_ready()
+
+
+func _course_ready() -> bool:
+	return meets.size() >= 2 and not meets[1]["finish"].is_empty() and bool(strip.get("ok", false))
 
 
 ## Keep the driver in the car through the meets, raids and races. An airborne pilot can land.
 func grounded() -> Array:
 	if stage not in [Stage.MEET, Stage.RAID, Stage.RACE, Stage.MEET2, Stage.RAID2,
-			Stage.TO_DRAG, Stage.WATCH, Stage.LINE, Stage.DRAG]:
+			Stage.TO_DRAG, Stage.WATCH, Stage.LINE, Stage.DRAG] and not (stage == Stage.TO_MEET and meet_i == 1):
 		return []
 	if vehicle.is_valid() and bool(vehicle.call()[2]):
 		return []
@@ -1389,24 +1871,22 @@ func under_way() -> bool:
 	return phase == Phase.RUN
 
 
-## The arrow to the line shows the moment the last exhibition pair is gone; its ring and START
-## DRAG come on the next step.
-func has_target() -> bool:
-	return super.has_target() or (phase == Phase.RUN and stage == Stage.WATCH and _shows.is_empty())
-
-
 ## The arrow leads to the spot itself (its own height).
 func target_position() -> Vector3:
 	match stage:
 		Stage.TO_MEET:
-			return meets[0]["gap"]
+			return meets[meet_i]["gap"]
 		Stage.RACE:
-			return meets[1]["at"]
-		Stage.TO_DRAG:
-			return strip["watch"]
-		Stage.WATCH:
+			return _race_goal()
+		Stage.TO_DRAG, Stage.WATCH:
 			return strip_at(0.0)
 	return _target
+
+
+## Where the race leads now: the gate until the player is through it, then the finish.
+func _race_goal() -> Vector3:
+	var finish: Dictionary = meets[1]["finish"]
+	return finish["gate_at"] if _race != null and not _race.gate_passed else finish["at"]
 
 
 func target_colour() -> Color:
@@ -1441,7 +1921,7 @@ static func beat_of(st: int) -> int:
 
 ## The night bar (3.2): five pips, the beat under way lit, and the pot: "●●○○○ · 140 zł".
 func night_bar() -> String:
-	var b := beat_of(stage)
+	var b := beat_of(Stage.MEET2 if stage == Stage.TO_MEET and meet_i == 1 else stage)
 	var bar := ""
 	for i in PIPS:
 		bar += "●" if i <= b else "○"
@@ -1465,11 +1945,11 @@ func _pot_add(zl: int, pl: String, en: String) -> void:
 	_log("pot +%d (%s) = %d" % [zl, en, pot])
 
 
-## The wallet's cautions today (the joke notebook), 0 where there is none (tests).
-func _cautions_now() -> int:
-	if wallet != null and "cautions_today" in wallet:
-		return int(wallet.cautions_today)
-	return 0
+## The joke notebook's last date and its count on that date.
+func _cautions_now() -> Vector2i:
+	if wallet != null and "cautions_day" in wallet:
+		return Vector2i(wallet.cautions_day, wallet.cautions_today)
+	return Vector2i.ZERO
 
 
 ## A caution written in the night halves the pot (MANDAT), once per caution; never to nothing by itself.
@@ -1477,25 +1957,37 @@ func _mandat_poll() -> void:
 	if stage == Stage.NONE or stage == Stage.RESULT:
 		return
 	var c := _cautions_now()
-	if c < _cautions_seen:
-		_cautions_seen = c  # the day turned over: the notebook starts again
-	elif c > _cautions_seen:
-		_cautions_seen = c
+	var is_new := c.y > 0 and (c.x != _cautions_seen.x or c.y > _cautions_seen.y)
+	_cautions_seen = c
+	if is_new and not _raid2_pursuit:
 		_fine_pot()
 
 
 ## MANDAT: the pot halves (never to nothing by itself), with its toast.
-func _fine_pot() -> void:
+func _fine_pot(raid_resolved := false) -> void:
+	var was := pot
 	if pot > 0:
-		var was := pot
 		pot = maxi(pot / 2, 1)
-		if pot != was and wallet != null and not wallet.meet_rematch().is_empty():
-			wallet.set_meet_rematch(pot, _pot_halved)
-			wallet.save()
 		var w := _w("pot_fine")
 		hud.toast(str(w[0]) % [was, pot], str(w[1]) % [was, pot])
 		pot_parts.append([pot - was, "MANDAT", "FINE"])
 		_log("mandat: pot %d -> %d" % [was, pot])
+	if pot != was or raid_resolved:
+		_save_stake(raid_resolved)
+
+
+## Keep the stake and resume point together in the existing race or rematch checkpoint.
+func _save_stake(raid_resolved: bool) -> void:
+	if wallet == null:
+		return
+	if not wallet.meet_rematch().is_empty():
+		wallet.set_meet_rematch(pot, _pot_halved)
+	elif place > 0 and run_story == "meet" and cut_short():
+		var after_raid: bool = raid_resolved or bool(wallet.meet_night().get("raid_resolved", false))
+		wallet.set_meet_night(_night, place, pot, after_raid)
+	else:
+		return
+	wallet.save()
 
 
 func _arrived(dt: float, at: Vector3, kmh: float, to: Vector3, r: float) -> bool:
@@ -1531,11 +2023,32 @@ func _line(l: Array, seconds := 4.5) -> void:
 	dialogue.bubbles.say(anchor, who, String(l[1]), String(l[2]), seconds, BUBBLE)
 
 
+## A banner's timer belongs to this run, this drag attempt and this exact HUD show.
+func _show_meet_banner(message: String, colour: Color, seconds := 0.0) -> void:
+	hud.show_banner(message, colour)
+	_banner_serial = int(hud.banner_serial)
+	if seconds <= 0.0:
+		return
+	var run := run_serial
+	var attempt := _drag_attempt
+	var banner := _banner_serial
+	get_tree().create_timer(seconds).timeout.connect(func() -> void:
+		if phase == Phase.RUN and run == run_serial and attempt == _drag_attempt and banner == _banner_serial:
+			_hide_meet_banner())
+
+
+## Release the meet's banner without hiding a newer message from another HUD caller.
+func _hide_meet_banner() -> void:
+	if hud != null and _banner_serial == int(hud.banner_serial):
+		hud.hide_banner()
+	_banner_serial = -1
+
+
 # --- the call ---------------------------------------------------------------------------------
 
 ## The phone rings (--meet-call too). False with no meets or unless idle.
 func ring() -> bool:
-	if meets.size() < 2 or not bool(strip.get("ok", false)) or phase != Phase.IDLE:
+	if not _course_ready() or phase != Phase.IDLE:
 		return false
 	_hold_t = 0.0
 	return super.ring()
@@ -1548,14 +2061,15 @@ func _call_card() -> Dictionary:
 
 func _offer_card() -> Dictionary:
 	return {"title": ["📞 DAREK", FRIEND], "face": "Darek",
-			"body": ["„Siema! Dziś spot %s na Placu Defilad. Lena kręci bączki, Tadek przywiózł Skajlajnera. Wpadasz? Tylko cicho, bo psy też czytają internet.”" % CLUB,
-					"\"Hey! The %s meets tonight on Plac Defilad. Lena's doing donuts, Tadek brought the Skajlajner. You in? Keep it quiet, the cops read the internet too.\"" % CLUB]}
+			"body": ["„Siema! Dziś spot %s na placu Teatralnym. Lena kręci bączki, Tadek przywiózł Skajlajnera. Wpadasz? Tylko cicho, bo psy też czytają internet.”" % CLUB,
+					"\"Hey! The %s meets tonight on Plac Teatralny. Lena's doing donuts, Tadek brought the Skajlajner. You in? Keep it quiet, the cops read the internet too.\"" % CLUB]}
 
 
-## Declining a cut-short run releases the rematch with the kit's saved run mark.
+## Declining a cut-short run clears its checkpoints with the kit's saved run mark.
 func _declined() -> void:
 	if wallet != null and story_mark.is_valid() and cut_short():
 		wallet.clear_meet_rematch()
+		wallet.clear_meet_night()
 	super._declined()
 
 
@@ -1573,15 +2087,15 @@ func _refused(timed_out: bool) -> void:
 
 
 ## F 2026-12-03 ("in drag it's not useful to have something there"): on touch the top row's context
-## button stays empty through the drag, since stopping on the line stages the car and a tap on the rev
-## counter shifts. Keys (M) and the pad (A) press the context button, so START DRAG and ⬆ BIEG show
+## button stays empty through the drag, since stopping on the line stages the car and a tap on free
+## screen space shifts. Keys (M) and the pad (A) press the context button, so START DRAG and ⬆ BIEG show
 ## for them only.
 func _button_needed() -> bool:
 	return hud.get("pad_mode") == true or hud.get("keys_mode") == true
 
 
 func _on_context(owner: String) -> void:
-	if owner == "drag" and stage == Stage.WATCH:
+	if owner == "drag" and stage == Stage.WATCH and _button_needed():
 		_stage()
 	elif owner == "drag_shift" and stage == Stage.DRAG:
 		_shift_pressed()
@@ -1589,34 +2103,45 @@ func _on_context(owner: String) -> void:
 
 ## Darek in person at the start spot (story_quests.gd's WCHODZĘ!): the same as JADĘ! on the call.
 func meet_in_person() -> bool:
-	if meets.size() < 2 or not bool(strip.get("ok", false)) or phase != Phase.IDLE:
+	if not _course_ready() or phase != Phase.IDLE:
 		return false
 	start()
 	return true
 
 
-## An accepted drag rematch waits for a free moment, including before the first valid drag.
+## A paid race or accepted rematch waits for a free moment to resume.
 func _keep_resume_waiting(id: String) -> bool:
-	return (id == "meet" and wallet != null and not wallet.meet_rematch().is_empty()) or super._keep_resume_waiting(id)
+	if id == "meet" and wallet != null:
+		if not wallet.meet_rematch().is_empty() or int(wallet.meet_night().get("place", 0)) > 0:
+			return true
+	return super._keep_resume_waiting(id)
 
 
-## The approach toast names the first meet so the player knows where to go.
+## The approach toast names the meet the player needs to reach.
 func _meet_directions() -> Array:
-	var meet_name: Array = meets[0]["name"]
+	var meet_name: Array = meets[meet_i]["name"]
 	return ["Jedź na spot: %s" % meet_name[0], "Drive to the meet: %s" % meet_name[1]]
 
 
-## Resume an accepted rematch at the strip, or open the night at the Plac Defilad meet.
+## Reopen at the last checkpoint, or start a new night at the first meet.
 func _begin() -> void:
-	nights += 1
 	pot = 0
+	place = 0
+	last_pay = []
 	_pot_halved = false
 	pot_parts.clear()
 	_night_t = 0.0
 	_tell_t = -1.0
 	raid_clean = false
+	_raid2_pursuit = false
 	_cautions_seen = _cautions_now()
-	var rematch: Dictionary = wallet.meet_rematch() if wallet != null and run_story != "" else {}
+	var resumable := wallet != null and run_story == "meet" and cut_short()
+	var saved: Dictionary = wallet.meet_night() if resumable else {}
+	_night = int(saved.get("tier", _saved_night()))
+	if resumable and saved.is_empty():
+		wallet.set_meet_night(_night)
+		wallet.save()
+	var rematch: Dictionary = wallet.meet_rematch() if resumable else {}
 	if not rematch.is_empty():
 		pot = rematch["stake"]
 		_pot_halved = rematch["earned"]
@@ -1625,27 +2150,44 @@ func _begin() -> void:
 		# If a stop holds the car, keep its stake and let it stage from the line when free.
 		stage = Stage.WATCH
 		_hold_t = 0.0
-		_drag_line_set = false
 		_show_gate(true)
+		_target_drag_line()
 		_stage()
 		return
 	var g0: Vector3 = meets[0]["gap"]
 	_punctual = maxf(POT_PUNCTUAL, Vector2(_at.x, _at.z).distance_to(Vector2(g0.x, g0.z)) * PUNCT_PER_M)
-	_show_meet(0)
-	var g: Vector3 = meets[0]["gap"]
-	set_target(Vector2(g.x, g.z), false, g, MEET_R * 0.7)
-	stage = Stage.TO_MEET
-	_hold_t = 0.0
-	var directions := _meet_directions()
-	hud.toast(directions[0], directions[1])
-	_log("accepted: to %s" % meets[0]["id"])
+	place = int(saved.get("place", 0))
+	if place > 0:
+		last_pay = place_pay(place)
+		pot = int(saved["stake"])
+		if bool(saved.get("raid_resolved", false)):
+			meet_i = 1
+			_approach_drag()
+			return
+		_show_second_meet()
+	else:
+		_show_meet(0)
+	_approach_meet()
+	_log("accepted: to %s" % meets[meet_i]["id"])
 
 
 # --- the meets --------------------------------------------------------------------------------
 
+func _approach_meet() -> void:
+	var gap: Vector3 = meets[meet_i]["gap"]
+	set_target(Vector2(gap.x, gap.z), false, gap, MEET_R * 0.7)
+	stage = Stage.TO_MEET
+	_hold_t = 0.0
+	_talk_i = 0
+	_talk_t = 0.0
+	var directions := _meet_directions()
+	hud.toast(directions[0], directions[1])
+
+
 ## The scene at meet `i`: the marks and the drift in the middle (meet 0 only), the crowd, the ring
 ## of parked racers (traffic's pool cars, or the racers who got here), Darek's car.
 func _show_meet(i: int) -> void:
+	_retire_stadium_cast()
 	meet_i = i
 	var m: Dictionary = meets[i]
 	var c: Vector3 = m["at"]
@@ -1671,7 +2213,7 @@ func _show_meet(i: int) -> void:
 		cm.set_instance_transform(k, Transform3D(Basis(Vector3.UP, atan2(p.x, p.z)), p))
 	_crowd.visible = true
 	var slots: Array = m["slots"]
-	if i == 0:
+	if i == 0 or _racers.is_empty():
 		_racers.clear()
 		var e: int = m["door"]["e"]
 		var s: float = m["door"]["s"]
@@ -1695,19 +2237,54 @@ func _put_node(n: Node3D, at: Vector3, yaw: float) -> void:
 	n.visible = true
 
 
-## Stopped in the ring: the club talks.
+func _gap_distance(at: Vector3) -> float:
+	var gap: Vector3 = meets[meet_i]["gap"]
+	return Vector2(at.x, at.z).distance_to(Vector2(gap.x, gap.z))
+
+
+func _approach_talk() -> void:
+	var lines: Array = MEET_LINES if meet_i == 0 else MEET2_LINES
+	if _talk_i >= lines.size() or _run_t < _talk_t:
+		return
+	var line: Array = lines[_talk_i]
+	_line([line[0]] + DialogueTable.words("night_meet", line[1]), MEET_LINE_S)
+	_talk_i += 1
+	_talk_t = _run_t + MEET_LINE_S
+
+
+## Stopped in the ring: start the warning clock regardless of the conversation.
 func _start_meet(i: int) -> void:
+	_crowd_due = 0
 	hide_status()
 	clear_target()
 	stage = Stage.MEET if i == 0 else Stage.MEET2
-	_talk_i = 0
-	_talk_t = 0.5
+	_stage_t = 0.0
+	if i == 1:
+		_ring_late_step(true)  # OP21-A1: whoever is still on the road drives in now
 	_log("at meet %s" % meets[i]["id"])
 
 
-## Is a player at `at` already clear of the ring (the gap `gap`) when the sirens land?
-static func is_clean(at: Vector3, gap: Vector3) -> bool:
-	return Vector2(at.x, at.z).distance_to(Vector2(gap.x, gap.z)) >= CLEAN_M
+## Sample both sides of the cordon at frame rate so even a quick exit is measured against the cue.
+func _meet_frame(dt: float) -> void:
+	var v: Array = vehicle.call() if vehicle.is_valid() else [_at, _kmh, _airborne]
+	var side := _gap_distance(v[0]) - CLEAN_M
+	var grounded_now := not bool(v[2])
+	var inside := grounded_now and side < 0.0
+	if _tell_t < 0.0:
+		_stage_t += dt
+		if _stage_t >= MEET_WARNING_IN or side >= 0.0:
+			_escape_inside = inside
+			_escape_crossed = false
+			_tell()
+		elif grounded_now:
+			_approach_talk()
+		return
+	if _escape_inside and grounded_now and side >= 0.0:
+		_escape_crossed = true
+	_escape_inside = inside
+	_tell_t -= dt
+	if _tell_t <= 0.0:
+		_raid(_escape_crossed and grounded_now and side >= 0.0)
 
 
 ## The tell (critique 3.3): the sirens are heard RAID_TELL s before NALOT, from the side the cordon will
@@ -1723,19 +2300,23 @@ func _tell() -> void:
 	if police != null and "sfx" in police and police.sfx != null:
 		var m: Dictionary = meets[meet_i]
 		var c: Vector3 = m["at"]
-		police.sfx.police_siren(c + Vector3(60.0, 0.0, 0.0))
+		police.sfx.meet_warning_siren(c + Vector3(60.0, 0.0, 0.0))
 	Access.buzz(30, 0.4)
 	_log("siren tell")
 
 
-## The sirens: police.gd's raid on the meet, the crowd runs, every racer scatters.
-func _raid() -> void:
-	var m: Dictionary = meets[meet_i]
+## The warning belongs to the meet. The police retain their chase siren.
+func _stop_tell() -> void:
+	_tell_t = -1.0
 	if police != null and "sfx" in police and police.sfx != null:
-		police.sfx.police_siren(Vector3.INF)
-	# CZYSTO: already well away from the ring when the sirens land: no cordon boxes anyone in.
-	var gap: Vector3 = m["gap"]
-	raid_clean = is_clean(_at, gap)
+		police.sfx.meet_warning_siren(Vector3.INF)
+
+
+## The sirens scatter the opening pack. At the stadium the crowd runs and the search starts.
+func _raid(clean_exit := false) -> void:
+	var m: Dictionary = meets[meet_i]
+	_stop_tell()
+	raid_clean = clean_exit
 	if raid_clean:
 		_pot_add(POT_CLEAN, "CZYSTO!", "CLEAN!")
 		hud.cue("checkpoint")
@@ -1744,11 +2325,13 @@ func _raid() -> void:
 	_chase_seen = false
 	_chasers_sent = false
 	_line(RAID_LINES[0], 3.0)
-	get_tree().create_timer(1.2).timeout.connect(func() -> void: _line(RAID_LINES[1 + (meet_i % 2)], 3.5))
-	hud.show_banner("NALOT!", COLOUR)
-	get_tree().create_timer(1.6).timeout.connect(func() -> void:
-		if hud != null:
-			hud.hide_banner())
+	var run := run_serial
+	var raid_stage := stage
+	var reply: Array = RAID_LINES[1 + (meet_i % 2)]
+	get_tree().create_timer(1.2).timeout.connect(func() -> void:
+		if run == run_serial and stage == raid_stage:
+			_line(reply, 3.5))
+	_show_meet_banner("NALOT!", COLOUR, 1.6)
 	var sent := 0
 	if meet_i == 1:
 		_search_begin()
@@ -1757,9 +2340,12 @@ func _raid() -> void:
 	_crowd_run = 0.01
 	_drifting = false
 	_tandem = false
-	_scatter()
 	if meet_i == 0:
+		_scatter()
 		_race_prepare()
+	else:
+		_glow_frame()
+		_racer_dots()
 	var boxed := 0 if (raid_clean or meet_i == 1) else _cordon_in()
 	_log("raid at %s: %d patrol cars, %d in the cordon" % [m["id"], sent, boxed])
 
@@ -1782,6 +2368,10 @@ func _t_raid(dt: float) -> void:
 
 
 func _on_chase_ended(how: String) -> void:
+	if _raid2_pursuit:
+		# The police may write the caution and end the pursuit between two meet ticks.
+		_mandat_poll()
+		_raid2_pursuit = false
 	if stage == Stage.RAID or stage == Stage.RAID2:
 		_log("chase ended: %s" % how)
 		_chase_seen = true
@@ -1807,12 +2397,28 @@ func _search_begin() -> void:
 	var c: Vector3 = meets[1]["at"]
 	var to := strip_at(0.0)
 	var ang := atan2(to.z - c.z, to.x - c.x) if bool(strip.get("ok", false)) else 0.0
-	_exit_a = _exit_point(c, ang)
-	_exit_b = _exit_point(c, ang + PI * 0.8)
+	var exits: Array = meets[1].get("exits", [])
+	if exits.size() == 2:
+		_exit_a = Vector3(exits[0].x, _terrain(exits[0].x, exits[0].y), exits[0].y)
+		_exit_b = Vector3(exits[1].x, _terrain(exits[1].x, exits[1].y), exits[1].y)
+	else:
+		_exit_a = _exit_point(c, ang)
+		_exit_b = _exit_point(c, ang + PI * 0.8)
+	if police != null and police.has_method("scene_car"):
+		var door: Dictionary = meets[1]["door"]
+		var out := _exit_b - c
+		_stadium_patrol = police.scene_car(int(door["e"]), 0, float(door["s"]), _exit_b,
+				atan2(out.x, out.z), 0, true)
 	_search_t = 0.0
+	_search_sample_t = 0.0
+	var at: Vector3 = vehicle.call()[0] if vehicle.is_valid() else _at
+	_search_sample_at = Vector2(at.x, at.z)
 	search_found = false
 	search_clear = false
+	_search_frame(0.0)
 	_pool.visible = true
+	var words := DialogueTable.words("night_meet", "searchlight_objective")
+	hud.toast(words[0], words[1], Messages.QUEST_LINE, SEARCH_OBJECTIVE)
 	_log("searchlight: exits %s and %s" % [str(_exit_a), str(_exit_b)])
 
 
@@ -1823,43 +2429,83 @@ func search_pos(t: float) -> Vector3:
 	return _exit_a.lerp(_exit_b, clampf((t - SEARCH_LIT) / (SEARCH_T - SEARCH_LIT), 0.0, 1.0))
 
 
-## Per frame: the pool moves, you are found inside it or still in the square when it has looked everywhere,
-## you are clear once SEARCH_LEAVE m out.
+## Keep the visible pool moving smoothly. The quarter-second tick sweeps its collision.
 func _search_frame(dt: float) -> void:
 	_search_t += dt
-	var p := Vector2(_at.x, _at.z)
-	var c: Vector3 = meets[1]["at"]
 	var pool := search_pos(_search_t)
-	var red := fmod(_search_t * 4.0, 1.0) < 0.5
-	var on := 0.0 if Access.calm else 1.0
 	var sc := SEARCH_R / 3.6
 	_pool.multimesh.set_instance_transform(0, Transform3D(Basis().scaled(Vector3(sc, 1.0, sc)), pool + Vector3(0, 0.07, 0)))
-	_pool.multimesh.set_instance_color(0, Color(1.0, 0.95, 0.75, 0.55 * on) if not red else Color(0.85, 0.9, 1.0, 0.55 * on))
-	if p.distance_to(Vector2(c.x, c.z)) >= SEARCH_LEAVE:
+	_pool.multimesh.set_instance_color(0, _search_colour(_search_t, Access.calm))
+
+
+## Calm holds one tint at the same opacity as the ordinary pool.
+static func _search_colour(t: float, calm: bool) -> Color:
+	var cool := not calm and fmod(t * 4.0, 1.0) < 0.5
+	return Color(0.85, 0.9, 1.0, 0.55) if cool else Color(1.0, 0.95, 0.75, 0.55)
+
+
+## Sweep in the pool's frame of reference. Split the sample when the stationary pool starts moving.
+func _search_check() -> void:
+	var c: Vector3 = meets[1]["at"]
+	var centre := Vector2(c.x, c.z)
+	var from := _search_sample_at
+	var start := _search_sample_t
+	var end := minf(_search_t, SEARCH_T)
+	var at := Vector2(_at.x, _at.z)
+	if _search_t > end:
+		at = from.lerp(at, (end - start) / (_search_t - start))
+	var escaped_at_start := from.distance_squared_to(centre) >= SEARCH_LEAVE * SEARCH_LEAVE
+	if not escaped_at_start:
+		if start < SEARCH_LIT and end > SEARCH_LIT:
+			var mid := from.lerp(at, (SEARCH_LIT - start) / (end - start))
+			if _search_crossed(from, mid, start, SEARCH_LIT):
+				_search_found()
+				return
+			from = mid
+			start = SEARCH_LIT
+		if _search_crossed(from, at, start, end):
+			_search_found()
+			return
+	if escaped_at_start or at.distance_squared_to(centre) >= SEARCH_LEAVE * SEARCH_LEAVE:
 		_search_end()
 		search_clear = true
-		_log("searchlight: clear at %.1f s" % _search_t)
-	elif p.distance_to(Vector2(pool.x, pool.z)) <= SEARCH_R or _search_t >= SEARCH_T:
+		_save_stake(true)
+		_log("searchlight: clear at %.1f s" % end)
+	elif end >= SEARCH_T:
 		_search_found()
+	else:
+		_search_sample_at = at
+		_search_sample_t = end
+
+
+## Intersect the segment between simultaneous car-minus-pool samples with the pool's disc.
+func _search_crossed(from: Vector2, to: Vector2, start: float, end: float) -> bool:
+	var a := search_pos(start)
+	var b := search_pos(end)
+	var closest := Geometry2D.get_closest_point_to_segment(Vector2.ZERO,
+			from - Vector2(a.x, a.z), to - Vector2(b.x, b.z))
+	return closest.length_squared() <= SEARCH_R * SEARCH_R
 
 
 func _search_found() -> void:
+	if _search_t < 0.0:
+		return
 	search_found = true
 	_search_end()
-	hud.show_banner(Lang.pick("ZNALEZIONY!", "FOUND!"), Color("#ff2a3a"))
-	get_tree().create_timer(1.6).timeout.connect(func() -> void:
-		if hud != null:
-			hud.hide_banner())
+	_show_meet_banner(Lang.pick("ZNALEZIONY!", "FOUND!"), Color("#ff2a3a"), 1.6)
 	var sent := 0
 	if police != null and police.has_method("raid"):
-		sent = int(police.raid(meets[1]["at"], RAID_CARS, RAID_LEVEL, 0.0))
-	_fine_pot()
+		sent = int(police.raid(meets[1]["at"], RAID_CARS, RAID_LEVEL, 0.0, false))
+	_raid2_pursuit = sent > 0
+	_fine_pot(true)
 	_log("searchlight: found, %d patrol cars" % sent)
 
 
 func _search_end() -> void:
+	if _search_t >= 0.0 and is_instance_valid(hud):
+		hud.withdraw(SEARCH_OBJECTIVE)
 	_search_t = -1.0
-	if _pool != null:
+	if is_instance_valid(_pool):
 		_pool.visible = false
 
 
@@ -1887,7 +2533,10 @@ func _cordon_in() -> int:
 	for k in CORDON:
 		var a := a0 + TAU * float(k) / float(CORDON)
 		var out := Vector3(cos(a), 0.0, sin(a))
-		var from := c + out * CORDON_FROM
+		var reach := _cordon_reach(c, out)
+		if reach <= 0.0:
+			continue  # a building stands there: that side is closed already
+		var from := c + out * reach
 		var to := c + out * CORDON_R
 		from.y = _terrain(from.x, from.z)
 		to.y = _terrain(to.x, to.z)
@@ -1899,6 +2548,29 @@ func _cordon_in() -> int:
 		traffic.park(d, e, s, from, yaw, -1)
 		_cordon.append({"d": d, "from": from, "to": to, "yaw": yaw, "t": -k * CORDON_STAGGER, "dur": CORDON_T, "e": e, "s": s})
 	return _cordon.size()
+
+
+## How far out along `out` a cordon car can start and drive in without crossing anything solid:
+## CORDON_FROM, or nearer when a wall stands in the way; 0 when even the nearest start is blocked.
+func _cordon_reach(c: Vector3, out: Vector3) -> float:
+	if not car is CollisionObject3D:
+		return CORDON_FROM  # no city to stand in the way (the checks)
+	var world: World3D = (car as CollisionObject3D).get_world_3d()
+	var ray := PhysicsRayQueryParameters3D.new()
+	ray.collision_mask = car.collision_mask
+	ray.exclude = [car.get_rid()]
+	for reach: float in [CORDON_FROM, CORDON_FROM * 0.75, CORDON_FROM * 0.55]:
+		var clear := true
+		for side: float in [-1.2, 1.2]:
+			var across := Vector3(-out.z, 0.0, out.x) * side
+			ray.from = c + out * (reach + 2.5) + across
+			ray.to = c + out * CORDON_R + across
+			ray.from.y = _terrain(ray.from.x, ray.from.z) + 0.9
+			ray.to.y = _terrain(ray.to.x, ray.to.z) + 0.9
+			clear = clear and world.direct_space_state.intersect_ray(ray).is_empty()
+		if clear:
+			return reach
+	return 0.0
 
 
 ## CHASERS of the cordon's cars nearest the player stop being a wall and join the chase (police.gd
@@ -1975,9 +2647,10 @@ func _racer_dots() -> void:
 		return
 	var pts := PackedVector2Array()
 	var cols := PackedColorArray()
-	if stage in [Stage.RAID, Stage.RAID2, Stage.RACE]:
+	if stage in [Stage.RAID, Stage.RACE]:
 		for r in _racers:
-			if r["d"] == null and r["node"] == null:
+			var d = r["d"]
+			if r.get("there", false) or (not d.active if d != null else r["node"] == null):
 				continue
 			var p := _racer_pos(r)
 			pts.append(Vector2(p.x, p.z))
@@ -1987,24 +2660,26 @@ func _racer_dots() -> void:
 
 ## The COTAM pin after a raid: meet 2 (and the race to it), or the drag.
 func _pin() -> void:
-	_scene.visible = false
 	if meet_i == 0:
+		_scene.visible = false
 		var m: Dictionary = meets[1]
 		hud.show_note("COTAM · WNRC", Lang.pick("📍 %s. Kto pierwszy, ten lepszy. Psy szukają nas tutaj, nie tam." % m["name"][0],
 				"📍 %s. First there wins. The cops are looking for us here, not there." % m["name"][1]), COTAM_COLOUR,
 				Messages.QUEST_LINE)  # the quest's own message: shows in the chase (messages.gd)
 		_start_race()
 	else:
-		hud.show_note("COTAM · WNRC", Lang.pick("📍 Zieleniecka, pod dworcem Stadion. Drag. %s" % MOTTO[0],
-				"📍 Zieleniecka, by Stadion station. Drag. %s" % MOTTO[1]), COTAM_COLOUR, Messages.QUEST_LINE)
-		_release_racers()
-		_show_gate(true)
-		stage = Stage.TO_DRAG
-		var watch_at: Vector3 = strip["watch"]
-		set_target(Vector2(watch_at.x, watch_at.z), false, watch_at, MEET_R)
-		_hold_t = 0.0
+		hud.show_note("COTAM · WNRC", Lang.pick("📍 Wiadukt na Chałubińskiego, za Centralnym. Drag. %s" % MOTTO[0],
+				"📍 The big flyover, past Centralna. Drag. %s" % MOTTO[1]), COTAM_COLOUR, Messages.QUEST_LINE)
+		_approach_drag()
 	Access.buzz(40, 0.4)
 	_log("pin: %s" % ("race to %s" % meets[1]["id"] if meet_i == 0 else "the drag"))
+
+
+## The route from the stadium raid to the exhibition at the drag strip.
+func _approach_drag() -> void:
+	_show_gate(true)
+	stage = Stage.TO_DRAG
+	_target_drag_line()
 
 
 # --- the racers -------------------------------------------------------------------------------
@@ -2094,9 +2769,13 @@ func _glides(dt: float) -> void:
 		var k := clampf(t / float(g["dur"]), 0.0, 1.0)
 		var from: Vector3 = g["from"]
 		var to: Vector3 = g["to"]
-		var p := from.lerp(to, k * k * (3.0 - 2.0 * k))
+		var into_ring := String(g["then"]) == "ring"
+		# Into the ring the car comes in at speed and brakes; off the plaza it pulls away from a stop.
+		var p := from.lerp(to, 1.0 - (1.0 - k) * (1.0 - k) if into_ring else k * k * (3.0 - 2.0 * k))
 		var dir := to - from
 		var yaw := atan2(-dir.x, -dir.z)
+		if into_ring:
+			yaw = lerp_angle(yaw, float(g["yaw"]), smoothstep(0.75, 1.0, k))
 		if r["d"] != null:
 			traffic.park(r["d"], int(g["e"]), float(g["s"]), p, yaw, -1)
 		else:
@@ -2157,7 +2836,7 @@ func _pack_top() -> float:
 	var pc := 0
 	if car != null and "top_mult" in car and "accel_mult" in car:
 		pc = Ladder.car_class(float(car.top_mult), float(car.accel_mult))
-	return Ladder.class_top(Ladder.club_class(nights), pc)
+	return Ladder.class_top(Ladder.club_class(_night), pc)
 
 
 func _player_top() -> float:
@@ -2168,38 +2847,37 @@ func _player_top() -> float:
 	return 30.0
 
 
-## The race's session, when the first raid begins (the course is known: meet 2's door's
-## junction): every racer added with its CLUB profile (those without a Driver yet, Darek and Lena
-## on the plaza, get theirs at the road), the distances made now (one search: the club knows the
-## same shortcuts) and the plans searched a slice a frame through the raid (`_race_frame`) towards
-## the door's road, where they all set off ("from"; about 25 slices each), so the pin starts the
-## race without a long frame.
+## Prepare the club's shared distances at the first raid and search one slice of a driver's plan
+## per frame until the pin. Darek and Lena get their traffic drivers when they reach the road.
 func _race_prepare() -> void:
 	_race_end()
-	var door: Dictionary = meets[1]["door"]
-	_race_node = graph.e_b[int(door["e"])]
-	_race_dist = graph.distances_to(_race_node)
+	var finish: Dictionary = meets[1]["finish"]
 	if _cuts == null:
 		_cuts = RaceCuts.new()
 		_cuts.load_cuts(graph)
 	if _planner == null:
 		_planner = RacePlanner.new(graph)
-	_race = RaceSession.new()
-	_race.setup(graph, traffic, _planner, _cuts, {_race_node: _race_dist})
-	_race.course(PackedInt32Array([_race_node]))
-	_race.round_robin = true
-	_race.home_within = THERE_M
+	_race = PackRace.new()
+	_race.setup(graph, traffic, _planner, _cuts)
+	_race.stadium_course(finish["node"], finish["at"], finish["gate"])
 	var level := Ladder.level_of(settings)
+	var lost: int = wallet.meet_races_lost() if wallet != null else 0
 	for r in _racers:
 		var k := int(r.get("glow", 0))
 		# The player's rivals level (settings.gd `rivals`; docs/design/race-difficulty.md), fixed for the race.
 		r["r"] = _race.add(r["d"], String(r["name"]), Ladder.at_level(Ladder.club(k), level), Ladder.CLUB_PACE,
-				{"top": _pack_top(), "dice": hash("%s/%d" % [r["name"], nights]), "from": int(meets[0]["door"]["e"]),
-				"ease": Ladder.race_ease(level, 0), "cuts_of": Ladder.club(k)})
+				{"top": _pack_top(), "dice": hash("%s/%d" % [r["name"], run_serial]), "from": int(meets[0]["door"]["e"]),
+				"ease": Ladder.race_ease(level, lost), "cuts_of": Ladder.club(k)})
 	_race.prepare()
 	_race_t = 0.0
 	_rank_t = 0.0
 	race_most_usec = 0
+	rank_most_usec = 0
+	_gaps = GapTrack.new()
+	gap_words = []
+	rival_name(0)  # the roster's words read here, not on the race's first gap (a JSON read)
+	_gap_pub_t = -INF
+	_race_place = 0
 
 
 ## The race to meet 2: every racer (those still gliding join when they reach the road).
@@ -2218,24 +2896,18 @@ func _start_race() -> void:
 	race_committed.emit()
 	_line(RACE_LINES[_rng.randi() % RACE_LINES.size()], 3.5)
 	_beacon.recolour(PIN_COLOUR)
-	var race_at: Vector3 = m["at"]
-	set_target(Vector2(race_at.x, race_at.z), false, race_at, ARRIVE_R * 0.6)
-	_log("race to %s: %d m by road from the meet" % [m["id"], roundi(graph.remaining(_race_dist, int(meets[0]["door"]["e"]), float(meets[0]["door"]["s"])))])
+	_target_race()
+	_log("race to %s: %d m from the meet" % [m["id"], roundi(_race.left_at(meets[0]["door"]["at"]))])
+
+
+## The beacon and the arrow on the race's next point.
+func _target_race() -> void:
+	var goal := _race_goal()
+	set_target(Vector2(goal.x, goal.z), false, goal, _race.radius if _race.gate_passed else PackRace.GATE_R)
 
 
 func _player_left() -> float:
-	var p := Vector2(car.global_position.x, car.global_position.z)
-	var goal: Vector3 = meets[1]["at"]
-	var hit: Array = graph.snap(p, 25.0)
-	if hit.is_empty():
-		return p.distance_to(Vector2(goal.x, goal.z)) * 1.3
-	var e: int = hit[0]
-	var s: float = hit[2]
-	var best := graph.remaining(_race_dist, e, s)
-	var rev: int = graph.e_reverse[e]
-	if rev >= 0:
-		best = minf(best, graph.remaining(_race_dist, rev, graph.e_len[e] - s) + 25.0)
-	return best
+	return _race.left_at(car.global_position)
 
 
 ## Every frame from the first raid while the session is on: a slice of one racer's plan; in the
@@ -2246,6 +2918,7 @@ func _race_frame(dt: float) -> int:
 	_race.plan_tick(false)
 	if stage == Stage.RACE:
 		_race_t += dt
+		# Rivals are sampled first. Ties among rivals keep the session's entry order.
 		_race.advance(_race_t)
 		for r in _racers:
 			var rr: RaceSession.Racer = r.get("r")
@@ -2254,14 +2927,29 @@ func _race_frame(dt: float) -> int:
 				traffic.stop_racing(rr.d)
 				_log("%s there (%d.) at %.1f s (the session's work so far %.2f ms at most in a frame)" % [r["name"], rr.place, _race_t, race_most_usec / 1000.0])
 		var v: Array = vehicle.call() if vehicle.is_valid() else [car.global_position, 0.0, false]
-		var at: Vector3 = v[0]
-		var goal: Vector3 = meets[1]["at"]
-		if not bool(v[2]) and Vector2(at.x, at.z).distance_squared_to(Vector2(goal.x, goal.z)) <= ARRIVE_R * ARRIVE_R:
-			return _race.place_of(0.0)
+		if not bool(v[2]):
+			var before_gate := not _race.gate_passed
+			if _race.player_gate(v[0]):
+				if before_gate:
+					_target_race()
+					hud.cue("checkpoint")
+				if _race.at_finish(v[0]):
+					return _race.place_of(0.0)
 		_rank_t -= dt
 		if _rank_t <= 0.0:
+			var rank_t0 := Time.get_ticks_usec()
 			_rank_t = 0.2
-			_race.rank(_player_left())
+			# A4: one snapshot: the player's metres once, the rank, the place and the gaps from it.
+			var player_left := _player_left()
+			_race.rank(player_left)
+			_race_place = _race.place_of(player_left)
+			var gap_t0 := Time.get_ticks_usec()
+			_gap_sample(player_left)
+			var gap_usec := Time.get_ticks_usec() - gap_t0
+			gap_most_usec = maxi(gap_most_usec, gap_usec)
+			gap_spent_usec += gap_usec
+			gap_samples += 1
+			rank_most_usec = maxi(rank_most_usec, Time.get_ticks_usec() - rank_t0)
 		_race.signals(dt, true)
 		for r in _racers:
 			if not r.has("lamps"):
@@ -2285,6 +2973,9 @@ func _race_end() -> void:
 		return
 	_race.end()
 	_race = null
+	_gaps = null
+	gap_words = []
+	_race_place = 0
 	if traffic.turned_back.is_connected(_on_turned_back):
 		traffic.turned_back.disconnect(_on_turned_back)
 		traffic.hop_refused.disconnect(_on_hop_refused)
@@ -2310,31 +3001,132 @@ func _on_hop_refused(d) -> void:
 
 
 func _race_status() -> void:
-	var goal: Vector3 = meets[1]["at"]
-	var p := _race.place_of(_player_left()) if _race != null else 1
+	var goal := target_position()
+	var p := 1
+	if _race != null:
+		p = _race_place if _race_place > 0 else _race.place_of(_player_left())
 	var n := _racers.size() + 1
-	_status("%s · WYŚCIG" % String(meets[1]["name"][0]).to_upper(), "Bądź pierwszy na miejscu", "Be first there",
+	var hint: Array = gap_words if gap_words.size() == 2 else ["Bądź pierwszy na miejscu", "Be first there"]
+	var leg: Dictionary = GATE if _race != null and not _race.gate_passed else FINISH
+	_status("%s · WYŚCIG" % leg["short"], str(hint[0]), str(hint[1]),
 			_at, goal, PIN_COLOUR, Lang.place_badge(p, n), true)
 
 
-## Arrived at meet 2 in place `p`: the pay, the new ring (racers who are there park in it; the rest
-## come in out of sight), the club talks.
+## A4: the gaps from this rank snapshot (`_race_frame`'s 0.2 s branch): each racer by its glow
+## slot, skipped when it is not racing now; the line out at most every GAP_PUBLISH s, at once when
+## a shown name left; the lead horn when the player takes first by passing.
+func _gap_sample(player_left: float) -> void:
+	if _gaps == null:
+		return
+	var lefts := PackedFloat32Array()
+	lefts.resize(GapTrack.SLOTS)
+	lefts.fill(INF)
+	var here := PackedByteArray()
+	here.resize(GapTrack.SLOTS)
+	for r in _racers:
+		var k := int(r.get("glow", -1))
+		var rr: RaceSession.Racer = r.get("r")
+		if k < 0 or k >= GapTrack.SLOTS or rr == null or rr.d == null or not rr.d.active or not rr.started or rr.home \
+				or r.get("there", false) or not (r["glide"] as Dictionary).is_empty():
+			continue
+		lefts[k] = rr.left
+		here[k] = 1
+	var dropped := _gaps.sample(player_left, not _race.fell_back(car.global_position, player_left), lefts, here)
+	var lead := _gaps.settle_place(_race_place)
+	if lead >= 0:
+		_lead_horn(lead)
+	if dropped or _race_t - _gap_pub_t >= GAP_PUBLISH:
+		_gap_pub_t = _race_t
+		var a := _gaps.ahead
+		var b := _gaps.behind
+		gap_words = gap_line(rival_name(a) if a >= 0 else [], _gaps.metres(a), rival_name(b) if b >= 0 else [], _gaps.metres(b))
+
+
+## A4: sirens on (the raid's warning, or a chase): the horn keeps quiet under them.
+func _sirens() -> bool:
+	return _tell_t >= 0.0 or (police != null and police.has_method("chasing") and police.chasing())
+
+
+## A4: the player took first by passing rival slot `k`: that rival answers with one double horn,
+## if it is in view and near, no siren is on and the effects are not muted (the event is spent
+## either way: one a race).
+func _lead_horn(k: int) -> void:
+	lead_events += 1
+	_log("lead: passed %s" % str(rival_name(k)[1]))
+	if sfx == null or Sfx.ui_effects_muted() or _sirens():
+		return
+	for r in _racers:
+		var rr: RaceSession.Racer = r.get("r")
+		if int(r.get("glow", -1)) != k or rr == null or rr.d == null:
+			continue
+		var at: Vector3 = rr.d.pos
+		if rr.d.visible and at.distance_to(car.global_position) <= HORN_NEAR:
+			sfx.play_at(MOMENT_SFX["lead"], at)
+		return
+
+
+## A4: on the way to meet 2 after a raced finish, once, near the ring: the spectators on the gap's
+## side turn to the gap and the crowd cheers a win (`crowd_cheer`) or groans at another place
+## (`crowd_eee`). No new nodes, lights or timers; the ring's middle (the tandem) is left alone.
+func _crowd_react() -> void:
+	var p := _crowd_due
+	_crowd_due = 0
+	crowd_reactions += 1
+	var gap: Vector3 = meets[1]["gap"]
+	if _crowd.visible and _crowd_run <= 0.0:
+		var g := gap - _scene.position
+		var cm := _crowd.multimesh
+		for k in mini(CROWD, _crowd_at.size()):
+			var at: Vector3 = _crowd_at[k]
+			if by_gap(at, g):
+				cm.set_instance_transform(k, facing(at, g))
+	if sfx != null and not Sfx.ui_effects_muted():
+		sfx.play_at(MOMENT_SFX["win"] if p == 1 else MOMENT_SFX["lost"], meets[1]["at"])
+
+
+## A spectator at `at` stands on the gap's side of the ring (`g`, both from the ring's middle).
+static func by_gap(at: Vector3, g: Vector3) -> bool:
+	return Vector2(at.x, at.z).distance_to(Vector2(g.x, g.z)) <= Vector2(g.x, g.z).length()
+
+
+## A spectator at `at`, turned to `g`.
+static func facing(at: Vector3, g: Vector3) -> Transform3D:
+	var dir := g - at
+	return Transform3D(Basis(Vector3.UP, atan2(-dir.x, -dir.z)), at)
+
+
+## Crossed the finish in place `p`: settle the race and guide the player to the plaza ring.
 func _race_done(p: int) -> void:
+	if place > 0:
+		return
 	place = p
 	_race_end()
+	_crowd_due = p
 	last_pay = place_pay(p)
-	# The money goes to the pot; the respect is paid now.
-	if wallet != null:
-		wallet.pay(0, int(last_pay[1]), "meet_race")
 	var title := "PIERWSZY!" if p == 1 else "%d. MIEJSCE" % p
 	var title_en := "FIRST!" if p == 1 else "PLACE %d" % p
 	_pot_add(int(last_pay[0]), title, title_en)
+	if wallet != null:
+		if run_story == "meet" and cut_short():
+			wallet.set_meet_night(_night, place, pot)
+		wallet.count_meet_race(place)
+		wallet.pay(0, int(last_pay[1]), "meet_race")
 	var w := _w("pot_place")
 	hud.toast(str(w[0]) % [title, last_pay[1], pot], str(w[1]) % [title_en, last_pay[1], pot])
-	hide_status()
-	clear_target()
 	_log("race done: place %d of %d, +%d zł +%d" % [p, _racers.size() + 1, last_pay[0], last_pay[1]])
+	_show_second_meet(true)
+	_approach_meet()
+
+
+## Set up the stadium ring after the race or when restoring a paid race. After a raced finish
+## (`after_race`) a racer still on screen is not parked into the ring at once (Opus 5.6 review
+## OP21-A1: the pack beside the player vanished at the line, 190 m from the ring): it keeps its
+## own road and goes to its slot from `_ring_late` once out of view; Darek and Lena's drift waits
+## for theirs.
+func _show_second_meet(after_race := false) -> void:
 	_show_meet(1)
+	_stadium_cast = true
+	_ring_late.clear()
 	var slots: Array = meets[1]["slots"]
 	var c: Vector3 = meets[1]["at"]
 	var door: Dictionary = meets[1]["door"]
@@ -2343,6 +3135,10 @@ func _race_done(p: int) -> void:
 		var d = r["d"]
 		var slot: Vector3 = slots[i % slots.size()]
 		var yaw := atan2(slot.x - c.x, slot.z - c.z)
+		if after_race and d != null and d.active and not d.parked and traffic.on_screen(d.pos, 2.0):
+			r["glide"] = {}
+			_ring_late.append({"r": r, "slot": slot, "yaw": yaw})
+			continue
 		if r["node"] == _porsze or r["node"] == _bawarka:
 			# The tandem in the middle (_scene_frame drives both).
 			r["glide"] = {}
@@ -2358,35 +3154,172 @@ func _race_done(p: int) -> void:
 		traffic.park(d, int(door["e"]), float(door["s"]), slot, yaw, -1)
 		if r["node"] != null:
 			_put_node(r["node"], slot, yaw)
+	_drifting = not _tandem_late()
 	_glow_frame()
-	stage = Stage.MEET2
-	_talk_i = 0
-	_talk_t = 1.5
 	_skajlajner.visible = true
 	var last: Vector3 = slots[slots.size() - 1]
 	_put_node(_skajlajner, c + (last - c) * 0.6, atan2(-(c.x - last.x), -(c.z - last.z)))
 
 
-## The racers leave the quest: back to ordinary traffic (released out of sight), Darek's and Lena's
-## node drivers gone.
+## OP21-A1: true while Darek's or Lena's racer still drives in view (their drift waits).
+func _tandem_late() -> bool:
+	for late: Dictionary in _ring_late:
+		var node = (late["r"] as Dictionary)["node"]
+		if node == _porsze or node == _bawarka:
+			return true
+	return false
+
+
+## OP21-A1, on the quarter-second tick: a racer that was in view at the finish drives into its slot
+## once it is within RING_GLIDE_M of it (`now`: from where it is, the player is at the ring), or is
+## put there once out of view. The finish is 54 m from the ring: in view nothing jumps.
+func _ring_late_step(now := false) -> void:
+	if _ring_late.is_empty():
+		return
+	var door: Dictionary = meets[1]["door"]
+	var kept: Array[Dictionary] = []
+	var moved := false
+	for late: Dictionary in _ring_late:
+		var r: Dictionary = late["r"]
+		var d = r["d"]
+		if not (r["glide"] as Dictionary).is_empty():
+			kept.append(late)
+			continue
+		var slot: Vector3 = late["slot"]
+		var yaw: float = late["yaw"]
+		if d != null and d.active and not late.get("in", false) and traffic.on_screen(d.pos, 2.0):
+			var way := Vector2(d.pos.x - slot.x, d.pos.z - slot.z).length()
+			if now or way <= RING_GLIDE_M:
+				late["in"] = true
+				r["glide"] = {"from": d.pos, "to": slot, "t": 0.0, "dur": clampf(way / GLIDE_V, 1.2, RING_GLIDE_T), "yaw": yaw,
+						"e": int(door["e"]), "s": float(door["s"]), "then": "ring"}
+			kept.append(late)
+			continue
+		moved = true
+		if r["node"] == _porsze or r["node"] == _bawarka:
+			if d != null:
+				traffic.remove(d)
+				r["d"] = null
+			continue
+		if d != null and d.active:
+			traffic.park(d, int(door["e"]), float(door["s"]), slot, yaw, -1)
+		if r["node"] != null:
+			_put_node(r["node"], slot, yaw)
+	_ring_late = kept
+	if not _drifting and not _tandem_late() and _stadium_cast and stage in [Stage.TO_MEET, Stage.MEET2]:
+		_drifting = true
+	if moved:
+		_glow_frame()  # the slabs follow only a racer that took its slot (audit, 21 Dec)
+
+
+## The pin can go ahead while the cars stay. Retire the cast together once none remains in view.
+func _stadium_leave() -> void:
+	var c: Vector3 = meets[1]["at"]
+	if Vector2(_at.x - c.x, _at.z - c.z).length_squared() <= STADIUM_RETIRE_M * STADIUM_RETIRE_M:
+		return
+	for r in _racers:
+		var d = r["d"]
+		if (d != null and d.active or r["node"] != null) and traffic.on_screen(_racer_pos(r), 2.0):
+			return
+	if _stadium_patrol != null and _stadium_patrol.active and traffic.on_screen(_stadium_patrol.pos, 2.0):
+		return
+	_retire_stadium_cast()
+
+
+## Stadium cars stay parked for their whole visit, so they go straight back to the pool.
+func _retire_stadium_cast() -> void:
+	if _stadium_patrol != null:
+		if is_instance_valid(police):
+			police.scene_leave(_stadium_patrol)
+		_stadium_patrol = null
+	if not _stadium_cast:
+		return
+	_stadium_cast = false
+	_ring_late.clear()
+	for r in _racers:
+		r["glide"] = {}
+		var d = r["d"]
+		if d != null and d.active and is_instance_valid(traffic):
+			if d.parked:
+				traffic.drop_parked(d)
+			elif r["node"] != null:
+				traffic.remove(d)
+			else:
+				# OP21-A1: a racer still on its way to the ring goes back to plain traffic.
+				d.persistent = false
+				traffic.stop_racing(d)
+	_racers.clear()
+	for n: Node3D in [_bawarka, _porsze, _scene]:
+		if is_instance_valid(n):
+			n.visible = false
+
+
+## Moving pool cars return to traffic. Parked cars wait for room to merge, and node drivers leave.
 func _release_racers() -> void:
 	_race_end()
+	_retire_stadium_cast()
 	for r in _racers:
 		var d = r["d"]
 		if d != null and d.active:
 			if r["node"] != null:
 				traffic.remove(d)
+			elif d.parked:
+				_parked_to_release.append(d)
 			else:
 				d.persistent = false
-				if d.parked:
-					traffic.unpark(d, int(meets[meet_i]["door"]["e"]), 0, float(meets[meet_i]["door"]["s"]))
 				traffic.stop_racing(d)
 		if r["node"] != null:
 			(r["node"] as Node3D).visible = false
 	_racers.clear()
+	_release_parked()
 	_scene.visible = false
 	if hud != null and hud.has_method("set_quest_dots"):
 		hud.set_quest_dots(PackedVector2Array(), PackedColorArray())
+
+
+func _release_parked() -> void:
+	var waiting: Array = []
+	var reserved := PackedVector3Array()
+	for d in _parked_to_release:
+		if not d.active or not d.parked:
+			continue
+		if not traffic.on_screen(d.pos, 2.0):
+			# Ring cars are persistent pool cars: remove() would keep them out of the pool for
+			# good, drop_parked() clears the flag and returns the driver (daily review 21 Dec).
+			traffic.drop_parked(d)
+		elif not _merge_parked(d, reserved):
+			waiting.append(d)
+	_parked_to_release = waiting
+
+
+func _merge_parked(d, reserved: PackedVector3Array) -> bool:
+	var e: int = d.edge
+	var lane: int = graph.e_lanes[e] - 1
+	var offset := graph.lane_offset(e, lane)
+	var player := car.global_position
+	var stop := minf(graph.e_s1[e], graph.e_shut[e]) - 3.0
+	for k in maxi(0, floori((stop - graph.e_s0[e] - 3.0) / (GRID + 1.0)) + 1):
+		var s := stop - k * (GRID + 1.0)
+		if not traffic.lane_free(e, lane, s, s, GRID):
+			continue
+		var p := graph.point_at(e, s, offset)
+		var at := Vector3(p.x, graph.height(e, s), p.y)
+		if player.distance_to(at) < GRID:
+			continue
+		var clear := true
+		for other in reserved:
+			if other.distance_to(at) < GRID:
+				clear = false
+				break
+		if clear:
+			reserved.append(at)
+			# A parked ex-racer may still carry an offset from leaving its racing line.
+			if d is RaceSession.Traffic.Driver:
+				d.line_carry = Vector2.ZERO
+			traffic.unpark(d, e, lane, s)
+			d.persistent = false
+			return true
+	return false
 
 
 # --- the meet's frame -------------------------------------------------------------------------
@@ -2428,7 +3361,8 @@ func _scene_frame(dt: float) -> void:
 			var p: Vector3 = _crowd_at[k] * (1.0 + _crowd_run * 0.6)
 			cm.set_instance_transform(k, Transform3D(Basis(Vector3.UP, atan2(-p.x, -p.z)), p))
 		if _crowd_run > 4.0:
-			_crowd.visible = false
+			if not _stadium_cast:
+				_crowd.visible = false
 			_crowd_run = 0.0
 
 
@@ -2461,44 +3395,48 @@ func _glow_frame() -> void:
 
 # --- the drag ---------------------------------------------------------------------------------
 
-## At the start: two exhibition pairs launch down the strip, then START DRAG comes up.
+func _target_drag_line() -> void:
+	var line_at := strip_at(0.0)
+	set_target(Vector2(line_at.x, line_at.z), false, line_at, LINE_R * 0.6)
+
+
+## On the first night's approach, exhibit one pair while the start line is already available.
 func _watch() -> void:
 	stage = Stage.WATCH
-	_drag_line_set = false
-	hide_status()
-	clear_target()
+	_put_node(_skajlajner, strip_at(-12.0, -float(strip["lane_gap"])), strip_yaw())
+	if _night != 1:
+		return
 	_line(DRAG_LINES["watch"], 4.0)
 	var prof: Array = sim_run(float(car.accel) * float(car.accel_mult), _player_top() * DRAG_TOP, 0.3, 0.5, false)
-	_shows.clear()
-	for k in 2:
-		var cars := [_show_cars[k * 2], _show_cars[k * 2 + 1]]
-		_shows.append({"cars": cars, "t": -2.5 - k * 9.0, "profile": prof[1], "k": [1.0 + 0.04 * k, 0.97 - 0.03 * k]})
-		for j in 2:
-			_put_node(cars[j], strip_at(0.0, -float(strip["lane_gap"]) * j), strip_yaw())
-	_put_node(_skajlajner, strip_at(-12.0, -float(strip["lane_gap"])), strip_yaw())
+	_show_profile = prof[1]
+	_show_t = -2.5
+	for j in _show_cars.size():
+		_put_node(_show_cars[j], strip_at(0.0, -float(strip["lane_gap"]) * j), strip_yaw())
+	var run := run_serial
 	get_tree().create_timer(5.0).timeout.connect(func() -> void:
-		if stage == Stage.WATCH:
+		if run == run_serial and stage == Stage.WATCH:
 			_line(DRAG_LINES["boss"], 4.0))
-	_log("watch: two pairs, then START DRAG")
 
 
-func _shows_frame(dt: float) -> void:
-	var done: Array[Dictionary] = []
-	for sh in _shows:
-		sh["t"] = float(sh["t"]) + dt
-		var t: float = sh["t"]
-		var cars: Array = sh["cars"]
-		for j in 2:
-			var s := 0.0 if t < 0.0 else profile_at(sh["profile"], t * float(sh["k"][j]))
-			(cars[j] as Node3D).global_transform = Transform3D(Basis(Vector3.UP, strip_yaw()), strip_at(s, -float(strip["lane_gap"]) * j))
-		if t > -1.4 and t < -1.0 and dialogue != null and dialogue.bubbles != null and not dialogue.bubbles.is_talking(cars[0]):
-			dialogue.bubbles.say(cars[0], "Start", "3… 2… 1…", "", 1.4, BUBBLE)
-		if t > 0.0 and profile_at(sh["profile"], t) > QUARTER + 140.0:
-			done.append(sh)
-	for sh in done:
-		for c: Node3D in sh["cars"]:
-			c.visible = false
-		_shows.erase(sh)
+func _show_frame(dt: float) -> void:
+	var previous := _show_t
+	_show_t += dt
+	if previous < -1.4 and _show_t >= -1.4 and dialogue != null and dialogue.bubbles != null:
+		dialogue.bubbles.say(_show_cars[0], "Start", "3… 2… 1…", "", 1.4, BUBBLE)
+	if _show_t < 0.0:
+		return
+	var leader := profile_at(_show_profile, _show_t)
+	var follower := profile_at(_show_profile, _show_t * 0.97)
+	_show_cars[0].global_transform = Transform3D(Basis(Vector3.UP, strip_yaw()), strip_at(leader))
+	_show_cars[1].global_transform = Transform3D(Basis(Vector3.UP, strip_yaw()), strip_at(follower, -float(strip["lane_gap"])))
+	if leader > QUARTER + 140.0:
+		_stop_show()
+
+
+func _stop_show() -> void:
+	for c in _show_cars:
+		c.visible = false
+	_show_profile.clear()
 
 
 ## START DRAG (and REWANŻ): the car on the line next to Tadek, the tree, drag tune, nitro on loan.
@@ -2509,11 +3447,9 @@ func _stage() -> bool:
 	if police != null and not police.can_stage_drag():
 		return false
 	hud.hide_pill()
+	_hide_meet_banner()
 	_drag_attempt += 1
-	for sh in _shows:
-		for c: Node3D in sh["cars"]:
-			c.visible = false
-	_shows.clear()
+	_stop_show()
 	stage = Stage.LINE
 	race_committed.emit()
 	hide_status()
@@ -2521,7 +3457,7 @@ func _stage() -> bool:
 	_show_gate(true)
 	_tree_t = 0.0
 	_green_at = TREE_PRE + 3.0 * TREE_STEP + _rng.randf_range(0.0, TREE_JITTER)
-	_react = -1.0
+	_launch_grade = ""
 	_gear = 0
 	_shift_w = -1.0
 	_boost_t = 0.0
@@ -2533,36 +3469,23 @@ func _stage() -> bool:
 	_rival_s = 0.0
 	_rival_done = -1.0
 	drag_time = 0.0
-	if place_car.is_valid():
-		place_car.call(strip_at(0.0), strip_yaw())
-	_put_node(_skajlajner, strip_at(0.0, -float(strip["lane_gap"])), strip_yaw())
-	if _tuned:
-		_restore_car()
+	_restore_car()
 	_tuned = true
 	_top_was = float(car.top_mult)
 	_accel_was = float(car.accel_mult)
-	_nitro_was = bool(car.nitro_owned)
-	_nitro_charge_was = float(car.nitro_charge)
-	# One bottle from the second night, none on the first, the drag's strength (critique 3.4).
-	_night = drag_night()
-	car.nitro_owned = _night >= 2
-	car.nitro_on = false
-	car.nitro_charge = 1.0
-	_nitro_save = [car.nitro_accel_scale, car.nitro_top_scale, car.nitro_burn_s, car.nitro_bottles, car.high_mult]
+	_high_was = float(car.high_mult)
+	_fade_was = float(car.drag_fade)
+	car.begin_event_nitro(_night >= 2, NITRO_PULL, NITRO_CAP, NITRO_S)
+	if place_car.is_valid():
+		place_car.call(strip_at(0.0), strip_yaw())
+	_put_node(_skajlajner, strip_at(0.0, -float(strip["lane_gap"])), strip_yaw())
 	car.high_mult = 1.0  # car balance (PR 4): the drag keeps its own gearing, no top-end share
-	if "drag_fade" in car:
-		car.drag_fade = DRAG_FADE
-	car.nitro_bottles = 1
-	car.nitro_accel_scale = NITRO_PULL
-	car.nitro_top_scale = NITRO_CAP
-	car.nitro_burn_s = NITRO_S
+	car.drag_fade = DRAG_FADE
 	if not car.nitro_started.is_connected(_on_nitro):
 		car.nitro_started.connect(_on_nitro)
 	car.top_mult = _top_was * DRAG_TOP * float(GEARS[0])
 	var rr := rival_run(float(car.accel) * _accel_was, float(car.max_speed) * _top_was * DRAG_TOP, _night, randi())
 	_rival_profile = rr[0]
-	_rival_k = rr[1]
-	_rival_time = float(rr[2])
 	if police != null and "gentle" in police:
 		_gentle_was = bool(police.gentle)
 		police.gentle = true
@@ -2579,6 +3502,7 @@ func _stage() -> bool:
 	_rev_gas = false
 	_tacho.launch = launch_zone(_night)
 	_tacho.staging = true
+	_tacho.show_touch_hint(false)
 	_quiet(true)
 	hide_status()
 	if dialogue != null and dialogue.bubbles != null:
@@ -2589,7 +3513,7 @@ func _stage() -> bool:
 	_tacho.gear = 0
 	_tacho.k = 0.0
 	_tacho.kmh = 0.0
-	_tacho.limiter = false
+	_tacho.grade = "early"
 	_tacho.visible = true
 	_log("stage: Tadek's run %.2f s (ok %.2f, perfect %.2f), car accel %.2f top %.2f" % [rr[2], rr[3], rr[4],
 			float(car.accel) * _accel_was, float(car.max_speed) * _top_was])
@@ -2598,7 +3522,7 @@ func _stage() -> bool:
 
 ## Called by main.gd after the controls set the car's inputs: on the line and in the run the car
 ## points down the strip (back to its line if it drifted) and any gas is full gas. On the line the
-## gas still moves it (a false start stays possible).
+## gas only revs the engine.
 func hold_car(c: Node) -> void:
 	if c == null or not (stage == Stage.LINE or stage == Stage.DRAG) or not bool(strip.get("ok", false)):
 		return
@@ -2609,8 +3533,6 @@ func hold_car(c: Node) -> void:
 		_rev_gas = float(c.throttle) > 0.05 or bool(c.nitro_on)
 		c.throttle = 0.0
 		c.nitro_on = false
-		if "nitro_wait" in c:
-			c.nitro_wait = true
 
 
 ## hold_car's inputs for a car on a strip ({start, dir, right} as Vector2s), static for the check.
@@ -2629,6 +3551,7 @@ static func hold_inputs(c: Node, on: Dictionary) -> void:
 func _drag_frame(dt: float) -> void:
 	var p := Vector2(car.global_position.x, car.global_position.z)
 	var rel: Vector2 = p - (strip["start"] as Vector2)
+	var player_before := _player_s
 	_player_s = rel.dot(strip["dir"])
 	var lat := rel.dot(strip["right"])
 	if stage == Stage.LINE:
@@ -2653,10 +3576,10 @@ func _drag_frame(dt: float) -> void:
 			_tree.green = true
 			_tree.queue_redraw()
 			stage = Stage.DRAG
-			if "nitro_wait" in car:
-				car.nitro_wait = false  # N1: a tap kept on the line fires with the green
+			car.nitro_wait = false  # A tap kept on the line fires with the green.
 			_drag_t = 0.0
 			_tacho.staging = false
+			_drag_touch_hint()
 			_launch(launch_grade(_revs, _night))
 			Access.buzz(80, 0.8)
 			hud.cue("go")
@@ -2665,13 +3588,26 @@ func _drag_frame(dt: float) -> void:
 	# PT-63: every frame, not every TICK (at 160 km/h a car pulling onto the strip was in the player's lane
 	# before the next sweep: night 2's bottle runs hit a dark car about 330 m down).
 	_clear_strip()
-	if _react < 0.0 and _player_s > 0.5:
-		_react = _drag_t
-	# Tadek.
+	var rival_before := _rival_s
 	_rival_s = profile_at(_rival_profile, _drag_t)
 	_skajlajner.global_transform = Transform3D(Basis(Vector3.UP, strip_yaw()), strip_at(_rival_s, -float(strip["lane_gap"])))
 	if _rival_done < 0.0 and _rival_s >= QUARTER:
-		_rival_done = _drag_t
+		_rival_done = crossing_time(rival_before, _rival_s, _drag_t, dt)
+	if drag_time <= 0.0:
+		if absf(lat) > STRIP_HALF or _player_s < -10.0:
+			_drag_end(false, "off")
+			return
+		if _player_s >= QUARTER:
+			drag_time = crossing_time(player_before, _player_s, _drag_t, dt)
+	if drag_time > 0.0:
+		# Allow a rival crossing in the next sample to count as a tie too.
+		if _rival_done >= 0.0 or _drag_t - drag_time >= FINISH_TIE_S:
+			var close := _rival_done >= 0.0 and absf(drag_time - _rival_done) < FINISH_TIE_S
+			_drag_end(_rival_done < 0.0 or drag_time < _rival_done or close, "line", close)
+		return
+	if _rival_done > 0.0 and _drag_t > _rival_done + 6.0:
+		_drag_end(false, "slow")
+		return
 	# The gears: yours to shift (the tacho, or the context button); the box only saves a run
 	# left on the limiter AUTO_SHIFT s.
 	_boost_t = maxf(0.0, _boost_t - dt)
@@ -2689,31 +3625,32 @@ func _drag_frame(dt: float) -> void:
 			_shift_w = 0.0 if _shift_w < 0.0 else _shift_w + dt
 			if _shift_w >= AUTO_SHIFT:
 				_shift("auto")
-		# PT-50: the button only from the yellow (it was up from green, the needle at 1,500).
-		if v >= cap * SHIFT_SHOW and _button_needed():
-			if not hud.pill_shown("drag_shift"):
-				hud.show_pill("⬆ BIEG", "⬆ SHIFT", "drag_shift")
-		elif hud.pill_shown("drag_shift"):
-			hud.hide_pill()
+	_update_tacho(v)
+	# PT-50: the button only comes up once there is a shift window.
+	if _gear < GEARS.size() - 1 and _tacho.grade != "early" and _button_needed():
+		if not hud.pill_shown("drag_shift"):
+			hud.show_pill("⬆ BIEG", "⬆ SHIFT", "drag_shift")
 	elif hud.pill_shown("drag_shift"):
 		hud.hide_pill()
-	_tacho.k = v / maxf(cap, 0.1)
-	_tacho.gear = _gear
-	_tacho.kmh = v * 3.6
-	_tacho.limiter = _shift_w > PERFECT
 	_tree.since_green += dt
 	if _tree.visible and _drag_t > 1.5:
 		_tree.visible = false
 	elif _tree.visible:
 		_tree.queue_redraw()
-	if absf(lat) > STRIP_HALF or _player_s < -10.0:
-		_drag_end(false, "off")
-		return
-	if _player_s >= QUARTER:
-		drag_time = _drag_t
-		_drag_end(_rival_done < 0.0 or _drag_t < _rival_done, "line")
-	elif _rival_done > 0.0 and _drag_t > _rival_done + 6.0:
-		_drag_end(false, "slow")
+
+
+## Sample the current gear for both the drawing and any tap before the next frame.
+func _update_tacho(speed: float) -> void:
+	var cap := float(car.max_speed) * _top_was * DRAG_TOP * float(GEARS[_gear])
+	_tacho.k = speed / maxf(cap, 0.1)
+	_tacho.gear = _gear
+	_tacho.kmh = speed * 3.6
+	_tacho.grade = shift_grade_at(_tacho.k, _shift_w)
+
+
+## Teach the screen tap on touch. The pad and keys keep the context button's instruction.
+func _drag_touch_hint() -> void:
+	_tacho.show_touch_hint(_gear < GEARS.size() - 1 and not _button_needed())
 
 
 ## The drag's quiet screen on or off: the HUD's ticker, notes and toasts, and every bubble.
@@ -2727,6 +3664,7 @@ func _quiet(on: bool) -> void:
 ## Green: the launch's effect, and its word in the count's place (PT-48: a banner under the green
 ## START! was lost in it; now the launch's word replaces START!, in its own colour).
 func _launch(grade: String) -> void:
+	_launch_grade = grade
 	match grade:
 		"perfect":
 			_boost_t = BOOST_S
@@ -2744,9 +3682,13 @@ func _launch(grade: String) -> void:
 	_log("launch: %s (revs %.2f)" % [grade, _revs])
 
 
-## Which night's drag this is (1 to 4): the club wins so far plus one; a card from before the ladder starts
-## at night 2 (critique, open question).
+## The active night's tier for Tadek and the pack.
 func drag_night() -> int:
+	return _night
+
+
+## Saved club wins plus one, with tier 2 for a legacy club card without wins.
+func _saved_night() -> int:
 	if wallet == null:
 		return 1
 	var wins := int(wallet.keep.get("wnrc_wins", 0))
@@ -2763,64 +3705,70 @@ func _on_nitro() -> void:
 	if _gear <= 1:
 		car.nitro_cancel()
 		_spin_t = SPIN_S
-		hud.show_banner(Lang.pick("BUKSOWANIE!", "WHEELSPIN!"), Color("#ffb21e"))
+		_show_meet_banner(Lang.pick("BUKSOWANIE!", "WHEELSPIN!"), Color("#ffb21e"))
 		_log("bottle: wheelspin in gear %d" % (_gear + 1))
 	elif _since_perfect <= SHOT_WINDOW:
 		car.nitro_extend(STRZAL_S)
-		hud.show_banner(Lang.pick("STRZAŁ!", "SHOT!"), Color("#38f6ff"))
+		_show_meet_banner(Lang.pick("STRZAŁ!", "SHOT!"), Color("#38f6ff"))
 		_log("bottle: STRZAŁ in gear %d" % (_gear + 1))
 	else:
 		_log("bottle: plain in gear %d" % (_gear + 1))
 
 
 func _shift_pressed() -> void:
-	if _gear >= GEARS.size() - 1:
+	if _gear >= GEARS.size() - 1 or drag_time > 0.0:
 		return
-	var cap := float(car.max_speed) * float(car.top_mult)
-	var k := float(car.vel.length()) / maxf(cap, 0.1)
-	_shift(shift_grade_at(k, _shift_w), k)
+	_shift(_tacho.grade, _tacho.k)
 
 
 ## A shift: "perfect" (a burst), "good" (just the gear), "short" (the yellow: a bog by how near the
 ## green), "late" (a slow shift), "early" (a bog), "auto" (the box did it).
 func _shift(how: String, k := 1.0) -> void:
 	_gear += 1
+	_drag_touch_hint()
 	_shift_w = -1.0
+	_update_tacho(car.vel.length())
 	hud.hide_pill()
 	match how:
 		"perfect":
 			_boost_t = BOOST_S
 			_since_perfect = 0.0
-			hud.show_banner(Lang.pick("IDEALNIE!", "PERFECT!"), Color("#3cff6a"))
+			_show_meet_banner(Lang.pick("IDEALNIE!", "PERFECT!"), Color("#3cff6a"), 0.7)
 			Access.buzz(40, 0.6)
 		"early":
-			_pen_m = EARLY_BOG
-			_pen_t = EARLY_S
-			hud.show_banner(Lang.pick("ZA WCZEŚNIE", "TOO EARLY"), Color("#ffb21e"))
+			_pen_m = SHORT_MIN
+			_pen_t = SHORT_S
+			_show_meet_banner(Lang.pick("ZA WCZEŚNIE", "TOO EARLY"), Color("#ffb21e"), 0.7)
 		"short":
 			_pen_m = short_mult(k)
 			_pen_t = SHORT_S
-			hud.show_banner(Lang.pick("KRÓTKO", "SHORT"), Color("#ffe34a"))
+			_show_meet_banner(Lang.pick("KRÓTKO", "SHORT"), Color("#ffe34a"), 0.7)
 		"good":
-			hud.show_banner(Lang.pick("DOBRZE", "GOOD"), Color("#f2f2f2"))
+			_show_meet_banner(Lang.pick("DOBRZE", "GOOD"), Color("#f2f2f2"), 0.7)
 		"late":
 			_pen_m = LATE_MULT
 			_pen_t = LATE_S
-			hud.show_banner(Lang.pick("ZA PÓŹNO", "LATE"), Color("#ffb21e"))
+			_show_meet_banner(Lang.pick("ZA PÓŹNO", "LATE"), Color("#ffb21e"), 0.7)
 		"auto":
 			_pen_m = LATE_MULT
 			_pen_t = LATE_S
-			hud.show_banner(Lang.pick("SPÓŹNIONY BIEG", "MISSED SHIFT"), Color("#ffb21e"))
+			_show_meet_banner(Lang.pick("SPÓŹNIONY BIEG", "MISSED SHIFT"), Color("#ffb21e"), 0.7)
 		_:
-			hud.show_banner("BIEG %d" % (_gear + 1), Color("#f2f2f2"))
-	get_tree().create_timer(0.7).timeout.connect(func() -> void:
-		if hud != null and stage == Stage.DRAG:
-			hud.hide_banner())
+			_show_meet_banner("BIEG %d" % (_gear + 1), Color("#f2f2f2"), 0.7)
 	_log("shift to %d: %s" % [_gear + 1, how])
 
 
+## The card can show Tadek's finish even when the player crosses first. His 30 Hz profile stops
+## at the finish, with its last segment carried forward by profile_at when the last sample falls short.
+func _rival_finish_time() -> float:
+	if _rival_done >= 0.0:
+		return _rival_done
+	var last := _rival_profile.size() - 1
+	return crossing_time(_rival_profile[last - 1], _rival_profile[last], last / 30.0, 1.0 / 30.0)
+
+
 ## The run is over: the card. `how`: "line" (crossed it), "false", "off", "slow".
-func _drag_end(won: bool, how: String) -> void:
+func _drag_end(won: bool, how: String, close := false) -> void:
 	stage = Stage.RESULT
 	drag_won = won
 	# Astra bug hunt 2026-12-07 S2-4 (E07, A09): a void run leaves the chapter's last real result alone.
@@ -2829,15 +3777,16 @@ func _drag_end(won: bool, how: String) -> void:
 		result = Result.GOLD if won else Result.SILVER
 	_restore_car()
 	hud.hide_pill()
-	hud.hide_banner()
+	_hide_meet_banner()
 	_tacho.visible = false
 	_quiet(false)
 	_tree.visible = how == "false"
 	if _tree.visible:
 		# Astra bug hunt 2026-12-07 E21: this timeout must leave a rematch's lights alone.
+		var run := run_serial
 		var attempt := _drag_attempt
 		get_tree().create_timer(2.0).timeout.connect(func() -> void:
-			if attempt == _drag_attempt:
+			if run == run_serial and attempt == _drag_attempt and stage == Stage.RESULT:
 				_tree.visible = false)
 	hud.cue("win" if won else "fail")
 	var pay: Array = DRAG_PAY if won else DRAG_LOSE
@@ -2845,6 +3794,7 @@ func _drag_end(won: bool, how: String) -> void:
 	# paid when the card is closed (a rematch risks it again).
 	var pot_was := pot
 	var cashed := 0
+	var respect_gain := 0 if not won and _pot_halved else int(pay[1])
 	if _drag_valid:
 		if won:
 			cashed = pot * 2
@@ -2852,7 +3802,7 @@ func _drag_end(won: bool, how: String) -> void:
 		else:
 			pot = pot / 2
 			_pot_halved = true
-	pay = [cashed, int(pay[1])]
+	pay = [cashed, respect_gain]
 	# A jump start or a run off the strip is no run: nothing paid, nothing counted (before, the
 	# loser's respect and a job tick for a tap of the gas on the line, again with every REWANŻ).
 	if wallet != null and _drag_valid:
@@ -2860,6 +3810,7 @@ func _drag_end(won: bool, how: String) -> void:
 		var prize: String = wallet.settle(func() -> String:
 			# Astra bug hunt 2026-12-07 A08, E06: save the unclaimed pot with the loss that earned it.
 			wallet.clear_meet_rematch()
+			wallet.clear_meet_night()
 			wallet.set_pending_meet_pot(pot)
 			# A first loss also settles the chapter so REMATCH can save a replay mark.
 			pay_and_bank(int(pay[0]), int(pay[1]), "meet_drag")
@@ -2876,15 +3827,19 @@ func _drag_end(won: bool, how: String) -> void:
 		# A void rematch ends the attempt and returns any earned stake to the payout card.
 		wallet.settle(func() -> void:
 			wallet.clear_meet_rematch()
+			wallet.clear_meet_night()
 			if _pot_halved:
 				wallet.set_pending_meet_pot(pot)
 			# Clear the run mark through the kit without issuing a receipt for a void drag.
 			pay_and_bank(0, 0, "", false)
 			wallet.save()
 		)
-	var react := "%.2f s" % _react if _react >= 0.0 else "—"
-	# Not across yet: his run's own time (he finishes it behind you).
-	var tad := "%.2f s" % (_rival_done if _rival_done > 0.0 else maxf(_rival_time, drag_time + 0.01))
+	var launch_words: Array[String] = ["—", "—"]
+	match _launch_grade:
+		"perfect": launch_words = ["idealny", "perfect"]
+		"spin": launch_words = ["buksowanie", "wheelspin"]
+		"bog": launch_words = ["za mało obrotów", "bogged down"]
+	var tad := "%.2f s" % _rival_finish_time()
 	var body := ""
 	var body_en := ""
 	var title := ""
@@ -2903,10 +3858,13 @@ func _drag_end(won: bool, how: String) -> void:
 		_:
 			title = "RESPEKT!" if won else "TADEK WYGRAŁ"
 			title_en = "RESPECT!" if won else "TADEK WON"
-			body = "Ty %s · reakcja %s · Tadek %s. %s" % ["%.2f s" % drag_time if drag_time > 0.0 else "—", react, tad,
+			body = "Ty %s · start %s · Tadek %s. %s" % ["%.2f s" % drag_time if drag_time > 0.0 else "—", launch_words[0], tad,
 					"Karta klubu %s jest twoja." % CLUB if won else MOTTO[0]]
-			body_en = "You %s · reaction %s · Tadek %s. %s" % ["%.2f s" % drag_time if drag_time > 0.0 else "—", react, tad,
+			body_en = "You %s · launch %s · Tadek %s. %s" % ["%.2f s" % drag_time if drag_time > 0.0 else "—", launch_words[1], tad,
 					"The %s card is yours." % CLUB if won else MOTTO[1]]
+			if close:
+				body = "Finisz o włos! " + body
+				body_en = "Close finish! " + body_en
 	if not _drag_valid:
 		var w := _w("pot_wait")
 		body += str(w[0]) % pot
@@ -2922,42 +3880,37 @@ func _drag_end(won: bool, how: String) -> void:
 	var buttons := PackedStringArray(["OK|OK"]) if won else PackedStringArray(["REWANŻ|REMATCH", "KONIEC|DONE"])
 	show_card([title, title_en], [body, body_en], buttons, RESULT_LIFE)
 	_line(DRAG_LINES["win" if won else ("false" if how == "false" else "lose")], 4.0)
-	_log("drag %s (%s): you %.2f s, reaction %s, Tadek %s" % ["won" if won else "lost", how, drag_time, react, tad])
+	_log("drag %s (%s): you %.3f s, launch %s, Tadek %s" % ["won" if won else "lost", how, drag_time, _launch_grade, tad])
 
 
-## The car carries the drag's borrowed tuning (staged, running or on the result card).
+## The car carries the drag's borrowed tuning while staged or running.
 func tuned() -> bool:
 	return _tuned
 
 
+## Give the road car back its own tuning and bottle before leaving the strip.
 func _restore_car() -> void:
-	if car == null:
+	if not _tuned or not is_instance_valid(car):
 		return
-	if _tuned:
-		car.top_mult = _top_was
-		car.accel_mult = _accel_was
-		_tuned = false
-	if "nitro_wait" in car:
-		car.nitro_wait = false
-	car.nitro_owned = _nitro_was
-	car.nitro_cancel()
-	car.nitro_queued = 0.0
-	if "drag_fade" in car:
-		car.drag_fade = -1.0
-	if _nitro_save.size() == 5:
-		car.high_mult = _nitro_save[4]
-		car.nitro_accel_scale = _nitro_save[0]
-		car.nitro_top_scale = _nitro_save[1]
-		car.nitro_burn_s = _nitro_save[2]
-		car.nitro_bottles = _nitro_save[3]
-		_nitro_save = []
+	_tuned = false
+	car.top_mult = _top_was
+	car.accel_mult = _accel_was
+	car.high_mult = _high_was
+	car.drag_fade = _fade_was
 	if car.nitro_started.is_connected(_on_nitro):
 		car.nitro_started.disconnect(_on_nitro)
-	# Astra bug hunt 2026-12-07 E22: the event's bottle must not change the player's charge.
-	car.nitro_charge = maxf(_nitro_charge_was, 0.0)
-	if police != null and "gentle" in police:
+	car.end_event_nitro()
+	if is_instance_valid(police) and "gentle" in police:
 		police.gentle = _gentle_was
 		police.drag_active = false
+
+
+func _exit_tree() -> void:
+	# The whole game quitting takes the police and the traffic out first: nothing to give back then.
+	if is_instance_valid(police) and police.is_inside_tree():
+		_retire_stadium_cast()
+	_search_end()
+	_restore_car()
 
 
 ## Ordinary traffic off the strip (out of the cars' way): all of it at the line, then any car that
@@ -2971,7 +3924,8 @@ func _clear_strip(all := false) -> void:
 		var rel := Vector2(d.pos.x, d.pos.z) - (strip["start"] as Vector2)
 		var along := rel.dot(strip["dir"])
 		var side := rel.dot(strip["right"])
-		if along > (-40.0 if all else _player_s + CLEAR_AHEAD) and along < QUARTER + 80.0 and absf(side + float(strip["lane_gap"]) * 0.5) < 9.0:
+		if along > (-40.0 if all else _player_s + CLEAR_AHEAD) and along < QUARTER + RUN_OUT and absf(side + float(strip["lane_gap"]) * 0.5) < 9.0 \
+				and absf(d.pos.y - strip_at(along).y) < STRIP_LEVEL:
 			traffic.remove(d)
 
 
@@ -2999,6 +3953,7 @@ func _restake_pot() -> void:
 		var pending: bool = wallet.clear_pending_meet_pot()
 		if run_story != "" and story_mark.is_valid():
 			wallet.set_meet_rematch(pot, _pot_halved)
+			wallet.set_meet_night(_night)
 			if _marked == "":
 				_marked = run_story
 				story_mark.call(_marked, true)
@@ -3043,8 +3998,16 @@ func drop(by_player: bool) -> void:
 		police.stand_down()
 	_log("gave up in %s" % STAGES[stage])
 	if phase == Phase.RUN and wallet != null:
-		wallet.clear_meet_rematch()  # the kit clears and saves the associated run mark
+		wallet.clear_meet_rematch()
+		wallet.clear_meet_night()  # the kit clears and saves the associated run mark
 	super.drop(by_player)
+
+
+## Closing a void result also retires the night's checkpoint with its run mark.
+func finish(how := "done") -> void:
+	if wallet != null and run_story == "meet":
+		wallet.clear_meet_night()
+	super.finish(how)
 
 
 func _quit_words() -> Array:
@@ -3057,6 +4020,8 @@ func _quit_words() -> Array:
 func _ended() -> void:
 	var was_on := stage != Stage.NONE
 	if was_on:
+		_stop_tell()
+		_hide_meet_banner()
 		if stage == Stage.LINE or stage == Stage.DRAG:
 			_restore_car()
 		hud.hide_pill()
@@ -3065,13 +4030,17 @@ func _ended() -> void:
 		_tacho.visible = false
 		_quiet(false)
 		_show_gate(false)
-		for n: Node3D in [_bawarka, _porsze, _skajlajner] + _show_cars:
+		for n: Node3D in [_bawarka, _porsze, _skajlajner]:
 			n.visible = false
-		_shows.clear()
+		_stop_show()
+		if dialogue != null and dialogue.bubbles != null:
+			for speaker in [FRIEND, DRIFTER, BOSS, "Widz", "Start"]:
+				dialogue.bubbles.forget(speaker)
 		_cordon_leave(true)
 		_search_end()
 	stage = Stage.NONE
 	_hold_t = 0.0
+	_crowd_due = 0
 	# The dice as they always rolled: once when the call came by the clock (`call_in` ran out),
 	# and once more after a night.
 	if call_in <= 0.0:
@@ -3082,8 +4051,12 @@ func _ended() -> void:
 
 ## --meet-at=raid|race|meet2|drag|stage: jump to that beat (tests and screenshots).
 func jump(beat: String) -> void:
+	if not _course_ready():
+		return
 	if phase == Phase.IDLE:
 		start()
+	if _tell_t >= 0.0:
+		_stop_tell()
 	match beat:
 		"meet":
 			if place_car.is_valid():
@@ -3104,16 +4077,20 @@ func jump(beat: String) -> void:
 			if place_car.is_valid():
 				place_car.call(meets[1]["gap"], 0.0)
 			_race_done(1)
+			var directions := _meet_directions()
+			hud.dismiss_toast(directions[0], directions[1])
+			_start_meet(1)
 		"drag", "stage":
 			# PT-73: the jump skips the drive and can leave its approach toast on the drag screen.
 			var directions := _meet_directions()
 			hud.dismiss_toast(directions[0], directions[1])
+			_search_end()
 			_release_racers()
 			_scene.visible = false
 			meet_i = 1
-			clear_target()
+			_target_drag_line()
 			if place_car.is_valid():
-				place_car.call(strip["watch"], strip_yaw())
+				place_car.call(strip_at(-30.0), strip_yaw())
 			_show_gate(true)
 			_watch()
 			if beat == "stage":

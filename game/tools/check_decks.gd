@@ -790,6 +790,31 @@ func _view() -> void:
 	Input.flush_buffered_events()
 	fader.pressed = false
 	v._input(fader)
+	for what: int in [Node.NOTIFICATION_APPLICATION_FOCUS_OUT, Node.NOTIFICATION_WM_WINDOW_FOCUS_OUT, Node.NOTIFICATION_APPLICATION_PAUSED]:
+		for code: Key in [KEY_D, KEY_W, KEY_RIGHT]:
+			var key := InputEventKey.new()
+			key.keycode = code
+			key.pressed = true
+			v._input(key)
+		var touch := InputEventScreenTouch.new()
+		touch.index = 5
+		touch.position = (v._zones()["pitch"] as Rect2).get_center()
+		touch.pressed = true
+		v._input(touch)
+		var drag := InputEventScreenDrag.new()
+		drag.index = touch.index
+		drag.relative = Vector2(0.0, 10.0)
+		v._input(drag)
+		if v._held.size() != 3 or v._pitch_acc == 0.0:
+			_fail("MAC-5: fixture did not capture the Decks keys and pitch drag")
+		fader.pressed = true
+		v._input(fader)
+		v.notification(what)
+		v.notification(Node.NOTIFICATION_APPLICATION_RESUMED)
+		v._feed()
+		if not v._held.is_empty() or not v._zone_of.is_empty() or v.sim.in_pitch_touch or v.sim.in_pitch_pt != 0.0 \
+				or v.sim.in_jog_key != 0 or v.sim.in_pitch_key != 0 or v.sim.in_xf_key != 0:
+			_fail("MAC-5: Decks kept a held control after notification %d" % what)
 	var back := InputEventJoypadButton.new()
 	back.button_index = JOY_BUTTON_B
 	back.pressed = true

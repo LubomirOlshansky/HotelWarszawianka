@@ -252,7 +252,6 @@ func _build_atelier(_site: Dictionary) -> void:
 	var beacons := PackedVector3Array([Vector3(bagno_beacon.x, _g + 55.77, bagno_beacon.y),
 			Vector3(core_beacon.x, _g + 56.97, core_beacon.y)])
 	kit_aviation(Array(beacons), 0.34)
-	aviation.append_array(beacons)
 	_atelier_podium(base, ground_ring, north)
 	_atelier_range_fronts(range_ring, tiers)
 	_atelier_terrace_fronts(tiers)
@@ -6722,7 +6721,6 @@ func _klif_tower(ring: PackedVector2Array) -> void:
 		var y := _g + (61.0 if uv.x > 20.0 else 60.5 if uv.x > 8.0 else KLIF_SHAFT_TOP)
 		beacons.append(Vector3(p.x, y + 0.23, p.y))
 	kit_aviation(beacons, 0.46)
-	aviation.append_array(PackedVector3Array(beacons))
 
 
 const KLIF_ROSE := Color("#ed5480")
@@ -10133,3 +10131,417 @@ func _build_katakumby(site: Dictionary) -> void:
 	for y: float in [_g + 0.38, _g + 1.34, _g + 2.3]:
 		for u: float in niches:
 			_kquad(u - 3.71, u + 3.71, y, y + 0.68, backing, Color("#8a775d"))
+
+
+# --- The Form, Pańska 97 (docs/landmarks/specs/the-form.md) --------------------------------------
+
+## Colours measured from the daylight & dusk photos (Street View 2026-05, jll11..16.jpg, ortho.jpg).
+const FORM_GLASS := Color("#354e58")
+const FORM_RETAIL_GLASS := Color("#4a6670")
+const FORM_METAL := Color("#30373b")
+const FORM_BAND := Color("#a5afb2")
+const FORM_MEMBRANE := Color("#3c4044")
+const FORM_DECK := Color("#8d9396")
+const FORM_PATIO := Color("#d4d0c6")
+const FORM_PLANT_BOX := Color("#b4bbb9")
+const FORM_PAVING := Color("#c6c8c6")
+const FORM_GREEN := Color("#557442")
+const FORM_RAIL_GLASS := Color("#7d9aa6")
+const FORM_SOLAR := Color("#263442")
+const FORM_RING_LAMP := Color("#ffe6b5")
+
+## Ground-truth 7-sided CCW plans (parallax-corrected from ortho.jpg and OSM cores [11740..11758]).
+## Order: 0 NW, 1 W, 2 SW, 3 S, 4 SE, 5 NE-E, 6 N.
+## In each 21-vertex rounded ring (segs=2), straight edges sit at indices [2, 5, 8, 11, 14, 17, 20]:
+##   side 0 (edge 2): WNW | side 1 (edge 5): W | side 2 (edge 8): S-SW | side 3 (edge 11): SE-S
+##   side 4 (edge 14): E (Miedziana) | side 5 (edge 17): NE chamfer | side 6 (edge 20): N (Pańska)
+const FORM_T1 := [Vector2(-2400.5, 391.5), Vector2(-2409.5, 412.5), Vector2(-2398.2, 446.8),
+		Vector2(-2361.6, 453.5), Vector2(-2324.2, 443.2), Vector2(-2334.5, 395.0), Vector2(-2362.5, 379.5)]
+const FORM_T2 := [Vector2(-2394.5, 396.5), Vector2(-2404.5, 415.5), Vector2(-2397.8, 446.4),
+		Vector2(-2361.6, 453.2), Vector2(-2324.5, 442.9), Vector2(-2334.8, 395.3), Vector2(-2360.5, 383.0)]
+const FORM_T3 := [Vector2(-2391.0, 398.5), Vector2(-2401.5, 419.5), Vector2(-2397.4, 445.9),
+		Vector2(-2361.6, 452.9), Vector2(-2324.8, 442.6), Vector2(-2336.8, 397.4), Vector2(-2361.5, 385.5)]
+const FORM_T4 := [Vector2(-2389.0, 399.8), Vector2(-2399.0, 421.8), Vector2(-2396.8, 445.4),
+		Vector2(-2361.6, 452.5), Vector2(-2325.1, 442.3), Vector2(-2338.4, 399.0), Vector2(-2362.4, 387.5)]
+const FORM_COURT := [Vector2(-2383.5, 410.5), Vector2(-2387.5, 420.5), Vector2(-2382.0, 431.5),
+		Vector2(-2361.5, 435.5), Vector2(-2343.5, 432.5), Vector2(-2350.0, 409.5), Vector2(-2363.0, 403.5)]
+const FORM_STRAIGHT := [2, 5, 8, 11, 14, 17, 20]
+const FORM_TERRACE1_EDGES := [19, 20, 0, 1, 2, 3, 4, 5]
+const FORM_TERRACE2_EDGES := [16, 17, 18, 19, 20, 0, 1, 2, 3, 4, 5]
+
+
+## Round every corner of a CCW polygon with a circular fillet of `radius` in `segs` steps.
+func _the_form_ring(verts: Array, radius: float, segs := 2) -> PackedVector2Array:
+	var n := verts.size()
+	var out := PackedVector2Array()
+	for i in n:
+		var prev: Vector2 = verts[(i + n - 1) % n]
+		var curr: Vector2 = verts[i]
+		var next: Vector2 = verts[(i + 1) % n]
+		var d0 := (prev - curr).normalized()
+		var d1 := (next - curr).normalized()
+		var half_cos := clampf(d0.dot(d1), -0.95, 0.95)
+		var half_ang := acos(half_cos) * 0.5
+		var t_len := minf(radius / maxf(tan(half_ang), 0.15),
+				minf(curr.distance_to(prev), curr.distance_to(next)) * 0.35)
+		var p0 := curr + d0 * t_len
+		var p1 := curr + d1 * t_len
+		var bis := (d0 + d1).normalized()
+		var r_eff := t_len * tan(half_ang)
+		var centre := curr + bis * (r_eff / maxf(sin(half_ang), 0.15))
+		var a0 := (p0 - centre).angle()
+		var a1 := (p1 - centre).angle()
+		var da := wrapf(a1 - a0, -PI, PI)
+		for k in segs + 1:
+			var ang := a0 + da * float(k) / float(segs)
+			out.append(centre + Vector2(cos(ang), sin(ang)) * r_eff)
+	return kit_ccw(out)
+
+
+## Replace all 19 construction-site OSM cores inside the real outline and keep trees out.
+func _find_the_form() -> void:
+	var outer := _the_form_ring(FORM_T1, 3.0, 2)
+	var zone := _grown(outer, 3.0)
+	_add_site("the_form", [zone])
+	var clear := _grown(outer, 1.5)
+	tree_free.append([clear, 0.0, _box_of([clear])])
+
+
+## Build The Form (Pańska 97): recessed retail base, four cascading rounded glass tiers around an
+## open planted inner court with suspended light rings, and a recessed rooftop plant screen.
+func _build_the_form(_site: Dictionary) -> void:
+	var r1 := _the_form_ring(FORM_T1, 3.0, 2)
+	var r2 := _the_form_ring(FORM_T2, 3.0, 2)
+	var r3 := _the_form_ring(FORM_T3, 2.8, 2)
+	var r4 := _the_form_ring(FORM_T4, 2.6, 2)
+	var court := _the_form_ring(FORM_COURT, 2.4, 2)
+	var gf_ring := _inset_ring(r1, 1.5)
+	_g = _ground_under(r1)
+	_mode = M_STONE
+
+	# Forecourt slab apron around the building foot (replaces T22_OCT's paving).
+	_no_roof = true
+	var apron := _grown(r1, 2.6)
+	_cap_holes(apron, [court], _g + 0.05, FORM_PAVING)
+	_no_roof = false
+
+	# Ground floor (0.0 .. 4.4 m): recessed retail, NE lobby base, W and S through-passages.
+	_the_form_ground(gf_ring, r1)
+
+	# Tier 1 (Floors 1..2, 4.4 .. 12.3 m): full outer ring, dark-membrane NW/Pańska terrace at 12.3 m.
+	_the_form_tier(r1, _g + 4.4, _g + 12.3, 2,
+			[_g + 4.4, _g + 8.3, _g + 11.75], [0.46, 0.44, 0.55],
+			r2, FORM_MEMBRANE, FORM_TERRACE1_EDGES, true, false)
+
+	# Tier 2 (Floors 3..4, 12.3 .. 20.4 m): steps back on NW/W/N, white-paved patio terrace at 20.4 m.
+	_the_form_tier(r2, _g + 12.3, _g + 20.4, 2,
+			[_g + 16.25, _g + 19.85], [0.36, 0.55],
+			r3, FORM_PATIO, FORM_TERRACE2_EDGES, false, false)
+
+	# Tier 3 (Floor 5, 20.4 .. 24.4 m): steps back on NE/N/NW/W, mid terrace at 24.4 m.
+	_the_form_tier(r3, _g + 20.4, _g + 24.4, 1,
+			[_g + 23.85], [0.55],
+			r4, FORM_DECK, FORM_TERRACE2_EDGES, false, false)
+
+	# Tier 4 (Floors 6..7, 24.4 .. 32.8 m): top two office floors, Floor 7 brightly lit at night (jll15.jpg).
+	_the_form_tier(r4, _g + 24.4, _g + 32.8, 2,
+			[_g + 28.45, _g + 32.25], [0.36, 0.55],
+			court, FORM_DECK, [], false, true)
+
+	# Open 6-sided/7-sided inner court: glazed walls, planted floor, two suspended warm LED rings.
+	_the_form_court(court)
+
+	# Recessed rooftop plant screen (32.8 .. 36.43 m), AHU ducts, chillers, solar strip & planters.
+	_the_form_roof(r4, court, r1, r2)
+
+	# Car collision along the occupied ring walls only (never across the open court floor).
+	_collide(gf_ring)
+	_collide(court)
+	_mode = M_STONE
+
+
+## Ground floor: recessed charcoal backing, dark overhang soffit, NE double-height lobby base,
+## retail glass along Pańska/E/W (no brands), NW service portal, and W/S through-passages.
+func _the_form_ground(gf_ring: PackedVector2Array, outer_ring: PackedVector2Array) -> void:
+	var y0 := _g - 0.5
+	var y1 := _g + 4.4
+	_mode = M_STONE
+	for i in gf_ring.size():
+		var a := gf_ring[i]
+		var b := gf_ring[(i + 1) % gf_ring.size()]
+		_wall(a, b, y0, y1, _out(gf_ring, a, b), FORM_METAL)
+	_strip(gf_ring, outer_ring, y1, FORM_METAL.darkened(0.28), true)
+
+	for side_i in FORM_STRAIGHT.size():
+		var ei: int = FORM_STRAIGHT[side_i]
+		var a := gf_ring[ei]
+		var b := gf_ring[(ei + 1) % gf_ring.size()]
+		var w := kit_front_out(a, b, _out(gf_ring, a, b))
+		kit_night("retail_podium", 4.4)
+		kit_shade(0.1, w - 0.1, y1 - 0.02, 0.20, FORM_METAL, 0.025)
+		if side_i == 5:
+			# NE chamfer: central bright double-height lobby (11 m wide) flanked by retail glass.
+			var c := w * 0.5
+			var l0 := maxf(1.0, c - 5.5)
+			var l1 := minf(w - 1.0, c + 5.5)
+			kit_shop_band(0.4, l0 - 0.4, _g + 0.12, y1 - 0.25, 3.2, FORM_RETAIL_GLASS, 0.85)
+			kit_shop_band(l1 + 0.4, w - 0.4, _g + 0.12, y1 - 0.25, 3.2, FORM_RETAIL_GLASS, 0.85)
+			kit_lobby(l0, l1, 4.18, Color("#e4eef4"), false, false)
+			kit_face(0.15)
+			kit_lesenes(l0 + 0.2, l1 - 0.2, _g + 0.12, y1 - 0.1, 6, FORM_METAL, 0.10)
+			kit_face(0.0)
+		elif side_i == 6:
+			# North / Pańska front: retail shops + dark service/garage bay near the NW end (mPip_h133.jpg).
+			var g0 := maxf(1.2, w - 6.8)
+			var g1 := maxf(g0 + 3.6, w - 2.4)
+			kit_shop_band(0.4, g0 - 0.6, _g + 0.12, y1 - 0.25, 3.4, FORM_RETAIL_GLASS, 0.85)
+			_kquad(g0, g1, _g + 0.08, y1 - 0.25, 0.04, FORM_METAL.darkened(0.55))
+		elif side_i == 0:
+			# WNW front: 5.2 m pedestrian through-passage into the inner court (jll14.jpg) + retail.
+			var p0 := w * 0.52 - 2.6
+			var p1 := w * 0.52 + 2.6
+			kit_shop_band(0.4, p0 - 0.4, _g + 0.12, y1 - 0.25, 3.0, FORM_RETAIL_GLASS, 0.75)
+			kit_shop_band(p1 + 0.4, w - 0.4, _g + 0.12, y1 - 0.25, 3.0, FORM_RETAIL_GLASS, 0.75)
+			_kquad(p0, p1, _g + 0.08, y1 - 0.25, 0.04, FORM_METAL.darkened(0.55))  # stops under the fascia (4.18-4.38 m): a taller dark quad lay in its plane and z-fought
+			kit_edge_line(Vector2(p0 + 0.3, y1 - 0.32), Vector2(p1 - 0.3, y1 - 0.32), Color("#fff1d6"), 0.14)
+		elif side_i == 3:
+			# SE-S front: 5.2 m south through-passage into the inner court + glazed base.
+			var p0 := w * 0.58 - 2.6
+			var p1 := w * 0.58 + 2.6
+			kit_shop_band(0.4, p0 - 0.4, _g + 0.12, y1 - 0.25, 3.6, FORM_RETAIL_GLASS, 0.55)
+			kit_shop_band(p1 + 0.4, w - 0.4, _g + 0.12, y1 - 0.25, 3.6, FORM_RETAIL_GLASS, 0.55)
+			_kquad(p0, p1, _g + 0.08, y1 - 0.25, 0.04, FORM_METAL.darkened(0.55))  # stops under the fascia (4.18-4.38 m): a taller dark quad lay in its plane and z-fought
+			kit_edge_line(Vector2(p0 + 0.3, y1 - 0.32), Vector2(p1 - 0.3, y1 - 0.32), Color("#fff1d6"), 0.14)
+		else:
+			var share := 0.75 if side_i in [1, 4] else 0.45
+			kit_shop_band(0.4, w - 0.4, _g + 0.12, y1 - 0.25, 3.6, FORM_RETAIL_GLASS, share)
+
+	# Curved ground corners glazed so the retail base wraps smoothly around every bend.
+	_mode = M_GLASS
+	for i in gf_ring.size():
+		if i in FORM_STRAIGHT:
+			continue
+		var a := gf_ring[i]
+		var b := gf_ring[(i + 1) % gf_ring.size()]
+		var out := _out(gf_ring, a, b)
+		_wall(a + out * 0.04, b + out * 0.04, _g + 0.15, y1 - 0.25, out, FORM_RETAIL_GLASS)
+	_mode = M_STONE
+
+
+## One glazed tier ring: seamless dark glass skin round every rounded corner, office_rows panes and
+## crisp dark mullions on the 7 straight fronts, pale grey-bronze spandrel bands, roof cap, and
+## glass terrace balustrade along exposed terrace edges only.
+func _the_form_tier(ring: PackedVector2Array, y0: float, y1: float, floors: int,
+		band_ys: Array, band_hs: Array, roof_hole: PackedVector2Array, roof_col: Color,
+		rail_edges: Array, has_ne_lobby_top: bool, bright_top_floor: bool) -> void:
+	_mode = M_SKIN + S_DARK / 16.0
+	var run := 0.0
+	for i in ring.size():
+		var a := ring[i]
+		var b := ring[(i + 1) % ring.size()]
+		_wall(a, b, y0, y1, _out(ring, a, b), FORM_GLASS, run)
+		run += a.distance_to(b)
+
+	var fh := (y1 - y0) / float(floors)
+	for side_i in FORM_STRAIGHT.size():
+		var ei: int = FORM_STRAIGHT[side_i]
+		var a := ring[ei]
+		var b := ring[(ei + 1) % ring.size()]
+		var w := kit_front_out(a, b, _out(ring, a, b))
+		kit_night("office_rows", 32.8)
+		var is_hero := side_i in [0, 1, 4, 5, 6]
+		var pane_step := 4.4 if is_hero else 6.4
+		var np := maxi(2, roundi(w / pane_step))
+		var pw := (w - 0.3) / float(np)
+		var cols: Array = []
+		for k in np:
+			cols.append(0.15 + pw * (float(k) + 0.5))
+		for fi in floors:
+			var fy0 := y0 + fh * float(fi) + 0.36
+			var fy1 := y0 + fh * float(fi + 1) - 0.22
+			if has_ne_lobby_top and side_i == 5 and fi == 0:
+				# Upper half of the bright NE double-height lobby (4.4 .. 8.3 m) + flanking offices.
+				var c := w * 0.5
+				var l0 := maxf(1.2, c - 5.5)
+				var l1 := minf(w - 1.2, c + 5.5)
+				_kquad(l0, l1, fy0 - 0.14, fy1 + 0.08, 0.055, Color("#e4eef4"), M_PAVILION + 0.5)
+				for u: float in cols:
+					if u + pw * 0.4 < l0 or u - pw * 0.4 > l1:
+						kit_panes([u], [fy0], pw - 0.14, fy1 - fy0, FORM_GLASS, 0.055)
+			elif bright_top_floor and fi == floors - 1 and side_i in [4, 5, 6]:
+				# Top office floor (Floor 7) brightly lit on NE/N/E as seen in jll15.jpg.
+				_kquad(0.2, w - 0.2, fy0, fy1, 0.055, Color("#d4e4ec"), M_PAVILION + 0.5)
+			else:
+				kit_panes(cols, [fy0], pw - 0.14, fy1 - fy0, FORM_GLASS, 0.055)
+		# Crisp dark vertical metal mullions/fins cleanly 3 cm proud of the panes.
+		var fin_step := 2.4 if is_hero else 4.8
+		var nf := maxi(2, roundi(w / fin_step))
+		kit_face(0.055)
+		kit_lesenes(0.15, w - 0.15, y0 + 0.26, y1 - 0.28, nf + 1, FORM_METAL, 0.11)
+		kit_face(0.0)
+
+	# Pale grey-bronze rounded spandrel bands wrapping cleanly round every corner.
+	_mode = M_STONE
+	for bi in band_ys.size():
+		var by: float = float(band_ys[bi])
+		var bh: float = float(band_hs[bi])
+		if bh >= 0.42:
+			kit_ledge_ring(ring, by, bh, FORM_BAND, 0.16)
+		else:
+			_band(ring, 0.12, by, by + bh, FORM_BAND)
+
+	# Terrace / roof cap and glass balustrade along the exposed stepped terrace edges only.
+	_cap_holes(ring, [roof_hole], y1, roof_col)
+	if not rail_edges.is_empty():
+		kit_terrace_rail(ring, y1, 1.05, FORM_RAIL_GLASS, FORM_BAND.lightened(0.08), 0.14, rail_edges)
+
+
+## Open-to-sky inner court: glazed inward walls, dark bronze floor bands, paved floor (never
+## collided), green planter islands, and the two suspended circular warm-white light rings (jll16.jpg).
+func _the_form_court(court: PackedVector2Array) -> void:
+	var top_y := _g + 32.8
+	_mode = M_SKIN + S_DARK / 16.0
+	var run := 0.0
+	for i in court.size():
+		var a := court[i]
+		var b := court[(i + 1) % court.size()]
+		_wall(a, b, _g - 0.4, top_y, -_out(court, a, b), FORM_GLASS, run)
+		run += a.distance_to(b)
+
+	_mode = M_STONE
+	var band_in := _ring_out(court, -0.06)
+	for by: float in [_g + 4.3, _g + 18.0, _g + 32.3]:
+		for i in band_in.size():
+			var a := band_in[i]
+			var b := band_in[(i + 1) % band_in.size()]
+			_wall(a, b, by, by + 0.40, -_out(band_in, a, b), FORM_METAL.lightened(0.12))
+
+	_no_roof = true
+	_cap(court, _g + 0.12, FORM_PAVING)
+	var c := _centre(court)
+	for bed: Array in [[Vector2(-5.5, -2.5), 4.0, 2.3], [Vector2(4.8, 3.2), 4.4, 2.5],
+			[Vector2(-2.8, 5.0), 3.2, 1.9]]:
+		var p: Vector2 = c + bed[0]
+		var r := PackedVector2Array([
+			p + Vector2(-bed[1], -bed[2]), p + Vector2(bed[1], -bed[2]),
+			p + Vector2(bed[1], bed[2]), p + Vector2(-bed[1], bed[2]),
+		])
+		_prism(kit_ccw(r), _g + 0.12, _g + 0.62, FORM_METAL, FORM_GREEN)
+		_prism(_square(p, 0.16), _g + 0.62, _g + 3.0, PAL_OAK, Color.TRANSPARENT)
+		_pyramid(_circle(p, 1.85, 5), _g + 2.6, _g + 6.6, FORM_GREEN.darkened(0.08))
+	_no_roof = false
+
+	# Two iconic suspended warm-white light rings anchored by cross-wires to the court walls (jll16.jpg).
+	_the_form_court_ring(c + Vector2(-1.5, -1.0), _g + 15.0, 8.8, court)
+	_the_form_court_ring(c + Vector2(2.0, 1.5), _g + 20.5, 6.0, court)
+
+
+## One suspended circular glowing ring in the inner court, anchored by four thin wires to the walls.
+func _the_form_court_ring(centre: Vector2, y: float, radius: float, court: PackedVector2Array) -> void:
+	var segs := 12
+	var w := 0.22
+	var inner := _circle(centre, radius - w, segs)
+	var outer := _circle(centre, radius + w, segs)
+	var keep := _mode
+	_no_roof = true
+	_mode = M_LAMP
+	_strip(inner, outer, y + 0.08, FORM_RING_LAMP)
+	_strip(inner, outer, y - 0.08, FORM_RING_LAMP, true)
+	# Four thin horizontal tension wires reaching the court walls so the ring is grounded (0 floats).
+	_mode = M_STONE
+	for ang: float in [0.35, 1.92, 3.49, 5.06]:
+		var dir := Vector2(cos(ang), sin(ang))
+		var p_ring := centre + dir * (radius + w - 0.05)
+		var best := centre + dir * 24.0
+		var best_t := 1e6
+		for i in court.size():
+			var ca := court[i]
+			var cb := court[(i + 1) % court.size()]
+			var hit: Variant = Geometry2D.segment_intersects_segment(centre, best, ca, cb)
+			if hit != null:
+				var d := centre.distance_to(hit as Vector2)
+				if d < best_t:
+					best_t = d
+					best = hit as Vector2
+		_beam(Vector3(p_ring.x, y, p_ring.y), Vector3(best.x, y, best.y), 0.06, FORM_METAL, false)
+	_no_roof = false
+	_mode = keep
+
+
+## Upper roof tapered dark plant screen (32.8 .. 36.43 m), AHU ducts, chillers, solar strip & planters.
+func _the_form_roof(top_ring: PackedVector2Array, court: PackedVector2Array,
+		r1: PackedVector2Array, r2: PackedVector2Array) -> void:
+	var y0 := _g + 32.8
+	var y1 := _g + 36.43
+	_mode = M_STONE
+	# Tapered dark charcoal perimeter plant screen (jll15.jpg & ortho.jpg).
+	var scr_base := _ring_out(top_ring, -0.85)
+	var scr_top := _ring_out(top_ring, -1.65)
+	_frustum(scr_base, y0, scr_top, y1, FORM_METAL, Color.TRANSPARENT)
+	var scr_in := _ring_out(top_ring, -2.05)
+	for i in scr_in.size():
+		var a := scr_in[i]
+		var b := scr_in[(i + 1) % scr_in.size()]
+		_wall(a, b, y0, y1, -_out(scr_in, a, b), FORM_METAL.darkened(0.15))
+	_strip(scr_in, scr_top, y1, FORM_METAL.lightened(0.08))
+
+	# Inner court roof parapet rim.
+	var court_out := _ring_out(court, 0.55)
+	for i in court.size():
+		var a := court[i]
+		var b := court[(i + 1) % court.size()]
+		_wall(a, b, y0, y0 + 0.95, -_out(court, a, b), FORM_METAL)
+	for i in court_out.size():
+		var a := court_out[i]
+		var b := court_out[(i + 1) % court_out.size()]
+		_wall(a, b, y0, y0 + 0.95, _out(court_out, a, b), FORM_METAL)
+	_strip(court, court_out, y0 + 0.95, FORM_BAND.darkened(0.15))
+
+	# Rooftop AHU duct runs, chiller banks, and south-edge solar panel strip (ortho.jpg).
+	_o = Vector2(-2368.0, 420.0)
+	_a = Vector2(0.955, -0.296)
+	_b = Vector2(-_a.y, _a.x)
+	for box: Array in [
+		[Vector2(-2.0, -23.0), 11.0, 4.0, 1.9, FORM_PLANT_BOX],
+		[Vector2(18.0, -10.5), 4.5, 8.8, 1.9, FORM_PLANT_BOX],
+		[Vector2(24.5, 9.5), 4.2, 8.5, 1.8, FORM_PLANT_BOX],
+		[Vector2(10.5, 22.0), 10.0, 4.0, 1.8, FORM_DECK.lightened(0.14)],
+		[Vector2(-12.5, 21.5), 9.0, 3.8, 1.8, FORM_PLANT_BOX],
+		[Vector2(-23.5, 4.0), 3.8, 9.0, 1.8, FORM_PLANT_BOX],
+	]:
+		var pos: Vector2 = box[0]
+		_lbox(pos.x, pos.y, box[1], box[2], y0, y0 + box[3], box[4], M_STONE, box[4].lightened(0.06))
+	for pos: Vector2 in [Vector2(10.5, 22.0), Vector2(24.5, 9.5)]:
+		_lbox(pos.x, pos.y, 3.2, 1.6, y0 + 1.8, y0 + 2.05, FORM_METAL, M_STONE, FORM_METAL)
+	# South-edge solar panel arrays along the south parapet (ortho.jpg bottom edge).
+	_lbox(-14.0, 29.0, 9.0, 1.1, y0, y0 + 0.45, FORM_SOLAR, M_STONE, FORM_SOLAR.lightened(0.08))
+	_lbox(14.0, 29.0, 9.0, 1.1, y0, y0 + 0.45, FORM_SOLAR, M_STONE, FORM_SOLAR.lightened(0.08))
+
+	# Low planted terrace boxes along the deep NW/W terraces (y = 12.3 m & 20.4 m).
+	for side_i in [0, 6]:
+		var ei: int = FORM_STRAIGHT[side_i]
+		var a := r1[ei]
+		var b := r1[(ei + 1) % r1.size()]
+		var inward := -_out(r1, a, b)
+		var mid := (a + b) * 0.5 + inward * 1.6
+		var dir := (b - a).normalized()
+		var hl := minf(a.distance_to(b) * 0.28, 7.0)
+		var r := PackedVector2Array([
+			mid - dir * hl - inward * 0.7, mid + dir * hl - inward * 0.7,
+			mid + dir * hl + inward * 0.7, mid - dir * hl + inward * 0.7,
+		])
+		_prism(kit_ccw(r), _g + 12.3, _g + 12.95, FORM_METAL, FORM_GREEN)
+	for side_i in [0, 1]:
+		var ei: int = FORM_STRAIGHT[side_i]
+		var a := r2[ei]
+		var b := r2[(ei + 1) % r2.size()]
+		var inward := -_out(r2, a, b)
+		var mid := (a + b) * 0.5 + inward * 1.1
+		var dir := (b - a).normalized()
+		var hl := minf(a.distance_to(b) * 0.24, 5.5)
+		var r := PackedVector2Array([
+			mid - dir * hl - inward * 0.55, mid + dir * hl - inward * 0.55,
+			mid + dir * hl + inward * 0.55, mid - dir * hl + inward * 0.55,
+		])
+		_prism(kit_ccw(r), _g + 20.4, _g + 21.0, FORM_METAL, FORM_GREEN)
+

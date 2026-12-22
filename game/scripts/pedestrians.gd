@@ -176,7 +176,7 @@ const PORTAL_SHARE := 0.12
 var _busy_s := PackedFloat32Array()
 
 
-func setup(map_node: Node3D, camera: Camera3D, traffic_node: Node3D, data: Dictionary) -> void:
+func setup(map_node: Node3D, camera: Camera3D, traffic_node: Node3D, data: Dictionary, seed_value := 1611) -> void:
 	map = map_node
 	_street = map != null and map.has_method("lid_height")
 	var has_islands := map != null and map.has_method("is_island_footway")
@@ -185,11 +185,16 @@ func setup(map_node: Node3D, camera: Camera3D, traffic_node: Node3D, data: Dicti
 	if traffic != null and "walker_index" in traffic:
 		_walker_index = traffic.walker_index
 		_walker_index.add_publisher(_publish_now)
-	_rng.seed = 1611
+	_rng.seed = seed_value
 	var water: Array[PackedVector2Array] = []
+	var water_box: Array[Rect2] = []
 	for a in data.get("areas", []):
 		if a["k"] == "water":
-			water.append(_poly(a["p"]))
+			var ring := _poly(a["p"])
+			if ring.size() < 3:
+				continue
+			water.append(ring)
+			water_box.append(MapBuilderStatic._poly_box(ring).grow(0.01))
 	var ends := {}
 	for p in data.get("paths", []):
 		await LoadYield.tick("pedestrian footways")  # the loading bar
@@ -202,10 +207,13 @@ func setup(map_node: Node3D, camera: Camera3D, traffic_node: Node3D, data: Dicti
 		var dk := int(p.get("dk", -1))
 		var mid := line[line.size() / 2]
 		var wet := false
-		for w in water:
-			if dk < 0 and Geometry2D.is_point_in_polygon(mid, w):
-				wet = true
-				break
+		if dk < 0:
+			for w in water.size():
+				# The box first (2026-12-22): the river's ring has thousands of points (0.8 s of the
+				# launch), and the engine's test alone called a path 2.5 km from a pond wet.
+				if water_box[w].has_point(mid) and Geometry2D.is_point_in_polygon(mid, water[w]):
+					wet = true
+					break
 		if wet:
 			continue
 		var i := _first.size()
@@ -525,8 +533,8 @@ func set_fixed(i: int, at: Vector3, yaw: float, shirt: Color, trousers: float) -
 	_buf[b + 15] = trousers
 
 
-## Loop 3g-2 (the clamp, police.md 5.6): a footway runs under `p` (within its half width + 1 m).
-func on_footway(p: Vector2) -> bool:
+## A mapped footway runs under `p`. The default margin serves the police clamp.
+func on_footway(p: Vector2, margin := 1.0) -> bool:
 	for dx in [-1, 0, 1]:
 		for dz in [-1, 0, 1]:
 			var list = _grid.get(_cell(p + Vector2(dx, dz) * CELL * 0.5))
@@ -538,7 +546,7 @@ func on_footway(p: Vector2) -> bool:
 					var a := _pts[k + j]
 					var b := _pts[k + j + 1]
 					var q := Geometry2D.get_closest_point_to_segment(p, a, b)
-					if q.distance_to(p) < _width[i] * 0.5 + 1.0:
+					if q.distance_to(p) < _width[i] * 0.5 + margin:
 						return true
 	return false
 
@@ -680,7 +688,7 @@ func _report_dive(k: int) -> void:
 		if _alive[k] == 0 or _dive[k] <= 0.0 or _dive_generations[k] != generation:
 			return null
 		return _pos[k] if visible else Vector3.INF
-	Exposure.active.record_pulse(&"city_life", &"walker_dive", "player_pass", anchor, DIVE_ALL, true, 1.25)
+	Exposure.active.record_pulse(&"city_life", &"walker_dive", "player_pass", anchor, DIVE_ALL, true, 1.25, Exposure.Moment.NOTABLE)
 
 
 ## Fun drives lane C: a walker `along` m ahead of the car's middle and `lat` m off its line is in its
@@ -853,7 +861,7 @@ func _process(dt: float) -> void:
 		_buf.append_array(_stop_buf)
 		_buf.append_array(_scene_buf)
 	InstanceBuffers.send(_mm.get_rid(), _buf)
-	var wet := weather != null and int(weather.get("state")) == 1
+	var wet := weather != null and bool(weather.raining())
 	if wet:
 		Models.rain_sync(_umb, _mmi, true, _buf)
 	elif _umb.visible:

@@ -29,6 +29,11 @@ text, site, docs, object polish, applying a spec, CI and check fixes. **Haiku**:
 logs, waiting on CI. Agent files carry their model; a brief does not override it. A worker that
 comes back with an open question sends that question to Opus; the task is not re-run a tier up.
 
+These names are aliases for the newest model (2026-12-21: Opus 5.6, Sonnet 5.6, Haiku 5.5, Fable
+5.2; 5.6 needs Claude Code 2.1.354 or later, `claude update`), so agents, skills and briefs name no
+version. **Effort** defaults to `medium` on these models: agent files set their own; raise a
+session to `high` for a root cause, map geometry, performance or gameplay design.
+
 **Codex** (F, 2026-12-10): Sol (high effort) is the default for builds, reviews and critiques.
 Astra only when the best is needed: a whole-game bug hunt or a cross-system architecture plan.
 Astra means `gpt-6.3-astra` (F, 2026-12-11); never fall back to 6.2 Astra.
@@ -66,6 +71,9 @@ delegate file dumps, logs and shot sets and keep the summary. Say which model ea
   (root cause + guard, usual gate and audit rules) and logs the rest. A store build waits until
   the accepted review covers its sha. Every Codex run goes through skill `codex`
   (`tools/codex_run.py`, sign-in by `tools/codex_auth.py`). A thread runs the skill on its own PR (`--pr=N`) only when F asks.
+- **Play it before "done".** A change a player can meet is played in the real game once its checks
+  are green (agent `play-tester`, skill `play-test`, `tools/playtest.py`). If the game doesn't do what
+  the change claims, it is not finished; anything else found goes to its owner and holds no merge.
 - **Checks.** Every bug fix removes the root cause and is guarded: extend an existing check
   first; add a new `check_*.gd` only for a failure class nothing covers. A guard asserts an
   invariant, not a hash, an order or an exact count, unless that is the thing protected.

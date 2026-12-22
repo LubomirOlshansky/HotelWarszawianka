@@ -1,9 +1,12 @@
 ## Run the standalone deterministic simulation checks without loading the game.
 extends SceneTree
 
+const Bench := preload("res://tools/padel3d_bench_input.gd")
 const Match := preload("res://scripts/padel3d/match_sim.gd")
 const Score := preload("res://scripts/padel3d/score.gd")
+const Lesson := preload("res://scripts/padel3d/lesson.gd")
 const Player := preload("res://scripts/padel3d/player.gd")
+const Tally := preload("res://scripts/padel3d/tally.gd")
 const Stroke := preload("res://scripts/padel3d/stroke.gd")
 const Ball := preload("res://scripts/padel3d/ball.gd")
 ## The original's recorded shots, packed by tools/padel3d_fixtures.py; a missing one fails the check.
@@ -18,13 +21,18 @@ var failures: PackedStringArray = []
 
 
 func _initialize() -> void:
+	_tally_sequences()
+	_timing_boundaries()
 	_flights()
 	_strikes("feeds")
 	_strikes("rallies")
 	_movement_and_rules()
+	_gameplay_correctness()
+	_interception_intent()
 	_service_drop()
 	_point_breaks()
 	_serve_returns()
+	_missed_serves()
 	_presentation_predictions()
 	_forecast_and_cost()
 	_replay()
@@ -42,6 +50,271 @@ func _initialize() -> void:
 func _expect(condition: bool, failure: String) -> void:
 	if not condition:
 		failures.append(failure)
+
+
+func _interception_intent() -> void:
+	var accurate: int = 0
+	for direction: Vector2 in [Vector2.RIGHT, Vector2.DOWN, Vector2(0.8, 0.6)]:
+		for speed: float in [-3.2, -1.6, 0.0, 1.6]:
+			for distance: float in [0.75, 1.8]:
+				var runner := Player.new()
+				runner.position = Vector2(0.0, 4.0)
+				runner.velocity = direction * speed
+				runner.effort = 0.25
+				var goal: Vector2 = runner.position + direction * distance
+				var tolerance: float = 0.10
+				var predicted: float = runner.arrival_time(goal, 1, false, runner.top_speed(0.96),
+					1.0, tolerance) / Ball.TICK
+				var elapsed: int = 0
+				while elapsed < 120 and runner.position.distance_to(goal) > tolerance:
+					runner.move(1, goal, false, 0.96)
+					elapsed += 1
+				accurate += int(absf(predicted - elapsed) <= 4.0)
+	_expect(accurate >= 22, "Arrival estimator: only %d/%d unobstructed runs within four ticks" % [accurate, 24])
+	print("Arrival estimate: %d/24 unobstructed runs within four ticks" % accurate)
+
+	var pair := Match.new()
+	pair.ball.position = Vector3(0.0, 0.92, 5.85)
+	pair.ball.velocity = Vector3(0.0, 0.0, 5.5)
+	pair.players[0].position = Vector2(0.62, 6.52)
+	pair.players[1].position = Vector2(-0.62, 6.52)
+	pair.players[0].recovery_until = 80
+	pair.start_rally(2, 1)
+	pair.tick = 1
+	pair._plan()
+	_expect(pair.receiver == 1, "A recovering receiver displaced a teammate with a legal contact")
+	pair._support_lane = -1.0
+	pair._plan_position.x = -0.01
+	var left: Vector2 = pair._support_target(1)
+	pair._plan_position.x = 0.01
+	_expect(left.distance_to(pair._support_target(1)) < 0.25, "A centre contact flipped the support lane")
+	pair.ball.position = Vector3(0.0, 0.80, 6.0)
+	pair.players[0].position = Vector2(0.60, 6.43)
+	pair.players[1].position = Vector2(-0.60, 6.43)
+	pair._set_intent({"receiver": 0, "slack": -3.0, "feet": pair.players[0].position})
+	_expect(pair._return_reachable(1, pair.ball.position), "A reachable partner could not cover an infeasible receiver")
+	pair._service_receiver = 0
+	_expect(not pair._return_reachable(1, pair.ball.position), "Cover intercepted a designated service return")
+	pair._service_receiver = -1
+	pair.players[0].recovery_until = 0
+	pair.players[0].input({"seq": 1, "shot": &"drive"}, pair.tick)
+	_expect(not pair._return_reachable(1, pair.ball.position), "Cover stole a reachable buffered human shot")
+	var rivals := Match.new(&"quick", 42, 1, [false, false, true, false])
+	rivals.ball.position = pair.ball.position
+	rivals.players[0].position = pair.players[0].position
+	rivals.players[1].position = pair.players[1].position
+	rivals.start_rally(2, 1)
+	rivals._set_intent({"receiver": 0, "slack": -3.0, "feet": rivals.players[0].position})
+	_expect(not rivals._return_reachable(1, rivals.ball.position),
+		"Cover displaced the designated rival with a reachable contact")
+
+	var committed := Match.new()
+	committed.ball.position = Vector3(0.0, 0.92, 4.0)
+	committed.ball.velocity = Vector3(0.0, 1.0, 6.0)
+	committed.players[0].position = Vector2(0.60, 6.7)
+	committed.players[1].position = Vector2(-0.60, 5.0)
+	committed.start_rally(2, 1)
+	committed.tick = 1
+	committed._plan()
+	_expect(committed.receiver == 1, "Commitment fixture needs a quicker alternate receiver")
+	committed._set_intent({"receiver": 0, "feet": committed.players[0].position,
+		"tick": 20, "slack": 8.0, "floors": 1, "glass": -1})
+	committed._plan()
+	_expect(committed.receiver == 0, "Replanning displaced a viable receiver inside its commitment window")
+
+	var incoming: Array[Array] = [
+		[&"sprint", Vector3(0.4, 1.25, 3.9), Vector3(4.0, 0.8, 6.0), Vector2(1.7, 6.3), Vector2.ZERO, 0],
+		[&"reverse", Vector3(1.4, 1.28, 4.2), Vector3(-3.0, 0.8, 5.0), Vector2(0.35, 6.8), Vector2(2.5, 0.0), 0],
+		[&"overhead", Vector3(0.7, 2.16, 4.2), Vector3(0.0, -1.0, 6.0), Vector2(1.13, 5.1), Vector2.ZERO, 0],
+		[&"drop", Vector3(0.5, 0.9, 2.1), Vector3(0.0, -1.0, 4.0), Vector2(1.1, 3.2), Vector2.ZERO, 0],
+		[&"lob", Vector3(0.4, 3.5, 4.4), Vector3(0.0, -0.5, 5.0), Vector2(0.82, 6.9), Vector2.ZERO, 0],
+		[&"recovery", Vector3(0.0, 0.92, 5.85), Vector3(0.0, 0.0, 5.5), Vector2(-0.62, 6.52), Vector2.ZERO, 1],
+	]
+	var rebounds: Array[Array] = [
+		[Vector3(1.25, 0.8, 9.65), Vector3(0.0, 0.0, 7.0), Vector2(1.85, 9.18), 1],
+		[Vector3(4.65, 0.8, 7.8), Vector3(8.0, 0.0, -0.5), Vector2(3.75, 8.21), 1],
+		[Vector3(4.65, 0.8, 9.55), Vector3(7.0, 0.0, 11.0), Vector2(3.86, 9.23), 2],
+	]
+	for direction: float in [-1.0, 1.0]:
+		for flight: Array in incoming:
+			for height: float in [-0.1, 0.1]:
+				_interception_case(flight, direction, height)
+		for flight: Array in rebounds:
+			for height: float in [-0.1, 0.0, 0.1]:
+				_glass_intent_case(flight, direction, height)
+	_glass_planning_edges()
+	_visible_ai_mistake()
+
+
+func _interception_case(flight: Array, direction: float, height: float) -> void:
+	var sim := Match.new(&"quick", 42, 1)
+	var mirror := Vector3(direction, 1.0, 1.0)
+	sim.ball.position = Vector3(flight[1]) * mirror + Vector3(0.0, height, 0.0)
+	sim.ball.velocity = Vector3(flight[2]) * mirror
+	sim.players[0].position = Vector2(-3.85 * direction, 4.0)
+	sim.players[0].movement_assist = 0.0
+	sim.players[1].position = Vector2(flight[3]) * Vector2(direction, 1.0)
+	sim.players[1].velocity = Vector2(flight[4]) * Vector2(direction, 1.0)
+	if flight[0] == &"recovery":
+		sim.players[0].position = Vector2(0.62 * direction, 6.52)
+		sim.players[0].recovery_until = 80
+	sim.start_rally(2, flight[5])
+	if flight[0] in [&"lob", &"drop"]:
+		sim.last_stroke = flight[0]
+	sim.step()
+	_expect(sim.receiver == 1, "%s chose an unavailable receiver" % flight[0])
+	for frame: int in range(120):
+		if sim.phase != &"rally" or sim.last_player == 1:
+			break
+		sim.step()
+	_expect(sim.last_player == 1, "%s did not produce a legal interception" % flight[0])
+
+
+func _glass_intent_case(flight: Array, direction: float, height: float) -> void:
+	var sim := Match.new(&"quick", 42, 1)
+	var mirror := Vector3(direction, 1.0, 1.0)
+	sim.ball.position = Vector3(flight[0]) * mirror + Vector3(0.0, height, 0.0)
+	sim.ball.velocity = Vector3(flight[1]) * mirror
+	sim.players[0].position = Vector2(-direction * 3.85, 4.0)
+	sim.players[0].movement_assist = 0.0
+	sim.players[1].position = Vector2(flight[2]) * Vector2(direction, 1.0)
+	sim.start_rally(2, 1)
+	var branch: Match = sim.copy()
+	var wall_count: int = 0
+	var wall_tick: int = -1
+	var return_tick: int = -1
+	for frame: int in range(60):
+		var events: Array[Dictionary] = sim.step()
+		_expect(events == branch.step(), "A copied glass plan changed the return")
+		if frame == 0:
+			branch = sim.copy()
+		for event: Dictionary in events:
+			if event.type == &"glass":
+				wall_tick = event.tick
+				wall_count += 1
+			elif event.type == &"hit" and event.player == 1:
+				return_tick = event.tick
+		if sim.phase != &"rally" or return_tick >= 0:
+			break
+	_expect(wall_count == int(flight[3]) and return_tick >= wall_tick,
+		"Glass return at %s missed its %d-wall sequence (walls %d, return %d)" %
+			[flight[0], flight[3], wall_count, return_tick])
+
+
+func _glass_planning_edges() -> void:
+	var sim := Match.new(&"quick", 42, 1)
+	sim.ball.position = Vector3(0.0, 0.84, 7.0)
+	sim.ball.velocity = Vector3(0.0, 0.0, 6.0)
+	sim.players[1].position = Vector2(-0.60, 7.43)
+	sim.start_rally(2, 1)
+	sim.tick = 1
+	sim._set_intent({"receiver": 1, "feet": sim.players[1].position, "glass": 12,
+		"tick": 20, "slack": 8.0, "floors": 1, "height": 0.84})
+	_expect(sim._return_reachable(1, sim.ball.position) and not sim._try_return(sim.ball.position),
+		"AI struck an available ball before its planned glass")
+	var human: Match = sim.copy()
+	human.players[0].position = Vector2(0.6, 7.43)
+	human.players[0].input({"seq": 1, "shot": &"drive"}, human.tick)
+	human._set_intent({"receiver": 0, "feet": human.players[0].position, "glass": 12,
+		"tick": 20, "slack": 8.0, "floors": 1, "height": 0.84})
+	_expect(human._try_return(human.ball.position) and human.last_player == 0,
+		"Glass intent delayed a legal human release")
+	var fallback: Match = sim.copy()
+	fallback._set_intent({"receiver": 1, "feet": Vector2(-3.95, 8.5), "glass": 12,
+		"tick": 20, "slack": 8.0, "floors": 1, "height": 0.84})
+	_expect(fallback._try_return(fallback.ball.position), "AI let a legal fallback go when the planned slot became unreachable")
+	sim.tick = 17
+	sim._apply_contact({"type": &"glass", "position": Vector3(4.966, 1.0, 7.8)})
+	var fence: Match = sim.copy()
+	fence._set_intent({"receiver": 1, "feet": sim.players[1].position, "glass": 12,
+		"tick": 20, "slack": 8.0, "floors": 1, "walls": 2, "height": 0.84})
+	_expect(not fence._try_return(fence.ball.position), "Glass alone unlocked a glass-then-fence plan")
+	fence._apply_contact({"type": &"fence", "position": Vector3(4.966, 1.0, 5.8)})
+	_expect(fence._try_return(fence.ball.position), "A legal fence after glass did not unlock the planned window")
+	_expect(sim._try_return(sim.ball.position), "A legal side glass did not unlock the planned contact window")
+
+	var illegal := Match.new()
+	illegal.ball.position = Vector3(4.92, 1.0, 8.3)
+	illegal.ball.velocity = Vector3(10.0, 0.0, 0.0)
+	illegal.start_rally(2)
+	var events: Array[Dictionary] = illegal.step()
+	_expect(_has(events, &"point", &"Glass first") and not _has(events, &"hit"),
+		"A first-wall fault allowed a glass return")
+
+
+func _visible_ai_mistake() -> void:
+	var singles := Match.new(&"training", 42, 2)
+	var moved: Match = singles.copy()
+	moved.players[1].position.x = 90.0
+	_expect(singles._open_target(2, &"drive") == moved._open_target(2, &"drive"),
+		"Shot targeting counted the absent singles defender")
+	var targets: Dictionary = {}
+	var elite := Match.new(&"quick", 42, 2)
+	for draw: int in range(24):
+		targets[elite._open_target(2, &"drive")] = true
+	_expect(targets.size() >= 2 and targets.size() <= 3, "Elite did not vary among its ranked targets")
+	var sim := Match.new(&"quick", 42, 0)
+	sim.ball.position = Vector3(4.10, 0.84, 7.0)
+	sim.players[1].position = Vector2(3.50, 7.43)
+	sim.start_rally(2, 1)
+	sim.receiver = 1
+	sim._service_receiver = 1
+	sim.last_stroke = &"serve"
+	sim._serve_placement = 3.9
+	for draw: int in range(1, 100):
+		sim._ai_read = float(draw) / 100.0
+		if sim._misses_serve(1):
+			break
+	_expect(not sim._try_return(sim.ball.position) and _has(sim._events, &"swing") and not _has(sim._events, &"hit"),
+		"A pressured service misread did not produce a visible missed swing")
+	var event_count: int = sim._events.size()
+	sim._try_return(sim.ball.position)
+	_expect(sim._events.size() == event_count, "A single service misread produced repeated swings")
+
+func _tally_sequences() -> void:
+	var serve := {"type": &"hit", "stroke": &"serve", "player": 0, "velocity": Vector3.ONE}
+	var drive := {"type": &"hit", "stroke": &"drive", "player": 2, "velocity": Vector3.ONE}
+	var feed := {"type": &"hit", "stroke": &"feed", "player": 0, "velocity": Vector3.ONE}
+	var glass := {"type": &"glass"}
+	var fault := {"type": &"fault", "player": 0}
+	var let := {"type": &"call", "reason": &"let"}
+	var point := {"type": &"point", "player": 0, "team": 1, "reason": &"Double bounce"}
+	var sequences: Array = [
+		["first fault", [serve, glass, fault, serve], Vector2i.ZERO],
+		["let", [serve, {"type": &"floor"}, glass, let, serve], Vector2i.ZERO],
+		["two panes, one return", [drive, glass, glass, drive], Vector2i(0, 1)],
+		["dead ball after point", [drive, glass, point, glass, serve], Vector2i.ZERO],
+		["fence", [drive, {"type": &"fence"}, drive], Vector2i.ZERO],
+		["fault clears pending", [serve, glass, fault, drive], Vector2i.ZERO],
+		["let dead ball", [serve, glass, let, glass, drive], Vector2i.ZERO],
+		["feed", [drive, glass, feed, drive], Vector2i.ZERO],
+		["serve", [drive, glass, serve, drive], Vector2i.ZERO],
+		["dead ball before first hit", [glass, drive], Vector2i.ZERO],
+		["ordinary call", [drive, glass, {"type": &"call", "reason": &"receiver"}, drive], Vector2i(0, 1)],
+	]
+	for row: Array in sequences:
+		var tally := Tally.new()
+		for event: Dictionary in row[1]:
+			tally.take(event, false, 1)
+		_expect(tally.glass == row[2], "glass tally %s got %s, expected %s" % [row[0], tally.glass, row[2]])
+
+
+func _timing_boundaries() -> void:
+	# Test volley, bounced drive and overhead releases against their actual ideal lead.
+	for kind: Array in [[14, 1.0, false], [17, 1.0, true], [21, 1.55, false]]:
+		for test: Array in [[-7, 0.35, false], [-6, 0.30, true], [8, -8.0 / 28.0, true],
+				[9, -9.0 / 28.0, true], [10, -10.0 / 28.0, false]]:
+			var timing := Stroke.timing_for(kind[0] + test[0], kind[1], kind[2])
+			var tag := "ideal %d, offset %+d" % [kind[0], test[0]]
+			_expect(is_equal_approx(timing, test[1]), "timing error at " + tag)
+			_expect(Stroke.is_clean(timing) == test[2], "feedback threshold at " + tag)
+			var tally := Tally.new()
+			tally.take({"type": &"hit", "player": 0, "stroke": &"drive", "velocity": Vector3.ONE, "timing": timing}, false, 1)
+			_expect((tally.clean.x == 1) == test[2], "clean tally at " + tag)
+			var lesson := Lesson.new()
+			lesson.step = 1
+			lesson.struck(&"drive", timing, {})
+			_expect((lesson.count == 1) == test[2], "timing lesson at " + tag)
 
 
 func _trace_json(filename: String) -> Variant:
@@ -263,8 +536,10 @@ func _movement_and_rules() -> void:
 	manual.input({"stick_x": -1.0, "seq": 0, "shot": &"drive"}, 1)
 	manual.move(1, Vector2(4.0, 3.0), true)
 	_expect(manual.velocity.x < 0 and manual.releases.size() == 1
-		and manual.next_release(2).shot == &"drop", "Stick takeover or sequence deduplication")
-	_expect(manual.next_release(Player.BUFFER_TICKS + 1).is_empty(), "Release buffer did not expire")
+		and manual.valid_release(2).shot == &"drop", "Stick takeover or sequence deduplication")
+	_expect(not manual.valid_release(Player.BUFFER_TICKS).is_empty()
+		and manual.valid_release(Player.BUFFER_TICKS + 1).is_empty() and manual.releases.size() == 1,
+		"PA9: release query must respect the expiry boundary without changing the queue")
 	var reach := Match.new()
 	reach.ball.position = Vector3(3.0, 1.0, 2.3)
 	reach.ball.velocity = Vector3(0, 0, 5)
@@ -295,6 +570,14 @@ func _movement_and_rules() -> void:
 		scoring.award(1)
 	scoring.award(1)
 	_expect(scoring.games.y == 1, "Story golden point")
+	_expect(scoring.points == Vector2i.ONE, "A story game did not open at 15:15")
+	for n: int in range(3):
+		scoring.award(1)
+	_expect(scoring.finished and scoring.winner == 1, "Three points from 15:15 did not win the story match")
+	var story := Match.new(&"story")
+	_expect(story.score.points == Vector2i.ONE and story.score.service_box() == 1, "The story match did not open at 15:15 from the right")
+	story.resume(Vector2i(1, 0))
+	_expect(story.score.points == Vector2i.ONE, "A resumed story game did not open at 15:15")
 	scoring = Score.new()
 	scoring.mode = &"full"
 	scoring.games = Vector2i(6, 6)
@@ -334,6 +617,71 @@ func _movement_and_rules() -> void:
 	sim.players[2].position = Vector2(0.05, -5)
 	sim.players[2].movement_assist = 0.0
 	_expect(_has(sim.step(), &"point", &"Body contact"), "Torso contact went uncalled")
+
+
+func _gameplay_correctness() -> void:
+	# The same three overhead slots are in a running human's reach and above an AI's ceiling.
+	for human: bool in [true, false]:
+		var reach := Match.new(&"training", 42, 1, [human, false, false, false])
+		reach.ball.position = Vector3(0.0, 2.36, 4.57)
+		reach.players[0].position = Vector2(1.0 if human else 0.43, 4.845)
+		reach.start_rally(2)
+		for frame: int in range(1, 5):
+			reach._flight.positions.append(reach.ball.position)
+			reach._flight.velocities.append(Vector3.ZERO)
+		reach._flight.contacts[5] = [{"type": &"out"}]
+		reach.tick = 1
+		reach._plan()
+		_expect(reach.receiver == (0 if human else -1),
+			"PA6: overhead planner disagrees with the human or AI contact ceiling")
+		reach.players[0].position.x = 0.43
+		reach.receiver = 0
+		_expect(reach._return_reachable(0, reach.ball.position) == human,
+			"PA6: actual overhead contact disagrees with the actor's height limit")
+
+	for seed_value: int in [7, 31, 918]:
+		var training := Match.new(&"training", seed_value, 1, [false, false, false, false])
+		var moved: Match = training.copy()
+		moved.players[1].position = Vector2(-80.0, -80.0)
+		moved.players[3].position = Vector2(80.0, 80.0)
+		for index: int in [0, 2]:
+			_expect(training._ai_command(index) == moved._ai_command(index),
+				"PA7: an inactive training opponent changed shot choice or aim")
+		var same: bool = true
+		while training.phase != &"over" and training.tick < 400000 and same:
+			same = training.step() == moved.step() and training.ball.position == moved.ball.position
+			moved.players[1].position = Vector2(-80.0, -80.0)
+			moved.players[3].position = Vector2(80.0, 80.0)
+		_expect(same and training.phase == &"over" and training.score.winner == moved.score.winner,
+			"PA7: absent athletes changed a seeded training match")
+
+	var queue := Match.new()
+	queue.phase = &"point"
+	queue._ready_at = 1000
+	queue.players[0].input({"seq": 1, "shot": &"lob"}, 0)
+	queue.tick = Player.BUFFER_TICKS - 1
+	queue.step()
+	_expect(queue.players[0].releases.size() == 1, "PA9: age 58 should still be ready")
+	queue.step()
+	_expect(queue.players[0].releases.is_empty(), "PA9: expired release survived a simulation tick")
+
+	var sim := Match.new()
+	sim.ball.position = Vector3(0.60, 1.0, 4.50)
+	sim.ball.velocity = Vector3(0.0, 0.0, 8.4)
+	sim.players[0].position = Vector2(0.0, 5.0)
+	sim.players[0].movement_assist = 0.0
+	sim.start_rally(2)
+	sim.players[0].input({"seq": 1, "aim_x": -0.6, "power": 0.5}, sim.tick - 13)
+	var lesson := Lesson.new()
+	lesson.step = 2
+	var contact: Dictionary = {}
+	for event: Dictionary in sim.step({0: {"seq": 2, "aim_x": 0.8, "power": 1.0}}):
+		if event.type == &"hit" and event.player == 0:
+			contact = event
+	_expect(contact.get("seq") == 1 and is_equal_approx(float(contact.get("aim_x", 0.0)), -0.6)
+		and contact.get("power") == 0.5, "PA10: hit did not carry the oldest consumed release")
+	_expect(not lesson.struck(contact.get("stroke", &"drive"), float(contact.get("timing", 0)), contact),
+		"PA10: the weak first release advanced the power lesson")
 
 
 func _fixture(sim: Match, position: Vector3, velocity: Vector3) -> void:
@@ -411,7 +759,7 @@ func _service_drop() -> void:
 	_expect(ai.phase == &"serve" and _has(events, &"toss"), "AI did not start its own service drop")
 	_fixture(sim, Vector3(2.0, 0.04, -3.0), Vector3(0, -3, -2))
 	sim.step()
-	for elapsed: int in range(1, 120):
+	for elapsed: int in range(1, Match.RETRY_TICKS):
 		_expect(not _has(sim.step(), &"toss") and sim.phase == &"point",
 			"Second service started before the fault interval elapsed")
 	events = sim.step({0: {"seq": 2}})
@@ -444,7 +792,7 @@ func _point_breaks() -> void:
 	var smooth: bool = true
 	var bounced: bool = false
 	var duration: int = 0
-	for elapsed: int in range(2, 245):
+	for elapsed: int in range(2, Match.POINT_TICKS + 1):
 		at = sim.players[0].position
 		events = sim.step()
 		same = same and events == branch.step() and sim.ball.position == branch.ball.position \
@@ -453,11 +801,11 @@ func _point_breaks() -> void:
 		if sim.phase == &"point":
 			smooth = smooth and sim.players[0].position.distance_to(at) < (0.05 if elapsed < 60 else 0.00001)
 		bounced = bounced or _has(events, &"floor")
-		if elapsed < 244 and sim.phase == &"point" and not _has(events, &"point"):
+		if elapsed < Match.POINT_TICKS and sim.phase == &"point" and not _has(events, &"point"):
 			duration = elapsed
-	_expect(duration == 243 and sim.phase == &"serve" and _has(events, &"toss")
+	_expect(duration == Match.POINT_TICKS - 1 and sim.phase == &"serve" and _has(events, &"toss")
 		and sim.players[0].position.is_equal_approx(Vector2(-2.52, -8.15)) and smooth and same and bounced,
-		"244-tick end change did not brake, stand and open in the new service formation, or copy cleanly")
+		"End change did not brake, stand and open in the new service formation, or copy cleanly")
 
 	for reason: StringName in [&"let", &"Double fault"]:
 		sim = Match.new(&"quick", 7, 1, [false, false, false, false])
@@ -472,13 +820,26 @@ func _point_breaks() -> void:
 			and sim.score.points == (Vector2i.ZERO if is_let else Vector2i(0, 1)),
 			"Incorrect score or attempt at the start of the %s break" % reason)
 		var waiting: bool = true
-		for elapsed: int in range(1, 121):
+		for elapsed: int in range(1, Match.RETRY_TICKS + 1):
 			events = sim.step()
-			if elapsed < 120:
+			if elapsed < Match.RETRY_TICKS:
 				waiting = waiting and sim.phase == &"point" and not _has(events, &"toss")
 		_expect(waiting and sim.phase == &"serve" and _has(events, &"toss"),
-			"Incorrect 120-tick %s break" % reason)
-	print("Point breaks: 244 ticks for a point, 120 for a fault or let")
+			"Incorrect %s break" % reason)
+	_expect(Match.POINT_TICKS <= 120 and Match.RETRY_TICKS <= 72, "The wait between points grew past a second")
+	# A tap ends a break early, but never before the player has seen the point, nor the last one.
+	sim = Match.new(&"quick", 7, 1, [false, false, false, false])
+	sim._point(0, &"Out of court", Vector3.ZERO)
+	_expect(not sim.skip_break(), "A break could be skipped before it was seen")
+	for elapsed: int in range(Match.SKIP_AFTER_TICKS):
+		sim.step()
+	_expect(sim.skip_break() and _has(sim.step(), &"toss"), "A tap did not open the next point")
+	sim._point(0, &"Out of court", Vector3.ZERO)
+	sim.score.finished = true
+	for elapsed: int in range(Match.SKIP_AFTER_TICKS):
+		sim.step()
+	_expect(not sim.skip_break(), "The last point of a match could be skipped")
+	print("Point breaks: %d ticks for a point, %d for a fault or let" % [Match.POINT_TICKS, Match.RETRY_TICKS])
 
 
 ## Replay the recorded power, aim and depth grid through the human release path.
@@ -496,35 +857,13 @@ func _serve_returns() -> void:
 	var illegal: int = 0
 	for row: Dictionary in trace:
 		var level: int = int(row.d)
-		# Spread the six recorded repeats across the match RNG for each set of controls.
-		var serve_seed: int = hash([int(row.seed), row.power, row.ax, row.depth])
-		var sim := Match.new(&"quick", serve_seed, level)
-		var command: Dictionary = {0: {"seq": 0, "aim_x": row.ax, "depth": row.depth, "power": row.power}}
-		var struck: Dictionary = {}
-		var floor_event: Dictionary = {}
-		var returned: bool = false
-		var legal: bool = true
-		var ended: bool = false
-		var reason: StringName = &"Timeout"
-		for frame: int in range(600):
-			for event: Dictionary in sim.step(command):
-				if event.type == &"hit":
-					if struck.is_empty() and event.player == 0:
-						struck = event
-					else:
-						returned = event.player == 2
-						ended = true
-				elif event.type == &"floor" and not struck.is_empty() and floor_event.is_empty():
-					floor_event = event
-				elif event.type == &"fault" or (event.type == &"call" and event.reason == &"let"):
-					legal = false
-					reason = event.reason
-					ended = true
-				elif event.type == &"point":
-					reason = event.reason
-					ended = true
-			if ended:
-				break
+		var trial: Dictionary = Bench.serve_trial(row)
+		var struck: Dictionary = trial.struck
+		var floor_event: Dictionary = trial.floor
+		var returned: bool = trial.returned
+		var legal: bool = trial.legal
+		var ended: bool = trial.ended
+		var reason: StringName = trial.reason
 		totals[level] += 1
 		returns[level] += int(returned)
 		var counts: Vector2i = powers[level].get(row.power, Vector2i.ZERO)
@@ -560,6 +899,44 @@ func _serve_returns() -> void:
 			"Level %d serve returns %.1f%% are outside 10 points of %.0f%%" % [level, rate, TARGET[level]])
 		_expect(rate > prior_rate, "Serve return rate did not increase at level %d" % level)
 		prior_rate = rate
+
+
+## Rivals miss a serve now and then, in both ways a person does, less often at a higher level and
+## less often on the second try. The court's own rules call the fault.
+func _missed_serves() -> void:
+	const AIProfile := preload("res://scripts/padel3d/ai_profile.gd")
+	var prior: float = 1.0
+	for level: int in range(3):
+		var rates: Array[float] = []
+		var reasons: Dictionary = {}
+		for attempt: int in [1, 2]:
+			var faults: int = 0
+			for trial: int in range(300):
+				var sim := Match.new(&"quick", 7919 * trial + 17 * level + attempt, level)
+				sim.score.service_game = 1
+				sim.score.points.x = trial % 2
+				sim.serve_attempt = attempt
+				sim._setup_positions()
+				sim.ball.position.y = 0.60
+				sim._launch_point({})
+				for wait: int in range(200):
+					var events: Array[Dictionary] = sim.step()
+					if sim.phase == &"point":
+						for event: Dictionary in events:
+							if event.type == &"fault":
+								faults += 1
+								reasons[event.reason] = int(reasons.get(event.reason, 0)) + 1
+						break
+					if sim.bounces > 0:
+						break
+			rates.append(faults / 300.0)
+		var profile: Dictionary = AIProfile.RIVALS[level]
+		print("Missed serves, level %d: first %.1f%%, second %.1f%%, %s" % [level, 100.0 * rates[0], 100.0 * rates[1], reasons])
+		_expect(absf(rates[0] - float(profile.first_fault)) <= 0.06 and absf(rates[1] - float(profile.second_fault)) <= 0.04,
+			"Level %d serves are not missed as often as the profile says" % level)
+		_expect(rates[0] < prior and rates[1] < rates[0], "Level %d misses more serves than the one below, or more on the second try" % level)
+		_expect(reasons.has(&"Net") and reasons.has(&"Service box"), "Level %d misses its serves in one way only: %s" % [level, reasons])
+		prior = rates[0]
 
 
 func _presentation_predictions() -> void:
@@ -851,20 +1228,12 @@ func _with_a_person() -> void:
 		var points: int = 0
 		for seed_value: int in range(1, 13):
 			var sim := Match.new(&"quick", seed_value, level)
-			var seq: int = 0
-			var released: int = -1
+			var hand := Bench.new("steady", seed_value)
 			while sim.phase != &"over" and sim.tick < 400000:
-				if sim.phase == &"ready" and sim.score.server() == 0 and sim.tick % 30 == 0:
-					seq += 1
-				elif sim.phase == &"rally" and sim.receiver == 0 and released < sim._last_hit_tick:
-					var eta: int = sim.contact_eta(0)
-					if eta > 0 and eta <= 17:
-						seq += 1
-						released = sim.tick
-				for event: Dictionary in sim.step({0: {"seq": seq, "shot": &"drive", "aim_x": sin(seq * 7.3) * 0.8, "depth": 0.69, "power": 0.66}}):
+				for event: Dictionary in sim.step(hand.next(sim)):
 					if event.type == &"point":
 						points += 1
-						hits += int(event.hits)
+						hits += Bench.point_hits(event).x
 		var mean: float = float(hits) / points
 		print("With a person, level %d: %d points, %.1f hits a rally (%.1f)" % [level, points, mean, [10.9, 16.4, 18.6][level]])
 		_expect(mean >= [6.5, 9.5, 11.5][level], "Rallies with a person are too short at level %d: %.1f" % [level, mean])
