@@ -57,6 +57,7 @@ const Hud := preload("res://scripts/hud.gd")
 const Missions := preload("res://scripts/missions.gd")
 const Skids := preload("res://scripts/skids.gd")
 const LaneGraph := preload("res://scripts/lane_graph.gd")
+const TargetRoute := preload("res://scripts/target_route.gd")
 const Traffic := preload("res://scripts/traffic.gd")
 const TrafficManners := preload("res://scripts/traffic_manners.gd")
 const Trams := preload("res://scripts/trams.gd")
@@ -135,7 +136,6 @@ const Police := preload("res://scripts/police.gd")
 const Buses := preload("res://scripts/buses.gd")
 const OldTram := preload("res://scripts/old_tram.gd")
 const CampusCart := preload("res://scripts/campus_cart.gd")
-const TargetRoute := preload("res://scripts/target_route.gd")
 const CrashScenes := preload("res://scripts/crash_scenes.gd")
 const RoadLife := preload("res://scripts/road_life.gd")
 ## Sekretny rave (rave.gd, F's ask 2026-11-06): LEKTI on MORDOR FM, Mati's call, the raves' rigs.
@@ -1661,6 +1661,7 @@ func _build_world() -> void:
 	hud.context_pressed.connect(_on_context_pressed)  # the stuck offer's tow (2026-11-03)
 	_stuck_offer = StuckOffer.new(hud)  # PT-60: the offer and its button (stuck_offer.gd)
 	hud.settings_panel.changed.connect(_on_setting)
+	hud.steer_picked.connect(_on_setting)  # the lesson's ARROWS / SLIDER pictures
 	hud.settings_panel.closed.connect(_close_settings)
 	hud.map_pressed.connect(_open_full_map)  # F's asks: a tap on the minimap
 	phone = Phone.new(self)  # F 2026-11-26: the phone with jobs (phone.gd wires the TELEFON chip)
@@ -2770,14 +2771,13 @@ func _build_packs(data: Dictionary, world: Node3D) -> void:
 	packs.log_on = flags.packs_log
 	packs.amount = _crowd_scale()
 	packs.force = flags.packs_now
-	if flags.packs_now:
-		packs.force_near = Vector2(car.global_position.x, car.global_position.z)
 	packs.clock = tod.local_clock
 	packs.focus = func() -> Vector3: return cam_focus
 	packs.vehicle = func() -> Array:
 		if flying:
 			return [heli.global_position, heli.speed() * 3.6, true]
 		return [car.global_position, car.vel.length() * 3.6, false]
+	packs.follow(car, graph, cam, target_route)
 	if traffic != null:
 		packs.on_screen = traffic.on_screen
 	world.add_child(packs)
@@ -4757,6 +4757,7 @@ func _fill_map_list(entries: Array) -> void:
 	var step_id := str(main_step.get("id", ""))
 	hud.full_map.set_next([main_step.get("pl", ""), main_step.get("en", "")], main_step.get("at", Vector2.INF),
 			step_id.trim_prefix("story_") if step_id.begins_with("story_") else "")
+	hud.full_map.next_step = phone.next_step() if phone != null else {}
 	var route := jobs.stand_entry(jobs.next_stand) if quest_pin.is_empty() and jobs != null and jobs.pointing() else quest_pin
 	hud.full_map.set_book(f, route)
 
@@ -5056,7 +5057,7 @@ func _teleport_refusal(quest_call := false) -> Array:
 	if rivals != null and rivals.racing():
 		return ["Nie teraz: trwa wyścig", "Not now: you're racing"]
 	if (jobs != null and activities != null and activities.job_on()) or (jobs != null and jobs.courier != null and jobs.courier.racing()):
-		return ["Nie teraz: masz zlecenie", "Not now: you're on a job"]
+		return ["Najpierw skończ zlecenie", "Finish this delivery first"]
 	if missions != null and missions.has_target():
 		return ["Nie teraz: trwa akcja ratunkowa", "Not now: a rescue is on"]
 	if police != null and police.chasing():
@@ -5106,6 +5107,8 @@ func _teleport_from_map(p: Vector2) -> void:
 
 func _close_full_map() -> void:
 	_pause.release(PauseReasons.MAP)
+	if weather != null:
+		weather.ice_note(hud, flying)
 	print("full map: closed%s" % _pause.still())
 	_blip_sound()
 
@@ -5172,6 +5175,8 @@ func _set_language(code: String) -> void:
 
 func _close_settings() -> void:
 	_pause.release(PauseReasons.SETTINGS)
+	if weather != null:
+		weather.ice_note(hud, flying)
 	print("settings panel: closed%s" % _pause.still())
 	_blip_sound()
 
@@ -5387,7 +5392,7 @@ func _hints_frame(dt: float) -> void:
 			"in_ring": at != Vector3.INF and Vector2(at.x - car.global_position.x, at.z - car.global_position.z).length() < car.assist_reach,
 			"heli_call": missions.call_needs_heli(), "heli_shown": First10.heli_available(wallet, hud.vehicle_shown) and hud.spotlight_target_rect("heli").has_area(),
 			"tow_call": ev_tow != null and ev_tow.needs_heli(), "tesla_next": activities.opening_settled() and ev_tow != null and ev_tow.story_next(wallet.intro, wallet.jobs),
-			"declined": tajny != null and tajny.declines > 0, "climbed": flying and absf(heli.climb) > 0.1, "earned": wallet.jobs_done() > 0 or wallet.zl > 0,
+			"declined": tajny != null and tajny.declines > 0, "flew": flying and heli.speed() > 3.0, "climbed": flying and absf(heli.climb) > 0.1, "earned": wallet.jobs_done() > 0 or wallet.zl > 0,
 			"land_near": person != Vector3.INF and Vector2(person.x - heli.global_position.x, person.z - heli.global_position.z).length() < Hints.LAND_NEAR}
 	hints.tick(_hints_t, f, hud)
 	_hints_t = 0.0
@@ -6263,6 +6268,7 @@ func _main_line_tick(dt: float) -> void:
 	if main_step["at"] != hud.markers.where("main:star"):
 		hud.markers.put_all("main", MainLine.map_marks(main_step["at"]))
 	hud.set_main_goal(str(main_step["pl"]), str(main_step["en"]))
+	if phone != null: hud.set_next_line(phone.next_line(_free_now and title == null))
 	# Nothing comes by itself on the title or in a camera moment.
 	var quiet := title != null or (moments != null and moments.playing())
 	var n := _nudge.tick(MainLine.STEP_EVERY, main_step, _free_now, quiet)

@@ -10119,6 +10119,11 @@ func _build_surfaces(st) -> void:
 			# A place's own tone for its kind (tools/centralna_ground.py: the station apron's
 			# greys, F 2026-12-03 "no black asphalt next to white ground").
 			style = [a["tone"], style[1]]
+		if a["k"] == "construction" and _marks != null and not (_marks.site_free as Array).is_empty():
+			# A landmark stands on part of this building site (landmarks.gd site_free): its own ground there.
+			for part in _cut_out(_pts(a["p"]), _marks.site_free.map(func(f: Array) -> Array: return [f[1], f[0]])):
+				_fill_on_grid(st, part, y, Color(style[0]))
+			continue
 		if _dk >= 0:
 			_fill(st, _pts(a["p"]), y, Color(style[0]))
 		elif a["k"] == "ballast":
