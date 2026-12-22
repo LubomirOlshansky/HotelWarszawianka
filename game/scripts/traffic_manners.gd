@@ -387,7 +387,7 @@ static func request_recovery_horn(traffic: Traffic, d: Traffic.Driver) -> bool:
 ## if the driver has not already honked at the player.
 static func claim_green_horn(traffic: Traffic, d: Traffic.Driver) -> bool:
 	var now := traffic.graph.clock
-	if traffic._race_traffic_owner != null or d.v >= STOPPED_V or d.obstruction_reason != Obstruction.PLAYER \
+	if not traffic.town_manners or traffic._race_traffic_owner != null or d.v >= STOPPED_V or d.obstruction_reason != Obstruction.PLAYER \
 			or d.obstruction_horn_state == Horn.REQUESTED or now < d.horn_ready_at or not can_horn(traffic, d):
 		return false
 	_request_horn(d, now)
@@ -485,7 +485,7 @@ static func look_crossings(traffic: Traffic) -> void:
 
 
 static func note_lane_mover(traffic: Traffic, d: Traffic.Driver) -> void:
-	if traffic._race_traffic_owner == null and not traffic.brake_lane_movers.has(d):
+	if traffic.town_manners and traffic._race_traffic_owner == null and not traffic.brake_lane_movers.has(d):
 		traffic.brake_lane_movers.append(d)
 
 
@@ -1418,7 +1418,7 @@ class LaneMoves:
 	## Call before the drive loop. Resolve a common snapshot in priority, waiting
 	## time and generation order, independent of driver array order.
 	func step(traffic: Traffic) -> void:
-		if (_wanted_edge >= 0 or traffic._race_traffic_owner == null) and traffic.player_on_road:
+		if (_wanted_edge >= 0 or (traffic.town_manners and traffic._race_traffic_owner == null)) and traffic.player_on_road:
 			_warm(traffic.graph, Vector2(traffic.player_pos.x, traffic.player_pos.z))
 		elif _wanted_edge >= 0:
 			traffic.graph.warm_road_rules(_wanted_edge)
@@ -2607,7 +2607,7 @@ class LaneMoves:
 
 	## Only the existing civilian callers participate. Future kinds opt into their own policy.
 	static func uses_lane_reservation(traffic: Traffic, d: Traffic.Driver) -> bool:
-		return (traffic._race_traffic_owner == null and _ordinary_horn_driver(d)) \
+		return (traffic.town_manners and traffic._race_traffic_owner == null and _ordinary_horn_driver(d)) \
 				or traffic.recovery_wants_lane(d)
 
 	static func vehicle_class(d: Traffic.Driver) -> LaneGraph.VehicleClass:

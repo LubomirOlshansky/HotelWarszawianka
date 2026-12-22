@@ -2034,10 +2034,10 @@ func _build_life(data: Dictionary, world: Node3D) -> void:
 	var t0 := Time.get_ticks_msec()
 	traffic = Traffic.new()
 	traffic.race_debug = flags.race_debug
+	traffic.town_manners = Traffic.TOWN_MANNERS or flags.town_manners
 	traffic.collide = _collide_preset()
 	traffic.count_overlaps = flags._traffic_overlaps
-	if flags.traffic_lamps != "":
-		traffic.spawning = false
+	traffic.spawning = flags.traffic_lamps == ""
 	world.add_child(traffic)
 	await traffic.setup(graph, map, cam, data)
 	if harness != null: harness.seed_street_traffic(traffic)
