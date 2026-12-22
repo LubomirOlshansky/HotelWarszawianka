@@ -2339,7 +2339,7 @@ func _build_bridge(site: Dictionary) -> void:
 			folds = BR_FOLDS_SHORT
 		_br_face(ring, a, b, g, folds)
 	# The step's inner face: the north part's glass from the low part's top to the roof.
-	_mode = M_SKIN + float(S_FINS) / 16.0
+	_mode = skin_use(S_FINS, Use.OFFICE)
 	for i in north.size():
 		var a := north[i]
 		var b := north[(i + 1) % north.size()]
@@ -2355,7 +2355,7 @@ func _build_bridge(site: Dictionary) -> void:
 		_cap(south, g + BR_STEP, BR_ROOF)
 		var box := _largest(Geometry2D.offset_polygon(south, -0.9))
 		if box.size() >= 3:
-			_prism(box, g + BR_STEP, g + BR_CROWN, BR_DARK, BR_DARK.lightened(0.1), M_SKIN + float(S_DARK) / 16.0, M_STONE)
+			_prism(box, g + BR_STEP, g + BR_CROWN, BR_DARK, BR_DARK.lightened(0.1), skin_use(S_DARK, Use.SERVICE), M_STONE)
 	_br_lobby(ring, g)
 	_br_sign(north, g)
 	_aviation(north, func(_q: Vector2) -> float: return g + BR_TOP)
@@ -5848,7 +5848,7 @@ func _build_cedet(site: Dictionary) -> void:
 			# The mullion between bays over it, 0.3 m wide and 8 cm proud of the glass.
 			_wall(p - e * 0.15 + o * 0.08, p + e * 0.15 + o * 0.08, g + CD_GROUND, g + top, o, CD_FRAME)
 	# The glass storeys, then a cream rounded slab at every floor (0.35 m proud, 0.5 m tall).
-	_prism(ring, g + CD_GROUND, g + top, CD_GLASS, none, M_GLASS)
+	_prism(ring, g + CD_GROUND, g + top, CD_GLASS, none, kit_glass_mode(GlassProfiles.CEDET_UPPER))
 	var lip := _miter(ring, 0.35)
 	for k in CD_FLOORS:
 		var y := g + CD_GROUND + CD_STOREY * k
@@ -17551,6 +17551,7 @@ func _build_urzad_telekom(site: Dictionary) -> void:
 
 
 func _build_cst(site: Dictionary) -> void:
+	kit_use(Use.OFFICE)
 	var slab: PackedVector2Array = kit_ccw(site["zone"][0])
 	var tower: PackedVector2Array = _telekom_plan([-53.0, 34.2, -22.1, 34.2, -22.3, 71.0, -53.0, 71.0])
 	var link := _telekom_plan(CST_LINK)

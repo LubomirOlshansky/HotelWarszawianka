@@ -3596,7 +3596,9 @@ tunnels alone filled: now `ROUTES` 100 (all 98: every deck group and tunnel both
   a fill's wall over a tunnel keeps the mouth open wherever its foot would stand in it. The portal
   ramps' own walls give way to these inside a profile's corridor.
 - **Buildings over tubes**: `lod2_open` also opens the walls of buildings that reach into a tube's
-  lanes (bus half width); check_roads C5 skips a tube's ways where they run `TUNNEL_MOUTH` (4.8 m)
+  lanes (bus half width), but only where the tube's floor is within `MOUTH` (4.8 m) of the ground
+  (2026-12-20: deeper tubes opened the walls of the houses by Plac Zamkowy for the car on the
+  surface; 343 → 155 circles, check_stuck_spots guards three stretches); check_roads C5 skips a tube's ways where they run `TUNNEL_MOUTH` (4.8 m)
   under the ground (what stands over them is check_drive's).
 - **Deck rails at a deck's end**: within 8 m of a piece's end a deck's guard rail clears 2.6 m
   round its lanes (cut twice: a cut end is looked at again).
@@ -6382,6 +6384,8 @@ Command-line options (after `--`). They are parsed in `game/scripts/dev_flags.gd
 | `--crash=tow` / `--crash=tow,X,Z` (`taxi,X,Z` too) | crash scenes: an Odholowanie (a laweta loading a car off the pavement) now 45-130 m ahead of the car (or on the fitting road nearest X,Z) instead of a crash; it loads when the car comes within 50 m |
 | `--wedding=now` / `--wedding=on` / `--wedding=0` | road life (`road_life.gd`, 2026-11-26): a wedding convoy starts 2 s in, 50-70 m ahead on the player's road; `on`: its timer in a test run too (normal launch only otherwise, 12:00-21:00); `0`: none |
 | `--elka=X` | road life (`traffic.gd`): that share (0-1) of the band's cars are a driving school's Elka (default 0.025 in a normal launch, none in a test run) |
+| `--bikes=X` | bikes (`traffic.gd` Kind.BIKE, `bike_riders.gd`, F 2026-12-20): that share (0-1) of the band's town cars are mopeds and motorbikes (default `BIKE_SHARE` 0.12 in a normal launch; none in a test run, `--race`, `--rival` or `--bench-button`) |
+| `--bike-throws` | bikes (`bike_riders.gd` `start_demo`, 2026-12-20): a rider of the next kind is thrown 6 m ahead of the car every 3 s, for a probe or bench with the crash pool busy and for reaction shots; a test flag only |
 | `--crash=delivery` / `--crash=sober` (also `KIND,X,Z`) | crash scenes: a courier's van on its hazards / a sobriety check ahead now (the check at any hour) |
 | `--crash=minor_crash` (also `minor_crash,X,Z`) | Requests a small collision with two hatchbacks and three pavement figures at a permitted spot. |
 | `--ambulance=now` / `--ambulance=fire` / `--ambulance=on` / `--ambulance=0` | road life (`road_life.gd`): an ambulance on a call starts 2 s in, 40-60 m behind the car (it may be in view); `fire`: the same with every run a fire engine; `on`: the 2.5-5 minute timer in a test run too (it runs in a normal launch only); `0`: none |
@@ -6436,6 +6440,7 @@ Command-line options (after `--`). They are parsed in `game/scripts/dev_flags.gd
 | `--ev-call` / `--ev-tow` / `--ev-tow=carry` / `--ev-stranded` / `--ev=0` | dead electric cars (`ev_tow.gd`): Bartek's call rings a second in; `--ev-tow`: accepted, the helicopter over his car; `=carry`: his car already on the sling, the helicopter climbing to 22 m; `--ev-stranded`: a stranded TESŁO about 30 m ahead now; `0`: none (the call and the stranded cars run on their timers in a normal launch only) |
 | `--ev-log` | dead electric cars: print `ev:` lines: the chargers found, the timers, the call, the car's street and charger, the hook, Bartek's lines, the set-down and pay, each stranded car |
 | `--loud=N` | loud cars (`loud_cars.gd`, city-life satire #1): at most N loud supercars in traffic at once (default 3, up to 16 for shots); `0`: none, and no car meet at Browary nor its crowd |
+| `--town-manners` | the living town's drivers on (traffic.gd `TOWN_MANNERS`, ADR-0047): tempers, braking for cut-ins, signalled lane changes, overtaking. Off in the shipped game |
 | `--crazy=N` | crazy drivers (`crazy_drivers.gd`, traffic.gd `CRAZY_*`, docs/design/crazy-drivers.md): at most N Szkoda Oktawia taxis, Szprynter couriers and the one Pasatini in racer mode in traffic at once (default 3, up to 12); `0`: none |
 | `--crazy-log` | crazy drivers: print each cut-in or block near the player and KEBAB FM's Pasatini sightings |
 | `--loud-log` | loud cars: print `loud:` lines: each rev (where), the meet's revs, KEBAB FM's line |
