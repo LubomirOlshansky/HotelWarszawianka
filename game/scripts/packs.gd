@@ -24,6 +24,7 @@ extends Node3D
 ## static functions (check_packs.gd runs them on synthetic clocks and the real map).
 
 const Exposure := preload("res://scripts/street_exposure.gd")
+const Rules := preload("res://scripts/road_rules.gd")
 const Models := preload("res://scripts/models.gd")
 const InstanceBuffers := preload("res://scripts/instance_buffers.gd")
 const Notebook := preload("res://scripts/notebook.gd")
@@ -130,6 +131,11 @@ var camera: Camera3D
 var map: Node3D
 var dialogue: Node
 var hud: CanvasLayer
+## The street's beat (road_rules.gd `introduce`): a club's performance is one of its small moments.
+## The other owners' `moment_status`, and true while nothing new may start (main.gd `_street_quiet`).
+var peers: Array[Callable] = []
+var hushed: Callable
+var _recency := Rules.Recency.new()
 ## --crowd= scale (the Low tier halves it).
 var amount := 1.0
 ## --packs-log: each minute's summary and every event.
@@ -495,6 +501,7 @@ func setup(data: Dictionary, venues: Array = [], seed_value := 2611) -> void:
 	_rng.seed = seed_value
 	var sample_seed := Exposure.seed_for(-1, 2639)
 	_encounter_rng.seed = sample_seed if sample_seed >= 0 else seed_value + 2639
+	_recency.vary(posmod(_encounter_rng.seed, 1000) / 999.0)
 	var origin: Array = data.get("origin", [52.234, 21.024])
 	for kind in ["run", "ride"]:
 		var specs: Dictionary = RUN_CLUBS if kind == "run" else RIDE_CLUBS
@@ -930,13 +937,16 @@ func tick(step: float) -> void:
 	var speed := float(veh[1]) / 3.6
 	if not driving.is_valid() and car2.is_finite() and speed > 3.0 / 3.6:
 		_moving += step
+	_recency.advance(step, car2.is_finite() and speed > Rules.PACING_SPEED)
+	var quiet := hushed.is_valid() and bool(hushed.call())
 	# The forecast moves with the car's camera. Fotka can make its orbit camera current.
-	var can_plan := not force and speed >= 3.0 and car2.is_finite() and roads != null \
+	var can_plan := not force and not quiet and speed >= 3.0 and car2.is_finite() and roads != null \
 			and heading.is_valid() and camera != null and camera.is_current() and t >= _plan_after
 	var ahead := PackedVector3Array()
 	var estimated := false
 	if can_plan:
 		_plan_after = t + PLAN_STEP
+		can_plan = not _performing() and Rules.room_for(false, _recency, Rules.ask(peers))
 	for c in clubs:
 		var spec: Dictionary = (RUN_CLUBS if c["kind"] == "run" else RIDE_CLUBS)[c["id"]]
 		var n := mini(club_count(spec, _hour, _weekday, amount, force), int(c["cap"]))
@@ -950,9 +960,9 @@ func tick(step: float) -> void:
 		c["n"] = n
 		var prep := not force and prep_on(spec, _hour, _weekday)
 		var action: Dictionary = c["action"]
-		if not on or (not action.is_empty() and t < float(action["at"]) and n != int(action["n"])):
+		if not on or (not action.is_empty() and t < float(action["at"]) and (quiet or n != int(action["n"]))):
 			_end_action(c)
-		if can_plan and n >= minimum_visible(c["kind"]) and (route["bounds"] as Rect2).has_point(car2):
+		if can_plan and _recency.rested(_visual_family(c)) and n >= minimum_visible(c["kind"]) and (route["bounds"] as Rect2).has_point(car2):
 			if recent_clear(c, car2, t, _moving):
 				if not estimated:
 					estimated = true
@@ -962,9 +972,10 @@ func tick(step: float) -> void:
 					_plan_encounter(c, ahead, prep)
 			elif t - float(c["seen_t"]) <= TICK:
 				_perform_in_place(c, prep, car2)
+			can_plan = not _performing()
 		c["near"] = on and _club_near(c, eye)
 		if bool(c["near"]):
-			_update_action(c)
+			_update_action(c, step)
 			if bool(c["shown"]):
 				_club_talk(c, step, eye, car2)
 		else:
@@ -1123,7 +1134,15 @@ func _action_sight_clear(at: Vector3) -> bool:
 	return map.roof_line_clear(origin, focus_at) and not map.deck_hides(focus_at, to_cam)
 
 
-func _update_action(c: Dictionary) -> void:
+func _performing() -> bool:
+	return clubs.any(func(c: Dictionary) -> bool: return not (c["action"] as Dictionary).is_empty())
+
+
+func moment_status() -> Dictionary:
+	return _recency.status(false, _performing())
+
+
+func _update_action(c: Dictionary, step := TICK) -> void:
 	var action: Dictionary = c["action"]
 	if action.is_empty() or t < float(action["at"]):
 		return
@@ -1136,7 +1155,10 @@ func _update_action(c: Dictionary) -> void:
 	if not bool(action["started"]):
 		action["started"] = true
 		Exposure.report(&"packs", _visual_family(c), action["id"], Exposure.Stage.ACTION,
-				_action_points.bind(c), false, tag, Exposure.Moment.BACKGROUND, 1, minimum_visible(c["kind"]))
+				_action_points.bind(c), false, tag, Exposure.Moment.SMALL, 0, minimum_visible(c["kind"]))
+	if _recency.needs_observation():
+		_recency.observe(_action_points(c).size() >= minimum_visible(c["kind"]), step, _visual_family(c),
+				Vector2(_player.x, _player.z), false)
 	if not bool(action["said"]) and _phase_visible((c["pos"] as PackedVector3Array)[0]):
 		action["said"] = true
 		if float(c["line_t"]) < 4.0:
@@ -1266,7 +1288,8 @@ func _begin_performance(c: Dictionary, at: Vector3, arrival: float, kind: ClubAc
 	var id := "%s#%d" % [c["id"], _occurrence]
 	c["action"] = {"id": id, "at": t + arrival, "kind": kind, "n": c["n"], "width": width, "started": false,
 			"said": false}
-	Exposure.report(&"packs", _visual_family(c), id, Exposure.Stage.PLACED)
+	_recency.reset_action()
+	Exposure.report(&"packs", _visual_family(c), id, Exposure.Stage.PLACED, null, false, "", Exposure.Moment.SMALL)
 	if log_on:
 		print("packs: encounter %s %s in %.0f s" % [id, PERFORMANCE_TAGS[kind], arrival])
 

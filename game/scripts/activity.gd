@@ -374,6 +374,11 @@ func busy() -> bool:
 	return phase == Phase.RUN or (phase == Phase.OFFER and offer_busy)
 
 
+## A card of its own holds the player now: a scene, not a drive (main.gd `_street_quiet`).
+func scene_on() -> bool:
+	return busy() and _card_up and cards_hold
+
+
 ## Not ringing, not on (a questline may start it now: story_quests.gd).
 func idle() -> bool:
 	return phase == Phase.IDLE
