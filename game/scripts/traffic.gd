@@ -1499,6 +1499,9 @@ func _process(dt: float) -> void:
 	_hop_held.clear()
 	for d in _active:
 		if d.race_accel <= 0.0 or d.parked:
+			# (A police car that searches is no racer, but its siren takes it out of its lane too.)
+			if d.lights and not d.parked and not d.in_conn and absf(d.off - graph.lane_offset(d.edge, d.lane)) > OUT_OFF:
+				_racers_out.append(d)
 			continue
 		_racers.append(d)
 		if d.hop_go:
@@ -4195,11 +4198,13 @@ func _drive(d: Driver, dt: float) -> void:
 					break
 	# Step 4b: a racer on a street sees the cars by where they are across the road (`_race_gap`),
 	# from where it is to where it is moving over to.
-	var by_place := racer and not d.in_conn
+	# So does any car with its lights on: a police car that searches and an ambulance drive between
+	# the cars that make way too (siren_way.gd).
+	var by_place := (racer or d.lights) and not d.in_conn
 	var out_gap := -INF
 	var lat := 0.0
 	var side_to := d.off_target
-	if racer:
+	if racer or d.lights:
 		d.swerve_t -= dt
 		if d.swerve_t <= 0.0 or d.pass_t > 0.0:
 			d.swerve = 0.0

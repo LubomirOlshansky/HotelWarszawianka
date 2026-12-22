@@ -10,6 +10,7 @@ extends SceneTree
 ## - W3: with the oncoming lane busy as well it still gets on, and touches nobody.
 ## - W4 (three lanes, a car in each): it goes through between them.
 ## - W6 (Hoża, a standing queue): it gets past that too.
+## - W7 (Hoża): so does a police car that searches, or any other siren, on the town's own driver.
 ## - In all of them the town's cars stay on their road while they make way, and are back in their
 ##   lane after.
 ## - T1, T2 (two avenues with a strip between the carriageways) and T3 (one lane each way): the
@@ -49,7 +50,7 @@ func _run() -> void:
 		print("check_siren_way: %s" % _bench.error)
 		quit(1)
 		return
-	for name in ["W1", "W2", "W3", "W4", "W6", "T1", "T2", "T3"]:
+	for name in ["W1", "W2", "W3", "W4", "W6", "W7", "T1", "T2", "T3"]:
 		if only == "" or only == name:
 			call("_" + name.to_lower())
 	_bench.close()
@@ -112,7 +113,7 @@ func _touch(a, b) -> bool:
 
 ## Drives one chaser past `cars` ([lane, metres ahead of it] each; `oncoming` the same on the
 ## road the other way, by metres ahead) on street `st` until it is past them all or `limit` s.
-func _pass(name: String, at: Vector2, way: Vector2, cars: Array, oncoming: Array, limit: float, held := false) -> void:
+func _pass(name: String, at: Vector2, way: Vector2, cars: Array, oncoming: Array, limit: float, held := false, searching := false) -> void:
 	var graph: LaneGraph = _bench.graph
 	var st := _street(at, way)
 	if st.is_empty():
@@ -137,6 +138,11 @@ func _pass(name: String, at: Vector2, way: Vector2, cars: Array, oncoming: Array
 	var c := _chaser(traffic, e, s0)
 	var d = c[0]
 	var route = c[1]
+	if searching:
+		# (police_unit.gd `_racer(false)`: out of the chase's session, its lights still on.)
+		route.leave(d)
+		PoliceUnit.racer_mode(d, false)
+		d.chase = false
 	traffic.player_on_road = false
 	var time := 0.0
 	var passed_at := -1.0
@@ -214,6 +220,10 @@ func _w6() -> void:
 ## The player's car has crossed to the other carriageway and drives back the way it came: the
 ## chaser, on the first one, comes round after it. `at` and `way`: the chaser's street and its way;
 ## `over`: a point of the other carriageway.
+func _w7() -> void:
+	_pass("W7", Vector2(-1126.5, 1021.3).lerp(Vector2(-844.8, 920.0), 0.3), Vector2(281.7, -101.3), [[0, 25.0], [0, 38.0], [0, 60.0]], [], 25.0, false, true)
+
+
 func _turn(name: String, at: Vector2, way: Vector2, over: Vector2, to: Vector2, limit: float) -> void:
 	var graph: LaneGraph = _bench.graph
 	var st := _street(at, way)
