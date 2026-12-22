@@ -22,7 +22,7 @@ signal new_game
 ## "NOCNA WARSZAWA"). The one place to change it.
 const UiKit := preload("res://scripts/ui_kit.gd")  # the one look (docs/design/ui-kit.md)
 const Lang := preload("res://scripts/lang.gd")
-const ScreenPoints := preload("res://scripts/screen_points.gd")
+const SIDE_MARGIN := 16.0
 ## The sound engine, loaded when the title goes and not preloaded: this script is one of the few
 ## the boot scene waits for before the first frame (check_boot's BOOT_SCRIPTS), and sfx.gd there
 ## put 23 ms more in front of the title (debug engine, 2026-11-12). The title can only go once
@@ -266,7 +266,16 @@ func _layout() -> void:
 	var pt := maxf(h / 390.0, 0.5)
 	_pt = pt
 	_kpt = pt
-	_safe = ScreenPoints.menu_area(ScreenPoints.measure(size)["safe"], size, pt)
+	# The least side margin is screen_points.gd MENU_MARGIN, kept by hand: loading that script here
+	# would hold up the first frame (check_boot checks the two stay equal).
+	_safe = Rect2(Vector2.ZERO, size)
+	if OS.has_feature("mobile"):
+		var screen := DisplayServer.screen_get_size()
+		var area := DisplayServer.get_display_safe_area()
+		var k := size.x / float(maxi(screen.x, 1))
+		_safe = Rect2(Vector2(area.position) * k, Vector2(area.size) * k)
+	var left := maxf(_safe.position.x, SIDE_MARGIN * pt)
+	_safe = Rect2(left, _safe.position.y, minf(_safe.end.x, size.x - SIDE_MARGIN * pt) - left, _safe.size.y)
 
 	# The bar and NOWA GRA beside it: the bar 470 pt, narrower when NOWA GRA would not fit at its side.
 	var bh := UiKit.PRIMARY_H * pt
