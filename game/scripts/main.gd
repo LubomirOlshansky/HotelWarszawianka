@@ -2222,6 +2222,7 @@ func _set_quality(choice: int, save_now := true) -> void:
 	Models.rich_road = quality >= Tiers.HIGH
 	if detail_changed and car != null and Models.has_rich_body(str(Models.PLAYER_BODIES.get(car.model, ""))):
 		car.detail_pending = true
+	RenderingServer.global_shader_parameter_set("glass_mode", Tiers.glass_mode(quality))
 	if settings.quality != quality_choice and _started: _keep.chosen(self, save_now)  # perf thread: saved, Experimental too (quality_keep.gd)
 	tod.apply_level(quality)
 	if map != null:
@@ -7286,8 +7287,7 @@ func _open_streamed_city(world: Node3D, flat_mat: ShaderMaterial) -> Dictionary:
 	var data := streamer.open(world, use_prebuilt, building_mat, flat_mat, start_at, start_position, street_geometry)
 	map = streamer.map
 	building_mat = map.building_material
-	if GpuQuirks.lite() and building_mat.shader != null and building_mat.shader.resource_path == GpuQuirks.BUILDING:
-		building_mat.shader = GpuQuirks.building_shader()  # the prebuilt city's shared material too
+	GpuQuirks.apply_prebuilt_building_shader(building_mat)
 	# The ground's AO flags (--debug-ao, --no-ao) on either path's material.
 	map.flat_material.set_shader_parameter("debug_ao", flags.debug_ao)
 	map.flat_material.set_shader_parameter("ao_strength", 0.0 if flags.no_ao else 1.0)
