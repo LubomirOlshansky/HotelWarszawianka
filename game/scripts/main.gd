@@ -851,6 +851,7 @@ func _ready() -> void:
 	await _build_world()
 	LoadYield.finish()
 	if title != null:
+		LoadYield.warm_end()  # launch time PR 1: the pipeline counters the warm-up left
 		_pause.release(PauseReasons.LOAD)
 		_warm_under_title(false)
 		LoadYield.launch_mark = Time.get_ticks_msec()
@@ -982,25 +983,24 @@ func _load_step(share: float) -> void:
 		return
 	var i := LOAD_MARKS.find(share)
 	title.phase("sectors" if i < 0 or i + 1 >= LOAD_MARKS.size() else "build%d" % (i + 2))
-	await get_tree().process_frame
-	LoadYield.mark()
+	await LoadYield.step("build%d" % (i + 1))
 
 
 ## The first-launch freeze (2026-12-07): the view was hidden under the title until the build was
 ## done, so nothing of the city reached the GPU before it, and the first frame that drew it built
 ## every shader pipeline at once (111 on a cold cache). On a fresh install of the iPhone 11 that was
 ## one frame of 18.9 s, which TITLE_WAIT_MS can't cut short: no frame runs to check it. The second
-## launch took 2.4 s, from the pipeline cache the first one wrote. Now the hidden view draws every
-## frame the build yields, at WARM_SCALE of its size, so the engine compiles each part's pipelines
-## as the part is added, on its worker threads while the build goes on (ADR-0028). It costs a small
-## draw per yielded frame; a test run (no title) builds in one go and draws nothing early, as before.
+## launch took 2.4 s, from the pipeline cache the first one wrote. Now the hidden view draws
+## twice a second during the build (LoadYield asks for each draw), at WARM_SCALE of its size, so the
+## engine compiles each part's pipelines as the part is added, on its worker threads (ADR-0028); a test run (no title) builds in one go and draws nothing early, as before.
 const WARM_SCALE := 0.25
 
 
 func _warm_under_title(on: bool) -> void:
-	if not on and sv.render_target_update_mode != SubViewport.UPDATE_ALWAYS:
+	if not on and LoadYield.warm_view == null:
 		return  # a test run: the view's defaults stay
-	sv.render_target_update_mode = SubViewport.UPDATE_ALWAYS if on else SubViewport.UPDATE_WHEN_VISIBLE
+	LoadYield.warm_view = null  # _build_world hands it over once the camera and the light are right
+	sv.render_target_update_mode = SubViewport.UPDATE_DISABLED if on else SubViewport.UPDATE_WHEN_VISIBLE
 	sv.scaling_3d_scale = WARM_SCALE if on else 1.0
 
 
@@ -1495,9 +1495,11 @@ func _build_world() -> void:
 	view.visible = title == null
 	add_child(view)
 	sv = SubViewport.new()
-	sv.msaa_3d = Viewport.MSAA_DISABLED
 	# Experimental's extras restore this on the other levels (_apply_experimental).
 	_sv_aniso = sv.anisotropic_filtering_level
+	# Launch time PR 1 (2026-12-20): the level's final MSAA and sun filter before the warm-up draws,
+	# so the pipelines it compiles are the ones the city uses (tiers.gd apply_render_extras).
+	Tiers.apply_render_extras(sv, quality, _sv_aniso)
 	sv.screen_space_aa = Viewport.SCREEN_SPACE_AA_DISABLED
 	sv.physics_object_picking = false
 	# The sound's listener (sfx.gd) lives in this viewport's 3D world.
@@ -1635,6 +1637,10 @@ func _build_world() -> void:
 		tod.clock_start = TimeOfDay.warsaw_to_utc(flags.live_clock, flags.live_date)
 	tod.grade = flags.grade if flags.grade != "" else Grades.SETTING[settings.grade]
 	tod.setup(env, sun, post_mat, flags.sun_pitch)
+	if title != null:  # the warm-up may start: the camera, the level's light and the launch's hour are right (ADR-0028)
+		tod.warm(quality, flags)
+		_update_camera(1.0)
+		LoadYield.warm_view = sv
 	await LoadYield.tick("time of day")
 	tod.lights_switched.connect(_show_night_nodes)
 	weather = Weather.new()
@@ -1944,16 +1950,10 @@ func _build_world() -> void:
 	get_tree().root.size_changed.connect(_apply_style)
 	_apply_style()
 	_show_night_nodes(false)
-	tod.set_mode(flags.start_time, true)
+	tod.start(flags)
 	if flags.solo_site != "" and flags.solo_look != "lit":
 		tod.plain_background = Color("#f0f0f0") if flags.solo_look == "sil" else Color("#8a8f96")
 		tod.refresh()
-	# Loop MW-3: --clock=HH:MM with a fixed look (--time=night --clock=01:00) starts its clock there.
-	if flags.live_clock != "" and flags.start_time != TimeOfDay.LIVE:
-		var hm := flags.live_clock.split(":")
-		tod.fixed_start = clampf(float(hm[0]) + (float(hm[1]) / 60.0 if hm.size() > 1 else 0.0), 0.0, 23.99)
-	if flags.game_clock:  # F 2026-11-19: one game clock at 30x, the sun by the date (time_of_day.gd)
-		tod.start_clock(flags.live_date, flags.start_time, tod.fixed_start)
 	# Loop MW-5: PÓŁNOC FM reads the game clock; the radio follows it until the player picks.
 	radio.clock = func() -> Array:
 		var c := tod.local_clock()
@@ -2206,8 +2206,7 @@ func _set_quality(choice: int, save_now := true) -> void:
 	quality = auto_quality if quality_choice == Tiers.AUTO else quality_choice
 	Tiers.level = quality  # the drift stadium reads its tiers on each run (tiers.gd DRIFT)
 	if settings.quality != quality_choice and _started: _keep.chosen(self, save_now)  # perf thread: saved, Experimental too (quality_keep.gd)
-	tod.shadows_allowed = bool(Tiers.value(quality, "shadows"))
-	tod.glow_allowed = bool(Tiers.value(quality, "glow"))
+	tod.apply_level(quality)
 	if map != null:
 		map.set_tree_detail(bool(Tiers.value(quality, "fine_trees", false)), bool(Tiers.value(quality, "tree_limbs", true)))
 		governor.props_present = map.has_street_props
@@ -2230,8 +2229,6 @@ func _set_quality(choice: int, save_now := true) -> void:
 		life.amount = float(flags.life_flag) * (0.5 if quality == Tiers.LOW else 1.0)
 	if tapczan != null and tapczan.tipsy != null:
 		tapczan.tipsy.set_level(quality)  # the tipsy drive's screen pass is off at Low (tiers.gd screen_fx)
-	tod.shadow_map_size = int(Tiers.value(quality, "shadow_size"))
-	RenderingServer.directional_shadow_atlas_set_size(tod.shadow_map_size, true)
 	_apply_experimental()
 	_keep.applied(quality)
 	tod.refresh()
@@ -2248,10 +2245,8 @@ func _set_quality(choice: int, save_now := true) -> void:
 ## full resolution is tiers.gd own_scale's (_apply_style).
 func _apply_experimental() -> void:
 	var on := quality == Tiers.EXPERIMENTAL
-	sv.msaa_3d = Tiers.extra(quality, "msaa")
-	sv.anisotropic_filtering_level = Tiers.extra(quality, "aniso") if on or Tiers.overrides.has("aniso") else _sv_aniso
-	sv.mesh_lod_threshold = Tiers.extra(quality, "lod")
-	RenderingServer.directional_soft_shadow_filter_set_quality(Tiers.extra(quality, "soft"))
+	# Launch time PR 1: one owner, which skips the pipeline-clearing filter call when the value is unchanged.
+	Tiers.apply_render_extras(sv, quality, _sv_aniso)
 	if on:
 		print("quality: Max's extras on · %d sun shadow map with soft edges, MSAA 4x, 16x anisotropic, every mesh at full detail, the detailed trees" % int(QUALITY[quality]["shadow_size"]))
 

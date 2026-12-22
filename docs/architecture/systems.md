@@ -300,7 +300,7 @@ See [graphics.md](graphics.md).
 | `grades.gd` | The colour looks (Settings → Kolory: Natural, the default, Neon, Classic): overrides on `time_of_day.gd`'s looks and the post pass's grade values. |
 | `weather.gd` | Rain and wetness; the Weather setting's three modes and the random short showers of Changeable (their envelope, gaps, the hold while an activity is on). |
 | `wet_streaks.gd` | The street lamps' streaks on wet streets at night (ADR-0036): one MultiMesh of cards for the lamps near the view, fed by each sector's `wet_lamps` meta (map_builder.gd), updated by main.gd with the camera, wetness and lights_on; hidden when dry or by day. View only. |
-| `tiers.gd` | Quality levels and what Auto picks per device. |
+| `tiers.gd` | Quality levels and what Auto picks per device; the one owner of the 3D view's and the sun's extras (`apply_render_extras`: MSAA, anisotropy, LOD, the sun's soft filter, set only when it changes because the engine's setter clears every pipeline; launch time PR 1). |
 | `mac_mode.gd` | The iPhone app on a Mac: detection, `--mac`, the keys that hide the touch pads (tiers.gd and screen_points.gd read it). |
 | `governor.gd` | Steps extras down when frames run late, back up when calm. Acts only for Auto (perf thread 2026-11-19). |
 | `quality_keep.gd` | A level picked by hand is kept: the one "heavy here" note, Experimental saved with its crash guard, the `--gfx=` overrides line. Auto's level between sessions (`auto_drop`, the 180 s verdict, the resume step) and in the session (build 21, ADR-0035: the live step down on a steady low rate, back up after two calm minutes, heat-aware). |

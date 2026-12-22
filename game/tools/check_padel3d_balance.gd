@@ -5,6 +5,7 @@ extends SceneTree
 const Match := preload("res://scripts/padel3d/match_sim.gd")
 const Bench := preload("res://tools/padel3d_bench_input.gd")
 const Stats := preload("res://tools/padel3d_balance_stats.gd")
+const Profile := preload("res://scripts/padel3d/ai_profile.gd")
 const MODES := [&"quick", &"story"]
 const POLICIES := ["bots", "steady", "timed", "casual", "aggressive"]
 const LEVELS := ["Club", "Tour", "Elite"]
@@ -57,6 +58,7 @@ func _initialize() -> void:
 			return
 	var extended: bool = "--extended" in args or "--gate-comfortable" in args
 	var serves: Array = _serve_grid(extended)
+	_check_profiles()
 	_check_serve_ranges(serves, extended)
 	_check_replay(extended)
 	if failed:
@@ -99,6 +101,27 @@ func _initialize() -> void:
 	if not failed:
 		print("padel3d balance: OK (%.2f s)" % summary.seconds)
 	quit(int(failed))
+
+
+## Review OP21-E3: the fast mode plays too few points to see a broken AI, so the profile itself is held to its
+## shape. Each level reads and frames the ball better than the one below and aims better; mistakes stay a
+## minority (a read_error of 1.0 everywhere, the review's broken AI, fails here); the partner is no worse
+## than Club and no better than Elite.
+func _check_profiles() -> void:
+	var rivals: Array[Dictionary] = Profile.RIVALS
+	for key: String in ["read_error", "frame_error"]:
+		for level: int in range(rivals.size()):
+			var value: float = float(rivals[level][key])
+			if value <= 0.0 or value > 0.5:
+				_fail("profile: %s %s %.3f is outside (0, 0.5]" % [LEVELS[level], key, value])
+			if level > 0 and value >= float(rivals[level - 1][key]):
+				_fail("profile: %s %s %.3f is not below %s's" % [LEVELS[level], key, value, LEVELS[level - 1]])
+		var partner: float = float(Profile.PARTNER[key])
+		if partner > float(rivals[0][key]) or partner < float(rivals[-1][key]):
+			_fail("profile: the partner's %s %.3f is outside Club..Elite" % [key, partner])
+	for level: int in range(1, rivals.size()):
+		if float(rivals[level].aim) <= float(rivals[level - 1].aim):
+			_fail("profile: %s aims no better than %s" % [LEVELS[level], LEVELS[level - 1]])
 
 
 func _new_match(mode: StringName, seed_value: int, level: int, policy: String) -> Match:

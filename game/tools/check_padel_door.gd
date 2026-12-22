@@ -69,6 +69,7 @@ func _go() -> void:
 	await _training()
 	await _counting()
 	await _coming_back()
+	await _failed_art()
 	await _ten_visits()
 	var stays := (Performance.get_monitor(Performance.MEMORY_STATIC) - before) / 1048576.0
 	print("padel door: both courts left behind %.1f MB" % stays)
@@ -287,6 +288,20 @@ func _training() -> void:
 	_tap_menu(&"leave")
 	_ok(ends.size() == 1 and ends[0][2].get("cancelled", false), "training leaves without a competitive result")
 	purse.keep = old
+
+
+
+## Review OP21-E4: a court file that failed to load once (low memory) is asked again on the next visit, not held
+## as broken until the app restarts.
+func _failed_art() -> void:
+	var Art := load("res://scripts/threaded_art.gd")
+	var athlete: String = Door.ART_3D[1]
+	Art._hold(athlete, null)
+	_ok(not Art.failed(Door.ART_3D).is_empty(), "the planted failed load is not seen as failed")
+	await _visit(_info(true, false))
+	_ok(door.court != null and Art.failed(Door.ART_3D).is_empty(), "a visit after a failed court load did not load it again")
+	if door.court != null:
+		_tap_menu(&"leave")
 
 
 func _win(us: int, them: int) -> void:
