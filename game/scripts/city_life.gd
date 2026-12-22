@@ -52,6 +52,7 @@ const Props := preload("res://scripts/props.gd")
 const LaneGraph := preload("res://scripts/lane_graph.gd")
 const ScooterZones := preload("res://scripts/scooter_zones.gd")
 const DevFlags := preload("res://scripts/dev_flags.gd")
+const Sfx := preload("res://scripts/sfx.gd")
 
 ## Seconds between two ticks of the logic, and between two moves of the movers.
 const TICK := 0.5
@@ -3905,7 +3906,7 @@ func _zajac_tick(vp: Vector3, kmh: float, flying: bool, step: float) -> void:
 		if Exposure.active != null and not line.is_empty():
 			Exposure.active.record_line(&"city_life", &"runners", zajac_cheers, dialogue, anchor, true, "zajac")
 	if sfx != null and car != null:
-		sfx.horn(car.global_position + car.global_transform.basis.z * 18.0)
+		sfx.horn(car.global_position + car.global_transform.basis.z * 18.0, Sfx.HornReason.SCRIPTED)
 	# This run's start window is checked by _kolka_clock; E29 can pay as long as the run is underway.
 	var paid := _fire("e29")
 	zajac_paid += int(paid)

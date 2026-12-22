@@ -283,7 +283,7 @@
 # result a visit, an open match back in its own mode, ten visits that leave nothing behind. `padel3dsim`
 # (rules, glass, seeded matches), `padel3dathletes` (feet, reach), `padel3dcamera` (the measured anchors),
 # `padel3dbudget`, `padel3dcontrols`, `padel3dmenus` and `padel3dflow` (a whole evening tapped through) run
-# game/tools/check_padel3d_*.gd; no map (CI too). `padel3dbalance` runs the fast competitive matrix.
+# game/tools/check_padel3d_*.gd; no map (CI too). `padel3dbalance` runs the fast competitive matrix; `padel3dbalancefull` (nightly) the whole one with its bands.
 # Boat race (2026-11-06): `boatrace` runs game/tools/check_boat_race.gd: the course from water.bin
 # (every ring in open water, in order, the finish last), the boat's pull, turn and banks, a whole race
 # with the four boats driven by the rivals' driver (all finish or drop out, the careful one with no
@@ -2056,6 +2056,7 @@ for s in $want; do
 		padeldoor) ENGINE_TOKENS=57 check padeldoor '^padel door:' --quit-after 60000 --script res://tools/check_padel_door.gd -- --nosave ;;
 		padel3dathletes) check padel3dathletes '^padel3d athletes:' --quit-after 60000 --script res://tools/check_padel3d_athletes.gd -- --nosave ;;
 		padel3dbalance) check padel3dbalance '^padel3d balance:' --quit-after 12000 --script res://tools/check_padel3d_balance.gd -- --nosave ;;
+		padel3dbalancefull) STEP_LIMIT=$(( STEP_LIMIT > 3600 ? STEP_LIMIT : 3600 )) check padel3dbalancefull '^padel3d balance:' --quit-after 400000 --script res://tools/check_padel3d_balance.gd -- --nosave --extended ;;
 		padel3dbudget) check padel3dbudget '^padel3d budget:' --quit-after 30000 --script res://tools/check_padel3d_budget.gd -- --nosave ;;
 		padel3dcamera) check padel3dcamera '^padel3d camera:' --quit-after 60000 --script res://tools/check_padel3d_camera.gd -- --nosave ;;
 		padel3dcontrols) check padel3dcontrols '^padel3d controls:' --quit-after 60000 --script res://tools/check_padel3d_controls.gd -- --nosave ;;

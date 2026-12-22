@@ -112,10 +112,9 @@ func build() -> void:  # a coroutine: frames pass between its parts under the ti
 	_stairs(st)
 	await LoadYield.tick("patelnia")
 	_square_life(st, ring)
-	var mesh := st.commit()
-	tris = mesh.surface_get_array_len(0) / 3
+	pour(st, true, "PatelniaDressing")
+	tris = poured
 	print("patelnia: %d pieces, %d triangles (murals %d quads)" % [count, tris, _mq])
-	pour(mesh, true, "PatelniaDressing")
 
 
 # --- Helpers ---------------------------------------------------------------------------------
@@ -225,7 +224,7 @@ func exposure_points() -> PackedVector3Array:
 func _person(st: SurfaceTool, at: Vector3, f: Vector2, shirt: Color, trousers := Color("#2d3442")) -> void:
 	if OS.is_debug_build() and Exposure.active != null and Exposure.active.place_mode:
 		_exposure_feet.append(at)
-	st.append_from(Props.person(shirt, trousers), 0, Transform3D(_facing(f), at))
+	Props.add_person(st, Transform3D(_facing(f), at), shirt, trousers)
 	count += 1
 
 

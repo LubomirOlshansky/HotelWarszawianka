@@ -94,7 +94,7 @@ func build() -> void:
 		_person(st, xf, int(s[3]), 1.0, bool(s[4]))
 		count += 1
 
-	pour(st.commit(), true, "ResortTerrace")
+	pour(st, true, "ResortTerrace")
 
 
 ## World Transform3D at local (u, v) in a wall frame, turned `yaw_deg` around +Y, sitting on ground.
@@ -166,6 +166,5 @@ func _string_lights(st: SurfaceTool, origin: Vector2, a: Vector2, b: Vector2) ->
 
 ## One low-poly person from the shared Props kit at `xf`, scaled `h_mul` tall (1.0 standing).
 func _person(st: SurfaceTool, xf: Transform3D, k: int, h_mul: float, smoking: bool) -> void:
-	var m := Props.person(Color(SHIRTS[k % SHIRTS.size()]), Color(TROUSERS[k % TROUSERS.size()]), false, smoking)
 	var b := xf.basis * Basis.from_scale(Vector3(PERSON_SCALE, PERSON_SCALE * h_mul, PERSON_SCALE))
-	st.append_from(m, 0, Transform3D(b, xf.origin))
+	Props.add_person(st, Transform3D(b, xf.origin), Color(SHIRTS[k % SHIRTS.size()]), Color(TROUSERS[k % TROUSERS.size()]), false, smoking)

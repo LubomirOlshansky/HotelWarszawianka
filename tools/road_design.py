@@ -2540,6 +2540,8 @@ def retarget_graph(out, d):
             new_len = plen(new)
             e["s1"] = round(max(float(e["s0"]) + 0.1, new_len - (old_len - float(e["s1"]))), 2)
             e["p"] = flat(new)
+            # A redesigned cross-section has no verified mapping from the OSM bus lanes.
+            e.pop("bm", None)
             e["n"] = mid[1]
             e["lw"] = round(mid[2], 2)
             e["o"] = round(-(mid[1] - 1) / 2.0 * mid[2], 2)
