@@ -61,7 +61,6 @@ func _initialize() -> void:
 	var box := PackedVector2Array([Vector2(0, 0), Vector2(20, 0), Vector2(20, 12), Vector2(0, 12)])
 	_expect(RoofDress.building(pos, nrm, col, uv, 0, pos.size(), 1, false, false, [box, "4444"]) == tenement,
 			"outside the pilot a roof ignores the district record")
-	_flat_rule()
 	var old := RoofDress.chimneys
 	RoofDress.building(pos, nrm, col, uv, 0, pos.size(), 1, true)
 	_expect(RoofDress.chimneys == old, "the Old Town's roofs are old_town_roofs.gd's")
@@ -188,6 +187,9 @@ func _initialize() -> void:
 	stacks = RoofDress.chimneys
 	RoofDress.district_flat(plan, "4444", 20.0, Color.BEIGE, true)
 	_expect(RoofDress.chimneys - stacks == RoofDress.MAX_PARTY_STACKS, "flat roofs cap the number of stacks")
+
+	# Last: it adds a roof to the shared arrays, and the block's cases above dress 0 to pos.size().
+	_flat_rule()
 
 	if failed == 0:
 		print("check_roof_dress: OK")
