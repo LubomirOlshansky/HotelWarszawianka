@@ -574,6 +574,15 @@ func _owed() -> void:
 	opening.free()
 	s.owed_tick(0.25, false, false)
 	_expect("owed: nothing owed at a session's start", not s.owes())
+	# Nightly first10-run, 22 Dec 2026: on a save without the opening the first paid kebab makes chapter 1
+	# count as done, and Bartek's owed call rang 9 s later, over the guide's choice card.
+	w.jobs["kebab"] = 1
+	s.owed_tick(0.25, false, false)
+	s.owed_tick(Story.OWED_CALL + 1.0, false, false)
+	_expect("owed: a side job on a save without the opening finishes no chapter: nobody is owed or rings: %s" % [rang],
+			Story.StoryArc.next_id(w.intro, w.jobs) == "tesla" and not s.owes() and s.owed == "" and rang.is_empty())
+	w.jobs.clear()
+	s.owed_tick(0.25, false, false)
 	w.intro["tajny"] = 3  # chapter 1 just finished
 	s.owed_tick(0.25, false, false)
 	_expect("owed: after Tajny klient, chapter 2's friend phones first", s.owes() and s.owed == "tesla")
