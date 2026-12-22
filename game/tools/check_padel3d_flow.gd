@@ -307,7 +307,7 @@ func _score_feedback() -> void:
 		_m = Match.new()
 		root.add_child(_m)
 		_m.enter({"mode": &"story", "story": true, "stay_on": true,
-			"settings": {"lesson": true, "intro": false}})
+			"settings": {"lesson": true, "swipe_seen": true, "intro": false}})
 		_m.sim.score.points = Vector2i(3, 2)
 		_score_point(1)
 		_m.sound.step(2.0)
@@ -318,6 +318,28 @@ func _score_feedback() -> void:
 		_m.queue_free()
 		await _wait(0.2)
 	Lang.code = language
+
+	# A tap between points opens the next one, and letting go of that tap must not serve it.
+	_m = Match.new()
+	root.add_child(_m)
+	_m.enter({"mode": &"story", "story": true, "stay_on": true, "settings": {"lesson": true, "swipe_seen": true, "intro": false}})
+	_score_point(0)
+	for tick: int in range(Match.Sim.SKIP_AFTER_TICKS + 1):
+		_m.sim.step()
+	var finger := InputEventScreenTouch.new()
+	finger.position = Vector2(root.size) * Vector2(0.6, 0.4)
+	finger.pressed = true
+	_m._unhandled_input(finger)
+	_m.sim.step()
+	_want(_m.sim.phase == &"ready", "a tap did not end the break: %s" % _m.sim.phase)
+	var lift := finger.duplicate() as InputEventScreenTouch
+	lift.pressed = false
+	_m._unhandled_input(lift)
+	for tick: int in range(4):
+		_m.sim.step({0: _m._controls.command(1.0 / 60.0)})
+	_want(_m.sim.phase == &"ready", "letting go of the tap that ended the break served the ball")
+	_m.queue_free()
+	await _wait(0.2)
 
 	_m = Match.new()
 	root.add_child(_m)
@@ -358,6 +380,25 @@ func _score_point(team: int) -> void:
 		_m._on_event(event)
 
 
+## Drags a finger from the middle of the court by `by` HUD units; `lift` lets it go there.
+func _swipe_to(by: Vector2, lift: bool) -> void:
+	var at := Vector2(root.size) * Vector2(0.55, 0.4)
+	var to: Vector2 = at + by * float(_m._hud.layout()["scale"])
+	if not lift:
+		var press := InputEventScreenTouch.new()
+		press.position = at
+		press.pressed = true
+		_m._unhandled_input(press)
+		for part: float in [0.3, 0.6, 1.0]:
+			var drag := InputEventScreenDrag.new()
+			drag.position = at.lerp(to, part)
+			_m._unhandled_input(drag)
+	else:
+		var up := InputEventScreenTouch.new()
+		up.position = to
+		_m._unhandled_input(up)
+
+
 func _lesson() -> void:
 	const Lesson := preload("res://scripts/padel3d/lesson.gd")
 	var kept := {}
@@ -371,7 +412,7 @@ func _lesson() -> void:
 			_is("a second visit opens on the title", &"title", &"title")
 			await _tap(&"help")
 			await _tap(&"lesson")
-			_want(_m.mode == &"lesson" and _m._lesson != null, "How to play did not start the lesson again")
+			_want(_m.mode == &"lesson" and _m._lesson != null and _m._lesson.total() == Lesson.STEPS.size(), "How to play did not start the full lesson again")
 			_m.queue_free()
 			await _wait(0.2)
 			break
@@ -387,20 +428,42 @@ func _lesson() -> void:
 				_want(row.size() == 2 and str(row[0]).length() > 8 and str(row[1]).length() > 8, "no Polish and English words for %s" % key)
 		# The steps end on what the player does, one at a time.
 		var l: RefCounted = _m._lesson
-		_want(not l.struck(&"drive", 0.0, {}) and l.key() == "move", "a shot ended the moving step")
-		_want(l.walked(3.0) and l.key() == "hit", "walking did not end the moving step")
-		l.struck(&"drive", 0.9, {})
-		_want(l.key() == "hit", "a late shot counted as on time")
-		l.struck(&"drive", 0.1, {})
-		l.struck(&"drive", 0.0, {})
-		_want(l.key() == "aim", "two shots on time did not end the hitting step")
+		_want(l.total() == 3 and l.key() == "aim", "a first visit's lesson does not start with the swipe (%s, %d steps)" % [l.key(), l.total()])
+		var timed := Lesson.new(&"first")
+		_want(not timed.waited(19.0) and timed.waited(1.1) and timed.finished, "the lesson before a first match can hold the player past 20 seconds")
+		var again := Lesson.new(&"swipe")
+		_want(again.total() == 1 and again.key() == "aim" and again.waited(10.1), "a player from an older build does not get the short swipe demo")
+		l = Lesson.new()
+		_want(l.total() == Lesson.STEPS.size() and not l.waited(600.0), "the full lesson lost a step or ends by itself")
 		l.struck(&"drive", 0.0, {"aim_x": 0.8})
 		l.struck(&"drive", 0.0, {"aim_x": 0.9})
 		_want(l.key() == "aim", "aiming twice to one side ended the aiming step")
 		l.struck(&"drive", 0.0, {"aim_x": -0.7})
-		_want(l.key() == "power" and l.struck(&"drive", 0.0, {"power": 0.95}), "the aiming or power step did not end")
+		_want(l.key() == "hit", "aiming to both sides did not end the aiming step")
+		l.struck(&"drive", 0.9, {})
+		_want(l.key() == "hit", "a late shot counted as on time")
+		l.struck(&"drive", 0.1, {})
+		l.struck(&"drive", 0.0, {})
+		_want(l.key() == "power" and l.struck(&"drive", 0.0, {"power": 0.95}), "the hitting or power step did not end")
+		_want(not l.struck(&"drive", 0.0, {}) and l.key() == "move", "a shot ended the moving step")
+		_want(l.walked(3.0) and l.key() == "lob", "walking did not end the moving step")
 		_want(not l.struck(&"drive", 0.0, {}) and l.struck(&"lob", 0.0, {}), "the lob step took a drive")
 		_want(not l.struck(&"slice", 0.0, {}) and l.struck(&"drop", 0.0, {}) and l.finished, "the drop-shot step took a slice")
+		# A swipe shows itself: the gold ring on the far court on the side it points to, and its trail.
+		for way: float in [-1.0, 1.0]:
+			_swipe_to(Vector2(way * 60.0, 0.0), false)
+			_m._show_play()
+			var side: int = _m.sim.side_of(0)
+			_want(_m._aim_spot.visible and _m._aim_spot.position.x * side * way > 1.0 and _m._aim_spot.position.z * side < -1.0,
+				"a swipe to %s shows its spot at %s" % ["the right" if way > 0.0 else "the left", _m._aim_spot.position])
+			_want(_m._hud._trail.size() > 1 and _m._hud._trail_left > 0.0 and _m._hud._charge > 0.0, "a swipe left no trail or lost its power ring")
+			var shown: Dictionary = _m._controls.preview()
+			_swipe_to(Vector2(way * 60.0, 0.0), true)
+			var played: Dictionary = _m._controls.command(0.0)
+			_want(is_equal_approx(shown.aim, played.aim_x) and is_equal_approx(shown.depth, played.depth) and shown.shot == played.shot,
+				"the swipe played %s after showing %s" % [played, shown])
+			_m._show_play()
+			_want(not _m._aim_spot.visible, "the aim stayed on the court after the swipe")
 		# Skip from the card's own button: the lesson is seen and the club opens.
 		_m._lesson = Lesson.new()
 		_m._show_lesson()
