@@ -187,9 +187,14 @@ func setup(map_node: Node3D, camera: Camera3D, traffic_node: Node3D, data: Dicti
 		_walker_index.add_publisher(_publish_now)
 	_rng.seed = seed_value
 	var water: Array[PackedVector2Array] = []
+	var water_box: Array[Rect2] = []
 	for a in data.get("areas", []):
 		if a["k"] == "water":
-			water.append(_poly(a["p"]))
+			var ring := _poly(a["p"])
+			if ring.size() < 3:
+				continue
+			water.append(ring)
+			water_box.append(MapBuilderStatic._poly_box(ring).grow(0.01))
 	var ends := {}
 	for p in data.get("paths", []):
 		await LoadYield.tick("pedestrian footways")  # the loading bar
@@ -202,10 +207,13 @@ func setup(map_node: Node3D, camera: Camera3D, traffic_node: Node3D, data: Dicti
 		var dk := int(p.get("dk", -1))
 		var mid := line[line.size() / 2]
 		var wet := false
-		for w in water:
-			if dk < 0 and Geometry2D.is_point_in_polygon(mid, w):
-				wet = true
-				break
+		if dk < 0:
+			for w in water.size():
+				# The box first (2026-12-22): the river's ring has thousands of points (0.8 s of the
+				# launch), and the engine's test alone called a path 2.5 km from a pond wet.
+				if water_box[w].has_point(mid) and Geometry2D.is_point_in_polygon(mid, water[w]):
+					wet = true
+					break
 		if wet:
 			continue
 		var i := _first.size()
