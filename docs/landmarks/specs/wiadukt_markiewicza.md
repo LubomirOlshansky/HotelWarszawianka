@@ -86,7 +86,7 @@ the viaduct). Colliders: the faces and the passages' sides (struct_wall), the ba
 
 Both roads' widths, kerbs, paint, the hatched wedge in the pit and the forecourt come from
 `tools/karowa_road.py`, which also prints the setts' lines for the ground shader (KR_LINE) and checks
-that the map, this model's kerbs and the shader agree. The seven parked cars are hand-kept in
+that the map, this model's kerbs and the shader agree. The six parked cars are hand-kept in
 `game/data/road_objects.json` (`karowa_forecourt`). The setts are in segmental arcs; a stone under
 about two pixels fades to a calm mottle. Each lane's wheel tracks are a little darker, and three soft
 paired arcs of rubber lie on the deck's bend (`kr_skid`): **no photo shows the marks**, F asked for

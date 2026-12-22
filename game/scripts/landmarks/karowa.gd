@@ -37,6 +37,7 @@ const MK_VAULT := Color("#dfcaa6")
 const MK_PAVING := Color("#99958e")  # the walks' small grey setts
 const MK_TERRACE := Color("#cbb793")  # the sand-coloured slabs in front of the gallery
 const MK_FIGURE := Color("#c8b797")  # the weathered sandstone figures
+const MK_WASH := 11.0  # metres under the deck where the night wash starts: 4 m below the lower road, or it burns out
 const MK_CONE := Color("#91867a")  # the stone-clad cones where the ring meets the embankment
 const MK_PORTAL := Color("#8c4a3c")
 const MK_PANES := Color("#5d727b")
@@ -113,7 +114,7 @@ func _find_szaja() -> void:
 # --- the viaduct ----------------------------------------------------------------------------
 
 func _build_markiewicz(_site: Dictionary) -> void:
-	_g = _mk_y(MK_MID)
+	_g = _mk_y(MK_MID) - MK_WASH  # heights in the night wash are measured from here
 	_mode = M_STONE
 	kit_flood(FLOOD_WARM)  # washed yellow from the ground at night (Mapillary 181361440403384)
 	for outer in [false, true]:
@@ -165,6 +166,13 @@ func _mk_out(outer: bool, a: float) -> Vector2:
 	return d if outer else -d
 
 
+## A stone quad the floodlights reach: its uv carries the height over the lower road, which is what the
+## night wash reads (a quad with no uv counts as a top and stays dark, building.gdshader M_STONE).
+func _mk_washed(a: Vector3, b: Vector3, c: Vector3, d: Vector3, n: Vector3, col: Color) -> void:
+	_quad(a, b, c, d, n, col, Vector2(0.0, a.y - _g), Vector2(0.0, b.y - _g), Vector2(0.0, c.y - _g),
+			Vector2(0.0, d.y - _g), MK_WASH)
+
+
 ## A band along a face at radius r (out of it `proud` metres, facing out) from bearing a0 to a1,
 ## from deck height + y0 to deck height + y1 (or absolute heights when `deck` is false): its front,
 ## its top and its underside.
@@ -183,11 +191,11 @@ func _mk_band(r: float, outer: bool, a0: float, a1: float, y0: float, y1: float,
 		var hi0 := y1 + (_mk_y(b0) if deck else 0.0)
 		var hi1 := y1 + (_mk_y(b1) if deck else 0.0)
 		var o := _mk_out(outer, (b0 + b1) * 0.5)
-		_quad(Vector3(p0.x, lo0, p0.y), Vector3(p1.x, lo1, p1.y), Vector3(p1.x, hi1, p1.y), Vector3(p0.x, hi0, p0.y),
+		_mk_washed(Vector3(p0.x, lo0, p0.y), Vector3(p1.x, lo1, p1.y), Vector3(p1.x, hi1, p1.y), Vector3(p0.x, hi0, p0.y),
 				Vector3(o.x, 0.0, o.y), col)
 		_quad(Vector3(q0.x, hi0, q0.y), Vector3(q1.x, hi1, q1.y), Vector3(p1.x, hi1, p1.y), Vector3(p0.x, hi0, p0.y),
 				Vector3.UP, col.lightened(0.04))
-		_quad(Vector3(q0.x, lo0, q0.y), Vector3(q1.x, lo1, q1.y), Vector3(p1.x, lo1, p1.y), Vector3(p0.x, lo0, p0.y),
+		_mk_washed(Vector3(q0.x, lo0, q0.y), Vector3(q1.x, lo1, q1.y), Vector3(p1.x, lo1, p1.y), Vector3(p0.x, lo0, p0.y),
 				Vector3.DOWN, col.darkened(0.2))
 
 
@@ -233,7 +241,7 @@ func _mk_face(outer: bool) -> void:
 			y0 = _mk_gallery_y(a0)
 			y1 = _mk_gallery_y(a1)
 			col = MK_STONE
-		_quad(Vector3(p0.x, y0, p0.y), Vector3(p1.x, y1, p1.y), Vector3(p1.x, _mk_y(a1), p1.y), Vector3(p0.x, _mk_y(a0), p0.y), n, col)
+		_mk_washed(Vector3(p0.x, y0, p0.y), Vector3(p1.x, y1, p1.y), Vector3(p1.x, _mk_y(a1), p1.y), Vector3(p0.x, _mk_y(a0), p0.y), n, col)
 		if k < 0:
 			# The lower level can't drive into the ring (a metre under the deck at most).
 			map._solid(&"struct_wall", PackedVector3Array([Vector3(p0.x, feet[i] - 0.6, p0.y), Vector3(p1.x, feet[i + 1] - 0.6, p1.y),
@@ -301,9 +309,9 @@ func _mk_modillions(r: float, outer: bool) -> void:
 			var q0: Vector2 = p[e[0]]
 			var q1: Vector2 = p[e[1]]
 			var n: Vector2 = e[2]
-			_quad(Vector3(q0.x, y - 0.42, q0.y), Vector3(q1.x, y - 0.42, q1.y), Vector3(q1.x, y - 0.2, q1.y), Vector3(q0.x, y - 0.2, q0.y),
+			_mk_washed(Vector3(q0.x, y - 0.42, q0.y), Vector3(q1.x, y - 0.42, q1.y), Vector3(q1.x, y - 0.2, q1.y), Vector3(q0.x, y - 0.2, q0.y),
 					Vector3(n.x, 0.0, n.y), c)
-		_quad(Vector3(p[0].x, y - 0.42, p[0].y), Vector3(p[1].x, y - 0.42, p[1].y), Vector3(p[2].x, y - 0.42, p[2].y),
+		_mk_washed(Vector3(p[0].x, y - 0.42, p[0].y), Vector3(p[1].x, y - 0.42, p[1].y), Vector3(p[2].x, y - 0.42, p[2].y),
 				Vector3(p[3].x, y - 0.42, p[3].y), Vector3.DOWN, c.darkened(0.2))
 		a += step
 
@@ -360,12 +368,12 @@ func _mk_archivolt(k: int, r: float, outer: bool) -> void:
 		var cur_out := Vector3(pb.x, yo, pb.y)
 		if s > 0:
 			var o := _mk_out(outer, phi + rad_to_deg(asin(x / r)))
-			_quad(prev_in, cur_in, cur_out, prev_out, Vector3(o.x, 0.0, o.y), MK_TRIM)
+			_mk_washed(prev_in, cur_in, cur_out, prev_out, Vector3(o.x, 0.0, o.y), MK_TRIM)
 			# The ring's soffit edge, so it doesn't read as paper from below.
 			var qa := _mk_p(r, phi + rad_to_deg(asin(clampf(x / r, -1.0, 1.0))))
 			var xp := -MK_ARCH_HW + 2.0 * MK_ARCH_HW * (s - 1) / steps
 			var qb := _mk_p(r, phi + rad_to_deg(asin(clampf(xp / r, -1.0, 1.0))))
-			_quad(prev_in, cur_in, Vector3(qa.x, y, qa.y), Vector3(qb.x, prev_in.y, qb.y), Vector3.DOWN, MK_TRIM.darkened(0.12))
+			_mk_washed(prev_in, cur_in, Vector3(qa.x, y, qa.y), Vector3(qb.x, prev_in.y, qb.y), Vector3.DOWN, MK_TRIM.darkened(0.12))
 		prev_in = cur_in
 		prev_out = cur_out
 	_mk_frame(r, phi, outer)
@@ -409,7 +417,7 @@ func _mk_vault(k: int) -> void:
 			for e: Array in ends:
 				var e0 := float(e[0])
 				var e1 := float(e[1])
-				_quad(Vector3(lerpf(a0.x, b0.x, e0), lerpf(ya0, yb0, e0), lerpf(a0.y, b0.y, e0)), Vector3(lerpf(a0.x, b0.x, e1), lerpf(ya0, yb0, e1), lerpf(a0.y, b0.y, e1)),
+				_mk_washed(Vector3(lerpf(a0.x, b0.x, e0), lerpf(ya0, yb0, e0), lerpf(a0.y, b0.y, e0)), Vector3(lerpf(a0.x, b0.x, e1), lerpf(ya0, yb0, e1), lerpf(a0.y, b0.y, e1)),
 						Vector3(lerpf(a1.x, b1.x, e1), lerpf(ya1, yb1, e1), lerpf(a1.y, b1.y, e1)), Vector3(lerpf(a1.x, b1.x, e0), lerpf(ya1, yb1, e0), lerpf(a1.y, b1.y, e0)), n,
 						MK_TRIM.lightened(0.05) if e[2] else MK_VAULT)
 				t0 = e1
@@ -418,7 +426,7 @@ func _mk_vault(k: int) -> void:
 		var a: Vector2 = at.call(x, false)
 		var b: Vector2 = at.call(x, true)
 		var inward := Vector3(-ut.x * side, 0.0, -ut.y * side)
-		_quad(Vector3(a.x, fi - 0.4, a.y), Vector3(b.x, fo - 0.4, b.y), Vector3(b.x, fo + MK_SPRING, b.y),
+		_mk_washed(Vector3(a.x, fi - 0.4, a.y), Vector3(b.x, fo - 0.4, b.y), Vector3(b.x, fo + MK_SPRING, b.y),
 				Vector3(a.x, fi + MK_SPRING, a.y), inward, MK_VAULT.darkened(0.1))
 		map._solid(&"struct_wall", PackedVector3Array([Vector3(a.x, fi - 1.0, a.y), Vector3(b.x, fo - 1.0, b.y),
 				Vector3(b.x, crown - 0.2, b.y), Vector3(a.x, fi - 1.0, a.y), Vector3(b.x, crown - 0.2, b.y),
@@ -540,7 +548,7 @@ func _mk_scroll(y: float) -> void:
 		var p1 := _w(prev.x, 0.32)
 		var q0 := _w(cur.x, -0.32)
 		var q1 := _w(cur.x, 0.32)
-		_quad(Vector3(p0.x, y + prev.y, p0.y), Vector3(p1.x, y + prev.y, p1.y), Vector3(q1.x, y + cur.y, q1.y), Vector3(q0.x, y + cur.y, q0.y),
+		_mk_washed(Vector3(p0.x, y + prev.y, p0.y), Vector3(p1.x, y + prev.y, p1.y), Vector3(q1.x, y + cur.y, q1.y), Vector3(q0.x, y + cur.y, q0.y),
 				Vector3(_a.x * m.x, m.y + 0.1, _a.y * m.x).normalized(), MK_TRIM.lightened(0.03))
 		for s: float in [-1.0, 1.0]:
 			var c := _w(0.0, s * 0.32)
@@ -556,8 +564,8 @@ func _mk_wheel(c: Vector3, n: Vector2, rad: float, col: Color) -> void:
 	var at := func(k: int) -> Vector3:
 		return c + (side * cos(TAU * k / 6.0) + Vector3.UP * sin(TAU * k / 6.0)) * rad
 	var nn := Vector3(n.x, 0.0, n.y)
-	_quad(at.call(0), at.call(1), at.call(2), at.call(3), nn, col)
-	_quad(at.call(3), at.call(4), at.call(5), at.call(6), nn, col)
+	_mk_washed(at.call(0), at.call(1), at.call(2), at.call(3), nn, col)
+	_mk_washed(at.call(3), at.call(4), at.call(5), at.call(6), nn, col)
 
 
 ## An annular box on the ring: centre radius r, half width hw (across), from bearing a0 to a1,
@@ -567,7 +575,7 @@ func _mk_ringbox(r: float, hw: float, a0: float, a1: float, y0: float, y1: float
 		var p0 := _mk_p(r + s * hw, a0)
 		var p1 := _mk_p(r + s * hw, a1)
 		var o := _mk_out(true, (a0 + a1) * 0.5) * s
-		_quad(Vector3(p0.x, _mk_y(a0) + y0, p0.y), Vector3(p1.x, _mk_y(a1) + y0, p1.y), Vector3(p1.x, _mk_y(a1) + y1, p1.y),
+		_mk_washed(Vector3(p0.x, _mk_y(a0) + y0, p0.y), Vector3(p1.x, _mk_y(a1) + y0, p1.y), Vector3(p1.x, _mk_y(a1) + y1, p1.y),
 				Vector3(p0.x, _mk_y(a0) + y1, p0.y), Vector3(o.x, 0.0, o.y), col)
 	var i0 := _mk_p(r - hw, a0)
 	var i1 := _mk_p(r - hw, a1)
@@ -688,7 +696,7 @@ func _mk_blob(c: Vector3, rad: Vector3, col: Color) -> void:
 			var n: Vector3 = (p[2] - p[0]).cross(p[3] - p[1]).normalized()
 			if n.dot((p[0] + p[2]) * 0.5 - mid) < 0.0:
 				n = -n
-			_quad(p[0], p[1], p[2], p[3], n, col)
+			_mk_washed(p[0], p[1], p[2], p[3], n, col)
 		_mk_tri(at.call(k, 0.8), at.call(k + 1, 0.8), Vector3(m.x, c.y + rad.y, m.y), Vector3(0.0, 1.0, 0.0), col.lightened(0.04))
 
 
@@ -709,14 +717,14 @@ func _mk_gallery() -> void:
 		var q0 := _mk_p(back, a0)
 		var q1 := _mk_p(back, a1)
 		var o := _mk_out(true, (a0 + a1) * 0.5)
-		_quad(Vector3(p0.x, y0, p0.y), Vector3(p1.x, y1, p1.y), Vector3(q1.x, y1, q1.y), Vector3(q0.x, y0, q0.y), Vector3.DOWN, MK_TRIM.darkened(0.12))
+		_mk_washed(Vector3(p0.x, y0, p0.y), Vector3(p1.x, y1, p1.y), Vector3(q1.x, y1, q1.y), Vector3(q0.x, y0, q0.y), Vector3.DOWN, MK_TRIM.darkened(0.12))
 		_mode = M_PAVILION
 		_quad(Vector3(q0.x, fl - 0.3, q0.y), Vector3(q1.x, fl - 0.3, q1.y), Vector3(q1.x, y1, q1.y), Vector3(q0.x, y0, q0.y), Vector3(o.x, 0.0, o.y), MK_PANES)
 		_mode = keep
 		# The arch's cream ring, a hand proud of the wall.
 		var e0 := _mk_p(MK_OUT + 0.1, a0)
 		var e1 := _mk_p(MK_OUT + 0.1, a1)
-		_quad(Vector3(e0.x, y0, e0.y), Vector3(e1.x, y1, e1.y), Vector3(e1.x, y1 + 0.42, e1.y), Vector3(e0.x, y0 + 0.42, e0.y), Vector3(o.x, 0.0, o.y), MK_TRIM.lightened(0.04))
+		_mk_washed(Vector3(e0.x, y0, e0.y), Vector3(e1.x, y1, e1.y), Vector3(e1.x, y1 + 0.42, e1.y), Vector3(e0.x, y0 + 0.42, e0.y), Vector3(o.x, 0.0, o.y), MK_TRIM.lightened(0.04))
 	for s: float in [-1.0, 1.0]:
 		var a := MK_MID + s * g
 		var p := _mk_p(MK_OUT, a)
@@ -736,6 +744,7 @@ func _mk_gallery() -> void:
 ## The ground round the piers: the walk's rounded nose before the inner pier, the terrace before the
 ## gallery, and the stone-clad cones where both faces meet the embankment at the ring's east end.
 func _mk_ground() -> void:
+	_flood = false  # the pavings and the cones stay dark at night (Mapillary 181361440403384)
 	var slab := func(ring: PackedVector2Array, col: Color) -> void:
 		var top := -100.0
 		var low := 100.0
@@ -769,6 +778,7 @@ func _mk_ground() -> void:
 		var at: Vector2 = c[0]
 		var y1 := _mk_y(MK_A0) - 0.35
 		var y0 := _mk_floor(MK_A0, c[2]) - 0.5
+		_g = y0 - 12.0  # over the street lamps' reach too
 		_frustum(_circle(at, float(c[1]), 14), y0, _circle(at, float(c[1]) * 0.4, 14), y1, MK_CONE)
 		# Solid only as high as the cone: the deck's own cars and walkers pass over its top.
 		var foot := _circle(at, float(c[1]) * 0.8, 8)
