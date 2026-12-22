@@ -1309,10 +1309,10 @@ func _lesson_frame(dt: float) -> void:
 	if hud.tips_off:
 		_end_lesson("skipped")
 		return
-	var road := first_win_waits() and _lesson_step > LessonSteps.LessonStep.GAS
-	_road_side = _road_lesson(dt) if road else 0
+	_road_side = _road_lesson(dt) if first_win_waits() and not holds_car() else 0
 	if _lesson_step < 0:
 		return
+	var road := first_win_waits() and _lesson_step > LessonSteps.LessonStep.GAS
 	# The pickup line may still be queued behind a stand cue.
 	var pickup_reading: bool = false
 	if _pickup_toast_id != "":
@@ -1375,7 +1375,7 @@ func _lesson_frame(dt: float) -> void:
 ## teaches now (0: nothing to show). BRAKE never has a ticket here: the stand's cue shows it to a car that
 ## comes in too fast, and braking or taking the order ends the step. STEER skips a player who steers already.
 func _road_lesson(dt: float) -> int:
-	if _lesson_done_left > 0.0:
+	if _lesson_step > LessonSteps.LessonStep.GAS and _lesson_done_left > 0.0:
 		if hud.lesson_success_visible(_lesson_step):
 			return _road_side
 		_advance_lesson("done")  # done on the road, then covered: nothing to come back for
@@ -1383,6 +1383,11 @@ func _road_lesson(dt: float) -> int:
 	var rolling: bool = car.forward_speed > MOVING
 	var ordered: bool = jobs != null and jobs.has_method("first_on") and bool(jobs.first_on())
 	_steered_for = _steered_for + dt if rolling and _steers() else 0.0
+	if _lesson_step == LessonSteps.LessonStep.GAS:
+		# Driving without the ticket (another caption had its place): GAS must not hold up the rest.
+		if ordered or (rolling and car.throttle > 0.0 and hud.lesson_step() != _lesson_step):
+			_advance_lesson("known")
+		return 0
 	if _lesson_step == LessonSteps.LessonStep.BRAKE:
 		if rolling and car.braking:
 			_advance_lesson("done")

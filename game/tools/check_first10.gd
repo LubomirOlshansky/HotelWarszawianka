@@ -497,7 +497,7 @@ class RoadJobs extends Jobs:
 ## order's turn although a job is on and the turn's arrow is up, says the side, is done by steering that
 ## way, and never comes up for a player who steers already.
 func _road_lesson() -> void:
-	for case: String in ["taught", "right", "known", "braked", "missed", "arrows"]:
+	for case: String in ["taught", "right", "known", "braked", "missed", "arrows", "gas covered"]:
 		var w := _fresh()
 		First10.prepare_career(w)
 		var hud := Hud.new()
@@ -514,12 +514,18 @@ func _road_lesson() -> void:
 		guide._controls_pick(0)
 		hud.messages.clear()
 		guide._lesson_frame(STEP)
-		guide._on_lesson_tap(LessonSteps.LessonStep.GAS)
+		if case == "gas covered":  # the pickup line took the ticket's place while the player drove off
+			hud.coach_off("drive_lesson")
+			car.throttle = 1.0
+		else:
+			guide._on_lesson_tap(LessonSteps.LessonStep.GAS)
 		car.forward_speed = 12.0
 		hud.set_speed(43)
 		car.braking = case == "braked"
 		guide._lesson_frame(STEP)
 		car.braking = false
+		guide._lesson_frame(STEP)
+		_expect(guide._lesson_step != LessonSteps.LessonStep.GAS, "road %s: GAS is over once the car drives" % case)
 		_expect(hud.lesson_step() == -1 and ("lesson_brake:done" in events) == (case == "braked"),
 				"road %s: BRAKE is credited by braking, without a ticket" % case)
 		if case == "known":
@@ -563,6 +569,8 @@ func _road_lesson() -> void:
 			tap.pressed = false
 			_expect(not taken and not hud._lesson_input(tap) and hud.lesson_step() == LessonSteps.LessonStep.STEER,
 					"road %s: a tap goes to the game" % case)
+			_expect((hud._coach_skip_button.get_child(0) as Label).text == hud._skip_tips_word(),
+					"road %s: the pill says it skips the tips, not just this lesson" % case)
 			car.steer = -1.0 if side < 0 else 1.0  # the wrong way (positive is left)
 			guide._lesson_frame(First10.LESSON_STEER_HOLD)
 			_expect(not hud._lesson_done, "road %s: steering away from the turn does not finish it" % case)

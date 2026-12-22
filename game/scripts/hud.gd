@@ -6421,7 +6421,7 @@ func _show_coach(item: Dictionary) -> void:
 	_spot_life = item.get("life", Messages.EXPIRY.coach)
 	_coach_kicker.text = Lang.pick("WSKAZÓWKA", "TIP")
 	_coach_words.text = _spot_words
-	(_coach_skip_button.get_child(0) as Label).text = HintWords.words_of("lesson_skip") if item.has("lesson") else _skip_tips_word()
+	(_coach_skip_button.get_child(0) as Label).text = _skip_tips_word()  # both turn every tip off
 	_coach_ticket.modulate.a = 0.0
 	if item.has("lesson"):
 		_set_lesson_ticket(item.lesson, _spot, item.title, _spot_words, item.done, item.side)
