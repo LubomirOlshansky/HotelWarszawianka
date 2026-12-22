@@ -43,11 +43,12 @@ const WalkerIndex := preload("res://scripts/walker_index.gd")
 const PullCurve := preload("res://scripts/pull_curve.gd")
 const Models := preload("res://scripts/models.gd")
 const InstanceBuffers := preload("res://scripts/instance_buffers.gd")
+const BikeRiders := preload("res://scripts/bike_riders.gd")
 const CollideRules := preload("res://scripts/collide_rules.gd")
 const MapBuilder := preload("res://scripts/map_builder.gd")
 const Manners := preload("res://scripts/traffic_manners.gd")
 
-enum Kind { CAR, TAXI, VAN, BUS, POLICE, NODE, BIKE }
+enum Kind { CAR, TAXI, VAN, BUS, POLICE, BIKE, NODE }
 ## Direction from the driver's seat. Hazards request both sides on the same local beat.
 enum Indicator { OFF, LEFT, RIGHT, HAZARDS }
 const INDICATOR_PERIOD := 1.0 / 1.5
@@ -56,14 +57,17 @@ const INDICATOR_SHIFT := 6
 const INDICATOR_MASK := 3 << INDICATOR_SHIFT
 const FLASH_BIT := 256
 ## Eight shared police slots and one reserved for the stadium raid's parked car.
+## Loop 3g-1: POLICE's pool is 8 (patrols, the traps' cars, the blocker and the roadblock), + the scene's.
+## BIKE (F 2026-12-20, bike_riders.gd): the mopeds and motorbikes, made out of car spawns. It comes
+## before NODE: every drawn kind is under NODE (`kind < Kind.NODE`) and indexes POOL and models TRAFFIC.
 const POLICE_SCENE_SLOT := 8
-const POOL := [112, 16, 16, 8, POLICE_SCENE_SLOT + 1]
+const POOL := [112, 16, 16, 8, POLICE_SCENE_SLOT + 1, 16]
 ## The kinds the band fills by its density (POLICE is spawned by its own count) and that throw
 ## headlight pools at night.
 const TRAFFIC_KINDS := 4
 ## Each kind's longest shape (m), for the headlight pools. The shapes, their sizes and paints
 ## are models.gd TRAFFIC (loop 2c; red stays the player's, orange the jobs': the look loop).
-const LENGTH := [4.65, 4.6, 5.4, 18.0, 4.7]
+const LENGTH := [4.65, 4.6, 5.4, 18.0, 4.7, 2.45]
 ## Cars per lane-metre in view, by road class (main, tertiary, residential, living street).
 const DENSITY := [1.0 / 20.0, 1.0 / 34.0, 1.0 / 90.0, 1.0 / 180.0]
 const MAX_CARS := 140
@@ -137,6 +141,25 @@ const LOUD_SPEED := Vector2(1.12, 1.25)
 ## VAN_TOW_LOADED: the VAN MultiMesh, no draw call of its own). Their own seeded generator, so
 ## the rest of the traffic's sequence (the shapes' _looks too) is as before.
 const TOW_CHANCE := 0.12
+## F 2026-12-20 (bike_riders.gd): the share of town-car spawns that are mopeds and motorbikes.
+const BIKE_SHARE := 0.12
+## A bike has no body (the player's car would stop dead on it): traffic tests the two boxes itself
+## within BIKE_NEAR m, and a meeting at BIKE_HIT m/s or more throws the rider (slower, the bike
+## just keeps clear). Bikes lean into a turn by their turn rate times their speed, LEAN_K of the
+## real lean (a toy's lean reads at 40 m), at most LEAN_MOST.
+const BIKE_NEAR := 4.5
+const BIKE_HIT := 2.5
+## The player's car's own collider (car.gd `_ready`: 1.8 x 1.2 x 4.0 m, its middle 0.8 m up), for
+## the hit (not the AI's wider avoidance box, PLAYER_LONG x PLAYER_WIDE).
+const CAR_BOX := Vector3(1.8, 1.2, 4.0)
+const CAR_BOX_Y := 0.8
+## The hit is swept between the last physics step's poses and this one's in steps of at most this
+## many metres of relative travel (a crossing bike at 30 fps passes a corner between two frames);
+## a jump longer than BIKE_JUMP is a relocation, not a drive, and is not swept.
+const BIKE_SWEEP := 0.1
+const BIKE_JUMP := 12.0
+const LEAN_K := 0.6
+const LEAN_MOST := 0.45
 ## Road life (2026-11-26, docs/design/road-life.md): a CAR's dressing (Driver.dress, models.gd
 ## _dress, actor.gdshader DRESS: in the CAR MultiMesh, no draw call of its own). This share of the
 ## cars the band spawns are a driving school's Elka (L box on the roof), slow and careful (ELKA_PACE,
@@ -1002,9 +1025,18 @@ class Driver:
 	## Crazy drivers (CRAZY_* above): 0 a town car, 1 a Szkoda Oktawia taxi, 2 a Szprynter
 	## courier, 3 the Pasatini.
 	var crazy := 0
+	## A bike (Kind.BIKE, bike_riders.gd): its top speed (m/s; 0: the road's), its lean into a
+	## turn (rad) and the yaw it last leaned by.
+	var bike_top := 0.0
+	var lean := 0.0
+	var lean_yaw := 0.0
 
 
 signal bumped_driver(d: Driver)
+## F 2026-12-20: the player's car threw a bike's rider at `at`, meeting it at `closing` m/s; `keep`
+## and `nudge` are the car's answer (collide_rules.gd `bike_keep`: main.gd hands them to car.gd
+## `apply_soft_cost`).
+signal bike_hit(at: Vector3, closing: float, keep: float, nudge: Vector3)
 ## A pooled collider has lost its driver, before it can be assigned to another one.
 signal body_released(body: AnimatableBody3D)
 ## A hard braking episode near the player requests one positional skid.
@@ -1117,10 +1149,10 @@ var _buf: Array[PackedFloat32Array] = []
 var _brake_visuals: Array[Driver] = []
 var _free_slots: Array[PackedInt32Array] = []
 var _scene_police_driver: Driver
-var _counts := PackedInt32Array([0, 0, 0, 0, 0])
+var _counts := PackedInt32Array([0, 0, 0, 0, 0, 0])
 ## Loop 2c: instances each MultiMesh draws (its highest slot in use + 1), and this frame's.
-var _drawn := PackedInt32Array([0, 0, 0, 0, 0])
-var _top := PackedInt32Array([0, 0, 0, 0, 0])
+var _drawn := PackedInt32Array([0, 0, 0, 0, 0, 0])
+var _top := PackedInt32Array([0, 0, 0, 0, 0, 0])
 var _bodies: Array[AnimatableBody3D] = []
 var _body_driver: Array = []
 ## PT-55 (2026-11-16): the cars within BODY_RANGE of the player this physics frame and their
@@ -1137,6 +1169,11 @@ var _loud_rng := RandomNumberGenerator.new()
 var _manner_rng := RandomNumberGenerator.new()
 var _horn_rng := RandomNumberGenerator.new()
 var _race_traffic_owner: WeakRef
+## The living town (ADR-0047: tempers, braking for cut-ins, signalled lane changes, overtaking).
+## Off in the shipped game: on the Samsung A56 it costs 0.3 ms of the traffic step. Off means that
+## town cars drive as they do round a street race. --town-manners turns it on.
+const TOWN_MANNERS := false
+var town_manners := TOWN_MANNERS
 ## Crazy drivers: out now, the most at once, the Pasatinis out (one at most), their generator.
 var crazy_count := 0
 var crazy_target := 3
@@ -1147,6 +1184,21 @@ var snow := 0.0
 var _snow_rng := RandomNumberGenerator.new()
 ## Road life stage 2: the lawetas' generator.
 var _tow_rng := RandomNumberGenerator.new()
+## F 2026-12-20: the share of town-car spawns that are bikes (main.gd: BIKE_SHARE in a normal
+## launch, none in a test run, --bikes=X), their generator, and the crashes (bike_riders.gd: the
+## thrown riders; made in setup).
+var bike_share := 0.0
+var _bike_rng := RandomNumberGenerator.new()
+var bikes: BikeRiders
+## Whether the player's car's collider is on (main.gd `_feed_life`; false: a bench ghost or the
+## autopilot riding a route: it throws no bike rider). Its heading is `player_yaw` above.
+var player_hits := true
+## The last physics step's player pose for the swept hit (INF: none yet).
+var _hit_prev_pos := Vector3.INF
+var _hit_prev_yaw := 0.0
+## The last frame's length: the bikes move once a frame, so a bike's step between two hit tests is
+## a frame's (at 30 fps two physics steps), not a physics step's.
+var _frame_dt := 1.0 / 60.0
 ## Road life (2026-11-26): the Elkas' share (main.gd --elka=X; 0: none), the Elkas out now, their
 ## generator.
 var elka_share := 0.0
@@ -1309,6 +1361,7 @@ func setup(lane_graph: LaneGraph, map_node: Node3D, camera: Camera3D, data: Dict
 	_snow_rng.seed = 2031
 	_tow_rng.seed = 2031
 	_elka_rng.seed = 2032
+	_bike_rng.seed = 2033
 	_manner_rng.seed = Manners.SEED
 	_horn_rng.seed = Manners.HORN_SEED
 	_lane_cars.resize(graph.lane_count)
@@ -1324,7 +1377,12 @@ func setup(lane_graph: LaneGraph, map_node: Node3D, camera: Camera3D, data: Dict
 		mm.use_custom_data = true
 		InstanceBuffers.prepare(mm)
 		# Loop 3g-1: POLICE draws the patrol estate and the guards' car (shapes 0 and 1).
-		mm.mesh = Models.police_mesh() if k == Kind.POLICE else Models.traffic_mesh(k)
+		if k == Kind.POLICE:
+			mm.mesh = Models.police_mesh()
+		elif k == Kind.BIKE:
+			mm.mesh = BikeRiders.bike_mesh()
+		else:
+			mm.mesh = Models.traffic_mesh(k)
 		mm.instance_count = POOL[k]
 		mm.visible_instance_count = 0
 		# Instances move all over the map; never cull the whole set. The box is the lane graph's
@@ -1347,9 +1405,10 @@ func setup(lane_graph: LaneGraph, map_node: Node3D, camera: Camera3D, data: Dict
 		for i in range(shared - 1, -1, -1):
 			slots.append(i)
 		_free_slots.append(slots)
-		if k == Kind.POLICE:
+		if k == Kind.POLICE or k == Kind.BIKE:
 			# Loop 3g-1 (police.md section 12): a small caster (no shadow on Medium), and no
-			# headlight pools of its own: the light bar's halos light the road at night.
+			# headlight pools of its own: the light bar's halos light the road at night. A bike is
+			# small too, and its lamp is its own glowing part (no pool: +0 draw calls at night).
 			mmi.add_to_group(MapBuilder.SMALL_CASTERS, true)
 			continue
 		var beam := MultiMesh.new()
@@ -1384,6 +1443,10 @@ func setup(lane_graph: LaneGraph, map_node: Node3D, camera: Camera3D, data: Dict
 		add_child(body)
 		_bodies.append(body)
 		_body_driver.append(null)
+	bikes = BikeRiders.new()
+	bikes.cam = cam
+	bikes.map = map
+	add_child(bikes)
 	await LoadYield.tick("traffic bodies")
 	_build_lamps(data.get("signals", []))
 	if night_sign:
@@ -1412,7 +1475,7 @@ func _process(dt: float) -> void:
 		patrol_wait -= dt
 		if police_target > 0:
 			_manage_police()
-	if _race_traffic_owner == null and player_on_road:
+	if town_manners and _race_traffic_owner == null and player_on_road:
 		Manners.look_crossings(self)
 	_junction_conflicts()
 	if not _sirens.is_empty():
@@ -1463,6 +1526,7 @@ func _process(dt: float) -> void:
 		if d.visible:
 			visible_count += 1
 		i += 1
+	_frame_dt = dt
 	_write(dt)
 	if count_overlaps:
 		_count_overlaps()
@@ -1474,7 +1538,83 @@ func _physics_process(_dt: float) -> void:
 		return
 	var t0 := Time.get_ticks_usec()
 	_bodies_step(_dt)
+	_bike_hits()
 	spent_usec += Time.get_ticks_usec() - t0
+
+
+## F 2026-12-20: the player's car meeting a bike: the car's own collider box overlapping the bike's
+## (and their heights), swept from the last physics step's poses to this one's, with the car
+## approaching it at BIKE_HIT m/s or more. The bike leaves the lanes and its rider is thrown
+## (bike_riders.gd `throw`); `bike_hit` carries the car's light answer, the speed cost only for the
+## first bike of a step (four at once still read light). A slow touch, a separating overlap, a bike
+## deep in a tunnel (not drawn) or the car's collider off throws nobody.
+func _bike_hits() -> void:
+	var prev := _hit_prev_pos
+	var prev_yaw := _hit_prev_yaw
+	_hit_prev_pos = player_pos
+	_hit_prev_yaw = player_yaw
+	if not player_on_road or not player_hits or _counts[Kind.BIKE] == 0:
+		return
+	if prev == Vector3.INF or prev.distance_to(player_pos) > BIKE_JUMP:
+		prev = player_pos
+		prev_yaw = player_yaw
+	var flat := Vector3(player_vel.x, 0.0, player_vel.z)
+	var costed := false
+	var i := 0
+	while i < _active.size():
+		var d := _active[i]
+		i += 1
+		if d.kind != Kind.BIKE or d.persistent or d.clip <= 0.0 or not _player_on_level(d):
+			continue
+		var p := Vector2(player_pos.x, player_pos.z)
+		if (Vector2(d.pos.x, d.pos.z) - p).length_squared() > BIKE_NEAR * BIKE_NEAR:
+			continue
+		# The heights: the car's box against the bike's.
+		var car_mid := player_pos.y + CAR_BOX_Y
+		if absf(d.pos.y + d.size.y * 0.5 - car_mid) > (CAR_BOX.y + d.size.y) * 0.5:
+			continue
+		var bf := Vector2(-sin(d.yaw), -cos(d.yaw))
+		var bike_v := Vector3(bf.x, 0.0, bf.y) * d.v
+		var rel_v := flat - bike_v
+		var met := _bike_swept(d, bf, prev, prev_yaw)
+		if met == Vector3.INF:
+			continue
+		# They touched this step (clear at its start: a meeting, from any side), or they were
+		# already touching and the car is driving into it, not pulling away after a graze.
+		var to_bike := Vector3(met.x, 0.0, met.y)
+		var closing := rel_v.length()
+		if closing < BIKE_HIT:
+			continue
+		if met.z <= 0.0 and to_bike.length() > 0.05 and rel_v.dot(to_bike.normalized()) < BIKE_HIT * 0.5:
+			continue
+		var at := d.pos
+		if bikes != null:
+			bikes.throw(d.shape, d.paint, at, d.yaw, bike_v, flat, player_pos, closing)
+		var away := Vector3(player_pos.x - at.x, 0.0, player_pos.z - at.z).normalized()
+		_release(d)
+		i -= 1
+		var keep := 1.0 if costed else CollideRules.bike_keep(closing)
+		costed = true
+		bike_hit.emit(at, closing, keep, away * CollideRules.bike_nudge(closing))
+
+
+## Where the car's box first met bike d's on the way from the last step's pose (`prev`, `prev_yaw`)
+## to this one's (the bike back along its line by the frame's travel): the bike's place from the
+## car's centre then (x, z) and the share of the step it was (0: touching already), or INF.
+func _bike_swept(d: Driver, bf: Vector2, prev: Vector3, prev_yaw: float) -> Vector3:
+	var dt := maxf(1.0 / maxf(Engine.physics_ticks_per_second, 1), _frame_dt)
+	var bike_step := Vector2(bf.x, bf.y) * d.v * dt
+	var car_step := Vector2(player_pos.x - prev.x, player_pos.z - prev.z)
+	var travel := (car_step - bike_step).length()
+	var n := clampi(ceili(travel / BIKE_SWEEP), 1, 16)
+	for k in range(0, n + 1):
+		var t := float(k) / float(n)
+		var cp := Vector2(lerpf(prev.x, player_pos.x, t), lerpf(prev.z, player_pos.z, t))
+		var cy := lerp_angle(prev_yaw, player_yaw, t)
+		var bp := Vector2(d.pos.x, d.pos.z) - bike_step * (1.0 - t)
+		if _sat(Vector2(-sin(cy), -cos(cy)), CAR_BOX.z, CAR_BOX.x, bf, d.size.z, d.size.x, bp - cp, 0.0):
+			return Vector3(bp.x - cp.x, bp.y - cp.y, t)
+	return Vector3.INF
 
 
 ## The BODIES cars nearest the player get a body each, so the player's car bumps them. PT-55
@@ -1490,7 +1630,8 @@ func _bodies_step(_dt: float) -> void:
 	if player_on_road:
 		for d in _active:
 			# Astra bug hunt 2026-12-07 D05: another deck must not use up the collision pool.
-			if not _player_on_level(d):
+			# A bike has no body (`_bike_hits`).
+			if not _player_on_level(d) or d.kind == Kind.BIKE:
 				continue
 			var d2 := Vector2(d.pos.x, d.pos.z).distance_squared_to(p)
 			if d2 > BODY_RANGE * BODY_RANGE:
@@ -1595,7 +1736,7 @@ func on_player_bump(collider: Object, speed: float) -> void:
 	else:
 		if d.lights:
 			bumped_siren.emit(d, speed)
-		if d.manner_profile and d.race_accel <= 0.0 and _race_traffic_owner == null \
+		if d.manner_profile and d.race_accel <= 0.0 and town_manners and _race_traffic_owner == null \
 				and not d.parked and Manners.in_brake_view(self, d):
 			Manners.bump(self, d, speed)
 		bumped_driver.emit(d)
@@ -1738,7 +1879,7 @@ func _behind_standing_player(e: int, s: float, q: Vector2, y: float) -> bool:
 
 ## The traffic kinds' cars (loop 3g-1: not the police, which have their own count).
 func _counts_total() -> int:
-	return _counts[0] + _counts[1] + _counts[2] + _counts[3]
+	return _counts[0] + _counts[1] + _counts[2] + _counts[3] + _counts[Kind.BIKE]
 
 
 ## Spawn slots every 8 m along the lanes inside the band around the view, each
@@ -1845,6 +1986,17 @@ func _try_spawn(anywhere: bool) -> bool:
 			crazy = 2
 	if kind == Kind.VAN and crazy == 0 and _tow_rng.randf() < TOW_CHANCE:
 		shape = Models.VAN_TOW if _tow_rng.randf() < 0.5 else Models.VAN_TOW_LOADED
+	# F 2026-12-20: now and then a town car's spawn is a moped or a motorbike (BIKE_*; its own
+	# generator, so every other draw stays the same; not on a living street).
+	if kind == Kind.CAR and not loud and crazy == 0 and cls <= 2 and _bike_rng.randf() < bike_share \
+			and not _free_slots[Kind.BIKE].is_empty():
+		kind = Kind.BIKE
+		shapes = Models.TRAFFIC[kind]
+		shape = 0
+		var roll := _bike_rng.randf()
+		while shape < shapes.size() - 1 and roll >= float(shapes[shape]["share"]):
+			roll -= float(shapes[shape]["share"])
+			shape += 1
 	var look: Dictionary = shapes[shape]
 	var size: Vector3 = look["size"]
 	if not anywhere and on_screen(Vector3(q.x, y, q.y), size.y):
@@ -1913,6 +2065,8 @@ func _try_spawn(anywhere: bool) -> bool:
 			pasat_count += 1
 			d.paint = Color(PASAT_PAINT[_crazy_rng.randi() % PASAT_PAINT.size()])
 	_start(d, e, lane, s)
+	if kind == Kind.BIKE:
+		_bike_stats(d, look)
 	if kind == Kind.CAR and crazy == 0 and _elka_rng.randf() < elka_share:
 		d.dress = DRESS_ELKA
 		d.speed_factor = ELKA_PACE
@@ -1923,9 +2077,20 @@ func _try_spawn(anywhere: bool) -> bool:
 		_crazy_stats(d)
 	Manners.assign(d, _manner_rng)
 	d.v = graph.e_speed[e] * 0.6
+	if d.bike_top > 0.0:
+		d.v = minf(d.v, d.bike_top)
 	if crazy > 0:
 		crazy_spawned.emit(d)
 	return true
+
+
+## A bike's character (models.gd TRAFFIC[Kind.BIKE]: its top speed, pace and pull), after _start.
+func _bike_stats(d: Driver, look: Dictionary) -> void:
+	var pace: Vector2 = look["pace"]
+	d.speed_factor = _bike_rng.randf_range(pace.x, pace.y)
+	d.accel_factor = float(look["pull"])
+	d.bike_top = float(look["top"]) / 3.6
+	d.lean_yaw = d.yaw
 
 
 ## A crazy driver's racer mode with no route (CRAZY_* above), after _start (which clears a pooled
@@ -2040,6 +2205,9 @@ func _start(d: Driver, e: int, lane: int, s: float, keep_cut_memory := false, re
 	d.clip = 1.0
 	d.pending = 0.0
 	d.arrived = false
+	d.bike_top = 0.0
+	d.lean = 0.0
+	d.lean_yaw = d.yaw
 	d.route = PackedFloat32Array()
 	d.finish = -1
 	d.finish_zone = Vector4.ZERO
@@ -2642,12 +2810,18 @@ func _give_way_to_sirens() -> void:
 		if not p.active or p.parked or p.reg < 0:
 			continue
 		for o in _lane_cars[p.reg]:
-			if o != p and o.kind < Kind.POLICE and o.ls > p.ls and o.ls - p.ls < YIELD_REACH:
+			if o != p and gives_way(o) and o.ls > p.ls and o.ls - p.ls < YIELD_REACH:
 				o.yield_t = YIELD_TIME
 		if not p.in_conn and p.next_reg >= 0 and graph.e_s1[p.edge] - p.s < YIELD_REACH:
 			for o in _lane_cars[p.next_reg]:
-				if o.kind < Kind.POLICE and o.ls - graph.e_s0[p.next_edge] < YIELD_REACH - (graph.e_s1[p.edge] - p.s):
+				if gives_way(o) and o.ls - graph.e_s0[p.next_edge] < YIELD_REACH - (graph.e_s1[p.edge] - p.s):
 					o.yield_t = YIELD_TIME
+
+
+## A town vehicle that gives way to a siren: every kind of the band and the bikes, not the police
+## (A07, 20 Dec: BIKE comes after POLICE, so `kind < POLICE` left the bikes out).
+static func gives_way(o: Driver) -> bool:
+	return o.kind < Kind.POLICE or o.kind == Kind.BIKE
 
 
 ## Loop 3g-1: moves to lane `k` of its road if it is free alongside (giving way).
@@ -3809,7 +3983,8 @@ func _drive(d: Driver, dt: float) -> void:
 	const SWERVE_CREEP_GAP := 0.05
 	if d.commit != null:
 		RaceCommit.tick(self, d)
-	var ladder := Recovery.enabled(self, d)
+	# (Asked of racers only: the call alone cost every ordinary car a microsecond a frame.)
+	var ladder := d.race_accel > 0.0 and Recovery.enabled(self, d)
 	var can_release := ladder and not d.chase
 	var check_stalled_back := false
 	if ladder:
@@ -3885,7 +4060,7 @@ func _drive(d: Driver, dt: float) -> void:
 	var manners := d.manner_profile and d.race_accel <= 0.0
 	var pace := d.speed_factor
 	var pull := d.accel_factor
-	if manners and _race_traffic_owner != null:
+	if manners and (not town_manners or _race_traffic_owner != null):
 		manners = false
 		pace = d.manner_base_speed
 		pull = d.manner_base_accel
@@ -3907,6 +4082,8 @@ func _drive(d: Driver, dt: float) -> void:
 	var v0 := graph.e_speed[e] * pace
 	if manners and d.temperament == Manners.Temperament.IMPATIENT and graph.e_class[e] >= 2:
 		v0 = graph.e_speed[e] * Manners.speed_factor(d, graph.e_class[e])
+	if d.bike_top > 0.0:
+		v0 = minf(v0, d.bike_top)
 	var town := snow > 0.0 and _town_car(d, racer)
 	if town:
 		v0 *= 1.0 - SNOW_SLOW * snow
@@ -4298,7 +4475,9 @@ func _drive(d: Driver, dt: float) -> void:
 			recovery_obstacle = d.look_obstacle if race_look else (binding_lead.get_instance_id() if binding_lead != null else 0)
 			if race_look and recovery_obstacle != 0 and d.recovery.short_waits:
 				crossing_lead = instance_from_id(recovery_obstacle) as Driver
-		if not ladder and not Recovery.bypass_protected(self, binding_lead) and recovery_cross and d.v < 0.3 and d.tram_gap == INF and walker_gap == INF:
+		# (The call comes last: few cars stand at a crossing car, and every car passes here.)
+		if recovery_cross and not ladder and d.v < 0.3 and d.tram_gap == INF and walker_gap == INF \
+				and not Recovery.bypass_protected(self, binding_lead):
 			d.cross_wait += dt
 			# A town car stopped in a junction's curve for a racer standing across its way (a rival that
 			# chanced a red into the box: each waits for the other) goes after KNOT_BOX_WAIT, not 8 s
@@ -4313,8 +4492,8 @@ func _drive(d: Driver, dt: float) -> void:
 			d.cross_wait = 0.0
 		d.cross_ignore -= dt
 	var yield_gap := minf(d.tram_gap, walker_gap)
-	var cut_wait := cut_yield or (d.on_cut and not d.in_conn and d.cut_wait > 0.0)
-	var merging := binding_lead != null and binding_lead.in_conn and binding_lead.edge != e \
+	var cut_wait := ladder and (cut_yield or (d.on_cut and not d.in_conn and d.cut_wait > 0.0))
+	var merging := not racer and binding_lead != null and binding_lead.in_conn and binding_lead.edge != e \
 			and (d.in_conn or (binding_next and graph.e_s1[e] - d.s <= PATH_AHEAD))
 	if not racer and (merging or (recovery_cross and gap == d.cross_gap)) \
 			and gap <= MIN_GAP + 0.5 and player_gap != gap and minf(red, yield_gap) > MIN_GAP + 0.5 \
@@ -4368,9 +4547,8 @@ func _drive(d: Driver, dt: float) -> void:
 			gap = minf(gap, MIN_GAP)
 			lead_v = 0.0
 	var connector_room := INF
-	var box_sweep := d.in_conn or graph.e_s1[e] - d.s <= PATH_EXIT or d.s - graph.e_s0[e] <= PATH_EXIT
-	if box_sweep and crawl_room == INF \
-			and ladder and not releasing and d.recovery.short_waits:
+	if ladder and crawl_room == INF and not releasing and d.recovery.short_waits \
+			and (d.in_conn or graph.e_s1[e] - d.s <= PATH_EXIT or d.s - graph.e_s0[e] <= PATH_EXIT):
 		connector_room = Recovery.crawl_room(self, d, dt, false, true)
 	# A fresh or cached road-car look, squeezing through traffic, and giving up waiting
 	# can all change the road-car gap. Clearance for trams and walkers still applies.
@@ -6858,7 +7036,11 @@ func _write(dt := 0.0) -> void:
 				packed &= ~INDICATOR_MASK
 			d._indicator_age = fposmod(d._indicator_age + dt, INDICATOR_PERIOD)
 		buf[b + 15] = float(packed)
+		if d.kind == Kind.BIKE:
+			_lean(d, buf, b, dt)
 		_top[d.kind] = maxi(_top[d.kind], d.slot + 1)
+	if bikes != null:
+		bikes.cam = cam
 	var pitched := false
 	if not _brake_visuals.is_empty():
 		var now := graph.clock
@@ -6884,8 +7066,8 @@ func _write(dt := 0.0) -> void:
 			if k < TRAFFIC_KINDS:
 				_beam_mm[k].visible_instance_count = _top[k]
 		_top[k] = 0
-		if not pitched and (k != Kind.POLICE or _drawn[k] > 0):
-			InstanceBuffers.send(_mm[k].get_rid(), _buf[k])
+		if not pitched and ((k != Kind.POLICE and k != Kind.BIKE) or _drawn[k] > 0):
+			InstanceBuffers.send(_mm[k].get_rid(), _buf[k])  # loop 3g-1: no police car (or bike) out, nothing to send
 		if k < TRAFFIC_KINDS and _beam_mmi[k].visible:
 			# The pool material reads the flat transform and ignores custom alpha.
 			InstanceBuffers.send(_beam_mm[k].get_rid(), _buf[k])
@@ -6913,8 +7095,26 @@ func _write(dt := 0.0) -> void:
 		buf[b + 10] *= cosine
 		buf[b + 11] += right_x * (cosine - 1.0) * pivot
 	for k in POOL.size():
-		if k != Kind.POLICE or _drawn[k] > 0:
+		if (k != Kind.POLICE and k != Kind.BIKE) or _drawn[k] > 0:
 			InstanceBuffers.send(_mm[k].get_rid(), _buf[k])
+
+
+## A bike leans into its turn (its turn rate times its speed, LEAN_K of a real bike's lean), eased.
+func _lean(d: Driver, buf: PackedFloat32Array, b: int, dt: float) -> void:
+	if d.clip <= 0.0:
+		return
+	var rate := wrapf(d.yaw - d.lean_yaw, -PI, PI) / maxf(dt, 0.001)
+	d.lean_yaw = d.yaw
+	var want := clampf(atan(rate * d.v / 9.8) * LEAN_K, -LEAN_MOST, LEAN_MOST)
+	d.lean = lerpf(d.lean, want, minf(1.0, dt * 6.0))
+	if absf(d.lean) < 0.005:
+		return
+	var bas := Basis(Vector3.UP, d.yaw) * Basis(Vector3.BACK, d.lean)
+	bas.z *= d.clip  # the map edge's clip along its length, as `_write` gives every car
+	for r in 3:
+		buf[b + r * 4] = bas.x[r]
+		buf[b + r * 4 + 1] = bas.y[r]
+		buf[b + r * 4 + 2] = bas.z[r]
 
 
 # --- the night-buses loop: the N sign, stops, extra buses ------------------------------------
