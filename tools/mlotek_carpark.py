@@ -85,8 +85,11 @@ SETT_BEDS = [(-19.4, 7.4, -17.35, -13.0), (-19.4, 16.8, -12.3, -7.95),
              (-4.9, 31.3, 14.0, 18.6)]
 MOUTHS = [(-19.0, 7.5, -17.2), (-18.4, 14.5, -8.1), (-17.5, 20.5, -2.5), (-15.5, 16.0, 7.5), (-4.5, 31.0, 14.15)]
 DASH, GAP = 1.1, 1.3
-# The forecourt's far edges: along the station's front, then back west 0.4 m inside the Aleje's kerb.
-STATION_SIDE = [(146.2, 72.6), (152.2, 79.4), (156.6, 88.5), (157.0, 101.0), (159.4, 106.6)]
+# The forecourt's far edges: under the park walk to the retaining wall (line 7072), along it to the
+# stairs' foot, down the station's front, then back west 0.4 m inside the Aleje's kerb.
+STATION_SIDE = [(135.3, 67.7), (133.6, 64.4), (143.0, 68.1), (145.0, 67.4), (147.0, 69.6), (152.0, 76.3),
+                (154.2, 76.2), (157.4, 79.0), (159.8, 86.4), (157.0, 90.0), (160.8, 98.0), (163.0, 102.0),
+                (164.0, 105.0), (159.4, 106.6)]
 KERB_SIDE = [(155.5, 107.2), (152.7, 108.0), (132.4, 114.6), (109.8, 122.2), (101.3, 124.6),
              (96.3, 112.0)]
 # The park's walk along the north side (the map's footways 1414 and 2055), west to east, and Smolna's
