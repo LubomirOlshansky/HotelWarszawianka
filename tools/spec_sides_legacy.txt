@@ -204,7 +204,6 @@ kaplica_lucka.md
 kapucyni.md
 kapucyni_klasztor.md
 karol.md
-karowa18a.md
 kaskada.md
 katakumby.md
 katedra_polowa.md
