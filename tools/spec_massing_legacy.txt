@@ -44,7 +44,6 @@ dominikanie.md
 duch.md
 dworzec_wodny.md
 dzieciatka.md
-dzielnica19.md
 elektrownia.md
 elzbietanki.md
 eon41.md

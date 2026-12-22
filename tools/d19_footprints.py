@@ -3,15 +3,17 @@
 
 Usage:
   python3 -I tools/d19_footprints.py                  # markdown table of houses and their parts
-  python3 -I tools/d19_footprints.py --svg=FILE.svg   # also a plan: houses coloured, parts the
-                                                      # current D19_ESTATE polygon misses in red
+  python3 -I tools/d19_footprints.py --svg=FILE.svg   # also a plan: houses coloured, parts
+                                                      # outside the D19_ESTATE rings in red
   python3 -I tools/d19_footprints.py --json=FILE.json # house -> part indices (the explicit list)
+  python3 -I tools/d19_footprints.py --check          # wola.gd's D19_HOUSES against the map (exit 0/1)
 
-Why (F's wave 1, 2026-12-20): wola.gd's `_find_dzielnica19` takes every part of game/map/centrum.json
-whose *centre* lies inside the D19_ESTATE polygon. The polygon misses parts of the estate (indices
-11973-11977, 11992, 12015, 12034 and the Kolejowa 49A group) and takes one that is not (5619, a
-retail pavilion on the east green). This tool lists parts by index so a house can be named by its
-parts instead of by a polygon.
+Why (F's wave 1, 2026-12-20): wola.gd used to take every part of game/map/centrum.json whose *centre*
+lay inside the D19_ESTATE polygon, which missed parts of the estate and took a retail pavilion that is
+not (5619). This tool lists parts by index so a house is named by its parts; since 2026-12-22 wola.gd's
+D19_HOUSES holds that list and the polygon is only the ground the site clears. `--check` proves each
+listed part is still that building in the map, is found by one building only, lies in the site's rings
+and not in Asbud's or Kolejowa 43's, and that the rings clear nothing the list leaves out.
 
 A *house* here is a group of parts that touch (an outline vertex within 0.4 m of another part's
 edge): a podium and the blocks standing on it are one house. Standard library only; reads
@@ -70,7 +72,7 @@ def area(pts):
 
 def load():
 	data = json.loads((ROOT / "game" / "map" / "centrum.json").read_text())
-	est, asb = zone("D19_ESTATE"), zone("ASBUD_ZONE")
+	est, est_ne, asb = zone("D19_ESTATE"), zone("D19_ESTATE_NE"), zone("ASBUD_ZONE")
 	parts = []
 	for i, b in enumerate(data["buildings"]):
 		raw = b["p"]
@@ -81,8 +83,45 @@ def load():
 		if not (BOX[0] <= c[0] <= BOX[2] and BOX[1] <= c[1] <= BOX[3]):
 			continue
 		parts.append({"i": i, "pts": pts, "c": c, "h": b["h"], "kind": b["kind"], "name": b.get("name", ""),
-			"area": area(pts), "d19": inside(c, est), "asbud": inside(c, asb)})
+			"area": area(pts), "d19": inside(c, est) or inside(c, est_ne), "asbud": inside(c, asb)})
 	return parts
+
+
+def check():
+	"""Problems of wola.gd's D19_HOUSES against the map, as lines."""
+	src = (ROOT / "game" / "scripts" / "landmarks" / "wola.gd").read_text()
+	table = re.search(r"const D19_HOUSES := \{(.*?)\n\}\n", src, re.S).group(1)
+	listed = [(int(i), float(x), float(z), float(h)) for i, x, z, h in
+		re.findall(r"\[(\d+), Vector2\((-?[\d.]+), (-?[\d.]+)\), ([\d.]+)\]", table)]
+	data = json.loads((ROOT / "game" / "map" / "centrum.json").read_text())["buildings"]
+	at = {}
+	for i, b in enumerate(data):
+		if len(b["p"]) >= 6:
+			at.setdefault((round(b["p"][0] * 10), round(b["p"][1] * 10), round(b["h"] * 10)), []).append(i)
+	rings, others = [zone("D19_ESTATE"), zone("D19_ESTATE_NE")], [zone("ASBUD_ZONE"), zone("K43_ZONE")]
+	out = []
+	if len({e[0] for e in listed}) != len(listed):
+		out.append("a part is listed twice")
+	for i, x, z, h in listed:
+		found = at.get((round(x * 10), round(z * 10), round(h * 10)), [])
+		if found != [i]:
+			out.append("part %d: its first point and height find %s" % (i, found or "nothing"))
+	mine = {e[0] for e in listed}
+	for i, b in enumerate(data):
+		pts = list(zip(b["p"][0::2], b["p"][1::2]))
+		if len(pts) < 3:
+			continue
+		c = (sum(p[0] for p in pts) / len(pts), sum(p[1] for p in pts) / len(pts))
+		cleared = any(inside(c, r) for r in rings)
+		if i in mine and not cleared:
+			out.append("part %d lies outside the site's rings: it would be built twice" % i)
+		if i in mine and any(inside(c, r) for r in others):
+			out.append("part %d lies in Asbud's or Kolejowa 43's zone: it would be built twice" % i)
+		# under 4 m2 `_d19_blocks` draws nothing (12013 and 12014, two 2 m2 canopies)
+		if i not in mine and cleared and area(pts) >= 4.0:
+			out.append("part %d is cleared by the rings but not listed: it would vanish" % i)
+	print("d19_footprints: %d parts listed, %d problems" % (len(listed), len(out)))
+	return out
 
 
 TALL = 10.0   # parts from this height up are the houses; lower parts are podiums shared between them
@@ -123,13 +162,17 @@ def cluster(parts):
 
 def main():
 	args = sys.argv[1:]
+	if "--check" in args:
+		problems = check()
+		print("\n".join(problems) if problems else "d19_footprints: OK")
+		sys.exit(1 if problems else 0)
 	parts = load()
 	hs = houses(parts)
 	low = [q for q in parts if q["h"] < TALL]
 
 	def flag(q):
 		return "yes" if q["d19"] else ("ASBUD zone" if q["asbud"] else "NO")
-	rows = ["| house | tall parts (index: h m, area m2) | podiums it stands on (index) | centre | in D19_ESTATE | note |", "| --- | --- | --- | --- | --- | --- |"]
+	rows = ["| house | tall parts (index: h m, area m2) | podiums it stands on (index) | centre | in the site's rings | note |", "| --- | --- | --- | --- | --- | --- |"]
 	listing = {}
 	for n, g in enumerate(hs):
 		g.sort(key=lambda q: -q["h"])

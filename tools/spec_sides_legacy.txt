@@ -120,7 +120,6 @@ dworzec_gdanski.md
 dworzec_wodny.md
 dzieciatka.md
 dziekanka.md
-dzielnica19.md
 dziennikarstwa.md
 elektrownia.md
 elzbietanki.md

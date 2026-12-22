@@ -2015,10 +2015,91 @@ const NOHO_FLOOR := 3.2                  # storey height of the frames
 const NOHO_BAY := 8.0                    # column spacing round a frame's edge
 const NOHO_CAR_COLS := ["#e9ebed", "#2b2d31", "#8e9499", "#3b5f8f", "#a33a32", "#c9ccd0", "#4b4f55"]
 
-## The estate (spec dzielnica19.md): everything mapped inside D19_ESTATE is rebuilt here.
+## The estate's ground (spec dzielnica19.md): the zone in which the map's own buildings and LoD2 give
+## way to site `d19`. It chooses no parts: D19_HOUSES does. Every listed part's middle lies in one of
+## the two rings; the east edge stops short of 5619, the pavilion on the green, which stays the map's.
 const D19_ESTATE := [Vector2(-3082.0, 775.0), Vector2(-2995.0, 770.0), Vector2(-2870.0, 714.0), Vector2(-2805.0, 690.0),
-		Vector2(-2790.0, 705.0), Vector2(-2770.0, 760.0), Vector2(-2745.0, 800.0), Vector2(-2752.0, 840.0),
-		Vector2(-2880.0, 882.0), Vector2(-3000.0, 915.0), Vector2(-3045.0, 905.0), Vector2(-3045.0, 830.0), Vector2(-3085.0, 815.0)]
+		Vector2(-2790.0, 705.0), Vector2(-2770.0, 760.0), Vector2(-2768.5, 800.0), Vector2(-2768.5, 858.0),
+		Vector2(-2830.0, 876.0), Vector2(-2868.0, 890.0), Vector2(-2896.0, 896.0), Vector2(-2908.0, 891.0),
+		Vector2(-3000.0, 915.0), Vector2(-3045.0, 905.0), Vector2(-3045.0, 830.0), Vector2(-3085.0, 815.0)]
+## Its second ring, round house H03 (the podium's outline, 1 m out). It touches ASBUD_ZONE's south
+## edge, but no part's middle lies in both, so neither site builds the other's.
+const D19_ESTATE_NE := [Vector2(-2796.5, 669.5), Vector2(-2751.0, 652.6), Vector2(-2734.6, 647.0), Vector2(-2729.5, 660.5),
+		Vector2(-2722.0, 682.0), Vector2(-2740.0, 692.0), Vector2(-2782.0, 707.0), Vector2(-2795.0, 673.5)]
+## The estate as houses (docs/areas/d19-noho-survey.md section 3, tools/d19_footprints.py): the mapped
+## parts of each, podiums included, as [index in centrum.json's `buildings`, first point, height].
+## The index names the part for people and tools. The game finds it by first point and height: the
+## streamed city reads its sites from index.json's `site_parts`, a shorter list with other indices.
+## `python3 -I tools/d19_footprints.py --check` compares this table with the map.
+const D19_HOUSES := {
+	# Kolejowa 49A "B", the north-east corner
+	"H03": [
+		[11973, Vector2(-2728.0, 668.9), 20.8], [11974, Vector2(-2752.7, 695.2), 20.8], [11975, Vector2(-2729.4, 669.4), 24.1],
+		[11976, Vector2(-2722.4, 684.4), 34.0], [11977, Vector2(-2756.2, 694.8), 24.1], [11978, Vector2(-2734.0, 652.0), 4.3],
+	],
+	# 11981 and 11982 are its two 6 m2 door canopies (`roof`)
+	"H04": [
+		[11979, Vector2(-2835.9, 723.3), 24.1], [11980, Vector2(-2870.8, 728.6), 27.4], [11981, Vector2(-2811.6, 698.0), 4.3],
+		[11982, Vector2(-2876.4, 719.8), 4.3], [11983, Vector2(-2812.0, 696.9), 4.3], [12860, Vector2(-2842.3, 709.0), 27.4],
+	],
+	"H05": [
+		[11971, Vector2(-3051.1, 802.2), 4.3], [11972, Vector2(-3049.9, 803.9), 4.3], [11996, Vector2(-3021.8, 802.0), 20.8],
+		[11997, Vector2(-3019.5, 802.2), 27.4], [11998, Vector2(-3061.3, 788.7), 7.6], [11999, Vector2(-3057.2, 794.5), 14.2],
+		[12000, Vector2(-3050.2, 824.0), 34.0],
+	],
+	"H06": [
+		[11984, Vector2(-2960.9, 769.3), 27.4], [11985, Vector2(-2948.6, 749.5), 4.3],
+	],
+	"H07": [
+		[12021, Vector2(-2914.0, 780.5), 24.1], [12022, Vector2(-2925.9, 801.8), 20.8], [12023, Vector2(-2922.7, 810.7), 24.1],
+		[12024, Vector2(-2922.7, 810.7), 34.0], [12025, Vector2(-2937.5, 790.2), 4.3],
+	],
+	"H08": [
+		[12016, Vector2(-2854.1, 766.0), 27.4], [12017, Vector2(-2836.5, 752.8), 27.4], [12018, Vector2(-2842.2, 754.8), 27.4],
+		[12019, Vector2(-2853.1, 768.8), 27.4], [12020, Vector2(-2851.3, 773.9), 27.4], [12026, Vector2(-2833.6, 777.1), 24.1],
+		[12027, Vector2(-2836.4, 769.2), 17.5], [12028, Vector2(-2805.9, 758.4), 17.5], [12029, Vector2(-2785.3, 770.0), 24.1],
+		[12030, Vector2(-2782.8, 778.0), 14.2], [12031, Vector2(-2816.8, 790.1), 17.5], [12032, Vector2(-2841.6, 754.6), 4.3],
+	],
+	# without its south wing, 11992 and 12863: site `kolejowa43`
+	"H10": [
+		[8801, Vector2(-2962.3, 887.9), 4.3], [11986, Vector2(-2986.6, 909.6), 17.5], [11987, Vector2(-2981.4, 894.3), 24.1],
+		[11988, Vector2(-3019.6, 839.9), 17.5], [11989, Vector2(-2968.6, 821.8), 27.4], [11990, Vector2(-2972.6, 840.3), 27.4],
+		[11991, Vector2(-2965.8, 838.5), 17.5], [11993, Vector2(-2950.2, 872.7), 20.8], [11994, Vector2(-2962.3, 887.9), 24.1],
+		[11995, Vector2(-2938.2, 906.2), 4.3], [12004, Vector2(-2972.4, 840.9), 30.7], [12861, Vector2(-3018.4, 869.6), 27.4],
+		[12862, Vector2(-2952.1, 867.4), 27.4],
+	],
+	# Kolejowa 45
+	"H11": [
+		[12015, Vector2(-2869.8, 885.4), 20.8], [12040, Vector2(-2886.9, 891.5), 24.1], [12041, Vector2(-2884.2, 844.8), 24.1],
+		[12042, Vector2(-2878.4, 861.2), 27.4], [12043, Vector2(-2927.1, 845.3), 4.3],
+	],
+	# Kolejowa 49A "Miau Grau"
+	"H12": [
+		[12033, Vector2(-2783.4, 854.8), 34.0], [12034, Vector2(-2772.4, 841.4), 34.0], [12035, Vector2(-2808.9, 863.5), 17.5],
+		[12036, Vector2(-2795.5, 823.0), 24.1], [12037, Vector2(-2775.0, 835.4), 17.5], [12038, Vector2(-2823.5, 822.9), 24.1],
+		[12039, Vector2(-2781.9, 818.8), 4.3],
+	],
+}
+## Each house's look in `_d19_block`: 1 the dark grid over bronze glass with white ends, 0 cream with
+## rust frames. Street View and 3D Tiles files are in refs/d19_estate/ (not in the repo).
+const D19_LOOKS := {
+	"H03": 0,  # look unverified (F's photos): 3D Tiles h225 shows pale walls with punched windows
+	"H04": 0,  # look unverified (F's photos)
+	"H05": 0,  # look unverified (F's photos): Street View ViFpZ3fE (2026-06) shows pale brick and wide glazed bays, no rust
+	# Neither look: Street View ViFpZ3fE (2026-06) shows dark slate, white windows and stepped white
+	# balconies. Today's look stays until the house gets its own.
+	"H06": 0,
+	"H07": 0,  # look unverified (F's photos): 3D Tiles h000 shows pale walls with punched windows
+	# Street View AJnMKCfl (2026-06), across the green: dark floor bands and piers over glass (trees hide most of it).
+	"H08": 1,
+	# look unverified (F's photos) but for the west front: Street View p5BmMwKT (2026-06) shows pale stone with deep loggias, no rust
+	"H10": 0,
+	# Street View qeBoQ9rr (2026-06), the east front: beige walls, punched windows, rust-brown folding
+	# shutters. The old coordinate rule gave its two east blocks (12041, 12042) the dark grid.
+	"H11": 0,
+	# Street View AJnMKCfl (2026-06): dark floor bands and piers over glass, a blank pale end wall.
+	"H12": 1,
+}
 ## Kolejowa 43 (spec kolejowa43.md): southern wing of 19. Dzielnica (OSM parts 11992 and 12863).
 const K43_ZONE := [Vector2(-2980.4, 925.2), Vector2(-2936.3, 909.5), Vector2(-2942.2, 893.2), Vector2(-2990.5, 910.4)]
 const K43_ORIGIN := Vector2(-2980.0, 924.4)
@@ -2038,8 +2119,6 @@ const K43_LOGGIA_HW := 1.36
 const K43_LOGGIA_H := 2.55
 const K43_TERRACE := Color("#6b6258")
 const K43_GREEN_SIGN := Color("#3c6e54")
-## The dark grid look: blocks whose middle lies east of this x and south of this z (the east green).
-const D19_GRID_FROM := Vector2(-2880.0, 735.0)
 const D19_CREAM := Color("#dfcdb0")
 const D19_RUST := Color("#94573a")
 const D19_PANE := Color("#2c343b")
@@ -2092,26 +2171,54 @@ func _find_dzielnica19() -> void:
 	# The laser scan's self-sown trees on the cleared plot stay out of the yard and the frames.
 	for r: PackedVector2Array in [plot, strip]:
 		tree_free.append([r, 0.0, _box_of([r])])
-	var k43_zone := PackedVector2Array(K43_ZONE)
-	var k43_box := _box_of([k43_zone])
-	for spec: Array in [["d19", D19_ESTATE], ["asbud", ASBUD_ZONE]]:
-		var zone := PackedVector2Array(spec[1])
-		var parts: Array = []
-		for bld in data["buildings"]:
-			var q := _pts(bld["p"])
-			if q.size() < 3:
-				continue
-			var c := _centre(q)
-			if spec[0] == "d19" and k43_box.has_point(c) and Geometry2D.is_point_in_polygon(c, k43_zone):
-				continue
-			if not _box_of([zone]).has_point(c) or not Geometry2D.is_point_in_polygon(c, zone):
-				continue
-			parts.append([q, float(bld["h"]), float(bld["mh"]), str(bld["kind"])])
-		if parts.is_empty():
+	var estate := _d19_parts()
+	if not estate.is_empty():
+		_add_site("d19", [PackedVector2Array(D19_ESTATE), PackedVector2Array(D19_ESTATE_NE)])
+		if not sites.is_empty() and sites[-1]["key"] == "d19":
+			sites[-1]["parts"] = estate
+	var zone := PackedVector2Array(ASBUD_ZONE)
+	var parts: Array = []
+	for bld in data["buildings"]:
+		var q := _pts(bld["p"])
+		if q.size() < 3:
 			continue
-		_add_site(spec[0], [zone])
-		if not sites.is_empty() and sites[-1]["key"] == spec[0]:
-			sites[-1]["parts"] = parts
+		var c := _centre(q)
+		if not _box_of([zone]).has_point(c) or not Geometry2D.is_point_in_polygon(c, zone):
+			continue
+		parts.append([q, float(bld["h"]), float(bld["mh"]), str(bld["kind"])])
+	if parts.is_empty():
+		return
+	_add_site("asbud", [zone])
+	if not sites.is_empty() and sites[-1]["key"] == "asbud":
+		sites[-1]["parts"] = parts
+
+
+## A mapped part's key in D19_HOUSES: its first point and height in decimetres (the map's own step).
+func _d19_part_key(p: Vector2, h: float) -> Vector3i:
+	return Vector3i(roundi(p.x * 10.0), roundi(p.y * 10.0), roundi(h * 10.0))
+
+
+## The estate's mapped parts, in the map's order: [outline, height, bottom, kind, house].
+## Empty where the map has none of them (the prebuilt index drops `site_parts`).
+func _d19_parts() -> Array:
+	var house_of := {}
+	for house: String in D19_HOUSES:
+		for e: Array in D19_HOUSES[house]:
+			house_of[_d19_part_key(e[1], float(e[2]))] = house
+	var k43_zone := PackedVector2Array(K43_ZONE)
+	var parts: Array = []
+	for bld in data["buildings"]:
+		var q := _pts(bld["p"])
+		if q.size() < 3:
+			continue
+		var house: String = house_of.get(_d19_part_key(q[0], float(bld["h"])), "")
+		if house == "" or Geometry2D.is_point_in_polygon(_centre(q), k43_zone):
+			continue
+		parts.append([q, float(bld["h"]), float(bld["mh"]), str(bld["kind"]), house])
+	if not parts.is_empty() and parts.size() != house_of.size():
+		push_error("d19: %d of D19_HOUSES' %d parts are in the map (tools/d19_footprints.py --check; bake_sectors.py SITE_AREAS)"
+				% [parts.size(), house_of.size()])
+	return parts
 
 
 func _find_kolejowa43() -> void:
@@ -2699,8 +2806,7 @@ func _d19_blocks(site: Dictionary, asbud: bool) -> void:
 		if asbud and h > 60.0:
 			_asbud_tower(ring, g, y1)
 		else:
-			var c := _centre(ring)
-			var look := 2 if asbud else (1 if c.x > D19_GRID_FROM.x and c.y > D19_GRID_FROM.y else 0)
+			var look: int = 2 if asbud else int(D19_LOOKS[p[4]])
 			_d19_block(ring, g, y0, y1, look)
 		if mh <= 3.6:
 			_collide(raw)

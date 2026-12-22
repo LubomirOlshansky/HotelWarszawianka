@@ -41,7 +41,7 @@ On the Mac the render also needs `playwright` in `build/tiles3d_deps` (`npm inst
 
 A house is a group of touching tall parts (10 m and up); podiums are listed with the house they stand
 on (`*` shared). Everything is by index into `game/map/centrum.json` `buildings`. "In D19_ESTATE" is the
-current rule of `_find_dzielnica19`: the vertex-average centre of the part lies inside the polygon.
+rule `_find_dzielnica19` had until 2026-12-22: the vertex-average centre of the part lies inside the polygon.
 
 | house | address (Nominatim, to confirm) | tall parts (index) | podiums | today |
 | --- | --- | --- | --- | --- |
@@ -59,6 +59,9 @@ current rule of `_find_dzielnica19`: the vertex-average centre of the part lies 
 H01, H02 (10674, 10662) belong to the Asbud zone. H09, H13-H15 (8178, 8198, 8199, 8179) and the many
 low parts south and west (8168-8234, 12013, 12014) are the neighbouring old buildings and kiosks along
 Kolejowa, outside the estate. The full table with areas and heights is the tool's output.
+
+**Done 2026-12-22** (`D19_HOUSES`, `D19_LOOKS` in wola.gd; the "today" column above is the state before
+it). The tool's `--check` compares that list with the map.
 
 Proposal for the build wave: replace the polygon by this list (the JSON the tool writes), so a house
 is named by its parts; take H03 and the split houses whole; drop 5619 from `d19` (leave it as the
