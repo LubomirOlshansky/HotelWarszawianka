@@ -43,6 +43,10 @@ var parked_free: Array = []
 ## building-site dirt lies there (map_builder.gd `_build_surfaces`). Mirek's workshop stands on a plot
 ## OpenStreetMap maps as a fenced building site: its fence ran right across the forecourt (F, 2026-12-21).
 var site_free: Array = []
+## Plans ([ring, its box], world x, z) a landmark has paved over: map_builder.gd `_build_roads` draws no
+## service lane inside one. Asphalt is drawn nearer than it lies (its depth bias), so a lane under a
+## petrol station's forecourt crossed the paving as a dark strip (landmarks/fuel.gd).
+var lane_free: Array = []
 ## F's look check (2026-11-03): kept LoD2 parts a model replaces above a height, for map_builder
 ## `_top_lod2`: [ring (world x, z), metres over the ground at `at`, at]. Set while finding the
 ## sites, so the LoD2 pass (before `build`) sees them.

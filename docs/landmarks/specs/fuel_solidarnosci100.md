@@ -65,9 +65,9 @@ unit in the middle and three small vents, all placed from the top view.
 ## 6. Ground
 
 One grey paved forecourt over the map's service lanes (in the photos nothing separates them from
-the yard), to the footways and the grass of the south-east tongue. White bay lines north, east and
+the yard; `lane_free` keeps those lanes from being drawn under it), to the footways and the grass of the south-east tongue. White bay lines north, east and
 south of the shop, a blue bay for disabled drivers by the south-west corner, pink charging bays at
-the east end, four tank lids west of the canopy. The columns, pumps, island bars, pylons, shop,
+the east end, four tank lids west of the canopy, a lawn round the south pylon. The columns, pumps, island bars, pylons, shop,
 planters, tables, cash machine and cabinet are solid; the canopy is open. `check_fuel_stations.gd` drives a car along
 seven routes, both sides of every pump.
 
@@ -79,16 +79,16 @@ Profile: retail_podium
 
 | element | where | colour | hours | kit call |
 | --- | --- | --- | --- | --- |
-| flood | the ground under the canopy and before the shop's doors | warm white | dusk to dawn (open all night) | kit_paving_spill |
+| flood | the ground under the canopy and before the shop's doors | warm white | dusk to dawn (open all night) | M_PAVING_SPILL in three hard bands (`_fu_pool`) |
 | letters | canopy bands, pylon heads and prices | white and yellow on orange and navy | dusk to dawn | kit_letters |
-| lobby | the shop's glazed front and east windows | warm shop light | dusk to dawn | kit_paving_spill, _retail_glass |
+| lobby | the shop's glazed front and east windows | warm shop light | dusk to dawn | _fu_pool, _retail_glass |
 
 By day and in rain: the low sun catches the white canopy and its long shadow falls over the pumps; at night the wet street picks up the orange bands.
 
 ## 8. Detail level and budget
 
 L2, triangle budget 5000 (an exception to the L2 limit: four islands with eight pumps, two pylons
-with prices, and 2300 m² of forecourt draped on the terrain; 4691 measured, in the landmark mesh,
+with prices, and 2300 m² of forecourt draped on the terrain; about 4800 measured, in the landmark mesh,
 no new draw call or material).
 
 ## 9. Parts table

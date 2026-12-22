@@ -27,16 +27,21 @@ const FU_LEAF := Color("#4c7038")
 const FU_NAVY := Color("#24417e")
 const FU_CREAM := Color("#fff3d8")
 const FU_BEAK := Color("#ffc83a")
-const FU_DIGIT := Color("#ff5a3c")
 const FU_LINE := Color("#d9dad6")
-const FU_LAMP := Color("#fff6e4")
+const FU_LAMP := Color("#fff0d6")
+## The night pool's bands from its rim inwards, as shares of M_PAVING_SPILL's full light: hard steps
+## (art bible), the middle still dimmer than a lit window, and no dark rim.
+const FU_POOL: Array[float] = [0.28, 0.46, 0.66]
+const FU_POOL_STEP := 1.2
+const FU_LAWN := 0.05  # over the paving round it, under the slab
+const FU_GRASS := Color("#7fae4a")
 const FU_NOZZLES: Array[Color] = [Color("#3f9a4c"), Color("#2d6fc0"), Color("#1c1d20"), Color("#e8c33a")]
 
 ## Pump sizes the check shares: half length along its island, half width across it, height.
 const FU_PUMP := Vector3(0.62, 0.3, 1.95)
 const FU_KERB_H := 0.14
-## The forecourt's layers, metres over the terrain. The slab lies over the map's own service lanes
-## (map_builder.gd Y_ROAD 0.06), which would cross it as dark strips that stop at the pumps.
+## The forecourt's layers, metres over the terrain. The map's own service lanes are not drawn under it
+## (`lane_free`); the slab lies a little over them (map_builder.gd Y_ROAD 0.06) where one runs out.
 const FU_SLAB := 0.07
 const FU_TILE := 0.095
 const FU_GLOW := 0.12
@@ -133,6 +138,7 @@ func _find_fuel() -> void:
 		sites[-1]["fuel"] = row
 		tree_free.append([plot, 0.0, _box_of([plot])])
 		parked_free.append([plot, _box_of([plot])])
+		lane_free.append([plot, _box_of([plot])])
 		for p: Dictionary in row["pylons"]:
 			tree_free.append([fuel_world(row, _fu_v(p["at"])), 2.5])  # the scan took the pylon for a small tree
 
@@ -217,6 +223,8 @@ func _fu_level(r: Array) -> float:
 func _fu_ground() -> void:
 	_no_roof = true
 	_drape_cap(_fu_ring(_fu["forecourt"]), FU_SLAB, FU_PAVING)
+	for lawn: Array in _fu.get("lawns", []):
+		_drape_cap(_fu_ring(lawn), FU_LAWN, FU_GRASS)
 	for t: Dictionary in _fu.get("tiles", []):
 		var r: Array = t["rect"]
 		_drape_cap(_urect(r[0], r[1], r[2], r[3]), FU_TILE, Color(str(t["colour"])))
@@ -229,7 +237,33 @@ func _fu_ground() -> void:
 		_drape_cap(_rect(l[0], l[1], 0.55, 0.55), FU_PAINT, FU_FRAME)
 	_no_roof = false
 	for g: Array in _fu.get("glow", []):
-		kit_paving_spill(g[0], g[1], g[2], g[3], FU_LAMP, FU_GLOW)
+		_fu_pool(g)
+
+
+## The light on the ground at night, [u0, u1, v0, v1]: one frame per band, the last one filled.
+func _fu_pool(r: Array) -> void:
+	_no_roof = true
+	_mode = M_PAVING_SPILL
+	for k in FU_POOL.size():
+		var a := Rect2(r[0], r[2], r[1] - r[0], r[3] - r[2]).grow(-FU_POOL_STEP * k)
+		var b := a.grow(-FU_POOL_STEP)
+		var uv := Vector2.ONE * asin(sqrt(FU_POOL[k])) / PI  # the shader's soft pool, held at this share
+		var parts := [a]
+		if k < FU_POOL.size() - 1:
+			parts = [Rect2(a.position, Vector2(a.size.x, FU_POOL_STEP)), Rect2(a.position.x, b.end.y, a.size.x, FU_POOL_STEP),
+					Rect2(a.position.x, b.position.y, FU_POOL_STEP, b.size.y), Rect2(b.end.x, b.position.y, FU_POOL_STEP, b.size.y)]
+		for part: Rect2 in parts:
+			var n := Vector2i((part.size / 5.0).ceil())
+			var cell := part.size / Vector2(n)
+			for i in n.x * n.y:
+				var c := part.position + cell * Vector2(i % n.x, i / n.x)
+				var pts: Array[Vector3] = []
+				for q: Vector2 in [c, c + Vector2(cell.x, 0), c + cell, c + Vector2(0, cell.y)]:
+					var at := _wl(q)
+					pts.append(Vector3(at.x, _fu_y(q) + FU_GLOW, at.y))
+				_quad(pts[0], pts[1], pts[2], pts[3], Vector3.UP, FU_LAMP, uv, uv, uv, uv)
+	_mode = M_STONE
+	_no_roof = false
 
 
 ## A painted line from p to q ([u, v]), in 3 m pieces laid on the ground.
@@ -278,7 +312,7 @@ func _fu_canopy(c: Dictionary) -> void:
 		_fu_band(b[1], b[2], y0 + 0.12, y1 + 0.14)
 	for s: Array in c["signs"]:
 		_fu_side(r, s[0])
-		_fu_brand_line(s[1], y0 + 0.3, 0.62, 0.23)
+		_fu_brand_line(s[1], y0 + 0.29, 0.7, 0.23)
 
 
 ## The coloured band along a fascia: it stands proud, its ends cut on the slant, and it lights up.
@@ -424,7 +458,7 @@ func _fu_pylon(p: Dictionary) -> void:
 	var foot := h * 0.22
 	var board := h * 0.68
 	_prism(ring, g - 0.3, g + foot, FU_WHITE, Color(0, 0, 0, 0), M_STONE)
-	_prism(ring, g + foot, g + board, FU_DARK, Color(0, 0, 0, 0), M_STONE)
+	_prism(ring, g + foot, g + board, _fu_brand, Color(0, 0, 0, 0), M_STONE)
 	_prism(ring, g + board, g + h, _fu_brand, _fu_brand, M_LAMP, M_STONE)
 	var prices: Array = _fu["prices"]
 	var row_h := (board - foot) / (prices.size() + 1.0)
@@ -441,9 +475,11 @@ func _fu_pylon(p: Dictionary) -> void:
 		kit_letters("24H", w * 0.5, g + board - row_h * 0.72, row_h * 0.44, FU_WHITE, M_LAMP)
 		for k in prices.size():
 			var y := g + board - row_h * (k + 1.85)
+			_kquad(w * 0.42, w - 0.08, y, y + row_h * 0.74, 0.03, FU_DARK)
 			_kquad(0.08, w * 0.4, y, y + row_h * 0.74, 0.03, FU_WHITE)
 			kit_letters(prices[k][0], w * 0.24, y + row_h * 0.2, row_h * (0.36 if (prices[k][0] as String).length() < 3 else 0.24), FU_DARK)
-			kit_letters(prices[k][1], w * 0.7, y + row_h * 0.1, row_h * 0.52, FU_DIGIT, M_LAMP)
+			var size := minf(row_h * 0.5, w * 0.46 / PixelFont.width(prices[k][1]) * 7.0)
+			kit_letters(prices[k][1], w * 0.68, y + (row_h * 0.74 - size) * 0.5, size, FU_BEAK, M_LAMP)
 		_kquad(0.1, w - 0.1, g + 0.35, g + foot - 0.12, 0.03, _fu_brand)
 
 
@@ -522,7 +558,7 @@ func _fu_wall_part(part: Array, g: float, _w_side: float) -> void:
 			kit_face(0.1)
 			for l: Array in [[part[5], 0.5, 0.34, FU_CREAM], [part[6], 0.16, 0.2, FU_BEAK]]:
 				var size := minf(h * float(l[2]), room / PixelFont.width(l[0]) * 7.0)
-				kit_letters(l[0], m, g + float(part[3]) + h * float(l[1]), size, l[3])
+				kit_letters(l[0], m, g + float(part[3]) + h * float(l[1]), size, l[3], M_LAMP)
 			kit_face(0.0)
 		"awning":
 			_kbox(c0, c1, 0.0, part[5], g + part[3], g + part[4], _fu_brand)
