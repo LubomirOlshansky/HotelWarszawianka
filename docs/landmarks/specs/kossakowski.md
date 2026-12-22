@@ -25,7 +25,7 @@ in the ninth, and an iron balcony over the middle bay and over each end tower's 
 | volume | map | 3D view | verdict |
 | --- | --- | --- | --- |
 | Palace main range | `Pałac Kossakowskich`, 648 m², 21 corners, 22 × 42 m, 10.9 m OSM tag, LoD2 roof levels 15 m (51 m²), 17 m (354 m²), 19 m (212 m²) | One long range along the street, about 15 m deep from the street face to the court, three floors over the ground floor level, a low pitched and flat-topped roof behind the balustrade, ridge about 17 m | fixed: OSM tag 10.9 m is about 6 m too low; take eave 14.5 m and ridge 17 m from LoD2 |
-| North pavilion | part of the same ring, z 167 to 178 | One bay wide (4.7 m), one full storey over the main cornice with three round-headed windows, hipped roof, top about 19.6 m | fixed: one bay, not two; attic storey 14.5 to 17.2 m and hip |
+| North pavilion | part of the same ring, z 167 to 178 | One bay wide (4.7 m), one full storey over the main cornice with three square windows under blind round heads, hipped roof, top about 19.6 m | fixed: one bay, not two; attic storey 14.5 to 18.1 m and hip |
 | South pavilion | part of the same ring, z 194 to 205, balcony bay | Taller end block, hipped roof top about 19 m, abuts the NS 15/17 wing | fixed: same height as the north pavilion, hip |
 | Rear court and wings | the ring's west notches (x −290 to −302, z 170 to 200) | Low rear wings and a service court under trees | match: keep the map and LoD2 rear as is, model only the street wall and the two returns for 8 m |
 | Outbuilding | `part at -306, 177`, 100 m², 2.5 m | Low shed behind the north end under trees | not ours: a separate low outbuilding, stays the generic block |
@@ -70,7 +70,7 @@ read at the driving zoom.
 Top view `refs/ns19/3dtiles/ns19_top.png`, orbit `ns19_h090.png`: two end pavilions with wide hipped
 roofs (silver-grey zinc, a small ridge each, a skylight on the south one), between them a long flat
 low-pitch roof behind the balustrade with a few skylights and brick chimneys. Eaves 14.5 m, ridge of
-the range 17 m, pavilion ridges 19.6 m, pavilion eave 17.2 m.
+the range 17 m, pavilion ridges 19.6 m, pavilion eave 18.1 m.
 
 ## 5. Colour and material
 
@@ -105,7 +105,7 @@ balustrade carry it; in rain the pavement mirrors the blue tubes, the amber room
 
 ## 8. Detail level and budget
 
-L2, budget 3000 triangles (2754 used). Shared building surface and the facade kit's lean parts only; no new
+L2, budget 3000 triangles (2644 used). Shared building surface and the facade kit's lean parts only; no new
 material, light or MultiMesh.
 
 ## 9. Parts table
@@ -113,15 +113,15 @@ material, light or MultiMesh.
 | id | shape | size | position | material | feature |
 | --- | --- | --- | --- | --- | --- |
 | range | prism of the mapped street ring, extruded | 42 × 15 × 14.5 m | Nowy Świat west side | white plaster | main wall to the cornice |
-| pavilion_n | prism with hipped roof | 4.7 × 14.5 m, 17.2 m eave, 19.6 m ridge | north end | white plaster, zinc | end tower, three round-headed attic windows |
-| pavilion_s | prism with hipped roof | 4.7 × 14.5 m, 17.2 m eave, 19.6 m ridge | south end | white plaster, zinc | the same, with a skylight |
+| pavilion_n | prism with hipped roof | 4.7 × 14.5 m, 18.1 m eave, 19.6 m ridge | north end | white plaster, zinc | end tower, three attic windows under blind round heads |
+| pavilion_s | prism with hipped roof | 4.7 × 14.5 m, 18.1 m eave, 19.6 m ridge | south end | white plaster, zinc | the same, with a skylight |
 | roof | low pitch and flat behind balustrade | 31 × 15 m | over the range | silver zinc | skylights, two chimneys |
 | base | plinth and rustication bands | 42 × 4.6 m | ground floor | pale plaster | shop bays, two arches |
 | windows | kit_casement, kit_tenement_window | 11 + 11 | first and second floors | white frames, dark glass | tall first, short second |
 | heads | half-round fans, Head.HOOD | 5 + 6 | over first-floor windows | pale stone | blind round heads in the middle and on the towers |
 | cornice | kit_cornice, balustrade boxes, urns | 42 m | at 14 m | pale stone | modillions, eight urns |
 | statues | frustum figures | 4 × 1.7 m | on the frieze, middle three bays | grey stone | robe, shoulders, head |
-| balconies | kit_balcony_run IRON | 3 × 3 m | bays 1, 6, 11, first floor | iron | open rail |
+| balconies | kit_balcony_run SCREEN | 3 × 3 m | bays 1, 6, 11, first floor | iron | dense ironwork |
 | gateway | low round arch | 3.2 × 3.75 m, 12 m deep | bay 3 | pale plaster | open passage |
 | pijalnia | _kos_pijalnia | 10.4 m | bays 4 to 6 | glass, neon | tubes, light boxes, bulbs, guests, name over the door |
 | neighbours | _kos_shops | bays 2, 7 to 11 | ground floor | glass, neon | cocktail bar, shisha lounge, kebab house |

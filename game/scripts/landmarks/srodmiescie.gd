@@ -20629,9 +20629,10 @@ const KOS_PLINTH := Color("#b3aca0")
 const KOS_FRAME := Color("#f4f2ed")
 const KOS_GLASS := Color("#46535a")
 const KOS_STONE := Color("#e2ded5")
-const KOS_FIGURE := Color("#bdb6a8")
+const KOS_FIGURE := Color("#cfc9bc")
 const KOS_ZINC := Color("#9ea6a9")
-const KOS_IRON := Color("#2e2c2b")
+## The balconies' wrought iron as a panel: black scrolls with the white wall between them.
+const KOS_LACE := Color("#5f5d5b")
 const KOS_JOINERY := Color("#26282b")
 const KOS_COUNTER := Color("#0c0806")
 const KOS_GUEST := Color("#120c08")
@@ -20661,7 +20662,7 @@ const KOS_WASH_DROP := 5.5
 const KOS_BRICK := Color("#8c5d4c")
 const KOS_EAVE := 14.5
 const KOS_RIDGE := 17.0
-const KOS_PAV_EAVE := 17.2
+const KOS_PAV_EAVE := 18.1
 const KOS_PAV_RIDGE := 19.6
 const KOS_DEPTH := 14.5
 const KOS_PASSAGE := 12.0
@@ -20814,11 +20815,7 @@ func _kos_facade(g: float, axes: Array, piers: Array) -> void:
 		kit_night("palace_warm" if k == 8 else "public_dark")
 		if k in [0, 4, 5, 6, 10]:
 			kit_casement(axes[k], g + 5.75, 2.35, 0.62, KOS_FRAME, KOS_GLASS, Bars.CROSS, false, KOS_STONE)
-			for s in 4:
-				var a0 := PI * s / 4.0
-				var a1 := PI * (s + 1) / 4.0
-				_ktri(axes[k], g + 8.33, axes[k] + cos(a0) * 0.98, g + 8.33 + sin(a0) * 0.62,
-						axes[k] + cos(a1) * 0.98, g + 8.33 + sin(a1) * 0.62, 0.055, KOS_STONE.darkened(0.07))
+			_kos_blind_head(axes[k], g + 8.33, 0.98, 0.62)
 		else:
 			kit_tenement_window(axes[k], g + 5.75, 2.35, 0.62, KOS_FRAME, KOS_STONE, Head.HOOD, KOS_GLASS, Bars.CROSS)
 		kit_night("palace_warm" if k == 3 else "public_dark")
@@ -20838,7 +20835,7 @@ func _kos_facade(g: float, axes: Array, piers: Array) -> void:
 	for k in range(3, 7):
 		_kos_figure(piers[k], g + 9.58)
 	for k: int in [0, 5, 10]:
-		kit_balcony_run(axes[k] - 1.5, axes[k] + 1.5, g + 5.3, Rail.IRON, KOS_IRON, KOS_STONE, 0.85)
+		kit_balcony_run(axes[k] - 1.5, axes[k] + 1.5, g + 5.3, Rail.SCREEN, KOS_LACE, KOS_STONE, 0.85)
 	# The main cornice with its modillions, the balustrade and its urns between the towers.
 	kit_cornice(0.0, width, g + 14.0, KOS_STONE, 0.5, 0.9)
 	kit_face(0.14)
@@ -20853,21 +20850,31 @@ func _kos_facade(g: float, axes: Array, piers: Array) -> void:
 	for k in range(1, 9):
 		_kbox(piers[k] - 0.24, piers[k] + 0.24, 0.38, 0.82, top, top + 1.1, KOS_STONE)
 		_kos_urn(piers[k], 0.6, top + 1.1)
-	# The towers' attic storey: three round-headed windows each under their own eaves.
+	# The towers' attic storey: three windows each, square under a blind round head.
 	for pair: Array in [[0.0, b0], [b1, width]]:
 		var mid: float = (pair[0] + pair[1]) * 0.5
 		for s: float in [-1.35, 0.0, 1.35]:
-			kit_tenement_window(mid + s, g + 15.1, 1.2, 0.4, KOS_FRAME, KOS_STONE, Head.ARCH, KOS_GLASS, Bars.MULLION)
+			kit_casement(mid + s, g + 15.2, 1.5, 0.42, KOS_FRAME, KOS_GLASS, Bars.MULLION, false, KOS_STONE)
+			_kos_blind_head(mid + s, g + 16.88, 0.56, 0.4)
 		kit_ledge(pair[0] - 0.3, pair[1] + 0.3, g + KOS_PAV_EAVE - 0.25, 0.25, KOS_STONE, 0.4)
 	kit_face(0.0)
 
 
-## A standing stone figure on a low plinth: robe, shoulders, head. 32 triangles.
+## The blind round head over a square window, 2 * `hw` wide and `h` high.
+func _kos_blind_head(u: float, y: float, hw: float, h: float) -> void:
+	for s in 4:
+		var a0 := PI * s / 4.0
+		var a1 := PI * (s + 1) / 4.0
+		_ktri(u, y, u + cos(a0) * hw, y + sin(a0) * h, u + cos(a1) * hw, y + sin(a1) * h, 0.055, KOS_STONE.darkened(0.07))
+
+
+## A standing stone figure on a low plinth: robe, chest, shoulders, head.
 func _kos_figure(u: float, y: float) -> void:
 	_lbox(u, 0.14, 0.24, 0.14, y, y + 0.2, KOS_STONE)
-	_frustum(_kos_oval(u, 0.34, 0.16), y + 0.2, _kos_oval(u, 0.24, 0.14), y + 1.0, KOS_FIGURE)
-	_frustum(_kos_oval(u, 0.36, 0.17), y + 1.0, _kos_oval(u, 0.13, 0.1), y + 1.35, KOS_FIGURE, KOS_FIGURE)
-	_frustum(_kos_oval(u, 0.17, 0.14), y + 1.34, _kos_oval(u, 0.12, 0.11), y + 1.68, KOS_FIGURE, KOS_FIGURE)
+	_frustum(_kos_oval(u, 0.28, 0.16), y + 0.2, _kos_oval(u, 0.17, 0.12), y + 0.9, KOS_FIGURE)
+	_frustum(_kos_oval(u, 0.17, 0.12), y + 0.9, _kos_oval(u, 0.29, 0.14), y + 1.22, KOS_FIGURE)
+	_frustum(_kos_oval(u, 0.29, 0.14), y + 1.22, _kos_oval(u, 0.09, 0.08), y + 1.4, KOS_FIGURE)
+	_frustum(_kos_oval(u, 0.13, 0.12), y + 1.4, _kos_oval(u, 0.09, 0.08), y + 1.7, KOS_FIGURE, KOS_FIGURE)
 
 
 func _kos_oval(u: float, hu: float, hv: float) -> PackedVector2Array:
@@ -20897,7 +20904,7 @@ func _kos_shops(g: float, axes: Array, piers: Array) -> void:
 	_kos_pijalnia(g, axes[3], axes[4], axes[5])
 	# The shisha lounge: amber letters, violet glass with drinks drawn in neon tubes, a black door.
 	kit_face(0.05)
-	kit_letters("MEZALIANS", axes[6] + 0.15, g + 4.0, 0.34, KOS_NEON_AMBER, M_LAMP)
+	kit_letters("MEZALIANS", axes[6] + 0.25, g + 3.98, 0.3, KOS_NEON_AMBER, M_LAMP)
 	kit_face(0.0)
 	kit_shop_pane(axes[6], g + 0.75, g + 3.7, 0.95, KOS_JOINERY, KOS_GLASS, KOS_VIOLET_ROOM)
 	_kquad(axes[6] - 0.55, axes[6] + 0.1, g + 2.55, g + 2.66, 0.13, KOS_NEON_AMBER, M_NIGHT_LAMP)
@@ -20948,13 +20955,13 @@ func _kos_pijalnia(g: float, w0: float, w1: float, door: float) -> void:
 			var y: float = g + guest[1]
 			_kquad(x - 0.2, x + 0.2, g + 1.32, y, 0.155, KOS_GUEST, M_NIGHT_LAMP)
 			_kquad(x - 0.1, x + 0.1, y + 0.03, y + 0.28, 0.155, KOS_GUEST, M_NIGHT_LAMP)
-		_kos_bulbs(u - 1.45, u + 1.45, g + 4.05, 7, KOS_BULB_WARM)
+		_kos_bulbs(u - 1.2, u + 1.2, g + 4.05, 6, KOS_BULB_WARM)
 	kit_shop_pane(door, g + 0.02, g + 2.95, 0.72, KOS_JOINERY, KOS_GLASS, KOS_AMBER_ROOM)
 	_kquad(door - 0.62, door + 0.62, g + 0.1, g + 1.15, 0.13, KOS_COUNTER)
 	_kos_bulbs(door - 1.3, door + 1.3, g + 3.07, 6, KOS_BULB_WARM)
 	kit_face(0.05)
-	kit_letters("PIJALNIA", door, g + 3.62, 0.6, KOS_SIGN, M_LAMP)
-	kit_letters("WÓDKI I PIANY", door, g + 3.2, 0.28, KOS_SIGN, M_LAMP)
+	kit_letters("PIJALNIA", door, g + 3.68, 0.72, KOS_SIGN, M_LAMP)
+	kit_letters("WÓDKI I PIANY", door, g + 3.24, 0.34, KOS_SIGN, M_LAMP)
 	kit_face(0.0)
 
 
