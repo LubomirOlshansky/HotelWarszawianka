@@ -124,6 +124,22 @@ func _check_kit_font() -> void:
 ## Playtest 20 Dec point 5 ("unclear where the rival is"): a quest racer's minimap mark is at least
 ## QUEST_DOT pt, stays inside the rim with room for its arrow, and once out of reach it is pinned
 ## with the arrow pointing on towards the racer.
+## F 21 Dec: the full map shows a quest's racers too: on screen at their point, at least as big as the
+## minimap's mark; off screen pinned inside the view's edge, never lost.
+func _check_full_quest_mark() -> void:
+	var pt := 2.0
+	var inner := Rect2(Vector2(36, 36), Vector2(1200, 600))
+	if Hud.QUEST_DOT_FULL < Hud.QUEST_DOT:
+		problems.append("full-map racer mark %.1f pt is smaller than the minimap's %.1f" % [Hud.QUEST_DOT_FULL, Hud.QUEST_DOT])
+	var on: Dictionary = Hud.full_quest_mark(Vector2(400, 300), inner, pt)
+	if on["edge"] or (on["at"] as Vector2) != Vector2(400, 300):
+		problems.append("an on-screen racer moved on the full map")
+	for far: Vector2 in [Vector2(-500, 300), Vector2(4000, -900), Vector2(600, 5000)]:
+		var off: Dictionary = Hud.full_quest_mark(far, inner, pt)
+		if not off["edge"] or not inner.grow(0.01).has_point(off["at"]):
+			problems.append("an off-screen racer at %s is not pinned inside the full map's edge" % far)
+
+
 func _check_quest_mark() -> void:
 	var pt := 3.0
 	var radius := 60.0 * pt
@@ -1174,15 +1190,35 @@ func _check_call_origin() -> void:
 	hud.free()
 
 
+func _check_phone_resize() -> void:
+	var vp := SubViewport.new()
+	vp.size = Vector2i(1280, 720)
+	root.add_child(vp)
+	var hud := Hud.new()
+	vp.add_child(hud)
+	var rules := preload("res://scripts/phone_rules.gd")
+	hud.open_phone(rules.model({"can_ride": true}))
+	vp.size = Vector2i(760, 400)
+	await process_frame
+	await process_frame
+	var hub: Control = hud.phone_hub
+	var phone := hub.find_child("Handset", true, false) as Control
+	if hub.safe != hud.safe_rect() or not hud.safe_rect().encloses(phone.get_global_rect()):
+		problems.append("PH-06: the open phone kept the old HUD safe area after viewport resize")
+	vp.queue_free()
+
+
 func _run() -> void:
 	await process_frame  # the tree is ready for nodes only once the first frame runs
 	var states := 0
+	await _check_mac_map_zoom()
 	for screen in SCREENS:
 		states += await _check_screen(screen)
 	await _check_auto_tier()
 	_check_kit_font()
 	_check_android_points()
 	_check_quest_mark()
+	_check_full_quest_mark()
 	_check_quiet_driving()
 	await _check_stand_alone()
 	_check_offers_wait()
@@ -1193,6 +1229,7 @@ func _run() -> void:
 	_check_drive_lesson_input()
 	await _check_compact_drive_lesson()
 	_check_call_origin()
+	await _check_phone_resize()
 	_check_faces()
 	_check_people_have_faces()
 	_check_abort_asks_once()
@@ -2151,6 +2188,7 @@ func _check_full_map(hud: CanvasLayer, tag: String) -> int:
 	await _check_map_track(hud, fm, where, pt, safe)
 	await _check_quests_screen(fm, where, pt, safe)
 	await _check_map_coach(fm, where, pt, safe)
+	_check_map_zoom(fm, where, pt, safe)
 	# A one-finger pan of 100 px moves the map 100 px; a pinch to twice the span doubles the zoom.
 	var c0: Vector2 = fm.centre
 	var ppm0: float = fm.ppm
@@ -2205,6 +2243,77 @@ func _check_full_map(hud: CanvasLayer, tag: String) -> int:
 		print("  %s: ✕ %s, QUESTS %s, NEXT %s; pan %.0f px, pinch %.2f×" % [where, _pts(rs.get("close", Rect2()), pt),
 				_pts(rs.get("quests", Rect2()), pt), _pts(rs.get("next", Rect2()), pt), moved, fm.ppm / ppm0])
 	return 1
+
+
+func _check_mac_map_zoom() -> void:
+	var forced := Hud.MacMode.forced
+	Hud.MacMode.forced = 1
+	var vp := SubViewport.new()
+	vp.size = Vector2i(1512, 982)
+	vp.disable_3d = true
+	root.add_child(vp)
+	var hud := Hud.new()
+	vp.add_child(hud)
+	await hud.setup_minimap({"areas": [], "roads": [], "bounds": [-900.0, -600.0, 900.0, 600.0]})
+	hud.open_full_map(Vector2.ZERO, 0.0, PackedVector2Array())
+	await process_frame
+	_check_map_zoom(hud.full_map, "1512x982 Mac full map", hud.pt, hud.safe_rect())
+	vp.free()
+	Hud.MacMode.forced = forced
+
+
+func _check_map_zoom(fm: Control, where: String, pt: float, safe: Rect2) -> void:
+	var vp := fm.get_viewport()
+	var ppm0: float = fm.ppm
+	var c0: Vector2 = fm.centre
+	var lo: float = fm._ppm_min()
+	var hi: float = fm._ppm_max()
+	var mid_ppm := sqrt(lo * hi)
+	for key: Key in [KEY_EQUAL, KEY_PLUS, KEY_MINUS, KEY_KP_ADD, KEY_KP_SUBTRACT]:
+		fm.ppm = mid_ppm
+		var ev := InputEventKey.new()
+		ev.keycode = key
+		ev.pressed = true
+		vp.push_input(ev, true)
+		var ratio := 1.0 / 1.15 if key in [KEY_MINUS, KEY_KP_SUBTRACT] else 1.15
+		if not is_equal_approx(fm.ppm, mid_ppm * ratio) or not fm.centre.is_equal_approx(c0):
+			problems.append("%s: %s does not zoom by %.3fx about the centre" % [where, OS.get_keycode_string(key), ratio])
+	fm._say(["Za daleko. Przybliż mapę.", "Too far away. Zoom in on the map."])
+	var rs: Dictionary = fm.rects()
+	for k in ["zoom_in", "zoom_out"]:
+		if not rs.has(k):
+			problems.append("%s: no %s button" % [where, k])
+			continue
+		var r: Rect2 = rs[k]
+		_check_touch(where + " " + k, r, pt, safe)
+		if not fm._over_ui(r.get_center()):
+			problems.append("%s: %s does not reserve its touch from the map" % [where, k])
+		for other in rs:
+			if other != k and r.intersects(rs[other]):
+				problems.append("%s: %s overlaps %s" % [where, k, other])
+		var ratio := 1.15 if k == "zoom_in" else 1.0 / 1.15
+		fm.ppm = mid_ppm
+		_history_tap(vp, r)
+		if not is_equal_approx(fm.ppm, mid_ppm * ratio) or not fm.centre.is_equal_approx(c0):
+			problems.append("%s: clicking %s does not zoom about the centre" % [where, k])
+		var limit := hi if k == "zoom_in" else lo
+		fm.ppm = limit / sqrt(ratio)
+		_history_tap(vp, r)
+		if not is_equal_approx(fm.ppm, limit):
+			problems.append("%s: clicking %s bypassed the zoom limit" % [where, k])
+	fm.close_card()
+	fm.open_screen()
+	fm.ppm = mid_ppm
+	var ev := InputEventKey.new()
+	ev.keycode = KEY_EQUAL
+	ev.pressed = true
+	vp.push_input(ev, true)
+	if fm.rects().has("zoom_in") or fm.rects().has("zoom_out") or not is_equal_approx(fm.ppm, mid_ppm):
+		problems.append("%s: the QUESTS screen still exposes map zoom" % where)
+	fm.close_screen()
+	fm.ppm = ppm0
+	fm.centre = c0
+	fm._place()
 
 
 ## One questline's facts as main.gd `_fill_map_list` gives them (quest_book.gd `tabs`).
@@ -2667,7 +2776,8 @@ func _check_map_hold(hud: CanvasLayer, where: String) -> int:
 			fm._process(0.05)
 			t += 0.05
 	var cases := [["let go early", 0.3, "early"], ["dragged", 1.0, "drag"], ["two fingers", 1.0, "two"],
-			["refused", 1.0, "refused"], ["held", 1.0, "held"], ["C07 MY CAR held", 1.0, "car"]]
+			["refused", 1.0, "refused"], ["held", 1.0, "held"], ["C07 MY CAR held", 1.0, "car"],
+			["MAC-5 interrupted hold", 1.0, "focus"], ["MAC-5 interrupted pinch", 1.0, "pause"]]
 	for c: Array in cases:
 		hud.open_full_map(Vector2(10.0, 20.0), 0.5, PackedVector2Array())
 		await process_frame
@@ -2690,6 +2800,13 @@ func _check_map_hold(hud: CanvasLayer, where: String) -> int:
 			fm._input(d)
 		elif c[2] == "two":
 			touch.call(1, mid + Vector2(80.0 * pt, 0.0), true)
+		elif c[2] == "focus":
+			fm.notification(Node.NOTIFICATION_APPLICATION_FOCUS_OUT)
+		elif c[2] == "pause":
+			touch.call(1, mid + Vector2(80.0 * pt, 0.0), true)
+			fm.notification(Node.NOTIFICATION_APPLICATION_PAUSED)
+			if not fm._touches.is_empty() or fm._pinch != 0.0 or fm._tap_at != Vector2.INF:
+				problems.append("%s MAC-5: map pinch survived interruption" % where)
 		hold.call(float(c[1]))
 		if c[2] == "refused":
 			var rs: Dictionary = fm.rects()
@@ -2772,6 +2889,18 @@ func _check_fotka(vp: SubViewport, hud: CanvasLayer, tag: String) -> int:
 	f.close()
 	if f.layer.visible or not hud.visible:
 		problems.append("%s: closing left its layer up or the HUD hidden" % where)
+	var escape := InputEventKey.new()
+	escape.keycode = KEY_ESCAPE
+	escape.pressed = true
+	var back := InputEventJoypadButton.new()
+	back.button_index = JOY_BUTTON_BACK
+	back.pressed = true
+	for event: InputEvent in [escape, back]:
+		f.open(Vector3.ZERO, 45.0, 40.0, 110.0)
+		vp.push_input(event, true)
+		if f.is_open() or f.layer.visible or not hud.visible:
+			problems.append("%s MAC-2: %s failed to close PHOTO and restore the HUD" % [where, event.as_text()])
+			f.close()
 	f.queue_free()
 	return 1
 
@@ -4292,7 +4421,12 @@ func _check_map_coach(fm: Control, where: String, pt: float, safe: Rect2) -> voi
 		_history_tap(fm.get_viewport(), fm._looks[int(night)].get_global_rect())
 		if not fm.sheet_on() or fm.night_look != night or place != [fm._story_sel, fm.centre, fm.ppm, fm.filter, fm.quest_pick]:
 			problems.append("%s: changing look lost the selected place or moved the map" % where)
-	clear_of.call("hold", ["quests", "my_car", "clock", "next", "close", "note", "offer", "details"])
+	clear_of.call("hold", ["quests", "my_car", "clock", "next", "close", "note", "offer", "details", "zoom_in", "zoom_out"])
+	var sheet: Dictionary = fm.rects()
+	if sheet.has("note"):
+		for zoom in ["zoom_in", "zoom_out"]:
+			if sheet.has(zoom) and (sheet["note"] as Rect2).intersects(sheet[zoom]):
+				problems.append("%s: the place sheet covers %s" % [where, zoom])
 	fm.call("_start_hold", 7, fm.get_viewport().get_visible_rect().size * 0.5)
 	fm.call("_cancel_hold")
 	fm.call("_process", 0.016)

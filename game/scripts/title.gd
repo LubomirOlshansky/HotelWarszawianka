@@ -271,22 +271,6 @@ func _layout() -> void:
 	var pt := maxf(h / 390.0, 0.5)
 	_pt = pt
 	_kpt = pt
-	var outline := NIGHT
-
-	# The logo: 262 pt wide on the iPhone, never over a third of the height.
-	var lw := minf(262.0 * pt, minf(_safe.size.x * 0.5, h * 0.3 * 2.285))
-	_logo.size = Vector2(lw, lw / 2.285)
-	_logo.position = Vector2(size.x * 0.5 - lw * 0.5, _safe.position.y + 6.0 * pt)
-	var ts := UiKit.px(UiKit.T_META, pt)
-	_tag_pl.text = Lang.pick(TAGLINE_PL, TAGLINE_EN)
-	_tag_pl.add_theme_font_size_override("font_size", ts)
-	_tag_pl.add_theme_color_override("font_color", Color("#7ff6ff"))
-	_tag_pl.add_theme_color_override("font_outline_color", outline)
-	_tag_pl.add_theme_constant_override("outline_size", maxi(3, int(ts * 0.28)))
-	_tag_pl.position = Vector2(_safe.position.x, _logo.position.y + _logo.size.y + 2.0 * pt)
-	_tag_pl.size = Vector2(_safe.size.x, ts * 1.4)
-	_tag_en.text = ""  # one language (lang.gd)
-	_tag_en.size = Vector2.ZERO
 
 	# The bar and NOWA GRA beside it: the bar 470 pt, narrower when NOWA GRA would not fit at its side.
 	var bh := UiKit.PRIMARY_H * pt
@@ -339,14 +323,37 @@ func _layout() -> void:
 	_no_btn.position = Vector2(_go.position.x + bw + gap, _yes_btn.position.y)
 	# The question's words over TAK / NIE.
 	_line.set_meta("ask_y", _yes_btn.position.y - 8.0 * pt)
-	# The language buttons, top right, inside the safe area, 44 pt tall.
-	var lbw := 104.0 * pt
-	for k in _lang_btns.size():
+	_set_prompt()
+	# Use the fitted language widths, including any minimum from the font and style.
+	var header_gap := UiKit.GAP * pt
+	var lang_x := _safe.end.x
+	var lang_y := _safe.position.y + 10.0 * pt
+	var lang_bottom := lang_y
+	for k in range(_lang_btns.size() - 1, -1, -1):
 		var lb := _lang_btns[k]
 		lb.add_theme_font_size_override("font_size", UiKit.px(UiKit.T_META, pt))
-		lb.size = Vector2(lbw, UiKit.HIT_MIN * pt)
-		lb.position = Vector2(_safe.end.x - (lbw + UiKit.GAP * pt) * float(_lang_btns.size() - k) + UiKit.GAP * pt, _safe.position.y + 10.0 * pt)
-	_set_prompt()
+		lb.size = Vector2(104.0 * pt, UiKit.HIT_MIN * pt)
+		lang_x -= lb.size.x
+		lb.position = Vector2(lang_x, lang_y)
+		lang_bottom = maxf(lang_bottom, lb.position.y + lb.size.y)
+		if k > 0:
+			lang_x -= header_gap
+
+	# Keep the centred logo at its iPhone size and drop it below the header when space is tight.
+	var lw := minf(262.0 * pt, minf(_safe.size.x * 0.5, h * 0.3 * 2.285))
+	_logo.size = Vector2(lw, lw / 2.285)
+	_logo.position = Vector2(size.x * 0.5 - lw * 0.5, _safe.position.y + 6.0 * pt)
+	if _logo.position.x + lw + header_gap > lang_x:
+		_logo.position.y = lang_bottom + header_gap
+	var ts := UiKit.px(UiKit.T_META, pt)
+	_tag_pl.add_theme_font_size_override("font_size", ts)
+	_tag_pl.add_theme_color_override("font_color", Color("#7ff6ff"))
+	_tag_pl.add_theme_color_override("font_outline_color", NIGHT)
+	_tag_pl.add_theme_constant_override("outline_size", maxi(3, int(ts * 0.28)))
+	_tag_pl.position = Vector2(_safe.position.x, _logo.position.y + _logo.size.y + 2.0 * pt)
+	_tag_pl.size = Vector2(_safe.size.x, ts * 1.4)
+	_tag_en.text = ""  # one language (lang.gd)
+	_tag_en.size = Vector2.ZERO
 	_palm.queue_redraw()
 
 

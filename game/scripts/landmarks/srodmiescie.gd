@@ -5756,7 +5756,7 @@ const CD_PLATE := Color("#d9d4c8")
 const CD_UNDER := Color("#2f3033")   # the plate's and wings' undersides, in their own shadow
 const CD_SHADOW := Color("#3e4248")  # the deck under the wings
 const CD_PLANT := Color("#a9adb0")
-const CD_LOOP := Color("#7a7264")    # muted metallic grey-bronze by day (F, 2026-11-03); blue neon at night
+const CD_LOOP := Color("#8d9aa6")    # pale steel blue-grey by day (F's day photo, 2026-12-21); ultramarine neon at night
 
 
 func _find_cedet() -> void:
@@ -5918,27 +5918,47 @@ func _build_cedet(site: Dictionary) -> void:
 	for k in 6:
 		var fp := _w(-16.0 + 3.2 * (k % 3), -50.0 - 3.2 * (k / 3))
 		_prism(_circle(fp, 1.0, 8), roof, roof + 0.8, Color("#8e9298"), Color("#55595f"), M_STONE, M_STONE)
-	# The loop on the avenue front: three coils of steel tube and an arrowhead pointing west, 35 m
-	# across, over the second to fifth storeys: grey-bronze by day, blue neon at night (M_LAMP + 0.5).
-	var lc := Vector2(4.0, 2.3)
-	var yc := g + 15.8
-	var span := 26.0
-	var r := 4.5
+	# The loop on the avenue front (F's photos, 2026-12-21: day aerial, two night shots): one steel
+	# tube, deep blue neon at night (M_LAMP + 0.6). From the west: an arrowhead pointing west at
+	# the fourth storey's top, a near-straight run east, a loop, a bigger one lower down overlapping it, then a long
+	# tail sweeping east and down to the first floor at the Krucza end. The loops are a prolate
+	# trochoid (the tube runs back west along each loop's foot) with a growing radius.
+	var nv := 2.0                 # out of the glass (local v): even the loops' inner halves (-0.6) clear the slab noses
+	var loop_x0 := -5.0           # local u where the first loop starts (its top)
+	var tip_u := -21.0
+	var pts: Array[Vector3] = []  # (u, height over g, depth wobble)
+	for k in 7:                   # the run from the arrowhead to the first loop, sagging a little
+		var t := float(k) / 6.0
+		pts.append(Vector3(lerpf(tip_u, loop_x0, t), 21.0 - 0.5 * sin(PI * t), 0.0))
+	var turns := 2.0
+	var n_loop := 64
+	for k in range(1, n_loop + 1):
+		var th := TAU * turns * float(k) / float(n_loop)
+		var f := th / (TAU * turns)
+		var r := lerpf(3.0, 4.6, f)
+		var cy := 21.0 - r - lerpf(0.0, 1.5, f)     # the loops' centres step down
+		var cx := loop_x0 + 0.9 * th                # a slow advance: the two loops overlap, as in the photos
+		pts.append(Vector3(cx + r * sin(th), cy + r * cos(th), 0.6 * cos(th)))
+	# The tail: from the second loop's top, a quadratic sweep east and down to the Krucza end.
+	var p0: Vector3 = pts[pts.size() - 1]
+	var p1 := Vector3(27.0, p0.y + 0.6, 0.0)
+	var p2 := Vector3(33.6, 7.6, 0.0)
+	for k in range(1, 17):
+		var t := float(k) / 16.0
+		pts.append(p0.lerp(p1, t).lerp(p1.lerp(p2, t), t))
 	var prev := Vector3.ZERO
-	for k in 49:
-		var t := float(k) / 48.0
-		var th := TAU * 3.0 * t
-		# The coil leans in and out (0.6 m) so where it crosses itself the tubes pass, not merge.
-		var p := _w(lc.x - span * 0.5 + span * t - r * cos(th), lc.y + 0.6 * cos(th))
-		var cur := Vector3(p.x, yc + r * sin(th), p.y)
-		if k > 0:
-			_beam(prev, cur, 0.35, CD_LOOP, false, M_LAMP + 0.5)
+	for i in pts.size():
+		var q: Vector3 = pts[i]
+		var w := _w(q.x, nv + q.z)
+		var cur := Vector3(w.x, g + q.y, w.y)
+		if i > 0:
+			_beam(prev, cur, 0.35, CD_LOOP, false, M_LAMP + 0.6)
 		prev = cur
 	for s: float in [-1.0, 1.0]:
-		var dv := 1.2 + 0.2 * s   # the two barbs a little apart in depth: they meet at the tip
-		var tip := _w(lc.x - span * 0.5 - r - 0.6, lc.y + dv)
-		var back := _w(lc.x - span * 0.5 - r + 1.8, lc.y + dv)
-		_beam(Vector3(tip.x, yc, tip.y), Vector3(back.x, yc + 1.9 * s, back.y), 0.35, CD_LOOP, false, M_LAMP + 0.5)
+		var dv := nv + 0.2 * s    # the two barbs a little apart in depth: they meet at the tip
+		var tip := _w(tip_u - 0.4, dv)
+		var back := _w(tip_u + 2.0, dv)
+		_beam(Vector3(tip.x, g + 21.0, tip.y), Vector3(back.x, g + 21.0 + 1.6 * s, back.y), 0.35, CD_LOOP, false, M_LAMP + 0.6)
 	_mode = M_STONE
 	# Car collision on the mapped outline, but round the Krucza corner on the model's 11 m curve
 	# (OSM barely rounds it: the car would stop 3.7 m short of the glass).
@@ -17569,7 +17589,6 @@ func _build_cst(site: Dictionary) -> void:
 	var points: Array[Vector3] = []
 	for at: Vector2 in [_telekom_point(-46.0, 40.0), _telekom_point(-26.9, 64.8)]:
 		points.append(Vector3(at.x, _g + 78.27, at.y))
-	aviation.append_array(points)
 	kit_aviation(points, 0.56)
 	_cst_tower_fronts(tower)
 	_g = _ground_under(slab)

@@ -10,6 +10,8 @@ extends SceneTree
 ## With --shots=DIR (and a window) it saves a picture of every stage instead of hurrying.
 
 const Match := preload("res://scripts/padel3d/match3d.gd")
+const Stroke := preload("res://scripts/padel3d/stroke.gd")
+const Lang := preload("res://scripts/lang.gd")
 
 var _m: Match
 var _bad := 0
@@ -92,18 +94,22 @@ func _go() -> void:
 	await _wait(1.5)
 	await _tap(&"freeze")
 	var held := _m._take_t
+	_replay_walls(false, true)
 	await _shot("8-replay")
 	_want(held > 0.5 and _m._take_t == held, "the replay did not hold still")
 	await _tap(&"replay_cam")
 	await _wait(0.5)
+	_replay_walls(true, false)
 	await _shot("9-replay-2")
 	await _tap(&"replay_cam")
 	await _wait(0.5)
+	_replay_walls(false, false)
 	await _shot("10-replay-3")
 	await _tap(&"exit")
 	_is("after the replay", &"pause", &"pause")
 	_want(_m.sim.tick == tick and _m.sim.ball.position == ball, "the match moved while it was paused")
 	await _wait(0.3)
+	_replay_walls(false, false)
 	await _shot("11-back")
 	await _tap(&"resume")
 	_is("resumed", &"play", &"none")
@@ -137,6 +143,7 @@ func _go() -> void:
 	_want(_left == 1, "back to the city was sent %d times" % _left)
 	_m.queue_free()
 	await _wait(0.3)
+	await _score_feedback()
 	await _lesson()
 	_want(AudioServer.bus_count == buses, "audio buses were left behind")
 	print("padel3d flow: ", "OK" if _bad == 0 else "%d FAILED" % _bad)
@@ -147,14 +154,30 @@ func _go() -> void:
 	quit(0 if _bad == 0 else 1)
 
 
+func _replay_walls(hide_left: bool, hide_right: bool) -> void:
+	var frame := _m._court.get_node("SideFrame") as MeshInstance3D
+	var bounds := frame.mesh.get_aabb()
+	_want((bounds.position.x >= 0.0) == hide_left and (bounds.end.x <= 0.0) == hide_right,
+		"replay or pause has the wrong side-wall visibility")
+
+
 func _practice(kind: StringName, shot: String, balls: int) -> void:
 	await _tap(&"practice")
 	await _tap(kind)
 	await _tap(&"start")
 	_is("practice", &"play", &"none")
-	_want(not _m._athletes[1].visible and not _m._athletes[2].visible, "others stand on the practice court")
+	var parked: Array[PackedFloat32Array] = []
+	for i in range(1, 4):
+		_want(not _m._athletes[i].visible, "others stand on the practice court")
+		var pose := PackedFloat32Array()
+		_m._athletes[i].save_pose(pose)
+		parked.append(pose)
 	_want((_m._drill != null) == (kind == &"target") and _m._lesson == null, "%s runs the wrong drill" % kind)
 	await _until(func() -> bool: return _m.tally.fed >= 2, 30.0)
+	for i in range(1, 4):
+		var pose := PackedFloat32Array()
+		_m._athletes[i].save_pose(pose)
+		_want(pose == parked[i - 1], "practice moved an invisible athlete")
 	await _shot(shot)
 	await _until(func() -> bool: return _m.stage == &"result", 300.0)
 	_is("practice over", &"result", &"result")
@@ -274,6 +297,61 @@ func _shot(name: String) -> void:
 	await process_frame
 	RenderingServer.force_draw(false)
 	root.get_texture().get_image().save_png(_shots.path_join(name + ".png"))
+
+
+## Deliver simulator events to the match and check the live score and queued umpire audio.
+func _score_feedback() -> void:
+	var language: String = Lang.code
+	for row: Array in [["en", "Golden point"], ["pl", "Złoty punkt"]]:
+		Lang.code = row[0]
+		_m = Match.new()
+		root.add_child(_m)
+		_m.enter({"mode": &"story", "story": true, "stay_on": true,
+			"settings": {"lesson": true, "intro": false}})
+		_m.sim.score.points = Vector2i(3, 2)
+		_score_point(1)
+		_m.sound.step(2.0)
+		_want(_m._hud._card_title == row[1], "story at 40–40 did not show %s" % row[1])
+		_want(not _m.sound.heard.has("say_deuce"), "story at 40–40 announced deuce in %s" % row[0])
+		_score_point(0)
+		_want(_m.sim.score.games == Vector2i(1, 0), "the golden point did not decide the game")
+		_m.queue_free()
+		await _wait(0.2)
+	Lang.code = language
+
+	_m = Match.new()
+	root.add_child(_m)
+	_m.enter({"mode": &"full", "stay_on": true, "settings": {"intro": false}})
+	for sample: Array in [[-7, "late"], [-6, "perfect"], [8, "perfect"], [9, "perfect"], [10, "early"]]:
+		var timing := Stroke.timing_for(17 + sample[0], 1.0, true)
+		_m._show_shot({"velocity": Vector3.ONE, "stroke": &"drive", "timing": timing})
+		var caption := _m._menus.words("w_" + sample[1])
+		_want(_m._hud._shot.begins_with(caption + " · "), "wrong HUD timing feedback at offset %d" % sample[0])
+	_m.sim.resume(Vector2i(5, 0), Vector2i.ZERO, 5, -1)
+	_m.sim.score.points = Vector2i(3, 0)
+	_score_point(0)
+	_want(_m._hud.get("_sets") == Vector2i(1, 0) and _m._hud._games_us == 0,
+		"full scoreboard did not show the set won as games returned to 0–0")
+	_m.queue_free()
+	await _wait(0.2)
+
+	_m = Match.new()
+	root.add_child(_m)
+	_m.enter({"settings": {"intro": false}, "stay_on": true,
+		"resume": {"mode": &"full", "games": [2, 2], "sets": [1, 0]}})
+	_m.toggle_pause()
+	_m.toggle_pause()
+	_want(_m._hud.get("_sets") == Vector2i(1, 0) and _m._hud._games_us == 2 and _m._hud._games_them == 2,
+		"resumed full scoreboard did not show sets 1–0 and games 2–2")
+	_m.queue_free()
+	await _wait(0.2)
+
+
+func _score_point(team: int) -> void:
+	_m.sim._events.clear()
+	_m.sim._point(team, &"Double bounce", Vector3.ZERO)
+	for event: Dictionary in _m.sim._events:
+		_m._on_event(event)
 
 
 func _lesson() -> void:

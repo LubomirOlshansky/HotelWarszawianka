@@ -400,6 +400,9 @@ var local_clock: Callable:
 var _call_w := CALL_W
 ## Its words in full (a phone with no room leaves the caller's own line out, `_fit_call`).
 var _call_about_full := ""
+var _call_who := ""
+var _call_words := PackedStringArray()
+var _call_face_id := ""
 ## The ringtone is sounding (sfx.gd UI "ring"), so it is stopped once when the call view goes.
 var _ringing := false
 var _call_origin := Messages.CallOrigin.AUTO
@@ -437,6 +440,8 @@ const ABORT_ARMED_TINT := UiKit.ALERT
 ## Street races: the challenge button and a big banner (countdown, GO!).
 var _challenge: Button
 var _banner: Label
+## Every show gets a serial, including repeated text. A delayed hide can check its ownership.
+var banner_serial := 0
 var _overlay: Control
 ## The speech bubbles, once `add_speech` has them (the edge arrow keeps off their rects).
 var speech: Control
@@ -965,6 +970,7 @@ func _ready() -> void:
 	settings_panel = SettingsPanel.new()
 	settings_panel.pt = pt
 	settings_panel.safe = _safe
+	settings_panel.keys_in_use = func() -> bool: return keys_mode
 	add_child(settings_panel)
 	get_viewport().size_changed.connect(_on_resize)
 	set_speed(0)
@@ -984,6 +990,7 @@ func _on_resize() -> void:
 	_safe = ScreenPoints.measure(_screen)["safe"]
 	settings_panel.safe = _safe
 	pause_menu.safe = _safe  # an open Pause rebuilds from this, not from the size it was opened at
+	phone_hub.resize_safe(_safe)
 	if _history_panel != null:
 		_size_history()
 	if full_map != null:
@@ -1860,13 +1867,16 @@ var _can_skip := false
 ## map when it next opens.
 func language_changed(state: Dictionary) -> void:
 	set_radio_name(_radio_name)
-	if card_showing() and not _call_mode:
-		_label_card()
-		if _welcome != null:
-			compact_welcome()
-		for b: Button in _card_buttons.get_children():
-			var words: PackedStringArray = b.get_meta("card_words")
-			_set_chip(b, words[0], words[1])
+	if card_showing():
+		if _call_mode:
+			_label_call()
+		else:
+			_label_card()
+			if _welcome != null:
+				compact_welcome()
+			for b: Button in _card_buttons.get_children():
+				var words: PackedStringArray = b.get_meta("card_words")
+				_set_chip(b, words[0], words[1])
 		_card.reset_size()
 		_mark()
 	if settings_panel != null:
@@ -3416,10 +3426,10 @@ func show_call(who: String, about: String, accent: Color, about_en := "", face :
 	_set_card_x(-1)
 	_call_origin = origin
 	messages.call_rang(true, origin)
-	about = Lang.pick(about, about_en)
-	if "|" in who:
-		who = Lang.pick(who.get_slice("|", 0), who.get_slice("|", 1))
-	_set_face(face if face != "" else who, accent)
+	_call_who = who
+	_call_words = PackedStringArray([about, about_en])
+	_call_face_id = face
+	_card_face_accent = accent
 	_set_call_mode(true)
 	_card_side = true
 	_card_bottom = false
@@ -3427,12 +3437,33 @@ func show_call(who: String, about: String, accent: Color, about_en := "", face :
 	_call_t = 0.0
 	_ring_wait = 0.0
 	_call_clock.text = _clock_text()
+	for b in _call_buttons.get_children():
+		_call_buttons.remove_child(b)
+		b.queue_free()
+	# Decline on the left, answer on the right; the node names keep the card's indices.
+	for i: int in [1, 0]:
+		if i < buttons.size():
+			_call_button(i, buttons[i].split("|"))
+	_label_call()
+	_card.reset_size()
+	_show(_card, true)
+	hide_pill()
+	_mark()
+
+
+func _label_call() -> void:
+	var who := _call_who
+	if "|" in who:
+		who = Lang.pick(who.get_slice("|", 0), who.get_slice("|", 1))
+	_set_face(_call_face_id if _call_face_id != "" else who, _card_face_accent)
 	_call_status.text = Lang.pick("dzwoni…", "calling…")
 	_call_name.text = who
+	var about := Lang.pick(_call_words[0], _call_words[1])
 	# The questline it invites to (activity.gd's last line, QuestBook "invite") goes on the chip.
 	var place := ""
 	var lines := about.split("\n")
-	var invite := str(Lang.pick(str(QuestBook.fmt("invite", ["\u0001"])[0]), str(QuestBook.fmt("invite", ["\u0001"])[1]))).get_slice("\u0001", 0)
+	var pattern: Array = QuestBook.fmt("invite", ["\u0001"])
+	var invite := Lang.pick(str(pattern[0]), str(pattern[1])).get_slice("\u0001", 0)
 	if lines.size() > 0 and invite != "" and lines[-1].begins_with(invite):
 		place = lines[-1].substr(invite.length()).strip_edges()
 		lines.remove_at(lines.size() - 1)
@@ -3442,20 +3473,12 @@ func show_call(who: String, about: String, accent: Color, about_en := "", face :
 	_call_about.text = about
 	_call_about_full = about
 	_call_about.visible = about != ""
-	for b in _call_buttons.get_children():
-		_call_buttons.remove_child(b)
-		b.queue_free()
-	# Decline on the left, answer on the right; the node names keep the card's indices.
-	for i: int in [1, 0]:
-		if i >= buttons.size():
-			continue
-		var words := buttons[i].split("|")
-		_call_button(i, Lang.pick(words[0], words[1] if words.size() > 1 else ""),
-				Access.tint(Access.GREEN) if i == 0 else Access.tint(Access.RED), i == 0)
-	_card.reset_size()
-	_show(_card, true)
-	hide_pill()
-	_mark()
+	for b: Button in _call_buttons.get_children():
+		var words: PackedStringArray = b.get_meta("call_words")
+		var word := Lang.pick(words[0], words[1] if words.size() > 1 else "")
+		b.text = word
+		b.tooltip_text = word
+		b.accessibility_name = word
 
 
 ## The phone's clock: the game's time, as the map's (the device's without a game, a check's HUD).
@@ -3477,19 +3500,18 @@ func call_visible() -> bool:
 
 
 ## Screens v3: one kit button on the call ticket, 48 pt tall: the answer gold and wider (1.4:1).
-func _call_button(index: int, word: String, _colour: Color, answer: bool) -> void:
+func _call_button(index: int, words: PackedStringArray) -> void:
+	var answer := index == 0
 	var b := Button.new()
 	b.name = "button%d" % index
 	b.focus_mode = Control.FOCUS_NONE
-	b.text = word
+	b.set_meta("call_words", words)
 	b.custom_minimum_size.y = UiKit.BUTTON_H * pt
 	b.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	b.size_flags_stretch_ratio = 1.4 if answer else 1.0
 	UiKit.style_button(b, UiKit.Kind.PRIMARY if answer else UiKit.Kind.SECONDARY, pt, UiKit.T_META)
 	b.add_theme_font_override("font", UiKit.font_for(600))
 	b.pressed.connect(func(): _press_card(index))
-	b.tooltip_text = word
-	b.accessibility_name = word
 	_call_buttons.add_child(b)
 
 
@@ -3720,6 +3742,7 @@ func tick_clock(left: float) -> void:
 
 ## A big line across the middle of the screen: the race countdown.
 func show_banner(text: String, colour: Color) -> void:
+	banner_serial += 1
 	coach_off(DRIVE_LESSON)
 	colour = Access.tint(colour)  # colour-safe (access.gd)
 	if _banner.text != text:
@@ -3759,6 +3782,24 @@ static func quest_mark(r: Vector2, radius: float, pt: float) -> Dictionary:
 	var pinned := r.length() > reach
 	var dir := r.normalized() if r.length() > 0.001 else Vector2.UP
 	return {"at": r.limit_length(reach), "pinned": pinned, "dir": dir, "radius": QUEST_DOT * pt}
+
+
+## A quest's racers on the full map too (F 21 Dec, Nocny spot: "the rivals don't show on the map"):
+## a racer at screen point `p` inside `inner` is drawn there at QUEST_DOT_FULL pt; off the screen it
+## waits on the edge of `inner`, smaller, on the way to it (like the main line's star).
+static func full_quest_mark(p: Vector2, inner: Rect2, pt: float) -> Dictionary:
+	var on := inner.has_point(p)
+	return {"at": p if on else p.clamp(inner.position, inner.end), "edge": not on,
+			"radius": (QUEST_DOT_FULL if on else QUEST_DOT) * pt}
+
+
+## Radius of a quest racer on the full map, in points (bigger than the minimap's QUEST_DOT).
+const QUEST_DOT_FULL := 7.0
+
+
+## The quest racers last given to set_quest_dots, for the full map (map coordinates).
+func quest_dots() -> Dictionary:
+	return {"at": _quest_dots, "colour": _quest_dot_colours}
 
 
 # --- every frame -----------------------------------------------------------------------------
@@ -4104,6 +4145,47 @@ func _aim(centre: Vector2) -> Vector2:
 func _over_panel(p: Vector2) -> bool:
 	for c: Control in [_gear, _pill, _radio_button, _missed_button, _skip_button, _vehicle_button, _phone_button, _zoom_out_button, _zoom_in_button, _card, _status, _challenge, _bench_card]:
 		if c != null and c.visible and c.get_global_rect().has_point(p):
+			return true
+	return false
+
+
+## Pointer presses reach _input before Godot routes them to GUI controls.
+func _driving_press(at: Vector2) -> bool:
+	return at.y >= _row_bottom() and not _over_touch_ui(at)
+
+
+func _over_touch_ui(at: Vector2) -> bool:
+	if _over_panel(at):
+		return true
+	if _minimap != null and _minimap.is_visible_in_tree() and _minimap.get_global_rect().has_point(at):
+		return true
+	return _gui_at(self, at)
+
+
+## Drag shifts can use free screen space. Pedal plates and their touch reach keep their own input.
+func allows_drag_shift_touch(at: Vector2) -> bool:
+	if not visible or away or touch_off or _pedals_hidden or modal_open() or phone_open() or full_map_open():
+		return false
+	if _over_touch_ui(at) or skip_tips_rect().has_point(at) or _on_nitro(at) or _on_arrow(at) != 0:
+		return false
+	if at.distance_to(_brake_centre()) < _brake_reach():
+		return false
+	if _pedals_look():
+		return not _brake_plate_rect().has_point(at) and not _gas_plate_rect().has_point(at) \
+				and at.distance_to(_gas_centre()) >= GAS_REACH * pt
+	return true
+
+
+func _gui_at(parent: Node, at: Vector2) -> bool:
+	for child: Node in parent.get_children():
+		var control := child as Control
+		if control == null or not control.is_visible_in_tree():
+			continue
+		var local := control.get_global_transform_with_canvas().affine_inverse() * at
+		var inside := Rect2(Vector2.ZERO, control.size).has_point(local)
+		if inside and control.mouse_filter != Control.MOUSE_FILTER_IGNORE:
+			return true
+		if (inside or not control.clip_contents) and _gui_at(control, at):
 			return true
 	return false
 
@@ -4484,7 +4566,7 @@ func _paint_minimap_overlay() -> void:
 		var r := ((story_at[i] - _mini_car) * s).rotated(_mini_yaw)
 		if r.length() <= _mini_radius - 7.0 * pt:
 			var small := bool((stories["extra"][i] as Dictionary).get("small", false))
-			story_badge(centre + r, 0.6 if small else 0.85, (stories["colour"] as PackedColorArray)[i])
+			story_badge(centre + r, STORY_BADGE_SMALL if small else STORY_BADGE_K, (stories["colour"] as PackedColorArray)[i])
 		elif drawn_route.size() < 2 and story_at[i].distance_to(_mini_car) <= STORY_REACH:
 			outside.append([story_at[i].distance_squared_to(_mini_car), r, i])
 	outside.sort_custom(func(a: Array, b: Array) -> bool: return float(a[0]) < float(b[0]))
@@ -4517,7 +4599,10 @@ func _paint_minimap_overlay() -> void:
 	if drawn_route.size() >= 2:
 		_paint_minimap_route(centre, s)
 	var targets := markers.shown(MapMarkers.Layer.TARGET, MapMarkers.View.MINIMAP, ctx)
+	var spot_at := markers.where(MapMarkers.MAIN_STAR)
 	for i in (targets["at"] as PackedVector2Array).size():
+		if MapMarkers.under_main((targets["at"] as PackedVector2Array)[i], spot_at):
+			continue  # the main chapter's own target: the gold spot below stands for it
 		# A side quest's target, pinned to the rim when it's beyond the map's reach: a dot in the
 		# job's colour inside a white ring (the main line's is the star below).
 		var t := (((targets["at"] as PackedVector2Array)[i] - _mini_car) * s).rotated(_mini_yaw)
@@ -4531,7 +4616,7 @@ func _paint_minimap_overlay() -> void:
 		var mr := ((main_at - _mini_car) * s).rotated(_mini_yaw)
 		var leads := drawn_route.size() < 2 or drawn_route[-1].distance_to(main_at) <= MINI_ROUTE_JOIN_M
 		if leads or mr.length() <= _mini_radius - 8.0 * pt:
-			main_star(centre + mr.limit_length(_mini_radius - 8.0 * pt), 1.3, quest_focus)
+			main_star(centre + mr.limit_length(_mini_radius - 10.0 * pt), 1.0, quest_focus)
 	mini_player_mark(centre, _car_dir)
 	# Screens v3 (mock 1-hud): a bright 2 pt rim and a dark 3 pt ring outside it, day and night.
 	_tri_rim(centre, _mini_radius - 2.0 * pt, _mini_radius, Color(1, 1, 1, 0.85), _mini_radius + 3.0 * pt, UiKit.CARD_SOLID)
@@ -4579,22 +4664,34 @@ func mini_player_mark(at: Vector2, dir: Vector2) -> void:
 	_tri(tip, notch, back - side * 4.0 * pt, arrow, arrow, arrow)
 
 
-## The main line's marker at `at` (k: its size, 1 on the minimap): a gold five-point star with a
-## dark rim in a ring that pulses (into the overlay's one triangle batch).
-## F (2026-11-07): "like in the Witcher, a big glowing blob" for the main quest: a soft gold glow
-## (three fans fading out) breathes under the star, so it is the one mark that shines. `dim` (quest
-## focus: a side quest is on) drops the glow and pulse, the star stays as a quiet reminder.
+## The main line's marker at `at` (k: its size, 1 on the minimap): the main mission's bold gold
+## spot (F 2026-12-21: "the main mission on the map always bold, a gold spot; the others different,
+## smaller"): a solid gold disc MAIN_SPOT_R pt across the radius with a dark rim and a dark star in
+## it, about twice a questline badge (STORY_BADGE_K), in a soft gold glow and a ring that breathe.
+## F (2026-11-07): "like in the Witcher, a big glowing blob" for the main quest. `dim` (quest focus:
+## a side job is on) drops the glow and pulse and fades the disc a little: still there, quieter.
+## Into the overlay's one triangle batch (+0 draw calls).
 func main_star(at: Vector2, k: float, dim := false) -> void:
 	var pulse := 0.5 + 0.5 * sin(Time.get_ticks_msec() * 0.005)
+	var r := MAIN_SPOT_R * pt * k
 	if not dim:
-		for g: Array in [[13.0, 0.10], [10.0, 0.16], [7.6, 0.24]]:
-			_tri_fan(at, (float(g[0]) + 2.0 * pulse) * pt * k, 0.0, TAU, Color(MainLine.COLOUR, float(g[1]) * (0.7 + 0.3 * pulse)))
-		var ring := Color(MainLine.COLOUR, 0.25 + 0.45 * pulse)
-		var r0 := (5.6 + 1.2 * pulse) * pt * k
-		_tri_ring(at, r0, r0 + 1.4 * pt * k, 0.0, TAU, ring)
-	var a := 0.75 if dim else 1.0
-	_tri_star(at, 5.2 * pt * k, Color(MainLine.RIM, a))
-	_tri_star(at, 4.0 * pt * k, Color(MainLine.COLOUR, a))
+		for g: Array in [[2.1, 0.10], [1.7, 0.16], [1.35, 0.24]]:
+			_tri_fan(at, (float(g[0]) * MAIN_SPOT_R + 2.5 * pulse) * pt * k, 0.0, TAU, Color(MainLine.COLOUR, float(g[1]) * (0.7 + 0.3 * pulse)))
+		var r0 := r + (1.5 + 1.5 * pulse) * pt * k
+		_tri_ring(at, r0, r0 + 1.6 * pt * k, 0.0, TAU, Color(MainLine.COLOUR, 0.30 + 0.45 * pulse))
+	var a := 0.8 if dim else 1.0
+	_tri_fan(at, r + 1.6 * pt * k, 0.0, TAU, Color(MainLine.RIM, a))
+	_tri_fan(at, r, 0.0, TAU, Color(MainLine.COLOUR, a))
+	_tri_star(at, r * 0.68, Color(MainLine.RIM, a))
+
+
+## The main mission's gold spot's radius on the minimap (pt, k 1): with its rim about 20 pt across,
+## twice a questline badge (STORY_BADGE_K), so the main line reads first at a glance (F 2026-12-21).
+const MAIN_SPOT_R := 8.4
+## The questlines' badges on the minimap (k of `story_badge`): smaller than the main spot (F
+## 2026-12-21: "the others different, smaller"; was 0.85, and 0.6 for a small one).
+const STORY_BADGE_K := 0.72
+const STORY_BADGE_SMALL := 0.5
 
 
 ## A questline's start (story_quests.gd) at `at` (k: its size, 1 about 7 pt across): a slow halo
@@ -5602,6 +5699,7 @@ func release_all() -> void:
 	_climb_index = -1
 	climb = 0.0
 	_free_touches.clear()
+	_fingers.clear()
 	_pinch_wait = -1
 	_taps.clear()
 	_map_tap.clear()
@@ -5703,9 +5801,6 @@ func _input(event: InputEvent) -> void:
 		set_touch_off(keys_mode or _touch_base)
 		if _pill.visible:
 			_label_pill()
-	if keys_mode and MacMode.is_touch(event):
-		# Mac step 1: a finger or a click takes over from the keyboard, on this very press.
-		set_keys_mode(false, _touch_base)
 	if away:
 		return
 	if not visible:
@@ -5735,6 +5830,8 @@ func _input(event: InputEvent) -> void:
 	if _card_pad_input(event):
 		get_viewport().set_input_as_handled()
 		return
+	if keys_mode and MacMode.is_touch(event) and not modal_open() and _driving_press(event.position):
+		set_keys_mode(false, _touch_base)
 	if event is InputEventScreenTouch:
 		var touch := event as InputEventScreenTouch
 		# Three fingers down together toggle the performance overlay.
@@ -7111,6 +7208,10 @@ func alone_now() -> bool:
 	return _alone != null and is_instance_valid(_alone) and _alone.visible
 
 
+func modal_open() -> bool:
+	return alone_now() or _history_panel != null
+
+
 func pause_open() -> bool:
 	return pause_menu != null and pause_menu.is_open()
 
@@ -7368,13 +7469,13 @@ static func _arr_ring(pts: PackedVector2Array, cols: PackedColorArray, idx: Pack
 func _draw_phone() -> void:
 	var c := _phone_button.size * 0.5
 	if phone_badge > 0:  # the missed calls: a red disc with the count, top right
-		var bc := c + Vector2(13.0, -13.0) * pt
-		_phone_button.draw_circle(bc, 8.0 * pt, UiKit.ALERT)
+		var bc := c + Vector2(12.0, -12.0) * pt
+		_phone_button.draw_circle(bc, 10.0 * pt, UiKit.ALERT)
 		var font := ThemeDB.fallback_font
-		var fs := _px(T_LABEL)
+		var fs := _px(UiKit.T_META)
 		var txt := str(mini(phone_badge, 9))
 		var w := font.get_string_size(txt, HORIZONTAL_ALIGNMENT_LEFT, -1, fs).x
-		_phone_button.draw_string(font, bc + Vector2(-w * 0.5, fs * 0.35), txt, HORIZONTAL_ALIGNMENT_LEFT, -1, fs, Color.WHITE)
+		_phone_button.draw_string(font, bc + Vector2(-w * 0.5, fs * 0.35), txt, HORIZONTAL_ALIGNMENT_LEFT, -1, fs, UiKit.ON_ALERT)
 
 
 ## CO TERAZ?'s badge: `n` missed calls on the phone button (0 takes it away).

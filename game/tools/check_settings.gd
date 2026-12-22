@@ -293,6 +293,7 @@ func _initialize() -> void:
 		if FileAccess.file_exists(f):
 			DirAccess.remove_absolute(ProjectSettings.globalize_path(f))
 	ok = _check_tint() and ok
+	ok = _check_emergency_lenses() and ok
 	ok = _check_beacons() and ok
 	await process_frame
 	ok = _restore_defaults() and ok
@@ -330,6 +331,35 @@ func _check_tint() -> bool:
 	A.color_safe = was
 	print("colour-safe tint: %s (%d greens -> blue, %d reds -> vermilion, %d others kept)" % ["OK" if good else "WRONG",
 			greens.size(), reds.size(), others.size()])
+	return good
+
+
+## Calm and colour-safe reach the emergency roof lenses (LC-L01, 20 Dec): actor.gdshader draws them
+## and reads only the shader global `access_lights`, so Access.apply must hand both settings over
+## (Calm: steady lenses like police.gd's halos; colour-safe: the red lens white), and the shader must
+## gate its flash on that global. Before the fix the halos went steady while the bar kept flashing.
+func _check_emergency_lenses() -> bool:
+	var A := preload("res://scripts/access.gd")
+	var was := [A.calm, A.color_safe]
+	var good := true
+	var on := Settings.new()
+	on.calm = true
+	on.color_safe = true
+	A.apply(on)
+	var on_got: Vector2 = A.lights_pushed
+	good = good and on_got == Vector2(1, 1)
+	var off := Settings.new()
+	A.apply(off)
+	var got: Vector2 = A.lights_pushed
+	good = good and got == Vector2(0, 0)
+	var src := FileAccess.get_file_as_string("res://shaders/actor.gdshader")
+	var gated := src.contains("global uniform vec2 access_lights") and src.contains("access_lights.x > 0.5") \
+			and src.contains("access_lights.y > 0.5")
+	good = good and gated
+	A.calm = was[0]
+	A.color_safe = was[1]
+	A.push_lights()
+	print("emergency lenses follow Calm/colour-safe: %s (global on %s then off %s, shader gated %s)" % ["OK" if good else "WRONG", on_got, got, gated])
 	return good
 
 
@@ -516,9 +546,9 @@ func _check_howto() -> bool:
 	vp.size = Vector2i(2532, 1170)
 	vp.disable_3d = true
 	root.add_child(vp)
-	var panel: Control = SettingsPanel.new()
-	panel.pt = 3.0
-	vp.add_child(panel)
+	var hud := Main.Hud.new()
+	vp.add_child(hud)
+	var panel: Control = hud.settings_panel
 	panel.open({"controls": 1, "follow": true, "pads": 1})
 	await process_frame
 	var on := [true]
@@ -544,7 +574,9 @@ func _check_howto() -> bool:
 	panel.open({"controls": 1, "pads": 1})  # replay closes the card
 	var old_lang := Lang.code
 	var old_pad := Gamepad.last_pad
-	for pad: bool in [true, false]:
+	for mode: String in ["pad", "keys", "touch"]:
+		var pad := mode == "pad"
+		hud.set_keys_mode(mode == "keys", false)
 		Lang.code = Lang.EN if pad else Lang.PL
 		Gamepad.last_pad = Gamepad.last_other + int(pad)
 		var state := {"controls": 0 if pad else 1, "pads": 0, "follow": true}
@@ -556,7 +588,7 @@ func _check_howto() -> bool:
 				panel.open(state)
 				await process_frame
 			var scroll := panel._howto.get_parent() as ScrollContainer
-			var words := SettingsPanel.howto_word("pad_point" if pad else ("gas" if DisplayServer.is_touchscreen_available() else "keys"))
+			var words := SettingsPanel.howto_word("pad_point" if pad else ("keys" if mode == "keys" else "gas"))
 			var line := panel._howto.get_child(1) as Label
 			good = good and panel.page() == "howto" and line.is_visible_in_tree() and line.text == Lang.pick(words[0], words[1])
 			good = good and panel._howto.find_children("tips_replay", "Button", true, false).size() == 1
