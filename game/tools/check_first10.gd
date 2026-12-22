@@ -344,11 +344,6 @@ func _drive_lesson() -> void:
 	var resumed_guide := _lesson_guide(resumed, null, car, director)
 	_expect(resumed_guide._lesson_step == LessonSteps.LessonStep.BRAKE, "lesson: restarting resumes at BRAKE")
 	resumed_guide.free()
-	resumed.intro[LessonSteps.STEP_KEY] = 3
-	resumed_guide = _lesson_guide(resumed, null, car, director)
-	_expect(resumed_guide._lesson_step == -1 and resumed.intro.get(First10.LESSON_KEY) == 1 and not resumed.intro.has(LessonSteps.STEP_KEY),
-			"lesson: an older save with only REVERSE left has finished it")
-	resumed_guide.free()
 	resumed.free()
 
 	# The whole lesson in a row: HOW TO PLAY's replay, with no first delivery to teach it on.

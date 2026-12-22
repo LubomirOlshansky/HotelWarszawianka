@@ -362,6 +362,8 @@ func _log() -> void:
 	var starts := t.tracked.filter(func(e: Dictionary) -> bool: return e.event == "session_start")
 	_expect(starts.size() == 1 and starts[0].props.crashed_before, "session_start did not carry crashed_before")
 	_expect(lost.size() == 1 and not lost[0].props.has("launch"), "legacy checkpoint acquired the new launch ordinal")
+	_expect(lost.size() == 1 and PlayStats.DRIVING.keys().all(func(k: String) -> bool: return not lost[0].props.has(k)),
+			"a checkpoint from before the driving fields must not report this launch's: %s" % [lost])
 	t.pause()
 	t.queue_free()
 	# The story funnel: the three new events pass the white list, with their props.

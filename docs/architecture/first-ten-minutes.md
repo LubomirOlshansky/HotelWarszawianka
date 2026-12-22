@@ -87,7 +87,7 @@ flowchart TD
 
 ## Persistence
 
-The next unfinished controls step is `intro.lesson_step`. The step is saved after the visible confirmation finishes or an outside tap advances it. A launch with no step starts at GAS when the lesson is due. Finishing or retiring the lesson removes the step and sets `intro.lesson_done`. HOW TO PLAY replay replaces that mark with a new GAS step. Both fields belong to opening setup for Wallet's progress check, and New Game clears the entire `intro` section.
+The next unfinished controls step is `intro.lesson_next`. The older `intro.lesson_step` (GAS, STEER, BRAKE, REVERSE) moves over on load (`lesson_steps.gd` `migrate`): STEER or BRAKE next goes on at BRAKE, REVERSE next is finished. The step is saved after the visible confirmation finishes or an outside tap advances it. A launch with no step starts at GAS when the lesson is due. Finishing or retiring the lesson removes the step and sets `intro.lesson_done`. HOW TO PLAY replay replaces that mark with a new GAS step. Both fields belong to opening setup for Wallet's progress check, and New Game clears the entire `intro` section.
 
 The opening contract lives in `intro.opening_rules`. The lesson result is `intro.first_win`, with `1` for paid and `2` for skipped. Migration resolves ambiguous historical result markers using payment facts, preserves chapter credit and records `intro.legacy_flight` for earned flight. First payout and its pending invitation share a transaction, as do chapter settlement and its payment.
 
@@ -105,7 +105,8 @@ Wallet v4 persists chapter skips in `intro.qskip_<id>` and keeps attempt eligibi
 | --- | --- |
 | New production careers owe chapter one before payment, including after resetting with a retained DEV setting | `check_first10`, `check_story_arc`, `check_tajny` |
 | HOW TO PLAY runs GAS, BRAKE and STEER in order and advances after each visible success hold or an outside tap. An alert preserves the remaining hold | `check_first10`, `check_hud` |
-| On the first delivery BRAKE has no ticket, STEER comes up before the order's turn while the job is on and the turn's arrow is up, says the side, ignores the other side, takes no taps, and is skipped for a player who steers already. A save with only REVERSE left has finished | `check_first10` (`_road_lesson`) |
+| On the first delivery BRAKE has no ticket, STEER comes up before the order's turn while the job is on and the turn's arrow is up, says the side, ignores the other side, takes no taps, and is skipped for a player who steers already. | `check_first10` (`_road_lesson`) |
+| A save from the older order goes on without skipping a control it owed | `check_save` (`_old_lesson_steps`) |
 | STEER completes from wheel input alone, at rest too, and greys nothing. Arrows lights the real buttons and names them in Polish and English. Point and Fixed accept distinct requested headings | `check_first10`, `check_hud`, `check_ui_kit` |
 | The next unfinished step survives restart and New Game clears it. A first win, skip, tips off or committed race retires the lesson, including a HOW TO PLAY replay at race start | `check_first10`, `check_save`, `check_rivals` |
 | Phone opens on lesson exit or payment. Flight opens on chapter 1 clearance or preserved historical entitlement | `check_first10`, `check_save`, `check_heli_switch` |

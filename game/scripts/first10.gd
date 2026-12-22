@@ -719,9 +719,7 @@ func install(ctx: GameCtx, director: Activities, opening_story: Node) -> void:
 	_lesson_replaces_finger = lesson_enabled and (guide or first_win)
 	var saved_step := int(wallet.intro.get(LessonSteps.STEP_KEY, -1))
 	if lesson_enabled and not wallet.intro.has(LESSON_KEY):
-		if saved_step >= LessonSteps.LessonStep.COUNT:
-			wallet.save_lesson_step(-1)  # REVERSE was next: the lesson is over
-		elif saved_step >= LessonSteps.LessonStep.GAS:
+		if saved_step >= LessonSteps.LessonStep.GAS and saved_step < LessonSteps.LessonStep.COUNT:
 			_lesson_step = saved_step
 		elif guide or first_win:
 			_lesson_step = LessonSteps.LessonStep.GAS

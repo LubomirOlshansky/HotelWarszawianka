@@ -305,9 +305,27 @@ func _malformed_intro_value() -> void:
 	w.path = _scratch_dir.path_join("intro_value.cfg")
 	_expect(cfg.save(w.path) == OK, "malformed intro fixture writes")
 	w.load_save()
-	_expect(not w.intro.has("lesson_step") and w.cassettes.has("check_save_tape") and w.napkin.has("check_save_note"),
+	_expect(not w.intro.has("lesson_step") and not w.intro.has(LessonSteps.STEP_KEY) and w.cassettes.has("check_save_tape") and w.napkin.has("check_save_note"),
 			"a non-numeric intro value is skipped and later sections still load")
 	w.free()
+	_old_lesson_steps()
+
+
+## The lesson's order changed on 2026-12-22 (GAS, STEER, BRAKE, REVERSE to GAS, BRAKE, STEER): an older
+## save goes on without skipping a control it still owed, and the old key never counts as progress.
+func _old_lesson_steps() -> void:
+	for row: Array in [[0, LessonSteps.LessonStep.GAS], [1, LessonSteps.LessonStep.BRAKE], [2, LessonSteps.LessonStep.BRAKE], [3, -1]]:
+		var cfg := ConfigFile.new()
+		cfg.set_value("save", "version", Wallet.VERSION)
+		cfg.set_value("wallet", "zl", 0)
+		cfg.set_value("intro", "lesson_step", row[0])
+		var w := Wallet.new()
+		w.path = _scratch_dir.path_join("lesson_%d.cfg" % row[0])
+		_expect(cfg.save(w.path) == OK, "old lesson fixture writes")
+		w.load_save()
+		_expect(w.intro.get(LessonSteps.STEP_KEY, -1) == row[1] and w.intro.has(LessonSteps.DONE_KEY) == (row[1] == -1)
+				and not w.intro.has("lesson_step") and not w.has_progress(), "old lesson step %d goes on at %d: %s" % [row[0], row[1], w.intro])
+		w.free()
 
 
 ## One damaged (array) value per numeric section: the load never aborts, the damaged key falls back to

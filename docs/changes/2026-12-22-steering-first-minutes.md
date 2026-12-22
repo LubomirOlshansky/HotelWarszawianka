@@ -5,7 +5,7 @@
 ## Backlog
 - fixed: the slider's centre followed the thumb past its end, so after a 60 to 80 pt swipe "straight" steered 27 to 85 % the wrong way (hud.gd `_strip_to`; guard: check_hud `_check_strip_centre`)
 - fixed: the driving lesson hid while the first order ran and the first win retired it, so 0 of 7 new players on build 21 finished STEER, BRAKE or REVERSE (first10.gd `_road_lesson`; guard: check_first10)
-- fixed: an older save with only REVERSE left in the lesson counts as finished
+- fixed: an older save's lesson step (GAS, STEER, BRAKE, REVERSE) moves to the new order on load, so no control it still owed is skipped (lesson_steps.gd `migrate`; guard: check_save `_old_lesson_steps`)
 - found: whether the slider or the arrows should be the default needs 50 or more new players on this build (`session_end.steer`, `first_turn_s`, `crashes`, `tows`)
 
 ## Roadmap
