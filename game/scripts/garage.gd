@@ -385,7 +385,7 @@ func choose_item(id: String) -> String:
 					wallet.car = id
 				"nitro":
 					wallet.nitro = true
-				"look":
+				"look", "gear":
 					wallet.tune[id] = 1
 				"part":
 					wallet.tune[id] = Upgrades.level(wallet.tune, id) + 1
@@ -414,7 +414,7 @@ func apply_car() -> void:
 	var st := Upgrades.stats(str(wallet.car), wallet.tune, bool(wallet.nitro))
 	if car.has_method("set_feel"):
 		car.feel = car.FEEL_PLAIN.merged(Upgrades.feel(str(wallet.car)), true)
-	car.set_tuning(float(st["top_mult"]), float(st["pull"]), float(st["grip"]), float(st["high"]))
+	car.set_tuning(float(st["top_mult"]), float(st["pull"]), float(st["grip"]), float(st["high"]), float(st["turn"]))
 	car.nitro_owned = bool(wallet.nitro)
 	if str(wallet.car) != car.model:
 		car.set_model(str(wallet.car))

@@ -240,7 +240,19 @@ func _check_heat(jobs: Jobs) -> String:
 	for l: Array in [hot, warm, cold]:
 		# One line on the status card (the old hint, "Jedź do pomarańczowego światła", was 30).
 		_expect(String(l[0]).length() <= 40 and String(l[1]).length() <= 40, "a heat line over 40 characters: %s" % [l])
-	return "hot 50 s, warm 25 s, cold"
+	# Mirek's warm bag: the same kebab cools half as fast, and the seconds on the card say so.
+	var w: Node = load("res://scripts/wallet.gd").new()
+	w.persistent = false
+	w.tune["bag"] = 1
+	var had: Variant = jobs.wallet
+	jobs.wallet = w
+	jobs.set("_heat", 1.0)
+	var bagged: Array = jobs.heat_hint()
+	jobs.wallet = had
+	w.free()
+	_expect(String(bagged[0]).begins_with("Gorący jeszcze 100 s"), "heat 1.0 in the warm bag, fair 100 s: '%s' (want 100 s hot)" % bagged[0])
+	_expect(is_equal_approx(Jobs.cool_rate(100.0, true) * 2.0, Jobs.cool_rate(100.0, false)), "the bag does not halve the cooling")
+	return "hot 50 s, warm 25 s, cold; in the warm bag hot 100 s"
 
 
 ## 4. NASTĘPNE from a door: the nearest stand by road, pointed at, routed; the owner rule.

@@ -30,6 +30,7 @@ extends "res://scripts/activity.gd"
 
 const PhoneRules := preload("res://scripts/phone_rules.gd")
 const Rules := preload("res://scripts/ride_rules.gd")
+const Upgrades := preload("res://scripts/upgrades.gd")  # Mirek's soft seat
 const Props := preload("res://scripts/props.gd")
 const Models := preload("res://scripts/models.gd")
 const GpsMoments := preload("res://scripts/gps_moments.gd")
@@ -554,13 +555,34 @@ func _step(dt: float) -> void:
 		_lat_s = lerpf(_lat_s, minf(lat, 60.0), k)
 	if _rules.drive_event("brake", _brake_s):
 		_drive_note("braking %.0f m/s²" % _brake_s, ["hamowanie", "hamowania", "harsh braking", "harsh braking"])
-	elif _rules.drive_event("corner", _lat_s):
+	elif _rules.drive_event("corner", _lat_s / _corner_share()):
 		_drive_note("corner %.0f m/s²" % _lat_s, ["zakręt", "zakręty", "fast corner", "fast corners"])
+	_seat_note()
+
+
+## A car that turns tighter (car.gd `corner_share`) is as smooth in the same bend taken its own way.
+func _corner_share() -> float:
+	return car.corner_share() if car.has_method("corner_share") else 1.0
+
+
+## The soft seat took this ride's first mistake: said once, so the player sees what they bought.
+var _seat_told := false
+
+
+func _seat_note() -> void:
+	if _seat_told or not _rules.cushioned:
+		return
+	_seat_told = true
+	_log("the soft seat took a mistake")
+	var l: Array = dialogue.line("garage", "seat_saved", true) if dialogue != null else []
+	if l.size() >= 2:
+		hud.toast(str(l[0]), str(l[1]))
 
 
 func _on_bump(_collider: Object, speed: float) -> void:
 	if stage == Stage.RIDE and _rules.drive_event("bump", speed):
 		_drive_note("bump %.1f m/s" % speed, ["stłuczka", "stłuczki", "bump", "bumps"])
+	_seat_note()
 	smashed(speed)
 
 
@@ -1153,6 +1175,8 @@ func _board() -> void:
 	_ride["picked_after"] = _t
 	_rider.visible = false
 	bubbles.hush(_rider)
+	_rules.cushion = Upgrades.has_gear(wallet, "seat")
+	_seat_told = false
 	_rules.begin(_ride["eta"], start_stars if start_stars > 0.0 else Rules.START)
 	_said_quirk = false
 	_quirk_done = ""
