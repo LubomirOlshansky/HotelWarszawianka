@@ -434,7 +434,7 @@ func step(dt: float) -> void:
 
 ## Crash `c` draws the same as last step: its rider up and standing, its bike flat and still.
 static func at_rest(c: Crash) -> bool:
-	return c.r_still >= SIT_T and c.pose == POSE_UP and c.b_up <= 0.0 and c.bv.y <= 0.0 \
+	return c.r_still >= SIT_T and c.pose == POSE_UP and c.run != RUN_GO and c.b_up <= 0.0 and c.bv.y <= 0.0 \
 			and c.bv.x == 0.0 and c.bv.z == 0.0 and c.b_spin == 0.0 and absf(c.b_roll - 1.42 * c.b_side) < 1e-4
 
 
@@ -574,6 +574,7 @@ func _run_step(c: Crash, dt: float) -> void:
 				_run_end(c, face)
 			else:
 				c.r_basis = Basis(Vector3.UP, face)  # blocked: he turns to his bike and waits
+				_dirty = true
 			return
 		if c.run == RUN_NOT:
 			c.run = RUN_GO
@@ -591,12 +592,14 @@ func _run_step(c: Crash, dt: float) -> void:
 	c.run_m += step
 	c.ground = _ground(c.rp.x, c.rp.z, c.ground)
 	c.r_basis = Basis(Vector3.UP, face) * Basis(Vector3.RIGHT, -RUN_LEAN)
+	_dirty = true
 	c.rp.y = c.ground + low_reach(c.r_basis, POSE_UP) + RUN_BOB * absf(sin(c.run_t * PI * RUN_STEPS))
 
 
 func _run_end(c: Crash, face: float) -> void:
 	c.run = RUN_OVER
 	c.r_basis = Basis(Vector3.UP, face)
+	_dirty = true
 	c.rp.y = c.ground + low_reach(c.r_basis, POSE_UP)
 
 

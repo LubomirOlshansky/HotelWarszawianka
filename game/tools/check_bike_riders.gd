@@ -393,10 +393,11 @@ func _check_rest(traffic: Traffic) -> void:
 		if k.on:
 			c = k
 	var t := 0.0
-	while c.on and not BikeRiders.at_rest(c) and t < BikeRiders.SEEN_AFTER:
+	# At rest: up, his bike still, his run to it over (phase B).
+	while c.on and not (BikeRiders.at_rest(c) and c.run == BikeRiders.RUN_OVER) and t < BikeRiders.SEEN_AFTER + 2.0:
 		bikes.step(1.0 / 60.0)
 		t += 1.0 / 60.0
-	_expect(BikeRiders.at_rest(c), "5b: rider and bike not at rest %.1f s after a 9 m/s throw" % t)
+	_expect(BikeRiders.at_rest(c) and c.run == BikeRiders.RUN_OVER, "5b: rider and bike not at rest %.1f s after a 9 m/s throw" % t)
 	bikes.step(1.0 / 60.0)
 	var w0 := bikes.writes
 	for f in 60:
@@ -404,7 +405,7 @@ func _check_rest(traffic: Traffic) -> void:
 	_expect(bikes.writes == w0, "5b: %d buffer writes in 1 s with every crash at rest" % (bikes.writes - w0))
 	bikes.throw(BikeRiders.CHOPPER, Color.WHITE, at, 0.0, Vector3(0, 0, -6), Vector3(0, 0, -12), at + Vector3(0, 0, 2.5), 9.0)
 	bikes.step(1.0 / 60.0)
-	_expect(bikes.writes == w0 + 1, "5b: a new throw beside a crash at rest was not written")
+	_expect(bikes.writes == w0 + 1, "5b: a new throw beside a crash at rest was not written (%d writes)" % (bikes.writes - w0))
 	for c0 in bikes.crashes:
 		c0.on = false
 
