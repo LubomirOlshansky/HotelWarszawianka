@@ -623,6 +623,7 @@ func _add_stand(p: Dictionary, _mesh: ArrayMesh, world: Node3D) -> void:
 	# Solid: the car stops at the kiosk.
 	if not pav:
 		var body := StaticBody3D.new()
+		body.set_meta(&"solid", &"small_building")
 		var shape := CollisionShape3D.new()
 		var box := BoxShape3D.new()
 		box.size = Vector3(3.1, 2.6, 2.1)

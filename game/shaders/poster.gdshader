@@ -8,6 +8,11 @@ shader_type spatial;
 
 uniform sampler2D poster : source_color, filter_nearest, repeat_disable;
 uniform float clouds = 0.18;
+uniform bool poster_band_motion_enabled = true;
+// Opt-in, phase in turns, and the first and last texel centres of this atlas row.
+instance uniform vec4 poster_band_motion = vec4(0.0);
+// 86 turns per default TIME rollover (3600 s) keeps the ~42 s turn continuous.
+const float POSTER_BAND_TURNS_PER_SECOND = 86.0 / 3600.0;
 varying vec3 world_pos;
 
 void vertex() {
@@ -15,7 +20,15 @@ void vertex() {
 }
 
 void fragment() {
-	vec3 c = texture(poster, UV).rgb;
+	vec2 poster_uv = UV;
+	if (poster_band_motion_enabled && poster_band_motion.x > 0.0) {
+		float phase = fract(TIME * POSTER_BAND_TURNS_PER_SECOND + poster_band_motion.y);
+		// U=0 and U=1 meet on the cylinder. Wrap both to the same sample before scrolling.
+		poster_uv.x = fract(fract(UV.x) - phase);
+		// Keep the original V mapping, pinning only the edge samples to texels in this row.
+		poster_uv.y = clamp(UV.y, poster_band_motion.z, poster_band_motion.w);
+	}
+	vec3 c = texture(poster, poster_uv).rgb;
 	ALBEDO = c * (1.0 - clouds * daylight * cloud_shadow(world_pos.xz, TIME));
 	ROUGHNESS = 0.85;
 	SPECULAR = 0.2;

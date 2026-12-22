@@ -43,9 +43,10 @@ const LaneAssist := preload("res://scripts/lane_assist.gd")
 const CollideRules := preload("res://scripts/collide_rules.gd")
 const PullCurve := preload("res://scripts/pull_curve.gd")
 
-## Hit something hard enough to notice, at `speed` m/s closing speed (traffic stops
-## the car it was hit by; the słoiki run breaks jars).
+## The first qualifying hit in a contact episode with this collider (e.g. a police strike or jars).
 signal bumped(collider: Object, speed: float)
+## Each qualifying contact tick, for the struck traffic car's shove and daze.
+signal bump_pressure(collider: Object, speed: float)
 ## A hit worth a sound (v0.9, sfx.gd): fired where the haptics are, once per knock.
 signal impact(collider: Object, speed: float)
 ## v1.0 juice: sliding along something fixed at `speed` m/s, at most SCRAPE_EVERY s apart
@@ -486,6 +487,8 @@ var _bump_cooldown := 0.0
 var _sound_cooldown := 0.0
 var _turn_side := 0.0
 var _contact := 0.0
+## Collider IDs that have emitted bumped, with the time their contact episode expires.
+var _bump_episodes: Dictionary[int, float] = {}
 ## Phase 0.2: trying to drive this frame (gas, brake or the stick), for struggling().
 var _trying := false
 ## Seconds left of the last touch of something fixed (a wall, a kiosk, a parked car), not a
@@ -899,6 +902,9 @@ func _step(dt: float) -> void:
 	velocity = vel
 	move_and_slide()
 	var hits := get_slide_collision_count()
+	for id: int in _bump_episodes.keys():
+		if _clock >= _bump_episodes[id]:
+			_bump_episodes.erase(id)
 	var slipped := hits > 0 and _corner_slip(speed, dt)
 	if hits > 0:
 		var lost := (vel - velocity).length()
@@ -910,7 +916,12 @@ func _step(dt: float) -> void:
 			# A clipped corner is a knock, felt once (it slips past over a few frames).
 			lost = lost * SLIP_HIT if _contact <= 0.0 else 0.0
 		if lost > 2.0:
-			bumped.emit(hit.get_collider(), lost)
+			var collider: Object = hit.get_collider()
+			var id := hit.get_collider_id()
+			bump_pressure.emit(collider, lost)
+			if not _bump_episodes.has(id):
+				_bump_episodes[id] = _clock + CollideRules.BUMP_EPISODE_GAP
+				bumped.emit(collider, lost)
 		_bump_cooldown -= dt
 		_sound_cooldown -= dt
 		if lost > 2.5 and _sound_cooldown <= 0.0:
@@ -934,7 +945,11 @@ func _step(dt: float) -> void:
 		var cls := &""
 		for k in hits:
 			# (An AnimatableBody3D, traffic's and the trams' bodies, is a StaticBody3D too: not fixed.)
-			var other := get_slide_collision(k).get_collider()
+			var contact := get_slide_collision(k)
+			var id := contact.get_collider_id()
+			if _bump_episodes.has(id):
+				_bump_episodes[id] = _clock + CollideRules.BUMP_EPISODE_GAP
+			var other := contact.get_collider()
 			if other is StaticBody3D and not other is AnimatableBody3D:
 				_fixed_contact = 0.25
 				fixed = true
@@ -945,7 +960,7 @@ func _step(dt: float) -> void:
 					heavy = true
 				elif mover == null:
 					mover = other as Node3D
-			var nk := get_slide_collision(k).get_normal()
+			var nk := contact.get_normal()
 			nk.y = 0.0
 			n += nk
 			# move_and_slide (floating) slides the motion but leaves the velocity pointing into
@@ -1480,6 +1495,7 @@ func relocate(to: Transform3D) -> void:
 		_nitro_burn = 0.0  # a jump across the map ends the burn (the charge stays)
 		nitro_queued = 0.0
 		nitro_on = false
+		_clear_contact_state()
 	global_transform = to
 	reset_physics_interpolation()
 
@@ -1496,9 +1512,12 @@ func reset_stall() -> void:
 ## between physics steps; the next `_step` takes the speed from there with the preset's own rules. A
 ## soft thing that cannot move (a wedged parked car) is a real collider instead, answered in `_step`.
 func apply_soft_cost(share: float, nudge: Vector3) -> void:
+	var before := vel.length_squared()
 	if share != 1.0:
 		vel *= share
 	vel += nudge
+	if vel.length_squared() < before:
+		_slide_floor = 0.0
 
 
 ## Stop a car the game has just moved, clearing contact and pending boost while keeping its charge.
@@ -1523,13 +1542,38 @@ func reset_motion() -> void:
 	_brake_build = 0.0
 	_pitch_v = 0.0
 	_roll_v = 0.0
+	_clear_contact_state()
+
+
+## A recycled traffic collider belongs to a different car from its next physics step on.
+func release_traffic_body(body: PhysicsBody3D) -> void:
+	if _ghosted.erase(body):
+		remove_collision_exception_with(body)
+	_bump_episodes.erase(body.get_instance_id())
+
+
+## A reset or relocation ends the old contact, including any stuck recovery in progress.
+func _clear_contact_state() -> void:
 	_pinned = 0.0
+	_trying = false
 	_contact = 0.0
 	_fixed_contact = 0.0
+	_wall_normal = Vector3.ZERO
 	_wall_normals.clear()
+	_wall_side = 0.0
+	_slide_floor = 0.0
+	_n_hist.clear()
+	_kicked = false
+	_pivoted = false
+	_ep_angle = -1.0
+	_bump_episodes.clear()
+	_bump_cooldown = 0.0
+	_sound_cooldown = 0.0
+	_scrape_wait = 0.0
 	_car_push = 0.0
 	_car_hold = 0.0
 	_jam = 0.0
+	_last_unstick = -INF
 	reset_stall()
 	for body: PhysicsBody3D in _ghosted.keys():
 		if is_instance_valid(body):

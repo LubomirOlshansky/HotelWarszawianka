@@ -691,6 +691,8 @@ def main(src, trees_src, dst, extras_src=None, more_src=None, corner_rules=None)
     import barrier_gates
     print("barrier_gates: " + barrier_gates.apply(out, map_dir))
     signal_bindings.apply(out)
+    import bake_furniture
+    bake_furniture.apply(out, map_dir)
     with open(dst, "w", encoding="utf-8") as f:
         json.dump(out, f, ensure_ascii=False, separators=(",", ":"))
     print(f"tunnels: {len(tunnel_roads)} tunnel roads, {len(out['tunnels']['pieces'])} pieces, "

@@ -70,21 +70,21 @@ static func floor38_flag(tier: String) -> int:
 ## Auto) is High plus the 4096 map and 16 reflection steps, with a budget that keeps a
 ## 1.48 MP ×1 image (the iPhone 11's look before G1, for anyone who picks it).
 const QUALITY := [
-	{"name": "Low", "step": 1, "budget": 0.5, "shadows": false, "shadow_size": 1024, "glow": false, "rain": 0.4,
+	{"name": "Low", "glass_mode": 0, "step": 1, "budget": 0.5, "shadows": false, "shadow_size": 1024, "glow": false, "rain": 0.4,
 		"reflect": 0, "reflect_refine": 0, "streaks": 64, "traffic": 0.55, "people": 24, "small_shadows": false, "tree_limbs": false, "panel_holes": true,
-		"street_props": 2, "simple_snow": true, "cap": 30, "screen_fx": false, "house_clutter": false, "drift_smoke": 24, "drift_crowd": 400, "drift_flames": 4},
-	{"name": "Medium", "step": 1, "budget": 0.5, "shadows": true, "shadow_size": 1024, "glow": true, "rain": 0.7,
+		"street_props": 2, "simple_snow": true, "cap": 30, "screen_fx": false, "house_clutter": false, "drift_smoke": 24, "drift_crowd": 400, "drift_flames": 4, "boars": 3},
+	{"name": "Medium", "glass_mode": 1, "step": 1, "budget": 0.5, "shadows": true, "shadow_size": 1024, "glow": true, "rain": 0.7,
 		"reflect": 6, "reflect_refine": 0, "streaks": 160, "traffic": 0.8, "people": 40, "small_shadows": false, "panel_holes": true,
-		"simple_snow": true, "drift_smoke": 40, "drift_crowd": 900, "drift_flames": 8},
-	{"name": "High", "step": 0, "budget": 0.96, "shadows": true, "shadow_size": 2048, "glow": true, "rain": 1.0,
+		"simple_snow": true, "drift_smoke": 40, "drift_crowd": 900, "drift_flames": 8, "boars": 4},
+	{"name": "High", "glass_mode": 2, "step": 0, "budget": 0.96, "shadows": true, "shadow_size": 2048, "glow": true, "rain": 1.0,
 		"reflect": 10, "reflect_refine": 3, "traffic": 1.0, "people": 60, "small_shadows": true},
-	{"name": "Ultra", "step": 0, "budget": 0.96, "shadows": true, "shadow_size": 4096, "glow": true, "rain": 1.0,
+	{"name": "Ultra", "glass_mode": 2, "step": 0, "budget": 0.96, "shadows": true, "shadow_size": 4096, "glow": true, "rain": 1.0,
 		"reflect": 16, "reflect_refine": 3, "traffic": 1.0, "people": 60, "small_shadows": true,
-		"msaa": Viewport.MSAA_4X, "soft": RenderingServer.SHADOW_QUALITY_SOFT_LOW},
-	{"name": "Max", "step": 0, "budget": 0.96, "shadows": true, "shadow_size": 8192, "glow": true, "rain": 1.0,
+		"msaa": Viewport.MSAA_4X, "soft": RenderingServer.SHADOW_QUALITY_SOFT_LOW, "boars": 7},
+	{"name": "Max", "glass_mode": 2, "step": 0, "budget": 0.96, "shadows": true, "shadow_size": 8192, "glow": true, "rain": 1.0,
 		"reflect": 16, "reflect_refine": 3, "streaks": 512, "traffic": 1.0, "people": 60, "small_shadows": true,
 		"fine_trees": true, "msaa": Viewport.MSAA_4X, "aniso": Viewport.ANISOTROPY_16X, "lod": 0.0,
-		"soft": RenderingServer.SHADOW_QUALITY_SOFT_HIGH},
+		"soft": RenderingServer.SHADOW_QUALITY_SOFT_HIGH, "boars": 7},
 ]
 ## Perf thread (F 2026-11-20, "go"), the levels rebuilt from the per-option costs (docs/changes
 ## 2026-11-19-graphics-kept.md: on Apple GPUs the image's pixels are the cost; shadow map size,
@@ -133,6 +133,9 @@ const QUALITY := [
 ## drift_stadium.gd on each run: `drift_smoke` the most smoke puffs alive (64 / 40 / 24), `drift_crowd`
 ## the figures in the stands (1,500 / 900 / 400), `drift_flames` the flame jets' instances (16 / 8 / 4:
 ## two a jet). Missing means High's (DRIFT).
+## Wild boars (dziki.gd, 2026-12-20): `boars` the most animals in the family out (a sow and her
+## young; 3 / 4 / 5 / 7 / 7). Missing means High's 5 (dziki.gd BOARS). They are instances of the
+## city's dog MultiMesh, so the cap is CPU (8 Hz decisions, ~10 us a frame), not draw calls.
 const DRIFT := {"drift_smoke": 64, "drift_crowd": 1500, "drift_flames": 16}
 ## The level main.gd applies now (`_set_quality`), for what reads its tier on its own time (the drift
 ## stadium builds on its first visit, long after the level was set).
@@ -205,6 +208,13 @@ static func value(quality: int, key: String, fallback: Variant = null) -> Varian
 		return overrides[key]
 	var q: Dictionary = QUALITY[clampi(quality, 0, QUALITY.size() - 1)]
 	return q.get(key, fallback)
+
+
+## Profile modes follow the effective tier. Low and lite always use the original skin.
+static func glass_mode(quality: int) -> int:
+	if quality <= LOW or GpuQuirks.lite():
+		return 0
+	return clampi(int(value(quality, "glass_mode")), 0, 2)
 
 
 ## The --gfx= flag's text, "key=value,key=value", as overrides: true/false/on/off as bools,

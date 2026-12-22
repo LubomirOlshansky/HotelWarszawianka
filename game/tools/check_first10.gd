@@ -461,6 +461,8 @@ func _drive_lesson() -> void:
 		_expect(hud.lesson_success_visible(LessonSteps.LessonStep.STEER), "lesson: opposite headings complete STEER with the same wheel sign")
 		if scheme == DriveControls.POINT:
 			guide._lesson_frame(float(First10.LESSON_DONE_HOLDS.max()))
+	_expect((hud._coach_skip_button.get_child(0) as Label).text == hud._skip_tips_word(),
+			"lesson: the pill says it skips the tips, not just this lesson")
 	hud.skip_tips()
 	guide._lesson_frame(float(First10.LESSON_DONE_HOLDS.max()))
 	_expect(hud.lesson_step() == -1 and guide._lesson_done_left == 0.0 and hud.tips_off

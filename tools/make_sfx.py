@@ -78,6 +78,9 @@ levels (if their folder is given) to balance the buses against.
   bark_small / bark_mid / bark_big   loop MW-4 (city_life.gd): a dog's bark at a horn, three
       sizes (a long low dog, a squat flat-faced one, a big fluffy one): a glottal pulse train
       through formants, higher and shorter for the small dog, two yaps or one woof
+  boar_grunt / boar_squeal   the wild boars (dziki.gd, 2026-12-20): the sow's two rough
+      grunts (a low pulse train through nasal formants, noisy, 0.55 s), a piglet's short
+      rising squeal (a bright pulse train sweeping up and back, 0.35 s)
   bike_bell      a bicycle's thumb bell: two strikes of a small bell, 0.6 s
   watch_beep     a running watch's double beep at 2.4 kHz as Kolka passes
   queue_chatter  a trend queue's chatter: six voices, closer and brighter than the murmur (a 6 s
@@ -1126,6 +1129,35 @@ def bark(seed, size):
         place(out, voiced[: n - int(at * RATE)], int(at * RATE), rnd.uniform(0.85, 1.0))
     out = biquad(out, "lp", 4200.0 - 900.0 * size, 0.7)
     return fade(echo(out, [(0.09, 0.18)], 0.15), 0.0, 0.05)
+
+
+def boar(seed, squeal):
+    """A wild boar: the sow's grunt (two low rough snorts) or a piglet's squeal (one bright rise)."""
+    rnd = random.Random(seed)
+    if squeal:
+        parts = [(0.0, 0.33, 700.0, 1250.0, 820.0, (1800.0, 3200.0, 4300.0), 0.12)]
+    else:
+        parts = [(0.0, 0.2, 95.0, 120.0, 80.0, (420.0, 900.0, 1900.0), 0.55),
+                 (0.27, 0.24, 105.0, 125.0, 85.0, (400.0, 860.0, 1800.0), 0.5)]
+    n = int((0.42 if squeal else 0.62) * RATE)
+    out = zeros(n)
+    for at, length, f0, fpeak, f1, formants, rough in parts:
+        m = int(length * rnd.uniform(0.92, 1.08) * RATE)
+        sig = zeros(m)
+        ph = 0.0
+        for i in range(m):
+            t = i / m
+            f = f0 + (fpeak - f0) * min(1.0, t * 2.5) if t < 0.4 else fpeak + (f1 - fpeak) * (t - 0.4) / 0.6
+            f *= 1.0 + 0.04 * math.sin(i / RATE * 2 * math.pi * 23.0)
+            ph += f / RATE
+            glottal = (ph % 1.0) ** 4
+            env = math.sin(math.pi * t) ** 0.6
+            sig[i] = (glottal - 0.2 + rough * rnd.uniform(-1, 1)) * env
+        voiced = mix((1.0, biquad(sig, "bp", formants[0], 2.5)), (0.6, biquad(sig, "bp", formants[1], 3.5)),
+                     (0.25, biquad(sig, "bp", formants[2], 4.5)))
+        place(out, voiced[: n - int(at * RATE)], int(at * RATE), rnd.uniform(0.85, 1.0))
+    out = biquad(out, "lp", 5200.0 if squeal else 2600.0, 0.7)
+    return fade(echo(out, [(0.08, 0.12)], 0.1), 0.0, 0.04)
 
 
 def bike_bell(seed):
@@ -2364,6 +2396,38 @@ def boat_spray(seed):
     return fade(saturate(mix((1.0, out), (0.6, knock)), 1.2), 0.002, 0.06)
 
 
+def boat_gate_tick():
+    """A short wooden tick with a bright edge. The race raises its pitch on a streak."""
+    out = zeros(int(0.09 * RATE))
+    for i in range(len(out)):
+        t = i / RATE
+        out[i] = (math.sin(TAU * 840 * t) + 0.35 * math.sin(TAU * 1900 * t)) * math.exp(-52 * t)
+    return fade(out, 0.002, 0.02)
+
+
+def boat_charge_ready():
+    """Two rising notes as the lightning disc fills another segment."""
+    out = zeros(int(0.26 * RATE))
+    for start, hz in ((0.0, 784), (0.085, 1175)):
+        for i in range(int(0.17 * RATE)):
+            t = i / RATE
+            env = min(t / 0.006, 1.0) * math.exp(-25 * t)
+            out[int(start * RATE) + i] += env * (math.sin(TAU * hz * t) + 0.2 * math.sin(TAU * 2 * hz * t))
+    return fade(out, 0.002, 0.05)
+
+
+def boat_pass_whoosh(seed):
+    """A hull's wake slipping past, with a falling high hiss."""
+    out = zeros(int(0.28 * RATE))
+    white = noise(len(out), random.Random(seed))
+    bright = biquad(white, "bp", 2300.0, 0.8)
+    dark = biquad(white, "bp", 750.0, 0.9)
+    for i in range(len(out)):
+        t = i / len(out)
+        out[i] = (bright[i] * (1 - t) + dark[i] * t) * math.sin(math.pi * t) ** 2
+    return out
+
+
 def quack(seed):
     """The arcade pass (the ducks scattered): a duck's "kwa", 0.25 s: a buzzy square at 260 Hz
     sliding down to 210 Hz through two nasal formants (1.0 and 2.3 kHz), a quick attack."""
@@ -2392,6 +2456,7 @@ CITY = {"club_leak": lambda: [club_leak(71)], "metro_chime": lambda: [metro_chim
         "fountain_water": lambda: [fountain_water(77)],
         # Loop MW-4: everyday life's (city_life.gd, the trend queues through city_sounds.gd).
         "bark_small": lambda: [bark(81, 0)], "bark_mid": lambda: [bark(82, 1)], "bark_big": lambda: [bark(83, 2)],
+        "boar_grunt": lambda: [boar(91, False)], "boar_squeal": lambda: [boar(92, True)],
         "bike_bell": lambda: [bike_bell(84)], "watch_beep": lambda: [watch_beep(85)],
         "queue_chatter": lambda: [queue_chatter(86)], "phone_shutter": lambda: [phone_shutter(87)],
         "cafe_bell": lambda: [cafe_bell(88)],
@@ -2437,7 +2502,9 @@ CITY = {"club_leak": lambda: [club_leak(71)], "metro_chime": lambda: [metro_chim
         "pong_cup": lambda: [pong_cup(119)], "pong_rim": lambda: [pong_rim(120)],
         # The arcade pass (boat_race.gd): the nitro's roar, the hull's spray, the ducks' quack.
         "boat_nitro_loop": lambda: [boat_nitro_loop(121)], "boat_spray": lambda: [boat_spray(122)],
-        "quack": lambda: [quack(123)]}
+        "quack": lambda: [quack(123)],
+        "boat_gate_tick": lambda: [boat_gate_tick()], "boat_charge_ready": lambda: [boat_charge_ready()],
+        "boat_pass_whoosh": lambda: [boat_pass_whoosh(124)]}
 
 
 def main(out_dir, radio_dir=None, only=None):
