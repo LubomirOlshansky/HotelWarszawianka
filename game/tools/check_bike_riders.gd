@@ -514,7 +514,16 @@ func _check_wreck_racers(traffic: Traffic) -> void:
 		while t < 3.0 and not c.b_down:
 			bikes.step(1.0 / 60.0)
 			t += 1.0 / 60.0
-		var ws := traffic.graph.project(e, Vector2(c.bp.x, c.bp.z))
+		# Where the bike comes to rest is physics; the rule under test starts once a wreck holds
+		# the lane, so pin this crash's wreck on the lane point (the runner's bike can land past
+		# WRECK_SNAP, CI 22 Dec, and then nothing blocks at all).
+		var id := bikes.crashes.find(c)
+		traffic.call("_on_bike_down", id, at, yaw)
+		var w: Traffic.Driver = traffic._wrecks.get(id)
+		if w == null:
+			problems.append("7b: the %s's wreck holds no lane (%d free drivers)" % [who, traffic._free.size()])
+			continue
+		var ws := w.ls
 		var d: Traffic.Driver = traffic.add_crazy(e, lane, maxf(ws - 20.0, 1.0), 1) if who == "rival" else traffic.add_police(e, lane, maxf(ws - 20.0, 1.0))
 		if d == null:
 			problems.append("7b: no %s to drive up to the wreck" % who)
@@ -526,7 +535,6 @@ func _check_wreck_racers(traffic: Traffic) -> void:
 		var past := -1.0
 		var gave := -1.0
 		var t0 := t
-		var w: Traffic.Driver = traffic._wrecks.values()[0] if traffic.wreck_count() > 0 else null
 		while c.on and c.b_down and t - t0 < 10.0:
 			traffic.call("_process", 1.0 / 60.0)
 			bikes.step(1.0 / 60.0)
