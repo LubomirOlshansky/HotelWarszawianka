@@ -2030,7 +2030,7 @@ func _lit_flat(u: float, y: float) -> float:
 ## The light table of a filmed building (the Młotek light reel, 2026-12-22). A reel puts a site's key
 ## in here before the city builds: `FacadeKit.reel_sites["smolna_10"] = []`. That site's windows,
 ## shop glass and sign are then built dark, and each glowing pane is listed in the key's array:
-## {kind ("window", "blind", "shop" or "sign"), face, floor, flat, leaf, look (HomeLight), centre,
+## {kind ("window", "shop" or "sign"), face, floor, flat, leaf, look (HomeLight), centre,
 ## right, up, out, w, h} in world space, on the glass itself, so frames and mullions stay clear.
 ## Empty in the game: nothing is listed and every light is built as always.
 static var reel_sites := {}
@@ -2168,26 +2168,27 @@ const HOME_AMBER := 0.30
 const HOME_PALE := 0.69
 const HOME_COOL := 0.81
 const HOME_TV := 0.93
-const HOME_CURTAIN := Color("#efe6d2")
 
 
 ## A lived-in home's window at u, sill at y (absolute), the opening `h` tall and 2 * `hw` wide, in
 ## casements side by side of the relative widths in `sashes` ([1, 1, 1, 1], [1, 2, 1, 2]) (F,
 ## 2026-12-22: lit windows must read as homes, not as an office). Each sash is its own pane, all on
-## one night rank, so a room comes on whole; what hangs behind them differs by window: nothing (pale
-## warm), curtains at the sides or drawn (amber at night, cream by day), a half-lowered blind, a TV,
-## rarely a cool lamp. `light` pins one (HomeLight); `rank` pins when it is lit (0 with the first
-## lamps, 1 never; the same number for the windows of one flat; below 0 by hash). The frame shows
-## between the sashes. 4 triangles + 2 a sash, + 2 with a blind, + 2 with a `sill`.
+## one night rank, so a room comes on whole. The shader (building.gdshader home_room) draws the room
+## across the sashes: the lamp's pool, a bright ceiling, furniture on the sill, and what `light`
+## (HomeLight, by hash when AUTO) hangs there: nothing, side curtains, drawn ones, a half-lowered
+## blind, a TV, rarely a cool lamp; cloth shows pale by day. `rank` pins when it is lit (0 with the
+## first lamps, 1 never; below 0 by hash) and `seed` (0..1, below 0 by hash) the lamp's warmth and the
+## cloth: pass the same two for the windows of one flat. The frame shows between the sashes.
+## 4 triangles + 2 a sash, + 2 with a `sill`.
 func kit_home_window(u: float, y: float, h: float, hw: float, sashes: Array, frame: Color,
-		glass := PAL_GLASS_DARK, rank := -1.0, light := HomeLight.AUTO, sill := false) -> void:
+		glass := PAL_GLASS_DARK, rank := -1.0, light := HomeLight.AUTO, sill := false, seed := -1.0) -> void:
 	var f := _face
 	var deal := _hash01(u * 1.7 + 3.1, y * 0.61 + 0.7)
 	var at := _hash01(y * 1.3 + 5.9, u * 0.43 + 2.3) if rank < 0.0 else rank
 	var state := light
 	if state == HomeLight.AUTO:
-		state = HomeLight.OPEN if deal < 0.24 else (HomeLight.SIDES if deal < 0.50
-				else (HomeLight.DRAWN if deal < 0.74 else (HomeLight.BLIND if deal < 0.90
+		state = HomeLight.OPEN if deal < 0.32 else (HomeLight.SIDES if deal < 0.60
+				else (HomeLight.DRAWN if deal < 0.77 else (HomeLight.BLIND if deal < 0.90
 				else (HomeLight.TV if deal < 0.95 else HomeLight.COOL))))
 	_reel_tag["look"] = state
 	_kquad(u - hw - 0.07, u + hw + 0.07, y - 0.07, y + h + 0.07, f + 0.03, frame)
@@ -2196,32 +2197,26 @@ func kit_home_window(u: float, y: float, h: float, hw: float, sashes: Array, fra
 		total += part
 	var head := y + h - minf(0.12, h * 0.1)
 	var last := sashes.size() - 1
+	var pick := HOME_TV if state == HomeLight.TV else (HOME_COOL if state == HomeLight.COOL else HOME_PALE)
+	var own := _hash01(u * 3.7 + 1.9, y * 0.83 + 4.1) if seed < 0.0 else seed
+	# The room's code for the shader, in the pane's height, which a pane doesn't use: -2 - (kind + seed).
+	var room := -2.0 - (float(state - HomeLight.OPEN) + clampf(own, 0.02, 0.98))
+	var out := Vector3(_b.x, 0.0, _b.y)
+	var keep := _mode
 	var edge := u - hw
 	for k in sashes.size():
-		var pick := HOME_PALE
-		match state:
-			HomeLight.DRAWN:
-				pick = HOME_AMBER
-			HomeLight.SIDES:
-				pick = HOME_AMBER if k == 0 or k == last else HOME_PALE
-			HomeLight.TV:
-				pick = HOME_TV
-			HomeLight.COOL:
-				pick = HOME_COOL
-		# A curtain shows pale behind an unlit pane too, by day and at dusk.
-		var veil := glass.lerp(HOME_CURTAIN, 0.7) if pick < 0.5 else glass
-		# A small step inside the colour's band: the shader gives every pane number its own brightness.
-		pick += 0.045 * (_hash01(float(k) * 2.9 + u, y) * 2.0 - 1.0)
 		var next := edge + 2.0 * hw * float(sashes[k]) / maxf(total, 0.01)
-		_kquad(edge + (0.0 if k == 0 else 0.035), next - (0.0 if k == last else 0.035), y, head,
-				f + 0.055, veil, pack_pane(0, at, pick))
+		var from := edge + (0.0 if k == 0 else 0.035)
+		var to := next - (0.0 if k == last else 0.035)
+		var a := _w(from, f + 0.055)
+		var b := _w(to, f + 0.055)
+		var q0 := (from - u + hw) / (2.0 * hw)
+		var q1 := (to - u + hw) / (2.0 * hw)
+		_mode = _reel_pane(Vector3(a.x, y, a.y), Vector3(b.x, y, b.y), Vector3(a.x, head, a.y), pack_pane(0, at, pick))
+		_quad(Vector3(a.x, y, a.y), Vector3(b.x, y, b.y), Vector3(b.x, head, b.y), Vector3(a.x, head, a.y), out, glass,
+				Vector2(q0, 0.0), Vector2(q1, 0.0), Vector2(q1, 1.0), Vector2(q0, 1.0), room)
 		edge = next
-	if state == HomeLight.BLIND:
-		var drop := h * (0.30 + 0.35 * _hash01(u + 8.8, y * 0.3))
-		_kquad(u - hw + 0.02, u + hw - 0.02, head - drop, head, f + 0.08,
-				glass.lerp(HOME_CURTAIN, 0.85), pack_pane(0, at, HOME_AMBER))
-		if _reel != null:
-			(_reel as Array)[-1]["kind"] = "blind"
+	_mode = keep
 	_kquad(u - hw, u + hw, head, y + h, f + 0.055, KIT_SHADE)
 	if sill:
 		_kquad(u - hw - 0.14, u + hw + 0.14, y - 0.15, y - 0.07, f + 0.105, frame.lerp(Color.WHITE, 0.35))

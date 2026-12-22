@@ -98,7 +98,7 @@ const S10_FLOORS := 8
 const S10_TOP := 27.8
 ## The corner balconies glazed in by their owners, counted from the lowest.
 const S10_GLAZED: Array[int] = [0, 2, 4, 6, 7]
-const S10_WALL := Color("#c9c5b8")
+const S10_WALL := Color("#bfbeb7")
 const S10_COPING := Color("#e4e1d7")
 const S10_ROOF := Color("#5d5250")
 const S10_FASCIA := Color("#45454a")
@@ -106,10 +106,11 @@ const S10_RED := Color("#d5333c")
 ## The stair and lift room on the roof, in the east front's frame (north of the corner, back from the face).
 const S10_ROOM := Rect2(13.5, -9.22, 9.6, 8.0)
 const S10_ROOM_H := 2.3
-const S10_VENTS: Array[Vector2] = [Vector2(7.5, -6.6), Vector2(28.5, -6.4), Vector2(35.5, -6.4)]
+const S10_VENTS: Array[Vector2] = [Vector2(7.5, -6.6), Vector2(28.0, -6.4), Vector2(36.5, -6.4)]
 const S10_FLAT := 5.9
 const S10_RAIL := Color("#8fa0a2")
 const S10_SHOP_GLASS := Color("#4b5a63")
+const S10_FILM := Color("#8c7440")
 const S10_LETTER := Color("#f3f1ea")
 const S10_STEP := Color("#a9a7a1")
 const S10_EAVES := 0.9
@@ -599,7 +600,7 @@ func _build_smolna_10(_site: Dictionary) -> void:
 		for storey in range(2, S10_FLOORS):
 			var deck := sills[storey] - 0.86
 			kit_reel_tag("east_door", storey + 1, 2 * S10_STACKS.find(u) + 2)
-			kit_casement(u - 0.35, deck + 0.10, 2.03, 0.40, SN_FRAME, SN_GLASS, Bars.NONE, false)
+			kit_home_window(u - 0.35, deck + 0.10, 1.86, 0.40, [1], SN_FRAME, SN_GLASS)
 			kit_balcony_run(u - 0.80, u + 0.80, deck, Rail.GLASS, S10_RAIL, S10_WALL.darkened(0.22), 0.95, S10_WALL)
 	_s10_corner_stack(sills, look)
 	_s10_street_side(base, sills, look)
@@ -630,7 +631,7 @@ func _s10_parapet(top: float) -> void:
 	_prism(room, top - 0.45, top + S10_ROOM_H, S10_WALL, S10_ROOF, M_STONE, M_STONE)
 	kit_ledge_ring(room, top + S10_ROOM_H - 0.18, 0.22, S10_COPING, 0.07)
 	for vent: Vector2 in S10_VENTS:
-		_kbox(vent.x - 0.75, vent.x + 0.75, vent.y - 0.32, vent.y + 0.32, top - 0.45, top + 0.62, S10_WALL.darkened(0.08))
+		_kbox(vent.x - 2.1, vent.x + 2.1, vent.y - 0.32, vent.y + 0.32, top - 0.45, top + 0.62, S10_WALL.darkened(0.08))
 
 
 ## The corner flats' deep balconies: plaster parapets, most of them glazed in later.
@@ -656,7 +657,7 @@ func _s10_corner_stack(sills: Array[float], look: Array) -> void:
 		var rank := _hash01(float(storey) * 3.3, 7.1)
 		var light: HomeLight = [HomeLight.OPEN, HomeLight.SIDES, HomeLight.OPEN, HomeLight.DRAWN, HomeLight.SIDES][S10_GLAZED.find(storey)]
 		kit_face(depth - 0.06)
-		kit_home_window((from + to) * 0.5, low, high - low, (to - from) * 0.5 - 0.09, [1, 1, 1, 1, 1], SN_FRAME, SN_GLASS, rank, light)
+		kit_home_window((from + to) * 0.5, low, high - low, (to - from) * 0.5 - 0.09, [1, 1, 1, 1, 1], SN_FRAME, SN_GLASS, rank, light, false, rank)
 		# The enclosure's ends, seen along the street and from the car park.
 		var out := _b
 		var south_end := _w(from + 0.05, 0.0)
@@ -664,7 +665,7 @@ func _s10_corner_stack(sills: Array[float], look: Array) -> void:
 		kit_reel_tag("east_ends", storey + 1, 0)
 		for end: Array in [[south_end, south_end + out * (depth - 0.03)], [north_end + out * (depth - 0.03), north_end]]:
 			kit_front(end[0], end[1])
-			kit_home_window((depth - 0.03) * 0.5, low, high - low, depth * 0.5 - 0.14, [1], SN_FRAME, SN_GLASS, rank, light)
+			kit_home_window((depth - 0.03) * 0.5, low, high - low, depth * 0.5 - 0.14, [1], SN_FRAME, SN_GLASS, rank, light, false, rank)
 		if storey == S10_FLOORS - 1:
 			_s10_front(Side.EAST, base, look)
 			_kbox(from, to, 0.01, depth + 0.02, high + 0.07, high + 0.19, S10_WALL.darkened(0.12))
@@ -685,8 +686,9 @@ func _s10_street_side(base: float, sills: Array[float], look: Array) -> void:
 	kit_reel_tag("shop_street", 0, 0)
 	kit_curtain_grid(2.75, 5.55, [low + 0.12, low + 1.95, high - 0.12], 2, S10_SHOP_GLASS, S10_FASCIA.darkened(0.25),
 			[Vector2i(0, 0), Vector2i(1, 0)], pack_pane(0, 0.0, HOME_PALE), 0.09, 0.10, false, pack_pane(0, 0.0, HOME_AMBER))
-	kit_curtain_grid(7.05, 8.35, [low + 0.05, low + 1.95, high - 0.12], 1, Color("#a98c4d"), S10_FASCIA.darkened(0.25),
+	kit_curtain_grid(7.05, 8.35, [low + 0.05, low + 1.95, high - 0.12], 1, S10_FILM, S10_FASCIA.darkened(0.25),
 			[], pack_pane(0, 0.0, HOME_PALE), 0.09, 0.10, false, pack_pane(0, 0.0, HOME_AMBER))
+	_kquad(7.12, 8.28, low + 0.12, low + 1.88, 0.12, S10_FILM, M_LAMP)
 	kit_face(0.0)
 	kit_ledge(0.02, width, base + S10_FASCIA_LOW, S10_FASCIA_TOP - S10_FASCIA_LOW, S10_FASCIA, 0.24)
 	kit_face(0.24)
@@ -730,7 +732,12 @@ func _s10_shop(base: float) -> void:
 	# South: the entrance, three display bays, the lit steps.
 	var width := kit_front(S10_SHOP[0], S10_SHOP[1])
 	kit_reel_tag("shop_entrance", 0, 0)
-	kit_face(-2.1)
+	_kquad(0.0, door_end, base + 0.75, high, -2.06, S10_FASCIA)
+	_kquad(door_end, door_end + 0.45, base + 0.5, high, 0.035, S10_FASCIA)
+	kit_front(_w(door_end, -2.1), _w(door_end, 0.0))
+	_kquad(0.0, 2.1, base + 0.75, high, 0.035, S10_FASCIA)
+	kit_front(S10_SHOP[0], S10_SHOP[1])
+	kit_face(-2.03)
 	kit_curtain_grid(0.35, door_end - 0.2, [base + 0.78, base + 2.95, high - 0.06], 3, S10_SHOP_GLASS, frame,
 			[], pack_pane(0, 0.0, HOME_PALE), 0.10, 0.12, false, pack_pane(0, 0.0, HOME_AMBER))
 	kit_face(0.0)
@@ -742,12 +749,16 @@ func _s10_shop(base: float) -> void:
 	kit_stair_flight(_w(door_end * 0.5, 1.72), _w(door_end * 0.5, 0.02), _s10_ground(_w(door_end * 0.5, 1.72)), base + 0.75,
 			door_end - 0.2, 5, S10_STEP, StairSide.CLOSED, StairSide.CLOSED)
 	_s10_rails(base, door_end)
-	# East: six display bays facing the car park. North: a plain service wall with one window.
+	# East: five display bays facing the car park, the far three behind ochre film. North: a plain service wall with one window.
 	width = kit_front(S10_SHOP[1], S10_SHOP[2])
 	kit_reel_tag("shop_east", 0, 0)
-	kit_curtain_grid(0.06, width - 0.25, [low, base + 2.42, high], 6, S10_SHOP_GLASS, frame,
-			[Vector2i(2, 0), Vector2i(4, 0), Vector2i(5, 0), Vector2i(1, 1), Vector2i(4, 1)], pack_pane(0, 0.0, HOME_PALE), 0.12, 0.13, false, pack_pane(0, 0.0, HOME_AMBER))
-	_s10_posters(0.06, width - 0.25, 6, base, [Color("#6f63b8"), Color("#c07a3a"), SN_CLEAR, Color("#b5486b"), SN_CLEAR, Color("#2f8f9c")])
+	kit_curtain_grid(0.06, width - 0.25, [low, base + 2.42, high], 5, S10_SHOP_GLASS, frame,
+			[Vector2i(1, 1), Vector2i(4, 1)], pack_pane(0, 0.0, HOME_PALE), 0.12, 0.13, false, pack_pane(0, 0.0, HOME_AMBER))
+	_s10_posters(0.06, width - 0.25, 5, base, [Color("#8f86c4"), Color("#b5486b"), SN_CLEAR, SN_CLEAR, SN_CLEAR])
+	kit_reel_tag("posters", 0, 2)
+	for k in range(2, 5):
+		var bay := (width - 0.31) / 5.0
+		_kquad(0.06 + bay * k + 0.09, 0.06 + bay * (k + 1) - 0.09, base + 0.61, base + 2.34, 0.09, S10_FILM, M_LAMP)
 	_s10_sign(base)
 
 
