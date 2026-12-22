@@ -9736,7 +9736,11 @@ const MINOR_ROAD_BIAS := 0.25
 ## Service lanes a landmark site has paved over (their ends, x z): the Empik square's old lane up
 ## the Metropol front (OSM 794's ends; landmarks/centre.gd _build_square), whose asphalt drew
 ## through the square's paving in dark patches (F, 2026-12-01, the day 1 / day 20 reel).
-const PAVED_OVER := [[Vector2(-852.2, 593.2), Vector2(-881.0, 517.6)]]
+## The Presidential Palace's forecourt is stone slabs with no asphalt (3D view, 2026-12-22): its
+## loop and its two ways out (landmarks/plac.gd _prez_ground paves them).
+const PAVED_OVER := [[Vector2(-852.2, 593.2), Vector2(-881.0, 517.6)],
+		[Vector2(-572.6, -995.2), Vector2(-558.8, -966.9)], [Vector2(-558.8, -966.9), Vector2(-592.0, -950.8)],
+		[Vector2(-607.0, -979.1), Vector2(-572.6, -995.2)]]
 func _paved_over(r: Dictionary) -> bool:
 	if str(r.get("k", "")) != "service":
 		return false
