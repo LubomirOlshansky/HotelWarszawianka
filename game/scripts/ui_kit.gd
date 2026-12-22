@@ -90,7 +90,7 @@ const T_META := 14.0
 const T_SUB := 13.0
 const T_LABEL := 13.0
 ## The smallest size there is (Apple's floor): a tile's caption where 13 would not fit (the phone's
-## app names, the garage's prices) and the test cards. Everything else starts at T_LABEL.
+## app names, the garage's prices, the chair race's fixed boxes) and the test cards. Everything else starts at T_LABEL.
 const T_FINE := 11.0
 
 const R_SMALL := 6.0

@@ -7096,7 +7096,7 @@ func _draw_lesson() -> void:
 func _draw_lesson_words(at: Vector2, above: bool) -> void:
 	if _lesson_done or not _lesson_choice_fits:
 		return
-	var font := UiKit.font_for(600)
+	var font := ThemeDB.fallback_font  # immediate text: the v2 font drew white blocks on the A56 (check_ui_kit)
 	var fs := _px(UiKit.T_BODY * Access.text_scale)
 	var pad := Vector2(8.0, 3.0) * pt
 	var size_ := font.get_string_size(_spot_words, HORIZONTAL_ALIGNMENT_LEFT, -1, fs) + pad * 2.0

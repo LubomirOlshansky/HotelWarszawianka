@@ -427,7 +427,7 @@ func button(ci: CanvasItem, r: Rect2, title: String, primary := false,
 		title_box = Rect2(title_box.position + Vector2(22 * pt, 0), title_box.size - Vector2(22 * pt, 0))
 	if not caption.is_empty():
 		var sub := Rect2(title_box.position + Vector2(0, r.size.y - 18 * pt), Vector2(title_box.size.x, 15 * pt))
-		label(ci, sub, caption, UiKit.T_LABEL, Color(ink if primary else UiKit.SUB, alpha),
+		label(ci, sub, caption, UiKit.T_FINE, Color(ink if primary else UiKit.SUB, alpha),
 			HORIZONTAL_ALIGNMENT_CENTER, 1, 500, false, 0, true)
 		title_box.size.y -= 16 * pt
 	label(ci, snap(title_box), title, role, Color(UiKit.SUB if quiet and not selected else ink, alpha),
