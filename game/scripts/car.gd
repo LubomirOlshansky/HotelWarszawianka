@@ -397,6 +397,10 @@ var braking := false
 ## still on the brake (a held brake at a standstill would reverse it into whatever is
 ## behind) and never counts as pinned. A player holding BRAKE to reverse is not parked.
 var parked := false
+## The quality crossed High (main.gd `_set_quality`): the body is swapped for its other level of
+## detail when the car next stands still (below DETAIL_SWAP_SPEED m/s), never mid-drive.
+var detail_pending := false
+const DETAIL_SWAP_SPEED := 0.5
 ## Quest stop assist (2026-10-31, stop_assist.gd): stopping exactly in a small ring with a finger
 ## was the hardest part of every pickup and drop-off. The game sets assist_at to the ring of the
 ## quest on now (Vector3.INF: none) and assist_reach to its radius; the car then caps its own
@@ -628,6 +632,9 @@ func flash_lights() -> void:
 
 
 func _process(dt: float) -> void:
+	if detail_pending and absf(forward_speed) < DETAIL_SWAP_SPEED:
+		detail_pending = false
+		set_model(model)
 	# G13b: the nitro's flame flickers while it burns (one small unshaded mesh, hidden otherwise).
 	if nitro_on != _flame.visible:
 		_flame.visible = nitro_on
