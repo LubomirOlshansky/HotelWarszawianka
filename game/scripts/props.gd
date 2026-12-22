@@ -1802,6 +1802,25 @@ static func add_ticket_machine(st: SurfaceTool, xf: Transform3D) -> void:
 			xf.basis.orthonormalized() * Vector3.LEFT, Vector3.DOWN, px, Color("#2b2f36"), LIT_SIGN)
 
 
+## A car park's sign (D-18): a blue square with a white P on a 2.4 m grey pole, the plate towards -z.
+## ~60 triangles.
+static func add_parking_sign(st: SurfaceTool, xf: Transform3D) -> void:
+	_xbox(st, xf, Vector3(0, 1.2, 0), Vector3(0.07, 2.4, 0.07), Color("#7c8087"))
+	_xbox(st, xf, Vector3(0, 2.3, -0.05), Vector3(0.72, 0.72, 0.03), Color("#f2f2ee"))
+	_xbox(st, xf, Vector3(0, 2.3, -0.075), Vector3(0.64, 0.64, 0.03), Color("#1f5fae"))
+	var px := 0.07
+	PixelFont.add_quads(st, "P", xf * Vector3(PixelFont.width("P") * px * 0.5, 2.3 + (PixelFont.BODY + 3.5) * px * 0.5, -0.1),
+			xf.basis.orthonormalized() * Vector3.LEFT, Vector3.DOWN, px, Color("#f2f2ee"), FIXED)
+
+
+## A parking meter (parkomat): a dark 1.5 m post box with a lit screen and a blue P band, front to
+## -z. ~50 triangles.
+static func add_parking_meter(st: SurfaceTool, xf: Transform3D) -> void:
+	_xbox(st, xf, Vector3(0, 0.75, 0), Vector3(0.34, 1.5, 0.26), Color("#3a3e44"))
+	_xbox(st, xf, Vector3(0, 1.2, -0.14), Vector3(0.22, 0.22, 0.03), Color("#8fd6ff"), LIT_WINDOW)
+	_xbox(st, xf, Vector3(0, 1.6, 0), Vector3(0.38, 0.22, 0.3), Color("#1f5fae"))
+
+
 ## An ice-cream cart (LODY, ice cream): a white box on two wheels with a striped awning on two
 ## posts and the word on a board; 1.6 m wide. ~200 triangles.
 static func add_ice_cream_cart(st: SurfaceTool, xf: Transform3D, awning: Color) -> void:

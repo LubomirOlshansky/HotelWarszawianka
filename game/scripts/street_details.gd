@@ -71,6 +71,10 @@ static func add_item(st: SurfaceTool, kind: String, xf: Transform3D, colour: Str
 			Props.add_patio_heater(st, xf)
 		"shelter":
 			Props.add_tram_shelter(st, xf)
+		"parking_sign":
+			Props.add_parking_sign(st, xf)
+		"meter":
+			Props.add_parking_meter(st, xf)
 
 
 ## Builds the meshes and the colliders; `map` gives the ground (map_builder.ground_height).

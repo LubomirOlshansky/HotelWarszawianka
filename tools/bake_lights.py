@@ -30,6 +30,7 @@ from time import perf_counter
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 import bake_furniture
+import mlotek_carpark
 
 PX = 1.0             # metres per pixel (matches ao.bin)
 RADIUS = {"sodium": 15.0, "led": 12.0}
@@ -745,6 +746,8 @@ def main(map_dir):
         hx, hz, _, channel, fixture, _ = heads[i:i + 6]
         px, pz, yaw = lamps_rows[fixture * 7:fixture * 7 + 3]
         pools.append((px, pz, yaw, "sodium" if channel == bake_furniture.WARM else "led", None, (hx, hz), False))
+    # The car park by Młotek: two lanterns share one lamp's light, or white cars under them burn out.
+    dimmed = {(l["x"], l["z"]): mlotek_carpark.HEAD_POWER for l in mlotek_carpark.lamps()}
     counts = {"sodium": 0, "led": 0}
     for (px, pz, a, fixed, profile, head, fading_legacy) in pools:
         # Retain the old pool offset for every other fixture: the head hangs out along the arm,
@@ -769,6 +772,7 @@ def main(map_dir):
             counts[kind] += 1
         radius = PASTORAL_RADIUS if pastoral else RADIUS[kind]
         peak = PASTORAL_PEAK if pastoral else PEAK[kind]
+        peak *= dimmed.get((px, pz), 1.0)
         skirt, core, core_r = 0.7, 0.3, 3.2
         if profile is not None:
             tx, tz, across = profile

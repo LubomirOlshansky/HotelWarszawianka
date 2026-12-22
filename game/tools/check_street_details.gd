@@ -8,7 +8,8 @@ extends SceneTree
 const StreetDetails := preload("res://scripts/street_details.gd")
 const Fakes := preload("res://tools/fakes.gd")
 const MAX_TRIS_CELL := 25000
-const KINDS := ["kiosk", "stall", "cafe", "planter", "column", "bollards", "ball_bollard", "cart", "post", "ticket", "bench", "heater", "shelter"]
+const KINDS := ["kiosk", "stall", "cafe", "planter", "column", "bollards", "ball_bollard", "cart", "post", "ticket", "bench", "heater", "shelter",
+		"parking_sign", "meter"]
 
 var _problems := 0
 

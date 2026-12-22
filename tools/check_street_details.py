@@ -35,6 +35,8 @@ def main():
         bad.append("%d items, over %d" % (total, B.MAX_ITEMS))
     pl = B.Placer(data)
     sectors = collections.Counter()
+    beside = {tuple(row[:2]): B.beside_of(area) for area in B.point_fixes(data).values()
+              for row in area.get("bollards", []) + area.get("furniture", [])}
     for kind, x, z, yaw, colour in items:
         if kind not in B.KINDS:
             bad.append("unknown kind %s" % kind)
@@ -42,7 +44,7 @@ def main():
         sectors[(int(x // B.SECTOR), int(z // B.SECTOR))] += 1
         if pl.excluded(x, z):
             bad.append("%s at %.1f,%.1f is in an excluded area" % (kind, x, z))
-        skip = ("shelter", "platform", "island") if kind in ("post", "ticket") else ()
+        skip = ("shelter", "platform", "island") if kind in ("post", "ticket") else beside.get((x, z), ())
         if colour == B.ON_PLATFORM:
             skip = B.PLATFORM_SKIP
         why = pl.solids.blocked(x, z, (B.PLATFORM_R if colour == B.ON_PLATFORM else B.RADIUS[kind]) - 0.05, skip=skip)
