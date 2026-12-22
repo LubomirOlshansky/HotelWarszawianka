@@ -1507,7 +1507,7 @@ func _rebuild() -> void:
 	_screen.quit_what = quit_what
 	_screen.now_entry = book.get("now", {})
 	_screen.next_step = next_step
-	_screen.next_trip = next_trip
+	_screen.car = book.get("car", Vector2.INF)
 	if _screen.visible:
 		_screen.show_book(tabs)
 	_fit()
@@ -1515,10 +1515,6 @@ func _rebuild() -> void:
 
 ## The one next step (phone.gd `next_step`), the same as Pause and the driving screen show. Set before `set_book`.
 var next_step: Dictionary = {}
-
-
-## The job by road the phone would guide to ({} none), for QUESTS' front page.
-var next_trip: Dictionary = {}
 
 
 ## A phone-only chapter still has a destination in STORY.

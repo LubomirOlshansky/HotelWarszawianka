@@ -2495,8 +2495,8 @@ func _check_quests_screen(fm: Control, where: String, pt: float, safe: Rect2) ->
 	var tab_keys: Array = (fm.tabs as Array).map(func(t: Dictionary) -> String: return str(t["key"]))
 	if tab_keys != ["stories", "jobs", "rivals", "collection", "steps"]:
 		problems.append("%s: the groups are %s (want stories, jobs, rivals, collection, steps)" % [where, tab_keys])
-	# UI critique step 4 (22 Dec): the button opens the front page, at most three cards and one gold action.
-	await _check_front(fm, scr, where, pt, safe)
+	# Layout B (F, 22 Dec): the groups down the side, the open one with its rows, the sheet.
+	await _check_groups(fm, scr, f, where, pt, safe)
 	fm.open_screen("steps")
 	await process_frame
 	await _check_screen_layout(scr, where + " steps", pt, safe)
@@ -2790,55 +2790,44 @@ func _quests_screen_done(fm: Control, on_pick: Callable, on_rival: Callable, on_
 	fm.close_screen()
 
 
-## The QUESTS screen's layout on the tab shown: its parts inside the safe area and clear of each
-## other (the detail's buttons inside the detail), MIN_TOUCH targets, the fonts.
-## The QUESTS front page: the cards and the group buttons fit, none is under 44 pt or cut, one action is
-## gold, and every group button opens the list with that group's name in view.
-func _check_front(fm: Control, scr: Control, where: String, pt: float, safe: Rect2) -> void:
-	if not scr.front:
-		problems.append("%s: the QUESTS button did not open the front page" % where)
-		return
-	await _check_screen_layout(scr, where + " front page", pt, safe)
-	var cards := (scr.get("_cards") as Control).get_children()
-	if cards.size() < 2 or cards.size() > 3:
-		problems.append("%s: the front page has %d cards (want two or three)" % [where, cards.size()])
-	var acts := 0
-	for i in cards.size():
-		var act := cards[i].find_child("go", true, false) as Button
-		if act == null:
-			problems.append("%s: card %d has no action" % [where, i])
-			continue
-		acts += 1
-		_check_touch("%s card %d action" % [where, i], act.get_global_rect(), pt, safe)
-		if not (cards[i] as Control).get_global_rect().grow(0.5).encloses(act.get_global_rect()):
-			problems.append("%s: card %d's action sticks out of it" % [where, i])
+## The QUESTS menu's groups (F 2026-12-22, layout B): every group is in view on every phone, a quest's NOW
+## line included, a tap opens it with its picked row in view, and the screen opens on the game's next step.
+func _check_groups(fm: Control, scr: Control, f: Dictionary, where: String, pt: float, safe: Rect2) -> void:
+	var rail := scr.get("_rail") as Control
+	var box := (scr.get("_rail_scroll") as Control).get_global_rect().grow(1.0)
 	var keys: Array[String] = []
-	for b: Button in (scr.get("_groups") as Control).get_children():
+	for b: Button in rail.get_children():
 		_check_touch("%s %s" % [where, b.name], b.get_global_rect(), pt, safe)
+		if not box.encloses(b.get_global_rect()):
+			problems.append("%s: the group %s is out of view" % [where, b.name])
 		keys.append(String(b.name).trim_prefix("tab_"))
-	if "collection" in keys or keys.is_empty() or acts == 0:
-		problems.append("%s: the front page's groups are %s" % [where, keys])
+	if "collection" in keys or keys.size() != (fm.tabs as Array).size() - 1:
+		problems.append("%s: the groups down the side are %s" % [where, keys])
 	for key in keys:
-		fm.open_screen()
-		await process_frame
-		_history_tap(scr.get_viewport(), ((scr.get("_groups") as Control).get_node("tab_" + key) as Control).get_global_rect())
+		_history_tap(scr.get_viewport(), (rail.get_node("tab_" + key) as Control).get_global_rect())
 		for i in 4:
 			await process_frame
-		var head := scr.find_child("group_" + key, true, false) as Control
-		var box := (scr.get("_list_scroll") as Control).get_global_rect().grow(1.0)
-		if scr.front or scr.tab != key or head == null or not box.encloses(head.get_global_rect()):
-			problems.append("%s: the %s button did not open the list on its group" % [where, key])
-	# One tap back to the cards.
-	var home := scr.find_child("to_front", true, false) as Button
-	if home == null:
-		problems.append("%s: the list has no way back to the front page" % where)
-	else:
-		home.pressed.emit()
-		await process_frame
-		if not scr.front:
-			problems.append("%s: the list's button did not bring the front page back" % where)
+		var row := scr.find_child("row_%d" % int(scr.pick), true, false) as Control
+		var list := (scr.get("_list_scroll") as Control).get_global_rect().grow(1.0)
+		if scr.tab != key or row == null or not list.encloses(row.get_global_rect()):
+			problems.append("%s: the %s button did not open its group with a row in view" % [where, key])
+		await _check_screen_layout(scr, where + " group " + key, pt, safe)
+	# What Pause and the map name as next is the row the menu opens on, and the only one marked.
+	fm.next_step = {"kind": "garage", "id": "garage", "title": ["Warsztat", "Garage"], "line": ["Warsztat", "Garage"], "entry": {}, "colour": UiKit.GOLD}
+	fm.set_book(f.duplicate(true), fm.quest_pick)
+	scr.tab = ""
+	fm.open_screen()
+	await process_frame
+	var marks := scr.find_children("next", "Label", true, false).filter(func(l: Node) -> bool: return not l.is_queued_for_deletion())
+	if str(scr.picked().get("id", "")) != "job_garage" or marks.size() != 1:
+		problems.append("%s: with the garage next QUESTS opens on %s with %d NEXT marks" % [where, scr.picked().get("id", ""), marks.size()])
+	fm.next_step = {}
+	fm.set_book(f.duplicate(true), fm.quest_pick)
+	scr.tab = ""
 
 
+## The QUESTS screen's layout on the tab shown: its parts inside the safe area and clear of each
+## other (the detail's buttons inside the detail), MIN_TOUCH targets, the fonts.
 func _check_screen_layout(scr: Control, where: String, pt: float, safe: Rect2) -> void:
 	await process_frame
 	var rs: Dictionary = scr.rects()
@@ -2846,10 +2835,8 @@ func _check_screen_layout(scr: Control, where: String, pt: float, safe: Rect2) -
 	# is the header's MAPA tab, ZADANIA a list and its sheet, KOLEKCJA a grid of tiles.
 	var hubbed: bool = scr.hub()
 	var need := ["back", "tabs", "list", "detail"]
-	if hubbed and scr.front:
-		need = ["front", "card_0"]
-	elif hubbed:
-		need = ["grid"] if scr.tab == "collection" else ["list", "detail"]
+	if hubbed:
+		need = ["grid"] if scr.tab == "collection" else ["rail", "list", "detail"]
 	for k in need:
 		if not rs.has(k):
 			problems.append("%s: no %s" % [where, k])
@@ -2875,7 +2862,7 @@ func _check_screen_layout(scr: Control, where: String, pt: float, safe: Rect2) -
 			_check_touch(where + " " + str(k), rs[k], pt, safe)
 			if not (rs["detail"] as Rect2).grow(0.5).encloses(rs[k]):
 				problems.append("%s: the button %s is outside the detail" % [where, k])
-	var parts := ["back", "tabs", "list", "detail", "now", "grid"]
+	var parts := ["back", "tabs", "rail", "list", "detail", "now", "grid"]
 	for i in parts.size():
 		for j in range(i + 1, parts.size()):
 			if rs.has(parts[i]) and rs.has(parts[j]) and (rs[parts[i]] as Rect2).intersects(rs[parts[j]]):

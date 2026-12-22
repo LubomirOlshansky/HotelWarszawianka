@@ -4763,8 +4763,7 @@ func _fill_map_list(entries: Array) -> void:
 	var step_id := str(main_step.get("id", ""))
 	hud.full_map.set_next([main_step.get("pl", ""), main_step.get("en", "")], main_step.get("at", Vector2.INF),
 			step_id.trim_prefix("story_") if step_id.begins_with("story_") else "")
-	if phone != null:
-		phone.hand_next(hud.full_map)
+	hud.full_map.next_step = phone.next_step() if phone != null else {}
 	var route := jobs.stand_entry(jobs.next_stand) if quest_pin.is_empty() and jobs != null and jobs.pointing() else quest_pin
 	hud.full_map.set_book(f, route)
 

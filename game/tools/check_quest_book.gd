@@ -42,7 +42,7 @@ const KEYS := ["quests", "new", "next", "tracked", "invite", "invite_later", "qu
 		"f_when", "f_nearest", "f_stake", "f_skill", "f_turf", "f_found", "v_rival_won", "v_rival_open",
 		"v_rival_locked", "col_districts", "col_districts_about", "col_syrenki", "col_syrenki_about",
 		"col_tapes", "col_tapes_about", "col_places", "col_places_about",
-		"story_head", "story_head_done", "v_arc_next", "v_arc_later", "v_arc_gold", "v_arc_silver", "f_arc_hour",
+		"story_head", "story_head_done", "rail_of", "v_arc_next", "v_arc_later", "v_arc_gold", "v_arc_silver", "f_arc_hour",
 		"f_arc_result", "arc_again", "arc_prerequisite", "napkin_added", "arc_napkin", "f_league", "f_races", "f_records", "f_medals", "f_skins",
 		"v_races", "v_records", "f_unlock", "unlock_bokiem", "unlock_meet", "unlock_boat"]
 
@@ -120,7 +120,7 @@ func _initialize() -> void:
 	_invites()
 	_arc(f)
 	_chairs(f)
-	_front(f)
+	_menu(f)
 	if _problems == 0:
 		print("check_quest_book: OK (%d tabs, %d words, %d icons named)" % [QuestBook.tabs(f).size(), KEYS.size(), QuestBook.ICONS.size()])
 		quit(0)
@@ -129,44 +129,41 @@ func _initialize() -> void:
 		quit(1)
 
 
-## UI critique step 4 (22 Dec): the front page offers at most three different things that can be started,
-## the third one never done; an activity stands once in the list; later chapters fold away.
-func _front(f: Dictionary) -> void:
+## Layout B (F, 22 Dec): QUESTS opens on the game's next step, a row says its distance once, and an activity
+## stands once in the menu.
+func _menu(f: Dictionary) -> void:
 	var g: Dictionary = f.duplicate(true)
 	g["arc"] = QuestBook.StoryArc.rows({}, g["jobs"])
 	var tabs := QuestBook.tabs(g)
-	var cards := QuestBook.cards(tabs)
-	var kicks := cards.map(func(c: Dictionary) -> String: return c["kick"])
-	_expect(cards.size() >= 2 and cards.size() <= 3 and "front_near" in kicks, "the front page's cards: %s" % [kicks])
-	var ids := {}
-	for c: Dictionary in cards:
-		ids[QuestBook.twin(tabs, str(c["id"]))] = true
-		_expect(not (c["button"] as Dictionary).is_empty(), "card %s can be started" % c["id"])
-		_expect(str(QuestBook.find(tabs, str(c["id"]))[0]) != "", "card %s opens its own row" % c["id"])
-		if c["kick"] == "front_near":
-			_expect(c["id"] == "job_kebab" and c["button"]["entry"]["id"] == "k_near", "the nearest job is on the card: %s" % c["id"])
-		if c["kick"] == "front_fresh":
-			_expect(int(c["item"]["count"]) == 0, "NOT TRIED YET shows a thing never done: %s" % c["id"])
-	_expect(ids.size() == cards.size(), "the cards are different things: %s" % [ids.keys()])
-	# The game's next step is a trip: that job leads, with its road distance, as on Pause and the map.
-	var trip: Dictionary = (g["entries"][3] as Dictionary).duplicate()
-	trip["road"] = 417.0
-	var led := QuestBook.cards(tabs, {"kind": "trip"}, trip)
-	_expect(led[0]["kick"] == "front_near" and str(led[0]["sub"][0]).begins_with("417 m"), "the next step's job leads: %s" % [led[0]["sub"]])
+	# The next step's row: the chapter, the job by road, the garage; none when the menu has no such row.
+	for want: Array in [[{"kind": "story", "id": "tajny"}, "arc_tajny"], [{"kind": "garage", "id": "garage"}, "job_garage"],
+			[{"kind": "trip", "id": "k_near", "entry": {"group": "kebab"}}, "job_kebab"], [{}, ""], [{"kind": "pin", "id": "x"}, ""]]:
+		var at := QuestBook.next_row(tabs, want[0])
+		var got := ""
+		for t: Dictionary in tabs:
+			if t["key"] == at[0]:
+				got = str(t["items"][at[1]]["id"])
+		_expect(got == want[1], "the next step %s is the row %s (got %s)" % [want[0], want[1], got])
+	# A row says its distance once, at the right edge.
+	var row := {"sub": ["320 m płn.-wsch. · Bartek", "320 m NE · Bartek"], "at": Vector2(1400, 0)}
+	_expect(QuestBook.brief(row) == ["Bartek", "Bartek"], "a row's line drops its distance: %s" % [QuestBook.brief(row)])
+	_expect(QuestBook.far(row, Vector2.ZERO) == ["1,4 km", "1.4 km"] and QuestBook.far(row, Vector2(1080, 0))[1] == "320 m"
+			and QuestBook.far({}, Vector2.ZERO)[1] == "", "a row's distance: %s" % [QuestBook.far(row, Vector2.ZERO)])
+	_expect(QuestBook.brief({"sub": ["Bartek · teraz", "Bartek · next"]}, true) == ["Bartek", "Bartek"], "the NEXT row says next once")
+	# RACES starts with what can be raced: a locked row never stands above an open one.
+	for t: Dictionary in tabs:
+		if t["key"] == "rivals":
+			var waits: Array = (t["items"] as Array).map(func(it: Dictionary) -> bool: return it["future"])
+			_expect(waits.rfind(false) < waits.find(true) or not true in waits, "locked races stand last: %s" % [waits])
 	# The list: no group for the collection, First steps first, nothing twice.
 	var groups := QuestBook.groups(tabs)
 	_expect(groups[0]["key"] == "steps" and groups.all(func(t: Dictionary) -> bool: return t["key"] != "collection"), "First steps lead the list, the collection has its own page")
 	var seen := {}
 	for t: Dictionary in groups:
-		for i: int in QuestBook.shown(tabs, t, true):
+		for i: int in QuestBook.shown(tabs, t):
 			var id := QuestBook.twin(tabs, str(t["items"][i]["id"]))
 			_expect(not seen.has(id), "%s stands in the list twice" % id)
 			seen[id] = true
-	for t: Dictionary in groups:
-		if t["key"] == "story":
-			var now := QuestBook.shown(tabs, t, false)
-			_expect(now.size() >= 1 and now.size() < (t["items"] as Array).size() and not bool(t["items"][now[-1]]["future"]),
-					"later chapters fold away: %d of %d" % [now.size(), (t["items"] as Array).size()])
 
 
 func _words() -> void:
