@@ -492,6 +492,20 @@ var _wallet_respect := 0
 var _wallet_gain := 0
 var _wallet_flash := 0.0
 const WALLET_FLASH := 2.2
+## The quiet driving screen (UX critique step 5, F's go 2026-12-22): the wallet shows for this long after
+## the money or the stars change (Pause always has them), and RADIO is one round button that opens into
+## the station and NEXT for this long after a tap or a new station.
+const WALLET_SHOW := 4.0
+const RADIO_SHOW := 4.0
+const QUIET_FADE := 0.3
+var _wallet_left := WALLET_SHOW
+var _radio_left := RADIO_SHOW
+var _radio_art: TextureRect
+## The − and + go from the driving screen once the player zooms with two fingers (main.gd `_on_pinch`);
+## in the air they stay (F 2026-12-20).
+var _zoom_known := false
+const PINCH_KNOWN := 3
+var _pinch_steps := 0
 var _wallet_plate: StyleBoxFlat
 var _cash: Label
 var _respect: Label
@@ -910,6 +924,13 @@ func _ready() -> void:
 	for state: String in ["normal", "hover", "pressed", "hover_pressed"]:
 		var plate := _radio_button.get_theme_stylebox(state) as StyleBoxFlat
 		plate.expand_margin_right = _px(TOUCH)
+	_radio_art = TextureRect.new()
+	_radio_art.name = "art"
+	_radio_art.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_radio_art.texture = UiKit.mark("radio", _px(UiKit.ICON))
+	_radio_art.position = Vector2.ONE * (TOUCH - UiKit.ICON) * 0.5 * pt
+	_radio_art.visible = false
+	_radio_button.add_child(_radio_art)
 	_station = UiKit.line(_radio_button, Rect2(0, 0, radio_w - TOUCH, TOUCH), pt,
 			UiKit.T_SUB * Access.text_scale, 600, INK, HORIZONTAL_ALIGNMENT_CENTER, UiKit.TRACKING)
 	_station.uppercase = true
@@ -930,7 +951,10 @@ func _ready() -> void:
 	_radio_button.button_up.connect(func(): _radio_down_ms = -1)
 	_radio_button.pressed.connect(func():
 		if not _radio_skipped:
-			radio_pressed.emit()
+			if radio_open():
+				radio_pressed.emit()
+			else:
+				open_radio()  # the first tap shows the station and NEXT, the next one changes it
 		_radio_skipped = false)
 	# Beta radio (F, 2026-11-02): a retro player's "next" key joined to the RADIO chip, one
 	# segmented plate: [KEBAB FM | ▶▶|]. Drawn (two triangles and a bar), no font glyph.
@@ -1042,16 +1066,75 @@ func apply_text_scale() -> void:
 	_scaled_labels = alive
 	for l in _scaled_labels:
 		l.add_theme_font_size_override("font_size", _px(float(l.get_meta("base_pt")) * Access.text_scale))
-	var large := int(Access.text_scale > 1.0)
-	var w := UiKit.RADIO_LARGE_W if large else UiKit.RADIO_W
-	_radio_button.custom_minimum_size.x = _px(w) - _px(TOUCH)
-	_station.size.x = _radio_button.custom_minimum_size.x
+	_fit_radio()
 	_station.add_theme_font_size_override("font_size", _px(UiKit.T_SUB * Access.text_scale))
 	_size_status()
 	_refresh_nav_distance(true)
 	if _welcome != null:
 		compact_welcome()
 	_mark()
+
+
+## RADIO shows its station and NEXT (or is one round button).
+func radio_open() -> bool:
+	return _radio_left > 0.0
+
+
+func open_radio() -> void:
+	var was := radio_open()
+	_radio_left = RADIO_SHOW
+	if not was:
+		_fit_radio()
+
+
+func _fit_radio() -> void:
+	var on := radio_open()
+	var w := UiKit.RADIO_LARGE_W if Access.text_scale > 1.0 else UiKit.RADIO_W
+	_radio_button.custom_minimum_size.x = _px(w) - _px(TOUCH) if on else _px(TOUCH)
+	for state: String in ["normal", "hover", "pressed", "hover_pressed"]:
+		(_radio_button.get_theme_stylebox(state) as StyleBoxFlat).expand_margin_right = _px(TOUCH) if on else 0
+	_station.size.x = _px(w) - _px(TOUCH)
+	_station.visible = on
+	_radio_art.visible = not on
+	_radio_art.modulate.a = UiKit.DISABLED_ART if _radio_name == "OFF" else 1.0
+	_skip_button.visible = on
+	_mark()
+
+
+## Counts the wallet's and RADIO's time on screen down; a call only when one of them goes.
+func _quiet_tick(dt: float) -> void:
+	if _wallet_left > 0.0:
+		_wallet_left -= dt
+		_wallet.modulate.a = clampf(_wallet_left / QUIET_FADE, 0.0, 1.0)
+		if _wallet_left <= 0.0:
+			_mark()
+	if _radio_left > 0.0 and _radio_down_ms < 0:
+		_radio_left -= dt
+		if _radio_left <= 0.0:
+			_fit_radio()
+
+
+## The save's own state on the driving screen: its money, and whether the player already pinches.
+func open_wallet(wallet: Node) -> void:
+	set_wallet(wallet.zl, wallet.respect)
+	set_zoom_known(wallet.intro.has("pinched"))
+
+
+## One zoom step made with two fingers (main.gd `_on_pinch`; two fingers that only brush the glass make
+## none). At PINCH_KNOWN of them the player knows it, and the save keeps that.
+func count_pinch(wallet: Node) -> void:
+	_pinch_steps += 1
+	if _pinch_steps == PINCH_KNOWN:
+		if wallet != null:
+			wallet.mark_intro("pinched")
+		set_zoom_known(true)
+
+
+## The player zooms with two fingers: the driving screen drops − and +.
+func set_zoom_known(on: bool) -> void:
+	if _zoom_known != on:
+		_zoom_known = on
+		_mark()
 
 
 ## A font size in pixels for a size in points.
@@ -1241,18 +1324,21 @@ func _layout_fixed() -> void:
 		var zy := _minimap.position.y
 		var zx := _minimap.position.x + _minimap.size.x + ceili(GAP * pt)
 		# F 2026-12-20 playtest: they stay up in flight too (were hidden: a pinch was the only zoom).
+		# Once the player pinches they leave the driving screen (`set_zoom_known`).
 		for zb: Button in [_zoom_in_button, _zoom_out_button]:
+			zb.visible = flying or not _zoom_known
 			zb.size = zb.custom_minimum_size
 			zb.position = Vector2(zx, zy)
 			zy += zb.size.y + ceili(GAP * pt)
 		below = _minimap.position.y + _minimap.size.y + ceili(GAP * pt)
+	_wallet.visible = _wallet_left > 0.0
 	_wallet.position = Vector2(x0, below)
 	_wallet.size = Vector2(_wallet_width(), 30.0 * pt)
 	_top_y = y + _px(TOUCH) + ceili(GAP * pt)
 	_col_y = _wallet.position.y + _wallet.size.y + GAP * pt
-	_col_right = maxf(_wallet.position.x + _wallet.size.x, x0 if _minimap == null else _minimap.position.x + _minimap.size.x + ceili(GAP * pt) + _zoom_in_button.size.x) + GAP * pt
+	_col_right = maxf(_wallet.position.x + _wallet.size.x, x0 if _minimap == null else _minimap.position.x + _minimap.size.x + (ceili(GAP * pt) + _zoom_in_button.size.x if _zoom_in_button.visible else 0.0)) + GAP * pt
 	# Loop 3g-1: the koguty beside the wallet, on its row.
-	_koguty.position = Vector2(_wallet.position.x + _wallet.size.x + 6.0 * pt, _wallet.position.y)
+	_koguty.position = Vector2(_wallet.position.x + (_wallet.size.x + 6.0 * pt if _wallet.visible else 0.0), _wallet.position.y)
 	_koguty.size = Vector2(KOGUTY_W * pt, _wallet.size.y)
 	# The credit line left the screen (the credits page in Settings has it): the bottom is the safe edge.
 	_bottom_y = _safe.end.y - 9.0 * pt - 14.0 * pt
@@ -1873,6 +1959,8 @@ func _draw_vehicle() -> void:
 
 ## Keep the radio data API independent of the fixed station label.
 func set_radio_name(station_name: String, _freq := "") -> void:
+	if station_name != _radio_name:
+		open_radio()
 	_radio_name = station_name
 	_station.text = _station_label()
 	set_radio_skip(_can_skip)
@@ -3961,6 +4049,7 @@ func _frame(dt: float) -> void:
 			shown.call()
 		if _ticker_left <= 0.0:
 			messages.complete(_ticker_item)
+	_quiet_tick(dt)
 	if _wallet_flash > 0.0:
 		_wallet_flash -= dt
 		if _wallet_flash <= 0.0:
@@ -5393,6 +5482,9 @@ func _build_wallet() -> void:
 
 
 func set_wallet(zl: int, respect: int, gained := 0) -> void:
+	if zl != _wallet_zl or respect != _wallet_respect or gained != 0:
+		_wallet_left = WALLET_SHOW
+		_wallet.modulate.a = 1.0
 	_wallet_zl = zl
 	_wallet_respect = respect
 	if gained != 0:

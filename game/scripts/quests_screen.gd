@@ -29,6 +29,7 @@ const Lang := preload("res://scripts/lang.gd")
 const Portraits := preload("res://scripts/portraits.gd")
 const Access := preload("res://scripts/access.gd")
 const Gamepad := preload("res://scripts/gamepad.gd")
+const CollectionPage := preload("res://scripts/collection_page.gd")
 
 ## Sizes in points: a row, a tab, the list's share of the width (and its bounds), the icons.
 const ROW_H := 54.0
@@ -50,8 +51,6 @@ const NEW_RED := UiKit.ALERT
 const QUIT_COLOUR := UiKit.ALERT  # one red (was #ff5a5a)
 ## A second tap on QUIT within this long quits.
 const QUIT_ARM := 3.0
-## KOLEKCJA's tiles, each kind its own colour (mock 5-kolekcja): cyan, green, pink, orange, red, gold.
-const TILE_COLOURS := [UiKit.NEON_CYAN, UiKit.GO, UiKit.NEON_PINK, UiKit.HEAT, UiKit.ALERT, UiKit.GOLD]
 ## A finger that moved further than this (pt) was a drag, not a tap.
 const DRAG_PT := 8.0
 
@@ -59,12 +58,25 @@ var pt := 1.0
 var safe := Rect2()
 ## Map hub v3 (F 14 Dec, mock-ups ui-redesign/hub-v3): above 0 the screen is a tab of the map's hub,
 ## under its header (the map owns MAPA / ZADANIA / KOLEKCJA and ✕), from this y (px) down: no ‹ MAP,
-## no row of sub-tabs: one list grouped by kind, the detail a sheet; KOLEKCJA a grid of tiles.
+## no row of sub-tabs: one list grouped by kind, the detail a sheet; KOLEKCJA a notebook page (collection_page.gd).
 var hub_top := 0.0
 ## What it shows: quest_book.gd `tabs`, the tab shown (its key) and the item picked in it (-1 none).
 var tabs: Array = []
 var tab := ""
 var pick := -1
+## The front page (UX critique step 4, F's go 2026-12-22): ZADANIA opens on three cards (the story, a
+## job nearby, something not tried yet: quest_book.gd `cards`) and one button per group; a card's words
+## or a group's button open the list. Never while a quest runs: the NOW line comes first.
+var front := false
+## The game's one next step and the job by road it would guide to (full_map.gd), for the cards.
+var next_step: Dictionary = {}
+var next_trip: Dictionary = {}
+## The pad's place on the front page: the cards, then the groups' buttons.
+var front_pick := 0
+## The chapters after the next one are unfolded in the list.
+var later := false
+## The next fill puts the open group's name at the list's top.
+var _from_top := false
 ## KOLEKCJA: the tile opened into its sheet (PT-83), -1 the tiles.
 var coll_open := -1
 ## What runs now (quest_lines.gd entry, {} none) and its name for QUIT ([pl, en], [] nothing to quit).
@@ -91,7 +103,12 @@ var _tab_buttons: Array[Button] = []
 var _detail_buttons: Array[Button] = []
 ## The drag under way: its touch index (-1 none), the scroll it moves, how far it went (px).
 var _drag_idx := -1
-var _grid: GridContainer
+var _grid: CollectionPage
+var _front: VBoxContainer
+var _cards: HBoxContainer
+var _groups: HBoxContainer
+## The rows in the list, in order: [tab key, index in its items] (the pad walks them).
+var _shown: Array = []
 var _drag_scroll: ScrollContainer
 var _drag_px := 0.0
 
@@ -113,11 +130,7 @@ func hub() -> bool:
 
 ## The tabs the hub's ZADANIA lists, grouped, in the book's order (KOLEKCJA is the hub's own tab).
 func _quest_tabs() -> Array:
-	var out: Array = []
-	for t: Dictionary in tabs:
-		if str(t["key"]) != "collection" and not (t["items"] as Array).is_empty():
-			out.append(t)
-	return out
+	return QuestBook.groups(tabs)
 
 
 func _build() -> void:
@@ -176,13 +189,27 @@ func _build() -> void:
 	_detail.draw.connect(func() -> void:
 		if hub():
 			UiKit.draw_sheet(_detail, _detail.size, pt))
-	_grid = GridContainer.new()
+	_grid = CollectionPage.new()
 	_grid.name = "collection_grid"
-	_grid.columns = 3
-	_grid.add_theme_constant_override("h_separation", _px(10))
-	_grid.add_theme_constant_override("v_separation", _px(10))
+	_grid.opened.connect(func(i: int) -> void:
+		coll_open = i
+		_fill())
 	_grid.visible = false
 	add_child(_grid)
+	_front = VBoxContainer.new()
+	_front.name = "front"
+	_front.add_theme_constant_override("separation", _px(10))
+	_front.visible = false
+	add_child(_front)
+	_cards = HBoxContainer.new()
+	_cards.name = "cards"
+	_cards.size_flags_vertical = Control.SIZE_EXPAND_FILL
+	_cards.add_theme_constant_override("separation", _px(10))
+	_front.add_child(_cards)
+	_groups = HBoxContainer.new()
+	_groups.name = "groups"
+	_groups.add_theme_constant_override("separation", _px(8))
+	_front.add_child(_groups)
 	_buttons = HBoxContainer.new()
 	_buttons.name = "buttons"
 	_buttons.add_theme_constant_override("separation", _px(8))
@@ -200,14 +227,21 @@ func open(tabs_list: Array, on := "", item_id := "") -> void:
 	_quit_armed = 0.0
 	_drag_idx = -1
 	_drag_px = 0.0
+	front = on == "" and item_id == ""
+	front_pick = 0
+	later = false
+	if front and tab == "collection":
+		tab = ""
 	show_book(tabs_list, on, item_id)
 
 
 ## New contents with the screen up (a pin set, a rebuild): the tab and the pick stay where they can.
 func show_book(tabs_list: Array, on := "", item_id := "") -> void:
 	tabs = tabs_list
+	_from_top = on != "" and item_id == ""
 	if item_id != "":
-		var f := QuestBook.find(tabs, item_id)
+		# The list shows an activity once: a friend's questline that is a chapter or a race opens there.
+		var f := QuestBook.find(tabs, QuestBook.twin(tabs, item_id) if hub() else item_id)
 		if str(f[0]) != "":
 			on = str(f[0])
 			pick = int(f[1])
@@ -218,9 +252,16 @@ func show_book(tabs_list: Array, on := "", item_id := "") -> void:
 	if _tab_of(tab).is_empty():
 		tab = QuestBook.first_tab(tabs)
 		pick = -1
+	if _hides(tab, pick):
+		later = true
 	if not _built or not visible:
 		return
 	_fill()
+
+
+## Whether the list leaves out item `i` of tab `key` as a later chapter (it is asked for by name).
+func _hides(key: String, i: int) -> bool:
+	return key == "story" and i >= 0 and i < items().size() and bool(items()[i].get("future", false))
 
 
 func close() -> void:
@@ -258,6 +299,7 @@ func _fill() -> void:
 	_list_scroll.visible = true
 	_detail.visible = true
 	_grid.visible = false
+	_front.visible = false
 	_bg.color = Color(UiKit.CARD, 0.97)
 	_detail.add_theme_stylebox_override("panel", _panel(UiKit.RAISED, GOLD))
 	var keep := _list_scroll.scroll_vertical if tab == _filled_tab else 0  # a new tab starts at its top
@@ -311,7 +353,7 @@ func _fill() -> void:
 
 
 ## Map hub v3: ZADANIA is one list of every kind under its group's name (mock 4-zadania), the
-## picked one's sheet on the right; KOLEKCJA a grid of tiles (mock 5-kolekcja).
+## picked one's sheet on the right; KOLEKCJA a notebook page (collection_page.gd).
 func _fill_hub() -> void:
 	_back.visible = false
 	_tab_scroll.visible = false
@@ -324,14 +366,22 @@ func _fill_hub() -> void:
 		_list.remove_child(c)
 		c.queue_free()
 	_row_buttons.clear()
-	for c in _grid.get_children():
-		_grid.remove_child(c)
-		c.queue_free()
 	var coll := tab == "collection"
+	var keep := _list_scroll.scroll_vertical
 	_grid.visible = coll
 	_list_scroll.visible = not coll
 	_detail.visible = not coll
+	_front.visible = false
 	_filled_tab = tab
+	_shown.clear()
+	if front and not coll and now_entry.is_empty() and _fill_front():
+		_now.visible = false
+		_list_scroll.visible = false
+		_detail.visible = false
+		_front.visible = true
+		_fit()
+		return
+	front = false
 	if coll:
 		_now.visible = false
 		var list := items()
@@ -354,15 +404,14 @@ func _fill_hub() -> void:
 			_fit()
 			return
 		coll_open = -1
-		for i in list.size():
-			var t := _tile(list[i], TILE_COLOURS[i % TILE_COLOURS.size()])
-			t.pressed.connect(func() -> void:
-				coll_open = i
-				_fill())
-			_grid.add_child(t)
+		_grid.lit = pick if Gamepad.in_use() else -1
+		_grid.fill(list, pt)
 		_fit()
 		return
 	_fill_now()
+	var lit: Control = null
+	var from_top := _from_top
+	_from_top = false
 	var groups := _quest_tabs()
 	if _tab_of(tab).is_empty() or (_tab_of(tab)["items"] as Array).is_empty():
 		if not groups.is_empty():
@@ -370,16 +419,32 @@ func _fill_hub() -> void:
 			pick = -1
 	var list := items()
 	if pick < 0 and not list.is_empty():
-		pick = 0
+		var first := QuestBook.shown(tabs, _tab_of(tab), later)
+		pick = first[0] if not first.is_empty() else 0
 	pick = mini(pick, list.size() - 1)
+	if now_entry.is_empty():
+		var fw: Array = QuestBook.words("front_back")
+		var fb := _button(Lang.pick(str(fw[0]), str(fw[1])), false, MUTED)
+		fb.name = "to_front"
+		fb.pressed.connect(_to_front)
+		_list.add_child(fb)
 	for t: Dictionary in groups:
 		var key := str(t["key"])
+		var rows := QuestBook.shown(tabs, t, later)
+		var behind := 0
+		if key == "story" and not later:
+			behind = (t["items"] as Array).size() - rows.size()
+		if rows.is_empty() and behind == 0:
+			continue
 		var gl := _label(Lang.pick(str(t["title"][0]), str(t["title"][1])).to_upper(), UiKit.T_LABEL, UiKit.FAINT)
 		gl.name = "group_" + key
 		gl.add_theme_font_override("font", UiKit.font_for(600))
 		_list.add_child(gl)
+		if from_top and key == tab:
+			lit = gl
 		var its: Array = t["items"]
-		for i in its.size():
+		for i in rows:
+			_shown.append([key, i])
 			var on := key == tab and i == pick
 			var r := _row(its[i], on)
 			r.custom_minimum_size.y = 52.0 * pt
@@ -391,10 +456,173 @@ func _fill_hub() -> void:
 				r.name = "row_%s_%d" % [key, i]
 				r.pressed.connect(_jump.bind(key, i))
 			_list.add_child(r)
+			if on and not from_top:
+				lit = r
+		if behind > 0:
+			var lw: Array = QuestBook.fmt("arc_later", [behind])
+			var more := _button(Lang.pick(str(lw[0]), str(lw[1])), false, MUTED)
+			more.name = "later"
+			more.pressed.connect(_show_chapters)
+			_list.add_child(more)
 	_fill_detail()
 	_fit()
-	if pick >= 0 and pick < _row_buttons.size():
-		_show_later(_list_scroll, _row_buttons[pick])
+	_list_scroll.set_deferred("scroll_vertical", keep)
+	if lit != null:
+		_show_later(_list_scroll, lit, from_top)
+
+
+## The list's „‹ PROPOZYCJE": back to the front page.
+func _to_front() -> void:
+	if _dragged():
+		return
+	front = true
+	front_pick = 0
+	_fill()
+
+
+func _show_chapters() -> void:
+	if _dragged():
+		return
+	later = true
+	print("quests: later chapters")
+	_fill()
+
+
+## The front page's cards and group buttons; false when there is no card to show (the list opens then).
+func _fill_front() -> bool:
+	for box: Container in [_cards, _groups]:
+		for c in box.get_children():
+			box.remove_child(c)
+			c.queue_free()
+	var cards := QuestBook.cards(tabs, next_step, next_trip)
+	if cards.is_empty():
+		return false
+	var groups := _quest_tabs()
+	front_pick = clampi(front_pick, 0, cards.size() + groups.size() - 1)
+	for i in cards.size():
+		_cards.add_child(_card(cards[i], i))
+	for i in groups.size():
+		var t: Dictionary = groups[i]
+		var key := str(t["key"])
+		var n := str(t["badge"]) if str(t["badge"]) != "" else str(QuestBook.shown(tabs, t, true).size())
+		var fresh := int(t["new"]) > 0
+		var b := _button("%s  %s" % [Lang.pick(str(t["title"][0]), str(t["title"][1])), n], false, NEW_RED if fresh else GOLD)
+		b.name = "tab_" + key
+		b.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		if Gamepad.in_use() and front_pick == cards.size() + i:
+			b.add_theme_stylebox_override("normal", UiKit.row(pt, true, 12.0))
+		b.pressed.connect(_open_group.bind(key))
+		_groups.add_child(b)
+	return true
+
+
+## A group's button: the list, on that group.
+func _open_group(key: String) -> void:
+	if _dragged():
+		return
+	front = false
+	tab = key
+	pick = -1
+	_from_top = true
+	print("quests: tab %s" % key)
+	_fill()
+
+
+## A card's words: the list, on that item.
+func _open_card(id: String) -> void:
+	if _dragged():
+		return
+	front = false
+	print("quests: card %s" % id)
+	show_book(tabs, "", id)
+
+
+## One card of the front page: why it is here in small caps, the picture (the friend's face on the
+## story's), the name, how far, what it is, and its own action at the foot. The first is the one to do
+## next: it has the ticket's rail and the page's one gold button.
+func _card(c: Dictionary, i: int) -> Button:
+	var it: Dictionary = c["item"]
+	var first := i == 0
+	var b := Button.new()
+	b.name = "card_%d" % i
+	b.focus_mode = Control.FOCUS_NONE
+	b.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	b.size_flags_vertical = Control.SIZE_EXPAND_FILL
+	b.clip_contents = true
+	var empty := StyleBoxEmpty.new()
+	for st in ["normal", "hover", "pressed", "focus", "disabled"]:
+		b.add_theme_stylebox_override(st, empty)
+	var lit := Gamepad.in_use() and front_pick == i
+	b.draw.connect(func() -> void:
+		UiKit.draw_sheet(b, b.size, pt, first)
+		if lit or b.button_pressed:
+			b.draw_style_box(UiKit.box(Color.TRANSPARENT, GOLD, pt, UiKit.R_TICKET, 2.0, 0.0), Rect2(Vector2.ZERO, b.size)))
+	b.pressed.connect(_open_card.bind(str(c["id"])))
+	var v := VBoxContainer.new()
+	v.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	v.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	v.offset_left = 14.0 * pt
+	v.offset_right = -14.0 * pt
+	v.offset_top = 14.0 * pt
+	v.offset_bottom = -12.0 * pt
+	v.add_theme_constant_override("separation", _px(6))
+	b.add_child(v)
+	var kw: Array = QuestBook.words(str(c["kick"]))
+	var kick := _label(Lang.pick(str(kw[0]), str(kw[1])), UiKit.T_LABEL, GOLD if first else MUTED)
+	kick.name = "kick"
+	kick.add_theme_font_override("font", UiKit.font_for(600))
+	kick.clip_text = true
+	v.add_child(kick)
+	var h := HBoxContainer.new()
+	h.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	h.add_theme_constant_override("separation", _px(10))
+	v.add_child(h)
+	var who := str(it.get("who", ""))
+	var art: Control
+	if who != "" and Portraits.has_face(who) and Portraits.face(who) != null:
+		art = Portraits.badge(FACE * pt)
+		Portraits.set_badge(art, who, Access.tint(it["colour"]))
+	else:
+		art = _icon(it, FACE)
+	art.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+	h.add_child(art)
+	var title := _label(Lang.pick(str(it["title"][0]), str(it["title"][1])), T_TITLE + 1.0, CREAM)
+	title.name = "title"
+	title.add_theme_font_override("font", UiKit.font_for(600))
+	title.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	title.max_lines_visible = 3
+	title.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
+	title.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	title.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+	title.custom_minimum_size.y = FACE * pt
+	h.add_child(title)
+	var sub := _label(Lang.pick(str(c["sub"][0]), str(c["sub"][1])), T_SUB + 1.0, CREAM)
+	sub.name = "sub"
+	sub.clip_text = true
+	sub.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
+	v.add_child(sub)
+	# What it is, in the room that is left: `_fit_front` cuts it to whole lines.
+	var about := _label(Lang.pick(str(it["about"][0]), str(it["about"][1])).get_slice("\n\n", 0), T_SUB, MUTED)
+	about.name = "about"
+	about.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	about.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
+	about.clip_text = true
+	about.size_flags_vertical = Control.SIZE_EXPAND_FILL
+	v.add_child(about)
+	var act: Dictionary = c["button"]
+	if not act.is_empty():
+		var w: Array = act["words"]
+		var go := _button(Lang.pick(str(w[0]), str(w[1])), first, GOLD)
+		go.name = "go"
+		go.custom_minimum_size.y = UiKit.BUTTON_H * pt
+		go.clip_text = true
+		go.pressed.connect(func() -> void:
+			if _dragged():
+				return
+			print("quests: %s on %s" % [str(act["key"]), str(c["id"])])
+			acted.emit(str(act["key"]), act["entry"]))
+		v.add_child(go)
+	return b
 
 
 ## A row of another group in the hub's list: its group becomes the tab, the row the pick.
@@ -407,67 +635,20 @@ func _jump(key: String, i: int) -> void:
 	select(i)
 
 
-## A KOLEKCJA tile: the kind in its colour, how many (big), a bar, its line; a tap does its button.
-func _tile(it: Dictionary, tint: Color) -> Button:
-	var b := Button.new()
-	b.name = "tile_" + str(it["id"])
-	b.focus_mode = Control.FOCUS_NONE
-	var col := Access.tint(tint)
-	var face := StyleBoxEmpty.new()
-	for st in ["normal", "hover", "pressed", "focus", "disabled"]:
-		b.add_theme_stylebox_override(st, face)
-	var frac := clampf(float(it.get("progress", 0.0)), 0.0, 1.0)
-	b.draw.connect(func() -> void:
-		UiKit.draw_sheet(b, b.size, pt, false)
-		var bar := Rect2(Vector2(16.0, 0.0) * pt + Vector2(0.0, b.size.y * 0.5 + 6.0 * pt), Vector2(b.size.x - 32.0 * pt, 6.0 * pt))
-		var track := StyleBoxFlat.new()
-		track.bg_color = UiKit.RAISED.lightened(0.08)
-		track.set_corner_radius_all(_px(3))
-		b.draw_style_box(track, bar)
-		if frac > 0.0:
-			var fill := track.duplicate() as StyleBoxFlat
-			fill.bg_color = col
-			b.draw_style_box(fill, Rect2(bar.position, Vector2(maxf(bar.size.x * frac, 6.0 * pt), bar.size.y))))
-	var v := VBoxContainer.new()
-	v.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	v.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
-	v.offset_left = 16.0 * pt
-	v.offset_right = -16.0 * pt
-	v.offset_top = 14.0 * pt
-	v.offset_bottom = -12.0 * pt
-	v.add_theme_constant_override("separation", _px(4))
-	b.add_child(v)
-	var k := _label(Lang.pick(str(it["title"][0]), str(it["title"][1])).to_upper(), UiKit.T_LABEL, col)
-	k.add_theme_font_override("font", UiKit.font_for(600))
-	v.add_child(k)
-	var n := _label(Lang.pick(str(it["sub"][0]), str(it["sub"][1])), 30.0, CREAM)
-	n.name = "value"
-	n.add_theme_font_override("font", UiKit.font_for(600))
-	v.add_child(n)
-	var gap := Control.new()
-	gap.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	gap.size_flags_vertical = Control.SIZE_EXPAND_FILL
-	v.add_child(gap)
-	var a := _label(Lang.pick(str(it["about"][0]), str(it["about"][1])), T_SUB - 0.5, MUTED)
-	a.name = "about"
-	a.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-	a.max_lines_visible = 2
-	a.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
-	v.add_child(a)
-	return b
-
-
 ## Scrolls `sc` to show `c` once the layout has settled, if `c` is still in it then (a second fill,
 ## a pad press, frees the rows of the first). Two frames: a wrapped head line (First steps) is tall
 ## until the list has its width and pushes the rows down, so a scroll in the first frame went past
 ## them (the shots, 2026-11-17).
-func _show_later(sc: ScrollContainer, c: Control) -> void:
+func _show_later(sc: ScrollContainer, c: Control, at_top := false) -> void:
 	for i in 2:
 		if not is_inside_tree():
 			return
 		await get_tree().process_frame
 	if is_instance_valid(c) and not c.is_queued_for_deletion() and sc.is_ancestor_of(c):
-		sc.ensure_control_visible(c)
+		if at_top:
+			sc.scroll_vertical = int(c.position.y)
+		else:
+			sc.ensure_control_visible(c)
 
 
 ## The NOW line: what runs, SHOW (the map looks at its target) and QUIT (tapped twice).
@@ -678,9 +859,16 @@ func _fit() -> void:
 
 
 ## Map hub v3: under the map's header, flush with the safe area: the grouped list left (mock 306 of
-## 832 pt), the sheet right of it to the foot; or KOLEKCJA's tiles three across.
+## 832 pt), the sheet right of it to the foot; or KOLEKCJA's page.
 func _fit_hub(s: Rect2) -> void:
 	var top := hub_top
+	if _front.visible:
+		var w := (s.size.x - 10.0 * pt * (_cards.get_child_count() - 1)) / maxi(1, _cards.get_child_count())
+		for c: Control in _cards.get_children():
+			c.custom_minimum_size = Vector2(minf(w, 300.0 * pt), 0.0)
+		_front.position = Vector2(s.position.x, top + 2.0 * pt)
+		_front.size = Vector2(s.size.x, s.end.y - top - 2.0 * pt)
+		return
 	if tab == "collection" and not _grid.visible:
 		# PT-83: an opened tile's sheet across the screen under the header.
 		var face := StyleBoxEmpty.new()
@@ -702,17 +890,7 @@ func _fit_hub(s: Rect2) -> void:
 		_detail.queue_redraw()
 		return
 	if _grid.visible:
-		var n := _grid.get_child_count()
-		var rows := maxi(1, ceili(n / 3.0))
-		var gap := 10.0 * pt
-		var tw := (s.size.x - 2.0 * gap) / 3.0
-		var th := (s.end.y - top - 2.0 * pt - gap * (rows - 1)) / rows
-		th = minf(th, (s.end.y - top - gap) / 2.0)
-		for c: Control in _grid.get_children():
-			c.custom_minimum_size = Vector2(tw, th)
-		_grid.position = Vector2(s.position.x, top + 2.0 * pt)
-		_grid.size = Vector2(s.size.x, 0.0)
-		_grid.reset_size()
+		_grid.fit(Rect2(s.position.x, top + 2.0 * pt, s.size.x, s.end.y - top - 2.0 * pt))
 		return
 	var y := top
 	var lw := clampf(s.size.x * 0.368, LIST_MIN * pt, 306.0 * pt)
@@ -767,6 +945,11 @@ func rects() -> Dictionary:
 	if hub():
 		out.erase("back")
 		out.erase("tabs")
+		if _front.visible:
+			out = {"front": _front.get_global_rect()}
+			for c in _cards.get_children():
+				out[str(c.name)] = (c as Control).get_global_rect()
+			return out
 		if _grid.visible:
 			return {"grid": _grid.get_global_rect()}
 		if tab == "collection":
@@ -811,6 +994,8 @@ func select(i: int) -> void:
 	if list.is_empty():
 		return
 	pick = clampi(i, 0, list.size() - 1)
+	front = false
+	later = later or _hides(tab, pick)
 	print("quests: %s" % str(list[pick]["id"]))
 	_fill()
 
@@ -868,6 +1053,8 @@ func touch(event: InputEvent) -> void:
 
 ## A pad button while the screen is up; true when it was used.
 func pad(button: int) -> bool:
+	if hub() and _front.visible and _pad_front(button):
+		return true
 	match button:
 		JOY_BUTTON_LEFT_SHOULDER, JOY_BUTTON_RIGHT_SHOULDER:
 			var i := 0
@@ -876,12 +1063,19 @@ func pad(button: int) -> bool:
 					i = k
 			i = wrapi(i + (1 if button == JOY_BUTTON_RIGHT_SHOULDER else -1), 0, maxi(1, tabs.size()))
 			if not tabs.is_empty():
+				front = false
 				tab = str(tabs[i]["key"])
 				pick = -1
 				_quit_armed = 0.0  # a new tab asks nothing more of the QUIT before it
 				_fill()
 		JOY_BUTTON_DPAD_DOWN, JOY_BUTTON_DPAD_UP:
-			if not items().is_empty():
+			if hub() and not _shown.is_empty():
+				# The rows as they stand in the list, from one group into the next.
+				var at := maxi(0, _shown.find([tab, pick]))
+				var to: Array = _shown[wrapi(at + (1 if button == JOY_BUTTON_DPAD_DOWN else -1), 0, _shown.size())]
+				tab = str(to[0])
+				select(int(to[1]))
+			elif not items().is_empty():
 				select(wrapi(pick + (1 if button == JOY_BUTTON_DPAD_DOWN else -1), 0, items().size()))
 		JOY_BUTTON_A, JOY_BUTTON_X:
 			if tab == "collection" and coll_open < 0 and button == JOY_BUTTON_A:
@@ -897,6 +1091,33 @@ func pad(button: int) -> bool:
 				_act(bs[n])
 		_:
 			return false
+	return true
+
+
+## The pad on the front page: the D-pad walks the cards and the group buttons, A presses the one lit
+## (a card's own action), X opens a card's page.
+func _pad_front(button: int) -> bool:
+	var n := _cards.get_child_count()
+	var all := n + _groups.get_child_count()
+	match button:
+		JOY_BUTTON_DPAD_LEFT, JOY_BUTTON_DPAD_RIGHT:
+			front_pick = wrapi(front_pick + (1 if button == JOY_BUTTON_DPAD_RIGHT else -1), 0, all)
+		JOY_BUTTON_DPAD_DOWN:
+			front_pick = n if front_pick < n else front_pick
+		JOY_BUTTON_DPAD_UP:
+			front_pick = 0 if front_pick >= n else front_pick
+		JOY_BUTTON_A, JOY_BUTTON_X:
+			_drag_px = 0.0
+			if front_pick >= n:
+				(_groups.get_child(front_pick - n) as Button).pressed.emit()
+				return true
+			var card := _cards.get_child(front_pick) as Button
+			var go := card.find_child("go", true, false) as Button
+			(go if go != null and button == JOY_BUTTON_A else card).pressed.emit()
+			return true
+		_:
+			return false
+	_fill()
 	return true
 
 

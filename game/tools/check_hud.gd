@@ -1151,6 +1151,8 @@ func _check_compact_drive_lesson() -> void:
 						or hud._coach_words.get_theme_color("font_color") != UiKit.GO \
 						or not hud.safe_rect().encloses(done_box) or not done_box.encloses(hud._coach_words.get_global_rect()):
 					problems.append(tag + ": the green success word must fit on the ticket")
+				hud._quiet_tick(Hud.RADIO_SHOW + 1.0)  # the radio's and the wallet's own closing is one relayout, not the hold's
+				hud._relayout()
 				layouts = hud.layouts
 				for frame in 60:
 					hud._frame(1.0 / 60.0)
@@ -1457,10 +1459,49 @@ func _gap(a: Control, b: Control, pt: float) -> void:
 
 
 ## One geometry per preset. Exercise both a new owner and updates to a running order.
+## UI critique step 5 (22 Dec): the driving screen shows the wallet and the radio's words only for some
+## seconds after they change, the radio's first tap names the station and the next one changes it, and
+## the zoom buttons leave the road (never the air) once the player pinches.
+func _check_quiet_hud(hud: Hud) -> void:
+	hud.clear_all()
+	hud.set_flying(false)
+	hud.set_radio_name("KEBAB FM")
+	hud.set_radio_skip(true)
+	hud.set_wallet(100, 2)
+	hud.set_wallet(154, 2, 54)
+	hud._relayout()
+	if not hud.named_rects().has("wallet") or not hud.radio_open():
+		problems.append("quiet HUD: money or a new station does not show")
+	hud._quiet_tick(maxf(Hud.WALLET_SHOW, Hud.RADIO_SHOW) + 0.1)
+	hud._relayout()
+	var shut := hud._radio_button.get_global_rect()
+	if hud.named_rects().has("wallet") or hud.radio_open() or absf(shut.size.x - shut.size.y) > 1.0:
+		problems.append("quiet HUD: the wallet or the radio's words stay (%s)" % shut)
+	if shut.size.x < MIN_TOUCH * hud.pt - 0.5:
+		problems.append("quiet HUD: the radio's button is under %d pt" % MIN_TOUCH)
+	hud.set_wallet(154, 2)
+	hud._relayout()
+	if hud.named_rects().has("wallet"):
+		problems.append("quiet HUD: the same money shows the wallet again")
+	hud.set_zoom_known(true)
+	hud._relayout()
+	if hud.named_rects().has("zoom_in"):
+		problems.append("quiet HUD: the zoom buttons stay for a player who pinches")
+	hud.set_flying(true)
+	hud._relayout()
+	if not hud.named_rects().has("zoom_in"):
+		problems.append("quiet HUD: no zoom buttons in the air")
+	hud.set_flying(false)
+	hud.set_zoom_known(false)
+	hud.open_radio()
+	hud._relayout()
+
+
 func _fixed_geometry(hud: Hud, screen: Vector2i) -> void:
 	var pt := hud.pt
 	var lang := Lang.code
 	hud._layout()
+	_check_quiet_hud(hud)
 	for b: Button in [hud._gear, hud._phone_button, hud._zoom_in_button, hud._zoom_out_button, hud._vehicle_button, hud._status_abort]:
 		_round_hit(b, pt)
 	_gap(hud._gear, hud._phone_button, pt)
@@ -1907,7 +1948,7 @@ func _check_screen(screen: Vector2i) -> int:
 		problems.append("%s: DEV → Driving does not say its tuning rows are locked during a mission" % tag)
 	# Loop MW-1: the tabs and the credits page (settings_panel.gd PAGES, by name), then the notebook with a
 	# found card open and one not found yet.
-	var views := ["page:game", "page:picture", "page:sound", "page:access", "page:general", "page:dev", "page:advanced", "page:credits", "page:notebook", "lusterko", "milosc_hipoteczna", "eggs", "e07", "e03", "e40", "tape", "t_defilad_2012",
+	var views := ["page:controls", "page:game", "page:picture", "page:access", "page:general", "page:dev", "page:advanced", "page:credits", "page:notebook", "lusterko", "milosc_hipoteczna", "eggs", "e07", "e03", "e40", "tape", "t_defilad_2012",
 			"t_stadion_2010", "kadr", "k01", "k10", "napkin", "kino", "winyl"]
 	for t in views:
 		if str(t).begins_with("page:"):
@@ -1917,16 +1958,21 @@ func _check_screen(screen: Vector2i) -> int:
 		await process_frame
 		await process_frame
 		var where := "%s settings tab %s" % [tag, t]
-		if t == "page:game":
+		if t == "page:controls":
 			_round_hit(panel.find_child("close", true, false), pt)
 			var feedback := panel.find_child("feedback", true, false) as Button
-			var tow := panel.find_child("unstuck", true, false) as Button
-			_gap(feedback, tow, pt)
-			_gap(tow, panel._new_game_button, pt)
-			_gap(panel._new_game_button, panel._groups.pads[0], pt)
+			_gap(feedback, panel._groups.pads[0], pt)
+			if screen == SCREENS[0] and feedback.get_global_rect() != Rect2(258, 300, 1152, 132):
+				problems.append("CONTROLS feedback: %s" % feedback.get_global_rect())
+		if t == "page:game":
 			_gap(panel._stepbars.traffic, panel._stepbars.rivals, pt)
-			if screen == SCREENS[0] and (feedback.get_global_rect() != Rect2(258, 300, 1152, 132) or tow.get_global_rect() != Rect2(258, 456, 564, 132)):
-				problems.append("GAME actions: %s / %s" % [feedback.get_global_rect(), tow.get_global_rect()])
+		if t == "page:general":
+			# The two that wipe something stand apart from each other and from every setting above.
+			var wipes: Array[Button] = [panel._new_game_button, panel._defaults_button]
+			_gap(wipes[0], wipes[1], pt)
+			for wipe in wipes:
+				for sb: Button in panel._groups.stats:
+					_gap(sb, wipe, pt)
 		if t == "page:notebook":
 			# Story leftovers: the napkin is the notebook's first page (its chip leftmost, the page open on it).
 			var np: Control = panel.get("notebook_page")
@@ -1956,7 +2002,7 @@ func _check_screen(screen: Vector2i) -> int:
 			"effects": 1.0, "perf": 0, "fps": 0, "style": 0, "weather": 0, "time": 0, "feel_locked": true}
 	panel.rebuild(st)
 	await process_frame
-	for t in ["game", "picture", "sound", "access", "general", "dev", "advanced"]:
+	for t in ["controls", "game", "picture", "access", "general", "dev", "advanced"]:
 		panel.set_page(t)
 		await process_frame
 		await process_frame
@@ -2447,10 +2493,10 @@ func _check_quests_screen(fm: Control, where: String, pt: float, safe: Rect2) ->
 		_quests_screen_done(fm, on_pick, on_rival, on_seen)
 		return
 	var tab_keys: Array = (fm.tabs as Array).map(func(t: Dictionary) -> String: return str(t["key"]))
-	# First 10 minutes plan row 7 (2026-12-10): one directory, First steps last, opening on the friends.
-	if tab_keys != ["stories", "jobs", "rivals", "collection", "steps"] or str(scr.tab) != "stories":
-		problems.append("%s: the tabs are %s, open on %s (want stories, jobs, rivals, collection, steps; on stories)" % [where, tab_keys, scr.tab])
-	await _check_screen_layout(scr, where + " stories first", pt, safe)
+	if tab_keys != ["stories", "jobs", "rivals", "collection", "steps"]:
+		problems.append("%s: the groups are %s (want stories, jobs, rivals, collection, steps)" % [where, tab_keys])
+	# UI critique step 4 (22 Dec): the button opens the front page, at most three cards and one gold action.
+	await _check_front(fm, scr, where, pt, safe)
 	fm.open_screen("steps")
 	await process_frame
 	await _check_screen_layout(scr, where + " steps", pt, safe)
@@ -2746,6 +2792,53 @@ func _quests_screen_done(fm: Control, on_pick: Callable, on_rival: Callable, on_
 
 ## The QUESTS screen's layout on the tab shown: its parts inside the safe area and clear of each
 ## other (the detail's buttons inside the detail), MIN_TOUCH targets, the fonts.
+## The QUESTS front page: the cards and the group buttons fit, none is under 44 pt or cut, one action is
+## gold, and every group button opens the list with that group's name in view.
+func _check_front(fm: Control, scr: Control, where: String, pt: float, safe: Rect2) -> void:
+	if not scr.front:
+		problems.append("%s: the QUESTS button did not open the front page" % where)
+		return
+	await _check_screen_layout(scr, where + " front page", pt, safe)
+	var cards := (scr.get("_cards") as Control).get_children()
+	if cards.size() < 2 or cards.size() > 3:
+		problems.append("%s: the front page has %d cards (want two or three)" % [where, cards.size()])
+	var acts := 0
+	for i in cards.size():
+		var act := cards[i].find_child("go", true, false) as Button
+		if act == null:
+			problems.append("%s: card %d has no action" % [where, i])
+			continue
+		acts += 1
+		_check_touch("%s card %d action" % [where, i], act.get_global_rect(), pt, safe)
+		if not (cards[i] as Control).get_global_rect().grow(0.5).encloses(act.get_global_rect()):
+			problems.append("%s: card %d's action sticks out of it" % [where, i])
+	var keys: Array[String] = []
+	for b: Button in (scr.get("_groups") as Control).get_children():
+		_check_touch("%s %s" % [where, b.name], b.get_global_rect(), pt, safe)
+		keys.append(String(b.name).trim_prefix("tab_"))
+	if "collection" in keys or keys.is_empty() or acts == 0:
+		problems.append("%s: the front page's groups are %s" % [where, keys])
+	for key in keys:
+		fm.open_screen()
+		await process_frame
+		_history_tap(scr.get_viewport(), ((scr.get("_groups") as Control).get_node("tab_" + key) as Control).get_global_rect())
+		for i in 4:
+			await process_frame
+		var head := scr.find_child("group_" + key, true, false) as Control
+		var box := (scr.get("_list_scroll") as Control).get_global_rect().grow(1.0)
+		if scr.front or scr.tab != key or head == null or not box.encloses(head.get_global_rect()):
+			problems.append("%s: the %s button did not open the list on its group" % [where, key])
+	# One tap back to the cards.
+	var home := scr.find_child("to_front", true, false) as Button
+	if home == null:
+		problems.append("%s: the list has no way back to the front page" % where)
+	else:
+		home.pressed.emit()
+		await process_frame
+		if not scr.front:
+			problems.append("%s: the list's button did not bring the front page back" % where)
+
+
 func _check_screen_layout(scr: Control, where: String, pt: float, safe: Rect2) -> void:
 	await process_frame
 	var rs: Dictionary = scr.rects()
@@ -2753,7 +2846,9 @@ func _check_screen_layout(scr: Control, where: String, pt: float, safe: Rect2) -
 	# is the header's MAPA tab, ZADANIA a list and its sheet, KOLEKCJA a grid of tiles.
 	var hubbed: bool = scr.hub()
 	var need := ["back", "tabs", "list", "detail"]
-	if hubbed:
+	if hubbed and scr.front:
+		need = ["front", "card_0"]
+	elif hubbed:
 		need = ["grid"] if scr.tab == "collection" else ["list", "detail"]
 	for k in need:
 		if not rs.has(k):
@@ -3135,6 +3230,15 @@ func _check_radio_hold(hud: CanvasLayer) -> void:
 	var b: Button = hud.get("_radio_button")
 	hud.set_radio_name("KEBAB FM")
 	hud.set_radio_skip(true)
+	# Folded to its round button, the radio's first tap only names the station; the next one changes it.
+	hud._quiet_tick(Hud.RADIO_SHOW + 1.0)
+	for want: Array in [[], ["station"]]:
+		b.button_down.emit()
+		b.pressed.emit()
+		b.button_up.emit()
+		if got != want or not hud.radio_open():
+			problems.append("a tap on the %s radio asked for %s (want %s)" % ["folded" if want.is_empty() else "open", got, want])
+	got.clear()
 	var hold_ms := int(hud.RADIO_HOLD * 1000.0)
 	hud.set_radio_skip(false)
 	b.button_down.emit()
