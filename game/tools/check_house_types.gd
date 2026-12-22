@@ -79,7 +79,7 @@ func _initialize() -> void:
 	_expect(HouseTypes.levels_from_h(5 * 3.3 + 1.0) == 5, "5 storeys from the bake's height")
 	_expect(HouseTypes.levels_from_h(17.4) == 0, "a measured height gives no storeys")
 	# PR 2a: the shader's encoding and its tables.
-	for t in [1, 4, 8, 15]:
+	for t in [1, 4, 8, 15, HouseTypes.LOW_HOUSE]:
 		for sd in [0.0, 0.5, 0.999]:
 			_expect(HouseTypes.decode(HouseTypes.encode(t, sd)) == t, "type %d seed %.3f round-trips" % [t, sd])
 			# Half precision (the mesh's UV2 may be stored as 16-bit floats) keeps the type.
@@ -95,7 +95,7 @@ func _initialize() -> void:
 			for i in 5:
 				var row := ", ".join(f.slice(i * 4, i * 4 + 4).map(func(v): return _g(float(v))))
 				var rows := _table(shader, "ABCDN"[i])
-				_expect(rows.size() == 16 and rows[int(key)] == row,
+				_expect(rows.size() == 16 and rows[int(key) % HouseTypes.ROWS] == row,
 						"building.gdshader HOUSE_%s row %s is type %s's (run tools/house_zones.py)" % ["ABCDN"[i], key, key])
 	var muranow := HouseTypes.zone_at(Vector2(-2099, -1262))
 	_expect(HouseTypes.zone_id(muranow) == "muranow", "Nowolipki is in Muranów (got %s)" % HouseTypes.zone_id(muranow))

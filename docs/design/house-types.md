@@ -71,8 +71,9 @@ small switches (shop share, loggias, balconies, clutter). 8 rhythms give the 15 
 | 11 | PRL office, pavilion | R7 ribbon (as T_OFFICE) | spandrel greys | Marszałkowska, Świętokrzyska |
 | 12 | 1990s postmodern | R7 ribbon + glass bays | granite, green glass | Grzybowska, Prosta |
 | 13 | developer 2005-26 | R5 grid frame, big panes | white + anthracite | Wola, Powiśle |
-| 14 | low house | plain, white window frames, no shops | own colour; near-black timber in Jazdów | homes, sheds, garages, schools under 10 m (`low_type`, never in a mix); glass towers stay untyped |
+| 14 | glass tower | curtain wall (as today) | glass | over 55 m |
 | 15 | factory brick | R1 with no shops, tall windows | red brick | Wola, Koneser |
+| 16 (row 0) | low house | plain, white window frames, no shops | own colour; near-black timber in Jazdów | homes, sheds, garages, schools under 10 m (`low_type`, never in a mix) |
 
 Encoding (one helper in `house_types.gd`, one macro in the shader): UV2.x = 1 + (T + 0.96 × seed)
 / 16 for T = 0..15; landmarks stay at 2 and up; the Old Town's square flag stays in its seed's

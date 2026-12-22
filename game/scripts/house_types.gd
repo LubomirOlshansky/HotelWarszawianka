@@ -21,8 +21,9 @@ const RHYTHM_OFFICE := 3
 const ROWS := 16
 ## The Old Town and New Town (map_builder _tenement_facades), drawn by the shader's own function.
 const OLD_TOWN := 4
-## A low house (low_type): plain walls, windows in white frames, never a shop front.
-const LOW_HOUSE := 14
+## A low house (low_type): plain walls, windows in white frames, never a shop front. It takes the
+## tables' row 0 (no other wall can carry it: type 0 keeps its seed), so its number is ROWS.
+const LOW_HOUSE := 16
 ## Under this height (m) a building of a LOW_KINDS kind is a low house, unless R4 types it.
 const LOW_MAX := 10.0
 ## The same for a kind the zone's own "low" list names (Jazdów's brick ward is 11 m to its ridge).
@@ -218,18 +219,21 @@ static func low_wall(zone: int, kind: String, seed: float) -> Color:
 	return Color(str(walls[int(fposmod(seed * 7.31, 1.0) * walls.size()) % walls.size()]))
 
 
-## A wall's UV2.x for type `type` (1..15) and seed 0..1, the shader's encoding; 0 keeps the seed.
+## A wall's UV2.x for type `type` (1..16) and seed 0..1, the shader's encoding (16, LOW_HOUSE, is
+## row 0); 0 keeps the seed.
 static func encode(type: int, seed: float) -> float:
-	if type <= 0 or type >= ROWS:
+	if type <= 0 or type > ROWS:
 		return seed
-	return 1.0 + (float(type) + 0.96 * clampf(seed, 0.0, 0.999)) / float(ROWS)
+	# Row 0 starts off the edge: an interpolated 1.0 can land under it and read as untyped.
+	return 1.0 + (float(type % ROWS) + 0.96 * clampf(seed, 0.02 if type == ROWS else 0.0, 0.999)) / float(ROWS)
 
 
 ## The type a UV2.x carries (0 untyped, a landmark code or out of range).
 static func decode(x: float) -> int:
 	if x < 1.0 or x >= 2.0:
 		return 0
-	return clampi(int((x - 1.0) * ROWS), 0, ROWS - 1)
+	var row := clampi(int((x - 1.0) * ROWS), 0, ROWS - 1)
+	return LOW_HOUSE if row == 0 else row
 
 
 ## The roof dress class of a type (0 generic, 1 tenement, 2 slab, 3 office).
