@@ -197,13 +197,21 @@ vec3 surroundings(vec3 at, vec3 r, float rough) {
 		return r.y > 0.0 ? sky : vec3(0.10);
 	}
 	float on = max(lights_on, studio);
+	if (studio < 0.5) {
+		// The city's glass sky is tuned for flat windows; on a curved screen at 3 m it is milk.
+		sky *= mix(1.0, 0.30, lights_on);
+	}
 	vec3 c = sky;
 	if (r.y > 0.03) {
 		float t = (7.5 - at.y) / r.y;
 		vec2 h = at.xz + r.xz * min(t, 70.0);
 		vec3 l = lamps_at(h);
-		float s = clamp(max(l.r, l.b), 0.0, 1.6);
-		float core = pow(s, mix(5.0, 1.6, rough)) * mix(2.6, 0.7, rough);
+		// The map holds 12 m pools that run together; the lamp itself is where it stands above the
+		// ground 4 m around it. Without this a whole screen mirrors one flat pool: milk.
+		float s = max(l.r, l.b);
+		vec3 round_it = 0.25 * (lamps_at(h + vec2(4.0, 0.0)) + lamps_at(h - vec2(4.0, 0.0)) + lamps_at(h + vec2(0.0, 4.0)) + lamps_at(h - vec2(0.0, 4.0)));
+		float peak = smoothstep(mix(0.10, 0.0, rough), mix(0.24, 0.40, rough), s - max(round_it.r, round_it.b));
+		float core = peak * mix(3.4, 1.6, min(rough * 3.0, 1.0)) + 0.10 * min(s, 1.0);
 		c += l * core * on * exp(-t * 0.028) * smoothstep(0.03, 0.12, r.y);
 	}
 	float flat_len = length(r.xz) + 1e-4;
@@ -223,8 +231,10 @@ vec3 surroundings(vec3 at, vec3 r, float rough) {
 		if (id.y < 1.0) {
 			// Shop fronts along the pavement: a long bright band.
 			lit = step(0.45, hash12(id + 5.1));
-			warm *= 1.5;
+			warm *= 0.9;
 		}
+		// Curtains, shelves: no pane is one flat colour.
+		warm *= 0.35 + 0.65 * value_noise(vec2(along * 2.1, w.y * 1.4));
 		vec3 wall = vec3(0.02, 0.018, 0.03) + 0.10 * lamps_at(w.xz);
 		c = mix(c, wall + warm * lit * pane * 0.8, on * smoothstep(19.0, 15.0, w.y));
 	}
@@ -476,6 +486,7 @@ void fragment() {
 	float coat = gloss;  // how much of a mirror the surface is
 	float rough = 0.15;
 	float beads = 1.0;
+	float painted = 0.0;
 	vec3 metal = vec3(0.0);  // above 0: the reflection's own colour
 	float height = 0.0;  // bump, in metres
 	float px = max(length(fwidth(rest)), 1e-5);
@@ -491,8 +502,9 @@ void fragment() {
 		}
 		col = paint;
 		coat = 1.0;
+		painted = 1.0;
 		rough = 0.14;
-		em = (paint + vec3(0.0, 0.028, 0.008)) * paint_glow * (0.75 + 0.25 * max(n.y, 0.0)) * on;
+		em = (paint + vec3(0.0, 0.028, 0.008)) * paint_glow * (0.75 + 0.25 * max(n.y, 0.0)) * mix(0.66, 1.06, smoothstep(0.30, 0.92, rest.y)) * on;
 		// Flakes in the clear coat and the faintest orange peel.
 		height += 0.00004 * value_noise(rest.zy * 160.0 + rest.x * 90.0) * (1.0 - smoothstep(0.001, 0.004, px));
 
@@ -589,6 +601,7 @@ void fragment() {
 			em = mix(em, gem * g, m);
 			coat = mix(coat, mix(0.25, 1.35, g), m);
 			rough = mix(rough, mix(0.5, 0.02, g), m);
+			painted *= 1.0 - m;
 		}
 
 		if (grille < 0.012) {
@@ -642,6 +655,7 @@ void fragment() {
 			height += 0.0005 * flute * fine * in_lens + 0.003 * smoothstep(0.0, -0.007, head);
 			coat = mix(coat, 1.0, m);
 			rough = mix(rough, 0.05, m);
+			painted *= 1.0 - m;
 		}
 
 		if (tail < 0.012) {
@@ -684,6 +698,7 @@ void fragment() {
 			height += 0.003 * smoothstep(0.0, -0.006, tail) - 0.0006 * (1.0 - seams);
 			coat = mix(coat, 1.0, m);
 			rough = mix(rough, 0.05, m);
+			painted *= 1.0 - m;
 		}
 		// Road dirt thrown up behind the wheels.
 		float low = smoothstep(0.52, 0.24, rest.y);
@@ -701,6 +716,7 @@ void fragment() {
 		col *= (0.85 + 0.4 * max(n.y, 0.0)) * (0.9 + 0.2 * grain);
 		coat = 0.42;
 		rough = 0.45;
+		beads = 0.5;
 	} else if (part == P_TYRE) {
 		vec2 q = vec2(rest.z, rest.y);
 		float r = length(q);
@@ -768,6 +784,9 @@ void fragment() {
 		col = vec3(0.01);
 		rough = 0.02;
 	}
+	if ((part == P_SOLID || part == P_PLASTIC) && abs(rest.z) < 2.0 && rest.y < 0.75 && sd_arch(rest.zy) < 0.12) {
+		beads = 0.0;  // no lamp and no rain reaches the inside of an arch
+	}
 	if (part == P_SOLID) {
 		if (gloss > 0.85) {
 			em += col * 0.22 * on;  // badges and script: they catch every lamp in turn
@@ -821,14 +840,14 @@ void fragment() {
 			tu = vec3(1.0, 0.0, 0.0);
 			tv = vec3(0.0, 1.0, 0.0);
 		}
-		float amount = clamp(wet * 1.3, 0.0, 1.0);
-		vec3 dr = drops(p, 0.017, 0.62 * amount, TIME);
-		vec3 d2 = drops(p + 4.7, 0.0085, 0.75 * amount, TIME * 1.3);
+		float amount = clamp(wet * 1.9, 0.0, 1.0);
+		vec3 dr = drops(p, 0.024, 0.85 * amount, TIME);
+		vec3 d2 = drops(p + 4.7, 0.012, 0.75 * amount, TIME * 1.3);
 		dr = dr.z > 0.02 ? dr : d2;
-		vec3 d3 = drops(p + 9.1, 0.034, 0.22 * amount, TIME * 0.7);
+		vec3 d3 = drops(p + 9.1, 0.046, 0.50 * amount, TIME * 0.7);
 		dr = d3.z > 0.02 ? d3 : dr;
 		if (!level_face) {
-			vec3 ru = runs(p, 0.022, TIME, 0.9);
+			vec3 ru = runs(p, 0.030, TIME, 0.9);
 			dr = ru.z > 0.05 ? ru : dr;
 		}
 		dr *= beads;
@@ -836,7 +855,10 @@ void fragment() {
 		wn = normalize(wn + bump * 0.75);
 		film = dr.z;
 		// A drop darkens the paint's edge under it and gathers light at its lower rim.
-		em *= 1.0 - 0.15 * film - (level_face ? 0.0 : 0.6 * dr.y);
+		em *= 1.0 - 0.35 * film - (level_face ? 0.0 : 0.5 * dr.y);
+		// The one lamp each drop holds as a point.
+		vec2 at_drop = dr.xy / max(film, 0.05) - vec2(-0.32, 0.42);
+		em += (street * 0.9 + vec3(0.22, 0.24, 0.30) * on) * film * beads * (1.0 - smoothstep(0.12, 0.46, length(at_drop)));
 		coat = mix(coat, max(coat, 1.0), film);
 		rough = mix(rough, 0.03, film);
 		// Wet all over: everything shines more.
@@ -845,17 +867,19 @@ void fragment() {
 
 	vec3 wv = normalize(to_world * v);
 	float nv = clamp(dot(wn, wv), 0.0, 1.0);
-	float fres = 0.035 + 0.965 * pow(1.0 - nv, 5.0);
+	float fres = 0.05 + 0.95 * pow(1.0 - nv, 5.0);
 	vec3 r = reflect(-wv, wn);
 	vec3 env = surroundings(wpos, r, rough);
 	vec3 refl = metal.r > 0.0 ? env * metal * mix(1.0, 1.6, fres) * 1.6 : env * fres * coat * 1.7;
+	// The street's light on red paint stays red: a white veil along the flank reads as faded paint.
+	refl *= mix(vec3(1.0), vec3(0.85, 0.34, 0.28), painted * (1.0 - film) * 0.8);
 	refl *= 1.0 + 1.5 * film;
 	// Under the sills it is dark.
 	refl *= mix(0.35, 1.0, smoothstep(0.1, 0.5, wpos.y - NODE_POSITION_WORLD.y));
 
 	ALBEDO = col;
 	ROUGHNESS = mix(0.75, 0.32, coat * 0.6);
-	SPECULAR = 0.3;
+	SPECULAR = 0.0;  // the mirror is worked out above; the moon's own highlight turned the glass to milk
 	NORMAL = normalize((VIEW_MATRIX * vec4(wn, 0.0)).xyz);
 	EMISSION = em + refl + col * street * 1.4;
 }
