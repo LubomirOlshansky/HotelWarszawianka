@@ -30,12 +30,6 @@
   "note": "exact"
  },
  {
-  "file": "27-palm-ambulance",
-  "take": "t163",
-  "path": "prebuilt",
-  "note": "camera of 27; F: ambulance passes the palm"
- },
- {
   "file": "31-Nowy-Swiat",
   "take": "t031",
   "path": "prebuilt",
@@ -148,5 +142,23 @@
   "take": "t200",
   "path": "fresh bake (new neon)",
   "note": "F 22 Dec: building in front, car visible; cam.free_pitch"
+ },
+ {
+  "file": "27-palm-ambulance",
+  "take": "t202",
+  "path": "prebuilt",
+  "note": "replaces t163 (its ambulance was never visible); camera of 27-palm, own ambulance (`pass`), --no-traffic"
+ },
+ {
+  "file": "Zbawiciela-laps-behind-car",
+  "take": "t203",
+  "path": "as the other laps",
+  "note": "car never hidden"
+ },
+ {
+  "file": "Zbawiciela-laps-from-the-middle",
+  "take": "t204",
+  "path": "as the other laps",
+  "note": "car never hidden"
  }
 ]

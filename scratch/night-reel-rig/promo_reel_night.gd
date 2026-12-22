@@ -13,6 +13,8 @@ const Models := preload("res://scripts/models.gd")
 
 const LEAD_IN := 2.0
 const FOLLOW := 0.6
+## actor.gdshader siren mode: the light bar flashing.
+const SIREN_ON := 2.0
 
 var t := 0.0
 var _quit := false
@@ -123,6 +125,7 @@ func _process(dt: float) -> void:
 	_clear_lane(tl)
 	_send_ambulance(tl)
 	_place(tl)
+	_drive_ambulance(tl)
 	_camera(tl)
 
 
@@ -201,7 +204,7 @@ func _clear_lane(tl: float) -> void:
 			continue
 		if _take.has("keep") and q.distance_to(Vector2(float(_take["keep"][0]), float(_take["keep"][1]))) < 25.0:
 			continue
-		if _curve.sample_baked(off).distance_to(q) < 2.8 and d != _amb_driver():
+		if _curve.sample_baked(off).distance_to(q) < (10.0 if _take.has("pass") else 2.8) and d != _amb_driver():
 			tr.call("remove", d)
 
 
@@ -245,6 +248,51 @@ func _amb_driver():
 		return null
 	var run: Dictionary = rl.get("run")
 	return run.get("d") if not run.is_empty() else null
+
+
+## An ambulance that is part of the take ("pass": {"behind": m at t 0, "speed": m/s, "side": m left
+## of the car's line}): the game's own shape, lights on, overtaking the red car and never touching it.
+var _amb: MultiMeshInstance3D = null
+var _amb_lights: Array[OmniLight3D] = []
+func _drive_ambulance(tl: float) -> void:
+	if not _take.has("pass"):
+		return
+	var k: Dictionary = _take["pass"]
+	if _amb == null:
+		var mm := MultiMesh.new()
+		mm.transform_format = MultiMesh.TRANSFORM_3D
+		mm.use_custom_data = true
+		mm.mesh = Models.police_mesh()
+		mm.instance_count = 1
+		var c := Models.AMBULANCE_YELLOW
+		mm.set_instance_transform(0, Transform3D.IDENTITY)
+		mm.set_instance_custom_data(0, Color(c.r, c.g, c.b, 2.0 + 4.0 * SIREN_ON))
+		_amb = MultiMeshInstance3D.new()
+		_amb.multimesh = mm
+		_amb.material_override = Models.material()
+		add_child(_amb)
+		for sgn: float in [-1.0, 1.0]:
+			var l := OmniLight3D.new()
+			l.light_color = Color("#2f6bff")
+			l.omni_range = 13.0
+			l.position = Vector3(sgn * 1.2, 3.0, 0.0)
+			_amb.add_child(l)
+			_amb_lights.append(l)
+		var beams := MeshInstance3D.new()
+		beams.mesh = _beams.mesh
+		beams.material_override = Models.glow_material()
+		beams.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		_amb.add_child(beams)
+	var d := float(_take.get("start", 0.0)) - float(k.get("behind", 14.0)) + float(k.get("speed", 19.0)) * tl
+	d = clampf(d, 0.0, _curve.get_baked_length())
+	var dir := _dir_at(d)
+	var side := lerpf(float(k.get("side", 3.4)), float(k.get("side_to", k.get("side", 3.4))), smoothstep(0.6, 1.7, tl))
+	var p := _curve.sample_baked(d) + Vector2(dir.y, -dir.x) * side
+	_amb.position = Vector3(p.x, _ground(p), p.y)
+	_amb.rotation = Vector3(0.0, atan2(-dir.x, -dir.y), 0.0)
+	var on := fmod(maxf(tl, 0.0) * 2.5, 1.0) < 0.5
+	_amb_lights[0].light_energy = 5.0 if on else 0.0
+	_amb_lights[1].light_energy = 0.0 if on else 5.0
 
 
 var _lens_node: Node = null
