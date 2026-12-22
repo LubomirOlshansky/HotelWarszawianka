@@ -19,7 +19,7 @@ for j, (p, a, b, y) in enumerate(T):
 cmd += (["-ss", str(E["song_start"])] if song else ["-stream_loop", "-1"]) + ["-i", rain]
 f.append(f"[{len(C) + len(T)}:a]volume={1 if song else 0.25},afade=t=in:d=0.02,atrim=0:{total / 30}[a]")
 cmd += ["-filter_complex", ";".join(f), "-map", f"[o{len(T)}]", "-map", "[a]", "-frames:v", str(total), "-t", str(total / 30),
-        "-c:v", "libx264", "-profile:v", "high", "-preset", "veryfast" if cloud else "slow", "-crf", "20" if cloud else "15", "-maxrate", "25M", "-bufsize", "50M",
+        "-c:v", "libx264", "-profile:v", "high", "-preset", "veryfast" if cloud else "slow", "-crf", "20" if cloud else "15", "-maxrate", "23M", "-bufsize", "23M",
         "-pix_fmt", "yuv420p", "-colorspace", "bt709", "-color_primaries", "bt709", "-color_trc", "bt709",
         "-c:a", "aac", "-ar", "48000", "-ac", "2", "-b:a", "192k", "-movflags", "+faststart", out]
 subprocess.run(cmd, check=True)
