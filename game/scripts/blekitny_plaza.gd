@@ -116,7 +116,7 @@ func build() -> void:
 		_standing_person(st, _xf(float(pspec[0]), float(pspec[1]), float(pspec[2])), int(pspec[3]))
 		count += 1
 
-	pour(st.commit(), true, "BlekitnyPlaza")
+	pour(st, true, "BlekitnyPlaza")
 
 
 func _xf(u: float, v: float, yaw_deg: float) -> Transform3D:
