@@ -3315,6 +3315,16 @@ func _hop_look(d: Driver) -> bool:
 	return false
 
 
+## Release an abandoned hop before later drivers look at the street this frame.
+func _release_hop(d: Driver) -> void:
+	if not d.hop_go:
+		return
+	var hop := RaceCuts.hop(graph.e_b[d.edge], graph.e_a[d.next_edge])
+	if _hop_held.get(hop) == d:
+		_hop_held.erase(hop)
+	d.hop_go = false
+
+
 ## Step 5b: whether one-way street `hop` is empty for racer d to drive the wrong way (HOP_* above).
 func _hop_clear(d: Driver, hop: int) -> bool:
 	if _hop_held.has(hop) and _hop_held[hop] != d:
@@ -3391,6 +3401,7 @@ func _cut_look(d: Driver, commit := false) -> bool:
 			or not Recovery.blocked_cut(self, d)):
 		return true
 	_refuse_cut(d)
+	_release_hop(d)
 	d.on_cut = false
 	_way_clear(d)
 	_choose_next(d, true)
@@ -3405,6 +3416,9 @@ func _refuse_cut(d: Driver) -> void:
 	d.cuts_refused += 1
 	if d.cut_edge == d.edge:
 		d.cuts_taken -= 1
+		if RaceCuts.is_link(d.conn):
+			d.links_taken -= 1
+			d.hops_taken -= int(d.hop_go)
 		d.cut_edge = -1
 	if d.cut_refused.is_valid():
 		if d.plan != null:
@@ -3414,15 +3428,19 @@ func _refuse_cut(d: Driver) -> void:
 		d.plan = null
 
 
-## Whether a directed cut's footway crossings are free on the car's actual lane-dependent line.
+## Check mapped crossings on approach to a one-piece cut and the whole line for links and entry.
 func _cut_clear(d: Driver, cut: Vector2i, commit := false) -> bool:
-	var spans := PackedFloat32Array() if commit else RaceCuts.footways(cut)
-	return walker_index.is_empty() or (not commit and spans.is_empty()) or _cut_gap(d, spans, cut) == INF
+	if walker_index.is_empty():
+		return true
+	if commit or RaceCuts.is_link(d.conn):
+		return _cut_gap(d, PackedFloat32Array(), cut) == INF
+	var spans := RaceCuts.footways(cut)
+	return spans.is_empty() or _cut_gap(d, spans, cut) == INF
 
 
-## Clearance in metres to a walker or their next second of movement. Before entry, look
-## through all footway spans. Once in the cut, keep enough of the whole curve in view to brake
-## for a late entrant, including a walker who has left the pavement.
+## Clearance in metres to a walker or their next second of movement. Empty spans check the
+## whole line within lookahead. Once in the cut, look far enough to brake for a late entrant,
+## including a walker who has left the pavement.
 func _cut_gap(d: Driver, spans: PackedFloat32Array, cut: Vector2i) -> float:
 	var base := -d.cu if d.in_conn else graph.e_s1[d.edge] - d.s
 	var start := d.cu if d.in_conn else 0.0
@@ -3575,6 +3593,7 @@ func _drive_cut_back(d: Driver, dt: float) -> void:
 	if d.cu <= 0.0 and step > 0.0:
 		d.cu = 0.0
 		_place(d)
+		_release_hop(d)
 		_enter_edge(d, d.edge, d.lane, maxf(graph.e_s0[d.edge], graph.e_s1[d.edge] - 0.1))
 	else:
 		d.ls = graph.e_s0[d.next_edge] - (d.conn_len - d.cu)
@@ -3585,7 +3604,7 @@ func _drive_cut_back(d: Driver, dt: float) -> void:
 ## as taken again (the refusal had uncounted it); the race keeps its road-only route from the far
 ## end, which the refusal already queued.
 func _resume_cut(d: Driver) -> bool:
-	if not d.in_conn or not d.on_cut or d.next_edge < 0 or d.conn.size() != 4:
+	if not d.in_conn or not d.on_cut or d.next_edge < 0:
 		return false
 	var cut := Vector2i(graph.e_b[d.edge], graph.e_a[d.next_edge])
 	if not walker_index.is_empty() and _cut_gap(d, PackedFloat32Array(), cut) < INF:
@@ -3599,6 +3618,9 @@ func _resume_cut(d: Driver) -> bool:
 	if d.cut_edge != d.edge:
 		d.cut_edge = d.edge
 		d.cuts_taken += 1
+		if RaceCuts.is_link(d.conn):
+			d.links_taken += 1
+			d.hops_taken += int(d.hop_go)
 	d.ls = graph.e_s0[d.next_edge] - (d.conn_len - d.cu)
 	return true
 
@@ -3823,7 +3845,7 @@ func _drive(d: Driver, dt: float) -> void:
 	var watch_lead := manners and (d.v < Manners.STOPPED_V or d.obstruction_reason != Manners.Obstruction.NONE)
 	var hop_stop := false
 	var walker_gap := INF
-	if d.in_conn and d.on_cut and not d.ghost and d.next_edge >= 0 and d.conn.size() == 4:
+	if d.in_conn and d.on_cut and not d.ghost and d.next_edge >= 0:
 		if not walker_index.is_empty():
 			walker_gap = _cut_gap(d, PackedFloat32Array(), Vector2i(graph.e_b[e], graph.e_a[d.next_edge]))
 		if not check_stalled_back:
@@ -3889,12 +3911,12 @@ func _drive(d: Driver, dt: float) -> void:
 	var lane_id: int = d.next_reg if d.in_conn else graph.e_lane0[e] + d.lane
 	var can_turn_back := not check_stalled_back and not releasing and d.back == BACK_NONE and d.halt_e < 0
 	if can_turn_back and d.in_conn and d.conn_end < 0.0 and (d.plan != null or d.on_cut):
-		# Leave room for the driver ahead to retreat. On a legacy cut, back out on the same
+		# Leave room for the driver ahead to retreat. On a shortcut, back out on the same
 		# trajectory and remember the directed refusal.
 		for o: Driver in _lane_cars[lane_id]:
 			if o == d or o.ls <= d.ls or o.ls - d.ls >= BACK_FOLLOW:
 				continue
-			if o.cut_reversing and not d.ghost and d.on_cut and d.conn.size() == 4 and o.edge == e:
+			if o.cut_reversing and not d.ghost and d.on_cut and o.edge == e:
 				_retreat_from_cut(d, dt)
 				return
 			if d.plan != null and (o.back == BACK_OUT or o.back == BACK_CURVE):
@@ -4501,7 +4523,7 @@ func _drive(d: Driver, dt: float) -> void:
 			d.ls = end_s - (d.conn_len - d.cu)
 	else:
 		# Evaluate the final trajectory after lane changes, once per frame even at commitment.
-		if d.on_cut and not d.ghost and d.next_edge >= 0 and d.conn.size() == 4:
+		if d.on_cut and not d.ghost and d.next_edge >= 0:
 			var left := maxf(graph.e_s1[e] - d.s, 0.0)
 			var commit := along >= left
 			if commit:
@@ -4545,7 +4567,7 @@ func _drive(d: Driver, dt: float) -> void:
 					Manners.LaneMoves.clear_overtake(d)
 				_line_settle(d)
 				d.in_conn = true
-				if d.on_cut and not d.ghost and d.conn.size() == 4:
+				if d.on_cut and not d.ghost:
 					_committed_cuts[d] = true
 				d.cu = d.s - graph.e_s1[e]
 				_register(d, d.next_reg)
