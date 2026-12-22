@@ -148,8 +148,11 @@ from check_furniture import verify_map as verify_furniture_map
 # WTS DESKA's garden (2026-12-18, tools/deska_ground.py): 8 thujas against the hall wall (trees3d
 # 308982 -> 309030, trees3d_crown 51497 -> 51505), 11 cars in the club's yard (parked 21700 ->
 # 21744), the yard, the walk, the forecourt and 3 tree islands (surfaces 1618 -> 1624).
-EXPECTED = {"trees3d": 309030, "pois": 7552, "trees3d_crown": 51505, "parked": 21744,
-            "surfaces": 1624, "markings": 13227, "symbols": 3838, "lamps": 11572,
+# Plac Konstytucji car park (2026-12-22, tools/mdm_ground.py + road_objects.json mdm_carpark): 76 cars
+# in the angled bays for the lot bake's 9 (parked 21744 -> 22012), 88 bay lines and 1 lot kerb
+# line (markings 13227 -> 13316), the island's asphalt (surfaces 1624 -> 1625).
+EXPECTED = {"trees3d": 309030, "pois": 7552, "trees3d_crown": 51505, "parked": 22012,
+            "surfaces": 1625, "markings": 13316, "symbols": 3838, "lamps": 11572,
             "tram_xings": 116, "tram_noses": 34, "kerbs": 9500}
 # Street furniture pilot (2026-12-21): 44 supports and heads, 36 mapped rows suppressed,
 # and six D-6 boards sharing one payload.
