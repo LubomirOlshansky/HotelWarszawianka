@@ -25,10 +25,13 @@ func _initialize() -> void:
 	_cover(t, trap, "trapezoid")
 	# The H03 footprint from the map (translated to the origin) used to put a ridge outside.
 	var skewed := PackedVector2Array([Vector2.ZERO, Vector2(12.1, -2.0), Vector2(17.8, 11.8), Vector2(6.8, 16.3)])
-	var fixed := OsmRoofs.shape(skewed, 10.9, "apartments")
+	var fixed := OsmRoofs.shape(skewed, 10.9, "apartments", true)
 	_expect(not fixed.is_empty() and fixed["gables"].is_empty(), "skewed four-sided plan takes a hip")
 	_cover(fixed, skewed, "H03 skewed footprint")
 	_expect(_ridge_inside(fixed, skewed), "skewed roof ridge is inside the footprint")
+	_pilot_gate(skewed)
+	for plain: PackedVector2Array in [rect, square]:
+		_cover(OsmRoofs.shape(plain, 9.0, "yes", true), plain, "fitted rectangle")
 	var ell := PackedVector2Array([Vector2(0, 0), Vector2(16, 0), Vector2(16, 6), Vector2(6, 6), Vector2(6, 14), Vector2(0, 14)])
 	_expect(OsmRoofs.shape(ell, 9.0, "yes").is_empty(), "an L stays flat")
 	var big := PackedVector2Array([Vector2(0, 0), Vector2(40, 0), Vector2(40, 20), Vector2(0, 20)])
@@ -70,6 +73,36 @@ func _cover(shape: Dictionary, poly: PackedVector2Array, what: String) -> void:
 	_expect(absf(top - rise) < 0.001, what + ": the ridge is the rise")
 	var area := absf(OsmRoofs._area(poly))
 	_expect(absf(plan - area) < area * 0.01, what + ": slopes cover the footprint (%.1f of %.1f)" % [plan, area])
+
+
+## H03 is keyed to the houses pilot: the same outline is fitted when it stands in the district,
+## and outside keeps the ordinary roof, its ridge the whole length of the least-area box (the
+## overhang H03 reported).
+func _pilot_gate(poly: PackedVector2Array) -> void:
+	var inside := _moved(poly, Vector2(-740, 980))
+	var outside := _moved(poly, Vector2(2088.7, -94.4))  # where the map has it
+	_expect(not HouseTypes.district_at(HouseTypes.outline_bounds(inside).get_center()).is_empty(), "the test spot is in the pilot")
+	_expect(HouseTypes.district_at(HouseTypes.outline_bounds(outside).get_center()).is_empty(), "the map's spot is outside the pilot")
+	var fitted := OsmRoofs.mapped(inside, 10.9, "apartments")
+	_expect(fitted == OsmRoofs.shape(inside, 10.9, "apartments", true) and (fitted["gables"] as Array).is_empty()
+			and _ridge_inside(fitted, inside), "in the pilot a skewed plan takes the fitted hip")
+	var legacy := OsmRoofs.mapped(outside, 10.9, "apartments")
+	_expect(legacy == OsmRoofs.shape(outside, 10.9, "apartments"), "outside the pilot the roof is the ordinary one")
+	var box := OsmRoofs._box(outside)
+	var reach := 0.0
+	for tri: Array in legacy["roof"] + legacy["gables"]:
+		for v: Vector3 in tri:
+			if v.y > 0.0:
+				reach = maxf(reach, Vector2(v.x, v.z).distance_to(box["centre"]))
+	_expect(absf(reach - float(box["length"]) * 0.5) < 0.01, "outside the pilot the ridge is not clamped")
+	_expect(not _ridge_inside(legacy, outside), "outside the pilot the ridge keeps its old overhang")
+
+
+func _moved(poly: PackedVector2Array, by: Vector2) -> PackedVector2Array:
+	var out := PackedVector2Array()
+	for q in poly:
+		out.append(q + by)
+	return out
 
 
 func _ridge_inside(shape: Dictionary, poly: PackedVector2Array) -> bool:

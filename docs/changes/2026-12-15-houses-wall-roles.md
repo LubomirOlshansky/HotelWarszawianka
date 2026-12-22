@@ -4,7 +4,9 @@
 
 - fixed: H01, the house-types census now shares the ordinary OSM eligibility rule and bounds centre.
 - fixed: H02, the photo-front check scores overlapping host outlines and reports unmatched fronts.
-- fixed: H03, pitched fallback roofs fit the ridge to the footprint. Flat roof dressing uses supported coping, and flat-roof chimney stacks require a mapped party wall.
+- fixed: H03 inside the pilot polygon only, pitched fallback roofs fit the ridge to the footprint and a skewed four-sided plan gets a hip. Flat roof dressing there uses supported coping, and flat-roof chimney stacks require a mapped party wall.
+- fixed: the pilot's roof changes had leaked into every sector. The ridge fit and the skewed-plan hip, the 0.18 m flat-roof rule, and the chimney change are now keyed to the building's centre standing in the pilot polygon. A merged LoD2 run centred outside it keeps its ordinary roof even when one of its walls takes a pilot role. The rest of the city takes main's code path.
+- found: the footprint that H03 was reported on (2089, -94) stands outside the pilot, so its ridge still overhangs there until the fit is approved for the whole city.
 - fixed: A01–A02, street dressing builds on both roofless map stand-ins and the covered-yard check uses the shared flat map.
 - fixed: A03, photo-front accuracy uses exact ratios. The modern minimum is 64.70% against the audited baseline of 22/34 (64.7059%). The classic minimum stays at 60%.
 - fixed: A04–A06, LoD2 courtyard walls face the traced courtyard and exposed rear walls retain shop-free windows.

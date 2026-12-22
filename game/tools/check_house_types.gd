@@ -711,6 +711,8 @@ func _boundary_run() -> void:
 		_append_lod2_wall(mesh, Vector2(-5, 3), Vector2(0, 3), Vector2.UP, 0.0, 6.0, 0.3)
 		_append_lod2_wall(mesh, Vector2(outer_x, -8), Vector2(outer_x, 8), Vector2.RIGHT, 0.0, 6.0, 0.3)
 		var result: Array = mb._typed_lod2(mesh[0], mesh[1], mesh[2], mesh[4], runs, painted)
+		_expect((result[2] as Dictionary).get(0, {}).has("pilot") == (outer_x == 22.0),
+				"only a run centred in the pilot takes its roof rules")
 		var styles: PackedVector2Array = result[1]
 		for i in styles.size():
 			var expected := FacadeKit.M_STONE if i < 6 else 0.3

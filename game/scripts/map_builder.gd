@@ -12524,7 +12524,7 @@ func _build_buildings(st, keep: Array, marks) -> void:
 			if _osm_house_colour.a > 0.0:
 				wall = _osm_house_colour
 			if not bld.has("pil") and not bld.has("cut") and mh < 1.0:
-				pitched = OsmRoofs.shape(poly, h, str(bld["kind"]))
+				pitched = OsmRoofs.mapped(poly, h, str(bld["kind"]))
 		# RF4: a small low house gets a pitched roof in its district's material (the walls stop
 		# at the eave, the ridge stands where the flat lid did).
 		var rise := float(pitched.get("rise", 0.0))
@@ -15162,6 +15162,11 @@ func _typed_lod2(pos: PackedVector3Array, nrm: PackedVector3Array, col: PackedCo
 			lo = lo.min(pos[t])
 			hi = hi.max(pos[t])
 		var mid := Vector2((lo.x + hi.x) * 0.5, (lo.z + hi.z) * 0.5)
+		# Only a building centred in the pilot takes its roof rules; a run that merely reaches in keeps
+		# the ordinary roof, though its walls inside the boundary take their roles.
+		var pilot := not HouseTypes.district_at(mid).is_empty()
+		if pilot:
+			district_roofs[run.x] = {"pilot": true}
 		if _historic(mid, 0.0):
 			continue
 		var found := _lod2_host(pos, nrm, run, mid, grid, polys, cell, new_candidates, false)
@@ -15270,8 +15275,9 @@ func _typed_lod2(pos: PackedVector3Array, nrm: PackedVector3Array, col: PackedCo
 							var k := clampf(col[t + v].get_luminance() / ref, 0.5, 1.0)
 							col[t + v] = Color(tint.r * k, tint.g * k, tint.b * k, col[t + v].a)
 		if not matches.is_empty():
+			district_roofs[run.x] = {"pilot": true, "kind": HouseTypes.rhythm(district_type), "record": [plan, roles]} \
+					if pilot else {"kind": _roof_kind(uv2, run)}
 			_district_lod2_walls(pos, uv2, matches, district_type)
-			district_roofs[run.x] = [plan, roles, HouseTypes.rhythm(district_type)]
 	if not _in_sector:
 		var keys := census.keys()
 		keys.sort()
@@ -15397,6 +15403,17 @@ func _court_centres() -> Dictionary:
 	return out
 
 
+## A run's roof dress class: that of its first typed wall that has one.
+func _roof_kind(uv2: PackedVector2Array, run: Vector3i) -> int:
+	for t in range(run.x, run.y, 3):
+		if uv2[t].x >= 1.0 and uv2[t].x < 2.0:
+			# Modern office walls can stand under a roof still dressed by its legacy type.
+			var type := HouseTypes.decode(uv2[t].x)
+			if type != HouseTypes.MODERN_GLASS_OFFICE and HouseTypes.rhythm(type) != 0:
+				return HouseTypes.rhythm(type)
+	return 0
+
+
 ## The roofs lane (docs/design/roofs.md, RF2-RF3): each kept LoD2 building's parapets,
 ## tenement chimneys (RoofDress) into `dress`, the walls' own tile meshes.
 ## Its R4 type from the UV2 _typed_lod2 gave its walls. Load time only, both city paths.
@@ -15404,19 +15421,15 @@ func _roof_dress(pos: PackedVector3Array, nrm: PackedVector3Array, col: PackedCo
 		uv: PackedVector2Array, uv2: PackedVector2Array, runs: Array[Vector3i], dress: Dictionary, district_roofs: Dictionary) -> void:
 	var before := RoofDress.triangles
 	for run in runs:
-		var district: Array = district_roofs.get(run.x, [])
-		var kind := int(district[2]) if not district.is_empty() else 0
+		var district: Dictionary = district_roofs.get(run.x, {})
+		var kind := int(district["kind"]) if district.has("kind") else _roof_kind(uv2, run)
 		var lo := Vector2(INF, INF)
 		var hi := -lo
 		for t in range(run.x, run.y, 3):
 			lo = lo.min(Vector2(pos[t].x, pos[t].z))
 			hi = hi.max(Vector2(pos[t].x, pos[t].z))
-			if district.is_empty() and kind == 0 and uv2[t].x >= 1.0 and uv2[t].x < 2.0:
-				# Modern office walls can stand under a roof still dressed by its legacy type.
-				var type := HouseTypes.decode(uv2[t].x)
-				if type != HouseTypes.MODERN_GLASS_OFFICE:
-					kind = HouseTypes.rhythm(type)
-		var extra := RoofDress.building(pos, nrm, col, uv, run.x, run.y, kind, _historic((lo + hi) * 0.5, 0.0), district)
+		var extra := RoofDress.building(pos, nrm, col, uv, run.x, run.y, kind, _historic((lo + hi) * 0.5, 0.0),
+				district.has("pilot"), district.get("record", []))
 		if not (extra["pos"] as PackedVector3Array).is_empty():
 			_add_dress(dress, extra)
 	if not _in_sector:

@@ -3,8 +3,10 @@ extends RefCounted
 ## The roofs lane (docs/design/roofs.md, RF2 and RF3): what an ordinary LoD2 building's roof
 ## lacks between its bare planes. Each flat roof gets a low parapet on its outer edges (the
 ## coping's light band that closes the knife edge the camera saw), and the pre-war tenements
-## (R4 type 1) outside the Old Town get brick chimney stacks on mapped party walls on flat
-## roofs, and one now and then on a pitch. Pure geometry into the walls' own tile meshes
+## (R4 type 1) outside the Old Town get their brick chimney stacks: rows of them along the
+## party walls on flat roofs, one now and then on a pitch. In the houses pilot district a flat
+## roof gets a low coping and stacks only on mapped party walls instead (`pilot`, `district`).
+## Pure geometry into the walls' own tile meshes
 ## (the same material, so no draw call is added), no collision and no roof-grid cell (the
 ## helicopter's landings, the roof cassettes and the roof rescues keep the LoD2 planes). Load
 ## time only, shared by both city paths; every seed comes from a place, never an index (a
@@ -12,7 +14,7 @@ extends RefCounted
 
 const PARAPET_H := 0.7          ## m, a parapet over a flat roof
 const DISTRICT_COPING_H := 0.38 ## m, low masonry and a cap on the pilot's flat roofs
-const FLAT_SPREAD := 0.18       ## m, maximum rise over a surveyed flat triangle
+const FLAT_SPREAD := 0.18       ## m, maximum rise over a surveyed flat triangle in the pilot
 const MAX_PARTY_STACKS := 2     ## per roof/building run
 const PARAPET_TALL := 1.1       ## m, over a roof 40 m up or more (towers' screens)
 const PARAPET_MIN_EDGE := 2.0   ## m, a shorter roof edge takes none (the triangle budget)
@@ -44,9 +46,12 @@ const SKY := Color("#2f3a44")  ## a skylight's dark glass lid
 ## The extra triangles for one LoD2 building: its triangles are `t0` to `t1` of the arrays,
 ## `kind` its roof dress class (HouseTypes.rhythm: 1 tenement, 2 slab, 3 office, 0 other), `historic` whether it stands in
 ## the Old Town or the New Town (their roofs are old_town_roofs.gd's). Returns "pos", "nrm",
-## "col" (one entry per vertex; empty arrays when it takes none).
+## "col" (one entry per vertex; empty arrays when it takes none). `pilot`: the building's centre
+## stands in a houses pilot district; `district` is then its [outline, wall roles] once its walls
+## matched. Without `pilot` every rule is the ordinary city's.
 static func building(pos: PackedVector3Array, nrm: PackedVector3Array, col: PackedColorArray,
-		uv: PackedVector2Array, t0: int, t1: int, kind: int, historic: bool, district: Array = []) -> Dictionary:
+		uv: PackedVector2Array, t0: int, t1: int, kind: int, historic: bool, pilot := false,
+		district: Array = []) -> Dictionary:
 	var out := {"pos": [], "nrm": [], "col": []}  # plain Arrays: packed ones copy out of a Dictionary
 	var box_verts := {}
 	var ground := INF
@@ -90,13 +95,13 @@ static func building(pos: PackedVector3Array, nrm: PackedVector3Array, col: Pack
 				if not grid.has(gk):
 					grid[gk] = []
 				(grid[gk] as Array).append(t)
-		if _flat_triangle(pos, nrm, t):
+		if _flat_triangle(pos, nrm, t, pilot):
 			flats[t] = true
 			var lk := roundi((pos[t].y + pos[t + 1].y + pos[t + 2].y) / 3.0 * 2.0)
 			levels[lk] = float(levels.get(lk, 0.0)) + _area(pos[t], pos[t + 1], pos[t + 2])
 	if FURNITURE and not historic and (kind == 2 or kind == 3):
 		var before := triangles
-		_furniture(out, pos, nrm, flats.keys(), levels, grid, wall, kind, box_tops)
+		_furniture(out, pos, nrm, flats.keys(), levels, grid, wall, kind, box_tops, pilot)
 		furniture += triangles - before
 	var stacks: Array[Vector3] = []
 	for t in roofs:
@@ -106,7 +111,7 @@ static func building(pos: PackedVector3Array, nrm: PackedVector3Array, col: Pack
 			var y := (pos[t].y + pos[t + 1].y + pos[t + 2].y) / 3.0
 			if float(levels.get(roundi(y * 2.0), 0.0)) < PARAPET_MIN_AREA:
 				continue
-			_flat_edges(out, pos, nrm, t, grid, y, y - ground, wall, kind, glass, historic, district, stacks)
+			_flat_edges(out, pos, nrm, t, grid, y, y - ground, wall, kind, glass, historic, pilot, district, stacks)
 		elif n.y <= 0.97 and kind == 1 and not historic:
 			_pitched(out, pos[t], pos[t + 1], pos[t + 2], n, place)
 	return {"pos": PackedVector3Array(out["pos"]), "nrm": PackedVector3Array(out["nrm"]),
@@ -118,7 +123,7 @@ static func building(pos: PackedVector3Array, nrm: PackedVector3Array, col: Pack
 ## TV masts, a dish and vent stacks, an office's HVAC units and skylight strips. Laid square to
 ## the roof's outer edges; every choice is seeded from the roof's place, never an index.
 static func _furniture(out: Dictionary, pos: PackedVector3Array, nrm: PackedVector3Array, roofs: Array,
-		levels: Dictionary, grid: Dictionary, wall: Color, kind: int, box_tops: Array[int]) -> void:
+		levels: Dictionary, grid: Dictionary, wall: Color, kind: int, box_tops: Array[int], pilot: bool) -> void:
 	var top_key := -100000
 	for lk: int in levels:
 		if float(levels[lk]) >= FURNITURE_MIN_AREA and lk > top_key:
@@ -184,7 +189,7 @@ static func _furniture(out: Dictionary, pos: PackedVector3Array, nrm: PackedVect
 		for su: float in [-1.0, 0.0, 1.0]:
 			for sv: float in [-1.0, 0.0, 1.0]:
 				var s := p + ax * su * (hw + INSET * absf(su)) + cr * sv * (hd + INSET * absf(sv))
-				if not _on_level(pos, nrm, grid, s, y):
+				if not _on_level(pos, nrm, grid, s, y, pilot):
 					return false
 		var clear := maxf(hw, hd) + 1.0
 		for t in box_tops:
@@ -290,7 +295,8 @@ static func _spot(at: Callable, lo: Vector2, hi: Vector2, fit: Callable, taken: 
 
 ## Whether `at` stands on a flat roof triangle at `y` (within 0.3 m) with no higher part of the
 ## building over it.
-static func _on_level(pos: PackedVector3Array, nrm: PackedVector3Array, grid: Dictionary, at: Vector2, y: float) -> bool:
+static func _on_level(pos: PackedVector3Array, nrm: PackedVector3Array, grid: Dictionary, at: Vector2, y: float,
+		pilot: bool) -> bool:
 	var on := false
 	for t: int in grid.get(Vector2i(floori(at.x / CELL), floori(at.y / CELL)), []):
 		var a := Vector2(pos[t].x, pos[t].z)
@@ -301,12 +307,15 @@ static func _on_level(pos: PackedVector3Array, nrm: PackedVector3Array, grid: Di
 		var top := maxf(pos[t].y, maxf(pos[t + 1].y, pos[t + 2].y))
 		if top > y + 0.3:
 			return false
-		if _flat_triangle(pos, nrm, t) and absf((pos[t].y + pos[t + 1].y + pos[t + 2].y) / 3.0 - y) < 0.3:
+		if _flat_triangle(pos, nrm, t, pilot) and absf((pos[t].y + pos[t + 1].y + pos[t + 2].y) / 3.0 - y) < 0.3:
 			on = true
 	return on
 
 
-static func _flat_triangle(pos: PackedVector3Array, nrm: PackedVector3Array, t: int) -> bool:
+## Whether a roof triangle counts as flat: by its normal, and in the pilot by its measured rise too.
+static func _flat_triangle(pos: PackedVector3Array, nrm: PackedVector3Array, t: int, pilot: bool) -> bool:
+	if not pilot:
+		return nrm[t].y > 0.97
 	var low := minf(pos[t].y, minf(pos[t + 1].y, pos[t + 2].y))
 	var high := maxf(pos[t].y, maxf(pos[t + 1].y, pos[t + 2].y))
 	return nrm[t].y > 0.97 and high - low <= FLAT_SPREAD
@@ -387,10 +396,12 @@ static func _party_stack(out: Dictionary, a: Vector2, b: Vector2, outward: Vecto
 	stacks.append(foot)
 
 
-## A flat roof triangle's exposed edges, with stacks only where an edge matches a party wall.
+## A flat roof triangle's outer edges: a parapet on each, and on a tenement a party-wall
+## chimney stack on some of the long ones. A matched pilot roof (`district`) takes the low coping
+## and mapped party-wall stacks; an unmatched one in the pilot takes the parapet and no stack.
 static func _flat_edges(out: Dictionary, pos: PackedVector3Array, nrm: PackedVector3Array,
 		t: int, grid: Dictionary, y: float, tall: float, wall: Color, kind: int, glass: bool,
-		historic: bool, district: Array, stacks: Array[Vector3]) -> void:
+		historic: bool, pilot: bool, district: Array, stacks: Array[Vector3]) -> void:
 	var centre := (pos[t] + pos[t + 1] + pos[t + 2]) / 3.0
 	var high := PARAPET_TALL if tall > 40.0 else PARAPET_H
 	var coping := COPING_METAL if glass or kind == 3 else COPING
@@ -409,10 +420,10 @@ static func _flat_edges(out: Dictionary, pos: PackedVector3Array, nrm: PackedVec
 		var probe := Vector2(mid.x, mid.z) + out_dir * PROBE
 		if _covered(pos, grid, probe, y - 0.3):
 			continue  # the roof goes on (the next triangle), or a taller part's wall stands there
-		if not district.is_empty():
+		if pilot and not district.is_empty():
 			var a := Vector2(p.x, p.z)
 			var b := Vector2(q.x, q.z)
-			var fits := func(point: Vector2) -> bool: return _on_level(pos, nrm, grid, point, y)
+			var fits := func(point: Vector2) -> bool: return _on_level(pos, nrm, grid, point, y, pilot)
 			_coping_edge(out, a, b, out_dir, y, wall, fits)
 			if not historic and not glass and kind == 1 and HouseTypes.edge_role(
 					district[0], district[1], a.lerp(b, 0.5), out_dir, length * 0.5) == HouseTypes.WallRole.PARTY_WALL:
@@ -423,6 +434,13 @@ static func _flat_edges(out: Dictionary, pos: PackedVector3Array, nrm: PackedVec
 		_tri2(out, p, q, q + top, wall, wall, coping, inside)
 		_tri2(out, p, q + top, p + top, wall, coping, coping, inside)
 		parapets += 1
+		if not pilot and kind == 1 and not historic and length >= 5.0:
+			var seed := fposmod(mid.x * 0.0913 + mid.z * 0.0571, 1.0)
+			if seed < 0.4:
+				var foot := mid - Vector3(out_dir.x, 0.0, out_dir.y) * 0.75
+				foot.y = y
+				_chimney(out, foot, Vector3(d.x, 0.0, d.y), 0.55 + 0.6 * seed, 0.32, 1.5 + 1.2 * seed,
+						BRICK if seed < 0.15 else PLASTER)
 
 
 ## A pitched tenement slope: a chimney stack on some of the big ones (a steep mansard face
