@@ -344,6 +344,7 @@ func _pose(t: float) -> void:
 			var room: int = p.get("room", 0)
 			if t > 1.1 and room > 0 and _hash(seed_ * 33.0, 2.0 + room) < ROOM_OFF and not (f.get("awake", false) or f.get("late", false)):
 				level = 0.0
+			seed_ = fposmod(seed_ + room * 0.37, 1.0)   # each room hangs its own curtains
 			var lamp: Color = f["lamp"]
 			_panes.set_instance_color(i, Color(lamp * 0.5, 0.2) if p.has("cloth") else lamp)
 		_panes.set_instance_custom_data(i, Color(level, seed_, p["u"], p["du"]))
