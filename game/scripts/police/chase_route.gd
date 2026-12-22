@@ -67,6 +67,7 @@ func setup(lane_graph: LaneGraph, traffic_node, race_planner: RacePlanner) -> vo
 	session = RaceSession.new()
 	session.setup(graph, traffic, race_planner, null, {})
 	session.round_robin = true
+	session.keeps_town_traffic = true
 	session.max_cost = MAX_COST
 	session.chase_memory = true
 

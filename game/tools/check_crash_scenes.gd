@@ -82,6 +82,7 @@ func _run() -> void:
 	await _check_owner_exposure(map)
 	await _check_traffic(map, digest)
 	await _check_bypass_drivers(map, digest, true)
+	await _check_bypass_drivers(map, digest, true, false)
 	await _check_bypass_drivers(map, digest, false)
 	await _check_timer(map, digest)
 	if problems.is_empty():
@@ -831,11 +832,14 @@ func _check_traffic(map: Node3D, digest: PackedStringArray) -> void:
 
 ## Exercise actual NODE drivers and the production town profiles on the same wrecks
 ## as the original add_car regression, with the same deadline and blocked corridor.
-func _check_bypass_drivers(map: Node3D, digest: PackedStringArray, town: bool) -> void:
+## `living`: with the living town on (traffic.gd TOWN_MANNERS); off, as the game ships, every town
+## car still gets past, by the plain lane change.
+func _check_bypass_drivers(map: Node3D, digest: PackedStringArray, town: bool, living := true) -> void:
 	var made := _road(map)
 	var graph: LaneGraph = made[0]
 	var traffic: Traffic = made[1]
 	var cam: Camera3D = made[2]
+	traffic.town_manners = living
 	await process_frame
 	var focus := Vector3(500.0, 0.0, 0.0)
 	cam.size = 120.0
@@ -880,13 +884,13 @@ func _check_bypass_drivers(map: Node3D, digest: PackedStringArray, town: bool) -
 		elapsed = (i + 1) / 60.0
 		if passed.size() == cars.size():
 			break
-	var label := "profiled town" if town else "NODE"
-	if passed.size() != cars.size() or inside > 0 or (town and signal_leads.size() != cars.size()):
+	var label := ("profiled town" if living else "shipped town") if town else "NODE"
+	if passed.size() != cars.size() or inside > 0 or (town and living and signal_leads.size() != cars.size()):
 		problems.append("%s bypass: %d/6 past in %.1f s, %d signalled, %d incursions" %
 				[label, passed.size(), elapsed, signal_leads.size(), inside])
 	var summary := "%s bypass: %d/6 in %.1f s, %d signalled, %d incursions" % \
 			[label, passed.size(), elapsed, signal_leads.size(), inside]
-	if town and signal_leads.size() == cars.size():
+	if town and living and signal_leads.size() == cars.size():
 		signal_leads.sort()
 		var median := (signal_leads[2] + signal_leads[3]) * 0.5
 		if median < 1.2 or median > 1.5:
@@ -964,7 +968,9 @@ func _check_minor(map: Node3D, digest: PackedStringArray) -> void:
 		if cs.place(Vector2(450.0, 1.6), Vector2.RIGHT, true, Vector2(630.0, 3.2), "tow") or cs.placed != 1:
 			problems.append("minor crash: another scene replaced a live occurrence")
 		traffic.remove(witness_car)
+		traffic.town_manners = true
 		_check_minor_pass(traffic, cars, digest)
+		traffic.town_manners = false
 		_check_racer_squeeze(traffic)
 		cs.step(CrashScenes.TICK)
 		cs.step(CrashScenes.TICK)
