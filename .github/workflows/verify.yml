@@ -21,6 +21,7 @@ on:
   push:
     branches: [main]
   pull_request:
+    types: [opened, synchronize, reopened, ready_for_review]
   workflow_dispatch:
 
 # A newer push to a pull request replaces its older run. Pushes to main share one group without
@@ -37,6 +38,10 @@ env:
 
 jobs:
   tier:
+    # 2026-12-20 (CI queue audit): a draft pull request does not run the set. The runner pool is
+    # 20 jobs at once and 40+ open pull requests kept 100+ jobs queued for hours; a draft cannot
+    # merge, so its run only delays the ones that can. "Ready for review" starts the run.
+    if: github.event_name != 'pull_request' || github.event.pull_request.draft != true
     runs-on: ubuntu-latest
     timeout-minutes: 5
     outputs:
@@ -57,6 +62,8 @@ jobs:
         id: pick
         run: |
           python3 -I tools/ci_tier.py --selftest
+          python3 -I tools/ci_health.py --selftest
+          python3 -I tools/release_evidence.py --selftest
           python3 -I tools/ci_tier.py --check
           if [ "${{ github.event_name }}" = "pull_request" ]; then
             set -o pipefail
@@ -106,7 +113,7 @@ jobs:
       - uses: actions/checkout@v4
 
       - name: Install zsh (verify.sh is a zsh script)
-        run: sudo apt-get update -q && sudo apt-get install -y -q zsh
+        run: sudo apt-get update -q && sudo apt-get install -y -q zsh glslang-tools
 
       - name: Cache Godot
         id: godot-cache
@@ -202,7 +209,7 @@ jobs:
 
       - name: The derived map files' cache key
         id: key
-        run: echo "key=map-derived-${{ hashFiles('tools/map_pack.json', 'game/map/*.json', 'game/map/*.bin', 'tools/bake_sectors.py', 'game/tools/bake_city.gd', 'game/scripts/**', 'game/shaders/**', 'game/data/courts.json', 'game/data/ground_poc.json', 'game/data/ground_classes.json', 'game/data/object_palette.json', 'game/data/house_types.json', 'game/data/eastern_wall_shops.json', 'game/data/photo_fronts.json', 'game/data/pkin_grounds.json', 'game/data/road_objects.json', 'game/data/wall_marks.json', 'game/data/street_fronts/**', 'game/data/street_blocks/**') }}" >> "$GITHUB_OUTPUT"
+        run: echo "key=map-derived-${{ hashFiles('tools/map_pack.json', 'game/map/*.json', 'game/map/*.bin', 'tools/bake_sectors.py', 'tools/map_shape.py', 'game/tools/bake_city.gd', 'game/scripts/**', 'game/shaders/**', 'game/data/courts.json', 'game/data/ground_poc.json', 'game/data/ground_classes.json', 'game/data/object_palette.json', 'game/data/street_furniture.json', 'game/data/house_types.json', 'game/data/glass_profiles.json', 'game/data/eastern_wall_shops.json', 'game/data/photo_fronts.json', 'game/data/street_details.json', 'game/data/mdm_shop_lights.json', 'game/data/chains.json', 'game/data/chain_stores.json', 'game/data/pkin_grounds.json', 'game/data/road_objects.json', 'game/data/wall_marks.json', 'game/data/street_fronts/**', 'game/data/street_blocks/**') }}" >> "$GITHUB_OUTPUT"
 
       # The split and the prebuilt sectors from the last run whose inputs were the same; a stale
       # or missing set (restore-keys: the newest other one) is rebuilt below (check_map_data.py
@@ -338,7 +345,7 @@ jobs:
   # for passed; a job the tier skipped counts as passed, a failed or cancelled one fails it.
   gate:
     needs: [tier, quick, map-setup, map]
-    if: always()
+    if: always() && (github.event_name != 'pull_request' || github.event.pull_request.draft != true)
     runs-on: ubuntu-latest
     timeout-minutes: 5
     steps:

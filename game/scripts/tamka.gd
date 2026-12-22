@@ -127,6 +127,8 @@ const KAHL_STONE := Vector2(569.9, -560.5)
 const BOLLARD_MIN_W := 6.0
 const JUNCTION_CLEAR := 2.5
 const ZEBRA_CLEAR := 3.0
+## The square of `_strip`'s grid (m).
+const STRIP_CELL := 16.0
 const BOLLARD := Color("#1f2124")
 const BOLLARD_CAP := Color("#2d3035")
 
@@ -201,7 +203,7 @@ func build() -> void:
 	_ateneum(cells)
 	await LoadYield.tick("tamka ateneum")
 	for key: Vector2i in cells:
-		pour((cells[key] as SurfaceTool).commit(), false, "Bollards_%d_%d" % [key.x, key.y])
+		pour((cells[key] as SurfaceTool), false, "Bollards_%d_%d" % [key.x, key.y])
 	var st := SurfaceTool.new()
 	st.begin(Mesh.PRIMITIVE_TRIANGLES)
 	var body := StaticBody3D.new()
@@ -209,7 +211,7 @@ func build() -> void:
 	body.set_meta(&"solid", &"pier")  # the footbridge's pier and deck: the solid class (solidity.gd)
 	_footbridge(st, body)
 	await LoadYield.tick("tamka footbridge")
-	pour(st.commit(), true, "TamkaProps")
+	pour(st, true, "TamkaProps")
 	part(body)
 	_cum.resize(WALK.size())
 	_cum[0] = 0.0
@@ -258,6 +260,13 @@ func _bollards(cells: Dictionary) -> void:
 		if BOLLARD_AREA.has_point(a):
 			for i in range(0, p.size() - 3, 2):
 				zebras.append([Vector2(float(p[i]), float(p[i + 1])), Vector2(float(p[i + 2]), float(p[i + 3]))])
+	var strips := {}
+	for sg: Array in own:
+		_strip(strips, sg[0], sg[1], float(sg[2]) * 0.5 + BOLLARD_OUT - 0.1)
+	for sg: Array in others:
+		_strip(strips, sg[0], sg[1], float(sg[2]) * 0.5 + JUNCTION_CLEAR)
+	for sg: Array in zebras:
+		_strip(strips, sg[0], sg[1], ZEBRA_CLEAR)
 	for sg: Array in own:
 		await LoadYield.tick("tamka bollards")
 		var w: float = sg[2]
@@ -274,7 +283,7 @@ func _bollards(cells: Dictionary) -> void:
 		for k in n:
 			for sgn: float in [-1.0, 1.0]:
 				var at: Vector2 = a + dir * (BOLLARD_STEP * (k + 0.5)) + side * sgn * (w * 0.5 + BOLLARD_OUT)
-				if _clear(at, own, others, zebras):
+				if _clear(at, strips):
 					_bollard(_cell(cells, at), at)
 
 
@@ -368,7 +377,8 @@ static func plate_name(name: String) -> String:
 ## main street), at the corner clear of roads (PLATE_OUT m from the kerbs) and of buildings, 12 m
 ## or more from another plate.
 static func plate_spots(data: Dictionary) -> Array:
-	var segs := []
+	var segs := []  # the named carriageways that can be a main street: [a, b, width, name, plate name]
+	var strips := {}  # every carriageway (_strip)
 	var named := []
 	for r: Dictionary in data.get("roads", []):
 		if bool(r.get("bridge", false)) or bool(r.get("tunnel", false)):
@@ -384,7 +394,11 @@ static func plate_spots(data: Dictionary) -> Array:
 		if not near:
 			continue
 		for i in range(0, p.size() - 3, 2):
-			segs.append([Vector2(float(p[i]), float(p[i + 1])), Vector2(float(p[i + 2]), float(p[i + 3])), w, nm])
+			var a := Vector2(float(p[i]), float(p[i + 1]))
+			var b := Vector2(float(p[i + 2]), float(p[i + 3]))
+			_strip(strips, a, b, w * 0.5 + 0.4)
+			if nm != "" and w >= 5.0:
+				segs.append([a, b, w, nm, plate_name(nm)])
 		if nm != "" and w >= 5.0:
 			named.append(r)
 	var houses := []
@@ -416,11 +430,11 @@ static func plate_spots(data: Dictionary) -> Array:
 			var best := 1e9
 			var main: Array = []
 			for sg: Array in segs:
-				var other := plate_name(str(sg[3]))
-				if str(sg[3]) == "" or other == nm or other.right(8) == nm.right(8) or float(sg[2]) < 5.0:
-					continue
 				var dd := Geometry2D.get_closest_point_to_segment(e, sg[0], sg[1]).distance_to(e)
 				if dd < best:
+					var other: String = sg[4]
+					if other == nm or other.right(8) == nm.right(8):
+						continue
 					best = dd
 					main = sg
 			if main.is_empty() or best > 3.0:
@@ -434,16 +448,15 @@ static func plate_spots(data: Dictionary) -> Array:
 			var across := Vector2(sd.y, -sd.x)
 			for sgn: float in [1.0, -1.0]:
 				var at: Vector2 = foot + out_n * (wm * 0.5 + PLATE_OUT) + across * sgn * (ws * 0.5 + PLATE_OUT)
-				if _plate_ok(at, segs, houses, out):
+				if _plate_ok(at, strips, houses, out):
 					out.append({"at": at, "dir": md, "along": plate_name(str(main[3])), "across": nm})
 					break
 	return out
 
 
-static func _plate_ok(at: Vector2, segs: Array, houses: Array, placed: Array) -> bool:
-	for sg: Array in segs:
-		if Geometry2D.get_closest_point_to_segment(at, sg[0], sg[1]).distance_to(at) < float(sg[2]) * 0.5 + 0.4:
-			return false
+static func _plate_ok(at: Vector2, strips: Dictionary, houses: Array, placed: Array) -> bool:
+	if _on_strip(at, strips):
+		return false
 	for h: Array in houses:
 		if (h[1] as Rect2).has_point(at) and (Geometry2D.is_point_in_polygon(at, h[0]) or _near_poly(at, h[0])):
 			return false
@@ -510,20 +523,33 @@ static func _short(name: String) -> String:
 	return parts[parts.size() - 1] if parts.size() > 1 and not name.begins_with("Wybrzeże") else name
 
 
-## Whether a bollard at `at` stands clear of every carriageway, road mouth and zebra.
-func _clear(at: Vector2, own: Array, others: Array, zebras: Array) -> bool:
-	for sg: Array in own:
-		if Geometry2D.get_closest_point_to_segment(at, sg[0], sg[1]).distance_to(at) < float(sg[2]) * 0.5 + BOLLARD_OUT - 0.1:
-			return false
-	for sg: Array in others:
-		if Geometry2D.get_closest_point_to_segment(at, sg[0], sg[1]).distance_to(at) < float(sg[2]) * 0.5 + JUNCTION_CLEAR:
-			return false
-	for sg: Array in zebras:
-		if Geometry2D.get_closest_point_to_segment(at, sg[0], sg[1]).distance_to(at) < ZEBRA_CLEAR:
-			return false
-	if at.distance_to(BRIDGE_A.lerp(BRIDGE_B, 0.5)) < 1.5:
-		return false
-	return true
+## Whether a bollard at `at` stands clear of every carriageway, road mouth and zebra (`strips`, by
+## `_strip`).
+func _clear(at: Vector2, strips: Dictionary) -> bool:
+	return not _on_strip(at, strips) and at.distance_to(BRIDGE_A.lerp(BRIDGE_B, 0.5)) >= 1.5
+
+
+## A strip to keep clear of, `reach` m either side of the segment `a`-`b`, put in every STRIP_CELL
+## square it can touch: a spot is then tested against the few strips of its own square. Testing each
+## of the ~5,000 bollard spots against every road in the area was two thirds of the time all the
+## places took to build, on every launch (2026-12-21).
+static func _strip(strips: Dictionary, a: Vector2, b: Vector2, reach: float) -> void:
+	var box := Rect2(a, Vector2.ZERO).expand(b).grow(reach)
+	var rec := [a, b, reach]
+	for cx in range(floori(box.position.x / STRIP_CELL), floori(box.end.x / STRIP_CELL) + 1):
+		for cz in range(floori(box.position.y / STRIP_CELL), floori(box.end.y / STRIP_CELL) + 1):
+			var key := Vector2i(cx, cz)
+			if not strips.has(key):
+				strips[key] = []
+			(strips[key] as Array).append(rec)
+
+
+## Whether `at` lies nearer to a strip's segment than its reach.
+static func _on_strip(at: Vector2, strips: Dictionary) -> bool:
+	for st: Array in strips.get(Vector2i(floori(at.x / STRIP_CELL), floori(at.y / STRIP_CELL)), []):
+		if Geometry2D.get_closest_point_to_segment(at, st[0], st[1]).distance_to(at) < float(st[2]):
+			return true
+	return false
 
 
 ## One bollard: a black post 0.95 m tall and a slightly wider cap (Warsaw's standard post).

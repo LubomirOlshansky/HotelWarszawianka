@@ -23,6 +23,10 @@ One item per thread: F's ask, a bug, or a backlog line.
 2. **Build.** Prove the cause first: a measurement, a replay or a failing check comes before
    the change. Codex builds go through skill `codex`.
 3. **Check.** Run the definition of done below, open the PR, and merge on a green `gate`.
+4. **Play it.** For a change a player can meet, agent `play-tester` plays the finished branch from the
+   title with touches only (skill `play-test`), the plain path and two or three wrong moments. A FAIL
+   on the claim goes back to step 2; whatever else it finds goes to the area's owner. It runs beside
+   CI, so it adds no wait.
 
 - **Roads and performance before content.** A feature that breaks the phone's budget or sits on
   a broken road is not done, however good it looks.
@@ -31,6 +35,12 @@ One item per thread: F's ask, a bug, or a backlog line.
 - **Waiting on CI** (F, 2026-12-13): use one foreground wait of up to about 9.5 minutes (a poll
   loop, or `codex_run.py wait` for Codex), and post to F only when something changes. Don't
   spend a turn every 10 minutes repeating "still running".
+- **The daily red check** (week review, 20 Dec 2026): every morning `python3 -I tools/ci_health.py`
+  lists what is red on main (verify, nightly by step, release smoke, models, site, wiki), since when
+  and who owns it. A red with no owner after 24 h gets a fix thread the same morning, and its known-red
+  line (tools/ci_tier.py NIGHTLY_KNOWN_RED with a KNOWN_RED_UNTIL date at most two weeks out) names
+  that thread. Red is never "normal": from 5 to 20 Dec the nightly was red every night, and its calls
+  soak showed the missing Kebabulo call a day before F found it on the phone.
 - **Audit checklist first** (F, 2026-12-13): a PR that needs the audit's GO asks for the
   audit's checklist when it opens, or before the build for a big change, and brings that
   evidence (shots, timings, counts) in one go. A condition raised after that must be S1-level,
@@ -67,6 +77,9 @@ finished in 2-3 days.
 6. **Cut** from the ledger's picks.
 
 ## Playtesting and the bug log
+
+Two testers, two jobs. **play-tester** asks of one finished change "does it really work?", in the
+cloud, before the merge. **Autopilot** hunts for bugs in free play on the Mac, after the merge.
 
 Free play is tested with **Autopilot** (an AI player in the Godot editor on the Mac; skill
 `autopilot-playtest`), by the plan in `docs/PLAYTEST.md`. Findings go into its bug log as

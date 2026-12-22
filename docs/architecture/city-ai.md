@@ -11,13 +11,17 @@ lane_graph.gd   the road network baked from OSM: directed edges, lanes, junction
 traffic.gd      every AI car: one Driver per car on the graph, drawn as one MultiMesh per kind
      ├─ rivals.gd        named racers: wander as traffic, race with race_to / stop_racing
      │    ├─ race_session.gd  one race's mechanics: the course, the racers, their plans, effort and order
+     │    ├─ race_trace.gd    per-rival stall, recovery and lead counts for the real-car bench
      │    ├─ race_planner.gd  a racer's plan: seconds to the finish from every street, by its own skill
+     │    ├─ race_commit.gd   a racer's held junction movement, reversal rules and metre fallback
      │    ├─ race_line.gd     a racer's line: its place on the ground and a speed for every metre of its way
      │    ├─ race_signals.gd  a racing rival's lights: brake lights, indicators, hazards, headlight flash, wobble
      │    └─ race_report.gd   a race's two ways and what decided it, for the result card and its picture
      ├─ police.gd        patrol cars (POLICE kind) + perception + the chase state machine
      │    └─ police/     beehave trees that only move a unit's car (5 Hz, ticked by hand)
      ├─ buses.gd         buses on traffic's BUS pool, sent to stops (send_to_stop / let_go)
+     ├─ bike_riders.gd   mopeds and motorbikes (traffic's BIKE kind): their meshes, and the thrown
+     │                   rider and sliding bike when the player's car hits one (a pool of 4 crashes)
      ├─ crazy_drivers.gd voices for traffic's crazy racer-mode cars
      │    └─ crazy_route.gd  their fares: a RaceSession each, the racers' driver to a junction 0.6-1.5 km off
      ├─ crash_scenes.gd  two parked cars and a police car on a main road ahead, a taxi check, or a
@@ -38,8 +42,9 @@ pedestrians.gd  walkers on footways in one MultiMesh, plus fixed "slots" other s
      ├─ city_life.gd     dog walkers, cyclists, runners, Hyrax, the Wiralek trend cycle,
      │                   the Kukuryźnik e-scooter riders (docs/design/kukuryznik.md)
      │   ├─ boulevard_life.gd  the Vistula steps' life: police/Straż patrol with a dog, walkers, queues, scooters (closed-form poses)
-     │   └─ kladka_life.gd     the footbridge's walkers, cyclists, scooters (closed-form poses on the bridge's line)
-     ├─ packs.gd         running clubs and coffee crowds
+     │   ├─ kladka_life.gd     the footbridge's walkers, cyclists, scooters (closed-form poses on the bridge's line)
+     │   └─ dziki.gd           wild boar families on the parks' footpaths (dusk, night), drawn in city_life's dog MultiMesh (`set_wild`); rules in dziki_rules.gd
+     ├─ packs.gd         running clubs, cycling packs and coffee raves
      ├─ fans.gd          football fans on match evenings
      └─ wellness.gd      sound healing, yoga and other park circles
 plac_zamkowy_life.gd   tourists and a pigeon flock on Plac Zamkowy (own MultiMeshes, sleeps beyond 190 m, same flush rule as eggs.gd); also the Christmas tree's light-up ramp (shader global tree_light)
@@ -48,7 +53,9 @@ plac_zamkowy_life.gd   tourists and a pigeon flock on Plac Zamkowy (own MultiMes
 
 | Street measurement | Owner and interface |
 | --- | --- |
-| `street_exposure.gd` | Debug registry owned by `dev_harness.gd`. Crash scenes, road life, city life, pedestrians, crowds, packs and police report their own lifecycle transitions. The report polls physical actions at up to 5 Hz against the HUD-inset camera view and road level. Dialogue exposure follows the bubble owner’s displayed layout. See [the street plan](../design/chases-and-living-street.md). |
+| `street_exposure.gd` | Debug registry owned by `dev_harness.gd`. Crash scenes, road life, city life, pedestrians, crowds, packs and police report their own lifecycle transitions. The report polls physical actions at up to 5 Hz against the HUD-inset camera view and road level. A club action needs three runners or two cyclists visible together. Dialogue exposure follows the bubble owner’s displayed layout. A0 uses the same registry for the [destination census](../design/place-census.md). See [the street plan](../design/chases-and-living-street.md). |
+| `traffic_census.gd` | [T0 minute census](#t0-census) owned by `dev_harness.gd`. Samples the traffic view at 2 Hz and records manoeuvre starts, lateral steps, lane commits and horn requests from their owners. |
+| `traffic_manners.gd` | Town driver profiles, headway, obstruction episodes and lateral manoeuvres. Traffic supplies the lane cursor, driving gaps and reservation hooks. Crash scenes publish a directed lane span for early slowing, a safe return and occasional glances. |
 
 ## 2. Traffic (`traffic.gd`, `lane_graph.gd`)
 
@@ -56,6 +63,12 @@ plac_zamkowy_life.gd   tourists and a pigeon flock on Plac Zamkowy (own MultiMes
   the road's speed, picks a random way at junctions (`next_lane`), keeps its gap with a simple
   intelligent-driver model (`ACCEL`, `DECEL`, `HEADWAY`, `MIN_GAP`), stops at red lights
   (`light`) and for the player's car.
+- **Bikes are a traffic kind** (`Kind.BIKE`, F 2026-12-20): a share of town-car spawns (`BIKE_SHARE`,
+  own generator) become a moped or motorbike of models.gd TRAFFIC[BIKE], each with its top speed,
+  pace and pull; they lean into turns and give way to sirens like the band (`gives_way`). They get
+  no physics body: `_bike_hits` sweeps the car's own box against theirs each physics step and hands
+  a hit to `bike_riders.gd` (the fly-off) and `bike_hit` (the car's light answer, collide_rules.gd
+  `bike_keep`, through car.gd `apply_soft_cost` in main.gd). Check: `check_bike_riders`.
 - **It exists only near the view.** Cars appear and vanish out of sight, so the count stays near a
   target from how much road is on screen (`MAX_CARS` 140 pool). The governor and the Traffic
   setting scale that share. Cars out of sight update every other frame.
@@ -74,6 +87,101 @@ plac_zamkowy_life.gd   tourists and a pigeon flock on Plac Zamkowy (own MultiMes
   every node, then every car just takes the cheapest next edge. `snap(p, reach, heading,
   ground_only=...)` puts a point on a lane; pass `ground_only` for anything on the street level
   (tunnels and decks share x/z with the street).
+- **Road rules (S5m)** live on the lane graph. City setup reads the directional `bm` field into
+  `bus_mask` and buckets crossings and paint by cell and level alongside the topology build.
+  The first manoeuvre query for an edge caches its sorted `move_exclusions` and derives
+  `merge_links` from the existing lane links, turn arrows and aligned lanes at reductions.
+  `bake_sectors.py` carries the relevant paint into the global index used by both streamed paths.
+  `opp_pass` is empty pending verification of an entire opposing corridor. An older graph with
+  no `bm` has no known bus lane.
+- **Manoeuvre queries** use edge-local lane indices and metres along the edge. Call
+  `lane_available_for` with the vehicle's eligibility class. For `lateral_move_allowed`, supply
+  the full longitudinal sweep from the earliest tail to the latest nose and use edge `-1` on a
+  connector. Zebra and cycle-crossing intervals include 5 m of clearance on either side.
+  `next_restriction` returns distance and type, `merge_target` returns a landing lane or `-1`,
+  and `opposing_interval` returns the verified span or `(-1, -1)`. The town-driver seam uses
+  the adjacent-lane rules for the signal, full crossing and any return arc.
+
+## 2a. The seam inside traffic.gd
+
+One `Driver` can change modes during its lifetime. `racing_mode` requires `race_accel > 0` plus
+a route or a crazy driver. A racing line also requires a plan, route and grip on a non-ghost
+driver. Buses with stop orders and other route-only drivers can use the town gap solver.
+
+| Path | Owner and state |
+| --- | --- |
+| Town lane cursor | `traffic.gd` owns spawning, lane lists, the binding traffic gap and the lane cursor. `traffic_manners.gd` owns temperament, obstruction episodes, braking and civilian lane intentions. Buses supply the stop and kerb-lane request through `halt_*`. |
+| Line and race | `traffic.gd` owns the physical cursor, racing line and cut clearance. `race_recovery.gd` tracks actual forward metres and decides when to request a horn, bounded reverse, adjacent lane or fresh route. It uses the S5 sound and lane reservation owner and the plan’s RoadMemory. |
+| Junction commitment | `race_commit.gd` holds the selected exit through rear clearance and checks reversal exceptions. `race_session.gd` keeps directed failed movements private to each racer and gives the time and metre searches the same exclusions. |
+| Shared position | `_register` maintains one primary `d.reg`. `_choose_way` chooses the next road, then `_bind_next_lane` binds the connector. A lane change rebinds its existing exit, keeping the destination, red-light permission and plan. `_place` and `_write` use the resulting offset and indicator. |
+
+Town manners live in **`game/scripts/traffic_manners.gd`** under [ADR-0047](decisions/0047-town-manners-owner.md).
+Traffic owns its `LaneMoves` helper. Town admission runs in view, within about 60 m of the player
+and on the same road level. The [performance budgets](../archive/DEVELOPMENT-full.md#performance-budgets)
+allow all scripts 1.3 ms/frame at High on the Mac spawn. The [street sprint](../design/chases-and-living-street.md#6-phone-budget)
+shares +0.25 ms mean and +0.75 ms p95 on iPhone 11. Indicators use the existing instance buffer.
+
+| Phase | Hook and ownership |
+| --- | --- |
+| S5a temperament | Eligible ambient drivers roll a profile on a dedicated RNG. The profile sets their desired pace, headway and obstruction timing. Teleport keeps the profile and starts a fresh episode with a new generation. Street races use the original town pace and driving policy through their lead-in and finish. |
+| S5b predictive brake | The lane look supplies the physical leader and bumper gap. The crossing look sweeps the lane or connector against nearby traffic and the player's pose. TTC can cap acceleration at −5 or −8 m/s² before integration. The resulting brake state drives the brake bit and visual nose dip. |
+| S5c1 reservation and indicator | Existing civilian callers submit adjacent-lane intentions. Before the next drive step, traffic resolves them against a common snapshot, giving existing owners precedence and sorting new requests by reason, waiting time and generation. A cold S5m edge defers the request. The helper warms at most one queued edge around the player per frame. |
+| S5c2 smooth movement | Follow → Prepare → Signal and check → Commit → Cross → Settle. Existing civilian requests and S5m lane reductions use this state machine. A quintic curve sets the offset. Kind, temperament and width bound lateral speed, and the low-speed bypass uses travelled metres. |
+| S5c3 ordinary overtaking | Profiled cars, taxis and vans use their binding IDM lead to time a slower-leader episode. A staggered look compares the acceleration benefit and the braking cost to the new follower, then submits an overtake or return to the same reservation. Buses can be passed in motion or bypassed at a stop. |
+| S5d | Future phases can extend town clearance to a verified opposing corridor and add back-up and flash decisions. |
+
+`LaneMoves` keeps a longitudinal claim for each signal and a physical lateral interval for each
+crossing body. Ordinary neighbours come from lane lists. The off-rail footprint API accepts
+position, yaw, length, width and velocity. Parked scene vehicles register when parked and release at
+unpark or removal. The player's live oriented footprint goes through the same sweep. A future bike
+can keep its own lane policy, register its footprint with `add_near_occupant`, update it before the
+traffic step, read `lateral_occupancy_clear`, and release its handle when removed.
+
+The signal holds the target gap while the driver rechecks the follower, road restrictions and
+off-rail footprints. The planned sweep includes signal travel, the crossing and the full vehicle
+footprint, with 6 m of extra room at a protected junction approach. A moving pass can signal
+while its target-lane leader is rolling. At commitment it must pass the full emergency-braking
+forecast using the gap actually available. A rolling driver
+can reserve a bypass on sight of a stationary obstacle and holds room to steer forward while it signals.
+A pre-commit rejection clears the indicator and delays the next attempt.
+
+Each committed step sweeps the actual forward and lateral delta. The driver holds its corridor
+when clearance is lost and attempts a return only with a clear, legal sweep to the original lane.
+The centre crossing changes `d.reg` and rebinds the selected connector. Followers in the source lane
+still see the tail until it clears. A shove releases the target gap and keeps the displaced body
+visible to clearance. Relocation, parking and release remove the claim before the slot can be reused.
+`lane_free` and spawns include the shared claim. The driver has one primary registration throughout.
+
+Ordinary passing prefers the left lane. The right lane is available for rolling queue balancing
+and bus-stop bypasses. Both directions need a comfortable front and rear gap, three seconds of
+useful travel, a lane that serves the selected exit, and the full S5c2 sweep. Mandatory moves
+take priority over passing and returning. The pass tracks the lead by generation for up to 18
+seconds. A return admitted by then can finish under the usual movement checks. The return
+requires at least 0.8 seconds after the outward move settles, a clear gap behind, and room ahead
+in the home lane. A straight connector can carry the passing objective when both lanes lead
+to adjacent lanes in the same order on the same road level.
+
+A moving pass or return can also carry its active reservation across a degree-two road split.
+Both rails must map in order to adjacent rails with aligned endpoints, at the same level, without a
+protected crossing or lane restriction through the seam. The footprint checks and claims cover
+both edges. At the seam traffic transfers primary registration to the mapped lane and keeps the
+crossing progress, indicator and source-lane claim. Real junction boxes and incompatible seams
+retain their protected approaches. Other manoeuvres use the existing connector rules.
+
+The moving-leader timer runs in view before the driver enters the 60 m admission radius. The
+speed gate compares the driver's desired pace with the leader's measured speed. A rolling pass
+reserves the distance it can travel at the enforced crossing speed. The driver checks whether
+it can clear both vehicles before its intent expires or the chosen roads diverge.
+
+The census uses time spent by eligible town drivers in view on multilane edges. It counts a
+qualifying slower-leader episode once, an overtake when the rear bumper has cleared the original
+lead, and a lane change when the car settles. It records accepted return opportunities, settled
+returns, reversals within two seconds, and hard braking by followers with the inserter as their
+binding lead during the crossing or the second after it settles.
+
+The rejection funnel counts the staggered driver looks through speed advantage, then records
+the furthest gate reached by each actual request. Acceptance counts commitments after the
+signal recheck. A single driver can supply several looks or retry a request in the same minute.
 
 ## 3. Racers (`rivals.gd`, design in docs/design/race-ai.md, tuning in docs/design/race-ai-tuning.md)
 
@@ -96,12 +204,17 @@ docs/design/chases-and-living-street.md move all chase and race help to bounded 
   reroutes after `turned_back` / `hop_refused`, the lights' tick and the end. `rivals.gd` (the
   ladder, the guided first race, Trzy mosty) and the race bench (`race_bench.gd` `race`) both race
   on it; the words, cards, ghost, the player's checkpoints and the pay stay theirs.
+- **The bench trace** (`race_trace.gd`) samples racer movement and lead changes at 5 Hz after
+  movement. It counts route replacements and completed U-turns from driver state, and gets an
+  event when traffic fires a timeout bypass. Normal play leaves tracing off.
 - **The plan** (`race_planner.gd`, one `RacePlanner` for the map, one `Plan` a race or a leg): a
   search back from the finish gives this racer's seconds to go from every street, with the
   shortcuts it knows and the delay it expects from the town's traffic (`Traffic.race_delay`,
   fitted on the bench by `tools/race_traffic.sh`). `race_to` takes the plan; at every junction
   the Driver asks it (`choose`), so it takes the quickest way and not the shortest. `rivals.gd`
   searches the plan a slice a frame from the challenge on (`_plan_tick`), never in one frame.
+  A pack (`round_robin`) shares one slice a frame; once all know their way on, the same slice
+  searches each one's next leg up to its start (`_plan_ahead`), so nobody meets a gate without one.
 - **The line** (`race_line.gd`, one `RaceLine` in `traffic.gd` for the map): a racer with a plan
   drives its way as one line inside its lane and its junctions' room, with a speed for every
   metre from its grip and its brakes, so it brakes before a bend and holds it like the player's
@@ -207,6 +320,13 @@ traffic Driver because the campus paths are not in the lane graph.
   `set_scene` (crash scenes). The slot ranges are agreed by hand today (tech-debt TD-6).
 - **Crowds, packs, fans, wellness** draw still or looping figures in the same person mesh and
   material. They switch on by the game clock and place (`hours`, weekdays).
+- **Running clubs and cycling packs** (`packs.gd`, E1a) keep preparation, lunch and evening hours
+  in their club specs. The route worker indexes continuous footway and cycle-path spans once.
+  The owner reads the navigation track or estimates the road ahead from the car's heading, then
+  may phase an unseen group into a roadside warm-up, coach check or narrowing cycle formation.
+  The camera, moving-time and distance locks limit reappearances. All three performances use
+  the existing runner and cyclist MultiMeshes. `tools/street_sample.sh --clubs` reports readable
+  occurrences on the five-minute street rigs.
 - Traffic owns `walker_index.gd` for the live shortcut check. Pavement walkers, active crowds
   and city-life dog walkers and runners publish their positions on their existing updates.
   Reusable eight-metre buckets and sweep storage hold one second of predicted movement. Owners
@@ -232,6 +352,14 @@ traffic Driver because the campus paths are not in the lane graph.
   city_life.gd calls it at 15 Hz and says one `walker_dive` line. A Kukuryźnik or Pędzik the car
   drives at is bumped (`bumped`, `_bump_step`: wobble, soft fall, get up, a `bump` line) while the
   clearing keeps him off the car. Nobody is hurt and neither pays anything (tone rule). +0 draw calls.
+- **Wild boars** (`dziki.gd`, `dziki_rules.gd`, F 2026-12-20): one family at a time near the view (a
+  sow and her young, tiers.gd `boars` 3-7) on the park footpaths round the sites of
+  `game/data/dziki.json` (found at load inside the map's park areas, cut under decks and by the
+  water); the young follow the sow's trail; the car closing in or the horn (HORN_GROUP) sends them
+  off, a touch makes one hop aside (no damage, no reward). Instances at the end of city_life.gd's
+  dog MultiMesh (`set_wild`, WILD_MAX on top of DOG_CAP): +0 draw items of its own. Walkers react
+  through pedestrians.gd `startle` and `leap`; lines `dziki` (`say_ambient`); sounds `boar_grunt`,
+  `boar_squeal`. Checked by `check_dziki` (verify step `dziki`).
 - **Reactions** go through bubbles and the chatter budget (`say_reaction`, `say_ambient`), never a
   private cooldown.
 
@@ -249,17 +377,26 @@ traffic Driver because the campus paths are not in the lane graph.
    `check_city_life`, `check_kukuryznik`, `check_buses`, `check_trains`, `check_crash_scenes`, `check_race_bench`,
    `check_race_planner`, `check_race_line`).
 
-## 8. The town: planned, not built
+## 8. The town
 
-Town traffic, walkers, trams and buses have no plan of their own yet; the racers' rebuild is
-complete. A first outline is in docs/design/tech-plans-review-2.md section 7 (2026-11-15): T0 a
-town census (a number for "alive"), T1 lane links from `turn:lanes` (RT-2, parked by F), T2 the
-seam between the rail car and the line car in `traffic.gd` written into this page, T3 walkers
-that answer the car, T4 one population budget (TD-7), T5 trams and buses on a timetable. T0 and
-T2 need no answer from F. No new behaviour goes into `traffic.gd` before T2.
+T2 is done in [section 2a](#2a-the-seam-inside-trafficgd) and T0 is available as the [town census](#t0-census).
+The remaining town outline is in
+[tech plans review 2, section 7](../design/tech-plans-review-2.md): T1 lane links from `turn:lanes`
+(RT-2, parked by F), T3 walkers that answer the car, T4 one population budget (TD-7), and T5 trams
+and buses on a timetable. [Phase 2](../design/chases-and-living-street.md#phase-2-the-street-reacts-about-12-17-d)
+specifies the town manners that follow C1.
 
 Wawa-life (docs/design/wawa-life.md, F 2026-12-05) is how the town feels alive without a city
 director or off-screen agents: each owner of a happening (packs.gd, fans.gd, rave.gd, crowds.gd,
 city_life.gd, event_day.gd) keeps its own hours on the game clock, and `city_now.gd` only asks them
 what is on now, for KEBAB FM's host (step 1). Gatherings, the "what's new" radio, rush hour (after
 T2), closures and road works follow in that page's order.
+
+### T0 census
+
+`--traffic-census` emits JSON rows at each simulated minute and at a partial last window. The
+ordinary car population is distinct pooled generations in the same-level traffic view. Its speed
+percentiles include stopped cars; lane-change rates use car-minutes from the 2 Hz samples. The
+baseline in `docs/changes/2026-12-20-traffic-seam-census.md` uses the existing Marszałkowska, Hoża
+and Powiśle routes (`tools/street_sample.sh --traffic-census`). The runtime diagnostic uses
+`--headless --runtime` on the same runner and reads the JSON sector split.

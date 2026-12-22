@@ -154,6 +154,12 @@ var commit_on_start := true
 var before_accept: Callable
 var _offered_phase := ""
 var _handoff_pending := ""
+## F 2026-12-20 playtest ("and maybe an option: all quests"): the handoff card's third button, WSZYSTKIE
+## ZADANIA, leaves the next chapter for later (like PÓŹNIEJ) and opens the quests list (`handoff_quests`,
+## story_quests.gd wires the phone's). `_handoff_card`: the chapter on the card up now ("" none).
+const HANDOFF_ALL := 2
+var handoff_quests: Callable
+var _handoff_card := ""
 var _first_story_run := false
 var replay_run := false
 var run_serial := 0
@@ -278,6 +284,10 @@ var cards_low := false
 ## request card (ACCEPT / SKIP as the player drives past) leaves them free: such a job is on only
 ## once it runs, so everything that asks "is a job on?" answers as before the card was taken.
 var offer_busy := true
+## The director's `automatic_offers_held` (a taken food order holds offers): a request card that
+## leaves the player free (`offer_busy` off) goes when it turns true, so the order and a roadside
+## request are never both takeable (phone review 2026-12-20, PH-01).
+var order_holds_offers: Callable = func() -> bool: return false
 ## A card of the run stops the run until it is pressed (or its life runs out). False for a job
 ## whose cards sit beside the road while the drive goes on: `_run_tick` keeps running under them
 ## and the ✕ still drops the run (a passenger's question, a result that goes once the car is off).
@@ -533,6 +543,8 @@ func _process(dt: float) -> void:
 					set_aside()
 				else:
 					withdraw()
+			elif phase == Phase.OFFER and not offer_busy and bool(order_holds_offers.call()):
+				withdraw()
 			elif phase == Phase.RING and not ring_visible:
 				return
 			elif _t > card_life and (phase != Phase.RING or call_origin != CallOrigin.PLAYER):
@@ -630,7 +642,9 @@ func _resume_tick(dt: float) -> void:
 	if not (story_cut.is_valid() and bool(story_cut.call(_resume_id))):  # finished or cleared meanwhile
 		resume_due = false
 		return
-	if _session > RESUME_GIVE_UP and not _resume_keep_waiting:
+	# Phone review 2026-12-20 (B03): a chapter already presented never gets its automatic call
+	# again (story_arc.gd `may_invite`), so giving up to that call would lose the resume: wait on.
+	if _session > RESUME_GIVE_UP and not _resume_keep_waiting and QuestBook.StoryArc.may_invite(wallet, _resume_id):
 		resume_due = false
 		_next_call = minf(_next_call, _session)
 		_log("the resume never found a free moment: the call back comes early")
@@ -833,20 +847,31 @@ func handoff_id() -> String:
 
 
 ## Keep the next chapter visible when it cannot start. OK only closes this result.
+## A blocked handoff (the next chapter can't start from here: padel ends in the air by DESKA, and
+## the chair race wants the car) presents nothing: the next friend's owed call (story_quests.gd
+## `owed`) stays armed and rings once the player is free on the ground. F 2026-12-21 (build 21):
+## after padel the card said "Wyścig krzeseł can't start now" and, by marking the chapter presented,
+## cancelled Aga's call for good; only the map's star was left.
 func handoff_offer(nid: String) -> Dictionary:
-	QuestBook.StoryArc.present(wallet, nid)
 	if handoff_ready.is_valid() and not bool(handoff_ready.call(nid, self)):
 		handoff_step(nid, "blocked")
-		return {"id": "", "line": handoff_unavailable(nid), "buttons": PackedStringArray(["OK"])}
+		return {"id": "", "line": handoff_unavailable(nid, bool(vehicle.call()[2]) if vehicle.is_valid() else false), "buttons": PackedStringArray(["OK"])}
+	QuestBook.StoryArc.present(wallet, nid)
 	_handoff_pending = nid
+	_handoff_card = nid
 	var close: Array = []
 	if QuestBook.StoryArc.number(nid) == QuestBook.StoryArc.number(run_story) + 1:
 		close = QuestBook.StoryArc.hook(run_story, "closing")
 	return {"id": nid, "line": QuestBook.StoryArc.prepend(close, handoff_line(nid)), "buttons": handoff_buttons(nid)}
 
 
-static func handoff_unavailable(nid: String) -> Array:
-	return QuestBook.fmt("handoff_unavailable", [QuestBook.StoryArc.chapter(nid)["title"]])
+## The blocked handoff's line: the next friend calls as soon as the player is free ("Aga z IT
+## zadzwoni, jak wylądujesz..."), with the chapter's number, so the player knows what comes next.
+## `flying`: nobody's phone rings in the air, so the line asks the player to land.
+static func handoff_unavailable(nid: String, flying := false) -> Array:
+	var c := QuestBook.StoryArc.chapter(nid)
+	return QuestBook.fmt("handoff_land" if flying else "handoff_unavailable", [QuestBook.StoryArc.number(nid), QuestBook.StoryArc.ids().size(),
+			c.get("title", ["", ""]), c.get("friend", ["", ""])])
 
 
 ## The handoff's line under the result: "Next 3/6: Bartek · by helicopter, 19:30" [pl, en].
@@ -858,11 +883,12 @@ static func handoff_line(nid: String) -> Array:
 			QuestBook.words("how_" + str(c.get("vehicle", ""))), at])
 
 
-## The handoff's buttons: GRAJ n/6 and PÓŹNIEJ.
+## The handoff's buttons: GRAJ n/7, PÓŹNIEJ and WSZYSTKIE ZADANIA (HANDOFF_ALL).
 static func handoff_buttons(nid: String) -> PackedStringArray:
 	var play := QuestBook.fmt("handoff_play", [QuestBook.StoryArc.number(nid), QuestBook.StoryArc.ids().size()])
 	var later := QuestBook.words("handoff_later")
-	return PackedStringArray(["%s|%s" % play, "%s|%s" % later])
+	var all := QuestBook.words("handoff_all")
+	return PackedStringArray(["%s|%s" % play, "%s|%s" % later, "%s|%s" % all])
 
 
 ## The handoff card answered (`now`: GRAJ): the run ends done, then the next chapter starts or waits.
@@ -917,7 +943,7 @@ func _show_ring() -> void:
 		pl = "%s\n%s" % [back[0], pl]
 		en = "%s\n%s" % [back[1], en]
 	hud.show_call(str(c.get("who", "")), pl, colour, en, str(c.get("face", "")),
-			PackedStringArray(CALL_BUTTONS), call_origin)
+			PackedStringArray(c.get("buttons", CALL_BUTTONS)), call_origin)
 	_own_card()
 	hud.ticker_out()
 	Access.buzz(60, 0.6)
@@ -1134,7 +1160,11 @@ func card_pressed(index: int) -> void:
 			if _card_up:
 				_card_up = false
 				_hide_own_card()
+				var all := _handoff_card if index == HANDOFF_ALL else ""
+				_handoff_card = ""
 				_card_pressed(index)
+				if all != "" and handoff_quests.is_valid():
+					handoff_quests.call(all)
 
 
 ## The status line at the top while the run is on, in the activity's colour or in `tint`. `badge`:
@@ -1340,6 +1370,15 @@ func _invite() -> Array:
 ## that one again (rave.gd: Mati's Smoła call comes back as Smoła). True: the phone rings.
 func ring_again(_story: String) -> bool:
 	return ring()
+
+
+## Activities with several callers can attach their invitation details before the ring ends.
+func inbox_details() -> Dictionary:
+	return {}
+
+
+func ring_from_inbox(entry: Dictionary) -> bool:
+	return ring_again(str(entry.get("story", "")))
 
 
 ## Which missed calls can still be called back. Override with `ring_again` to select a saved chapter.

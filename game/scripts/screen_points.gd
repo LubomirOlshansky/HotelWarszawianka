@@ -79,6 +79,29 @@ static func measure(size: Vector2) -> Dictionary:
 	return {"pt": pt, "safe": safe, "insets": insets, "phone": phone}
 
 
+## The least margin (points) a full-screen menu keeps from the screen's sides.
+const MENU_MARGIN := 16.0
+
+
+## The area a full-screen menu lays itself out in: the safe area, but never closer than MENU_MARGIN
+## to the left and right edges. A phone without a notch (the SE, some Androids) reports no insets, and
+## Pause, QUESTS and the map stood flush against the glass there (UI critique 2026-12-21).
+static func menu_area(safe: Rect2, screen: Vector2, pt: float) -> Rect2:
+	var left := maxf(safe.position.x, MENU_MARGIN * pt)
+	var right := minf(safe.end.x, screen.x - MENU_MARGIN * pt)
+	return Rect2(left, safe.position.y, maxf(0.0, right - left), safe.size.y)
+
+
+## The least margin (points) a panel that runs down to the screen's foot keeps from it.
+const MENU_FOOT := 10.0
+
+
+## `area` ending at least MENU_FOOT above the glass: a phone with a home bar already does; without one
+## the QUESTS list and card ran off the bottom edge (F 2026-12-22, "work on the insets as well").
+static func above_foot(area: Rect2, screen: Vector2, pt: float) -> Rect2:
+	return Rect2(area.position, Vector2(area.size.x, maxf(0.0, minf(area.end.y, screen.y - MENU_FOOT * pt) - area.position.y)))
+
+
 ## Perf thread (F 2026-11-20, "why are the controls smaller on Android"): Godot's Android screen
 ## scale is the density capped by the screen over an 800x600 window (Samsung A56, 1080 px tall at
 ## 450 dpi: min(2.81, 1080 / 600) = 1.8), so the HUD came out 40 % smaller than on an iPhone (3.0).

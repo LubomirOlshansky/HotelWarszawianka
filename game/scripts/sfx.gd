@@ -23,6 +23,12 @@ extends Node3D
 const DIR := "res://audio/sfx/"
 ## Build 19's gate: every sound is stopped and let go at the quit, so none leaks at exit.
 const QuietQuit := preload("res://scripts/quiet_quit.gd")
+const LaneGraph := preload("res://scripts/lane_graph.gd")
+enum HornReason { PLAYER_BLOCK, NPC_STALL, BUMP, GREEN_WAIT, WEDDING, EMERGENCY, CRAZY, SCRIPTED }
+const HORN_GAP := 2.5
+const NPC_HORN_RANGE := 38.0
+const NPC_HORN_GAP := 4.0
+const NPC_HORN_WINDOW := 20.0
 ## The rpm each engine loop was recorded at (tools/make_sfx.py prints them).
 const ENGINE_RPM := [850.0, 2397.0, 4500.0]
 ## Gearbox: the speed (m/s) where each gear tops out; first gear starts at rest.
@@ -150,6 +156,7 @@ const BED_RATE := 0.8
 const SHOTS := {
 	"thump_soft": -8.0, "thump_hard": -6.0, "crash": -4.0, "clang": -9.0, "jar_clink": -12.0, "jar_break": -6.0,
 	"tram_bell": -8.0, "horn": -16.0, "horn_double": -16.0, "pigeons": -6.0,
+	"traffic_brake_short": -20.0,
 	"birds_a": -13.0, "birds_b": -15.0, "siren_far": -20.0, "dog_far": -10.0,
 	# The opening's morning (opening_audio.gd CUES, 2026-11-16): one church bell at first light, under
 	# the host's voice (the street's bells are city_sounds.gd's, positional).
@@ -159,7 +166,9 @@ const SHOTS := {
 	"police_whoop": -26.0, "megaphone": -14.0, "whistle": -18.0, "scribble": -14.0, "stamp": -17.0, "clank": -9.0,
 	# Loop MW-4 (city_life.gd, tools/make_sfx.py): the barks in three sizes, the bike bell, the
 	# running watch, the phone's shutter and the café's door bell.
-	"bark_small": -12.0, "bark_mid": -11.0, "bark_big": -10.0, "bike_bell": -13.0, "watch_beep": -20.0,
+	"bark_small": -12.0, "bark_mid": -11.0, "bark_big": -10.0,
+	# The wild boars (dziki.gd, tools/make_sfx.py, 2026-12-20): the sow's grunt, a piglet's squeal.
+	"boar_grunt": -9.0, "boar_squeal": -13.0, "bike_bell": -13.0, "watch_beep": -20.0,
 	"phone_shutter": -17.0, "cafe_bell": -15.0,
 	# Loop MW-2 (storefronts.gd): the Frogs door's croak chime, a Leżak knocked over.
 	"frog_chime": -15.0, "scooter_clatter": -12.0,
@@ -183,6 +192,7 @@ const SHOTS := {
 	# The city objects plan, step 7 (soft_things.gd, main.gd _on_soft_broke, tools/make_sfx.py): the car
 	# through a steel fence, a wooden one, a hedge (set near scooter_clatter by the files' RMS).
 	"smash_fence_metal": -12.0, "smash_fence_wood": -11.0, "smash_hedge": -12.0,
+	"smash_stone": -12.0,
 	# Step 8a (soft_things.gd, main.gd _on_car_pushed, tools/make_sfx.py): a parked car shoved, the hard
 	# knock pitched down (3 dB under thump_hard: a push, not a crash).
 	"smash_car": -9.0,
@@ -196,6 +206,7 @@ const SHOTS := {
 	"crowd_cheer": -8.0, "crowd_eee": -9.0, "vinyl_spinback": -8.0,
 	# The arcade pass (boat_race.gd, tools/make_sfx.py): a slap of spray off the hull, a duck's quack.
 	"boat_spray": -10.0, "quack": -12.0,
+	"boat_gate_tick": -13.0, "boat_charge_ready": -11.0, "boat_pass_whoosh": -10.0,
 }
 ## Loop 3g-2: the siren loop (one positional voice) and its level there.
 const SIREN := "police_siren"
@@ -229,16 +240,20 @@ const SHOT_RULES := {
 	"door_swish": [NORMAL, 1, 0.0], "lift_ding": [NORMAL, 1, 0.0],
 	"birds_a": [LOW, 1, 0.06], "birds_b": [LOW, 1, 0.06], "siren_far": [LOW, 1, 0.0], "dog_far": [LOW, 1, 0.08],
 	"horn": [NORMAL, 2, 0.05], "horn_double": [NORMAL, 2, 0.05], "pigeons": [NORMAL, 1, 0.06],
+	"traffic_brake_short": [LOW, 1, 0.04],
 	"bark_small": [LOW, 1, 0.1], "bark_mid": [LOW, 1, 0.1], "bark_big": [LOW, 1, 0.1], "bike_bell": [LOW, 1, 0.03],
+	"boar_grunt": [LOW, 1, 0.06], "boar_squeal": [LOW, 1, 0.08],
 	"cafe_bell": [LOW, 1, 0.03], "frog_chime": [LOW, 1, 0.0], "phone_shutter": [LOW, 1, 0.0], "watch_beep": [LOW, 1, 0.0],
 	"loud_rev": [NORMAL, 1, 0.06], "tram_bell": [NORMAL, 2, 0.0], "old_tram_bell": [NORMAL, 1, 0.0], "tram_creak": [LOW, 1, 0.05],
 	"train_rumble": [NORMAL, 1, 0.04], "train_bridge": [NORMAL, 1, 0.04], "train_horn": [NORMAL, 1, 0.0], "station_gong": [NORMAL, 1, 0.0],
 	"smash_fence_metal": [NORMAL, 2, 0.08], "smash_fence_wood": [NORMAL, 2, 0.08], "smash_hedge": [NORMAL, 2, 0.08],
+	"smash_stone": [NORMAL, 2, 0.08],
 	"smash_car": [NORMAL, 2, 0.06],
 	"beer_pour": [NORMAL, 1, 0.03], "glass_clink": [NORMAL, 1, 0.05], "pong_bounce": [NORMAL, 2, 0.08],
 	"pong_cup": [HIGH, 1, 0.05], "pong_rim": [NORMAL, 1, 0.04],
 	"crowd_cheer": [NORMAL, 1, 0.04], "crowd_eee": [NORMAL, 1, 0.05], "vinyl_spinback": [HIGH, 1, 0.0],
 	"boat_spray": [LOW, 1, 0.08], "quack": [NORMAL, 1, 0.06],
+	"boat_gate_tick": [NORMAL, 1, 0.04], "boat_charge_ready": [NORMAL, 1, 0.12], "boat_pass_whoosh": [NORMAL, 1, 0.12],
 }
 ## A sound may have more than one take: `name.wav`, then `name_2.wav` up to `name_4.wav` beside
 ## it. A take is picked at random, never the same one twice running.
@@ -319,7 +334,13 @@ var _rotor := 0.0
 var _lift_on := false
 var _pub_on := false
 var _hit_wait := 0.0
-var _horn_wait := 0.0
+var _horn_ready_at := 0.0
+var _last_npc_horn := -INF
+var _previous_npc_horn := -INF
+const TRAFFIC_BRAKE_GAP := 3.0
+var _traffic_brake_ready := 0.0
+## Optional debug observer of each request and its admission/playback results.
+var census_horn: Callable
 ## Seconds until a tram bell may ring again anywhere (trams.gd already spaces each tram by 8 s).
 var _tram_bell_wait := 0.0
 var _jar_wait := 0.0
@@ -343,6 +364,17 @@ var mode := "car"
 ## motor (the engine loops in mode "boat") runs at `motor_pitch` of its pitch.
 var boat_nitro := false
 var motor_pitch := 1.0
+## A race exit cuts the race-only loop immediately. The shared motor returns to normal pitch.
+func stop_boat_nitro() -> void:
+	boat_nitro = false
+	motor_pitch = 1.0
+	var loop: AudioStreamPlayer = _loops.get("boat_nitro_loop")
+	if loop != null:
+		loop.stop()
+		_level["boat_nitro_loop"] = 0.0
+		_quiet["boat_nitro_loop"] = 0.0
+
+
 ## Loop MW-5: seconds left of the softer engine (the 02:00 beat on Plac Trzech Krzyży).
 var _soft_t := 0.0
 ## Loop MW-5: the engine's level while softened (×0.45, about -7 dB).
@@ -667,15 +699,7 @@ func setup(data: Dictionary) -> void:
 		_voice2.append("")
 		_started2.append(0.0)
 	for k in VOICES_3D:
-		var p := AudioStreamPlayer3D.new()
-		p.bus = &"SFX"
-		p.attenuation_model = AudioStreamPlayer3D.ATTENUATION_INVERSE_DISTANCE
-		p.unit_size = UNIT
-		p.max_distance = REACH
-		p.panning_strength = 0.7
-		p.doppler_tracking = AudioStreamPlayer3D.DOPPLER_TRACKING_DISABLED
-		add_child(p)
-		_pool3.append(p)
+		_pool3.append(_positional_voice())
 	_listener = AudioListener3D.new()
 	add_child(_listener)
 	_listener.make_current()
@@ -688,6 +712,19 @@ func setup(data: Dictionary) -> void:
 	QuietQuit.install(get_tree())
 
 
+## Shared listener and attenuation setup for positional effects.
+func _positional_voice() -> AudioStreamPlayer3D:
+	var p := AudioStreamPlayer3D.new()
+	p.bus = &"SFX"
+	p.attenuation_model = AudioStreamPlayer3D.ATTENUATION_INVERSE_DISTANCE
+	p.unit_size = UNIT
+	p.max_distance = REACH
+	p.panning_strength = 0.7
+	p.doppler_tracking = AudioStreamPlayer3D.DOPPLER_TRACKING_DISABLED
+	add_child(p)
+	return p
+
+
 func _exit_tree() -> void:
 	for p in _loops.values():
 		p.stop()
@@ -695,6 +732,8 @@ func _exit_tree() -> void:
 		p.stop()
 	for p in _pool3:
 		p.stop()
+	if _meet_warning_voice != null:
+		_meet_warning_voice.stop()
 
 
 func _process(dt: float) -> void:
@@ -703,7 +742,6 @@ func _process(dt: float) -> void:
 	var t0 := Time.get_ticks_usec()
 	_t += dt
 	_hit_wait -= dt
-	_horn_wait -= dt
 	_tram_bell_wait -= dt
 	_jar_wait -= dt
 	_soft_t = maxf(0.0, _soft_t - dt)
@@ -722,7 +760,7 @@ func _process(dt: float) -> void:
 	var outside := PUB_OUTSIDE if _pub_on else 1.0
 	_drive("city_day", daylight * (1.0 - 0.5 * raining) * outside, 1.0, dt, 1.5)
 	_drive("city_night", (1.0 - daylight) * (1.0 - 0.4 * raining) * outside, 1.0, dt, 1.5)
-	_drive("rain", raining * outside, 1.0, dt, 1.5)
+	_drive("rain", (weather.rain_amount() if weather != null else 0.0) * outside, 1.0, dt, 1.5)
 	_drive("lift_hum", 1.0 if _lift_on else 0.0, 1.0, dt, 3.0)
 	_drive("pub_room", 1.0 if _pub_on else 0.0, 1.0, dt, 2.0)
 	_drive("boat_nitro_loop", 1.0 if boat_nitro and mode == "boat" and not flying else 0.0, 1.0, dt, 8.0)
@@ -1004,12 +1042,55 @@ func tram_bell(at: Vector3) -> void:
 	_play3("tram_bell", at, 0.0)
 
 
-## An AI car held up by (or hit by) the player sounds its horn, sometimes.
-func horn(at: Vector3) -> void:
-	if _horn_wait > 0.0 or _rng.randf() > 0.7:
+## The original roll and mix for player reactions and scripted horns.
+func horn(at: Vector3, reason: int) -> void:
+	if _t < _horn_ready_at or _rng.randf() > 0.7:
 		return
-	_horn_wait = 2.5
-	_play3("horn_double" if _rng.randf() < 0.5 else "horn", at, _rng.randf_range(-3.0, 0.0))
+	try_traffic_horn(at, _rng.randf() < 0.5, _rng.randf_range(-3.0, 0.0), reason)
+
+
+## Road horns are decided on arrival, so a refused request leaves nothing to play later.
+## Admission is counted even with a muted audio device or a busy positional voice pool.
+func try_traffic_horn(at: Vector3, two_tone: bool, gain_db: float, reason: int) -> bool:
+	var admitted := _admit_traffic_horn(at, reason)
+	var played := admitted and _play3("horn_double" if two_tone else "horn", at, gain_db)
+	if census_horn.is_valid():
+		census_horn.call(at, reason, admitted, played)
+	return played
+
+
+func _admit_traffic_horn(at: Vector3, reason: int) -> bool:
+	# The wedding cadence and scripted crazy-driver cues belong to their callers.
+	if reason == HornReason.WEDDING or reason == HornReason.CRAZY:
+		return true
+	if _t < _horn_ready_at:
+		return false
+	if reason == HornReason.NPC_STALL:
+		var level := car.global_position.y if car != null else focus.y
+		if flying or absf(at.y - level) > LaneGraph.ROAD_LEVEL_GAP \
+				or at.distance_squared_to(focus + Vector3.UP * LISTENER_UP) > NPC_HORN_RANGE * NPC_HORN_RANGE \
+				or _t - _last_npc_horn < NPC_HORN_GAP or _t - _previous_npc_horn < NPC_HORN_WINDOW:
+			return false
+		_previous_npc_horn = _last_npc_horn
+		_last_npc_horn = _t
+	_horn_ready_at = _t + HORN_GAP
+	return true
+
+
+## Only spend the shared skid cooldown on a voice that starts. The cooldown is
+## longer than the one-shot, so two civilian skids cannot play together.
+func try_traffic_brake(at: Vector3) -> bool:
+	var level := car.global_position.y if car != null else focus.y
+	if flying or _t < _traffic_brake_ready or absf(at.y - level) > LaneGraph.ROAD_LEVEL_GAP:
+		return false
+	var stream: AudioStream = _streams.get("traffic_brake_short")
+	for voice in _pool3:
+		if voice.playing and voice.stream == stream:
+			return false
+	if not _play3("traffic_brake_short", at, 0.0):
+		return false
+	_traffic_brake_ready = _t + TRAFFIC_BRAKE_GAP
+	return true
 
 
 func pigeons(at: Vector3) -> void:
@@ -1115,31 +1196,48 @@ func play(n: String, gain_db := 0.0, pitch := 1.0, bus := &"SFX") -> void:
 
 ## A positional one-shot: skipped out of reach; a free voice, or the farthest busy
 ## one if the new sound is nearer (the cap on voices).
-func _play3(n: String, at: Vector3, gain_db: float) -> void:
+func _play3(n: String, at: Vector3, gain_db: float) -> bool:
 	if not _known(n) or _silent:
-		return
+		return false
 	var ear := focus + Vector3.UP * LISTENER_UP
 	var d := at.distance_to(ear)
 	if d > REACH * 0.95:
-		return
+		return false
 	var pick: AudioStreamPlayer3D = null
+	# Tiered stone cracks can overlap at the fence feedback cadence. Reuse a stone voice at its limit.
+	if n == "smash_stone":
+		var stream: AudioStream = _streams.get(n)
+		var limit: int = rule_of(n)[1]
+		var playing := 0
+		for p in _pool3:
+			if p.playing and p.stream == stream:
+				playing += 1
+				if pick == null or p.get_playback_position() > pick.get_playback_position():
+					pick = p  # the oldest one
+		if playing < limit:
+			pick = null
 	var far := d
-	for p in _pool3:
-		if not p.playing:
-			pick = p
-			break
-		var dp := p.global_position.distance_to(ear)
-		if dp > far:
-			far = dp
-			pick = p
 	if pick == null:
-		return
+		for p in _pool3:
+			if not p.playing:
+				pick = p
+				break
+			var dp := p.global_position.distance_to(ear)
+			if dp > far:
+				far = dp
+				pick = p
+	if pick == null:
+		return false
+	var stream := _take(n)
+	if stream == null:
+		return false
 	pick.stop()
-	pick.stream = _take(n)
+	pick.stream = stream
 	pick.global_position = at
 	pick.volume_db = float(SHOTS[n]) + gain_db
 	pick.pitch_scale = _spread(n, 1.0)
 	pick.play()
+	return true
 
 
 ## The loudest peak (dBFS) of each bus in the last mix, for the meters (--bench,
@@ -1162,7 +1260,7 @@ func sound_check() -> void:
 	await _meter("(beds and engine idling)", 2.0)
 	for n in SHOTS:
 		var at := focus + Vector3(15.0, 0.0, 0.0)
-		if n in ["tram_bell", "horn", "horn_double", "pigeons", "tram_creak", "old_tram_bell", "loud_rev",
+		if n in ["tram_bell", "horn", "horn_double", "traffic_brake_short", "pigeons", "tram_creak", "old_tram_bell", "loud_rev",
 				"train_rumble", "train_bridge", "train_horn", "station_gong"]:
 			_play3(n, at, 0.0)
 		elif n in ["birds_a", "birds_b", "siren_far", "dog_far", "church_bell"]:
@@ -1192,6 +1290,24 @@ func _meter(label: String, seconds: float) -> void:
 
 var _siren_voice: AudioStreamPlayer3D
 var _scene_voice: AudioStreamPlayer3D
+var _meet_warning_voice: AudioStreamPlayer3D
+
+
+## The meet's warning owns a short-lived loop beside the chase mix. Vector3.INF stops it.
+func meet_warning_siren(at: Vector3) -> void:
+	if at == Vector3.INF:
+		if _meet_warning_voice != null:
+			_meet_warning_voice.stop()
+		return
+	if _silent or not _streams.has(SIREN):
+		return
+	if _meet_warning_voice == null:
+		_meet_warning_voice = _positional_voice()
+		_meet_warning_voice.stream = _streams[SIREN]
+		_meet_warning_voice.volume_db = SIREN_DB
+	_meet_warning_voice.global_position = at
+	if not _meet_warning_voice.playing:
+		_meet_warning_voice.play()
 
 
 ## The siren on the nearest chaser: one positional voice of the six (taken like a one-shot's,

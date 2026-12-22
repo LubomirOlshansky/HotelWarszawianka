@@ -115,11 +115,16 @@ const CHARGERS := [
 ## always stands on Plac Konstytucji in front of MDM (STORY_CAR, the square's carriageway nearest it)
 ## and goes to the charger by Stadion Leguminy (STORY_CHARGER), ~430 m from WTS DESKA, where padel
 ## (chapter 3) starts. Any later call is the old one: a road 450-1050 m away, the charger by distance.
-const STORY_CAR := Vector2(-560.0, 1355.0)
+## F 2026-12-20 playtest ("it stands somehow under a house; put it in the middle, in front of MDM,
+## so it can be seen"): STORY_CAR was (-560, 1355) with a 90 m reach, which found Waryńskiego's
+## kerb by the west houses, hidden behind their roofs from the camera. Now the open middle of the
+## square north of Hotel MDM (the west carriageway past the island, ~40 m from every house), and a reach of STORY_NEAR (check_ev_tow.gd keeps the
+## car within it).
+const STORY_CAR := Vector2(-548.0, 1300.0)
 const STORY_CHARGER := "leguminy"
 ## How far round STORY_CAR a road for the car is looked for, and the shortest edge that holds it.
-const STORY_REACH := 90.0
-const STORY_EDGE := 30.0
+const STORY_REACH := 20.0
+const STORY_EDGE := 20.0
 
 ## The car's size (x wide, y high, z long) and the paints.
 const SIZE := Vector3(1.95, 1.44, 4.7)
@@ -304,6 +309,7 @@ func _node(parent: Node, mesh: Mesh) -> MeshInstance3D:
 ## The car's box for the player's car to bump into (layer 1, as the walls), off while it hangs.
 func _collider(parent: Node3D) -> StaticBody3D:
 	var b := StaticBody3D.new()
+	b.set_meta(&"solid", &"parked")
 	var s := CollisionShape3D.new()
 	var box := BoxShape3D.new()
 	box.size = SIZE
@@ -542,6 +548,11 @@ static func story_spot(g: LaneGraph) -> Dictionary:
 	return best
 
 
+## The dead TESŁO's lane on the map while its chapter is next (story_quests.gd `_gold_at`).
+func gold_spot() -> Vector2:
+	return Vector2.INF if _story_spot.is_empty() else graph.point_at(int(_story_spot["e"]), float(_story_spot["s"]))
+
+
 ## QUESTS and the phone can choose this chapter out of order. Preview never reserves the slot.
 func story_ready() -> bool:
 	return enabled and graph != null and not _story_spot.is_empty() and charger_index(chargers, STORY_CHARGER) >= 0 \
@@ -616,7 +627,10 @@ func step(dt: float) -> void:
 	_strand_tick(dt, at, flying)
 	if phase == Phase.IDLE:
 		var invitation := STORY_ID if _story_run() else ""
-		if auto and automatic_story(invitation) and _free():
+		# F's rule (a finished mission's character never calls again; phone review 2026-12-20 B06):
+		# once his chapter is done Bartek's own call stays quiet; strangers' cars and replay stay.
+		var done := invitation == "" and story_closed_now(STORY_ID)
+		if auto and not done and automatic_story(invitation) and _free():
 			call_in -= dt
 			# Not again straight after its own call while another's waits (TD-3's variety): retry.
 			if call_in <= 0.0 and not (_ring_turn(invitation) and ring()):

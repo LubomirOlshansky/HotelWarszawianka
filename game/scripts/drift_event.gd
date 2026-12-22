@@ -36,8 +36,9 @@ const GameTimeX := preload("res://scripts/game_time.gd")
 const Lang := preload("res://scripts/lang.gd")
 
 const ID := "bokiem"
-## The car park's row in street_meet.gd MEETS.
-const GATE_ROW := "narodowy"
+## The car park by the stadium, Bokiem's own (it was street_meet.gd's MEETS "narodowy" row, which the
+## night meet's build-23 move to the left bank takes away; the drift stays at the stadium).
+const GATE_SPOT := {"name": ["Parking pod Narodowym", "The car park by the National Stadium"], "ll": [52.241117, 21.043449]}
 const PRIZE_ZL := 800
 const PRIZE_RESPECT := 150
 const LOST_ZL := 250
@@ -46,6 +47,8 @@ const PAINT_ID := "bokiem"
 ## wallet.gd `keep`: the practice's best on Ósemka, and "qualified once" (a rematch starts at the final).
 const BEST_KEY := "bokiem_best_osemka"
 const FINAL_KEY := "bokiem_final"
+## wallet.gd `keep`: the finals lost in a row, for the easier rematch (drift_bot.gd `hrabia_needle`).
+const FINAL_LOST_KEY := "bokiem_final_lost"
 ## The warm-up ends early after a drift held this long (s) and one flick.
 const WARM_HOLD := 3.0
 ## Lena's tips come at most this often (s) and show this long.
@@ -144,20 +147,16 @@ func install(ctx: GameCtx) -> bool:
 	return true
 
 
-## The car park's ring on the map from the map's origin ([lat, lon]).
-## The car park's name [pl, en] (street_meet.gd MEETS).
+## The car park's name [pl, en].
 static func gate_name() -> Array:
-	for row: Dictionary in StreetMeet.MEETS:
-		if str(row["id"]) == GATE_ROW:
-			return row["name"]
-	return ["", ""]
+	return GATE_SPOT["name"]
 
 
+## The car park's ring on the map from the map's origin ([lat, lon]).
 static func gate_point(org: Array) -> Vector2:
-	for row: Dictionary in StreetMeet.MEETS:
-		if str(row["id"]) == GATE_ROW:
-			return Notebook.project(org, float(row["ll"][0]), float(row["ll"][1]))
-	return Vector2.INF
+	if org.size() != 2:
+		return Vector2.INF
+	return Notebook.project(org, float(GATE_SPOT["ll"][0]), float(GATE_SPOT["ll"][1]))
 
 
 func setup(world: Node3D) -> void:
@@ -407,7 +406,7 @@ func _new_run() -> void:
 		_him_car.visible = stage == Stage.FINAL
 	if stage == Stage.FINAL:
 		var him_seed := final_try * 10 + pair * 2 + final_run
-		duel = DriftTandem.make(final_run, him_seed, final_try % 4 == 0, line, params, st)
+		duel = DriftTandem.make(final_run, him_seed, final_try % 4 == 0, line, params, st, finals_lost())
 		_make_him_car()
 		_him_car.state = duel.him
 		_him_car.visible = true
@@ -629,6 +628,8 @@ func final_result(you: int, him: int) -> void:
 		hud.cue("win")
 	else:
 		var paid := 0
+		if wallet != null:
+			wallet.keep_set(FINAL_LOST_KEY, finals_lost() + 1)
 		if not _lost_paid and wallet != null and int(wallet.keep.get(LOST_PAID_KEY, 0)) == 0:
 			wallet.keep[LOST_PAID_KEY] = 1  # once ever, not a tap to drain
 			paid = LOST_ZL
@@ -640,6 +641,11 @@ func final_result(you: int, him: int) -> void:
 		_queue_say("hrabia_won")
 		hud.cue("fail")
 	_log("final: %s %d to %d" % [how, you, him])
+
+
+## Finals lost to Hrabia in a row (a win clears it).
+func finals_lost() -> int:
+	return int(wallet.keep.get(FINAL_LOST_KEY, 0)) if wallet != null else 0
 
 
 ## A final's totals: "draw" within DRAW_SHARE of the larger, else "won" or "lost" (T8 counts with it).
@@ -663,8 +669,8 @@ func _award() -> void:
 	if run_story != "" and story_finished.is_valid():
 		story_finished.call(run_story)
 	run_story = ""
-	if wallet != null and wallet.has_method("save"):
-		wallet.save()  # the paint and the done mark with the money, at once
+	if wallet != null:
+		wallet.keep_set(FINAL_LOST_KEY, null)  # saves the paint and the done mark with the money, at once
 
 
 func _prize_words() -> String:

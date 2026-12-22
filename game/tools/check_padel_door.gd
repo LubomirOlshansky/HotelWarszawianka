@@ -54,6 +54,7 @@ func _frames(n: int) -> void:
 
 
 func _go() -> void:
+	root.size = Vector2i(844, 390)
 	var before := Performance.get_monitor(Performance.MEMORY_STATIC)
 	root.add_child(purse)
 	door = Door.new()
@@ -64,12 +65,18 @@ func _go() -> void:
 	await _pixels()
 	await _back_while_loading()
 	await _choice()
+	await _leaves_lesson()
+	await _difficulty()
+	await _training()
 	await _counting()
 	await _coming_back()
+	await _failed_art()
 	await _ten_visits()
 	var stays := (Performance.get_monitor(Performance.MEMORY_STATIC) - before) / 1048576.0
 	print("padel door: both courts left behind %.1f MB" % stays)
 	_ok(lessons >= 1, "no first visit opened the lesson")
+	_ok(not Door.settled(2, 99, 0.1) and not Door.settled(9, Door.SETTLE_FRAMES - 1, 1.0) and Door.settled(Door.SETTLE_MIN, Door.SETTLE_FRAMES, 0.2)
+			and Door.settled(0, 0, Door.SETTLE_MAX), "the court shows only once drawn and quiet, and never later than SETTLE_MAX")
 	# The 4.7.2 shader-lock deadlock (threaded_art.gd): the court and athletes come in on worker threads only.
 	var Art := load("res://scripts/threaded_art.gd")
 	_ok(Art.ready(Door.ART_3D), "the 3D court's art is held after the visits")
@@ -168,7 +175,7 @@ func _back_while_loading() -> void:
 
 
 ## Goes in by the 3D card and waits for the court.
-func _visit(d: Dictionary) -> void:
+func _visit(d: Dictionary, confirm: bool = true) -> void:
 	_enter(d)
 	await _frames(1)
 	if door.pick != null and door.court == null and not door.pick._done:
@@ -177,11 +184,142 @@ func _visit(d: Dictionary) -> void:
 		if door.court != null:
 			break
 		await process_frame
-	# A first visit opens the lesson; Skip saves that it was seen and goes on to what was asked for.
-	if door.court != null and StringName(door.court.mode) == &"lesson":
+	# F 2026-12-20: the court enters under the opening card, lifted over the court's own layer, and the
+	# card goes only once the court has drawn and settled (padel_door.gd `_reveal`), never the same frame.
+	if door.court != null and door.pick != null:
+		_ok(door.pick.layer > int(door.court.layer), "the opening card is under the court's layer while it settles")
+		for i in 60:
+			if door.pick == null:
+				break
+			await process_frame
+		_ok(door.pick == null, "the opening card never left the settled court")
+	elif door.court != null:
+		_ok(false, "the opening card was dropped the frame the court entered (black court under its HUD on the phone)")
+	if confirm and door.court != null and door.court._menus.screen() == &"difficulty":
+		_tap_menu(&"start")
+	# Skip saves the lesson as seen and goes on to what was asked for.
+	if confirm and door.court != null and StringName(door.court.mode) == &"lesson":
 		lessons += 1
 		door.court._skip_lesson()
 		_ok(bool((door._saved().get("settings", {}) as Dictionary).get("lesson", false)), "a skipped lesson is not saved as seen")
+
+
+func _tap_menu(id: StringName) -> void:
+	var menus: Control = door.court._menus
+	var tween: Tween = menus.get("_tween")
+	if tween != null and tween.is_valid():
+		tween.kill()
+	var ui: Control = menus.get("_ui")
+	ui.position = Vector2.ZERO
+	ui.modulate.a = 1.0
+	menus.reveal(id)
+	var rects: Dictionary = menus.layout()
+	_ok(rects.has(id), "no %s on the %s sheet" % [id, menus.screen()])
+	if rects.has(id):
+		for down: bool in [true, false]:
+			var touch := InputEventScreenTouch.new()
+			touch.position = (rects[id] as Rect2).get_center()
+			touch.pressed = down
+			root.push_input(touch)
+
+
+## Review W4: "Leave match" in the first lesson started the match. It leaves, and nothing is played or learned.
+func _leaves_lesson() -> void:
+	var old: Dictionary = purse.keep.duplicate(true)
+	purse.keep = {}
+	await _visit(_info(false, true), false)
+	_tap_menu(&"start")
+	_ok(door.court.mode == &"lesson", "first story opens the lesson")
+	door.court.toggle_pause()
+	door.court._on_menu(&"quit_match", {})
+	_ok(not door.inside and ends.size() == 1 and ends[0][2].get("cancelled", false) and games.is_empty(), "leaving the lesson did not leave the court unplayed: %s" % [ends])
+	_ok(not (door._saved().get("settings", {}) as Dictionary).get("lesson", false), "a lesson left half-way is saved as learned")
+	purse.keep = old
+	await _frames(2)
+
+
+## A first-time story visit makes a real choice, then skips the lesson through its own button.
+func _difficulty() -> void:
+	var old: Dictionary = purse.keep.duplicate(true)
+	purse.keep = {}
+	await _visit(_info(false, true), false)
+	var menus: Control = door.court._menus
+	_ok(menus.screen() == &"difficulty" and not door._begun, "fresh story has a difficulty sheet before began")
+	if menus.screen() == &"difficulty":
+		_tap_menu(&"lvl2")
+		_ok(not door._begun and not door._saved().has("preferred_level"), "selecting without Start did not save or begin")
+		_tap_menu(&"start")
+	_ok(door.court.mode == &"lesson" and not door._begun, "first story opens the lesson before competitive play")
+	if door.court.mode == &"lesson":
+		var skip: Rect2 = door.court._hud.layout()["lesson_skip_hit"]
+		for down: bool in [true, false]:
+			var touch := InputEventScreenTouch.new()
+			touch.position = skip.get_center()
+			touch.pressed = down
+			door.court._unhandled_input(touch)
+	if door.court.mode == &"story":
+		_ok(bool((door._saved().get("settings", {}) as Dictionary).get("swipe_seen", false)), "the lesson's Skip did not save the swipe demo as seen")
+	_ok(door.court.mode == &"story" and door.court.sim.difficulty == 2 and door._begun, "the lesson kept the confirmed Elite level")
+	_ok(door._saved().get("preferred_level") == 2, "confirmed Elite was saved")
+	door.court._on_menu(&"quit_match", {})
+	await _visit(_info(false, true), false)
+	menus = door.court._menus
+	_ok(menus.screen() == &"difficulty" and menus.get("_level") == 2, "Elite is preselected on the next story visit")
+	if menus.screen() == &"difficulty":
+		_tap_menu(&"lvl1")
+		_ok(menus.back(), "the story difficulty sheet handles Back")
+	else:
+		door.court._on_menu(&"quit_match", {})
+	_ok(ends.size() == 1 and ends[0][2].get("cancelled", false) and covers == [true, false]
+		and games.is_empty() and door.court == null and not door.inside, "Back on difficulty cancels and uncovers the city once")
+	_ok(door._saved().get("preferred_level") == 2 and not door._saved().has("open_deska_story"), "Back saves neither Tour nor an open match")
+	await _visit(_info(true, false))
+	_tap_menu(&"match")
+	_ok(door.court._menus.get("_level") == 2, "Elite is preselected on the walk-in match sheet")
+	_tap_menu(&"lvl1")
+	_tap_menu(&"start")
+	_ok(door.court.sim.difficulty == 1 and door._saved().get("preferred_level") == 1, "walk-in Start saves and uses Tour")
+	door.court._on_menu(&"leave", {})
+	purse.keep = old
+
+
+## A real 1v1 training win and loss flow through simulator scoring and the match's booking path.
+func _training() -> void:
+	var old: Dictionary = purse.keep.duplicate(true)
+	purse.keep[Door.KEY] = {"play": "3d", "settings": {"lesson": true, "swipe_seen": true, "intro": false}, "streaks": [1, 2, 3]}
+	await _visit(_info(true, false))
+	for team: int in [0, 1]:
+		_tap_menu(&"practice")
+		_tap_menu(&"training")
+		_tap_menu(&"lvl1")
+		_tap_menu(&"start")
+		_ok(door.court.sim.score.mode == &"training", "1v1 training uses competitive scoring")
+		_points(12, team)
+		_ok(door.court.sim.score.finished and door.court.sim.score.winner == team, "a real training match finished")
+		for frame: int in 180:
+			if door.court.stage == &"result":
+				break
+			door.court._advance(1.0 / 30.0)
+		_ok(door.court.stage == &"result", "1v1 training shows its result")
+		_ok(door._saved().get("streaks") == [1, 2, 3] and games.is_empty(), "training finish for team %d changed the competitive streak or booked pay" % team)
+		_tap_menu(&"to_title")
+	_tap_menu(&"leave")
+	_ok(ends.size() == 1 and ends[0][2].get("cancelled", false), "training leaves without a competitive result")
+	purse.keep = old
+
+
+
+## Review OP21-E4: a court file that failed to load once (low memory) is asked again on the next visit, not held
+## as broken until the app restarts.
+func _failed_art() -> void:
+	var Art := load("res://scripts/threaded_art.gd")
+	var athlete: String = Door.ART_3D[1]
+	Art._hold(athlete, null)
+	_ok(not Art.failed(Door.ART_3D).is_empty(), "the planted failed load is not seen as failed")
+	await _visit(_info(true, false))
+	_ok(door.court != null and Art.failed(Door.ART_3D).is_empty(), "a visit after a failed court load did not load it again")
+	if door.court != null:
+		_tap_menu(&"leave")
 
 
 func _win(us: int, them: int) -> void:
@@ -195,11 +333,11 @@ func _win(us: int, them: int) -> void:
 
 
 ## Our pair wins points by the simulation's own rules, and the match hears of them as in play.
-func _points(n: int) -> void:
+func _points(n: int, team: int = 0) -> void:
 	var sim: RefCounted = door.court.sim
 	for i in n:
 		sim._events = [] as Array[Dictionary]
-		sim._point(0, &"Double bounce", Vector3.ZERO)
+		sim._point(team, &"Double bounce", Vector3.ZERO)
 		for e: Dictionary in sim._events:
 			door.court._on_event(e)
 
@@ -217,16 +355,21 @@ func _counting() -> void:
 	_ok(ends.size() == 1 and ends[0][2]["quit"] and not ends[0][2].get("cancelled", false), "Kuba's match left early: a quit, not a loss")
 	# Free play: practice does not count, the first match does, the second does not.
 	await _visit(_info(true, false))
-	for mode: StringName in [&"practice", &"target", &"training"]:
+	for mode: StringName in [&"practice", &"target"]:
 		door.court._begin(mode, 0)
 		_win(3, 0)
 	_ok(games.is_empty() and ends.is_empty(), "practice is never counted")
+	# The result screen shows the job's own sum for the match that pays, and nothing for a rematch.
+	door._info["reward"] = func(us: int, them: int) -> Dictionary: return {"zl": 10 * us + them, "respect": us}
 	door.court._begin(&"quick", 1)
 	_win(1, 3)
+	_ok(door._reward() == {"zl": 2, "respect": 0}, "the first match's result shows %s" % door._reward())
 	door.court._begin(&"quick", 1)
 	_win(3, 0)
+	_ok(door._reward().is_empty(), "a rematch's result shows pay: %s" % door._reward())
 	door.court._on_menu(&"leave", {})
 	_ok(games == [[0, 2]] and ends.size() == 1 and ends[0][0] == 0 and ends[0][1] == 2, "the visit's first match counts, once: %s %s" % [games, ends])
+	_ok(ends[0][2].get("played") == ["gemy 1:3", "games 1-3"], "the job is told a score nobody played: %s" % [ends[0][2].get("played")])
 
 
 func _coming_back() -> void:
@@ -237,8 +380,9 @@ func _coming_back() -> void:
 	var saved := purse.keep.duplicate(true)
 	door.court._on_menu(&"quit_match", {})
 	purse.keep = saved.duplicate(true)
-	await _visit(_info(false, true, {"games": [1, 0]}))
+	await _visit(_info(false, true, {"games": [1, 0]}), false)
 	_ok(door.court != null and door.court.sim.score.games == Vector2i(1, 0) and door.court.sim.score.service_game == 1, "Kuba's 3D match goes on in 3D at 1:0")
+	_ok(door.court._menus.screen() != &"difficulty", "resumed story skips the difficulty sheet")
 	_points(4)
 	_ok(door.court.sim.score.finished and games == [[2, 0]], "the last point books the match at once, before its result is on show: %s" % [games])
 	door.court.stage = &"play"
@@ -258,6 +402,7 @@ func _coming_back() -> void:
 	_points(4)
 	_ok(games.is_empty(), "free play's open games stay out of the first-to-two save")
 	saved = purse.keep.duplicate(true)
+	(saved[Door.KEY] as Dictionary)["preferred_level"] = 1
 	door.court._on_menu(&"leave", {})
 	purse.keep = saved
 	# A visit to the other court in between, in pixels, touches nothing here.
@@ -269,6 +414,8 @@ func _coming_back() -> void:
 	var s: RefCounted = door.court.sim.score
 	_ok(s.service_game == 11 and s.ends == 1 and door.court.tally.smashes == 5 and door.court.tally.points.x == 4, "service, ends and numbers go on too: %d %d %s" % [s.service_game, s.ends, door.court.tally.points])
 	_ok(StringName(door.court.mode) == &"full" and s.games == Vector2i(3, 2) and s.sets == Vector2i(1, 0), "a free match goes on where it stood")
+	_ok(door.court.sim.difficulty == 2 and door.court._menus.screen() != &"difficulty"
+		and door._saved().get("preferred_level") == 1, "resume keeps its own difficulty and skips the sheet")
 	door.court._on_menu(&"leave", {})
 	purse.keep = {}
 

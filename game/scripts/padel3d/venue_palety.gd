@@ -8,7 +8,7 @@ extends "res://scripts/padel3d/venue.gd"
 ## (render layer 1), plus one shadowless lamp over the court that reaches layers 1 and 2 only, so
 ## the court is bright and the stands fall darker. Stands, crowd and lower walls sit on layer 2;
 ## the roof, ribs, lamps and banners on layer 4, which only ambient light and their own glow reach.
-## Draw cost: about 17 for dress() at quality 2.
+## Use check_padel3d_budget.gd --detail for the built surfaces and instance-weighted crowd.
 
 const HX := 15.5
 const HZ := 26.0
@@ -34,7 +34,6 @@ const ROOF := 4
 const NAVY := Color("#16264a")
 const RED := Color("#c9323a")
 const AMBER := Color("#ffb85c")
-const CREAM := Color("#f1e6c8")
 
 const Crowd := preload("res://scripts/padel3d/crowd.gd")
 
@@ -43,7 +42,7 @@ var _rng := RandomNumberGenerator.new()
 
 ## F's decision: the court is blue. Tuned so the lit court averages near sRGB #2f7fa8.
 func style() -> Dictionary:
-	return {"turf": Color("#316890"), "sign_text": "PALETY PADEL", "accent": Color("#e9b04a")}
+	return {"turf": Color("#316890"), "board_texture": preload("res://art/padel3d/signs/palety_court.png")}
 
 
 func make_environment() -> Environment:
@@ -84,29 +83,46 @@ func make_lights() -> void:
 
 
 func dress() -> void:
+	var step := Time.get_ticks_usec()
 	_rng.seed = 20260617
 	var shell := MeshKit.new()
 	var top := MeshKit.new()
 	_roof(top)
+	if metrics != null:
+		step = metrics.mark("venue_roof", step)
 	_walls_shell(shell, top)
 	_lamps(top)
 	_ducts(top)
+	if metrics != null:
+		step = metrics.mark("venue_walls_lamps_ducts", step)
 	var stands := _stand_list()
 	for s: Dictionary in stands:
 		_stand_geometry(shell, s)
 	_corners(shell)
+	if metrics != null:
+		step = metrics.mark("venue_stands", step)
 	_people(stands)
+	if metrics != null:
+		step = metrics.mark("venue_people", step)
 	_signs_and_banners(shell, top)
-	_add_hall(shell.done(false, 0.85), SHELL)
-	_add_hall(top.done(false, 0.85), ROOF)
+	if metrics != null:
+		step = metrics.mark("venue_signs", step)
+	_add_hall(shell.done(false, 0.85, "HallShell"), SHELL)
+	_add_hall(top.done(false, 0.85, "HallRoof"), ROOF)
+	if metrics != null:
+		step = metrics.mark("venue_shell_and_roof_meshes", step)
 	_floor()
+	if metrics != null:
+		step = metrics.mark("venue_floor", step)
 	var near := MeshKit.new()
 	_boards(near)
 	_benches(near)
 	_chair_and_cameras(near)
 	_pallets(near)
-	add_child(near.done(true, 0.7))
+	add_child(near.done(true, 0.7, "CourtFurniture"))
 	_board_letters()
+	if metrics != null:
+		metrics.mark("venue_furniture_boards", step)
 
 
 func _add_hall(n: MeshInstance3D, layer: int) -> void:
@@ -381,11 +397,13 @@ func _people(stands: Array[Dictionary]) -> void:
 	var f: float = [0.33, 0.66, 1.0][clampi(quality, 0, 2)]
 	var p_front := 0.26 * f
 	var p_back := 0.86 * f
+	var p_mid := 0.74 * f
 	# One Crowd per band of rows: the nearest get the court's bounce light in full, the top rows 45%.
 	var crowds: Array[Crowd] = []
 	for g in 3:
 		var k := [1.15, 0.95, 0.8][g] as float
 		var c := Crowd.new()
+		c.name = ["FrontSpectators", "MiddleSpectators", "UpperSpectators"][g]
 		c.shadows = false
 		c.hush = [0.0, 0.66, 0.78][g]
 		var tops: Array[Color] = []
@@ -400,7 +418,10 @@ func _people(stands: Array[Dictionary]) -> void:
 		var half: float = s["half"]
 		for row in ROWS + 1:
 			var count := int(floor(2.0 * half / 0.62))
-			var crowd: Crowd = crowds[0 if row < 2 else (1 if row < 4 else 2)]
+			var band := 0 if row < 2 else (1 if row < 4 else 2)
+			var crowd := crowds[band]
+			var seated_pose: String = ["", "mid_sit", "far_sit"][band]
+			var p: float = [p_front, p_mid, p_back][band]
 			for j in count:
 				var x := -half + 0.35 + j * 0.62 + _rng.randf_range(-0.05, 0.05)
 				var edge := lerpf(1.0, 0.8, pow(absf(x) / half, 2.0))
@@ -409,75 +430,33 @@ func _people(stands: Array[Dictionary]) -> void:
 					if _rng.randf() < 0.025 * f * edge:
 						crowd.stand(xf * Vector3(x, DECK, -(ROWS * TREAD + 0.5)), watch, _rng, true, true)
 					continue
-				var p := p_front if row < 2 else p_back
 				if _rng.randf() > p * edge:
 					continue
 				var h := RISE0 + RISE * row
 				if row >= 2 and _rng.randf() < 0.015:
 					crowd.stand(xf * Vector3(x, h, -(row * TREAD + 0.4)), watch, _rng, true, true)
 				else:
-					crowd.seat(xf * Vector3(x, h + 0.47, -(row * TREAD + 0.62)), watch, _rng, row >= 2)
+					crowd.seat(xf * Vector3(x, h + 0.47, -(row * TREAD + 0.62)), watch, _rng, seated_pose)
 	for crowd in crowds:
 		crowd.finish()
+		if metrics != null:
+			print("palety crowd: ", crowd.name, " people ", crowd.count(), " pose batches ", crowd.batches)
 		for n in crowd.get_children():
 			(n as GeometryInstance3D).layers = SHELL
 
 
 # ---------------------------------------------------------------- signs and banners
 
-## A sign with heavy slanted capitals, for the hanging scoreboard: text, a small line, metres.
-func _heavy_sign(text: String, small: String, size: Vector2, back: Color, ink: Color) -> MeshInstance3D:
-	var px := Vector2i(roundi(1024.0 * size.x / maxf(size.x, size.y)), roundi(1024.0 * size.y / maxf(size.x, size.y)))
-	var v := SubViewport.new()
-	v.size = px
-	v.disable_3d = true
-	v.render_target_update_mode = SubViewport.UPDATE_ONCE
-	add_child(v)
-	var bg := ColorRect.new()
-	bg.color = back
-	bg.size = px
-	v.add_child(bg)
-	var font := FontVariation.new()
-	font.base_font = sign_font()
-	font.variation_embolden = heavy(900)
-	font.variation_transform = Transform2D(Vector2(1.0, 0.0), Vector2(-0.2, 1.0), Vector2.ZERO)
-	for part: Array in [[text, 0.62, 0.0, 0.7], [small, 0.15, 0.7, 0.3]]:
-		var l := Label.new()
-		l.text = part[0]
-		l.add_theme_font_override("font", font)
-		var fs := int(px.y * float(part[1]))
-		fs = mini(fs, fitting(font, l.text, px.x * 0.8))
-		l.add_theme_font_size_override("font_size", fs)
-		l.add_theme_color_override("font_color", ink)
-		l.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-		l.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
-		l.size = Vector2(px.x, px.y * float(part[3]))
-		l.position.y = px.y * float(part[2])
-		v.add_child(l)
-	var q := QuadMesh.new()
-	q.size = size
-	var m := StandardMaterial3D.new()
-	m.albedo_texture = v.get_texture()
-	m.texture_filter = BaseMaterial3D.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS_ANISOTROPIC
-	# Anisotropic only with clamp: the anisotropic repeat sampler is past the A13's 16 (black court).
-	m.texture_repeat = false
-	m.roughness = 0.7
-	var n := MeshInstance3D.new()
-	n.mesh = q
-	n.material_override = m
-	n.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-	return n
-
-
 func _signs_and_banners(k: MeshKit, up: MeshKit) -> void:
 	# The scoreboard-style sign hanging at each end, one text board shared.
-	var big := _heavy_sign("PALETY", "KORT 01 / BŁONIA", Vector2(7.2, 2.3), Color("#0c1630"), CREAM)
+	var big := sign_board("HangingSign", preload("res://art/padel3d/signs/palety_hanging.png"), Vector2(7.2, 2.3))
 	_emissive(big, 0.8)
 	var sy := 5.9
 	for s: float in [-1.0, 1.0]:
 		var z := s * (HZ - 1.5 * FRAME)
 		var face := Vector3(0.0, 0.0, -s)
 		var n := MeshInstance3D.new()
+		n.name = "HangingSignNorth" if s < 0.0 else "HangingSignSouth"
 		n.mesh = big.mesh
 		n.material_override = big.material_override
 		n.layers = ROOF
@@ -498,7 +477,7 @@ func _signs_and_banners(k: MeshKit, up: MeshKit) -> void:
 			up.tube(Vector3(x, sy + hh, z), Vector3(x, _roof_y(x) - 0.2, z), 0.012, 0.012, 4, Color("#232a33"), false)
 	big.free()
 	# The gallery lettering: PALETY PADEL · BŁONIA · KORT 01 along every wall, 8 m a board.
-	var strip := sign_board("PALETY PADEL · BŁONIA · KORT 01", Vector2(8.0, 0.8), Color("#080d17"), Color("#ffd391"), 800)
+	var strip := sign_board("GallerySigns", preload("res://art/padel3d/signs/palety_gallery.png"), Vector2(8.0, 0.8))
 	_emissive(strip, 1.5)
 	var forms: Array[Transform3D] = []
 	var wall_gap := 0.285
@@ -514,7 +493,7 @@ func _signs_and_banners(k: MeshKit, up: MeshKit) -> void:
 			forms.append(Transform3D(Basis.looking_at(Vector3(0.0, 0.0, s), Vector3.UP), Vector3(x, 4.93, s * (HZ - wall_gap))))
 	_multi(strip, forms, SHELL)
 	# Club banners above the LED band: navy top to bottom, amber edge, red racket, white PALETY.
-	var word := sign_board("PALETY", Vector2(1.7, 0.66), Color("#101d3c"), Color("#f4f1e8"), 900)
+	var word := sign_board("Banners", preload("res://art/padel3d/signs/palety_banner.png"), Vector2(1.7, 0.66))
 	_emissive(word, 0.6)
 	var wforms: Array[Transform3D] = []
 	var spots: Array = []
@@ -572,6 +551,7 @@ func _multi(sign: MeshInstance3D, forms: Array[Transform3D], layer: int) -> void
 	for i in forms.size():
 		mm.set_instance_transform(i, forms[i])
 	var node := MultiMeshInstance3D.new()
+	node.name = sign.name
 	node.multimesh = mm
 	node.material_override = sign.material_override
 	node.layers = layer
@@ -627,7 +607,7 @@ func _floor() -> void:
 	_q(k, Vector3(-5.92, e + 0.001, 11.16), Vector3(5.92, e + 0.001, 11.16), Vector3(5.92, e + 0.001, 11.22), Vector3(-5.92, e + 0.001, 11.22), line, up)
 	_q(k, Vector3(-5.92, e + 0.001, -11.22), Vector3(-5.86, e + 0.001, -11.22), Vector3(-5.86, e + 0.001, 11.22), Vector3(-5.92, e + 0.001, 11.22), line, up)
 	_q(k, Vector3(5.86, e + 0.001, -11.22), Vector3(5.92, e + 0.001, -11.22), Vector3(5.92, e + 0.001, 11.22), Vector3(5.86, e + 0.001, 11.22), line, up)
-	add_child(k.done(false, 0.55))
+	add_child(k.done(false, 0.55, "WoodFloor"))
 
 
 ## The dark boards between court and stands, and the low rail above them.
@@ -652,10 +632,10 @@ func _boards(k: MeshKit) -> void:
 ## The lettered panels on the boards: three parody sponsors, each one draw call. Dark panels,
 ## cream letters, so nothing pulls the eye from the court.
 func _board_letters() -> void:
-	var texts: Array = [
-		["PALETY PADEL", Color("#101c34")],
-		["KEBAB FM 87,3", Color("#661620")],
-		["PIEROGI NARODOWE", Color("#0f3a2c")],
+	var signs: Array = [
+		["PaletyBoards", preload("res://art/padel3d/signs/palety_sponsor.png")],
+		["KebabBoards", preload("res://art/padel3d/signs/palety_kebab.png")],
+		["PierogiBoards", preload("res://art/padel3d/signs/palety_pierogi.png")],
 	]
 	var groups: Array = [[], [], []]
 	var idx := 0
@@ -671,8 +651,8 @@ func _board_letters() -> void:
 			groups[idx % 3].append(Transform3D(Basis.looking_at(Vector3(0.0, 0.0, s), Vector3.UP), Vector3(x, 0.5, s * (BOARD_Z - 0.012))))
 			idx += 1
 	for g in 3:
-		var t: Array = texts[g]
-		var sb := sign_board(t[0] as String, Vector2(2.94, 0.78), t[1] as Color, CREAM, 900)
+		var t: Array = signs[g]
+		var sb := sign_board(t[0], t[1], Vector2(2.94, 0.78))
 		var forms: Array[Transform3D] = []
 		for f in groups[g]:
 			forms.append(f as Transform3D)

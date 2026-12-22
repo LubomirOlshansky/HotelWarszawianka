@@ -1,5 +1,33 @@
 {
  "words": {
+  "cup_intern": ["Stażysta", "Intern"],
+  "cup_specialist": ["Specjalista", "Specialist"],
+  "cup_director": ["Dyrektor", "Director"],
+  "cup_description_intern": ["Więcej miejsca na naukę", "More room to learn"],
+  "cup_description_specialist": ["Wyrównana stawka", "Balanced rivals"],
+  "cup_description_director": ["Szybsza jazda i wyprzedzanie", "Faster lines and passing"],
+  "cup_try_director": ["Spróbuj zagrać jako Dyrektor.", "Try Director."],
+  "cup_previous": ["Poprzednie puchary", "Previous Cups"],
+  "cup_previous_empty": ["Brak wyników z poprzednich pucharów.", "No Previous Cups results."],
+  "cup_board_bests": ["Okrążenie %s · Puchar %s", "Lap %s · Cup %s"],
+  "lobby_memo": ["GOLDMEN SNACKS · MEMO HR", "GOLDMEN SNACKS · HR MEMO"],
+  "floor_exit": ["Wyjdź", "Exit"],
+  "station": ["Stacja", "Station"],
+  "nitro_guide": ["Poradnik nitro", "Nitro guide"],
+  "result_time": ["Czas wyścigu", "Race time"],
+  "result_pb_delta": ["Do rekordu okrążenia", "Best lap vs. PB"],
+  "result_trial_delta": ["Do rekordu czasówki", "Time vs. Trial PB"],
+  "result_goal_delta": ["Do czasu rywala", "Time vs. target"],
+  "result_bonus": ["Premia za osiągnięcia", "Achievement bonus"],
+  "result_city": ["Wypłata miejska", "City earnings"],
+  "result_balance": ["Saldo na fotele", "Chair balance"],
+  "result_lap": ["Okr. %d/%d", "Lap %d/%d"],
+  "result_best_lap": ["Najlepsze okrążenie", "Best lap"],
+  "result_manager": ["Twój szef", "Your manager"],
+    "art_preparing": ["Przygotowujemy tor…", "Preparing the course…"],
+    "art_load_failed": ["Nie udało się wczytać piętra 38.", "Could not load floor 38."],
+    "art_retry": ["Spróbuj ponownie", "Retry"],
+    "art_leave": ["Opuść piętro", "Leave"],
   "pln": [
    "zł",
    "PLN"
@@ -12,9 +40,47 @@
    "ładunku",
    "charge"
   ],
+  "recover": [
+   "Wróć na tor",
+   "Recover"
+  ],
+  "finish_line": [
+   "Meta",
+   "Finish"
+  ],
+  "note_passed": [
+   "Wyprzedzasz: %s",
+   "Passed %s"
+  ],
   "full_circle": [
    "Pełne kółko",
    "Full Circle"
+  ],
+  "tip_drift": ["W zakręcie trzymaj DRIFT i puść", "Hold DRIFT in the corner, let go"],
+  "good_start": ["Dobry start · +12 km/h", "Good start · +12 km/h"],
+  "spinout": [
+   "Poślizg",
+   "Spinout"
+  ],
+  "warning_hr": [
+   "Wniosek do kadr",
+   "HR lock"
+  ],
+  "warning_left": [
+   "z lewej",
+   "left"
+  ],
+  "warning_right": [
+   "z prawej",
+   "right"
+  ],
+  "warning_ahead": [
+   "z przodu",
+   "ahead"
+  ],
+  "warning_behind": [
+   "z tyłu",
+   "behind"
   ],
   "e_use": [
    "E · UŻYJ",
@@ -221,8 +287,8 @@
    "Set a time and challenge a colleague."
   ],
   "appeal_rules": [
-   "Jedno okrążenie · Siatkowy roboczy · Fabryczny · Start z miejsca. Zwolnij przy dyrektorze albo trzymaj się lewej. Tylko trening.",
-   "One lap · Mesh task · Factory · Standing start. Coast for the director or stay left. Practice only."
+   "Jedno okrążenie z miejsca · Siatkowy roboczy · Fabryczny. Przy dyrektorze zwolnij lub jedź lewą. Trening.",
+   "One lap from rest · Mesh task · Factory. Coast for the director or stay left. Practice only."
   ],
   "your_nickname": [
    "Twój pseudonim",
@@ -250,7 +316,7 @@
   ],
   "race_again": [
    "Jeszcze raz",
-   "Race again"
+   "Race Again"
   ],
   "appeal_now": [
    "Odwołaj się",
@@ -642,7 +708,7 @@
   ],
   "final_standings": [
    "Wyniki",
-   "Final standings"
+   "Standings"
   ],
   "external_consultant": [
    "Konsultant zewnętrzny",
@@ -658,7 +724,7 @@
   ],
   "view_incident": [
    "Pokaż incydent",
-   "View incident"
+   "View Incident"
   ],
   "replay_plate": [
    "GOLDMEN SNACKS  /  WARSZAWA 38",
@@ -771,6 +837,150 @@
   "skip": [
    "Pomiń",
    "Skip"
+  ],
+  "wordmark_circle": [
+   "CIRCLE",
+   "CIRCLE"
+  ],
+  "wordmark_back": [
+   "BACK",
+   "BACK"
+  ],
+  "loading_floor": [
+   "Wchodzimy na piętro… %d %%",
+   "Stepping in… %d %%"
+  ],
+  "leaderboard": [
+   "Tablica",
+   "Leaderboard"
+  ],
+  "form_code_placeholder": [
+   "CB1-…",
+   "CB1-…"
+  ],
+  "form_benchmark": [
+   "Warszawa · 396 m",
+   "Warsaw · 396 m"
+  ],
+  "new_document": [
+   "Nowy dokument",
+   "New document"
+  ],
+  "lap_short": [
+   "Okr.",
+   "Lap"
+  ],
+  "lap_count": [
+   "OKR %d / %d",
+   "LAP %d / %d"
+  ],
+  "inbox": [
+   "Skrzynka",
+   "Inbox"
+  ],
+  "inbox_empty": [
+   "PUSTA",
+   "EMPTY"
+  ],
+  "overtime": [
+   "NADGODZINY",
+   "OVERTIME"
+  ],
+  "kick_hold": [
+   "Trzymaj…",
+   "Hold…"
+  ],
+  "nitro_hold": [
+   "Trzymaj ×2",
+   "Hold ×2"
+  ],
+  "nitro_tap": [
+   "Stuknij",
+   "Tap · 1/2"
+  ],
+  "coast": [
+   "Luz",
+   "Coast"
+  ],
+  "drift": [
+   "Drift",
+   "Drift"
+  ],
+  "paused": [
+   "Pauza",
+   "Paused"
+  ],
+  "annual_review": [
+   "Roczna ocena pracownicza",
+   "Annual Performance Review"
+  ],
+  "total": [
+   "Razem",
+   "Total"
+  ],
+  "to_lobby": [
+   "Do lobby",
+   "Lobby"
+  ],
+  "lap_number": [
+   "Okrążenie %d",
+   "Lap %d"
+  ],
+  "go_signal": [
+   "START!",
+   "GO!"
+  ],
+  "trial_short": [
+   "TT",
+   "TT"
+  ],
+  "nitro": [
+   "NITRO",
+   "NITRO"
+  ],
+  "speed_unit": [
+   "KM/H",
+   "KM/H"
+  ],
+  "hr_speaker": [
+   "HR · Elaine Park",
+   "HR · Elaine Park"
+  ],
+  "board_page": [
+   "%d / %d",
+   "%d / %d"
+  ],
+  "promo_place_1": [
+   "1",
+   "1st"
+  ],
+  "promo_place_2": [
+   "2",
+   "2nd"
+  ],
+  "promo_place_3": [
+   "3",
+   "3rd"
+  ],
+  "promo_place_4": [
+   "4",
+   "4th"
+  ],
+  "promo_place_5": [
+   "5",
+   "5th"
+  ],
+  "promo_place_6": [
+   "6",
+   "6th"
+  ],
+  "promo_place_7": [
+   "7",
+   "7th"
+  ],
+  "promo_place_8": [
+   "8",
+   "8th"
   ]
  },
  "lists": {
@@ -1251,5 +1461,65 @@
    "Transfer": "Przelew"
   }
  },
- "_note": "Circle Back (scripts/chair3d/): on-screen words [Polish, English]; read by scripts/chair3d/words.gd"
+ "_note": "Circle Back (scripts/chair3d/): on-screen words [Polish, English]; read by scripts/chair3d/words.gd",
+ "employees": [
+  {
+   "name": "June Bell",
+   "colour": "#f9b851",
+   "initials": "JB",
+   "voice": "intern"
+  },
+  {
+   "name": "Nina Ford",
+   "colour": "#ee755d",
+   "initials": "NF",
+   "voice": "ma"
+  },
+  {
+   "name": "Omar Shah",
+   "colour": "#91bdec",
+   "initials": "OS",
+   "voice": "risk"
+  },
+  {
+   "name": "Martin Hale",
+   "colour": "#ccc0f4",
+   "initials": "MH",
+   "voice": "md"
+  },
+  {
+   "name": "Bea Costa",
+   "colour": "#e9a1ca",
+   "initials": "BC",
+   "voice": "legal"
+  },
+  {
+   "name": "Elijah Brooks",
+   "colour": "#82d3c4",
+   "initials": "EB",
+   "voice": "it"
+  },
+  {
+   "name": "Priya Lane",
+   "colour": "#b4d383",
+   "initials": "PL",
+   "voice": "trading"
+  },
+  {
+   "name": "Leo Vega",
+   "colour": "#ddb987",
+   "initials": "LV",
+   "voice": "ops"
+  },
+  {
+   "name": "Denis Litvinov",
+   "colour": "#ff965c",
+   "initials": "DL"
+  },
+  {
+   "name": "Arjun Mehta",
+   "colour": "#62e0de",
+   "initials": "AM"
+  }
+ ]
 }

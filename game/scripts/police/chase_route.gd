@@ -24,6 +24,7 @@ const LaneGraph := preload("res://scripts/lane_graph.gd")
 const Ladder := preload("res://scripts/ladder.gd")
 const RacePlanner := preload("res://scripts/race_planner.gd")
 const RaceSession := preload("res://scripts/race_session.gd")
+const Traffic := preload("res://scripts/traffic.gd")
 
 ## A chaser's route: once REPLAN s, its search (the distances) bounded at MAX_COST m.
 const MAX_COST := 800.0
@@ -34,6 +35,7 @@ const GOAL_NEAR := 400.0
 ## SNAP_MOVING m/s.
 const SNAP := 7.0
 const SNAP_MOVING := 1.0
+const TARGET_SAMPLE := 0.2
 
 var graph: LaneGraph
 ## The traffic the chasers drive in (traffic.gd; untyped: check_police.gd chases on a stand-in).
@@ -52,6 +54,9 @@ var _last := {}
 ## send and a slice were 1.5 to 4.3 ms and 2 to 3 ms on the cloud machine, together 5 to 6).
 var _busy := false
 var _resend: Array = []
+var _target_sample_at := -INF
+var _target_forward := Vector2.ZERO
+var _target_pending := Vector2.ZERO
 
 
 ## The map's lane graph, the traffic and a route planner for it (one per graph: its turns are
@@ -62,6 +67,7 @@ func setup(lane_graph: LaneGraph, traffic_node, race_planner: RacePlanner) -> vo
 	session = RaceSession.new()
 	session.setup(graph, traffic, race_planner, null, {})
 	session.round_robin = true
+	session.keeps_town_traffic = true
 	session.max_cost = MAX_COST
 	session.chase_memory = true
 
@@ -141,6 +147,10 @@ func leave(d) -> void:
 		traffic.race_to(d, d.finish, d.route)
 	if session.racers.is_empty():
 		goal = -1
+		_target_sample_at = -INF
+		_target_forward = Vector2.ZERO
+		_target_pending = Vector2.ZERO
+		session.target_heading = Vector2.ZERO
 
 
 ## Sends chaser Driver `d` to junction `node` (the rule's goal, `goal_of`). On the racers' driver
@@ -174,6 +184,10 @@ func send(d, node: int) -> void:
 ## Every frame: a chaser still to be sent to a new goal sent, or else a slice of one chaser's plan
 ## (`round_robin`); neither in a frame that remade a goal.
 func frame() -> void:
+	if goal >= 0 and traffic is Traffic and traffic.commit_preview and graph.clock >= _target_sample_at:
+		_target_sample_at = graph.clock + TARGET_SAMPLE
+		var speed := Vector2(traffic.player_vel.x, traffic.player_vel.z)
+		observe_target(speed.normalized() if traffic.player_on_road and speed.length_squared() > 9.0 else Vector2.ZERO)
 	if _busy:
 		_busy = false
 		return
@@ -184,6 +198,37 @@ func frame() -> void:
 			return
 	if goal >= 0 and not session.racers.is_empty():
 		session.plan_tick(false)
+
+
+## Two consecutive observations must agree on the reversed direction.
+func observe_target(heading: Vector2) -> void:
+	if goal < 0:
+		return
+	var confirmed := session.target_heading
+	if heading == Vector2.ZERO:
+		_target_pending = Vector2.ZERO
+		confirmed = Vector2.ZERO
+	elif heading.dot(_target_forward) < -0.5:
+		if heading.dot(_target_pending) > 0.5:
+			confirmed = heading
+			_target_forward = heading
+			_target_pending = Vector2.ZERO
+		else:
+			_target_pending = heading
+			confirmed = Vector2.ZERO
+	else:
+		_target_pending = Vector2.ZERO
+		_target_forward = heading
+		if heading.dot(confirmed) < 0.5:
+			confirmed = Vector2.ZERO
+	if session.target_heading == confirmed:
+		return
+	session.target_heading = confirmed
+	for r in session.racers:
+		if r.d != null and r.d.plan != null:
+			r.d.plan.observe_target(confirmed)
+			if r.d.commit != null:
+				r.d.commit.awaiting_retarget_plan = true
 
 
 ## The traffic's `turned_back` / `hop_refused` for a chaser of the session (its metres left
