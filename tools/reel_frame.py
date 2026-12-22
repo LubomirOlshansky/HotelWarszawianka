@@ -3,6 +3,7 @@
 Usage:
     python3 -I tools/reel_frame.py SHOT.png [--out=DIR] [--sites=sites.json --zones=zones.json]
     python3 -I tools/reel_frame.py --flags="--cam=55.30,4.75,28.13 --yaw=61.25 --pitch=-14.75 --size=154.23"
+    python3 -I tools/reel_frame.py --flags="..." --game=STILL.png --real=refs/NAME/3dtiles/NAME_frame.png --out=refs/NAME/pairs
     python3 -I tools/reel_frame.py --selftest
 
 The first step of a still-shot reel (skill `still-reel`). SHOT is a Promo Mode screenshot (its stamp
@@ -17,6 +18,16 @@ another drops out. It writes to DIR (default build/reel/):
     frame.md     the draft ledger: houses by share with status, open ground, streets, trams, places
     frame.json   the same as data
     labels.png   the screenshot's frame (or the boxes) with the ledger's numbers on it (needs Pillow)
+
+--real is the same view of the real place (`node tools/tiles3d/render.mjs --slug=NAME --frame="FLAGS"`,
+Google 3D Tiles: keep the output under refs/, never in a PR, a post or the shared folder). The two
+pictures are cut into the same 3 x 5 cells, real left and game right, one sheet a row:
+
+    pair_1.jpg .. pair_5.jpg   the rows from the top; cells A, B, C from the left
+    compare.md                 one line a cell with the houses in it, a verdict to fill in for each
+
+Cells, not houses, because what a frame misses is what the map does not list: yard houses, a tower
+behind a roof, trees. --game takes the picture to judge (a scout still) when it is not SHOT.
 
 Status is a proposal, checked by eye on the scout still:
     READY   a model of its own with a 3D Tiles spec and a night check
@@ -43,6 +54,7 @@ GROUND_STEP = 3       # ground is classified on every third pixel
 FAR = 1500.0          # m behind the focus the picture still looks for houses
 MIN_SHARE = 0.002     # houses under 0.2 % of the frame are counted, not listed
 MIN_GROUND = 0.006    # patches of ground under 0.6 % are not listed
+CELLS = (3, 5)        # columns and rows of the real/game comparison
 RANK = {"model": 0, "tower": 1, "skin": 2, "front": 3, "block": 4, "quiet": 5}
 BUS_ROADS = {"primary", "secondary", "tertiary"}
 
@@ -454,6 +466,55 @@ def letter(i):
     return chr(65 + i % 26) + (str(i // 26) if i >= 26 else "")
 
 
+def cell(u, v):
+    """The comparison cell of a point given as shares of the frame, like B3."""
+    return "ABC"[min(CELLS[0] - 1, max(0, int(u * CELLS[0])))] + str(min(CELLS[1] - 1, max(0, int(v * CELLS[1]))) + 1)
+
+
+def compare_sheet(f, flags):
+    """The cells to judge, with the listed houses and grounds whose middle lies in each."""
+    held = {}
+    for n, h in enumerate(f["houses"], 1):
+        held.setdefault(cell(*h["px"]), []).append("%d %s" % (n, h["name"] or h["address"] or "no name"))
+    for i, p in enumerate(f["patches"]):
+        held.setdefault(cell(*p["px"]), []).append("%s %s" % (letter(i), p["kind"]))
+    out = ["# Real against game", "", "Camera: `%s`" % flags, "",
+           "Every cell gets a verdict: RIGHT, or what differs (missing, wrong shape, colour, trees, ground) and whose job it is.", "",
+           "| Cell | On the map's list | Verdict | Job |", "| --- | --- | --- | --- |"]
+    for r in range(CELLS[1]):
+        for c in "ABC":
+            out.append("| %s%d | %s | OPEN | |" % (c, r + 1, "; ".join(held.get(c + str(r + 1), [])) or "-"))
+    return "\n".join(out) + "\n"
+
+
+def fitted(path, ratio, width=1440):
+    """A picture's middle at the frame's ratio."""
+    from PIL import Image
+    im = Image.open(path).convert("RGB")
+    iw, ih = im.size
+    w, h = (iw, round(iw / ratio)) if iw / ratio <= ih else (round(ih * ratio), ih)
+    x, y = (iw - w) // 2, (ih - h) // 2
+    return im.crop((x, y, x + w, y + h)).resize((width, round(width / ratio)))
+
+
+def pairs(out, game, real, ratio):
+    """One sheet a row of cells: for each cell the real place on the left, the game on the right."""
+    from PIL import Image, ImageDraw, ImageFont
+    a, b = fitted(real, ratio), fitted(game, ratio)
+    cw, ch = a.size[0] // CELLS[0], a.size[1] // CELLS[1]
+    font = ImageFont.load_default(size=30)
+    for r in range(CELLS[1]):
+        im = Image.new("RGB", (CELLS[0] * (2 * cw + 16), ch), "white")
+        d = ImageDraw.Draw(im)
+        for c in range(CELLS[0]):
+            box, x = (c * cw, r * ch, (c + 1) * cw, (r + 1) * ch), c * (2 * cw + 16)
+            im.paste(a.crop(box), (x, 0))
+            im.paste(b.crop(box), (x + cw + 4, 0))
+            d.rectangle((x, 0, x + 60, 42), fill="black")
+            d.text((x + 30, 21), "ABC"[c] + str(r + 1), fill="white", font=font, anchor="mm")
+        im.save(os.path.join(out, "pair_%d.jpg" % (r + 1)), quality=90)
+
+
 def labels(path, f, depth, shot):
     """The frame with the ledger's numbers: green READY, amber CHECK, red MODEL, blue letters ground."""
     try:
@@ -521,6 +582,8 @@ def selftest():
     want(f["lines"].get("trams", {}).get("way") == "straight across" and f["streets"][0]["bus"], "tram and bus street are seen")
     want(f["parked"] == 1, "a parked car behind the house is not counted, one in the open is")
     want(status_of("model", {"spec": "s", "spec_kind": "photo", "next": ""})[0] == "CHECK", "photo-only shape is CHECK")
+    want((cell(0.0, 0.0), cell(0.5, 0.5), cell(1.0, 1.0)) == ("A1", "B3", "C5"), "the cells cover the frame")
+    want(compare_sheet(f, "x").count("| OPEN |") == CELLS[0] * CELLS[1], "every cell waits for a verdict")
     want("| 1 |" in markdown(f, "x"), "the ledger has a first row")
     for b in bad:
         print("reel_frame selftest: FAIL " + b)
@@ -564,6 +627,18 @@ def main(argv):
     with open(os.path.join(out, "frame.json"), "w", encoding="utf-8") as fh:
         json.dump({"flags": flags, **f}, fh, ensure_ascii=False, indent=1)
     labels(os.path.join(out, "labels.png"), f, depth, shots[0] if shots else "")
+    if "real" in opt:
+        game = opt.get("game") or (shots[0] if shots else "")
+        if not game:
+            sys.exit("reel_frame: --real needs the game's picture too (--game=STILL.png)")
+        real_out = os.path.abspath(out)
+        if os.path.join(ROOT, "refs") + os.sep not in real_out + os.sep:
+            sys.exit("reel_frame: --real writes Google imagery, so --out must be inside refs/ (gitignored)")
+        pairs(out, game, opt["real"], ratio)
+        sheet = os.path.join(out, "compare.md")
+        if not os.path.exists(sheet):       # verdicts already filled in are kept
+            with open(sheet, "w", encoding="utf-8") as fh:
+                fh.write(compare_sheet(f, flags))
     by = {k: sum(h["status"] == k for h in f["houses"]) for k in ("READY", "CHECK", "MODEL")}
     print("reel_frame: %d houses (%s), %d patches of ground -> %s" % (
         len(f["houses"]), ", ".join("%d %s" % (v, k) for k, v in by.items()), len(f["patches"]), out))
