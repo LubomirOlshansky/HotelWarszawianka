@@ -181,6 +181,8 @@ func _play_3d(open: Dictionary) -> void:
 		_first_play = 0
 		_first_draw_pending = true
 	# The art loads on worker threads while the pick's words are up (the first visit only; then it is held).
+	# A load that failed on an earlier visit (low memory) is asked again, not held as broken for the whole run.
+	Art.retry(ART_3D)
 	Art.request(ART_3D)
 	var visit := _visit
 	await get_tree().process_frame
@@ -196,7 +198,7 @@ func _play_3d(open: Dictionary) -> void:
 			_venue(), quality, (Time.get_ticks_usec() - _entry_started) / 1000.0, Metrics.pipeline_delta(_entry_pipelines)])
 		construction_pipelines = Metrics.pipelines()
 	var script := Art.take(COURT3D) as GDScript
-	if script == null or not script.can_instantiate():
+	if script == null or not script.can_instantiate() or not Art.failed(ART_3D).is_empty():
 		push_error("padel: the 3D court did not load")
 		_end(0, 0, {"quit": true, "cancelled": true, "broken": true})
 		return
