@@ -63,6 +63,13 @@ WAYS = {
     "low": ((-280.4, -949.5), (-282.9, -907.2), (LOWER, LOWER)),
 }
 PASSES = (((-296.3, -908.2), (-312.8, -920.9)), ((-325.2, -911.4), (-317.1, -892.1)))
+# Where the cars drive (metres right of the way's line), for the edges whose lane centre would step aside.
+OFFSETS = (
+    ((-278.1, -1060.7), (-293.0, -974.5), 1.0),    # Karowa's one-way half, coming down
+    ((-293.0, -974.5), (-280.4, -949.5), 2.7), ((-280.4, -949.5), (-293.0, -974.5), 1.1),
+    ((-280.4, -949.5), (-282.9, -907.2), 3.15),
+    ((-298.5, -928.1), (-335.0, -899.3), 2.5), ((-335.0, -899.3), (-298.5, -928.1), 2.4),
+)
 # The loop along its length (metres from the pit): width, centre to the right (inwards). Its far side is
 # narrower and lies inside its OSM line, as on the photo, and keeps off the footway round it.
 LOOP = ((0.0, LOOP_W, 0.0), (28.0, LOOP_W, 0.0), (42.0, 9.4, 0.8), (122.0, 9.4, 0.8), (138.5, DECK_W, 0.0))
@@ -423,6 +430,13 @@ def _graph(out, ways):
             if near(p[0], a) and near(p[-1], b):
                 e["lw"] = PASS_W
                 n += 1
+    # The lanes run on from way to way without a step (road_truth R3, lane_changes): where the road widens
+    # the cars keep nearer the middle than the wide lane's centre.
+    for e in out["graph"]["edges"]:
+        p = pairs(e["p"])
+        for a, b, o in OFFSETS:
+            if near(p[0], a) and near(p[-1], b) and e.get("name") in ("Karowa", "Wiadukt Markiewicza"):
+                e["o"] = o
     return n
 
 
@@ -522,6 +536,14 @@ def _lower_path(out):
     for q in out["paths"]:
         if q["k"] == "foot" and near(q["p"][:2], (-293.0, -912.8)):
             q["p"] = flat([back(p) for p in pairs(q["p"])], 1)
+            n += 1
+    # The loop's outer footway steps clear of the deck's wider end.
+    for q in out["paths"]:
+        if q["k"] == "foot" and near(q["p"][:2], (-291.0, -923.5)):
+            p = pairs(q["p"])
+            i = next(k for k, v in enumerate(p) if near(v, (-293.2, -934.7)))
+            p[i:i + 1] = [(-292.7, -935.0), (-296.5, -942.0), (-299.0, -945.2)]
+            q["p"] = flat(p, 1)
             n += 1
     for w in out["walls"]:
         if near(w["p"][:2], (-286.44, -911.6)):
