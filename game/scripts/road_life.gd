@@ -28,7 +28,7 @@ extends Node
 ## its lights off and joins the traffic until the band lets it go out of sight.
 ##
 ## **"Zielone!"** The player's car stands at a light that went green GREEN_WAIT s ago with a car
-## behind it: that car honks (sfx.gd `horn`) and its driver shouts (dialogue.json `road_life`
+## behind it: that car honks and its driver shouts (dialogue.json `road_life`
 ## "green"); at most once every HONK_GAP s.
 ##
 ## **The Elka (2026-11-26).** traffic.gd dresses a few of the band's cars as a driving school's
@@ -48,11 +48,14 @@ extends Node
 ## time that hospital is wanted and kept.
 
 const Exposure := preload("res://scripts/street_exposure.gd")
+const RouteAhead := preload("res://scripts/route_ahead.gd")
 const LaneGraph := preload("res://scripts/lane_graph.gd")
 const Rules := preload("res://scripts/road_rules.gd")
 const Messages := preload("res://scripts/messages.gd")
 const Models := preload("res://scripts/models.gd")
 const Traffic := preload("res://scripts/traffic.gd")
+const Manners := preload("res://scripts/traffic_manners.gd")
+const Sfx := preload("res://scripts/sfx.gd")
 
 const TICK := 0.25
 ## Seconds to the first ambulance, and from one leaving to the next.
@@ -179,6 +182,12 @@ var reached := false
 var spent_usec := 0
 var _rng := RandomNumberGenerator.new()
 var _t := 0.0
+var other_moment: Callable
+var _sample_seed := -1
+var _recency := Rules.Recency.new()
+var _major_gap := 0.0
+var _prepared_near := {}
+var _prepared_kind := ""
 var _clock := 0.0
 ## Hospital graph node -> distances_to it (made once each).
 var _routes := {}
@@ -222,6 +231,7 @@ func install(ctx) -> bool:
 	# Its test flags (dev_flags.gd): off in a test run unless asked for, as the crash scenes.
 	var f = ctx.flags
 	if f != null:
+		_sample_seed = f.street_seed
 		log_on = f.road_log
 		_test_now = f.ambulance_flag == "now" or f.ambulance_flag == "fire"
 		if f.ambulance_flag == "fire":
@@ -235,12 +245,14 @@ func install(ctx) -> bool:
 
 
 func setup(seed_value := -1) -> void:
-	seed_value = Exposure.seed_for(seed_value, 211)
+	if seed_value < 0 and _sample_seed >= 0:
+		seed_value = _sample_seed + 211
 	if seed_value >= 0:
 		_rng.seed = seed_value
 	else:
 		_rng.randomize()
 	wait = _rng.randf_range(FIRST.x, FIRST.y)
+	_major_gap = lerpf(Rules.MAJOR_GAP.x, Rules.MAJOR_GAP.y, posmod(_rng.state, 1000) / 999.0)
 	_honk_wait = 30.0
 	wed_wait = _rng.randf_range(WED_FIRST.x, WED_FIRST.y)
 	if traffic.has_signal("bumped_police"):
@@ -278,29 +290,92 @@ func step(dt: float) -> void:
 	if ambulance_on:
 		if run.is_empty():
 			wait -= dt
-			if wait <= 0.0:
-				if bool(v[2]) or (hushed.is_valid() and bool(hushed.call())):
-					wait = 5.0
-				elif not send(false):
-					wait = 4.0  # nowhere fitting now: soon again
 		else:
+			if _recency.needs_observation():
+				_observe_run(dt, v)
 			_follow(dt, v)
-	if honk_on:
-		_green_step(dt, v)
 	if wedding_on:
 		if convoy.is_empty():
 			wed_wait -= dt
-			if wed_wait <= 0.0:
-				var h: float = float(hour.call()) if hour.is_valid() else 12.0
-				if bool(v[2]) or (hushed.is_valid() and bool(hushed.call())) or not run.is_empty() \
-						or h < WED_HOURS.x or h >= WED_HOURS.y:
-					wed_wait = 20.0
-				elif not send_convoy(false):
-					wed_wait = 6.0
 		else:
 			_convoy_step(dt, v)
+	if run.is_empty() and convoy.is_empty():
+		_schedule(v)
+	if honk_on:
+		_green_step(dt, v)
 	if elka_on:
 		_elka_step(dt, v)
+
+
+func moment_status() -> Dictionary:
+	return _recency.status(not run.is_empty() or not convoy.is_empty(), _prepared_near)
+
+
+func _peer_active() -> bool:
+	if not other_moment.is_valid():
+		return false
+	var peer: Dictionary = other_moment.call()
+	return bool(peer.get("consequential_active", false)) or not peer.get("prepared_near", {}).is_empty()
+
+
+func _schedule(v: Array) -> void:
+	var kind := _prepared_kind
+	if kind.is_empty():
+		if ambulance_on and wait <= 0.0:
+			kind = "emergency"
+		elif wedding_on and wed_wait <= 0.0:
+			kind = "wedding"
+		else:
+			return
+	if not _can_prepare(kind, v):
+		_defer(kind, 5.0 if kind == "emergency" else 20.0)
+		return
+	var peer: Dictionary = other_moment.call() if other_moment.is_valid() else {}
+	if bool(peer.get("consequential_active", false)) \
+			or (_prepared_near.is_empty() and not peer.get("prepared_near", {}).is_empty()):
+		_defer(kind, RouteAhead.RETRY_SECONDS)
+		return
+	if _prepared_near.is_empty():
+		var road := _player_road()
+		if road.is_empty():
+			_defer(kind, RouteAhead.RETRY_SECONDS)
+			return
+		var p: Vector3 = v[0]
+		_prepared_near = Rules.prepare_site("road_life/" + kind, road["e"], Vector2(p.x, p.z), _clock)
+		_prepared_kind = kind
+		return
+	var allowed := Rules.own_recency_allows(_recency, _prepared_near, _clock, _major_gap, true) \
+			and Rules.may_activate(_prepared_near, peer, _clock, _major_gap, true)
+	_prepared_near = {}
+	_prepared_kind = ""
+	if not allowed or not (send(false) if kind == "emergency" else send_convoy(false)):
+		_defer(kind, RouteAhead.RETRY_SECONDS)
+
+
+func _can_prepare(kind: String, v: Array) -> bool:
+	if bool(v[2]) or (hushed.is_valid() and bool(hushed.call())):
+		return false
+	if kind == "wedding":
+		var h := float(hour.call()) if hour.is_valid() else 12.0
+		return h >= WED_HOURS.x and h < WED_HOURS.y
+	return true
+
+
+func _defer(kind: String, retry: float) -> void:
+	_prepared_near = {}
+	_prepared_kind = ""
+	if kind == "emergency":
+		wait = retry
+	else:
+		wed_wait = retry
+
+
+func _observe_run(dt: float, v: Array) -> void:
+	var d: Traffic.Driver = run["d"]
+	if d == null or not d.active or bool(run["done"]):
+		return
+	var p: Vector3 = v[0]
+	_recency.observe(not bool(v[2]) and traffic.moment_visible(d.pos, p.y), dt, _clock, Vector2(d.pos.x, d.pos.z), true)
 
 
 # --- the ambulance ---------------------------------------------------------------------------
@@ -357,7 +432,7 @@ func _behind(e: int, s: float, back: float) -> Dictionary:
 ## Sends an ambulance (or, FIRE_SHARE of the time, a fire engine) up behind the player (`near`: a
 ## test's, 40-60 m back and maybe in view). True if one set off.
 func send(near: bool) -> bool:
-	if not run.is_empty() or police == null:
+	if not run.is_empty() or not convoy.is_empty() or police == null or (near and _peer_active()):
 		return false
 	var road := _player_road()
 	if road.is_empty():
@@ -392,6 +467,7 @@ func send(near: bool) -> bool:
 	traffic.race_to(d, int(goal["node"]), goal["dist"])
 	d.v = 10.0 if fire else 12.0
 	sent += 1
+	_recency.reset_action()
 	run = {"d": d, "fire": fire, "age": 0.0, "block_t": 0.0, "warned": false, "was_in_way": false, "thanked": false,
 			"blocked": false, "hit": false, "done": false, "linger": 0.0, "goal": goal["name"], "lane0": -1}
 	_run_exposure(Exposure.Stage.ACTION)
@@ -410,7 +486,7 @@ func _run_exposure(stage: Exposure.Stage, cue := "") -> void:
 		var generation := d.generation
 		anchor = func() -> Variant: return d.pos if d.active and d.generation == generation else null
 	Exposure.report(&"road_life", &"fire_run" if run.get("fire", false) else &"ambulance_run",
-			sent, stage, anchor, false, cue)
+			sent, stage, anchor, false, cue, Exposure.Moment.MAJOR)
 
 
 ## "fire engine" or "ambulance" for the log.
@@ -587,7 +663,7 @@ func _rules(d: Traffic.Driver, amb: Vector2, me: Vector2, v: Array, dt: float) -
 			_toast(_tag("block"), took)
 			_shout(d, _crew("block"))
 			if sfx != null:
-				sfx.horn(d.pos)
+				sfx.horn(d.pos, Sfx.HornReason.EMERGENCY)
 			_log("blocked the %s %.1f s at %.0f km/h: -%d respect" % [_what(), block_t, pv * 3.6, took])
 	else:
 		if bool(run["was_in_way"]) and not bool(run["thanked"]) and not bool(run["blocked"]) and not bool(run["hit"]) \
@@ -693,29 +769,33 @@ func _green_step(dt: float, v: Array) -> void:
 	_green_t += dt
 	if _honk_wait > 0.0 or _green_t < Rules.GREEN_WAIT:
 		return
-	var behind = _car_behind(road["fwd"])
+	var behind := _car_behind(road)
 	if behind == null or not Rules.honk_at_green(_green_t, to_line, Vector2(behind.pos.x, behind.pos.z).distance_to(
 			Vector2(car.global_position.x, car.global_position.z))):
 		return
 	_honk_wait = HONK_GAP
-	if _rng.randf() > HONK_CHANCE:
+	if _rng.randf() > HONK_CHANCE or not Manners.claim_green_horn(traffic, behind):
 		return
 	honks += 1
 	if sfx != null:
-		sfx.horn(behind.pos)
+		sfx.try_traffic_horn(behind.pos, false, -1.5, Sfx.HornReason.GREEN_WAIT)
 	_shout(behind, "green")
 	_log("honked at a green after %.1f s" % _green_t)
 
 
 ## The traffic car standing right behind the player's car in their lane, or null.
-func _car_behind(fwd: Vector2):
-	var me := Vector2(car.global_position.x, car.global_position.z)
-	var best = null
+func _car_behind(road: Dictionary) -> Traffic.Driver:
+	var me := car.global_position
+	var fwd: Vector2 = road["fwd"]
+	var edge: int = road["e"]
+	var lane: int = road["lane"]
+	var best: Traffic.Driver
 	var best_d := Rules.BEHIND_NEAR + 0.001
-	for o in traffic.drivers():
-		if o.kind >= 4 or o.parked or o.v > 1.0 or o.tag == "fire":
+	for o: Traffic.Driver in traffic.drivers():
+		if o.edge != edge or o.lane != lane or o.in_conn or o.ghost \
+				or absf(o.pos.y - me.y) > Traffic.BODY_LEVEL_GAP:
 			continue
-		var rel := Vector2(o.pos.x, o.pos.z) - me
+		var rel := Vector2(o.pos.x - me.x, o.pos.z - me.z)
 		var along := rel.dot(fwd)
 		if along > -2.0 or absf(rel.cross(fwd)) > Rules.WAY_SIDE:
 			continue
@@ -804,33 +884,13 @@ func honk(at: Vector3) -> void:
 ## A start `ahead` metres along the roads out of (e, s) (the straightest way on at each junction,
 ## main and secondary roads first): {e, s}, or {} when the roads run out.
 func _ahead(e: int, s: float, ahead: float) -> Dictionary:
-	var left := ahead
-	for hop in 8:
-		var room := graph.e_s1[e] - s - 4.0
-		if room >= left:
-			return {"e": e, "s": s + left}
-		left -= maxf(room, 0.0)
-		var best := -1
-		var best_k := -INF
-		var out: Vector2 = graph.direction(e, graph.e_s1[e])
-		for f: int in graph.node_out[graph.e_b[e]]:
-			if graph.e_tn[f] >= 0 or graph.e_dk[f] >= 0 or graph.e_reverse[e] == f:
-				continue
-			var k := graph.direction(f, graph.e_s0[f]).dot(out) - 0.4 * graph.e_class[f]
-			if k > best_k:
-				best_k = k
-				best = f
-		if best < 0:
-			return {}
-		e = best
-		s = graph.e_s0[e]
-	return {}
+	return RouteAhead.wedding_start(graph, e, s, ahead)
 
 
 ## Sends a wedding convoy onto the player's road ahead of them, the way they drive (`near`: a
 ## test's, 50-70 m ahead and maybe in view). True if it set off.
 func send_convoy(near: bool) -> bool:
-	if not convoy.is_empty():
+	if not convoy.is_empty() or not run.is_empty() or (near and _peer_active()):
 		return false
 	var road := _player_road()
 	if road.is_empty():
@@ -874,8 +934,10 @@ func send_convoy(near: bool) -> bool:
 		traffic.race_to(d, int(goal["node"]), goal["dist"])
 		d.v = graph.e_speed[e] * 0.5
 	convoys += 1
-	convoy = {"cars": cars, "age": 0.0, "honk_t": 0.0, "shout_t": 0.0, "shouts": 0, "guest": false, "goal": goal["name"]}
-	Exposure.report(&"road_life", &"wedding", convoys, Exposure.Stage.PLACED)
+	_recency.reset_action()
+	convoy = {"cars": cars, "age": 0.0, "honk_t": 0.0, "shout_t": 0.0, "shouts": 0, "guest": false,
+			"goal": goal["name"], "action": false}
+	Exposure.report(&"road_life", &"wedding", convoys, Exposure.Stage.PLACED, null, false, "", Exposure.Moment.MAJOR)
 	_log("wedding convoy %d on edge %d (%s) to %s, %.0f m by road" % [convoys, e, graph.e_name[e], goal["name"],
 			traffic.remaining(cars[0])])
 	_announce(graph.e_name[e], "wedding")
@@ -893,7 +955,10 @@ func _convoy_step(dt: float, v: Array) -> void:
 	var near_car = null
 	var seen := false
 	var arrived := false
-	for d in convoy["cars"]:
+	var cars: Array = convoy["cars"]
+	var important_visible := 0
+	for i in cars.size():
+		var d: Traffic.Driver = cars[i]
 		if not d.active:
 			continue
 		var dd := Vector2(d.pos.x, d.pos.z).distance_to(me)
@@ -902,11 +967,15 @@ func _convoy_step(dt: float, v: Array) -> void:
 			near_car = d
 		if traffic.on_screen(d.pos, d.size.y):
 			seen = true
+			if i < 2 and _recency.needs_observation() and traffic.moment_visible(d.pos, p.y):
+				important_visible += 1
 		if d.arrived or traffic.remaining(d) < REACHED:
 			arrived = true
 	if near_car == null or arrived or float(convoy["age"]) > WED_LIFE or (near > FAR and not seen):
 		_end_convoy("at the church" if arrived else "gone" if near_car == null else "over")
 		return
+	if bool(convoy["action"]) and _recency.needs_observation():
+		_recency.observe(important_visible == 2 and not bool(v[2]), dt, _clock, me, true)
 	if near > WED_HEAR or not seen or bool(v[2]):
 		return
 	convoy["honk_t"] = float(convoy["honk_t"]) - dt
@@ -915,18 +984,18 @@ func _convoy_step(dt: float, v: Array) -> void:
 		var live: Array = (convoy["cars"] as Array).filter(func(o) -> bool: return o.active)
 		var who = live[_rng.randi() % live.size()]
 		wed_honks += 1
-		if Exposure.active != null and not convoy.has("exposure_action"):
-			convoy["exposure_action"] = true
-			var cars: Array = convoy["cars"]
-			Exposure.report(&"road_life", &"wedding", convoys, Exposure.Stage.ACTION,
-					func() -> Array[Vector3]:
-						var points: Array[Vector3] = []
-						for d in cars:
-							if d.active and d.dress == Traffic.DRESS_WEDDING:
-								points.append(d.pos)
-						return points)
+		if not bool(convoy["action"]):
+			convoy["action"] = true
+			if Exposure.active != null:
+				Exposure.report(&"road_life", &"wedding", convoys, Exposure.Stage.ACTION,
+						func() -> Array[Vector3]:
+							var points: Array[Vector3] = []
+							for d in cars:
+								points.append(d.pos if d.active and d.dress == Traffic.DRESS_WEDDING else Vector3.INF)
+							return points,
+						false, "", Exposure.Moment.MAJOR, 2)
 		if sfx != null:
-			sfx.play_at("horn_double" if _rng.randf() < 0.5 else "horn", who.pos, _rng.randf_range(-4.0, -1.0))
+			sfx.try_traffic_horn(who.pos, _rng.randf() < 0.5, _rng.randf_range(-4.0, -1.0), Sfx.HornReason.WEDDING)
 	convoy["shout_t"] = float(convoy["shout_t"]) - dt
 	if int(convoy["shouts"]) < WED_SHOUTS and float(convoy["shout_t"]) <= 0.0:
 		convoy["shout_t"] = WED_SHOUT_GAP
