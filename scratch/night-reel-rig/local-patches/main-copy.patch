@@ -1,0 +1,53 @@
+diff --git a/game/scripts/dev_flags.gd b/game/scripts/dev_flags.gd
+index f0e0037a..bd2b58d0 100644
+--- a/game/scripts/dev_flags.gd
++++ b/game/scripts/dev_flags.gd
+@@ -762,11 +762,13 @@ func parse_with(args: PackedStringArray) -> void:
+ 				free_cam = true
+ 				no_ghost = true
+ 				for c: Dictionary in _cams:
+-					shot_spots.append([c["name"], Vector2(c["at"].x, c["at"].z), INF])
++					shot_spots.append([c["name"], Vector2(c["at"].x, c["at"].z), c.get("heading", INF)])
+ 					_flag_yaw = _flag_yaw or not is_nan(c["yaw"])
+ 					_flag_pitch = _flag_pitch or not is_nan(c["pitch"])
+ 					_flag_size = _flag_size or not is_nan(c["size"])
+ 				m.start_at = Vector3(_cams[0]["at"].x, 0.0, _cams[0]["at"].z)
++				if _cams[0].get("heading", INF) != INF:
++					m.start_heading = _cams[0]["heading"]
+ 				m._apply_cam(0)
+ 		elif arg.begins_with("--ghost-debug="):
+ 			ghost_debug = int(arg.trim_prefix("--ghost-debug="))
+diff --git a/game/scripts/eggs.gd b/game/scripts/eggs.gd
+index 0fb16ce5..020e7ea1 100644
+--- a/game/scripts/eggs.gd
++++ b/game/scripts/eggs.gd
+@@ -969,7 +969,7 @@ func _build_billboards(data: Dictionary, palm: Vector3) -> void:
+ 	var places: Array = []
+ 	if spots.has("pigeons"):
+ 		places.append([by_start.get("UWAGA:"), spots["pigeons"], Color("#f2c12e"), Color("#1d1b19"), 14.0])
+-	if palm != Vector3.INF:
++	if palm != Vector3.INF and OS.get_environment("AW_NO_PALM_SIGN") == "":
+ 		# Off the roundabout, looking at it.
+ 		places.append([by_start.get("PALMA"), palm, Color("#ff4fd8"), Color("#fbf7ee"), 34.0])
+ 	# The kebab stand nearest the Patelnia (loop MW-2: the one at -782,418 left the map's data, so
+diff --git a/game/scripts/follow_camera.gd b/game/scripts/follow_camera.gd
+index 3c81f2dd..c2bfd463 100644
+--- a/game/scripts/follow_camera.gd
++++ b/game/scripts/follow_camera.gd
+@@ -509,14 +509,14 @@ static func parse_cams(text: String) -> Array:
+ 		if ns.size() != 2 or ns[0].strip_edges() == "" or not ns[0].is_valid_filename():
+ 			return []
+ 		var f := ns[1].split(",")
+-		if f.size() < 3 or f.size() > 6:
++		if f.size() < 3 or f.size() > 7:
+ 			return []
+ 		for i in f.size():
+ 			if not (f[i].strip_edges().is_valid_float() or (i == 1 and f[i].strip_edges() == "")):
+ 				return []
+ 		out.append({"name": ns[0], "at": Vector3(float(f[0]), float(f[1]) if f[1].strip_edges() != "" else NAN, float(f[2])),
+ 				"yaw": float(f[3]) if f.size() > 3 else NAN, "pitch": float(f[4]) if f.size() > 4 else NAN,
+-				"size": float(f[5]) if f.size() > 5 else NAN})
++				"size": float(f[5]) if f.size() > 5 else NAN, "heading": float(f[6]) if f.size() > 6 else INF})
+ 	return out
+ 
+ 
