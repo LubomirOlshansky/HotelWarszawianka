@@ -513,7 +513,11 @@ def _loop_level(out):
             f["h"] = [level(p, h) for p, h in zip(pairs(f["p"]), f["h"])]
             n += 1
         elif f.get("k") == "path" and near(f["p"][:2], (-291.0, -923.5)):
-            # The outer one only where it stood over the road, by the deck's end.
+            # The outer one only where it stood over the road, by the deck's end. Its ground moves out with
+            # the footway (_lower_path), or the slabs' far edge hangs over the bank and the bank shows through.
+            for was, now in (((-293.2, -934.7), (-292.45, -935.1)), ((-296.1, -939.9), (-295.35, -940.3)),
+                             ((-299.0, -945.2), (-298.7, -945.4))):
+                f["p"] = flat([now if math.dist(p, was) < 0.3 else p for p in pairs(f["p"])])
             f["h"] = [min(h, level(p, h + 0.05)) for p, h in zip(pairs(f["p"]), f["h"])]
             n += 1
     # Two halves have no round caps to reach past the ends, but no round joins either: outside each bend a
