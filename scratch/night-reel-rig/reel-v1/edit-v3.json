@@ -1,0 +1,31 @@
+{
+ "note": "v3 plan: v2 plus F's four new shots (y02 y03 y04 y08); the Palace gets a full bar's half at 13.04, the middle runs on single beats; the scream stays on the ring from above at 19.04. In points of every clip are checked again on the new Mac clips (new car, traffic may differ). Karowa y07 joins when its bridge is on main.",
+ "fps": 30,
+ "seconds": 24.47,
+ "song_start": 6.5,
+ "cuts": [
+  {"at": 0, "clip": "00-opener-bridge-Narodowy", "in": 3.3, "cloud": "t201"},
+  {"at": 1.25, "clip": "experiment/x02-bridge-low-pylon", "in": 1.0, "cloud": "e02"},
+  {"at": 2.54, "clip": "14-Powisle", "in": 1.2, "cloud": "t014"},
+  {"at": 4.04, "clip": "experiment/x03-boulevards-long-lens", "in": 2.7, "cloud": "e03"},
+  {"at": 4.79, "clip": "107-police-LUSTERKO", "in": 1.0, "cloud": "t107"},
+  {"at": 5.54, "clip": "experiment/x04-LUSTERKO-low-front", "in": 2.4, "cloud": "e04"},
+  {"at": 7.04, "clip": "27-palm-ambulance", "in": 1.75, "cloud": "pf"},
+  {"at": 8.54, "clip": "31-Nowy-Swiat", "in": 0.0, "cloud": "t031", "lut": "calm.cube"},
+  {"at": 10.04, "clip": "n05-Cedet", "in": 1.8, "cloud": "t200"},
+  {"at": 10.79, "clip": "y04-Hotel-Warszawa", "in": 2.0, "cloud": "y04", "check": "choose the in point from the Mac clip"},
+  {"at": 11.54, "clip": "n07-Rotunda", "in": 1.2, "cloud": "t175"},
+  {"at": 12.29, "clip": "y02-Centralna", "in": 2.0, "cloud": "y02", "check": "choose the in point from the Mac clip"},
+  {"at": 13.04, "clip": "y03-Palac-Kultury", "in": 2.0, "cloud": "y03", "check": "choose the in point from the Mac clip"},
+  {"at": 14.54, "clip": "46-MDM", "in": 2.4, "cloud": "t046"},
+  {"at": 15.29, "clip": "experiment/x07-Mokotowska-dolly-zoom", "in": 2.9, "cloud": "e07"},
+  {"at": 16.79, "clip": "n17-Zbawiciela-church", "in": 1.45, "cloud": "t170"},
+  {"at": 17.54, "clip": "Zbawiciela-laps-from-the-middle", "in": 4.55, "cloud": "t204"},
+  {"at": 19.04, "clip": "experiment/x08-Zbawiciela-ring-above", "in": 1.4, "cloud": "e08"},
+  {"at": 20.54, "clip": "y08-Trasa-Lazienkowska", "in": 2.0, "cloud": "y08", "check": "choose the in point from the Mac clip"},
+  {"at": 21.29, "clip": "V1-19-Pl3K", "in": 1.2, "cloud": "t146"},
+  {"at": 22.04, "clip": "72-pharmacy", "in": 3.2, "cloud": "t072"},
+  {"at": 22.79, "clip": "experiment/x10-goodbye-Jerozolimskie", "in": 3.8, "cloud": "e10"}
+ ],
+ "text": []
+}
