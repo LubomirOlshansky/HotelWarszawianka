@@ -106,6 +106,9 @@ const SITE_WALLS := [
 	# The pair of `fence` lines along the ramp south of the fountain: its handrails.
 	[Vector2(-1635.1, -1234.3), "tram_railing"],
 	[Vector2(-1635.7, -1235.6), "tram_railing"],
+	# Młotek's café terrace (srodmiescie.gd `_build_mlotek_foot`): its outer parapet and the line under the pergola's edge.
+	[Vector2(96.2, 17.8), ""],
+	[Vector2(109.9, 34.0), ""],
 	# Targowa 74's garden front on al. Solidarności: the three mapped fence lines along it are the site's own
 	# railing and collider (praga2.gd _t74_garden_fence), so they were built twice (R20-M3, 2026-12-20).
 	[Vector2(847.7, -2390.1), ""], [Vector2(840.96, -2385.68), ""], [Vector2(805.06, -2360.77), ""],
