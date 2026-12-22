@@ -125,6 +125,7 @@ const BenchStats := preload("res://scripts/bench.gd")
 const ScreenPoints := preload("res://scripts/screen_points.gd")
 const Splash := preload("res://scripts/splash.gd")
 const CrashFx := preload("res://scripts/crash_fx.gd")
+const CarSpot := preload("res://scripts/car_spot.gd")
 const MoneyPop := preload("res://scripts/money_pop.gd")
 const Haptics := preload("res://scripts/haptics.gd")
 const Tiers := preload("res://scripts/tiers.gd")
@@ -2038,9 +2039,7 @@ func _build_life(data: Dictionary, world: Node3D) -> void:
 	if harness != null: harness.seed_street_traffic(traffic)
 	await LoadYield.tick("traffic.setup")
 	traffic.player_pos = car.global_position
-	car.bumped.connect(traffic.on_player_bump)
-	car.bump_pressure.connect(traffic.on_player_bump_pressure)
-	traffic.body_released.connect(car.release_traffic_body)
+	traffic.bind_player_contacts(car)
 	trams = Trams.new()
 	world.add_child(trams)
 	await PromoMode.setup_trams(flags, trams, graph, map, data)
@@ -2839,10 +2838,8 @@ func _build_event_day(data: Dictionary, world: Node3D) -> void:
 		return [car.global_position, car.vel.length() * 3.6, false]
 	event_day.kick = func(at: Vector3, yaw: float) -> void:
 		var spot := _free_car_spot(at, yaw)
-		if spot == Vector3.INF:
-			return
-		car.relocate(Transform3D(Basis(Vector3.UP, yaw), spot))
-		car.reset_stall()
+		if spot == Vector3.INF: return
+		car.relocate(Transform3D(Basis(Vector3.UP, yaw), spot))  # (relocate resets the stall too)
 		hud.toast("Święto: tędy dziś nie przejedziesz. Spróbuj helikopterem!", "A holiday: closed to cars today. Try the helicopter!")
 		_cut_camera()
 	event_day.traffic = traffic
@@ -6737,46 +6734,9 @@ func _set_flying(on: bool) -> void:
 	hud.set_flying(on)
 
 
-## The nearest spot to `p` where the car's box touches no wall, parked car or
-## prop: rings of candidates 4 m apart, checked with one shape query each. Loop 10a: on the
-## level of `p` and never in the water. Try the nearest dry ground once, then return INF.
+## The nearest free spot for the car near `p`, or INF (car_spot.gd).
 func _free_car_spot(p: Vector3, yaw: float) -> Vector3:
-	var spot := _search_car_spots(p, yaw)
-	if spot != Vector3.INF:
-		return spot
-	var dry: Vector2 = map.nearest_dry(p.x, p.z)
-	if dry != Vector2(p.x, p.z):
-		return _search_car_spots(Vector3(dry.x, map.terrain_height(dry.x, dry.y), dry.y), yaw)
-	return Vector3.INF
-
-
-## Search the candidate rings around one origin.
-func _search_car_spots(p: Vector3, yaw: float) -> Vector3:
-	var space := car.get_world_3d().direct_space_state
-	var query := PhysicsShapeQueryParameters3D.new()
-	var box := BoxShape3D.new()
-	box.size = Car.CollideRules.PLACEMENT_BOX
-	query.shape = box
-	query.exclude = [car.get_rid()]
-	var r := 0.0
-	while r <= Car.CollideRules.PLACEMENT_REACH:
-		var steps := 1 if r == 0.0 else Car.CollideRules.PLACEMENT_SAMPLES
-		for k in steps:
-			var a := TAU * k / steps
-			var x := p.x + cos(a) * r
-			var z := p.z + sin(a) * r
-			var y: float = map.drive_height(x, z, p.y + 0.5)
-			if map.in_water(x, z, y) or (map.shore_distance(x, z) > 0.0 and y < map.terrain_height(x, z) + 0.5):  # nor the shallows (a beach tow)
-				continue
-			query.transform = Transform3D(Basis(Vector3.UP, yaw), Vector3(x, y + Car.CollideRules.PLACEMENT_Y, z))
-			# Traffic and soft parked cars can be here with their physics bodies off.
-			if space.intersect_shape(query, 1).is_empty() \
-					and (traffic == null or not traffic.overlaps_car_box(query.transform, box.size)) \
-					and (soft_things == null or not soft_things.overlaps_car_box(query.transform, box.size)) \
-					and (trams == null or not trams.overlaps_car_box(query.transform, box.size)):
-				return Vector3(x, y, z)
-		r += Car.CollideRules.PLACEMENT_STEP
-	return Vector3.INF
+	return CarSpot.find(car, map, [traffic, soft_things, trams], p, yaw)
 
 
 ## v0.8: a tap (or click) on a landmark shows its info card. The ray from the tapped

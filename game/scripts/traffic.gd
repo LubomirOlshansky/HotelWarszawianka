@@ -1533,6 +1533,13 @@ func overlaps_car_box(pose: Transform3D, size: Vector3) -> bool:
 	return false
 
 
+## Wire the player's car: one event per hit, the shove per contact tick, and recycled bodies.
+func bind_player_contacts(car: CharacterBody3D) -> void:
+	car.bumped.connect(on_player_bump)
+	car.bump_pressure.connect(on_player_bump_pressure)
+	body_released.connect(car.release_traffic_body)
+
+
 ## Which live driver owns the pooled collider.
 func _bumped_driver(collider: Object) -> Driver:
 	# Walls, kiosks and statues are static bodies: not one of ours (and a typed
