@@ -1,0 +1,34 @@
+{
+ "note": "80 BPM; song beat grid 6.04 + 0.75 k s; the reel starts at song 6.50 s (the first sung word), the beat drops at song 30.04 = reel 23.54",
+ "fps": 30, "seconds": 26.54, "song_start": 6.5,
+ "cuts": [
+  {"at": 0.00,  "clip": "00-opener-bridge-Narodowy", "in": 0.8, "cloud": "t201"},
+  {"at": 2.54,  "clip": "experiment/x02-bridge-low-pylon", "in": 1.0, "cloud": "e02"},
+  {"at": 4.04,  "clip": "experiment/x01-bridge-from-above", "in": 1.6, "cloud": "e01"},
+  {"at": 5.54,  "clip": "experiment/x03-boulevards-long-lens", "in": 2.6, "cloud": "e03"},
+  {"at": 6.29,  "clip": "14-Powisle", "in": 1.6, "cloud": "t014"},
+  {"at": 7.04,  "clip": "experiment/x04-LUSTERKO-low-front", "in": 2.4, "cloud": "e04"},
+  {"at": 8.54,  "clip": "27-palm-ambulance", "in": 1.75, "cloud": "pf"},
+  {"at": 10.04, "clip": "31-Nowy-Swiat", "in": 0.3, "cloud": "t031"},
+  {"at": 10.79, "clip": "experiment/x05-Nowy-Swiat-crane-down", "in": 1.7, "cloud": "e05"},
+  {"at": 13.04, "clip": "n05-Cedet", "in": 1.8, "cloud": "t200"},
+  {"at": 14.54, "clip": "n07-Rotunda", "in": 1.2, "cloud": "t175"},
+  {"at": 16.04, "clip": "46-MDM", "in": 2.4, "cloud": "t046"},
+  {"at": 17.54, "clip": "Zbawiciela-laps-from-the-middle", "in": 8.0, "cloud": "t204"},
+  {"at": 19.04, "clip": "experiment/x08-Zbawiciela-ring-above", "in": 1.4, "cloud": "e08"},
+  {"at": 20.54, "clip": "V1-19-Pl3K", "in": 1.2, "cloud": "t146"},
+  {"at": 22.04, "clip": "72-pharmacy", "in": 3.2, "cloud": "t072"},
+  {"at": 22.79, "clip": "experiment/x06-park-side-tracking", "in": 1.0, "cloud": "e06"},
+  {"at": 23.54, "clip": "experiment/x10-goodbye-Jerozolimskie", "in": 0.9, "cloud": "e10"}
+ ],
+ "text": [
+  {"from": 0.14,  "to": 2.54,  "y": 1040, "pl": "Warszawa, druga w nocy", "en": "Warsaw, two in the morning", "type": true},
+  {"from": 2.54,  "to": 5.54,  "pl": "wszyscy śpią. prawie.", "en": "everyone's asleep. almost."},
+  {"from": 5.54,  "to": 8.54,  "pl": "do domu było w lewo", "en": "home was a left turn"},
+  {"from": 8.54,  "to": 10.79, "pl": "ktoś ma gorszą noc", "en": "someone's having a worse night"},
+  {"from": 10.79, "to": 13.04, "y": 440, "pl": "Nowy Świat, stary deszcz", "en": "New World street, same old rain"},
+  {"from": 13.04, "to": 16.04, "pl": "neon nie pyta, dokąd", "en": "neon never asks where to"},
+  {"from": 17.54, "to": 20.54, "y": 1370, "pl": "jeszcze jedno kółko", "en": "one more lap"},
+  {"from": 24.29, "to": 26.54, "y": 1340, "pl": "do domu? zaraz.", "en": "home? in a minute."}
+ ]
+}
