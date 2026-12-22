@@ -780,6 +780,12 @@ def _near_cut(flat):
     return False
 
 
+def road_rule_marks(data):
+    """The small paint subset the lane graph needs before any sector loads."""
+    return [{key: m[key] for key in ("k", "p", "dk", "tn") if key in m}
+            for m in data.get("markings", []) if m["k"] in ("solid", "bus", "centre", "stop")]
+
+
 def main(map_dir):
     with open(os.path.join(map_dir, "centrum.json"), encoding="utf-8") as fh:
         data = json.load(fh)
@@ -932,6 +938,7 @@ def main(map_dir):
         sizes[k] = os.path.getsize(path)
 
     index = {key: value for key, value in data.items() if key not in SECTOR_ONLY}
+    index["road_rule_marks"] = road_rule_marks(data)
     # Dry-weather mirrors still include fountains. Their surface geometry stays in each sector.
     index["reflection_fountains"] = [a["p"] for a in data.get("surfaces", []) if a["k"] == "fountain"]
     # The parts landmarks.gd finds its sites in (see SITE_AREAS).

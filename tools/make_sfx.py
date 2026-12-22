@@ -397,6 +397,21 @@ def tyre_squeal(seconds, seed):
     return biquad(out, "lp", 4200.0, 0.7, True)
 
 
+def traffic_brake_short(seed):
+    """A short tyre chirp with a falling pitch and a dry rubber tail."""
+    rnd = random.Random(seed)
+    n = round(0.24 * RATE)
+    grit = biquad(noise(n, rnd), "bp", 1900.0, 1.3)
+    out = zeros(n)
+    phase = 0.0
+    for i in range(n):
+        t = i / n
+        phase += (1500.0 - 720.0 * t) / RATE
+        chirp = math.sin(TAU * phase) + 0.22 * math.sin(TAU * 2.0 * phase)
+        out[i] = (chirp * (1.0 - t) + 0.52 * grit[i]) * (1.0 - t) ** 1.7
+    return fade(out, 0.012, 0.035)
+
+
 def rotor(seconds, seed):
     rnd = random.Random(seed)
     blade = 1225                      # 18 Hz: four blades at 4.5 rev/s
@@ -2369,6 +2384,7 @@ def quack(seed):
 
 # Loop MW-5: the city's sounds (city_sounds.gd), made on their own with --only=.
 CITY = {"club_leak": lambda: [club_leak(71)], "metro_chime": lambda: [metro_chime(72)],
+        "traffic_brake_short": lambda: [traffic_brake_short(124)],
         "church_bell": lambda: [church_bell(73)], "busker": lambda: [busker(74)],
         # Loop MW-3: the crowds' (city_sounds.gd add_crowd).
         "crowd_murmur": lambda: [crowd_murmur(75)], "steps_guitar": lambda: [steps_guitar(76)],

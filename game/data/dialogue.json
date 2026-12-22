@@ -8655,6 +8655,7 @@
     ["Jedź, bardziej zielone nie będzie!", "Go on, it won't get any greener!", {"only": "green"}],
     ["Halo! Zielone było trzy sekundy temu!", "Hello! It went green three seconds ago!", {"only": "green"}],
     ["Trąbię z miłością. Jedź!", "I'm honking with love. Go!", {"only": "green"}],
+    ["Zielone już drugą zmianę robi!", "That green light's on its second shift!", {"only": "green"}],
     ["Sprzęgło, sprzęgło! I lusterko!", "Clutch, clutch! And the mirror!", {"only": "elka_instructor"}],
     ["Spokojnie. Ten za nami też kiedyś zdawał.", "Easy. The one behind us passed a test once too.", {"only": "elka_instructor"}],
     ["Kierunkowskaz to nie ozdoba.", "The indicator isn't a decoration.", {"only": "elka_instructor"}],

@@ -327,6 +327,10 @@ func _score_feedback() -> void:
 		_m._show_shot({"velocity": Vector3.ONE, "stroke": &"drive", "timing": timing})
 		var caption := _m._menus.words("w_" + sample[1])
 		_want(_m._hud._shot.begins_with(caption + " · "), "wrong HUD timing feedback at offset %d" % sample[0])
+	# Review OP21-E2: a fault's advice only when the player made it; the partner's net ball is not the player's.
+	_want(_m._tip("Net", 0) != "", "the player's own net ball gave no tip")
+	for other: int in [1, 2, 3]:
+		_want(_m._tip("Net", other) == "", "player %d's net ball told the player how to swing" % other)
 	_m.sim.resume(Vector2i(5, 0), Vector2i.ZERO, 5, -1)
 	_m.sim.score.points = Vector2i(3, 0)
 	_score_point(0)

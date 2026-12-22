@@ -46,7 +46,7 @@ ROOT = os.path.normpath(os.path.join(os.path.dirname(os.path.abspath(__file__)),
 MAP = os.path.join(ROOT, "game", "map")
 sys.path.insert(0, os.path.join(ROOT, "tools"))
 from bake_lights import BRIDGE_MIN_LENGTH, BRIDGE_SPACING, SCALE
-from bake_sectors import apply_lot_edits
+from bake_sectors import apply_lot_edits, road_rule_marks
 from check_roads import Pieces, cum_of, pairs
 import signal_bindings
 
@@ -219,6 +219,18 @@ SETUP = "run tools/setup_map.sh"
 GUGIK_DERIVED = ["lod2.bin", "lod2.json", "terrain.json"]
 
 
+def check_bus_masks(edges, report):
+    masked = [e for e in edges if "bm" in e]
+    bad = [e for e in masked if type(e["bm"]) is not int or not 0 < e["bm"] < (1 << min(e["n"], 32))]
+    if bad:
+        report("FAIL", "bus masks", f"{len(bad)} invalid masks")
+    elif not masked:
+        report("OK", "bus masks", "legacy graph, eligibility falls back to unrestricted")
+    else:
+        aleje = sum(e["name"] == "Aleje Jerozolimskie" for e in masked)
+        report("OK" if aleje else "FAIL", "bus masks", f"{len(masked)} directed edges, {aleje} on Aleje Jerozolimskie")
+
+
 def main() -> int:
     expected = dict(EXPECTED)
     if "--inputs" in sys.argv[1:]:
@@ -263,6 +275,7 @@ def main() -> int:
                "%d of %d nodes strongly connected (%.1f %%, at least %.0f %%), %d directed edges, "
                "%d signal controllers, %d portals" % (sum(scc), len(scc), share * 100, SCC_SHARE * 100, len(graph["edges"]),
                                                       len(graph.get("ctrl", [])), len(graph.get("portals", []))))
+        check_bus_masks(graph["edges"], report)
     else:
         report("FAIL", "graph", "missing or empty (the lane graph: traffic, races and jobs need it)")
 
@@ -940,6 +953,12 @@ def sectors(data, expected, report):
     report("OK" if pois == expected["pois"] else "FAIL", "index pois", f"{pois} (expected {expected['pois']})")
     report("OK" if index.get("graph", {}).get("edges") and index.get("palm") else "FAIL", "index graph, palm",
            "present" if index.get("graph", {}).get("edges") and index.get("palm") else "missing")
+    if state == "OK":
+        same_graph = index.get("graph") == data.get("graph")
+        same_input = index.get("paths") == data.get("paths") and index.get("road_rule_marks") == road_rule_marks(data)
+        report("OK" if same_graph and same_input else "FAIL", "index road rules",
+               "graph, crossings and paint match centrum.json" if same_graph and same_input
+               else "global rule inputs differ from centrum.json: re-run bake_sectors.py")
     report("OK" if state == "OK" else "WARN", "sector files", detail)
     state, detail = city_state(keys, digest)
     report("OK" if state == "OK" else "WARN", "prebuilt sectors", detail)

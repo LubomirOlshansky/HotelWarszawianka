@@ -492,8 +492,9 @@ func attention_ok() -> bool:
 
 ## A ringing card waits for free play outside the opening holds and live turns. Callers own
 ## their pacing and ground rules, and the caption budget stays available for reading decisions.
-func ring_ok() -> bool:
-	return context == FREE and not nav_turn_waiting() and not _decision_up \
+## `over_order`: the only quest on is a taken food order on its way (the caller knows), which may be rung over.
+func ring_ok(over_order := false) -> bool:
+	return (context == FREE or (over_order and context == QUEST)) and not nav_turn_waiting() and not _decision_up \
 			and not _opening_receipt and not guided and _control_s >= OPENING_CONTROL_S
 
 

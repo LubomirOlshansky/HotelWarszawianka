@@ -7,26 +7,47 @@ extends RefCounted
 ## `await LoadYield.tick("what")` between its parts or every few loop turns, and it shows a frame
 ## when `GAP_MS` have passed since the last one. Off (a plain return) unless main.gd turns it on
 ## for the title's build: test runs and the game at play build as before.
-const GAP_MS := 12
+##
+## The frames have a price (2026-12-21, docs/changes/2026-12-21-faster-places.md): at 12 ms of work a
+## frame, a 60 Hz screen kept the build waiting for the display a quarter of the time or more, and
+## every one of those ~400 frames drew the whole hidden city as well (ADR-0028's warm-up). So the
+## title moves at about 30 frames a second, and a frame that took long buys the build `WORK_SHARE`
+## times as long before the next (at most GAP_MAX_MS): the frames take about a quarter of the
+## load on a slow phone too. The hidden city draws once in WARM_EVERY_MS.
+const GAP_MS := 28
+const GAP_MAX_MS := 120
+const WORK_SHARE := 3
 ## Slices over this are printed ("loading bar: slice ...") so a phone's log names the next call to split.
 const SLOW_MS := 150
+## A frame over this is printed: on a first launch it is the time the driver's shaders took.
+const SLOW_FRAME_MS := 1000
 static var on := false
 static var _last_ms := 0
+static var _gap_ms := GAP_MS
+## The hidden 3D view the warm-up draws (main.gd `_warm_under_title`), null when there is none.
+static var warm_view: SubViewport
+## How often the build's frames draw it: often enough that each part's pipelines compile while the
+## build goes on, seldom enough that the city is not drawn hundreds of times unseen.
+const WARM_EVERY_MS := 500
+static var _warm_at_ms := 0
+## The frames this build let through and the time they took: the loading bar's own price (main.gd
+## prints it, so a phone's log says how much of the wait was work and how much was drawing).
+static var frames := 0
+static var waited_ms := 0
 
 
 ## Start the clock of a build under the title.
 static func begin() -> void:
 	on = true
+	frames = 0
+	waited_ms = 0
+	_gap_ms = GAP_MS
 	_last_ms = Time.get_ticks_msec()
 
 
 static func finish() -> void:
 	on = false
-
-
-## A frame was shown by someone else (main.gd's own steps): the clock starts again.
-static func mark() -> void:
-	_last_ms = Time.get_ticks_msec()
+	print("loading bar: %d frames let through, %d ms in them" % [frames, waited_ms])
 
 
 ## A frame for the title, if the last one was GAP_MS or more ago. `what` names the work just done.
@@ -34,15 +55,40 @@ static func tick(what: String = "") -> void:
 	if not on:
 		return
 	var now := Time.get_ticks_msec()
-	if now - _last_ms < GAP_MS:
+	if now - _last_ms < _gap_ms:
 		return
 	if now - _last_ms >= SLOW_MS and what != "":
 		print("loading bar: slice %d ms, up to %s" % [now - _last_ms, what])
 	var tree := Engine.get_main_loop() as SceneTree
 	if tree == null:
 		return
+	await _frame(tree, what, now - _warm_at_ms >= WARM_EVERY_MS)
+	_gap_ms = gap_after(_last_ms - now)
+
+
+## A frame at the end of one of main.gd's own steps: always shown, and the hidden city is drawn in
+## it, so each step ends with its parts seen.
+static func step(what: String) -> void:
+	await _frame(Engine.get_main_loop() as SceneTree, what, true)
+
+
+static func _frame(tree: SceneTree, what: String, draw_city: bool) -> void:
+	var t0 := Time.get_ticks_msec()
+	if draw_city and warm_view != null:
+		_warm_at_ms = t0
+		warm_view.render_target_update_mode = SubViewport.UPDATE_ONCE
+	var pipes := pipeline_counts()
 	await tree.process_frame
 	_last_ms = Time.get_ticks_msec()
+	frames += 1
+	waited_ms += _last_ms - t0
+	if _last_ms - t0 >= SLOW_FRAME_MS:
+		print("loading bar: a frame of %d ms after %s · %s" % [_last_ms - t0, what, pipelines_line("in it", pipes)])
+
+
+## The work before the next frame, after a frame that took `frame_ms`.
+static func gap_after(frame_ms: int) -> int:
+	return clampi(frame_ms * WORK_SHARE, GAP_MS, GAP_MAX_MS)
 
 
 ## When the city was first shown (ticks; main.gd sets it as the title's view opens), until the next
@@ -64,4 +110,42 @@ static func launch_frame() -> void:
 		pipes += int(Performance.get_monitor(m))
 	print("launch: first city frame %d ms · %d pipelines (%d compiled on draw)" % [Time.get_ticks_msec() - launch_mark, pipes,
 			int(Performance.get_monitor(Performance.PIPELINE_COMPILATIONS_DRAW))])
+	print(pipelines_line("first city frame", _warm_pipes))
 	launch_mark = -1
+
+
+## Launch time PR 1 (2026-12-20, docs/changes/2026-12-20-keep-warmed-pipelines.md): the engine's
+## pipeline compilations by source, printed at the warm-up's end and on the first city frame (its own
+## `pipelines:` line, so the `launch:` line check_phone_bench.py reads stays as it was). The first city
+## frame's growth over the warm-up's end is what the city recompiled after it.
+const PIPE_MONITORS: Array[int] = [Performance.PIPELINE_COMPILATIONS_MESH, Performance.PIPELINE_COMPILATIONS_SURFACE,
+		Performance.PIPELINE_COMPILATIONS_DRAW, Performance.PIPELINE_COMPILATIONS_SPECIALIZATION]
+const PIPE_NAMES: Array[String] = ["mesh", "surface", "draw", "specialization"]
+## The counters at the warm-up's end (empty until main.gd calls warm_end).
+static var _warm_pipes := PackedInt32Array()
+
+
+static func pipeline_counts() -> PackedInt32Array:
+	var out := PackedInt32Array()
+	for m: int in PIPE_MONITORS:
+		out.append(int(Performance.get_monitor(m as Performance.Monitor)))
+	return out
+
+
+## `pipelines: WHEN · mesh N · surface N · draw N · specialization N`, each with its growth since
+## `since` when that is given.
+static func pipelines_line(when: String, since: PackedInt32Array = PackedInt32Array()) -> String:
+	var now := pipeline_counts()
+	var parts := PackedStringArray()
+	for i: int in now.size():
+		var part := "%s %d" % [PIPE_NAMES[i], now[i]]
+		if since.size() == now.size():
+			part += " (+%d)" % (now[i] - since[i])
+		parts.append(part)
+	return "pipelines: %s · %s" % [when, " · ".join(parts)]
+
+
+## The build under the title is done (main.gd): the counters the warm-up left.
+static func warm_end() -> void:
+	_warm_pipes = pipeline_counts()
+	print(pipelines_line("warm end"))

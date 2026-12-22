@@ -1157,9 +1157,10 @@ func _reason(why: String) -> String:
 	return why if text == key else text
 
 
-## One line of advice after a lost point; the faults a player makes themself only when our pair made them.
+## One line of advice after a lost point: a fault's advice only when the player made it (not the partner or a
+## rival), the pair's own faults (a double bounce, a body hit) always.
 func _tip(why: String, last_player: int) -> String:
-	if last_player >= 2 and not why in ["Double bounce", "Body contact"]:
+	if last_player != 0 and not why in ["Double bounce", "Body contact"]:
 		return ""
 	var key := "tip_" + why.to_lower().replace(" ", "_")
 	var text := _menus.words(key)
