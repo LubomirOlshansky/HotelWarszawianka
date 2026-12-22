@@ -3808,7 +3808,8 @@ func _drive(d: Driver, dt: float) -> void:
 	const SWERVE_CREEP_GAP := 0.05
 	if d.commit != null:
 		RaceCommit.tick(self, d)
-	var ladder := Recovery.enabled(self, d)
+	# (Asked of racers only: the call alone cost every ordinary car a microsecond a frame.)
+	var ladder := d.race_accel > 0.0 and Recovery.enabled(self, d)
 	var can_release := ladder and not d.chase
 	var check_stalled_back := false
 	if ladder:
@@ -4297,7 +4298,9 @@ func _drive(d: Driver, dt: float) -> void:
 			recovery_obstacle = d.look_obstacle if race_look else (binding_lead.get_instance_id() if binding_lead != null else 0)
 			if race_look and recovery_obstacle != 0 and d.recovery.short_waits:
 				crossing_lead = instance_from_id(recovery_obstacle) as Driver
-		if not ladder and not Recovery.bypass_protected(self, binding_lead) and recovery_cross and d.v < 0.3 and d.tram_gap == INF and walker_gap == INF:
+		# (The call comes last: few cars stand at a crossing car, and every car passes here.)
+		if recovery_cross and not ladder and d.v < 0.3 and d.tram_gap == INF and walker_gap == INF \
+				and not Recovery.bypass_protected(self, binding_lead):
 			d.cross_wait += dt
 			# A town car stopped in a junction's curve for a racer standing across its way (a rival that
 			# chanced a red into the box: each waits for the other) goes after KNOT_BOX_WAIT, not 8 s
@@ -4312,8 +4315,8 @@ func _drive(d: Driver, dt: float) -> void:
 			d.cross_wait = 0.0
 		d.cross_ignore -= dt
 	var yield_gap := minf(d.tram_gap, walker_gap)
-	var cut_wait := cut_yield or (d.on_cut and not d.in_conn and d.cut_wait > 0.0)
-	var merging := binding_lead != null and binding_lead.in_conn and binding_lead.edge != e \
+	var cut_wait := ladder and (cut_yield or (d.on_cut and not d.in_conn and d.cut_wait > 0.0))
+	var merging := not racer and binding_lead != null and binding_lead.in_conn and binding_lead.edge != e \
 			and (d.in_conn or (binding_next and graph.e_s1[e] - d.s <= PATH_AHEAD))
 	if not racer and (merging or (recovery_cross and gap == d.cross_gap)) \
 			and gap <= MIN_GAP + 0.5 and player_gap != gap and minf(red, yield_gap) > MIN_GAP + 0.5 \
@@ -4367,9 +4370,8 @@ func _drive(d: Driver, dt: float) -> void:
 			gap = minf(gap, MIN_GAP)
 			lead_v = 0.0
 	var connector_room := INF
-	var box_sweep := d.in_conn or graph.e_s1[e] - d.s <= PATH_EXIT or d.s - graph.e_s0[e] <= PATH_EXIT
-	if box_sweep and crawl_room == INF \
-			and ladder and not releasing and d.recovery.short_waits:
+	if ladder and crawl_room == INF and not releasing and d.recovery.short_waits \
+			and (d.in_conn or graph.e_s1[e] - d.s <= PATH_EXIT or d.s - graph.e_s0[e] <= PATH_EXIT):
 		connector_room = Recovery.crawl_room(self, d, dt, false, true)
 	# A fresh or cached road-car look, squeezing through traffic, and giving up waiting
 	# can all change the road-car gap. Clearance for trams and walkers still applies.
