@@ -1575,6 +1575,10 @@ func parse_with(args: PackedStringArray) -> void:
 		if prebuilt:
 			print("powisle reel: building the city at runtime (the saved sectors hold the everyday terrace)")
 		prebuilt = false
+	# The Młotek light reel lights its houses itself: they are built dark and list their panes.
+	if not reel.is_empty() and reel[0] == "mlotek":
+		preload("res://scripts/facade_kit.gd").reel_sites = {"smolna_10": [], "mlotek": []}
+		prebuilt = false
 	# Test runs go straight to the city (--title brings the title screen back).
 	if demo or not m.shots.is_empty() or autopilot or start_race > 0 or start_mission > 0 or start_rival > 0 or bench or probe \
 			or start_kebab >= 0 or start_sloik >= 0 or sound_check or open_settings_at_start or open_map_at_start or hold_stick != Vector2.INF or bench_button \
