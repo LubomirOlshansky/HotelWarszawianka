@@ -406,6 +406,31 @@ static func box(st: SurfaceTool, centre: Vector3, size: Vector3, colour: Color, 
 				st.add_vertex(q[k])
 
 
+## The triangles of one surface's arrays (indexed or not).
+static func arrays_triangles(arrays: Array) -> int:
+	if arrays.size() < Mesh.ARRAY_MAX or arrays[Mesh.ARRAY_VERTEX] == null:
+		return 0
+	if arrays[Mesh.ARRAY_INDEX] != null:
+		return (arrays[Mesh.ARRAY_INDEX] as PackedInt32Array).size() / 3
+	return (arrays[Mesh.ARRAY_VERTEX] as PackedVector3Array).size() / 3
+
+
+## Appends a prop's arrays (`SurfaceTool.commit_to_arrays` of this kit's boxes: positions, normals,
+## colours, the part id in UV, no index) to `st`, moved by `xf`. Use it in place of
+## `SurfaceTool.append_from`, which reads the mesh back from the graphics chip on every call and
+## stops the renderer for it: 20,000 of them were 69 s on the A56 (Circle Back, 2026-12-18).
+static func append_arrays(st: SurfaceTool, arrays: Array, xf: Transform3D) -> void:
+	var at: PackedVector3Array = xf * (arrays[Mesh.ARRAY_VERTEX] as PackedVector3Array)
+	var n: PackedVector3Array = Transform3D(xf.basis, Vector3.ZERO) * (arrays[Mesh.ARRAY_NORMAL] as PackedVector3Array)
+	var c: PackedColorArray = arrays[Mesh.ARRAY_COLOR]
+	var uv: PackedVector2Array = arrays[Mesh.ARRAY_TEX_UV]
+	for i in at.size():
+		st.set_color(c[i])
+		st.set_normal(n[i])
+		st.set_uv(uv[i])
+		st.add_vertex(at[i])
+
+
 static func _begin() -> SurfaceTool:
 	var st := SurfaceTool.new()
 	st.begin(Mesh.PRIMITIVE_TRIANGLES)
