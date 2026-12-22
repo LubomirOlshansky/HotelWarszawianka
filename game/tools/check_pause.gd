@@ -717,6 +717,21 @@ func _play() -> void:
 	var model: Variant = PauseMenu.model_of(_game)
 	_ok(model is Dictionary and (model as Dictionary).has("chapter") and int((model as Dictionary)["lines"][1]) > 0,
 			"B7c the pause screen's model is empty or lacks the chapter: %s" % [model])
+	# B7d: the map names the next step in the driving screen's words. Asked with the map already up, a call that
+	# works read "Unavailable to call right now" (play-test 2026-12-22).
+	var phone: RefCounted = _game.get("phone")
+	var intro: Dictionary = _game.get("wallet").intro
+	var kept := intro.duplicate(true)
+	intro["tajny"] = 3  # the first chapter done: a friend's call is next
+	var road: Dictionary = phone.next_step()
+	_game.call("_open_full_map")
+	var on_map: Dictionary = hud.full_map.next_step
+	_ok(road.get("kind") == "story" and road.get("ready") == true, "B7d setup: no call is ready on the road: %s" % [road])
+	_ok(on_map.get("line") == road.get("line") and on_map.get("ready") == road.get("ready"), "B7d the map says %s, the road %s" % [on_map.get("line"), road.get("line")])
+	hud.full_map.close()
+	await _frames(4)
+	intro.clear()
+	intro.merge(kept)
 	# B7: direct help must work before Settings has ever been opened. Tapped on a phone-sized window:
 	# the headless run's 64 px window has no room for the five 44 pt rows, so the tap would miss.
 	var small := root.size
