@@ -230,9 +230,8 @@ static func draw(cb, st, l: Dictionary, pts: PackedVector2Array, look: Dictionar
 		return
 	var total: float = segs[segs.size() - 1]["e"]
 	var gaps: Array = _blocks(cb, l, pts, row)
-	if not record.is_empty():
-		for gap: Vector2 in cut_gaps:
-			gaps.append([gap.x, gap.y])
+	for gap: Vector2 in cut_gaps:
+		gaps.append([gap.x, gap.y])
 	var guarded := false
 	if "graffiti" in marks or "poster" in marks:
 		guarded = cb.near_landmark(l["p"])

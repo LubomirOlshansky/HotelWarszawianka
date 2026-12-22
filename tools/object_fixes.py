@@ -541,6 +541,8 @@ def main(argv):
         print(f"object_fixes: {moved} surfaces moved (SURFACE_MOVES)")
     if not dry and d.get("object_fixes"):
         signal_bindings.apply(d)
+        import bake_furniture
+        bake_furniture.apply(d, os.path.dirname(path))
         with open(path, "w", encoding="utf-8") as f:
             json.dump(d, f, ensure_ascii=False, separators=(",", ":"))
     return 0

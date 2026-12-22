@@ -11,7 +11,9 @@ lane_graph.gd   the road network baked from OSM: directed edges, lanes, junction
 traffic.gd      every AI car: one Driver per car on the graph, drawn as one MultiMesh per kind
      ├─ rivals.gd        named racers: wander as traffic, race with race_to / stop_racing
      │    ├─ race_session.gd  one race's mechanics: the course, the racers, their plans, effort and order
+     │    ├─ race_trace.gd    per-rival stall, recovery and lead counts for the real-car bench
      │    ├─ race_planner.gd  a racer's plan: seconds to the finish from every street, by its own skill
+     │    ├─ race_commit.gd   a racer's held junction movement, reversal rules and metre fallback
      │    ├─ race_line.gd     a racer's line: its place on the ground and a speed for every metre of its way
      │    ├─ race_signals.gd  a racing rival's lights: brake lights, indicators, hazards, headlight flash, wobble
      │    └─ race_report.gd   a race's two ways and what decided it, for the result card and its picture
@@ -38,8 +40,9 @@ pedestrians.gd  walkers on footways in one MultiMesh, plus fixed "slots" other s
      ├─ city_life.gd     dog walkers, cyclists, runners, Hyrax, the Wiralek trend cycle,
      │                   the Kukuryźnik e-scooter riders (docs/design/kukuryznik.md)
      │   ├─ boulevard_life.gd  the Vistula steps' life: police/Straż patrol with a dog, walkers, queues, scooters (closed-form poses)
-     │   └─ kladka_life.gd     the footbridge's walkers, cyclists, scooters (closed-form poses on the bridge's line)
-     ├─ packs.gd         running clubs and coffee crowds
+     │   ├─ kladka_life.gd     the footbridge's walkers, cyclists, scooters (closed-form poses on the bridge's line)
+     │   └─ dziki.gd           wild boar families on the parks' footpaths (dusk, night), drawn in city_life's dog MultiMesh (`set_wild`); rules in dziki_rules.gd
+     ├─ packs.gd         running clubs, cycling packs and coffee raves
      ├─ fans.gd          football fans on match evenings
      └─ wellness.gd      sound healing, yoga and other park circles
 plac_zamkowy_life.gd   tourists and a pigeon flock on Plac Zamkowy (own MultiMeshes, sleeps beyond 190 m, same flush rule as eggs.gd); also the Christmas tree's light-up ramp (shader global tree_light)
@@ -48,7 +51,7 @@ plac_zamkowy_life.gd   tourists and a pigeon flock on Plac Zamkowy (own MultiMes
 
 | Street measurement | Owner and interface |
 | --- | --- |
-| `street_exposure.gd` | Debug registry owned by `dev_harness.gd`. Crash scenes, road life, city life, pedestrians, crowds, packs and police report their own lifecycle transitions. The report polls physical actions at up to 5 Hz against the HUD-inset camera view and road level. Dialogue exposure follows the bubble owner’s displayed layout. A0 uses the same registry for the [destination census](../design/place-census.md). See [the street plan](../design/chases-and-living-street.md). |
+| `street_exposure.gd` | Debug registry owned by `dev_harness.gd`. Crash scenes, road life, city life, pedestrians, crowds, packs and police report their own lifecycle transitions. The report polls physical actions at up to 5 Hz against the HUD-inset camera view and road level. A club action needs three runners or two cyclists visible together. Dialogue exposure follows the bubble owner’s displayed layout. A0 uses the same registry for the [destination census](../design/place-census.md). See [the street plan](../design/chases-and-living-street.md). |
 | `traffic_census.gd` | [T0 minute census](#t0-census) owned by `dev_harness.gd`. Samples the traffic view at 2 Hz and records manoeuvre starts, lateral steps, lane commits and horn requests from their owners. |
 | `traffic_manners.gd` | Town driver profiles, headway, obstruction episodes and lateral manoeuvres. Traffic supplies the lane cursor, driving gaps and reservation hooks. Crash scenes publish a directed lane span for early slowing, a safe return and occasional glances. |
 
@@ -100,7 +103,8 @@ driver. Buses with stop orders and other route-only drivers can use the town gap
 | Path | Owner and state |
 | --- | --- |
 | Town lane cursor | `traffic.gd` owns spawning, lane lists, the binding traffic gap and the lane cursor. `traffic_manners.gd` owns temperament, obstruction episodes, braking and civilian lane intentions. Buses supply the stop and kerb-lane request through `halt_*`. |
-| Line and race | `traffic.gd` owns the race objective, plan and wrong-turn memory, racing line, cut clearance, `_race_overtake` and `_pass_plan`. The race policy reads shared physical clearance when considering a gap. |
+| Line and race | `traffic.gd` owns the physical cursor, racing line and cut clearance. `race_recovery.gd` tracks actual forward metres and decides when to request a horn, bounded reverse, adjacent lane or fresh route. It uses the S5 sound and lane reservation owner and the plan’s RoadMemory. |
+| Junction commitment | `race_commit.gd` holds the selected exit through rear clearance and checks reversal exceptions. `race_session.gd` keeps directed failed movements private to each racer and gives the time and metre searches the same exclusions. |
 | Shared position | `_register` maintains one primary `d.reg`. `_choose_way` chooses the next road, then `_bind_next_lane` binds the connector. A lane change rebinds its existing exit, keeping the destination, red-light permission and plan. `_place` and `_write` use the resulting offset and indicator. |
 
 Town manners live in **`game/scripts/traffic_manners.gd`** under [ADR-0047](decisions/0047-town-manners-owner.md).
@@ -192,6 +196,9 @@ docs/design/chases-and-living-street.md move all chase and race help to bounded 
   reroutes after `turned_back` / `hop_refused`, the lights' tick and the end. `rivals.gd` (the
   ladder, the guided first race, Trzy mosty) and the race bench (`race_bench.gd` `race`) both race
   on it; the words, cards, ghost, the player's checkpoints and the pay stay theirs.
+- **The bench trace** (`race_trace.gd`) samples racer movement and lead changes at 5 Hz after
+  movement. It counts route replacements and completed U-turns from driver state, and gets an
+  event when traffic fires a timeout bypass. Normal play leaves tracing off.
 - **The plan** (`race_planner.gd`, one `RacePlanner` for the map, one `Plan` a race or a leg): a
   search back from the finish gives this racer's seconds to go from every street, with the
   shortcuts it knows and the delay it expects from the town's traffic (`Traffic.race_delay`,
@@ -305,6 +312,13 @@ traffic Driver because the campus paths are not in the lane graph.
   `set_scene` (crash scenes). The slot ranges are agreed by hand today (tech-debt TD-6).
 - **Crowds, packs, fans, wellness** draw still or looping figures in the same person mesh and
   material. They switch on by the game clock and place (`hours`, weekdays).
+- **Running clubs and cycling packs** (`packs.gd`, E1a) keep preparation, lunch and evening hours
+  in their club specs. The route worker indexes continuous footway and cycle-path spans once.
+  The owner reads the navigation track or estimates the road ahead from the car's heading, then
+  may phase an unseen group into a roadside warm-up, coach check or narrowing cycle formation.
+  The camera, moving-time and distance locks limit reappearances. All three performances use
+  the existing runner and cyclist MultiMeshes. `tools/street_sample.sh --clubs` reports readable
+  occurrences on the five-minute street rigs.
 - Traffic owns `walker_index.gd` for the live shortcut check. Pavement walkers, active crowds
   and city-life dog walkers and runners publish their positions on their existing updates.
   Reusable eight-metre buckets and sweep storage hold one second of predicted movement. Owners
@@ -330,6 +344,14 @@ traffic Driver because the campus paths are not in the lane graph.
   city_life.gd calls it at 15 Hz and says one `walker_dive` line. A Kukuryźnik or Pędzik the car
   drives at is bumped (`bumped`, `_bump_step`: wobble, soft fall, get up, a `bump` line) while the
   clearing keeps him off the car. Nobody is hurt and neither pays anything (tone rule). +0 draw calls.
+- **Wild boars** (`dziki.gd`, `dziki_rules.gd`, F 2026-12-20): one family at a time near the view (a
+  sow and her young, tiers.gd `boars` 3-7) on the park footpaths round the sites of
+  `game/data/dziki.json` (found at load inside the map's park areas, cut under decks and by the
+  water); the young follow the sow's trail; the car closing in or the horn (HORN_GROUP) sends them
+  off, a touch makes one hop aside (no damage, no reward). Instances at the end of city_life.gd's
+  dog MultiMesh (`set_wild`, WILD_MAX on top of DOG_CAP): +0 draw items of its own. Walkers react
+  through pedestrians.gd `startle` and `leap`; lines `dziki` (`say_ambient`); sounds `boar_grunt`,
+  `boar_squeal`. Checked by `check_dziki` (verify step `dziki`).
 - **Reactions** go through bubbles and the chatter budget (`say_reaction`, `say_ambient`), never a
   private cooldown.
 

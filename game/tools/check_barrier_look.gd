@@ -60,6 +60,12 @@ extends SceneTree
 ##     more slogans than its length in 150 m windows (at least one) or two closer than 150 m, the
 ##     slogans are at most the marked walls' length over 150 m, a slogan with an `area` stands in it,
 ##     and panels draw what typed draws but the banners;
+##   11 a landmark's own ground (landmarks.gd `site_free`; F, 2026-12-21: a building site's fence stood solid
+##     across Mirek's forecourt): on the flat map in every look, a fence, hedge or wall crossing it leaves no
+##     triangle, collider face, soft segment or panel piece inside, and outside it the very collider faces
+##     of the two pieces built as lines of their own; a gate inside goes, a gate outside stays; building-site
+##     dirt covers all of its outline but that ground; and the same for the real landmarks' grounds over
+##     the map's own lines and building sites, where at least one line is cut;
 ##   8 with `--paths` (verify step `barrierpaths`, the prebuilt city needed): in each of the
 ##     sectors (check_colliders.gd's ten; `--all` every sector) the runtime build in the look the
 ##     prebuilt city was baked in (map/sectors/city.stamp) has the prebuilt sector's city mesh
@@ -77,6 +83,7 @@ const BarrierCull := preload("res://scripts/barrier_cull.gd")
 const WallMarks := preload("res://scripts/wall_marks.gd")
 const PixelFont := preload("res://scripts/pixel_font.gd")
 const MapBuilder := preload("res://scripts/map_builder.gd")
+const Landmarks := preload("res://scripts/landmarks.gd")
 const PANEL_RHYTHMS := [2.0, 4.0]
 ## 1: the palette's `barrier_look` (walls doc 10: switched on 2026-12-05, F). Classic stays a working
 ## look (`--barriers=classic`) until the new one has shipped in two builds.
@@ -92,7 +99,8 @@ const MESH_LIGHT := ["rail_tram"]
 ## 8: check_colliders.gd's ten sectors (the stadium's grounds, Marszałkowska and the spawn,
 ## Poniatowski's viaduct and the river, the Old Town, Powiśle, Centralna's cutting, Praga).
 const PATH_SECTORS: Array[Vector2i] = [Vector2i(3, -1), Vector2i(2, -1), Vector2i(-2, 0), Vector2i(-2, 1),
-		Vector2i(0, 0), Vector2i(1, -1), Vector2i(-2, -3), Vector2i(0, -1), Vector2i(-3, 0), Vector2i(0, -2)]
+		Vector2i(0, 0), Vector2i(1, -1), Vector2i(-2, -3), Vector2i(0, -1), Vector2i(-3, 0), Vector2i(0, -2),
+		Vector2i(-4, -1)]  # Mirek's workshop: a landmark's ground cut out of a fenced site (11)
 
 
 ## A flat world: the wall builder's terrain is 0 everywhere.
@@ -136,6 +144,7 @@ func _initialize() -> void:
 	_panels(map)
 	await _cull_trial()
 	_gates(map)
+	_site_free(map, data)
 	_visible_smashes(map)
 	_hard_looks(map, data.get("lines", []) if data is Dictionary else [])
 	var marks_out := _marks(map)
@@ -895,6 +904,189 @@ func _gates(map: Node3D) -> void:
 				problems.append("9 %s: %d leaf vertices, %d on its side" % [tag, leaf, left])
 	map._in_sector = false
 	map._sector = Vector2i.ZERO
+
+
+## 11: what the wall builder asks of the landmarks.
+class Marks extends RefCounted:
+	var site_free: Array = []
+
+
+## 11: a landmark's own ground: see the header.
+func _site_free(map: Node3D, data: Variant) -> void:
+	map._in_sector = true
+	map._sector_rect = Rect2(2560.0, 2560.0, 512.0, 512.0)
+	map._sector = Vector2i(5, 5)
+	var ring := PackedVector2Array([Vector2(3007, 2990), Vector2(3012, 2990), Vector2(3012, 3010), Vector2(3007, 3010)])
+	var marks := Marks.new()
+	marks.site_free = [[ring, Rect2(3007, 2990, 5, 20)]]
+	for case: Array in [["fence", "fence_plain", "S"], ["fence", "bars_black", "H"], ["hedge", "hedge_low", "S"], ["wall", "wall_precast", "H"]]:
+		for look: StringName in [&"classic", &"typed", &"panels"]:
+			var tag := "%s %s (%s) %s" % [case[0], case[1], case[2], look]
+			var extra := {"ty": case[1], "sc": case[2]}
+			map._marks = null
+			var apart := _build(map, [_line(str(case[0]), [3000.0, 3000.0, 3007.0, 3000.0], extra),
+					_line(str(case[0]), [3012.0, 3000.0, 3020.0, 3000.0], extra)], look)
+			map._marks = marks
+			var cut := _build(map, [_line(str(case[0]), [3000.0, 3000.0, 3020.0, 3000.0], extra)], look)
+			var segs: PackedFloat64Array = (map.barriers.soft_data() as Dictionary).get("segs", PackedFloat64Array())
+			var soft := 0.0
+			for k in range(0, segs.size(), CityBarriers.SOFT_STRIDE):
+				soft += Vector2(segs[k + 1], segs[k + 2]).distance_to(Vector2(segs[k + 3], segs[k + 4]))
+			if (cut[1] as Dictionary).is_empty() and absf(soft - 15.0) > 0.01:
+				problems.append("11 %s: no collider and %.2f m of soft line, want the 15 m outside" % [tag, soft])
+			for cls: StringName in apart[1]:
+				var a: PackedVector3Array = apart[1][cls]
+				var c: PackedVector3Array = (cut[1] as Dictionary).get(cls, PackedVector3Array())
+				var same := a.size() == c.size()
+				for i in mini(a.size(), c.size()):
+					same = same and a[i].distance_to(c[i]) < 2e-3
+				if not same:
+					problems.append("11 %s: %d %s collider vertices, not the two pieces' own %d" % [tag, c.size(), cls, a.size()])
+			_none_inside(map, marks.site_free, tag)
+			if look == &"panels" and bool(Solidity.look_row(StringName(str(case[1]))).get("panel", false)) and absf(_panel_length(map) - 15.0) > 0.01:
+				problems.append("11 %s: %.2f m of panels, want the 15 m outside" % [tag, _panel_length(map)])
+	# Marks (graffiti, stains, slogans) go with the wall they are on.
+	var wide := PackedVector2Array([Vector2(4100, 3990), Vector2(4500, 3990), Vector2(4500, 4010), Vector2(4100, 4010)])
+	marks.site_free = [[wide, Rect2(4100, 3990, 400, 20)]]
+	map._in_sector = false
+	Solidity.set_barrier_look(&"typed")
+	map.data = {"lines": [_line("wall", [4000.0, 4000.0, 4600.0, 4000.0], {"ty": "wall_precast"})]}
+	map._solids = {}
+	var st := Chunked.new()
+	map.barriers.build_barriers(st)
+	var left := 0
+	for mesh: ArrayMesh in st.meshes():
+		for si in mesh.get_surface_count():
+			for v: Vector3 in mesh.surface_get_arrays(si)[Mesh.ARRAY_VERTEX]:
+				left += 1 if v.x > 4100.0 + END_IN and v.x < 4500.0 - END_IN else 0
+	for t in (map.barriers.mark_tiles as Dictionary).values():
+		for v: Vector3 in t.verts:
+			left += 1 if v.x > 4100.0 + END_IN and v.x < 4500.0 - END_IN else 0
+	if left > 0:
+		problems.append("11 marks: %d vertices of a wall or its marks left on the landmark's ground" % left)
+	marks.site_free = [[ring, Rect2(3007, 2990, 5, 20)]]
+	map._in_sector = true
+	# Gates: one at 2 m stays, one at 8 m goes with its fence.
+	var gated := _line("fence", [3000.0, 3000.0, 3020.0, 3000.0], {"ty": "bars_black", "g": [[2.0, 2.0, 0], [8.0, 2.0, 0]]})
+	_build(map, [gated], &"typed")
+	if int(map.barriers.gate_counts["posts"]) != 2:
+		problems.append("11 gates: %d posts, want the 2 of the gate outside" % map.barriers.gate_counts["posts"])
+	_dirt(map, [[2990.0, 2980.0, 3030.0, 2980.0, 3030.0, 3020.0, 2990.0, 3020.0]], marks.site_free, "synthetic")
+	map._in_sector = false
+	map._sector = Vector2i.ZERO
+	map._marks = null
+	if not data is Dictionary:
+		return
+	# The real grounds, over the lines and building sites the map has there.
+	map.data = data
+	var free: Array = Landmarks.new(map, data).site_free
+	map._marks = Marks.new()
+	map._marks.site_free = free
+	var cut_lines := 0
+	for l: Dictionary in (data as Dictionary).get("lines", []):
+		if not str(l["k"]) in ["fence", "wall", "hedge"]:
+			continue
+		var pts: PackedVector2Array = map._pts(l["p"])
+		var inside := 0.0
+		for gap: Array in map.barriers._site_gaps(pts):
+			inside += float(gap[1])
+		if inside <= 0.0:
+			continue
+		cut_lines += 1
+		var total := 0.0
+		for i in pts.size() - 1:
+			total += pts[i].distance_to(pts[i + 1])
+		var tag := "%s at (%.0f, %.0f)" % [l["k"], pts[0].x, pts[0].y]
+		_build(map, [l], &"panels")
+		_none_inside(map, free, tag)
+		var long := _panel_length(map)
+		if long > 0.0 and absf(long - (total - inside)) > 0.2:
+			problems.append("11 %s: %.1f m of panels, want %.1f outside the ground" % [tag, long, total - inside])
+		print("  11 %s: %.1f m of its %.1f m opened" % [tag, inside, total])
+	if cut_lines == 0:
+		problems.append("11 no line of the map crosses a landmark's site_free (the case tests nothing)")
+	var sites: Array = []
+	for s: Dictionary in (data as Dictionary).get("surfaces", []):
+		if s["k"] == "construction" and free.any(func(f: Array) -> bool: return (f[1] as Rect2).intersects(map._box_of_pts(map._pts(s["p"])))):
+			sites.append(s["p"])
+	for p: Array in sites:
+		_dirt(map, [p], free, "the site at (%.0f, %.0f)" % [p[0], p[1]])
+	map._marks = null
+	map.data = {}
+
+
+## 11: the last `_build`'s colliders, soft segments and panel pieces keep off the grounds `free`.
+func _none_inside(map: Node3D, free: Array, tag: String) -> void:
+	var spans: Array = []  # [what, from, to] on the ground
+	for cls: StringName in map._solids:
+		var f: PackedVector3Array = map._solids[cls]
+		for i in range(0, f.size() - 2, 3):
+			for e: Array in [[0, 1], [1, 2], [2, 0]]:
+				spans.append(["%s collider" % cls, Vector2(f[i + e[0]].x, f[i + e[0]].z), Vector2(f[i + e[1]].x, f[i + e[1]].z)])
+	var segs: PackedFloat64Array = (map.barriers.soft_data() as Dictionary).get("segs", PackedFloat64Array())
+	for k in range(0, segs.size(), CityBarriers.SOFT_STRIDE):
+		spans.append(["soft segment", Vector2(segs[k + 1], segs[k + 2]), Vector2(segs[k + 3], segs[k + 4])])
+	for t in (map.barriers.panel_tiles as Dictionary).values():
+		for o in range(0, t.buf.size(), CityBarriers.PANEL_FLOATS):
+			var a := Vector2(t.buf[o + 3], t.buf[o + 11])
+			spans.append(["panel", a, a + Vector2(t.buf[o], t.buf[o + 8])])
+	for f: Array in free:
+		for shrunk in Geometry2D.offset_polygon(f[0], -END_IN):
+			for s: Array in spans:
+				if Geometry2D.is_point_in_polygon(s[1], shrunk) or Geometry2D.is_point_in_polygon(s[2], shrunk) \
+						or not Geometry2D.intersect_polyline_with_polygon(PackedVector2Array([s[1], s[2]]), shrunk).is_empty():
+					problems.append("11 %s: a %s inside a landmark's own ground, %s to %s" % [tag, s[0], s[1], s[2]])
+					return
+
+
+## 11: the metres of line the last `_build`'s panel pieces stand on.
+func _panel_length(map: Node3D) -> float:
+	var out := 0.0
+	for t in (map.barriers.panel_tiles as Dictionary).values():
+		for o in range(0, t.buf.size(), CityBarriers.PANEL_FLOATS):
+			out += Vector2(t.buf[o], t.buf[o + 8]).length()
+	return out
+
+
+## 11: the dirt of the building sites `outlines` covers all of them but the grounds `free`.
+func _dirt(map: Node3D, outlines: Array, free: Array, tag: String) -> void:
+	var want := 0.0
+	var surfaces: Array = []
+	for p: Array in outlines:
+		surfaces.append({"k": "construction", "p": p})
+		var parts: Array[PackedVector2Array] = [map._pts(p)]
+		want += _area(parts[0])
+		for f: Array in free:
+			for hit in Geometry2D.intersect_polygons(parts[0], f[0]):
+				want -= _area(hit)
+	var colour := Color(map.SURFACE_STYLE["construction"][0])
+	map.data = {"surfaces": surfaces}
+	var st := Chunked.new()
+	map._build_surfaces(st)
+	var got := 0.0
+	var inside := 0
+	for mesh: ArrayMesh in st.meshes():
+		for si in mesh.get_surface_count():
+			var arr := mesh.surface_get_arrays(si)
+			var v: PackedVector3Array = arr[Mesh.ARRAY_VERTEX]
+			var c: PackedColorArray = arr[Mesh.ARRAY_COLOR]
+			for i in range(0, v.size() - 2, 3):
+				if absf(c[i].r - colour.r) + absf(c[i].g - colour.g) + absf(c[i].b - colour.b) > 0.02:
+					continue
+				var tri := PackedVector2Array([Vector2(v[i].x, v[i].z), Vector2(v[i + 1].x, v[i + 1].z), Vector2(v[i + 2].x, v[i + 2].z)])
+				got += _area(tri)
+				var mid := (tri[0] + tri[1] + tri[2]) / 3.0
+				if free.any(func(f: Array) -> bool: return Geometry2D.is_point_in_polygon(mid, f[0])):
+					inside += 1
+	if inside > 0 or absf(got - want) > maxf(1.0, want * 0.005):
+		problems.append("11 %s: %.0f m2 of dirt, want %.0f; %d triangles on the landmark's own ground" % [tag, got, want, inside])
+
+
+func _area(poly: PackedVector2Array) -> float:
+	var out := 0.0
+	for i in poly.size():
+		out += poly[i].cross(poly[(i + 1) % poly.size()])
+	return absf(out) * 0.5
 
 
 ## 6 (W5): the stadium's railing (#808): a line of it 250 m from the stadium's centre, in its tile.

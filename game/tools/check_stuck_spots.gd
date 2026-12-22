@@ -127,7 +127,10 @@ const INDEX_SCENE := "res://map/index.res"
 ## optional: the compass heading the stick points to (point-to-steer, held; null for none),
 ## optional: true to start on a tunnel's floor,
 ## optional: a level the car must stay under the whole run (a keep-out spot: a wall is to turn it
-## back, so stalling there is no fault; it fails only by climbing past the level)].
+## back, so stalling there is no fault; it fails only by climbing past the level)],
+## optional (an 11th field): a floor it must not fall under,
+## optional (a 12th field): [x, z, r], a place it must come within r m of (a way in: a car sliding along
+## the fence outside keeps its speed). null for a field left out.
 const SPOTS := [
 	[-1659.5, 452.0, 41.0, 8.0, 2.5, 0.6, "Centralny car park ramp, the way in down into the tunnel's mouth", 41.0],
 	[-1625.8, 419.5, 70.0, 8.0, 2.5, 0.6, "Centralny car park tunnel, the way in east under the avenue", null, true],
@@ -221,6 +224,13 @@ const SPOTS := [
 	[-1619.2, 688.3, -129.0, 8.0, 3.0, 0.0, "WKD slot's east end, west-south-west over the plaza above the tunnel", null, false, 99.0, 11.0],
 	[-1623.0, 694.0, -120.0, 8.0, 3.0, 0.0, "WKD slot's east end, from the plaza along the tunnel's roof", null, false, 99.0, 11.0],
 	[-1612.0, 692.0, -150.0, 8.0, 3.0, 0.0, "WKD slot's east end, from the car park's edge towards the slot's mouth", null, false, 99.0, 11.0],
+	# Mirek's workshop on Grzybowska (F, 2026-12-21: "I can't enter"): the plot is a fenced building site in
+	# OpenStreetMap and its fence stood solid across the forecourt (landmarks.gd site_free opens it).
+	# Up the driveway to the bay, from the pavement where F's car stood (on the old map both slide along the
+	# fence and never reach the bay), and back out through the front (stopped by it).
+	[-1720.8, -254.4, 150.0, 7.0, 2.4, 0.5, "Mirek's workshop, off Grzybowska up the driveway to the bay", -156.0, false, null, null, [-1727.0, -235.0, 2.0]],
+	[-1723.9, -246.2, -135.0, 6.0, 1.3, 0.6, "Mirek's workshop, from the pavement (F's spot) to the bay", -135.0, false, null, null, [-1730.0, -238.3, 2.5]],
+	[-1730.0, -238.3, -30.0, 6.0, 1.2, 0.6, "Mirek's workshop, from the bay straight out to Grzybowska"],
 	# Kino Muranów's forecourt (F, 2026-12-20: the doors were buried two thirds deep by the grid's ramp,
 	# the side stairs a sloped slab). The forecourt is now a flat floor at the sill (8.10) with its own
 	# rings along the wings (map_builder.gd SUNKEN km_*), the flights are the site's (muranow.gd
@@ -260,6 +270,7 @@ var _stalled := 0.0
 var _worst := 0.0
 var _peak := -1e9
 var _low := 1e9
+var _near := 1e9
 var _v0 := 0.0
 var _failures := 0
 
@@ -336,6 +347,7 @@ func _next() -> bool:
 	_worst = 0.0
 	_peak = -1e9
 	_low = 1e9
+	_near = 1e9
 	return true
 
 
@@ -352,22 +364,27 @@ func _physics_process(dt: float) -> bool:
 	_worst = maxf(_worst, _stalled)
 	_peak = maxf(_peak, car.global_position.y)
 	_low = minf(_low, car.global_position.y)
+	var held := s.size() > 9 and s[9] != null  # a keep-out or floor spot
+	if s.size() > 11:
+		_near = minf(_near, Vector2(car.global_position.x, car.global_position.z).distance_to(Vector2(s[11][0], s[11][1])))
 	if verbose and _t % 15 == 0:
 		print("   t=%.2f at %.1f, %.1f  y %.1f  %.1f m/s%s" % [_t * dt, car.global_position.x, car.global_position.z, car.global_position.y, v,
 				"  touching" if car.get_slide_collision_count() > 0 else ""])
 	if _t * dt < float(s[4]):
 		return false
 	var why: Array[String] = []
-	if s.size() > 9:
+	if held:
 		if _peak > float(s[9]):
 			why.append("climbed to %.1f m, past the keep-out level %.1f" % [_peak, float(s[9])])
 	elif _worst > STALL_TIME:
 		why.append("stalled under %.0f m/s for %.1f s" % [STALL, _worst])
-	if s.size() > 10 and _low < float(s[10]):
+	if s.size() > 10 and s[10] != null and _low < float(s[10]):
 		why.append("fell to %.1f m, under the floor %.1f (an open edge or a missing wall)" % [_low, float(s[10])])
-	if s.size() <= 9 and int(car.unsticks) > 0:
+	if s.size() > 11 and _near > float(s[11][2]):
+		why.append("came no nearer than %.1f m to %.0f, %.0f (want %.1f)" % [_near, s[11][0], s[11][1], s[11][2]])
+	if not held and int(car.unsticks) > 0:
 		why.append("unstuck %d×" % int(car.unsticks))
-	if s.size() <= 9 and v < _v0 * float(s[5]):
+	if not held and v < _v0 * float(s[5]):
 		why.append("ended at %.1f m/s, under %.0f %% of %.0f" % [v, float(s[5]) * 100.0, _v0])
 	var p := car.global_position
 	print("%s %s: %.1f → %.1f m/s, at %.0f, %.0f%s  (--at=%.0f,%.0f --heading=%.0f)" % [

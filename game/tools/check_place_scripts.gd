@@ -93,6 +93,10 @@ func _initialize() -> void:
 		print("check_place_scripts: 1 problem\n  map/centrum.json missing or unreadable")
 		quit(1)
 		return
+	# Exercise the Place/index contract away from the other Places.
+	data["furniture_kinds"] = {"version": 1, "ids": ["lamp.led.single", "sign.d6"]}
+	data["furniture_signs"] = [10240.0, 10240.0, 0.0, 1, 0, -1, 0]
+	data["furniture_payloads"] = [{"code": "D-6"}]
 	var ctx := {"data": data, "dialogue": null, "clock": Callable(), "focus": Callable(),
 			"vehicle": Callable(), "logs": {}}
 	_table_and_scripts()

@@ -698,6 +698,7 @@ func step(elapsed := TICK) -> void:
 			_greeted[id] = r
 			_log("%s: its run %s, the friend greets again past %.0f m" % [id, "started" if on else "ended", r])
 	retry_tick(elapsed, any_busy, flying)
+	_spot_tick(at, float(v[1]), flying, any_busy)
 	if defs.is_empty():
 		return
 	owed_tick(TICK, any_busy, flying)
@@ -1209,7 +1210,8 @@ func phone_story(reason: Array, missed: Array) -> Dictionary:
 		reason_key = "story_land"
 	elif not _resolve(id, false, null, true).is_valid():
 		action = "blocked"
-		reason_key = "chapter_blocked"
+		# Say what is in the way when it is something the player can finish.
+		reason_key = "story_busy" if talking() or (act != null and not act.idle()) else "chapter_blocked"
 	elif id == StoryArc.TAJNY_KEY and int(wallet.intro.get(id, 0)) > 0:
 		action = "resume"
 	elif Activity.QuestBook.cut_short(wallet.intro, id):
@@ -1287,7 +1289,36 @@ func star_facts(busy: bool, held := false) -> Dictionary:
 	var g := next_guidance(null, held)
 	if g.is_empty():
 		return {}
-	return {"story_next": g.id, "story_n": g.n, "story_line": _line_for(g), "story_at": g.at, "busy": busy}
+	return {"story_next": g.id, "story_n": g.n, "story_line": _line_for(g), "story_at": _gold_at(g), "busy": busy}
+
+
+## Where a chapter that starts with a call has its gold spot: its friend's activity says (`gold_spot`:
+## Kemal's kerb, the dead TESŁO's lane). The def keeps no `at`, so nobody walks up there; the friend rings
+## when the player stops on it (`_spot_tick`).
+func _gold_at(g: Dictionary) -> Vector2:
+	if g.at != Vector2.INF:
+		return g.at
+	var act := _chapter_activity(g.id)
+	return act.gold_spot() if act != null and act.has_method("gold_spot") else Vector2.INF
+
+
+## A gold spot must answer: the player who stops on a call chapter's spot gets that friend's call, as
+## CALL BACK in the phone does. Once per arrival (LEAVE again past REARM_R).
+var _spot_armed := ""
+
+func _spot_tick(at: Vector2, kmh: float, flying: bool, busy: bool) -> void:
+	var g := next_guidance()
+	if g.is_empty() or g.at != Vector2.INF:
+		_spot_armed = ""
+		return
+	var spot := _gold_at(g)
+	if spot == Vector2.INF:
+		return
+	if at.distance_to(spot) > REARM_R:
+		_spot_armed = g.id
+	elif _spot_armed == g.id and not busy and greet_ready(at, spot, kmh, flying) and bool(free_now.call()) \
+			and callback(g.id, "spot"):
+		_spot_armed = ""
 
 
 ## True while the friend talks in person (the card is ours).

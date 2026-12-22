@@ -54,6 +54,7 @@ same PR (a short row moves under "Replaced" with one line on why).
 | [ADR-0039](decisions/0039-one-chase-stack.md) | Every chasing or racing AI car drives one chase stack, with bounded help read from data | city | 2026-12-12 | proposed (lands with #1551) |
 | [ADR-0040](decisions/0040-model-replaces-only-its-zone.md) | A model replaces LoD2 only inside its own zone; a skin house keeps its LoD2 body | map | 2026-12-14 | proposed (lands with #1619) |
 | [ADR-0041](decisions/0041-site-keys-never-lost.md) | A modelled site key never leaves the code unless a record says why | pipeline | 2026-12-14 | proposed (lands with #1604) |
+| [ADR-0042](decisions/0042-player-car-detail-levels.md) | The player's car has two levels of detail, rich on High and above, swapped only when the car stands still | performance | 2026-12-18 | proposed (lands with #1687) |
 | [ADR-0043](decisions/0043-no-anisotropic-repeat-sampler.md) | No texture is sampled anisotropic and repeating at once (the A13's 16 samplers) | graphics | 2026-12-19 | proposed (lands with #1695) |
 | [ADR-0044](decisions/0044-heli-steers-by-heading.md) | The helicopter steers by heading | gameplay | 2026-12-20 | accepted |
 | [ADR-0045](decisions/0045-signal-heads-bind-by-geometry-last.md) | Traffic-light heads bind to their junction by geometry, in the map's last pass | pipeline | 2026-12-20 | proposed (lands with #1749) |

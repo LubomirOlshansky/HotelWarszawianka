@@ -97,6 +97,7 @@ drift-run            runs      slow
 drive                roads
 drive-prebuilt       smoke     slow
 drivelog             smoke     slow
+dziki                quick
 edge                 quick
 eggs                 quick
 endcard              quick

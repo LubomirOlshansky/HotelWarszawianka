@@ -10,7 +10,7 @@ extends SceneTree
 ## Reads map/index.json and map/sectors/<i>_<j>.json (tools/bake_sectors.py), and checks the
 ## landmark sites found from the index's `site_parts` against the whole map's (centrum.json).
 ## Run with a real renderer (not --headless, which drops MultiMesh and texture data):
-##   godot --path game --resolution 320x180 --script res://tools/bake_city.gd [-- --barriers=typed|panels]
+##   godot --path game --resolution 320x180 --script res://tools/bake_city.gd --quit-after 36000 -- --nosave [--barriers=typed|panels]
 ## (W2 of the walls look: the barriers in that look; by default the palette's barrier_look, panels
 ## since the switch-on of 2026-12-05 (`--barriers=classic` bakes the drawing before it).
 ## W4: under panels each sector's light fences are its `Panels` MultiMesh, saved as one of its
@@ -28,7 +28,8 @@ const CityBarriers := preload("res://scripts/city_barriers.gd")
 const BarrierRules := preload("res://scripts/barrier_rules.gd")
 const Solidity := preload("res://scripts/solidity.gd")
 const SHARED := "res://map/shared/"
-## index.json's keys only the map builder reads (the game's systems never do).
+## index.json keys used by the builder. The FurnitureDressing Place still reads
+## furniture_signs, furniture_payloads and furniture_kinds from the exported index.
 const BUILDER_ONLY := ["site_parts", "kerbs", "medians", "islands", "shore", "fills", "aprons", "lod2_cuts",
 		"lod2_open", "towers", "garages", "dips", "lot_entries"]
 
@@ -37,7 +38,7 @@ const BUILDER_ONLY := ["site_parts", "kerbs", "medians", "islands", "shore", "fi
 ## runs (shaders are referenced by path and need no rebuild). tools/check_map_data.py
 ## CITY_INPUTS is the same list, in the same order (check_map_data.py --inputs checks both).
 const CITY_INPUTS := ["map/lod2.bin", "map/terrain.json", "map/ao.bin", "map/grounds.bin", "map/lots.json", "map/lights.bin", "map/water.bin",
-		"scripts/map_builder.gd", "scripts/furniture_models.gd", "data/street_furniture.json", "scripts/chunked_surface.gd", "scripts/neon_signs.gd", "scripts/landmarks.gd",
+		"scripts/map_builder.gd", "scripts/furniture_models.gd", "data/street_furniture.json", "scripts/furniture_dressing.gd", "scripts/chunked_surface.gd", "scripts/neon_signs.gd", "scripts/landmarks.gd",
 		"scripts/sector_proxies.gd", "scripts/models.gd", "scripts/pixel_font.gd", "scripts/index_pack.gd",
 		"scripts/city_maps.gd", "tools/bake_city.gd", "data/courts.json", "scripts/solidity.gd", "data/object_palette.json",
 		"scripts/city_barriers.gd", "scripts/barrier_rules.gd", "scripts/facade_kit.gd", "scripts/panel_rule.gd", "scripts/barrier_cull.gd", "scripts/house_types.gd",

@@ -77,6 +77,8 @@ const PAGES := ["game", "picture", "sound", "access", "general", "dev", "noteboo
 ## The tab that stays lit on a page without a tab of its own (credits and tips under OGÓLNE,
 ## OBRAZ → ZAAWANSOWANE under OBRAZ).
 const PAGE_TAB := {"credits": "general", "tips": "general", "advanced": "picture", "howto": "general"}
+## Between ACCESS rows (pt): its five fit a 375 pt tall phone whole.
+const ACCESS_GAP := 3.0
 ## The names before step 3 (old --settings-tab values, saved shot lists): JAZDA and ŚWIAT are GRA now.
 const PAGE_ALIAS := {"driving": "game", "world": "game"}
 static var NOTEBOOK_TAB: int = PAGES.find("notebook")
@@ -422,7 +424,7 @@ func _build() -> void:
 	# Piksel/Pełny went to DEV in step 3.) 2026-11-01 (F): the Style picker is gone; 2026-11-22 (F):
 	# the Retro filter too. Camera: Klasyczna or Wznosząca (follow_camera.gd angle_of), key "angle".
 	# Screens v3: one setting a row (a name, its pill on the right); two in a row overflowed a 667 pt phone.
-	var picture := _rows(body, [1, 1, 1, 1])
+	var picture := _rows(body, [1, 1, 1, 2])  # the two buttons share the last row: a fifth ran off the foot of a small phone
 	_heading(picture[0], "Kamera", "Camera")
 	_segments(picture[0], "angle", ANGLE)
 	# F (2026-11-15): the colour look (grades.gd SETTING, key "grade"), under it.
@@ -452,7 +454,7 @@ func _build() -> void:
 	photo.pressed.connect(func():
 		close()
 		changed.emit("fotka", 1))
-	picture[3].add_child(photo)
+	picture[4].add_child(photo)
 	# Dźwięk · Sound: the volumes.
 	var sound := _page(body, 1)
 	for l in LEVELS:
@@ -462,6 +464,8 @@ func _build() -> void:
 	# A third column for the stand's auto-pour (kebab_stand.gd): a fourth row would make the page too tall.
 	# Screens v3: two columns of rows (a name, its switch on the right), as OGÓLNE.
 	var access := _page(body, 2)
+	for col in access:
+		col.add_theme_constant_override("separation", ceili(ACCESS_GAP * pt))
 	_heading(access[0], "Duży tekst", "Larger text (after restart)")
 	_segments(access[0], "text_large", ON_OFF)
 	_heading(access[0], "Spokojny obraz", "Calm: no flashing or shaking")
@@ -1662,7 +1666,12 @@ func _segments(parent: Node, key: String, options: Array) -> void:
 		head.remove_meta("heading")
 		var name_label := head.get_child(0).get_child(0) as Label
 		name_label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-		name_label.custom_minimum_size.x = NAME_W * pt  # a long name takes two lines, not the pill's room
+		# A long name takes two lines, not the pill's room, but never breaks inside a word ("Wskazó/wki").
+		var longest := 0.0
+		for word: String in name_label.text.split(" ", false):
+			longest = maxf(longest, name_label.get_theme_font("font").get_string_size(word, HORIZONTAL_ALIGNMENT_LEFT, -1,
+					name_label.get_theme_font_size("font_size")).x)
+		name_label.custom_minimum_size.x = maxf(NAME_W * pt, ceilf(longest) + 1.0)
 		if _wide() and UiKit.GAME_ROW_LABEL.has(key):
 			head.add_theme_constant_override("separation", _px(UiKit.GAP))
 			name_label.size_flags_horizontal = Control.SIZE_SHRINK_BEGIN
@@ -1780,6 +1789,9 @@ func _select(key: String, index: int) -> void:
 		_pill_ink(buttons[k])
 	if key in ["quality", "fps", "image"]:
 		_sync_preset()
+	if key == "season" and _groups.has("weather"):
+		var word: Array = _say_words("weather_snow") if index == 1 else WEATHER[2]  # in Zima the third mode snows
+		UiKit.pill_say(_groups["weather"][2], Lang.pick(word[0], word[1]))
 
 
 func _say(pads: int) -> void:
