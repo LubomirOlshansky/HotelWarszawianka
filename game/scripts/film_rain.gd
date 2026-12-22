@@ -52,8 +52,8 @@ var _eye := Vector3.INF
 var _rng := RandomNumberGenerator.new()
 
 
-static func make(m: Node, world: Node3D, spec: String) -> FilmRain:
-	var r := FilmRain.new()
+static func make(m: Node, world: Node3D, spec: String) -> Node3D:
+	var r := new()
 	r.name = "FilmRain"
 	r._main = m
 	var v := spec.split(",")
