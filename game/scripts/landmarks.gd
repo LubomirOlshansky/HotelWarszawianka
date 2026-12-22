@@ -2063,7 +2063,7 @@ const INFO := {
 ## sites whose model lifts a mapped outline that OpenStreetMap draws round real courts (bake_osm
 ## keeps only a multipolygon's outer ring), so their roofs came out solid. The courts are the
 ## LoD2 roofs' (tools/bake_courts.py, game/data/courts.json).
-const COURT_SITES := ["mf", "bristol"]  # the Palace has its own (P_COURTS)
+const COURT_SITES := ["mf"]  # the Palace (P_COURTS) and the Bristol (BRISTOL_COURT) have their own
 const COURTS_PATH := "res://data/courts.json"
 
 ## What the game shows when a landmark is tapped: [{key, name, pl, en, centre}], in id order.
