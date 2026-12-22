@@ -506,6 +506,16 @@ func _check_zones(marks, data: Dictionary) -> void:
 		var at := _centre(data["buildings"][i]["p"])
 		if marks.replaces(at) or not _host_at(marks, at, {}).is_empty():
 			problems.append("Nowolipie: the neighbouring outline %d would be replaced" % i)
+	# sw27 (2026-12-22): the glass block between the north white tower and Poczta Główna is drawn by
+	# `tower_white` (its infill); the post office's yard roof, the slab to the south and the next building stay the map's.
+	for at: Vector2 in [Vector2(-958.2, -126.1), Vector2(-961.8, -128.9), Vector2(-962.9, -115.2)]:
+		if not marks.replaces(at) or _host_at(marks, at, {}).get("key") != "tower_white":
+			problems.append("tower_white: the glass block's point %s is not replaced by the site" % at)
+	if not marks.sites.any(func(s: Dictionary) -> bool: return s["key"] == "tower_white" and s.has("infill")):
+		problems.append("tower_white: the north tower's site has no infill (the glass block)")
+	for at: Vector2 in [Vector2(-942.3, -128.1), Vector2(-948.0, -92.2), Vector2(-921.7, -137.6)]:
+		if marks.replaces(at):
+			problems.append("tower_white: the neighbour at %s would be replaced" % at)
 	if marks.sites.any(func(s: Dictionary) -> bool: return s["key"] == "pf_b7134"):
 		problems.append("zaglebie_row: the replaced retail photo front is still a site")
 	# Row 84: there is no LoD2 run for the modern flats or the two retail rings.
