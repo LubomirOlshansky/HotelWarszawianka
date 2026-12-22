@@ -33,20 +33,14 @@ static func box(st: SurfaceTool, centre: Vector3, size: Vector3, colour: Color, 
 ## A box turned by `basis` (unit axes) about its centre.
 static func obox(st: SurfaceTool, centre: Vector3, basis: Basis, size: Vector3, colour: Color, part := FIXED) -> void:
 	var h := size * 0.5
+	st.set_color(colour)
+	st.set_uv(Vector2(part, 0.0))
 	for axis in 3:
 		for sgn in [-1.0, 1.0]:
 			var n: Vector3 = basis[axis] * sgn
 			var u: Vector3 = basis[(axis + 1) % 3] * h[(axis + 1) % 3]
 			var v: Vector3 = basis[(axis + 2) % 3] * h[(axis + 2) % 3]
-			var c: Vector3 = centre + n * h[axis]
-			var q := [c - u - v, c + u - v, c + u + v, c - u + v]
-			if ((q[1] as Vector3) - q[0]).cross((q[2] as Vector3) - q[0]).dot(n) > 0.0:
-				q = [q[0], q[3], q[2], q[1]]
-			for k in [0, 1, 2, 0, 2, 3]:
-				st.set_color(colour)
-				st.set_normal(n)
-				st.set_uv(Vector2(part, 0.0))
-				st.add_vertex(q[k])
+			Models.box_face(st, centre + n * h[axis], u, v, n)
 
 
 ## A box from a to b (its long axis), `w` wide and `t` thick; `side` sets which
