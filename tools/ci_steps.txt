@@ -187,6 +187,8 @@ nightkit             quick
 nightsync            quick
 objects              quick
 objecttypes          quick
+offerpairs-moments   smoke     slow
+offerpairs-runs      smoke     slow
 oldtowndrive         smoke
 oldtownroofs         smoke
 oldtram              quick

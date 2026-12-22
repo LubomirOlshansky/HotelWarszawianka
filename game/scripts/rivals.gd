@@ -1159,7 +1159,7 @@ func _run_tick(dt: float) -> void:
 
 ## The ordinary challenge yields as soon as a higher offer waits or takes the slot.
 func _prompt_blocked() -> bool:
-	return not bool(free_now.call()) or bool(request_up.call()) or bool(outranked.call(-1)) \
+	return not bool(free_now.call()) or bool(chase_on.call()) or bool(request_up.call()) or bool(outranked.call(-1)) \
 			or (hud != null and hud.cards_up())
 
 

@@ -50,6 +50,10 @@ func _run() -> void:
 		await process_frame
 		if problem != "":
 			break
+	for sector in streamer._sectors.get_children():
+		for node in sector.get_children():
+			if str(node.name).begins_with("@"):
+				problem = "%s/%s keeps a saved automatic name: a node added in play can take it" % [sector.name, node.name]
 	var unloads := streamer.unloads
 	var forced := streamer.forced
 	root.remove_child(streamer)

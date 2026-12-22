@@ -8563,11 +8563,12 @@ func ring_ok(over_order := false) -> bool:
 
 
 ## The quiet time after a finish is on (messages.gd `quiet`), or the last card is under OFFER_SPACING s
-## back (`spaced`, F 2026-11-19): the ride app's requests and Bartek's
-## calls, which do not ask `call_ok`, wait for it too (TD-3).
+## back (`spaced`, F 2026-11-19), or a chase or a scripted moment is on: the ride app's requests and
+## Bartek's calls, which do not ask `call_ok`, wait for it too (TD-3). A passenger's request card came
+## up in the middle of a chase (check_offer_pairs.gd).
 func offers_quiet() -> bool:
 	messages.tick(0.0, context_now(), _kmh)
-	return messages.quiet() or not messages.spaced()
+	return messages.context >= Messages.CHASE or messages.quiet() or not messages.spaced()
 
 
 ## An offer that comes by itself may show now (messages.gd `offer_ok`): free roam, settled, OFFER_SPACING
