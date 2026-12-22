@@ -31,6 +31,7 @@ const Exposure := preload("res://scripts/street_exposure.gd")
 const CrashScenes := preload("res://scripts/crash_scenes.gd")
 const Traffic := preload("res://scripts/traffic.gd")
 const Pavement := preload("res://scripts/pavement_scenes.gd")
+const WetStreaks := preload("res://scripts/wet_streaks.gd")
 const LooseBoxes := preload("res://scripts/loose_boxes.gd")
 const SoftThings := preload("res://scripts/soft_things.gd")
 const Manners := preload("res://scripts/traffic_manners.gd")
@@ -1328,9 +1329,12 @@ func _check_parcels(map: Node3D, digest: PackedStringArray) -> void:
 	var soft := SoftThings.new()
 	soft.set_physics_process(false)
 	root.add_child(soft)
+	var lamps := WetStreaks.new()
+	var in_sight := [true]
+	var in_shade := [false]
 	cs.pavement.graph = g
 	cs.pavement.map = map
-	cs.pavement.join(walkers, soft, null, traffic)
+	cs.pavement.join(walkers, soft, null, traffic, lamps, func(at: Vector3, from: Vector3) -> bool: return bool(in_sight[0]) or (at == from and not in_shade[0]))
 	var player := [Vector3(440.0, 0.0, 1.6), 0.0]
 	cs.vehicle = func() -> Array: return [player[0], player[1], false]
 	cs.setup(7)
@@ -1351,6 +1355,23 @@ func _check_parcels(map: Node3D, digest: PackedStringArray) -> void:
 	cs.pavement.standing_near = func(_at: Vector3, _reach: float) -> bool: return true
 	refuse.call("where people stand")
 	cs.pavement.standing_near = Callable()
+	map.set("under_crown", true)
+	refuse.call("under a tree")
+	map.set("under_crown", false)
+	in_sight[0] = false
+	in_shade[0] = true
+	refuse.call("behind a tree's crown")
+	in_sight[0] = true
+	in_shade[0] = false
+	var lamp_root := Node3D.new()
+	var heads := PackedFloat32Array()
+	for x in range(300, 700, 6):  # a dense row: the placing tries other spots along the street
+		heads.append_array([float(x), 7.0, kerb - 0.8, 0.0, 1.0, 1.0, 1.0])
+	lamp_root.set_meta(&"wet_lamps", heads)
+	lamps.add_sector(lamp_root)
+	refuse.call("on a street lamp")
+	lamps._on_root_gone(lamp_root.get_instance_id())
+	lamp_root.free()
 	var wall := StaticBody3D.new()
 	var shape := CollisionShape3D.new()
 	shape.shape = BoxShape3D.new()
@@ -1372,8 +1393,15 @@ func _check_parcels(map: Node3D, digest: PackedStringArray) -> void:
 	else:
 		var stage := cs.pavement
 		var boxes: Array = soft.boxes.boxes
-		_scene_view(traffic, Vector3(9000.0, 0.0, 0.0))
+		_scene_view(traffic, Vector3(500.0, 0.0, 0.0))
 		player[0] = Vector3(484.0, 0.0, 1.6)
+		if not cs._courier_visible(player[0]):
+			problems.append("parcels: a courier in plain view is not seen")
+		in_sight[0] = false
+		if cs._courier_visible(player[0]):
+			problems.append("parcels: a courier behind the roofs counts as seen")
+		in_sight[0] = true
+		_scene_view(traffic, Vector3(9000.0, 0.0, 0.0))
 		for i in 60 * 10:
 			stage.animate(1.0 / 60.0, player[0], 8.0, false)
 		if stage.beat != Pavement.Beat.CARRY:
@@ -1433,6 +1461,7 @@ func _check_parcels(map: Node3D, digest: PackedStringArray) -> void:
 	if Pavement.open(2.0) or not Pavement.open(11.0):
 		problems.append("parcels: couriers at night, or none by day")
 	wall.queue_free()
+	lamps.free()
 	soft.queue_free()
 	cs.queue_free()
 	traffic.queue_free()

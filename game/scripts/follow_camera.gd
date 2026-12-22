@@ -104,6 +104,14 @@ const PEEK_MAX := 12.0
 const PEEK_SPEED := 3.0
 ## How fast the peek point follows the travel, 1/s (a skid's wobble doesn't swing the window).
 const PEEK_EASE := 3.0
+## The window's size: this share of the view's height, within MIN..MAX m (main.gd `_update_ghost`), and its
+## shape (ghost.gdshaderinc: how far it is lifted and stretched up, and the middle of its rim).
+const WINDOW_SHARE := 0.22
+const WINDOW_MIN := 14.0
+const WINDOW_MAX := 50.0
+const WINDOW_LIFT := 0.2
+const WINDOW_UP := 1.35
+const WINDOW_RIM := 0.79
 ## Tree crowns (F 2026-12-19, a build 20 tester: "driving through the Powiśle park the big crowns hide
 ## the car; make them see-through like the buildings"). The same walk asks the map's crown grid
 ## (map_builder.gd `crown_covers`) for the vehicle's three points, from CROWN_NEAR m along the ray (a
@@ -582,6 +590,35 @@ static func crowned(roofs: Object, points: Array[Vector3], back: Vector3) -> boo
 			t += GATE_STEP
 			q = p + back * t
 	return false
+
+
+## Whether the driver sees the ground point `at` now: nothing hides it, or it is a roof that does and the
+## see-through window round the vehicle (`pos`, with the forward peek) reaches it. The window here is
+## ghost.gdshaderinc's `ghost_region` with a plain rim; `scale` is the setting's (settings.gd ghost_scale).
+## A tree crown's own hole is a car wide, so a crown over the point hides it. The frame's edge is the
+## caller's test; `basis` and `size` are the camera's. A pavement scene waits for it (pavement_scenes.gd): on a side street most of the way ahead
+## is behind the roofs.
+func shows(roofs: Object, basis: Basis, size: float, pos: Vector3, at: Vector3, scale: float) -> bool:
+	var points: Array[Vector3] = [at + Vector3.UP]
+	if crowned(roofs, points, basis.z):
+		return false
+	return not covered(roofs, points, basis.z) or in_window(basis, size, pos, pos + peek_off, points[0], scale)
+
+
+## Whether `at` lies in the see-through window's ellipse, swept from the vehicle to the peek's point.
+static func in_window(basis: Basis, size: float, pos: Vector3, peek: Vector3, at: Vector3, scale: float) -> bool:
+	var r := clampf(size * WINDOW_SHARE, WINDOW_MIN, WINDOW_MAX) * scale
+	if r <= 0.0:
+		return false
+	var a := _on_screen(basis, at - pos - Vector3.UP)
+	var seg := _on_screen(basis, peek - pos)
+	var u := clampf(a.dot(seg) / maxf(seg.length_squared(), 0.01), 0.0, 1.0)
+	var d := (a - seg * u) / r - Vector2(0.0, WINDOW_LIFT)
+	return Vector2(d.x * 0.78, d.y / WINDOW_UP if d.y > 0.0 else d.y).length() < WINDOW_RIM
+
+
+static func _on_screen(basis: Basis, v: Vector3) -> Vector2:
+	return Vector2(v.dot(basis.x), v.dot(basis.y))
 
 
 ## The see-through gate's next opening (0 shut .. 1 open) and the time since the vehicle was last

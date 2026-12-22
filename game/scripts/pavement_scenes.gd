@@ -8,7 +8,7 @@ extends RefCounted
 ## (loose_boxes.gd, owned by soft_things.gd). He steps back and jumps up and down. Nobody is hit, nothing is paid.
 ##
 ## The room: a strip STRIP m deep along the kerb and ALONG m to either side, off every mapped footway (their
-## walkers pass behind it), with GAP m more of free pavement for them, no wall, post or fence, no parked car
+## walkers pass behind it), with GAP m more of free pavement for them, no wall, post or fence, no tree or lamp, no parked car
 ## in it or at the kerb, and nobody standing there. The boxes' spots are fixed inside it, so all of it is
 ## known to be free before anything appears.
 
@@ -32,6 +32,8 @@ const ROADSIDE := 1.4
 ## What a wall, a post or a fence is looked for in: from LOW to LOW + HIGH m over the ground.
 const LOW := 0.3
 const HIGH := 1.5
+## A lamp's post stands within this of its head (m).
+const LAMP_ARM := 1.4
 
 ## The courier along the street and from the kerb (m), and the figure.
 const COURIER_AT := Vector2(0.0, 1.0)
@@ -76,6 +78,11 @@ var walkers: Node3D
 var soft: Node
 ## Somebody of a queue, a café or a stop stands within so many metres of a point (crowds.gd); empty: no.
 var standing_near := Callable()
+## wet_streaks.gd, which holds the loaded street lamps' heads. Null: lamps are not asked.
+var lamps: Node3D
+## (at, from): a driver at `from` sees the ground point `at`, past the roofs and the trees (follow_camera.gd
+## `shows`); empty: yes.
+var sees := Callable()
 
 var beat := Beat.CARRY
 var spilt := 0
@@ -92,10 +99,13 @@ static func open(hour: float) -> bool:
 
 
 ## The systems the stage reads: the footways and the figures, the parked cars, fences and boxes, the people
-## who stand in the street, the cars that hit the boxes. Any may be null (switched off).
-func join(people: Node3D, soft_things: Node, crowds: Node, cars: Node3D) -> void:
+## who stand in the street, the cars that hit the boxes, the lamps, what the driver sees. Any may be null (switched off).
+func join(people: Node3D, soft_things: Node, crowds: Node, cars: Node3D, street_lamps: Node3D,
+		driver_sees: Callable) -> void:
 	walkers = people
 	soft = soft_things
+	lamps = street_lamps
+	sees = driver_sees
 	standing_near = crowds.standing_near if crowds != null else Callable()
 	if soft != null and soft.boxes != null and cars != null:
 		soft.boxes.traffic_at = cars.overlaps_car_box
@@ -142,7 +152,8 @@ func is_free(lay: Dictionary) -> bool:
 		return false
 	for a: float in [-ALONG, 0.0, ALONG]:
 		for d: float in [0.1, STRIP * 0.5, STRIP]:
-			if walkers.on_footway(kerb + along * a + out * d, 0.0):
+			var q := kerb + along * a + out * d
+			if walkers.on_footway(q, 0.0) or map.crown_over(q.x, q.y):
 				return false
 	var yaw := atan2(-along.x, -along.y)
 	var deep := STRIP + GAP
@@ -151,6 +162,11 @@ func is_free(lay: Dictionary) -> bool:
 	var pose := Transform3D(Basis(Vector3.UP, yaw), Vector3(c.x, ground + LOW + HIGH * 0.5, c.y))
 	if soft.overlaps_car_box(pose, Vector3(deep + ROADSIDE, HIGH, ALONG * 2.0)):
 		return false
+	# A crown between it and the camera would hide it even from beside it.
+	var courier_at := kerb + along * COURIER_AT.x + out * COURIER_AT.y
+	var stand := Vector3(courier_at.x, ground, courier_at.y)
+	if sees.is_valid() and not bool(sees.call(stand, stand)):
+		return false
 	# Walls and posts: from just behind the kerb line to the far side of the walkers' gap.
 	c = kerb + out * (deep + 0.1) * 0.5
 	pose.origin = Vector3(c.x, ground + LOW + HIGH * 0.5, c.y)
@@ -158,6 +174,8 @@ func is_free(lay: Dictionary) -> bool:
 	if soft.overlaps_soft_line(pose, size):
 		return false
 	if standing_near.is_valid() and standing_near.call(Vector3(c.x, ground, c.y), ALONG + 0.6):
+		return false
+	if lamps != null and lamps.lamp_over(kerb + out * STRIP * 0.5, along, Vector2(ALONG, STRIP * 0.5) + Vector2.ONE * LAMP_ARM):
 		return false
 	var box := BoxShape3D.new()
 	box.size = size
@@ -188,7 +206,7 @@ func clear() -> void:
 
 
 ## Every frame while the scene stands: `player`'s place and speed (m/s), and whether the courier is on the
-## player's screen (the stack waits to be seen going over).
+## player's screen and in sight (the stack waits to be seen going over).
 func animate(dt: float, player: Vector3, speed: float, watched: bool) -> void:
 	if _lay.is_empty():
 		return

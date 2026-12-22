@@ -914,7 +914,7 @@ func _pavement_step(dt: float) -> void:
 	var v: Array = vehicle.call() if vehicle.is_valid() else [Vector3.INF, 0.0, false]
 	var player: Vector3 = v[0]
 	var before := pavement.beat
-	pavement.animate(dt, player, float(v[1]) / 3.6, not bool(v[2]) and traffic.moment_visible(pavement.courier(), player.y))
+	pavement.animate(dt, player, float(v[1]) / 3.6, not bool(v[2]) and _courier_visible(player))
 	scene["people"][0][0] = pavement.courier()
 	if pavement.beat != before and pavement.beat == Pavement.Beat.SPILT:
 		scene["talk"] = 0.0
@@ -1344,11 +1344,18 @@ func _exposure(stage: Exposure.Stage, cue := "") -> void:
 			false, cue, Exposure.Moment.BACKGROUND, important.size() + int(witness.is_finite()))
 
 
+## A pavement scene is small and a side street's roofs hide most of it from above: it counts as seen, and its
+## stack goes, only once the driver really has the courier in sight.
+func _courier_visible(player: Vector3) -> bool:
+	return traffic.moment_visible(pavement.courier(), player.y) \
+			and (not pavement.sees.is_valid() or bool(pavement.sees.call(pavement.courier(), player)))
+
+
 func _action_visible(player: Vector3, flying: bool) -> bool:
 	if flying or (scene["kind"] == "delivery" and scene.get("van") == null):
 		return false
 	if scene["kind"] in Pavement.KINDS:
-		return traffic.moment_visible(pavement.courier(), player.y)
+		return _courier_visible(player)
 	for d: Traffic.Driver in scene["important"]:
 		if d == null or not d.active or not scene["drivers"].has(d) \
 				or not traffic.on_screen(d.pos, d.size.y) or not traffic.moment_visible(d.pos, player.y):

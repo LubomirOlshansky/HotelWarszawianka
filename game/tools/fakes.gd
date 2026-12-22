@@ -840,6 +840,12 @@ class FlatMap extends Node3D:
 	func in_tunnel(_x: float, _z: float, _y: float) -> bool:
 		return false
 
+	## map_builder.gd's crown grid, for the stages that keep off the trees.
+	var under_crown := false
+
+	func crown_over(_x: float, _z: float) -> bool:
+		return under_crown
+
 
 class Car extends Node3D:
 	signal bumped(collider: Object, speed: float)
