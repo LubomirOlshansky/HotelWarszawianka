@@ -1,6 +1,6 @@
 extends RefCounted
 ## Młotek's windows and head glass as one table (F's light reel, 2026-12-22: "windows, balconies, one
-## by one"). srodmiescie.gd `_build_mlotek` builds every opening from it, and a reel rig reads the same
+## by one"). landmarks/mlotek.gd `_build_mlotek` builds every opening from it, and a reel rig reads the same
 ## table through `panes()` to lay its own light on each leaf, so the two can never drift apart
 ## (check_sites.gd `_check_mlotek_panes`). Frame: u along the slab from its west end, v from the north side to the
 ## south side, heights over the site's ground. Spec docs/landmarks/specs/mlotek.md.

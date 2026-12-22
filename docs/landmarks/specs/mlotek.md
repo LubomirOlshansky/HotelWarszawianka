@@ -1,6 +1,6 @@
 # Młotek (Smolna 8): spec
 
-Smolna 8, footprint centre (83, 32) in game metres, long face to the south over the Smolna car park; OSM's outline "Młotek", Smolna 8 in the Commons photo's title (`refs/mlotek/14.jpg`). Site key `mlotek` (`landmarks/srodmiescie.gd` `_build_mlotek`), its windows and head glass in one table, `mlotek_lights.gd`; the yard down to the car park is the place `mlotek_yard.gd`. Remodelled 2026-12-22 for F's light reel from 17 Commons photos, the GUGiK aerial, Street View, Mapillary, the 3D view and F's two night photos. The mass, facades and foot of the 2026-11-05 build are gone.
+Smolna 8, footprint centre (83, 32) in game metres, long face to the south over the Smolna car park; OSM's outline "Młotek", Smolna 8 in the Commons photo's title (`refs/mlotek/14.jpg`). Site key `mlotek` (`landmarks/mlotek.gd` `_build_mlotek`), its windows and head glass in one table, `mlotek_lights.gd`; the yard down to the car park is the place `mlotek_yard.gd`. Remodelled 2026-12-22 for F's light reel from 17 Commons photos, the GUGiK aerial, Street View, Mapillary, the 3D view and F's two night photos. The mass, facades and foot of the 2026-11-05 build are gone.
 
 ## 1. Identity
 

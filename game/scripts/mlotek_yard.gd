@@ -1,5 +1,5 @@
 extends "res://scripts/place.gd"
-## Młotek's front yard (landmark site `mlotek`, landmarks/srodmiescie.gd): the ground from the
+## Młotek's front yard (landmark site `mlotek`, landmarks/mlotek.gd): the ground from the
 ## tower's entrance down to the car park on Smolna (F, 2026-12-22: odd fences and walls between the
 ## trees). OSM's lines there drew as 1.2 to 2 m walls and three narrow flights with grey ground
 ## between them; the photos (Street View 2022, Mapillary) show one broad pale stair in two runs, seat
