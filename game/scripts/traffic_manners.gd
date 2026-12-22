@@ -387,8 +387,13 @@ static func request_recovery_horn(traffic: Traffic, d: Traffic.Driver) -> bool:
 ## if the driver has not already honked at the player.
 static func claim_green_horn(traffic: Traffic, d: Traffic.Driver) -> bool:
 	var now := traffic.graph.clock
-	if not traffic.town_manners or traffic._race_traffic_owner != null or d.v >= STOPPED_V or d.obstruction_reason != Obstruction.PLAYER \
-			or d.obstruction_horn_state == Horn.REQUESTED or now < d.horn_ready_at or not can_horn(traffic, d):
+	if traffic._race_traffic_owner != null or d.v >= STOPPED_V or now < d.horn_ready_at or not can_horn(traffic, d):
+		return false
+	if not traffic.town_manners:
+		# Nobody notes what holds a car up with the living town off: the driver's cooldown alone decides.
+		d.horn_ready_at = now + HORN_COOLDOWN[d.temperament]
+		return true
+	if d.obstruction_reason != Obstruction.PLAYER or d.obstruction_horn_state == Horn.REQUESTED:
 		return false
 	_request_horn(d, now)
 	return true
