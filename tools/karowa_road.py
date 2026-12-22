@@ -275,6 +275,7 @@ def apply(out, map_dir=None):
     _tunnels(out)
     n["bridge"] = _bridge(out, ways)
     n["path"] = _lower_path(out)
+    n["level"] = _loop_level(out)
     # `g`: laid on the ground grid's own triangles (map_builder.gd), or the pit's grass cuts through.
     out["asphalt_fills"] += [{"p": flat(s), "g": 1} for s in sheets]
     # The grass bed between the pit's old two arms: the real pit is one sheet of setts.
@@ -470,6 +471,42 @@ CORRIDORS = (
     ([(-277.2, -940.7), (-276.0, -935.1), (-275.6, -930.0), (-275.5, -925.3), (-275.9, -923.45)], [-9.94, -9.78, -9.6, -9.41, -9.32], 0.05, 7.6),
     ([(-335.9, -933.1), (-337.6, -934.8), (-339.0, -936.2)], [-7.18, -7.13, -6.92], 7.0, 5.4),
 )
+
+# The loop's own level round its north and east side (x, z, height): beside the bank the 10 m grid tears
+# into the wider road, and the footways' profiles, up to 0.9 m under it, cut its edges (road_profiles --scan).
+LOOP_LEVEL = (
+    (-356.3, -972.7, -5.37), (-354.7, -975.1, -5.29), (-352.7, -977.3, -5.27), (-350.2, -979.8, -5.33), (-347.3, -981.7, -5.37),
+    (-344.1, -983.1, -5.3), (-340.7, -984.0, -5.12), (-337.2, -984.2, -4.91), (-333.4, -983.7, -4.73), (-329.8, -982.5, -4.61),
+    (-326.5, -980.6, -4.52), (-323.7, -978.1, -4.41), (-321.3, -975.2, -4.25), (-319.0, -970.8, -4.07), (-317.0, -967.2, -3.91),
+    (-315.0, -963.6, -3.77), (-313.0, -960.0, -3.62), (-311.1, -956.3, -3.44), (-309.1, -952.7, -3.24), (-307.1, -949.1, -3.05),
+    (-305.1, -945.5, -2.88), (-303.1, -941.9, -2.78), (-301.0, -938.4, -2.8), (-299.1, -933.5, -2.97), (-298.6, -930.4, -3.21),
+    (-298.5, -928.1, -3.47),
+)
+
+
+def _loop_level(out):
+    """The loop's roadway lies on its own level, and its two footways and the outer one's wall with it."""
+    q = [v[:2] for v in LOOP_LEVEL]
+    hs = [v[2] for v in LOOP_LEVEL]
+
+    def level(p):
+        best = (1e9, 0.0)
+        for i, (a, b) in enumerate(zip(q, q[1:])):
+            dx, dz = b[0] - a[0], b[1] - a[1]
+            t = max(0.0, min(1.0, ((p[0] - a[0]) * dx + (p[1] - a[1]) * dz) / (dx * dx + dz * dz)))
+            best = min(best, (math.dist(p, (a[0] + dx * t, a[1] + dz * t)), hs[i] + (hs[i + 1] - hs[i]) * t))
+        return round(best[1] - 0.05, 2) if best[0] < 7.5 else None
+    n = 0
+    for f in out["fills"]:
+        if f.get("k") == "path" and any(near(f["p"][:2], v) for v in ((-291.0, -923.5), (-306.3, -933.0))):
+            f["h"] = [h if level(p) is None else level(p) for p, h in zip(pairs(f["p"]), f["h"])]
+            n += 1
+    for w in out["walls"]:
+        if near(w["p"][:2], (-289.31, -923.35)):
+            w["t"] = [h if level(p) is None else level(p) for p, h in zip(pairs(w["p"]), w["t"])]
+            n += 1
+    out["fills"] += [{"p": flat(q), "h": hs, "l": l, "r": r, "k": "road", "s": 1} for l, r in ((4.6, 0.05), (0.05, 5.9))]
+    return n
 
 
 def _bridge(out, ways):
