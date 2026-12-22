@@ -1315,17 +1315,18 @@ func _crash_note() -> void:
 	print("trap: the player was told the last session closed by itself")
 
 
-func _on_new_game() -> void:
+## `back`: Settings' BRING BACK THE PREVIOUS GAME instead (wallet.gd): the scene loads again on that save, its title offering CONTINUE.
+func _on_new_game(back := false) -> void:
 	var zl_before_reset := wallet.zl
-	if not wallet.start_over():
+	if not (wallet.restore_previous() if back else wallet.start_over()):
 		if title != null: title.new_game_failed()
 		elif hud != null:
-			hud.settings_panel.new_game_failed()
+			hud.settings_panel.new_game_failed(back)
 		return
 	_remember_on = false
 	if play_stats != null: play_stats.pause(zl_before_reset)
 	_keep.paused(self)
-	_new_game_pending = true
+	_new_game_pending = not back
 	_pause.release_all()  # the scene reloads: nothing of this one keeps the next paused
 	get_tree().call_deferred("reload_current_scene")
 
@@ -5150,7 +5151,7 @@ func _settings_state() -> Dictionary:
 			"pads": settings.pads if hud == null else (0 if hud.arrows_layout else 1),
 			"left_handed": int(settings.left_handed), "auto_pour": int(settings.auto_pour), "arrow": settings.arrow, "nav_hints": settings.nav_hints, "lang": Lang.CODES.find(Lang.code), "stats": int(settings.stats),
 			"where": _feedback_where(), "snow_road": 1 if weather.snow > 0.0 else 0,
-			"chairs_3d": int(settings.chairs_3d),
+			"chairs_3d": int(settings.chairs_3d), "previous": wallet != null and wallet.previous_ready(),
 			"feel_locked": activities != null and activities.busy()}.merged(FeelTune.state(car))
 
 
@@ -5284,8 +5285,8 @@ func _on_setting(key: String, value: Variant, batch := false) -> void:
 			return  # DEV → BOKIEM / KRZESŁA: drift_stadium.gd's and chair_race.gd's own (`_ask_in`), nothing to save
 		"chairs_3d":
 			settings.chairs_3d = int(value) == 1  # Circle Back's floor 38 (chair_race.gd makes its view when on)
-		"new_game":
-			_on_new_game.call_deferred()  # G14: NOWA GRA in the settings (confirmed by two taps)
+		"new_game", "previous_game":
+			_on_new_game.call_deferred(key == "previous_game")  # G14: NOWA GRA in the settings (confirmed by two taps)
 			return
 		"character":
 			settings.character = clampf(float(value), 0.0, 1.0)
