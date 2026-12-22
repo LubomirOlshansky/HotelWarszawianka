@@ -6,6 +6,25 @@
 - Limits: small car seen from above on a phone, day and night, no more draw calls than today, colour-safe, the main mission stays the bold gold spot on both maps (F, 21 Dec).
 - Must decide: one visual language for pick-up, finish, race, garage and main mission, and what replaces the column.
 
+## Round 2 (22 Dec): the circle stays
+
+F rejected A, B and C below ("looks somehow strange"), then said: the circles are at least clear, so do not lose that; make them good-looking and fun. Round 1 threw the circle away; that was the mistake.
+
+What GTA V and Crazy Taxi screenshots have in common: a low see-through wall round the stop area, one flat colour, and real 3D objects (Crazy Taxi's arrow) instead of flat signs.
+
+Three circles, tried in the real game by day and by night. None has the tall column.
+
+| Direction | Circle | What is there | Parts to draw (today 9) |
+| --- | --- | --- | --- |
+| 1. Neon circle (recommended) | a glowing neon tube, soft light on the road; the main mission has two tubes | one small solid thing turning above it: kebab, house, race flag, wheel, gold star | 6 |
+| 2. Music bars | bars that jump to the radio | the same thing above | 5 |
+| 3. Circle of things | twelve or more small kebabs, houses, flags, wheels or stars | the circle itself | 3 |
+
+The counts are read from the parts, not measured. Not tested: movement, reading at speed, the phone. Colour-safe should be helped by the thing's shape, not only the ring's; the tint and ring patterns must still be carried over. The things need one shape per remaining kind (ride, patient, parcel).
+Open for the build: how a target far away is found without the column (route line, minimap and the screen-edge arrow already point to it; check it in play).
+
+Waiting on F's pick. The rest of this page is round 1.
+
 ## What the game draws today
 
 | Where | Looks like | Colour |
@@ -50,7 +69,7 @@ Trial pictures: each direction was built as real geometry and shot in the prebui
 | B | soft | light and the person only | nearly invisible | the most beautiful, the least clear | about 5 |
 | C | clear, four corners | picture and colour | clearest | clearest | about 4 |
 
-## Recommendation
+## Recommendation of round 1 (rejected)
 **A.** It answers both questions, belongs to Warsaw, and works by day. Five meanings instead of fifteen colours: pick-up (orange, crossed bay), finish (green, house), race (pink, chequered line across the road with two neons), garage (blue, spanner), main mission (gold, star, a third bigger, the same star as on the maps). What B does best can be added to A at night: the waiting person's door lit.
 
 Rough build: 2 to 3 agent-days. `beacon.gd` keeps its interface (`place`, `recolour`, `set_target`), so every activity gets the new look from one owner; each activity then names its kind instead of a colour. Risks: a bay needs the kerb's direction (from the lane graph), places off the road (yards, the river, the helicopter's pads) need a form without a kerb, the size of the neon on a small phone. Not proven by still pictures: reading it at speed, and frame time on a phone.
