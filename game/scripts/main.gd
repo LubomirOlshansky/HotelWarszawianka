@@ -977,6 +977,8 @@ var _load_ms: Array[int] = []
 func _load_mark(share: float) -> void:
 	var now := Time.get_ticks_msec()
 	_load_ms.append(now - _load_ms[0] - _load_ms.slice(1).reduce(func(a: int, b: int) -> int: return a + b, 0))
+	if share >= 0.99:
+		LoadYield.warm_look()  # nearly done: the hidden city is drawn for real from here
 	await _load_step(share)
 	_load_ms[0] += Time.get_ticks_msec() - now  # the frames shown don't count in the next step
 
@@ -1953,7 +1955,6 @@ func _build_world() -> void:
 	_build_crash_scenes()
 	await LoadYield.tick("_build_crash_scenes")
 	_build_play_stats()
-	LoadYield.warm_look()
 	await _load_mark(0.99)
 	_set_quality(quality_choice)
 	get_tree().root.size_changed.connect(_apply_style)
