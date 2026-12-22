@@ -136,6 +136,41 @@ vec3 room(float pick, bool office, vec2 cell) {
 	return TV * flick;
 }
 
+// The room behind a home's window (facade_kit.gd kit_home_window; the look F chose from the Młotek
+// reel, 2026-12-22): on top of typed_pane's day colour and lit or dark state, the lamp's pool, a
+// ceiling that catches the most light, furniture dark on the sill, and the flat's curtains, which show
+// as pale cloth by day. `q` is the place in the whole window (0..1, y up). `code` is -100 - (kind +
+// seed): kind 0 nothing, 1 side curtains, 2 drawn, 3 a half-lowered blind, 4 a TV, 5 a cool lamp;
+// the seed is the flat's. Masks only, one return and no calls (the Adreno budget).
+vec3 home_room(vec3 pane, vec2 q, float code, inout vec3 glow) {
+	float kind = floor(-100.0 - code);
+	float seed = fract(-100.0 - code);
+	vec4 r = fract(seed * vec4(7.13, 13.71, 29.37, 53.93));
+	vec3 lit = vec3(step(0.001, glow.r));
+	vec2 d = vec2((q.x - mix(0.2, 0.8, r.x)) * 1.7, (q.y - 0.86) * 1.1);
+	float near = exp(-dot(d, d) * 3.2);
+	float item = floor(q.x * 5.0) + 1.0;
+	float shelf = mix(0.06, 0.34, fract(item * 0.618 + r.y)) * step(0.4, fract(item * 0.377 + r.z));
+	float room = (0.34 + 0.9 * near) * mix(0.62, 1.12, smoothstep(0.0, 0.95, q.y)) * mix(0.34, 1.0, step(shelf, q.y));
+	float sides = step(min(q.x, 1.0 - q.x), mix(0.14, 0.36, r.w));
+	float drawn = step(0.02, abs(q.x - mix(0.3, 0.7, r.z)));
+	float blind = step(mix(0.65, 0.35, r.w), q.y);
+	vec3 is_kind = step(abs(vec3(kind) - vec3(1.0, 2.0, 3.0)), vec3(0.5));
+	float cloth = dot(is_kind, vec3(sides, drawn, blind));
+	float folds = 0.86 + 0.14 * sin(q.x * 95.0 + seed * 40.0) * (1.0 - is_kind.z);
+	float home = 1.0 - step(3.5, kind);
+	vec3 lamp = mix(glow, mix(vec3(1.0, 0.44, 0.13), vec3(1.0, 0.74, 0.46), r.y) * 1.35, home);
+	vec3 dye = mix(vec3(1.0, 0.86, 0.66), vec3(1.0, 0.72, 0.52), r.z) * (0.42 + 0.36 * near) * folds;
+	glow = lamp * lit * mix(vec3(room), dye, cloth);
+	// By day the cloth hangs just behind the glass: pale, a little of the sky still on it.
+	vec3 veil = mix(vec3(0.50, 0.44, 0.35), vec3(0.62, 0.60, 0.55), r.y) * folds * mix(0.35, 1.0, daylight);
+	return mix(pane, veil, cloth * 0.72 * (1.0 - lit.r));
+}
+
+// A window's code for home_room() from one hash: about a third open, then side curtains, drawn ones
+// and a blind, with the flat's own seed. A macro: every call counts against the Adreno budget.
+#define HOME_CODE(life) (-100.0 - (dot(step(vec3(0.34, 0.64, 0.82), vec3(life)), vec3(1.0)) + mix(0.02, 0.98, fract((life) * 57.3))))
+
 // The office behind a lit pane, painted over its flat light `glow`: rows of ceiling tubes, the
 // ceiling brighter than the floor, desks and screens dark along the bottom, a blind pulled part way
 // in some bays. `x` is metres along the wall, `y` the height in the pane (0..1), `id` the office's
@@ -177,7 +212,9 @@ vec3 facade(vec3 col, float u, float h, float seed, float top, bool glass, float
 			if (any(bvec2(whole < 0.18 * hw, bay < 0.12 * hw))) {
 				float tone = hash12(vec2(level, 3.3) + seed);
 				glow = (tone < 0.75 ? COOL : WARM_PALE) * (0.95 + 0.3 * bay);
-				glow = mix(glow, office_room(glow, u, clamp((fract(h / 3.7) - 0.07) / 0.93, 0.0, 1.0), bay), lived_in);
+				if (lived_in > 0.0) {
+					glow = office_room(glow, u, clamp((fract(h / 3.7) - 0.07) / 0.93, 0.0, 1.0), bay);
+				}
 				col *= 0.45;
 			}
 		}
@@ -223,14 +260,23 @@ vec3 facade(vec3 col, float u, float h, float seed, float top, bool glass, float
 		if (night) {
 			bool office = top > 35.0;
 			float share = (office ? 0.42 * HOUR_SHARE.y : 0.34 * HOUR_SHARE.x) * busy;
-			if (hash12(cell * 1.37 + seed * 59.0 + 7.7) < share * lights_on) {
-				glow = room(hash12(cell + seed * 13.0), office, cell) * (1.05 + 0.5 * hash12(cell + 2.2));
-				return mix(col * 0.5, glass_col, 0.66) * 0.35;
-			}
+			float on = step(hash12(cell * 1.37 + seed * 59.0 + 7.7), share * lights_on);
+			glow = room(hash12(cell + seed * 13.0), office, cell) * (1.05 + 0.5 * hash12(cell + 2.2)) * on;
 			// Dark panes at night reflect a little less sky.
-			glass_col *= mix(0.45, 1.0, daylight);
+			glass_col *= mix(mix(0.45, 1.0, daylight), 0.35, on);
+			col *= mix(1.0, 0.35, on);
 		}
-		return mix(col * 0.5, glass_col, 0.66);
+		vec3 pane_col = mix(col * 0.5, glass_col, 0.66);
+		if (lived_in > 0.0) {
+			vec2 q = clamp(vec2((fx - 0.5) / ww + 0.5, (fy - 0.55) / wh + 0.5), 0.0, 1.0);
+			float life = hash12(cell + seed * 41.0 + 3.3);
+			float work = step(35.0, top);
+			vec3 home_glow = glow;
+			vec3 home_pane = home_room(pane_col, q, HOME_CODE(life), home_glow);
+			glow = mix(home_glow, office_room(glow, u, q.y, life), work);
+			pane_col = mix(home_pane, pane_col, work);
+		}
+		return pane_col;
 	}
 	if (all(bvec2(fract(seed * 13.7) > 0.5, fy < 0.05))) {
 		return col * 0.9; // floor line
@@ -273,37 +319,6 @@ vec3 typed_pane(vec3 col, float p, out vec3 glow) {
 	glow = room_col * (1.05 + 0.5 * hash12(cell + 2.2)) * on;
 	glass_col *= mix(1.0, mix(0.45, 1.0, daylight), step(0.001, lights_on));
 	return mix(mix(col * 0.45, glass_col, 0.7), mix(col * 0.5, glass_col, 0.66) * 0.35, on);
-}
-
-// The room behind a home's window (facade_kit.gd kit_home_window; the look F chose from the Młotek
-// reel, 2026-12-22): on top of typed_pane's day colour and lit or dark state, the lamp's pool, a
-// ceiling that catches the most light, furniture dark on the sill, and the flat's curtains, which show
-// as pale cloth by day. `q` is the place in the whole window (0..1, y up). `code` is -100 - (kind +
-// seed): kind 0 nothing, 1 side curtains, 2 drawn, 3 a half-lowered blind, 4 a TV, 5 a cool lamp;
-// the seed is the flat's. Masks only, one return and no calls (the Adreno budget).
-vec3 home_room(vec3 pane, vec2 q, float code, inout vec3 glow) {
-	float kind = floor(-100.0 - code);
-	float seed = fract(-100.0 - code);
-	vec4 r = fract(seed * vec4(7.13, 13.71, 29.37, 53.93));
-	vec3 lit = vec3(step(0.001, glow.r));
-	vec2 d = vec2((q.x - mix(0.2, 0.8, r.x)) * 1.7, (q.y - 0.86) * 1.1);
-	float near = exp(-dot(d, d) * 3.2);
-	float item = floor(q.x * 5.0) + 1.0;
-	float shelf = mix(0.06, 0.34, fract(item * 0.618 + r.y)) * step(0.4, fract(item * 0.377 + r.z));
-	float room = (0.34 + 0.9 * near) * mix(0.62, 1.12, smoothstep(0.0, 0.95, q.y)) * mix(0.34, 1.0, step(shelf, q.y));
-	float sides = step(min(q.x, 1.0 - q.x), mix(0.14, 0.36, r.w));
-	float drawn = step(0.02, abs(q.x - mix(0.3, 0.7, r.z)));
-	float blind = step(mix(0.65, 0.35, r.w), q.y);
-	vec3 is_kind = step(abs(vec3(kind) - vec3(1.0, 2.0, 3.0)), vec3(0.5));
-	float cloth = dot(is_kind, vec3(sides, drawn, blind));
-	float folds = 0.86 + 0.14 * sin(q.x * 95.0 + seed * 40.0) * (1.0 - is_kind.z);
-	float home = 1.0 - step(3.5, kind);
-	vec3 lamp = mix(glow, mix(vec3(1.0, 0.44, 0.13), vec3(1.0, 0.74, 0.46), r.y) * 1.35, home);
-	vec3 dye = mix(vec3(1.0, 0.86, 0.66), vec3(1.0, 0.72, 0.52), r.z) * (0.42 + 0.36 * near) * folds;
-	glow = lamp * lit * mix(vec3(room), dye, cloth);
-	// By day the cloth hangs just behind the glass: pale, a little of the sky still on it.
-	vec3 veil = mix(vec3(0.50, 0.44, 0.35), vec3(0.62, 0.60, 0.55), r.y) * folds * mix(0.35, 1.0, daylight);
-	return mix(pane, veil, cloth * 0.72 * (1.0 - lit.r));
 }
 
 // The Old Town and New Town (map_builder.gd _tenement_facades; the seed's upper half marks a
@@ -362,7 +377,7 @@ vec3 old_town_facade(vec3 col, float u, float h, float seed, float top, out vec3
 		float life = hash12(cell + s * 41.0 + 3.3);
 		vec3 home_glow = pane_glow;
 		vec3 home_glass = home_room(glass, clamp(vec2(dx / (2.0 * hw) + 0.5, (wy - wb) / (wt - wb)), 0.0, 1.0),
-				-100.0 - (dot(step(vec3(0.34, 0.64, 0.82), vec3(life)), vec3(1.0)) + mix(0.02, 0.98, fract(life * 57.3))), home_glow);
+				HOME_CODE(life), home_glow);
 		pane_glow = mix(pane_glow, home_glow, lived_in);
 		glass = mix(glass, home_glass, lived_in);
 	}
@@ -745,6 +760,10 @@ vec3 skin(int s, vec3 col, float u, float h, float top, out vec3 glow, out bool 
 			glow = WARM_PALE * 0.95 * on;
 			glass = mix(glass, c * 0.3, on);
 		}
+		if (all(bvec2(lived_in > 0.0, win > 0.0))) {
+			glass = home_room(glass, clamp(vec2((wx - 0.5) / 0.625 + 0.5, (wy - 0.3) / 0.475), 0.0, 1.0),
+					HOME_CODE(hash12(vec2(floor(u / 3.2), lvl) + 6.1)), glow);
+		}
 		return mix(mix(clad, white, rim), glass, win);
 	} else if (s == S_SLAB) {
 		// A 1960s residential slab's long face (2026-11-01): pale plaster, a continuous loggia
@@ -935,8 +954,12 @@ vec3 skin(int s, vec3 col, float u, float h, float top, out vec3 glow, out bool 
 		// a 3 m office module: each a little brighter or dimmer, a dark mullion between them
 		float pane = (0.78 + 0.22 * hash12(vec2(floor(u / 3.0), level))) * mix(0.5, 1.0, step(0.07, fract(u / 3.0)));
 		glow = ncol * mix(0.6, 1.0, smoothstep(0.15, 0.95, fy)) * pane;
-		vec3 desks = office_room(ncol * pane, u, fy, hash12(vec2(floor(u / 9.0), level) + 1.7));
-		glow = mix(glow, desks, lived_in * (1.0 - float(s == S_GRID)));
+		if (lived_in > 0.0) {
+			// The white grid's hotel rooms and flats one by one, the others' offices by the run.
+			vec3 rooms = glow;
+			home_room(c, clamp((vec2(fract(u / 1.6), fy) - 0.16) / 0.84, 0.0, 1.0), HOME_CODE(hash12(vec2(floor(u / 1.6), level) + 6.1)), rooms);
+			glow = mix(office_room(ncol * pane, u, fy, hash12(vec2(floor(u / 9.0), level) + 1.7)), rooms, float(s == S_GRID));
+		}
 		return c * 0.45;
 	}
 	if (lights_on > 0.001) {
@@ -1025,6 +1048,9 @@ vec3 glass_wall(vec3 col, float u, float h, float top, float sp, float fh, float
 		float b = hash12(vec2(floor(u / (sp * 3.0)), level) + 41.0);
 		if (b < lit * HOUR_SHARE.y * lights_on) {
 			glow = mix(COOL, WARM_PALE, step(0.6, hash12(vec2(level, 7.0)))) * 1.05;
+			if (lived_in > 0.0) {
+				glow = office_room(glow, u, clamp((fract(h / fh) - 0.05) / 0.95, 0.0, 1.0), b * 7.3);
+			}
 			c *= 0.45;
 		}
 	}
