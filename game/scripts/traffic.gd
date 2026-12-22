@@ -992,6 +992,8 @@ class Driver:
 	## A police car with its lights on: seconds its way between the cars ahead still holds
 	## (siren_way.gd `steer`; the way itself is `swerve`).
 	var way_t := 0.0
+	## ... and it went off on such a way: until it is back in its lane it minds the cars beside it.
+	var way_back := false
 	## A police chaser about to turn round (police/turn_round.gd): the speed it turns at (0: it does
 	## not) and where on its street.
 	var turn_v := 0.0
@@ -2246,6 +2248,7 @@ func _start(d: Driver, e: int, lane: int, s: float, keep_cut_memory := false, re
 	d.yield_t = 0.0
 	d.aside = 0.0
 	d.way_t = 0.0
+	d.way_back = false
 	d.turn_v = 0.0
 	d.cross_ignore = 0.0
 	d.cross_wait = 0.0
@@ -2811,6 +2814,11 @@ func set_lights(d: Driver, on: bool) -> void:
 		_sirens.append(d)
 	elif not on:
 		_sirens.erase(d)
+		# Its way between the cars ends with the siren: back to its lane, past whoever is beside it.
+		d.way_back = d.way_back or d.way_t > 0.0
+		d.way_t = 0.0
+		d.swerve = 0.0
+		d.turn_v = 0.0
 
 
 ## Loop 3g-1: the police cars out now (patrols, traps, chasers).
@@ -4200,7 +4208,9 @@ func _drive(d: Driver, dt: float) -> void:
 	# from where it is to where it is moving over to.
 	# So does any car with its lights on: a police car that searches and an ambulance drive between
 	# the cars that make way too (siren_way.gd).
-	var by_place := (racer or d.lights) and not d.in_conn
+	if d.way_back and (d.in_conn or absf(d.off - d.off_target) < 0.05):
+		d.way_back = false
+	var by_place := (racer or d.lights or d.way_back) and not d.in_conn
 	var out_gap := -INF
 	var lat := 0.0
 	var side_to := d.off_target

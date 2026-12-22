@@ -11,6 +11,8 @@ extends SceneTree
 ## - W4 (three lanes, a car in each): it goes through between them.
 ## - W6 (Hoża, a standing queue): it gets past that too.
 ## - W7 (Hoża): so does a police car that searches, or any other siren, on the town's own driver.
+## - W8 (Wybrzeże, one lane each way): its lights go off beside the car it passes, on the oncoming
+##   side: it goes back to its own lane and stays there, and touches nobody.
 ## - In all of them the town's cars stay on their road while they make way, and are back in their
 ##   lane after.
 ## - T1, T2 (two avenues with a strip between the carriageways) and T3 (one lane each way): the
@@ -50,7 +52,7 @@ func _run() -> void:
 		print("check_siren_way: %s" % _bench.error)
 		quit(1)
 		return
-	for name in ["W1", "W2", "W3", "W4", "W6", "W7", "T1", "T2", "T3"]:
+	for name in ["W1", "W2", "W3", "W4", "W6", "W7", "W8", "T1", "T2", "T3"]:
 		if only == "" or only == name:
 			call("_" + name.to_lower())
 	_bench.close()
@@ -222,6 +224,49 @@ func _w6() -> void:
 ## `over`: a point of the other carriageway.
 func _w7() -> void:
 	_pass("W7", Vector2(-1126.5, 1021.3).lerp(Vector2(-844.8, 920.0), 0.3), Vector2(281.7, -101.3), [[0, 25.0], [0, 38.0], [0, 60.0]], [], 25.0, false, true)
+
+
+func _w8() -> void:
+	var graph: LaneGraph = _bench.graph
+	var st := _street(Vector2(71.0, -1078.2).lerp(Vector2(170.8, -955.7), 0.3), Vector2(99.8, 122.5))
+	var e: int = st[0]
+	var t := _town()
+	var traffic: Node3D = t[0]
+	var s0 := graph.e_s0[e] + 2.0
+	var o = traffic.add_car(e, 0, s0 + 20.0, 0, Color.WHITE)
+	o.v = 8.0
+	var c := _chaser(traffic, e, s0)
+	var d = c[0]
+	traffic.player_on_road = false
+	c[1].leave(d)
+	PoliceUnit.racer_mode(d, false)
+	d.chase = false
+	var time := 0.0
+	var off_at := -1.0
+	var aside := 0.0
+	var back_at := -1.0
+	var touched := 0
+	while time < 15.0 and d.edge == e and not d.in_conn:
+		_look(t[1], d.pos)
+		traffic._process(DT)
+		time += DT
+		var out: float = absf(d.off - graph.lane_offset(e, d.lane))
+		if off_at < 0.0 and d.way_t > 0.0 and out > 0.5 and absf(o.ls - d.ls) < 2.0:
+			off_at = time
+			aside = out
+			traffic.set_lights(d, false)
+		if off_at >= 0.0:
+			if out < 0.05 and back_at < 0.0:
+				back_at = time - off_at
+			elif out > 0.3 and back_at >= 0.0:
+				back_at = INF  # (out again with no siren)
+		if o.active and _touch(d, o):
+			touched += 1
+	_expect(off_at >= 0.0, "W8: its lights went off %.1f m out of its lane, beside the car" % aside)
+	_expect(back_at >= 0.0 and back_at < 5.0, "W8: back in its lane %.1f s later, to stay" % back_at)
+	_expect(touched == 0, "W8: %d frames into the other car" % touched)
+	traffic.free()
+	t[1].free()
 
 
 func _turn(name: String, at: Vector2, way: Vector2, over: Vector2, to: Vector2, limit: float) -> void:
