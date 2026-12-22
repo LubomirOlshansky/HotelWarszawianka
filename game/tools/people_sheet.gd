@@ -14,7 +14,9 @@ const FollowCamera := preload("res://scripts/follow_camera.gd")
 const POSES := ["walk", "wait", "phone", "shopper", "backpack", "sit"]
 ## Shirt colours per column (muted Warsaw evening clothes) and trousers 0..3.
 const SHIRTS := [Color("#3d5a80"), Color("#8c2f39"), Color("#4f6d3a"), Color("#c9a227"), Color("#5c4b6b"), Color("#2f2f33")]
-const ROW_Z := [-3.0, 0.0, 3.0]
+const ROW_Z := [-3.0, 0.0, 3.0, 6.0]
+## Row 3: the game's own path, person_mesh with each look picked by the shader from the alpha.
+const SHADER_LOOKS := [1, 2, 16, 4 | 8, 0, 1 | 4 | 8 | 16]
 ## The rich row also shows the looks only it has (a coat, long hair).
 const RICH_LOOKS := [{"coat": true}, {"long_hair": true}, {}, {"long_hair": true}, {}, {"coat": true}]
 const COL_X := 1.6
@@ -26,6 +28,21 @@ var env: Environment
 var sun: DirectionalLight3D
 var shots := []
 var frame := 0
+var _old: ArrayMesh
+
+
+## Today's figure before A2 (the old person_mesh's seven boxes), for the comparison row.
+func _old_person() -> ArrayMesh:
+	var st := SurfaceTool.new()
+	st.begin(Mesh.PRIMITIVE_TRIANGLES)
+	for side: float in [-1.0, 1.0]:
+		Models.box(st, Vector3(0.11 * side, 0.43, 0), Vector3(0.17, 0.86, 0.22), Color.WHITE, Models.TROUSERS, side)
+	Models.box(st, Vector3(0, 1.15, 0), Vector3(0.46, 0.62, 0.28), Color.WHITE, Models.PAINT)
+	for side: float in [-1.0, 1.0]:
+		Models.box(st, Vector3(0.29 * side, 1.12, 0), Vector3(0.12, 0.56, 0.16), Color.WHITE, Models.PAINT)
+	Models.box(st, Vector3(0, 1.58, 0), Vector3(0.26, 0.26, 0.26), Color("#e2b48c"))
+	Models.box(st, Vector3(0, 1.72, 0.02), Vector3(0.28, 0.08, 0.3), Color("#4a3426"))
+	return st.commit()
 
 
 func _initialize() -> void:
@@ -50,7 +67,7 @@ func _initialize() -> void:
 	_rows()
 	cam = Camera3D.new()
 	world.add_child(cam)
-	var mid := Vector3(COL_X * (POSES.size() - 1) * 0.5, 0.9, 0.0)
+	var mid := Vector3(COL_X * (POSES.size() - 1) * 0.5, 0.9, 1.5)
 	shots = [["close_day", false, mid, 0.0], ["close_back", false, mid, -1.0], ["drive_day", false, mid, 40.0], ["drive_day_80", false, mid, 80.0],
 			["drive_night", true, mid, 40.0]]
 	_shot(0)
@@ -83,15 +100,16 @@ func _block(at: Vector3, size: Vector3, colour: Color) -> void:
 	world.add_child(mi)
 
 
-## Row 0: today's figure (sit = today's squash: the mesh lowered and flattened, as crowds do it);
+## Row 0: the figure before A2 (sit = today's squash: the mesh lowered and flattened, as crowds do it);
 ## row 1: the pilot, simple; row 2: rich.
 func _rows() -> void:
-	for r in 3:
+	_old = _old_person()
+	for r in 4:
 		for c in POSES.size():
 			var pose: Dictionary = Models.PILOT_POSES[POSES[c]].duplicate()
 			if r == 2:
 				pose.merge(RICH_LOOKS[c])
-			var mesh: ArrayMesh = Models.person_mesh() if r == 0 else Models.person_v2(r == 2, pose)
+			var mesh: ArrayMesh = Models.person_v2(r == 2, pose) if r == 1 or r == 2 else _old if r == 0 else Models.person_mesh()
 			var mm := MultiMesh.new()
 			mm.transform_format = MultiMesh.TRANSFORM_3D
 			mm.use_custom_data = true
@@ -103,7 +121,8 @@ func _rows() -> void:
 			mm.set_instance_transform(0, Transform3D(basis, Vector3(COL_X * c, 0.0, ROW_Z[r])))
 			var shirt: Color = SHIRTS[c]
 			# Alpha: trousers (fract * 4) and 2+ = standing still (no leg swing in a still sheet).
-			mm.set_instance_custom_data(0, Color(shirt.r, shirt.g, shirt.b, 2.0 + 0.125 + 0.25 * float(c % 4)))
+			var look := float(SHADER_LOOKS[c]) if r == 3 else 0.0
+			mm.set_instance_custom_data(0, Color(shirt.r, shirt.g, shirt.b, 2.0 + 0.125 + 0.25 * float(c % 4) + 16.0 * look))
 			var mmi := MultiMeshInstance3D.new()
 			mmi.multimesh = mm
 			mmi.material_override = Models.material()
@@ -147,7 +166,7 @@ func _process(_dt: float) -> bool:
 			# (each figure as big as on a phone at this zoom), then 3x nearest so F can see it.
 			var lo := Vector2(INF, INF)
 			var hi := -lo
-			for corner: Vector3 in [Vector3(-0.8, 0, -4.5), Vector3(COL_X * 7.5 + 2.5, 0, -4.5), Vector3(-0.8, 2.0, 4.5), Vector3(COL_X * 7.5 + 2.5, 2.0, 4.5), Vector3(-0.8, 0, 4.5), Vector3(COL_X * 7.5 + 2.5, 0, 4.5)]:
+			for corner: Vector3 in [Vector3(-0.8, 0, -4.5), Vector3(COL_X * 7.5 + 2.5, 0, -4.5), Vector3(-0.8, 2.0, 7.5), Vector3(COL_X * 7.5 + 2.5, 2.0, 7.5), Vector3(-0.8, 0, 7.5), Vector3(COL_X * 7.5 + 2.5, 0, 7.5)]:
 				var q := cam.unproject_position(corner)
 				lo = lo.min(q)
 				hi = hi.max(q)

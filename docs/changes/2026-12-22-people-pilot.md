@@ -1,8 +1,11 @@
-# People pilot: a new walker figure, shown before it spreads
+# People: a new walker figure with bags, backpacks, phones, coats and long hair
 
-**Player line:** none yet. This is a pilot. No walker in the game changes until F picks the figure.
+**Player line:** People in the streets look more varied. Some carry a tote or a backpack, some walk with a phone at the ear, and some wear a coat or have long hair.
 
-- Adds `Models.person_v2(rich, pose)`, a second figure built from the `PERSON_V2` table. It has knees, so it can sit on a bench instead of today's squash, elbows (for a phone at the ear), a tote or backpack, and on the rich tier a coat skirt, long hair and shoes. The simple figure is 12 boxes (120 triangles) and the rich one is 16 (160); today's figure is 84. It uses one surface and the actor material, and nothing draws it yet.
-- Adds `game/tools/people_sheet.gd`, which renders today's figure beside the simple and rich ones in six poses (walk, wait, phone, shopper, backpack, sit) from the front, from behind, and at the game camera by day and night.
-- Found: at the game camera (zoom 40, and more so at the default 80), the standing figures read much the same as today's. What carries is silhouette: sitting on a bench, a bag, a phone arm, a backpack seen from behind. A2 should put its effort into poses, props and colour variety rather than finer detail.
-- Roadmap: livelier places A1 (people pilot). A2 waits for F's choice.
+- The pedestrian figure (models.gd `PERSON`, from #1734's one builder) gains knees, elbows and shoes, plus five looks: a tote, a pack, a phone forearm, long hair and a coat skirt. Every person mesh carries all of them, and actor.gdshader folds away the rows a person doesn't have, using the person's look stored in the instance alpha's 16s (`Models.person_look`). There are no new draw calls and no new materials. Walkers get a look at birth from a birth count, so the walker RNG's draws don't change. Bus-stop waiters get a look per slot. Every other user of person_mesh (crowds, trains, clubs...) keeps alpha under 16, so it shows the plain figure.
+- Triangles: 190 per person (was 84), 18 boxes with the looks folded to points when off.
+- The shader's leg swing now tests `alpha mod 16 < 2` and only the rows marked ±1, so looks don't swing. `pose_alpha` and `walk_alpha` keep the look through a dive.
+- Guard: check_kukuryznik asserts that a look survives a dive and the walk back, that the family pick and swing test still read the walker's own alpha, that each look bit appears among 1000 people (but not on all of them), and that the figure's look rows are marked.
+- The A1 pilot sheet (`game/tools/people_sheet.gd`) now also draws a row through the game's own shader path. Found in the pilot: at the driving zoom, silhouette (bags, phone, sitting) carries far more than detail.
+- Next (not here): crowds' sitters on benches with knees (`Models.PERSON_SIT`), and winter coats tied to the season.
+- Roadmap: livelier places A2 (production people).
