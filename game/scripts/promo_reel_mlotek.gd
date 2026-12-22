@@ -12,6 +12,7 @@ extends Node3D
 const Models := preload("res://scripts/models.gd")
 const TramFleet := preload("res://scripts/tram_fleet.gd")
 const Srodmiescie := preload("res://scripts/landmarks/srodmiescie.gd")
+const FacadeKit := preload("res://scripts/facade_kit.gd")
 const PANE_SHADER := preload("res://shaders/promo_pane.gdshader")
 
 const LENGTH := 10.0
@@ -40,6 +41,14 @@ const AWAY := 0.16
 const ROOM_OFF := 0.34
 ## The sky's and the moon's light on the ground while the city is out, of its usual night.
 const NIGHT_DIP := 0.5
+## Smolna 10 answers on the groove: the shop, its sign, then the flats one after another to 3.8 s.
+const SHOP_ON := 2.0
+const SIGN_ON := 2.25
+const SMOLNA_FROM := 2.5
+const SMOLNA_TO := 3.9
+const SHOP_LIGHT := Color(1.0, 0.86, 0.68, 0.0)
+const SIGN_RED := Color(1.0, 0.04, 0.05, 0.0)
+const SIGN_WHITE := Color(1.0, 0.95, 0.88, 0.0)
 const TRAM_SPEED := 13.0
 ## The track along Aleje and out on the viaduct (centrum.json trams), with the deck of each leg, and how
 ## far along it the picture's left edge is.
@@ -88,6 +97,7 @@ func _build() -> void:
 	var list: Array[Dictionary] = []
 	_tower_windows(g, list)
 	_head_windows(g, list)
+	_table_windows("smolna_10", list)
 	_panes = _pane_mesh(self, list)
 	_build_tram()
 	_head_lamp = OmniLight3D.new()
@@ -175,6 +185,55 @@ func _head_windows(g: float, list: Array[Dictionary]) -> void:
 	_cut(_at(ue, v1), _at(ue, -0.3), y0, y1, end, -1, 0.57, 0.43, list)
 
 
+## A site's windows, shop glass and sign from the table its builder filled (facade_kit.gd reel_sites).
+func _table_windows(site: String, list: Array[Dictionary]) -> void:
+	# The city builds a site more than once (its sectors): each pane counts once.
+	var rows: Array[Dictionary] = []
+	var seen := {}
+	for row: Dictionary in FacadeKit.reel_sites.get(site, []):
+		var spot := [((row["centre"] as Vector3) * 50.0).round(), row["kind"], roundi(float(row["w"]) * 50.0)]
+		if not seen.has(spot):
+			seen[spot] = true
+			rows.append(row)
+	var spans := {}   # a flat's window along the wall: x from, y to
+	for row: Dictionary in rows:
+		var key := "%s/%d/%d" % [row["face"], row["floor"], row["flat"]]
+		var at := (row["centre"] as Vector3).dot(row["right"])
+		var half := float(row["w"]) * 0.5
+		var had: Vector2 = spans.get(key, Vector2(INF, -INF))
+		spans[key] = Vector2(minf(had.x, at - half), maxf(had.y, at + half))
+	for row: Dictionary in rows:
+		var key := "%s/%d/%d" % [row["face"], row["floor"], row["flat"]]
+		var span: Vector2 = spans[key]
+		var width := maxf(span.y - span.x, 0.01)
+		var pane := {"at": (row["centre"] as Vector3) + (row["out"] as Vector3) * 0.012, "right": row["right"],
+				"w": row["w"], "h": row["h"], "flat": -2,
+				"u": ((row["centre"] as Vector3).dot(row["right"]) - float(row["w"]) * 0.5 - span.x) / width,
+				"du": float(row["w"]) / width, "on": SHOP_ON, "lamp": SHOP_LIGHT, "gain": 1.0}
+		match String(row["kind"]):
+			"sign":
+				pane["on"] = SIGN_ON
+				pane["lamp"] = SIGN_RED if row["face"] == "sign_ten" else SIGN_WHITE
+				pane["gain"] = 1.8
+				if row.has("ring"):
+					pane["lamp"] = Color(SIGN_RED, 0.1)
+					pane["u"] = float(row["ring"]) / float(row["w"])
+					pane["du"] = float(row["ring"]) / float(row["h"])
+			"window", "blind":
+				var id := Vector3i(100 + absi(String(row["face"]).hash()) % 1000, row["floor"], row["flat"])
+				if not _flat_ids.has(id):
+					var h := _hash(row["floor"] * 3.0 + id.x, row["flat"] * 11.0 + 2.0)
+					_flat_ids[id] = _flats.size()
+					_flats.append({"id": id, "seed": h, "wake": INF if h < AWAY else lerpf(SMOLNA_FROM, SMOLNA_TO, _hash(h * 41.0, 5.0)),
+							"lamp": TELEVISION if h > 0.94 else Color(LAMPS[int(h * 53.0) % 4], 1.0),
+							"gain": lerpf(0.5, 1.45, _hash(h * 90.0, 3.0))})
+				pane["flat"] = _flat_ids[id]
+				if row["kind"] == "blind":
+					pane["cloth"] = true
+		list.append(pane)
+	print("reel: %s %d rows" % [site, rows.size()])
+
+
 func _pane_mesh(parent: Node3D, list: Array[Dictionary]) -> MultiMesh:
 	var mm := MultiMesh.new()
 	mm.transform_format = MultiMesh.TRANSFORM_3D
@@ -254,7 +313,7 @@ func _flat_level(f: Dictionary, t: float) -> float:
 	if t >= 9.0:
 		return 0.9 * _switch(t - 9.5, 0.0) if id.x == 0 and Vector2i(id.y, id.z) == NEIGHBOUR else 0.0
 	var fall := 0.0
-	if t < 1.1:
+	if t < 1.1 and id.x < 100:
 		# The first strike's light runs down the floors: a band four floors tall.
 		var front := lerpf(20.0, -5.0, clampf((t - 0.1) / 0.8, 0.0, 1.0))
 		fall = clampf(1.0 - absf(id.y - front - 2.0) / 2.4, 0.0, 1.0) * (0.45 + 0.75 * h) if t >= 0.1 else 0.0
@@ -291,7 +350,10 @@ func _pose(t: float) -> void:
 		var p: Dictionary = list[i]
 		var level := head
 		var seed_ := 0.4
-		if _flat_of[i] < 0:
+		if _flat_of[i] == -2:
+			level = _switch(t - float(p["on"]), 0.85) * float(p["gain"]) if t < 9.0 else 0.0
+			_panes.set_instance_color(i, p["lamp"])
+		elif _flat_of[i] < 0:
 			_panes.set_instance_color(i, _head_colour(_head_u[i], t))
 		else:
 			var f := _flats[_flat_of[i]]
@@ -299,9 +361,10 @@ func _pose(t: float) -> void:
 			seed_ = f["seed"]
 			# A flat's second room keeps to itself, except while the strike's light runs past.
 			var id: Vector3i = f["id"]
-			if t > 1.1 and float(p["u"]) >= (0.5 if id.x == 0 else 0.55) and _hash(seed_ * 33.0, 2.0) < ROOM_OFF and Vector2i(id.y, id.z) != AWAKE:
+			if t > 1.1 and float(p["u"]) >= (0.5 if id.x == 0 else 0.55) and id.x < 100 and _hash(seed_ * 33.0, 2.0) < ROOM_OFF and Vector2i(id.y, id.z) != AWAKE:
 				level = 0.0
-			_panes.set_instance_color(i, f["lamp"])
+			var lamp: Color = f["lamp"]
+			_panes.set_instance_color(i, Color(lamp * 0.5, 0.2) if p.has("cloth") else lamp)
 		_panes.set_instance_custom_data(i, Color(level, seed_, p["u"], p["du"]))
 	_head_lamp.light_color = _head_colour(0.8, t)
 	_head_lamp.light_energy = head * 0.9
