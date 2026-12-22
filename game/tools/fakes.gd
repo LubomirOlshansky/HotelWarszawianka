@@ -250,6 +250,19 @@ class Hud extends CanvasLayer:
 		ambient.append(a)
 		ambient_en.append(b)
 
+	var nitro_held := false
+	var capture_nitro_taps := false
+	var nitro_taps := 0
+	var nitro_display: Array = []
+
+	func consume_nitro_taps() -> int:
+		var taps := nitro_taps
+		nitro_taps = 0
+		return taps
+
+	func set_nitro(owned: bool, charge: float, bottles := 2, burning := false) -> void:
+		nitro_display = [owned, charge, bottles, burning]
+
 	func set_minimap_dots(points: PackedVector2Array, _colours: PackedColorArray) -> void:
 		mini_dots = points.size()
 
@@ -260,9 +273,11 @@ class Hud extends CanvasLayer:
 	var status_chase := false
 	var status_goal := Vector3.INF
 	var status_source := ""
+	var status_owner := 0
 
 	func show_status(t: String, c: String, d: String, h: String, p: float, a: Color, b := "", i := {}, he := "", chase := false, facts := {}) -> void:
 		icons = i
+		status_owner = facts.get("owner", 0)
 		status_goal = facts.get("nav_goal", Vector3.INF)
 		status_source = facts.get("nav_source", "")
 		status_chase = chase
@@ -276,8 +291,16 @@ class Hud extends CanvasLayer:
 		tint = a
 		badge = b
 
+	func update_boat_status(owner: int, clock: String, fill: float) -> bool:
+		if status_owner != owner:
+			return false
+		count = clock
+		progress = fill
+		return true
+
 	func hide_status() -> void:
 		icons = {}
+		status_owner = 0
 		status = ""
 		count = ""
 		distance = ""
