@@ -21,6 +21,31 @@ const FONT := preload("res://fonts/ui/IBMPlexSans-SemiBold.ttf")
 ## The line of post.gdshader that decides whether a pixel mirrors the street.
 const MIRROR_TEST := "if (abs(n.y) > 0.92 && strength > 0.01) {"
 ## And the one its picture of the street is finished at.
+const TAIL_LINE := "	COLOR.a *= mix(1.0, wet * (1.0 + 0.65 * braking), tail);"
+## The tail lamps in the wet road: a long soft smear under each, broken up by the water, gone well
+## before its own edge. The game's streaks are six triangles each, a hard red dart from a few metres.
+const TAIL_SMEAR := """shader_type spatial;
+render_mode unshaded, blend_add, depth_draw_never, cull_disabled, fog_disabled, shadows_disabled;
+#include "res://shaders/common.gdshaderinc"
+global uniform float lights_on;
+global uniform float wetness;
+uniform float brake = 0.0;
+varying vec3 world;
+void vertex() {
+	world = (MODEL_MATRIX * vec4(VERTEX, 1.0)).xyz;
+	vec4 view = MODELVIEW_MATRIX * vec4(VERTEX, 1.0);
+	view.z += 0.45;  // over the road's own layers (ground.gdshader), not over the wheels
+	POSITION = PROJECTION_MATRIX * view;
+}
+void fragment() {
+	float x = (UV.x - 0.5) * 2.0;
+	float across = exp(-x * x * 7.0) * (1.0 - x * x);
+	float along = smoothstep(0.0, 0.16, UV.y) * exp(-UV.y * 2.6) * (1.0 - UV.y);
+	float water = 0.6 + 0.4 * value_noise(world.xz * vec2(9.0, 9.0));
+	float a = across * along * water * smoothstep(0.1, 0.6, wetness) * lights_on;
+	ALBEDO = vec3(1.0, 0.07, 0.04) * a * 0.34 * (1.0 + 0.65 * brake);
+}
+"""
 const BEFORE_SKY := "	if (sky_amount > 0.0 && texture(depth_tex, SCREEN_UV).r <= 0.0) {"
 ## The dark under the car and, darkest, where each tyre meets the road: no light of the night reaches there.
 const CONTACT := """	{
@@ -99,6 +124,8 @@ var _read_at := Vector3.INF
 var _blades: MeshInstance3D
 var _wipe := 0.0
 var _post: ShaderMaterial
+var _smear: ShaderMaterial
+var _beams: MeshInstance3D  # the game's own lamp light on the road, its tail streaks left out
 var _wheels: Array[Node3D] = []
 var _hubs: Array[Node3D] = []
 var _rims: Array[MeshInstance3D] = []
@@ -134,6 +161,7 @@ func set_paint(paint: Color, glow: float) -> void:
 ## 0..1: the brake lights.
 func set_brake(amount: float) -> void:
 	_mat.set_shader_parameter("brake", amount)
+	_smear.set_shader_parameter("brake", amount)
 
 
 ## Turntables only: lamps of its own, and rain on the body without the weather.
@@ -151,6 +179,7 @@ func pose_wheels(blur: float, steer: float) -> void:
 func _build(paint: Color, glow: float) -> void:
 	_ride = Node3D.new()
 	add_child(_ride)
+	_add_smears()
 	_mat = ShaderMaterial.new()
 	_mat.shader = SHADER
 	set_paint(paint, glow)
@@ -188,8 +217,44 @@ func _add(part: Part) -> void:
 	_ride.add_child(mi)
 
 
+func _add_smears() -> void:
+	_smear = ShaderMaterial.new()
+	_smear.shader = Shader.new()
+	_smear.shader.code = TAIL_SMEAR
+	_smear.render_priority = 1  # after the post pass, as glow.gdshader
+	for side: float in [-1.0, 1.0]:
+		var quad := PlaneMesh.new()
+		quad.size = Vector2(1.1, 3.4)
+		var smear := MeshInstance3D.new()
+		smear.mesh = quad
+		smear.material_override = _smear
+		smear.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		smear.position = Vector3(side * 0.70, 0.02, 1.95 + quad.size.y * 0.5)
+		_ride.add_child(smear)
+
+
+## The beams mesh beside this car (car.gd's or a reel rig's) keeps its headlights and loses its streaks.
+func _take_streaks() -> void:
+	if _beams != null or get_parent() == null:
+		return
+	for node: Node in get_parent().get_children():
+		var mi := node as MeshInstance3D
+		if mi == null or mi.get_instance_shader_parameter(&"player_beams") != true:
+			continue
+		_beams = mi
+		var own := mi.material_override as ShaderMaterial
+		if own == null or not own.shader.code.contains(TAIL_LINE):
+			push_error("film_car: glow.gdshader's tail line has changed; its hard red streaks stay")
+			return
+		var bare := own.duplicate() as ShaderMaterial
+		bare.shader = Shader.new()
+		bare.shader.code = own.shader.code.replace(TAIL_LINE, "	COLOR.a *= 1.0 - tail;")
+		mi.material_override = bare
+
+
 func _process(dt: float) -> void:
 	_keep_dry()
+	_take_streaks()
 	var at := global_position
 	if not _settled:
 		_stand(dt)
