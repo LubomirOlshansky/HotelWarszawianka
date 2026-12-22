@@ -287,7 +287,10 @@ const TOTAL := 43589
 ## street, so those kerb colliders split or go: 42987 → 42971, `--record` on a fresh bake of the head merged with main.
 ## 2026-12-22 Smolna 10 rebuilt (#1867): four overlapping rectangles (16 edges) became one slab and its shop
 ## (4 + 6 edges), two faces an edge: 42971 → 42959, `--record`, the runtime and the baked sectors the same.
-const TOTAL_TYPED := 42959
+## 2026-12-22, the nine houses behind Młotek (landmarks/okolnik.gd, #1877): they stand on their own clean rings
+## in place of the map's outlines: 42959 → 42924, `--record` on a fresh bake of the branch with #1867 and main
+## merged in (TOTAL not measured again).
+const TOTAL_TYPED := 42924
 
 var problems: Array[String] = []
 var verbose := false
