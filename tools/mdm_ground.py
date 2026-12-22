@@ -55,7 +55,7 @@ ISLAND = [(13.0, 44.0), (131.8, 44.0), (131.9, 26.4), (77.1, 26.6), (67.3, 25.5)
           (29.0, 8.2), (17.4, 2.0), (15.1, 0.8), (12.7, 0.0), (12.7, 20.4), (4.9, 20.6), (2.6, 20.2),
           (0.0, 18.7), (0.1, 23.5), (0.1, 28.8), (0.8, 27.6), (1.9, 26.9), (2.9, 26.6), (13.0, 26.6)]
 # The real car park's asphalt is a paler, more worn grey than the roadways round it (3D view).
-TONE = "#62656a"
+TONE = "#8a8c8f"
 # The west roadway's kerb (centrum.json kerbs, the island's west side) and the tram side.
 WEST_KERB = [(15.1, 0.8), (17.4, 2.0), (29.0, 8.2), (57.3, 22.6), (67.3, 25.5), (77.1, 26.6), (140.7, 26.4)]
 EAST_KERB = [(10.0, 44.0), (140.0, 44.0)]
