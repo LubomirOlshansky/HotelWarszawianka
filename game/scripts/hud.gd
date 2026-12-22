@@ -1827,21 +1827,10 @@ func set_radio_colour(c: Color) -> void:
 
 
 ## The bitmap supplies HELI. Keep the existing CAR silhouette available throughout flight.
+## The vehicle button's art is a painted icon (art/ui/heli.png, car.png): the helicopter while
+## driving, the car while flying (set_flying swaps it). Nothing is drawn on top of it.
 func _draw_vehicle() -> void:
-	var b := _vehicle_button
-	var c := b.size * 0.5
-	var held := b.is_pressed()
-	var ink := ACCENT if held else INK
-	var u := pt
-	if flying:
-		# A small car from the side: body, cabin, two wheels.
-		b.draw_rect(Rect2(c + Vector2(-11, -1) * u, Vector2(22, 7) * u), ink)
-		b.draw_colored_polygon(PackedVector2Array([c + Vector2(-6, -1) * u, c + Vector2(-3, -7) * u, c + Vector2(5, -7) * u, c + Vector2(8, -1) * u]), ink)
-		b.draw_colored_polygon(PackedVector2Array([c + Vector2(1.5, -2) * u, c + Vector2(1.5, -5.6) * u, c + Vector2(4.4, -5.6) * u, c + Vector2(6.4, -2) * u]), UiKit.NEON_CYAN)
-		for x: float in [-6.0, 6.0]:
-			b.draw_circle(c + Vector2(x, 6.5) * u, 3.2 * u, ink)
-			b.draw_circle(c + Vector2(x, 6.5) * u, 1.3 * u, CARD_BG)
-		return
+	pass
 
 
 ## Keep the radio data API independent of the fixed station label.
@@ -3963,7 +3952,7 @@ func set_flying(on: bool) -> void:
 	_refresh_nav_distance()
 	_drop_arrows()
 	set_vehicle_shown(vehicle_shown)
-	_vehicle_button.get_child(0).visible = not on
+	((_vehicle_button.get_child(0)) as TextureRect).texture = load("res://art/ui/car.png" if on else "res://art/ui/heli.png")
 	_vehicle_button.queue_redraw()
 	brake = false
 	_brake_index = -1
