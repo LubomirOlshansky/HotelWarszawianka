@@ -3694,12 +3694,39 @@ static func sunk_entry(e: Dictionary, ha: float, step: float) -> Dictionary:
 			"coping": bool(e.get("coping", true)), "raise": bool(e.get("raise", false)), "water": bool(e.get("water", false))}
 
 
+## The sunken places by SUNK_CELL m cell, for `sunk_floor`: every ground height inside their common
+## box (most of the centre) walked all of them, a second of the launch (2026-12-22). Made at the first
+## question and again when `_sunk` has grown or shrunk (a site adds its own, a check drops some).
+const SUNK_CELL := 32.0
+var _sunk_cells := {}
+var _sunk_cells_of := -1
+
+
+## Built aside and handed over whole: the streamer's thread and the main thread both read heights.
+func _index_sunk() -> void:
+	var cells := {}
+	for sk: Dictionary in _sunk:
+		if not sk.has("box"):
+			continue  # a check's bare ring (check_barrier_rules.gd): no floor to give
+		var box: Rect2 = sk["box"]
+		for i in range(floori(box.position.x / SUNK_CELL), floori(box.end.x / SUNK_CELL) + 1):
+			for j in range(floori(box.position.y / SUNK_CELL), floori(box.end.y / SUNK_CELL) + 1):
+				var cell := Vector2i(i, j)
+				if not cells.has(cell):
+					cells[cell] = []
+				(cells[cell] as Array).append(sk)
+	_sunk_cells = cells
+	_sunk_cells_of = _sunk.size()
+
+
 ## A sunken ring's floor at a point (its ring, or `grown` its ring grown for the drawn ground),
 ## the lowest of those holding it; INF where none does.
 func sunk_floor(x: float, z: float, grown := false) -> float:
 	var p := Vector2(x, z)
 	var best := INF
-	for sk: Dictionary in _sunk:
+	if _sunk_cells_of != _sunk.size():
+		_index_sunk()
+	for sk: Dictionary in _sunk_cells.get(Vector2i(floori(x / SUNK_CELL), floori(z / SUNK_CELL)), []):
 		if not (sk["box"] as Rect2).has_point(p):
 			continue
 		if not Geometry2D.is_point_in_polygon(p, sk["grown"] if grown else sk["ring"]):

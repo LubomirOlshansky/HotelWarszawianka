@@ -15,6 +15,7 @@ extends SceneTree
 ##   godot --headless --path game --script res://tools/check_quay_walls.gd [-- --verbose --without=PREFIX]
 ## --without=PREFIX drops the SUNKEN floors whose key starts with it (the before count of a fix).
 ## Part 2: the river at the quay walls' feet, flat to the wall (WET_STEP below).
+## Part 3: `sunk_floor`'s cells find the same floor as a walk over every sunken place (`_sunk_lookup`).
 
 const MapBuilder := preload("res://scripts/map_builder.gd")
 const MAP_PATH := "res://map/centrum.json"
@@ -118,11 +119,15 @@ func _process(_delta: float) -> bool:
 		for s in places:
 			print("  railing on a slope: " + s)
 	var wet := _river_floors(data, verbose)
+	var lost := _sunk_lookup()
 	if slope > SLOPE_MAX:
 		print("check_quay_walls: FAIL, %d m of waterfront railing on a slope into the water (max %d)" % [slope, SLOPE_MAX])
 		quit(1)
 	elif wet > 0:
 		print("check_quay_walls: FAIL, %d problems where a quay wall meets the river" % wet)
+		quit(1)
+	elif lost > 0:
+		print("check_quay_walls: FAIL, sunk_floor's cells miss a sunken floor at %d points" % lost)
 		quit(1)
 	else:
 		print("check_quay_walls: OK")
@@ -238,3 +243,34 @@ func _river_level(box: Rect2, water: Array[PackedVector2Array]) -> float:
 		return INF
 	hs.sort()
 	return hs[hs.size() / 2]
+
+
+## `sunk_floor` looks a sunken place up by cell (2026-12-22, for the launch): it must find what a walk
+## over every place finds, also after one is added to or dropped from the list. Returns the points where
+## it does not: each ring's corners and middle, and a 1 m step round each.
+func _sunk_lookup() -> int:
+	var lost := _sunk_misses()
+	var all: Array[Dictionary] = map._sunk.duplicate()
+	map._sunk = all.slice(0, all.size() - 1)
+	lost += _sunk_misses()
+	map._sunk.append(all[-1])
+	lost += _sunk_misses()
+	print("check_quay_walls: sunk_floor's cells: %d of %d sunken places, %d points wrong" % [map._sunk.size(), all.size(), lost])
+	return lost
+
+
+func _sunk_misses() -> int:
+	var lost := 0
+	for at: Dictionary in map._sunk:
+		var ring: PackedVector2Array = (at["grown"] as PackedVector2Array).duplicate()
+		ring.append((at["box"] as Rect2).get_center())
+		for q in ring:
+			for step: Vector2 in [Vector2.ZERO, Vector2.LEFT, Vector2.RIGHT, Vector2.UP, Vector2.DOWN]:
+				var p := q + step
+				var want := INF
+				for sk: Dictionary in map._sunk:
+					if (sk["box"] as Rect2).has_point(p) and Geometry2D.is_point_in_polygon(p, sk["grown"]):
+						want = minf(want, map.sunk_level(sk, p))
+				if map.sunk_floor(p.x, p.y, true) != want:
+					lost += 1
+	return lost
