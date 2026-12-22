@@ -258,12 +258,12 @@ vec3 typed_pane(vec3 col, float p, out vec3 glow) {
 // The room behind a home's window (facade_kit.gd kit_home_window; the look F chose from the Młotek
 // reel, 2026-12-22): on top of typed_pane's day colour and lit or dark state, the lamp's pool, a
 // ceiling that catches the most light, furniture dark on the sill, and the flat's curtains, which show
-// as pale cloth by day. `q` is the place in the whole window (0..1, y up). `code` is -2 - (kind +
+// as pale cloth by day. `q` is the place in the whole window (0..1, y up). `code` is -100 - (kind +
 // seed): kind 0 nothing, 1 side curtains, 2 drawn, 3 a half-lowered blind, 4 a TV, 5 a cool lamp;
 // the seed is the flat's. Masks only, one return and no calls (the Adreno budget).
 vec3 home_room(vec3 pane, vec2 q, float code, inout vec3 glow) {
-	float kind = floor(-2.0 - code);
-	float seed = fract(-2.0 - code);
+	float kind = floor(-100.0 - code);
+	float seed = fract(-100.0 - code);
 	vec4 r = fract(seed * vec4(7.13, 13.71, 29.37, 53.93));
 	vec3 lit = vec3(step(0.001, glow.r));
 	vec2 d = vec2((q.x - mix(0.2, 0.8, r.x)) * 1.7, (q.y - 0.86) * 1.1);
@@ -1278,11 +1278,11 @@ vec3 landmark(int mode, float param, vec3 col, vec2 uv, float top, bool wall, ve
 		return c;
 	} else if (mode == M_PANE) {
 		// One pane of a modelled block: param packs its night (class, rank, colour), so it is lit whole.
-		// A home's window says so with its height (below -1.5) and carries its room in uv.
+		// A home's window says so with its height (below -99, deeper than any real pane) and carries its room in uv.
 		vec3 pane = typed_pane(col, param, glow);
 		vec3 bare = glow;
 		vec3 room = home_room(pane, uv, top, glow);
-		float home = step(top, -1.5);
+		float home = step(top, -99.0);
 		glow = mix(bare, glow, home);
 		return mix(pane, room, home);
 	} else if (mode == M_ICE) {
