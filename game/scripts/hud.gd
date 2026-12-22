@@ -8640,7 +8640,7 @@ const HINT_HOLD := 3.0
 var _hint_key := ""
 var _hint_left := 0.0
 ## The instructions this quest already showed long enough to read. An instruction that stepped aside
-## for a line of talk used to come back after every line: "Head for the teal beacon" six times in one ride.
+## for a line of talk used to come back after every line: "Head for the teal beacon" four times in one ride.
 var _hints_read := {}
 var _digits := RegEx.create_from_string("[0-9]+([.,:][0-9]+)*")
 ## The road ahead stays clear of bubbles from this speed (km/h); the boxes along it (points).
