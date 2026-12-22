@@ -44,7 +44,7 @@ The car is stopped by the outlines' rings (the courts are open). Trees (map data
 4 candelabra planes in Plater's court (x -2239..-2225, z 173..190), 3 young limes and maples on the
 Żelazna front, 3 cherries along the glass street's south side, 2 in Galwan's west court. KROWA 2.0,
 the milk bar, queues on Plater's Żelazna front (crowds.gd `MILK`); the chill crowd (`chill_norblin`,
-30 people) stands at the court's mouth on the glass street. Open: the lit windows at night, the
+14 people) stands on the machine square; the lane's guests and strollers are docs/areas/norblin.md. Open: the lit windows at night, the
 climbers (no photo), the glass street's roof (the map's 2018 LoD2 halls stand on it).
 
 ## 7. Detail level and budget
@@ -63,4 +63,4 @@ L2, triangle budget 4500 (an exception to the L2 limit: two office blocks in one
 | plant rooms | boxes x 2 | 6 x 4 x 2.7 m | long axis | M_STONE | 4 roof |
 | terraces | deck + 4 planters + trees | 6.8 m | NORBLIN_TERRACES | M_STONE | 1 identity |
 
-F's photos and look check (2026-11-03): open lane between white workshops and the copper-clad blocks, no chimney. Applied: copper base lit on the south faces, finned dark storeys with the top two set back, the glass-roofed passage between Galwan and Plater, the white workshops and the glazed hall under dark zinc hips. Left: the gate and its sign, café tables, the lane-end pavilion, the stage pavilion.
+F's photos and look check (2026-11-03): open lane between white workshops and the copper-clad blocks, no chimney. Applied: copper base lit on the south faces, finned dark storeys with the top two set back, the glass-roofed passage between Galwan and Plater, the white workshops and the glazed hall under dark zinc hips. Left: the lane-end pavilion. The gate and its sign, the gardens, the stage and the machines are the place `norblin_lane.gd` since 2026-12-22 (docs/areas/norblin.md), not this site.

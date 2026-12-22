@@ -49,6 +49,7 @@ const BoulevardLife := preload("res://scripts/boulevard_life.gd")
 const KladkaLife := preload("res://scripts/kladka_life.gd")
 const JarmarkLife := preload("res://scripts/jarmark_life.gd")
 const WiechaLife := preload("res://scripts/wiecha_life.gd")
+const NorblinLife := preload("res://scripts/norblin_life.gd")
 const Props := preload("res://scripts/props.gd")
 const LaneGraph := preload("res://scripts/lane_graph.gd")
 const ScooterZones := preload("res://scripts/scooter_zones.gd")
@@ -615,6 +616,7 @@ var _jm_on := false
 ## Pasaż Wiecha at Christmas (wiecha_life.gd, F 2026-11-22) the same way; the market and the pasaż are
 ## 150 m apart, so when both are near the nearer one's strollers walk.
 var _wx_on := false
+var _nb_on := false  # Fabryka Norblina's strollers (norblin_life.gd)
 ## The footbridge's passers-by's lines said (check_life reads it).
 var kladka_lines := 0
 var blvd_lines := 0
@@ -3555,7 +3557,8 @@ func _blvd_near(eye: Vector2) -> bool:
 	_jm_on = amount > 0.0 and not _blvd_on and not _kl_on and JarmarkLife.near(eye, _hour) \
 			and not (wx_near and eye.distance_to(WiechaLife.centre()) < eye.distance_to(JarmarkLife.centre()))
 	_wx_on = wx_near and not _jm_on
-	return _blvd_on or _kl_on or _jm_on or _wx_on
+	_nb_on = amount > 0.0 and not (_blvd_on or _kl_on or _jm_on or _wx_on) and NorblinLife.near(eye, _hour)
+	return _blvd_on or _kl_on or _jm_on or _wx_on or _nb_on
 
 
 ## The patrol's figures and dog now: BoulevardLife.patrol_figures for the hour's kind and pairs
@@ -3580,7 +3583,8 @@ func _blvd_target() -> Dictionary:
 func _blvd_sig() -> int:
 	var pose := _blvd_pose()
 	return (pose["figs"] as Array).size() | (1 if not (pose["dog"] as Array).is_empty() else 0) << 4 \
-			| _walkers_now(0.0).size() << 5 | _riders_now(0.0).size() << 11 | int(_kl_on) << 17 | int(_jm_on) << 18 | int(_wx_on) << 19
+			| _walkers_now(0.0).size() << 5 | _riders_now(0.0).size() << 11 | int(_kl_on) << 17 | int(_jm_on) << 18 | int(_wx_on) << 19 \
+			| int(_nb_on) << 20
 
 
 ## The walkers of the place that is up now (the steps' or the footbridge's), at clock `at_t`.
@@ -3591,6 +3595,8 @@ func _walkers_now(at_t: float) -> Array:
 		return JarmarkLife.walker_figures(at_t, _hour)
 	if _wx_on:
 		return WiechaLife.walker_figures(at_t, _hour)
+	if _nb_on:
+		return NorblinLife.walker_figures(at_t, _hour)
 	return BoulevardLife.walker_figures(at_t, _hour) if _blvd_on else []
 
 
@@ -3670,7 +3676,7 @@ func _blvd_talk(eye: Vector2, step: float) -> void:
 	if _kl_on:
 		_kl_talk(eye)
 		return
-	if _jm_on or _wx_on:
+	if _jm_on or _wx_on or _nb_on:
 		return
 	var kind := BoulevardLife.patrol_kind(_hour)
 	if kind == "":
