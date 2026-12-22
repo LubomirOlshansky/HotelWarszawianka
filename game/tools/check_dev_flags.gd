@@ -151,6 +151,9 @@ func _street_sample() -> void:
 		_fails.append("street sample does not pin the speed trap and roadworks day")
 	if not f._flag_soft or f._flag_collide != &"mid":
 		_fails.append("street sample does not use soft scenery and mid collisions")
+	f.parse_with(PackedStringArray(["--street-clubs", "--clock=14:00"]))
+	if not f.street_clubs or not f.street_report or f.live_clock != "14:00" or f.street_seconds != 300:
+		_fails.append("five-minute club report does not keep its requested clock")
 	f.parse_with(PackedStringArray(["--street-sample", "--street-route=aleje", "--street-seconds=300", "--traffic=busy"]))
 	if f.street_seconds != 300 or f.street_route != "aleje" or f._flag_traffic != 3:
 		_fails.append("street sample lost the long Busy Aleje override")

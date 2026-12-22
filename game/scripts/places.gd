@@ -51,6 +51,7 @@ const TABLE: Array[Dictionary] = [
 			"solo": ["spire"]},
 	{"key": "street_details", "script": "res://scripts/street_details.gd", "node": "StreetDetails", "tris": 96200, "own": 0},
 	{"key": "ratusz_hub", "script": "res://scripts/ratusz_hub.gd", "node": "RatuszHub", "tris": 14000, "own": 0},
+	{"key": "furniture_dressing", "script": "res://scripts/furniture_dressing.gd", "node": "FurnitureDressing", "tris": 900, "own": 0},
 	{"key": "park_details", "script": "res://scripts/park_details.gd", "node": "ParkDetails", "tris": 142000, "own": 0},
 	{"key": "light_garden", "script": "res://scripts/light_garden.gd", "node": "LightGarden", "tris": 25000, "own": 1},
 	{"key": "pkin_hoardings", "script": "res://scripts/pkin_hoardings.gd", "node": "PkinHoardings", "tris": 6000, "own": 0},

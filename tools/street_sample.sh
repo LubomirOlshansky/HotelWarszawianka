@@ -3,6 +3,7 @@
 #   GODOT=/path/to/godot DISPLAY=:83 tools/street_sample.sh
 #   tools/street_sample.sh --routes=hoza,powisle --seeds=17,43
 #   tools/street_sample.sh --headless --runtime --traffic-census
+#   tools/street_sample.sh --clubs --hours=12:55,13:15
 # --headless collects geometric projections without a renderer, for diagnostics.
 # --runtime uses the JSON sector split. --geometry-only omits sector mesh builds in headless runtime.
 # --traffic-census adds minute rows and the crash reaction audit.
@@ -26,6 +27,9 @@ quality=high
 density=low
 sample_limit=${NW_STREET_SAMPLE_LIMIT:-600}
 seconds=120
+club_args=()
+hours=(11:00)
+hours_set=0
 for arg in "$@"; do
 	case $arg in
 		--routes=*) route_list=${arg#--routes=}; routes=(${(s:,:)route_list}) ;;
@@ -34,12 +38,20 @@ for arg in "$@"; do
 		--runtime) map_args=(); city=runtime ;;
 		--geometry-only) geometry_args=(--street-geometry-only) ;;
 		--traffic-census) census_args=(--traffic-census) ;;
+		--clubs) club_args=(--street-clubs) ;;
+		--hours=*) hour_list=${arg#--hours=}; hours=(${(s:,:)hour_list}); hours_set=1 ;;
 		--quality=high|--quality=low) quality=${arg#--quality=} ;;
 		--traffic=low|--traffic=normal|--traffic=busy) density=${arg#--traffic=} ;;
 		--seconds=*) seconds=${arg#--seconds=} ;;
 		*) print -u2 -r -- "unknown option: $arg"; exit 2 ;;
 	esac
 done
+if (( ${#club_args} )); then
+	seconds=300
+	if (( ! hours_set )); then
+		hours=(12:55 13:15)
+	fi
+fi
 if (( ${#geometry_args} )) && [[ $mode != headless || $city != runtime ]]; then
 	print -u2 -r -- "street sample: --geometry-only requires --headless --runtime"
 	exit 2
@@ -64,8 +76,8 @@ if [[ $city == runtime && ( ! -f $GAME/map/index.json || ! -d $GAME/map/sectors 
 	print -u2 -r -- "street sample: the JSON sector split is required (tools/bake_sectors.py)"
 	exit 1
 fi
-if (( ${#routes} == 0 || ${#seeds} == 0 )); then
-	print -u2 -r -- "street sample: select at least one route and seed"
+if (( ${#routes} == 0 || ${#seeds} == 0 || ${#hours} == 0 )); then
+	print -u2 -r -- "street sample: select at least one route, seed and hour"
 	exit 2
 fi
 logs=$(mktemp -d "${TMPDIR:-/tmp}/street-sample.XXXXXXXX")
@@ -74,42 +86,48 @@ if (( ${#geometry_args} )); then
 fi
 print -u2 -r -- "street sample: $mode, $city, $quality, traffic $density, logs and JSON in $logs"
 reports=()
-for route in $routes; do
-	case $route in
-		marszalkowska|aleje|hoza|powisle) ;;
-		*) print -u2 -r -- "unknown street route: $route"; exit 2 ;;
-	esac
-	for route_seed in $seeds; do
-		if [[ $route_seed != <0-2147483647> ]]; then
-			print -u2 -r -- "invalid street seed: $route_seed"
-			exit 2
-		fi
-		stem="$logs/$route-$route_seed"
-		print -u2 -r -- "street sample: $route, seed $route_seed"
-		# Runtime loading pumps engine frames while the streaming worker is busy.
-		# The route ends itself at the requested moving time. Both caps cover a stalled run.
-		if ! XDG_DATA_HOME="$stem-user" perl -e 'alarm shift; exec @ARGV' "$sample_limit" "$GODOT" \
-				"${display_args[@]}" --path "$GAME" --audio-driver Dummy --resolution 960x540 \
-				--disable-vsync --fixed-fps 30 --quit-after $(( (seconds + 900) * 30 )) -- \
-				--nosave --free --notitle --no-input --street-sample "${map_args[@]}" "${census_args[@]}" "${geometry_args[@]}" \
-				"--quality=$quality" "--traffic=$density" \
-				"--street-route=$route" "--street-seed=$route_seed" "--street-seconds=$seconds" "--street-report=$stem.json" \
-				> "$stem.log" 2>&1; then
-			tail -30 "$stem.log" >&2
-			exit 1
-		fi
-		if [[ ! -s "$stem.json" ]] || rg -q '^SCRIPT ERROR:|^ERROR: (street report:|map:)' "$stem.log"; then
-			tail -30 "$stem.log" >&2
-			exit 1
-		fi
-		if (( ${#census_args} )) && ! rg -q '^traffic census: ' "$stem.log"; then
-			print -u2 -r -- "street sample: missing traffic census in $stem.log"
-			exit 1
-		fi
-		reports+=("$stem.json")
+for hour in $hours; do
+	if [[ ! $hour =~ '^([01][0-9]|2[0-3]):[0-5][0-9]$' ]]; then
+		print -u2 -r -- "invalid street hour: $hour"
+		exit 2
+	fi
+	for route in $routes; do
+		case $route in
+			marszalkowska|aleje|hoza|powisle) ;;
+			*) print -u2 -r -- "unknown street route: $route"; exit 2 ;;
+		esac
+		for route_seed in $seeds; do
+			if [[ $route_seed != <0-2147483647> ]]; then
+				print -u2 -r -- "invalid street seed: $route_seed"
+				exit 2
+			fi
+			stem="$logs/$route-$route_seed-${hour//:/}"
+			print -u2 -r -- "street sample: $route, seed $route_seed, $hour"
+			# Runtime loading pumps engine frames while the streaming worker is busy.
+			# The route ends itself at the requested moving time. Both caps cover a stalled run.
+			if ! XDG_DATA_HOME="$stem-user" perl -e 'alarm shift; exec @ARGV' "$sample_limit" "$GODOT" \
+					"${display_args[@]}" --path "$GAME" --audio-driver Dummy --resolution 960x540 \
+					--disable-vsync --fixed-fps 30 --quit-after $(( (seconds + 900) * 30 )) -- \
+					--nosave --free --notitle --no-input --street-sample "${map_args[@]}" "${census_args[@]}" "${geometry_args[@]}" \
+					"${club_args[@]}" "--quality=$quality" "--clock=$hour" "--traffic=$density" \
+					"--street-route=$route" "--street-seed=$route_seed" "--street-seconds=$seconds" "--street-report=$stem.json" \
+					> "$stem.log" 2>&1; then
+				tail -30 "$stem.log" >&2
+				exit 1
+			fi
+			if [[ ! -s "$stem.json" ]] || grep -Eq '^SCRIPT ERROR:|^ERROR: (street report:|map:)' "$stem.log"; then
+				tail -30 "$stem.log" >&2
+				exit 1
+			fi
+			if (( ${#census_args} )) && ! grep -Eq '^traffic census: ' "$stem.log"; then
+				print -u2 -r -- "street sample: missing traffic census in $stem.log"
+				exit 1
+			fi
+			reports+=("$stem.json")
+		done
 	done
 done
-python3 -I - "$mode" "$quality" "$city" "$density" "$seconds" "${#geometry_args}" "${reports[@]}" <<'PY'
+python3 -I - "$mode" "$quality" "$city" "$density" "$seconds" "${#club_args}" "${#geometry_args}" "${reports[@]}" <<'PY'
 """Print the completed runs together, preserving zero counts and absent first events."""
 from collections import Counter
 import json
@@ -121,8 +139,9 @@ quality = sys.argv[2]
 city = sys.argv[3]
 density = sys.argv[4]
 seconds = int(sys.argv[5])
-sector_meshes = sys.argv[6] == "0"
-headers = ["Route", "Seed", "Moving s", "Pacing s", "Seen", "Ind.", "Prov.", "/min",
+clubs_run = sys.argv[6] != "0"
+sector_meshes = sys.argv[7] == "0"
+headers = ["Route", "Hour", "Seed", "Moving s", "Pacing s", "Seen", "Ind.", "Prov.", "/min",
            "Curated", "Authored prepared", "Authored seen", "Max active", "Road mean µs", "Road p95 µs",
            "First s", "Quiet moving s", "Quiet wall s", "People view", "People ahead",
            "Walkers view", "Walkers ahead", "Walker mean µs", "Walker p95 µs"]
@@ -130,7 +149,11 @@ rows = []
 crashes = []
 authored_prepared = authored_seen = 0
 census_rows = []
-for path in sys.argv[7:]:
+club_rows = []
+repeat_gaps = []
+if clubs_run:
+    headers += ["Running", "Cycling", "Packs mean µs", "Packs p95 µs", "Draws mean", "Draws p95"]
+for path in sys.argv[8:]:
     with open(path, encoding="utf-8") as report:
         run = json.load(report)
     if not run["completed"] or not seconds - 0.01 <= run["moving_seconds"] <= seconds + 0.04:
@@ -175,7 +198,8 @@ for path in sys.argv[7:]:
         major_gap = min((b - a for a, b in zip(major, major[1:])), default=None)
         crash = run["crash_reactions"]
         crashes.append((cfg["route"], cfg["seeds"]["sample"], placed, exposed, crash, major_gap))
-    rows.append([cfg["route"], str(cfg["seeds"]["sample"]), f'{run["moving_seconds"]:.1f}',
+    hour = round(float(cfg["hour"]) * 60)
+    rows.append([cfg["route"], f'{hour // 60:02}:{hour % 60:02}', str(cfg["seeds"]["sample"]), f'{run["moving_seconds"]:.1f}',
                  f'{run["pacing_moving_seconds"]:.1f}', str(run["exposed"]), str(run["independent"]),
                  str(run["provoked"]), f'{run["events_per_moving_minute"]:.1f}', str(run["curated"]["exposed"]),
                  str(prepared), str(seen), str(run["max_consequential"]), f'{road["mean"]:.1f}', str(road["p95"]),
@@ -185,6 +209,22 @@ for path in sys.argv[7:]:
                  f'{sum(p["mean_ahead_30m"] for p in people):.1f}',
                  f'{walkers["mean_in_view"]:.1f}', f'{walkers["mean_ahead_30m"]:.1f}',
                  f'{timing["mean"]:.1f}', str(timing["p95"])])
+    if clubs_run:
+        clubs = run["clubs"]
+        packs, draws = run["packs_usec"], run["draw_calls"]
+        club_rows.append((clubs["running"], clubs["cycling"]))
+        rows[-1] += [str(clubs["running"]), str(clubs["cycling"]),
+                     f'{packs.get("mean", 0):.1f}', str(packs.get("p95", 0)),
+                     f'{draws.get("mean", 0):.1f}', str(draws.get("p95", 0))]
+        sightings = {}
+        for event in run["instances"].values():
+            if event["family"] not in ("running_club", "cycling_pack") or "exposed" not in event["times"]:
+                continue
+            club = event["id"].rsplit("#", 1)[0]
+            sightings.setdefault(club, []).append(event["times"]["exposed"])
+        for times in sightings.values():
+            times.sort()
+            repeat_gaps.extend(b - a for a, b in zip(times, times[1:]))
     road = Counter()
     windows = 0
     with Path(path).with_suffix(".log").open(encoding="utf-8") as log:
@@ -233,5 +273,14 @@ if census_rows:
         print(f"{route:14} {seed:4}  {road['protected_junction_approach']:9}  "
               f"{road['turn_only_lane']:9}  {road['bus_lane']:8}  {road['edge_too_short']:10}  "
               f"{road['no_adjacent_lane']:11}")
+if club_rows:
+    count = len(club_rows)
+    either = sum(bool(a or b) for a, b in club_rows)
+    both = sum(bool(a and b) for a, b in club_rows)
+    for label, hits, gate in (("Either club", either, 0.7), ("Both kinds", both, 0.4)):
+        share = hits / count
+        print(f"{label}  {hits}/{count} ({share:.0%}), target {gate:.0%}, {'PASS' if share >= gate else 'BELOW'}")
+    count_fast = sum(gap < 120.0 for gap in repeat_gaps)
+    print(f"Named club repeats within 120 s  {count_fast}")
 PY
 print -u2 -r -- "street sample: finished in ${SECONDS}s"

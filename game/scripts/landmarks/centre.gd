@@ -1894,8 +1894,8 @@ const SKY_GLASS := Color("#548294")
 func _tarasy_skylight(poly: PackedVector2Array, y0: float, g: float) -> void:
 	var none := Color(0, 0, 0, 0)
 	var c := _centre(poly)
-	var clad := M_SKIN + float(S_PUNCHED) / 16.0
-	var belt := M_SKIN + float(S_RIBBON) / 16.0
+	var clad := skin_use(S_PUNCHED, Use.OFFICE)
+	var belt := skin_use(S_RIBBON, Use.OFFICE)
 	# Foot: dark lobby glass between the piers, a canopy slab at 5 m.
 	var foot := _largest(Geometry2D.offset_polygon(poly, -1.0, Geometry2D.JOIN_MITER))
 	if foot.size() < 3:
@@ -2654,37 +2654,6 @@ func _rondo_arm_bed(q: PackedVector2Array, tint: int) -> void:
 		for piece in Geometry2D.intersect_polygons(ribbon, p):
 			if piece.size() >= 3 and not Geometry2D.is_polygon_clockwise(piece):
 				_drape_cap(piece, 0.53, RONDO_YELLOW if tint == 0 else RONDO_RED)
-
-
-## A flat top over `poly` draped on the terrain `lift` m over it: cut into DRAPE_CELL m cells,
-## each piece triangulated with its corners at the ground's height there (a square or a long
-## island falls 0.5-1 m across, so one flat cap would sink at one end and float at the other).
-const DRAPE_CELL := 3.0
-func _drape_cap(poly: PackedVector2Array, lift: float, col: Color) -> void:
-	var box := _box_of([poly])
-	var x := floorf(box.position.x / DRAPE_CELL) * DRAPE_CELL
-	while x < box.end.x:
-		var z := floorf(box.position.y / DRAPE_CELL) * DRAPE_CELL
-		while z < box.end.y:
-			var cell := PackedVector2Array([Vector2(x, z), Vector2(x + DRAPE_CELL, z), Vector2(x + DRAPE_CELL, z + DRAPE_CELL), Vector2(x, z + DRAPE_CELL)])
-			for piece in Geometry2D.intersect_polygons(poly, cell):
-				if piece.size() < 3 or Geometry2D.is_polygon_clockwise(piece):
-					continue
-				var idx := Geometry2D.triangulate_polygon(piece)
-				for i in range(0, idx.size(), 3):
-					var a := piece[idx[i]]
-					var b := piece[idx[i + 1]]
-					var c := piece[idx[i + 2]]
-					if absf((b - a).cross(c - a)) < 0.001:
-						continue
-					_tri(_dv(a, lift), _dv(b, lift), _dv(c, lift), Vector3.UP, col, Vector2(-1, -1), Vector2(-1, -1), Vector2(-1, -1), -1.0)
-			z += DRAPE_CELL
-		x += DRAPE_CELL
-
-
-## A point on the terrain `lift` m up.
-func _dv(p: Vector2, lift: float) -> Vector3:
-	return Vector3(p.x, map.terrain_height(p.x, p.y) + lift, p.y)
 
 
 ## A low draped slab: walls round `poly` from 0.3 m under the terrain to `lift` over it, the top
@@ -6776,7 +6745,7 @@ func _build_central_point(site: Dictionary) -> void:
 		var h: float = part["h"]
 		if h > 60.0:
 			_prism(ring, _g + CENTRAL_POINT_PODIUM, _g + CENTRAL_POINT_DECK, CENTRAL_POINT_BLUE, CENTRAL_POINT_ROOF,
-					M_SKIN + float(S_FINS) / 16.0)
+					skin_use(S_FINS, Use.OFFICE))
 			# The dark screen continues the shaft's exterior plane to the architectural top.
 			_parapet(ring, _g + CENTRAL_POINT_DECK, 86.0 - CENTRAL_POINT_DECK, CENTRAL_POINT_GRILLE)
 			_central_point_shaft(ring)
@@ -6958,13 +6927,13 @@ const CENTRAL_POINT_LIGHT := Color("#f5dfbd")
 
 
 func _central_point_shaft(ring: PackedVector2Array) -> void:
+	kit_use(Use.SERVICE)
 	for i in ring.size():
 		var b := ring[(i + 1) % ring.size()]
 		var width := ring[i].distance_to(b)
 		if width < 3.0:
 			continue
 		kit_front_out(ring[i], b, _out(ring, ring[i], b))
-		kit_night("office_rows")
 		kit_curtain(0.1, width - 0.1, _g + 81.62, _g + 85.86, 2.15, 2.2,
 				CENTRAL_POINT_BLUE.darkened(0.27), CENTRAL_POINT_GRILLE, CENTRAL_POINT_SILVER.darkened(0.46))
 		kit_face(0.13)
@@ -7002,6 +6971,7 @@ func _central_point_podium_face(a: Vector2, b: Vector2, ring: PackedVector2Array
 
 
 func _central_point_ground(ring: PackedVector2Array) -> void:
+	kit_use(Use.RETAIL)
 	for i in ring.size():
 		var a := ring[i]
 		var b := ring[(i + 1) % ring.size()]
@@ -7010,7 +6980,6 @@ func _central_point_ground(ring: PackedVector2Array) -> void:
 		if width < 2.9 or out.y < -0.6:
 			continue
 		kit_front_out(a, b, out)
-		kit_night("office_rows")
 		var count := maxi(1, roundi(width / 3.8))
 		var step := width / float(count)
 		for j in count:

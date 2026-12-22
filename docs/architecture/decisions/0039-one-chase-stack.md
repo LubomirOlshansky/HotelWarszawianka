@@ -42,6 +42,13 @@ from the live player position while unseen; races carry a strong gap boost (to x
 - A new race is a `game/data/chase_courses.json` record (start, via gates, finish, drivers,
   shortcuts, police, loss outcome) plus its activity's words and pay; no driving code.
 
+### Update (C6a)
+
+A racing or chasing car locks its chosen junction movement on approach and keeps it until its
+whole body clears. A proved hard failure can release the movement early, and an occupied connector
+keeps its geometry until the car clears or physically retreats. LaneMoves releases any lane
+claim at connector entry while the connector takes over the car's pose.
+
 ## Consequences
 - The chase PRs of the plan (phases 3, 5 and 6) build to this; `tajny_klient.gd`, `rivals.gd`, `street_meet.gd`,
   `police.gd` and `crazy_route.gd` move onto the shared policy over time.

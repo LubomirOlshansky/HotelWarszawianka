@@ -309,6 +309,7 @@ func _node(parent: Node, mesh: Mesh) -> MeshInstance3D:
 ## The car's box for the player's car to bump into (layer 1, as the walls), off while it hangs.
 func _collider(parent: Node3D) -> StaticBody3D:
 	var b := StaticBody3D.new()
+	b.set_meta(&"solid", &"parked")
 	var s := CollisionShape3D.new()
 	var box := BoxShape3D.new()
 	box.size = SIZE
@@ -545,6 +546,11 @@ static func story_spot(g: LaneGraph) -> Dictionary:
 			best_d = d
 			best = {"e": e, "lane": g.e_lanes[e] - 1, "s": s}
 	return best
+
+
+## The dead TESŁO's lane on the map while its chapter is next (story_quests.gd `_gold_at`).
+func gold_spot() -> Vector2:
+	return Vector2.INF if _story_spot.is_empty() else graph.point_at(int(_story_spot["e"]), float(_story_spot["s"]))
 
 
 ## QUESTS and the phone can choose this chapter out of order. Preview never reserves the slot.

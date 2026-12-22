@@ -3596,7 +3596,9 @@ tunnels alone filled: now `ROUTES` 100 (all 98: every deck group and tunnel both
   a fill's wall over a tunnel keeps the mouth open wherever its foot would stand in it. The portal
   ramps' own walls give way to these inside a profile's corridor.
 - **Buildings over tubes**: `lod2_open` also opens the walls of buildings that reach into a tube's
-  lanes (bus half width); check_roads C5 skips a tube's ways where they run `TUNNEL_MOUTH` (4.8 m)
+  lanes (bus half width), but only where the tube's floor is within `MOUTH` (4.8 m) of the ground
+  (2026-12-20: deeper tubes opened the walls of the houses by Plac Zamkowy for the car on the
+  surface; 343 → 155 circles, check_stuck_spots guards three stretches); check_roads C5 skips a tube's ways where they run `TUNNEL_MOUTH` (4.8 m)
   under the ground (what stands over them is check_drive's).
 - **Deck rails at a deck's end**: within 8 m of a piece's end a deck's guard rail clears 2.6 m
   round its lanes (cut twice: a cut end is looked at again).
@@ -5500,6 +5502,14 @@ System Trace: the iPhone 11 at ×2 holds 60 at its lowest GPU clock, Loop G1 abo
 
 ## Map data
 
+**Marszałkowska street furniture pilot (2026-12-21).** The furniture post-pass writes 44 lamp
+supports and six verified D-6 signs into `centrum.json`. The flat arrays hold 308 furniture values,
+264 head values, 72 suppression values, 42 sign values and one payload. The citywide light bake
+reads the recorded sockets and writes `lights.bin`. Each head follows its support into the sector
+split, and the signs and payload stay in the common index.
+[The pilot street record](../streets/marszalkowska-centrum-furniture.md).
+
+
 **The river at the Bella Wiślana quay wall (2026-12-11, v7 of the Pawilon reel, F's aerial)**.
 `tools/quay_water.py` (a stamped post-pass, `check_post_passes`, after powisle_ground) moves OSM's
 riverbank, which ran 3.1 m off the deck's quay wall and 0.4 m off the Patton steps' bottom tread with a
@@ -6185,6 +6195,7 @@ Command-line options (after `--`). They are parsed in `game/scripts/dev_flags.gd
 | `--traffic-census` | T0 traffic census. Prints one `traffic census: {…}` JSON row per simulated minute and a final partial row at quit. Counts same-level road users in the traffic camera view, with 2 Hz occupancy samples and event counts at source. Works while standing or with `--street-sample --street-route=… --street-seed=…`. See [the town census](../architecture/city-ai.md#t0-census). |
 | `--street-sample` | Enables the report with `--game-clock --date=20261211 --barriers=20261211 --clock=11:00 --time=day --traffic=low --quality=high --crash=on --ambulance=on --wedding=on --elka=0.025 --soft --collide=mid`. Explicit flags can override these defaults. |
 | `--street-route=marszalkowska\|aleje\|hoza\|powisle`, `--street-seed=N`, `--street-seconds=N` | The fixed road rig poses the car with physics and collision bypassed. The seed varies the global stream and ambient traffic population. The rig defaults to 120 moving seconds. Marszałkowska and Aleje support 300 seconds. `tools/street_sample.sh` runs the matrix with a frame cap and `--nosave`. Its `--headless` option uses a 960×540 virtual view for projection diagnostics. |
+| `--street-clubs` | Extends a street rig through a second neighbourhood and quits at 300 moving seconds. `tools/street_sample.sh --clubs --hours=12:55,13:15` reports readable running and cycling encounters, packs CPU time and the existing draw-call counter. The street seed also selects the club encounter stream. |
 | `--place-pass=01a…39b`, `--place-clock-hold`, `--place-seed=N` | A0 destination census. A directed 240 m kerb-lane pass at 30 km/h follows four stationary seconds and scores 12 moving seconds at 5 Hz. The clock hold freezes the game clock while street actors keep running. The optional owner seed selects pedestrian, crowd, city-life, pack and weather seeds. Use with `--street-sample`. The report includes both endpoints, physical people counts and the continuous action diagnostic. See `tools/place_exposure.py` for the matrix and report validation. |
 | `--street-geometry-only` | For a headless runtime street-route census. Loads the standard road graph, levels, roadworks and actor owners, and skips detailed sector mesh builds. Use `tools/street_sample.sh --headless --runtime --geometry-only`. |
 | `--ghost-pace=X` | testing aid (street races, 2026-11-04): the autopilot's speed factor in a race (default 1.8, an average player; 2.4 a quick one; `racer`: a skilled player in traffic.gd's racer mode at the car's top), for the race-AI runs (`tools/race_ai.sh`) |
@@ -6334,6 +6345,7 @@ Command-line options (after `--`). They are parsed in `game/scripts/dev_flags.gd
 | `--crowd=0\|1\|2` | loop MW-3: the night and river crowds off (nothing built, no cost), normal (default) or doubled; the Low tier halves them |
 | `--night-log` | loop MW-3: print `night:` lines: the sites at the start, a summary every minute (`night: 01:00 day 6 · queues … smola 24 … · rejections 1 · car lines 0 · dawn walkers 30 · roof 0, steps 24, plan_c 28 · police on`), each rejection, line, police unit and the dawn routes |
 | `--life=0\|1\|2` | loop MW-4: everyday life (dogs, riders, runners, Kolka, Hyrax, the Wiralek fascias and the "Na czasie" job) off (nothing built), normal (default) or doubled; the Low tier halves it |
+| `--boars=off\|auto\|force\|show`, `--boar-site=ID`, `--boar-log` | wild boar families (dziki.gd, 2026-12-20): off, by the hour and place (default), a family at once out of view at a site of game/data/dziki.json near the view (and again whenever one goes), or (show, for shots) on the path nearest the view in sight; only one site; a line per family, scare and touch |
 | `--blvd-t=S` | Schodki nad Wisłą Phase B (2026-11-19): the steps' life (patrol, walkers, queues, scooters: scripts/boulevard_life.gd) starts S seconds into its loops, so a shot at the steps finds the patrol where you aim the camera (the loops are closed-form in the clock; `--time=dusk` is a Friday 19:30, `--time=day` a Friday 14:00: Policja with a dog and a second pair / Straż Miejska) |
 | `--dogs-log` | loop MW-4: print `dogs:` lines: the minute's summary (`dogs: 07:30 day 5 · 10 walkers (Powiśle / Plac Zbawiciela ×2) · 2 at trees · barks 0 · horn lines 0`), each bark and horn line |
 | `--trend-log` | loop MW-4: print `trend:` lines: each slot's day and queue at the start and on every change (`trend: slot 1 day 3 queue 20 (CZEKOLADA Z PUSTYNI, wiralek_zbawiciela)`), Lukrownia on Fat Thursday, the slots seen for E18, and `trend job:` lines |
@@ -6372,12 +6384,15 @@ Command-line options (after `--`). They are parsed in `game/scripts/dev_flags.gd
 | `--crash=tow` / `--crash=tow,X,Z` (`taxi,X,Z` too) | crash scenes: an Odholowanie (a laweta loading a car off the pavement) now 45-130 m ahead of the car (or on the fitting road nearest X,Z) instead of a crash; it loads when the car comes within 50 m |
 | `--wedding=now` / `--wedding=on` / `--wedding=0` | road life (`road_life.gd`, 2026-11-26): a wedding convoy starts 2 s in, 50-70 m ahead on the player's road; `on`: its timer in a test run too (normal launch only otherwise, 12:00-21:00); `0`: none |
 | `--elka=X` | road life (`traffic.gd`): that share (0-1) of the band's cars are a driving school's Elka (default 0.025 in a normal launch, none in a test run) |
+| `--bikes=X` | bikes (`traffic.gd` Kind.BIKE, `bike_riders.gd`, F 2026-12-20): that share (0-1) of the band's town cars are mopeds and motorbikes (default `BIKE_SHARE` 0.12 in a normal launch; none in a test run, `--race`, `--rival` or `--bench-button`) |
+| `--bike-throws` | bikes (`bike_riders.gd` `start_demo`, 2026-12-20): a rider of the next kind is thrown 6 m ahead of the car every 3 s, for a probe or bench with the crash pool busy and for reaction shots; a test flag only |
 | `--crash=delivery` / `--crash=sober` (also `KIND,X,Z`) | crash scenes: a courier's van on its hazards / a sobriety check ahead now (the check at any hour) |
 | `--crash=minor_crash` (also `minor_crash,X,Z`) | Requests a small collision with two hatchbacks and three pavement figures at a permitted spot. |
 | `--ambulance=now` / `--ambulance=fire` / `--ambulance=on` / `--ambulance=0` | road life (`road_life.gd`): an ambulance on a call starts 2 s in, 40-60 m behind the car (it may be in view); `fire`: the same with every run a fire engine; `on`: the 2.5-5 minute timer in a test run too (it runs in a normal launch only); `0`: none |
 | `--road-log` | road life: print `road:` lines: each ambulance (lane, hospital, distance), in its way, blocking, thanks, hits, its end; each "Zielone!" honk |
 | `--boat-race`, `--boat-race=call` | boat race (`boat_race.gd`): Szymek rings now, whatever the time |
 | `--boat-race=race` | boat race: the car at the start pontoon and straight onto the grid (3-2-1) |
+| `--boat-race=v2` / `=v2auto` | Szprotka v2 slice: the car at the start pontoon and straight onto the grid with charge-based nitro, airborne tricks, and the v2 handling profile; `v2auto` drives the player with the rivals' driver (shots, bots) |
 | `--boat-race=auto` | boat race: as `race`, with the player's boat driven by the rivals' driver (the shots and the full-race probe) |
 | `--dekalog`, `--dekalog=call` | Kieślowski tour (`tour.gd` with `data/dekalog_tour.json`): Claire rings now, whatever the time |
 | `--dekalog=go` / `=auto` / `=0` | Kieślowski tour: the car at Centralna and the tour started (`auto`: the cards answer themselves; with `--autopilot` the car goes to each stop too, the whole tour by itself); `0`: none |
@@ -6425,6 +6440,7 @@ Command-line options (after `--`). They are parsed in `game/scripts/dev_flags.gd
 | `--ev-call` / `--ev-tow` / `--ev-tow=carry` / `--ev-stranded` / `--ev=0` | dead electric cars (`ev_tow.gd`): Bartek's call rings a second in; `--ev-tow`: accepted, the helicopter over his car; `=carry`: his car already on the sling, the helicopter climbing to 22 m; `--ev-stranded`: a stranded TESŁO about 30 m ahead now; `0`: none (the call and the stranded cars run on their timers in a normal launch only) |
 | `--ev-log` | dead electric cars: print `ev:` lines: the chargers found, the timers, the call, the car's street and charger, the hook, Bartek's lines, the set-down and pay, each stranded car |
 | `--loud=N` | loud cars (`loud_cars.gd`, city-life satire #1): at most N loud supercars in traffic at once (default 3, up to 16 for shots); `0`: none, and no car meet at Browary nor its crowd |
+| `--town-manners` | the living town's drivers on (traffic.gd `TOWN_MANNERS`, ADR-0047): tempers, braking for cut-ins, signalled lane changes, overtaking. Off in the shipped game |
 | `--crazy=N` | crazy drivers (`crazy_drivers.gd`, traffic.gd `CRAZY_*`, docs/design/crazy-drivers.md): at most N Szkoda Oktawia taxis, Szprynter couriers and the one Pasatini in racer mode in traffic at once (default 3, up to 12); `0`: none |
 | `--crazy-log` | crazy drivers: print each cut-in or block near the player and KEBAB FM's Pasatini sightings |
 | `--loud-log` | loud cars: print `loud:` lines: each rev (where), the meet's revs, KEBAB FM's line |

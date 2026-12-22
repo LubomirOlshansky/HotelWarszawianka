@@ -260,6 +260,8 @@ def patch(main_dir, out_dir):
             o["road_profiles"]["spots"][name] = v
             n["road profile spots"] += 1
     signal_bindings.apply(o)
+    import bake_furniture
+    bake_furniture.apply(o, out_dir)
     save(o, path)
     print("patch:", dict(n))
 
@@ -353,6 +355,11 @@ def ground(main_dir, scratch_centrum, map_dir, spec_path):
                        [r for r in ol["footprints"] if gp.inside(ring_c(r), zone)]
     ol["vertices"] = count
     save(ol, lpath)
+    import bake_furniture
+    path = os.path.join(map_dir, "centrum.json")
+    city = load(path)
+    bake_furniture.apply(city, map_dir, ol)
+    save(city, path)
     print(f"ground: {n} terrain cells back to main's; keep_osm {len(keep)} outlines, {miss} unmatched; "
           f"lod2.bin {len(keep_m)} main triangles away from the zone + {len(keep_o)} the map's in it")
     return 1 if miss else 0

@@ -39,6 +39,8 @@ var traffic_census := false
 var street_report_file := ""
 var street_route := ""
 var street_seed := -1
+## The club census: five-minute mixed drives through a second neighbourhood.
+var street_clubs := false
 ## Moving seconds in a street census route.
 var street_seconds := 120
 var place_pass := ""
@@ -281,6 +283,12 @@ var ambulance_flag := ""
 ## in a normal launch, none in a test run).
 var wedding_flag := ""
 var elka_flag := -1.0
+## F 2026-12-20 (bike_riders.gd): --bikes=X, that share of the band's town cars are mopeds and
+## motorbikes, 0..1 (default traffic.gd BIKE_SHARE in a normal launch, none in a test run).
+var bike_flag := -1.0
+## --bike-throws: a rider thrown 6 m ahead of the car every 3 s (bike_riders.gd `start_demo`), for a
+## probe or bench with the crash pool busy and for the reaction shots. Never in a normal launch.
+var bike_throws := false
 var road_log := false
 var crawl_flag := ""
 var crawl_route := ""
@@ -367,6 +375,8 @@ var old_tram_flag := ""
 var tram_log := false
 var loud_flag := 3
 var loud_log := false
+## --town-manners: the living town's drivers (traffic.gd TOWN_MANNERS), off in the shipped game.
+var town_manners := false
 var crazy_flag := 3
 var crazy_log := false
 var packs_flag := 1
@@ -404,6 +414,13 @@ var dogs_log := false
 var trend_log := false
 var life_log := false
 var life_soak := false
+## Wild boars (dziki.gd, 2026-12-20): --boars=off|auto|force|show (0-3; force: a family at once out of
+## view at a site near the view, whatever the hour, and again whenever one goes; show: the same, in
+## sight on the path nearest the view, for shots), --boar-site=ID (only that
+## site, dziki.json), --boar-log (families, scares, touches, walkers' reactions).
+var boars_flag := 1
+var boar_site := ""
+var boar_log := false
 ## --blvd-t=S: the Vistula steps' life (boulevard_life.gd) starts S s into its loops.
 var blvd_t0 := 0.0
 var zajac_flag := false
@@ -692,6 +709,10 @@ func parse_with(args: PackedStringArray) -> void:
 			show_title = false
 		elif arg.begins_with("--street-seed="):
 			street_seed = maxi(0, int(arg.trim_prefix("--street-seed=")))
+		elif arg == "--street-clubs":
+			street_clubs = true
+			street_report = true
+			street_seconds = 300
 		elif arg.begins_with("--street-seconds="):
 			street_seconds = clampi(int(arg.trim_prefix("--street-seconds=")), 1, 300)
 		elif arg.begins_with("--place-pass="):
@@ -1318,12 +1339,18 @@ func parse_with(args: PackedStringArray) -> void:
 			wedding_flag = arg.trim_prefix("--wedding=")
 		elif arg.begins_with("--elka="):
 			elka_flag = clampf(float(arg.trim_prefix("--elka=")), 0.0, 1.0)
+		elif arg == "--bike-throws":
+			bike_throws = true
+		elif arg.begins_with("--bikes="):
+			bike_flag = clampf(float(arg.trim_prefix("--bikes=")), 0.0, 1.0)
 		elif arg == "--road-log":
 			road_log = true
 		elif arg.begins_with("--loud="):
 			loud_flag = clampi(int(arg.trim_prefix("--loud=")), 0, 16)
 		elif arg == "--loud-log":
 			loud_log = true
+		elif arg == "--town-manners":
+			town_manners = true
 		elif arg.begins_with("--crazy="):
 			crazy_flag = clampi(int(arg.trim_prefix("--crazy=")), 0, 12)
 		elif arg == "--crazy-log":
@@ -1409,6 +1436,12 @@ func parse_with(args: PackedStringArray) -> void:
 			blvd_t0 = float(arg.trim_prefix("--blvd-t="))
 		elif arg == "--life-log":
 			life_log = true
+		elif arg.begins_with("--boars="):
+			boars_flag = {"off": 0, "auto": 1, "force": 2, "show": 3}.get(arg.trim_prefix("--boars="), 1)
+		elif arg.begins_with("--boar-site="):
+			boar_site = arg.trim_prefix("--boar-site=")
+		elif arg == "--boar-log":
+			boar_log = true
 		elif arg == "--life-soak":
 			life_soak = true
 			life_log = true
@@ -1621,6 +1654,15 @@ func parse_with(args: PackedStringArray) -> void:
 
 
 ## Whether the Powiśle reel's actors and terrace are requested.
+## The share of the band's town cars that are mopeds and motorbikes (traffic.gd `bike_share`):
+## --bikes=X, else `normal` in a normal launch and none in a test run or a race or bench launch
+## (A08, 20 Dec: their marks and ghosts stay as they were).
+func bike_share(normal: float) -> float:
+	if bike_flag >= 0.0:
+		return bike_flag
+	return normal if _crash_auto and start_race == 0 and start_rival == 0 and not bench_button else 0.0
+
+
 func is_powisle_reel() -> bool:
 	return not reel.is_empty() and reel[0] == "powisle"
 

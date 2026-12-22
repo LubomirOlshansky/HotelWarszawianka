@@ -72,7 +72,7 @@ const READ_BEFORE := {"pl": 400, "en": 497}
 ## screenshotted, through the church, won): [dialogue.json group, tag].
 const READ_PATH := [
 	["tajny_klient", "offer_title"], ["tajny_klient", "offer_body"], ["tajny_klient", "btn_in"], ["tajny_klient", "advance"],
-	["tajny_klient", "st_shop"],
+	["tajny_klient", "st_shop"], ["tajny_klient", "way_quiet"], ["tajny_klient", "way_sauce"],
 	["kebab_stand", "kemal_hello"], ["kebab_stand", "hello_note"], ["kebab_stand", "kemal_menu"], ["kebab_stand", "dish_0"],
 	["kebab_stand", "dish_1"], ["kebab_stand", "dish_2"], ["kebab_stand", "dish_3"], ["kebab_stand", "dish_3_note"],
 	["kebab_stand", "kemal_sauce"], ["kebab_stand", "sauce_0"], ["kebab_stand", "sauce_1"], ["kebab_stand", "sauce_2"],
@@ -1003,6 +1003,10 @@ func _first_call_with_unfinished_lesson() -> void:
 		if paid:
 			hud._press_card(1)
 			hud.set_speed(0)
+			hud._relayout()
+			_expect(hud._toast_box.is_visible_in_tree(), "LATER says where Kebabulo stays")
+			for frame in 60:  # that line's reading time
+				hud._frame(0.25)
 			hud._frame(hud.messages.STOP_TIME)
 			guide._on_panel("tips_replay", 1)
 			guide._lesson_frame(0.1)
@@ -1493,6 +1497,18 @@ func _stops() -> void:
 	t._shop_kerb = {"ring": Vector3.ZERO}
 	t._run_tick(Tajny.HOLD)
 	_expect(t.stands == 0 and t.stage == Tajny.Stage.TO_SHOP, "hovering over Kemal does not count as a stop")
+	# The long drive to Kemal's has two words from Kebabulo, each once; a short one has none.
+	var said := func(from: float) -> Array:
+		var got := []
+		t._shop_from = from
+		t._shop_said = 0
+		for left in range(int(from), 0, -10):
+			var before: int = t._shop_said
+			t._shop_lines(left)
+			if t._shop_said != before:
+				got.append(roundf(left / from * 100.0))
+		return got
+	_expect(said.call(1800.0) == [67.0, 33.0] and said.call(400.0).is_empty(), "Kebabulo's words a third and two thirds of the way (%s, short %s)" % [said.call(1800.0), said.call(400.0)])
 	vehicle.assign([Vector3.ZERO, 0.0, false])
 	t._run_tick(Tajny.HOLD)
 	t._counter()

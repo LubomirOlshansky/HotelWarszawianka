@@ -4,6 +4,8 @@
 
 - fixed: A long-route delivery used up its promise before the player could see it, even when a reroute bypassed the van.
 - fixed: Tow trucks and delivery vans could resume lane following while the player or another car occupied their departure corridor.
+- found: In heavy traffic, over 191 bench races, racers' head-ons were 44 against 29 before the living traffic and their overlaps 115 against 90. One seed set per side; re-run the heavy rows on a second seed set before calling it a rise.
+- found: A town car changing lane touched the player's path once in 12 five-minute street drives (Aleje, Normal, seed 17). 14 more Aleje Normal drives did not repeat it; the cause is not known.
 - found: The avenue census measured 3 of 8 blocked-lane approaches completing the bypass, below the 80% gate.
 
 ## Roadmap

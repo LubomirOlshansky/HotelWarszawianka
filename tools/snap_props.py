@@ -527,6 +527,8 @@ def main(argv):
         apply(d, roof_pois=True)
     if "--dry" in argv:
         return 0
+    import bake_furniture
+    bake_furniture.apply(d, os.path.dirname(path))
     with open(path, "w", encoding="utf-8") as f:
         json.dump(d, f, ensure_ascii=False, separators=(",", ":"))
     return 0

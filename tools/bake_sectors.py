@@ -83,7 +83,8 @@ SECTOR_LISTS = {
 }
 # Flat point lists: values per thing.
 SECTOR_POINTS = {"trees": 4, "lamps": 2, "signals": 3, "parked": 4, "benches": 3, "bins": 3,
-                 "bikes": 3, "columns": 3, "shelters": 3, "tree_pits": 3, "lamp_fixtures": 4, "parked_authored": 2}
+                 "bikes": 3, "columns": 3, "shelters": 3, "tree_pits": 3, "lamp_fixtures": 4, "parked_authored": 2,
+                 "furniture": 7, "furniture_suppressed": 2}
 # Small whole-map lists every sector's builder reads as they are.
 SECTOR_WHOLE = ["lod2_cuts", "lod2_open"]
 # Keys only the sectors need (the rest of centrum.json goes to the index). The rails stay in the
@@ -91,7 +92,8 @@ SECTOR_WHOLE = ["lod2_cuts", "lod2_open"]
 SECTOR_ONLY = {"buildings", "markings", "carriage", "symbols", "sand", "sandbars", "surfaces",
                "steps", "lines", "walls", "garage_doors", "lamps", "lamp_fixtures", "benches", "bins",
                "bikes", "shelters", "trees", "trees3d_crown", "tram_xings", "asphalt_fills", "tram_noses",
-               "citywalls", "lots", "tree_pits", "parked_authored"}
+               "citywalls", "lots", "tree_pits", "parked_authored", "furniture", "furniture_heads",
+               "furniture_suppressed"}
 
 # Where landmarks.gd looks for the building parts its sites are made of (it reads every
 # building whose centre lies inside one of these): the outlines it finds by name and the
@@ -851,6 +853,17 @@ def main(map_dir):
             for k in grid.touching((x, z, x, z), POINT_MARGIN):
                 sectors[k][key].extend(flat[i:i + stride])
                 counts[k] += 1
+
+    # The head's world coordinates may fall in a neighbour. Copy its record
+    # wherever its support is filed, so transforms, halos and wet records agree.
+    heads = data.get("furniture_heads", [])
+    heads_at = {}
+    for i in range(0, len(heads), 6):
+        heads_at.setdefault(heads[i + 4], []).extend(heads[i:i + 6])
+    for sector in sectors.values():
+        furniture = sector["furniture"]
+        if furniture:
+            sector["furniture_heads"] = [v for i in range(6, len(furniture), 7) for v in heads_at.get(furniture[i], [])]
 
     # The scanned trees and their crown scales, one scale per tree, kept in step.
     real = data.get("trees3d", [])

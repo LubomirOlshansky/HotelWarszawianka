@@ -60,7 +60,7 @@ static func keys() -> Array:
 	var k: Array = ["title", "b_close", "b_back", "b_take", "b_skip", "soon", "busy", "no_ride", "searching",
 			"none_luber", "none_glodno", "offer_glodno", "offer_glodno_sub",
 			"pickup_title", "pickup_now", "pickup_metres", "pickup_drive", "pickup_stop", "pickup_air", "pickup_cancel", "pickup_expire",
-			"chapter_blocked",
+			"chapter_blocked", "story_busy", "next_line", "next_call", "next_blocked", "next_far", "next_pin_now",
 			"b_route", "b_ride", "next_route", "ride_short", "next_trip", "next_ride", "next_pin", "map_pin", "stand", "stale",
 			"next_garage_sub", "missed", "missed_sub", "missed_expired",
 			"k_pin", "k_garage", "k_trip", "b_guide", "b_callback", "story_label", "story_complete", "story_land", "story_missed",
@@ -130,6 +130,40 @@ static func story_of(story: Dictionary) -> Dictionary:
 	return {"id": story.id, "head": head, "title": title, "face": str(story.friend[0]), "action": action,
 			"text": story.get("text", []), "reason": reason, "missed": story.get("missed", false),
 			"skip_attempt": story.get("skip_attempt", -1)}
+
+
+## THE next step, one for every screen (UI critique 2026-12-21: pause, map, phone and the driving screen
+## gave four answers): the story's next chapter, then what `next_of` picks (the workshop, the nearest
+## job). A chosen pin is what the player does now, not what is next. `line` is its one short line and
+## `ready` whether a press can start it; a call that cannot go out says why in `sub`.
+static func next_step(facts: Dictionary) -> Dictionary:
+	var story := {} if bool(facts.get("story_held", false)) else story_of(facts.get("story", {}))
+	if not story.is_empty() and not story.action in ["complete", "route"]:
+		var friend: Array = facts.story.friend
+		var ready: bool = story.action != "blocked"
+		var call := words("next_call")
+		var sub: Array = [str(call[0]) % friend[0], str(call[1]) % friend[1]]
+		var line := sub
+		if not ready:
+			sub = story.reason
+			var why := words("next_blocked")
+			line = [str(why[0]) % [friend[0], sub[0]], str(why[1]) % [friend[1], sub[1]]]
+		return {"kind": "story", "id": story.id, "title": story.title, "face": str(friend[1]), "sub": sub, "line": line,
+				"ready": ready, "entry": {}}
+	var row := next_of(facts.merged({"pin": {}}, true))
+	if row.is_empty():
+		return {}
+	row["line"] = row.title
+	row["ready"] = true
+	row["entry"] = facts.get("garage_entry", {})
+	if row.kind == "trip":
+		var far := words("next_far")
+		var metres := roundi(facts.trip.road)
+		row["line"] = [str(far[0]) % [row.title[0], metres], str(far[1]) % [row.title[1], metres]]
+		row["entry"] = facts.trip
+		# While driving only what it is and how far: the street is on the map and in the phone.
+		row["short"] = [str(far[0]) % [str(row.title[0]).get_slice(" · ", 0), metres], str(far[1]) % [str(row.title[1]).get_slice(" · ", 0), metres]]
+	return row
 
 
 ## A chosen destination wins the optional row. Otherwise use the shop or a pickup.
@@ -269,7 +303,7 @@ static func food_offer(entries: Array, from: Vector2) -> Dictionary:
 	var far_pl := Lines.far_text(from, at, true)
 	var far_en := Lines.far_text(from, at, false)
 	if best.has("road"):
-		far_pl = "%d m" % roundi(best_d)
+		far_pl = "%d\u00a0m" % roundi(best_d)
 		far_en = far_pl
 	var t := words("offer_glodno")
 	var sub := words("offer_glodno_sub")

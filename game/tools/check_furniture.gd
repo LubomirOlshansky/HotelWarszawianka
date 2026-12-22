@@ -5,6 +5,9 @@ const Builder := preload("res://scripts/map_builder.gd")
 const Models := preload("res://scripts/furniture_models.gd")
 const Tiers := preload("res://scripts/tiers.gd")
 const Specimen := preload("res://tools/furniture_specimen.gd")
+const Dressing := preload("res://scripts/furniture_dressing.gd")
+const Places := preload("res://scripts/places.gd")
+const Fakes := preload("res://tools/fakes.gd")
 const FIXTURE_SHADER := preload("res://shaders/fixture.gdshader")
 const SOCKET_TOLERANCE := 0.25
 const FRONTS := {"+X": Vector3.RIGHT, "-X": Vector3.LEFT, "+Z": Vector3.BACK, "-Z": Vector3.FORWARD}
@@ -13,6 +16,14 @@ var _errors := PackedStringArray()
 
 
 func _initialize() -> void:
+	# A script that does not compile still preloads, and a call into it only aborts the check
+	# that made it, so the empty error list would read as OK (2026-12-22, #1841's new `pour`).
+	for script: GDScript in [Builder, Models, Specimen, Dressing, Places]:
+		if not script.can_instantiate():
+			_errors.append("%s does not compile" % script.resource_path)
+	if not _errors.is_empty():
+		_finish()
+		return
 	_errors = Models.validate_catalogue()
 	if _errors.is_empty():
 		var rows := {}
@@ -20,9 +31,16 @@ func _initialize() -> void:
 			var kind: String = row["id"]
 			rows[kind] = row
 			for quality in range(Tiers.LOW, Tiers.EXPERIMENTAL + 1):
-				_check_mesh(row, Models.make(kind, quality), quality)
+				if row["family"] == "lamp":
+					_check_mesh(row, Models.make(kind, quality), quality)
 		_check_city_lamps(rows)
+		_check_furniture_fallback()
 		_check_led_specimen()
+		_check_sign_dressing(rows[Dressing.SIGN_KIND])
+	_finish()
+
+
+func _finish() -> void:
 	if _errors.is_empty():
 		print("check_furniture: OK")
 		quit(0)
@@ -165,12 +183,16 @@ func _check_regions(kind: String, front: String, sockets: Array[Vector3], faces:
 func _check_city_lamps(rows: Dictionary) -> void:
 	var map := Builder.new()
 	map.note_solids = true  # Capture placed transforms even on the headless renderer.
-	# The ordinary head and one pendant head cross z = 0. Replay the same inputs for both
+	# The pilot socket and one pendant head cross z = 0. Replay the same inputs for both
 	# sectors to exercise the ownership filters independently of their build order.
 	map.data = {
 		"lamps": [592.658, 1.184, 620.0, 2.0],
 		"roads": [{"name": "Nowy Świat", "p": [618.0, 2.0, 622.0, 2.0]}],
 		"lamp_fixtures": [580.0, 0.5, PI / 2.0, "double_pendant"],
+		"furniture_kinds": {"ids": ["lamp.led.single"], "version": 1},
+		"furniture": [592.658, 1.184, PI / 2.0, 0, 0, -1, 0],
+		"furniture_heads": [592.658, -0.416, 9.64, 0, 0, 0],
+		"furniture_suppressed": [592.658, 1.184],
 	}
 	map._in_sector = true
 	var expected_batches := {"lamp": "lamp.led.single", "lantern": "lamp.lantern", "double_pendant": "lamp.double_pendant"}
@@ -203,8 +225,15 @@ func _check_city_lamps(rows: Dictionary) -> void:
 			seen[kind] = true
 			_check_mesh(rows[kind], batch.multimesh.mesh as ArrayMesh, Tiers.LOW)
 			var spots: Array[Transform3D] = batch.get_meta(&"r2_spots")
-			for socket in Models.head_sockets(kind):
-				expected_heads.append(spots[0] * socket)
+			if kind == "lamp.led.single":
+				var origin := Vector3(592.658, 0, 1.184)
+				var roof := Vector3(592.658, 9.64, -0.416)
+				if spots.size() != 1 or spots[0].origin.distance_to(origin) > 0.001 or spots[0].basis.x.dot(Vector3.FORWARD) < 0.999:
+					_errors.append("pilot support must replace the mapped copy and use the resolved yaw")
+				expected_heads.append(roof)
+			else:
+				for socket in Models.head_sockets(kind):
+					expected_heads.append(spots[0] * socket)
 		if seen.size() != (expected_batches.size() if z == 0 else 0):
 			_errors.append("incorrect lamp batch count in sector %s" % map._sector)
 		_check_city_heads(sector, expected_heads, map._wet_lamps)
@@ -232,6 +261,132 @@ func _check_city_heads(sector: Node3D, expected: Array[Vector3], wet: PackedFloa
 		_errors.append("wet streak records must be at the transformed sockets in the support sector")
 	if not _match_heads(expected, halo_heads):
 		_errors.append("halos must be at the transformed sockets in the support sector")
+
+
+func _check_furniture_fallback() -> void:
+	var map := Builder.new()
+	var legacy := {"lamps": [592.658, 1.184], "bounds": [0., 0., 1024., 1024.]}
+	var records := legacy.duplicate()
+	records.merge({
+		"furniture_kinds": {"ids": Builder.FURNITURE_KINDS, "version": 1},
+		"furniture_signs": [],
+		"furniture_payloads": [{"code": "D-6"}],
+		"furniture": [592.658, 1.184, PI / 2.0, 0, 0, -1, 0],
+		"furniture_heads": [592.658, -0.416, 9.64, 0, 0, 0],
+		"furniture_suppressed": [592.658, 1.184],
+	})
+	var bad_socket := records.duplicate(true)
+	bad_socket["furniture_heads"][0] += 1.
+	map.data = bad_socket
+	map._light_image = Image.create_empty(1, 1, false, Image.FORMAT_RG8)
+	var print_errors := Engine.print_error_messages
+	Engine.print_error_messages = false  # Both deliberately invalid inputs should push an error.
+	map._check_furniture(false)
+	Engine.print_error_messages = print_errors
+	if map._resolved_furniture or map.data != legacy or map._light_image == null:
+		_errors.append("bad furniture rows must restore legacy supports and keep the usable light grid")
+	map.data = records
+	map._light_image = null
+	Engine.print_error_messages = false
+	map._check_furniture(false)
+	Engine.print_error_messages = print_errors
+	if map._resolved_furniture or map.data != legacy:
+		_errors.append("missing lights.bin must restore legacy supports")
+	if FileAccess.file_exists("res://map/ao.bin") and FileAccess.file_exists("res://map/water.bin"):
+		map._load_ao()
+		map._load_water()
+		var slices := map.map_slices(Vector2i(-2, 0))
+		if slices.size() != 3 or not (slices[1] as Image).get_pixel(0, 0).is_equal_approx(Color.BLACK):
+			_errors.append("missing lights.bin must keep AO and surface slices with an empty light slice")
+	map.free()
+
+
+## Check the same sign rows through the full layer and the phone-index contract.
+## The real bake is optional in the mapless quick tier.
+func _check_sign_dressing(row: Dictionary) -> void:
+	if not is_equal_approx(float(Models.catalogue()["face_scale"]), Dressing.Props.SIGN_FACE_SCALE):
+		_errors.append("pilot sign face scale differs from the catalogue")
+	var st := SurfaceTool.new()
+	st.begin(Mesh.PRIMITIVE_TRIANGLES)
+	Dressing.add_sign(st, Transform3D.IDENTITY)
+	var mesh := st.commit()
+	var bounds := mesh.get_aabb()
+	if row["factory"] != Dressing.FACTORY or mesh.surface_get_array_len(0) != int(row["triangles"][0]) * 3 \
+			or not is_equal_approx(bounds.size.y, float(row["height_m"])) \
+			or not is_equal_approx(bounds.size.x, float(row["footprint_m"][0])) \
+			or not is_equal_approx(bounds.size.z, float(row["footprint_m"][1])):
+		_errors.append("the D-6 Place factory differs from its catalogue entry")
+	var synthetic := {
+		"furniture_kinds": {"ids": Builder.FURNITURE_KINDS, "version": 1},
+		"furniture_signs": [511.5, 0.5, 0.0, 1, 0, -1, 0, 512.5, 0.5, PI / 2.0, 1, 0, -1, 0],
+		"furniture_payloads": [{"code": "D-6"}],
+	}
+	_check_dressing_index(synthetic, Fakes.phone_map(synthetic))
+	var invalid := synthetic.duplicate(true)
+	invalid["furniture_payloads"] = [{"code": "D-17"}]
+	if Builder.valid_furniture_signs(invalid):
+		_errors.append("unknown sign payload accepted")
+	invalid = synthetic.duplicate(true)
+	invalid["furniture_signs"][3] = 0
+	if Builder.valid_furniture_signs(invalid):
+		_errors.append("lamp accepted in sign rows")
+	if not FileAccess.file_exists("res://map/centrum.json") or not FileAccess.file_exists("res://map/index.json"):
+		return
+	var baked: Dictionary = JSON.parse_string(FileAccess.get_file_as_string("res://map/centrum.json"))
+	if not Builder.valid_furniture_signs(baked) or not Builder._valid_furniture_supports(baked):
+		_errors.append("invalid resolved pilot records in centrum.json (signs %s, supports %s)" % [
+				Builder.valid_furniture_signs(baked), Builder._valid_furniture_supports(baked)])
+		return
+	var index: Variant = JSON.parse_string(FileAccess.get_file_as_string("res://map/index.json"))
+	if not index is Dictionary or not index.has("furniture_signs"):
+		_errors.append("sector split is missing the resolved pilot signs")
+		return
+	for key: String in ["furniture_signs", "furniture_payloads", "furniture_kinds"]:
+		if baked[key] != index[key]:
+			_errors.append("streamed sign input differs from the resolved layer: " + key)
+	var map := Builder.new()
+	map.data = index.duplicate()
+	map._load_ao()
+	map._load_lights()
+	map._check_furniture(true)
+	if not map._resolved_furniture:
+		_errors.append("runtime index and tracked light grid must enable the pilot")
+	map.free()
+	baked["platforms"] = index["platforms"]
+	_check_dressing_index(baked, Fakes.phone_map(baked))
+
+
+func _check_dressing_index(full: Dictionary, phone: Node3D) -> void:
+	var facts: Array[Dictionary] = []
+	for data: Dictionary in [full, phone.index_data]:
+		var map := Builder.new()
+		map.data = data
+		var dressing := Dressing.new()
+		var hub := Places.new()
+		dressing.map = map
+		dressing.ctx = {"data": data}
+		dressing.hub = hub
+		dressing.build()
+		hub._merge()
+		var cells := {}
+		var rows: Array = data["furniture_signs"]
+		for i in range(0, rows.size(), 7):
+			var cell := Vector2i(floori(float(rows[i]) / Builder.SECTOR), floori(float(rows[i + 1]) / Builder.SECTOR))
+			cells["places_%d_%d_ns" % [cell.x, cell.y]] = true
+		var bounds := {}
+		for mesh: MeshInstance3D in hub.sector_meshes:
+			if not cells.has(String(mesh.name)) or mesh.cast_shadow != GeometryInstance3D.SHADOW_CASTING_SETTING_OFF:
+				_errors.append("pilot signs must join the no-shadow sector dressing")
+			bounds[String(mesh.name)] = mesh.mesh.get_aabb()
+		if dressing.own_parts != 0 or dressing.count * 7 != rows.size() or bounds.size() != cells.size():
+			_errors.append("pilot signs were lost or drawn as individual parts")
+		facts.append({"bounds": bounds, "triangles": dressing.poured})
+		dressing.free()
+		hub.free()
+		map.free()
+	if facts[0] != facts[1]:
+		_errors.append("pilot signs differ on the prebuilt index")
+	phone.free()
 
 
 func _match_heads(expected: Array[Vector3], actual: Array[Vector3]) -> bool:

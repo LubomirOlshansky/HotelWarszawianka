@@ -82,6 +82,7 @@ func _run() -> void:
 	await _check_owner_exposure(map)
 	await _check_traffic(map, digest)
 	await _check_bypass_drivers(map, digest, true)
+	await _check_bypass_drivers(map, digest, true, false)
 	await _check_bypass_drivers(map, digest, false)
 	await _check_timer(map, digest)
 	if problems.is_empty():
@@ -831,11 +832,14 @@ func _check_traffic(map: Node3D, digest: PackedStringArray) -> void:
 
 ## Exercise actual NODE drivers and the production town profiles on the same wrecks
 ## as the original add_car regression, with the same deadline and blocked corridor.
-func _check_bypass_drivers(map: Node3D, digest: PackedStringArray, town: bool) -> void:
+## `living`: with the living town on (traffic.gd TOWN_MANNERS); off, as the game ships, every town
+## car still gets past, by the plain lane change.
+func _check_bypass_drivers(map: Node3D, digest: PackedStringArray, town: bool, living := true) -> void:
 	var made := _road(map)
 	var graph: LaneGraph = made[0]
 	var traffic: Traffic = made[1]
 	var cam: Camera3D = made[2]
+	traffic.town_manners = living
 	await process_frame
 	var focus := Vector3(500.0, 0.0, 0.0)
 	cam.size = 120.0
@@ -880,13 +884,13 @@ func _check_bypass_drivers(map: Node3D, digest: PackedStringArray, town: bool) -
 		elapsed = (i + 1) / 60.0
 		if passed.size() == cars.size():
 			break
-	var label := "profiled town" if town else "NODE"
-	if passed.size() != cars.size() or inside > 0 or (town and signal_leads.size() != cars.size()):
+	var label := ("profiled town" if living else "shipped town") if town else "NODE"
+	if passed.size() != cars.size() or inside > 0 or (town and living and signal_leads.size() != cars.size()):
 		problems.append("%s bypass: %d/6 past in %.1f s, %d signalled, %d incursions" %
 				[label, passed.size(), elapsed, signal_leads.size(), inside])
 	var summary := "%s bypass: %d/6 in %.1f s, %d signalled, %d incursions" % \
 			[label, passed.size(), elapsed, signal_leads.size(), inside]
-	if town and signal_leads.size() == cars.size():
+	if town and living and signal_leads.size() == cars.size():
 		signal_leads.sort()
 		var median := (signal_leads[2] + signal_leads[3]) * 0.5
 		if median < 1.2 or median > 1.5:
@@ -964,7 +968,9 @@ func _check_minor(map: Node3D, digest: PackedStringArray) -> void:
 		if cs.place(Vector2(450.0, 1.6), Vector2.RIGHT, true, Vector2(630.0, 3.2), "tow") or cs.placed != 1:
 			problems.append("minor crash: another scene replaced a live occurrence")
 		traffic.remove(witness_car)
+		traffic.town_manners = true
 		_check_minor_pass(traffic, cars, digest)
+		traffic.town_manners = false
 		_check_racer_squeeze(traffic)
 		cs.step(CrashScenes.TICK)
 		cs.step(CrashScenes.TICK)
@@ -1026,17 +1032,21 @@ func _check_minor_pass(traffic: Traffic, wrecks: Array, digest: PackedStringArra
 	traffic.remove(d)
 
 
-## A race can start with a scene still standing. A town car in its queue stays solid; a racer in the
-## same lane keeps its squeeze and gets out past the wrecks.
+## A race can start with a scene still standing. A town car in its queue stays solid. A racer off the
+## recovery ladder (Kebabulo's quick `race_knot`) keeps its squeeze; one on the ladder, whose
+## squeezes only the ladder grants, changes lane and drives out past the wrecks within RACER_PAST_MOST s.
 func _check_racer_squeeze(traffic: Traffic) -> void:
+	const RACER_PAST_MOST := 45.0
 	var hint := traffic.scene_hint
+	var g := traffic.graph
 	traffic.player_pos = Vector3(hint.span.x, 0.0, -12.0)
 	traffic.player_on_road = true
 	for racer: bool in [false, true]:
 		var d := traffic.add_car(hint.edge, hint.lane, hint.span.x - 12.0, 0, Color.WHITE)
 		if racer:
 			d.race_accel = 4.0
-			traffic.race_to(d, hint.edge, traffic.graph.distances_to(hint.edge))
+			traffic.race_to(d, g.e_b[hint.edge], g.distances_to(g.e_b[hint.edge]))
+			d.race_knot = 3.0
 		d.squeeze = 2.0
 		traffic._drive(d, 1.0 / 60.0)
 		if racer and d.squeeze <= 0.0:
@@ -1044,6 +1054,16 @@ func _check_racer_squeeze(traffic: Traffic) -> void:
 		elif not racer and d.squeeze > 0.0:
 			problems.append("scene queue: a town car could drive through the queue behind a scene")
 		traffic.remove(d)
+	var r := traffic.add_car(hint.edge, hint.lane, hint.span.x - 12.0, 0, Color.WHITE)
+	r.race_accel = 4.0
+	traffic.race_to(r, g.e_b[hint.edge], g.distances_to(g.e_b[hint.edge]))
+	var t := 0.0
+	while t < RACER_PAST_MOST and r.edge == hint.edge and r.s <= hint.span.y:
+		traffic._process(1.0 / 60.0)
+		t += 1.0 / 60.0
+	if r.edge == hint.edge and r.s <= hint.span.y:
+		problems.append("scene queue: a racer still stands behind a live scene after %.0f s" % RACER_PAST_MOST)
+	traffic.remove(r)
 
 
 func _check_scene_departures(map: Node3D, digest: PackedStringArray) -> void:
