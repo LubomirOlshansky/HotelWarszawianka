@@ -143,16 +143,16 @@ vec3 room(float pick, bool office, vec2 cell) {
 	return TV * flick;
 }
 
-const vec3 HOME_MEAN = vec3(0.62, 0.57, 0.51);
+const vec3 HOME_MEAN = vec3(0.62, 0.57, 0.51);  // home_room's average over its kinds, of the lamp's colour
 // The room behind a home's window (facade_kit.gd kit_home_window; the look F chose from the Młotek
 // reel, 2026-12-22): on top of typed_pane's day colour and lit or dark state, the lamp's pool, a
 // ceiling that catches the most light, furniture dark on the sill, and the flat's curtains, which show
 // as pale cloth by day. `q` is the place in the whole window (0..1, y up). `code` is -100 - (kind +
 // seed): kind 0 nothing, 1 side curtains, 2 drawn, 3 a half-lowered blind, 4 a TV, 5 a cool lamp;
-// the seed is the flat's. `wide` is the window's
-// width in metres: under about 6 pixels its shapes melt into the room's own average, so the light
-// keeps its colour and level from the street to the helicopter. Masks only (the Adreno budget).
-vec3 home_room(vec3 pane, vec2 q, float code, float wide, inout vec3 glow) {
+// the seed is the flat's. `pixels` is the window's width on screen: under about 6 its shapes melt into
+// the room's own average, so the light keeps its colour and level from the street to the helicopter.
+// Masks only, one return and no calls (the Adreno budget).
+vec3 home_room(vec3 pane, vec2 q, float code, float pixels, inout vec3 glow) {
 	float kind = floor(-100.0 - code);
 	float seed = fract(-100.0 - code);
 	vec4 r = fract(seed * vec4(7.13, 13.71, 29.37, 53.93));
@@ -171,7 +171,7 @@ vec3 home_room(vec3 pane, vec2 q, float code, float wide, inout vec3 glow) {
 	float home = 1.0 - step(3.5, kind);
 	vec3 lamp = mix(glow, mix(vec3(1.0, 0.54, 0.24), vec3(1.0, 0.76, 0.5), r.y) * 1.35, home);
 	vec3 dye = mix(vec3(1.0, 0.86, 0.66), vec3(1.0, 0.72, 0.52), r.z) * (0.55 + 0.4 * near) * folds;
-	float shown = smoothstep(3.0, 6.0, wide / wall_px);
+	float shown = smoothstep(3.0, 6.0, pixels);
 	glow = lamp * lit * mix(HOME_MEAN, mix(vec3(room), dye, cloth), shown);
 	// By day the cloth hangs just behind the glass: pale, a little of the sky still on it.
 	vec3 veil = mix(vec3(0.50, 0.44, 0.35), vec3(0.62, 0.60, 0.55), r.y) * folds * mix(0.35, 1.0, daylight);
@@ -285,7 +285,7 @@ vec3 facade(vec3 col, float u, float h, float seed, float top, bool glass, float
 			float life = hash12(cell + seed * 41.0 + 3.3);
 			float work = step(35.0, top);
 			vec3 home_glow = glow;
-			vec3 home_pane = home_room(pane_col, q, HOME_CODE(life, hash12(cell + seed * 13.0), 0.76, 0.86), sp * ww, home_glow);
+			vec3 home_pane = home_room(pane_col, q, HOME_CODE(life, hash12(cell + seed * 13.0), 0.76, 0.86), sp * ww / wall_px, home_glow);
 			glow = mix(home_glow, office_room(glow, u, q.y, life), work);
 			pane_col = mix(home_pane, pane_col, work);
 		}
@@ -391,7 +391,7 @@ vec3 old_town_facade(vec3 col, float u, float h, float seed, float top, out vec3
 		float life = hash12(cell + s * 41.0 + 3.3);
 		vec3 home_glow = pane_glow;
 		vec3 home_glass = home_room(glass, clamp(vec2(dx / (2.0 * hw) + 0.5, (wy - wb) / (wt - wb)), 0.0, 1.0),
-				HOME_CODE(life, room_pick, 0.76, 2.0), 2.0 * hw, home_glow);
+				HOME_CODE(life, room_pick, 0.76, 2.0), 2.0 * hw / wall_px, home_glow);
 		pane_glow = mix(pane_glow, home_glow, lived_in);
 		glass = mix(glass, home_glass, lived_in);
 	}
@@ -471,7 +471,7 @@ vec3 house_facade(int t, vec3 col, float u, float h, float seed, float top, floa
 	if (lived_in * step(ax, hw) * step(abs(q.y - 0.5), 0.5) > 0.0) {
 		float life = hash12(cell + s * 41.0 + 3.3);
 		vec3 home_glow = pane_glow;
-		vec3 home_glass = home_room(glass, clamp(q, 0.0, 1.0), HOME_CODE(life, room_pick, 0.76, 0.9), 2.0 * hw, home_glow);
+		vec3 home_glass = home_room(glass, clamp(q, 0.0, 1.0), HOME_CODE(life, room_pick, 0.76, 0.9), 2.0 * hw / wall_px, home_glow);
 		// By the hours it keeps, not by its drawing: a developer's new flats are drawn like offices.
 		float home = 1.0 - HOUSE_N[t].x;
 		pane_glow = mix(office_room(pane_glow, u, q.y, life), home_glow, home);
@@ -774,7 +774,7 @@ vec3 skin(int s, vec3 col, float u, float h, float top, out vec3 glow, out bool 
 		}
 		if (all(bvec2(lived_in > 0.0, win > 0.0))) {
 			glass = home_room(glass, clamp(vec2((wx - 0.5) / 0.625 + 0.5, (wy - 0.3) / 0.475), 0.0, 1.0),
-					HOME_CODE(hash12(vec2(floor(u / 3.2), lvl) + 6.1), 0.0, 2.0, 2.0), 2.0, glow);
+					HOME_CODE(hash12(vec2(floor(u / 3.2), lvl) + 6.1), 0.0, 2.0, 2.0), 2.0 / wall_px, glow);
 		}
 		return mix(mix(clad, white, rim), glass, win);
 	} else if (s == S_SLAB) {
@@ -1362,11 +1362,15 @@ vec3 landmark(int mode, float param, vec3 col, vec2 uv, float top, bool wall, ve
 		return c;
 	} else if (mode == M_PANE) {
 		// One pane of a modelled block: param packs its night (class, rank, colour), so it is lit whole.
-		// A home's window says so with its height (below -99, deeper than any real pane) and carries its room in uv.
+		// A home's window says so with its height (below -99, deeper than any real pane). uv.x is the
+		// place across the whole window; uv.y the sill's metres up, as every wall's, whose fraction
+		// 0.25 to 0.75 is the place up the pane (facade_kit.gd kit_home_window).
 		vec3 pane = typed_pane(col, param, glow);
 		vec3 bare = glow;
-		vec3 room = home_room(pane, uv, top, 1.0, glow);
-		float home = step(top, -99.0);
+		// (The branch is flat over a pane, so its pixels can compare neighbours here.)
+		vec3 room = home_room(pane, vec2(uv.x, fract(uv.y) * 2.0 - 0.5), top, 1.0 / max(fwidth(uv.x), 1e-4), glow);
+		// Off with the lived-in switch, so the levels without rooms show the plain pane here too.
+		float home = step(top, -99.0) * lived_in;
 		glow = mix(bare, glow, home);
 		return mix(pane, room, home);
 	} else if (mode == M_ICE) {
