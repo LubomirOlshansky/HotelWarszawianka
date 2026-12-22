@@ -2277,13 +2277,18 @@ func _check_ring_late_exits() -> void:
 	_until(func() -> bool: return m._racers.any(func(r: Dictionary) -> bool: return r["d"] != null and r["d"].active and not r["d"].parked), 12.0)
 	m._race_done(2)
 	_ok(not m._ring_late.is_empty(), "OP21-A1 exits: the restore case starts with racers on their way")
-	_reload_rematch(bank)
+	var reboot := _reload_rematch(bank)
 	_until(func() -> bool: return m.busy(), Activity.RESUME_SETTLE + 2.0)
 	_ok(m.meet_i == 1 and m._stadium_cast and m._ring_late.is_empty() and m._drifting,
 			"OP21-A1 exits: reopening the paid race puts the whole cast in the ring with the drift on")
 	_traffic.seen = seen_was
 	if m.busy():
 		_hud.abort_pressed.emit()
+	_director.wallet = _wallet
+	m.wallet = _wallet
+	DirAccess.remove_absolute(ProjectSettings.globalize_path(bank.path))
+	reboot.free()
+	bank.free()
 
 
 ## Reopening before and after the stadium fine keeps the current route, stake and one race payment.
