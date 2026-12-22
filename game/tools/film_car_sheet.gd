@@ -3,7 +3,7 @@ extends SceneTree
 ## reel's camera sees, without a city run.
 ##
 ##   xvfb-run -a godot --path game --resolution 320x180 --script res://tools/film_car_sheet.gd --
-##       [--out=PATH] [--views=tail,nose,...] [--size=1000x700] [--dry] [--blur=0.6]
+##       [--out=PATH] [--views=tail,nose,...] [--size=1000x700] [--dry] [--blur=0.6] [--wipe=0.4]
 ##
 ## Writes one PNG per view (PATH_<view>.png). Needs a renderer, never --headless.
 
@@ -33,6 +33,7 @@ func _run() -> void:
 	var size := Vector2i(1000, 700)
 	var water := 1.0
 	var blur := 0.0
+	var wipe := 0.0
 	for a in OS.get_cmdline_user_args():
 		if a.begins_with("--out="):
 			out = a.trim_prefix("--out=")
@@ -45,6 +46,8 @@ func _run() -> void:
 			water = 0.0
 		elif a.begins_with("--blur="):
 			blur = float(a.trim_prefix("--blur="))
+		elif a.begins_with("--wipe="):
+			wipe = float(a.trim_prefix("--wipe="))
 	var vp := SubViewport.new()
 	vp.size = size
 	vp.own_world_3d = true
@@ -79,6 +82,8 @@ func _run() -> void:
 	vp.add_child(car)
 	car.set_studio(water)
 	car.pose_wheels(blur, 0.0)
+	if wipe > 0.0:
+		car.show_wiping(wipe)
 	var cam := Camera3D.new()
 	cam.near = 0.05
 	vp.add_child(cam)

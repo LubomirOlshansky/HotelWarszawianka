@@ -20,6 +20,24 @@ const FONT := preload("res://fonts/ui/IBMPlexSans-SemiBold.ttf")
 
 ## The line of post.gdshader that decides whether a pixel mirrors the street.
 const MIRROR_TEST := "if (abs(n.y) > 0.92 && strength > 0.01) {"
+## And the one its picture of the street is finished at.
+const BEFORE_SKY := "	if (sky_amount > 0.0 && texture(depth_tex, SCREEN_UV).r <= 0.0) {"
+## The dark under the car and, darkest, where each tyre meets the road: no light of the night reaches there.
+const CONTACT := """	{
+		vec3 at_car = (film_from_world * vec4((INV_VIEW_MATRIX * vec4(vc, 1.0)).xyz, 1.0)).xyz;
+		if (abs(at_car.y) < 0.12 && abs(at_car.x) < 2.0 && abs(at_car.z) < 3.4) {
+			float belly = length(max(abs(at_car.xz) - vec2(0.60, 1.80), vec2(0.0)));
+			float light = 1.0 - 0.72 * (1.0 - smoothstep(0.0, 0.50, belly));
+			float axle = at_car.z < -0.09 ? -1.349 : 1.16;
+			vec2 patch_at = vec2((abs(at_car.x) - 0.665) / 0.15, (at_car.z - axle) / 0.21);
+			// The tyre's own curve stands over the patch and keeps its light, or it would end in a flat black line.
+			float dz = min(abs(at_car.z - axle), 0.28);
+			float curve = 0.295 - sqrt(0.087 - dz * dz) + 0.012;
+			light = mix(light * (1.0 - 0.90 * exp(-dot(patch_at, patch_at))), 1.0, smoothstep(0.35, 0.85, at_car.y / curve));
+			col *= mix(light, 1.0, smoothstep(0.05, 0.12, abs(at_car.y)));
+		}
+	}
+"""
 
 ## UV.x: the parts of film_car.gdshader.
 const BODY := 0
@@ -40,11 +58,25 @@ const TRACK_R := 0.676
 const WHEELBASE := AXLE_R - AXLE_F
 ## The part of a frame the shutter is open (180 degrees).
 const SHUTTER := 0.5
-## The city draws its asphalt over the height a car is placed at (map_builder.gd Y_ROAD): from the game's
-## camera nobody sees it, a metre away the tyres are cut off. The rest is a tyre's own flat on the road.
-const ON_ROAD := MapBuilder.Y_ROAD - 0.004
-## The most a wheel turns from one frame to the next: 23 degrees, under a third of the way from spoke to spoke.
-const MOST_TURN := 0.40
+## Where no drawn road is found under a wheel: the asphalt's nominal height over the ground (map_builder.gd).
+const ON_ROAD := MapBuilder.Y_ROAD
+## How far the road under the car is read (m), and how far it may lie over the height the car is placed at.
+const READ_ROAD := 26.0
+const ROAD_OVER := 0.30
+## A loaded tyre's flat.
+const SQUASH := 0.003
+## The wipers: a sweep there and back in seconds, front and rear, and how far round they go. The shader
+## wipes the drops off along the same arcs.
+const WIPE_FRONT := 1.35
+const WIPE_REAR := 2.1
+const ARC_FRONT := 1.45
+const ARC_REAR := 1.75
+## Metres along the glass for a metre of z.
+const RAKE_FRONT := 1.274
+const RAKE_REAR := 1.12
+## The fastest a wheel is shown to turn, radians a second: 23 degrees in a frame of 1/30 s, under a third of
+## the way from spoke to spoke. By the second, so a take drawn at 240 frames and averaged turns the same.
+const MOST_SPIN := 12.0
 ## WWA for Warsaw (F, 2026-12-22). Four digits after three letters is no real plate's length.
 const PLATE_TEXT := "WWA 0200"
 
@@ -59,7 +91,13 @@ const TOP: Array[Vector2] = [Vector2(-2.07, 0.796), Vector2(-1.91, 0.836), Vecto
 var _mat: ShaderMaterial
 ## Everything the car is made of, lifted onto the drawn road and leaning with its slope.
 var _ride: Node3D
-var _slope_now := 0.0
+var _down: PackedFloat32Array = [0.0, 0.0, 0.0, 0.0]
+var _plane := Vector3.ZERO  # heave, pitch, roll as slopes
+var _settled := false
+var _tris: Dictionary = {}  # 2 m cell -> the drawn road's triangles over it
+var _read_at := Vector3.INF
+var _blades: MeshInstance3D
+var _wipe := 0.0
 var _post: ShaderMaterial
 var _wheels: Array[Node3D] = []
 var _hubs: Array[Node3D] = []
@@ -103,7 +141,6 @@ func pose_wheels(blur: float, steer: float) -> void:
 
 func _build(paint: Color, glow: float) -> void:
 	_ride = Node3D.new()
-	_ride.position.y = ON_ROAD
 	add_child(_ride)
 	_mat = ShaderMaterial.new()
 	_mat.shader = SHADER
@@ -126,6 +163,10 @@ func _build(paint: Color, glow: float) -> void:
 	_under(trim)
 	_add(trim)
 	_letters()
+	_blades = MeshInstance3D.new()
+	_blades.material_override = _mat
+	_ride.add_child(_blades)
+	pose_wipers(0.0)
 	for front: bool in [true, false]:
 		for side: float in [-1.0, 1.0]:
 			_wheel(front, side)
@@ -141,28 +182,132 @@ func _add(part: Part) -> void:
 func _process(dt: float) -> void:
 	_keep_dry()
 	var at := global_position
+	if not _settled:
+		_stand(dt)
 	if _was == Vector3.INF or dt <= 0.0 or at.distance_to(_was) > 20.0:
 		_was = at
 		_was_yaw = global_rotation.y
 		return
 	var ahead := -global_basis.z.normalized()
 	var way := (at - _was).dot(ahead)
-	var rise := at.y - _was.y
 	var bend := wrapf(global_rotation.y - _was_yaw, -PI, PI)
 	_was = at
 	_was_yaw = global_rotation.y
 	# At 45 km/h five spokes pass faster than a film's frames can follow: they smear, stand still or
 	# run backwards. The eye gets the most turn a frame can still show going forwards.
-	var step := clampf(way / RADIUS, -MOST_TURN, MOST_TURN)
+	var step := clampf(way / RADIUS, -MOST_SPIN * dt, MOST_SPIN * dt)
 	_turn = wrapf(_turn + step, 0.0, TAU)
 	var want := clampf(atan2(bend * WHEELBASE, maxf(absf(way), 0.02)), -0.5, 0.5) if absf(way) > 0.01 else _steer
 	_steer = lerpf(_steer, want, 1.0 - exp(-dt * 8.0))
 	_show_wheels(step * SHUTTER, _steer)
-	# A posed car is set down by one point and stays level: on a slope an axle would sink, the other hang.
-	if absf(way) > 0.01:
-		var slope := clampf(atan2(rise, absf(way)) * signf(way), -0.15, 0.15) - asin(clampf(ahead.y, -1.0, 1.0))
-		_slope_now = lerpf(_slope_now, slope, 1.0 - exp(-dt * 10.0))
-		_ride.rotation.x = _slope_now
+	_stand(dt)
+	_wipe_rain(dt)
+
+
+## Each tyre on the road that is really drawn under it. A car is placed by the ground's smooth height,
+## the asphalt is a coarse sheet 5 to 18 cm over it (measured on the reel's streets): nobody sees that from
+## the game's camera, a few metres away the tyres are cut off.
+func _stand(dt: float) -> void:
+	var game := get_tree().current_scene
+	var city: Node = game.get("map") as Node if game != null else null
+	if city == null:
+		return
+	if _read_at == Vector3.INF or global_position.distance_to(_read_at) > READ_ROAD * 0.5:
+		_read_road(city)
+	var soft := 1.0 - exp(-dt / 0.015) if _settled else 1.0
+	for i in 4:
+		var x := (TRACK_F if i < 2 else TRACK_R) * (-1.0 if i % 2 == 0 else 1.0)
+		# The highest of the tread's two edges and its middle, so no edge cuts in on a cambered street.
+		var over := -INF
+		for edge: float in [-0.08, 0.0, 0.08]:
+			over = maxf(over, _road_over(global_transform * Vector3(x + edge, 0.0, AXLE_F if i < 2 else AXLE_R)))
+		_down[i] = lerpf(_down[i], over, soft)
+	var nose := (_down[0] + _down[1]) * 0.5
+	var tail := (_down[2] + _down[3]) * 0.5
+	var pitch := (nose - tail) / (AXLE_R - AXLE_F)
+	var roll := (_down[1] + _down[3] - _down[0] - _down[2]) / (2.0 * (TRACK_F + TRACK_R))
+	var want := Vector3((nose + tail) * 0.5 + pitch * (AXLE_F + AXLE_R) * 0.5, pitch, roll)
+	_plane = _plane.lerp(want, 1.0 - exp(-dt / 0.15) if _settled else 1.0)
+	_settled = true
+	_ride.position.y = _plane.x
+	_ride.rotation = Vector3(atan(_plane.y), 0.0, atan(_plane.z))
+	# The body rides the average, the springs take the rest.
+	for i in 4:
+		var h := _hubs[i]
+		h.position.y = RADIUS - SQUASH + _down[i] - (_plane.x - _plane.y * h.position.z + _plane.z * h.position.x)
+
+
+## How far the drawn road lies over this point.
+func _road_over(at: Vector3) -> float:
+	var best := -INF
+	var tris: PackedVector3Array = _tris.get(Vector2i(floori(at.x / 2.0), floori(at.z / 2.0)), PackedVector3Array())
+	for k in range(0, tris.size(), 3):
+		var a := tris[k]
+		var b := tris[k + 1]
+		var c := tris[k + 2]
+		var den := (b.z - c.z) * (a.x - c.x) + (c.x - b.x) * (a.z - c.z)
+		if absf(den) < 1e-9:
+			continue
+		var u := ((b.z - c.z) * (at.x - c.x) + (c.x - b.x) * (at.z - c.z)) / den
+		var w := ((c.z - a.z) * (at.x - c.x) + (a.x - c.x) * (at.z - c.z)) / den
+		if u < -1e-4 or w < -1e-4 or u + w > 1.0001:
+			continue
+		var over := a.y * u + b.y * w + c.y * (1.0 - u - w) - at.y
+		if over < ROAD_OVER and over > -0.15:
+			best = maxf(best, over)
+	return best if best > -INF else ON_ROAD
+
+
+## The street's own triangles round the car, by 2 m cells.
+func _read_road(city: Node) -> void:
+	_read_at = global_position
+	_tris.clear()
+	var here := Rect2(global_position.x - READ_ROAD, global_position.z - READ_ROAD, READ_ROAD * 2.0, READ_ROAD * 2.0)
+	for node: Node in city.find_children("*", "MeshInstance3D", true, false):
+		var mi := node as MeshInstance3D
+		if mi.mesh == null or not mi.is_visible_in_tree():
+			continue
+		var place := mi.global_transform
+		var box := place * mi.get_aabb()
+		if not here.intersects(Rect2(box.position.x, box.position.z, box.size.x, box.size.z)):
+			continue
+		var mat := mi.get_active_material(0) as ShaderMaterial
+		if mat == null or mat.shader == null or not mat.shader.resource_path.ends_with("ground.gdshader"):
+			continue
+		var faces := mi.mesh.get_faces()
+		for k in range(0, faces.size(), 3):
+			var a := place * faces[k]
+			var b := place * faces[k + 1]
+			var c := place * faces[k + 2]
+			var lo := Vector2(minf(a.x, minf(b.x, c.x)), minf(a.z, minf(b.z, c.z)))
+			var hi := Vector2(maxf(a.x, maxf(b.x, c.x)), maxf(a.z, maxf(b.z, c.z)))
+			if hi.x < here.position.x or lo.x > here.end.x or hi.y < here.position.y or lo.y > here.end.y:
+				continue
+			lo = lo.max(here.position)
+			hi = hi.min(here.end)
+			for cx in range(floori(lo.x / 2.0), floori(hi.x / 2.0) + 1):
+				for cz in range(floori(lo.y / 2.0), floori(hi.y / 2.0) + 1):
+					var key := Vector2i(cx, cz)
+					var cell: PackedVector3Array = _tris.get(key, PackedVector3Array())
+					cell.append_array(PackedVector3Array([a, b, c]))
+					_tris[key] = cell
+	if _tris.is_empty():
+		push_warning("film_car: no drawn road found at %s; the tyres stand at its nominal height" % global_position)
+
+
+## The wipers run while it rains, on seconds, and park when it stops.
+func _wipe_rain(dt: float) -> void:
+	var weather: Variant = get_tree().current_scene.get("weather")
+	var rains: bool = weather is Node and float((weather as Node).get("amount")) > 0.05
+	if rains:
+		_wipe += dt
+		_mat.set_shader_parameter("wiping", 1.0)
+	elif _wipe > 0.0:
+		_wipe = 0.0
+		_mat.set_shader_parameter("wiping", 0.0)
+	else:
+		return
+	pose_wipers(_wipe)
 
 
 ## The wet street's mirror (post.gdshader) takes every level pixel over a puddle for the puddle: from
@@ -177,12 +322,12 @@ func _keep_dry() -> void:
 		if _post == null:
 			return
 		var code := _post.shader.code
-		if not code.contains(MIRROR_TEST):
-			push_error("film_car: post.gdshader's mirror test has changed; the car will speckle in the rain")
+		if not code.contains(MIRROR_TEST) or not code.contains(BEFORE_SKY):
+			push_error("film_car: post.gdshader's lines have changed; the car will speckle in the rain and cast no contact shadow")
 			return
 		if not code.contains("film_from_world"):
 			var dry := Shader.new()
-			dry.code = code.replace(MIRROR_TEST, "vec3 on_car = abs((film_from_world * vec4(world, 1.0)).xyz - vec3(0.0, 0.83, 0.0));\n"
+			dry.code = code.replace(BEFORE_SKY, CONTACT + BEFORE_SKY).replace(MIRROR_TEST, "vec3 on_car = abs((film_from_world * vec4(world, 1.0)).xyz - vec3(0.0, 0.83, 0.0));\n"
 					+ "		if (all(lessThan(on_car, vec3(0.95, 0.79, 2.3)))) {\n			strength = 0.0;\n		}\n		" + MIRROR_TEST) \
 					.replace("void fragment() {", "uniform mat4 film_from_world;\nvoid fragment() {")
 			_post.shader = dry
@@ -533,9 +678,6 @@ func _top(s: Part) -> void:
 	# Two washer jets on the bonnet, the wipers parked to the right, the rear one on its spindle.
 	for x: float in [-0.33, 0.33]:
 		s.blob(Vector3(x, _roof(x, -1.12) + 0.004, -1.12), Vector3(0.012, 0.007, 0.018), 2.6, SOLID, 0.5, black)
-	for x: float in [-0.56, 0.04]:
-		_wiper(s, Vector2(x, -0.915), Vector2(x + 0.30, -0.862), Vector2(x + 0.06, -0.880), Vector2(x + 0.56, -0.838), 0.016)
-	_wiper(s, Vector2(-0.235, 1.835), Vector2(0.130, 1.690), Vector2(-0.120, 1.712), Vector2(0.375, 1.668), 0.016)
 	# The rear glass sits in a moulded lip at its foot.
 	var lip := PackedVector3Array()
 	for i in 25:
@@ -548,14 +690,37 @@ func _top(s: Part) -> void:
 	s.tube(PackedVector3Array([foot, foot + Vector3(0, 0.17, 0.18), foot + Vector3(0, 0.33, 0.38)]), 0.0024, CHROME, 0.8, Color("#4b4d50"))
 
 
-func _wiper(s: Part, pivot: Vector2, elbow: Vector2, from: Vector2, to: Vector2, lift: float) -> void:
-	var black := Color("#101012")
-	var on := func(p: Vector2, h: float) -> Vector3: return Vector3(p.x, _roof(p.x, p.y) + h, p.y)
-	s.disc(on.call(pivot, 0.0), Vector3(0, 1, -0.4).normalized(), 0.015, 0.022, SOLID, black)
+## A still of them at work.
+func show_wiping(t: float) -> void:
+	_mat.set_shader_parameter("wiping", 1.0)
+	pose_wipers(t)
+
+
+## The three wipers `t` seconds into their sweeps: 0 is parked.
+func pose_wipers(t: float) -> void:
+	_mat.set_shader_parameter("wipe_t", t)
+	var s := Part.new()
+	var front := ARC_FRONT * (0.5 - 0.5 * cos(TAU * t / WIPE_FRONT))
+	for x: float in [-0.56, 0.04]:
+		_wiper(s, Vector2(x, -0.915), Vector2(0.30, 0.053), Vector2(0.06, 0.035), Vector2(0.56, 0.077), RAKE_FRONT, front)
+	var rear := ARC_REAR * (0.5 - 0.5 * cos(TAU * t / WIPE_REAR))
+	_wiper(s, Vector2(-0.235, 1.835), Vector2(0.365, -0.145), Vector2(0.115, -0.123), Vector2(0.610, -0.167), -RAKE_REAR, rear)
+	_blades.mesh = s.mesh()
+
+
+## One wiper: the elbow and the blade's ends as they lie parked, from the pivot in (x, z), swung by
+## `turn` up the glass and laid on it again. `rake`: metres up the glass for a metre of z.
+func _wiper(s: Part, pivot: Vector2, elbow: Vector2, from: Vector2, to: Vector2, rake: float, turn: float) -> void:
+	var steel := Color("#6a6b70")  # wet black paint under street lamps: it has to show against a dark cabin
+	var on := func(p: Vector2, h: float) -> Vector3:
+		var q := Vector2(p.x, p.y * rake).rotated(turn)
+		var at := pivot + Vector2(q.x, q.y / rake)
+		return Vector3(at.x, _roof(at.x, at.y) + h, at.y)
+	s.disc(on.call(Vector2.ZERO, 0.0), Vector3(0, 1, -0.4 * signf(rake)).normalized(), 0.015, 0.022, SOLID, steel)
 	var arm := PackedVector3Array()
 	for i in 9:
-		arm.append(on.call(pivot.lerp(elbow, i / 8.0), lift + 0.012 * sin(PI * i / 8.0)))
-	s.tube(arm, 0.0062, SOLID, 0.5, black)
+		arm.append(on.call(elbow * (i / 8.0), 0.016 + 0.012 * sin(PI * i / 8.0)))
+	s.tube(arm, 0.0062, SOLID, 0.9, steel)
 	var blade := PackedVector3Array()
 	var spine := PackedVector3Array()
 	for i in 17:
@@ -563,7 +728,7 @@ func _wiper(s: Part, pivot: Vector2, elbow: Vector2, from: Vector2, to: Vector2,
 		blade.append(on.call(p, 0.005))
 		spine.append(on.call(p, 0.009 + 0.010 * sin(PI * i / 16.0)))
 	s.tube(blade, 0.0042, SOLID, 0.2, Color("#08080a"))
-	s.tube(spine, 0.0034, SOLID, 0.5, black)
+	s.tube(spine, 0.0040, SOLID, 0.9, steel)
 
 
 ## The height of the car's top at (x, z).
@@ -669,7 +834,7 @@ func _wheel(front: bool, side: float) -> void:
 	var face: Array[Vector2] = [Vector2(0.066, 0.2935), Vector2(0.074, 0.291), Vector2(0.083, 0.283), Vector2(0.090, 0.268), Vector2(0.0935, 0.245), Vector2(0.093, 0.232), Vector2(0.090, 0.221), Vector2(0.086, 0.213),
 			Vector2(0.080, 0.208), Vector2(0.074, 0.204)]
 	for prof: Array[Vector2] in [wall, tread, face]:
-		tyre.lathe(prof, 72, TYRE, Color("#19191b"), prof == tread)
+		tyre.lathe(prof, 72, TYRE, Color("#3b3b3e"), prof == tread)
 	var rim := Part.new()
 	rim.mirror = side
 	# A deep polished lip, then the face the shader cuts its forked spokes, rivets and bolts in, the cap.

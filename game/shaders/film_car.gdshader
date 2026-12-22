@@ -19,6 +19,9 @@ uniform float paint_glow = 1.0;
 uniform float studio = 0.0;
 // Water on the car: 0 follows the weather, above 0 forces it.
 uniform float wet_min = 0.0;
+// The wipers: seconds into their sweep, and whether they run (film_car.gd pose_wipers).
+uniform float wipe_t = 0.0;
+uniform float wiping = 0.0;
 uniform float lamps_on = 1.0;
 // The lamps burn when the city's do.
 #define LAMPS (lamps_on * max(lights_on, studio))
@@ -277,6 +280,33 @@ vec3 drops(vec2 p, float cell, float amount, float t) {
 	return vec3(q / r * m, m);
 }
 
+// How wet the glass is again since a wiper last crossed it: 0 just wiped, 1 never reached.
+// `p` from the pivot, up the glass; `parked` the blade's angle at rest.
+float since_wiped(vec2 p, float parked, float arc, float near, float far, float period) {
+	float r = length(p);
+	float s = (atan(p.y, p.x) - parked) / arc;
+	if (r < near || r > far || s < 0.0 || s > 1.0) {
+		return 1.0;
+	}
+	float up = acos(1.0 - 2.0 * s) / 6.2831853 * period;
+	float ago = min(mod(wipe_t - up, period), mod(wipe_t + up, period));
+	return smoothstep(0.05, 1.6, ago / period) * 0.8;
+}
+
+float wiped(vec3 p) {
+	if (p.y < 0.93 || wiping < 0.5) {
+		return 1.0;
+	}
+	if (p.z < -0.40) {
+		float u = (p.z + 0.915) * 1.274;
+		return min(since_wiped(vec2(p.x + 0.56, u), 0.173, 1.45, 0.07, 0.57, 1.35), since_wiped(vec2(p.x - 0.04, u), 0.173, 1.45, 0.07, 0.57, 1.35));
+	}
+	if (p.z > 1.17) {
+		return since_wiped(vec2(p.x + 0.235, (1.835 - p.z) * 1.12), 0.297, 1.75, 0.18, 0.64, 2.1);
+	}
+	return 1.0;
+}
+
 // Drops that run down (v is up): a head and a broken trail.
 vec3 runs(vec2 p, float cell, float t, float speed) {
 	float px = max(fwidth(p.x), fwidth(p.y)) / cell;
@@ -473,13 +503,13 @@ vec3 rim_at(float a, float r) {
 }
 
 // What shows between the spokes: a drilled brake disc that turns, a red caliper that does not.
-vec3 brake_at(vec2 q, float spin) {
+vec3 brake_at(vec2 q, float spin, float px) {
 	float r = length(q);
 	float a = atan(q.y, q.x);
 	vec3 c = vec3(0.006, 0.006, 0.008);
 	float disc = 1.0 - smoothstep(0.1215, 0.1230, r);
 	float hole = length(vec2((mod(a + r * 9.0, 0.5236) - 0.2618) * r, mod(r - 0.066, 0.017) - 0.0085));
-	vec3 steel = vec3(0.26, 0.265, 0.28) * (0.80 + 0.20 * sin(r * 2600.0)) * smoothstep(0.0024, 0.0034, hole);
+	vec3 steel = vec3(0.26, 0.265, 0.28) * (0.80 + 0.20 * sin(r * 2600.0) * (1.0 - smoothstep(0.0004, 0.0009, px))) * smoothstep(0.0024, 0.0034, hole);
 	c = mix(c, mix(vec3(0.03, 0.028, 0.026), steel, smoothstep(0.062, 0.064, r)), disc);
 	float still = mod(a - spin + 3.14159, 6.2831853) - 3.14159;
 	float cal = max(abs(still) * r - 0.052, abs(r - 0.101) - 0.029);
@@ -756,6 +786,8 @@ void fragment() {
 			col *= mix(0.25, 1.0, smoothstep(0.018, 0.03, groove));
 			col *= mix(1.0, mix(0.35, 1.0, smoothstep(0.06, 0.12, block)), still);
 		}
+		// Wet rubber is dark grey, not black: its round has to read against the dark under the car.
+		em = col * (0.16 * on + 0.5 * street);
 		coat = 0.35;
 		rough = 0.5;
 		beads = 0.0;
@@ -794,7 +826,7 @@ void fragment() {
 		vec2 rad = q / max(r, 1e-4);
 		n = normalize(n - vec3(0.0, rad.y, rad.x) * (sr.x - sum.x) / 0.0015 * (1.0 - still));
 		float shown = (1.0 - sum.y) * (1.0 - min(sum.z, 1.0));
-		vec3 behind = brake_at(q + slant * 0.050, spin_angle) * (0.35 * on + 1.1 * street);
+		vec3 behind = brake_at(q + slant * 0.050, spin_angle, px) * (0.35 * on + 1.1 * street);
 		behind = mix(behind, vec3(0.10, 0.105, 0.115) * (0.35 * on + street), wall / max(sum.y, 0.05));
 		metal = vec3(0.86, 0.87, 0.90) * shown;
 		col = vec3(0.42, 0.425, 0.44) * shown;
@@ -826,6 +858,9 @@ void fragment() {
 	if (part == P_SOLID) {
 		if (gloss > 0.85) {
 			em += col * 0.22 * on;  // badges and script: they catch every lamp in turn
+		}
+		if (rest.z < -2.12 && abs(rest.y - 0.425) < 0.07 && ax < 0.27) {
+			em += col * vec3(1.0, 0.94, 0.84) * 0.16 * LAMPS * on;  // the spill of its own headlights
 		}
 		if (rest.z > 2.0 && rest.y > 0.63 && rest.y < 0.80 && ax < 0.27) {
 			// The number plate's own lamps, from above.
@@ -876,7 +911,7 @@ void fragment() {
 			tu = vec3(1.0, 0.0, 0.0);
 			tv = vec3(0.0, 1.0, 0.0);
 		}
-		float amount = clamp(wet * 1.9, 0.0, 1.0);
+		float amount = clamp(wet * 1.9, 0.0, 1.0) * wiped(rest);
 		vec3 dr = drops(p, 0.024, 0.85 * amount, TIME);
 		vec3 d2 = drops(p + 4.7, 0.012, 0.75 * amount, TIME * 1.3);
 		dr = dr.z > 0.02 ? dr : d2;
