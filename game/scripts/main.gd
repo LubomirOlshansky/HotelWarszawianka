@@ -1839,9 +1839,7 @@ func _build_world() -> void:
 	await _build_crowds(data, world)
 	await LoadYield.tick("_build_crowds")
 	await _build_city_life(data, world)
-	await LoadYield.tick("_build_city_life")
 	dziki = await Dziki.build(self, data, world)
-	await LoadYield.tick("dziki")
 	await _load_mark(0.85)
 	_build_buses(data, world)
 	await LoadYield.tick("_build_buses")
@@ -3751,7 +3749,6 @@ func _old_tram_follow_frame() -> void:
 
 
 # --- loop MW-4: everyday life and trends -------------------------------------------------------
-
 
 ## Everyday life (city_life.gd) at the notebook's places, after the crowds (the trend queues are
 ## their sites) and the sound; the "Na czasie" job (trend_job.gd) beside the side jobs. None with

@@ -132,8 +132,10 @@ var _heard := Vector3.INF
 
 
 ## Made and wired by main.gd right after city life (`m` is main): none without city life (it draws
-## the boars) or with --boars=off.
+## the boars) or with --boars=off. It takes city life's load yield first (main.gd's `_build_*`
+## lines are a ratchet, so main calls this in the yield's place) and its own at the end.
 static func build(m: Node, data: Dictionary, world: Node3D) -> Node:
+	await LoadYield.tick("_build_city_life")
 	if m.life == null or m.flags.boars_flag == OFF:
 		return null
 	var d: Node = load("res://scripts/dziki.gd").new()
@@ -158,6 +160,7 @@ static func build(m: Node, data: Dictionary, world: Node3D) -> Node:
 		d.leap = m.walkers.leap
 	world.add_child(d)
 	await d.setup(data, load_sites())
+	await LoadYield.tick("dziki")
 	return d
 
 
