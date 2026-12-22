@@ -2753,12 +2753,13 @@ func _race_prepare() -> void:
 	_race.setup(graph, traffic, _planner, _cuts)
 	_race.stadium_course(finish["node"], finish["at"])
 	var level := Ladder.level_of(settings)
+	var lost: int = wallet.meet_races_lost() if wallet != null else 0
 	for r in _racers:
 		var k := int(r.get("glow", 0))
 		# The player's rivals level (settings.gd `rivals`; docs/design/race-difficulty.md), fixed for the race.
 		r["r"] = _race.add(r["d"], String(r["name"]), Ladder.at_level(Ladder.club(k), level), Ladder.CLUB_PACE,
 				{"top": _pack_top(), "dice": hash("%s/%d" % [r["name"], run_serial]), "from": int(meets[0]["door"]["e"]),
-				"ease": Ladder.race_ease(level, 0), "cuts_of": Ladder.club(k)})
+				"ease": Ladder.race_ease(level, lost), "cuts_of": Ladder.club(k)})
 	_race.prepare()
 	_race_t = 0.0
 	_rank_t = 0.0
@@ -2978,6 +2979,7 @@ func _race_done(p: int) -> void:
 	if wallet != null:
 		if run_story == "meet" and cut_short():
 			wallet.set_meet_night(_night, place, pot)
+		wallet.count_meet_race(place)
 		wallet.pay(0, int(last_pay[1]), "meet_race")
 	var w := _w("pot_place")
 	hud.toast(str(w[0]) % [title, last_pay[1], pot], str(w[1]) % [title_en, last_pay[1], pot])

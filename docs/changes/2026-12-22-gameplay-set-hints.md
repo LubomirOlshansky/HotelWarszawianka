@@ -5,7 +5,10 @@
 - Kebabulo keeps you company on the drive to Kemal's.
 - Calm mode no longer flashes on the screen during a police chase, and the headlights stay steady too.
 - Night race: every racer has a different colour on the map.
+- Lose the night race or the Bokiem final and the rematch gets a little easier. Win and it is back to normal.
+- Car parks turn snowy in winter.
 
 ## Backlog
 - fixed: review 22 Dec C-3 (start boost said nothing), D-B2 and D-B3 (Calm still flashed on the HUD and the headlights)
+- fixed: review 22 Dec D-B1 (car parks stayed summer-black in the snow); check_showers now asks every ground surface for a winter
 - found: the control lesson ends before it teaches braking (review 22 Dec B-3)
