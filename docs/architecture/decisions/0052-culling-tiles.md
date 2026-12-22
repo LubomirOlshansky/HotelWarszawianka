@@ -1,4 +1,4 @@
-# ADR-0051: The city is cut into 128 m tiles and 256 m batches, and its meshes share their corners
+# ADR-0052: The city is cut into 128 m tiles and 256 m batches, and its meshes share their corners
 
 - Status: accepted
 - Date: 2026-12-22

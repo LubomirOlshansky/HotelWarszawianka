@@ -48,11 +48,17 @@ common/physics_interpolation=true
 [rendering]
 
 renderer/rendering_method="mobile"
+rendering_device/pipeline_cache/save_chunk_size_mb=0.25
 lights_and_shadows/directional_shadow/size=4096
 lights_and_shadows/directional_shadow/soft_shadow_filter_quality=0
 textures/vram_compression/import_etc2_astc=true
 
 [shader_globals]
+
+glass_mode={
+"type": "int",
+"value": 0
+}
 
 moon_path={
 "type": "float",
@@ -85,6 +91,14 @@ night_sky={
 sky_colour={
 "type": "vec3",
 "value": Vector3(0.66, 0.8, 0.91)
+}
+glass_sky_top={
+"type": "vec3",
+"value": Vector3(0.28304865, 0.43475568, 0.58128905)
+}
+glass_sky_bottom={
+"type": "vec3",
+"value": Vector3(0.40491682, 0.62194216, 0.83156629)
 }
 wetness={
 "type": "float",

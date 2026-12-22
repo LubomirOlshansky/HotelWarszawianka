@@ -144,7 +144,7 @@ var _focus := Vector3.INF
 var _quitting := false
 ## The main thread waits for the worker (a sector needed at once): no more gates.
 var _rush := false
-## Pieces the worker loads before it waits at the gate: CALM_PIECES (two since ADR-0051 cut the big
+## Pieces the worker loads before it waits at the gate: CALM_PIECES (two since ADR-0052 cut the big
 ## meshes in smaller ones: about as many bytes a frame as one was), or URGENT_PIECES while a sector in the
 ## view isn't in yet (its proxy shows: better a busier frame than a longer gap).
 const CALM_PIECES := 2

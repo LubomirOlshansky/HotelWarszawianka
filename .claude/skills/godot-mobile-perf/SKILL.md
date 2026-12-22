@@ -63,7 +63,7 @@ loop 2b row in docs/ROADMAP.md, and say so in your report.
 **Draw calls (the phone's biggest cost)**
 - Every mesh surface × material × pass (main, shadow) is a draw call. Anything repeated
   (trees, parked cars, lamps, columns, props, traffic, people) is a **MultiMesh**; static
-  geometry is merged per 128 m tile (`chunked_surface.gd`, ADR-0051) with shared materials; a heavy
+  geometry is merged per 128 m tile (`chunked_surface.gd`, ADR-0052) with shared materials; a heavy
   MultiMesh is cut in 256 m cells. A batch over the whole map is drawn whole in every frame.
 - Reuse materials and shaders; pack small 2D art into an atlas. A new material for one sign
   is a new draw call in every tile it appears in.
