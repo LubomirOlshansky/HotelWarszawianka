@@ -42,6 +42,8 @@ const Landmarks := preload("res://scripts/landmarks.gd")
 const Rides := preload("res://scripts/rides.gd")
 const JobPlaces := preload("res://scripts/job_places.gd")
 const Zaglebie := preload("res://scripts/zaglebie.gd")
+const Storefronts := preload("res://scripts/storefronts.gd")
+const Notebook := preload("res://scripts/notebook.gd")
 
 ## The fewest stands that may stay open (the plan keeps 27 of the map's 51, plus the new ones).
 const MIN_OPEN := 20
@@ -115,6 +117,7 @@ func _run() -> void:
 	pois.append_array(zag)
 	pois.append_array(rules["new"])
 	var placed_map := 0
+	var rings: Array[Vector2] = []   # every stand with room at its kerb, in the map's order, whatever its shop
 	for k in pois.size():
 		var p: Dictionary = pois[k]
 		if k == before_new:
@@ -128,6 +131,10 @@ func _run() -> void:
 					if Zaglebie.replaces(origin, at):
 						continue
 				jobs.call("_add_stand", q, null, world)
+				var half := float(p.get("w", 7.0)) * 0.5
+				var kerb: Dictionary = jobs.call("_kerb", Vector2(p["door"][0], p["door"][1]), at, half, [2.4, 1.6, 3.4, 4.4])
+				if not kerb.is_empty():
+					rings.append(kerb["centre"] + kerb["side"] * maxf(half - 2.0, 0.0))
 			"address":
 				var door: Array = p["door"]
 				jobs.get("_addresses").append({"name": p["name"], "door": Vector2(door[0], door[1]), "at": Vector2(p["x"], p["z"]),
@@ -149,7 +156,7 @@ func _run() -> void:
 	summary["first_route"] = _check_first_route(jobs, graph, data)
 	summary["new_clear"] = _check_new_clear(jobs, graph, data, placed_map)
 	summary["off_road"] = _check_off_road(jobs, data)
-	summary["fronts"] = _check_fronts(jobs)
+	summary["fronts"] = _check_fronts(jobs, rings, origin)
 	summary["built"] = _check_built(jobs, graph, data)
 	_check_preview(jobs)
 	summary["fresh"] = _check_fresh(jobs, graph)
@@ -547,7 +554,7 @@ const FRONT_REACH := 45.0
 const LOOK_NEAR := 200.0
 
 
-func _check_fronts(jobs: Jobs) -> String:
+func _check_fronts(jobs: Jobs, rings: Array[Vector2], origin: Array) -> String:
 	var looks := {}
 	for r: Dictionary in JSON.parse_string(FileAccess.get_file_as_string(Jobs.FRONTS_PATH))["stores"]:
 		if str(r["chain"]) == "kebab" and str(r["state"]) == "placed":
@@ -579,6 +586,33 @@ func _check_fronts(jobs: Jobs) -> String:
 		for b: Vector2 in looks:
 			if a != b and a.distance_to(b) < LOOK_NEAR:
 				_expect(looks[a] != looks[b], "kebab fronts at %s and %s look the same (%s)" % [a, b, looks[a]])
+	# Best times are saved by a stand's number: no front, booth or `gone` line may drop or move one in the list.
+	_expect(rings.size() == stands.size(), "%d stands, %d kebab pois with room at the kerb: the saved numbers shift" % [stands.size(), rings.size()])
+	for i in mini(rings.size(), stands.size()):
+		_expect(Vector2(stands[i]["ring"].x, stands[i]["ring"].z).distance_to(rings[i]) < 0.1, "stand %d's ring is not its poi's: the order changed" % i)
+	# The vendors' own lines: each named stand's tag goes to the stand with that board, and never to a `gone` one.
+	var shops := Storefronts.new()
+	shops.jobs = jobs
+	var at := {}
+	for id in ["u_zdzicha", "na_cienkim"]:
+		for p: Dictionary in JSON.parse_string(FileAccess.get_file_as_string("res://data/places.json"))["places"]:
+			if str(p["id"]) == id:
+				at[id] = {"at": Notebook.project(origin, p["near"][0], p["near"][1])}
+	shops._kebab_boards(at)
+	for id: String in at:
+		var board: String = Storefronts.NAMED_STANDS[id][0]
+		var tag: String = Storefronts.NAMED_STANDS[id][1]
+		var with := []
+		for i in stands.size():
+			if str(stands[i]["tag"]) == tag:
+				with.append(str(stands[i]["name"]))
+		_expect(with == [board], "the vendor tag %s is on %s, want one stand, %s" % [tag, with, board])
+	shops.free()
+	for i in stands.size():
+		if bool(stands[i]["gone"]):
+			_expect(str(stands[i]["tag"]) == "" and jobs.stand_points()[i].x > 1.0e5 and (jobs.stand_frames()[i][0] as Vector3).x > 1.0e5,
+					"gone stand %d can still get a tag, a courier or a guest" % i)
+			_expect(jobs.stand_trips(Vector2(stands[i]["ring"].x, stands[i]["ring"].z), true, i).is_empty(), "gone stand %d is offered for a trip" % i)
 	_expect(n["booth"] <= 4, "%d stands are booths; the rest belong in houses" % n["booth"])
 	return "%d in houses, %d booths, %d gone" % [n["front"], n["booth"], n["gone"]]
 

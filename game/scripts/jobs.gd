@@ -102,7 +102,6 @@ var stands_path := STANDS_PATH
 ## kiosk: it stands at the shop's door (`pav`); its ring on the road stays where it was. Read only
 ## with the game's stands file (the checks' rigs with stands_path "" keep plain booths).
 const FRONTS_PATH := "res://data/chain_stores.json"
-const CARDS_PATH := "res://data/chain_cards/kebab.json"
 ## Discover jobs PR 2: how well built the way to a door is (job_places.gd), built at setup from the
 ## map's sites; `_pick_address` prefers the doors reached through the modelled city.
 var places: JobPlaces = JobPlaces.new()
@@ -455,7 +454,7 @@ static func stand_rules(origin: Array, path := STANDS_PATH) -> Dictionary:
 
 
 ## The stands' shop fronts by their poi's place (map m): {at (the door, 1 m out from the glass), n (out of
-## the wall), name}; and the booths' names and looks from the cards, {name, look}. A missing table
+## the wall), name}; and the booths' names and looks, {name, look}. A missing table
 ## leaves plain booths.
 static func stand_fronts() -> Dictionary:
 	var out := {}
@@ -463,14 +462,13 @@ static func stand_fronts() -> Dictionary:
 	if not data is Dictionary:
 		push_warning("jobs: %s is missing or broken; the kebab stands are plain booths" % FRONTS_PATH)
 		return out
-	var cards: Variant = JSON.parse_string(FileAccess.get_file_as_string(CARDS_PATH)) if FileAccess.file_exists(CARDS_PATH) else null
 	for r: Dictionary in data.get("stores", []):
 		if str(r.get("chain", "")) != "kebab":
 			continue
 		if str(r["state"]) == "placed":
 			out[Vector2(r["poi"][0], r["poi"][1])] = {"at": Vector2(r["door"][0], r["door"][1]), "n": Vector2(r["n"][0], r["n"][1]), "name": str(r["fit"].get("name", ""))}
-		elif cards is Dictionary:
-			var fit: Dictionary = (cards["stores"] as Dictionary).get(str(r["id"]), {}).get("fit", {})
+		else:
+			var fit: Dictionary = r.get("fit", {})
 			out[Vector2(r["x"], r["z"])] = {"name": str(fit.get("name", "")), "look": str(fit.get("look", "red"))}
 	return out
 
@@ -582,10 +580,22 @@ func _booth_material() -> Material:
 	return m if m != null else Models.material()
 
 
-## Where the stands are (their kiosks), in their order.
+## The stand whose own sign says `words` (-1: none). A sign, not a distance: a shop's door may be nearer to the
+## next stand's place than that stand is.
+func stand_named(words: String) -> int:
+	for i in _stands.size():
+		if _stands[i]["name"] == words:
+			return i
+	return -1
+
+
+## Where the stands are (their shops' doors or booths), in their order; a `gone` one is out of anyone's reach.
 func stand_points() -> PackedVector2Array:
 	var out := PackedVector2Array()
 	for st in _stands:
+		if bool(st.get("gone", false)):
+			out.append(Vector2(1.0e6, 1.0e6))
+			continue
 		out.append(Vector2(st["at"].x, st["at"].z))
 	return out
 

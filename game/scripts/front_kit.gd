@@ -627,6 +627,8 @@ const KEBAB_LOOKS := {
 }
 const KEBAB_SIGN_H := 1.25
 const KEBAB_WORD := "KEBAB"
+## The sign out over the pavement: how far out and how tall (m).
+const KEBAB_BLADE := Vector2(2.9, 2.1)
 
 
 ## One kebab shop's front, `w` wide, on the wall frame `xf`. `fit`: look (a KEBAB_LOOKS key), name, top (where the
@@ -693,13 +695,21 @@ static func add_kebab_front(st: SurfaceTool, xf: Transform3D, w: float, fit: Dic
 			built.append("pavement: %s" % str(s["side"]))
 	xf = xf * Transform3D(Basis.IDENTITY, Vector3(0, 0, float(fit.get("sign_out", 0.0))))
 	_kebab_sign(st, xf, Vector3(0, top + KEBAB_SIGN_H * 0.5 + 0.06, 0.0), w, s, str(fit.get("name", "")))
-	# a thin lit sign out from the wall over the box, the spit on both faces: read along the street
-	var bx := xf * Transform3D(Basis.IDENTITY, Vector3(w * 0.5 - 0.2, top + KEBAB_SIGN_H + 0.72, 0.0))
-	_b(st, bx, Vector3(0, 0, 0.12), Vector3(0.06, 0.06, 0.24), Color("#3a3b3f"))
-	_b(st, bx, Vector3(0, 0, 0.72), Vector3(0.12, 1.06, 1.06), Color(str(s["ink"])).darkened(0.1), SIGN_FACE)
-	_b(st, bx, Vector3(0, 0, 0.72), Vector3(0.16, 0.94, 0.94), Color(str(s["face"])), SIGN_FACE)
+	# The sign out over the pavement, the spit and KEBAB on both faces. The driving camera looks along the
+	# street, so the wall is seen edge-on and this is what tells the driver which house it is
+	# (play-test 2026-12-22: a 1 m sign was a red dot).
+	var out := KEBAB_BLADE.x
+	var tall := KEBAB_BLADE.y
+	var bx := xf * Transform3D(Basis.IDENTITY, Vector3(w * 0.5 + 0.1, maxf(top + 0.1, 2.7) + tall * 0.5, 0.3 + out * 0.5))
+	for v in [-0.6, 0.6]:
+		_b(st, bx, Vector3(0, v, -out * 0.5 - 0.12), Vector3(0.06, 0.06, 0.36), Color("#3a3b3f"))
+	_b(st, bx, Vector3.ZERO, Vector3(0.14, tall, out), Color(str(s["ink"])).darkened(0.1), SIGN_FACE)
+	_b(st, bx, Vector3.ZERO, Vector3(0.18, tall - 0.14, out - 0.14), Color(str(s["face"])), SIGN_FACE)
+	var px := (out - 0.34) / PixelFont.width(KEBAB_WORD)
 	for side in [-1.0, 1.0]:
-		_doner(st, bx * Transform3D(Basis(Vector3.UP, side * PI * 0.5), Vector3(0, 0, 0.72)), Vector3(0, 0, 0.1), 0.82, LIT_SIGN)
+		var face := bx * Transform3D(Basis(Vector3.UP, side * PI * 0.5), Vector3.ZERO)
+		_doner(st, face, Vector3(0, tall * 0.5 - 0.72, 0.11), 1.05, LIT_SIGN)
+		_word(st, face, KEBAB_WORD, Vector3(0, -tall * 0.5 + 0.16 + 7.0 * px, 0.105), px, Color(str(s["ink"])))
 	built.append_array(["sign box", "blade sign"])
 	return built
 

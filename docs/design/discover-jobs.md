@@ -57,6 +57,9 @@ board on the kerb outside it. Now:
 - **`gone`** in `kebab_stands.json`: two pois in the open with no shop near. They stay in the stand list,
   because best times are saved by a stand's number.
 
+The driving camera looks along the street, so a shop front is seen edge-on: the sign out over the pavement
+(`KEBAB_BLADE`, 2.9 m, the spit and KEBAB on both faces) is what a driver reads.
+
 The ring on the road, the lane and the order stay where they were; only the shop moved. `check_delivery`
 (fronts) fails on an unnamed kiosk, a front that turns its back on its ring, a repeated name, or two neighbours that
 look the same.

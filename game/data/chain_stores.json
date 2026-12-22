@@ -7794,7 +7794,11 @@
    "state": "skipped",
    "why": "card_skip",
    "x": -1112.0,
-   "z": 488.4
+   "z": 488.4,
+   "fit": {
+    "look": "red",
+    "name": "PERON KEBAB"
+   }
   },
   {
    "id": "k-1420_-44",
@@ -7898,7 +7902,11 @@
    "state": "skipped",
    "why": "card_skip",
    "x": -1527.8,
-   "z": 671.5
+   "z": 671.5,
+   "fit": {
+    "look": "neon",
+    "name": "OSTATNI ZJAZD"
+   }
   },
   {
    "id": "k-1570_1",
@@ -8428,7 +8436,11 @@
    "state": "skipped",
    "why": "card_skip",
    "x": -2364.8,
-   "z": 957.7
+   "z": 957.7,
+   "fit": {
+    "look": "red",
+    "name": "PRZY TORACH"
+   }
   },
   {
    "id": "k-2485_-545",
@@ -8624,7 +8636,8 @@
    "state": "skipped",
    "why": "card_skip",
    "x": -286.0,
-   "z": -350.0
+   "z": -350.0,
+   "fit": {}
   },
   {
    "id": "k-287_176",
@@ -9298,7 +9311,8 @@
    "state": "skipped",
    "why": "card_skip",
    "x": 1554.4,
-   "z": -326.2
+   "z": -326.2,
+   "fit": {}
   },
   {
    "id": "k1861_-431",
@@ -9306,7 +9320,11 @@
    "state": "skipped",
    "why": "card_skip",
    "x": 1860.6,
-   "z": -430.7
+   "z": -430.7,
+   "fit": {
+    "look": "flame",
+    "name": "PRZED MECZEM"
+   }
   },
   {
    "id": "k1939_-277",
@@ -9856,7 +9874,7 @@
    "fit": {
     "h": 17.5,
     "look": "red",
-    "name": "NA START",
+    "name": "ZDZICH NA START",
     "parking": 17.9,
     "pavilion": false,
     "room": 2.0,

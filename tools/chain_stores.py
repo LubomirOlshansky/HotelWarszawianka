@@ -352,9 +352,13 @@ def resolve(out_dir):
         sys.exit(f"chain_stores: walls.json has {len(walls)} rows, slots.json {len(slots_)}: re-run front_walls.gd")
     drawn_of = {s["id"]: w for s, w in zip(slots_, walls)}
     rows = []
+    kebab_cards = card_notes("kebab")
     for p in plan:
         if p["state"] == "skipped":
             rows.append({"id": p["id"], "chain": p["chain"], "state": "skipped", "why": p["why"], "x": p["x"], "z": p["z"]})
+            if p["chain"] == "kebab":   # jobs.gd's booth: its name and look
+                card = kebab_cards.get(p["id"], {}).get("fit", {})
+                rows[-1]["fit"] = {k: card[k] for k in ("look", "name") if k in card}
             continue
         w = drawn_of.get(p["id"])
         fit = dict(p["fit"])
