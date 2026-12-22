@@ -146,8 +146,9 @@ func _initialize() -> void:
 	# 5. The direct race for comparison, then the races home.
 	var plain := _race(b, direct_grid, PackedInt32Array([node]), at, -1, there)
 	var notes := PackedStringArray(["direct %.1f s, %.0f m repeated" % [plain["time"], plain["rep"]]])
-	for run: Array in [["clear", -1, CLEAR_MOST], ["low", 1, LOW_MOST], ["busy", 3, BUSY_MOST]]:
-		var r := _race(b, grid, legs, at, int(run[1]), there)
+	# (Other draw, traffic seed 4: he stood 9.9 s in a junction while a swerve kept him braking.)
+	for run: Array in [["clear", -1, CLEAR_MOST], ["low", 1, LOW_MOST], ["low, other draw", 1, LOW_MOST, 4], ["busy", 3, BUSY_MOST]]:
+		var r := _race(b, grid, legs, at, int(run[1]), there, int(run[3]) if run.size() > 3 else -1)
 		if via >= 0 and not r["via"]:
 			_fail("%s: Kebabulo missed the checkpoint" % run[0])
 		if run[0] == "clear":
@@ -214,7 +215,7 @@ static func _grid_to(g: LaneGraph, dist: PackedFloat32Array) -> Array:
 
 ## One race back, as tajny_klient.gd `_start_race` and `_race_tick` run it (no player: the view
 ## follows Kebabulo): {home, time, stand (the longest stand, s), stand_at, streets}.
-func _race(b: RaceBench, grid: Array, legs: PackedInt32Array, at: Vector2, level: int, there: PackedVector2Array) -> Dictionary:
+func _race(b: RaceBench, grid: Array, legs: PackedInt32Array, at: Vector2, level: int, there: PackedVector2Array, draw := -1) -> Dictionary:
 	var g := b.graph
 	g.clock = 0.0
 	var cam := Camera3D.new()
@@ -224,6 +225,8 @@ func _race(b: RaceBench, grid: Array, legs: PackedInt32Array, at: Vector2, level
 	var traffic: Node3D = Traffic.new()
 	root.add_child(traffic)
 	traffic.setup(g, b._map, cam, {})
+	if draw >= 0:
+		traffic._rng.seed = draw
 	traffic.set_process(false)
 	traffic.set_physics_process(false)
 	traffic.spawning = level >= 0

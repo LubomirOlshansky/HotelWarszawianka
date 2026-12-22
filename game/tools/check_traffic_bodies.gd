@@ -3434,6 +3434,7 @@ func _check_driver_clearance(map: Node3D, cam: Camera3D) -> void:
 		]}
 	var g := LaneGraph.new(data, map)
 	var traffic := Traffic.new()
+	traffic.spawning = false
 	traffic.set_process(false)
 	traffic.set_physics_process(false)
 	root.add_child(traffic)
@@ -3455,6 +3456,7 @@ func _check_driver_clearance(map: Node3D, cam: Camera3D) -> void:
 	_check_skid_cooldown(traffic)
 	_check_bump_recovery(traffic)
 	_check_junction_sweep(traffic)
+	_check_swerve_braking(traffic, car)
 	_check_tram_crossing(traffic, car)
 	_check_moving_tram(traffic, car)
 	_check_player_level(traffic, car)
@@ -4179,6 +4181,76 @@ func _check_junction_sweep(traffic: Traffic) -> void:
 		if traffic._path_gap(p, pf, q, qf, rel) != want:
 			problems.append("junction sweep: candidate %d changed the legacy sampled clearance" % i)
 			return
+## A stopped junction car still binds the gap while the racer moves out of its way.
+func _check_swerve_braking(traffic: Traffic, car: Node3D) -> void:
+	const DT := 1.0 / 60.0
+	traffic._tick = 0
+	var d := traffic.add_node_driver(car, Vector3(1.8, 1.5, 4.0), 0, 0, 188.0)
+	d.race_top = 30.0
+	d.race_accel = 7.0
+	traffic.race_to(d, 2, traffic.graph.distances_to(2))
+	d.v = 4.0
+	var obstacle := Traffic.Driver.new()
+	obstacle.edge = 1
+	obstacle.in_conn = true
+	obstacle.reg = d.next_reg
+	obstacle.size = d.size
+	obstacle.length = d.length
+	obstacle.pos = d.pos + Vector3(6.5, 0.0, -1.3)
+	obstacle.yaw = d.yaw
+	traffic.junction_cars.append(obstacle)
+	traffic._drive(d, DT)
+	if absf(d.swerve - d.swerve_now) < 0.5:
+		problems.append("swerve brake: the fixture requested %.2f m at %.2f m offset" % [d.swerve, d.swerve_now])
+	elif d.v >= 4.0:
+		problems.append("swerve brake: the racer sped up before clearing the stopped car")
+	# Also start the move from rest, with enough space for a shallow diagonal.
+	d.v = 0.0
+	var crawl_start := 0.0
+	var overlapped := false
+	var slow_steps := 0
+	var slow_side_speed := 0.0
+	var worst_turn := 0.0
+	for frame in 6 * 60:
+		var before_v := d.v
+		var before_off := d.off
+		traffic._tick += 1
+		traffic._drive(d, DT)
+		if maxf(before_v, d.v) < 0.5 and d.swerve != 0.0:
+			slow_steps += 1
+			slow_side_speed = maxf(slow_side_speed, absf(d.off - before_off) / DT)
+		var rel := obstacle.pos - d.pos
+		overlapped = overlapped or Traffic._boxes_overlap(d, obstacle, Vector2(rel.x, rel.z))
+		if not d.in_conn:
+			var way := traffic.graph.direction(d.edge, minf(d.s, traffic.graph.e_len[d.edge]))
+			worst_turn = maxf(worst_turn, absf(Vector2(-sin(d.yaw), -cos(d.yaw)).angle_to(way)))
+		if d.pos.x > obstacle.pos.x + d.length:
+			break
+		if frame == 45:
+			crawl_start = d.pos.x
+		if frame == 75 and d.pos.x <= crawl_start + 0.1:
+			problems.append("swerve brake: the racer did not creep while steering")
+	if overlapped:
+		problems.append("swerve brake: the racer overlapped the stopped car")
+	if slow_steps == 0 or slow_side_speed > Traffic.SIDE_SLOPE * 0.5 + 0.001:
+		problems.append("swerve brake: lateral speed %.3f m/s over %d crawl steps" % [slow_side_speed, slow_steps])
+	if d.pos.x <= obstacle.pos.x + d.length:
+		problems.append("swerve brake: the racer did not get past the stopped car in 6 seconds")
+	# (Rondo Dmowskiego, night meet: a racer edging aside at a crawl turned to 45° and stood
+	# with its corner in the next lane, where the pack drove through it.)
+	if worst_turn > Traffic.CRAWL_TURN_MOST + 0.05:
+		problems.append("swerve brake: the crawling racer turned %.0f° from its road" % rad_to_deg(worst_turn))
+	traffic.junction_cars.erase(obstacle)
+	# A standing racer moved aside (its line shifted beside a car) keeps its nose to the road.
+	d.v = 0.2
+	for step in 20:
+		d.off -= 0.05
+		traffic._place(d)
+	var way := traffic.graph.direction(d.edge, minf(d.s, traffic.graph.e_len[d.edge]))
+	var stood := absf(Vector2(-sin(d.yaw), -cos(d.yaw)).angle_to(way))
+	if stood > Traffic.CRAWL_TURN_MOST + 0.05:
+		problems.append("swerve brake: a standing racer moved aside turned %.0f° from its road" % rad_to_deg(stood))
+	traffic.remove(d)
 
 
 ## A tram perpendicular to the road holds a racer even when the road-car look finds open space.
