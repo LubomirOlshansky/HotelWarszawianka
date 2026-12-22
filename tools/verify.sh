@@ -449,6 +449,8 @@
 # idempotent drifts it on every re-run).
 # Karowa (2026-12-22): `karowaroad` runs tools/karowa_road.py --check (both roads at their surveyed widths, no
 # lamp or tree in the roadway, and the viaduct's kerbs and the shader's setts on the same numbers).
+# Karowa's park (2026-12-22): `karowapark` runs tools/karowa_park.py --check (no rubber playground, at least 20 parked
+# cars along upper Karowa and none in its lanes, no tree in the street).
 # Signal bindings (SF-01): `signalbindings` runs the synthetic reconciliation fixtures.
 # Walkers on the road (Widok, 2026-11-26): `footroad` runs tools/check_foot_on_road.py (the metres of
 # footway along a kerb whose walkers reach the carriageway, off any crossing, over the whole map: at
@@ -1499,6 +1501,15 @@ for s in $want; do
 			case $code in
 				0) row PASS "karowaroad" $secs "$(grep '^karowa_road: ' $logs/karowaroad.log | tail -1)" ;;
 				*) row FAIL "karowaroad" $secs "$(grep '^karowa_road: ' $logs/karowaroad.log | tail -1) ($logs/karowaroad.log)" ;;
+			esac ;;
+		karowapark)
+			t0=$EPOCHREALTIME
+			python3 -I $ROOT/tools/karowa_park.py --check > $logs/karowapark.log 2>&1
+			code=$?
+			secs=$(printf '%.0f' $(( EPOCHREALTIME - t0 )))
+			case $code in
+				0) row PASS "karowapark" $secs "$(grep '^karowa_park: ' $logs/karowapark.log | tail -1)" ;;
+				*) row FAIL "karowapark" $secs "$(grep '^karowa_park: ' $logs/karowapark.log | tail -1) ($logs/karowapark.log)" ;;
 			esac ;;
 		roadprofiles)
 			t0=$EPOCHREALTIME

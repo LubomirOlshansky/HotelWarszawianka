@@ -1,0 +1,277 @@
+#!/usr/bin/env python3
+"""Karowa's park, trees and upper street as they are (F, 2026-12-22, the Karowa still-shot reel).
+
+    python3 -I tools/karowa_park.py [MAP_DIR]            applies the pass to MAP_DIR/centrum.json (stamp-guarded)
+    python3 -I tools/karowa_park.py --check [MAP_DIR]    verify step `karowapark`
+
+Why. The park east of the viaduct was one bright rubber "playground" 31 x 54 m behind a black fence, which
+does not exist: the real place is lawn, low hedges, a round paved plaza with a small round bed and a
+grey-sand play spot about 10 m across (3D view and street photos, 2026-12-22). Upper Karowa had no parked
+cars, a dashed centre line, no south parking strip and a zebra that ignored it.
+
+What it writes:
+  surfaces  the rubber playground out; the plaza, its bed, the sand spot, two paved walks, the parking strip
+  lines     the playground's fence out; low hedges round the play spot
+  trees     crowns at full size round the loop and in the park (bake_osm.py shrinks them near roads), and the
+            canopy the scan missed, in the loop and beside it
+  markings  upper Karowa's dashes become the double white line; a red panel on each side of the zebra
+  paths     the zebra runs on over the parking strip
+  kerbs     the south kerb moves behind the parking strip
+The parked cars are hand-kept in game/data/road_objects.json (point_fixes "karowa_street").
+
+tools/bake_osm.py runs `apply` after karowa_road. On a baked map run, in order: this, tools/barrier_tiers.py,
+tools/barrier_gates.py (the new hedges), tools/bake_sectors.py, then bake_city.gd.
+"""
+import json
+import math
+import os
+import sys
+
+HERE = os.path.dirname(os.path.abspath(__file__))
+ROOT = os.path.normpath(os.path.join(HERE, ".."))
+sys.path.insert(0, HERE)
+import deska_ground  # noqa: E402
+import object_fixes  # noqa: E402
+import varso_lot  # noqa: E402
+
+KEY = "karowa_park"
+VERSION = 1
+
+# Upper Karowa's line (the road's OSM centre), east to west, from the bend's end to the Krakowskie end.
+STREET = ((-425.6, -956.7), (-488.6, -919.6), (-540.4, -889.6), (-552.2, -880.7))
+HALF = 3.5                  # the two driving lanes
+STRIP = (3.4, 8.7)          # the angled parking, metres to the south of the line
+DOUBLE = 0.17               # the double line's halves this far off the centre
+ZEBRA_X = -487.8
+# The bend above the viaduct, the road's line east of STREET.
+BEND = [-355.8, -916.1, -370.9, -937.8, -374.8, -943.0, -380.4, -950.8, -386.6, -956.3, -395.8, -960.5,
+        -407.3, -962.0, -417.4, -960.4]
+PANELS = ((-497.0, -491.5), (-483.5, -477.5))   # the red panels, west and east of the zebra
+PANEL_OFF, PANEL_W = 6.0, 2.8
+
+PLAY_AT = (-232.0, -915.0)  # inside the rubber outline, and nothing else of its kind nearby
+PLAZA = ((-238.6, -916.0), 5.2)
+BED_R = 1.3
+SAND = ((-224.4, -903.6), 4.6, 5.6)  # centre, half-width, half-length of the sand spot
+SAND_TONE = "#bcb4a3"
+# Paved walks: the north one down to the plaza, and on from the plaza past the sand to the south path.
+WALKS = (
+    ((-245.4, -942.6), (-240.6, -926.0), (-238.6, -920.5)),
+    ((-236.2, -912.0), (-231.0, -906.5), (-229.5, -899.0), (-230.5, -892.5)),
+)
+WALK_W = 2.6
+HEDGES = (
+    ((-239.0, -944.6), (-229.0, -923.4)),
+    ((-227.4, -895.4), (-216.0, -891.4)),
+)
+
+# Crowns at full size: (x0, z0, x1, z1). The loop with its slopes, the park and its play spot, the
+# convent-side garden square by Krakowskie.
+FULL = ((-378.0, -1002.0, -270.0, -912.0), (-270.0, -950.0, -200.0, -880.0), (-520.0, -885.0, -455.0, -835.0))
+# The canopy the laser scan missed: x, z, top, crown radius, crown base.
+NEW_TREES = (
+    (-344.5, -975.5, 16.0, 4.6, 5.0), (-337.0, -958.0, 17.0, 5.0, 5.5), (-330.0, -951.0, 15.0, 4.4, 5.0),
+    (-322.5, -946.0, 16.0, 4.8, 5.2), (-333.0, -967.0, 14.0, 4.2, 4.6),
+    (-367.0, -969.0, 14.0, 4.2, 4.6), (-371.0, -955.0, 15.0, 4.6, 5.0), (-366.0, -944.0, 13.0, 3.8, 4.4),
+    (-296.0, -955.0, 14.0, 4.0, 4.8), (-299.0, -966.0, 15.0, 4.4, 5.0),
+    (-262.0, -941.0, 15.0, 4.6, 5.0), (-258.0, -929.0, 16.0, 5.0, 5.4), (-259.0, -911.0, 14.0, 4.4, 4.8),
+    (-249.0, -927.0, 13.0, 3.8, 4.4), (-246.0, -906.0, 12.0, 3.6, 4.2),
+)
+
+
+def line_at(x):
+    """The street's point at this x, with the unit normal pointing south of it."""
+    pts = STREET
+    for i in range(len(pts) - 1):
+        a, b = pts[i], pts[i + 1]
+        if b[0] <= x <= a[0] or (i == 0 and x > a[0]) or (i == len(pts) - 2 and x < b[0]):
+            break
+    t = (x - a[0]) / (b[0] - a[0])
+    p = (x, a[1] + (b[1] - a[1]) * t)
+    d = math.dist(a, b)
+    n = ((b[1] - a[1]) / d, -(b[0] - a[0]) / d)
+    return p, (n if n[1] > 0 else (-n[0], -n[1]))
+
+
+def south(x, off):
+    p, n = line_at(x)
+    return [round(p[0] + n[0] * off, 2), round(p[1] + n[1] * off, 2)]
+
+
+def along(x0, x1, off):
+    """The line `off` m south of the street from x0 west to x1, through the bends between."""
+    xs = [x0] + [p[0] for p in STREET if x1 < p[0] < x0] + [x1]
+    return [v for x in xs for v in south(x, off)]
+
+
+def circle(at, r, n=20):
+    return [round(v, 2) for i in range(n) for v in
+            (at[0] + r * math.cos(i * math.tau / n), at[1] + r * math.sin(i * math.tau / n))]
+
+
+def ribbon(pts, w):
+    """A closed outline `w` wide along the polyline."""
+    sides = ([], [])
+    for i, p in enumerate(pts):
+        a, b = pts[max(i - 1, 0)], pts[min(i + 1, len(pts) - 1)]
+        d = math.dist(a, b)
+        n = (-(b[1] - a[1]) / d, (b[0] - a[0]) / d)
+        for s, side in zip((0.5, -0.5), sides):
+            side.append((round(p[0] + n[0] * w * s, 2), round(p[1] + n[1] * w * s, 2)))
+    return [v for p in sides[0] + sides[1][::-1] for v in p]
+
+
+def pairs(p):
+    return list(zip(p[0::2], p[1::2]))
+
+
+def inside(q, flat):
+    n, hit = pairs(flat), False
+    for a, b in zip(n, n[1:] + n[:1]):
+        if (a[1] > q[1]) != (b[1] > q[1]) and q[0] < a[0] + (q[1] - a[1]) / (b[1] - a[1]) * (b[0] - a[0]):
+            hit = not hit
+    return hit
+
+
+def the_playground(a):
+    return a.get("k") == "playground" and inside(PLAY_AT, a["p"])
+
+
+def the_fence(a):
+    p = a.get("p", [])
+    return a.get("k") == "fence" and len(p) > 2 and math.dist((p[0], p[1]), (-231.7, -891.6)) < 1.0
+
+
+def street_marking(m):
+    """Upper Karowa's dashed centre line: a `lane` marking lying on the street's line."""
+    if m.get("k") != "lane":
+        return False
+    return all(-560.0 < x < -354.0 and -970.0 < z < -870.0 and
+               (x > STREET[0][0] or math.dist((x, z), tuple(south(x, 0.0))) < 0.8)
+               for x, z in pairs(m["p"]))
+
+
+def put(rows, gone, new):
+    """`rows` with each row `gone` picks replaced, in its slot, by the next of `new`, the rest of `new`
+    appended: later rows keep their index (the street furniture points into these lists by it)."""
+    new = list(new)
+    out = [new.pop(0) if new and gone(a) else a for a in rows]
+    return [a for a in out if not gone(a)] + new
+
+
+def apply(out):
+    if out.get(KEY) == VERSION:
+        return "already applied"
+    # The playground.
+    add = [{"k": "paving", "p": ribbon(list(w), WALK_W)} for w in WALKS]
+    add.append({"k": "paving", "p": circle(PLAZA[0], PLAZA[1])})
+    add.append({"k": "flowerbed", "p": circle(PLAZA[0], BED_R, 12)})
+    (cx, cz), hw, hl = SAND
+    add.append({"k": "paving", "tone": SAND_TONE, "p": [round(v, 2) for i in range(16) for v in
+                (cx + hw * math.cos(i * math.tau / 16), cz + hl * math.sin(i * math.tau / 16))]})
+    out["surfaces"] = put(out["surfaces"], the_playground, add)
+    out["lines"] = put(out["lines"], the_fence, [{"k": "hedge", "p": [a[0], a[1], b[0], b[1]], "ty": "hedge_low", "tc": "context",
+                      "sc": "S", "hs": 0.8} for a, b in HEDGES])
+    # Trees.
+    t, crowns = out["trees3d"], out["trees3d_crown"]
+    for i in range(0, len(t) - 5, 6):
+        if any(x0 < t[i] < x1 and z0 < t[i + 1] < z1 for x0, z0, x1, z1 in FULL):
+            crowns[i // 6] = 100
+    for x, z, top, r, base in NEW_TREES:
+        t += [x, z, top, r, base, 0]
+        crowns.append(100)
+    # The street: parking strip, double line, red panels.
+    out["surfaces"].append({"k": "parking", "p": along(-425.0, -541.0, STRIP[0]) +
+                            [v for p in pairs(along(-425.0, -541.0, STRIP[1]))[::-1] for v in p]})
+    paint = []
+    east = BEND + along(STREET[0][0], ZEBRA_X + 3.5, 0.0)
+    west = along(ZEBRA_X - 3.5, -557.0, 0.0)
+    for base in (east, west):
+        paint += [{"k": "centre", "p": offset_line(base, off)} for off in (-DOUBLE, DOUBLE)]
+    for x0, x1 in PANELS:
+        paint.append({"k": "cyclefill", "w": PANEL_W, "p": along(x1, x0, PANEL_OFF)})
+    out["markings"] = put(out["markings"], street_marking, paint)
+    # The zebra over the strip, and the south kerb behind it.
+    far = south(-484.3, STRIP[1])
+    for p in out["paths"]:
+        if p.get("k") == "zebra" and math.dist((p["p"][-2], p["p"][-1]), (-486.84, -916.62)) < 0.5:
+            p["p"] = p["p"][:-2] + far
+    for k in out["kerbs"]:
+        pts = pairs(k["p"])
+        if any(math.dist(p, (-486.83, -916.58)) < 0.3 for p in pts):
+            k["p"] = [v for p in bay_kerb(pts) for v in p]
+    object_fixes.apply_point_fixes(out)
+    # Two later passes keep their own trees and cars at the end of the lists: run them again, so ours sit
+    # before theirs and both stay fixed points (tools/check_post_passes.py).
+    deska_ground.apply(out)
+    varso_lot.apply(out)
+    out[KEY] = VERSION
+    return "park, %d new trees, the street's parking strip and lines" % len(NEW_TREES)
+
+
+def offset_line(flat, off):
+    """The polyline moved `off` m to one side."""
+    pts, out = pairs(flat), []
+    for i, p in enumerate(pts):
+        a, b = pts[max(i - 1, 0)], pts[min(i + 1, len(pts) - 1)]
+        d = math.dist(a, b)
+        out += [round(p[0] - (b[1] - a[1]) / d * off, 2), round(p[1] + (b[0] - a[0]) / d * off, 2)]
+    return out
+
+
+def bay_kerb(pts):
+    """The south kerb (west to east) moved behind the parking strip between x -541 and -424."""
+    west = [p for p in pts if p[0] < -541.0]
+    east = [p for p in pts if p[0] > -424.5]
+    bay = [south(-541.0, HALF)] + pairs(along(-425.0, -540.6, STRIP[1]))[::-1] + [south(-424.6, HALF)]
+    return west + bay + east
+
+
+def check(out):
+    bad = []
+    if out.get(KEY) != VERSION:
+        return ["the map is not stamped %s %d (run tools/karowa_park.py)" % (KEY, VERSION)]
+    if any(the_playground(a) for a in out["surfaces"]) or any(the_fence(a) for a in out["lines"]):
+        bad.append("the rubber playground or its fence is back")
+    cars = out.get("parked", [])
+    along_street = 0
+    for i in range(0, len(cars) - 3, 4):
+        x, z = cars[i], cars[i + 1]
+        if -545.0 < x < -415.0 and math.dist((x, z), tuple(south(x, 0.0))) < 9.0:
+            along_street += 1
+            if math.dist((x, z), tuple(south(x, 0.0))) < HALF + 0.9:
+                bad.append("a parked car at (%.1f, %.1f) stands in Karowa's driving lanes" % (x, z))
+    if along_street < 20:
+        bad.append("only %d parked cars along upper Karowa (20 wanted)" % along_street)
+    t = out["trees3d"]
+    for i in range(0, len(t) - 5, 6):
+        x, z = t[i], t[i + 1]
+        if -545.0 < x < -425.0 and -965.0 < z < -880.0:
+            off = math.dist((x, z), tuple(south(x, 0.0)))
+            if off < STRIP[1]:
+                bad.append("a tree at (%.1f, %.1f) stands in the street or its parking strip" % (x, z))
+    return bad
+
+
+def main(argv):
+    args = [a for a in argv if not a.startswith("--")]
+    path = os.path.join(args[0] if args else os.path.join(ROOT, "game", "map"), "centrum.json")
+    with open(path, encoding="utf-8") as f:
+        text = f.read()
+    out = json.loads(text)
+    if "--check" in argv:
+        bad = check(out)
+        for b in bad:
+            print("  " + b)
+        print("karowa_park: " + ("OK" if not bad else "FAIL (%d)" % len(bad)))
+        return 1 if bad else 0
+    print("karowa_park: " + apply(out))
+    with open(path, "w", encoding="utf-8") as f:
+        json.dump(out, f, ensure_ascii=False, separators=(",", ":"))
+        if text.endswith("\n"):
+            f.write("\n")
+    return 0
+
+
+if __name__ == "__main__":
+    sys.exit(main(sys.argv[1:]))
