@@ -13,7 +13,10 @@ extends Node
 ## "crash": police.gd scene_car; their halos light the road at night), the people are pedestrians'
 ## SCENE figures (pedestrians.gd set_scene) and the bubbles are the HUD's.
 ##
-## One scene at a time: the first FIRST s into the drive, the next GAP s after one clears.
+## One scene at a time. Big and small ones have a countdown each (the beat, road_rules.gd): a small
+## one (the van, the bump) the first FIRST_SMALL s into the drive and SMALL_WAIT s after a seen one, a
+## big one FIRST and GAP. A kind the player saw rests, and nothing stands at a place he is sent to.
+## A scene nobody sees goes when a race, a chase, the first lesson or a story scene begins.
 ## A moving player gets a scene on the travel path (two or more lanes at ground level). Scenes
 ## start out of sight, live LIFE s and clear outside the view. Placement retries at most every
 ## RETRY_SECONDS. Loading a car onto the tow truck still animates each frame.
@@ -148,9 +151,14 @@ const TOW_LINES := "tow_scene"
 const TOW_RADIO_TAG := "tow"
 const TOW_BUBBLE := Color("#ffc21a")
 const Pacer := preload("res://scripts/pacer.gd")
-## Seconds to the first scene, between one clearing and the next, and a scene's life.
-const FIRST := Vector2(35.0, 65.0)
-const GAP := Vector2(95.0, 155.0)
+## Moving seconds to the first big scene and from a seen one to the next try, the same for the small
+## ones, and a scene's life.
+static var FIRST: Vector2 = Pacer.span("crash_scenes", "first_major")
+static var GAP: Vector2 = Pacer.span("crash_scenes", "major_wait")
+static var FIRST_SMALL: Vector2 = Pacer.span("crash_scenes", "first_small")
+static var SMALL_WAIT: Vector2 = Pacer.span("crash_scenes", "small_wait")
+## A scene's middle keeps this far (m) from a place the player may be sent to (`entrance_near`).
+const ENTRANCE_CLEAR := 35.0
 const LIFE := Vector2(150.0, 240.0)
 ## Cap the scene wait on a long leg so the van can appear while there is still road ahead.
 static var VAN_DELAY: float = Pacer.num("crash_scenes", "van_delay")
@@ -223,13 +231,16 @@ var enabled := true
 ## Road life: true while no new scene may come (a race, a chase, the guide); empty: never.
 var hushed: Callable
 var guide: TargetRoute
-var other_moment: Callable
+## The other owners' `moment_status` (road_rules.gd `introduce`).
+var peers: Array[Callable] = []
+## A place the player may be sent to within so many metres (map_markers.gd `entrance_near`); empty: none.
+var entrance_near: Callable
 var _sample_seed := -1
 var _recency := Rules.Recency.new()
-var _major_gap := 0.0
 var _pending := {}
-var _ordinary_kind := ""
-var _ordinary_retry_at := 0.0
+## By size (big: true): the kind that waits for a spot, and when it may be tried again.
+var _next_kind := {true: "", false: ""}
+var _retry_at := {true: 0.0, false: 0.0}
 var _prepared_near := {}
 var _road_request := RouteAhead.Request.new()
 ## The share of taxi checks (TAXI_SHARE; a check sets 0 or 1 for a kind of its own).
@@ -266,8 +277,9 @@ var sober_fines := 0
 var deliveries := 0
 var honk_replies := 0
 
-## Seconds to the next scene; the scene now ({} = none).
+## Moving seconds to the next big and the next small scene; the scene now ({} = none).
 var wait := 0.0
+var small_wait := 0.0
 var scene := {}
 ## Scenes placed and cleared this session (the checks, the log).
 var _exposure_id := 0
@@ -363,9 +375,10 @@ func setup(seed_value := -1) -> void:
 		_rng.randomize()
 		_hail_rng.randomize()
 	wait = _rng.randf_range(FIRST.x, FIRST.y)
-	_ordinary_kind = ""
-	_ordinary_retry_at = 0.0
-	_major_gap = lerpf(Rules.MAJOR_GAP.x, Rules.MAJOR_GAP.y, posmod(_rng.state, 1000) / 999.0)
+	small_wait = _rng.randf_range(FIRST_SMALL.x, FIRST_SMALL.y)
+	_next_kind = {true: "", false: ""}
+	_retry_at = {true: 0.0, false: 0.0}
+	_recency.vary(posmod(_rng.state, 1000) / 999.0)
 	_road_request.arrival = Rules.LOOKAHEAD
 	_road_request.span = SPAN * 0.5
 	_road_request.before = SPAN * 0.5
@@ -373,7 +386,7 @@ func setup(seed_value := -1) -> void:
 	_road_request.min_lanes = 2
 	_road_request.classes = 0b0011
 	_road_request.side = RouteAhead.Side.RIGHT
-	_log("first scene in %.0f s" % wait)
+	_log("first big scene in %.0f s, first small one in %.0f s" % [wait, small_wait])
 
 
 func _process(dt: float) -> void:
@@ -440,20 +453,29 @@ func step(dt: float) -> void:
 	_last_at = at
 	_tick_van(dt)
 	var moving := not bool(v[2]) and float(v[1]) > Rules.PACING_SPEED * 3.6
+	_recency.advance(dt, moving)
 	if moving:
 		wait = maxf(0.0, wait - dt)
+		small_wait = maxf(0.0, small_wait - dt)
 	if scene.is_empty():
 		_schedule(v, moving)
 		return
+	if _quiet() and not seen():
+		clear()
+		return
 	var promised := int(scene.get("leg", 0)) != 0 and int(scene["leg"]) == _van_leg
 	if _recency.needs_observation():
-		_recency.observe(_action_visible(player, bool(v[2])), dt, _clock, scene["mid"], _is_major(scene["kind"]))
+		var major := _is_major(scene["kind"])
+		_recency.observe(_action_visible(player, bool(v[2])), dt, _exposure_family(scene["kind"]), scene["mid"], major)
 		if not _recency.needs_observation():
 			if promised and _van_stage == VanStage.PLACED:
 				_van_stage = VanStage.EXPOSED
-			elif not bool(scene.get("promised", false)):
+			if major:
 				wait = next_gap()
-				_ordinary_kind = ""
+			else:
+				small_wait = _rng.randf_range(SMALL_WAIT.x, SMALL_WAIT.y)
+			if not bool(scene.get("promised", false)):
+				_next_kind[major] = ""
 	scene["age"] = float(scene["age"]) + dt
 	var away: Vector2 = at - (scene["mid"] as Vector2)
 	var dist := away.length()
@@ -488,30 +510,38 @@ func step(dt: float) -> void:
 
 ## Other road owners only ask while considering a consequential placement.
 func moment_status() -> Dictionary:
-	return _recency.status(not scene.is_empty(), _prepared_near)
+	var kind: String = scene.get("kind", "")
+	return _recency.status(kind != "" and _is_major(kind), kind != "" and not _is_major(kind), _prepared_near)
+
+
+func _quiet() -> bool:
+	return hushed.is_valid() and bool(hushed.call())
+
+
+func _off_entrances(at: Vector3) -> bool:
+	return not entrance_near.is_valid() or not bool(entrance_near.call(Vector2(at.x, at.z), ENTRANCE_CLEAR))
 
 
 func _schedule(v: Array, moving: bool) -> void:
 	var van_due := _van_stage == VanStage.ELIGIBLE and _van_wait <= 0.0
-	var ordinary_due := moving and wait <= 0.0 and _clock >= _ordinary_retry_at
-	if not van_due and not ordinary_due and _pending.is_empty():
+	var big_due: bool = moving and wait <= 0.0 and _clock >= _retry_at[true]
+	var small_due: bool = moving and small_wait <= 0.0 and _clock >= _retry_at[false]
+	if not van_due and not big_due and not small_due and _pending.is_empty():
 		return
-	if bool(v[2]) or (hushed.is_valid() and bool(hushed.call())):
+	if bool(v[2]) or _quiet():
 		_cancel_prepared()
 		return
 	var player: Vector3 = v[0]
 	var from := Vector2(player.x, player.z)
+	var others := Rules.ask(peers)
 	if not _pending.is_empty():
 		var spot := _pending
 		var leg_van: bool = spot["leg_van"]
 		var kind: String = spot["kind"]
-		var peer: Dictionary = other_moment.call() if other_moment.is_valid() else {}
 		var stale := from.distance_to(spot["prepared_from"]) >= TargetRoute.JUMP_M \
 				or (leg_van and (_van_stage != VanStage.PREPARED or _van_leg != int(spot["leg"]))) \
 				or _stale_route(spot)
-		var major := _is_major(kind)
-		if stale or not Rules.own_recency_allows(_recency, _prepared_near, _clock, _major_gap, major) \
-				or not Rules.may_activate(_prepared_near, peer, _clock, _major_gap, major) \
+		if stale or not Rules.may_activate(_prepared_near, _recency, others) \
 				or not _spot_free(spot) or not _hidden(spot["lay"]):
 			_cancel_prepared()
 			return
@@ -525,19 +555,21 @@ func _schedule(v: Array, moving: bool) -> void:
 			scene["route_generation"] = spot["route_generation"]
 			scene["route_revision"] = spot["route_revision"]
 		else:
-			_retry(leg_van)
+			_retry(leg_van, _is_major(kind))
 		return
-	var peer: Dictionary = other_moment.call() if other_moment.is_valid() else {}
-	if bool(peer.get("consequential_active", false)) or not peer.get("prepared_near", {}).is_empty():
-		# Waiting for the shared slot does not spend a placement attempt.
-		if van_due:
-			_van_wait = RouteAhead.RETRY_SECONDS
-		if ordinary_due:
-			_ordinary_retry_at = _clock + RouteAhead.RETRY_SECONDS
+	# Waiting for the beat, or for a kind to rest, does not spend a placement attempt.
+	if van_due and not (Rules.room_for(false, _recency, others) and _recency.rested(_exposure_family("delivery"))):
+		van_due = false
+		_van_wait = RouteAhead.RETRY_SECONDS
+	var kind := "delivery" if van_due else ""
+	for major: bool in [true, false]:
+		if kind.is_empty() and (big_due if major else small_due):
+			if Rules.room_for(major, _recency, others):
+				kind = _due_kind(major)
+			if kind.is_empty():
+				_retry_at[major] = _clock + RouteAhead.RETRY_SECONDS
+	if kind.is_empty():
 		return
-	if not van_due and _ordinary_kind.is_empty():
-		_ordinary_kind = _pick_kind()
-	var kind := "delivery" if van_due else _ordinary_kind
 	var speed := float(v[1]) / 3.6
 	var snapshot := guide.route_snapshot() if guide != null else {}
 	if van_due and (snapshot.is_empty() or speed <= Rules.PACING_SPEED):
@@ -552,12 +584,19 @@ func _schedule(v: Array, moving: bool) -> void:
 	_road_request.span = span * 0.5
 	_road_request.before = span * 0.5
 	_road_request.end_room = MINOR_ROOM if kind == "minor_crash" else END_ROOM
+	# The place too: not where one of this size was just seen.
+	_road_request.suitable = func(at: Vector3) -> bool:
+		return _off_entrances(at) and Rules.site_free(Vector2(at.x, at.z), _is_major(kind), _recency, others)
 	var candidates := RouteAhead.candidates(graph, snapshot, player, heading, speed, _road_request)
 	if van_due:
 		_van_attempts += 1
 	var spot := _select_spot(from, heading, false, Vector2.INF, kind, candidates, true)
 	if spot.is_empty():
-		_retry(van_due)
+		Exposure.no_room(&"crash_scenes", _exposure_family(kind))
+		_retry(van_due, _is_major(kind))
+		if not van_due:
+			# Most blocks have no spot for a scene, so the road ahead is read without gaps.
+			_retry_at[_is_major(kind)] = _clock + RouteAhead.RETRY_SECONDS
 		return
 	_start_exposure(kind)
 	spot["prepared_from"] = from
@@ -567,7 +606,7 @@ func _schedule(v: Array, moving: bool) -> void:
 	_pending = spot
 	if van_due:
 		_van_stage = VanStage.PREPARED
-	_prepared_near = Rules.prepare_site("crash_scenes", spot["e"], spot["lay"]["mid"], _clock)
+	_prepared_near = Rules.prepare_site("crash_scenes", spot["e"], spot["lay"]["mid"], _clock, _is_major(kind))
 	Exposure.report(&"crash_scenes", _exposure_family(kind), _exposure_id, Exposure.Stage.PREPARED)
 
 
@@ -576,14 +615,17 @@ func _stale_route(spot: Dictionary) -> bool:
 			or not guide.route_snapshot_valid(spot["route_generation"], spot["route_revision"]))
 
 
-func _retry(van: bool) -> void:
+func _retry(van: bool, major := true) -> void:
 	var delay := _rng.randf_range(UNSEEN_RETRY.x, UNSEEN_RETRY.y)
 	if van:
 		var exhausted := _van_attempts >= VAN_ATTEMPTS
 		_van_stage = VanStage.ENDED if exhausted else VanStage.ELIGIBLE
 		_van_wait = INF if exhausted else delay
 	else:
-		_ordinary_retry_at = _clock + delay
+		_retry_at[major] = _clock + delay
+		if not major:
+			# The bump needs a pavement for its people, the van does not: draw again.
+			_next_kind[false] = ""
 
 
 func _cancel_prepared() -> void:
@@ -592,7 +634,7 @@ func _cancel_prepared() -> void:
 	var leg_van: bool = _pending["leg_van"]
 	_finish_exposure(_pending["kind"])
 	if not leg_van or (_van_stage == VanStage.PREPARED and int(_pending["leg"]) == _van_leg):
-		_retry(leg_van)
+		_retry(leg_van, _is_major(_pending["kind"]))
 	_pending = {}
 	_prepared_near = {}
 
@@ -888,6 +930,7 @@ static func people_of(kind: String) -> Array:
 	return PEOPLE
 
 
+## A forced scene's kind, from all of them (`place`).
 func _pick_kind() -> String:
 	var r := _rng.randf()
 	var delivery_end := taxi_share + tow_share + delivery_share
@@ -898,6 +941,37 @@ func _pick_kind() -> String:
 	if sobers == 0 and is_night(float(hour.call()) if hour.is_valid() else 12.0) and _rng.randf() < sober_share:
 		kind = "sober"
 	return kind
+
+
+## The kind of this size that waits for a spot: drawn by the shares among the kinds the player has not
+## just seen, kept until one is seen. "" while they all rest.
+func _due_kind(major: bool) -> String:
+	if not String(_next_kind[major]).is_empty():
+		return _next_kind[major]
+	if major and sobers == 0 and is_night(float(hour.call()) if hour.is_valid() else 12.0) and _rng.randf() < sober_share:
+		_next_kind[true] = "sober"
+		return "sober"
+	var shares := {"delivery": delivery_share, "minor_crash": minor_share}
+	if major:
+		shares = {"taxi": taxi_share, "tow": tow_share,
+				"crash": maxf(0.0, 1.0 - taxi_share - tow_share - delivery_share - minor_share)}
+	var total := 0.0
+	for kind: String in shares:
+		if not _recency.rested(_exposure_family(kind)):
+			shares[kind] = 0.0
+		total += shares[kind]
+	if total <= 0.0:
+		return ""
+	var roll := _rng.randf() * total
+	var picked := ""
+	for kind: String in shares:
+		if shares[kind] > 0.0 and (picked.is_empty() or roll >= 0.0):
+			picked = kind
+		roll -= shares[kind]
+	if picked == "crash" and _rng.randf() < wreck_tow_share:
+		picked = "crash_tow"
+	_next_kind[major] = picked
+	return picked
 
 
 func _start_exposure(kind: String) -> void:
@@ -916,12 +990,11 @@ func _finish_exposure(kind: String) -> void:
 func place(from: Vector2, heading: Vector2, near: bool, at := Vector2.INF, kind := "") -> bool:
 	if not scene.is_empty() or not _pending.is_empty():
 		return false
-	if other_moment.is_valid():
-		var peer: Dictionary = other_moment.call()
-		if bool(peer.get("consequential_active", false)) or not peer.get("prepared_near", {}).is_empty():
-			return false
 	if kind.is_empty():
 		kind = _pick_kind()
+	for other: Dictionary in Rules.ask(peers):
+		if _is_major(kind) and (bool(other["major_active"]) or not other["prepared_near"].is_empty()):
+			return false
 	_start_exposure(kind)
 	var spot := _select_spot(from, heading, near, at, kind, [], false)
 	if spot.is_empty():
@@ -1263,8 +1336,8 @@ func clear() -> void:
 			_van_stage = VanStage.FULFILLED
 		elif _van_stage == VanStage.PLACED:
 			_retry(true)
-	elif not bool(scene.get("promised", false)) and _recency.needs_observation() and wait <= 0.0:
-		_retry(false)
+	elif not bool(scene.get("promised", false)) and _recency.needs_observation():
+		_retry(false, _is_major(scene["kind"]))
 	cleared += 1
 	_log("scene cleared after %.0f s" % float(scene["age"]))
 	scene = {}
