@@ -1581,7 +1581,7 @@ func parse_with(args: PackedStringArray) -> void:
 	# The Młotek light reel lights its houses itself: they are built dark and list their panes.
 	if not reel.is_empty() and reel[0] == "mlotek":
 		preload("res://scripts/facade_kit.gd").reel_sites = {"smolna_10": []}
-		preload("res://scripts/landmarks/mlotek_lights.gd").dark = true
+		preload("res://scripts/mlotek_lights.gd").dark = true
 		preload("res://scripts/landmarks.gd").lights_out = true
 		prebuilt = false
 	# Test runs go straight to the city (--title brings the title screen back).

@@ -11,7 +11,7 @@ extends Node3D
 
 const Models := preload("res://scripts/models.gd")
 const TramFleet := preload("res://scripts/tram_fleet.gd")
-const MlotekLights := preload("res://scripts/landmarks/mlotek_lights.gd")
+const MlotekLights := preload("res://scripts/mlotek_lights.gd")
 const FacadeKit := preload("res://scripts/facade_kit.gd")
 const PANE_SHADER := preload("res://shaders/promo_pane.gdshader")
 
@@ -374,7 +374,8 @@ func _pose(t: float) -> void:
 			level = _switch(t - float(p["on"]), 0.85) * float(p["gain"]) if t < 9.0 else 0.0
 			_panes.set_instance_color(i, p["lamp"])
 		elif _flat_of[i] == -3:
-			level = _switch(t - float(p["on"]), 0.0) if t < 9.0 else 0.0
+			# Steady, a belfry stays under its blow: brighter, its amber clips to yellow.
+			level = _switch(t - float(p["on"]), 0.0) * (1.0 if p["hits"].is_empty() else 0.5) if t < 9.0 else 0.0
 			for at: float in p["hits"]:
 				level = maxf(level, _hit(t, at, 0.9))
 			level *= float(p["gain"])
