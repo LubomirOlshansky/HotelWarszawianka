@@ -805,7 +805,7 @@ func _s10_sign(base: float) -> void:
 	kit_ledge_ring(band, top - 0.08, 0.13, S10_COPING.darkened(0.12), 0.05)
 	var width := kit_front(band[1], band[2])
 	kit_reel_tag("sign_east", 0, 0)
-	kit_letters("SOLARIUM  FITNESS  FRYZJER", width * 0.5, low + 0.40, 0.56, S10_LETTER, M_LAMP, true)
+	kit_letters("DYCHA  FITNESS", width * 0.5, low + 0.21, 0.92, S10_LETTER, M_LAMP, true)
 	width = kit_front(band[0], band[1])
 	kit_reel_tag("sign_south", 0, 0)
 	kit_letters("SIŁOWNIA", 2.1, low + 0.40, 0.56, S10_LETTER, M_LAMP, true)

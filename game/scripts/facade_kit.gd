@@ -2199,8 +2199,11 @@ func kit_home_window(u: float, y: float, h: float, hw: float, sashes: Array, fra
 	var last := sashes.size() - 1
 	var pick := HOME_TV if state == HomeLight.TV else (HOME_COOL if state == HomeLight.COOL else HOME_PALE)
 	var own := _hash01(u * 3.7 + 1.9, y * 0.83 + 4.1) if seed < 0.0 else seed
-	# The room's code for the shader, in the pane's height, which a pane doesn't use: -2 - (kind + seed).
-	var room := -2.0 - (float(state - HomeLight.OPEN) + clampf(own, 0.02, 0.98))
+	# The room's code for the shader, in the pane's height, which a pane doesn't use: -100 - (kind + seed).
+	var room := -100.0 - (float(state - HomeLight.OPEN) + clampf(own, 0.02, 0.98))
+	# The street lamps' wash and the night sky's lift read a wall's height from uv.y, so the pane keeps
+	# its whole metres up there and its own bottom-to-top runs in the fraction, 0.25 to 0.75.
+	var up := floorf(y - _g)
 	var out := Vector3(_b.x, 0.0, _b.y)
 	var keep := _mode
 	var edge := u - hw
@@ -2214,7 +2217,7 @@ func kit_home_window(u: float, y: float, h: float, hw: float, sashes: Array, fra
 		var q1 := (to - u + hw) / (2.0 * hw)
 		_mode = _reel_pane(Vector3(a.x, y, a.y), Vector3(b.x, y, b.y), Vector3(a.x, head, a.y), pack_pane(0, at, pick))
 		_quad(Vector3(a.x, y, a.y), Vector3(b.x, y, b.y), Vector3(b.x, head, b.y), Vector3(a.x, head, a.y), out, glass,
-				Vector2(q0, 0.0), Vector2(q1, 0.0), Vector2(q1, 1.0), Vector2(q0, 1.0), room)
+				Vector2(q0, up + 0.25), Vector2(q1, up + 0.25), Vector2(q1, up + 0.75), Vector2(q0, up + 0.75), room)
 		edge = next
 	_mode = keep
 	_kquad(u - hw, u + hw, head, y + h, f + 0.055, KIT_SHADE)
