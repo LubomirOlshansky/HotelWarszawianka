@@ -2061,6 +2061,93 @@ static func person_mesh() -> ArrayMesh:
 	return st.commit()
 
 
+
+# --- People pilot (A1, livelier-places plan 2026-12-20): a second figure, shown to F before it
+# replaces PERSON. Nothing in the game draws it yet; game/tools/people_sheet.gd renders it beside
+# today's figure. Faces -z, feet at y 0. Each row: name, centre, size, colour, part, leg mark (the
+# walk swing), parent row (-1: the body), joint (in the figure's rest frame), and whether only the
+# rich figure has it (the simple figure leaves those rows out: 11 boxes, 110 triangles; the rich
+# one has 16, 160). A pose turns a row about its joint and carries its children with it.
+const SKIN := Color("#d9a47b")
+const HAIR := Color("#3b2a20")
+const SHOE := Color("#24211f")
+const PERSON_V2 := [
+	["thigh_l", Vector3(-0.1, 0.655, 0), Vector3(0.17, 0.41, 0.2), Color.WHITE, TROUSERS, -1.0, -1, Vector3(-0.1, 0.86, 0), false],
+	["shin_l", Vector3(-0.1, 0.235, 0.01), Vector3(0.15, 0.43, 0.18), Color.WHITE, TROUSERS, -1.0, 0, Vector3(-0.1, 0.45, 0), false],
+	["thigh_r", Vector3(0.1, 0.655, 0), Vector3(0.17, 0.41, 0.2), Color.WHITE, TROUSERS, 1.0, -1, Vector3(0.1, 0.86, 0), false],
+	["shin_r", Vector3(0.1, 0.235, 0.01), Vector3(0.15, 0.43, 0.18), Color.WHITE, TROUSERS, 1.0, 2, Vector3(0.1, 0.45, 0), false],
+	["torso", Vector3(0, 1.14, 0), Vector3(0.46, 0.62, 0.27), Color.WHITE, PAINT, 0.0, -1, Vector3(0, 0.86, 0), false],
+	["upper_l", Vector3(-0.29, 1.27, 0), Vector3(0.12, 0.3, 0.15), Color.WHITE, PAINT, 0.0, 4, Vector3(-0.29, 1.4, 0), false],
+	["fore_l", Vector3(-0.29, 0.98, 0), Vector3(0.11, 0.3, 0.13), Color.WHITE, PAINT, 0.0, 5, Vector3(-0.29, 1.12, 0), false],
+	["upper_r", Vector3(0.29, 1.27, 0), Vector3(0.12, 0.3, 0.15), Color.WHITE, PAINT, 0.0, 4, Vector3(0.29, 1.4, 0), false],
+	["fore_r", Vector3(0.29, 0.98, 0), Vector3(0.11, 0.3, 0.13), Color.WHITE, PAINT, 0.0, 7, Vector3(0.29, 1.12, 0), false],
+	["head", Vector3(0, 1.6, -0.01), Vector3(0.24, 0.26, 0.25), SKIN, FIXED, 0.0, 4, Vector3(0, 1.46, 0), false],
+	["hair", Vector3(0, 1.72, 0.025), Vector3(0.27, 0.1, 0.28), HAIR, FIXED, 0.0, 9, Vector3(0, 1.46, 0), false],
+	# The carry: a tote from the right hand, or ("pack") a flat pack on the back; folded away otherwise.
+	["bag", Vector3(0.3, 0.7, 0), Vector3(0.1, 0.34, 0.32), Color("#b8563a"), FIXED, 0.0, 8, Vector3(0.29, 1.12, 0), false],
+	# Rich only: shoes (a dark sole and toe), long hair down the back, a coat's skirt over the thighs.
+	["shoe_l", Vector3(-0.1, 0.035, -0.04), Vector3(0.16, 0.07, 0.28), SHOE, FIXED, -1.0, 1, Vector3(-0.1, 0.45, 0), true],
+	["shoe_r", Vector3(0.1, 0.035, -0.04), Vector3(0.16, 0.07, 0.28), SHOE, FIXED, 1.0, 3, Vector3(0.1, 0.45, 0), true],
+	["long_hair", Vector3(0, 1.5, 0.12), Vector3(0.28, 0.36, 0.08), HAIR, FIXED, 0.0, 9, Vector3(0, 1.46, 0), true],
+	["coat", Vector3(0, 0.7, 0.0), Vector3(0.44, 0.34, 0.28), Color.WHITE, PAINT, 0.0, 4, Vector3(0, 0.86, 0), true],
+]
+## Rows a figure shows only when its look asks: "bag" or "pack" for the carry, "long_hair", "coat".
+const PERSON_V2_OPTIONAL := {"bag": "bag", "long_hair": "long_hair", "coat": "coat"}
+## The pilot's poses (per row [x, y, z] degrees about its joint, children follow; "drop" lowers the
+## whole figure, "upper" leans the body about the hip). Walk is the rest pose (actor.gdshader swings
+## the marked legs). Looks ("bag", "pack", "long_hair", "coat": true) go in the same dictionary.
+const PILOT_POSES := {
+	"walk": {},
+	"wait": {"upper_l": Vector3(0, 0, -5), "upper_r": Vector3(0, 0, 5), "fore_l": Vector3(25, 0, 0), "fore_r": Vector3(25, 0, 0),
+		"thigh_l": Vector3(0, 0, -4), "thigh_r": Vector3(0, 0, 4)},
+	"phone": {"upper_r": Vector3(20, 0, -12), "fore_r": Vector3(145, 0, -55), "head": Vector3(-15, 0, 0)},
+	"shopper": {"bag": true, "upper_r": Vector3(0, 0, 8)},
+	"backpack": {"pack": true, "upper_l": Vector3(-8, 0, 0), "upper_r": Vector3(-8, 0, 0), "fore_l": Vector3(35, 0, 0), "fore_r": Vector3(35, 0, 0)},
+	"sit": {"thigh_l": Vector3(90, 0, -3), "thigh_r": Vector3(90, 0, 3), "shin_l": Vector3(-90, 0, 0), "shin_r": Vector3(-90, 0, 0),
+		"upper_l": Vector3(20, 0, 0), "upper_r": Vector3(20, 0, 0), "fore_l": Vector3(50, 0, 0), "fore_r": Vector3(50, 0, 0), "drop": 0.41},
+}
+
+
+## The pilot figure (PERSON_V2) in `pose` (a PILOT_POSES entry plus looks), simple or rich, as a
+## Shape. Every pose and look keeps every row (a row left out shrinks to a point), so one figure's
+## poses can share a family mesh like walker_family's.
+static func person_v2_shape(rich: bool, pose := {}) -> Shape:
+	var s := Shape.new()
+	var root := Transform3D(Basis.IDENTITY, Vector3(0, -float(pose.get("drop", 0.0)), 0))
+	var upper := _about(PERSON_HIP, pose.get("upper", Vector3.ZERO))
+	var xf: Array[Transform3D] = []
+	for p: Array in PERSON_V2:
+		var parent: Transform3D = root if int(p[6]) < 0 else xf[int(p[6])]
+		if p[0] == "torso":
+			parent = root * upper
+		var turn: Variant = pose.get(p[0], Vector3.ZERO)
+		var x := parent * _about(p[7], turn if turn is Vector3 else Vector3.ZERO)
+		xf.append(x)
+		if p[8] and not rich:
+			continue
+		var centre: Vector3 = p[1]
+		var size: Vector3 = p[2]
+		var shown := true
+		if p[0] == "bag" and pose.get("pack", false):
+			# On the back: a flat pack between the shoulder blades, carried by the torso.
+			x = xf[4]
+			centre = Vector3(0, 1.16, 0.2)
+			size = Vector3(0.32, 0.42, 0.16)
+		elif PERSON_V2_OPTIONAL.has(p[0]):
+			shown = pose.get(PERSON_V2_OPTIONAL[p[0]], false)
+		s.xform = x
+		if not shown:
+			s.hide(centre)
+		s.box(centre, size, fin(p[3], p[4], p[5]))
+		s.show()
+	s.xform = Transform3D.IDENTITY
+	return s
+
+
+## The pilot figure as a mesh (one surface, the actor material), for the sheet.
+static func person_v2(rich: bool, pose := {}) -> ArrayMesh:
+	return person_v2_shape(rich, pose).mesh()
+
 # --- C1b v2: the sculpted shop cars (F 2026-11-27: "boring; model them like the real cars, the way
 # GTA copies them") --------------------------------------------------------------------------------
 # Each car is a table of cross-sections along its length (front at -Z): the lower body's
