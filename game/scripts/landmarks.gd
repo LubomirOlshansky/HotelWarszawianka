@@ -84,13 +84,11 @@ const TOWERS := [
 			"crown_from": 168.8, "crown": "#1b1e22", "crown_sign": true, "sign_col": Color(0.96, 0.97, 1.0), "strips": "#20252c",
 			"taper": Vector3(27.0, 168.8, 0.9), "hall": 6.0, "podium": "#2c4264", "podium_style": S_MIRROR,
 			"scales": "#80878e", "shops": [["STARY BAKS", "#2fd18a", 0.35]]},
-	# Mennica Legacy Tower: dark blue glass with vertical silver fins, a flat top (no crown).
-	# RD-2 (2026-11-06): the 13 m ground storeys are an open arcade: the copper-tinted lobby
-	# set 5 m in under the shaft's soffit, the mapped posts as round stainless columns (`arcade`).
+	# Mennica Legacy Tower (Prosta 18, the bank's head office): two sloping glass blades with
+	# silver fins, built whole from photos (skyline.gd _build_mennica, docs/landmarks/specs/mennica.md).
 	# F's photos (2026-11-06): the bank's white name high on the faces, here the parody MBĄK.
-	{"key": "mennica", "osm": "Mennica Legacy Tower", "style": S_FINS, "glass": "#3a5474", "roof": "#b5c0c9",
-			"sign": "MBĄK", "sign_col": Color(0.95, 0.97, 1.0), "arcade": 13.0, "lobby": "#8a4a32", "columns": "#c9ced3",
-			"shops": [["BISTRO", "#ffd27a", 0.3, 5.0], ["LUNCH", "#7fe0ff", 0.7, 5.0]]},
+	{"key": "mennica", "osm": "Mennica Legacy Tower", "style": S_MIRROR, "glass": "#37547a", "roof": "#b5c0c9",
+			"sign": "MBĄK", "sign_col": Color(0.95, 0.97, 1.0), "lobby": "#8a4a32", "columns": "#c9ced3"},
 	# Generation Park Y: dark blue glass in a white grid (white piers every 3 m), a flat roof; 140 m.
 	# RD-3 (2026-11-06): black spandrel patches a bay or two wide every few storeys and the two
 	# dark top storeys (`patches`), and the decked roof terraces of the Z and X wings (`terraces`:
