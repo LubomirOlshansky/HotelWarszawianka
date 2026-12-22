@@ -889,8 +889,9 @@ def main():
                 print(f"street_pass: {slug} {bid}: the sweep's {ty} replaces the hand-kept {types[bid][0]}")
             types[bid] = [ty, f"{SWEEP_PREFIX}{slug}: {why} ({photo}, {date})"]
         with open(out, "w", encoding="utf-8") as fh:
-            json.dump({"_about": ABOUT_OBJECTS, "items": dict(sorted(items.items())), "hard_lines": dict(sorted(hard.items())),
-                       "types": dict(sorted(types.items())), "point_fixes": old.get("point_fixes", {})},
+            json.dump({**old, "_about": ABOUT_OBJECTS, "items": dict(sorted(items.items())),
+                       "hard_lines": dict(sorted(hard.items())), "types": dict(sorted(types.items())),
+                       "point_fixes": old.get("point_fixes", {})},
                       fh, ensure_ascii=False, indent=1)
             fh.write("\n")
         if unreviewed:
