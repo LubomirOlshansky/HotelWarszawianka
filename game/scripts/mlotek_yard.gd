@@ -13,7 +13,7 @@ extends "res://scripts/place.gd"
 
 const Props := preload("res://scripts/props.gd")
 const Models := preload("res://scripts/models.gd")
-const Lights := preload("res://scripts/landmarks/mlotek_lights.gd")
+const Lights := preload("res://scripts/mlotek_lights.gd")
 
 const STONE := Color("#cbc5b7")
 const STONE_LOW := Color("#b3ad9f")

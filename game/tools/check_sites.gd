@@ -26,7 +26,7 @@ const Srodmiescie := preload("res://scripts/landmarks/srodmiescie.gd")
 const MapBuilder := preload("res://scripts/map_builder.gd")
 const Chunked := preload("res://scripts/chunked_surface.gd")
 const Fakes := preload("res://tools/fakes.gd")
-const MlotekLights := preload("res://scripts/landmarks/mlotek_lights.gd")
+const MlotekLights := preload("res://scripts/mlotek_lights.gd")
 const TrendJob := preload("res://scripts/trend_job.gd")
 ## The baseline held 1,503 keys on 2026-12-14; fewer than this many means the file was cut, not that sites went.
 const MIN_BASELINE_KEYS := 1000

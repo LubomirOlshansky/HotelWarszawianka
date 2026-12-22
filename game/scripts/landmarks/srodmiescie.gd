@@ -7807,7 +7807,7 @@ func _rimmed(poly: PackedVector2Array, y: float, rim: Color, deck: Color) -> voi
 ## end. At the foot the café terrace under a concrete pergola, the entrance canopy and its steps.
 ## Every window comes from mlotek_lights.gd's table. Frame: u along the slab from its west end, v from
 ## the north side to the south side. Spec mlotek.md.
-const MlotekLights := preload("res://scripts/landmarks/mlotek_lights.gd")
+const MlotekLights := preload("res://scripts/mlotek_lights.gd")
 const ML_AT := Vector2(83.0, 32.0)
 const ML_O := MlotekLights.O
 const ML_A := MlotekLights.A
@@ -8118,6 +8118,14 @@ func _build_mlotek_roof(g: float, v0: float, v1: float) -> void:
 		_lbox(p.x, p.y, 0.9, 0.5, g + 62.5, g + 63.7, ML_WHITE, M_STONE, ML_RIM)
 	for p: Vector2 in [Vector2(20.0, 8.4), Vector2(22.2, 8.8)]:
 		_lbox(p.x, p.y, 0.05, 0.05, g + 62.9, g + 68.5, ML_DARK, M_STONE, ML_DARK)
+	# red lamps on the taller mast and the two end frames (the automatic ones stood at the mapped
+	# outline's corners, one of them inside the head's front)
+	var red: Array[Vector3] = []
+	for p: Vector3 in [Vector3(20.0, 8.4, 68.7), Vector3(39.3, 15.9, 64.3), Vector3(0.6, 15.9, 63.3)]:
+		var at := _w(p.x, p.y)
+		red.append(Vector3(at.x, g + p.z, at.y))
+	if not MlotekLights.dark:
+		kit_aviation(red, 0.4)
 	for end: Vector2 in [Vector2(39.3, 63.0), Vector2(0.6, 62.0)]:
 		var p := _w(end.x, 0.3)
 		var q := _w(end.x, ML_WID - 0.3)

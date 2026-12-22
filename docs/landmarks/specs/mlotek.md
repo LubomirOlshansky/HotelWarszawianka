@@ -1,68 +1,112 @@
 # Młotek (Smolna 8): spec
 
-Site key `mlotek` in `game/scripts/landmarks.gd` (`_build_mlotek`). Written 2026-11-05 from the Mac photo report `docs/landmarks/photo-reports/mlotek.md` (refs/mlotek/: 17 Commons photos, the GUGiK ortho) and the OSM outline "Młotek", found by `ML_AT`. Part of F's modernism set (`docs/design/modernism-collection.md`, M1).
+Smolna 8, footprint centre (83, 32) in game metres, long face to the south over the Smolna car park; OSM's outline "Młotek", Smolna 8 in the Commons photo's title (`refs/mlotek/14.jpg`). Site key `mlotek` (`landmarks/srodmiescie.gd` `_build_mlotek`), its windows and head glass in one table, `mlotek_lights.gd`; the yard down to the car park is the place `mlotek_yard.gd`. Remodelled 2026-12-22 for F's light reel from 17 Commons photos, the GUGiK aerial, Street View, Mapillary, the 3D view and F's two night photos. The mass, facades and foot of the 2026-11-05 build are gone.
 
 ## 1. Identity
 
 Jan Bogusławski and Bohdan Gniewiewski's 1976 block on the escarpment. What makes a passer-by say its name, judged first:
 
-1. The hammer's head: two storeys wider and longer than the slab, jutting 7.5 m past the east end on a dark underside that slopes up to its tip.
-2. The dark neck between the head and the slab, a deep notch over the west balconies.
-3. The balconies stacked up both ends, a yellow edge on every storey.
-4. Strip windows in four groups and a column of single ones on grey-brown roughcast.
-5. The concrete pergola at the east foot.
+1. The hammer's head: a wedge of blank concrete over a glazed band, jutting past the east end on a jaw whose dark underside climbs to its lip.
+2. The glass band round the head's east half, an event room that glows blue to magenta at night.
+3. Balconies stacked on both ends with a yellow flower trough on every storey.
+4. Nineteen rows of old casements in uneven groups on grey-brown roughcast, with dark panels between the groups, and a blank wall before the east corner.
+5. The concrete pergola over the café terrace and the solid canopy over the entrance, at the top of a broad pale stair.
 
 ## 2. Massing
 
-The slab is 35.5 x 17.1 m, its long axis 22 degrees north of east (`ML_O`, `ML_A`), from the OSM outline; the outline's 5.5 m west bay is 1 m narrower on each side. The ground storey is 3 m, then 19 storeys of 2.8 m to 56.2 m, the neck to 57 m (from 54.5 m over the west bay), the head's flat roof at 62.8 m over the low foot (photo 3's straight top; LoD2's deck averages map height 67.8), plant and masts to about 66 m. The underside leaves the slab at 54.5 m, a storey under the ledge (photos 3 and 13: the top east balcony stops there), and reaches 57 m at the tip; the slope is read from photos taken from below, so it is an estimate. The ortho's roof measures 43 m against the 35.5 m slab, which gives the overhang; the head is flush at the west end and 0.6 m proud on the long sides.
+3D check: refs/mlotek/3dtiles/mlotek_top.png 2026-12-22, with the eight orbits beside it.
 
-## 3. Facade, base to top
+| volume | map | 3D view | verdict |
+| --- | --- | --- | --- |
+| Slab, (83, 34) | h 66.0 m (LoD2), 15 corners, 36 × 17 m | 35.5 × 17.1 m, nineteen rows over a painted ground row, to 57.7 m | fixed: LoD2's 66 m is the plant and masts, the slab ends under the head |
+| East balcony stack | inside the slab | Balconies the full width of the end, 2.1 m deep, back wall at u 33.4 | fixed: recessed between two side fins |
+| West balcony stack | inside the slab | Wraps 5.45 m round both long faces, the core 1 m in | fixed: core set back, pale stair wall between |
+| Head | not mapped | 43 × 18.3 m wedge, roofline dips at the west and climbs to 63.4 m at the east tip | fixed: was a flat box with a neck |
+| Jaw | not mapped | From the slab at u 32.3, 55.7 m up to the lip at u 39.2, 57.1 m | fixed: was sloped from the whole end |
+| Terrace and pergola | not mapped | 9 × 21 m floor 3.3 m over the north yard, slats on a deep frame, canopy on the south | fixed: was a pergola on bare ground |
+| Garage row, (66, 42) | h 4.3 m (LoD2), 19 × 4 m | One storey, flat roof, along the west drive | not ours: the car park's garages, drawn by the city |
+| Garage row, (68, 6) | h 4.3 m (OSM tag only), 41 × 7 m | One storey, flat roof, north of the drive | not ours: drawn by the city |
+| Low house, (88, 9) | h 4.3 m (OSM tag only), 19 × 6 m | One storey behind the terrace | not ours: drawn by the city |
 
-Base: lobby glass on the south front at u 8 to 24 and 26 to 30, a grey plinth. Middle: per storey on both long faces, four strip windows (u 5.3 to 23.7) and one pair (u 25.7 to 28.1), white frames, 1.5 m high; plain wall from u 28 to the corner, as in photo 1. Ends: a slab with a 0.6 m yellow edge per storey, a grey balustrade, glass doors behind; the west stack wraps 5.5 m round both long faces. Top: the dark neck, a ledge, the glazed band from the middle of the long faces round the east end, slit vents on the west half, the plain head above it, its east end leaning out 1.5 m.
+## 3. Facade
+
+| side | faces | view | photo | hero | shows |
+| --- | --- | --- | --- | --- | --- |
+| South | Smolna car park | 0 | refs/mlotek/1.jpg; refs/mlotek/street/map_1545047390748779.jpg; refs/mlotek/night/mlotek_night_2.jpg | yes | 19 rows: five leaves behind the west balcony, then groups of 4, 2, 6, 6, 6 leaves with dark panels between, a lone group of three at u 26.5 to 28.8, blank to the corner; head glass from u 26.6, two rows of slits west of it |
+| East | Escarpment park, the river | 90 | refs/mlotek/5.jpg; refs/mlotek/13.jpg; refs/mlotek/night/mlotek_night_1.jpg | yes | A balcony across the whole end on every storey, three flats a storey behind it, yellow troughs with a gap where a tenant took his down; the jaw over the top one; the glass band; pergola and café glass at the foot |
+| North | Escarpment park | 180 | refs/mlotek/3.jpg; refs/mlotek/16.jpg | no | The same storey with other groups (6, 3, 6, 6, two single leaves), painted ground row lower down the slope |
+| West | Drive and garages | 270 | refs/mlotek/17.jpg | no | Pale stair wall with a dark slot of three leaves a storey, one pair of leaves each side, balconies wrapping both corners |
+
+One storey is one line of `MlotekLights.ROW`: face, from, to, leaves, flat, room. Leaves are the old casements, a narrow vent beside a wide leaf (`TWO`, `FOUR`, `SIX`). Rows are 2.8 m apart from 3.0 m, sills 0.85 m over the floor, glass 1.4 m high. Six flats a storey. Air conditioners hang on nine windows (photos 1 and 14).
 
 ## 4. Roof
 
-From the ortho: a flat grey deck with a pale rim, a raised middle 28 x 11 m with its own pale rim, five plant boxes and two masts. The hatch at the west end is left out.
+From the 3D top view: a grey deck with a pale rim that follows the roofline, a raised middle 22 × 12 m with its own rim and five vents, an open well at the west, two white cabinets at the east corners, two masts to 68.5 m and a steel rail frame over each end. Three red lamps: the taller mast and the two frames.
 
 ## 5. Colour and material
 
-| Part | Colour | Material code |
+| part | colour | material |
 | --- | --- | --- |
-| Roughcast wall | #8f877a | M_STONE |
-| Head | #8a857c | M_STONE |
-| Soffit and neck | #4a4743 | M_STONE |
-| Balcony edges | #d8bb45 | M_STONE |
-| Balustrades | #6e6b65 | M_STONE |
-| Roof rims | #c8c6bf | M_STONE |
-| Window frames | #e8e8e4 | M_STONE |
-| Glass | #2e3640 | M_GLASS |
-| Plinth | #8c8a86 | M_STONE |
-| Pergola | #7f7b74 | M_STONE |
-| Roof | #6d6f72 | M_STONE |
+| Roughcast | ML_WALL, warm grey-brown | M_STONE |
+| Head, soffit | #9a948a, #5a5650 | M_STONE |
+| Troughs | #e0c02e | M_STONE |
+| Panels between windows, balcony back wall | #5f584e, #7d766b | M_STONE |
+| Painted ground row, pale stair wall | #b9b8b1 | M_STONE |
+| Frames, glass | #eeeeea, #2e3640 | M_STONE, typed pane |
+| Head glass | HEAD_BLUE #4a3cff, HEAD_VIOLET #9a3cff, HEAD_MAGENTA #ff2e9a | M_NIGHT_LAMP over a pane |
+| Terrace base, parapet, fence | #a4533c, #e6e5df, #3a3d40 | M_STONE |
+| Yard stair, edges, white wall | #cbc5b7, #c9c6bd, #e4e2da | the places' shared material |
 
-No new material or draw call.
+No new material and no draw call of its own.
 
-## 6. Ground and night
+## 6. Ground
 
-The pergola stands on six pilotis east of the slab, slats between its beams (photos 15, 16; the ortho). Rooms light through M_GLASS. Open: the north face's windows (no good photo: mirrored from the south), the retaining walls and fence at the foot, the entrance steps. No night photo.
+Terrace: red tile base, white parapet, black fence with a run of painted pickets, a tall yew on the corner; entrance doors under the canopy, one short flight down.
 
-## 7. Detail level and budget
+Yard (`mlotek_yard.gd`), from Street View 2022 and Mapillary 2026, its plan the gap between OSM's lawns: a pale stair in three runs, 6.3, 7.4 and 6 to 11 m wide, the lowest widening along the sloping path and ending on the left in five seat tiers; a low white wall and a juniper bed beside it; a tree bed by the middle landing; a 0.45 m stone edge round the woods with a curled end; low rims round the two front beds; one globe lamp at the woods' steps. City lines replaced: `city_barriers.gd` SITE_WALLS, `map_builder.gd` SITE_FLIGHTS. Left out: OSM's L-shaped wall on the west lawn (70.4, 59.3), in no photo.
 
-L3, triangle budget 2400 (`check_mesh_quality.gd`).
+Not ours: the car park's asphalt, bays and north pavement; the station's walls and stairs.
 
-Shots: `--at=95,25 --yaw=30 --pitch=-14 --size=125 --solo=mlotek --solo-look=lit` (photo 1), `--at=92,42 --yaw=25 --pitch=-34 --size=130` (play view), `--time=night`.
+## 7. Night and hours
 
-## 8. Parts table
+Night check: refs/mlotek/night/mlotek_night_1.jpg 2026-12-22, and mlotek_night_2.jpg (F's web photos, the head and the south face at blue hour).
+
+Family: residential grid, edge and crown
+
+Profile: flats_warm
+
+| element | where | colour | hours | kit |
+| --- | --- | --- | --- | --- |
+| crown | The glass band, twenty-one panes from the south-east round the end to the north | blue through violet to magenta, set by three constants | all night | `_kquad` in M_NIGHT_LAMP from `MlotekLights.head_panes` |
+| edges | The slits in the head's west half | warm white | evening | `_kquad` with `pack_pane` |
+| lobby | Entrance doors, the café's glass, bulbs under the pergola | warm | evening, café closes | `pack_pane`, M_LAMP boxes |
+| stairwells | The west end's slot | warm, three storeys in five | all night | `kit_home_window` at rank 0.05 |
+| aviation | The taller mast and both end frames | red | all night | `kit_aviation` |
+
+Homes: every window is `kit_home_window`, one rank and one lamp colour per flat, so a flat reads as rooms of one home. `MlotekLights.dark` switches all of it off for a rig that lights the panes itself through `MlotekLights.panes`.
+
+By day and in rain: low western sun lights the troughs and the jaw's lip while the soffit stays dark; the wet car park carries the head's magenta and the warm windows of the south face.
+
+## 8. Detail level and budget
+
+L3. Triangle budget 8000 (`check_mesh_quality.gd`); the yard 700 (`Places.TABLE`).
+
+Reel frame: `--cam=55.30,4.75,28.13 --yaw=61.25 --pitch=-14.75 --size=154.23 --camview=0 --game-clock --clock=17:23 --date=20261218 --weather=clear`.
+
+## 9. Parts table
 
 | id | shape | size | position | material | feature |
 | --- | --- | --- | --- | --- | --- |
-| shaft | boxes | 27.5 x 17.1 m and 2.7 x 12.7 m, to 56.2 m | u 2.8 to 33 | M_STONE | 4 walls |
-| window_bands | framed strips | 4.2 x 1.5 m, 19 storeys | both long faces, ML_STRIPS | M_STONE, M_GLASS | 4 windows |
-| stair_column | framed pair | 2.4 x 1.5 m, 19 storeys | u 25.7 to 28.1 | M_STONE, M_GLASS | 4 windows |
-| balcony_strip | hanging slabs, rails, doors | 60 cm thick, 19 storeys | both ends | M_STONE, M_GLASS | 3 balconies |
-| base | lobby glass, plinth | 2 m high, 1.2 m plinth | south front | M_STONE, M_GLASS | 4 walls |
-| neck | boxes | 0.8 m high, 2.5 m over the west bay | under the head | M_STONE | 2 neck |
-| crown_slab | ledge, sloping underside, head | 43.8 x 18.3 m | 54.5 to 62.8 m | M_STONE | 1 head |
-| crown_glaze | framed band | 2.2 m high | u 19 to the east end, round it | M_STONE, M_GLASS | 1 head |
-| roof_plant | boxes, masts | 2.6 m square, 3 m masts | on the deck | M_STONE | 1 head |
-| canopy | 1.2 m beams, slats, 0.5 m pilotis | 14 x 14 m, 4.3 m high | u 36 to 50 | M_STONE | 5 pergola |
+| shaft | prism, side fins, set-back west core | 26.8 m and 5.2 m long, to 57.7 m | u 0 to 35.5 | M_STONE | 4 windows |
+| window_groups | `kit_home_window` per group, dark panels | 1.4 m high, 19 rows | all faces, `MlotekLights.ROW` | M_STONE, panes | 4 windows |
+| stair_slot | dark strip with leaves | 2.65 m wide | west end, v 7.2 to 9.85 | M_STONE, panes | 4 windows |
+| balconies | slab, rail, trough | 2.1 m deep, 18 storeys | both ends | M_STONE | 3 balconies |
+| jaw | side polygons, sloped soffit, lip | 7 m reach | u 32.3 to 39.2, 55.7 to 58.1 m | M_STONE | 1 head |
+| band | glass panes, slits, open west terrace | 1.45 m high | 58.55 to 60.0 m | panes, M_NIGHT_LAMP | 2 glass band |
+| head | sloped roofline wedge | 40.6 × 18.3 m | 60.0 to 63.4 m | M_STONE | 1 head |
+| roof_plant | rims, raised deck, vents, masts, frames | to 68.5 m | on the deck | M_STONE | 1 head |
+| terrace | base, parapet, fence, pickets | 9 × 21 m, 3.3 m high | u 35.5 to 44.7 | M_STONE | 5 pergola |
+| pergola | deep frame, 17 slats, posts | 7.7 × 18 m, 5.5 to 6.6 m | over the terrace | M_STONE | 5 pergola |
+| entrance | canopy, piers, doors, flight | 13.4 × 3 m | u 29.8 to 43.2, v 17.2 to 22.4 | M_STONE, panes | 5 entrance |
+| planting | hedges, yew, planters, globe lamps | to 5 m | front beds, terrace corner, east path | M_STONE, M_LAMP | 5 entrance |
+| yard | stair, tiers, edges, beds | 35 × 25 m | v 22 to 46 | places' material | 5 stair |

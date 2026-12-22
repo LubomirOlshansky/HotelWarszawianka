@@ -101,7 +101,6 @@ mirowska.md
 misjonarze.md
 misjonarze_radna.md
 misjonarze_tyl.md
-mlotek.md
 moderna.md
 mpw.md
 msn.md
