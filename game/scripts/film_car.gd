@@ -114,7 +114,16 @@ static func make(paint: Color, glow := 1.0) -> Node3D:
 	var car: Node3D = (load("res://scripts/film_car.gd") as GDScript).new()
 	car.name = "FilmBolonez"
 	car._build(paint, glow)
+	# Read here, not in dev_flags.gd: only this file, which no build ships, knows the film.
+	for arg in OS.get_cmdline_user_args():
+		if arg.begins_with("--film-tint="):
+			car.set_tint(float(arg.trim_prefix("--film-tint=")))
 	return car
+
+
+## Dark film on all the windows, for a take that asks for it: 0 clear glass, 0.85 nobody to be seen inside.
+func set_tint(amount: float) -> void:
+	_mat.set_shader_parameter("film_tint", clampf(amount, 0.0, 1.0))
 
 
 func set_paint(paint: Color, glow: float) -> void:

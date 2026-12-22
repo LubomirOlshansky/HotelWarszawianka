@@ -22,6 +22,8 @@ uniform float wet_min = 0.0;
 // The wipers: seconds into their sweep, and whether they run (film_car.gd pose_wipers).
 uniform float wipe_t = 0.0;
 uniform float wiping = 0.0;
+// Dark film on every window, 0 none (--film-tint, film_car.gd): the share of light it stops.
+uniform float film_tint = 0.0;
 uniform float lamps_on = 1.0;
 // The lamps burn when the city's do.
 #define LAMPS (lamps_on * max(lights_on, studio))
@@ -633,6 +635,12 @@ void fragment() {
 			if (g > 0.0) {
 				gem = look_inside(rest, -v, to_world, street * 0.8 + vec3(0.02));
 				gem *= vec3(0.80, 0.90, 0.88);
+				if (film_tint > 0.0) {
+					// The street goes in through the film and comes out through it again: twice darker.
+					gem *= (1.0 - film_tint) * (1.0 - film_tint);
+					// What the film itself gives back, and the water where no blade has been.
+					gem += vec3(0.0030, 0.0031, 0.0034) * on + (street * 0.030 + vec3(0.0035) * on) * wet * wiped(rest) * film_tint;
+				}
 				// Shaded band at the very edge (the ceramic print) and the heater's wires.
 				gem *= mix(0.15, 1.0, smoothstep(0.0, 0.018, -glass));
 				if (rest.z > 1.1 && screens < 0.0) {
@@ -651,7 +659,7 @@ void fragment() {
 			}
 			col = mix(col, mix(seal, gl, g), m);
 			em = mix(em, gem * g, m);
-			coat = mix(coat, mix(0.25, 1.35, g), m);
+			coat = mix(coat, mix(0.25, 1.35 + 0.45 * film_tint, g), m);
 			rough = mix(rough, mix(0.5, 0.02, g), m);
 			painted *= 1.0 - m;
 		}
