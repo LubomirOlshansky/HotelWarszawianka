@@ -43,9 +43,10 @@ const LaneAssist := preload("res://scripts/lane_assist.gd")
 const CollideRules := preload("res://scripts/collide_rules.gd")
 const PullCurve := preload("res://scripts/pull_curve.gd")
 
-## Hit something hard enough to notice, at `speed` m/s closing speed (traffic stops
-## the car it was hit by; the słoiki run breaks jars).
+## The first qualifying hit in a contact episode with this collider (e.g. a police strike or jars).
 signal bumped(collider: Object, speed: float)
+## Each qualifying contact tick, for the struck traffic car's shove and daze.
+signal bump_pressure(collider: Object, speed: float)
 ## A hit worth a sound (v0.9, sfx.gd): fired where the haptics are, once per knock.
 signal impact(collider: Object, speed: float)
 ## v1.0 juice: sliding along something fixed at `speed` m/s, at most SCRAPE_EVERY s apart
@@ -276,6 +277,9 @@ var nitro_burn_s := NITRO_BURN
 var nitro_queued := 0.0
 var _nitro_burn := 0.0
 var _nitro_was := false
+## The road kit is paused while the drag owns the bottle. Its loan can fire once.
+var _road_nitro: Dictionary = {}
+var _event_bottle_used := false
 ## Point-to-steer: heading error (rad) to yaw rate (rad/s), and the yaw damping.
 @export var point_gain := 6.0
 @export var yaw_damping := 0.4
@@ -392,6 +396,10 @@ var braking := false
 ## still on the brake (a held brake at a standstill would reverse it into whatever is
 ## behind) and never counts as pinned. A player holding BRAKE to reverse is not parked.
 var parked := false
+## The quality crossed High (main.gd `_set_quality`): the body is swapped for its other level of
+## detail when the car next stands still (below DETAIL_SWAP_SPEED m/s), never mid-drive.
+var detail_pending := false
+const DETAIL_SWAP_SPEED := 0.5
 ## Quest stop assist (2026-10-31, stop_assist.gd): stopping exactly in a small ring with a finger
 ## was the hardest part of every pickup and drop-off. The game sets assist_at to the ring of the
 ## quest on now (Vector3.INF: none) and assist_reach to its radius; the car then caps its own
@@ -477,6 +485,8 @@ var _bump_cooldown := 0.0
 var _sound_cooldown := 0.0
 var _turn_side := 0.0
 var _contact := 0.0
+## Collider IDs that have emitted bumped, with the time their contact episode expires.
+var _bump_episodes: Dictionary[int, float] = {}
 ## Phase 0.2: trying to drive this frame (gas, brake or the stick), for struggling().
 var _trying := false
 ## Seconds left of the last touch of something fixed (a wall, a kiosk, a parked car), not a
@@ -617,12 +627,15 @@ func _fit_night_beams(lamps: Mesh) -> void:
 	_night_beams.mesh = Models.headlight_pools(2.05, 0.58, 17.0, true, 0.52, lamps)
 
 
-## Two quick flashes of the headlights.
+## Two quick flashes of the headlights (none with the Calm setting, access.gd).
 func flash_lights() -> void:
-	_flash = 0.55
+	_flash = 0.0 if Access.calm else 0.55
 
 
 func _process(dt: float) -> void:
+	if detail_pending and absf(forward_speed) < DETAIL_SWAP_SPEED:
+		detail_pending = false
+		set_model(model)
 	# G13b: the nitro's flame flickers while it burns (one small unshaded mesh, hidden otherwise).
 	if nitro_on != _flame.visible:
 		_flame.visible = nitro_on
@@ -887,6 +900,9 @@ func _step(dt: float) -> void:
 	velocity = vel
 	move_and_slide()
 	var hits := get_slide_collision_count()
+	for id: int in _bump_episodes.keys():
+		if _clock >= _bump_episodes[id]:
+			_bump_episodes.erase(id)
 	var slipped := hits > 0 and _corner_slip(speed, dt)
 	if hits > 0:
 		var lost := (vel - velocity).length()
@@ -898,7 +914,12 @@ func _step(dt: float) -> void:
 			# A clipped corner is a knock, felt once (it slips past over a few frames).
 			lost = lost * SLIP_HIT if _contact <= 0.0 else 0.0
 		if lost > 2.0:
-			bumped.emit(hit.get_collider(), lost)
+			var collider: Object = hit.get_collider()
+			var id := hit.get_collider_id()
+			bump_pressure.emit(collider, lost)
+			if not _bump_episodes.has(id):
+				_bump_episodes[id] = _clock + CollideRules.BUMP_EPISODE_GAP
+				bumped.emit(collider, lost)
 		_bump_cooldown -= dt
 		_sound_cooldown -= dt
 		if lost > 2.5 and _sound_cooldown <= 0.0:
@@ -922,7 +943,11 @@ func _step(dt: float) -> void:
 		var cls := &""
 		for k in hits:
 			# (An AnimatableBody3D, traffic's and the trams' bodies, is a StaticBody3D too: not fixed.)
-			var other := get_slide_collision(k).get_collider()
+			var contact := get_slide_collision(k)
+			var id := contact.get_collider_id()
+			if _bump_episodes.has(id):
+				_bump_episodes[id] = _clock + CollideRules.BUMP_EPISODE_GAP
+			var other := contact.get_collider()
 			if other is StaticBody3D and not other is AnimatableBody3D:
 				_fixed_contact = 0.25
 				fixed = true
@@ -933,7 +958,7 @@ func _step(dt: float) -> void:
 					heavy = true
 				elif mover == null:
 					mover = other as Node3D
-			var nk := get_slide_collision(k).get_normal()
+			var nk := contact.get_normal()
 			nk.y = 0.0
 			n += nk
 			# move_and_slide (floating) slides the motion but leaves the velocity pointing into
@@ -1468,6 +1493,7 @@ func relocate(to: Transform3D) -> void:
 		_nitro_burn = 0.0  # a jump across the map ends the burn (the charge stays)
 		nitro_queued = 0.0
 		nitro_on = false
+		_clear_contact_state()
 	global_transform = to
 	reset_physics_interpolation()
 
@@ -1484,9 +1510,12 @@ func reset_stall() -> void:
 ## between physics steps; the next `_step` takes the speed from there with the preset's own rules. A
 ## soft thing that cannot move (a wedged parked car) is a real collider instead, answered in `_step`.
 func apply_soft_cost(share: float, nudge: Vector3) -> void:
+	var before := vel.length_squared()
 	if share != 1.0:
 		vel *= share
 	vel += nudge
+	if vel.length_squared() < before:
+		_slide_floor = 0.0
 
 
 ## Stop a car the game has just moved, clearing contact and pending boost while keeping its charge.
@@ -1511,13 +1540,38 @@ func reset_motion() -> void:
 	_brake_build = 0.0
 	_pitch_v = 0.0
 	_roll_v = 0.0
+	_clear_contact_state()
+
+
+## A recycled traffic collider belongs to a different car from its next physics step on.
+func release_traffic_body(body: PhysicsBody3D) -> void:
+	if _ghosted.erase(body):
+		remove_collision_exception_with(body)
+	_bump_episodes.erase(body.get_instance_id())
+
+
+## A reset or relocation ends the old contact, including any stuck recovery in progress.
+func _clear_contact_state() -> void:
 	_pinned = 0.0
+	_trying = false
 	_contact = 0.0
 	_fixed_contact = 0.0
+	_wall_normal = Vector3.ZERO
 	_wall_normals.clear()
+	_wall_side = 0.0
+	_slide_floor = 0.0
+	_n_hist.clear()
+	_kicked = false
+	_pivoted = false
+	_ep_angle = -1.0
+	_bump_episodes.clear()
+	_bump_cooldown = 0.0
+	_sound_cooldown = 0.0
+	_scrape_wait = 0.0
 	_car_push = 0.0
 	_car_hold = 0.0
 	_jam = 0.0
+	_last_unstick = -INF
 	reset_stall()
 	for body: PhysicsBody3D in _ghosted.keys():
 		if is_instance_valid(body):
@@ -1813,20 +1867,22 @@ func parked_copy() -> Node3D:
 ## N1: the nitro's taps, burn and refill (see NITRO_*).
 func _nitro_tick(dt: float) -> void:
 	var can := model != "bike" and nitro_owned and not in_water
-	if nitro_hold and not _nitro_was and can:
+	var can_fire := can and not _event_bottle_used
+	if nitro_hold and not _nitro_was and can_fire:
 		nitro_queued = NITRO_KEEP
 	_nitro_was = nitro_hold
-	if not can:
+	if not can_fire:
 		nitro_queued = 0.0
 	elif nitro_wait and nitro_queued > 0.0:
 		nitro_queued = INF
 	elif nitro_queued > 0.0:
 		nitro_queued = maxf(0.0, (NITRO_KEEP if is_inf(nitro_queued) else nitro_queued) - dt)
 	var n := float(maxi(1, nitro_bottles))
-	if _nitro_burn <= 0.0 and nitro_queued > 0.0 and not nitro_wait and not parked and can \
+	if _nitro_burn <= 0.0 and nitro_queued > 0.0 and not nitro_wait and not parked and can_fire \
 			and nitro_charge * n >= 0.999:
 		nitro_queued = 0.0
 		_nitro_burn = _burn_len()
+		_event_bottle_used = not _road_nitro.is_empty()
 		nitro_started.emit()
 	if _nitro_burn > 0.0 and (not can or braking or parked):
 		_nitro_burn = 0.0
@@ -1839,7 +1895,53 @@ func _nitro_tick(dt: float) -> void:
 			_nitro_burn = 0.0
 	else:
 		nitro_on = false
-		nitro_charge = minf(1.0, nitro_charge + dt / (NITRO_REFILL * n))
+		if _road_nitro.is_empty():
+			nitro_charge = minf(1.0, nitro_charge + dt / (NITRO_REFILL * n))
+		elif _event_bottle_used:
+			nitro_charge = 0.0
+
+
+## Park the road kit and fit the strip's one-use bottle before the car moves to staging.
+func begin_event_nitro(available: bool, pull: float, top: float, burn: float) -> void:
+	_road_nitro = {"owned": nitro_owned, "bottles": nitro_bottles, "charge": nitro_charge,
+		"pull": nitro_accel_scale, "top": nitro_top_scale, "length": nitro_burn_s,
+		"wait": nitro_wait, "queued": nitro_queued, "burn": _nitro_burn, "on": nitro_on}
+	_event_bottle_used = false
+	nitro_owned = available
+	nitro_bottles = 1
+	nitro_charge = 1.0 if available else 0.0
+	nitro_accel_scale = pull
+	nitro_top_scale = top
+	nitro_burn_s = burn
+	nitro_wait = true
+	nitro_queued = 0.0
+	_nitro_burn = 0.0
+	nitro_on = false
+	_nitro_was = nitro_hold
+
+
+## True while the drag strip has the road kit on loan (begin_event_nitro until end_event_nitro).
+func has_event_nitro() -> bool:
+	return not _road_nitro.is_empty()
+
+
+## Resume the road kit and discard any strip input, including a button still held at the exit.
+func end_event_nitro() -> void:
+	if _road_nitro.is_empty():
+		return
+	nitro_owned = _road_nitro["owned"]
+	nitro_bottles = _road_nitro["bottles"]
+	nitro_charge = _road_nitro["charge"]
+	nitro_accel_scale = _road_nitro["pull"]
+	nitro_top_scale = _road_nitro["top"]
+	nitro_burn_s = _road_nitro["length"]
+	nitro_wait = _road_nitro["wait"]
+	nitro_queued = _road_nitro["queued"]
+	_nitro_burn = _road_nitro["burn"]
+	nitro_on = _road_nitro["on"]
+	_nitro_was = nitro_hold
+	_event_bottle_used = false
+	_road_nitro.clear()
 
 
 ## A bottle's burn (s): the kit's, or `tune.nitro`'s shorter one.
@@ -1863,7 +1965,7 @@ func nitro_extend(s: float) -> void:
 
 ## N1: a tap from code (the same as a press of the button): fires a bottle as soon as it can.
 func nitro_fire() -> void:
-	if nitro_owned and model != "bike":
+	if nitro_owned and model != "bike" and not _event_bottle_used:
 		nitro_queued = NITRO_KEEP
 
 

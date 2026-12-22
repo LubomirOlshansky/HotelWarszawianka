@@ -1,5 +1,5 @@
 extends Node3D
-## Arcade rescue helicopter: flies towards where the stick points, holds a height
+## Arcade rescue helicopter: steers by heading, holds a height
 ## above the ground, banks into turns, and treats buildings as solid by reading
 ## the city's roof-height grid (no physics queries).
 ##
@@ -33,9 +33,27 @@ const PAD := 12.0            # metres kept from the map's edge
 ## a copy taken before the transparent pass, which would wipe them out.
 const AFTER_POST := 1
 
-## Inputs, set every frame by the game: a world direction whose length (0..1)
-## is the share of top speed, and -1..1 to sink or climb.
-var input_dir := Vector3.ZERO
+## Player steering in stick axes (x right, y down). Scripted flights set `input_dir` in world space.
+const MAX_YAW_RATE := TAU * 80.0 / 360.0  # rad/s
+const YAW_EASE := 0.15                    # seconds to ease into a turn
+const REVERSE_SHARE := 0.2                # 10 m/s at full back stick without a load
+const REVERSE_AT := 0.5                   # m/s forward before reverse engages
+var yaw_rate := 0.0                       # rad/s, positive to the left
+var _stick := Vector2.ZERO
+var _world_input := Vector3.ZERO
+var input_dir: Vector3:
+	get:
+		if _stick.y == 0.0:
+			return _world_input
+		var forward := Vector3(-sin(rotation.y), 0.0, -cos(rotation.y))
+		if _stick.y < 0.0:
+			return forward * -_stick.y
+		return Vector3.ZERO if vel.dot(forward) > REVERSE_AT else forward * (-_stick.y * REVERSE_SHARE)
+	set(direction):
+		_world_input = direction
+		_stick = Vector2.ZERO
+		yaw_rate = 0.0
+## -1..1 to sink or climb.
 var climb := 0.0
 ## Fly straight down to whatever is below and emit `landed`.
 var landing := false
@@ -62,8 +80,8 @@ const LAND_BRAKE := 3.0       # 1/s, how fast a landing sheds its sideways speed
 ## cruise height (45 m) was under every tower in the centre and a roof taller than the skids
 ## stopped the helicopter dead until the player found the climb pad (PT-70); and it braked as
 ## slowly as it sped up (1.3/s: 26 m and 3.3 s to stop from full speed, past every pad).
-## The lift: every LIFT_EVERY s the roof grid is read along the way it flies (and the way the stick
-## pushes), from under it to LOOK_T s ahead (at most LOOK_MAX m), every LOOK_STEP m, LOOK_PAD m wider
+## The lift: every LIFT_EVERY s the roof grid is read along the current and requested velocity,
+## from under it to LOOK_T s ahead (at most LOOK_MAX m), every LOOK_STEP m, LOOK_PAD m wider
 ## than the fuselage; the tallest top plus LIFT_CLEAR (plus LIFT_ROPE with a car on the sling)
 ## becomes a floor the height may not go under, held LIFT_HOLD s after the last tall read so a row
 ## of towers doesn't bob it. The player's own height (`alt_target`) is untouched, so past the tower
@@ -125,7 +143,7 @@ var auto_lift := true
 var lift_y := -INF
 var _lift_hold := 0.0
 var _lift_wait := 0.0
-## How far ahead along the stick the read last met a roof above the skids (m; INF: none).
+## How far along the requested course the last read met a roof above the skids (m, INF if clear).
 var _lift_hit := INF
 
 ## 0..1, how far the city's lights are on; the game sets it every frame.
@@ -175,6 +193,7 @@ func _ready() -> void:
 func place(at: Vector3, yaw: float, height_above_ground: float) -> void:
 	global_position = at
 	rotation.y = yaw
+	yaw_rate = 0.0
 	vel = Vector3.ZERO
 	vy = 0.0
 	_acc = Vector3.ZERO
@@ -194,6 +213,11 @@ func speed() -> float:
 	return Vector2(vel.x, vel.z).length()
 
 
+func steer(stick: Vector2) -> void:
+	_stick = stick.clamp(-Vector2.ONE, Vector2.ONE)
+	_world_input = Vector3.ZERO
+
+
 ## 0..1, how fast the rotor turns (it spins up after take-off): the rotor sound's pitch.
 func rotor_speed() -> float:
 	return _spin
@@ -210,10 +234,16 @@ func _step(dt: float) -> void:
 	if auto_to != Vector2.INF:
 		var to := auto_to - Vector2(p.x, p.z)
 		input_dir = Vector3(to.x, 0.0, to.y).normalized() * auto_share if to.length() > 8.0 else Vector3.ZERO
+	if landing or _stick.x == 0.0:
+		yaw_rate = 0.0
+	else:
+		yaw_rate = lerpf(yaw_rate, -_stick.x * MAX_YAW_RATE, 1.0 - exp(-dt / YAW_EASE))
+		rotation.y = wrapf(rotation.y + yaw_rate * dt, -PI, PI)
+	var direction := input_dir
 	var before := vel
 	# A heavy machine, not a cursor: ease towards the wanted velocity.
 	var top := MAX_SPEED * (1.0 - LOAD_SLOW * sling)
-	var want := Vector3.ZERO if landing else input_dir.limit_length(1.0) * top
+	var want := Vector3.ZERO if landing else direction.limit_length(1.0) * top
 	_lift_step(p, want, dt)
 	want = _lift_slow(p, want, top)
 	var ease_rate := LAND_BRAKE if landing else _ease_rate(want)
@@ -236,9 +266,9 @@ func _step(dt: float) -> void:
 			nz = p.z
 			vel = Vector3.ZERO
 		# Pushed into a wall it wasn't flying at (the read ahead missed it): lift over that wall.
-		if auto_lift and not landing and input_dir != Vector3.ZERO:
-			var wall: float = top_height.call(p.x + input_dir.x * (RADIUS + LOOK_PAD),
-					p.z + input_dir.z * (RADIUS + LOOK_PAD), RADIUS)
+		if auto_lift and not landing and direction != Vector3.ZERO:
+			var wall: float = top_height.call(p.x + direction.x * (RADIUS + LOOK_PAD),
+					p.z + direction.z * (RADIUS + LOOK_PAD), RADIUS)
 			lift_y = maxf(lift_y, wall + LIFT_CLEAR + (LIFT_ROPE if sling > 0.0 else 0.0))
 			_lift_hold = LIFT_HOLD
 	# Vector2 is single precision: a moved axis is one the clamp changed by more than its rounding.
@@ -265,6 +295,14 @@ func _step(dt: float) -> void:
 		if climb > 0.0 and ground + alt_target < p.y:
 			alt_target = p.y - ground
 		floor_alt = minf(floor_alt, alt_target)
+	elif auto_lift and climb >= 0.0 and floor_alt - alt_target > STEP:
+		# F, build 21: "if you linger in the helicopter it keeps wanting to land". A roof above the
+		# player's height under it (the lift let go of a hover over the roof it had lifted it over)
+		# used to become the height itself, so it sank the lift's clearance and sat on the roof.
+		# Now it hovers that clearance over it (and the rope's, with a car on the sling); ▼ still
+		# sets it down on the roof, and a roof it was set down on is not lifted off again. The lift's
+		# clearance, so only with the lift on: without it a low ledge under it threw it over the wall.
+		alt_target = floor_alt + LIFT_CLEAR + (LIFT_ROPE if sling > 0.0 else 0.0)
 	alt_target = clampf(alt_target + climb * CLIMB_RATE * dt, floor_alt, maxf(ceiling, surface - ground))
 	var target_y := surface if landing else ground + alt_target
 	var rise := 13.0
@@ -310,8 +348,8 @@ func _ease_rate(want: Vector3) -> float:
 	return EASE_BRAKE
 
 
-## The lift's read (see LIFT_EVERY): the tallest top along the way it flies and the way the stick
-## points, from under the helicopter to LOOK_T s ahead; sets `lift_y` or lets it go after LIFT_HOLD.
+## The lift's read (see LIFT_EVERY): the tallest roof along the current and requested velocity,
+## from under the helicopter to LOOK_T s ahead. Sets `lift_y` or lets it go after LIFT_HOLD.
 func _lift_step(p: Vector3, want: Vector3, dt: float) -> void:
 	_lift_hold -= dt
 	_lift_wait -= dt
@@ -441,19 +479,15 @@ func _solid(x: float, z: float, y: float) -> bool:
 	return float(top_height.call(x, z, RADIUS)) > y + STEP
 
 
-## F 2026-12-14 (build 21 test: "why doesn't it turn at once when it starts flying"): the body faces
-## the stick at TURN_RATE (1/s; 90° in ~0.3 s, was 2.2 toward the velocity: ~1 s), and with the stick
-## let go it keeps the heading it has (before, it chased the dying velocity while the camera swung
-## round behind it).
-const TURN_RATE := 8.0
+## Scripted flights ease the nose towards their world-space course at this rate (1/s).
+const COURSE_GAIN := 8.0
 
 
 func _turn_and_tilt(dt: float, before: Vector3) -> void:
 	var resting := height_above < 0.1 and speed() < 1.0
-	# Face the stick (the way it is about to fly); let go, hold the heading.
-	var face := Vector2(input_dir.x, input_dir.z)
+	var face := Vector2(_world_input.x, _world_input.z)
 	if face.length() > 0.05 and not resting:
-		rotation.y = lerp_angle(rotation.y, atan2(-face.x, -face.y), 1.0 - exp(-TURN_RATE * dt))
+		rotation.y = lerp_angle(rotation.y, atan2(-face.x, -face.y), 1.0 - exp(-COURSE_GAIN * dt))
 	# Bank into the turn and dip the nose when speeding up, from the smoothed acceleration.
 	_acc = _acc.lerp((vel - before) / maxf(dt, 0.001), 1.0 - exp(-6.0 * dt))
 	var fwd := Vector3(-sin(rotation.y), 0.0, -cos(rotation.y))

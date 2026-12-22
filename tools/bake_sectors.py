@@ -4,7 +4,7 @@
 
 Run it after the bake chain (bake_osm.py, bake_gugik.py, bake_ao.py, bake_lights.py,
 bake_water.py) and before the prebuilt city (tools/bake_city.gd), as docs/DEVELOPMENT.md "Map data"
-says. It reads centrum.json, lots.json, lod2.bin and lod2.json and writes:
+says. It reads centrum.json, lots.json, lod2.bin, lod2.json and the terrain grid bounds, and writes:
 
   index.json             the global index (docs/DEMO.md 2.4): what the whole map needs at
                          once: the lane graph, decks, approaches and tunnels, the points of
@@ -42,6 +42,7 @@ import hashlib
 import json
 import math
 import os
+import re
 import struct
 import sys
 from array import array
@@ -51,9 +52,9 @@ import map_shape  # noqa: E402  (map north: the box and its north extension)
 
 SECTOR = 512.0
 BUILDING_SLACK = 6.0   # bake_osm.py keeps buildings hanging this far over the map's edge
-# Loop 3d-1: what the split is made from (map-dir files, and this script), hashed into
-# sectors/split.stamp; tools/check_map_data.py SPLIT_INPUTS reads the same names.
-SPLIT_INPUTS = ["centrum.json", "lots.json", "lod2.bin", "lod2.json"]
+# Loop 3d-1: the map files and Python sources hashed into sectors/split.stamp.
+SPLIT_INPUTS = ["centrum.json", "lots.json", "lod2.bin", "lod2.json", "terrain.json"]
+SPLIT_SCRIPTS = ["bake_sectors.py", "map_shape.py"]
 # Features (ways, areas, buildings) go to every sector within this many metres of their box:
 # their own triangles reach a road's width beyond its line (27.5 m wide, 10 m off its line at
 # most), and the builder looks round them (a shop sign looks up to ~33 m ahead for a street).
@@ -82,7 +83,8 @@ SECTOR_LISTS = {
 }
 # Flat point lists: values per thing.
 SECTOR_POINTS = {"trees": 4, "lamps": 2, "signals": 3, "parked": 4, "benches": 3, "bins": 3,
-                 "bikes": 3, "columns": 3, "shelters": 3, "tree_pits": 3, "lamp_fixtures": 4, "parked_authored": 2}
+                 "bikes": 3, "columns": 3, "shelters": 3, "tree_pits": 3, "lamp_fixtures": 4, "parked_authored": 2,
+                 "furniture": 7, "furniture_suppressed": 2}
 # Small whole-map lists every sector's builder reads as they are.
 SECTOR_WHOLE = ["lod2_cuts", "lod2_open"]
 # Keys only the sectors need (the rest of centrum.json goes to the index). The rails stay in the
@@ -90,7 +92,8 @@ SECTOR_WHOLE = ["lod2_cuts", "lod2_open"]
 SECTOR_ONLY = {"buildings", "markings", "carriage", "symbols", "sand", "sandbars", "surfaces",
                "steps", "lines", "walls", "garage_doors", "lamps", "lamp_fixtures", "benches", "bins",
                "bikes", "shelters", "trees", "trees3d_crown", "tram_xings", "asphalt_fills", "tram_noses",
-               "citywalls", "lots", "tree_pits", "parked_authored"}
+               "citywalls", "lots", "tree_pits", "parked_authored", "furniture", "furniture_heads",
+               "furniture_suppressed"}
 
 # Where landmarks.gd looks for the building parts its sites are made of (it reads every
 # building whose centre lies inside one of these): the outlines it finds by name and the
@@ -160,8 +163,11 @@ SITE_PAD = 12.0
 SITE_KINDS = ("boat", "houseboat")
 # Buildings on the water that landmarks.gd turns into a hull by name (river.gd SAUNA_NAME: the
 # floating sauna, mapped as a pavilion; build 20 M5, 2026-12-10).
-SITE_BUILDING_NAMES = ("Sauna Wisła",)
+SITE_BUILDING_NAMES = ("Sauna Wisła", "Pałac Kossakowskich")
 SITE_AREAS = [
+    (-1460.0, -775.0, -1400.0, -672.0),  # mbpr: the 86 m slab of the Mazowieckie Biuro Planowania Regionalnego (landmarks/muranow.gd)
+    (440.0, -821.0, 448.0, -813.0),  # Pawilon 512 (river.gd PAV_AT, 2026-12-18)
+    (-330.0, 1515.0, -75.0, 1630.0),  # mdm_wyzwolenia: Osiedle Latawiec along Aleja Wyzwolenia (pass B).
     (-277.0, 225.0, -275.0, 227.0),  # Nowy Świat 15/17, unnamed retail outline.
     (-310.0, 245.0, -308.0, 247.0),  # Al. Jerozolimskie 28, unnamed commercial outline.
     (-253.0, 148.0, -218.0, 189.0),  # Pałac Branickich at Nowy Świat and its unnamed pavilions.
@@ -191,6 +197,7 @@ SITE_AREAS = [
     (-2350.0, -2061.0, -2345.0, -2056.0),  # Row 231 M10: Stawki 10.
     (-2285.0, -2049.0, -2280.0, -2044.0),  # Row 231 M10: Stawki 5/7.
     (510, -1910, 605, -1838),      # m11: Praga-Północ district offices
+    (806.0, -2402.0, 811.0, -2398.0),  # targowa74: Targowa 74, the former railway directorate (praga2.gd)
     (-2610, -2025, -2505, -1945),   # m12: printing school
     (252, -631, 281, -581),        # m13: Dobra apartments and Zajęcza office
     (-2923, -521, -2915, -513),    # m14: Leszno 12; Leszno 14 has its own outline
@@ -234,6 +241,7 @@ SITE_AREAS = [
     (-2164.0, 326.0, -2160.0, 330.0),  # M39, east annex
     (-1081.0, 1581.0, -1077.0, 1585.0),  # M40, Nowowiejska hospital wings
     (-54.0, -2.0, -49.0, 3.0),  # Row 219: the unnamed Dom Dziennikarza veranda.
+    (-2412.0, 375.0, -2307.0, 455.0),  # The Form, Pańska 97 (wola.gd)
     (-1544.0, -622.0, -1527.0, -583.0),   # Row 214: Lubomirski Palace's unnamed body and arcade parts.
     (-764.0, -550.0, -713.0, -538.0),     # Row 214: four unnamed Krasiński tenement parts.
     (-1469.0, -621.0, -1466.0, -618.0),   # Row 213: Kościuszko's mapped monument shell.
@@ -341,6 +349,7 @@ SITE_AREAS = [
     (-270.0, -1510.0, -20.0, -1260.0),      # the boulevards' bar pavilions (landmarks.gd BULWAR_PAW_BOX)
     (1015.0, -1845.0, 1152.0, -1714.0),     # Pasaż Targowa 33A's podium and the flats it keeps (unnamed in OSM; praga.gd TG_PODIUM_AT)
     (300.0, 995.0, 335.0, 1025.0),          # Stary Dom Poselski's east drum (unnamed in OSM; ujazdow.gd _find_stary_dom_poselski reads it by height)
+    (-1448.0, -1082.0, -1348.0, -956.0),    # Plac Bankowy 4 east block (bankowy_east: unnamed slab, stair towers, south wing)
     (25.0, -1110.0, 65.0, -1065.0),         # and their containers and kiosks (BULWAR_BAR_BOXES)
     (195.0, -1068.0, 245.0, -1025.0),
     (670.0, -575.0, 712.0, -525.0),
@@ -372,6 +381,7 @@ SITE_AREAS = [
     (-820.0, -1185.0, -790.0, -1160.0),     # Kozia 9 (unnamed in OSM; landmarks.gd KZ_AT)
     (546.0, -460.0, 602.0, -366.0),         # Teatr Ateneum (unnamed in OSM; powisle2.gd ATE_AT)
     (94.0, -903.0, 127.0, -876.0),          # Lipowa 1A (unnamed in OSM; powisle2.gd L1A_AT)
+    (-2412.0, 375.0, -2307.0, 455.0),       # The Form, Pańska 97 (wola.gd _find_the_form)
     (-815.0, -115.0, -770.0, -78.0),        # the blue glass office north of Hotel Warszawa (unnamed in OSM; landmarks.gd TOWERS powstancow_blue)
     (-690.0, 525.0, -628.0, 635.0),         # Cyfrowy Parking Novotel, Nowogrodzka 27 (landmarks.gd CP_AT)
     (-475.0, -960.0, -450.0, -940.0),       # Karowa 18a (unnamed in OSM; landmarks.gd KR_AT)
@@ -440,8 +450,9 @@ SITE_AREAS = [
     (-718.0, 605.0, -676.0, 643.0),
     # Marszałkowska 99 (landmarks.gd _find_marszalkowska99): OSM building 5505 under M99_AT
     (-756.0, 566.0, -726.0, 650.0),
-    # Kino Muranów (landmarks.gd _find_kino_muranow): the cinema pavilion's outline under KM_AT
-    (-1700.0, -1240.0, -1640.0, -1170.0),
+    # Kino Muranów (landmarks.gd _find_kino_muranow): podium (2018), north/south blocks (2014, 2904),
+    # and both corner pavilions (north 10102 unnamed at -1704,-1273; south 7281 named at -1631,-1137)
+    (-1725.0, -1290.0, -1620.0, -1125.0),
     # The 14 unnamed Jana Pawła II retail partitions and the Nowolipie 17B slab.
     (-2119.0, -1033.0, -2074.0, -966.0),
     (-2217.0, -1047.0, -2214.0, -1043.0),  # Pasaż Muranów: unnamed south retail outline
@@ -677,6 +688,21 @@ def name(key):
     return "%d_%d" % key
 
 
+SECTOR_JSON = re.compile(r"^-?\d+_-?\d+\.json$")
+
+
+def clear_old_sectors(out_dir):
+    """Removes the sector files of an earlier split (`<i>_<j>.json`) and nothing else. A `sectors`
+    folder that is a link is refused and a linked file is unlinked, never followed (daily review
+    2026-12-17, tools #2: the old cleanup took every .json of whatever folder the link led to)."""
+    if os.path.islink(out_dir):
+        raise SystemExit("bake_sectors: %s is a link; refusing to clean it" % out_dir)
+    for old in os.listdir(out_dir):
+        path = os.path.join(out_dir, old)
+        if SECTOR_JSON.match(old) and (os.path.islink(path) or os.path.isfile(path)):
+            os.remove(path)
+
+
 def lod2_runs(f, n):
     """The builder's buildings in lod2.bin: runs of triangles sharing a style seed (UV2.x),
     each within 300 m of its first vertex (map_builder.gd _build_lod2 / _clip_lod2)."""
@@ -758,6 +784,12 @@ def _near_cut(flat):
     return False
 
 
+def road_rule_marks(data):
+    """The small paint subset the lane graph needs before any sector loads."""
+    return [{key: m[key] for key in ("k", "p", "dk", "tn") if key in m}
+            for m in data.get("markings", []) if m["k"] in ("solid", "bus", "centre", "stop")]
+
+
 def main(map_dir):
     with open(os.path.join(map_dir, "centrum.json"), encoding="utf-8") as fh:
         data = json.load(fh)
@@ -765,6 +797,9 @@ def main(map_dir):
         lot_bake = json.load(fh)
     data["lots"] = lot_records(lot_bake)
     data["tree_pits"] = [value for pit in lot_bake.get("tree_pits", []) for value in pit] if isinstance(lot_bake, dict) else []
+    if isinstance(lot_bake, dict):
+        # The global kerb-feel index and the sector mesh use the same driveway mouths.
+        data["lot_entries"] = lot_bake.get("lot_entries", [])
     # centrum.json is the unchanged source. File the corrected trunks and cars in
     # the sector at their final position, keeping each crown beside its trunk.
     apply_lot_edits(data, lot_bake)
@@ -818,6 +853,17 @@ def main(map_dir):
             for k in grid.touching((x, z, x, z), POINT_MARGIN):
                 sectors[k][key].extend(flat[i:i + stride])
                 counts[k] += 1
+
+    # The head's world coordinates may fall in a neighbour. Copy its record
+    # wherever its support is filed, so transforms, halos and wet records agree.
+    heads = data.get("furniture_heads", [])
+    heads_at = {}
+    for i in range(0, len(heads), 6):
+        heads_at.setdefault(heads[i + 4], []).extend(heads[i:i + 6])
+    for sector in sectors.values():
+        furniture = sector["furniture"]
+        if furniture:
+            sector["furniture_heads"] = [v for i in range(6, len(furniture), 7) for v in heads_at.get(furniture[i], [])]
 
     # The scanned trees and their crown scales, one scale per tree, kept in step.
     real = data.get("trees3d", [])
@@ -897,9 +943,7 @@ def main(map_dir):
 
     out_dir = os.path.join(map_dir, "sectors")
     os.makedirs(out_dir, exist_ok=True)
-    for old in os.listdir(out_dir):
-        if old.endswith(".json"):
-            os.remove(os.path.join(out_dir, old))
+    clear_old_sectors(out_dir)
 
     sizes = {}
     for k, s in sectors.items():
@@ -909,6 +953,9 @@ def main(map_dir):
         sizes[k] = os.path.getsize(path)
 
     index = {key: value for key, value in data.items() if key not in SECTOR_ONLY}
+    index["road_rule_marks"] = road_rule_marks(data)
+    # Dry-weather mirrors still include fountains. Their surface geometry stays in each sector.
+    index["reflection_fountains"] = [a["p"] for a in data.get("surfaces", []) if a["k"] == "fountain"]
     # The parts landmarks.gd finds its sites in (see SITE_AREAS).
     named = []
     for lm in data.get("landmarks", []):
@@ -970,11 +1017,17 @@ def sha256_file(path):
     return h.hexdigest()
 
 
+def split_inputs(map_dir):
+    inputs = {f: sha256_file(os.path.join(map_dir, f)) for f in SPLIT_INPUTS}
+    tools = os.path.dirname(os.path.abspath(__file__))
+    inputs.update({f: sha256_file(os.path.join(tools, f)) for f in SPLIT_SCRIPTS})
+    return inputs
+
+
 def split_stamp(map_dir):
     """Loop 3d-1: the inputs' hashes and one digest over them (the prebuilt city's stamp
     records the digest, so a new split makes the prebuilt sectors stale too)."""
-    inputs = {f: sha256_file(os.path.join(map_dir, f)) for f in SPLIT_INPUTS}
-    inputs["bake_sectors.py"] = sha256_file(os.path.abspath(__file__))
+    inputs = split_inputs(map_dir)
     digest = hashlib.sha256("".join("%s=%s\n" % kv for kv in sorted(inputs.items())).encode()).hexdigest()
     return {"inputs": inputs, "digest": digest}
 

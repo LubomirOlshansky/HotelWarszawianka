@@ -38,7 +38,7 @@ func _expect(ok: bool, what: String) -> void:
 	_facts += 1
 	if not ok:
 		_problems += 1
-		print("  WRONG: %s" % what)
+		print("FAIL: " + what)
 
 
 func _initialize() -> void:
@@ -129,7 +129,7 @@ func _words() -> void:
 
 ## Free driving, nothing going on.
 func _free(more := {}) -> Dictionary:
-	var f := {"context": Messages.FREE, "card": false, "flying": false, "speed": 10.0, "stalled": 0.0, "in_ring": false,
+	var f := {"context": Messages.FREE, "card": false, "flying": false, "flew": false, "speed": 10.0, "stalled": 0.0, "in_ring": false,
 			"heli_call": false, "heli_shown": true, "climbed": false, "land_near": false, "earned": false, "map_open": false}
 	f.merge(more, true)
 	return f
@@ -215,16 +215,20 @@ func _decide() -> void:
 	# P5 (13 Dec): after a call turned down, the phone once, in a free moment; gone when it opens.
 	h = Hints.new()
 	_expect(h.tick(0.2, _free({"declined": true, "phone_shown": false}), null) == "", "no phone hint while the phone is not on screen")
-	_expect(h.tick(0.2, _free({"declined": true, "phone_shown": true}), null) == "phone", "a call turned down: point at the phone")
+	var eligible := _free({"declined": true, "phone_shown": true})
+	_expect(h.tick(Hints.GAP - 1.0, eligible, null) == "", "the phone hint waits for twenty eligible seconds")
+	_expect(h.tick(60.0, _free({"declined": true, "phone_shown": true, "card": true}), null) == "", "a card freezes the phone hint delay")
+	_expect(h.tick(1.0, eligible, null) == "phone", "one phone spotlight after the free delay")
 	h.tick(0.2, _free({"declined": true, "phone_shown": true, "phone_open": true}), null)
 	_expect(h.current == "" and h.did.has("phoned"), "the phone hint goes when the phone opens, and is done for good")
 	var ph := {}
 	var hp := Hints.new()
-	hp.tick(0.2, _free({"declined": true, "phone_shown": true}), null)
+	hp.tick(Hints.GAP, eligible, null)
 	hp.save_to(ph)
 	hp = Hints.new()
 	hp.load_from(ph)
 	_expect(not hp.did.has("phoned") and int(hp.seen.get("phone", 0)) == 1, "the phone hint seen is not the phone opened (%s)" % [ph])
+	_expect(hp.tick(600.0, eligible, null) == "", "an already seen phone spotlight stays spent after restart")
 	h._since = Hints.GAP
 	_expect(h.tick(0.2, _free({"declined": true, "phone_shown": true}), null) == "", "never again once the phone was opened")
 	# Stuck: hold BRAKE to reverse, once, after STALL_HINT s.
@@ -238,7 +242,7 @@ func _decide() -> void:
 	h = Hints.new()
 	_expect(h.tick(0.2, _free({"heli_call": true, "heli_shown": false}), null) == "", "no HELI hint while the chip is hidden")
 	_expect(h.tick(0.2, _free({"heli_call": true}), null) == "heli", "HELI on a roof call by car")
-	h.tick(0.2, _free({"heli_call": true, "flying": true, "climbed": true}), null)
+	h.tick(0.2, _free({"heli_call": true, "flying": true, "flew": true, "climbed": true}), null)
 	_expect(h.current == "", "the HELI hint goes at the take-off")
 	_expect(h.did.has("flown"), "the flight is noted")
 	# Bartek's TESŁO (story chapter 3): HELI before his call to a player who never flew, once;
@@ -250,7 +254,7 @@ func _decide() -> void:
 	_expect(Hints.TARGETS.get("tesla", "") == "heli", "the TESŁO hint rings the HELI chip")
 	h.tick(0.2, _free({"tesla_next": true, "flying": true}), null)
 	_expect(h.current != "tesla", "the TESŁO hint goes at the take-off (the climb pad may follow)")
-	h.tick(0.2, _free({"tesla_next": true, "flying": true, "climbed": true}), null)
+	h.tick(0.2, _free({"tesla_next": true, "flying": true, "flew": true, "climbed": true}), null)
 	_expect(h.tick(0.2, _free({"tow_call": true}), null) == "", "the TESŁO hint shows once")
 	h = Hints.new()
 	h.did["flown"] = 1
@@ -265,11 +269,12 @@ func _decide() -> void:
 	_expect(EvTow.story_next(arc, {}) and not EvTow.story_next({}, {}), "his chapter is next once the two before it are done")
 	# The first flight: the climb pad until it is used; then "land" near the person.
 	h = Hints.new()
-	_expect(h.tick(0.2, _free({"flying": true}), null) == "climb", "the climb pad on the first flight")
-	h.tick(0.2, _free({"flying": true, "climbed": true}), null)
+	_expect(h.tick(0.2, _free({"flying": true}), null) == "fly", "hanging still on the first flight: how to fly on")
+	_expect(h.tick(0.2, _free({"flying": true, "flew": true}), null) == "climb", "then the climb pad, once it moves")
+	h.tick(0.2, _free({"flying": true, "flew": true, "climbed": true}), null)
 	_expect(h.current == "", "the climb hint goes once the pad is used")
 	_expect(h.tick(0.2, _free({"flying": true}), null) == "", "the climb hint shows once")
-	_expect(h.tick(0.2, _free({"flying": true, "land_near": true}), null) == "land", "land by the person, near")
+	_expect(h.tick(0.2, _free({"flying": true, "flew": true, "land_near": true}), null) == "land", "land by the person, near")
 	h.tick(0.2, _free({"flying": true, "land_near": false}), null)
 	_expect(h.current == "", "the land hint goes at the pick-up")
 	# Build 20 (Astra B-10): a roof pick-up is a low hover, not a landing (a roof refuses CAR), so the

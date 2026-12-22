@@ -64,8 +64,12 @@ const GameCtx := preload("res://scripts/game_ctx.gd")
 const GameTime := preload("res://scripts/game_time.gd")
 const QuestBook := preload("res://scripts/quest_book.gd")
 const OfferSlot := preload("res://scripts/offer_slot.gd")
+const MessagesScript := preload("res://scripts/messages.gd")
 
 enum Phase { IDLE, RING, OFFER, RUN }
+const CallOrigin := MessagesScript.CallOrigin
+## The call card's two buttons for every caller of the kit (answer, not now).
+const CALL_BUTTONS := ["ODBIERZ|ANSWER", "NIE TERAZ|NOT NOW"]
 
 ## The autopilot's taps: s after a call or an offer shows, and after a card of the run.
 const AUTO_ANSWER := 1.5
@@ -120,6 +124,10 @@ var rescue_busy: Callable = func() -> bool: return false
 ## This one may ring now by its own clock (TD-3's variety, F 2026-11-15): false while it rang last and
 ## another activity's call is due and waits (`call_waits`). The director sets this too (`my_turn`).
 var my_turn: Callable = func() -> bool: return true
+## The director's opening admission also applies to callers with their own pacing.
+var auto_admitted: Callable = func() -> bool: return true
+## Flight-dependent offers also ask for the story milestone on manual starts.
+var opening_settled: Callable = func() -> bool: return true
 ## Another activity's call of a kind that goes first (offer_slot.gd: story, friend, rescue, request,
 ## rival) is due and waits (`call_waits`): an offer that comes by itself from the road (a rival's
 ## challenge, the trend job's roadside fares) gives way to it (the director sets this: `outranked`).
@@ -138,11 +146,23 @@ signal missed_call_cleared
 
 ## The director forwards facts. The stats listener alone assigns attempt numbers.
 signal attempt(step: String, facts: Dictionary)
+## The player has committed to a race, including its countdown.
+signal race_committed
 var intent := ""
 ## Depot jobs wait for GO. A directions-only call never commits.
 var commit_on_start := true
+var before_accept: Callable
 var _offered_phase := ""
 var _handoff_pending := ""
+## F 2026-12-20 playtest ("and maybe an option: all quests"): the handoff card's third button, WSZYSTKIE
+## ZADANIA, leaves the next chapter for later (like PÓŹNIEJ) and opens the quests list (`handoff_quests`,
+## story_quests.gd wires the phone's). `_handoff_card`: the chapter on the card up now ("" none).
+const HANDOFF_ALL := 2
+var handoff_quests: Callable
+var _handoff_card := ""
+var _first_story_run := false
+var replay_run := false
+var run_serial := 0
 var _expiring := false
 var _restoring := false
 
@@ -184,10 +204,18 @@ var story_cut: Callable
 var handoff_to: Callable
 ## (id, closing activity) -> bool, before putting PLAY on a result.
 var handoff_ready: Callable
+## The story owner handles eligibility and durable failure counts.
+var story_failed: Callable
+var story_stalled: Callable
+var story_skip: Callable
+var story_skip_choice: Callable
 ## Testing aid: `hand_off` calls `handoff_to` at once, not deferred (the checks run in one frame).
 var handoff_sync := false
 ## `ring` shows nothing (story_quests.gd `play`: the call is answered in the same frame, `answer_now`).
 var quiet_ring := false
+var call_origin := CallOrigin.AUTO
+## StoryQuests saves the exposure and any retry entitlement together.
+var story_ring_shown: Callable
 ## (activity): an answered call had nothing to offer (no spot to meet found from here), so the run
 ## never began; story_quests.gd `add` sets it so a chapter's owed call stays owed (Astra hunt A19).
 var offer_empty: Callable
@@ -256,6 +284,10 @@ var cards_low := false
 ## request card (ACCEPT / SKIP as the player drives past) leaves them free: such a job is on only
 ## once it runs, so everything that asks "is a job on?" answers as before the card was taken.
 var offer_busy := true
+## The director's `automatic_offers_held` (a taken food order holds offers): a request card that
+## leaves the player free (`offer_busy` off) goes when it turns true, so the order and a roadside
+## request are never both takeable (phone review 2026-12-20, PH-01).
+var order_holds_offers: Callable = func() -> bool: return false
 ## A card of the run stops the run until it is pressed (or its life runs out). False for a job
 ## whose cards sit beside the road while the drive goes on: `_run_tick` keeps running under them
 ## and the ✕ still drops the run (a passenger's question, a result that goes once the car is off).
@@ -380,7 +412,8 @@ func set_mark(at: Vector3, radius: float, tint: Color) -> void:
 
 func clear_target() -> void:
 	_target = Vector3.INF
-	_beacon.visible = false
+	if _beacon != null:
+		_beacon.visible = false
 	if _mark != null:
 		_mark.visible = false
 
@@ -427,6 +460,11 @@ func stop_spot() -> Vector3:
 	return _target
 
 
+## The radius used by stop assist at stop_spot().
+func stop_reach() -> float:
+	return StopAssist.RING
+
+
 func _ground(at: Vector2) -> float:
 	return map.ground_height(at.x, at.y) if map != null else 0.0
 
@@ -448,6 +486,10 @@ func offer_step(at: String, decision: String, source: String) -> void:
 		if at not in ["phone", "pin", "meet"] and (hud == null or not hud.card_is(self)):
 			return
 		_offered_phase = at
+		if at == "ring" and story_ring_shown.is_valid():
+			story_ring_shown.call(self)
+		elif at == "ring" or at == "offer":
+			QuestBook.StoryArc.present(wallet, invitation_id())
 	else:
 		_offered_phase = ""
 	attempt.emit("offer", {"phase": at, "decision": decision, "source": source})
@@ -475,11 +517,18 @@ func commit_run(source: String) -> void:
 
 func handoff_step(nid: String, action: String) -> void:
 	if nid != "":
-		attempt.emit("handoff", {"chapter": nid, "action": action})
+		var fields := {"chapter": nid, "action": action}
+		if QuestBook.StoryArc.number(nid) > 0:
+			fields["origin"] = "finish"
+		attempt.emit("handoff", fields)
 
 
 func _process(dt: float) -> void:
-	_t += dt
+	var ring_visible: bool = phase == Phase.RING and hud.card_is(self) and hud.call_visible()
+	if ring_visible and _offered_phase != "ring":
+		ring_shown()
+	if phase != Phase.RING or ring_visible:
+		_t += dt
 	_session += dt
 	_tick(dt)
 	match phase:
@@ -489,13 +538,21 @@ func _process(dt: float) -> void:
 			if not _resume_step(dt):
 				_idle_tick(dt)
 		Phase.RING, Phase.OFFER:
-			if _t > card_life:
+			if not hud.card_is(self):
+				if phase == Phase.RING:
+					set_aside()
+				else:
+					withdraw()
+			elif phase == Phase.OFFER and not offer_busy and bool(order_holds_offers.call()):
+				withdraw()
+			elif phase == Phase.RING and not ring_visible:
+				return
+			elif _t > card_life and (phase != Phase.RING or call_origin != CallOrigin.PLAYER):
 				close_offer("expired", "timer")
 				_hide_own_card()
 				if phase == Phase.RING:
 					_call_said("rang_out")
-				_declined()
-				_refused(true)
+				_refuse(true)
 				_end(call_cool * 0.5)
 			elif autopilot and _t > AUTO_ANSWER:
 				card_pressed(0)
@@ -585,7 +642,9 @@ func _resume_tick(dt: float) -> void:
 	if not (story_cut.is_valid() and bool(story_cut.call(_resume_id))):  # finished or cleared meanwhile
 		resume_due = false
 		return
-	if _session > RESUME_GIVE_UP and not _resume_keep_waiting:
+	# Phone review 2026-12-20 (B03): a chapter already presented never gets its automatic call
+	# again (story_arc.gd `may_invite`), so giving up to that call would lose the resume: wait on.
+	if _session > RESUME_GIVE_UP and not _resume_keep_waiting and QuestBook.StoryArc.may_invite(wallet, _resume_id):
 		resume_due = false
 		_next_call = minf(_next_call, _session)
 		_log("the resume never found a free moment: the call back comes early")
@@ -604,7 +663,9 @@ func _resume_tick(dt: float) -> void:
 	# in this frame.
 	var own: Callable = resume_rings.get(_resume_id, Callable())
 	_restoring = true
+	quiet_ring = true
 	var rang := bool(own.call()) if own.is_valid() else ring()
+	quiet_ring = false
 	if not rang or phase != Phase.RING:  # not possible now (a subclass's precondition)
 		_restoring = false
 		if _resume_keep_waiting:
@@ -614,9 +675,7 @@ func _resume_tick(dt: float) -> void:
 			_next_call = minf(_next_call, _session + RESUME_AT.x)
 		return
 	_log("resumed by itself")
-	card_pressed(0)
-	if phase == Phase.OFFER:
-		card_pressed(0)
+	answer_now()
 	_restoring = false
 	if phase == Phase.RUN and hud != null:
 		var back := QuestBook.words("resumed")
@@ -628,7 +687,9 @@ func _resume_tick(dt: float) -> void:
 func _ring_turn(story := "?") -> bool:
 	# A questline played to its end stays quiet (F 2026-11-25: "a character must not call again about a
 	# mission already done"). Not `_waited`: nobody else's turn is held for a call that will never ring.
-	if story_closed_now(_invite_id() if story == "?" else story):
+	var id := invitation_id() if story == "?" else story
+	if story_closed_now(id) or not automatic_story(id):
+		_waited = -INF
 		return false
 	# The call gate (F 2026-11-19): `free_now` holds every offer for the spacing and the quiet time;
 	# a call by its own clock waits the call gap as well (messages.gd `call_ok`).
@@ -679,7 +740,18 @@ func offer_kind() -> OfferSlot.Kind:
 ## This one's call is due and waits: held by the call gate or by another's turn, within the last
 ## WAIT_FRESH s (the director asks: whoever rang last lets it go first).
 func call_waits() -> bool:
-	return phase == Phase.IDLE and (resume_due or _session - _waited < WAIT_FRESH)
+	return phase == Phase.IDLE and (resume_due or (_session - _waited < WAIT_FRESH and automatic_story(invitation_id())))
+
+
+func automatic_story(id: String) -> bool:
+	if QuestBook.StoryArc.chapter(id).is_empty():
+		return true
+	return (not vehicle.is_valid() or not bool(vehicle.call()[2])) and QuestBook.StoryArc.may_invite(wallet, id)
+
+
+## An opening can own its checkpoint without using the kit's chapter result marks.
+func invitation_id() -> String:
+	return invite_id()
 
 
 ## The message director's call gate is open (hud.gd `call_ok`: free roam, settled, spaced from the last
@@ -703,63 +775,103 @@ func ring() -> bool:
 	phase = Phase.RING
 	_t = 0.0
 	_waited = -INF
-	if on_ring.is_valid():
-		on_ring.call()
 	if quiet_ring:
 		_log("call put through (no ring: the player chose it)")
 		return true
+	if on_ring.is_valid():
+		on_ring.call()
 	_show_ring()
 	_log("call ringing")
-	offer_step("ring", "shown", intent if intent != "" else "call")
+	if hud.call_visible():
+		ring_shown()
 	return true
+
+
+## The HUD calls this after placing the ring. Repeated layouts keep the same presentation.
+func ring_shown() -> void:
+	if phase == Phase.RING and _offered_phase != "ring":
+		offer_step("ring", "shown", "rering" if call_origin == CallOrigin.RETRY else (intent if intent != "" else "call"))
+		if call_origin == CallOrigin.PLAYER:
+			missed_call_cleared.emit()
 
 
 ## A ringing call answered and its offer taken at once, with no card (the player already said yes:
 ## the handoff's GRAJ, story_quests.gd `play`; Astra hunt A13: GRAJ 2/6 rang the phone and asked
 ## twice more). False when it was not ringing or has nothing to offer (then it goes back to idle).
-func answer_now() -> bool:
+func open_offer_now() -> bool:
+	if phase != Phase.RING:
+		return false
+	_offer()
+	if phase == Phase.OFFER:
+		missed_call_cleared.emit()
+	return phase == Phase.OFFER
+
+
+func answer_now(before_start := Callable()) -> bool:
 	if phase != Phase.RING:
 		return false
 	_hide_own_card()
 	_call_said("taken")
 	var c := _offer_card()
 	if c.is_empty():
-		offer_step("offer", "blocked", choice_source())
-		_end(call_cool)
-		_offer_was_empty()
+		_empty_offer()
 		return false
 	phase = Phase.OFFER
+	if before_start.is_valid():
+		before_start.call()
 	start()
-	return true
+	if phase == Phase.RUN and before_start.is_valid() and not replay_run:
+		var opening := QuestBook.StoryArc.hook(invitation_id(), "opening", wallet.intro if wallet != null else {})
+		if not opening.is_empty():
+			hud.toast(opening[0], opening[1], MessagesScript.QUEST_LINE)
+	return phase == Phase.RUN
 
 
-## An answered call found nothing to offer: tell `offer_empty` (after `_end`, so the activity is idle).
-func _offer_was_empty() -> void:
+## Keep the exact invitation ID before the subclass clears its offer state.
+func _empty_offer() -> void:
+	var id := invitation_id()
+	offer_step("offer", "blocked", choice_source())
+	_end(call_cool)
 	_log("the call had nothing to offer from here")
 	if offer_empty.is_valid():
-		offer_empty.call(self)
+		offer_empty.call(id)
 
 
 ## The chapter that follows the run's own on this save, for its result card's handoff ("" none: not a
 ## story chapter, the story's end, nobody wired `handoff_to`). Asked after `bank_result`.
 func handoff_id() -> String:
-	if run_story == "" or not handoff_to.is_valid() or wallet == null or not ("intro" in wallet):
+	if not _first_story_run or run_story == "" or not handoff_to.is_valid() or wallet == null or not ("intro" in wallet):
 		return ""
 	var nid := QuestBook.StoryArc.next_id(wallet.intro, wallet.jobs)
 	return "" if nid == run_story or QuestBook.StoryArc.number(nid) <= 0 else nid
 
 
 ## Keep the next chapter visible when it cannot start. OK only closes this result.
+## A blocked handoff (the next chapter can't start from here: padel ends in the air by DESKA, and
+## the chair race wants the car) presents nothing: the next friend's owed call (story_quests.gd
+## `owed`) stays armed and rings once the player is free on the ground. F 2026-12-21 (build 21):
+## after padel the card said "Wyścig krzeseł can't start now" and, by marking the chapter presented,
+## cancelled Aga's call for good; only the map's star was left.
 func handoff_offer(nid: String) -> Dictionary:
 	if handoff_ready.is_valid() and not bool(handoff_ready.call(nid, self)):
 		handoff_step(nid, "blocked")
-		return {"id": "", "line": handoff_unavailable(nid), "buttons": PackedStringArray(["OK"])}
+		return {"id": "", "line": handoff_unavailable(nid, bool(vehicle.call()[2]) if vehicle.is_valid() else false), "buttons": PackedStringArray(["OK"])}
+	QuestBook.StoryArc.present(wallet, nid)
 	_handoff_pending = nid
-	return {"id": nid, "line": handoff_line(nid), "buttons": handoff_buttons(nid)}
+	_handoff_card = nid
+	var close: Array = []
+	if QuestBook.StoryArc.number(nid) == QuestBook.StoryArc.number(run_story) + 1:
+		close = QuestBook.StoryArc.hook(run_story, "closing")
+	return {"id": nid, "line": QuestBook.StoryArc.prepend(close, handoff_line(nid)), "buttons": handoff_buttons(nid)}
 
 
-static func handoff_unavailable(nid: String) -> Array:
-	return QuestBook.fmt("handoff_unavailable", [QuestBook.StoryArc.chapter(nid)["title"]])
+## The blocked handoff's line: the next friend calls as soon as the player is free ("Aga z IT
+## zadzwoni, jak wylądujesz..."), with the chapter's number, so the player knows what comes next.
+## `flying`: nobody's phone rings in the air, so the line asks the player to land.
+static func handoff_unavailable(nid: String, flying := false) -> Array:
+	var c := QuestBook.StoryArc.chapter(nid)
+	return QuestBook.fmt("handoff_land" if flying else "handoff_unavailable", [QuestBook.StoryArc.number(nid), QuestBook.StoryArc.ids().size(),
+			c.get("title", ["", ""]), c.get("friend", ["", ""])])
 
 
 ## The handoff's line under the result: "Next 3/6: Bartek · by helicopter, 19:30" [pl, en].
@@ -771,11 +883,12 @@ static func handoff_line(nid: String) -> Array:
 			QuestBook.words("how_" + str(c.get("vehicle", ""))), at])
 
 
-## The handoff's buttons: GRAJ n/6 and PÓŹNIEJ.
+## The handoff's buttons: GRAJ n/7, PÓŹNIEJ and WSZYSTKIE ZADANIA (HANDOFF_ALL).
 static func handoff_buttons(nid: String) -> PackedStringArray:
 	var play := QuestBook.fmt("handoff_play", [QuestBook.StoryArc.number(nid), QuestBook.StoryArc.ids().size()])
 	var later := QuestBook.words("handoff_later")
-	return PackedStringArray(["%s|%s" % play, "%s|%s" % later])
+	var all := QuestBook.words("handoff_all")
+	return PackedStringArray(["%s|%s" % play, "%s|%s" % later, "%s|%s" % all])
 
 
 ## The handoff card answered (`now`: GRAJ): the run ends done, then the next chapter starts or waits.
@@ -815,11 +928,22 @@ func _show_ring() -> void:
 		var line := QuestBook.fmt("invite", [quest])
 		pl = (pl + "\n" if pl != "" else "") + str(line[0])
 		en = (en + "\n" if en != "" else "") + str(line[1])
+	var chapter := invitation_id()
+	if QuestBook.StoryArc.number(chapter) > 0:
+		var head := QuestBook.fmt("story_call", [QuestBook.StoryArc.number(chapter), QuestBook.StoryArc.chapters().size()])
+		var hook := QuestBook.StoryArc.hook(chapter, "opening", wallet.intro if wallet != null else {})
+		if hook.is_empty():
+			hook = QuestBook.StoryArc.hook(chapter, "sms")
+		if not hook.is_empty():
+			head = ["%s\n%s" % [head[0], hook[0]], "%s\n%s" % [head[1], hook[1]]]
+		pl = str(head[0])
+		en = str(head[1])
 	if cut_short():  # "Dokończymy?": the last run of this chapter was cut off by a closed app
 		var back := QuestBook.words("resume_call")
 		pl = "%s\n%s" % [back[0], pl]
 		en = "%s\n%s" % [back[1], en]
-	hud.show_call(str(c.get("who", "")), pl, colour, en, str(c.get("face", "")))
+	hud.show_call(str(c.get("who", "")), pl, colour, en, str(c.get("face", "")),
+			PackedStringArray(c.get("buttons", CALL_BUTTONS)), call_origin)
 	_own_card()
 	hud.ticker_out()
 	Access.buzz(60, 0.6)
@@ -836,9 +960,7 @@ func _night_line() -> Array:
 func _offer() -> void:
 	var c := _offer_card()
 	if c.is_empty():
-		offer_step("offer", "blocked", choice_source())
-		_end(call_cool)  # nothing to offer after all (no place to meet): the next call later
-		_offer_was_empty()
+		_empty_offer()
 		return
 	phase = Phase.OFFER
 	_t = 0.0
@@ -851,24 +973,27 @@ func _offer() -> void:
 	offer_step("offer", "shown", intent if intent != "" else "world")
 
 
-## The player chose another call while this one rang (QUESTS' CALL, a friend met in person): this
-## ring is set aside into the phone's inbox, as a call nobody answered (`rang_out`), not lost and not
-## left ringing under the other's card (Codex review 2026-12-10). The director calls it (`_rang`).
+## A competing action interrupts the ring without creating a missed call.
 func set_aside() -> void:
-	if phase != Phase.RING:
+	if phase == Phase.RING:
+		_interrupt_ring()
+		_call_said("displaced")
+		_end(call_cool * 0.5)
+
+
+func _interrupt_ring() -> void:
+	if not hud.card_is(self):
 		return
+	var director := hud.get("messages") as MessagesScript
+	if director != null:
+		director.call_interrupted()
 	_hide_own_card()
-	_call_said("rang_out")
-	_declined()
-	_refused(true)
-	_end(call_cool * 0.5)
-	_log("call set aside (another taken)")
 
 
-## Another caller took the slot after this call was answered. End the offer without a refusal.
+## Another caller took the slot after this call was answered.
 func withdraw() -> void:
 	if phase == Phase.OFFER:
-		_end(call_cool * 0.5)  # closes any tracked offer as displaced
+		_end(call_cool * 0.5)
 
 
 ## Met in person (the quest map's start, story_quests.gd): no call, it starts. False unless idle.
@@ -885,14 +1010,35 @@ func meet() -> bool:
 ## It starts (the offer taken, a meeting, a test flag). The director hears it before `_begin`, so a
 ## call another activity puts off goes before this run shows anything (missions.gd `calls_put_off`).
 func start() -> void:
+	if before_accept.is_valid():
+		before_accept.call()
+		before_accept = Callable()
+	resume_due = false
 	# A night run taken by day: the clock jumps to its hour first, so the run sees the night.
 	if run_hours.x >= 0.0 and clock_node != null and clock_node.has_method("local_clock"):
 		GameTime.jump_into(clock_node, hud, run_hours)
 	phase = Phase.RUN
+	run_serial += 1
 	_t = 0.0
 	_run_t = 0.0
 	end_how = "ended"
 	run_story = _invite_id()
+	var invitation := invitation_id()
+	replay_run = intent == "replay" or (_restoring and wallet != null and int(wallet.intro.get(QuestBook.RUN_KEY + _resume_id, 0)) == QuestBook.RUN_REPLAY)
+	if story_skip.is_valid() and run_story != "" and not replay_run and not _restoring \
+			and wallet != null and QuestBook.StoryArc.number(run_story) > 0 \
+			and QuestBook.StoryArc.next_id(wallet.intro, wallet.jobs) != run_story:
+		run_story = ""  # A local side activity can still run outside the itinerary.
+		invitation = ""
+	_first_story_run = QuestBook.StoryArc.number(run_story) > 0 and not replay_run and (
+			wallet == null or QuestBook.StoryArc.next_id(wallet.intro, wallet.jobs) == run_story)
+	var hold_story := wallet != null and wallet.has_method("hold_save") and QuestBook.StoryArc.number(invitation) > 0
+	if hold_story:
+		wallet.hold_save()
+	if not replay_run:
+		if hold_story and wallet.keep.has(QuestBook.StoryArc.RERING_KEY + invitation):
+			wallet.keep_set(QuestBook.StoryArc.RERING_KEY + invitation, null)
+		QuestBook.StoryArc.present(wallet, invitation, _first_story_run)
 	if commit_on_start and not has_signal("race_over"):
 		var source := choice_source() if intent != "" or _restoring or _offered_phase != "" else "world"
 		commit_run("restore" if cut_short() else source)
@@ -906,6 +1052,8 @@ func start() -> void:
 	if on_start.is_valid():
 		on_start.call()
 	_begin()
+	if hold_story:
+		wallet.release_save()
 
 
 # --- the cards (TD-16) ---------------------------------------------------------------------------
@@ -960,6 +1108,7 @@ func _put_card() -> void:
 		hud.set_card_ticket(_card_args[7])  # screens v3: the order's or the receipt's parts
 	_own_card(bool(_card_args[6]))
 	if _handoff_pending != "" and hud.card_is(self):
+		QuestBook.StoryArc.present(wallet, _handoff_pending)
 		handoff_step(_handoff_pending, "shown")
 		_handoff_pending = ""
 	if card_face != "":
@@ -998,31 +1147,57 @@ func card_pressed(index: int) -> void:
 			if index == 0:
 				_offer()
 			else:
-				_declined()
-				_refused(false)
+				_refuse(false)
 				_end(call_cool)
 		Phase.OFFER:
 			_hide_own_card()
 			if index == 0:
 				start()
 			else:
-				_declined()
-				_refused(false)
+				_refuse(false)
 				_end(call_cool)
 		Phase.RUN:
 			if _card_up:
 				_card_up = false
 				_hide_own_card()
+				var all := _handoff_card if index == HANDOFF_ALL else ""
+				_handoff_card = ""
 				_card_pressed(index)
+				if all != "" and handoff_quests.is_valid():
+					handoff_quests.call(all)
 
 
 ## The status line at the top while the run is on, in the activity's colour or in `tint`. `badge`:
 ## a short word beside the title. `icons`: the line's small pictures (hud.gd `show_status`).
 ## `chase` selects the HUD's race/chase message rules for an active race.
 func status(title: String, count: String, distance: String, hint: Array, progress: float, tint := Color(0, 0, 0, 0), badge := "",
-		icons := {}, chase := false) -> void:
+		icons := {}, chase := false, facts := {}) -> void:
 	_status_up = true
-	hud.show_status(title, count, distance, str(hint[0]), progress, colour if tint.a == 0.0 else tint, badge, icons, str(hint[1]), chase)
+	facts = facts.duplicate()
+	facts["owner"] = get_instance_id()
+	facts["action"] = hint
+	var goal: Vector3 = facts.get("nav_goal", target_position() if has_target() and distance != "" else Vector3.INF)
+	if goal.is_finite():
+		facts["goal"] = Vector2(goal.x, goal.z)
+		facts["nav_goal"] = goal
+		if not facts.has("nav_source"):
+			facts["nav_source"] = nav_source()
+	var director := hud.get("messages") as MessagesScript
+	if director != null and not director.status_instruction_ok() and not facts.get("urgent", false):
+		hint = ["", ""]
+	hud.show_status(title, count, distance, str(hint[0]), progress, colour if tint.a == 0.0 else tint, badge, icons, str(hint[1]), chase, facts)
+
+
+## The registry identifies an activity by instance, since several can use the same venue.
+func nav_source() -> String:
+	return str(get_instance_id())
+
+
+## Publish the activity's own lane geometry for its destination.
+func publish_route(points: PackedVector2Array, tint: Color, owner: String, ids: PackedInt32Array, goal: Vector3,
+		replan := false) -> void:
+	var source := nav_source()
+	hud.set_minimap_route(points, tint, owner, ids, hud.markers.generation_for(goal, source), goal, source, replan)
 
 
 func hide_status() -> void:
@@ -1114,7 +1289,7 @@ func bank_result() -> void:
 
 
 ## The run is over and its last card closed.
-## A questline's run writes its result here (`result`): NONE nothing, so the friend rings again; SILVER
+## A questline's run writes its result here (`result`): NONE leaves the chapter open; SILVER
 ## `story_finished`; GOLD both `story_finished` and `story_gold`.
 ## `how` is the run's `end_how` for the director and the play stats: "done" for a run that got to its
 ## end, "failed" for one that failed by itself, "quit" for one the player left, "timeout" for a card
@@ -1145,6 +1320,7 @@ func _call_said(choice: String) -> void:
 ## A run that ends tells the director after `_ended` (a call or an offer turned down does not).
 func _end(cool: float) -> void:
 	close_offer("displaced", "world")
+	before_accept = Callable()
 	intent = ""
 	_handoff_pending = ""
 	var ran := phase == Phase.RUN
@@ -1160,6 +1336,7 @@ func _end(cool: float) -> void:
 	_t = 0.0
 	_next_call = _session + cool
 	_ended()
+	call_origin = CallOrigin.AUTO
 	if ran and on_end.is_valid():
 		on_end.call()
 
@@ -1195,6 +1372,15 @@ func ring_again(_story: String) -> bool:
 	return ring()
 
 
+## Activities with several callers can attach their invitation details before the ring ends.
+func inbox_details() -> Dictionary:
+	return {}
+
+
+func ring_from_inbox(entry: Dictionary) -> bool:
+	return ring_again(str(entry.get("story", "")))
+
+
 ## Which missed calls can still be called back. Override with `ring_again` to select a saved chapter.
 func rings_for(story: String) -> bool:
 	var current := invite_id()
@@ -1228,6 +1414,19 @@ func _declined() -> void:
 		story_mark.call(id, false)  # "Dokończymy?" rings once per mark: a no or a miss lets it go
 	if id != "" and declined.is_valid():
 		declined.call(id)
+
+
+## Player-placed calls close without the automatic caller's refusal hooks.
+func _refuse(timed_out: bool) -> void:
+	if call_origin == CallOrigin.PLAYER:
+		_player_refused(timed_out)
+	else:
+		_declined()
+		_refused(timed_out)
+
+
+func _player_refused(_timed_out: bool) -> void:
+	pass
 
 
 ## The call or the offer was turned down, by a button or (`timed_out`) by nobody answering;

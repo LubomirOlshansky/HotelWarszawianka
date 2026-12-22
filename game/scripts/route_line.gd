@@ -89,22 +89,22 @@ func goal_tail() -> Vector2:
 
 
 ## Walks the line again from the car every REFRESH s; true when `points` changed (send it to the hud).
-func update(car_at: Vector2, heading: Vector2, dt: float) -> bool:
+func update(car_at: Vector2, heading: Vector2, dt: float, height := INF) -> bool:
 	if _node < 0:
 		return false
 	_t += dt
 	if _t < REFRESH:
 		return false
 	_t = 0.0
-	points = candidate(car_at, heading)
+	points = candidate(car_at, heading, height)
 	return true
 
 
 ## The line from the car now (no timer, no search): from the lane the car is on, looked for first a
 ## lane running along `heading` (the road arrow, 2026-12-03: a re-plan starts on the lane in the
 ## travel direction, never the one the other way), then AHEAD m on, then round the car.
-func candidate(car_at: Vector2, heading: Vector2) -> PackedVector2Array:
-	var hit := _snap_car(car_at, heading)
+func candidate(car_at: Vector2, heading: Vector2, height := INF) -> PackedVector2Array:
+	var hit := snap_car(car_at, heading, height)
 	if hit.is_empty():
 		# Off the roads: leave the line at the car until there is a lane to follow.
 		return from_lane(-1, 0.0, PackedVector2Array([car_at]))
@@ -112,15 +112,15 @@ func candidate(car_at: Vector2, heading: Vector2) -> PackedVector2Array:
 
 
 ## The lane point under the car (the lookup `candidate` uses), or empty off the roads.
-func _snap_car(car_at: Vector2, heading: Vector2) -> Array:
+func snap_car(car_at: Vector2, heading: Vector2, height := INF) -> Array:
 	var hit: Array = []
 	heading = heading.normalized()
 	if heading != Vector2.ZERO:
-		hit = graph.snap(car_at, SNAP, heading, true)
+		hit = graph.snap(car_at, SNAP, heading, true, false, false, false, height)
 		if hit.is_empty():
-			hit = graph.snap(car_at + heading * AHEAD, SNAP, heading, true)
+			hit = graph.snap(car_at + heading * AHEAD, SNAP, heading, true, false, false, false, height)
 	if hit.is_empty():
-		hit = graph.snap(car_at, SNAP * 1.5, Vector2.ZERO, true)
+		hit = graph.snap(car_at, SNAP * 1.5, Vector2.ZERO, true, false, false, false, height)
 	return hit
 
 
@@ -130,7 +130,7 @@ func _snap_car(car_at: Vector2, heading: Vector2) -> Array:
 func road_left(car_at: Vector2, heading: Vector2) -> float:
 	if _node < 0:
 		return INF
-	var hit := _snap_car(car_at, heading)
+	var hit := snap_car(car_at, heading)
 	if hit.is_empty():
 		return INF
 	return remaining(int(hit[0]), float(hit[2]))

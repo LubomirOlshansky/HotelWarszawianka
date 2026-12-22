@@ -111,9 +111,11 @@ class RescueMap extends Fakes.FlatMap:
 ## The HUD's message director (hud-messages.md): counts the rescue calls that rang through it.
 class RescueMessages extends RefCounted:
 	var calls := 0
+	var origin := -1  # the last call's Messages.CallOrigin
 
-	func call_rang(_card := true) -> void:  # messages.gd's (the pill passes false)
+	func call_rang(_card := true, o := 0) -> void:  # messages.gd's (the pill passes false)
 		calls += 1
+		origin = o
 
 
 ## The shared HUD with a record of everything the rescue line puts up and takes down, in order, each
@@ -137,21 +139,21 @@ class RescueHud extends Fakes.Hud:
 		super.hide_card()
 		record.append("card down | " + snap())
 
-	func show_status(t: String, c: String, d: String, h: String, p: float, a: Color, b := "", i := {}, he := "", chase := false) -> void:
-		super.show_status(t, c, d, h, p, a, b, i, he, chase)
+	func show_status(t: String, c: String, d: String, h: String, p: float, a: Color, b := "", i := {}, he := "", chase := false, facts := {}) -> void:
+		super.show_status(t, c, d, h, p, a, b, i, he, chase, facts)
 		record.append("status %s | %s | %s | %s | %.3f | %s | %s | %s" % [t, c, d, h, p, a.to_html(), he, snap()])
 
 	func hide_status() -> void:
 		super.hide_status()
 		record.append("status down | " + snap())
 
-	func toast(a: String, b := "", _priority := 2, objective_id := "") -> void:
+	func toast(a: String, b := "", _priority := 2, objective_id := "", _resume_reading := false) -> void:
 		super.toast(a, b, _priority, objective_id)
 		record.append("toast %s | %s | %s" % [a, b, snap()])
 
-	func show_call(who: String, about: String, a: Color, be := "", f := "", btn := PackedStringArray(["ODBIERZ|ANSWER", "ODRZUĆ|DECLINE"])) -> void:
-		super.show_call(who, about, a, be, f, btn)
-		messages.call_rang()  # hud.gd's show_call tells the message director itself
+	func show_call(who: String, about: String, a: Color, be := "", f := "", btn := PackedStringArray(["ODBIERZ|ANSWER", "ODRZUĆ|DECLINE"]), _origin := 0) -> void:
+		super.show_call(who, about, a, be, f, btn, _origin)
+		messages.call_rang(true, _origin)  # hud.gd's show_call tells the message director itself
 		record.append("call %s | %s | %s | %s" % [who, about, be, snap()])
 
 	## Presses by key (M, K, the pad's A, X): hud.gd's `press_card` goes the way a tap does, so the
@@ -387,8 +389,10 @@ func _run() -> void:
 	if OS.get_cmdline_user_args().has("--trace"):
 		for line in trace:
 			print("  trace: " + line)
+	await _onboarding_dispatch()
 	await _kit()
 	await _map_requests_and_rescue_keys()
+	await _fresh()
 	if problems.is_empty():
 		print("check_rescue_play: OK (%d facts; the record of every session %d entries, %s)" % [facts, entries, digest])
 		quit(0)
@@ -397,6 +401,34 @@ func _run() -> void:
 		for p in problems:
 			print("  problem: " + p)
 		quit(1)
+
+
+## The automatic countdown and the manual request use different opening milestones.
+func _onboarding_dispatch() -> void:
+	await _fresh()
+	var d := Activities.new()
+	var w := Wallet.new()
+	w.persistent = false
+	w.intro[Activities.StoryArc.OPENING_RULES] = 1
+	d.wallet = w
+	d.add(m)
+	m.quiet_start(1.0)
+	_ticks(2.0)
+	m.call_now()
+	_expect(m.state == Missions.State.CLOSED and not m.can_request() and is_equal_approx(m.call_in(), 1.0),
+			"dispatch countdown holds while chapter one is owed")
+	w.intro[Activities.StoryArc.TAJNY_KEY] = Activities.StoryArc.TAJNY_DONE
+	_ticks(2.0)
+	_expect(m.state == Missions.State.CLOSED and m.can_request() and is_equal_approx(m.call_in(), 1.0),
+			"settlement opens voluntary calls while the automatic countdown still holds")
+	d.foreground_tick(Activities.RESCUE_FOREGROUND)
+	_ticks(0.5)
+	_expect(m.state == Missions.State.CLOSED and is_equal_approx(m.call_in(), 0.5), "release spends just the elapsed part of the countdown")
+	_ticks(0.6)
+	_expect(m.state == Missions.State.RINGING, "automatic dispatch can ring after both gates release")
+	m.close()
+	d.wallet = null
+	w.free()
 
 
 ## The full map can request a rescue. After answering Dispatch, the offer holds the slot
@@ -727,11 +759,16 @@ func _ring_facts() -> void:
 	_expect(int(m.state) == Missions.State.RINGING, "C the call rings once the countdown passes zero and the gate is open: %d" % int(m.state))
 	# One offer slot (F 2026-12-10): the call rings in the call card like every call, never on the button.
 	_expect(hud.pill == "" and hud.card.begins_with("📞 DYSPOZYTOR 112") and hud.side
-			and hud.button_words == PackedStringArray(["ODBIERZ|ANSWER", "ODRZUĆ|DECLINE"]),
-			"C the call rings in the call card, ODBIERZ / ODRZUĆ, nothing on the button: %s | %s | %s" % [hud.pill, hud.card, str(hud.button_words)])
+			and hud.button_words == PackedStringArray(Missions.CALL_BUTTONS),
+			"C the call rings in the call card with the kit's ODBIERZ / NIE TERAZ, nothing on the button: %s | %s | %s" % [hud.pill, hud.card, str(hud.button_words)])
 	_expect(hud.body == "Wezwanie ratunkowe. Ktoś czeka na pomoc." and hud.body_en == "A rescue call. Someone is waiting for help.", "C the dispatcher's words: %s" % hud.body)
 	_expect(hud.toasts.size() == toasts, "C no toast pointing at a button: %s" % str(hud.toasts.slice(toasts)))
 	_expect(hud.messages.calls == 1, "C the HUD's message director was told of the one call: %d" % hud.messages.calls)
+	# Release gate 19 Dec (calls-soak): an unanswered dispatcher call counted as the player turning a
+	# friend down, so two of them grew the call gap to 600 s and no friend rang in 15 minutes. The
+	# dispatcher rings as its own line, which never changes the refusal streak (check_hud `_check_call_origin`).
+	_expect(hud.messages.origin == Missions.CallOrigin.LINE,
+			"C the dispatcher rings as the 112 line, not as a friend's automatic call: origin %d" % hud.messages.origin)
 	_expect(not m.ring_in(10.0), "C ring_in refused while ringing")
 	_expect(m.can_request(), "C a request may be made while ringing")
 	_ticks(m.card_life - 1.0)

@@ -64,6 +64,9 @@ extends "res://scripts/activity.gd"
 ##     `chair_medal_<league>`, the best medal won, 0 to 3);
 ##   - the chairs: `skins` opened by a medal or a league's first win (worked out from the save, never kept
 ##     twice), picked in the lobby's YOUR CHAIR ([keep] `chair_skin`), drawn from skins.png.
+## Flags (Circle Back): `:floor:38` (the 3D floor, also with the `chairs_3d` setting off: the lift goes to
+## 38, `gp:floor:38` straight onto its grid; `:bot` lets the fast test pilot drive; `:off:a+b` turns 3D
+## features off to find what a phone's driver chokes on: msaa, shadow, fog, cloth, anim, view, tape (the incident recorder); floor.gd `off`).
 ## Flags (PR 3b): `:night` (after hours at any hour), `:skins` (the lobby opens on YOUR CHAIR),
 ## --chairs=invite (the office's pong game counted at the join, the invite after 2 s).
 ##
@@ -76,9 +79,20 @@ extends "res://scripts/activity.gd"
 ## Zenek's goodbye hands off to the next chapter (`_bye_done`: the city back, then GRAJ / PÓŹNIEJ). A DEV
 ## or flag race (`_plain`) is never the chapter. Words: dialogue.json `chair_story`.
 ##
+## Circle Back (docs/design/chair3d-spec.md), the 3D option of the same office: with the `chairs_3d` setting
+## on (or `:floor:38` in the flag) the lobby's RACE opens the lift's panel, floor 45 (this pixel race) or
+## floor 38 (scripts/chair3d/floor.gd, loaded with `load()` only then, so the gate off loads no 3D script or
+## asset). Floor 38 keeps this host's contracts: `started` at GO takes the day's slot (shared by both floors),
+## `finished` is booked once before its card, `closed` goes to Zenek's goodbye, and the city comes back the
+## same way. Its records are kept under its own track id ("floor38"). Its Time Trial and Appeal take no slot
+## and pay nothing by day (`_floor38_solo`); after hours floor 38's RACE is the Time Trial against the ghost
+## of the best run, with medals paid once each like floor 45's (no fund, no slot). [keep]
+## `chair_floor` remembers the last floor picked. `:tier:low|medium|high|ultra` forces only the floor profile.
+##
 ## Cost idle: a distance test 4 times a second; the ring (one beacon) only within MARK_R m; one map mark;
 ## the invite's countdown (a few compares a frame until it is sent).
 
+const Tiers := preload("res://scripts/tiers.gd")
 const Match := preload("res://scripts/chair_match.gd")
 const Lobby := preload("res://scripts/chair_lobby.gd")
 const MapMarkers := preload("res://scripts/map_markers.gd")
@@ -103,6 +117,8 @@ const STOP_KMH := 6.0
 const PILL := "chairs"
 ## The saved league ladder's rungs in order (the gentle profile is STAŻ's until the first win).
 const RUNGS := ["staz", "etat", "zarzad"]
+## Floor 38 Solo 1 (Trial, Ghost 1, CB1) shipped under save suffix r2.
+const FLOOR38_SOLO_SAVE_REV := 2
 ## The way in from Łucka (centrum.json's roads: the 4.5 m service spur and drive), for the probe's rays.
 const DRIVE_IN: Array[Vector2] = [Vector2(-2684.6, 253.0), Vector2(-2685.4, 247.8), Vector2(-2689.0, 239.0),
 		Vector2(-2693.0, 235.2), Vector2(-2700.0, 236.4), RING]
@@ -121,6 +137,17 @@ const MEDALS := 3
 const COTAM_GREEN := Color("#2fd36b")
 
 var race_view: Match
+## Circle Back's floor 38 view (floor.gd), made only when the `chairs_3d` gate is on; null otherwise.
+var floor3d: CanvasLayer
+## The floor this race is on (45 pixel, 38 the 3D one) and whether floor 38 is offered.
+var _floor_no := 45
+var _three_d := false
+## The graphics level in use (main.gd `quality`, tiers.gd) and the settings: the gate is read each time the
+## lift's panel opens, so a phone whose Auto drops to Medium after the join offers floor 45 only.
+var _quality: Callable
+var _settings: Variant
+## Where the 3D floor's view goes when it is first needed (the HUD's parent).
+var _parent: Node
 var sfx: Node
 var world_node: Node3D
 var _car_body: Node3D
@@ -188,7 +215,28 @@ func install(ctx: GameCtx) -> bool:
 	dialogue = ctx.dialogue
 	graph = ctx.graph
 	_opts = parse(_flag)
+	_settings = ctx.settings
+	_quality = ctx.quality
+	_three_d = int(_opts.get("floor", 0)) == 38
 	return true
+
+
+## Floor 38 offered now: the flag's `floor:38`, or the setting on at the level in use (High and up).
+func floors_on() -> bool:
+	return _three_d or floors_now(_settings, _quality)
+
+
+## The gate as it stands now: the settings' `chairs_3d` and the level `quality` returns at this call.
+static func floors_now(settings: Variant, quality: Callable) -> bool:
+	var on: bool = settings != null and "chairs_3d" in settings and bool(settings.get("chairs_3d"))
+	return offers_3d(on, int(quality.call()) if quality.is_valid() else Tiers.HIGH)
+
+
+## Circle Back's floor 38 is offered when the setting is on and the phone draws at High or above;
+## Low and Medium (Auto's choice for weak phones) keep the pixel race, the fallback (release thread,
+## 2026-12-18), and never load the 3D art.
+static func offers_3d(setting_on: bool, level: int) -> bool:
+	return setting_on and level >= Tiers.HIGH
 
 
 ## The flag's options: {"go": true for `gp`, "mode" "door" or "lobby" (PR 3a), "bot", "seed", "feel", "steer", "track", "zoom", "league", "items",
@@ -207,7 +255,7 @@ static func parse(flag: String) -> Dictionary:
 		var k := parts[i]
 		var v := parts[i + 1] if i + 1 < parts.size() else ""
 		match k:
-			"bot", "hold", "night", "skins", "book":
+			"bot", "hold", "night", "skins", "book", "trial":
 				out[k] = true
 				i += 1
 				continue
@@ -229,6 +277,14 @@ static func parse(flag: String) -> Dictionary:
 					out["league"] = v
 			"items", "hazards":
 				out[k] = v != "0"
+			"floor":
+				out["floor"] = 38 if int(v) == 38 else 45
+			"tier":
+				var tier := Tiers.floor38_flag(v)
+				if tier >= 0:
+					out["tier"] = tier
+			"off":
+				out["off"] = v.split("+", false)
 			_:
 				push_warning("chair_race.gd: unknown --chairs part '%s'" % k)
 				i += 1
@@ -266,6 +322,10 @@ func setup(world: Node3D) -> void:
 		if wallet != null and id in skins_open(wallet):
 			wallet.call("keep_set", "chair_skin", id))
 	lobby.bye_done.connect(_bye_done)
+	lobby.floor_pressed.connect(_on_floor_pressed)
+	_parent = parent
+	if _three_d:
+		_make_floor3d(parent)
 	hud.context_pressed.connect(func(who: String) -> void:
 		if who == PILL and phase == Phase.IDLE:
 			hud.hide_pill()
@@ -415,11 +475,13 @@ func _go_in() -> void:
 	if _city_drawn.is_valid():
 		_city_drawn.call(false)
 	race_view.visit = _visit
+	_floor_no = 38 if floor3d != null and int(_opts.get("floor", 0)) == 38 else 45
 	if _visit:
 		_fund_paid = false
 		_fund_due = 0
 		_slot = -1
 		_visit_races = 0
+		_race_open = false
 		_visit_won = false
 		_promoted = false
 		_after = false
@@ -433,6 +495,9 @@ func _go_in() -> void:
 ## A race on the canvas: the DEV page's (the session's ladder) or the visit's (the picked league).
 func _start_race(again: bool) -> void:
 	if phase != Phase.RUN:
+		return
+	if _floor_no == 38 and floor3d != null:
+		_start_floor38()
 		return
 	race_view.pt = hud.pt if hud != null and "pt" in hud else 1.0
 	# PR 2c: the words (dialogue.json `chair_*` through dialogue.gd) and the sky over Wola by the clock.
@@ -465,8 +530,25 @@ func _start_race(again: bool) -> void:
 
 
 func _on_finished(r: Dictionary) -> void:
+	if r.has("frames"):
+		var f: Dictionary = r["frames"]
+		_log("frames: floor 38, %d frames, p50 %.2f ms, p95 %.2f ms, p99 %.2f ms, draws up to %d" % [int(f.get("n", 0)),
+			float(f.get("p50", 0.0)), float(f.get("p95", 0.0)), float(f.get("p99", 0.0)), int(f.get("draws", 0))])
 	if _visit:
+		if not _race_open:
+			return
+		# One save for the whole settlement (audit, #1692): the records, the ghost (up to ~53 KB of text), the
+		# medals and the floor's own kept values land together.
+		var hold := wallet != null and wallet.has_method("hold_save")  # test wallets have no batching
+		if hold:
+			wallet.call("hold_save")
+		var keep_v: Variant = r.get("keep", {})
+		if keep_v is Dictionary:
+			for key: Variant in keep_v:
+				_floor38_keep(str(key), (keep_v as Dictionary)[key])
 		_visit_finished(r)
+		if hold:
+			wallet.call("release_save")
 		return
 	var done := bool(r.get("finished", false))
 	var place := int(r.get("place", 0))
@@ -526,6 +608,8 @@ func _ended() -> void:
 func _back_to_city() -> void:
 	if race_view.inside:
 		race_view.leave()
+	if floor3d != null and floor3d.inside:
+		floor3d.leave()
 	if lobby != null:
 		lobby.hide_all()
 	if _city_drawn.is_valid():
@@ -546,7 +630,8 @@ func stop_spot() -> Vector3:
 
 ## On foot during the visit (venues.gd), including the lobby, lift and goodbye.
 func inside() -> bool:
-	return phase == Phase.RUN and ((race_view != null and race_view.inside) or (_visit and lobby != null and lobby.showing()))
+	return phase == Phase.RUN and ((race_view != null and race_view.inside) or (floor3d != null and floor3d.inside)
+			or (_visit and lobby != null and lobby.showing()))
 
 
 ## No camera of its own: the city is not drawn while it plays.
@@ -769,11 +854,16 @@ func _show_lobby() -> void:
 	var rw := Lang.pick(str(race[0]), str(race[1]))
 	if rw.contains("%d"):
 		rw = rw % _fund()
+	var floors := floors_on()
+	if floors and floor3d == null:
+		_make_floor3d(_parent)  # the first time the panel may offer it: no 3D asset is read before
+	if floors and floor3d != null:
+		floor3d.warm()  # its art loads on a worker thread while the panel is up (shared_art.gd)
 	lobby.pt = race_view.pt
 	lobby.hour = float(clock.call()) if clock.is_valid() else 12.0
 	lobby.show_lobby({"line": _guard(tag), "open": open_leagues(wallet), "league": _picked, "race": rw,
 			"bonus": [maxi(0, slots - used), slots], "night": night, "medals": medals_of(wallet), "skin": skin_of(wallet),
-			"skins": skin_rows(wallet)})
+			"skins": skin_rows(wallet), "floors": floors, "floor": int(k.get("chair_floor", 45))})
 	if bool(_opts.get("skins", false)):
 		lobby.show_skins(true)
 	if _auto():
@@ -789,6 +879,10 @@ func _tick(dt: float) -> void:
 	_auto_t = -1.0
 	if lobby.screen == Lobby.Screen.LOBBY:
 		lobby.press_race()
+		if lobby.screen == Lobby.Screen.PANEL:
+			_auto_t = 0.0  # Circle Back's panel: the floor is pressed a moment later
+	elif lobby.screen == Lobby.Screen.PANEL:
+		lobby.press_floor(38 if int(_opts.get("floor", 0)) == 38 else 45)
 	elif lobby.screen == Lobby.Screen.BYE:
 		lobby.tap(Vector2.ZERO)
 
@@ -799,15 +893,22 @@ func _on_race_pressed(league: String) -> void:
 		return
 	_picked = league if league in open_leagues(wallet) else top_league(wallet)
 	_after = night_now()
-	if not _fund_paid and not _after:
-		_fund_paid = true
-		var before := _zl()
-		if before >= _fund() and wallet.call("spend", _fund()):
-			_fund_due = _fund()
-		else:
-			_fund_due = 0
-		_log("coffee fund: %s, wallet %d -> %d" % ["%d zł" % _fund_due if _fund_due > 0 else "on the firm", before, _zl()])
-	lobby.show_lift()
+	if _floor_no != 38:  # floor 38 pays at its first Cup's GO: its Time Trial and Appeal are unpaid (R19-G3)
+		_pay_fund()
+	lobby.show_lift(_floor_no)
+
+
+## The coffee fund, once a visit and only by day: from the wallet, or on the firm when it is short.
+func _pay_fund() -> void:
+	if _fund_paid or _after:
+		return
+	_fund_paid = true
+	var before := _zl()
+	if before >= _fund() and wallet.call("spend", _fund()):
+		_fund_due = _fund()
+	else:
+		_fund_due = 0
+	_log("coffee fund: %s, wallet %d -> %d" % ["%d zł" % _fund_due if _fund_due > 0 else "on the firm", before, _zl()])
 
 
 func _on_leave_pressed() -> void:
@@ -823,6 +924,14 @@ func _on_leave_pressed() -> void:
 func _on_started(again: bool) -> void:
 	if not _visit or wallet == null:
 		return
+	if _floor_no == 38 and floor3d.mode != "cup":
+		# Circle Back's Time Trial and Appeal: alone, unpaid by day (the web game's "No wallet changes").
+		_race_open = true
+		_log("go: floor 38 %s%s, ghost %s" % [floor3d.mode, " (again)" if again else "",
+				"%.2f s" % floor3d.ghost_t if floor3d.ghost_t < INF else "none"])
+		return
+	if _floor_no == 38:
+		_pay_fund()  # the visit's first Cup on floor 38 (a test drive or a solo mode never reaches here)
 	if _after:
 		_race_open = true
 		_log("go: after hours%s, league %s, ghost %s" % [" (again)" if again else "", _picked,
@@ -851,6 +960,12 @@ func _visit_finished(r: Dictionary) -> void:
 	if not _race_open:
 		return
 	_race_open = false
+	if _floor_no == 38 and str(r.get("mode", "cup")) != "cup":
+		if str(r.get("mode", "")) != "test":  # a test drive keeps nothing
+			_floor38_solo(r)
+		return
+	if _floor_no == 38 and bool(r.get("finished", false)):
+		_floor38_credit(int(r.get("bonus", 0)))
 	if _after:
 		_after_finished(r)
 		return
@@ -896,7 +1011,7 @@ func _visit_finished(r: Dictionary) -> void:
 			"finished" if done else "not finished", str(_slot + 1) if _slot >= 0 else "none", str(_slot == 0 and done),
 			str(league_first), zl, respect, _fund_due, before, _zl()])
 	_fund_due = 0
-	race_view.slip = slip
+	_active_view().slip = slip
 	# A rematch from the card runs the picked rung (STAŻ proper after the first win).
 	race_view.league = race_league(_picked, wallet)
 
@@ -904,28 +1019,41 @@ func _visit_finished(r: Dictionary) -> void:
 ## The records of a finished race under the tune's rev (wallet.gd at 0.01 s); the card's headline: the race
 ## record's gain, else the lap record's, else FIRST RECORD on the first time the race is kept ("" none).
 func _records(r: Dictionary) -> String:
-	var keys := record_keys(str(r.get("track", "tour")))
+	var track_id := str(r.get("track", "tour"))
+	var keys := record_keys(track_id)
+	var step := 0.01
+	var board_key := ""
+	if track_id == "floor38":
+		var config: Dictionary = r.get("cup_config", {})
+		if config.get("rules") != "v2":
+			return ""
+		board_key = floor3d.cup_board_key(config.level, config.duel)
+		keys = floor3d.cup_record_keys(board_key)
+		step = 0.001
 	var lap_prev: float = wallet.call("best_time", keys[0])
 	var race_prev: float = wallet.call("best_time", keys[1])
 	var t := float(r.get("time", INF))
 	var lap := float(r.get("best_lap", INF))
 	var key := ""
 	var gain := 0.0
-	if t < INF and bool(wallet.call("record", keys[1], t, 0.01)):
+	if is_finite(t) and bool(wallet.call("record", keys[1], t, step)):
 		key = "record_new" if race_prev < 0.0 else "record_race"
-		gain = race_prev - snappedf(t, 0.01)
-	if lap < INF and bool(wallet.call("record", keys[0], lap, 0.01)) and key != "record_race" and lap_prev >= 0.0:
+		gain = race_prev - snappedf(t, step)
+	if is_finite(lap) and bool(wallet.call("record", keys[0], lap, step)) and key != "record_race" and lap_prev >= 0.0:
 		key = "record_lap"
-		gain = lap_prev - snappedf(lap, 0.01)
+		gain = lap_prev - snappedf(lap, step)
+	if not board_key.is_empty():
+		floor3d.cup_bests[board_key] = _floor38_best(board_key)
 	if key == "":
 		return ""
-	_log("record: %s, race %.2f (was %.2f), lap %.2f (was %.2f)" % [key, t, race_prev, lap, lap_prev])
+	_log("record: %s, race %.3f (was %.3f), lap %.3f (was %.3f)" % [key, t, race_prev, lap, lap_prev])
 	var w := Sim.ui(key)
 	var pl := str(w[0])
 	var en := str(w[1])
 	if key != "record_new":
-		pl = pl % ("%.2f" % gain).replace(".", ",")
-		en = en % ("%.2f" % gain)
+		var shown := "%.3f" % gain if step == 0.001 else "%.2f" % gain
+		pl = pl % shown.replace(".", ",")
+		en = en % shown
 	return Lang.pick(pl, en)
 
 
@@ -988,9 +1116,10 @@ func send_invite() -> void:
 	wallet.call("keep_set", "chair_invited", 1)
 	_invite_t = -1.0
 	_put_mark()
-	var who := Sim.ui("invite_from")
-	hud.show_note("COTAM · %s" % Lang.pick(str(who[0]), str(who[1])), body, COTAM_GREEN, Messages.QUEST_LINE)
-	print("chairs: invite: the COTAM note sent, the map mark up")
+	if not (intro is Dictionary and QuestBook.StoryArc.next_id(intro, wallet.jobs) == STORY_ID):
+		var who := Sim.ui("invite_from")
+		hud.show_note("COTAM · %s" % Lang.pick(str(who[0]), str(who[1])), body, COTAM_GREEN, Messages.QUEST_LINE)
+	print("chairs: invite: the map mark is up")
 	if bool(_opts.get("book", false)):
 		# `--chairs=invite:book` (shots): the QUESTS screen's jobs tab 4 s after the note, the new row on it.
 		get_tree().create_timer(4.0).timeout.connect(func() -> void:
@@ -1036,11 +1165,15 @@ static func medals_of(w: Node) -> Dictionary:
 
 ## The after-hours best lap's key in [best] and the ghost's in [keep], under the tune's rev.
 static func ah_key(track_id: String) -> String:
-	return "chair_ah_lap_%s_r%d" % [track_id, int(Sim.table().get("rev", 1))]
+	return "chair_ah_lap_%s_r%d" % [track_id, _solo_save_rev(track_id)]
 
 
 static func ghost_key(track_id: String) -> String:
-	return "chair_ghost_%s_r%d" % [track_id, int(Sim.table().get("rev", 1))]
+	return "chair_ghost_%s_r%d" % [track_id, _solo_save_rev(track_id)]
+
+
+static func _solo_save_rev(track_id: String) -> int:
+	return FLOOR38_SOLO_SAVE_REV if track_id == "floor38" else int(Sim.table().get("rev", 1))
 
 
 ## The saved ghost of `track_id` under this rev (empty when none: another rev's key is never read).
@@ -1215,7 +1348,7 @@ func _call_card() -> Dictionary:
 
 
 func _offer_card() -> Dictionary:
-	return {"title": _sw("name"), "body": _sw("offer")}
+	return {"title": _sw("name"), "body": QuestBook.StoryArc.prepend(QuestBook.StoryArc.hook(STORY_ID, "opening"), _sw("offer"))}
 
 
 ## Met at the door (the story's walk-up): the visit at once, as the pill.
@@ -1265,3 +1398,173 @@ func _card_pressed(index: int) -> void:
 
 func _card_expired() -> void:
 	hand_off(_handoff, false)
+
+
+# --- Circle Back, floor 38 (scripts/chair3d/) ---------------------------------------------------------
+
+## The 3D floor's view, on the root viewport beside the pixel one. Loaded here only, so with the gate off
+## no 3D script or asset is ever read.
+func _make_floor3d(parent: Node) -> void:
+	var script: GDScript = load("res://scripts/chair3d/floor.gd")
+	floor3d = script.new()
+	floor3d.name = "ChairFloor38"
+	floor3d.quality = _quality
+	parent.add_child(floor3d)
+	floor3d.visible = false
+	floor3d.finished.connect(_on_finished)
+	floor3d.closed.connect(_on_closed)
+	floor3d.started.connect(_on_started)
+	floor3d.remember.connect(_floor38_keep)
+	floor3d.remember_all.connect(_floor38_keep_all)
+
+
+## The view the race is on now (the payslip goes to it).
+func _active_view() -> Node:
+	return floor3d if _floor_no == 38 and floor3d != null else race_view
+
+
+## The lift's panel picked a floor (before any money moves): remembered, then RACE as before.
+func _on_floor_pressed(floor_no: int, league: String) -> void:
+	if phase != Phase.RUN or not _visit:
+		return
+	_floor_no = 38 if floor_no == 38 and floor3d != null and floors_on() else 45
+	if wallet != null:
+		wallet.call("keep_set", "chair_floor", _floor_no)
+	_log("floor: %d" % _floor_no)
+	_on_race_pressed(league)
+
+
+## Floor 38: Denis on his Mesh task (the garage comes later), a fresh seed unless the flag pins one.
+func _start_floor38() -> void:
+	floor3d.forced_tier = int(_opts.get("tier", Tiers.AUTO))
+	floor3d.visit = _visit
+	floor3d.auto = "fast" if bool(_opts.get("bot", false)) else ""
+	floor3d.auto_seed = int(_opts.get("seed", 0))
+	floor3d.off = PackedStringArray(_opts.get("off", []))
+	floor3d.pause_on_focus = floor3d.auto == ""  # a test pilot's run never waits for the window's focus
+	floor3d.hold_card = bool(_opts.get("hold", false))
+	floor3d.after_hours = _after
+	floor3d.prefs = _floor38_prefs()
+	floor3d.cup_bests = _floor38_bests()
+	floor3d.mode = "trial" if _after or bool(_opts.get("trial", false)) else "cup"
+	floor3d.auto_runs = 2 if bool(_opts.get("trial", false)) and floor3d.auto != "" else 1  # the ghost bench: off, then on
+	floor3d.ghost = _ghost38().from_text(str(_keep(wallet).get(ghost_key("floor38"), ""))) if wallet != null else PackedByteArray()
+	var tt: float = float(wallet.call("best_time", ah_key("floor38"))) if wallet != null else -1.0
+	floor3d.ghost_t = tt if tt > 0.0 and not floor3d.ghost.is_empty() else INF
+	floor3d.open()
+	_log("in: floor 38 (Circle Back)%s" % (" after hours, the Time Trial" if _after else ""))
+
+
+func _floor38_best(board_key: String) -> Array:
+	var times := []
+	for key: String in floor3d.cup_record_keys(board_key):
+		var time: float = wallet.call("best_time", key) if wallet != null else INF
+		times.append(time if time >= 1.0 and time <= 10800.0 else INF)
+	return times
+
+
+func _floor38_bests() -> Dictionary:
+	var bests := {"previous": _floor38_best("previous")}
+	for board_key: String in floor3d.prefs["chair3d_laps_v2"]:
+		bests[board_key] = _floor38_best(board_key)
+	return bests
+
+
+## Circle Back's Procurement credits (main.js: `settings.balance += r.stats.bonus` for a finished cup
+## race): kept in [keep] "chair3d_balance" and handed to the floor at once.
+func _floor38_credit(bonus: int) -> void:
+	if bonus <= 0 or wallet == null:
+		return
+	var balance := mini(int(floor3d.prefs.get("chair3d_balance", 0)) + bonus, 10000000)
+	wallet.call("keep_set", "chair3d_balance", balance)
+	floor3d.prefs["chair3d_balance"] = balance
+
+
+## Circle Back's kept choices (floor.gd `remember`): only keys under "chair3d_", into [keep], saved now.
+func _floor38_keep(key: String, value: Variant) -> void:
+	if wallet != null and key.begins_with("chair3d_"):
+		wallet.call("keep_set", key, value)
+
+
+## Floor 38's values that belong together (a purchase and its debit): every key, then one save.
+func _floor38_keep_all(values: Dictionary) -> void:
+	var hold := wallet != null and wallet.has_method("hold_save")  # test wallets have no batching
+	if hold:
+		wallet.call("hold_save")
+	for key: Variant in values:
+		_floor38_keep(str(key), values[key])
+	if hold:
+		wallet.call("release_save")
+
+
+## The kept "chair3d_" values for floor.gd's `prefs` (the nickname, the alias, the rivals, the garage).
+func _floor38_prefs() -> Dictionary:
+	var out := {}
+	var k := _keep(wallet)
+	for key: String in k:
+		if key.begins_with("chair3d_"):
+			out[key] = k[key]
+	return floor3d.clean_prefs(out)
+
+
+## Circle Back's ghost codec (scripts/chair3d/ghost.gd), loaded only once floor 38 is in use (the gate:
+## the host preloads nothing of the 3D floor).
+static func _ghost38() -> GDScript:
+	return load("res://scripts/chair3d/ghost.gd")
+
+
+## Circle Back's Time Trial or Appeal is over: the trial's best three laps kept in [best] with its ghost in
+## [keep] when it beats the saved one (the next trial races it), the Appeal's best kept in [keep]
+## `chair3d_appeal`; after hours (21:00 on) the trial pays its medals once each like floor 45's
+## (chair_race.json after_hours `medals.floor38`) and counts for the story's chapter.
+func _floor38_solo(r: Dictionary) -> void:
+	_visit_races += 1
+	var done := bool(r.get("finished", false))
+	var t := float(r.get("time", 0.0)) if done else INF
+	if str(r.get("mode", "")) == "appeal":
+		var best_v: Variant = _keep(wallet).get("chair3d_appeal", {})
+		var best: Dictionary = best_v if best_v is Dictionary else {}
+		var was: Variant = best.get("ms", 0)
+		if done and (not (was is int or was is float) or int(was) <= 0 or roundi(t * 1000.0) < int(was)):
+			var splits: Array = []
+			for x: float in r.get("splits", []):
+				splits.append(roundi(x * 1000.0))
+			wallet.call("keep_set", "chair3d_appeal", {"ms": roundi(t * 1000.0), "splits": splits})
+		floor3d.slip = {"rows": [], "record": ""}
+		_log("appeal: %s" % ("%.3f s" % t if done else "not finished"))
+		return
+	var head := ""
+	var rows: Array = []
+	var zl := 0
+	var prev: float = wallet.call("best_time", ah_key("floor38"))
+	var g: PackedByteArray = r.get("ghost", PackedByteArray())
+	if done and bool(wallet.call("record", ah_key("floor38"), t, 0.001)):
+		if not g.is_empty():
+			wallet.call("keep_set", ghost_key("floor38"), _ghost38().to_text(g))
+			floor3d.ghost = g
+		floor3d.ghost_t = snappedf(t, 0.001)
+		var w := Sim.ui("ghost_first" if prev < 0.0 else "ghost_record")
+		head = Lang.pick(str(w[0]), str(w[1]))
+		if prev >= 0.0:
+			var gain := prev - snappedf(t, 0.001)
+			head = Lang.pick(str(w[0]) % ("%.2f" % gain).replace(".", ","), str(w[1]) % ("%.2f" % gain))
+	if _after:
+		var keep := _keep(wallet)
+		var had := int(keep.get("chair_medal_floor38", 0))
+		var got := medal_of("floor38", t) if done else 0
+		var respect := 0
+		var pays: Array = (Sim.table().get("after_hours", {}) as Dictionary).get("medal_pay", [])
+		for m in range(had, got):
+			var mp: Array = pays[m] if m < pays.size() else [0, 0]
+			rows.append(["slip_medal_%d" % (m + 1), int(mp[0])])
+			zl += int(mp[0])
+			respect += int(mp[1])
+		if got > had:
+			wallet.call("keep_set", "chair_medal_floor38", got)
+		var won := got >= MEDALS
+		if won:
+			_visit_won = true
+		_bank_chapter(done, Result.GOLD if won else Result.SILVER, zl, respect)
+	floor3d.slip = {"rows": rows, "total": zl, "record": head}
+	_log("time trial: %s (best was %s)%s, ghost %d bytes" % ["%.3f s" % t if done else "not finished",
+			"%.3f s" % prev if prev >= 0.0 else "-", ", after hours, paid %d zl" % zl if _after else "", g.size()])

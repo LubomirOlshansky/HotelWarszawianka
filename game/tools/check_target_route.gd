@@ -16,6 +16,7 @@ extends SceneTree
 
 const LaneGraph := preload("res://scripts/lane_graph.gd")
 const MapMarkers := preload("res://scripts/map_markers.gd")
+const RouteAhead := preload("res://scripts/route_ahead.gd")
 const TargetRoute := preload("res://scripts/target_route.gd")
 const RouteLine := preload("res://scripts/route_line.gd")
 const RouteTrack := preload("res://scripts/route_track.gd")
@@ -65,6 +66,15 @@ func _run() -> void:
 	_expect(hud.route.is_empty() and tr.searches == 0, "no target: no route, no search")
 	# 2.
 	markers.set_target(goal, Color.ORANGE, "moving test target", true)
+	_expect(TargetRoute.display_metres(tr.leg(), goal, 265) == 265, "pending road uses proximity")
+	var measured := {"id": 7, "goal": goal, "left": 342.6}
+	_expect(TargetRoute.display_metres(measured, goal, 265) == 343, "one rounded road distance for the door")
+	_expect(TargetRoute.display_metres(measured, car, 265) == 265, "wrong destination uses proximity")
+	for invalid: Dictionary in [{}, {"id": 0, "goal": goal, "left": 343.0}]:
+		_expect(TargetRoute.display_metres(invalid, goal, 265) == 265, "unmeasured leg uses proximity")
+	for left: float in [-1.0, NAN, INF, 0.0]:
+		measured.left = left
+		_expect(TargetRoute.display_metres(measured, goal, 265) == 265, "invalid or incomplete road uses proximity")
 	var t0 := Time.get_ticks_usec()
 	_frames(tr, 1)
 	var ms := float(Time.get_ticks_usec() - t0) / 1000.0
@@ -87,6 +97,7 @@ func _run() -> void:
 	_expect(hud.routes_set - set_before >= 3 and hud.routes_set - set_before <= 6, "the line walked again about once a second (%d in 5 s)" % (hud.routes_set - set_before))
 	# 4.
 	markers.set_target(goal + Vector2(20, 0), Color.ORANGE, "moving test target", true)
+	_expect(TargetRoute.display_metres(tr.leg(), goal + Vector2(20, 0), 265) == 265, "no previous metres after a goal change")
 	_frames(tr, 240)
 	_expect(tr.searches == 1, "a goal moved %d m: no new search" % 20)
 	markers.set_target(goal + Vector2(0, 70), Color.ORANGE, "moving test target", true)
@@ -102,21 +113,27 @@ func _run() -> void:
 	var nearby := markers.target() + Vector2(2, 0)
 	var old_route := hud.route
 	markers.set_target(nearby, Color.BLUE, "different target just beside the last one")
+	_expect(TargetRoute.display_metres(tr.leg(), nearby, 265) == 265, "no previous metres after a goal change")
 	_frames(tr, 1)
 	_expect(tr.searches == 4 and hud.route != old_route and hud.route_colour == Color.BLUE and hud.route[-1] == nearby,
 			"a different nearby target discards the old geometry and searches immediately")
 	# 5.
 	var activity_ids := hud.route_ids
-	hud.set_minimap_route(hud.route, Color.RED, "jobs", activity_ids)
+	hud.set_minimap_route(hud.route, Color.RED, "jobs", activity_ids, markers.target_generation)
 	_frames(tr, 1)
 	_expect(tr.shown_route() == hud.route and tr.shown_ids() == activity_ids and activity_ids.size() == hud.route.size(),
-			"an activity's points and lane ids reach the shared guide")
-	hud.set_minimap_route(PackedVector2Array([car, car + Vector2(50, 0)]), Color.RED, "jobs")
-	_frames(tr, 120)
-	_expect(hud.route_owner == "jobs" and hud.route.size() == 2, "a delivery's route wins (%s)" % hud.route_owner)
-	hud.clear_minimap_route("jobs")
-	_frames(tr, 70)
-	_expect(hud.route_owner == TargetRoute.OWNER and hud.route.size() >= 3, "the target's route comes back when the delivery's goes (%s)" % hud.route_owner)
+			"the current activity leg supplies its points and lane ids")
+	var stale_generation := markers.target_generation
+	var next_goal := nearby + Vector2(2, 0)
+	markers.set_target(next_goal, Color.BLUE, "next activity leg close to the previous door")
+	_expect(float(tr.leg().left) < 0.0, "a new leg has no old road distance even before the guide ticks")
+	_frames(tr, 1)
+	_expect(hud.route_owner == TargetRoute.OWNER and not hud.route.is_empty() and hud.route[-1] == next_goal,
+			"a stale activity route with a nearby endpoint yields immediately")
+	hud.set_minimap_route(PackedVector2Array([car, car + Vector2(50, 0)]), Color.RED, "jobs", PackedInt32Array(), stale_generation)
+	_frames(tr, 1)
+	_expect(hud.route_owner == TargetRoute.OWNER and not tr.shown_route().is_empty(),
+			"a stale distant route cannot suppress a replacement search")
 	# 6.
 	hud.flying = true
 	_frames(tr, 2)
@@ -131,6 +148,12 @@ func _run() -> void:
 	markers.set_target(Vector2(90000, 90000), Color.ORANGE)
 	_frames(tr, 300)
 	_expect(hud.route.is_empty() and tr.searches == n, "a goal far from every road: no route, no search")
+	# R17-G2: a pin republished every frame at a height a 32-bit float cannot hold stays one leg
+	markers.set_target(Vector2(300, 200), Color.ORANGE, "track:1", false, true, 12.345678901234)
+	var gen := markers.target_generation
+	for _i in 100:
+		markers.set_target(Vector2(300, 200), Color.ORANGE, "track:1", false, true, 12.345678901234)
+	_expect(markers.target_generation == gen, "the same pin republished at a non-float height: one generation")
 	# 7.
 	var pin := MapTrack.entry_of("garage", goal)
 	var n7 := tr.searches
@@ -165,8 +188,8 @@ func _run() -> void:
 				% [length, car.distance_to(goal), pts.size(), ms])
 		quit(0)
 	else:
-		for p in problems:
-			print("check_target_route: %s" % p)
+		for p: String in problems.slice(0, 30):
+			print("FAIL: " + p)
 		print("check_target_route: FAIL (%d problems)" % problems.size())
 		quit(1)
 
@@ -196,16 +219,76 @@ func _missed_turn(map: Node3D) -> void:
 	hud.markers.set_target(Vector2(100, 180), Color.ORANGE)
 	tr.tick(0.05)
 	var before := hud.route
+	var original := tr.route_snapshot()
 	for x in range(91, 124):
 		hud.car_at = Vector2(x, 0)
 		tr.tick(0.05)
 	_expect(tr.replans == 0 and hud.route != before and tr.shown_route() == hud.route and tr.shown_ids() == hud.route_ids,
 			"a missed turn publishes the provisional walk to the slot without accepting a reroute yet")
+	var shown := tr.route_snapshot()
+	_expect(tr._shown == tr._alt and shown.get("edges", PackedInt32Array()) == tr._alt.ids.slice(tr._alt.seg, tr._alt.cum.bsearch(tr._alt.along + RouteAhead.MAX_DISTANCE) + 1),
+			"the route snapshot uses the displayed alternate track")
+	_expect(shown.get("generation") == original.get("generation")
+			and not tr.route_snapshot_valid(original["generation"], original["revision"]),
+			"rerouting the same destination invalidates its previous preparation")
+	var req := RouteAhead.Request.new()
+	var player := Vector3(hud.car_at.x, 0, hud.car_at.y)
+	var matching := RouteAhead.candidates(graph, shown, player, Vector2.RIGHT, 8.0, req)
+	_expect(not matching.is_empty() and matching[0]["edge"] == 2
+			and matching[0]["arrival"] >= req.arrival.x and matching[0]["arrival"] <= req.arrival.y
+			and matching[0]["route_revision"] == shown["revision"],
+			"lookahead must sample the provisional road in the requested arrival window")
+	graph.e_off0[2] = 2.0
+	req.arrival.y = 9.0
+	req.route_distance = 1.0
+	_expect(RouteAhead.candidates(graph, shown, player, Vector2.RIGHT, 8.0, req).is_empty(),
+			"the candidate lane itself must be within the requested distance of the shown path")
+	req.arrival.y = 12.0
+	req.route_distance = 12.0
+	graph.e_off0[2] = 0.0
+	graph.e_shut[2] = graph.project(2, hud.car_at) + 12.0
+	_expect(RouteAhead.candidates(graph, shown, player, Vector2.RIGHT, 8.0, req).is_empty()
+			and RouteAhead.candidates(graph, {}, player, Vector2.RIGHT, 8.0, req).is_empty(),
+			"guided and free lookahead both stop at barriers")
+	graph.e_shut[2] = INF
+	_expect(RouteAhead.candidates(graph, {}, player + Vector3.UP * 20.0, Vector2.RIGHT, 8.0, req).is_empty(),
+			"free lookahead must start on the driver's road level")
+	var walking := RouteTrack.new(graph)
+	walking.set_route(PackedVector2Array([Vector2(125, 0), Vector2(200, 0), Vector2(200, 150)]),
+			PackedInt32Array([2, 2, 3]))
+	var walking_revision := walking.revision
+	walking.set_route(PackedVector2Array([Vector2(150, 0), Vector2(200, 0), Vector2(200, 150)]),
+			PackedInt32Array([2, 2, 3]), true)
+	_expect(walking.revision == walking_revision, "advancing along an unchanged provisional path keeps its revision")
 	var slot := RouteTrack.new(graph)
 	slot.set_route(hud.route, hud.route_ids)
 	slot.project(hud.car_at)
 	_expect(tr.guide.x > hud.car_at.x and is_equal_approx(tr.road_m, slot.total() - slot.along),
 			"the arrow aims along the new road and the trip metres come from the slot's walk")
+	var goal := hud.markers.destination
+	hud.car_at = Vector2(90, 0)
+	var authored := PackedVector2Array([Vector2(90, 0), Vector2(100, 0), Vector2(100, 150), goal])
+	var corner := RouteTrack.new(graph)
+	corner.set_route(authored, PackedInt32Array())
+	corner.project(Vector2(108, 0))
+	_expect(corner.seg == 0 and tr._leaving(corner, Vector2.RIGHT),
+			"a projection tied at the corner reads the outgoing road for a missed turn")
+	hud.set_minimap_route(authored, Color.RED, "ride", PackedInt32Array(), hud.markers.target_generation,
+			Vector3.INF, "", true)
+	tr.tick(0.05)
+	for x in range(91, 124):
+		hud.car_at = Vector2(x, 0)
+		tr.tick(0.05)
+	_expect(hud.route_owner == TargetRoute.OWNER and tr.guide.x > hud.car_at.x and tr.road_m > 0.0,
+			"an ordinary ride replans when the car misses the turn")
+	hud.set_minimap_route(authored, Color.RED, "gps waypoint", PackedInt32Array(), hud.markers.target_generation)
+	tr.tick(0.05)
+	_expect(hud.route_owner == "gps waypoint" and tr.shown_route() == authored,
+			"an intentional GPS waypoint keeps its authored line")
+	var prior := tr.route_snapshot()
+	hud.markers.set_target(goal, Color.RED, "new_generation", true)
+	_expect(not tr.route_snapshot_valid(prior["generation"], prior["revision"]),
+			"a new target at the same coordinates invalidates the old preparation before the next route tick")
 	tr.free()
 	hud.free()
 
@@ -239,7 +322,10 @@ func _bridge_goal(data: Dictionary) -> void:
 		var s := maxf(0.0, float(lower[2]) - 12.0)
 		hud.car_at = graph.point_at(e, s)
 		hud.heading = graph.direction(e, s)
-		var tr := TargetRoute.new(hud, graph)
+		var tr := TargetRoute.new(hud, graph, func() -> Vector3: return Vector3(at.x, level, at.y))
+		var origin := tr._line.snap_car(at, Vector2.ZERO, level)
+		_expect(not origin.is_empty() and graph.e_dk[int(origin[0])] < 0,
+				"a route starting beneath the deck snaps to the ground lane")
 		hud.markers.set_target(at, Color.ORANGE, "under a bridge", false, true, level)
 		tr.tick(0.05)
 		var goal_edge := tr._line._e

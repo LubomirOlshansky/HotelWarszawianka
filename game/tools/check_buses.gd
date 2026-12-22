@@ -48,6 +48,7 @@ func _run() -> void:
 	_check_service(digest)
 	_check_horn(digest)
 	_check_eggs(digest)
+	await _check_stuck(data, digest)
 	_map_jump(g)
 	if problems.is_empty():
 		print("check_buses: OK (%s)" % " · ".join(digest))
@@ -72,7 +73,33 @@ func _check_sign(digest: PackedStringArray) -> void:
 		problems.append("night bus: %d surfaces, %d vertices (the day bus %d)" % [night.get_surface_count(), nv, dv])
 	if Traffic.night_bus_mesh() != night:
 		problems.append("night bus: made again (not cached)")
+	var base_indices: PackedInt32Array = day.surface_get_arrays(0)[Mesh.ARRAY_INDEX]
+	var arrays := night.surface_get_arrays(0)
+	var indices: PackedInt32Array = arrays[Mesh.ARRAY_INDEX]
+	var vertices: PackedVector3Array = arrays[Mesh.ARRAY_VERTEX]
+	var uv: PackedVector2Array = arrays[Mesh.ARRAY_TEX_UV]
+	for shape in [Models.BUS_ARTIC, Models.BUS_SOLO, Models.BUS_FIRE]:
+		var signs := 0
+		for t in range(base_indices.size(), indices.size(), 3):
+			var i := indices[t]
+			if uv[i].x != Models.MORPH + Models.LIT_SIGN:
+				continue
+			var a := _bus_vertex(vertices, arrays, shape, i)
+			var b := _bus_vertex(vertices, arrays, shape, indices[t + 1])
+			var c := _bus_vertex(vertices, arrays, shape, indices[t + 2])
+			if (b - a).cross(c - a).length_squared() > 1e-10:
+				signs += 1
+		if (signs > 0) != (shape != Models.BUS_FIRE):
+			problems.append("night sign: shape %d has %d visible sign triangles" % [shape, signs])
 	digest.append("N sign 22:30-05:00, bus +%d vertices" % (nv - dv))
+
+
+func _bus_vertex(vertices: PackedVector3Array, arrays: Array, shape: int, index: int) -> Vector3:
+	if shape == Models.BUS_ARTIC:
+		return vertices[index]
+	var data: PackedFloat32Array = arrays[Mesh.ARRAY_CUSTOM0 + shape - 1]
+	var offset := index * 4
+	return Vector3(data[offset], data[offset + 1], data[offset + 2])
 
 
 func _check_hub_clock(digest: PackedStringArray) -> void:
@@ -272,6 +299,80 @@ func _check_service(digest: PackedStringArray) -> void:
 	digest.append("service: stands %.1f-%.1f s, %d-%d step off, ≤ %d board" % [lo, hi, Buses.ALIGHT.x, Buses.ALIGHT.y, Buses.BOARD_MAX])
 
 
+## F 2026-12-17 (buses "stuck in the middle of the road"), on the real lane graph with a stalled car:
+##   1. a bus (any town car) that has stood KNOT_STILL s behind a car that never moves, with no red
+##      ahead and in view, drives through it (`knots_broken`), and not before: a queue is a queue;
+##   2. a bus sent to a stop that cannot get into the street's kerb lane does not stand in an inner
+##      lane: it gives the stop up (traffic.gd BUS_LANE_LAST).
+func _check_stuck(data: Dictionary, digest: PackedStringArray) -> void:
+	var map := Fakes.FlatMap.new()
+	root.add_child(map)
+	var g := LaneGraph.new(data["graph"], map)
+	var e := -1
+	for k in g.e_a.size():
+		if g.e_class[k] == 0 and g.e_lanes[k] >= 2 and g.e_len[k] > 160.0 and g.e_stops[k].is_empty() and not g.e_access[k]:
+			e = k
+			break
+	if e < 0:
+		problems.append("stuck bus: no long street with two lanes and no light")
+		return
+	var at := g.point_at(e, g.e_s0[e] + 70.0, 0.0)
+	var cam := Camera3D.new()
+	cam.projection = Camera3D.PROJECTION_ORTHOGONAL
+	cam.size = 80.0
+	root.add_child(cam)
+	var basis := Basis(Vector3.UP, deg_to_rad(45.0)) * Basis(Vector3.RIGHT, deg_to_rad(-45.0))
+	cam.global_transform = Transform3D(basis, Vector3(at.x, 0.0, at.y) + basis.z * 80.0)
+	var t := Traffic.new()
+	root.add_child(t)
+	await t.setup(g, map, cam, {})
+	t.set_process(false)
+	t.set_physics_process(false)
+	t.spawning = false
+	t.player_on_road = false
+	t.player_pos = Vector3(at.x + 9000.0, 0.0, at.y)
+	var lane := g.e_lanes[e] - 1
+	var wall := t.add_car(e, lane, g.e_s0[e] + 70.0, 0, Color.WHITE)
+	wall.held = true
+	var bus := t.add_bus(e, lane, g.e_s0[e] + 40.0)
+	if wall == null or bus == null:
+		problems.append("stuck bus: no car or bus from the pools")
+		return
+	var early := false
+	var through := -1.0
+	var clock := 0.0
+	while clock < 100.0:
+		t._process(1.0 / 30.0)
+		clock += 1.0 / 30.0
+		if clock < Traffic.KNOT_STILL and bus.s > wall.s:
+			early = true
+		if through < 0.0 and bus.s > wall.s + 6.0 and bus.edge == e:
+			through = clock
+	if early:
+		problems.append("stuck bus: went through the car in front before %.0f s" % Traffic.KNOT_STILL)
+	if through < 0.0 or t.knots_broken < 1:
+		problems.append("stuck bus: still behind a stalled car after 100 s (knots broken %d)" % t.knots_broken)
+	# 2. a stop the bus cannot reach the kerb lane for.
+	for k in 6:
+		var side := t.add_car(e, lane, g.e_s0[e] + 108.0 + 9.0 * k, 0, Color.WHITE)
+		side.held = true
+	var inner := t.add_bus(e, 0, g.e_s0[e] + 95.0)
+	var line := g.e_s0[e] + 140.0
+	var seen_halting := false
+	t.send_to_stop(inner, e, line, g.distances_to(g.e_b[e], 400.0), 10.0, 0.9)
+	clock = 0.0
+	while clock < 40.0 and inner.edge == e:
+		t._process(1.0 / 30.0)
+		clock += 1.0 / 30.0
+		if inner.halting and inner.lane < g.e_lanes[e] - 1:
+			seen_halting = true
+	if seen_halting:
+		problems.append("stuck bus: stood at a stop in lane %d of %d" % [inner.lane, g.e_lanes[e]])
+	digest.append("a stalled car in view is driven through after %.0f s (%.0f s here), no stop stood in an inner lane" % [Traffic.KNOT_STILL, through])
+	for n: Node in [t, cam, map]:
+		n.free()
+
+
 ## Move the car to the Palm during a real bus race, with a water tow still pending.
 func _map_jump(graph: LaneGraph) -> void:
 	var game := JumpGame.new()
@@ -314,7 +415,7 @@ class JumpGame extends Main:
 	func _lane_spot(at: Vector3, yaw: float) -> Array:
 		return [at, yaw]
 
-	func _free_car_spot(at: Vector3, _yaw: float, _require_free := false) -> Vector3:
+	func _free_car_spot(at: Vector3, _yaw: float) -> Vector3:
 		return at
 
 

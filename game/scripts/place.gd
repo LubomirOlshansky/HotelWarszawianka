@@ -5,7 +5,7 @@ extends Node3D
 ## (places.gd); main.gd never wires one by hand.
 ##
 ## Static dressing in the actors' material (`Models.material()`) goes through `pour`: the place
-## commits its mesh and hands it over, and places.gd merges every poured mesh into one
+## hands its surface tool over, and places.gd merges everything poured into one
 ## MeshInstance3D per map sector, so the dressing costs one draw call per sector however many
 ## places stand in it. Anything else (a mesh with its own material, something that moves, a
 ## StaticBody3D) goes through `part`.
@@ -47,22 +47,47 @@ func honk(_at: Vector3) -> void:
 	pass
 
 
-## Hands over a committed mesh of static dressing, drawn in `Models.material()`. `label` names the
+## Hands over a surface tool of static dressing, drawn in `Models.material()`. `label` names the
 ## stand-alone instance only. Dressing spanning a sector boundary may use a point in its bounds
 ## as the batch anchor so that it shares a neighbouring sector's existing batch.
-func pour(mesh: ArrayMesh, shadows := true, label := "", sector_anchor := Vector2.INF) -> void:
-	poured += mesh_triangles(mesh)
+## The tool's arrays go to the owner as they are, never through a mesh of their own: a mesh is
+## uploaded to the graphics chip and reading it back for the merge stops the whole renderer
+## (2026-12-21, docs/changes/2026-12-21-faster-places.md).
+func pour(st: SurfaceTool, shadows := true, label := "", sector_anchor := Vector2.INF) -> void:
+	_pour(st, shadows, label, sector_anchor, false)
+
+
+## Like `pour`, for dressing that only stands in Lato (a café garden's umbrellas, tables, chairs and
+## the people at them): the hub merges it into its own per-sector mesh and hides that in Zima
+## (places.gd `bind_season`). Built alone (a check) it is a plain instance in the group "summer_set".
+func pour_summer(st: SurfaceTool, shadows := true, label := "", sector_anchor := Vector2.INF) -> void:
+	_pour(st, shadows, label, sector_anchor, true)
+
+
+func _pour(st: SurfaceTool, shadows: bool, label: String, sector_anchor: Vector2, summer: bool) -> void:
 	if hub != null:
-		if mesh.get_surface_count() > 0:
-			hub.call("take", mesh, shadows, sector_anchor)
+		var arrays := st.commit_to_arrays()
+		var n := _Models.arrays_triangles(arrays)
+		poured += n
+		if n == 0:
+			return
+		var anchor := sector_anchor
+		if anchor == Vector2.INF:
+			var c := st.get_aabb().get_center()
+			anchor = Vector2(c.x, c.z)
+		# a hub without a summer set (a check's collector) takes it as plain dressing
+		hub.call("take_summer" if summer and hub.has_method("take_summer") else "take", arrays, shadows, anchor)
 		return
 	var mi := MeshInstance3D.new()
 	if label != "":
 		mi.name = label
-	mi.mesh = mesh
+	mi.mesh = st.commit()
+	poured += mesh_triangles(mi.mesh)
 	mi.material_override = _Models.material()
 	if not shadows:
 		mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	if summer:
+		mi.add_to_group(&"summer_set")
 	add_child(mi)
 
 

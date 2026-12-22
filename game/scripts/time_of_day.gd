@@ -1,8 +1,8 @@
 extends Node
 ## Day, Dusk and Night (and loop MW-3's Dawn): the sun (or moon), the ambient light, the sky behind the
 ## diorama, the colour grade and the city's lights, blended over 1.5 s when the
-## mode changes. The city's shaders read three global uniforms (project.godot
-## [shader_globals]): lights_on, daylight and sky_colour. The values below are the "classic"
+## mode changes. The city's shaders share the clock's globals through night.gdshaderinc
+## and project.godot [shader_globals]. The values below are the "classic"
 ## look (by day: lights off, no grade, no sky gradient, no glow); the look the player picked
 ## (grades.gd, "warsaw" by default) lays its overrides on top.
 ##
@@ -22,8 +22,9 @@ extends Node
 ## round sunrise and sunset lasts time.golden times longer (2.5x, like GTA's golden hour), taken
 ## from midday and midnight (`solar_shift`). Between the full day and the blue hour a golden look
 ## (the opening's sunrise, the sun turned to its azimuth) holds the low sun and long shadows. The
-## light is worked out every time.look_every real seconds. Picking a look (settings, the map's
-## clock, the N key, GameTime.jump) moves the clock forward to that look's hour (`set_hour`).
+## look is worked out every time.look_every real seconds. The sun turns in small steps between samples.
+## Picking a look (settings, the map's clock, the N key, GameTime.jump) moves the clock
+## forward to that look's hour (`set_hour`).
 ## Test runs keep the fixed looks unless --game-clock (dev_flags.gd `game_clock`).
 
 ## Loop 2b: time spent in this script's per-frame work since the bench last read it (µs).
@@ -33,6 +34,7 @@ signal changed(mode: int)
 ## The lights went on (lights_on > 0) or off: night-only nodes show or hide.
 signal lights_switched(on: bool)
 
+const Tiers := preload("res://scripts/tiers.gd")
 const Pacer := preload("res://scripts/pacer.gd")
 
 ## Loop MW-3: DAWN (Świt) after LIVE, so the saved and the existing indices keep their meaning.
@@ -45,6 +47,17 @@ const LAT := 52.23
 const LON := 21.01
 ## The sun's pitch in Live (degrees above the horizon), so shadows stay readable.
 const LIVE_PITCH := Vector2(20.0, 55.0)
+## How far the game clock's sun moves, in shadow-map texels at the fitted sphere's rim, before
+## the light turns. Every turn redraws the sun's shadow map on a new grid, and that resampling
+## costs the same small shimmer in the soft shadows whatever the angle (#1680's Ultra renders:
+## 0.45-0.65 mean frame difference per turn at 1, 4 or 16 texels). So the hold sets how often the
+## shadows twitch: 1 texel twitched ~6 times a second at the 30x clock; 4 is ~1.5 a second, the
+## mean shimmer 4.3x under a per-frame turn, and a shadow edge still steps under a screen pixel.
+const SUN_HOLD_TEXELS := 4.0
+## The hold's ceiling in degrees (4 texels of Ultra's 4096 map). A shadow edge hops by the angle,
+## not the texel count, so the coarse 1024 and 2048 maps (Medium, High) turn after one or two of
+## their texels instead of four: 0.45 degrees on Medium's hard map would be a visible hop.
+const SUN_HOLD_MAX_DEG := 0.112
 ## Loop MW-3 (vision.md 4.5): the Dawn look is Dusk's palette with the sun in the east-north-east
 ## (azimuth 67.5 degrees: yaw = 180 - azimuth, as in Live), no new shader.
 const DAWN_SUN_YAW := 112.5
@@ -129,6 +142,7 @@ var _sunset := 16.0
 ## Quality (main.gd): shadows and the night glow may be switched off.
 var shadows_allowed := true
 var glow_allowed := true
+var shadow_map_size := int(ProjectSettings.get_setting("rendering/lights_and_shadows/directional_shadow/size"))
 ## Live: a fixed Warsaw clock to start from (--clock / --date, as Unix seconds UTC),
 ## else the device's clock; the sun's elevation and azimuth now (degrees).
 var clock_start := -1.0
@@ -148,6 +162,11 @@ var _blend_len := BLEND
 var _lit := false
 var _rain := 0.0
 var _live_wait := 0.0
+## The next game-clock sample is private until its tick. Story logic and the
+## sky, weather and night globals must still see the current sample.
+var _next_sun := Vector2.ZERO
+var _next_look: Dictionary
+var _predicted_speed := 0.0
 var _started_ms := Time.get_ticks_msec()
 ## Loop MW-5: when the current look was set (the fixed looks' clock runs on from there).
 var _look_ms := Time.get_ticks_msec()
@@ -183,6 +202,8 @@ var plain_background := Color(0, 0, 0, 0)
 func setup(environment: Environment, light: DirectionalLight3D, post_material: ShaderMaterial, day_pitch: float) -> void:
 	env = environment
 	sun = light
+	# The rendered light must hold its new basis between solar steps, too.
+	sun.physics_interpolation_mode = Node.PHYSICS_INTERPOLATION_MODE_OFF
 	post = post_material
 	_day_pitch = day_pitch
 	_build_looks()
@@ -259,6 +280,39 @@ func next() -> void:
 	set_mode(mode + 1)
 
 
+## The launch's look and hour from its flags (--time=, --clock=, the game clock). It always says
+## whether the lights are on (`lights_switched`): the build's end calls it after `warm` did, when the
+## nodes that listen are there and hidden.
+func start(flags: RefCounted) -> void:
+	_lit = false
+	set_mode(flags.start_time, true)
+	# Loop MW-3: --clock=HH:MM with a fixed look (--time=night --clock=01:00) starts its clock there.
+	if flags.live_clock != "" and flags.start_time != LIVE:
+		var hm: PackedStringArray = flags.live_clock.split(":")
+		fixed_start = clampf(float(hm[0]) + (float(hm[1]) / 60.0 if hm.size() > 1 else 0.0), 0.0, 23.99)
+	if flags.game_clock:  # F 2026-11-19: one game clock at 30x, the sun by the date
+		start_clock(flags.live_date, flags.start_time, fixed_start)
+
+
+## What the quality level (tiers.gd) lets the light do: the sun's shadows and their map, the glow.
+## The next look applies it (`refresh`, `start`).
+func apply_level(quality: int) -> void:
+	shadows_allowed = bool(Tiers.value(quality, "shadows"))
+	glow_allowed = bool(Tiers.value(quality, "glow"))
+	shadow_map_size = int(Tiers.value(quality, "shadow_size"))
+	RenderingServer.directional_shadow_atlas_set_size(shadow_map_size, true)
+
+
+## The light the city will have, on before the build adds it (main.gd, under the title). The warm-up
+## compiles each material's pipeline for the light it is drawn in (Godot's specializations: the sun's
+## shadows on or off and so on). It drew the engine's default light, and the level and the hour, set at the
+## build's end, compiled a second set in one frame (2026-12-21). The build's end calls `apply_level`
+## and `start` again.
+func warm(quality: int, flags: RefCounted) -> void:
+	apply_level(quality)
+	start(flags)
+
+
 ## F 2026-11-19: the game clock starts at `hour` (0-24; -1: look `m`'s, `look_hour`) on `date`
 ## (YYYYMMDD; 0: the Friday of this week, so the stories' Friday holds) and runs from here (main.gd,
 ## a normal launch or --game-clock). The look follows the sun at once.
@@ -308,8 +362,12 @@ func set_hour(hour: float, instant := false) -> void:
 		off = target_off
 	_game_utc = target - off
 	_from = _current()
+	if not instant and _t >= 1.0:
+		# A time blend starts at the displayed direction, between solar samples.
+		_from = _from.duplicate()
+		_from["sun_pitch"] = sun.rotation_degrees.x
+		_from["sun_yaw"] = sun.rotation_degrees.y
 	_to = _live_look()
-	_live_wait = _look_every
 	_t = 1.0 if instant else 0.0
 	if instant:
 		_apply(_to)
@@ -327,7 +385,6 @@ func shift_clock(minutes: float) -> void:
 	_wake_t = -1.0
 	_from = _current()
 	_to = _live_look()
-	_live_wait = _look_every
 	_t = 1.0
 	_apply(_to)
 	changed.emit(mode)
@@ -420,8 +477,9 @@ static func sun_times_on(midnight_utc: float) -> Vector2:
 ## The golden band round sunrise and sunset: Vector2(real hours each side, game hours each side).
 ## 0.75 real hours each side last `_golden` times longer, kept short enough that the day and the
 ## night between them still last an hour.
-func _band() -> Vector2:
-	var st := sun_times()
+func _band(st := Vector2.ZERO) -> Vector2:
+	if st == Vector2.ZERO:
+		st = sun_times()
 	var day := st.y - st.x
 	var g := minf(0.75 * _golden, minf((day - 1.0) * 0.5, (23.0 - day) * 0.5))
 	return Vector2(minf(0.75, g), maxf(g, 0.0))
@@ -451,12 +509,12 @@ static func solar_shift(h: float, sunrise: float, sunset: float, band: Vector2) 
 ## Rain (weather.gd, 0..1): greyer light, softer shadows. Applied on top of the look.
 func set_weather(amount: float) -> void:
 	_rain = amount
-	_apply(_current())
+	refresh()
 
 
 ## Re-applies the current look (after the quality changed).
 func refresh() -> void:
-	_apply(_current())
+	_apply(_current(), false)
 
 
 func _process(dt: float) -> void:
@@ -483,6 +541,9 @@ func _frame(dt: float) -> void:
 	_share_wait -= dt
 	if _share_wait <= 0.0:
 		update_night_share()
+	if game_clock and _t >= 1.0:
+		_step_sun(dt)
+		return
 	if mode == LIVE:
 		_live_wait -= dt
 		if _live_wait <= 0.0:
@@ -493,6 +554,9 @@ func _frame(dt: float) -> void:
 	if _t >= 1.0:
 		return
 	_t = minf(_t + dt / _blend_len, 1.0)
+	if game_clock and _t >= 1.0:
+		# Land exactly on the blend's destination, also after a short opening skip.
+		_predict(_look_every)
 	_apply(_current())
 
 
@@ -570,13 +634,70 @@ static func morning(looks: Array, e: float) -> Dictionary:
 ## Live: the three looks blended by the real sun's elevation, the sun turned to its
 ## azimuth (the light shines along -Z: yaw = 180 - azimuth; pitch = -elevation).
 func _live_look() -> Dictionary:
-	var t := now_utc()
-	if game_clock:
-		var st := sun_times()
-		t += solar_shift(fposmod((t + warsaw_offset(t)) / 3600.0, 24.0), st.x, st.y, _band()) * 3600.0
-	var sp := sun_position(t)
+	var sp := _solar_at(now_utc())
 	sun_elevation = sp.x
 	sun_azimuth = sp.y
+	if game_clock:
+		_predict(_look_every)
+	return _look_for(sp)
+
+
+func _solar_at(t: float) -> Vector2:
+	if game_clock:
+		var st := sun_times()
+		var off := warsaw_offset(t)
+		var day := floori((t + off) / 86400.0)
+		if day != _sun_day:
+			# Prediction can cross midnight. Leave today's cache alone.
+			st = sun_times_on(day * 86400.0 - off)
+		t += solar_shift(fposmod((t + off) / 3600.0, 24.0), st.x, st.y, _band(st)) * 3600.0
+	return sun_position(t)
+
+
+func _predict(wait: float) -> void:
+	_live_wait = wait
+	_predicted_speed = hold_speed if held else speed
+	_next_sun = _solar_at(_game_utc + wait * _predicted_speed)
+	_next_look = _look_for(_next_sun)
+
+
+## One new solar calculation per ordinary tick. Keep the fractional frame
+## across ticks so motion stays even at frame rates that don't divide the timer.
+func _step_sun(dt: float) -> void:
+	_live_wait -= dt
+	if _predicted_speed != (hold_speed if held else speed) or _live_wait <= -_look_every:
+		# Story holds, promo speed changes and long stalls invalidate the prediction.
+		_to = _live_look()
+		_apply(_to)
+		return
+	if _live_wait <= 0.0:
+		_to = _next_look
+		sun_elevation = _next_sun.x
+		sun_azimuth = _next_sun.y
+		_predict(_live_wait + _look_every)
+		_apply(_to, false)
+	_turn_sun()
+
+
+## One texel spans about 2 / map size radians at the radius of the fitted shadow sphere.
+## Keep the light's basis fixed until the interpolated look has moved SUN_HOLD_TEXELS of them.
+func _turn_sun() -> void:
+	var k := 1.0 - _live_wait / _look_every
+	var pitch := deg_to_rad(lerpf(_to["sun_pitch"], _next_look["sun_pitch"], k))
+	var yaw := lerp_angle(deg_to_rad(_to["sun_yaw"]), deg_to_rad(_next_look["sun_yaw"]), k)
+	var shown := sun.rotation
+	var delta := Vector2(pitch - shown.x, angle_difference(shown.y, yaw))
+	var step := hold_angle()
+	if delta.length_squared() >= step * step:
+		sun.rotation = Vector3(pitch, yaw, 0.0)
+
+
+## The angle (radians) the sun may lag its interpolated direction before `_turn_sun` turns it.
+func hold_angle() -> float:
+	return minf(SUN_HOLD_TEXELS * 2.0 / float(maxi(shadow_map_size, 1024)), deg_to_rad(SUN_HOLD_MAX_DEG))
+
+
+func _look_for(sp: Vector2) -> Dictionary:
 	var e := sp.x
 	var day: Dictionary = _looks[DAY].duplicate()
 	var dusk: Dictionary = _looks[DUSK].duplicate()
@@ -706,7 +827,7 @@ static func sun_position(unix_utc: float) -> Vector2:
 	return Vector2(elevation, azimuth)
 
 
-func _apply(look: Dictionary) -> void:
+func _apply(look: Dictionary, turn_sun := true) -> void:
 	var r := _rain
 	var grey := r * float(look["daylight"])
 	env.background_color = (look["background"] as Color).lerp(Color("#8d97a4"), 0.6 * grey)
@@ -719,7 +840,8 @@ func _apply(look: Dictionary) -> void:
 	env.ambient_light_energy = look["ambient_energy"] * (1.0 + 0.18 * r)
 	sun.light_color = look["sun"]
 	sun.light_energy = look["sun_energy"] * (1.0 - 0.45 * r)
-	sun.rotation_degrees = Vector3(look["sun_pitch"], look["sun_yaw"], 0.0)
+	if turn_sun:
+		sun.rotation_degrees = Vector3(look["sun_pitch"], look["sun_yaw"], 0.0)
 	# The shadows fade in and out with a blend (the opening's sunrise) instead of switching at its
 	# middle; a whole look is 0 or 1 as before.
 	var shade := clampf(float(look["shadows"]), 0.0, 1.0)
@@ -731,6 +853,7 @@ func _apply(look: Dictionary) -> void:
 	RenderingServer.global_shader_parameter_set("moon_path", look["moon_path"])
 	RenderingServer.global_shader_parameter_set("daylight", look["daylight"])
 	RenderingServer.global_shader_parameter_set("sky_colour", look["sky_colour"])
+	_apply_glass_sky(look)
 	update_night_share()
 	post.set_shader_parameter("tone_amount", look["tone_amount"])
 	post.set_shader_parameter("tone_shadow", look["tone_shadow"])
@@ -749,7 +872,9 @@ func _apply(look: Dictionary) -> void:
 	post.set_shader_parameter("g_rod", look["g_rod"])
 	post.set_shader_parameter("g_rod_lift", look["g_rod_lift"])
 	for key: String in ["g_sat", "g_mist", "g_halation", "g_grain", "g_vignette"]:
-		post.set_shader_parameter(key, look[key])
+		# Mist and halation are the post pass's 16 extra screen taps: Low (no glow) skips them.
+		var film: float = look[key]
+		post.set_shader_parameter(key, film if glow_allowed or key not in ["g_mist", "g_halation"] else 0.0)
 	var glow: float = look["glow"]
 	env.glow_enabled = glow > 0.01 and glow_allowed
 	if env.glow_enabled:
@@ -877,7 +1002,44 @@ static func night_share_at(hour: float, weekday: int, sunset: float) -> Vector4:
 	return Vector4(v.x, v.w if weekend else v.y, v.z, 0.0)
 
 
-## A vec3 uniform takes a Vector3: an sRGB colour, made linear for the post pass.
+## The last inputs of the glass sky: _apply runs every frame, the gradient changes only when
+## the look's sky does, so the two globals are set only then (compared field by field, no
+## allocation on an unchanged frame).
+var _glass_sky_colour := Vector3(-1.0, -1.0, -1.0)
+var _glass_sky_amount := -1.0
+var _glass_sky_top := Color(-1.0, -1.0, -1.0)
+var _glass_sky_bottom := Color(-1.0, -1.0, -1.0)
+
+
+func _apply_glass_sky(look: Dictionary) -> void:
+	var colour: Vector3 = look["sky_colour"]
+	var amount: float = look["sky_amount"]
+	var top: Color = look["sky_top"]
+	var bottom: Color = look["sky_bottom"]
+	if colour == _glass_sky_colour and amount == _glass_sky_amount and top == _glass_sky_top and bottom == _glass_sky_bottom:
+		return
+	_glass_sky_colour = colour
+	_glass_sky_amount = amount
+	_glass_sky_top = top
+	_glass_sky_bottom = bottom
+	var glass_sky := glass_sky_gradient(look)
+	RenderingServer.global_shader_parameter_set("glass_sky_top", glass_sky[0])
+	RenderingServer.global_shader_parameter_set("glass_sky_bottom", glass_sky[1])
+
+
+## Day's post background has no gradient. Give the glass a subdued one, which yields
+## gradually to the graded sky endpoints as the post sky becomes visible.
+static func glass_sky_gradient(look: Dictionary) -> Array[Vector3]:
+	var sky: Vector3 = look["sky_colour"]
+	var linear_sky := _linear3(Color(sky.x, sky.y, sky.z))
+	var amount: float = look["sky_amount"]
+	return [
+		(linear_sky * 0.72).lerp(_linear3(look["sky_top"]), amount),
+		(linear_sky * 1.03).lerp(_linear3(look["sky_bottom"]), amount),
+	]
+
+
+## A vec3 uniform takes a Vector3: an sRGB colour, made linear for the shader.
 static func _linear3(c: Color) -> Vector3:
 	var l := c.srgb_to_linear()
 	return Vector3(l.r, l.g, l.b)

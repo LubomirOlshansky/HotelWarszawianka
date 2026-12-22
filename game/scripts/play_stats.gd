@@ -30,7 +30,9 @@ extends Node
 const PostHogScript := preload("res://addons/posthog/posthog.gd")
 const PostHogConfigScript := preload("res://addons/posthog/posthog_config.gd")
 const StoryArc := preload("res://scripts/story_arc.gd")
+const Messages := preload("res://scripts/messages.gd")
 const Tiers := preload("res://scripts/tiers.gd")
+const MacMode := preload("res://scripts/mac_mode.gd")  # Mac review 2026-12-20: the Mac by its GPU
 const FollowCamera := preload("res://scripts/follow_camera.gd")
 const Thermal := preload("res://scripts/thermal.gd")
 
@@ -83,12 +85,13 @@ const MOVING_M := 1.0
 ## The white list: event -> {property: type}. Anything else is dropped (`clean`).
 const EVENTS := {
 	"offer_decision": {"guided": TYPE_BOOL, "activity": TYPE_STRING, "run": TYPE_INT, "phase": TYPE_STRING, "decision": TYPE_STRING,
-			"source": TYPE_STRING, "deliberate": TYPE_BOOL},
+			"source": TYPE_STRING, "deliberate": TYPE_BOOL, "chapter": TYPE_STRING, "origin": TYPE_STRING},
 	"run_commit": {"guided": TYPE_BOOL, "activity": TYPE_STRING, "run": TYPE_INT, "chapter": TYPE_STRING, "source": TYPE_STRING,
 			"deliberate": TYPE_BOOL, "origin_launch": TYPE_INT, "origin_run": TYPE_INT},
 	"run_bank": {"guided": TYPE_BOOL, "activity": TYPE_STRING, "run": TYPE_INT, "outcome": TYPE_STRING, "zl": TYPE_INT,
 			"bonus": TYPE_INT, "medal": TYPE_STRING, "origin_launch": TYPE_INT, "origin_run": TYPE_INT},
-	"handoff": {"guided": TYPE_BOOL, "activity": TYPE_STRING, "run": TYPE_INT, "chapter": TYPE_STRING, "action": TYPE_STRING, "next_run": TYPE_INT},
+	"handoff": {"guided": TYPE_BOOL, "activity": TYPE_STRING, "run": TYPE_INT, "chapter": TYPE_STRING, "action": TYPE_STRING,
+			"next_run": TYPE_INT, "origin": TYPE_STRING},
 	"stand_approach": {"distance_band": TYPE_STRING, "speed_band": TYPE_STRING, "assist": TYPE_BOOL,
 			"seen": TYPE_BOOL, "outcome": TYPE_STRING},
 	"first_drop": {"guided": TYPE_BOOL, "activity": TYPE_STRING, "run": TYPE_INT, "reason": TYPE_STRING},
@@ -129,7 +132,7 @@ const EVENTS := {
 	## struggling session, or the live steps) or by the player (`choice` the level picked). `why`
 	## (build 20 T5): live_down / live_up (quality_keep.gd's live steps), resume, player.
 	"quality_change": {"from": TYPE_STRING, "to": TYPE_STRING, "choice": TYPE_STRING, "t_play_s": TYPE_INT, "why": TYPE_STRING},
-	"guide_beat": {"beat": TYPE_STRING, "how": TYPE_STRING, "t_play_s": TYPE_INT},
+	"guide_beat": {"beat": TYPE_STRING, "how": TYPE_STRING, "t_play_s": TYPE_INT, "origin": TYPE_STRING},
 	## First 10 minutes plan row 10 (2026-12-10): the session is still being played at `minute` 2, 5
 	## and 10 of play (once each per launch), so "still playing 2 min after the title" needs no
 	## session_end, which a killed app sends only at its next launch.
@@ -145,16 +148,21 @@ const EVENTS := {
 	## `seconds` of play on the way, `km` driven by car, `fly_s` seconds spent in the heli.
 	"leg_end": {"from": TYPE_STRING, "to": TYPE_STRING, "how": TYPE_STRING, "seconds": TYPE_INT, "km": TYPE_FLOAT,
 			"fly_s": TYPE_INT, "t_play_s": TYPE_INT},
-	"chase_end": {"how": TYPE_STRING, "t_play_s": TYPE_INT},
+	"chase_end": {"how": TYPE_STRING, "level": TYPE_INT, "seconds": TYPE_INT, "why": TYPE_STRING, "t_play_s": TYPE_INT},
 	## The story funnel (plan v3 H, fix-plan v2 PR 2; median session 1.8 min): every answer to a
 	## ringing call (`id` the questline it invites to, or the activity's tag for a plain job; `choice`
 	## taken, declined, rang_out), and each chapter's start and result (`n` its number, `order` the
 	## chapters done before it, `result` silver or gold). A run that ends with no result (bounced,
 	## out, quit) shows in activity_end only, so the friend's next call is the retry.
 	"call": {"id": TYPE_STRING, "activity": TYPE_STRING, "choice": TYPE_STRING, "t_play_s": TYPE_INT},
-	"chapter_start": {"id": TYPE_STRING, "n": TYPE_INT, "order": TYPE_INT, "replay": TYPE_BOOL, "t_play_s": TYPE_INT},
+	"chapter_start": {"id": TYPE_STRING, "n": TYPE_INT, "order": TYPE_INT, "replay": TYPE_BOOL, "t_play_s": TYPE_INT,
+			"previously_skipped": TYPE_BOOL, "earned": TYPE_INT},
 	"chapter_done": {"id": TYPE_STRING, "n": TYPE_INT, "order": TYPE_INT, "result": TYPE_STRING, "replay": TYPE_BOOL,
-			"duration_s": TYPE_INT, "t_play_s": TYPE_INT},
+			"duration_s": TYPE_INT, "t_play_s": TYPE_INT, "previously_skipped": TYPE_BOOL, "earned": TYPE_INT},
+	"chapter_attempt_failed": {"id": TYPE_STRING, "phase": TYPE_STRING, "reason": TYPE_STRING, "failures": TYPE_INT, "active_s": TYPE_INT},
+	"chapter_skip_offered": {"id": TYPE_STRING, "reason": TYPE_STRING, "failures": TYPE_INT, "stalled_s": TYPE_INT},
+	"chapter_skip_decision": {"id": TYPE_STRING, "decision": TYPE_STRING, "surface": TYPE_STRING},
+	"chapter_skipped": {"id": TYPE_STRING, "successor": TYPE_STRING, "cleared": TYPE_INT},
 	"discover": {"kind": TYPE_STRING, "id": TYPE_STRING, "t_play_s": TYPE_INT},
 	"garage": {"mode": TYPE_STRING, "action": TYPE_STRING, "id": TYPE_STRING, "price": TYPE_INT},
 	## Build 20 T5 (A4): the heli's outings. `heli_takeoff` where it went up (`district`, the
@@ -191,8 +199,9 @@ const IPHONES := {
 	"iPhone17,2": "iphone_16_pro_max", "iPhone17,3": "iphone_16", "iPhone17,4": "iphone_16_plus", "iPhone17,5": "iphone_16e",
 	"iPhone18,1": "iphone_17_pro", "iPhone18,2": "iphone_17_pro_max", "iPhone18,3": "iphone_17", "iPhone18,4": "iphone_air",
 }
-## Where the iOS app runs on a Mac (Apple silicon "iPhone app on Mac"): Godot reports the model as
-## iPhone99,x / iPad99,x there. They are tagged `platform=mac_ios_app`.
+## Where the iOS app runs on a Mac (Apple silicon "iPhone app on Mac"): macOS presents it as an iPad
+## (F's M4 Pro sent iPad8,6) with a Mac GPU, read by MacMode.detect; these prefixes are the ids that
+## are a Mac whatever the GPU says. Both are tagged `platform=mac_ios_app`.
 const MAC_PREFIXES := ["iphone99,", "ipad99,", "mac", "macbook", "imac"]
 ## Written every CHECKPOINT seconds while a session runs, deleted when it ends in order (`pause`): a file
 ## still there at the next launch is a session that was killed or crashed in the foreground.
@@ -352,11 +361,13 @@ static func is_mac_model(model: String) -> bool:
 
 ## The `platform` super property (pure): "ios", "android", "mac_ios_app" (an iOS app on a Mac), or the
 ## engine's name lower-cased.
-## The GPU as a short slug: family, model and (Mali) cores from Tiers.gpu_id, else the adapter's name.
+## The GPU as a short slug: family, model and (Mali) cores from Tiers.gpu_id, else the adapter's name
+## without Godot's bracketed suffix ("Apple A18 Pro GPU (Apple9)" is apple_a18_pro_gpu; with the
+## brackets the slug was refused, so every iOS event went without a gpu until 2026-12-20).
 static func gpu_slug(adapter: String) -> String:
 	var g := Tiers.gpu_id(adapter)
 	if str(g["family"]) == "":
-		return slug(adapter.replace(" ", "_"))
+		return slug(MacMode.chip(adapter).replace(" ", "_"))
 	var s := "%s_%s" % [g["family"], g["model"]]
 	if int(g["cores"]) > 0:
 		s += "_mc%d" % int(g["cores"])
@@ -391,9 +402,9 @@ func snapshot() -> Dictionary:
 			"text_large": bool(s.text_large), "collide": int(s.collide), "lane_assist": bool(s.lane_assist), "calm": bool(s.calm)}
 
 
-static func platform_for(os_name: String, model: String) -> String:
+static func platform_for(os_name: String, model: String, adapter := "") -> String:
 	var n := os_name.to_lower()
-	if n == "ios" and is_mac_model(model):
+	if n == "ios" and (is_mac_model(model) or MacMode.detect(os_name, model, adapter)):
 		return "mac_ios_app"
 	return n
 
@@ -404,7 +415,20 @@ static func clean(event: String, props: Dictionary) -> Dictionary:
 		return {}
 	if event == "offer_decision" and props.get("decision") not in ["shown", "accepted", "refused", "expired", "displaced", "blocked"]:
 		return {}
-	if event == "handoff" and props.get("action") not in ["shown", "play", "later", "expired", "blocked", "started"]:
+	if event == "handoff" and props.get("action") not in ["shown", "play", "later", "expired", "blocked", "started", "interrupted"]:
+		return {}
+	if event in ["chapter_attempt_failed", "chapter_skip_offered", "chapter_skip_decision", "chapter_skipped"] \
+			and StoryArc.number(str(props.get("id", ""))) == 0:
+		return {}
+	if event == "chapter_attempt_failed" and props.get("reason") != "eliminated":
+		return {}
+	if event == "chapter_skip_offered" and props.get("reason") not in ["failures", "stalled"]:
+		return {}
+	if event == "chapter_skip_decision" and (props.get("decision") not in ["retry", "cancel", "confirm", "blocked"] \
+			or props.get("surface") not in ["phone", "result"]):
+		return {}
+	if event == "chapter_skipped" and str(props.get("successor", "")) != "none" \
+			and StoryArc.number(str(props.get("successor"))) == 0:
 		return {}
 	if event == "stand_approach" and props.get("outcome") not in ["entered", "passed", "turned"]:
 		return {}
@@ -483,10 +507,11 @@ func setup(debug: bool, persistent: bool, setting_on: bool, flag: String, supers
 	if not osv.is_empty():
 		_supers["os_version"] = osv
 	var os_name := OS.get_name()
-	_supers["platform"] = platform_for(os_name, model)
+	var adapter := RenderingServer.get_video_adapter_name()
+	_supers["platform"] = platform_for(os_name, model, adapter)
 	# Quality audit 2026-12-04: the GPU (Tiers.gpu_id: mali_g52_mc2, adreno_610) and the RAM, so fps
 	# and the Auto level split by the thing that decides them, not only by phone model.
-	var gpu := gpu_slug(RenderingServer.get_video_adapter_name())
+	var gpu := gpu_slug(adapter)
 	if not gpu.is_empty():
 		_supers["gpu"] = gpu
 	_supers["ram_gb"] = str(roundi(Tiers.ram_gib()))
@@ -572,6 +597,9 @@ func watch(ctx: Dictionary) -> void:
 	car = ctx.get("car")
 	_hud = ctx.get("hud")
 	_pinned = ctx.get("pinned", Callable())
+	var stories: Object = ctx.get("stories")
+	if stories != null:
+		stories.track = track
 	if _hud != null:
 		_hud.first_drive_input.connect(_on_drive_input)
 		for sig: String in UI_TAPS:
@@ -581,9 +609,7 @@ func watch(ctx: Dictionary) -> void:
 			_hud.heli_refused.connect(_ui_tap.bind("heli", true))
 	var hints: Object = ctx.get("hints")
 	if hints != null and hints.has_signal("changed"):
-		hints.changed.connect(func(id: String, how: String) -> void:
-			if _begun:
-				track("hint", {"id": id, "how": how, "t_play_s": int(_play)}))
+		hints.changed.connect(_on_hint)
 	var title: Object = ctx.get("title")
 	if title != null:
 		title.prompt_ready.connect(_on_prompt_ready)
@@ -619,10 +645,14 @@ func watch(ctx: Dictionary) -> void:
 			activities.call_answered.connect(_on_call)
 	var police: Object = ctx.get("police")
 	if police != null:
-		police.chase_ended.connect(func(how: String) -> void: track("chase_end", {"how": how, "t_play_s": _play}))
+		police.chase_ended.connect(func(how: String) -> void:
+			var c: Dictionary = police.last_chase
+			track("chase_end", {"how": how, "level": c["level"], "seconds": c["secs"], "why": c["why"], "t_play_s": _play}))
 	var first10: Object = ctx.get("first10")
 	_first10 = first10
 	if first10 != null:
+		if first10.has_signal("lesson_hint"):
+			first10.lesson_hint.connect(_on_hint)
 		if first10.has_signal("stand_approach"):
 			first10.stand_approach.connect(func(facts: Dictionary) -> void:
 				facts["assist"] = settings != null and bool(settings.stop_assist)
@@ -633,7 +663,10 @@ func watch(ctx: Dictionary) -> void:
 	var tajny: Object = ctx.get("tajny")  # the Tajny klient opening's beats ("tk_*"), in the guide's funnel
 	if tajny != null:
 		tajny.beat.connect(func(id: String, how: String, at: float) -> void:
-			track("guide_beat", {"beat": id, "how": how, "t_play_s": at}))
+			var fields := {"beat": id, "how": how, "t_play_s": at}
+			if id in ["tk_call", "tk_declined"]:
+				fields["origin"] = str(Messages.CallOrigin.keys()[tajny.call_origin]).to_lower()
+			track("guide_beat", fields))
 	var districts: Object = ctx.get("districts")
 	if districts != null:
 		districts.discovered.connect(func(id: String, _card: bool) -> void:
@@ -712,6 +745,11 @@ func _control_ready(now: int) -> void:
 		track("control_ready", {"fresh_save": _fresh_save})
 	if _hud != null:
 		_hud.await_drive_input = _launch.input_pending
+
+
+func _on_hint(id: String, how: String) -> void:
+	if _begun:
+		track("hint", {"id": id, "how": how, "t_play_s": int(_play)})
 
 
 func _on_drive_input() -> void:
@@ -1072,7 +1110,7 @@ func _attempt(step: String, facts: Dictionary, a: Object) -> void:
 		return
 	var row: Dictionary = _attempts.get(a, {})
 	var source := str(facts.get("source", ""))
-	var deliberate := source in ["tap", "phone", "quests", "inbox", "meet", "retry", "handoff", "craft", "courier"]
+	var deliberate := source in ["tap", "phone", "quests", "inbox", "meet", "retry", "handoff", "replay", "craft", "courier"]
 	match step:
 		"offer":
 			var decision: String = facts.decision
@@ -1172,8 +1210,11 @@ func _on_run_started(a: Object) -> void:
 		id = str(a.call("stats_chapter"))
 	var n := StoryArc.number(id)
 	if n > 0:
-		_chapter_replay = _chapter_done(id)
-		track("chapter_start", {"id": id, "n": n, "order": _chapters_done(), "replay": _chapter_replay, "t_play_s": _play})
+		_chapter_was_skipped = wallet != null and StoryArc.is_skipped(id, wallet.intro)
+		_chapter_replay = bool(a.get("replay_run")) or _chapter_done(id) or _chapter_was_skipped
+		var earned := _chapters_done()
+		track("chapter_start", {"id": id, "n": n, "order": earned, "replay": _chapter_replay, "t_play_s": _play,
+				"previously_skipped": _chapter_was_skipped, "earned": earned})
 
 
 func _on_run_ended(a: Object, how: String, seconds: float) -> void:
@@ -1197,8 +1238,11 @@ func _on_run_ended(a: Object, how: String, seconds: float) -> void:
 	var n := StoryArc.number(id)
 	if how == "done" and n > 0 and res > 0:
 		# `order`: the chapters done before this one (it is already counted in the save by now).
-		track("chapter_done", {"id": id, "n": n, "order": maxi(0, _chapters_done() - (0 if _chapter_replay else 1)),
-				"result": result_name(res), "replay": _chapter_replay, "duration_s": seconds, "t_play_s": _play})
+		var earned := _chapters_done()
+		var new_finish := not _chapter_replay or _chapter_was_skipped
+		track("chapter_done", {"id": id, "n": n, "order": maxi(0, earned - int(new_finish)),
+				"result": result_name(res), "replay": _chapter_replay, "duration_s": seconds, "t_play_s": _play,
+				"previously_skipped": _chapter_was_skipped, "earned": earned})
 
 
 ## A new leg starts, coming from `from`.
@@ -1235,6 +1279,7 @@ func _on_call(a: Object, choice: String) -> void:
 
 ## The chapter under way was done before it started (a replay by the player's choice).
 var _chapter_replay := false
+var _chapter_was_skipped := false
 
 
 func _chapter_done(id: String) -> bool:

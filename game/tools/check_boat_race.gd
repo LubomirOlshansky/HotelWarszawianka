@@ -24,9 +24,11 @@ extends SceneTree
 ##   whole race on the race's own driver (`_p_race_dice`), and what the deliberate breaks of the
 ##   move found unwatched (`_p_breaks`: the cards' words in both languages, the shirt, the stage's
 ##   clock, the car's spot kept, the wake, a rival pushed off something solid).
-##   godot --headless --path game --script res://tools/check_boat_race.gd
+##   godot --headless --path game --script res://tools/check_boat_race.gd --quit-after 1200 -- --nosave
 
 const BoatRace := preload("res://scripts/boat_race.gd")
+const V2 := preload("res://scripts/boat_race_v2.gd")
+const Hud := preload("res://scripts/hud.gd")
 const Main := preload("res://scripts/main.gd")
 const QuestBook := preload("res://scripts/quest_book.gd")
 const Boat := preload("res://scripts/boat.gd")
@@ -34,6 +36,8 @@ const BoatStreaks := preload("res://scripts/boat_streaks.gd")
 const Fakes := preload("res://tools/fakes.gd")
 const Activity := preload("res://scripts/activity.gd")
 const Activities := preload("res://scripts/activities.gd")
+const StoryQuests := preload("res://scripts/story_quests.gd")
+const Wallet := preload("res://scripts/wallet.gd")
 
 const MIN_LEN := 2800.0
 const SHORE_MIN := 14.0
@@ -43,6 +47,10 @@ const PLAYER_TIME := Vector2(60.0, 150.0)  # 2026-11-10: boats ~1.9x faster (was
 const CAREFUL_MISSES := 1
 const SITUATIONS := ["start", "pass", "passed", "miss", "out", "bump", "finish", "duck"]
 const STEP := 1.0 / 60.0
+const V1_BASE_SEED := 1
+# From the "v1 baseline:" line of this probe run on origin/main e00aada (2026-12-20): v2 must not move v1.
+const V1_BASE_TIME := 83.810015
+const V1_BASE_ORDER: Array[int] = [14, 22, 30, 38, 46, 60, 80, 88, 96, 104, 112, 120, 128, 136, 144, 152, 160, 168, 176, 184, 199, 222, 230, 238, 246, 254, 270, 288, 296, 304, 315]
 
 
 ## The map's water from water.bin's shore channel; flat ground.
@@ -100,11 +108,29 @@ class PlayMap extends WaterMap:
 
 ## The roadside path with no city colliders or lane graph on the race rig.
 class RoadsideMain extends Main:
-	func _free_car_spot(p: Vector3, _yaw: float, _require_free := false) -> Vector3:
+	func _free_car_spot(p: Vector3, _yaw: float) -> Vector3:
 		return p
 
 
+## Observe successful player crossings without altering the race's simulation.
+class BaselineRace extends BoatRace:
+	var ring_order: Array[int] = []
+
+	func _check_rings(k: int, dt := 0.0) -> void:
+		var previous := _last_passed_ring
+		super._check_rings(k, dt)
+		if k == 0 and _last_passed_ring != previous:
+			ring_order.append(int(rings[_last_passed_ring]["i"]))
+
+
 var _fails: Array[String] = []
+
+
+class MarinaSelection extends BoatRace:
+	var selected := -1
+
+	func _card_pressed(index: int) -> void:
+		selected = index
 
 
 func _initialize() -> void:
@@ -118,11 +144,15 @@ func _initialize() -> void:
 	_boat(map)
 	var hud := Fakes.Hud.new()
 	root.add_child(hud)
+	_v1_baseline(map, hud)
 	var race := _race(map, hud)
 	_fail_path(race, hud)
 	_free(race, map)
+	_skip_after_again(map, hud)
+	_skip_after_again(map, hud, true)
 	_lines()
 	await _play(map)
+	await _check_marina_pad()
 	if _fails.is_empty():
 		print("check_boat_race: OK (the play: %d checks)" % _plays)
 		quit(0)
@@ -134,6 +164,29 @@ func _initialize() -> void:
 
 func _fail(s: String) -> void:
 	_fails.append(s)
+
+
+func _check_marina_pad() -> void:
+	var hud := Hud.new()
+	root.add_child(hud)
+	var race := MarinaSelection.new()
+	race.hud = hud
+	race.phase = Activity.Phase.RUN
+	var right := InputEventJoypadButton.new()
+	right.button_index = JOY_BUTTON_DPAD_RIGHT
+	right.pressed = true
+	var choices: int = BoatRace.FLEET.size() + 1
+	for index in choices:
+		race.selected = -1
+		race._show_marina()
+		await process_frame  # the HUD places the card before it accepts pad input
+		# A confirms the HUD's selection. Wrap to the first choice from the last one.
+		for step in (choices if index == 0 else index):
+			hud._card_pad_input(right)
+		if not hud.press_card_selection() or race.selected != index:
+			_fail("marina: D-pad and confirm could not select choice %d" % (index + 1))
+	race.free()
+	hud.free()
 
 
 func _course(map: WaterMap) -> void:
@@ -236,8 +289,38 @@ func _boat(map: WaterMap) -> void:
 	b.queue_free()
 
 
-func _make_race(map: WaterMap, hud: Fakes.Hud) -> Node:
+func _v1_baseline(map: WaterMap, hud: Fakes.Hud) -> void:
+	var race := BaselineRace.new()
+	race.hud = hud
+	race.map = map
+	race.rng_seed = V1_BASE_SEED
+	race.autopilot = true
+	race.seen = func(_p: Vector3) -> bool: return false
+	root.add_child(race)
+	race.setup(map)
+	race.board()
+	for frame in roundi(RACE_MAX / STEP):
+		if race.stage != BoatRace.Stage.COUNTDOWN and race.stage != BoatRace.Stage.RACE:
+			break
+		race._process(STEP)
+	var time := float(race.last_result().get("time", -1.0))
+	print("v1 baseline: %.6f %s" % [time, str(race.ring_order)])
+	if race.stage != BoatRace.Stage.DONE or time <= 0.0:
+		_fail("the fixed-seed v1 baseline did not finish")
+	elif V1_BASE_TIME < 0.0 or V1_BASE_ORDER.is_empty():
+		_fail("fill V1_BASE_TIME and V1_BASE_ORDER with the probe output from origin/main")
+	else:
+		if absf(time - V1_BASE_TIME) > 0.05:
+			_fail("v1 baseline time %.6f differs from %.6f by more than 0.05 s" % [time, V1_BASE_TIME])
+		if race.ring_order != V1_BASE_ORDER:
+			_fail("v1 baseline ring order differs from %s" % str(V1_BASE_ORDER))
+	race.finish("quit")
+	race.free()
+
+
+func _make_race(map: WaterMap, hud: Fakes.Hud, v2 := false) -> Node:
 	var race := BoatRace.new()
+	race.v2 = v2
 	race.hud = hud
 	race.map = map
 	race.autopilot = true
@@ -340,6 +423,58 @@ func _fail_path(race: Node, hud: Fakes.Hud) -> void:
 	hud.abort_pressed.emit()
 	if race.phase != Activity.Phase.IDLE or race.boating():
 		_fail("WYJDŹ did not end the race")
+
+
+func _skip_after_again(map: WaterMap, hud: Fakes.Hud, v2 := false) -> void:
+	var career := Wallet.new()
+	career.persistent = false
+	for id: String in QuestBook.StoryArc.ids():
+		if id != "boat":
+			QuestBook.mark_done(career.intro, id)
+	var story := StoryQuests.new()
+	story.wallet = career
+	story.hud = hud
+	var race := _make_race(map, hud, v2) as BoatRace
+	race.autopilot = false
+	race.wallet = career
+	race.invites = {"boat": ["Szprotka", "Sprat"]}
+	story.add({"id": "boat", "call": race.ring})
+	race.board()
+	for round_number in StoryQuests.BOAT_FAILURES:
+		race.stage = BoatRace.Stage.RACE
+		for ring in BoatRace.MISSES:
+			race._miss(0, ring)
+		race._out()  # repeated detection after elimination contributes nothing
+		if int(career.intro.get("qfail_boat", 0)) != round_number + 1:
+			_fail("one elimination must count as one unsuccessful round")
+		if round_number < StoryQuests.BOAT_FAILURES - 1:
+			hud.press(0)  # AGAIN, inside the same activity
+	if hud.buttons != 3:
+		_fail("the third unsuccessful round must offer retry, quit and skip")
+	else:
+		hud.press(2)
+		hud.press(0)
+		if QuestBook.StoryArc.is_skipped("boat", career.intro) or race.stage != BoatRace.Stage.OUT:
+			_fail("BACK on the skip confirmation must restore the elimination")
+		hud.press(2)
+		var main: Main
+		if v2:
+			main = Main.new()
+			main.boat_race = race
+			race.v2_camera_reset.connect(main.boat_camera_reset)
+			main.fcam.lead = Vector3.FORWARD * 12.0
+		hud.press(1)
+		if v2:
+			_ok(not race.v2_camera(main.flying) and main.fcam.lead == Vector3.ZERO
+					and race.v2_states.is_empty() and race._streaks == null and not race.nitro_on,
+					"v2 story skip: cleanup releases the overlay, tanks, nitro and camera")
+			main.free()
+		if not QuestBook.StoryArc.is_skipped("boat", career.intro) or not race.idle() or race.boating() \
+				or career.zl != 0 or career.respect != 0 or not career.jobs.is_empty():
+			_fail("confirmed skip must restore the vehicle and clear the finale without a payout")
+	race.free()
+	story.free()
+	career.free()
 
 
 func _free(race: Node, map: WaterMap) -> void:
@@ -497,7 +632,7 @@ func _ok(cond: bool, what: String) -> void:
 
 
 ## A fresh race, its hud, wallet, dialogue, car and director; the car far away, idle, noon.
-func _rig(seed_value := 5) -> void:
+func _rig(seed_value := 5, v2 := false) -> void:
 	if _pw != null:
 		_pw.free()
 	_pw = Node3D.new()
@@ -516,6 +651,7 @@ func _rig(seed_value := 5) -> void:
 	_nl = 0
 	_far()
 	_r = BoatRace.new()
+	_r.v2 = v2
 	_r.hud = _h
 	_r.dialogue = _dlg
 	_r.wallet = _wallet
@@ -666,6 +802,12 @@ func _play(_water: WaterMap) -> void:
 	_p_scrub()
 	_p_arcade()
 	await _p_breaks()
+	_p_handling_profiles()
+	_p_v2_lifecycle()
+	_p_v2()
+	_p_v2_course()
+	_p_v2_autopilot()
+	await _p_v2_frame_growth()
 	if OS.get_environment("BOAT_DEBUG") != "":
 		print("check_boat_race: the play took %.1f s" % (float(Time.get_ticks_msec() - t0) / 1000.0))
 
@@ -1097,6 +1239,7 @@ func _p_marina() -> void:
 	_h.context_pressed.emit("boat")
 	_ok(_r.stage == BoatRace.Stage.MENU and _r.phase == Activity.Phase.RUN, "the pill opens the marina's card")
 	_ok(_h.card == "PRZYSTAŃ · wybierz łódź" and _h.buttons == BoatRace.FLEET.size() + 1 and _h.accent == BoatRace.FREE_COLOUR, "the marina's card: its title, a button a boat and WYŚCIG, in FREE_COLOUR")
+	_ok(_h.card_modal, "the marina owns D-pad selection for all four choices")
 	_ok(_h.pill == "" and _r.busy() and not _r.boating(), "the pill is down, busy, not boating")
 	_ok(_r._auto_button() == -1, "MENU: the autopilot's button is -1")
 	_r.autopilot = true
@@ -1498,6 +1641,439 @@ func _p_arcade() -> void:
 		st.set_speed(1.0, true, STEP)
 	_ok(absf(st.amount - BoatStreaks.NITRO_A) < 0.02, "streaks: stronger on nitro (%.2f)" % st.amount)
 	st.free()
+
+
+## V2 uses the normal grid, control frame and race tick with an isolated flight and pier contact.
+func _p_handling_profiles() -> void:
+	# Values at the normal entry points, after the original speed and turn scaling.
+	var expected := {
+		Boat.Kind.RUNABOUT: [39.9, 12.35, 2.17, 1.1, 3.2, 6.0, 6.0, 0.86],
+		Boat.Kind.SKUTER: [38.0, 18.05, 3.5, 0.7, 2.2, 6.0, 6.0, 0.95],
+		Boat.Kind.ELECTRIC: [33.25, 14.25, 2.03, 1.8, 4.2, 6.0, 6.0, 0.86],
+		Boat.Kind.OFFSHORE: [51.3, 5.7, 1.33, 1.4, 3.0, 6.0, 6.0, 0.97],
+	}
+	for flagged in [false, true]:
+		_rig(7, flagged)
+		var runabout: Boat = _r.boats[0]
+		if not flagged:
+			_expect_handling(runabout, expected[Boat.Kind.RUNABOUT])
+		else:
+			_ok(is_equal_approx(runabout.top(), 40.0) and runabout.yaw_response == 9.0
+					and runabout.yaw_release == 12.0 and runabout.wall_speed_keep == 0.60,
+					"v2 handling is installed on the flagged race hull")
+		for b: Boat in _r.fleet:
+			_expect_handling(b, expected[b.kind])
+
+
+func _expect_handling(b: Boat, expected: Array) -> void:
+	var actual := [b.top(), float(b.spec["pull"]), float(b.spec["turn"]), float(b.spec["grip0"]),
+			float(b.spec["grip1"]), b.yaw_response, b.yaw_release, float(b.spec.get("land_keep", 0.86))]
+	for i in expected.size():
+		_ok(is_equal_approx(actual[i], expected[i]), "%s legacy handling field %d = %.2f" %
+				[Boat.Kind.keys()[b.kind], i, expected[i]])
+	_ok(b.rudder_loss == 0.30 and b.air_steering == 0.25 and b.wall_speed_keep == 0.0,
+			"unprofiled hull keeps legacy rudder, air and contact response")
+
+
+func _p_v2_lifecycle() -> void:
+	for exit in ["finish", "abort", "leave", "retry", "recover", "mission close", "destroyed hull", "scene exit"]:
+		_rig(7, true)
+		_r.board()
+		_fr(BoatRace.COUNT + STEP)
+		var main := Main.new()
+		main.boat_race = _r
+		_r.v2_camera_reset.connect(main.boat_camera_reset)
+		var audio := Main.Sfx.new()
+		var loop := AudioStreamPlayer.new()
+		audio.add_child(loop)
+		audio._loops["boat_nitro_loop"] = loop
+		audio._level["boat_nitro_loop"] = 1.0
+		audio._quiet["boat_nitro_loop"] = 0.0
+		_r.sfx = audio
+		_r.nitro_on = true
+		_r._flame.visible = true
+		audio.boat_nitro = true
+		audio.motor_pitch = 1.15
+		_h.nitro_taps = 1
+		var overlay := BoatStreaks.new()
+		overlay.enable_guide()
+		_h.add_child(overlay)
+		overlay.show()
+		_r._streaks = overlay
+		var gate: MeshInstance3D = _r._ring_nodes[0]
+		var pad: MeshInstance3D = _r._ramp_nodes[0]
+		_r.player.vel = Vector2(0.0, -40.0)
+		_r.camera_lead(main.fcam, 80.0, 1.0)
+		# Prime the same tracking window and look state the real camera uses.
+		main.fcam.focus_step(Vector3.ZERO, main.fcam.lead, Basis.IDENTITY, 80.0, 8.0, 1.0)
+		main._boat_look = Vector2(4.0, 2.0)
+		_ok(_r.v2_camera(main.flying) and main.fcam.lead.length() > 1.0, exit + ": boat lead was active")
+		main.flying = true
+		_ok(not _r.v2_camera(main.flying), exit + ": helicopter uses its own lead path")
+		main.flying = false
+		var old_tank: V2.Racer = _r.v2_states[0]
+		if exit in ["leave", "retry"]:
+			_r._out()
+			_ok(_r.v2_states.is_empty() and not _r.v2_camera(), exit + ": elimination retired the grid")
+			# The result-card view may build up car lead before its next button is pressed.
+			main.fcam.lead = Vector3.FORWARD
+		match exit:
+			"finish":
+				var goal: Dictionary = _r.rings.back()
+				var at := V2.centre(goal)
+				var right := V2.across(goal)
+				var forward := Vector2(-right.y, right.x)
+				_r.racers[0]["next"] = _r.rings.size() - 1
+				_r.racers[0]["prev"] = at - forward * 2.0
+				_r.player.pos = at + forward * 2.0
+				_r._check_rings(0)
+				_r._race_tick(STEP)
+				_ok(_r.stage == BoatRace.Stage.DONE, "v2 finish crossing opened the result")
+			"abort":
+				_h.abort_pressed.emit()
+			"leave":
+				_h.press(1)
+			"retry":
+				_h.press(0)
+			"recover":
+				_ok(_r.recover_player(), "v2 recovery closes the stuck race")
+			"mission close":
+				_r.run_story = "boat"
+				_r.story_closed = func(_id: String) -> bool: return true
+				_r._process(STEP)
+			"destroyed hull":
+				_r.player.free()
+				_r._process(STEP)
+			"scene exit":
+				_pw.remove_child(_r)
+		_ok(not _r.v2_camera() and main.fcam.lead == Vector3.ZERO
+				and main.fcam._window == Vector3.INF and main._boat_look == Vector2.ZERO,
+				exit + ": car lead path starts with a cleared frame")
+		_ok(not overlay.visible and overlay.is_queued_for_deletion() and _r._streaks == null
+				and not gate.visible and gate.is_queued_for_deletion() and not pad.visible
+				and pad.is_queued_for_deletion(), exit + ": old overlay is hidden and queued for deletion")
+		_ok(not audio.boat_nitro and audio.motor_pitch == 1.0 and audio._level["boat_nitro_loop"] == 0.0
+				and not _r.nitro_on and (not is_instance_valid(_r._flame) or not _r._flame.visible)
+				and _h.nitro_taps == 0, exit + ": nitro loop, flame and touch edges were cleared")
+		if exit == "retry":
+			_ok(_r.stage == BoatRace.Stage.COUNTDOWN and _r.v2_states.size() == 4 and _r.v2_states[0] != old_tank,
+					"retry starts a new grid with new tanks and cleared camera")
+		else:
+			_ok(_r.v2_states.is_empty() and _r._ring_nodes.is_empty() and _r._ramp_nodes.is_empty()
+					and not _h.capture_nitro_taps, exit + ": grid state and touch capture were removed")
+		_r.v2_camera_reset.disconnect(main.boat_camera_reset)
+		_r.sfx = null
+		audio.free()
+		main.free()
+		if exit == "destroyed hull":
+			_r.board()
+			_ok(is_instance_valid(_r.player) and _r.stage == BoatRace.Stage.COUNTDOWN, "v2 can board a replacement hull")
+		if exit == "scene exit":
+			_r.free()
+	_rig(7, true)
+	var main := Main.new()
+	main.boat_race = _r
+	_r.ring()
+	_ok(_r.phase == Activity.Phase.RING and not _r.v2_camera(main.flying) and main.fcam.lead == Vector3.ZERO,
+			"v2 flag leaves the ringing phone on the car camera")
+	main.free()
+
+
+func _p_v2() -> void:
+	_rig(7, true)
+	_r.board()
+	var me: Boat = _r.boats[0]
+	var sz: Boat = _r.boats[1]
+	var tank: V2.Racer = _r.v2_states[0]
+	var rival_tank: V2.Racer = _r.v2_states[1]
+	var grid_gap := (sz.pos - me.pos).dot(_r.flow_dir.normalized())
+	_ok(absf(grid_gap) < 0.001 and tank.energy == 100 and rival_tank.energy == 100, "v2: Szymek starts level on the same charge")
+	_ok(_h.nitro_display == [true, 0.5, 2, false] and _r.crates.is_empty(), "v2: two HUD segments and no crates")
+	_r.pad_frame(true, false)
+	_fr(BoatRace.COUNT + STEP)
+	_ok(_r.stage == BoatRace.Stage.RACE and _r._false_t == 0.0 and tank.energy == 100, "v2: held gas at START carries no penalty")
+	_r.pad_frame(false, false)
+	_fr(STEP)
+	_r.pad_frame(true, false)
+	_fr(STEP)
+	_ok(tank.energy == 125, "v2: a fresh gas press in the rocket window adds 25")
+
+	# Latch a touch even though it has already been released when the control frame reads it.
+	_h.nitro_taps = 1
+	var lit_frames := 0
+	for i in roundi(V2.BURN_TIME / STEP) + 2:
+		_r.pad_frame(false, false)
+		_fr(STEP)
+		lit_frames += int(_r.nitro_on)
+	_ok(lit_frames == 99 and tank.energy == 25 and _r.nitro_burns == 1, "v2: a released tap spends exactly 100 for 1.65 s")
+	_ok(_h.nitro_display == [true, 0.125, 2, false], "v2: the disc shows energy and burn state")
+
+	tank.energy = 200
+	_h.nitro_taps = 1
+	_h.nitro_held = true
+	for i in roundi((V2.BURN_TIME + 0.35) / STEP):
+		_r.pad_frame(false, false)
+		_fr(STEP)
+	_ok(tank.energy == 100 and _r.nitro_burns == 2 and not _r.nitro_on, "v2: holding the disc never starts another burn")
+
+	_h.nitro_held = false
+	_h.nitro_taps = 1
+	_r.pad_frame(false, false)
+	_fr(STEP)
+	tank.energy = 100
+	me.wave = func(_x: float, _z: float) -> float: return 0.0
+	me.solid = Callable()
+	me.others = []
+	me.vel = me.forward() * 30.0
+	me.air = true
+	me.y = 1.1
+	me.vy = 6.0
+	_fr(0.20)
+	_h.nitro_taps = 1
+	_r.pad_frame(false, false)
+	_fr(STEP)
+	_ok(tank.energy == 100 and tank.tricks == 1 and tank.trick and _r.nitro_on, "v2: a mid-burn air tap starts one trick for zero energy")
+	_fr(0.8)
+	_ok(not me.air and me.body_spin == 0.0 and tank.energy == 150 and _toast("Salto szprotki!"), "v2: an aligned landing awards 50 and resets the cosmetic spin")
+
+	var gate: Dictionary = _r.rings[0]
+	var centre := Vector2(float(gate["x"]), float(gate["z"]))
+	var heading := Vector2(sin(float(gate["yaw"])), cos(float(gate["yaw"])))
+	var right := Vector2(heading.y, -heading.x)
+	var wedge := centre + right * float(gate["in"]) * (float(gate["w"]) * 0.5 - 1.0)
+	_r.racers[0]["prev"] = wedge - heading
+	me.pos = wedge + heading
+	tank.energy = 190
+	_r._check_rings(0, STEP)
+	_ok(tank.energy == 200, "v2: a gold wedge caps energy at 200")
+
+	_r.racers[1]["prev"] = centre - heading
+	sz.pos = centre + heading
+	rival_tank.energy = 100
+	_r._check_rings(1, STEP)
+	V2.before_boat(_r, 1, STEP, true)
+	_ok(rival_tank.energy == 112 and int(_r.racers[1]["rhythm"]) == 0 and sz.boost == 1.0, "v2: a rival gate pays charge with no rhythm or permanent nitro")
+
+	var pier: Vector3 = _r._piers.values()[0][0]
+	me.solid = _r.solid_at
+	me.pos = Vector2(pier.x + pier.z + me.radius() - 0.5, pier.y)
+	me.vel = Vector2(-32.0, 24.0)
+	me._solids()
+	_ok(me.bumped > 0.0 and me.speed() >= 24.0, "v2: a baked pier hit at 40 m/s leaves at least 24 m/s")
+	_h.abort_pressed.emit()
+
+	_rig(7, true)
+	_r.board()
+	_fr(BoatRace.COUNT + STEP)
+	tank = _r.v2_states[0]
+	tank.energy = 200
+	_h.nitro_taps = 1
+	_r.pad_frame(false, false)
+	_fr(V2.BURN_TIME - 0.15)
+	_h.nitro_taps = 1
+	_r.pad_frame(false, false)
+	_fr(STEP)
+	_ok(tank.energy == 100 and tank.buffered and _r.nitro_burns == 1, "v2: a late press queues without spending yet")
+	_fr(0.16)
+	_ok(tank.energy == 0 and not tank.buffered and _r.nitro_burns == 2 and _r.nitro_on, "v2: the buffered press spends one charge at the end of the first burn")
+	_h.abort_pressed.emit()
+
+
+func _p_v2_course() -> void:
+	_rig(7, true)
+	_r.board()
+	_fr(BoatRace.COUNT + STEP)
+	var forks: Array[int] = []
+	for i in _r.rings.size():
+		if _r.rings[i].has("narrow"):
+			forks.append(i)
+	_ok(forks.size() == 1 and _r.rings[forks[0]]["i"] == V2.FORK_LINE, "v2: Poniatowski has a single shared fork gate")
+	if forks.size() != 1:
+		return
+	var fork_i := forks[0]
+	var gate: Dictionary = _r.rings[fork_i]
+	var narrow: Dictionary = gate["narrow"]
+	var tank: V2.Racer = _r.v2_states[0]
+	var right := V2.across(gate)
+	var forward := Vector2(-right.y, right.x)
+	var wide_at := V2.centre(gate)
+	var short_at := V2.centre(narrow)
+	var racer: Dictionary = _r.racers[0]
+	var r: Boat = _r.boats[0]
+	for test: Array in [[wide_at, 12, 0], [short_at, 100, 0],
+			[wide_at.lerp(short_at, 0.5), 0, 1], [wide_at + right * 13.2, 0, 1]]:
+		var at: Vector2 = test[0]
+		racer["next"] = fork_i
+		racer["misses"] = 0
+		racer["prev"] = at - forward * 2.0
+		r.pos = at + forward * 2.0
+		tank.energy = 0
+		_r._check_rings(0, STEP)
+		_r._check_rings(0, STEP)
+		_ok(racer["next"] == fork_i + 1 and tank.energy == test[1] and racer["misses"] == test[2],
+				"v2: fork crossing at %s advances once, pays %d, misses %d" % test)
+	_ok(_toast("SKRÓT!"), "v2: narrow opening shows the shortcut toast")
+	_ok(_r._crossing(gate, short_at + forward, short_at - forward) == 0, "v2: a reverse crossing cannot score")
+	_ok(_r._ring_aim(2, fork_i, _r.RIVALS[1]).is_equal_approx(wide_at)
+			and _r._ring_aim(3, fork_i, _r.RIVALS[2]).is_equal_approx(short_at), "v2: rival drivers take their own opening")
+
+	for opening: Dictionary in [gate, narrow]:
+		var c := V2.centre(opening)
+		var width := float(opening["w"])
+		var a := c - right * width * 0.5
+		var b := c + right * width * 0.5
+		var pier_gap := INF
+		for cell: Array in _r._piers.values():
+			for pier: Vector3 in cell:
+				var p := Vector2(pier.x, pier.y)
+				pier_gap = minf(pier_gap, p.distance_to(Geometry2D.get_closest_point_to_segment(p, a, b)) - pier.z)
+		var shore_gap := INF
+		var samples := ceili(width / 0.25)
+		for i in samples + 1:
+			var p := a.lerp(b, float(i) / samples)
+			shore_gap = minf(shore_gap, _pm.shore_distance(p.x, p.y))
+		_ok(pier_gap >= 7.0 and shore_gap >= 11.0, "v2: %.0f m opening clears piers by %.2f m and shore by %.2f m" % [width, pier_gap, shore_gap])
+
+	var training: Dictionary = _r.ramps[0]
+	_ok(training.get("training", false) and V2.centre(training).is_equal_approx(_r.line[V2.TRAINING_LINE]),
+			"v2: the training ramp is centred on baked line sample %d" % V2.TRAINING_LINE)
+	var landing_gap := INF
+	for i in range(V2.TRAINING_LINE + 1, V2.TRAINING_LINE + 7):
+		var p: Vector2 = _r.line[i]
+		for side: float in [-1.0, 0.0, 1.0]:
+			var sample := p + V2.across(training) * side * float(training["w"]) * 0.5
+			landing_gap = minf(landing_gap, _pm.shore_distance(sample.x, sample.y))
+	_ok(landing_gap >= 11.0, "v2: the training ramp has a clear landing as wide as the pad")
+
+	# PT-31/PT-32: both a covered and an off-screen opening need room for the edge marker.
+	var inside := Rect2(18, 18, 624, 330)
+	var panels: Array[Rect2] = [Rect2(160, 0, 360, 105)]
+	var half := Vector2(26, 22)
+	for aim: Vector2 in [Vector2(340, 55), Vector2(340, -80)]:
+		var edge := BoatStreaks.edge_guide(aim, inside, panels, half)
+		var box := Rect2(edge - half, half * 2.0)
+		_ok(inside.encloses(box) and not panels[0].intersects(box), "v2: edge guide fits clear of the race panel")
+
+	var camera := BoatRace.FollowCamera.new()
+	var basis := Basis(Vector3.RIGHT, -PI / 6.0)
+	r.vel = Vector2(0, -40)
+	var lead := V2.camera_lead(r, camera, 80.0, 3.0)
+	var tracked := V2.frame_focus(r, lead, Vector3.ZERO, basis, 80.0)
+	var screen_y := 0.5 + tracked.dot(basis.y) / 80.0
+	_ok(lead.distance_to(Vector3(0, 0, -38)) < 0.01 and screen_y >= 0.62 and screen_y <= 0.68,
+			"v2: boat velocity leads 38 m at 40 m/s and frames the hull low on screen")
+	_r.nitro_on = true
+	_ok(_r.view_k(1.0) <= 1.05, "v2: nitro widening stays within 1.05x")
+	_r.nitro_on = false
+
+	var szymek: V2.Racer = _r.v2_states[1]
+	var rival: Boat = _r.boats[1]
+	racer["li"] = V2.DUEL_SETUP
+	_r.racers[1]["li"] = V2.DUEL_SETUP - 4.0
+	_r.seen = func(_p: Vector3) -> bool: return true
+	V2.before_boat(_r, 1, STEP, true)
+	_ok(rival.boost == 1.0, "v2: the finale gives no catch-up while Szymek is on screen")
+	_r.seen = func(_p: Vector3) -> bool: return false
+	V2.before_boat(_r, 1, STEP, true)
+	_ok(rival.boost > 1.0, "v2: the finale helps a trailing Szymek off screen")
+	racer["li"] = V2.DUEL_START
+	tank.energy = 50
+	V2._start_duel(_r)
+	_ok(szymek.duel_started and szymek.energy == 200 and tank.energy == 150 and _toast("Szymek: Ostatnia prosta! Dawaj!"),
+			"v2: the finale starts once and charges both boats")
+	for i in roundi(2.0 * (V2.TELL_TIME + V2.BURN_TIME) / STEP) + 4:
+		V2.before_boat(_r, 1, STEP, true)
+		if i == 0:
+			_ok(is_equal_approx(szymek.tell, V2.TELL_TIME) and szymek.energy == 200
+					and _r.boats[1]._mesh.mesh == _r.v2_stern_mesh, "v2: stern lights warn before the first charge")
+	_ok(szymek.duel_burns == 2 and szymek.energy == 0 and szymek.tell == 0.0, "v2: Szymek signals and uses two charges")
+	V2._start_duel(_r)
+	_ok(tank.energy == 150 and szymek.energy == 0, "v2: crossing the sprint trigger again cannot refill either boat")
+	_h.abort_pressed.emit()
+
+
+func _p_v2_autopilot() -> void:
+	var start := OS.get_environment("BOAT_SEED")
+	var first_seed := int(start) if not start.is_empty() else 1
+	var close := 0
+	var gaps: Array[String] = []
+	for seed_value in range(first_seed, first_seed + 10):
+		_rig(seed_value, true)
+		_r.autopilot = true
+		_r.board()
+		var tank: V2.Racer = _r.v2_states[0]
+		var gap := INF
+		var frames := roundi(165.0 / STEP)
+		for i in frames:
+			if seed_value == first_seed or _r.stage != BoatRace.Stage.RACE:
+				_r._process(STEP)
+			else:
+				# Same movement and rules, without rebuilding effects during the nine gap probes.
+				_r._step_race(STEP)
+			if gap == INF and not _r.v2_states.is_empty() and _r.v2_states[1].duel_started:
+				gap = _r.boats[0].pos.distance_to(_r.boats[1].pos) if not _r.racers[1]["out"] else INF
+				if seed_value != first_seed:
+					break
+			if _r.stage not in [BoatRace.Stage.COUNTDOWN, BoatRace.Stage.RACE]:
+				break
+		close += int(gap <= 20.0)
+		gaps.append("%d:%.1f" % [seed_value, gap])
+		if seed_value == first_seed:
+			_ok(_r.stage == BoatRace.Stage.DONE and _r.nitro_burns > 0, "v2: the player autopilot burns a charge and finishes (seed %d, line %.1f)"
+					% [seed_value, float(_r.racers[0]["li"])])
+			_ok(tank.ramps_paid.has(0), "v2: the player autopilot takes and lands the training ramp")
+		_h.abort_pressed.emit()
+	print("check_boat_race: v2 duel at line 288, %d/10 within 20 m (%s)" % [close, ", ".join(gaps)])
+	_ok(close >= 8, "v2: Szymek is within 20 m at line 288 in at least eight of ten seeds")
+
+
+func _p_v2_frame_growth() -> void:
+	var old: Vector2 = await _frame_growth(false)
+	var now: Vector2 = await _frame_growth(true)
+	print("check_boat_race: 300 race frames grow v1 %d objects / %.0f B, v2 %d objects / %.0f B" % [old.x, old.y, now.x, now.y])
+	_ok(now.x <= maxf(old.x, 0.0), "v2 frame growth: object count grows %d (v1 %d)" % [now.x, old.x])
+	# MEMORY_STATIC counts live bytes in a debug build, headless too. The shared race code (wakes,
+	# foam, rival driver) grows the same in v1, so v2 is held to v1's growth plus 16 KiB.
+	_ok(now.y <= maxf(old.y, 0.0) + 16 * 1024, "v2 frame growth: static memory grows %.0f B, v1 %.0f B (v1 + 16 KiB allowed)" % [now.y, old.y])
+
+
+## Objects and static memory added over 300 fixed race steps after a warm-up, v1 or v2 on seed 1.
+func _frame_growth(v2: bool) -> Vector2:
+	_rig(1, v2)
+	_r.autopilot = true
+	_r.set_process(false)
+	var hud := Main.Hud.new()
+	_pw.add_child(hud)
+	_r.hud = hud
+	var camera := Camera3D.new()
+	camera.projection = Camera3D.PROJECTION_ORTHOGONAL
+	camera.size = 90.0
+	camera.rotation_degrees.x = -60.0
+	_pw.add_child(camera)
+	camera.make_current()
+	_r.board()
+	for i in roundi((BoatRace.COUNT + 12.0) / STEP):
+		camera.position = _r.player.position + Vector3(0.0, 70.0, 40.0)
+		_r._process(STEP)
+	for i in 3:
+		await process_frame
+	if v2:
+		var overlay: BoatStreaks = _r._streaks
+		_ok(_r.stage == BoatRace.Stage.RACE and overlay != null and overlay._guide_count > 0,
+				"v2 frame growth: warm-up reaches live race with an active guide")
+	var start_time: float = _r.clock_t
+	var objects := int(Performance.get_monitor(Performance.OBJECT_COUNT))
+	var memory := Performance.get_monitor(Performance.MEMORY_STATIC)
+	for i in 300:
+		camera.position = _r.player.position + Vector3(0.0, 70.0, 40.0)
+		_r._process(STEP)
+	var grown := Vector2(int(Performance.get_monitor(Performance.OBJECT_COUNT)) - objects,
+			Performance.get_monitor(Performance.MEMORY_STATIC) - memory)
+	_ok(_r.stage == BoatRace.Stage.RACE and is_equal_approx(_r.clock_t - start_time, 300 * STEP),
+			"frame growth: all 300 steps ran in the race (v2 %s)" % v2)
+	_pw.free()
+	_pw = null
+	return grown
 
 
 # What the deliberate breaks found missing above: 119 changes made on purpose to boat_race.gd

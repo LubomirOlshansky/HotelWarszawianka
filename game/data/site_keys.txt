@@ -28,6 +28,7 @@ atrium_plaza
 auditorium_maximum
 babka
 bagienski
+bankowy_east
 barbakan
 barka_barkas
 barka_biala
@@ -486,6 +487,7 @@ dom_oficerski
 dom_parafialny_barbara
 dom_partii
 dom_pod_krolami
+dom_polonii
 dom_poselski
 dom_studencki_4
 dom_technika
@@ -709,6 +711,7 @@ mariensztat
 marina
 marszalkowska94
 marszalkowska99
+mbpr
 mdm
 medyczna
 memorial_wolnego_slowa
@@ -806,6 +809,7 @@ pasaz_muranow
 pasaz_saski
 pasta
 pauza_ochota
+pawilon_512
 pawilon_tanca
 pawilony
 pepeo_tower
@@ -1393,10 +1397,12 @@ tapczan
 tarasy
 tarasy_plaza
 targowa33a
+targowa74
 targowa_east
 targowa_west_81
 targowa_west_83
 teatr
+teatr_narodowy
 teatr_polski
 teppera_duckerta
 teresy

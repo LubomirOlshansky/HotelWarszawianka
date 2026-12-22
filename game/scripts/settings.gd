@@ -102,6 +102,11 @@ var pitch := FollowCamera.DEFAULT_PITCH
 ## F 2026-12-03: DEV → "Okno przez budynki (test)", the see-through window's size as a share of the
 ## game's (follow_camera.gd GHOST_SCALES; 1 the default). Key "ghost_scale".
 var ghost_scale := 1.0
+## Circle Back, the chair race's 3D floor (chair_race.gd, scripts/chair3d/): DEV → "Krzesła 3D · Chairs 3D",
+## key "chairs_3d". On (F 2026-12-18: in the Saturday build), the Spire's lift offers floor 38 beside
+## floor 45 on phones at High and up (chair_race.gd `offers_3d`); Low and Medium, or off, keep the pixel
+## race alone and load no 3D asset.
+var chairs_3d := true
 ## F, 2026-11-17: the camera view (follow_camera.gd VIEW_*): 0 the game's (the default), 1 top-down
 ## (main.gd `top_down`: straight down, north up), 2 aerial (the website's high view). DEV →
 ## "Widok kamery · Camera view", key "camera_view". 2026-12-05: 3 the rising chase (Obraz →
@@ -121,6 +126,10 @@ var test_device := false
 ## story PR 2 (F: "Tajny klient ON for everyone"), saved under "tajny_on" so an older file's "tajny"
 ## off (the old default) does not keep it off.
 var tajny := true
+## The 3D padel court beside the pixel one (padel_door.gd offers_3d), DEV → "Padel 3D": AUTO (-1, on
+## where the graphics run at High or better, the pixel match alone on weaker phones), 0 off, 1 on.
+## Saved as "padel_3d_mode" so the old on/off key (off by default) does not hold it off.
+var padel_3d := AUTO
 var promo_shots := PackedStringArray()
 ## Loop 2e: main.gd STYLES (Sharp, Fine, Clean, Chunky). The Retro filter setting (key display/vhs) was removed
 ## 2026-11-22 (F: it did not work on phones); an old file that still has the key is simply not read.
@@ -147,9 +156,13 @@ var map_look_chosen := false:
 ## the zones either way, and the footway clamp is not part of it.
 var zone_cap := false
 ## H1 (F 2026-11-22): the Realnie switch, the car with weight (car.gd GROUNDED, F 2026-11-04 "too
-## arcade"): 0 off (the default), 1 on. DEV page, key "handling" (before H1 it held 0 Cruise,
-## 1 Sport, 2 Grounded; `load` moves those saves over).
-var handling := 0
+## arcade"): 0 off, 1 on (the default since F 2026-12-21: "the realistic one drifts better, make it
+## the default"; a save from before, `handling_default` under 1, starts on once, then keeps the
+## player's choice). DEV page, key "handling" (before H1 it held 0 Cruise, 1 Sport, 2 Grounded;
+## `load` moves those saves over).
+var handling := 1
+## The `handling_default` the save writes: 1 the Realnie default (2026-12-21).
+const HANDLING_DEFAULT := 1
 ## H1: „Charakter jazdy" 0..1, Spokojnie to Sportowo (car.gd set_character, CRUISE_AT), one slider
 ## for what Cruise/Sport and the sensitivity did. Settings → Jazda, key "character".
 ## About two thirds of the way to Sport's steering, with Cruise's grip (car.gd CRUISE_AT).
@@ -270,6 +283,7 @@ func load_file() -> void:
 	music = clampf(float(cfg.get_value("sound", "music", music)), 0.0, 1.0)
 	effects = clampf(float(cfg.get_value("sound", "effects", effects)), 0.0, 1.0)
 	perf = bool(cfg.get_value("debug", "perf", perf))
+	chairs_3d = bool(cfg.get_value("debug", "chairs_3d", chairs_3d))
 	fps = int(cfg.get_value("display", "fps", fps))
 	if not fps in FPS:
 		fps = FPS[0]
@@ -291,6 +305,7 @@ func load_file() -> void:
 	promo = bool(cfg.get_value("debug", "promo", promo))
 	test_device = bool(cfg.get_value("debug", "test_device", test_device))
 	tajny = bool(cfg.get_value("debug", "tajny_on", tajny))
+	padel_3d = clampi(int(cfg.get_value("debug", "padel_3d_mode", 1 if bool(cfg.get_value("debug", "padel_3d", false)) else AUTO)), AUTO, 1)
 	promo_shots = PackedStringArray(cfg.get_value("debug", "promo_shots", promo_shots))
 	zone_cap = bool(cfg.get_value("game", "zone_cap", zone_cap))
 	if cfg.has_section_key("game", "character"):
@@ -300,6 +315,8 @@ func load_file() -> void:
 		character = migrate_character(int(cfg.get_value("game", "handling", 0)),
 				float(cfg.get_value("game", "sensitivity", 0.5)))
 		handling = 1 if int(cfg.get_value("game", "handling", 0)) == 2 else 0
+	if int(cfg.get_value("game", "handling_default", 0)) < HANDLING_DEFAULT:
+		handling = 1
 	lane_assist = bool(cfg.get_value("game", "lane_assist", lane_assist))
 	if int(cfg.get_value("game", "lane_assist_default", 0)) < LANE_ASSIST_DEFAULT:
 		lane_assist = false
@@ -358,6 +375,7 @@ func save() -> void:
 	cfg.set_value("sound", "music", snappedf(music, 0.01))
 	cfg.set_value("sound", "effects", snappedf(effects, 0.01))
 	cfg.set_value("debug", "perf", perf)
+	cfg.set_value("debug", "chairs_3d", chairs_3d)
 	cfg.set_value("display", "fps", fps)
 	cfg.set_value("display", "style", style)
 	cfg.set_value("display", "grade", grade)
@@ -371,9 +389,11 @@ func save() -> void:
 	cfg.set_value("debug", "promo", promo)
 	cfg.set_value("debug", "test_device", test_device)
 	cfg.set_value("debug", "tajny_on", tajny)
+	cfg.set_value("debug", "padel_3d_mode", padel_3d)
 	cfg.set_value("debug", "promo_shots", promo_shots)
 	cfg.set_value("game", "zone_cap", zone_cap)
 	cfg.set_value("game", "handling", handling)
+	cfg.set_value("game", "handling_default", HANDLING_DEFAULT)
 	cfg.set_value("game", "character", snappedf(character, 0.05))
 	cfg.set_value("game", "lane_assist", lane_assist)
 	cfg.set_value("game", "lane_assist_default", LANE_ASSIST_DEFAULT)

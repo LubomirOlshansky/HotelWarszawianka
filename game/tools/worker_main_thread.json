@@ -9,8 +9,10 @@
 			"why": "the house catalogue, outlines and district walls are cached by map_builder._make_shared before sector workers start"},
 		{"script": "map_builder.gd", "func": "_make_shared",
 			"why": "the shared materials and meshes, made by setup and setup_streamed before the streamer starts"},
-		{"script": "map_builder.gd", "func": "_mark_glow",
-			"why": "a helper of _make_shared (the lamp heads, the shelter posters), through _mark_head"},
+		{"script": "furniture_models.gd", "func": "mark_glow",
+			"why": "the lamp heads and shelter posters are marked while map_builder makes the shared meshes at setup"},
+		{"script": "furniture_models.gd", "func": "fixture_material",
+			"why": "map_builder makes the shared fixture material at setup before workers use it"},
 		{"script": "map_builder.gd", "func": "set_tree_detail",
 			"why": "the settings' fine trees, from main.gd on the main thread"}
 	]

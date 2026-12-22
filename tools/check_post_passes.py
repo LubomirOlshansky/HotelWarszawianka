@@ -7,7 +7,7 @@ that list in the same change.
 Usage: python3 -I tools/check_post_passes.py [MAP_DIR] [--only=a,b] [--verbose]
 
 bake_osm.py ends with passes that each run on a finished map (road_fixes, lane_tapers,
-zamek_ramps, defilad_obelisk, object_fixes, ..., lane_links, object_types, parked_thin, barrier_gates last) and the same code is re-run on main's map whenever its rules
+zamek_ramps, defilad_obelisk, object_fixes, ..., lane_links, object_types, parked_thin, barrier_tiers, barrier_gates, signal_bindings, bake_furniture last) and the same code is re-run on main's map whenever its rules
 change. A pass that is not idempotent drifts the map every time it is run, so a re-bake and a
 re-run disagree. This runs each pass once, alone, on a fresh copy of MAP_DIR/centrum.json (default
 game/map; nothing is written) and fails when the map changed. It needs no raw data, only
@@ -29,7 +29,9 @@ def canon(d):
 
 
 def passes(map_dir):
-    import road_fixes, lane_tapers, zamek_ramps, defilad_obelisk, kladka, lim_bridge, object_fixes, road_profiles, rail_covers, lane_links, parked_thin, object_types, varso_lot, barrier_gates, powisle_ground, quay_water, roof_parts
+    import road_fixes, lane_tapers, zamek_ramps, defilad_obelisk, kladka, lim_bridge, object_fixes, road_profiles, rail_covers, lane_links, parked_thin, object_types, varso_lot, barrier_gates, barrier_tiers, powisle_ground, quay_water, roof_parts, bankowy_ground, deska_ground
+    import signal_bindings
+    import bake_furniture
     return [
         ("road_fixes", lambda d: road_fixes.apply(d)),
         ("lane_tapers", lambda d: lane_tapers.apply(d)),
@@ -40,18 +42,26 @@ def passes(map_dir):
         ("object_fixes", lambda d: object_fixes.apply(d)),
         ("road_profiles", lambda d: road_profiles.apply(d, map_dir)),
         ("rail_covers", lambda d: rail_covers.apply(d, map_dir)),
+        # Plac Bankowy's car park markings and arrows (2026-12-16), stamped, replaces its own src; before
+        # lane_links, which reads the arrows as the approaches' turn codes
+        ("bankowy_ground", lambda d: bankowy_ground.apply(d)),
         ("lane_links", lambda d: lane_links.apply(d)),
         # W3 of the walls look (TD-25): on a typed map only its v2 fixes run, once (the stamp's v)
         ("object_types", lambda d: object_types.apply(d, map_dir)),
         ("parked_thin", lambda d: parked_thin.apply(d, map_dir)),
         ("varso_lot", lambda d: varso_lot.apply(d)),
+        # WTS DESKA's garden, lawn and car park (2026-12-18), before barrier_gates (it reads the hedges)
+        ("deska_ground", lambda d: deska_ground.apply(d)),
         ("powisle_ground", lambda d: powisle_ground.apply(d)),
         # The river up to the Bella Wiślana quay wall and the Patton steps (2026-12-11)
         ("quay_water", lambda d: quay_water.apply(d)),
         # The Platinum Towers' cores up to their wall strips (2026-12-11)
         ("roof_parts", lambda d: roof_parts.apply(d)),
-        # W8 of the walls look (TD-25): the gates and gaps, last (they read the lines' final sc and hz)
+        ("barrier_tiers", lambda d: barrier_tiers.apply(d, map_dir)),
+        # W8 of the walls look (TD-25): the gates and gaps, after every line pass (they read the lines' final sc and hz)
         ("barrier_gates", lambda d: barrier_gates.apply(d, map_dir)),
+        ("signal_bindings", signal_bindings.apply),
+        ("bake_furniture", lambda d: bake_furniture.apply(d, map_dir)),
     ]
 
 

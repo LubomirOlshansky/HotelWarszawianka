@@ -7,7 +7,11 @@
 #                there and match their inputs (loop 3d-1: they are derived, not tracked, so
 #                tools/setup_map.sh --if-needed still makes them when missing or stale)
 #   --apk        a debug APK instead (build/android/nocnawarszawa-debug.apk, debug keystore),
-#                for `adb install` on a test phone
+#                for `adb install` on a test phone. It carries its OWN package id (DEV_PACKAGE
+#                below) and the name "Around Warsaw DEV", never the Play id: a debug-signed build
+#                under the Play package makes every later Google Play update fail on that phone
+#                (INSTALL_FAILED_UPDATE_INCOMPATIBLE, the signatures differ) until the app is
+#                uninstalled (the Nothing phone, 2026-12-21). tools/check_architecture.py rule 6.
 #
 # Needs (README, "Android (Google Play)"): Godot 4.7.2's Android export templates, the Android
 # SDK and a JDK set in Godot's editor settings, and the upload key at
@@ -15,6 +19,8 @@
 # (service nocnawarszawa-android-upload, account upload). No key, user or password is ever
 # written to export_presets.cfg: Godot reads them from the environment below.
 set -e
+# The package id of the debug APK (--apk): a second app beside the Play one, same game, own data.
+DEV_PACKAGE=com.olshanskysoft.nocnawarszawa.dev
 skip_city=0
 apk=0
 for arg in "$@"; do
@@ -49,8 +55,11 @@ print -r -- "{\"build\": \"${vcode:-dev}\", \"commit\": \"$(git -C .. rev-parse 
 if [[ ! -f map/lod2.bin || ! -f map/lod2.json || ! -f map/terrain.json ]]; then
 	../tools/setup_map.sh --full
 fi
-if (( skip_city )); then
-	../tools/setup_map.sh --if-needed
+# --skip-city reuses a city only when it is fresh AND baked with typed fences (daily review
+# 2026-12-17, platform #1: an iOS city, baked with panels, was packaged as it was); any other
+# state falls through to the bake below.
+if (( skip_city )) && python3 -I ../tools/check_map_data.py --fresh --barriers=typed; then
+	:
 else
 	# The same two steps as tools/export_ios.sh: the map split into 512 m sectors, then each
 	# sector's scene, the proxies and the index. Not --headless: the headless renderer discards
@@ -75,6 +84,11 @@ if (( apk )); then
 	cp export_presets.cfg ../build/android/.export_presets.cfg.bak
 	trap 'mv ../build/android/.export_presets.cfg.bak export_presets.cfg' EXIT
 	perl -0pi -e 's/(name="Android".*?gradle_build\/export_format=)1/${1}0/s' export_presets.cfg
+	# A different package id and name, so Play's own install (upload-key AAB, Play signing) and this
+	# debug-key APK never meet on a phone (see the header).
+	perl -0pi -e 's/(name="Android".*?package\/unique_name=")[^"]*"/${1}'$DEV_PACKAGE'"/s; s/(name="Android".*?package\/name=")[^"]*"/${1}Around Warsaw DEV"/s' export_presets.cfg
+	grep -q "package/unique_name=\"$DEV_PACKAGE\"" export_presets.cfg || { echo "could not set the dev package id" >&2; exit 1; }
+	package=$DEV_PACKAGE
 	godot --headless --path . $template --export-debug "Android" $out
 else
 	ks=$HOME/.android-keys/nocnawarszawa-upload.jks

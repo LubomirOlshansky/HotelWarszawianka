@@ -8,7 +8,7 @@ breaks things most often.
 ```
 data/raw/ (OSM extract, GUGiK LoD2 sheets, terrain, orthophoto; gitignored)
    │ tools/bake_all.sh → bake_osm.py, bake_gugik.py, bake_terrain.py, bake_structures.py,
-   │                     bake_ao.py, bake_lights.py, bake_water.py, fixes (road_fixes, lane_tapers, object_fixes ..., parked_thin, barrier_gates)
+   │                     bake_ao.py, bake_lights.py, bake_water.py, fixes (road_fixes, lane_tapers, object_fixes ..., parked_thin, barrier_gates, bake_furniture)
    ▼
 game/map/centrum.json, ao.bin, lights.bin, water.bin   (committed: the ODbL database)
 game/map/lod2.*, terrain.json                          (derived; the "map pack" release asset)
@@ -56,6 +56,11 @@ sectors/weights.json                   (each sector's nodes, pieces, bytes)
   ways out under 9 m together), ranked by distance to the story lines; `build/pocket_finder.json`,
   `.csv` and, with `--sheet=20`, a contact sheet. A finder, not a gate (its `--selftest` is a small
   synthetic map); the game's own notch walls are `map_builder.gd` `_bridge_pockets`.
+- Race cuts (R0b, 2026-12-13): `game/data/race_cuts.json` carries a fingerprint of the
+  centrum.json inputs it was classified against (graph edges, footways, pedestrian zones, plazas,
+  kerbs and kerb drops, steps). A re-bake that changes any of them fails `check_race_cuts` as
+  stale until `python3 -I tools/race_cuts.py --classify` is re-run on top (intended: a cut must
+  never be trusted against footways it was not checked on). Map-bake PRs add that step.
 
 ### 1b. A landmark from Blender (trial, 2026-11-13: the Palace only)
 
@@ -124,6 +129,7 @@ preloads is loaded before the title can show (`check_boot` holds the list).
 | Map data | invariants and counts | `python3 -I tools/check_map_data.py`, `check_roads.py`, `check_streets.py`, `road_truth.py` (lanes, turns, roundabouts) ...; `pocket_finder.py` lists the dead-end traps off the road |
 | Warszawa Centralna ground | asphalt, granite, parking paint and lamps | `python3 -I tools/centralna_ground.py [MAP_DIR] [--check]` runs as the final `bake_osm.py` pass and can also run on the finished map |
 | House wall roles | per-wall roles and service types for the pilot block in `game/data/house_types.json` | **generated from centrum.json**: `bake_osm.py`, then `python3 -I tools/house_zones.py`, then `bake_sectors.py`; a PR that changes building outlines must re-run `tools/house_zones.py` or verify step `housezones` goes red |
+| Plac Bankowy ground | the car park's bay paint, hatched borders, edge lines and 11 turn arrows | `python3 -I tools/bankowy_ground.py [MAP_DIR] [--check]` runs in `bake_osm.py` before lane_links (which reads the arrows as turn codes) and in `check_post_passes` |
 | Quay water | the river up to the Bella Wiślana quay wall and the Patton steps | `python3 -I tools/quay_water.py [MAP] [--check]` runs in `bake_osm.py` after powisle_ground and on the finished map (`check_post_passes`); SUNKEN `quay_water_*` hold the ground under it |
 | Rules | pure scripts, no map | `game/tools/check_*.gd` (about 200), each prints `<name>: OK` |
 | Headless runs | the game for N seconds with flags; `boot-run` starts it as a player's launch does (the title first, the game loaded behind it) | `tools/verify.sh` steps `plain`, `prebuilt`, `boot-run`, `police-runs` ... |

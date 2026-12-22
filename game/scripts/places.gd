@@ -19,6 +19,7 @@ extends Node3D
 const MapBuilderRef := preload("res://scripts/map_builder.gd")
 const Models := preload("res://scripts/models.gd")
 const Place := preload("res://scripts/place.gd")
+const Weather := preload("res://scripts/weather.gd")
 
 ## The merge cell: a map sector (512 m). Both city paths use the same cells, so the merged
 ## meshes are the same on the runtime build and the prebuilt sectors.
@@ -50,11 +51,12 @@ const TABLE: Array[Dictionary] = [
 			"solo": ["spire"]},
 	{"key": "street_details", "script": "res://scripts/street_details.gd", "node": "StreetDetails", "tris": 96200, "own": 0},
 	{"key": "ratusz_hub", "script": "res://scripts/ratusz_hub.gd", "node": "RatuszHub", "tris": 14000, "own": 0},
+	{"key": "furniture_dressing", "script": "res://scripts/furniture_dressing.gd", "node": "FurnitureDressing", "tris": 900, "own": 0},
 	{"key": "park_details", "script": "res://scripts/park_details.gd", "node": "ParkDetails", "tris": 142000, "own": 0},
 	{"key": "light_garden", "script": "res://scripts/light_garden.gd", "node": "LightGarden", "tris": 25000, "own": 1},
 	{"key": "pkin_hoardings", "script": "res://scripts/pkin_hoardings.gd", "node": "PkinHoardings", "tris": 6000, "own": 0},
 	{"key": "tamka", "script": "res://scripts/tamka.gd", "node": "Tamka", "tris": 138300, "own": 1},
-	{"key": "bulwar_food", "script": "res://scripts/bulwar_food.gd", "node": "BulwarFood", "tris": 1900, "own": 0},
+	{"key": "bulwar_food", "script": "res://scripts/bulwar_food.gd", "node": "BulwarFood", "tris": 2950, "own": 0},
 	{"key": "jarmark_rides", "script": "res://scripts/jarmark_rides.gd", "node": "JarmarkRides", "tris": 4500, "own": 1,
 			"solo": ["jarmark"]},
 	{"key": "syrenka_plaza", "script": "res://scripts/syrenka_plaza.gd", "node": "SyrenkaPlaza", "tris": 4000, "own": 0},
@@ -64,14 +66,27 @@ const TABLE: Array[Dictionary] = [
 	{"key": "park_fontann", "script": "res://scripts/park_fontann.gd", "node": "ParkFontann", "tris": 11800, "own": 2},
 	{"key": "resort_terrace", "script": "res://scripts/resort_terrace.gd", "node": "ResortTerrace", "tris": 4800, "own": 0,
 			"solo": ["resort"]},
+	{"key": "bankowy_east_strip", "script": "res://scripts/bankowy_east_strip.gd", "node": "BankowyEastStrip", "tris": 6400, "own": 0,
+			"solo": ["bankowy_east"]},
+	{"key": "blekitny_plaza", "script": "res://scripts/blekitny_plaza.gd", "node": "BlekitnyPlaza", "tris": 6400, "own": 0,
+			"solo": ["blekitny"]},
+	{"key": "mdm_square", "script": "res://scripts/mdm_square.gd", "node": "MdmSquare", "tris": 2400, "own": 0,
+			"solo": ["mdm"]},
+	{"key": "deska_garden", "script": "res://scripts/deska_garden.gd", "node": "DeskaGarden", "tris": 1230, "own": 0,
+			"solo": ["deski"]},
+	# The fronts study (front_kit.gd): built only with --front-study (`study` rows wait for their flag).
+	{"key": "front_study", "script": "res://scripts/front_study.gd", "node": "FrontStudy", "tris": 9000, "own": 0,
+			"study": true},
 ]
 
 ## Per place key: {"tris": triangles (poured and own), "own": draw items of its own, "ms": build ms}.
 var facts := {}
 ## The merged sector meshes, after `build`.
 var sector_meshes: Array[MeshInstance3D] = []
-## The poured meshes waiting for the merge: [mesh, shadows, sector anchor].
+## The poured arrays waiting for the merge: [surface arrays, shadows, sector anchor, summer].
 var _poured: Array = []
+## The merged summer sets (Place.pour_summer): shown in Lato, hidden in Zima (bind_season).
+var summer_meshes: Array[MeshInstance3D] = []
 ## Triangles of the merged meshes (what the merge kept), for the log line and the check.
 var merged_tris := 0
 
@@ -89,6 +104,8 @@ func build(map: Node3D, ctx: Dictionary, solo_site := "") -> void:
 	var own_all := 0
 	for row: Dictionary in TABLE:
 		if solo_site != "" and not (row.get("solo", []) as Array).has(solo_site):
+			continue
+		if row.get("study", false) and str((ctx.get("logs", {}) as Dictionary).get(row["key"], "")) == "":
 			continue
 		var t0 := Time.get_ticks_usec()
 		var place := (load(row["script"]) as GDScript).new() as Node3D
@@ -108,6 +125,7 @@ func build(map: Node3D, ctx: Dictionary, solo_site := "") -> void:
 		print("places: %s %d triangles, %d own parts, %.1f ms" % [row["key"], tris, own, ms])
 		await LoadYield.tick("place %s" % row["key"])
 	_merge()
+	bind_season(ctx.get("weather") as Node)
 	print("places: %d places, %d triangles, %d sector meshes, %d own parts, built in %.0f ms" % [
 			built, tris_all, sector_meshes.size(), own_all, float(Time.get_ticks_usec() - t_all) / 1000.0])
 
@@ -125,28 +143,30 @@ func honk(at: Vector3) -> void:
 			c.call("honk", at)
 
 
-## Takes a poured mesh (Place.pour): kept until `_merge` puts every one into its sector's mesh.
-func take(mesh: ArrayMesh, shadows: bool, sector_anchor := Vector2.INF) -> void:
-	_poured.append([mesh, shadows, sector_anchor])
+## Takes poured arrays (Place.pour) with the point that names their sector: kept until `_merge` puts
+## them all into their sector's mesh.
+func take(arrays: Array, shadows: bool, sector_anchor: Vector2) -> void:
+	_poured.append([arrays, shadows, sector_anchor, false])
 
 
-## One MeshInstance3D per (sector, shadows): the poured meshes' arrays concatenated as they are
-## (positions, normals, colours and both UV sets are copied value for value, so the actors'
-## material reads exactly what it read before). The batch anchor defaults to the mesh's AABB centre.
+## Takes a summer set (Place.pour_summer): merged apart, shown in Lato only (bind_season).
+func take_summer(arrays: Array, shadows: bool, sector_anchor: Vector2) -> void:
+	_poured.append([arrays, shadows, sector_anchor, true])
+
+
+## One MeshInstance3D per (sector, shadows): the poured arrays concatenated as they are (positions,
+## normals, colours and both UV sets are copied value for value, so the actors' material reads
+## exactly what it read before). Nothing is read back from the graphics chip.
 func _merge() -> void:
-	var groups := {}  # "cx_cz_shadows" -> {"cx", "cz", "shadows", "meshes"}
+	var groups := {}  # "cx_cz_shadows" -> {"cx", "cz", "shadows", "summer", "surfaces"}
 	for rec: Array in _poured:
-		var mesh := rec[0] as ArrayMesh
 		var anchor: Vector2 = rec[2]
-		if anchor == Vector2.INF:
-			var c := mesh.get_aabb().get_center()
-			anchor = Vector2(c.x, c.z)
 		var cx := floori(anchor.x / CELL)
 		var cz := floori(anchor.y / CELL)
-		var gk := "%d_%d_%d" % [cx, cz, 1 if rec[1] else 0]
+		var gk := "%d_%d_%d_%d" % [cx, cz, 1 if rec[1] else 0, 1 if rec[3] else 0]
 		if not groups.has(gk):
-			groups[gk] = {"cx": cx, "cz": cz, "shadows": rec[1], "meshes": []}
-		(groups[gk]["meshes"] as Array).append(mesh)
+			groups[gk] = {"cx": cx, "cz": cz, "shadows": rec[1], "summer": rec[3], "surfaces": []}
+		(groups[gk]["surfaces"] as Array).append(rec[0])
 	_poured.clear()
 	var list: Array = groups.values()
 	list.sort_custom(func(a: Dictionary, b: Dictionary) -> bool:
@@ -154,23 +174,30 @@ func _merge() -> void:
 			return a["cx"] < b["cx"]
 		if a["cz"] != b["cz"]:
 			return a["cz"] < b["cz"]
+		if a["summer"] != b["summer"]:
+			return not a["summer"]
 		return a["shadows"] and not b["shadows"])
 	for g: Dictionary in list:
-		var merged := _concat(g["meshes"] as Array)
+		var merged := _concat(g["surfaces"] as Array)
+		(g["surfaces"] as Array).clear()  # the arrays go as each mesh is made, not all at the end
 		var mi := MeshInstance3D.new()
-		mi.name = "places_%d_%d%s" % [g["cx"], g["cz"], "" if g["shadows"] else "_ns"]
+		mi.name = "places_%d_%d%s%s" % [g["cx"], g["cz"], "" if g["shadows"] else "_ns", "_summer" if g["summer"] else ""]
 		mi.mesh = merged
 		mi.material_override = Models.material()
 		if not g["shadows"]:
 			mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 		add_child(mi)
-		sector_meshes.append(mi)
+		if g["summer"]:
+			mi.add_to_group(&"summer_set")
+			summer_meshes.append(mi)
+		else:
+			sector_meshes.append(mi)
 		merged_tris += Place.mesh_triangles(merged)
 
 
-## One mesh from several: every surface's arrays appended in order. An attribute some meshes have
+## One mesh from several surfaces' arrays, appended in order. An attribute some meshes have
 ## and others lack is filled with the engine's default for the ones without (white, zero, up).
-func _concat(meshes: Array) -> ArrayMesh:
+func _concat(surfaces: Array) -> ArrayMesh:
 	var pos := PackedVector3Array()
 	var nor := PackedVector3Array()
 	var col := PackedColorArray()
@@ -182,16 +209,12 @@ func _concat(meshes: Array) -> ArrayMesh:
 	var has_u := false
 	var has_u2 := false
 	var has_i := false
-	var surfaces: Array = []
-	for mesh: ArrayMesh in meshes:
-		for s in mesh.get_surface_count():
-			var a := mesh.surface_get_arrays(s)
-			surfaces.append(a)
-			has_n = has_n or a[Mesh.ARRAY_NORMAL] != null
-			has_c = has_c or a[Mesh.ARRAY_COLOR] != null
-			has_u = has_u or a[Mesh.ARRAY_TEX_UV] != null
-			has_u2 = has_u2 or a[Mesh.ARRAY_TEX_UV2] != null
-			has_i = has_i or a[Mesh.ARRAY_INDEX] != null
+	for a: Array in surfaces:
+		has_n = has_n or a[Mesh.ARRAY_NORMAL] != null
+		has_c = has_c or a[Mesh.ARRAY_COLOR] != null
+		has_u = has_u or a[Mesh.ARRAY_TEX_UV] != null
+		has_u2 = has_u2 or a[Mesh.ARRAY_TEX_UV2] != null
+		has_i = has_i or a[Mesh.ARRAY_INDEX] != null
 	for a: Array in surfaces:
 		var p: PackedVector3Array = a[Mesh.ARRAY_VERTEX]
 		var n := p.size()
@@ -248,3 +271,18 @@ func _fillc(n: int) -> PackedColorArray:
 	a.resize(n)
 	a.fill(Color.WHITE)
 	return a
+
+
+## Shows the summer sets in Lato and hides them in Zima, now and whenever the season flips
+## (weather.gd `season_changed`; the Map's snowflake, Settings "Pora roku", --season=winter).
+func bind_season(w: Node) -> void:
+	if w == null:
+		return
+	if not w.season_changed.is_connected(_on_season):
+		w.season_changed.connect(_on_season)
+	_on_season(w.season)
+
+
+func _on_season(season: int) -> void:
+	for mi: MeshInstance3D in summer_meshes:
+		mi.visible = season != Weather.SEASON_WINTER

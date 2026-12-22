@@ -10,8 +10,13 @@ extends SceneTree
 ##   - a script in game/scripts extends place.gd and has no row, or a row's script does not;
 ##   - main.gd names a table script (a hand hook came back);
 ##   - `--solo=KEY` builds a place that does not name the site;
+##   - a place, its owner or the launch's other prop builders read a mesh back from the graphics chip
+##     (`append_from`, `surface_get_arrays`): each call stops the renderer, and they were most of what the
+##     places cost at launch (2026-12-21); `Models.append_arrays` and `pour(SurfaceTool)` do not;
 ##   - a mesh defect of the mesh check's kinds (ZFIGHT, DEGENERATE, BADNORMAL, FLOAT) is found
 ##     beyond the KNOWN ratchet below (per place and kind; below it the check says so: lower it).
+##   - the MDM square's parked cars stand on a baked lot's bays or on a baked car, or the pub's walls
+##     let a ray in from outside (a place's cars have ONE layout owner: the lot bake, review 2026-12-19);
 ##   - a place builds other triangles or parts on the phone's map (Fakes.PhoneMap: only the prebuilt
 ##     city's index, as the iPhone has it) than on the whole map: it reads something the phone's city
 ##     does not keep, as the Spire's lights and Tamka's bollards did until 2026-11-15 (PHONE_SHORT
@@ -22,6 +27,7 @@ extends SceneTree
 const Places := preload("res://scripts/places.gd")
 const MeshProbe := preload("res://tools/mesh_probe.gd")
 const Fakes := preload("res://tools/fakes.gd")
+const Weather := preload("res://scripts/weather.gd")
 const PLACE_BASE := "extends \"res://scripts/place.gd\""
 ## The defect pass cuts a mesh of more than TILE_AT triangles into TILE m tiles (see _tiles).
 const TILE := 48.0
@@ -47,7 +53,7 @@ const KNOWN := {
 	"park_details": {"zfight": 2357, "float": 3602},
 	"tamka": {"zfight": 364, "float": 20},
 	"towarowa22_life": {"zfight": 1206, "float": 1510},  # 2026-11-16: props.gd's cafe sets, benches and people (shared pieces: boxes that meet and stand on their feet) on the flat stub
-	"bulwar_food": {"zfight": 12},  # 2026-11-19: the food truck's hidden chassis and floor boxes overlap (under the body, not visible)
+	"bulwar_food": {"zfight": 9},  # 2026-12-19 remodel: 9 coplanar triangle pairs left where the truck's hidden chassis, floor and wheel-arch boxes meet (under the body, not visible); 12 before
 	"light_garden": {"float": 3},  # the dandelion clocks' bulb tips on their spikes (2026-11-15; 7 before the flower rebuild)
 	"jarmark_rides": {"float": 274},  # 2026-11-22 (the official-map layout moved the rides; 270 before), 2026-11-21: the turning parts hang on the market's static mast and bases (landmarks/jarmark.gd): the tower's carrier and chairs 20-26 m up, the canopies and sleighs on their poles
 	"trasa_wz": {"zfight": 249, "float": 128},  # 2026-11-15: the walls, rails and stairs keep set heights (walls and steps are sector-only data) and the kiosk front hangs on the map's kiosk, so on the flat stub the pilaster feet meet and the rails and the front stand off the ground
@@ -63,13 +69,21 @@ const PHONE_SHORT := {
 
 var problems: Array[String] = []
 var notes: Array[String] = []
+## What a place hands to `ctx["parked"]` (SoftThings.add_parked) in `_mdm_square`.
+var grabbed: Array[Transform3D] = []
+
+
+func _grab_parked(spots: Array[Transform3D], _mesh: Mesh, _material: Material, _paints: Array[Color] = []) -> void:
+	grabbed.append_array(spots)
 
 
 ## Stands in for places.gd while the defect pass builds each place alone: keeps the poured meshes.
 class Collector extends Node:
 	var meshes: Array[Mesh] = []
 
-	func take(mesh: ArrayMesh, _shadows: bool, _sector_anchor := Vector2.INF) -> void:
+	func take(arrays: Array, _shadows: bool, _sector_anchor: Vector2) -> void:
+		var mesh := ArrayMesh.new()
+		mesh.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, arrays)
 		meshes.append(mesh)
 
 
@@ -79,10 +93,15 @@ func _initialize() -> void:
 		print("check_place_scripts: 1 problem\n  map/centrum.json missing or unreadable")
 		quit(1)
 		return
+	# Exercise the Place/index contract away from the other Places.
+	data["furniture_kinds"] = {"version": 1, "ids": ["lamp.led.single", "sign.d6"]}
+	data["furniture_signs"] = [10240.0, 10240.0, 0.0, 1, 0, -1, 0]
+	data["furniture_payloads"] = [{"code": "D-6"}]
 	var ctx := {"data": data, "dialogue": null, "clock": Callable(), "focus": Callable(),
 			"vehicle": Callable(), "logs": {}}
 	_table_and_scripts()
 	_main_has_no_hooks()
+	_no_readbacks()
 	var map := Fakes.BuilderMap.new()
 	map.data = data
 	var places := Places.new()
@@ -91,6 +110,7 @@ func _initialize() -> void:
 	_phone(data, places.facts)
 	_solo(map, ctx)
 	_defects(map, ctx, MeshProbe.new(data))
+	_mdm_square(map, ctx)
 	map.free()
 	places.free()
 	for n in notes:
@@ -103,6 +123,19 @@ func _initialize() -> void:
 		for p in problems:
 			print("  " + p)
 		quit(1)
+
+
+## The launch's prop builders keep their geometry on the CPU until its one commit (see the header).
+func _no_readbacks() -> void:
+	var paths: Array[String] = ["res://scripts/place.gd", "res://scripts/places.gd", "res://scripts/wellness.gd",
+			"res://scripts/fans.gd", "res://scripts/cassettes.gd"]
+	for row: Dictionary in Places.TABLE:
+		paths.append(str(row["script"]))
+	for path: String in paths:
+		for line: String in FileAccess.get_file_as_string(path).split("\n"):
+			var code := line.get_slice("#", 0)
+			if code.contains(".append_from(") or code.contains(".surface_get_arrays("):
+				problems.append("%s reads a mesh back from the graphics chip: %s" % [path.get_file(), code.strip_edges()])
 
 
 ## Every row has a budget and a script that extends place.gd; every script that extends place.gd
@@ -144,6 +177,8 @@ func _build_and_count(places: Node3D, map: Node3D, ctx: Dictionary) -> void:
 	var total := 0
 	for row: Dictionary in Places.TABLE:
 		var key := str(row["key"])
+		if row.get("study", false):
+			continue  # a study row (dev flag only) is not built without its flag: Places.build skips it
 		if not places.facts.has(key):
 			problems.append("%s: a row but nothing built" % key)
 			continue
@@ -176,8 +211,29 @@ func _build_and_count(places: Node3D, map: Node3D, ctx: Dictionary) -> void:
 			problems.append("poured dressing in two meshes for %s" % key)
 		seen[key] = true
 		merged += _tris(mi.mesh)
+	# The summer sets (Place.pour_summer): one mesh per (sector, shadows) too, counted in the merge,
+	# shown in Lato and hidden in Zima through weather.season_changed (the Map's snowflake).
+	for mi: MeshInstance3D in places.summer_meshes:
+		if seen.has(mi.name):
+			problems.append("summer set in two meshes for %s" % mi.name)
+		seen[mi.name] = true
+		merged += _tris(mi.mesh)
+	if places.summer_meshes.is_empty():
+		problems.append("no summer set built (the Plac Bankowy terrace pours one)")
+	else:
+		var w := Weather.new()
+		places.bind_season(w)
+		w.season_changed.emit(Weather.SEASON_WINTER)
+		for mi: MeshInstance3D in places.summer_meshes:
+			if mi.visible:
+				problems.append("%s still shown in Zima" % mi.name)
+		w.season_changed.emit(Weather.SEASON_SUMMER)
+		for mi: MeshInstance3D in places.summer_meshes:
+			if not mi.visible:
+				problems.append("%s hidden in Lato" % mi.name)
+		w.free()
 	for child in places.get_children():
-		if child is MeshInstance3D and not places.sector_meshes.has(child):
+		if child is MeshInstance3D and not places.sector_meshes.has(child) and not places.summer_meshes.has(child):
 			problems.append("Places holds a mesh that is not a sector mesh: %s" % child.name)
 	if merged != poured:
 		problems.append("the merge kept %d triangles of %d poured" % [merged, poured])
@@ -247,6 +303,8 @@ func _solo(map: Node3D, ctx: Dictionary) -> void:
 func _defects(map: Node3D, ctx: Dictionary, probe: MeshProbe) -> void:
 	for row: Dictionary in Places.TABLE:
 		var key := str(row["key"])
+		if row.get("study", false):
+			continue  # study rows are dev-only mock-ups behind a flag, never in the shipped city
 		var place := (load(str(row["script"])) as GDScript).new() as Node3D
 		var col := Collector.new()
 		place.set("map", map)
@@ -336,3 +394,120 @@ func _mesh_nodes(n: Node) -> int:
 
 func _tris(mesh: Mesh) -> int:
 	return preload("res://scripts/place.gd").mesh_triangles(mesh)
+
+
+## A parked car's ground footprint (yaw about Y: its long axis runs along (sin yaw, cos yaw)).
+func _car_foot(x: float, z: float, yaw: float) -> PackedVector2Array:
+	var along := Vector2(sin(yaw), cos(yaw)) * 2.0
+	var across := Vector2(cos(yaw), -sin(yaw)) * 0.85
+	var c := Vector2(x, z)
+	return PackedVector2Array([c + along + across, c + along - across, c - along - across, c - along + across])
+
+
+## The MDM square (review 2026-12-19): its cars against the final baked layout and its pub walls
+## against rays from outside. The baked layout is centrum.json's `parked` with the lot bake's own
+## edits applied (dropped and moved cars, as map_builder.gd `_apply_lot_edits` does), and lots.json's
+## polygons: the lots own their bays, so no place car may stand in one.
+func _mdm_square(map: Node3D, ctx: Dictionary) -> void:
+	var lots_doc: Variant = JSON.parse_string(FileAccess.get_file_as_string("res://map/lots.json"))
+	if not lots_doc is Dictionary:
+		problems.append("mdm_square: map/lots.json missing or unreadable")
+		return
+	var drops := {}
+	var moves := {}
+	var polys: Array[PackedVector2Array] = []
+	for lot: Dictionary in (lots_doc as Dictionary).get("lots", []):
+		for row: Variant in lot.get("c", []):
+			drops[int(row)] = true
+		for edit: Array in lot.get("cm", []):
+			moves[int(edit[0])] = edit
+		var flat: Array = lot.get("p", [])
+		var ring := PackedVector2Array()
+		for i in range(0, flat.size() - 1, 2):
+			ring.append(Vector2(float(flat[i]), float(flat[i + 1])))
+		polys.append(ring)
+	var cars: Array = (ctx["data"] as Dictionary).get("parked", [])
+	var baked: Array[PackedVector2Array] = []
+	var baked_at: Array[Vector2] = []
+	for i in range(0, cars.size() - 3, 4):
+		var row := i / 4
+		if drops.has(row):
+			continue
+		var x := float(cars[i])
+		var z := float(cars[i + 1])
+		var yaw := float(cars[i + 2])
+		if moves.has(row):
+			var edit: Array = moves[row]
+			x = float(edit[1])
+			z = float(edit[2])
+			yaw = float(edit[3])
+		if x < -600.0 or x > -400.0 or z < 1200.0 or z > 1450.0:
+			continue
+		baked.append(_car_foot(x, z, yaw))
+		baked_at.append(Vector2(x, z))
+	var c2 := ctx.duplicate()
+	c2["parked"] = Callable(self, "_grab_parked")
+	grabbed.clear()
+	var place := (load("res://scripts/mdm_square.gd") as GDScript).new() as Node3D
+	var col := Collector.new()
+	place.set("map", map)
+	place.set("ctx", c2)
+	place.set("hub", col)
+	place.call("build")
+	if grabbed.is_empty():
+		problems.append("mdm_square: handed no parked cars to ctx[\"parked\"] (the check could not see its layout)")
+	var hits := 0
+	for t in grabbed:
+		var foot := _car_foot(t.origin.x, t.origin.z, t.basis.get_euler().y)
+		var here := Vector2(t.origin.x, t.origin.z)
+		for ring in polys:
+			for p in foot:
+				if Geometry2D.is_point_in_polygon(p, ring):
+					hits += 1
+					problems.append("mdm_square: a car at (%.2f, %.2f) stands in a baked lot (the lot bake owns those bays)" % [here.x, here.y])
+					break
+		for k in baked.size():
+			if baked_at[k].distance_to(here) < 6.0 and not Geometry2D.intersect_polygons(foot, baked[k]).is_empty():
+				hits += 1
+				problems.append("mdm_square: a car at (%.2f, %.2f) overlaps the baked car at (%.2f, %.2f)" % [
+						here.x, here.y, baked_at[k].x, baked_at[k].y])
+	# The pub: rays in from 2 m outside every wing wall must hit a face on the wall, and the shape
+	# must collide from both sides (the wings are wound opposite ways).
+	var body := place.get_node_or_null("MdmPavilionCollider") as StaticBody3D
+	if body == null:
+		problems.append("mdm_square: no MdmPavilionCollider")
+	else:
+		var shape := (body.get_child(0) as CollisionShape3D).shape as ConcavePolygonShape3D
+		if not shape.backface_collision:
+			problems.append("mdm_square: the pub's collider is one-sided (backface_collision off): a car goes through the wall from outside")
+		var faces := shape.get_faces()
+		var wings: Array = (load("res://scripts/mdm_square.gd") as GDScript).get_script_constant_map()["PAVILION_WINGS"]
+		for w: Array in wings:
+			var a: Vector2 = (w[1] as Vector2).normalized()
+			var b: Vector2 = (w[2] as Vector2).normalized()
+			var o: Vector2 = w[0]
+			var length: float = w[3]
+			var depth: float = w[4]
+			# Sides: front (b out, at v=0), back (v=-depth), the two ends.
+			var sides := [
+				[o + a * (length * 0.5), b], [o + a * (length * 0.5) - b * depth, -b],
+				[o - b * (depth * 0.5), -a], [o + a * length - b * (depth * 0.5), a]]
+			for side: Array in sides:
+				var wall_at: Vector2 = side[0]
+				var out: Vector2 = side[1]
+				for off: float in [-0.3, 0.0, 0.3]:
+					var along: Vector2 = Vector2(-out.y, out.x) * off * (length if absf(out.dot(a)) < 0.5 else depth)
+					var start: Vector2 = wall_at + along + out * 2.0
+					var from := Vector3(start.x, 1.0, start.y)
+					var dir := Vector3(-out.x, 0.0, -out.y)
+					var best := INF
+					for i in range(0, faces.size() - 2, 3):
+						var hit: Variant = Geometry3D.ray_intersects_triangle(from, dir, faces[i], faces[i + 1], faces[i + 2])
+						if hit != null:
+							best = minf(best, from.distance_to(hit as Vector3))
+					if best > 2.15:
+						problems.append("mdm_square: a ray in at (%.2f, %.2f) from outside the pub finds no wall" % [start.x, start.y])
+	col.free()
+	place.free()
+	print("check_place_scripts: mdm_square layout: %d place cars, %d baked cars near, %d conflicts" % [
+			grabbed.size(), baked.size(), hits])

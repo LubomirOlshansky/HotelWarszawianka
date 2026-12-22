@@ -1,675 +1,1267 @@
 {
- "_about": "tools/street_pass.py --apply: per-barrier verdicts from the street records (docs/streets/), read by city_barriers.gd build_barriers (OBJECT_OVERRIDES). Do not edit `items` by hand: change the street's record or its `decisions` in docs/streets/streets.json and re-run. `hard_lines` ({stable id: reason}) is kept by hand and carried over by --apply: fences and hedges the bake classed S that stay hard wherever they are (the city objects plan, step 7: the `check_lane_drive.gd --wander` run's traps, rule R6). `types` ({stable id: [type, reason]}) is a line's type (`ty`) by id, read by tools/object_types.py fix_types: the hand-kept entries (W3 of the walls look: the stadium's lines, city objects plan 4) are carried over, and the entries whose reason starts with 'street pass ' are written from the wall sweeps' TYPE decisions in docs/streets/streets.json (W10; raise tools/object_types.py VERSION after a change so the guarded pass types the map). `point_fixes` keeps photo-matched lamp, parking and bollard positions by street.",
- "point_fixes": {
-  "frascati": {
-   "source": "July 2026 street views of the Wiejska gate, Frascati and the Nullo bend",
-   "remove_lamps": [[149.4, 803.7], [152.4, 791.8], [163.4, 781.2]],
-   "lamps": [
-    [117.5, 860.5, 1.02, "double_pendant"],
-    [132.0, 877.0, 1.02, "double_pendant"],
-    [138.0, 823.5, -0.54, "bent_arm"],
-    [148.5, 804.5, -0.54, "bent_arm"],
-    [151.0, 796.0, -0.54, "bent_arm"],
-    [165.0, 778.0, -0.54, "bent_arm"],
-    [181.8, 752.5, -0.54, "bent_arm"],
-    [195.0, 732.0, -0.54, "bent_arm"],
-    [213.0, 737.0, 1.03, "single_pendant"]
-   ],
-   "remove_parked": [[174.8, 824.9], [179.7, 824.3]],
-   "parked": [
-    [145.0, 833.0, -2.11, 6],
-    [147.1, 829.2, 1.03, 0],
-    [149.3, 825.4, -2.11, 3],
-    [151.5, 821.6, 1.03, 8],
-    [154.0, 816.5, -2.11, 2],
-    [140.0, 821.5, -0.53, 0],
-    [144.0, 814.5, -0.53, 7],
-    [164.0, 783.5, -0.55, 7],
-    [168.0, 778.0, -0.55, 2],
-    [172.5, 770.5, -0.55, 1],
-    [176.5, 764.0, -0.55, 8],
-    [180.5, 757.0, -0.55, 3],
-    [185.0, 750.0, -0.55, 0],
-    [189.0, 743.0, -0.55, 9],
-    [193.0, 736.0, -0.55, 6],
-    [199.0, 724.0, -0.55, 5],
-    [216.0, 727.0, -2.10, 4],
-    [222.5, 731.0, -2.10, 8],
-    [228.5, 734.5, -2.10, 0]
-   ],
-   "bollards": [
-    [107.5, 864.0], [109.6, 865.7], [111.6, 864.4], [113.8, 863.9], [115.5, 863.8],
-    [119.3, 877.1], [121.2, 876.1],
-    [165.0, 798.0], [166.2, 795.8], [167.5, 793.5], [168.8, 791.2], [170.0, 789.0],
-    [192.0, 755.0], [193.6, 753.1], [195.2, 751.2], [196.8, 749.3], [198.4, 747.4], [200.0, 745.5],
-    [201.6, 743.6], [203.2, 741.7], [204.8, 739.8], [206.4, 737.9], [208.0, 736.0],
-    [210.4, 737.0], [212.8, 738.0], [215.2, 739.0], [217.6, 740.0], [220.0, 741.0],
-    [159.0, 783.2], [161.0, 784.5]
-   ]
+  "_about": "tools/street_pass.py --apply: per-barrier verdicts from the street records (docs/streets/), read by city_barriers.gd build_barriers (OBJECT_OVERRIDES). Do not edit `items` by hand: change the street's record or its `decisions` in docs/streets/streets.json and re-run. `hard_lines` ({stable id: reason}) is kept by hand and carried over by --apply: fences and hedges the bake classed S that stay hard wherever they are (the city objects plan, step 7: the `check_lane_drive.gd --wander` run's traps, rule R6). `types` ({stable id: [type, reason]}) is a line's type (`ty`) by id, read by tools/object_types.py fix_types: the hand-kept entries (W3 of the walls look: the stadium's lines, city objects plan 4) are carried over, and the entries whose reason starts with 'street pass ' are written from the wall sweeps' TYPE decisions in docs/streets/streets.json (W10; raise tools/object_types.py VERSION after a change so the guarded pass types the map). `point_fixes` keeps photo-matched lamp, parking and bollard positions by street.",
+  "point_fixes": {
+    "frascati": {
+      "source": "July 2026 street views of the Wiejska gate, Frascati and the Nullo bend",
+      "remove_lamps": [
+        [
+          149.4,
+          803.7
+        ],
+        [
+          152.4,
+          791.8
+        ],
+        [
+          163.4,
+          781.2
+        ]
+      ],
+      "lamps": [
+        [
+          117.5,
+          860.5,
+          1.02,
+          "double_pendant"
+        ],
+        [
+          132.0,
+          877.0,
+          1.02,
+          "double_pendant"
+        ],
+        [
+          138.0,
+          823.5,
+          -0.54,
+          "bent_arm"
+        ],
+        [
+          148.5,
+          804.5,
+          -0.54,
+          "bent_arm"
+        ],
+        [
+          151.0,
+          796.0,
+          -0.54,
+          "bent_arm"
+        ],
+        [
+          165.0,
+          778.0,
+          -0.54,
+          "bent_arm"
+        ],
+        [
+          181.8,
+          752.5,
+          -0.54,
+          "bent_arm"
+        ],
+        [
+          195.0,
+          732.0,
+          -0.54,
+          "bent_arm"
+        ],
+        [
+          213.0,
+          737.0,
+          1.03,
+          "single_pendant"
+        ]
+      ],
+      "remove_parked": [
+        [
+          174.8,
+          824.9
+        ],
+        [
+          179.7,
+          824.3
+        ]
+      ],
+      "parked": [
+        [
+          145.0,
+          833.0,
+          -2.11,
+          6
+        ],
+        [
+          147.1,
+          829.2,
+          1.03,
+          0
+        ],
+        [
+          149.3,
+          825.4,
+          -2.11,
+          3
+        ],
+        [
+          151.5,
+          821.6,
+          1.03,
+          8
+        ],
+        [
+          154.0,
+          816.5,
+          -2.11,
+          2
+        ],
+        [
+          140.0,
+          821.5,
+          -0.53,
+          0
+        ],
+        [
+          144.0,
+          814.5,
+          -0.53,
+          7
+        ],
+        [
+          164.0,
+          783.5,
+          -0.55,
+          7
+        ],
+        [
+          168.0,
+          778.0,
+          -0.55,
+          2
+        ],
+        [
+          172.5,
+          770.5,
+          -0.55,
+          1
+        ],
+        [
+          176.5,
+          764.0,
+          -0.55,
+          8
+        ],
+        [
+          180.5,
+          757.0,
+          -0.55,
+          3
+        ],
+        [
+          185.0,
+          750.0,
+          -0.55,
+          0
+        ],
+        [
+          189.0,
+          743.0,
+          -0.55,
+          9
+        ],
+        [
+          193.0,
+          736.0,
+          -0.55,
+          6
+        ],
+        [
+          199.0,
+          724.0,
+          -0.55,
+          5
+        ],
+        [
+          216.0,
+          727.0,
+          -2.1,
+          4
+        ],
+        [
+          222.5,
+          731.0,
+          -2.1,
+          8
+        ],
+        [
+          228.5,
+          734.5,
+          -2.1,
+          0
+        ]
+      ],
+      "bollards": [
+        [
+          107.5,
+          864.0
+        ],
+        [
+          109.6,
+          865.7
+        ],
+        [
+          111.6,
+          864.4
+        ],
+        [
+          113.8,
+          863.9
+        ],
+        [
+          115.5,
+          863.8
+        ],
+        [
+          119.3,
+          877.1
+        ],
+        [
+          121.2,
+          876.1
+        ],
+        [
+          165.0,
+          798.0
+        ],
+        [
+          166.2,
+          795.8
+        ],
+        [
+          167.5,
+          793.5
+        ],
+        [
+          168.8,
+          791.2
+        ],
+        [
+          170.0,
+          789.0
+        ],
+        [
+          192.0,
+          755.0
+        ],
+        [
+          193.6,
+          753.1
+        ],
+        [
+          195.2,
+          751.2
+        ],
+        [
+          196.8,
+          749.3
+        ],
+        [
+          198.4,
+          747.4
+        ],
+        [
+          200.0,
+          745.5
+        ],
+        [
+          201.6,
+          743.6
+        ],
+        [
+          203.2,
+          741.7
+        ],
+        [
+          204.8,
+          739.8
+        ],
+        [
+          206.4,
+          737.9
+        ],
+        [
+          208.0,
+          736.0
+        ],
+        [
+          210.4,
+          737.0
+        ],
+        [
+          212.8,
+          738.0
+        ],
+        [
+          215.2,
+          739.0
+        ],
+        [
+          217.6,
+          740.0
+        ],
+        [
+          220.0,
+          741.0
+        ],
+        [
+          159.0,
+          783.2
+        ],
+        [
+          161.0,
+          784.5
+        ]
+      ]
+    },
+    "bankowy_carpark": {
+      "source": "Plac Bankowy car park (3D Tiles bankowy_area_top.png + Street View 2026-07, F 2026-12-15)",
+      "remove_parked": [
+        [
+          -1457.5,
+          -925.6
+        ],
+        [
+          -1460.1,
+          -929.9
+        ],
+        [
+          -1462.6,
+          -934.2
+        ],
+        [
+          -1465.1,
+          -938.5
+        ],
+        [
+          -1466.3,
+          -940.7
+        ],
+        [
+          -1467.6,
+          -942.9
+        ],
+        [
+          -1468.9,
+          -945.0
+        ],
+        [
+          -1470.1,
+          -947.2
+        ]
+      ],
+      "parked": [
+        [
+          -1469.3,
+          -946.0,
+          -1.04,
+          3
+        ],
+        [
+          -1468.1,
+          -943.8,
+          -1.04,
+          0
+        ],
+        [
+          -1466.8,
+          -941.6,
+          -1.04,
+          6
+        ],
+        [
+          -1465.5,
+          -939.4,
+          -1.04,
+          9
+        ],
+        [
+          -1464.2,
+          -937.2,
+          -1.04,
+          2
+        ],
+        [
+          -1463.0,
+          -935.0,
+          -1.04,
+          1
+        ],
+        [
+          -1461.7,
+          -932.8,
+          -1.04,
+          4
+        ],
+        [
+          -1460.4,
+          -930.6,
+          -1.04,
+          3
+        ],
+        [
+          -1459.1,
+          -928.4,
+          -1.04,
+          9
+        ],
+        [
+          -1456.6,
+          -924.0,
+          -1.04,
+          5
+        ],
+        [
+          -1455.3,
+          -921.7,
+          -1.04,
+          6
+        ],
+        [
+          -1461.8,
+          -953.2,
+          -1.04,
+          0
+        ],
+        [
+          -1460.6,
+          -951.0,
+          -1.04,
+          3
+        ],
+        [
+          -1459.3,
+          -948.8,
+          -1.04,
+          1
+        ],
+        [
+          -1458.0,
+          -946.6,
+          -1.04,
+          2
+        ],
+        [
+          -1455.5,
+          -942.2,
+          -1.04,
+          8
+        ],
+        [
+          -1454.2,
+          -940.0,
+          -1.04,
+          9
+        ],
+        [
+          -1452.9,
+          -937.8,
+          -1.04,
+          4
+        ],
+        [
+          -1451.7,
+          -935.6,
+          -1.04,
+          3
+        ],
+        [
+          -1450.4,
+          -933.4,
+          -1.04,
+          0
+        ],
+        [
+          -1457.9,
+          -955.5,
+          2.1,
+          6
+        ],
+        [
+          -1456.6,
+          -953.3,
+          2.1,
+          2
+        ],
+        [
+          -1454.0,
+          -948.9,
+          2.1,
+          5
+        ],
+        [
+          -1452.8,
+          -946.7,
+          2.1,
+          9
+        ],
+        [
+          -1451.5,
+          -944.5,
+          2.1,
+          3
+        ],
+        [
+          -1450.2,
+          -942.3,
+          2.1,
+          0
+        ],
+        [
+          -1448.9,
+          -940.1,
+          2.1,
+          6
+        ],
+        [
+          -1447.7,
+          -937.9,
+          2.1,
+          9
+        ],
+        [
+          -1446.4,
+          -935.7,
+          2.1,
+          2
+        ],
+        [
+          -1435.9,
+          -926.7,
+          2.1,
+          1
+        ],
+        [
+          -1434.6,
+          -924.5,
+          2.1,
+          4
+        ],
+        [
+          -1433.3,
+          -922.2,
+          2.1,
+          3
+        ],
+        [
+          -1432.0,
+          -920.0,
+          2.1,
+          7
+        ],
+        [
+          -1439.4,
+          -940.8,
+          2.1,
+          5
+        ],
+        [
+          -1438.1,
+          -938.6,
+          2.1,
+          6
+        ],
+        [
+          -1436.9,
+          -936.4,
+          2.1,
+          0
+        ],
+        [
+          -1435.6,
+          -934.2,
+          2.1,
+          3
+        ],
+        [
+          -1434.3,
+          -932.0,
+          2.1,
+          1
+        ],
+        [
+          -1476.0,
+          -963.0,
+          0.52,
+          2
+        ],
+        [
+          -1473.8,
+          -964.2,
+          0.52,
+          8
+        ],
+        [
+          -1471.6,
+          -965.5,
+          0.52,
+          9
+        ],
+        [
+          -1469.5,
+          -966.7,
+          0.52,
+          4
+        ],
+        [
+          -1467.3,
+          -968.0,
+          0.52,
+          3
+        ]
+      ]
+    }
+  },
+  "items": {
+    "barrier:wall:-96:572": [
+      "REMOVE",
+      "",
+      "plac3krzyzy-stairs"
+    ],
+    "barrier:wall:-110:576": [
+      "REMOVE",
+      "",
+      "plac3krzyzy-stairs"
+    ],
+    "barrier:fence:-1024:-64": [
+      "RETEXTURE",
+      "tram_railing",
+      "marszalkowska-centrum"
+    ],
+    "barrier:fence:-856:424": [
+      "RETEXTURE",
+      "tram_railing",
+      "marszalkowska-centrum"
+    ],
+    "barrier:fence:-870:392": [
+      "RETEXTURE",
+      "tram_railing",
+      "marszalkowska-centrum"
+    ],
+    "barrier:fence:138:-976": [
+      "REMOVE",
+      "",
+      "wybrzeze-kosciuszkowskie-buw"
+    ],
+    "barrier:wall:-1410:628": [
+      "REPLACE",
+      "island_edge",
+      "centralna-ring"
+    ],
+    "barrier:wall:-814:414": [
+      "REPLACE",
+      "balustrade_rail",
+      "marszalkowska-centrum"
+    ],
+    "barrier:wall:-862:416": [
+      "REPLACE",
+      "balustrade_rail",
+      "marszalkowska-centrum"
+    ],
+    "barrier:wall:-878:430": [
+      "REPLACE",
+      "balustrade_rail",
+      "marszalkowska-centrum"
+    ],
+    "barrier:wall:-882:408": [
+      "REPLACE",
+      "balustrade_rail",
+      "marszalkowska-centrum"
+    ],
+    "barrier:wall:-882:428": [
+      "REPLACE",
+      "balustrade_rail",
+      "marszalkowska-centrum"
+    ],
+    "barrier:wall:-886:402": [
+      "RETEXTURE",
+      "tram_railing",
+      "marszalkowska-centrum"
+    ],
+    "barrier:wall:-916:190": [
+      "REPLACE",
+      "balustrade",
+      "marszalkowska-centrum"
+    ],
+    "barrier:wall:-922:174": [
+      "REPLACE",
+      "balustrade",
+      "marszalkowska-centrum"
+    ]
+  },
+  "_fence_v2": "Approved tier exceptions by street ID: a list of records with tier, sc, reason and optional p (the full flat line geometry, required for a shared ID). Protection wins.",
+  "fence_v2": {},
+  "hard_lines": {
+    "barrier:fence:-1036:-868": "step 7 check_landmarks (2026-11-14): on main this line is what stops the car ray from the Saxon Garden to Grób Nieznanego Żołnierza; kept hard so the site stays closed as before (the garden's iron railing, 36 m)",
+    "barrier:fence:-1358:650": "step 7 --wander trap (2026-11-14): the tram stop's railing on Aleje Jerozolimskie by Centrum (-1329,638); through it the car lands on the tram island between the platforms' sides and the hard tram railings and cannot get back out",
+    "barrier:fence:-1430:-1450": "step 7 check_landmarks (2026-11-14): on main this line is what stops the car ray from the south to Pałac Krasińskich; kept hard so the site stays closed as before (an iron railing, 195 m)",
+    "barrier:fence:-2238:-2076": "step 7 check_landmarks (2026-11-14): on main this line is what stops the car ray from the north-east to Umschlagplatz; kept hard so the site stays closed as before (a chain-link fence, 139 m)",
+    "barrier:fence:-2844:-2156": "step 7 check_landmarks (2026-11-14): on main this line is what stops the car ray from the south to the flag on rondo Radosława; kept hard so the site stays closed as before (a plain fence, 132 m)",
+    "barrier:fence:-906:-760": "step 7 check_landmarks (2026-11-14): on main this line is what stops the car ray from the Saxon Garden to Grób Nieznanego Żołnierza; kept hard so the site stays closed as before (the garden's iron railing, 102 m)",
+    "barrier:fence:-938:-750": "step 7 check_landmarks (2026-11-14): on main this line is what stops the car ray from the Saxon Garden to Grób Nieznanego Żołnierza; kept hard so the site stays closed as before (the garden's iron railing, 88 m)",
+    "barrier:fence:1172:352": "step 7 check_landmarks (2026-11-14): on main this line is what stops the car ray from the south-east to Kościół Świętej Trójcy (Praga); kept hard so the site stays closed as before (a plain fence, 163 m)",
+    "barrier:fence:142:-1092": "step 7 --wander trap (2026-11-14): the Vistula boulevard's railing at Powiśle (95,-1134); through it the car lands on the promenade a level down and cannot climb back",
+    "barrier:fence:1740:1498": "step 7 check_landmarks (2026-11-14): on main this line is what stops the car ray from the south-east to Małpi Love; kept hard so the site stays closed as before (an iron railing, 365 m)",
+    "barrier:hedge:-1042:-1316": "step 7 check_landmarks (2026-11-14): on main this line is what stops the car ray from the west to Pomnik Bohaterów Warszawy; kept hard so the site stays closed as before (the monument's hedge, 15 m off its ring, 62 m)",
+    "barrier:hedge:-1086:-806": "step 7 check_landmarks (2026-11-14): on main this line is what stops the car ray from the Saxon Garden to Grób Nieznanego Żołnierza; kept hard so the site stays closed as before (the garden's hedge, 187 m)",
+    "barrier:hedge:-128:-672": "step 7 check_landmarks (2026-11-14): on main this line is what stops the car ray from the north to Rotunda na Dynasach; kept hard so the site stays closed as before (a low hedge, 13 m)",
+    "barrier:hedge:-1874:-220": "step 7 check_landmarks (2026-11-14): on main this line is what stops the car ray from the north to Westynka; kept hard so the site stays closed as before (the tower's garden hedge, 14 m)",
+    "barrier:hedge:-1890:-220": "step 7 check_landmarks (2026-11-14): on main this line is what stops the car ray from the north to Westynka; kept hard so the site stays closed as before (the tower's garden hedge, 25 m)",
+    "barrier:hedge:-2224:-430": "step 7 check_landmarks (2026-11-14): on main this line is what stops the car ray from the south-west to Kościół św. Karola Boromeusza; kept hard so the site stays closed as before (a low hedge, 24 m)",
+    "barrier:hedge:624:-1994": "step 7 check_landmarks (2026-11-14): on main this line is what stops the car ray from the east to Katedra św. Floriana; kept hard so the site stays closed as before (a low hedge, 24 m)"
+  },
+  "types": {
+    "barrier:fence:-1104:852": [
+      "bars_pier",
+      "fence check 2026-12-03: dark bars between brick piers; OSM untagged, the bake guessed fence_plain (default) (Google Street View, 2024-08, refs/fences, local)"
+    ],
+    "barrier:fence:-1136:-924": [
+      "bars_black",
+      "fence check 2026-12-03: green steel bars and gate (painted green; drawn as the dark bars, the palette has no green bars); OSM untagged, the bake guessed mesh_panel (context) (Google Street View, 2022-06, refs/fences, local)"
+    ],
+    "barrier:fence:-126:-1118": [
+      "bars_pier",
+      "fence check 2026-12-03: steel bars between white piers; OSM untagged, the bake guessed chain_link (context) (Google Street View, 2026-08, refs/fences, local)"
+    ],
+    "barrier:fence:-1360:-116": [
+      "bars_black",
+      "street pass plac-grzybowski: the fence along the yard on the street's west side: black steel bars on top of a low concrete retaining wall, not the unknown plain railing (https://www.mapillary.com/app/?pKey=180742560593952, 2020-07-05)"
+    ],
+    "barrier:fence:-1394:502": [
+      "rail_street",
+      "street pass centralna-ring: the low guard railing on the north kerb of the terminus road, Zlote Tarasy side (type a guess from the 2024 panorama: low steel railing and bollards) (Google Street View pano mgNh8MlxPRUkekmgVNS8Jg (refs/centralna_north, local), 2024-08-01)"
+    ],
+    "barrier:fence:-1398:522": [
+      "rail_street",
+      "street pass centralna-ring: bus island 133's north edge railing (east half); OSM untagged fence drawn as 1.5 m chain link; typed as the grey street railing (a soft panel line) (Google Street View pano mgNh8MlxPRUkekmgVNS8Jg (refs/centralna_north, local), 2024-08-01)"
+    ],
+    "barrier:fence:-1400:280": [
+      "post_row",
+      "street pass walls-emilii-plater: only a row of black bollards (about 0.9 m) stands on the kerb in front of the Palace's Sala Kongresowa where the line lies; no bar fence anywhere, so not bars_black (https://www.mapillary.com/app/?pKey=583730040408715, 2022-11-10)"
+    ],
+    "barrier:fence:-1400:514": [
+      "rail_street",
+      "street pass centralna-ring: bus island 132's south edge railing (east half); OSM untagged fence drawn as 1.5 m chain link; typed as the grey street railing (a soft panel line) (Google Street View pano mgNh8MlxPRUkekmgVNS8Jg (refs/centralna_north, local), 2024-08-01)"
+    ],
+    "barrier:fence:-1456:542": [
+      "rail_street",
+      "street pass centralna-ring: bus island 133's north edge railing (west half); OSM untagged fence drawn as 1.5 m chain link; typed as the grey street railing (a soft panel line) (Google Street View pano mgNh8MlxPRUkekmgVNS8Jg (refs/centralna_north, local), 2024-08-01)"
+    ],
+    "barrier:fence:-1458:534": [
+      "rail_street",
+      "street pass centralna-ring: bus island 132's south edge railing at the ZTM terminus north of the hall; OSM untagged fence drawn as 1.5 m chain link; typed as the grey street railing (a soft panel line) (Google Street View pano mgNh8MlxPRUkekmgVNS8Jg (refs/centralna_north, local), 2024-08-01)"
+    ],
+    "barrier:fence:-1486:108": [
+      "hoarding",
+      "fence check 2026-12-03: a poster-covered site wall; OSM untagged, the bake guessed chain_link (context) (Google Street View, 2026-06, refs/fences, local)"
+    ],
+    "barrier:fence:-1512:-502": [
+      "mesh_panel",
+      "fence check 2026-12-03: low green welded mesh round the playground (kept: the bake had it right); OSM untagged, the bake guessed mesh_panel (context) (Google Street View, 2021-08, refs/fences, local)"
+    ],
+    "barrier:fence:-1518:1182": [
+      "wood",
+      "fence check 2026-12-03: brown slat panels between piers; OSM untagged, the bake guessed wall_precast (context) (Google Street View, 2026-09, refs/fences, local)"
+    ],
+    "barrier:fence:-1524:-762": [
+      "bars_black",
+      "fence check 2026-12-03: black steel bars round the school pitch; OSM untagged, the bake guessed mesh_panel (context) (Google Street View, 2024-08, refs/fences, local)"
+    ],
+    "barrier:fence:-1568:-476": [
+      "mesh_panel",
+      "fence check 2026-12-03: low green welded mesh round the playground (kept: the bake had it right); OSM untagged, the bake guessed mesh_panel (context) (Google Street View, 2021-08, refs/fences, local)"
+    ],
+    "barrier:fence:-1666:-426": [
+      "bars_pier",
+      "fence check 2026-12-03: steel bars between brick piers; OSM untagged, the bake guessed mesh_panel (context) (Google Street View, 2019-07, refs/fences, local)"
+    ],
+    "barrier:fence:-1784:284": [
+      "hoarding",
+      "fence check 2026-12-03: building-site hoarding; OSM untagged, the bake guessed chain_link (context) (Google Street View, 2026-06, refs/fences, local)"
+    ],
+    "barrier:fence:-1940:466": [
+      "hoarding",
+      "fence check 2026-12-03: blue site hoarding; OSM untagged, the bake guessed mesh_panel (context) (Google Street View, 2026-05, refs/fences, local)"
+    ],
+    "barrier:fence:-1964:-1180": [
+      "bars_black",
+      "fence check 2026-12-03: dark steel bars round the front garden; OSM untagged, the bake guessed mesh_panel (context) (Google Street View, 2026-05, refs/fences, local)"
+    ],
+    "barrier:fence:-1988:194": [
+      "low_lawn",
+      "fence check 2026-12-03: low black lawn rail along the path; OSM untagged, the bake guessed bars_black (context) (Google Street View, 2026-04, refs/fences, local)"
+    ],
+    "barrier:fence:-2006:-1384": [
+      "wall_precast",
+      "fence check 2026-12-03: openwork concrete block wall; OSM untagged, the bake guessed mesh_panel (context) (Google Street View, 2026-05, refs/fences, local)"
+    ],
+    "barrier:fence:-2010:842": [
+      "mesh_panel",
+      "fence check 2026-12-03: welded mesh panels behind the planters; OSM untagged, the bake guessed fence_plain (default) (Google Street View, 2026-05, refs/fences, local)"
+    ],
+    "barrier:fence:-2024:714": [
+      "hoarding",
+      "fence check 2026-12-03: building-site hoarding with printed panels; OSM untagged, the bake guessed fence_plain (default) (Google Street View, 2026-05, refs/fences, local)"
+    ],
+    "barrier:fence:-2058:-1150": [
+      "bars_black",
+      "fence check 2026-12-03: green steel bars above the path (painted green; drawn as the dark bars, the palette has no green bars); OSM untagged, the bake guessed mesh_panel (context) (Google Street View, 2022-06, refs/fences, local)"
+    ],
+    "barrier:fence:-2100:-260": [
+      "bars_black",
+      "fence check 2026-12-03: grey steel bars on a low footing; OSM untagged, the bake guessed mesh_panel (context) (Google Street View, 2024-08, refs/fences, local)"
+    ],
+    "barrier:fence:-2138:-2650": [
+      "wood",
+      "fence check 2026-12-03: wooden panel fence behind the trees; OSM untagged, the bake guessed chain_link (context) (Google Street View, 2026-09, refs/fences, local)"
+    ],
+    "barrier:fence:-2162:-1306": [
+      "bars_black",
+      "fence check 2026-12-03: green bars on a retaining wall (painted green; drawn as the dark bars, the palette has no green bars); OSM untagged, the bake guessed mesh_panel (context) (Google Street View, 2026-05, refs/fences, local)"
+    ],
+    "barrier:fence:-2174:282": [
+      "rail_street",
+      "fence check 2026-12-03: low black railing round the car park; OSM untagged, the bake guessed chain_link (context) (Google Street View, 2026-04, refs/fences, local)"
+    ],
+    "barrier:fence:-2236:308": [
+      "bars_black",
+      "fence check 2026-12-03: dark green steel bars along the cycle path (painted green; drawn as the dark bars, the palette has no green bars); OSM untagged, the bake guessed chain_link (context) (Google Street View, 2024-08, refs/fences, local)"
+    ],
+    "barrier:fence:-2238:-2076": [
+      "bars_black",
+      "fence check 2026-12-03: black steel bars and gate; OSM untagged, the bake guessed chain_link (context) (Google Street View, 2026-06, refs/fences, local)"
+    ],
+    "barrier:fence:-2266:830": [
+      "bars_black",
+      "fence check 2026-12-03: green bars on a brick footing by the pitch (painted green; drawn as the dark bars, the palette has no green bars); OSM untagged, the bake guessed mesh_panel (context) (Google Street View, 2021-09, refs/fences, local)"
+    ],
+    "barrier:fence:-2382:-238": [
+      "bars_black",
+      "fence check 2026-12-03: grey steel bars on a red footing; OSM untagged, the bake guessed mesh_panel (context) (Google Street View, 2026-09, refs/fences, local)"
+    ],
+    "barrier:fence:-2464:-1882": [
+      "bars_black",
+      "fence check 2026-12-03: green steel railing by the entrance (painted green; drawn as the dark bars, the palette has no green bars); OSM untagged, the bake guessed mesh_panel (context) (Google Street View, 2024-08, refs/fences, local)"
+    ],
+    "barrier:fence:-2474:-2760": [
+      "mesh_panel",
+      "fence check 2026-12-03: welded mesh panels on posts by the railway land; OSM untagged, the bake guessed chain_link (context) (Google Street View, 2026-06, refs/fences, local)"
+    ],
+    "barrier:fence:-2498:1066": [
+      "mesh_panel",
+      "street pass towarowa-tory: the car park's fence along the cycle path: dark green welded wire mesh panels on square posts about 1.6 m, not old chain-link netting (https://www.mapillary.com/app/?pKey=1791574184337740, 2021-06-08)"
+    ],
+    "barrier:fence:-250:-1374": [
+      "hoarding",
+      "fence check 2026-12-03: building-site hoarding with banners; OSM untagged, the bake guessed fence_plain (default) (Google Street View, 2026-04, refs/fences, local)"
+    ],
+    "barrier:fence:-2534:288": [
+      "bars_black",
+      "street pass prosta-wronia: the fence along the yard by Prosta's cycle path: steel bars on posts about 1.5 m (painted rust-red), not welded mesh panels (https://www.mapillary.com/app/?pKey=1615319506792428, 2026-09-16)"
+    ],
+    "barrier:fence:-2600:478": [
+      "hoarding",
+      "fence check 2026-12-03: site hoarding with banners along the footway; OSM untagged, the bake guessed fence_plain (default) (Google Street View, 2021-09, refs/fences, local)"
+    ],
+    "barrier:fence:-2664:-570": [
+      "rail_street",
+      "fence check 2026-12-03: low green railing on the kerb side; OSM untagged, the bake guessed bars_black (context) (Google Street View, 2026-09, refs/fences, local)"
+    ],
+    "barrier:fence:-2720:1370": [
+      "bars_black",
+      "fence check 2026-12-03: black steel bars behind the thujas; OSM untagged, the bake guessed mesh_panel (context) (Google Street View, 2026-05, refs/fences, local)"
+    ],
+    "barrier:fence:-2720:846": [
+      "chain_link",
+      "fence check 2026-12-03: wire netting round the yard; OSM untagged, the bake guessed fence_plain (default) (Google Street View, 2026-04, refs/fences, local)"
+    ],
+    "barrier:fence:-2788:-62": [
+      "bars_black",
+      "fence check 2026-12-03: black steel bars round the car park; OSM untagged, the bake guessed chain_link (context) (Google Street View, 2020-09, refs/fences, local)"
+    ],
+    "barrier:fence:-2870:-1510": [
+      "bars_black",
+      "fence check 2026-12-03: blue-painted steel bars round the yard; OSM untagged, the bake guessed mesh_panel (context) (Google Street View, 2021-08, refs/fences, local)"
+    ],
+    "barrier:fence:-2914:-2014": [
+      "rail_street",
+      "fence check 2026-12-03: low green railing on the kerb side; OSM untagged, the bake guessed chain_link (context) (Google Street View, 2026-09, refs/fences, local)"
+    ],
+    "barrier:fence:-2926:1580": [
+      "hoarding",
+      "fence check 2026-12-03: green-screened fence along the street; OSM untagged, the bake guessed fence_plain (default) (Google Street View, 2024-07, refs/fences, local)"
+    ],
+    "barrier:fence:-2946:-1846": [
+      "wall_precast",
+      "fence check 2026-12-03: precast concrete panel fence; OSM untagged, the bake guessed chain_link (context) (Google Street View, 2026-08, refs/fences, local)"
+    ],
+    "barrier:fence:-2966:-1702": [
+      "bars_black",
+      "fence check 2026-12-03: black steel bars round the sports ground; OSM untagged, the bake guessed mesh_panel (context) (Google Street View, 2026-04, refs/fences, local)"
+    ],
+    "barrier:fence:-2978:-1388": [
+      "mesh_panel",
+      "fence check 2026-12-03: grey welded mesh panels on blocks; OSM untagged, the bake guessed bars_black (context) (Google Street View, 2026-05, refs/fences, local)"
+    ],
+    "barrier:fence:-2996:-1588": [
+      "wood",
+      "fence check 2026-12-03: wooden plank fence; OSM untagged, the bake guessed mesh_panel (context) (Google Street View, 2026-05, refs/fences, local)"
+    ],
+    "barrier:fence:-3008:98": [
+      "hoarding",
+      "fence check 2026-12-03: corrugated site hoarding with graffiti; OSM untagged, the bake guessed fence_plain (default) (Google Street View, 2022-06, refs/fences, local)"
+    ],
+    "barrier:fence:-3074:-928": [
+      "hoarding",
+      "fence check 2026-12-03: metal sheet hoarding with graffiti; OSM untagged, the bake guessed chain_link (context) (Google Street View, 2026-05, refs/fences, local)"
+    ],
+    "barrier:fence:-3116:610": [
+      "bars_pier",
+      "fence check 2026-12-03: steel bars between concrete piers; OSM untagged, the bake guessed mesh_panel (context) (Google Street View, 2026-06, refs/fences, local)"
+    ],
+    "barrier:fence:-574:-1848": [
+      "bars_black",
+      "street pass bulwary-wybrzeze-gdanskie: the car park's fence by the boulevards: black steel bars on posts about 1.8 m, not chain-link netting (https://www.mapillary.com/app/?pKey=1849620432294977, 2025-11-07)"
+    ],
+    "barrier:fence:-614:-1850": [
+      "bars_black",
+      "fence check 2026-12-03: black steel bars along the path; OSM untagged, the bake guessed chain_link (context) (Google Street View, 2021-09, refs/fences, local)"
+    ],
+    "barrier:fence:100:548": [
+      "removed",
+      "F 2026-12-03 (empty-ground thread, the car park by Marii Konopnickiej, pr3_bays_konopnickiej): the OSM fences round the estate car park go; they stopped the car driving into the yards and the lot reads better open. OSM untagged, the bake guessed mesh_panel/green_fence (context); no Street View reaches the lot"
+    ],
+    "barrier:fence:1088:1128": [
+      "bars_black",
+      "fence check 2026-12-03: steel bars on a low concrete footing; OSM untagged, the bake guessed fence_plain (default) (Google Street View, 2021-09, refs/fences, local)"
+    ],
+    "barrier:fence:1090:-1112": [
+      "rail_street",
+      "fence check 2026-12-03: low grey railing panels along the pavement; OSM untagged, the bake guessed fence_plain (default) (Google Street View, 2026-05, refs/fences, local)"
+    ],
+    "barrier:fence:110:-692": [
+      "bars_pier",
+      "fence check 2026-12-03: steel bars between stone piers; OSM untagged, the bake guessed mesh_panel (context) (Google Street View, 2026-06, refs/fences, local)"
+    ],
+    "barrier:fence:1172:352": [
+      "rail_street",
+      "fence check 2026-12-03: low grey railing between the street and the car park; OSM untagged, the bake guessed fence_plain (default) (Google Street View, 2026-09, refs/fences, local)"
+    ],
+    "barrier:fence:1218:-694": [
+      "stadium_fence",
+      "W3 (2026-11-15): Stadion Narodowy's perimeter railing round the park, #808's look (city_barriers.gd stadium_fence_line: 277 m from the stadium's centre, 27 m; the bake had mesh_panel)"
+    ],
+    "barrier:fence:1232:-624": [
+      "stadium_fence",
+      "W3 (2026-11-15): Stadion Narodowy's perimeter railing round the park, #808's look (city_barriers.gd stadium_fence_line: 248 m from the stadium's centre, 125 m; the bake had mesh_panel)"
+    ],
+    "barrier:fence:1256:-742": [
+      "stadium_fence",
+      "W3 (2026-11-15): Stadion Narodowy's perimeter railing round the park, #808's look (city_barriers.gd stadium_fence_line: 263 m from the stadium's centre, 82 m; the bake had mesh_panel)"
+    ],
+    "barrier:fence:1294:-788": [
+      "stadium_fence",
+      "W3 (2026-11-15): Stadion Narodowy's perimeter railing round the park, #808's look (city_barriers.gd stadium_fence_line: 261 m from the stadium's centre, 38 m; the bake had mesh_panel)"
+    ],
+    "barrier:fence:1310:-506": [
+      "stadium_fence",
+      "W3 (2026-11-15): Stadion Narodowy's perimeter railing round the park, #808's look (city_barriers.gd stadium_fence_line: 198 m from the stadium's centre, 187 m; the bake had mesh_panel)"
+    ],
+    "barrier:fence:1322:-860": [
+      "stadium_fence",
+      "W3 (2026-11-15): Stadion Narodowy's perimeter railing round the park, #808's look (city_barriers.gd stadium_fence_line: 301 m from the stadium's centre, 130 m; the bake had mesh_panel)"
+    ],
+    "barrier:fence:1326:-760": [
+      "stadium_fence",
+      "W3 (2026-11-15): Stadion Narodowy's perimeter railing round the park, #808's look (city_barriers.gd stadium_fence_line: 219 m from the stadium's centre, 67 m; the bake had mesh_panel)"
+    ],
+    "barrier:fence:1328:-728": [
+      "ball_net",
+      "W3 (2026-11-15): one of the stadium's 6.2 m fences on the podium's edge (196 m from the stadium's centre, 39 m), not #808's 2.3 m railing: a tall net (city objects plan 4)"
+    ],
+    "barrier:fence:1346:-912": [
+      "stadium_fence",
+      "W3 (2026-11-15): Stadion Narodowy's perimeter railing round the park, #808's look (city_barriers.gd stadium_fence_line: 336 m from the stadium's centre, 2 m; the bake had mesh_panel)"
+    ],
+    "barrier:fence:134:586": [
+      "removed",
+      "F 2026-12-03 (empty-ground thread, the car park by Marii Konopnickiej, pr3_bays_konopnickiej): the OSM fences round the estate car park go; they stopped the car driving into the yards and the lot reads better open. OSM untagged, the bake guessed mesh_panel/green_fence (context); no Street View reaches the lot"
+    ],
+    "barrier:fence:1392:-788": [
+      "stadium_fence",
+      "W3 (2026-11-15): Stadion Narodowy's perimeter railing round the park, #808's look (city_barriers.gd stadium_fence_line: 203 m from the stadium's centre, 145 m; the bake had mesh_panel)"
+    ],
+    "barrier:fence:1422:-856": [
+      "stadium_fence",
+      "W3 (2026-11-15): Stadion Narodowy's perimeter railing round the park, #808's look (city_barriers.gd stadium_fence_line: 259 m from the stadium's centre, 387 m; the bake had mesh_panel)"
+    ],
+    "barrier:fence:1438:-404": [
+      "stadium_fence",
+      "W3 (2026-11-15): Stadion Narodowy's perimeter railing round the park, #808's look (city_barriers.gd stadium_fence_line: 207 m from the stadium's centre, 286 m; the bake had mesh_panel)"
+    ],
+    "barrier:fence:1442:-440": [
+      "ball_net",
+      "W3 (2026-11-15): one of the stadium's 6.2 m fences on the podium's edge (170 m from the stadium's centre, 10 m), not #808's 2.3 m railing: a tall net (city objects plan 4)"
+    ],
+    "barrier:fence:1446:-778": [
+      "ball_net",
+      "W3 (2026-11-15): one of the stadium's 6.2 m fences on the podium's edge (177 m from the stadium's centre, 156 m), not #808's 2.3 m railing: a tall net (city objects plan 4)"
+    ],
+    "barrier:fence:144:578": [
+      "removed",
+      "F 2026-12-03 (empty-ground thread, the car park by Marii Konopnickiej, pr3_bays_konopnickiej): the OSM fences round the estate car park go; they stopped the car driving into the yards and the lot reads better open. OSM untagged, the bake guessed mesh_panel/green_fence (context); no Street View reaches the lot"
+    ],
+    "barrier:fence:1490:-868": [
+      "stadium_fence",
+      "W3 (2026-11-15): Stadion Narodowy's perimeter railing round the park, #808's look (city_barriers.gd stadium_fence_line: 262 m from the stadium's centre, 167 m; the bake had fence_plain)"
+    ],
+    "barrier:fence:1516:-376": [
+      "rail_street",
+      "street pass stadion-narodowy: the railing on the south side (OSM fence_type railing): grey galvanised bar panels on posts about 1.3 m along the pavement edge, not black bars on a foot (https://www.mapillary.com/app/?pKey=985107153987273, 2026-04-22)"
+    ],
+    "barrier:fence:1528:-386": [
+      "rail_street",
+      "street pass stadion-narodowy: the kerb railing on the north side of Al. Poniatowskiego (OSM fence_type railing): grey galvanised posts, top rail and upright bars about 1.1 m at the kerb, not black bars on a foot (https://www.mapillary.com/app/?pKey=985107153987273, 2026-04-22)"
+    ],
+    "barrier:fence:1568:-752": [
+      "ball_net",
+      "W3 (2026-11-15): one of the stadium's 6.2 m fences on the podium's edge (170 m from the stadium's centre, 74 m), not #808's 2.3 m railing: a tall net (city objects plan 4)"
+    ],
+    "barrier:fence:1584:-450": [
+      "ball_net",
+      "W3 (2026-11-15): one of the stadium's 6.2 m fences on the podium's edge (186 m from the stadium's centre, 2 m), not #808's 2.3 m railing: a tall net (city objects plan 4)"
+    ],
+    "barrier:fence:1598:-462": [
+      "ball_net",
+      "W3 (2026-11-15): one of the stadium's 6.2 m fences on the podium's edge (185 m from the stadium's centre, 1 m), not #808's 2.3 m railing: a tall net (city objects plan 4)"
+    ],
+    "barrier:fence:1606:-472": [
+      "ball_net",
+      "W3 (2026-11-15): one of the stadium's 6.2 m fences on the podium's edge (184 m from the stadium's centre, 1 m), not #808's 2.3 m railing: a tall net (city objects plan 4)"
+    ],
+    "barrier:fence:160:548": [
+      "removed",
+      "F 2026-12-03 (empty-ground thread, the car park by Marii Konopnickiej, pr3_bays_konopnickiej): the OSM fences round the estate car park go; they stopped the car driving into the yards and the lot reads better open. OSM untagged, the bake guessed mesh_panel/green_fence (context); no Street View reaches the lot"
+    ],
+    "barrier:fence:1610:-420": [
+      "stadium_fence",
+      "W3 (2026-11-15): Stadion Narodowy's perimeter railing round the park, #808's look (city_barriers.gd stadium_fence_line: 225 m from the stadium's centre, 59 m; the bake had mesh_panel)"
+    ],
+    "barrier:fence:1610:-710": [
+      "ball_net",
+      "W3 (2026-11-15): one of the stadium's 6.2 m fences on the podium's edge (166 m from the stadium's centre, 18 m), not #808's 2.3 m railing: a tall net (city objects plan 4)"
+    ],
+    "barrier:fence:1632:-818": [
+      "stadium_fence",
+      "W3 (2026-11-15): Stadion Narodowy's perimeter railing round the park, #808's look (city_barriers.gd stadium_fence_line: 260 m from the stadium's centre, 235 m; the bake had mesh_panel)"
+    ],
+    "barrier:fence:1638:-514": [
+      "ball_net",
+      "W3 (2026-11-15): one of the stadium's 6.2 m fences on the podium's edge (181 m from the stadium's centre, 2 m), not #808's 2.3 m railing: a tall net (city objects plan 4)"
+    ],
+    "barrier:fence:1640:-654": [
+      "ball_net",
+      "W3 (2026-11-15): one of the stadium's 6.2 m fences on the podium's edge (167 m from the stadium's centre, 50 m), not #808's 2.3 m railing: a tall net (city objects plan 4)"
+    ],
+    "barrier:fence:1652:-580": [
+      "ball_net",
+      "W3 (2026-11-15): one of the stadium's 6.2 m fences on the podium's edge (174 m from the stadium's centre, 69 m), not #808's 2.3 m railing: a tall net (city objects plan 4)"
+    ],
+    "barrier:fence:1686:-450": [
+      "stadium_fence",
+      "W3 (2026-11-15): Stadion Narodowy's perimeter railing round the park, #808's look (city_barriers.gd stadium_fence_line: 257 m from the stadium's centre, 5 m; the bake had chain_link)"
+    ],
+    "barrier:fence:1708:-442": [
+      "stadium_fence",
+      "W3 (2026-11-15): Stadion Narodowy's perimeter railing round the park, #808's look (city_barriers.gd stadium_fence_line: 280 m from the stadium's centre, 40 m; the bake had chain_link)"
+    ],
+    "barrier:fence:1708:-458": [
+      "stadium_fence",
+      "W3 (2026-11-15): Stadion Narodowy's perimeter railing round the park, #808's look (city_barriers.gd stadium_fence_line: 271 m from the stadium's centre, 180 m; the bake had mesh_panel)"
+    ],
+    "barrier:fence:1716:-604": [
+      "stadium_fence",
+      "W3 (2026-11-15): Stadion Narodowy's perimeter railing round the park, #808's look (city_barriers.gd stadium_fence_line: 236 m from the stadium's centre, 234 m; the bake had mesh_panel)"
+    ],
+    "barrier:fence:1740:1498": [
+      "hoarding",
+      "fence check 2026-12-03: tall green-screened site fence; OSM untagged, the bake guessed bars_black (context) (Google Street View, 2026-06, refs/fences, local)"
+    ],
+    "barrier:fence:1750:-636": [
+      "stadium_fence",
+      "W3 (2026-11-15): Stadion Narodowy's perimeter railing round the park, #808's look (city_barriers.gd stadium_fence_line: 272 m from the stadium's centre, 162 m; the bake had mesh_panel)"
+    ],
+    "barrier:fence:186:1066": [
+      "hoarding",
+      "fence check 2026-12-03: white metal site hoarding; OSM untagged, the bake guessed chain_link (context) (Google Street View, 2026-08, refs/fences, local)"
+    ],
+    "barrier:fence:1934:-1432": [
+      "bars_black",
+      "fence check 2026-12-03: dark steel bars behind the car park; OSM untagged, the bake guessed fence_plain (default) (Google Street View, 2026-08, refs/fences, local)"
+    ],
+    "barrier:fence:2070:370": [
+      "bars_pier",
+      "fence check 2026-12-03: steel bars and gates between piers; OSM untagged, the bake guessed green_fence (context) (Google Street View, 2021-04, refs/fences, local)"
+    ],
+    "barrier:fence:2144:744": [
+      "glass_screen",
+      "fence check 2026-12-03: glass noise screen on the viaduct; OSM untagged, the bake guessed mesh_panel (context) (Google Street View, 2026-06, refs/fences, local)"
+    ],
+    "barrier:fence:248:1158": [
+      "bars_black",
+      "fence check 2026-12-03: black steel bars round the office lawn; OSM untagged, the bake guessed fence_plain (default) (Google Street View, 2024-08, refs/fences, local)"
+    ],
+    "barrier:fence:300:30": [
+      "bars_black",
+      "fence check 2026-12-03: black steel bars behind the stone wall; OSM untagged, the bake guessed chain_link (context) (Google Street View, 2016-10, refs/fences, local)"
+    ],
+    "barrier:fence:344:1090": [
+      "bars_black",
+      "fence check 2026-12-03: green bars on a stone footing, ball net behind (painted green; drawn as the dark bars, the palette has no green bars); OSM untagged, the bake guessed mesh_panel (context) (Google Street View, 2026-08, refs/fences, local)"
+    ],
+    "barrier:fence:42:-590": [
+      "bars_black",
+      "fence check 2026-12-03: green steel bars behind the bollards (painted green; drawn as the dark bars, the palette has no green bars); OSM untagged, the bake guessed mesh_panel (context) (Google Street View, 2024-08, refs/fences, local)"
+    ],
+    "barrier:fence:588:-1328": [
+      "rail_street",
+      "fence check 2026-12-03: low grey railing along the pavement; OSM untagged, the bake guessed bars_black (context) (Google Street View, 2026-09, refs/fences, local)"
+    ],
+    "barrier:fence:726:1170": [
+      "bars_pier",
+      "fence check 2026-12-03: steel bars between brick piers at the school; OSM untagged, the bake guessed mesh_panel (context) (Google Street View, 2026-06, refs/fences, local)"
+    ],
+    "barrier:fence:730:764": [
+      "bars_black",
+      "fence check 2026-12-03: green steel bar fence (painted green; drawn as the dark bars, the palette has no green bars); OSM untagged, the bake guessed bars_black (context) (Google Street View, 2026-06, refs/fences, local)"
+    ],
+    "barrier:fence:762:-2014": [
+      "bars_black",
+      "fence check 2026-12-03: black steel bars round the playground lawn; OSM untagged, the bake guessed mesh_panel (context) (Google Street View, 2026-08, refs/fences, local)"
+    ],
+    "barrier:fence:784:1482": [
+      "rail_street",
+      "fence check 2026-12-03: the bridge approach's steel railing; OSM untagged, the bake guessed mesh_panel (context) (Google Street View, 2026-07, refs/fences, local)"
+    ],
+    "barrier:fence:794:-1186": [
+      "rail_street",
+      "fence check 2026-12-03: low grey steel railing about 1.1 m along the footway; OSM untagged, the bake guessed fence_plain (default) (Google Street View, 2026-06, refs/fences, local)"
+    ],
+    "barrier:fence:808:194": [
+      "bars_black",
+      "fence check 2026-12-03: green steel bar fence about 1.4 m (painted green; drawn as the dark bars, the palette has no green bars); OSM untagged, the bake guessed mesh_panel (context) (Google Street View, 2026-08, refs/fences, local)"
+    ],
+    "barrier:fence:82:622": [
+      "removed",
+      "F 2026-12-03 (empty-ground thread, the car park by Marii Konopnickiej, pr3_bays_konopnickiej): the OSM fences round the estate car park go; they stopped the car driving into the yards and the lot reads better open. OSM untagged, the bake guessed mesh_panel/green_fence (context); no Street View reaches the lot"
+    ],
+    "barrier:fence:8:556": [
+      "removed",
+      "F 2026-12-03 (empty-ground thread, the car park by Marii Konopnickiej, pr3_bays_konopnickiej): the OSM fences round the estate car park go; they stopped the car driving into the yards and the lot reads better open. OSM untagged, the bake guessed mesh_panel/green_fence (context); no Street View reaches the lot"
+    ],
+    "barrier:fence:974:1112": [
+      "bars_black",
+      "fence check 2026-12-03: black steel bars and gate at the school; OSM untagged, the bake guessed mesh_panel (context) (Google Street View, 2026-06, refs/fences, local)"
+    ],
+    "barrier:wall:-1288:-36": [
+      "low_wall",
+      "street pass walls-swietokrzyska-east: the 70 m line runs along the promenade's left edge dead ahead of the camera: a moss-covered stone edge about 0.35 m high with a planting bed behind it, no 1.6 m plastered wall (class H to R, as W10a's planter edges) (https://www.mapillary.com/app/?pKey=303466577933225, 2021-03-30)"
+    ],
+    "barrier:wall:-1332:-20": [
+      "low_wall",
+      "street pass walls-swietokrzyska-east: the 18 m line is the moss-covered stone edge about 0.35 m high along the promenade (photo taken 5 m from it, a lawn and shrub bed behind), not a 1.6 m plastered wall (class H to R) (https://www.mapillary.com/app/?pKey=106588214856508, 2021-03-30)"
+    ],
+    "barrier:wall:-1368:-8": [
+      "low_wall",
+      "street pass walls-swietokrzyska-east: the 50 m line runs along the promenade's left edge: the same moss-covered stone edge about 0.35 m high with shrub beds behind (photo 8 m from the line), not a 1.6 m plastered wall (class H to R) (https://www.mapillary.com/app/?pKey=190941916221734, 2021-03-30)"
+    ],
+    "barrier:wall:-1388:-210": [
+      "low_wall",
+      "street pass plac-grzybowski: the long bed of grasses on the square's east side: a low granite edge about 0.4 m with lantern bollards, not a 1.6 m plaster wall (https://www.mapillary.com/app/?pKey=512977260585786, 2022-08-09)"
+    ],
+    "barrier:wall:-1390:-268": [
+      "low_wall",
+      "street pass plac-grzybowski: one of the square's raised planting beds: a dark granite edge about 0.5 m with a clipped hedge on top (the 2025-10-16 photos from Grzybowska show the beds unchanged), not a 1.6 m plaster wall (https://www.mapillary.com/app/?pKey=868735633679611, 2020-08-28)"
+    ],
+    "barrier:wall:-1398:-284": [
+      "low_wall",
+      "street pass plac-grzybowski: a raised planting bed's dark granite edge about 0.5 m with a wooden bench on it and a hedge behind, not a 1.6 m plaster wall (https://www.mapillary.com/app/?pKey=2852149155098314, 2020-08-28)"
+    ],
+    "barrier:wall:-1424:-218": [
+      "low_wall",
+      "street pass plac-grzybowski: the curved bed along the square's west edge on Grzybowska: a long dark granite planter wall about 0.5 m with shrubs on top, not a 1.6 m plaster wall (https://www.mapillary.com/app/?pKey=1329216345540384, 2025-10-16)"
+    ],
+    "barrier:wall:-1430:-186": [
+      "low_wall",
+      "street pass plac-grzybowski: the S-shaped bed at the square's north end before the church: a dark granite planter wall about 0.5 m, not a 1.6 m plaster wall (https://www.mapillary.com/app/?pKey=24761281446872692, 2025-10-16)"
+    ],
+    "barrier:wall:-1548:-1198": [
+      "low_wall",
+      "kino muranow 2026-12-20: the low concrete kerb (about 0.45 m) round the dense shrub bed east of ul. Andersa, opposite the tram stop, not a 2.4 m precast wall with slogans (F's report; Google Street View h270, refs/, local); the shrubs inside are parked (docs/changes/2026-12-20-kino-muranow-surroundings.md)"
+    ],
+    "barrier:wall:-1562:-1212": [
+      "low_wall",
+      "kino muranow 2026-12-20: the low concrete kerb (about 0.45 m) round the dense shrub bed east of ul. Andersa, opposite the tram stop, not a 2.4 m precast wall with slogans (F's report; Google Street View h270, refs/, local); the shrubs inside are parked (docs/changes/2026-12-20-kino-muranow-surroundings.md)"
+    ],
+    "barrier:wall:-1630:1306": [
+      "bars_pier",
+      "street pass stacja-filtrow: the Filters' fence along Raszyńska: black iron bars between cream-plastered piers on a plastered plinth, about 2.2 m; not a precast concrete fence (https://www.mapillary.com/app/?pKey=485350129382233, 2020-07-01)"
+    ],
+    "barrier:wall:-1790:1184": [
+      "bars_pier",
+      "street pass stacja-filtrow: the Filters' (Stacja Filtrów) fence along Koszykowa: black iron bars between square cream-plastered piers on a plastered plinth, about 2.2 m; not a precast concrete fence (https://www.mapillary.com/app/?pKey=520881162543404, 2021-08-25)"
+    ],
+    "barrier:wall:-780:476": [
+      "balustrade_rail",
+      "street pass rondo-dmowskiego-wells: Rondo Dmowskiego's underpass stairwell (renovated): a low granite upstand with a dark steel railing about 1.1 m round the open well, not a 1.9 m stone wall (F's street views (teaser thread, 2026-11-25), 2026-11-25)"
+    ],
+    "barrier:wall:-788:490": [
+      "balustrade_rail",
+      "street pass rondo-dmowskiego-wells: Rondo Dmowskiego's underpass stairwell (renovated): a low granite upstand with a dark steel railing about 1.1 m round the open well, not a 1.9 m stone wall (F's street views (teaser thread, 2026-11-25), 2026-11-25)"
+    ],
+    "barrier:wall:-792:438": [
+      "balustrade_rail",
+      "street pass rondo-dmowskiego-wells: Rondo Dmowskiego's underpass stairwell (renovated): a low granite upstand with a dark steel railing about 1.1 m round the open well, not a 1.9 m stone wall (F's street views (teaser thread, 2026-11-25), 2026-11-25)"
+    ],
+    "barrier:wall:-796:418": [
+      "balustrade_rail",
+      "street pass rondo-dmowskiego-wells: Rondo Dmowskiego's underpass stairwell (renovated): a low granite upstand with a dark steel railing about 1.1 m round the open well, not a 1.9 m stone wall (F's street views (teaser thread, 2026-11-25), 2026-11-25)"
+    ],
+    "barrier:wall:-796:440": [
+      "balustrade_rail",
+      "street pass rondo-dmowskiego-wells: Rondo Dmowskiego's underpass stairwell (renovated): a low granite upstand with a dark steel railing about 1.1 m round the open well, not a 1.9 m stone wall (F's street views (teaser thread, 2026-11-25), 2026-11-25)"
+    ],
+    "barrier:wall:-810:500": [
+      "balustrade_rail",
+      "street pass rondo-dmowskiego-wells: Rondo Dmowskiego's underpass stairwell (renovated): a low granite upstand with a dark steel railing about 1.1 m round the open well, not a 1.9 m stone wall (F's street views (teaser thread, 2026-11-25), 2026-11-25)"
+    ],
+    "barrier:wall:-848:514": [
+      "balustrade_rail",
+      "street pass rondo-dmowskiego-wells: Rondo Dmowskiego's underpass stairwell (renovated): a low granite upstand with a dark steel railing about 1.1 m round the open well, not a 1.9 m stone wall (F's street views (teaser thread, 2026-11-25), 2026-11-25)"
+    ],
+    "barrier:wall:-852:512": [
+      "balustrade_rail",
+      "street pass rondo-dmowskiego-wells: Rondo Dmowskiego's underpass stairwell (renovated): a low granite upstand with a dark steel railing about 1.1 m round the open well, not a 1.9 m stone wall (F's street views (teaser thread, 2026-11-25), 2026-11-25)"
+    ],
+    "barrier:wall:-864:504": [
+      "balustrade_rail",
+      "street pass rondo-dmowskiego-wells: Rondo Dmowskiego's underpass stairwell (renovated): a low granite upstand with a dark steel railing about 1.1 m round the open well, not a 1.9 m stone wall (F's street views (teaser thread, 2026-11-25), 2026-11-25)"
+    ],
+    "barrier:wall:-876:484": [
+      "balustrade_rail",
+      "street pass rondo-dmowskiego-wells: Rondo Dmowskiego's underpass stairwell (renovated): a low granite upstand with a dark steel railing about 1.1 m round the open well, not a 1.9 m stone wall (F's street views (teaser thread, 2026-11-25), 2026-11-25)"
+    ],
+    "barrier:wall:654:910": [
+      "basin_rim",
+      "street pass skwer-1-dywizji-pancernej: the fountain park's long basin: a low pale concrete rim round the water (2009-05-07 photo 232771385312393 shows the same knee-high basin), not a stone wall with a top rail (https://www.mapillary.com/app/?pKey=314779920286909, 2021-06-11)"
+    ]
   }
- },
- "items": {
-  "barrier:fence:-1024:-64": [
-   "RETEXTURE",
-   "tram_railing",
-   "marszalkowska-centrum"
-  ],
-  "barrier:fence:-856:424": [
-   "RETEXTURE",
-   "tram_railing",
-   "marszalkowska-centrum"
-  ],
-  "barrier:fence:-870:392": [
-   "RETEXTURE",
-   "tram_railing",
-   "marszalkowska-centrum"
-  ],
-  "barrier:fence:138:-976": [
-   "REMOVE",
-   "",
-   "wybrzeze-kosciuszkowskie-buw"
-  ],
-  "barrier:wall:-1410:628": [
-   "REPLACE",
-   "island_edge",
-   "centralna-ring"
-  ],
-  "barrier:wall:-814:414": [
-   "REPLACE",
-   "balustrade_rail",
-   "marszalkowska-centrum"
-  ],
-  "barrier:wall:-862:416": [
-   "REPLACE",
-   "balustrade_rail",
-   "marszalkowska-centrum"
-  ],
-  "barrier:wall:-878:430": [
-   "REPLACE",
-   "balustrade_rail",
-   "marszalkowska-centrum"
-  ],
-  "barrier:wall:-882:408": [
-   "REPLACE",
-   "balustrade_rail",
-   "marszalkowska-centrum"
-  ],
-  "barrier:wall:-882:428": [
-   "REPLACE",
-   "balustrade_rail",
-   "marszalkowska-centrum"
-  ],
-  "barrier:wall:-886:402": [
-   "RETEXTURE",
-   "tram_railing",
-   "marszalkowska-centrum"
-  ],
-  "barrier:wall:-916:190": [
-   "REPLACE",
-   "balustrade",
-   "marszalkowska-centrum"
-  ],
-  "barrier:wall:-922:174": [
-   "REPLACE",
-   "balustrade",
-   "marszalkowska-centrum"
-  ]
- },
- "hard_lines": {
-  "barrier:fence:-1036:-868": "step 7 check_landmarks (2026-11-14): on main this line is what stops the car ray from the Saxon Garden to Grób Nieznanego Żołnierza; kept hard so the site stays closed as before (the garden's iron railing, 36 m)",
-  "barrier:fence:-1358:650": "step 7 --wander trap (2026-11-14): the tram stop's railing on Aleje Jerozolimskie by Centrum (-1329,638); through it the car lands on the tram island between the platforms' sides and the hard tram railings and cannot get back out",
-  "barrier:fence:-1430:-1450": "step 7 check_landmarks (2026-11-14): on main this line is what stops the car ray from the south to Pałac Krasińskich; kept hard so the site stays closed as before (an iron railing, 195 m)",
-  "barrier:fence:-2238:-2076": "step 7 check_landmarks (2026-11-14): on main this line is what stops the car ray from the north-east to Umschlagplatz; kept hard so the site stays closed as before (a chain-link fence, 139 m)",
-  "barrier:fence:-2844:-2156": "step 7 check_landmarks (2026-11-14): on main this line is what stops the car ray from the south to the flag on rondo Radosława; kept hard so the site stays closed as before (a plain fence, 132 m)",
-  "barrier:fence:-906:-760": "step 7 check_landmarks (2026-11-14): on main this line is what stops the car ray from the Saxon Garden to Grób Nieznanego Żołnierza; kept hard so the site stays closed as before (the garden's iron railing, 102 m)",
-  "barrier:fence:-938:-750": "step 7 check_landmarks (2026-11-14): on main this line is what stops the car ray from the Saxon Garden to Grób Nieznanego Żołnierza; kept hard so the site stays closed as before (the garden's iron railing, 88 m)",
-  "barrier:fence:1172:352": "step 7 check_landmarks (2026-11-14): on main this line is what stops the car ray from the south-east to Kościół Świętej Trójcy (Praga); kept hard so the site stays closed as before (a plain fence, 163 m)",
-  "barrier:fence:142:-1092": "step 7 --wander trap (2026-11-14): the Vistula boulevard's railing at Powiśle (95,-1134); through it the car lands on the promenade a level down and cannot climb back",
-  "barrier:fence:1740:1498": "step 7 check_landmarks (2026-11-14): on main this line is what stops the car ray from the south-east to Małpi Love; kept hard so the site stays closed as before (an iron railing, 365 m)",
-  "barrier:hedge:-1042:-1316": "step 7 check_landmarks (2026-11-14): on main this line is what stops the car ray from the west to Pomnik Bohaterów Warszawy; kept hard so the site stays closed as before (the monument's hedge, 15 m off its ring, 62 m)",
-  "barrier:hedge:-1086:-806": "step 7 check_landmarks (2026-11-14): on main this line is what stops the car ray from the Saxon Garden to Grób Nieznanego Żołnierza; kept hard so the site stays closed as before (the garden's hedge, 187 m)",
-  "barrier:hedge:-128:-672": "step 7 check_landmarks (2026-11-14): on main this line is what stops the car ray from the north to Rotunda na Dynasach; kept hard so the site stays closed as before (a low hedge, 13 m)",
-  "barrier:hedge:-1874:-220": "step 7 check_landmarks (2026-11-14): on main this line is what stops the car ray from the north to Westynka; kept hard so the site stays closed as before (the tower's garden hedge, 14 m)",
-  "barrier:hedge:-1890:-220": "step 7 check_landmarks (2026-11-14): on main this line is what stops the car ray from the north to Westynka; kept hard so the site stays closed as before (the tower's garden hedge, 25 m)",
-  "barrier:hedge:-2224:-430": "step 7 check_landmarks (2026-11-14): on main this line is what stops the car ray from the south-west to Kościół św. Karola Boromeusza; kept hard so the site stays closed as before (a low hedge, 24 m)",
-  "barrier:hedge:624:-1994": "step 7 check_landmarks (2026-11-14): on main this line is what stops the car ray from the east to Katedra św. Floriana; kept hard so the site stays closed as before (a low hedge, 24 m)"
- },
- "types": {
-  "barrier:fence:-1104:852": [
-   "bars_pier",
-   "fence check 2026-12-03: dark bars between brick piers; OSM untagged, the bake guessed fence_plain (default) (Google Street View, 2024-08, refs/fences, local)"
-  ],
-  "barrier:fence:-1136:-924": [
-   "bars_black",
-   "fence check 2026-12-03: green steel bars and gate (painted green; drawn as the dark bars, the palette has no green bars); OSM untagged, the bake guessed mesh_panel (context) (Google Street View, 2022-06, refs/fences, local)"
-  ],
-  "barrier:fence:-126:-1118": [
-   "bars_pier",
-   "fence check 2026-12-03: steel bars between white piers; OSM untagged, the bake guessed chain_link (context) (Google Street View, 2026-08, refs/fences, local)"
-  ],
-  "barrier:fence:-1360:-116": [
-   "bars_black",
-   "street pass plac-grzybowski: the fence along the yard on the street's west side: black steel bars on top of a low concrete retaining wall, not the unknown plain railing (https://www.mapillary.com/app/?pKey=180742560593952, 2020-07-05)"
-  ],
-  "barrier:fence:-1394:502": [
-   "rail_street",
-   "street pass centralna-ring: the low guard railing on the north kerb of the terminus road, Zlote Tarasy side (type a guess from the 2024 panorama: low steel railing and bollards) (Google Street View pano mgNh8MlxPRUkekmgVNS8Jg (refs/centralna_north, local), 2024-08-01)"
-  ],
-  "barrier:fence:-1398:522": [
-   "rail_street",
-   "street pass centralna-ring: bus island 133's north edge railing (east half); OSM untagged fence drawn as 1.5 m chain link; typed as the grey street railing (a soft panel line) (Google Street View pano mgNh8MlxPRUkekmgVNS8Jg (refs/centralna_north, local), 2024-08-01)"
-  ],
-  "barrier:fence:-1400:280": [
-   "post_row",
-   "street pass walls-emilii-plater: only a row of black bollards (about 0.9 m) stands on the kerb in front of the Palace's Sala Kongresowa where the line lies; no bar fence anywhere, so not bars_black (https://www.mapillary.com/app/?pKey=583730040408715, 2022-11-10)"
-  ],
-  "barrier:fence:-1400:514": [
-   "rail_street",
-   "street pass centralna-ring: bus island 132's south edge railing (east half); OSM untagged fence drawn as 1.5 m chain link; typed as the grey street railing (a soft panel line) (Google Street View pano mgNh8MlxPRUkekmgVNS8Jg (refs/centralna_north, local), 2024-08-01)"
-  ],
-  "barrier:fence:-1456:542": [
-   "rail_street",
-   "street pass centralna-ring: bus island 133's north edge railing (west half); OSM untagged fence drawn as 1.5 m chain link; typed as the grey street railing (a soft panel line) (Google Street View pano mgNh8MlxPRUkekmgVNS8Jg (refs/centralna_north, local), 2024-08-01)"
-  ],
-  "barrier:fence:-1458:534": [
-   "rail_street",
-   "street pass centralna-ring: bus island 132's south edge railing at the ZTM terminus north of the hall; OSM untagged fence drawn as 1.5 m chain link; typed as the grey street railing (a soft panel line) (Google Street View pano mgNh8MlxPRUkekmgVNS8Jg (refs/centralna_north, local), 2024-08-01)"
-  ],
-  "barrier:fence:-1486:108": [
-   "hoarding",
-   "fence check 2026-12-03: a poster-covered site wall; OSM untagged, the bake guessed chain_link (context) (Google Street View, 2026-06, refs/fences, local)"
-  ],
-  "barrier:fence:-1512:-502": [
-   "mesh_panel",
-   "fence check 2026-12-03: low green welded mesh round the playground (kept: the bake had it right); OSM untagged, the bake guessed mesh_panel (context) (Google Street View, 2021-08, refs/fences, local)"
-  ],
-  "barrier:fence:-1518:1182": [
-   "wood",
-   "fence check 2026-12-03: brown slat panels between piers; OSM untagged, the bake guessed wall_precast (context) (Google Street View, 2026-09, refs/fences, local)"
-  ],
-  "barrier:fence:-1524:-762": [
-   "bars_black",
-   "fence check 2026-12-03: black steel bars round the school pitch; OSM untagged, the bake guessed mesh_panel (context) (Google Street View, 2024-08, refs/fences, local)"
-  ],
-  "barrier:fence:-1568:-476": [
-   "mesh_panel",
-   "fence check 2026-12-03: low green welded mesh round the playground (kept: the bake had it right); OSM untagged, the bake guessed mesh_panel (context) (Google Street View, 2021-08, refs/fences, local)"
-  ],
-  "barrier:fence:-1666:-426": [
-   "bars_pier",
-   "fence check 2026-12-03: steel bars between brick piers; OSM untagged, the bake guessed mesh_panel (context) (Google Street View, 2019-07, refs/fences, local)"
-  ],
-  "barrier:fence:-1784:284": [
-   "hoarding",
-   "fence check 2026-12-03: building-site hoarding; OSM untagged, the bake guessed chain_link (context) (Google Street View, 2026-06, refs/fences, local)"
-  ],
-  "barrier:fence:-1940:466": [
-   "hoarding",
-   "fence check 2026-12-03: blue site hoarding; OSM untagged, the bake guessed mesh_panel (context) (Google Street View, 2026-05, refs/fences, local)"
-  ],
-  "barrier:fence:-1964:-1180": [
-   "bars_black",
-   "fence check 2026-12-03: dark steel bars round the front garden; OSM untagged, the bake guessed mesh_panel (context) (Google Street View, 2026-05, refs/fences, local)"
-  ],
-  "barrier:fence:-1988:194": [
-   "low_lawn",
-   "fence check 2026-12-03: low black lawn rail along the path; OSM untagged, the bake guessed bars_black (context) (Google Street View, 2026-04, refs/fences, local)"
-  ],
-  "barrier:fence:-2006:-1384": [
-   "wall_precast",
-   "fence check 2026-12-03: openwork concrete block wall; OSM untagged, the bake guessed mesh_panel (context) (Google Street View, 2026-05, refs/fences, local)"
-  ],
-  "barrier:fence:-2010:842": [
-   "mesh_panel",
-   "fence check 2026-12-03: welded mesh panels behind the planters; OSM untagged, the bake guessed fence_plain (default) (Google Street View, 2026-05, refs/fences, local)"
-  ],
-  "barrier:fence:-2024:714": [
-   "hoarding",
-   "fence check 2026-12-03: building-site hoarding with printed panels; OSM untagged, the bake guessed fence_plain (default) (Google Street View, 2026-05, refs/fences, local)"
-  ],
-  "barrier:fence:-2058:-1150": [
-   "bars_black",
-   "fence check 2026-12-03: green steel bars above the path (painted green; drawn as the dark bars, the palette has no green bars); OSM untagged, the bake guessed mesh_panel (context) (Google Street View, 2022-06, refs/fences, local)"
-  ],
-  "barrier:fence:-2100:-260": [
-   "bars_black",
-   "fence check 2026-12-03: grey steel bars on a low footing; OSM untagged, the bake guessed mesh_panel (context) (Google Street View, 2024-08, refs/fences, local)"
-  ],
-  "barrier:fence:-2138:-2650": [
-   "wood",
-   "fence check 2026-12-03: wooden panel fence behind the trees; OSM untagged, the bake guessed chain_link (context) (Google Street View, 2026-09, refs/fences, local)"
-  ],
-  "barrier:fence:-2162:-1306": [
-   "bars_black",
-   "fence check 2026-12-03: green bars on a retaining wall (painted green; drawn as the dark bars, the palette has no green bars); OSM untagged, the bake guessed mesh_panel (context) (Google Street View, 2026-05, refs/fences, local)"
-  ],
-  "barrier:fence:-2174:282": [
-   "rail_street",
-   "fence check 2026-12-03: low black railing round the car park; OSM untagged, the bake guessed chain_link (context) (Google Street View, 2026-04, refs/fences, local)"
-  ],
-  "barrier:fence:-2236:308": [
-   "bars_black",
-   "fence check 2026-12-03: dark green steel bars along the cycle path (painted green; drawn as the dark bars, the palette has no green bars); OSM untagged, the bake guessed chain_link (context) (Google Street View, 2024-08, refs/fences, local)"
-  ],
-  "barrier:fence:-2238:-2076": [
-   "bars_black",
-   "fence check 2026-12-03: black steel bars and gate; OSM untagged, the bake guessed chain_link (context) (Google Street View, 2026-06, refs/fences, local)"
-  ],
-  "barrier:fence:-2266:830": [
-   "bars_black",
-   "fence check 2026-12-03: green bars on a brick footing by the pitch (painted green; drawn as the dark bars, the palette has no green bars); OSM untagged, the bake guessed mesh_panel (context) (Google Street View, 2021-09, refs/fences, local)"
-  ],
-  "barrier:fence:-2382:-238": [
-   "bars_black",
-   "fence check 2026-12-03: grey steel bars on a red footing; OSM untagged, the bake guessed mesh_panel (context) (Google Street View, 2026-09, refs/fences, local)"
-  ],
-  "barrier:fence:-2464:-1882": [
-   "bars_black",
-   "fence check 2026-12-03: green steel railing by the entrance (painted green; drawn as the dark bars, the palette has no green bars); OSM untagged, the bake guessed mesh_panel (context) (Google Street View, 2024-08, refs/fences, local)"
-  ],
-  "barrier:fence:-2474:-2760": [
-   "mesh_panel",
-   "fence check 2026-12-03: welded mesh panels on posts by the railway land; OSM untagged, the bake guessed chain_link (context) (Google Street View, 2026-06, refs/fences, local)"
-  ],
-  "barrier:fence:-2498:1066": [
-   "mesh_panel",
-   "street pass towarowa-tory: the car park's fence along the cycle path: dark green welded wire mesh panels on square posts about 1.6 m, not old chain-link netting (https://www.mapillary.com/app/?pKey=1791574184337740, 2021-06-08)"
-  ],
-  "barrier:fence:-250:-1374": [
-   "hoarding",
-   "fence check 2026-12-03: building-site hoarding with banners; OSM untagged, the bake guessed fence_plain (default) (Google Street View, 2026-04, refs/fences, local)"
-  ],
-  "barrier:fence:-2534:288": [
-   "bars_black",
-   "street pass prosta-wronia: the fence along the yard by Prosta's cycle path: steel bars on posts about 1.5 m (painted rust-red), not welded mesh panels (https://www.mapillary.com/app/?pKey=1615319506792428, 2026-09-16)"
-  ],
-  "barrier:fence:-2600:478": [
-   "hoarding",
-   "fence check 2026-12-03: site hoarding with banners along the footway; OSM untagged, the bake guessed fence_plain (default) (Google Street View, 2021-09, refs/fences, local)"
-  ],
-  "barrier:fence:-2664:-570": [
-   "rail_street",
-   "fence check 2026-12-03: low green railing on the kerb side; OSM untagged, the bake guessed bars_black (context) (Google Street View, 2026-09, refs/fences, local)"
-  ],
-  "barrier:fence:-2720:1370": [
-   "bars_black",
-   "fence check 2026-12-03: black steel bars behind the thujas; OSM untagged, the bake guessed mesh_panel (context) (Google Street View, 2026-05, refs/fences, local)"
-  ],
-  "barrier:fence:-2720:846": [
-   "chain_link",
-   "fence check 2026-12-03: wire netting round the yard; OSM untagged, the bake guessed fence_plain (default) (Google Street View, 2026-04, refs/fences, local)"
-  ],
-  "barrier:fence:-2788:-62": [
-   "bars_black",
-   "fence check 2026-12-03: black steel bars round the car park; OSM untagged, the bake guessed chain_link (context) (Google Street View, 2020-09, refs/fences, local)"
-  ],
-  "barrier:fence:-2870:-1510": [
-   "bars_black",
-   "fence check 2026-12-03: blue-painted steel bars round the yard; OSM untagged, the bake guessed mesh_panel (context) (Google Street View, 2021-08, refs/fences, local)"
-  ],
-  "barrier:fence:-2914:-2014": [
-   "rail_street",
-   "fence check 2026-12-03: low green railing on the kerb side; OSM untagged, the bake guessed chain_link (context) (Google Street View, 2026-09, refs/fences, local)"
-  ],
-  "barrier:fence:-2926:1580": [
-   "hoarding",
-   "fence check 2026-12-03: green-screened fence along the street; OSM untagged, the bake guessed fence_plain (default) (Google Street View, 2024-07, refs/fences, local)"
-  ],
-  "barrier:fence:-2946:-1846": [
-   "wall_precast",
-   "fence check 2026-12-03: precast concrete panel fence; OSM untagged, the bake guessed chain_link (context) (Google Street View, 2026-08, refs/fences, local)"
-  ],
-  "barrier:fence:-2966:-1702": [
-   "bars_black",
-   "fence check 2026-12-03: black steel bars round the sports ground; OSM untagged, the bake guessed mesh_panel (context) (Google Street View, 2026-04, refs/fences, local)"
-  ],
-  "barrier:fence:-2978:-1388": [
-   "mesh_panel",
-   "fence check 2026-12-03: grey welded mesh panels on blocks; OSM untagged, the bake guessed bars_black (context) (Google Street View, 2026-05, refs/fences, local)"
-  ],
-  "barrier:fence:-2996:-1588": [
-   "wood",
-   "fence check 2026-12-03: wooden plank fence; OSM untagged, the bake guessed mesh_panel (context) (Google Street View, 2026-05, refs/fences, local)"
-  ],
-  "barrier:fence:-3008:98": [
-   "hoarding",
-   "fence check 2026-12-03: corrugated site hoarding with graffiti; OSM untagged, the bake guessed fence_plain (default) (Google Street View, 2022-06, refs/fences, local)"
-  ],
-  "barrier:fence:-3074:-928": [
-   "hoarding",
-   "fence check 2026-12-03: metal sheet hoarding with graffiti; OSM untagged, the bake guessed chain_link (context) (Google Street View, 2026-05, refs/fences, local)"
-  ],
-  "barrier:fence:-3116:610": [
-   "bars_pier",
-   "fence check 2026-12-03: steel bars between concrete piers; OSM untagged, the bake guessed mesh_panel (context) (Google Street View, 2026-06, refs/fences, local)"
-  ],
-  "barrier:fence:-574:-1848": [
-   "bars_black",
-   "street pass bulwary-wybrzeze-gdanskie: the car park's fence by the boulevards: black steel bars on posts about 1.8 m, not chain-link netting (https://www.mapillary.com/app/?pKey=1849620432294977, 2025-11-07)"
-  ],
-  "barrier:fence:-614:-1850": [
-   "bars_black",
-   "fence check 2026-12-03: black steel bars along the path; OSM untagged, the bake guessed chain_link (context) (Google Street View, 2021-09, refs/fences, local)"
-  ],
-  "barrier:fence:100:548": [
-   "removed",
-   "F 2026-12-03 (empty-ground thread, the car park by Marii Konopnickiej, pr3_bays_konopnickiej): the OSM fences round the estate car park go; they stopped the car driving into the yards and the lot reads better open. OSM untagged, the bake guessed mesh_panel/green_fence (context); no Street View reaches the lot"
-  ],
-  "barrier:fence:1088:1128": [
-   "bars_black",
-   "fence check 2026-12-03: steel bars on a low concrete footing; OSM untagged, the bake guessed fence_plain (default) (Google Street View, 2021-09, refs/fences, local)"
-  ],
-  "barrier:fence:1090:-1112": [
-   "rail_street",
-   "fence check 2026-12-03: low grey railing panels along the pavement; OSM untagged, the bake guessed fence_plain (default) (Google Street View, 2026-05, refs/fences, local)"
-  ],
-  "barrier:fence:110:-692": [
-   "bars_pier",
-   "fence check 2026-12-03: steel bars between stone piers; OSM untagged, the bake guessed mesh_panel (context) (Google Street View, 2026-06, refs/fences, local)"
-  ],
-  "barrier:fence:1172:352": [
-   "rail_street",
-   "fence check 2026-12-03: low grey railing between the street and the car park; OSM untagged, the bake guessed fence_plain (default) (Google Street View, 2026-09, refs/fences, local)"
-  ],
-  "barrier:fence:1218:-694": [
-   "stadium_fence",
-   "W3 (2026-11-15): Stadion Narodowy's perimeter railing round the park, #808's look (city_barriers.gd stadium_fence_line: 277 m from the stadium's centre, 27 m; the bake had mesh_panel)"
-  ],
-  "barrier:fence:1232:-624": [
-   "stadium_fence",
-   "W3 (2026-11-15): Stadion Narodowy's perimeter railing round the park, #808's look (city_barriers.gd stadium_fence_line: 248 m from the stadium's centre, 125 m; the bake had mesh_panel)"
-  ],
-  "barrier:fence:1256:-742": [
-   "stadium_fence",
-   "W3 (2026-11-15): Stadion Narodowy's perimeter railing round the park, #808's look (city_barriers.gd stadium_fence_line: 263 m from the stadium's centre, 82 m; the bake had mesh_panel)"
-  ],
-  "barrier:fence:1294:-788": [
-   "stadium_fence",
-   "W3 (2026-11-15): Stadion Narodowy's perimeter railing round the park, #808's look (city_barriers.gd stadium_fence_line: 261 m from the stadium's centre, 38 m; the bake had mesh_panel)"
-  ],
-  "barrier:fence:1310:-506": [
-   "stadium_fence",
-   "W3 (2026-11-15): Stadion Narodowy's perimeter railing round the park, #808's look (city_barriers.gd stadium_fence_line: 198 m from the stadium's centre, 187 m; the bake had mesh_panel)"
-  ],
-  "barrier:fence:1322:-860": [
-   "stadium_fence",
-   "W3 (2026-11-15): Stadion Narodowy's perimeter railing round the park, #808's look (city_barriers.gd stadium_fence_line: 301 m from the stadium's centre, 130 m; the bake had mesh_panel)"
-  ],
-  "barrier:fence:1326:-760": [
-   "stadium_fence",
-   "W3 (2026-11-15): Stadion Narodowy's perimeter railing round the park, #808's look (city_barriers.gd stadium_fence_line: 219 m from the stadium's centre, 67 m; the bake had mesh_panel)"
-  ],
-  "barrier:fence:1328:-728": [
-   "ball_net",
-   "W3 (2026-11-15): one of the stadium's 6.2 m fences on the podium's edge (196 m from the stadium's centre, 39 m), not #808's 2.3 m railing: a tall net (city objects plan 4)"
-  ],
-  "barrier:fence:1346:-912": [
-   "stadium_fence",
-   "W3 (2026-11-15): Stadion Narodowy's perimeter railing round the park, #808's look (city_barriers.gd stadium_fence_line: 336 m from the stadium's centre, 2 m; the bake had mesh_panel)"
-  ],
-  "barrier:fence:134:586": [
-   "removed",
-   "F 2026-12-03 (empty-ground thread, the car park by Marii Konopnickiej, pr3_bays_konopnickiej): the OSM fences round the estate car park go; they stopped the car driving into the yards and the lot reads better open. OSM untagged, the bake guessed mesh_panel/green_fence (context); no Street View reaches the lot"
-  ],
-  "barrier:fence:1392:-788": [
-   "stadium_fence",
-   "W3 (2026-11-15): Stadion Narodowy's perimeter railing round the park, #808's look (city_barriers.gd stadium_fence_line: 203 m from the stadium's centre, 145 m; the bake had mesh_panel)"
-  ],
-  "barrier:fence:1422:-856": [
-   "stadium_fence",
-   "W3 (2026-11-15): Stadion Narodowy's perimeter railing round the park, #808's look (city_barriers.gd stadium_fence_line: 259 m from the stadium's centre, 387 m; the bake had mesh_panel)"
-  ],
-  "barrier:fence:1438:-404": [
-   "stadium_fence",
-   "W3 (2026-11-15): Stadion Narodowy's perimeter railing round the park, #808's look (city_barriers.gd stadium_fence_line: 207 m from the stadium's centre, 286 m; the bake had mesh_panel)"
-  ],
-  "barrier:fence:1442:-440": [
-   "ball_net",
-   "W3 (2026-11-15): one of the stadium's 6.2 m fences on the podium's edge (170 m from the stadium's centre, 10 m), not #808's 2.3 m railing: a tall net (city objects plan 4)"
-  ],
-  "barrier:fence:1446:-778": [
-   "ball_net",
-   "W3 (2026-11-15): one of the stadium's 6.2 m fences on the podium's edge (177 m from the stadium's centre, 156 m), not #808's 2.3 m railing: a tall net (city objects plan 4)"
-  ],
-  "barrier:fence:144:578": [
-   "removed",
-   "F 2026-12-03 (empty-ground thread, the car park by Marii Konopnickiej, pr3_bays_konopnickiej): the OSM fences round the estate car park go; they stopped the car driving into the yards and the lot reads better open. OSM untagged, the bake guessed mesh_panel/green_fence (context); no Street View reaches the lot"
-  ],
-  "barrier:fence:1490:-868": [
-   "stadium_fence",
-   "W3 (2026-11-15): Stadion Narodowy's perimeter railing round the park, #808's look (city_barriers.gd stadium_fence_line: 262 m from the stadium's centre, 167 m; the bake had fence_plain)"
-  ],
-  "barrier:fence:1516:-376": [
-   "rail_street",
-   "street pass stadion-narodowy: the railing on the south side (OSM fence_type railing): grey galvanised bar panels on posts about 1.3 m along the pavement edge, not black bars on a foot (https://www.mapillary.com/app/?pKey=985107153987273, 2026-04-22)"
-  ],
-  "barrier:fence:1528:-386": [
-   "rail_street",
-   "street pass stadion-narodowy: the kerb railing on the north side of Al. Poniatowskiego (OSM fence_type railing): grey galvanised posts, top rail and upright bars about 1.1 m at the kerb, not black bars on a foot (https://www.mapillary.com/app/?pKey=985107153987273, 2026-04-22)"
-  ],
-  "barrier:fence:1568:-752": [
-   "ball_net",
-   "W3 (2026-11-15): one of the stadium's 6.2 m fences on the podium's edge (170 m from the stadium's centre, 74 m), not #808's 2.3 m railing: a tall net (city objects plan 4)"
-  ],
-  "barrier:fence:1584:-450": [
-   "ball_net",
-   "W3 (2026-11-15): one of the stadium's 6.2 m fences on the podium's edge (186 m from the stadium's centre, 2 m), not #808's 2.3 m railing: a tall net (city objects plan 4)"
-  ],
-  "barrier:fence:1598:-462": [
-   "ball_net",
-   "W3 (2026-11-15): one of the stadium's 6.2 m fences on the podium's edge (185 m from the stadium's centre, 1 m), not #808's 2.3 m railing: a tall net (city objects plan 4)"
-  ],
-  "barrier:fence:1606:-472": [
-   "ball_net",
-   "W3 (2026-11-15): one of the stadium's 6.2 m fences on the podium's edge (184 m from the stadium's centre, 1 m), not #808's 2.3 m railing: a tall net (city objects plan 4)"
-  ],
-  "barrier:fence:160:548": [
-   "removed",
-   "F 2026-12-03 (empty-ground thread, the car park by Marii Konopnickiej, pr3_bays_konopnickiej): the OSM fences round the estate car park go; they stopped the car driving into the yards and the lot reads better open. OSM untagged, the bake guessed mesh_panel/green_fence (context); no Street View reaches the lot"
-  ],
-  "barrier:fence:1610:-420": [
-   "stadium_fence",
-   "W3 (2026-11-15): Stadion Narodowy's perimeter railing round the park, #808's look (city_barriers.gd stadium_fence_line: 225 m from the stadium's centre, 59 m; the bake had mesh_panel)"
-  ],
-  "barrier:fence:1610:-710": [
-   "ball_net",
-   "W3 (2026-11-15): one of the stadium's 6.2 m fences on the podium's edge (166 m from the stadium's centre, 18 m), not #808's 2.3 m railing: a tall net (city objects plan 4)"
-  ],
-  "barrier:fence:1632:-818": [
-   "stadium_fence",
-   "W3 (2026-11-15): Stadion Narodowy's perimeter railing round the park, #808's look (city_barriers.gd stadium_fence_line: 260 m from the stadium's centre, 235 m; the bake had mesh_panel)"
-  ],
-  "barrier:fence:1638:-514": [
-   "ball_net",
-   "W3 (2026-11-15): one of the stadium's 6.2 m fences on the podium's edge (181 m from the stadium's centre, 2 m), not #808's 2.3 m railing: a tall net (city objects plan 4)"
-  ],
-  "barrier:fence:1640:-654": [
-   "ball_net",
-   "W3 (2026-11-15): one of the stadium's 6.2 m fences on the podium's edge (167 m from the stadium's centre, 50 m), not #808's 2.3 m railing: a tall net (city objects plan 4)"
-  ],
-  "barrier:fence:1652:-580": [
-   "ball_net",
-   "W3 (2026-11-15): one of the stadium's 6.2 m fences on the podium's edge (174 m from the stadium's centre, 69 m), not #808's 2.3 m railing: a tall net (city objects plan 4)"
-  ],
-  "barrier:fence:1686:-450": [
-   "stadium_fence",
-   "W3 (2026-11-15): Stadion Narodowy's perimeter railing round the park, #808's look (city_barriers.gd stadium_fence_line: 257 m from the stadium's centre, 5 m; the bake had chain_link)"
-  ],
-  "barrier:fence:1708:-442": [
-   "stadium_fence",
-   "W3 (2026-11-15): Stadion Narodowy's perimeter railing round the park, #808's look (city_barriers.gd stadium_fence_line: 280 m from the stadium's centre, 40 m; the bake had chain_link)"
-  ],
-  "barrier:fence:1708:-458": [
-   "stadium_fence",
-   "W3 (2026-11-15): Stadion Narodowy's perimeter railing round the park, #808's look (city_barriers.gd stadium_fence_line: 271 m from the stadium's centre, 180 m; the bake had mesh_panel)"
-  ],
-  "barrier:fence:1716:-604": [
-   "stadium_fence",
-   "W3 (2026-11-15): Stadion Narodowy's perimeter railing round the park, #808's look (city_barriers.gd stadium_fence_line: 236 m from the stadium's centre, 234 m; the bake had mesh_panel)"
-  ],
-  "barrier:fence:1740:1498": [
-   "hoarding",
-   "fence check 2026-12-03: tall green-screened site fence; OSM untagged, the bake guessed bars_black (context) (Google Street View, 2026-06, refs/fences, local)"
-  ],
-  "barrier:fence:1750:-636": [
-   "stadium_fence",
-   "W3 (2026-11-15): Stadion Narodowy's perimeter railing round the park, #808's look (city_barriers.gd stadium_fence_line: 272 m from the stadium's centre, 162 m; the bake had mesh_panel)"
-  ],
-  "barrier:fence:186:1066": [
-   "hoarding",
-   "fence check 2026-12-03: white metal site hoarding; OSM untagged, the bake guessed chain_link (context) (Google Street View, 2026-08, refs/fences, local)"
-  ],
-  "barrier:fence:1934:-1432": [
-   "bars_black",
-   "fence check 2026-12-03: dark steel bars behind the car park; OSM untagged, the bake guessed fence_plain (default) (Google Street View, 2026-08, refs/fences, local)"
-  ],
-  "barrier:fence:2070:370": [
-   "bars_pier",
-   "fence check 2026-12-03: steel bars and gates between piers; OSM untagged, the bake guessed green_fence (context) (Google Street View, 2021-04, refs/fences, local)"
-  ],
-  "barrier:fence:2144:744": [
-   "glass_screen",
-   "fence check 2026-12-03: glass noise screen on the viaduct; OSM untagged, the bake guessed mesh_panel (context) (Google Street View, 2026-06, refs/fences, local)"
-  ],
-  "barrier:fence:248:1158": [
-   "bars_black",
-   "fence check 2026-12-03: black steel bars round the office lawn; OSM untagged, the bake guessed fence_plain (default) (Google Street View, 2024-08, refs/fences, local)"
-  ],
-  "barrier:fence:300:30": [
-   "bars_black",
-   "fence check 2026-12-03: black steel bars behind the stone wall; OSM untagged, the bake guessed chain_link (context) (Google Street View, 2016-10, refs/fences, local)"
-  ],
-  "barrier:fence:344:1090": [
-   "bars_black",
-   "fence check 2026-12-03: green bars on a stone footing, ball net behind (painted green; drawn as the dark bars, the palette has no green bars); OSM untagged, the bake guessed mesh_panel (context) (Google Street View, 2026-08, refs/fences, local)"
-  ],
-  "barrier:fence:42:-590": [
-   "bars_black",
-   "fence check 2026-12-03: green steel bars behind the bollards (painted green; drawn as the dark bars, the palette has no green bars); OSM untagged, the bake guessed mesh_panel (context) (Google Street View, 2024-08, refs/fences, local)"
-  ],
-  "barrier:fence:588:-1328": [
-   "rail_street",
-   "fence check 2026-12-03: low grey railing along the pavement; OSM untagged, the bake guessed bars_black (context) (Google Street View, 2026-09, refs/fences, local)"
-  ],
-  "barrier:fence:726:1170": [
-   "bars_pier",
-   "fence check 2026-12-03: steel bars between brick piers at the school; OSM untagged, the bake guessed mesh_panel (context) (Google Street View, 2026-06, refs/fences, local)"
-  ],
-  "barrier:fence:730:764": [
-   "bars_black",
-   "fence check 2026-12-03: green steel bar fence (painted green; drawn as the dark bars, the palette has no green bars); OSM untagged, the bake guessed bars_black (context) (Google Street View, 2026-06, refs/fences, local)"
-  ],
-  "barrier:fence:762:-2014": [
-   "bars_black",
-   "fence check 2026-12-03: black steel bars round the playground lawn; OSM untagged, the bake guessed mesh_panel (context) (Google Street View, 2026-08, refs/fences, local)"
-  ],
-  "barrier:fence:784:1482": [
-   "rail_street",
-   "fence check 2026-12-03: the bridge approach's steel railing; OSM untagged, the bake guessed mesh_panel (context) (Google Street View, 2026-07, refs/fences, local)"
-  ],
-  "barrier:fence:794:-1186": [
-   "rail_street",
-   "fence check 2026-12-03: low grey steel railing about 1.1 m along the footway; OSM untagged, the bake guessed fence_plain (default) (Google Street View, 2026-06, refs/fences, local)"
-  ],
-  "barrier:fence:808:194": [
-   "bars_black",
-   "fence check 2026-12-03: green steel bar fence about 1.4 m (painted green; drawn as the dark bars, the palette has no green bars); OSM untagged, the bake guessed mesh_panel (context) (Google Street View, 2026-08, refs/fences, local)"
-  ],
-  "barrier:fence:82:622": [
-   "removed",
-   "F 2026-12-03 (empty-ground thread, the car park by Marii Konopnickiej, pr3_bays_konopnickiej): the OSM fences round the estate car park go; they stopped the car driving into the yards and the lot reads better open. OSM untagged, the bake guessed mesh_panel/green_fence (context); no Street View reaches the lot"
-  ],
-  "barrier:fence:8:556": [
-   "removed",
-   "F 2026-12-03 (empty-ground thread, the car park by Marii Konopnickiej, pr3_bays_konopnickiej): the OSM fences round the estate car park go; they stopped the car driving into the yards and the lot reads better open. OSM untagged, the bake guessed mesh_panel/green_fence (context); no Street View reaches the lot"
-  ],
-  "barrier:fence:974:1112": [
-   "bars_black",
-   "fence check 2026-12-03: black steel bars and gate at the school; OSM untagged, the bake guessed mesh_panel (context) (Google Street View, 2026-06, refs/fences, local)"
-  ],
-  "barrier:wall:-1288:-36": [
-   "low_wall",
-   "street pass walls-swietokrzyska-east: the 70 m line runs along the promenade's left edge dead ahead of the camera: a moss-covered stone edge about 0.35 m high with a planting bed behind it, no 1.6 m plastered wall (class H to R, as W10a's planter edges) (https://www.mapillary.com/app/?pKey=303466577933225, 2021-03-30)"
-  ],
-  "barrier:wall:-1332:-20": [
-   "low_wall",
-   "street pass walls-swietokrzyska-east: the 18 m line is the moss-covered stone edge about 0.35 m high along the promenade (photo taken 5 m from it, a lawn and shrub bed behind), not a 1.6 m plastered wall (class H to R) (https://www.mapillary.com/app/?pKey=106588214856508, 2021-03-30)"
-  ],
-  "barrier:wall:-1368:-8": [
-   "low_wall",
-   "street pass walls-swietokrzyska-east: the 50 m line runs along the promenade's left edge: the same moss-covered stone edge about 0.35 m high with shrub beds behind (photo 8 m from the line), not a 1.6 m plastered wall (class H to R) (https://www.mapillary.com/app/?pKey=190941916221734, 2021-03-30)"
-  ],
-  "barrier:wall:-1388:-210": [
-   "low_wall",
-   "street pass plac-grzybowski: the long bed of grasses on the square's east side: a low granite edge about 0.4 m with lantern bollards, not a 1.6 m plaster wall (https://www.mapillary.com/app/?pKey=512977260585786, 2022-08-09)"
-  ],
-  "barrier:wall:-1390:-268": [
-   "low_wall",
-   "street pass plac-grzybowski: one of the square's raised planting beds: a dark granite edge about 0.5 m with a clipped hedge on top (the 2025-10-16 photos from Grzybowska show the beds unchanged), not a 1.6 m plaster wall (https://www.mapillary.com/app/?pKey=868735633679611, 2020-08-28)"
-  ],
-  "barrier:wall:-1398:-284": [
-   "low_wall",
-   "street pass plac-grzybowski: a raised planting bed's dark granite edge about 0.5 m with a wooden bench on it and a hedge behind, not a 1.6 m plaster wall (https://www.mapillary.com/app/?pKey=2852149155098314, 2020-08-28)"
-  ],
-  "barrier:wall:-1424:-218": [
-   "low_wall",
-   "street pass plac-grzybowski: the curved bed along the square's west edge on Grzybowska: a long dark granite planter wall about 0.5 m with shrubs on top, not a 1.6 m plaster wall (https://www.mapillary.com/app/?pKey=1329216345540384, 2025-10-16)"
-  ],
-  "barrier:wall:-1430:-186": [
-   "low_wall",
-   "street pass plac-grzybowski: the S-shaped bed at the square's north end before the church: a dark granite planter wall about 0.5 m, not a 1.6 m plaster wall (https://www.mapillary.com/app/?pKey=24761281446872692, 2025-10-16)"
-  ],
-  "barrier:wall:-1630:1306": [
-   "bars_pier",
-   "street pass stacja-filtrow: the Filters' fence along Raszyńska: black iron bars between cream-plastered piers on a plastered plinth, about 2.2 m; not a precast concrete fence (https://www.mapillary.com/app/?pKey=485350129382233, 2020-07-01)"
-  ],
-  "barrier:wall:-1790:1184": [
-   "bars_pier",
-   "street pass stacja-filtrow: the Filters' (Stacja Filtrów) fence along Koszykowa: black iron bars between square cream-plastered piers on a plastered plinth, about 2.2 m; not a precast concrete fence (https://www.mapillary.com/app/?pKey=520881162543404, 2021-08-25)"
-  ],
-  "barrier:wall:-780:476": [
-   "balustrade_rail",
-   "street pass rondo-dmowskiego-wells: Rondo Dmowskiego's underpass stairwell (renovated): a low granite upstand with a dark steel railing about 1.1 m round the open well, not a 1.9 m stone wall (F's street views (teaser thread, 2026-11-25), 2026-11-25)"
-  ],
-  "barrier:wall:-788:490": [
-   "balustrade_rail",
-   "street pass rondo-dmowskiego-wells: Rondo Dmowskiego's underpass stairwell (renovated): a low granite upstand with a dark steel railing about 1.1 m round the open well, not a 1.9 m stone wall (F's street views (teaser thread, 2026-11-25), 2026-11-25)"
-  ],
-  "barrier:wall:-792:438": [
-   "balustrade_rail",
-   "street pass rondo-dmowskiego-wells: Rondo Dmowskiego's underpass stairwell (renovated): a low granite upstand with a dark steel railing about 1.1 m round the open well, not a 1.9 m stone wall (F's street views (teaser thread, 2026-11-25), 2026-11-25)"
-  ],
-  "barrier:wall:-796:418": [
-   "balustrade_rail",
-   "street pass rondo-dmowskiego-wells: Rondo Dmowskiego's underpass stairwell (renovated): a low granite upstand with a dark steel railing about 1.1 m round the open well, not a 1.9 m stone wall (F's street views (teaser thread, 2026-11-25), 2026-11-25)"
-  ],
-  "barrier:wall:-796:440": [
-   "balustrade_rail",
-   "street pass rondo-dmowskiego-wells: Rondo Dmowskiego's underpass stairwell (renovated): a low granite upstand with a dark steel railing about 1.1 m round the open well, not a 1.9 m stone wall (F's street views (teaser thread, 2026-11-25), 2026-11-25)"
-  ],
-  "barrier:wall:-810:500": [
-   "balustrade_rail",
-   "street pass rondo-dmowskiego-wells: Rondo Dmowskiego's underpass stairwell (renovated): a low granite upstand with a dark steel railing about 1.1 m round the open well, not a 1.9 m stone wall (F's street views (teaser thread, 2026-11-25), 2026-11-25)"
-  ],
-  "barrier:wall:-848:514": [
-   "balustrade_rail",
-   "street pass rondo-dmowskiego-wells: Rondo Dmowskiego's underpass stairwell (renovated): a low granite upstand with a dark steel railing about 1.1 m round the open well, not a 1.9 m stone wall (F's street views (teaser thread, 2026-11-25), 2026-11-25)"
-  ],
-  "barrier:wall:-852:512": [
-   "balustrade_rail",
-   "street pass rondo-dmowskiego-wells: Rondo Dmowskiego's underpass stairwell (renovated): a low granite upstand with a dark steel railing about 1.1 m round the open well, not a 1.9 m stone wall (F's street views (teaser thread, 2026-11-25), 2026-11-25)"
-  ],
-  "barrier:wall:-864:504": [
-   "balustrade_rail",
-   "street pass rondo-dmowskiego-wells: Rondo Dmowskiego's underpass stairwell (renovated): a low granite upstand with a dark steel railing about 1.1 m round the open well, not a 1.9 m stone wall (F's street views (teaser thread, 2026-11-25), 2026-11-25)"
-  ],
-  "barrier:wall:-876:484": [
-   "balustrade_rail",
-   "street pass rondo-dmowskiego-wells: Rondo Dmowskiego's underpass stairwell (renovated): a low granite upstand with a dark steel railing about 1.1 m round the open well, not a 1.9 m stone wall (F's street views (teaser thread, 2026-11-25), 2026-11-25)"
-  ],
-  "barrier:wall:654:910": [
-   "basin_rim",
-   "street pass skwer-1-dywizji-pancernej: the fountain park's long basin: a low pale concrete rim round the water (2009-05-07 photo 232771385312393 shows the same knee-high basin), not a stone wall with a top rail (https://www.mapillary.com/app/?pKey=314779920286909, 2021-06-11)"
-  ]
- }
 }

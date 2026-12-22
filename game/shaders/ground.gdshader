@@ -51,6 +51,7 @@ uniform float ghost_car_y = -10000.0;
 global uniform float wetness;
 // Winter (Settings → Pora roku, weather.gd set_season): 0..1 snow cover.
 global uniform float snow_cover;
+global uniform float simple_snow;
 global uniform float rain;
 global uniform float moon_path;
 varying vec3 world_pos;
@@ -818,16 +819,28 @@ void fragment() {
 	if (snow_cover > 0.001) {
 		float s_soft = min(1.0, float(any(bvec4(id == 1, id == 11, id == 12, id == 13))) + float(any(bvec4(id == 15, id == 16, id <= 0, id == 9))));
 		float s_walk = float(any(bvec4(id == 2, id == 4, id == 10, id == 20))) + float(id == 5);
-		float s_road = float(any(bvec4(id == 6, id == 7, id == 19, id == 21)));
+		// Car parks (22, 23) are slush like the roads under a soft, uneven dusting (s_on below): driven
+		// over but never ploughed. Hard-edged patches read as a camouflage pattern on so wide a surface.
+		float s_lot = float(any(bvec2(id == 22, id == 23)));
+		float s_road = float(any(bvec4(id == 6, id == 7, id == 19, id == 21))) + s_lot;
 		float s_bank = smoothstep(0.1, 0.5, surf.g) * step(surf.r, 0.0) * step(0.2, surf.b) * step(surf.b, 0.6);
 		float keep = s_soft * 1.5 + s_walk * 1.05 + s_road * s_bank + float(id == 14) * 0.95 + float(id == 8) * 0.55;
-		float s_patch = value_noise(wp * 0.45 + 1.3) * 0.6 + value_noise(wp * 1.9 + 3.3) * 0.4;
+		float s_patch = value_noise(wp * 0.45 + 1.3);
+		if (simple_snow < 0.5) {
+			s_patch = s_patch * 0.6 + value_noise(wp * 1.9 + 3.3) * 0.4;
+		}
 		float hold = snow_cover * keep;
 		float s_on = smoothstep(1.0 - hold * 1.35, 1.0 - hold * 1.35 + 0.07, s_patch);
+		s_on = max(s_on, s_lot * snow_cover * (0.38 + 0.3 * smoothstep(0.2, 0.85, s_patch)));
 		vec3 s_white = vec3(0.80, 0.84, 0.90) * mix(0.9, 1.0, n2);
 		// bare ground under snow is grey slush, not its dry colour (art review: tan read as sand)
 		vec3 s_slush = mix(vec3(0.62, 0.65, 0.69), vec3(0.29, 0.31, 0.33), s_road);
 		base = mix(base, s_slush * mix(0.92, 1.0, n2), snow_cover * min(1.0, s_walk + s_road) * 0.75);
+		// Lawns the snow leaves bare are dead winter grass, dull grey-brown, never the summer green
+		// (F 2026-12-17: green patches through the snow). Brought in by the first snow, not its amount.
+		float s_lum = dot(base, vec3(0.3, 0.59, 0.11));
+		vec3 s_dead = mix(vec3(s_lum) * vec3(1.05, 0.98, 0.84), srgb_to_linear(vec3(0.40, 0.37, 0.31)), 0.5);
+		base = mix(base, s_dead, s_soft * smoothstep(0.0, 0.3, snow_cover) * 0.9);
 		base = mix(base, s_white, s_on);
 	}
 	float ghost = ghost_fade(VERTEX.xy, wp);
@@ -875,7 +888,7 @@ void fragment() {
 			// pool dims a little and the streak below brightens. Only where a streak can stand (road and
 			// paving out from under a deck, wet_streaks.gdshader's land mask) the full dimming; grass and the road
 			// under a viaduct got it with nothing to replace it (lighting review 2026-12-13), so less there.
-			bool streaked = all(bvec2(any(bvec4(id == 6, id == 2, id == 4, id == 7)), !under_deck));
+			bool streaked = all(bvec3(any(bvec4(id == 6, id == 2, id == 4, id == 7)), !under_deck, surf.a <= 0.0));
 			pool.a *= 1.0 - (streaked ? 0.45 : 0.25) * wetness;
 			// The lamp lights the wet surface's own colour half as dark as the wet base: a wet road
 			// catches a lamp's light brighter than its dark albedo says (it was lit like near-black).

@@ -49,14 +49,15 @@ const ACTIVE_TARGET := "target:active"
 ## in the air, jobs.gd); the full map shows the questline badges always (F 2026-11-17: the minimal
 ## map's dots with their names; full_map.gd draws them faint in focus); the "?"
 ## marks are off the full map always (F 2026-11-08); the active target and the police show
-## everywhere; the main line's star too, but off the minimap in quest focus (the one offer model,
-## F 2026-12-10: during a job the minimap shows only the job; the full map keeps it, dimmed); the rivals' layer is
+## everywhere; the main line's gold spot too, in every context (F 2026-12-21: "the main mission must
+## always be on the map, bold and gold"; it replaced the one offer model's F 2026-12-10 rule that hid
+## it on the minimap during a job: both maps now draw it quieter in quest focus); the rivals' layer is
 ## kept for the one map list and drawn nowhere yet. UNKNOWN (2026-11-16, map_track.gd): the "?" of a
 ## First step not done whose place is not shown otherwise, group "unknown": on the full map only,
 ## in free driving and in the air (a tap tells a line and offers TRACK), never on the minimap.
 const RULES := {
 	Layer.TARGET: [true, true, true, true, true, true],
-	Layer.MAIN: [true, false, true, true, true, true],
+	Layer.MAIN: [true, true, true, true, true, true],
 	Layer.STORY: [true, false, false, true, true, true],
 	Layer.JOB: [true, false, true, true, false, true],
 	Layer.PLACE: [true, false, true, false, false, false],
@@ -78,6 +79,7 @@ var version := 0
 ## The navigation destination and its start generation, even while the main star stands for its pin.
 var destination := Vector2.INF
 var target_height := INF
+var _destination_colour := Color.WHITE
 var target_generation := 0
 var _target_source := ""
 
@@ -126,11 +128,11 @@ func put_all(owner: String, marks: Array) -> void:
 
 ## Publish the destination and its road level (INF when unknown). A moving target keeps its generation.
 func set_target(xz: Vector2, colour: Color, source := "", moving := false, show_pin := true, height: float = INF) -> void:
-	if xz.is_finite() and (not destination.is_finite() or source != _target_source \
-			or (not moving and (xz != destination or height != target_height))):
-		target_generation += 1
+	if xz.is_finite():
+		target_generation = generation_for(Vector3(xz.x, height, xz.y), source, moving)
 	destination = xz
-	target_height = height
+	_destination_colour = colour
+	target_height = Vector3(0.0, height, 0.0).y  # R17-G2: a Vector3's y is 32-bit; compare like with like
 	_target_source = source
 	if not show_pin or xz == Vector2.INF:
 		remove(ACTIVE_TARGET)
@@ -138,11 +140,35 @@ func set_target(xz: Vector2, colour: Color, source := "", moving := false, show_
 		put(ACTIVE_TARGET, Layer.TARGET, xz, colour, 0, "target")
 
 
+## Activities can publish geometry just before main publishes their destination.
+func generation_for(goal: Vector3, source: String, moving := false) -> int:
+	var same := destination.is_finite() and source == _target_source \
+			and (moving or (Vector2(goal.x, goal.z) == destination and goal.y == target_height))
+	return target_generation if same else target_generation + 1
+
+
+## Both identity and generation must match, even when different destinations share a map point.
+func matches_leg(generation: int, goal := Vector3.INF, source := "") -> bool:
+	return destination.is_finite() and target_generation == generation \
+			and (goal == Vector3.INF or (_target_source == source and Vector2(goal.x, goal.z) == destination and goal.y == target_height))
+
+
+## Colour of the published destination, including a goal represented by the main star.
+func destination_colour() -> Color:
+	return _destination_colour
+
+
 ## Where main.gd `_put_target` puts the active target's pin: none (INF) while the main line's
-## star stands for it, except in quest focus, where the minimap hides the star (RULES MAIN) and the
-## pin must show the destination (the first guided delivery, Codex review of the one offer PR 4).
+## star stands for it, except in quest focus, where the pin must show the destination (the first
+## guided delivery, Codex review of the one offer PR 4).
 static func target_pin(xz: Vector2, star_stands: bool, focus: bool) -> Vector2:
-	return Vector2.INF if star_stands and not (focus and not shows(Layer.MAIN, View.MINIMAP, Context.QUEST)) else xz
+	return Vector2.INF if star_stands and not focus else xz
+
+
+## The active target `xz` is the main chapter's own (the main line's spot rides on it, main_line.gd
+## `story`): the maps draw the gold spot there and no second pin.
+static func under_main(xz: Vector2, main_at: Vector2) -> bool:
+	return main_at != Vector2.INF and xz.distance_to(main_at) < 1.0
 
 
 ## Where the active target is (INF: none).

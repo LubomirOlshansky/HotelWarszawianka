@@ -2,11 +2,15 @@
  "_doc": "Sites that left the code on purpose: key -> why (replaced by KEY, or removed and who decided). game/tools/check_sites.gd fails when a key in site_keys.txt is gone and not listed here.",
  "retired": {
   "blk_27568844": "replaced by nowy_swiat15 (#1594)",
+  "blk_27568846": "replaced by kossakowski (2026-12-18)",
   "blk_28126427": "replaced by aleje28 (#1594)",
   "blk_28251553": "replaced by branicki_ns (#1594)",
   "blk_28513084": "replaced by branicki_ns (#1594)",
   "blk_28923906": "replaced by branicki_ns (#1594)",
   "blk_2983925": "replaced by smolna_30 (#1594)",
-  "pf_b299": "replaced by smolna_12 and smolna_14 (#1594)"
+  "blk_43281055": "replaced by dom_polonii (2026-12-20, F's build 21 video: holes in the front, a bad back)",
+  "landau": "replaced by bankowy_east: the Landau row's outline was the unnamed east slab itself, now the Plac Bankowy 4 site (#1643)",
+  "pf_b299": "replaced by smolna_12 and smolna_14 (#1594)",
+  "pf_b3469": "replaced by atlas_tower (Atlas Tower photo rebuild, 2026-12-20)"
  }
 }

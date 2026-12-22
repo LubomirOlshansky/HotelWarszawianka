@@ -66,6 +66,8 @@ class Ride:
 	## The next fare, picked before it reaches this one, and its distances.
 	var next := -1
 	var next_dist := PackedFloat32Array()
+	var fare_dist := PackedFloat32Array()
+	var cut_refusals := 0
 	## Fares reached.
 	var reached := 0
 	## Its fare is to be sent the next frame (searched this one).
@@ -155,6 +157,7 @@ func join(d) -> void:
 	r.session = RaceSession.new()
 	r.session.setup(graph, traffic, planner, cuts, {})
 	r.session.round_robin = true
+	r.session.keeps_town_traffic = true
 	r.session.max_cost = MAX_COST
 	rides.append(r)
 	_usec += Time.get_ticks_usec() - u0
@@ -183,12 +186,21 @@ func _frame() -> void:
 	if rides.is_empty():
 		return
 	for r: Ride in rides:
-		if r.to_send:
+		var d = r.d
+		if d.cuts_refused != r.cut_refusals:
+			r.cut_refusals = d.cuts_refused
+			r.next = -1
+			r.next_dist = PackedFloat32Array()
+			if r.to_send:
+				r.fare = d.finish
+				r.to_send = false
+				r.fare_dist = PackedFloat32Array()
+		if r.to_send and not d.cut_pending:
 			_send(r)
 			return
 	for r: Ride in rides:
 		var d = r.d
-		if not d.active:
+		if not d.active or d.cut_pending:
 			continue
 		if r.fare < 0:
 			if _fare_for(r):
@@ -226,7 +238,7 @@ func _frame() -> void:
 	for i in n:
 		var k := (_turn + i) % n
 		var r: Ride = rides[k]
-		if r.racer == null or not r.racer.started or not r.d.active:
+		if r.racer == null or not r.racer.started or not r.d.active or r.d.cut_pending:
 			continue
 		var e: int = r.d.next_edge if r.d.in_conn else r.d.edge
 		if e < 0:
@@ -261,7 +273,8 @@ func _fare_for(r: Ride) -> bool:
 	if n < 0:
 		return false
 	var kind: int = d.crazy
-	var dist := graph.distances_to(n, MAX_COST, true, planner.links(n, {}, _cuts[kind][1]))
+	var cut_in: Dictionary = _cuts[kind][1] if r.racer == null else r.racer.cut_in
+	var dist := graph.distances_to(n, MAX_COST, true, planner.links(n, {}, cut_in))
 	if dist[graph.e_b[street]] == INF or _first_back(street, dist):
 		return true
 	var s: RaceSession = r.session
@@ -272,9 +285,7 @@ func _fare_for(r: Ride) -> bool:
 		r.racer.table = _cuts[kind][0]
 		r.racer.cut_in = _cuts[kind][1]
 		r.racer.knows_cuts = not (r.racer.table as Dictionary).is_empty()
-	else:
-		s.retarget(n, MAX_COST, false)
-	r.racer.dists[0] = dist
+	r.fare_dist = dist
 	r.fare = n
 	r.next = -1
 	r.to_send = true
@@ -283,8 +294,7 @@ func _fare_for(r: Ride) -> bool:
 
 ## Ride `r` at its fare with the next one ready: sent there now (its distances were searched before).
 func _take_next(r: Ride) -> void:
-	r.session.retarget(r.next, MAX_COST, false)
-	r.racer.dists[0] = r.next_dist
+	r.fare_dist = r.next_dist
 	r.fare = r.next
 	r.next = -1
 	r.next_dist = PackedFloat32Array()
@@ -298,6 +308,10 @@ func _send(r: Ride) -> void:
 	var d = r.d
 	d.goal = graph.node_pos[r.fare]
 	r.since = clock
+	if r.racer.started:
+		r.session.retarget(r.fare, MAX_COST, false)
+	r.racer.dists[0] = r.fare_dist
+	r.fare_dist = PackedFloat32Array()
 	if not r.racer.started:
 		r.session.start(r.racer)
 	else:

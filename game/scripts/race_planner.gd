@@ -34,10 +34,11 @@ extends RefCounted
 const LaneGraph := preload("res://scripts/lane_graph.gd")
 const Traffic := preload("res://scripts/traffic.gd")
 const RaceCuts := preload("res://scripts/race_cuts.gd")
+const Commit := preload("res://scripts/race_commit.gd")
 const PullCurve := preload("res://scripts/pull_curve.gd")
 
 ## A racer keeps the way on it has chosen for its street unless another is this much quicker (s).
-const SWITCH_GAIN := 3.0
+const SWITCH_GAIN := Commit.SWITCH_GAIN
 ## The pull the clock counts with, as a share of the racer's `race_accel`: traffic.gd's racer
 ## pulls a x (1 - (v / v0)^4), which loses about a third more time on the way up to speed than a
 ## steady pull (0.75: fitted on the race bench's clear races, `clock` in its lines).
@@ -69,9 +70,9 @@ const WRONG_MOST := 9.0
 ## ... and never onto a road whose quickest way on turns back by more than this (radians, 140°): a
 ## U-turn at its far end, through a gap in a dual carriageway's median or onto the street's own
 ## other way (`_turns_back`).
-const WRONG_BACK := 2.44
-const WRONG_BACK_M := 120.0
-const WRONG_LINK := 25.0
+const WRONG_BACK := Commit.WRONG_BACK
+const WRONG_BACK_M := Commit.WRONG_BACK_M
+const WRONG_LINK := Commit.WRONG_LINK
 ## The finish's circle (`ends`): a road runs through it when one of its lanes comes END_MARGIN m
 ## inside (a lane that only grazes the edge is nobody's finish), on the finish's own level (within
 ## END_LEVEL m: not the viaduct over it or the street under it). Its lanes are looked at every
@@ -91,9 +92,13 @@ var state_edge := PackedInt32Array()
 var state_next := PackedInt32Array()
 ## Road states in all (a plan's shortcut states come after them).
 var states := 0
+var _max_out := 0
 ## Per road state: the junction curve's length (m) and how far it turns (rad); NAN until asked.
 var _curve := PackedFloat32Array()
 var _turn := PackedFloat32Array()
+var _headings_in := PackedVector2Array()
+var _headings_out := PackedVector2Array()
+var _reverse_turn := PackedByteArray()
 ## The roads through each finish's circle, worked out once ({Vector4(node, x, z, radius): `ends`}),
 ## and what a plan to a junction alone has of them: none.
 var _ends := {}
@@ -115,6 +120,7 @@ func _init(lane_graph: LaneGraph) -> void:
 	slot.resize(edges)
 	for n in graph.node_out.size():
 		var outs := graph.node_out[n]
+		_max_out = maxi(_max_out, outs.size())
 		for k in outs.size():
 			slot[outs[k]] = k
 	for e in edges:
@@ -127,6 +133,18 @@ func _init(lane_graph: LaneGraph) -> void:
 	_curve.fill(NAN)
 	_turn.resize(states)
 	_turn.fill(0.0)
+	_headings_in.resize(edges)
+	_headings_out.resize(edges)
+	for e in edges:
+		_headings_in[e] = graph.direction(e, graph.e_s1[e])
+		_headings_out[e] = graph.direction(e, graph.e_s0[e])
+	_reverse_turn.resize(states)
+	for y in states:
+		_reverse_turn[y] = int(_reverses(state_edge[y], state_next[y]))
+
+
+func _reverses(e: int, f: int) -> bool:
+	return f == graph.e_reverse[e] or _headings_in[e].dot(_headings_out[f]) < Commit.BACK_DOT
 
 
 ## The curve of the shortcut from the end of edge e onto edge g (RaceCuts.curve) and its length:
@@ -186,8 +204,13 @@ func curve(y: int) -> Vector2:
 ## Per chaser, on the lane graph's clock. A blocked road and a refused hop exclude different moves.
 class RoadMemory:
 	const SECONDS := 15.0
-	var blocked := {}
-	var refused := {}
+	const MOVEMENT_LIMIT := 32
+	# A wall across all lanes is unlikely to clear while the racer backs out and takes the detour.
+	const WALL_SECONDS := 120.0
+	var blocked: Dictionary[int, float] = {}
+	var refused: Dictionary[int, float] = {}
+	var movements: Dictionary[Vector2i, float] = {}
+	var revision := 0
 
 
 ## A plan to graph node `finish` for a racer with `stats` (ladder.gd's racer stats: share,
@@ -197,8 +220,11 @@ class RoadMemory:
 ## `radius` (m) the finish is the circle of that size round ground point `at`, and the plan ends
 ## on every road through it (`ends`); without, at the junction alone (a leg of the final, whose
 ## checkpoints the rival takes at their junctions).
+## Competitive sessions opt in to reversal filtering. Route-only callers and test player ghosts
+## use their original routing policy.
 func plan(finish: int, stats: Dictionary, top: float, cuts := {}, density := 0.0, shut := PackedInt32Array(),
-		at := Vector2.INF, radius := 0.0, memory: RoadMemory = null) -> Plan:
+		at := Vector2.INF, radius := 0.0, memory: RoadMemory = null, checkpoint := true,
+		filter_reversals := false, target_heading := Vector2.ZERO, no_cut: Dictionary = {}, legacy_choices := false) -> Plan:
 	var p := Plan.new()
 	p.planner = self
 	p.graph = graph
@@ -230,6 +256,13 @@ func plan(finish: int, stats: Dictionary, top: float, cuts := {}, density := 0.0
 	p.density = maxf(density, 0.0)
 	p.cuts = cuts
 	p.ends = ends(finish, at, radius) if radius > 0.0 and at != Vector2.INF else _no_ends
+	p.checkpoint = checkpoint
+	p.filter_reversals = filter_reversals
+	p.target_heading = target_heading
+	p.legacy_choices = legacy_choices
+	if not legacy_choices:
+		p.no_cut.assign(no_cut)
+	p._choice_times.resize(_max_out)
 	p._memory = memory
 	if memory != null:
 		p._fixed_shut = shut
@@ -336,6 +369,102 @@ func links(finish: int, roads: Dictionary, extra_in := {}, shut := {}) -> Dictio
 	return out
 
 
+## A node has no incoming-edge identity. Use the graph's normal search until a driver
+## remembers a movement, then search on arrival edges so the other approaches stay open.
+class MovementDistances:
+	extends RefCounted
+
+	var dist := PackedFloat32Array()
+	var after := PackedFloat32Array()
+	var _times := PackedFloat32Array()
+	var _edges := PackedInt32Array()
+	var _cuts_into: Dictionary[int, PackedFloat32Array] = {}
+	var _portals_into: Dictionary[int, PackedInt32Array] = {}
+	var _shut: Dictionary
+	var _failed: Dictionary[Vector2i, bool]
+	var _graph: LaneGraph
+	var _most: float
+
+	func _init(p: Plan, most: float, portals: bool, shut: Dictionary, finish := -1, ends: Dictionary = {}) -> void:
+		_graph = p.graph
+		_most = most
+		_shut = shut.duplicate()
+		_failed = p.failed.duplicate()
+		if finish < 0:
+			finish = p.finish
+			ends = p.ends
+		dist.resize(_graph.node_pos.size())
+		dist.fill(INF)
+		dist[finish] = 0.0
+		after.resize(_graph.e_a.size())
+		after.fill(INF)
+		if portals:
+			for i in _graph.portal_to.size():
+				var f := _graph.portal_to[i]
+				if not _portals_into.has(f):
+					_portals_into[f] = PackedInt32Array()
+				_portals_into[f].append(i)
+		for a: int in p.cuts:
+			var list: PackedFloat32Array = p.cuts[a]
+			for k in range(0, list.size(), 2):
+				var f := int(list[k])
+				if _shut.has(f) or p.no_cut.has(Vector2i(a, _graph.e_a[f])) \
+						or p.no_hop.has(RaceCuts.hop(a, _graph.e_a[f])):
+					continue
+				if not _cuts_into.has(f):
+					_cuts_into[f] = PackedFloat32Array()
+				_cuts_into[f].append(float(a))
+				_cuts_into[f].append(RaceCuts.cost(list[k + 1], 0.0))
+		for f in _graph.node_in[finish]:
+			_offer(f, 0.0)
+		for f: int in ends:
+			_into(f, ends[f].x)
+
+	func _offer(e: int, cost: float) -> void:
+		if cost < after[e]:
+			after[e] = cost
+			_graph._heap_push(_times, _edges, cost, e)
+
+	func _into(f: int, cost: float) -> void:
+		if _shut.has(f):
+			return
+		var a := _graph.e_a[f]
+		if Commit.usable(_graph, f):
+			dist[a] = minf(dist[a], cost)
+			for e in _graph.node_in[a]:
+				if not _failed.has(Vector2i(e, f)):
+					_offer(e, cost)
+			if _cuts_into.has(f):
+				var links: PackedFloat32Array = _cuts_into[f]
+				for k in range(0, links.size(), 2):
+					var from := int(links[k])
+					var linked := cost + links[k + 1]
+					dist[from] = minf(dist[from], linked)
+					for e in _graph.node_in[from]:
+						if not _failed.has(Vector2i(e, f)):
+							_offer(e, linked)
+		if _portals_into.has(f):
+			for i in _portals_into[f]:
+				var e := _graph.portal_from[i]
+				if not _shut.has(e) and not _failed.has(Vector2i(e, f)):
+					_offer(e, cost + _graph.portal_cost[i])
+
+	## Advance the private search with the existing plan budget.
+	func advance(budget: int) -> bool:
+		while not _edges.is_empty():
+			if budget == 0:
+				return false
+			budget -= 1
+			var e := _edges[0]
+			var cost := _times[0]
+			_graph._heap_pop(_times, _edges)
+			if cost > _most:
+				return true
+			if cost <= after[e]:
+				_into(e, _graph.e_len[e] + cost)
+		return true
+
+
 ## One racer's table of times to one finish (see the top of this script).
 class Plan:
 	extends RefCounted
@@ -363,12 +492,26 @@ class Plan:
 	## The shortcuts it knows ({node: [edge on, metres, ...]}) and the edges closed to it.
 	var cuts := {}
 	var shut := {}
+	var failed: Dictionary[Vector2i, bool] = {}
+	var filter_reversals := false
+	var legacy_choices := false
+	var checkpoint := false
+	var target_heading := Vector2.ZERO
+	var _target_restart_pending := false
+	var chosen_reversal := Commit.Reversal.NONE
+	var edge_metres := PackedFloat32Array()
 	## The chase session is still replacing the driver's shared metres with private ones.
 	var private_distances_pending := false
 	## The one-way streets it refuses to hop the wrong way ({edge: true}, `refuse`; RaceCuts.hop).
 	var no_hop := {}
+	## Ordered pairs of junctions whose legacy cut the racer found occupied.
+	var no_cut: Dictionary[Vector2i, bool] = {}
+	var cut_restart_pending := false
 	var _memory: RoadMemory
+	var _expired_keys: Array = []
 	var _memory_until := INF
+	var _memory_revision := -1
+	var _probe_move := Vector2i(-1, -1)
 	var _fixed_shut := PackedInt32Array()
 	## The roads through the finish's circle (RacePlanner.ends: {edge: Vector2(the s it enters at,
 	## the s it leaves at)}; none: the finish is the junction alone).
@@ -389,6 +532,7 @@ class Plan:
 	## Per state: seconds to the finish (INF: not reached), and whether that is final.
 	var _time := PackedFloat32Array()
 	var _done := PackedByteArray()
+	var _follow := PackedInt32Array()
 	var _heap_t := PackedFloat32Array()
 	var _heap_y := PackedInt32Array()
 	## Per state, kept from search to search (a closed street changes neither): the speed through
@@ -412,9 +556,13 @@ class Plan:
 	var wrong := -1
 	var wrong_time := INF
 	var chosen_cut := false
+	var _last_left: Dictionary[int, float] = {}
+	var _choice_times := PackedFloat32Array()
 
 	## Starts the search again from the finish (after `shut` changed).
 	func restart() -> void:
+		cut_restart_pending = false
+		_target_restart_pending = false
 		searches += 1
 		settled = 0
 		if _thru.is_empty():
@@ -440,6 +588,8 @@ class Plan:
 		_time.fill(INF)
 		_done.resize(_thru.size())
 		_done.fill(0)
+		_follow.resize(_thru.size())
+		_follow.fill(-1)
 		_heap_t.clear()
 		_heap_y.clear()
 		_last.fill(0)
@@ -512,7 +662,7 @@ class Plan:
 	## way along f is that many metres only (to where f enters the finish's circle), and its lights
 	## and traffic count by the same share. (The search's inner loop: `_street` and the heap's push
 	## are written out here, a call each costs as much as the sums.)
-	func _into(f: int, w: float, t: float, part := -1.0) -> void:
+	func _into(f: int, w: float, t: float, part := -1.0, follow := -1) -> void:
 		var v := _speed[f]
 		if v <= 0.0:
 			v = speed(f)
@@ -536,11 +686,15 @@ class Plan:
 			cut_from = _cut_into[f]
 			cut_k = 0
 		var i := 0
+		var short_follow := follow if filter_reversals and graph.e_len[f] < WRONG_LINK else -1
 		while true:
 			var y := -1
 			if i < n:
-				y = _first[ins[i]] + back
+				var incoming := ins[i]
 				i += 1
+				if (not failed.is_empty() or _probe_move.x >= 0) and not movement_open(incoming, f):
+					continue
+				y = _first[incoming] + back
 			elif cut_k >= 0:
 				# The shortcuts that join f: from each edge that ends where one leaves.
 				if cut_k >= cut_from.size():
@@ -548,12 +702,20 @@ class Plan:
 				ins = _node_in[cut_from[cut_k]]
 				cut_k += 1
 				for p in ins:
-					_relax(_cut_state(p, f), length, v, w, down, tail, base)
+					# A cut has its own geometry and clearance proof. Its two road
+					# headings do not describe a turn through a road junction.
+					_relax(_cut_state(p, f), length, v, w, down, tail, base, follow)
 				continue
 			else:
 				break
 			if _done[y] == 1:
 				continue
+			if filter_reversals:
+				var incoming := _state_edge[y]
+				var turn := f if planner._reverse_turn[y] else short_follow
+				if turn >= 0 and (turn == f or planner._reverses(incoming, turn)) \
+						and reversal_reason(incoming, f, turn) == Commit.Reversal.NONE:
+					continue
 			var u := _thru[y]
 			if u <= 0.0:
 				u = _through(y)
@@ -571,6 +733,7 @@ class Plan:
 					cand += 2.0 * length / maxf(u + w, 1.0)
 			if cand < _time[y]:
 				_time[y] = cand
+				_follow[y] = follow
 				var h := _heap_t.size()
 				_heap_t.append(cand)
 				_heap_y.append(y)
@@ -585,7 +748,7 @@ class Plan:
 				_heap_y[h] = y
 
 	## `_into` for one shortcut state y (few of them: by the calls).
-	func _relax(y: int, length: float, v: float, w: float, down: float, tail: float, base: float) -> void:
+	func _relax(y: int, length: float, v: float, w: float, down: float, tail: float, base: float, follow: int) -> void:
 		if y < 0 or _done[y] == 1:
 			return
 		var u := minf(_thru[y], v)
@@ -597,6 +760,7 @@ class Plan:
 			cand += _street(length, u, w, v)
 		if cand < _time[y]:
 			_time[y] = cand
+			_follow[y] = follow
 			graph._heap_push(_heap_t, _heap_y, cand, y)
 
 	## The state "at the end of edge e, over the shortcut that joins edge g" (made the first time):
@@ -604,9 +768,11 @@ class Plan:
 	## metres with RaceCuts.GAIN m on top (what a shortcut must save to be worth taking).
 	func _cut_state(e: int, g: int) -> int:
 		var key := (e << 16) | g
+		if not legacy_choices and not movement_open(e, g, true):
+			return -1
 		var hop := RaceCuts.hop(graph.e_b[e], graph.e_a[g])
-		if hop >= 0 and (hop == e or no_hop.has(hop)):
-			# A wrong-way hop back along the street it came by, or one it found not empty: no way on.
+		if hop == e or (legacy_choices and (no_hop.has(hop) or _cut_refused(e, g))):
+			# A wrong-way hop back along the street it came by.
 			return -1
 		if _cut_id.has(key):
 			return _cut_id[key]
@@ -634,12 +800,86 @@ class Plan:
 			_cross.append((length * RaceCuts.COST + RaceCuts.GAIN) / c)
 		_time.append(INF)
 		_done.append(0)
+		_follow.append(-1)
 		return id
+
+	## One approach can fail while the same outgoing road stays usable from other approaches.
+	func movement_open(e: int, f: int, cut := false, probe := true) -> bool:
+		return not shut.has(f) and (failed.is_empty() or not failed.has(Vector2i(e, f))) \
+				and (not probe or _probe_move.x < 0 or _probe_move != Vector2i(e, f)) \
+				and (not cut or (not _cut_refused(e, f) \
+				and (no_hop.is_empty() or not no_hop.has(RaceCuts.hop(graph.e_b[e], graph.e_a[f])))))
+
+	func _cut_refused(e: int, f: int) -> bool:
+		return not no_cut.is_empty() and no_cut.has(Vector2i(graph.e_b[e], graph.e_a[f]))
+
+	## A directed distance search preserves the approach's distance after its current road.
+	func metre_after(e: int, normal: float) -> float:
+		return normal if edge_metres.is_empty() else edge_metres[e]
+
+	## Record only a physically failed movement. Its clock is shared by the racer's plans.
+	func block_movement(e: int, f: int) -> bool:
+		_expire_road_memory()
+		if e < 0 or f < 0:
+			return false
+		var movement := Vector2i(e, f)
+		if failed.has(movement):
+			return false
+		if _memory == null:
+			_memory = RoadMemory.new()
+			_fixed_shut = PackedInt32Array(shut.keys())
+			for hop: int in no_hop:
+				_memory.refused[hop] = INF
+		var promoted := _probe_move == movement
+		if promoted:
+			_probe_move = Vector2i(-1, -1)
+		var full := _memory.movements.size() >= RoadMemory.MOVEMENT_LIMIT
+		if full:
+			# All observations use the same expiry, so insertion order is expiry order.
+			var oldest := Vector2i(-1, -1)
+			for key: Vector2i in _memory.movements:
+				oldest = key
+				break
+			_memory.movements.erase(oldest)
+		var until := graph.clock + RoadMemory.SECONDS
+		_memory.movements[movement] = until
+		_remember(until)
+		if full:
+			_restore_road_memory()
+		else:
+			failed[movement] = true
+		if full or not promoted:
+			restart()
+		return true
+
+	## A recovery can compare a detour before it commits the observation to memory.
+	func probe_movement(e: int, f: int) -> bool:
+		if not movement_open(e, f):
+			return false
+		_probe_move = Vector2i(e, f)
+		restart()
+		return true
+
+	func cancel_movement_probe() -> void:
+		if _probe_move.x >= 0:
+			_probe_move = Vector2i(-1, -1)
+			restart()
+
+	## Perception can mark a replacement search without rebuilding every chaser's heap now.
+	func observe_target(heading: Vector2) -> void:
+		if heading != target_heading:
+			target_heading = heading
+			_target_restart_pending = true
+
+	func _remember(until: float) -> void:
+		_memory_until = minf(_memory_until, until)
+		_memory.revision += 1
+		_memory_revision = _memory.revision
 
 	## Searches on until the ways on from the end of edge e are final: its best one, and every
 	## other within REACH s of it. With `most` it stops after that many states (a slice of the
 	## search for one frame: `step`).
-	func _reach(e: int, most := -1) -> void:
+	func _reach(e: int, most: int) -> void:
 		var until := _best_at(e) + REACH if e >= 0 else INF
 		while not _heap_y.is_empty():
 			var t := _heap_t[0]
@@ -677,13 +917,19 @@ class Plan:
 			if at == e and until == INF:
 				until = t + REACH
 			if not shut.has(at) and graph.e_shut[at] == INF:
-				_into(at, _thru[y], t)
+				_into(at, _thru[y], t, -1.0, _state_next[y] if y < _roads else -1)
 
 	## One slice of the search towards the ways on from edge e: at most `most` states (the game
 	## spreads a plan over the frames before a start, and a new one over a turn round). True when
 	## those ways are final.
 	func step(e: int, most: int) -> bool:
 		_expire_road_memory()
+		if cut_restart_pending:
+			return false
+		if _target_restart_pending:
+			if most == 0:
+				return false
+			restart()
 		if _known(e):
 			return true
 		_reach(e, most)
@@ -694,6 +940,12 @@ class Plan:
 	## True when nothing is left.
 	func work(most: int) -> bool:
 		_expire_road_memory()
+		if cut_restart_pending:
+			return false
+		if _target_restart_pending:
+			if most == 0:
+				return false
+			restart()
 		if not _heap_y.is_empty():
 			_reach(-1, most)
 		return _heap_y.is_empty()
@@ -723,61 +975,74 @@ class Plan:
 	## it has chosen for this street already (-1: none; `held_cut`: over a shortcut): kept unless
 	## another saves SWITCH_GAIN s. Also sets `chosen_time` (s to the finish that way) and `wrong`
 	## / `wrong_time` (the road a wrong turn takes from this junction; -1: none).
-	func choose(e: int, s: float, v: float, held := -1, held_cut := false) -> int:
-		_expire_road_memory()
+	func choose(e: int, s: float, v: float, held := -1, held_cut := false, prior := -1) -> int:
 		chosen_time = INF
 		chosen_cut = false
 		wrong = -1
 		wrong_time = INF
+		chosen_reversal = Commit.Reversal.NONE
 		if ends_on(e, s):
 			# The finish is on this street, at its end or where it enters the finish's circle: any
 			# way on, straight for choice.
 			var to: float = graph.e_s1[e] if _last[e] == 1 else ends[e].x
 			chosen_time = _street(maxf(to - s, 0.0), v, speed(e), speed(e))
 			return _straight_on(e)
+		if cut_restart_pending or _target_restart_pending:
+			return -1
 		if not _known(e):
-			_reach(e)
+			if held >= 0 and movement_open(e, held, held_cut) and graph.e_shut[held] == INF:
+				chosen_cut = held_cut
+				chosen_time = _last_left.get(e, INF)
+				return held
+			return -1
 		var rest := maxf(graph.e_s1[e] - s, 0.0)
 		var top_v := speed(e)
 		var best := -1
 		var best_time := INF
 		var best_cut := false
 		var held_time := INF
+		var held_reversal := Commit.Reversal.NONE
 		var y0: int = planner.first[e]
 		var outs := graph.node_out[graph.e_b[e]]
-		var times := PackedFloat32Array()
-		times.resize(outs.size())
 		for k in outs.size():
 			var y := y0 + k
 			var f := outs[k]
-			times[k] = INF
-			if _done[y] == 0 or shut.has(f):
+			_choice_times[k] = INF
+			if _done[y] == 0 or not movement_open(e, f) or (not legacy_choices and graph.e_shut[f] < INF):
 				continue
 			var t := _street(rest, v, _through(y), top_v) + _time[y]
-			times[k] = t
+			if filter_reversals and not _arrival_turn_allowed(prior, e, f):
+				continue
+			var reason := _route_turn_reason(prior, e, f, _follow[y]) if filter_reversals else Commit.Reversal.NONE
+			_choice_times[k] = t
 			if f == held and not held_cut:
 				held_time = t
+				held_reversal = reason
 			if t < best_time:
 				best = f
 				best_time = t
+				chosen_reversal = reason
 		if cuts.has(graph.e_b[e]):
 			var list: PackedFloat32Array = cuts[graph.e_b[e]]
 			for k in range(0, list.size(), 2):
 				var g := int(list[k])
 				var y: int = _cut_id.get((e << 16) | g, -1)
-				if y < 0 or _done[y] == 0 or shut.has(g):
+				if y < 0 or _done[y] == 0 or (shut.has(g) if legacy_choices else (not movement_open(e, g, true) or graph.e_shut[g] < INF)):
 					continue
 				var t := _street(rest, v, _through(y), top_v) + _time[y]
 				if g == held and held_cut:
 					held_time = t
+					held_reversal = Commit.Reversal.NONE
 				if t < best_time:
 					best = g
 					best_time = t
 					best_cut = true
+					chosen_reversal = Commit.Reversal.NONE
 		if held >= 0 and held_time < INF and held_time - best_time < SWITCH_GAIN:
 			best = held
 			best_time = held_time
 			best_cut = held_cut
+			chosen_reversal = held_reversal
 		# A wrong turn from here: a road that costs seconds without being hopeless (never the
 		# way back, which no driver takes by mistake, and never a road whose quickest way on is a
 		# U-turn at its end: F's playtest of 2026-11-22, Słoik turned off Aleje Jerozolimskie into
@@ -788,13 +1053,15 @@ class Plan:
 		var rev := graph.e_reverse[e]
 		var least := INF
 		for k in outs.size():
-			var over := times[k] - best_time
+			var over := _choice_times[k] - best_time
 			if over >= WRONG_LEAST and over <= WRONG_MOST and over < least and outs[k] != rev and (best_cut or outs[k] != best) \
-					and not _turns_back(outs[k]):
+					and (not filter_reversals or prior < 0 or graph.e_len[e] >= WRONG_LINK or not planner._reverses(prior, outs[k])) \
+					and (legacy_choices or reversal_exit(e, outs[k]) < 0) and not _turns_back(outs[k]):
 				least = over
 				wrong = outs[k]
-				wrong_time = times[k]
+				wrong_time = _choice_times[k]
 		chosen_time = best_time
+		_last_left[e] = best_time
 		chosen_cut = best_cut
 		return best
 
@@ -803,24 +1070,129 @@ class Plan:
 	## a link shorter than WRONG_LINK m (the other carriageway through a gap in the median). Round a
 	## block is not one: each of its corners turns a quarter. True also when none is settled.
 	func _turns_back(f: int) -> bool:
-		var at := f
+		if legacy_choices:
+			return _legacy_turns_back(f)
+		var next := _best_out(f)
+		return not ends_on(f, graph.e_s0[f]) and (next < 0 or reversal_exit(f, next, false) >= 0)
+
+	## The #1778 mistake scan uses only settled road states and stops after eight turns.
+	func _legacy_turns_back(at: int) -> bool:
 		var run := 0.0
-		for _i in 8:
+		for i in 8:
 			var next := _best_out(at)
-			if next < 0 or next == graph.e_reverse[at]:
-				return true
-			var here := graph.direction(at, graph.e_s1[at])
-			if absf(here.angle_to(graph.direction(next, graph.e_s0[next]))) > WRONG_BACK:
+			if next < 0 or Commit.is_reversal(graph, at, next):
 				return true
 			if graph.e_len[next] < WRONG_LINK and not ends_on(next, graph.e_s0[next]):
 				var after := _best_out(next)
-				if after >= 0 and (after == graph.e_reverse[at] or absf(here.angle_to(graph.direction(after, graph.e_s0[after]))) > WRONG_BACK):
+				if after >= 0 and Commit.is_reversal(graph, at, after):
 					return true
 			run += graph.e_len[next]
 			if run > WRONG_BACK_M or ends_on(next, graph.e_s0[next]):
 				return false
 			at = next
 		return false
+
+	## The exit of a U-turn along the settled continuation, up to the look-ahead distance.
+	func reversal_exit(e: int, f: int, count_first := true) -> int:
+		var run := graph.e_len[e] if not count_first else 0.0
+		while f >= 0 and run <= WRONG_BACK_M:
+			if planner._reverses(e, f):
+				return f
+			if ends_on(f, graph.e_s0[f]):
+				break
+			run += maxf(graph.e_len[f], 0.1)
+			if run > WRONG_BACK_M:
+				break
+			var next := _best_out(f)
+			if next >= 0 and graph.e_len[f] < WRONG_LINK and planner._reverses(e, next):
+				return next
+			e = f
+			f = next
+		return -1
+
+	func _route_turn_reason(prior: int, e: int, f: int, follow: int) -> Commit.Reversal:
+		if planner._reverses(e, f):
+			return reversal_reason(e, f, f)
+		if prior >= 0 and graph.e_len[e] < WRONG_LINK and planner._reverses(prior, f):
+			return reversal_reason(prior, e, f)
+		if follow >= 0 and graph.e_len[f] < WRONG_LINK and planner._reverses(e, follow):
+			return reversal_reason(e, f, follow)
+		return Commit.Reversal.NONE
+
+	func _arrival_turn_allowed(prior: int, e: int, f: int) -> bool:
+		return prior < 0 or graph.e_len[e] >= WRONG_LINK or not planner._reverses(prior, f) \
+				or reversal_reason(prior, e, f) != Commit.Reversal.NONE
+
+	## This short reciprocal link is the place to turn round after the obstruction.
+	func is_backout_return(road: int, e: int, f: int) -> bool:
+		if not backout_corridor(road, e) or f < 0 or f == road or graph.e_len[e] >= WRONG_LINK \
+				or graph.e_b[e] != graph.e_a[f]:
+			return false
+		if graph.e_name[e] == graph.e_name[road]:
+			return graph.e_reverse[e] == f
+		return graph.e_name[e] == graph.e_name[f] and planner._reverses(e, f)
+
+	## A local median entrance can also lead back from the mouth of the blocked road.
+	func backout_corridor(road: int, e: int) -> bool:
+		return road >= 0 and e != road and graph.e_name[road] != "" and graph.e_name[e] != "" \
+				and (graph.e_name[e] == graph.e_name[road] or (shut.has(road)
+				and graph.e_a[e] == graph.e_a[road] and graph.e_len[e] < WRONG_LINK))
+
+	## Price a proved turnaround against the settled forward route at its actual approach.
+	func backout_return(road: int, e: int, s: float, v: float) -> int:
+		var best := -1
+		if not backout_corridor(road, e):
+			return -1
+		for f in graph.node_out[graph.e_b[e]]:
+			var t := backout_choice_time(road, e, f, s, v)
+			if t < chosen_time:
+				chosen_time = t
+				best = f
+		if best < 0:
+			return -1
+		chosen_cut = false
+		chosen_reversal = Commit.Reversal.OBSTRUCTION
+		wrong = -1
+		wrong_time = INF
+		return best
+
+	## Include the mouth of the median in the time comparison. The normal search
+	## lacks the physical back-out evidence needed to price the turnaround.
+	func backout_choice_time(road: int, e: int, f: int, s: float, v: float) -> float:
+		var direct := backout_return_time(road, e, f, s, v)
+		if direct < INF or f < 0 or not backout_corridor(road, e) or not movement_open(e, f) \
+				or graph.e_name[f] != graph.e_name[road] or graph.e_b[e] != graph.e_a[f] or graph.e_shut[f] < INF:
+			return direct
+		var onward_edge := graph.e_reverse[f]
+		if not is_backout_return(road, f, onward_edge):
+			return INF
+		var y := _first[e] + _slot[f]
+		var through := _through(y)
+		var onward := backout_return_time(road, f, onward_edge, graph.e_s0[f], through)
+		return _street(maxf(graph.e_s1[e] - s, 0.0), v, through, speed(e)) + _cross[y] + onward
+
+	## The wait comparison prices the actual proved move independently of the best road.
+	func backout_return_time(road: int, e: int, f: int, s: float, v: float) -> float:
+		if not is_backout_return(road, e, f) or not movement_open(e, f) or graph.e_shut[f] < INF:
+			return INF
+		var y := _first[e] + _slot[f]
+		var through := _through(y)
+		var rest := 0.0 if ends_on(f, graph.e_s0[f]) else _best_at(f)
+		var landing := _street(graph.e_s1[f] - graph.e_s0[f], through, speed(f), speed(f))
+		return _street(maxf(graph.e_s1[e] - s, 0.0), v, through, speed(e)) + _cross[y] + landing + rest
+
+	## An exception uses a blocked approach, a real dead end, a checkpoint or the chase heading.
+	func reversal_reason(e: int, f: int, turn: int) -> Commit.Reversal:
+		var obstruction := false
+		var dead_end := true
+		for g in graph.node_out[graph.e_b[e]]:
+			if planner._reverses(e, g):
+				continue
+			dead_end = false
+			if not movement_open(e, g) or not Commit.usable(graph, g):
+				obstruction = true
+		return Commit.allow_reversal(graph, e, turn, obstruction, dead_end and turn == f,
+				checkpoint and (graph.e_b[f] == finish or graph.e_b[turn] == finish or ends.has(f) or ends.has(turn)), target_heading)
 
 	## The quickest settled way on from the end of edge e (-1: none settled).
 	func _best_out(e: int) -> int:
@@ -829,15 +1201,29 @@ class Plan:
 		var y0: int = planner.first[e]
 		var outs := graph.node_out[graph.e_b[e]]
 		for k in outs.size():
-			if _done[y0 + k] == 1 and _time[y0 + k] < lo and not shut.has(outs[k]):
+			if _done[y0 + k] == 1 and _time[y0 + k] < lo and movement_open(e, outs[k]) \
+					and (legacy_choices or graph.e_shut[outs[k]] == INF):
 				lo = _time[y0 + k]
 				best_f = outs[k]
+		if not legacy_choices and cuts.has(graph.e_b[e]):
+			var list: PackedFloat32Array = cuts[graph.e_b[e]]
+			for k in range(0, list.size(), 2):
+				var f := int(list[k])
+				var y: int = _cut_id.get((e << 16) | f, -1)
+				if y >= 0 and _done[y] == 1 and _time[y] < lo and movement_open(e, f, true) and graph.e_shut[f] == INF:
+					lo = _time[y]
+					best_f = f
 		return best_f
 
 	## Whether a racer at s on edge e has the finish on that street ahead of it (or is in it): the
 	## street ends at the finish's junction, or runs through its circle and s is not past it.
 	func ends_on(e: int, s: float) -> bool:
 		return _last[e] == 1 or (_last[e] == 2 and s <= ends[e].y)
+
+	## A settled continuation from a physical recovery landing.
+	func has_way_from(e: int, s: float) -> bool:
+		return not cut_restart_pending and not shut.has(e) and graph.e_shut[e] == INF \
+				and (ends_on(e, s) or _best_at(e) < INF)
 
 	## The stretch of edge e inside the finish's circle, Vector2(from, to) along it; (INF, -INF)
 	## when it has none, or the street is shut to this racer.
@@ -849,18 +1235,23 @@ class Plan:
 	func metres(dist: PackedFloat32Array, e: int, s: float) -> float:
 		if _last[e] == 2 and s <= ends[e].y:
 			return maxf(ends[e].x - s, 0.0)
-		return graph.remaining(dist, e, s)
+		return graph.remaining(dist, e, s) if legacy_choices else graph.e_len[e] - s + metre_after(e, dist[graph.e_b[e]])
 
-	## Seconds to the finish from edge e at s, doing v m/s (INF: no way known). Leaves the last
-	## `choose` as it was.
+	## Seconds from a ready plan, or the last answer for this edge (INF before the first).
+	## Like `choose`, this leaves search work to `step` and `work`.
 	func left(e: int, s: float, v: float) -> float:
-		var keep := [chosen_time, chosen_cut, wrong, wrong_time]
+		var keep_time := chosen_time
+		var keep_cut := chosen_cut
+		var keep_wrong := wrong
+		var keep_wrong_time := wrong_time
+		var keep_reversal := chosen_reversal
 		choose(e, s, v)
-		var out := chosen_time
-		chosen_time = keep[0]
-		chosen_cut = keep[1]
-		wrong = keep[2]
-		wrong_time = keep[3]
+		var out: float = _last_left.get(e, INF) if not ends_on(e, s) and not _known(e) else chosen_time
+		chosen_time = keep_time
+		chosen_cut = keep_cut
+		wrong = keep_wrong
+		wrong_time = keep_wrong_time
+		chosen_reversal = keep_reversal
 		return out
 
 	## The road out of the junction ahead of edge e that turns least.
@@ -870,7 +1261,8 @@ class Plan:
 		var here := graph.direction(e, graph.e_s1[e])
 		for f in graph.node_out[graph.e_b[e]]:
 			var turn := absf(here.angle_to(graph.direction(f, graph.e_s0[f])))
-			if turn < best_turn and not shut.has(f):
+			if turn < best_turn and movement_open(e, f) and (legacy_choices or Commit.usable(graph, f)) \
+					and (not filter_reversals or not Commit.is_reversal(graph, e, f)):
 				best_turn = turn
 				best = f
 		return best
@@ -887,13 +1279,19 @@ class Plan:
 		if _memory != null:
 			var until := graph.clock + RoadMemory.SECONDS
 			_memory.refused[hop] = until
-			_memory_until = minf(_memory_until, until)
+			_remember(until)
 		restart()
 		return true
 
+	## Drop this direction of a cut and all routes that depended on it.
+	func refuse_cut(cut: Vector2i) -> void:
+		if not no_cut.has(cut):
+			no_cut[cut] = true
+			cut_restart_pending = true
+
 	## Closes `edges` to this racer (a street it found blocked) and plans again; false when they
 	## were closed already.
-	func block(edges: PackedInt32Array) -> bool:
+	func block(edges: PackedInt32Array, parked_wall := false) -> bool:
 		_expire_road_memory()
 		var news := false
 		for e in edges:
@@ -901,33 +1299,66 @@ class Plan:
 				shut[e] = true
 				news = true
 				if _memory != null:
-					var until := graph.clock + RoadMemory.SECONDS
+					var until := graph.clock + (RoadMemory.WALL_SECONDS if parked_wall else RoadMemory.SECONDS)
 					_memory.blocked[e] = until
-					_memory_until = minf(_memory_until, until)
+					_remember(until)
 		if news:
 			restart()
 		return news
 
+	## Roll back a recovery probe that closed a road without finding a detour.
+	func reopen(edge: int) -> void:
+		if _fixed_shut.has(edge) or not shut.erase(edge):
+			return
+		if _memory != null:
+			_memory.blocked.erase(edge)
+			_remember(INF)
+		restart()
+
+	## Compare settled race times at the same junction. The temporary exclusion
+	## is how long we expect to wait for the obstruction to clear.
+	func detour_beats_wait(blocked: int, edge: int, s: float, direct: float, retreat: float) -> bool:
+		var movement := Vector2i(edge, blocked)
+		if not (shut.has(blocked) or failed.has(movement) or _probe_move == movement) or not has_way_from(edge, s):
+			return false
+		var wait := RoadMemory.SECONDS
+		if _memory != null and _probe_move != movement:
+			var until: float = _memory.movements.get(movement, _memory.blocked.get(blocked, graph.clock))
+			wait = maxf(until - graph.clock, 0.0)
+		return left(edge, s, 0.0) + retreat <= direct + wait
+
 	## Seed a fresh search, or reopen roads whose observations expired during this search.
 	func _restore_road_memory() -> void:
 		_memory_until = INF
+		shut.clear()
+		no_hop.clear()
+		failed.clear()
 		_restore_roads(_memory.blocked, shut)
 		_restore_roads(_memory.refused, no_hop)
+		_restore_roads(_memory.movements, failed)
+		_memory_revision = _memory.revision
 		for e in _fixed_shut:
 			shut[e] = true
 
 	func _restore_roads(expiries: Dictionary, excluded: Dictionary) -> void:
-		for e: int in expiries.keys():
+		var expired := 0
+		for e: Variant in expiries:
 			var until: float = expiries[e]
 			if until <= graph.clock:
-				expiries.erase(e)
-				excluded.erase(e)
+				if expired == _expired_keys.size():
+					_expired_keys.append(e)
+				else:
+					_expired_keys[expired] = e
+				expired += 1
 			else:
 				excluded[e] = true
 				_memory_until = minf(_memory_until, until)
+		for i in expired:
+			expiries.erase(_expired_keys[i])
+		_memory.revision += expired
 
 	func _expire_road_memory() -> void:
-		if graph.clock >= _memory_until:
+		if _memory != null and (graph.clock >= _memory_until or (not legacy_choices and _memory_revision != _memory.revision)):
 			_restore_road_memory()
 			restart()
 			roads_reopened.emit(self)
@@ -939,11 +1370,13 @@ class Plan:
 		var at := e
 		var v := speed(e)
 		var pos := s
+		var prior := -1
 		while not ends_on(at, pos) and out.size() < most:
-			var f := choose(at, pos, v)
+			var f := choose(at, pos, v, -1, false, prior)
 			if f < 0:
 				break
 			out.append(f)
+			prior = -1 if chosen_cut or planner._reverses(at, f) else at
 			at = f
 			pos = graph.e_s0[f]
 			v = speed(f)

@@ -21,6 +21,11 @@ extends Node
 var spent_usec := 0
 
 signal changed(state: int)
+## The season flipped (0 Lato, 1 Zima): places.gd hides the summer sets in Zima.
+signal season_changed(season: int)
+
+const Tiers := preload("res://scripts/tiers.gd")
+const Dialogue := preload("res://scripts/dialogue.gd")
 
 enum { CLEAR, RAIN }
 const NAMES := ["Clear", "Rain"]
@@ -71,6 +76,7 @@ var wet := 0.0
 var snow := 0.0
 ## The wetness last sent to the shaders, for effects that skip their draw until it fades in.
 var shader_wetness := 0.0
+var _set_shader_global := Callable(RenderingServer, &"global_shader_parameter_set")
 ## Quality: how many streaks (1 = all).
 var density := 1.0
 var tod: Node
@@ -101,17 +107,21 @@ var _wet_held := false
 ## The season (Settings → GRA „Pora roku", F 2026-12-14, for testing; the seasons plan,
 ## docs/design/seasons-switch-plan.md, makes it follow the date later): Lato is today's city; Zima
 ## puts snow on roofs, pavements, parks and trees (shader global `snow_cover`), bares the trees
-## (`tree_season`), lets light snow fall (post.gdshader `snowfall`; a shower falls as snow, never
+## (`tree_season`), lets snow fall in showers only (post.gdshader `snowfall`; a shower falls as snow, never
 ## as rain streaks over snow) and makes the road snowy for driving (`snow`). Kept in settings.season;
 ## --season=winter pins it for a run (shots), unsaved.
 const SEASON_SUMMER := 0
 const SEASON_WINTER := 1
-## Winter's cover (0..1) and its dry snowfall; a shower's amount raises the snowfall to 1.
+## Winter's cover (0..1) and its dry snowfall: none (F 2026-12-20: a dry winter day is sunny with snow
+## on the ground only; flakes under a bright sun looked wrong). Snow falls only in a shower, which
+## already greys the light and softens the shadows (time_of_day.gd set_weather).
 const WINTER_COVER := 0.8
-const WINTER_FALL := 0.25
+const WINTER_FALL := 0.0
 ## tree_season in winter: autumn colour, all fallen, no blossom, snow caught on the twigs (w).
 const WINTER_TREES := Vector4(1.0, 1.0, 0.0, 0.6)
 var season := SEASON_SUMMER
+## --winter-cover= (dev flag, <0 = off): the cover Zima uses instead of WINTER_COVER.
+var cover_override := -1.0
 ## 0..1 written to the shader global of the same name (and 0 in summer).
 var snow_cover := 0.0
 ## project.godot's tree_season: today's golden trees (the look outside winter, unless --season=summer).
@@ -142,6 +152,9 @@ func setup(flags: RefCounted, settings: RefCounted, busy: Callable) -> void:
 	_settings = settings
 	hold = busy
 	RenderingServer.global_shader_parameter_set(&"wet_streak_phase", _streak_phase)
+	var wc: Variant = flags.get("winter_cover")
+	if wc != null:
+		cover_override = float(wc)
 	var road_snow: Variant = flags.get("snow_road")  # optional (check fakes leave it out)
 	# the look dev_flags gave the trees (--season=summer: summer green), never read back from the
 	# renderer (reading a shader global back is editor-only: an error and null in a game)
@@ -156,7 +169,7 @@ func setup(flags: RefCounted, settings: RefCounted, busy: Callable) -> void:
 	_wet_held = pinned != Vector2.INF
 	if _wet_held:
 		amount = pinned.x
-		wet = pinned.y
+		wet = 0.0 if season == SEASON_WINTER else pinned.y  # snow never wets the street
 		state = RAIN if amount > RAIN_ON else CLEAR
 		mode = M_RAIN if state == RAIN else M_CLEAR
 		showers = false
@@ -196,19 +209,34 @@ func set_mode(m: int) -> void:
 
 ## The settings row (main.gd `_on_setting`): 0 Lato, 1 Zima; kept in the settings.
 func set_season(v: int) -> void:
+	_ice_due = clampi(v, 0, 1) == SEASON_WINTER and season != SEASON_WINTER
 	_set_season(clampi(v, 0, 1))
 	if _settings != null:
 		_settings.set("season", season)
 
 
+## The player switched to Zima (the full map's snowflake, Settings), which takes about a third of the grip
+## (car.gd): the first slide needs a word. Said once the map or the panel is closed (main.gd).
+var _ice_due := false
+
+func ice_note(hud: Object, flying: bool) -> void:
+	if _ice_due and not flying:
+		var w: Array = Dialogue.words("settings", "ice_note")
+		hud.toast(str(w[0]), str(w[1]))
+	_ice_due = false
+
+
 func _set_season(v: int) -> void:
 	season = v
 	var winter := season == SEASON_WINTER
-	snow_cover = WINTER_COVER if winter else 0.0
+	snow_cover = (WINTER_COVER if cover_override < 0.0 else cover_override) if winter else 0.0
 	snow = 1.0 if winter else 0.0
 	trees_now = WINTER_TREES if winter else _trees
 	RenderingServer.global_shader_parameter_set(&"tree_season", trees_now)
+	if winter:
+		wet = 0.0  # a summer shower's puddles are gone the moment it is winter
 	_apply(true)
+	season_changed.emit(season)
 
 
 func _set_mode(m: int, instant: bool) -> void:
@@ -236,7 +264,7 @@ func set_state(s: int, instant := false) -> void:
 	state = s % NAMES.size()
 	if instant:
 		amount = 1.0 if state == RAIN else 0.0
-		wet = amount
+		wet = 0.0 if season == SEASON_WINTER else amount
 	_apply()
 	changed.emit(state)
 
@@ -284,10 +312,11 @@ func _frame(dt: float) -> void:
 		_shower(dt * speed)
 		return
 	var target := 1.0 if state == RAIN else 0.0
-	if amount == target and wet == target:
+	var wet_target := 0.0 if season == SEASON_WINTER else target
+	if amount == target and wet == wet_target:
 		return
 	amount = move_toward(amount, target, dt / BLEND)
-	wet = move_toward(wet, target, dt / (BLEND * (1.0 if target > wet else 3.0)))
+	wet = move_toward(wet, wet_target, dt / (BLEND * (1.0 if wet_target > wet else 3.0)))
 	_apply()
 
 
@@ -336,7 +365,7 @@ func _shower(dt: float) -> void:
 					_log("over, next in %.0f s" % gap)
 	_held = held
 	# the streets follow the rain (a light shower leaves them damp) and dry slowly after it
-	var wet_to := minf(1.0, amount * 1.8)
+	var wet_to := minf(1.0, rain_amount() * 1.8)
 	wet = move_toward(wet, wet_to, dt / (WET_IN if wet_to > wet else DRY_OUT))
 	_flip()
 	_apply()
@@ -353,6 +382,18 @@ func _start_phase(p: int, length: float) -> void:
 	_pt = 0.0
 	_plen = length
 	_log("%s %.0f s" % [PHASE_NAMES[p], length])
+
+
+## True while LIQUID rain falls (umbrellas, rain sound, Łuber's rain surge). `state` says only that
+## something falls: in Zima that something is snow (F 2026-12-20: umbrellas and puddles in snow).
+func raining() -> bool:
+	return state == RAIN and season != SEASON_WINTER
+
+
+## The liquid rain's strength (0..1): `amount`, but 0 all winter, when the shower is snow. `wet` (the
+## streets' puddles, streaks, tyre hiss) follows this, never `amount`.
+func rain_amount() -> float:
+	return 0.0 if season == SEASON_WINTER else amount
 
 
 ## `state` with its margin: Rain above RAIN_ON, Clear under RAIN_OFF.
@@ -395,6 +436,13 @@ func _apply(force := false) -> void:
 		post.set_shader_parameter("snowfall", maxf(WINTER_FALL, amount) * density if winter else 0.0)
 	if rain_changed and tod != null:
 		tod.set_weather(amount)
+
+
+## Only the rendering budget changes. The same cover, road grip and season survive a tier switch.
+func apply_level(quality: int) -> void:
+	density = float(Tiers.value(quality, "rain"))
+	_set_shader_global.call(&"simple_snow", 1.0 if Tiers.value(quality, "simple_snow", false) else 0.0)
+	refresh()
 
 
 ## Re-applies the current state (after the quality changed the streaks' density).

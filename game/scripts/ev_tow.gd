@@ -115,11 +115,16 @@ const CHARGERS := [
 ## always stands on Plac Konstytucji in front of MDM (STORY_CAR, the square's carriageway nearest it)
 ## and goes to the charger by Stadion Leguminy (STORY_CHARGER), ~430 m from WTS DESKA, where padel
 ## (chapter 3) starts. Any later call is the old one: a road 450-1050 m away, the charger by distance.
-const STORY_CAR := Vector2(-560.0, 1355.0)
+## F 2026-12-20 playtest ("it stands somehow under a house; put it in the middle, in front of MDM,
+## so it can be seen"): STORY_CAR was (-560, 1355) with a 90 m reach, which found Waryńskiego's
+## kerb by the west houses, hidden behind their roofs from the camera. Now the open middle of the
+## square north of Hotel MDM (the west carriageway past the island, ~40 m from every house), and a reach of STORY_NEAR (check_ev_tow.gd keeps the
+## car within it).
+const STORY_CAR := Vector2(-548.0, 1300.0)
 const STORY_CHARGER := "leguminy"
 ## How far round STORY_CAR a road for the car is looked for, and the shortest edge that holds it.
-const STORY_REACH := 90.0
-const STORY_EDGE := 30.0
+const STORY_REACH := 20.0
+const STORY_EDGE := 20.0
 
 ## The car's size (x wide, y high, z long) and the paints.
 const SIZE := Vector3(1.95, 1.44, 4.7)
@@ -304,6 +309,7 @@ func _node(parent: Node, mesh: Mesh) -> MeshInstance3D:
 ## The car's box for the player's car to bump into (layer 1, as the walls), off while it hangs.
 func _collider(parent: Node3D) -> StaticBody3D:
 	var b := StaticBody3D.new()
+	b.set_meta(&"solid", &"parked")
 	var s := CollisionShape3D.new()
 	var box := BoxShape3D.new()
 	box.size = SIZE
@@ -542,10 +548,20 @@ static func story_spot(g: LaneGraph) -> Dictionary:
 	return best
 
 
+## The dead TESŁO's lane on the map while its chapter is next (story_quests.gd `_gold_at`).
+func gold_spot() -> Vector2:
+	return Vector2.INF if _story_spot.is_empty() else graph.point_at(int(_story_spot["e"]), float(_story_spot["s"]))
+
+
 ## QUESTS and the phone can choose this chapter out of order. Preview never reserves the slot.
 func story_ready() -> bool:
 	return enabled and graph != null and not _story_spot.is_empty() and charger_index(chargers, STORY_CHARGER) >= 0 \
-			and (not heli_available.is_valid() or bool(heli_available.call()))
+			and _flight_ready()
+
+
+## Both Bartek entry points use the director's chapter gate and the vehicle's eligibility.
+func _flight_ready() -> bool:
+	return bool(opening_settled.call()) and (not heli_available.is_valid() or bool(heli_available.call()))
 
 
 func story_ring() -> bool:
@@ -610,10 +626,14 @@ func step(dt: float) -> void:
 	var flying: bool = v[2]
 	_strand_tick(dt, at, flying)
 	if phase == Phase.IDLE:
-		if auto and _free():
+		var invitation := STORY_ID if _story_run() else ""
+		# F's rule (a finished mission's character never calls again; phone review 2026-12-20 B06):
+		# once his chapter is done Bartek's own call stays quiet; strangers' cars and replay stay.
+		var done := invitation == "" and story_closed_now(STORY_ID)
+		if auto and not done and automatic_story(invitation) and _free():
 			call_in -= dt
 			# Not again straight after its own call while another's waits (TD-3's variety): retry.
-			if call_in <= 0.0 and not (_ring_turn() and ring()):
+			if call_in <= 0.0 and not (_ring_turn(invitation) and ring()):
 				call_in = RETRY
 		_stranger_hook(dt, at, flying)
 		return
@@ -679,7 +699,7 @@ func stop_spot() -> Vector3:
 func ring() -> bool:
 	if _story_run():
 		return story_ring()
-	if chargers.is_empty() or graph == null or (heli_available.is_valid() and not heli_available.call()):
+	if chargers.is_empty() or graph == null or not _flight_ready():
 		return false
 	return super.ring()
 
@@ -716,7 +736,8 @@ func _offer_card() -> Dictionary:
 	var said: Array = dialogue.line("ev_tow", "story_offer", true) if story and dialogue != null else []
 	if said.size() >= 2:
 		return {"title": ["📞 %s" % CALLER.to_upper(), CALLER], "face": CALLER,
-				"body": [str(said[0]).replace("{car}", NAME), str(said[1]).replace("{car}", NAME)]}
+				"body": StoryArc.prepend(StoryArc.hook(STORY_ID, "opening"),
+						[str(said[0]).replace("{car}", NAME), str(said[1]).replace("{car}", NAME)])}
 	return {"title": ["📞 %s" % CALLER.to_upper(), CALLER], "face": CALLER,
 			"body": ["„Siema! Słuchaj, mam sprawę… Moje %s stanęło na %s. Zero procent. Aplikacja mówiła, że dojadę, ale chyba liczyła latem. Podepniesz go helikopterem na linę i zaniesiesz pod ładowarkę przy %s? Stawiam kawę. Dwie. Ładowanie i tak potrwa.”" % [NAME, street, place],
 			"\"Hey! Listen, I need a favour… My %s died on %s. Zero percent. The app said I'd make it, but I think it was counting in summer. Can you hook it on a rope under the helicopter and fly it to the charger by %s? Coffee's on me. Two. Charging takes ages anyway.\"" % [NAME, street_en, place]]}
@@ -724,10 +745,12 @@ func _offer_card() -> Dictionary:
 
 ## Bartek's words when the call or the offer is turned down, or nobody answers.
 func _refused(timed_out: bool) -> void:
-	if timed_out:
+	if _story_run():
+		return  # Bartek's SMS is the pinned chapter's subtitle.
+	if timed_out and phase == Phase.RING:
 		hud.toast("Nieodebrane połączenie: %s" % CALLER, "Missed call: %s" % CALLER)
 	elif phase == Phase.RING:
-		hud.toast("Odrzucono. %s napisze SMS-a. Długiego." % CALLER, "Declined. %s will text. A long one." % CALLER)
+		hud.toast("Odrzucono. %s odłożył telefon." % CALLER, "Declined. %s put his phone down." % CALLER)
 	else:
 		hud.toast("„Spoko, poczekam. Mam 0 %%, czasu mam dużo.”", "\"No worries, I'll wait. I've got 0 %%, I've got time.\"")
 
@@ -762,7 +785,10 @@ func _begin() -> void:
 	var v: Array = vehicle.call() if vehicle.is_valid() else [Vector3.ZERO, 0.0, false]
 	if not bool(v[2]) and take_off.is_valid():
 		take_off.call()
-	hud.toast("Do śmigłowca! Leć do %s i zniż się nad auto" % NAME, "To the helicopter! Fly to the %s and come down over it" % NAME)
+	# Onboarding pass 19 Dec: LECĘ! has just put the player in the air (above), so the old "Do
+	# śmigłowca!" told a player already flying, often for the first time, to go and find it. A player
+	# who lands again gets that from the status line (`_fly`).
+	hud.toast("W górę! Leć do %s i zniż się nad auto" % NAME, "You're up! Fly to the %s and come down over it" % NAME)
 	_log("accepted: flying to the car")
 
 

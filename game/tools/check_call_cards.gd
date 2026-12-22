@@ -17,6 +17,18 @@ const Meet := preload("res://scripts/street_meet.gd")
 const Rave := preload("res://scripts/rave.gd")
 const Boat := preload("res://scripts/boat_race.gd")
 const Shisha := preload("res://scripts/shisha.gd")
+const Tajny := preload("res://scripts/tajny_klient.gd")
+const Activities := preload("res://scripts/activities.gd")
+const Dialogue := preload("res://scripts/dialogue.gd")
+const First10 := preload("res://scripts/first10.gd")
+const Wallet := preload("res://scripts/wallet.gd")
+const StoryArc := preload("res://scripts/story_arc.gd")
+const Stories := preload("res://scripts/story_quests.gd")
+const Main := preload("res://scripts/main.gd")
+const Phone := preload("res://scripts/phone.gd")
+const PauseReasons := preload("res://scripts/pause_reasons.gd")
+const Lang := preload("res://scripts/lang.gd")
+const RETRY_KEY := "qrering_tajny"
 const SCREENS := [Vector2i(2868, 1320), Vector2i(2532, 1170), Vector2i(1920, 1080), Vector2i(1334, 750)]
 ## The callers, each the game's own script so a line added to a call is measured here at once
 ## (`Activity._show_ring` by day): [script, questline id, its name, its night hours].
@@ -28,6 +40,13 @@ var CALLS := [[Meet, "meet", "Nocny spot", Meet.NIGHT_HOURS], [Rave, "rave", "Se
 class Day extends Node:
 	func local_clock() -> Dictionary:
 		return {"hour": 14.0}
+
+
+## Fill the usual call spots so the HUD must use its required-card fallback.
+class FullSpeech extends Bubbles:
+	func dialogue_rect() -> Rect2:
+		return get_viewport().get_visible_rect()
+
 const OFFER := "„Słuchaj, Wyścig! Pan Zdzisiek wyciągnął Złotą Rybkę, Kamil swój skuter. Płyniemy z Portu Czerniakowskiego pod Śląsko-Dąbrowski, przez kółka. Trzy pudła i odpadasz. Wchodzisz?”"
 
 var _day := Day.new()
@@ -43,6 +62,10 @@ func _run() -> void:
 	await process_frame
 	for screen: Vector2i in SCREENS:
 		await _check_screen(screen)
+	await _check_opening_call(false)
+	await _check_opening_call(true)
+	await _check_manual_buttons()
+	_check_live_language()
 	for p in problems:
 		print("  PROBLEM " + p)
 	print("check_call_cards: %s" % ("OK (%d states)" % states if problems.is_empty() else "%d problems" % problems.size()))
@@ -126,3 +149,229 @@ func _check_screen(screen: Vector2i) -> void:
 				if not (hud._status as Control).visible:
 					problems.append("%s: the status line did not come back" % at)
 	vp.queue_free()
+
+
+func _check_opening_call(covered: bool) -> void:
+	var vp := SubViewport.new()
+	vp.size = Vector2i(1266, 585)
+	vp.disable_3d = true
+	root.add_child(vp)
+	var hud := Hud.new()
+	vp.add_child(hud)
+	var wallet := Wallet.new()
+	wallet.persistent = false
+	First10.prepare_career(wallet)
+	var dialogue := Dialogue.new()
+	vp.add_child(dialogue)
+	var tajny := Tajny.new()
+	tajny.tag = "tajny klient"
+	tajny.wallet = wallet
+	tajny.hud = hud
+	tajny.dialogue_node = dialogue
+	tajny.active = true
+	tajny.card_life = Tajny.RING_LIFE
+	var director := Activities.new()
+	director.wallet = wallet
+	director.opening_caller = tajny
+	director.add(tajny)
+	var stories := Stories.new()
+	stories.hud = hud
+	stories.wallet = wallet
+	stories.bind_opening(tajny.call_now)
+	stories.bind_director(director, null, null)
+	hud.messages.control_tick(20.0)
+	tajny.queue_win_call()
+	var screen := Control.new()
+	hud.add_child(screen)
+	screen.hide()
+	await process_frame
+	hud.show_side_card("TEST", "", PackedStringArray(["OK"]), Color.WHITE, "", "", false, "", true)
+	await process_frame
+	await process_frame
+	if not hud._card.is_visible_in_tree() or not hud._card_optional:
+		problems.append("Kebabulo: the optional card must be visible before dismissal")
+	hud.hide_card()
+	hud.add_speech(FullSpeech.new())
+	if not tajny.call_now() or StoryArc.presented(wallet.intro, StoryArc.TAJNY_KEY) or wallet.keep.has(RETRY_KEY):
+		problems.append("Kebabulo: requesting a ring must wait for layout before recording it")
+	if covered:
+		screen.show()
+		hud.stand_alone(screen)
+	for i in 3:
+		await process_frame
+	if covered:
+		if hud._card.is_visible_in_tree():
+			problems.append("Kebabulo: the standalone screen must hide the call in this fixture")
+		tajny._process(tajny.card_life + 1.0)
+		if tajny.phase != Tajny.Phase.RING or not director.inbox().is_empty() or wallet.keep.has(StoryArc.MISSED_KEY) \
+				or StoryArc.presented(wallet.intro, StoryArc.TAJNY_KEY) or not wallet.keep.has(Tajny.WIN_CALL_KEY) or wallet.keep.has(RETRY_KEY):
+			problems.append("Kebabulo: hidden ring spent the opening or made a missed call")
+		tajny.set_aside()
+		screen.hide()
+		# Let the call gate settle after displacement, then let the first-win clock retry it.
+		hud.messages.tick(hud.messages.gap_now() + 1.0, hud.context_now(), 0.0)
+		for i in ceili(Tajny.AFTER_WIN * 2.0) + 2:
+			tajny._process(0.5)
+		for i in 3:
+			await process_frame
+	if tajny.phase != Tajny.Phase.RING or not hud._card.is_visible_in_tree() \
+			or not hud.safe_rect().grow(1.0).encloses(hud._card.get_global_rect()) or hud._card_optional \
+			or not StoryArc.presented(wallet.intro, StoryArc.TAJNY_KEY) or wallet.keep.has(Tajny.WIN_CALL_KEY) \
+			or wallet.keep.get(RETRY_KEY, {}) != {"left": 90.0, "n": 0}:
+		problems.append("Kebabulo: the call must be visible and recorded after %s" % ("a hidden ring is displaced" if covered else "an optional card is dismissed"))
+	if not covered:
+		tajny._process(tajny.card_life * 0.5)
+		screen.show()
+		hud.stand_alone(screen)
+		tajny._process(tajny.card_life + 1.0)
+		if tajny.phase != Tajny.Phase.RING or not director.inbox().is_empty():
+			problems.append("Kebabulo: covering a visible ring must pause its timeout")
+		screen.hide()
+		await process_frame
+		await process_frame
+		tajny._process(tajny.card_life * 0.5 + 0.1)
+		if not tajny.idle() or director.inbox().size() != 1 or not wallet.keep.has(StoryArc.MISSED_KEY):
+			problems.append("Kebabulo: a full ring of visible time must create one miss")
+	states += 1
+	stories.free()
+	tajny.free()
+	wallet.free()
+	vp.queue_free()
+
+
+## Click the actual QUESTS and STORY buttons and use the actual call card's answer and decline.
+func _check_manual_buttons() -> void:
+	var vp := SubViewport.new()
+	vp.size = Vector2i(1266, 585)
+	vp.disable_3d = true
+	root.add_child(vp)
+	var hud := Hud.new()
+	hud.process_mode = Node.PROCESS_MODE_ALWAYS
+	vp.add_child(hud)
+	hud.setup_minimap({"areas": [], "roads": [], "bounds": [-900.0, -600.0, 900.0, 600.0], "landmarks": []})
+	var game := Main.new()
+	game.wallet = Wallet.new()
+	game.wallet.persistent = false
+	vp.add_child(game.wallet)
+	First10.prepare_career(game.wallet)
+	game.wallet.intro[First10.FIRST_WIN_KEY] = Wallet.FIRST_WIN_SKIPPED
+	game.hud = hud
+	game._started = true
+	game._pause = PauseReasons.new(self)
+	game.stories = Stories.new()
+	game.stories.wallet = game.wallet
+	game.stories.hud = hud
+	game.stories.bind_director(game.activities, null, null)
+	game.activities.wallet = game.wallet
+	var dialogue := Dialogue.new()
+	vp.add_child(dialogue)
+	var tajny := Tajny.new()
+	tajny.tag = "tajny klient"
+	tajny.wallet = game.wallet
+	tajny.hud = hud
+	tajny.dialogue_node = dialogue
+	tajny.active = true
+	tajny.card_life = Tajny.RING_LIFE
+	game.stories.bind_opening(tajny.call_now)
+	game.activities.add(tajny)
+	game.phone = Phone.new(game)
+	game.phone.wire(hud)
+	var jumps: Array[float] = []
+	game.stories.skip_to = func(hour: float) -> bool:
+		jumps.append(hour)
+		return true
+	await process_frame
+	hud.messages.declines = 2
+	hud.open_full_map(Vector2.ZERO, 0.5, PackedVector2Array())
+	game._wire_full_map()
+	hud.full_map.set_book({"arc": StoryArc.rows(game.wallet.intro, game.wallet.jobs)})
+	hud.full_map.open_screen("story", "arc_tajny")
+	var quests_call := hud.full_map.find_child("b_start", true, false) as Button
+	if quests_call != null:
+		quests_call.pressed.emit()
+	else:
+		problems.append("QUESTS: missing the chapter's CALL button")
+	await process_frame
+	await process_frame
+	tajny._process(Tajny.RING_LIFE + 1.0)
+	if tajny.phase != Tajny.Phase.RING or not hud.call_visible() or not game.activities.inbox().is_empty():
+		problems.append("QUESTS CALL: the player ring stays actionable past the automatic timeout without a miss")
+	if tajny.phase == Tajny.Phase.RING:
+		var decline := hud._call_buttons.get_node("button1") as Button
+		decline.pressed.emit()
+	if hud.messages.declines != 2 or tajny.declines != 0:
+		problems.append("QUESTS CALL: decline preserves the existing streak and refusal history")
+	if not tajny.idle():
+		tajny.set_aside()
+		tajny.withdraw()
+	game.activities._answered(tajny, "rang_out")
+	game.phone._suggestion = {"story": game.stories.phone_story([], game.activities.inbox())}
+	var model := Phone.Rules.model(game.phone._suggestion)
+	hud.phone_hub.open(model)
+	var story_call := hud.phone_hub.find_child("story_action", true, false) as Button
+	if story_call != null:
+		if story_call.text != Lang.pick("ODDZWOŃ", "CALL BACK"):
+			problems.append("STORY: the exposed SMS button must say CALL BACK")
+		story_call.pressed.emit()
+	else:
+		problems.append("STORY: missing the SMS button")
+	await process_frame
+	await process_frame
+	tajny._process(0.25)
+	hud._frame(0.25)
+	if tajny.phase != Tajny.Phase.RING or not hud.call_visible() or not hud._ringing \
+			or not game.activities.inbox().is_empty() or game.wallet.keep.has(StoryArc.MISSED_KEY):
+		problems.append("STORY CALL BACK: show the ringing card and clear the matching miss on visibility")
+	hud._frame(6.0)
+	tajny._process(Tajny.RING_LIFE + 1.0)
+	if tajny.phase != Tajny.Phase.RING or not hud.call_visible() or hud._ringing or not game.activities.inbox().is_empty():
+		problems.append("STORY CALL BACK: silence after 6 s with both buttons available and no ring-out")
+	if tajny.phase == Tajny.Phase.RING:
+		var answer := hud._call_buttons.get_node("button0") as Button
+		answer.pressed.emit()
+		if tajny.phase != Tajny.Phase.OFFER or not hud.card_is(tajny) or not tajny.before_accept.is_valid() or not jumps.is_empty():
+			problems.append("STORY CALL BACK: ANSWER leaves the chapter-time hook on the owned offer")
+	else:
+		problems.append("STORY CALL BACK: ANSWER must be available before opening the offer")
+	if hud.messages.declines != 2:
+		problems.append("STORY CALL BACK: answering preserves the existing streak")
+	states += 2
+	tajny.free()
+	game.stories.free()
+	game.free()
+	vp.free()
+
+
+func _check_live_language() -> void:
+	var hud := Hud.new()
+	root.add_child(hud)
+	var old := Lang.code
+	Lang.set_code(Lang.PL)
+	var book := preload("res://scripts/quest_book.gd")
+	var pl: Array = book.fmt("invite", ["Próba"])
+	var en: Array = book.fmt("invite", ["Trial"])
+	var buttons := PackedStringArray(["ODBIERZ|ANSWER", "NIE TERAZ|NOT NOW"])
+	hud.show_call("Gość|Guest", "Cześć\n" + str(pl[0]), Color.WHITE,
+			"Hello\n" + str(en[1]), "", buttons, Hud.Messages.CallOrigin.RETRY)
+	hud.own_card(_day)
+	hud._call_t = 1.0
+	hud._ring_wait = 0.5
+	hud._ringing = true
+	hud.messages.declines = 2
+	var cover := Control.new()
+	hud.add_child(cover)
+	hud.stand_alone(cover)
+	var answer := hud._call_buttons.get_node("button0") as Button
+	var decline := hud._call_buttons.get_node("button1") as Button
+	for language: String in [Lang.EN, Lang.PL]:
+		Lang.set_code(language)
+		hud.language_changed({})
+		if hud._call_name.text != Lang.pick("Gość", "Guest") or hud._call_about_full != Lang.pick("Cześć", "Hello") \
+				or hud._call_place.text != Lang.pick("Próba", "Trial") or hud._call_status.text != Lang.pick("dzwoni…", "calling…") \
+				or answer.text != Lang.pick("ODBIERZ", "ANSWER") or decline.text != Lang.pick("NIE TERAZ", "NOT NOW"):
+			problems.append("PH-07: the running call did not update all its labels in %s" % language)
+		if not hud.card_is(_day) or not hud.call_showing() or hud._call_origin != Hud.Messages.CallOrigin.RETRY \
+				or hud._call_t != 1.0 or hud._ring_wait != 0.5 or not hud._ringing or hud.messages.declines != 2:
+			problems.append("PH-07: relabeling altered the running call's state")
+	Lang.set_code(old)
+	hud.free()

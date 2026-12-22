@@ -606,7 +606,7 @@ func _idle_tick(dt: float) -> void:
 		_offer_in = maxf(_offer_in, HOLD_GAP)  # a beat comes first; a request a while after it
 	# A request that comes by itself waits for the quiet time after a finish (TD-3); one the player
 	# asks for in the phone's ŁUBER app (peek / take_peeked) does not.
-	if _offer_in <= 0.0 and not quiet and not guide_hold and not _hushed():
+	if _offer_in <= 0.0 and not quiet and not guide_hold and not _hushed() and not bool(outranked.call(-1)):
 		_offer_in = _rng.randf_range(OFFER_GAP.x, OFFER_GAP.y)
 		_offer_here()
 
@@ -633,9 +633,13 @@ func _on_context(owner: String) -> void:
 ## "ask for a ride" opens that app): in the car, nothing else on. First 10 minutes plan row 5 (F's
 ## go 2026-12-10): a ride the player asks for comes at once; FIRST_OFFER s only hold the requests
 ## that come by themselves (`_process`).
+func can_request() -> bool:
+	return idle() and _free() and str(start_blocker.call()) == ""
+
+
 ## QUESTS may list the ride under the map itself. The phone checks again after the map closes.
-func can_request(directory := false) -> bool:
-	return idle() and _free(directory)
+func can_list_request() -> bool:
+	return idle() and _free(true)
 
 
 ## F 2026-11-27 (the phone, ŁUBER app): the next passenger looked at without a card on the road.
@@ -691,7 +695,10 @@ func _reachable(r: Dictionary, hit: Array) -> bool:
 	var dist := graph.distances_from(graph.e_b[hit[0]], false)
 	if not is_finite(graph.trip(dist, hit[0], hit[2], r["p_e"], r["p_s"])):
 		return false
-	return is_finite(graph.distances_from(graph.e_b[r["p_e"]], false)[r["finish"]])
+	var to := int(r.get("finish_e", -1))
+	var from: int = r["p_e"]
+	var roads := graph.distances_from(graph.e_b[from], false)
+	return is_finite(graph.trip(roads, from, r["p_s"], to, r["finish_s"]) if to >= 0 else roads[r["finish"]])
 
 
 ## The peeked passenger is taken: the ride starts as if ACCEPT had been pressed. False when none
@@ -704,7 +711,7 @@ func take_peeked(offer: Dictionary = {}) -> bool:
 
 func _take_ride(r: Dictionary, source: String) -> bool:
 	var preview := source == "handoff"
-	if r.is_empty() or not can_request() or r["n"] != _base + _offers + int(preview) \
+	if r.is_empty() or not (idle() and _free() if preview else can_request()) or r["n"] != _base + _offers + int(preview) \
 			or (preview and chosen_pin.is_valid() and not chosen_pin.call().is_empty()) or not _reachable(r, _car_lane(true)):
 		offer_step("phone", "blocked", source)
 		return false
@@ -913,9 +920,7 @@ func _make_ride(n: int, e: int, s: float, from: Vector2, lo: float, hi: float, h
 		if to.is_empty() or not to["reached"]:
 			return {}
 		r["dest"] = String(to["name"])
-		r["ring"] = to["ring"]
-		r["road"] = float(to["road"])
-		r["finish"] = int(to["finish"])
+		_set_dropoff(r, to)
 	r["name"] = Jobs.CUSTOMERS[rng.randi() % Jobs.CUSTOMERS.size()]
 	var roll := rng.randf()
 	var kind := "believer" if roll < BELIEVER_SHARE else ("hurry" if roll < BELIEVER_SHARE + HURRY_SHARE else "normal")
@@ -932,9 +937,7 @@ func _make_ride(n: int, e: int, s: float, from: Vector2, lo: float, hi: float, h
 		if not date.is_empty() and date["reached"] and (not preview or _new_area(date["door"], from)):
 			kind = "date"
 			r["dest"] = "Pod Gigantami"
-			r["ring"] = date["ring"]
-			r["road"] = float(date["road"])
-			r["finish"] = int(date["finish"])
+			_set_dropoff(r, date)
 		elif force_passenger == "date":
 			kind = "normal"
 	r["type"] = kind
@@ -946,9 +949,7 @@ func _make_ride(n: int, e: int, s: float, from: Vector2, lo: float, hi: float, h
 		var go: Dictionary = jobs._pick_address(r["p_e"], r["p_s"], kerb, RIDE_MIN, 6000.0, rng, by_race)
 		if not go.is_empty() and (not preview or (go["reached"] and _new_area(go["door"], from))):
 			r["dest"] = "Hyrax · %s" % go["name"]
-			r["ring"] = go["ring"]
-			r["road"] = float(go["road"])
-			r["finish"] = int(go["finish"])
+			_set_dropoff(r, go)
 			r["hyrax"] = true
 	r["their"] = snappedf(rng.randf_range(4.2, 5.0), 0.1)
 	var quirk := ""
@@ -999,12 +1000,19 @@ func _make_ride(n: int, e: int, s: float, from: Vector2, lo: float, hi: float, h
 			r["name"] = String(st["name"])
 			r["note"] = ["%s · %s" % [st["who"][0], st["teaser"][0]], "%s · %s" % [st["who"][1], st["teaser"][1]]]
 			r["dest"] = String(st["to"]["name"][0])
-			r["ring"] = go["ring"]
-			r["road"] = float(go["road"])
-			r["finish"] = int(go["finish"])
+			_set_dropoff(r, go)
 			r["eta"] = Rules.eta_for(r["road"], kind == "hurry")
 			break
 	return r
+
+
+## Keep the lane point from the address picker. Named destinations still have a junction finish.
+func _set_dropoff(ride: Dictionary, address: Dictionary) -> void:
+	ride["ring"] = address["ring"]
+	ride["road"] = float(address["road"])
+	ride["finish"] = int(address["finish"])
+	ride["finish_e"] = int(address.get("edge", -1)) if address.get("reached", false) else -1
+	ride["finish_s"] = float(address.get("s", 0.0))
 
 
 ## A story's real place: an address door within its `to.r` of `to.at`, 600 m to 6 km by road from
@@ -1089,7 +1097,7 @@ func _ended() -> void:
 	_next_ride = {}
 	_asking = false
 	_rider.visible = false
-	hud.set_minimap_route(PackedVector2Array(), COLOUR)
+	hud.clear_minimap_route("ride")
 	_remove_ghost()
 	_ride = {}
 	_offer_in = _rng.randf_range(OFFER_GAP.x, OFFER_GAP.y)
@@ -1105,7 +1113,7 @@ func _show_pickup_route(at: Vector3) -> void:
 	if _pickup_route_complete:
 		line.append(Vector2(at.x, at.z))
 		ids.append(-1)
-	hud.set_minimap_route(line, COLOUR, "", ids)
+	publish_route(line, COLOUR, "ride", ids, at, true)
 
 
 func _pickup_tick(dt: float) -> void:
@@ -1136,7 +1144,7 @@ func _pickup_tick(dt: float) -> void:
 	var target := target_position()
 	_show_pickup_route(target)
 	status("ŁUBER · ODBIÓR: %s" % _ride["name"], _clock_text(_t), "%d m" % roundi(_flat(p, target)),
-			hint, _hold / BOARD_HOLD)
+			hint, _hold / BOARD_HOLD, COLOUR, "", {}, false, {"job": "ride_pickup", "urgent": to_rider < 25.0})
 
 
 func _board() -> void:
@@ -1168,7 +1176,7 @@ func _board() -> void:
 	_beacon.waving = false
 	_beacon.place(_ride["ring"], ARRIVE - 0.5, true, false)
 	_plan()
-	hud.set_minimap_route(_route, COLOUR, "", _route_ids)
+	publish_route(_route, COLOUR, "ride", _route_ids, target_position(), str(_ride.get("quirk", "")) not in ["river", "zone"])
 	var km := roundi(_flat(car.global_position, _ride["ring"]))
 	hud.toast("%s wsiada · cel: %s (%d m, strzałka)" % [_ride["name"], _ride["dest"], km],
 			"%s gets in · off to %s (%d m, follow the arrow)" % [_ride["name"], _ride["dest"], km])
@@ -1187,7 +1195,8 @@ func _t_pickup() -> float:
 func _plan() -> void:
 	var a_e: int = _ride["p_e"]
 	var a_s: float = _ride["p_s"]
-	var last: int = _ride["finish"]
+	var finish_e := int(_ride.get("finish_e", -1))
+	var last: int = graph.e_a[finish_e] if finish_e >= 0 else _ride["finish"]
 	var goal: Vector3 = _ride["ring"]
 	var dist_b := graph.distances_to(last, INF, false)
 	var quirk: String = _ride["quirk"]
@@ -1212,10 +1221,11 @@ func _plan() -> void:
 	_route_ids = PackedInt32Array()
 	var direct := PackedVector2Array()
 	var direct_ids := PackedInt32Array()
-	if _road_path(a_e, a_s, last, dist_b, direct, direct_ids):
-		direct.append(Vector2(goal.x, goal.z))
-		direct_ids.append(-1)
-	_legs = [{"node": last}, {"to": Vector2(goal.x, goal.z)}]
+	_dropoff_path(a_e, a_s, dist_b, direct, direct_ids)
+	var door := Vector2(goal.x, goal.z)
+	_legs = [{"to": door}]
+	if finish_e != a_e or finish_e < 0 or a_s > float(_ride["finish_s"]):
+		_legs.push_front({"node": last})
 	if quirk == "river" or quirk == "zone":
 		var e1: int = q["e"]
 		var s1: float = q["s"]
@@ -1224,9 +1234,7 @@ func _plan() -> void:
 			_route.append(q["r2"])
 			_route_ids.append(-1)
 			_route_ids.append(-1)
-			if _road_path(q["e2"], q["s2"], last, dist_b, _route, _route_ids):
-				_route.append(Vector2(goal.x, goal.z))
-				_route_ids.append(-1)
+			_dropoff_path(q["e2"], q["s2"], dist_b, _route, _route_ids)
 		if not ignore_app:
 			_legs = [{"node": graph.e_b[e1], "near": q["r"]}, {"to": q["w"]}, {"to": q["r2"]}, {"node": last},
 					{"to": Vector2(goal.x, goal.z)}]
@@ -1275,13 +1283,13 @@ func _ride_tick(dt: float) -> void:
 	if flying:
 		hint = ["Wyląduj i weź auto: pasażer jedzie autem", "Land and take the car: the passenger rides in the car"]
 	elif d < ARRIVE:
-		hint = ["Stań pod drzwiami", "Stop at the door"]
+		hint = ["Hamuj w kręgu", "Brake in the ring"]  # the same door words as jobs.gd and the coach
 	elif d < 40.0:
-		hint = ["Stań w kręgu", "Pull up inside the ring"]
+		hint = ["Stań w kręgu", "Stop in the ring"]
 	elif _ride["quirk"] != "" and _quirk_done == "":
 		hint = ["Cel to turkusowe światło. Kropki to pomysł aplikacji.", "The goal is the teal beacon. The dots are the app's idea."]
 	status("ŁUBER → %s" % _ride["dest"], Rules.stars_text(_rules.stars()), "%d m" % roundi(d),
-			hint, _rules.clock / _rules.eta)
+			hint, _rules.clock / _rules.eta, COLOUR, "", {}, false, {"job": "ride", "urgent": flying or d < 40.0})
 
 
 ## Nawigacja speaks 200 m before the quirk; the waypoint driven (a believer's +½), or ignored (a
@@ -1348,13 +1356,14 @@ func _detour_tick(p: Vector3, speed: float, dt: float) -> void:
 func _reroute() -> bool:
 	var pos := Vector2(car.global_position.x, car.global_position.z)
 	var heading := Vector2(-sin(car.rotation.y), -cos(car.rotation.y))
-	var hit := graph.snap(pos, 12.0, heading, true)
+	var hit := graph.snap(pos, 12.0, heading, true, false, false, false, car.global_position.y)
 	if hit.is_empty() or flying:
 		return false
 	var e: int = hit[0]
 	var s: float = hit[2]
 	var junction: int = graph.e_b[e]
-	var last: int = _ride["finish"]
+	var finish_e := int(_ride.get("finish_e", -1))
+	var last: int = graph.e_a[finish_e] if finish_e >= 0 else _ride["finish"]
 	if junction == last or (graph.point_at(e, minf(s + 8.0, graph.e_len[e])) - pos).dot(heading) <= 0.0:
 		return false
 	var dist := graph.distances_to(last, INF, false)
@@ -1388,11 +1397,13 @@ func _reroute() -> bool:
 	var door := Vector2(goal.x, goal.z)
 	var route := PackedVector2Array()
 	var ids := PackedInt32Array()
-	if not _road_path(e, s, junction, dist, route, ids) or not _road_path(detour, 0.0, last, dist, route, ids):
+	if not _road_path(e, s, junction, dist, route, ids) or not _dropoff_path(detour, 0.0, dist, route, ids):
 		return false
-	route.append(door)
-	ids.append(-1)
-	var road_left := graph.e_len[e] - s + detour_cost + graph.node_pos[last].distance_to(door)
+	var to_door := graph.node_pos[last].distance_to(door)
+	if finish_e >= 0:
+		var door_s: float = _ride["finish_s"]
+		to_door = door_s + graph.point_at(finish_e, door_s).distance_to(door)
+	var road_left := graph.e_len[e] - s + detour_cost + to_door
 	var direct_road := road_left - detour_cost + direct_cost
 	var hurry: bool = _ride["type"] == "hurry" or _ride["type"] == "date"
 	# PT-76: only the change in road allowance moves the existing deadline.
@@ -1401,7 +1412,7 @@ func _reroute() -> bool:
 	dialogue.say(_gps_anchor, "Nawigacja", "podwozka_gps", "reroute", 4.5, COLOUR, 0.0, true)
 	_route = route
 	_route_ids = ids
-	hud.set_minimap_route(_route, COLOUR, "", _route_ids)
+	publish_route(_route, COLOUR, "ride", _route_ids, target_position())
 	if autopilot and not ignore_app:
 		_legs = [{"node": via, "dist": via_dist, "through_exit": true}, {"node": last, "dist": dist}, {"to": door}]
 		_leg = 0
@@ -1640,7 +1651,7 @@ func _arrive() -> void:
 	pay_result(int(pay["total"]), int(pay["respect"]), "podwozka")
 	var mood := "police" if _rules.pulled_over else ("5" if final >= 5.0 else ("4" if final >= 4.0 else "low"))
 	_beacon.place(_ride["ring"], ARRIVE - 0.5, false, true)
-	hud.set_minimap_route(PackedVector2Array(), COLOUR)
+	hud.clear_minimap_route("ride")
 	hud.ticker_out()
 	# Nawigacja's "you have arrived" first; the result card when it has been said (one at a time).
 	dialogue.say(_gps_anchor, "Nawigacja", "podwozka_gps", "arrive", 2.0, COLOUR, 0.0, true)
@@ -1702,7 +1713,7 @@ func _cancel(by_passenger: bool) -> void:
 	bubbles.hush(car)
 	_beacon.visible = false
 	_rider.visible = false
-	hud.set_minimap_route(PackedVector2Array(), COLOUR)
+	hud.clear_minimap_route("ride")
 	hud.ticker_out()
 	var streak := int(wallet.keep.get("podwozka_streak", 0))
 	wallet.keep["podwozka_streak"] = 0
@@ -1743,7 +1754,7 @@ func _river_plan(a_e: int, a_s: float, dist_a: PackedFloat32Array, dist_b: Packe
 		var e: int = sp["e"]
 		var s: float = sp["s"]
 		var da := graph.trip(dist_a, a_e, a_s, e, s)
-		var db: float = graph.e_len[e] - s + dist_b[graph.e_b[e]]
+		var db := _dropoff_road_left(e, s, dist_b)
 		var detour: float = da + 2.0 * float(sp["gap"]) + db - direct
 		if detour >= INF or (force_quirk == "" and detour > DETOUR_MAX):
 			continue
@@ -1774,7 +1785,7 @@ func _zone_plan(a_e: int, a_s: float, dist_a: PackedFloat32Array, dist_b: Packed
 		if r1.distance_to(w) < 20.0 or r2.distance_to(w) < 20.0 or not _clear(r1, w) or not _clear(w, r2):
 			continue
 		var da := graph.trip(dist_a, a_e, a_s, h1[0], h1[2])
-		var db: float = graph.e_len[h2[0]] - float(h2[2]) + dist_b[graph.e_b[h2[0]]]
+		var db := _dropoff_road_left(int(h2[0]), float(h2[2]), dist_b)
 		var detour: float = da + r1.distance_to(w) + w.distance_to(r2) + db - direct
 		if detour >= INF or (force_quirk == "" and detour > DETOUR_MAX):
 			continue
@@ -1791,7 +1802,7 @@ func _zone_plan(a_e: int, a_s: float, dist_a: PackedFloat32Array, dist_b: Packed
 ## first); without them (or forced with none on the way) the first turn, as before.
 func _rechotka_plan(a_e: int, a_s: float, dist_b: PackedFloat32Array) -> Dictionary:
 	var path := PackedVector2Array()
-	_road_path(a_e, a_s, _ride["finish"], dist_b, path)
+	_dropoff_road_path(a_e, a_s, dist_b, path, PackedInt32Array())
 	var run := 0.0
 	var first := {}
 	var best := {}
@@ -1828,6 +1839,35 @@ func _road_path(e: int, s: float, to: int, dist: PackedFloat32Array, out: Packed
 	return line.walk(e, s, out, ids)
 
 
+## The GPS compares the two routes to the same lane end or named junction.
+func _dropoff_road_left(e: int, s: float, dist: PackedFloat32Array) -> float:
+	var to := int(_ride.get("finish_e", -1))
+	if to < 0:
+		return graph.remaining(dist, e, s)
+	var finish_s: float = _ride["finish_s"]
+	return finish_s - s if e == to and s <= finish_s else graph.remaining(dist, e, s) + finish_s
+
+
+## Route along the road to the address's lane point or its named junction.
+func _dropoff_road_path(e: int, s: float, dist: PackedFloat32Array, out: PackedVector2Array,
+		ids: PackedInt32Array) -> bool:
+	var to := int(_ride.get("finish_e", -1))
+	if to >= 0:
+		return _path_to(e, s, to, float(_ride["finish_s"]), dist, out, ids)
+	return _road_path(e, s, int(_ride["finish"]), dist, out, ids)
+
+
+## Append the final connector from the road to the drop-off ring for display.
+func _dropoff_path(e: int, s: float, dist: PackedFloat32Array, out: PackedVector2Array,
+		ids: PackedInt32Array) -> bool:
+	if not _dropoff_road_path(e, s, dist, out, ids):
+		return false
+	var goal: Vector3 = _ride["ring"]
+	out.append(Vector2(goal.x, goal.z))
+	ids.append(-1)
+	return true
+
+
 ## Append the shortest road to another lane point, retaining the edge for each route point.
 func _path_to(e: int, s: float, e2: int, s2: float, dist: PackedFloat32Array, out: PackedVector2Array, ids: PackedInt32Array) -> bool:
 	var line := RouteLine.new(graph)
@@ -1838,9 +1878,9 @@ func _path_to(e: int, s: float, e2: int, s2: float, dist: PackedFloat32Array, ou
 func _car_lane(ground := false) -> Array:
 	var p := Vector2(car.global_position.x, car.global_position.z)
 	var heading := Vector2(-sin(car.rotation.y), -cos(car.rotation.y))
-	var hit := graph.snap(p, 40.0, heading, true, ground)
+	var hit := graph.snap(p, 40.0, heading, true, ground, false, false, car.global_position.y)
 	if hit.is_empty():
-		hit = graph.snap(p, 60.0, Vector2.ZERO, true, ground)
+		hit = graph.snap(p, 60.0, Vector2.ZERO, true, ground, false, false, car.global_position.y)
 	return hit
 
 
@@ -2135,7 +2175,7 @@ func _night() -> bool:
 
 
 func _rain() -> bool:
-	return weather != null and weather.state == 1
+	return weather != null and weather.raining()
 
 
 ## The job's log (--parody-log): `ride: ...`, in place of the kit's `tag: ...`.

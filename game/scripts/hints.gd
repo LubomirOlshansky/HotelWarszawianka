@@ -11,6 +11,7 @@ extends RefCounted
 ## | minimap | "Tap the map: all of Warsaw" round the minimap | free driving after the first pay or MINIMAP_DRIVE_S s of it, the full map never opened; twice at most | the map opens |
 ## | heli | "Roof? Take the helicopter" round HELI | a rescue only the helicopter reaches, by car | the take-off |
 ## | tesla | "TESŁO from the sky: here's HELI" round HELI | story chapter 2 (Bartek's TESŁO, since 2026-12-10) is next and the player has never flown, or his run waits for the helicopter on the ground | the take-off |
+## | fly | "Push up to fly, sideways to turn" over the helicopter | the first flight, hanging still | the first flight's first metres |
 ## | climb | "Hold: up and down" round the up pad | the first flight, until the up or down pad (or key) is used | climbing or sinking |
 ## | land | "Land by the person" over the helicopter | flying within LAND_NEAR m of a roof rescue's person | the pick-up |
 ## | phone | "Tap the phone for ideas" round the phone | a call turned down or rung out, or an explicit NO to Kebabulo, the phone on screen, never opened, free driving | the phone opens |
@@ -28,7 +29,7 @@ extends RefCounted
 const Lang := preload("res://scripts/lang.gd")
 const Messages := preload("res://scripts/messages.gd")
 const FILE := "res://data/tips.json"
-const IDS := ["stop", "reverse", "minimap", "heli", "tesla", "climb", "land", "phone"]
+const IDS := ["stop", "reverse", "minimap", "heli", "tesla", "fly", "climb", "land", "phone"]
 ## Things done that a hint or a loading tip asks about, kept beside the hints: the full map opened
 ## once, a flight once (`tick` notes them from `map_open` and `flying`).
 const DID := ["map", "flown", "phoned"]
@@ -40,7 +41,7 @@ const MINIMAP_DRIVE_S := 60.0
 ## A map coach mark gives way to the next after this long (s) if the thing was not done.
 const COACH_LIFE := 9.0
 ## Where each hint's ring goes (hud.gd `spotlight`).
-const TARGETS := {"stop": "car", "reverse": "brake", "minimap": "minimap", "heli": "heli", "tesla": "heli", "climb": "climb", "land": "climb", "phone": "phone"}
+const TARGETS := {"stop": "car", "reverse": "brake", "minimap": "minimap", "heli": "heli", "tesla": "heli", "fly": "car", "climb": "climb", "land": "climb", "phone": "phone"}
 ## How many times each shows at most.
 const TIMES := {"stop": 2, "minimap": 2}
 ## Faster than this (m/s, ~16 km/h) in a job's ring: "stop in the ring".
@@ -81,6 +82,7 @@ var force := ""
 ## Seconds a requested coach may stay unshown before it is taken back.
 const UNSHOWN_S := 4.0
 var _since := GAP
+var _phone_free := 0.0
 ## Seconds of free driving so far this run (`tick` adds the dt of a tick with the fact "driving").
 var _drive := 0.0
 ## The map coach mark up now ("" none), how long it has been up, and the ones a replay (the map's
@@ -171,12 +173,16 @@ func decide(f: Dictionary) -> String:
 		return "heli"
 	if not flying and bool(f.get("heli_shown", false)) and _wants_tesla(f, ctx) and _left("tesla"):
 		return "tesla"
+	# Hands off, the helicopter hangs still and nothing said how to go anywhere (review 2026-12-22). Who has
+	# had the height hint has flown before.
+	if flying and not bool(f.get("flew", false)) and _left("fly") and _left("climb"):
+		return "fly"
 	if flying and not bool(f.get("climbed", false)) and _left("climb"):
 		return "climb"
 	if flying and bool(f.get("land_near", false)) and _left("land"):
 		return "land"
-	# A declined or missed call, or Kebabulo's explicit NO, can point at the unopened phone.
-	if ctx == Messages.FREE and _since >= GAP and bool(f.get("declined", false)) and bool(f.get("phone_shown", false)) \
+	# A missed call or a refusal can point at the unopened phone after enough free time.
+	if ctx == Messages.FREE and _since >= GAP and _phone_free >= GAP and bool(f.get("phone_shown", false)) \
 			and not did.has("phoned") and _left("phone"):
 		return "phone"
 	var asked := bool(f.get("earned", false)) or float(f.get("drive_s", 0.0)) >= MINIMAP_DRIVE_S
@@ -222,6 +228,8 @@ func done_now(f: Dictionary) -> bool:
 			return flying or not bool(f.get("heli_call", false))
 		"tesla":
 			return flying or not _wants_tesla(f, int(f.get("context", Messages.FREE)))
+		"fly":
+			return bool(f.get("flew", false)) or not flying
 		"climb":
 			return bool(f.get("climbed", false)) or not flying
 		"land":
@@ -233,7 +241,7 @@ func done_now(f: Dictionary) -> bool:
 ## `f`: context (messages.gd), card (a card is up), flying, speed (m/s), in_ring (in a job's ring),
 ## stalled (car.gd), heli_call (a rescue only the helicopter reaches), heli_shown (the HELI chip),
 ## tow_call and tesla_next (Bartek's TESŁO: ev_tow.gd `needs_heli`, `story_next`),
-## climbed (this flight), land_near, earned (any pay so far), map_open (the full map is open),
+## flew (moving along now), climbed (this flight), land_near, earned (any pay so far), map_open (the full map is open),
 ## declined (Kebabulo's saved explicit NO), driving (the car is moving in free driving:
 ## `tick` sums it into drive_s, which a check may give).
 ## Returns the id it put up ("" none); `hud` may be null (a check).
@@ -251,6 +259,8 @@ func tick(dt: float, f: Dictionary, hud: Object) -> String:
 			dirty = true
 	if skipped:
 		f["context"] = Messages.FOCUS  # SKIP TIPS (13 Dec): what is up goes, nothing new comes
+	if hud != null and hud.has_method("lesson_step") and hud.coach_up() == "drive_lesson":
+		return ""  # The first-drive coach owns the spotlight until it yields or finishes.
 	if bool(f.get("driving", false)) and int(f.get("context", Messages.FREE)) == Messages.FREE and not bool(f.get("flying", false)):
 		_drive += dt
 	if not f.has("drive_s"):
@@ -260,6 +270,10 @@ func tick(dt: float, f: Dictionary, hud: Object) -> String:
 		f["phone_shown"] = hud.spotlight_target_rect("phone").has_area()
 		f["phone_open"] = hud.phone_open() or (hud.has_method("phone_was_opened") and bool(hud.phone_was_opened()))
 		f["declined"] = bool(f.get("declined", false)) or int(hud.messages.declines) > 0
+	if _phone_free < GAP and bool(f.get("declined", false)) and bool(f.get("phone_shown", false)) \
+			and int(f.get("context", Messages.FREE)) == Messages.FREE and not bool(f.get("card", false)) \
+			and not bool(f.get("flying", false)) and current == "":
+		_phone_free += dt
 	for pair: Array in [["map", "map_open"], ["flown", "flying"], ["phoned", "phone_open"]]:
 		if bool(f.get(pair[1], false)) and not did.has(pair[0]):
 			did[pair[0]] = 1

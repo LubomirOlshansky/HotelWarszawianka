@@ -23,6 +23,7 @@ extends SceneTree
 const PadelSim := preload("res://scripts/padel_sim.gd")
 const PadelMatch := preload("res://scripts/padel_match.gd")
 const PixelFont := preload("res://scripts/pixel_font.gd")
+const PadelShots := preload("res://tools/padel_shots.gd")
 
 const SEEDS := 24
 const STEP := 1.0 / 60.0
@@ -37,6 +38,7 @@ var fails: Array[String] = []
 func _initialize() -> void:
 	await process_frame
 	_pad()
+	_shots_out()
 	_solver()
 	_grades()
 	_window()
@@ -60,6 +62,8 @@ func _initialize() -> void:
 
 ## The first match and its warm-up can be played without a touch or key.
 func _pad() -> void:
+	var old_size := root.size
+	root.size = Vector2i(1280, 720)
 	var view := PadelMatch.new()
 	root.add_child(view)
 	view.enter({"howto": true})
@@ -88,6 +92,21 @@ func _pad() -> void:
 	motion.axis_value = 0.0
 	Input.parse_input_event(motion.duplicate() as InputEventJoypadMotion)
 	Input.flush_buffered_events()
+	for what: int in [Node.NOTIFICATION_APPLICATION_FOCUS_OUT, Node.NOTIFICATION_WM_WINDOW_FOCUS_OUT, Node.NOTIFICATION_APPLICATION_PAUSED]:
+		var key := InputEventKey.new()
+		key.keycode = KEY_W
+		key.pressed = true
+		view._input(key)
+		var touch := InputEventScreenTouch.new()
+		touch.index = 5
+		touch.position = Vector2(4.0, root.get_visible_rect().size.y * 0.8)
+		touch.pressed = true
+		view._input(touch)
+		if view._keys == Vector2.ZERO or not view._stick_on:
+			_fail("MAC-5: fixture did not capture Padel's key and touch stick")
+		view.notification(what)
+		if view._keys != Vector2.ZERO or view._stick_on or not view._touches.is_empty() or view._pad_stick != Vector2.ZERO:
+			_fail("MAC-5: Padel kept a held control after notification %d" % what)
 	var back := InputEventJoypadButton.new()
 	back.button_index = JOY_BUTTON_B
 	back.pressed = true
@@ -99,6 +118,7 @@ func _pad() -> void:
 		_fail("E14: pad B (twice) did not leave Padel")
 		view.leave()
 	view.free()
+	root.size = old_size
 
 
 ## Build 20 plan T2 (Astra hunt A02, A21, A25): the match is settled on the point that decides it: a
@@ -567,3 +587,16 @@ func _lines() -> void:
 				var gone := PixelFont.missing(String(t).to_upper())
 				if gone != "":
 					_fail("lines: %s '%s' uses %s, which the pixel font has no glyph for" % [key, t, gone])
+
+
+## K17-9: padel_shots.gd's --out stays inside the checkout (default ../shots/padel is fine).
+func _shots_out() -> void:
+	var p := "/work/repo/game"
+	if PadelShots.resolve_out("../shots/padel", p) != "/work/repo/shots/padel":
+		_fail("padel_shots: the default out is not kept")
+	if PadelShots.resolve_out("../../shots", p) != "":
+		_fail("padel_shots: --out above the checkout is not refused")
+	if PadelShots.resolve_out("../../../etc", p) != "":
+		_fail("padel_shots: --out far above the checkout is not refused")
+	if PadelShots.resolve_out("/tmp/x", p) != "/tmp/x":
+		_fail("padel_shots: an absolute --out is not kept")

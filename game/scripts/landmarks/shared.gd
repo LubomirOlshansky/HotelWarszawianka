@@ -772,21 +772,24 @@ const SKINS := [
 	{"key": "mikulski53", "osm": "Kamienica Mikulskiego przy Nowym Świecie 53", "mode": M_MONUMENT, "wall": "#d8cfb6", "roof": "#6d625a"},
 	{"key": "burger", "osm": "Kamienica Bürgera", "mode": M_MONUMENT, "wall": "#e8d7a8", "roof": "#6f655d"},
 	{"key": "jasinski", "osm": "Kamienica Jasińskiego", "mode": M_MONUMENT, "wall": "#e5b9a0", "roof": "#6b6059"},
-	{"key": "kossakowski", "osm": "Pałac Kossakowskich", "mode": M_MONUMENT, "wall": "#efe3c4", "roof": "#6e6a64"},
 	# The LoD2 run for the whole U is centred in the open court, outside the mapped walls. A map-space
 	# point: re-check it after a LoD2 re-bake (the court must show grass, no LoD2 mass, in a city shot).
 	{"key": "potocki", "osm": "Pałac Potockich", "model": true, "run": [-669.55, -944.90],
 			"mode": M_MONUMENT, "wall": "#ede8dc", "roof": "#d0643a"},
 	{"key": "bristol", "osm": "Hotel Bristol", "mode": M_MONUMENT, "wall": "#e9e1c8", "roof": "#a9adb0", "model": true},
-	# Plac Bankowy (2026-11-02): the palaces round the square in their real colours.
-	# The Mac photo report (ratusz.md, 2026-11-02): pale ochre-cream walls under green copper;
-	# the colonnades, the portico and the rotunda are models (_build_ratusz, _build_gielda).
-	{"key": "ratusz", "osm": "Urząd Miasta Stołecznego Warszawy", "mode": M_MONUMENT, "wall": "#e6d6ae", "roof": "#7da894"},
-	{"key": "wojewodzki", "osm": "Mazowiecki Urząd Wojewódzki", "mode": M_MONUMENT, "wall": "#e6d6ae", "roof": "#7da894"},
-	{"key": "gielda", "osm": "Gmach Giełdy i Banku Polskiego", "mode": M_MONUMENT, "wall": "#e6d6ae", "roof": "#7da894"},
+	# Plac Bankowy (2026-12-15): Corazzi's west palace ensemble rebuilt as full L3 models
+	# (docs/landmarks/specs/bankowy.md): ratusz + wojewodzki replace merged LoD2[3100] (run),
+	# gielda replaces LoD2[3646]. Wojewodzki has a dark grey sheet roof, ratusz and gielda green copper.
+	{"key": "ratusz", "osm": "Urząd Miasta Stołecznego Warszawy", "model": true, "run": [-1556.2, -987.8],
+			"mode": M_MONUMENT, "wall": "#e6d8b8", "roof": "#74a08d"},
+	{"key": "wojewodzki", "osm": "Mazowiecki Urząd Wojewódzki", "model": true,
+			"mode": M_MONUMENT, "wall": "#e6d8b8", "roof": "#565c62"},
+	{"key": "gielda", "osm": "Gmach Giełdy i Banku Polskiego", "model": true, "run": [-1494.35, -892.80],
+			"mode": M_MONUMENT, "wall": "#e6d8b8", "roof": "#74a08d"},
 	{"key": "arsenal", "osm": "Arsenał", "mode": M_MONUMENT, "wall": "#e8dfc6", "roof": "#8b5a44"},
 	{"key": "mniszchow", "osm": "Pałac Mniszchów", "mode": M_MONUMENT, "wall": "#e2cdb6", "roof": "#7a6a62"},
-	{"key": "landau", "osm": "Dom Bankowy Landaua", "mode": M_MONUMENT, "wall": "#d9b99e", "roof": "#6e6660"},
+	# "Dom Bankowy Landaua" (key landau) had no building of its own: its outline holds the unnamed east block,
+	# which is now the bankowy_east site (old_town.gd, 2026-12-16), so that row is gone.
 	{"key": "kazimierzowski", "osm": "Pałac Kazimierzowski", "mode": M_MONUMENT, "wall": "#e2c77a", "roof": "#b5503a"},
 	# The University's campus (F's photos, 2026-11-15, docs/landmarks/specs/uw_kampus.md): the
 	# buildings in their real plaster under their real roofs; the Old Library's and Pałac Uruskich's
@@ -1023,7 +1026,7 @@ const U47_OUTLINE := [-63.4, 769.7, -60.0, 788.5, -78.1, 793.4, -91.9, 797.1, -9
 		-93.4, 787.1, -89.8, 787.5, -87.5, 788.5, -73.8, 784.7, -75.4, 774.6, -75.8, 774.3, -76.2, 771.6, -75.9, 771.6]
 
 
-const U47_WALL := Color("#6c6f70")
+const U47_WALL := Color("#85887f")
 
 
 # --- The Tides (F's photos, 2026-11-06): spec docs/landmarks/specs/tides.md ---------------------
@@ -3440,3 +3443,34 @@ static func elektrownia_garden_plan() -> Dictionary:
 	for c: Vector2 in ELEK_LEZAK:
 		seats.append([at.call(c.x, c.y), atan2(-b.x, -b.y)])
 	return {"seats": seats, "centre": at.call(40.0, -10.0)}
+
+
+## A flat top over `poly` draped on the terrain `lift` m over it: cut into DRAPE_CELL m cells,
+## each piece triangulated with its corners at the ground's height there (a square or a long
+## island falls 0.5-1 m across, so one flat cap would sink at one end and float at the other).
+const DRAPE_CELL := 3.0
+func _drape_cap(poly: PackedVector2Array, lift: float, col: Color) -> void:
+	var box := _box_of([poly])
+	var x := floorf(box.position.x / DRAPE_CELL) * DRAPE_CELL
+	while x < box.end.x:
+		var z := floorf(box.position.y / DRAPE_CELL) * DRAPE_CELL
+		while z < box.end.y:
+			var cell := PackedVector2Array([Vector2(x, z), Vector2(x + DRAPE_CELL, z), Vector2(x + DRAPE_CELL, z + DRAPE_CELL), Vector2(x, z + DRAPE_CELL)])
+			for piece in Geometry2D.intersect_polygons(poly, cell):
+				if piece.size() < 3 or Geometry2D.is_polygon_clockwise(piece):
+					continue
+				var idx := Geometry2D.triangulate_polygon(piece)
+				for i in range(0, idx.size(), 3):
+					var a := piece[idx[i]]
+					var b := piece[idx[i + 1]]
+					var c := piece[idx[i + 2]]
+					if absf((b - a).cross(c - a)) < 0.001:
+						continue
+					_tri(_dv(a, lift), _dv(b, lift), _dv(c, lift), Vector3.UP, col, Vector2(-1, -1), Vector2(-1, -1), Vector2(-1, -1), -1.0)
+			z += DRAPE_CELL
+		x += DRAPE_CELL
+
+
+## A point on the terrain `lift` m up.
+func _dv(p: Vector2, lift: float) -> Vector3:
+	return Vector3(p.x, map.terrain_height(p.x, p.y) + lift, p.y)

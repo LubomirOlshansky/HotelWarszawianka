@@ -26,9 +26,16 @@ extends SceneTree
 ##   godot --headless --path game --script res://tools/check_pause.gd
 ##   godot --headless --path game --fixed-fps 60 --script res://tools/check_pause.gd -- --nosave --notitle --prebuilt --garage
 
+const SettingsPanel := preload("res://scripts/settings_panel.gd")
+const Lang := preload("res://scripts/lang.gd")
+const Gamepad := preload("res://scripts/gamepad.gd")
 const Main := preload("res://scripts/main.gd")
 const PauseReasons := preload("res://scripts/pause_reasons.gd")
+const ScreenPoints := preload("res://scripts/screen_points.gd")
 const PauseMenu := preload("res://scripts/pause_menu.gd")
+const TargetRoute := preload("res://scripts/target_route.gd")
+const ChairRace := preload("res://scripts/chair_race.gd")
+const Floor := preload("res://scripts/chair3d/floor.gd")
 const OWNER := "res://scripts/pause_reasons.gd"
 const MAIN := "res://scripts/main.gd"
 ## Frames the game gets to build the prebuilt city and open the garage card.
@@ -48,15 +55,19 @@ func _initialize() -> void:
 	_reasons()
 	_scripts()
 	await process_frame
+	await _direct_help()
+	_input_routes()
 	_map_hint()
-	_finish("the reasons on a real tree, the scripts' pause writers and the map hint")
+	await _menu_snapshot()
+	await _menu_words_fit()
+	_finish("pause owners, command routing, direct help, map hint, menu geometry and read-only task and chapter snapshots")
 
 
 func _ok(fact: bool, what: String) -> void:
 	_facts += 1
 	if not fact:
 		_problems += 1
-		print("problem: %s" % what)
+		print("FAIL: " + what)
 
 
 func _finish(what: String) -> void:
@@ -111,6 +122,20 @@ func _reasons() -> void:
 	p.hold(PauseReasons.SETTINGS)
 	p.release_all()
 	_ok(not paused and p.still() == "" and not p.held(PauseReasons.LOAD) and not p.held(PauseReasons.SETTINGS), "release_all left something held, or the tree paused")
+	var changes: Array[bool] = []
+	p.city_drawn_changed.connect(func(on: bool) -> void: changes.append(on))
+	for reason: StringName in [PauseReasons.TITLE, PauseReasons.LOAD, PauseReasons.PHONE, PauseReasons.MENU, PauseReasons.SETTINGS]:
+		p.hold(reason)
+		p.release(reason)
+	_ok(changes.is_empty(), "a translucent screen or warm-up stopped the city")
+	p.hold(PauseReasons.GARAGE)
+	p.hold(PauseReasons.MAP)
+	p.release(PauseReasons.GARAGE)
+	p.set_pixel_cover(true)
+	p.release_all()
+	_ok(changes == [false], "an overlapping cover released the pixel game's viewport")
+	p.set_pixel_cover(false)
+	_ok(changes == [false, true], "the last cover did not restore the city exactly once")
 	p.hold(PauseReasons.MAP)
 	_ok(paused, "a hold after release_all does not pause")
 	p.release(PauseReasons.MAP)
@@ -168,9 +193,173 @@ func _scripts() -> void:
 			and main.contains("_pause.release(PauseReasons.MENU)"), "the pause screen's hold and release are not in main.gd")
 	var pm := FileAccess.get_file_as_string("res://scripts/pause_menu.gd")
 	var bind := _body(pm, "func bind(host: Node, release: Callable) -> void:")
-	_ok(bind.contains("release.call()") and bind.contains("resumed.connect(leave)") and bind.count("leave.call()") == 4, "a pause screen row opens a card without letting go of the pause screen's reason")
+	_ok(bind.contains("release.call()") and bind.contains("resumed.connect(leave)") and bind.count("leave.call()") == 6, "a pause screen row opens a card without letting go of the pause screen's reason")
+	_ok(bind.contains("feedback_pressed.connect") and bind.contains("settings_panel.open_feedback()")
+			and FileAccess.get_file_as_string("res://scripts/settings_panel.gd").contains("func open_feedback()"),
+			"the pause screen's NAPISZ DO AUTORA row (F 21 Dec) does not open the feedback card")
 	_ok(_body(main, "func _open_full_map() -> void:").contains("_pause.hold(PauseReasons.MAP)") \
 			and _body(main, "func _close_full_map() -> void:").contains("_pause.release(PauseReasons.MAP)"), "the full map's hold and release are not in _open_full_map and _close_full_map")
+
+
+## Use Main's guarded Settings entry without loading city data or sound.
+class HelpHost extends Main:
+	var primary_presses := 0
+
+	func _ready() -> void:
+		set_process(false)
+
+	func _settings_state() -> Dictionary:
+		return {"controls": 1, "pads": 1, "follow": true}
+
+	func _blip_sound() -> void:
+		pass
+
+	func _set_perf(on: bool) -> void:
+		show_perf = on
+
+	func _primary() -> void:
+		primary_presses += 1
+
+
+class Foreground extends Node:
+	var received: Array[int] = []
+
+	func _unhandled_input(event: InputEvent) -> void:
+		if event is InputEventKey and event.pressed:
+			received.append(event.physical_keycode)
+		elif event is InputEventJoypadButton and event.pressed:
+			received.append(event.button_index)
+
+
+func _input_routes() -> void:
+	var view := SubViewport.new()
+	view.size = Vector2i(1280, 720)
+	view.disable_3d = true
+	root.add_child(view)
+	var foreground := Foreground.new()
+	view.add_child(foreground)
+	var floor := Floor.new()
+	view.add_child(floor)
+	var host := HelpHost.new()
+	host._started = true
+	host.settings.persistent = false
+	host._pause = PauseReasons.new(self)
+	view.add_child(host)
+	host.hud = Main.Hud.new()
+	host.hud.process_mode = Node.PROCESS_MODE_ALWAYS
+	view.add_child(host.hud)
+	var escape := InputEventKey.new()
+	escape.keycode = KEY_ESCAPE
+	escape.physical_keycode = KEY_ESCAPE
+	escape.pressed = true
+	var perf := InputEventKey.new()
+	perf.physical_keycode = KEY_P
+	perf.pressed = true
+	var a := InputEventJoypadButton.new()
+	a.button_index = JOY_BUTTON_A
+	a.pressed = true
+	host.hud.visible = false
+	view.push_input(escape, true)
+	_ok(foreground.received == [KEY_ESCAPE] and not paused, "MAC-2 Escape with a hidden HUD must reach the foreground")
+	foreground.received.clear()
+	host.hud.visible = true
+	host.padel = Main.PadelDoor.new()
+	host.add_child(host.padel)
+	host.padel.inside = true
+	view.push_input(perf, true)
+	view.push_input(a, true)
+	_ok(not host.show_perf and not host.settings.perf and host.primary_presses == 0 and foreground.received == [KEY_P, JOY_BUTTON_A],
+			"MAC-2 the padel foreground must receive P and A without changing city performance or triggering its primary command")
+	host.padel.inside = false
+	var chairs := ChairRace.new()
+	host.add_child(chairs)
+	host.venues.join("chairs", chairs)
+	chairs.phase = ChairRace.Phase.RUN
+	chairs.floor3d = floor
+	floor.inside = true
+	floor.phase = Floor.Phase.MENU
+	floor.set_process_input(false)  # floor 38's own Escape is check_chair3d_flow's; here only the city's gate
+	foreground.received.clear()
+	view.push_input(escape, true)
+	_ok(not paused and not host.hud.pause_open() and foreground.received == [KEY_ESCAPE],
+			"MAC-2 Escape inside floor 38 must reach the floor without pausing the city")
+	floor.inside = false
+	chairs.phase = ChairRace.Phase.IDLE
+	foreground.received.clear()
+	view.push_input(escape, true)
+	_ok(host.hud.pause_open() and host._pause.held(PauseReasons.MENU) and foreground.received.is_empty(),
+			"MAC-2 city Escape opens Pause and consumes the press")
+	view.push_input(escape, true)
+	_ok(not host.hud.pause_open() and not paused, "MAC-2 the next Escape resumes from Pause")
+	for what: int in [Node.NOTIFICATION_APPLICATION_FOCUS_OUT, Node.NOTIFICATION_WM_WINDOW_FOCUS_OUT, Node.NOTIFICATION_APPLICATION_PAUSED]:
+		host.hud.gas = true
+		host.hud.brake = true
+		host.hud.stick = Vector2.RIGHT
+		host.notification(what)
+		_ok(not host.hud.gas and not host.hud.brake and host.hud.stick == Vector2.ZERO, "MAC-5 city holds survived notification %d" % what)
+	view.free()
+
+
+func _direct_help() -> void:
+	var host := HelpHost.new()
+	host._started = true
+	host._pause = PauseReasons.new(self)
+	var view := SubViewport.new()
+	view.size = Vector2i(2868, 1320)
+	view.disable_3d = true
+	root.add_child(view)
+	host.hud = Main.Hud.new()
+	host.hud.process_mode = Node.PROCESS_MODE_ALWAYS  # as Main installs the HUD
+	view.add_child(host.hud)
+	host.hud.settings_panel.closed.connect(host._pause.release.bind(PauseReasons.SETTINGS))
+	host.hud.pause_menu.bind(host, host._pause.release.bind(PauseReasons.MENU))
+	_ok(host.hud.coach("pause_check", "Lift off the gas", "car") and not paused and host._pause.still() == "",
+			"the coach appears while driving without holding a pause reason")
+	host._pause.hold(PauseReasons.MENU)
+	host.hud.open_pause({})
+	await _frames(4)
+	await _help_page(host.hud, host._pause)
+	_ok(host.hud.coach_up() == "pause_check" and not paused, "the coach survives Help without keeping play paused")
+	host.hud.skip_tips()
+	_ok(host.hud.coach_up().is_empty() and not paused and host._pause.still() == "", "skipping the coach leaves play running")
+	host._pause.release_all()
+	view.free()
+	host.free()
+
+
+## Direct entry from a fresh Pause must build a usable guide and return to play.
+func _help_page(hud: CanvasLayer, p: PauseReasons) -> void:
+	var help := hud.pause_menu.find_child("howto", true, false) as Button
+	_ok(help != null and help.is_visible_in_tree(), "B7 missing How to Play action")
+	if help != null:
+		await _click(help.get_global_rect().get_center(), hud.get_viewport())
+	var panel := hud.settings_panel as SettingsPanel
+	_ok(hud.settings_open() and not hud.pause_open() and paused and p.held(PauseReasons.SETTINGS) and p._held.size() == 1,
+			"B7 help should hold only SETTINGS%s" % p.still())
+	if panel != null and panel.page() == "howto":
+		var scroll := panel._howto.get_parent() as ScrollContainer
+		var section: Array = SettingsPanel.howto_sections(int(panel._state.get("controls", 1)), true, true,
+				Gamepad.in_use(), not DisplayServer.is_touchscreen_available())[0]
+		var words: Array[String] = []
+		for l: Label in panel._howto.find_children("*", "Label", true, false):
+			if l.is_visible_in_tree():
+				words.append(l.text)
+		for pair: Array in [section[0], section[1]]:
+			_ok(Lang.pick(pair[0], pair[1]) in words, "B7 missing driving heading or scheme instructions")
+		_ok(scroll.scroll_vertical == 0 and scroll.get_v_scroll_bar().max_value > scroll.get_v_scroll_bar().page, "B7 help scroll")
+		for action: String in ["tips_toggle", "tips_replay"]:
+			_ok(panel._howto.find_child(action, true, false) != null, "B7 missing " + action)
+		panel.pad_focus()
+		_ok(panel.focus_target().has_focus(), "B7 help focus")
+	else:
+		_ok(false, "B7 direct help failed to select the page")
+	for down: bool in [true, false]:
+		var back := InputEventJoypadButton.new()
+		back.button_index = JOY_BUTTON_B
+		back.pressed = down
+		hud.get_viewport().push_input(back, true)
+		await _frames(2)
+	_ok(not hud.settings_open() and not paused and p.still() == "", "B7 Back from help failed to resume play")
 
 
 ## The map pauses Main, so opening it must count before any normal hint tick.
@@ -213,6 +402,234 @@ func _gather(dir: String, out: Array[String]) -> void:
 			out.append(dir.path_join(f))
 
 
+class LabelStatusHud extends CanvasLayer:
+	var _status_hint := Label.new()
+	var _status_title: Label
+	var _status_clock: Label
+	var _status_distance: Label
+
+	func _init(hud: CanvasLayer) -> void:
+		add_child(_status_hint)
+		_status_hint.text = hud._status_hint
+		_status_title = hud._status_title
+		_status_clock = hud._status_clock
+		_status_distance = hud._status_distance
+
+	func status_now() -> Dictionary:
+		return {}
+
+
+## Pause's buttons in both languages on the narrowest phone, which has no notch: every caption is whole
+## (WRITE TO THE AUTHOR was cut) and nothing touches the glass (UI critique 2026-12-21).
+func _menu_words_fit() -> void:
+	var lang := Lang.code
+	for size: Vector2i in [Vector2i(1334, 750), Vector2i(2868, 1320)]:
+		var m := ScreenPoints.measure(Vector2(size))
+		for code: String in [Lang.PL, Lang.EN]:
+			Lang.set_code(code)
+			var view := SubViewport.new()
+			view.size = size
+			view.disable_3d = true
+			root.add_child(view)
+			var menu := PauseMenu.new()
+			menu.pt = m["pt"]
+			menu.safe = ScreenPoints.menu_area(m["safe"], Vector2(size), menu.pt)
+			view.add_child(menu)
+			menu.open({})
+			await process_frame
+			for b: Button in menu.get_node("Menu/Rows").get_children():
+				var cap := b.get_node("caption") as Label
+				var need := cap.get_theme_font("font").get_string_size(cap.text, HORIZONTAL_ALIGNMENT_LEFT, -1, cap.get_theme_font_size("font_size")).x
+				_ok(need <= cap.size.x + 0.5, "%s %s: Pause's '%s' needs %.0f px of %.0f" % [size, code, cap.text, need, cap.size.x])
+				_ok(b.get_global_rect().position.x >= ScreenPoints.MENU_MARGIN * menu.pt - 0.5, "%s: Pause's %s touches the left edge" % [size, b.name])
+			_ok((menu.get_node("Now") as Control).get_global_rect().end.x <= size.x - ScreenPoints.MENU_MARGIN * menu.pt + 0.5, "%s: Pause's card touches the right edge" % size)
+			view.queue_free()
+	Lang.set_code(lang)
+
+
+## The pause mock's live facts and layout, using the real story, phone, jobs and route readers.
+func _menu_snapshot() -> void:
+	var lang := Lang.code
+	Lang.set_code(Lang.EN)
+	var main := Main.new()
+	main.hud = Main.Hud.new()
+	root.add_child(main.hud)
+	# K17-4: a window resize reaches the open Pause (it rebuilds from its own `safe`).
+	main.hud.pause_menu.safe = Rect2(0, 0, 1, 1)
+	main.hud._on_resize()
+	_ok(main.hud.pause_menu.safe == ScreenPoints.menu_area(main.hud._safe, main.hud._screen, main.hud.pt), "a resize left Pause on its old safe area")
+	main.car = Main.Car.new()
+	root.add_child(main.car)
+	main.wallet = Main.Wallet.new()
+	main.wallet.persistent = false
+	main.wallet.zl = 120
+	main.wallet.respect = 15
+	main.wallet.intro = {"tajny": 3, "qdone_tesla": 1}
+	main.stories = Main.StoryQuests.new()
+	main.stories.wallet = main.wallet
+	var lesson_visible := [true]
+	main.stories.add({"id": "padel", "at": Vector2(900, 200), "shown": func() -> bool: return lesson_visible[0]})
+	main.phone = Main.Phone.new(main)
+	main.phone.hud = main.hud
+	var route := TargetRoute.new(main.hud)
+	main.add_child(route)
+	main.hud.markers.destination = Vector2(265, 0)
+	main.hud.markers.target_generation = 1
+	route._measured_leg = 1
+	route._measured_goal = main.hud.markers.destination
+	route.road_m = 343.0
+	main.jobs = Main.Jobs.new()
+	main.jobs.is_job = true
+	main.jobs.phase = PauseMenu.Activity.Phase.RUN
+	main.jobs.stage = Main.Jobs.Stage.DELIVER
+	main.jobs.job = Main.Jobs.Job.KEBAB
+	main.jobs._order = {"customer": "Krzysiek", "name": "Marszałkowska 136", "fair": 120.0, "ring": Vector3(265, 0, 0)}
+	main.jobs._heat = 0.53
+	main.activities.list.append(main.jobs)
+	main.phone._suggestion = {"shown": true}
+	var original_intro := main.wallet.intro.duplicate(true)
+	var model := PauseMenu.model_of(main)
+	_ok(main.hud.status_now().is_empty() and main.phone.busy() and model.now.get("title") == "Deliver to Krzysiek",
+			"busy Pause reads the full job with its HUD status absent")
+	_ok(model.now.get("distance") == "343 m" and model.now.get("metric") == "Warm 53%"
+			and model.now.get("consequence") == "26 s left to earn a tip", "delivery distance and live heat window: %s" % [model.now])
+	_ok(model.lines == [2, 7] and model.zl == 120 and model.stars == 15, "live wallet and seven-chapter progress")
+	_ok(model.next.get("title", [])[1] == "Meet Kuba at the DESKA gate" and main.phone.story_guidance().action == "blocked",
+			"busy preview names the visible chapter even with the start blocked")
+	_ok(main.phone._suggestion == {"shown": true} and main.quest_pin.is_empty() and main.wallet.intro == original_intro
+			and main.wallet.zl == 120 and main.wallet.respect == 15 and route.road_m == 343.0,
+			"reading Pause changed the shown Phone action, route or wallet")
+	var menu := PauseMenu.new()
+	menu.pt = 3.0
+	menu.safe = Rect2(186, 0, 2496, 1257)
+	var view := SubViewport.new()
+	view.size = Vector2i(2868, 1320)
+	view.disable_3d = true
+	root.add_child(view)
+	view.add_child(menu)
+	menu.open(model)
+	await process_frame
+	var rows: VBoxContainer = menu.get_node("Menu/Rows")
+	var actions: Array[String] = []
+	for b: Button in rows.get_children():
+		actions.append(String(b.name))
+	_ok(actions == ["resume", "map", "quests", "settings", "howto", "feedback"], "the five original Pause actions and the author button: %s" % [actions])
+	for i in rows.get_child_count():
+		_box(menu, NodePath("Menu/Rows/" + actions[i]), Rect2(62, 60 + 48 * i, 300, 44))  # six 44 pt rows: the squeezed stack (chapter line out)
+	_box(menu, ^"Now", Rect2(564, 22, 330, 292))
+	_box(menu, ^"Now/Summary/kicker", Rect2(582, 38, 188, 16))
+	_box(menu, ^"Now/Summary/distance", Rect2(786, 34, 90, 24))
+	_box(menu, ^"Now/Summary/now_title", Rect2(582, 59, 294, 27))
+	_box(menu, ^"Now/Summary/destination", Rect2(582, 87, 294, 21))
+	_box(menu, ^"Now/Summary/consequence", Rect2(672, 116, 204, 20))
+	_box(menu, ^"Now/Summary/heat_fill", Rect2(582, 142, 155.82, 3))
+	_box(menu, ^"Now/Summary/zl", Rect2(582, 162, 94, 29))
+	_box(menu, ^"Now/Summary/stars", Rect2(682, 162, 94, 29))
+	_box(menu, ^"Now/Summary/lines", Rect2(782, 162, 94, 29))
+	_box(menu, ^"Now/Summary/next_rule", Rect2(582, 222, 294, 1))
+	_box(menu, ^"Now/Summary/face", Rect2(582, 245, 44, 44))
+	_box(menu, ^"Now/Summary/next_title", Rect2(638, 254, 238, 22))
+	var pressed: Array[String] = []
+	menu.resumed.connect(func() -> void: pressed.append("resume"))
+	menu.map_pressed.connect(func() -> void: pressed.append("map"))
+	menu.quests_pressed.connect(func() -> void: pressed.append("quests"))
+	menu.settings_pressed.connect(func() -> void: pressed.append("settings"))
+	menu.howto_pressed.connect(func() -> void: pressed.append("howto"))
+	menu.feedback_pressed.connect(func() -> void: pressed.append("feedback"))
+	for row: Button in rows.get_children():
+		_menu_tap(view, row.get_global_rect().get_center())
+	_menu_tap(view, Vector2(730, 265) * menu.pt)
+	_ok(pressed == actions and main.quest_pin.is_empty() and main.wallet.intro == original_intro,
+			"real taps reach the five actions and the preview stays passive")
+	var shown_timer := menu.find_child("consequence", true, false) as Label
+	main.jobs._heat = 0.79
+	await process_frame
+	_ok(shown_timer.text == "26 s left to earn a tip" and PauseMenu.model_of(main).now.consequence == "18 s left for the top tip",
+			"open Pause freezes the original timer while a fresh model uses the current heat")
+	main.jobs._heat = 0.25
+	_ok(PauseMenu.model_of(main).now.consequence == "No tip. The fare still counts.", "cold delivery explains the fare")
+	main.hud.markers.destination = Vector2(500, 0)
+	_ok(PauseMenu.model_of(main).now.distance == "265 m", "an unrelated route cannot supply the delivery distance")
+	main.stories.defs[0].at = Vector2(265, 0)
+	_ok(PauseMenu.model_of(main).next.is_empty(), "Pause does not repeat the current destination as a chapter preview")
+	main.stories.defs[0].at = Vector2(900, 200)
+	main.stories.greeting = 0
+	_ok(PauseMenu.model_of(main).next.is_empty(), "Pause does not preview a chapter the player is already in")
+	main.stories.greeting = -1
+	lesson_visible[0] = false
+	_ok(PauseMenu.model_of(main).next.is_empty(), "an unseen chapter stays hidden")
+	lesson_visible[0] = true
+	main.jobs.phase = PauseMenu.Activity.Phase.IDLE
+	main.jobs.stage = Main.Jobs.Stage.NONE
+	main.hud.show_status("Active task", "0:25", "8 m", "Pull up", 0.0, Color.WHITE)
+	main.hud._status_facts.clear()
+	main.hud._status.hide()
+	main.jobs._status_up = true
+	_ok(PauseMenu._current_task(main, main.hud, main.jobs, {}, false).is_empty(), "Pause requires a Label-backed hint for the fallback")
+	var label_hud := LabelStatusHud.new(main.hud)
+	var legacy := PauseMenu._current_task(main, label_hud, main.jobs, {}, false)
+	_ok(legacy.get("title") == "Active task" and legacy.get("sub") == "Pull up · 0:25 · 8 m",
+			"Pause reads covered labels from an active publisher without structured facts")
+	main.jobs._status_up = false
+	_ok(PauseMenu._current_task(main, label_hud, main.jobs, {}, false).is_empty(), "Pause ignores labels after the publisher ends")
+	label_hud.free()
+	main.hud.hide_status()
+	var idle := PauseMenu.model_of(main)
+	_ok(idle.now.is_empty() and idle.next.get("face") == "Kuba", "idle Pause keeps the Phone's chapter recommendation")
+	main.quest_pin = {"id": "chosen", "at": Vector2(1500, 100), "pl": "Wybrana ulica", "en": "Chosen street", "colour": Color.RED}
+	idle = PauseMenu.model_of(main)
+	_ok(idle.now.get("title") == "Chosen street" and idle.next.get("face") == "Kuba", "a chosen pin is NOW, and the chapter is still what comes next")
+	main.quest_pin = {}
+	await _check_next_button(main, view)
+	main.wallet.intro["qdone_padel"] = 1
+	_ok(PauseMenu.model_of(main).next.is_empty(), "a completed chapter is omitted when no next chapter is available")
+	menu.open(PauseMenu.model_of(main))
+	_ok(menu.find_child("next_rule", true, false) == null and menu.find_child("next_title", true, false) == null,
+			"no preview means no second rule or preview text")
+	var longer := model.duplicate(true)
+	longer.now.sub = "Aleja Komisji Edukacji Narodowej, wejście od ulicy Marszałkowskiej 136"
+	longer.next.face = "Someone without portrait art"
+	menu.safe.size.y = 339.0 * menu.pt
+	menu.open(longer)
+	await process_frame
+	var wrapped := menu.find_child("destination", true, false) as Label
+	_ok(wrapped.get_line_count() == 2 and wrapped.size.y == 42.0 * menu.pt,
+			"a two-line address grows by 21 pt while preserving both lines (%d lines, %.1f pt)" % [wrapped.get_line_count(), wrapped.size.y / menu.pt])
+	_box(menu, ^"Now", Rect2(564, 8, 330, 313))
+	_box(menu, ^"Menu/Rows/howto", Rect2(62, 232, 300, 44))
+	_ok(menu.find_child("face", true, false) == null and menu.find_child("next_title", true, false) != null,
+			"unavailable portrait art leaves the chapter text visible")
+	longer.now.sub = (str(longer.now.sub) + " ").repeat(10)
+	menu.open(longer)
+	await process_frame
+	var scroll := menu.find_child("SummaryScroll", true, false) as ScrollContainer
+	_ok(scroll != null and scroll.is_visible_in_tree() and scroll.get_v_scroll_bar().max_value > scroll.size.y
+			and menu.safe.encloses(menu.get_node("Now").get_global_rect()), "long content scrolls within the safe ticket")
+	view.free()
+	main.jobs.free()
+	main.stories.free()
+	main.wallet.free()
+	main.car.free()
+	main.hud.free()
+	main.free()
+	Lang.set_code(lang)
+
+
+func _box(menu: Control, path: NodePath, expected: Rect2) -> void:
+	var control := menu.get_node_or_null(path) as Control
+	var rect := Rect2(control.get_global_rect().position / menu.pt, control.size / menu.pt) if control != null else Rect2()
+	_ok(rect.is_equal_approx(expected), "%s is at %s, expected %s" % [path, rect, expected])
+
+
+func _menu_tap(view: Viewport, at: Vector2) -> void:
+	for down: bool in [true, false]:
+		var e := InputEventMouseButton.new()
+		e.button_index = MOUSE_BUTTON_LEFT
+		e.pressed = down
+		e.position = at
+		view.push_input(e, true)
+
+
 # --- B: the real game ------------------------------------------------------------------------
 
 func _play() -> void:
@@ -232,6 +649,10 @@ func _play() -> void:
 	await _frames(20)
 	var p: PauseReasons = _game._pause
 	var hud: CanvasLayer = _game.hud
+	var city: SubViewport = _game.sv
+	var stage: SubViewport = _game.garage.card.stage._vp
+	_ok(city.render_target_update_mode == SubViewport.UPDATE_DISABLED and stage.render_target_update_mode != SubViewport.UPDATE_DISABLED,
+			"garage must draw the car stage alone")
 	_ok(paused and p.held(PauseReasons.GARAGE) and not p.held(PauseReasons.MAP), "B1 the garage card is open and the game is not paused for it")
 	# B2, B3: the map over the card (screens v3: the card stands alone, no minimap under it, so the
 	# map comes by M or the pad's map button: main._open_full_map), closed by its ✕.
@@ -241,11 +662,16 @@ func _play() -> void:
 	await _frames(3)
 	_ok(hud.full_map_open() and _garage_open(), "B2 the map button under the garage card did not open the full map over it")
 	_ok(paused and p.held(PauseReasons.GARAGE) and p.held(PauseReasons.MAP), "B2 the map over the garage card: not paused for both")
+	var close_in_view := false
 	if hud.full_map_open():
 		var cross: Rect2 = hud.full_map.rects()["close"]
-		await _click(cross.get_center())
-	_ok(not hud.full_map_open() and _garage_open(), "B3 the ✕ did not close the map, or the garage card went with it")
+		var at := cross.get_center()
+		close_in_view = root.get_visible_rect().has_point(at)
+		await _click(at)
+	_ok(close_in_view and not hud.full_map_open() and _garage_open(),
+			"B3 the ✕ did not close the map alone (button in viewport: %s)" % close_in_view)
 	_ok(paused and p.held(PauseReasons.GARAGE) and not p.held(PauseReasons.MAP), "B3 the map closed and the game runs on under the open garage card")
+	_ok(city.render_target_update_mode == SubViewport.UPDATE_DISABLED, "closing the map exposed the city under the garage")
 	_ok(p.still() == ", the game stays paused (garage)", "B3 the log's note after the map closed: '%s'" % p.still())
 	await _frames(30)
 	_ok(paused and _garage_open(), "B3 half a second later the game runs under the open garage card")
@@ -262,11 +688,21 @@ func _play() -> void:
 	_ok(not paused and p.still() == "", "B5 the garage card closed and the game does not run%s" % p.still())
 	await _frames(30)
 	_ok(not paused and not _garage_open(), "B5 half a second after the card closed: paused again, or the card came back")
+	var driving_mode := city.render_target_update_mode
+	_ok(driving_mode != SubViewport.UPDATE_DISABLED, "leaving the garage did not restore the city")
 	# B6: the map alone.
 	await _tap_minimap()
 	_ok(hud.full_map_open() and paused and p.held(PauseReasons.MAP) and not p.held(PauseReasons.GARAGE), "B6 the map alone: not open, or not paused for it")
+	_ok(city.render_target_update_mode == SubViewport.UPDATE_DISABLED, "the city draws behind the map")
+	if hud.full_map_open():
+		hud.full_map.open_screen()
+		_ok(city.render_target_update_mode == SubViewport.UPDATE_DISABLED, "quests exposed the city")
+		hud.full_map.open_screen("collection")
+		_ok(city.render_target_update_mode == SubViewport.UPDATE_DISABLED, "collection exposed the city")
+		hud.full_map.close_screen()
 	await _key(KEY_ESCAPE)
 	_ok(not hud.full_map_open() and not paused and p.still() == "", "B6 the map closed and the game does not run%s" % p.still())
+	_ok(city.render_target_update_mode == driving_mode, "the map did not restore the driving viewport")
 	# B7: screens v3: Esc opens the pause screen (paused for the menu); Esc again resumes.
 	await _key(KEY_ESCAPE)
 	_ok(hud.pause_open() and paused and p.held(PauseReasons.MENU), "B7 Esc did not open the pause screen, or the game is not paused for it")
@@ -277,6 +713,15 @@ func _play() -> void:
 	var model: Variant = PauseMenu.model_of(_game)
 	_ok(model is Dictionary and (model as Dictionary).has("chapter") and int((model as Dictionary)["lines"][1]) > 0,
 			"B7c the pause screen's model is empty or lacks the chapter: %s" % [model])
+	# B7: direct help must work before Settings has ever been opened. Tapped on a phone-sized window:
+	# the headless run's 64 px window has no room for the five 44 pt rows, so the tap would miss.
+	var small := root.size
+	root.size = Vector2i(1280, 720)
+	await _frames(3)
+	await _key(KEY_ESCAPE)
+	await _help_page(hud, p)
+	root.size = small
+	await _frames(3)
 	# B7a: the settings route: pause, USTAWIENIA (the settings card alone, paused for it), Esc closes it.
 	await _key(KEY_ESCAPE)
 	hud.pause_menu.settings_pressed.emit()
@@ -324,7 +769,7 @@ func _tap_minimap() -> void:
 
 
 ## A click as a real one comes (the project turns it into a touch too): down, two frames, up.
-func _click(at: Vector2) -> void:
+func _click(at: Vector2, view: Viewport = null) -> void:
 	for down: bool in [true, false]:
 		var e := InputEventMouseButton.new()
 		e.button_index = MOUSE_BUTTON_LEFT
@@ -332,7 +777,10 @@ func _click(at: Vector2) -> void:
 		e.global_position = at
 		e.pressed = down
 		e.button_mask = MOUSE_BUTTON_MASK_LEFT if down else 0
-		Input.parse_input_event(e)
+		if view != null:
+			view.push_input(e, true)
+		else:
+			Input.parse_input_event(e)
 		await _frames(2)
 	await _frames(4)
 
@@ -346,3 +794,30 @@ func _key(code: Key) -> void:
 		Input.parse_input_event(e)
 		await _frames(2)
 	await _frames(4)
+
+
+## UP NEXT starts the step it shows, the same one the map and the driving screen name; a step that
+## cannot start has no button and says why.
+func _check_next_button(main: Node, view: SubViewport) -> void:
+	var step: Dictionary = main.phone.next_step()
+	var shown := PauseMenu._idle_preview(main.phone.facts(false), true)
+	_ok(not step.is_empty() and shown.get("title") == step.title, "Pause and the driving screen name one next step: %s" % [step])
+	for ready: bool in [true, false]:
+		var menu := PauseMenu.new()
+		view.add_child(menu)
+		menu.pt = 3.0
+		menu.safe = Rect2(186, 0, 2496, 1257)
+		var next := {"title": step.title, "sub": ["Wyląduj, żeby zadzwonić.", "Land to call."], "face": "Kuba"}
+		if ready:
+			next["step"] = step
+		menu.open({"zl": 0, "stars": 0, "lines": [0, 7], "quests_new": 0, "next": next})
+		await process_frame
+		var got: Array = []
+		menu.next_pressed.connect(func(s: Dictionary) -> void: got.append(s.id))
+		var button := menu.find_child("next", true, false) as Button
+		_ok((button != null) == ready, "UP NEXT is a button only when the step can start (%s)" % ready)
+		if button != null:
+			_ok(button.size.y >= 44.0 * menu.pt, "UP NEXT is a full touch target")
+			_menu_tap(view, button.get_global_rect().get_center())
+			_ok(got == [step.id], "a tap on UP NEXT starts its step: %s" % [got])
+		menu.free()

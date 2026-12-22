@@ -20,6 +20,7 @@ import bake_roads  # noqa: E402  (v0.75: carriageways, decks, markings, kerbs)
 from map_shape import Shape  # noqa: E402  (map north: the box with its north extension)
 import stairs  # noqa: E402  (stairs across the city: OSM stair tags)
 import barrier_tags  # noqa: E402  (walls, fences, hedges: heights, materials; the city walls)
+import signal_bindings  # noqa: E402
 
 # Loop 3d-1: the demo box (docs/DEMO.md 2.1, the user's decision 2026-10-29): Rondo Daszyńskiego
 # to past the stadium and Most Łazienkowski, MDM to just past the Barbakan, 5,318 × 3,782 m =
@@ -423,7 +424,7 @@ def main(src, trees_src, dst, extras_src=None, more_src=None, corner_rules=None)
             levels.setdefault(r["_id"], ("dk", r["dk"]))
     for r in tunnel_roads:
         levels.setdefault(r["_id"], ("tn", r["tn"]))
-    graph = bake_graph(els, nodes, ways, rect, extras_src, extras.get("signals", []), bed, levels)
+    graph = bake_graph(els, nodes, ways, rect, extras_src, extras.get("signal_sources", []), bed, levels)
     # Loop 3b: a tunnel edge's ends that are portals (`po`: 1 its start, 2 its end): traffic
     # deeper inside than 15 m from a portal is hidden (traffic.gd).
     portals = bed.tunnel_json(tunnel_roads)["portals"]
@@ -595,6 +596,10 @@ def main(src, trees_src, dst, extras_src=None, more_src=None, corner_rules=None)
     # (tools/rail_covers.py; the same code runs on a baked map).
     import rail_covers
     print("rail_covers: " + rail_covers.apply(out, map_dir))
+    # Plac Bankowy car park bays, hatched borders and junction arrows (F 2026-12-15). Before lane_links:
+    # it reads these arrows as the approaches' turn:lanes (the three Plac Bankowy edges' `tl`).
+    import bankowy_ground
+    print("bankowy_ground: " + bankowy_ground.apply(out))
     # Lane links (RT-2, F 2026-11-15 "td-23 you can go"): each lane's landing lane across every
     # junction and its turn codes, from the turn:lanes arrows as they stand, the arrows seated on
     # their lanes (tools/lane_links.py; the same code runs on a baked map). After road_fixes, which
@@ -647,12 +652,10 @@ def main(src, trees_src, dst, extras_src=None, more_src=None, corner_rules=None)
     # code runs on a baked map).
     import varso_lot
     print("varso_lot: " + varso_lot.apply(out))
-    # Walls look W8 (2026-11-20): gates and gaps. Where a path or a service drive crosses a fence, wall
-    # or hedge, a gap (`g`) on the line; where the bake already cut one (clear_carriageways, object_fixes
-    # L4), gate posts and a drive's open leaves at the line ends facing it (`ge`); last, on the lines'
-    # final classes, as on main's map (tools/barrier_gates.py; drawn only under typed and panels).
-    import barrier_gates
-    print("barrier_gates: " + barrier_gates.apply(out, map_dir))
+    # WTS DESKA's garden (F 2026-12-18): the striped lawn, walk, hedges, the pale car park, thujas and
+    # its parked cars (tools/deska_ground.py); before barrier_gates, which reads the hedges.
+    import deska_ground
+    print(deska_ground.apply(out))
     if corner_rules is not None:
         # The ordinary road fixes can extend zebras to the kerbs or copy them across a median.
         paths = []
@@ -681,6 +684,15 @@ def main(src, trees_src, dst, extras_src=None, more_src=None, corner_rules=None)
     authored = object_fixes.apply_point_fixes(out)
     if authored:
         print("object_fixes: " + authored)
+    # Audit the finished lines, terrain and shore. Candidate answers stay under fv2.
+    import barrier_tiers
+    print("barrier_tiers: " + barrier_tiers.apply(out, map_dir))
+    # Plan shipping gaps and posts after the final path and line edits, as on main's map.
+    import barrier_gates
+    print("barrier_gates: " + barrier_gates.apply(out, map_dir))
+    signal_bindings.apply(out)
+    import bake_furniture
+    bake_furniture.apply(out, map_dir)
     with open(dst, "w", encoding="utf-8") as f:
         json.dump(out, f, ensure_ascii=False, separators=(",", ":"))
     print(f"tunnels: {len(tunnel_roads)} tunnel roads, {len(out['tunnels']['pieces'])} pieces, "
@@ -1987,6 +1999,7 @@ def final_poles(out):
     for key, stride in (("lamps", 2), ("signals", 3)):
         v = out.get(key, [])
         keep = []
+        old_signals = []
         for k in range(0, len(v) - stride + 1, stride):
             x, z = v[k], v[k + 1]
             if bad(x, z):
@@ -2004,10 +2017,16 @@ def final_poles(out):
                     dropped += 1
                     continue
                 if spot is not None:
-                    v[k], v[k + 1] = spot
                     moved += 1
-            keep.extend(v[k:k + stride])
-        out[key] = keep
+            else:
+                spot = None
+            if key == "signals":
+                old_signals.append(v[k:k + stride])
+            keep.extend(v[k:k + stride] if spot is None else (*spot, *v[k + 2:k + stride]))
+        if key == "signals":
+            signal_bindings.replace_signals(out, keep, old_signals)
+        else:
+            out[key] = keep
     print(f"poles (loop 3d-1): {moved} more moved off the asphalt as check_streets sees it, {dropped} lamps left out")
 
 
@@ -2041,7 +2060,7 @@ def bake_ped_zones(ways, nodes, rect):
     return out
 
 
-def bake_graph(els, nodes, ways, rect, signal_src, poles, bed=None, levels=None):
+def bake_graph(els, nodes, ways, rect, signal_src, source_rows, bed=None, levels=None):
     """The lane graph the AI traffic and the rivals drive on.
 
     Drivable ways (no service roads but GRAPH_SERVICE's, tunnels or private roads) are split wherever
@@ -2054,8 +2073,8 @@ def bake_graph(els, nodes, ways, rect, signal_src, poles, bed=None, levels=None)
     Traffic lights come from highway=traffic_signals nodes on the roads (Warsaw maps
     them on the stop lines, with traffic_signals:direction). Signal nodes close
     together form one junction controller with two groups of approaches (the two
-    crossing axes); each edge gets the stop lines it passes. The signal poles drawn by
-    the game get the controller and group whose colour they show.
+    crossing axes); each edge gets the stop lines it passes. Remember their OSM
+    source associations for the final signal binding pass.
     """
     levels = levels or {}
     service = graph_service_ids(ways, nodes)
@@ -2423,7 +2442,7 @@ def bake_graph(els, nodes, ways, rect, signal_src, poles, bed=None, levels=None)
         clusters.setdefault(key, []).append((ei, s, i))
 
     rank = ["motorway", "trunk", "primary", "secondary", "tertiary", "unclassified", "residential", "living_street"]
-    controllers, sig_ctrl, stops = [], {}, {}
+    controllers, stops, stop_sources = [], {}, {}
     for key, members in clusters.items():
         if key[0] == "j":
             group_nodes = [n for n in junctions if find(n) == key[1]]
@@ -2448,45 +2467,33 @@ def bake_graph(els, nodes, ways, rect, signal_src, poles, bed=None, levels=None)
                 g = 1 if ei in ring else 0
             groups.add(g)
             if ei not in best or s < best[ei][0]:
-                best[ei] = (s, g)
-            sig_ctrl[i] = ci
-        for ei, (s, g) in best.items():
+                best[ei] = (s, g, i)
+        for ei, (s, g, i) in best.items():
             stops.setdefault(ei, []).append([round(min(s, edges[ei]["s1"]), 2), ci, g])
+            stop_sources[(ei, ci, g)] = sig_ids[i]
         controllers.append([round(cx, 1), round(cz, 1), len(groups), round(axis, 3)])
-
-    pole_out = []
-    for k in range(0, len(poles) - 2, 3):
-        px, pz, yaw = poles[k], poles[k + 1], poles[k + 2]
-        best = None
-        for i, (sx, sz) in enumerate(sig_xz):
-            d = math.hypot(sx - px, sz - pz)
-            if i in sig_ctrl and d < 16.0 and (best is None or d < best[0]):
-                best = (d, sig_ctrl[i])
-        if best is None:
-            pole_out += [-1, 0]
-            continue
-        c = controllers[best[1]]
-        ang = math.atan2(-math.cos(yaw), -math.sin(yaw))
-        d = abs((ang - c[3] + math.pi / 2) % math.pi - math.pi / 2)
-        pole_out += [best[1], 0 if d < math.pi / 4 or c[2] == 1 else 1]
 
     for i, e in enumerate(edges):
         if i in stops:
             e["st"] = sorted(stops[i])
+        mask = sum(1 << lane for lane in e["_bus"] if 0 <= lane < min(e["n"], 32))
+        if mask:
+            e["bm"] = mask
         del e["_len"]
     print(f"graph: {len(node_xz)} nodes ({len(biggest)} connected), {len(edges)} directed edges, "
           f"{len(portals)} off-map links, {len(controllers)} signal controllers "
           f"({sum(1 for c in controllers if c[2] == 1)} single-axis; {joined} lone stop lines joined a junction), "
-          f"{sum(len(v) for v in stops.values())} stop lines, "
-          f"{sum(1 for k in range(0, len(pole_out), 2) if pole_out[k] >= 0)} of {len(pole_out) // 2} poles lit")
-    return {
+          f"{sum(len(v) for v in stops.values())} stop lines")
+    graph = {
         "nodes": [round(v, 1) for p in node_xz for v in p],
         "scc": [1 if n in biggest else 0 for n in range(len(node_xz))],
         "edges": edges,
         "ctrl": controllers,
-        "poles": pole_out,
+        "poles": [],
         "portals": portals,
     }
+    signal_bindings.record_source_approaches(source_rows, graph, stop_sources)
+    return graph
 
 
 CAR_COLOURS = 10  # the game's parked-car palette size
@@ -2503,10 +2510,10 @@ def bake_extras(src, roads, rect):
     for r in roads:
         p = list(zip(r["p"][0::2], r["p"][1::2]))
         for a, b in zip(p, p[1:]):
-            segs.append((a, b, r["w"], r["k"], r.get("c", 0.0)))
+            segs.append((a, b, r["w"], r["k"], r.get("c", 0.0), signal_bindings.edge_level(r)))
     cell = 25.0
     grid = {}
-    for k, (a, b, _, _, _) in enumerate(segs):
+    for k, (a, b, _, _, _, _) in enumerate(segs):
         for gi in range(int(min(a[0], b[0]) // cell) - 1, int(max(a[0], b[0]) // cell) + 2):
             for gj in range(int(min(a[1], b[1]) // cell) - 1, int(max(a[1], b[1]) // cell) + 2):
                 grid.setdefault((gi, gj), []).append(k)
@@ -2514,7 +2521,7 @@ def bake_extras(src, roads, rect):
     def nearest_seg(x, z, kinds=None):
         best = None
         for k in grid.get((int(x // cell), int(z // cell)), []):
-            a, b, w, kind, c = segs[k]
+            a, b, w, kind, c, level = segs[k]
             if kinds and kind not in kinds:
                 continue
             dx, dz = b[0] - a[0], b[1] - a[1]
@@ -2524,10 +2531,10 @@ def bake_extras(src, roads, rect):
             u = max(0.0, min(1.0, ((x - a[0]) * dx + (z - a[1]) * dz) / ln))
             d = math.hypot(a[0] + u * dx - x, a[1] + u * dz - z)
             if best is None or d < best[0]:
-                best = (d, a, b, w, c)
+                best = (d, a, b, w, c, level)
         return best
 
-    lamps, signals = [], []
+    lamps, signals, sources = [], [], []
     for e in els:
         t = e.get("tags", {})
         if e["type"] != "node" or not in_bbox(e["lat"], e["lon"]):
@@ -2539,7 +2546,7 @@ def bake_extras(src, roads, rect):
             hit = nearest_seg(x, z, set(DRIVABLE) - {"service"})
             if not hit or hit[0] > 12:
                 continue
-            _, a, b, w, c = hit
+            _, a, b, w, c, level = hit
             ln = math.hypot(b[0] - a[0], b[1] - a[1])
             dx, dz = (b[0] - a[0]) / ln, (b[1] - a[1]) / ln
             yaw = math.atan2(-dx, -dz)
@@ -2548,7 +2555,10 @@ def bake_extras(src, roads, rect):
                 px = x + -dz * (c + side * (w / 2 + 0.9))
                 pz = z + dx * (c + side * (w / 2 + 0.9))
                 if all(math.hypot(px - signals[i], pz - signals[i + 1]) > 3 for i in range(0, len(signals), 3)):
-                    signals += [round(px, 1), round(pz, 1), round(yaw, 2)]
+                    pole = [round(px, 1), round(pz, 1), round(yaw, 2)]
+                    signals += pole
+                    sources.append({"x": pole[0], "z": pole[1], "yaw": pole[2], "osm_signal": e["id"],
+                                    "side": side, "road_level": list(level)})
 
     cars = []
     lots = []
@@ -2593,7 +2603,7 @@ def bake_extras(src, roads, rect):
             row += 1
             v += 5.0 if row % 2 else 11.0
     print(f"extras: lamps {len(lamps) // 2} signal poles {len(signals) // 3} parked cars {len(cars) // 4} in {len(lots)} lots")
-    return {"lamps": lamps, "signals": signals, "parked": cars}
+    return {"lamps": lamps, "signals": signals, "signal_sources": sources, "parked": cars}
 
 
 def corner_rectangle(value):

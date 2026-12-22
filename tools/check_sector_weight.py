@@ -153,6 +153,18 @@ Then the whole record re-taken with --record (fd32b2ac + this, map pack 3 instal
 local bake above had a stale LoD2 pack): the north-east sectors s_-3..3_-5/-6 grow 12-21 % in
 bytes now that their car parks get bays (nodes and pieces as recorded), the rest as recorded.
 
+2026-12-14, empty ground PR 2 (car-park aisles and turn-ins): re-taken with --record on a fresh
+bake of the head (map pack 3): 240.4 MB (+1.5 MB), 6238 nodes and 4371 pieces (+1 each, a lot
+whose bays now fill a sector's marking mesh). 7,721 painted bays in 259 lots (was ~2,800 in 107)
+join the existing marking meshes.
+
+2026-12-20, Kino Muranów surroundings (PR #1724): s_-4_-3 recorded in bytes only, 3111615 (up from 2706778,
++15 %; nodes 60 and pieces 42, one fewer each than the record, so no new draw calls). The ground piece
+grew 0.65 -> 0.98 MB: the site's 13 floor rings (map_builder.gd SUNKEN km_*) draw the cinema forecourt,
+both flights' feet and the fountain in the ground's 2 m (1 m at the fountain and the south pavilion) sub-cells
+instead of the 10 m grid, which is what removes the 1.4 m mound over the doors. Loaded once with the sector;
+one mesh in the existing ground piece, nothing is duplicated or baked twice.
+
 Usage:
   python3 -I tools/check_sector_weight.py              compare (exit 0 OK, 1 heavier/new, 2 no bake)
   python3 -I tools/check_sector_weight.py --record     write the bake's numbers as the new record
