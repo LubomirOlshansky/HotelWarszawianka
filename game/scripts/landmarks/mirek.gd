@@ -584,6 +584,9 @@ func _wm_lot() -> void:
 		_prism(_circle(_w(d[0], d[1]), 0.29, 8), y, y + 0.9, d[2], (d[2] as Color).darkened(0.25), M_STONE, M_STONE)
 	for t: Array in [[21.6, 47.0, 5], [22.4, 47.0, 4], [23.2, 47.0, 5], [24.0, 47.0, 3]]:
 		_wm_tyres(t[0], t[1], _wm_level(t[0], t[1]) + 0.05, t[2])
+	# The barrels and the tyre row are solid: the yard is open to the car up to here.
+	_collide(_urect(19.3, 20.6, 44.3, 45.6))
+	_collide(_urect(21.2, 24.4, 46.6, 47.4))
 	# The office: a blue container, a pink one on it turned out half a metre, a lit window in each.
 	var o0: float = WM_OFFICE[0]
 	var o1: float = WM_OFFICE[1]
