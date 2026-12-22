@@ -8223,6 +8223,7 @@
     ["ZOBACZ ROZDZIAŁ", "VIEW CHAPTER", {"only": "b_view_chapter"}],
     ["POKAŻ", "VIEW", {"only": "b_view_pickup"}],
     ["ODDZWOŃ ›", "CALL BACK ›", {"only": "b_callback"}],
+    ["NIEPRZECZYTANE", "UNREAD MESSAGES", {"only": "messages_missed"}],
     ["★ HISTORIA · %d/%d", "★ STORY · %d/%d", {"only": "story_label"}],
     ["Ekipa w komplecie", "The whole crew", {"only": "story_complete"}],
     ["Wyląduj, żeby zadzwonić.", "Land to call.", {"only": "story_land"}],

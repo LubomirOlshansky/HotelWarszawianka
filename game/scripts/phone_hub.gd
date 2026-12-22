@@ -23,6 +23,8 @@ signal home_tick
 ## A ticket's action and the exact activity and chapter for a missed call.
 signal next_pressed(kind: String, id: String)
 signal missed_pressed(tag: String, chapter: String)
+## The row of lines nobody could read while driving (hud.gd `_open_history`).
+signal messages_pressed
 
 const Feedback := preload("res://scripts/feedback.gd")
 const Gamepad := preload("res://scripts/gamepad.gd")
@@ -52,6 +54,9 @@ var pt := 1.0
 var safe := Rect2()
 ## The game's clock for the status line (main.gd: {"hour": float}); the device's when unset.
 var local_clock: Callable
+## How many such lines there are, and a panel over the phone that Back closes first (true: it did).
+var unread: Callable
+var over: Callable
 
 var _frame: PanelContainer
 var _body: VBoxContainer
@@ -129,6 +134,12 @@ func resize_safe(area: Rect2) -> void:
 		_place()
 
 
+## The home again with the same facts (its count of unread lines changed).
+func refresh_home() -> void:
+	if visible and _app == "":
+		show_home(_home_model)
+
+
 func close() -> void:
 	if not visible:
 		return
@@ -145,6 +156,8 @@ func back() -> void:
 		return
 	if _feedback_open():
 		_feedback.close()
+	elif over.is_valid() and bool(over.call()):
+		pass
 	elif _app == "":
 		close()
 	else:
@@ -285,6 +298,13 @@ func show_home(model: Dictionary) -> void:
 		var b := _missed_row("missed_" + tag, e)
 		b.pressed.connect(func() -> void: missed_pressed.emit(tag, str(e.get("story", ""))))
 		rows += 1
+	var lines := int(unread.call()) if unread.is_valid() else 0
+	if lines > 0:
+		var words := Rules.words("messages_missed")
+		var b := _button("unread", ["%s · %d" % [words[0], lines], "%s · %d" % [words[1], lines]], UiKit.Kind.SECONDARY)
+		b.pressed.connect(func() -> void: messages_pressed.emit())
+		_body.add_child(b)
+		rows += 1
 	_tile_h = TILE_H_ROWS if rows > 0 else TILE_H
 	var tiles := GridContainer.new()
 	tiles.name = "tiles"
@@ -351,6 +371,10 @@ func _fit_home(tiles: GridContainer, apps: Array, misses: Array) -> void:
 	if _over() > 0.0 and nx != null:
 		_body.remove_child(nx)
 		nx.queue_free()
+	var unread_row := _body.get_node_or_null("unread")
+	if _over() > 0.0 and unread_row != null:
+		_body.remove_child(unread_row)
+		unread_row.queue_free()
 	_restore_sms_lines(sms, 2)
 	if bar != null:
 		_body.add_child(bar)

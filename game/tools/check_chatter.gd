@@ -8,7 +8,7 @@ extends SceneTree
 ## - free driving at walking pace with the same spam: never more than 2 bubbles on screen, at least
 ##   gap() s between two new ones, one reaction in REACTION_WINDOW s, a near miss once a minute, a
 ##   driver's shout at a bump only for a hit of BUMP_MIN_KMH or more;
-## - above MUTE_KMH: no bubble but quest and police; a quest line jumps the cap and makes room by
+## - above STREET_KMH: no bubble but quest and police; a quest line jumps the cap and makes room by
 ##   dropping an ambient bubble, never going over 2 on screen;
 ## - a card up: ambient waits, quest shows;
 ## - a reaction at a fixed world point is laid out at that point alongside a moving speaker;
@@ -24,6 +24,8 @@ const Dialogue := preload("res://scripts/dialogue.gd")
 const Rides := preload("res://scripts/rides.gd")
 const Fakes := preload("res://tools/fakes.gd")
 const DT := 0.1
+## Under Chatter.STREET_KMH: slow enough for the street to talk.
+const SLOW_KMH := 10.0
 
 var _problems := 0
 
@@ -193,7 +195,7 @@ func _pinned() -> void:
 
 func _free_slow() -> void:
 	_reset()
-	speed = 20.0
+	speed = SLOW_KMH
 	_run(120.0, 0.5)
 	var c: Chatter = bubbles.chatter
 	_expect(peak <= Chatter.MAX_ON_SCREEN, "slow, free: %d bubbles at once" % peak)
@@ -204,7 +206,7 @@ func _free_slow() -> void:
 	_expect(reactions <= ceili(120.0 / Chatter.REACTION_WINDOW), "slow, free: %d reactions in 120 s (one in %.0f s)" % [reactions, Chatter.REACTION_WINDOW])
 	_expect(reactions >= 3, "slow, free: only %d reactions in 120 s" % reactions)
 	_expect(c.shown[Chatter.AMBIENT] > 0, "slow, free: no ambient line at all")
-	print("free at 20 km/h, 120 s: %d bubbles (%d reactions), peak %d on screen" % [news.size(), reactions, peak])
+	print("free at %d km/h, 120 s: %d bubbles (%d reactions), peak %d on screen" % [SLOW_KMH, news.size(), reactions, peak])
 	# The keys: near misses once a minute; a soft hit draws no shout.
 	_reset()
 	var c2: Chatter = bubbles.chatter
@@ -229,7 +231,7 @@ func _fast() -> void:
 	_run(30.0, 0.5)
 	var c: Chatter = bubbles.chatter
 	# Build 20 plan v3: a bump's shout is the answer to a hit, so it speaks at speed (never muted
-	# above MUTE_KMH), at most one per LOUD_GAP s; every other city line is still muted.
+	# above STREET_KMH), at most one per LOUD_GAP s; every other city line is still muted.
 	_expect(c.shown[Chatter.AMBIENT] == 0, "60 km/h: %d ambient lines" % c.shown[Chatter.AMBIENT])
 	_expect(c.shown[Chatter.REACTION] >= 1, "60 km/h: a hard bump drew no shout (it was muted)")
 	_expect(c.shown[Chatter.REACTION] <= int(30.0 / Chatter.LOUD_GAP) + 1, "60 km/h: %d shouts in 30 s (max one per %d s)" % [c.shown[Chatter.REACTION], int(Chatter.LOUD_GAP)])
@@ -268,11 +270,11 @@ func _fast() -> void:
 	_reset()
 	speed = 60.0
 	# A quest line and a police line show at speed; a third makes room, never 3 on screen.
-	speed = 20.0
+	speed = SLOW_KMH
 	for s in roundi(10.0 / DT):
 		bubbles._frame(DT)
 	var amb := func() -> Vector3: return Vector3(9, 2, 0)
-	_expect(bubbles.say_ambient(amb, "", "Hej", "Hey"), "20 km/h: an ambient line was dropped")
+	_expect(bubbles.say_ambient(amb, "", "Hej", "Hey"), "crawling: an ambient line was dropped")
 	speed = 60.0
 	var q1 := func() -> Vector3: return Vector3(1, 2, 0)
 	var q2 := func() -> Vector3: return Vector3(2, 2, 0)
@@ -322,7 +324,7 @@ func _levels() -> void:
 	var want := [8.0, 4.0, 2.5]
 	for level in 3:
 		_reset(level)
-		speed = 20.0
+		speed = SLOW_KMH
 		_run(60.0, 0.25)
 		var shortest := INF
 		for i in range(1, news.size()):

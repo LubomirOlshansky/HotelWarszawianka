@@ -11,7 +11,7 @@ extends RefCounted
 ## - QUEST and POLICE always show; they still count as "a new bubble" for the rate cap and take
 ##   the room of an ambient or reaction bubble when two are up (bubbles.gd).
 ## - REACTION and AMBIENT: at most MAX_ON_SCREEN up, at least gap() s after the last new bubble,
-##   none above MUTE_KMH (G16), none while the car struggles (pinned, pressing into something,
+##   none above STREET_KMH (F 2026-12-22, one place for messages; it was MUTE_KMH, G16), none while the car struggles (pinned, pressing into something,
 ##   stalled, the stuck offer up) and for QUIET_AFTER s after.
 ## - REACTION: one in REACTION_WINDOW s; a reaction to a bump only for a hit of BUMP_MIN_KMH or
 ##   more; a near miss at most once in NEAR_MISS_GAP s.
@@ -35,6 +35,9 @@ const LEVEL_NAMES := ["few", "some", "lots"]
 const DEFAULT_LEVEL := 1
 const MAX_ON_SCREEN := 2
 const MUTE_KMH := 40.0
+## Optional street talk (REACTION, AMBIENT) only below this: a bubble over a passer-by is one more place
+## to look, and at more than a crawl the road needs the eyes.
+const STREET_KMH := 15.0
 const QUIET_AFTER := 5.0
 const REACTION_WINDOW := 20.0
 const BUMP_MIN_KMH := 15.0
@@ -43,7 +46,7 @@ const HIT_MEMORY := 0.6
 const NEAR_MISS_GAP := 60.0
 ## A hit's own reaction ("bump": a driver's shout; "crazy": a taxi that cut in) is the reply to
 ## something that just happened, so it speaks at any speed and in a race or a chase (F 2026-12-08:
-## "bump lines never show"; build 20 plan v3: the budget muted them above MUTE_KMH, in races and for
+## "bump lines never show"; build 20 plan v3: the budget muted them when fast, in races and for
 ## REACTION_WINDOW after any reaction). Not while the car struggles, and one per LOUD_GAP s.
 const LOUD_KEYS := ["bump", "crazy"]
 const LOUD_GAP := 10.0
@@ -132,7 +135,7 @@ func allows(kind: int, on_screen := 0, key := "") -> bool:
 	# Fast or in a race the usual rules would mute it: a hit's reaction has its own, looser ones.
 	if new_player:
 		return false
-	var loud := kind == REACTION and key in LOUD_KEYS and (kmh > MUTE_KMH or context == 2)
+	var loud := kind == REACTION and key in LOUD_KEYS and (kmh > STREET_KMH or context == 2)
 	if loud:
 		if context >= 3 or quiet() or clock - _loud_at < LOUD_GAP or on_screen >= MAX_ON_SCREEN \
 				or clock - _last_new < gap():
@@ -142,7 +145,7 @@ func allows(kind: int, on_screen := 0, key := "") -> bool:
 		return true
 	if (context >= 1 and kind == AMBIENT) or (context >= 2 and kind == REACTION):
 		return false
-	if quiet() or kmh > MUTE_KMH or on_screen >= max_on_screen():
+	if quiet() or kmh > STREET_KMH or on_screen >= max_on_screen():
 		return false
 	if clock - _last_new < gap():
 		return false

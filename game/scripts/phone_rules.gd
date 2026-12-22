@@ -63,7 +63,7 @@ static func keys() -> Array:
 			"chapter_blocked", "story_busy", "next_line", "next_call", "next_blocked", "next_far", "next_pin_now",
 			"b_route", "b_ride", "next_route", "ride_short", "next_trip", "next_ride", "next_pin", "map_pin", "stand", "stale",
 			"next_garage_sub", "missed", "missed_sub", "missed_expired",
-			"k_pin", "k_garage", "k_trip", "b_guide", "b_callback", "story_label", "story_complete", "story_land", "story_missed",
+			"k_pin", "k_garage", "k_trip", "b_guide", "b_callback", "messages_missed", "story_label", "story_complete", "story_land", "story_missed",
 			"story_call", "story_callback", "story_route", "story_underway", "story_resume", "story_retry", "story_look", "story_show", "story_ignore",
 			"story_chapters", "story_current", "story_prerequisite", "story_skipped", "story_skipped_replay", "story_medal_replay",
 			"story_gold", "story_silver", "story_ended", "story_skip_trouble", "story_skip_retry_title", "story_skip_retry_body",

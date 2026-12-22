@@ -150,7 +150,8 @@ func _render_speech(item: Dictionary) -> void:
 	var b := {"item": item, "anchor": anchor, "speaker": speaker, "line": line, "sub": "", "age": 0.0,
 			"life": typing + Messages.hold(item, parked, FADE + Messages.SPEECH_IN), "typing": typing,
 			"accent": Access.tint(item.get("accent", UiKit.GOLD)), "height": item.get("height", 0.0), "kind": kind,
-			"chase_reaction": chatter.context == Messages.CHASE and kind == Chatter.REACTION, "small": item.get("small", false)}
+			"chase_reaction": chatter.context == Messages.CHASE and kind == Chatter.REACTION, "small": item.get("small", false),
+			"loud": item.get("key", "") in Chatter.LOUD_KEYS}
 	if item.channel == "panel":
 		b["face"] = true
 		b["tex"] = Portraits.face(speaker)
@@ -195,9 +196,9 @@ func _make_room() -> void:
 
 
 ## Ambient chatter (crowds, dog walkers, bus stops...) keeps quiet while the player drives
-## faster than AMBIENT_MUTE_KMH; quest, police and rival lines use `say` and always show.
-## Phase 0.2: the whole budget is chatter.gd's (its MUTE_KMH is this).
-const AMBIENT_MUTE_KMH := Chatter.MUTE_KMH
+## faster than AMBIENT_MUTE_KMH (walking pace since 2026-12-22); quest, police and rival lines use `say` and always show.
+## Phase 0.2: the whole budget is chatter.gd's (its STREET_KMH is this).
+const AMBIENT_MUTE_KMH := Chatter.STREET_KMH
 
 ## Gives the player's speed in km/h (main.gd); unset means never muted.
 var kmh: Callable
@@ -420,6 +421,8 @@ func _frame(dt: float) -> void:
 		var b := _bubbles[i]
 		if messages.attention != Messages.STOPPED:
 			b.typing = 0.0
+		if chatter.kmh > Chatter.STREET_KMH and int(b["kind"]) >= Chatter.REACTION and not b["loud"]:
+			b["life"] = minf(b["life"], float(b["age"]) + FADE)  # the street's words stay behind
 		if b.get("waiting", false):
 			b["waited"] = float(b.get("waited", 0.0)) + dt
 		else:
@@ -762,7 +765,7 @@ func _panel_geometry() -> Array:
 	var w := minf(PANEL_W, area.size.x / pt * PANEL_SHARE)
 	var hud := get_parent()
 	var slot := Rect2()
-	if hud != null and hud.get("one_line") == true:
+	if hud != null and hud.has_method("line_slot"):
 		slot = hud.line_slot()
 		w = slot.size.x / pt
 	var m := _measure(_cur, w - PAD * 2.0 - FACE - FACE_GAP)
