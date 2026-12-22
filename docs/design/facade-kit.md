@@ -81,6 +81,7 @@ the spec.
 | `kit_window_grid(u0, u1, bays, sills, h, style, trim, glass, hw, skip := [])` | a window in every bay (bay centres evenly between u0 and u1) on every sill height in `sills`; `h` a float or one per sill; `skip` holds `Vector2i(bay, floor)` to leave out. Returns the bay centres | bays × floors windows |
 | `kit_panes(cols, rows, w, h, glass, proud := 0.05, lights := true)` | flat panes with no surround, one quad each (`cols` u centres, `rows` sill heights). Set `lights` false for glazing that stays dark at night | 2 each |
 | `kit_shop_bay(u, y0, y1, hw, trim, glass)` | a ground-floor opening: dark glass from y0 to y1 and a lintel band over it | 20 |
+| `kit_shop_pane(u, y0, y1, hw, joinery, glass, room := none)` | one shop window or glass door: flat joinery and one pane, dark inside at night; an opaque `room` glows behind it from dusk to dawn (a bar's amber, a club's violet) | 4 (6 with the room) |
 | `kit_door(u, y, h, hw, trim, leaf, arched := false)` | a door leaf in a surround, a round head when `arched` | 20 to 30 |
 | `kit_open_portal(u, y, spring, top, half_open, half_wall, depth, wall, trim := transparent, iron_fan := false)` | Two piers, two six-segment spandrels and an open barrel soffit. Opaque trim adds the archivolt, jambs and imposts. The iron fan fills just the curved head. Supply pier collision at the site. | 58, +36 with trim, +22 with fan |
 
