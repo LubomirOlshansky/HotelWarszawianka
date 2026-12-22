@@ -1948,8 +1948,8 @@ func _pwt_kiosk() -> void:
 	var ring := kit_ccw(_lpoly(pts))
 	_prism(ring, _g - 0.3, _g + 3.0, PWT_CONCRETE, PWT_CONCRETE.darkened(0.12), M_STONE, M_STONE)
 	_pwt_front(PWT_KIOSK, "E", 1.7, 0.6)
-	_kquad(0.18, 1.02, _g, _g + 2.2, 0.03, KRT_WIN)
-	_kquad(0.24, 0.96, _g, _g + 2.14, 0.06, PWT_CONCRETE.darkened(0.35))
+	_kquad(0.3, 0.9, _g, _g + 2.2, 0.03, KRT_WIN)
+	_kquad(0.35, 0.85, _g, _g + 2.14, 0.06, PWT_CONCRETE.darkened(0.35))
 	_collide(ring)
 
 
