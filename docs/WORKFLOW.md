@@ -15,14 +15,16 @@ One item per thread: F's ask, a bug, or a backlog line.
      a brief of at most 2 pages with links, in `docs/research/`.
    - **Plan**, linking that brief: owners from `docs/architecture/extending.md`, phases from
      quick wins up, estimates in agent days.
-   - **Critique** with Codex Sol (Astra only for cross-system work or on F's word). Fable gives
+   - **Critique** by a second Claude (Opus 5.6, high) that sees the plan and the code, not the
+     author's opinion (Astra only for cross-system work or on F's word). Fable gives
      one final critique only when the plan is over a day of work or can't be undone.
    - Show F the plan before the build when it changes what the player sees or feels.
 
    Fixes, content, text, polish and docs skip this step.
 2. **Build.** Prove the cause first: a measurement, a replay or a failing check comes before
-   the change. Codex builds go through skill `codex`.
-3. **Check.** Run the definition of done below, open the PR, and merge on a green `gate`.
+   the change. A Codex run goes through skill `codex`.
+3. **Check.** Run the definition of done below, open the PR, turn on auto-merge when nothing else is
+   owed (step 4 included), and end the thread with the merge. The next item gets a fresh thread (CLAUDE.md "Work and merging").
 4. **Play it.** For a change a player can meet, agent `play-tester` plays the finished branch from the
    title with touches only (skill `play-test`), the plain path and two or three wrong moments. A FAIL
    on the claim goes back to step 2; whatever else it finds goes to the area's owner. It runs beside
@@ -103,8 +105,8 @@ than three rows at once. **Autopilot never gates a merge** (F, 2026-11-08).
 | --- | --- | --- |
 | `docs/DEVELOPMENT.md` | a short index; the full reference is `docs/archive/DEVELOPMENT-full.md` (read a section, never the whole file) | a note in the matching section when a flag or behaviour changes |
 | `docs/changes/` | one change note per PR (`docs/changes/README.md`) | every PR adds its own file |
-| `docs/ROADMAP.md`, `docs/BACKLOG.md`, `docs/CHANGELOG.md` | the v1.0 checklist, the issues found, the player's lines by day | only the weekly bookkeeping PR, from the change notes |
-| `docs/QUESTIONS.md`, `docs/PHONE-CHECK.md` | parked questions and lanes, what only the iPhone can show | a PR adds one file in `docs/questions/` or `docs/phone-check/`, folded in weekly |
+| `docs/ROADMAP.md`, `docs/BACKLOG.md`, `docs/CHANGELOG.md` | the v1.0 checklist, the issues found, the player's lines by day | only the bookkeeping PR after a store build, from the change notes |
+| `docs/QUESTIONS.md`, `docs/PHONE-CHECK.md` | parked questions and lanes, what only the iPhone can show | a PR adds one file in `docs/questions/` or `docs/phone-check/`, folded in after a store build |
 | `docs/research/` | design research briefs (skill `design-research`) | one file per planned change |
 | `docs/DEMO.md` | the demo plan and milestones | when the plan changes |
 | `docs/build-train.md` | when and how a store build is cut | when the build steps change |
@@ -142,14 +144,18 @@ A path no rule knows is `full`.
 | Tier | Paths | CI runs | About |
 | --- | --- | --- | --- |
 | docs | `docs/` text, `site/`, `wiki/`, `.claude/`, root `*.md` | the Python checks in the `tier` job | 1 min |
-| content | dialogue, audio, art, `game/data` the city build doesn't read | `quick` | 13 min |
-| code | gameplay and check scripts | `quick` + the prebuilt city smoke runs | 20 min on a city cache hit |
+| content | dialogue, audio, art, `game/data` the city build doesn't read, helper tools no map step uses (`QUICK_TOOLS`) | `quick` | 13 min |
+| code | gameplay and check scripts, fonts, the rules data gameplay reads (`CODE_DATA`) | `quick` + the prebuilt city smoke runs | 20 min on a city cache hit |
 | landmarks | landmark, model, sign and prop code and data | code + `landmarks` | 20 min on a cache hit |
-| full | `game/map/`, `tools/`, the map builder, streaming, shaders, `.github/`, anything unknown | every group | median 54 min wall on PRs |
+| full | `game/map/`, the rest of `tools/`, the map builder, streaming, shaders, `.github/`, anything unknown | every group | median 54 min wall on PRs |
 
 - A PR that only registers a new check keeps the tier of its other paths, and its new map steps run in a "new checks" shard.
 - **Main runs the full set** after merges, one run at a time. **Green is one check, `gate`.** **Red main stops the line**: one fix thread, and revert first when the fix is not obvious.
 - **A new check** gets one line in `tools/ci_steps.txt` (then `python3 -I tools/ci_tier.py --fix`) and its case in `tools/verify.sh`.
+- **A new `game/data` file or tool** starts as `full`. Add it to its list in `tools/ci_tier.py` in the
+  same PR when no bake or map step reads it; the selftest fails when one does.
+- **Before the push**, `tools/prepush.py` (a hook in `.claude/settings.json`) runs the `tier` job's text
+  checks and compiles the changed scripts. `NW_PREPUSH=off git push` skips it, for a branch that is red on purpose.
 - Group `local` runs only in the nightly (`.github/workflows/nightly.yml`) and in the build gate.
 - When a job grows past about 20 min, re-measure from a main run and add a part (`QUICK_PARTS`, `FULL_SHARDS` in `tools/ci_tier.py`).
 
