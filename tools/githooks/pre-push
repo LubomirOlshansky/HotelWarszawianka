@@ -1,6 +1,7 @@
 #!/bin/sh
 # The push check as a git hook, for project cloud threads: they don't run the hooks in
-# .claude/settings.json. Turn it on once per clone: git config core.hooksPath tools/githooks
+# .claude/settings.json. tools/verify.sh and
+# tools/setup_map.sh turn it on there; by hand: git config core.hooksPath tools/githooks
 # NW_PREPUSH=off git push skips it. Deleting a remote ref has nothing to check.
 [ "$NW_PREPUSH" = off ] && exit 0
 push=0

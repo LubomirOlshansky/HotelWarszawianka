@@ -19,9 +19,10 @@ Only what the folders don't show:
 - Gitignored: `data/raw/`, `build/`, `shots/`, `game_*/`, `refs/`, and the derived map (`game/map/index.*`,
   `sectors/`, `proxies.scn`, `shared/`, `lod2.*`, `terrain.json`). A fresh clone runs `tools/setup_map.sh`
   once (`--full` for GUGiK data).
-- **Hooks** (`.claude/settings.json`) run in Mac sessions, not in a project's cloud threads. There, run
-  `git config core.hooksPath tools/githooks` once per clone so that the push check runs, and keep the
-  "Runs" and "Deletes" rules below yourself.
+- **Hooks** (`.claude/settings.json`) run in Mac sessions, not in a project's cloud threads. There,
+  `tools/verify.sh` and `tools/setup_map.sh` turn the push check on as a git hook (a thread that runs
+  neither: `git config core.hooksPath tools/githooks`). The "Runs" and "Deletes" rules below have no
+  guard there, so keep them yourself.
 
 ## Model routing
 
