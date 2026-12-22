@@ -183,9 +183,11 @@ static func clear_obstruction(d: Traffic.Driver) -> void:
 	d.reverse_used = false
 
 
-## A long wait behind an authored obstruction is still solid traffic.
+## A long wait behind an authored obstruction is still solid traffic. A racer keeps the squeeze
+## that takes it out of a queue: a scene placed before the race can stand in its way for minutes.
 static func scene_queue(hint: SceneHint, d: Traffic.Driver) -> bool:
 	return d.kind <= Traffic.Kind.VAN and d.edge == hint.edge and d.lane == hint.lane \
+			and not Traffic.racing_mode(d) \
 			and d.s >= hint.span.x - SCENE_APPROACH and d.s < hint.span.y
 
 

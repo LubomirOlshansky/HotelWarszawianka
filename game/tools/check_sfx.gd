@@ -17,6 +17,7 @@ extends SceneTree
 ## steps_guitar the crowds' (crowds.gd); traffic_car, traffic_bus and traffic_tram the traffic's
 ## (traffic_sounds.gd).
 const Sfx := preload("res://scripts/sfx.gd")
+const StreetMeet := preload("res://scripts/street_meet.gd")
 const KebabStandUi := preload("res://scripts/kebab_stand_ui.gd")
 const PadelMatch := preload("res://scripts/padel_match.gd")
 ## The padel court of `_scene_hold`, freed at the very end.
@@ -39,6 +40,11 @@ func _initialize() -> void:
 		if f.ends_with(".wav"):
 			names.append(f.get_basename())
 	names.sort()
+	# Night meet A4: every moment the race plays is a file with a level and a rule (audit, 21 Dec).
+	for n: String in StreetMeet.MOMENT_SFX.values():
+		if not n in names or not Sfx.SHOTS.has(n) or not Sfx.SHOT_RULES.has(n):
+			ok = false
+			print("FAIL: night meet moment %s needs res://audio/sfx/%s.wav, a SHOTS level and a SHOT_RULES row" % [n, n])
 	for n in names:
 		var s: AudioStreamWAV = load("res://audio/sfx/%s.wav" % n)
 		var frames := int(round(s.get_length() * s.mix_rate))

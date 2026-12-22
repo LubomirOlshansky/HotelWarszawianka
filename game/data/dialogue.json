@@ -5192,7 +5192,17 @@
     ["Dobra, nowy. Po tym wszystkim: ty i ja. Drag.", "Fine, new guy. After all this: you and me. A drag.", {"only": "stadium_tadek", "who": "Tadek"}],
     ["Tu jest ciszej. Tylko stadion patrzy.", "It's quieter here. Only the stadium's watching.", {"only": "stadium_quiet", "who": "Widz"}],
     ["REFLEKTOR · Omiń światło i oddal się 50 m od środka", "SEARCHLIGHT · Avoid the beam and get 50 m clear", {"only": "searchlight_objective"}],
-    ["DOTKNIJ EKRANU NA ZIELONYM", "TAP SCREEN ON GREEN", {"only": "drag_touch_shift"}]
+    ["DOTKNIJ EKRANU NA ZIELONYM", "TAP SCREEN ON GREEN", {"only": "drag_touch_shift"}],
+    ["Bąbel", "Bąbel", {"only": "rival_0"}],
+    ["Kombi", "Kombi", {"only": "rival_1"}],
+    ["Żaba", "Żaba", {"only": "rival_2"}],
+    ["Iskra", "Iskra", {"only": "rival_3"}],
+    ["Kosa", "Kosa", {"only": "rival_4"}],
+    ["Szefowa", "Szefowa", {"only": "rival_5"}],
+    ["Darek", "Darek", {"only": "rival_6"}],
+    ["Lena", "Lena", {"only": "rival_7"}],
+    ["Z PRZODU %s %d m", "AHEAD %s %d m", {"only": "gap_front"}],
+    ["Z TYŁU %s %d m", "BEHIND %s %d m", {"only": "gap_back"}]
   ],
   "car_meet": [
     [
@@ -8241,6 +8251,7 @@
     ["Dokończymy? Ostatnio urwało się w pół słowa.", "Shall we finish it? Last time it cut off mid-sentence.", {"only": "resume_call"}],
     ["Dalej %d/%d: %s · %s, %s", "Next %d/%d: %s · %s, %s", {"only": "handoff_line"}],
     ["Dalej %d/%d: %s. %s zaraz do ciebie zadzwoni.", "Next %d/%d: %s. %s will call you shortly.", {"only": "handoff_unavailable"}],
+    ["Dalej %d/%d: %s. Wyląduj, a %s zadzwoni.", "Next %d/%d: %s. Land and %s will call.", {"only": "handoff_land"}],
     ["%s teraz nie ruszy. Spróbuj później w ZADANIACH.", "%s can’t start now. Try again later in QUESTS.", {"only": "handoff_blocked"}],
     ["GRAJ %d/%d", "PLAY %d/%d", {"only": "handoff_play"}],
     ["PÓŹNIEJ", "LATER", {"only": "handoff_later"}],
