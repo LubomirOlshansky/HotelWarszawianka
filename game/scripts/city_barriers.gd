@@ -1736,6 +1736,35 @@ func _paved_over(flat: Array) -> bool:
 	return false
 
 
+## The stretches of line `pts` inside a landmark's own ground (landmarks.gd `site_free`), as gate gaps
+## [[s, w], ...] in metres along the line; [] for a line that touches none.
+func _site_gaps(pts: PackedVector2Array) -> Array:
+	var out: Array = []
+	if map._marks == null or pts.size() < 2:
+		return out
+	for f: Array in map._marks.site_free:
+		if not (f[1] as Rect2).intersects(map._box_of_pts(pts), true):
+			continue
+		var run := 0.0
+		for i in pts.size() - 1:
+			for piece in Geometry2D.intersect_polyline_with_polygon(PackedVector2Array([pts[i], pts[i + 1]]), f[0]):
+				var s0 := pts[i].distance_to(piece[0])
+				var s1 := pts[i].distance_to(piece[piece.size() - 1])
+				out.append([run + minf(s0, s1), absf(s1 - s0)])
+			run += pts[i].distance_to(pts[i + 1])
+	return out
+
+
+## Whether `p` is on a landmark's own ground (landmarks.gd `site_free`).
+func _in_site_free(p: Vector2) -> bool:
+	if map._marks == null:
+		return false
+	for f: Array in map._marks.site_free:
+		if (f[1] as Rect2).has_point(p) and Geometry2D.is_point_in_polygon(p, f[0]):
+			return true
+	return false
+
+
 func build_barriers(st) -> void:
 	map._uv2 = Vector2(0.5, -1.0)
 	_load_object_overrides()
@@ -1912,10 +1941,10 @@ func build_barriers(st) -> void:
 		var cls := barrier_class(l)
 		var solid := false
 		_barrier_record = record
+		_mark_gaps.clear()
 		if not record.is_empty():
 			_soft_run = 0.0
 			_panel_run = 0.0
-			_mark_gaps.clear()
 			solid = record["response"] in ["S", "H"]
 			if record["response"] == "S" and not soft_off:
 				_begin_soft(l, pts, cls)
@@ -1946,18 +1975,24 @@ func build_barriers(st) -> void:
 		# look, the stadium's railing with its own gates among them, stays as it is): its pieces between
 		# the gaps, each drawn as a whole line is, with the runs along the line (soft segments, panel
 		# indices) carried on from where the piece starts, then its gate posts and leaves.
+		# A landmark's own ground (landmarks.gd site_free) is open in every look, by the same pieces.
+		var site_gaps := _site_gaps(pts) if l["k"] != "platform" else []
+		var gated: bool = typed_on and not look.is_empty() and not stadium_fence_line(l) and (drawing.has("g") or drawing.has("ge"))
 		var audit_line := not hard_reason.is_empty()
 		var vertices_before := int(st.vertex_count) if audit_line else 0
 		var panels_before := panel_pieces
-		if typed_on and not look.is_empty() and not stadium_fence_line(l) and (drawing.has("g") or drawing.has("ge")):
-			gate_counts["lines"] += 1
-			gate_counts["gaps"] += (drawing.get("g", []) as Array).size()
-			var cut := gate_pieces(pts, drawing.get("g", []))
-			for pc: Array in cut:
+		for gap: Array in site_gaps:
+			_mark_gaps.append(Vector2(float(gap[0]), float(gap[0]) + float(gap[1])))
+		if gated or not site_gaps.is_empty():
+			var gaps: Array = drawing.get("g", []) if gated else []
+			for pc: Array in gate_pieces(pts, gaps + site_gaps):
 				_soft_run = float(pc[1])
 				_panel_run = float(pc[1])
 				_draw_line(st, drawing, pc[0], style, look, solid, cls)
-			_gate_kit(st, drawing, pts, style, look, cls)
+			if gated:
+				gate_counts["lines"] += 1
+				gate_counts["gaps"] += gaps.size()
+				_gate_kit(st, drawing, pts, style, look, cls)
 		else:
 			_draw_line(st, drawing, pts, style, look, solid, cls)
 		if audit_line and (int(st.vertex_count) > vertices_before or panel_pieces > panels_before):
@@ -2383,6 +2418,8 @@ func _gate_kit(st, l: Dictionary, pts: PackedVector2Array, style: Array, look: D
 		# The post's middle half its width back from the opening, so it stands wholly inside the line.
 		var s := clampf(float(m[1]) - out * post_w * 0.5, 0.0, total)
 		var p := line_at(pts, s)
+		if _in_site_free(p):
+			continue  # the gate went with its fence
 		var dir := line_dir(pts, s)
 		var y: float = map.terrain_height(p.x, p.y)
 		if m[0] == &"post":

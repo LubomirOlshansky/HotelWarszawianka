@@ -238,7 +238,6 @@ v_tower.md
 varso.md
 varso_place.md
 vitkac.md
-warsztat_mirka.md
 wcf.md
 wedel.md
 wiadukt_markiewicza.md

@@ -43,6 +43,7 @@ const MirekCall := preload("res://scripts/mirek_call.gd")
 const Fakes := preload("res://tools/fakes.gd")
 const Main := preload("res://scripts/main.gd")
 const Hud := preload("res://scripts/hud.gd")
+const FullMap := preload("res://scripts/full_map.gd")
 const Activities := preload("res://scripts/activities.gd")
 const GameCtx := preload("res://scripts/game_ctx.gd")
 const OfferSlot := preload("res://scripts/offer_slot.gd")
@@ -189,10 +190,18 @@ func _check_place() -> void:
 	# F 2026-12-10 ("how to tell the player there is Mirek's garage"): the maps show the garage as a
 	# spanner icon (a plain diamond said nothing), on both maps in free driving and in the air.
 	var src := FileAccess.get_file_as_string("res://scripts/garage.gd")
-	if not src.contains("MapMarkers.Layer.SERVICE, SPOT, GARAGE_COLOUR, MapIcons.POI_WRENCH"):
+	if not (src.contains("\"layer\": MapMarkers.Layer.SERVICE, \"at\": SPOT") and src.contains("\"shape\": MapIcons.POI_WRENCH")):
 		problems.append("map: the garage's mark is not the spanner icon (MapIcons.POI_WRENCH)")
 	if not MapIcons.POI_WRENCH in MapIcons.SERVICE_ICONS:
 		problems.append("map: the spanner is not drawn as a SERVICE icon (map_icons.gd SERVICE_ICONS)")
+	# F 2026-12-21 ("not prominent on the map"): bigger than the other services, under the main mission's spot.
+	for full in [false, true]:
+		var half := MapIcons.service_half(MapIcons.POI_WRENCH, full)
+		if half <= MapIcons.service_half(MapIcons.POI_MUG, full):
+			problems.append("map: Mirek's spanner is no bigger than the other services (%.1f pt)" % half)
+		var main_r := Hud.MAIN_SPOT_R * (FullMap.MAIN_PIN_K if full else 1.0)
+		if half * 1.25 >= main_r * 0.8:
+			problems.append("map: Mirek's spanner (%.1f pt) competes with the main mission's spot (%.1f pt)" % [half * 1.25, main_r])
 	for ctx in [MapMarkers.Context.FREE, MapMarkers.Context.AIR]:
 		for view in [MapMarkers.View.MINIMAP, MapMarkers.View.FULL_MAP]:
 			if not MapMarkers.shows(MapMarkers.Layer.SERVICE, view, ctx):
