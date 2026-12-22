@@ -198,6 +198,8 @@ docs/design/chases-and-living-street.md move all chase and race help to bounded 
   fitted on the bench by `tools/race_traffic.sh`). `race_to` takes the plan; at every junction
   the Driver asks it (`choose`), so it takes the quickest way and not the shortest. `rivals.gd`
   searches the plan a slice a frame from the challenge on (`_plan_tick`), never in one frame.
+  A pack (`round_robin`) shares one slice a frame; once all know their way on, the same slice
+  searches each one's next leg up to its start (`_plan_ahead`), so nobody meets a gate without one.
 - **The line** (`race_line.gd`, one `RaceLine` in `traffic.gd` for the map): a racer with a plan
   drives its way as one line inside its lane and its junctions' room, with a speed for every
   metre from its grip and its brakes, so it brakes before a bend and holds it like the player's

@@ -179,6 +179,10 @@ def slots(out_dir):
     for sid, chain, x, z, door in sorted(inventory(data), key=lambda r: (FRONT_CHAINS.index(r[1]), r[0])):
         note = notes[chain].get(sid, {})
         row = {"id": sid, "chain": chain, "x": round(x, 1), "z": round(z, 1)}
+        if note.get("fit", {}).get("skip"):
+            # the card keeps this store off its wall (another sign owns it: OP21-F2, a kebab stand's neon)
+            plan.append(dict(row, state="skipped", why="card_skip"))
+            continue
         # the host: the building the node stands in, else the nearest outline within HOST_REACH
         host = None
         for i, r in bgrid.near(x, z, HOST_REACH):

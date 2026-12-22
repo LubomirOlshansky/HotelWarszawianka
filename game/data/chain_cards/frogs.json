@@ -838,7 +838,10 @@
   },
   "9227091920": {
    "real": "likely built into a low red two-storey retail row on Jana Pawła II, small illuminated green lettering over the shop glass, trees and traffic obscure the front and the letters blur together",
-   "conf": "partial"
+   "conf": "partial",
+   "fit": {
+    "skip": "the wall stretch is the kebab stand U WUJKA ERDALA's (zaglebie.gd zag_erdal): its neon and door are there, the FROGS front covered them (OP21-F2)"
+   }
   },
   "9261677237": {
    "real": "possible shop in the low retail row between apartment blocks on Żurawia, a glimpse of bright green lettering on the fascia through dense foliage, too little of the glass or entrance visible to confirm",
