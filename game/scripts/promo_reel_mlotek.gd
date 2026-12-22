@@ -1,5 +1,5 @@
 extends Node3D
-## The Młotek light reel's rig (F 2026-12-22), --reel=mlotek[,START[,bare][,mistN]] (bare: the trees without
+## The Młotek light reel's rig (F 2026-12-22), --reel=mlotek[,START[,bare][,mistN][,fromN]] (bare: the trees without
 ## leaves; mistN: N % of the mist): a 10 s loop at F's frame, a mood and not a joke (F). The first picture is the whole hill lit.
 ## Then the night goes out from the top down until one window is left, alone with a passing tram. One
 ## window answers it, then Smolna 10, then the flats round it, until the hill is lit again and the loop
@@ -130,6 +130,8 @@ static func make(reel: PackedStringArray, map: Node3D, world: Node3D, m: Node) -
 	for word: String in reel:
 		if word.begins_with("mist"):   # mist0 none, mist150 half as much again
 			r._mist_amount = float(word.trim_prefix("mist")) / 100.0
+		elif word.begins_with("from"):   # from50: begin 5.0 s into the loop, to render it in parts
+			r._elapsed = r._start + float(word.trim_prefix("from")) / 10.0
 	r.physics_interpolation_mode = Node.PHYSICS_INTERPOLATION_MODE_OFF
 	r.process_priority = 1000   # after time_of_day.gd, which writes `lights_on` too
 	world.add_child(r)
