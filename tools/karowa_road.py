@@ -495,15 +495,22 @@ def _loop_level(out):
             dx, dz = b[0] - a[0], b[1] - a[1]
             t = max(0.0, min(1.0, ((p[0] - a[0]) * dx + (p[1] - a[1]) * dz) / (dx * dx + dz * dz)))
             best = min(best, (math.dist(p, (a[0] + dx * t, a[1] + dz * t)), hs[i] + (hs[i + 1] - hs[i]) * t))
-        return round(best[1] - 0.05, 2) if best[0] < 7.5 else None
+        return best[1] if best[0] < 7.5 else None
+
+    def lift(p, h, under):
+        v = level(p)
+        return h if v is None else round(v - under if under < 0.1 else min(max(h, v - under), h + 0.25), 2)
     n = 0
     for f in out["fills"]:
-        if f.get("k") == "path" and any(near(f["p"][:2], v) for v in ((-291.0, -923.5), (-306.3, -933.0))):
-            f["h"] = [h if level(p) is None else level(p) for p, h in zip(pairs(f["p"]), f["h"])]
-            n += 1
+        # The outer footway comes up only as far as the road needs (0.25 m at most): lifted more, the
+        # ground under it stands in teeth before its wall.
+        for start, under in (((-291.0, -923.5), 0.35), ((-306.3, -933.0), 0.05)):
+            if f.get("k") == "path" and near(f["p"][:2], start):
+                f["h"] = [lift(p, h, under) for p, h in zip(pairs(f["p"]), f["h"])]
+                n += 1
     for w in out["walls"]:
         if near(w["p"][:2], (-289.31, -923.35)):
-            w["t"] = [h if level(p) is None else level(p) for p, h in zip(pairs(w["p"]), w["t"])]
+            w["t"] = [lift(p, h, 0.35) for p, h in zip(pairs(w["p"]), w["t"])]
             n += 1
     out["fills"] += [{"p": flat(q), "h": hs, "l": l, "r": r, "k": "road", "s": 1} for l, r in ((4.6, 0.05), (0.05, 5.9))]
     return n
