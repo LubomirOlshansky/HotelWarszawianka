@@ -3759,6 +3759,81 @@ func _fil_composer(at: Vector2, y: float) -> void:
 	_b = keep_b
 
 
+## Teatr Narodowy (Plac Teatralny 3, west of the Opera): LoD2's mass in smooth off-white plaster
+## (M_STONE: no painted slots), every face dressed from Street View and the 3D Tiles views (spec
+## docs/landmarks/specs/teatr_narodowy.md): a limestone ground storey of wide piers between tall
+## dark glazed openings, a string course, four storeys of dark-framed windows (the top one a low
+## ribbon) and a cornice.
+const TN_WALL := "#ebe8df"
+const TN_ROOF := "#6e6d68"
+const TN_STONE := Color("#ebe8df")
+const TN_BASE := Color("#cfc3a4")
+const TN_TRIM := Color("#dcd7c8")
+const TN_FRAME := Color("#2c3036")
+const TN_GLASS := Color("#262b32")
+const TN_EAVE := 21.3      ## the cornice's top over the face's ground (LoD2's height)
+const TN_ROWS := [[7.0, 2.2], [10.2, 2.1], [13.4, 2.1], [16.6, 2.0]]   ## sill and height of the window rows
+const TN_BAY := 3.5        ## the upper bay's width along a face
+const TN_GROUND_BAY := 5.8 ## the ground storey's: a pier and an opening
+
+
+func _find_teatr_narodowy() -> void:
+	_add_site("teatr_narodowy", [_landmark("Teatr Narodowy")])
+	if not sites.is_empty() and sites[-1]["key"] == "teatr_narodowy":
+		sites[-1]["skin"] = {"mode": M_STONE, "wall": TN_WALL, "roof": TN_ROOF}
+
+
+func _build_teatr_narodowy(site: Dictionary) -> void:
+	var ring: PackedVector2Array = site["zone"][0]
+	var n := ring.size()
+	for i in n:
+		var a := ring[i]
+		var b := ring[(i + 1) % n]
+		var len := a.distance_to(b)
+		if len < 2.6:
+			continue
+		var dir := (b - a) / len
+		var out := Vector2(dir.y, -dir.x)
+		var mid := (a + b) * 0.5
+		if Geometry2D.is_point_in_polygon(mid + out * 0.6, ring):
+			out = -out
+		if Geometry2D.is_point_in_polygon(mid + out * 0.6, ring):
+			continue
+		_tn_face(a, b, out)
+
+
+## One face: u runs along it with the wall on the left of the walk.
+func _tn_face(a: Vector2, b: Vector2, out: Vector2) -> void:
+	var w := kit_front_out(a, b, out)
+	kit_night("public_dark")
+	var g := minf(map.terrain_height(a.x, a.y), map.terrain_height(b.x, b.y))
+	var margin := minf(0.9, w * 0.2)
+	var bays := maxi(1, roundi((w - margin * 2.0) / TN_BAY))
+	var step := (w - margin * 2.0) / float(bays)
+	var hw := clampf(step * 0.27, 0.5, 0.95)
+	# the limestone ground storey, a plaster slab over it (what the windows stand on), a string
+	# course, the cornice; the runs stop 0.35 m short of the corners so two faces' slabs never
+	# overlap there (coplanar tops)
+	var e := minf(0.35, w * 0.25)
+	kit_ledge(e, w - e, g - 0.1, 6.1, TN_BASE, 0.05)
+	kit_ledge(e, w - e, g + 6.0, TN_EAVE - 6.45, TN_STONE, 0.1)
+	kit_face(0.1)
+	kit_ledge(e, w - e, g + 6.1, 0.35, TN_TRIM, 0.12)
+	if w >= 6.0:  # the short faces of the rounded corner: the neighbours' cornices overlap there
+		kit_cornice(e + 0.5, w - e - 0.5, g + TN_EAVE, TN_TRIM, 0.4, 0.5)
+	var gb := maxi(1, roundi((w - margin * 2.0) / TN_GROUND_BAY))
+	var gstep := (w - margin * 2.0) / float(gb)
+	for k in gb:
+		var u := margin + (k + 0.5) * gstep
+		kit_casement(u, g + 0.7, 4.7, minf(gstep * 0.33, 1.9), TN_FRAME, TN_GLASS, Bars.MULLION, false, TN_BASE.darkened(0.12))
+	for k in bays:
+		var u := margin + (k + 0.5) * step
+		for r: Array in TN_ROWS:
+			kit_casement(u, g + float(r[0]), float(r[1]), hw, TN_FRAME, TN_GLASS, Bars.CROSS, true)
+	if w >= 6.0:
+		kit_ribbon(maxf(margin, 1.6), w - maxf(margin, 1.6), g + 19.4, 1.1, 2.4, TN_FRAME, TN_GLASS)
+
+
 ## Teatr Polski (Karasia 2; Czesław Przybylski, 1912-1913; spec docs/landmarks/specs/teatr_polski.md,
 ## from the Mac's photos and ortho in docs/landmarks/photo-reports/teatr_polski.md, 2026-11-02).
 ## The mass stays LoD2's in its skin (cream-grey render, the hall's green copper roof); the model

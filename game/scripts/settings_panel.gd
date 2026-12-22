@@ -94,6 +94,8 @@ const Feedback := preload("res://scripts/feedback.gd")  # the feedback card (F 2
 const PlayStats := preload("res://scripts/play_stats.gd")  # the build name under the title (fix 3a)
 const NotebookPage := preload("res://scripts/notebook_page.gd")
 const Gamepad := preload("res://scripts/gamepad.gd")  # the gamepad loop
+
+var keys_in_use: Callable
 ## Loop 2e: the camera choice, explicit (it was the CAM button, easy to switch off unnoticed):
 ## on, it follows the car (Point; Classic's default), off it stays put (Fixed camera; Classic
 ## with the camera fixed).
@@ -131,7 +133,7 @@ const RIVALS := [["Luzik", "Easier"], ["Normalnie", "Normal"], ["Ostro", "Harder
 ## F 2026-11-17: DEV's camera view (settings.gd `camera_view`).
 const CAMERA_VIEW := [["Normalny", "Normal"], ["Z góry", "Top"], ["Z lotu", "Aerial"], ["Rising", "Rising"], ["Top+", "Top+"]]
 ## grades.gd SETTING, in its order.
-const GRADE := [["Natura", "Natural"], ["Neon", "Neon"], ["Klasyk", "Classic"]]
+const GRADE := [["Natura", "Natural"], ["Neon", "Neon"], ["Klasyk", "Classic"], ["Taco", "Taco"]]
 ## F (2026-11-07): the camera's angle over the ground (30° the default); 2026-11-24 a fourth choice,
 ## straight down. Camera rework (F 2026-12-05): Klasyczna (the 30° view) or Wznosząca, the rising
 ## chase (follow_camera.gd VIEW_RISING: steeper and wider as the car speeds up); the other angles
@@ -1126,8 +1128,9 @@ func _fill_howto() -> void:
 		_howto.remove_child(c)
 		c.queue_free()
 	var scheme := int(_state.get("controls", 1))
-	var keys := Gamepad.in_use() == false and not DisplayServer.is_touchscreen_available()
-	for sec: Array in howto_sections(scheme, int(_state.get("pads", 0)) == 0, bool(_state.get("follow", scheme != 2)), Gamepad.in_use(), keys):
+	var pad := Gamepad.in_use()
+	var keys := not pad and keys_in_use.is_valid() and bool(keys_in_use.call())
+	for sec: Array in howto_sections(scheme, int(_state.get("pads", 0)) == 0, bool(_state.get("follow", scheme != 2)), pad, keys):
 		_heading(_howto, str(sec[0][0]), str(sec[0][1]))
 		for k in range(1, sec.size()):
 			var l := _text(Lang.pick(str(sec[k][0]), str(sec[k][1])), T_BODY, INK)
@@ -1256,6 +1259,11 @@ func sync(state: Dictionary) -> void:
 	_say(int(state.get("pads", 1)))
 	if feel_lock_note != null:
 		feel_lock_note.visible = bool(state.get("feel_locked", false))
+
+
+## The pause screen's NAPISZ DO AUTORA row (F 21 Dec) opens the same card.
+func open_feedback() -> void:
+	_open_feedback()
 
 
 ## F 2026-11-21: the feedback card over the panel (feedback.gd posts it to the author's form).

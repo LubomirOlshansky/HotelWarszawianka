@@ -18,11 +18,15 @@ signal home_pressed
 signal offer_taken(key: String)
 signal offer_skipped(key: String)
 signal closed
+signal home_layout_changed
+signal home_tick
 ## A ticket's action and the exact activity and chapter for a missed call.
 signal next_pressed(kind: String, id: String)
 signal missed_pressed(tag: String, chapter: String)
 
+const Feedback := preload("res://scripts/feedback.gd")
 const Gamepad := preload("res://scripts/gamepad.gd")
+const Access := preload("res://scripts/access.gd")
 const UiKit := preload("res://scripts/ui_kit.gd")
 const Rules := preload("res://scripts/phone_rules.gd")
 const Lang := preload("res://scripts/lang.gd")
@@ -30,14 +34,14 @@ const Portraits := preload("res://scripts/portraits.gd")
 
 ## Screens v3 (F 14 Dec, mock 3-telefon): a bigger handset in the middle of the screen.
 const PHONE_W := 268.0
+const PHONE_LARGE_W := 316.0
 const PHONE_H := 404.0
 const TILE_H := 64.0
 ## The tiles' height when CO TERAZ? rows stand above them (the phone keeps its height).
 const TILE_H_ROWS := 64.0
 const ROW_H := 44.0
 const EDGE_GAP := 20.0
-## A handset this much shorter than PHONE_H (the iPhone mini's 339 pt safe area) draws CO TERAZ?
-## tighter: smaller title, closer rows, the suggestion's pad and buttons lower (still >= 40 pt).
+## A handset this much shorter than PHONE_H uses closer rows and a compact offer header.
 const SHORT_BY := 30.0
 ## The story SMS on the home: at most this many lines, so the whole phone fits one screen.
 const SMS_LINES := 3
@@ -48,8 +52,6 @@ var pt := 1.0
 var safe := Rect2()
 ## The game's clock for the status line (main.gd: {"hour": float}); the device's when unset.
 var local_clock: Callable
-## The phone owner closes an overlay first and returns true if it used Back.
-var close_overlay: Callable
 
 var _frame: PanelContainer
 var _body: VBoxContainer
@@ -60,6 +62,9 @@ var _head: HBoxContainer
 var opened := false
 var _app := ""
 var _search_id := 0
+var _home_model := {}
+var _home_tick_left := 0.0
+var _feedback: Feedback
 ## The tiles' height now (TILE_H, or TILE_H_ROWS under CO TERAZ?'s rows).
 var _tile_h := TILE_H
 
@@ -68,6 +73,10 @@ func _init() -> void:
 	process_mode = Node.PROCESS_MODE_ALWAYS
 	visible = false
 	set_anchors_preset(Control.PRESET_TOP_LEFT)
+
+
+func _ready() -> void:
+	get_viewport().gui_focus_changed.connect(_keep_feedback_focus)
 
 
 ## Shows the phone, on its home, for `model` (phone_rules.gd `model`).
@@ -87,11 +96,36 @@ func open(model: Dictionary) -> void:
 	show_home(model)
 
 
-func _process(_delta: float) -> void:
-	# A Control under a CanvasLayer has no parent to anchor to: keep it the viewport's size.
+func _process(delta: float) -> void:
+	if not visible:
+		return
+	# A Control under a CanvasLayer has no parent to anchor to.
 	var vp := get_viewport_rect().size
-	if visible and size != vp:
+	if size != vp:
 		size = vp
+		if _app == "":
+			show_home(_home_model)
+		else:
+			_place()
+	if _app == "":
+		_home_tick_left -= delta
+		if _home_tick_left <= 0.0:
+			_home_tick_left = 0.25
+			home_tick.emit()
+
+
+func resize_safe(area: Rect2) -> void:
+	if safe == area:
+		return
+	safe = area
+	if _feedback != null:
+		_feedback.safe = safe
+	if not visible:
+		return
+	size = get_viewport_rect().size
+	if _app == "":
+		show_home(_home_model)
+	else:
 		_place()
 
 
@@ -99,9 +133,59 @@ func close() -> void:
 	if not visible:
 		return
 	visible = false
+	if _feedback_open():
+		_feedback.close()
 	_app = ""
 	_search_id += 1
 	closed.emit()
+
+
+func back() -> void:
+	if not visible:
+		return
+	if _feedback_open():
+		_feedback.close()
+	elif _app == "":
+		close()
+	else:
+		home_pressed.emit()
+
+
+func _feedback_open() -> bool:
+	return _feedback != null and _feedback.visible
+
+
+func open_feedback(where: String) -> void:
+	if _feedback == null:
+		_feedback = Feedback.new()
+		_feedback.name = "FeedbackCard"
+		_feedback.visible = false
+		add_child(_feedback)
+		_feedback.closed.connect(_feedback_closed)
+	_frame.focus_behavior_recursive = Control.FOCUS_BEHAVIOR_DISABLED
+	Gamepad.drop_focus(_frame)
+	_feedback.pt = pt
+	_feedback.safe = safe
+	_feedback.where = where
+	_feedback.open()
+
+
+func _keep_feedback_focus(focused: Control) -> void:
+	if _feedback_open() and (focused == null or not _feedback.is_ancestor_of(focused)):
+		var close_button := _feedback.find_child("close", true, false) as Button
+		close_button.grab_focus()
+
+
+func _feedback_closed() -> void:
+	_frame.focus_behavior_recursive = Control.FOCUS_BEHAVIOR_INHERITED
+	if visible and _app == "":
+		_focus_pad("app_cotam")
+		home_layout_changed.emit()
+
+
+func shows_trip() -> bool:
+	return visible and _app == "" and not _feedback_open() and _home_model.get("next", {}).get("kind") == "trip" \
+			and _body.has_node("next_ticket")
 
 
 func is_open() -> bool:
@@ -125,33 +209,43 @@ func _gui_input(event: InputEvent) -> void:
 
 
 ## Astra bug hunt 2026-12-07 C09: the phone owns Back while the driving tree is paused.
-func _unhandled_input(event: InputEvent) -> void:
+func _input(event: InputEvent) -> void:
 	if not visible:
 		return
 	var key := event as InputEventKey
-	if Gamepad.closes(event) or (key != null and key.pressed and not key.echo
-			and (key.keycode == KEY_ESCAPE or key.physical_keycode == KEY_ESCAPE)):
-		if close_overlay.is_valid() and bool(close_overlay.call()):
-			if Gamepad.in_use():
-				_focus_pad()
-		elif _app == "":
-			close()
-		else:
-			home_pressed.emit()
-		get_viewport().set_input_as_handled()
-	elif event is InputEventJoypadButton and event.is_pressed():
+	if Gamepad.closes(event) or event.is_action_pressed("ui_cancel") or (key != null
+			and key.pressed and not key.echo and (key.keycode == KEY_ESCAPE or key.physical_keycode == KEY_ESCAPE)):
 		Gamepad.note(event)
-		var focused := get_viewport().gui_get_focus_owner()
-		if focused == null or not _body.is_ancestor_of(focused):
-			_focus_pad()
+		get_viewport().set_input_as_handled()
+		back()
+	elif _feedback_open() and event is InputEventJoypadButton and event.is_pressed():
+		Gamepad.note(event)
+		_keep_feedback_focus(get_viewport().gui_get_focus_owner())
+
+
+func _unhandled_input(event: InputEvent) -> void:
+	if not visible or not (event is InputEventJoypadButton and event.is_pressed()):
+		return
+	if _feedback_open():
+		get_viewport().set_input_as_handled()
+		return
+	Gamepad.note(event)
+	var focused := get_viewport().gui_get_focus_owner()
+	if focused == null or not _body.is_ancestor_of(focused):
+		_focus_pad()
 
 
 # --- the screens ---------------------------------------------------------------------------------
 
 func show_home(model: Dictionary) -> void:
+	var focused := get_viewport().gui_get_focus_owner()
+	var focus_name := str(focused.name) if focused != null and _body.is_ancestor_of(focused) else ""
+	_home_model = model
 	_app = ""
 	_search_id += 1
 	_clear()
+	# Keep the same wrapping width while trying each one-page layout.
+	_scroll.vertical_scroll_mode = ScrollContainer.SCROLL_MODE_SHOW_NEVER
 	_status_strip()
 	var short := _frame_size().y < (PHONE_H - SHORT_BY) * pt
 	_body.add_theme_constant_override("separation", UiKit.px(5.0 if short else 7.0, pt))
@@ -160,7 +254,6 @@ func show_home(model: Dictionary) -> void:
 	var head := _label(model.get("title", ["", ""]), "title")
 	head.name = "title"
 	head.add_theme_font_override("font", UiKit.title_font())
-	head.add_theme_font_size_override("font_size", UiKit.px(16.0, pt))
 	head.add_theme_color_override("font_color", UiKit.INK)
 	head.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	head.size_flags_horizontal = Control.SIZE_EXPAND_FILL
@@ -175,16 +268,19 @@ func show_home(model: Dictionary) -> void:
 		rows += 1
 	var active: Array = model.get("active", [])
 	if not active.is_empty():
+		var work := VBoxContainer.new()
+		work.add_theme_constant_override("separation", UiKit.px(4.0, pt))
 		var route := _button("active_route", Rules.words("story_route"), UiKit.Kind.SECONDARY, 0.0)
 		route.pressed.connect(func() -> void: next_pressed.emit("active", ""))
-		var objective := _wrap(active, "body")
-		_body.add_child(objective)
-		_body.add_child(route)
+		work.add_child(_wrap(active, "body"))
+		work.add_child(route)
+		_body.add_child(work)
 		rows += 1
 	if not nx.is_empty():
 		_next_ticket(nx, short)
 		rows += 1
-	for e: Dictionary in model.get("missed", []):
+	var misses: Array = model.get("missed", [])
+	for e: Dictionary in misses:
 		var tag := str(e["tag"])
 		var b := _missed_row("missed_" + tag, e)
 		b.pressed.connect(func() -> void: missed_pressed.emit(tag, str(e.get("story", ""))))
@@ -199,10 +295,11 @@ func show_home(model: Dictionary) -> void:
 		tiles.add_child(_tile(a))
 	_body.add_child(tiles)
 	_home_bar(false)
-	_fit_home(tiles, model.get("apps", []))
+	_fit_home(tiles, model.get("apps", []), misses)
 	_tile_neighbours(tiles)
-	if Gamepad.in_use():
-		_focus_pad()  # after the fit: it makes the tiles again
+	if not _feedback_open() and (Gamepad.in_use() or focus_name != ""):
+		_focus_pad(focus_name)  # after the fit: it makes the tiles again
+	home_layout_changed.emit()
 
 
 ## The D-pad walks the app tiles along their row (C09): left and right are the tile beside, never
@@ -228,11 +325,11 @@ func _over() -> float:
 ## F 18 Dec: the home is one page, never a scroll. When the rows (story, trip, missed calls) leave no
 ## room, in this order: the app tiles get lower (never under 44 pt; Codex review of the one offer PR 5),
 ## the story SMS keeps two lines, the home bar goes (a tap outside, the phone button or Back puts
-## the phone away as well), another friend's missed call folds into a CALL BACK chip in the status
+## the phone away as well), another friend's missed call folds into a named callback in the status
 ## row (in the title's place), the SMS keeps one line, and last the next suggestion goes (ZADANIA
-## stays on its tile; work under way never gives way). A later step frees whole lines, so the tiles then take back what is left:
-## no step is taken, and no room is left empty, while the page has space (check_phone_hub).
-func _fit_home(tiles: GridContainer, apps: Array) -> void:
+## stays on its tile; work under way never gives way). Recheck the SMS and bar before growing tiles
+## into the room freed by a later step.
+func _fit_home(tiles: GridContainer, apps: Array, misses: Array) -> void:
 	var lines := ceili(apps.size() / 4.0)
 	if lines == 0:
 		return
@@ -241,28 +338,36 @@ func _fit_home(tiles: GridContainer, apps: Array) -> void:
 	var sms := _body.find_child("story_sms", true, false) as Label
 	if _over() > 0.0 and sms != null:
 		sms.max_lines_visible = 2
-	var bar := _body.get_node_or_null("close")
-	if _over() > 0.0 and bar != null:
+	var bar: Node
+	if _over() > 0.0:
+		bar = _body.get_node("close")
 		_body.remove_child(bar)
-		bar.queue_free()
 	var missed := _body.find_children("missed_*", "Button", false, false)
 	if _over() > 0.0 and not missed.is_empty():
-		_missed_chip(missed[0] as Button)
+		_missed_chip(missed[0] as Button, misses[0])
 	if _over() > 0.0 and sms != null:
 		sms.max_lines_visible = 1
 	var nx := _body.get_node_or_null("next_ticket")
 	if _over() > 0.0 and nx != null:
 		_body.remove_child(nx)
 		nx.queue_free()
-		# The ticket freed more than a line: the SMS takes back the lines that fit again.
-		if sms != null:
-			var had := sms.max_lines_visible
-			for n in range(SMS_LINES, had, -1):
-				sms.max_lines_visible = n
-				if _over() <= 0.0:
-					break
-				sms.max_lines_visible = had
+	_restore_sms_lines(sms, 2)
+	if bar != null:
+		_body.add_child(bar)
+		if _over() > 0.0:
+			_body.remove_child(bar)
+			bar.queue_free()
+	_restore_sms_lines(sms, SMS_LINES)
 	_tile_rows(tiles, apps, minf(top, _tile_h - _over() / pt / lines))
+
+
+func _restore_sms_lines(sms: Label, lines: int) -> void:
+	if sms == null or sms.max_lines_visible >= lines:
+		return
+	var previous := sms.max_lines_visible
+	sms.max_lines_visible = lines
+	if _over() > 0.0:
+		sms.max_lines_visible = previous
 
 
 ## Makes the app tiles again at `h` points tall, never under 44 pt (no-op if unchanged).
@@ -306,23 +411,38 @@ func show_offer(key: String, title: Array, offer: Dictionary, colour: Color) -> 
 	_app = key
 	_search_id += 1
 	_clear()
-	_status_strip()
+	var compact := _frame_size().y < (PHONE_H - SHORT_BY) * pt
+	if not compact:
+		_status_strip()
 	_header(title, colour)
 	var col := VBoxContainer.new()
 	col.name = "offer"
 	col.size_flags_vertical = Control.SIZE_EXPAND_FILL
 	col.alignment = BoxContainer.ALIGNMENT_CENTER
 	col.add_theme_constant_override("separation", UiKit.px(UiKit.GAP, pt))
+	var summary: BoxContainer = col
+	if compact:
+		summary = HBoxContainer.new()
+		summary.alignment = BoxContainer.ALIGNMENT_CENTER
+		summary.add_theme_constant_override("separation", UiKit.px(UiKit.GAP, pt))
+		col.add_child(summary)
 	var who := str(offer.get("who", ""))
-	var face := Portraits.badge(72.0 * pt)
-	face.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
-	Portraits.set_badge(face, who, colour)
-	col.add_child(face)
-	var t := _label(offer["title"], "label")
+	if who != "":
+		var face := Portraits.badge((48.0 if compact else 72.0) * pt)
+		face.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
+		face.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+		Portraits.set_badge(face, who, colour)
+		summary.add_child(face)
+	var heading: Array = offer["title"]
+	var t := _label([str(heading[0]).trim_prefix(str(title[0]) + " · "),
+			str(heading[1]).trim_prefix(str(title[1]) + " · ")], "body", UiKit.T_META)
+	t.name = "offer_title"
 	t.add_theme_color_override("font_color", colour)
-	t.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	t.horizontal_alignment = HORIZONTAL_ALIGNMENT_LEFT if compact and who != "" else HORIZONTAL_ALIGNMENT_CENTER
+	t.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+	t.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	t.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-	col.add_child(t)
+	summary.add_child(t)
 	var b := _label(offer["body"], "body")
 	b.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	b.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
@@ -400,14 +520,16 @@ func _place() -> void:
 	_frame.position = Vector2(area.position.x + (area.size.x - _frame.size.x) * 0.5, area.position.y + (area.size.y - _frame.size.y) * 0.5)
 
 
-## The handset's size in the safe area: PHONE_W x PHONE_H, less where the screen is smaller.
+## The handset gets more width for large text and stays inside the safe area.
 func _frame_size() -> Vector2:
 	var area := safe if safe.size.x > 0.0 else Rect2(Vector2.ZERO, get_viewport_rect().size)
-	return Vector2(minf(PHONE_W * pt, area.size.x - 24.0 * pt), minf(PHONE_H * pt, area.size.y - 16.0 * pt))
+	var width := PHONE_LARGE_W if Access.text_scale > 1.0 else PHONE_W
+	return Vector2(minf(width * pt, area.size.x - 24.0 * pt), minf(PHONE_H * pt, area.size.y - 16.0 * pt))
 
 
 func _clear() -> void:
 	_place()
+	_scroll.vertical_scroll_mode = ScrollContainer.SCROLL_MODE_AUTO
 	_scroll.scroll_vertical = 0
 	_body.add_theme_constant_override("separation", UiKit.px(8.0, pt))
 	for c in _body.get_children():
@@ -471,8 +593,15 @@ func _home_bar(focus := true) -> void:
 
 
 ## Start on the first enabled control on every screen so the D-pad has a focus target.
-func _focus_pad() -> void:
+func _focus_pad(preferred := "") -> void:
+	if _feedback_open():
+		return
 	Gamepad.focus_all(_body, pt)
+	if preferred != "":
+		var button := _body.find_child(preferred, true, false) as Button
+		if button != null and not button.disabled:
+			button.grab_focus()
+			return
 	for child: Node in _body.find_children("*", "Button", true, false):
 		var button := child as Button
 		if not button.disabled:
@@ -486,8 +615,8 @@ func _button(name_: String, words: Array, kind: int, min_w := 120.0) -> Button:
 	b.text = _pick(words)
 	b.focus_mode = Control.FOCUS_NONE
 	b.size_flags_horizontal = Control.SIZE_EXPAND_FILL if min_w > 0.0 else Control.SIZE_SHRINK_BEGIN
-	b.custom_minimum_size = Vector2(min_w * pt, UiKit.TOUCH * pt)
-	UiKit.style_button(b, kind, pt)
+	b.custom_minimum_size = Vector2(maxf(min_w, UiKit.HIT_MIN) * pt, UiKit.HIT_MIN * pt)
+	UiKit.style_button(b, kind, pt, UiKit.T_META * Access.text_scale)
 	return b
 
 
@@ -513,19 +642,20 @@ func _row(name_: String, title: Array, sub: Array, colour: Color) -> Button:
 	s.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	s.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
 	words.add_child(s)
+	b.custom_minimum_size.y = maxf(b.custom_minimum_size.y, t.get_line_height() + s.get_line_height())
 	b.add_child(words)
 	_body.add_child(b)
 	return b
 
 
-func _story_panel(name_: String) -> VBoxContainer:
+func _story_panel(name_: String, vertical_pad := 8.0) -> VBoxContainer:
 	var ticket := PanelContainer.new()
 	ticket.name = name_
 	var pad := StyleBoxEmpty.new()
 	pad.content_margin_left = 12.0 * pt
 	pad.content_margin_right = 12.0 * pt
-	pad.content_margin_top = 8.0 * pt
-	pad.content_margin_bottom = 8.0 * pt
+	pad.content_margin_top = vertical_pad * pt
+	pad.content_margin_bottom = vertical_pad * pt
 	ticket.add_theme_stylebox_override("panel", pad)
 	ticket.draw.connect(func() -> void: UiKit.draw_ticket_v3(ticket, ticket.size, pt, true, UiKit.RAISED))
 	var stack := VBoxContainer.new()
@@ -539,7 +669,7 @@ func _story_panel(name_: String) -> VBoxContainer:
 ## the kicker and the chapter's name on one line each, the SMS in at most three lines, and CALL beside
 ## CHAPTERS in one row. The blocker reason replaces CALL.
 func _story_ticket(story: Dictionary) -> void:
-	var stack := _story_panel("story_ticket")
+	var stack := _story_panel("story_ticket", 6.0)
 	var byline := HBoxContainer.new()
 	byline.add_theme_constant_override("separation", UiKit.px(8.0, pt))
 	byline.mouse_filter = Control.MOUSE_FILTER_IGNORE
@@ -663,38 +793,36 @@ func show_skip_confirmation(id: String, is_opening: bool, blocked := false) -> v
 
 
 func _wrap(words: Array, role: String) -> Label:
-	var label := _label(words, role)
+	var label := _label(words, role, UiKit.T_META)
 	label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	label.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	label.add_theme_font_size_override("font_size", UiKit.px(UiKit.T_META, pt))
 	return label
 
 
-## Screens v3: CO TERAZ?'s suggestion as a small ticket: the kind's kicker, the friend's face, the
-## title and where, then PROWADŹ (the same press as the old row) and ZADANIA (the quests app).
+## The destination or item uses the full ticket width. The context and action share a footer.
 func _next_ticket(nx: Dictionary, short := false) -> void:
-	# F 18 Dec (one screen, no scroll): one row, the face, the kind with the title and where, and the
-	# go button on the right; ZADANIA stays on its app tile below.
 	var t := PanelContainer.new()
 	t.name = "next_ticket"
 	var pad := StyleBoxEmpty.new()
-	var p := 6.0 if short else 8.0
+	var p := 4.0 if short else 8.0
 	pad.content_margin_left = 12.0 * pt
 	pad.content_margin_right = 10.0 * pt
 	pad.content_margin_top = p * pt
 	pad.content_margin_bottom = p * pt
 	t.add_theme_stylebox_override("panel", pad)
 	t.draw.connect(func() -> void: UiKit.draw_ticket_v3(t, t.size, pt, true, UiKit.RAISED))
+	var stack := VBoxContainer.new()
+	stack.add_theme_constant_override("separation", 0)
+	t.add_child(stack)
+	var ti := _label(nx["title"], "body")
+	ti.name = "route_name"
+	ti.add_theme_font_override("font", UiKit.font_for(600))
+	ti.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	stack.add_child(ti)
 	var row := HBoxContainer.new()
 	row.add_theme_constant_override("separation", UiKit.px(8.0, pt))
 	row.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	t.add_child(row)
-	var who := str(nx.get("face", ""))
-	if who != "":
-		var face := Portraits.badge(32.0 * pt)
-		Portraits.set_badge(face, who, nx.get("colour", UiKit.GOLD))
-		face.size_flags_vertical = Control.SIZE_SHRINK_CENTER
-		row.add_child(face)
+	stack.add_child(row)
 	var words := VBoxContainer.new()
 	words.add_theme_constant_override("separation", 0)
 	words.size_flags_horizontal = Control.SIZE_EXPAND_FILL
@@ -703,21 +831,18 @@ func _next_ticket(nx: Dictionary, short := false) -> void:
 	row.add_child(words)
 	var k := _line(Rules.words("k_" + str(nx["kind"])), "label")
 	k.add_theme_font_override("font", UiKit.caps_font(600, 1.3, pt))
-	k.add_theme_font_size_override("font_size", UiKit.px(UiKit.T_LABEL, pt))
 	k.add_theme_color_override("font_color", UiKit.GOLD)
 	words.add_child(k)
-	var ti := _line(nx["title"], "body")
-	ti.add_theme_font_override("font", UiKit.font_for(600))
-	ti.add_theme_font_size_override("font_size", UiKit.px(15.0, pt))
-	words.add_child(ti)
-	words.add_child(_line(nx["sub"], "sub"))
+	var sub := _label(nx.get("distance", nx["sub"]), "sub")
+	sub.name = "route_detail"
+	sub.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	words.add_child(sub)
 	var go := _button("next", ["", ""], UiKit.Kind.PRIMARY, 0.0)
-	var verb := _label(Rules.words(nx["verb"]), "label")
+	var verb := _label(Rules.words(nx["verb"]), "label", UiKit.T_META)
 	verb.name = "verb"
 	var verb_font := UiKit.caps_font(600, 0.8, pt)
-	var verb_size := UiKit.px(12.5, pt)
 	verb.add_theme_font_override("font", verb_font)
-	verb.add_theme_font_size_override("font_size", verb_size)
+	var verb_size := verb.get_theme_font_size("font_size")
 	verb.add_theme_color_override("font_color", UiKit.ON_GOLD)
 	verb.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	verb.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
@@ -731,29 +856,40 @@ func _next_ticket(nx: Dictionary, short := false) -> void:
 	_body.add_child(t)
 
 
-## The crowded home's missed call (Kebabulo plan E, review E2): the row folds into a red "☎ CALL BACK ›"
-## chip in the status row, in the title's place, at a full touch height; it presses like the row.
-func _missed_chip(row: Button) -> void:
+## The crowded home puts the callback in the status strip. Only the caller name can ellipsise.
+func _missed_chip(row: Button, entry: Dictionary) -> void:
 	var strip := _body.get_node("status") as HBoxContainer
-	var head := strip.get_node_or_null("title")
-	var chip := Button.new()
-	chip.name = row.name
-	chip.focus_mode = Control.FOCUS_NONE
-	chip.text = "☎ " + _pick(Rules.words("b_callback"))
-	chip.custom_minimum_size = Vector2(0.0, UiKit.HIT_MIN * pt)
-	chip.size_flags_horizontal = Control.SIZE_SHRINK_CENTER | Control.SIZE_EXPAND
-	UiKit.style_button(chip, UiKit.Kind.SECONDARY, pt)
-	chip.add_theme_font_override("font", UiKit.caps_font(600, 0.8, pt))
-	chip.add_theme_font_size_override("font_size", UiKit.px(UiKit.T_LABEL, pt))
-	for c in ["font_color", "font_hover_color", "font_pressed_color"]:
-		chip.add_theme_color_override(c, UiKit.ALERT)
+	var head := strip.get_node("title")
+	var clock := strip.get_child(0) as Control
+	clock.size_flags_horizontal = Control.SIZE_SHRINK_BEGIN
+	var chip := _button(str(row.name), ["", ""], UiKit.Kind.SECONDARY, 0.0)
+	chip.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	chip.accessibility_name = _pick(entry["title"]) + " · " + _pick(Rules.words("b_callback"))
+	var words := HBoxContainer.new()
+	words.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	chip.add_child(words)
+	words.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	words.offset_left = 6.0 * pt
+	words.offset_right = -6.0 * pt
+	var icon := _label(["☎", "☎"], "body", UiKit.T_META)
+	icon.add_theme_color_override("font_color", UiKit.ALERT)
+	words.add_child(icon)
+	var caller := _line(entry["caller"], "body")
+	caller.name = "missed_caller"
+	caller.add_theme_color_override("font_color", UiKit.ALERT)
+	words.add_child(caller)
+	var count := str(entry["more"])
+	if count != "":
+		var more := _label([count, count], "body", UiKit.T_META)
+		more.name = "missed_count"
+		more.add_theme_color_override("font_color", UiKit.ALERT)
+		words.add_child(more)
 	for c in row.pressed.get_connections():
 		chip.pressed.connect(c["callable"])
 	strip.add_child(chip)
 	strip.move_child(chip, 1)
-	if head != null:
-		strip.remove_child(head)
-		head.queue_free()
+	strip.remove_child(head)
+	head.queue_free()
 	_body.remove_child(row)
 	row.queue_free()
 
@@ -763,9 +899,9 @@ func _missed_row(name_: String, e: Dictionary) -> Button:
 	var b := Button.new()
 	b.name = name_
 	b.focus_mode = Control.FOCUS_NONE
-	b.custom_minimum_size = Vector2(0, ROW_H * pt)
+	b.custom_minimum_size = Vector2(UiKit.HIT_MIN, ROW_H) * pt
 	b.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	UiKit.style_button(b, UiKit.Kind.SECONDARY, pt)
+	UiKit.style_button(b, UiKit.Kind.SECONDARY, pt, UiKit.T_META * Access.text_scale)
 	for st in ["normal", "hover"]:
 		var box := (b.get_theme_stylebox(st) as StyleBoxFlat).duplicate() as StyleBoxFlat
 		box.border_color = Color(UiKit.ALERT, 0.55)
@@ -784,7 +920,6 @@ func _missed_row(name_: String, e: Dictionary) -> Button:
 		row.add_child(face)
 	var t := _label(e["title"], "body")
 	t.add_theme_font_override("font", UiKit.font_for(600))
-	t.add_theme_font_size_override("font_size", UiKit.px(13.0, pt))
 	t.add_theme_color_override("font_color", UiKit.ALERT)
 	t.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	t.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
@@ -792,12 +927,13 @@ func _missed_row(name_: String, e: Dictionary) -> Button:
 	t.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	t.max_lines_visible = 2
 	t.custom_minimum_size = Vector2(80.0, 40.0) * pt  # an autowrapped label has no size of its own
-	t.add_theme_constant_override("line_spacing", UiKit.px(-3.0, pt))
+	var line_spacing := roundi(-3.0 * pt)
+	t.add_theme_constant_override("line_spacing", line_spacing)
+	b.custom_minimum_size.y = maxf(b.custom_minimum_size.y, 2.0 * t.get_line_height() + line_spacing)
 	t.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
 	row.add_child(t)
-	var cb := _label(Rules.words("b_callback"), "body")
+	var cb := _label(Rules.words("b_callback"), "label")
 	cb.add_theme_font_override("font", UiKit.caps_font(600, 0.8, pt))
-	cb.add_theme_font_size_override("font_size", UiKit.px(UiKit.T_LABEL, pt))
 	cb.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
 	row.add_child(cb)
 	b.add_child(row)
@@ -811,8 +947,8 @@ func _tile(a: Dictionary) -> Button:
 	b.focus_mode = Control.FOCUS_NONE
 	b.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	b.size_flags_vertical = Control.SIZE_EXPAND_FILL
-	b.custom_minimum_size = Vector2(0, _tile_h * pt)
-	UiKit.style_button(b, UiKit.Kind.SECONDARY, pt, UiKit.T_SUB, 14.0)
+	b.custom_minimum_size = Vector2(UiKit.HIT_MIN, _tile_h) * pt
+	UiKit.style_button(b, UiKit.Kind.SECONDARY, pt, UiKit.T_META * Access.text_scale, 14.0)
 	var col: Color = a["colour"]
 	var on := bool(a["enabled"])
 	var words := VBoxContainer.new()
@@ -851,12 +987,10 @@ func _tile(a: Dictionary) -> Button:
 	holder.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	holder.add_child(icon)
 	words.add_child(holder)
-	var t := _label(a["title"], "body")
+	var t := _label(a["title"], "label")
 	t.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	t.add_theme_color_override("font_color", UiKit.INK if on else UiKit.FAINT)
 	t.add_theme_font_override("font", UiKit.caps_font(600, 0.8, pt))
-	t.add_theme_font_size_override("font_size", UiKit.px(UiKit.T_LABEL, pt))
-	t.uppercase = true
 	# PT-94 (Autopilot 14 Dec, 1266x585): ZADANIA ran edge to edge of its tile; a name wider than
 	# its tile less 2 pt a side drops the caps' tracking.
 	t.resized.connect(func() -> void:
@@ -921,11 +1055,13 @@ func _draw_glyph(c: Control, key: String, disc: Color, ink: Color) -> void:
 			c.draw_polyline(PackedVector2Array([e.position, m + Vector2(0, r * 0.05), Vector2(e.end.x, e.position.y)]), ink, maxf(2.0, r * 0.09))
 
 
-func _label(pair: Array, role: String) -> Label:
+func _label(pair: Array, role: String, points := -1.0) -> Label:
 	var l := Label.new()
 	l.text = _pick(pair)
 	l.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	UiKit.style_label(l, role, pt)
+	if points < 0.0:
+		points = UiKit.T_LABEL if role == "label" else maxf(UiKit.T_META, UiKit.role_size(role))
+	UiKit.style_label(l, role, pt, points * Access.text_scale)
 	return l
 
 

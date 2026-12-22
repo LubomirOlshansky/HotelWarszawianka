@@ -29,6 +29,11 @@ text, site, docs, object polish, applying a spec, CI and check fixes. **Haiku**:
 logs, waiting on CI. Agent files carry their model; a brief does not override it. A worker that
 comes back with an open question sends that question to Opus; the task is not re-run a tier up.
 
+These names are aliases for the newest model (2026-12-21: Opus 5.6, Sonnet 5.6, Haiku 5.5, Fable
+5.2; 5.6 needs Claude Code 2.1.354 or later, `claude update`), so agents, skills and briefs name no
+version. **Effort** defaults to `medium` on these models: agent files set their own; raise a
+session to `high` for a root cause, map geometry, performance or gameplay design.
+
 **Codex** (F, 2026-12-10): Sol (high effort) is the default for builds, reviews and critiques.
 Astra only when the best is needed: a whole-game bug hunt or a cross-system architecture plan.
 Astra means `gpt-6.3-astra` (F, 2026-12-11); never fall back to 6.2 Astra.

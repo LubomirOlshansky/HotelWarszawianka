@@ -173,6 +173,8 @@ layers 2.5 cm apart, never through `_wall`, no new material, no draw call.
 | `kit_stair_strip(u, y0, y1, hw, frame, glass, floor := 2.8, cool := false)` | a staircase's glazing: a frame strip and a pane a floor, each lit by its own chance. `cool` uses the steady blue-white pavilion tone | 2 + 2 a floor |
 | `kit_ribbon(u0, u1, y, h, step, frame, glass)` | a ribbon window: a frame band, a pane a bay with the frame showing between as mullions, a shaded lip | 4 + 2 a bay |
 | `kit_curtain(u0, u1, y0, y1, bay, floor, glass, spandrel, mullion)` | a curtain wall: the spandrel field, a vision pane per bay and floor (lit pane by pane), a mullion line at every bay edge | 2 + 2 a pane + 2 a mullion |
+| `kit_slotted_wall(u0, u1, y0, y1, slots, wall, glass, glass_mode := M_GLASS, head_h := 3.0, sill_h := 0.0, depth := 0.45)` | a full-height architectural pier frame with 3D piers standing `depth` proud of recessed full-height glass slots (`slots`: `[s0, s1]` pairs), a top header band `head_h` tall, optional base band and reveal cheeks (Atlas Tower, 2026-12-20) | 12 + 10 a slot |
+| `kit_ring_spandrels(arc, centre, y0, y1, bands, band_h, col, proud := 0.45, glass := PAL_GLASS_NAVY, glass_mode := M_SKIN + S_MIRROR / 16)` | `bands` overhanging horizontal ring spandrels along a curved `arc` with shaded soffits, top ledges, closed ends and recessed mirror-glass strips between them (Atlas Tower, 2026-12-20) | 12 + (6·bands + 2·(bands−1)) per arc segment |
 | `kit_display_window(u, y0, y1, hw, frame, glass, display, door)` | Tall framed shop pane with a high transom and optional door mullion. Selected lower displays take the shared golden pavilion tone from dusk to dawn. | 6–8 |
 | `kit_shopfront(u, y0, y1, hw, frame, glass, fascia, awning := none)` | one shop: frame, window and door leaf lit together, a fascia band for the sign, a sloped awning when `awning` is opaque | 8 (10 with the awning) |
 | `kit_letters(text, u, y, h, colour, mode := M_STONE, heavy := false)` | Centred sign lettering in the shared pixel font. Heavy strokes are 50% wider. The M_LAMP mode glows at night. | 2 per merged pixel rectangle |
@@ -197,6 +199,8 @@ A casement or casement grid can set `lights = false` to use dark night glass wit
 `kit_balcony_run` with `Rail.STONE_BALUSTERS` makes an open stone balustrade with a continuous coping, a low rail base and shaped supports on the front and both returns. Budget the supports with `balcony_balusters` in addition to the slab.
 
 `kit_curved_balcony_run` makes a shallow half-elliptic slab and an open iron rail in five facets. Use it for a single shallow curved balcony, such as the upper outside bays on Smolna 32–34.
+
+`kit_terrace_rail` wraps a continuous glass terrace balustrade (`M_GLASS`) under a slim metal cap rail around any plan ring, standing `inset` inboard of the ring edge (4 triangles per edge; The Form's stepped terraces).
 
 ### Balconies
 

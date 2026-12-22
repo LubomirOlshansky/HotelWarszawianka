@@ -59,6 +59,7 @@ Everything below the clock is a layer with numbers of its own. Checked against t
 | Floodlit stone | `facade_kit.gd` `FLOODLIT_SITES`, `FLOOD_SOFT/CREAM/WARM/COOL`. The shader uses `palace_flood` and `floodlight` | four presets packed into material codes | `lights_on` |
 | Palace of Culture | `map_builder.gd` `_set_floodlit`, `palace_lights.gd`, `event_day.gd` | `flood_mode`, `flood_a/b` per date | `lights_on`, the date |
 | Street lamps: pools on the ground | `tools/bake_lights.py` to `lights.bin`, `night.gdshaderinc` `lamp_pool` | `STREET_WARM`, `STREET_WARM_POOL`, `LED` (equal to `night_look.gd`'s), `POOL_*` | `lights_on` |
+| Bridge night profile | `landmarks/river.gd` and `building.gdshader` for Świętokrzyski, `tools/bake_lights.py` to `lights.bin` for bridge decks | Graded stays, deck-relative pylon uplight, and a directional `BRIDGE_POOL_*` lamp profile on bridge decks | `lights_on` |
 | Street lamps: heads and halos | `map_builder.gd` `WARM_GLOW`, `LED_GLOW` (aliases of `night_look.gd`'s), `fixture.gdshader`, `glow.gdshader` | colours baked per instance | `lights_on` |
 | Lamp wash on walls, trees, people | `building`, `foliage`, `actor`, `steps_props` shaders | gains 1.6, 2.0, 1.4, 1.4 | `lamp_light()` |
 | Aviation lamps (C1) | `map_builder.gd` `AVIATION_*` | 7 constants | group `night_lights` |

@@ -138,6 +138,7 @@ const LM_BLOCKS := [
 	"1429046485", "237168197",  # WKD entrance by Varso: the canopy and the buried station (site mw_varso, M1)
 	"6520917",  # Grzybowska 77 (Bellona): the brick house from F's photos
 	"905863487",  # Unique Tower's north and shoulder outline, rebuilt by the unique site
+	"43281055",  # Dom Polonii (Krakowskie Przedmieście 64): built whole in churches.gd (`dom_polonii`)
 	"924778878",  # Central Point's own podium and tower use one landmark site
 	"147009436",  # The two Trachtenberg ranges and the courtyard link are built whole
 	"141043447",  # Kino Muranów: whole complex (podium + residential blocks) rebuilt in muranow.gd

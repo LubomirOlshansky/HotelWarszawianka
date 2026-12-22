@@ -80,4 +80,11 @@ static func verdict(ms: int, goal: Dictionary) -> String:
 	var d := int(goal.get("ms", 0)) - ms
 	if d == 0:
 		return Words.w("appeal_dead_heat")
-	return Words.w("appeal_approved_by" if d > 0 else "appeal_denied_by") % ("%.3f" % (absf(d) / 1000.0))
+	return Words.w("appeal_approved_by" if d > 0 else "appeal_denied_by") % ("%d.%03d" % [absi(d) / 1000, absi(d) % 1000])
+
+
+## The stamp and verdict use the same rounded-millisecond comparison.
+static func stamp_key(ms: int, goal: Dictionary) -> String:
+	if goal.is_empty() or ms == int(goal["ms"]):
+		return "stamp_filed"
+	return "stamp_approved" if ms > 0 and ms < int(goal["ms"]) else "stamp_retry"

@@ -2,4 +2,4 @@
 
 ## Decisions
 
-- ADR-0045 (occupancy reads the ledger uses; same shader path, no new global)
+- ADR-0051 (occupancy reads the ledger uses; same shader path, no new global)

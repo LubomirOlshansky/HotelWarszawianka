@@ -1,4 +1,4 @@
-# ADR-0045: One glass profile ledger, and a glass_mode global per tier
+# ADR-0051: One glass profile ledger, and a glass_mode global per tier
 
 - Status: accepted
 - Date: 2026-12-21

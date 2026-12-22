@@ -5,5 +5,5 @@
 
 ## Decisions
 
-- ADR-0045 (glass profile ledger and the glass_mode global)
+- ADR-0051 (glass profile ledger and the glass_mode global)
 - ADR-0004 (applies: glass_mode is 0 on Low and on the Adreno lite shader)

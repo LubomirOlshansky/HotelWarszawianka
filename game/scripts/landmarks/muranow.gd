@@ -7815,3 +7815,158 @@ func _fort_legionow_facades(ring: PackedVector2Array, brick: Color) -> void:
 		if i == 39:
 			kit_gateway(width * 0.53, _g + 0.11, 2.72, 1.36, accent)
 			kit_lobby(width * 0.53 - 0.66, width * 0.53 + 0.66, 2.15, Color("#af916b"))
+
+
+# --- Mazowieckie Biuro Planowania Regionalnego, the 86 m slab (F, 2026-12-20) -----------------
+# Spec docs/landmarks/specs/mbpr.md. One concrete-panel slab of the 1970s, 86 x 15.6 m, long axis
+# 14.4 degrees off north: the main block (51 m), a stair core between it and the south block that
+# stands 3 m higher and keeps its west face 1.7 m back behind two dark slits, and the south block
+# (48 m). OpenStreetMap maps it twice (a 51 m ring of 18 corners and a 54 m ring of 8 corners
+# standing inside it), so the old city drew the 54 m box poking 3 m out of the 51 m roof with
+# doubled walls: the "staircase". The site replaces both rings with one set of blocks cut from the
+# big ring, so the mapped notches (the east recess of the main block, the core's west step) stay.
+
+const MBPR_AT_MAIN := Vector2(-1432.0, -755.0)
+const MBPR_AT_CORE := Vector2(-1427.0, -722.0)
+const MBPR_AXIS := Vector2(0.2495, 0.9684)  ## north end to south end, in plan
+const MBPR_WALL := Color("#b9bbc0")
+const MBPR_WALL_CORE := Color("#cdced0")
+const MBPR_BAND := Color("#9fa2a8")
+const MBPR_BASE := Color("#7f8187")
+const MBPR_ROOF := Color("#5c5f64")
+const MBPR_GLASS := Color("#2f3a45")
+const MBPR_SHOP := Color("#46606c")
+const MBPR_END := Color("#e3e4e5")
+const MBPR_MAIN_TOP := 51.0
+const MBPR_CORE_TOP := 54.0
+const MBPR_SOUTH_TOP := 48.0
+const MBPR_BASE_H := 4.2
+const MBPR_FLOOR := 3.0
+
+
+func _find_mbpr() -> void:
+	var big := _outline_at(MBPR_AT_MAIN)
+	var core := _outline_at(MBPR_AT_CORE)
+	if big.is_empty() or core.is_empty():
+		return
+	_add_site("mbpr", [big, core])
+
+
+## The slab's local frame: u runs north to south along the axis, v to the west.
+func _mbpr_frame() -> void:
+	var o := Vector2(-1427.0, -723.0)
+	kit_front(o, o + MBPR_AXIS * 10.0)
+
+
+## The part of `ring` between two u of the slab's frame.
+func _mbpr_band(ring: PackedVector2Array, u0: float, u1: float) -> PackedVector2Array:
+	var box := PackedVector2Array([_w(u0, -30.0), _w(u1, -30.0), _w(u1, 30.0), _w(u0, 30.0)])
+	var cut := Geometry2D.intersect_polygons(ring, kit_ccw(box))
+	var best := PackedVector2Array()
+	var area := 0.0
+	for c: PackedVector2Array in cut:
+		var a := absf(_poly_area(c))
+		if a > area:
+			area = a
+			best = c
+	return kit_ccw(best)
+
+
+func _poly_area(p: PackedVector2Array) -> float:
+	var s := 0.0
+	for i in p.size():
+		var a := p[i]
+		var b := p[(i + 1) % p.size()]
+		s += a.x * b.y - b.x * a.y
+	return s * 0.5
+
+
+func _build_mbpr(site: Dictionary) -> void:
+	var parts: Array = site["zone"]
+	var big: PackedVector2Array = parts[0]
+	_mbpr_frame()
+	_g = _ground_under(big)
+	_mode = M_STONE
+	var blocks: Array = [
+		[_mbpr_band(big, -44.0, 11.95), MBPR_MAIN_TOP, MBPR_WALL, 17],
+		[_mbpr_band(big, 11.95, 21.35), MBPR_CORE_TOP, MBPR_WALL_CORE, 18],
+		[_mbpr_band(big, 21.35, 44.0), MBPR_SOUTH_TOP, MBPR_WALL, 16],
+	]
+	for blk: Array in blocks:
+		var ring: PackedVector2Array = blk[0]
+		if ring.size() < 3:
+			continue
+		var top: float = _g + float(blk[1])
+		var wall: Color = blk[2]
+		# Shop floor in a darker skin, then the panel storeys over it; only the top has a cap.
+		_prism(ring, _ground_under(ring) - 0.9, _g + MBPR_BASE_H, MBPR_BASE, Color.TRANSPARENT)
+		_prism(ring, _g + MBPR_BASE_H, top, wall, MBPR_ROOF)
+		_collide(ring)
+	for blk: Array in blocks:
+		var ring: PackedVector2Array = blk[0]
+		if ring.size() < 3:
+			continue
+		_mbpr_fronts(ring, _g + float(blk[1]), int(blk[3]), blk[0] == blocks[1][0])
+	# Roof plant: air-handling boxes in two rows on the main block, a lift head on the core.
+	_mbpr_frame()
+	for u: float in _spread(-38.0, 8.0, 9):
+		_lbox(u, 2.4, 1.1, 0.9, _g + MBPR_MAIN_TOP, _g + MBPR_MAIN_TOP + 1.5, MBPR_BAND)
+		_lbox(u + 1.7, -2.6, 0.9, 0.8, _g + MBPR_MAIN_TOP, _g + MBPR_MAIN_TOP + 1.2, MBPR_BAND)
+	_lbox(16.6, 1.6, 3.0, 2.6, _g + MBPR_CORE_TOP, _g + MBPR_CORE_TOP + 2.6, MBPR_WALL_CORE)
+	for u: float in _spread(25.0, 40.0, 5):
+		_lbox(u, 0.8, 1.0, 0.9, _g + MBPR_SOUTH_TOP, _g + MBPR_SOUTH_TOP + 1.3, MBPR_BAND)
+
+
+## Windows, floor bands and the shop floor on every long edge; end walls stay nearly blank.
+func _mbpr_fronts(ring: PackedVector2Array, top: float, _floors: int, is_core: bool) -> void:
+	for i in ring.size():
+		var a := ring[i]
+		var b := ring[(i + 1) % ring.size()]
+		var run := a.distance_to(b)
+		if run < 2.5:
+			continue
+		var out := _out(ring, a, b)
+		var along := absf((b - a).normalized().dot(MBPR_AXIS))
+		var width := kit_front_out(a, b, out)
+		kit_night("office_rows", top)
+		if along < 0.8:
+			# An end wall (Street View, south end): blank white render over the shop floor with one
+			# narrow dark window slit up the storeys, off centre; a step in the outline stays plain.
+			var mid_u := ((a + b) * 0.5 - Vector2(-1427.0, -723.0)).dot(MBPR_AXIS)
+			if run > 8.0 and (absf(mid_u) > 40.0 or is_core):
+				var y0 := _g + MBPR_BASE_H
+				if is_core:
+					# The core shows only what stands over its lower neighbour.
+					y0 = _g + (MBPR_MAIN_TOP if mid_u < 16.0 else MBPR_SOUTH_TOP)
+				kit_panes([width * 0.5], [y0], width - 0.5, top - y0 - 0.4, MBPR_END, 0.03, false)
+				if not is_core:
+					kit_panes([width * 0.3], [y0 + 2.0], 0.7, top - y0 - 4.0, MBPR_GLASS, 0.06, false)
+			continue
+		var bays := maxi(2, roundi((width - 2.6) / 3.6))
+		var cols := kit_rhythm(1.3, width - 1.3, _mbpr_ones(bays))
+		var rows: Array = []
+		var y := _g + MBPR_BASE_H + 0.95
+		while y + 1.4 < top - 0.2:
+			rows.append(y)
+			y += MBPR_FLOOR
+		if is_core:
+			# The stair core: pale concrete with two dark full-height slits, no window grid.
+			kit_panes([width * 0.4, width * 0.6], [_g + MBPR_BASE_H], 0.45,
+					top - _g - MBPR_BASE_H - 0.6, MBPR_GLASS, 0.05, true)
+		else:
+			kit_panes(cols, rows, 2.3, 1.35, MBPR_GLASS)
+			var by := _g + MBPR_BASE_H + MBPR_FLOOR * 0.55
+			while by < top - 0.5:
+				kit_shade(0.0, width, by, 0.5, MBPR_BAND)
+				by += MBPR_FLOOR * 2.0
+		# Shop floor: wide dark glazing in bays, a pale fascia over it.
+		var shops := kit_rhythm(2.6, width - 2.6, _mbpr_ones(maxi(2, roundi((width - 5.2) / 5.0))))
+		kit_panes(shops, [_g + 0.45], 3.6, 2.9, MBPR_SHOP, 0.06)
+		kit_shade(0.0, width, _g + MBPR_BASE_H, 0.35, MBPR_WALL)
+
+
+func _mbpr_ones(n: int) -> Array:
+	var out: Array = []
+	for i in n:
+		out.append(1)
+	return out

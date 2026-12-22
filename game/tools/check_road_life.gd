@@ -42,6 +42,8 @@ const Hud := preload("res://scripts/hud.gd")
 const Rules := preload("res://scripts/road_rules.gd")
 const Ladder := preload("res://scripts/ladder.gd")
 const Traffic := preload("res://scripts/traffic.gd")
+const Manners := preload("res://scripts/traffic_manners.gd")
+const Sfx := preload("res://scripts/sfx.gd")
 const LaneGraph := preload("res://scripts/lane_graph.gd")
 const Dialogue := preload("res://scripts/dialogue.gd")
 const Fakes := preload("res://tools/fakes.gd")
@@ -120,6 +122,7 @@ func _run() -> void:
 	await _check_blocking_interruptions(map)
 	await _check_tunnel_block(map, g)
 	await _check_tunnel_encounter(map, g)
+	await _check_green_horn(map)
 	await _check_ambulance(map, digest, "fire")
 	await _check_hit(map, digest)
 	await _check_fire_hit(map, digest)
@@ -172,6 +175,25 @@ func _check_rules(digest: PackedStringArray) -> void:
 	_want(Rules.blocking_time(3.75, 0.25, true, 8.0, 1) == 0.0, "one lane must reset the hold")
 	_want(Rules.blocking_time(2.75, 0.25, true, 8.0, 2) < Rules.BLOCK_TIME, "three seconds must stay below the threshold")
 	_want(Rules.gave_way(0, 1, 9.0) and Rules.gave_way(0, 0, 2.0) and not Rules.gave_way(0, 0, 9.0), "gave_way's three cases")
+	# S7a one-slot rule: two owners' prepared moments never both activate, whatever their times.
+	var rng := RandomNumberGenerator.new()
+	rng.seed = 4711
+	var both := 0
+	var neither := 0
+	for i in 400:
+		var t := float(rng.randi_range(0, 3))
+		var a := Rules.prepare_site("crash_scenes", rng.randi_range(0, 9), Vector2(i, 0.0), t)
+		var b := Rules.prepare_site("road_life", rng.randi_range(0, 9), Vector2(i, 200.0), t + float(rng.randi_range(0, 1)))
+		var ra := Rules.Recency.new()
+		var rb := Rules.Recency.new()
+		var a_ok := Rules.may_activate(a, rb.status(false, b), 100.0, 30.0, false)
+		var b_ok := Rules.may_activate(b, ra.status(false, a), 100.0, 30.0, false)
+		both += int(a_ok and b_ok)
+		neither += int(not a_ok and not b_ok)
+	_want(both == 0 and neither == 0, "prepared peers: %d pairs both activated, %d neither (want exactly one each)" % [both, neither])
+	var quiet := Rules.Recency.new()
+	_want(not Rules.may_activate(Rules.prepare_site("crash_scenes", 1, Vector2.ZERO, 0.0), quiet.status(true, {}), 100.0, 30.0, false),
+			"a moment activated while the peer's consequential moment is active")
 	_want(Rules.honk_at_green(3.0, 4.0, 7.0), "no honk 3 s into a green, 4 m from the line, a car 7 m behind")
 	_want(not Rules.honk_at_green(1.0, 4.0, 7.0) and not Rules.honk_at_green(3.0, 30.0, 7.0) and not Rules.honk_at_green(3.0, 4.0, 20.0),
 			"a honk too soon, too far from the line or with nobody behind")
@@ -485,6 +507,49 @@ func _life(map: Node3D, respect: int) -> Array:
 	root.add_child(life)
 	life.setup(7)
 	return [life, traffic, car, ctx.wallet, ctx.hud, ctx.sfx, made[2], speed, radio]
+
+
+func _check_green_horn(map: Node3D) -> void:
+	var bits := _life(map, 0)
+	await process_frame
+	var life: RoadLife = bits[0]
+	var traffic: Traffic = bits[1]
+	var car: Node3D = bits[2]
+	var sfx: Fakes.Sfx = bits[5]
+	var g := life.graph
+	life._honk_wait = 0.0
+	var at := g.point_at(0, 180.0, g.lane_offset(0, 0))
+	car.global_position = Vector3(at.x, 0.0, at.y)
+	car.rotation.y = -PI * 0.5
+	traffic.player_pos = car.global_position
+	var driver := traffic.add_car(0, 0, 173.0, 0, Color.WHITE)
+	driver.manner_profile = true
+	driver.visible = true
+	Manners.observe(traffic, driver, null, 2.0, INF, 2.0, false, 0.1)
+
+	g.ctrl_groups.append(2)
+	g.ctrl_offset.append(0.0)
+	g.e_stops[0] = PackedFloat32Array([185.0, 0.0, 0.0])
+	g.clock = LaneGraph.GREEN_TIME + LaneGraph.AMBER_TIME + 0.5
+	var stopped := [car.global_position, 0.0, false]
+	life._green_step(Rules.GREEN_WAIT, stopped)
+	_want(sfx.horns.is_empty(), "green: a road life horn sounded at red")
+
+	g.clock = LaneGraph.CYCLE
+	# Choose a deterministic successful joke roll, independent of other road life RNG calls.
+	for seed_value in 100:
+		life._rng.seed = seed_value
+		var before := life._rng.state
+		if life._rng.randf() <= RoadLife.HONK_CHANCE:
+			life._rng.state = before
+			break
+	life._green_step(Rules.GREEN_WAIT, stopped)
+	_want(sfx.horn_reasons == [Sfx.HornReason.GREEN_WAIT] and sfx.horns == [driver.pos],
+			"green: road life did not request the direct follower's horn through SFX")
+	_want(driver.obstruction_horn_state == Manners.Horn.REQUESTED,
+			"green: road life left the same obstruction eligible for another horn")
+	_free(bits)
+	await process_frame
 
 
 ## The player drives east at 30 km/h in the lane by the centre line; `mode` "aside": they move to
@@ -981,11 +1046,13 @@ func _check_dress_shapes(digest: PackedStringArray) -> void:
 	var hazards: Array = []
 	for i in 4:
 		var v := Models._van(i)
-		var lamps := 0
+		# S5v: the hazards are the van's four amber corners (TRAFFIC_SIGNAL, negative ids -1..-4,
+		# so the old mode-2 beat still flashes them): one lamp per distinct id.
+		var ids := {}
 		for k in v.uv.size():
-			if roundi(v.uv[k].x) == roundi(Models.BLINK) and v.uv[k].y > 9.5:
-				lamps += 1
-		hazards.append(lamps / 30)  # a box is 30 vertices (five faces, no bottom)
+			if roundi(v.uv[k].x) == roundi(Models.TRAFFIC_SIGNAL) and v.uv[k].y < -0.5:
+				ids[roundi(v.uv[k].y)] = true
+		hazards.append(ids.size())
 	if hazards != [4, 4, 4, 4]:
 		problems.append("dress: the vans' hazard lamps per shape %s (want 4 each)" % [hazards])
 	digest.append("dress: CAR shapes %d vertices with the L box and the ribbons, vans 4 hazard lamps" % cars[0])
@@ -1178,6 +1245,8 @@ func _check_wedding(map: Node3D, digest: PackedStringArray) -> void:
 			life.step(0.25)
 	if life.wed_honks < 3 or life.wed_shouts < 1:
 		problems.append("wedding: %d honks and %d shouts in 12 s near the player (want 3+, 1+)" % [life.wed_honks, life.wed_shouts])
+	_want(sfx.horn_reasons.count(Sfx.HornReason.WEDDING) == life.wed_honks,
+			"wedding: a convoy horn bypassed road horn admission")
 	var r0: int = wallet.respect
 	life.honk(car.global_position + Vector3(0.0, 0.0, 200.0))
 	life.honk(cars[cars.size() - 1].pos + Vector3(-8.0, 0.0, 0.0))

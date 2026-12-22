@@ -194,6 +194,10 @@ const TOWERS := [
 	{"key": "babka", "use": "mixed", "osm": "Babka Tower", "style": S_PUNCHED, "glass": "#d9d8d3", "roof": "#9b9794", "sign": "WEKTRA",
 			"sign_col": Color(0.3, 0.45, 1.0), "babka": true,
 			"with": [Vector2(-2739.5, -2255.0)]},  # the 34 m office block round its foot (_babka_block)
+	# Atlas Tower (Al. Jerozolimskie 123A, 1999, 116 m; spec atlas-tower.md, _build_atlas_tower):
+	# white ceramic-tiled piers, mirror-blue NNW cylinder with three overhanging white rings,
+	# wide west curtain wall, stepped 116 m east wing, and white podium with proud blue entrance bay.
+	{"key": "atlas_tower", "use": "office", "osm": "Atlas Tower", "style": S_MIRROR, "glass": "#1e3d70", "roof": "#5a5d5f"},
 ]
 
 ## The info cards: name, then Polish and English lines. Facts kept to what is certain.
@@ -458,6 +462,9 @@ const INFO := {
 	"wtt": ["Warsaw Trade Tower",
 			"208 m z iglicą. Ciemnoniebieski szklany walec, beżowa kamienna ściana z oknami i srebrna korona. Otwarty w 1999 roku.",
 			"208 m with its spire. A dark blue glass drum, a beige stone wall of windows and a silver crown. Opened in 1999."],
+	"atlas_tower": ["Atlas Tower",
+			"116 m przy placu Zawiszy. Biała krata z płytek, lustrzany walec i trzy obręcze pod dachem.",
+			"116 m by Plac Zawiszy. White tiled piers, a mirror cylinder and three rings at the crown."],
 	"skyliner": ["Skyliner",
 			"195 m przy rondzie Daszyńskiego.",
 			"195 m by Rondo Daszyńskiego."],
@@ -516,6 +523,9 @@ const INFO := {
 	"unique": ["Unique Tower",
 			"Białe balkony oplatają trzy budynki przy Grzybowskiej 51.",
 			"White balconies wrap around three buildings at Grzybowska 51."],
+	"the_form": ["The Form",
+			"36 m szkła i zaokrąglonych pasów na 9 kondygnacjach przy Pańskiej 97.",
+			"36 m of glass and rounded bands across nine floors at Pańska 97."],
 	"jp2_21": ["Westynka", "Hotel przy Jana Pawła II 21, 94 m, z rurą szkła na fasadzie.", "A hotel at Jana Pawła II 21, 94 m, with a glass tube up its front."],
 	"marszalkowska94": ["Nowotel", "Hotel przy Marszałkowskiej 94/98, 95 m. Nowy od 1974 roku.", "A hotel at Marszałkowska 94/98, 95 m. New since 1974."],
 	"central": ["Central Tower", "115 m przy Alejach Jerozolimskich.", "115 m on Al. Jerozolimskie."],
@@ -557,6 +567,9 @@ const INFO := {
 	"biurowiec_sklepienie": ["Biurowiec ze szklanym sklepieniem",
 			"Jasny gmach przy Senatorskiej z przeszklonym dachem atrium.",
 			"A pale Senatorska office with a glass barrel over its atrium."],
+	"mbpr": ["Mazowieckie Biuro Planowania Regionalnego",
+			"Długa płyta z paneli, z klatką schodową i sklepami u dołu.",
+			"A long panel slab with a stair core and shops below."],
 	"zus_senatorska": ["Zakład Ubezpieczeń Społecznych",
 			"Czerwone dachy i dwa dziedzińce przy Senatorskiej 6/8.",
 			"Red roofs and two courtyards at Senatorska 6/8."],
@@ -635,6 +648,9 @@ const INFO := {
 	"nikidw": ["Instytut Kultury Wsi",
 			"Długa arkada na Krakowskim Przedmieściu, tuż za kościołem św. Anny.",
 			"The long arcade on Krakowskie Przedmieście, right past St Anne's."],
+	"dom_polonii": ["Dom Polonii",
+			"Biały pałac dawnej Resursy: ganek na kolumnach, balkon i rzeźby na attyce.",
+			"The white palace of the old Resursa: a porch on columns, a balcony and statues on the attic."],
 	"prezydencki": ["Pałac Prezydencki",
 			"Przed nim książę Józef Poniatowski na koniu i cztery kamienne lwy.",
 			"Prince Józef Poniatowski on horseback and four stone lions before it."],
@@ -740,6 +756,9 @@ const INFO := {
 	"filharmonia": ["Filharmonia Narodowa",
 			"Sala koncertowa przy Jasnej, otwarta w 1901 roku, odbudowana w 1955. Tu odbywa się Konkurs Chopinowski.",
 			"The concert hall on Jasna, opened in 1901, rebuilt in 1955. The Chopin Competition is played here."],
+	"teatr_narodowy": ["Teatr Narodowy",
+		"Jasny gmach teatru przy Placu Teatralnym, z wysokimi otworami parteru i ramowymi oknami pięter.",
+		"The pale National Theatre block on Plac Teatralny, tall openings below and framed windows above."],
 	"teatr_polski": ["Teatr Polski",
 			"Teatr Arnolda Szyfmana przy Karasia, otwarty w 1913 roku.",
 			"Arnold Szyfman's theatre on Karasia, opened in 1913."],
@@ -2480,6 +2499,8 @@ func _find_sites() -> void:
 	_run(&"_find_architektura_garden", [])
 	# The Institute next to St Anne's (F, 2026-11-26): a model instead of a street block.
 	_run(&"_find_nikidw", [])
+	# Dom Polonii, the Institute's neighbour (F, build 21 video): a model instead of a street block.
+	_run(&"_find_dom_polonii", [])
 	# The buttressed house by the oak (F, 2026-11-26): a model instead of a street block.
 	_run(&"_find_mansjonaria", [])
 	# Before the column: a later site's tap cells win, and the column's must (check_landmarks).
@@ -2492,6 +2513,7 @@ func _find_sites() -> void:
 	_run(&"_find_plac_teatralny", [])
 	_run(&"_find_biskupow_krakowskich", [])
 	_run(&"_find_zus_senatorska", [])
+	_run(&"_find_mbpr", [])
 	_run(&"_find_resort", [])
 	_run(&"_find_archiwum_agad", [])
 	_run(&"_find_gmach_chemii", [])
@@ -2828,6 +2850,7 @@ func _find_sites() -> void:
 	_run(&"_find_port_praski", [])
 	_add_site("pracownia_sztuk", [_landmark("Pracownia Sztuk Plastycznych")])
 	_add_site("usc_praga", [_landmark("Urząd Stanu Cywilnego Warszawa Praga-Północ")])
+	_run(&"_find_teatr_narodowy", [])
 	_add_site("sobor_magdaleny", [_landmark("Cerkiew metropolitalna Świętej Równej Apostołom Marii Magdaleny")])
 	_run(&"_find_kosciuszkowcy", [])
 	_run(&"_find_filtry", [])
@@ -2945,6 +2968,7 @@ func _find_sites() -> void:
 	# Rezydencja Opera, Niecała 7 (F, 2026-11-26): a whole model over the mapped outline, with a card.
 	_run(&"_find_niecala7", [])
 	_run(&"_find_unique", [])
+	_run(&"_find_the_form", [])
 	# Row 44 has cards. Its site indices must still match the picking IDs.
 	_run(&"_find_okrzei44", [])
 	_run(&"_find_south_centre_offices", [])
@@ -3285,6 +3309,8 @@ func build(surface, near := Rect2(), only := "") -> void:
 				_run(&"_build_biskupow_krakowskich", [s])
 			"zus_senatorska":
 				_run(&"_build_zus_senatorska", [s])
+			"mbpr":
+				_run(&"_build_mbpr", [s])
 			"resort":
 				_run(&"_build_resort", [s])
 			"archiwum_agad":
@@ -3878,6 +3904,9 @@ func build(surface, near := Rect2(), only := "") -> void:
 			"filharmonia":
 				_mark_zone(s)  # the mass stays LoD2's, in its skin; the Jasna front is ours
 				_run(&"_build_filharmonia", [s])
+			"teatr_narodowy":
+				_mark_zone(s)  # the mass stays LoD2's, in its pale stone; the faces and windows are ours
+				_run(&"_build_teatr_narodowy", [s])
 			"teatr_polski":
 				_mark_zone(s)  # the mass stays LoD2's, in its skin; the Karasia front is ours
 				_run(&"_build_teatr_polski", [s])
@@ -4051,6 +4080,9 @@ func build(surface, near := Rect2(), only := "") -> void:
 			"nikidw":
 				_mark_zone(s)
 				_run(&"_build_nikidw", [s])
+			"dom_polonii":
+				_mark_zone(s)
+				_run(&"_build_dom_polonii", [s])
 			"mansjonaria":
 				_mark_zone(s)
 				_run(&"_build_mansjonaria", [s])
@@ -4068,6 +4100,8 @@ func build(surface, near := Rect2(), only := "") -> void:
 				_run(&"_build_tower_white", [s])
 			"unique":
 				_run(&"_build_unique", [s])
+			"the_form":
+				_run(&"_build_the_form", [s])
 			"slabs":
 				_id = 0
 				_run(&"_build_slabs", [s])

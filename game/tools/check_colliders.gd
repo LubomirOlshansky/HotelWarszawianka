@@ -42,6 +42,7 @@ const Railway := preload("res://scripts/landmarks/railway.gd")
 const CityBarriers := preload("res://scripts/city_barriers.gd")
 const Praga2 := preload("res://scripts/landmarks/praga2.gd")
 const Muranow := preload("res://scripts/landmarks/muranow.gd")
+const BarrierRules := preload("res://scripts/barrier_rules.gd")
 const Solidity := preload("res://scripts/solidity.gd")
 
 ## check_solids.gd's six (the stadium's grounds, Marszałkowska and the spawn, Poniatowski's
@@ -154,6 +155,8 @@ const PROBE_R := 3.0
 func _initialize() -> void:
 	# W2 of the walls look: --barriers=classic|typed builds the city in that look (the palette's by default).
 	Solidity.barrier_look_from(OS.get_cmdline_user_args())
+	CityBarriers.fence_v2 = "--fence-v2" in OS.get_cmdline_user_args()
+	CityBarriers.soft_off = "--no-soft" in OS.get_cmdline_user_args()
 	var only := ""
 	for a in OS.get_cmdline_user_args():
 		if a == "--verbose":
@@ -170,6 +173,12 @@ func _initialize() -> void:
 			var xz := a.trim_prefix("--probe=").split(",")
 			probe = Vector2(float(xz[0]), float(xz[1]))
 			only = "%d,%d" % [floori(probe.x / MapBuilder.SECTOR), floori(probe.y / MapBuilder.SECTOR)]
+	if test_prebuilt:
+		var issue := CityBarriers.prebuilt_rules_issue()
+		if issue != "":
+			print("check_colliders: " + issue)
+			quit(1)
+			return
 	_t0 = Time.get_ticks_msec()
 	var index: Dictionary = JSON.parse_string(FileAccess.get_file_as_string("res://map/index.json"))
 	if only != "":
@@ -526,7 +535,13 @@ func _check_sector(key: Vector2i) -> void:
 				faces.append_array([all[i], all[i + 1], all[i + 2]])
 		if faces.is_empty():
 			continue
-		if str(drawn.get("none", "")) == "soft":
+		var response := str(drawn.get("barrier_response", ""))
+		var tier := int(drawn.get("barrier_tier", BarrierRules.Tier.GHOST))
+		var swept := str(drawn.get("none", "")) == "soft"
+		if response != "" and (response not in ["S", "H"] or (tier == BarrierRules.Tier.HAZARD and response != "H")
+				or swept != (response == "S" and not CityBarriers.soft_off)):
+			_find("R", cls, _plan_mid(faces), _plan_length(faces), "unexpected faces for fence response %s (tier %d)" % [response, tier])
+		if swept:
 			var sr: Array = soft.get(cls, [0, 0])
 			sr[0] += 1
 			sr[1] += faces.size() / 3
@@ -555,11 +570,15 @@ func _check_sector(key: Vector2i) -> void:
 			else:
 				_find("N", cls, at, _plan_length(faces), "invisible for an unknown reason: %s" % why)
 			continue
+		# Protected edges stay hard at every height. A no-soft build restores the
+		# faces of the shallow stretches the sweep would otherwise handle.
+		var shallow_answer := tier == BarrierRules.Tier.HAZARD or (CityBarriers.soft_off and response == "S")
+		var drawn_min := minf(R2_LOW, float(drawn.get("h", R2_LOW)) * 0.5) if shallow_answer else R2_LOW
 		# L: the site's own drawn height, where the collider stands out of the surface.
 		if drawn.has("h") and hard:
 			var h := float(drawn["h"])
 			var proud := _proud(faces)
-			if h < R2_LOW and proud > R2_LOW:
+			if h < R2_LOW and proud > R2_LOW and not shallow_answer:
 				_find("L", cls, at, _plan_length(faces), "drawn %.2f m, the collider %.2f m over the surface" % [h, proud])
 			elif h < 0.8 and proud > R2_LOW:
 				low_hard[cls] = int(low_hard.get(cls, 0)) + 1
@@ -582,7 +601,7 @@ func _check_sector(key: Vector2i) -> void:
 				var p := a.lerp(b, (k + 0.5) / n)
 				var ref := _surface(lerpf(seg[3], seg[4], (k + 0.5) / n), y0)
 				samples += 1
-				if not _drawn_at(p, ref, R2_OUT):
+				if not _drawn_at(p, ref, R2_OUT, drawn_min):
 					if _drawn_at(p, ref, R2_OUT, BAND_TOP, OVER_TOP):
 						under += 1
 						continue

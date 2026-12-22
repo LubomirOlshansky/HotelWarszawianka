@@ -34,6 +34,7 @@ signal changed(mode: int)
 ## The lights went on (lights_on > 0) or off: night-only nodes show or hide.
 signal lights_switched(on: bool)
 
+const Tiers := preload("res://scripts/tiers.gd")
 const Pacer := preload("res://scripts/pacer.gd")
 
 ## Loop MW-3: DAWN (Świt) after LIVE, so the saved and the existing indices keep their meaning.
@@ -277,6 +278,39 @@ func next() -> void:
 		set_mode(order[(order.find(look_mode()) + 1) % order.size()])
 		return
 	set_mode(mode + 1)
+
+
+## The launch's look and hour from its flags (--time=, --clock=, the game clock). It always says
+## whether the lights are on (`lights_switched`): the build's end calls it after `warm` did, when the
+## nodes that listen are there and hidden.
+func start(flags: RefCounted) -> void:
+	_lit = false
+	set_mode(flags.start_time, true)
+	# Loop MW-3: --clock=HH:MM with a fixed look (--time=night --clock=01:00) starts its clock there.
+	if flags.live_clock != "" and flags.start_time != LIVE:
+		var hm: PackedStringArray = flags.live_clock.split(":")
+		fixed_start = clampf(float(hm[0]) + (float(hm[1]) / 60.0 if hm.size() > 1 else 0.0), 0.0, 23.99)
+	if flags.game_clock:  # F 2026-11-19: one game clock at 30x, the sun by the date
+		start_clock(flags.live_date, flags.start_time, fixed_start)
+
+
+## What the quality level (tiers.gd) lets the light do: the sun's shadows and their map, the glow.
+## The next look applies it (`refresh`, `start`).
+func apply_level(quality: int) -> void:
+	shadows_allowed = bool(Tiers.value(quality, "shadows"))
+	glow_allowed = bool(Tiers.value(quality, "glow"))
+	shadow_map_size = int(Tiers.value(quality, "shadow_size"))
+	RenderingServer.directional_shadow_atlas_set_size(shadow_map_size, true)
+
+
+## The light the city will have, on before the build adds it (main.gd, under the title). The warm-up
+## compiles each material's pipeline for the light it is drawn in (Godot's specializations: the sun's
+## shadows on or off and so on). It drew the engine's default light, and the level and the hour, set at the
+## build's end, compiled a second set in one frame (2026-12-21). The build's end calls `apply_level`
+## and `start` again.
+func warm(quality: int, flags: RefCounted) -> void:
+	apply_level(quality)
+	start(flags)
 
 
 ## F 2026-11-19: the game clock starts at `hour` (0-24; -1: look `m`'s, `look_hour`) on `date`
@@ -838,7 +872,9 @@ func _apply(look: Dictionary, turn_sun := true) -> void:
 	post.set_shader_parameter("g_rod", look["g_rod"])
 	post.set_shader_parameter("g_rod_lift", look["g_rod_lift"])
 	for key: String in ["g_sat", "g_mist", "g_halation", "g_grain", "g_vignette"]:
-		post.set_shader_parameter(key, look[key])
+		# Mist and halation are the post pass's 16 extra screen taps: Low (no glow) skips them.
+		var film: float = look[key]
+		post.set_shader_parameter(key, film if glow_allowed or key not in ["g_mist", "g_halation"] else 0.0)
 	var glow: float = look["glow"]
 	env.glow_enabled = glow > 0.01 and glow_allowed
 	if env.glow_enabled:

@@ -1607,7 +1607,8 @@ func _g_deska() -> void:
 	# On the court.
 	tj.enter_padel = func(d: Dictionary) -> void: court.append(d)
 	_hour(18.25, 1)
-	var wins := [[2, 0, {"your_hits": 7, "longest": 5, "smashes": 2}, 3], [2, 1, {"your_hits": 20, "longest": 11}, 2], [1, 2, {}, 1], [0, 2, {}, 0]]
+	var wins := [[2, 0, {"your_hits": 7, "longest": 5, "smashes": 2}, 3], [2, 1, {"your_hits": 20, "longest": 11}, 2], [1, 2, {}, 1], [0, 2, {}, 0],
+			[2, 1, {"played": ["gemy 3:2", "games 3-2"]}, 2]]
 	for w: Array in wins:
 		court.clear()
 		road = _deska_go(true)
@@ -1624,7 +1625,9 @@ func _g_deska() -> void:
 		tj.arcade_done(int(w[0]), int(w[1]), w[2])
 		var won: int = w[3]
 		var zl := 45 + roundi(8.0 * 2.0 * road / 1000.0) + 15 + 6 * won
-		_ok(hud.card == "PADEL · gemy %d:%d · +%d zł" % [w[0], w[1], zl] and hud.card_en == "Padel · games %d-%d · +%d zł" % [w[0], w[1], zl], "the court's end %d:%d pays as %d points (%d zł)" % [w[0], w[1], won, zl])
+		# A 3D match to three games pays as the club's two, and the card still tells the real score.
+		var told: Array = w[2].get("played", ["gemy %d:%d" % [w[0], w[1]], "games %d-%d" % [w[0], w[1]]])
+		_ok(hud.card == "PADEL · %s · +%d zł" % [told[0], zl] and hud.card_en == "Padel · %s · +%d zł" % [told[1], zl], "the court's end %d:%d pays as %d points (%d zł)" % [w[0], w[1], won, zl])
 		_ok(wallet.money == m0 + zl and wallet.respect == r0 + 14 + 2 * won, "the court's pay and respect")
 		if int(w[0]) == 2 and int(w[1]) == 0:
 			_ok(hud.body.begins_with("Twoje uderzenia: 7, najdłuższa wymiana: 5. Smecze: 2."), "the court's stats line")

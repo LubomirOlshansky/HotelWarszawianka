@@ -52,6 +52,7 @@ const EFFORT_EASE := 0.9
 const EFFORT_PUSH := 1.04
 const EASE_FROM := 3.0
 const EASE_FULL := 10.0
+const LEAD_EASE: Array[float] = [EASE_FROM, EASE_FULL, EFFORT_EASE]
 const PUSH_FROM := 1.0
 const PUSH_FULL := 5.0
 const EFFORT_RATE := 0.05
@@ -142,6 +143,8 @@ class Racer:
 	var after := PackedFloat32Array()
 	## The leg it drives now, its effort and its lights.
 	var leg := 0
+	## The next leg `_plan_ahead` has searched as far as its start.
+	var ahead := -1
 	var effort := Pace.new()
 	var sig := RaceSignals.State.new()
 	## Metres of course left (5 Hz, `rank`), started, and once home: when and its place.
@@ -240,6 +243,10 @@ func add(d, name: String, profile: Dictionary, pace: Vector2, opts := {}) -> Rac
 	r.dists.resize(legs.size())
 	r.plans.resize(legs.size())
 	racers.append(r)
+	# Street races retain their traffic conditions from the lead-in. Chase and fare
+	# sessions still use the surrounding town's current driving policy.
+	if traffic is Traffic and (round_robin or (d is Traffic.Driver and d.kind == Traffic.Kind.NODE and not d.ghost)):
+		traffic.use_race_traffic(self, true)
 	return r
 
 
@@ -413,6 +420,23 @@ func _plan_round() -> void:
 		p.step(e, Traffic.PLAN_SLICE)
 		_turn = k + 1
 		return
+	_plan_ahead()
+
+
+## `round_robin`, once every racer knows its way on: one slice of the first next leg not searched yet
+## as far as the streets into its start. Without it a pack reaches a gate (street_meet.gd `GATE`) with
+## no plan for what follows, all its searches start there at once, and it takes the shortest way on.
+func _plan_ahead() -> void:
+	for r in racers:
+		if not r.planned or r.home or r.refresh_leg >= 0 or r.leg + 1 >= legs.size() \
+				or (r.ahead > r.leg and r.plans[r.leg + 1] != null):
+			continue
+		var p := plan(r, r.leg + 1)
+		for e in graph.node_in[legs[r.leg]]:
+			if not p.step(e, 0):
+				p.step(e, Traffic.PLAN_SLICE)
+				return
+		r.ahead = r.leg + 1
 
 
 ## Plan `p` was made for another traffic than the town has now (PLAN_STALE).
@@ -487,7 +511,12 @@ func rank(player_left: float) -> void:
 		if not r.started or r.home:
 			continue
 		r.left = metres_left(r)
-		pace_tick(r.effort, r.d, float(r.stats.get("mistake", 0.0)), r.left, player_left, catch_of(r.stats, r.ease))
+		pace_racer(r, player_left)
+
+
+## Apply the session's pace policy after updating the racer's remaining distance.
+func pace_racer(r: Racer, player_left: float) -> void:
+	pace_tick(r.effort, r.d, float(r.stats.get("mistake", 0.0)), r.left, player_left, catch_of(r.stats, r.ease))
 
 
 ## The place of a car with `metres` of course left: 1 + the racers home + those with less left.
@@ -770,15 +799,18 @@ func end() -> void:
 			traffic.stop_racing(r.d)
 		r.plans.fill(null)
 		r.refresh_leg = -1
+	if traffic is Traffic:
+		traffic.use_race_traffic(self, false)
 
 
 # --- the race core, static: the bench and the checks drive these without a session ----------------
 
 ## Effort (EFFORT_EASE above): how much of its own pace a rival drives when it leads the player
 ## by `lead_s` seconds (< 0: it is behind). 1.0 from PUSH_FROM s behind to EASE_FROM s ahead.
-static func effort_of(lead_s: float) -> float:
+## `lead_ease` orders the start and full lead in seconds, then the effort floor.
+static func effort_of(lead_s: float, lead_ease := LEAD_EASE) -> float:
 	if lead_s >= 0.0:
-		return lerpf(1.0, EFFORT_EASE, smoothstep(EASE_FROM, EASE_FULL, lead_s))
+		return lerpf(1.0, lead_ease[2], smoothstep(lead_ease[0], lead_ease[1], lead_s))
 	return lerpf(1.0, EFFORT_PUSH, smoothstep(PUSH_FROM, PUSH_FULL, -lead_s))
 
 
@@ -790,8 +822,8 @@ static func catch_of(stats: Dictionary, ease := 0.0) -> float:
 
 
 ## The catch-up a rival `lead_s` seconds ahead of the player (< 0: behind) wants, up to `most`.
-static func boost_of(lead_s: float, most: float) -> float:
-	return lerpf(1.0, most, smoothstep(CATCH_FROM, CATCH_FULL, -lead_s))
+static func boost_of(lead_s: float, most: float, catch_gap := Vector2(CATCH_FROM, CATCH_FULL)) -> float:
+	return lerpf(1.0, most, smoothstep(catch_gap.x, catch_gap.y, -lead_s))
 
 
 ## The rival's own usual speed (m/s) for the time gap (GAP_PACE above), from its car's top speed
@@ -867,15 +899,16 @@ static func arm_racer(d, stats: Dictionary, pace: Vector2, top: float, cuts: Dic
 ## player's speed, and the effort never takes the car past its own top speed: on a straight it
 ## is cut to 1 / share (`d.race_effort`), in a corner it is whole (`d.race_corner`: grip is the
 ## car's to use at any speed, so a rival at the road's full speed still pushes through the bends).
-static func pace_tick(pace: Pace, d, mistake: float, rival_left: float, player_left: float, catch_most := 1.0) -> float:
+static func pace_tick(pace: Pace, d, mistake: float, rival_left: float, player_left: float,
+		catch_most := 1.0, lead_ease := LEAD_EASE, catch_gap := Vector2(CATCH_FROM, CATCH_FULL)) -> float:
 	if pace.route_total <= 0.0 and player_left < INF:
 		pace.route_total = maxf(player_left, rival_left)
 	var want := 1.0
 	var boost := 1.0
 	if rival_left < INF and player_left < INF:
 		var lead_s := (player_left - rival_left) / own_pace(d.race_top, d.race_share)
-		want = effort_of(lead_s)
-		boost = boost_of(lead_s, catch_most)
+		want = effort_of(lead_s, lead_ease)
+		boost = boost_of(lead_s, catch_most, catch_gap)
 	pace.effort = move_toward(pace.effort, want, EFFORT_RATE * 0.2)
 	pace.boost = move_toward(pace.boost, boost, CATCH_RATE * 0.2)
 	pace.boost_hi = maxf(pace.boost_hi, pace.boost)

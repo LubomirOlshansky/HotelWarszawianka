@@ -295,6 +295,14 @@ func _step(dt: float) -> void:
 		if climb > 0.0 and ground + alt_target < p.y:
 			alt_target = p.y - ground
 		floor_alt = minf(floor_alt, alt_target)
+	elif auto_lift and climb >= 0.0 and floor_alt - alt_target > STEP:
+		# F, build 21: "if you linger in the helicopter it keeps wanting to land". A roof above the
+		# player's height under it (the lift let go of a hover over the roof it had lifted it over)
+		# used to become the height itself, so it sank the lift's clearance and sat on the roof.
+		# Now it hovers that clearance over it (and the rope's, with a car on the sling); ▼ still
+		# sets it down on the roof, and a roof it was set down on is not lifted off again. The lift's
+		# clearance, so only with the lift on: without it a low ledge under it threw it over the wall.
+		alt_target = floor_alt + LIFT_CLEAR + (LIFT_ROPE if sling > 0.0 else 0.0)
 	alt_target = clampf(alt_target + climb * CLIMB_RATE * dt, floor_alt, maxf(ceiling, surface - ground))
 	var target_y := surface if landing else ground + alt_target
 	var rise := 13.0

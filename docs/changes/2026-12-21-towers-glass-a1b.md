@@ -10,4 +10,4 @@
 
 ## Decisions
 
-- ADR-0045 (night uses ride the ledger profiles)
+- ADR-0051 (night uses ride the ledger profiles)

@@ -1,0 +1,932 @@
+{
+ "_about": "What street photos (Mapillary, refs/shops/frogs, never committed) show of each FROGS store, by OSM id, read by Astra 6.3 (gpt-6.3-astra) on 20 Dec 2026 and spot-checked by Opus; conf: verified / partial / unavailable / conflicting. The fit overrides follow (tools/chain_stores.py; skill chain-fronts).",
+ "stores": {
+  "10135392971": {
+   "real": "built-in in a pale green tenement on Noakowskiego, separate green sign panels over narrow ground-floor openings and a projecting sign, parked vehicles obscure the glass",
+   "conf": "partial",
+   "fit": {
+    "pavilion": false
+   }
+  },
+  "10147488585": {
+   "real": "no usable street photo",
+   "conf": "unavailable"
+  },
+  "10160228884": {
+   "real": "no usable street photo",
+   "conf": "unavailable"
+  },
+  "10162329991": {
+   "real": "no usable street photo",
+   "conf": "unavailable"
+  },
+  "10177203379": {
+   "real": "no usable street photo",
+   "conf": "unavailable"
+  },
+  "10187306929": {
+   "real": "likely built-in, a dark green fascia over lit ground-floor glass in a grey balcony block on Solidarności, only the edge of the shop caught and the lettering blurred",
+   "conf": "partial",
+   "fit": {
+    "pavilion": false
+   }
+  },
+  "10209756064": {
+   "real": "no usable street photo",
+   "conf": "unavailable"
+  },
+  "10209788289": {
+   "real": "no usable street photo",
+   "conf": "unavailable"
+  },
+  "10228604218": {
+   "real": "no usable street photo",
+   "conf": "unavailable"
+  },
+  "10540133841": {
+   "real": "no usable street photo",
+   "conf": "unavailable"
+  },
+  "10830454113": {
+   "real": "no usable street photo",
+   "conf": "unavailable"
+  },
+  "11032188562": {
+   "real": "possible built-in shop at the foot of a modern white apartment tower, a row of illuminated panels over the ground-floor glass near the corner, too overexposed to identify the lettering",
+   "conf": "partial"
+  },
+  "11055281453": {
+   "real": "no usable street photo",
+   "conf": "unavailable"
+  },
+  "1106101047": {
+   "real": "no usable street photo",
+   "conf": "unavailable"
+  },
+  "11062114323": {
+   "real": "no usable street photo",
+   "conf": "unavailable"
+  },
+  "11177367823": {
+   "real": "likely built-in on Hoża, a small dark green projecting sign further along the apartment frontage beyond the corner grocery, parked cars hide the glass and the lettering is unreadable",
+   "conf": "partial"
+  },
+  "11194242585": {
+   "real": "no usable street photo",
+   "conf": "unavailable"
+  },
+  "11283393822": {
+   "real": "no usable street photo",
+   "conf": "unavailable"
+  },
+  "11283393823": {
+   "real": "no usable street photo",
+   "conf": "unavailable"
+  },
+  "11423528961": {
+   "real": "built-in in a new white and grey apartment block, green fascia over the glass, a projecting sign and a separate lit sign over the recessed door, green foil and posters on the adjoining windows",
+   "conf": "verified",
+   "fit": {
+    "foil": true
+   }
+  },
+  "11506418484": {
+   "real": "no usable street photo",
+   "conf": "unavailable"
+  },
+  "11948173034": {
+   "real": "built-in at Ogrodowa 48, separate green signs over three narrow bays in a modern white-clad block, projecting badge, green drink foil and posters",
+   "conf": "verified",
+   "fit": {
+    "pavilion": false,
+    "foil": true
+   }
+  },
+  "11975396608": {
+   "real": "no usable street photo",
+   "conf": "unavailable"
+  },
+  "12071883669": {
+   "real": "no usable street photo",
+   "conf": "unavailable"
+  },
+  "12853571677": {
+   "real": "no usable street photo",
+   "conf": "unavailable"
+  },
+  "13239674369": {
+   "real": "built-in in a modern red-brick apartment block, two green signs over separate openings in the dark grey ground floor, projecting sign, parked cars hide most of the glass",
+   "conf": "verified",
+   "fit": {
+    "pavilion": false
+   }
+  },
+  "13410566473": {
+   "real": "no usable street photo",
+   "conf": "unavailable"
+  },
+  "13705709680": {
+   "real": "no usable street photo",
+   "conf": "unavailable"
+  },
+  "13714244350": {
+   "real": "no usable street photo",
+   "conf": "unavailable"
+  },
+  "13784605210": {
+   "real": "no usable street photo",
+   "conf": "unavailable"
+  },
+  "13878815701": {
+   "real": "no usable street photo",
+   "conf": "unavailable"
+  },
+  "14017133593": {
+   "real": "possible built-in on Pańska, green strips across recessed glass between the square piers of a modern pale-clad block, no legible shop name",
+   "conf": "partial"
+  },
+  "14079960181": {
+   "real": "no usable street photo",
+   "conf": "unavailable"
+  },
+  "1749180673": {
+   "real": "built-in beneath the long balconies of a modern apartment block, green lettering on a dark green fascia over the glass, a projecting sign and bright green window foil with posters below",
+   "conf": "verified",
+   "fit": {
+    "pavilion": false,
+    "foil": true
+   }
+  },
+  "1774843106": {
+   "real": "no usable street photo",
+   "conf": "unavailable"
+  },
+  "1775901698": {
+   "real": "possible narrow built-in on Bracka, a green panel above the glass in the pale building beside the older restaurant frontage, road sign and van hide almost all of it",
+   "conf": "partial"
+  },
+  "1777166134": {
+   "real": "built-in in a low stucco street wing on Ząbkowska, three separate green transoms with the name over the middle opening, hours and café panels either side, parked cars hide the lower glass",
+   "conf": "verified",
+   "fit": {
+    "pavilion": false
+   }
+  },
+  "1779553193": {
+   "real": "no usable street photo",
+   "conf": "unavailable"
+  },
+  "1795359734": {
+   "real": "probably built-in immediately beside Ziko in the long red-brick block, bright green cafe fascia over the glass, green lower window panels and food posters, tree hides the main name",
+   "conf": "partial",
+   "fit": {
+    "pavilion": false,
+    "foil": true
+   }
+  },
+  "2119987297": {
+   "real": "no usable street photo",
+   "conf": "unavailable"
+  },
+  "2306175960": {
+   "real": "no usable street photo",
+   "conf": "unavailable"
+  },
+  "2358339051": {
+   "real": "built-in at the corner of the pale Nowolipki block, compact green sign in the top of the tall entrance bay, separate dark green panels over the neighbouring windows and a blue cash machine beside the door",
+   "conf": "verified",
+   "fit": {
+    "pavilion": false,
+    "corner": true
+   }
+  },
+  "2440180512": {
+   "real": "built-in at the end of an apartment block under a deep flat canopy, dark green sign band and projecting badge, opaque grey window panels with individual posters, air conditioners above the entrance",
+   "conf": "verified",
+   "fit": {
+    "pavilion": false,
+    "foil": true
+   }
+  },
+  "2449163544": {
+   "real": "built-in at the foot of a tall pale slab block by the metro, small green letters above the recessed glass entrance under a short projecting canopy, green lower glass and a projecting sign near the corner",
+   "conf": "verified",
+   "fit": {
+    "pavilion": false
+   }
+  },
+  "2534138743": {
+   "real": "built-in in an ornate tenement along Hoża, green lettering inside a tall arched opening, green gradient foil in the next arch, the corner itself belongs to the bakery",
+   "conf": "verified",
+   "fit": {
+    "foil": true
+   }
+  },
+  "2643425955": {
+   "real": "no usable street photo",
+   "conf": "unavailable"
+  },
+  "2716291863": {
+   "real": "possible built-in in the older balcony block beside the modern glazed building, small faded green sign over a narrow ground-floor opening, lettering unreadable and glass hidden by cars",
+   "conf": "partial"
+  },
+  "280726070": {
+   "real": "built-in on Chałubińskiego, green rectangular sign over the dark glass of a low projecting ground-floor wing below the tower, trees and deep shade hide the entrance",
+   "conf": "verified",
+   "fit": {
+    "pavilion": false
+   }
+  },
+  "3026859494": {
+   "real": "built-in in a grey apartment block on Żelazna, dark green panels across the tops of two glazed bays and a projecting green sign at the end, cars obscure the lower windows",
+   "conf": "verified"
+  },
+  "310280465": {
+   "real": "built-in on the corner of a blue-glass office tower, dark green fascia following the turn above the glazing, green lettering and solid bright green foil across the lower side windows",
+   "conf": "verified",
+   "fit": {
+    "pavilion": false,
+    "corner": true,
+    "foil": true
+   }
+  },
+  "3357596864": {
+   "real": "built-in on the corner of a stone-faced apartment block, green sign above the raised entrance with steps and a ramp, green-and-white foil along the approach and solid green windows round the corner",
+   "conf": "verified",
+   "fit": {
+    "pavilion": false,
+    "corner": true,
+    "foil": true
+   }
+  },
+  "3393474746": {
+   "real": "built-in on the Bellottiego and Dzielna corner of a pale apartment block, old yellow-red individual boxes over narrow windows, two projecting frog signs with hours and a red window poster",
+   "conf": "verified",
+   "fit": {
+    "pavilion": false,
+    "corner": true
+   }
+  },
+  "3406830166": {
+   "real": "built-in at the end of a paved passage between tall blocks, a low recessed glazed shopfront with green fascia and projecting sign, a green panel beside the entrance",
+   "conf": "verified",
+   "fit": {
+    "pavilion": false
+   }
+  },
+  "3428287015": {
+   "real": "built-in at the corner of a tall apartment block, small illuminated green lettering over the first ground-floor opening on Marszałkowska by Wilcza, window treatment unclear",
+   "conf": "verified",
+   "fit": {
+    "pavilion": false,
+    "corner": true,
+    "face": [
+     -0.935,
+     0.355
+    ]
+   }
+  },
+  "343137010": {
+   "real": "no usable street photo",
+   "conf": "unavailable"
+  },
+  "3445520411": {
+   "real": "no usable street photo",
+   "conf": "unavailable"
+  },
+  "3448374379": {
+   "real": "built-in on Marszałkowska in the lower wing of an older apartment block, broad green fascia with green lettering and white café mark over the glass, green lower panes and a graphic panel at the right end",
+   "conf": "verified",
+   "fit": {
+    "pavilion": false
+   }
+  },
+  "3471761964": {
+   "real": "likely built-in on Marszałkowska, a small bright green word above dark glass beside a run of green-lit window frames, night views too distant to resolve the lettering or window treatment",
+   "conf": "partial"
+  },
+  "348945617": {
+   "real": "likely built-in at the foot of a long high apartment block with stacked balconies, a short dark green fascia over white-framed glass and posters, lettering partly hidden by trees",
+   "conf": "partial",
+   "fit": {
+    "pavilion": false
+   }
+  },
+  "3669964147": {
+   "real": "possible built-in in the low pale base of a residential block, older green-and-white grocery sign above the opening and a small projecting panel, trees and road signs obscure the lettering",
+   "conf": "partial"
+  },
+  "367696198": {
+   "real": "built-in behind tall round pale columns at the top of broad pavement steps, green shop sign high on the glass and a large green product poster below, trees interrupt the view",
+   "conf": "verified",
+   "fit": {
+    "pavilion": false
+   }
+  },
+  "3799423703": {
+   "real": "no usable street photo",
+   "conf": "unavailable"
+  },
+  "3802763161": {
+   "real": "likely built-in on Kopernika, a small green projecting sign and a short green wall panel glimpsed along the street beyond the tenement corner, the glazing is out of view",
+   "conf": "partial"
+  },
+  "3880363720": {
+   "real": "no usable street photo",
+   "conf": "unavailable"
+  },
+  "3968717515": {
+   "real": "likely built-in in the ochre tenement beside Domino's, small green signs in separate openings over the door and windows and a bright green window panel, too distant to read reliably",
+   "conf": "partial",
+   "fit": {
+    "pavilion": false
+   }
+  },
+  "3983135042": {
+   "real": "likely built-in in a pale Nowy Świat tenement beside the black café awning, small separate green signs and green awnings over narrow openings, lettering washed out",
+   "conf": "partial"
+  },
+  "3985025970": {
+   "real": "no usable street photo",
+   "conf": "unavailable"
+  },
+  "402531052": {
+   "real": "built-in around a corner at the foot of a tall white block, green fascia above the entrance, green lower graphics on the large glass and fully green side windows, partly screened by trees",
+   "conf": "verified",
+   "fit": {
+    "pavilion": false,
+    "corner": true,
+    "foil": true
+   }
+  },
+  "4095861022": {
+   "real": "no usable street photo",
+   "conf": "unavailable"
+  },
+  "4161324166": {
+   "real": "likely built-in in the long apartment block on Prosta, a short green fascia in the shop row just beyond the bakery, hedge hides the windows and the sign is too distant to read",
+   "conf": "partial"
+  },
+  "4161764550": {
+   "real": "built-in in an ochre tenement on Śniadeckich, white lettering on a small dark green projecting sign below the projecting upper-floor bays, parked cars hide the shop windows",
+   "conf": "verified",
+   "fit": {
+    "pavilion": false
+   }
+  },
+  "4230685790": {
+   "real": "built-in in the pale apartment block along Miodowa, green fascia over the white-framed entrance and glass, projecting badge, full green advertising foil on the adjoining bays",
+   "conf": "verified",
+   "fit": {
+    "pavilion": false,
+    "foil": true
+   }
+  },
+  "4237229903": {
+   "real": "built-in on the corner of a low cream residential block, old yellow-red boxes above two small windows, red and green window graphics and a projecting frog sign at the end of the wall",
+   "conf": "verified",
+   "fit": {
+    "pavilion": false,
+    "corner": true
+   }
+  },
+  "4339396993": {
+   "real": "no usable street photo",
+   "conf": "unavailable"
+  },
+  "4358818890": {
+   "real": "no usable street photo",
+   "conf": "unavailable"
+  },
+  "4370378438": {
+   "real": "possible built-in in the stone-fronted Marszałkowska block beyond Rossmann, green sign above a narrow shopfront largely hidden by trees, first two photos are down in the road underpass",
+   "conf": "partial"
+  },
+  "4395441822": {
+   "real": "built-in in a long pale block on Świętokrzyska, green fascia at the top of the shop glass and a small lit projecting sign over the adjoining door, tree and street furniture hide much of the window",
+   "conf": "verified",
+   "fit": {
+    "pavilion": false
+   }
+  },
+  "4414000767": {
+   "real": "no usable street photo",
+   "conf": "unavailable"
+  },
+  "4560833749": {
+   "real": "no usable street photo",
+   "conf": "unavailable"
+  },
+  "4561609556": {
+   "real": "built-in beneath glass balconies of a modern pale-clad apartment block, a bright green projecting sign on a black bracket above the dark shopfront and green lettering in the upper glass, cars hide the lower windows",
+   "conf": "verified",
+   "fit": {
+    "pavilion": false
+   }
+  },
+  "4578431399": {
+   "real": "built-in near the corner of a modern pale apartment block, small green fascia and projecting badge tucked under the dark continuous ground-floor overhang, green along the bottom of the glass",
+   "conf": "verified",
+   "fit": {
+    "pavilion": false
+   }
+  },
+  "4590628263": {
+   "real": "likely built-in in the shop row below a tall apartment block on Jana Pawła II, bright green sign over a narrow lit entrance, night glare prevents reading the name or seeing the window treatment",
+   "conf": "partial",
+   "fit": {
+    "pavilion": false
+   }
+  },
+  "4709081930": {
+   "real": "no usable street photo",
+   "conf": "unavailable"
+  },
+  "4828193521": {
+   "real": "built-in in a long older apartment block facing the tram tracks, small illuminated green sign at the top of one tall window bay, separate dark panels above the adjacent bays and green graphic foil across the glass",
+   "conf": "verified",
+   "fit": {
+    "pavilion": false,
+    "foil": true
+   }
+  },
+  "4834001656": {
+   "real": "probable small green projecting sign near the corner of the older block on the approach to the Koszykowa roundabout, main fascia and shop windows out of sight",
+   "conf": "partial"
+  },
+  "4834628228": {
+   "real": "no usable street photo",
+   "conf": "unavailable"
+  },
+  "4909750035": {
+   "real": "no usable street photo",
+   "conf": "unavailable"
+  },
+  "4934585072": {
+   "real": "no usable street photo",
+   "conf": "unavailable"
+  },
+  "4946782035": {
+   "real": "no usable street photo",
+   "conf": "unavailable"
+  },
+  "4995629919": {
+   "real": "built-in below the long red-brick and pale-trimmed block on Grójecka beside the pharmacy, green fascia over glass doors and windows under the projecting floor, large green product graphic on the right pane",
+   "conf": "verified",
+   "fit": {
+    "pavilion": false
+   }
+  },
+  "5187237396": {
+   "real": "built-in in the stone-faced ground floor of a balcony block, green lettering high in the glass, green lower panels and full green food foil with posters in the adjoining bays",
+   "conf": "verified",
+   "fit": {
+    "pavilion": false,
+    "foil": true
+   }
+  },
+  "519244559": {
+   "real": "no usable street photo",
+   "conf": "unavailable"
+  },
+  "5313181822": {
+   "real": "no usable street photo",
+   "conf": "unavailable"
+  },
+  "5347515253": {
+   "real": "built-in on Krucza below the yellow block with rows of balconies, narrow dark green fascia with green lettering beside the cash machine, cars hide the glass, the three arcade panoramas show Biedronka instead",
+   "conf": "verified",
+   "fit": {
+    "pavilion": false
+   }
+  },
+  "5448541921": {
+   "real": "built-in at the foot of a tall pale residential block, projecting green name sign and a smaller round sign below, green-covered windows with framed posters beside the glass entrance",
+   "conf": "verified",
+   "fit": {
+    "foil": true
+   }
+  },
+  "5542386161": {
+   "real": "no usable street photo",
+   "conf": "unavailable"
+  },
+  "5544794521": {
+   "real": "built-in in a yellow rendered apartment block with balconies, dark green sign over a tall glazed bay and a small bright projecting sign, green lower panels and a poster in the glass",
+   "conf": "verified",
+   "fit": {
+    "pavilion": false
+   }
+  },
+  "5568700622": {
+   "real": "built-in on the Targowa and Kępna corner of a white tenement, compact white lettering over the narrow entrance below a balcony, dark green coverings on the adjoining street windows, bus hides the door in two views",
+   "conf": "verified",
+   "fit": {
+    "pavilion": false,
+    "corner": true,
+    "foil": true
+   }
+  },
+  "563863005": {
+   "real": "no usable street photo",
+   "conf": "unavailable"
+  },
+  "5788795653": {
+   "real": "built-in in the dark block with long recessed balconies on Jana Pawła II, green fascia over the glazed entrance and shop windows, green advertising panels and posters to the left",
+   "conf": "verified",
+   "fit": {
+    "foil": true
+   }
+  },
+  "5806824054": {
+   "real": "no usable street photo",
+   "conf": "unavailable"
+  },
+  "5864905085": {
+   "real": "no usable street photo",
+   "conf": "unavailable"
+  },
+  "6023094189": {
+   "real": "built-in in a new apartment block with glass balconies on Kolejowa, separate green letter sign over the door and long café and hours band over the adjoining broad glass, green product graphic low in the window",
+   "conf": "verified",
+   "fit": {
+    "pavilion": false
+   }
+  },
+  "610824743": {
+   "real": "no usable street photo",
+   "conf": "unavailable"
+  },
+  "610824754": {
+   "real": "likely built-in on the Żurawia side of the older grey block, green panels above separate glazed bays and a small projecting green sign beside the entrance, lettering indistinct behind street signs and trees",
+   "conf": "partial",
+   "fit": {
+    "pavilion": false
+   }
+  },
+  "6167232162": {
+   "real": "built-in in the low glazed retail frontage at the foot of a grey apartment tower, green fascia over the glass beside a medical collection point, illuminated advertising by the entrance, trees obscure the lettering",
+   "conf": "partial",
+   "fit": {
+    "pavilion": false
+   }
+  },
+  "6167232169": {
+   "real": "probable built-in across the roadworks in a modern brown apartment block with glass balconies, green panel above the entrance and green window covering, tree hides the middle of the front",
+   "conf": "partial",
+   "fit": {
+    "pavilion": false
+   }
+  },
+  "6258849404": {
+   "real": "no usable street photo",
+   "conf": "unavailable"
+  },
+  "638609794": {
+   "real": "no usable street photo",
+   "conf": "unavailable"
+  },
+  "6690634332": {
+   "real": "no usable street photo",
+   "conf": "unavailable"
+  },
+  "6721861858": {
+   "real": "no usable street photo",
+   "conf": "unavailable"
+  },
+  "6779016479": {
+   "real": "no usable street photo",
+   "conf": "unavailable"
+  },
+  "6952048485": {
+   "real": "likely built-in on Długa in a low white apartment block with small balconies, green signs and green panels in several separate ground-floor openings, all four views badly blurred",
+   "conf": "partial",
+   "fit": {
+    "pavilion": false
+   }
+  },
+  "6972722885": {
+   "real": "no usable street photo",
+   "conf": "unavailable"
+  },
+  "7035901248": {
+   "real": "built-in on a raised corner beneath the rounded overhang of a modern pale stone block, green signs over the entrance and side glass between tall piers, a projecting sign, posters and steps up from the pavement",
+   "conf": "verified",
+   "fit": {
+    "pavilion": false,
+    "corner": true
+   }
+  },
+  "7141616034": {
+   "real": "no usable street photo",
+   "conf": "unavailable"
+  },
+  "7705193146": {
+   "real": "no usable street photo",
+   "conf": "unavailable"
+  },
+  "7705842019": {
+   "real": "built-in in a grey apartment block, long side elevation with full green food-and-drink foil and posters under a plain white canopy, small projecting sign at the far left end, entrance out of view",
+   "conf": "verified",
+   "fit": {
+    "foil": true
+   }
+  },
+  "7708011466": {
+   "real": "possible built-in shop in the balcony block on Foksal, blurred green lettering high in a ground-floor window behind a hedge and an air-conditioning unit, the entrance is unclear",
+   "conf": "partial"
+  },
+  "7761146417": {
+   "real": "no usable street photo",
+   "conf": "unavailable"
+  },
+  "7774315255": {
+   "real": "built-in on Nowy Świat in a pale historic street wall beside Karmello, modest horizontal green sign spanning the door and next window, dark-framed glass and a large food graphic on the right",
+   "conf": "verified",
+   "fit": {
+    "pavilion": false
+   }
+  },
+  "7880918573": {
+   "real": "no usable street photo",
+   "conf": "unavailable"
+  },
+  "7911030790": {
+   "real": "no usable street photo",
+   "conf": "unavailable"
+  },
+  "7947787211": {
+   "real": "built-in at Chmielna 104 in a dark-clad ground floor under projecting balconies, green fascia and blade sign above the glass, several bays of green-and-white drink foil with a red offer poster",
+   "conf": "verified",
+   "fit": {
+    "pavilion": false,
+    "foil": true
+   }
+  },
+  "7948866862": {
+   "real": "possible built-in across the tram tracks, low green fascia under the tan residential block beside a scaffolded façade, parked cars and distance obscure the lettering and glass",
+   "conf": "partial"
+  },
+  "7951763326": {
+   "real": "no usable street photo",
+   "conf": "unavailable"
+  },
+  "7995829169": {
+   "real": "no usable street photo",
+   "conf": "unavailable"
+  },
+  "7995942152": {
+   "real": "no usable street photo",
+   "conf": "unavailable"
+  },
+  "7995942153": {
+   "real": "built-in on Wilcza in a yellow apartment block, rectangular green sign over the entrance and a separate projecting sign, flanking windows covered in white-to-green product foil with a price poster",
+   "conf": "verified",
+   "fit": {
+    "pavilion": false,
+    "foil": true
+   }
+  },
+  "8082221908": {
+   "real": "built-in in a modern pale commercial block on Zajęcza, lit lettering over the recessed glass entrance and a high green sign on a slim pole, adjoining windows covered in green gradient foil and posters",
+   "conf": "verified",
+   "fit": {
+    "foil": true
+   }
+  },
+  "8147559531": {
+   "real": "built-in on the corner of a tall block with horizontal bands of windows, a long dark green fascia wrapping the rounded ground-floor corner, green lettering and bright green window foil, temporary white screening hides the lower front",
+   "conf": "verified",
+   "fit": {
+    "pavilion": false,
+    "corner": true,
+    "foil": true
+   }
+  },
+  "8385208333": {
+   "real": "possible built-in farther along Targowa beyond number 78, green fascia and projecting panel over a run of tall windows in the block, too distant for lettering or foil",
+   "conf": "partial"
+  },
+  "8418954977": {
+   "real": "no usable street photo",
+   "conf": "unavailable"
+  },
+  "8418954978": {
+   "real": "no usable street photo",
+   "conf": "unavailable"
+  },
+  "8418954979": {
+   "real": "no usable street photo",
+   "conf": "unavailable"
+  },
+  "8422161375": {
+   "real": "built-in in a modern pale stone-clad block, wide green fascia between the piers just above the entrance glass and below the upper glazing, small posters on otherwise clear glass",
+   "conf": "verified",
+   "fit": {
+    "pavilion": false
+   }
+  },
+  "8422163587": {
+   "real": "likely built-in at Prosta 51 in a modern glass and stone office block, green hours fascia over a recessed bay and a green projecting sign beside the red shopfront, hedge and tree hide the name and most of the glass",
+   "conf": "partial",
+   "fit": {
+    "pavilion": false
+   }
+  },
+  "8422173286": {
+   "real": "built-in in a modern light stone-faced apartment block, green lettering across the top of a narrow glazed opening at the left edge of the photo, cars hide the rest of the shop",
+   "conf": "verified"
+  },
+  "8423588528": {
+   "real": "no usable street photo",
+   "conf": "unavailable"
+  },
+  "8426302986": {
+   "real": "built-in along the side of a modern pale block just past the corner shop, small green logo panel high in one narrow glazed bay, separate panels in the neighbouring bays and green strips at the bottom",
+   "conf": "verified",
+   "fit": {
+    "pavilion": false
+   }
+  },
+  "8429268493": {
+   "real": "no usable street photo",
+   "conf": "unavailable"
+  },
+  "8481022347": {
+   "real": "built-in at the foot of a tall stone-faced block with round windows above the shops, separate green name panels over narrow glazed bays, green food foil and framed posters between the stone piers",
+   "conf": "verified",
+   "fit": {
+    "foil": true
+   }
+  },
+  "8482576780": {
+   "real": "no usable street photo",
+   "conf": "unavailable"
+  },
+  "8524645692": {
+   "real": "probable built-in in the dark ground floor of a new apartment block beside a construction site, green panel above the door and green-covered side glass, lettering indistinct across the road",
+   "conf": "partial",
+   "fit": {
+    "pavilion": false
+   }
+  },
+  "8531172309": {
+   "real": "no usable street photo",
+   "conf": "unavailable"
+  },
+  "8608090102": {
+   "real": "no usable street photo",
+   "conf": "unavailable"
+  },
+  "8630410966": {
+   "real": "a small green projecting sign on the Nowolipki side of the low commercial building beyond the corner restaurant awning, the entrance and windows are obscured",
+   "conf": "verified"
+  },
+  "8663446813": {
+   "real": "built-in in the white end wall beside a red-brick tenement, green fascia across the small glazed entrance with a projecting badge, posters in and beside the glass, air conditioners above",
+   "conf": "verified",
+   "fit": {
+    "pavilion": false
+   }
+  },
+  "8691432122": {
+   "real": "built-in on Sienna in an ornate pale tenement, bright green letters over the narrow glass door, separate hours and café panels between stone piers, green-covered windows and a projecting sign",
+   "conf": "verified",
+   "fit": {
+    "pavilion": false,
+    "foil": true
+   }
+  },
+  "8743588372": {
+   "real": "built-in in the continuous retail ground floor beside Box Kebab, short dark green fascia with name and hours over the glass, parked cars obscure the lower frontage",
+   "conf": "verified"
+  },
+  "8761625208": {
+   "real": "no usable street photo",
+   "conf": "unavailable"
+  },
+  "8944696593": {
+   "real": "built-in on the corner of a tall silver-clad block, a separate green fascia on each face above the glass and a projecting badge beside the corner pier, largely clear lit windows",
+   "conf": "verified",
+   "fit": {
+    "pavilion": false,
+    "corner": true
+   }
+  },
+  "8951859643": {
+   "real": "no usable street photo",
+   "conf": "unavailable"
+  },
+  "8993706776": {
+   "real": "no usable street photo",
+   "conf": "unavailable"
+  },
+  "9002072917": {
+   "real": "no usable street photo",
+   "conf": "unavailable"
+  },
+  "9035659371": {
+   "real": "built-in in the long grey residential block beside Księgarnia Atlas, dark green fascia over a white-framed glass front, projecting sign and green advertising panels in the windows",
+   "conf": "verified",
+   "fit": {
+    "pavilion": false
+   }
+  },
+  "9112679608": {
+   "real": "no usable street photo",
+   "conf": "unavailable"
+  },
+  "9227091920": {
+   "real": "likely built into a low red two-storey retail row on Jana Pawła II, small illuminated green lettering over the shop glass, trees and traffic obscure the front and the letters blur together",
+   "conf": "partial",
+   "fit": {
+    "skip": "the wall stretch is the kebab stand U WUJKA ERDALA's (zaglebie.gd zag_erdal): its neon and door are there, the FROGS front covered them (OP21-F2)"
+   }
+  },
+  "9261677237": {
+   "real": "possible shop in the low retail row between apartment blocks on Żurawia, a glimpse of bright green lettering on the fascia through dense foliage, too little of the glass or entrance visible to confirm",
+   "conf": "partial"
+  },
+  "9392463418": {
+   "real": "no usable street photo",
+   "conf": "unavailable"
+  },
+  "9392463421": {
+   "real": "no usable street photo",
+   "conf": "unavailable"
+  },
+  "9492039728": {
+   "real": "likely built-in by the corner of a modern grey block, short green illuminated sign over a narrow glass entrance below two bright round signs, lettering overexposed and the frontage hard to match across views",
+   "conf": "partial"
+  },
+  "9495031034": {
+   "real": "no usable street photo",
+   "conf": "unavailable"
+  },
+  "9721512517": {
+   "real": "possible built-in in the pale modern block beside ING, small green panel on the lintel above recessed ground-floor glazing, street signs and vehicles obscure the name and entrance",
+   "conf": "partial"
+  },
+  "9773126022": {
+   "real": "no usable street photo",
+   "conf": "unavailable"
+  },
+  "9799238746": {
+   "real": "built-in at the corner of a modern white and grey apartment block, green lettering on a dark fascia over the lit glass entrance under projecting balconies, shrubs and parked cars hide most of the windows",
+   "conf": "verified",
+   "fit": {
+    "corner": true
+   }
+  },
+  "9914343600": {
+   "real": "no usable street photo",
+   "conf": "unavailable"
+  },
+  "9922747958": {
+   "real": "no usable street photo",
+   "conf": "unavailable"
+  },
+  "993208611": {
+   "real": "built-in on the corner of a modern white balcony block on Pereca, green signs on both faces under the deep white overhang, pale gradient-covered windows and a small blue-trimmed gatehouse against the corner",
+   "conf": "verified",
+   "fit": {
+    "corner": true,
+    "foil": true
+   }
+  },
+  "9938578424": {
+   "real": "possible built-in at the foot of the dark-clad block on Towarowa, green lower window panels behind the trees, no readable fascia and the entrance is lost in shade",
+   "conf": "partial"
+  },
+  "9949783352": {
+   "real": "built-in at the mural end of a modern white apartment block, separate green sign panels above three tall narrow shop bays, green food graphic covering the left window",
+   "conf": "verified",
+   "fit": {
+    "foil": true
+   }
+  },
+  "9959578422": {
+   "real": "no usable street photo",
+   "conf": "unavailable"
+  },
+  "9959578429": {
+   "real": "no usable street photo",
+   "conf": "unavailable"
+  },
+  "9968488591": {
+   "real": "built-in in the two-storey Pasaż Muranów shopping arcade, green letters on the outer stone lintel below the upper glass, smaller hours and café board inside the colonnade by the stairs, actual shop glass recessed in shadow",
+   "conf": "verified",
+   "fit": {
+    "pavilion": false
+   }
+  },
+  "9986304599": {
+   "real": "built-in on the corner of a new red brick and white apartment block, green fascia over the glass entrance and a projecting sign at the turn, green food foil and posters wrap along both streets",
+   "conf": "verified",
+   "fit": {
+    "corner": true,
+    "foil": true
+   }
+  }
+ }
+}

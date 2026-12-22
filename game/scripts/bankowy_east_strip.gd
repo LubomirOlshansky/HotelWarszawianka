@@ -117,8 +117,8 @@ func build() -> void:
 		count += 1
 	_terrace_lights(st, 5.2, 22.6, 5.15)
 
-	pour(st.commit(), true, "BankowyEastStrip")
-	pour_summer(summer.commit(), true, "BankowyEastTerrace")
+	pour(st, true, "BankowyEastStrip")
+	pour_summer(summer, true, "BankowyEastTerrace")
 
 
 func _xf(u: float, v: float, yaw_deg: float) -> Transform3D:

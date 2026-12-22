@@ -51,6 +51,13 @@ static func is_old_adreno(adapter: String) -> bool:
 
 ## The buildings' shader for this GPU: building.gdshader, or its lite copy (made once from the
 ## same code, so the two never drift apart).
+## The prebuilt city's baked material keeps its surfaces; only its shader follows the adapter
+## (the lite copy on the GPUs that need it). main.gd calls this when it opens the streamed city.
+static func apply_prebuilt_building_shader(material: ShaderMaterial) -> void:
+	if lite() and material.shader != null and material.shader.resource_path == BUILDING:
+		material.shader = building_shader()
+
+
 static func building_shader() -> Shader:
 	var full := load(BUILDING) as Shader
 	if not lite():
