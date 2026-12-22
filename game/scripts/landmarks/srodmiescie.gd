@@ -8726,35 +8726,48 @@ func _sm_pediment(u: float, y: float, v: float) -> void:
 	_tri(Vector3(pa.x, y + 0.12, pa.y), Vector3(pb.x, y + 0.12, pb.y), Vector3(pc.x, y + 0.65, pc.y), Vector3(_b.x, 0.0, _b.y), S38_STONE, uvn, uvn, uvn, -1.0)
 
 
-## Karowa 18a (1978, Dąbrowski, Kuźmienko, Nowak, Sembrat), from the Mac photo gather
-## (docs/landmarks/photo-reports/karowa18a.md; the street is on the south-east side, the report's
-## "rear", as the road and the ortho show). Nine columns of splayed roughcast boxes two storeys
-## tall hang out of an ochre wall, each column a storey off the next like a brick bond, with wide
-## white windows between them: the sculpture the block is known for. The roofline drops a few
-## metres along the street, and the dark tiled ground floor runs under it all. Frame: u along the
-## street front from the uphill (south-west) end, +v out of it. Spec karowa18a.md.
+## Karowa 18a (1978, Dąbrowski, Kuźmienko, Nowak, Sembrat), refitted 2026-12-22 for F's Karowa
+## frame, where the first model read as nine smooth piers. Nine columns of boxes hang out of the
+## wall, two storeys each, neighbours a storey apart like a brick bond. Between a box and the next
+## one down is a real gap: the balcony, a deep dark hole with the lower box as its parapet. White
+## windows fill the wall between the columns on every storey and turn the corner onto each box's
+## downhill side. Measured on photo 1 (the straight front) and set to LoD2's decks. Frame: u along
+## the street front from the uphill (south-west) end, +v out of it; heights are map heights, as
+## the floors run level while the street falls. Spec karowa18a.md.
 const KR_AT := Vector2(-463.0, -952.0)
 const KR_O := Vector2(-477.2, -935.2)
 const KR_A := Vector2(0.8426, -0.5398)
 const KR_LEN := 43.9
-const KR_WALL_V := -1.0      # the wall behind the boxes
-const KR_BOX_V := 1.0        # the boxes' fronts
+const KR_U0 := 0.05          # the first box's edge, on the party wall with Karowa 20
+const KR_WALL_V := -0.6      # the wall and windows between the boxes
+const KR_BOX_V := 0.95       # the boxes' fronts
+const KR_DEEP_V := -2.0      # the back of the balconies
 const KR_REAR_V := -12.6
-const KR_D := 7.4            # the first floor, map height: the floors run level down the slope
-const KR_FLOOR := 2.95
-const KR_COLS := [1.6, 5.9, 10.8, 15.3, 19.8, 24.3, 28.8, 33.3, 37.7]
-const KR_HIGH := 26.7        # the box tops over the first floor, the uphill four columns
-const KR_LOW := 23.6         # and the next five
-const KR_END := 19.5         # the last bay
-const KR_SHADE := Color("#94745a")
-const KR_RECESS := Color("#8a6144")
-const KR_FRAME := Color("#f0eee8")
+const KR_D := 7.0            # the underside of it all, over the ground floor
+const KR_SILL := 8.2         # the lowest row's sill
+const KR_FLOOR := 2.765
+const KR_WIN := 1.45         # a window's height, and the balcony gap's
+const KR_COL0 := 1.25        # the first column's middle
+const KR_PITCH := 4.51
+const KR_HALF := 1.2         # half a box's width
+const KR_STEP := 18.6        # the roof drops a storey here
+const KR_BAY := 41.0         # the last bay: flat, two storeys lower at the street, a terrace on it
+const KR_BAY_V := -8.0       # how far back the terrace goes
+const KR_HIGH := 31.1        # parapet tops
+const KR_LOW := 28.4
+const KR_TERRACE := 24.7
+const KR_ROWS := [8, 7]      # window rows under the high and the low roof
+const KR_SPANDREL := Color("#c3a18b")
+const KR_REAR := Color("#c9aa96")
+const KR_RECESS := Color("#3d302b")
+const KR_UNDER := Color("#8d6f5e")
+const KR_FRAME := Color("#f4f2ec")
 const KR_GLASS := Color("#2e3640")
 const KR_TILE := Color("#3f4448")
 const KR_STONE := Color("#8c8a86")
-const KR_ROOF := Color("#7a7873")
-const KR_RIM := Color("#cfccc4")
+const KR_ROOF := Color("#4b4d51")
 const KR_WOOD := Color("#7a5534")
+const KR_SHOP := Color("#8fa3ad")
 
 
 func _find_karowa18a() -> void:
@@ -8768,88 +8781,202 @@ func _find_karowa18a() -> void:
 
 
 func _build_karowa18a(site: Dictionary) -> void:
-	var ring: PackedVector2Array = site["ring"]
-	_g = _ground_under(ring)
+	_g = _ground_under(site["ring"])
 	var g := _g
-	var d := KR_D
-	_o = KR_O
-	_a = KR_A
-	_b = Vector2(-KR_A.y, KR_A.x)
+	_kr_street()
+	kit_flat(KR_PITCH)
+	kit_night("flats_warm")
 	_mode = M_STONE
-	var mid := (KR_WALL_V + KR_REAR_V) * 0.5
-	var hv := (KR_WALL_V - KR_REAR_V) * 0.5
-	# windows: wide white windows between the columns, a storey at a time, and strips on the rear.
-	for c in KR_COLS.size() - 1:
-		var u := (float(KR_COLS[c]) + float(KR_COLS[c + 1])) * 0.5
-		var rows := 8 if c < 3 else 7
-		for k in rows:
-			var y := d + 0.75 + KR_FLOOR * k
-			_framed(_w(u - 0.9, KR_WALL_V), _w(u + 0.9, KR_WALL_V), y, y + 1.6, _b, KR_FRAME, KR_GLASS, u)
-			_framed(_w(u - 1.0, KR_REAR_V), _w(u + 1.0, KR_REAR_V), y, y + 1.4, -_b, KR_FRAME, KR_GLASS, u)
-	# slab: the wall in three steps down the street, the last bay coming forward to the boxes' line.
-	var c4 := 22.0
-	var c9 := 39.7
-	var none := Color(0, 0, 0, 0)
-	var high := _rect(c4 * 0.5, mid, c4 * 0.5, hv)
-	var low := _rect((c4 + c9) * 0.5, mid, (c9 - c4) * 0.5, hv)
-	_prism(high, d, d + KR_HIGH - 1.2, KR_SHADE, none, M_STONE)
-	_rimmed(high, d + KR_HIGH - 1.2, KR_RIM, KR_ROOF)
-	_prism(low, d, d + KR_LOW - 1.2, KR_SHADE, none, M_STONE)
-	_rimmed(low, d + KR_LOW - 1.2, KR_RIM, KR_ROOF)
-	var ev := (KR_BOX_V - 0.6 + KR_REAR_V) * 0.5
-	var ehv := (KR_BOX_V - 0.6 - KR_REAR_V) * 0.5
-	var last := _rect((c9 + KR_LEN) * 0.5, ev, (KR_LEN - c9) * 0.5, ehv)
-	_prism(last, d, d + KR_END, KR_TAN, none, M_STONE)
-	_rimmed(last, d + KR_END, KR_RIM, KR_ROOF)
-	for k in 6:
-		var y := d + 0.75 + KR_FLOOR * k
-		_framed(_w(c9 + 0.5, KR_BOX_V - 0.6), _w(c9 + 1.7, KR_BOX_V - 0.6), y, y + 1.5, _b, KR_FRAME, KR_GLASS, c9)
-		_framed(_w(c9 + 2.3, KR_BOX_V - 0.6), _w(c9 + 3.9, KR_BOX_V - 0.6), y, y + 1.5, _b, KR_FRAME, KR_GLASS, c9)
-	# balcony_boxes: two storeys tall, the fronts narrower than the backs, the columns a storey
-	# apart; between one box and the next the dark gap of the open balcony.
-	for c in KR_COLS.size():
-		var u := float(KR_COLS[c])
-		var top := KR_HIGH if c < 4 else KR_LOW
-		var y := d + top - (0.0 if c % 2 == 0 else KR_FLOOR)
-		if c % 2 == 1:   # the odd columns' top box is one storey tall
-			_kr_box(u, y, d + top, KR_ROOF)
-		while y > d + 0.5:
-			var y0 := maxf(y - KR_FLOOR * 2.0 + 0.85, d)
-			_kr_box(u, y0, y, KR_ROOF if y > d + top - 0.1 else KR_TAN.darkened(0.12))
-			y -= KR_FLOOR * 2.0
-	# roof_plant: three stair heads on the roof, plant at the tall end.
-	for u: float in [13.0, 25.0, 36.0]:
-		var y := d + (KR_HIGH if u < c4 else KR_LOW) - 1.2
-		var head := _rect(u, -6.0, 3.0, 3.0)
-		_prism(head, y + 0.05, y + 1.8, KR_TAN, none, M_STONE)
-		_rimmed(head, y + 1.8, KR_RIM, KR_ROOF.lightened(0.1))
-	_lbox(5.0, -9.0, 1.4, 1.4, d + KR_HIGH - 1.2, d + KR_HIGH + 0.6, KR_ROOF, M_STONE, KR_ROOF)
-	_kr_ground(g, d)
+	_kr_front()
+	_kr_last_bay()
+	_kr_body()
+	_kr_roofs()
+	_kr_ground(g)
+	_kr_rear()
 	_collide_raw(site)
 
 
-## One box of a column, from y0 to y1.
-func _kr_box(u: float, y0: float, y1: float, top: Color) -> void:
-	var poly := PackedVector2Array([_w(u - 1.35, KR_WALL_V), _w(u + 1.35, KR_WALL_V), _w(u + 0.95, KR_BOX_V), _w(u - 0.95, KR_BOX_V)])
-	_hang(poly, y0, y1, KR_TAN, top, KR_RECESS)
+## The street front's frame.
+func _kr_street() -> void:
+	kit_front(KR_O, KR_O + KR_A * KR_LEN)
 
 
-## garage_base, base_cladding, entrance: the dark tiled ground floor under the boxes, its shop
-## windows, the passage and the two gates, the grey stone at the low end.
-func _kr_ground(g: float, d: float) -> void:
-	var v := -0.15
-	_lbox(KR_LEN * 0.5, (v + KR_REAR_V) * 0.5, KR_LEN * 0.5, (v - KR_REAR_V) * 0.5, g - 0.8, d, KR_TILE, M_STONE, KR_TILE)
+func _kr_col(c: int) -> float:
+	return KR_COL0 + KR_PITCH * c
+
+
+func _kr_sill(row: int) -> float:
+	return KR_SILL + KR_FLOOR * row
+
+
+## An upright quad from (u0, v0) to (u1, v1), facing `out` (local u, v).
+func _kr_face(u0: float, v0: float, u1: float, v1: float, y0: float, y1: float, out: Vector2, col: Color) -> void:
+	_wall(_w(u0, v0), _w(u1, v1), y0, y1, _a * out.x + _b * out.y, col, u0)
+
+
+## A pair of casements in heavy white frames, the block's one window, u0 to u1 on the plane `v`.
+func _kr_pair(u0: float, u1: float, v: float, y: float) -> void:
+	var m := (u0 + u1) * 0.5
+	var lit := _lit_flat(m, y)
+	_framed(_w(u0, v), _w(m, v), y, y + KR_WIN, _b, KR_FRAME, KR_GLASS, u0, lit)
+	_framed(_w(m, v), _w(u1, v), y, y + KR_WIN, _b, KR_FRAME, KR_GLASS, m, lit)
+
+
+## What stands behind an upstand: a flat rim `w` wide at y round `poly`, its inner faces and the
+## deck `depth` under it. The roofs, the roof boxes and the balconies are all this.
+func _kr_tray(poly: PackedVector2Array, y: float, depth: float, w: float, rim: Color, inner_col: Color, deck: Color) -> void:
+	var ring := kit_ccw(poly)
+	var inner := _ring_out(ring, -w)
 	_mode = M_STONE
-	_wall(_w(39.7, v + 0.04), _w(KR_LEN, v + 0.04), g - 0.5, d, _b, KR_STONE, 0.0)
-	for s: Vector2 in [Vector2(6.2, 7.9), Vector2(8.5, 10.2), Vector2(10.8, 12.5), Vector2(13.1, 14.8), Vector2(15.4, 17.1), Vector2(17.5, 19.1),
-			Vector2(23.2, 24.9), Vector2(25.5, 27.2), Vector2(27.8, 29.5), Vector2(30.0, 31.7)]:
+	for i in ring.size():
+		var j := (i + 1) % ring.size()
+		_quad(Vector3(ring[i].x, y, ring[i].y), Vector3(ring[j].x, y, ring[j].y),
+				Vector3(inner[j].x, y, inner[j].y), Vector3(inner[i].x, y, inner[i].y), Vector3.UP, rim)
+		_wall(inner[i], inner[j], y - depth, y, -_out(ring, ring[i], ring[j]), inner_col, 0.0)
+	_cap(inner, y - depth, deck)
+
+
+## balcony_boxes, balconies, windows: the nine columns and the wall between them.
+func _kr_front() -> void:
+	for c in 9:
+		var u := _kr_col(c)
+		var u0 := u - KR_HALF
+		var u1 := u + KR_HALF
+		var top := KR_HIGH if c < 4 else KR_LOW
+		var rows: int = KR_ROWS[0] if c < 4 else KR_ROWS[1]
+		var next := _kr_col(c + 1) - KR_HALF if c < 8 else KR_BAY
+		# the wall right of the column, up to the next one, a window on every storey
+		_kr_face(u1, KR_WALL_V, next, KR_WALL_V, KR_D, top if c != 3 else KR_LOW, Vector2(0, 1), KR_SPANDREL)
+		if c == 3:
+			_kr_face(u1, KR_WALL_V, KR_STEP, KR_WALL_V, KR_LOW, KR_HIGH, Vector2(0, 1), KR_SPANDREL)
+		for k in rows:
+			_kr_pair(u1 + 0.02, minf(next - 0.02, u1 + 2.1), KR_WALL_V, _kr_sill(k))
+		# the boxes from the top down: a gap on every other storey, the odd columns a storey off
+		var y1 := top
+		var r := rows - 1
+		while r >= 0:
+			if (r - c) % 2 == 0:
+				var sill := _kr_sill(r)
+				_kr_box(u0, u1, sill + KR_WIN, y1, y1 < top - 0.1)
+				# the hole between two boxes, open to the balcony's sunk floor
+				kit_deep_loggia(u0, u1, sill - 0.8, sill + KR_WIN, KR_WALL_V, KR_DEEP_V, KR_RECESS, KR_SPANDREL, KR_GLASS,
+						_lit_flat(u1 + 1.05, sill))
+				y1 = sill + 0.1
+			else:
+				# the corner window: the row's window turns onto the box's downhill side
+				var y := _kr_sill(r)
+				_framed(_w(u1, KR_WALL_V + 1.12), _w(u1, KR_WALL_V + 0.1), y, y + KR_WIN, _a, KR_FRAME, KR_GLASS, u,
+						_lit_flat(u1 + 1.05, y))
+			r -= 1
+		_kr_box(u0, u1, KR_D, y1, true)
+
+
+## One box from its soffit y0 to its parapet y1; `balcony` when a balcony stands in its top.
+func _kr_box(u0: float, u1: float, y0: float, y1: float, balcony: bool) -> void:
+	_mode = M_STONE
+	_kr_face(u0, KR_BOX_V, u1, KR_BOX_V, y0, y1, Vector2(0, 1), KR_TAN)
+	_kr_face(u0, KR_WALL_V, u0, KR_BOX_V, y0, y1, Vector2(-1, 0), KR_TAN)
+	_kr_face(u1, KR_BOX_V, u1, KR_WALL_V, y0, y1, Vector2(1, 0), KR_TAN)
+	_soffit(PackedVector2Array([_w(u0, KR_DEEP_V), _w(u1, KR_DEEP_V), _w(u1, KR_BOX_V), _w(u0, KR_BOX_V)]), y0, KR_UNDER)
+	if balcony:
+		_kr_tray(PackedVector2Array([_w(u0, KR_DEEP_V), _w(u1, KR_DEEP_V), _w(u1, KR_BOX_V), _w(u0, KR_BOX_V)]),
+				y1, 0.9, 0.14, KR_ROOF, KR_UNDER.darkened(0.25), KR_RECESS)
+
+
+## The last bay: flat wall, a window a storey, the terrace on top.
+func _kr_last_bay() -> void:
+	_mode = M_STONE
+	_kr_face(KR_BAY, KR_WALL_V, KR_LEN, KR_WALL_V, KR_D, KR_TERRACE, Vector2(0, 1), KR_TAN)
+	for k in 6:
+		_kr_pair(KR_BAY + 0.35, KR_LEN - 0.45, KR_WALL_V, _kr_sill(k))
+
+
+## slab: the ends, the step in the roof and the terrace's two walls. The rear is _kr_rear's.
+func _kr_body() -> void:
+	_mode = M_STONE
+	_kr_face(KR_U0, KR_REAR_V, KR_U0, KR_WALL_V, _g - 0.8, KR_HIGH, Vector2(-1, 0), KR_REAR)
+	_kr_face(KR_STEP, KR_WALL_V, KR_STEP, KR_REAR_V, KR_LOW - 0.6, KR_HIGH, Vector2(1, 0), KR_TAN)
+	_kr_face(KR_BAY, KR_WALL_V, KR_BAY, KR_BAY_V, KR_TERRACE - 0.9, KR_LOW, Vector2(1, 0), KR_TAN)
+	_kr_face(KR_BAY, KR_BAY_V, KR_LEN, KR_BAY_V, KR_TERRACE - 0.9, KR_LOW, Vector2(0, 1), KR_TAN)
+	_kr_face(KR_LEN, KR_WALL_V, KR_LEN, KR_BAY_V, _g - 0.8, KR_TERRACE, Vector2(1, 0), KR_REAR)
+	_kr_face(KR_LEN, KR_BAY_V, KR_LEN, KR_REAR_V, _g - 0.8, KR_LOW, Vector2(1, 0), KR_REAR)
+
+
+## roof: dark decks behind a parapet that follows the boxes in and out, the terrace, and the
+## three tall open-topped boxes in the wall's colour (roof_boxes).
+func _kr_roofs() -> void:
+	for low in 2:
+		var line := PackedVector2Array()
+		for c in range(4 * low, 4 + 5 * low):
+			var u := _kr_col(c)
+			line.append_array([_w(u - KR_HALF, KR_WALL_V), _w(u - KR_HALF, KR_BOX_V), _w(u + KR_HALF, KR_BOX_V), _w(u + KR_HALF, KR_WALL_V)])
+		if low == 0:
+			line.remove_at(0)
+			line.append_array([_w(KR_STEP, KR_WALL_V), _w(KR_STEP, KR_REAR_V), _w(KR_U0, KR_REAR_V)])
+		else:
+			# the fifth box starts just before the step: its top runs into the high wall
+			line.remove_at(0)
+			line[0] = _w(KR_STEP, KR_BOX_V)
+			line.append_array([_w(KR_BAY, KR_WALL_V), _w(KR_BAY, KR_BAY_V), _w(KR_LEN, KR_BAY_V), _w(KR_LEN, KR_REAR_V), _w(KR_STEP, KR_REAR_V)])
+			var e := _kr_col(4) - KR_HALF
+			_mode = M_STONE
+			_cap(PackedVector2Array([_w(e, KR_WALL_V), _w(KR_STEP, KR_WALL_V), _w(KR_STEP, KR_BOX_V), _w(e, KR_BOX_V)]), KR_LOW, KR_ROOF)
+		_kr_tray(line, KR_HIGH if low == 0 else KR_LOW, 0.5, 0.25, KR_ROOF.lightened(0.12), KR_TAN, KR_ROOF)
+	_kr_tray(PackedVector2Array([_w(KR_BAY, KR_BAY_V), _w(KR_LEN, KR_BAY_V), _w(KR_LEN, KR_WALL_V), _w(KR_BAY, KR_WALL_V)]),
+			KR_TERRACE, 0.9, 0.2, KR_ROOF.lightened(0.12), KR_TAN, KR_ROOF)
+	for s: Vector4 in [Vector4(5.7, 11.9, KR_HIGH, 34.6), Vector4(19.4, 25.7, KR_LOW, 31.9), Vector4(32.2, 38.3, KR_LOW, 31.9)]:
+		var box := PackedVector2Array([_w(s.x, KR_REAR_V - 0.25), _w(s.y, KR_REAR_V - 0.25), _w(s.y, -6.5), _w(s.x, -6.5)])
+		_kr_face(s.x, -6.5, s.y, -6.5, s.z - 0.5, s.w, Vector2(0, 1), KR_TAN)
+		_kr_face(s.x, KR_REAR_V, s.x, -6.5, s.z - 0.5, s.w, Vector2(-1, 0), KR_TAN)
+		_kr_face(s.y, -6.5, s.y, KR_REAR_V, s.z - 0.5, s.w, Vector2(1, 0), KR_TAN)
+		_kr_tray(box, s.w, 1.0, 0.35, KR_TAN.lightened(0.12), KR_UNDER, KR_ROOF)
+		# the machine room's small window to the street
+		_framed(_w(s.y - 1.7, -6.5), _w(s.y - 0.7, -6.5), s.w - 2.1, s.w - 1.2, _b, KR_FRAME, KR_GLASS, s.x)
+
+
+## garage_base, base_cladding, entrance: the dark tiled ground floor just behind the wall over it,
+## its narrow wood-framed shop windows, the passage and the three gates, grey stone at the low end. It stands inside the ends and the rear wall, which run to the ground.
+func _kr_ground(g: float) -> void:
+	var v := KR_WALL_V - 0.2
+	_lbox(KR_LEN * 0.5, (v + KR_REAR_V + 0.2) * 0.5, KR_LEN * 0.5 - 0.15, (v - KR_REAR_V - 0.2) * 0.5, g - 0.8, KR_D, KR_TILE, M_STONE, KR_TILE)
+	_kquad(0.15, KR_LEN - 0.15, g - 0.6, 4.4, v + 0.03, KR_STONE)
+	_kquad(40.2, KR_LEN - 0.15, 4.4, KR_D, v + 0.03, KR_STONE)
+	_kquad(31.8, 40.2, 6.4, KR_D, v + 0.03, KR_STONE)
+	for u: float in [6.0, 7.55, 9.0, 10.5, 11.95, 13.45, 14.85, 16.4, 17.85, 25.15, 26.55, 28.05, 29.45, 31.05]:
+		var door := absf(u - 14.85) < 0.1
+		# the uphill shop keeps its windows lit cold white all night (the 2019 night photos)
+		var pane := M_PAVILION + (0.5 if u < 19.0 else 0.96875)
+		_framed(_w(u - 0.42, v + 0.05), _w(u + 0.42, v + 0.05), 3.9 if door else 4.5, 6.4, _b, KR_WOOD, KR_SHOP, u, pane)
+	for s: Vector2 in [Vector2(1.1, 4.8), Vector2(19.1, 22.6), Vector2(32.0, 36.0), Vector2(36.6, 40.1)]:
+		var gate := Color("#4a332b") if s.x > 30.0 and s.x < 34.0 else Color("#1f2224")
+		_kquad(s.x, s.y, g - 0.6, 6.4, v + 0.08, gate)
+
+
+## rear_wall: six double windows a storey in plain wall, and the three stair bays under the roof
+## boxes, a small window at each landing.
+func _kr_rear() -> void:
+	kit_front(_w(KR_LEN, KR_REAR_V), _w(KR_U0, KR_REAR_V))
+	kit_flat(3.4)
+	kit_night("flats_warm")
+	_mode = M_STONE
+	var step := KR_LEN - KR_STEP
+	_kr_face(0.0, 0.0, step, 0.0, _g - 0.8, KR_LOW, Vector2(0, 1), KR_REAR)
+	_kr_face(step, 0.0, KR_LEN - KR_U0, 0.0, _g - 0.8, KR_HIGH, Vector2(0, 1), KR_REAR)
+	for u: float in [41.2, 30.6, 27.3, 17.6, 13.9, 2.9]:
+		for k: int in int(KR_ROWS[0] if u < KR_STEP else KR_ROWS[1]):
+			_kr_pair(KR_LEN - u - 1.2, KR_LEN - u + 1.2, 0.0, _kr_sill(k))
+	for s: Vector3 in [Vector3(5.7, 11.9, 34.6), Vector3(19.4, 25.7, 31.9), Vector3(32.2, 38.3, 31.9)]:
+		var a := KR_LEN - s.y
+		var b := KR_LEN - s.x
 		_mode = M_STONE
-		_wall(_w(s.x, v + 0.04), _w(s.y, v + 0.04), d - 2.8, d - 0.3, _b, KR_WOOD, s.x)
-		_mode = M_PAVILION
-		_wall(_w(s.x + 0.1, v + 0.09), _w(s.y - 0.1, v + 0.09), d - 2.7, d - 0.4, _b, Color("#8fa3ad"), s.x)
-	for s: Vector3 in [Vector3(2.0, 5.6, 0.0), Vector3(19.5, 22.8, 0.0), Vector3(32.2, 36.0, 1.0), Vector3(36.7, 40.2, 0.0)]:
-		_mode = M_STONE
-		_wall(_w(s.x, v + 0.06), _w(s.y, v + 0.06), g - 0.5, d - 0.2, _b, KR_WOOD.darkened(0.3) if s.z > 0.0 else Color("#1f2224"), 0.0)
+		_kr_face(a, 0.25, b, 0.25, _g - 0.8, s.z, Vector2(0, 1), KR_REAR)
+		_kr_face(a, 0.0, a, 0.25, _g - 0.8, s.z, Vector2(-1, 0), KR_REAR)
+		_kr_face(b, 0.25, b, 0.0, _g - 0.8, s.z, Vector2(1, 0), KR_REAR)
+		for r in 7:
+			var m := (a + b) * 0.5
+			var y := _kr_sill(r) + KR_FLOOR * 0.5
+			_framed(_w(m - 0.5, 0.25), _w(m + 0.5, 0.25), y, y + 0.85, _b, KR_FRAME, KR_GLASS, m, _pane_at(m, y))
+	_kr_street()
 
 
 ## Pałac Branickich on Miodowa (Tylman van Gameren's, then Fontana's rococo remodel, 1740s):
