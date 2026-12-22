@@ -42,54 +42,65 @@ const ALEKS_COLS := [-5.75, -3.45, -1.15, 1.15, 3.45, 5.75]
 const ALEKS_RETURN := 2.3
 
 
-## The two stone parapet blocks in front of the church's south portico (Street View, Aug 2026: F's
-## photo of 20 Dec): each a low U of thick stone walls about 1.1 m high round a dark well, open on the
-## side towards the axis where an ornate iron grille closes it, with a flight of steps beside it, and big
-## oval stone planters on the paved forecourt. Local frame of `_build_aleksander` (u north, v east).
-const ALEKS_BLOCK_U := -33.2
+## The raised forecourt in front of the church's south portico (Street View, Aug 2026: F's photo of 20 Dec):
+## a paved level about 0.8 m over the square that joins the portico's flight, its front edge one line
+## from end to end: a thick pale parapet block with a small iron grille panel, a broad flight of steps
+## in the middle, a second block at the other end, and a short flight beside each block. Big oval stone
+## planters stand on the lower square. Local frame of `_build_aleksander` (u north, v east).
+const ALEKS_FRONT_U := -35.6      ## the level's front edge (the steps' foot)
+const ALEKS_LEVEL_END_U := -19.2  ## where the portico's own flight starts
+const ALEKS_LEVEL_HV := 9.4       ## half width of the level, over the outer steps
+const ALEKS_LEVEL_H := 0.8
 const ALEKS_BLOCK_V := 7.3        ## each block's middle, east and west of the axis
 const ALEKS_BLOCK_HU := 2.4
 const ALEKS_BLOCK_HV := 2.0
-const ALEKS_BLOCK_H := 1.1
-const ALEKS_PLANTERS := [Vector2(-37.8, -4.2), Vector2(-37.8, 4.2), Vector2(-37.0, -12.5), Vector2(-37.0, 12.5), Vector2(-30.0, 0.0)]
+const ALEKS_BLOCK_H := 1.7        ## the parapet's top over the square (0.9 over the level)
+const ALEKS_PLANTERS := [Vector2(-38.6, 0.0), Vector2(-38.2, -5.5), Vector2(-38.2, 5.5), Vector2(-37.8, -12.5), Vector2(-37.8, 12.5)]
 
 
 func _aleks_blocks(g: float) -> void:
 	_mode = M_STONE
-	var stone := ALEKS_STEP.darkened(0.04)
-	var t := 0.45
+	var stone := ALEKS_STEP.lightened(0.04)
+	var level := g + ALEKS_LEVEL_H
+	var paved_u := ALEKS_FRONT_U + 2.5  # behind the broad flight
+	var mid_u := (paved_u + ALEKS_LEVEL_END_U) * 0.5
+	var hu := (ALEKS_LEVEL_END_U - paved_u) * 0.5
+	# the raised paving, joining the portico's flight
+	_lbox(mid_u, 0.0, hu, ALEKS_LEVEL_HV, g - 0.3, level, stone, M_STONE, stone.lightened(0.07))
+	# the broad flight between the blocks: five low steps up from the square
+	var gap := ALEKS_BLOCK_V - ALEKS_BLOCK_HV
+	for k in 5:
+		var rise := ALEKS_LEVEL_H * float(k + 1) / 5.0
+		_lbox(ALEKS_FRONT_U + 0.25 + 0.5 * float(k), 0.0, 0.25, gap, g - 0.3, g + rise, stone, M_STONE, stone.lightened(0.08))
 	for side: float in [-1.0, 1.0]:
 		var cv := side * ALEKS_BLOCK_V
+		var bu := ALEKS_FRONT_U + ALEKS_BLOCK_HU
 		var top := g + ALEKS_BLOCK_H
-		# three thick walls: the outer side, the south and north ends; the axis side stays open
-		_lbox(ALEKS_BLOCK_U, cv + side * (ALEKS_BLOCK_HV - t * 0.5), ALEKS_BLOCK_HU, t * 0.5, g - 0.3, top, stone, M_STONE, stone.lightened(0.12))
+		# the parapet block: solid pale stone, a plinth band, a flat coping
+		_lbox(bu, cv, ALEKS_BLOCK_HU, ALEKS_BLOCK_HV, g - 0.3, top, stone, M_STONE, stone.lightened(0.12))
+		_lbox(bu, cv, ALEKS_BLOCK_HU + 0.12, ALEKS_BLOCK_HV + 0.12, top - 0.12, top + 0.08, stone.lightened(0.1), M_STONE, stone.lightened(0.16))
+		_lbox(bu, cv, ALEKS_BLOCK_HU + 0.08, ALEKS_BLOCK_HV + 0.08, g, g + 0.35, stone.darkened(0.1), M_STONE)
+		# the iron grille: a small panel between two piers, on the face towards the broad steps
+		var fv := cv - side * (ALEKS_BLOCK_HV + 0.04)
 		for end: float in [-1.0, 1.0]:
-			_lbox(ALEKS_BLOCK_U + end * (ALEKS_BLOCK_HU - t * 0.5), cv, t * 0.5, ALEKS_BLOCK_HV, g - 0.3, top, stone, M_STONE, stone.lightened(0.12))
-		# a panelled band on the outer wall's face and a cap course on all three
-		_lbox(ALEKS_BLOCK_U, cv + side * (ALEKS_BLOCK_HV + 0.03), ALEKS_BLOCK_HU - 0.5, 0.03, g + 0.3, g + 0.85, stone.darkened(0.12), M_STONE)
-		_lbox(ALEKS_BLOCK_U, cv + side * (ALEKS_BLOCK_HV - t * 0.5), ALEKS_BLOCK_HU + 0.1, t * 0.5 + 0.1, top, top + 0.1, stone.lightened(0.1), M_STONE)
-		# the dark well inside
-		_lbox(ALEKS_BLOCK_U, cv, ALEKS_BLOCK_HU - t, ALEKS_BLOCK_HV - t, g + 0.1, g + 0.5, PAL_GLASS_DARK, M_STONE)
-		# the iron grille on the open side: a rail, a foot rail and bars with scrolls
-		var gv := cv - side * ALEKS_BLOCK_HV
-		_lbox(ALEKS_BLOCK_U, gv, ALEKS_BLOCK_HU - 0.4, 0.03, top - 0.1, top, ALEKS_IRON, M_STONE, ALEKS_IRON)
-		_lbox(ALEKS_BLOCK_U, gv, ALEKS_BLOCK_HU - 0.4, 0.03, g + 0.15, g + 0.25, ALEKS_IRON, M_STONE, ALEKS_IRON)
-		for k in 9:
-			var bu := ALEKS_BLOCK_U - ALEKS_BLOCK_HU + 0.6 + float(k) * (2.0 * ALEKS_BLOCK_HU - 1.2) / 8.0
-			_lbox(bu, gv, 0.02, 0.02, g + 0.15, top - 0.1, ALEKS_IRON, M_STONE, ALEKS_IRON)
+			_lbox(bu + end * 1.1, fv, 0.14, 0.1, g + 0.4, top - 0.15, stone.lightened(0.05), M_STONE, stone.lightened(0.12))
+		_lbox(bu, fv + side * 0.02, 1.0, 0.03, g + 0.5, top - 0.3, PAL_GLASS_DARK, M_STONE)
+		for k in 7:
+			var gu := bu - 0.9 + float(k) * 0.3
+			_lbox(gu, fv, 0.02, 0.03, g + 0.5, top - 0.3, ALEKS_IRON, M_STONE, ALEKS_IRON)
 			if k % 2 == 0:
-				_lbox(bu, gv, 0.12, 0.02, g + 0.6, g + 0.68, ALEKS_IRON, M_STONE, ALEKS_IRON)
-		# the flight of steps along the outer side, rising to the block's cap
-		for k in 5:
-			var rise := 0.18 * float(k + 1)
-			_lbox(ALEKS_BLOCK_U, cv + side * (ALEKS_BLOCK_HV + 0.4 + 0.5 * float(4 - k)), ALEKS_BLOCK_HU - 0.6, 0.25, g - 0.3, g + rise, ALEKS_STEP, M_STONE, ALEKS_STEP.lightened(0.06))
-	# the big oval planters on the forecourt: a stone tub with a green top
+				_lbox(gu, fv, 0.12, 0.03, g + 0.85, g + 0.92, ALEKS_IRON, M_STONE, ALEKS_IRON)
+		# the short flight beside the block, on the outer side, four steps up to the level
+		for k in 4:
+			var rise := ALEKS_LEVEL_H * float(k + 1) / 5.0
+			_lbox(bu, cv + side * (ALEKS_BLOCK_HV + 0.3 + 0.4 * float(3 - k)), ALEKS_BLOCK_HU - 0.5, 0.2, g - 0.3, g + rise, stone, M_STONE, stone.lightened(0.08))
+	# the big oval planters on the square: a stone tub with greenery
 	for pt: Vector2 in ALEKS_PLANTERS:
 		var ring := PackedVector2Array()
 		for k in 12:
 			var ang := TAU * float(k) / 12.0
-			ring.append(_w(pt.x + cos(ang) * 1.1, pt.y + sin(ang) * 0.6))
-		_prism(ring, g - 0.2, g + 0.7, ALEKS_STEP.lightened(0.06), Color("#4f6b3c"), M_STONE, M_STONE)
+			ring.append(_w(pt.x + cos(ang) * 0.7, pt.y + sin(ang) * 1.25))
+		_prism(ring, g - 0.2, g + 0.7, stone.darkened(0.06), Color("#4f6b3c"), M_STONE, M_STONE)
 
 
 func _find_aleksander() -> void:
@@ -255,9 +266,7 @@ func _build_aleksander(_site: Dictionary) -> void:
 	# The two stone parapet blocks south of the church and the forecourt's planters (Street View,
 	# Aug 2026). They replace the two mapped U-shaped wall lines removed in road_objects.json.
 	_aleks_blocks(g)
-	for side: float in [-1.0, 1.0]:
-		var block := _rect(ALEKS_BLOCK_U, side * ALEKS_BLOCK_V, ALEKS_BLOCK_HU, ALEKS_BLOCK_HV)
-		_collide(block)
+	_collide(_rect((ALEKS_FRONT_U + ALEKS_LEVEL_END_U) * 0.5, 0.0, (ALEKS_LEVEL_END_U - ALEKS_FRONT_U) * 0.5, ALEKS_LEVEL_HV))
 	_collide(ring)
 
 
