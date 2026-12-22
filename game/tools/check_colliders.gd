@@ -24,18 +24,31 @@ extends SceneTree
 ##      a drawn face or a block's wall ("at"; up to POCKET_NEAR, "<1m", leaves a gap no car enters
 ##      and passes too), and the gap a slit under POCKET_SLIT m, a notch, or a fairing before a step;
 ##      the PT-17 bays (up to 30 m wide, 2.5 m deep) on the allow-list by rule. A pocket with an
-##      end on open ground is the bug the census asked about.
+##      end on open ground is the bug the census asked about;
+##   T  the other way round (2026-12-22, the systems audit's step 2): from the sector's streets a car
+##      drives everywhere the colliders let it (drive_through.gd), and where its middle can stand
+##      inside something drawn at bumper height (0.4 to 1.2 m over the surface) for 3 m or more, the
+##      player drives through a wall. The place scripts' dressing (places.gd) is in it, on both sides.
+##      No finding by rule: small furniture and trees (ghosts by decision), stair flights (the car
+##      rides steps), soft fences, hedges and low walls (they break). Not seen: a drawing less than
+##      half a car (0.9 m) in front of its collider, and what only a tunnel's service way reaches.
+##      The places known when it was written are in drive_through_known.tsv, each a box and a reason
+##      ("todo": nobody has closed it yet). A hole outside them, or one that has grown, fails; a line
+##      whose hole is closed is named in the output, to be deleted with the fix. Never add a "todo" line to pass: give the
+##      thing its collider, or write the decision that lets the car through.
 ## ALLOW holds the allowed findings, each with its reason, by rule (a decision), never by place;
 ## the overhangs (O) are counted only.
 ##
 ## Prints the counts per class and kind and `check_colliders: OK (...)` (exit 0), or the findings
 ## and exit 1. Default: the SECTORS (check_solids.gd's six and eight more), about 1.5 min; --all
-## every sector and the `same` sites too (~11 min in the cloud).
-##   godot --headless --path game --script res://tools/check_colliders.gd [-- --all --sectors=i,j;i,j
+## every sector and the `same` sites too (~11 min in the cloud). --through: kind T alone on every sector;
+## --part=K/N the Kth of N shares of them (verify.sh's through-1 to through-4, nightly).
+##   godot --headless --path game --script res://tools/check_colliders.gd [-- --all --through --part=K/N --sectors=i,j;i,j
 ##       --verbose --review=DIR --prebuilt]
 ## --prebuilt runs the local landmark sweeps on the saved sectors too.
 ## --review=DIR writes pockets.tsv (every pocket wall: sector, x, z, kind, length, ends' gaps,
-## verdict) and findings.tsv (every finding, allowed or not) there.
+## verdict), findings.tsv (every finding, allowed or not) and through.tsv (kind T's in the known list's
+## columns) there.
 
 const MapBuilder := preload("res://scripts/map_builder.gd")
 const Railway := preload("res://scripts/landmarks/railway.gd")
@@ -44,6 +57,8 @@ const Praga2 := preload("res://scripts/landmarks/praga2.gd")
 const Muranow := preload("res://scripts/landmarks/muranow.gd")
 const BarrierRules := preload("res://scripts/barrier_rules.gd")
 const Solidity := preload("res://scripts/solidity.gd")
+const Places := preload("res://scripts/places.gd")
+const DriveThrough := preload("res://tools/drive_through.gd")
 
 ## check_solids.gd's six (the stadium's grounds, Marszałkowska and the spawn, Poniatowski's
 ## viaduct and the river) and four more: the Old Town (-2,-3), Powiśle and Tamka (0,-1),
@@ -74,6 +89,15 @@ const R2_LOW := 0.3
 const R2_OUT := 0.5
 ## The plan test's spacing along a collider's foot (m).
 const STEP := 1.0
+## Kind T: an instanced prop shorter than this (m) is small furniture, a ghost by decision.
+const PROP_LONG := 2.0
+## Kind T: the places already known (a repair list and the allowed ones), and how far a place may
+## grow and still be the same one: its box (m), and its area (a share, and m2 on top). The area is what
+## catches a wall opened beside a known hole, where the two run together (the Giełda rotunda's did).
+const KNOWN := "res://tools/drive_through_known.tsv"
+const KNOWN_NEAR := 4.0
+const KNOWN_GROW := 1.1
+const KNOWN_SPARE := 6.0
 ## A collider fails B with more bare foot than this (m): one or two samples (a slope's corner
 ## under a parked car, a drape's last cell at a run's end) are the sampling's own grain; they
 ## are counted in the table (bare), not failed.
@@ -98,6 +122,9 @@ const POCKET_NOTCH := 4.5
 const DRAW_LAYER := 1 << 19
 const WALL_LAYER := 1 << 20
 const SOLID_LAYER := 1 << 21
+## Kind T (drive_through.gd): the drawing without what is a ghost by decision, and the soft lines.
+const THROUGH_LAYER := 1 << 22
+const SOFT_LAYER := 1 << 23
 ## The reach test (`_reachable`).
 const REACH_SIDE := 0.4
 const REACH_RAYS := 12
@@ -141,6 +168,17 @@ var pocket_rows := PackedStringArray()
 var pockets := {}
 var low_hard := {}
 var skipped_same := 0
+## Kind T: the places the car reached.
+var driven := 0
+## --through: kind T alone, over every sector unless --sectors names some; --part=K/N takes every
+## Nth of them from the Kth (1 to N), so the whole city can run in pieces side by side.
+var only_through := false
+var part := Vector2i(0, 1)
+## The places kind T already knows (KNOWN), by sector: [box, why, seen in this run, a place in it,
+## the m2 of holes it may still take].
+var known := {}
+var through_rows := PackedStringArray()
+var _places: Node3D
 ## Step 7's soft lines (notes with `none: soft`, no collider): per class [segments, faces].
 var soft := {}
 var _ready_points: Array[Vector3] = []
@@ -163,6 +201,11 @@ func _initialize() -> void:
 			verbose = true
 		elif a == "--all":
 			test_all = true
+		elif a == "--through":
+			only_through = true
+		elif a.begins_with("--part="):
+			var kn := a.trim_prefix("--part=").split("/")
+			part = Vector2i(int(kn[0]) - 1, int(kn[1]))
 		elif a == "--prebuilt":
 			test_prebuilt = true
 		elif a.begins_with("--sectors="):
@@ -185,11 +228,19 @@ func _initialize() -> void:
 		for pair in only.split(";"):
 			var ij := pair.split(",")
 			keys.append(Vector2i(int(ij[0]), int(ij[1])))
-	elif test_all:
+	elif test_all or only_through:
 		for k: Array in index["sectors"]["keys"]:
 			keys.append(Vector2i(int(k[0]), int(k[1])))
 	else:
 		keys = SECTORS.duplicate()
+	var mine: Array[Vector2i] = []
+	for i in range(part.x, keys.size(), part.y):
+		mine.append(keys[i])
+	keys = mine
+	if keys.is_empty():
+		print("check_colliders: no sector to check (--part is K/N, K from 1 to N)")
+		quit(1)
+		return
 	runtime = MapBuilder.new()
 	runtime.name = "City"
 	root.add_child(runtime)
@@ -201,6 +252,8 @@ func _initialize() -> void:
 	_q.collide_with_areas = false
 	_ray.collision_mask = SOLID_LAYER
 	_ray.hit_back_faces = true
+	_build_places()
+	_read_known()
 	pocket_rows.append("sector\tx\tz\tkind\tlength\tend_a\tend_b\tverdict")
 
 
@@ -213,7 +266,8 @@ func _physics_process(_delta: float) -> bool:
 		var t := Time.get_ticks_msec()
 		runtime.solid_notes.clear()
 		_built = runtime.build_sector(keys[_i])
-		_check_landmark_sweeps(keys[_i])
+		if not only_through:
+			_check_landmark_sweeps(keys[_i])
 		_drawing = _draw_body(_built)
 		_wall_body(_drawing, runtime.solid_notes)
 		root.add_child(_drawing)
@@ -404,6 +458,31 @@ func _landmark_hit(sector: Node3D, p: Vector2, d: Vector2, y: float, path: NodeP
 	return false
 
 
+## The place scripts' dressing (places.gd), built once for the whole run as the game builds it: its
+## bodies stop the car of kind T, its merged meshes are part of what is drawn.
+func _build_places() -> void:
+	_places = Places.new()
+	root.add_child(_places)
+	var data: Dictionary = JSON.parse_string(FileAccess.get_file_as_string("res://map/centrum.json"))
+	# Awaits nothing without a loading screen; what a place keeps for later (the clock, the car) is not called.
+	_places.build(runtime, {"data": data, "logs": {}, "clock": func() -> float: return 12.0,
+			"focus": func() -> Vector3: return Vector3.ZERO, "vehicle": func() -> Array: return [Vector3.ZERO, 0.0, false]})
+	var firm := StaticBody3D.new()
+	firm.collision_layer = THROUGH_LAYER
+	firm.collision_mask = 0
+	for mi: MeshInstance3D in _places.sector_meshes + _places.summer_meshes:
+		var shape := ConcavePolygonShape3D.new()
+		shape.backface_collision = true
+		shape.set_faces(mi.mesh.get_faces())
+		var cs := CollisionShape3D.new()
+		cs.shape = shape
+		firm.add_child(cs)
+	for b: StaticBody3D in _places.find_children("*", "StaticBody3D", true, false):
+		b.collision_layer |= SOLID_LAYER
+	_places.add_child(firm)
+	_places.process_mode = Node.PROCESS_MODE_DISABLED
+
+
 ## The sector's drawing as one check-only body: each mesh's triangles, each MultiMesh instance's box.
 func _draw_body(sector: Node3D) -> StaticBody3D:
 	_ready_points.clear()
@@ -411,6 +490,14 @@ func _draw_body(sector: Node3D) -> StaticBody3D:
 	body.name = "R2Drawing"
 	body.collision_layer = DRAW_LAYER
 	body.collision_mask = 0
+	var firm := StaticBody3D.new()  # kind T's drawing: the same shapes less the ghosts
+	firm.collision_layer = THROUGH_LAYER
+	firm.collision_mask = 0
+	body.add_child(firm)
+	var props := PackedVector3Array()
+	var trees: Array = []
+	for k: String in ["trunk", "broadleaf", "broadleaf_shadow", "conifer"]:
+		trees.append(runtime._shared.get(k))
 	for n in sector.find_children("*", "GeometryInstance3D", true, false):
 		var g := n as GeometryInstance3D
 		# The lamps' night halos are light, not a thing.
@@ -433,6 +520,8 @@ func _draw_body(sector: Node3D) -> StaticBody3D:
 			var cs := CollisionShape3D.new()
 			cs.shape = shape
 			body.add_child(cs)
+			if g.material_override != runtime.flat_material:  # the ground and the roads: what it drives on
+				firm.add_child(cs.duplicate())
 		elif g is MultiMeshInstance3D and (g as MultiMeshInstance3D).multimesh != null:
 			var mm := (g as MultiMeshInstance3D).multimesh
 			if mm.mesh == null:
@@ -442,6 +531,8 @@ func _draw_body(sector: Node3D) -> StaticBody3D:
 				continue
 			var shape := BoxShape3D.new()
 			shape.size = box.size.max(Vector3(0.02, 0.02, 0.02))
+			# Kind T takes the prop's own triangles: a lamp's box is as long as its arm, its foot is a pole.
+			var long := not mm.mesh in trees and maxf(box.size.x, box.size.z) >= PROP_LONG
 			# map_builder.gd notes the instances (`r2_spots`): a headless run keeps no MultiMesh data.
 			var spots: Array = g.get_meta(&"r2_spots", [])
 			if spots.is_empty():
@@ -452,6 +543,15 @@ func _draw_body(sector: Node3D) -> StaticBody3D:
 				cs.shape = shape
 				cs.transform = xf * t * Transform3D(Basis(), box.get_center())
 				body.add_child(cs)
+				if long:
+					props.append_array(xf * t * mm.mesh.get_faces())
+	if not props.is_empty():
+		var shape := ConcavePolygonShape3D.new()
+		shape.backface_collision = true
+		shape.set_faces(props)
+		var cs := CollisionShape3D.new()
+		cs.shape = shape
+		firm.add_child(cs)
 	return body
 
 
@@ -462,13 +562,15 @@ func _draw_body(sector: Node3D) -> StaticBody3D:
 func _wall_body(body: StaticBody3D, notes: Array) -> void:
 	var faces := PackedVector3Array()
 	var every := PackedVector3Array()
+	var gives := PackedVector3Array()
 	for note: Array in notes:
 		if str((note[2] as Dictionary).get("none", "")) == "soft":
+			gives.append_array(note[1])
 			continue
 		if StringName(note[0]) in BLOCK_CLASSES:
 			faces.append_array(note[1])
 		every.append_array(note[1])
-	for pair: Array in [[faces, WALL_LAYER], [every, SOLID_LAYER]]:
+	for pair: Array in [[faces, WALL_LAYER], [every, SOLID_LAYER], [gives, SOFT_LAYER]]:
 		if (pair[0] as PackedVector3Array).is_empty():
 			continue
 		var walls := StaticBody3D.new()
@@ -515,7 +617,90 @@ func _local(n: Node3D, top: Node3D) -> Transform3D:
 	return xf
 
 
+## T: from the sector's roads the car drives wherever the colliders let it (drive_through.gd); where
+## its middle ends up inside something drawn at bumper height, the player drives through a wall.
+func _check_through(key: Vector2i) -> void:
+	var drive := DriveThrough.new()
+	drive.map = runtime
+	drive.space = _space
+	drive.solid_mask = SOLID_LAYER
+	drive.drawn_mask = THROUGH_LAYER
+	drive.soft_mask = SOFT_LAYER
+	var file: Dictionary = JSON.parse_string(FileAccess.get_file_as_string(MapBuilder.SECTOR_DIR + "%d_%d.json" % [key.x, key.y]))
+	for f: Dictionary in file.get("steps", []):
+		var p: Array = f["p"]
+		for i in range(0, p.size() - 3, 2):
+			drive.rides.append([Vector2(p[i], p[i + 1]), Vector2(p[i + 2], p[i + 3]), clampf(float(f.get("w", 2.4)), 1.0, 30.0) * 0.5])
+	for g: Dictionary in drive.find(key, file.get("roads", [])):
+		var at: Vector2 = g["at"]
+		var box: Rect2 = g["box"]
+		var site := _site_at(at)
+		var why := _known_at(key, box, int(g["cells"]))
+		_find("T", StringName(site), at, g["length"], "drawn and not solid, %d m2 (%d over the bonnet), %d m from a street, car at %.1f m" % [
+				g["cells"], g["tall"], g["away"], g["y"]])
+		(findings[-1] as Array)[6] = why
+		through_rows.append("%d,%d\t%d\t%d\t%d\t%d\t%d\t%d\t%d\t%d\t%d\t%d\t%s\t%s" % [key.x, key.y, at.x, at.y, box.position.x, box.position.y,
+				box.end.x, box.end.y, g["length"], g["cells"], g["tall"], g["away"], site, why if why != "" else "todo"])
+	driven += drive.reached
+
+
+## The known places (KNOWN, its head names the columns). `why` is "todo" for a hole nobody has closed
+## yet, else the decision that lets the car through there.
+func _read_known() -> void:
+	for line in FileAccess.get_file_as_string(KNOWN).split("\n"):
+		if line.is_empty() or line.begins_with("#"):
+			continue
+		var c := line.split("\t")
+		if c.size() != 13:
+			problems.append("%s: a line without its 13 columns: %s" % [KNOWN.get_file(), line])
+			continue
+		if not known.has(c[0]):
+			known[c[0]] = []
+		var from := Vector2(float(c[3]), float(c[4]))
+		(known[c[0]] as Array).append([Rect2(from, Vector2(float(c[5]), float(c[6])) - from), c[12], false, "%s,%s" % [c[1], c[2]],
+				float(c[8]) * KNOWN_GROW + KNOWN_SPARE])
+
+
+## Why a hole is known: it lies whole in a known one's box grown by KNOWN_NEAR and fits what is left of
+## that one's area (the pieces of a half-closed hole share it). The line whose box is nearest to it
+## counts. "" for a new hole, or a known one that has grown.
+func _known_at(key: Vector2i, box: Rect2, cells: int) -> String:
+	var best: Array = []
+	var off := INF
+	for k: Array in known.get("%d,%d" % [key.x, key.y], []):
+		var b: Rect2 = k[0]
+		if float(k[4]) < cells or not b.grow(KNOWN_NEAR).encloses(box):
+			continue
+		var d := b.position.distance_to(box.position) + b.end.distance_to(box.end)
+		if d < off:
+			off = d
+			best = k
+	if best.is_empty():
+		return ""
+	best[2] = true
+	best[4] = float(best[4]) - cells
+	return best[1]
+
+
+## The landmark site a place lies in, by the smallest site box round it; "city" outside them all.
+func _site_at(p: Vector2) -> String:
+	var best := "city"
+	var area := INF
+	for s: Dictionary in runtime._marks.sites:
+		var box: Rect2 = s["box"]
+		if box.has_point(p) and box.get_area() < area:
+			area = box.get_area()
+			best = s["key"]
+	return best
+
+
 func _check_sector(key: Vector2i) -> void:
+	var t := Time.get_ticks_msec()
+	_check_through(key)
+	if verbose:
+		print("  %s driven in %d ms" % [key, Time.get_ticks_msec() - t])
+	if only_through:
+		return
 	var rect := Rect2(Vector2(key) * MapBuilder.SECTOR, Vector2(MapBuilder.SECTOR, MapBuilder.SECTOR))
 	# The ground under every collider vertex as the build read it (map_builder.gd notes it).
 	_g_at.clear()
@@ -837,6 +1022,13 @@ func _finish() -> void:
 	print("  hard and drawn 0.3-0.8 m (R2 wants 0.8 m; later steps): %s" % [low_hard])
 	print("  soft (step 7, no collider: soft_things.gd breaks them), [segments, faces] per class: %s" % [soft])
 	print("  'same' sites taken at their word: %d%s" % [skipped_same, "" if test_all else " (--all tests them)"])
+	var gone := PackedStringArray()
+	for key in keys:
+		for k: Array in known.get("%d,%d" % [key.x, key.y], []):
+			if not k[2]:
+				gone.append(k[3])
+	print("  drive-through (T): the car reached %d places of 1 m2; known and closed now, take them out of %s: %s" % [
+			driven, KNOWN.get_file(), ", ".join(gone) if not gone.is_empty() else "none"])
 	for k in allowed:
 		print("  allowed %s: %d" % [k, allowed[k]])
 	if not review.is_empty():
@@ -849,6 +1041,9 @@ func _finish() -> void:
 		for fd: Array in findings:
 			g.store_line("%s\t%s\t%.1f\t%.1f\t%.1f\t%s\t%s" % [fd[0], fd[1], fd[2], fd[3], fd[4], fd[5], fd[6]])
 		g.close()
+		var h := FileAccess.open(review.path_join("through.tsv"), FileAccess.WRITE)
+		h.store_string("\n".join(through_rows) + "\n")
+		h.close()
 		print("  review files in %s" % review)
 	open.sort_custom(func(x: Array, y: Array) -> bool: return float(x[4]) > float(y[4]))
 	for f: Array in open.slice(0, 40 if verbose else 15):
