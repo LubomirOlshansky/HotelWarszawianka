@@ -2770,8 +2770,6 @@ func _build_packs(data: Dictionary, world: Node3D) -> void:
 	packs.log_on = flags.packs_log
 	packs.amount = _crowd_scale()
 	packs.force = flags.packs_now
-	if flags.packs_now:
-		packs.force_near = Vector2(car.global_position.x, car.global_position.z)
 	packs.clock = tod.local_clock
 	packs.focus = func() -> Vector3: return cam_focus
 	packs.vehicle = func() -> Array:

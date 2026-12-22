@@ -471,10 +471,13 @@ static func paths_for(data_paths: Array, kind: String, via: Array) -> Array:
 
 
 ## The player's drive for planning encounters ahead: the car, the road graph, the driving camera
-## and the shown route (null before the navigation is up). Set `vehicle` first; it says when he flies.
+## and the shown route (null before the navigation is up). Set `vehicle` first; it says when
+## he flies. `force` too: with it on, `force_near` becomes the car's start.
 func follow(car: Node3D, graph: LaneGraph, cam: Camera3D, route: Object) -> void:
 	roads = graph
 	camera = cam
+	if force:
+		force_near = Vector2(car.global_position.x, car.global_position.z)
 	heading = func() -> Vector2: return Vector2(-sin(car.rotation.y), -cos(car.rotation.y))
 	driving = func() -> bool:
 		var vel: Vector3 = car.vel
