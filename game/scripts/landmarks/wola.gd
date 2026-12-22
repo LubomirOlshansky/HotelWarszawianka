@@ -2794,9 +2794,14 @@ const NT_A := Vector2(-0.8924, 0.4512)
 const NT_B := Vector2(-0.4512, -0.8924)
 const NT_RING := [Vector2(-2555.0, 847.0), Vector2(-2547.0, 865.0), Vector2(-2632.0, 903.0), Vector2(-2637.0, 892.0),
 		Vector2(-2624.0, 886.0), Vector2(-2626.0, 880.0)]
-## The north canopy's span and rows (local metres).
-const NT_NORTH := Vector2(62.0, 226.0)
+## The north canopy's span and rows (local metres). It starts at u 80, not 62 (2026-12-22): the
+## post office's low shed (OSM 8212) fills u 29 to 78.4 and now stands again, so the canopy's first
+## 18 m would have gone through its roof.
+const NT_NORTH := Vector2(80.0, 226.0)
 const NT_NORTH_V := Vector2(31.0, 59.0)
+## The post office's low shed round the white block's west and north sides: under the 5 m keep rule
+## but not drawn by the market (only this outline holds the point), so its LoD2 mass is kept.
+const NT_SHED_AT := Vector2(-2622.6, 837.9)
 ## The south canopy's span (u) and its back wall (v).
 const NT_SOUTH := Vector2(1.0, 92.0)
 const NT_SOUTH_V := Vector2(-7.0, 10.0)
@@ -2839,6 +2844,7 @@ func _find_stacja_muzeum() -> void:
 		var c := _centre(q)
 		if Geometry2D.is_point_in_polygon(c, zone) and float(bld["h"]) > 5.0:
 			keep.append(q)
+	keep.append(_outline_at(NT_SHED_AT))
 	var rings: Array = [zone]
 	_add_site("nocny", rings, keep)
 
