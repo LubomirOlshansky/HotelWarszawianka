@@ -146,6 +146,7 @@ func _initialize() -> void:
 	_check_shadow_trial()
 	_check_android()
 	_check_mac()
+	_check_boars()
 	_check_render_extras()
 
 	if problems.is_empty():
@@ -554,3 +555,14 @@ func _gd_files(dir: String, out: Array[String]) -> void:
 			out.append(dir.path_join(f))
 	for d: String in DirAccess.get_directories_at(dir):
 		_gd_files(dir.path_join(d), out)
+
+
+## Wild boars (dziki.gd, 2026-12-20): the family's cap by level (Low 3, Medium 4, High the
+## owner's default 5, Ultra and Max 7), all inside the Dogs MultiMesh's 8 wild slots.
+func _check_boars() -> void:
+	var want := {Tiers.LOW: 3, Tiers.MEDIUM: 4, Tiers.HIGH: 5, Tiers.ULTRA: 7, Tiers.EXPERIMENTAL: 7}
+	for q: int in want:
+		var got := int(Tiers.value(q, "boars", 5))
+		if got != want[q] or got > 8:
+			problems.append("%s: boars %d, wanted %d (at most 8, city_life WILD_MAX)" % [Tiers.NAMES[q], got, want[q]])
+	print("boars: family caps by level checked")

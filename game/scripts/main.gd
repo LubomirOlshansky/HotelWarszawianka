@@ -110,6 +110,7 @@ const CitySounds := preload("res://scripts/city_sounds.gd")
 const Crowds := preload("res://scripts/crowds.gd")
 ## Loop MW-4: everyday life and trends, and the "Na czasie" job.
 const CityLife := preload("res://scripts/city_life.gd")
+const Dziki := preload("res://scripts/dziki.gd")
 ## Loop MW-2: storefronts and parodies (Frogs, the venues' neon, Leżak, the metro entrances).
 const Storefronts := preload("res://scripts/storefronts.gd")
 const TrendJob := preload("res://scripts/trend_job.gd")
@@ -439,6 +440,8 @@ var _sunsets := {}
 ## the club), --trend-day=N (the trend cycle's day number), --trend-job[=slot, 5 padel court, 6 van, 7 the DeSki call, 8 Kebabulo's Dżemini call, 9 Zuzia's coffee run with the car by its ROWERILO dock] (the request at a
 ## Wiralek slot, 1-3).
 var life: CityLife
+## Wild boar families in the parks (dziki.gd, 2026-12-20), drawn in city life's dog MultiMesh.
+var dziki: Dziki
 var trend_job: TrendJob
 ## F 2026-11-26: the Tajny klient opening (tajny_klient.gd), behind DEV → Tajny klient or --tajny.
 var tajny: TajnyKlient
@@ -1837,7 +1840,7 @@ func _build_world() -> void:
 	await _build_crowds(data, world)
 	await LoadYield.tick("_build_crowds")
 	await _build_city_life(data, world)
-	await LoadYield.tick("_build_city_life")
+	dziki = await Dziki.build(self, data, world)
 	await _load_mark(0.85)
 	_build_buses(data, world)
 	await LoadYield.tick("_build_buses")

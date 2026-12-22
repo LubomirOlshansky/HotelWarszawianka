@@ -406,6 +406,13 @@ var dogs_log := false
 var trend_log := false
 var life_log := false
 var life_soak := false
+## Wild boars (dziki.gd, 2026-12-20): --boars=off|auto|force|show (0-3; force: a family at once out of
+## view at a site near the view, whatever the hour, and again whenever one goes; show: the same, in
+## sight on the path nearest the view, for shots), --boar-site=ID (only that
+## site, dziki.json), --boar-log (families, scares, touches, walkers' reactions).
+var boars_flag := 1
+var boar_site := ""
+var boar_log := false
 ## --blvd-t=S: the Vistula steps' life (boulevard_life.gd) starts S s into its loops.
 var blvd_t0 := 0.0
 var zajac_flag := false
@@ -1415,6 +1422,12 @@ func parse_with(args: PackedStringArray) -> void:
 			blvd_t0 = float(arg.trim_prefix("--blvd-t="))
 		elif arg == "--life-log":
 			life_log = true
+		elif arg.begins_with("--boars="):
+			boars_flag = {"off": 0, "auto": 1, "force": 2, "show": 3}.get(arg.trim_prefix("--boars="), 1)
+		elif arg.begins_with("--boar-site="):
+			boar_site = arg.trim_prefix("--boar-site=")
+		elif arg == "--boar-log":
+			boar_log = true
 		elif arg == "--life-soak":
 			life_soak = true
 			life_log = true
