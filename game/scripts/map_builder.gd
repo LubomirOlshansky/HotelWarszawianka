@@ -10037,6 +10037,9 @@ const SURFACE_STYLE := {
 	# wet band's shading, L_WET, its colour from the vertex).
 	"wet": ["#a3adb0", 17.0],
 	"ballast": ["#8f887d", 15.0],
+	# Old granite setts under parked cars (tools/mlotek_carpark.py, F 2026-12-22): the ballast's
+	# stone grain, grey-beige, laid over the car park's asphalt and slabs.
+	"setts": ["#a19c92", 15.0],
 	"flowerbed": ["#6c9844", 11.0],
 	"construction": ["#a48b6a", 12.0],
 	# A finished building site's car park (tools/port_bridge.py: the lot north-west of Port
@@ -10072,7 +10075,7 @@ func is_dry_fountain(p: Array) -> bool:
 ## order: paving, ballast, concrete, car parks, granite, building sites and playgrounds,
 ## beds and gardens, fountains, the wet film. Stays under the paths (Y_PATH 0.04).
 const SURFACE_LIFT := {
-	"paving": 0.0, "ballast": 0.002, "parking": 0.005, "concrete": 0.004, "granite": 0.006,
+	"paving": 0.0, "ballast": 0.002, "parking": 0.005, "concrete": 0.004, "granite": 0.006, "setts": 0.008,
 	"construction": 0.008, "playground": 0.008, "flowerbed": 0.010, "garden": 0.010,
 	"fountain": 0.012, "wet": 0.014,
 }
