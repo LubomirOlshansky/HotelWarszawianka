@@ -530,6 +530,27 @@ const INFO := {
 	"ilmet": ["Ilmet", "103 m.", "103 m."],
 	"platinum_a": ["Platinum Tower A", "83 m kremowego kamienia i szklanych balkonów.", "83 m of cream stone and glass balconies."],
 	"platinum_b": ["Platinum Tower B", "Bliźniak A: kamienne narożniki, szklane balkony.", "A's twin: stone corners, glass balconies."],
+	"hoza_1": ["Hoża 1",
+			"Kamienica Sukertów z 1912 roku. Od tyłu goła cegła, bo sąsiad nigdy nie wrócił.",
+			"The Sukert tenement of 1912. Bare brick at the back: its neighbour never came back."],
+	"mokotowska_73": ["Mokotowska 73",
+			"Kamienica w siatce. Czeka na remont dłużej niż Ty na światłach.",
+			"A tenement under a net. It has waited for repairs longer than you at the lights."],
+	"mokotowska_71": ["Mokotowska 71",
+			"Powojenny blok z balkonami na ogród.",
+			"A post-war block with balconies over the garden."],
+	"mokotowska_67": ["Mokotowska 67",
+			"Długi blok z białymi balkonami i gołębiem na ścianie.",
+			"A long block with white balconies and a pigeon on the wall."],
+	"mokotowska_69": ["Mokotowska 69",
+			"Okrągła kawiarnia w ogrodzie między blokami.",
+			"A round café in the garden between the blocks."],
+	"mokotowska_64": ["Plac Trzech Krzyży 3",
+			"Stare pałacowe fronty pod błękitnym dachem, w podwórzu nowy dom.",
+			"Old palace fronts under a blue roof, with a new house in the yard."],
+	"plac3krzyzy_16": ["Plac Trzech Krzyży 16",
+			"Biała kamienica na rogu Nowego Światu.",
+			"The white house on the corner of Nowy Świat."],
 	"pepeo_tower": ["Wieża PEPEO ŻUBR", "Beżowy kamień nad zielonym szkłem, na Grzybowskiej.", "Beige stone over green glass, on Grzybowska."],
 	"lucka": ["Łucka City", "Biały wieżowiec mieszkalny przy Łuckiej 15, 100 m, schodkami w dół do Łuckiej i do Prostej. Na dachu INTERBRUK.",
 			"A white residential tower at Łucka 15, 100 m, stepping down to Łucka and to Prosta. INTERBRUK on the roof."],
@@ -2084,6 +2105,7 @@ const PARTS: Array[String] = [
 	"jarmark",
 	"karowa",
 	"kladka",
+	"krzyzy_houses",
 	"mirek",
 	"muranow",
 	"niecala",
@@ -3118,6 +3140,7 @@ func _find_sites() -> void:
 	_run(&"_find_jagiellonska", [])
 	_run(&"_find_n18_frontages", [])
 	# Houses with street fronts read from F's photos (2026-11-06): game/data/photo_fronts.json.
+	_run(&"_find_krzyzy_houses", [])
 	_run(&"_find_photo_fronts", [])
 	# Street blocks with modelled fronts (Nowy Świat, 2026-11-06).
 	var tower_uses := {}
@@ -4579,6 +4602,20 @@ func build(surface, near := Rect2(), only := "") -> void:
 				_run(&"_build_gigantami", [s])
 			"bez_kantow":
 				_run(&"_build_bez_kantow", [s])  # the whole block, Królewska 2 included (it replaces LoD2's wings)
+			"hoza_1":
+				_run(&"_build_hoza_1", [s])
+			"mokotowska_73":
+				_run(&"_build_mokotowska_73", [s])
+			"mokotowska_71":
+				_run(&"_build_mokotowska_71", [s])
+			"mokotowska_67":
+				_run(&"_build_mokotowska_67", [s])
+			"mokotowska_69":
+				_run(&"_build_mokotowska_69", [s])
+			"mokotowska_64":
+				_run(&"_build_mokotowska_64", [s])
+			"plac3krzyzy_16":
+				_run(&"_build_plac3krzyzy_16", [s])
 			"pepeo_tower":
 				_run(&"_build_pepeo_tower", [s])  # found by the tower table, its body in its own part
 			"grzybowska63":

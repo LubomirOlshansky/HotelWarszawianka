@@ -165,6 +165,16 @@ SITE_KINDS = ("boat", "houseboat")
 # floating sauna, mapped as a pavilion; build 20 M5, 2026-12-10).
 SITE_BUILDING_NAMES = ("Sauna Wisła", "Pałac Kossakowskich")
 SITE_AREAS = [
+    (-128.0, 686.0, -126.0, 688.0),  # hoza_1 (landmarks/krzyzy_houses.gd)
+    (-126.0, 702.0, -124.0, 704.0),  # mokotowska_73 (landmarks/krzyzy_houses.gd)
+    (-131.0, 721.0, -129.0, 723.0),  # mokotowska_71 (landmarks/krzyzy_houses.gd)
+    (-129.0, 777.0, -127.0, 779.0),  # mokotowska_67 (landmarks/krzyzy_houses.gd)
+    (-125.0, 742.0, -123.0, 744.0),  # mokotowska_69 (landmarks/krzyzy_houses.gd)
+    (-89.0, 729.0, -87.0, 731.0),  # mokotowska_64 (landmarks/krzyzy_houses.gd)
+    (-89.0, 706.0, -87.0, 708.0),  # mokotowska_64 (landmarks/krzyzy_houses.gd)
+    (-76.0, 725.0, -74.0, 727.0),  # mokotowska_64 (landmarks/krzyzy_houses.gd)
+    (-154.0, 454.0, -152.0, 456.0),  # plac3krzyzy_16 (landmarks/krzyzy_houses.gd)
+    (-170.0, 461.0, -168.0, 463.0),  # plac3krzyzy_16 (landmarks/krzyzy_houses.gd)
     (-1460.0, -775.0, -1400.0, -672.0),  # mbpr: the 86 m slab of the Mazowieckie Biuro Planowania Regionalnego (landmarks/muranow.gd)
     (440.0, -821.0, 448.0, -813.0),  # Pawilon 512 (river.gd PAV_AT, 2026-12-18)
     (-330.0, 1515.0, -75.0, 1630.0),  # mdm_wyzwolenia: Osiedle Latawiec along Aleja Wyzwolenia (pass B).
