@@ -226,18 +226,10 @@ func _wm_ground(g: float) -> void:
 	_mode = M_LAMP
 	for u: float in WM_ARROWS:
 		for s: float in [-1.0, 1.0]:
-			_drape_cap(_wm_ccw([_w(u - 1.5, WM_ARROW_V), _w(u - 0.6, WM_ARROW_V), _w(u + 0.6, WM_ARROW_V + 1.3 * s), _w(u - 0.3, WM_ARROW_V + 1.3 * s)]),
+			_drape_cap(kit_ccw(PackedVector2Array([_w(u - 1.5, WM_ARROW_V), _w(u - 0.6, WM_ARROW_V), _w(u + 0.6, WM_ARROW_V + 1.3 * s), _w(u - 0.3, WM_ARROW_V + 1.3 * s)])),
 					WM_LIFT + 0.04, WM_BLUE)
 	_mode = M_STONE
 	_no_roof = false
-
-
-## The ring turned the way `_drape_cap` wants it.
-static func _wm_ccw(pts: Array) -> PackedVector2Array:
-	var out := PackedVector2Array(pts)
-	if Geometry2D.is_polygon_clockwise(out):
-		out.reverse()
-	return out
 
 
 ## The maps' spanner icon (hud.gd POI_WRENCH: a white spanner on a blue disc) built from flat plates:
