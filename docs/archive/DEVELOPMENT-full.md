@@ -6438,6 +6438,7 @@ Command-line options (after `--`). They are parsed in `game/scripts/dev_flags.gd
 | `--ev-call` / `--ev-tow` / `--ev-tow=carry` / `--ev-stranded` / `--ev=0` | dead electric cars (`ev_tow.gd`): Bartek's call rings a second in; `--ev-tow`: accepted, the helicopter over his car; `=carry`: his car already on the sling, the helicopter climbing to 22 m; `--ev-stranded`: a stranded TESŁO about 30 m ahead now; `0`: none (the call and the stranded cars run on their timers in a normal launch only) |
 | `--ev-log` | dead electric cars: print `ev:` lines: the chargers found, the timers, the call, the car's street and charger, the hook, Bartek's lines, the set-down and pay, each stranded car |
 | `--loud=N` | loud cars (`loud_cars.gd`, city-life satire #1): at most N loud supercars in traffic at once (default 3, up to 16 for shots); `0`: none, and no car meet at Browary nor its crowd |
+| `--town-manners` | the living town's drivers on (traffic.gd `TOWN_MANNERS`, ADR-0047): tempers, braking for cut-ins, signalled lane changes, overtaking. Off in the shipped game |
 | `--crazy=N` | crazy drivers (`crazy_drivers.gd`, traffic.gd `CRAZY_*`, docs/design/crazy-drivers.md): at most N Szkoda Oktawia taxis, Szprynter couriers and the one Pasatini in racer mode in traffic at once (default 3, up to 12); `0`: none |
 | `--crazy-log` | crazy drivers: print each cut-in or block near the player and KEBAB FM's Pasatini sightings |
 | `--loud-log` | loud cars: print `loud:` lines: each rev (where), the meet's revs, KEBAB FM's line |

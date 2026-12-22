@@ -387,6 +387,11 @@ func wire(m: Node) -> void:
 		systems["rivals"] = [m.rivals, "spent_usec", true]
 		counts["cars on screen"] = func() -> int: return m.traffic.visible_count
 		counts["driving"] = func() -> int: return m.traffic.drivers().size()
+		# The share of measured frames with the town's manners on: 0 while a race holds the traffic
+		# or with the switch off.
+		counts["town manners %"] = func() -> int:
+			var held: WeakRef = m.traffic._race_traffic_owner
+			return 100 if m.traffic.town_manners and (held == null or held.get_ref() == null) else 0
 		counts["people"] = func() -> int: return m.walkers.alive_count()
 	if m.jobs != null:
 		systems["jobs+eggs"] = [m, "_jobs_usec", false]

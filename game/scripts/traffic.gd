@@ -1137,6 +1137,11 @@ var _loud_rng := RandomNumberGenerator.new()
 var _manner_rng := RandomNumberGenerator.new()
 var _horn_rng := RandomNumberGenerator.new()
 var _race_traffic_owner: WeakRef
+## The living town (ADR-0047: tempers, braking for cut-ins, signalled lane changes, overtaking).
+## Off in the shipped game: on the Samsung A56 it costs 0.3 ms of the traffic step. Off means that
+## town cars drive as they do round a street race. --town-manners turns it on.
+const TOWN_MANNERS := false
+var town_manners := TOWN_MANNERS
 ## Crazy drivers: out now, the most at once, the Pasatinis out (one at most), their generator.
 var crazy_count := 0
 var crazy_target := 3
@@ -1412,7 +1417,7 @@ func _process(dt: float) -> void:
 		patrol_wait -= dt
 		if police_target > 0:
 			_manage_police()
-	if _race_traffic_owner == null and player_on_road:
+	if town_manners and _race_traffic_owner == null and player_on_road:
 		Manners.look_crossings(self)
 	_junction_conflicts()
 	if not _sirens.is_empty():
@@ -1595,7 +1600,7 @@ func on_player_bump(collider: Object, speed: float) -> void:
 	else:
 		if d.lights:
 			bumped_siren.emit(d, speed)
-		if d.manner_profile and d.race_accel <= 0.0 and _race_traffic_owner == null \
+		if d.manner_profile and d.race_accel <= 0.0 and town_manners and _race_traffic_owner == null \
 				and not d.parked and Manners.in_brake_view(self, d):
 			Manners.bump(self, d, speed)
 		bumped_driver.emit(d)
@@ -3885,7 +3890,7 @@ func _drive(d: Driver, dt: float) -> void:
 	var manners := d.manner_profile and d.race_accel <= 0.0
 	var pace := d.speed_factor
 	var pull := d.accel_factor
-	if manners and _race_traffic_owner != null:
+	if manners and (not town_manners or _race_traffic_owner != null):
 		manners = false
 		pace = d.manner_base_speed
 		pull = d.manner_base_accel

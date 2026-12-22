@@ -369,6 +369,8 @@ var old_tram_flag := ""
 var tram_log := false
 var loud_flag := 3
 var loud_log := false
+## --town-manners: the living town's drivers (traffic.gd TOWN_MANNERS), off in the shipped game.
+var town_manners := false
 var crazy_flag := 3
 var crazy_log := false
 var packs_flag := 1
@@ -1337,6 +1339,8 @@ func parse_with(args: PackedStringArray) -> void:
 			loud_flag = clampi(int(arg.trim_prefix("--loud=")), 0, 16)
 		elif arg == "--loud-log":
 			loud_log = true
+		elif arg == "--town-manners":
+			town_manners = true
 		elif arg.begins_with("--crazy="):
 			crazy_flag = clampi(int(arg.trim_prefix("--crazy=")), 0, 12)
 		elif arg == "--crazy-log":
