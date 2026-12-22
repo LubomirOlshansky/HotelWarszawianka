@@ -249,6 +249,7 @@ func _woods_flight(pts: Array, rail: bool) -> void:
 		var p: Vector3 = e[0]
 		var out := (p - (e[1] as Vector3)) * Vector3(1.0, 0.0, 1.0)
 		out = out.normalized()
+		p += out * 0.04
 		var side := Vector3(-out.z, 0.0, out.x) * (WOODS_HALF + 0.2)
 		_quad(p - side + Vector3.DOWN * 0.7, p + side + Vector3.DOWN * 0.7, p + side, p - side, out, STONE_LOW)
 
