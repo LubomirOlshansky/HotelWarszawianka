@@ -486,6 +486,11 @@ LOOP_LEVEL = (
     (-305.1, -945.5, -2.95), (-303.1, -941.9, -2.82), (-301.0, -938.4, -2.84), (-299.1, -933.5, -2.99), (-298.6, -930.4, -3.22),
     (-298.5, -928.1, -3.47),
 )
+# The same from the pit up its west side, where the outer footway's bank lay 0.6 m high on the road's edge.
+WEST_LEVEL = (
+    (-340.4, -937.6, -6.69), (-344.6, -941.7, -6.43), (-348.8, -945.9, -6.21), (-352.1, -950.1, -6.03), (-354.6, -953.6, -5.88),
+    (-356.2, -955.9, -5.78), (-357.4, -958.5, -5.68), (-358.1, -961.2, -5.6), (-358.4, -964.1, -5.54), (-358.2, -967.1, -5.46),
+)
 
 
 def _loop_level(out):
@@ -511,10 +516,11 @@ def _loop_level(out):
             # The outer one only where it stood over the road, by the deck's end.
             f["h"] = [min(h, level(p, h + 0.05)) for p, h in zip(pairs(f["p"]), f["h"])]
             n += 1
-    out["fills"] += [{"p": flat(q), "h": hs, "l": l, "r": r, "k": "road", "s": 1} for l, r in ((4.6, 0.05), (0.05, 5.9))]
-    # The halves have no round joins: outside each bend a wedge kept the grid (a 0.36 m step, check_drive).
-    # A whole one fills them, kept off both ends, where its round cap would reach past.
-    out["fills"].append({"p": flat(q[1:-2]), "h": hs[1:-2], "l": 4.6, "r": 4.6, "k": "road", "s": 1})
+    # Two halves have no round caps to reach past the ends, but no round joins either: outside each bend a
+    # wedge kept the grid (a 0.36 m step, check_drive). A whole one, kept off both ends, fills those.
+    for line, l, r in ((LOOP_LEVEL, 4.6, 5.9), (WEST_LEVEL, 5.3, 5.3)):
+        for part, a, b in ((line, l, 0.05), (line, 0.05, r), (line[1:-2], 4.6, 4.6)):
+            out["fills"].append({"p": flat([v[:2] for v in part]), "h": [v[2] for v in part], "l": a, "r": b, "k": "road", "s": 1})
     return n
 
 
