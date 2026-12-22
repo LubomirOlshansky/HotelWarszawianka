@@ -5942,7 +5942,7 @@ func _process(dt: float) -> void:
 		building_mat.set_shader_parameter("fade_radius", 0.0)
 		for m: ShaderMaterial in _wall_marks_material():
 			m.set_shader_parameter("fade_radius", 0.0)
-		for m: ShaderMaterial in [building_mat, map.flat_material, post_mat] + _neon_materials() + _wall_marks_material():
+		for m: ShaderMaterial in [building_mat, map.flat_material, post_mat] + _neon_materials() + _wall_marks_material() + map.ghost_extras():
 			m.set_shader_parameter("occlusion_radius", 0.0)
 		for m in map.fade_materials:
 			m.set_shader_parameter("fade_radius", 0.0)
@@ -5985,7 +5985,7 @@ func _update_ghost(pos: Vector3, car_view: Vector3, peek: Vector3) -> void:
 	var ghost_r := clampf(cam.size * 0.22, 14.0, 50.0) * (0.6 if flying else 1.0) * settings.ghost_scale * fcam.gate_shown()
 	if flags.no_ghost or top_down:
 		ghost_r = 0.0
-	for m: ShaderMaterial in [building_mat, map.flat_material, post_mat] + _neon_materials() + _wall_marks_material():  # sweep 2: + neon; W9: + the words on walls
+	for m: ShaderMaterial in [building_mat, map.flat_material, post_mat] + _neon_materials() + _wall_marks_material() + map.ghost_extras():  # sweep 2: + neon; W9: + the words on walls
 		m.set_shader_parameter("car_view", car_view)
 		m.set_shader_parameter("occluder", occ)
 		m.set_shader_parameter("peek_view", peek_view)

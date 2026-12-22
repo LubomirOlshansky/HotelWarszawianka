@@ -58,6 +58,10 @@ func _initialize() -> void:
 	_run()
 
 
+## OP21-F2: how far a venue's wall ray must stay from a chain store's front (m): a venue sign is ~3 m wide.
+const VENUE_CLEAR := 1.5
+
+
 func _expect(ok: bool, what: String) -> void:
 	if not ok:
 		problems.append(what)
@@ -256,6 +260,19 @@ func _check_picks(sf: Storefronts, data: Dictionary, book: Notebook, graph: Lane
 				ok = true
 				break
 		_expect(ok, "venue %s: no building's wall within reach of %.0f, %.0f" % [v["id"], road.x, road.y])
+	# OP21-F2: no chain store's front stands on a venue's wall stretch (the FROGS built over U WUJKA
+	# ERDALA's neon and door): a venue's wall ray within a sign's reach of a placed table front.
+	var table: Variant = JSON.parse_string(FileAccess.get_file_as_string(Storefronts.CHAIN_STORES_PATH))
+	for r: Dictionary in (table.get("stores", []) if table is Dictionary else []):
+		if str(r.get("state", "")) != "placed":
+			continue
+		var fa := Vector2(r["a"][0], r["a"][1])
+		var fb := Vector2(r["b"][0], r["b"][1])
+		for v in sf.venues:
+			# the venue's wall ray runs from its pavement point to its aim inside the building
+			var pts := Geometry2D.get_closest_points_between_segments(v["road"], v["bld"], fa, fb)
+			var near := (pts[0] as Vector2).distance_to(pts[1])
+			_expect(near > VENUE_CLEAR, "chain store %s's front stands %.1f m from venue %s's wall (the venue's sign and door are there; skip or move the store in its card)" % [r["id"], near, v["id"]])
 	# The coffee run's café front (F 2026-11-08): small, and every one of its cafés has a sign to hang under.
 	var cafe_tris := Props.cafe_front().get_faces().size() / 3
 	_expect(cafe_tris <= 400, "the café front has %d triangles (≤ 400)" % cafe_tris)
