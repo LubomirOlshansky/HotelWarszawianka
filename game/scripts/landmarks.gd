@@ -260,6 +260,7 @@ const INFO := {
 	"dobra55": ["Dobra 55 (UW)", "Gmach Wydziału Neofilologii i Lingwistyki Stosowanej Uniwersytetu Warszawskiego naprzeciwko BUW-u.", "The University of Warsaw’s Faculty of Modern Languages opposite the university library."],
 	"nowowiejska": ["XIV LO im. Staszica i Internat", "Gmach XIV Liceum im. Stanisława Staszica i internat przy Nowowiejskiej 37A na Ochocie.", "The XIV LO Stanisław Staszic high school and boarding house complex at Nowowiejska 37A in Ochota."],
 	"kaw": ["Zajezdnia Praga", "Zabytkowa hala postojowa tramwajów z 1925 roku przy ul. Kawęczyńskiej 16A.", "Historic 1925 Praga tram depot hall at Kawęczyńska 16A."],
+	"pwt": ["Pracownia Przewrotu Kopernikańskiego", "Szklano-stalowy budynek badawczy Centrum Nauki Kopernik przy Wybrzeżu Kościuszkowskim 18, z panelami słonecznymi na dachu.", "The Copernicus Science Centre’s glass-and-steel research lab at Wybrzeże Kościuszkowskie 18, with roof solar panels."],
 	"m11": ["Urząd Dzielnicy Praga-Północ", "Jasny gmach urzędu przy Kłopotowskiego 15.", "The pale district offices at Kłopotowskiego 15."],
 	"m12": ["Szkoła Poligraficzna", "Szkoła na Stawkach z zębatym dachem warsztatów.", "The printing school on Stawki, with a sawtooth workshop roof."],
 	"m13": ["Dobra 32", "Grafitowe apartamenty i sąsiedni biurowiec przy Zajęczej.", "Graphite apartments and their office neighbour on Zajęcza."],
@@ -2101,6 +2102,7 @@ const PARTS: Array[String] = [
 	"powisle2",
 	"powisle3",
 	"dobra55",
+	"pwt",
 	"praga",
 	"praga2",
 	"praga3",
@@ -3077,6 +3079,7 @@ func _find_sites() -> void:
 	_run(&"_find_dobra55", [])
 	_run(&"_find_nowowiejska37", [])
 	_run(&"_find_kaw", [])
+	_run(&"_find_pwt", [])
 	_run(&"_find_frascati", [])
 	_run(&"_find_padel_blonia", [])
 	_run(&"_find_zoo_brama", [])
@@ -3623,6 +3626,8 @@ func build(surface, near := Rect2(), only := "") -> void:
 				_run(&"_build_nowowiejska", [s])
 			"kaw":
 				_run(&"_build_kaw", [s])
+			"pwt":
+				_run(&"_build_pwt", [s])
 			"m12":
 				_run(&"_build_m12", [s])
 			"m13":

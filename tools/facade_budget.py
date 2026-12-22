@@ -66,6 +66,8 @@ COST = {
     "louvre_curtain": (42, 2, "panes and mullions"),
     "standing_seam": (2, 2, "strips"),
     "deep_window": (26, 0, ""),
+    "double_skin": (42, 10, "bays"),
+    "solar_rack": (88, 12, "panels"),
     "chimney": (12, 0, ""),
     "depot_bays": (14, 22, "bays"),
     "shed_lantern": (22, 0, ""),
