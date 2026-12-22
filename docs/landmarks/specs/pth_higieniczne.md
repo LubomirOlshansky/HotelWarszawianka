@@ -80,7 +80,7 @@ By day and in rain: the street side faces north and is in shade most of the day,
 
 ## 8. Detail level and budget
 
-L2 with one signature front. Triangle budget 3400 (a named exception to the L2 limit of 3000: 18 round columns and the steel gallery are what people know it by), counted before the build: street windows 660, columns and brackets 500, mouldings 270, balustrades and cellar bars 150, roofs with ridges, bars and rooftop 420, 31A's street front 640, court side 420, walls 180. The old budget of 2550 had no columns in the round, no gallery and no glass pyramid. Everything is in the shared building material: no new draw call.
+L2 with one signature front. Triangle budget 3750 (a named exception to the L2 limit of 3000: 18 round columns and the steel gallery are what people know it by), counted by part: street windows 660, columns and brackets 800, mouldings 270, balustrades and cellar bars 150, roofs with ridges, bars and rooftop 420, 31A's street front 640, court side 420, walls 180. The old budget of 2550 had no columns in the round, no gallery and no glass pyramid. Everything is in the shared building material: no new draw call.
 
 ## 9. Parts table
 
@@ -88,7 +88,7 @@ L2 with one signature front. Triangle budget 3400 (a named exception to the L2 l
 | --- | --- | --- | --- | --- | --- |
 | _pth_roof | faceted tile pitches with ridge and valley beams | eave 14.7 m, crest 20.3 m | both houses | M_STONE tile red | one red roof along the bend |
 | _pth_glass_face | glass triangles with a bar grid | 9 m along the eaves, peak 4.2 m up | the last bays of 31A | M_STONE pale blue, pale bars | the glass pyramid |
-| _pth_colonnade_bay | kit_casement, _pth_column, balusters, _pth_lean brackets | 3.44 m bay, columns 6.6 m | nine bays of the bend | M_PANE and M_STONE | the giant order |
+| _pth_bend_bay | kit_casement, kit_column, balusters, _pth_lean brackets | 3.44 m bay, columns 6.6 m | nine bays of the bend | M_PANE and M_STONE | the giant order |
 | _pth_moulding | mitred strips | cornice 0.75 m out at 11.0 m | whole front of 31 | M_STONE | unbroken curve of the cornice |
 | _pth_plain_front | kit_casements in a rhythm | seven bays and one | both ends of the bend | M_PANE | calm ends beside the columns |
 | _pth_wing_street | _pth_lean fins, panes, gallery beams | 34.4 m front | 31A on Karowa | M_PANE and M_STONE | leaning fins and the steel gallery |

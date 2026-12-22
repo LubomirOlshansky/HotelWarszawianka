@@ -826,22 +826,6 @@ func _pth_lean(u: float, w: float, y0: float, y1: float, v0: float, v1: float, c
 	_quad(at.call(l, _face, y1), at.call(r, _face, y1), at.call(r, v1, y1), at.call(l, v1, y1), Vector3.UP, colour)
 
 
-## A round column half sunk in the colonnade's shade: five faces of the shaft under a square capital.
-func _pth_column(u: float, y0: float, y1: float) -> void:
-	var c := _w(u, -0.27)
-	var ring := _circle(c, 0.33, 8)
-	for i in 8:
-		var a := ring[i]
-		var b := ring[(i + 1) % 8]
-		var n := ((a + b) * 0.5 - c).normalized()
-		if n.dot(_b) < -0.1:
-			continue
-		_quad(Vector3(a.x, y0, a.y), Vector3(b.x, y0, b.y), Vector3(b.x, y1 - 0.3, b.y), Vector3(a.x, y1 - 0.3, a.y),
-				Vector3(n.x, 0.0, n.y), PTH_ORDER, Vector2(0, y0 - _g), Vector2(0.25, y0 - _g),
-				Vector2(0.25, y1 - _g), Vector2(0, y1 - _g), y1 - _g)
-	_kbox(u - 0.4, u + 0.4, -0.5, 0.08, y1 - 0.3, y1, PTH_ORDER)
-
-
 # --- Karowa 31, the street side ---
 
 func _pth_street(shell: PackedVector2Array) -> void:
@@ -862,7 +846,7 @@ func _pth_street(shell: PackedVector2Array) -> void:
 		var width := kit_front_out(a, b, out)
 		kit_night("office_late")
 		if colonnade:
-			_pth_colonnade_bay(width, i)
+			_pth_bend_bay(width, i)
 		else:
 			_pth_plain_front(width, 7 if i == 0 else 1)
 	# The colonnade's two returns, its floor, the beam on the columns, and the cornices.
@@ -879,7 +863,7 @@ func _pth_street(shell: PackedVector2Array) -> void:
 
 ## One of the nine bays: two tall windows behind a pair of half columns, a balustrade panel, an
 ## arched attic window between two scroll brackets. Bay 5 has the oak door.
-func _pth_colonnade_bay(width: float, bay: int) -> void:
+func _pth_bend_bay(width: float, bay: int) -> void:
 	var y := _g
 	var mid := width * 0.5
 	kit_face(-0.5)
@@ -890,7 +874,7 @@ func _pth_colonnade_bay(width: float, bay: int) -> void:
 	else:
 		kit_casement(mid, y + 3.4, 2.3, 0.62, PTH_FRAME, PTH_GLASS, Bars.CROSS, false, PTH_ORDER)
 	for u: float in [0.44, width - 0.44]:
-		_pth_column(u, y + 3.14, y + 9.7)
+		kit_column(u, -0.27, y + 3.14, y + 9.7, PTH_ORDER, 0.31)
 	kit_face(0.0)
 	if bay == 5:
 		_kquad(mid - 0.75, mid + 0.75, y + 0.9, y + 3.6, 0.09, PAL_OAK)
@@ -948,20 +932,20 @@ func _pth_court(shell: PackedVector2Array, court: Array) -> void:
 			0:
 				# The west range: a loose row of small windows under the eave, fewer below.
 				for w: Array in [[0.10, 0.45], [0.28, 0.45], [0.43, 0.22], [0.57, 0.22], [0.70, 0.45], [0.83, 0.45], [0.95, 0.45]]:
-					_pth_court_window(at.call(w[0]), y + 12.0, 1.25, w[1])
+					kit_casement(at.call(w[0]), y + 12.0, 1.25, w[1], PTH_FRAME, PTH_GLASS, Bars.CROSS if w[1] > 0.4 else Bars.NONE, true)
 				for w: Array in [[0.12, 0.48], [0.43, 0.22], [0.72, 0.48], [0.85, 0.28], [0.95, 0.48]]:
-					_pth_court_window(at.call(w[0]), y + 8.3, 1.75, w[1])
+					kit_casement(at.call(w[0]), y + 8.3, 1.75, w[1], PTH_FRAME, PTH_GLASS, Bars.CROSS if w[1] > 0.4 else Bars.NONE, true)
 				for share: float in [0.82, 0.95]:
-					_pth_court_window(at.call(share), y + 5.0, 1.6, 0.45)
+					kit_casement(at.call(share), y + 5.0, 1.6, 0.45, PTH_FRAME, PTH_GLASS, Bars.CROSS, true)
 			1:
-				_pth_court_window(at.call(0.5), y + 11.8, 1.5, 0.42)
-				_pth_court_window(at.call(0.5), y + 8.0, 1.9, 0.42)
+				kit_casement(at.call(0.5), y + 11.8, 1.5, 0.42, PTH_FRAME, PTH_GLASS, Bars.CROSS, true)
+				kit_casement(at.call(0.5), y + 8.0, 1.9, 0.42, PTH_FRAME, PTH_GLASS, Bars.CROSS, true)
 			3, 4, 5:
 				# The bow: a pair of sashes over a wide window of three lights.
-				_pth_court_window(at.call(0.5), y + 11.8, 1.6, 0.5)
+				kit_casement(at.call(0.5), y + 11.8, 1.6, 0.5, PTH_FRAME, PTH_GLASS, Bars.CROSS, true)
 				kit_casement(at.call(0.5), y + 7.7, 2.2, 0.82, PTH_FRAME, PTH_GLASS, Bars.GRID, true)
 				if i == 5:
-					_pth_court_window(at.call(0.5), y + 4.0, 1.5, 0.7)
+					kit_casement(at.call(0.5), y + 4.0, 1.5, 0.7, PTH_FRAME, PTH_GLASS, Bars.CROSS, true)
 			6:
 				# The ribbed air duct in the corner of the bow.
 				var u: float = at.call(0.86)
@@ -970,9 +954,9 @@ func _pth_court(shell: PackedVector2Array, court: Array) -> void:
 					_kquad(u - 0.35, u + 0.35, y + 3.4 + k * 1.2, y + 3.55 + k * 1.2, 0.65, PTH_SHADE)
 			7:
 				for sill: float in [4.6, 8.0, 11.8]:
-					_pth_court_window(at.call(0.2), y + sill, 1.6, 0.45)
-				_pth_court_window(at.call(0.62), y + 9.9, 3.2, 0.34)
-				_pth_court_window(at.call(0.62), y + 5.8, 1.5, 0.34)
+					kit_casement(at.call(0.2), y + sill, 1.6, 0.45, PTH_FRAME, PTH_GLASS, Bars.CROSS, true)
+				kit_casement(at.call(0.62), y + 9.9, 3.2, 0.34, PTH_FRAME, PTH_GLASS, Bars.NONE, true)
+				kit_casement(at.call(0.62), y + 5.8, 1.5, 0.34, PTH_FRAME, PTH_GLASS, Bars.NONE, true)
 				# The small red canopy over the court door.
 				var u: float = at.call(0.24)
 				_kbox(u - 1.2, u + 1.2, 0.0, 1.7, y + 4.0, y + 4.22, PTH_TILE.darkened(0.32))
@@ -998,11 +982,6 @@ func _pth_court(shell: PackedVector2Array, court: Array) -> void:
 	var wing_out := _out(shell, PTH_WING_INNER, PTH_WING_CORNER)
 	_tri(_pth_up(PTH_WING_CORNER), _pth_up(PTH_WING_INNER), _pth_up(PTH_WING_PEAK),
 			Vector3(wing_out.x, 0.0, wing_out.y), PTH_COURT_WALL, Vector2(-1, -1), Vector2(-1, -1), Vector2(-1, -1), PTH_EAVE)
-
-
-## A white sash of two lights without a surround.
-func _pth_court_window(u: float, y: float, h: float, half: float) -> void:
-	kit_casement(u, y, h, half, PTH_FRAME, PTH_GLASS, Bars.CROSS if half > 0.4 else Bars.NONE, true)
 
 
 # --- Karowa 31A, the street side ---
