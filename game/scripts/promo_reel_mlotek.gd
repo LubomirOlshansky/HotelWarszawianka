@@ -1,5 +1,5 @@
 extends Node3D
-## The Młotek light reel's rig (F 2026-12-22), --reel=mlotek[,START[,bare][,mistN][,fromN][,deep|,cold][,two_step]] (bare: the trees without
+## The Młotek light reel's rig (F 2026-12-22), --reel=mlotek[,START[,bare][,mistN][,fromN][,deep|,cold][,two_step|,two_step_drop|,two_step_breath]] (bare: the trees without
 ## leaves; mistN: N % of the mist): a 10 s loop at F's frame (7 s was too quick to follow, F), a mood and not a joke (F), but a play of
 ## light and not a switch (F, after v7). Sound and light are one score (F: an audio-visual performance):
 ## slow post-punk, sixteen beats at 96 BPM, counted here in eighths (STEP). Who plays what:
@@ -33,6 +33,7 @@ const NOTE_RINGS := 0.45
 ## parts, each [from, to, share of the floors at its top]. knocks: single windows (floor and row).
 const BAR := 1.773
 const DROP := 2.685
+const BREATH := 0.906
 const SCORES := {
 	"post_punk": {"length": 10.0, "dark": 0.7,
 		"melody": [[16 * STEP, 0.05], [19 * STEP, 0.25], [20 * STEP, 0.5], [22 * STEP, 0.38], [24 * STEP, 0.17], [26 * STEP, 0.38], [28 * STEP, 0.5], [29 * STEP, 1.0]],
@@ -51,6 +52,28 @@ const SCORES := {
 		"shop": DROP + BAR, "sign": DROP + BAR + 0.44, "smolna": DROP + BAR, "storey": 0.05, "offices": DROP + 2.0 * BAR,
 		"tram": DROP + BAR, "belfries": {"S": DROP + 1.34, "N": DROP + BAR + 1.34}, "towers": DROP + 2.0 * BAR, "towers_rise": 0.35,
 		"cars": [DROP + BAR, DROP]},
+	# The same beat from its first bass drum on, four bars, without the quiet lead-in (F). Bar 1 the whole
+	# hill, going dark; bar 2 single windows, a hit a window; bar 3 the houses fill; bar 4 the city.
+	"two_step_drop": {"length": 170.0 / 24.0, "dark": 0.35,
+		"melody": [[1.345, 0.3], [BAR + 1.345, 0.65], [2.0 * BAR + 1.345, 0.9]],
+		"knocks": {Vector2i(12, 5): BAR, Vector2i(14, 3): BAR + 0.44, Vector2i(7, 3): BAR + 0.67, Vector2i(16, 10): BAR + 1.03},
+		"knocks_smolna": [BAR + 0.22, BAR + 0.67, BAR + 1.25],
+		"climb": [[2.0 * BAR, 2.0 * BAR + 0.22, 0.34], [2.0 * BAR + 0.67, 2.0 * BAR + 0.89, 0.62], [3.0 * BAR, 3.0 * BAR + 0.3, 1.0]],
+		"head": 3.0 * BAR + 1.345, "city": [3.0 * BAR, 3.0 * BAR + 0.6],
+		"shop": 2.0 * BAR, "sign": 2.0 * BAR + 0.67, "smolna": 2.0 * BAR + 0.44, "storey": 0.05, "offices": 3.0 * BAR + 0.44,
+		"tram": 2.0 * BAR, "belfries": {"S": BAR + 1.345, "N": 2.0 * BAR + 1.345}, "towers": 3.0 * BAR, "towers_rise": 0.35,
+		"cars": [2.0 * BAR, BAR]},
+	# And with one quiet second before it, in which the hill goes out (F's other idea): then every bar's
+	# bass drum brings a part of it back.
+	"two_step_breath": {"length": 8.0, "dark": 0.03, "dark_run": 0.5,
+		"melody": [[BREATH + 1.345, 0.3], [BREATH + BAR + 1.345, 0.65], [BREATH + 2.0 * BAR + 1.345, 0.9]],
+		"knocks": {Vector2i(12, 5): BREATH + 0.44, Vector2i(14, 3): BREATH + 0.67, Vector2i(16, 10): BREATH + 1.03, Vector2i(15, 14): BREATH + BAR + 0.67},
+		"knocks_smolna": [BREATH + 0.22, BREATH + 0.67, BREATH + 1.25],
+		"climb": [[BREATH, BREATH + 0.16, 0.34], [BREATH + BAR, BREATH + BAR + 0.22, 0.67], [BREATH + 2.0 * BAR, BREATH + 2.0 * BAR + 0.26, 1.0]],
+		"head": BREATH + 3.0 * BAR, "city": [BREATH + 3.0 * BAR, BREATH + 3.0 * BAR + 0.6],
+		"shop": BREATH + BAR, "sign": BREATH + BAR + 0.44, "smolna": BREATH + BAR, "storey": 0.05, "offices": BREATH + 3.0 * BAR + 0.44,
+		"tram": BREATH + 2.0 * BAR, "belfries": {"S": BREATH + 1.345, "N": BREATH + BAR + 1.345}, "towers": BREATH + 2.0 * BAR + 0.67, "towers_rise": 0.35,
+		"cars": [BREATH + 2.0 * BAR, BREATH]},
 }
 ## `lights_on` when the city is out: over 0, so that the shaders' night branches (and the dark
 ## glass they draw) still run.
@@ -199,7 +222,7 @@ func _build() -> void:
 	var head := Vector3(HEAD.x, g + HEAD.y, HEAD.z)
 	for row: Dictionary in list:
 		var rag := _hash(float(row["flat"]) if row["flat"] < 0 else float(_flats[row["flat"]]["seed"]) * 57.0, 4.0)
-		row["off"] = float(_score["dark"]) + minf((row["at"] as Vector3).distance_to(head) / DARK_SPEED, 1.1) + rag * RAGGED
+		row["off"] = float(_score["dark"]) + minf((row["at"] as Vector3).distance_to(head) / DARK_SPEED, 1.1) * float(_score.get("dark_run", 1.0)) + rag * RAGGED
 	_panes = _pane_mesh(self, list)
 	_build_headlights()
 	_build_tram()
@@ -489,7 +512,7 @@ func _head_colour(u: float) -> Color:
 func _head_level(t: float, u := -1.0) -> float:
 	var dark: float = _score["dark"]
 	var head_at: float = _score["head"]
-	var all := maxf(1.0 - smoothstep(dark - 0.1, dark + 1.3, t), smoothstep(head_at, head_at + 0.12, t))
+	var all := maxf(1.0 - smoothstep(dark - 0.1, dark + 1.3 * float(_score.get("dark_run", 1.0)), t), smoothstep(head_at, head_at + 0.12, t))
 	var note := 0.0
 	for n: Array in _score["melody"]:
 		var age := t - float(n[0])
@@ -502,7 +525,7 @@ func _head_level(t: float, u := -1.0) -> float:
 ## The city's own lamps and windows.
 func _city_level(t: float) -> float:
 	var dark: float = _score["dark"]
-	return clampf(maxf(1.0 - smoothstep(dark, dark + 1.4, t), smoothstep(_score["city"][0], _score["city"][1], t)), DARK, 1.0)
+	return clampf(maxf(1.0 - smoothstep(dark, dark + 1.4 * float(_score.get("dark_run", 1.0)), t), smoothstep(_score["city"][0], _score["city"][1], t)), DARK, 1.0)
 
 
 func _pose(t: float) -> void:
@@ -536,7 +559,7 @@ func _pose(t: float) -> void:
 	_head_lamp.light_energy = head * 0.9
 	_head_lamp.visible = head > 0.01
 	for k in CARS.size():
-		_headlights[k].set_shader_parameter(&"level", _breath(t, float(_score["dark"]) + 0.7, _score["cars"][k]))
+		_headlights[k].set_shader_parameter(&"level", _breath(t, float(_score["dark"]) + 0.7 * float(_score.get("dark_run", 1.0)), _score["cars"][k]))
 	RenderingServer.global_shader_parameter_set("lights_on", _city_level(t))
 	if _mist != null:
 		_mist.set_shader_parameter(&"phase", t / _length)
