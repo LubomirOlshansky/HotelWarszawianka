@@ -836,3 +836,326 @@ func _socjologii_facades(walls: PackedVector2Array) -> void:
 			kit_night("office_rows")
 			var columns := _spread(1.15, width - 1.15, maxi(2, roundi(width / 3.3)))
 			kit_panes(columns, rows, 1.25, 1.3, SOCJOLOGII_GLASS)
+
+
+# --- Karowa 20, the Bristol's cream neighbour ------------------------------------------------
+
+const K20_AT := Vector2(-495.0, -935.0)
+## The Karowa front, west end to east end.
+const K20_FRONT := [Vector2(-504.6, -918.8), Vector2(-476.8, -934.9)]
+const K20_WALL := Color("#d8d0bd")
+const K20_TRIM := Color("#c2b9a3")
+const K20_PLINTH := Color("#918b80")
+const K20_FRAME := Color("#eeeadf")
+const K20_GLASS := Color("#4d5a63")
+const K20_GRILLE := Color("#35342f")
+const K20_DECK := Color("#4b4c50")
+## Parapet over the pavement; the rear range behind it is lower (LoD2 25 m against 28 to 30 m).
+const K20_TOP := 26.0
+const K20_REAR_TOP := 22.4
+
+
+func _find_karowa20() -> void:
+	var outline := _outline_at(K20_AT)
+	if outline.size() >= 3:
+		_add_site("karowa_20", [outline])
+
+
+## A tall ground storey of barred windows under half-round lights, three floors between
+## pilasters, a deep cornice and an attic (Street photos and the 3D view, 2026-12-22).
+func _build_karowa20(site: Dictionary) -> void:
+	var walls := kit_ccw(_simplify(site["zone"][0], 0.45))
+	var foot := _ground_under(walls)
+	var a: Vector2 = K20_FRONT[0]
+	var b: Vector2 = K20_FRONT[1]
+	var mid := (a + b) * 0.5
+	_g = map.terrain_height(mid.x, mid.y)
+	_mode = M_STONE
+	var width := kit_front(a, b)
+	var cut := _rect(width * 0.5, -7.3, width * 0.5 + 6.0, 8.3)
+	var front_range := _largest(Geometry2D.intersect_polygons(walls, cut))
+	var rear := _largest(Geometry2D.clip_polygons(walls, cut))
+	_prism(front_range, foot - 1.0, _g + 2.6, K20_PLINTH, Color.TRANSPARENT)
+	_prism(front_range, _g + 2.6, _g + K20_TOP, K20_WALL, K20_DECK)
+	if rear.size() >= 3:
+		_prism(rear, foot - 1.0, _g + K20_REAR_TOP, K20_WALL.darkened(0.08), K20_DECK.lightened(0.08))
+	_collide(walls)
+	# The lift house and two plant boxes, set back from the parapet.
+	_lbox(9.0, -8.5, 2.6, 2.0, _g + K20_TOP, _g + K20_TOP + 1.8, K20_WALL.darkened(0.12), M_STONE, K20_DECK)
+	_lbox(21.0, -7.0, 1.3, 1.1, _g + K20_TOP, _g + K20_TOP + 0.9, PAL_WARM_GRANITE)
+	_lbox(26.0, -10.5, 0.9, 0.9, _g + K20_TOP, _g + K20_TOP + 0.7, PAL_WARM_GRANITE)
+
+	# The rear and court faces: plain rows of work windows.
+	var front_out := _b
+	for ring: PackedVector2Array in [front_range, rear]:
+		var top := K20_TOP if ring == front_range else K20_REAR_TOP
+		for i in ring.size():
+			var p := ring[i]
+			var q := ring[(i + 1) % ring.size()]
+			var out := _out(ring, p, q)
+			if out.dot(front_out) > -0.5 or p.distance_to(q) < 4.0:
+				continue
+			var w := kit_front_out(p, q, out)
+			kit_night("office_rows")
+			var rows: Array = []
+			var y := _g + 4.0
+			while y < _g + top - 2.0:
+				rows.append(y)
+				y += 3.6
+			kit_panes(_spread(0.8, w - 0.8, maxi(1, roundi(w / 3.4))), rows, 1.2, 1.7, K20_GLASS)
+	kit_front(a, b)
+	_karowa20_front(width, foot)
+
+
+func _karowa20_front(width: float, foot: float) -> void:
+	kit_night("office_rows")
+	var bays := kit_rhythm(0.25, width - 0.25, [1, 1, 1, 1, 1, 1, 1])
+	var bay := (width - 0.5) / bays.size()
+	kit_ledge(0.06, width - 0.06, _g + 2.6, 0.28, K20_TRIM, 0.16)
+	for i in bays.size():
+		var u := bays[i]
+		if i == 0:
+			# The way in, at the Bristol end, under a flat canopy.
+			kit_gateway(u, _g, 3.7, 1.15, K20_TRIM, false)
+			_kbox(u - 1.8, u + 1.8, 0.01, 0.9, _g + 4.2, _g + 4.38, K20_GRILLE.lightened(0.15))
+			kit_casement(u, _g + 5.1, 2.9, 1.2, K20_FRAME, K20_GLASS, Bars.THIRDS, false)
+		else:
+			kit_casement(u, _g + 0.75, 1.15, 0.95, K20_GRILLE, K20_GLASS.darkened(0.3), Bars.MULLION, false)
+			kit_face(0.15)
+			kit_railing(u - 1.02, u + 1.02, _g + 0.75, _g + 1.9, K20_GRILLE, 0.34, 0.055)
+			kit_face(0.0)
+			kit_casement(u, _g + 3.45, 4.55, 1.35, K20_FRAME, K20_GLASS, Bars.GRID)
+			kit_face(0.15)
+			kit_railing(u - 1.42, u + 1.42, _g + 3.45, _g + 8.0, K20_GRILLE, 0.4, 0.06)
+			kit_face(0.0)
+		_karowa20_lunette(u, _g + 8.95, 1.45)
+		# The stone balustrade panel under the first of the upper windows.
+		_kquad(u - 0.95, u + 0.95, _g + 11.5, _g + 12.4, 0.04, K20_TRIM.darkened(0.14))
+		for k in 5:
+			var x := u - 0.72 + 0.36 * k
+			_kquad(x - 0.07, x + 0.07, _g + 11.55, _g + 12.25, 0.07, K20_WALL)
+		_kquad(u - 1.0, u + 1.0, _g + 12.25, _g + 12.38, 0.09, K20_WALL.lightened(0.05))
+		kit_tenement_window(u, _g + 12.7, 2.15, 0.66, K20_FRAME, K20_TRIM, Head.HOOD, K20_GLASS, Bars.CROSS)
+		kit_tenement_window(u, _g + 16.2, 2.0, 0.66, K20_FRAME, K20_TRIM, Head.LINTEL, K20_GLASS, Bars.CROSS)
+		kit_tenement_window(u, _g + 19.4, 1.65, 0.66, K20_FRAME, K20_TRIM, Head.NONE, K20_GLASS, Bars.CROSS)
+		for s: float in [-0.95, 0.95]:
+			kit_casement(u + s, _g + 23.35, 1.1, 0.46, K20_FRAME, K20_GLASS, Bars.MULLION, true)
+	# Impost band, the belt over the arches, the deep main cornice and the parapet coping.
+	kit_ledge(0.06, width - 0.06, _g + 8.4, 0.3, K20_TRIM, 0.12)
+	kit_ledge(0.06, width - 0.06, _g + 10.8, 0.4, K20_TRIM, 0.26)
+	kit_shade(0.1, width - 0.1, _g + 10.78, 0.12, K20_WALL, 0.035)
+	for k in bays.size() + 1:
+		var u := clampf(0.25 + bay * k, 0.34, width - 0.34)
+		kit_pilaster(u, _g + 11.2, _g + 22.0, K20_WALL.lightened(0.04), 0.55, 0.14)
+	kit_ledge(0.06, width - 0.06, _g + 22.0, 0.25, K20_TRIM, 0.25)
+	kit_ledge(0.06, width - 0.06, _g + 22.25, 0.45, K20_TRIM.lightened(0.12), 0.65)
+	kit_shade(0.1, width - 0.1, _g + 22.0, 0.4, K20_WALL, 0.035)
+	kit_ledge(0.06, width - 0.06, _g + K20_TOP - 0.25, 0.3, K20_TRIM, 0.18)
+
+
+## The half-round light over a tall window: stone archivolt, glass and three radial bars.
+func _karowa20_lunette(u: float, y: float, r: float) -> void:
+	var lit := _lit_flat(u, y)
+	var outer := r + 0.24
+	for k in 6:
+		var a0 := PI * k / 6.0
+		var a1 := PI * (k + 1) / 6.0
+		_ktri(u, y, u + cos(a0) * outer, y + sin(a0) * outer, u + cos(a1) * outer, y + sin(a1) * outer,
+				0.04, K20_TRIM)
+		_ktri(u, y, u + cos(a0) * r, y + sin(a0) * r, u + cos(a1) * r, y + sin(a1) * r, 0.09, K20_GLASS, lit)
+	_kquad(u - r, u + r, y - 0.06, y + 0.06, 0.12, K20_FRAME)
+	for x: float in [-0.48, 0.0, 0.48]:
+		_kquad(u + x * r - 0.04, u + x * r + 0.04, y, y + r * sqrt(1.0 - x * x) - 0.05, 0.12, K20_FRAME)
+
+
+# --- Karowa 14/16, pale stone flats over the bend ---------------------------------------------
+
+const K14_AT := Vector2(-413.0, -984.0)
+## The Karowa front, west end to east end.
+const K14_FRONT := [Vector2(-422.6, -970.7), Vector2(-400.6, -986.0)]
+const K14_WALL := Color("#c3bcab")
+const K14_PLINTH := Color("#a49d8f")
+const K14_FRAME := Color("#eceae2")
+const K14_GLASS := Color("#54626b")
+const K14_RAIL := Color("#343438")
+const K14_DECK := Color("#515257")
+const K14_TERRACE := Color("#97684c")
+const K14_GLAZING := Color("#8fa4ad")
+const K14_TOP := 22.0
+const K14_WING_TOP := 18.8
+
+
+func _find_karowa14() -> void:
+	var outline := _outline_at(K14_AT)
+	if outline.size() >= 3:
+		_add_site("karowa_14_16", [outline])
+
+
+## The street range of flats, and behind its east half the lower rear wing with a glazed slope
+## and a brown terrace down the garden side.
+func _build_karowa14(site: Dictionary) -> void:
+	var walls := kit_ccw(_simplify(site["zone"][0], 0.45))
+	var foot := _ground_under(walls)
+	var a: Vector2 = K14_FRONT[0]
+	var b: Vector2 = K14_FRONT[1]
+	var mid := (a + b) * 0.5
+	_g = map.terrain_height(mid.x, mid.y)
+	_mode = M_STONE
+	var width := kit_front(a, b)
+	var cut := _rect(width * 0.5, -6.7, width * 0.5 + 8.0, 7.5)
+	var bar := _largest(Geometry2D.intersect_polygons(walls, cut))
+	var wing := _largest(Geometry2D.clip_polygons(walls, cut))
+	var front_out := _b
+	var along := _a
+	_prism(bar, foot - 1.0, _g + 3.9, K14_PLINTH, Color.TRANSPARENT)
+	_prism(bar, _g + 3.9, _g + K14_TOP, K14_WALL, K14_DECK)
+	_collide(walls)
+	# Roof boxes and the coping.
+	_lbox(14.0, -7.0, 4.2, 1.7, _g + K14_TOP, _g + K14_TOP + 1.7, K14_WALL, M_STONE, K14_DECK)
+	_lbox(22.0, -8.6, 1.2, 1.2, _g + K14_TOP, _g + K14_TOP + 2.4, K14_WALL.darkened(0.08), M_STONE, K14_DECK)
+	_lbox(5.0, -6.0, 0.7, 0.7, _g + K14_TOP, _g + K14_TOP + 0.8, PAL_WARM_GRANITE)
+	_parapet(bar, _g + K14_TOP, 0.45, K14_WALL)
+	_karowa14_sides(bar, K14_TOP, foot, front_out, along, true)
+
+	if wing.size() >= 3:
+		# Under the glazed slope the walls stop at the eaves; the top storey stands back 2 m
+		# from the garden (east) face.
+		var eave := _g + K14_WING_TOP - 2.6
+		_prism(wing, foot - 1.0, eave, K14_WALL, K14_DECK.lightened(0.1))
+		_karowa14_sides(wing, K14_WING_TOP - 2.6, foot, front_out, along, false)
+		var east := -1
+		var best := 0.0
+		for i in wing.size():
+			var p := wing[i]
+			var q := wing[(i + 1) % wing.size()]
+			var score := _out(wing, p, q).dot(along) * p.distance_to(q)
+			if score > best:
+				best = score
+				east = i
+		if east >= 0:
+			var p := wing[east]
+			var q := wing[(east + 1) % wing.size()]
+			var out := _out(wing, p, q)
+			var top := _g + K14_WING_TOP
+			var dir := (q - p).normalized()
+			var pi := p - out * 2.0
+			var qi := q - out * 2.0
+			var west := wing.duplicate()
+			west[east] = pi
+			west[(east + 1) % wing.size()] = qi
+			_prism(west, eave, top, K14_WALL, K14_TERRACE)
+			var normal := Vector3(out.x * 0.8, 0.6, out.y * 0.8).normalized()
+			_quad(Vector3(p.x, eave, p.y), Vector3(q.x, eave, q.y), Vector3(qi.x, top, qi.y),
+					Vector3(pi.x, top, pi.y), normal, K14_GLAZING)
+			# The glazing bars run up the slope.
+			var n := maxi(2, roundi(p.distance_to(q) / 1.2))
+			var lift := normal * 0.06
+			for k in n + 1:
+				var s := p.lerp(q, float(k) / n)
+				var t := s - out * 2.0
+				var half := dir * 0.05
+				_quad(Vector3(s.x - half.x, eave, s.y - half.y) + lift, Vector3(s.x + half.x, eave, s.y + half.y) + lift,
+						Vector3(t.x + half.x, top, t.y + half.y) + lift, Vector3(t.x - half.x, top, t.y - half.y) + lift,
+						normal, K14_FRAME)
+			kit_front_out(pi, qi, out)
+			var w := pi.distance_to(qi)
+			kit_railing(0.2, w - 0.2, top, top + 1.0, K14_RAIL, 0.9, 0.07)
+			_lbox(w * 0.35, -3.6, 1.3, 1.2, top, top + 1.4, K14_WALL.darkened(0.14), M_STONE, K14_DECK)
+			# The pergola frame on the terrace.
+			for k in 4:
+				var u := w * 0.55 + 1.6 * k
+				if u < w - 0.6:
+					_lbox(u, -3.4, 0.08, 2.4, top + 2.1, top + 2.25, K14_RAIL.lightened(0.25))
+					for v: float in [-1.1, -5.7]:
+						_lbox(u, v, 0.08, 0.08, top, top + 2.1, K14_RAIL.lightened(0.25))
+
+	kit_front(a, b)
+	_karowa14_front(width, foot)
+	_karowa14_forecourt(width)
+
+
+## Garden, gable and court faces: pairs of plain windows, down to the lower ground behind. The
+## street bar's west end stands against its neighbour and stays blind.
+func _karowa14_sides(ring: PackedVector2Array, top: float, foot: float, front_out: Vector2,
+		along: Vector2, street_bar: bool) -> void:
+	for i in ring.size():
+		var p := ring[i]
+		var q := ring[(i + 1) % ring.size()]
+		var out := _out(ring, p, q)
+		if out.dot(front_out) > 0.7 or p.distance_to(q) < 4.0 or (street_bar and out.dot(along) < -0.7):
+			continue
+		var w := kit_front_out(p, q, out)
+		kit_night("flats_warm")
+		kit_flat(3.4)
+		var ground: float = map.terrain_height((p.x + q.x) * 0.5 + out.x, (p.y + q.y) * 0.5 + out.y)
+		var y := _g + 4.9
+		while y - 3.25 > maxf(ground, foot) + 0.6:
+			y -= 3.25
+		var rows: Array = []
+		while y < _g + top - 2.0:
+			rows.append(y)
+			y += 3.25
+		kit_casements(_spread(0.7, w - 0.7, maxi(1, roundi(w / 3.3))), rows, 1.55, 0.7,
+				K14_FRAME, K14_GLASS, Bars.MULLION, false)
+
+
+## Six bays: the gate and a plain column of windows at the west end, then five columns with a
+## little iron balcony on each of the four upper floors.
+func _karowa14_front(width: float, foot: float) -> void:
+	kit_night("flats_warm")
+	var bays := kit_rhythm(0.2, width - 0.2, [1, 1, 1, 1, 1, 1])
+	kit_flat((width - 0.4) / bays.size())
+	kit_ledge(0.05, width - 0.05, _g + 3.9, 0.27, K14_WALL.lightened(0.14), 0.18)
+	kit_shade(0.1, width - 0.1, _g + 3.88, 0.2, K14_PLINTH, 0.05)
+	for i in bays.size():
+		var u := bays[i]
+		if i == 0:
+			kit_gateway(u, _g - 0.2, 3.35, 1.6, K14_WALL.lightened(0.14), false)
+			for x: float in [-1.0, -0.5, 0.0, 0.5, 1.0]:
+				_kquad(u + x - 0.03, u + x + 0.03, _g - 0.2, _g + 3.1, 0.1, K14_RAIL.lightened(0.18))
+		else:
+			kit_casement(u, _g + 1.15, 1.75, 0.82, K14_FRAME, K14_GLASS, Bars.GRID, true)
+			if i == 2 or i == 5:
+				var plaque := u - 2.1
+				_kquad(plaque - 0.45, plaque + 0.45, _g + 2.15, _g + 2.75, 0.09, Color("#3f3d38"))
+		for floor_i in 5:
+			var y := _g + 5.0 + 3.3 * floor_i
+			if i == 0 or floor_i == 0:
+				kit_casement(u, y + 0.1, 1.65, 1.02, K14_FRAME, K14_GLASS, Bars.MULLION, true)
+			else:
+				kit_casement(u, y - 0.6, 2.35, 0.92, K14_FRAME, K14_GLASS, Bars.MULLION, false)
+				kit_balcony_run(u - 1.2, u + 1.2, y - 0.66, Rail.PICKETS, K14_RAIL,
+						K14_WALL.lightened(0.1), 0.45)
+	kit_ledge(0.0, width, _g + K14_TOP - 0.38, 0.35, K14_WALL.lightened(0.14), 0.3)
+	kit_shade(0.0, width, _g + K14_TOP - 0.38, 0.3, K14_WALL, 0.035)
+
+
+## In front of the eastern bays: the raised bed with red flowers, three steps at its end and a
+## row of bollards along the paved viewpoint.
+func _karowa14_forecourt(width: float) -> void:
+	var u0 := 9.0
+	var u1 := width - 1.0
+	var steps := 8
+	for k in steps:
+		var c := lerpf(u0, u1, (k + 0.5) / float(steps))
+		var at := _w(c, 2.1)
+		var y: float = map.terrain_height(at.x, at.y)
+		_lbox(c, 2.1, (u1 - u0) * 0.5 / steps, 0.85, y - 0.4, y + 0.28, K14_PLINTH.darkened(0.08),
+				M_STONE, Color("#59663f"))
+		for j in 2:
+			var x := c - 0.6 + 1.2 * j
+			_lbox(x, 2.1 + 0.3 * (j * 2 - 1), 0.42, 0.28, y + 0.28, y + 0.52, Color("#9c3f3d"))
+	for k in 3:
+		var at := _w(u1 + 0.35 + 0.4 * k, 2.6)
+		var y: float = map.terrain_height(at.x, at.y)
+		_lbox(u1 + 0.35 + 0.4 * k, 2.6, 0.2, 1.5, y - 0.4, y + 0.48 - 0.14 * k, K14_PLINTH.lightened(0.12))
+	for k in 5:
+		var u := width - 5.0 + 2.2 * k
+		var at := _w(u, 6.4)
+		var y: float = map.terrain_height(at.x, at.y)
+		_lbox(u, 6.4, 0.09, 0.09, y - 0.2, y + 0.85, K14_RAIL)
+		_lbox(u, 6.4, 0.12, 0.12, y + 0.85, y + 0.97, K14_RAIL)
+		var ring := PackedVector2Array()
+		for q in 4:
+			ring.append(at + Vector2.from_angle(TAU * q / 4.0) * 0.16)
+		_collide(ring)
