@@ -373,7 +373,8 @@ func _build() -> void:
 	rescue.add_child(_new_game_button)
 	# Android safety (2026-12-22): a NEW GAME taken by mistake can be undone (wallet.gd `restore_previous`);
 	# the row shows only while a previous game is kept.
-	_previous_button = _word_button(PREVIOUS_WORDS[0], PREVIOUS_WORDS[1])
+	var previous := _say_words("previous_game")
+	_previous_button = _word_button(previous[0], previous[1])
 	_previous_button.name = "previous_game"
 	_game_action(_previous_button)
 	_previous_button.pressed.connect(_on_previous_pressed)
@@ -1299,8 +1300,8 @@ func stats_save_notice(saved: bool) -> void:
 ## Keep the settings open with the reason the requested restart did not happen.
 func new_game_failed(back := false) -> void:
 	if _built:
-		_subtitle.text = Lang.pick("Nie przywrócono poprzedniej gry", "Could not bring back the previous game") if back else \
-				Lang.pick("Nie zapisano nowej gry", "Could not start a new game")
+		var failed := _say_words("previous_game_failed")
+		_subtitle.text = Lang.pick(failed[0], failed[1]) if back else Lang.pick("Nie zapisano nowej gry", "Could not start a new game")
 		_fit()
 
 
@@ -1541,7 +1542,6 @@ func _on_new_game_pressed() -> void:
 	changed.emit("new_game", 1)
 
 
-const PREVIOUS_WORDS := ["PRZYWRÓĆ POPRZEDNIĄ GRĘ", "BRING BACK THE PREVIOUS GAME"]
 var _previous_button: Button
 var _previous_armed := false
 
@@ -1551,7 +1551,8 @@ func _on_previous_pressed() -> void:
 	if not _previous_armed:
 		_previous_armed = true
 		_confirm_gen += 1
-		_set_word_button(_previous_button, "ZAMIENIĆ Z TĄ GRĄ?", "SWAP WITH THIS GAME? TAP AGAIN")
+		var sure := _say_words("previous_game_sure")
+		_set_word_button(_previous_button, sure[0], sure[1])
 		get_tree().create_timer(4.0).timeout.connect(_disarm_previous.bind(_confirm_gen))
 		return
 	_disarm_confirms()
@@ -1563,7 +1564,8 @@ func _disarm_previous(gen: int = -1) -> void:
 		return
 	_previous_armed = false
 	if is_instance_valid(_previous_button):
-		_set_word_button(_previous_button, PREVIOUS_WORDS[0], PREVIOUS_WORDS[1])
+		var words := _say_words("previous_game")
+		_set_word_button(_previous_button, words[0], words[1])
 
 
 ## Step 5: the first tap asks, the second (within 4 s) restores the defaults.
