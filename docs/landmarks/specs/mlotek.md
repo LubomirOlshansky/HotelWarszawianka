@@ -63,7 +63,7 @@ No new material and no draw call of its own.
 
 Terrace: red tile base, white parapet, black fence with a run of painted pickets, a tall yew on the corner; entrance doors under the canopy, one short flight down.
 
-Yard (`mlotek_yard.gd`), from Street View 2022 and Mapillary 2026, its plan the gap between OSM's lawns: a pale stair in three runs, 6.3, 7.4 and 6 to 11 m wide, the lowest widening along the sloping path and ending on the left in five seat tiers; a low white wall and a juniper bed beside it; a tree bed by the middle landing; a 0.45 m stone edge round the woods with a curled end; low rims round the two front beds; one globe lamp at the woods' steps. City lines replaced: `city_barriers.gd` SITE_WALLS, `map_builder.gd` SITE_FLIGHTS. Left out: OSM's L-shaped wall on the west lawn (70.4, 59.3), in no photo.
+Yard (`mlotek_yard.gd`), from Street View 2022 and Mapillary 2026, its plan the gap between OSM's lawns: a pale stair in three runs, 6.3, 7.4 and 6 to 11 m wide, the lowest widening along the sloping path and ending on the left in five seat tiers; a low white wall and a juniper bed beside it; a tree bed by the middle landing; a 0.45 m stone edge round the woods with a curled end; low rims round the two front beds; one globe lamp at the woods' steps; the woods' four flights down the escarpment in pale stone with steel rails (OSM has the steps and handrails, no photo reaches them). City lines replaced: `city_barriers.gd` SITE_WALLS, `map_builder.gd` SITE_FLIGHTS. Left out: OSM's L-shaped wall on the west lawn (70.4, 59.3), in no photo.
 
 Not ours: the car park's asphalt, bays and north pavement; the station's walls and stairs.
 
@@ -89,7 +89,7 @@ By day and in rain: low western sun lights the troughs and the jaw's lip while t
 
 ## 8. Detail level and budget
 
-L3. Triangle budget 8000 (`check_mesh_quality.gd`); the yard 700 (`Places.TABLE`).
+L3. Triangle budget 8000 (`check_mesh_quality.gd`); the yard 1500 (`Places.TABLE`).
 
 Reel frame: `--cam=55.30,4.75,28.13 --yaw=61.25 --pitch=-14.75 --size=154.23 --camview=0 --game-clock --clock=17:23 --date=20261218 --weather=clear`.
 

@@ -22,6 +22,7 @@ const WHITE := Color("#e4e2da")
 const PAVING := Color("#bdb9ae")
 const JUNIPER := Color("#4c6b45")
 const POST := Color("#3c4a48")
+const RAIL := Color("#a9adab")
 const GLOBE := Color("#fff0d2")
 
 ## How far the paving lies over the ground: map_builder drapes its own surfaces up to 0.12 m over it.
@@ -55,6 +56,15 @@ const EDGES := [
 	# the tree bed west of the upper run, against its cheek
 	[[Vector2(101.8, 47.4), Vector2(98.7, 48.5), Vector2(97.8, 46.2), Vector2(101.0, 45.1)], 0.4, 0.25, EDGE],
 ]
+## The woods' own flights down the escarpment (OSM steps 1364, 1906, 1913, 1914), from the top: pale
+## stone with cheeks, a steel rail where OSM has handrails. The city drew them dark, with black rails.
+const WOODS := [
+	[[Vector2(133.6, 56.5), Vector2(136.6, 50.8), Vector2(140.0, 45.7)], true],
+	[[Vector2(141.9, 43.6), Vector2(147.1, 38.05), Vector2(152.3, 32.5)], true],
+	[[Vector2(141.2, 62.0), Vector2(144.8, 63.5)], false],
+	[[Vector2(136.0, 59.9), Vector2(137.4, 60.5)], false],
+]
+const WOODS_HALF := 1.1
 const LAMP := Vector2(133.4, 61.2)
 ## Juniper mounds: u, v, radius.
 const MOUNDS := [Vector3(20.0, 34.4, 1.0), Vector3(22.0, 34.3, 1.1), Vector3(24.2, 34.4, 1.0),
@@ -74,6 +84,8 @@ func build() -> void:
 		_edge(e[0], e[1], e[2], e[3])
 	for m: Vector3 in MOUNDS:
 		_mound(m.x, m.y, m.z)
+	for w: Array in WOODS:
+		_woods_flight(w[0], w[1])
 	_lamp()
 	pour(_st, true, "MlotekYard")
 
@@ -187,13 +199,67 @@ func _wall() -> void:
 	part(body)
 
 
+## One flight down the escarpment: straight pieces of 3 m at most between points on the ground, each
+## with its steps, a low cheek on both sides and, with `rail`, a pipe rail over the cheeks.
+func _woods_flight(pts: Array, rail: bool) -> void:
+	var at: Array[Vector3] = []
+	var leg: Array[int] = []   # the straight piece of each node: the next one is a hair wider and higher where they turn
+	for i in pts.size() - 1:
+		var a: Vector2 = pts[i]
+		var b: Vector2 = pts[i + 1]
+		var side := (b - a).orthogonal().normalized() * WOODS_HALF
+		var n := ceili(a.distance_to(b) / 3.0)
+		for k in range(0 if i == 0 else 1, n + 1):
+			var p := a.lerp(b, float(k) / n)
+			var g := maxf(map.ground_height(p.x, p.y), maxf(map.ground_height(p.x + side.x, p.y + side.y), map.ground_height(p.x - side.x, p.y - side.y)))
+			at.append(Vector3(p.x, g + 0.1, p.y))
+			leg.append(i)
+	for i in at.size() - 1:
+		var turn := leg[i + 1] * 0.035
+		var half := WOODS_HALF + turn
+		var a := at[i] + Vector3.UP * turn
+		var b := at[i + 1] + Vector3.UP * turn
+		var run := Vector3(b.x - a.x, 0.0, b.z - a.z)
+		var dir := run.normalized()
+		var side := Vector3(-dir.z, 0.0, dir.x)
+		var w := side * half
+		var n := maxi(2, roundi(run.length() / 0.75))
+		for k in n:
+			var p := a + run * (float(k) / n)
+			var q := a + run * (float(k + 1) / n)
+			p.y = lerpf(a.y, b.y, (k + 0.5) / n)
+			q.y = p.y
+			var low := Vector3(q.x, lerpf(a.y, b.y, (k + 1.5) / n) - 0.1, q.z)
+			_quad(p - w, q - w, q + w, p + w, Vector3.UP, STONE if k % 2 == 0 else STONE.darkened(0.06))
+			_quad(low - w, low + w, q + w, q - w, dir, STONE_LOW)
+		for s: float in [-1.0, 1.0]:
+			var out := side * s
+			var c := a + out * half
+			var d := b + out * half
+			var up := Vector3.UP * 0.2
+			var down := Vector3.DOWN * 0.7
+			_quad(c + out * 0.2 + down, d + out * 0.2 + down, d + out * 0.2 + up, c + out * 0.2 + up, out, STONE_LOW)
+			_quad(c + up, d + up, d + out * 0.2 + up, c + out * 0.2 + up, Vector3.UP, STONE.lightened(0.08))
+			_quad(c, d, d + up, c + up, -out, STONE_LOW)
+			if rail:
+				var rise := Vector3.UP * 1.0 + out * 0.1
+				Props.beam(_st, c + rise, d + rise, 0.07, 0.07, RAIL)
+				Props.beam(_st, c + out * 0.1, c + rise, 0.06, 0.06, RAIL, dir)
+	for e: Array in [[at[0], at[1]], [at[-1], at[-2]]]:
+		var p: Vector3 = e[0]
+		var out := (p - (e[1] as Vector3)) * Vector3(1.0, 0.0, 1.0)
+		out = out.normalized()
+		var side := Vector3(-out.z, 0.0, out.x) * (WOODS_HALF + 0.2)
+		_quad(p - side + Vector3.DOWN * 0.7, p + side + Vector3.DOWN * 0.7, p + side, p - side, out, STONE_LOW)
+
+
 ## The white globe lamp where the woods' steps meet the pavement (Street View 2022).
 func _lamp() -> void:
 	var y: float = map.ground_height(LAMP.x, LAMP.y)
 	Props.box(_st, Vector3(LAMP.x, y + 1.75, LAMP.y), Vector3(0.12, 3.9, 0.12), POST)
 	var at := Vector3(LAMP.x, y + 3.92, LAMP.y)
 	for k in 2:
-		Props.obox(_st, at, Basis(Vector3.UP, k * PI / 4.0), Vector3(0.42, 0.42 - 0.02 * k, 0.42), GLOBE, Models.LIT_SIGN)
+		Props.obox(_st, at, Basis(Vector3.UP, k * PI / 4.0), Vector3(0.42, 0.42 - 0.1 * k, 0.42), GLOBE, Models.LIT_SIGN)
 
 
 ## A low stone edge along world points, following the ground, its corners closed.
