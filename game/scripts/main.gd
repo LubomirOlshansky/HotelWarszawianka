@@ -1688,7 +1688,7 @@ func _build_world() -> void:
 		if not follow:
 			_rotate_camera(d))
 	hud.pinched.connect(_on_pinch)
-	await hud.setup_minimap(data, map.map_outline(), map.outside, "localminimap" in flags._exp)
+	await hud.setup_minimap(data, map.map_outline(), map.outside, not "wholeminimap" in flags._exp)
 	hud.bind_map_settings(settings)
 	await LoadYield.tick("minimap")
 	hud.map_landmarks = map.landmark_info  # the full map's landmark icons (map_icons.gd)

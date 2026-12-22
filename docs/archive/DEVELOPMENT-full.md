@@ -5486,8 +5486,9 @@ System Trace: the iPhone 11 at ×2 holds 60 at its lowest GPU clock, Loop G1 abo
 7. No new full-screen passes at screen resolution; image effects go in the post pass at the
    pixel image's size.
 8. Don't push `cam.far` out (it sizes the sun's shadow: `_camera_far`), the shadow map back up
-   (Ultra's 4096 is loop G1's, measured on the Pro Max: 0 missed refreshes, +24 MB), or the
-   tiles (`chunked_surface.gd` 256 m, instances 512 m) back down.
+   (Ultra's 4096 is loop G1's, measured on the Pro Max: 0 missed refreshes, +24 MB). Tiles are
+   128 m for houses and ground and 256 m for heavy instances since ADR-0051 (2026-12-22; 256 and
+   512 m before): change them only with both numbers, draws and triangles, at the views above.
 9. Report before and after: the `draw calls` / `main pass` lines at the four views above, the
    bench medians, and a TEST · BENCH card from the phone: since loop G1 from **both phones at
    Auto** (the iPhone 11 at High, the Pro Max at Ultra), with its missed refreshes.
@@ -6463,7 +6464,7 @@ Command-line options (after `--`). They are parsed in `game/scripts/dev_flags.gd
 | `--bench-frames=N` / `--bench-seconds=S` | loop 2b: frames to measure for `--bench` / `--probe` (default 600) and a time cap (default 30 s; with `--bench-button`, the BENCH run's length, default 55 s) |
 | `--bench-button` | loop 2b: press TEST · BENCH at frame 60 (the phone's run, at the current settings and cap) |
 | `--fps=N` | loop 2b: cap the frame rate for this run (0: none; else the setting, 60 or 30). `--bench` and `--probe` run uncapped, headless runs too |
-| `--exp=localminimap` | A/B on the bench route. Draw nearby geography in a single cached mesh with a 120 m margin at maximum zoom. Default off. `--exp=nominimap` hides the whole minimap as a control. |
+| `--exp=wholeminimap` | A/B: the minimap draws the whole city's mesh every frame, as before 2026-12-22 (the default now is a cut of the map round the car, renewed on a worker every 60 to 120 m). `--exp=nominimap` hides the whole minimap as a control. |
 | `--exp=a,b` | loop 2b, for ranking costs: switch one off: `nohud`, `nominimap`, `nobubbles`, `noshadow`, `nopost`, `notrees`, `noprops`, `nosmallcasters` (no shadows from instanced things), `nocasters`, `shadowsize=N` |
 | `--debug-roads` | loop 3a: draw the bridge decks, approaches, tunnels, lane heights and piers round the car (Debug Draw add-on) |
 | `--cam-log` | camera loop: print the camera every 0.25 s (`cam:` lines: scheme, finger, speed, the car's and the camera's compass headings, the camera's fastest turn since the last line, the car's place on screen, the view's height) |

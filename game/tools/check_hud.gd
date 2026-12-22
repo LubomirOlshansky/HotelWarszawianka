@@ -1337,8 +1337,8 @@ func _check_minimap_route() -> void:
 	hud.setup_minimap({"areas": [], "roads": [{"p": [-200.0, 0.0, 200.0, 0.0], "k": "primary", "w": 12.0}],
 			"bounds": [-900.0, -600.0, 900.0, 600.0], "landmarks": []})
 	await process_frame
-	if not hud._mini_cells.is_empty() or hud._mini_mesh == null:
-		problems.append("the default minimap must stay citywide")
+	if hud._mini_mesh == null:
+		problems.append("minimap: nothing to draw before the first cut round the car")
 	var pt: float = hud.pt
 	var last := 0.0
 	for kmh in [0, 20, 35, 60, 90, 110, 160]:
@@ -1411,8 +1411,10 @@ func _check_minimap_route() -> void:
 	vp.queue_free()
 
 
-## A long crossing road must appear exactly once even across several cells. Zoom and
-## rotation reuse the mesh, while a jump replaces it without losing the live overlay.
+## By default the minimap draws the ground round the car, never the whole city (2026-12-22: 230,000
+## triangles a frame outside the circle). A long crossing road must appear exactly once even across
+## several cells. Zoom and rotation reuse the mesh, a short way on it still covers the circle while
+## the worker cuts the next one, and a jump replaces it at once without losing the live overlay.
 func _check_local_minimap() -> void:
 	var vp := SubViewport.new()
 	vp.size = Vector2i(2532, 1170)
@@ -1424,14 +1426,23 @@ func _check_local_minimap() -> void:
 			{"p": [-850.0, 0.0, 850.0, 0.0], "k": "primary", "w": 12.0},
 			{"p": [1190.0, 0.0, 1350.0, 0.0], "k": "primary", "w": 10.0}],
 			"bounds": [-2500.0, -2500.0, 2500.0, 2500.0], "landmarks": []}
-	await hud.setup_minimap(data, PackedVector2Array(), [], true)
-	hud.update_minimap(Vector2.ZERO, 0.0, 0.0, 0.0)
+	await hud.setup_minimap(data)
+	var whole := hud._mini_mesh
+	if whole == null:
+		problems.append("local minimap: nothing drawn while the index is made")
+	await _minimap_cut(hud, Vector2.ZERO)
 	var first := hud._mini_mesh
+	if first == whole:
+		problems.append("local minimap: the whole city's mesh stayed")
 	if first == null or first.surface_get_array_len(0) != 6:
 		problems.append("local minimap missed or duplicated the crossing road, or kept the distant one")
-	hud.update_minimap(Vector2(Hud.MINI_MARGIN - 1.0, 0), PI, PI / 2.0, 100.0)
+	hud.update_minimap(Vector2(Hud.MINI_AHEAD - 1.0, 0), PI, PI / 2.0, 100.0)
 	if hud._mini_mesh != first or not is_equal_approx(hud._mini_content.rotation, PI / 2.0):
 		problems.append("local minimap rebuilt inside its margin or lost the view rotation")
+	await _minimap_cut(hud, Vector2(Hud.MINI_AHEAD + 1.0, 0))
+	if hud._mini_mesh == first or hud._mini_origin != Vector2(Hud.MINI_AHEAD + 1.0, 0):
+		problems.append("local minimap: no new cut on the way to the margin")
+	first = hud._mini_mesh
 	hud.update_minimap(Vector2(1280, 0), 0.0, 0.0)
 	if hud._mini_mesh == null or hud._mini_mesh == first or hud._mini_car != Vector2(1280, 0):
 		problems.append("local minimap did not follow a jump")
@@ -1439,6 +1450,17 @@ func _check_local_minimap() -> void:
 	if hud._mini_mesh == null:
 		problems.append("local minimap lost the off-map frame at the corner")
 	vp.queue_free()
+
+
+## Holds the car at `at` until the worker's cut for it is the one drawn (at most 5 s).
+func _minimap_cut(hud: Hud, at: Vector2) -> void:
+	var end := Time.get_ticks_msec() + 5000
+	while Time.get_ticks_msec() < end:
+		hud.update_minimap(at, 0.0, 0.0, 0.0)
+		if hud._mini_task < 0 and hud._mini_origin == at:
+			return
+		await process_frame
+	problems.append("local minimap: no cut round %s after 5 s" % at)
 
 
 ## Compare the final transforms, including a frame of deferred container sorting.
