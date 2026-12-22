@@ -981,6 +981,7 @@ const HEIGHTS_VERSION := 3
 ## The prebuilt city: the cut's and the yard's objects from their saved state (RailCut and RailYard
 ## are not resources; `_rail_state` holds all they know). Nothing is sampled or made again here.
 func hydrate_heights() -> void:
+	_index_sunk()  # the one lookup not saved: here, before the streamer's thread reads heights
 	if heights_version != HEIGHTS_VERSION or _rail_state.is_empty():
 		# WORKAROUND(arch): a stale index (baked before TD-31's saved stores) is made again, loudly; see TD-31.
 		push_error("map: the prebuilt index's heights are version %d, not %d (baked before TD-31 PR 2): run tools/setup_map.sh" % [
@@ -3640,6 +3641,7 @@ const SINK_WALL_REACH := 0.6
 
 func _load_sunken() -> void:
 	_sunk.clear()
+	_index_sunk()
 	_sunk_box = Rect2()
 	_raise_box = Rect2()
 	if _t_h.is_empty():
@@ -3651,6 +3653,7 @@ func _load_sunken() -> void:
 		_sunk_box = sk["box"] if not _sunk_box.has_area() else _sunk_box.merge(sk["box"])
 		if sk["raise"]:
 			_raise_box = sk["box"] if not _raise_box.has_area() else _raise_box.merge(sk["box"])
+	_index_sunk()
 
 
 ## SUNKEN's plan entry `key` (ring, a, b, drop; no heights), or {}: for crowds.gd's seat plans.
@@ -3695,14 +3698,16 @@ static func sunk_entry(e: Dictionary, ha: float, step: float) -> Dictionary:
 
 
 ## The sunken places by SUNK_CELL m cell, for `sunk_floor`: every ground height inside their common
-## box (most of the centre) walked all of them, a second of the launch (2026-12-22). Made at the first
-## question and again when `_sunk` has grown or shrunk (a site adds its own, a check drops some).
+## box (most of the centre) walked all of them, a second of the launch (2026-12-22). Made on the main
+## thread wherever `_sunk` is filled (`_load_sunken`, `hydrate_heights`, plac.gd `install_dig_cut`), all
+## before the streamer's thread starts, so the threads only read it: two of them giving a Dictionary to
+## one variable at once can crash. `sunk_floor` makes it again only for a check that drops places.
 const SUNK_CELL := 32.0
 var _sunk_cells := {}
 var _sunk_cells_of := -1
 
 
-## Built aside and handed over whole: the streamer's thread and the main thread both read heights.
+## Whoever changes `_sunk` calls this, before any other thread reads heights.
 func _index_sunk() -> void:
 	var cells := {}
 	for sk: Dictionary in _sunk:

@@ -248,8 +248,10 @@ func _river_level(box: Rect2, water: Array[PackedVector2Array]) -> float:
 ## `sunk_floor` looks a sunken place up by cell (2026-12-22, for the launch): it must find what a walk
 ## over every place finds, also after one is added to or dropped from the list. Returns the points where
 ## it does not: each ring's corners and middle, and a 1 m step round each.
+## The cells must also be there before anyone asks, on both city paths: the streamer's thread reads them.
 func _sunk_lookup() -> int:
-	var lost := _sunk_misses()
+	var lost := _sunk_early()
+	lost += _sunk_misses()
 	var all: Array[Dictionary] = map._sunk.duplicate()
 	map._sunk = all.slice(0, all.size() - 1)
 	lost += _sunk_misses()
@@ -274,3 +276,25 @@ func _sunk_misses() -> int:
 				if map.sunk_floor(p.x, p.y, true) != want:
 					lost += 1
 	return lost
+
+
+## 1 for each city path whose set-up leaves the cells to be made at the first question, which the
+## streamer's thread and the main thread can ask at once.
+func _sunk_early() -> int:
+	var late := 0
+	var runtime := MapBuilder.new()
+	runtime._terrain = map._terrain
+	runtime._t_h = map._t_h
+	runtime._load_sunken()
+	late += int(runtime._sunk.is_empty() or runtime._sunk_cells_of != runtime._sunk.size())
+	runtime.free()
+	var prebuilt := MapBuilder.new()  # as the saved index comes in: the list, and no cells
+	prebuilt._sunk = map._sunk
+	prebuilt.heights_version = MapBuilder.HEIGHTS_VERSION
+	prebuilt._rail_state = map._rail_state
+	prebuilt.hydrate_heights()
+	late += int(prebuilt._sunk_cells_of != prebuilt._sunk.size())
+	prebuilt.free()
+	if late > 0:
+		print("check_quay_walls: sunk_floor's cells are not made before the first question on %d city paths" % late)
+	return late
