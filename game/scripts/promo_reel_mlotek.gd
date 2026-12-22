@@ -1,6 +1,6 @@
 extends Node3D
-## The Młotek light reel's rig (F 2026-12-22), --reel=mlotek[,START]: a 10 s loop at F's frame in which
-## the tower is a hammer. It strikes, the light falls down its floors, one window stays awake, and each
+## The Młotek light reel's rig (F 2026-12-22), --reel=mlotek[,START[,bare]] (bare: the trees without
+## leaves): a 10 s loop at F's frame in which the tower is a hammer. It strikes, the light falls down its floors, one window stays awake, and each
 ## later strike wakes the flats around that window, wider every time, until the whole hill is lit; the
 ## last strike puts it all out. Its hits are the constants below.
 ##
@@ -90,6 +90,9 @@ var _head_u := PackedFloat32Array()
 var _flats: Array[Dictionary] = []
 var _flat_ids := {}
 var _hazards: Array[ShaderMaterial] = []
+## The landmarks' own neon (the station's name): it burns by day too, so the dark city hides it by hand.
+var _signs: Array[Node] = []
+var _bare := false
 var _tram: Node3D
 var _tram_panes: MultiMesh
 var _tram_way := Curve3D.new()
@@ -105,6 +108,7 @@ static func make(reel: PackedStringArray, map: Node3D, world: Node3D, m: Node) -
 	r._main = m
 	if reel.size() >= 2 and reel[1].is_valid_float():
 		r._start = maxf(0.0, float(reel[1]))
+	r._bare = reel.has("bare")
 	r.physics_interpolation_mode = Node.PHYSICS_INTERPOLATION_MODE_OFF
 	r.process_priority = 1000   # after time_of_day.gd, which writes `lights_on` too
 	world.add_child(r)
@@ -461,6 +465,8 @@ func _pose(t: float) -> void:
 		var up := since >= -0.001 and since < 0.42 and (since < 0.15 or since >= 0.27)
 		_hazards[k].set_shader_parameter(&"level", 1.0 if up else 0.0)
 	RenderingServer.global_shader_parameter_set("lights_on", _city_level(t))
+	for sign: Node3D in _signs:
+		sign.visible = t >= TOWERS_ON and t < 9.0
 	# The moonlit ground goes down with the city, or the lawn and the crowns outshine the one window.
 	var tod: Object = _main.get("tod")
 	if tod != null:
@@ -507,6 +513,10 @@ func _process(dt: float) -> void:
 	if bool(_main.get("_started")):
 		if not _rolling and t >= 0.0:
 			_rolling = true
+			_signs = _map.find_children("LandmarkSigns*", "Node3D", true, false)
+			print("reel: %d neon holders" % _signs.size())
+			if _bare:
+				RenderingServer.global_shader_parameter_set("tree_season", Vector4(1.0, 1.0, 0.0, 0.0))
 			print("reel: mlotek t 0 at game frame %d" % int(_main.get("frame")))
 		_elapsed += dt
 	_pose(fposmod(t, LENGTH) if t >= 0.0 else 0.0)
