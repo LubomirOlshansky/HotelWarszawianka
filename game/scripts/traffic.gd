@@ -2813,7 +2813,8 @@ func wreck_count() -> int:
 	return _wrecks.size()
 
 
-## The crash scenes: a wreck from add_parked_car() leaves (back to the pool).
+## A persistent pool car (a wreck from add_parked_car(), the fire engine, a wedding car) leaves, its
+## driver back to the pool. remove() keeps a persistent driver out of it.
 func drop_parked(d: Driver) -> void:
 	if d == null or not d.active:
 		return
