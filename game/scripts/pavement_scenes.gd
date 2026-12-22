@@ -25,6 +25,8 @@ const ALONG := 3.2
 const STRIP := 1.9
 const GAP := 1.1
 const END_ROOM := 12.0
+## Where the stage may stand past a place that has no room (m, up to route_ahead.gd's next one).
+const SLIDES: Array[float] = [0.0, 5.0, 10.0]
 ## A footway runs within this of the stage: it is a pavement, not a verge.
 const FOOTWAY_NEAR := 3.0
 ## The parked cars are asked for this far onto the road.
@@ -90,6 +92,8 @@ var _lay := {}
 var _t := 0.0
 var _watched := 0.0
 var _at := Vector3.ZERO
+## The pavement's height under the courier: he moves a step or two, and the lookup is too dear for every frame.
+var _ground := 0.0
 var _yaw := 0.0
 var _from_yaw := 0.0
 
@@ -143,29 +147,35 @@ static func layout(g: LaneGraph, e: int, s: float, left := false) -> Dictionary:
 			"people": [[Vector3(c.x, 0.0, c.y), atan2(-along.x, -along.y)]]}
 
 
-## All of the stage is free now, and a gap for the walkers behind it.
+## All of the stage is free now, and a gap for the walkers behind it. The cheap tests come first: most
+## places fall at a tree, and a street is searched in one tick.
 func is_free(lay: Dictionary) -> bool:
 	var kerb: Vector2 = lay["kerb"]
 	var along: Vector2 = lay["along"]
 	var out: Vector2 = lay["out"]
-	if not walkers.on_footway(kerb + out * STRIP, FOOTWAY_NEAR):
-		return false
+	var middle := kerb + out * STRIP * 0.5
 	for a: float in [-ALONG, 0.0, ALONG]:
 		for d: float in [0.1, STRIP * 0.5, STRIP]:
 			var q := kerb + along * a + out * d
-			if walkers.on_footway(q, 0.0) or map.crown_over(q.x, q.y):
+			if map.crown_over(q.x, q.y):
 				return false
-	var yaw := atan2(-along.x, -along.y)
-	var deep := STRIP + GAP
-	var c := kerb + out * (deep - ROADSIDE) * 0.5
-	var ground: float = map.ground_height(c.x, c.y)
-	var pose := Transform3D(Basis(Vector3.UP, yaw), Vector3(c.x, ground + LOW + HIGH * 0.5, c.y))
-	if soft.overlaps_car_box(pose, Vector3(deep + ROADSIDE, HIGH, ALONG * 2.0)):
+	if lamps != null and lamps.lamp_over(middle, along, Vector2(ALONG, STRIP * 0.5) + Vector2.ONE * LAMP_ARM):
 		return false
+	if not walkers.on_footway(kerb + out * STRIP, FOOTWAY_NEAR):
+		return false
+	for a: float in [-ALONG, 0.0, ALONG]:
+		if walkers.on_footway(middle + along * a, STRIP * 0.5):
+			return false
+	var ground: float = map.ground_height(middle.x, middle.y)
 	# A crown between it and the camera would hide it even from beside it.
 	var courier_at := kerb + along * COURIER_AT.x + out * COURIER_AT.y
 	var stand := Vector3(courier_at.x, ground, courier_at.y)
 	if sees.is_valid() and not bool(sees.call(stand, stand)):
+		return false
+	var deep := STRIP + GAP
+	var c := kerb + out * (deep - ROADSIDE) * 0.5
+	var pose := Transform3D(Basis(Vector3.UP, atan2(-along.x, -along.y)), Vector3(c.x, ground + LOW + HIGH * 0.5, c.y))
+	if soft.overlaps_car_box(pose, Vector3(deep + ROADSIDE, HIGH, ALONG * 2.0)):
 		return false
 	# Walls and posts: from just behind the kerb line to the far side of the walkers' gap.
 	c = kerb + out * (deep + 0.1) * 0.5
@@ -174,8 +184,6 @@ func is_free(lay: Dictionary) -> bool:
 	if soft.overlaps_soft_line(pose, size):
 		return false
 	if standing_near.is_valid() and standing_near.call(Vector3(c.x, ground, c.y), ALONG + 0.6):
-		return false
-	if lamps != null and lamps.lamp_over(kerb + out * STRIP * 0.5, along, Vector2(ALONG, STRIP * 0.5) + Vector2.ONE * LAMP_ARM):
 		return false
 	var box := BoxShape3D.new()
 	box.size = size
@@ -195,6 +203,8 @@ func place(lay: Dictionary, seed_value: int) -> void:
 		var p: Vector3 = lay["spots"][i]
 		p.y = map.ground_height(p.x, p.z)
 		lay["spots"][i] = p
+	var stand: Vector2 = lay["mid"]
+	_ground = map.ground_height(stand.x, stand.y)
 	soft.boxes.pile(SIZES, PAINTS, lay["along"], seed_value)
 	animate(0.0, Vector3.INF, 0.0, false)
 
@@ -264,7 +274,7 @@ func tag() -> String:
 
 
 func _set_at(p: Vector2) -> void:
-	_at = Vector3(p.x, map.ground_height(p.x, p.y), p.y)
+	_at = Vector3(p.x, _ground, p.y)
 
 
 func _carry(lean: float) -> void:
