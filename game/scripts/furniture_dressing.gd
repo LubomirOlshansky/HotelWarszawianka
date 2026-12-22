@@ -37,4 +37,4 @@ func build() -> void:
 		count += 1
 	for key: Vector2i in cells:
 		var st: SurfaceTool = cells[key]
-		pour(st.commit(), false, "PilotSigns", (Vector2(key) + Vector2(0.5, 0.5)) * Builder.SECTOR)
+		pour(st, false, "PilotSigns", (Vector2(key) + Vector2(0.5, 0.5)) * Builder.SECTOR)
