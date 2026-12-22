@@ -25,6 +25,7 @@ signal changed(state: int)
 signal season_changed(season: int)
 
 const Tiers := preload("res://scripts/tiers.gd")
+const Dialogue := preload("res://scripts/dialogue.gd")
 
 enum { CLEAR, RAIN }
 const NAMES := ["Clear", "Rain"]
@@ -220,7 +221,8 @@ var _ice_due := false
 
 func ice_note(hud: Object, flying: bool) -> void:
 	if _ice_due and not flying:
-		hud.toast("Zima: ślisko, hamuj wcześniej", "Winter: slippery, brake early")
+		var w: Array = Dialogue.words("settings", "ice_note")
+		hud.toast(str(w[0]), str(w[1]))
 	_ice_due = false
 
 
