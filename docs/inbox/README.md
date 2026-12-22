@@ -29,7 +29,6 @@ touches, it does one of three things, in the same pull request as its work:
 An inbox is the one exception to "a pull request does not edit the big files": it may delete or
 strike lines here, never add them (new finds go in the pull request's own change note).
 
-**The fold.** `tools/changelog.py --fold` prints the notes' Backlog and Roadmap lines. The
-bookkeeping pull request appends the `found:` lines to these files, ticks the ROADMAP lines that
-`ticked:` names, adds the `added:` lines to ROADMAP, and keeps the full record of the notes'
-Backlog and Roadmap lines in `docs/archive/fold-YYYY-MM-DD.md`.
+**The fold.** `tools/changelog.py --fold` (after each store build, docs/build-train.md) appends the
+`found:` lines to these files by keyword, ticks the ROADMAP lines that `ticked:` names, adds the
+`added:` lines to ROADMAP, and keeps the full record of the notes' Backlog and Roadmap lines in `docs/archive/fold-YYYY-MM-DD.md`.
