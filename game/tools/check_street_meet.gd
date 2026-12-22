@@ -2111,7 +2111,6 @@ func _check_airborne() -> void:
 	_airborne = false
 
 
-## Reopening before and after the stadium fine keeps the current route, stake and one race payment.
 ## OP21-A1 (audit, 21 Dec): every exit of the racers still on their way to the stadium ring. A quit
 ## mid-way empties the list and gives them back to traffic; reopening the paid race puts the whole
 ## cast in the ring with the drift on (`_show_second_meet` without `after_race`).
@@ -2134,15 +2133,21 @@ func _check_ring_late_exits() -> void:
 	_until(func() -> bool: return m._racers.any(func(r: Dictionary) -> bool: return r["d"] != null and r["d"].active and not r["d"].parked), 12.0)
 	m._race_done(2)
 	_ok(not m._ring_late.is_empty(), "OP21-A1 exits: the restore case starts with racers on their way")
-	_reload_rematch(bank)
+	var reboot := _reload_rematch(bank)
 	_until(func() -> bool: return m.busy(), Activity.RESUME_SETTLE + 2.0)
 	_ok(m.meet_i == 1 and m._stadium_cast and m._ring_late.is_empty() and m._drifting,
 			"OP21-A1 exits: reopening the paid race puts the whole cast in the ring with the drift on")
 	_traffic.seen = seen_was
 	if m.busy():
 		_hud.abort_pressed.emit()
+	_director.wallet = _wallet
+	m.wallet = _wallet
+	DirAccess.remove_absolute(ProjectSettings.globalize_path(bank.path))
+	reboot.free()
+	bank.free()
 
 
+## Reopening before and after the stadium fine keeps the current route, stake and one race payment.
 func _check_race_restart() -> void:
 	var m := _m
 	var bank := _rematch_bank(false)
