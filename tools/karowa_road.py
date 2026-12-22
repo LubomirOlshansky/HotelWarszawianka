@@ -512,6 +512,9 @@ def _loop_level(out):
             f["h"] = [min(h, level(p, h + 0.05)) for p, h in zip(pairs(f["p"]), f["h"])]
             n += 1
     out["fills"] += [{"p": flat(q), "h": hs, "l": l, "r": r, "k": "road", "s": 1} for l, r in ((4.6, 0.05), (0.05, 5.9))]
+    # The halves have no round joins: outside each bend a wedge kept the grid (a 0.36 m step, check_drive).
+    # A whole one fills them, kept off both ends, where its round cap would reach past.
+    out["fills"].append({"p": flat(q[1:-2]), "h": hs[1:-2], "l": 4.6, "r": 4.6, "k": "road", "s": 1})
     return n
 
 
