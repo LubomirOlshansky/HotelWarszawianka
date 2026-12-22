@@ -38,7 +38,7 @@ const KNOWN_OFF_GRAPH: Array[String] = [
 	"hospital / Szpital Praski at 346.9,-1880.5", # 72.4 m
 	"kebab anchor / -702.5,214.8 at -702.5,214.8", # 72.8 m
 	"kebab anchor / -355.5,1667.2 at -355.5,1667.2", # 86.5 m
-	"kebab ring / Kebab · Na Cienkim at -369.4,1672.3 at -369.4,1672.3", # 84.5 m
+	"kebab ring / Kebab · Na Cienkim at -369.4,1672.3", # 84.5 m
 ]
 ## Both tours must generate every stop used by their authored itinerary.
 const TOUR_STOPS := {
