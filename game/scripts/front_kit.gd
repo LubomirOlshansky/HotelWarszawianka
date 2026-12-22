@@ -684,9 +684,7 @@ static func add_kebab_front(st: SurfaceTool, xf: Transform3D, w: float, fit: Dic
 						var u := hatch_u - k * 1.7
 						_b(st, xf, Vector3(u, 0.55, 1.45), Vector3(0.08, 1.1, 0.08), steel)
 						_b(st, xf, Vector3(u, 1.12, 1.45), Vector3(0.65, 0.05, 0.65), Color("#e3ded2"))
-						_b(st, xf, Vector3(u, 0.03, 1.45), Vector3(0.45, 0.05, 0.45), steel)
 						_b(st, xf, Vector3(u - 0.12, 1.23, 1.4), Vector3(0.09, 0.18, 0.09), Color("#c8282a"))
-						_b(st, xf, Vector3(u + 0.02, 1.23, 1.5), Vector3(0.09, 0.18, 0.09), Color("#f7f2e8"))
 				"board":
 					_b(st, xf, Vector3(-w * 0.5 + 2.1, 0.5, 1.1), Vector3(0.62, 1.0, 0.12), frame.darkened(0.3))
 					_b(st, xf, Vector3(-w * 0.5 + 2.1, 0.55, 1.17), Vector3(0.5, 0.74, 0.02), Color("#2a2d2b"))
@@ -701,8 +699,7 @@ static func add_kebab_front(st: SurfaceTool, xf: Transform3D, w: float, fit: Dic
 	var out := KEBAB_BLADE.x
 	var tall := KEBAB_BLADE.y
 	var bx := xf * Transform3D(Basis.IDENTITY, Vector3(w * 0.5 + 0.1, maxf(top + 0.1, 2.7) + tall * 0.5, 0.3 + out * 0.5))
-	for v in [-0.6, 0.6]:
-		_b(st, bx, Vector3(0, v, -out * 0.5 - 0.12), Vector3(0.06, 0.06, 0.36), Color("#3a3b3f"))
+	_b(st, bx, Vector3(0, 0, -out * 0.5 - 0.12), Vector3(0.06, tall * 0.7, 0.36), Color("#3a3b3f"))
 	_b(st, bx, Vector3.ZERO, Vector3(0.14, tall, out), Color(str(s["ink"])).darkened(0.1), SIGN_FACE)
 	_b(st, bx, Vector3.ZERO, Vector3(0.18, tall - 0.14, out - 0.14), Color(str(s["face"])), SIGN_FACE)
 	var px := (out - 0.34) / PixelFont.width(KEBAB_WORD)
