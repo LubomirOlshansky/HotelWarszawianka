@@ -368,6 +368,8 @@ SITE_AREAS = [
     (-2700.0, 560.0, -2655.0, 650.0),       # The Warsaw HUB's towers (landmarks.gd TOWERS "at")
     (-2723.0, 487.0, -2689.0, 538.0),       # and its round-ended hotel tower (TOWERS crowne "at")
     (-3085.0, 690.0, -2745.0, 915.0),       # Wola's 19. Dzielnica estate (landmarks.gd D19_ESTATE's box)
+    (-2992.0, 892.0, -2935.0, 926.0),       # kolejowa43: Kolejowa 43, southern wing of 19. Dzielnica (wola.gd)
+    (-2992.0, 892.0, -2935.0, 927.0),       # Kolejowa 43 (southern wing of 19. Dzielnica, wola.gd K43_ZONE)
     (-2884.0, 526.0, -2738.0, 656.0),       # and Asbud's Towarowa Towers quarter (ASBUD_ZONE's box)
     (-2795.0, 805.0, -2465.0, 1000.0),  # Stacja Muzeum, its sidings and Nocny Targ
     (-3112.0, 928.0, -2928.0, 1046.0),  # Kolejowa 8/10, the pinball museum, the teal club

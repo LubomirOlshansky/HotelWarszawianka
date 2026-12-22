@@ -631,6 +631,7 @@ kladka
 klif
 klinika_dermatologiczna
 kolejowa
+kolejowa43
 kolmex_prime
 komuna_warszawa
 koneser_works

@@ -38,6 +38,12 @@ let tileset = null;
 (async () => {
 	try {
 		tileset = await Cesium.createGooglePhotorealistic3DTileset(undefined, { maximumScreenSpaceError: 8, showCreditsOnScreen: true });
+		// Refine everything in view: the foveated and dynamic-SSE shortcuts leave the edges of the frame
+		// (the lower half of a low orbit view) at a coarse level and still report tilesLoaded.
+		tileset.foveatedScreenSpaceError = false;
+		tileset.dynamicScreenSpaceError = false;
+		tileset.skipLevelOfDetail = true;   // a 404 on one child must not pin its whole parent area at the coarse level
+		tileset.tileFailed.addEventListener((e) => console.error("tileFailed " + (e && e.message || "").slice(0, 160)));
 		viewer.scene.primitives.add(tileset);
 		window.status_.ready = true;
 	} catch (e) {
@@ -63,7 +69,11 @@ window.shoot = (lat, lon, h, heading, pitch, range, label, timeoutMs, far) => ne
 	const t0 = performance.now();
 	let calm = 0;
 	const tick = () => {
-		calm = tileset && tileset.tilesLoaded ? calm + 1 : 0;
+		// Settled = loaded, nothing requested or decoding, for 20 frames in a row and at least 6 s
+		// after the camera move (the first frames after a move still report the old view's state).
+		const st = tileset && tileset.statistics;
+		const busy = !st || st.numberOfPendingRequests > 0 || st.numberOfTilesProcessing > 0;
+		calm = tileset && tileset.tilesLoaded && !busy && performance.now() - t0 > 6000 ? calm + 1 : 0;
 		if (calm >= 20) return resolve({ settled: true, ms: performance.now() - t0 });
 		if (performance.now() - t0 > timeoutMs) return resolve({ settled: false, ms: performance.now() - t0 });
 		requestAnimationFrame(tick);

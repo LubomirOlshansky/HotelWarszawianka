@@ -1416,6 +1416,9 @@ const INFO := {
 	"d19": ["19. Dzielnica",
 			"Warszawa ma osiemnaście dzielnic. To osiedle przy Kolejowej uważa się za dziewiętnastą.",
 			"Warsaw has eighteen districts. This estate on Kolejowa counts itself as the nineteenth."],
+	"kolejowa43": ["Kolejowa 43",
+			"Południowe skrzydło 19. Dzielnicy: jasny kamień, głębokie loggie i sklepy pod arkadami.",
+			"The southern wing of 19. Dzielnica: pale stone, deep loggias and shops under the arcades."],
 	"asbud": ["Towarowa Towers",
 			"Dwie wieże mieszkalne w złotych i pomarańczowych ramach. Widok na Mordor w cenie.",
 			"Two towers of flats in gold and orange frames. The view of Mordor comes with the rent."],
@@ -2546,6 +2549,7 @@ func _find_sites() -> void:
 	_run(&"_find_sienna_landmarks", [])
 	# F's photos (2026-11-07): the Kolejowa estate, Asbud's towers, the drug works' building site.
 	_run(&"_find_dzielnica19", [])
+	_run(&"_find_kolejowa43", [])
 	_run(&"_find_stacja_muzeum", [])
 	_run(&"_find_kolejowa", [])
 	_run(&"_find_gbc", [])
@@ -3323,6 +3327,8 @@ func build(surface, near := Rect2(), only := "") -> void:
 				_run(&"_build_kolejowa", [s])
 			"d19":
 				_run(&"_build_d19", [s])
+			"kolejowa43":
+				_run(&"_build_kolejowa43", [s])
 			"asbud":
 				_run(&"_build_asbud", [s])
 			"gbc":

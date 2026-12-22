@@ -27,6 +27,8 @@ COST = {
     "tenement_window": (20, 0, ""),    # HOOD; 16 LINTEL, 24 GABLE, 22 ARCH
     "french_balcony": (18, 0, ""),
     "loggia": (10, 0, ""),
+    "framed_loggia": (12, 2, "mullions"),
+    "deep_loggia": (12, 2, "mullions"),
     "balcony_run": (20, 0, ""),
     "balcony_pickets": (6, 2, "pickets including returns"),
     "balcony_balusters": (12, 4, "balusters across the front and returns"),
