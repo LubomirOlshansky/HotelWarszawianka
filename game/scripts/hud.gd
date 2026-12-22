@@ -4598,12 +4598,12 @@ func _paint_minimap_overlay() -> void:
 			var r := ((q - _mini_car) * s).rotated(_mini_yaw).limit_length(_mini_radius - 6.0 * pt)
 			_tri_fan(centre + r, 4.2 * pt, 0.0, TAU, Color(CARD_BG, 0.85))
 			_tri_ring(centre + r, 2.6 * pt, 4.2 * pt, 0.0, TAU, Color(HIDE_GREEN, glow))
-	var flip := int(Time.get_ticks_msec() / 200) % 2 == 0
+	var flip := lights_flip(200)
 	for i in _police_marks.size():
 		var r := ((_police_marks[i] - _mini_car) * s).rotated(_mini_yaw)
 		if r.length() < _mini_radius - 4.0 * pt:
 			_tri_fan(centre + r, 3.4 * pt, 0.0, TAU, Color.WHITE)
-			_tri_fan(centre + r, 2.4 * pt, 0.0, TAU, LENS_BLUE if flip == (i % 2 == 0) else LENS_RED)
+			_tri_fan(centre + r, 2.4 * pt, 0.0, TAU, LENS_BLUE if Access.calm or flip == (i % 2 == 0) else LENS_RED)
 	if drawn_route.size() >= 2:
 		_paint_minimap_route(centre, s)
 	var targets := markers.shown(MapMarkers.Layer.TARGET, MapMarkers.View.MINIMAP, ctx)
@@ -7946,8 +7946,8 @@ func _koguty_tris() -> void:
 	var edge := maxf(1.0, roundf(pt * 0.5))
 	_tri_round_rect(Rect2(at, size), 9.0 * pt, CARD_EDGE)
 	_tri_round_rect(Rect2(at, size).grow(-edge), 9.0 * pt - edge, CARD_BG)
-	var blink_on := fmod(_koguty_t, 0.5) < 0.3
-	var flip := int(Time.get_ticks_msec() / 250) % 2 == 0
+	var blink_on := Access.calm or fmod(_koguty_t, 0.5) < 0.3
+	var flip := lights_flip(250)
 	for k in 3:
 		var c := at + Vector2((14.0 + k * 23.0) * pt, size.y * 0.5 + 5.0 * pt)
 		var r := 8.0 * pt
@@ -7956,7 +7956,7 @@ func _koguty_tris() -> void:
 		if lit:
 			# Blue and red halves taking turns, like the light bar.
 			_tri_fan(c, r, PI, PI * 1.5, LENS_BLUE if flip else LENS_BLUE.darkened(0.5))
-			_tri_fan(c, r, PI * 1.5, TAU, LENS_RED.darkened(0.5) if flip else LENS_RED)
+			_tri_fan(c, r, PI * 1.5, TAU, LENS_RED.darkened(0.5) if flip and not Access.calm else LENS_RED)
 		elif grey:
 			_tri_fan(c, r, PI, TAU, Color(0.62, 0.62, 0.66, 0.9 if blink_on else 0.35))
 		else:
@@ -8017,6 +8017,12 @@ func police_fx(breath: float, chasers: PackedVector2Array, lizak: Vector2) -> vo
 		_police_fx.queue_redraw()
 
 
+## The police lights' turn on the HUD, blue then red every `ms`. The Calm setting promises no flashing, so
+## it stays on blue there (as the patrol cars' own bars burn steady).
+static func lights_flip(ms: int) -> bool:
+	return Access.calm or int(Time.get_ticks_msec() / float(ms)) % 2 == 0
+
+
 func _draw_police_fx() -> void:
 	var o := _police_fx
 	var s := _screen
@@ -8024,7 +8030,7 @@ func _draw_police_fx() -> void:
 	if _breath > 0.0:
 		# A band at each edge, blue on the left and top, red on the right and bottom, breathing in
 		# turns once a second; 10 % at the edge, gone 9 % of the height into the screen.
-		var pulse := 0.5 + 0.5 * sin(Time.get_ticks_msec() * 0.001 * TAU)
+		var pulse := 0.5 if Access.calm else 0.5 + 0.5 * sin(Time.get_ticks_msec() * 0.001 * TAU)
 		var a := 0.1 * _breath
 		var band := s.y * 0.09
 		var blue := Color(LENS_BLUE, a * pulse)
@@ -8047,7 +8053,7 @@ func _draw_police_fx() -> void:
 	if _koguty.visible:
 		_koguty_tris()
 	var inside := Rect2(_safe.position.x + 34.0 * pt, _top_y + 20.0 * pt, _safe.size.x - 68.0 * pt, _safe.end.y - 54.0 * pt - _top_y)
-	var flip := int(Time.get_ticks_msec() / 250) % 2 == 0
+	var flip := lights_flip(250)
 	for p in _edge_roosters:
 		if inside.size.x <= 0.0 or inside.size.y <= 0.0 or inside.has_point(p):
 			continue

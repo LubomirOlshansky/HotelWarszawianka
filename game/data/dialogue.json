@@ -8707,6 +8707,8 @@
     ["TAJNY KLIENT", "SECRET CUSTOMER", {"only": "banner"}],
     ["BLIP: +50 zł od Kebabula. Na kebab, nie na flat white.", "BLIP: +50 zł from Kebabulo. For the kebab, not a flat white.", {"only": "advance"}],
     ["U Kemala stań w kręgu na chwilę.", "Stop in Kemal's ring for a moment.", {"only": "st_shop"}],
+    ["Kebabulo: „Kemalowi ani słowa. Jesteś zwykły głodny.”", "Kebabulo: \"Not a word to Kemal. You're just hungry.\"", {"only": "way_quiet"}],
+    ["Kebabulo: „Sos równo, nie na kurtkę. Czat patrzy.”", "Kebabulo: \"Even sauce, not on your jacket. Chat's watching.\"", {"only": "way_sauce"}],
     ["KEBAB U KEMALA", "KEBAB U KEMALA", {"only": "menu_title"}],
     ["Balony, dmuchany ludzik, kręcący się kebab nad drzwiami. WIELKIE OTWARCIE. W środku pusto.", "Balloons, a waving tube man, a kebab sign turning over the door. GRAND OPENING. Inside: empty.", {"only": "shop_door"}],
     ["WEJDŹ", "GO IN", {"only": "btn_enter"}],
@@ -9175,6 +9177,8 @@
     ["Pan to rozumie! Wpisuję do notesu: kierowca roku.", "You get it! Writing it in my notebook: driver of the year.", {"only": "thanks"}]
   ],
   "settings": [
+    ["Śnieg", "Snow", {"only": "weather_snow"}],
+    ["Zima: ślisko, hamuj wcześniej", "Winter: slippery, brake early", {"only": "ice_note"}],
     ["NAPISZ DO AUTORA · OPINIA", "WRITE TO THE AUTHOR · FEEDBACK", {"only": "feedback_action"}],
     ["Skręcaj strzałkami. GAZ i HAMULEC są po prawej.", "Steer with arrows. Use GAS and BRAKE on the right.", {"only": "drive_arrows"}],
     ["Przesuń, by skręcić. GAZ i HAMULEC są po prawej.", "Slide to steer. Use the GAS and BRAKE pedals on the right.", {"only": "drive_slider"}],

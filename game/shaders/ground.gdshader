@@ -819,7 +819,10 @@ void fragment() {
 	if (snow_cover > 0.001) {
 		float s_soft = min(1.0, float(any(bvec4(id == 1, id == 11, id == 12, id == 13))) + float(any(bvec4(id == 15, id == 16, id <= 0, id == 9))));
 		float s_walk = float(any(bvec4(id == 2, id == 4, id == 10, id == 20))) + float(id == 5);
-		float s_road = float(any(bvec4(id == 6, id == 7, id == 19, id == 21)));
+		// Car parks (22, 23) are slush like the roads under a soft, uneven dusting (s_on below): driven
+		// over but never ploughed. Hard-edged patches read as a camouflage pattern on so wide a surface.
+		float s_lot = float(any(bvec2(id == 22, id == 23)));
+		float s_road = float(any(bvec4(id == 6, id == 7, id == 19, id == 21))) + s_lot;
 		float s_bank = smoothstep(0.1, 0.5, surf.g) * step(surf.r, 0.0) * step(0.2, surf.b) * step(surf.b, 0.6);
 		float keep = s_soft * 1.5 + s_walk * 1.05 + s_road * s_bank + float(id == 14) * 0.95 + float(id == 8) * 0.55;
 		float s_patch = value_noise(wp * 0.45 + 1.3);
@@ -828,6 +831,7 @@ void fragment() {
 		}
 		float hold = snow_cover * keep;
 		float s_on = smoothstep(1.0 - hold * 1.35, 1.0 - hold * 1.35 + 0.07, s_patch);
+		s_on = max(s_on, s_lot * snow_cover * (0.38 + 0.3 * smoothstep(0.2, 0.85, s_patch)));
 		vec3 s_white = vec3(0.80, 0.84, 0.90) * mix(0.9, 1.0, n2);
 		// bare ground under snow is grey slush, not its dry colour (art review: tan read as sand)
 		vec3 s_slush = mix(vec3(0.62, 0.65, 0.69), vec3(0.29, 0.31, 0.33), s_road);

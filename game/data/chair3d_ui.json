@@ -56,6 +56,8 @@
    "Pełne kółko",
    "Full Circle"
   ],
+  "tip_drift": ["W zakręcie trzymaj DRIFT i puść", "Hold DRIFT in the corner, let go"],
+  "good_start": ["Dobry start · +12 km/h", "Good start · +12 km/h"],
   "spinout": [
    "Poślizg",
    "Spinout"

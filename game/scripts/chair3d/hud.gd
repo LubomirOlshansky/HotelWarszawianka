@@ -130,6 +130,8 @@ func event(e: Dictionary) -> void:
 		"boost":
 			if str(e["cause"]) in ["nitro", "double"]:
 				_nitro_double = e["cause"] == "double"
+		"clock":
+			_ticker.offer(Words.w("good_start"), Ticker.AWARD, at)
 		"pickup":
 			_ticker.offer(Words.w("new_document"), Ticker.FLAVOUR, at)
 
@@ -241,8 +243,24 @@ func status_note(race: RefCounted, me: RefCounted) -> String:
 		flavour = Words.w("note_bypass")
 	elif me.deck > 0 and s > 84.0 and s < 102.0:
 		flavour = Words.w("note_deck")
+	if _drift_tip(race, me):
+		flavour = Words.w("tip_drift")
 	var line: String = _ticker.current(race.time)
 	return flavour if line.is_empty() else line
+
+
+## How far ahead (m) a corner brings up the drift line, and how sharp a corner counts (1/m; bot_driver.gd
+## drifts from .034).
+const TIP_AHEAD := 14.0
+const TIP_BEND := .034
+
+## A newcomer who never drifts finishes last, and nothing on the floor explained the button (review
+## 2026-12-22). In a Cup, until this save has a Cup lap on its board, each corner says so until the player's
+## first drift boost of the race.
+func _drift_tip(race: RefCounted, me: RefCounted) -> bool:
+	if view.get("new_to_cups") != true or race.time <= 0.0 or me.finish > 0.0 or int(me.stats["driftBoosts"]) > 0:
+		return false
+	return maxf(absf(race.track.bend(me.s)), absf(race.track.bend(me.s + TIP_AHEAD))) > TIP_BEND
 
 
 func _process(dt: float) -> void:
