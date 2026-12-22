@@ -7895,6 +7895,9 @@ func _build_mlotek(site: Dictionary) -> void:
 ## window_groups, stair_slot: every home window of the table on its wall, the dark panels between the
 ## groups of one row, the painted lowest row with the south door, the stair slot of the west end.
 func _build_mlotek_windows(g: float) -> void:
+	# Filmed with its lights out, a white frame round every black pane reads as a drawing of windows.
+	var frame := ML_FRAME.darkened(MlotekLights.DARK_FRAMES) if MlotekLights.dark else ML_FRAME
+	var unit := ML_WHITE.darkened(MlotekLights.DARK_FRAMES) if MlotekLights.dark else ML_WHITE
 	for row in MlotekLights.ROW.size():
 		var r: Array = MlotekLights.ROW[row]
 		var a := MlotekLights.along(r[0], r[1])
@@ -7906,7 +7909,7 @@ func _build_mlotek_windows(g: float) -> void:
 			kit_front(Vector2(f.x, f.y), Vector2(f.z, f.w))
 			kit_face(0.025)
 			kit_home_window((a + b) * 0.5, g + MlotekLights.sill(row, k), MlotekLights.HIGH, absf(b - a) * 0.5, r[3],
-					ML_FRAME, ML_GLASS, MlotekLights.rank(row, k), HomeLight.AUTO, false, MlotekLights.warmth(row, k))
+					frame, ML_GLASS, MlotekLights.rank(row, k), HomeLight.AUTO, false, MlotekLights.warmth(row, k))
 	var south := MlotekLights.front(MlotekLights.Face.SOUTH)
 	kit_front(Vector2(south.x, south.y), Vector2(south.z, south.w))
 	for k in range(1, ML_FLOORS):
@@ -7923,7 +7926,7 @@ func _build_mlotek_windows(g: float) -> void:
 	for at: Vector2 in [Vector2(23.2, 17), Vector2(24.0, 14), Vector2(19.0, 13), Vector2(23.6, 12), Vector2(18.4, 9),
 			Vector2(24.2, 8), Vector2(14.0, 7), Vector2(27.7, 5), Vector2(14.6, 4)]:
 		var y := g + ML_GROUND + ML_FLOOR * at.y + 0.05
-		_kbox(at.x - 0.42, at.x + 0.42, 0.0, 0.32, y, y + 0.55, ML_WHITE)
+		_kbox(at.x - 0.42, at.x + 0.42, 0.0, 0.32, y, y + 0.55, unit)
 	var north := MlotekLights.front(MlotekLights.Face.NORTH)
 	kit_front(Vector2(north.x, north.y), Vector2(north.z, north.w))
 	for k in ML_FLOORS:

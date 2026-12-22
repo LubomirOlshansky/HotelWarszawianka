@@ -70,6 +70,8 @@ const HEAD_MAGENTA := Color("#ff2e9a")
 ## A reel sets this before the city builds: every flat, stair, slit and head pane stays dark, for a
 ## rig that lights them itself. Off in the game.
 static var dark := false
+## How much darker the white window frames are then (an unlit white frame is grey, not white).
+const DARK_FRAMES := 0.6
 ## The site's ground, written when it is built (runtime city only).
 static var ground := 0.0
 

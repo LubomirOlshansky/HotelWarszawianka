@@ -1,9 +1,12 @@
 extends Node3D
 ## The Młotek light reel's rig (F 2026-12-22), --reel=mlotek[,START[,bare][,mistN][,fromN]] (bare: the trees without
-## leaves; mistN: N % of the mist): a 10 s loop at F's frame, a mood and not a joke (F). The first picture is the whole hill lit.
-## Then the night goes out from the top down until one window is left, alone with a passing tram. One
-## window answers it, then Smolna 10, then the flats round it, until the hill is lit again and the loop
-## closes on its own first frame. Music: 96 BPM, four bars, so a bar is 2.5 s. Nothing flashes.
+## leaves; mistN: N % of the mist): a 7 s loop at F's frame, a mood and not a joke (F), but a play of
+## light and not a switch (F, after v7). Everything is one light travelling. It opens on the full hill
+## with the head blazing into the mist; the dark runs out from the head, down the tower and over the
+## roofs, and leaves one window and the tram. Windows answer each other across the yard, a knock a
+## beat; then the light comes in along the viaduct, over the car park, up Smolna 10 and floor by floor
+## up the tower, faster and faster, until the head catches it: the first picture again.
+## Music: sixteen beats at 137.14 BPM (BEAT), so every number below that has a B is on the beat.
 ##
 ## How it plays: the city's own lights are one global, `lights_on`, held here after time_of_day.gd wrote
 ## it (0.002 is a dark city whose night branches still run). The heroes' windows are this rig's panes: one
@@ -15,65 +18,78 @@ const TramFleet := preload("res://scripts/tram_fleet.gd")
 const MlotekLights := preload("res://scripts/mlotek_lights.gd")
 const FacadeKit := preload("res://scripts/facade_kit.gd")
 const GLOW_SHADER := preload("res://shaders/promo_glow.gdshader")
-const MIST_SHADER := preload("res://shaders/promo_mist.gdshader")
+const PromoMist := preload("res://scripts/promo_mist.gd")
 const PANE_SHADER := preload("res://shaders/promo_pane.gdshader")
 
-const LENGTH := 10.0
+const LENGTH := 7.0
+const BEAT := LENGTH / 16.0
 ## `lights_on` when the city is out: over 0, so that the shaders' night branches (and the dark
 ## glass they draw) still run.
 const DARK := 0.002
 ## The window that never sleeps: its floor and its row in mlotek_lights.gd's ROW (the south face's middle).
 const AWAKE := Vector2i(9, 4)
-## The one that answers it first, a little under it.
-const NEIGHBOUR := Vector2i(7, 3)
-## How far each of a storey's flats is from the awake one, in flats, and the stairs last.
-const FLAT_FAR := [1.0, 0.0, 1.0, 3.0, 3.0, 2.0, 3.0]
-## A lamp's glow coming up and going down (s): slow enough to be seen, a bulb and not a switch.
-const GLOW_UP := 0.32
-const GLOW_OUT := 0.4
-## The night goes out: the tower's top floor first, its lowest one last, the city meanwhile.
-const FALL_FROM := 0.35
-const FALL_TO := 1.9
-## The answer: when the first window joins, and how fast the others follow outward from there.
-const ANSWER := 3.1
-const RIPPLE_FROM := 4.4
-const RIPPLE := 0.26
-const RIPPLE_END := 8.0
+## A lamp's glow coming up and going down (s), and how far over its own level it starts: the light that
+## travels is brightest at its front.
+const GLOW_UP := 0.10
+const GLOW_OUT := 0.22
+const FRONT := 0.9
+const FRONT_FADE := 0.55
+## The dark runs out from the head: how fast (m/s), from when, and how far the rows are off the line.
+const DARK_SPEED := 88.0
+const DARK_FROM := 0.12
+const RAGGED := 0.16
+## The knocks: windows of the tower (floor and row) and, in between, flats of Smolna 10, a beat each.
+const KNOCKS := {Vector2i(7, 3): 4 * BEAT, Vector2i(12, 5): 6 * BEAT, Vector2i(5, 14): 7.5 * BEAT, Vector2i(14, 3): 8.5 * BEAT}
+const KNOCKS_SMOLNA := [5 * BEAT, 6.5 * BEAT, 8 * BEAT]
+## The light up the tower: it starts slowly and runs (the power is how much), to reach the head on 15.
+const CLIMB_FROM := 10.5 * BEAT
+const CLIMB_TO := 15 * BEAT
+const CLIMB_RUN := 0.62
+const HEAD_AT := 15 * BEAT
 ## The city behind, the street lamps, the station and the walls' floodlight come back over this time.
-const CITY_FROM := 5.6
-const CITY_TO := 8.3
+const CITY_FROM := 11.5 * BEAT
+const CITY_TO := 15.5 * BEAT
 ## Lamps in Polish flats, linear: a warm bulb, warm white, neutral, a kitchen's cooler tube.
 const LAMPS := [Color(1.0, 0.52, 0.20), Color(1.0, 0.62, 0.30), Color(1.0, 0.72, 0.44), Color(1.0, 0.84, 0.66)]
 const TELEVISION := Color(0.42, 0.62, 1.0, 0.5)
 const HEAD_LEFT := Color(0.30, 0.22, 1.0, 0.0)
 const HEAD_RIGHT := Color(1.0, 0.05, 0.42, 0.0)
+## What the mist round the head takes of its light at full blaze.
+const HEAD_MIST := Color(0.62, 0.10, 0.62)
 ## The share of flats that never light: people are away.
 const AWAY := 0.16
 ## The share of rooms left dark in a flat that is up: nobody lights the whole flat.
 const ROOM_OFF := 0.34
 ## The sky's and the moon's light on the ground while the city is out, of its usual night.
 const NIGHT_DIP := 0.5
-## Smolna 10 answers: a few flats first, then more and more; the shop and its sign with the third bar.
-const SMOLNA_TO := 6.8
-const SHOP_ON := 5.0
-const SIGN_ON := 5.3
+## Smolna 10: the shop catches the light, its sign, then the flats storey by storey. Then the offices
+## between the two houses.
+const SHOP_ON := 9.5 * BEAT
+const SIGN_ON := 10 * BEAT
+const SMOLNA_FROM := 10 * BEAT
+const SMOLNA_STOREY := 0.10
+const OFFICE_FROM := 11.5 * BEAT
+## Offices late in the evening: most are empty, the rest a warm white.
+const OFFICE_AWAY := 0.5
+const OFFICE_LIGHT := Color(1.0, 0.80, 0.56, 1.0)
 const SHOP_LIGHT := Color(1.0, 0.86, 0.68, 0.0)
 const SIGN_RED := Color(1.0, 0.04, 0.05, 0.0)
 const SIGN_WHITE := Color(1.0, 0.95, 0.88, 0.0)
-const TRAM_SPEED := 17.0
-const TRAM_AT := 2.3
-## The bridge towers: one belfry, then the other, then every light from the foot up.
-const BELFRY_ON := {"S": 5.0, "N": 5.6}
-const TOWERS_ON := 6.2
-const TOWERS_RISE := 1.2
+## The tram enters with the light and leaves in the next round's dark: longer than the loop is allowed.
+const TRAM_SPEED := 19.0
+const TRAM_AT := 7 * BEAT
+## The bridge towers: one belfry, then the other as the tram comes by, then every light from the foot up.
+const BELFRY_ON := {"S": 8.5 * BEAT, "N": 9 * BEAT}
+const TOWERS_ON := 8.5 * BEAT
+const TOWERS_RISE := 1.5 * BEAT
 ## In two rows of the car park a few cars have their headlights on: when, and each car's x, z and yaw
 ## (rows B and D of tools/mlotek_carpark.py).
 const CARS := [
-	[5.6, [
+	[9.5 * BEAT, [
 		[89.65, 87.72, -2.704], [91.82, 87.08, 0.313], [96.76, 86.04, 0.244], [98.77, 84.96, 0.328],
 		[100.83, 84.04, 0.316], [103.41, 83.79, -2.762], [105.65, 82.84, -2.821], [112.49, 80.67, -2.707],
 		[114.84, 79.96, 0.262], [116.89, 78.94, -2.817], [119.18, 78.02, -2.791], [121.53, 77.35, 0.292]]],
-	[6.2, [
+	[9 * BEAT, [
 		[95.72, 102.51, -2.861], [97.83, 101.47, 0.257], [100.47, 100.80, -2.922], [105.16, 99.59, 0.361],
 		[107.27, 98.79, -2.777], [109.58, 97.67, 0.424], [111.79, 97.09, -2.846], [114.09, 96.08, 0.306],
 		[116.33, 95.80, -2.741], [118.56, 94.60, -2.712], [123.12, 93.09, -2.936], [125.53, 92.86, -2.886],
@@ -86,9 +102,10 @@ const HEADLIGHT := Color(1.0, 0.80, 0.52)
 const CAR_LAMP := Vector3(0.62, 0.62, 2.1)
 const BELFRY_AMBER := Color(1.0, 0.50, 0.14, 0.2)
 const TOWER_WARM := Color(1.0, 0.68, 0.36, 0.2)
-## The mist (F): how much of it, and over how many metres above the tower's ground it thins out.
+## The mist (F, promo_mist.gd): how much of it.
 const MIST := 1.0
-const MIST_DEPTH := 9.0
+## The head's middle: x and z, and its height over the tower's ground.
+const HEAD := Vector3(100.0, 59.3, 27.0)
 ## The track along Aleje and out on the viaduct (centrum.json trams), with the deck of each leg, and how
 ## far along it the picture's left edge is.
 const TRAM_WAY := [[-51.9, 192.5, 189.1, 111.5, -1], [189.1, 111.5, 472.5, 17.0, 3]]
@@ -148,7 +165,13 @@ func _build() -> void:
 	var list: Array[Dictionary] = []
 	_tower_windows(g, list)
 	_table_windows("smolna_10", list)
+	_table_windows("smolna_10a", list)
+	_table_windows("foksal_city", list)
 	_bridge_towers(list)
+	var head := Vector3(HEAD.x, g + HEAD.y, HEAD.z)
+	for row: Dictionary in list:
+		var rag := _hash(float(row["flat"]) if row["flat"] < 0 else float(_flats[row["flat"]]["seed"]) * 57.0, 4.0)
+		row["off"] = DARK_FROM + minf((row["at"] as Vector3).distance_to(head) / DARK_SPEED, 1.0) + rag * RAGGED
 	_panes = _pane_mesh(self, list)
 	_build_headlights()
 	_build_tram()
@@ -170,28 +193,21 @@ const TIP := 40.0
 ## one window stays lit and not the whole flat.
 func _flat(floor_no: int, row: int, flat: int) -> int:
 	var spot := Vector2i(floor_no, row)
-	var id := Vector3i(row if spot == AWAKE or spot == NEIGHBOUR else -1, floor_no, flat)
+	var id := Vector3i(row if spot == AWAKE or KNOCKS.has(spot) else -1, floor_no, flat)
 	if not _flat_ids.has(id):
 		_flat_ids[id] = _flats.size()
 		var h := _hash(floor_no + 3.0, flat * 7.0 + 1.0)
-		_flats.append({"floor": floor_no, "seed": h, "wake": ANSWER if spot == NEIGHBOUR else _wake_time(floor_no, flat, h), "off": _fall_time(floor_no, h),
+		_flats.append({"floor": floor_no, "seed": h, "wake": KNOCKS[spot] if KNOCKS.has(spot) else _wake_time(floor_no, h),
 				"lamp": TELEVISION if h > 0.95 else Color(LAMPS[int(h * 53.0) % 4], 1.0),
-				"gain": lerpf(0.5, 1.45, _hash(h * 90.0, 3.0)), "awake": spot == AWAKE, "late": spot == NEIGHBOUR})
+				"gain": lerpf(0.5, 1.45, _hash(h * 90.0, 3.0)), "awake": spot == AWAKE, "whole": spot == AWAKE or KNOCKS.has(spot)})
 	return _flat_ids[id]
 
 
-## When a flat's light comes back: outward from the awake one, each with its own moment. INF for the
-## flats that stay dark.
-func _wake_time(floor_no: int, flat: int, h: float) -> float:
+## When a flat's light comes back: storey by storey, faster and faster. INF for the flats that stay dark.
+func _wake_time(floor_no: int, h: float) -> float:
 	if h < AWAY:
 		return INF
-	var d := Vector2(FLAT_FAR[flat] * 1.8, floor_no - AWAKE.x).length()
-	return minf(RIPPLE_FROM + d * RIPPLE + _hash(h * 70.0, 9.0) * 1.1, RIPPLE_END)
-
-
-## When a flat goes out: the night comes down the tower.
-func _fall_time(floor_no: int, h: float) -> float:
-	return lerpf(FALL_TO, FALL_FROM, floor_no / float(MlotekLights.FLOORS - 1)) - 0.12 + _hash(h * 31.0, 4.0) * 0.24
+	return lerpf(CLIMB_FROM, CLIMB_TO, pow(floor_no / float(MlotekLights.FLOORS), CLIMB_RUN)) + (_hash(h * 70.0, 9.0) - 0.5) * RAGGED
 
 
 ## The tower's windows and its head's glass, every leaf from the model's own table (mlotek_lights.gd).
@@ -227,6 +243,8 @@ func _tower_windows(g: float, list: Array[Dictionary]) -> void:
 
 ## A site's windows, shop glass and sign from the table its builder filled (facade_kit.gd reel_sites).
 func _table_windows(site: String, list: Array[Dictionary]) -> void:
+	var office := site == "foksal_city"
+	var first := _flats.size()
 	# The city builds a site more than once (its sectors): each pane counts once.
 	var rows: Array[Dictionary] = []
 	var seen := {}
@@ -249,7 +267,7 @@ func _table_windows(site: String, list: Array[Dictionary]) -> void:
 		var pane := {"at": (row["centre"] as Vector3) + (row["out"] as Vector3) * 0.012, "right": row["right"],
 				"w": row["w"], "h": row["h"], "flat": -2,
 				"u": ((row["centre"] as Vector3).dot(row["right"]) - float(row["w"]) * 0.5 - span.x) / width,
-				"du": float(row["w"]) / width, "on": SHOP_ON, "off": 1.6, "lamp": SHOP_LIGHT, "gain": 1.0}
+				"du": float(row["w"]) / width, "on": SHOP_ON, "lamp": SHOP_LIGHT, "gain": 1.0}
 		match String(row["kind"]):
 			"sign":
 				pane["on"] = SIGN_ON
@@ -260,19 +278,30 @@ func _table_windows(site: String, list: Array[Dictionary]) -> void:
 					pane["u"] = float(row["ring"]) / float(row["w"])
 					pane["du"] = float(row["ring"]) / float(row["h"])
 			"window", "blind":
-				var id := Vector3i(100 + absi(String(row["face"]).hash()) % 1000, row["floor"], row["flat"])
+				var id := Vector3i(100 + absi((site + String(row["face"])).hash()) % 1000, row["floor"], row["flat"])
 				if not _flat_ids.has(id):
 					var h := _hash(row["floor"] * 3.0 + id.x, row["flat"] * 11.0 + 2.0)
 					_flat_ids[id] = _flats.size()
-					_flats.append({"seed": h, "wake": INF if h < AWAY else lerpf(ANSWER + 0.6, SMOLNA_TO, sqrt(_hash(h * 41.0, 5.0))),
-							"off": 0.5 + _hash(h * 17.0, 8.0) * 1.2,
-							"lamp": TELEVISION if h > 0.94 else Color(LAMPS[int(h * 53.0) % 4], 1.0),
+					var away := OFFICE_AWAY if office else AWAY
+					var from := OFFICE_FROM if office else SMOLNA_FROM
+					_flats.append({"seed": h, "wake": INF if h < away else from + SMOLNA_STOREY * float(row["floor"]) + (_hash(h * 41.0, 5.0) - 0.5) * RAGGED,
+							"lamp": OFFICE_LIGHT if office else TELEVISION if h > 0.94 else Color(LAMPS[int(h * 53.0) % 4], 1.0),
 							"gain": lerpf(0.5, 1.45, _hash(h * 90.0, 3.0))})
 				pane["flat"] = _flat_ids[id]
 				if row["kind"] == "blind":
 					pane["cloth"] = true
 		list.append(pane)
 	print("reel: %s %d rows" % [site, rows.size()])
+	if site != "smolna_10":
+		return
+	# A few of its flats, spread over the front, join the knocks.
+	var fit: Array[Dictionary] = []
+	for i in range(first, _flats.size()):
+		if not is_inf(_flats[i]["wake"]) and _flats[i]["lamp"] != TELEVISION:
+			fit.append(_flats[i])
+	fit.sort_custom(func(a: Dictionary, b: Dictionary) -> bool: return _hash(a["seed"] * 91.0, 6.0) < _hash(b["seed"] * 91.0, 6.0))
+	for k in mini(KNOCKS_SMOLNA.size(), fit.size()):
+		fit[k]["wake"] = KNOCKS_SMOLNA[k]
 
 
 ## The bridge towers' belfries, slits, windows and lamps from the list their builder keeps (facade_kit.gd
@@ -295,7 +324,7 @@ func _bridge_towers(list: Array[Dictionary]) -> void:
 		var out: Vector3 = row["out"]
 		var pane := {"at": (row["at"] as Vector3) + out * (0.22 if lamp else (0.06 if belfry else 0.012)), "right": Vector3.UP.cross(out),
 				"w": row["w"], "h": row["h"], "flat": -3, "u": 0.0, "du": 0.0, "gain": 1.1 if belfry else 0.9,
-				"lamp": BELFRY_AMBER if belfry else TOWER_WARM, "off": 1.5 - 0.6 * (row["at"].y - low) / maxf(high - low, 0.01),
+				"lamp": BELFRY_AMBER if belfry else TOWER_WARM,
 				"on": BELFRY_ON.get(id[1], TOWERS_ON) if belfry else TOWERS_ON + TOWERS_RISE * (row["at"].y - low) / maxf(high - low, 0.01)}
 		if id[2] == "oculus":
 			pane["lamp"] = Color(TOWER_WARM, 0.1)
@@ -376,32 +405,8 @@ func _pane_mesh(parent: Node3D, list: Array[Dictionary]) -> MultiMesh:
 func _build_mist(g: float) -> void:
 	if _mist_amount <= 0.0:
 		return
-	var noise := FastNoiseLite.new()
-	noise.seed = 8
-	noise.frequency = 0.012
-	noise.fractal_octaves = 4
-	var tex := NoiseTexture2D.new()
-	tex.width = 256
-	tex.height = 256
-	tex.seamless = true
-	tex.generate_mipmaps = true
-	tex.noise = noise
-	_mist = ShaderMaterial.new()
-	_mist.shader = MIST_SHADER
-	_mist.render_priority = 2   # over the post-process quad and the headlights' glow
-	_mist.set_shader_parameter(&"noise_tex", tex)
-	_mist.set_shader_parameter(&"amount", _mist_amount)
-	_mist.set_shader_parameter(&"ground", g)
-	_mist.set_shader_parameter(&"depth_m", MIST_DEPTH)
-	_mist.set_shader_parameter(&"tower", Vector3(MlotekLights.O.x, g, MlotekLights.O.y))
-	var quad := QuadMesh.new()
-	quad.size = Vector2(2.0, 2.0)
-	var node := MeshInstance3D.new()
-	node.mesh = quad
-	node.material_override = _mist
-	node.extra_cull_margin = 16384.0
-	node.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-	add_child(node)
+	_mist = PromoMist.build(self, _mist_amount, Vector3(MlotekLights.O.x, g, MlotekLights.O.y)).mat
+	_mist.set_shader_parameter(&"lamp_at", Vector3(HEAD.x, g + HEAD.y, HEAD.z))
 
 
 func _build_tram() -> void:
@@ -431,23 +436,26 @@ func _build_tram() -> void:
 		_tram_panes.set_instance_color(i, Color(1.0, 0.80, 0.52, 0.0))
 
 
-## A light that is up in the first picture, goes out at `off` and comes back at `on`.
+## A lamp that is up in the first picture, goes out at `off` and comes back at `on`, brightest as the
+## light arrives. Its age runs on over the loop's seam.
 static func _breath(t: float, off: float, on: float) -> float:
-	return maxf(1.0 - smoothstep(off, off + GLOW_OUT, t), smoothstep(on, on + GLOW_UP, t))
+	var up := smoothstep(on, on + GLOW_UP, t) if t >= on else 1.0 - smoothstep(off, off + GLOW_OUT, t)
+	var age := t - on if t >= on else t + LENGTH - on
+	return up * (1.0 + FRONT * exp(-age / FRONT_FADE))
 
 
 func _head_colour(u: float) -> Color:
 	return HEAD_LEFT.lerp(HEAD_RIGHT, smoothstep(0.35, 0.95, u))
 
 
-## The head keeps a last ember while the tower sleeps.
+## The head catches the light last and blazes over the seam; an ember while the tower sleeps.
 func _head_level(t: float) -> float:
-	return lerpf(0.16, 1.0, maxf(1.0 - smoothstep(0.1, 1.2, t), smoothstep(5.0, 7.5, t)))
+	return lerpf(0.2, 1.5, maxf(1.0 - smoothstep(0.05, 1.3, t), smoothstep(HEAD_AT, HEAD_AT + 0.3, t)))
 
 
 ## The city's own lamps and windows.
 func _city_level(t: float) -> float:
-	return clampf(maxf(1.0 - smoothstep(0.1, 1.7, t), smoothstep(CITY_FROM, CITY_TO, t)), DARK, 1.0)
+	return clampf(maxf(1.0 - smoothstep(0.15, 1.2, t), smoothstep(CITY_FROM, CITY_TO, t)), DARK, 1.0)
 
 
 func _pose(t: float) -> void:
@@ -464,13 +472,13 @@ func _pose(t: float) -> void:
 			_panes.set_instance_color(i, _head_colour(_head_u[i]))
 		else:
 			var f := _flats[_flat_of[i]]
-			level = 1.25 if f.get("awake", false) else _breath(t, f["off"], f["wake"]) * float(f["gain"])
+			level = 1.25 if f.get("awake", false) else _breath(t, p["off"], f["wake"]) * float(f["gain"])
 			if is_inf(f["wake"]):
 				level = 0.0
 			seed_ = f["seed"]
 			# Nobody lights the whole flat.
 			var room: int = p.get("room", 0)
-			if room > 0 and _hash(seed_ * 33.0, 2.0 + room) < ROOM_OFF and not (f.get("awake", false) or f.get("late", false)):
+			if room > 0 and _hash(seed_ * 33.0, 2.0 + room) < ROOM_OFF and not (f.get("whole", false)):
 				level = 0.0
 			seed_ = fposmod(seed_ + room * 0.37, 1.0)   # each room hangs its own curtains
 			var lamp: Color = f["lamp"]
@@ -480,11 +488,12 @@ func _pose(t: float) -> void:
 	_head_lamp.light_energy = head * 0.9
 	_head_lamp.visible = head > 0.01
 	for k in CARS.size():
-		_headlights[k].set_shader_parameter(&"level", _breath(t, 1.0, CARS[k][0]))
+		_headlights[k].set_shader_parameter(&"level", _breath(t, 1.1, CARS[k][0]))
 	RenderingServer.global_shader_parameter_set("lights_on", _city_level(t))
 	if _mist != null:
 		_mist.set_shader_parameter(&"phase", t / LENGTH)
 		_mist.set_shader_parameter(&"city", _city_level(t))
+		_mist.set_shader_parameter(&"lamp", HEAD_MIST * _head_level(t))
 	for sign: Node3D in _signs:
 		sign.visible = _city_level(t) > 0.35
 	# The moonlit ground goes down with the city, or the lawn and the crowns outshine the one window.
@@ -502,10 +511,8 @@ func _pose(t: float) -> void:
 
 
 func _pose_tram(t: float) -> void:
-	var s := TRAM_EDGE - 6.0 + TRAM_SPEED * (t - TRAM_AT)
-	_tram.visible = t >= TRAM_AT - 0.4
-	if not _tram.visible:
-		return
+	# The one that came in at the end of a round is still on its way in the next one's dark.
+	var s := TRAM_EDGE - 6.0 + TRAM_SPEED * fposmod(t - TRAM_AT, LENGTH)
 	var list: Array = _tram_panes.get_meta(&"panes")
 	var cars: Array[Transform3D] = []
 	for k in 2:

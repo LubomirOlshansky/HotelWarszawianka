@@ -1109,6 +1109,8 @@ func _log(line: String) -> void:
 static func make_video_rigs(flags: Object, map: Node3D, world: Node3D, m: Node,
 		graph: LaneGraph = null, data: Dictionary = {}) -> Node3D:
 	var reel: PackedStringArray = flags.reel
+	if not flags.mist.is_empty():
+		preload("res://scripts/promo_mist.gd").make(flags.mist, map, world)
 	if reel.size() >= 1 and reel[0] == "saski":
 		preload("res://scripts/promo_reel.gd").make(reel, map, world, m)
 	elif reel.size() >= 1 and reel[0] == "pawilon":
