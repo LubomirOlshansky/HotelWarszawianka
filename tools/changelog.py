@@ -227,12 +227,18 @@ def file_notes(notes: list[tuple[Path, dict]], today: str) -> str:
                     found.setdefault(lane_of(text), []).append("- %s: %s" % (tag, text))
             elif name == "Roadmap":
                 m = re.match(r"(added|adds|ticked|ticks)\s*:?\s*(.*)", ln, re.I)
-                if not m or re.match(r"(?:none|nothing|no)\b", m.group(2), re.I):
+                if not m or re.match(r"\(?(?:none|nothing|no)\b", m.group(2), re.I):
                     continue
                 if m.group(1).lower().startswith("add"):
-                    added.append("- [ ] %s: %s" % (tag, m.group(2)))
+                    # Some notes write their own box ("[x] Bookkeeping fold"): it sets the state.
+                    line, boxed = re.subn(r'^("?)\[(?:x| )\] ', r"\1", m.group(2))
+                    done = boxed and re.match(r'"?\[x\]', m.group(2))
+                    added.append("- [%s] %s: %s" % ("x" if done else " ", tag, line))
                     continue
                 title = re.search(r'"([^"]{8,})"', m.group(2))
+                # "row 68 of <title>" did one row of a longer job: the job's own line stays open.
+                if title and re.search(r"\b(?:rows?|part of)\b", m.group(2).replace(title.group(0), ""), re.I):
+                    title = None
                 at = [i for i, x in enumerate(lines) if x.startswith("- [ ]") and title and title.group(1) in x]
                 if len(at) == 1:
                     lines[at[0]] = "- [x]" + lines[at[0]][5:]

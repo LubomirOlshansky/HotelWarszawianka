@@ -14,6 +14,287 @@ docs/BACKLOG.md (the audit section at its top, then the older sections); this li
 item. Updated 2026-11-01 from the audit. v1.0 = the Demo and TestFlight gates in docs/WORKFLOW.md,
 then the Launch gate.
 
+### Added by change notes, folded 2026-12-22
+
+Each line keeps its note's date and pull request; a lane moves an open line to its "Left" block when it
+next touches it. The full record is `docs/archive/fold-2026-12-22.md`.
+
+- [x] 2026-11-30 (#1242): "Bookkeeping fold of 2026-11-30: notes folded, found lines in per-lane inboxes, PHONE-CHECK top-20 proposal for F, the audit's parked items as TD-40 to TD-47 (architecture plan PR-C)"
+- [ ] 2026-11-30 (#1243): "Release crashes and hangs say where (crash crumbs, PHONE-CHECK 15zzcrumb)"
+- [ ] 2026-12-03: Review the South Centre pair on the phone with BENCH open (15zzbfgdsp83).
+- [ ] 2026-12-03 (#1360): Landmarks: Bursa Salezjańska on Wiślana with its student-room night lighting
+- [ ] 2026-12-03 (#1274): "Driving: the default camera angle and see-through window chosen on the phone from the DEV sliders"
+- [ ] 2026-12-03: Warszawa Centralna's ground has distinct pavements and painted car parks, with lamps at the bus terminus
+- [ ] 2026-12-03: "Centralna ring bus terminus: orange canopies and stop furniture"
+- [ ] 2026-12-03: "Centralna taxi ranks with parked taxis and driver chatter"
+- [x] 2026-12-03 (#1287): "Open Space Grand Prix: 2b items and hazards, 2c the floor-45 look, 3a the staff door, 3b after hours"
+- [x] 2026-12-03 (#1322): "Office-chair race PR 3b: after hours (the ghost of your best lap, medal laps), the skins, the QUESTS row and the invite after pong"
+- [ ] 2026-12-03 (#1301): "Empty ground citywide: pavement, green and asphalt map from OSM, parking bays, shop fronts, courtyard greenery"
+- [ ] 2026-12-03 (#1312): "Fences: the guessed chain_link and fence_plain lines checked street by street"
+- [ ] 2026-12-03: "Docs: keep docs/GDD.md, the game design document, in step with design changes"
+- [ ] 2026-12-03 (#1278): "Route guidance: the road arrow, measured against check_arrow_drive's straight-arrow baseline (all legs PASS for the follower)"
+- [ ] 2026-12-03 (#1278): "Map: no dead-end trap within 50 m of a story line (tools/pocket_finder.py top list empty there)"
+- [ ] 2026-12-03: "TD-31 heights phase 1: walk check, saved and frozen heights, bake seams, level tags on roads and paths"
+- [ ] 2026-12-03: Street by street review of Komuna Warszawa and Wilcza 64 with BENCH open (15zzkomuna95).
+- [ ] 2026-12-03: "Area pass: the LIM and Oxford Tower block (footbridge, gallery, car parks)"
+- [ ] 2026-12-03 (#1400): Landmark row 230 checks for the five new facades, late-night windows and street frame time.
+- [ ] 2026-12-03 (#1405): verify Row 236's facades, window hours and landmark cards on the phone with BENCH open
+- [ ] 2026-12-03: "MDM / Plac Konstytucji: phone bench and night look at the square after the re-bake"
+- [ ] 2026-12-03 (#1317): "Model tracker: tools/model_tracker.py lists every place modelled, in progress or planned, with a 3D viewer"
+- [ ] 2026-12-03 (#1393): Phone visual and frame-time pass for the Nowogrodzka waterworks offices
+- [x] 2026-12-03 (#1311): "Map: the north-east corner up to Arkadia's line (test piece Nowe Miasto + Park Fontann first)"
+- [ ] 2026-12-03 (#1319): "Map: north-east corner scratch bake with crossing, kerb, parking and surface rules, courtyards found from footprints"
+- [ ] 2026-12-03 (#1316): "Bookkeeping: per-PR phone-check and question files" (done 2026-12-03)
+- [ ] 2026-12-03: three day-and-night landmarks around Nowowiejska, Filtrowa and Rektorska for 3f, landmark factory + facades
+- [ ] 2026-12-03 (#1295): "Street by street: Port Czerniakowski and the Zaruskiego spit (DESKA at its real place, beach club, halls, boat yard, basin)"
+- [ ] 2026-12-03: "Powiśle: Biały Pałacyk and Rezydencja Orłowicza on the phone look and frame-time pass"
+- [ ] 2026-12-03: Review both Powiśle landmarks on the phone (15zzpowisle82).
+- [ ] 2026-12-03 (#1398): "Praga building pass: GIS, Poczta Praska, Brechta 3, Arte Praga, Oficyna Burkego and the medical school"
+- [ ] 2026-12-03: Check the three Politechnika buildings at driving zoom by day and after dark (phone check 15zzpw79)
+- [ ] 2026-12-03: Street and evening review of the four Politechnika buildings with BENCH open (pw94).
+- [ ] 2026-12-03 (#1302): "Road arrow (F 2026-12-03): the edge arrow follows the road route, turn hint with the street name, quiet on route, Settings Arrow: Route / Straight / Off" (done 2026-12-03; phone check open)
+- [ ] 2026-12-03 (#1302): "Driving: low walls, tram railings and stair balustrades break (no trap under 1.2 m)"
+- [ ] 2026-12-03 (#1393): Phone visual and frame-time pass for the Foksal press house, Allegro and the Stare Powązki gallery
+- [ ] 2026-12-03: Desa Unicum at Piękna 1A modelled with its green roof, street fronts and evening lighting
+- [ ] 2026-12-03: "Landmarks: Vizja Park and Intraco Prime whole-building models and night profiles"
+- [ ] 2026-12-03: "Street by street: Mokotowska Square, Stratos and Norway House"
+- [x] 2026-12-03: "Royal Route photo models for Rezydencja Foksal and Restaura Górskiego"
+- [ ] 2026-12-03: "Street by street: the Petyskusa, Reduta Bank Polski and Canaletta hotel models and their day and night phone check"
+- [ ] 2026-12-03: phone look for the Nowogrodzka telephone exchanges by day and after dark
+- [ ] 2026-12-03: phone look for Pasaż Saski, Saski Park and Grzybowska Park by day and after dark
+- [ ] 2026-12-03: "Street by street: Wspólna 1/3 and Bracka 18 whole-building landmarks"
+- [ ] 2026-12-03: "Krakowskie Przedmieście 7 and 32: check the new fronts, roofs and night lighting on phone"
+- [ ] 2026-12-03 (#1294): "Pałac Saski reel: 1930 / 2026 / 2030 eras of Plac Piłsudskiego, 12 s loop"
+- [ ] 2026-12-03 (#1294): "Plac Piłsudskiego granite field, walks and lawn edges"
+- [ ] 2026-12-03: "Street by street: Solec Residence and Ludna 2 on Powiśle, with phone looks to verify"
+- [ ] 2026-12-03 (#1303): "Plac Defilad south edge: the steps down to Aleje Jerozolimskie"
+- [ ] 2026-12-03 (#1370): Day and night landmark review of the nine row 213 monuments on iPhone, including the BENCH map-card check.
+- [ ] 2026-12-03 (#1288): "Story: a chapter cut short by a closed app resumes by itself on the next launch (F 2026-12-03, #1280 for the opening, #1288 for chapters 2-6)"
+- [ ] 2026-12-03 (#1284): "Story: every chapter's end makes the next chapter's friend the first call" (ticked by this change)
+- [ ] 2026-12-03 (#1290): "Boat race arcade pass (Fable critique 2026-11-25, built 2026-11-26, landed 2026-12-03): the buoy line, scraping banks, ducks, nitro, rocket start, sprat crates, bank hugs, camera and effects (`check_boat_race`; phone feel and bench open, PHONE-CHECK 15zzszprotka1)"
+- [ ] 2026-12-03 (#1388): "Landmarks: check Row 217 on the phone by day and at night, with BENCH open".
+- [ ] 2026-12-03 (#1370): Check Hotel Żuraw’s day and night views, landmark card and frame time on the phone.
+- [ ] 2026-12-03 (#1270): "Technical backlog: docs/TECH_BACKLOG.md is the ranked order of technical work"
+- [ ] 2026-12-03: "Landmarks: Plac Powstańców television studios and administrative court"
+- [x] 2026-12-03: "Street by street: Aleje Jerozolimskie from Rondo Czterdziestolatka to Plac Starynkiewicza (WKD slot, Varso car park)"
+- [ ] 2026-12-03: Review the three row 80 buildings on the phone (15zzwolaedge80).
+- [ ] 2026-12-03: Review Koszykowa, Krzywickiego and Oczki by day and after dark with BENCH open (15zzwum91).
+- [ ] 2026-12-04 (#1331): "Open Space Grand Prix: after hours, the chairs and the invite checked on the phone (PHONE-CHECK 15zzchairs3b)"
+- [ ] 2026-12-04 (#1328): "Open Space Grand Prix: the look upgrade checked on the phone (PHONE-CHECK 15zzchairsup)"
+- [ ] 2026-12-04 (#1328): "Open Space Grand Prix: the desk chicane and corpo life checked on the phone (PHONE-CHECK 15zzchairstrack)"
+- [ ] 2026-12-04 (#1338): "Za deckami: the pixel-art glow-up checked on the phone (PHONE-CHECK 15zzdecksglow)"
+- [x] 2026-12-04 (#1343): "Empty ground: trace kerbed lawns, paths and driveways block by block once F accepts the Konopnickiej proof"
+- [ ] 2026-12-04: "Side jobs: the kebab stand in the Tapczan crawl"
+- [ ] 2026-12-04 (#1341): "Model tracker site: models.aroundwarsaw.app rebuilt from main on every model merge"
+- [ ] 2026-12-04 (#1380): "North-east area: the interactive fountain park (model, jets that answer the car, evening show)"
+- [ ] 2026-12-04 (#1326): "Pałac Saski reel: trailer-quality Mac takes and the final cut"
+- [ ] 2026-12-04: "check_solids TOTAL as a per-PR record" (tooling)
+- [ ] 2026-12-04: "Per-phone quality: classes, frame target, live Auto rescue, new OBRAZ tab (plan of 2026-12-04)"
+- [ ] 2026-12-05 (#1397): "Street-block fronts: glass in every modelled window, no double grids (75 blocks done, the rest with the fronts pipeline)"
+- [ ] 2026-12-05 (#1383): "Plac Zamkowy tree: twinkle animation and the basilisk rebuild" (left from the critique).
+- [x] 2026-12-05 (#1374): "Plac Zamkowy at Christmas: the street garlands, the glass chandeliers, Santa's sleigh with the boars, the tree-lighting crowd" (follow-ups to the tree).
+- [ ] 2026-12-05 (#1372): "Weather: random short showers (Zmienna · Showers), tuned on the phone"
+- [ ] 2026-12-05 (#1373): "Driving camera and controls rework (plan https://claude.ai/artifact/DGm5DmDLehDGw7xddpcQqx): slider feedback, steering fixes, rising chase camera, car balance"
+- [ ] 2026-12-05 (#1394): "Street fronts: the 60 housing rows of the next-100 plan dressed through the street-fronts pipeline"
+- [ ] 2026-12-05 (#1390): "Towers rebuilt from 3D Tiles: Rondo Daszyńskiego, then Rondo ONZ, then Jana Pawła II's Mirów blocks (tower rebuild lane, 5 Dec)"
+- [ ] 2026-12-05 (#1379): "Wawa-life: the city tells what is on, gathers and closes streets (docs/design/wawa-life.md steps 2 to 8)"
+- [ ] 2026-12-06 (#1411): "Android: the launch memory peak stays under budget on the A56 and the Nothing Phone (check_load_memory)"
+- [ ] 2026-12-06 (#1415): "Every technical decision recorded with its why and its guard (decision records, ADR-0001)"
+- [ ] 2026-12-06 (#1413): "Phone bench floors for every test phone (A56, Nothing, 16 Pro Max) in tools/phone_bench.json"
+- [ ] 2026-12-06 (#1399): "Old Town / Krakowskie corner houses rebuilt whole where the old block and the measured roof disagree (Johna, Prażmowskich, Roeslera done)"
+- [ ] 2026-12-06 (#1417): "Ochota station: re-check the saddle's edge curves against a 3D Tiles top view once tiles load"
+- [ ] 2026-12-06 (#1421): "Railway step 1 at Ochota (docs/design/rail-network.md)"
+- [ ] 2026-12-06 (#1422): "Railway step 3: track look filtered at every zoom (docs/design/rail-network.md)"
+- [ ] 2026-12-06 (#1420): "Railway: one network owns its height, ground follows the track (docs/design/rail-network.md)"
+- [ ] 2026-12-07 (#1434): "First 10 minutes: first win, HELI on the first payout, Story 1/6 call, PLAY 2/6"
+- [ ] 2026-12-07 (#1432): "Helicopter: landing assist to the nearest open ground"
+- [ ] 2026-12-07 (#1430): "Every phone steady at Auto: Nothing Phone class a steady 30, A56 without stutter (docs/design/phone-perf-plan.md)"
+- [ ] 2026-12-07 (#1427): "Railway step 3: track look filtered at every zoom (docs/design/rail-network.md)"
+- [ ] 2026-12-08 (#1443): "Night high streets: lit shop fronts and chain stores, phone check 20zzshopfronts1"
+- [ ] 2026-12-08 (#1444): "Night: lamps under the viaducts, phone check 20zzunderdeck1"
+- [ ] 2026-12-10 (#1508): "One way in: every job offered in one slot, one job at a time, CO TERAZ? phone" (PR 5 of 6)
+- [ ] 2026-12-10 (#1494): "Living city phase 2: commerce layer and chain catalogue (fronts in buildings next)"
+- [ ] 2026-12-10 (#1478): "City life reacts to the car: walkers dive, riders tip over (no reward)"
+- [x] 2026-12-10 (#1463): "Driving feel rethink: speed curves, steering, cars, upgrades, nitro (6 PRs, design 2026-12-10)"
+- [ ] 2026-12-10 (#1458): "First minutes: first win v2 (stand in reach, a gentle not-now path, Halina beside you)"
+- [ ] 2026-12-10 (#1506): "One way in: every job offered in one slot, one job at a time, CO TERAZ? phone" (PR 4 of 6)
+- [ ] 2026-12-10 (#1501): "One way in: every job offered in one slot, one job at a time, CO TERAZ? phone" (garage steps 1-2 of 4: icon and Mirek's call; next the CO TERAZ? suggestion and a radio spot hook)
+- [ ] 2026-12-10 (#1489): "Jobs: send orders and rides to new, best-built places (discover-jobs PRs 2-5)"
+- [x] 2026-12-10 (#1456): "Build 20 Thread 5: the loading bar timed by the last launch, Auto's live quality steps with heat, heli and fps analytics"
+- [ ] 2026-12-10 (#1491): "One way in: every job offered in one slot, one job at a time, CO TERAZ? phone" (PR 1 of 6)
+- [ ] 2026-12-10 (#1473): "Railway: sleepers continuous along the track (docs/design/rail-network.md)"
+- [ ] 2026-12-10 (#1464): "Railway: Plac Zawiszy covered way (docs/design/rail-network.md)"
+- [ ] 2026-12-10 (#1498): "One way in: every job offered in one slot, one job at a time, CO TERAZ? phone" (PR 2 of 6)
+- [x] 2026-12-10 (#1505): "One way in: every job offered in one slot, one job at a time, CO TERAZ? phone" (PR 3 of 6)
+- [ ] 2026-12-10 (#1479): "Fun drives: a different road back from the Palm (lane A)", done here
+- [x] 2026-12-11 (#1510): "Daily batched Codex review of main's merges (tools/codex_review.py, skill codex-review)"
+- [ ] 2026-12-11 (#1513): "Promo Mode: screenshot-to-render stamp for reel frames (tools/promo_shot.py)"
+- [ ] 2026-12-11 (#1530): "Railway: track beds follow the ground everywhere (docs/design/rail-network.md step 2)"
+- [ ] 2026-12-11 (#1500): "Railway: island platforms straight along their tracks (docs/design/rail-network.md)"
+- [ ] 2026-12-11 (#1507): "Railway: cutting banks end at the mapped retaining walls (docs/design/rail-network.md)"
+- [ ] 2026-12-11 (#1524): "Snow weather: the look, snowfall like the showers, and driving on snow (grip, tail swing, trail, traffic)"
+- [ ] 2026-12-12 (#1551): "Chases and a living street: phases 1-6 (docs/design/chases-and-living-street.md)"
+- [ ] 2026-12-12 (#1553): "Engagement: first money at the first stand (engagement plan item 1)"
+- [ ] 2026-12-12 (#1593): "Side jobs: one named next trip with a route on tap and a free drive away"
+- [ ] 2026-12-12 (#1556): "Story: a playable alternative after declining Kebabulo, with chapter starts from WHAT NOW? and QUESTS"
+- [ ] 2026-12-12 (#1585): "First win: Kebabulo's chapter 1 from yes to the receipt in about four minutes with reading (engagement P08)"
+- [ ] 2026-12-13 (#1564): "Race rivals keep up through racing lines, known shortcuts and route choice; the catch-up shrinks only after that (chases plan phase 5)"
+- [ ] 2026-12-13 (#1564): "Police you can read: target marker, police on the minimap, five stars, capped fines (chases plan P1-P5, P7; helicopter later)"
+- [ ] 2026-12-13 (#1568): "One Codex launcher and sign-in for all threads (tools/codex_run.py, tools/codex_auth.py, skill codex)"
+- [ ] 2026-12-13 (#1588): "Research brief before every big gameplay/design plan (skill design-research, docs/research/)"
+- [ ] 2026-12-13 (#1578): "Driving feel: promote the controls trial's winners (centre, release, arrows, look-ahead) after F's phone route"
+- [ ] 2026-12-13 (#1577): "HUD messages: zones, length budget, reading budget per driving state, one queue"
+- [ ] 2026-12-13 (#1566): "Navigation: identify the chosen street entrance from the driver's view"
+- [ ] 2026-12-13 (#1566): "Navigation: Balanced minimap (solid route line, speed zoom, small car mark)"
+- [ ] 2026-12-13 (#1566): "Navigation: one road route for the map, arrow and turn hints"
+- [ ] 2026-12-13 (#1566): "Navigation: turn cues and Quiet, Balanced, and Clear looks"
+- [ ] 2026-12-13 (#1571): "R0a racer safety guards for long wrong-way hops, map-edge recovery, and chase retarget memory"
+- [ ] 2026-12-13 (#1572): "C4b: calibrate the real-car race bench against human traces, then gate win rates per race"
+- [ ] 2026-12-14 (#1617): Story guidance after the first job and cancellable food pickups
+- [ ] 2026-12-14 (#1605): "Seasons: the city follows the real date (summer café gardens, winter snow, Christmas Dec-Feb), with a setting to pin one"
+- [ ] 2026-12-15 (#1638): Verify the onboarding tickets and navigation handoff on the phone at standard and large text sizes.
+- [ ] 2026-12-15 (#1633): First-ten-minutes regression coverage for the tip jar, call and checkpoint resumption, tracking, workshop, phone tutorial and rescue directions.
+- [ ] 2026-12-15 (#1640): Chapter skip and replay (wallet v4, skip grants no credit)
+- [ ] 2026-12-15 (#1641): "Compare hard and Soft Low shadows on Medium and High with --gfx=pcf=off and --gfx=pcf=on before changing defaults"
+- [ ] 2026-12-15 (#1641): "Measure Low and Medium driving, winter, covered screens and the local minimap on Nothing and A56"
+- [ ] 2026-12-18 (#1681): "First minutes: Kebabulo rings while driving after the first delivery"
+- [ ] 2026-12-18: "Circle Back on floor 38: garage, Appeal, Time Trial, After Hours ghost, then the 2D race retires"
+- [ ] 2026-12-18 (#1685): "Opening: arrow to the first stand from GO, far drive drops the first delivery"
+- [ ] 2026-12-18 (#1685): "Opening and story: Kebabulo re-rings and STORY callback"
+- [ ] 2026-12-18 (#1689): "MDM: compare the roof neon, HOTEL neon and candelabra green with F's night photo; phone bench at the square and Wyzwolenia"
+- [ ] 2026-12-19 (#1697): "DESKA padel lawn and car park match the real club (phone check owed)"
+- [ ] 2026-12-19 (#1701): "Calls: the 112 line never slows friends' calls"
+- [ ] 2026-12-19 (#1705): "MDM: phone look at the central island bays (the lot bake's) and at the Wyzwolenia arcade piers"
+- [ ] 2026-12-19 (#1718): "Praga: Sobór św. Marii Magdaleny gold refit (L3) and Targowa 74 railway directorate modelled"
+- [ ] 2026-12-20 (#1752): (done): "Atlas Tower body remodelled from photos (white tile frame, round end, curtain wall)"
+- [ ] 2026-12-20 (#1734): "Mopeds and motorbikes in traffic you can knock over (rider fly-off, light car answer)"
+- [ ] 2026-12-20 (#1745): "Chain stores: every real store of the parody chains in its real building (BIEDRONIX done; FROGS, MIDL, ROSOMAK, HEJ BEJBE next)"
+- [ ] 2026-12-20 (#1757): "Circle Back: phone benches of the Low/Medium floor profile and a six-person level check"
+- [ ] 2026-12-20 (#1728): "Nightly first10-run green again (garage judged from when it is due)"
+- [ ] 2026-12-20 (#1841): "[ ] Launch time item 1: warmed pipelines kept (filter skip, final MSAA before the warm-up); before/after `pipelines:` lines on the iPhone 11 and the Nothing Phone"
+- [ ] 2026-12-20 (#1783): "The iPhone app plays well on Apple-silicon Macs (detection proved on a Mac run)"
+- [x] 2026-12-20 (#1770): "Night meet Phase A: active, fast, fair (A1 bugs, A2 shared finish, A3 no standing, A4 race gaps, A5 drag timing)"
+- [ ] 2026-12-20 (#1782): "Park corrections follow-up: verify the Krasińskich playground and carousel against photographs."
+- [ ] 2026-12-20 (#1792): "Teatr Narodowy windows (L2 site, Street View + 3D Tiles)"
+- [ ] 2026-12-20: "Living street S5b: predictive braking, brake lights, nose dip and bump recovery"
+- [ ] 2026-12-20: "Living street S5a2: horns for direct traffic obstructions"
+- [ ] 2026-12-20: "Traffic lamp rendering for turn signals, hazards, brakes and headlight flashes (S5v)"
+- [ ] 2026-12-20: "Living street S5c1: preserve the route, share lane occupancy and signal existing civilian lane changes"
+- [ ] 2026-12-20: "Living street S5c3: ordinary overtaking and safe returns"
+- [ ] 2026-12-20: "Living street S5m: road rules for lane changes and overtakes (lane graph queries)"
+- [ ] 2026-12-20: "Living street C1: document the traffic seam (T2) and establish the town census (T0)"
+- [ ] 2026-12-20: "Living street S5c2: signal and smooth existing civilian lane moves, parked-car bypasses and lane-ending merges"
+- [ ] 2026-12-20: "Living street S5a1: driver temperament and one waiting clock per obstruction"
+- [ ] 2026-12-20 (#1788): "City life: wild boar families in the parks (slice 1)"
+- [ ] 2026-12-21 (#1795): "Night look C8: review bridge deck lighting and river reflections in dry and wet night drives on both city paths"
+- [ ] 2026-12-21 (#1844): "Chain store fronts thin with their building when the car is behind it"
+- [ ] 2026-12-21 (#1814): "Chain stores: FROGS built into their real buildings, stamps by store"
+- [ ] 2026-12-21 (#1822): "Chain stores: MIDL, ROSOMAK and HEJ BEJBE built into their real buildings"
+- [ ] 2026-12-21 (#1802): "E1a roadside running club and cycling pack encounters"
+- [ ] 2026-12-21 (#1841): "[ ] Launch time: loading bar pacing, the warm-up in the final light, places without read-backs; first and second launch on the iPhone 11 and the Nothing Phone, before and after"
+- [ ] 2026-12-21: "Living street S5c3t: visible town overtakes and ordinary lane changes"
+- [ ] 2026-12-21 (#1815): "Street furniture pilot on Marszałkowska"
+- [ ] 2026-12-21 (#1806): "Street furniture: Warsaw's real lamps, signs and stop equipment by street (first street pilot, then the city)"
+- [ ] 2026-12-21 (#1795): Verify the night lighting on Most Świętokrzyski in the take-7 grade on both city paths.
+- [ ] 2026-12-22 (#1844): "Chain store signs keep their colours at night"
+- [ ] 2026-12-22 (#1870): "Eventful drives, pack 1: side-street scenes, a police pursuit, road works beside the road"
+- [ ] 2026-12-22 (#1849): "Night meet: left-bank route (Teatralny, Bankowy, Marszałkowska, the Chałubińskiego flyover)"
+- [ ] 2026-12-23 (#1836): "Night meet build 23: left-bank route (Teatralny, Bankowy, Marszałkowska, Aleje drag), PR0 of 6"
+- [ ] 2026-12-23 (#1839): "Night meet B23 A4: named rivals, nearest-rival gaps, lead horn and crowd answer (current course; Darek's Kapucyńska tip waits for the route move)"
+- [x] 2026-11-25 (#1071): "Beta values: kebab and first minutes"
+- [x] 2026-12-03 (#1365): Atrium Centrum, Atrium Plaza and Atrium Garden whole-building models from the landmark queue.
+- [x] 2026-12-03 (#1315): "Open Space Grand Prix: 2c the floor-45 look"; 3a the staff door, the look upgrade and 3b after hours stay open
+- [x] 2026-12-03 (#1318): "Landmarks: Stacja Filtrów Lindleya rebuilt whole, with facades and night lighting"
+- [x] 2026-12-03 (#1314): "TD-31 phase 1 PR 2: every height store saved and frozen, restore_heights gone"
+- [x] 2026-12-03 (#1320): "TD-31 phase 1 PR 3: seams between level pieces, the strip search deleted"
+- [x] 2026-12-03 (#1309): "TD-31 phase 1 PR 1: the walk check and main's height baseline"
+- [x] 2026-12-03 (#1282): "Tajny klient: livestream tasting"
+- [x] 2026-12-03: "Story: Tajny klient's race back feels like a race (F's playtest 2026-12-03)"
+- [x] 2026-12-03 (#1293): "Tajny klient: Kemal's shop is visible at the destination"
+- [x] 2026-12-03 (#1405): Row 237 of "Landmarks: every new building passes the facade sheet" for M36–M40.
+- [x] 2026-12-03: "Landmarks: Związek Nauczycielstwa Polskiego and Carpathia Office House"
+- [x] 2026-12-03: Queue #77, whole-building facades and night looks for Pałac Marii Radziwiłłowej and Sąd Rejonowy at Ogrodowa 51A
+- [x] 2026-12-03: row 68 of "Landmarks: every new building passes the facade sheet (tools/closeups.sh) against Street View"
+- [x] 2026-12-03: "Landmarks: every new building passes the facade sheet (tools/closeups.sh) against Street View" for queue row 43
+- [x] 2026-12-03: Row 45 City Centre landmark facade pass.
+- [x] 2026-12-03: "Landmarks: ibis Styles and ibis budget on Zagórna rebuilt whole, queue #54"
+- [x] 2026-12-03: "Landmarks: Wilcza hotel and Aleja Niepodległości 243 rebuilt whole, queue #56"
+- [x] 2026-12-03: "Landmarks: Pałac Teppera-Dückerta and Villa Bogoria rebuilt whole, queue #57"
+- [x] 2026-12-03: "Landmarks: every new building passes the facade sheet (tools/closeups.sh) against Street View" for queue row 59.
+- [x] 2026-12-03: "Landmarks: every new building passes the facade sheet (tools/closeups.sh) against Street View" for queue row 60.
+- [x] 2026-12-03 (#1370): Warsaw Towers and Dworzec Gdański in the whole-building landmark queue
+- [x] 2026-12-04: part of: "Per-phone quality: classes, frame target, live Auto rescue, new OBRAZ tab (plan of 2026-12-04)"
+- [x] 2026-12-04: "Side jobs: the kebab stand in the Tapczan crawl"
+- [x] 2026-12-04: "TD-31 phase 1 PR 4: level tags on roads and paths"
+- [x] 2026-12-04 (#1346): Aleje Jerozolimskie 85, 87 and 91 have whole-building models and day and night reviews.
+- [x] 2026-12-04: part of: "Per-phone quality: classes, frame target, live Auto rescue, new OBRAZ tab (plan of 2026-12-04)"
+- [x] 2026-12-05 (#1382): "Driving camera and controls rework: car balance (PR 4)"
+- [x] 2026-12-05 (#1377): "Driving camera and controls rework: rising chase camera (PR 3)"
+- [x] 2026-12-05 (#1375): "Driving camera and controls rework: steering fixes (PR 2)"
+- [x] 2026-12-05 (#1368): "Left: walls, fences and rails that look real": "W4 the panel trial, W5 every light type as a panel, W6 panels that fall and stand again" (now what players get; W7 to W10's line stays open for W10's sweeps)
+- [x] 2026-12-10 (#1474): "Fun drives quick wins: hazards van on the route"
+- [x] 2026-12-10 (#1471): "First win: the first racer"
+- [x] 2026-12-10 (#1495): "Characteristic places: modelled (Resort / Bielańska 1)"
+- [x] 2026-12-10 (#1466): "Build 20 plan v3 thread 4: route-aware city encounters"
+- [x] 2026-12-10 (#1475): "Living city: funny lines pack (lockers, hazard drivers, parking activist, Frogs, radio ads)"
+- [x] 2026-12-10 (#1482): "Story: chapter 2 by helicopter right after Kebabulo"
+- [x] 2026-12-10 (#1454): "Build 20 plan v3 thread 4: texts and city life" (bump lines, host in quests, new-player quiet)
+- [x] 2026-12-10 (#1470): "Wybrzeże Kościuszkowskie blocks across Skwer Cubryny" (background for the Pawilon reel)
+- [x] 2026-12-11 (#1496): "Story: the chair race as a chapter (7 chapters)"
+- [x] 2026-12-11 (#1526): "Pawilon Tańca reel: the riverside scene in the reel frame (posed riders, cars and boat; fronts, steps, deck, life)"
+- [x] 2026-12-11 (#1503): "Pawilon Tańca reel: Palomka, the sand deck restaurant and the background buildings"
+- [x] 2026-12-11 (#1503): "Pawilon Tańca reel: the Vistula viewing point (Punkt widokowy)"
+- [x] 2026-12-11 (#1535): "BUW corner rebuilt from Street View (rotunda, portal, Boskajola)"
+- [x] 2026-12-11 (#1527): "Map: office towers at the Browary meet read as closed buildings"
+- [x] 2026-12-12 (#1558): "S3: a lively 11:00 opening"
+- [x] 2026-12-12 (#1557): "S2a: count street events properly and establish the phase 1 baseline"
+- [x] 2026-12-12 (#1562): "S4: walkers where the camera goes"
+- [x] 2026-12-13 (#1700): "Empty ground: test orthophoto ground classification in three districts"
+- [x] 2026-12-13 (#1569): "Interface design system v2: map screen (tabs, chips, place ticket, light/night look)"
+- [x] 2026-12-13 (#1573): R0b, classify legacy race shortcuts and check live pavement crossings before committing.
+- [x] 2026-12-13 (#1569): "Interface design system v2: title and loading (reel logo, neon tips, queued tap)"
+- [x] 2026-12-13 (#1576): "Interface design system v2: phase 0 (measure + verified UI bugs)"
+- [x] 2026-12-13 (#1569): "Interface design system v2: phase 1 foundation (tokens, game-owned UI font, one text-measuring path, checks)"
+- [x] 2026-12-14 (#1594): "Aleje Jerozolimskie reel: every house in the frame modelled from 3D Tiles and photos"
+- [x] 2026-12-14 (#1617): "First minute: controls, free drive, arrow, first delivery"
+- [x] 2026-12-14 (#1624): "Side jobs: orders end only when the player truly gives up"
+- [x] 2026-12-14 (#1628): "Rescue: result cards say what happened"
+- [x] 2026-12-14 (#1620): "Interface design system v2: screens built to the v3 mock-ups"
+- [x] 2026-12-14 (#1604): "Guards: modelled houses never lost (site-key baseline, ADR-0041)"
+- [x] 2026-12-14 (#1616): "Osiedle Za Żelazną Bramą: eleven blocks as a model with its own skin" (now rebuilt from 3D Tiles and Street View)
+- [x] 2026-12-16 (#1643): "Plac Bankowy remodel (Corazzi palace, east block, tower base)"
+- [x] 2026-12-17 (#1670): "Night-drive reel places: Apteka Ujazdowska"
+- [x] 2026-12-17 (#1660): "Traffic: nothing stands stuck for good"
+- [x] 2026-12-17 (#1646): "Daily Codex review: fix S2 the same day"
+- [x] 2026-12-17 (#1662): "Metro entrances true to the 3D view"
+- [x] 2026-12-17 (#1664): "Metro entrances true to the 3D view" stays open for lifts
+- [x] 2026-12-17 (#1651): "Winter look: no summer colours under snow"
+- [x] 2026-12-17 (#1654): "Winter look: no summer colours under snow"
+- [x] 2026-12-18 (#1699): "Circle Back: the web game's intro, standings and incident replay on floor 38"
+- [x] 2026-12-18 (#1692): "Circle Back: the web game's solo modes on floor 38"
+- [x] 2026-12-18 (#1686): "CI: keep every step well under its limit"
+- [x] 2026-12-18 (#1684): "Night: lit shop streets" (Nowy Świat joins Marszałkowska, Jerozolimskie, Ujazdowskie)
+- [x] 2026-12-18 (#1688): "Kopernik riverside: Pawilon 512 from photos"
+- [x] 2026-12-19 (#1712): "Schodki nad Wisłą Phase B: food on the upper promenade" (detail pass)
+- [x] 2026-12-19 (#1715): "Landmarks: Kino Muranów whole complex"
+- [x] 2026-12-19 (#1703): "Save data robust against damaged files"
+- [x] 2026-12-19 (#1708): "Save data robust against damaged files"
+- [x] 2026-12-20 (#1724): "Landmarks: Kino Muranów whole complex" (the surroundings)
+- [x] 2026-12-20 (#1800): "Landmarks: remodel the regional planning office slab"
+- [x] 2026-12-20 (#1791): "Metro entrances: Rondo ONZ (step 1 of 3)"
+- [x] 2026-12-20 (#1789): "Winter look: snow is not rain"
+- [x] 2026-12-20 (#1774): "Towers master plan: The Form (Pańska 97)"
+- [x] 2026-12-20 (#1779): "UI: Night ticket icons"
+- [x] 2026-12-20 (#1726): "Seasons: winter look"
+- [x] 2026-12-21 (#1813): "Night-drive reel places: Plac Trzech Krzyży forecourt"
+- [x] 2026-12-21 (#1819): "Android: Google Play build and updates"
+- [x] 2026-12-21 (#1824): "Night meet: spot clear of festive props"
+- [x] 2026-12-21 (#1821): "Beta: feedback easy to find"
+- [x] 2026-12-21 (#1828): "Driving feel: realistic handling as default"
+- [x] 2026-12-21: "S7a: shared route-ahead geometry and honest exposure"
+- [x] 2026-12-21: "E1b: small crashes and traffic reacting to them"
+- [x] 2026-12-22 (#1848): "Night-drive reel places: Plac Trzech Krzyży forecourt"
+
 ### Added by change notes, folded 2026-11-30
 
 The v1.0 lines the change notes of 2026-11-12 to 2026-11-30 added (`tools/changelog.py --fold`, architecture plan
@@ -26,7 +307,7 @@ Added, and no note marked them done (95). Most were built by the pull request th
 - [ ] "St Alexander's church rebuilt from photos (F, 2026-11-13, churches review order 2)" (2026-11-13 #731)
 - [ ] "[ ] Building pipeline: the ranked changes in docs/design/building-pipeline-review.md (F, 2026-11-13)" (2026-11-13 #706)
 - [ ] "Jesuit church (Sanktuarium Matki Bożej Łaskawej) rebuilt from F's photos on the facade kit (F, 2026-11-13, churches review, Old Town set)" (2026-11-13 #734)
-- [ ] "Race difficulty option (F, 2026-11-13, later): easier / harder rivals by skill, after step 6a" (2026-11-13 #691)
+- [x] "Race difficulty option (F, 2026-11-13, later): easier / harder rivals by skill, after step 6a" (2026-11-13 #691)
 - [ ] "Church of the Holiest Saviour and Plac Zbawiciela's colonnades rebuilt from photos (F, 2026-11-13, churches review order 1)" (2026-11-13 #702)
 - [ ] "Landmarks: the B kit churches rebuilt from photos, one per pull request" (1 of 13 done) (2026-11-14 #764)
 - [ ] "Katedra polowa rebuilt whole from F's photos on the facade kit (F, 2026-11-13, churches review, Old Town set)" (2026-11-14 #741)
@@ -93,10 +374,10 @@ Added, and no note marked them done (95). Most were built by the pull request th
 - [ ] "Landmarks: facade kit covers Warsaw's building types (lean parts II), budgets counted from the plan" (2026-11-28 #1186)
 - [ ] "Landmarks: every new building passes the facade sheet (tools/closeups.sh) against Street View" (2026-11-28 #1175)
 - [ ] "Landmarks: Słomińskiego 5 and 7, Apartamenty Murano, Gdański Business Center v3, Babka Tower v3 (facade recipe)" (2026-11-28 #1178)
-- [ ] "Old Town and Krakowskie: roofs and fronts true to the 3D Tiles views (roofs done for the Old and New Town and Krakowskie Przedmieście)" (2026-11-28 #1185)
+- [x] "Old Town and Krakowskie: roofs and fronts true to the 3D Tiles views (roofs done for the Old and New Town and Krakowskie Przedmieście)" (2026-11-28 #1185)
 - [ ] "Old Town and Krakowskie: roofs and fronts true to the 3D Tiles views (roofs done for the Old and New Town)" (2026-11-28 #1176)
 - [ ] "Story: the opening on for everyone, the call hold, Kuba rings next (story PR 2 of 6)" (2026-11-28 #1190)
-- [ ] "Story: HISTORIA tab in QUESTS, the six chapters in order with gold and silver (story PR 4 of 6)" (2026-11-28 #1184)
+- [x] "Story: HISTORIA tab in QUESTS, the six chapters in order with gold and silver (story PR 4 of 6)" (2026-11-28 #1184)
 - [ ] "CI: one map setup per run, shards of at most ~35 min of checks" (2026-11-29 #1215)
 - [ ] "Story: the city reacts, radio and seen-again lines (story PR 6 of 6, part 1)" (2026-11-29 #1205)
 - [ ] "Story: the dawn dedication, the story's ending (story PR 6 of 6, part 2)" (2026-11-29 #1207)
@@ -113,7 +394,7 @@ Added, and no note marked them done (95). Most were built by the pull request th
 - [ ] "Story: the vinyl line opens a PÓŁNOC FM track (story leftovers)" (2026-11-29 #1212)
 - [ ] "Night look plan C5: floodlit stone, part 1 (Castle, Zygmunt, Teatr Wielki, Politechnika, Sejm)" (2026-11-30 #1231)
 - [ ] "Night look plan C5: floodlit stone, part 2 (Plac Bankowy, Zachęta, Zbawiciela, św. Aleksandra)" (2026-11-30 #1233)
-- [ ] "Night lighting: one table of numbers and shared globals (PRs 2 to 4 of the night system audit)" (2026-11-30 #1239)
+- [x] "Night lighting: one table of numbers and shared globals (PRs 2 to 4 of the night system audit)" (2026-11-30 #1239)
 - [ ] "Night look plan C3: sky glow on walls (strength 1.2)" (2026-11-30 #1238)
 - [ ] "Night look plan C8: bridges and river (Świętokrzyski lit pylon and stays)" (2026-11-30 #1235)
 - [ ] "Night look plan C4: tower crowns inventory and sign fixes (UNIT, Skyliner)" (2026-11-30 #1241)
@@ -830,7 +1111,7 @@ Ticked, with no line of their own in this file (90):
 - [ ] **Rooftop run** (F, 2026-11-13; BACKLOG "Rooftop run"): a side job on the Activity kit that drives a photographer between the rooftop clubs PEVEL 27, THE WJU (Spektrum Tower, PR #703) and "the roof" (which roof is open in QUESTIONS); queued, new work is stopped
 - [ ] **"Betonowy album", collect every modernist building** (F, 2026-11-03; docs/design/modernism-collection.md section 2): Pani Wanda's lost slides as Fotka Kadr shots, five story slides, the Emilia then card, the "Betonowa" paint for the whole album. Designed, not built; ships with the nine ★ buildings and grows as M1-M17 land
 - [x] **Bar-crawl taxi quests** (F, 2026-11-04): drive a company of 3-5 through three famous bars (the parody fascias on Nowogrodzka, Mazowiecka, Wilcza, the Powiśle viaduct, the boulevard, the Party House, Praga) against the clock. Done 2026-11-07: `bar_crawl.gd`, four groups and four routes, the stays at the kerb, the mood and the pay, a night call (20:00-04:00); `check_bar_crawl` in verify. Stamps, the phone feel test and more routes in BACKLOG "Bar-crawl taxi quests, next steps"
-- [ ] **Vitkac quests** (F, 2026-11-03; backlog "Vitkac quests and ride stories"): the black-stone luxury block on Bracka as a quest place, with the quests built around it. Not started; the landmark is the 2026-11-03 photo build (PR #385)
+- [x] **Vitkac quests** (F, 2026-11-03; backlog "Vitkac quests and ride stories"): the black-stone luxury block on Bracka as a quest place, with the quests built around it. Built (PR #1291); the landmark is the 2026-11-03 photo build (PR #385)
 - [x] **Every Podwózka ride gets its own passenger story** (F, 2026-11-03; built 2026-11-07, F's "taxi rides with stories"): 18 story passengers in `data/taxi_stories.json`, each driven to a real place (Warsaw Spire, Pałac Kultury, Dworzec Centralny, Hala Koszyki, Hala Mirowska, the Nowy Świat pavilions, the Royal Castle, Varso, Złote Tarasy, Bazar Polna, BUW, Park Ujazdowski, Kopernik, the Stadium, Teatr Wielki, Pod Gigantami, the Powiśle UFO's jazz, the Presidential Palace) (Mordor's Kamil, a film star incognito, a słoik, Zbawix's hipster, Pani Krysia, a stag-party tourist, a Krakus, an influencer live, a rival app's driver, Pan Mietek, a student, Pimpuś the dachshund, a pigeon startup, the Pasatini's brother, a night ghost, a first date, a jazz saxophonist, a beekeeper getting a medal at the Presidential Palace) tell three lines on the way and ask one question on a two-answer card: the answer changes the tip and a good talk is +½ star; the outro is on the result card; in turn, unheard ones first (`taxi_stories.gd`, `check_rides`). Open: F's pass on the texts, the Wilanów-Vitkac couple (needs a far pickup), voices
 - [x] Photo mode no longer lets the car reverse into buildings (its hold parks the car and puts it
       back on close), and the pause card's JAZDA tab has POMOC DROGOWA · unstuck, the tow to the
