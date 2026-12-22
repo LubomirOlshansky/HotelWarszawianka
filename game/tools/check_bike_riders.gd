@@ -51,6 +51,7 @@ var _hits: Array = []
 var _ups: Array = []
 ## The throw matrix's line for the OK print.
 var _matrix := ""
+var _wreck_racers := ""
 
 
 func _initialize() -> void:
@@ -128,11 +129,12 @@ func _run() -> void:
 	_check_throw_matrix(traffic)
 	_check_rest(traffic)
 	_check_wreck(traffic)
+	_check_wreck_racers(traffic)
 	_check_run(traffic)
 	await _check_wall(traffic)
 	if problems.is_empty():
-		print("check_bike_riders: OK (%d bikes at once, %d kinds, hit kept %.2f, throws %d; matrix %s)" % [most, shapes.size(),
-				float(_hits[0][2]) if not _hits.is_empty() else 0.0, traffic.bikes.thrown, _matrix])
+		print("check_bike_riders: OK (%d bikes at once, %d kinds, hit kept %.2f, throws %d; matrix %s; wreck %s)" % [most, shapes.size(),
+				float(_hits[0][2]) if not _hits.is_empty() else 0.0, traffic.bikes.thrown, _matrix, _wreck_racers])
 		quit(0)
 	else:
 		for p in problems:
@@ -475,6 +477,72 @@ func _check_wreck(traffic: Traffic) -> void:
 		t += 1.0 / 60.0
 	_expect(traffic.wreck_count() == 0, "7: the wreck stayed after its crash")
 	_expect(w == null or (not w.active and w.reg < 0), "7: the cleared wreck still holds its lane")
+
+
+## 7b (audit 22 Dec): a rival in racer mode and a police car on a chase, each coming up the lane of
+## a fresh wreck, get past it while it lies there (they go round it, as round any parked car) rather
+## than queueing for the crash's 14 s; how long each took is in the status line.
+func _check_wreck_racers(traffic: Traffic) -> void:
+	var bikes: BikeRiders = traffic.bikes
+	bikes.rays = false
+	var hit := traffic.graph.snap(AT, 40.0)
+	if hit.is_empty():
+		return
+	var e: int = hit[0]
+	var lane: int = hit[1]
+	var s: float = hit[2]
+	var q := traffic.graph.point_at(e, s, traffic.graph.lane_offset(e, lane))
+	var y: float = traffic.map.call("drive_height", q.x, q.y, 0.0) if traffic.map != null and traffic.map.has_method("drive_height") else 0.0
+	var at := Vector3(q.x, y, q.y)
+	var dir := traffic.graph.direction(e, s)
+	var yaw := atan2(-dir.x, -dir.y)
+	var stops: PackedFloat32Array = traffic.graph.e_stops[e]
+	traffic.graph.e_stops[e] = PackedFloat32Array()
+	var notes: Array[String] = []
+	for who in ["rival", "police"]:
+		for c0 in bikes.crashes:
+			if c0.on and c0.b_down:
+				bikes.bike_cleared.emit(bikes.crashes.find(c0))
+			c0.on = false
+			c0.b_down = false
+		bikes.throw(BikeRiders.SKUTER, Color.WHITE, at, yaw, Vector3.ZERO, Vector3(dir.x, 0, dir.y) * 0.5, at - Vector3(dir.x, 0, dir.y) * 2.0, 2.6)
+		var c: BikeRiders.Crash = null
+		for k in bikes.crashes:
+			if k.on:
+				c = k
+		var t := 0.0
+		while t < 3.0 and not c.b_down:
+			bikes.step(1.0 / 60.0)
+			t += 1.0 / 60.0
+		var ws := traffic.graph.project(e, Vector2(c.bp.x, c.bp.z))
+		var d: Traffic.Driver = traffic.add_crazy(e, lane, maxf(ws - 20.0, 1.0), 1) if who == "rival" else traffic.add_police(e, lane, maxf(ws - 20.0, 1.0))
+		if d == null:
+			problems.append("7b: no %s to drive up to the wreck" % who)
+			continue
+		d.persistent = true
+		if who == "police":
+			d.chase = true
+		d.v = 10.0
+		var past := -1.0
+		var t0 := t
+		while c.on and c.b_down and t - t0 < 10.0:
+			traffic.call("_process", 1.0 / 60.0)
+			bikes.step(1.0 / 60.0)
+			t += 1.0 / 60.0
+			if d.edge != e or (not d.in_conn and d.ls > ws + 2.0):
+				past = t - t0
+				break
+		d.persistent = false
+		traffic.remove(d)
+		_expect(past >= 0.0, "7b: a %s waited behind the lying bike for %.0f s" % [who, t - t0])
+		notes.append("%s past in %.1f s" % [who, past])
+	traffic.graph.e_stops[e] = stops
+	for c0 in bikes.crashes:
+		if c0.on and c0.b_down:
+			bikes.bike_cleared.emit(bikes.crashes.find(c0))
+		c0.on = false
+		c0.b_down = false
+	_wreck_racers = ", ".join(notes)
 
 
 ## 8 (phase B): up again, the rider runs back to his lying bike: only once it lies still, at most

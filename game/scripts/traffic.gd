@@ -1530,6 +1530,8 @@ func _process(dt: float) -> void:
 			visible_count += 1
 		i += 1
 	_frame_dt = dt
+	if not _wrecks.is_empty():
+		_wrecks_give_way()
 	_write(dt)
 	if count_overlaps:
 		_count_overlaps()
@@ -2727,7 +2729,9 @@ func add_parked_car(e: int, s: float, at: Vector3, yaw: float, block_lane: int, 
 ## its level) it blocks nothing.
 const WRECK_SNAP := 1.6
 const WRECK_SIZE := Vector3(0.9, 0.7, 2.0)
-## Crash id (bike_riders.gd crashes index) -> its blocking driver.
+## Crash id (bike_riders.gd crashes index) -> its blocking driver. Only `_on_bike_cleared` ever
+## drops one (persistent: the band's remove() and the bike-hit sweep leave it alone), so the map
+## never holds a driver the pool has handed to another car.
 var _wrecks := {}
 
 
@@ -2786,6 +2790,22 @@ func bike_way_clear(from: Vector3, to: Vector3) -> bool:
 			if p.distance_to(Geometry2D.get_closest_point_to_segment(p, a, b)) < WAY_ROOM + d.length * 0.5:
 				return false
 	return true
+
+
+## A lying bike stops the town's cars, not a race or a chase (audit 22 Dec: a rival or a police car
+## queued behind it for the crash's 14 s changed how a race played): once a racer or a chaser is
+## within WRECK_GIVE m behind it in its lane, the wreck leaves the lane (it stays drawn; they squeeze
+## past it) until its crash ends.
+const WRECK_GIVE := 40.0
+func _wrecks_give_way() -> void:
+	for w: Driver in _wrecks.values():
+		if w.reg < 0:
+			continue
+		for o: Driver in _lane_cars[w.reg]:
+			if o != w and o.ls < w.ls and w.ls - o.ls < WRECK_GIVE and (o.chase or racing_mode(o)):
+				_lane_cars[w.reg].erase(w)
+				w.reg = -1
+				break
 
 
 ## Wrecks lying in lanes now (the checks).
