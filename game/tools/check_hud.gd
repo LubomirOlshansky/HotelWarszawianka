@@ -1424,6 +1424,8 @@ func _check_police_marks(hud: CanvasLayer) -> void:
 	var drawn := func(patrols: PackedVector3Array, radars: PackedVector4Array, blocks: PackedVector4Array) -> Array:
 		hud.set_police_marks(none2, none2, none2, patrols, radars, blocks)
 		hud.call("_tri_begin")
+		for z in radars:
+			hud.call("_radar_strip", centre, hud.get("_mini_scale"), z)
 		hud.call("_police_marks_on", centre, hud.get("_mini_scale"))
 		var far := 0.0
 		var pts: PackedVector2Array = hud.get("_tri_pts")

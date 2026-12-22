@@ -4651,7 +4651,8 @@ func _paint_minimap_overlay() -> void:
 			var base := at + d * (rad + 1.2 * pt)
 			_tri(tip + d * 1.2 * pt, base + side * 1.35, base - side * 1.35, OUTLINE, OUTLINE, OUTLINE)
 			_tri(tip, base + side, base - side, Color.WHITE, Color.WHITE, Color.WHITE)
-	_police_marks_on(centre, s)
+	for z in _radar_marks:
+		_radar_strip(centre, s, z)
 	# Loop 3g-1: known speed traps (a small hair dryer in police blue) and the chasers (blue and
 	# red in turns, a white outline), within the minimap's reach.
 	for q in _trap_marks:
@@ -4702,6 +4703,7 @@ func _paint_minimap_overlay() -> void:
 			var r := ((q - _mini_car) * s).rotated(_mini_yaw).limit_length(_mini_radius - 6.0 * pt)
 			_tri_fan(centre + r, 4.2 * pt, 0.0, TAU, Color(CARD_BG, 0.85))
 			_tri_ring(centre + r, 2.6 * pt, 4.2 * pt, 0.0, TAU, Color(HIDE_GREEN, glow))
+	_police_marks_on(centre, s)
 	var flip := lights_flip(200)
 	for i in _police_marks.size():
 		var r := ((_police_marks[i] - _mini_car) * s).rotated(_mini_yaw)
@@ -4758,10 +4760,8 @@ static func limit_sign_at(radius: float) -> Vector2:
 	return Vector2.ONE * radius * (1.0 + sqrt(0.5))
 
 
-## Patrols, armed radars' strips and roadblocks into the batch, under the traps' dryers and the chasers.
+## Patrols and roadblocks into the batch, over the places' marks ("?", "!") and under the chasers.
 func _police_marks_on(centre: Vector2, s: float) -> void:
-	for z in _radar_marks:
-		_radar_strip(centre, s, z)
 	for u in _patrol_marks:
 		var off := Vector2(u.x, u.y) - _mini_car
 		var r := (off * s).rotated(_mini_yaw)
