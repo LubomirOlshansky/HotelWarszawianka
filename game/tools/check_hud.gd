@@ -4028,6 +4028,19 @@ func _check_strip_centre(hud: CanvasLayer, tag: String) -> void:
 			if absf((hud.get("stick") as Vector2).x) < 0.999:
 				problems.append("%s strip (%s): begun at the screen's edge, one way stops at %.2f of full" % [tag, side, (hud.get("stick") as Vector2).x])
 		_press(hud, 0, Vector2(edge, o.y - 80.0 * pt), false)
+		for off: float in [14.0, 25.0, 40.0]:  # a thumb landing near the edge does not steer by itself
+			var land := Vector2(wide - off * pt if lefty else off * pt, o.y - 80.0 * pt)
+			_press(hud, 0, land, true)
+			var start: float = (hud.get("stick") as Vector2).x
+			_slide(hud, 0, Vector2(wide if lefty else 0.0, land.y))
+			var out: float = absf((hud.get("stick") as Vector2).x)
+			_slide(hud, 0, land + Vector2((-90.0 if lefty else 90.0) * pt, 0.0))
+			var inward: float = absf((hud.get("stick") as Vector2).x)
+			_slide(hud, 0, land)
+			var back: float = (hud.get("stick") as Vector2).x
+			if absf(start) > 0.001 or absf(back) > 0.001 or out < 0.999 or inward < 0.999:
+				problems.append("%s strip (%s): %.0f pt from the edge it lands at %.2f, reaches %.2f / %.2f and comes back to %.2f" % [tag, side, off, start, out, inward, back])
+			_press(hud, 0, land, false)
 	hud.set_left_handed(false)
 	hud.release_all()
 

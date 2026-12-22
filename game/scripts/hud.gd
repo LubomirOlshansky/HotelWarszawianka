@@ -616,6 +616,8 @@ var _stick_origin := Vector2.ZERO
 var _stick_point := Vector2.ZERO
 ## The slider loop: when the stick's thumb came down (ms), for the knob's growth.
 var _stick_down_ms := 0
+## The shortest travel (pt) from the strip's centre to the screen's edge (`_strip_to`).
+const STRIP_EDGE := 12.0
 ## The steering thumb landed on the hinted strip: it is never taken into a pinch.
 var _strip_anchor := false
 ## The controls plan PR 2: a second finger that may become a pinch with the steering thumb (-1 none),
@@ -5752,11 +5754,14 @@ func _near_pedals(p: Vector2) -> bool:
 ## The steering strip: left / right only. Its centre stays put until the thumb lifts, and travel stops
 ## at the strip's end, so the thumb back where it started always steers straight (F 2026-12-22). A
 ## centre that followed the thumb left 7 / 27 / 85 % of lock the wrong way after a 50 / 60 / 80 pt swipe.
+## Near the screen's edge the travel towards it is only what the glass has left, still to full lock.
 func _strip_to(p: Vector2) -> void:
-	var radius := STICK_R * pt
-	var dx := clampf(p.x - _stick_origin.x, -radius, radius)
+	var dx := p.x - _stick_origin.x
+	var glass := _stick_origin.x if dx < 0.0 else _screen.x - _stick_origin.x
+	var reach := clampf(glass, STRIP_EDGE * pt, STICK_R * pt)
+	dx = clampf(dx, -reach, reach)
 	_stick_point = Vector2(_stick_origin.x + dx, _stick_origin.y)
-	stick = Vector2(dx / radius, 0.0)
+	stick = Vector2(dx / reach, 0.0)
 
 
 ## The slider loop: whether `p` is on the hinted strip (its plate and STRIP_HINT_GRACE round it),
@@ -6009,10 +6014,9 @@ func _input(event: InputEvent) -> void:
 					_stick_origin = Vector2(_strip_hint_centre().x, touch.position.y)
 					_strip_to(touch.position)
 				elif scheme == CLASSIC and not flying:
-					# The centre no longer follows the thumb, so a strip begun at the screen's edge
-					# keeps its whole travel on the glass: both ways still reach full lock.
-					var reach := STICK_R * pt
-					_stick_origin.x = clampf(touch.position.x, reach, maxf(reach, _screen.x - reach))
+					# The thumb's own place steers straight. Only on the last STRIP_EDGE pt of the
+					# glass does the centre sit inside it, so that way still reaches full lock.
+					_stick_origin.x = clampf(touch.position.x, STRIP_EDGE * pt, _screen.x - STRIP_EDGE * pt)
 					_strip_to(touch.position)
 			elif touch.position.y > _row_bottom():
 				# The follow-camera loop: a second finger while the stick's finger has hardly moved
