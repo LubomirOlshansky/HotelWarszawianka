@@ -194,6 +194,10 @@ const TOWERS := [
 	{"key": "babka", "osm": "Babka Tower", "style": S_PUNCHED, "glass": "#d9d8d3", "roof": "#9b9794", "sign": "WEKTRA",
 			"sign_col": Color(0.3, 0.45, 1.0), "babka": true,
 			"with": [Vector2(-2739.5, -2255.0)]},  # the 34 m office block round its foot (_babka_block)
+	# Atlas Tower (Al. Jerozolimskie 123A, 1999, 116 m; spec atlas-tower.md, _build_atlas_tower):
+	# white ceramic-tiled piers, mirror-blue NNW cylinder with three overhanging white rings,
+	# wide west curtain wall, stepped 116 m east wing, and white podium with proud blue entrance bay.
+	{"key": "atlas_tower", "osm": "Atlas Tower", "style": S_MIRROR, "glass": "#1e3d70", "roof": "#5a5d5f"},
 ]
 
 ## The info cards: name, then Polish and English lines. Facts kept to what is certain.
@@ -458,6 +462,9 @@ const INFO := {
 	"wtt": ["Warsaw Trade Tower",
 			"208 m z iglicą. Ciemnoniebieski szklany walec, beżowa kamienna ściana z oknami i srebrna korona. Otwarty w 1999 roku.",
 			"208 m with its spire. A dark blue glass drum, a beige stone wall of windows and a silver crown. Opened in 1999."],
+	"atlas_tower": ["Atlas Tower",
+			"116 m przy placu Zawiszy. Biała krata z płytek, lustrzany walec i trzy obręcze pod dachem.",
+			"116 m by Plac Zawiszy. White tiled piers, a mirror cylinder and three rings at the crown."],
 	"skyliner": ["Skyliner",
 			"195 m przy rondzie Daszyńskiego.",
 			"195 m by Rondo Daszyńskiego."],
