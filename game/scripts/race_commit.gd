@@ -48,10 +48,11 @@ static func lock_if_due(traffic: Traffic, d: Traffic.Driver) -> bool:
 	return state.locked
 
 
-## The lane-move owner cancels a request or starts a checked return to the source lane.
+## The lane-move owner cancels a request, or ends a crossing where the car stands: it keeps its
+## footprint while it recentres on the lane it is in.
 static func interrupt_lane_move(traffic: Traffic, d: Traffic.Driver) -> void:
 	if d.move_request >= 0 or d.move_reservation >= 0:
-		traffic._lane_moves.interrupt(traffic, d)
+		traffic._lane_moves.interrupt(traffic, d, true)
 
 
 ## Transfer lane ownership without delaying the forward cursor. Ordinary traffic

@@ -21,6 +21,7 @@
 #                                        game/data/race_bench.json (when a change moves a mark on purpose)
 #   tools/race_bench.sh --real-car [--cohort=pro|avg|novice] [--catch=on|off] [--runs=N]
 #                                        real player car, graph-only JSON and Markdown (default 3 draws)
+#                                        --only=meet --traffic=low|busy selects the night pack and traffic
 #                                        --guard runs the quick checks and a reordered two-worker replay
 #                                        --stock uses the starter hatch without garage upgrades
 #                                        --traffic=empty|low|normal|busy (heavy aliases busy, default low)

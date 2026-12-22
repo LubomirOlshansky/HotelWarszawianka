@@ -62,6 +62,8 @@ func _initialize() -> void:
 
 ## The first match and its warm-up can be played without a touch or key.
 func _pad() -> void:
+	var old_size := root.size
+	root.size = Vector2i(1280, 720)
 	var view := PadelMatch.new()
 	root.add_child(view)
 	view.enter({"howto": true})
@@ -90,6 +92,21 @@ func _pad() -> void:
 	motion.axis_value = 0.0
 	Input.parse_input_event(motion.duplicate() as InputEventJoypadMotion)
 	Input.flush_buffered_events()
+	for what: int in [Node.NOTIFICATION_APPLICATION_FOCUS_OUT, Node.NOTIFICATION_WM_WINDOW_FOCUS_OUT, Node.NOTIFICATION_APPLICATION_PAUSED]:
+		var key := InputEventKey.new()
+		key.keycode = KEY_W
+		key.pressed = true
+		view._input(key)
+		var touch := InputEventScreenTouch.new()
+		touch.index = 5
+		touch.position = Vector2(4.0, root.get_visible_rect().size.y * 0.8)
+		touch.pressed = true
+		view._input(touch)
+		if view._keys == Vector2.ZERO or not view._stick_on:
+			_fail("MAC-5: fixture did not capture Padel's key and touch stick")
+		view.notification(what)
+		if view._keys != Vector2.ZERO or view._stick_on or not view._touches.is_empty() or view._pad_stick != Vector2.ZERO:
+			_fail("MAC-5: Padel kept a held control after notification %d" % what)
 	var back := InputEventJoypadButton.new()
 	back.button_index = JOY_BUTTON_B
 	back.pressed = true
@@ -101,6 +118,7 @@ func _pad() -> void:
 		_fail("E14: pad B (twice) did not leave Padel")
 		view.leave()
 	view.free()
+	root.size = old_size
 
 
 ## Build 20 plan T2 (Astra hunt A02, A21, A25): the match is settled on the point that decides it: a

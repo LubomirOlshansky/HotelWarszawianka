@@ -23,6 +23,8 @@ const RACER_CRAWL_SPEED := 4.0
 const CRAWL_LOOK := 3.0
 const CRAWL_SAMPLE := 0.25
 const CRAWL_MARGIN := 0.08
+## The rounding of one sweep sample along a contact, metres.
+const SCRAPE_SLACK := 0.002
 const CRAWL_TRAFFIC_STEP := 0.05
 
 var episodes := 0
@@ -91,7 +93,7 @@ static func bypass_protected(traffic: Traffic, d: Traffic.Driver) -> bool:
 ## normal look at that rival is replaced by a slow sweep of the actual bodies.
 static func box_priority(traffic: Traffic, box: Traffic.Driver, approach: Traffic.Driver) -> bool:
 	return box.in_conn and not Traffic.racing_mode(box) and box.v <= CRAWL_SPEED \
-			and box.move_state == Manners.Move.IDLE and box.move_reservation < 0 \
+			and box.move_state < Manners.Move.SIGNAL_AND_CHECK and box.move_reservation < 0 \
 			and competitive(traffic, approach) and not approach.in_conn and approach.v < 0.5 \
 			and approach.recovery != null and approach.recovery.age >= approach.recovery.notice_at
 
@@ -100,7 +102,7 @@ static func box_priority(traffic: Traffic, box: Traffic.Driver, approach: Traffi
 ## blocking a short-wait racer. The caller replaces only its crossing look.
 static func clearing_box(traffic: Traffic, box: Traffic.Driver, merging: bool) -> bool:
 	if not traffic.active_recovery or box.back != Traffic.BACK_NONE or box.v > CRAWL_SPEED \
-			or box.move_state != Manners.Move.IDLE or box.move_reservation >= 0:
+			or box.move_state >= Manners.Move.SIGNAL_AND_CHECK or box.move_reservation >= 0:
 		return false
 	var g := traffic.graph
 	var in_box := box.in_conn or box.s - g.e_s0[box.edge] <= Traffic.PATH_EXIT
@@ -174,7 +176,7 @@ func can_crawl(d: Traffic.Driver, crossing: bool) -> bool:
 	var committed_cut := short_waits and d.in_conn
 	return (age >= wait or (short_waits and d.held_up >= wait)) \
 			and d.v <= crawl_speed() and d.back == Traffic.BACK_NONE \
-			and (not d.on_cut or committed_cut) and not d.cut_pending and d.pass_t <= 0.0 and d.move_state == Manners.Move.IDLE \
+			and (not d.on_cut or committed_cut) and not d.cut_pending and d.pass_t <= 0.0 and d.move_state < Manners.Move.SIGNAL_AND_CHECK \
 			and d.move_reservation < 0
 
 
@@ -268,7 +270,7 @@ static func crawl_room(traffic: Traffic, d: Traffic.Driver, dt: float, yield_box
 		var turning := axis.distance_to(forward) * d_half.length()
 		var half := d_half + Vector2.ONE * (CRAWL_MARGIN + turning)
 		var sweep_axis := forward
-		var sharp_start := allow_separation and room == 0.0 and d.move_state == Manners.Move.IDLE \
+		var sharp_start := allow_separation and room == 0.0 and d.move_state < Manners.Move.SIGNAL_AND_CHECK \
 				and absf(axis.angle_to(forward)) > deg_to_rad(20.0)
 		if sharp_start:
 			# A stopped body at a lane seam turns only partway on its first
@@ -304,19 +306,24 @@ static func crawl_room(traffic: Traffic, d: Traffic.Driver, dt: float, yield_box
 ## The turning margin can reach a car that's beside or behind this one.
 ## When bodies are already touching, use the shallowest contact axis to
 ## move them apart rather than keeping both cars pinned at the contact.
+## Bodies already inside each other (a town car ran its nose into this one's side) may
+## also slide along the contact, as long as the overlap gets no deeper: no step opens the
+## shallowest axis there, and both cars would stand until the race ends.
 static func _separating(rel: Vector2, step: Vector2, before: Vector2, after: Vector2,
 		other: Vector2, half: Vector2, occupied: Vector2) -> bool:
 	var closest := -INF
+	var closest_after := -INF
 	var separating := false
 	for axis: Vector2 in [before, RaceLine.right(before), other, RaceLine.right(other)]:
 		var side := signf(rel.dot(axis))
 		var q_span := occupied.x * absf(other.dot(axis)) + occupied.y * absf(other.cross(axis))
 		var start := side * rel.dot(axis) - q_span - half.x * absf(before.dot(axis)) - half.y * absf(before.cross(axis))
 		var end := side * (rel - step).dot(axis) - q_span - half.x * absf(after.dot(axis)) - half.y * absf(after.cross(axis))
+		closest_after = maxf(closest_after, end)
 		if start > closest:
 			closest = start
 			separating = end > start and side * step.dot(axis) < 0.0
-	return separating
+	return separating or (closest < 0.0 and closest_after >= closest - SCRAPE_SLACK)
 
 
 ## A boundary turn-back that cannot reverse retries from its current road. The
@@ -404,7 +411,7 @@ func gridlocked(traffic: Traffic, d: Traffic.Driver, dt: float, gap: float, lead
 			if not crossing:
 				_gridlock_wait = 0.0
 	if d.held or d.arrived or d.halting or d.stun > 0.0 or d.daze > 0.0 \
-			or d.pass_t > 0.0 or d.move_state != Manners.Move.IDLE or d.move_request >= 0 \
+			or d.pass_t > 0.0 or d.move_state >= Manners.Move.SIGNAL_AND_CHECK or d.move_request >= 0 \
 			or waiting_for_control or (lead != null and controlled_lead(traffic, lead)) \
 			or (red < INF and red <= maxf(gap, Traffic.MIN_GAP + 0.5)) or people < INF or cut_wait \
 			or (following and traffic._player_queues(d, player_gap)):
@@ -610,7 +617,7 @@ func blocks_finish(d: Traffic.Driver) -> bool:
 
 
 static func settled_in_lane(traffic: Traffic, d: Traffic.Driver) -> bool:
-	return d.pass_t <= 0.0 and d.block_t <= 0.0 and d.move_state == Manners.Move.IDLE \
+	return d.pass_t <= 0.0 and d.block_t <= 0.0 and d.move_state < Manners.Move.SIGNAL_AND_CHECK \
 			and d.move_request < 0 and absf(d.off - traffic.graph.lane_offset(d.edge, d.lane)) < 0.04 \
 			and absf(traffic._lat_at(d.edge, d.s, Vector2(d.pos.x, d.pos.z)) - d.off) < 0.12
 
@@ -638,7 +645,7 @@ func _reverse_step(traffic: Traffic, d: Traffic.Driver, dt: float) -> bool:
 ## lets cold road rules warm and a competing claim resolve before requesting a route.
 ## While a route slice is pending, hold the space the short reverse just made.
 func _retry(traffic: Traffic, d: Traffic.Driver, dt: float, departure: bool, obstacle: Vector2i, lead: Traffic.Driver) -> bool:
-	if d.move_state != Manners.Move.IDLE or d.move_request >= 0 or d.pass_t > 0.0:
+	if d.move_state >= Manners.Move.SIGNAL_AND_CHECK or d.move_request >= 0 or d.pass_t > 0.0:
 		return false
 	if _retry_obstacle != obstacle:
 		_retry_obstacle = obstacle
@@ -758,6 +765,7 @@ func _schedule_retry() -> void:
 	next_retry = age + RETRY_INTERVAL
 
 
+## BLOCKED, not OBSTACLE: a bypass wants 7 m in front, and a rival can stand closer than that.
 func _try_lane(traffic: Traffic, d: Traffic.Driver) -> bool:
 	var g := traffic.graph
 	for lane in [d.lane - 1, d.lane + 1]:
@@ -765,7 +773,7 @@ func _try_lane(traffic: Traffic, d: Traffic.Driver) -> bool:
 			continue
 		var to := g.lane_offset(d.edge, lane)
 		if traffic.lateral_occupancy_clear(d, lane, to, HORIZON) and lateral_people_clear(traffic, d, to):
-			return traffic._lane_moves.request(traffic, d, Manners.MoveReason.BLOCKED, lane, 4.0, 5.0, 0.0)
+			return traffic._lane_moves.request(traffic, d, Manners.MoveReason.BLOCKED, lane, 4.0)
 	return false
 
 

@@ -140,6 +140,7 @@ SITE_WALLS = [
     ((-1625.5, -1232.3), "balustrade_rail"), ((-1628.1, -1232.1), "balustrade_rail"),
     ((-964.8, 238.7), ""), ((-957.9, 234.2), ""),  # the two plain fences by Metro Centrum's glass pavilion, left out (F, 2026-11-19)
     ((-1635.1, -1234.3), "tram_railing"), ((-1635.7, -1235.6), "tram_railing"),
+    ((847.7, -2390.1), ""), ((840.96, -2385.68), ""), ((805.06, -2360.77), ""),  # Targowa 74's garden front: the site's own railing (R20-M3)
 ]
 LOW_WALLS = [(-820.1, 345.4), (-807.1, 378.0), (-1627.1, -1219.5)]
 GARDEN_RINGS = (-620.0, -1700.0, 190.0, 220.0)   # x, z, width, depth (Rect2)

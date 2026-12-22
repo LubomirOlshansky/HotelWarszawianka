@@ -328,11 +328,13 @@ const SWIETO_TOP := 70.0                       # the pylon's top (map y)
 const SWIETO_LEAN := 7.0                       # its top stands this far back east
 const SWIETO_GREY := Color("#cfcdc6")
 const SWIETO_STAY := Color("#e6eaee")
-## F (2026-12-17, the night reel's opening shot): the stays blew out into white-hot bars with a halo
-## where they bunch at the pylon top. They are lit like the pylon, a floodlit membrane (M_MEMBRANE +
-## 0.5, about 0.7 of their colour at night) instead of M_LAMP's 2.4, and thinner; by day they keep
-## their white.
-const SWIETO_STAY_MODE := M_MEMBRANE + 0.5
+## The shaft's uplight starts at the deck and the stays fade toward their crowded shaft anchors.
+## The material fractions select profiles in building.gdshader. check_deck_surface syncs its copy.
+const SWIETO_PYLON_PARAM := 0.375
+const SWIETO_STAY_PARAM := 0.75
+const SWIETO_PYLON_MODE := M_STONE + SWIETO_PYLON_PARAM
+const SWIETO_STAY_MODE := M_MEMBRANE + SWIETO_STAY_PARAM
+const SWIETO_MARKER := Color("#c12420")
 func _find_swieto() -> void:
 	var across := Vector2(-SWIETO_WEST.y, SWIETO_WEST.x)
 	var a := SWIETO_PYLON - SWIETO_WEST * 120.0
@@ -349,21 +351,24 @@ func _build_swieto(_site: Dictionary) -> void:
 	var w := SWIETO_WEST
 	var across := Vector2(-w.y, w.x)
 	var deck := _swieto_deck(0.0)
-	_g = _ground_under(_circle(SWIETO_PYLON, 2.0, 6))
-	# Night plan C8: at night the pylon stands washed in cool white LED from below and the stays
-	# glow softly as pale lines (the bridge's own lighting); by day both keep their grey and white.
-	kit_flood(FLOOD_COOL)
+	var ground := _ground_under(_circle(SWIETO_PYLON, 2.0, 6))
 	# The pylon: a tapering shaft from the ground through the deck to its top, leaning east.
 	var ring := func(at: Vector2, half_along: float, half_across: float) -> PackedVector2Array:
 		return PackedVector2Array([at - w * half_along - across * half_across, at + w * half_along - across * half_across,
 				at + w * half_along + across * half_across, at - w * half_along + across * half_across])
 	var foot: PackedVector2Array = ring.call(SWIETO_PYLON, 3.6, 1.15)
-	_prism(foot, _g - 1.0, deck, SWIETO_GREY, Color(0, 0, 0, 0), M_STONE)
 	var top_at := SWIETO_PYLON - w * SWIETO_LEAN
+	var summit: PackedVector2Array = ring.call(top_at, 2.0, 0.85)
+	# Write deck-relative heights to the stone profile. The footing ends at height zero.
+	_g = deck
+	_prism(foot, ground - 1.0, deck, SWIETO_GREY, Color(0, 0, 0, 0), SWIETO_PYLON_MODE)
+	_mode = SWIETO_PYLON_MODE
+	_frustum(foot, deck, summit, SWIETO_TOP, SWIETO_GREY)
+	_g = ground
 	_mode = M_STONE
-	_frustum(foot, deck, ring.call(top_at, 2.0, 0.85), SWIETO_TOP, SWIETO_GREY, SWIETO_GREY.darkened(0.1))
-	# The aviation light on its top, red at night.
-	_prism(_circle(top_at, 0.35, 6), SWIETO_TOP, SWIETO_TOP + 0.6, Color(1.0, 0.15, 0.1), Color(1.0, 0.15, 0.1), M_LAMP, M_LAMP)
+	_cap(summit, SWIETO_TOP, SWIETO_GREY.darkened(0.1))
+	# A deeper red makes the aviation light's bloom smaller at night.
+	_prism(_circle(top_at, 0.35, 6), SWIETO_TOP, SWIETO_TOP + 0.6, SWIETO_MARKER, SWIETO_MARKER, M_LAMP, M_LAMP)
 	# Solid from the ground to the top for the car under the deck, on it and the helicopter: one
 	# column round the foot and the leaning top together.
 	_collide_span(ring.call(SWIETO_PYLON.lerp(top_at, 0.5), 3.6 + SWIETO_LEAN * 0.5, 1.15), _g - 1.0, SWIETO_TOP)
@@ -378,12 +383,14 @@ func _build_swieto(_site: Dictionary) -> void:
 		# Each stay sits a few cm to the side of the others (z-fighting fix: stays in one plane
 		# share their side faces where they cross near the top).
 		var off := Vector3(across.x, 0.0, across.y) * (((k * 5) % 13 - 6) * 0.035)
-		_beam(shaft.call(SWIETO_TOP - 3.0 - k * 2.3) + off, Vector3(land.x, _swieto_deck(s) + 1.0, land.y) + off, 0.16, SWIETO_STAY, false, SWIETO_STAY_MODE)
+		_beam(shaft.call(SWIETO_TOP - 3.0 - k * 2.3) + off, Vector3(land.x, _swieto_deck(s) + 1.0, land.y) + off,
+				0.16, SWIETO_STAY, false, SWIETO_STAY_MODE, true)
 	for k in 9:
 		var s := -(22.0 + k * 10.5)
 		var land := SWIETO_PYLON + w * s
 		var off := Vector3(across.x, 0.0, across.y) * (((k * 5 + 4) % 13 - 6) * 0.035)
-		_beam(shaft.call(SWIETO_TOP - 4.0 - k * 2.6) + off, Vector3(land.x, _swieto_deck(s) + 1.0, land.y) + off, 0.2, SWIETO_STAY, false, SWIETO_STAY_MODE)
+		_beam(shaft.call(SWIETO_TOP - 4.0 - k * 2.6) + off, Vector3(land.x, _swieto_deck(s) + 1.0, land.y) + off,
+				0.2, SWIETO_STAY, false, SWIETO_STAY_MODE, true)
 
 
 # --- Most Poniatowskiego's towers ---------------------------------------------------------------

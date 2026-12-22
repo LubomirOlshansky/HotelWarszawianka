@@ -37,6 +37,8 @@ var _email: LineEdit
 var _status: Label
 var _send: Button
 var _card: PanelContainer
+var _form_scroll: ScrollContainer
+var _form: VBoxContainer
 var _lead: Label
 var _note: Label
 var _last_send_ms := -1000000
@@ -136,6 +138,7 @@ func open() -> void:
 	_status.text = ""
 	_send.disabled = false
 	visible = true
+	_form_scroll.scroll_vertical = 0
 	_layout()
 	_text.grab_focus()
 
@@ -175,9 +178,7 @@ func _process(_delta: float) -> void:
 		_layout()
 
 
-## F 2026-11-22: the card sits in the room above the keyboard. With the keyboard up the long
-## lead and the note go, the message box shrinks and the card is scaled to fit; the header
-## (title, SEND, ✕) is always on screen, so the card can always be sent or left.
+## Above the keyboard, the form can scroll while the header keeps its full-size actions.
 func _layout() -> void:
 	var vp := get_viewport().get_visible_rect().size
 	var area := safe if safe.has_area() else Rect2(Vector2.ZERO, vp)
@@ -185,22 +186,27 @@ func _layout() -> void:
 	var compact := kb > 0.0
 	if compact:
 		var bottom := minf(area.end.y, vp.y - kb)
-		area = Rect2(area.position, Vector2(area.size.x, maxf(bottom - area.position.y, 80.0)))
+		area.size.y = maxf(bottom - area.position.y, 0.0)
+	var focused := get_viewport().gui_get_focus_owner()
+	var was_compact := not _lead.visible
+	if compact != was_compact:
+		_card.add_theme_stylebox_override("panel", UiKit.card(pt, 6.0 if compact else 14.0))
 	_lead.visible = not compact
 	_note.visible = not compact
+	var show_status := _status.text != "" and not _status.visible
 	_status.visible = _status.text != ""
 	_text.custom_minimum_size.y = (52.0 if compact else 130.0) * pt
-	_card.scale = Vector2.ONE
-	_card.reset_size()
-	var need := _card.get_combined_minimum_size()
-	var room := area.grow(-6.0 * pt).size
-	var k := minf(1.0, minf(room.x / maxf(need.x, 1.0), room.y / maxf(need.y, 1.0)))
-	_card.scale = Vector2(k, k)
-	_card.size = need
-	var pos := area.get_center() - need * k * 0.5
+	var header := _card.get_combined_minimum_size()
+	var height := minf(header.y + _form.get_combined_minimum_size().y, area.size.y - 12.0 * pt)
+	_card.size = Vector2(minf(440.0 * pt, area.size.x - 24.0 * pt), maxf(header.y, height))
+	var pos := area.get_center() - _card.size * 0.5
 	if compact:
-		pos.y = area.position.y + 6.0 * pt
+		pos.y = area.position.y + clampf(area.size.y - _card.size.y, 0.0, 6.0 * pt)
 	_card.position = pos
+	if show_status:
+		_form_scroll.ensure_control_visible.call_deferred(_status)
+	elif compact and not was_compact and (focused == _email or focused == _text):
+		_form_scroll.ensure_control_visible.call_deferred(focused)
 
 
 func _build() -> void:
@@ -221,10 +227,6 @@ func _build() -> void:
 	add_child(shade)
 	_card = PanelContainer.new()
 	_card.add_theme_stylebox_override("panel", UiKit.card(pt, 14.0))
-	var width := 440.0 * pt
-	if safe.has_area():
-		width = minf(width, safe.size.x - 24.0 * pt)
-	_card.custom_minimum_size.x = width
 	_card.mouse_filter = Control.MOUSE_FILTER_STOP
 	add_child(_card)
 	var col := VBoxContainer.new()
@@ -241,21 +243,31 @@ func _build() -> void:
 	_send = Button.new()
 	_send.name = "send"
 	_send.text = w("send")
-	_send.custom_minimum_size = Vector2(0.0, 40.0 * pt)
-	UiKit.style_button(_send, UiKit.Kind.PRIMARY, pt)
+	_send.custom_minimum_size = Vector2.ONE * UiKit.HIT_MIN * pt
+	UiKit.style_button(_send, UiKit.Kind.PRIMARY, pt, UiKit.T_META)
 	_send.pressed.connect(send)
 	head.add_child(_send)
 	var back := Button.new()
 	back.name = "close"
 	back.text = "✕"
-	back.custom_minimum_size = Vector2(40.0 * pt, 40.0 * pt)
+	back.custom_minimum_size = Vector2.ONE * UiKit.HIT_MIN * pt
 	UiKit.style_button(back, UiKit.Kind.SECONDARY, pt, 18.0)
 	back.pressed.connect(close)
 	head.add_child(back)
 
-	_lead = _label(w("lead"), 13.0, UiKit.SUB)
+	_form_scroll = ScrollContainer.new()
+	_form_scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
+	_form_scroll.size_flags_vertical = Control.SIZE_EXPAND_FILL
+	_form_scroll.follow_focus = true
+	col.add_child(_form_scroll)
+	_form = VBoxContainer.new()
+	_form.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	_form.add_theme_constant_override("separation", _px(8.0))
+	_form_scroll.add_child(_form)
+
+	_lead = _label(w("lead"), UiKit.T_META, UiKit.SUB)
 	_lead.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-	col.add_child(_lead)
+	_form.add_child(_lead)
 
 	_text = TextEdit.new()
 	_text.placeholder_text = w("placeholder")
@@ -265,23 +277,24 @@ func _build() -> void:
 	_text.text_changed.connect(func():
 		if _text.text.length() > MESSAGE_MAX:
 			_text.text = _text.text.left(MESSAGE_MAX))
-	col.add_child(_text)
+	_form.add_child(_text)
 
 	_email = LineEdit.new()
 	_email.placeholder_text = w("email_placeholder")
 	_email.max_length = EMAIL_MAX
 	_email.virtual_keyboard_type = LineEdit.KEYBOARD_TYPE_EMAIL_ADDRESS
+	_email.custom_minimum_size.y = UiKit.HIT_MIN * pt
 	_email.add_theme_font_size_override("font_size", _px(15.0))
 	_email.text_submitted.connect(func(_t: String): _hide_keyboard())  # the return key puts the keyboard away
-	col.add_child(_email)
+	_form.add_child(_email)
 
-	_note = _label(w("note"), 11.0, UiKit.FAINT)
+	_note = _label(w("note"), UiKit.T_META, UiKit.FAINT)
 	_note.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-	col.add_child(_note)
+	_form.add_child(_note)
 
-	_status = _label("", 13.0, UiKit.GOLD)
+	_status = _label("", UiKit.T_META, UiKit.GOLD)
 	_status.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-	col.add_child(_status)
+	_form.add_child(_status)
 
 	_http = HTTPRequest.new()
 	_http.timeout = 15.0

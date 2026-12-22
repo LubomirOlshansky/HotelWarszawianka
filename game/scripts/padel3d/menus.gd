@@ -1,4 +1,4 @@
-## Every menu screen of the 3D padel mode (title, choose venue, play match, practice, settings,
+## Every menu screen of the 3D padel mode (title, choose venue, play match, difficulty, practice, settings,
 ## how to play, match introduction, pause, result, replay bar) as native Controls laid over the live
 ## 3D court that another script draws behind it. The look and the measurements follow F's reference
 ## game (BRIEF-menus.md, screens.json): logical px of an 844 x 390 phone (the "compact" layout) and of
@@ -11,7 +11,7 @@
 ## through Godot's focus (focus ring, ui_accept, ui_cancel). A panel's body scrolls inside a clip;
 ## the header (title, close) stays. Nothing runs per frame while idle: panels open with a 0.18 s
 ## fade and rise (a Tween), the court behind is blurred by a screen-texture shader while a panel is
-## open (a dark veil at quality 0).
+## open (a dark veil on Low and Medium).
 extends Control
 
 ## A choice the player made. `what` is &"start" {mode, level, venue}, &"venue" {venue}, &"leave",
@@ -25,6 +25,7 @@ const Lang := preload("res://scripts/lang.gd")
 const UiKit := preload("res://scripts/ui_kit.gd")
 const WORDS_PATH: String = "res://data/dialogue.json"
 const GROUP: String = "padel3d"
+const READING_SIZE := 14
 
 ## The game's own kit (docs/design/ui-kit.md) in Costa's places and sizes: gold is the one main
 ## action and what is chosen, the cards are the game's dark violet, words on buttons in capitals.
@@ -54,7 +55,7 @@ const DLG_W: float = 560.0
 const FOOT_H: float = 76.0
 const CARD_LH: float = 18.0
 const HELP_LH: float = 20.0
-const MODAL: Array[StringName] = [&"venues", &"match", &"practice", &"settings", &"help", &"pause", &"result"]
+const MODAL: Array[StringName] = [&"venues", &"match", &"difficulty", &"practice", &"settings", &"help", &"pause", &"result"]
 const DEFAULTS: Dictionary = {"move_assist": 1.0, "aim_assist": 1.0, "slow_start": false, "camera": &"follow",
 	"guide": true, "sound": true, "voices": true, "haptics": true, "intro": true, "camera_fx": true}
 const CAMERAS: Array[StringName] = [&"follow", &"broadcast", &"competitive"]
@@ -83,7 +84,8 @@ var ui_scale: float = 0.0
 ## True on a phone or tablet: the UI scale follows the height (390 logical px high).
 var touch_ui: bool = DisplayServer.is_touchscreen_available()
 
-static var _words: Dictionary = {}
+# Parse the small padel group when the threaded match script loads the menu.
+static var _words: Dictionary = _load_words()
 
 var _info: Dictionary = {}
 var _venue: StringName = &"deska"
@@ -194,6 +196,7 @@ func _init() -> void:
 	_sb.anti_aliasing = true
 	_sb.anti_aliasing_size = 0.6
 	_ui = Control.new()
+	_ui.oversampling_with_scale = CanvasItem.OVERSAMPLING_WITH_SCALE_ENABLED
 	_ui.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	_veil = ColorRect.new()
 	_veil.mouse_filter = Control.MOUSE_FILTER_IGNORE
@@ -208,7 +211,7 @@ func _init() -> void:
 # --- public API --------------------------------------------------------------------------------
 
 ## Hands in the venue and settings: venue, fixed_venue, settings (the keys of DEFAULTS), quality,
-## best_target, streak.
+## best_target, streak, and the initial level selection when provided.
 func setup(info: Dictionary) -> void:
 	_info = info
 	_venue = StringName(str(info.get("venue", _venue)))
@@ -216,6 +219,7 @@ func setup(info: Dictionary) -> void:
 	_quality = int(info.get("quality", _quality))
 	_best_target = int(info.get("best_target", _best_target))
 	_streak = int(info.get("streak", _streak))
+	_level = int(info.get("preferred_level", _level))
 	var st: Variant = info.get("settings", null)
 	if st is Dictionary:
 		for key: Variant in (st as Dictionary):
@@ -224,7 +228,7 @@ func setup(info: Dictionary) -> void:
 		_relayout()
 
 
-## Shows a screen (&"title" &"venues" &"match" &"practice" &"settings" &"help" &"intro" &"pause"
+## Shows a screen (&"title" &"venues" &"match" &"difficulty" &"practice" &"settings" &"help" &"intro" &"pause"
 ## &"result" &"replay" or &"none") and forgets where the player came from.
 func show_screen(name: StringName, data: Dictionary = {}) -> void:
 	_stack.clear()
@@ -248,6 +252,8 @@ func back() -> bool:
 	match _screen:
 		&"none", &"title":
 			return false
+		&"difficulty":
+			chosen.emit(&"leave", {})
 		&"pause":
 			chosen.emit(&"resume", {})
 		&"result":
@@ -329,21 +335,20 @@ func words(key: String, repl: Dictionary = {}) -> String:
 
 # --- words -------------------------------------------------------------------------------------
 
-static func _load_words() -> void:
-	if not _words.is_empty():
-		return
+static func _load_words() -> Dictionary:
+	var words := {}
 	var d: Variant = JSON.parse_string(FileAccess.get_file_as_string(WORDS_PATH))
 	if d is Dictionary:
 		for l: Variant in (d as Dictionary).get(GROUP, []):
 			if l is Array and (l as Array).size() >= 3 and (l as Array)[2] is Dictionary:
 				var k: String = str(((l as Array)[2] as Dictionary).get("only", ""))
-				if not _words.has(k):
-					_words[k] = []
-				(_words[k] as Array).append([str((l as Array)[0]), str((l as Array)[1])])
+				if not words.has(k):
+					words[k] = []
+				(words[k] as Array).append([str((l as Array)[0]), str((l as Array)[1])])
+	return words
 
 
 func _w(key: String, repl: Dictionary = {}, index: int = 0) -> String:
-	_load_words()
 	var row: Array = _words.get(key, [])
 	if row.is_empty():
 		return key
@@ -401,24 +406,29 @@ func _tw(text: String, size: float, weight: int, ls: float = 0.0) -> float:
 	return _font(weight, ls * size, size).get_string_size(text, HORIZONTAL_ALIGNMENT_LEFT, -1, roundi(size)).x
 
 
+func _fit_text_size(text: String, size: float, weight: int, ls: float, maxw: float) -> int:
+	var fs := maxi(READING_SIZE, roundi(size))
+	if maxw > 0.0:
+		while fs > READING_SIZE and _tw(text, fs, weight, ls) > maxw:
+			fs -= 1
+	return fs
+
+
 ## Draws one line with its em box centred on `cy`. align 0 = `x` is the left edge, 1 = the centre,
 ## 2 = the right edge. Shrinks to `maxw` when given. Returns the width drawn.
 func _put(ci: CanvasItem, text: String, x: float, cy: float, size: float, weight: int, col: Color,
 		align: int = 0, ls: float = 0.0, maxw: float = -1.0) -> float:
 	if text.is_empty():
 		return 0.0
-	var fs: float = size
-	var width: float = _tw(text, fs, weight, ls)
-	if maxw > 0.0 and width > maxw:
-		fs = size * maxw / width
-		width = maxw
+	var fs := _fit_text_size(text, size, weight, ls, maxw)
+	var width := _tw(text, fs, weight, ls)
 	var left: float = x
 	if align == 1:
 		left = x - width * 0.5
 	elif align == 2:
 		left = x - width
 	var f: Font = _font(weight, ls * fs, fs)
-	ci.draw_string(f, Vector2(left, cy + 0.3635 * fs), text, HORIZONTAL_ALIGNMENT_LEFT, -1, roundi(fs), col)
+	ci.draw_string(f, Vector2(left, cy + 0.3635 * fs), text, HORIZONTAL_ALIGNMENT_LEFT, -1, fs, col)
 	return width
 
 
@@ -555,6 +565,8 @@ func _build(fade: bool) -> void:
 			_build_venues()
 		&"match", &"practice":
 			_build_play(_screen == &"practice")
+		&"difficulty":
+			_build_difficulty()
 		&"settings":
 			_build_settings()
 		&"help":
@@ -572,7 +584,7 @@ func _build(fade: bool) -> void:
 
 
 func _setup_veil() -> void:
-	if _quality <= 0:
+	if _quality <= 1:
 		_veil.material = null
 		_veil.color = Color(0.02, 0.05, 0.08, 0.64)
 		return
@@ -654,7 +666,7 @@ func _first_focus() -> void:
 			want = &"match"
 		&"venues":
 			want = StringName(String(_venue))
-		&"match", &"practice":
+		&"match", &"difficulty", &"practice":
 			want = &"start"
 		&"settings":
 			want = &"move"
@@ -783,18 +795,21 @@ func _cap(ci: CanvasItem, text: String, x: float, cy: float, size: float, weight
 	if text.is_empty():
 		return 0.0
 	var up: String = text.to_upper()
-	var fs: float = size
-	var f: Font = UiKit.caps_font(weight, track, 1.0)
-	var width: float = f.get_string_size(up, HORIZONTAL_ALIGNMENT_LEFT, -1, roundi(fs)).x
-	if maxw > 0.0 and width > maxw:
-		fs = size * maxw / width
-		width = f.get_string_size(up, HORIZONTAL_ALIGNMENT_LEFT, -1, roundi(fs)).x
+	# T_LABEL is reserved for short uppercase metadata. Button actions keep T_META (14).
+	var minimum := mini(READING_SIZE, roundi(size))
+	var fs := roundi(size)
+	var f := UiKit.caps_font(weight, track, 1.0)
+	var width := _cap_w(up, fs, weight, track)
+	if maxw > 0.0:
+		while fs > minimum and width > maxw:
+			fs -= 1
+			width = _cap_w(up, fs, weight, track)
 	var left: float = x
 	if align == 1:
 		left = x - width * 0.5
 	elif align == 2:
 		left = x - width
-	ci.draw_string(f, Vector2(left, cy + 0.3635 * fs), up, HORIZONTAL_ALIGNMENT_LEFT, -1, roundi(fs), col)
+	ci.draw_string(f, Vector2(left, cy + 0.3635 * fs), up, HORIZONTAL_ALIGNMENT_LEFT, -1, fs, col)
 	return width
 
 
@@ -933,6 +948,22 @@ func _build_venues() -> void:
 
 
 # --- play match and practice --------------------------------------------------------------------
+
+## Kuba's first-to-two, using the same level controls and fixed action footer as a walk-in match.
+func _build_difficulty() -> void:
+	const WIDTH: float = 460.0
+	var iw: float = minf(WIDTH, _safe_l().size.x - 24.0) - PAD_X * 2.0
+	var desc: PackedStringArray = _wrap(_w("lvl%d_d" % _level), UiKit.T_META, 500, iw)
+	_frame(_w("story_match"), WIDTH, 196.0 + CARD_LH * desc.size() + FOOT_H, &"back", FOOT_H)
+	_txt(true, "%s · %s" % [_data.get("us", ""), _data.get("them", "")], PAD_X, 70.0,
+		UiKit.T_NAME, 600, UiKit.INK, 0, 0.0, iw)
+	_txt(true, _w("story_golden_rule"), PAD_X, 93.0, UiKit.T_META, 500, UiKit.SUB)
+	_label(_w("difficulty").to_upper(), PAD_X, 119.0)
+	_segments(PAD_X, 132.0, iw, [_w("lvl0"), _w("lvl1"), _w("lvl2")], _level, "lvl")
+	for i: int in desc.size():
+		_txt(true, desc[i], PAD_X, 198.0 + CARD_LH * i, UiKit.T_META, 500, UiKit.SUB)
+	_btn(&"primary", &"start", _w("start_match"), Rect2(PAD_X, 12.0, iw, UiKit.PRIMARY_H), &"arrow", true).align = 1
+
 
 func _build_play(practice: bool) -> void:
 	var width: float = minf(DLG_W, _safe_l().size.x - 24.0)
@@ -1247,17 +1278,25 @@ func _build_result() -> void:
 			var t: W = _btn(b[3], b[0], _w(str(b[1])), Rect2(PAD_X + float(i) * (tw + 8.0), fy + 2.0, tw, UiKit.BUTTON_H), b[2], true)
 			t.align = 1
 		fy += UiKit.BUTTON_H + 8.0
-	var flex: float = 0.0
+	var room := iw - 8.0 * (bottom.size() - 1)
+	var labels: PackedStringArray = []
+	var minimums := PackedFloat32Array()
+	var minimum_total := 0.0
+	var flex := 0.0
 	for b: Array in bottom:
+		var label := _w(str(b[1]), {"level": _w("lvl%d" % clampi(lvl + 1, 0, 2))})
+		labels.append(label)
+		var minimum := _cap_w(label, UiKit.T_META, 700, UiKit.BUTTON_TRACKING) + 24.0
+		minimums.append(minimum)
+		minimum_total += minimum
 		flex += 1.4 if b[3] == &"primary" else 1.1
 	var bx: float = PAD_X
 	for i: int in bottom.size():
 		var b2: Array = bottom[i]
 		var prim: bool = b2[3] == &"primary"
-		var bw2: float = (iw - 8.0 * float(bottom.size() - 1)) * (1.4 if prim else 1.1) / flex
-		var txt: String = _w(str(b2[1]), {"level": _w("lvl%d" % clampi(lvl + 1, 0, 2))})
+		var bw2 := minimums[i] + (room - minimum_total) * (1.4 if prim else 1.1) / flex
 		var h: float = UiKit.PRIMARY_H if prim else UiKit.BUTTON_H
-		var bt: W = _btn(b2[3], b2[0], txt, Rect2(bx, fy + (UiKit.PRIMARY_H - h) * 0.5, bw2, h),
+		var bt: W = _btn(b2[3], b2[0], labels[i], Rect2(bx, fy + (UiKit.PRIMARY_H - h) * 0.5, bw2, h),
 				b2[2] if bottom.size() == 1 else &"", true)
 		bt.align = 1
 		bx += bw2 + 8.0
@@ -1366,16 +1405,16 @@ func _button_face(w: W, ink: Color, weight: int = 700) -> void:
 	var isz: float = 20.0
 	var tw: float = _cap_w(w.text, w.fs, weight, UiKit.BUTTON_TRACKING)
 	var room: float = r.size.x - 24.0
-	var with_icon: bool = w.icon != &"" and tw + isz + 10.0 <= room
-	var gw: float = tw + (isz + 10.0 if with_icon else 0.0)
-	var shown: float = minf(gw, room)
-	var gx: float = (r.size.x - shown) * 0.5
+	if w.icon == &"" or tw + isz + 10.0 > room:
+		_cap(w, w.text, r.size.x * 0.5, cy, w.fs, weight, ink, 1, UiKit.BUTTON_TRACKING, room)
+		return
+	var gx: float = (r.size.x - tw - isz - 10.0) * 0.5
 	var after: bool = w.icon == &"arrow"
-	if with_icon and not after:
+	if not after:
 		Icons.draw(w, w.icon, Vector2(gx + isz * 0.5, cy), isz, ink, 1.8)
 		gx += isz + 10.0
-	var drawn: float = _cap(w, w.text, gx, cy, w.fs, weight, ink, 0, UiKit.BUTTON_TRACKING, room - (isz + 10.0 if with_icon else 0.0))
-	if with_icon and after:
+	var drawn: float = _cap(w, w.text, gx, cy, w.fs, weight, ink, 0, UiKit.BUTTON_TRACKING, room - isz - 10.0)
+	if after:
 		Icons.draw(w, w.icon, Vector2(gx + drawn + 10.0 + isz * 0.5, cy), isz, ink, 2.0)
 
 
@@ -1697,6 +1736,8 @@ func _act(w: W) -> void:
 			_restore_named(w.id)
 		&"start":
 			var mode: StringName = _prac_mode if _screen == &"practice" else _match_mode
+			if _screen == &"difficulty":
+				mode = &"story"
 			_emit(&"start", {"mode": mode, "level": _level, "venue": _venue})
 		&"done":
 			back()
@@ -1734,8 +1775,9 @@ func _act(w: W) -> void:
 		&"lesson":
 			_emit(&"lesson")
 		&"harder":
+			_level = clampi(int(_data.get("level", _level)) + 1, 0, 2)
 			_emit(&"start", {"mode": StringName(str(_data.get("mode", &"quick"))),
-					"level": clampi(int(_data.get("level", _level)) + 1, 0, 2), "venue": _venue})
+					"level": _level, "venue": _venue})
 		&"to_title":
 			_emit(&"to_title")
 		&"analysis":

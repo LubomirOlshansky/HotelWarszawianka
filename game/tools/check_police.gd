@@ -174,10 +174,10 @@ class FakeTraffic extends Node3D:
 		if d.route.is_empty():
 			return INF
 		return graph.remaining(d.route, d.edge, d.s)
-	func add_police(e: int, lane: int, s: float, _shape := 0):
-		if adds_before_failure == 0:
+	func add_police(e: int, lane: int, s: float, _shape := 0, reserved_scene := false):
+		if not reserved_scene and adds_before_failure == 0:
 			return null
-		if adds_before_failure > 0:
+		if not reserved_scene and adds_before_failure > 0:
 			adds_before_failure -= 1
 		var d := FakeDriver.new()
 		d.edge = e
@@ -1137,6 +1137,55 @@ func _drag_pull_over() -> void:
 				"an ordinary stop works again once the drag releases control")
 
 
+## The late searchlight pursuit may reach the line without taking control before staging.
+func _stadium_raid_pull_over() -> void:
+	_fresh(true)
+	var sent: int = p.raid(car.global_position, 3, 2, 0.0, false)
+	for u: Unit in p._engaged:
+		u.dist = 7.0
+		u.sees = true
+	p._chase_frame(Police.PULL_HOLD + DT)
+	_case("NM04 staging during the stadium pursuit", sent > 0 and p.chasing() and p.can_stage_drag() and p._still == 0.0,
+			"the late raid dispatches but a nearby chaser cannot prevent staging")
+	p.stand_down()
+	var u: Unit = _patrol(493.0)
+	p._start_chase(1, u, "check")
+	u.dist = 7.0
+	u.sees = true
+	p._chase_frame(Police.PULL_HOLD + DT)
+	_case("NM04 ordinary stop after the stadium pursuit", p.phase == Police.Phase.PULLOVER and not p.can_stage_drag(),
+			"the exception ends with the meet pursuit and an ordinary stop still gates staging")
+
+
+## Fill the real police car and unit pools, then release and reuse the dedicated scene slot.
+func _stadium_scene_pool() -> void:
+	_fresh(true)
+	p.set_process(false)
+	var road := preload("res://scripts/traffic.gd").new()
+	_world.add_child(road)
+	road.set_process(false)
+	await road.setup(p.graph, map, null, {})
+	road.police_released.connect(p._on_released)
+	p.traffic = road
+	var at := Vector3(500.0, 0.0, 20.0)
+	for i in Police.POOL:
+		p.scene_car(0, 0, 500.0 + i * 5.0, at + Vector3(i * 5.0, 0.0, 0.0), 0.0, 0)
+	_case("NM04 shared scene pool full", p._free.is_empty() and road.add_police(0, 0, 500.0) == null,
+			"all shared units and cars are in use")
+	for i in 2:
+		var d = p.scene_car(0, 0, 500.0, at, 0.0, 0, true)
+		_case("NM04 reserved patrol %d" % i, d != null and d.active and d.parked and d.lights and d.reg == -1
+				and d.pos == at and p._unit_of.get(d) == p._scene_reserve,
+				"the standby car parks lit off the road with its dedicated unit")
+		p.phase = Police.Phase.CHASE
+		_case("NM04 standby never pursues %d" % i, not p.scene_to_chaser(d) and p._engaged.is_empty(),
+				"even an active chase cannot recruit the standby car")
+		p.scene_leave(d)
+		_case("NM04 reserved patrol released %d" % i, d != null and not d.active and d.slot == -1
+				and p._scene_reserve.driver == null and p._free.is_empty() and road.drivers().size() == Police.POOL,
+				"releasing returns both reservations and leaves shared capacity intact")
+
+
 func _lizak_after_relocation() -> void:
 	for mode: String in ["map jump", "Fotka", "drive past"]:
 		_fresh(true)
@@ -1422,6 +1471,8 @@ func _chase_regressions() -> void:
 	await _occluded_pull_over()
 	_interrupted_pull_over()
 	_drag_pull_over()
+	_stadium_raid_pull_over()
+	await _stadium_scene_pool()
 	_occluded_lizak()
 	_lizak_after_relocation()
 	_raid_during_lizak()

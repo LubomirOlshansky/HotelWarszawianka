@@ -228,9 +228,7 @@ func enter(info: Dictionary) -> void:
 	_callout_t = 0.0
 	_sub_t = 0.0
 	_cam_x = 0.0
-	_touches.clear()
-	_stick_on = false
-	_pad_stick = Vector2.ZERO
+	_release_input()
 	inside = true
 	_layer.visible = true
 	_vp.render_target_update_mode = SubViewport.UPDATE_ALWAYS
@@ -1547,6 +1545,20 @@ func _draw_pad() -> void:
 func _label(font: Font, s: String, c: Vector2, size: float) -> void:
 	var sz := font.get_string_size(s, HORIZONTAL_ALIGNMENT_CENTER, -1, int(size))
 	_pad.draw_string(font, c + Vector2(-sz.x * 0.5, sz.y * 0.3), s, HORIZONTAL_ALIGNMENT_LEFT, -1, int(size), Color(1, 1, 1, 0.95))
+
+
+func _release_input() -> void:
+	_keys = Vector2.ZERO
+	_touches.clear()
+	_stick_on = false
+	_stick_base = Vector2.ZERO
+	_stick_knob = Vector2.ZERO
+	_pad_stick = Vector2.ZERO
+
+
+func _notification(what: int) -> void:
+	if what in [NOTIFICATION_APPLICATION_FOCUS_OUT, NOTIFICATION_WM_WINDOW_FOCUS_OUT, NOTIFICATION_APPLICATION_PAUSED]:
+		_release_input()
 
 
 func _input(event: InputEvent) -> void:
