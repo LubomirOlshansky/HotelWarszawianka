@@ -33,6 +33,8 @@ var soft_mask := 0
 var rides: Array = []
 ## Places reached, for the check's summary.
 var reached := 0
+## Road points of the last search inside the map: with some, a car that reached nothing is a fault.
+var starts := 0
 
 var _rect: Rect2
 var _nx := 0
@@ -53,26 +55,18 @@ func find(key: Vector2i, roads: Array) -> Array:
 	_nx = ceili(_rect.size.x / CELL)
 	_seen.clear()
 	reached = 0
+	starts = 0
 	_q.shape = _cyl
 	_q.collide_with_areas = false
 	var cells: Array[Vector2i] = []
 	var heights := PackedFloat32Array()
 	_away.clear()
 	# The streets only: a service way is mapped into yards, garages and right through some buildings,
-	# so the car has to find its own way onto it. A sector of nothing but service ways starts from them.
-	var streets := roads.filter(func(r: Dictionary) -> bool: return str(r.get("k", "")) != "service")
-	for r: Dictionary in streets if not streets.is_empty() else roads:
-		var p: Array = r["p"]
-		for i in range(0, p.size() - 3, 2):
-			var a := Vector2(p[i], p[i + 1])
-			var b := Vector2(p[i + 2], p[i + 3])
-			var n := maxi(1, ceili(a.distance_to(b) / 4.0))
-			for k in n:
-				var c := _cell(a.lerp(b, float(k) / n))
-				var at := _at(c)
-				_enter(c, map.terrain_height(at.x, at.y), cells, heights)
-				if r.get("bridge", false):
-					_enter(c, map.ground_height(at.x, at.y), cells, heights)
+	# so the car has to find its own way onto it. Where no street lets it in (the map's edge), it
+	# starts from the service ways.
+	_start(roads.filter(func(r: Dictionary) -> bool: return str(r.get("k", "")) != "service"), cells, heights)
+	if cells.is_empty():
+		_start(roads, cells, heights)
 	var hits := {}  # cell -> height
 	var next := 0
 	while next < cells.size():
@@ -90,6 +84,24 @@ func find(key: Vector2i, roads: Array) -> Array:
 				_away[c + d] = away + CELL
 	reached = cells.size()
 	return _groups(hits)
+
+
+## Puts the car on `roads` every 4 m.
+func _start(roads: Array, cells: Array[Vector2i], heights: PackedFloat32Array) -> void:
+	for r: Dictionary in roads:
+		var p: Array = r["p"]
+		for i in range(0, p.size() - 3, 2):
+			var a := Vector2(p[i], p[i + 1])
+			var b := Vector2(p[i + 2], p[i + 3])
+			var n := maxi(1, ceili(a.distance_to(b) / 4.0))
+			for k in n:
+				var c := _cell(a.lerp(b, float(k) / n))
+				var at := _at(c)
+				if _rect.has_point(at) and map.in_map(at):
+					starts += 1
+				_enter(c, map.terrain_height(at.x, at.y), cells, heights)
+				if r.get("bridge", false):
+					_enter(c, map.ground_height(at.x, at.y), cells, heights)
 
 
 ## The car tries to roll into cell `c` from height `near`; what it can drive is queued.

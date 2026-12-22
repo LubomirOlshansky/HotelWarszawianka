@@ -642,6 +642,9 @@ func _check_through(key: Vector2i) -> void:
 		through_rows.append("%d,%d\t%d\t%d\t%d\t%d\t%d\t%d\t%d\t%d\t%d\t%d\t%s\t%s" % [key.x, key.y, at.x, at.y, box.position.x, box.position.y,
 				box.end.x, box.end.y, g["length"], g["cells"], g["tall"], g["away"], site, why if why != "" else "todo"])
 	driven += drive.reached
+	# A car that gets nowhere finds nothing: that must not pass as "no holes".
+	if drive.reached == 0 and drive.starts > 0:
+		problems.append("%s: kind T's car reached no place, from %d road points" % [key, drive.starts])
 
 
 ## The known places (KNOWN, its head names the columns). `why` is "todo" for a hole nobody has closed
