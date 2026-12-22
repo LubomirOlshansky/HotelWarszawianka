@@ -455,7 +455,7 @@ func owes() -> bool:
 
 ## Queue the next friend so the caller can save its priority with this chapter's first finish.
 func chapter_finished() -> void:
-	_seen = StoryArc.cleared_count(wallet.intro, wallet.jobs)
+	_seen = StoryArc.recorded_count(wallet.intro, wallet.jobs)
 	_refresh_successor()
 
 
@@ -509,7 +509,7 @@ func owed_tick(dt: float, busy: bool, flying: bool) -> void:
 	_owed_in_air = flying
 	if wallet == null or not ("intro" in wallet):
 		return
-	var n := StoryArc.cleared_count(wallet.intro, wallet.jobs)
+	var n := StoryArc.recorded_count(wallet.intro, wallet.jobs)
 	var nxt := StoryArc.next_id(wallet.intro, wallet.jobs)
 	if _seen < 0 and wallet.keep.has(Wallet.OWED_CHAPTER_ID_KEY):
 		var saved_id: Variant = wallet.keep[Wallet.OWED_CHAPTER_ID_KEY]
@@ -523,7 +523,7 @@ func owed_tick(dt: float, busy: bool, flying: bool) -> void:
 				wallet.keep_progress(Wallet.OWED_TIME_KEY, Vector2(_owed_in, _owed_left))
 		if owed == "":
 			_clear_owed()
-	elif _seen >= 0 and n > _seen:
+	elif _seen >= 0 and n > _seen:  # a chapter played or skipped now, never one a side job implies
 		# The opening writes its own completion.
 		_refresh_successor()
 		wallet.save()
@@ -1132,7 +1132,7 @@ func skip_current(id: String, attempt: int, surface := "phone") -> bool:
 			var refused := PhoneRules.words("story_skip_blocked")
 			hud.toast(refused[0], refused[1])
 		return false
-	_seen = StoryArc.cleared_count(wallet.intro, wallet.jobs)
+	_seen = StoryArc.recorded_count(wallet.intro, wallet.jobs)
 	owed = ""
 	var next := StoryArc.next_id(wallet.intro, wallet.jobs)
 	if wallet.keep.get(Wallet.OWED_CHAPTER_ID_KEY) == next:
@@ -1145,7 +1145,7 @@ func skip_current(id: String, attempt: int, surface := "phone") -> bool:
 	if clear_skip_miss.is_valid():
 		clear_skip_miss.call(id)
 	skip_decision(id, "confirm", surface)
-	_event("chapter_skipped", {"id": id, "successor": next if next != "" else "none", "cleared": _seen})
+	_event("chapter_skipped", {"id": id, "successor": next if next != "" else "none", "cleared": StoryArc.cleared_count(wallet.intro, wallet.jobs)})
 	_skip_handoff.call_deferred(next)
 	return true
 

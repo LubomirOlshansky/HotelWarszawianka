@@ -1,0 +1,2 @@
+## Backlog
+- fixed: nightly first10-run "choice late: 382 s": on a save without the opening, the first paid kebab makes chapter 1 count as done, and since #1831 the next friend's owed call skips the friends' pacing, so Bartek rang 9 s after the kebab and his tow took the slot of Janusz's choice card (race late and Powiśle missing followed). Only a chapter played or skipped arms the owed call now (`StoryArc.recorded_count`, guard in check_story_quests). Every launch from the title gives a new career the opening, so players did not meet it.
