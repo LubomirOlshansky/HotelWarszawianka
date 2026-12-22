@@ -1875,11 +1875,8 @@ func _build_world() -> void:
 					club.go_patio())
 	await LoadYield.tick("rave")
 	# Darek's calls, the meets, the raids and the drag (street_meet.gd wires itself); none with
-	# --no-traffic or --meet=0. START DRAG and the test jumps put the car with main.gd's own hook
-	# (`_place_car` also cuts the camera), set after the join.
+	# --no-traffic or --meet=0.
 	meet = _join(StreetMeet.new(), world) as StreetMeet
-	if meet != null:
-		meet.place_car = _place_car
 	await LoadYield.tick("meet")
 	# Szymek's call, the start pontoon and the race down the river (boat_race.gd wires itself); none
 	# with --boat-race=0. A stop at the pontoon hands the race the controls and leaving hands them back:
