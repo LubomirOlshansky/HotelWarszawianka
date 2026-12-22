@@ -208,9 +208,20 @@ func set_mode(m: int) -> void:
 
 ## The settings row (main.gd `_on_setting`): 0 Lato, 1 Zima; kept in the settings.
 func set_season(v: int) -> void:
+	_ice_due = clampi(v, 0, 1) == SEASON_WINTER and season != SEASON_WINTER
 	_set_season(clampi(v, 0, 1))
 	if _settings != null:
 		_settings.set("season", season)
+
+
+## The player switched to Zima (the full map's snowflake, Settings), which takes about a third of the grip
+## (car.gd): the first slide needs a word. Said once the map or the panel is closed (main.gd).
+var _ice_due := false
+
+func ice_note(hud: Object, flying: bool) -> void:
+	if _ice_due and not flying:
+		hud.toast("Zima: ślisko, hamuj wcześniej", "Winter: slippery, brake early")
+	_ice_due = false
 
 
 func _set_season(v: int) -> void:

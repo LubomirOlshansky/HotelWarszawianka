@@ -356,6 +356,17 @@ func _check_emergency_lenses() -> bool:
 	var gated := src.contains("global uniform vec2 access_lights") and src.contains("access_lights.x > 0.5") \
 			and src.contains("access_lights.y > 0.5")
 	good = good and gated
+	# Review 2026-12-22: Calm holds the HUD's police lights and the challenge's headlight flash too.
+	var car: Node = load("res://scripts/car.gd").new()
+	for calm: bool in [true, false]:
+		A.calm = calm
+		var turns := {}
+		for k in 7:
+			turns[Main.Hud.lights_flip(100)] = true
+			OS.delay_msec(37)
+		car.flash_lights()
+		good = good and turns.size() == (1 if calm else 2) and (float(car._flash) > 0.0) != calm
+	car.free()
 	A.calm = was[0]
 	A.color_safe = was[1]
 	A.push_lights()
@@ -513,6 +524,12 @@ func _check_retap() -> bool:
 	good = good and asked == [["quality", 2]] and panel._chosen("quality") == 2
 	tap.call("weather", 0)
 	good = good and asked == [["quality", 2]] and panel._chosen("weather") == 0
+	var third: Button = panel._groups["weather"][2]
+	tap.call("season", 1)
+	good = good and SettingsPanel.UiKit.pill_text(third) == Lang.pick("Śnieg", "Snow").to_upper()
+	tap.call("season", 0)
+	good = good and SettingsPanel.UiKit.pill_text(third) == Lang.pick("Deszcz", "Rain").to_upper()
+	asked.clear()
 	var stats: Node = load("res://scripts/play_stats.gd").new()
 	stats.mode = 1  # PlayStats.Mode.LOG: tracked, not sent
 	stats._on_setting("quality", 2)

@@ -5099,6 +5099,7 @@ func _teleport_from_map(p: Vector2) -> void:
 
 func _close_full_map() -> void:
 	_pause.release(PauseReasons.MAP)
+	weather.ice_note(hud, flying)
 	print("full map: closed%s" % _pause.still())
 	_blip_sound()
 
@@ -5165,6 +5166,7 @@ func _set_language(code: String) -> void:
 
 func _close_settings() -> void:
 	_pause.release(PauseReasons.SETTINGS)
+	weather.ice_note(hud, flying)
 	print("settings panel: closed%s" % _pause.still())
 	_blip_sound()
 
@@ -5380,7 +5382,7 @@ func _hints_frame(dt: float) -> void:
 			"in_ring": at != Vector3.INF and Vector2(at.x - car.global_position.x, at.z - car.global_position.z).length() < car.assist_reach,
 			"heli_call": missions.call_needs_heli(), "heli_shown": First10.heli_available(wallet, hud.vehicle_shown) and hud.spotlight_target_rect("heli").has_area(),
 			"tow_call": ev_tow != null and ev_tow.needs_heli(), "tesla_next": activities.opening_settled() and ev_tow != null and ev_tow.story_next(wallet.intro, wallet.jobs),
-			"declined": tajny != null and tajny.declines > 0, "climbed": flying and absf(heli.climb) > 0.1, "earned": wallet.jobs_done() > 0 or wallet.zl > 0,
+			"declined": tajny != null and tajny.declines > 0, "flew": flying and heli.speed() > 3.0, "climbed": flying and absf(heli.climb) > 0.1, "earned": wallet.jobs_done() > 0 or wallet.zl > 0,
 			"land_near": person != Vector3.INF and Vector2(person.x - heli.global_position.x, person.z - heli.global_position.z).length() < Hints.LAND_NEAR}
 	hints.tick(_hints_t, f, hud)
 	_hints_t = 0.0

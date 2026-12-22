@@ -350,8 +350,9 @@ const DRAG_LINES := {
 }
 ## The cars at a meet: paints of the six parked cars (traffic's pool shapes).
 const RING_PAINTS := [Color("#ff4fd8"), Color("#3ad8ff"), Color("#7cff3a"), Color("#ffb03a"), Color("#f2f2f2"), Color("#7b2fbf")]
-const GLOWS := [Color("#ff4fd8"), Color("#38f6ff"), Color("#7cff3a"), Color("#ffb03a"), Color("#b44cff"), Color("#38f6ff"),
-		Color("#38f6ff"), Color("#ff3d6e")]
+## Each racer's own neon and map dot: no two alike, so "AHEAD Darek" is one dot (three were cyan once).
+const GLOWS := [Color("#ff4fd8"), Color("#38f6ff"), Color("#7cff3a"), Color("#ffb03a"), Color("#b44cff"), Color("#2f5bff"),
+		Color("#fff04a"), Color("#ff3d6e")]
 
 ## A4 (night meet B23): the gap line goes to the HUD at most this often (s, race time); a name
 ## that leaves (finished, inactive) goes at once.

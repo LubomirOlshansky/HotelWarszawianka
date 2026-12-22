@@ -453,6 +453,14 @@ static func pill_text(b: Button) -> String:
 	return b.text
 
 
+## Other words on a `pill_button` (its label carries them; the button's own text stays empty).
+static func pill_say(b: Button, word: String) -> void:
+	if b.has_meta("pill") and b.get_child_count() > 0:
+		(b.get_child(0) as Label).text = word
+	else:
+		b.text = word
+
+
 ## A `pill_button`'s words: dark on the chosen gold, `ink` on the others.
 static func pill_ink(b: Button, ink := SECONDARY_INK) -> void:
 	if b.has_meta("pill") and b.get_child_count() > 0:

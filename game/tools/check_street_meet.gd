@@ -2839,6 +2839,10 @@ func _check_b23_neighbours() -> void:
 	_ok(glows == [0, 1, 2, 3, 4, 5, 6, 7] and internal.slice(0, 6) == ["racer 0", "racer 1", "racer 2", "racer 3", "racer 4", "racer 5"]
 			and internal[6] == Meet.FRIEND and internal[7] == Meet.DRIFTER and Meet.GLOWS.size() == 8,
 			"B23_neighbours: the racers keep their internal names, order and glow slots (%s)" % str(internal))
+	var dots := {}
+	for c: Color in Meet.GLOWS:
+		dots[c.to_html()] = true
+	_ok(dots.size() == Meet.GLOWS.size(), "every racer has a colour of its own on the maps")
 	# remaining_from's fallback (no lane within its snap) is told from a real gap.
 	var race: Meet.PackRace = _m._race
 	var far := race.goal + Vector3(5000.0, 0.0, 5000.0)

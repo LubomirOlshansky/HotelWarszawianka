@@ -101,7 +101,7 @@ static func now(f: Dictionary) -> Dictionary:
 ## moment. (F 2026-11-08 had switched the old star off because it pointed away from a quest he had
 ## taken; the run's own target is where it points now.) No toast and no edge arrow (main_nudge.gd
 ## knows no "story_" step), so it never nags; the full map's goal line names the chapter. A chapter
-## with no place (the TESŁO: Bartek calls) is words only until it runs. The opening is words only.
+## that starts with a call (the opening, the TESŁO) has its friend's place (story_quests.gd `_gold_at`).
 ## Facts (story_quests.gd `star_facts`, main.gd): story_next (id, "" when all done), story_n,
 ## story_line ([pl, en], title and friend), story_at (Vector2, INF: no place), story_running
 ## (bool: the next chapter's first run is under way), story_run_at (Vector2, INF: no target yet).

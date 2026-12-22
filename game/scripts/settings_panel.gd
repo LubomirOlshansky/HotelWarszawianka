@@ -108,6 +108,8 @@ const TIME := [["Dzień", "Day"], ["Zmierzch", "Dusk"], ["Noc", "Night"], ["Na �
 ## F 2026-12-05: Zmienna · Showers (random short showers, the default), Sucho · Dry, Deszcz · Rain
 ## (weather.gd modes); short words so three fit the GRA column on a 375 pt phone (check_hud).
 const WEATHER := [["Zmienna", "Showers"], ["Sucho", "Dry"], ["Deszcz", "Rain"]]
+## The third choice's name in Zima, where the same mode snows.
+const WEATHER_SNOW := ["Śnieg", "Snow"]
 ## The season (weather.gd SEASON_*, F 2026-12-14): Lato · Summer (the default), Zima · Winter.
 const SEASON := [["Lato", "Summer"], ["Zima", "Winter"]]
 const TRAFFIC := [["Pustawo", "Almost empty"], ["Mało", "Low"], ["Normalnie", "Normal"], ["Tłoczno", "Busy"]]
@@ -1780,6 +1782,9 @@ func _select(key: String, index: int) -> void:
 		_pill_ink(buttons[k])
 	if key in ["quality", "fps", "image"]:
 		_sync_preset()
+	if key == "season" and _groups.has("weather"):
+		var word: Array = WEATHER_SNOW if index == 1 else WEATHER[2]
+		UiKit.pill_say(_groups["weather"][2], Lang.pick(word[0], word[1]))
 
 
 func _say(pads: int) -> void:
