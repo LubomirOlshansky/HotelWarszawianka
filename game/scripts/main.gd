@@ -1833,8 +1833,8 @@ func _build_world() -> void:
 	await LoadYield.tick("_build_crowds")
 	await _build_city_life(data, world)
 	await LoadYield.tick("_build_city_life")
-	await _build_dziki(data, world)
-	await LoadYield.tick("_build_dziki")
+	dziki = await Dziki.build(self, data, world)
+	await LoadYield.tick("dziki")
 	await _load_mark(0.85)
 	_build_buses(data, world)
 	await LoadYield.tick("_build_buses")
@@ -3751,10 +3751,6 @@ func _old_tram_follow_frame() -> void:
 
 
 # --- loop MW-4: everyday life and trends -------------------------------------------------------
-
-## Wild boar families (dziki.gd) on the parks' paths, drawn by city life; it wires itself.
-func _build_dziki(data: Dictionary, world: Node3D) -> void:
-	dziki = await Dziki.build(self, data, world)
 
 
 ## Everyday life (city_life.gd) at the notebook's places, after the crowds (the trend queues are

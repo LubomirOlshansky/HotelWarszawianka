@@ -131,7 +131,7 @@ var _last_focus := Vector3.INF
 var _heard := Vector3.INF
 
 
-## Made and wired by main.gd's `_build_dziki` (`m` is main): none without city life (it draws
+## Made and wired by main.gd right after city life (`m` is main): none without city life (it draws
 ## the boars) or with --boars=off.
 static func build(m: Node, data: Dictionary, world: Node3D) -> Node:
 	if m.life == null or m.flags.boars_flag == OFF:
