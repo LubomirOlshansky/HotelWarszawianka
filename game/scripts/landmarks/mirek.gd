@@ -567,7 +567,7 @@ func _wm_lot() -> void:
 		_wm_face(pb.x - 0.36, pb.x + 0.2, pb.y - 0.13, y + 1.7, y + 1.88, WM_BLACK)
 	var gk := _wm_level(26.8, 31.6)
 	for u: float in [22.4, 31.2]:
-		_ubox(u - 0.1, u + 0.1, 31.5, 31.7, gk - 0.3, gk + 3.2, WM_BLACK)
+		_ubox(u - 0.1, u + 0.1, 31.5, 31.7, gk - 0.3, gk + 3.15, WM_BLACK)
 		_collide(_urect(u - 0.1, u + 0.1, 31.5, 31.7))
 	_ubox(22.0, 31.6, 31.5, 31.7, gk + 3.2, gk + 5.1, WM_BOARD)
 	for y: float in [gk + 3.1, gk + 5.08]:
@@ -652,7 +652,7 @@ func _wm_shutter(u0: float, u1: float, y0: float, y1: float, v: float) -> void:
 func _wm_lift(c: Vector2, g: float) -> void:
 	for s: float in [-1.75, 1.75]:
 		_ubox(c.x + s - 0.18, c.x + s + 0.18, c.y - 0.2, c.y + 0.2, g, g + 3.9, WM_HAZARD)
-		_ubox(c.x + s - 0.25, c.x + s + 0.25, c.y - 0.3, c.y + 0.3, g, g + 0.12, WM_BLACK)
+		_ubox(c.x + s - 0.25, c.x + s + 0.25, c.y - 0.3, c.y + 0.3, g, g + 0.2, WM_BLACK)
 		_ubox(minf(c.x + s, c.x) - 0.05, maxf(c.x + s, c.x) + 0.05, c.y - 0.8, c.y - 0.7, g + 1.58, g + 1.68, WM_BLACK)
 		_ubox(minf(c.x + s, c.x) - 0.05, maxf(c.x + s, c.x) + 0.05, c.y + 0.7, c.y + 0.8, g + 1.58, g + 1.68, WM_BLACK)
 
@@ -686,7 +686,7 @@ func _wm_hatch(c: Vector2, deg: float, y: float, body: Color, whole := true) -> 
 func _wm_supercar(c: Vector2, deg: float, g: float, body: Color, glow: Color) -> void:
 	var y := g + 0.05
 	_no_roof = true
-	_prism(_wm_ring(c, deg, 2.5, 1.2), y, y + 0.035, glow, glow, M_LAMP, M_LAMP)
+	_prism(_wm_ring(c, deg, 2.5, 1.2), y, y + 0.08, glow, glow, M_LAMP, M_LAMP)
 	_no_roof = false
 	# The body: a low tub, the nose lower than the tail.
 	_wm_box(_wm_at(c, deg, -0.5, 0.0), deg, 1.8, 1.0, y + 0.18, y + 0.78, body)
