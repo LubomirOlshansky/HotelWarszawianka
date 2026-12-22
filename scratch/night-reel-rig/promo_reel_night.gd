@@ -258,8 +258,13 @@ class Late:
 		go.call()
 
 
-## A take with "fov" is filmed through a real lens: the camera stands `back` m from the car,
-## `up` m over it, looking along yaw and pitch.
+## A take with "fov" is filmed through a real lens. Two ways to hold it:
+##   car mount: `back` m from the car, `up` m over it, looking along yaw and pitch, `side` m to the
+##     right; mode "chase" turns the yaw with the car (0 behind, 180 in front of it);
+##   tripod: `stand` [x, z, metres over the ground]; `look` true pans with the car, `tilt` degrees
+##     and `turn` degrees keep it off the centre of the frame, else yaw and pitch stay put.
+## `to` holds the end values of any number above: the camera eases to them over the take
+## (`u` freezes that ease at 0..1 for a sweep).
 func _lens() -> void:
 	var c: Dictionary = _take.get("cam", {})
 	var cam: Camera3D = _main.get("cam")
@@ -267,10 +272,45 @@ func _lens() -> void:
 		if cam.projection != Camera3D.PROJECTION_ORTHOGONAL:
 			cam.projection = Camera3D.PROJECTION_ORTHOGONAL
 		return
+	var tl := t - LEAD_IN
+	var u := float(c["u"]) if c.has("u") else clampf(tl / float(_take.get("len", 4.0)), 0.0, 1.0)
+	u = u * u * (3.0 - 2.0 * u)
 	cam.projection = Camera3D.PROJECTION_PERSPECTIVE
-	cam.fov = float(c["fov"])
-	cam.near = 0.5
+	cam.fov = _key(c, "fov", 35.0, u)
+	cam.near = 0.3
 	cam.far = 3000.0
-	var b := Basis.from_euler(Vector3(deg_to_rad(float(c["pitch"])), deg_to_rad(float(c["yaw"])), 0.0))
-	var flat := Vector3(b.z.x, 0.0, b.z.z).normalized()
-	cam.global_transform = Transform3D(b, _car.global_position + flat * float(c["back"]) + Vector3.UP * float(c["up"]))
+	var pitch := _key(c, "pitch", -10.0, u)
+	var yaw := _key(c, "yaw", 0.0, u)
+	var at := _car.global_position
+	if c.has("stand"):
+		var s: Array = c["stand"]
+		var p := Vector2(float(s[0]), float(s[1]))
+		at = Vector3(p.x, _ground(p) + float(s[2]) + _key(c, "rise", 0.0, u), p.y)
+		if bool(c.get("look", false)):
+			var to := _car.global_position + Vector3.UP * 0.8 - at
+			yaw = rad_to_deg(atan2(-to.x, -to.z)) + _key(c, "turn", 0.0, u)
+			pitch = rad_to_deg(atan2(to.y, Vector2(to.x, to.z).length())) + _key(c, "tilt", 0.0, u)
+		cam.global_transform = Transform3D(_aim(yaw, pitch), at)
+		return
+	if str(c.get("mode", "follow")) == "chase":
+		var dir := Vector2.ZERO
+		for i in 9:
+			dir += _dir_at(_dist(tl + 0.15 * float(i - 4)))
+		yaw += rad_to_deg(atan2(-dir.x, -dir.y))
+	var back := _key(c, "back", 20.0, u)
+	var high := _key(c, "up", 6.0, u)
+	if bool(c.get("aim", false)):  # a crane: the pitch keeps the car in place while back and up change
+		pitch = _key(c, "tilt", 0.0, u) - rad_to_deg(atan2(high - 0.8, back))
+	var b := _aim(yaw, pitch)
+	var flat := Vector3(sin(deg_to_rad(yaw)), 0.0, cos(deg_to_rad(yaw)))
+	cam.global_transform = Transform3D(b, at + flat * back
+			+ Vector3.UP * high + b.x * _key(c, "side", 0.0, u))
+
+
+func _aim(yaw: float, pitch: float) -> Basis:
+	return Basis.from_euler(Vector3(deg_to_rad(pitch), deg_to_rad(yaw), 0.0))
+
+
+func _key(c: Dictionary, k: String, or_else: float, u: float) -> float:
+	var a := float(c.get(k, or_else))
+	return lerpf(a, float((c.get("to", {}) as Dictionary).get(k, a)), u)

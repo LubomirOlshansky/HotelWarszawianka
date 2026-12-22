@@ -20,3 +20,7 @@ Camera notes (22 Dec): the default view (VIEW_RISING) holds 30 degrees of pitch,
 tNNN takes is ignored, and F's numbered shots were filmed that way: leave it. Only a take with
 `cam.free_pitch` (t200) gets its own pitch. A take with `cam.fov` (t201) is filmed in perspective by
 `_lens()`: `back` m from the car, `up` m over it. `sweep`/`_d` are for angle tests only.
+
+Experiment (F 22 Dec, 01:48): experiment.json = 10 extra shots e01-e10, output picks/experiment-opus/, only after
+F's 25 picks. They use the film camera in `_lens()`: tripod (`stand`, `look`), crane (`aim`), eased moves (`to`),
+long lenses. `fov` is vertical. Previews (start | end) in experiment-previews/. No `--camview` change needed.
