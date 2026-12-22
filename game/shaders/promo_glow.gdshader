@@ -1,6 +1,6 @@
 shader_type spatial;
 render_mode unshaded, blend_add, cull_disabled, shadows_disabled, depth_draw_never;
-// A soft spot of light for the Młotek reel's parked cars (promo_reel_mlotek.gd): a car's hazard lamp
+// A soft spot of light for the Młotek reel's parked cars (promo_reel_mlotek.gd): a car's headlight
 // (INSTANCE_CUSTOM.x 1: turned to the camera) or its pool on the asphalt (0: lies as it is placed).
 // `level` is how far the row's lamps are up.
 
