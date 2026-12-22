@@ -92,7 +92,7 @@ next touches it. The full record is `docs/archive/fold-2026-12-22.md`.
 - [ ] 2026-12-04: "Per-phone quality: classes, frame target, live Auto rescue, new OBRAZ tab (plan of 2026-12-04)"
 - [ ] 2026-12-05 (#1397): "Street-block fronts: glass in every modelled window, no double grids (75 blocks done, the rest with the fronts pipeline)"
 - [ ] 2026-12-05 (#1383): "Plac Zamkowy tree: twinkle animation and the basilisk rebuild" (left from the critique).
-- [x] 2026-12-05 (#1374): "Plac Zamkowy at Christmas: the street garlands, the glass chandeliers, Santa's sleigh with the boars, the tree-lighting crowd" (follow-ups to the tree).
+- [ ] 2026-12-05 (#1374): "Plac Zamkowy at Christmas: the street garlands, the glass chandeliers, Santa's sleigh with the boars, the tree-lighting crowd" (follow-ups to the tree).
 - [ ] 2026-12-05 (#1372): "Weather: random short showers (Zmienna · Showers), tuned on the phone"
 - [ ] 2026-12-05 (#1373): "Driving camera and controls rework (plan https://claude.ai/artifact/DGm5DmDLehDGw7xddpcQqx): slider feedback, steering fixes, rising chase camera, car balance"
 - [ ] 2026-12-05 (#1394): "Street fronts: the 60 housing rows of the next-100 plan dressed through the street-fronts pipeline"
@@ -171,7 +171,7 @@ next touches it. The full record is `docs/archive/fold-2026-12-22.md`.
 - [ ] 2026-12-20 (#1745): "Chain stores: every real store of the parody chains in its real building (BIEDRONIX done; FROGS, MIDL, ROSOMAK, HEJ BEJBE next)"
 - [ ] 2026-12-20 (#1757): "Circle Back: phone benches of the Low/Medium floor profile and a six-person level check"
 - [ ] 2026-12-20 (#1728): "Nightly first10-run green again (garage judged from when it is due)"
-- [ ] 2026-12-20 (#1841): "[ ] Launch time item 1: warmed pipelines kept (filter skip, final MSAA before the warm-up); before/after `pipelines:` lines on the iPhone 11 and the Nothing Phone"
+- [ ] 2026-12-20 (#1841): "Launch time item 1: warmed pipelines kept (filter skip, final MSAA before the warm-up); before/after `pipelines:` lines on the iPhone 11 and the Nothing Phone"
 - [ ] 2026-12-20 (#1783): "The iPhone app plays well on Apple-silicon Macs (detection proved on a Mac run)"
 - [x] 2026-12-20 (#1770): "Night meet Phase A: active, fast, fair (A1 bugs, A2 shared finish, A3 no standing, A4 race gaps, A5 drag timing)"
 - [ ] 2026-12-20 (#1782): "Park corrections follow-up: verify the Krasińskich playground and carousel against photographs."
@@ -191,7 +191,7 @@ next touches it. The full record is `docs/archive/fold-2026-12-22.md`.
 - [ ] 2026-12-21 (#1814): "Chain stores: FROGS built into their real buildings, stamps by store"
 - [ ] 2026-12-21 (#1822): "Chain stores: MIDL, ROSOMAK and HEJ BEJBE built into their real buildings"
 - [ ] 2026-12-21 (#1802): "E1a roadside running club and cycling pack encounters"
-- [ ] 2026-12-21 (#1841): "[ ] Launch time: loading bar pacing, the warm-up in the final light, places without read-backs; first and second launch on the iPhone 11 and the Nothing Phone, before and after"
+- [ ] 2026-12-21 (#1841): "Launch time: loading bar pacing, the warm-up in the final light, places without read-backs; first and second launch on the iPhone 11 and the Nothing Phone, before and after"
 - [ ] 2026-12-21: "Living street S5c3t: visible town overtakes and ordinary lane changes"
 - [ ] 2026-12-21 (#1815): "Street furniture pilot on Marszałkowska"
 - [ ] 2026-12-21 (#1806): "Street furniture: Warsaw's real lamps, signs and stop equipment by street (first street pilot, then the city)"
@@ -208,13 +208,13 @@ next touches it. The full record is `docs/archive/fold-2026-12-22.md`.
 - [x] 2026-12-03 (#1314): "TD-31 phase 1 PR 2: every height store saved and frozen, restore_heights gone"
 - [x] 2026-12-03 (#1320): "TD-31 phase 1 PR 3: seams between level pieces, the strip search deleted"
 - [x] 2026-12-03 (#1309): "TD-31 phase 1 PR 1: the walk check and main's height baseline"
+- [x] 2026-12-03: row 68 of "Landmarks: every new building passes the facade sheet (tools/closeups.sh) against Street View"
 - [x] 2026-12-03 (#1282): "Tajny klient: livestream tasting"
 - [x] 2026-12-03: "Story: Tajny klient's race back feels like a race (F's playtest 2026-12-03)"
 - [x] 2026-12-03 (#1293): "Tajny klient: Kemal's shop is visible at the destination"
 - [x] 2026-12-03 (#1405): Row 237 of "Landmarks: every new building passes the facade sheet" for M36–M40.
 - [x] 2026-12-03: "Landmarks: Związek Nauczycielstwa Polskiego and Carpathia Office House"
 - [x] 2026-12-03: Queue #77, whole-building facades and night looks for Pałac Marii Radziwiłłowej and Sąd Rejonowy at Ogrodowa 51A
-- [x] 2026-12-03: row 68 of "Landmarks: every new building passes the facade sheet (tools/closeups.sh) against Street View"
 - [x] 2026-12-03: "Landmarks: every new building passes the facade sheet (tools/closeups.sh) against Street View" for queue row 43
 - [x] 2026-12-03: Row 45 City Centre landmark facade pass.
 - [x] 2026-12-03: "Landmarks: ibis Styles and ibis budget on Zagórna rebuilt whole, queue #54"
@@ -232,6 +232,7 @@ next touches it. The full record is `docs/archive/fold-2026-12-22.md`.
 - [x] 2026-12-05 (#1377): "Driving camera and controls rework: rising chase camera (PR 3)"
 - [x] 2026-12-05 (#1375): "Driving camera and controls rework: steering fixes (PR 2)"
 - [x] 2026-12-05 (#1368): "Left: walls, fences and rails that look real": "W4 the panel trial, W5 every light type as a panel, W6 panels that fall and stand again" (now what players get; W7 to W10's line stays open for W10's sweeps)
+- [x] 2026-12-05 (#1378): part of: "Plac Zamkowy at Christmas: the street garlands, the glass chandeliers, Santa's sleigh with the boars, the tree-lighting crowd" (the sleigh, the crowd; chandeliers were already built).
 - [x] 2026-12-10 (#1474): "Fun drives quick wins: hazards van on the route"
 - [x] 2026-12-10 (#1471): "First win: the first racer"
 - [x] 2026-12-10 (#1495): "Characteristic places: modelled (Resort / Bielańska 1)"
