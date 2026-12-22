@@ -429,7 +429,6 @@ powstancow_ramp.md
 powszechny.md
 pracownia_sztuk.md
 praga_okrzei_row.md
-prezydencki.md
 prima_court.md
 prokuratura_praga.md
 prosta28.md

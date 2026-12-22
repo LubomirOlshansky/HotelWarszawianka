@@ -149,7 +149,6 @@ port_praski.md
 potocki.md
 powstancow_ramp.md
 powszechny.md
-prezydencki.md
 prosta28.md
 prosta32.md
 przystan.md
