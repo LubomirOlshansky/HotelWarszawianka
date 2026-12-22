@@ -145,7 +145,7 @@ func _initialize() -> void:
 	var plain := _race(b, direct_grid, PackedInt32Array([node]), at, -1, there)
 	var notes := PackedStringArray(["direct %.1f s, %.0f m repeated" % [plain["time"], plain["rep"]]])
 	# (Other draw, traffic seed 4: he stood 9.9 s in a junction while a swerve kept him braking.)
-	for run: Array in [["clear", -1, CLEAR_MOST], ["low", 1, LOW_MOST], ["low, other draw", 1, BUSY_MOST, 4], ["busy", 3, BUSY_MOST], ["busy, draw 10", 3, BUSY_MOST, 10],
+	for run: Array in [["clear", -1, CLEAR_MOST], ["low", 1, LOW_MOST], ["low, other draw", 1, LOW_MOST, 4], ["busy", 3, BUSY_MOST], ["busy, draw 10", 3, BUSY_MOST, 10],
 			["busy, draw 13", 3, BUSY_MOST, 13]]:
 		var r := _race(b, grid, legs, at, int(run[1]), there, int(run[3]) if run.size() > 3 else -1)
 		if via >= 0 and not r["via"]:
