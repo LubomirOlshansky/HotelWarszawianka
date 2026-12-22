@@ -31,6 +31,7 @@ barrierpaths         smoke
 barrierrules         quick
 barriertiers         smoke
 beach                local     slow
+bikeriders           quick
 blockeaves           quick
 boatrace             quick
 boot                 quick
@@ -329,6 +330,10 @@ tarasyscreen         quick
 targetroute          quick
 teleport             runs
 tenementtrim         quick
+through-1            local     slow
+through-2            local     slow
+through-3            local     slow
+through-4            local     slow
 tiers                quick
 tour-run             local     slow
 tracker              quick

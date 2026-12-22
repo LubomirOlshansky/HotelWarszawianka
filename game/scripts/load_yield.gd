@@ -36,9 +36,25 @@ static var frames := 0
 static var waited_ms := 0
 
 
+## The engine's saved pipelines (Vulkan only; none on Metal, where the system keeps them), in bytes.
+## The engine writes them when they have grown by the project's `save_chunk_size_mb`, else only when the
+## game quits, and a phone's app never quits, it is killed: at the engine's 3 MB the Samsung A56 built
+## the same 68 in an 8.5 s frame on every launch (2026-12-22). project.godot sets 0.25 MB.
+static func kept_bytes() -> int:
+	var total := 0
+	if not DirAccess.dir_exists_absolute("user://vulkan"):
+		return 0
+	for f in DirAccess.get_files_at("user://vulkan"):
+		var file := FileAccess.open("user://vulkan/" + f, FileAccess.READ)
+		if file != null:
+			total += file.get_length()
+	return total
+
+
 ## Start the clock of a build under the title.
 static func begin() -> void:
 	on = true
+	print("pipelines: %d KB kept from earlier launches" % (kept_bytes() / 1024))
 	frames = 0
 	waited_ms = 0
 	_gap_ms = GAP_MS
@@ -47,6 +63,7 @@ static func begin() -> void:
 
 static func finish() -> void:
 	on = false
+	print("pipelines: %d KB on disk for the next launch" % (kept_bytes() / 1024))
 	print("loading bar: %d frames let through, %d ms in them" % [frames, waited_ms])
 
 

@@ -283,6 +283,12 @@ var ambulance_flag := ""
 ## in a normal launch, none in a test run).
 var wedding_flag := ""
 var elka_flag := -1.0
+## F 2026-12-20 (bike_riders.gd): --bikes=X, that share of the band's town cars are mopeds and
+## motorbikes, 0..1 (default traffic.gd BIKE_SHARE in a normal launch, none in a test run).
+var bike_flag := -1.0
+## --bike-throws: a rider thrown 6 m ahead of the car every 3 s (bike_riders.gd `start_demo`), for a
+## probe or bench with the crash pool busy and for the reaction shots. Never in a normal launch.
+var bike_throws := false
 var road_log := false
 var crawl_flag := ""
 var crawl_route := ""
@@ -372,6 +378,8 @@ var old_tram_flag := ""
 var tram_log := false
 var loud_flag := 3
 var loud_log := false
+## --town-manners: the living town's drivers (traffic.gd TOWN_MANNERS), off in the shipped game.
+var town_manners := false
 var crazy_flag := 3
 var crazy_log := false
 var packs_flag := 1
@@ -1337,12 +1345,18 @@ func parse_with(args: PackedStringArray) -> void:
 			wedding_flag = arg.trim_prefix("--wedding=")
 		elif arg.begins_with("--elka="):
 			elka_flag = clampf(float(arg.trim_prefix("--elka=")), 0.0, 1.0)
+		elif arg == "--bike-throws":
+			bike_throws = true
+		elif arg.begins_with("--bikes="):
+			bike_flag = clampf(float(arg.trim_prefix("--bikes=")), 0.0, 1.0)
 		elif arg == "--road-log":
 			road_log = true
 		elif arg.begins_with("--loud="):
 			loud_flag = clampi(int(arg.trim_prefix("--loud=")), 0, 16)
 		elif arg == "--loud-log":
 			loud_log = true
+		elif arg == "--town-manners":
+			town_manners = true
 		elif arg.begins_with("--crazy="):
 			crazy_flag = clampi(int(arg.trim_prefix("--crazy=")), 0, 12)
 		elif arg == "--crazy-log":
@@ -1647,6 +1661,15 @@ func parse_with(args: PackedStringArray) -> void:
 
 
 ## Whether the Powiśle reel's actors and terrace are requested.
+## The share of the band's town cars that are mopeds and motorbikes (traffic.gd `bike_share`):
+## --bikes=X, else `normal` in a normal launch and none in a test run or a race or bench launch
+## (A08, 20 Dec: their marks and ghosts stay as they were).
+func bike_share(normal: float) -> float:
+	if bike_flag >= 0.0:
+		return bike_flag
+	return normal if _crash_auto and start_race == 0 and start_rival == 0 and not bench_button else 0.0
+
+
 func is_powisle_reel() -> bool:
 	return not reel.is_empty() and reel[0] == "powisle"
 

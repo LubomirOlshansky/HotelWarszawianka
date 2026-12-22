@@ -178,7 +178,7 @@ func _scripts() -> void:
 	var free_at := ready.find("_pause.release(PauseReasons.LOAD)")
 	_ok(hold_at >= 0 and build_at > hold_at and free_at > build_at, "_ready: the loading bar's hold, the build and the release are not in that order (%d, %d, %d)" % [hold_at, build_at, free_at])
 	# A new game: everything let go, then the scene reloads.
-	var again := _body(main, "func _on_new_game() -> void:")
+	var again := _body(main, "func _on_new_game(back := false) -> void:")
 	var all_at := again.find("_pause.release_all()")
 	var reload_at := again.find("reload_current_scene")
 	_ok(all_at >= 0 and reload_at > all_at and main.count("_pause.release_all()") == 1, "_on_new_game does not let go of every reason before the scene reloads")

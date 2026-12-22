@@ -58,7 +58,10 @@
 # solid looks solid. In ten sectors every collider is held against what is drawn there (a drawing at
 # least 0.3 m tall within 0.5 m in plan), the sites' own drawn heights, and the pocket-wall audit (both
 # ends at a drawn face; slits, notches, fairings); the allowed findings are by rule, each with its
-# reason (~2 min; `-- --all` the whole map, ~10 min).
+# reason (~2 min; `-- --all` the whole map, ~10 min). Since 2026-12-22 also the other way round (kind T,
+# drive_through.gd): a car driven from the streets never stands inside a drawn wall, but for the places
+# listed in game/tools/drive_through_known.tsv. `through-1` to `through-4` are kind T over every sector
+# of the map, a quarter each (nightly: ci_steps.txt `local`).
 # `centralnataxis` runs game/tools/check_centralna_taxis.gd (the Centralna taxi rank, 2026-12-03): bays clear of
 # lanes, parked cars and the story drop, both heads push, the settings switch, the PL/EN stop line.
 # `softthings` runs game/tools/check_soft_things.gd (the city objects plan, step 7, 2026-11-14): the
@@ -179,6 +182,10 @@
 # stands at night (1 or 2, none by day, the race's take), the kerb riders on the real lane graph (the
 # count in the band, on the kerb line, through the junctions), the swerve / hop on synthetic inputs and
 # a car driven at one (never in its footprint), the near miss's line once per 30 s; centrum.json only (CI too).
+# F 2026-12-20: `bikeriders` runs game/tools/check_bike_riders.gd: the four mopeds and motorbikes (shares,
+# characters, paints, meshes), the car's light answer, real traffic with bikes (under their top speed, no
+# body), the swept hit (rear, crossing, alongside, separating, other level, ghost car), the thrown rider
+# (up, lands by his lowest point, never under the road, gets up once, gone by LIFE), a wall, the words.
 # F's scooter chaos: `kukuryznik` runs game/tools/check_kukuryznik.gd: the Kukuryźnik riders' rules (hours,
 # the gang's stands, the mob, the overtake, the wheelie), the mesh, the words, and the real city: riders by
 # the rule, walkers leaping, an encounter, an overtake past a car, the mob together, the gang, KEBAB FM.
@@ -1242,12 +1249,13 @@ for s in $want; do
 		# tools/safe_rm.py's refusals on a throwaway tree (tools/check_safe_delete.py; no map; CI too).
 		safedelete)
 			t0=$EPOCHREALTIME
-			{ python3 -I $ROOT/tools/check_safe_delete.py && python3 -I $ROOT/tools/hooks/guard_godot.py --selftest; } > $logs/safedelete.log 2>&1
+			{ python3 -I $ROOT/tools/check_safe_delete.py && python3 -I $ROOT/tools/hooks/guard_godot.py --selftest \
+				&& python3 -I $ROOT/tools/prepush.py --selftest; } > $logs/safedelete.log 2>&1
 			code=$?
 			secs=$(printf '%.0f' $(( EPOCHREALTIME - t0 )))
 			case $code in
 				0) row PASS "safedelete" $secs "check_safe_delete: OK" ;;
-				*) row FAIL "safedelete" $secs "$(grep -m1 -E '^(check_safe_delete|guard_godot selftest):' $logs/safedelete.log) ($logs/safedelete.log)" ;;
+				*) row FAIL "safedelete" $secs "$(grep -m1 -E '^(check_safe_delete|guard_godot selftest|prepush selftest): FAIL|^(check_safe_delete|guard_godot selftest):' $logs/safedelete.log) ($logs/safedelete.log)" ;;
 			esac ;;
 		# Decision records (F, 2026-12-06, ADR-0001): every record in docs/architecture/decisions/ is well
 		# formed and has its row in decisions.md's index (no map; CI also runs --changed on every PR).
@@ -1930,6 +1938,12 @@ for s in $want; do
 		# faces per class in the runtime and prebuilt sectors, every city body classed.
 		solids) skip_prebuilt solids || check solids '^solids:' --script res://tools/check_solids.gd ;;
 		colliders) check colliders '^check_colliders:' --script res://tools/check_colliders.gd ;;
+		# Kind T (a drawn wall a car drives through) over the whole map, in quarters: `colliders` has it for
+		# its own sectors only.
+		through-1) check through-1 '^check_colliders:' --script res://tools/check_colliders.gd -- --through --part=1/4 ;;
+		through-2) check through-2 '^check_colliders:' --script res://tools/check_colliders.gd -- --through --part=2/4 ;;
+		through-3) check through-3 '^check_colliders:' --script res://tools/check_colliders.gd -- --through --part=3/4 ;;
+		through-4) check through-4 '^check_colliders:' --script res://tools/check_colliders.gd -- --through --part=4/4 ;;
 		# PT-82: no two OpenStreetMap building faces in one plane (the flicker by Kemal's): a stepped
 		# block by hand, then eight sectors built on the runtime path (~1 min; `-- --all` ~10 min).
 		cityzfight) check cityzfight '^check_city_zfight:' --script res://tools/check_city_zfight.gd ;;
@@ -2012,7 +2026,12 @@ for s in $want; do
 		nightsync) check nightsync '^check_night_sync:' --script res://tools/check_night_sync.gd ;;
 		shaderbudget) check shaderbudget '^check_shader_budget:' --script res://tools/check_shader_budget.gd ;;
 		# The castle's street-level shot (2026-12-08): a material id decoded with int() comes through a flat varying, or a perspective camera speckles it (source only; CI too).
-		shaderids) check shaderids '^check_shader_ids:' --script res://tools/check_shader_ids.gd -- --selftest ;;
+		shaderids)
+			if python3 -I "$ROOT/tools/glass_profiles.py" --check; then
+				check shaderids '^check_shader_ids:' --script res://tools/check_shader_ids.gd -- --selftest
+			else
+				row FAIL shaderids 0 "glass profile ledger or generated constants are stale"
+			fi ;;
 		heliview) check heliview '^check_heli_view:' --script res://tools/check_heli_view.gd ;;
 		# Loop 2e: the HUD at phone size: 44 pt controls, 11 / 13 pt text, the safe area, no overlaps.
 		hud) check hud '^check_hud:' --script res://tools/check_hud.gd ;;
@@ -2049,6 +2068,7 @@ for s in $want; do
 		# Loop couriers: the waiting couriers, the kerb riders, the dodge, the near miss's line.
 		couriers) check couriers '^check_couriers:' --script res://tools/check_couriers.gd ;;
 		kukuryznik) check kukuryznik '^check_kukuryznik:' --script res://tools/check_kukuryznik.gd ;;
+		bikeriders) check bikeriders '^check_bike_riders:' --script res://tools/check_bike_riders.gd ;;
 		# Beta values: the deliveries' route, the heat's words, NASTĘPNE.
 		delivery) check delivery '^check_delivery:' --script res://tools/check_delivery.gd ;;
 		# The deliveries played on the activity kit (the committed map, fake HUD, the autopilot over the engine's frames).

@@ -102,10 +102,15 @@ const JUMP_T := 0.45
 const JUMP_H := 0.32
 ## Fun drives lane C (F 2026-12-10): the player's car coming at a walker (DIVE_KMH or more, inside
 ## its half width + DIVE_PAD of the car's line, DIVE_LOOK s ahead, on its level) makes him dive clear:
-## a DIVE_T s leap DIVE_H high, pitched forward DIVE_PITCH, to DIVE_CLEAR past the car's side (onto
-## the verge, up to DIVE_VERGE past the footway's edge), LIE_T s down, GETUP_T s to get up, then he
-## walks on and drifts back onto his footway. Nobody is ever hit and the dive pays nothing: the
-## reaction is the joke (Astra's tone rule). Same MultiMesh: +0 draw calls.
+## a leap (sideways done in DIVE_T s) to DIVE_CLEAR past the car's side (onto the verge, up to
+## DIVE_VERGE past the footway's edge), then he walks on and drifts back onto his footway. Nobody is
+## ever hit and the dive pays nothing: the reaction is the joke (Astra's tone rule). Same MultiMesh:
+## +0 draw calls.
+## F 20 Dec ("they just lie down"), Astra 6.3 reactions plan section 2, Opus-reviewed: the figure
+## swaps to its own poses (Models.walker_family: leap, catch) while his hips rise DIVE_RISE across, he
+## lands on a hand and his seat, looks, springs up and turns back to his way, all in DIVE_ALL s.
+## Four kinds of walker (dive_kind): athletic, careful (no sit, a second bound), theatrical, and the
+## unimpressed one's small quick hop. In rain only careful (an umbrella never sits down).
 const DIVE_KMH := 12.0
 const DIVE_LOOK := 1.0
 const DIVE_PAD := 0.8
@@ -113,11 +118,26 @@ const DIVE_CLEAR := 1.1
 const DIVE_VERGE := 0.9
 const DIVE_LEVEL := 2.5
 const DIVE_T := 0.5
-const DIVE_H := 0.45
-const DIVE_PITCH := 1.3
-const LIE_T := 0.8
-const GETUP_T := 0.45
-const DIVE_ALL := DIVE_T + LIE_T + GETUP_T
+const DIVE_ALL := 1.38
+const DIVE_RISE := 0.62
+const DIVE_PITCH := 0.7
+## The beats (s into the dive): the leap, the catch on the ground, up, turning back to his way.
+const LEAP_FROM := 0.08
+const CATCH_FROM := 0.5
+const UP_FROM := 0.91
+const BACK_FROM := 1.16
+## walker_family's shapes: walking (0 and 1, so his own alpha 0..1 keeps him walking), leap, catch.
+const POSE_STILL := 1
+const POSE_LEAP := 2
+const POSE_CATCH := 3
+## The kinds: their share of 20 (by slot and path, never the population's RNG) and leap height.
+enum DiveKind { ATHLETIC, CAREFUL, THEATRICAL, UNIMPRESSED }
+const KIND_RISE := [1.15, 0.55, 1.0, 0.35]
+## The pelvis the leap pitches about (feet are the origin).
+const PELVIS := Vector3(0, 0.9, 0)
+## Every vertex of each walker_family shape (the dive's ground contact: his lowest point as turned).
+static var _pose_points: Array = []
+var _dive_kind := PackedByteArray()
 var _dive_generations := {}
 ## A walker off his footway after a dive walks back onto it at this many m/s sideways.
 const DRIFT_BACK := 0.5
@@ -304,6 +324,7 @@ func setup(map_node: Node3D, camera: Camera3D, traffic_node: Node3D, data: Dicti
 	_dive_s.resize(MAX)
 	_dive_o.resize(MAX)
 	_dive_yaw.resize(MAX)
+	_dive_kind.resize(MAX)
 	_phase.resize(MAX)
 	_alive.resize(MAX)
 	_alive.fill(0)
@@ -312,7 +333,8 @@ func setup(map_node: Node3D, camera: Camera3D, traffic_node: Node3D, data: Dicti
 	_mm.transform_format = MultiMesh.TRANSFORM_3D
 	_mm.use_custom_data = true
 	InstanceBuffers.prepare(_mm)
-	_mm.mesh = Models.person_mesh()
+	_mm.mesh = Models.walker_family()
+	pose_low(POSE_STILL, Basis.IDENTITY)  # builds the dive's contact table now, not on the first dive (audit 20 Dec)
 	_mm.instance_count = MAX + FIXED + GUESTS + STOPS + SCENE
 	# Loop MW-4: the whole demo map (the guests stand at Plac Zbawiciela, z 1600, and beyond).
 	_mm.custom_aabb = AABB(Vector3(-6000, -300, -6000), Vector3(12000, 900, 12000))
@@ -697,15 +719,74 @@ static func in_the_way(along: float, lat: float, reach: float, half_w: float) ->
 	return along >= -2.0 and along <= reach and absf(lat) <= half_w + DIVE_PAD
 
 
-## Fun drives lane C: the dive pose's forward pitch `e` s into it (up, down, back up).
-static func dive_pitch(e: float) -> float:
-	if e < 0.0 or e >= DIVE_ALL:
-		return 0.0
-	if e < DIVE_T:
-		return DIVE_PITCH * smoothstep(0.0, DIVE_T * 0.6, e)
-	if e < DIVE_T + LIE_T:
-		return DIVE_PITCH
-	return DIVE_PITCH * (1.0 - smoothstep(DIVE_T + LIE_T, DIVE_ALL, e))
+## The dive `e` s in for a walker of `kind`: [walker_family shape, hips' rise over the ground (m), forward
+## pitch (radians)]. Pure, for the checks.
+static func dive_sample(e: float, kind: int) -> Array:
+	if e < LEAP_FROM or e >= DIVE_ALL:
+		return [POSE_STILL, 0.0, 0.0]
+	var rise: float = DIVE_RISE * KIND_RISE[kind]
+	if e < CATCH_FROM:
+		var v := (e - LEAP_FROM) / (CATCH_FROM - LEAP_FROM)
+		if kind == DiveKind.UNIMPRESSED:
+			return [POSE_STILL, rise * sin(PI * v), 0.0]
+		var pitch := DIVE_PITCH * smoothstep(0.0, 1.0, v) * (0.35 if kind == DiveKind.CAREFUL else 1.0)
+		return [POSE_LEAP, rise * sin(PI * v), pitch]
+	if kind == DiveKind.CAREFUL:
+		# A second, smaller bound, then straight on.
+		var w := clampf((e - CATCH_FROM) / 0.25, 0.0, 1.0)
+		return [POSE_LEAP if w < 1.0 else POSE_STILL, 0.15 * sin(PI * w), 0.0]
+	if kind == DiveKind.UNIMPRESSED or e >= UP_FROM:
+		# Up with a little spring (6 % overshoot of a step).
+		var u := clampf((e - UP_FROM) / (BACK_FROM - UP_FROM), 0.0, 1.0)
+		return [POSE_STILL, 0.05 * sin(PI * u) if kind != DiveKind.UNIMPRESSED else 0.0, 0.0]
+	# On the ground: a hand and his seat take it, one small rebound, a look back.
+	var r := clampf((e - CATCH_FROM - 0.05) / 0.12, 0.0, 1.0)
+	return [POSE_CATCH, 0.1 * sin(PI * r), 0.0]
+
+
+## Where a diving figure stands over his ground point (feet at the origin): dive_sample's `look`
+## lifted, pitched about his pelvis and facing `yaw`, never through the ground.
+static func dive_place(look: Array, yaw: float) -> Transform3D:
+	var bas := Basis(Vector3.UP, yaw) * Basis(Vector3.RIGHT, -float(look[2]))
+	var at := Vector3(0.0, float(look[1]), 0.0) + PELVIS - bas * PELVIS
+	at.y = maxf(at.y, pose_low(look[0], bas))
+	return Transform3D(bas, at)
+
+
+## A walker's kind from his slot and way (stable, not the population's RNG): 30 % athletic, 30 %
+## careful, 25 % theatrical, 15 % unimpressed; careful while it rains.
+static func dive_kind(slot: int, path: int, raining: bool) -> int:
+	if raining:
+		return DiveKind.CAREFUL
+	var k := (slot * 7 + path * 3) % 20
+	return DiveKind.ATHLETIC if k < 6 else (DiveKind.CAREFUL if k < 12 else (DiveKind.THEATRICAL if k < 17 else DiveKind.UNIMPRESSED))
+
+
+## How far below his feet' level the figure in walker_family `shape`, turned by `bas`, reaches
+## (negative: his lowest point is above them).
+static func pose_low(shape: int, bas: Basis) -> float:
+	if _pose_points.is_empty():
+		for pose: Dictionary in [{}, {}, Models.PERSON_LEAP, Models.PERSON_CATCH]:
+			_pose_points.append(Models.person_shape(pose).pos)
+	var low := INF
+	for q: Vector3 in _pose_points[shape]:
+		low = minf(low, (bas * q).y)
+	return -low
+
+
+## A walker's alpha that shows walker_family `shape` with his legs still and his trousers kept
+## (actor.gdshader: shape = alpha - 4 rounded, no swing from 2 up, trousers from fract): 4 + shape + f,
+## f his trousers' 0..1 folded to -0.5..0.5. walk_alpha gets his own back.
+static func pose_alpha(a: float, shape: int) -> float:
+	var tr := walk_alpha(a)
+	return 4.0 + shape + (tr if tr < 0.5 else tr - 1.0)
+
+
+static func walk_alpha(a: float) -> float:
+	if a < 3.5:
+		return a
+	var f := a - roundf(a)
+	return f if f >= 0.0 else f + 1.0
 
 
 ## Fun drives lane C: walker k `lat` m off the car's line (`side` its left) dives to DIVE_CLEAR past
@@ -737,14 +818,20 @@ func _dive_from(k: int, side: Vector2, lat: float, half_w: float) -> void:
 	_dive_o[k] = Vector2(_off[k], to_o)
 	_dive_yaw[k] = atan2(-way.x, -way.y) if way.length_squared() > 0.0001 else 0.0
 	_jump[k] = 0.0
+	_dive_kind[k] = dive_kind(k, i, _umb != null and _umb.visible)
+	_buf[k * 16 + 15] = pose_alpha(_buf[k * 16 + 15], POSE_STILL)
 	dives += 1
 
 
-## Fun drives lane C: walker n's dive, `dt` s on: the leap (eased out, a hop), down, up; his
-## instance pitched forward round his feet.
+## Fun drives lane C: walker n's dive, `dt` s on: across to his landing (eased out, done in DIVE_T s),
+## his figure posed and lifted by dive_sample (pitched about his pelvis, never through the ground),
+## turning back to his way at the end; then his own alpha back (legs walking again).
 func _dive_walk(n: int, dt: float) -> void:
 	var left := maxf(0.0, _dive[n] - dt)
 	_dive[n] = left
+	var b := n * 16
+	if left <= 0.0:
+		_buf[b + 15] = walk_alpha(_buf[b + 15])
 	var e := DIVE_ALL - left
 	var u := clampf(e / DIVE_T, 0.0, 1.0)
 	var ease := 1.0 - (1.0 - u) * (1.0 - u)
@@ -753,18 +840,27 @@ func _dive_walk(n: int, dt: float) -> void:
 	_s[n] = s
 	_off[n] = lerpf(_dive_o[n].x, _dive_o[n].y, ease)
 	var q := _at(i, s, _off[n])
-	var pitch := dive_pitch(e)
-	var y := _height(i, s, q) + (sin(PI * u) * DIVE_H if u < 1.0 else 0.0) + 0.1 * pitch / DIVE_PITCH
-	_pos[n] = Vector3(q.x, y, q.y)
-	var bas := Basis(Vector3.UP, _dive_yaw[n]) * Basis(Vector3.RIGHT, -pitch)
-	var b := n * 16
+	var ground := _height(i, s, q)
+	_pos[n] = Vector3(q.x, ground, q.y)
+	var look: Array = dive_sample(e, _dive_kind[n])
+	var yaw := _dive_yaw[n]
+	if e > BACK_FROM:
+		var k := _segment_at(i, s)
+		var way := (_pts[k + 1] - _pts[k]) * _dir[n]
+		if way.length_squared() > 0.0001:
+			yaw = lerp_angle(yaw, atan2(-way.x, -way.y), smoothstep(BACK_FROM, DIVE_ALL, e))
+	var x := dive_place(look, yaw)
+	var bas := x.basis
+	var at := x.origin + Vector3(q.x, ground, q.y)
+	if left > 0.0:
+		_buf[b + 15] = pose_alpha(_buf[b + 15], look[0])
 	for r in 3:
 		_buf[b + r * 4] = bas.x[r]
 		_buf[b + r * 4 + 1] = bas.y[r]
 		_buf[b + r * 4 + 2] = bas.z[r]
-	_buf[b + 3] = q.x
-	_buf[b + 7] = y
-	_buf[b + 11] = q.y
+	_buf[b + 3] = at.x
+	_buf[b + 7] = at.y
+	_buf[b + 11] = at.z
 
 
 ## The people index's flip to wanted (walker_index.gd set_wanted): today's walkers where they

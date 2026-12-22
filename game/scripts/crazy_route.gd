@@ -157,6 +157,7 @@ func join(d) -> void:
 	r.session = RaceSession.new()
 	r.session.setup(graph, traffic, planner, cuts, {})
 	r.session.round_robin = true
+	r.session.keeps_town_traffic = true
 	r.session.max_cost = MAX_COST
 	rides.append(r)
 	_usec += Time.get_ticks_usec() - u0

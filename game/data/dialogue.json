@@ -3424,6 +3424,68 @@
     ["Pięćdziesiąt lat tu chodzę i pierwszy raz skakałem.", "Fifty years I've walked here and that's my first ever dive."],
     ["Na olimpiadę! Skok w krzaki, złoty medal!", "Olympics! The dive into the bushes, gold medal!"]
   ],
+  "bike_rider": [
+    [
+      "Mój skuter! Raty mam do marca!",
+      "My scooter! I'm paying it off till March!",
+      {
+        "only": "skuter"
+      }
+    ],
+    [
+      "Pięćdziesiątka, a poleciałem jak dwusetka!",
+      "A fifty cc, and I flew like a two-hundred!",
+      {
+        "only": "skuter"
+      }
+    ],
+    [
+      "Zupa wystygła! Kto mi teraz da pięć gwiazdek?",
+      "The soup's gone cold! Who'll give me five stars now?",
+      {
+        "only": "dostawa"
+      }
+    ],
+    [
+      "Zamówienie spóźnione przez kierowcę. Zapiszę w uwagach.",
+      "Order late because of a driver. Going in the notes.",
+      {
+        "only": "dostawa"
+      }
+    ],
+    [
+      "Kombinezon za trzy tysiące! Opłacił się.",
+      "A three-grand leather suit! Worth every złoty.",
+      {
+        "only": "scigacz"
+      }
+    ],
+    [
+      "Zero do stu w trzy sekundy. Sto do zera w jedną.",
+      "Nought to sixty in three seconds. Sixty to nought in one.",
+      {
+        "only": "scigacz"
+      }
+    ],
+    [
+      "Trzydzieści lat jeżdżę i pierwszy raz leciałem.",
+      "Thirty years riding, first time I've flown.",
+      {
+        "only": "chopper"
+      }
+    ],
+    [
+      "Broda cała? Cała. A gdzie mój motocykl?",
+      "Beard all right? All right. Where's my bike?",
+      {
+        "only": "chopper"
+      }
+    ],
+    ["Lusterka masz na ozdobę?!", "Are your mirrors just for decoration?!"],
+    ["Motocykliści są wszędzie! Widzisz? Ja byłem tutaj!", "Bikers are everywhere! See? I was right here!"],
+    ["Kask zdał egzamin. Ty nie.", "The helmet passed its test. You didn't."],
+    ["Ja w korku stać nie muszę. Ale latać też nie chciałem!", "I don't have to sit in traffic. I didn't want to fly either!"]
+  ],
   "lezak": [
     [
       "Leżak się nie przewrócił. Leżak zawsze tak leży.",
@@ -9240,7 +9302,10 @@
     ["POKAŻ", "SHOW", {"only": "b_show"}],
     ["Cicho", "Quiet", {"only": "nav_quiet"}],
     ["Zwykle", "Balanced", {"only": "nav_balanced"}],
-    ["Wyraźnie", "Clear", {"only": "nav_clear"}]
+    ["Wyraźnie", "Clear", {"only": "nav_clear"}],
+    ["PRZYWRÓĆ POPRZEDNIĄ GRĘ", "BRING BACK THE PREVIOUS GAME", {"only": "previous_game"}],
+    ["ZAMIENIĆ Z TĄ GRĄ?", "SWAP WITH THIS GAME? TAP AGAIN", {"only": "previous_game_sure"}],
+    ["Nie przywrócono poprzedniej gry", "Could not bring back the previous game", {"only": "previous_game_failed"}]
   ],
   "padel3d": [
     ["KLUB NAD WISŁĄ", "CLUB ON THE VISTULA", {"only": "club_deska"}],
