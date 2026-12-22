@@ -125,6 +125,7 @@ const BUDGET := {
 	"szczygla_slab": 2800,  # 2026-12-22 (docs/landmarks/specs/szczygla_slab.md)
 	"foksal_10": 2600,  # 2026-12-22 (docs/landmarks/specs/foksal_10.md)
 	"foksal_city": 3000,  # 2026-12-22 (docs/landmarks/specs/foksal_city.md)
+	"smolna_10a": 1500,  # 2026-12-22 (docs/landmarks/specs/smolna_10a.md)
 	"okolnik_9": 1500,  # 2026-12-22 (docs/landmarks/specs/okolnik_9.md)
 	"okolnik_9a": 1500,  # 2026-12-22 (docs/landmarks/specs/okolnik_9a.md)
 	"szczygla_8": 1800,  # 2026-12-22 (docs/landmarks/specs/szczygla_8.md)

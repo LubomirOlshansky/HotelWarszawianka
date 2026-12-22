@@ -165,6 +165,7 @@ SITE_KINDS = ("boat", "houseboat")
 # floating sauna, mapped as a pavilion; build 20 M5, 2026-12-10).
 SITE_BUILDING_NAMES = ("Sauna Wisła", "Pałac Kossakowskich")
 SITE_AREAS = [
+    (29.0, 28.0, 32.0, 31.0),  # smolna_10a (landmarks/okolnik.gd)
     (-151.0, -111.0, -149.0, -109.0),  # szczygla_slab (landmarks/okolnik.gd)
     (-109.0, -40.0, -107.0, -38.0),  # foksal_10 (landmarks/okolnik.gd)
     (-120.0, -70.0, -118.0, -68.0),  # foksal_city (landmarks/okolnik.gd)

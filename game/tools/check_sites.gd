@@ -1443,6 +1443,7 @@ func _check_zones(marks, data: Dictionary) -> void:
 		Vector2(-144.81, -109.24): "szczygla_slab", Vector2(-108.04, -38.24): "foksal_10",
 		Vector2(-190.26, -156.22): "kopernika_8", Vector2(-119.0, -69.0): "foksal_city",
 		Vector2(-161.45, -59.46): "szczygla_8", Vector2(-177.0, -51.0): "kopernika_6",
+		Vector2(30.48, 29.48): "smolna_10a",
 	}
 	for at: Vector2 in okolnik:
 		var key: String = okolnik[at]
