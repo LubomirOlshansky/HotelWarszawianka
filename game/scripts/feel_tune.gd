@@ -10,7 +10,7 @@ extends RefCounted
 ## The kit that puts today's car back when a run starts (connected once, at the first pick).
 static var _watched: Object = null
 ## The rows' keys (settings_panel.gd DEV page, main.gd `_on_setting`).
-const KEYS := ["feel_speed", "feel_turn", "feel_nitro", "feel_trial", "feel_snow"]
+const KEYS := ["feel_speed", "feel_turn", "feel_nitro", "feel_trial"]
 ## „0-100": the game's car (since F 2026-12-13 the shared 6 s curve, pull_curve.gd: 0-50 / 0-100
 ## 1.8 / 6.0 s to a 116 km/h top), the old pull to compare (a0 -1: `tune.curve` false, 108 km/h),
 ## then the stock hatch's 1.5 / 5.0 s (the first plan) and 2.4 / 7.8 s (Astra's), to 116 km/h.
@@ -27,11 +27,6 @@ const SPEED := [
 const TURN := [["Nowy", "New"], ["Stary", "Old"]]
 ## „Nitro": today, or the design's (car.gd TUNE_NITRO_*).
 const NITRO := [["Teraz", "Today"], ["Nowe", "New"]]
-## „Zima: drift" (F 2026-12-20, snow drift plan v2 by Astra): how much of car.gd's snow drift (the
-## slide's extra grip loss and the power slide, `snow_feel`) the car gets on a snowy road; the game's
-## first. Only felt with snow on the road (Zima, or DEV „Śnieg na drodze").
-## [label pl, label en, car.snow_feel]
-const SNOW := [["Gra", "Game", 1.0], ["Mniej", "Less", 0.8], ["Mocno", "More", 1.1]]
 
 
 ## „Czucie jazdy" (F 2026-12-13, the controls + camera plan's first phone trial, Astra 6.3:
@@ -63,15 +58,15 @@ static var trial := {}
 
 ## The step lists for the panel's sliders, by key.
 static func options(key: String) -> Array:
-	var rows: Array = SPEED if key == "feel_speed" else (TURN if key == "feel_turn" else (NITRO if key == "feel_nitro" else (SNOW if key == "feel_snow" else TRIAL)))
+	var rows: Array = SPEED if key == "feel_speed" else (TURN if key == "feel_turn" else (NITRO if key == "feel_nitro" else TRIAL))
 	var out: Array = []
 	for r: Array in rows:
 		out.append([r[0], r[1]])
 	return out
 
 
-## The `tune` dictionary for the steps (speed, turn, nitro, snow drift).
-static func tune_of(speed: int, turn: int, nitro: int, snow := 0) -> Dictionary:
+## The `tune` dictionary for the three steps (speed, turn, nitro).
+static func tune_of(speed: int, turn: int, nitro: int) -> Dictionary:
 	var t := {}
 	var s: Array = SPEED[clampi(speed, 0, SPEED.size() - 1)]
 	if float(s[2]) < 0.0:
@@ -84,8 +79,6 @@ static func tune_of(speed: int, turn: int, nitro: int, snow := 0) -> Dictionary:
 		t["turn"] = false
 	if nitro > 0:
 		t["nitro"] = true
-	if snow > 0:
-		t["snow"] = float(SNOW[clampi(snow, 0, SNOW.size() - 1)][2])
 	return t
 
 
@@ -98,12 +91,8 @@ static func state(car: Object) -> Dictionary:
 			speed = i
 		elif float(SPEED[i][2]) < 0.0 and not bool(t.get("curve", true)):
 			speed = i
-	var snow := 0
-	for i in SNOW.size():
-		if is_equal_approx(float(t.get("snow", 1.0)), float(SNOW[i][2])):
-			snow = i
 	return {"feel_speed": speed, "feel_turn": 0 if bool(t.get("turn", true)) else 1, "feel_nitro": int(t.get("nitro", false)),
-			"feel_trial": trial_step, "feel_snow": snow}
+			"feel_trial": trial_step}
 
 
 ## The parts of trial step `step` ({part: true}; {} for the game).
@@ -138,7 +127,7 @@ static func pick(car: Object, key: String, value: int, activities: Object = null
 		return true
 	var now := state(car)
 	now[key] = value
-	car.set_tune(tune_of(int(now["feel_speed"]), int(now["feel_turn"]), int(now["feel_nitro"]), int(now["feel_snow"])))
+	car.set_tune(tune_of(int(now["feel_speed"]), int(now["feel_turn"]), int(now["feel_nitro"])))
 	return true
 
 
