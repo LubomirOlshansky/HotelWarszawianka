@@ -881,6 +881,7 @@ class Driver:
 	var cut_checked_line: RaceLine.Path
 	var cut_wait := 0.0
 	var cut_reversing := false
+	var trace: Callable
 	## Of those, the race links (yards, car parks, alleys: race_cuts.gd), for the race bench.
 	var links_taken := 0
 	## Step 5b: a wrong-way hop it has looked down and is taking (the street is held for it until
@@ -1988,6 +1989,7 @@ func _start(d: Driver, e: int, lane: int, s: float, keep_cut_memory := false, re
 	_lane_moves.detach(d)
 	_committed_cuts.erase(d)
 	d.cut_reversing = false
+	d.trace = Callable()
 	d.cut_wait = 0.0
 	d.cut_checked = Vector3i(-1, -1, -1)
 	d.cut_checked_line = null
@@ -2101,6 +2103,7 @@ func _start(d: Driver, e: int, lane: int, s: float, keep_cut_memory := false, re
 func _release(d: Driver) -> void:
 	_lane_moves.detach(d)
 	_committed_cuts.erase(d)
+	d.trace = Callable()
 	_reset_cut_refusals(d)
 	if d.manner_profile:
 		Manners.reset(d, false)
@@ -2246,6 +2249,7 @@ func reroute(d: Driver, dist: PackedFloat32Array, reconsider := false) -> void:
 
 ## Returns a racer to traffic and drops its avoidance state so normal yielding resumes.
 func stop_racing(d: Driver) -> void:
+	d.trace = Callable()
 	if d.move_reservation >= 0 or d.move_request >= 0:
 		_lane_moves.interrupt(self, d)
 	d.route = PackedFloat32Array()
@@ -3734,6 +3738,11 @@ func _player_level_ahead(d: Driver, along: float) -> bool:
 	return absf(player_pos.y - graph.height(e, graph.project(e, pp))) <= BODY_LEVEL_GAP
 
 
+## Reports a traffic bypass to the driver's optional race trace.
+func _trace(d: Driver, kind: StringName) -> void:
+	if d.trace.is_valid():
+		d.trace.call(kind, d)
+
 
 ## traffic_manners.gd reaches the racer recovery only through these, so it never preloads race_recovery.gd.
 func recovery_on(d: Driver) -> bool:
@@ -3760,6 +3769,7 @@ func _release_gridlock(d: Driver) -> void:
 	d.squeeze = KNOT_SQUEEZE
 	d.still = KNOT_STILL - KNOT_AGAIN
 	knots_broken += 1
+	_trace(d, &"squeeze")
 
 
 func _drive(d: Driver, dt: float) -> void:
@@ -4124,11 +4134,11 @@ func _drive(d: Driver, dt: float) -> void:
 				# The look cleared the shifted path. Keep braking for any body still in the
 				# current path within the distance the racer needs to finish steering aside.
 				# Forecast the distance at a crawl when the racer is standing.
-				var pace := maxf(d.v, 0.5)
-				var side_speed := minf(SIDE_SPEED, pace * SIDE_SLOPE)
+				var crawl := maxf(d.v, 0.5)
+				var side_speed := minf(SIDE_SPEED, crawl * SIDE_SLOPE)
 				var ramp := maxf(side_speed - d.off_v * signf(shift), 0.0) / SIDE_ACCEL
 				var clear_in := (absf(shift) - PATH_MARGIN) / side_speed + ramp * 0.5
-				var end := mini(_rc_mid.size(), int(pace * clear_in / CROSS_STEP) + 1)
+				var end := mini(_rc_mid.size(), int(crawl * clear_in / CROSS_STEP) + 1)
 				var first := end
 				var keep := INF
 				for q in _rc_near:
@@ -4260,6 +4270,7 @@ func _drive(d: Driver, dt: float) -> void:
 			var give_up := d.race_cross_wait if racer else (KNOT_BOX_WAIT if d.in_conn and gap == out_gap else 8.0)
 			if d.cross_wait > give_up:
 				d.cross_ignore = 3.0
+				_trace(d, &"cross_ignore")
 				d.cross_wait = 0.0
 				_ov_knots += 1
 		else:
@@ -4930,6 +4941,7 @@ func _race_overtake(d: Driver, leader_gap: float, player_gap: float, dt: float) 
 	if Recovery.enabled(self, d) and d.recovery != null and d.recovery.age > 0.0:
 		if d.v < 0.5 and d.recovery.allow_squeeze(self, d, ahead):
 			d.squeeze = 2.0
+			_trace(d, &"squeeze")
 			return
 		if not d.recovery.short_waits:
 			return
@@ -4966,6 +4978,7 @@ func _race_overtake(d: Driver, leader_gap: float, player_gap: float, dt: float) 
 						var side := Vector2(player_pos.x - d.pos.x, player_pos.z - d.pos.z).dot(RaceLine.right(way))
 						d.shoulder = 1.0 if side <= 0.3 else -1.0
 						d.shoulder_t = SHOULDER_MOST
+						_trace(d, &"shoulder")
 		else:
 			d.back_wait = 0.0
 		# A knot of cars in a junction box (headless runs: Janusz stood 20 s at the start behind
@@ -4973,7 +4986,9 @@ func _race_overtake(d: Driver, leader_gap: float, player_gap: float, dt: float) 
 		# A crazy driver (town traffic, no race to win) never slips through a queue.
 		if d.still > d.race_knot and d.crazy == 0 and not Recovery.enabled(self, d):
 			d.squeeze = 2.0
+			_trace(d, &"squeeze")
 			d.cross_ignore = 2.0
+			_trace(d, &"cross_ignore")
 			d.still = 0.0
 
 
@@ -5631,11 +5646,14 @@ func _pass_drive(d: Driver, dt: float) -> void:
 		if Recovery.enabled(self, d) and d.recovery != null and d.recovery.allow_squeeze(self, d, _rg_gap):
 			_pass_end(d, 0.0)
 			d.squeeze = 2.0
+			_trace(d, &"squeeze")
 			return
 		if d.still > d.race_knot and d.crazy == 0 and not Recovery.enabled(self, d):
 			_pass_end(d, 0.0)
 			d.squeeze = 2.0
+			_trace(d, &"squeeze")
 			d.cross_ignore = 2.0
+			_trace(d, &"cross_ignore")
 			d.still = 0.0
 			return
 	else:
