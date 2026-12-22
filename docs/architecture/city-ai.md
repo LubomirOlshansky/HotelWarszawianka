@@ -11,7 +11,9 @@ lane_graph.gd   the road network baked from OSM: directed edges, lanes, junction
 traffic.gd      every AI car: one Driver per car on the graph, drawn as one MultiMesh per kind
      ├─ rivals.gd        named racers: wander as traffic, race with race_to / stop_racing
      │    ├─ race_session.gd  one race's mechanics: the course, the racers, their plans, effort and order
+     │    ├─ race_trace.gd    per-rival stall, recovery and lead counts for the real-car bench
      │    ├─ race_planner.gd  a racer's plan: seconds to the finish from every street, by its own skill
+     │    ├─ race_commit.gd   a racer's held junction movement, reversal rules and metre fallback
      │    ├─ race_line.gd     a racer's line: its place on the ground and a speed for every metre of its way
      │    ├─ race_signals.gd  a racing rival's lights: brake lights, indicators, hazards, headlight flash, wobble
      │    └─ race_report.gd   a race's two ways and what decided it, for the result card and its picture
@@ -100,7 +102,8 @@ driver. Buses with stop orders and other route-only drivers can use the town gap
 | Path | Owner and state |
 | --- | --- |
 | Town lane cursor | `traffic.gd` owns spawning, lane lists, the binding traffic gap and the lane cursor. `traffic_manners.gd` owns temperament, obstruction episodes, braking and civilian lane intentions. Buses supply the stop and kerb-lane request through `halt_*`. |
-| Line and race | `traffic.gd` owns the race objective, plan and wrong-turn memory, racing line, cut clearance, `_race_overtake` and `_pass_plan`. The race policy reads shared physical clearance when considering a gap. |
+| Line and race | `traffic.gd` owns the physical cursor, racing line and cut clearance. `race_recovery.gd` tracks actual forward metres and decides when to request a horn, bounded reverse, adjacent lane or fresh route. It uses the S5 sound and lane reservation owner and the plan’s RoadMemory. |
+| Junction commitment | `race_commit.gd` holds the selected exit through rear clearance and checks reversal exceptions. `race_session.gd` keeps directed failed movements private to each racer and gives the time and metre searches the same exclusions. |
 | Shared position | `_register` maintains one primary `d.reg`. `_choose_way` chooses the next road, then `_bind_next_lane` binds the connector. A lane change rebinds its existing exit, keeping the destination, red-light permission and plan. `_place` and `_write` use the resulting offset and indicator. |
 
 Town manners live in **`game/scripts/traffic_manners.gd`** under [ADR-0047](decisions/0047-town-manners-owner.md).
@@ -192,6 +195,9 @@ docs/design/chases-and-living-street.md move all chase and race help to bounded 
   reroutes after `turned_back` / `hop_refused`, the lights' tick and the end. `rivals.gd` (the
   ladder, the guided first race, Trzy mosty) and the race bench (`race_bench.gd` `race`) both race
   on it; the words, cards, ghost, the player's checkpoints and the pay stay theirs.
+- **The bench trace** (`race_trace.gd`) samples racer movement and lead changes at 5 Hz after
+  movement. It counts route replacements and completed U-turns from driver state, and gets an
+  event when traffic fires a timeout bypass. Normal play leaves tracing off.
 - **The plan** (`race_planner.gd`, one `RacePlanner` for the map, one `Plan` a race or a leg): a
   search back from the finish gives this racer's seconds to go from every street, with the
   shortcuts it knows and the delay it expects from the town's traffic (`Traffic.race_delay`,

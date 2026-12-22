@@ -356,6 +356,7 @@ class Probe:
 	var overlap_log: Array = []
 	var slips := 0
 	var slips_seen := 0
+	var gridlock_released := false
 	var passes := 0
 	var overtaken := 0
 	var behind_longest := 0.0
@@ -471,6 +472,8 @@ class Probe:
 				if d.visible:
 					slips_seen += 1
 			_squeezing = squeezing
+		if d is Traffic.Driver and d.recovery != null and d.recovery.failed:
+			gridlock_released = true
 		if frames % 2 == 0:
 			_scan(t, traffic, ghost, player_live)
 		cars += traffic.drivers().size() - (1 if ghost == null else 2)
@@ -1028,6 +1031,8 @@ func race(spec: Dictionary) -> Dictionary:
 	cam.size = FollowCamera.DEFAULT_SIZE
 	_root.add_child(cam)
 	var traffic: Node3D = Traffic.new()
+	traffic.active_recovery = OS.get_environment("NW_ACTIVE_RECOVERY") != "off"
+	traffic.commit_preview = OS.get_environment("NW_COMMIT_PREVIEW") != "off"
 	_root.add_child(traffic)
 	traffic.setup(graph, _map, cam, {})
 	traffic.set_process(false)
@@ -1147,6 +1152,7 @@ func race(spec: Dictionary) -> Dictionary:
 			# the town's traffic as it is; then it is armed and sets off (`start`).
 			for k in legs.size():
 				session.plan(r, k)
+			_warm_bench_plan(session.plan(r, r.leg), d.edge)
 			session.start(r)
 			plan_s = _plan_time(d)
 			# F 2026-11-16: in the first race she no longer waits at the line for the player.
@@ -1160,13 +1166,16 @@ func race(spec: Dictionary) -> Dictionary:
 				var own = null
 				if kind == PRO:
 					var pro_table: Dictionary = links_of(PRO_KNOWS)[0]
-					own = planner.plan(fin["node"], pro_skill(), PLAYER_TOP, pro_table, 0.0, PackedInt32Array(), fin["at"], RaceSession.FINISH_RADIUS)
+					own = _test_player_plan(fin, pro_skill(), pro_table, traffic.commit_preview)
 					_arm_pro(traffic, ghost, fin["node"], racer_to(PRO_KNOWS, fin["node"], fin["ends"]), pro_table, own)
 				else:
 					if not spec.get("no_plan", false) and (kind == "follower" or sit.has("wall")):
-						own = planner.plan(fin["node"], stats, PLAYER_TOP, table if kind == "follower" else {}, 0.0, PackedInt32Array(), fin["at"], RaceSession.FINISH_RADIUS)
+						own = _test_player_plan(fin, stats, table if kind == "follower" else {}, traffic.commit_preview)
 					_arm_player(traffic, ghost, kind, fin["node"], plain, dist, table, own)
 		if started:
+			session.plan_tick(false)
+			if ghost != null and ghost.plan != null and not ghost.cut_pending:
+				ghost.plan.step(ghost.edge, Traffic.PLAN_SLICE)
 			if hold and Rivals.first_start_step(t, ghost.v) == "release":
 				hold = false
 				d.held = false
@@ -1304,6 +1313,8 @@ func _pack_race(spec: Dictionary) -> Array:
 	cam.size = FollowCamera.DEFAULT_SIZE
 	_root.add_child(cam)
 	var traffic: Node3D = Traffic.new()
+	traffic.active_recovery = OS.get_environment("NW_ACTIVE_RECOVERY") != "off"
+	traffic.commit_preview = OS.get_environment("NW_COMMIT_PREVIEW") != "off"
 	_root.add_child(traffic)
 	traffic.setup(graph, _map, cam, {})
 	traffic.set_process(false)
@@ -1533,6 +1544,8 @@ func chase(spec: Dictionary) -> Array:
 	cam.size = FollowCamera.DEFAULT_SIZE
 	_root.add_child(cam)
 	var traffic: Node3D = Traffic.new()
+	traffic.active_recovery = OS.get_environment("NW_ACTIVE_RECOVERY") != "off"
+	traffic.commit_preview = OS.get_environment("NW_COMMIT_PREVIEW") != "off"
 	_root.add_child(traffic)
 	traffic.setup(graph, _map, cam, {})
 	traffic.set_process(false)
@@ -1604,7 +1617,7 @@ func chase(spec: Dictionary) -> Array:
 			# chasers armed as police_unit.gd `pursue` arms them, each asking for its route.
 			var own = null
 			if c.has("cut"):
-				own = planner.plan(fin["node"], Ladder.racer(Ladder.rung_of(String(c["cut"]))), PLAYER_TOP, table, 0.0, PackedInt32Array(), fin["at"], RaceSession.FINISH_RADIUS)
+				own = _test_player_plan(fin, Ladder.racer(Ladder.rung_of(String(c["cut"]))), table, traffic.commit_preview)
 			_arm_player(traffic, ghost, kind, fin["node"], pdist, pdist, table, own)
 			for d in chasers:
 				PoliceUnit.arm_chase(d, traffic, route, top)
@@ -1731,6 +1744,8 @@ func crazy(spec: Dictionary) -> Dictionary:
 	cam.size = FollowCamera.DEFAULT_SIZE
 	_root.add_child(cam)
 	var traffic: Node3D = Traffic.new()
+	traffic.active_recovery = OS.get_environment("NW_ACTIVE_RECOVERY") != "off"
+	traffic.commit_preview = OS.get_environment("NW_COMMIT_PREVIEW") != "off"
 	_root.add_child(traffic)
 	traffic.setup(graph, _map, cam, {})
 	traffic.set_process(false)
@@ -1857,7 +1872,8 @@ func _fill(out: Dictionary, probe: Probe, d, r: RaceSession.Racer, session: Race
 	if OS.is_stdout_verbose() and crawl.y > CRAWL_MAX and probe.crawl_end >= 0:
 		print("    longest crawl %.1f s ended at %.1f s on %s (%.0f, %.0f) at %.1f m/s" % [crawl.y, probe.crawl_end * DT, probe._street(probe.edge_at[probe.crawl_end]), probe.px[probe.crawl_end], probe.pz[probe.crawl_end], probe.v[probe.crawl_end]])
 	var n := maxi(probe.frames, 1)
-	out["winner"] = "player" if out.has("player_time") else ("rival" if out["finished"] else "nobody")
+	var eligible: bool = not probe.gridlock_released or out.get("player", "none") == "none"
+	out["winner"] = "player" if out.has("player_time") else ("rival" if out["finished"] and eligible else "nobody")
 	out["left_m"] = (snappedf(session.metres_left(r), 1.0) if session != null else -1.0) if not out["finished"] else 0.0
 	out["driven_m"] = snappedf(probe.driven, 1.0)
 	out["mean_kmh"] = snappedf(probe.driven / maxf(float(out["time"]) - float(out["hold_s"]), 1.0) * 3.6, 0.1)
@@ -1874,6 +1890,7 @@ func _fill(out: Dictionary, probe: Probe, d, r: RaceSession.Racer, session: Race
 	out["overtaken"] = probe.overtaken
 	out["slips"] = probe.slips
 	out["slips_seen"] = probe.slips_seen
+	out["gridlock_released"] = probe.gridlock_released
 	out["overlaps"] = probe.overlaps
 	out["rams"] = probe.rams
 	out["head_ons"] = probe.head_ons
@@ -1937,6 +1954,19 @@ func _look(cam: Camera3D, focus: Vector3) -> void:
 	cam.global_transform = Transform3D(basis, focus + basis.z * VIEW_BACK)
 
 
+## The test player's planner uses the same policy switch as the racer session.
+func _test_player_plan(finish: Dictionary, stats: Dictionary, table: Dictionary, commit_preview: bool) -> RacePlanner.Plan:
+	return planner.plan(finish["node"], stats, PLAYER_TOP, table, 0.0, PackedInt32Array(),
+			finish["at"], RaceSession.FINISH_RADIUS, null, true, false, Vector2.ZERO, {}, not commit_preview)
+
+
+## Explicit preparation for bench fixtures that arm and time a driver in the same tick.
+func _warm_bench_plan(plan: RacePlanner.Plan, edge: int) -> void:
+	if plan != null:
+		while not plan.step(edge, Traffic.PLAN_SLICE):
+			pass
+
+
 ## The test player sets off (rivals.gd `_start_ghost`): the roads only, at its pace; the follower
 ## takes the rival's own way (its shortcuts too) so it can stay behind it.
 func _arm_player(traffic: Node3D, ghost, kind: String, node: int, plain: PackedFloat32Array, dist: PackedFloat32Array, table: Dictionary,
@@ -1953,6 +1983,7 @@ func _arm_player(traffic: Node3D, ghost, kind: String, node: int, plain: PackedF
 		ghost.race_accel = PullCurve.racer_a0(12.0, 1.0, PLAYER_TOP)
 		ghost.race_p = PullCurve.P
 		ghost.race_lat = 8.5
+	_warm_bench_plan(plan, ghost.edge)
 	if kind == "follower":
 		ghost.cuts = table
 		traffic.race_to(ghost, node, dist, plan)
@@ -1972,6 +2003,7 @@ static func pro_skill() -> Dictionary:
 ## The pro sets off (PRO above): armed as a racer (RaceSession.arm_racer, the car's own top), its
 ## plan `plan` and the shortcuts of `table`; never boosted (the catch-up is the rivals').
 func _arm_pro(traffic: Node3D, ghost, node: int, plain: PackedFloat32Array, table: Dictionary, plan) -> void:
+	_warm_bench_plan(plan, ghost.edge)
 	RaceSession.arm_racer(ghost, pro_skill(), Ladder.pace(Ladder.RUNGS.size() - 1), PLAYER_TOP, table, 7)
 	traffic.race_to(ghost, node, plain, plan)
 	ghost.held = false
