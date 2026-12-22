@@ -54,6 +54,9 @@ func _initialize() -> void:
 		var want := "const float %s[%d]" % [arr, MapBuilder.TreeKind.SPRUCE]
 		if not shader.contains(want):
 			problems.append("foliage.gdshader has no `%s` (one per broadleaf kind)" % want)
+	# The winter snow is the trees' (and trunks'): a parked car (sway 0, tint 1) keeps its paint.
+	if not shader.contains("tree_season.w > 0.001 && (sway > 0.0 || distance(tint, vec3(1.0)) > 0.001)"):
+		problems.append("foliage.gdshader's winter snow block must skip parked cars (sway 0, tint 1): its 0.35 m cells flicker on a car roof")
 	if not ProjectSettings.has_setting("shader_globals/tree_season"):
 		problems.append("project.godot has no shader global tree_season")
 	# 2. No season in the instance data.

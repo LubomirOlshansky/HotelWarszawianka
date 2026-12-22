@@ -315,13 +315,13 @@ func shadow_depth(height: float, widest_height: float, aspect: float, pitch: flo
 	var cross_section := aspect * aspect + 1.0
 	var height_sq := height * height * cross_section
 	var span_sq := maxf(reach * reach + widest_height * widest_height * cross_section, need * need + height_sq)
-	if driving:
-		var span := sqrt(span_sq)
-		if span > _shadow_span or span <= _shadow_span - 2.0 * SHADOW_SPAN_STEP:
-			_shadow_span = ceilf(span / SHADOW_SPAN_STEP) * SHADOW_SPAN_STEP
-		span_sq = _shadow_span * _shadow_span
-	else:
-		_shadow_span = 0.0
+	# Flight too (F 2026-12-20, the helicopter's shadows crawled: the span changed with every metre of
+	# height or zoom, so the shadow map's texels changed size under a held sun). Only the pitch
+	# envelope above is the chase's own.
+	var span := sqrt(span_sq)
+	if span > _shadow_span or span <= _shadow_span - 2.0 * SHADOW_SPAN_STEP:
+		_shadow_span = ceilf(span / SHADOW_SPAN_STEP) * SHADOW_SPAN_STEP
+	span_sq = _shadow_span * _shadow_span
 	return sqrt(maxf(span_sq - height_sq, need * need))
 
 

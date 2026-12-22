@@ -170,8 +170,26 @@ func _shadow_coverage() -> void:
 			"shadow coverage did not release after the view shrank")
 	var independent := cam.shadow_depth(80.0, 80.0, 2.0, -50.0, distance, distance, margin, false)
 	var steep_need := distance + margin + 40.0 / tan(deg_to_rad(50.0))
-	_expect(independent + 0.001 >= steep_need and independent < distance + margin + 40.0 / tan(deg_to_rad(30.0)),
+	_expect(independent + 0.001 >= steep_need,
 			"flight or cinematic depth lost its own pitch")
+	# Flight (driving false) holds its fitted span too: a helicopter climbing metre by metre (height,
+	# zoom and clearance all change) changes it only at the 8 m boundaries, never every frame.
+	var flight := FollowCamera.new()
+	var changes := 0
+	var last_span := -1.0
+	var first_span := 0.0
+	for i in 200:
+		var h := 70.0 + i * 0.25
+		var d := flight.shadow_depth(h, h, 2.0, -30.0, distance, distance, margin + i * 0.2, false)
+		var sp := Vector3(h * 2.0, h, d).length()
+		if i == 0:
+			first_span = sp
+		if not is_equal_approx(sp, last_span):
+			changes += 1
+		last_span = sp
+	var boundaries := int(ceilf((last_span - first_span) / FollowCamera.SHADOW_SPAN_STEP)) + 2
+	_expect(changes <= boundaries,
+			"the helicopter's shadow span changed %d times in a climb with %d boundaries: the shadows crawl (hold it like driving)" % [changes, boundaries])
 	cam.set_mode(FollowCamera.VIEW_NORMAL)
 	var steep := _shadow_span(cam, 80.0, 80.0, 2.0, -50.0, margin)
 	_expect(steep < _shadow_span(cam, 80.0, 80.0, 2.0, -30.0, margin), "Classic lost its own pitch")
