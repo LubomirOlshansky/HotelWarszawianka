@@ -1,0 +1,41 @@
+# Throwaway test, removed before the pull request: what does a waiting `gate` job become when its run is cancelled?
+name: gate-cancel-test
+on:
+  push:
+    branches: [claude/ci-gate-cancel-179797011716616]
+concurrency:
+  group: gate-cancel-test
+  cancel-in-progress: true
+jobs:
+  work:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - run: sleep 400
+  after:
+    needs: work
+    runs-on: ubuntu-latest
+    steps:
+      - run: echo after
+  gate_not_cancelled:
+    needs: [work, after]
+    if: ${{ !cancelled() && (github.event_name != 'pull_request' || github.event.pull_request.draft != true) }}
+    runs-on: ubuntu-latest
+    steps:
+      - run: echo ran
+  gate_always:
+    needs: [work, after]
+    if: always()
+    runs-on: ubuntu-latest
+    steps:
+      - run: echo ran
+  broken:
+    runs-on: ubuntu-latest
+    steps:
+      - run: exit 1
+  gate_after_failure:
+    needs: broken
+    if: ${{ !cancelled() }}
+    runs-on: ubuntu-latest
+    steps:
+      - run: echo "ran, needs=${{ needs.broken.result }}"
