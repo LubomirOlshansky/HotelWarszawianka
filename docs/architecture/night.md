@@ -13,7 +13,7 @@ each fixed look's own phase; with it the audit's four PRs are done. The plan beh
 
 `game/scripts/time_of_day.gd` is the night's only clock. It picks the look (day, dusk, night, the
 live clock, the dawn), blends between looks, works out the night clock's lit shares from the hour
-and the weekday (`NIGHT_PHASES`, `night_share_at`), and is the **only writer** of the six shader
+and the weekday (`NIGHT_PHASES`, `night_share_at`), and is the **only writer** of the shader
 globals below (`_apply`, `update_night_share`, and `_build_looks` for `night_sky`). It also emits
 `lights_switched(lit)` when the lights go on or off (`lit()`), which `main.gd`
 `_show_night_nodes` turns into showing and hiding the night-only nodes. Scripts ask it "is it night"
@@ -32,14 +32,15 @@ shader cannot read GDScript, so `night.gdshaderinc` writes the three lamp colour
 
 | Global (project.godot `[shader_globals]`) | Type | What it means |
 | --- | --- | --- |
-| `lights_on` | float | How far the city's lights are on: 0 by day, 0.8 at dusk, 1 at night (blended between looks). Fades every glow; the scripts' `tod.lights_on` is the same number. |
+| `lights_on` | float | How far the city's lights are on: 0 by day, 0.8 at dusk, 1 at night (blended between looks). Fades the city's lights. Scripts read the same number as `tod.lights_on`. |
 | `daylight` | float | How much day is in the light: 1 by day, 0.36 at dusk, 0 at night. Cloud shadows, sky reflections, the dimming of glass. Not the inverse of `lights_on` (see rule 6). |
 | `sky_colour` | vec3, sRGB | The sky the glass and the river reflect, from the look and the colour grade (`grades.gd`): pale blue by day, slate or pink at dusk, navy `(0.12, 0.13, 0.32)` at night. |
+| `glass_sky_top`, `glass_sky_bottom` | vec3, linear | A2 glass reflects this gradient. `_apply` blends from the graded `sky_colour` in linear light (0.72 at the zenith, 1.03 at the horizon) to the graded post sky endpoints with `sky_amount`. |
 | `night_share` | vec4 | The night clock: the share of windows lit now, (homes, work, shops, spare), from `NightLook.PHASES` (the Evening row is the `project.godot` default). Work takes the weekend column on Saturday and Sunday nights. A fixed look started without `--clock=` (shots, sheets, `--time=`) pins its own phase (`fixed_phase`: Dusk the dusk, Dawn the dawn, Night and Day the Evening, PR 4); Promo Mode pins the Evening; `--night-phase=NAME` or `--night-share=` pin any. |
 | `night_hours` | vec4 | `night_share` over the Evening per class, spare 0 (`NightLook.hours`): 1, 1, 1, 0 in the Evening, so a window rule written for the always-Evening city (`rank < k * night_hours.x * lights_on`) keeps its look then and empties by the hour. Written with `night_share`. `building.gdshader` reads it as `HOUR_SHARE`. |
 | `night_sky` | vec3, linear | The current grade's Night look `sky_colour`, made linear, whatever the hour: the walls' sky lift (`building.gdshader`), which must not follow `sky_colour` (nine times brighter at dusk). Written when the looks are built (`setup`, `set_grade`), not every frame. |
 
-Shaders read them through `game/shaders/night.gdshaderinc` (which declares all six as `global
+Shaders read them through `game/shaders/night.gdshaderinc` (which declares them as `global
 uniform`) or declare the one they need as `global uniform` themselves.
 
 Deferred: the audit's `night_amount` (one "how dark" scalar for new code) is not added until a shader
@@ -58,6 +59,7 @@ Everything below the clock is a layer with numbers of its own. Checked against t
 | Floodlit stone | `facade_kit.gd` `FLOODLIT_SITES`, `FLOOD_SOFT/CREAM/WARM/COOL`. The shader uses `palace_flood` and `floodlight` | four presets packed into material codes | `lights_on` |
 | Palace of Culture | `map_builder.gd` `_set_floodlit`, `palace_lights.gd`, `event_day.gd` | `flood_mode`, `flood_a/b` per date | `lights_on`, the date |
 | Street lamps: pools on the ground | `tools/bake_lights.py` to `lights.bin`, `night.gdshaderinc` `lamp_pool` | `STREET_WARM`, `STREET_WARM_POOL`, `LED` (equal to `night_look.gd`'s), `POOL_*` | `lights_on` |
+| Bridge night profile | `landmarks/river.gd` and `building.gdshader` for Świętokrzyski, `tools/bake_lights.py` to `lights.bin` for bridge decks | Graded stays, deck-relative pylon uplight, and a directional `BRIDGE_POOL_*` lamp profile on bridge decks | `lights_on` |
 | Street lamps: heads and halos | `map_builder.gd` `WARM_GLOW`, `LED_GLOW` (aliases of `night_look.gd`'s), `fixture.gdshader`, `glow.gdshader` | colours baked per instance | `lights_on` |
 | Lamp wash on walls, trees, people | `building`, `foliage`, `actor`, `steps_props` shaders | gains 1.6, 2.0, 1.4, 1.4 | `lamp_light()` |
 | Aviation lamps (C1) | `map_builder.gd` `AVIATION_*` | 7 constants | group `night_lights` |
@@ -74,16 +76,27 @@ Everything below the clock is a layer with numbers of its own. Checked against t
 
 The only real lights are the player's car spot (`car.gd`, a `SpotLight3D`) and the garage stage
 (`car_stage.gd`); everything else is emission, as the performance rules ask. The lite building
-shader for Adreno 6xx (`gpu_quirks.gd`) is the same source with one `render_mode` line swapped,
-so it cannot drift from the full one at night.
+shader for Adreno 6xx (`gpu_quirks.gd`) uses the shared source with the lite `render_mode` and
+the full-only A2 blocks removed before compilation.
+
+The six A1a curtain profiles reflect an analytic skyline at Medium and above. Orthographic
+reflections use the camera axis and each facade point's position relative to its site anchor.
+The shader softens the silhouette and compresses sky contrast with the existing `rain` global
+from `weather.gd`. The original pane and trim palette carries the grid at distance. The reflection
+adds more sky light higher on the pane while the skyline reduces that lift lower down. A2 caps
+each pane's linear luminance lift to 15% of its pre-A2 value. Close up, a small share goes into
+emission before ghost fading, alongside the existing night emission. At turntable distance the
+lift runs through albedo and shadows. `glass_mode` comes from the resolved quality tier and is
+zero on Low and Adreno lite.
 
 ## 3. The rules: a new light element plugs in here
 
 1. **Read the globals, never copy them.** A shader that changes with the hour reads `lights_on`,
-   `daylight`, `night_share`, `night_hours`, `sky_colour` or `night_sky` through `night.gdshaderinc`
+   `daylight`, `night_share`, `night_hours`, `sky_colour`, `night_sky` or the `glass_sky_*`
+   endpoints through `night.gdshaderinc`
    (or its own `global uniform` line), never a plain `uniform` of the same name. A script reads
    `tod.lights_on` for "how much" and asks `tod.lit()` / `tod.is_night()` for "whether" (rule 6).
-   Only `time_of_day.gd` sets the six globals.
+   Only `time_of_day.gd` sets these globals.
 2. **Numbers live in `night_look.gd`; never copy a phase number, the night sky colour or the
    Evening base.** No phase row, no division of `night_share` by the Evening (read `night_hours`)
    and no `vec3(0.12, 0.13, 0.32)` (read `night_sky`) in a shader or a tool; a script reads
@@ -119,7 +132,9 @@ so it cannot drift from the full one at night.
 
 `check_night_sync.gd` checks rules 1 to 3, 6 (scripts) and 7 (the shader's lamp colours equal the
 table, the builder's are aliases of it), the one writer, the `project.godot` defaults of
-`night_share`, `night_hours` and `night_sky`, that the sheet tools name their phases
+`night_share`, `night_hours`, `night_sky` and the glass sky endpoints. It checks the graded
+dusk and night endpoints and the clear-day navy pane colour inputs. It also checks that the sheet
+tools name their phases
 (`--night-phase=`, a `NightLook.NAMES` entry; no numeric `--night-share=` in `tools/*.sh`, which
 stays legal on the command line for one-off experiments) and that each fixed look pins its own
 phase. Its doc comment says how it recognises a shader that rolls lit windows.

@@ -36,6 +36,11 @@ const LOW_RAIL := 0.35
 ## How far a panel's box reaches under its foot (m): wall_along's slabs go 0.3 m into the ground,
 ## so a panel on a dip does not float.
 const SINK := 0.3
+## Fallen panels sit this far over the ground at their feet, and the baked box has 5 cm of tolerance.
+const LIFT := 0.04
+const BOUNDS_TOLERANCE := 0.05
+const UNIT_BOX := AABB(Vector3(0.0, 0.0, -0.5), Vector3.ONE)
+
 ## The panels' box: 10 triangles (four sides and the top), one panel piece a unit of it.
 const BOX_TRIANGLES := 10
 
@@ -63,6 +68,31 @@ const JOINT_SHADE := 0.72
 ## side (its area over its long side); spacings and cells keep the long side. Seen at 45 degrees or
 ## more, and wherever a pixel is square (the `px` of the functions here), the cap never bites.
 const GRAZE := 2.0
+
+
+static func breaks_into_boards(row: Dictionary) -> bool:
+	return str(row.get("broken", "")) == "gap" and str(row.get("debris", "")) == "wood"
+
+
+## The whole standing box and, for a soft down/flat/boards row, every possible laid transform.
+static func envelope(xf: Transform3D, row: Dictionary, soft: bool) -> AABB:
+	var box := AABB(xf * UNIT_BOX.position, Vector3.ZERO)
+	for i in range(1, 8):
+		box = box.expand(xf * UNIT_BOX.get_endpoint(i))
+	if not soft:
+		return box
+	var broken := str(row.get("broken", ""))
+	if broken != "down" and broken != "flat" and not breaks_into_boards(row):
+		return box
+	var ground_a := xf.origin + Vector3.UP * SINK
+	var ground_b := ground_a + xf.basis.x
+	var thick := xf.basis.z.length()
+	var reach := xf.basis.y.length() + thick * 0.5
+	# The fall rotates the up axis into XZ and keeps the slope along X. The new thickness axis
+	# can project into any axis by at most half its length on either side of the lifted foot.
+	var low := ground_a.min(ground_b) + Vector3(-reach, LIFT, -reach)
+	var high := ground_a.max(ground_b) + Vector3(reach, LIFT + thick, reach)
+	return box.merge(AABB(low, high - low))
 
 
 ## The spacing of the bars drawn (m) for a row's `spacing` at `px` metres an image pixel: the
@@ -123,13 +153,16 @@ static func is_panel(ty: StringName) -> bool:
 ##   3 foot colour, foot h 4 post every, post width, rails, bar spacing
 ##   5 post colour, ribs   6 top (TOPS), thick, h, panel (1)   7 leaf colour, has leaves (1)
 ## (W5: a row whose posts are `in_mesh` gets post width 0: the city mesh stands them.)
-static func rows_image() -> Image:
+static func rows_image(fence_v2 := false) -> Image:
 	var img := Image.create_empty(ROW_TEXELS, MAX_ROWS, false, Image.FORMAT_RGBAF)
 	var ids := Solidity.looks()
 	if ids.size() > MAX_ROWS:
 		push_error("panel_rule: %d look rows, the rows texture holds %d" % [ids.size(), MAX_ROWS])
 	for r in mini(ids.size(), MAX_ROWS):
-		var t := row_texels(Solidity.look_row(ids[r]))
+		var row := Solidity.look_row(ids[r])
+		if not fence_v2 and bool(row.get("fv2_panel", false)):
+			continue
+		var t := row_texels(row)
 		for k in ROW_TEXELS:
 			img.set_pixel(k, r, t[k])
 	return img
@@ -175,8 +208,8 @@ static func _colour(v: Variant) -> Color:
 
 
 ## The rows texture (an ImageTexture of rows_image).
-static func rows_texture() -> ImageTexture:
-	return ImageTexture.create_from_image(rows_image())
+static func rows_texture(fence_v2 := false) -> ImageTexture:
+	return ImageTexture.create_from_image(rows_image(fence_v2))
 
 
 ## What the shader draws at a point of a panel, in GDScript for the check: `u` metres along the

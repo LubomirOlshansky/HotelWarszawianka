@@ -9,6 +9,7 @@ const Athlete := preload("res://scripts/padel3d/athlete.gd")
 const TICK := 1.0 / 120.0
 const SEEDS := [3, 11, 27, 58]
 const SECONDS := 60.0
+const STORY := ["alex", "kuba", "prezes", "zbyszek"]
 ## Metres. The ball itself is 3.35 cm in radius.
 const ON_FACE := 0.05
 const SLIDE := 0.0005
@@ -39,14 +40,23 @@ func _run() -> void:
 	var worst_hit := 0.0
 	var hits := 0
 	var most := {}
-	for seed_value: int in SEEDS:
+	var leo_triangles := 0
+	for visit in SEEDS.size() + 1:
+		var story := visit == SEEDS.size()
+		if story and hits < 60:
+			_fail("only %d hits were seen in the four baseline matches" % hits)
+		var seed_value: int = SEEDS[visit % SEEDS.size()]
 		var game := Match3D.new()
 		root.add_child(game)
-		game.enter({"seed": seed_value, "level": 1, "auto_play": true, "stay_on": true, "mode": &"quick"})
+		game.enter({"seed": seed_value, "level": 1, "auto_play": true, "stay_on": true,
+			"mode": &"quick", "players": STORY if story else Match3D.PLAYERS,
+			"settings": {"sound": false, "voices": false}})
 		game.set_process(false)
 		var bones: Array[Skeleton3D] = []
 		for a: Athlete in game._athletes:
 			bones.append(a.find_children("*", "Skeleton3D", true, false)[0])
+		if visit == 0:
+			leo_triangles = _athlete_triangles(bones[2])
 		var was: Array[Dictionary] = [{}, {}, {}, {}]
 		for n in int(SECONDS / TICK):
 			var before: int = game.sim.tick
@@ -86,9 +96,9 @@ func _run() -> void:
 						_fail("seed %d tick %d: player %d struck %s at %s, racket %.0f cm from the ball (before %s, swap %.2f, fade %.2f, weight %.2f)" % [seed_value, before, i, a._key, a._contact, off * 100.0, a._before, a._swap, a._fade, a._weight])
 				elif old.has("when"):
 					now["when"] = old["when"]
+		if story:
+			_check_story(game._athletes, bones, leo_triangles)
 		game.free()
-	if hits < 60:
-		_fail("only %d hits were seen" % hits)
 	print("  %d hits, racket at most %.1f cm off the ball" % [hits, worst_hit * 100.0])
 	for joint: String in most:
 		print("  %s moves at most %.1f cm a tick" % [joint, most[joint] * 100.0])
@@ -100,6 +110,45 @@ func _run() -> void:
 		OS.delay_msec(25)
 		await process_frame
 	quit(0 if _errors.is_empty() else 1)
+
+
+func _check_story(athletes: Array[Athlete], bones: Array[Skeleton3D], leo_triangles: int) -> void:
+	for i in [1, 2]:
+		var extra := _athlete_triangles(bones[i]) - leo_triangles
+		if extra < 300 or extra > 600:
+			_fail("%s head detail has %d extra triangles" % [STORY[i], extra])
+	for i in STORY.size():
+		var a := athletes[i]
+		var b := bones[i]
+		var mesh := b.find_children("*", "MeshInstance3D", false, false)[0] as MeshInstance3D
+		var paint: PackedColorArray = mesh.mesh.surface_get_arrays(0)[Mesh.ARRAY_COLOR]
+		var ids := {}
+		for colour in paint:
+			ids[roundi(colour.a * 5.0)] = true
+		if ids.size() != 6:
+			_fail("%s paint lost a material ID" % STORY[i])
+		# Use the original recorded overhead contact with each story skeleton.
+		a.put(Vector3.ZERO, 1)
+		var contact := a.motion.swing(a.motion.find(&"smash", 1)).contact * a.size
+		var reach := Vector3(contact.x, contact.y, -contact.z)
+		for tick in range(-30, 0):
+			a.aim(&"smash", 0.0, reach)
+			a.move(TICK, float(tick))
+		a.strike(&"smash", 0.0, contact)
+		a.move(TICK, 0.0)
+		if _face(a, b).distance_to(contact) > ON_FACE:
+			_fail("%s overhead missed its contact by %.1f cm" % [STORY[i], _face(a, b).distance_to(contact) * 100.0])
+	var cap := bones[3].find_children("*", "BoneAttachment3D", false, false)
+	if cap.size() != 1 or (cap[0] as BoneAttachment3D).bone_idx != bones[3].find_bone("head"):
+		_fail("Zbyszek's cap must follow the head bone")
+
+
+func _athlete_triangles(bones: Skeleton3D) -> int:
+	var mesh := bones.find_children("*", "MeshInstance3D", false, false)[0] as MeshInstance3D
+	if mesh.mesh.get_surface_count() != 1:
+		_fail("the skinned athlete should have one surface")
+		return 0
+	return mesh.mesh.surface_get_array_index_len(0) / 3
 
 
 func _fail(text: String) -> void:

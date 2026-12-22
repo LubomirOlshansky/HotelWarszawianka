@@ -14,6 +14,18 @@ extends SceneTree
 
 const MapBuilder := preload("res://scripts/map_builder.gd")
 const MAX_LAMPS := 800
+const Fakes := preload("res://tools/fakes.gd")
+const MeshProbe := preload("res://tools/mesh_probe.gd")
+
+
+class KitProbe extends "res://scripts/landmarks/common.gd":
+	var drawn := PackedVector3Array()
+
+	## Read the actual lamp geometry passed to the prism emitter.
+	func _prism(poly: PackedVector2Array, y0: float, y1: float, _wall: Color, _roof: Color,
+			_wall_mode := -1.0, _roof_mode := -1.0, _run := 0.0) -> void:
+		var centre := (poly[0] + poly[2]) * 0.5
+		drawn.append(Vector3(centre.x, (y0 + y1) * 0.5, centre.y))
 
 
 func _initialize() -> void:
@@ -24,7 +36,11 @@ func _run() -> void:
 	await process_frame
 	var verbose := "--verbose" in OS.get_cmdline_user_args()
 	var bad: Array[String] = []
+	_check_kit_registration(bad)
+	_check_warsaw_towers(bad)
 	if not FileAccess.file_exists("res://map/index.json"):
+		for b in bad:
+			print("  " + b)
 		print("check_aviation: FAIL (no map/index.json: run tools/bake_sectors.py)")
 		quit(1)
 		return
@@ -58,12 +74,16 @@ func _run() -> void:
 		var sector: Node3D = builder.build_sector(key)
 		sector.free()
 		var tile := Rect2(Vector2(key) * MapBuilder.SECTOR, Vector2(MapBuilder.SECTOR, MapBuilder.SECTOR))
+		var heads := {}
 		for t: Transform3D in builder._av_heads:
 			var o := t.origin
+			heads[o] = int(heads.get(o, 0)) + 1
 			if tile.has_point(Vector2(o.x, o.z)):
 				lamps.append(o)
-		for p in builder._marks.aviation:
+		for p: Vector3 in builder._marks.aviation_for_halos():
 			if tile.has_point(Vector2(p.x, p.z)):
+				if heads.get(p, 0) != 1:
+					bad.append("site lamp at %s needs one halo in sector %s" % [p, key])
 				site_lamps += 1
 	# The towers: the parts clustered as `_aviation_lamps` does (boxes grown by AVIATION_GAP).
 	var list: Array = parts.values()
@@ -120,3 +140,47 @@ func _run() -> void:
 			print("  " + b)
 		print("check_aviation: FAIL")
 		quit(1)
+
+
+## Every kit lamp has one halo at the drawn centre, including across repeated kit calls.
+func _check_kit_registration(bad: Array[String]) -> void:
+	var kit := KitProbe.new()
+	var points: Array[Vector3] = [Vector3(20, 60, 40), Vector3(30, 65, 40)]
+	kit.kit_aviation(points, 0.55)
+	kit.kit_aviation([points[0]], 0.5)
+	var a := Vector2(points[0].x, points[0].z)
+	kit._red_lamp(PackedVector2Array([a + Vector2(-1, -1), a + Vector2(1, -1),
+			a + Vector2(1, 1), a + Vector2(-1, 1)]), 59.5, 60.5)
+	if kit.drawn.size() != points.size() or kit.aviation.size() != points.size():
+		bad.append("aviation kit must draw and register each distinct lamp once")
+	var builder := MapBuilder.new()
+	builder.data = {"buildings": [{"p": [16.0, 36.0, 24.0, 36.0, 24.0, 44.0, 16.0, 44.0], "h": 62.0}]}
+	builder._aviation_lamps(PackedVector3Array())
+	if builder._av_heads.size() != 1 or not Vector2(builder._av_heads[0].origin.x, builder._av_heads[0].origin.z).is_equal_approx(a):
+		bad.append("expected a fallback head at the fixture tower")
+	builder._aviation_lamps(kit.aviation)
+	if builder._av_heads.size() != kit.drawn.size():
+		bad.append("an automatic head survived next to registered kit heads")
+	for centre in kit.drawn:
+		var matches := 0
+		for head: Transform3D in builder._av_heads:
+			if head.origin.distance_to(centre) < 0.001:
+				matches += 1
+		if matches != 1:
+			bad.append("kit lamp at %s has %d halos" % [centre, matches])
+	builder.free()
+
+
+## Warsaw Towers' mesh lamps are registered for accounting. Its baseline automatic head path
+## must see the same input it had before the kit heads were registered.
+func _check_warsaw_towers(bad: Array[String]) -> void:
+	var map := Fakes.BuilderMap.new()
+	var data: Variant = JSON.parse_string(FileAccess.get_file_as_string("res://map/centrum.json"))
+	if data is Dictionary:
+		var marks: RefCounted = load("res://scripts/landmarks.gd").new(map, data)
+		marks.build(MeshProbe.Recorder.new(), Rect2(), "warsaw_towers")
+		if marks.aviation.size() != 2 or not marks.aviation_for_halos().is_empty():
+			bad.append("Warsaw Towers must record both kit heads and retain its automatic halo inputs")
+	else:
+		bad.append("missing centrum.json for Warsaw Towers aviation")
+	map.free()

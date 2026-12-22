@@ -12,6 +12,7 @@ extends Node3D
 
 const LaneGraph := preload("res://scripts/lane_graph.gd")
 const Models := preload("res://scripts/models.gd")
+const MapBuilderStatic := preload("res://scripts/map_builder.gd")
 const Fleet := preload("res://scripts/tram_fleet.gd")
 
 const COUNT := 8
@@ -260,6 +261,10 @@ func _height(i: int, s: float) -> float:
 	return lerpf(h[int(f)], h[int(f) + 1], f - int(f))
 
 
+## How near a road's stop line runs to a track for the tram to share it (m).
+const ROAD_REACH := 14.0
+
+
 ## Platforms (and `tram_halts`' shelters) within a few metres of a track become stops; a car stop line on a road
 ## running alongside (same direction, within 14 m) becomes the tram's stop line too.
 func _find_halts(data: Dictionary) -> void:
@@ -280,10 +285,17 @@ func _find_halts(data: Dictionary) -> void:
 	for k in range(0, extra.size() - 1, 2):
 		centres.append(Vector2(float(extra[k]), float(extra[k + 1])))
 		reach.append(9.0)  # tram_stops.py HALT_SHELTER
+	# A piece whose box is farther than the reach can't hold the stop: thousands of stop lines against
+	# every piece of track, segment by segment, were 0.7 s of the launch (2026-12-22).
+	var boxes: Array[Rect2] = []
+	for i in _pts.size():
+		boxes.append(MapBuilderStatic._poly_box(_pts[i]))
 	for c in centres.size():
 		await LoadYield.tick("trams halts")
 		var centre := centres[c]
 		for i in _pts.size():
+			if not boxes[i].grow(reach[c]).has_point(centre):
+				continue
 			var near := _project(i, centre)
 			if near.y < reach[c] and _len[i] > 20.0:
 				var at := clampf(near.x + LENGTH * 0.5, minf(LENGTH, _len[i] - 1.0), _len[i] - 1.0)
@@ -303,8 +315,10 @@ func _find_halts(data: Dictionary) -> void:
 			var p := graph.point_at(e, stops[k])
 			var d := graph.direction(e, stops[k])
 			for i in _pts.size():
+				if not boxes[i].grow(ROAD_REACH).has_point(p):
+					continue
 				var near := _project(i, p)
-				if near.y < 14.0 and _dir(i, near.x).dot(d) > 0.85 and near.x > 1.0 and near.x < _len[i] - 0.5:
+				if near.y < ROAD_REACH and _dir(i, near.x).dot(d) > 0.85 and near.x > 1.0 and near.x < _len[i] - 0.5:
 					_halts[i].append_array(PackedFloat32Array([near.x, 1.0, stops[k + 1], stops[k + 2], halt_id]))
 					halt_id += 1
 	for i in _halts.size():

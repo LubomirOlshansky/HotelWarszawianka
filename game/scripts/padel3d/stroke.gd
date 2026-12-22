@@ -6,6 +6,19 @@ const KINDS: Array[StringName] = [&"drive", &"lob", &"slice", &"drop", &"smash",
 const RACKET_MASS: float = 0.290
 const RACKET_RESTITUTION: float = 0.57
 const BRUSH_FRICTION: float = 0.46
+## Absolute timing error below which a release is clean.
+const CLEAN := 0.34
+
+
+static func is_clean(timing: float) -> bool:
+	return absf(timing) < CLEAN
+
+
+## How much faster than the reference a match with a person plays its flat strokes. Lobs, drops and
+## serves keep their flight, and the timing window is counted in ticks before contact, so it keeps
+## its length however fast the ball comes.
+const TEMPO: float = 1.15
+const TEMPO_KINDS: Array[StringName] = [&"drive", &"volley", &"slice", &"bandeja", &"vibora"]
 
 
 ## Overhead commands fall back to a playable stroke below shoulder height.
@@ -60,12 +73,18 @@ static func _flight(p: Vector3, v: Vector3, w: Vector3, time: float, net_fractio
 	return Vector4(p.x, p.y, p.z, net_height)
 
 
+## Where a serve asked for like this is meant to land.
+static func serve_target(side: int, box: int, aim: float, depth: float, power: float) -> Vector2:
+	return Vector2(-side * box * (2.43 - 1.815 * aim - 0.025 * (power - 0.62)),
+		-side * (5.562 + 2.344 * (depth - 0.69) - 0.064 * (power - 0.62)))
+
+
 ## A dropped serve uses a diagonal target and a controlled, sliced swing.
 static func serve(ball: Ball, side: int, box: int, aim: float, depth: float, power: float) -> void:
 	var pace_control: float = power - 0.62
 	var depth_control: float = depth - 0.69
-	var goal := Vector3(-side * box * (2.43 - 1.815 * aim - 0.025 * pace_control),
-		Ball.RADIUS, -side * (5.562 + 2.344 * depth_control - 0.064 * pace_control))
+	var spot: Vector2 = serve_target(side, box, aim, depth, power)
+	var goal := Vector3(spot.x, Ball.RADIUS, spot.y)
 	var delta: Vector3 = goal - ball.position
 	# The shallow arc gives net clearance. Deep, wide serves at low power take longer.
 	var arc_ticks: float = 108.1 - 5.9 * depth_control + 1.8 * pace_control + 3.0 * maxf(0.0, -depth_control)
@@ -86,7 +105,7 @@ static func serve(ball: Ball, side: int, box: int, aim: float, depth: float, pow
 ## Return the actual face pose and impulse for the animation and replay.
 static func strike(ball: Ball, kind: StringName, target: Vector2, side: int, hand: int,
 		power: float, quality: float, timing: float, stretch: float, player_velocity: Vector2,
-		seed_value: int, face_error: Vector2 = Vector2.ZERO) -> Dictionary:
+		seed_value: int, face_error: Vector2 = Vector2.ZERO, tempo: float = 1.0) -> Dictionary:
 	var p: Vector3 = ball.position
 	var pace: float = lerpf(11.0, 19.0, power)
 	var brush: float = -90.0
@@ -154,6 +173,8 @@ static func strike(ball: Ball, kind: StringName, target: Vector2, side: int, han
 		pace *= clampf(1.0 + 0.042 * (flat.length() - 10.2), 0.95, 1.25)
 	elif kind == &"volley":
 		pace *= 1.13
+	if kind in TEMPO_KINDS:
+		pace *= tempo
 	var time: float = maxf(0.20, flat.length() / (pace * 0.92))
 	if kind == &"lob":
 		time = maxf(time, loft - 0.095 * p.y)

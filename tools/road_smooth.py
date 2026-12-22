@@ -59,7 +59,12 @@ import json
 import math
 import os
 import sys
+
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 from collections import defaultdict
+
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+import signal_bindings  # noqa: E402
 
 VERSION = 2
 # --check (2026-11-05, the demo box after the first pass): 727 edge steps -> 15 (joins without room
@@ -1881,9 +1886,8 @@ def crossing_kit(out, asphalt):
     with no mapped signal near is a signal-controlled crossing in central Warsaw: it gets a stop
     line KIT_STOP_GAP m before it and any cycle crossing beside it on each approach, straight-on
     arrows in its lanes KIT_ARROW m before that, the lane lines solid for KIT_SOLID m before
-    that, and a signal pole at the kerb by each stop line (appended to `signals` after the mapped
-    ones, so the traffic's lamp groups, which pair with the mapped poles by index, are untouched:
-    these are poles without a controller). Returns (crossings, stop lines, poles)."""
+    that, and a decorative signal pole at the kerb by each stop line.
+    Returns (crossings, stop lines, poles)."""
     sig = out.get("signals", [])
     mapped = [(sig[i], sig[i + 1]) for i in range(0, len(sig) - 2, 3)]
     sgrid = defaultdict(list)
@@ -2069,12 +2073,15 @@ def crossing_kit(out, asphalt):
                     arrows.append({"k": "arrow", "t": t, "x": round(ax_ + nx * lo, 2), "z": round(az_ + nz * lo, 2),
                                    "d": [round(ux * sgn, 3), round(uz * sgn, 3)]})
                 # the pole on the kerb past the stop line's right end (as the driver sees it)
-                for out_by in (1.0, 1.6, 2.2):
+                for out_by in signal_bindings.KIT_OFFSETS:
                     kerb = o1 + out_by if sgn > 0 else o0 - out_by
                     px, pz = bxp + nx * kerb, bzp + nz * kerb
                     if not asphalt(px, pz):
                         yaw = math.atan2(-ux * sgn, -uz * sgn)
-                        poles += [round(px, 2), round(pz, 2), round(yaw, 3)]
+                        pole_x, pole_z, yaw = round(px, 2), round(pz, 2), round(yaw, 3)
+                        poles += [pole_x, pole_z, yaw]
+                        out.setdefault("signal_sources", []).append(
+                            {"x": pole_x, "z": pole_z, "yaw": yaw, "decorative": True})
                         break
                 solid_cuts.append((bxp, bzp, ux * sgn, uz * sgn, abs(o1 - o0) / 2 + 0.5, (o0 + o1) / 2, nx, nz))
             done_here = True
@@ -2349,7 +2356,8 @@ def clear_poles(out, asphalt):
             segs[(int(a[0] // 20), int(a[1] // 20))].append((a, b))
     moved = 0
     for key, stride in (("lamps", 2), ("signals", 3)):
-        v = out.get(key, [])
+        old = out.get(key, [])
+        v = list(old)
         drop = set()
         for k in range(0, len(v) - stride + 1, stride):
             x, z = v[k], v[k + 1]
@@ -2390,10 +2398,14 @@ def clear_poles(out, asphalt):
                 v[k], v[k + 1] = nx_, nz_
                 moved += 1
             elif key == "lamps":
-                drop.add(k)   # a lamp left in the road goes (a signal keeps its index: its lamps)
+                drop.add(k)   # a lamp left in the road goes
         if drop:
             out[key] = [q for i in range(0, len(v) - stride + 1, stride) if i not in drop for q in v[i:i + stride]]
             moved += len(drop)
+        elif key == "signals":
+            signal_bindings.replace_signals(out, v, zip(*[iter(old)] * 3))
+        else:
+            out[key] = v
     return moved
 
 
@@ -2892,6 +2904,9 @@ def main():
             return 0
     if "--dry" not in sys.argv:
         print("road_smooth: " + apply(d))
+        signal_bindings.apply(d)
+        import bake_furniture
+        bake_furniture.apply(d, os.path.dirname(path))
         with open(path, "w", encoding="utf-8") as fh:
             json.dump(d, fh, ensure_ascii=False, separators=(",", ":"))
     return 0

@@ -166,6 +166,7 @@ func _build_meet() -> void:
 	mm.instance_count = cars.size()
 	var body := StaticBody3D.new()
 	body.name = "MeetSolids"
+	body.set_meta(&"solid", &"parked")
 	for i in cars.size():
 		var p: Vector2 = cars[i][0]
 		var y: float = map.ground_height(p.x, p.y) if map != null else 0.0

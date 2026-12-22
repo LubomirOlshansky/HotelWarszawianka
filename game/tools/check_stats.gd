@@ -228,6 +228,13 @@ func _device() -> void:
 	_expect(PlayStats.platform_for("iOS", "iPhone17,2") == "ios" and PlayStats.platform_for("Android", "SM-S918B") == "android", "platform_for iOS/Android")
 	_expect(PlayStats.platform_for("macOS", "MacBookPro18,1") == "macos", "a native Mac build is macos")
 	_expect(PlayStats.is_mac_model("iPad99,2") and not PlayStats.is_mac_model("iPad13,1"), "is_mac_model")
+	# Mac review 2026-12-20: F's Mac sent iPad8,6; the Mac GPU makes it a Mac, an A12X keeps it an iPad.
+	_expect(PlayStats.platform_for("iOS", "iPad8,6", "Apple M4 Pro (Apple9)") == "mac_ios_app", "iPad8,6 on a Mac GPU is not mac_ios_app")
+	_expect(PlayStats.platform_for("iOS", "iPad8,6", "Apple A12X GPU (Apple5)") == "ios", "a real iPad8,6 reads as a Mac")
+	_expect(PlayStats.platform_for("iOS", "iPad16,3", "Apple M4 (Apple9)") == "ios", "an M4 iPad reads as a Mac")
+	# Godot's Metal name has a "(AppleN)" suffix; the slug refused brackets, so iOS sent no gpu.
+	_expect(PlayStats.gpu_slug("Apple A18 Pro GPU (Apple9)") == "apple_a18_pro_gpu", "iOS gpu slug: %s" % PlayStats.gpu_slug("Apple A18 Pro GPU (Apple9)"))
+	_expect(PlayStats.gpu_slug("Apple M4 Pro (Apple9)") == "apple_m4_pro", "Mac gpu slug: %s" % PlayStats.gpu_slug("Apple M4 Pro (Apple9)"))
 	_expect(not PlayStats.STRIPPED.has("$device_model") and PlayStats.STRIPPED.has("$locale"), "STRIPPED is not just the locale")
 	# Quality audit 2026-12-04: the GPU super property, a short slug.
 	for row: Array in [["Mali-G52 MC2", "mali_g52_mc2"], ["Adreno (TM) 610", "adreno_610"], ["Apple A18 Pro GPU", "apple_a18_pro_gpu"], ["", ""]]:

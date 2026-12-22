@@ -53,6 +53,7 @@ import sys
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import object_audit as oa  # noqa: E402
+import signal_bindings  # noqa: E402
 from map_shape import Shape  # noqa: E402
 
 ROOT = oa.ROOT
@@ -413,15 +414,21 @@ def _pass(out, dry):
     for key, st in oa.STRIDE.items():
         lst = out.get(key, [])
         res = []
+        old_signals = []
         for i in range(0, len(lst) - st + 1, st):
             k = i // st
             if k in drop[key]:
                 continue
             rec = list(lst[i:i + st])
+            if key == "signals":
+                old_signals.append(rec.copy())
             if k in moves[key]:
                 rec[0], rec[1] = moves[key][k]
             res += rec
-        out[key] = res
+        if key == "signals":
+            signal_bindings.replace_signals(out, res, old_signals)
+        else:
+            out[key] = res
     for x, z, yaw in benches:
         out["benches"] += [x, z, yaw]
     if tree_drop or tree_moves:
@@ -533,6 +540,9 @@ def main(argv):
     if moved:
         print(f"object_fixes: {moved} surfaces moved (SURFACE_MOVES)")
     if not dry and d.get("object_fixes"):
+        signal_bindings.apply(d)
+        import bake_furniture
+        bake_furniture.apply(d, os.path.dirname(path))
         with open(path, "w", encoding="utf-8") as f:
             json.dump(d, f, ensure_ascii=False, separators=(",", ":"))
     return 0

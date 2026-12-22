@@ -25,6 +25,7 @@ Buttons is fine). Lift the rule only with a phone check that shows Plex draw_str
 --measure (design system v2, phase 0): every script that styles controls (a theme override), in or
 out of BASELINE, with its colour literals and theme overrides: the real size of the move to the kit.
 """
+import fnmatch
 import json
 import pathlib
 import re
@@ -43,7 +44,10 @@ OVERRIDE = re.compile(r"add_theme_(?:color|font_size|font|stylebox|constant)_ove
 # script (relative to game/scripts): colour literals it may still hold. Falls as screens move onto
 # the kit (steps 1 to 4 of the design doc); a 3D scene's own light colours count too until they
 # move to a named palette of that scene.
+CHAIR_UI = ("hud", "menu", "garage", "board_sheet", "appeal_sheet")
+
 BASELINE = {
+    **{f"chair3d/{name}.gd": 0 for name in CHAIR_UI},
     "hud.gd": 34,
     "full_map.gd": 7,
     "quests_screen.gd": 1,
@@ -66,8 +70,6 @@ OUTSIDE = {
     "padel3d/match_hud.gd": "the 3D padel's own look",
     "padel3d/menus.gd": "the 3D padel's own look",
     "padel3d/menu_icons.gd": "the 3D padel's own look",
-    # Circle Back keeps the web game's Goldmen Snacks look (the restyle waits for F, 2026-12-17).
-    "chair3d/appeal_sheet.gd": "Circle Back's own look (Form 38A's text fields)",
 }
 
 # tokens the design doc names; the kit must keep them.
@@ -80,7 +82,8 @@ GAME = ROOT / "game"
 PRESETS = GAME / "export_presets.cfg"
 FONT_LOAD = re.compile(r'(?:load|preload)\(\s*"res://addons/[^"]*\.(?:ttf|otf|woff2?)"')
 # every letter the game's three languages need beyond ASCII (Polish, Ukrainian)
-LETTERS = "ąćęłńóśźżĄĆĘŁŃÓŚŹŻ" + "абвгґдеєжзиіїйклмнопрстуфхцчшщьюяАБВГҐДЕЄЖЗИІЇЙКЛМНОПРСТУФХЦЧШЩЬЮЯ'"
+POLISH = "ąćęłńóśźżĄĆĘŁŃÓŚŹŻ"
+LETTERS = POLISH + "абвгґдеєжзиіїйклмнопрстуфхцчшщьюяАБВГҐДЕЄЖЗИІЇЙКЛМНОПРСТУФХЦЧШЩЬЮЯ'"
 
 
 def cmap(path: pathlib.Path) -> set:
@@ -117,6 +120,14 @@ def font_problems(kit: str) -> list:
     if not m or not files:
         return ["ui_kit.gd lost FONT_DIR or FONT_FILES (the v2 UI font)"]
     folder = GAME / m.group(1)
+    serif = "IBMPlexSerif-Bold.ttf"
+    serif_license = "OFL.txt"
+    if f'const WORDMARK_FONT := "{serif}"' not in kit:
+        out.append("ui_kit.gd must register IBM Plex Serif Bold for the wordmark")
+    ofl = folder / serif_license
+    if not ofl.is_file() or "SIL OPEN FONT LICENSE" not in ofl.read_text(encoding="utf-8"):
+        out.append("IBM Plex Serif Bold is missing its SIL Open Font License")
+    files.append(serif)
     if not (folder / "OFL.txt").exists():
         out.append("%s has no OFL.txt: the font's licence ships with it" % folder.relative_to(ROOT))
     for name in files:
@@ -126,17 +137,33 @@ def font_problems(kit: str) -> list:
             continue
         if not (folder / (name + ".import")).exists():
             out.append("%s has no .import file: open the project once (godot --headless --import)" % f.relative_to(ROOT))
-        lacks = [ch for ch in LETTERS if ord(ch) not in cmap(f)]
+        codepoints = cmap(f)
+        letters = POLISH if name == serif else LETTERS
+        lacks = [ch for ch in letters if ord(ch) not in codepoints]
         if lacks:
             out.append("the UI font %s lacks %s" % (name, "".join(lacks)))
     rel = m.group(1)
-    if PRESETS.exists():
-        for line in PRESETS.read_text(encoding="utf-8").splitlines():
-            if line.startswith("exclude_filter="):
-                for pat in line.split("=", 1)[1].strip('"').split(","):
-                    pat = pat.strip()
-                    if pat and re.fullmatch(re.escape(pat).replace(r"\*", ".*"), rel + files[0]):
-                        out.append("export exclude_filter %s drops the UI font %s" % (pat, rel))
+    font_paths = [rel + name for name in files + [serif_license]]
+    if not PRESETS.is_file():
+        out.append("export presets missing")
+        return out
+    for line in PRESETS.read_text(encoding="utf-8").splitlines():
+        if line.startswith("export_filter=") and line != 'export_filter="all_resources"':
+            out.append("verify UI font inclusion for the selective export preset")
+        if line.startswith("exclude_filter="):
+            patterns = line.split("=", 1)[1].strip('"').split(",")
+            for path in font_paths:
+                if any(fnmatch.fnmatchcase(path, pat.strip()) for pat in patterns):
+                    out.append(f"export exclude_filter drops {path}")
+    for name in CHAIR_UI:
+        code = (SCRIPTS / f"chair3d/{name}.gd").read_text(encoding="utf-8")
+        warm = re.search(r"UiKit\.warm_fonts\(self, \[500, 600\](.*)\)", code)
+        if not warm or (name == "menu" and "wordmark" not in warm[1]):
+            out.append(f"chair3d/{name}.gd must warm the Plex faces it draws")
+        if re.search(r'SystemFont|(?:load|preload)\([^\n]*\.ttf', code):
+            out.append(f"chair3d/{name}.gd must take its font through UiKit")
+        if IMMEDIATE.search(code):
+            out.append(f"chair3d/{name}.gd must draw text through the measured layout")
     return out
 
 
@@ -283,6 +310,8 @@ def main() -> int:
     source = ROOT / "build/polish/mockups/heli.png"
     if not art.is_file() or (source.is_file() and art.read_bytes() != source.read_bytes()):
         problems.append("art/ui/heli.png must match the supplied helicopter")
+    if not (GAME / "art/ui/car.png").is_file():
+        problems.append("art/ui/car.png (the vehicle button's car while flying) is missing")
     problems += font_problems(kit)
     problems += immediate_font_problems()
     problems += drive_lesson_problems()

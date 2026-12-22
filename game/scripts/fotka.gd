@@ -189,6 +189,17 @@ func close() -> void:
 	closed.emit()
 
 
+func _unhandled_input(event: InputEvent) -> void:
+	if not _open:
+		return
+	var key := event as InputEventKey
+	var button := event as InputEventJoypadButton
+	if (key != null and key.pressed and not key.echo and (key.keycode == KEY_ESCAPE or key.physical_keycode == KEY_ESCAPE)) \
+			or (button != null and button.pressed and button.button_index in [JOY_BUTTON_B, JOY_BUTTON_BACK]):
+		close()
+		get_viewport().set_input_as_handled()
+
+
 func _place_camera() -> void:
 	if cam == null:
 		return

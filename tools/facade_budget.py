@@ -31,6 +31,7 @@ COST = {
     "balcony_pickets": (6, 2, "pickets including returns"),
     "balcony_balusters": (12, 4, "balusters across the front and returns"),
     "curved_balcony_run": (50, 2, "pickets"),
+    "terrace_rail": (0, 4, "edges"),
     "balcony_cells": (20, 4, "partitions"),
     "shade": (2, 0, ""),
     "shop_band": (2, 2, "bays"),
@@ -59,6 +60,8 @@ COST = {
     "ribbon": (4, 2, "bays"),
     "curtain_grid": (2, 2, "panes"),
     "curtain": (2, 2, "panes and mullions"),
+    "slotted_wall": (12, 10, "slots"),
+    "ring_spandrels": (12, 22, "arc segments"),
     "chimney": (12, 0, ""),
     "roof_parapet": (24, 0, ""),
     "panes": (2, 0, ""),               # kit_panes: one bare lit pane

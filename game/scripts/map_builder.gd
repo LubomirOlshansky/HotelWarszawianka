@@ -13,6 +13,10 @@ const Landmarks := preload("res://scripts/landmarks.gd")
 const CityMaps := preload("res://scripts/city_maps.gd")
 ## Loop 2c: the parked cars' mesh and paints come from the vehicles' models (one source).
 const Models := preload("res://scripts/models.gd")
+const FurnitureModels := preload("res://scripts/furniture_models.gd")
+const FURNITURE_KINDS := ["lamp.led.single", "sign.d6"]
+const FURNITURE_KEYS := ["furniture_kinds", "furniture", "furniture_heads", "furniture_suppressed",
+		"furniture_signs", "furniture_payloads"]
 const Tamka := preload("res://scripts/tamka.gd")
 const PowisleHouses := preload("res://scripts/powisle_houses.gd")
 const Trains := preload("res://scripts/trains.gd")
@@ -30,11 +34,16 @@ const Solidity := preload("res://scripts/solidity.gd")
 const CityBarriers := preload("res://scripts/city_barriers.gd")
 ## W4 of the walls look: the panels' numbers and rows texture, and their MultiMesh buffers.
 const PanelRule := preload("res://scripts/panel_rule.gd")
+const BarrierCull := preload("res://scripts/barrier_cull.gd")
 const InstanceBuffers := preload("res://scripts/instance_buffers.gd")
 ## W9 of the walls look: the marks on walls (graffiti, stains, ivy, slogans, banners) and their atlas.
 const WallMarks := preload("res://scripts/wall_marks.gd")
 ## Pasaż Wiecha's white Y masts stand in place of the map's lamps there (first_scene.gd PASAZ).
 const FirstScene := preload("res://scripts/first_scene.gd")
+## The chain stores' fronts (chain-shops plan v2, 2026-12-20): the kit and the store table.
+const FrontKit := preload("res://scripts/front_kit.gd")
+const ChainCatalogue := preload("res://scripts/chain_catalogue.gd")
+const CHAIN_STORES := "res://data/chain_stores.json"
 ## Tile size for instanced things (trees, lamps, parked cars). Loop 2b: 512 m (was 256): one
 ## MultiMesh is one draw call, and the iPhone pays per draw call, not per instance.
 const INSTANCE_TILE := 512.0
@@ -142,7 +151,10 @@ const RED_SHEET := "#93493b"
 const TILE_RED := "#a85a40"
 const MDM_REACH := 430.0   ## m from Plac Konstytucji: Marszałkowska's socialist-realist blocks
 const ROOFS := ["#8d8882", "#7d726a", "#9b9187", "#72777c", "#857a70"]
-const GLASS := ["#8fb4cb", "#9fbfd2", "#7ea4bd", "#a9c3cf"]
+## Darker fallback walls for generic towers. The old palette still tints explicit colours
+## and supplies the wall-derived roof when no roof colour was mapped.
+const TALL_WALLS := ["#3b536b", "#455e74", "#374f67", "#506779"]
+const TALL_COLOUR_TINTS := ["#8fb4cb", "#9fbfd2", "#7ea4bd", "#a9c3cf"]
 const CANOPY_SUMMER := ["#4e8a3b", "#5d9a44", "#437c36", "#6aa64c", "#5a8f3e"]
 ## Trees thread (2026-11-15): the far sectors' tree blobs (sector_proxies.gd) in mid-November, the
 ## near crowns' mix (TREE_LOOK) seen from afar: bare twigs, yellow and russet leaves, a little green.
@@ -167,6 +179,9 @@ const BROADLEAF_RES := "res://map/shared/broadleaf.res"
 @export_storage var panel_material: ShaderMaterial
 ## Every material that opens a see-through hole around the car (trees, parked cars, panels).
 @export_storage var fade_materials: Array[ShaderMaterial] = []
+## The chain stores' fronts' material (chain_front.gdshader): main.gd _update_ghost gives it the
+## occlusion ghost's values with the building's (kept in the prebuilt index like fade_materials).
+@export_storage var chain_front_material: ShaderMaterial
 ## W9 of the walls look: the walls' slogans and banners (wall_mark.gdshader, `_build_marks`; null under
 ## classic). main.gd gives it the building material's see-through hole and ghost, so a word goes with
 ## the wall it is painted on.
@@ -217,6 +232,7 @@ var _water_size := Vector2i.ZERO
 @export_storage var _shore_size := Vector2i.ZERO
 var _shore := PackedByteArray()
 var _light_image: Image
+var _resolved_furniture := false
 ## Lamps the light bake added where OpenStreetMap maps none (the bridges): x, z, yaw.
 var _extra_lamps := PackedFloat32Array()
 var _lod2_footprints: Array = []
@@ -379,11 +395,17 @@ var _gn := PackedVector3Array()
 ## Materials and meshes every sector shares (trees, lamps, signals, parked cars, props,
 ## halos, neon), made once: one per city, never one per sector.
 var _shared := {}
+## The placed rows of game/data/chain_stores.json (tools/chain_stores.py), read once on the main
+## thread at setup (`_load_chain_stores`): a sector built on the streamer's worker only reads them.
+var _chain_stores: Array = []
 
 
 func build(path: String, building_mat: ShaderMaterial, flat_mat: ShaderMaterial) -> Dictionary:
 	_out = self
-	_setup(JSON.parse_string(FileAccess.get_file_as_string(path)), building_mat, flat_mat)
+	# The monolithic diagnostic reads the same layer that the splitter files by support.
+	var whole: Dictionary = JSON.parse_string(FileAccess.get_file_as_string(path))
+	_setup(whole, building_mat, flat_mat)
+	_check_furniture(false)
 	# Streamed builds get the same filtered lots through their sector JSON.
 	if FileAccess.file_exists(LOTS_FILE):
 		var lot_bake: Variant = JSON.parse_string(FileAccess.get_file_as_string(LOTS_FILE))
@@ -405,6 +427,7 @@ func build(path: String, building_mat: ShaderMaterial, flat_mat: ShaderMaterial)
 	var marks := Landmarks.new(self, data)
 	_marks = marks
 	landmark_info = marks.info
+	_load_chain_stores()   # the whole city (--monolithic, check_streaming's reference) has the chain fronts too
 	_build_parts(marks, false)
 	_build_collision()
 	_index_raised()
@@ -421,6 +444,87 @@ func build(path: String, building_mat: ShaderMaterial, flat_mat: ShaderMaterial)
 	if not _wet_lamps.is_empty():
 		set_meta(&"wet_lamps", _wet_lamps)
 	return data
+
+
+static func _has_furniture(records: Dictionary) -> bool:
+	for key: String in FURNITURE_KEYS:
+		if records.has(key):
+			return true
+	return false
+
+
+static func _flat_furniture(rows: Variant, stride: int) -> bool:
+	if not rows is Array or rows.size() % stride != 0:
+		return false
+	for value: Variant in rows:
+		if (not value is float and not value is int) or not is_finite(float(value)):
+			return false
+	return true
+
+
+static func valid_furniture_signs(records: Dictionary) -> bool:
+	var kinds: Variant = records.get("furniture_kinds")
+	if not kinds is Dictionary or kinds.get("version") != 1 or kinds.get("ids") != FURNITURE_KINDS:
+		return false
+	var signs: Variant = records.get("furniture_signs")
+	if not _flat_furniture(signs, 7) or records.get("furniture_payloads") != [{"code": "D-6"}]:
+		return false
+	for i in range(0, signs.size(), 7):
+		if signs[i + 3] != 1 or signs[i + 4] != 0 or signs[i + 5] != -1 or signs[i + 6] != 0:
+			return false
+	return true
+
+
+static func _valid_furniture_supports(records: Dictionary) -> bool:
+	var lamps: Variant = records.get("furniture", [])
+	var heads: Variant = records.get("furniture_heads", [])
+	var drops: Variant = records.get("furniture_suppressed", [])
+	if not _flat_furniture(lamps, 7) or not _flat_furniture(heads, 6) or not _flat_furniture(drops, 2):
+		return false
+	if lamps.size() * 6 != heads.size() * 7:
+		return false
+	var sockets := {}
+	for i in range(0, lamps.size(), 7):
+		var id: float = lamps[i + 6]
+		if lamps[i + 3] != 0 or lamps[i + 4] != 0 or lamps[i + 5] != -1 \
+				or id < 0 or id != floorf(id) or sockets.has(id):
+			return false
+		var basis := Basis(Vector3.UP, lamps[i + 2])
+		sockets[id] = Vector3(lamps[i], 0.0, lamps[i + 1]) + basis * FurnitureModels.LED_SINGLE_HEAD
+	var seen := {}
+	for i in range(0, heads.size(), 6):
+		var id: float = heads[i + 4]
+		var actual := Vector3(heads[i], heads[i + 2], heads[i + 1])
+		if heads[i + 3] != 0 or heads[i + 5] != 0 or seen.has(id) or not sockets.has(id) \
+				or actual.distance_to(sockets[id]) > 0.002:
+			return false
+		seen[id] = true
+	var legacy := {}
+	var mapped: Array = records.get("lamps", [])
+	for i in range(0, mapped.size(), 2):
+		legacy[Vector2(mapped[i], mapped[i + 1])] = true
+	for i in range(0, drops.size(), 2):
+		if not legacy.erase(Vector2(drops[i], drops[i + 1])):
+			return false
+	return true
+
+
+static func _legacy_furniture(records: Dictionary) -> void:
+	for key: String in FURNITURE_KEYS:
+		records.erase(key)
+
+
+func _check_furniture(streamed: bool) -> void:
+	if not _has_furniture(data):
+		return
+	var has_supports := data.has("furniture") and data.has("furniture_heads") and data.has("furniture_suppressed")
+	var complete := has_supports if not streamed else not (data.has("furniture")
+			or data.has("furniture_heads") or data.has("furniture_suppressed"))
+	if complete and valid_furniture_signs(data) and _valid_furniture_supports(data) and _light_image != null:
+		_resolved_furniture = true
+		return
+	push_error("map: invalid pilot furniture or lights.bin; using legacy furniture (rebuild the map and split)")
+	_legacy_furniture(data)
 
 
 ## The diagnostic monolithic build starts from centrum.json. Streamed builds
@@ -484,6 +588,7 @@ func _apply_lot_edits(lots: Array, edits: Array = []) -> void:
 func setup_streamed(index: Dictionary, building_mat: ShaderMaterial, flat_mat: ShaderMaterial) -> void:
 	_out = self
 	_setup(index, building_mat, flat_mat)
+	_check_furniture(true)
 	index_data = index
 	# `areas`: the lawns of the University Library's roof garden (landmarks.gd _find_buw);
 	# `platforms`: Powiśle's canopies stand on its platforms (landmarks.gd _find_powisle).
@@ -507,6 +612,7 @@ func setup_streamed(index: Dictionary, building_mat: ShaderMaterial, flat_mat: S
 			_natural_boxes.append(_poly_box(line[0]).grow(8.0))
 	_index_raised()
 	_make_shared()
+	_load_chain_stores()
 	# The walls look's switch-on (2026-12-05): every sector build asks GpuQuirks.panels() (city_barriers.gd
 	# build_barriers, under the default look panels), and its first answer reads the adapter's name from
 	# the RenderingServer, a call that waits for the main thread. Read here, on the main thread, before the
@@ -1072,6 +1178,12 @@ func build_sector(key: Vector2i, roofs_only := false, merge := true) -> Node3D:
 		return root
 	var whole := data
 	data = parsed
+	if _has_furniture(data):
+		if _resolved_furniture and not _valid_furniture_supports(data):
+			push_error("map: invalid pilot supports in %s; using legacy furniture in this sector" % path)
+			_legacy_furniture(data)
+		elif not _resolved_furniture:
+			_legacy_furniture(data)
 	trim_powisle_platforms(data.get("platforms", []))
 	_out = root
 	_in_sector = true
@@ -1135,6 +1247,8 @@ func build_sector(key: Vector2i, roofs_only := false, merge := true) -> Node3D:
 ## Loop 3c: everything but the colliders, in build order (one sector or the whole map).
 func _build_parts(marks, roofs_only: bool) -> void:
 	if solo_site != "":
+		if solo_site.begins_with("furniture:"):
+			return  # The dev harness puts a single fixture in the capture world.
 		# Landmarks 0.3: one site's triangles and nothing else (`marks.build`'s `only`).
 		var solo_walls := _new_surface()
 		solo_walls.none = roofs_only
@@ -1151,8 +1265,9 @@ func _build_parts(marks, roofs_only: bool) -> void:
 				_make_shared()
 				var heads: Array[Transform3D] = []
 				var glows: Array[Color] = []
-				_place_mdm_candelabras(heads, glows)
-				_build_lamp_halos(heads, glows)
+				var supports: Array[Vector3] = []
+				_place_mdm_candelabras(heads, glows, supports)
+				_build_lamp_halos(heads, glows, supports)
 				_build_landmark_signs(marks)
 			# The lit turntable and facade sheets need the same sign batch as the city view.
 			elif building_material.get_shader_parameter("look") == null:
@@ -1263,7 +1378,7 @@ func _build_parts(marks, roofs_only: bool) -> void:
 	if _cancelled():
 		return
 	if not roofs_only:
-		_aviation_lamps(marks)
+		_aviation_lamps(marks.aviation_for_halos())
 	if not _in_sector:
 		_pick = marks.pick_grid()
 	elif _merge:
@@ -1319,6 +1434,7 @@ func _build_parts(marks, roofs_only: bool) -> void:
 	if _cancelled():
 		return
 	_build_props()
+	_build_chain_fronts()
 	_bridge_pockets(keep, marks)
 
 
@@ -1378,6 +1494,7 @@ func _setup(d: Dictionary, building_mat: ShaderMaterial, flat_mat: ShaderMateria
 	building_material = building_mat
 	flat_material = flat_mat
 	data = d
+	_resolved_furniture = false
 	_water_triangles.clear()
 	_water_indexed = false
 	trim_powisle_platforms(data.get("platforms", []))
@@ -1526,29 +1643,43 @@ func _load_water() -> void:
 ## and the neutral white (night plan C2). Kept as an image: each lamp's head glows in its pool's colour, and (loop 3d-2b)
 ## the sectors' slices come from it. Its grid is the AO map's.
 func _load_lights() -> void:
-	if not FileAccess.file_exists("res://map/lights.bin"):
+	_light_image = null
+	_extra_lamps = PackedFloat32Array()
+	var path := "res://map/lights.bin"
+	if not FileAccess.file_exists(path):
 		return
-	var bytes := FileAccess.get_file_as_bytes("res://map/lights.bin")
+	var bytes := FileAccess.get_file_as_bytes(path)
+	if bytes.size() < 24:
+		push_error("map: truncated lights.bin")
+		return
 	var w := bytes.decode_u32(0)
 	var h := bytes.decode_u32(4)
 	var x0 := bytes.decode_float(8)
 	var z0 := bytes.decode_float(12)
 	var px := bytes.decode_float(16)
 	var end := 20 + w * h * 2
+	if w <= 0 or h <= 0 or w > 16384 or h > 16384 or px <= 0 or not is_finite(px) \
+			or not is_finite(x0) or not is_finite(z0) or bytes.size() < end + 4:
+		push_error("map: invalid lights.bin grid")
+		return
+	var n := bytes.decode_u32(end)
+	if bytes.size() != end + 4 + n * 12:
+		push_error("map: invalid lights.bin lamp trailer")
+		return
+	if map_grids.has("fine") and (Vector2i(w, h) != _ao_size
+			or not Vector4(x0, z0, px, 0.0).is_equal_approx(map_grids["fine"])):
+		push_error("map: lights.bin's grid differs from ao.bin's (re-run tools/bake_lights.py)")
+		return
 	_light_image = Image.create_from_data(w, h, false, Image.FORMAT_RG8, bytes.slice(20, end))
 	light_rect = Vector4(x0, z0, w * px, h * px)
-	if map_grids.has("fine") and not Vector4(x0, z0, px, 0.0).is_equal_approx(map_grids["fine"]):
-		push_error("map: lights.bin's grid differs from ao.bin's (one slice grid for both: re-run tools/bake_lights.py)")
-	if bytes.size() >= end + 4:
-		var n := bytes.decode_u32(end)
-		_extra_lamps = bytes.slice(end + 4, end + 4 + n * 12).to_float32_array()
+	_extra_lamps = bytes.slice(end + 4).to_float32_array()
 
 
 ## Loop 3d-2b: a sector's slices of the AO, lamp-light and surface maps ([ao, light, surface],
 ## city_maps.gd cut), or [] when the whole maps aren't loaded (the prebuilt index: its sectors
 ## carry their slices).
 func map_slices(key: Vector2i) -> Array:
-	if _ao_file == "" or _light_image == null or _water_file == "":
+	if _ao_file == "" or _water_file == "":
 		return []
 	var fine: Vector4 = map_grids["fine"]
 	var ao := _slice_from_file(_ao_file, _ao_size, 2, Image.FORMAT_RG8, fine, key)
@@ -1557,7 +1688,9 @@ func map_slices(key: Vector2i) -> Array:
 		return []
 	var start := Vector2i(CityMaps.slice_start(key.x * SECTOR, fine.x, fine.z),
 			CityMaps.slice_start(key.y * SECTOR, fine.y, fine.z))
-	return [_ao_with_ground(ao, start, fine.z), CityMaps.cut(_light_image, fine, key), water]
+	var light := CityMaps.cut(_light_image, fine, key) if _light_image != null \
+			else Image.create_empty(ao.get_width(), ao.get_height(), false, Image.FORMAT_RG8)
+	return [_ao_with_ground(ao, start, fine.z), light, water]
 
 
 ## Copy RG occlusion and sample BA at the centres of the fine texels, including slice margins.
@@ -2466,7 +2599,8 @@ func natural_bank(p: Vector2, reach := 8.0) -> bool:
 
 ## Heights of the deck pieces whose corridor holds the point (usually none). With `feet`, also
 ## whether each one is on a ramp's foot there (G6: `_index_deck_feet`), in the same order.
-func _decks_at(x: float, z: float, feet = null) -> PackedFloat32Array:
+## `skip_rail` leaves out the railway's own decks (kind "rail"): what stands over or under a track.
+func _decks_at(x: float, z: float, feet = null, skip_rail := false) -> PackedFloat32Array:
 	var out := PackedFloat32Array()
 	if _decks.is_empty():
 		return out
@@ -2491,6 +2625,8 @@ func _decks_at(x: float, z: float, feet = null) -> PackedFloat32Array:
 			near[i] = [d2, k, u]
 	for i: int in near:
 		var d: Dictionary = _decks[i]
+		if skip_rail and str(d.get("k", "road")) == "rail":
+			continue
 		var k: int = near[i][1]
 		var u: float = near[i][2]
 		var pts: PackedVector2Array = d["pts"]
@@ -9915,9 +10051,11 @@ const SURFACE_STYLE := {
 
 ## Fountains that are a water mirror, not a basin: a film of water on flush granite with mist jets
 ## (a point inside each ring). Drawn as dark slabs, no shore and no water (tools/bake_water.py
-## keeps the same list): the Syrenka's "Fontanna" on the upper Vistula boulevard (F, 2026-11-21;
-## its jets and lights are syrenka_plaza.gd's).
-const DRY_FOUNTAINS: Array[Vector2] = [Vector2(515.0, -660.5)]
+## keeps the same list). The Syrenka's "Fontanna" has jets and lights in syrenka_plaza.gd.
+const DRY_FOUNTAINS: Array[Vector2] = [
+	Vector2(515.0, -660.5),  # upper Vistula boulevard
+	Vector2(1316.55, -2289.18),  # Skwer Markowska pavement fountain
+]
 
 
 ## Whether fountain ring `p` (flat x, z pairs) is one of DRY_FOUNTAINS.
@@ -9983,6 +10121,11 @@ func _build_surfaces(st) -> void:
 			# A place's own tone for its kind (tools/centralna_ground.py: the station apron's
 			# greys, F 2026-12-03 "no black asphalt next to white ground").
 			style = [a["tone"], style[1]]
+		if a["k"] == "construction" and _marks != null and not (_marks.site_free as Array).is_empty():
+			# A landmark stands on part of this building site (landmarks.gd site_free): its own ground there.
+			for part in _cut_out(_pts(a["p"]), _marks.site_free.map(func(f: Array) -> Array: return [f[1], f[0]])):
+				_fill_on_grid(st, part, y, Color(style[0]))
+			continue
 		if _dk >= 0:
 			_fill(st, _pts(a["p"]), y, Color(style[0]))
 		elif a["k"] == "ballast":
@@ -12349,10 +12492,11 @@ func _build_buildings(st, keep: Array, marks) -> void:
 								Vector3(a.x, g1, a.y)], {"same": true, "h": h if h > 0.5 else float(SmallBuildings.LOOK.get(use, SmallBuildings.LOOK["unknown"])[2])})
 			continue
 		var glass := h > 55.0
-		var wall := _osm_colour(bld["c"], Color(GLASS[hsh % GLASS.size()] if glass else FACADES[hsh % FACADES.size()]))
+		var wall := _tall_wall_colour(bld["c"], hsh) if glass \
+				else _osm_colour(bld["c"], Color(FACADES[hsh % FACADES.size()]))
 		var roof := _osm_colour(bld["rc"], Color(ROOFS[hsh % ROOFS.size()]))
 		if glass and str(bld["rc"]) == "":
-			roof = wall.darkened(0.25)
+			roof = _osm_colour(bld["c"], Color(TALL_COLOUR_TINTS[hsh % TALL_COLOUR_TINTS.size()])).darkened(0.25)
 		# Alpha tells the building shader which window pattern to draw.
 		wall.a = 0.5 if glass else 1.0
 		_uv2 = Vector2(fposmod(hsh * 0.6180339887, 1.0), h)
@@ -12366,7 +12510,7 @@ func _build_buildings(st, keep: Array, marks) -> void:
 			roof = skin["roof"]
 			_uv2.x = skin["mode"]
 		elif not glass and not _historic(plan.get_center(), 0.0):
-			_uv2.x = HouseTypes.encode(_osm_house_type(bld, poly, h, plan.get_center(), hsh), _uv2.x)
+			_uv2.x = HouseTypes.encode(_osm_house_type(bld, poly, h, plan.get_center(), hsh, marks), _uv2.x)
 			if _osm_house_colour.a > 0.0:
 				wall = _osm_house_colour
 			if not bld.has("pil") and not bld.has("cut") and mh < 1.0:
@@ -12386,6 +12530,17 @@ func _build_buildings(st, keep: Array, marks) -> void:
 		elif skin.is_empty() and not glass and _powisle_house(bld, poly, plan.get_center()):
 			wall = Color(POWISLE_PASTELS[(hsh / 7) % POWISLE_PASTELS.size()]).lerp(wall, 0.25)
 
+		var wall_style := _uv2
+		if glass and skin.is_empty():
+			# The seeded glass keeps its optical treatment. These offsets carry the
+			# schedule for explicitly mapped homes, hotels and service parts.
+			match str(bld["kind"]):
+				"apartments", "residential":
+					wall_style.x = -1.0 - _uv2.x
+				"hotel":
+					wall_style.x = -2.0 - _uv2.x
+				"service":
+					wall_style.x = -3.0 - _uv2.x
 		var run := 0.0
 		for i in poly.size():
 			var a := poly[i]
@@ -12408,7 +12563,7 @@ func _build_buildings(st, keep: Array, marks) -> void:
 			var u3 := Vector2(run, wall_h)
 			# Drawn after every building's walls are known (_emit_osm_walls): a wall in the plane
 			# of a taller part's wall leaves that stretch to it (PT-82, the flicker by Kemal's).
-			walls.append(OsmWall.new(a, b, n, p0.y, p2.y, base_col, wall, u0, u2, _uv2))
+			walls.append(OsmWall.new(a, b, n, p0.y, p2.y, base_col, wall, u0, u2, wall_style))
 			run += length
 			if mh < 2.0 and not _open_wall((a + b) * 0.5, open):
 				var g0 := ground - 1.0
@@ -13130,7 +13285,7 @@ func _build_lod2(walls, marks) -> Array:
 	col = facades[0]
 	uv2 = facades[1]
 	col = _paint_zones(marks, pos, nrm, col, uv2, dropped)
-	var typed := _typed_lod2(pos, nrm, col, uv2, building_runs, facades[3])
+	var typed := _typed_lod2(pos, nrm, col, uv2, building_runs, facades[3], marks)
 	col = typed[0]
 	uv2 = typed[1]
 	col = _boulevard_dress(pos, nrm, col, building_runs)
@@ -13538,13 +13693,17 @@ func _tri_shaded(st, a: Vector3, b: Vector3, c: Vector3, n: Vector3,
 		st.add_vertex(v[0])
 
 
-func _osm_colour(value, fallback: Color) -> Color:
+## Keep the mapped tint when a tall wall has a colour, even though its fallback is darker.
+static func _tall_wall_colour(value: Variant, hsh: int) -> Color:
+	return _osm_colour(value, Color(TALL_COLOUR_TINTS[hsh % TALL_COLOUR_TINTS.size()]),
+			Color(TALL_WALLS[hsh % TALL_WALLS.size()]))
+
+
+static func _osm_colour(value: Variant, fallback: Color, unmapped := Color.TRANSPARENT) -> Color:
 	var s := str(value).strip_edges().to_lower().replace("grey", "gray")
-	if s == "":
-		return fallback
-	var c := Color.from_string(s, Color(0, 0, 0, 0))
+	var c := Color.from_string(s, Color.TRANSPARENT)
 	if c.a == 0.0:
-		return fallback
+		return unmapped if unmapped.a > 0.0 else fallback
 	# Pull mapped colours slightly towards the palette so the city reads as one piece.
 	return c.lerp(fallback, 0.3)
 
@@ -13884,38 +14043,14 @@ func _make_shared() -> void:
 	metal.vertex_color_is_srgb = true
 	metal.roughness = 0.7
 	_shared["metal"] = metal
-	var lamp := SurfaceTool.new()
-	lamp.begin(Mesh.PRIMITIVE_TRIANGLES)
-	var grey := Color("#43474c")
-	_box(lamp, Vector3(0, 3.5, 0), Vector3(0.16, 7.0, 0.16), grey)
-	_box(lamp, Vector3(0.6, 6.95, 0), Vector3(1.3, 0.1, 0.12), grey)
-	_box(lamp, Vector3(1.2, 6.85, 0), Vector3(0.55, 0.16, 0.3), LAMP_HEAD)
-	_shared["lamp"] = _mark_head(lamp.commit())
-	# The landmarks loop (street furniture): the Royal Route's and the Old Town's cast-iron
-	# lantern, a dark green post with a fluted foot, a collar and a four-sided lantern under a
-	# cap and finial. The pole stands on the spot; the lantern is LANTERN_HEAD up.
-	var lantern := SurfaceTool.new()
-	lantern.begin(Mesh.PRIMITIVE_TRIANGLES)
-	var iron := Color("#283029")
-	_box(lantern, Vector3(0, 0.3, 0), Vector3(0.42, 0.6, 0.42), iron)
-	_box(lantern, Vector3(0, 0.66, 0), Vector3(0.3, 0.12, 0.3), iron)
-	_box(lantern, Vector3(0, 2.3, 0), Vector3(0.13, 3.2, 0.13), iron)
-	_box(lantern, Vector3(0, 3.92, 0), Vector3(0.3, 0.1, 0.3), iron)
-	_box(lantern, Vector3(0, 4.0, 0), Vector3(0.24, 0.08, 0.24), iron)
-	_box(lantern, LANTERN_HEAD, Vector3(0.44, 0.6, 0.44), LAMP_HEAD)
-	for c in [Vector2(-1, -1), Vector2(1, -1), Vector2(1, 1), Vector2(-1, 1)]:
-		_box(lantern, LANTERN_HEAD + Vector3(c.x * 0.22, 0, c.y * 0.22), Vector3(0.05, 0.62, 0.05), iron)
-	_box(lantern, LANTERN_HEAD + Vector3(0, 0.34, 0), Vector3(0.58, 0.08, 0.58), iron)
-	_box(lantern, LANTERN_HEAD + Vector3(0, 0.45, 0), Vector3(0.34, 0.14, 0.34), iron)
-	_box(lantern, LANTERN_HEAD + Vector3(0, 0.62, 0), Vector3(0.06, 0.22, 0.06), iron)
-	_shared["lantern"] = _mark_head(lantern.commit())
-	_shared["candelabra"] = _mdm_candelabra_mesh()
-	_shared["kp_lamp"] = _mark_glow(_kp_lamp_mesh(), [LAMP_HEAD], [KP_GLASS, KP_GOLD])
-	_shared["bent_arm"] = _bent_arm_lamp_mesh()
-	_shared["single_pendant"] = _pendant_lamp_mesh(false)
-	_shared["double_pendant"] = _pendant_lamp_mesh(true)
-	var fixture := ShaderMaterial.new()
-	fixture.shader = load("res://shaders/fixture.gdshader")
+	_shared["lamp"] = FurnitureModels.led_single()
+	_shared["lantern"] = FurnitureModels.lantern()
+	_shared["candelabra"] = FurnitureModels.candelabra()
+	_shared["kp_lamp"] = FurnitureModels.kp_lamp()
+	_shared["bent_arm"] = FurnitureModels.bent_arm()
+	_shared["single_pendant"] = FurnitureModels.single_pendant()
+	_shared["double_pendant"] = FurnitureModels.double_pendant()
+	var fixture := FurnitureModels.fixture_material()
 	_shared["fixture"] = fixture
 	cut_materials = [leaf_material, trunk_mat, fixture]
 	var signal_mesh := SurfaceTool.new()
@@ -13937,8 +14072,14 @@ func _make_shared() -> void:
 	# looks, as the trees' look texture is) and box; made under every look, used under panels.
 	panel_material = ShaderMaterial.new()
 	panel_material.shader = load("res://shaders/panel.gdshader")
-	panel_material.set_shader_parameter("rows", PanelRule.rows_texture())
+	panel_material.set_shader_parameter("rows", PanelRule.rows_texture(CityBarriers.fence_v2))
 	_shared["panel"] = panel_material
+	# The chain stores' fronts: chain_front.gdshader (lit glass, glowing word and mark at night, cut by
+	# the occlusion ghost with the wall they hang on, OP21-F1), its own material so the prebuilt
+	# sectors refer to shared/chain_front.res (front_walls.gd skips it); main.gd _update_ghost feeds it.
+	chain_front_material = ShaderMaterial.new()
+	chain_front_material.shader = load("res://shaders/chain_front.gdshader")
+	_shared["chain_front"] = chain_front_material
 	_shared["panel_box"] = panel_box()
 	fade_materials.append(panel_material)
 	# W9: the walls' slogans and banners: wall_mark.gdshader with the atlas WallMarks draws (only under
@@ -14069,7 +14210,7 @@ func _make_shared() -> void:
 	for sz: float in [-0.04, 0.04]:
 		_box(shelter, Vector3(-2.55, 1.55, -0.72 + sz), Vector3(0.42, 0.62, 0.01), Color("#f6f4ec"))
 		_box(shelter, Vector3(-2.55, 1.8, -0.72 + sz), Vector3(0.42, 0.06, 0.012), Color("#f2c12e"))
-	_shared["shelter"] = _mark_glow(shelter.commit(), SHELTER_POSTER)
+	_shared["shelter"] = FurnitureModels.mark_glow(shelter.commit(), SHELTER_POSTER)
 
 
 ## W4 of the walls look (docs/design/walls-true-to-life.md 6.4): the panels' one mesh, a unit box
@@ -14120,7 +14261,8 @@ func _build_panels() -> void:
 		mm.mesh = _shared["panel_box"]
 		mm.instance_count = n
 		InstanceBuffers.send(mm.get_rid(), t.buf)
-		mm.custom_aabb = (t.box as AABB).grow(0.5)
+		var bounds := (t.box as AABB).grow(PanelRule.BOUNDS_TOLERANCE)
+		mm.custom_aabb = bounds
 		var mmi := MultiMeshInstance3D.new()
 		mmi.name = "Panels" if _in_sector else "Panels_%d_%d" % [key.x, key.y]
 		mmi.multimesh = mm
@@ -14128,6 +14270,7 @@ func _build_panels() -> void:
 		mmi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 		mmi.physics_interpolation_mode = Node.PHYSICS_INTERPOLATION_MODE_OFF
 		mmi.set_meta(&"panel_pieces", n)
+		mmi.set_meta(BarrierCull.META, t.cells.packed(bounds, PanelRule.BOUNDS_TOLERANCE))
 		if _in_sector:
 			_out.set_meta(&"panels", t.meta())
 		else:
@@ -14162,16 +14305,18 @@ func _build_marks() -> void:
 		mi.material_override = _shared["wall_marks"]
 		mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 		mi.set_meta(&"slogan_quads", t.quads)
+		mi.set_meta(BarrierCull.META, t.cells.packed(t.box))
 		_out.add_child(mi)
 
 
 func _tree_multimesh(mesh: Mesh, material: Material, spots: Array[Transform3D], colours: Array[Color],
-		custom: Array[Color] = [], parent: Node = null, tag := &"", shadow_mesh: Mesh = null) -> Array[MultiMeshInstance3D]:
+		custom: Array[Color] = [], parent: Node = null, tag := &"", shadow_mesh: Mesh = null,
+		tile_origins: Array[Vector3] = []) -> Array[MultiMeshInstance3D]:
 	var made: Array[MultiMeshInstance3D] = []
 	# One MultiMesh per tile, so off-screen tiles are skipped.
 	var tiles := {}
 	for i in spots.size():
-		var o := spots[i].origin
+		var o := spots[i].origin if tile_origins.is_empty() else tile_origins[i]
 		var key := Vector2i(floori(o.x / INSTANCE_TILE), floori(o.z / INSTANCE_TILE))
 		if not tiles.has(key):
 			tiles[key] = []
@@ -14433,7 +14578,7 @@ func _box(st, centre: Vector3, size: Vector3, col: Color) -> void:
 
 
 ## Place the same eight-arm fixture in a whole-city run or in the owning baked sector.
-func _place_mdm_candelabras(heads: Array[Transform3D], glows: Array[Color]) -> void:
+func _place_mdm_candelabras(heads: Array[Transform3D], glows: Array[Color], supports: Array[Vector3]) -> void:
 	var spots: Array[Transform3D] = []
 	var colours: Array[Color] = []
 	var empty: Array[Color] = []
@@ -14445,135 +14590,24 @@ func _place_mdm_candelabras(heads: Array[Transform3D], glows: Array[Color]) -> v
 		spots.append(t)
 		colours.append(CANDELABRA_GLOW)
 		for arm in CANDELABRA_ARMS:
-			var c := t * _mdm_lantern_centre(arm)
+			var c := t * FurnitureModels.candelabra_head(arm)
 			heads.append(Transform3D(Basis().scaled(Vector3.ONE * 0.6), c))
 			glows.append(CANDELABRA_GLOW)
+			supports.append(t.origin)
 		var up := Vector3(0.0, 0.9, 0.0)
 		var faces := PackedVector3Array()
 		for i in 8:
-			var a := t * _fixture_rim(i, 8, CANDELABRA_PLINTH, -0.16)
-			var b := t * _fixture_rim(i + 1, 8, CANDELABRA_PLINTH, -0.16)
+			var a := t * FurnitureModels.fixture_rim(i, 8, CANDELABRA_PLINTH, -0.16)
+			var b := t * FurnitureModels.fixture_rim(i + 1, 8, CANDELABRA_PLINTH, -0.16)
 			faces.append_array([a, b, b + up, a, b + up, a + up])
 		_solid(&"landmark", faces)
 	for mmi in _tree_multimesh(_shared["candelabra"], _shared["fixture"], spots, empty, colours):
 		mmi.add_to_group(SMALL_CASTERS, true)
 
 
-func _mdm_candelabra_mesh() -> ArrayMesh:
-	var st := SurfaceTool.new()
-	st.begin(Mesh.PRIMITIVE_TRIANGLES)
-	# Warm Radków sandstone plinth & fluted shaft with darker granite lower steps and patinated
-	# verdigris-green iron crown + 8 tall cylindrical lanterns (ZTXz_h090/h135/h180, F's night photo).
-	var step_stone := Color("#9d9074")
-	var stone := Color("#c6b692")
-	var shaft := Color("#cfc09d")
-	var iron := Color("#2f5946")
-	var o := Vector3.ZERO
-	_fixture_course(st, o, -0.16, 0.20, CANDELABRA_PLINTH, CANDELABRA_PLINTH, 8, step_stone, true)
-	_fixture_course(st, o, 0.20, 0.42, 2.34, 2.34, 8, step_stone, true)
-	_fixture_course(st, o, 0.42, 0.68, 2.02, 1.98, 8, stone, true)
-	_fixture_course(st, o, 0.68, 1.24, 1.70, 1.50, 8, stone, true)
-	_fixture_course(st, o, 1.24, 3.25, 1.32, 0.98, 8, stone, true)
-	_fixture_course(st, o, 3.25, 3.68, 0.88, 0.72, 8, step_stone, true)
-	_fixture_course(st, o, 3.68, 14.55, 0.62, 0.43, 8, shaft)
-	_fixture_course(st, o, 14.55, 15.05, 0.43, 0.64, 8, stone)
-	_fixture_course(st, o, 15.05, 15.36, 0.64, 0.34, 8, iron)
-	_fixture_course(st, o, 15.36, 18.95, 0.22, 0.025, 6, iron)
-	for arm in CANDELABRA_ARMS:
-		var head := _mdm_lantern_centre(arm)
-		var radial := Vector3(head.x, 0.0, head.z).normalized()
-		var side := radial.cross(Vector3.UP)
-		var points := [radial * 0.31 + Vector3.UP * 15.1,
-			radial * 0.91 + Vector3.UP * 15.19, radial * 1.49 + Vector3.UP * 15.44,
-			head - Vector3.UP * 0.56]
-		for i in points.size() - 1:
-			var a: Vector3 = points[i]
-			var b: Vector3 = points[i + 1]
-			var up := side.cross(b - a).normalized() * 0.070
-			_quad(st, a - up, b - up, b + up, a + up, side, iron)
-			_quad(st, a - up, b - up, b + up, a + up, -side, iron)
-		_fixture_course(st, head, -0.54, -0.38, 0.11, 0.24, 6, iron)
-		_fixture_course(st, head, -0.38, 0.40, 0.24, 0.29, 6, LAMP_HEAD)
-		_fixture_course(st, head, 0.40, 0.66, 0.32, 0.045, 6, iron)
-	return _mark_head(st.commit())
-
-
-func _mdm_lantern_centre(arm: int) -> Vector3:
-	return _fixture_rim(arm, CANDELABRA_ARMS, 1.82, 16.45)
-
-
-func _fixture_rim(i: int, sides: int, radius: float, y: float) -> Vector3:
-	var angle := (float(i) + 0.5) * TAU / sides
-	return Vector3(cos(angle) * radius, y, sin(angle) * radius)
-
-
-func _fixture_course(st: SurfaceTool, at: Vector3, y0: float, y1: float,
-		r0: float, r1: float, sides: int, col: Color, cap := false, stretch := 1.0) -> void:
-	var oval := Vector3(stretch, 1.0, 1.0)
-	for i in sides:
-		var a := at + _fixture_rim(i, sides, r0, y0) * oval
-		var b := at + _fixture_rim(i + 1, sides, r0, y0) * oval
-		var c := at + _fixture_rim(i + 1, sides, r1, y1) * oval
-		var d := at + _fixture_rim(i, sides, r1, y1) * oval
-		_quad(st, a, b, c, d, (d - a).cross(b - a).normalized(), col)
-		if cap and i > 0 and i < sides - 1:
-			_tri(st, at + _fixture_rim(0, sides, r1, y1) * oval, c, d, Vector3.UP, col)
-
-
-const BENT_ARM_HEAD := Vector3(1.2, 6.78, 0.0)
-const PENDANT_HEAD := Vector3(1.2, 5.40, 0.0)
-const STYLED_LAMP_HEADS := {
-	"bent_arm": [BENT_ARM_HEAD],
-	"single_pendant": [PENDANT_HEAD],
-	"double_pendant": [PENDANT_HEAD, Vector3(-PENDANT_HEAD.x, PENDANT_HEAD.y, 0.0)],
-}
-
-
-## A slender street pole with a curved arm and an oval head.
-func _bent_arm_lamp_mesh() -> ArrayMesh:
-	var st := SurfaceTool.new()
-	st.begin(Mesh.PRIMITIVE_TRIANGLES)
-	var iron := Color("#30363a")
-	_fixture_course(st, Vector3.ZERO, 0.0, 0.28, 0.10, 0.076, 6, iron)
-	_fixture_course(st, Vector3.ZERO, 0.28, 6.0, 0.076, 0.045, 6, iron)
-	var arm: Array[Vector3] = [Vector3(0, 5.98, 0), Vector3(0.07, 6.34, 0),
-		Vector3(0.25, 6.60, 0), Vector3(0.53, 6.76, 0), Vector3(0.84, 6.82, 0), BENT_ARM_HEAD]
-	for i in arm.size() - 1:
-		_strand(st, arm[i], arm[i + 1], 0.081, iron)
-	_fixture_course(st, BENT_ARM_HEAD, -0.06, -0.03, 0.13, 0.16, 8, LAMP_HEAD, false, 2.0)
-	_fixture_course(st, BENT_ARM_HEAD, -0.03, 0.10, 0.16, 0.12, 8, iron, true, 2.0)
-	return _mark_head(st.commit())
-
-
-## Black cast-iron post with one or two pendants on open scroll brackets.
-func _pendant_lamp_mesh(paired: bool) -> ArrayMesh:
-	var st := SurfaceTool.new()
-	st.begin(Mesh.PRIMITIVE_TRIANGLES)
-	var iron := Color("#242a29")
-	_fixture_course(st, Vector3.ZERO, 0.0, 0.20, 0.23, 0.22, 8, iron)
-	_fixture_course(st, Vector3.ZERO, 0.20, 0.83, 0.22, 0.12, 8, iron)
-	_fixture_course(st, Vector3.ZERO, 0.83, 4.97, 0.10, 0.064, 6, iron)
-	_fixture_course(st, Vector3.ZERO, 4.97, 5.16, 0.106, 0.11, 8, iron)
-	_fixture_course(st, Vector3.ZERO, 5.16, 6.05, 0.074, 0.045, 6, iron, true)
-	for side: float in ([1.0, -1.0] if paired else [1.0]):
-		var mirror := Vector3(side, 1, 1)
-		var head := PENDANT_HEAD * mirror
-		var arch: Array[Vector3] = [Vector3(0, 5.64, 0), Vector3(0.26, 5.93, 0), Vector3(0.65, 6.04, 0),
-			Vector3(1.04, 5.92, 0), Vector3(1.20, 5.71, 0), Vector3(1.20, 5.60, 0)]
-		var scroll: Array[Vector3] = [Vector3(0, 5.26, 0), Vector3(0.35, 5.31, 0), Vector3(0.61, 5.47, 0),
-			Vector3(0.65, 5.67, 0), Vector3(0.53, 5.77, 0), Vector3(0.39, 5.71, 0), Vector3(0.41, 5.60, 0)]
-		for i in arch.size() - 1:
-			_strand(st, arch[i] * mirror, arch[i + 1] * mirror, 0.062, iron)
-		for i in scroll.size() - 1:
-			_strand(st, scroll[i] * mirror, scroll[i + 1] * mirror, 0.041, iron)
-		_fixture_course(st, head, -0.22, -0.16, 0.09, 0.127, 6, iron)
-		_fixture_course(st, head, -0.16, 0.15, 0.127, 0.184, 6, LAMP_HEAD)
-		_fixture_course(st, head, 0.15, 0.26, 0.20, 0.08, 6, iron, true)
-	return _mark_head(st.commit())
-
-
-func _place_styled_lamps(fixtures: Dictionary, heads: Array[Transform3D], glows: Array[Color]) -> void:
-	for kind: String in STYLED_LAMP_HEADS:
+func _place_styled_lamps(fixtures: Dictionary, heads: Array[Transform3D], glows: Array[Color],
+		supports: Array[Vector3]) -> void:
+	for kind: String in FurnitureModels.STYLED_LAMP_HEADS:
 		var spots: Array[Transform3D] = []
 		var lamp_glows: Array[Color] = []
 		for at: Vector2 in fixtures:
@@ -14582,14 +14616,46 @@ func _place_styled_lamps(fixtures: Dictionary, heads: Array[Transform3D], glows:
 				continue
 			var t := Transform3D(Basis(Vector3.UP, float(fixture[0])), Vector3(at.x, street_height(at.x, at.y), at.y))
 			spots.append(t)
-			var first: Vector3 = t * (STYLED_LAMP_HEADS[kind][0] as Vector3)
+			var first: Vector3 = t * (FurnitureModels.STYLED_LAMP_HEADS[kind][0] as Vector3)
 			var glow := WARM_GLOW if _warm_at(first.x, first.z) else LED_GLOW
 			lamp_glows.append(glow)
-			for head: Vector3 in STYLED_LAMP_HEADS[kind]:
+			for head: Vector3 in FurnitureModels.STYLED_LAMP_HEADS[kind]:
 				heads.append(Transform3D(Basis(), t * head))
 				glows.append(glow)
+				supports.append(t.origin)
 		for mmi in _tree_multimesh(_shared[kind], _shared["fixture"], spots, [], lamp_glows):
 			mmi.add_to_group(SMALL_CASTERS, true)
+
+
+## Add the pilot's owned single LED supports to the existing lamp batch.
+func _build_resolved_furniture(spots: Array[Transform3D], glows: Array[Color],
+		heads: Array[Transform3D], supports: Array[Vector3]) -> void:
+	var layer: Array = data.get("furniture", [])
+	if layer.is_empty():
+		return
+	var head_rows: Array = data.get("furniture_heads", [])
+	var channels := {}
+	for i in range(0, head_rows.size(), 6):
+		channels[int(head_rows[i + 4])] = int(head_rows[i + 3])
+	for i in range(0, layer.size(), 7):
+		var at := Vector2(layer[i], layer[i + 1])
+		if not _owns(at):
+			continue
+		var kind: String = FURNITURE_KINDS[int(layer[i + 3])]
+		var y := street_height(at.x, at.y)
+		var xf := Transform3D(Basis(Vector3.UP, float(layer[i + 2])), Vector3(at.x, y, at.y))
+		var glow := WARM_GLOW if channels[int(layer[i + 6])] == 0 else LED_GLOW
+		spots.append(xf)
+		glows.append(glow)
+		_collect_fixture_heads(kind, xf, heads, supports)
+
+
+## Halos and wet streaks follow the model socket and the tile of the physical support.
+func _collect_fixture_heads(kind: String, xf: Transform3D, heads: Array[Transform3D],
+		supports: Array[Vector3]) -> void:
+	for socket: Vector3 in FurnitureModels.head_sockets(kind):
+		heads.append(Transform3D(Basis(), xf * socket))
+		supports.append(xf.origin)
 
 
 func _build_street_furniture() -> void:
@@ -14607,11 +14673,15 @@ func _build_street_furniture() -> void:
 	var styles: Array = data.get("lamp_fixtures", [])
 	for i in range(0, styles.size() - 3, 4):
 		fixtures[Vector2(styles[i], styles[i + 1])] = [styles[i + 2], styles[i + 3]]
+	var suppressed := {}
+	var superseded: Array = data.get("furniture_suppressed", [])
+	for i in range(0, superseded.size(), 2):
+		suppressed[Vector2(superseded[i], superseded[i + 1])] = true
 	var list: Array = data.get("lamps", [])
 	for i in range(0, list.size() - 1, 2):
 		var x := float(list[i])
 		var z := float(list[i + 1])
-		if fixtures.has(Vector2(x, z)):
+		if fixtures.has(Vector2(x, z)) or suppressed.has(Vector2(x, z)):
 			continue
 		if FirstScene.on_pasaz(Vector2(x, z)):
 			continue  # first_scene.gd's Y mast stands here
@@ -14672,6 +14742,13 @@ func _build_street_furniture() -> void:
 			spots.append(t)
 			var head := t * Vector3(1.2, 0.0, 0.0)
 			glows.append(WARM_GLOW if _warm_at(head.x, head.z) else LED_GLOW)
+	var heads: Array[Transform3D] = []
+	var supports: Array[Vector3] = []
+	# PR 2's legacy supports retain their visible LED socket and PR 3 adds poles
+	# to the same mesh batch with their resolved positions and warm channel.
+	for t in spots:
+		_collect_fixture_heads("lamp.led.single", t, heads, supports)
+	_build_resolved_furniture(spots, glows, heads, supports)
 	var none: Array[Color] = []
 	for mmi in _tree_multimesh(_shared["lamp"], _shared["fixture"], spots, none, glows):
 		mmi.add_to_group(SMALL_CASTERS, true)
@@ -14679,23 +14756,23 @@ func _build_street_furniture() -> void:
 		mmi.add_to_group(SMALL_CASTERS, true)
 	for mmi in _tree_multimesh(_shared["kp_lamp"], _shared["fixture"], kp, none, kp_glows):
 		mmi.add_to_group(SMALL_CASTERS, true)
-	var heads: Array[Transform3D] = []
-	for t in spots:
-		heads.append(Transform3D(Basis(), t * Vector3(1.2, 6.78, 0.0)))
 	for t in lanterns:
 		heads.append(Transform3D(Basis(), t * LANTERN_HEAD))
+		supports.append(t.origin)
 	for t in kp:
 		heads.append(Transform3D(Basis(), t * KP_HEAD))
+		supports.append(t.origin)
 	glows.append_array(lantern_glows)
 	glows.append_array(kp_glows)
-	_place_styled_lamps(fixtures, heads, glows)
-	_place_mdm_candelabras(heads, glows)
-	_wet_lamps = _wet_lamp_records(heads, glows)
+	_place_styled_lamps(fixtures, heads, glows, supports)
+	_place_mdm_candelabras(heads, glows, supports)
+	_wet_lamps = _wet_lamp_records(heads, glows, supports)
 	# Night plan C1: the towers' red aviation lamps ride in the same halos (no draw call of their own).
 	heads.append_array(_av_heads)
 	for t in _av_heads:
 		glows.append(AVIATION_GLOW)
-	_build_lamp_halos(heads, glows)
+		supports.append(t.origin)
+	_build_lamp_halos(heads, glows, supports)
 
 	spots = []
 	list = data.get("signals", [])
@@ -14771,7 +14848,6 @@ func _build_street_furniture() -> void:
 
 
 ## Street-lamp heads, and the light they give off at night (linear; alpha = halo brightness).
-const LAMP_HEAD := Color("#d9d4c3")
 ## The landmarks loop: the shelter's poster box faces (an orange poster over a cream band),
 ## lit at night in SHELTER_GLOW through the street lamps' fixture.gdshader.
 const SHELTER_POSTER := [Color("#e8603f"), Color("#f1e7cf")]
@@ -14782,7 +14858,7 @@ const LED_GLOW := NightLook.LED_GLOW
 
 
 ## The landmarks loop (street furniture): the historic lantern's glass centre above its spot.
-const LANTERN_HEAD := Vector3(0, 4.38, 0)
+const LANTERN_HEAD := FurnitureModels.LANTERN_HEAD
 ## Krakowskie Przedmieście's own lamps (F's night photos and Street View, 2026-11-26): a tall
 ## dark cast-iron post with a crozier at the top and the lamp hanging from it over the street,
 ## and round the post, from late November, the street's Christmas chandelier: a cone of gold bead
@@ -14790,9 +14866,7 @@ const LANTERN_HEAD := Vector3(0, 4.38, 0)
 ## it and gold tassels below, glowing green-gold at night. KP_HEAD is the lamp's light (local +x
 ## points over the carriageway).
 const KP_STREET := "Krakowskie Przedmieście"
-const KP_HEAD := Vector3(0.62, 6.55, 0)
-const KP_GLASS := Color("#5f9a63")
-const KP_GOLD := Color("#d9b35a")
+const KP_HEAD := FurnitureModels.KP_HEAD
 ## Streets whose lamps are the historic lanterns (the Royal Route and round the Old Town),
 ## within ROYAL_REACH metres of the carriageway's edge; and the Old Town itself, a circle.
 const ROYAL_STREETS := ["Krakowskie Przedmieście", "Nowy Świat", "Senatorska", "Miodowa", "Podwale",
@@ -14800,10 +14874,10 @@ const ROYAL_STREETS := ["Krakowskie Przedmieście", "Nowy Świat", "Senatorska",
 const ROYAL_REACH := 8.0
 const OLD_TOWN := Vector3(-760.0, -1680.0, 190.0)
 ## Plac Konstytucji: the Radków sandstone plinth and the verdigris iron crown with green lanterns.
-const CANDELABRA_PLINTH := 2.64
-const CANDELABRA_ARMS := 8
+const CANDELABRA_PLINTH := FurnitureModels.CANDELABRA_PLINTH
+const CANDELABRA_ARMS := FurnitureModels.CANDELABRA_ARMS
 ## Teal-green, measured on F's night photo (2026-12-18, halo colour about #55ad93).
-const CANDELABRA_GLOW := Color("#55ad93")
+const CANDELABRA_GLOW := FurnitureModels.CANDELABRA_GLOW
 
 ## The landmarks loop (Old Town): the historic districts (x, z, radius), the Old Town and the
 ## New Town, where GUGiK models a whole block of tenements as one building (Rynek's sides are
@@ -15008,11 +15082,28 @@ static func typed_seed(kind: int, seed: float) -> float:
 var _osm_house_colour := Color(0, 0, 0, 0)
 
 
+## A selected ordinary office must be clear of every dedicated builder, including skins,
+## photo fronts and street blocks that overlap an outline even if they miss its centre.
+func _unowned_office(poly: PackedVector2Array, marks) -> bool:
+	if marks == null:
+		return false
+	var box := _box_of_pts(poly)
+	if _historic(box.get_center(), 0.0):
+		return false
+	for site: Dictionary in marks.sites:
+		if not box.intersects(site["box"]):
+			continue
+		for ring: PackedVector2Array in site["zone"]:
+			if not Geometry2D.intersect_polygons(poly, ring).is_empty():
+				return false
+	return true
+
+
 ## The OSM-path house's house type (house types, PR 1; 0 untyped): today's R4 rule says whether it is a
 ## typed house at all; HouseTypes picks its type from the zone and its shape (no floor height:
 ## here the wall height is the baked h itself). Sets _osm_house_colour to the type's palette when
 ## OSM gives no colour or a grey one, else clear.
-func _osm_house_type(bld: Dictionary, poly: PackedVector2Array, h: float, centre: Vector2, hsh: int) -> int:
+func _osm_house_type(bld: Dictionary, poly: PackedVector2Array, h: float, centre: Vector2, hsh: int, marks = null) -> int:
 	_osm_house_colour = Color(0, 0, 0, 0)
 	var kind := str(bld["kind"])
 	var old := _building_type(kind, poly, h)
@@ -15028,6 +15119,8 @@ func _osm_house_type(bld: Dictionary, poly: PackedVector2Array, h: float, centre
 	var fam := HouseTypes.family(TYPED_OFFICES.has(kind), h, 0.0, fp.x, fp.y, false, HouseTypes.zone_family(zone))
 	var seed := fposmod(centre.x * 0.0731 + centre.y * 0.0417, 1.0)
 	var type := HouseTypes.pick(zone, fam, h, fp.x, fp.y, seed)
+	if not HouseTypes.modern_office(bld, h).is_empty() and _unowned_office(poly, marks):
+		type = HouseTypes.MODERN_GLASS_OFFICE
 	if HouseTypes.replaces_osm(zone, bld.get("c", "")):
 		_osm_house_colour = HouseTypes.wall(type, fposmod(seed * 3.7 + hsh * 0.618, 1.0))
 	return type
@@ -15040,7 +15133,7 @@ func _osm_house_type(bld: Dictionary, poly: PackedVector2Array, h: float, centre
 ## skins, the historic districts and the street lists (Nowy Świat, Powiśle, Tamka, Aleja Jana
 ## Pawła II) keep theirs. Load time only, both city paths; every seed from a place.
 func _typed_lod2(pos: PackedVector3Array, nrm: PackedVector3Array, col: PackedColorArray, uv2: PackedVector2Array,
-		runs: Array[Vector3i], painted: PackedByteArray) -> Array:
+		runs: Array[Vector3i], painted: PackedByteArray, marks = null) -> Array:
 	var cell := 48.0
 	var grid := {}
 	var polys: Array[PackedVector2Array] = []
@@ -15126,13 +15219,26 @@ func _typed_lod2(pos: PackedVector3Array, nrm: PackedVector3Array, col: PackedCo
 		var fam := HouseTypes.family(TYPED_OFFICES.has(kind_s), eave, floor_h, fp.x, fp.y, court, HouseTypes.zone_family(zone))
 		var seed := fposmod(mid.x * 0.0731 + mid.y * 0.0417, 1.0)
 		var type := HouseTypes.pick(zone, fam, eave, fp.x, fp.y, seed)
-		var type_name := HouseTypes.type_name(type)
+		var office := HouseTypes.modern_office(bld, hi.y - lo.y)
+		var measured: Rect2 = office.get("bounds", Rect2())
+		# Match both extents of the surveyed body. The usual centre probe alone can land on an
+		# office footprint under a different run (a podium, a neighbour, or a roof structure).
+		var modern := measured.has_area() \
+				and measured.position.distance_to(Vector2(lo.x, lo.z)) <= 0.08 \
+				and measured.end.distance_to(Vector2(hi.x, hi.z)) <= 0.08 \
+				and _unowned_office(polys[found], marks)
+		var type_name := HouseTypes.type_name(HouseTypes.MODERN_GLASS_OFFICE if modern else type)
 		census[type_name] = int(census.get(type_name, 0)) + 1
 		if type > 0:
 			for t in range(run.x, run.y):
 				if uv2[t].x < 1.0 and col[t].a >= 0.9:
-					uv2[t].x = HouseTypes.encode(type, uv2[t].x)
-		var paint := HouseTypes.wall(type, fposmod(seed * 3.7 + hsh * 0.618, 1.0))
+					var wall_type := type
+					if modern and absf(nrm[t].y) < 0.3 and uv2[t].y > 0.0 and not painted[t / 3]:
+						wall_type = HouseTypes.MODERN_GLASS_OFFICE
+					uv2[t].x = HouseTypes.encode(wall_type, uv2[t].x)
+		var palette_seed := fposmod(seed * 3.7 + hsh * 0.618, 1.0)
+		var paint := HouseTypes.wall(type, palette_seed)
+		var glass_paint := HouseTypes.wall(HouseTypes.MODERN_GLASS_OFFICE, palette_seed) if modern else paint
 		if paint.a > 0.0 and HouseTypes.replaces_osm(zone, bld.get("c", "")):
 			# Keep the bake's shading (the darker foot of the walls) as each vertex's brightness
 			# against the run's brightest wall vertex, and the alpha (the glass flag).
@@ -15144,9 +15250,12 @@ func _typed_lod2(pos: PackedVector3Array, nrm: PackedVector3Array, col: PackedCo
 			if ref > 0.001:
 				for t in range(run.x, run.y, 3):
 					if absf(nrm[t].y) < 0.3 and col[t].a >= 0.9 and uv2[t].x < 2.0 and not painted[t / 3]:
+						var tint := paint
+						if modern and HouseTypes.decode(uv2[t].x) == HouseTypes.MODERN_GLASS_OFFICE:
+							tint = glass_paint
 						for v in 3:
 							var k := clampf(col[t + v].get_luminance() / ref, 0.5, 1.0)
-							col[t + v] = Color(paint.r * k, paint.g * k, paint.b * k, col[t + v].a)
+							col[t + v] = Color(tint.r * k, tint.g * k, tint.b * k, col[t + v].a)
 	if not _in_sector:
 		var keys := census.keys()
 		keys.sort()
@@ -15207,7 +15316,10 @@ func _roof_dress(pos: PackedVector3Array, nrm: PackedVector3Array, col: PackedCo
 			lo = lo.min(Vector2(pos[t].x, pos[t].z))
 			hi = hi.max(Vector2(pos[t].x, pos[t].z))
 			if kind == 0 and uv2[t].x >= 1.0 and uv2[t].x < 2.0:
-				kind = HouseTypes.rhythm(HouseTypes.decode(uv2[t].x))
+				# Modern office walls can stand under a roof still dressed by its legacy type.
+				var type := HouseTypes.decode(uv2[t].x)
+				if type != HouseTypes.MODERN_GLASS_OFFICE:
+					kind = HouseTypes.rhythm(type)
 		var extra := RoofDress.building(pos, nrm, col, uv, run.x, run.y, kind, _historic((lo + hi) * 0.5, 0.0))
 		if not (extra["pos"] as PackedVector3Array).is_empty():
 			_add_dress(dress, extra)
@@ -15804,69 +15916,6 @@ func _on_royal_route(x: float, z: float, royal: Array) -> bool:
 	return false
 
 
-## Krakowskie Przedmieście's lamp with its Christmas chandelier (KP_HEAD above). About 330
-## triangles; one MultiMesh per tile like the other lamps.
-func _kp_lamp_mesh() -> ArrayMesh:
-	var st := SurfaceTool.new()
-	st.begin(Mesh.PRIMITIVE_TRIANGLES)
-	var iron := Color("#262d28")
-	# The post: a fluted foot, a collar, the shaft, a ring under the crozier.
-	_box(st, Vector3(0, 0.35, 0), Vector3(0.46, 0.7, 0.46), iron)
-	_box(st, Vector3(0, 0.78, 0), Vector3(0.32, 0.16, 0.32), iron)
-	_box(st, Vector3(0, 3.7, 0), Vector3(0.14, 5.9, 0.14), iron)
-	_box(st, Vector3(0, 2.2, 0), Vector3(0.22, 0.12, 0.22), iron)
-	# The crozier: up, over and down to the hanging lamp.
-	_box(st, Vector3(0.0, 6.85, 0), Vector3(0.1, 0.4, 0.1), iron)
-	_box(st, Vector3(0.3, 7.05, 0), Vector3(0.62, 0.09, 0.09), iron)
-	_box(st, Vector3(0.62, 6.88, 0), Vector3(0.08, 0.3, 0.08), iron)
-	_box(st, KP_HEAD + Vector3(0, 0.2, 0), Vector3(0.42, 0.1, 0.42), iron)
-	_box(st, KP_HEAD, Vector3(0.32, 0.34, 0.32), LAMP_HEAD)
-	# The chandelier round the shaft, its drum centred 4.5 m up.
-	var n := 10
-	_box(st, Vector3(0, 5.42, 0), Vector3(0.22, 0.14, 0.22), KP_GOLD)
-	for k in n:
-		var a := TAU * (k + 0.5) / n
-		var d := Vector3(cos(a), 0, sin(a))
-		_strand(st, Vector3(0, 5.36, 0) + d * 0.1, Vector3(0, 4.8, 0) + d * 0.64, 0.05, KP_GOLD)
-		_strand(st, Vector3(0, 3.9, 0) + d * 0.4, Vector3(0, 3.45, 0) + d * 0.12, 0.05, KP_GOLD)
-	_drum(st, 0.68, 4.3, 4.78, n, KP_GLASS, KP_GOLD)
-	_drum(st, 0.44, 3.9, 4.24, n, KP_GLASS, KP_GOLD)
-	return st.commit()
-
-
-## A thin square strand from a to b (the chandelier's bead strings).
-func _strand(st, a: Vector3, b: Vector3, w: float, col: Color) -> void:
-	var d := (b - a).normalized()
-	var s := d.cross(Vector3.UP)
-	if s.length() < 0.01:
-		s = Vector3.RIGHT
-	s = s.normalized() * w * 0.5
-	var t := s.cross(d).normalized() * w * 0.5
-	var c := [s + t, s - t, -s - t, -s + t]
-	for i in 4:
-		var p: Vector3 = c[i]
-		var q: Vector3 = c[(i + 1) % 4]
-		_quad(st, a + p, a + q, b + q, b + p, (p + q).normalized(), col)
-
-
-## An open drum of `n` glass panels from y0 to y1 at radius r, both faces drawn (the glass is seen
-## from inside across the street too), with a gold rim at top and bottom.
-func _drum(st, r: float, y0: float, y1: float, n: int, glass: Color, rim: Color) -> void:
-	for k in n:
-		var a0 := TAU * k / n
-		var a1 := TAU * (k + 1) / n
-		var p := Vector3(cos(a0), 0, sin(a0)) * r
-		var q := Vector3(cos(a1), 0, sin(a1)) * r
-		var out := ((p + q) * 0.5).normalized()
-		_quad(st, p + Vector3(0, y0, 0), q + Vector3(0, y0, 0), q + Vector3(0, y1, 0), p + Vector3(0, y1, 0), out, glass)
-		_quad(st, p + Vector3(0, y0, 0), p + Vector3(0, y1, 0), q + Vector3(0, y1, 0), q + Vector3(0, y0, 0), -out, glass)
-		for y in [y0, y1]:
-			var rp := p * 1.06
-			var rq := q * 1.06
-			_quad(st, rp + Vector3(0, y - 0.03, 0), rq + Vector3(0, y - 0.03, 0), rq + Vector3(0, y + 0.03, 0),
-					rp + Vector3(0, y + 0.03, 0), out, rim)
-
-
 ## One named street's segments: [a, b, half width + ROYAL_REACH].
 func _street_segments(street: String) -> Array:
 	var out := []
@@ -15896,60 +15945,34 @@ func _kp_facing(at: Vector2, segs: Array) -> Vector2:
 	return dir
 
 
-## Marks the lamp head's vertices (its colour) with UV.x = 1, so fixture.gdshader
-## knows what glows.
-func _mark_head(mesh: ArrayMesh) -> ArrayMesh:
-	return _mark_glow(mesh, [LAMP_HEAD])
-
-
-## The landmarks loop: _mark_head for any parts, by their colours (the shelter's posters).
-## `own` parts glow in their own colour (UV.x = 2, fixture.gdshader), not the lamp's light: the
-## Christmas chandeliers' green glass and gold beads.
-func _mark_glow(mesh: ArrayMesh, glowing: Array, own: Array = []) -> ArrayMesh:
-	var arrays := mesh.surface_get_arrays(0)
-	var colours: PackedColorArray = arrays[Mesh.ARRAY_COLOR]
-	var uv: PackedVector2Array = arrays[Mesh.ARRAY_TEX_UV]
-	for i in colours.size():
-		var lit := false
-		for c: Color in glowing:
-			lit = lit or colours[i].is_equal_approx(c)
-		var self_lit := false
-		for c: Color in own:
-			self_lit = self_lit or colours[i].is_equal_approx(c)
-		uv[i] = Vector2(2.0, 1.0) if self_lit else (Vector2(1.0, 1.0) if lit else Vector2(-1.0, -1.0))
-	arrays[Mesh.ARRAY_TEX_UV] = uv
-	var out := ArrayMesh.new()
-	out.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, arrays)
-	return out
-
-
 ## A soft glow round every lamp head (glow.gdshader, billboards; `heads` in world space),
-## under a "LampHalos" node the game shows only when the lights are on.
-func _build_lamp_halos(heads: Array[Transform3D], glows: Array[Color]) -> void:
+## under a "LampHalos" node the game shows only when the lights are on. Each halo shares its pole's tile.
+func _build_lamp_halos(heads: Array[Transform3D], glows: Array[Color], supports: Array[Vector3]) -> void:
 	var holder := Node3D.new()
 	holder.name = "LampHalos"
 	# Loop 3c: in the group main.gd shows at night, so every sector's halos follow the lights.
 	holder.add_to_group("night_lights", true)
 	_out.add_child(holder)
 	var none: Array[Color] = []
-	_tree_multimesh(_shared["halo_quad"], _shared["halo"], heads, glows, none, holder)
+	_tree_multimesh(_shared["halo_quad"], _shared["halo"], heads, glows, none, holder, &"", null, supports)
 	for c in holder.get_children():
 		(c as GeometryInstance3D).cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 
 
 ## ADR-0036: this build's street-lamp heads for the wet streaks (wet_streaks.gd), 7 floats each:
-## head x, y, z, the ground's height under the head, the lamp's colour r, g, b. Only the heads of
-## the tiles this build owns (the rule `_tree_multimesh` keeps), so a lamp is in one sector's list.
+## head x, y, z, the ground's height under the head, the lamp's colour r, g, b.
+## Each record belongs to the support's tile, just like the halo.
 ## Saved on the root as the "wet_lamps" meta (the whole city's map with --monolithic).
 var _wet_lamps := PackedFloat32Array()
 
 
-func _wet_lamp_records(heads: Array[Transform3D], glows: Array[Color]) -> PackedFloat32Array:
+func _wet_lamp_records(heads: Array[Transform3D], glows: Array[Color], supports: Array[Vector3]) -> PackedFloat32Array:
 	var out := PackedFloat32Array()
 	for i in heads.size():
-		var o := heads[i].origin
-		if _in_sector and Vector2i(floori(o.x / INSTANCE_TILE), floori(o.z / INSTANCE_TILE)) != _sector and note_reach == 0:
+		var support := supports[i]
+		if _in_sector and Vector2i(floori(support.x / INSTANCE_TILE), floori(support.z / INSTANCE_TILE)) != _sector and note_reach == 0:
 			continue
+		var o := heads[i].origin
 		var c: Color = glows[i] if i < glows.size() else LED_GLOW
 		out.append_array([o.x, o.y, o.z, ground_height(o.x, o.z), c.r, c.g, c.b])
 	return out
@@ -15976,15 +15999,14 @@ const AVIATION_ONE := 14.0
 var _av_heads: Array[Transform3D] = []
 
 
-## Night plan C1: the aviation lamps of this build. A site's own lamps (`marks.aviation`, from
-## landmarks/common.gd `_red_lamp`) get a halo each; every other tower (the parts of AVIATION_H
+## Night plan C1: the aviation lamps of this build. A site's eligible registered lamps
+## get a halo each; every other tower (the parts of AVIATION_H
 ## or more, clustered) gets lamps on its tallest part, at the height the built roof grid holds
 ## there (LoD2, the map's buildings or a site, whichever stands), never a second set on a site's
 ## tower. Built after the landmarks, so the roof grid is whole; tiles outside the sector drop
 ## their lamps in `_tree_multimesh`, as the street lamps' are.
-func _aviation_lamps(marks) -> void:
+func _aviation_lamps(site_pts: PackedVector3Array) -> void:
 	_av_heads.clear()
-	var site_pts: PackedVector3Array = marks.aviation
 	for p in site_pts:
 		_av_heads.append(_av_transform(p))
 	var parts: Array = []  # [poly, box, h]
@@ -16192,7 +16214,7 @@ func _build_neon(keep: Array, marks) -> void:
 			if Neon.length_of(w) + 1.5 <= best:
 				word = w
 				break
-		if word == "":
+		if word == "" or _on_chain_front(best_mid, best_out, Neon.length_of(word) * 0.5):
 			continue
 		var row := Neon.WORDS.find(word)
 		var ground := terrain_height(best_mid.x, best_mid.y)
@@ -16216,6 +16238,18 @@ func _build_neon(keep: Array, marks) -> void:
 		holder.free()  # loop 3c: this sector's signs all stand in its neighbours
 	if not _in_sector:
 		print("neon signs: ", spots.size())
+
+
+## True when a neon word `half` m to each side of `mid` on a wall facing `out` would hang across a chain
+## store's front (chain_stores.json): the store's own sign has that wall (2026-12-21, seven stores).
+func _on_chain_front(mid: Vector2, out: Vector2, half: float) -> bool:
+	var along := Vector2(out.y, -out.x) * half
+	for r: Dictionary in _chain_stores:
+		var pts := Geometry2D.get_closest_points_between_segments(mid - along, mid + along,
+				Vector2(r["a"][0], r["a"][1]), Vector2(r["b"][0], r["b"][1]))
+		if pts[0].distance_to(pts[1]) < 1.0:
+			return true
+	return false
 
 
 ## True when a street's carriageway lies 3–16 m in front of a wall.
@@ -16408,6 +16442,57 @@ func _build_props() -> void:
 	glows.resize(shelters.size() / 3)
 	glows.fill(SHELTER_GLOW)
 	_props(_shared["shelter"], _shared["fixture"], shelters, 4.0, none, false, glows, [], &"shelter")
+
+
+## The chain stores' fronts (chain-shops plan v2, 2026-12-20; ADR-0038's "baked wall slots"): every
+## placed row of game/data/chain_stores.json whose front lies in this sector (all of them for the
+## whole city), built by front_kit.gd on the wall the table measured (tools/chain_stores.py + front_walls.gd:
+## `proud` m off the outline, the sign at the host's glass top or on an arcade's outer face) into one
+## mesh, no sun shadow: +1 draw item in a sector with a store. Both city paths run this; the prebuilt
+## sectors save it. Nothing solid: the fronts stand on their host's wall.
+func _build_chain_fronts() -> void:
+	if _chain_stores.is_empty():
+		return
+	var st := SurfaceTool.new()
+	st.begin(Mesh.PRIMITIVE_TRIANGLES)
+	var count := 0
+	for r: Dictionary in _chain_stores:
+		var sec: Array = r["sector"]
+		if _in_sector and (int(sec[0]) != _sector.x or int(sec[1]) != _sector.y):
+			continue
+		var a := Vector2(r["a"][0], r["a"][1])
+		var b := Vector2(r["b"][0], r["b"][1])
+		var n2 := Vector2(r["n"][0], r["n"][1]).normalized()
+		var base := (a + b) * 0.5 + n2 * float(r["proud"])
+		var n := Vector3(n2.x, 0.0, n2.y)
+		var x := Vector3.UP.cross(n).normalized()   # x along the wall, y up, z out to the street
+		var xf := Transform3D(Basis(x, Vector3.UP, n), Vector3(base.x, ground_height(base.x, base.y), base.y) + n * 0.02)
+		var fit: Dictionary = r["fit"]
+		FrontKit.add_chain_front(st, xf, str(r["chain"]), a.distance_to(b), fit)
+		count += 1
+	if count == 0:
+		return
+	var mi := MeshInstance3D.new()
+	mi.name = "ChainFronts"
+	mi.mesh = st.commit()
+	mi.material_override = _shared["chain_front"]
+	mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	_out.add_child(mi)
+
+
+## The store table, on the main thread at setup (the catalogue too: chain_catalogue.gd reads
+## chains.json on its first call, and a sector's build may run on the streamer's worker).
+func _load_chain_stores() -> void:
+	_chain_stores.clear()
+	if not FileAccess.file_exists(CHAIN_STORES):
+		return
+	var parsed: Variant = JSON.parse_string(FileAccess.get_file_as_string(CHAIN_STORES))
+	if not parsed is Dictionary:
+		push_error("map: %s is broken (re-run tools/chain_stores.py resolve)" % CHAIN_STORES)
+		return
+	for r: Dictionary in parsed.get("stores", []):
+		if str(r.get("state", "")) == "placed" and ChainCatalogue.has(str(r["chain"])):
+			_chain_stores.append(r)
 
 
 ## The Royal Route's black granite benches (the Chopin benches, with the button that plays him):
@@ -16991,3 +17076,12 @@ func _add_edge_walls(body: StaticBody3D) -> void:
 		wall.shape = box
 		wall.position = edge[0]
 		body.add_child(wall)
+
+
+## The materials of the city that the occlusion ghost cuts besides the building's, flat, post, neon and
+## wall marks (main.gd _update_ghost): the chain stores' fronts (OP21-F1). Empty on an old prebuilt index.
+func ghost_extras() -> Array[ShaderMaterial]:
+	var out: Array[ShaderMaterial] = []
+	if chain_front_material != null:
+		out.append(chain_front_material)
+	return out

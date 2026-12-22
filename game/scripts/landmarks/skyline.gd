@@ -90,7 +90,7 @@ func _build_varso(site: Dictionary) -> void:
 			_mullions(c["p"], roof_top, top - 0.3, 1.2, 0.03, VARSO_LOUVRE.darkened(0.28))
 	# The glass masses and their frame.
 	for m: Dictionary in glass:
-		_prism(m["p"], float(m["y0"]) - (0.4 if float(m["y0"]) - g < 0.5 else 0.0), m["y1"], VARSO_GLASS, VARSO_ROOF, M_GLASS, M_STONE)
+		_prism(m["p"], float(m["y0"]) - (0.4 if float(m["y0"]) - g < 0.5 else 0.0), m["y1"], VARSO_GLASS, VARSO_ROOF, kit_glass_mode(GlassProfiles.VARSO_SHAFT), M_STONE)
 	for m: Dictionary in glass:
 		if m["framed"]:
 			_varso_frame(m, glass, crowns)
@@ -105,7 +105,7 @@ func _build_varso(site: Dictionary) -> void:
 		elif y0 - g < 0.5:
 			_prism(l["p"], y0 - 0.4, y1, PAL_DARK_STEEL, PAL_DARK_STEEL.darkened(0.1), M_STONE, M_STONE)
 		else:
-			_prism(l["p"], y0, y1, VARSO_GLASS.lightened(0.3), VARSO_ROOF, M_GLASS, M_STONE)
+			_prism(l["p"], y0, y1, VARSO_GLASS.lightened(0.3), VARSO_ROOF, M_STONE, M_STONE)
 	# Krajobraz K3: the sky garden on the 205 m roof, round the 230 m top (varso_place.md G1-G4).
 	for b in parts:
 		if float(b["mh"]) < 0.5 and absf(float(b["h"]) - VARSO_GARDEN_H) < 0.5:
@@ -530,6 +530,7 @@ func _varso_wings() -> void:
 
 ## One wing: the glass body, its stone frame, the top storey, the terrace and (Varso 2) the atrium.
 func _varso_wing(piece: PackedVector2Array, look: Dictionary, tall: Array[PackedVector2Array], tall_h: Array[float]) -> void:
+	kit_use(Use.OFFICE)
 	if Geometry2D.is_polygon_clockwise(piece):
 		piece.reverse()
 	var g := _ground_under(piece)
@@ -878,6 +879,10 @@ func _osm(value, fallback: Color) -> Color:
 ## that starts in the air with nothing mapped under it stands on the ground.
 func _build_tower(site: Dictionary) -> void:
 	var spec: Dictionary = site["tower"]
+	var use := USES.find(spec["use"])
+	assert(use > Use.LEGACY, "Tower needs a use: " + str(spec["key"]))
+	if use > Use.LEGACY and use < Use.MIXED and spec["key"] != "zlota44":
+		kit_use(use)
 	var zone: PackedVector2Array = site["zone"][0]
 	if spec.get("novotel", false):
 		_build_novotel(zone)
@@ -902,6 +907,9 @@ func _build_tower(site: Dictionary) -> void:
 		return
 	if spec["key"] == "widok":
 		_build_widok(zone)
+		return
+	if spec["key"] == "atlas_tower":
+		_build_atlas_tower(zone, spec)
 		return
 	_g = _ground_under(zone)
 	var g := _g
@@ -1019,17 +1027,9 @@ func _build_tower(site: Dictionary) -> void:
 		var wall := glass
 		var part_skin := skin
 		if spec["key"] == "lim" and h > 100.0:
-			part_skin = M_GLASS  # LIM's tower: the shader's mullions and lit rooms (lim.md)
-		var crown := spec.has("crown_from") and mh >= float(spec["crown_from"]) - 0.5
-		if crown:
-			wall = Color(spec["crown"])
-			part_skin = M_SKIN + float(S_DARK) / 16.0
-			# Cladding 6 cm proud of the shaft's plane, so where the block's face runs on in the
-			# shaft's (Skyliner's north face) the two never share a plane.
-			var proud := Geometry2D.offset_polygon(poly, 0.06)
-			if proud.size() == 1:
-				poly = proud[0]
-		elif spec.get("mapped", false):
+			part_skin = kit_glass_mode(GlassProfiles.LIM_OFFICES)
+		var mapped_colour := str(b.get("c", "")).to_lower()
+		if spec.get("mapped", false):
 			wall = _osm(b["c"], glass)  # mapped in its own colours (Chałubińskiego 8's white ribs)
 		elif h < top_h * 0.3 and h < 40.0:
 			# The podium: the tower's glass, a step warmer and darker (Unit's: dark sloped glass).
@@ -1037,12 +1037,12 @@ func _build_tower(site: Dictionary) -> void:
 					else glass.darkened(0.12).lerp(Color("#b8a88c"), 0.0 if spec.get("cool", false) else 0.15)
 			if spec.has("podium_style"):
 				part_skin = M_SKIN + float(spec["podium_style"]) / 16.0
-		if spec.has("skins") and (spec["skins"] as Dictionary).has(str(b.get("c", "")).to_lower()):
-			# A part's own cladding by its mapped colour (WTT's stone slab, silver crown, dark glass).
-			var sk: Array = spec["skins"][str(b.get("c", "")).to_lower()]
+		if spec.has("skins") and (spec["skins"] as Dictionary).has(mapped_colour):
+			# A part's own cladding by its mapped colour (WTT's stone slab and dark glass).
+			var sk: Array = spec["skins"][mapped_colour]
 			wall = Color(sk[1])
 			part_skin = M_SKIN + float(sk[0]) / 16.0
-		if spec.has("scales") and str(b.get("c", "")).to_lower() in UNIT_SKIN_COLOURS:
+		if spec.has("scales") and mapped_colour in UNIT_SKIN_COLOURS:
 			# Warsaw UNIT's Dragon Skin (F's photos, 2026-11-19): the podium box from the first floor
 			# up wears the plate skin; the mapped piece under it is the glazed ground floor.
 			wall = Color(spec["scales"]) if mh >= 8.5 else glass
@@ -1051,6 +1051,36 @@ func _build_tower(site: Dictionary) -> void:
 			# the thin slab between the podium and the shaft: a silver fascia (Street View)
 			wall = UNIT_FASCIA
 			part_skin = M_STONE
+		## Resolve opaque cladding after the mapped skins. WTT's drum has a real glass ring
+		## from 162 to 171 m, at the same base height as the silver service cover.
+		var wtt_glass: bool = spec["key"] == "wtt" and mapped_colour == "#2e404e"
+		var crown_candidate := spec.has("crown_from") and mh >= float(spec["crown_from"]) - 0.5
+		var crown := crown_candidate and not wtt_glass
+		if crown:
+			wall = Color(spec["crown"])
+			## WTT's neutral S_TILE keeps its silver wash. Equal red and blue select
+			## the blank tile face, with neither the warm slits nor the cool panes.
+			part_skin = M_SKIN + float(S_TILE) / 16.0 if spec["key"] == "wtt" else M_STONE
+		if not crown and part_skin == skin:
+			if spec["key"] == "skyliner" and h >= 100.0:
+				part_skin = kit_glass_mode(GlassProfiles.SKYLINER)
+			elif spec["key"] == "unit" and mh >= tp.x - 0.5:
+				part_skin = kit_glass_mode(GlassProfiles.UNIT)
+		if not crown and spec["key"] != "zlota44" and int(part_skin) == int(M_SKIN):
+			var part_use := use
+			if spec["key"] == "babka":
+				part_use = Use.FLAT
+			elif spec["key"] == "lim":
+				part_use = Use.SERVICE if mh >= 15.0 else Use.RETAIL
+			elif spec["key"] == "jm":
+				# Bright mapped pilasters are trim. The shaft spans both tenancies.
+				part_use = Use.SERVICE if mapped_colour == "#bfbfc4" else (Use.MIXED if h > 40.0 else Use.LOBBY)
+			part_skin = skin_use(roundi((part_skin - M_SKIN) * 16.0), part_use)
+		if crown_candidate:
+			## Keep the existing 6 cm offset where crown-level walls run on from the shaft.
+			var proud := Geometry2D.offset_polygon(poly, 0.06)
+			if proud.size() == 1:
+				poly = proud[0]
 		if spec.has("arcade") and absf(h - float(spec["arcade"])) < 0.5 and mh < 0.5:
 			# RD-2 the arcade's lobby: copper-tinted glass 5 m in from the column line, lit warm.
 			var lobby := Geometry2D.offset_polygon(poly, -5.0)
@@ -1070,7 +1100,8 @@ func _build_tower(site: Dictionary) -> void:
 				var p1 := _scaled(poly, taper_c, s1)
 				var keep_m := _mode
 				_mode = part_skin
-				_frustum(p0, base, p1, g + h, wall)
+				var reference := poly if part_skin == kit_glass_mode(GlassProfiles.UNIT) else PackedVector2Array()
+				_frustum(p0, base, p1, g + h, wall, Color.TRANSPARENT, reference)
 				_mode = keep_m
 				_cap(p1, g + h, roof)
 				if spec.has("strips") and not crown and h >= 100.0:
@@ -1094,7 +1125,7 @@ func _build_tower(site: Dictionary) -> void:
 		elif spec.has("slope_to") and not crown and h >= 100.0:
 			_tower_cut(poly, base, g + h, spec, wall, roof, part_skin)
 		else:
-			_prism(poly, base, g + h, wall, roof, part_skin, M_SKIN)
+			_prism(poly, base, g + h, wall, roof, part_skin, M_STONE if crown else M_SKIN)
 			if crown and spec.get("crown_sign", false) and h > sign_h and not small:
 				sign_poly = poly  # the crown block's highest part (Skyliner's mast is taller)
 				sign_h = h
@@ -1196,10 +1227,10 @@ func _build_interkonti(zone: PackedVector2Array, spec: Dictionary) -> void:
 	var shaft := _ic_ring(IC_SHAFT)
 	var lower := _ic_ring(IC_LOWER)
 	var column := _ic_ring(IC_COLUMN)
-	var grid := M_SKIN + float(S_GRID) / 16.0
-	var dark := M_SKIN + float(S_DARK) / 16.0
+	var grid := kit_glass_mode(GlassProfiles.PLATER49)
+	var dark := skin_use(S_DARK, Use.SERVICE)
 	# The podium: four storeys of glass in light bands over the whole plot, its roof pale.
-	_prism(zone, g - 0.4, g + IC_PODIUM, IC_PODIUM_GLASS, Color("#b9bec0"), M_SKIN + float(S_BANDS) / 16.0, M_STONE)
+	_prism(zone, g - 0.4, g + IC_PODIUM, IC_PODIUM_GLASS, Color("#b9bec0"), skin_use(S_BANDS, Use.HOTEL), M_STONE)
 	_collide(zone)
 	# Under the gap: the shaft's south-west half and the north corner's column, in the grid; the
 	# half's diagonal face (the gap's back wall) in stone, lit white at night (M_LAMP glows).
@@ -1209,13 +1240,23 @@ func _build_interkonti(zone: PackedVector2Array, spec: Dictionary) -> void:
 	_mode = M_LAMP
 	_wall(cut_a, cut_b, g + IC_PODIUM, g + IC_GAP_TOP, back_out, IC_STONE)
 	_mode = grid
+	# The lower glass starts at the upper shaft's second edge. Keep the same
+	# perimeter origin above and below the gap's ceiling.
+	var run := shaft[0].distance_to(shaft[1])
 	for i in lower.size():
 		var a := lower[i]
 		var b := lower[(i + 1) % lower.size()]
 		if i == 0:
 			continue  # the back wall, done above
-		_wall(a, b, g + IC_PODIUM, g + IC_GAP_TOP, _out(lower, a, b), IC_GLASS)
-	_prism(column, g + IC_PODIUM, g + IC_GAP_TOP, IC_GLASS, none, grid)
+		_wall(a, b, g + IC_PODIUM, g + IC_GAP_TOP, _out(lower, a, b), IC_GLASS, run)
+		run += a.distance_to(b)
+	# The column's long diagonal faces into the gap. Its two outside faces follow the shaft.
+	_wall(column[0], column[1], g + IC_PODIUM, g + IC_GAP_TOP, _out(column, column[0], column[1]), IC_GLASS)
+	_wall(column[1], column[2], g + IC_PODIUM, g + IC_GAP_TOP, _out(column, column[1], column[2]), IC_GLASS,
+			column[0].distance_to(column[1]))
+	run = shaft[0].distance_to(shaft[1]) + shaft[1].distance_to(shaft[2]) + shaft[2].distance_to(shaft[3])
+	run += shaft[3].distance_to(column[2])
+	_wall(column[2], column[0], g + IC_PODIUM, g + IC_GAP_TOP, _out(column, column[2], column[0]), IC_GLASS, run)
 	# The gap's ceiling: the underside of the shaft over the missing half, lit warm.
 	var gap := PackedVector2Array([shaft[0], shaft[1], cut_a])
 	_mode = M_LAMP
@@ -1265,7 +1306,7 @@ func _build_wcf(zone: PackedVector2Array, _spec: Dictionary) -> void:
 	var low := _ic_ring(WCF_LOW)
 	var base := _largest(Geometry2D.merge_polygons(high, low))
 	# The podium: green glass in a fine grid over a granite ground floor 0.2 m proud.
-	_prism(base, g - 0.4, g + WCF_PODIUM, WCF_PODIUM_GLASS, Color("#9a9f9c"), M_SKIN + float(S_GRID) / 16.0, M_STONE)
+	_prism(base, g - 0.4, g + WCF_PODIUM, WCF_PODIUM_GLASS, Color("#9a9f9c"), skin_use(S_GRID, Use.OFFICE), M_STONE)
 	var plinth := Geometry2D.offset_polygon(base, 0.2, Geometry2D.JOIN_MITER)
 	if plinth.size() == 1:
 		_prism(plinth[0], g - 0.4, g + 5.2, WCF_STONE, WCF_STONE.lightened(0.1), M_STONE, M_STONE)
@@ -1274,12 +1315,12 @@ func _build_wcf(zone: PackedVector2Array, _spec: Dictionary) -> void:
 	_wcf_street(base, g)
 	_wcf_terrace(low, g + WCF_LOW_ROOF - 3.6)
 	# The ribbon slab first (its curved face is inside the white slab), then the white slab.
-	_prism(low, g + WCF_PODIUM + 0.3, g + WCF_LOW_ROOF - 3.6, WCF_RIBBON, none, M_SKIN + float(S_RIBBON) / 16.0)
+	_prism(low, g + WCF_PODIUM + 0.3, g + WCF_LOW_ROOF - 3.6, WCF_RIBBON, none, skin_use(S_RIBBON, Use.OFFICE))
 	var top_floor := Geometry2D.offset_polygon(low, -1.6, Geometry2D.JOIN_MITER)
 	_prism(low, g + WCF_LOW_ROOF - 3.6, g + WCF_LOW_ROOF - 3.3, WCF_WHITE, Color("#a9adab"), M_STONE, M_STONE)
 	if top_floor.size() == 1:
-		_prism(top_floor[0], g + WCF_LOW_ROOF - 3.3, g + WCF_LOW_ROOF, WCF_RIBBON.darkened(0.3), Color("#a9adab"), M_SKIN + float(S_DARK) / 16.0, M_STONE)
-	_prism(high, g + WCF_PODIUM + 0.3, g + WCF_HIGH_ROOF, WCF_WHITE, none, M_SKIN + float(S_PUNCHED) / 16.0)
+		_prism(top_floor[0], g + WCF_LOW_ROOF - 3.3, g + WCF_LOW_ROOF, WCF_RIBBON.darkened(0.3), Color("#a9adab"), skin_use(S_DARK, Use.OFFICE), M_STONE)
+	_prism(high, g + WCF_PODIUM + 0.3, g + WCF_HIGH_ROOF, WCF_WHITE, none, skin_use(S_PUNCHED, Use.OFFICE))
 	_tower_roof(high, g + WCF_HIGH_ROOF, Color("#cfd1cf"), Vector2.ZERO)
 	# The plant (photo 2): two grey blocks on the roof's straight west half, clear of the curve.
 	var y := g + WCF_HIGH_ROOF
@@ -1340,9 +1381,9 @@ const SPEKTRUM_CLUB := "THE WJU"     ## the club's name, the parody of the real 
 func _build_spektrum(zone: PackedVector2Array, spec: Dictionary) -> void:
 	_g = _ground_under(zone)
 	var g := _g
-	var bands := M_SKIN + float(S_BANDS) / 16.0
-	var grid := M_SKIN + float(S_GRID) / 16.0
-	var ribbon := M_SKIN + float(S_RIBBON) / 16.0
+	var bands := skin_use(S_BANDS, Use.OFFICE)
+	var grid := skin_use(S_GRID, Use.OFFICE)
+	var ribbon := skin_use(S_RIBBON, Use.OFFICE)
 	var parts := _parts_in(zone, func(b: Dictionary) -> bool: return float(b["h"]) > float(b["mh"]) + 0.5)
 	if parts.size() > 1:
 		parts = parts.filter(func(b: Dictionary) -> bool: return str(b.get("name", "")) != spec.get("osm", ""))
@@ -1409,7 +1450,7 @@ func _spektrum_fin(c: Vector2, r: float, g: float) -> void:
 	var y_lo := g + SPEKTRUM_FIN_LOW
 	var y_hi := g + SPEKTRUM_FIN_TOP
 	var keep := _mode
-	_mode = M_GLASS
+	_mode = kit_glass_mode(GlassProfiles.SPEKTRUM_FIN)
 	for s: float in [-1.0, 1.0]:
 		var o := v * SPEKTRUM_FIN_HALF * s
 		var a := Vector3(inner.x + o.x, y_lo, inner.y + o.y)
@@ -1446,7 +1487,7 @@ func _spektrum_crown(c: Vector2, r: float, top: float) -> void:
 	var y0 := top - 3.2
 	var y1 := top + SPEKTRUM_SCREEN_TOP
 	var keep := _mode
-	_mode = M_GLASS
+	_mode = kit_glass_mode(GlassProfiles.SPEKTRUM_FIN)
 	var run := 0.0
 	for k in n:
 		var k1 := (k + 1) % n
@@ -1638,8 +1679,7 @@ func _build_q22(zone: PackedVector2Array, spec: Dictionary) -> void:
 	_g = _ground_under(zone)
 	var g := _g
 	var none := Color(0, 0, 0, 0)
-	var bands := M_SKIN + float(S_BANDS) / 16.0
-	var dark := M_SKIN + float(S_DARK) / 16.0
+	var bands := skin_use(S_BANDS, Use.OFFICE)
 	var parts := _parts_in(zone, func(b: Dictionary) -> bool: return float(b["h"]) > float(b["mh"]) + 0.5)
 	var shaft := PackedVector2Array()
 	var wing := PackedVector2Array()
@@ -1666,15 +1706,17 @@ func _build_q22(zone: PackedVector2Array, spec: Dictionary) -> void:
 		return
 	# The wing: glass to a roof that slopes away from the shaft (the high side `slope_to`).
 	var to_shaft := (_centre(shaft) - _centre(wing)).normalized()
+	var curtain := kit_glass_mode(GlassProfiles.Q22)
 	_tower_cut(wing, g - 0.4, g + Q22_WING_H, {"slope_to": to_shaft, "cut_drop": Q22_WING_DROP},
-			Q22_GLASS, Q22_WING_ROOF, bands)
+			Q22_GLASS, Q22_WING_ROOF, curtain)
 	_collide(wing)
 	# The shaft: glass to the crown, the crown proud of it, the roof and its parapet.
 	var top := g + Q22_SHAFT_H
-	_prism(shaft, g - 0.4, top - Q22_CROWN, Q22_GLASS, none, bands)
+	_prism(shaft, g - 0.4, top - Q22_CROWN, Q22_GLASS, none, curtain)
 	var proud := Geometry2D.offset_polygon(shaft, 0.15, Geometry2D.JOIN_MITER)
 	var crown: PackedVector2Array = proud[0] if proud.size() == 1 else shaft
-	_prism(crown, top - Q22_CROWN, top, Q22_CROWN_COL, Q22_ROOF, dark, M_STONE)
+	## The graphite service crown is opaque, so only its sign and lamps light up.
+	_prism(crown, top - Q22_CROWN, top, Q22_CROWN_COL, Q22_ROOF, M_STONE, M_STONE)
 	_collide(shaft)
 	_tower_roof(crown, top, Q22_CROWN_COL.lightened(0.1), Vector2.ZERO)
 	# The plant: a low grey box on the roof's middle, under the mast.
@@ -1720,11 +1762,11 @@ const R1_STROKE := Color(1.0, 0.86, 0.1)
 
 
 func _build_rondo1(zone: PackedVector2Array, spec: Dictionary) -> void:
+	kit_use(Use.OFFICE)
 	_g = _ground_under(zone)
 	var g := _g
 	var none := Color(0, 0, 0, 0)
-	var bands := M_SKIN + float(S_BANDS) / 16.0
-	var dark := M_SKIN + float(S_DARK) / 16.0
+	var bands := skin_use(S_BANDS, Use.OFFICE)
 	var parts := _parts_in(zone, func(b: Dictionary) -> bool: return float(b["h"]) > float(b["mh"]) + 0.5)
 	parts = parts.filter(func(b: Dictionary) -> bool: return str(b.get("name", "")) != spec.get("osm", ""))
 	var main := PackedVector2Array()
@@ -1773,7 +1815,8 @@ func _build_rondo1(zone: PackedVector2Array, spec: Dictionary) -> void:
 	# The west block: graphite, 0.15 m proud where it meets the slab's glass.
 	var proud := Geometry2D.offset_polygon(slab, 0.15, Geometry2D.JOIN_MITER)
 	var block: PackedVector2Array = proud[0] if proud.size() == 1 else slab
-	_prism(block, g - 0.4, top + 1.0, R1_SLAB, R1_SLAB.lightened(0.15), dark, M_STONE)
+	## The west block is solid graphite cladding beside the separately glazed slab.
+	_prism(block, g - 0.4, top + 1.0, R1_SLAB, R1_SLAB.lightened(0.15), M_STONE, M_STONE)
 	_collide(slab)
 	# The name on the block's north and south faces: EJ, a yellow stroke over it.
 	for i in block.size():
@@ -1984,11 +2027,11 @@ func _cut_fin(poly: PackedVector2Array, c: Vector2, axis: Vector2, hi: float, to
 	var f0 := a.lerp(b, 0.15) + inward * 0.1
 	var f1 := a.lerp(b, 0.6) + inward * 0.1
 	var fin := PackedVector2Array([f0, f1, f1 + inward * 0.6, f0 + inward * 0.6])
-	_prism(fin, minf(top.call(f0), top.call(f1)) - 1.0, hi + 20.0, col, col.lightened(0.2), M_PAVILION + 0.5, M_STONE)
+	_prism(fin, minf(top.call(f0), top.call(f1)) - 1.0, hi + 20.0, col, col.lightened(0.2), M_PAVILION + 0.96875, M_STONE)
 
 
 ## Warsaw Unit's black strips (the photo report): a 4.5 m strip at each end and in the middle of
-## every long face, 0.15 m proud of the glass, from `y0` to `y1`.
+## every long face, 0.15 m proud of the glass. Solid cladding has no occupied panes on either path.
 func _tower_strips(poly: PackedVector2Array, y0: float, y1: float, col: Color, c := Vector2.ZERO, s0 := 1.0, s1 := 1.0) -> void:
 	var longest := 0.0
 	for i in poly.size():
@@ -2006,11 +2049,11 @@ func _tower_strips(poly: PackedVector2Array, y0: float, y1: float, col: Color, c
 			var p1 := a + e * (t + 4.5)
 			var strip := PackedVector2Array([p0, p1, p1 + o, p0 + o])
 			if absf(s0 - 1.0) < 0.0005 and absf(s1 - 1.0) < 0.0005:
-				_prism(strip, y0, y1, col, col, M_SKIN + float(S_DARK) / 16.0, M_STONE)
+				_prism(strip, y0, y1, col, col, M_STONE, M_STONE)
 			else:
 				# RD-1: on the tapering shaft the strip leans in with the glass.
 				var keep := _mode
-				_mode = M_SKIN + float(S_DARK) / 16.0
+				_mode = M_STONE
 				_frustum(_scaled(strip, c, s0), y0, _scaled(strip, c, s1), y1, col)
 				_mode = keep
 
@@ -2479,7 +2522,7 @@ func _chamfered_top(poly: PackedVector2Array, roof_y: float, wall: Color) -> voi
 		var shrunk := Geometry2D.offset_polygon(poly, -inset)
 		if shrunk.is_empty():
 			return
-		_prism(shrunk[0], y, y + 2.2, wall, wall.darkened(0.1), M_SKIN + float(S_TILE) / 16.0, M_STONE)
+		_prism(shrunk[0], y, y + 2.2, wall, wall.darkened(0.1), skin_use(S_TILE, Use.SERVICE), M_STONE)
 		y += 2.2
 
 
@@ -2779,6 +2822,7 @@ func _babka_into_yard(mid: Vector2, out: Vector2, block: PackedVector2Array) -> 
 ## The office block's street face on the current front: green shop fronts, nine floors of
 ## square windows each in its darker coffer (3D Tiles face 073: six to a 22 m face), a parapet band.
 func _babka_office(width: float, g: float, top: float) -> void:
+	kit_use(Use.OFFICE)
 	if width < 3.0:
 		return
 	kit_shop_band(0.3, width - 0.3, g + 0.4, g + BABKA_GROUND - 0.9, 3.7, PAL_GLASS_NAVY)
@@ -2796,6 +2840,7 @@ func _babka_office(width: float, g: float, top: float) -> void:
 ## 10 m or so), white-framed two-leaf windows; `cream` gives the west wing its plaster, solid
 ## cream balcony fronts and the two white top floors, else white walls and screen railings.
 func _babka_flats(width: float, g: float, top: float, cream: bool) -> void:
+	kit_use(Use.FLAT)
 	if width < 3.0:
 		return
 	var wall := BABKA_CREAM if cream else BABKA_WHITE
@@ -3302,10 +3347,10 @@ func _lim_podium(outer: PackedVector2Array, ground: PackedVector2Array, louvre: 
 	_mode = M_STONE
 	_cap(outer, g + LIM_RIBBON.x, LIM_PANEL.darkened(0.2))
 	var ribbon := _largest(Geometry2D.offset_polygon(outer, -0.3, Geometry2D.JOIN_MITER))
-	_prism(ribbon, g + LIM_RIBBON.x, g + LIM_RIBBON.y, LIM_RIBBON_GLASS, none, M_SKIN + float(S_DARK) / 16.0)
+	_prism(ribbon, g + LIM_RIBBON.x, g + LIM_RIBBON.y, LIM_RIBBON_GLASS, none, skin_use(S_DARK, Use.RETAIL))
 	_prism(outer, g + LIM_RIBBON.y, g + LIM_TOP, LIM_PANEL, LIM_ROOF, panels, M_STONE)
 	if louvre.size() >= 3:
-		_prism(louvre, g + LIM_TOP, g + LIM_LOUVRE_TOP, LIM_LOUVRE, Color("#5c5f62"), M_SKIN + float(S_FINS) / 16.0, M_STONE)
+		_prism(louvre, g + LIM_TOP, g + LIM_LOUVRE_TOP, LIM_LOUVRE, Color("#5c5f62"), skin_use(S_FINS, Use.SERVICE), M_STONE)
 	_collide(outer)
 	# The street face: the longest edge facing north-west to north (Aleje Jerozolimskie), measured
 	# from its west end.
@@ -4220,24 +4265,27 @@ func _spire(outline: PackedVector2Array, g: float, glass: Color, roof: Color, sk
 	var lobby := PackedVector2Array()
 	for q in foot:
 		lobby.append(c + (q - c) * 0.9)
-	_prism(lobby, g - 0.4, g + SPIRE_LOBBY, SPIRE_LOBBY_GLASS, Color(0, 0, 0, 0), M_PAVILION + 0.5, M_STONE)
-	# The shaft.
+	_prism(lobby, g - 0.4, g + SPIRE_LOBBY, SPIRE_LOBBY_GLASS, Color(0, 0, 0, 0), M_PAVILION, M_STONE)
+	## Reference the base perimeter at every ring so windows and their night ranks line up.
+	var perimeter := PackedFloat32Array([0.0])
+	for i in base.size():
+		perimeter.append(perimeter[i] + base[i].distance_to(base[(i + 1) % base.size()]))
+	_mode = kit_glass_mode(GlassProfiles.SPIRE_SHAFT)
 	for s in SPIRE_RINGS.size() - 1:
 		var h0: float = SPIRE_RINGS[s]
 		var h1: float = SPIRE_RINGS[s + 1]
 		var r0 := SpireMotion.ring(base, h0)
 		var r1 := SpireMotion.ring(base, h1)
-		_mode = skin
-		var run := 0.0
 		for i in base.size():
 			var j := (i + 1) % base.size()
-			var e := (r0[j] - r0[i]).normalized()
-			var o := Vector2(e.y, -e.x) if cw else Vector2(-e.y, e.x)
-			var length := r0[i].distance_to(r0[j])
-			_quad(Vector3(r0[i].x, g + h0, r0[i].y), Vector3(r0[j].x, g + h0, r0[j].y), Vector3(r1[j].x, g + h1, r1[j].y),
-					Vector3(r1[i].x, g + h1, r1[i].y), Vector3(o.x, 0.0, o.y), glass, Vector2(run, h0),
-					Vector2(run + length, h0), Vector2(run + length, h1), Vector2(run, h1), SPIRE_TOP)
-			run += length
+			var a := Vector3(r0[i].x, g + h0, r0[i].y)
+			var b := Vector3(r0[j].x, g + h0, r0[j].y)
+			var d := Vector3(r1[i].x, g + h1, r1[i].y)
+			var e := Vector3(r1[j].x, g + h1, r1[j].y)
+			## The loft's taper changes the actual face normal at each band.
+			var normal := (b - a).cross(d - a).normalized()
+			_quad(a, b, e, d, normal if cw else -normal, glass, Vector2(perimeter[i], h0),
+					Vector2(perimeter[i + 1], h0), Vector2(perimeter[i + 1], h1), Vector2(perimeter[i], h1), SPIRE_TOP)
 	_mode = keep
 	_spire_fins(base, c, axis, g)
 	_spire_crown(base, c, axis, g, glass, skin)
@@ -5733,10 +5781,10 @@ func _build_prosta32(site: Dictionary) -> void:
 	var g := _g
 	# The podium: four storeys of glass in floor bands, a plain grey roof.
 	for q in low:
-		_prism(q, g - 0.5, g + 14.2, P32_PODIUM, P32_ROOF, M_SKIN + float(S_BANDS) / 16.0, M_STONE)
+		_prism(q, g - 0.5, g + 14.2, P32_PODIUM, P32_ROOF, skin_use(S_BANDS, Use.OFFICE), M_STONE)
 		_parapet(q, g + 14.2, 0.8, P32_ROOF.lightened(0.2))
 	# The tower: blue mirror glass all round, a grey roof with a parapet and a plant box.
-	_prism(tower, g - 0.5, g + P32_H, P32_GLASS, P32_ROOF, M_SKIN + float(S_MIRROR) / 16.0, M_STONE)
+	_prism(tower, g - 0.5, g + P32_H, P32_GLASS, P32_ROOF, skin_use(S_MIRROR, Use.OFFICE), M_STONE)
 	_parapet(tower, g + P32_H, 1.1, P32_ROOF.lightened(0.25))
 	_no_roof = true
 	var c := _centre(tower)
@@ -5868,12 +5916,12 @@ func _build_lucka(site: Dictionary) -> void:
 		var q := _pts(bld["p"])
 		var h := float(bld["h"])
 		if h >= 95.0:
-			_prism(q, g - 0.5, g + LUCKA_GREY_FROM, LUCKA_WHITE, none, M_SKIN + float(S_PUNCHED) / 16.0)
-			_prism(q, g + LUCKA_GREY_FROM, g + LUCKA_TOWER_H, LUCKA_GREY, LUCKA_ROOF, M_SKIN + float(S_PUNCHED) / 16.0, M_STONE)
+			_prism(q, g - 0.5, g + LUCKA_GREY_FROM, LUCKA_WHITE, none, skin_use(S_PUNCHED, Use.FLAT))
+			_prism(q, g + LUCKA_GREY_FROM, g + LUCKA_TOWER_H, LUCKA_GREY, LUCKA_ROOF, skin_use(S_PUNCHED, Use.FLAT), M_STONE)
 			_parapet(q, g + LUCKA_TOWER_H, 1.0, LUCKA_GREY.lightened(0.15))
 			_lucka_sign(q, g + LUCKA_TOWER_H)
 		else:
-			_prism(q, g - 0.5, g + h, LUCKA_WHITE, LUCKA_ROOF, M_SKIN + float(S_PUNCHED) / 16.0, M_STONE)
+			_prism(q, g - 0.5, g + h, LUCKA_WHITE, LUCKA_ROOF, skin_use(S_PUNCHED, Use.FLAT), M_STONE)
 			_parapet(q, g + h, 1.0, LUCKA_WHITE)
 		_collide(q)
 		pocket_rings.append(q)
@@ -6011,13 +6059,13 @@ func _build_prosta28(site: Dictionary) -> void:
 		stack = PackedVector2Array()
 	# The base: the lobby's dark glass 1.2 m in, the columns and X braces on the line of the glass above.
 	var lobby := _largest(Geometry2D.offset_polygon(tower, -1.2, Geometry2D.JOIN_MITER))
-	_prism(lobby, g - 0.5, g + P28_BASE, P28_LOBBY, none, M_SKIN + float(S_DARK) / 16.0)
+	_prism(lobby, g - 0.5, g + P28_BASE, P28_LOBBY, none, skin_use(S_DARK, Use.LOBBY))
 	_p28_base(glass, g)
 	# The glass shaft: to the north terrace's level all round, the upper part (OSM's) on to the top.
 	var u_ring := _largest(Geometry2D.intersect_polygons(upper, glass)) if upper.size() >= 3 else PackedVector2Array()
-	_prism(glass, g + P28_BASE, g + P28_LOW, P28_GLASS, P28_ROOF, M_SKIN + float(S_FINS) / 16.0, M_STONE)
+	_prism(glass, g + P28_BASE, g + P28_LOW, P28_GLASS, P28_ROOF, skin_use(S_FINS, Use.OFFICE), M_STONE)
 	if u_ring.size() >= 3:
-		_prism(u_ring, g + P28_LOW, g + P28_HIGH, P28_GLASS, P28_ROOF, M_SKIN + float(S_FINS) / 16.0, M_STONE)
+		_prism(u_ring, g + P28_LOW, g + P28_HIGH, P28_GLASS, P28_ROOF, skin_use(S_FINS, Use.OFFICE), M_STONE)
 		_p28_terrace(glass, u_ring, g + P28_LOW)
 		# The stone crown, set back 3 m on the north (a second planted step) and 1.5 m elsewhere.
 		var crown := _largest(Geometry2D.offset_polygon(u_ring, -1.5, Geometry2D.JOIN_MITER))
@@ -6028,15 +6076,15 @@ func _build_prosta28(site: Dictionary) -> void:
 			_prism(crown, g + P28_HIGH, g + P28_TOP, P28_CROWN, P28_ROOF.lightened(0.1), M_STONE, M_STONE)
 			_p28_terrace(u_ring, crown, g + P28_HIGH)
 	else:
-		_prism(glass, g + P28_LOW, g + P28_HIGH, P28_GLASS, P28_ROOF, M_SKIN + float(S_FINS) / 16.0, M_STONE)
+		_prism(glass, g + P28_LOW, g + P28_HIGH, P28_GLASS, P28_ROOF, skin_use(S_FINS, Use.OFFICE), M_STONE)
 	_parapet(glass, g + P28_LOW, 1.1, Color("#c9dcdc"))
 	# The stone stack on the west end, in two steps (the outer one lower).
 	if stack.size() >= 3:
-		_prism(stack, g + P28_BASE, g + float(P28_STACK[1]), P28_STONE, P28_ROOF, M_SKIN + float(S_PUNCHED) / 16.0, M_STONE)
+		_prism(stack, g + P28_BASE, g + float(P28_STACK[1]), P28_STONE, P28_ROOF, skin_use(S_PUNCHED, Use.OFFICE), M_STONE)
 		var inner := _largest(Geometry2D.intersect_polygons(stack, PackedVector2Array([fa - u * 4.5 - north * far,
 				fa - north * far, fa + north * far, fa - u * 4.5 + north * far])))
 		if inner.size() >= 3:
-			_prism(inner, g + float(P28_STACK[1]), g + float(P28_STACK[0]), P28_STONE, P28_ROOF, M_SKIN + float(S_PUNCHED) / 16.0, M_STONE)
+			_prism(inner, g + float(P28_STACK[1]), g + float(P28_STACK[0]), P28_STONE, P28_ROOF, skin_use(S_PUNCHED, Use.OFFICE), M_STONE)
 	# PROSTO, small and red, high on the east face.
 	var ea := Vector2.ZERO
 	var eb := Vector2.ZERO
@@ -6276,7 +6324,7 @@ func _forest_tower(poly: PackedVector2Array, g: float) -> void:
 		if slab.size() < 3:
 			continue
 		var top := g + float(s[2])
-		_prism(slab, g, top - FOREST_CROWN, FOREST_GLASS, Color(0, 0, 0, 0), M_SKIN + S_DARK / 16.0, M_STONE)
+		_prism(slab, g, top - FOREST_CROWN, FOREST_GLASS, Color(0, 0, 0, 0), skin_use(S_DARK, Use.OFFICE), M_STONE)
 		_prism(slab, top - FOREST_CROWN, top, FOREST_CROWN_COL, FOREST_BLACK.lightened(0.08), M_STONE, M_STONE)
 		if float(s[2]) >= 119.0:
 			# The south slab: the colour fins on all its faces, then the name in its crown.
@@ -6376,12 +6424,12 @@ func _forest_boat(slab: PackedVector2Array, c: Vector2, top: float) -> void:
 ## back 1.6 m, and on its roof the garden (or, on the 27.4 m wing, the terrace with its crowd).
 func _forest_wing(poly: PackedVector2Array, g: float, h: float, terrace: bool) -> void:
 	var glass_top := g + h - 4.0
-	_prism(poly, g, glass_top, FOREST_LOW, FOREST_GREEN.darkened(0.1), M_SKIN + S_FINS / 16.0, M_STONE)
+	_prism(poly, g, glass_top, FOREST_LOW, FOREST_GREEN.darkened(0.1), kit_glass_mode(GlassProfiles.FOREST_WINGS), M_STONE)
 	_forest_fins(poly, g + 4.0, glass_top, 1.5, 0.34, 0.12, h)
 	var top_ring := _largest(Geometry2D.offset_polygon(poly, -1.6, Geometry2D.JOIN_MITER))
 	if top_ring.size() < 3:
 		return
-	_prism(top_ring, glass_top, g + h, FOREST_BLACK, FOREST_GREEN, M_SKIN + S_DARK / 16.0, M_STONE)
+	_prism(top_ring, glass_top, g + h, FOREST_BLACK, FOREST_GREEN, M_STONE, M_STONE)
 	# The planted ledge's hedge along the glass edge (the photos' green line over the fins).
 	_no_roof = true
 	var hedge := _largest(Geometry2D.offset_polygon(poly, -0.5, Geometry2D.JOIN_MITER))
@@ -6650,12 +6698,6 @@ const T22_GUT := [205.0, 282.0, 108.0, 178.0, 20.0]
 const T22_HALL := [118.0, 198.0, 146.0, 200.0, 15.0]
 const T22_PAVILION := [108.0, 200.0, 204.0, 218.0, 6.0]
 const T22_PARK := [125.0, 208.0, 224.0, 276.0, 0.0]
-## The octagon office at Pańska and Miedziana (the plan's ring with a court): its box in the frame
-## (the map has it as the building site's cores and slabs, F's 2026-11-03 screenshot), centre,
-## half size, corner cut, the court's half size and cut, height. The renders: white bands, a
-## set-back top storey, a planted court.
-const T22_OCT := [40.0, 124.0, 218.0, 302.0, 31.0]
-const T22_OCT_C := Vector2(82.0, 259.5)
 ## The old printing hall's whole mapped outline (u 108..201, v 141..220) goes: the frame, the
 ## garden and the pavilion stand in it.
 const T22_DSP := [106.0, 203.0, 139.0, 222.0, 0.0]
@@ -6719,7 +6761,7 @@ func _t22_cell(u0: float, u1: float, v0: float, v1: float, dy: float, col: Color
 func _find_towarowa22() -> void:
 	var zone: Array = []
 	for r: Array in [T22_AFI, T22_PODIUM, T22_WHITE, T22_PINK, T22_PINK_LOW, T22_DARK, T22_DUO, T22_DUO_B,
-			T22_TANKS, T22_GUT, T22_DSP, T22_PARK, T22_OCT]:
+			T22_TANKS, T22_GUT, T22_DSP, T22_PARK]:
 		zone.append(_t22_rect(r))
 	_add_site("towarowa22", zone)
 	# The 2023 laser scan's trees on the building site stay out of the new blocks.
@@ -6727,8 +6769,6 @@ func _find_towarowa22() -> void:
 			T22_TANKS, T22_GUT, T22_DSP]:
 		var poly := _t22_rect(r, 1.5)
 		tree_free.append([poly, 0.0, _box_of([poly])])
-	var oct := _t22_rect(T22_OCT, 1.0)
-	tree_free.append([oct, 0.0, _box_of([oct])])
 
 
 func _build_towarowa22(_site: Dictionary) -> void:
@@ -6769,8 +6809,6 @@ func _build_towarowa22(_site: Dictionary) -> void:
 	_t22_ground([0.0, 260.0, 0.0, 95.0], 0.15, Color("#cfc6b6"))
 	_t22_ground([88.0, 292.0, 100.0, 222.0], 0.15, Color("#cfc6b6"))
 	_t22_ground([122.0, 211.0, 222.0, 280.0], 0.15, Color("#cfc6b6"))
-	_t22_ground([8.0, 122.0, 222.0, 310.0], 0.15, Color("#cfc6b6"))
-	_t22_ground([8.0, 88.0, 212.0, 222.0], 0.15, Color("#cfc6b6"))
 	_t22_ground([122.0, 215.0, 280.0, 314.0], 0.15, Color("#cfc6b6"))
 	_t22_ground([0.0, 8.0, 95.0, 312.0], 0.15, Color("#cfc6b6"))
 	_t22_ground([97.0, 282.0, 95.0, 106.0], 0.18, T22_PAVING)
@@ -6778,7 +6816,6 @@ func _build_towarowa22(_site: Dictionary) -> void:
 	_no_roof = false
 	_t22_hall(g)
 	_t22_park(g)
-	_t22_octagon()
 	_t22_crane(g)
 	_mode = M_STONE
 
@@ -6936,65 +6973,6 @@ func _t22_diag(a: Vector2, b: Vector2, ya: float, yb: float) -> void:
 
 
 ## Park Słowa: a lawn with a looping path, a playground's soft disc and trees.
-## The octagon office (see T22_OCT): a rounded octagon ring of white bands round a planted
-## court, the top storey set back 2.5 m. Built on its own ground (the plot's corner sits lower).
-func _t22_octagon() -> void:
-	var outer := _t22_oct_ring(40.0, 13.0)
-	var court := _t22_oct_ring(16.0, 6.0)
-	var g0 := _ground_under(outer)
-	_g = g0
-	var top := g0 + float(T22_OCT[4])
-	var step := top - 3.5
-	var white := Color("#eeece6")
-	var skin := M_SKIN + S_SLAB / 16.0
-	_mode = skin
-	var run := 0.0
-	for i in outer.size():
-		var a := outer[i]
-		var b := outer[(i + 1) % outer.size()]
-		_wall(a, b, g0 - 0.5, step, _out(outer, a, b), white, run)
-		run += a.distance_to(b)
-	var upper: PackedVector2Array = Geometry2D.offset_polygon(outer, -2.5)[0]
-	run = 0.0
-	for i in upper.size():
-		var a := upper[i]
-		var b := upper[(i + 1) % upper.size()]
-		_wall(a, b, step, top, _out(upper, a, b), white, run)
-		run += a.distance_to(b)
-	run = 0.0
-	for i in court.size():
-		var a := court[i]
-		var b := court[(i + 1) % court.size()]
-		_wall(a, b, g0 - 0.5, top, -_out(court, a, b), white, run)
-		run += a.distance_to(b)
-	_mode = M_STONE
-	_cap_holes(outer, [upper], step, Color("#d9d7d0"))
-	_cap_holes(upper, [court], top, Color("#d9d7d0"))
-	_collide(outer)
-	# The court: a lawn and a ring of young trees.
-	_cap(court, g0 + 0.3, T22_GREEN.lightened(0.05))
-	for k in 6:
-		var p := _wl(T22_OCT_C + Vector2.from_angle(TAU * k / 6.0) * 10.0)
-		var gt: float = map.terrain_height(p.x, p.y)
-		_prism(_square(p, 0.15), maxf(gt, g0 + 0.3) - 0.2, maxf(gt, g0 + 0.3) + 2.5, Color("#6b5a48"), Color(0, 0, 0, 0))
-		_pyramid(_circle(p, 1.8, 5), maxf(gt, g0 + 0.3) + 2.2, maxf(gt, g0 + 0.3) + 6.5, T22_GREEN.darkened(0.1 * (k % 2)))
-
-
-## A rounded octagon in the plan round T22_OCT_C: `half` to each side, the corners cut by `cut`
-## and rounded with one extra point.
-func _t22_oct_ring(half: float, cut: float) -> PackedVector2Array:
-	var out := PackedVector2Array()
-	for k in 4:
-		var ang := TAU * k / 4.0
-		var d := Vector2.from_angle(ang)
-		var s := Vector2(-d.y, d.x)
-		var corner := d + s
-		out.append(_wl(T22_OCT_C + d * half - s * (half - cut)))
-		out.append(_wl(T22_OCT_C + d * half + s * (half - cut)))
-		out.append(_wl(T22_OCT_C + corner * (half - cut * 0.42)))
-	return out
-
-
 func _t22_park(g: float) -> void:
 	var r := T22_PARK
 	_no_roof = true
@@ -7179,6 +7157,7 @@ func _find_gbc() -> void:
 
 
 func _build_gbc(site: Dictionary) -> void:
+	kit_use(Use.OFFICE)
 	var parts: Array = site["parts"]
 	_g = INF
 	for bld in parts:
@@ -7194,7 +7173,7 @@ func _build_gbc(site: Dictionary) -> void:
 		var ring: PackedVector2Array = vol[0]
 		var top: float = g + float(vol[1])
 		_prism(ring, g - 0.4, g + 5.0, GBC_GLASS.lightened(0.15), none, M_PAVILION)
-		_prism(ring, g + 5.0, top - 1.2, GBC_GLASS, none, M_SKIN + S_GRID / 16.0)
+		_prism(ring, g + 5.0, top - 1.2, GBC_GLASS, none, skin_use(S_GRID, Use.OFFICE))
 		_prism(ring, top - 1.2, top, GBC_DARK, vol[2], M_STONE, M_STONE)
 	for piece: PackedVector2Array in Geometry2D.offset_polygon(tall, -5.0):
 		if _area(piece) > 80.0:
@@ -7386,7 +7365,7 @@ func _build_novotel(zone: PackedVector2Array) -> void:
 	_g = _ground_under(zone)
 	var g := _g
 	var none := Color(0, 0, 0, 0)
-	var skin := M_SKIN + float(S_TILE) / 16.0
+	var skin := skin_use(S_TILE, Use.HOTEL)
 	var y0 := g + NV_PODIUM
 	var top := g + NV_ROOF
 	# The shaft: the long faces in three pieces (windows, the core's blank 6.2 m strip, windows),
@@ -7610,11 +7589,10 @@ func _build_cosmopolitan(zone: PackedVector2Array, spec: Dictionary) -> void:
 	_g = _ground_under(zone)
 	var g := _g
 	var none := Color(0, 0, 0, 0)
-	var grid := M_SKIN + float(S_GRID) / 16.0
-	var bands := M_SKIN + float(S_BANDS) / 16.0
-	var dark := M_SKIN + float(S_DARK) / 16.0
+	var bands := skin_use(S_BANDS, Use.RETAIL)
+	var dark := skin_use(S_DARK, Use.SERVICE)
 	var frame := M_SKIN + float(S_FRAME) / 16.0
-	var ribbon := M_SKIN + float(S_RIBBON) / 16.0
+	var ribbon := skin_use(S_RIBBON, Use.SERVICE)
 	var shaft := _ic_ring(CS_SHAFT)
 	var strip := _ic_ring(CS_STRIP)
 	# The podium: the whole mapped plot and the east wing, four glass storeys in bands, a pale terrace roof.
@@ -7631,8 +7609,13 @@ func _build_cosmopolitan(zone: PackedVector2Array, spec: Dictionary) -> void:
 	if box.size() == 1:
 		_prism(box[0], g + CS_PODIUM, g + CS_PODIUM + 5.0, Color("#7e9a98"), Color("#b6bbb9"), M_PAVILION + 0.5, M_STONE)
 	# The shaft over the podium and the strip over the street, one glass skin; the strip's red soffit.
-	_prism(shaft, g + CS_PODIUM, g + CS_TOP - CS_CROWN, CS_GLASS, none, ribbon, M_STONE)
-	_prism(strip, g + CS_SOFFIT, g + CS_TOP - CS_CROWN, CS_GLASS, none, ribbon, M_STONE)
+	var curtain := kit_glass_mode(GlassProfiles.COSMOPOLITAN_SHAFT)
+	_prism(shaft, g + CS_PODIUM, g + CS_TOP - CS_CROWN, CS_GLASS, none, curtain, M_STONE)
+	# The strip's first corner is the shaft's fourth. Continue the exterior run there.
+	var strip_run := 0.0
+	for i in range(1, shaft.size()):
+		strip_run += shaft[i - 1].distance_to(shaft[i])
+	_prism(strip, g + CS_SOFFIT, g + CS_TOP - CS_CROWN, CS_GLASS, none, curtain, M_STONE, strip_run)
 	# The shaft and the overhang are solid to the helicopter as well; the collision faces want the same
 	# winding as the mapped outline's.
 	for pair: Array in [[shaft, g], [strip, g + CS_SOFFIT]]:
@@ -7701,10 +7684,11 @@ const WIDOK_SLOT_S := [Vector2(-749.4, 378.5), Vector2(-767.0, 383.3)]
 
 
 func _build_widok(zone: PackedVector2Array) -> void:
+	kit_use(Use.OFFICE)
 	_g = _ground_under(zone)
 	var g := _g
 	var none := Color(0, 0, 0, 0)
-	var grid := M_SKIN + float(S_GRID) / 16.0
+	var grid := skin_use(S_GRID, Use.OFFICE)
 	var parts := _parts_in(zone, func(b: Dictionary) -> bool: return float(b["h"]) > float(b["mh"]) + 0.5)
 	var body := PackedVector2Array()
 	var base := PackedVector2Array()
@@ -7723,7 +7707,7 @@ func _build_widok(zone: PackedVector2Array) -> void:
 			_prism(_circle(_centre(poly), 0.25, 8), g - 0.4, g + h, WIDOK_ROOF, WIDOK_ROOF, M_STONE, M_STONE)
 			continue
 		var top := WIDOK_GREEN if h > 14.0 else WIDOK_ROOF.darkened(0.2)
-		var mode := M_STONE if str(b.get("kind", "")) == "service" else M_SKIN + float(S_DARK) / 16.0
+		var mode := M_STONE if str(b.get("kind", "")) == "service" else skin_use(S_DARK, Use.OFFICE)
 		_prism(poly, g + float(b["mh"]) - (0.4 if float(b["mh"]) < 0.5 else 0.0), g + h, WIDOK_PODIUM, top, mode, M_STONE)
 		_collide(poly)
 	if body.size() < 3:
@@ -7751,7 +7735,7 @@ func _build_widok(zone: PackedVector2Array) -> void:
 	if core.size() >= 3:
 		var inset := Geometry2D.offset_polygon(core, -1.2, Geometry2D.JOIN_MITER)
 		var c: PackedVector2Array = inset[0] if inset.size() == 1 else core
-		_prism(c, g + WIDOK_LIFT, g + WIDOK_CORE, WIDOK_CORE_GLASS, WIDOK_ROOF, M_SKIN + float(S_BANDS) / 16.0, M_STONE)
+		_prism(c, g + WIDOK_LIFT, g + WIDOK_CORE, WIDOK_CORE_GLASS, WIDOK_ROOF, skin_use(S_BANDS, Use.OFFICE), M_STONE)
 	_collide(body)
 	if high.size() >= 3:
 		var roof_y := func(_q: Vector2) -> float: return g + WIDOK_HIGH + 1.5
@@ -8295,3 +8279,377 @@ func _life_building_fronts(podium: PackedVector2Array, shaft: PackedVector2Array
 				kit_shopfront(u, _g + 0.25, _g + 4.55,
 						minf(1.65, width * 0.36 / pattern.size()), frame, glass, plinth.darkened(0.23))
 			kit_shade(0.22, width - 0.22, _g + 8.55, 0.34, plinth)
+
+
+# --- Atlas Tower (Al. Jerozolimskie 123A, 1999, 116 m) ----------------------------------------
+
+## Rebuilt 2026-12-20 from Street View, Mapillary, Commons, fotopolska and GUGiK orthophoto
+## (spec docs/landmarks/specs/atlas-tower.md). White ceramic-tiled podium with a proud flat
+## mirror-blue entrance bay and recessed 2-storey glazed ground/first floor curving at the NE
+## corner; 112 m main shaft with a dark mirror-blue NNW cylinder topped by three overhanging
+## white ring spandrels, a wide west curtain wall framed by white piers, a symmetric south face,
+## and a stepped 116 m east wing with three slim north slots and one wide south bay. The 112 m
+## NNW roof and 112-116 m crown drum stay exact for `level26_club`.
+const ATLAS_WHITE := Color("#e7e9e5")        # ceramic tile piers and podium walls (commons_2019, SV h154)
+const ATLAS_CURTAIN := Color("#244b86")      # west/south curtain walls and east wide bay (S_DARK grid)
+const ATLAS_MIRROR := Color("#1d3c6e")       # NNW mirror-blue cylinder and slim dark slots (commons_2026)
+const ATLAS_ENTRANCE := Color("#2b62b0")     # proud bright-blue avenue entrance glass (SV h154)
+const ATLAS_SHOP := Color("#2a4d70")         # 2-storey podium ground-floor glazing (SV h154, h114)
+const ATLAS_STEEL := Color("#252c35")        # ATLAS TOWER lettering and entrance gable frame (SV h154)
+const ATLAS_PLINTH := Color("#555a60")       # podium dark granite base plinth on side/back walls
+const ATLAS_ROOF_GRAVEL := Color("#5a5d5f")  # 112 m shaft gravel roof (ortho.jpg)
+const ATLAS_ROOF_EAST := Color("#9ea2a4")    # 116 m east plant roof membrane (ortho.jpg)
+const ATLAS_DRUM_ROOF := Color("#d8dad7")    # 116 m club drum pale flat roof (ortho.jpg)
+const ATLAS_PODIUM_H := 16.5
+const ATLAS_PODIUM_SHOP_H := 7.0             # 2-storey recessed glazed ground+first floor (SV h154, h114)
+const ATLAS_RING_Y0 := 101.0                 # 3 overhanging white rings + 2 dark bands, 101..112 m
+const ATLAS_SHAFT_H := 112.0
+const ATLAS_EAST_H := 116.0
+
+
+func _atlas_clean_ring(poly: PackedVector2Array, min_edge: float) -> PackedVector2Array:
+	var src := kit_ccw(poly)
+	if src.size() <= 4:
+		return src
+	var out := PackedVector2Array()
+	for p in src:
+		if out.is_empty() or out[-1].distance_to(p) >= min_edge:
+			out.append(p)
+	if out.size() > 3 and out[0].distance_to(out[-1]) < min_edge * 0.6:
+		out.remove_at(out.size() - 1)
+	return kit_ccw(out)
+
+
+## Builds the north Al. Jerozolimskie podium frontage, recessed 2-storey glazed base with
+## curved NE corner column, square tile joints, proud flat mirror-blue entrance bay, dark
+## triangular peaked canopy, and ATLAS TOWER entrance fascia (SV h154, h114, h194, Mapillary).
+func _atlas_podium(pod_ring: PackedVector2Array, g: float) -> void:
+	var keep := _mode
+	var lobby_mode := M_PAVILION + 0.5
+	var shop_y := g + ATLAS_PODIUM_SHOP_H
+	var pod_top := g + ATLAS_PODIUM_H
+	# Upper podium: white ceramic-tiled walls from y = 7.0 to 16.5 m round the whole outline,
+	# plus full-height white wall down to ground on the west neighbour side and south back.
+	var inset := Geometry2D.offset_polygon(pod_ring, -1.4, Geometry2D.JOIN_MITER)
+	var shop_ring: PackedVector2Array = kit_ccw(inset[0]) if inset.size() == 1 else pod_ring
+	# Upper white box (7.0..16.5 m) and roof cap at 16.5 m.
+	_prism(pod_ring, shop_y, pod_top, ATLAS_WHITE, ATLAS_ROOF_EAST, M_STONE, M_STONE)
+	# Recessed 2-storey glazed base (0..7.0 m) on the inset ring, with a mid-height transom band.
+	for i in shop_ring.size():
+		var a := shop_ring[i]
+		var b := shop_ring[(i + 1) % shop_ring.size()]
+		var out := _out(shop_ring, a, b)
+		var is_street := out.y < 0.25 or out.x > 0.35
+		_mode = lobby_mode if is_street else M_STONE
+		_wall(a, b, g - 0.4, shop_y, out, ATLAS_SHOP if is_street else ATLAS_WHITE)
+		if is_street:
+			# Crisp dark horizontal transom between ground and first floor (~3.6 m) and top soffit shade.
+			var w := kit_front_out(a, b, out)
+			kit_face(0.0)
+			_kquad(0.0, w, g + 3.45, g + 3.85, 0.04, ATLAS_STEEL)
+			_kquad(0.0, w, shop_y - 0.35, shop_y, 0.04, ATLAS_STEEL)
+		else:
+			# West/south podium side/back wall: dark granite plinth strip at pavement level.
+			var w := kit_front_out(a, b, out)
+			kit_face(0.0)
+			_kquad(0.0, w, g, g + 0.8, 0.04, ATLAS_PLINTH)
+	# Soffit under the cantilevered upper white podium: exact non-overlapping difference pod_ring \ shop_ring.
+	_mode = M_STONE
+	var soffit_col := ATLAS_WHITE.darkened(0.26)
+	for piece: PackedVector2Array in Geometry2D.clip_polygons(pod_ring, shop_ring):
+		if piece.size() < 3 or Geometry2D.is_polygon_clockwise(piece):
+			continue
+		var idx := Geometry2D.triangulate_polygon(piece)
+		for k in range(0, idx.size(), 3):
+			var p0 := piece[idx[k]]
+			var p1 := piece[idx[k + 1]]
+			var p2 := piece[idx[k + 2]]
+			_tri(Vector3(p0.x, shop_y, p0.y), Vector3(p2.x, shop_y, p2.y), Vector3(p1.x, shop_y, p1.y),
+					Vector3.DOWN, soffit_col, Vector2(-1, -1), Vector2(-1, -1), Vector2(-1, -1), -1.0, false)
+	# Low white roof parapet around the 16.5 m podium roof rim.
+	kit_ledge_ring(pod_ring, pod_top, 0.55, ATLAS_WHITE, 0.06)
+	# Straight north avenue front: (-2256.9, 999.0) -> (-2230.4, 990.0), ~28.0 m facing NNW.
+	var nw_pt := Vector2(-2256.9, 999.0)
+	var ne_pt := Vector2(-2230.4, 990.0)
+	var ave_out := Vector2(-0.324, -0.946).normalized()
+	var ave_w := kit_front_out(nw_pt, ne_pt, ave_out)
+	kit_face(0.0)
+	# Ensure local u=0 is NW (west end, by Jerozolimskie 125) and u=ave_w is NE (curved corner).
+	var flipped := _o.distance_to(ne_pt) < _o.distance_to(nw_pt)
+	# Entrance bay sits centred at u ~ 13.8 m (width 6.6 m: 10.5..17.1 m from NW corner).
+	var e0 := ave_w - 17.1 if flipped else 10.5
+	var e1 := ave_w - 10.5 if flipped else 17.1
+	var em := (e0 + e1) * 0.5
+	# Square ceramic tile grid on both upper white podium wings flanking the entrance bay.
+	kit_joints(0.2, e0 - 0.1, shop_y + 0.1, pod_top - 0.1, 1.65, 1.65, ATLAS_WHITE)
+	kit_joints(e1 + 0.1, ave_w - 0.2, shop_y + 0.1, pod_top - 0.1, 1.65, 1.65, ATLAS_WHITE)
+	# Freestanding white square corner column tucked cleanly under the NE overhang soffit (SV h114, h154).
+	var col_u := 1.0 if flipped else ave_w - 1.0
+	_kbox(col_u - 0.50, col_u + 0.50, -1.30, -0.25, g - 0.4, shop_y, ATLAS_WHITE)
+	# Proud flat mirror-blue entrance bay (v = 0..0.75 m, y = 5.3..17.5 m, 1 m taller than podium).
+	var bay_top := g + 17.5
+	var fascia_y0 := g + 4.0
+	var fascia_y1 := g + 5.3
+	_kbox(e0, e1, -1.45, 0.75, fascia_y1, bay_top, ATLAS_ENTRANCE, M_STONE)
+	# Front face of the blue entrance bay: 4x4 bright reflective blue curtain grid (dark reflective
+	# glass at night with two cool-lit atrium panes so the night ladder stays clean over the lit lobby).
+	kit_face(0.75)
+	kit_curtain_grid(e0 + 0.08, e1 - 0.08,
+			[fascia_y1 + 0.08, g + 8.3, g + 11.35, g + 14.4, bay_top - 0.08],
+			4, ATLAS_ENTRANCE, ATLAS_STEEL, [Vector2i(1, 0), Vector2i(2, 0)],
+			M_PAVILION + 0.9375, 0.09, 0.10, false, M_PAVILION + 0.96875)
+	# White horizontal entrance fascia (y = 4.0..5.3 m) + flanking white portal piers (y = 0..4.0 m).
+	kit_face(0.0)
+	_kbox(e0, e1, -1.45, 0.75, fascia_y0, fascia_y1, ATLAS_WHITE)
+	_kbox(e0, e0 + 0.9, -1.45, 0.75, g - 0.4, fascia_y0, ATLAS_WHITE)
+	_kbox(e1 - 0.9, e1, -1.45, 0.75, g - 0.4, fascia_y0, ATLAS_WHITE)
+	# ATLAS TOWER dark steel lettering on the white entrance fascia.
+	kit_face(0.75)
+	kit_letters("ATLAS TOWER", em, fascia_y0 + 0.25, 0.80, ATLAS_STEEL, M_STONE, true)
+	# Dark triangular peaked glass canopy sitting over the entrance fascia (SV h154, Mapillary).
+	var p_l := _w(e0 + 0.7, 0.75 + 0.45)
+	var p_r := _w(e1 - 0.7, 0.75 + 0.45)
+	var p_t := _w(em, 0.75 + 0.45)
+	var b_l := _w(e0 + 0.7, 0.75)
+	var b_r := _w(e1 - 0.7, 0.75)
+	var b_t := _w(em, 0.75)
+	var peak_y := fascia_y1 + 2.2
+	var nf := Vector3(_b.x, 0.0, _b.y)
+	_mode = M_STONE
+	_tri(Vector3(p_l.x, fascia_y1, p_l.y), Vector3(p_r.x, fascia_y1, p_r.y),
+			Vector3(p_t.x, peak_y, p_t.y), nf, ATLAS_STEEL,
+			Vector2(-1, -1), Vector2(-1, -1), Vector2(-1, -1), -1.0)
+	# Two sloped roof cheeks closing the triangular peak back to the blue entrance glass.
+	var sl_n := (Vector3(p_t.x - p_l.x, peak_y - fascia_y1, p_t.y - p_l.y).cross(Vector3(b_l.x - p_l.x, 0.0, b_l.y - p_l.y))).normalized()
+	if sl_n.y < 0.0:
+		sl_n = -sl_n
+	_quad(Vector3(p_l.x, fascia_y1, p_l.y), Vector3(p_t.x, peak_y, p_t.y),
+			Vector3(b_t.x, peak_y, b_t.y), Vector3(b_l.x, fascia_y1, b_l.y), sl_n, ATLAS_STEEL)
+	var sr_n := (Vector3(p_r.x - p_t.x, fascia_y1 - peak_y, p_r.y - p_t.y).cross(Vector3(b_t.x - p_t.x, 0.0, b_t.y - p_t.y))).normalized()
+	if sr_n.y < 0.0:
+		sr_n = -sr_n
+	_quad(Vector3(p_t.x, peak_y, p_t.y), Vector3(p_r.x, fascia_y1, p_r.y),
+			Vector3(b_r.x, fascia_y1, b_r.y), Vector3(b_t.x, peak_y, b_t.y), sr_n, ATLAS_STEEL)
+	# Recessed entrance lobby doors (cool lit M_PAVILION + 0.5) inside the portal.
+	kit_face(0.0)
+	kit_lobby(e0 + 0.9, e1 - 0.9, ATLAS_PODIUM_SHOP_H - 3.0, ATLAS_SHOP)
+	_mode = keep
+
+
+## Rooftop plant boxes, chiller rows and aviation lamps (ortho.jpg, commons_2026.jpg), keeping the
+## NNW 112 m terrace completely clear for `level26_club`.
+func _atlas_roof_plant(g: float) -> void:
+	var keep := _mode
+	_mode = M_STONE
+	# Two compact plant boxes on the south half of the 112 m roof (z ~ 1031..1040, behind the drum).
+	var y112 := g + ATLAS_SHAFT_H
+	var south_dir := Vector2(-0.324, -0.946).normalized()
+	kit_front_out(Vector2(-2237.5, 1036.0), Vector2(-2227.5, 1039.2), south_dir)
+	_kbox(0.5, 3.8, -3.5, -0.5, y112, y112 + 2.8, Color("#c8cbc7"))
+	_kbox(4.8, 8.2, -3.0, -0.5, y112, y112 + 2.2, Color("#989c9e"))
+	# Two rows of rooftop chiller units on the 116 m east block roof (ortho.jpg).
+	var y116 := g + ATLAS_EAST_H
+	var east_out := Vector2(0.942, 0.335).normalized()
+	kit_front_out(Vector2(-2212.5, 1012.0), Vector2(-2208.0, 1025.0), east_out)
+	for k in 3:
+		var u0 := 1.2 + float(k) * 3.8
+		_kbox(u0, u0 + 3.0, -4.6, -2.8, y116, y116 + 1.9, Color("#7c8186"))
+		_kbox(u0, u0 + 3.0, -7.4, -5.6, y116, y116 + 1.9, Color("#8a8f94"))
+	# Steady red aviation warning lamps seated at the two outer corners of the 116 m east block.
+	kit_aviation([Vector3(-2211.1, y116 + 0.30, 1007.8), Vector3(-2205.8, y116 + 0.30, 1027.3)], 0.55)
+	_mode = keep
+
+
+func _build_atlas_tower(zone: PackedVector2Array, _spec: Dictionary) -> void:
+	_g = _ground_under(zone)
+	var g := _g
+	var parts := _parts_in(zone, func(b: Dictionary) -> bool: return float(b["h"]) > float(b["mh"]) + 0.5)
+	var podium := PackedVector2Array()
+	var shaft := PackedVector2Array()
+	var east := PackedVector2Array()
+	var drum := PackedVector2Array()
+	var best_p := 0.0
+	var best_s := 0.0
+	var best_e := 0.0
+	var best_d := 0.0
+	for b in parts:
+		var poly := _pts(b["p"])
+		if poly.size() < 3:
+			continue
+		var a := absf(_area(poly))
+		var h := float(b["h"])
+		var mh := float(b["mh"])
+		if mh < 1.0 and h < 30.0 and a > best_p:
+			best_p = a
+			podium = poly
+		elif mh >= 60.0 and h >= 114.0 and a > best_d:
+			best_d = a
+			drum = poly
+		elif mh < 30.0 and h >= 110.0 and h < 114.0 and a > best_s:
+			best_s = a
+			shaft = poly
+		elif mh < 30.0 and h >= 114.0 and a > best_e:
+			best_e = a
+			east = poly
+	if podium.size() < 3 or shaft.size() < 3 or east.size() < 3:
+		push_warning("landmarks: Atlas Tower mapped parts missing")
+		return
+	var pod_ring := _atlas_clean_ring(podium, 1.8)
+	var shaft_ccw := kit_ccw(shaft)
+	var east_ccw := kit_ccw(east)
+	var drum_ccw := kit_ccw(drum) if drum.size() >= 3 else PackedVector2Array()
+	var drum_c := _centre(drum_ccw) if drum_ccw.size() >= 3 else Vector2(-2230.2, 1016.5)
+	var drum_r := 0.0
+	for q in drum_ccw:
+		drum_r = maxf(drum_r, q.distance_to(drum_c))
+	var cyl_c := Vector2(-2235.8, 1007.4)
+	var mirror_skin := M_SKIN + float(S_MIRROR) / 16.0
+	var grid_skin := M_SKIN + float(S_DARK) / 16.0
+	var pod_top := g + ATLAS_PODIUM_H
+	var shaft_top := g + ATLAS_SHAFT_H
+	var east_top := g + ATLAS_EAST_H
+	# Colliders on the podium and shaft footprints as the map had them.
+	_collide(pod_ring)
+	_collide(shaft_ccw)
+	# Profile: skin (dark glass shaft with shader office lights; podium lobby M_PAVILION + 0.5).
+	# 1. Podium: white ceramic-tiled upper block over recessed 2-storey glazed base + proud entrance bay.
+	_atlas_podium(pod_ring, g)
+	# 2. Main 112 m shaft: walk outer perimeter edges, classifying each face from its geometry.
+	var cyl_pts := PackedVector2Array()
+	var run_cyl := 0.0
+	var keep := _mode
+	for i in shaft_ccw.size():
+		var a := shaft_ccw[i]
+		var b := shaft_ccw[(i + 1) % shaft_ccw.size()]
+		var mid := (a + b) * 0.5
+		if mid.distance_to(drum_c) < drum_r + 0.8:
+			continue  # internal concave arc hugging the crown drum
+		var out := _out(shaft_ccw, a, b)
+		if Geometry2D.is_point_in_polygon(mid + out * 0.6, east_ccw):
+			continue  # internal seam shared with the 116 m east block
+		var el := a.distance_to(b)
+		# A. Round NNW mirror-blue glass cylinder arc (16.5..101.0 m, topped by 3 white rings).
+		var is_cyl := mid.y < 1005.6 and (mid - cyl_c).length() > 11.5 and (mid - cyl_c).length() < 16.5 and out.y < 0.25
+		if is_cyl:
+			_mode = mirror_skin
+			_wall(a, b, pod_top, g + ATLAS_RING_Y0, out, ATLAS_MIRROR, run_cyl)
+			run_cyl += el
+			if cyl_pts.is_empty():
+				cyl_pts.append(a)
+			elif cyl_pts[-1].distance_to(a) > 0.05:
+				cyl_pts.append(a)
+			cyl_pts.append(b)
+			continue
+		# B. West face (facing WSW, out.x < -0.7):
+		if out.x < -0.7:
+			var w := kit_front_out(a, b, out)
+			kit_face(0.0)
+			if el > 20.0:
+				# WSW 26.2 m wide blue curtain wall framed by 3.5 m white piers & 3.8 m header (commons_2019).
+				kit_slotted_wall(0.0, w, pod_top, shaft_top, [[3.5, w - 3.5]],
+						ATLAS_WHITE, ATLAS_CURTAIN, grid_skin, 3.8, 0.0, 0.45)
+			elif el > 9.0:
+				# Wide NW blank white pier carrying ATLAS TOWER in dark steel capitals (commons_2019).
+				_mode = M_STONE
+				_wall(a, b, pod_top, shaft_top, out, ATLAS_WHITE)
+				kit_letters("ATLAS", w * 0.5, g + 89.5, 3.0, ATLAS_STEEL, M_STONE, false)
+				kit_letters("TOWER", w * 0.5, g + 85.0, 2.4, ATLAS_STEEL, M_STONE, false)
+			elif el > 2.8 and el < 4.5:
+				# Deep recessed narrow vertical dark-glass slot between the two west piers (commons_2019).
+				kit_slotted_wall(0.0, w, pod_top, shaft_top, [[0.15, w - 0.15]],
+						ATLAS_WHITE, ATLAS_MIRROR, mirror_skin, 3.8, 0.0, 0.25)
+			else:
+				_mode = M_STONE
+				_wall(a, b, pod_top, shaft_top, out, ATLAS_WHITE)
+			continue
+		# C. South face (facing SSE, out.y > 0.7 and z > 1036):
+		if out.y > 0.7 and mid.y > 1036.0:
+			var w := kit_front_out(a, b, out)
+			kit_face(0.0)
+			if el > 7.5:
+				# Central 9.3 m medium-wide blue curtain wall (SV h339, fotopolska_307737).
+				kit_slotted_wall(0.0, w, pod_top, shaft_top, [[0.5, w - 0.5]],
+						ATLAS_WHITE, ATLAS_CURTAIN, grid_skin, 3.8, 0.0, 0.42)
+			elif el > 2.52 and el < 4.2 and mid.x < -2231.0:
+				# Left (SW) slim full-height dark vertical slot (SV h339, h299).
+				kit_slotted_wall(0.0, w, pod_top, shaft_top, [[0.4, w - 0.4]],
+						ATLAS_WHITE, ATLAS_MIRROR, mirror_skin, 3.8, 0.0, 0.35)
+			elif el > 2.52 and el < 3.2 and mid.x > -2215.0:
+				# Right (SE) slim full-height dark vertical slot (SV h339, h019).
+				kit_slotted_wall(0.0, w, pod_top, shaft_top, [[0.35, w - 0.35]],
+						ATLAS_WHITE, ATLAS_MIRROR, mirror_skin, 3.8, 0.0, 0.35)
+			else:
+				_mode = M_STONE
+				_wall(a, b, pod_top, shaft_top, out, ATLAS_WHITE)
+			continue
+		# D. SE white return pier (facing ENE, z > 1030, L ~ 7.34 m): blank white with slim dark lower slot (SV h305).
+		if out.x > 0.7 and mid.y > 1030.0 and el > 5.0:
+			var w := kit_front_out(a, b, out)
+			kit_face(0.0)
+			_mode = M_STONE
+			_wall(a, b, pod_top, shaft_top, out, ATLAS_WHITE)
+			_kquad(w * 0.42, w * 0.56, pod_top, g + 46.0, 0.04, ATLAS_MIRROR, mirror_skin)
+			continue
+		# All other shaft return/pier edges (incl. east pier beside cylinder): crisp blank white M_STONE.
+		_mode = M_STONE
+		_wall(a, b, pod_top, shaft_top, out, ATLAS_WHITE)
+	_mode = M_STONE
+	_cap(shaft_ccw, shaft_top, ATLAS_ROOF_GRAVEL)
+	# Three overhanging white ring spandrels on the top 11 m of the NNW cylinder (101 to 112 m).
+	if cyl_pts.size() >= 2:
+		kit_ring_spandrels(cyl_pts, cyl_c, g + ATLAS_RING_Y0, shaft_top, 3, 2.0,
+				ATLAS_WHITE, 0.45, ATLAS_MIRROR, mirror_skin)
+	# 3. East 116 m stepped block: two stepped ENE bays + white return walls + 112..116 m step above main roof.
+	for i in east_ccw.size():
+		var a := east_ccw[i]
+		var b := east_ccw[(i + 1) % east_ccw.size()]
+		var mid := (a + b) * 0.5
+		var out := _out(east_ccw, a, b)
+		if mid.distance_to(drum_c) < drum_r + 0.8:
+			continue  # internal seam hugging the crown drum
+		var el := a.distance_to(b)
+		var over_shaft := Geometry2D.is_point_in_polygon(mid + out * 0.6, shaft_ccw)
+		if over_shaft:
+			_mode = M_STONE
+			_wall(a, b, shaft_top, east_top, out, ATLAS_WHITE)
+			continue
+		# Northern stepped east bay (L ~ 8.5 m, z ~ 1007..1015): 3 slim full-height dark slots (commons_2026).
+		if out.x > 0.7 and el > 7.5 and el < 9.5 and mid.y < 1016.0:
+			var w := kit_front_out(a, b, out)
+			kit_face(0.0)
+			kit_slotted_wall(0.0, w, pod_top, east_top, [[1.3, 2.5], [3.5, 4.7], [5.7, 6.9]],
+					ATLAS_WHITE, ATLAS_MIRROR, mirror_skin, 6.5, 0.0, 0.42)
+			continue
+		# Southern stepped east bay (L ~ 10.25 m, z ~ 1018..1027): 1 wide glass bay + ATLAS TOWER header + flared lower pier (commons_2026).
+		if out.x > 0.7 and el > 9.5 and mid.y > 1016.0:
+			var w := kit_front_out(a, b, out)
+			kit_face(0.0)
+			kit_slotted_wall(0.0, w, pod_top, east_top, [[2.6, w - 2.6]],
+					ATLAS_WHITE, ATLAS_CURTAIN, grid_skin, 7.5, 0.0, 0.45)
+			# Dark steel ATLAS TOWER letters on the 7.5 m white top header (v = 0.45 proud face).
+			kit_face(0.45)
+			kit_letters("ATLAS", w * 0.5, east_top - 3.5, 2.2, ATLAS_STEEL, M_STONE, false)
+			kit_letters("TOWER", w * 0.5, east_top - 6.3, 1.8, ATLAS_STEEL, M_STONE, false)
+			# Subtle flared/raked lower-base white pier apron along the south edge (commons_2026, SV h305).
+			var south_end := _o.distance_to(Vector2(-2205.5, 1027.4)) < _o.distance_to(Vector2(-2209.1, 1017.8))
+			var su0 := 2.6 if south_end else w - 2.6
+			var su1 := 4.4 if south_end else w - 4.4
+			var nf := Vector3(_b.x, 0.0, _b.y)
+			var qa := _w(su0, 0.46)
+			var qb := _w(su1, 0.46)
+			_mode = M_STONE
+			_tri(Vector3(qa.x, pod_top, qa.y), Vector3(qb.x, pod_top, qb.y),
+					Vector3(qa.x, pod_top + 18.0, qa.y), nf, ATLAS_WHITE,
+					Vector2(-1, -1), Vector2(-1, -1), Vector2(-1, -1), -1.0)
+			continue
+		_mode = M_STONE
+		_wall(a, b, pod_top, east_top, out, ATLAS_WHITE)
+	_mode = M_STONE
+	_cap(east_ccw, east_top, ATLAS_ROOF_EAST)
+	# 4. Crown drum (112 to 116 m): plain prism from mapped polygon so level26_club overlays cleanly.
+	if drum_ccw.size() >= 3:
+		var gd := _ground_under(drum_ccw)
+		_prism(drum_ccw, shaft_top, gd + ATLAS_EAST_H, Color("#273a5f"), ATLAS_DRUM_ROOF, M_GLASS, M_STONE)
+	# 5. Rooftop plant boxes, chiller rows and aviation lamps (keeping NNW terrace clear for Level 26).
+	_atlas_roof_plant(g)
+	_mode = keep
