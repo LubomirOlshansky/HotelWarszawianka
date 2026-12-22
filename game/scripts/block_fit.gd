@@ -8,7 +8,8 @@ extends RefCounted
 ## side of an open box and others end under it with a gap below the eave.
 ## The roof is the measured one, so the walls follow it:
 ##   - `cap(p, y)`: a wall point over the roof comes down to it (a flat roof keeps a parapet of
-##     PARAPET m, a pitched one none). Points move, no triangle is cut, so a closed model stays closed;
+##     PARAPET m, a pitched one none), and a wall well inside the roof ends under it. Points
+##     move, no triangle is cut, so a closed model stays closed;
 ##   - `skirts(...)`: LoD2's own walls where they stand higher than the model's (a gable, a step
 ##     between two roofs, a low front) close the gap from the model's top to the roof.
 ##   - `close_open(...)`: a wing LoD2 has no roof over, and whose model has none either, gets a flat
@@ -27,6 +28,8 @@ const STEP_REACH := 1.0
 const FLAT_Y := 0.97       ## a roof's normal over this is flat: it may keep a parapet
 const PARAPET := 0.6       ## m, EAVE_GAP of map_builder's lift
 const LIP := 0.04          ## m, a capped wall's top over a pitched roof (no shared plane, no rim)
+const INNER := 0.7         ## m, a wall this far in from every edge of its roof is under it
+const SINK := 0.3          ## m, how far under the roof such a wall ends
 ## m, a model standing more than this over the roof there is a taller part LoD2 doesn't have (a
 ## tower built since, over its podium): it keeps its height.
 const TOWER := 6.5
@@ -132,12 +135,31 @@ class Block:
 				flat = t[6]
 		if is_nan(y):
 			return Vector2(NAN, 0.0)
+		var under := _under(p, y)
+		if not is_nan(under):
+			return Vector2(under, -SINK)
 		var top := y
 		for v in near:
 			if v.x > y + STEP and v.x > top:
 				top = v.x
 				flat = v.y > 0.5
 		return Vector2(top, PARAPET if flat else LIP)
+
+	## The lowest roof round `p` when it lies well inside one (roof on every side within INNER, no step
+	## between them), else NAN: an attic wall or a wall between two houses there ends under the roof.
+	func _under(p: Vector2, y: float) -> float:
+		var low := y
+		for d: Vector2 in [Vector2.ZERO, Vector2(INNER, 0), Vector2(-INNER, 0), Vector2(0, INNER), Vector2(0, -INNER)]:
+			var h := -INF
+			var q := p + d
+			for k: int in _grid.get(Vector2i(floori(q.x / CELL), floori(q.y / CELL)), []):
+				var t: Array = tris[k]
+				if Geometry2D.point_is_inside_triangle(q, t[0], t[1], t[2]):
+					h = maxf(h, _height(q, t))
+			if absf(h - y) > STEP:
+				return NAN
+			low = minf(low, h)
+		return low
 
 	## The model's triangles before they are fitted: `up` its walls' ([a, b, c, normal]), `lids` its own
 	## roof pieces' (plan rings). Any part of the outline `ring` that neither LoD2 nor the model

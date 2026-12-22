@@ -25,6 +25,8 @@ const OLD_TOWN := 4
 const LOW_HOUSE := 14
 ## Under this height (m) a building of a LOW_KINDS kind is a low house, unless R4 types it.
 const LOW_MAX := 10.0
+## The same for a kind the zone's own "low" list names (Jazdów's brick ward is 11 m to its ridge).
+const LISTED_MAX := 14.0
 ## The OpenStreetMap kinds that are homes, sheds or public houses, never shops. "yes", retail,
 ## service and the like stay with the seed's look: a low pavilion can be a shop.
 const LOW_KINDS := ["house", "detached", "semidetached_house", "bungalow", "cabin", "hut", "residential",
@@ -202,9 +204,8 @@ static func pick(zone: int, fam: String, h: float, long: float, short: float, se
 ## 2026-12-22). A zone's "low" list may add kinds of its own.
 static func low_type(zone: int, kind: String, h: float) -> int:
 	data()
-	if h >= LOW_MAX:
-		return 0
-	return LOW_HOUSE if LOW_KINDS.has(kind) or (zone >= 0 and (_zones[zone][6] as Dictionary).has(kind)) else 0
+	var listed := zone >= 0 and (_zones[zone][6] as Dictionary).has(kind)
+	return LOW_HOUSE if (listed and h < LISTED_MAX) or (h < LOW_MAX and LOW_KINDS.has(kind)) else 0
 
 
 ## A low house's wall colour from its zone's list for its kind, alpha 0 where the zone has none
