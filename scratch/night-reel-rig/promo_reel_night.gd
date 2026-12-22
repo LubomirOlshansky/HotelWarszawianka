@@ -83,6 +83,10 @@ func _build() -> void:
 		lamp.material_override = mat
 		lamp.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 		_car.add_child(lamp)
+	if Models.film_body:  # --film-car: the close-up body; the game's own stays hidden, its lamps shape the beams
+		for c: Node3D in _car.get_children():
+			c.visible = false
+		_car.add_child((load("res://scripts/film_car.gd") as GDScript).make(Color("#b0201c"), 1.0))
 	# The night fan ahead and the twin tail streaks, as the game's car draws them (car.gd).
 	_beams = MeshInstance3D.new()
 	_beams.mesh = Models.headlight_pools(2.05, 0.58, 17.0, true, 0.52, meshes[2])
