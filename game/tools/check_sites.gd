@@ -723,6 +723,14 @@ func _check_zones(marks, data: Dictionary) -> void:
 		if not marks.replaces(at) or marks.keeps_lod2_roof(at) \
 				or _host_at(marks, at, {}).get("key") != row94_centres[at]:
 			problems.append("row 94: outline or independent LoD2 run not claimed at %s" % at)
+	# Nocny Targ (kolejowa spec): the post office shed and the white block's run are kept, and the
+	# warehouses under the canopies stay replaced.
+	for at: Vector2 in [Vector2(-2622.6, 837.9), Vector2(-2563.2, 817.8), Vector2(-2607.0, 840.8)]:
+		if marks.replaces(at):
+			problems.append("nocny: the post office shed or white block at %s is replaced" % at)
+	for at: Vector2 in [Vector2(-2643.1, 856.0), Vector2(-2669.3, 854.7), Vector2(-2687.8, 879.5), Vector2(-2592.2, 875.3)]:
+		if not marks.replaces(at):
+			problems.append("nocny: the warehouse at %s is no longer replaced" % at)
 	var aviation_run := Vector2(-1249.52, 1428.50)
 	var museum_run := Vector2(-1223.39, 1503.12)
 	var shed_run := Vector2(-1252.35, 1468.72)
