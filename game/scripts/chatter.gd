@@ -45,7 +45,7 @@ const NEAR_MISS_GAP := 60.0
 ## something that just happened, so it speaks at any speed and in a race or a chase (F 2026-12-08:
 ## "bump lines never show"; build 20 plan v3: the budget muted them above MUTE_KMH, in races and for
 ## REACTION_WINDOW after any reaction). Not while the car struggles, and one per LOUD_GAP s.
-const LOUD_KEYS := ["bump", "crazy"]
+const LOUD_KEYS := ["bump", "crazy", "bike"]
 const LOUD_GAP := 10.0
 
 ## Reading time (F 2026-11-05: "messages disappear too fast, I don't have time to read"): how long

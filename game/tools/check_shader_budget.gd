@@ -21,7 +21,7 @@ const GPU_QUIRKS := preload("res://scripts/gpu_quirks.gd")
 const LIT_BUDGET := 260
 const UNSHADED_BUDGET := 320
 ## building.gdshader runs as its lite copy on these GPUs (gpu_quirks.gd).
-const BUDGETS := {"building.gdshader": 505}
+const BUDGETS := {"building.gdshader": 386}
 const BUILDING_SINGLE_CALLS := ["ghost_fade", "glass_wall"]
 ## W4 of the walls look (docs/design/walls-true-to-life.md 6.4): panel.gdshader keeps well under the
 ## lit budget (the panels are the one light fence; a fence that fails to link draws nothing).
@@ -51,6 +51,7 @@ func _init() -> void:
 				var lite := GPU_QUIRKS.lite_code(code)
 				if lite == code or not lite.contains(GPU_QUIRKS.BUILDING_LITE_MODE):
 					over.append("gpu_quirks.gd did not apply the lite render mode to %s" % f)
+				over.append_array(_glass_variant_problems(code, lite))
 				variants[f + " (lite)"] = lite
 		for label: String in variants:
 			var source: String = variants[label]
@@ -84,6 +85,20 @@ func _init() -> void:
 	else:
 		print("check_shader_budget: %d over: %s" % [over.size(), "; ".join(over)])
 		quit(1)
+
+
+func _glass_variant_problems(full: String, lite: String) -> PackedStringArray:
+	var problems: PackedStringArray = []
+	for name in ["glass_mode", "glass_reflection", "glass_lines", "GLASS_OPTICS"]:
+		if not full.contains(name) or lite.contains(name):
+			problems.append("building.gdshader: %s must be present only in the full source" % name)
+	var pilot_gate := "if (all(bvec2(profile > 0, glass_mode > 0)))"
+	if not full.contains(pilot_gate):
+		problems.append("building.gdshader: A2 optics must require both a pilot tag and glass_mode > 0")
+	for variant in [full, lite]:
+		if not variant.contains("profile = id;") or not variant.contains("GLASS_MODULE[profile]"):
+			problems.append("building.gdshader: the full and lite night patterns both need the measured pilot profile")
+	return problems
 
 
 ## The iPhone 11's GPU (A13, Metal without argument buffers) has 16 sampler slots in a stage, and
