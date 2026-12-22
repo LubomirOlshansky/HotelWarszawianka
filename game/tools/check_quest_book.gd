@@ -120,12 +120,53 @@ func _initialize() -> void:
 	_invites()
 	_arc(f)
 	_chairs(f)
+	_front(f)
 	if _problems == 0:
 		print("check_quest_book: OK (%d tabs, %d words, %d icons named)" % [QuestBook.tabs(f).size(), KEYS.size(), QuestBook.ICONS.size()])
 		quit(0)
 	else:
 		print("check_quest_book: %d problems" % _problems)
 		quit(1)
+
+
+## UI critique step 4 (22 Dec): the front page offers at most three different things that can be started,
+## the third one never done; an activity stands once in the list; later chapters fold away.
+func _front(f: Dictionary) -> void:
+	var g: Dictionary = f.duplicate(true)
+	g["arc"] = QuestBook.StoryArc.rows({}, g["jobs"])
+	var tabs := QuestBook.tabs(g)
+	var cards := QuestBook.cards(tabs)
+	var kicks := cards.map(func(c: Dictionary) -> String: return c["kick"])
+	_expect(cards.size() >= 2 and cards.size() <= 3 and "front_near" in kicks, "the front page's cards: %s" % [kicks])
+	var ids := {}
+	for c: Dictionary in cards:
+		ids[QuestBook.twin(tabs, str(c["id"]))] = true
+		_expect(not (c["button"] as Dictionary).is_empty(), "card %s can be started" % c["id"])
+		_expect(str(QuestBook.find(tabs, str(c["id"]))[0]) != "", "card %s opens its own row" % c["id"])
+		if c["kick"] == "front_near":
+			_expect(c["id"] == "job_kebab" and c["button"]["entry"]["id"] == "k_near", "the nearest job is on the card: %s" % c["id"])
+		if c["kick"] == "front_fresh":
+			_expect(int(c["item"]["count"]) == 0, "NOT TRIED YET shows a thing never done: %s" % c["id"])
+	_expect(ids.size() == cards.size(), "the cards are different things: %s" % [ids.keys()])
+	# The game's next step is a trip: that job leads, with its road distance, as on Pause and the map.
+	var trip: Dictionary = (g["entries"][3] as Dictionary).duplicate()
+	trip["road"] = 417.0
+	var led := QuestBook.cards(tabs, {"kind": "trip"}, trip)
+	_expect(led[0]["kick"] == "front_near" and str(led[0]["sub"][0]).begins_with("417 m"), "the next step's job leads: %s" % [led[0]["sub"]])
+	# The list: no group for the collection, First steps first, nothing twice.
+	var groups := QuestBook.groups(tabs)
+	_expect(groups[0]["key"] == "steps" and groups.all(func(t: Dictionary) -> bool: return t["key"] != "collection"), "First steps lead the list, the collection has its own page")
+	var seen := {}
+	for t: Dictionary in groups:
+		for i: int in QuestBook.shown(tabs, t, true):
+			var id := QuestBook.twin(tabs, str(t["items"][i]["id"]))
+			_expect(not seen.has(id), "%s stands in the list twice" % id)
+			seen[id] = true
+	for t: Dictionary in groups:
+		if t["key"] == "story":
+			var now := QuestBook.shown(tabs, t, false)
+			_expect(now.size() >= 1 and now.size() < (t["items"] as Array).size() and not bool(t["items"][now[-1]]["future"]),
+					"later chapters fold away: %d of %d" % [now.size(), (t["items"] as Array).size()])
 
 
 func _words() -> void:

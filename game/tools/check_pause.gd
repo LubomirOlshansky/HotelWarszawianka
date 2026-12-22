@@ -329,7 +329,11 @@ func _direct_help() -> void:
 
 ## Direct entry from a fresh Pause must build a usable guide and return to play.
 func _help_page(hud: CanvasLayer, p: PauseReasons) -> void:
-	var help := hud.pause_menu.find_child("howto", true, false) as Button
+	hud.pause_menu.settings_pressed.emit()
+	await process_frame
+	hud.settings_panel.set_page("general")
+	await process_frame
+	var help := hud.settings_panel.find_child("howto", true, false) as Button
 	_ok(help != null and help.is_visible_in_tree(), "B7 missing How to Play action")
 	if help != null:
 		await _click(help.get_global_rect().get_center(), hud.get_viewport())
@@ -513,7 +517,7 @@ func _menu_snapshot() -> void:
 	var actions: Array[String] = []
 	for b: Button in rows.get_children():
 		actions.append(String(b.name))
-	_ok(actions == ["resume", "map", "quests", "settings", "howto", "feedback"], "the five original Pause actions and the author button: %s" % [actions])
+	_ok(actions == ["resume", "map", "quests", "settings", "tow", "feedback"], "the five original Pause actions and the author button: %s" % [actions])
 	for i in rows.get_child_count():
 		_box(menu, NodePath("Menu/Rows/" + actions[i]), Rect2(62, 60 + 48 * i, 300, 44))  # six 44 pt rows: the squeezed stack (chapter line out)
 	_box(menu, ^"Now", Rect2(564, 22, 330, 292))
@@ -534,7 +538,7 @@ func _menu_snapshot() -> void:
 	menu.map_pressed.connect(func() -> void: pressed.append("map"))
 	menu.quests_pressed.connect(func() -> void: pressed.append("quests"))
 	menu.settings_pressed.connect(func() -> void: pressed.append("settings"))
-	menu.howto_pressed.connect(func() -> void: pressed.append("howto"))
+	menu.tow_pressed.connect(func() -> void: pressed.append("tow"))
 	menu.feedback_pressed.connect(func() -> void: pressed.append("feedback"))
 	for row: Button in rows.get_children():
 		_menu_tap(view, row.get_global_rect().get_center())
@@ -596,7 +600,7 @@ func _menu_snapshot() -> void:
 	_ok(wrapped.get_line_count() == 2 and wrapped.size.y == 42.0 * menu.pt,
 			"a two-line address grows by 21 pt while preserving both lines (%d lines, %.1f pt)" % [wrapped.get_line_count(), wrapped.size.y / menu.pt])
 	_box(menu, ^"Now", Rect2(564, 8, 330, 313))
-	_box(menu, ^"Menu/Rows/howto", Rect2(62, 232, 300, 44))
+	_box(menu, ^"Menu/Rows/tow", Rect2(62, 232, 300, 44))
 	_ok(menu.find_child("face", true, false) == null and menu.find_child("next_title", true, false) != null,
 			"unavailable portrait art leaves the chapter text visible")
 	longer.now.sub = (str(longer.now.sub) + " ").repeat(10)

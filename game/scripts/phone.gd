@@ -110,6 +110,13 @@ func next_step() -> Dictionary:
 	return Rules.next_step(facts(false))
 
 
+## Hands the map that step and the job it would guide to, for QUESTS' front page: one search for both.
+func hand_next(map: Control) -> void:
+	var f := facts(false)
+	map.next_step = Rules.next_step(f)
+	map.next_trip = f.get("trip", {})
+
+
 var _line: Array = []
 var _line_ms := -NEXT_LINE_MS
 var _line_job: Array = []

@@ -1733,7 +1733,7 @@ func _build_world() -> void:
 	radio.station_changed.connect(dialogue.on_station_changed)
 	missions.dialogue = dialogue
 	missions.heli_open = func() -> bool: return First10.heli_available(wallet, hud.vehicle_shown)
-	hud.set_wallet(wallet.zl, wallet.respect)
+	hud.open_wallet(wallet)
 	wallet.changed.connect(hud.set_wallet)
 	wallet.changed.connect(func(_zl: int, _respect: int, gained: int) -> void:
 		if gained > 0:
@@ -4756,19 +4756,15 @@ func _fill_map_list(entries: Array) -> void:
 	if districts != null and districts.ready_ok:
 		f["districts"] = districts.view()
 		f["total"] = districts.percent_total()
-	if syrenki != null:
-		f["syrenki"] = [syrenki.found_count(), syrenki.entries.size()]
-	if cassettes != null and cassettes.ready_ok:
-		f["tapes"] = [cassettes.entries.filter(func(x: Dictionary) -> bool: return cassettes.is_taken(str(x["id"]))).size(), cassettes.entries.size()]
-	if notes != null:
-		f["places"] = [notes.places.filter(func(x: Dictionary) -> bool: return notes.is_found(str(x["id"]))).size(), notes.places.size()]
+	QuestBook.finds(f, syrenki, cassettes, notes)
 	# The "?" of the First steps not done whose place nothing else shows (map_track.gd).
 	hud.markers.put_all(MapTrack.OWNER, MapTrack.unknown_marks(intro, _unknown_places(),
 			{"garage": hud.markers.has("garage:workshop")}) if wallet != null else [])
 	var step_id := str(main_step.get("id", ""))
 	hud.full_map.set_next([main_step.get("pl", ""), main_step.get("en", "")], main_step.get("at", Vector2.INF),
 			step_id.trim_prefix("story_") if step_id.begins_with("story_") else "")
-	hud.full_map.next_step = phone.next_step() if phone != null else {}
+	if phone != null:
+		phone.hand_next(hud.full_map)
 	var route := jobs.stand_entry(jobs.next_stand) if quest_pin.is_empty() and jobs != null and jobs.pointing() else quest_pin
 	hud.full_map.set_book(f, route)
 
@@ -6838,9 +6834,11 @@ func _on_pinch(ratio: float) -> void:
 	if _pinch_run >= FollowCamera.PINCH_STEP:
 		_pinch_run = 1.0
 		_zoom_view(-1)
+		hud.count_pinch(wallet)
 	elif _pinch_run <= 1.0 / FollowCamera.PINCH_STEP:
 		_pinch_run = 1.0
 		_zoom_view(1)
+		hud.count_pinch(wallet)
 
 
 ## Foreground screens get their own input. The venue owner includes the floor 38 visit.
