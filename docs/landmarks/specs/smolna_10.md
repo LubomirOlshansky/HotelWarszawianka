@@ -34,7 +34,7 @@ ul. Smolna 10, the post-war slab of flats on the north side of Smolna, footprint
 
 East front, metres from the Smolna corner: balcony stack 0 to 3.45, window columns at 6.62, 12.0, 18.2, 23.75, 29.9, 35.5 and 41.6, balcony doors at 14.75, 26.5 and 38.25. First sill 5.85 m over the base, storeys 2.66 m. Balconies on the corner from the top: glazed, glazed, open, glazed, open, glazed, open, glazed. North of the shop the ground floor is a dark band.
 
-The sign is a parody: the tenant is a gym named DYCHA, slang for a tenner, for the house number. The band also lists SIŁOWNIA, SOLARIUM, FITNESS, FRYZJER, SAUNA.
+The sign is a parody: the tenant is a gym named DYCHA, slang for a tenner, for the house number. The band also reads SIŁOWNIA, FRYZJER, SAUNA on Smolna and DYCHA FITNESS, almost the full height of the band, towards the car park, so it reads from across it.
 
 ## 4. Roof
 
