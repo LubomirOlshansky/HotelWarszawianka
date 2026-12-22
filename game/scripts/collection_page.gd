@@ -14,8 +14,10 @@ signal opened(index: int)
 const UiKit := preload("res://scripts/ui_kit.gd")
 const Lang := preload("res://scripts/lang.gd")
 const Gamepad := preload("res://scripts/gamepad.gd")
-const SYRENKA := preload("res://art/ui/syrenka.png")
-const TAPE := preload("res://art/ui/tape.png")
+## Loaded when the page is first drawn, not with `preload`: the boot scene loads the game on a thread, and a
+## picture preloaded by a script there leaves an engine object behind at exit (tech-debt TD-22).
+const SYRENKA := "res://art/ui/syrenka.png"
+const TAPE := "res://art/ui/tape.png"
 
 ## Points: the page's edge, a part's title row, the notebook's ruled lines, the fold's width.
 const EDGE := 12.0
@@ -136,9 +138,9 @@ func _paint(b: Button, kind: String, marks: Array) -> void:
 		"col_places":
 			_stamps(b, room, marks)
 		"col_syrenki":
-			_shapes(b, room, marks, SYRENKA, false)
+			_shapes(b, room, marks, load(SYRENKA) as Texture2D, false)
 		"col_tapes":
-			_shapes(b, room, marks, TAPE, true)
+			_shapes(b, room, marks, load(TAPE) as Texture2D, true)
 
 
 func _words(text: String, points: float, ink: Color) -> Label:
