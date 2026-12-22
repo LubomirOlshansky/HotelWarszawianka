@@ -25,12 +25,8 @@ uniform vec3 lamplit = vec3(0.062, 0.050, 0.058);
 // How much of the light around a pixel hangs in the mist over it.
 uniform float halo = 0.8;
 // The same light over clear air, and the picture height the halo's width was judged at.
-uniform float veil_gain = 0.18;
+uniform float veil_gain = 0.05;
 uniform float judged_px = 720.0;
-// One big lamp up in the mist (a tower's lit head): its place, its light there and how far it reaches.
-uniform vec3 lamp_at = vec3(0.0);
-uniform vec3 lamp = vec3(0.0);
-uniform float lamp_reach = 17.0;
 
 void vertex() {
 	POSITION = vec4(VERTEX.xy, 1.0, 1.0);
@@ -43,10 +39,7 @@ float wisps(vec2 p) {
 	vec2 way = vec2(0.10, -0.04);
 	float na = texture(noise_tex, p + way * a).r;
 	float nb = texture(noise_tex, p + way * b + 0.37).r;
-	float w = smoothstep(0.0, 1.0, 1.0 - abs(a * 2.0 - 1.0));
-	// Two half-strength copies are flatter than one: give half of the lost contrast back.
-	float gain = mix(1.0, inversesqrt(w * w + (1.0 - w) * (1.0 - w)), 0.5);
-	return clamp(0.5 + (mix(nb, na, w) - 0.5) * gain, 0.0, 1.0);
+	return mix(nb, na, 1.0 - abs(a * 2.0 - 1.0));
 }
 
 void fragment() {
@@ -69,10 +62,6 @@ void fragment() {
 			+ textureLod(screen_tex, SCREEN_UV, 5.5 + lod).rgb * 0.35 + textureLod(screen_tex, SCREEN_UV, 7.0 + lod).rgb * 0.2;
 	// A thin veil of the same light hangs over everything: the halo round a lit window.
 	float veil = veil_gain * min(amount, 1.5) * surface;
-	vec3 to_lamp = at - lamp_at;
-	to_lamp -= INV_VIEW_MATRIX[2].xyz * dot(to_lamp, INV_VIEW_MATRIX[2].xyz);
-	vec3 glow = lamp * exp(-length(to_lamp) / lamp_reach) * min(amount, 1.5) * surface;
-	ALBEDO = (moonlit + lamplit * city + around * halo) * body + around * veil * (1.0 - body)
-			+ glow * (0.05 + 0.30 * body);
+	ALBEDO = (moonlit + lamplit * city + around * halo) * body + around * veil * (1.0 - body);
 	ALPHA = body;
 }

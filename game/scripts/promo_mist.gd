@@ -2,7 +2,7 @@ extends MeshInstance3D
 ## A light low mist for reels and still shots (F 2026-12-22, after the Młotek light reel: "it lies
 ## well"): one full-screen quad, shaders/promo_mist.gdshader. Any run gets it with
 ## --mist=AMOUNT[,day][,ground=Y][,depth=M][,loop=S][,back=N]:
-## AMOUNT per cent (100 is the reel's; 60-150 make sense), `day` a pale daylight mist instead of the
+## AMOUNT per cent (45 is the Młotek reel's; over 60 it washes the colours out), `day` a pale daylight mist instead of the
 ## night's, `ground` the height it lies on (else the terrain in the middle of the picture), `depth`
 ## the metres it thins out over (9), `loop` the seconds after which its drift repeats (10; a looped
 ## clip needs its own length), `back` how much what stands behind the picture's middle sinks into it
