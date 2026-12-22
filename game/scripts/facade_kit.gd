@@ -2199,8 +2199,8 @@ func kit_home_window(u: float, y: float, h: float, hw: float, sashes: Array, fra
 	var last := sashes.size() - 1
 	var pick := HOME_TV if state == HomeLight.TV else (HOME_COOL if state == HomeLight.COOL else HOME_PALE)
 	var own := _hash01(u * 3.7 + 1.9, y * 0.83 + 4.1) if seed < 0.0 else seed
-	# The room's code for the shader, in the pane's height, which a pane doesn't use: -2 - (kind + seed).
-	var room := -2.0 - (float(state - HomeLight.OPEN) + clampf(own, 0.02, 0.98))
+	# The room's code for the shader, in the pane's height, which a pane doesn't use: -100 - (kind + seed).
+	var room := -100.0 - (float(state - HomeLight.OPEN) + clampf(own, 0.02, 0.98))
 	var out := Vector3(_b.x, 0.0, _b.y)
 	var keep := _mode
 	var edge := u - hw
