@@ -110,6 +110,7 @@ CORNER_POSTS = ((96.7, 112.2), (98.2, 115.5))   # black bollards behind Smolna's
 
 LAMPS = [("L1", (-9.7, 2.47)), ("L2", (4.7, 2.47)), ("L3", (21.2, 2.47)),
          ("L4", (-7.3, -12.65)), ("L5", (15.0, -13.2))]
+HEAD_POWER = 0.5   # of a street lamp, each of a lamp's two lanterns (bake_lights.py): at 1.0 white cars burnt out
 OLD_LAMPS = [(127.3, 90.6), (122.9, 75.2)]   # the map's two, a metre or two off; L3 and L5 are their real places
 
 # Blue P signs on the two west noses and meters by the blue bays and on the round nose: [kind, (u, v),

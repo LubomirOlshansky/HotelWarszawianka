@@ -33,7 +33,8 @@ fails when any map tree stands in a car.
 **(f) Life.** Full by day and in the evening (about 94 cars in the 3D view). 73 stand here: after
 F's look (2026-12-22, "the cars could stand more interestingly") each is a little askew and in or
 out of its bay (`LOOSE`), a dozen bays stand free, and four cars stand out of line (`EXTRA`).
-**(g) Night.** The five lamps' warm pools join into one lit yard; row E and the north kerb stay
+**(g) Night.** The five lamps' warm pools join into one lit yard; each lantern bakes at half a street
+lamp (`HEAD_POWER`), because at full power white cars under them burnt out on High; row E and the north kerb stay
 in half shade. The cars' own lamps are off; the reel lights them by address.
 
 ## Addresses
