@@ -10,7 +10,11 @@ extends SceneTree
 ## - C4 the ruler: the metres left fall all the way round, never jump by a lap at a gate, a gate out of
 ##   order counts for nothing, and the race cannot be won by turning round over the line;
 ## - C5 races: every rival comes home on the loop alone, through every gate, in every lap; the town's
-##   cars keep to the open streets; the order is one, and the times are the clock's.
+##   cars keep to the open streets; the order is one, and the times are the clock's;
+## - C6 off is off: the game's own activity, left in every way there is (the result's OK, a rematch, the
+##   ✕ at each stage, a failure from outside, its node freed), leaves the streets, the traffic, the
+##   police and the road distances as it found them, and never touches the save; a bus on its way
+##   somewhere is sent round the shut streets; every script that keeps distances forgets them then.
 ##   godot --headless --path game --script res://tools/check_closed_race.gd
 ## Prints "check_closed_race: OK (...)" or the problems (exit 1). The bench: `-- --bench` races fields
 ## of 3, 5 and 7 against the race bench's test players over SEEDS draws and prints a row for each
@@ -24,6 +28,10 @@ const LaneGraph := preload("res://scripts/lane_graph.gd")
 const RacePlanner := preload("res://scripts/race_planner.gd")
 const Ladder := preload("res://scripts/ladder.gd")
 const ClosedRace := preload("res://scripts/closed_race.gd")
+const Activities := preload("res://scripts/activities.gd")
+const GameCtx := preload("res://scripts/game_ctx.gd")
+const Wallet := preload("res://scripts/wallet.gd")
+const Fakes := preload("res://tools/fakes.gd")
 const FollowCamera := preload("res://scripts/follow_camera.gd")
 
 ## The lap against the one written down (a share of it): more, and the course is another one, and its
@@ -58,7 +66,7 @@ func _run() -> void:
 		return
 	_graph = _bench.graph
 	var bench := "--bench" in OS.get_cmdline_user_args()
-	for row: Dictionary in ClosedCourse.table():
+	for row: Dictionary in ClosedCourse.table() if not "--exits" in OS.get_cmdline_user_args() else []:
 		var c: ClosedCourse = ClosedCourse.load_course(_graph, str(row["id"]))
 		if bench:
 			_rows(c)
@@ -70,6 +78,9 @@ func _run() -> void:
 		_barred(c)
 		_ruler(c)
 		_races(c)
+	if not bench:  # `-- --exits`: C6 alone, 10 s
+		_exits()
+		_caches()
 	_bench.close()
 	if _problems == 0:
 		print("check_closed_race: OK (%s)" % " · ".join(_notes))
@@ -289,6 +300,145 @@ func _arm(traffic: Node3D, s: Session, c: ClosedCourse, ghost, me: Session.Entra
 		_bench._arm_pro(traffic, ghost, node, dist, {}, null)
 	else:
 		_bench._arm_player(traffic, ghost, kind, node, dist, dist, {})
+
+
+class Police extends Node:
+	var gentle := false
+
+
+## The town as the race found it (C6): what `_close_town` changes, a search over shut streets and the save.
+func _town(traffic: Node3D, police: Police, wallet: Node, node: int) -> Array:
+	return [_graph.closed.size(), _graph.e_shut.duplicate(), traffic.density_most, traffic.density, traffic.crazy_target,
+			police.gentle, _graph.distances_to(node, INF, false), wallet._save_config().encode_to_text(), wallet._writes]
+
+
+func _exits() -> void:
+	var c := ClosedCourse.load_course(_graph, ClosedRace.COURSE)
+	var traffic: Node3D = Traffic.new()
+	root.add_child(traffic)
+	var cam := Camera3D.new()
+	root.add_child(cam)
+	traffic.setup(_graph, _bench._map, cam, {})
+	traffic.set_process(false)
+	traffic.set_physics_process(false)
+	traffic.density = 0.9
+	traffic.crazy_target = 3
+	var police := Police.new()
+	var wallet := Wallet.new()
+	wallet.persistent = false
+	var hud := Fakes.Hud.new()
+	var car := RaceCar.new()
+	var world := Node3D.new()
+	for n: Node in [police, wallet, hud, car, world]:
+		root.add_child(n)
+	# A bus on its way to the far end of a street the course shuts.
+	var over := _graph.e_b[c.shut[0]]
+	var bus = traffic.add_car(c.edges[-1], 0, _graph.e_len[c.edges[-1]] * 0.5, 0, Color.WHITE)
+	traffic.race_to(bus, over, _graph.distances_to(over))
+	var open_way: PackedFloat32Array = bus.route
+	var before := _town(traffic, police, wallet, c.line_node)
+	var told := [0]
+	_graph.streets_changed.connect(func() -> void: told[0] += 1)
+	for how: String in ["ok", "again", "quit_fade", "quit_set", "quit_count", "quit_race", "timeout", "busted", "freed"]:
+		var a := ClosedRace.new()
+		var ctx := GameCtx.new()
+		ctx.flags = {"closed_race_flag": "", "autopilot": false}
+		ctx.hud = hud
+		ctx.wallet = wallet
+		ctx.map = _bench._map
+		ctx.world = world
+		ctx.graph = _graph
+		ctx.traffic = traffic
+		ctx.police = police
+		ctx.settings = null
+		ctx.car = car
+		ctx.vehicle = func() -> Array: return [car.position, 0.0, false]
+		ctx.place_car = func(at: Vector3, yaw: float) -> void:
+			car.position = at
+			car.rotation.y = yaw
+		_expect(a.install(ctx), "C6: the activity is not there")
+		world.add_child(a)
+		a.setup(world)
+		a.set_process(false)
+		var director := Activities.new()
+		director.wallet = wallet
+		director.add(a)
+		told[0] = 0
+		a.start()
+		_step(a, func() -> bool: return how == "quit_fade" or a.stage != ClosedRace.Stage.FADE_OUT)
+		if how != "quit_fade":
+			_expect(_graph.closed.size() == c.shut.size() and traffic.density_most < INF and police.gentle, "C6 %s: the town is not shut" % how)
+			_expect(bus.route == _graph.distances_to(over) and bus.route != open_way, "C6 %s: the bus still goes by the open town's streets" % how)
+		if how != "quit_fade" and how != "quit_set":
+			_step(a, func() -> bool: return a.stage == ClosedRace.Stage.COUNT)
+		if how in ["ok", "again", "quit_race", "timeout", "busted", "freed"]:
+			_step(a, func() -> bool: return a.stage == ClosedRace.Stage.RACE)
+		if how == "ok" or how == "again":
+			a._result(false)
+			a.card_pressed(0 if how == "again" else 1)
+			if how == "again":
+				_step(a, func() -> bool: return a.stage == ClosedRace.Stage.RACE)
+		match how:
+			"again", "quit_race":
+				a.abort()
+			"quit_fade", "quit_set", "quit_count":
+				a.drop(true)
+			"timeout":
+				a.drop(false)
+			"busted":
+				a.finish("busted")
+		if how == "freed":
+			a.free()
+			_expect(_graph.closed.is_empty() and _graph.e_shut == before[1], "C6 freed: the streets stay shut")
+			# Freed only with the game: the rest went with it, and "freed" is the last row.
+		else:
+			var after := _town(traffic, police, wallet, c.line_node)
+			for i in before.size():
+				_expect(after[i] == before[i], "C6 %s: the town's %s is not as it was" % [how,
+						["shut list", "e_shut", "density_most", "density", "crazy_target", "police", "distances", "save", "save's writes"][i]])
+			_expect(a.idle() and traffic.drivers().filter(func(d) -> bool: return d.persistent and d != bus).is_empty(), "C6 %s: a rival is left in the town" % how)
+			_expect(bus.route == open_way, "C6 %s: the bus still goes by the shut town's streets" % how)
+			_expect(told[0] == (0 if how == "quit_fade" else 2), "C6 %s: the keepers of distances were told %d times" % [how, told[0]])
+			a.free()
+	for n: Node in [traffic, cam, police, wallet, hud, car, world]:
+		n.free()
+	_notes.append("9 ways out, the town as it was")
+
+
+class RaceCar extends CharacterBody3D:
+	var vel := Vector3.ZERO
+	var forward_speed := 0.0
+	var throttle := 0.0
+	var steer := 0.0
+	var target_dir := Vector3.ZERO
+	var nitro_on := false
+	var braking := false
+	var parked := false
+	var top_mult := 1.0
+	var accel_mult := 1.0
+
+
+## The activity's frames until `done` (at most 20 s of them).
+func _step(a: Node, done: Callable) -> void:
+	for i in 1200:
+		if done.call():
+			return
+		a._process(DT)
+	_expect(false, "C6: the run stands at stage %d" % a.stage)
+
+
+## Every script that keeps road distances by junction clears them when streets are shut or opened.
+func _caches() -> void:
+	var kept := RegEx.create_from_string("\\w+\\[\\w+\\] = graph\\.distance")
+	var found := 0
+	for file in DirAccess.get_files_at("res://scripts"):
+		if not file.ends_with(".gd"):
+			continue
+		var text := FileAccess.get_file_as_string("res://scripts/" + file)
+		if kept.search(text) != null:
+			found += 1
+			_expect("streets_changed" in text, "C6: %s keeps road distances and does not clear them on LaneGraph.streets_changed" % file)
+	_expect(found >= 5, "C6: only %d keepers of road distances found: the pattern is out of date" % found)
 
 
 func _arg(key: String, other: String) -> String:

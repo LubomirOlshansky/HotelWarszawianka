@@ -1733,6 +1733,9 @@ func refill() -> void:
 		var d := _active[i]
 		if not d.persistent and not d.ghost and d.kind != Kind.POLICE:
 			_release(d)
+		elif d.finish >= 0 and not d.route.is_empty():
+			# A bus, a chase or an escort on its way somewhere: by the streets that are open now.
+			reroute(d, graph.distances_to(d.finish, INF, not d.ghost), true)
 		elif not d.in_conn and d.next_edge < 0 and d.route.is_empty():
 			_choose_next(d)  # its street was shut when it last looked for a way on
 	_target_at = Vector2.INF
@@ -3147,7 +3150,7 @@ func _choose_way(d: Driver, road_only := false) -> void:
 		var second := -1
 		var second_d := INF
 		for f in outs:
-			if d.edge_exits.has(f) or (d.plan != null and d.plan.shut.has(f)) or (road_only and graph.e_shut[f] < INF):
+			if d.edge_exits.has(f) or graph.closed.has(f) or (d.plan != null and d.plan.shut.has(f)) or (road_only and graph.e_shut[f] < INF):
 				continue
 			var cost: float = graph.e_len[f] + dist[graph.e_b[f]] + (60.0 if f == rev else 0.0)
 			if cost < best_d:
@@ -3177,7 +3180,7 @@ func _choose_way(d: Driver, road_only := false) -> void:
 			# lies nearest the goal; back the way it came only at a dead end.
 			var goal := d.goal if d.goal != Vector2.INF else graph.node_pos[d.finish]
 			for f in outs:
-				if d.edge_exits.has(f) or (d.plan != null and d.plan.shut.has(f)) or (road_only and graph.e_shut[f] < INF):
+				if d.edge_exits.has(f) or graph.closed.has(f) or (d.plan != null and d.plan.shut.has(f)) or (road_only and graph.e_shut[f] < INF):
 					continue
 				var cost: float = graph.node_pos[graph.e_b[f]].distance_to(goal) + (1000.0 if f == rev else 0.0)
 				if cost < best_d:

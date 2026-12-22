@@ -213,6 +213,15 @@ func setup(lane_graph: LaneGraph, traffic_node, race_planner: RacePlanner, race_
 	planner = race_planner
 	cuts = race_cuts
 	_roads = roads
+	if not graph.streets_changed.is_connected(_forget_roads):
+		graph.streets_changed.connect(_forget_roads)
+
+
+## Streets were shut or opened: what was searched before is another town's.
+func _forget_roads() -> void:
+	_roads.clear()
+	_safe_roads.clear()
+	_filtered_distances.clear()
 
 
 ## The junctions to drive through in order, the last the finish; with `finish_at` the finish is

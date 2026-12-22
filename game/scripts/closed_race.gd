@@ -475,7 +475,7 @@ func _care(dt: float) -> void:
 	if _still_t > STUCK:
 		var w := _say("reset")
 		hud.show_pill(str(w[0]), str(w[1]), PILL)
-	elif _still_t == 0.0 and hud.pill_owner == PILL:
+	elif _still_t == 0.0 and hud.pill_shown(PILL):
 		hud.hide_pill()
 	_off_t = _off_t + dt if off > LOST_M else 0.0
 	if _off_t > LOST_T:
@@ -632,7 +632,7 @@ func _quit_words() -> Array:
 func _ended() -> void:
 	stage = Stage.NONE
 	hud.hide_banner()
-	if hud.pill_owner == PILL:
+	if hud.pill_shown(PILL):
 		hud.hide_pill()
 	_wrong_shown = false
 	_drop_field()

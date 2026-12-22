@@ -218,6 +218,7 @@ func install(ctx) -> bool:
 	if traffic == null or police == null:
 		return false
 	graph = ctx.graph
+	graph.streets_changed.connect(func() -> void: _routes.clear())
 	dialogue = ctx.dialogue
 	radio = ctx.radio
 	hud = ctx.hud
