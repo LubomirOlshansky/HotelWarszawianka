@@ -38,17 +38,22 @@ MAP = ROOT / "game" / "map" / "centrum.json"
 TABLE = ROOT / "game" / "data" / "chain_stores.json"
 CARDS = ROOT / "game" / "data" / "chain_cards"
 CHAINS = ROOT / "game" / "data" / "chains.json"
+STANDS = ROOT / "game" / "data" / "kebab_stands.json"
 ## The chains whose stores are built into the city from this table (the plan's order: BIEDRONIX,
 ## then FROGS, MIDL, ROSOMAK, HEJ BEJBE). A chain joins when its cards and look are accepted.
-FRONT_CHAINS = ("biedronix", "frogs", "midl", "rosomak", "hej_bejbe")
+## `kebab` (F 2026-12-22) is not a chain: the map's kebab stands, built into their real houses. Last, so
+## the stores keep the walls they have.
+FRONT_CHAINS = ("biedronix", "frogs", "midl", "rosomak", "hej_bejbe", "kebab")
 SECTOR = 512.0
 SKIP_ROADS = ("service", "track", "bridleway", "steps", "cycleway")   # a square or footway in front counts as the street
+CHAIN_REACH = {"kebab": 9.0}   # m, the added stands are addresses' door points on the pavement
+ZAG_ROW, ZAG_ROW_R = (52.243002, 20.993171), 50.0   # zaglebie.gd ROW, ROW_R: the row's own pavilions stand for these pois
 HOST_REACH = 6.0     # m, a node just outside its building still finds it (shops are often mapped at the door)
 ROAD_REACH = 30.0    # m, a wall further from any street is not a shop front
 LOT_REACH = 80.0     # m, a store with its own building may stand back behind its car park
 MIN_WALL = 4.0       # m, shorter outline edges are piers and kinks
 BUILT_IN_W = 12.0    # m, the widest front built into a ground floor
-CHAIN_W = {"frogs": 7.0}   # m, a narrower built-in front (a FROGS is one or two bays, cards 20 Dec)
+CHAIN_W = {"frogs": 7.0, "kebab": 6.0}   # m, a narrower built-in front (a FROGS is one or two bays, cards 20 Dec)
 CORNER_LEN = 2.4     # m, the sign's return on the side street's wall at a corner shop
 PAVILION_W = 30.0    # m, the widest front of a store with its own building
 DRAWN_TOL = 0.15     # m, how far the drawn wall may move before the table is stale
@@ -106,9 +111,28 @@ class Grid:
                         yield it
 
 
+def kebab_stands(data):
+    """The kebab stands jobs.gd places, less the Zagłębie row's: the map's kebab pois ("k<x>_<z>", rounded
+    metres: they carry no OSM id) and kebab_stands.json's added ones ("k_<id>"): [(id, "kebab", x, z, door)]."""
+    lat0, lon0 = data.get("origin", (52.234, 21.024))
+
+    def project(lat, lon):   # notebook.gd project
+        return (lon - lon0) * 111320.0 * math.cos(math.radians(lat0)), -(lat - lat0) * 110574.0
+    zag = project(*ZAG_ROW)
+    out = []
+    for p in data["pois"]:
+        if p["k"] == "kebab" and math.dist((p["x"], p["z"]), zag) > ZAG_ROW_R:
+            x, z = float(p["x"]), float(p["z"])
+            out.append((f"k{round(x)}_{round(z)}", "kebab", x, z, p.get("door")))
+    for n in load(STANDS)["new"]:
+        x, z = project(*n["ll"])
+        out.append((f"k_{n['id']}", "kebab", x, z, None))
+    return out
+
+
 def inventory(data, chains=FRONT_CHAINS):
     """The stores of `chains` in the map's pois, sorted by id: [(id, chain, x, z, door)]."""
-    out = []
+    out = kebab_stands(data) if "kebab" in chains else []
     for p in data["pois"]:
         c = p.get("c")
         if c in chains and p["k"] in ("shop", "convenience") and p.get("id"):
@@ -123,7 +147,7 @@ def card_notes(chain):
         return {}
     notes = {}
     for k, v in load(p)["stores"].items():
-        notes[k if k[:1] in "nwr" else "n" + k] = v
+        notes[k if k[:1] in "nwrk" else "n" + k] = v
     return notes
 
 
@@ -179,20 +203,26 @@ def slots(out_dir):
     for sid, chain, x, z, door in sorted(inventory(data), key=lambda r: (FRONT_CHAINS.index(r[1]), r[0])):
         note = notes[chain].get(sid, {})
         row = {"id": sid, "chain": chain, "x": round(x, 1), "z": round(z, 1)}
+        if chain == "kebab":
+            row["poi"] = [round(x, 1), round(z, 1)]
         if note.get("fit", {}).get("skip"):
             # the card keeps this store off its wall (another sign owns it: OP21-F2, a kebab stand's neon)
             plan.append(dict(row, state="skipped", why="card_skip"))
             continue
+        if note.get("fit", {}).get("at"):
+            # the card names the house (the poi stands in a yard, a passage or the open): the wall by `at`
+            (x, z), door = note["fit"]["at"], None
         # the host: the building the node stands in, else the nearest outline within HOST_REACH
         host = None
-        for i, r in bgrid.near(x, z, HOST_REACH):
+        h_reach = CHAIN_REACH.get(chain, HOST_REACH)
+        for i, r in bgrid.near(x, z, h_reach):
             if data["buildings"][i].get("kind") == "roof":
                 continue   # a canopy or a station roof over the shop, never its walls
             if P.point_in_poly(x, z, r):
                 host = (0.0, i, r)
                 break
             d = min(seg_dist((x, z), r[k], r[(k + 1) % len(r)]) for k in range(len(r)))
-            if d < HOST_REACH and (host is None or d < host[0]):
+            if d < h_reach and (host is None or d < host[0]):
                 host = (d, i, r)
         if host is None:
             plan.append(dict(row, state="skipped", why="no_host"))
@@ -208,7 +238,7 @@ def slots(out_dir):
             L = math.hypot(dx, dz)
             toward = (dx / L, dz / L) if L > 0.5 else None
         face = fit.get("face")   # a card's photos may pin the street wall by its outward direction
-        reach = LOT_REACH if standalone else ROAD_REACH
+        reach = LOT_REACH if standalone or (chain == "kebab" and b.get("h", 99) <= 8.0) else ROAD_REACH
         best = None
         for k in range(len(r)):
             a, bb = r[k], r[(k + 1) % len(r)]
@@ -277,7 +307,10 @@ def slots(out_dir):
         pa = [round(a[0] + ux * (s - w / 2), 2), round(a[1] + uz * (s - w / 2), 2)]
         pb = [round(a[0] + ux * (s + w / 2), 2), round(a[1] + uz * (s + w / 2), 2)]
         base = {"pavilion": standalone, "h": b.get("h"), "room": 2.0, "parking": round(rd + 3, 1)}
-        base.update({k: v for k, v in fit.items() if k not in ("face", "corner")})
+        base.update({k: v for k, v in fit.items() if k not in ("face", "corner", "at")})
+        if chain == "kebab" and b.get("h"):
+            # a low pavilion: the 1.25 m sign box still ends under its roof edge
+            base["top"] = round(max(2.3, min(3.0, b["h"] - 1.4)), 2)
         if corner:
             base.update(corner_end=corner["corner_end"], corner_turn=corner["corner_turn"], corner_len=CORNER_LEN)
         plan.append(dict(row, state="slot", host=hi, a=pa, b=pb, n=[round(n[0], 3), round(n[1], 3)], fit=base,
@@ -333,6 +366,8 @@ def resolve(out_dir):
             # under an arcade the sign goes on its outer face, over the openings, seen from the street
             proud = float(w["upper"])
             fit.update(dress=True, pavilion=False, top=3.2)
+            if p["chain"] == "kebab":
+                fit["arcade"] = True   # no serving window hanging between the columns
         elif w.get("glass_top") is not None and not fit.get("pavilion", False):
             # a host with its own shop glass is dressed: the sign hangs at the top of its glass
             fit.update(dress=True, top=max(float(w["glass_top"]), 2.6))   # a low glass line: the sign still clears a door
@@ -342,6 +377,8 @@ def resolve(out_dir):
         rows.append({"id": p["id"], "chain": p["chain"], "state": "placed", "a": a, "b": b, "n": n,
                      "proud": round(proud, 2), "sector": [math.floor(mid[0] / SECTOR), math.floor(mid[1] / SECTOR)],
                      "door": door, "fit": dict(sorted(fit.items())), "drawn": drawn, "host": p["host"], "card": p.get("card", "")})
+        if p["chain"] == "kebab":
+            rows[-1]["poi"] = p["poi"]   # jobs.gd finds a stand's front by its poi's place
     rows.sort(key=lambda r: (r["chain"], r["id"]))
     out = {"_about": "Generated by tools/chain_stores.py (slots, front_walls.gd, resolve): every store of the chains "
                      "built into the city, keyed by OSM id. Edit the cards (game/data/chain_cards/) and re-run, never this file.",
@@ -377,7 +414,7 @@ def check(walls_path=None):
     placed = []
     for r in rows:
         sid = r["id"]
-        if not (len(sid) > 1 and sid[0] in "nwr" and sid[1:].isdigit()):
+        if r["chain"] != "kebab" and not (len(sid) > 1 and sid[0] in "nwr" and sid[1:].isdigit()):
             probs.append(f"{sid}: not an OSM id")
         if r["chain"] not in catalogue:
             probs.append(f"{sid}: chain {r['chain']} not in chains.json")

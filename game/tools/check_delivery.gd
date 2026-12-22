@@ -105,7 +105,7 @@ func _run() -> void:
 	world.add_child(jobs.dialogue)
 	var origin: Array = data.get("origin", [52.234, 21.024])
 	var rules := Jobs.stand_rules(origin)
-	var closed: PackedVector2Array = rules["closed"]
+	var fronts := Jobs.stand_fronts()
 	var map_stands := PackedVector2Array()
 	var pois: Array = data.get("pois", []).duplicate()
 	var zag: Array = Zaglebie.extra_pois(origin)
@@ -121,9 +121,8 @@ func _run() -> void:
 			placed_map = (jobs.get("_stands") as Array).size()
 		match str(p["k"]):
 			"kebab":
-				var q: Dictionary = p.duplicate()
+				var q := Jobs.stand_poi(p, rules, fronts)
 				var at := Vector2(float(p["x"]), float(p["z"]))
-				q["open"] = not Jobs.is_closed(at, closed)
 				if not p.has("id") and not p.has("zag"):
 					map_stands.append(at)
 					if Zaglebie.replaces(origin, at):
@@ -150,6 +149,7 @@ func _run() -> void:
 	summary["first_route"] = _check_first_route(jobs, graph, data)
 	summary["new_clear"] = _check_new_clear(jobs, graph, data, placed_map)
 	summary["off_road"] = _check_off_road(jobs, data)
+	summary["fronts"] = _check_fronts(jobs)
 	summary["built"] = _check_built(jobs, graph, data)
 	_check_preview(jobs)
 	summary["fresh"] = _check_fresh(jobs, graph)
@@ -511,7 +511,8 @@ func _check_new_clear(jobs: Jobs, graph: LaneGraph, data: Dictionary, placed_map
 	var stands: Array = jobs.get("_stands")
 	var kiosks: Array[Vector2] = []
 	for i in range(placed_map, stands.size()):
-		kiosks.append(Vector2(stands[i]["at"].x, stands[i]["at"].z))
+		if not bool(stands[i]["pav"]):  # a shop front is on its house's own wall (_check_fronts)
+			kiosks.append(Vector2(stands[i]["at"].x, stands[i]["at"].z))
 	for k in kiosks:
 		_expect(graph.snap(k, KIOSK_LANE).is_empty(), "a new stand's kiosk at %.0f, %.0f stands on a lane" % [k.x, k.y])
 	var solids := 0
@@ -536,6 +537,50 @@ func _check_new_clear(jobs: Jobs, graph: LaneGraph, data: Dictionary, placed_map
 				solids += 1
 				_expect(false, "a new stand's kiosk at %.0f, %.0f stands inside a building" % [k.x, k.y])
 	return "%d new kiosks clear" % kiosks.size() if solids == 0 else "%d solids hit" % solids
+
+
+## F 2026-12-22 ("integrate them with some building ... not just generically scattered booths"): every stand is a
+## front in a house, a pavilion of the Zagłębie, a booth its card names, or `gone`; no unnamed generic
+## kiosk is left. A front is near its ring and faces its side of the street, no two stands share a
+## name, and neighbours (LOOK_NEAR) don't share a look.
+const FRONT_REACH := 45.0
+const LOOK_NEAR := 200.0
+
+
+func _check_fronts(jobs: Jobs) -> String:
+	var looks := {}
+	for r: Dictionary in JSON.parse_string(FileAccess.get_file_as_string(Jobs.FRONTS_PATH))["stores"]:
+		if str(r["chain"]) == "kebab" and str(r["state"]) == "placed":
+			looks[Vector2(r["door"][0], r["door"][1])] = str(r["fit"].get("look", ""))
+	var deny: Array = JSON.parse_string(FileAccess.get_file_as_string("res://data/brand_denylist.json"))["names"]
+	var names := {}
+	var n := {"front": 0, "booth": 0, "gone": 0}
+	var stands: Array = jobs.get("_stands")
+	for i in stands.size():
+		var st: Dictionary = stands[i]
+		if str(st["zag"]) != "":
+			continue
+		if bool(st["gone"]):
+			n["gone"] += 1
+			_expect(not bool(st["open"]) and (st["node"] as Node3D).get_child_count() == 0, "stand %d is gone but open or still drawn" % i)
+			continue
+		var at := Vector2(st["at"].x, st["at"].z)
+		var name := str(st["name"]) if bool(st["pav"]) else str(st.get("own_name", ""))
+		n["front" if bool(st["pav"]) else "booth"] += 1
+		_expect(name != "", "stand %d at %.0f, %.0f is a generic kiosk: give it a card (chain_cards/kebab.json) and re-run tools/chain_stores.py" % [i, at.x, at.y])
+		_expect(not names.has(name), "two kebab stands are called %s" % name)
+		names[name] = true
+		_expect(not deny.has(name.to_lower()), "kebab stand %s is a real brand" % name)
+		if bool(st["pav"]) and bool(st["open"]):
+			var to := Vector2(st["ring"].x, st["ring"].z) - at
+			var out := Vector2(-sin((st["node"] as Node3D).rotation.y), -cos((st["node"] as Node3D).rotation.y))
+			_expect(to.length() < FRONT_REACH and to.dot(out) > 0.0, "%s's front is %.0f m from its ring, facing it %.2f" % [name, to.length(), to.normalized().dot(out)])
+	for a: Vector2 in looks:
+		for b: Vector2 in looks:
+			if a != b and a.distance_to(b) < LOOK_NEAR:
+				_expect(looks[a] != looks[b], "kebab fronts at %s and %s look the same (%s)" % [a, b, looks[a]])
+	_expect(n["booth"] <= 3, "%d stands are booths; the rest belong in houses" % n["booth"])
+	return "%d in houses, %d booths, %d gone" % [n["front"], n["booth"], n["gone"]]
 
 
 ## F 2026-12-14 ("the kebab stands on the street"): every stand's kiosk, old and new, off the asphalt: not

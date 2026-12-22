@@ -5,7 +5,8 @@
   "frogs",
   "midl",
   "rosomak",
-  "hej_bejbe"
+  "hej_bejbe",
+  "kebab"
  ],
  "stores": [
   {
@@ -106,26 +107,28 @@
     0.944,
     -0.33
    ],
-   "proud": 0.0,
+   "proud": -0.61,
    "sector": [
     -5,
     2
    ],
    "door": [
-    -2206.6,
-    1032.8
+    -2207.1,
+    1033.0
    ],
    "fit": {
+    "dress": true,
     "h": 17.5,
     "parking": 22.5,
     "pavilion": false,
-    "room": 2.0
+    "room": 2.0,
+    "top": 3.3
    },
    "drawn": {
     "kind": "wall",
-    "walk": 0.0,
-    "upper": 0.0,
-    "glass_top": null
+    "walk": -0.61,
+    "upper": -0.86,
+    "glass_top": 3.3
    },
    "host": 3451,
    "card": ""
@@ -2080,10 +2083,44 @@
   {
    "id": "n14017133593",
    "chain": "frogs",
-   "state": "skipped",
-   "why": "no_drawn_wall",
-   "x": -2374.9,
-   "z": 387.1
+   "state": "placed",
+   "a": [
+    -2370.51,
+    382.31
+   ],
+   "b": [
+    -2366.79,
+    381.19
+   ],
+   "n": [
+    -0.289,
+    -0.957
+   ],
+   "proud": 0.35,
+   "sector": [
+    -5,
+    0
+   ],
+   "door": [
+    -2369.0,
+    380.5
+   ],
+   "fit": {
+    "dress": true,
+    "h": 30.7,
+    "parking": 14.1,
+    "pavilion": false,
+    "room": 2.0,
+    "top": 3.2
+   },
+   "drawn": {
+    "kind": "arcade",
+    "walk": -1.18,
+    "upper": 0.35,
+    "glass_top": 3.8
+   },
+   "host": 11748,
+   "card": "possible built-in on Pańska, green strips across recessed glass between the square piers of a modern pale-clad block, no legible shop name"
   },
   {
    "id": "n14079960181",
@@ -7656,6 +7693,2366 @@
    "why": "no_host",
    "x": -1549.0,
    "z": 699.8
+  },
+  {
+   "id": "k-1020_-1689",
+   "chain": "kebab",
+   "state": "placed",
+   "a": [
+    -1021.17,
+    -1691.31
+   ],
+   "b": [
+    -1017.73,
+    -1688.59
+   ],
+   "n": [
+    0.622,
+    -0.783
+   ],
+   "proud": -0.03,
+   "sector": [
+    -2,
+    -4
+   ],
+   "door": [
+    -1018.8,
+    -1690.7
+   ],
+   "fit": {
+    "h": 14.0,
+    "look": "flame",
+    "name": "SMOK I ROŻEN",
+    "parking": 13.9,
+    "pavilion": false,
+    "room": 2.0,
+    "top": 3.0
+   },
+   "drawn": {
+    "kind": "wall",
+    "walk": -0.03,
+    "upper": -0.03,
+    "glass_top": null
+   },
+   "host": 7097,
+   "card": "photo: built into a new block's ground floor, blue sign box, photo menus under it, tables outside",
+   "poi": [
+    -1020.0,
+    -1688.9
+   ]
+  },
+  {
+   "id": "k-1057_-233",
+   "chain": "kebab",
+   "state": "placed",
+   "a": [
+    -1058.71,
+    -229.22
+   ],
+   "b": [
+    -1060.76,
+    -234.86
+   ],
+   "n": [
+    -0.94,
+    0.342
+   ],
+   "proud": -0.16,
+   "sector": [
+    -3,
+    -1
+   ],
+   "door": [
+    -1060.5,
+    -231.8
+   ],
+   "fit": {
+    "h": 27.4,
+    "look": "green",
+    "name": "SOS MIESZANY",
+    "parking": 23.6,
+    "pavilion": false,
+    "room": 2.0,
+    "top": 3.0
+   },
+   "drawn": {
+    "kind": "wall",
+    "walk": -0.16,
+    "upper": -0.16,
+    "glass_top": null
+   },
+   "host": 202,
+   "card": "ground floor of a big Marszałkowska block",
+   "poi": [
+    -1057.1,
+    -233.0
+   ]
+  },
+  {
+   "id": "k-1112_488",
+   "chain": "kebab",
+   "state": "skipped",
+   "why": "card_skip",
+   "x": -1112.0,
+   "z": 488.4
+  },
+  {
+   "id": "k-1420_-44",
+   "chain": "kebab",
+   "state": "placed",
+   "a": [
+    -1416.33,
+    -42.47
+   ],
+   "b": [
+    -1422.02,
+    -40.57
+   ],
+   "n": [
+    0.316,
+    0.949
+   ],
+   "proud": 0.35,
+   "sector": [
+    -3,
+    -1
+   ],
+   "door": [
+    -1418.7,
+    -40.2
+   ],
+   "fit": {
+    "dress": true,
+    "h": 14.2,
+    "look": "red",
+    "name": "DRUGA ZMIANA",
+    "parking": 29.7,
+    "pavilion": false,
+    "room": 2.0,
+    "top": 3.6
+   },
+   "drawn": {
+    "kind": "wall",
+    "walk": 0.35,
+    "upper": 0.28,
+    "glass_top": 3.6
+   },
+   "host": 495,
+   "card": "photo: row of shops with a long canopy along Świętokrzyska",
+   "poi": [
+    -1419.9,
+    -43.7
+   ]
+  },
+  {
+   "id": "k-1480_367",
+   "chain": "kebab",
+   "state": "placed",
+   "a": [
+    -1482.62,
+    359.3
+   ],
+   "b": [
+    -1476.94,
+    357.36
+   ],
+   "n": [
+    -0.324,
+    -0.946
+   ],
+   "proud": -1.72,
+   "sector": [
+    -3,
+    0
+   ],
+   "door": [
+    -1479.5,
+    359.0
+   ],
+   "fit": {
+    "dress": true,
+    "h": 17.0,
+    "look": "neon",
+    "name": "ZŁOTA BUŁA",
+    "parking": 7.0,
+    "pavilion": false,
+    "room": 2.0,
+    "top": 3.7
+   },
+   "drawn": {
+    "kind": "wall",
+    "walk": -1.72,
+    "upper": -1.72,
+    "glass_top": 3.7
+   },
+   "host": 8390,
+   "card": "ground floor on Złota",
+   "poi": [
+    -1480.3,
+    367.1
+   ]
+  },
+  {
+   "id": "k-1528_672",
+   "chain": "kebab",
+   "state": "skipped",
+   "why": "card_skip",
+   "x": -1527.8,
+   "z": 671.5
+  },
+  {
+   "id": "k-1570_1",
+   "chain": "kebab",
+   "state": "placed",
+   "a": [
+    -1582.39,
+    6.51
+   ],
+   "b": [
+    -1584.22,
+    0.8
+   ],
+   "n": [
+    -0.952,
+    0.305
+   ],
+   "proud": 0.05,
+   "sector": [
+    -4,
+    0
+   ],
+   "door": [
+    -1584.3,
+    4.0
+   ],
+   "fit": {
+    "dress": true,
+    "h": 3.5,
+    "look": "craft",
+    "name": "KAPUSTA I SYN",
+    "parking": 13.7,
+    "pavilion": false,
+    "room": 2.0,
+    "top": 2.6
+   },
+   "drawn": {
+    "kind": "wall",
+    "walk": 0.05,
+    "upper": null,
+    "glass_top": 2.3
+   },
+   "host": 3195,
+   "card": "photo: low pavilion row with a garden on the square",
+   "poi": [
+    -1569.9,
+    1.3
+   ]
+  },
+  {
+   "id": "k-1616_515",
+   "chain": "kebab",
+   "state": "placed",
+   "a": [
+    -1618.48,
+    518.1
+   ],
+   "b": [
+    -1624.11,
+    520.18
+   ],
+   "n": [
+    0.345,
+    0.938
+   ],
+   "proud": 0.35,
+   "sector": [
+    -4,
+    1
+   ],
+   "door": [
+    -1620.8,
+    520.4
+   ],
+   "fit": {
+    "dress": true,
+    "h": 34.0,
+    "look": "red",
+    "name": "NOCNY ROZKŁAD",
+    "parking": 16.2,
+    "pavilion": false,
+    "room": 2.0,
+    "top": 3.5
+   },
+   "drawn": {
+    "kind": "wall",
+    "walk": 0.35,
+    "upper": 0.34,
+    "glass_top": 3.5
+   },
+   "host": 3411,
+   "card": "photo: low podium of the hotel by Centralna",
+   "poi": [
+    -1616.5,
+    515.3
+   ]
+  },
+  {
+   "id": "k-1731_20",
+   "chain": "kebab",
+   "state": "placed",
+   "a": [
+    -1732.03,
+    23.47
+   ],
+   "b": [
+    -1733.53,
+    17.65
+   ],
+   "n": [
+    -0.969,
+    0.249
+   ],
+   "proud": 0.35,
+   "sector": [
+    -4,
+    0
+   ],
+   "door": [
+    -1734.1,
+    20.9
+   ],
+   "fit": {
+    "dress": true,
+    "h": 4.3,
+    "look": "flame",
+    "name": "DWA SOSY",
+    "parking": 23.3,
+    "pavilion": false,
+    "room": 2.0,
+    "top": 3.1
+   },
+   "drawn": {
+    "kind": "wall",
+    "walk": 0.35,
+    "upper": 0.28,
+    "glass_top": 3.1
+   },
+   "host": 4477,
+   "card": "photo: long low retail podium, red band",
+   "poi": [
+    -1730.6,
+    20.0
+   ]
+  },
+  {
+   "id": "k-1881_877",
+   "chain": "kebab",
+   "state": "placed",
+   "a": [
+    -1883.2,
+    896.57
+   ],
+   "b": [
+    -1885.39,
+    890.98
+   ],
+   "n": [
+    -0.931,
+    0.364
+   ],
+   "proud": 0.0,
+   "sector": [
+    -4,
+    1
+   ],
+   "door": [
+    -1885.2,
+    894.1
+   ],
+   "fit": {
+    "h": 24.1,
+    "look": "turquoise",
+    "name": "NA ZMIANIE",
+    "parking": 10.2,
+    "pavilion": false,
+    "room": 2.0,
+    "top": 3.0
+   },
+   "drawn": {
+    "kind": "wall",
+    "walk": 0.0,
+    "upper": 0.0,
+    "glass_top": null
+   },
+   "host": 7705,
+   "card": "ground floor of an office block",
+   "poi": [
+    -1880.7,
+    876.7
+   ]
+  },
+  {
+   "id": "k-1993_-2699",
+   "chain": "kebab",
+   "state": "placed",
+   "a": [
+    -1988.43,
+    -2696.83
+   ],
+   "b": [
+    -1994.0,
+    -2694.59
+   ],
+   "n": [
+    0.373,
+    0.928
+   ],
+   "proud": -0.85,
+   "sector": [
+    -4,
+    -6
+   ],
+   "door": [
+    -1991.2,
+    -2695.6
+   ],
+   "fit": {
+    "dress": true,
+    "h": 7.6,
+    "look": "green",
+    "name": "OSTATNIA PROSTA",
+    "parking": 29.2,
+    "pavilion": false,
+    "room": 2.0,
+    "top": 2.6
+   },
+   "drawn": {
+    "kind": "wall",
+    "walk": -0.85,
+    "upper": 0.27,
+    "glass_top": 2.0
+   },
+   "host": 11250,
+   "card": "photo: low building by the Dworzec Gdański junction",
+   "poi": [
+    -1992.7,
+    -2699.4
+   ]
+  },
+  {
+   "id": "k-2017_-853",
+   "chain": "kebab",
+   "state": "placed",
+   "a": [
+    -2016.48,
+    -850.28
+   ],
+   "b": [
+    -2019.32,
+    -855.56
+   ],
+   "n": [
+    -0.88,
+    0.474
+   ],
+   "proud": 1.25,
+   "sector": [
+    -4,
+    -2
+   ],
+   "door": [
+    -2019.9,
+    -851.9
+   ],
+   "fit": {
+    "h": 30.7,
+    "look": "turquoise",
+    "name": "U ZDZICHA",
+    "parking": 28.5,
+    "pavilion": false,
+    "room": 2.0,
+    "top": 3.0
+   },
+   "drawn": {
+    "kind": "wall",
+    "walk": 1.25,
+    "upper": 1.25,
+    "glass_top": null
+   },
+   "host": 12287,
+   "card": "ground floor of a tall block on Jana Pawła II",
+   "poi": [
+    -2017.2,
+    -853.3
+   ]
+  },
+  {
+   "id": "k-2065_935",
+   "chain": "kebab",
+   "state": "placed",
+   "a": [
+    -2068.99,
+    932.6
+   ],
+   "b": [
+    -2063.31,
+    930.66
+   ],
+   "n": [
+    -0.324,
+    -0.946
+   ],
+   "proud": 0.02,
+   "sector": [
+    -5,
+    1
+   ],
+   "door": [
+    -2066.5,
+    930.7
+   ],
+   "fit": {
+    "h": 24.1,
+    "look": "red",
+    "name": "WIELKI ROŻEN",
+    "parking": 31.1,
+    "pavilion": false,
+    "room": 2.0,
+    "top": 3.0
+   },
+   "drawn": {
+    "kind": "wall",
+    "walk": 0.02,
+    "upper": 0.02,
+    "glass_top": null
+   },
+   "host": 113,
+   "card": "ground floor on Jerozolimskie",
+   "poi": [
+    -2065.1,
+    934.7
+   ]
+  },
+  {
+   "id": "k-2085_-115",
+   "chain": "kebab",
+   "state": "placed",
+   "a": [
+    -2088.61,
+    -115.19
+   ],
+   "b": [
+    -2082.99,
+    -117.01
+   ],
+   "n": [
+    -0.307,
+    -0.952
+   ],
+   "proud": 0.0,
+   "sector": [
+    -5,
+    -1
+   ],
+   "door": [
+    -2086.1,
+    -117.1
+   ],
+   "fit": {
+    "h": 4.3,
+    "look": "green",
+    "name": "BUDA U STASIA",
+    "parking": 18.4,
+    "pavilion": false,
+    "room": 2.0,
+    "top": 2.9
+   },
+   "drawn": {
+    "kind": "wall",
+    "walk": 0.0,
+    "upper": null,
+    "glass_top": null
+   },
+   "host": 7038,
+   "card": "OSM: a pavilion of its own, 18 m2",
+   "poi": [
+    -2085.4,
+    -114.8
+   ]
+  },
+  {
+   "id": "k-2184_-852",
+   "chain": "kebab",
+   "state": "placed",
+   "a": [
+    -2181.87,
+    -851.26
+   ],
+   "b": [
+    -2185.23,
+    -849.54
+   ],
+   "n": [
+    0.456,
+    0.89
+   ],
+   "proud": 0.0,
+   "sector": [
+    -5,
+    -2
+   ],
+   "door": [
+    -2183.1,
+    -849.5
+   ],
+   "fit": {
+    "h": 4.3,
+    "look": "flame",
+    "name": "CEBULKA",
+    "parking": 29.5,
+    "pavilion": false,
+    "room": 2.0,
+    "top": 2.9
+   },
+   "drawn": {
+    "kind": "wall",
+    "walk": 0.0,
+    "upper": -7.87,
+    "glass_top": null
+   },
+   "host": 10493,
+   "card": "photo: small old pavilion by the car park",
+   "poi": [
+    -2184.5,
+    -852.0
+   ]
+  },
+  {
+   "id": "k-2232_739",
+   "chain": "kebab",
+   "state": "placed",
+   "a": [
+    -2228.86,
+    734.92
+   ],
+   "b": [
+    -2227.28,
+    740.71
+   ],
+   "n": [
+    0.965,
+    -0.263
+   ],
+   "proud": 0.0,
+   "sector": [
+    -5,
+    1
+   ],
+   "door": [
+    -2227.1,
+    737.6
+   ],
+   "fit": {
+    "h": 20.8,
+    "look": "green",
+    "name": "BEZ CEBULI",
+    "parking": 12.2,
+    "pavilion": false,
+    "room": 2.0,
+    "top": 3.0
+   },
+   "drawn": {
+    "kind": "wall",
+    "walk": 0.0,
+    "upper": 0.0,
+    "glass_top": null
+   },
+   "host": 1984,
+   "card": "ground floor on Miedziana",
+   "poi": [
+    -2232.0,
+    739.1
+   ]
+  },
+  {
+   "id": "k-2234_63",
+   "chain": "kebab",
+   "state": "placed",
+   "a": [
+    -2231.75,
+    58.98
+   ],
+   "b": [
+    -2229.59,
+    64.58
+   ],
+   "n": [
+    0.933,
+    -0.36
+   ],
+   "proud": 0.04,
+   "sector": [
+    -5,
+    0
+   ],
+   "door": [
+    -2229.7,
+    61.4
+   ],
+   "fit": {
+    "h": 27.4,
+    "look": "craft",
+    "name": "POPIÓŁ I SOS",
+    "parking": 17.8,
+    "pavilion": false,
+    "room": 2.0,
+    "top": 3.0
+   },
+   "drawn": {
+    "kind": "wall",
+    "walk": 0.04,
+    "upper": 0.04,
+    "glass_top": null
+   },
+   "host": 7457,
+   "card": "ground floor on Żelazna",
+   "poi": [
+    -2234.1,
+    63.1
+   ]
+  },
+  {
+   "id": "k-2365_958",
+   "chain": "kebab",
+   "state": "placed",
+   "a": [
+    -2361.64,
+    957.64
+   ],
+   "b": [
+    -2367.3,
+    959.63
+   ],
+   "n": [
+    0.331,
+    0.944
+   ],
+   "proud": 3.66,
+   "sector": [
+    -5,
+    1
+   ],
+   "door": [
+    -2362.9,
+    963.0
+   ],
+   "fit": {
+    "h": 5.0,
+    "look": "red",
+    "name": "PRZY TORACH",
+    "parking": 17.8,
+    "pavilion": false,
+    "room": 2.0,
+    "top": 3.0
+   },
+   "drawn": {
+    "kind": "wall",
+    "walk": 3.66,
+    "upper": 3.66,
+    "glass_top": null
+   },
+   "host": 3971,
+   "card": "photo: a row of brick kiosks by the WKD stairs, menus over the windows",
+   "poi": [
+    -2364.8,
+    957.7
+   ]
+  },
+  {
+   "id": "k-2485_-545",
+   "chain": "kebab",
+   "state": "placed",
+   "a": [
+    -2482.21,
+    -549.74
+   ],
+   "b": [
+    -2479.59,
+    -544.35
+   ],
+   "n": [
+    0.9,
+    -0.437
+   ],
+   "proud": -0.06,
+   "sector": [
+    -5,
+    -2
+   ],
+   "door": [
+    -2480.1,
+    -547.5
+   ],
+   "fit": {
+    "h": 17.5,
+    "look": "turquoise",
+    "name": "U SĄSIADA",
+    "parking": 13.6,
+    "pavilion": false,
+    "room": 2.0,
+    "top": 3.0
+   },
+   "drawn": {
+    "kind": "wall",
+    "walk": -0.06,
+    "upper": -0.06,
+    "glass_top": null
+   },
+   "host": 7398,
+   "card": "ground floor on Żelazna",
+   "poi": [
+    -2484.7,
+    -545.2
+   ]
+  },
+  {
+   "id": "k-260_1159",
+   "chain": "kebab",
+   "state": "placed",
+   "a": [
+    -262.94,
+    1156.18
+   ],
+   "b": [
+    -256.97,
+    1155.53
+   ],
+   "n": [
+    -0.109,
+    -0.994
+   ],
+   "proud": 0.0,
+   "sector": [
+    -1,
+    2
+   ],
+   "door": [
+    -260.1,
+    1154.9
+   ],
+   "fit": {
+    "h": 4.3,
+    "look": "green",
+    "name": "PIĘKNIE OSTRY",
+    "parking": 10.5,
+    "pavilion": false,
+    "room": 2.0,
+    "top": 2.9
+   },
+   "drawn": {
+    "kind": "wall",
+    "walk": 0.0,
+    "upper": null,
+    "glass_top": null
+   },
+   "host": 4586,
+   "card": "photo: free-standing glazed pavilion on the corner island of Piękna",
+   "poi": [
+    -259.6,
+    1159.1
+   ]
+  },
+  {
+   "id": "k-2716_1522",
+   "chain": "kebab",
+   "state": "placed",
+   "a": [
+    -2713.09,
+    1520.58
+   ],
+   "b": [
+    -2715.84,
+    1525.91
+   ],
+   "n": [
+    0.888,
+    0.459
+   ],
+   "proud": -0.04,
+   "sector": [
+    -6,
+    2
+   ],
+   "door": [
+    -2713.6,
+    1523.7
+   ],
+   "fit": {
+    "h": 20.8,
+    "look": "flame",
+    "name": "NARUTOWICZÓWKA",
+    "parking": 16.8,
+    "pavilion": false,
+    "room": 2.0,
+    "top": 3.0
+   },
+   "drawn": {
+    "kind": "wall",
+    "walk": -0.04,
+    "upper": -0.04,
+    "glass_top": null
+   },
+   "host": 211,
+   "card": "photo: ground floor in a rendered Ochota tenement",
+   "poi": [
+    -2715.9,
+    1522.5
+   ]
+  },
+  {
+   "id": "k-2808_-584",
+   "chain": "kebab",
+   "state": "placed",
+   "a": [
+    -2805.97,
+    -587.24
+   ],
+   "b": [
+    -2804.53,
+    -581.42
+   ],
+   "n": [
+    0.971,
+    -0.24
+   ],
+   "proud": 0.3,
+   "sector": [
+    -6,
+    -2
+   ],
+   "door": [
+    -2804.0,
+    -584.6
+   ],
+   "fit": {
+    "h": 4.3,
+    "look": "turquoise",
+    "name": "NA SKWERKU",
+    "parking": 15.8,
+    "pavilion": false,
+    "room": 2.0,
+    "top": 2.9
+   },
+   "drawn": {
+    "kind": "wall",
+    "walk": 0.3,
+    "upper": null,
+    "glass_top": null
+   },
+   "host": 10314,
+   "card": "low retail pavilion on the square",
+   "poi": [
+    -2808.2,
+    -583.6
+   ]
+  },
+  {
+   "id": "k-286_-350",
+   "chain": "kebab",
+   "state": "skipped",
+   "why": "card_skip",
+   "x": -286.0,
+   "z": -350.0
+  },
+  {
+   "id": "k-287_176",
+   "chain": "kebab",
+   "state": "placed",
+   "a": [
+    -283.68,
+    173.17
+   ],
+   "b": [
+    -281.25,
+    178.66
+   ],
+   "n": [
+    0.915,
+    -0.404
+   ],
+   "proud": 0.45,
+   "sector": [
+    -1,
+    0
+   ],
+   "door": [
+    -281.1,
+    175.3
+   ],
+   "fit": {
+    "dress": true,
+    "h": 10.9,
+    "look": "craft",
+    "name": "NOWOŚĆ ŚWIATA",
+    "parking": 13.7,
+    "pavilion": false,
+    "room": 2.0,
+    "top": 2.6
+   },
+   "drawn": {
+    "kind": "wall",
+    "walk": 0.45,
+    "upper": 0.37,
+    "glass_top": 2.4
+   },
+   "host": 93,
+   "card": "photo: arched ground floors of Nowy Świat, small signs",
+   "poi": [
+    -286.9,
+    175.8
+   ]
+  },
+  {
+   "id": "k-2983_-130",
+   "chain": "kebab",
+   "state": "placed",
+   "a": [
+    -2980.72,
+    -133.39
+   ],
+   "b": [
+    -2979.06,
+    -127.63
+   ],
+   "n": [
+    0.961,
+    -0.276
+   ],
+   "proud": 0.02,
+   "sector": [
+    -6,
+    -1
+   ],
+   "door": [
+    -2978.9,
+    -130.8
+   ],
+   "fit": {
+    "h": 27.4,
+    "look": "neon",
+    "name": "NADGODZINY",
+    "parking": 24.7,
+    "pavilion": false,
+    "room": 2.0,
+    "top": 3.0
+   },
+   "drawn": {
+    "kind": "wall",
+    "walk": 0.02,
+    "upper": 0.02,
+    "glass_top": null
+   },
+   "host": 3120,
+   "card": "ground floor among the Wola offices",
+   "poi": [
+    -2982.7,
+    -129.7
+   ]
+  },
+  {
+   "id": "k-3022_460",
+   "chain": "kebab",
+   "state": "placed",
+   "a": [
+    -3018.55,
+    463.64
+   ],
+   "b": [
+    -3024.38,
+    465.05
+   ],
+   "n": [
+    0.235,
+    0.972
+   ],
+   "proud": -0.11,
+   "sector": [
+    -6,
+    0
+   ],
+   "door": [
+    -3021.3,
+    465.2
+   ],
+   "fit": {
+    "dress": true,
+    "h": 24.1,
+    "look": "craft",
+    "name": "LUNCH PREZESA",
+    "parking": 20.1,
+    "pavilion": false,
+    "room": 2.0,
+    "top": 3.8
+   },
+   "drawn": {
+    "kind": "wall",
+    "walk": -0.11,
+    "upper": -0.11,
+    "glass_top": 3.8
+   },
+   "host": 2776,
+   "card": "photo: stone and glass office ground floor",
+   "poi": [
+    -3022.4,
+    460.5
+   ]
+  },
+  {
+   "id": "k-356_1667",
+   "chain": "kebab",
+   "state": "placed",
+   "a": [
+    -339.45,
+    1680.62
+   ],
+   "b": [
+    -341.5,
+    1674.98
+   ],
+   "n": [
+    -0.94,
+    0.342
+   ],
+   "proud": -0.28,
+   "sector": [
+    -1,
+    3
+   ],
+   "door": [
+    -341.2,
+    1678.0
+   ],
+   "fit": {
+    "h": 4.3,
+    "look": "green",
+    "name": "NA CIENKIM",
+    "parking": 30.4,
+    "pavilion": false,
+    "room": 2.0,
+    "top": 2.9
+   },
+   "drawn": {
+    "kind": "wall",
+    "walk": -0.28,
+    "upper": null,
+    "glass_top": null
+   },
+   "host": 8573,
+   "card": "the low pavilions behind Plac Zbawiciela",
+   "poi": [
+    -355.5,
+    1667.2
+   ]
+  },
+  {
+   "id": "k-359_-136",
+   "chain": "kebab",
+   "state": "placed",
+   "a": [
+    -360.76,
+    -132.74
+   ],
+   "b": [
+    -362.16,
+    -138.57
+   ],
+   "n": [
+    -0.972,
+    0.234
+   ],
+   "proud": -0.23,
+   "sector": [
+    -1,
+    -1
+   ],
+   "door": [
+    -362.2,
+    -135.5
+   ],
+   "fit": {
+    "dress": true,
+    "h": 14.2,
+    "look": "craft",
+    "name": "TRAKT W BUŁCE",
+    "parking": 15.6,
+    "pavilion": false,
+    "room": 2.0,
+    "top": 2.6
+   },
+   "drawn": {
+    "kind": "wall",
+    "walk": -0.23,
+    "upper": -0.04,
+    "glass_top": 1.7
+   },
+   "host": 217,
+   "card": "photo: Nowy Świat tenement ground floor",
+   "poi": [
+    -359.2,
+    -136.2
+   ]
+  },
+  {
+   "id": "k-426_-534",
+   "chain": "kebab",
+   "state": "placed",
+   "a": [
+    -427.19,
+    -530.79
+   ],
+   "b": [
+    -429.05,
+    -536.49
+   ],
+   "n": [
+    -0.951,
+    0.31
+   ],
+   "proud": 0.35,
+   "sector": [
+    -1,
+    -2
+   ],
+   "door": [
+    -429.4,
+    -533.2
+   ],
+   "fit": {
+    "dress": true,
+    "h": 10.9,
+    "look": "craft",
+    "name": "DRUGI WYKŁAD",
+    "parking": 19.6,
+    "pavilion": false,
+    "room": 2.0,
+    "top": 4.1
+   },
+   "drawn": {
+    "kind": "wall",
+    "walk": 0.35,
+    "upper": 0.28,
+    "glass_top": 4.1
+   },
+   "host": 7023,
+   "card": "photo: arched door in a small Krakowskie Przedmieście house",
+   "poi": [
+    -426.3,
+    -533.8
+   ]
+  },
+  {
+   "id": "k-503_486",
+   "chain": "kebab",
+   "state": "placed",
+   "a": [
+    -506.46,
+    485.75
+   ],
+   "b": [
+    -500.79,
+    483.79
+   ],
+   "n": [
+    -0.327,
+    -0.945
+   ],
+   "proud": 0.35,
+   "sector": [
+    -1,
+    0
+   ],
+   "door": [
+    -504.1,
+    483.5
+   ],
+   "fit": {
+    "dress": true,
+    "h": 17.5,
+    "look": "neon",
+    "name": "TRZECIA W NOCY",
+    "parking": 11.6,
+    "pavilion": false,
+    "room": 2.0,
+    "top": 4.2
+   },
+   "drawn": {
+    "kind": "wall",
+    "walk": 0.35,
+    "upper": 0.28,
+    "glass_top": 4.2
+   },
+   "host": 425,
+   "card": "photo: tenement ground floor on Nowogrodzka, bars next door",
+   "poi": [
+    -503.1,
+    486.3
+   ]
+  },
+  {
+   "id": "k-572_339",
+   "chain": "kebab",
+   "state": "placed",
+   "a": [
+    -566.6,
+    340.08
+   ],
+   "b": [
+    -572.31,
+    341.91
+   ],
+   "n": [
+    0.305,
+    0.952
+   ],
+   "proud": 0.33,
+   "sector": [
+    -2,
+    0
+   ],
+   "door": [
+    -569.0,
+    342.3
+   ],
+   "fit": {
+    "h": 24.1,
+    "look": "red",
+    "name": "PÓŁ NA PÓŁ",
+    "parking": 19.9,
+    "pavilion": false,
+    "room": 2.0,
+    "top": 3.0
+   },
+   "drawn": {
+    "kind": "wall",
+    "walk": 0.33,
+    "upper": 0.33,
+    "glass_top": null
+   },
+   "host": 170,
+   "card": "ground floor between Jerozolimskie and Nowogrodzka",
+   "poi": [
+    -571.5,
+    338.8
+   ]
+  },
+  {
+   "id": "k-676_506",
+   "chain": "kebab",
+   "state": "placed",
+   "a": [
+    -664.25,
+    520.92
+   ],
+   "b": [
+    -669.92,
+    522.9
+   ],
+   "n": [
+    0.33,
+    0.944
+   ],
+   "proud": 0.39,
+   "sector": [
+    -2,
+    1
+   ],
+   "door": [
+    -666.6,
+    523.2
+   ],
+   "fit": {
+    "h": 20.8,
+    "look": "turquoise",
+    "name": "NA WYNOS",
+    "parking": 11.1,
+    "pavilion": false,
+    "room": 2.0,
+    "top": 3.0
+   },
+   "drawn": {
+    "kind": "wall",
+    "walk": 0.39,
+    "upper": 0.39,
+    "glass_top": null
+   },
+   "host": 110,
+   "card": "ground floor on Nowogrodzka",
+   "poi": [
+    -675.5,
+    505.8
+   ]
+  },
+  {
+   "id": "k-698_931",
+   "chain": "kebab",
+   "state": "placed",
+   "a": [
+    -695.46,
+    926.99
+   ],
+   "b": [
+    -693.39,
+    932.62
+   ],
+   "n": [
+    0.939,
+    -0.344
+   ],
+   "proud": 0.35,
+   "sector": [
+    -2,
+    1
+   ],
+   "door": [
+    -693.2,
+    929.3
+   ],
+   "fit": {
+    "dress": true,
+    "h": 30.7,
+    "look": "flame",
+    "name": "GRUBA SPRAWA",
+    "parking": 22.0,
+    "pavilion": false,
+    "room": 2.0,
+    "top": 4.0
+   },
+   "drawn": {
+    "kind": "wall",
+    "walk": 0.35,
+    "upper": 0.28,
+    "glass_top": 4.0
+   },
+   "host": 5508,
+   "card": "photo: a full row of shop glass under a Marszałkowska block",
+   "poi": [
+    -698.5,
+    931.3
+   ]
+  },
+  {
+   "id": "k-702_215",
+   "chain": "kebab",
+   "state": "placed",
+   "a": [
+    -661.26,
+    142.22
+   ],
+   "b": [
+    -666.74,
+    139.77
+   ],
+   "n": [
+    -0.407,
+    0.913
+   ],
+   "proud": 0.01,
+   "sector": [
+    -2,
+    0
+   ],
+   "door": [
+    -664.4,
+    141.9
+   ],
+   "fit": {
+    "dress": true,
+    "h": 20.8,
+    "look": "green",
+    "name": "KEBS NA ZGODĘ",
+    "parking": 10.5,
+    "pavilion": false,
+    "room": 2.0,
+    "top": 2.9
+   },
+   "drawn": {
+    "kind": "wall",
+    "walk": 0.01,
+    "upper": 0.01,
+    "glass_top": 2.9
+   },
+   "host": 662,
+   "card": "photo: shops in every ground floor on Zgoda",
+   "poi": [
+    -702.5,
+    214.8
+   ]
+  },
+  {
+   "id": "k-818_1500",
+   "chain": "kebab",
+   "state": "placed",
+   "a": [
+    -811.54,
+    1497.06
+   ],
+   "b": [
+    -812.36,
+    1503.0
+   ],
+   "n": [
+    0.991,
+    0.137
+   ],
+   "proud": 0.47,
+   "sector": [
+    -2,
+    2
+   ],
+   "door": [
+    -810.5,
+    1500.2
+   ],
+   "fit": {
+    "h": 17.5,
+    "look": "craft",
+    "name": "SESJA",
+    "parking": 10.9,
+    "pavilion": false,
+    "room": 2.0,
+    "top": 3.0
+   },
+   "drawn": {
+    "kind": "wall",
+    "walk": 0.47,
+    "upper": 0.47,
+    "glass_top": null
+   },
+   "host": 1367,
+   "card": "ground floor on Lwowska by the Technical University",
+   "poi": [
+    -818.5,
+    1500.2
+   ]
+  },
+  {
+   "id": "k1002_-2439",
+   "chain": "kebab",
+   "state": "placed",
+   "a": [
+    997.96,
+    -2439.14
+   ],
+   "b": [
+    1002.88,
+    -2442.58
+   ],
+   "n": [
+    -0.573,
+    -0.82
+   ],
+   "proud": -0.13,
+   "sector": [
+    1,
+    -5
+   ],
+   "door": [
+    999.9,
+    -2441.6
+   ],
+   "fit": {
+    "h": 14.2,
+    "look": "turquoise",
+    "name": "WILCZY APETYT",
+    "parking": 22.3,
+    "pavilion": false,
+    "room": 2.0,
+    "top": 3.0
+   },
+   "drawn": {
+    "kind": "wall",
+    "walk": -0.13,
+    "upper": -0.13,
+    "glass_top": null
+   },
+   "host": 13103,
+   "card": "ground floor of the Wileński station mall",
+   "poi": [
+    1002.0,
+    -2438.6
+   ]
+  },
+  {
+   "id": "k1368_-1700",
+   "chain": "kebab",
+   "state": "placed",
+   "a": [
+    1377.18,
+    -1697.09
+   ],
+   "b": [
+    1374.52,
+    -1694.51
+   ],
+   "n": [
+    0.695,
+    0.719
+   ],
+   "proud": 0.46,
+   "sector": [
+    2,
+    -4
+   ],
+   "door": [
+    1376.9,
+    -1694.8
+   ],
+   "fit": {
+    "h": 4.3,
+    "look": "green",
+    "name": "BAZARKOWY",
+    "parking": 10.4,
+    "pavilion": false,
+    "room": 2.0,
+    "top": 2.9
+   },
+   "drawn": {
+    "kind": "wall",
+    "walk": 0.46,
+    "upper": null,
+    "glass_top": null
+   },
+   "host": 1734,
+   "card": "small pavilion",
+   "poi": [
+    1367.7,
+    -1700.3
+   ]
+  },
+  {
+   "id": "k1554_-326",
+   "chain": "kebab",
+   "state": "skipped",
+   "why": "card_skip",
+   "x": 1554.4,
+   "z": -326.2
+  },
+  {
+   "id": "k1861_-431",
+   "chain": "kebab",
+   "state": "skipped",
+   "why": "card_skip",
+   "x": 1860.6,
+   "z": -430.7
+  },
+  {
+   "id": "k1939_-277",
+   "chain": "kebab",
+   "state": "placed",
+   "a": [
+    1941.02,
+    -281.16
+   ],
+   "b": [
+    1943.13,
+    -275.55
+   ],
+   "n": [
+    0.936,
+    -0.352
+   ],
+   "proud": -0.11,
+   "sector": [
+    3,
+    -1
+   ],
+   "door": [
+    1942.9,
+    -278.7
+   ],
+   "fit": {
+    "h": 10.9,
+    "look": "turquoise",
+    "name": "SASKA PORCJA",
+    "parking": 21.4,
+    "pavilion": false,
+    "room": 2.0,
+    "top": 3.0
+   },
+   "drawn": {
+    "kind": "wall",
+    "walk": -0.11,
+    "upper": -0.11,
+    "glass_top": null
+   },
+   "host": 586,
+   "card": "ground floor on Francuska",
+   "poi": [
+    1939.0,
+    -277.2
+   ]
+  },
+  {
+   "id": "k1996_-130",
+   "chain": "kebab",
+   "state": "placed",
+   "a": [
+    1995.81,
+    -136.82
+   ],
+   "b": [
+    1997.39,
+    -132.68
+   ],
+   "n": [
+    0.934,
+    -0.358
+   ],
+   "proud": -0.09,
+   "sector": [
+    3,
+    -1
+   ],
+   "door": [
+    1997.4,
+    -135.1
+   ],
+   "fit": {
+    "h": 14.2,
+    "look": "craft",
+    "name": "POD KASZTANEM",
+    "parking": 20.3,
+    "pavilion": false,
+    "room": 2.0,
+    "top": 3.0
+   },
+   "drawn": {
+    "kind": "wall",
+    "walk": -0.09,
+    "upper": -0.09,
+    "glass_top": null
+   },
+   "host": 536,
+   "card": "villa ground floor on Francuska",
+   "poi": [
+    1996.5,
+    -130.1
+   ]
+  },
+  {
+   "id": "k290_-723",
+   "chain": "kebab",
+   "state": "placed",
+   "a": [
+    322.32,
+    -743.5
+   ],
+   "b": [
+    326.1,
+    -738.84
+   ],
+   "n": [
+    0.776,
+    -0.631
+   ],
+   "proud": 0.19,
+   "sector": [
+    0,
+    -2
+   ],
+   "door": [
+    325.1,
+    -741.9
+   ],
+   "fit": {
+    "h": 14.2,
+    "look": "craft",
+    "name": "WYSOKIE NAPIĘCIE",
+    "parking": 18.0,
+    "pavilion": false,
+    "room": 2.0,
+    "top": 3.0
+   },
+   "drawn": {
+    "kind": "wall",
+    "walk": 0.19,
+    "upper": 0.19,
+    "glass_top": null
+   },
+   "host": 6906,
+   "card": "inside the power station food hall, a front on its street wing",
+   "poi": [
+    289.9,
+    -722.6
+   ]
+  },
+  {
+   "id": "k468_-2070",
+   "chain": "kebab",
+   "state": "placed",
+   "a": [
+    464.24,
+    -2069.46
+   ],
+   "b": [
+    469.09,
+    -2072.99
+   ],
+   "n": [
+    -0.587,
+    -0.809
+   ],
+   "proud": -0.33,
+   "sector": [
+    0,
+    -5
+   ],
+   "door": [
+    466.3,
+    -2071.8
+   ],
+   "fit": {
+    "h": 27.4,
+    "look": "neon",
+    "name": "OSTRA STRONA",
+    "parking": 9.2,
+    "pavilion": false,
+    "room": 2.0,
+    "top": 3.0
+   },
+   "drawn": {
+    "kind": "wall",
+    "walk": -0.33,
+    "upper": -0.33,
+    "glass_top": null
+   },
+   "host": 13789,
+   "card": "ground floor on Al. Solidarności, Praga",
+   "poi": [
+    467.7,
+    -2069.8
+   ]
+  },
+  {
+   "id": "k536_-212",
+   "chain": "kebab",
+   "state": "placed",
+   "a": [
+    534.8,
+    -208.32
+   ],
+   "b": [
+    532.5,
+    -210.88
+   ],
+   "n": [
+    -0.743,
+    0.669
+   ],
+   "proud": 0.0,
+   "sector": [
+    1,
+    -1
+   ],
+   "door": [
+    532.9,
+    -208.9
+   ],
+   "fit": {
+    "h": 4.3,
+    "look": "green",
+    "name": "POWIŚLANKA",
+    "parking": 16.8,
+    "pavilion": false,
+    "room": 2.0,
+    "top": 2.9
+   },
+   "drawn": {
+    "kind": "wall",
+    "walk": 0.0,
+    "upper": null,
+    "glass_top": null
+   },
+   "host": 9800,
+   "card": "photo: small white glazed booth, green sign with yellow letters",
+   "poi": [
+    536.1,
+    -212.2
+   ]
+  },
+  {
+   "id": "k635_-45",
+   "chain": "kebab",
+   "state": "placed",
+   "a": [
+    630.0,
+    -49.47
+   ],
+   "b": [
+    635.68,
+    -51.39
+   ],
+   "n": [
+    -0.319,
+    -0.948
+   ],
+   "proud": -0.35,
+   "sector": [
+    1,
+    -1
+   ],
+   "door": [
+    632.6,
+    -51.0
+   ],
+   "fit": {
+    "dress": true,
+    "h": 7.6,
+    "look": "red",
+    "name": "POD WIADUKTEM",
+    "parking": 10.8,
+    "pavilion": false,
+    "room": 2.0,
+    "top": 3.0
+   },
+   "drawn": {
+    "kind": "wall",
+    "walk": -0.35,
+    "upper": -0.38,
+    "glass_top": 3.0
+   },
+   "host": 775,
+   "card": "low shopping pavilion under the viaduct",
+   "poi": [
+    634.6,
+    -45.2
+   ]
+  },
+  {
+   "id": "k782_-2620",
+   "chain": "kebab",
+   "state": "placed",
+   "a": [
+    783.31,
+    -2623.49
+   ],
+   "b": [
+    787.53,
+    -2619.22
+   ],
+   "n": [
+    0.711,
+    -0.703
+   ],
+   "proud": 0.0,
+   "sector": [
+    1,
+    -6
+   ],
+   "door": [
+    786.1,
+    -2622.1
+   ],
+   "fit": {
+    "dress": true,
+    "h": 17.5,
+    "look": "flame",
+    "name": "WARSZTATOWY",
+    "parking": 15.3,
+    "pavilion": false,
+    "room": 2.0,
+    "top": 2.6
+   },
+   "drawn": {
+    "kind": "wall",
+    "walk": 0.0,
+    "upper": 0.06,
+    "glass_top": 2.5
+   },
+   "host": 13922,
+   "card": "ground floor on Inżynierska",
+   "poi": [
+    781.5,
+    -2620.0
+   ]
+  },
+  {
+   "id": "k802_-1870",
+   "chain": "kebab",
+   "state": "placed",
+   "a": [
+    801.99,
+    -1873.17
+   ],
+   "b": [
+    805.72,
+    -1868.47
+   ],
+   "n": [
+    0.783,
+    -0.622
+   ],
+   "proud": 0.21,
+   "sector": [
+    1,
+    -4
+   ],
+   "door": [
+    804.8,
+    -1871.6
+   ],
+   "fit": {
+    "h": 7.6,
+    "look": "neon",
+    "name": "PO ZOO",
+    "parking": 15.6,
+    "pavilion": false,
+    "room": 2.0,
+    "top": 3.0
+   },
+   "drawn": {
+    "kind": "wall",
+    "walk": 0.21,
+    "upper": -1.14,
+    "glass_top": null
+   },
+   "host": 1775,
+   "card": "low pavilion on Jagiellońska",
+   "poi": [
+    802.0,
+    -1869.9
+   ]
+  },
+  {
+   "id": "k826_-2204",
+   "chain": "kebab",
+   "state": "placed",
+   "a": [
+    823.65,
+    -2206.57
+   ],
+   "b": [
+    827.55,
+    -2209.23
+   ],
+   "n": [
+    -0.563,
+    -0.826
+   ],
+   "proud": -0.07,
+   "sector": [
+    1,
+    -5
+   ],
+   "door": [
+    825.1,
+    -2208.7
+   ],
+   "fit": {
+    "h": 7.6,
+    "look": "red",
+    "name": "TARGOWY",
+    "parking": 26.2,
+    "pavilion": false,
+    "room": 2.0,
+    "top": 3.0
+   },
+   "drawn": {
+    "kind": "wall",
+    "walk": -0.07,
+    "upper": -0.07,
+    "glass_top": null
+   },
+   "host": 13006,
+   "card": "photo: the old guardhouse on Targowa",
+   "poi": [
+    826.2,
+    -2204.3
+   ]
+  },
+  {
+   "id": "k916_729",
+   "chain": "kebab",
+   "state": "placed",
+   "a": [
+    915.52,
+    725.9
+   ],
+   "b": [
+    919.99,
+    729.91
+   ],
+   "n": [
+    0.668,
+    -0.744
+   ],
+   "proud": -0.01,
+   "sector": [
+    1,
+    1
+   ],
+   "door": [
+    918.4,
+    727.2
+   ],
+   "fit": {
+    "h": 27.0,
+    "look": "turquoise",
+    "name": "NAD KANAŁKIEM",
+    "parking": 14.1,
+    "pavilion": false,
+    "room": 2.0,
+    "top": 3.0
+   },
+   "drawn": {
+    "kind": "wall",
+    "walk": -0.01,
+    "upper": -0.01,
+    "glass_top": null
+   },
+   "host": 2440,
+   "card": "ground floor of a new block",
+   "poi": [
+    915.5,
+    729.0
+   ]
+  },
+  {
+   "id": "k971_-2031",
+   "chain": "kebab",
+   "state": "placed",
+   "a": [
+    967.54,
+    -2031.09
+   ],
+   "b": [
+    972.4,
+    -2034.6
+   ],
+   "n": [
+    -0.584,
+    -0.812
+   ],
+   "proud": 0.35,
+   "sector": [
+    1,
+    -4
+   ],
+   "door": [
+    969.2,
+    -2033.9
+   ],
+   "fit": {
+    "dress": true,
+    "h": 17.5,
+    "look": "neon",
+    "name": "ZĄBEK CZOSNKU",
+    "parking": 11.6,
+    "pavilion": false,
+    "room": 2.0,
+    "top": 4.0
+   },
+   "drawn": {
+    "kind": "wall",
+    "walk": 0.35,
+    "upper": 0.29,
+    "glass_top": 4.0
+   },
+   "host": 12639,
+   "card": "photo: ground floor on Ząbkowska",
+   "poi": [
+    971.3,
+    -2031.0
+   ]
+  },
+  {
+   "id": "k_marszalkowska_start",
+   "chain": "kebab",
+   "state": "placed",
+   "a": [
+    -958.48,
+    59.78
+   ],
+   "b": [
+    -960.55,
+    54.15
+   ],
+   "n": [
+    -0.939,
+    0.345
+   ],
+   "proud": -6.81,
+   "sector": [
+    -2,
+    0
+   ],
+   "door": [
+    -954.1,
+    55.0
+   ],
+   "fit": {
+    "dress": true,
+    "h": 17.5,
+    "look": "red",
+    "name": "NA START",
+    "parking": 17.9,
+    "pavilion": false,
+    "room": 2.0,
+    "top": 5.3
+   },
+   "drawn": {
+    "kind": "wall",
+    "walk": -6.81,
+    "upper": -6.81,
+    "glass_top": 5.3
+   },
+   "host": 8267,
+   "card": "the first stand, ground floor on Marszałkowska",
+   "poi": [
+    -965.2,
+    59.0
+   ]
+  },
+  {
+   "id": "k_plac_trzech_krzyzy",
+   "chain": "kebab",
+   "state": "placed",
+   "a": [
+    -97.83,
+    709.18
+   ],
+   "b": [
+    -97.67,
+    703.19
+   ],
+   "n": [
+    -1.0,
+    -0.027
+   ],
+   "proud": -0.4,
+   "sector": [
+    -1,
+    1
+   ],
+   "door": [
+    -98.3,
+    706.2
+   ],
+   "fit": {
+    "h": 10.9,
+    "look": "craft",
+    "name": "TRZY SOSY",
+    "parking": 8.9,
+    "pavilion": false,
+    "room": 2.0,
+    "top": 3.0
+   },
+   "drawn": {
+    "kind": "wall",
+    "walk": -0.4,
+    "upper": -0.4,
+    "glass_top": null
+   },
+   "host": 9131,
+   "card": "ground floor on Plac Trzech Krzyży",
+   "poi": [
+    -104.0,
+    706.0
+   ]
+  },
+  {
+   "id": "k_senatorska",
+   "chain": "kebab",
+   "state": "placed",
+   "a": [
+    -880.13,
+    -1220.65
+   ],
+   "b": [
+    -876.72,
+    -1225.59
+   ],
+   "n": [
+    -0.823,
+    -0.568
+   ],
+   "proud": -0.5,
+   "sector": [
+    -2,
+    -3
+   ],
+   "door": [
+    -878.8,
+    -1223.4
+   ],
+   "fit": {
+    "h": 14.0,
+    "look": "green",
+    "name": "SENATORSKA PORCJA",
+    "parking": 8.9,
+    "pavilion": false,
+    "room": 2.0,
+    "top": 3.0
+   },
+   "drawn": {
+    "kind": "wall",
+    "walk": -0.5,
+    "upper": -0.5,
+    "glass_top": null
+   },
+   "host": 5413,
+   "card": "ground floor on Senatorska",
+   "poi": [
+    -883.8,
+    -1226.3
+   ]
+  },
+  {
+   "id": "k_wilcza",
+   "chain": "kebab",
+   "state": "placed",
+   "a": [
+    -1086.96,
+    1161.45
+   ],
+   "b": [
+    -1085.07,
+    1167.14
+   ],
+   "n": [
+    0.949,
+    -0.315
+   ],
+   "proud": 0.31,
+   "sector": [
+    -3,
+    2
+   ],
+   "door": [
+    -1084.8,
+    1163.9
+   ],
+   "fit": {
+    "h": 30.7,
+    "look": "flame",
+    "name": "WILCZY GŁÓD",
+    "parking": 12.3,
+    "pavilion": false,
+    "room": 2.0,
+    "top": 3.0
+   },
+   "drawn": {
+    "kind": "wall",
+    "walk": 0.31,
+    "upper": 0.63,
+    "glass_top": null
+   },
+   "host": 1576,
+   "card": "ground floor on Wilcza",
+   "poi": [
+    -1079.4,
+    1154.3
+   ]
   },
   {
    "id": "n11423473381",

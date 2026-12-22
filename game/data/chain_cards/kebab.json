@@ -1,0 +1,449 @@
+{
+ "_about": "The kebab stands' cards (F 2026-12-22: built into real houses, no generic kiosks): what stands there (photo: seen on a street photo; the rest from the map), and `fit`: look (front_kit.gd KEBAB_LOOKS), name (the parody under KEBAB on the sign), at (the map has no shop front near the poi: the front goes on the house by this point), skip (no house: jobs.gd draws a booth, or nothing for a stand kebab_stands.json lists as `gone`).",
+ "stores": {
+  "k-1020_-1689": {
+   "real": "photo: built into a new block's ground floor, blue sign box, photo menus under it, tables outside",
+   "fit": {
+    "look": "flame",
+    "name": "SMOK I ROŻEN",
+    "pavilion": false
+   }
+  },
+  "k-1057_-233": {
+   "real": "ground floor of a big Marszałkowska block",
+   "fit": {
+    "look": "green",
+    "name": "SOS MIESZANY",
+    "pavilion": false
+   }
+  },
+  "k-1112_488": {
+   "real": "booth by the Śródmieście station stairs, no house near",
+   "fit": {
+    "skip": true,
+    "look": "red",
+    "name": "PERON KEBAB"
+   }
+  },
+  "k-1420_-44": {
+   "real": "photo: row of shops with a long canopy along Świętokrzyska",
+   "fit": {
+    "look": "red",
+    "name": "DRUGA ZMIANA",
+    "pavilion": false
+   }
+  },
+  "k-1480_367": {
+   "real": "ground floor on Złota",
+   "fit": {
+    "look": "neon",
+    "name": "ZŁOTA BUŁA",
+    "pavilion": false
+   }
+  },
+  "k-1528_672": {
+   "real": "under the canopy of the Rondo Czterdziestolatka tram stop: no house to stand in, a booth",
+   "fit": {
+    "look": "neon",
+    "name": "OSTATNI ZJAZD",
+    "skip": true
+   }
+  },
+  "k-1570_1": {
+   "real": "photo: low pavilion row with a garden on the square",
+   "fit": {
+    "look": "craft",
+    "name": "KAPUSTA I SYN",
+    "pavilion": false
+   }
+  },
+  "k-1616_515": {
+   "real": "photo: low podium of the hotel by Centralna",
+   "fit": {
+    "look": "red",
+    "name": "NOCNY ROZKŁAD",
+    "pavilion": false
+   }
+  },
+  "k-1731_20": {
+   "real": "photo: long low retail podium, red band",
+   "fit": {
+    "look": "flame",
+    "name": "DWA SOSY",
+    "pavilion": false
+   }
+  },
+  "k-1881_877": {
+   "real": "ground floor of an office block",
+   "fit": {
+    "look": "turquoise",
+    "name": "NA ZMIANIE",
+    "pavilion": false
+   }
+  },
+  "k-1993_-2699": {
+   "real": "photo: low building by the Dworzec Gdański junction",
+   "fit": {
+    "look": "green",
+    "name": "OSTATNIA PROSTA",
+    "pavilion": false
+   }
+  },
+  "k-2017_-853": {
+   "real": "ground floor of a tall block on Jana Pawła II",
+   "fit": {
+    "look": "turquoise",
+    "name": "U ZDZICHA",
+    "pavilion": false
+   }
+  },
+  "k-2065_935": {
+   "real": "ground floor on Jerozolimskie",
+   "fit": {
+    "look": "red",
+    "name": "WIELKI ROŻEN",
+    "pavilion": false
+   }
+  },
+  "k-2085_-115": {
+   "real": "OSM: a pavilion of its own, 18 m2",
+   "fit": {
+    "look": "green",
+    "name": "BUDA U STASIA",
+    "pavilion": false
+   }
+  },
+  "k-2184_-852": {
+   "real": "photo: small old pavilion by the car park",
+   "fit": {
+    "look": "flame",
+    "name": "CEBULKA",
+    "pavilion": false
+   }
+  },
+  "k-2232_739": {
+   "real": "ground floor on Miedziana",
+   "fit": {
+    "look": "green",
+    "name": "BEZ CEBULI",
+    "pavilion": false
+   }
+  },
+  "k-2234_63": {
+   "real": "ground floor on Żelazna",
+   "fit": {
+    "look": "craft",
+    "name": "POPIÓŁ I SOS",
+    "pavilion": false
+   }
+  },
+  "k-2365_958": {
+   "real": "photo: a row of brick kiosks by the WKD stairs, menus over the windows",
+   "fit": {
+    "look": "red",
+    "name": "PRZY TORACH",
+    "pavilion": false
+   }
+  },
+  "k-2485_-545": {
+   "real": "ground floor on Żelazna",
+   "fit": {
+    "look": "turquoise",
+    "name": "U SĄSIADA",
+    "pavilion": false
+   }
+  },
+  "k-260_1159": {
+   "real": "photo: free-standing glazed pavilion on the corner island of Piękna",
+   "fit": {
+    "look": "green",
+    "name": "PIĘKNIE OSTRY",
+    "pavilion": false
+   }
+  },
+  "k-2716_1522": {
+   "real": "photo: ground floor in a rendered Ochota tenement",
+   "fit": {
+    "look": "flame",
+    "name": "NARUTOWICZÓWKA",
+    "pavilion": false
+   }
+  },
+  "k-2808_-584": {
+   "real": "low retail pavilion on the square",
+   "fit": {
+    "look": "turquoise",
+    "name": "NA SKWERKU",
+    "pavilion": false
+   }
+  },
+  "k-286_-350": {
+   "real": "an open corner by a roundabout, no shop there",
+   "fit": {
+    "skip": true
+   }
+  },
+  "k-287_176": {
+   "real": "photo: arched ground floors of Nowy Świat, small signs",
+   "fit": {
+    "look": "craft",
+    "name": "NOWOŚĆ ŚWIATA",
+    "pavilion": false
+   }
+  },
+  "k-2983_-130": {
+   "real": "ground floor among the Wola offices",
+   "fit": {
+    "look": "neon",
+    "name": "NADGODZINY",
+    "pavilion": false
+   }
+  },
+  "k-3022_460": {
+   "real": "photo: stone and glass office ground floor",
+   "fit": {
+    "look": "craft",
+    "name": "LUNCH PREZESA",
+    "pavilion": false
+   }
+  },
+  "k-356_1667": {
+   "real": "the low pavilions behind Plac Zbawiciela",
+   "fit": {
+    "at": [
+     -341.0,
+     1675.0
+    ],
+    "look": "green",
+    "name": "NA CIENKIM",
+    "pavilion": false
+   }
+  },
+  "k-359_-136": {
+   "real": "photo: Nowy Świat tenement ground floor",
+   "fit": {
+    "look": "craft",
+    "name": "TRAKT W BUŁCE",
+    "pavilion": false
+   }
+  },
+  "k-426_-534": {
+   "real": "photo: arched door in a small Krakowskie Przedmieście house",
+   "fit": {
+    "look": "craft",
+    "name": "DRUGI WYKŁAD",
+    "pavilion": false
+   }
+  },
+  "k-503_486": {
+   "real": "photo: tenement ground floor on Nowogrodzka, bars next door",
+   "fit": {
+    "look": "neon",
+    "name": "TRZECIA W NOCY",
+    "pavilion": false
+   }
+  },
+  "k-572_339": {
+   "real": "ground floor between Jerozolimskie and Nowogrodzka",
+   "fit": {
+    "look": "red",
+    "name": "PÓŁ NA PÓŁ",
+    "pavilion": false
+   }
+  },
+  "k-676_506": {
+   "real": "ground floor on Nowogrodzka",
+   "fit": {
+    "look": "turquoise",
+    "name": "NA WYNOS",
+    "pavilion": false
+   }
+  },
+  "k-698_931": {
+   "real": "photo: a full row of shop glass under a Marszałkowska block",
+   "fit": {
+    "look": "flame",
+    "name": "GRUBA SPRAWA",
+    "pavilion": false
+   }
+  },
+  "k-702_215": {
+   "real": "photo: shops in every ground floor on Zgoda",
+   "fit": {
+    "at": [
+     -664.0,
+     141.0
+    ],
+    "look": "green",
+    "name": "KEBS NA ZGODĘ",
+    "pavilion": false
+   }
+  },
+  "k-818_1500": {
+   "real": "ground floor on Lwowska by the Technical University",
+   "fit": {
+    "look": "craft",
+    "name": "SESJA",
+    "pavilion": false
+   }
+  },
+  "k1002_-2439": {
+   "real": "ground floor of the Wileński station mall",
+   "fit": {
+    "look": "turquoise",
+    "name": "WILCZY APETYT",
+    "pavilion": false
+   }
+  },
+  "k1368_-1700": {
+   "real": "small pavilion",
+   "fit": {
+    "look": "green",
+    "name": "BAZARKOWY",
+    "pavilion": false
+   }
+  },
+  "k1554_-326": {
+   "real": "a wooded slope by the viaduct, no shop there",
+   "fit": {
+    "skip": true
+   }
+  },
+  "k1861_-431": {
+   "real": "booth on Rondo Waszyngtona by the stadium stops, no house near",
+   "fit": {
+    "skip": true,
+    "look": "flame",
+    "name": "PRZED MECZEM"
+   }
+  },
+  "k1939_-277": {
+   "real": "ground floor on Francuska",
+   "fit": {
+    "look": "turquoise",
+    "name": "SASKA PORCJA",
+    "pavilion": false
+   }
+  },
+  "k1996_-130": {
+   "real": "villa ground floor on Francuska",
+   "fit": {
+    "look": "craft",
+    "name": "POD KASZTANEM",
+    "pavilion": false
+   }
+  },
+  "k290_-723": {
+   "real": "inside the power station food hall, a front on its street wing",
+   "fit": {
+    "at": [
+     324.0,
+     -741.0
+    ],
+    "look": "craft",
+    "name": "WYSOKIE NAPIĘCIE",
+    "pavilion": false
+   }
+  },
+  "k468_-2070": {
+   "real": "ground floor on Al. Solidarności, Praga",
+   "fit": {
+    "look": "neon",
+    "name": "OSTRA STRONA",
+    "pavilion": false
+   }
+  },
+  "k536_-212": {
+   "real": "photo: small white glazed booth, green sign with yellow letters",
+   "fit": {
+    "look": "green",
+    "name": "POWIŚLANKA",
+    "pavilion": false
+   }
+  },
+  "k635_-45": {
+   "real": "low shopping pavilion under the viaduct",
+   "fit": {
+    "look": "red",
+    "name": "POD WIADUKTEM",
+    "pavilion": false
+   }
+  },
+  "k782_-2620": {
+   "real": "ground floor on Inżynierska",
+   "fit": {
+    "look": "flame",
+    "name": "WARSZTATOWY",
+    "pavilion": false
+   }
+  },
+  "k802_-1870": {
+   "real": "low pavilion on Jagiellońska",
+   "fit": {
+    "look": "neon",
+    "name": "PO ZOO",
+    "pavilion": false
+   }
+  },
+  "k826_-2204": {
+   "real": "photo: the old guardhouse on Targowa",
+   "fit": {
+    "look": "red",
+    "name": "TARGOWY",
+    "pavilion": false
+   }
+  },
+  "k916_729": {
+   "real": "ground floor of a new block",
+   "fit": {
+    "look": "turquoise",
+    "name": "NAD KANAŁKIEM",
+    "pavilion": false
+   }
+  },
+  "k971_-2031": {
+   "real": "photo: ground floor on Ząbkowska",
+   "fit": {
+    "look": "neon",
+    "name": "ZĄBEK CZOSNKU",
+    "pavilion": false
+   }
+  },
+  "k_marszalkowska_start": {
+   "real": "the first stand, ground floor on Marszałkowska",
+   "fit": {
+    "look": "red",
+    "name": "NA START",
+    "pavilion": false
+   }
+  },
+  "k_plac_trzech_krzyzy": {
+   "real": "ground floor on Plac Trzech Krzyży",
+   "fit": {
+    "look": "craft",
+    "name": "TRZY SOSY",
+    "pavilion": false
+   }
+  },
+  "k_senatorska": {
+   "real": "ground floor on Senatorska",
+   "fit": {
+    "look": "green",
+    "name": "SENATORSKA PORCJA",
+    "pavilion": false
+   }
+  },
+  "k_wilcza": {
+   "real": "ground floor on Wilcza",
+   "fit": {
+    "look": "flame",
+    "name": "WILCZY GŁÓD",
+    "pavilion": false,
+    "at": [
+     -1079.4,
+     1162.1
+    ]
+   }
+  }
+ }
+}
