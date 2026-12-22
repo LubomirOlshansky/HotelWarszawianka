@@ -15,9 +15,10 @@ The west gate of the Poniatowski viaduct (1904-1914, Stefan Szyller's neo-Renais
 towers with arched belfries, carved crowns with stone balls, iron-latticed portals, stair turrets on
 corbels and wrought-iron lanterns on the corners. The south tower ties a five-arch glazed arcade with
 an armorial gable (along the walk, west) to a six-arch open gallery and an L-shaped pavilion (south,
-down the escarpment), whose river side stands on a wall of red rubble. In the game the south tower
+down the escarpment), whose river side stands on a wall of honey and salmon rubble. In the game the south tower
 keeps the parody club sign WIEŻYCZKA. The toilet kiosk on the square west of the station belongs to
-the same site and is unchanged.
+the same site: a round-ended drum of pale concrete, not the small Baroque pavilion drawn before
+(refs/pwt_kiosk/street, Mapillary 2026-05-21 and 2026-06-02).
 
 ## 2. Massing
 
@@ -32,7 +33,7 @@ Photorealistic 3D Tiles, reference only). Heights are over the walk.
 | gallery (195, 135) | 5 x 19 m | open six-arch loggia at deck level under a flat roof, on a solid wall down to the yard | fixed: was a solid block with flat windows |
 | end pavilion (199, 144) | h 10.9 m, 11 x 10 m, L outline | L plan, lower cornice in line with the gallery's, an upper stage to 9.2 m, its own crest | fixed: was an ordinary city building outside the site; the site's zone now takes it |
 | station pavilion (173, 88) | the station | glass hyperbolic roof | not ours: site `powisle` |
-| kiosk (142, 78) | 3.5 x 3.5 m | small cube with a scroll gable | match: unchanged |
+| kiosk (142, 78) | 3.5 x 3.5 m | plain pale drum 3 m tall | fixed: was a cube with a scroll gable; within 1.75 m of its centre, cars park beside it |
 
 ## 3. Facade, base to top
 
@@ -41,7 +42,7 @@ Photorealistic 3D Tiles, reference only). Heights are over the walk.
 | road, south tower and arcade | north | 180 | refs/pwt/streetview/S_from_deck_n.jpg refs/pwt/streetview/z_arc_n.jpg | yes | latticed portal with keystone and ball, one window, oculus; high sill, blind west block, five latticed arches between small columns; merlons, ball post, volute |
 | road, north tower | south | 0 | refs/pwt/streetview/N_from_deck_s.jpg refs/pwt/streetview/z_N_mid_s.jpg | yes | the same shaft front; lanterns on both corners; three slim leaded slits in niches |
 | west ends | west | 90 | refs/pwt/streetview/N_from_deck_sw.jpg refs/pwt/streetview/A_from_w.jpg refs/pwt/streetview/z_gable_w.jpg | yes | north tower: a second portal; arcade: door under a lunette, gable with the oval arms between two ball posts; red-brown door from the south tower to the roof |
-| river side | east | 270 | refs/pwt/streetview/S_from_ne.jpg refs/pwt/streetview/z_S_turret_ne.jpg refs/pwt/streetview/z_gallery_ne.jpg refs/pwt/streetview/z_pav_ne.jpg | yes | stair turrets with sheet-metal hoods; six arches on Corinthian columns; pavilion with grouped slits; below the deck red rubble with white framed arches (3D view and refs/pwt/streetview/S_from_e20.jpg) |
+| river side | east | 270 | refs/pwt/streetview/S_from_ne.jpg refs/pwt/streetview/z_S_turret_ne.jpg refs/pwt/streetview/z_gallery_ne.jpg refs/pwt/streetview/z_pav_ne.jpg | yes | stair turrets with sheet-metal hoods; six arches on Corinthian columns; pavilion with grouped slits; below the deck honey rubble with white framed arches (3D view and refs/pwt/streetview/S_from_e20.jpg, W_ps212.jpg, W_ps222.jpg) |
 | yard side | west | 90 | refs/pwt/streetview/z_ps176_pav.jpg refs/pwt/streetview/z_ps212_gal.jpg refs/pwt/streetview/z_ps222_gal.jpg | no | the gallery's inner arches without a balustrade; the pavilion's three slits over one small window |
 | pavilion, south | south | 0 | none (trees and a private yard hide it from every street) | no | built plain with one group of slits, from the 3D view |
 
@@ -59,8 +60,8 @@ Flat weathered roofs inside the crests, a small pale hatch on each tower, grey s
 
 ## 5. Colour and material
 
-Pale limestone render `#ece7dc`, cornices and surrounds `#d9d2c3`, soffits `#b9b1a2`, red rubble
-`#a96c4e` on grey granite `#7c7a76`, red-brown doors `#6e3b2c`, black iron, dark leaded glass
+Kiosk concrete `#c6bcae`. Pale limestone render `#ece7dc`, cornices and surrounds `#d9d2c3`, soffits `#b9b1a2`, rubble
+`#bd8f66` on grey granite `#7c7a76`, red-brown doors `#6e3b2c`, black iron, dark leaded glass
 `#252a2f`. All of it in the shared building surface: no new material, light or draw call.
 
 ## 6. Ground
@@ -79,16 +80,17 @@ The `powisle` spec records a night photo that showed the towers "floodlit warm w
 longer in the store and was not read again.
 
 The order of brightness: lanterns, belfries, the lit gates and the arcade's hall, stair windows, the
-washed walls, the ground. The towers take the cream wash, the wings the soft one, so the gate leads. The
+washed walls, the ground. The shafts take the cream wash, the belfries over their
+cornices and the wings the soft one, so the gate leads and the amber stands out. The
 wash is ours to design: the city's warm white illumination of the viaduct is the model, the amber
 belfries are our addition.
 
 | element | where | colour | hours | kit |
 | --- | --- | --- | --- | --- |
-| flood | all walls from the foot | warm white | dusk to dawn | `kit_flood(FLOOD_CREAM)` on the towers, `FLOOD_SOFT` on the wings, joined by `kit_flood_wall` |
-| crown | 24 belfry slits, 11 pavilion slits | amber #8c5418 | dusk to dawn | `kit_night_pane` over dark leaded glass |
+| flood | all walls from the foot | warm white | dusk to dawn | `kit_flood(FLOOD_CREAM)` on the shafts, `FLOOD_SOFT` on the belfries and wings, joined by `kit_flood_wall` |
+| crown | 24 belfry slits, 11 pavilion slits | amber #a5601a | dusk to dawn | `kit_night_pane` over dark leaded glass |
 | lobby | 3 portals, 10 arcade arches, the lunette, the gallery's 6 pendants and floor | warm #5e3f1c, #54381a, #ffe090 | dusk to dawn | `kit_night_pane`, `M_LAMP` |
-| stairwells | shaft, turret, pavilion and rubble-wall windows, oculi | dim #4a3014 | dusk to dawn | `kit_night_pane` |
+| stairwells | shaft window, upper turret and pavilion windows; the oculi, lower windows and rubble arches stay dark glass, so a window is clearly awake or asleep | amber-brown #9a5f22 | dusk to dawn | `kit_night_pane` |
 | edges | 4 wrought-iron corner lanterns | warm #ffe090 | dusk to dawn | `M_LAMP` |
 | letters | WIEŻYCZKA over the south portal | pink | dusk to late | `signs` |
 
@@ -102,7 +104,7 @@ south tower in shade; a wet carriageway mirrors the lit gates and the pale shaft
 ## 8. Detail level and budget
 
 L2, budget 8000 triangles (exception: five buildings and a kiosk in one site 65 x 78 m across, a hero of
-the reel, with really cut arches seen through from both sides; built 7945).
+the reel, with really cut arches seen through from both sides; built 7963).
 
 ## 9. Parts table
 
@@ -116,6 +118,10 @@ the reel, with really cut arches seen through from both sides; built 7945).
 | lantern | rod, arm, scrolls, hood, lamp | 1.45 m out | road corners at 9.2 m | iron, M_LAMP | street lantern |
 | arcade | 5 cut arches a side, small columns | 13.1 x 4.6 x 6.3 m | west of the south tower | M_STONE, glass | latticed hall |
 | gable | carved outline, cartouche, crown, leaves | 4.6 x 2.6 m | arcade's west end | M_STONE | city arms |
+| kiosk | round-ended drum, door slot | 3.4 x 2.7 x 3.0 m | square west of the station | M_STONE #c6bcae | plain concrete |
 | gallery | 6 and 7 cut arches, Corinthian columns, balustrade | 14.7 x 4.7 x 6.3 m | south of the tower | M_STONE | open loggia with pendants |
-| rubble | red panel, 5 framed openings, granite foot | 14.7 m, deck to yard | under the gallery, east | M_STONE #a96c4e | white quoined arches |
+| rubble | honey panel, 5 framed openings, granite foot | 14.7 m, deck to yard | under the gallery, east | M_STONE #bd8f66 | white quoined arches |
 | pavilion | L prism, two cornices, grouped slits, crest | 10 x 11 x 9.2 m | south end | M_STONE | closes the gallery |
+
+Left out, for the budget and because trees or walls hide them from the road and from the reel: the small
+porch with a scroll gable at the pavilion's corner and the balcony under the south turret.

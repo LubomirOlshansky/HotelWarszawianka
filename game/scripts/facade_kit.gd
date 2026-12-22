@@ -2566,13 +2566,14 @@ func kit_scroll_crest(u0: float, u1: float, y: float, n: int, h: float, thick: f
 
 
 ## A stone ball on a parapet or a post at a local spot, its foot at y: a five-sided cup and cap, round
-## from every side at the driving zoom. 15 triangles.
+## from every side at the driving zoom. 25 triangles.
 func kit_finial_ball(u: float, v: float, y: float, r: float, col: Color) -> void:
 	var keep := _mode
 	_mode = M_STONE
 	var p := _w(u, v)
 	_frustum(_circle(p, r * 0.5, 5), y, _circle(p, r, 5), y + r * 0.85, col)
-	_pyramid(_circle(p, r, 5), y + r * 0.85, y + r * 1.85, col.lightened(0.05))
+	_frustum(_circle(p, r, 5), y + r * 0.85, _circle(p, r * 0.6, 5), y + r * 1.6, col.lightened(0.03))
+	_pyramid(_circle(p, r * 0.6, 5), y + r * 1.6, y + r * 1.85, col.lightened(0.05))
 	_mode = keep
 
 

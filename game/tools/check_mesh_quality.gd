@@ -583,7 +583,7 @@ const BUDGET := {
 	"powisle": 8732,   # 7276 measured with the platform bank retaining edge +20 %
 	"kruczk_towers": 6600,   # the viaduct's gate over Kruczkowskiego: 4 white houses with ball parapets, arched kit windows, the café terrace, bollards (2026-12-11, 6072; one surface, no new draw call)
 	"nordic_park": 3000,
-	"powisle_towers": 8000,   # the viaduct's Powiśle gate towers, arcade, open gallery, end pavilion and kiosk (2026-12-22, spec powisle_towers.md, 7945)
+	"powisle_towers": 8000,   # the viaduct's Powiśle gate towers, arcade, open gallery, end pavilion and kiosk (2026-12-22, spec powisle_towers.md, 7963)
 	"barka_wieczor": 1820,
 	"barka_biala": 1400,
 	# "barka_marina": 2240: BARGE_GONE since 2026-12-11 (not in F's 2026 aerial); its budget comes back with it.
