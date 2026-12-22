@@ -478,7 +478,7 @@ class Hud extends CanvasLayer:
 	## re-rings' gate); a check sets it to false.
 	var rings_ok := true
 
-	func ring_ok() -> bool:
+	func ring_ok(_over_order := false) -> bool:
 		return rings_ok
 
 	## hud.gd `press_card`: a key's press of the showing card's button `i` (false with no card up).
