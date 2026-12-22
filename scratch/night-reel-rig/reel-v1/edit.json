@@ -18,7 +18,7 @@
   {"at": 19.04, "clip": "experiment/x08-Zbawiciela-ring-above", "in": 1.4, "cloud": "e08"},
   {"at": 20.54, "clip": "V1-19-Pl3K", "in": 1.2, "cloud": "t146"},
   {"at": 22.04, "clip": "72-pharmacy", "in": 3.2, "cloud": "t072"},
-  {"at": 22.79, "clip": "experiment/x06-park-side-tracking", "in": 3.6, "cloud": "e06"},
+  {"at": 22.79, "clip": "experiment/x06-park-side-tracking", "in": 0.05, "cloud": "e06"},
   {"at": 23.54, "clip": "experiment/x10-goodbye-Jerozolimskie", "in": 0.9, "cloud": "e10"}
  ],
  "text": [
