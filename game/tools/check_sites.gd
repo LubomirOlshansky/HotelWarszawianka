@@ -22,7 +22,7 @@ extends SceneTree
 ##   godot --headless --path game --script res://tools/check_sites.gd
 
 const Landmarks := preload("res://scripts/landmarks.gd")
-const Srodmiescie := preload("res://scripts/landmarks/srodmiescie.gd")
+const Mdm := preload("res://scripts/landmarks/mdm.gd")
 const MapBuilder := preload("res://scripts/map_builder.gd")
 const Chunked := preload("res://scripts/chunked_surface.gd")
 const Fakes := preload("res://tools/fakes.gd")
@@ -2562,11 +2562,11 @@ func _check_railway_plaza(marks) -> void:
 ## Kamienica Domańskich's outline and keeps that shell standing, and its arcade back line has one
 ## edge per `ZBP_HOUSE_BAYS` entry (the window table is read by edge).
 func _check_zbp_corner_house(marks, data: Dictionary) -> void:
-	var front: PackedVector2Array = marks._run(&"_zbp_front_points", [Srodmiescie.ZBP_ARCADES[0]])
-	var back: PackedVector2Array = marks._run(&"_zbp_offset", [front, float(Srodmiescie.ZBP_DEPTHS[0])])
-	if back.size() - 1 != Srodmiescie.ZBP_HOUSE_BAYS.size():
+	var front: PackedVector2Array = marks._run(&"_zbp_front_points", [Mdm.ZBP_ARCADES[0]])
+	var back: PackedVector2Array = marks._run(&"_zbp_offset", [front, float(Mdm.ZBP_DEPTHS[0])])
+	if back.size() - 1 != Mdm.ZBP_HOUSE_BAYS.size():
 		problems.append("zbawiciela_plac: the corner house's back line has %d edges, ZBP_HOUSE_BAYS %d" % [
-				back.size() - 1, Srodmiescie.ZBP_HOUSE_BAYS.size()])
+				back.size() - 1, Mdm.ZBP_HOUSE_BAYS.size()])
 	var body: PackedVector2Array = marks._run(&"_zbp_body", [0, front, back])
 	if Geometry2D.triangulate_polygon(body).is_empty():
 		problems.append("zbawiciela_plac: the corner house's body is not a simple ring")
@@ -3309,7 +3309,7 @@ func _check_wyzwolenia_piers(marks, map: Fakes.BuilderMap) -> void:
 	var faces := map._wall_faces
 	for i in range(walls0, faces.size() - 5, 6):
 		segs.append(PackedVector2Array([Vector2(faces[i].x, faces[i].z), Vector2(faces[i + 1].x, faces[i + 1].z)]))
-	var consts: Dictionary = (load("res://scripts/landmarks/srodmiescie.gd") as GDScript).get_script_constant_map()
+	var consts: Dictionary = (load("res://scripts/landmarks/mdm.gd") as GDScript).get_script_constant_map()
 	var wings: Dictionary = consts["WYZW_WINGS"]
 	var depth: float = consts["WYZW_ARCADE_D"]
 	var probed := 0

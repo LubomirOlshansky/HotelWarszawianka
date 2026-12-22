@@ -743,9 +743,7 @@ const BUDGET := {
 	# Kolejowa's old railway warehouses, the pinball museum and the teal club (F's photos).
 	"kolejowa": 2500,
 	# The facade kit's test building (facade_kit.gd kit_sampler): every part and style once.
-	"kit_sampler": 9000,  # MEASURE
-	"kit_sampler": 5960,  # 5847 measured after adding kit_depot_bays and kit_shed_lantern (kaw, 2026-12-20)
-	"kit_sampler": 6100,  # raised for kit_double_skin and kit_solar_rack samples (pwt, 2026-12-20)
+	"kit_sampler": 6500,  # 6435 measured with Atlas, The Form, Dobra 55, Nowowiejska 37A, Kawęczyńska 16A and Pracownia samples (2026-12-22)
 	"mik": 1550,
 	"kamienica_osnosa": 2150,
 	"kamienica_johna": 1700,

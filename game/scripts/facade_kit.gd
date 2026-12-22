@@ -4038,26 +4038,26 @@ func kit_sampler() -> void:
 		arc.append(arc_c + Vector2(cos(ang), sin(ang)) * 2.2)
 	_prism(_circle(arc_c, 2.2, 8), g, g + 6.5, PAL_GLASS_NAVY, PAL_ROOF_GREY, M_SKIN + float(S_MIRROR) / 16.0, M_STONE)
 	kit_ring_spandrels(arc, arc_c, g + 6.5, g + 9.8, 2, 0.9, PAL_WHITE_STONE, 0.35, PAL_GLASS_NAVY)
-	# Contemporary university front (154 to 164 m): louvred curtain wall on the front, standing-seam
+	# Contemporary university front (170 to 180 m): louvred curtain wall on the front, standing-seam
 	# copper cladding with deep-reveal windows (plain and yellow-lined) on the back (Dobra 55, 2026-12-20).
-	kit_front(Vector2(x0 + 154.0, z0), Vector2(x0 + 164.0, z0))
+	kit_front(Vector2(x0 + 170.0, z0), Vector2(x0 + 180.0, z0))
 	_kbox(0.0, 10.0, -6.0, 0.0, g, g + 10.0, PAL_DARK_STEEL)
 	kit_louvre_curtain(0.4, 9.6, [g + 0.2, g + 3.5, g + 6.7, g + 9.9], 2.0, PAL_GLASS_PALE, PAL_ALUMINIUM,
 			PAL_ROOF_PALE, [Color("#a9c93a"), Color("#5fae5a")], 0.30)
-	kit_front(Vector2(x0 + 164.0, z0 - 6.0), Vector2(x0 + 154.0, z0 - 6.0))
+	kit_front(Vector2(x0 + 180.0, z0 - 6.0), Vector2(x0 + 170.0, z0 - 6.0))
 	kit_standing_seam(0.0, 10.0, g, g + 10.0, PAL_PATINA_COPPER, 1.5, 0.09)
 	kit_deep_window(3.0, g + 4.5, 2.0, 0.65, PAL_PATINA_COPPER, PAL_GLASS_DARK, PAL_DARK_STEEL)
 	kit_deep_window(7.0, g + 4.5, 2.0, 0.65, PAL_PATINA_COPPER, PAL_GLASS_DARK, PAL_DARK_STEEL, 0.24, Color("#e8c514"))
-	# Contemporary glass-and-steel French balcony on the interwar block's east return (Nowowiejska 37A).
-	kit_front(Vector2(x0 + 152.0, z0), Vector2(x0 + 152.0, z0 - 6.0))
+	# Contemporary glass-and-steel French balcony on the university block's west return (Nowowiejska 37A).
+	kit_front(Vector2(x0 + 170.0, z0 - 6.0), Vector2(x0 + 170.0, z0))
 	kit_french_balcony_glass(3.0, g + 4.2, 2.2, 0.8, PAL_WHITE_STONE, PAL_ALUMINIUM, glass, PAL_GLASS_PALE)
 	# Industrial depot bay sample and pitched shed skylight sample (Kaweczynska 16A, 2026-12-20).
-	kit_front(Vector2(x0 + 156.0, z0), Vector2(x0 + 168.0, z0))
+	kit_front(Vector2(x0 + 186.0, z0), Vector2(x0 + 198.0, z0))
 	_kbox(0.0, 12.0, -6.0, 0.0, g, g + 8.4, PAL_CREAM_STONE)
 	kit_depot_bays(0.0, 12.0, g, g + 5.8, 3, PAL_CREAM_STONE, PAL_OAK, PAL_IRON, g + 8.4, PAL_WHITE_STONE, [1])
 	kit_shed_lantern(6.0, -3.0, 1.5, 2.2, g + 8.4, 1.1, 0.0, 0.0, PAL_GLASS_PALE, PAL_DARK_STEEL)
-	# Contemporary double-skin research front (154 to 164 m) with a rooftop solar array (pwt, 2026-12-20).
-	kit_front(Vector2(x0 + 154.0, z0), Vector2(x0 + 164.0, z0))
+	# Contemporary double-skin research front (204 to 214 m) with a rooftop solar array (pwt, 2026-12-20).
+	kit_front(Vector2(x0 + 204.0, z0), Vector2(x0 + 214.0, z0))
 	_kbox(0.0, 10.0, -6.0, 0.0, g, g + 10.0, PAL_DARK_STEEL)
 	kit_double_skin(0.4, 9.6, [g + 3.0, g + 6.5, g + 10.0], 1.5, PAL_GLASS_STEEL, PAL_ROOF_PALE,
 			PAL_ALUMINIUM, [1])

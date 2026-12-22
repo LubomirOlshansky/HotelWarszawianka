@@ -2091,6 +2091,7 @@ const PARTS: Array[String] = [
 	"karowa",
 	"kaw",
 	"kladka",
+	"mdm",
 	"mirek",
 	"muranow",
 	"niecala",
