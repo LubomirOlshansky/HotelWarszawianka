@@ -1884,7 +1884,7 @@ func _build_world() -> void:
 	boat_race = _join(BoatRace.new(), world) as BoatRace
 	if boat_race != null:
 		boat_race.boarded.connect(_on_boat_boarded)
-		boat_race.left_boat.connect(_on_boat_left)
+		boat_race.left_boat.connect(_on_boat_left); boat_race.v2_camera_reset.connect(boat_camera_reset)  # TD-53
 	await LoadYield.tick("boat_race")
 	# The two guided tours, one script (tour.gd: each wires itself from its data file and its flags):
 	# Claire's drive round the Dekalog's places and Wiktor's round the cinemas. None with
@@ -5372,9 +5372,7 @@ func _unstuck() -> void:
 	if flying or title != null or not _started:
 		return
 	if boat_race != null and boat_race.recover_player():
-		_boat_frame()
-		car.reset_physics_interpolation()
-		_cut_camera()
+		if boat_race.boating(): _boat_frame(); car.reset_physics_interpolation(); _cut_camera()  # v2 off the boat: v2_camera_reset
 		return
 	if car.in_water:
 		_tow_out_of_water()
@@ -7028,7 +7026,8 @@ func _update_camera(dt: float) -> void:
 	if flags.solo_site != "" and not flags._free_cam_car:
 		car.visible = false  # a landmark alone (--solo): no car, nothing but the model
 	var vehicle: Node3D = heli if flying else car
-	var speed: float = heli.speed() if flying else absf(car.forward_speed)
+	var boat_view := boat_race != null and boat_race.v2_camera(flying)
+	var speed: float = boat_race.player.speed() if boat_view else (heli.speed() if flying else absf(car.forward_speed))
 	if top_down:
 		fcam.stop_turning()
 		cam_yaw = 0.0
@@ -7070,7 +7069,7 @@ func _update_camera(dt: float) -> void:
 		# by zoom_step like the speed zoom, and back out when the car returns.
 		var bike: bool = car.model == "bike"
 		var view := base_size * (CoffeeRun.BIKE_VIEW if bike else 1.0) * shot.w
-		var zoom := fcam.speed_zoom(view, speed, car.top_speed() if bike else car.max_speed * car.top_mult, top_down, dt)  # and the rising chase's angle
+		var zoom := fcam.speed_zoom(view, speed, car.top_speed() if bike else car.max_speed * car.top_mult, top_down, dt) if not boat_view else boat_race.v2_zoom(fcam, view, speed, top_down, dt)
 		if boat_race != null and boat_race.boating():
 			var share := boat_race.view_share(speed)  # boat_race.gd: the rings stay readable, flat out it opens up
 			view *= share.x
@@ -7081,11 +7080,12 @@ func _update_camera(dt: float) -> void:
 	var forward := Vector3(-basis.z.x, 0.0, -basis.z.z).normalized() \
 			if follow and not flying and not top_down and controls.scheme == Controls.CLASSIC else Vector3.ZERO
 	fcam.lead_rate = FollowCamera.TRIAL_LEAD_RATE if forward != Vector3.ZERO and FeelTune.trial.has("ahead") else FollowCamera.LEAD_RATE
-	var lead := fcam.lead_step(heli.vel if flying else car.vel, Heli.MAX_SPEED if flying else car.max_speed * car.top_mult,
+	var lead := boat_race.camera_lead(fcam, _view_size, dt) if boat_view else fcam.lead_step(heli.vel if flying else car.vel, Heli.MAX_SPEED if flying else car.max_speed * car.top_mult,
 			_view_size, dt, forward, FollowCamera.HELI_LEAD if flying else FollowCamera.LEAD_MAX)
 	cam_focus = fcam.focus_step(cam_focus, focus + lead, basis, _view_size, focus_rate, dt)
 
 	var vsize := _view_size * (boat_race.view_k(dt) if boat_race != null and not flying else 1.0)  # the nitro's wider view
+	cam_focus = boat_race.frame_focus(cam_focus, focus, basis, vsize) if boat_view else cam_focus
 	var distance := maxf(CAMERA_DISTANCE, vsize * 1.6)
 	var view_xf := Transform3D(basis, _snap_to_pixels(cam_focus, basis, vsize) + basis.z * distance)
 	var cinematic := moments != null and moments.frame(view_xf, _view_size, dt)
@@ -7191,6 +7191,7 @@ static func heli_widen(above_ground: float) -> float:
 
 
 var _boat_look := Vector2.ZERO  ## boat_race.gd `look` this frame: (degrees lower, degrees of roll)
+var boat_camera_reset := func() -> void: fcam.reset_boat_frame(); _boat_look = Vector2.ZERO; _view_size = base_size; cam_focus = car.global_position if is_instance_valid(car) and car.is_inside_tree() else cam_focus  # WORKAROUND(arch): TD-53, every v2 exit hands the view back to the car
 ## The camera's pitch this frame: the road view's straight down, or the player's setting.
 func _view_pitch() -> float:
 	return TOP_DOWN_PITCH if top_down else minf(fcam.pitch_now(camera_pitch) + _boat_look.x, -10.0)

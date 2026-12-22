@@ -3596,7 +3596,9 @@ tunnels alone filled: now `ROUTES` 100 (all 98: every deck group and tunnel both
   a fill's wall over a tunnel keeps the mouth open wherever its foot would stand in it. The portal
   ramps' own walls give way to these inside a profile's corridor.
 - **Buildings over tubes**: `lod2_open` also opens the walls of buildings that reach into a tube's
-  lanes (bus half width); check_roads C5 skips a tube's ways where they run `TUNNEL_MOUTH` (4.8 m)
+  lanes (bus half width), but only where the tube's floor is within `MOUTH` (4.8 m) of the ground
+  (2026-12-20: deeper tubes opened the walls of the houses by Plac Zamkowy for the car on the
+  surface; 343 → 155 circles, check_stuck_spots guards three stretches); check_roads C5 skips a tube's ways where they run `TUNNEL_MOUTH` (4.8 m)
   under the ground (what stands over them is check_drive's).
 - **Deck rails at a deck's end**: within 8 m of a piece's end a deck's guard rail clears 2.6 m
   round its lanes (cut twice: a cut end is looked at again).
@@ -6389,6 +6391,7 @@ Command-line options (after `--`). They are parsed in `game/scripts/dev_flags.gd
 | `--road-log` | road life: print `road:` lines: each ambulance (lane, hospital, distance), in its way, blocking, thanks, hits, its end; each "Zielone!" honk |
 | `--boat-race`, `--boat-race=call` | boat race (`boat_race.gd`): Szymek rings now, whatever the time |
 | `--boat-race=race` | boat race: the car at the start pontoon and straight onto the grid (3-2-1) |
+| `--boat-race=v2` / `=v2auto` | Szprotka v2 slice: the car at the start pontoon and straight onto the grid with charge-based nitro, airborne tricks, and the v2 handling profile; `v2auto` drives the player with the rivals' driver (shots, bots) |
 | `--boat-race=auto` | boat race: as `race`, with the player's boat driven by the rivals' driver (the shots and the full-race probe) |
 | `--dekalog`, `--dekalog=call` | Kieślowski tour (`tour.gd` with `data/dekalog_tour.json`): Claire rings now, whatever the time |
 | `--dekalog=go` / `=auto` / `=0` | Kieślowski tour: the car at Centralna and the tour started (`auto`: the cards answer themselves; with `--autopilot` the car goes to each stop too, the whole tour by itself); `0`: none |

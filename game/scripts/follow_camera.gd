@@ -378,9 +378,14 @@ func stop_turning() -> void:
 ## turns (along the car's way, it would sweep the car round the screen's middle as the camera
 ## lags behind the car in a turn); otherwise (Point, Fixed, the helicopter: any way across the
 ## screen) along the way the car goes.
-func lead_step(vel: Vector3, top: float, size: float, dt: float, forward := Vector3.ZERO, most_share := LEAD_MAX) -> Vector3:
+func lead_step(vel: Vector3, top: float, size: float, dt: float, forward := Vector3.ZERO, most_share := LEAD_MAX,
+		distance := -1.0) -> Vector3:
 	var v := Vector3(vel.x, 0.0, vel.z)
 	var speed := v.length()
+	if distance >= 0.0:
+		var want := v.normalized() * distance * smoothstep(0.0, 0.15, speed / top)
+		lead = lead.lerp(want, 1.0 - exp(-dt / 0.25))
+		return lead
 	var most := size * most_share
 	if speed < 0.05:
 		if forward != Vector3.ZERO:
@@ -414,6 +419,14 @@ func lead_step(vel: Vector3, top: float, size: float, dt: float, forward := Vect
 ## A placed or towed car: no look-ahead.
 func reset_lead() -> void:
 	lead = Vector3.ZERO
+
+
+## Drop the boat's lead, tracking window and speed zoom when the race releases the camera.
+func reset_boat_frame() -> void:
+	reset_lead()
+	_window = Vector3.INF
+	felt = 0.0
+	rise = RISE_LOW
 
 
 ## The view's next centre: `focus` (main.gd's cam_focus) follows a window DEAD_ZONE × `size`
