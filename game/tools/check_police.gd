@@ -20,6 +20,7 @@ extends SceneTree
 ## cooldown warns but doesn't chase, and a ram chases anyway; the helicopter ends a chase. In
 ## every case the złoty never change (the stand-in wallet fails on any write but respect and the
 ## notebook) and police.gd's source never writes them; chases started = chases ended.
+## Police on the minimap (F 2026-12-22): patrols, radars, roadblocks and the limit sign (_police_map).
 ## Chase regressions: one escalation per patrol hold, roadblock clearance and rollback, sight
 ## for a pull-over, an eligible pursuer for a chase, and both search distances in the log.
 ##
@@ -295,8 +296,21 @@ class FakeHud extends CanvasLayer:
 		pill = [pl, en, gap, mode]
 	func police_fx(_b: float, _c: PackedVector2Array, _l: Vector2) -> void:
 		pass
-	func set_police_marks(_c: PackedVector2Array, _t: PackedVector2Array, h := PackedVector2Array()) -> void:
+	var chasers := PackedVector2Array()
+	var patrols := PackedVector3Array()
+	var radars := PackedVector4Array()
+	var blocks := PackedVector4Array()
+	## [the limit sign's km/h (0: none), too fast].
+	var limit: Array = [0, false]
+	func set_police_marks(c: PackedVector2Array, _t: PackedVector2Array, h := PackedVector2Array(),
+			patrol := PackedVector3Array(), radar := PackedVector4Array(), block := PackedVector4Array()) -> void:
+		chasers = c
 		hides = h
+		patrols = patrol
+		radars = radar
+		blocks = block
+	func set_road_limit(kmh: int, over := false) -> void:
+		limit = [kmh, over]
 	func set_pedals_hidden(_on: bool) -> void:
 		pass
 
@@ -1157,6 +1171,32 @@ func _stadium_raid_pull_over() -> void:
 			"the exception ends with the meet pursuit and an ordinary stop still gates staging")
 
 
+## Build 22 play-test: a car that stands through the raid is not pulled over as the race starts; once
+## it has driven off, a stop beside a chaser counts as ever.
+func _raid_found_standing() -> void:
+	_fresh(true)
+	var from: Vector3 = car.global_position
+	var sent: int = p.raid(from, 3, 2, 0.0)
+	var beside := func() -> void:
+		for u: Unit in p._engaged:
+			u.dist = 7.0
+			u.sees = true
+			u.driver.pos.y = car.global_position.y
+	beside.call()
+	for k in 20:
+		if p.phase == Police.Phase.CHASE:
+			p._chase_frame(Police.PULL_HOLD)
+	_case("raid finds a standing car", sent > 0 and p.phase == Police.Phase.CHASE and not p.control_car(car, DT),
+			"a car that has not moved since the raid keeps its pedals")
+	car.global_position = from + Vector3.RIGHT * (Police.RAID_LEFT + 1.0)
+	beside.call()
+	p._chase_frame(DT)
+	car.global_position = from
+	beside.call()
+	p._chase_frame(Police.PULL_HOLD + DT)
+	_case("raid stops a car that drove off", p.phase == Police.Phase.PULLOVER, "a stop after driving away is a pull-over, also back at the meet")
+
+
 ## Fill the real police car and unit pools, then release and reuse the dedicated scene slot.
 func _stadium_scene_pool() -> void:
 	_fresh(true)
@@ -1392,6 +1432,88 @@ func _roadblock() -> void:
 			"the second add failed and the first reservation was returned")
 
 
+## Police on the minimap (F 2026-12-22): only a car that can see an offence is a patrol's shield, a
+## radar shows its strip only while it could stop the car, the V is one mark with its two cars apart
+## from the chasers' dots, and the limit sign is up and red only when the police near would act.
+func _police_map() -> void:
+	_fresh()
+	var u: Unit = _patrol(600.0)
+	p._perceive()
+	p._hud_frame()
+	_case("map patrol", hud.patrols == PackedVector3Array([Vector3(600.0, 6.5, PI * 0.5)]) and hud.chasers.is_empty(),
+			"shields %s, dots %s" % [hud.patrols, hud.chasers])
+	_case("limit near a patrol", hud.limit == [50, false], "%s, standing" % [hud.limit])
+	car.vel = Vector3(p._limit + Police.SPEED_OVER - 0.2, 0.0, 0.0)
+	p._hud_frame()
+	var under: bool = hud.limit == [50, false]
+	car.vel.x += 0.4
+	p._hud_frame()
+	_case("limit red where a patrol acts", under and hud.limit == [50, true], "%s at %d km/h" % [hud.limit, roundi(car.vel.x * 3.6)])
+	# The hold carries the sign over a junction, and a tow takes the old street's number at once.
+	u.driver.pos.x = 900.0
+	p.clock += Police.SIGN_HOLD - 0.1
+	p._hud_frame()
+	var held: bool = hud.limit[0] == 50
+	p.clock += 0.2
+	p._hud_frame()
+	var gone: bool = hud.limit[0] == 0
+	u.driver.pos.x = 600.0
+	p._hud_frame()
+	var back: bool = hud.limit[0] == 50
+	p.teleported()
+	p._hud_frame()
+	_case("limit held and dropped", held and gone and back and hud.limit[0] == 0,
+			"held %s, gone %s, back %s, after a tow %s" % [held, gone, back, hud.limit])
+	p._perceive()
+	missions.state = 3
+	p._hud_frame()
+	var rescue: bool = hud.limit[0] == 0 and hud.patrols.size() == 1
+	missions.state = 0
+	p.flying = true
+	p._hud_frame()
+	_case("map on a rescue and in the air", rescue and hud.limit[0] == 0 and hud.patrols.is_empty(), "no sign on a rescue %s, none of it flying" % rescue)
+	p.flying = false
+	for role: String in ["club", "crash", "escort", "ambulance", "trap"]:
+		u.set_role(role)
+		p._hud_frame()
+		_case("map no shield for " + role, hud.patrols.is_empty() and hud.blocks.is_empty(), "%s" % [hud.patrols])
+	# A radar 100 m ahead, its car (the unit above, a trap now) there.
+	var t := {"id": 9, "road": "Testowa", "car": Vector2(603.0, 9.0), "officer": Vector2(600.0, 9.0), "dir": Vector2(1.0, 0.0),
+			"limit": 13.9, "edge": 0, "s": 603.0, "radio": ["", ""], "rearm": 0.0, "unit": u, "slot": -1, "known": false, "waving": false}
+	p.traps = [t]
+	p._hud_frame()
+	var unknown: bool = hud.radars.is_empty() and hud.limit[0] == 0
+	t["known"] = true
+	car.vel = Vector3(p._limit + Police.TRAP_OVER + 0.2, 0.0, 0.0)
+	p._hud_frame()
+	_case("map armed radar", unknown and hud.radars == PackedVector4Array([Vector4(600.0, 9.0, 1.0, 0.0)]) and hud.limit == [50, true],
+			"unknown %s, then %s, sign %s" % [unknown, hud.radars, hud.limit])
+	t["rearm"] = p.clock + 5.0
+	p._hud_frame()
+	var rearming: bool = hud.radars.is_empty()
+	t["rearm"] = 0.0
+	p.clock += Police.SIGN_HOLD
+	car.rotation.y = PI * 0.5
+	p._hud_frame()
+	_case("map radar rearming or behind", rearming and hud.radars.size() == 1 and hud.limit[0] == 0,
+			"rearming %s; driving away from it the sign is %s" % [rearming, hud.limit])
+	# The V, then one of its cars gone; the chaser stays a dot.
+	_fresh(true, _block_road(3, 3.25))
+	_block_approach(0)
+	p._start_chase(3, _patrol(470.0), "check")
+	p._hud_frame()
+	var mid := Vector2.INF
+	if traffic.cars.size() == 3:
+		mid = (Vector2(traffic.cars[1].pos.x, traffic.cars[1].pos.z) + Vector2(traffic.cars[2].pos.x, traffic.cars[2].pos.z)) * 0.5
+	var v: PackedVector4Array = hud.blocks
+	_case("map roadblock", v.size() == 1 and Vector2(v[0].x, v[0].y).distance_to(mid) < 0.01 and v[0].w == 1.0
+			and hud.chasers.size() == 1 and hud.limit[0] == 0, "marks %s for the V at %s, dots %s" % [v, mid, hud.chasers])
+	if traffic.cars.size() == 3:
+		traffic.remove(traffic.cars[2])
+	p._hud_frame()
+	_case("map roadblock, one car left", hud.blocks.size() == 1 and hud.blocks[0].w == 0.0, "%s" % [hud.blocks])
+
+
 ## Koguty 2 and 3 promise a car across the road: when the first place has no room the promise is
 ## kept at a later try, and the megaphone speaks once the barrier stands, never before.
 func _owed_barrier() -> void:
@@ -1509,10 +1631,12 @@ func _chase_regressions() -> void:
 	await _held_light_bump()
 	_patrol_hold()
 	_roadblock()
+	_police_map()
 	_owed_barrier()
 	await _occluded_pull_over()
 	_interrupted_pull_over()
 	_drag_pull_over()
+	_raid_found_standing()
 	_stadium_raid_pull_over()
 	await _stadium_scene_pool()
 	_occluded_lizak()

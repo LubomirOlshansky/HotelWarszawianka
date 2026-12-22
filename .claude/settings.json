@@ -11,6 +11,11 @@
           {
             "type": "command",
             "command": "python3 -I \"$CLAUDE_PROJECT_DIR\"/tools/hooks/guard_delete.py"
+          },
+          {
+            "type": "command",
+            "command": "python3 -I \"$CLAUDE_PROJECT_DIR\"/tools/prepush.py --hook",
+            "timeout": 300
           }
         ]
       }
