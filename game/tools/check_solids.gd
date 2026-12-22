@@ -275,7 +275,10 @@ const TOTAL := 43589
 ## faces each: 42971 → 42987 (the CI's fresh bake confirms it on the PR).
 ## 2026-12-19 empty ground PR 2 (car-park aisles, #1590): turn-in mouths cut the kerbs where a lot meets the
 ## street, so those kerb colliders split or go: 42987 → 42971, `--record` on a fresh bake of the head merged with main.
-const TOTAL_TYPED := 42971
+## 2026-12-22 the viaduct's gate towers by Powiśle (#1869), in (0, 0): the gallery and the pavilion each on
+## its own plan in place of one box, and the kiosk a round-ended drum: 18 more collider walls, 42971 → 43007,
+## `--record` on a fresh bake, runtime and prebuilt alike.
+const TOTAL_TYPED := 43007
 
 var problems: Array[String] = []
 var verbose := false
