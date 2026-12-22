@@ -836,6 +836,10 @@ func other_started(_a: Node) -> void:
 	clear_pickup()
 
 
+func keeps_pickup() -> bool:
+	return true  # main.gd `_show_target` retires the pin of the stand whose card opens
+
+
 func _begin() -> void:
 	clear_pickup()
 

@@ -480,4 +480,10 @@ func _bubble_ok(v: TastingUi, where: String) -> void:
 	_expect(tip.y > r.end.y and tip.x >= 0.0 and tip.x <= v.W, "%s: the tail points down from the bubble" % where)
 	_expect((b["lines"] as PackedStringArray).size() <= TastingUi.BUBBLE_LINES, "%s: at most %d lines" % [where, TastingUi.BUBBLE_LINES])
 	if v.tasting.phase == Tasting.Phase.GRADE:
-		_expect(not v.scoreboard_rect(b, 6.0).intersects(r), "%s: the board and the bubble do not meet" % where)
+		var board := v.scoreboard_rect(b, 6.0)
+		_expect(not board.intersects(r), "%s: the board and the bubble do not meet" % where)
+		var parts := v.board_parts(board)
+		var label: Rect2 = parts["label"]
+		var digits: Rect2 = parts["digits"]
+		_expect(board.encloses(label) and board.encloses(digits) and not label.intersects(digits),
+				"%s: the board's label %s and digits %s sit apart on it %s" % [where, label, digits, board])

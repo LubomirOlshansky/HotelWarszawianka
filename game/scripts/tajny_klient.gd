@@ -934,7 +934,9 @@ func _shop_lines(left: float) -> void:
 		return
 	var l := w(SHOP_LINES[_shop_said])
 	_shop_said += 1
-	hud.toast(l[0], l[1], Messages.QUEST_LINE, "tajny-way")
+	# A spoken word, so no objective id: with one, messages.gd holds a QUEST_LINE toast as the standing
+	# instruction, and it came back at the race's start, minutes later (build 22 play-test).
+	hud.toast(l[0], l[1], Messages.QUEST_LINE)
 
 
 func _status(t: String, goal: Vector3, at: Vector3, heat: float) -> void:

@@ -13,6 +13,7 @@ extends SceneTree
 ##   godot --headless --path game --script res://tools/check_kebab_stand.gd -- --nosave
 
 const Stand := preload("res://scripts/kebab_stand.gd")
+const Lang := preload("res://scripts/lang.gd")
 const StandUi := preload("res://scripts/kebab_stand_ui.gd")
 const Kit := preload("res://scripts/pixel_kit.gd")
 const PixelFont := preload("res://scripts/pixel_font.gd")
@@ -54,6 +55,7 @@ func _initialize() -> void:
 	_view.finished.connect(func(r: Dictionary) -> void: _got.append(r))
 	_view.open("kemal", true)
 	await process_frame
+	_card_sign()
 	_pad_and_viewport()
 
 
@@ -77,6 +79,22 @@ func _process(_dt: float) -> bool:
 	print("check_kebab_stand: %s" % ("OK (%d checks, the auto order in %.1f s)" % [checks, _steps / 30.0] if problems.is_empty() else "%d problems" % problems.size()))
 	quit(0 if problems.is_empty() else 1)
 	return true
+
+
+## Build 22 play-test: the fridge, drawn after it, cut "CARD FROM 20 ZŁ". The sign holds its words
+## and ends before the fridge, in both languages, on a narrow and a wide screen.
+func _card_sign() -> void:
+	var w: int = _view.W
+	for lang: String in ["pl", "en"]:
+		Lang.set_code(lang)
+		for width: int in [StandUi.MIN_W, w]:
+			_view.W = width
+			var r: Rect2 = _view.card_sign_rect()
+			var words := maxi(StandUi.Kit.text_w(_view._w("card_1")), StandUi.Kit.text_w(_view._w("card_2")))
+			_expect(r.size.x >= words + 2 and r.end.x <= _view._fridge_x(),
+					"%s W %d: the card sign %s holds its words (%d px) clear of the fridge (%.0f)" % [lang, width, r, words, _view._fridge_x()])
+	_view.W = w
+	Lang.set_code("en")
 
 
 ## Use only pad events to order, pour and leave, then check the reused viewport's lifetime.

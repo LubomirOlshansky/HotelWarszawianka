@@ -1509,6 +1509,23 @@ func _stops() -> void:
 				got.append(roundf(left / from * 100.0))
 		return got
 	_expect(said.call(1800.0) == [67.0, 33.0] and said.call(400.0).is_empty(), "Kebabulo's words a third and two thirds of the way (%s, short %s)" % [said.call(1800.0), said.call(400.0)])
+	# A word on the way is spoken and gone: it must not stand as an instruction and come back later
+	# (build 22 play-test: "Even sauce" again at the race's start).
+	var screen := SubViewport.new()
+	root.add_child(screen)
+	var real := Hud.new()
+	screen.add_child(real)
+	var fake_hud: Variant = t.hud
+	t.hud = real
+	t._shop_from = 1800.0
+	t._shop_said = 0
+	t._shop_lines(100.0)
+	for k in 600:
+		real._frame(0.5)
+	_expect(t._shop_said == 1 and real.messages.queued("toast") == 0 and real.messages._active.is_empty(),
+			"a word on the drive to Kemal's expires (queued %d, up %d)" % [real.messages.queued("toast"), real.messages._active.size()])
+	t.hud = fake_hud
+	screen.free()
 	vehicle.assign([Vector3.ZERO, 0.0, false])
 	t._run_tick(Tajny.HOLD)
 	t._counter()

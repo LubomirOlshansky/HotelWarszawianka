@@ -696,12 +696,20 @@ func _nazar() -> void:
 ## "KARTĄ OD 20 ZŁ" taped on the wall over the till.
 func _card_sign() -> void:
 	var p := _pen
-	var x := _till_x() - 4
-	p.rect(x, 97, 50, 22, Kit.FOAM)
-	p.rect(x, 97, 50, 1, Color.WHITE)
-	p.text(_w("card_1"), x + 25, 97, Kit.INK, 1, true)
-	p.text(_w("card_2"), x + 25, 107, Kit.CUP, 1, true)
-	p.rect(x + 20, 96, 10, 2, Color(Kit.PAPER_D, 0.85))
+	var r := card_sign_rect()
+	var mid := r.position.x + roundf(r.size.x * 0.5)
+	p.rect(r.position.x, r.position.y, r.size.x, r.size.y, Kit.FOAM)
+	p.rect(r.position.x, r.position.y, r.size.x, 1, Color.WHITE)
+	p.text(_w("card_1"), mid, 97, Kit.INK, 1, true)
+	p.text(_w("card_2"), mid, 107, Kit.CUP, 1, true)
+	p.rect(mid - 5, 96, 10, 2, Color(Kit.PAPER_D, 0.85))
+
+
+## The card sign's paper: as wide as its words, and ending before the fridge, which is drawn over it
+## (build 22 play-test: the fridge cut "FROM 20 ZŁ").
+func card_sign_rect() -> Rect2:
+	var w := maxi(Kit.text_w(_w("card_1")), Kit.text_w(_w("card_2"))) + 6
+	return Rect2(_fridge_x() - w - 2.0, 97.0, w, 22.0)
 
 
 func _fridge() -> void:

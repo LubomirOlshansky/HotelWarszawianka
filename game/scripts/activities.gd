@@ -72,6 +72,7 @@ signal inbox_changed(count: int)
 var world_free: Callable = func() -> bool: return true
 ## A hold shared by automatic offers, including activities with their own world tests.
 var _automatic_hold: Callable
+var _road_taken: Callable
 ## A reservation can own the status only when no activity owns the run.
 var abort_fallback: Callable
 ## (closing: Activity, air_ok: bool) -> String. Skips automatic-offer pacing for a player request.
@@ -118,9 +119,11 @@ var _last: Activity = null
 var _holds := {}
 
 
-func _init(automatic_hold := Callable(), fallback := Callable()) -> void:
+## `road_taken`: told as any run but the order's own starts (main.gd drops the GŁODNO pickup).
+func _init(automatic_hold := Callable(), fallback := Callable(), road_taken := Callable()) -> void:
 	_automatic_hold = automatic_hold
 	abort_fallback = fallback
+	_road_taken = road_taken
 
 
 ## A taken food order holds offers until its tracked route is reached or expires.
@@ -630,6 +633,10 @@ func _take_offer_slot(keep: Activity) -> void:
 ## them off.
 func _started(a: Activity) -> void:
 	_take_offer_slot(a)
+	# A GŁODNO pickup's card only borrows the idle status line, so a run that took the road made it
+	# vanish without a word (build 22 play-test): let the order go out loud instead.
+	if _road_taken.is_valid() and not a.keeps_pickup():
+		_road_taken.call()
 	run_started.emit(a)
 	clear_miss(a)
 	for o in list:
