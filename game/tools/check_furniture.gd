@@ -16,6 +16,14 @@ var _errors := PackedStringArray()
 
 
 func _initialize() -> void:
+	# A script that does not compile still preloads, and a call into it only aborts the check
+	# that made it, so the empty error list would read as OK (2026-12-22, #1841's new `pour`).
+	for script: GDScript in [Builder, Models, Specimen, Dressing, Places]:
+		if not script.can_instantiate():
+			_errors.append("%s does not compile" % script.resource_path)
+	if not _errors.is_empty():
+		_finish()
+		return
 	_errors = Models.validate_catalogue()
 	if _errors.is_empty():
 		var rows := {}
@@ -29,6 +37,10 @@ func _initialize() -> void:
 		_check_furniture_fallback()
 		_check_led_specimen()
 		_check_sign_dressing(rows[Dressing.SIGN_KIND])
+	_finish()
+
+
+func _finish() -> void:
 	if _errors.is_empty():
 		print("check_furniture: OK")
 		quit(0)

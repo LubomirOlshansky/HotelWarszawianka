@@ -206,6 +206,7 @@ const SHOTS := {
 	"crowd_cheer": -8.0, "crowd_eee": -9.0, "vinyl_spinback": -8.0,
 	# The arcade pass (boat_race.gd, tools/make_sfx.py): a slap of spray off the hull, a duck's quack.
 	"boat_spray": -10.0, "quack": -12.0,
+	"boat_gate_tick": -13.0, "boat_charge_ready": -11.0, "boat_pass_whoosh": -10.0,
 }
 ## Loop 3g-2: the siren loop (one positional voice) and its level there.
 const SIREN := "police_siren"
@@ -252,6 +253,7 @@ const SHOT_RULES := {
 	"pong_cup": [HIGH, 1, 0.05], "pong_rim": [NORMAL, 1, 0.04],
 	"crowd_cheer": [NORMAL, 1, 0.04], "crowd_eee": [NORMAL, 1, 0.05], "vinyl_spinback": [HIGH, 1, 0.0],
 	"boat_spray": [LOW, 1, 0.08], "quack": [NORMAL, 1, 0.06],
+	"boat_gate_tick": [NORMAL, 1, 0.04], "boat_charge_ready": [NORMAL, 1, 0.12], "boat_pass_whoosh": [NORMAL, 1, 0.12],
 }
 ## A sound may have more than one take: `name.wav`, then `name_2.wav` up to `name_4.wav` beside
 ## it. A take is picked at random, never the same one twice running.
@@ -362,6 +364,17 @@ var mode := "car"
 ## motor (the engine loops in mode "boat") runs at `motor_pitch` of its pitch.
 var boat_nitro := false
 var motor_pitch := 1.0
+## A race exit cuts the race-only loop immediately. The shared motor returns to normal pitch.
+func stop_boat_nitro() -> void:
+	boat_nitro = false
+	motor_pitch = 1.0
+	var loop: AudioStreamPlayer = _loops.get("boat_nitro_loop")
+	if loop != null:
+		loop.stop()
+		_level["boat_nitro_loop"] = 0.0
+		_quiet["boat_nitro_loop"] = 0.0
+
+
 ## Loop MW-5: seconds left of the softer engine (the 02:00 beat on Plac Trzech Krzyży).
 var _soft_t := 0.0
 ## Loop MW-5: the engine's level while softened (×0.45, about -7 dB).

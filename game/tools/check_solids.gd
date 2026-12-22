@@ -12,6 +12,8 @@ extends SceneTree
 ##      both paths (index.json built, index.res loaded);
 ##   S4 the dressing scripts' bodies (street_details.gd, park_details.gd with monuments.gd's,
 ##      tamka.gd, plac_pieciu_rogow.gd, skwer_zlota.gd, ratusz_hub.gd) carry a known class.
+##   C09 the runtime kiosks, stopped EVs, car meet, first-scene props, Mermaid and event cordon
+##      build bodies with their expected classes.
 ## TOTAL_TYPED and TOTAL move only with the map (a re-bake, a collider added or taken out on purpose):
 ## record the new number here with the reason (`--record` prints it, under the look's own name). Since
 ## 2026-12-05 verify runs TOTAL_TYPED (the default look); a change measures it with its own `--record`
@@ -29,6 +31,14 @@ const Tamka := preload("res://scripts/tamka.gd")
 const PlacPieciuRogow := preload("res://scripts/plac_pieciu_rogow.gd")
 const SkwerZlota := preload("res://scripts/skwer_zlota.gd")
 const RatuszHub := preload("res://scripts/ratusz_hub.gd")
+const Fakes := preload("res://tools/fakes.gd")
+const LaneGraph := preload("res://scripts/lane_graph.gd")
+const Jobs := preload("res://scripts/jobs.gd")
+const EvTow := preload("res://scripts/ev_tow.gd")
+const LoudCars := preload("res://scripts/loud_cars.gd")
+const FirstScene := preload("res://scripts/first_scene.gd")
+const Eggs := preload("res://scripts/eggs.gd")
+const EventDay := preload("res://scripts/event_day.gd")
 
 ## The sectors compared: Stadion Narodowy's grounds (3,-1 and 2,-1: fences, hedges, walls, the
 ## stands), Marszałkowska and the spawn (-2,0 and -2,1: buildings, LoD2, parked cars, shelters),
@@ -363,6 +373,7 @@ func _initialize() -> void:
 		var node: Node3D = maker.call()
 		dressing += _check_bodies(node, "dressing %s" % node.name, false)
 		node.free()
+	dressing += await _runtime_bodies()
 	if record:
 		print("solids: --record: %s := %d" % ["TOTAL_TYPED" if Solidity.barrier_look() != &"classic" else "TOTAL", total])
 	var names := classes_seen.keys()
@@ -478,6 +489,56 @@ func _check_bodies(node: Node, where: String, sector: bool) -> int:
 		if sector and str(b.name) != "Solid_" + str(cls) and str(b.name) != CityBarriers.SOFT_BODY + str(cls):
 			problems.append("S2 %s: body %s carries class %s" % [where, b.name, cls])
 	return n
+
+
+## Build each runtime body on flat ground, and require its class as well as its presence.
+func _runtime_bodies() -> int:
+	var map := Fakes.BuilderMap.new()
+	var world := Node3D.new()
+	root.add_child(world)
+	# The builders place nodes by global position: wait until `world` is really in the tree.
+	await process_frame
+	world.add_child(map)
+	var first := _dress(FirstScene.new(), map)
+	var tow := EvTow.new()
+	tow._collider(world)
+	var jobs := Jobs.new()
+	jobs.map = Fakes.FlatMap.new()
+	world.add_child(jobs.map)
+	jobs.graph = LaneGraph.new({"nodes": [0.0, 0.0, 100.0, 0.0], "scc": [1, 1], "ctrl": [], "poles": [], "portals": [],
+			"edges": [{"a": 0, "b": 1, "p": [0.0, 0.0, 100.0, 0.0], "k": "primary", "n": 2, "lw": 3.25,
+				"o": 1.6, "v": 13.9, "s0": 1.0, "s1": 99.0, "name": "Testowa"}]}, jobs.map)
+	var stands := Node3D.new()
+	world.add_child(stands)
+	jobs._add_stand({"door": [50.0, 5.0], "x": 50.0, "z": 5.0}, null, stands)
+	var meet := LoudCars.new()
+	world.add_child(meet)
+	meet._build_meet()
+	var eggs := Eggs.new()
+	eggs.map = map
+	world.add_child(eggs)
+	eggs._build_mermaid(Vector3.ZERO, 0.0)
+	var event := EventDay.new()
+	world.add_child(event)
+	event._build_barriers()
+	var total := 0
+	for row: Array in [[world, "EV tow", ["parked"], false], [stands, "jobs", ["small_building"], true],
+			[meet, "car meet", ["parked"], true], [first, "first scene", ["prop", "shelter"], true],
+			[eggs, "Mermaid", ["landmark"], true], [event, "event cordon", ["fence"], true]]:
+		var node: Node3D = row[0]
+		var expected: Array = row[2]
+		var classes: Array[String] = []
+		for body: StaticBody3D in node.find_children("*", "StaticBody3D", row[3], false):
+			classes.append(str(body.get_meta(&"solid", &"")))
+		classes.sort()
+		if classes != expected:
+			problems.append("C09 %s: wanted runtime classes %s, found %s" % [row[1], expected, classes])
+		total += classes.size()
+	jobs.free()
+	tow.free()
+	first.free()
+	world.free()
+	return total
 
 
 ## The edge walls (Edges) and the roadworks' barriers carry `edge` (S3).

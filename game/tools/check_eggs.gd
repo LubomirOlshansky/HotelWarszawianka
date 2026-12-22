@@ -1,6 +1,6 @@
 extends SceneTree
 ## Loop MW-6 (docs/design/vision.md section 8): the notebook's egg cards (data/eggs.json,
-## egg_book.gd), headless, no map:
+## egg_book.gd), and street posters, headless:
 ##   - every card has its name and line in Polish and English (a `line_ref` resolving to a
 ##     dialogue.json line), each at most 70 characters, a reward (respect), a trigger kind, a
 ##     place that exists (places.json, or eggs.gd's five spots); a waiting egg names what it
@@ -12,15 +12,21 @@ extends SceneTree
 ##   - a find pays its reward once (the second find pays nothing), an egg's track goes through
 ##     radio.gd's `unlock_track` (and E31's, open already, opens the next locked one), its then
 ##     card is stamped, the tape eggs fire from `tape_played` only with their conditions;
-##   - Fat Thursday by the computus (2026: 12 February, 2027: 4 February).
+##   - Fat Thursday by the computus (2026: 12 February, 2027: 4 February);
+##   - only the Dmowskiego poster band moves, using the existing nodes and atlas material.
 ## Prints `check_eggs: OK (...)` (exit 0) or the problems (exit 1).
-##   godot --headless --path game --script res://tools/check_eggs.gd [-- --verbose]
+##   godot --headless --path game --quit-after 3600 --script res://tools/check_eggs.gd -- --nosave [--verbose]
 
 const EggBook := preload("res://scripts/egg_book.gd")
 const Notebook := preload("res://scripts/notebook.gd")
 const Wallet := preload("res://scripts/wallet.gd")
 const Radio := preload("res://scripts/radio.gd")
 const Tape := preload("res://scripts/tape.gd")
+const Eggs := preload("res://scripts/eggs.gd")
+const Dialogue := preload("res://scripts/dialogue.gd")
+const Fakes := preload("res://tools/fakes.gd")
+const POSTER_SHADER := preload("res://shaders/poster.gdshader")
+const POSTER_MOTION := &"poster_band_motion"
 const MAX_PL := 70
 const OLD_SPOTS := ["palma", "pigeons", "barriers", "patelnia", "syrenka"]
 const KINDS := ["stop", "pass", "hover", "land", "circle", "lap", "street", "between", "tape", "legacy", "waits", "event"]
@@ -50,7 +56,12 @@ func _run() -> void:
 	var nb: Notebook = Notebook.new()
 	nb.load_places()
 	_check_data(book, nb)
-	_check_roads(book, nb)
+	var data: Variant = JSON.parse_string(FileAccess.get_file_as_string("res://map/centrum.json"))
+	if data is Dictionary:
+		_check_roads(book, nb, data)
+		_check_posters(data)
+	else:
+		problems.append("map/centrum.json missing or unreadable for the street poster check")
 	nb.free()
 	var fired := _check_triggers(book)
 	_check_rewards(book, wallet)
@@ -107,13 +118,7 @@ func _check_data(book: EggBook, nb: Notebook) -> void:
 
 ## A `street` or `road` names a road of the map (centrum.json); a `road` anchor lands on it
 ## within 400 m of the egg's place.
-func _check_roads(book: EggBook, nb: Notebook) -> void:
-	var path := "res://map/centrum.json"
-	if not FileAccess.file_exists(path):
-		return
-	var data: Variant = JSON.parse_string(FileAccess.get_file_as_string(path))
-	if not data is Dictionary:
-		return
+func _check_roads(book: EggBook, nb: Notebook, data: Dictionary) -> void:
 	var roads: Array = data.get("roads", [])
 	var names := {}
 	for r: Dictionary in roads:
@@ -128,6 +133,111 @@ func _check_roads(book: EggBook, nb: Notebook) -> void:
 			var on := EggBook.nearest_on_road(roads, str(t["road"]), at)
 			if on.distance_to(at) > 400.0:
 				problems.append("%s: its road is %.0f m from the place" % [e["id"], on.distance_to(at)])
+
+
+func _check_posters(data: Dictionary) -> void:
+	var eggs := Eggs.new()
+	var map := Fakes.FlatMap.new()
+	var dialogue := Dialogue.new()
+	eggs.map = map
+	eggs.dialogue = dialogue
+	eggs.graph = Eggs.LaneGraph.new(data["graph"], map)
+	root.add_child(dialogue)
+	root.add_child(eggs)
+	eggs._build_column_posters(data)
+	var moving_at := Vector2(-882.3, 419.9)
+	var still_at := Vector2(-1225.6, 100.2)
+	# Main has one single-surface leaf per picked column, one pick per six columns, and one material.
+	var bands := eggs.get_children()
+	var expected := roundi(data["columns"].size() / 18.0)
+	if bands.size() != expected:
+		problems.append("column posters: %d nodes, expected %d bands" % [bands.size(), expected])
+	if not POSTER_SHADER.code.contains("instance uniform vec4 poster_band_motion = vec4(0.0);"):
+		problems.append("column posters: the shader motion default must be zero")
+	var material: ShaderMaterial
+	var moving_count := 0
+	var found_still := false
+	for child: Node in bands:
+		var band := child as MeshInstance3D
+		if band == null or band.get_child_count() != 0 or band.mesh == null or band.mesh.get_surface_count() != 1:
+			problems.append("column posters: expected a leaf with one mesh surface per band")
+			continue
+		if material == null:
+			material = band.material_override as ShaderMaterial
+		if material == null or material.shader != POSTER_SHADER or band.material_override != material \
+				or band.get_surface_override_material(0) != null or band.mesh.surface_get_material(0) != null:
+			problems.append("column posters: all bands must share one poster atlas material")
+		var at := Vector2(band.position.x, band.position.z)
+		var motion: Variant = band.get_instance_shader_parameter(POSTER_MOTION)
+		if at == moving_at:
+			moving_count += 1
+			if motion is Vector4 and motion.x == 1.0 and is_equal_approx(motion.y, 0.08592272):
+				_check_poster_row(band, motion)
+			else:
+				problems.append("column posters: the pilot needs motion with its seeded phase")
+		elif motion != null and motion != Vector4.ZERO:
+			problems.append("column posters: unexpected motion at %s" % at)
+		found_still = found_still or at == still_at
+	if moving_count != 1 or not found_still:
+		problems.append("column posters: expected one pilot and the stationary comparison")
+	var before := eggs.get_child_count()
+	eggs._billboard(dialogue.lines["signs"][0], moving_at, Color.WHITE, Color.BLACK)
+	if eggs.get_child_count() != before + 1 or eggs.get_child(before).get_child_count() != 2:
+		problems.append("billboards: expected one parent with the existing frame and poster")
+	else:
+		var poster := eggs.get_child(before).get_child(1) as MeshInstance3D
+		var poster_mat := poster.material_override as ShaderMaterial if poster != null else null
+		if poster_mat == null or poster_mat.shader != POSTER_SHADER or poster.get_child_count() != 0:
+			problems.append("billboards: expected one poster mesh with the billboard material")
+		else:
+			var motion: Variant = poster.get_instance_shader_parameter(POSTER_MOTION)
+			if motion != null and motion != Vector4.ZERO:
+				problems.append("billboards: the flat poster opts into motion")
+	eggs.free()
+	dialogue.free()
+	map.free()
+	print("check_eggs: %d column bands checked, with one shared material and a flat billboard fixture" % bands.size())
+
+
+func _check_poster_row(band: MeshInstance3D, motion: Vector4) -> void:
+	var material := band.material_override as ShaderMaterial
+	var texture := material.get_shader_parameter("poster") as Texture2D if material != null else null
+	var atlas := texture.get_image() if texture != null else null
+	if atlas == null or atlas.get_width() != Eggs.POSTER_W or atlas.get_height() % Eggs.POSTER_H != 0:
+		problems.append("column posters: expected the original full-width rows in the atlas texture")
+		return
+	var height := atlas.get_height()
+	var row := floori(motion.z * height / Eggs.POSTER_H)
+	var top := row * Eggs.POSTER_H
+	if top < 0 or top >= height or not is_equal_approx(motion.z * height, top + 0.5) \
+			or not is_equal_approx(motion.w * height, top + Eggs.POSTER_H - 0.5):
+		problems.append("column posters: the sample limits must sit on the first and last row texels")
+		return
+	var arrays := band.mesh.surface_get_arrays(0)
+	var vertices: PackedVector3Array = arrays[Mesh.ARRAY_VERTEX]
+	var uvs: PackedVector2Array = arrays[Mesh.ARRAY_TEX_UV]
+	var u_min := 1.0
+	var u_max := 0.0
+	for i in uvs.size():
+		var uv := uvs[i]
+		u_min = minf(u_min, uv.x)
+		u_max = maxf(u_max, uv.x)
+		var radial := Vector2(vertices[i].x, vertices[i].z).normalized()
+		var clockwise := Vector2.from_angle(-TAU * uv.x)
+		var edge_v := float(top if vertices[i].y > 1.0 else top + Eggs.POSTER_H) / height
+		if not radial.is_equal_approx(clockwise) or not is_equal_approx(uv.y, edge_v):
+			problems.append("column posters: the band's UV must read rightward and downward from outside in its atlas row")
+			break
+	if u_min != 0.0 or u_max != 1.0:
+		problems.append("column posters: the seam does not meet at U=0 and U=1")
+	var half := Eggs.POSTER_W / 2
+	var seam := atlas.get_pixel(Eggs.POSTER_W - 1, top + 2)
+	if seam.get_luminance() >= atlas.get_pixel(0, top + 2).get_luminance():
+		problems.append("column posters: the join pixel should be darker than the paper")
+	for y in range(top + 2, top + Eggs.POSTER_H - 2):
+		if atlas.get_pixel(half - 1, y) != seam or atlas.get_pixel(Eggs.POSTER_W - 1, y) != seam:
+			problems.append("column posters: expected the one-pixel join at the end of both copies")
+			break
 
 
 ## The state a trigger wants: its time of day, clock, day, date and station, dry.

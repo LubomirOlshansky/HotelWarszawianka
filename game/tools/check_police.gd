@@ -1466,6 +1466,7 @@ func _scripted_ram() -> void:
 
 ## Play the short chase cases together so they can share the synthetic world and its stand-ins.
 func _chase_regressions() -> void:
+	await _held_light_bump()
 	_patrol_hold()
 	_roadblock()
 	await _occluded_pull_over()
@@ -1484,6 +1485,50 @@ func _chase_regressions() -> void:
 	_autopilot_objective()
 	_world.free()
 
+
+## Three real physics contacts with a patrol car should count as one light hit.
+func _held_light_bump() -> void:
+	_fresh()
+	p.grace_over = true
+	var unit = _patrol(520.0)
+	var probe := preload("res://scripts/car.gd").new()
+	probe.collide = probe.CollideRules.MID
+	_world.add_child(probe)
+	probe.set_physics_process(false)
+	var patrol_body := AnimatableBody3D.new()
+	patrol_body.sync_to_physics = false
+	var shape := CollisionShape3D.new()
+	var box := BoxShape3D.new()
+	box.size = Vector3(2.0, 1.5, 4.0)
+	shape.shape = box
+	patrol_body.add_child(shape)
+	_world.add_child(patrol_body)
+	patrol_body.position = Vector3(0.0, 0.75, -4.02)
+	var pressure: Array[float] = []
+	probe.bump_pressure.connect(func(body: Object, speed: float) -> void:
+		if body == patrol_body:
+			pressure.append(speed))
+	probe.bumped.connect(func(body: Object, speed: float) -> void:
+		if body == patrol_body:
+			traffic.bumped_police.emit(unit.driver, speed))
+	await physics_frame
+	await physics_frame
+	for tick in 3:
+		probe.vel = Vector3(0.0, 0.0, -3.0)
+		probe._step(DT)
+		await physics_frame
+	_case("C07 held patrol bump", pressure.size() == 3 and p.strikes == 1 and p.phase == Police.Phase.CALM,
+			"%d qualifying contact ticks, %d strikes, phase %s" % [pressure.size(), p.strikes, Police.PHASES[p.phase]])
+	probe.position = Vector3(0.0, 0.0, 8.0)
+	probe.vel = Vector3.ZERO
+	for tick in ceili(probe.CollideRules.BUMP_EPISODE_GAP / DT) + 1:
+		probe._step(DT)
+		await physics_frame
+	probe.position = Vector3.ZERO
+	probe.vel = Vector3(0.0, 0.0, -3.0)
+	probe._step(DT)
+	_case("C07 patrol recontact", pressure.size() == 4 and p.phase == Police.Phase.CHASE,
+			"a new touch after the gap can give the second strike")
 
 ## Sample the real chase route with a quicker U-turn and an open route round the block.
 func _chase_target_reversal() -> void:
