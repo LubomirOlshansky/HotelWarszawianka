@@ -10293,7 +10293,8 @@ const SITE_FLIGHTS := {
 		# the broad stair down to the car park (mlotek_yard.gd), OSM 1361 and 1911 (upper run), 1910 (lower)
 		[Vector2(100.78, 41.87), Vector2(103.37, 40.80), Vector2(107.24, 50.24), Vector2(104.65, 51.30)],
 		[Vector2(99.74, 54.61), Vector2(105.47, 52.26), Vector2(107.67, 57.63), Vector2(101.94, 59.98)],
-		# the woods' flights down the escarpment (mlotek_yard.gd WOODS), OSM 1364, 1906, 1913, 1914
+		# the woods' flights down the escarpment (mlotek_yard.gd WOODS), OSM 1364, 1906, 1913, 1914, 1005
+		[Vector2(145.98, 56.01), Vector2(145.19, 56.18), Vector2(144.02, 50.69), Vector2(144.81, 50.52)],
 		[Vector2(133.77, 57.04), Vector2(133.06, 56.67), Vector2(136.43, 50.26), Vector2(137.14, 50.63)],
 		[Vector2(141.92, 44.17), Vector2(141.33, 43.62), Vector2(152.28, 31.93), Vector2(152.87, 32.48)],
 		[Vector2(145.32, 63.28), Vector2(145.02, 64.02), Vector2(140.68, 62.22), Vector2(140.98, 61.48)],
