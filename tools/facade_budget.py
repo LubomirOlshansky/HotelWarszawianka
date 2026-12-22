@@ -62,6 +62,9 @@ COST = {
     "curtain": (2, 2, "panes and mullions"),
     "slotted_wall": (12, 10, "slots"),
     "ring_spandrels": (12, 22, "arc segments"),
+    "louvre_curtain": (42, 2, "panes and mullions"),
+    "standing_seam": (2, 2, "strips"),
+    "deep_window": (26, 0, ""),
     "chimney": (12, 0, ""),
     "roof_parapet": (24, 0, ""),
     "panes": (2, 0, ""),               # kit_panes: one bare lit pane

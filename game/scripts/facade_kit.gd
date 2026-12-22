@@ -3156,6 +3156,138 @@ func kit_ring_spandrels(arc: PackedVector2Array, centre: Vector2, y0: float, y1:
 		_quad(Vector3(outer_pts[n - 1].x, ry0, outer_pts[n - 1].y), Vector3(inner_pts[n - 1].x, ry0, inner_pts[n - 1].y),
 				Vector3(inner_pts[n - 1].x, ry1, inner_pts[n - 1].y), Vector3(outer_pts[n - 1].x, ry1, outer_pts[n - 1].y),
 				Vector3(t1.x, 0.0, t1.y), shade_end)
+## A multi-storey curtain wall with projecting horizontal louvre bands at each floor line and
+## optional coloured vertical accent glass strips (Dobra 55, 2026-12-20): panes at +0.03 (lit by
+## the current night profile), slim vertical mullions at +0.06, and a projecting 3D louvre band
+## with a shadow strip underneath at each interior cut (and at the top when `top_band`).
+## `cuts` holds the absolute Y heights of the floor lines from foot to crown.
+## 2 triangles a pane + 2 a mullion + 14 a louvre band.
+func kit_louvre_curtain(u0: float, u1: float, cuts: Array, bay: float, glass: Color, mullion: Color,
+		louvre: Color, accents: Array = [], accent_rate := 0.0, top_band := true) -> void:
+	if u1 - u0 < 0.8 or cuts.size() < 2:
+		return
+	var f := _face
+	var nb := maxi(1, roundi((u1 - u0) / maxf(bay, 0.8)))
+	var w := (u1 - u0) / float(nb)
+	var y_bot := float(cuts[0])
+	var y_top := float(cuts[cuts.size() - 1])
+	for r in cuts.size() - 1:
+		var yb := float(cuts[r])
+		var yt := float(cuts[r + 1])
+		for k in nb:
+			var c := u0 + w * (float(k) + 0.5)
+			var col_h := _hash01(float(k) * 1.73 + 0.41, u0 * 0.13 + 2.9)
+			var cell_h := _hash01(float(k) * 2.17 + 5.1, float(r) * 3.11 + u0 * 0.07)
+			var p_col := glass
+			var is_accent := not accents.is_empty() and accent_rate > 0.0 and col_h * 0.55 + cell_h * 0.45 < accent_rate
+			if is_accent:
+				var pick := clampi(int(floorf(_hash01(float(k) * 3.7 + float(r) * 1.3, 9.7) * float(accents.size()))), 0, accents.size() - 1)
+				p_col = accents[pick]
+			elif cell_h > 0.72:
+				p_col = glass.lightened(0.08)
+			elif cell_h < 0.22:
+				p_col = glass.darkened(0.08)
+			# Coloured double-skin accent panels use M_STONE so their vibrant hue holds in daylight;
+			# clear vision panes use M_PANE so they reflect sky by day and light up by night profile.
+			_kquad(c - w * 0.5, c + w * 0.5, yb, yt, f + 0.03, p_col, M_STONE if is_accent else _lit(c, yb))
+	for k in nb + 1:
+		var c := u0 + w * float(k)
+		_kquad(c - 0.024, c + 0.024, y_bot, y_top, f + 0.06, mullion)
+	for r in range(1, cuts.size() - 1):
+		var y := float(cuts[r])
+		_kbox(u0, u1, f + 0.07, f + 0.48, y - 0.16, y + 0.30, louvre)
+		_kquad(u0 + 0.04, u1 - 0.04, y + 0.02, y + 0.11, f + 0.505, louvre.darkened(0.32))
+		_kquad(u0, u1, y - 0.38, y - 0.16, f + 0.085, KIT_SHADE)
+	if top_band:
+		_kbox(u0, u1, f + 0.07, f + 0.40, y_top - 0.20, y_top + 0.16, louvre.lightened(0.06))
+		_kquad(u0 + 0.04, u1 - 0.04, y_top - 0.06, y_top + 0.02, f + 0.425, louvre.darkened(0.28))
+
+
+## Vertical standing-seam sheet cladding from u0 to u1, y0 to y1 (absolute), in random-width
+## strips averaging `strip_w` metres with subtle tone variation `vary` and dark vertical standing
+## seams between them (patinated copper on Dobra 55, 2026-12-20). Sits on layers +0.03 (seam
+## backing) and +0.055 (strips), so deep windows at +0.085 sit cleanly over it. 2 + 2 a strip.
+func kit_standing_seam(u0: float, u1: float, y0: float, y1: float, col: Color,
+		strip_w := 1.4, vary := 0.10) -> void:
+	if u1 - u0 < 0.3 or y1 - y0 < 0.3:
+		return
+	var f := _face
+	_kquad(u0, u1, y0, y1, f + 0.03, col.darkened(0.28))
+	var u := u0
+	var i := 0
+	var base_w := maxf(strip_w, 0.45)
+	while u < u1 - 0.05:
+		var sw := base_w * (0.65 + 0.70 * _hash01(float(i) * 2.31 + u0 * 0.17, y0 * 0.13 + 4.7))
+		var u_next := u + sw
+		if u1 - u_next < base_w * 0.45:
+			u_next = u1
+		var t := (_hash01(float(i) * 4.13 + 1.1, u0 * 0.29 + 7.3) - 0.5) * 2.0 * vary
+		var sc := col.lightened(t) if t >= 0.0 else col.darkened(-t)
+		var a := u + (0.03 if u > u0 + 0.01 else 0.0)
+		var b := u_next - (0.03 if u_next < u1 - 0.01 else 0.0)
+		if b - a > 0.05:
+			_kquad(a, b, y0, y1, f + 0.055, sc)
+		u = u_next
+		i += 1
+
+
+## A deep-reveal punched window at u, sill at y (absolute), opening `h` tall and 2 * `hw` wide,
+## with 3D reveal cheeks and optional coloured lining `accent` (e.g. bright yellow reveals on
+## Dobra 55's copper wall, 2026-12-20). Sits proud of standing-seam cladding (+0.085), with a
+## framed rim at +0.085 + `depth` and four angled reveal cheeks back to the recessed pane.
+## 26 triangles.
+func kit_deep_window(u: float, y: float, h: float, hw: float, reveal: Color,
+		glass := PAL_GLASS_DARK, frame := PAL_DARK_STEEL, depth := 0.24,
+		accent := Color(0, 0, 0, 0), lights := true) -> void:
+	var vb := _face + 0.085
+	var vf := vb + maxf(depth, 0.12)
+	var has_accent := accent.a > 0.0
+	var rim := 0.18 if has_accent else 0.06
+	var rim_r := 0.34 if has_accent else 0.06
+	var uo0 := u - hw - rim
+	var uo1 := u + hw + rim_r
+	var yo0 := y - rim
+	var yo1 := y + h + rim
+	var ui0 := u - hw
+	var ui1 := u + hw
+	var yi0 := y
+	var yi1 := y + h
+	var inset := minf(0.16, minf(hw * 0.32, h * 0.12))
+	var ug0 := ui0 + inset
+	var ug1 := ui1 - inset
+	var yg0 := yi0 + inset
+	var yg1 := yi1 - inset
+	var fcol := accent if has_accent else reveal
+	var pane := _lit_flat(u, y) if lights else pack_pane(1, 0.99, 0.5)
+	_kquad(ug0, ug1, yg0, yg1, vb, glass, pane)
+	_kquad(uo0, uo1, yo0, yi0, vf, fcol)
+	_kquad(uo0, uo1, yi1, yo1, vf, fcol)
+	_kquad(uo0, ui0, yi0, yi1, vf, fcol)
+	_kquad(ui1, uo1, yi0, yi1, vf, fcol)
+	var keep := _mode
+	_mode = M_STONE
+	var pt := func(uu: float, yy: float, vv: float) -> Vector3:
+		var q := _w(uu, vv)
+		return Vector3(q.x, yy, q.y)
+	var along := Vector3(_a.x, 0.0, _a.y)
+	var out := Vector3(_b.x, 0.0, _b.y)
+	_quad(pt.call(uo0, yo0, vb), pt.call(uo0, yo0, vf), pt.call(uo0, yo1, vf), pt.call(uo0, yo1, vb), -along, fcol.darkened(0.16))
+	_quad(pt.call(uo1, yo0, vf), pt.call(uo1, yo0, vb), pt.call(uo1, yo1, vb), pt.call(uo1, yo1, vf), along, fcol.darkened(0.12))
+	_quad(pt.call(uo0, yo1, vf), pt.call(uo1, yo1, vf), pt.call(uo1, yo1, vb), pt.call(uo0, yo1, vb), Vector3.UP, fcol.lightened(0.08))
+	_quad(pt.call(uo0, yo0, vb), pt.call(uo1, yo0, vb), pt.call(uo1, yo0, vf), pt.call(uo0, yo0, vf), Vector3.DOWN, fcol.darkened(0.28))
+	var emit_reveal := func(a: Vector3, b: Vector3, c: Vector3, d: Vector3, col: Color) -> void:
+		var n := (b - a).cross(d - a).normalized()
+		if n.dot(out) < 0.0:
+			n = -n
+		_quad(a, b, c, d, n, col)
+	var sill_col := fcol.lightened(0.12) if has_accent else frame.lightened(0.22)
+	var head_col := fcol.darkened(0.28) if has_accent else reveal.darkened(0.50)
+	var left_col := fcol.darkened(0.18) if has_accent else reveal.darkened(0.45)
+	var right_col := fcol if has_accent else reveal.darkened(0.26)
+	emit_reveal.call(pt.call(ui0, yi0, vf), pt.call(ui1, yi0, vf), pt.call(ug1, yg0, vb), pt.call(ug0, yg0, vb), sill_col)
+	emit_reveal.call(pt.call(ui1, yi1, vf), pt.call(ui0, yi1, vf), pt.call(ug0, yg1, vb), pt.call(ug1, yg1, vb), head_col)
+	emit_reveal.call(pt.call(ui0, yi1, vf), pt.call(ui0, yi0, vf), pt.call(ug0, yg0, vb), pt.call(ug0, yg1, vb), left_col)
+	emit_reveal.call(pt.call(ui1, yi0, vf), pt.call(ui1, yi1, vf), pt.call(ug1, yg1, vb), pt.call(ug1, yg0, vb), right_col)
 	_mode = keep
 
 
@@ -3578,3 +3710,13 @@ func kit_sampler() -> void:
 		arc.append(arc_c + Vector2(cos(ang), sin(ang)) * 2.2)
 	_prism(_circle(arc_c, 2.2, 8), g, g + 6.5, PAL_GLASS_NAVY, PAL_ROOF_GREY, M_SKIN + float(S_MIRROR) / 16.0, M_STONE)
 	kit_ring_spandrels(arc, arc_c, g + 6.5, g + 9.8, 2, 0.9, PAL_WHITE_STONE, 0.35, PAL_GLASS_NAVY)
+	# Contemporary university front (154 to 164 m): louvred curtain wall on the front, standing-seam
+	# copper cladding with deep-reveal windows (plain and yellow-lined) on the back (Dobra 55, 2026-12-20).
+	kit_front(Vector2(x0 + 154.0, z0), Vector2(x0 + 164.0, z0))
+	_kbox(0.0, 10.0, -6.0, 0.0, g, g + 10.0, PAL_DARK_STEEL)
+	kit_louvre_curtain(0.4, 9.6, [g + 0.2, g + 3.5, g + 6.7, g + 9.9], 2.0, PAL_GLASS_PALE, PAL_ALUMINIUM,
+			PAL_ROOF_PALE, [Color("#a9c93a"), Color("#5fae5a")], 0.30)
+	kit_front(Vector2(x0 + 164.0, z0 - 6.0), Vector2(x0 + 154.0, z0 - 6.0))
+	kit_standing_seam(0.0, 10.0, g, g + 10.0, PAL_PATINA_COPPER, 1.5, 0.09)
+	kit_deep_window(3.0, g + 4.5, 2.0, 0.65, PAL_PATINA_COPPER, PAL_GLASS_DARK, PAL_DARK_STEEL)
+	kit_deep_window(7.0, g + 4.5, 2.0, 0.65, PAL_PATINA_COPPER, PAL_GLASS_DARK, PAL_DARK_STEEL, 0.24, Color("#e8c514"))

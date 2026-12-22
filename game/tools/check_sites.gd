@@ -1806,9 +1806,12 @@ func _check_zones(marks, data: Dictionary) -> void:
 	for at: Vector2 in [Vector2(-94.00, -897.54), Vector2(-152.59, -880.96),
 			Vector2(-94.4, -897.8), Vector2(-152.5, -882.3),
 			Vector2(-57.61, -915.59), Vector2(-38.57, -934.19), Vector2(-51.6, -923),
-			Vector2(-68, -933), Vector2(-32, -925), Vector2(-115.0, -837.0)]:
+			Vector2(-68, -933), Vector2(-32, -925)]:
 		if marks.replaces(at):
 			problems.append("bursa_salezjanska: the neighbouring shell or LoD2 run at %s would be dropped" % at)
+	# The demolished shell at (-115.0, -837.0) sits inside Dobra 55 Stage 2 and is now replaced by dobra55.
+	if not marks.replaces(Vector2(-115.0, -837.0)) or _host_at(marks, Vector2(-115.0, -837.0), {}).get("key") != "dobra55":
+		problems.append("dobra55: the demolished box at (-115.0, -837.0) inside Stage 2 should be replaced by dobra55")
 	# Row 99 divides one OSM shell and its four LoD2 runs at the passage between the blocks.
 	var graniczna_runs := {
 		"graniczna_a": [Vector2(-1434.52, -395.15), Vector2(-1457.92, -390.88)],

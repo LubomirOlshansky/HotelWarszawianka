@@ -480,6 +480,7 @@ departament
 departament_mecenatu
 desa_unicum
 deski
+dobra55
 dom_chlopa
 dom_dziennikarza
 dom_katolicki_roma
