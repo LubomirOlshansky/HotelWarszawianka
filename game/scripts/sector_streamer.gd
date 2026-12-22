@@ -986,6 +986,11 @@ func _start_adding(key: Vector2i, root: Node3D) -> void:
 	for c in root.get_children():
 		root.remove_child(c)
 		_drop_owner(c)
+		# A saved automatic name ("@MultiMeshInstance3D@2988") can be given again to a node added here in
+		# play. The engine does not look, and the sector forgets the first one: a row of parked cars
+		# stayed in the city after its sector had gone (check_offer_pairs.gd found it).
+		if str(c.name).begins_with("@"):
+			c.name = "part_%d" % queue.size()
 		queue.append(c)
 	# Colliders first: the car may be about to need them.
 	queue.sort_custom(func(a: Node, b: Node) -> bool: return a is StaticBody3D and not b is StaticBody3D)
