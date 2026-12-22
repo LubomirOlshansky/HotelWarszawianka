@@ -1,5 +1,5 @@
 ## Backlog
-- found: staged street moments reach 0.8 per moving minute on the avenues by day and none on Hoża, against a target of 2-3 (14 bot drives, 22 Dec)
+- found: staged street moments reach 0.8 per moving minute on the avenues by day and none on Hoża; the plan aims for 1.5 and about 1 (14 bot drives, 22 Dec)
 - found: `road_life.gd` and `crash_scenes.gd` share a hush that has no general story-scene check
 
 ## Roadmap
