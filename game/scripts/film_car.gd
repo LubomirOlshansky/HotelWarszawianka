@@ -36,8 +36,10 @@ const TRACK_R := 0.676
 const WHEELBASE := AXLE_R - AXLE_F
 ## The part of a frame the shutter is open (180 degrees).
 const SHUTTER := 0.5
-## No Polish plate starts with an A: this one is nobody's.
-const PLATE_TEXT := "AW 0200"
+## The most a wheel turns from one frame to the next: 23 degrees, under a third of the way from spoke to spoke.
+const MOST_TURN := 0.40
+## WWA for Warsaw (F, 2026-12-22). Four digits after three letters is no real plate's length.
+const PLATE_TEXT := "WWA 0200"
 
 ## (z, height of the shoulder where the flank ends) and (z, height of the top at its outer edge).
 const BELT: Array[Vector2] = [Vector2(-2.07, 0.782), Vector2(-1.91, 0.820), Vector2(-1.42, 0.868),
@@ -133,10 +135,13 @@ func _process(dt: float) -> void:
 	var bend := wrapf(global_rotation.y - _was_yaw, -PI, PI)
 	_was = at
 	_was_yaw = global_rotation.y
-	_turn = wrapf(_turn + way / RADIUS, 0.0, TAU)
+	# At 45 km/h five spokes pass faster than a film's frames can follow: they smear, stand still or
+	# run backwards. The eye gets the most turn a frame can still show going forwards.
+	var step := clampf(way / RADIUS, -MOST_TURN, MOST_TURN)
+	_turn = wrapf(_turn + step, 0.0, TAU)
 	var want := clampf(atan2(bend * WHEELBASE, maxf(absf(way), 0.02)), -0.5, 0.5) if absf(way) > 0.01 else _steer
 	_steer = lerpf(_steer, want, 1.0 - exp(-dt * 8.0))
-	_show_wheels(way / RADIUS * SHUTTER, _steer)
+	_show_wheels(step * SHUTTER, _steer)
 
 
 func _show_wheels(blur: float, steer: float) -> void:
@@ -146,6 +151,7 @@ func _show_wheels(blur: float, steer: float) -> void:
 		_wheels[i].rotation.x = -_turn
 		for mi: MeshInstance3D in _wheels[i].get_children():
 			mi.set_instance_shader_parameter(&"spin_blur", absf(blur))
+			mi.set_instance_shader_parameter(&"spin_angle", -_turn)
 
 
 # ---- the shell ----
@@ -536,8 +542,8 @@ func _under(s: Part) -> void:
 func _letters() -> void:
 	var ink := Color("#0d0d10")
 	var tail := _rake(Vector3(0, 0.707, 2.07))
-	_text(PLATE_TEXT, 0.074, Vector3(-0.020, 0.425, -2.1692), PI, 0.0, ink, 0.92)
-	_text(PLATE_TEXT, 0.074, tail + Vector3(0.020, 0.0, 0.0168), 0.0, -0.13, ink, 0.92)
+	_text(PLATE_TEXT, 0.070, Vector3(-0.020, 0.425, -2.1692), PI, 0.0, ink, 0.79)
+	_text(PLATE_TEXT, 0.070, tail + Vector3(0.020, 0.0, 0.0168), 0.0, -0.13, ink, 0.79)
 	_text("PL", 0.022, Vector3(0.2385, 0.397, -2.1694), PI, 0.0, Color("#e8e8e4"), 1.0)
 	_text("PL", 0.022, tail + Vector3(-0.2385, -0.028, 0.0208), 0.0, -0.13, Color("#e8e8e4"), 1.0)
 	var silver := Color("#e3e5e6")
@@ -615,16 +621,17 @@ func _wheel(front: bool, side: float) -> void:
 	# 185/70 R13: crowned tread, bulging walls, the bead. (offset outwards, radius)
 	var wall: Array[Vector2] = [Vector2(-0.080, 0.17), Vector2(-0.090, 0.21), Vector2(-0.094, 0.245), Vector2(-0.088, 0.275), Vector2(-0.078, 0.289), Vector2(-0.066, 0.2935)]
 	var tread: Array[Vector2] = [Vector2(-0.066, 0.2935), Vector2(-0.040, 0.2950), Vector2(-0.013, 0.2955), Vector2(0.013, 0.2955), Vector2(0.040, 0.2950), Vector2(0.066, 0.2935)]
-	var face: Array[Vector2] = [Vector2(0.066, 0.2935), Vector2(0.074, 0.291), Vector2(0.083, 0.283), Vector2(0.090, 0.268), Vector2(0.0935, 0.245), Vector2(0.093, 0.225), Vector2(0.090, 0.206), Vector2(0.086, 0.190),
-			Vector2(0.080, 0.181), Vector2(0.074, 0.176)]
+	var face: Array[Vector2] = [Vector2(0.066, 0.2935), Vector2(0.074, 0.291), Vector2(0.083, 0.283), Vector2(0.090, 0.268), Vector2(0.0935, 0.245), Vector2(0.093, 0.232), Vector2(0.090, 0.221), Vector2(0.086, 0.213),
+			Vector2(0.080, 0.208), Vector2(0.074, 0.204)]
 	for prof: Array[Vector2] in [wall, tread, face]:
 		tyre.lathe(prof, 72, TYRE, Color("#19191b"), prof == tread)
 	var rim := Part.new()
 	rim.mirror = side
-	# The rolled edge, the dish, the face the shader cuts its vents and bolts in, the cap.
-	rim.lathe([Vector2(0.074, 0.1765), Vector2(0.081, 0.1755), Vector2(0.084, 0.1725), Vector2(0.082, 0.1690), Vector2(0.074, 0.1665), Vector2(0.071, 0.1620)], 72, CHROME, Color("#8d9094"))
-	rim.lathe([Vector2(0.071, 0.1620), Vector2(0.078, 0.155), Vector2(0.083, 0.145), Vector2(0.087, 0.125), Vector2(0.089, 0.105), Vector2(0.088, 0.085),
-			Vector2(0.083, 0.068), Vector2(0.081, 0.050), Vector2(0.083, 0.034), Vector2(0.087, 0.028), Vector2(0.088, 0.018), Vector2(0.088, 0.0)], 72, RIM, Color("#a9adb2"))
+	# A deep polished lip, then the face the shader cuts its forked spokes, rivets and bolts in, the cap.
+	# Two inches up on the factory's 13: the same tyre outside, a lower wall.
+	rim.lathe([Vector2(0.074, 0.2047), Vector2(0.083, 0.2036), Vector2(0.086, 0.2007), Vector2(0.083, 0.1978), Vector2(0.072, 0.1955), Vector2(0.060, 0.1926), Vector2(0.056, 0.1856)], 72, CHROME, Color("#b9bcc1"))
+	rim.lathe([Vector2(0.056, 0.1856), Vector2(0.057, 0.1740), Vector2(0.062, 0.1601), Vector2(0.069, 0.1334), Vector2(0.074, 0.1067), Vector2(0.077, 0.0812),
+			Vector2(0.078, 0.0603), Vector2(0.079, 0.0394), Vector2(0.087, 0.0302), Vector2(0.090, 0.0197), Vector2(0.090, 0.0000)], 72, RIM, Color("#a9adb2"))
 	for p: Part in [tyre, rim]:
 		var mi := MeshInstance3D.new()
 		mi.mesh = p.mesh()

@@ -25,6 +25,8 @@ uniform float lamps_on = 1.0;
 uniform float brake = 0.0;
 // The angle (radians) a wheel turns while the shutter is open.
 instance uniform float spin_blur = 0.0;
+// How far the wheel has turned: what does not turn with it (the caliper) counts back.
+instance uniform float spin_angle = 0.0;
 
 varying vec3 rest;
 varying vec3 wpos;
@@ -441,29 +443,49 @@ vec3 look_inside(vec3 p, vec3 dir, mat3 to_world, vec3 street) {
 // ---- the wheel's face: height and what it is made of at (angle, radius) ----
 
 // x the height (m), y how open (a vent), z how dark.
+// x the height of the face, y how open it is, z how dark: five forked spokes in a riveted lip.
 vec3 rim_at(float a, float r) {
-	float h = 0.0;
-	float open = 0.0;
-	float dark = 0.0;
-	// Five swept vents between the spokes.
 	float k = 6.2831853 / 5.0;
-	float s = a + (r - 0.115) * 2.2;
-	float q = abs(mod(s, k) - k * 0.5);
-	float w = 0.10 + 0.27 * smoothstep(0.082, 0.140, r);
-	float vent = max(q * r - w * r, max(0.088 - r, r - 0.146));
-	open = 1.0 - smoothstep(-0.0015, 0.0015, vent);
-	h -= 0.006 * (1.0 - smoothstep(-0.002, 0.007, vent));
-	h += 0.004 * smoothstep(0.15, 0.156, r) - 0.004 * smoothstep(0.163, 0.17, r);
-	// Four bolts in their wells and the cap.
+	float u = abs((mod(a, k) - k * 0.5) * r);
+	// Each spoke leaves the hub as one bar and forks on its way out.
+	float fork = 0.031 * smoothstep(0.066, 0.150, r);
+	float leg = abs(u - fork) - mix(0.0165, 0.0088, smoothstep(0.05, 0.115, r));
+	float metal_d = min(leg, min(r - 0.054, 0.1485 - r));
+	float open = smoothstep(-0.0008, 0.0008, metal_d);
+	// A bevel along every edge, a groove down the middle of the bar.
+	float h = -0.004 * smoothstep(-0.0045, 0.0, metal_d);
+	h -= 0.002 * (1.0 - smoothstep(0.0015, 0.004, u)) * smoothstep(0.052, 0.060, r) * (1.0 - smoothstep(0.085, 0.10, r));
+	float dark = 0.0;
+	// Four bolts in their wells.
 	float k4 = 6.2831853 / 4.0;
 	float qa = mod(a + 0.4, k4) - k4 * 0.5;
-	float bolt = length(vec2(sin(qa) * r, cos(qa) * r - 0.049));
-	h -= 0.007 * (1.0 - smoothstep(0.0125, 0.0155, bolt));
-	h += 0.006 * (1.0 - smoothstep(0.0075, 0.009, bolt));
-	dark += 0.75 * (1.0 - smoothstep(0.0125, 0.014, bolt)) * smoothstep(0.0075, 0.009, bolt);
-	h += 0.004 * (1.0 - smoothstep(0.023, 0.028, r));
-	dark += 0.5 * (1.0 - smoothstep(0.0005, 0.002, abs(r - 0.027)));
+	float bolt = length(vec2(sin(qa) * r, cos(qa) * r - 0.042));
+	h += 0.005 * (1.0 - smoothstep(0.0055, 0.007, bolt)) - 0.004 * (1.0 - smoothstep(0.0085, 0.0105, bolt));
+	dark += 0.85 * (1.0 - smoothstep(0.0085, 0.0100, bolt)) * smoothstep(0.0055, 0.0068, bolt);
+	dark += 0.7 * (1.0 - smoothstep(0.0006, 0.0018, abs(r - 0.0265)));
+	// The rivets that hold the lip.
+	float k20 = 6.2831853 / 20.0;
+	float qr = (mod(a, k20) - k20 * 0.5) * r;
+	float rivet = length(vec2(qr, r - 0.1545));
+	h += 0.003 * (1.0 - smoothstep(0.0018, 0.0034, rivet));
+	dark += 0.6 * (1.0 - smoothstep(0.0034, 0.0046, rivet)) * smoothstep(0.0026, 0.0034, rivet);
 	return vec3(h, open, dark);
+}
+
+// What shows between the spokes: a drilled brake disc that turns, a red caliper that does not.
+vec3 brake_at(vec2 q, float spin) {
+	float r = length(q);
+	float a = atan(q.y, q.x);
+	vec3 c = vec3(0.006, 0.006, 0.008);
+	float disc = 1.0 - smoothstep(0.1215, 0.1230, r);
+	float hole = length(vec2((mod(a + r * 9.0, 0.5236) - 0.2618) * r, mod(r - 0.066, 0.017) - 0.0085));
+	vec3 steel = vec3(0.26, 0.265, 0.28) * (0.80 + 0.20 * sin(r * 2600.0)) * smoothstep(0.0024, 0.0034, hole);
+	c = mix(c, mix(vec3(0.03, 0.028, 0.026), steel, smoothstep(0.062, 0.064, r)), disc);
+	float still = mod(a - spin + 3.14159, 6.2831853) - 3.14159;
+	float cal = max(abs(still) * r - 0.052, abs(r - 0.101) - 0.029);
+	float pad = max(abs(still) * r - 0.020, abs(r - 0.101) - 0.016);
+	vec3 red = mix(vec3(0.62, 0.030, 0.018), vec3(0.34, 0.016, 0.010), 1.0 - smoothstep(0.0, 0.0025, abs(pad)));
+	return mix(c, red, 1.0 - smoothstep(-0.0006, 0.0006, cal));
 }
 
 void fragment() {
@@ -722,10 +744,10 @@ void fragment() {
 		float r = length(q);
 		float a = atan(q.y, q.x);
 		float still = 1.0 - smoothstep(0.02, 0.12, spin_blur);
-		if (r < 0.284 && r > 0.19) {
+		if (r < 0.284 && r > 0.21) {
 			// The side wall: two rings and a band of raised blocks.
-			height += 0.0012 * (1.0 - smoothstep(0.001, 0.003, abs(r - 0.262))) + 0.0010 * (1.0 - smoothstep(0.001, 0.0025, abs(r - 0.205)));
-			float letters = step(0.35, value_noise(vec2(a * 26.0, 3.0))) * step(abs(r - 0.234), 0.011) * step(0.15, sin(a * 2.0));
+			height += 0.0012 * (1.0 - smoothstep(0.001, 0.003, abs(r - 0.262))) + 0.0010 * (1.0 - smoothstep(0.001, 0.0025, abs(r - 0.219)));
+			float letters = step(0.35, value_noise(vec2(a * 26.0, 3.0))) * step(abs(r - 0.241), 0.010) * step(0.15, sin(a * 2.0));
 			height += 0.0010 * letters * still;
 			col *= 1.0 + 0.5 * letters * still;
 		} else if (r >= 0.284) {
@@ -738,34 +760,48 @@ void fragment() {
 		rough = 0.5;
 		beads = 0.0;
 	} else if (part == P_RIM) {
-		vec2 q = vec2(rest.z, rest.y);
+		vec2 q = vec2(rest.z, rest.y) / 1.16;  // the drawing is a 13-inch wheel's
 		float r = length(q);
 		float a = atan(q.y, q.x);
-		// The shutter: what passes this point while it is open.
+		// The shutter: what passes this point while it is open. Behind the face the ray goes on
+		// down the sides of the spokes, to the brake 5 cm in.
+		vec2 slant = -vec2(v.z, v.y) / max(abs(v.x), 0.25);
 		vec3 sum = vec3(0.0);
 		vec3 sr = vec3(0.0);
-		const int N = 12;
+		float wall = 0.0;
+		const int N = 8;
+		const int DEEP = 6;
 		for (int i = 0; i < N; i++) {
-			float b = a + spin_blur * ((float(i) + 0.5) / float(N) - 0.5);
-			sum += rim_at(b, r);
-			sr += rim_at(b, r + 0.0015);
+			float turn = spin_blur * ((float(i) + 0.5) / float(N) - 0.5);
+			vec3 face = rim_at(a + turn, r);
+			sum += face;
+			sr += rim_at(a + turn, r + 0.0015);
+			if (face.y > 0.5) {
+				for (int d = 1; d <= DEEP; d++) {
+					vec2 p = q + slant * 0.026 * float(d) / float(DEEP);
+					if (rim_at(atan(p.y, p.x) + turn, length(p)).y < 0.5) {
+						wall += 1.0 - 0.55 * float(d) / float(DEEP);
+						break;
+					}
+				}
+			}
 		}
 		sum /= float(N);
 		sr /= float(N);
-		float still = 1.0 - smoothstep(0.02, 0.12, spin_blur);
+		wall = clamp(wall / float(N), 0.0, 1.0);
+		float still = 1.0 - smoothstep(0.10, 0.30, spin_blur);
 		height = sum.x * still;
 		vec2 rad = q / max(r, 1e-4);
 		n = normalize(n - vec3(0.0, rad.y, rad.x) * (sr.x - sum.x) / 0.0015 * (1.0 - still));
-		vec3 alloy = vec3(0.50, 0.51, 0.53);
-		// Behind the vents: the drum, with a rusty edge, in the dark.
-		vec3 behind = mix(vec3(0.004), vec3(0.055, 0.035, 0.025), smoothstep(0.112, 0.10, r)) * (0.5 + street);
-		col = mix(alloy * (1.0 - min(sum.z, 1.0)), behind, sum.y);
-		// Brake dust.
-		col *= mix(0.72, 1.0, value_noise(vec2(a * 5.0, r * 90.0)));
-		metal = vec3(0.60, 0.61, 0.64) * (1.0 - sum.y) * (1.0 - min(sum.z, 1.0));
-		col *= 0.45;
-		coat = 1.0;
-		rough = 0.28;
+		float shown = (1.0 - sum.y) * (1.0 - min(sum.z, 1.0));
+		vec3 behind = brake_at(q + slant * 0.050, spin_angle) * (0.35 * on + 1.1 * street);
+		behind = mix(behind, vec3(0.10, 0.105, 0.115) * (0.35 * on + street), wall / max(sum.y, 0.05));
+		metal = vec3(0.86, 0.87, 0.90) * shown;
+		col = vec3(0.42, 0.425, 0.44) * shown;
+		// Machined faces: bright enough to follow round from across the street.
+		em = vec3(0.115, 0.115, 0.120) * shown * on + behind * sum.y;
+		coat = 1.0 - sum.y;
+		rough = 0.20;
 		beads = still * (1.0 - sum.y);
 	} else if (part == P_CHROME) {
 		metal = tint;
