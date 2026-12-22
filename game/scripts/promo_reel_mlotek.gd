@@ -1,5 +1,5 @@
 extends Node3D
-## The Młotek light reel's rig (F 2026-12-22), --reel=mlotek[,START[,bare][,mistN][,fromN][,deep|,cold]] (bare: the trees without
+## The Młotek light reel's rig (F 2026-12-22), --reel=mlotek[,START[,bare][,mistN][,fromN][,deep|,cold][,two_step]] (bare: the trees without
 ## leaves; mistN: N % of the mist): a 10 s loop at F's frame (7 s was too quick to follow, F), a mood and not a joke (F), but a play of
 ## light and not a switch (F, after v7). Sound and light are one score (F: an audio-visual performance):
 ## slow post-punk, sixteen beats at 96 BPM, counted here in eighths (STEP). Who plays what:
@@ -23,12 +23,35 @@ const GLOW_SHADER := preload("res://shaders/promo_glow.gdshader")
 const PromoMist := preload("res://scripts/promo_mist.gd")
 const PANE_SHADER := preload("res://shaders/promo_pane.gdshader")
 
-const LENGTH := 10.0
-const STEP := LENGTH / 32.0
-## The synth's notes: when (in eighths) and where on the head (0 its violet end, 1 its magenta one, by pitch).
-const MELODY := [[16, 0.05], [19, 0.25], [20, 0.5], [22, 0.38], [24, 0.17], [26, 0.38], [28, 0.5], [29, 1.0]]
+const STEP := 10.0 / 32.0   # an eighth of the post-punk loop
 const NOTE_WIDE := 0.13
 const NOTE_RINGS := 0.45
+## The scores: every time (s) a light answers a sound. `post_punk` is our own loop (music/postpunk.py);
+## `two_step` is a broken 135 BPM beat with a quiet lead-in: three bars from 2.685 s, 1.773 s each, whose
+## bass drum lights a third of the hill at a time, and whose bell, late in each bar, answers in the head.
+## melody: when and where on the head (0 its violet end, 1 its magenta one). climb: the tower's floors in
+## parts, each [from, to, share of the floors at its top]. knocks: single windows (floor and row).
+const BAR := 1.773
+const DROP := 2.685
+const SCORES := {
+	"post_punk": {"length": 10.0, "dark": 0.7,
+		"melody": [[16 * STEP, 0.05], [19 * STEP, 0.25], [20 * STEP, 0.5], [22 * STEP, 0.38], [24 * STEP, 0.17], [26 * STEP, 0.38], [28 * STEP, 0.5], [29 * STEP, 1.0]],
+		"knocks": {Vector2i(14, 3): 10 * STEP, Vector2i(12, 5): 12 * STEP, Vector2i(7, 3): 13 * STEP, Vector2i(5, 14): 15 * STEP},
+		"knocks_smolna": [14 * STEP, 18 * STEP, 22 * STEP],
+		"climb": [[21 * STEP, 28.5 * STEP, 1.0]], "head": 29 * STEP, "city": [23 * STEP, 29 * STEP],
+		"shop": 23 * STEP, "sign": 24 * STEP, "smolna": 24 * STEP, "storey": 0.13, "offices": 26 * STEP,
+		"tram": 18 * STEP, "belfries": {"S": 14 * STEP, "N": 20 * STEP}, "towers": 20 * STEP, "towers_rise": 5 * STEP,
+		"cars": [20 * STEP, 16 * STEP]},
+	"two_step": {"length": 8.0, "dark": 0.12,
+		"melody": [[DROP + 1.34, 0.3], [DROP + BAR + 1.34, 0.65], [DROP + 2.0 * BAR + 1.34, 1.0]],
+		"knocks": {Vector2i(12, 5): DROP + 0.44, Vector2i(14, 3): DROP + 0.67, Vector2i(16, 10): DROP + 1.03, Vector2i(15, 14): DROP + BAR + 0.67},
+		"knocks_smolna": [DROP + 0.22, DROP + 0.67, DROP + 1.25],
+		"climb": [[DROP, DROP + 0.26, 0.34], [DROP + BAR, DROP + BAR + 0.26, 0.67], [DROP + 2.0 * BAR, DROP + 2.0 * BAR + 0.3, 1.0]],
+		"head": DROP + 2.0 * BAR + 1.34, "city": [DROP + 2.0 * BAR, DROP + 2.0 * BAR + 0.7],
+		"shop": DROP + BAR, "sign": DROP + BAR + 0.44, "smolna": DROP + BAR, "storey": 0.05, "offices": DROP + 2.0 * BAR,
+		"tram": DROP + BAR, "belfries": {"S": DROP + 1.34, "N": DROP + BAR + 1.34}, "towers": DROP + 2.0 * BAR, "towers_rise": 0.35,
+		"cars": [DROP + BAR, DROP]},
+}
 ## `lights_on` when the city is out: over 0, so that the shaders' night branches (and the dark
 ## glass they draw) still run.
 const DARK := 0.002
@@ -42,19 +65,9 @@ const FRONT := 0.9
 const FRONT_FADE := 0.55
 ## The dark runs out from the head: how fast (m/s), from when, and how far the rows are off the line.
 const DARK_SPEED := 90.0
-const DARK_FROM := 0.7
 const RAGGED := 0.16
-## The bass's four lone notes, falling: windows of the tower (floor and row). The snare's: flats of Smolna 10.
-const KNOCKS := {Vector2i(14, 3): 10 * STEP, Vector2i(12, 5): 12 * STEP, Vector2i(7, 3): 13 * STEP, Vector2i(5, 14): 15 * STEP}
-const KNOCKS_SMOLNA := [14 * STEP, 18 * STEP, 22 * STEP]
-## The light up the tower: it starts slowly and runs (the power is how much), to reach the head on the fill's last note.
-const CLIMB_FROM := 21 * STEP
-const CLIMB_TO := 28.5 * STEP
+## How the light up the tower gathers speed.
 const CLIMB_RUN := 0.62
-const HEAD_AT := 29 * STEP
-## The city behind, the street lamps, the station and the walls' floodlight come back over this time.
-const CITY_FROM := 23 * STEP
-const CITY_TO := 29 * STEP
 ## Lamps in Polish flats, linear: a warm bulb, warm white, neutral, a kitchen's cooler tube.
 const LAMPS := [Color(1.0, 0.52, 0.20), Color(1.0, 0.62, 0.30), Color(1.0, 0.72, 0.44), Color(1.0, 0.84, 0.66)]
 const TELEVISION := Color(0.42, 0.62, 1.0, 0.5)
@@ -80,11 +93,6 @@ const NIGHTS := {
 }
 ## Smolna 10: the shop catches the light, its sign, then the flats storey by storey. Then the offices
 ## between the two houses.
-const SHOP_ON := 23 * STEP
-const SIGN_ON := 24 * STEP
-const SMOLNA_FROM := 24 * STEP
-const SMOLNA_STOREY := 0.13
-const OFFICE_FROM := 26 * STEP
 ## Offices late in the evening: most are empty, the rest a warm white.
 const OFFICE_AWAY := 0.5
 const OFFICE_LIGHT := Color(1.0, 0.80, 0.56, 1.0)
@@ -93,19 +101,15 @@ const SIGN_RED := Color(1.0, 0.04, 0.05, 0.0)
 const SIGN_WHITE := Color(1.0, 0.95, 0.88, 0.0)
 ## The tram enters with the light and leaves in the next round's dark: longer than the loop is allowed.
 const TRAM_SPEED := 14.0
-const TRAM_AT := 18 * STEP
 ## The bridge towers: one belfry, then the other as the tram comes by, then every light from the foot up.
-const BELFRY_ON := {"S": 14 * STEP, "N": 20 * STEP}
-const TOWERS_ON := 20 * STEP
-const TOWERS_RISE := 5 * STEP
 ## In two rows of the car park a few cars have their headlights on: when, and each car's x, z and yaw
 ## (rows B and D of tools/mlotek_carpark.py).
 const CARS := [
-	[20 * STEP, [
+	[[
 		[89.65, 87.72, -2.704], [91.82, 87.08, 0.313], [96.76, 86.04, 0.244], [98.77, 84.96, 0.328],
 		[100.83, 84.04, 0.316], [103.41, 83.79, -2.762], [105.65, 82.84, -2.821], [112.49, 80.67, -2.707],
 		[114.84, 79.96, 0.262], [116.89, 78.94, -2.817], [119.18, 78.02, -2.791], [121.53, 77.35, 0.292]]],
-	[16 * STEP, [
+	[[
 		[95.72, 102.51, -2.861], [97.83, 101.47, 0.257], [100.47, 100.80, -2.922], [105.16, 99.59, 0.361],
 		[107.27, 98.79, -2.777], [109.58, 97.67, 0.424], [111.79, 97.09, -2.846], [114.09, 96.08, 0.306],
 		[116.33, 95.80, -2.741], [118.56, 94.60, -2.712], [123.12, 93.09, -2.936], [125.53, 92.86, -2.886],
@@ -128,6 +132,7 @@ const TRAM_WAY := [[-51.9, 192.5, 189.1, 111.5, -1], [189.1, 111.5, 472.5, 17.0,
 const TRAM_EDGE := 222.5
 
 var _map: Node3D
+var _score: Dictionary = SCORES["post_punk"]
 var _main: Node
 var _start := 0.0
 var _elapsed := 0.0
@@ -145,6 +150,7 @@ var _bare := false
 var _mist: ShaderMaterial
 var _mist_amount := MIST
 var _tram: Node3D
+var _length := 10.0
 var _tram_panes: MultiMesh
 var _tram_way := Curve3D.new()
 var _head_lamp: OmniLight3D
@@ -164,6 +170,9 @@ static func make(reel: PackedStringArray, map: Node3D, world: Node3D, m: Node) -
 	for word: String in reel:
 		if word.begins_with("mist"):   # mist0 none, mist150 half as much again
 			r._mist_amount = float(word.trim_prefix("mist")) / 100.0
+		elif SCORES.has(word):
+			r._score = SCORES[word]
+			r._length = r._score["length"]
 		elif NIGHTS.has(word):
 			r._night = NIGHTS[word]
 		elif word.begins_with("from"):   # from50: begin 5.0 s into the loop, to render it in parts
@@ -190,7 +199,7 @@ func _build() -> void:
 	var head := Vector3(HEAD.x, g + HEAD.y, HEAD.z)
 	for row: Dictionary in list:
 		var rag := _hash(float(row["flat"]) if row["flat"] < 0 else float(_flats[row["flat"]]["seed"]) * 57.0, 4.0)
-		row["off"] = DARK_FROM + minf((row["at"] as Vector3).distance_to(head) / DARK_SPEED, 1.1) + rag * RAGGED
+		row["off"] = float(_score["dark"]) + minf((row["at"] as Vector3).distance_to(head) / DARK_SPEED, 1.1) + rag * RAGGED
 	_panes = _pane_mesh(self, list)
 	_build_headlights()
 	_build_tram()
@@ -212,13 +221,14 @@ const TIP := 40.0
 ## one window stays lit and not the whole flat.
 func _flat(floor_no: int, row: int, flat: int) -> int:
 	var spot := Vector2i(floor_no, row)
-	var id := Vector3i(row if spot == AWAKE or KNOCKS.has(spot) else -1, floor_no, flat)
+	var knocks: Dictionary = _score["knocks"]
+	var id := Vector3i(row if spot == AWAKE or knocks.has(spot) else -1, floor_no, flat)
 	if not _flat_ids.has(id):
 		_flat_ids[id] = _flats.size()
 		var h := _hash(floor_no + 3.0, flat * 7.0 + 1.0)
-		_flats.append({"floor": floor_no, "seed": h, "wake": KNOCKS[spot] if KNOCKS.has(spot) else _wake_time(floor_no, h),
+		_flats.append({"floor": floor_no, "seed": h, "wake": knocks[spot] if knocks.has(spot) else _wake_time(floor_no, h),
 				"lamp": TELEVISION if h > 0.95 else Color(LAMPS[int(h * 53.0) % 4], 1.0),
-				"gain": lerpf(0.5, 1.45, _hash(h * 90.0, 3.0)), "awake": spot == AWAKE, "whole": spot == AWAKE or KNOCKS.has(spot)})
+				"gain": lerpf(0.5, 1.45, _hash(h * 90.0, 3.0)), "awake": spot == AWAKE, "whole": spot == AWAKE or knocks.has(spot)})
 	return _flat_ids[id]
 
 
@@ -226,7 +236,15 @@ func _flat(floor_no: int, row: int, flat: int) -> int:
 func _wake_time(floor_no: int, h: float) -> float:
 	if h < AWAY:
 		return INF
-	return lerpf(CLIMB_FROM, CLIMB_TO, pow(floor_no / float(MlotekLights.FLOORS), CLIMB_RUN)) + (_hash(h * 70.0, 9.0) - 0.5) * RAGGED
+	var share := floor_no / float(MlotekLights.FLOORS)
+	var low := 0.0
+	var rag := (_hash(h * 70.0, 9.0) - 0.5) * RAGGED
+	for part: Array in _score["climb"]:
+		if share < part[2]:
+			# After the beat and never before it, where the light comes in parts.
+			return lerpf(part[0], part[1], pow((share - low) / (float(part[2]) - low), CLIMB_RUN)) + (rag if low == 0.0 and part[2] == 1.0 else absf(rag))
+		low = part[2]
+	return INF
 
 
 ## The tower's windows and its head's glass, every leaf from the model's own table (mlotek_lights.gd).
@@ -286,10 +304,10 @@ func _table_windows(site: String, list: Array[Dictionary]) -> void:
 		var pane := {"at": (row["centre"] as Vector3) + (row["out"] as Vector3) * 0.012, "right": row["right"],
 				"w": row["w"], "h": row["h"], "flat": -2,
 				"u": ((row["centre"] as Vector3).dot(row["right"]) - float(row["w"]) * 0.5 - span.x) / width,
-				"du": float(row["w"]) / width, "on": SHOP_ON, "lamp": SHOP_LIGHT, "gain": 1.0}
+				"du": float(row["w"]) / width, "on": float(_score["shop"]), "lamp": SHOP_LIGHT, "gain": 1.0}
 		match String(row["kind"]):
 			"sign":
-				pane["on"] = SIGN_ON
+				pane["on"] = float(_score["sign"])
 				pane["lamp"] = SIGN_RED if row["face"] == "sign_ten" else SIGN_WHITE
 				pane["gain"] = 1.8
 				if row.has("ring"):
@@ -302,8 +320,8 @@ func _table_windows(site: String, list: Array[Dictionary]) -> void:
 					var h := _hash(row["floor"] * 3.0 + id.x, row["flat"] * 11.0 + 2.0)
 					_flat_ids[id] = _flats.size()
 					var away := OFFICE_AWAY if office else AWAY
-					var from := OFFICE_FROM if office else SMOLNA_FROM
-					_flats.append({"seed": h, "wake": INF if h < away else from + SMOLNA_STOREY * float(row["floor"]) + (_hash(h * 41.0, 5.0) - 0.5) * RAGGED,
+					var from: float = _score["offices"] if office else _score["smolna"]
+					_flats.append({"seed": h, "wake": INF if h < away else from + float(_score["storey"]) * float(row["floor"]) + (_hash(h * 41.0, 5.0) - 0.5) * RAGGED,
 							"lamp": OFFICE_LIGHT if office else TELEVISION if h > 0.94 else Color(LAMPS[int(h * 53.0) % 4], 1.0),
 							"gain": lerpf(0.5, 1.45, _hash(h * 90.0, 3.0))})
 				pane["flat"] = _flat_ids[id]
@@ -319,8 +337,8 @@ func _table_windows(site: String, list: Array[Dictionary]) -> void:
 		if not is_inf(_flats[i]["wake"]) and _flats[i]["lamp"] != TELEVISION:
 			fit.append(_flats[i])
 	fit.sort_custom(func(a: Dictionary, b: Dictionary) -> bool: return _hash(a["seed"] * 91.0, 6.0) < _hash(b["seed"] * 91.0, 6.0))
-	for k in mini(KNOCKS_SMOLNA.size(), fit.size()):
-		fit[k]["wake"] = KNOCKS_SMOLNA[k]
+	for k in mini((_score["knocks_smolna"] as Array).size(), fit.size()):
+		fit[k]["wake"] = _score["knocks_smolna"][k]
 
 
 ## The bridge towers' belfries, slits, windows and lamps from the list their builder keeps (facade_kit.gd
@@ -344,7 +362,7 @@ func _bridge_towers(list: Array[Dictionary]) -> void:
 		var pane := {"at": (row["at"] as Vector3) + out * (0.22 if lamp else (0.06 if belfry else 0.012)), "right": Vector3.UP.cross(out),
 				"w": row["w"], "h": row["h"], "flat": -3, "u": 0.0, "du": 0.0, "gain": 1.1 if belfry else 0.9,
 				"lamp": BELFRY_AMBER if belfry else TOWER_WARM,
-				"on": BELFRY_ON.get(id[1], TOWERS_ON) if belfry else TOWERS_ON + TOWERS_RISE * (row["at"].y - low) / maxf(high - low, 0.01)}
+				"on": (_score["belfries"] as Dictionary).get(id[1], _score["towers"]) if belfry else float(_score["towers"]) + float(_score["towers_rise"]) * (row["at"].y - low) / maxf(high - low, 0.01)}
 		if id[2] == "oculus":
 			pane["lamp"] = Color(TOWER_WARM, 0.1)
 			pane["u"] = 0.499
@@ -360,7 +378,7 @@ func _build_headlights() -> void:
 	for row: Array in CARS:
 		var spots: Array[Transform3D] = []
 		var pools: Array[Transform3D] = []
-		for car: Array in row[1]:
+		for car: Array in row[0]:
 			if _hash(car[0], car[1]) < QUIET_CARS:
 				continue
 			var ahead := -Vector3(sin(car[2]), 0.0, cos(car[2]))
@@ -456,9 +474,9 @@ func _build_tram() -> void:
 
 ## A lamp that is up in the first picture, goes out at `off` and comes back at `on`, brightest as the
 ## light arrives. Its age runs on over the loop's seam.
-static func _breath(t: float, off: float, on: float) -> float:
+func _breath(t: float, off: float, on: float) -> float:
 	var up := smoothstep(on, on + GLOW_UP, t) if t >= on else 1.0 - smoothstep(off, off + GLOW_OUT, t)
-	var age := t - on if t >= on else t + LENGTH - on
+	var age := t - on if t >= on else t + _length - on
 	return up * (1.0 + FRONT * exp(-age / FRONT_FADE))
 
 
@@ -469,10 +487,12 @@ func _head_colour(u: float) -> Color:
 ## The head at one point of its length: an ember while the tower sleeps, the melody's note walking along
 ## it, all of it from the last note on. u under 0 asks for the whole head's light.
 func _head_level(t: float, u := -1.0) -> float:
-	var all := maxf(1.0 - smoothstep(0.6, 2.0, t), smoothstep(HEAD_AT, HEAD_AT + 0.12, t))
+	var dark: float = _score["dark"]
+	var head_at: float = _score["head"]
+	var all := maxf(1.0 - smoothstep(dark - 0.1, dark + 1.3, t), smoothstep(head_at, head_at + 0.12, t))
 	var note := 0.0
-	for n: Array in MELODY:
-		var age := t - float(n[0]) * STEP
+	for n: Array in _score["melody"]:
+		var age := t - float(n[0])
 		if age >= 0.0:
 			var near := 0.4 if u < 0.0 else exp(-pow((u - float(n[1])) / NOTE_WIDE, 2.0))
 			note = maxf(note, near * minf(age / 0.03, 1.0) * exp(-maxf(age - 0.12, 0.0) / NOTE_RINGS))
@@ -481,7 +501,8 @@ func _head_level(t: float, u := -1.0) -> float:
 
 ## The city's own lamps and windows.
 func _city_level(t: float) -> float:
-	return clampf(maxf(1.0 - smoothstep(0.7, 2.1, t), smoothstep(CITY_FROM, CITY_TO, t)), DARK, 1.0)
+	var dark: float = _score["dark"]
+	return clampf(maxf(1.0 - smoothstep(dark, dark + 1.4, t), smoothstep(_score["city"][0], _score["city"][1], t)), DARK, 1.0)
 
 
 func _pose(t: float) -> void:
@@ -515,10 +536,10 @@ func _pose(t: float) -> void:
 	_head_lamp.light_energy = head * 0.9
 	_head_lamp.visible = head > 0.01
 	for k in CARS.size():
-		_headlights[k].set_shader_parameter(&"level", _breath(t, 1.4, CARS[k][0]))
+		_headlights[k].set_shader_parameter(&"level", _breath(t, float(_score["dark"]) + 0.7, _score["cars"][k]))
 	RenderingServer.global_shader_parameter_set("lights_on", _city_level(t))
 	if _mist != null:
-		_mist.set_shader_parameter(&"phase", t / LENGTH)
+		_mist.set_shader_parameter(&"phase", t / _length)
 		_mist.set_shader_parameter(&"city", _city_level(t))
 	for sign: Node3D in _signs:
 		sign.visible = _city_level(t) > 0.35
@@ -561,7 +582,7 @@ func _grade(env: Environment, sun: DirectionalLight3D, post: ShaderMaterial) -> 
 
 func _pose_tram(t: float) -> void:
 	# The one that came in at the end of a round is still on its way in the next one's dark.
-	var s := TRAM_EDGE - 6.0 + TRAM_SPEED * fposmod(t - TRAM_AT, LENGTH)
+	var s := TRAM_EDGE - 6.0 + TRAM_SPEED * fposmod(t - float(_score["tram"]), _length)
 	var list: Array = _tram_panes.get_meta(&"panes")
 	var cars: Array[Transform3D] = []
 	for k in 2:
@@ -595,4 +616,4 @@ func _process(dt: float) -> void:
 				RenderingServer.global_shader_parameter_set("tree_season", Vector4(1.0, 1.0, 0.0, 0.0))
 			print("reel: mlotek t 0 at game frame %d" % int(_main.get("frame")))
 		_elapsed += dt
-	_pose(fposmod(t + 0.0005, LENGTH) if t >= 0.0 else 0.0)   # the hair keeps a frame on the seam from landing before it
+	_pose(fposmod(t + 0.0005, _length) if t >= 0.0 else 0.0)   # the hair keeps a frame on the seam from landing before it
