@@ -16,7 +16,7 @@ const Lines := preload("res://scripts/quest_lines.gd")
 const Jobs := preload("res://scripts/jobs.gd")
 const StoryArc := preload("res://scripts/story_arc.gd")
 const PauseReasons := preload("res://scripts/pause_reasons.gd")
-const Feedback := preload("res://scripts/feedback.gd")
+const Activities := preload("res://scripts/activities.gd")
 
 var m: Node
 var hud: CanvasLayer
@@ -26,9 +26,8 @@ var _ride := {}
 ## Keep the row the player saw across close, including the exact part or stand.
 var _suggestion := {}
 var _offer_owner: Object
+const NEXT_LINE_MS := 3000
 var _flight_pin: Dictionary = {}
-## COTAM's card (feedback.gd, the same one Settings opens), built on first use under the phone.
-var _feedback: Feedback
 var _skip_id := ""
 var _skip_attempt := -1
 
@@ -48,7 +47,8 @@ func wire(h: CanvasLayer) -> void:
 	hub.searched.connect(_searched)
 	hub.offer_taken.connect(_taken)
 	hub.offer_skipped.connect(_skipped)
-	hub.close_overlay = _back_from_feedback
+	hub.home_layout_changed.connect(_home_shown)
+	hub.home_tick.connect(_refresh_inbox)
 	hub.next_pressed.connect(_next)
 	var acts: Variant = m.get("activities")
 	if acts != null and acts.has_signal("inbox_changed"):
@@ -57,15 +57,17 @@ func wire(h: CanvasLayer) -> void:
 
 
 ## The facts phone_rules.gd `model` draws from. Pause can read them without replacing the shown row.
-func facts(remember := true) -> Dictionary:
+## `search` false leaves out the nearest job: finding it walks the whole road graph (~10 ms).
+func facts(remember := true, search := true) -> Dictionary:
 	var wallet: Variant = m.get("wallet")
 	var jobs_done := 0
 	if wallet != null:
 		for k: Variant in wallet.jobs:
 			jobs_done += int(wallet.jobs[k])
 	var rides: Variant = m.get("rides")
-	var f := {"can_ride": rides != null and rides.can_request() and not bool(m.get("flying")),
-			"busy": busy(), "jobs_done": jobs_done, "missed": _missed() if remember else []}
+	var flying := bool(m.get("flying"))
+	var f := {"can_ride": rides != null and rides.can_request() and not flying, "flying": flying,
+			"busy": busy(), "jobs_done": jobs_done, "missed": _callable(_missed(), flying) if remember else []}
 	f["story"] = _story_next(wallet, f.missed)
 	var status: Dictionary = hud.status_now() if hud.has_method("status_now") else {}
 	if not status.is_empty():
@@ -88,13 +90,77 @@ func facts(remember := true) -> Dictionary:
 	elif not f.busy:
 		if f.story.get("action") in ["complete", null]:
 			f["garage_buy"] = _garage_buy()
+			f["garage_entry"] = m.get("garage").quest_entry() if not (f.garage_buy as Array).is_empty() else {}
 		var jobs := m.get("jobs") as Jobs
 		if not f.has("garage_buy") or (f.garage_buy as Array).is_empty():
-			if jobs != null and not bool(m.get("flying")) and jobs.places_available():
+			if search and jobs != null and not bool(m.get("flying")) and jobs.places_available():
 				f["trip"] = jobs.preview_stand()
+	var guide: Variant = m.get("first10")
+	var stories: Variant = m.get("stories")
+	# No story before the first kebab, nor a chapter the city cannot offer yet.
+	f["story_held"] = (guide != null and guide.has_method("first_win_waits") and bool(guide.first_win_waits())) \
+			or stories == null or not bool(stories.has_guidance())
 	if remember:
 		_suggestion = f
 	return f
+
+
+## The one next step (phone_rules.gd `next_step`): pause, the full map and the driving screen read it here.
+func next_step() -> Dictionary:
+	return Rules.next_step(facts(false))
+
+
+var _line: Array = []
+var _line_ms := -NEXT_LINE_MS
+var _line_job: Array = []
+## The nearest job as last searched for, and where the car stood then: standing still never searches twice.
+const TRIP_MOVED_M := 8.0
+var _trip_step := {}
+var _trip_at := Vector2.INF
+
+
+## Whether the nearest job is worth a search now: on the ground, no chosen pin, and the jobs are free.
+func _can_search() -> bool:
+	var jobs := m.get("jobs") as Jobs
+	return jobs != null and not bool(m.get("flying")) and current_pin().is_empty() and jobs.places_available()
+
+
+## The driving screen's quiet line [pl, en] ([] none): only while nothing is on (`free`) and the phone
+## is the player's. The nearest job is searched for once where the car stands, so no driving frame pays
+## for it; on the move the line keeps the job's name and leaves out the metres, which would be old.
+func next_line(free: bool) -> Array:
+	if not free or not hud._phone_button.visible or busy():
+		_line_ms = -NEXT_LINE_MS
+		_trip_at = Vector2.INF
+		return []
+	var now := Time.get_ticks_msec()
+	if now - _line_ms >= NEXT_LINE_MS:
+		_line_ms = now
+		var standing: bool = hud._kmh < 1
+		var step := Rules.next_step(facts(false, false))
+		if step.is_empty() and standing and _can_search():
+			var at: Vector3 = m.call("_vehicle_position")
+			var here := Vector2(at.x, at.z)
+			if here.distance_to(_trip_at) > TRIP_MOVED_M:  # INF: never searched since the last job
+				_trip_at = here
+				_trip_step = Rules.next_step(facts(false, true))
+			step = _trip_step
+		var said: Array = step.get("short", step.get("line", []))
+		if step.get("kind") == "trip":
+			_line_job = [str(step.title[0]).get_slice(" · ", 0), str(step.title[1]).get_slice(" · ", 0)]
+		elif standing or not step.is_empty() or bool(m.get("flying")):
+			_line_job = []
+		else:
+			said = _line_job
+		var head := Rules.words("next_line")
+		_line = [] if said.is_empty() else [str(head[0]) % said[0], str(head[1]) % said[1]]
+	return _line
+
+
+## Pause's UP NEXT button: the same tap as the phone's own row, on facts read again now.
+func take_next(step: Dictionary) -> void:
+	facts()
+	_next(str(step.kind), str(step.id))
 
 
 ## The map pin and an accepted delivery pointer both count as an explicit choice.
@@ -155,6 +221,15 @@ func _missed() -> Array:
 	return acts.inbox() if acts != null else []
 
 
+## The missed calls that can be called back now: in the air only a flown caller's (the rescue line,
+## the tow); the rest stay in the inbox for after landing (phone review 2026-12-20, PH-03).
+func _callable(missed: Array, flying: bool) -> Array:
+	var acts: Variant = m.get("activities")
+	if not flying or acts == null:
+		return missed
+	return missed.filter(func(e: Dictionary) -> bool: return bool(acts.air_callback(str(e.get("tag", "")))))
+
+
 ## Something is on that a start from the phone would cut across (the map's hold refuses for the
 ## same reasons: main.gd `_teleport_refusal`).
 func busy() -> bool:
@@ -176,7 +251,6 @@ func open() -> void:
 	var f := facts()
 	hud.set_phone_badge((f["missed"] as Array).size())  # the inbox read now: one gone stale leaves the badge
 	hud.open_phone(Rules.model(f))
-	_home_shown()
 
 
 ## The phone opened straight on one app (F 2026-12-03: the ZADANIA row "ask for a ride" opens ŁUBER
@@ -218,8 +292,6 @@ func _closed() -> void:
 	_food = {}
 	_ride = {}
 	_suggestion = {}
-	if _feedback != null and _feedback.visible:
-		_feedback.close()  # puts the keyboard away too
 	print("phone: closed%s" % pause.still())
 
 
@@ -227,13 +299,27 @@ func _home() -> void:
 	_cancel_skip()
 	_phone_decision("displaced")
 	hud.phone_hub.show_home(Rules.model(facts()))
-	_home_shown()
 
 
 func _home_shown() -> void:
-	if not _suggestion.get("trip", {}).is_empty() and hud.phone_hub.visible:
-		_offer_owner = m.get("jobs")
-		_phone_decision("shown")
+	if hud.phone_hub.shows_trip():
+		if _offer_owner == null:
+			_offer_owner = m.get("jobs")
+			_phone_decision("shown")
+	elif _offer_owner != null:
+		_phone_decision("displaced")
+
+
+## Main's driving tick is paused while the phone is open. Age the inbox on its home tick.
+func _refresh_inbox() -> void:
+	var missed := _callable(_missed(), bool(m.get("flying")))
+	if missed == _suggestion.get("missed", []):
+		return
+	_suggestion["missed"] = missed
+	var story: Dictionary = _suggestion.get("story", {})
+	if story.get("id", "") != "":
+		story["missed"] = missed.any(func(e: Dictionary) -> bool: return e.get("story", "") == story.id)
+	hud.phone_hub.show_home(Rules.model(_suggestion))
 
 
 func _app_def(key: String) -> Array:
@@ -255,29 +341,8 @@ func _app(key: String) -> void:
 			hud.phone_hub.close()
 			_open_quests(str(_story_next(m.get("wallet")).get("id", "")))
 		"form":
-			_open_feedback()
-
-
-## COTAM: the feedback card over the phone (the game stays paused; BACK on the card returns to the phone).
-func _open_feedback() -> void:
-	var hub: Control = hud.phone_hub
-	if _feedback == null:
-		_feedback = Feedback.new()
-		_feedback.name = "FeedbackCard"
-		hub.add_child(_feedback)
-		_feedback.visible = false
-	_feedback.pt = hub.pt
-	_feedback.safe = hub.safe
-	_feedback.where = str(m.call("_feedback_where"))
-	_feedback.open()
-
-
-## Astra bug hunt 2026-12-07 C09: Back from COTAM returns to the phone home.
-func _back_from_feedback() -> bool:
-	if _feedback == null or not _feedback.visible:
-		return false
-	_feedback.close()
-	return true
+			_phone_decision("displaced")
+			hud.phone_hub.open_feedback(str(m.call("_feedback_where")))
 
 
 ## The search is over: the offer, or nothing.
@@ -366,8 +431,10 @@ func _next(kind: String, id: String) -> void:
 		return
 	var shown := _suggestion
 	var row := Rules.next_of(shown)
-	var owner := _offer_owner
-	_offer_owner = null
+	var owner: Object
+	if kind == "trip":
+		owner = _offer_owner
+		_offer_owner = null  # The trip's own decision is recorded after validating the route.
 	hud.phone_hub.close()
 	if kind == "story":
 		var current := _story_next(m.get("wallet"), _missed())
@@ -458,9 +525,11 @@ func _cancel_skip() -> void:
 ## An optional missed call still uses the director's inbox.
 func _call_back(tag: String, chapter := "") -> void:
 	hud.phone_hub.close()
-	var acts: Variant = m.get("activities")
-	if acts == null or not bool(acts.take_from_inbox(tag, chapter)):
-		hud.toast(Rules.words("busy")[0], Rules.words("busy")[1])
+	var acts := m.get("activities") as Activities
+	var result := acts.callback_from_inbox(tag, chapter) if acts != null else Activities.Callback.EXPIRED
+	if result != Activities.Callback.RINGING:
+		var words := Rules.words("missed_expired" if result == Activities.Callback.EXPIRED else "busy")
+		hud.toast(words[0], words[1])
 
 
 ## First free flight offers a pin. The phone's STORY ticket stays independent.

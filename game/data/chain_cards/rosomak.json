@@ -1,0 +1,203 @@
+{
+  "_about": "What street photos (Mapillary, refs/shops/rosomak, never committed) show of each ROSOMAK store, by OSM id, read by Opus on 21 Dec 2026 from contact sheets (small: signs rarely legible); conf: verified / partial / unavailable / conflicting. The fit overrides follow (tools/chain_stores.py; skill chain-fronts).",
+  "stores": {
+    "10916445977": {
+      "conf": "verified",
+      "fit": {
+        "pavilion": false
+      },
+      "real": "built-in low corner pavilion with a rust-red cladding band, red word sign on it, in front of a 1960s slab"
+    },
+    "1104043429": {
+      "conf": "partial",
+      "fit": {
+        "pavilion": false
+      },
+      "real": "built-in in a 1950s block ground floor, red sign band over the glass, kiosk column in front"
+    },
+    "11314009253": {
+      "conf": "unavailable",
+      "real": "photos show a car park wall and a bus; store not visible"
+    },
+    "11793868420": {
+      "conf": "partial",
+      "fit": {
+        "pavilion": false
+      },
+      "real": "photos show the glass office podium by the Palace corner; store front not legible"
+    },
+    "1775031480": {
+      "conf": "partial",
+      "fit": {
+        "pavilion": false
+      },
+      "real": "photos show a junction and a market; store not legible"
+    },
+    "2281221283": {
+      "conf": "partial",
+      "fit": {
+        "pavilion": false
+      },
+      "real": "built-in in the ground floor of a new pale office/residential block by a tram stop"
+    },
+    "2470993918": {
+      "conf": "partial",
+      "fit": {
+        "pavilion": false
+      },
+      "real": "inside the long glass mall/station front; sign not legible"
+    },
+    "2521014393": {
+      "conf": "partial",
+      "fit": {
+        "pavilion": false
+      },
+      "real": "glass mall front behind a footbridge; store likely inside"
+    },
+    "2665294022": {
+      "conf": "partial",
+      "fit": {
+        "pavilion": false
+      },
+      "real": "built-in in a 1950s block ground floor along a parked street"
+    },
+    "288935491": {
+      "conf": "partial",
+      "fit": {
+        "pavilion": false
+      },
+      "real": "by the flyover with blue pillars, mall across; store likely inside the mall"
+    },
+    "3690255690": {
+      "conf": "partial",
+      "fit": {
+        "pavilion": false
+      },
+      "real": "built-in under an arcade of a yellow low building, word sign visible on the glass block opposite"
+    },
+    "4158636659": {
+      "conf": "unavailable",
+      "real": "old-town square with tenements; store not visible"
+    },
+    "4172808623": {
+      "conf": "partial",
+      "fit": {
+        "pavilion": false
+      },
+      "real": "built-in in a long MDM-style block, shop fronts under awnings along the tram street"
+    },
+    "4286857278": {
+      "conf": "partial",
+      "fit": {
+        "pavilion": false
+      },
+      "real": "built-in in a classicist tenement on a royal-route street, small signs over arched doors"
+    },
+    "4289338595": {
+      "conf": "unavailable",
+      "real": "photos show a park edge; store not visible"
+    },
+    "4395483061": {
+      "conf": "partial",
+      "fit": {
+        "pavilion": false
+      },
+      "real": "built-in at the ground floor of a glass office tower along a cycle path"
+    },
+    "4414000768": {
+      "conf": "partial",
+      "fit": {
+        "pavilion": false
+      },
+      "real": "photos show a junction with office blocks; store not legible"
+    },
+    "4439850654": {
+      "conf": "partial",
+      "fit": {
+        "pavilion": false
+      },
+      "real": "inside the big glass-roofed mall; no street front"
+    },
+    "4459090026": {
+      "conf": "conflicting",
+      "fit": {
+        "pavilion": false
+      },
+      "real": "photos show an empty lot and new blocks; store not visible"
+    },
+    "4460884031": {
+      "conf": "partial",
+      "fit": {
+        "pavilion": false
+      },
+      "real": "night photos of an arcaded street; store not legible"
+    },
+    "4995630334": {
+      "conf": "partial",
+      "fit": {
+        "pavilion": false
+      },
+      "real": "built-in in a red-and-cream 1950s block ground floor, red sign band over glass"
+    },
+    "5922184790": {
+      "conf": "partial",
+      "fit": {
+        "pavilion": false
+      },
+      "real": "photos show a parked street under trees, a low pavilion right; store not legible"
+    },
+    "6419761569": {
+      "conf": "partial",
+      "fit": {
+        "pavilion": false
+      },
+      "real": "built-in in a 1950s block ground floor with a fast-food neighbour, red sign band"
+    },
+    "659107910": {
+      "conf": "unavailable",
+      "real": "one photo of a parked street; store not visible"
+    },
+    "7761146420": {
+      "conf": "partial",
+      "fit": {
+        "pavilion": false
+      },
+      "real": "built-in in a long single-storey pavilion row along Aleje Jerozolimskie by the big junction"
+    },
+    "7819785205": {
+      "conf": "partial",
+      "fit": {
+        "pavilion": false
+      },
+      "real": "built-in at the ground floor of a glass office building, bike racks in front"
+    },
+    "8848624989": {
+      "conf": "partial",
+      "fit": {
+        "pavilion": false
+      },
+      "real": "photos show a green path and low pavilions; store not legible"
+    },
+    "8917221205": {
+      "conf": "partial",
+      "fit": {
+        "pavilion": false
+      },
+      "real": "built-in in a tenement ground floor along a tree-lined parked street"
+    },
+    "8919966317": {
+      "conf": "partial",
+      "fit": {
+        "pavilion": false
+      },
+      "real": "built-in in a low stone-clad arcade row with glass upper band, shops along the pavement"
+    },
+    "9864412338": {
+      "conf": "partial",
+      "fit": {
+        "pavilion": false
+      },
+      "real": "built-in in a corner tenement on a small square with café seating"
+    }
+  }
+}

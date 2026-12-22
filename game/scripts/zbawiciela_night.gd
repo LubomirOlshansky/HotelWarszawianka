@@ -44,11 +44,11 @@ func build() -> void:
 	_person(st, taxis[0], Vector2(-1.5, 0.5), -2.6, Color("#8a6a3f"))
 	_person(st, patrol, Vector2(1.5, -0.4), -PI / 2.0, POLICE_BLUE)
 	_person(st, patrol, Vector2(1.7, 0.6), -2.2, POLICE_BLUE)
-	pour(st.commit(), true, "ZbawicielaNightPeople")
+	pour(st, true, "ZbawicielaNightPeople")
 
 
 ## One standing figure `offset` (x across, z along) from a parked car, turned `yaw` from it.
 func _person(st: SurfaceTool, car: Transform3D, offset: Vector2, yaw: float, shirt: Color, smoking := false) -> void:
 	var foot := car * Vector3(offset.x, 0.0, offset.y)
 	foot.y = map.terrain_height(foot.x, foot.z) + 0.02
-	st.append_from(Props.person(shirt, TROUSERS, false, smoking), 0, Transform3D(car.basis * Basis(Vector3.UP, yaw), foot))
+	Props.add_person(st, Transform3D(car.basis * Basis(Vector3.UP, yaw), foot), shirt, TROUSERS, false, smoking)

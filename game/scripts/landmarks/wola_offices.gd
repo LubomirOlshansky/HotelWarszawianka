@@ -301,6 +301,7 @@ func _prime_crown(ring: PackedVector2Array) -> void:
 		var width := _office_edge(ring, edge)
 		if _b.y > 0.82:
 			kit_letters("PRIMA", width * 0.54, _g + 90.6, 2.34, Color("#e6c58e"), M_LAMP)
+	## The kit registers the same centres for halos so Prime gets one set of roof lamps.
 	kit_aviation(lights, 0.55)
 
 

@@ -28,6 +28,38 @@ const AUTO := -1
 ## Perf thread (F 2026-11-20): the fifth level is Max (it was Experimental), for everyone.
 const NAMES := ["Low", "Medium", "High", "Ultra", "Max"]
 
+## Floor 38 owns a separate 3D viewport. The city budget and overrides do not govern it (ADR-0046).
+## High and Ultra keep the shipped look (full scale, 22 m two-split shadow) until phone benches
+## justify a pixel cap; "mp" 99 means no cap.
+const FLOOR38 := [
+	{"scale": .75, "mp": .85, "msaa": Viewport.MSAA_DISABLED, "shadow_m": 0.0,
+		"shadow_mode": DirectionalLight3D.SHADOW_ORTHOGONAL, "omnis": 0, "detail_m": 6.0,
+		"proxy_m": 12.0, "staff": 1, "office_close_m": 24.0, "office_mid_m": 48.0, "simple_city": true},
+	{"scale": .85, "mp": 1.20, "msaa": Viewport.MSAA_DISABLED, "shadow_m": 12.0,
+		"shadow_mode": DirectionalLight3D.SHADOW_ORTHOGONAL, "omnis": 1, "detail_m": 8.0,
+		"proxy_m": 15.0, "staff": 2, "office_close_m": 36.0, "office_mid_m": 72.0, "simple_city": false},
+	{"scale": 1.0, "mp": 99.0, "msaa": Viewport.MSAA_2X, "shadow_m": 22.0,
+		"shadow_mode": DirectionalLight3D.SHADOW_PARALLEL_2_SPLITS, "omnis": 3, "detail_m": 9.0,
+		"proxy_m": 17.0, "staff": 4, "office_close_m": 0.0, "office_mid_m": 0.0, "simple_city": false},
+	{"scale": 1.0, "mp": 99.0, "msaa": Viewport.MSAA_2X, "shadow_m": 22.0,
+		"shadow_mode": DirectionalLight3D.SHADOW_PARALLEL_2_SPLITS, "omnis": 3, "detail_m": 9.0,
+		"proxy_m": 17.0, "staff": 5, "office_close_m": 0.0, "office_mid_m": 0.0, "simple_city": false},
+]
+
+
+static func floor38(quality: int) -> Dictionary:
+	return FLOOR38[clampi(quality, LOW, ULTRA)]
+
+
+static func floor38_scale(profile: Dictionary, viewport_size: Vector2i) -> float:
+	var pixels := maxf(1.0, float(viewport_size.x) * viewport_size.y)
+	return minf(profile.scale, sqrt(profile.mp * 1000000.0 / pixels))
+
+
+static func floor38_flag(tier: String) -> int:
+	return ["low", "medium", "high", "ultra"].find(tier)
+
+
 ## Low, Medium, High, Ultra. step: whole screen pixels coarser than the style's own scale
 ## (loop 2b); budget: the most megapixels the pixel image may have (G1); the sun's shadow map
 ## (loop 2b: 2048 on High and 1024 on Medium cover only the view, finer than 4096 did over
@@ -40,19 +72,19 @@ const NAMES := ["Low", "Medium", "High", "Ultra", "Max"]
 const QUALITY := [
 	{"name": "Low", "step": 1, "budget": 0.5, "shadows": false, "shadow_size": 1024, "glow": false, "rain": 0.4,
 		"reflect": 0, "reflect_refine": 0, "streaks": 64, "traffic": 0.55, "people": 24, "small_shadows": false, "tree_limbs": false, "panel_holes": true,
-		"street_props": 2, "simple_snow": true, "cap": 30, "screen_fx": false, "house_clutter": false, "drift_smoke": 24, "drift_crowd": 400, "drift_flames": 4},
+		"street_props": 2, "simple_snow": true, "cap": 30, "screen_fx": false, "house_clutter": false, "drift_smoke": 24, "drift_crowd": 400, "drift_flames": 4, "boars": 3},
 	{"name": "Medium", "step": 1, "budget": 0.5, "shadows": true, "shadow_size": 1024, "glow": true, "rain": 0.7,
 		"reflect": 6, "reflect_refine": 0, "streaks": 160, "traffic": 0.8, "people": 40, "small_shadows": false, "panel_holes": true,
-		"simple_snow": true, "drift_smoke": 40, "drift_crowd": 900, "drift_flames": 8},
+		"simple_snow": true, "drift_smoke": 40, "drift_crowd": 900, "drift_flames": 8, "boars": 4},
 	{"name": "High", "step": 0, "budget": 0.96, "shadows": true, "shadow_size": 2048, "glow": true, "rain": 1.0,
 		"reflect": 10, "reflect_refine": 3, "traffic": 1.0, "people": 60, "small_shadows": true},
 	{"name": "Ultra", "step": 0, "budget": 0.96, "shadows": true, "shadow_size": 4096, "glow": true, "rain": 1.0,
 		"reflect": 16, "reflect_refine": 3, "traffic": 1.0, "people": 60, "small_shadows": true,
-		"msaa": Viewport.MSAA_4X, "soft": RenderingServer.SHADOW_QUALITY_SOFT_LOW},
+		"msaa": Viewport.MSAA_4X, "soft": RenderingServer.SHADOW_QUALITY_SOFT_LOW, "boars": 7},
 	{"name": "Max", "step": 0, "budget": 0.96, "shadows": true, "shadow_size": 8192, "glow": true, "rain": 1.0,
 		"reflect": 16, "reflect_refine": 3, "streaks": 512, "traffic": 1.0, "people": 60, "small_shadows": true,
 		"fine_trees": true, "msaa": Viewport.MSAA_4X, "aniso": Viewport.ANISOTROPY_16X, "lod": 0.0,
-		"soft": RenderingServer.SHADOW_QUALITY_SOFT_HIGH},
+		"soft": RenderingServer.SHADOW_QUALITY_SOFT_HIGH, "boars": 7},
 ]
 ## Perf thread (F 2026-11-20, "go"), the levels rebuilt from the per-option costs (docs/changes
 ## 2026-11-19-graphics-kept.md: on Apple GPUs the image's pixels are the cost; shadow map size,
@@ -101,6 +133,9 @@ const QUALITY := [
 ## drift_stadium.gd on each run: `drift_smoke` the most smoke puffs alive (64 / 40 / 24), `drift_crowd`
 ## the figures in the stands (1,500 / 900 / 400), `drift_flames` the flame jets' instances (16 / 8 / 4:
 ## two a jet). Missing means High's (DRIFT).
+## Wild boars (dziki.gd, 2026-12-20): `boars` the most animals in the family out (a sow and her
+## young; 3 / 4 / 5 / 7 / 7). Missing means High's 5 (dziki.gd BOARS). They are instances of the
+## city's dog MultiMesh, so the cap is CPU (8 Hz decisions, ~10 us a frame), not draw calls.
 const DRIFT := {"drift_smoke": 64, "drift_crowd": 1500, "drift_flames": 16}
 ## The level main.gd applies now (`_set_quality`), for what reads its tier on its own time (the drift
 ## stadium builds on its first visit, long after the level was set).
@@ -118,6 +153,44 @@ static func extra(quality: int, key: String) -> Variant:
 	if mac and key == "msaa" and quality >= HIGH and not overrides.has(key):
 		return maxi(int(value(quality, key, EXTRA_DEFAULTS[key])), MAC_MSAA)
 	return value(quality, key, EXTRA_DEFAULTS.get(key))
+
+
+## Launch time PR 1 (2026-12-20, docs/changes/2026-12-20-keep-warmed-pipelines.md): the project's
+## sun soft-filter setting, the value the engine starts with (renderer_scene_render_rd.cpp reads it
+## at start-up).
+const SOFT_SETTING := &"rendering/lights_and_shadows/directional_shadow/soft_shadow_filter_quality"
+## The sun's soft-shadow filter the engine has now (-1: not read yet; then the project's value).
+static var _soft_now := -1
+
+
+## Launch time PR 1 (2026-12-20): the extras' one owner on the 3D view and the sun (main.gd calls
+## it before the build's warm-up and on every level change, `_apply_experimental`). Godot 4.7.2's
+## `directional_soft_shadow_filter_set_quality` throws away every scene shader's pipelines even
+## when the value is the same (renderer_scene_render_rd.cpp `_update_shader_quality_settings` ->
+## scene_shader_forward_mobile.cpp `set_default_specialization` -> `clear_pipelines`): the build's
+## end set it under the title and the first city frame recompiled what the warm-up had compiled.
+## The filter is now set only when it changes. MSAA is part of each pipeline's key, so the warm-up
+## draws with the level's final MSAA (the view's own setters skip equal values in the engine).
+## `own_aniso` is the view's own anisotropic level, kept below Max. Returns whether a call that
+## clears the pipelines was made (check_tiers.gd: never on the same level twice).
+static func apply_render_extras(view: Viewport, quality: int, own_aniso: int) -> bool:
+	view.msaa_3d = int(extra(quality, "msaa")) as Viewport.MSAA
+	var aniso: int = int(extra(quality, "aniso")) if quality == EXPERIMENTAL or overrides.has("aniso") else own_aniso
+	view.anisotropic_filtering_level = aniso as Viewport.AnisotropicFiltering
+	view.mesh_lod_threshold = float(extra(quality, "lod"))
+	return set_soft_filter(int(extra(quality, "soft")))
+
+
+## The sun's soft-shadow filter, set only when it differs from the engine's (see apply_render_extras).
+## Every call of the engine's setter in the game goes through here (check_tiers.gd scans the scripts).
+static func set_soft_filter(want: int) -> bool:
+	if _soft_now < 0:
+		_soft_now = int(ProjectSettings.get_setting_with_override(SOFT_SETTING))
+	if want == _soft_now:
+		return false
+	_soft_now = want
+	RenderingServer.directional_soft_shadow_filter_set_quality(want as RenderingServer.ShadowQuality)
+	return true
 
 
 ## Perf thread (2026-11-19): one option's value at a level, with the per-option overrides on top
@@ -225,11 +298,39 @@ const WEAK_MODELS := ["23108RN04Y", "RMX3710", "SM-A165F", "23117RA68G"]
 ## The memory (GiB) at or under which an Android phone with a GPU this table doesn't know starts at
 ## Low (a G52 phone ships with 3-4 GB; 8 cores don't rescue it, so the core count isn't used).
 const LOW_RAM_GIB := 4.0
+## A Mali with this many cores or fewer, whatever its generation, starts at Low (android_gpu_level).
+const SMALL_MALI := 3
 
 
-## The phone's physical memory in GiB (OS.get_memory_info), 0 when the OS doesn't say.
+## The phone's physical memory in GiB (OS.get_memory_info), 0 when the OS doesn't say. Android
+## safety (2026-12-22): Godot 4.7.2 has no Android branch in get_memory_info (it answers -1: every
+## Android phone of builds 20 and 21 reported 0 GB), so there it is asked of the C library through
+## the Java bridge, pages times page size. Read once a launch.
 static func ram_gib() -> float:
-	return maxf(0.0, float(OS.get_memory_info().get("physical", 0))) / 1073741824.0
+	if _ram_bytes < 0:
+		_ram_bytes = maxi(0, int(OS.get_memory_info().get("physical", 0)))
+		if _ram_bytes == 0 and OS.get_name() == "Android" and Engine.has_singleton("JavaClassWrapper"):
+			_ram_bytes = sysconf_bytes(Engine.get_singleton("JavaClassWrapper").call("wrap", "android.system.Os"))
+			print("tiers: %.1f GiB of memory by sysconf" % (_ram_bytes / 1073741824.0))
+	return _ram_bytes / 1073741824.0
+
+
+static var _ram_bytes := -1
+## bionic's unistd.h: _SC_PAGESIZE and _SC_PHYS_PAGES (part of the NDK's ABI, so they don't change).
+const SC_PAGESIZE := 39
+const SC_PHYS_PAGES := 98
+
+
+## The physical memory in bytes by `os` (android.system.Os, or a check's stand-in with a `sysconf`):
+## 0 when the class is missing or an answer is no positive number.
+static func sysconf_bytes(os: Object) -> int:
+	if os == null:
+		return 0
+	var pages: Variant = os.call("sysconf", SC_PHYS_PAGES)
+	var page: Variant = os.call("sysconf", SC_PAGESIZE)
+	if not (pages is int and page is int) or int(pages) <= 0 or int(page) <= 0:
+		return 0
+	return int(pages) * int(page)
 
 
 ## Auto's level on an Android phone: by its GPU (`android_gpu_level`), else the weak model ids,
@@ -292,8 +393,10 @@ static func gpu_id(adapter: String) -> Dictionary:
 
 
 ## Quality audit (2026-12-04): an Android GPU's level, -1 for one this doesn't know. Low: Adreno
-## 3xx-6xx, Mali-G31/G51/G52/G57 (the entry GPUs: 7-16 fps on Medium in the beta), Mali-T, a small
-## G68 (4 cores or fewer), PowerVR GE8xxx. Medium: Adreno 7xx under 740 and 8xx under 825 (Adreno 810
+## 3xx-6xx, Mali-G31/G51/G52/G57 (the entry GPUs: 7-16 fps on Medium in the beta), Mali-T, every
+## G68 (it never has more than 5 cores and its driver says only "Mali-G68": the Galaxy A16 5G ran 14
+## fps on Medium, the A54 25 there and 28.5 on Low's 30 cap), any Mali with SMALL_MALI cores or fewer
+## (G610 MC3 17 fps, G615 MC2 22-29 on Medium), PowerVR GE8xxx. Medium: Adreno 7xx under 740 and 8xx under 825 (Adreno 810
 ## 28.8 fps and the OnePlus 10T's 730 42-44 fps at High), the other Malis (G77 MC9 27 fps at High;
 ## Pixel 9's G715 59.9 at Medium), the other PowerVR (Pixel 10 Pro's DXT, BXM), Maleoon, Xclipse
 ## under 540 and the Xclipse 9xx (fix 3c, 2026-12-10: the S22 Ultra's 920 32 fps at High). High: Adreno
@@ -314,9 +417,9 @@ static func android_gpu_level(adapter: String) -> int:
 				return HIGH if n >= 825 else MEDIUM
 			return HIGH
 		"mali":
-			if model.begins_with("t") or model in ["g31", "g51", "g52", "g57"]:
+			if model.begins_with("t") or model in ["g31", "g51", "g52", "g57", "g68"]:
 				return LOW
-			if model == "g68" and int(g["cores"]) > 0 and int(g["cores"]) <= 4:
+			if int(g["cores"]) > 0 and int(g["cores"]) <= SMALL_MALI:
 				return LOW
 			return MEDIUM
 		"immortalis":
@@ -363,8 +466,10 @@ const MAC_BUDGET := 2.0
 
 ## The level Auto picks on a Mac from its GPU's name: a base M1 or M2 ("Apple M1", "Apple M2",
 ## the MacBook Air's 7 to 10 GPU cores) High, every other (Pro, Max, Ultra, M3 and newer) Ultra.
+## The name is read without Godot's " (Apple7)" suffix (as MacMode.chip; not preloaded here, the
+## title's boot scripts load tiers.gd and must not pull mac_mode.gd in): the whole name never matched.
 static func for_mac(adapter: String) -> int:
-	return HIGH if adapter in ["Apple M1", "Apple M2"] else ULTRA
+	return HIGH if adapter.get_slice(" (", 0).strip_edges() in ["Apple M1", "Apple M2"] else ULTRA
 
 
 ## A Mac's image scale for a window `size`: 2, coarser until the image fits MAC_BUDGET; 1 in a

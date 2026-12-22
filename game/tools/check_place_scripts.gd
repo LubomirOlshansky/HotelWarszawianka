@@ -10,6 +10,9 @@ extends SceneTree
 ##   - a script in game/scripts extends place.gd and has no row, or a row's script does not;
 ##   - main.gd names a table script (a hand hook came back);
 ##   - `--solo=KEY` builds a place that does not name the site;
+##   - a place, its owner or the launch's other prop builders read a mesh back from the graphics chip
+##     (`append_from`, `surface_get_arrays`): each call stops the renderer, and they were most of what the
+##     places cost at launch (2026-12-21); `Models.append_arrays` and `pour(SurfaceTool)` do not;
 ##   - a mesh defect of the mesh check's kinds (ZFIGHT, DEGENERATE, BADNORMAL, FLOAT) is found
 ##     beyond the KNOWN ratchet below (per place and kind; below it the check says so: lower it).
 ##   - the MDM square's parked cars stand on a baked lot's bays or on a baked car, or the pub's walls
@@ -78,7 +81,9 @@ func _grab_parked(spots: Array[Transform3D], _mesh: Mesh, _material: Material, _
 class Collector extends Node:
 	var meshes: Array[Mesh] = []
 
-	func take(mesh: ArrayMesh, _shadows: bool, _sector_anchor := Vector2.INF) -> void:
+	func take(arrays: Array, _shadows: bool, _sector_anchor: Vector2) -> void:
+		var mesh := ArrayMesh.new()
+		mesh.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, arrays)
 		meshes.append(mesh)
 
 
@@ -88,10 +93,15 @@ func _initialize() -> void:
 		print("check_place_scripts: 1 problem\n  map/centrum.json missing or unreadable")
 		quit(1)
 		return
+	# Exercise the Place/index contract away from the other Places.
+	data["furniture_kinds"] = {"version": 1, "ids": ["lamp.led.single", "sign.d6"]}
+	data["furniture_signs"] = [10240.0, 10240.0, 0.0, 1, 0, -1, 0]
+	data["furniture_payloads"] = [{"code": "D-6"}]
 	var ctx := {"data": data, "dialogue": null, "clock": Callable(), "focus": Callable(),
 			"vehicle": Callable(), "logs": {}}
 	_table_and_scripts()
 	_main_has_no_hooks()
+	_no_readbacks()
 	var map := Fakes.BuilderMap.new()
 	map.data = data
 	var places := Places.new()
@@ -113,6 +123,19 @@ func _initialize() -> void:
 		for p in problems:
 			print("  " + p)
 		quit(1)
+
+
+## The launch's prop builders keep their geometry on the CPU until its one commit (see the header).
+func _no_readbacks() -> void:
+	var paths: Array[String] = ["res://scripts/place.gd", "res://scripts/places.gd", "res://scripts/wellness.gd",
+			"res://scripts/fans.gd", "res://scripts/cassettes.gd"]
+	for row: Dictionary in Places.TABLE:
+		paths.append(str(row["script"]))
+	for path: String in paths:
+		for line: String in FileAccess.get_file_as_string(path).split("\n"):
+			var code := line.get_slice("#", 0)
+			if code.contains(".append_from(") or code.contains(".surface_get_arrays("):
+				problems.append("%s reads a mesh back from the graphics chip: %s" % [path.get_file(), code.strip_edges()])
 
 
 ## Every row has a budget and a script that extends place.gd; every script that extends place.gd
@@ -154,6 +177,8 @@ func _build_and_count(places: Node3D, map: Node3D, ctx: Dictionary) -> void:
 	var total := 0
 	for row: Dictionary in Places.TABLE:
 		var key := str(row["key"])
+		if row.get("study", false):
+			continue  # a study row (dev flag only) is not built without its flag: Places.build skips it
 		if not places.facts.has(key):
 			problems.append("%s: a row but nothing built" % key)
 			continue
@@ -278,6 +303,8 @@ func _solo(map: Node3D, ctx: Dictionary) -> void:
 func _defects(map: Node3D, ctx: Dictionary, probe: MeshProbe) -> void:
 	for row: Dictionary in Places.TABLE:
 		var key := str(row["key"])
+		if row.get("study", false):
+			continue  # study rows are dev-only mock-ups behind a flag, never in the shipped city
 		var place := (load(str(row["script"])) as GDScript).new() as Node3D
 		var col := Collector.new()
 		place.set("map", map)

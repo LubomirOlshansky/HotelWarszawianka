@@ -1,0 +1,18 @@
+{
+  "_about": "Wild boar families (dziki.gd, F 2026-12-20). Each site is a park or green by the river where a family may walk the park's own footpaths: id, name, the anchor (x, z game metres), r (m) the reach round it for paths inside park areas, w the site's weight, habitat (river, park, centre). The game finds the paths at load; nothing is placed by hand.",
+  "sites": [
+    {"id": "port_czerniakowski", "name": "Zakątek Nurogęsi", "x": 1504, "z": 1528, "r": 170, "w": 1.0, "habitat": "river"},
+    {"id": "park_praski", "name": "Park Praski", "x": 224, "z": -1960, "r": 200, "w": 1.0, "habitat": "river"},
+    {"id": "ratuszowa", "name": "Ratuszowa", "x": -96, "z": -2196, "r": 140, "w": 0.8, "habitat": "river"},
+    {"id": "skaryszewski", "name": "Park Skaryszewski", "x": 1816, "z": -772, "r": 200, "w": 0.9, "habitat": "park"},
+    {"id": "rydza", "name": "Park Rydza-Śmigłego", "x": 636, "z": 752, "r": 220, "w": 1.0, "habitat": "river"},
+    {"id": "ludna", "name": "Ludna", "x": 640, "z": 420, "r": 150, "w": 0.8, "habitat": "river"},
+    {"id": "mazowieckiego", "name": "Park im. Tadeusza Mazowieckiego", "x": 584, "z": 1312, "r": 180, "w": 0.8, "habitat": "park"},
+    {"id": "ujazdowski", "name": "Park Ujazdowski", "x": 109, "z": 1224, "r": 160, "w": 0.7, "habitat": "park"},
+    {"id": "saski", "name": "Ogród Saski", "x": -1125, "z": -692, "r": 230, "w": 0.8, "habitat": "centre"},
+    {"id": "krasinskich", "name": "Ogród Krasińskich", "x": -1512, "z": -1700, "r": 200, "w": 0.8, "habitat": "centre"},
+    {"id": "swietokrzyski", "name": "Park Świętokrzyski", "x": -1360, "z": 4, "r": 150, "w": 0.6, "habitat": "centre"},
+    {"id": "mirowski", "name": "Park Mirowski", "x": -1616, "z": -536, "r": 180, "w": 0.7, "habitat": "centre"},
+    {"id": "traugutta", "name": "Park Traugutta", "x": -1092, "z": -2544, "r": 180, "w": 0.8, "habitat": "park"}
+  ]
+}
