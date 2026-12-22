@@ -2,6 +2,7 @@
 
 ## Backlog
 - fixed: a rubber playground 31 x 54 m east of Wiadukt Markiewicza that does not exist
+- fixed: upper Karowa lay on a tilted piece of the 10 m ground grid (`road_profiles.py` entry `karowa_upper`)
 - found: `tools/object_fixes.py --check` P11 flags the viaduct forecourt's seven angled cars (job 1's branch)
 
 ## Evidence

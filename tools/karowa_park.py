@@ -43,10 +43,7 @@ HALF = 3.5                  # the two driving lanes
 STRIP = (3.4, 8.7)          # the angled parking, metres to the south of the line
 DOUBLE = 0.17               # the double line's halves this far off the centre
 ZEBRA_X = -487.8
-# The bend above the viaduct, the road's line east of STREET.
-BEND = [-355.8, -916.1, -370.9, -937.8, -374.8, -943.0, -380.4, -950.8, -386.6, -956.3, -395.8, -960.5,
-        -407.3, -962.0, -417.4, -960.4]
-PANELS = ((-497.0, -491.5), (-483.5, -477.5))   # the red panels, west and east of the zebra
+PANELS = ((-497.0, -491.5), (-486.5, -480.5))   # the red panels, west and east of the zebra
 PANEL_OFF, PANEL_W = 6.0, 2.8
 
 PLAY_AT = (-232.0, -915.0)  # inside the rubber outline, and nothing else of its kind nearby
@@ -147,7 +144,7 @@ def street_marking(m):
     if m.get("k") != "lane":
         return False
     return all(-560.0 < x < -354.0 and -970.0 < z < -870.0 and
-               (x > STREET[0][0] or math.dist((x, z), tuple(south(x, 0.0))) < 0.8)
+               (x > STREET[0][0] or math.dist((x, z), tuple(south(x, 0.0))) < 1.2)
                for x, z in pairs(m["p"]))
 
 
@@ -184,9 +181,15 @@ def apply(out):
     out["surfaces"].append({"k": "parking", "p": along(-425.0, -541.0, STRIP[0]) +
                             [v for p in pairs(along(-425.0, -541.0, STRIP[1]))[::-1] for v in p]})
     paint = []
-    east = BEND + along(STREET[0][0], ZEBRA_X + 3.5, 0.0)
-    west = along(ZEBRA_X - 3.5, -557.0, 0.0)
-    for base in (east, west):
+    # The double line runs on the road's own points: paint and asphalt then cut the terrain into the same
+    # pieces (with points of its own it sank under the road every 18 m).
+    road = next(r["p"] for r in out["roads"] if r.get("name") == "Karowa" and
+                math.dist((r["p"][0], r["p"][1]), (-355.8, -916.1)) < 0.5)
+    pts = pairs(road)
+    mid = next(i for i, q in enumerate(pts) if math.dist(q, STREET[1]) < 0.5)
+    west = next(i for i, q in enumerate(pts) if math.dist(q, STREET[-1]) < 0.5)
+    for run in (pts[:mid + 1], pts[mid:west + 1]):
+        base = [v for q in run for v in q]
         paint += [{"k": "centre", "p": offset_line(base, off)} for off in (-DOUBLE, DOUBLE)]
     for x0, x1 in PANELS:
         paint.append({"k": "cyclefill", "w": PANEL_W, "p": along(x1, x0, PANEL_OFF)})

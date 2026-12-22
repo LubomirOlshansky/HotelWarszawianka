@@ -131,6 +131,9 @@ SPOTS = [
     {"id": "living_street_m1971_m1085", "k": "living_street", "a": (-1953.7, -1094.7), "b": (-1989.0, -1075.8), "level": "mid"},
     {"id": "gornoslaska_561_1030", "name": "Górnośląska", "a": (540.2, 1035.6), "b": (585.1, 1026.4), "level": "mid"},
     {"id": "karowa_m336_m900", "name": "Karowa", "a": (-335.0, -899.3), "b": (-352.2, -910.8), "level": "mid"},
+    # Upper Karowa along the convent wall (2026-12-22): the ground stood 0.4 m higher on its south side,
+    # so the double line sank into the asphalt every 18 m; the l side takes the angled parking with it.
+    {"id": "karowa_upper", "name": "Karowa", "a": (-425.6, -956.7), "b": (-540.4, -889.6), "level": "mid", "l": 9.2, "r": 5.0},
 ]
 
 
