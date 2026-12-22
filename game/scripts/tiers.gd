@@ -257,11 +257,39 @@ const WEAK_MODELS := ["23108RN04Y", "RMX3710", "SM-A165F", "23117RA68G"]
 ## The memory (GiB) at or under which an Android phone with a GPU this table doesn't know starts at
 ## Low (a G52 phone ships with 3-4 GB; 8 cores don't rescue it, so the core count isn't used).
 const LOW_RAM_GIB := 4.0
+## A Mali with this many cores or fewer, whatever its generation, starts at Low (android_gpu_level).
+const SMALL_MALI := 3
 
 
-## The phone's physical memory in GiB (OS.get_memory_info), 0 when the OS doesn't say.
+## The phone's physical memory in GiB (OS.get_memory_info), 0 when the OS doesn't say. Android
+## safety (2026-12-22): Godot 4.7.2 has no Android branch in get_memory_info (it answers -1: every
+## Android phone of builds 20 and 21 reported 0 GB), so there it is asked of the C library through
+## the Java bridge, pages times page size. Read once a launch.
 static func ram_gib() -> float:
-	return maxf(0.0, float(OS.get_memory_info().get("physical", 0))) / 1073741824.0
+	if _ram_bytes < 0:
+		_ram_bytes = maxi(0, int(OS.get_memory_info().get("physical", 0)))
+		if _ram_bytes == 0 and OS.get_name() == "Android" and Engine.has_singleton("JavaClassWrapper"):
+			_ram_bytes = sysconf_bytes(Engine.get_singleton("JavaClassWrapper").call("wrap", "android.system.Os"))
+			print("tiers: %.1f GiB of memory by sysconf" % (_ram_bytes / 1073741824.0))
+	return _ram_bytes / 1073741824.0
+
+
+static var _ram_bytes := -1
+## bionic's unistd.h: _SC_PAGESIZE and _SC_PHYS_PAGES (part of the NDK's ABI, so they don't change).
+const SC_PAGESIZE := 39
+const SC_PHYS_PAGES := 98
+
+
+## The physical memory in bytes by `os` (android.system.Os, or a check's stand-in with a `sysconf`):
+## 0 when the class is missing or an answer is no positive number.
+static func sysconf_bytes(os: Object) -> int:
+	if os == null:
+		return 0
+	var pages: Variant = os.call("sysconf", SC_PHYS_PAGES)
+	var page: Variant = os.call("sysconf", SC_PAGESIZE)
+	if not (pages is int and page is int) or int(pages) <= 0 or int(page) <= 0:
+		return 0
+	return int(pages) * int(page)
 
 
 ## Auto's level on an Android phone: by its GPU (`android_gpu_level`), else the weak model ids,
@@ -324,8 +352,10 @@ static func gpu_id(adapter: String) -> Dictionary:
 
 
 ## Quality audit (2026-12-04): an Android GPU's level, -1 for one this doesn't know. Low: Adreno
-## 3xx-6xx, Mali-G31/G51/G52/G57 (the entry GPUs: 7-16 fps on Medium in the beta), Mali-T, a small
-## G68 (4 cores or fewer), PowerVR GE8xxx. Medium: Adreno 7xx under 740 and 8xx under 825 (Adreno 810
+## 3xx-6xx, Mali-G31/G51/G52/G57 (the entry GPUs: 7-16 fps on Medium in the beta), Mali-T, every
+## G68 (it never has more than 5 cores and its driver says only "Mali-G68": the Galaxy A16 5G ran 14
+## fps on Medium, the A54 25 there and 28.5 on Low's 30 cap), any Mali with SMALL_MALI cores or fewer
+## (G610 MC3 17 fps, G615 MC2 22-29 on Medium), PowerVR GE8xxx. Medium: Adreno 7xx under 740 and 8xx under 825 (Adreno 810
 ## 28.8 fps and the OnePlus 10T's 730 42-44 fps at High), the other Malis (G77 MC9 27 fps at High;
 ## Pixel 9's G715 59.9 at Medium), the other PowerVR (Pixel 10 Pro's DXT, BXM), Maleoon, Xclipse
 ## under 540 and the Xclipse 9xx (fix 3c, 2026-12-10: the S22 Ultra's 920 32 fps at High). High: Adreno
@@ -346,9 +376,9 @@ static func android_gpu_level(adapter: String) -> int:
 				return HIGH if n >= 825 else MEDIUM
 			return HIGH
 		"mali":
-			if model.begins_with("t") or model in ["g31", "g51", "g52", "g57"]:
+			if model.begins_with("t") or model in ["g31", "g51", "g52", "g57", "g68"]:
 				return LOW
-			if model == "g68" and int(g["cores"]) > 0 and int(g["cores"]) <= 4:
+			if int(g["cores"]) > 0 and int(g["cores"]) <= SMALL_MALI:
 				return LOW
 			return MEDIUM
 		"immortalis":
