@@ -190,7 +190,7 @@ const BUDGET := {
 	"jezuici": 3800,  # 2026-11-13: the whole Jesuit church replaces LoD2 (nave, roofs, front, aisle, tower, turret)
 	"plac3krzyzy_crosses": 520,
 	"nepomuk": 1100,
-	"aleksander": 2600,  # 2026-11-13 photo rebuild: podium, upper drum windows, Corinthian porticoes
+	"aleksander": 3300,  # 2026-11-13 photo rebuild: podium, upper drum windows, Corinthian porticoes; 2026-12-22 the forecourt blocks and planters (about 500)
 	"barbakan": 1500,  # 2026-11-06 photo pass: merlon caps and swollen cone roofs
 	"piano_house": 180,
 	"cube_house": 390,
