@@ -30,6 +30,32 @@ static var warm_view: SubViewport
 ## build goes on, seldom enough that the city is not drawn hundreds of times unseen.
 const WARM_EVERY_MS := 500
 static var _warm_at_ms := 0
+## Until main.gd calls `warm_look`, the warm-up draws through this camera, which stands AWAY m off the
+## map and sees nothing. The engine asks its worker threads for the pipelines of every new surface when
+## a view is about to be drawn, seen or not, but a surface that IS seen makes the frame wait for them:
+## the first one stood still for 14 s on a first launch (iPhone 11, 2026-12-22) while the build could
+## have gone on beside the workers.
+const AWAY := 1.0e5
+static var _away: Camera3D
+
+
+## The warm-up may start: `view` is the hidden 3D view, its camera, level and light as at play.
+static func warm_start(view: SubViewport) -> void:
+	warm_view = view
+	_away = Camera3D.new()
+	_away.projection = Camera3D.PROJECTION_ORTHOGONAL
+	_away.size = 1.0
+	_away.far = 10.0
+	view.add_child(_away)
+	_away.position = Vector3(AWAY, AWAY, AWAY)
+
+
+## The build is nearly done: from here the warm-up draws the city itself, so what only a real draw
+## compiles (the specializations) is made under the title too.
+static func warm_look() -> void:
+	if _away != null:
+		_away.queue_free()
+	_away = null
 ## The frames this build let through and the time they took: the loading bar's own price (main.gd
 ## prints it, so a phone's log says how much of the wait was work and how much was drawing).
 static var frames := 0
@@ -91,11 +117,17 @@ static func step(what: String) -> void:
 
 static func _frame(tree: SceneTree, what: String, draw_city: bool) -> void:
 	var t0 := Time.get_ticks_msec()
+	var cam: Camera3D = null
 	if draw_city and warm_view != null:
 		_warm_at_ms = t0
 		warm_view.render_target_update_mode = SubViewport.UPDATE_ONCE
+		if _away != null:
+			cam = warm_view.get_camera_3d()
+			_away.make_current()
 	var pipes := pipeline_counts()
 	await tree.process_frame
+	if cam != null:
+		cam.make_current()  # the build's own steps read the view's camera
 	_last_ms = Time.get_ticks_msec()
 	frames += 1
 	waited_ms += _last_ms - t0

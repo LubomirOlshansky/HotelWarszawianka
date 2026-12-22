@@ -1646,7 +1646,7 @@ func _build_world() -> void:
 	if title != null:  # the warm-up may start: the camera, the level's light and the launch's hour are right (ADR-0028)
 		tod.warm(quality, flags)
 		_update_camera(1.0)
-		LoadYield.warm_view = sv
+		LoadYield.warm_start(sv)
 	await LoadYield.tick("time of day")
 	tod.lights_switched.connect(_show_night_nodes)
 	weather = Weather.new()
@@ -1953,6 +1953,7 @@ func _build_world() -> void:
 	_build_crash_scenes()
 	await LoadYield.tick("_build_crash_scenes")
 	_build_play_stats()
+	LoadYield.warm_look()
 	await _load_mark(0.99)
 	_set_quality(quality_choice)
 	get_tree().root.size_changed.connect(_apply_style)
