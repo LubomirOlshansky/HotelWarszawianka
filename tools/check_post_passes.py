@@ -29,7 +29,7 @@ def canon(d):
 
 
 def passes(map_dir):
-    import road_fixes, lane_tapers, zamek_ramps, defilad_obelisk, kladka, lim_bridge, object_fixes, road_profiles, rail_covers, lane_links, parked_thin, object_types, varso_lot, barrier_gates, barrier_tiers, powisle_ground, quay_water, roof_parts, bankowy_ground, deska_ground, mlotek_carpark
+    import road_fixes, lane_tapers, zamek_ramps, defilad_obelisk, kladka, lim_bridge, object_fixes, road_profiles, rail_covers, lane_links, parked_thin, object_types, varso_lot, barrier_gates, barrier_tiers, powisle_ground, quay_water, roof_parts, bankowy_ground, deska_ground, krzyzy_ground, mlotek_carpark
     import signal_bindings
     import bake_furniture
     return [
@@ -52,6 +52,8 @@ def passes(map_dir):
         ("varso_lot", lambda d: varso_lot.apply(d)),
         # WTS DESKA's garden, lawn and car park (2026-12-18), before barrier_gates (it reads the hedges)
         ("deska_ground", lambda d: deska_ground.apply(d)),
+        # Plac Trzech Krzyży after its rebuild (2026-12-22), before barrier_gates (it reads the rails)
+        ("krzyzy_ground", lambda d: krzyzy_ground.apply(d)),
         ("powisle_ground", lambda d: powisle_ground.apply(d)),
         # The car park beside Młotek (2026-12-22), stamped, replaces its own src
         ("mlotek_carpark", lambda d: mlotek_carpark.apply(d)),

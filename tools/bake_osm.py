@@ -656,6 +656,10 @@ def main(src, trees_src, dst, extras_src=None, more_src=None, corner_rules=None)
     # its parked cars (tools/deska_ground.py); before barrier_gates, which reads the hedges.
     import deska_ground
     print(deska_ground.apply(out))
+    # Plac Trzech Krzyży after its rebuild: limes, knee rails, slabs, the grey cycle path
+    # (tools/krzyzy_ground.py); before barrier_gates, which reads the rails.
+    import krzyzy_ground
+    print(krzyzy_ground.apply(out))
     if corner_rules is not None:
         # The ordinary road fixes can extend zebras to the kerbs or copy them across a median.
         paths = []

@@ -1440,6 +1440,11 @@ static func parked_painted_mesh() -> ArrayMesh:
 
 
 static func _parked_saloon(body_mode: float) -> ArrayMesh:
+	return parked_saloon_shape(body_mode).mesh()
+
+
+## The parked saloon's faces, for a place that dresses one up (krzyzy_square.gd's wedding car).
+static func parked_saloon_shape(body_mode: float) -> Shape:
 	var s := Shape.new()
 	var body := fin(Color.WHITE, body_mode)
 	var glass := fin(PARKED_GLASS)
@@ -1453,7 +1458,7 @@ static func _parked_saloon(body_mode: float) -> ArrayMesh:
 	for z: float in [-1.35, 1.3]:
 		for sgn: float in [-1.0, 1.0]:
 			s.side_rect(sgn * 0.885, sgn, 0.0, 0.42, z - 0.32, z + 0.32, fin(TYRE))
-	return s.mesh()
+	return s
 
 
 ## Loop 2c: gives a prebuilt city's parked cars (city.scn, baked before loop 2c) this mesh:
