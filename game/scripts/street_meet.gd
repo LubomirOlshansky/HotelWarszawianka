@@ -2078,12 +2078,12 @@ func _refused(timed_out: bool) -> void:
 		return
 	if timed_out:
 		if phase == Phase.RING:
-			hud.toast("Nieodebrane połączenie: %s" % FRIEND, "Missed call: %s" % FRIEND)
+			hud.toast("Nieodebrane: %s" % FRIEND, "Missed call: %s" % FRIEND)
 		return
 	if phase == Phase.RING:
 		hud.toast("Odrzucono. Darek pojedzie sam. Bokiem.", "Declined. Darek goes alone. Sideways.")
 	else:
-		hud.toast("„Dobra. Ale jak Lena zrobi sto kółek, to nie płacz, że nie widziałeś.”", "\"Fine. But when Lena does a hundred laps, don't cry you missed it.\"")
+		hud.toast("„Dobra. Lena zrobi sto kółek bez ciebie.”", "\"Fine. Lena does her laps without you.\"")
 
 
 ## F 2026-12-03 ("in drag it's not useful to have something there"): on touch the top row's context

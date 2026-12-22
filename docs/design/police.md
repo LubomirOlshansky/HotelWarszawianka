@@ -47,9 +47,9 @@ a white-and-blue estate parked on the kerb with a figure in a lemon vest beside 
 raises a round paddle; a pill says *ZATRZYMAJ SIĘ PRZY POLICJANCIE · PULL OVER BY THE OFFICER*.
 The player stops (or not: see below). The view eases in on the two cars, a card opens with the
 sergeant's face: *"Rutynowa kontrola. Spokojnie, nic pan nie zrobił. Jeszcze."* then *"Koguty na
-dachu to my. Koguty w lusterku — też my."* A toast explains the rules in one line: *KOGUTY =
-POLICJA. UCIEKNIJ ALBO STAŃ: NIC NIE TRACISZ · ROOSTERS = POLICE. ESCAPE OR STOP: YOU LOSE
-NOTHING.* Eight seconds, two jokes, back to driving. If the player drives past the paddle
+dachu to my. Koguty w lusterku — też my."* A toast explains the rules in one line: *POLICJA!
+Uciekaj albo stań: nic nie tracisz · POLICE! Escape or stop: you lose
+nothing.* Eight seconds, two jokes, back to driving. If the player drives past the paddle
 instead, the same patrol car switches its lights on and the first chase starts at koguty 1: the
 same lesson, learnt by doing.
 

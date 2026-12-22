@@ -748,11 +748,11 @@ func _refused(timed_out: bool) -> void:
 	if _story_run():
 		return  # Bartek's SMS is the pinned chapter's subtitle.
 	if timed_out and phase == Phase.RING:
-		hud.toast("Nieodebrane połączenie: %s" % CALLER, "Missed call: %s" % CALLER)
+		hud.toast("Nieodebrane: %s" % CALLER, "Missed call: %s" % CALLER)
 	elif phase == Phase.RING:
-		hud.toast("Odrzucono. %s odłożył telefon." % CALLER, "Declined. %s put his phone down." % CALLER)
+		hud.toast("Odrzucono. %s poczeka." % CALLER, "Declined. %s will wait." % CALLER)
 	else:
-		hud.toast("„Spoko, poczekam. Mam 0 %%, czasu mam dużo.”", "\"No worries, I'll wait. I've got 0 %%, I've got time.\"")
+		hud.toast("„Poczekam. Mam 0 %% i dużo czasu.”", "\"I'll wait. 0 %% battery, lots of time.\"")
 
 
 ## Only the authored route can mark or finish the chapter. A stranger's tow and Bartek's
@@ -788,7 +788,7 @@ func _begin() -> void:
 	# Onboarding pass 19 Dec: LECĘ! has just put the player in the air (above), so the old "Do
 	# śmigłowca!" told a player already flying, often for the first time, to go and find it. A player
 	# who lands again gets that from the status line (`_fly`).
-	hud.toast("W górę! Leć do %s i zniż się nad auto" % NAME, "You're up! Fly to the %s and come down over it" % NAME)
+	hud.toast("Leć do %s i zniż się nad auto" % NAME, "Fly to the %s, then come down over it" % NAME)
 	_log("accepted: flying to the car")
 
 
@@ -1178,7 +1178,7 @@ func _stranger_hook(dt: float, at: Vector3, flying: bool) -> void:
 	var flat := Vector2(at.x, at.z).distance_to(Vector2(m.x, m.z))
 	if flat < 60.0 and not bool(strand.get("hinted", false)):
 		strand["hinted"] = true
-		hud.toast("Rozładowane %s! Zniż się nad nie, żeby je podczepić" % NAME, "A dead %s! Come down over it to hook it on" % NAME)
+		hud.toast("Puste %s! Zniż się nad nie" % NAME, "A dead %s! Come down over it" % NAME)
 	if can_hook(flat, at.y - (m.y + SIZE.y), heli.speed()):
 		_hook_t += dt
 		if _hook_t >= HOOK_HOLD:

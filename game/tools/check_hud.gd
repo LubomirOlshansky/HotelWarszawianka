@@ -27,6 +27,7 @@ const Access := preload("res://scripts/access.gd")
 const DriveControls := preload("res://scripts/drive_controls.gd")
 const First10 := preload("res://scripts/first10.gd")
 const Hud := preload("res://scripts/hud.gd")
+const NARROW_LINE := 259.0  # pt: the message line between the slider's pedals on a 667 pt phone
 const Messages := preload("res://scripts/messages.gd")
 const UiKit := preload("res://scripts/ui_kit.gd")
 const Lang := preload("res://scripts/lang.gd")
@@ -1263,6 +1264,7 @@ func _run() -> void:
 	await _check_auto_tier()
 	_check_kit_font()
 	_check_android_points()
+	_check_feedback_lines()
 	_check_quest_mark()
 	_check_full_quest_mark()
 	_check_quiet_driving()
@@ -1752,7 +1754,7 @@ func _check_screen(screen: Vector2i) -> int:
 					_say(bubbles, "Seba z Pragi", at.call(0.5, 0.42), "Ej, kierowniku! Do Palmy!", "Hey, boss! To the Palm!")
 				"rival ahead":
 					hud.show_challenge("MRUGNIJ ŚWIATŁAMI · SEBA Z PRAGI", Color("#b45cff"))
-					hud.toast("Najpierw dokończ kurs: zamówienie jedzie autem", "Finish the job first: it rides in the car")
+					hud.toast("Najpierw dokończ kurs autem", "Finish the job by car first")
 				"landmark card":
 					hud.show_info("Pałac Kultury i Nauki", "Najwyższy budynek w Polsce do 2022 roku: 237 m z iglicą.",
 							"Poland's tallest building until 2022: 237 m with the spire.")
@@ -3404,7 +3406,40 @@ func _check_ticker_slide(hud: CanvasLayer, tag: String) -> void:
 ## slot or waits. In every layout of the controls, hand, text size and with everything else that can be
 ## up, a line that shows has the slot's left edge, width and bottom edge, clear of the controls; and
 ## alone, or beside a job, every kind does show.
+## A feedback line is read at speed: every toast written in the scripts takes two rows at most, in both
+## languages, on the narrowest message line (the slider's pedals on a 667 pt phone). A name put in by the
+## code counts as ten letters.
+func _check_feedback_lines() -> void:
+	var width := NARROW_LINE - Hud.LINE_LEFT - Hud.LINE_RIGHT
+	var call_re := RegEx.create_from_string("\\.(?:toast|ambient_toast|find_toast)\\((.*)")
+	var word_re := RegEx.create_from_string("\"((?:[^\"\\\\]|\\\\.)*)\"")
+	var read := 0
+	for file: String in DirAccess.get_files_at("res://scripts"):
+		if not file.ends_with(".gd"):
+			continue
+		var rows := FileAccess.get_file_as_string("res://scripts/" + file).split("\n")
+		for i: int in rows.size():
+			var found := call_re.search(rows[i])
+			if found == null:
+				continue
+			var args := found.get_string(1) + (rows[i + 1] if rows[i].ends_with(",") else "")
+			for word: RegExMatch in word_re.search_all(args):
+				var text := word.get_string(1).c_unescape().replace("%s", "Warszawski").replace("%d", "12").replace("%%", "%")
+				var para := TextParagraph.new()
+				para.width = width
+				para.break_flags = TextServer.BREAK_MANDATORY | TextServer.BREAK_WORD_BOUND
+				para.add_string(text, ThemeDB.fallback_font, Hud.LINE_TEXT)
+				read += 1
+				if para.get_line_count() > 2:
+					problems.append("%s:%d takes %d rows on a small phone: %s" % [file, i + 1, para.get_line_count(), text])
+	if read < 100:
+		problems.append("the feedback lines were not found (%d read)" % read)
+
+
 func _check_message_line(hud: CanvasLayer, tag: String) -> void:
+	hud.set_scheme(DriveControls.CLASSIC)
+	if hud.line_slot().size.x / hud.pt < NARROW_LINE - 0.5:
+		problems.append("%s: the message line is %.0f pt wide, narrower than the feedback lines are checked for" % [tag, hud.line_slot().size.x / hud.pt])
 	var gold := UiKit.GOLD
 	var backs := {
 		"free": func() -> void: pass,

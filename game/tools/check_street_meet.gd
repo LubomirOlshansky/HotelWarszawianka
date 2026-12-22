@@ -1434,7 +1434,7 @@ func _play(g: LaneGraph, origin: Array, digest: PackedStringArray) -> void:
 	_ok(m.phase == Activity.Phase.RING and _hud.card.contains("DZWONI"), "the ✕ does nothing on a call")
 	_frames(Meet.RING_LIFE + 0.5)
 	var drawn := dice.randf_range(Meet.NEXT_CALL.x, Meet.NEXT_CALL.y)
-	_ok(m.phase == Activity.Phase.IDLE and _toast("Nieodebrane połączenie") and _hud.card == "", "a call nobody answers goes after RING_LIFE: the missed-call toast, idle")
+	_ok(m.phase == Activity.Phase.IDLE and _toast("Nieodebrane") and _hud.card == "", "a call nobody answers goes after RING_LIFE: the missed-call toast, idle")
 	_ok(m._rng.state == dice.state and m.call_in <= drawn and m.call_in > drawn - 40.0, "the dice: the missed call draws call_in once (%.0f s)" % m.call_in)
 	m.call_in = 900.0
 	var state: int = m._rng.state
@@ -1450,7 +1450,7 @@ func _play(g: LaneGraph, origin: Array, digest: PackedStringArray) -> void:
 	_hud.abort_pressed.emit()
 	_ok(m.phase == Activity.Phase.OFFER and _hud.card.contains("DAREK"), "the ✕ does nothing on an offer")
 	_hud.press(1)
-	_ok(m.idle() and _toast("Dobra. Ale jak Lena") and _hud.card == "" and m._rng.state == state, "a declined offer: its toast, idle, no dice")
+	_ok(m.idle() and _toast("Dobra. Lena zrobi") and _hud.card == "" and m._rng.state == state, "a declined offer: its toast, idle, no dice")
 	_hud.toasts.clear()
 	m.ring()
 	_hud.press(0)

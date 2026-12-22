@@ -2850,7 +2850,7 @@ func _build_event_day(data: Dictionary, world: Node3D) -> void:
 		var spot := _free_car_spot(at, yaw)
 		if spot == Vector3.INF: return
 		car.relocate(Transform3D(Basis(Vector3.UP, yaw), spot))  # (relocate resets the stall too)
-		hud.toast("Święto: tędy dziś nie przejedziesz. Spróbuj helikopterem!", "A holiday: closed to cars today. Try the helicopter!")
+		hud.toast("Święto: zamknięte dla aut. Leć helikopterem!", "Holiday: closed to cars. Try the helicopter!")
 		_cut_camera()
 	event_day.traffic = traffic
 	event_day.trams = trams
@@ -2987,8 +2987,8 @@ func _build_garage(world: Node3D) -> void:
 		garage.preset_upgrades(flags.upgrades_flag)
 	garage.upgraded.connect(func(id: String) -> void:
 		if id == "nitro":
-			hud.toast(Gamepad.fmt("Nitro gotowe: stuknij błyskawicę albo przesuń kciuk z gazu w górę. Dwie butle (Shift, {lb} / {rb} na padzie)."),
-					Gamepad.fmt("Nitro fitted: tap the bolt or slide your thumb up from the gas. Two bottles (Shift, {lb} / {rb} on a pad).")))
+			var words := Garage.nitro_words()
+			hud.toast(words[0], words[1]))
 	if flags.garage_flag:
 		_put_at_garage()
 	garage.opened.connect(func() -> void:
@@ -6654,7 +6654,7 @@ func _toggle_vehicle() -> void:
 	if (club != null and club.inside) or (lounge != null and lounge.inside) or (padel != null and padel.inside) or (tapczan != null and tapczan.inside()) or venues.inside_name() != "":
 		return
 	if flying and ev_tow != null and ev_tow.carrying():
-		hud.toast("Najpierw odstaw %s pod ładowarkę (albo ✕)" % EvTow.NAME, "Set the %s down at the charger first (or ✕)" % EvTow.NAME, Messages.ALERT)
+		hud.toast("Najpierw odstaw %s (albo ✕)" % EvTow.NAME, "Set the %s down first (or ✕)" % EvTow.NAME, Messages.ALERT)
 		return
 	if not flying:
 		var grounded := activities.grounded()
@@ -6663,7 +6663,7 @@ func _toggle_vehicle() -> void:
 			return
 		# DESKA is the one job that can be done from the air.
 		if jobs != null and activities.job_on() and (trend_job == null or not trend_job.padel_busy()):
-			hud.toast("Najpierw dokończ kurs: zamówienie jedzie autem", "Finish the job first: it rides in the car", Messages.ALERT)
+			hud.toast("Najpierw dokończ kurs autem", "Finish the job by car first", Messages.ALERT)
 			return
 		if car.in_water:
 			return  # the tow is on its way
@@ -6677,9 +6677,9 @@ func _toggle_vehicle() -> void:
 		if phone != null:
 			phone.first_flight()
 		if Gamepad.in_use():
-			hud.toast(Gamepad.fmt("Helikopter: lewa gałka kieruje, {rt} / {lt} to wysokość"), Gamepad.fmt("Helicopter: steer with the left stick, {rt} / {lt} for height"))
+			hud.toast(Gamepad.fmt("Lewa gałka kieruje, {rt} / {lt} to wysokość"), Gamepad.fmt("Left stick steers, {rt} / {lt} for height"))
 		else:
-			hud.toast("Helikopter: kieruj palcem, ▲ ▼ to wysokość", "Helicopter: steer with your finger, ▲ ▼ for height")
+			hud.toast("Kieruj palcem, ▲ ▼ to wysokość", "Steer with your finger, ▲ ▼ for height")
 		return
 	if heli.landing:
 		heli.landing = false

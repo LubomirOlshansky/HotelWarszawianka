@@ -2219,8 +2219,8 @@ func _talk_done() -> void:
 	if _caution_n > 0:
 		hud.toast("POUCZENIE · W ZESZYCIE: %d DZIŚ" % _caution_n, "CAUTION · IN THE NOTEBOOK: %d TODAY" % _caution_n)
 	elif _routine:
-		hud.toast("KOGUTY = POLICJA. UCIEKNIJ ALBO STAŃ: NIC NIE TRACISZ",
-				"ROOSTERS = POLICE. ESCAPE OR STOP: YOU LOSE NOTHING.")
+		hud.toast("POLICJA! Uciekaj albo stań: nic nie tracisz",
+				"POLICE! Escape or stop: you lose nothing")
 	_freeze_heat(false)
 	# Loop 3g-2: a guard's talk: back to the post, no star, no cooldown.
 	if _guard != null:

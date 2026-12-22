@@ -1177,9 +1177,8 @@ func _board() -> void:
 	_beacon.place(_ride["ring"], ARRIVE - 0.5, true, false)
 	_plan()
 	publish_route(_route, COLOUR, "ride", _route_ids, target_position(), str(_ride.get("quirk", "")) not in ["river", "zone"])
-	var km := roundi(_flat(car.global_position, _ride["ring"]))
-	hud.toast("%s wsiada · cel: %s (%d m, strzałka)" % [_ride["name"], _ride["dest"], km],
-			"%s gets in · off to %s (%d m, follow the arrow)" % [_ride["name"], _ride["dest"], km])
+	hud.toast("%s wsiada · cel: %s" % [_ride["name"], _ride["dest"]],
+			"%s gets in · off to %s" % [_ride["name"], _ride["dest"]])
 	_log("pickup: %s got in at %d,%d after %.1f s%s" % [_ride["name"], roundi(car.global_position.x), roundi(car.global_position.z),
 			_t_pickup(), (" (the pin was %d m off)" % roundi(_ride["off_m"])) if _ride["offset"] else " (at the pin)"])
 

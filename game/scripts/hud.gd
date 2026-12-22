@@ -3773,6 +3773,7 @@ func show_status(title: String, clock: String, distance: String, hint: String, p
 		_status_hint = ""
 		_hint_key = ""
 		_hint_left = 0.0
+		_hints_read.clear()
 		messages.withdraw("status_hint")
 	_status_chase = chase
 	var action := Lang.pick(hint, hint_en)
@@ -3802,6 +3803,8 @@ func show_status(title: String, clock: String, distance: String, hint: String, p
 	_refresh_status_distance()
 	_show(_status, true)
 	if _status_hint != action:
+		if _toast_item.get("id") == "status_hint" and _hint_left <= HINT_HOLD:
+			_hints_read[_hint_key] = true
 		_status_hint = action
 		var shape := _hint_shape(action)
 		if shape == _hint_key:
@@ -3810,7 +3813,7 @@ func show_status(title: String, clock: String, distance: String, hint: String, p
 			messages.withdraw("status_hint")
 			_hint_key = shape
 			_hint_left = Chatter.read_time(action) + HINT_HOLD if action != "" else 0.0
-			if action != "" and action != objective and facts.get("explain", true):
+			if action != "" and action != objective and facts.get("explain", true) and not _hints_read.has(shape):
 				_sync_messages()
 				messages.request({"channel": "toast", "priority": Messages.QUEST_LINE, "id": "status_hint",
 						"text_pl": hint, "text_en": hint_en, "expires": _hint_left})
@@ -3865,6 +3868,7 @@ func hide_status() -> void:
 	messages.withdraw("status_hint")
 	_show(_status, false)
 	_hint_key = ""  # the next quest's first hint shows
+	_hints_read.clear()
 	_arm_abort(0.0)  # a ✕ armed for one run never drops the next
 
 
@@ -8635,6 +8639,9 @@ var _toast_age := 0.0
 const HINT_HOLD := 3.0
 var _hint_key := ""
 var _hint_left := 0.0
+## The instructions this quest already showed long enough to read. An instruction that stepped aside
+## for a line of talk used to come back after every line: "Head for the teal beacon" six times in one ride.
+var _hints_read := {}
 var _digits := RegEx.create_from_string("[0-9]+([.,:][0-9]+)*")
 ## The road ahead stays clear of bubbles from this speed (km/h); the boxes along it (points).
 const KEEP_CLEAR_KMH := 12.0
@@ -8764,6 +8771,7 @@ func _messages_tick(dt: float, covered := false) -> void:
 	if _hint_left > 0.0 and bool(_wants.get(_status, false)):
 		_hint_left -= dt
 		if _hint_left <= 0.0 and _toast_item.get("id") == "status_hint":
+			_hints_read[_hint_key] = true
 			messages.complete(_toast_item)
 	if _challenge.visible:
 		_cta_t += dt

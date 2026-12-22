@@ -1653,7 +1653,7 @@ func _go(source := "tap") -> void:
 		_beacon.recolour(SLOIK_COLOUR)
 		# Nobody waits at the flat: the passenger rides with you.
 		_beacon.place(ring3, ARRIVE - 0.5, true, false)
-		hud.toast("Jedź płynnie, bo słoiki się tłuką", "Drive smoothly: hard bumps, braking and fast corners break jars")
+		hud.toast("Jedź płynnie, bo słoiki się tłuką", "Drive smoothly, the jars break")
 	_slide = false
 
 
@@ -2005,8 +2005,8 @@ func _trail(zag: String) -> void:
 	wallet.keep[Zaglebie.KEEP_TRAIL] = r[0]
 	if bool(r[1]):
 		wallet.pay(Zaglebie.TRAIL_ZL, Zaglebie.TRAIL_RESPECT)
-		hud.toast("SZLAK SZPILI: pięć kebabów, pięć zagłębi! +%d zł" % Zaglebie.TRAIL_ZL,
-				"Skewer Trail: five kebabs from five shops! +%d zł" % Zaglebie.TRAIL_ZL)
+		hud.toast("SZLAK SZPILI: komplet, 5 z 5! +%d zł" % Zaglebie.TRAIL_ZL,
+				"SKEWER TRAIL: all 5 shops! +%d zł" % Zaglebie.TRAIL_ZL)
 		print("jobs: Szlak Szpili complete")
 
 
