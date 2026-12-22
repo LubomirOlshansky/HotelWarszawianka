@@ -1408,7 +1408,54 @@ func _check_minimap_route() -> void:
 		problems.append("minimap: a rim dot is %.1f pt across or has no NAV_OUTLINE ring (want 6-7 pt, design system 6)" % (dot * 2.0 / pt))
 	if Hud.mini_rim_pick([] as Array[Vector2]).size() != 0:
 		problems.append("minimap: rim dots drawn with no start beyond the rim")
+	_check_police_marks(hud)
 	vp.queue_free()
+
+
+## Police on the minimap (F 2026-12-22): every mark stays on the disc at both zooms and any distance, a
+## patrol beyond PATROL_SHOWN and a roadblock left behind draw nothing, one ahead waits on the rim, and
+## the limit sign is inside the minimap's square with room for its number.
+func _check_police_marks(hud: CanvasLayer) -> void:
+	var pt: float = hud.pt
+	var radius: float = hud.get("_mini_radius")
+	var centre := Vector2.ONE * radius
+	var none2 := PackedVector2Array()
+	# What the marks draw: [how many corners, the farthest from the middle].
+	var drawn := func(patrols: PackedVector3Array, radars: PackedVector4Array, blocks: PackedVector4Array) -> Array:
+		hud.set_police_marks(none2, none2, none2, patrols, radars, blocks)
+		hud.call("_tri_begin")
+		for z in radars:
+			hud.call("_radar_strip", centre, hud.get("_mini_scale"), z)
+		hud.call("_police_marks_on", centre, hud.get("_mini_scale"))
+		var far := 0.0
+		var pts: PackedVector2Array = hud.get("_tri_pts")
+		for q in pts:
+			far = maxf(far, q.distance_to(centre))
+		return [pts.size(), far]
+	for kmh: float in [0.0, 160.0]:
+		hud._mini_reach = Hud.mini_reach_for(kmh / 3.6)
+		hud._mini_scale = radius / hud._mini_reach
+		for d: float in [60.0, 150.0, 170.0, 240.0, 290.0, 600.0]:
+			for turn: int in 8:
+				var at := Vector2.from_angle(TAU * turn / 8.0) * d
+				var got: Array = drawn.call(PackedVector3Array([Vector3(at.x, at.y, turn)]), PackedVector4Array([Vector4(at.x, at.y, 0.6, 0.8)]),
+						PackedVector4Array([Vector4(at.x, at.y, turn, turn % 2)]))
+				if float(got[1]) > radius + 0.5:
+					problems.append("minimap: a police mark %.0f m away reaches %.1f pt past the rim" % [d, (float(got[1]) - radius) / pt])
+	if int((drawn.call(PackedVector3Array([Vector3(0, -60, 0)]), PackedVector4Array(), PackedVector4Array()) as Array)[0]) <= 0:
+		problems.append("minimap: a patrol 60 m away has no shield")
+	if int((drawn.call(PackedVector3Array([Vector3(0, -Hud.PATROL_SHOWN - 1.0, 0)]), PackedVector4Array(), PackedVector4Array()) as Array)[0]) != 0:
+		problems.append("minimap: a patrol past %.0f m still shows" % Hud.PATROL_SHOWN)
+	var ahead := int((drawn.call(PackedVector3Array(), PackedVector4Array(), PackedVector4Array([Vector4(0, -390, 0, 1)])) as Array)[0])
+	var behind := int((drawn.call(PackedVector3Array(), PackedVector4Array(), PackedVector4Array([Vector4(0, 390, 0, 1)])) as Array)[0])
+	if ahead <= 0 or behind != 0:
+		problems.append("minimap: a roadblock 390 m ahead draws %d corners, one behind %d (want some, none)" % [ahead, behind])
+	var sign_at := Hud.limit_sign_at(radius)
+	if sign_at.x + Hud.LIMIT_R * pt > radius * 2.0 + 0.5 or sign_at.y + Hud.LIMIT_R * pt > radius * 2.0 + 0.5:
+		problems.append("minimap: the limit sign leaves the minimap's square")
+	var w: float = ThemeDB.fallback_font.get_string_size("80", HORIZONTAL_ALIGNMENT_LEFT, -1, roundi(Hud.LIMIT_PT * pt)).x
+	if w > (Hud.LIMIT_R - 3.4) * 2.0 * pt:
+		problems.append("minimap: the limit's number is %.1f pt wide, the sign's disc %.1f" % [w / pt, (Hud.LIMIT_R - 3.4) * 2.0])
 
 
 ## By default the minimap draws the ground round the car, never the whole city (2026-12-22: 230,000
@@ -4293,6 +4340,11 @@ static func _pts(r: Rect2, pt: float) -> String:
 func _check_map_track(hud: CanvasLayer, fm: Control, where: String, pt: float, safe: Rect2) -> void:
 	where += " track"
 	var mk: MapMarkers = hud.markers
+	# Street moments keep off the places the player is sent to (crash_scenes.gd `entrance_near`).
+	mk.set_target(Vector2(900.0, 900.0), Color.WHITE)
+	if not mk.entrance_near(Vector2(920.0, 900.0), 35.0) or mk.entrance_near(Vector2(940.0, 900.0), 35.0):
+		problems.append(where + " entrance_near must cover the target within its reach only")
+	mk.set_target(Vector2.INF, Color.WHITE)
 	var arc := preload("res://scripts/story_arc.gd").rows({"tajny_owed": 1}, {"kebab": 1})
 	fm.set_next(arc[0].title, Vector2.INF, "tajny")
 	fm.set_book({"arc": arc, "steps": [{"id": "garage", "pl": "M", "en": "M", "done": false,

@@ -5489,7 +5489,7 @@ System Trace: the iPhone 11 at ×2 holds 60 at its lowest GPU clock, Loop G1 abo
    pixel image's size.
 8. Don't push `cam.far` out (it sizes the sun's shadow: `_camera_far`), the shadow map back up
    (Ultra's 4096 is loop G1's, measured on the Pro Max: 0 missed refreshes, +24 MB). Tiles are
-   128 m for houses and ground and 256 m for heavy instances since ADR-0052 (2026-12-22; 256 and
+   128 m for houses and ground and 256 m for heavy instances since ADR-0053 (2026-12-22; 256 and
    512 m before): change them only with both numbers, draws and triangles, at the views above.
 9. Report before and after: the `draw calls` / `main pass` lines at the four views above, the
    bench medians, and a TEST · BENCH card from the phone: since loop G1 from **both phones at

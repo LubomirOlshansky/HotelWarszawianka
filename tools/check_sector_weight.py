@@ -17,7 +17,7 @@ pieces (meshes, multimeshes, collider shapes in map/sectors/s_<i>_<j>/), and its
 
 SLACK keeps a nearly empty sector from failing on one extra node (nodes 2, pieces 2, 64 KiB).
 
-2026-12-22, ADR-0052: every sector re-recorded (6234 -> 8299 nodes, 4367 -> 6431 pieces, 242.0 ->
+2026-12-22, ADR-0053: every sector re-recorded (6234 -> 8299 nodes, 4367 -> 6431 pieces, 242.0 ->
 239.5 MB). Heavy house and ground blocks are cut in 128 m tiles and heavy tree, lamp and parked-car
 batches in 256 m cells, so there are more and smaller pieces (the 95th centile 272 -> 156 KB); the
 streamer loads two a frame. What a frame draws goes down: the numbers are in the record.

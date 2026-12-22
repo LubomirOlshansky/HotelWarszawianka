@@ -255,6 +255,11 @@ const SPOTS := [
 	[-1646.2, -1185.3, 331.0, 6.0, 3.0, 0.0, "Kino Muranów, into the south side flight's foot", 331.0, false, 9.9, 8.6],
 	[-1678.0, -1244.3, 331.0, 8.0, 2.2, 0.0, "Kino Muranów, along the north wing's arcade front", 331.0, false, 9.6, 8.5],
 	[-1639.5, -1174.2, 151.0, 8.0, 2.2, 0.0, "Kino Muranów, along the south wing's arcade front", 151.0, false, 10.3, 8.65],
+	# The car park beside Młotek (F, 2026-12-22, tools/mlotek_carpark.py): 83 parked cars, posts and lamps
+	# along three aisles. In from Smolna, straight up each aisle to its far end without touching a bumper.
+	[84.0, 77.7, 71.6, 6.0, 1.6, 0.9, "Młotek's car park, in from Smolna along the north aisle", null, false, null, null, [99.6, 72.4, 2.5]],
+	[90.0, 93.3, 71.8, 6.0, 2.4, 0.9, "Młotek's car park, up the middle aisle", null, false, null, null, [120.0, 83.4, 2.0]],
+	[95.0, 109.2, 71.9, 6.0, 2.4, 0.9, "Młotek's car park, up the south aisle by the blue bays", null, false, null, null, [125.0, 99.2, 2.0]],
 	# The houses over the W-Z tunnel by Plac Zamkowy (F's recording, 2026-12-20): from the square west into
 	# each house's east wall. Fields 10, 11 and 12 are inert; the 13th is the house's inside, shrunk 1.5 m.
 	[-724.0, -1404.0, 270.0, 8.0, 3.0, 0.0, "Houses by Plac Zamkowy, west into the south house's east wall", null, false, 9999.0, -9999.0, null, [-745.0, -1408.0, -735.0, -1400.0]],

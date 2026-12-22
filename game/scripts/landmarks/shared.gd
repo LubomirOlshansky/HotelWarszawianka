@@ -3240,7 +3240,7 @@ const KZ_WALL := Color("#b8b1a0")
 const S38_CREAM := Color("#d6c6a6")
 
 
-const KR_TAN := Color("#c4a07e")
+const KR_TAN := Color("#d3b19b")
 
 
 const CP_RED := Color("#b64a3e")

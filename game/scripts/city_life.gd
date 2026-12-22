@@ -37,6 +37,7 @@ extends Node3D
 ## all of it nothing but the tick runs. The rules are static functions (check_city_life.gd runs them on synthetic clocks and dates).
 
 const Exposure := preload("res://scripts/street_exposure.gd")
+const Rules := preload("res://scripts/road_rules.gd")
 const Models := preload("res://scripts/models.gd")
 const InstanceBuffers := preload("res://scripts/instance_buffers.gd")
 const PixelFont := preload("res://scripts/pixel_font.gd")
@@ -115,8 +116,18 @@ const OVERTAKE_KMH := 25.0
 const OVERTAKE_PLUS := 4.0
 const OVERTAKE_DROP := 40.0
 ## The encounters (one at a time, every ENC_GAP s): a rider ENC_NEAR m from the view wipes out
-## (GLEBA_T s on the ground) or stops for a call (MAMA_T s).
-const ENC_GAP := Vector2(90.0, 200.0)
+## (GLEBA_T s on the ground) or stops for a call (MAMA_T s). They and the mob are small moments of
+## the street's beat (road_rules.gd): it spaces them from the others' and rests a kind that was seen.
+const ENC_GAP := Vector2(45.0, 100.0)
+## A look for a rider that found none is repeated after ENC_RETRY s, an encounter nobody saw is made up
+## for after ENC_MISSED s. From a moving car the rider is at least ENC_AHEAD m ahead, else it is gone
+## before the player reads it.
+const ENC_RETRY := 1.0
+const ENC_MISSED := 8.0
+const ENC_AHEAD := 5.0
+const WIPEOUT := &"scooter_wipeout"
+const PHONE_STOP := &"scooter_phone"
+const MOB := &"scooter_mob"
 const ENC_NEAR := Vector2(12.0, 80.0)
 const GLEBA_SHARE := 0.55
 const GLEBA_T := 7.0
@@ -645,7 +656,15 @@ var dive_lines := 0
 var full_writes := 0
 var _dive_t := 0.0
 var _dive_say_t := -DIVE_SAY_GAP
-var _enc_t := 60.0
+var _enc_t := 30.0
+## The street's beat: the other owners' `moment_status` (road_rules.gd `introduce`), true while nothing
+## new may start (main.gd `_build_crash_scenes`), this owner's memory, and the staged moment the player has
+## not seen yet: its kind and its riders ("" none).
+var peers: Array[Callable] = []
+var hushed: Callable
+var _recency := Rules.Recency.new()
+var _moment := &""
+var _moment_riders: Array[Mover] = []
 var _sc_radio_t := -SC_RADIO_GAP * 0.5
 var _seen_sc := false
 var _seen_mob := false
@@ -4290,6 +4309,8 @@ func _keep_mob(eye: Vector2) -> void:
 ## first one's line; KEBAB FM hears of it. No road found: it tries again in 20 s.
 func _start_mob(eye: Vector2) -> void:
 	_mob_t = t - MOB_EVERY + 20.0
+	if not _room_for(MOB):
+		return
 	var n := _rng.randi_range(MOB_N.x, MOB_N.y)
 	var span := (n - 1) * MOB_GAP_M
 	var lead: Mover = null
@@ -4321,14 +4342,15 @@ func _start_mob(eye: Vector2) -> void:
 		_mob.append(m)
 	_full = true
 	scoot_mobs += 1
+	_stage_moment(MOB, _mob)
 	if Exposure.active != null:
 		var riders := _mob.duplicate()
-		Exposure.pulse(&"city_life", &"scooter_mob", scoot_mobs, func() -> Array[Vector3]:
+		Exposure.pulse(&"city_life", MOB, scoot_mobs, func() -> Array[Vector3]:
 			var points: Array[Vector3] = []
 			for rider: Mover in riders:
 				if rider in _mob and rider.vis:
 					points.append(rider.p3)
-			return points, MOB_LIFE)
+			return points, MOB_LIFE, false, 0.0, Exposure.Moment.SMALL)
 	_seen_mob = true
 	_scoot_say(lead, "mob", false)
 	if life_log:
@@ -4345,6 +4367,8 @@ func _scoot_tick(eye: Vector2, veh: Array, step: float) -> void:
 	var cv := Vector2.ZERO
 	if ground and veh.size() > 5 and veh[5] is Vector3:
 		cv = Vector2((veh[5] as Vector3).x, (veh[5] as Vector3).z)
+	_recency.advance(step, ground and kmh > Rules.PACING_SPEED * 3.6)
+	_watch_moment(vp, step)
 	_gang_tick(eye, car2, kmh)
 	if _mob.is_empty() and graph != null and mob_due(t, _mob_t, _hour):
 		_start_mob(eye)
@@ -4369,8 +4393,49 @@ func _scoot_tick(eye: Vector2, veh: Array, step: float) -> void:
 				_overtake(m, car2, cv, kmh)
 	_enc_t -= step
 	if _enc_t <= 0.0:
-		_encounter(eye, car2)
+		_encounter(eye, car2, vp.y if ground else NAN, cv)
 	_scoot_radio()
+
+
+# The beat (road_rules.gd).
+
+func _room_for(kind: StringName) -> bool:
+	return _recency.rested(kind) and not (hushed.is_valid() and bool(hushed.call())) \
+			and Rules.room_for(false, _recency, Rules.ask(peers))
+
+
+func _stage_moment(kind: StringName, riders: Array[Mover]) -> void:
+	_moment = kind
+	_moment_riders = riders.duplicate()
+	_recency.reset_action()
+
+
+## In the player's view, by the traffic's camera test on the player's level when there is one.
+func _in_view(m: Mover, player_y: float) -> bool:
+	return m.vis and (view == null or is_nan(player_y) or view.moment_visible(m.p3, player_y))
+
+
+## The staged moment is over for the memory once it was seen or its riders are gone.
+func _watch_moment(player: Vector3, step: float) -> void:
+	if _moment.is_empty():
+		return
+	var there := false
+	var in_view := false
+	var at := Vector2(player.x, player.z)
+	for m in _moment_riders:
+		if (m.stun > 0.0 and m in _scoots) or m in _mob:
+			there = true
+			in_view = in_view or _in_view(m, player.y)
+	_recency.observe(in_view, step, _moment, at, false)
+	if not there or not _recency.needs_observation():
+		if _recency.needs_observation():
+			_enc_t = minf(_enc_t, ENC_MISSED)
+		_moment = &""
+		_moment_riders.clear()
+
+
+func moment_status() -> Dictionary:
+	return _recency.status(false, not _moment.is_empty())
 
 
 ## A walker who leapt shouts after the rider (once per SHOUT_GAP s), where he was.
@@ -4418,24 +4483,36 @@ func _overtake(m: Mover, car2: Vector2, cv: Vector2, kmh: float) -> void:
 
 
 ## One encounter: a rider in sight ENC_NEAR m from the view (not by the car) wipes out or stops to
-## call his mum, with his line. None fits: another look in 10 s.
-func _encounter(eye: Vector2, car2: Vector2) -> void:
+## call his mum, with his line. None fits, or the street's beat has no room: another look soon.
+func _encounter(eye: Vector2, car2: Vector2, player_y := NAN, cv := Vector2.ZERO) -> void:
+	var gleba := _rng.randf() < GLEBA_SHARE
+	if not _recency.rested(WIPEOUT if gleba else PHONE_STOP):
+		gleba = not gleba
+	var kind := WIPEOUT if gleba else PHONE_STOP
+	if not _room_for(kind):
+		_enc_t = ENC_RETRY
+		return
 	var pick: Mover = null
+	var driving := cv.length() > Rules.PACING_SPEED
+	var most := ENC_AHEAD if driving else -INF
 	for m in _scoots:
-		if m.stun > 0.0 or not m.vis or m.boost > 0.0:
+		if m.stun > 0.0 or m.boost > 0.0 or not _in_view(m, player_y):
 			continue
 		var de := m.p2.distance_to(eye)
 		if de < ENC_NEAR.x or de > ENC_NEAR.y:
 			continue
-		if car2 != Vector2.INF and m.p2.distance_to(car2) < 12.0:
+		if car2.distance_to(m.p2) < 12.0:
 			continue
-		pick = m
-		break
+		# The furthest ahead stays in view the longest; standing, the first one will do.
+		var ahead := (m.p2 - car2).dot(cv.normalized()) if driving else 0.0
+		if ahead > most:
+			most = ahead
+			pick = m
 	if pick == null:
-		_enc_t = 10.0
+		_enc_t = ENC_RETRY
 		return
 	_enc_t = _rng.randf_range(ENC_GAP.x, ENC_GAP.y)
-	var gleba := _rng.randf() < GLEBA_SHARE
+	_stage_moment(kind, [pick])
 	pick.stun = GLEBA_T if gleba else MAMA_T
 	pick.shape = SC_GLEBA if gleba else SC_PHONE
 	pick.wheelie = false
@@ -4447,7 +4524,7 @@ func _encounter(eye: Vector2, car2: Vector2) -> void:
 		scoot_mamas += 1
 	_seen_sc = true
 	if Exposure.active != null:
-		pick.stop_exposure = _scoot_exposure(pick, &"scooter_wipeout" if gleba else &"scooter_phone", INF)
+		pick.stop_exposure = _scoot_exposure(pick, kind, INF)
 	_scoot_say(pick, "gleba" if gleba else "mama", false)
 	if life_log:
 		print("life: a Kukuryznik %s at %.0f, %.0f" % ["wipes out" if gleba else "calls his mum", pick.p2.x, pick.p2.y])
@@ -4517,7 +4594,7 @@ func _step_scoot_stop(m: Mover, dt: float, interrupted: bool) -> void:
 	if m.stun > 0.0:
 		return
 	if Exposure.active != null and m.stop_exposure != "":
-		var family := &"scooter_wipeout" if m.shape == SC_GLEBA else &"scooter_phone"
+		var family := WIPEOUT if m.shape == SC_GLEBA else PHONE_STOP
 		Exposure.report(&"city_life", family, m.stop_exposure, Exposure.Stage.CLEARED)
 		m.stop_exposure = ""
 	m.shape = m.base
@@ -4533,7 +4610,8 @@ func _scoot_exposure(m: Mover, family: StringName, span: float, provoked := fals
 			return null
 		return m.p3 if m.vis else Vector3.INF
 	return Exposure.active.record_pulse(&"city_life", family, m.get_instance_id(), anchor,
-			span if span > 0.0 else INF, provoked, 0.0)
+			span if span > 0.0 else INF, provoked, 0.0,
+			Exposure.Moment.SMALL if family in [WIPEOUT, PHONE_STOP] else Exposure.Moment.BACKGROUND)
 
 
 ## A Kukuryźnik's line over his head (`reaction`: to the player, else ambient chatter).

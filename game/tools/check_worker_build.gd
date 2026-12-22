@@ -11,7 +11,7 @@ extends SceneTree
 ## within the deadline. The sites come from game/tools/worker_main_thread.json (the entries with a
 ## `site`), the same list tools/check_architecture.py holds every sector build script to.
 ##
-## The sectors it built are also held to ADR-0052 (2026-12-22): no heavy house or ground mesh and no
+## The sectors it built are also held to ADR-0053 (2026-12-22): no heavy house or ground mesh and no
 ## heavy batch reaches far past its culling tile, and the city's meshes share their corners. Prints
 ## `check_worker_build: OK`, else the sector and exit 1. From the map index alone, ~40 s.
 ##   godot --headless --path game --script res://tools/check_worker_build.gd [-- --seconds=S]
@@ -101,7 +101,7 @@ func _initialize() -> void:
 		var wide := _wide_batches(_built)
 		_built.free()
 		if not wide.is_empty():
-			print("check_worker_build: %s sends the graphics chip what the view doesn't show (ADR-0052):\n  %s" % [
+			print("check_worker_build: %s sends the graphics chip what the view doesn't show (ADR-0053):\n  %s" % [
 					MapBuilder.sector_name(key), "\n  ".join(wide)])
 			quit(1)
 			return
@@ -109,7 +109,7 @@ func _initialize() -> void:
 	quit(0)
 
 
-## The sector's meshes and batches that break ADR-0052.
+## The sector's meshes and batches that break ADR-0053.
 func _wide_batches(sector: Node3D) -> PackedStringArray:
 	var out := PackedStringArray()
 	for c in sector.get_children():

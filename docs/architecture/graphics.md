@@ -102,7 +102,7 @@ Physical `M_PANE` retains its class, rank and tone fields.
 
 - **Draw calls**: default views 124-190, helicopter 245, ceiling 500 at any view.
   Measure with `--probe` at 2868x1320 on the Mobile renderer.
-- **Tiles** ([ADR-0052](decisions/0052-culling-tiles.md)): what is drawn is what the culling lets
+- **Tiles** ([ADR-0053](decisions/0053-culling-tiles.md)): what is drawn is what the culling lets
   through. Houses and ground are cut in 128 m tiles with shared corners (`chunked_surface.gd`), heavy
   tree, lamp and parked-car batches and the places' dressing in 256 m cells
   (`map_builder.gd` INSTANCE_CELL). A batch over the whole map is never culled: split it by area.

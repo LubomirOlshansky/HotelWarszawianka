@@ -1159,7 +1159,7 @@ func _run_tick(dt: float) -> void:
 
 ## The ordinary challenge yields as soon as a higher offer waits or takes the slot.
 func _prompt_blocked() -> bool:
-	return not bool(free_now.call()) or bool(request_up.call()) or bool(outranked.call(-1)) \
+	return not bool(free_now.call()) or bool(chase_on.call()) or bool(request_up.call()) or bool(outranked.call(-1)) \
 			or (hud != null and hud.cards_up())
 
 
@@ -2366,6 +2366,7 @@ func _marker(on: bool) -> void:
 	_marker_on = on
 	if on:
 		_beacon.recolour(FINAL_COLOUR)
+		_beacon.tall = true  # the main line's own
 		_beacon.place(final_route.start_pos, START_RADIUS - 2.0)
 		# Its mark in the registry's rivals' layer (map_markers.gd, TD-13), as before not drawn: the
 		# main line's star stands at the start.
@@ -2373,6 +2374,7 @@ func _marker(on: bool) -> void:
 				FINAL_COLOUR, 0, "final")
 	else:
 		_beacon.visible = false
+		_beacon.tall = false
 		hud.markers.remove("rivals:final")
 
 
@@ -2396,6 +2398,7 @@ func start_final() -> void:
 	_cp = _start_leg >> 1
 	_ghost_leg = _start_leg
 	_beacon.recolour(FINAL_COLOUR)
+	_beacon.tall = true
 	var d = _drivers[_seba]
 	d.held = true
 	_races += 1
@@ -2518,6 +2521,7 @@ func _finish_final(won: bool, why: String) -> void:
 	hide_status()
 	_beacon.visible = false
 	_beacon.recolour(RACE_COLOUR)
+	_beacon.tall = false
 	var d = _drivers[_seba]
 	_race_log(d, won)
 	var told: Array = _report_told(d, _seba, won, margin) if why == "" else ["", ""]
