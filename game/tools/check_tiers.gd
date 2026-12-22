@@ -24,6 +24,7 @@ extends SceneTree
 ## build's warm-up draws.
 ## Launch time (2026-12-21): the warm-up starts in the launch's own light, and the loading bar's
 ## frames leave the build most of the time (load_yield.gd gap_after).
+## Launch time (2026-12-22): the built pipelines are saved in small steps, not at a clean exit only.
 ## Prints `check_tiers: OK` (exit 0) or the problems (exit 1).
 ##   godot --headless --path game --script res://tools/check_tiers.gd
 
@@ -146,6 +147,7 @@ func _initialize() -> void:
 	_check_shadow_trial()
 	_check_android()
 	_check_mac()
+	_check_glass_mode()
 	_check_boars()
 	_check_render_extras()
 
@@ -455,6 +457,37 @@ func _check_mac() -> void:
 	print("mac: detection, Auto, x2 inside %.0f MP with MSAA 4x, overrides, keys and touches checked" % Tiers.MAC_BUDGET)
 
 
+func _check_glass_mode() -> void:
+	var setting: Dictionary = ProjectSettings.get_setting("shader_globals/glass_mode", {})
+	if setting.get("type") != "int" or setting.get("value") != 0:
+		problems.append("glass_mode must default to integer zero")
+	var main_src := FileAccess.get_file_as_string("res://scripts/main.gd")
+	var set_quality := main_src.get_slice("func _set_quality(", 1).get_slice("\nfunc ", 0)
+	if not set_quality.contains('global_shader_parameter_set("glass_mode", Tiers.glass_mode(quality))'):
+		problems.append("main.gd must write glass_mode from the resolved tier")
+	var forced := GpuQuirks.forced
+	var old_overrides := Tiers.overrides
+	Tiers.overrides = {}
+	GpuQuirks.forced = false
+	var expected := [0, 1, 2, 2, 2]
+	for quality in expected.size():
+		var want: int = 0 if GpuQuirks.lite() else expected[quality]
+		if Tiers.glass_mode(quality) != want:
+			problems.append("wrong glass_mode at %s" % Tiers.NAMES[quality])
+	Tiers.overrides = {"glass_mode": 2}
+	if Tiers.glass_mode(Tiers.LOW) != 0:
+		problems.append("an override enabled profile glass at Low")
+	if not GpuQuirks.lite():
+		for quality in [Tiers.HIGH, Tiers.MEDIUM, Tiers.LOW, Tiers.MEDIUM, Tiers.HIGH]:
+			var want := 0 if quality == Tiers.LOW else 2
+			if Tiers.glass_mode(quality) != want:
+				problems.append("glass_mode did not follow a change to %s with an override" % Tiers.NAMES[quality])
+	GpuQuirks.forced = true
+	for quality in expected.size():
+		if Tiers.glass_mode(quality) != 0:
+			problems.append("lite enabled profile glass at %s" % Tiers.NAMES[quality])
+	GpuQuirks.forced = forced
+	Tiers.overrides = old_overrides
 ## Stands in for android.system.Os.
 class FakeOs extends RefCounted:
 	var pages: Variant
@@ -481,6 +514,11 @@ const CLEARING_SETTERS := ["directional_soft_shadow_filter_set_quality", "positi
 ## pipeline-clearing call; a level change makes one only when the sun's filter really changes; the
 ## project's own filter is never set again; the 3D view gets the level's MSAA.
 func _check_render_extras() -> void:
+	# The built pipelines reach the disk while the game runs: a phone's app is killed, it never quits
+	# (load_yield.gd `kept_bytes`; the engine's own 3 MB kept none on the A56).
+	var chunk := float(ProjectSettings.get_setting_with_override("rendering/rendering_device/pipeline_cache/save_chunk_size_mb"))
+	if not bool(ProjectSettings.get_setting_with_override("rendering/rendering_device/pipeline_cache/enable")) or chunk > 0.5:
+		problems.append("pipelines: saved every %.2f MB (want 0.5 or less, and the cache on): each launch builds them again" % chunk)
 	var view := SubViewport.new()
 	var own := view.anisotropic_filtering_level
 	var applied := 0
