@@ -9,25 +9,38 @@ const MK_FLOOR := [Vector2(-7.81, -8.53), Vector2(-7.75, -8.05)]
 ## The arches: spring over the road, crown under the deck's walk.
 const MK_SPRING := 1.1
 const MK_CROWN := 0.85
-## The roadway's kerbs on the deck (the map's guard lines, the road ribbon's edges).
-const MK_KERB := Vector2(36.95, 42.85)
+## The roadway's kerbs on the deck: the survey's 11.2 m (tools/karowa_road.py DECK_W; its check compares them).
+const MK_KERB := Vector2(34.1, 45.3)
 ## The obelisk lamp posts: [face (-1 inner, 1 outer), bearing].
-const MK_OBELISKS := [[-1, 13.5], [-1, 24.0], [-1, 82.0], [-1, 90.5], [1, 19.0], [1, 44.0], [1, 62.0], [1, 86.0]]
+const MK_OBELISKS := [[-1, 23.0], [-1, 83.5], [1, 28.0], [1, 46.4], [1, 59.8], [1, 78.4]]
 ## The bearing of the central pier (the Syrena inside, the group outside).
 const MK_MID := 53.1
 ## Build steps (degrees): the faces and bands, and inside an arch.
 const MK_STEP := 2.0
+## The vaults' ribs, as shares of a passage's length.
+const MK_RIBS: Array[float] = [0.06, 0.35, 0.65, 0.94]
 const MK_ARCH_STEP := 0.9
 
-const MK_STONE := PAL_SANDSTONE
-const MK_TRIM := PAL_CREAM_STONE
-const MK_SPANDREL := Color("#b9b2a3")  # the grey render of the spandrels (F's photo 2)
-const MK_PLINTH := PAL_WARM_GRANITE
-const MK_VAULT := Color("#cfc4ad")
-const MK_PAVING := Color("#b5afa4")
-const MK_SETTS := Color("#8f8a83")
-const MK_FIGURE := Color("#d6cab0")  # the sandstone figures, paler than the walls
-const MK_GLASS := Color("#ffd9a0")
+## The third opening, between the two passages on the outer face: a glazed gallery front with a
+## reddish portal (3D view 2026-12-22, Mapillary 1521175582293279): half width, spring over the
+## forecourt, crown under the deck, how deep the glass stands.
+const MK_GAL_HW := 4.7
+const MK_GAL_SPRING := 2.1
+const MK_GAL_CROWN := 1.3
+const MK_GAL_DEEP := 0.8
+
+const MK_STONE := Color("#dcc08c")  # warm ochre plaster and stone (Mapillary 159382432691721, 2025)
+const MK_TRIM := Color("#e8d2a4")
+const MK_SPANDREL := Color("#6e625c")  # rough dark grey-brown stone in the arches' corners
+const MK_PLINTH := Color("#cdb181")
+const MK_VAULT := Color("#dfcaa6")
+const MK_PAVING := Color("#99958e")  # the walks' small grey setts
+const MK_TERRACE := Color("#cbb793")  # the sand-coloured slabs in front of the gallery
+const MK_FIGURE := Color("#c8b797")  # the weathered sandstone figures
+const MK_CONE := Color("#91867a")  # the stone-clad cones where the ring meets the embankment
+const MK_PORTAL := Color("#8c4a3c")
+const MK_PANES := Color("#5d727b")
+const MK_GLASS := Color("#ffe2b0")
 
 ## The memorial to "Szaya": its spot (the loop's island, facing the viaduct) and facing.
 const SZ_AT := Vector2(-321.5, -945.5)
@@ -63,10 +76,10 @@ static func _mk_floor(a: float, outer: bool) -> float:
 
 ## The arch's soffit height at lateral offset x from its line, between spring and crown (a
 ## segment of a circle: the arches are wide and low).
-static func _mk_arch_y(x: float, spring: float, crown: float) -> float:
+static func _mk_arch_y(x: float, spring: float, crown: float, hw := MK_ARCH_HW) -> float:
 	var rise := maxf(crown - spring, 0.3)
-	var rs := (rise * rise + MK_ARCH_HW * MK_ARCH_HW) / (2.0 * rise)
-	var ax := minf(absf(x), MK_ARCH_HW)
+	var rs := (rise * rise + hw * hw) / (2.0 * rise)
+	var ax := minf(absf(x), hw)
 	return crown - rs + sqrt(maxf(rs * rs - ax * ax, 0.0))
 
 
@@ -102,6 +115,7 @@ func _find_szaja() -> void:
 func _build_markiewicz(_site: Dictionary) -> void:
 	_g = _mk_y(MK_MID)
 	_mode = M_STONE
+	kit_flood(FLOOD_WARM)  # washed yellow from the ground at night (Mapillary 181361440403384)
 	for outer in [false, true]:
 		_mk_face(outer)
 	for k in MK_ARCH.size():
@@ -113,6 +127,8 @@ func _build_markiewicz(_site: Dictionary) -> void:
 		_mk_obelisk(int(o[0]) > 0, float(o[1]))
 	_mk_syrena()
 	_mk_group()
+	_mk_gallery()
+	_mk_ground()
 	_mode = M_STONE
 
 
@@ -131,6 +147,10 @@ func _mk_stations(r: float) -> Array[float]:
 			ss.append(b)
 			b += MK_ARCH_STEP
 		ss.append(phi + half)
+	if r > 40.0:
+		var g := rad_to_deg(asin(MK_GAL_HW / r))
+		for i in 9:
+			ss.append(MK_MID - g + 2.0 * g * i / 8.0)
 	ss.sort()
 	var out: Array[float] = []
 	for v in ss:
@@ -209,49 +229,109 @@ func _mk_face(outer: bool) -> void:
 			y0 = _mk_arch_y(r * sin(deg_to_rad(a0 - MK_ARCH[k])), fl + MK_SPRING, crown)
 			y1 = _mk_arch_y(r * sin(deg_to_rad(a1 - MK_ARCH[k])), fl + MK_SPRING, crown)
 			col = MK_SPANDREL
+		elif outer and absf(am - MK_MID) < rad_to_deg(asin(MK_GAL_HW / r)):
+			y0 = _mk_gallery_y(a0)
+			y1 = _mk_gallery_y(a1)
+			col = MK_STONE
 		_quad(Vector3(p0.x, y0, p0.y), Vector3(p1.x, y1, p1.y), Vector3(p1.x, _mk_y(a1), p1.y), Vector3(p0.x, _mk_y(a0), p0.y), n, col)
 		if k < 0:
 			# The lower level can't drive into the ring (a metre under the deck at most).
 			map._solid(&"struct_wall", PackedVector3Array([Vector3(p0.x, feet[i] - 0.6, p0.y), Vector3(p1.x, feet[i + 1] - 0.6, p1.y),
 					Vector3(p1.x, _mk_y(a1) - 1.0, p1.y), Vector3(p0.x, feet[i] - 0.6, p0.y),
 					Vector3(p1.x, _mk_y(a1) - 1.0, p1.y), Vector3(p0.x, _mk_y(a0) - 1.0, p0.y)]), _r2)
-	# The bands, run by run between the arches (the plinth and the impost stop at each opening).
+	# The bands, run by run between the openings (the plinth and the impost stop at each).
 	var runs: Array = []
 	var start := MK_A0
+	var gaps: Array = []
 	for phi: float in MK_ARCH:
-		var half := rad_to_deg(asin(MK_ARCH_HW / r))
-		runs.append([start, phi - half])
-		start = phi + half
+		gaps.append([phi, rad_to_deg(asin(MK_ARCH_HW / r))])
+	if outer:
+		gaps.insert(1, [MK_MID, rad_to_deg(asin(MK_GAL_HW / r))])
+	for g: Array in gaps:
+		runs.append([start, float(g[0]) - float(g[1])])
+		start = float(g[0]) + float(g[1])
 	runs.append([start, MK_A1])
 	for run: Array in runs:
-		var b0 := float(run[0])
-		var b1 := float(run[1])
-		var fl := _mk_floor((b0 + b1) * 0.5, outer)
-		_mk_band(r, outer, b0, b1, minf(fl, -8.6) - 0.4, fl + 0.9, 0.14, MK_PLINTH, false)
-		_mk_band(r, outer, b0, b1, fl + MK_SPRING - 0.3, fl + MK_SPRING, 0.1, MK_TRIM, false)
-	_mk_band(r, outer, MK_A0, MK_A1, -0.85, -0.5, 0.1, MK_TRIM)
-	_mk_band(r, outer, MK_A0, MK_A1, -0.5, -0.06, 0.32, MK_TRIM)
-	# The pilasters: either side of each arch and at the face's ends.
-	var at: Array[float] = [MK_A0 + rad_to_deg(0.45 / r), MK_A1 - rad_to_deg(0.45 / r)]
-	for phi: float in MK_ARCH:
-		var w := rad_to_deg(asin((MK_ARCH_HW + 0.5) / r))
-		at.append(phi - w)
-		at.append(phi + w)
-	for a in at:
-		var fl := _mk_floor(a, outer)
+		var fl := _mk_floor((float(run[0]) + float(run[1])) * 0.5, outer)
+		# A pier's foot takes the wall beside each passage: the bands end at it.
+		var pad := rad_to_deg(1.6 / r)
+		var b0 := float(run[0]) + (0.0 if is_equal_approx(float(run[0]), MK_A0) or run == runs[2] and outer else pad)
+		var b1 := float(run[1]) - (0.0 if is_equal_approx(float(run[1]), MK_A1) or run == runs[1] and outer else pad)
+		_mk_band(r, outer, b0, b1, minf(fl, -8.6) - 0.4, fl + 0.55, 0.14, MK_PLINTH, false)
+		_mk_band(r, outer, b0, b1, fl + MK_SPRING + 0.75, fl + MK_SPRING + 0.95, 0.12, MK_TRIM, false)
+	# The cornice: a fascia, the modillions and the corona over them.
+	_mk_band(r, outer, MK_A0, MK_A1, -0.62, -0.42, 0.12, MK_TRIM)
+	_mk_band(r, outer, MK_A0, MK_A1, -0.2, -0.02, 0.5, MK_TRIM)
+	_mk_modillions(r, outer)
+	# The piers: either side of each passage a rusticated foot, a tall pilaster and its capital; the
+	# face's two ends close with a plain pilaster.
+	for a: float in [MK_A0 + rad_to_deg(0.45 / r), MK_A1 - rad_to_deg(0.45 / r)]:
 		_mk_frame(r, a, outer)
-		_lbox(0.0, 0.08, 0.42, 0.1, fl + 0.9, _mk_y(a) - 0.85, MK_TRIM)
-		_lbox(0.0, 0.12, 0.5, 0.14, _mk_y(a) - 1.15, _mk_y(a) - 0.85, MK_TRIM.lightened(0.04))
-	# The archivolts: a cream ring round each opening, its keystone at the crown; on the inner
-	# face's narrow pier a cartouche, on the outer face's wide one a sunk panel with it.
+		_lbox(0.0, 0.08, 0.42, 0.1, _mk_floor(a, outer) + 0.5, _mk_y(a) - 0.62, MK_TRIM)
+	for k in MK_ARCH.size():
+		for side: float in [-1.0, 1.0]:
+			_mk_pier(r, MK_ARCH[k], side, outer)
 	for k in MK_ARCH.size():
 		_mk_archivolt(k, r, outer)
-	_mk_frame(r, MK_MID, outer)
-	var mid_y := (_mk_floor(MK_MID, outer) + _mk_y(MK_MID)) * 0.5 + 0.3
-	if outer:
-		_lbox(0.0, 0.03, 4.2, 0.04, _mk_floor(MK_MID, outer) + 1.6, _mk_y(MK_MID) - 1.3, MK_SPANDREL.darkened(0.04))
-	_lbox(0.0, 0.1, 0.8, 0.1, mid_y - 0.95, mid_y + 0.95, MK_TRIM)
-	_disc(Vector3(_o.x + _b.x * 0.22, mid_y, _o.y + _b.y * 0.22), Vector3(_b.x, 0.0, _b.y), 0.62, 10, MK_FIGURE)
+	# The inner face's narrow pier: the relief in its niche under the Syrena.
+	if not outer:
+		_mk_frame(r, MK_MID, outer)
+		var fl := _mk_floor(MK_MID, outer)
+		_lbox(0.0, 0.16, 0.62, 0.16, fl + 0.35, fl + 2.0, MK_TRIM)
+		_disc(Vector3(_w(0.0, 0.37).x, fl + 2.0, _w(0.0, 0.37).y), Vector3(_b.x, 0.0, _b.y), 0.62, 10, MK_TRIM)
+		_lbox(0.0, 0.34, 0.38, 0.1, fl + 0.55, fl + 1.9, MK_FIGURE.darkened(0.12))
+		_disc(Vector3(_w(0.0, 0.5).x, fl + 1.75, _w(0.0, 0.5).y), Vector3(_b.x, 0.0, _b.y), 0.3, 8, MK_FIGURE)
+
+
+## The gallery opening's soffit at bearing a.
+func _mk_gallery_y(a: float) -> float:
+	return _mk_arch_y(MK_OUT * sin(deg_to_rad(a - MK_MID)), _mk_floor(MK_MID, true) + MK_GAL_SPRING, _mk_y(MK_MID) - MK_GAL_CROWN, MK_GAL_HW)
+
+
+## The row of blocks under the cornice, one every 1.15 m: front, two sides and the underside.
+func _mk_modillions(r: float, outer: bool) -> void:
+	var step := rad_to_deg(1.15 / r)
+	var a := MK_A0 + step * 0.5
+	while a < MK_A1:
+		_mk_frame(r, a, outer)
+		var y := _mk_y(a)
+		var p := [_w(-0.17, 0.1), _w(0.17, 0.1), _w(0.17, 0.42), _w(-0.17, 0.42)]
+		var c := MK_TRIM.darkened(0.06)
+		for e: Array in [[1, 2, _a], [2, 3, _b], [3, 0, -_a]]:
+			var q0: Vector2 = p[e[0]]
+			var q1: Vector2 = p[e[1]]
+			var n: Vector2 = e[2]
+			_quad(Vector3(q0.x, y - 0.42, q0.y), Vector3(q1.x, y - 0.42, q1.y), Vector3(q1.x, y - 0.2, q1.y), Vector3(q0.x, y - 0.2, q0.y),
+					Vector3(n.x, 0.0, n.y), c)
+		_quad(Vector3(p[0].x, y - 0.42, p[0].y), Vector3(p[1].x, y - 0.42, p[1].y), Vector3(p[2].x, y - 0.42, p[2].y),
+				Vector3(p[3].x, y - 0.42, p[3].y), Vector3.DOWN, c.darkened(0.2))
+		a += step
+
+
+## One pier beside passage arch `phi` (side -1 or 1): four deep courses at its foot with the joints
+## cut back between them, the pilaster with its capital, the garland on it where a lamp post stands
+## over it, and the wall lantern on its arch edge.
+func _mk_pier(r: float, phi: float, side: float, outer: bool) -> void:
+	var a := phi + side * rad_to_deg(asin((MK_ARCH_HW + 0.8) / r))
+	_mk_frame(r, a, outer)
+	var fl := _mk_floor(phi, outer)
+	var y := _mk_y(a)
+	_lbox(0.0, 0.1, 0.72, 0.16, fl - 0.3, fl + 1.95, MK_STONE.darkened(0.16))
+	for c in 4:
+		_lbox(0.0, 0.16, 0.78, 0.2, fl + 0.04 + 0.46 * c, fl + 0.42 + 0.46 * c, MK_TRIM)
+	_lbox(0.0, 0.1, 0.6, 0.12, fl + 1.8, y - 0.6, MK_TRIM.darkened(0.02))
+	_lbox(0.0, 0.16, 0.72, 0.18, y - 1.0, y - 0.8, MK_TRIM.lightened(0.04))
+	for o: Array in MK_OBELISKS:
+		if (int(o[0]) > 0) == outer and absf(float(o[1]) - a) < 2.5:
+			_disc(Vector3(_w(0.0, 0.36).x, y - 1.25, _w(0.0, 0.36).y), Vector3(_b.x, 0.0, _b.y), 0.4, 8, MK_FIGURE)
+	# The lantern on its bracket, at the arch's edge of the pier (the frame's u runs westwards on the
+	# outer face and eastwards on the inner one).
+	var u := (-side if outer else side) * 0.5
+	var at := _w(u, 0.75)
+	var from := _w(u, 0.3)
+	_beam(Vector3(from.x, fl + 2.35, from.y), Vector3(at.x, fl + 2.4, at.y), 0.07, PAL_IRON, false)
+	_frustum(_square(at, 0.12), fl + 2.4, _square(at, 0.2), fl + 2.85, MK_GLASS)
+	_pyramid(_square(at, 0.24), fl + 2.85, fl + 3.1, PAL_IRON)
 
 
 ## The cream ring round arch k on the face at r and its keystone, 0.14 m proud (in front of the frieze).
@@ -320,8 +400,19 @@ func _mk_vault(k: int) -> void:
 		var xm := (x0 + x1) * 0.5
 		var nrm := (-ut * signf(xm) * absf(xm) / MK_ARCH_HW)
 		var n := Vector3(nrm.x, -1.0, nrm.y).normalized()
-		_quad(Vector3(a0.x, ya0, a0.y), Vector3(b0.x, yb0, b0.y), Vector3(b1.x, yb1, b1.y), Vector3(a1.x, ya1, a1.y), n,
-				MK_VAULT.darkened(0.06 if s % 2 == 0 else 0.0))
+		# Along the passage: plain bays between moulded ribs across it (Mapillary 2043743136515621).
+		var t0 := 0.0
+		for c in MK_RIBS.size() + 1:
+			var ends: Array = [[t0, 1.0, false]]
+			if c < MK_RIBS.size():
+				ends = [[t0, MK_RIBS[c] - 0.02, false], [MK_RIBS[c] - 0.02, MK_RIBS[c] + 0.02, true]]
+			for e: Array in ends:
+				var e0 := float(e[0])
+				var e1 := float(e[1])
+				_quad(Vector3(lerpf(a0.x, b0.x, e0), lerpf(ya0, yb0, e0), lerpf(a0.y, b0.y, e0)), Vector3(lerpf(a0.x, b0.x, e1), lerpf(ya0, yb0, e1), lerpf(a0.y, b0.y, e1)),
+						Vector3(lerpf(a1.x, b1.x, e1), lerpf(ya1, yb1, e1), lerpf(a1.y, b1.y, e1)), Vector3(lerpf(a1.x, b1.x, e0), lerpf(ya1, yb1, e0), lerpf(a1.y, b1.y, e0)), n,
+						MK_TRIM.lightened(0.05) if e[2] else MK_VAULT)
+				t0 = e1
 	for side: float in [-1.0, 1.0]:
 		var x := side * MK_ARCH_HW
 		var a: Vector2 = at.call(x, false)
@@ -332,9 +423,9 @@ func _mk_vault(k: int) -> void:
 		map._solid(&"struct_wall", PackedVector3Array([Vector3(a.x, fi - 1.0, a.y), Vector3(b.x, fo - 1.0, b.y),
 				Vector3(b.x, crown - 0.2, b.y), Vector3(a.x, fi - 1.0, a.y), Vector3(b.x, crown - 0.2, b.y),
 				Vector3(a.x, crown - 0.2, a.y)]), _r2)
-		# The walk along the side, a kerb's height over the road, from 2.6 m off the line to the wall.
-		var c: Vector2 = at.call(side * 2.6, false)
-		var d: Vector2 = at.call(side * 2.6, true)
+		# The walk along the side, a kerb's height over the road, from its kerb (tools/karowa_road.py PASS_W) to the wall.
+		var c: Vector2 = at.call(side * 3.0, false)
+		var d: Vector2 = at.call(side * 3.0, true)
 		_quad(Vector3(c.x, fi + 0.12, c.y), Vector3(d.x, fo + 0.12, d.y), Vector3(b.x, fo + 0.12, b.y),
 				Vector3(a.x, fi + 0.12, a.y), Vector3.UP, MK_PAVING.darkened(0.05))
 		_quad(Vector3(c.x, fi - 0.3, c.y), Vector3(d.x, fo - 0.3, d.y), Vector3(d.x, fo + 0.12, d.y),
@@ -371,9 +462,9 @@ func _mk_deck() -> void:
 					Vector3(q1.x, _mk_y(a1) + 0.06, q1.y), Vector3(q0.x, _mk_y(a0) + 0.06, q0.y), Vector3(d.x, 0.0, d.y), MK_TRIM.darkened(0.08))
 
 
-## The balustrade on a face: a plinth, the pierced panels (a darker field), the rail with its two
-## slopes, and a die every 2.4 m (left out where a lamp post or a statue's pedestal stands); its
-## collider over the drop.
+## The balustrade on a face: a plinth, the pierced panels (a darker field with carved wheels), the
+## rail with its two slopes, and the scroll-topped posts (left out where a lamp post or a statue's
+## pedestal stands); its collider over the drop.
 func _mk_balustrade(outer: bool) -> void:
 	var sgn := 1.0 if outer else -1.0
 	var r := (MK_OUT if outer else MK_IN) - sgn * 0.3
@@ -382,7 +473,7 @@ func _mk_balustrade(outer: bool) -> void:
 		var a0 := MK_A0 + (MK_A1 - MK_A0) * i / n
 		var a1 := MK_A0 + (MK_A1 - MK_A0) * (i + 1) / n
 		_mk_ringbox(r, 0.22, a0, a1, 0.0, 0.2, MK_TRIM)
-		_mk_ringbox(r, 0.09, a0, a1, 0.2, 0.86, MK_TRIM.darkened(0.2))
+		_mk_ringbox(r, 0.09, a0, a1, 0.2, 0.86, MK_STONE.darkened(0.42))
 		_mk_ringbox(r, 0.2, a0, a1, 0.86, 1.0, MK_TRIM)
 		# The rail's two slopes up to its ridge.
 		for s: float in [-1.0, 1.0]:
@@ -398,18 +489,75 @@ func _mk_balustrade(outer: bool) -> void:
 		map._solid(&"guard_deck", PackedVector3Array([Vector3(g0.x, _mk_y(a0) - 0.2, g0.y), Vector3(g1.x, _mk_y(a1) - 0.2, g1.y),
 				Vector3(g1.x, _mk_y(a1) + 1.6, g1.y), Vector3(g0.x, _mk_y(a0) - 0.2, g0.y), Vector3(g1.x, _mk_y(a1) + 1.6, g1.y),
 				Vector3(g0.x, _mk_y(a0) + 1.6, g0.y)]), _r2)
+	# The posts, about 2.9 m apart, scroll-topped and higher than the rail; between two of them the
+	# panel's three carved wheels on the pierced field, on both sides.
 	var face := 1 if outer else -1
-	var step := rad_to_deg(2.4 / r)
-	var a := MK_A0 + step * 0.5
-	while a < MK_A1:
-		var clear := absf(a - MK_MID) > rad_to_deg((3.0 if outer else 1.2) / r)
+	var bays := roundi((MK_A1 - MK_A0) / rad_to_deg(2.9 / r))
+	var step := (MK_A1 - MK_A0) / bays
+	var free := func(a: float, pad: float) -> bool:
+		if absf(a - MK_MID) < rad_to_deg(((7.0 if outer else 1.2) + pad) / r):
+			return false
 		for o: Array in MK_OBELISKS:
-			if int(o[0]) == face and absf(a - float(o[1])) < rad_to_deg(1.0 / r):
-				clear = false
-		if clear:
+			if int(o[0]) == face and absf(a - float(o[1])) < rad_to_deg((0.8 + pad) / r):
+				return false
+		return true
+	for i in bays + 1:
+		var a := MK_A0 + step * i
+		if i == 0:
+			a += rad_to_deg(0.3 / r)
+		elif i == bays:
+			a -= rad_to_deg(0.3 / r)
+		var y := _mk_y(a)
+		if free.call(a, 0.2):
 			_mk_frame(r, a, outer)
-			_lbox(0.0, 0.0, 0.25, 0.25, _mk_y(a), _mk_y(a) + 1.12, MK_TRIM)
-		a += step
+			_lbox(0.0, 0.0, 0.27, 0.27, y, y + 1.2, MK_TRIM)
+			_mk_scroll(y + 1.2)
+		if i == bays:
+			break
+		for k: float in [0.25, 0.5, 0.75]:
+			var b := a + step * k
+			if not free.call(b, 0.3):
+				continue
+			_mk_frame(r, b, outer)
+			for s: float in [-1.0, 1.0]:
+				var c := _w(0.0, s * 0.12)
+				_mk_wheel(Vector3(c.x, _mk_y(b) + 0.53, c.y), Vector2(_b.x, _b.y) * s, 0.3, MK_TRIM.lightened(0.06))
+
+
+## A plain triangle of the viaduct (no wall coordinates).
+func _mk_tri(a: Vector3, b: Vector3, c: Vector3, n: Vector3, col: Color) -> void:
+	_tri(a, b, c, n, col, Vector2(-1, -1), Vector2(-1, -1), Vector2(-1, -1), -1.0)
+
+
+## A post's rounded top in the frame just set: a half drum lying across the balustrade.
+func _mk_scroll(y: float) -> void:
+	var prev := Vector2(-0.32, 0.0)
+	for k in range(1, 6):
+		var t := PI - PI * k / 5.0
+		var cur := Vector2(cos(t) * 0.32, sin(t) * 0.3)
+		var m := (prev + cur) * 0.5
+		var p0 := _w(prev.x, -0.32)
+		var p1 := _w(prev.x, 0.32)
+		var q0 := _w(cur.x, -0.32)
+		var q1 := _w(cur.x, 0.32)
+		_quad(Vector3(p0.x, y + prev.y, p0.y), Vector3(p1.x, y + prev.y, p1.y), Vector3(q1.x, y + cur.y, q1.y), Vector3(q0.x, y + cur.y, q0.y),
+				Vector3(_a.x * m.x, m.y + 0.1, _a.y * m.x).normalized(), MK_TRIM.lightened(0.03))
+		for s: float in [-1.0, 1.0]:
+			var c := _w(0.0, s * 0.32)
+			var e0 := p0 if s < 0.0 else p1
+			var e1 := q0 if s < 0.0 else q1
+			_mk_tri(Vector3(c.x, y, c.y), Vector3(e0.x, y + prev.y, e0.y), Vector3(e1.x, y + cur.y, e1.y), Vector3(_b.x * s, 0.0, _b.y * s), MK_TRIM)
+		prev = cur
+
+
+## A carved wheel (a hexagon, four triangles) facing `n` in plan.
+func _mk_wheel(c: Vector3, n: Vector2, rad: float, col: Color) -> void:
+	var side := Vector3(-n.y, 0.0, n.x)
+	var at := func(k: int) -> Vector3:
+		return c + (side * cos(TAU * k / 6.0) + Vector3.UP * sin(TAU * k / 6.0)) * rad
+	var nn := Vector3(n.x, 0.0, n.y)
+	_quad(at.call(0), at.call(1), at.call(2), at.call(3), nn, col)
+	_quad(at.call(3), at.call(4), at.call(5), at.call(6), nn, col)
 
 
 ## An annular box on the ring: centre radius r, half width hw (across), from bearing a0 to a1,
@@ -429,34 +577,32 @@ func _mk_ringbox(r: float, hw: float, a0: float, a1: float, y0: float, y1: float
 			Vector3(o0.x, _mk_y(a0) + y1, o0.y), Vector3.UP, col.lightened(0.04))
 
 
-## An obelisk lamp post on the balustrade of a face at bearing a: the pedestal with its cap, the
-## tapering shaft, its cap and finial, the iron arms with a lantern either side along the
-## balustrade and one on top (the glass lights at night).
+## An obelisk lamp post on the balustrade of a face at bearing a (Mapillary 170408941629760): the
+## square pedestal, the bulging garlanded drum, the tapering shaft with its little crown, and two
+## black iron arms with a lantern hanging from each (the glass lights at night).
 func _mk_obelisk(outer: bool, a: float) -> void:
 	var sgn := 1.0 if outer else -1.0
 	var r := (MK_OUT if outer else MK_IN) - sgn * 0.3
 	var y := _mk_y(a)
 	_mk_frame(r, a, outer)
-	_lbox(0.0, 0.0, 0.5, 0.5, y - 0.05, y + 1.25, MK_TRIM)
-	_lbox(0.0, 0.0, 0.58, 0.58, y + 1.25, y + 1.4, MK_TRIM.lightened(0.05))
 	var c := _w(0.0, 0.0)
-	_frustum(_square(c, 0.36), y + 1.4, _square(c, 0.22), y + 4.4, MK_TRIM)
-	_lbox(0.0, 0.0, 0.3, 0.3, y + 4.4, y + 4.55, MK_TRIM.lightened(0.05))
-	_pyramid(_square(c, 0.2), y + 4.55, y + 4.85, MK_TRIM)
+	_lbox(0.0, 0.0, 0.62, 0.58, y - 0.05, y + 1.3, MK_TRIM)
+	_lbox(0.0, 0.0, 0.72, 0.68, y + 1.3, y + 1.45, MK_TRIM.lightened(0.05))
+	_frustum(_circle(c, 0.42, 8), y + 1.45, _circle(c, 0.6, 8), y + 1.8, MK_TRIM.darkened(0.05))
+	_frustum(_circle(c, 0.6, 8), y + 1.8, _circle(c, 0.42, 8), y + 2.1, MK_TRIM)
+	_frustum(_square(c, 0.36), y + 2.1, _square(c, 0.23), y + 4.75, MK_TRIM)
+	_lbox(0.0, 0.0, 0.3, 0.3, y + 4.75, y + 4.9, MK_TRIM.lightened(0.05))
+	_pyramid(_square(c, 0.24), y + 4.9, y + 5.25, MK_TRIM)
 	var keep := _mode
 	for s: float in [-1.0, 1.0]:
-		var arm := _w(s * 0.85, 0.0)
-		_beam(Vector3(c.x, y + 3.9, c.y), Vector3(arm.x, y + 4.05, arm.y), 0.07, PAL_IRON, false)
-		_lbox(s * 0.85, 0.0, 0.05, 0.05, y + 3.55, y + 4.05, PAL_IRON)
+		var mid := _w(s * 0.5, 0.0)
+		var arm := _w(s * 0.95, 0.0)
+		_beam(Vector3(c.x, y + 3.75, c.y), Vector3(mid.x, y + 4.15, mid.y), 0.09, PAL_IRON, false)
+		_beam(Vector3(mid.x, y + 4.15, mid.y), Vector3(arm.x, y + 4.0, arm.y), 0.09, PAL_IRON, false)
+		_frustum(_square(arm, 0.24), y + 3.5, _square(arm, 0.08), y + 3.95, PAL_IRON)
 		_mode = M_LAMP
-		_lbox(s * 0.85, 0.0, 0.15, 0.15, y + 3.15, y + 3.55, MK_GLASS)
+		_frustum(_square(arm, 0.1), y + 3.12, _square(arm, 0.2), y + 3.5, MK_GLASS)
 		_mode = keep
-		_lbox(s * 0.85, 0.0, 0.18, 0.18, y + 3.55, y + 3.62, PAL_IRON)
-	_lbox(0.0, 0.0, 0.05, 0.05, y + 4.85, y + 5.0, PAL_IRON)
-	_mode = M_LAMP
-	_lbox(0.0, 0.0, 0.16, 0.16, y + 5.0, y + 5.42, MK_GLASS)
-	_mode = keep
-	_pyramid(_square(c, 0.2), y + 5.42, y + 5.65, PAL_IRON)
 
 
 ## Woydyga's Syrena over the central pier on the inner face, facing the pit (north-west): the
@@ -466,10 +612,12 @@ func _mk_syrena() -> void:
 	var r := MK_IN + 0.3
 	var y := _mk_y(MK_MID)
 	_mk_frame(r, MK_MID, false)
-	_lbox(0.0, 0.1, 0.85, 0.7, y - 0.05, y + 1.35, MK_TRIM)
-	_lbox(0.0, 0.1, 0.95, 0.8, y + 1.35, y + 1.5, MK_TRIM.lightened(0.05))
+	_lbox(0.0, 0.1, 1.05, 0.8, y - 0.05, y + 0.9, MK_TRIM)
+	_lbox(0.0, 0.1, 0.8, 0.66, y + 0.9, y + 1.8, MK_TRIM)
+	_lbox(0.0, 0.1, 0.95, 0.8, y + 1.8, y + 1.98, MK_TRIM.lightened(0.05))
+	_disc(Vector3(_w(0.0, 0.79).x, y + 1.35, _w(0.0, 0.79).y), Vector3(_b.x, 0.0, _b.y), 0.34, 8, MK_FIGURE.darkened(0.08))
 	var f := MK_FIGURE
-	var b := y + 1.5
+	var b := y + 1.98
 	var c := _w(0.0, 0.15)
 	_frustum(_circle(c, 0.5, 8), b, _circle(_w(0.0, 0.1), 0.34, 8), b + 0.55, f.darkened(0.05))
 	_beam(Vector3(_w(0.3, -0.2).x, b + 0.15, _w(0.3, -0.2).y), Vector3(_w(0.62, -0.35).x, b + 0.75, _w(0.62, -0.35).y), 0.2, f.darkened(0.05))
@@ -494,32 +642,135 @@ func _mk_group() -> void:
 	var r := MK_OUT - 0.3
 	var y := _mk_y(MK_MID)
 	_mk_frame(r, MK_MID, true)
-	_lbox(0.0, 0.15, 2.7, 0.75, y - 0.05, y + 1.1, MK_TRIM)
-	_lbox(0.0, 0.15, 2.8, 0.85, y + 1.1, y + 1.25, MK_TRIM.lightened(0.05))
-	var f := MK_FIGURE
-	var b := y + 1.25
-	_lbox(0.0, 0.15, 0.55, 0.3, b - 0.05, b + 1.6, f)
-	_disc(Vector3(_w(0.0, 0.5).x, b + 1.0, _w(0.0, 0.5).y), Vector3(_b.x, 0.0, _b.y), 0.38, 10, f.darkened(0.06))
-	_disc(Vector3(_w(0.0, -0.2).x, b + 1.0, _w(0.0, -0.2).y), Vector3(-_b.x, 0.0, -_b.y), 0.38, 10, f.darkened(0.06))
-	var tc := _w(0.0, 0.15)
-	_frustum(_circle(tc, 0.32, 8), b + 1.6, _circle(tc, 0.2, 8), b + 1.85, f.darkened(0.04))
-	_prism(_circle(tc, 0.1, 6), b + 1.85, b + 2.45, f, f)
-	_pyramid(_circle(tc, 0.2, 6), b + 2.45, b + 2.95, f.lightened(0.05))
+	_lbox(0.0, 0.15, 2.45, 0.8, y - 0.05, y + 0.55, MK_TRIM.darkened(0.03))
+	_lbox(0.0, 0.15, 2.2, 0.7, y + 0.55, y + 1.75, MK_TRIM)
+	_lbox(0.0, 0.15, 2.3, 0.78, y + 1.75, y + 1.95, MK_TRIM.lightened(0.05))
+	# The wall sweeps down from the pedestal to the lamp posts either side of it.
 	for s: float in [-1.0, 1.0]:
-		var c := _w(s * 1.45, 0.15)
-		# Seated: the lap and the legs down the front of the plinth, the body, the head.
-		_lbox(s * 1.45, 0.25, 0.42, 0.5, b, b + 0.55, f.darkened(0.04))
-		_frustum(_circle(c, 0.36, 8), b + 0.55, _circle(c, 0.24, 8), b + 1.35, f)
-		_prism(_circle(_w(s * 1.45, 0.2), 0.14, 8), b + 1.35, b + 1.65, f, f)
-		if s < 0.0:
-			# Warsaw: the mural crown and the book on her knee.
-			_prism(_circle(_w(s * 1.45, 0.2), 0.16, 8), b + 1.65, b + 1.78, f.darkened(0.06), f.darkened(0.1))
-			_lbox(s * 1.2, 0.55, 0.2, 0.14, b + 0.55, b + 0.7, f.darkened(0.12))
-		else:
-			# Labour: the cogwheel stood at his side.
-			var g := _w(s * 2.15, 0.15)
-			_disc(Vector3(g.x, b + 0.55, g.y), Vector3(_b.x, 0.0, _b.y), 0.45, 12, f.darkened(0.1))
-			_disc(Vector3(g.x, b + 0.55, g.y), -Vector3(_b.x, 0.0, _b.y), 0.45, 12, f.darkened(0.14))
+		var top := 1.75
+		for k in 4:
+			_lbox(s * (2.75 + 0.95 * k), 0.0, 0.5, 0.3, y - 0.05, y + top, MK_TRIM)
+			top = maxf(1.05, top - 0.34)
+	var f := MK_FIGURE
+	var b := y + 1.95
+	# One tall mass of figures and stone cloth, as wide as the pedestal and higher than the lamp
+	# posts' drums (Mapillary 170408941629760): the stele behind, two bodies leaning on it with their heads
+	# together under the oak crown, the cloth swept off the right shoulder down to the wall.
+	_mk_blob(Vector3(0.0, b + 0.75, 0.15), Vector3(1.75, 1.0, 0.72), f.darkened(0.1))
+	_mk_blob(Vector3(0.0, b + 1.75, 0.08), Vector3(0.6, 1.25, 0.42), f.darkened(0.14))
+	_mk_blob(Vector3(-0.62, b + 1.6, 0.2), Vector3(0.62, 1.2, 0.56), f)
+	_mk_blob(Vector3(0.6, b + 1.5, 0.12), Vector3(0.66, 1.15, 0.58), f.darkened(0.05))
+	_mk_blob(Vector3(-0.34, b + 2.72, 0.24), Vector3(0.3, 0.36, 0.3), f.lightened(0.04))
+	_mk_blob(Vector3(0.32, b + 2.6, 0.2), Vector3(0.3, 0.34, 0.3), f)
+	_mk_blob(Vector3(-0.04, b + 2.98, 0.14), Vector3(0.62, 0.3, 0.4), f.darkened(0.12))
+	_mk_blob(Vector3(-1.65, b + 0.95, 0.3), Vector3(0.5, 0.75, 0.5), f.lightened(0.03))
+	_mk_blob(Vector3(-1.6, b + 1.85, 0.3), Vector3(0.22, 0.27, 0.22), f)
+	_mk_blob(Vector3(1.55, b + 0.95, 0.25), Vector3(0.8, 0.6, 0.55), f.darkened(0.03))
+	_mk_blob(Vector3(2.2, b + 0.1, 0.25), Vector3(0.55, 0.8, 0.5), f.darkened(0.08))
+	# The Vistula's medallion on each side of the stele, Labour's cogwheel at the foot.
+	for s: float in [-1.0, 1.0]:
+		var m := _w(0.0, 0.15 + s * 0.78)
+		_disc(Vector3(m.x, b + 0.85, m.y), Vector3(_b.x, 0.0, _b.y) * s, 0.42, 10, f.lightened(0.05))
+
+
+## A carved mass in the frame just set: an eight-sided blob at c (u, height, v) with radii `rad`.
+func _mk_blob(c: Vector3, rad: Vector3, col: Color) -> void:
+	var at := func(k: int, h: float) -> Vector3:
+		var w := sqrt(maxf(0.0, 1.0 - h * h))
+		var t := TAU * k / 8.0
+		var p := _w(c.x + cos(t) * rad.x * w, c.z + sin(t) * rad.z * w)
+		return Vector3(p.x, c.y + h * rad.y, p.y)
+	var m := _w(c.x, c.z)
+	var mid := Vector3(m.x, c.y, m.y)
+	for k in 8:
+		for h: Array in [[-0.6, 0.25], [0.25, 0.8]]:
+			var p: Array = [at.call(k, h[0]), at.call(k + 1, h[0]), at.call(k + 1, h[1]), at.call(k, h[1])]
+			var n: Vector3 = (p[2] - p[0]).cross(p[3] - p[1]).normalized()
+			if n.dot((p[0] + p[2]) * 0.5 - mid) < 0.0:
+				n = -n
+			_quad(p[0], p[1], p[2], p[3], n, col)
+		_mk_tri(at.call(k, 0.8), at.call(k + 1, 0.8), Vector3(m.x, c.y + rad.y, m.y), Vector3(0.0, 1.0, 0.0), col.lightened(0.04))
+
+
+## The gallery front under the group: the reveal round the opening, the glass set back in it with its
+## posts and transom, the reddish portal in the middle. Lit from inside at night (M_PAVILION).
+func _mk_gallery() -> void:
+	var g := rad_to_deg(asin(MK_GAL_HW / MK_OUT))
+	var fl := _mk_floor(MK_MID, true)
+	var back := MK_OUT - MK_GAL_DEEP
+	var keep := _mode
+	for i in 8:
+		var a0 := MK_MID - g + 2.0 * g * i / 8.0
+		var a1 := MK_MID - g + 2.0 * g * (i + 1) / 8.0
+		var y0 := _mk_gallery_y(a0)
+		var y1 := _mk_gallery_y(a1)
+		var p0 := _mk_p(MK_OUT, a0)
+		var p1 := _mk_p(MK_OUT, a1)
+		var q0 := _mk_p(back, a0)
+		var q1 := _mk_p(back, a1)
+		var o := _mk_out(true, (a0 + a1) * 0.5)
+		_quad(Vector3(p0.x, y0, p0.y), Vector3(p1.x, y1, p1.y), Vector3(q1.x, y1, q1.y), Vector3(q0.x, y0, q0.y), Vector3.DOWN, MK_TRIM.darkened(0.12))
+		_mode = M_PAVILION
+		_quad(Vector3(q0.x, fl - 0.3, q0.y), Vector3(q1.x, fl - 0.3, q1.y), Vector3(q1.x, y1, q1.y), Vector3(q0.x, y0, q0.y), Vector3(o.x, 0.0, o.y), MK_PANES)
+		_mode = keep
+		# The arch's cream ring, a hand proud of the wall.
+		var e0 := _mk_p(MK_OUT + 0.1, a0)
+		var e1 := _mk_p(MK_OUT + 0.1, a1)
+		_quad(Vector3(e0.x, y0, e0.y), Vector3(e1.x, y1, e1.y), Vector3(e1.x, y1 + 0.42, e1.y), Vector3(e0.x, y0 + 0.42, e0.y), Vector3(o.x, 0.0, o.y), MK_TRIM.lightened(0.04))
+	for s: float in [-1.0, 1.0]:
+		var a := MK_MID + s * g
+		var p := _mk_p(MK_OUT, a)
+		var q := _mk_p(back, a)
+		var t := _mk_out(true, MK_MID).orthogonal() * s
+		_quad(Vector3(p.x, fl - 0.3, p.y), Vector3(q.x, fl - 0.3, q.y), Vector3(q.x, fl + MK_GAL_SPRING, q.y), Vector3(p.x, fl + MK_GAL_SPRING, p.y),
+				Vector3(t.x, 0.0, t.y), MK_TRIM.darkened(0.08))
+	_mk_frame(back, MK_MID, true)
+	for u: float in [-3.3, -2.0, 2.0, 3.3]:
+		_lbox(u, 0.08, 0.06, 0.08, fl - 0.2, _mk_gallery_y(MK_MID + rad_to_deg(u / back)) - 0.02, PAL_IRON)
+	for s: float in [-1.0, 1.0]:
+		_lbox(s * 3.05, 0.08, 1.4, 0.07, fl + 2.05, fl + 2.17, PAL_IRON)
+		_lbox(s * 1.25, 0.16, 0.28, 0.2, fl - 0.2, fl + 2.75, MK_PORTAL)
+	_lbox(0.0, 0.16, 1.53, 0.22, fl + 2.4, fl + 2.95, MK_PORTAL.lightened(0.06))
+
+
+## The ground round the piers: the walk's rounded nose before the inner pier, the terrace before the
+## gallery, and the stone-clad cones where both faces meet the embankment at the ring's east end.
+func _mk_ground() -> void:
+	var slab := func(ring: PackedVector2Array, col: Color) -> void:
+		var top := -100.0
+		var low := 100.0
+		for p in ring:
+			top = maxf(top, map.terrain_height(p.x, p.y))
+			low = minf(low, map.terrain_height(p.x, p.y))
+		for i in ring.size():
+			var a := ring[i]
+			var b := ring[(i + 1) % ring.size()]
+			var o := (b - a).orthogonal().normalized()
+			if o.dot((a + b) * 0.5 - _centre(ring)) < 0.0:
+				o = -o
+			_quad(Vector3(a.x, low - 0.3, a.y), Vector3(b.x, low - 0.3, b.y), Vector3(b.x, top + 0.24, b.y), Vector3(a.x, top + 0.24, a.y), Vector3(o.x, 0.0, o.y), MK_TRIM.darkened(0.1))
+		var c := _centre(ring)
+		for i in ring.size():
+			var a := ring[i]
+			var b := ring[(i + 1) % ring.size()]
+			_mk_tri(Vector3(c.x, top + 0.24, c.y), Vector3(a.x, top + 0.24, a.y), Vector3(b.x, top + 0.24, b.y), Vector3.UP, col)
+	var nose := PackedVector2Array()
+	for k in 9:
+		var t := -1.0 + k / 4.0
+		nose.append(_mk_p(MK_IN - 0.05 - 2.9 * sqrt(maxf(0.0, 1.0 - t * t)), MK_MID + t * 5.2))
+	slab.call(nose, MK_PAVING)
+	var terrace := PackedVector2Array()
+	for a: float in [46.0, 48.0, 50.4, 53.1, 55.8, 58.2, 60.2]:
+		terrace.append(_mk_p(MK_OUT + 0.05, a))
+	for a: float in [60.2, 58.2, 55.8, 53.1, 50.4, 48.0, 46.0]:
+		terrace.append(_mk_p(MK_OUT + (2.2 if a > 60.0 or a < 47.0 else 3.0), a))
+	slab.call(terrace, MK_TERRACE)
+	for c: Array in [[_mk_p(MK_OUT - 2.2, MK_A0 - 0.5), 4.0, true], [_mk_p(MK_IN + 1.2, MK_A0 - 0.5), 3.6, false]]:
+		var at: Vector2 = c[0]
+		var y1 := _mk_y(MK_A0) - 0.35
+		var y0 := _mk_floor(MK_A0, c[2]) - 0.5
+		_frustum(_circle(at, float(c[1]), 14), y0, _circle(at, float(c[1]) * 0.4, 14), y1, MK_CONE)
+		_collide(_circle(at, float(c[1]) * 0.85, 8))
 
 
 # --- the memorial ------------------------------------------------------------------------------

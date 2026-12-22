@@ -10018,7 +10018,11 @@ func _build_carriageways(st) -> void:
 	# driveway leaves a street (`asphalt_fills`, tools/road_smooth.py fill_pockets).
 	_drape_bias = MINOR_ROAD_BIAS if keep >= 0.0 else keep
 	for f in data.get("asphalt_fills", []):
-		_fill(st, _pts(f["p"]), Y_ROAD - 0.005, COL["road"])
+		if f.has("g"):
+			# Laid on the terrain grid's own triangles: a wide sheet in a hollow (tools/karowa_road.py).
+			_fill_on_grid(st, _pts(f["p"]), Y_ROAD - 0.005, COL["road"])
+		else:
+			_fill(st, _pts(f["p"]), Y_ROAD - 0.005, COL["road"])
 	_drape_bias = keep
 	_dk = -1
 	_layer = L_GROUND
