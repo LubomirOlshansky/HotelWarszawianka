@@ -1,0 +1,3 @@
+- Zoom the full map with the + and − buttons or the keyboard.
+- Use the controller to pick any boat or start the race from the marina card.
+- The title logo clears the language buttons on iPads and in narrower Mac windows.

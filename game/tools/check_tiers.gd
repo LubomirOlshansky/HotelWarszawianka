@@ -133,6 +133,7 @@ func _initialize() -> void:
 		if Tiers.parse(t[0]) != t[1]:
 			problems.append("--quality=%s parsed as %d, wanted %d" % [t[0], Tiers.parse(t[0]), t[1]])
 
+	_check_floor38()
 	_check_auto_budget()
 	_check_experimental()
 	_check_overrides()
@@ -149,6 +150,32 @@ func _initialize() -> void:
 			print("  PROBLEM " + p)
 		print("check_tiers: %d problems" % problems.size())
 		quit(1)
+
+
+func _check_floor38() -> void:
+	var rows := [
+		[.75, .85, 0, 0.0, 0, 0, 6.0, 12.0, 1],
+		[.85, 1.20, 0, 12.0, 0, 1, 8.0, 15.0, 2],
+		[1.0, 99.0, 1, 22.0, 1, 3, 9.0, 17.0, 4],
+		[1.0, 99.0, 1, 22.0, 1, 3, 9.0, 17.0, 5],
+	]
+	var keys := ["scale", "mp", "msaa", "shadow_m", "shadow_mode", "omnis", "detail_m", "proxy_m", "staff"]
+	for i in rows.size():
+		var profile := Tiers.floor38(i)
+		for j in keys.size():
+			if profile.get(keys[j]) != rows[i][j]:
+				problems.append("floor 38 %s has the wrong %s" % [Tiers.NAMES[i], keys[j]])
+		if not is_equal_approx(Tiers.floor38_scale(profile, Vector2i(800, 600)), rows[i][0]):
+			problems.append("floor 38 %s does not cap 3D scale" % Tiers.NAMES[i])
+		for size in [Vector2i(2560, 1440), Vector2i(1440, 2560)]:
+			if not is_equal_approx(Tiers.floor38_scale(profile, size), minf(rows[i][0], sqrt(rows[i][1] / 3.6864))):
+				problems.append("floor 38 %s does not cap internal MP" % Tiers.NAMES[i])
+	# ADR-0046: High and Ultra keep the shipped floor (full 3D scale on the largest iPhone) until benches say otherwise.
+	for level in [Tiers.HIGH, Tiers.ULTRA]:
+		if Tiers.floor38_scale(Tiers.floor38(level), Vector2i(2868, 1320)) < 1.0:
+			problems.append("floor 38 %s caps 3D scale on a phone screen" % Tiers.NAMES[level])
+	if Tiers.floor38(Tiers.EXPERIMENTAL) != Tiers.floor38(Tiers.ULTRA):
+		problems.append("floor 38 Max does not use Ultra")
 
 
 ## iPhone 11 slowdown (2026-12-06): Auto draws the level's own image on every phone, inside its budget.
@@ -351,12 +378,19 @@ func _check_mac() -> void:
 	for row: Array in [
 			["iOS", "arm64", "Apple M4 Pro", true], ["iOS", "MacBookPro18,3", "", true], ["iOS", "x86_64", "", true],
 			["iOS", "iPhone17,2", "Apple A18 Pro GPU", false], ["iOS", "iPad16,3", "Apple M4", false],
+			# Mac review 2026-12-20: what F's M4 Pro really sent (iPad8,6) with Godot's Metal name, an
+			# A12X iPad Pro with that same id, M-chip iPads (iPad13,4 the first) with the suffix.
+			["iOS", "iPad8,6", "Apple M4 Pro (Apple9)", true], ["iOS", "iPad8,6", "Apple A12X GPU (Apple5)", false],
+			["iOS", "iPad13,4", "Apple M1 (Apple7)", false], ["iOS", "iPad14,5", "Apple M2 (Apple8)", false],
+			["iOS", "iPhone14,7", "Apple M1 (Apple7)", true], ["iOS", "iPad99,1", "", true],
+			["iOS", "iPhone17,2", "Apple A18 Pro GPU (Apple9)", false],
 			["macOS", "MacBookPro18,3", "Apple M4 Pro", false], ["Android", "A063", "Adreno (TM) 642L", false]]:
 		if MacMode.detect(row[0], row[1], row[2]) != row[3]:
 			problems.append("mac detect %s / %s / %s: wanted %s" % row)
 	Tiers.mac = true
 	for pair: Array in [["Apple M4 Pro", Tiers.ULTRA], ["Apple M2", Tiers.HIGH], ["Apple M1", Tiers.HIGH],
-			["Apple M3", Tiers.ULTRA], ["Apple M2 Max", Tiers.ULTRA]]:
+			["Apple M3", Tiers.ULTRA], ["Apple M2 Max", Tiers.ULTRA], ["Apple M1 (Apple7)", Tiers.HIGH],
+			["Apple M2 (Apple8)", Tiers.HIGH], ["Apple M2 Pro (Apple8)", Tiers.ULTRA], ["Apple M4 Pro (Apple9)", Tiers.ULTRA]]:
 		if Tiers.for_device("arm64", pair[0]) != pair[1]:
 			problems.append("mac Auto on %s: %s, wanted %s" % [pair[0], Tiers.NAMES[Tiers.for_device("arm64", pair[0])], Tiers.NAMES[pair[1]]])
 	# A 14" MacBook full screen, a 16", a 4K screen, a phone-sized window.

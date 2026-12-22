@@ -90,6 +90,9 @@ var st  # the city's building surface (chunked_surface.gd)
 var _mode := M_STONE
 var _no_roof := false  # true: triangles go into the mesh but not the roof grid (glass the cassette must not pick)
 var _g := 0.0          # the landmark's ground height
+## World-space beacon centres for map_builder's halo and automatic placement pass.
+## Landmarks clears this with the other per-build state.
+var aviation := PackedVector3Array()
 var _flood := false    # the current site is floodlit at night (landmarks.gd FLOODLIT_SITES, `kit_flood`)
 var _flood_frac := 0.75  # its preset (FLOOD_*): the M_STONE fraction its stone walls take
 var _id := 0           # landmark id for the picking grid (0: none)
@@ -921,13 +924,24 @@ func kit_lobby(u0: float, u1: float, h: float, colour: Color, closes := false, b
 	_kquad(u0, u1, _g + 0.1, _g + h, _face + 0.12, colour, mode)
 
 
-## Steady red aviation lamps at `points` (world, Vector3): small cubes in red LED (M_LAMP + 0.75),
-## out of the roof grid. A tower's own; the city-wide tops get theirs from the lamp halos (C1).
+## Register a beacon once so the city puts its halo at the drawn centre and skips automatic lamps.
+func _register_aviation(at: Vector3) -> bool:
+	for p in aviation:
+		if p.distance_to(at) < 1.0:
+			return false
+	aviation.append(at)
+	return true
+
+
+## Steady red aviation lamps at `points` (world, Vector3), out of the roof grid. The shared
+## registry keeps these LEDs and their halos paired.
 func kit_aviation(points: Array, size := 0.5) -> void:
 	var keep := _no_roof
 	_no_roof = true
 	var h := size * 0.5
 	for q: Vector3 in points:
+		if not _register_aviation(q):
+			continue
 		var ring := PackedVector2Array([Vector2(q.x - h, q.z - h), Vector2(q.x + h, q.z - h), Vector2(q.x + h, q.z + h), Vector2(q.x - h, q.z + h)])
 		_prism(ring, q.y - h, q.y + h, Color("#b3202a"), Color("#b3202a"), M_LAMP + 0.75, M_LAMP + 0.75)
 	_no_roof = keep
@@ -1046,7 +1060,9 @@ func _bays(ring: PackedVector2Array, h0: float, h1: float, step: float, w: float
 
 
 ## A square beam from a to b, `w` wide (masts, cables). Cables stay out of the roof grid.
-func _beam(a: Vector3, b: Vector3, w: float, col: Color, solid := true, mode := M_STONE) -> void:
+## `profiled` encodes the distance along a cable in UV.y, below the wall shading range.
+func _beam(a: Vector3, b: Vector3, w: float, col: Color, solid := true, mode := M_STONE,
+		profiled := false) -> void:
 	var z := (b - a).normalized()
 	var x := Vector3.UP.cross(z)
 	if x.length_squared() < 0.001:
@@ -1056,6 +1072,8 @@ func _beam(a: Vector3, b: Vector3, w: float, col: Color, solid := true, mode := 
 	var keep := _mode
 	_mode = mode
 	var corners := [x + y, -x + y, -x - y, x - y]
+	var uv_a := Vector2(-1, -2 if profiled else -1)
+	var uv_b := Vector2(-1, -1)
 	for k in 4:
 		var c0: Vector3 = corners[k]
 		var c1: Vector3 = corners[(k + 1) % 4]
@@ -1064,8 +1082,8 @@ func _beam(a: Vector3, b: Vector3, w: float, col: Color, solid := true, mode := 
 		var p1 := a + c1
 		var p2 := b + c1
 		var p3 := b + c0
-		_tri(p0, p1, p2, nrm, col, Vector2(-1, -1), Vector2(-1, -1), Vector2(-1, -1), -1.0, solid)
-		_tri(p0, p2, p3, nrm, col, Vector2(-1, -1), Vector2(-1, -1), Vector2(-1, -1), -1.0, solid)
+		_tri(p0, p1, p2, nrm, col, uv_a, uv_a, uv_b, -1.0, solid)
+		_tri(p0, p2, p3, nrm, col, uv_a, uv_b, uv_b, -1.0, solid)
 	_mode = keep
 
 
@@ -1356,6 +1374,147 @@ func kit_pier_slots(axes: Array, y0: float, y1: float, width: float, depth: floa
 			_quad(Vector3(top[0].x, y1, top[0].y), Vector3(top[1].x, y1, top[1].y),
 					Vector3(top[2].x, y1, top[2].y), Vector3(top[3].x, y1, top[3].y), Vector3.UP, stone)
 	_mode = keep
+
+
+## Every flight `kit_stair_flight` built since the kit was made (its record, see there): the checks read
+## them (game/tools/check_mesh_quality.gd `_judge_flights`, check_site_ground.gd).
+var kit_flights: Array[Dictionary] = []
+
+## Sides of a `kit_stair_flight`: none (a wall of the building stands there), a closed stone side
+## down to the ground, or a solid parapet wall outside the treads.
+enum StairSide { NONE, CLOSED, PARAPET }
+
+
+## A straight stone flight (Kino Muranów, 2026-12-20: its boxes stacked 0.41 m risers from the
+## ground and its rails floated off the treads). In plan from `foot` (the middle of the first
+## riser's line) up to `top` (the middle of the flight's top end), `width` across, from y0 (the
+## ground at the foot) to y1 (the landing at the top) in `risers` equal risers: riser k stands at
+## k goings from the foot, tread k on it, the last tread is the top landing's first strip (so a
+## ground that ramps from foot to top under it stays under every tread). Each tread is one quad at
+## its level and each riser one quad (no boxes down to the ground). `left` and `right` (seen
+## going up) say what closes each side (StairSide): a PARAPET is a solid wall `cheek_w` thick
+## outside the treads, its top `parapet_h` over the nosing line and level along the landing
+## strip, its foot at `base` (the ground's lowest point beside it less 0.3, by default y0 - 0.3);
+## CLOSED a stone face from `base` up to each tread. `rails` (1 left, 2 right, 4 the middle)
+## adds steel tube rails `rail_h` over the nosing line on posts at most 1.5 m apart, each post
+## standing on a tread. `channel` > 0 lays a pram ramp's concrete channel that far left of the
+## middle (OSM `rp`). `land` is the height the landing beyond the top has (the checks compare).
+## Returns the flight's record (also kept in `kit_flights`): foot, top, dir, width, y0, y1, land,
+## rise, going, risers, treads [[d0, d1, y]], parapets [[d, top]] and rails [[d, y]] at every
+## nosing, posts [[d, foot_y]], and `plan` (its footprint with the parapets) for colliders.
+func kit_stair_flight(foot: Vector2, top: Vector2, y0: float, y1: float, width: float, risers: int,
+		stone: Color, left := StairSide.NONE, right := StairSide.NONE, parapet_h := 0.95,
+		parapet_col := Color(0, 0, 0, 0), base := NAN, rails := 0, rail_h := 0.9, cheek_w := 0.35,
+		channel := 0.0, land := NAN) -> Dictionary:
+	var length := foot.distance_to(top)
+	var n := maxi(1, risers)
+	var dir := (top - foot) / maxf(length, 0.001)
+	var lft := Vector2(-dir.y, dir.x)
+	var hw := width * 0.5
+	var rise := (y1 - y0) / float(n)
+	var going := length / float(n)
+	var low := y0 - 0.3 if is_nan(base) else base
+	var wall := parapet_col if parapet_col.a > 0.0 else stone.darkened(0.06)
+	var riser_col := stone.darkened(0.2)
+	var keep := _mode
+	_mode = M_STONE
+	var rec := {"foot": foot, "top": top, "dir": dir, "width": width, "y0": y0, "y1": y1,
+			"land": y1 if is_nan(land) else land, "rise": rise, "going": going, "risers": n,
+			"treads": [], "parapets": [], "rails": [], "posts": []}
+	var p3 := func(d: float, s: float, y: float) -> Vector3:
+		var q := foot + dir * d + lft * s
+		return Vector3(q.x, y, q.y)
+	var up3 := Vector3(dir.x, 0.0, dir.y)
+	var l3 := Vector3(lft.x, 0.0, lft.y)
+	for k in n:
+		var d0 := going * k
+		var d1 := going * (k + 1)
+		var y := y0 + rise * (k + 1)
+		var yb := y0 + rise * k
+		# The riser (facing down the flight) and the tread on it.
+		_quad(p3.call(d0, -hw, yb), p3.call(d0, hw, yb), p3.call(d0, hw, y), p3.call(d0, -hw, y), -up3, riser_col)
+		_quad(p3.call(d0, -hw, y), p3.call(d0, hw, y), p3.call(d1, hw, y), p3.call(d1, -hw, y), Vector3.UP,
+				stone if k % 2 == 0 else stone.darkened(0.03))
+		(rec["treads"] as Array).append([d0, d1, y])
+		# A closed side: the stone face from the ground up to this tread.
+		for sd: int in [0, 1]:
+			var side: int = left if sd == 0 else right
+			if side != StairSide.CLOSED:
+				continue
+			var s := hw if sd == 0 else -hw
+			_quad(p3.call(d0, s, low), p3.call(d1, s, low), p3.call(d1, s, y), p3.call(d0, s, y), l3 * (1.0 if sd == 0 else -1.0), wall)
+	# The nosing line: rise over going from the first nosing (d 0, y0 + rise) to the landing strip.
+	var d_land := going * (n - 1)
+	var nose := func(d: float) -> float:
+		return y1 if d >= d_land else y0 + rise + (y1 - y0 - rise) * d / maxf(d_land, 0.001)
+	for k in n:
+		(rec["parapets"] as Array).append([going * k, nose.call(going * k)])
+	# Solid parapets: outer and inner faces, the sloped and the level coping, both ends.
+	for sd: int in [0, 1]:
+		var side: int = left if sd == 0 else right
+		if side != StairSide.PARAPET:
+			continue
+		var sg := 1.0 if sd == 0 else -1.0
+		var si := hw * sg
+		var so := (hw + cheek_w) * sg
+		var t0: float = nose.call(0.0) + parapet_h
+		var t1 := y1 + parapet_h
+		for face: Array in [[so, l3 * sg], [si, -l3 * sg]]:
+			var fs: float = face[0]
+			var fn: Vector3 = face[1]
+			_tri(p3.call(0.0, fs, low), p3.call(length, fs, low), p3.call(d_land, fs, t1), fn, wall,
+					Vector2(-1, -1), Vector2(-1, -1), Vector2(-1, -1), -1.0)
+			_tri(p3.call(0.0, fs, low), p3.call(d_land, fs, t1), p3.call(0.0, fs, t0), fn, wall,
+					Vector2(-1, -1), Vector2(-1, -1), Vector2(-1, -1), -1.0)
+			_tri(p3.call(d_land, fs, t1), p3.call(length, fs, low), p3.call(length, fs, t1), fn, wall,
+					Vector2(-1, -1), Vector2(-1, -1), Vector2(-1, -1), -1.0)
+		var cop := wall.lightened(0.08)
+		var slope_n := Vector3(-dir.x * (t1 - t0), maxf(d_land, 0.001), -dir.y * (t1 - t0)).normalized()
+		_quad(p3.call(0.0, si, t0), p3.call(0.0, so, t0), p3.call(d_land, so, t1), p3.call(d_land, si, t1), slope_n, cop)
+		_quad(p3.call(d_land, si, t1), p3.call(d_land, so, t1), p3.call(length, so, t1), p3.call(length, si, t1), Vector3.UP, cop)
+		_quad(p3.call(0.0, si, low), p3.call(0.0, so, low), p3.call(0.0, so, t0), p3.call(0.0, si, t0), -up3, wall)
+		_quad(p3.call(length, si, low), p3.call(length, so, low), p3.call(length, so, t1), p3.call(length, si, t1), up3, wall)
+		for k in n:
+			(rec["parapets"] as Array)[k] = [going * k, nose.call(going * k) + parapet_h]
+	if left != StairSide.PARAPET and right != StairSide.PARAPET:
+		rec["parapets"] = []
+	# Tube rails on posts that stand on the treads (at most 1.5 m apart along the pitch).
+	for bit: int in [1, 2, 4]:
+		if (rails & bit) == 0:
+			continue
+		var s := (hw - 0.15) if bit == 1 else (-(hw - 0.15) if bit == 2 else 0.0)
+		var posts := maxi(2, ceili(length / 1.5) + 1)
+		var prev := Vector3.ZERO
+		for i in posts:
+			var d := lerpf(going * 0.5, length - going * 0.5, float(i) / float(posts - 1))
+			var k := clampi(floori(d / going), 0, n - 1)
+			var ty := y0 + rise * (k + 1)
+			var ry: float = nose.call(d) + rail_h
+			_beam(p3.call(d, s, ty), p3.call(d, s, ry + 0.03), 0.05, PAL_IRON, false)
+			var at: Vector3 = p3.call(d, s, ry)
+			if i > 0:
+				_beam(prev, at, 0.05, PAL_IRON, false)
+			prev = at
+			(rec["posts"] as Array).append([d, ty])
+			(rec["rails"] as Array).append([d, ry])
+	# A pram ramp's channel: a concrete strip from the foot to the landing on the nosing line.
+	if channel > 0.0:
+		var c0 := channel - 0.12
+		var c1 := channel + 0.12
+		var cn := Vector3(-dir.x * (y1 - y0), length, -dir.y * (y1 - y0)).normalized()
+		_quad(p3.call(-0.05, c0, y0 + 0.02), p3.call(-0.05, c1, y0 + 0.02), p3.call(d_land, c1, y1 + 0.02),
+				p3.call(d_land, c0, y1 + 0.02), cn, stone.darkened(0.12))
+	_mode = keep
+	var plan := PackedVector2Array([foot - lft * hw, top - lft * hw, top + lft * hw, foot + lft * hw])
+	if right == StairSide.PARAPET:
+		plan[0] = foot - lft * (hw + cheek_w)
+		plan[1] = top - lft * (hw + cheek_w)
+	if left == StairSide.PARAPET:
+		plan[2] = top + lft * (hw + cheek_w)
+		plan[3] = foot + lft * (hw + cheek_w)
+	rec["plan"] = plan
+	kit_flights.append(rec)
+	return rec
 
 
 ## A ribbed glass rooflight over a straight or bent ridge in world plan. The eaves follow the
@@ -2776,6 +2935,139 @@ func kit_curtain_grid(u0: float, u1: float, cuts: Array, bays: int, glass: Color
 	_mode = previous_mode
 
 
+## A full-height cladding face from u0 to u1, y0 to y1 (absolute) with 3D piers standing `depth`
+## proud of recessed full-height glass openings (`slots`: array of [s0, s1] in local u, sorted).
+## Draws solid piers, a top header band `head_h` tall, optional base band `sill_h` tall, reveal
+## cheeks into each slot, and glass panes at _face + 0.04 in `glass_mode`. Zero internal overlap.
+## 12 triangles + 10 per slot (12 with sill_h > 0).
+func kit_slotted_wall(u0: float, u1: float, y0: float, y1: float, slots: Array, wall: Color,
+		glass: Color, glass_mode := M_GLASS, head_h := 3.0, sill_h := 0.0, depth := 0.45) -> void:
+	if u1 - u0 < 0.2 or y1 - y0 < 0.5:
+		return
+	var f := _face
+	var vf := f + depth
+	var vg := f + 0.04
+	var ym0 := y0 + maxf(sill_h, 0.0)
+	var ym1 := y1 - maxf(head_h, 0.0)
+	var n_front := Vector3(_b.x, 0.0, _b.y)
+	var n_right := Vector3(_a.x, 0.0, _a.y)
+	var shade_cheek := wall.darkened(0.14)
+	var shade_soffit := wall.darkened(0.28)
+	var shade_top := wall.darkened(0.08)
+	var keep := _mode
+	_mode = M_STONE
+	# Top header and optional base band across the whole width.
+	if head_h > 0.05 and ym1 < y1:
+		_kquad(u0, u1, ym1, y1, vf, wall)
+	if sill_h > 0.05 and ym0 > y0:
+		_kquad(u0, u1, y0, ym0, vf, wall)
+	# Outer left, right and top returns closing the pier plane back to `_face`.
+	var l0 := _w(u0, f)
+	var l1 := _w(u0, vf)
+	var r0 := _w(u1, f)
+	var r1 := _w(u1, vf)
+	_quad(Vector3(l0.x, y0, l0.y), Vector3(l1.x, y0, l1.y), Vector3(l1.x, y1, l1.y), Vector3(l0.x, y1, l0.y),
+			-n_right, shade_cheek)
+	_quad(Vector3(r1.x, y0, r1.y), Vector3(r0.x, y0, r0.y), Vector3(r0.x, y1, r0.y), Vector3(r1.x, y1, r1.y),
+			n_right, shade_cheek)
+	_quad(Vector3(l0.x, y1, l0.y), Vector3(r0.x, y1, r0.y), Vector3(r1.x, y1, r1.y), Vector3(l1.x, y1, l1.y),
+			Vector3.UP, shade_top)
+	# Piers and recessed glass slots between ym0 and ym1.
+	var cur := u0
+	for sl in slots:
+		var s0 := clampf(float(sl[0]), cur, u1)
+		var s1 := clampf(float(sl[1]), s0, u1)
+		if s0 - cur > 0.05:
+			_kquad(cur, s0, ym0, ym1, vf, wall)
+		if s1 - s0 > 0.05 and ym1 - ym0 > 0.1:
+			_kquad(s0, s1, ym0, ym1, vg, glass, glass_mode)
+			var sa0 := _w(s0, vg)
+			var sa1 := _w(s0, vf)
+			var sb0 := _w(s1, vg)
+			var sb1 := _w(s1, vf)
+			_quad(Vector3(sa1.x, ym0, sa1.y), Vector3(sa0.x, ym0, sa0.y), Vector3(sa0.x, ym1, sa0.y), Vector3(sa1.x, ym1, sa1.y),
+					n_right, shade_cheek)
+			_quad(Vector3(sb0.x, ym0, sb0.y), Vector3(sb1.x, ym0, sb1.y), Vector3(sb1.x, ym1, sb1.y), Vector3(sb0.x, ym1, sb0.y),
+					-n_right, shade_cheek)
+			if head_h > 0.05:
+				_quad(Vector3(sa0.x, ym1, sa0.y), Vector3(sb0.x, ym1, sb0.y), Vector3(sb1.x, ym1, sb1.y), Vector3(sa1.x, ym1, sa1.y),
+						Vector3.DOWN, shade_soffit)
+			if sill_h > 0.05:
+				_quad(Vector3(sa0.x, ym0, sa0.y), Vector3(sb0.x, ym0, sb0.y), Vector3(sb1.x, ym0, sb1.y), Vector3(sa1.x, ym0, sa1.y),
+						Vector3.UP, shade_top)
+		cur = s1
+	if u1 - cur > 0.05:
+		_kquad(cur, u1, ym0, ym1, vf, wall)
+	_mode = keep
+
+
+## Overhanging horizontal ring spandrels along a curved or polygonal `arc` (world points, centred
+## round `centre`) from y0 to y1 (absolute): `bands` solid rings `band_h` tall standing `proud`
+## metres radially out from `arc`, with shaded soffits, top ledges, closed ends and recessed glass
+## strips between them in `glass` / `glass_mode`. 12 + (6 * bands + 2 * (bands - 1)) per segment.
+func kit_ring_spandrels(arc: PackedVector2Array, centre: Vector2, y0: float, y1: float,
+		bands: int, band_h: float, col: Color, proud := 0.45,
+		glass := PAL_GLASS_NAVY, glass_mode := M_SKIN + float(S_MIRROR) / 16.0) -> void:
+	var n := arc.size()
+	if n < 2 or bands < 1 or y1 <= y0:
+		return
+	var total_h := y1 - y0
+	var gap := (total_h - float(bands) * band_h) / float(maxi(bands - 1, 1)) if bands > 1 else 0.0
+	var inner_pts := PackedVector2Array()
+	var outer_pts := PackedVector2Array()
+	var rads := PackedVector2Array()
+	for p in arc:
+		var r := (p - centre).normalized()
+		rads.append(r)
+		inner_pts.append(p + r * 0.04)
+		outer_pts.append(p + r * proud)
+	var shade_soffit := col.darkened(0.28)
+	var shade_top := col.darkened(0.08)
+	var shade_end := col.darkened(0.14)
+	var keep := _mode
+	var run := 0.0
+	for i in n - 1:
+		var ai := inner_pts[i]
+		var bi := inner_pts[i + 1]
+		var ao := outer_pts[i]
+		var bo := outer_pts[i + 1]
+		var seg_l := ai.distance_to(bi)
+		var out_n := ((rads[i] + rads[i + 1]) * 0.5).normalized()
+		var n3 := Vector3(out_n.x, 0.0, out_n.y)
+		for b in bands:
+			var ry0 := y0 + float(b) * (band_h + gap)
+			var ry1 := minf(ry0 + band_h, y1)
+			_mode = M_STONE
+			_quad(Vector3(ao.x, ry0, ao.y), Vector3(bo.x, ry0, bo.y), Vector3(bo.x, ry1, bo.y), Vector3(ao.x, ry1, ao.y),
+					n3, col)
+			_quad(Vector3(ai.x, ry0, ai.y), Vector3(bi.x, ry0, bi.y), Vector3(bo.x, ry0, bo.y), Vector3(ao.x, ry0, ao.y),
+					Vector3.DOWN, shade_soffit)
+			_quad(Vector3(ai.x, ry1, ai.y), Vector3(bi.x, ry1, bi.y), Vector3(bo.x, ry1, bo.y), Vector3(ao.x, ry1, ao.y),
+					Vector3.UP, shade_top)
+			if b < bands - 1 and gap > 0.05:
+				var gy0 := ry1
+				var gy1 := minf(ry1 + gap, y1)
+				_mode = glass_mode
+				_quad(Vector3(ai.x, gy0, ai.y), Vector3(bi.x, gy0, bi.y), Vector3(bi.x, gy1, bi.y), Vector3(ai.x, gy1, ai.y),
+						n3, glass, Vector2(run, gy0 - _g), Vector2(run + seg_l, gy0 - _g),
+						Vector2(run + seg_l, gy1 - _g), Vector2(run, gy1 - _g), y1 - _g)
+		run += seg_l
+	# End caps closing each overhanging ring cleanly at both arc ends.
+	_mode = M_STONE
+	for b in bands:
+		var ry0 := y0 + float(b) * (band_h + gap)
+		var ry1 := minf(ry0 + band_h, y1)
+		var t0 := (arc[0] - arc[1]).normalized()
+		var t1 := (arc[n - 1] - arc[n - 2]).normalized()
+		_quad(Vector3(inner_pts[0].x, ry0, inner_pts[0].y), Vector3(outer_pts[0].x, ry0, outer_pts[0].y),
+				Vector3(outer_pts[0].x, ry1, outer_pts[0].y), Vector3(inner_pts[0].x, ry1, inner_pts[0].y),
+				Vector3(t0.x, 0.0, t0.y), shade_end)
+		_quad(Vector3(outer_pts[n - 1].x, ry0, outer_pts[n - 1].y), Vector3(inner_pts[n - 1].x, ry0, inner_pts[n - 1].y),
+				Vector3(inner_pts[n - 1].x, ry1, inner_pts[n - 1].y), Vector3(outer_pts[n - 1].x, ry1, outer_pts[n - 1].y),
+				Vector3(t1.x, 0.0, t1.y), shade_end)
+	_mode = keep
+
+
 ## A shop front at u from y0 to y1 (absolute), 2 * `hw` wide: a frame in `frame`, a shop window
 ## and a door leaf (lit together by chance), a fascia band 0.7 tall over it in `fascia` (where
 ## the sign goes), and when `awning` is opaque a sloped awning 1.1 m out under the fascia.
@@ -3183,3 +3475,13 @@ func kit_sampler() -> void:
 	kit_face(0.0)
 	kit_terrace_rail(PackedVector2Array([Vector2(x0 + 142.0, z0), Vector2(x0 + 152.0, z0),
 			Vector2(x0 + 152.0, z0 - 6.0), Vector2(x0 + 142.0, z0 - 6.0)]), g + 10.0, 1.05, PAL_GLASS_PALE)
+	# Modern tower cladding sample (Atlas Tower, 2026-12-20): slotted pier wall and curved ring spandrels.
+	kit_front(Vector2(x0 + 152.0, z0), Vector2(x0 + 152.0, z0 - 6.0))
+	kit_slotted_wall(0.5, 5.5, g + 0.5, g + 9.5, [[1.5, 2.5], [3.5, 4.5]], PAL_WHITE_STONE, PAL_GLASS_NAVY, M_GLASS, 1.4, 0.0, 0.35)
+	var arc_c := Vector2(x0 + 156.5, z0 - 3.0)
+	var arc := PackedVector2Array()
+	for k in 4:
+		var ang := -PI * 0.35 + PI * 0.7 * float(k) / 3.0
+		arc.append(arc_c + Vector2(cos(ang), sin(ang)) * 2.2)
+	_prism(_circle(arc_c, 2.2, 8), g, g + 6.5, PAL_GLASS_NAVY, PAL_ROOF_GREY, M_SKIN + float(S_MIRROR) / 16.0, M_STONE)
+	kit_ring_spandrels(arc, arc_c, g + 6.5, g + 9.8, 2, 0.9, PAL_WHITE_STONE, 0.35, PAL_GLASS_NAVY)

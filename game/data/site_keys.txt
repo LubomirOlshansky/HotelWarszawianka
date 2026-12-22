@@ -487,6 +487,7 @@ dom_oficerski
 dom_parafialny_barbara
 dom_partii
 dom_pod_krolami
+dom_polonii
 dom_poselski
 dom_studencki_4
 dom_technika
@@ -1400,6 +1401,7 @@ targowa_east
 targowa_west_81
 targowa_west_83
 teatr
+teatr_narodowy
 teatr_polski
 teppera_duckerta
 teresy

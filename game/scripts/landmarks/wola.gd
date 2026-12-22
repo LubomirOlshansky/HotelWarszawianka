@@ -252,7 +252,6 @@ func _build_atelier(_site: Dictionary) -> void:
 	var beacons := PackedVector3Array([Vector3(bagno_beacon.x, _g + 55.77, bagno_beacon.y),
 			Vector3(core_beacon.x, _g + 56.97, core_beacon.y)])
 	kit_aviation(Array(beacons), 0.34)
-	aviation.append_array(beacons)
 	_atelier_podium(base, ground_ring, north)
 	_atelier_range_fronts(range_ring, tiers)
 	_atelier_terrace_fronts(tiers)
@@ -6722,7 +6721,6 @@ func _klif_tower(ring: PackedVector2Array) -> void:
 		var y := _g + (61.0 if uv.x > 20.0 else 60.5 if uv.x > 8.0 else KLIF_SHAFT_TOP)
 		beacons.append(Vector3(p.x, y + 0.23, p.y))
 	kit_aviation(beacons, 0.46)
-	aviation.append_array(PackedVector3Array(beacons))
 
 
 const KLIF_ROSE := Color("#ed5480")

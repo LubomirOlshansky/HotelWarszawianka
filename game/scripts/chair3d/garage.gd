@@ -10,16 +10,9 @@ extends Control
 const Words := preload("res://scripts/chair3d/words.gd")
 const Lang := preload("res://scripts/lang.gd")
 const PATH := "res://data/chair3d_garage.json"
-const INK := Color("#07392f")
-const DEEP := Color("#062c25")
-const MUTED := Color("#48665b")
-const PAPER := Color("#fff9e8")
-const GOLD := Color("#ffd07e")
-const RED := Color("#b1382d")
-const GOOD := Color("#1f7a4d")
-const REF_H := 390.0
-const NAMES := ["June Bell", "Nina Ford", "Omar Shah", "Martin Hale", "Bea Costa", "Elijah Brooks", "Priya Lane", "Leo Vega", "Denis Litvinov", "Arjun Mehta"]
-const COLOURS := ["#f9b851", "#ee755d", "#91bdec", "#ccc0f4", "#e9a1ca", "#82d3c4", "#b4d383", "#f2c37b", "#ff9c5a", "#c7b299"]
+const UiKit := preload("res://scripts/ui_kit.gd")
+const Motion := preload("res://scripts/chair3d/motion.gd")
+const Layout := preload("res://scripts/chair3d/layout.gd")
 
 static var _data := {}
 
@@ -27,27 +20,26 @@ var view: Node
 ## The equipped set and the wallet: {id, chair, kits {"chair": kit}, owned [chairs], balance}.
 var s := {"id": 8, "chair": 0, "kits": {}, "owned": [0, 1, 2], "balance": 0}
 var tab := 1
+var _tab_from := 1.0
+var _tab_at := 1.0
+var _tab_t := Motion.TAB
 var all_people := false
 ## The look (what the rack points at) and the pinned look: {id, chair, kit}.
 var look := {}
 var pinned := {}
 ## The look a BUY waits to be confirmed for ({} none).
 var confirm := {}
-var _hits := {}
-var _k := 1.0
-var _serif: SystemFont
-var _sans: Font
-var _bold: Font
+var layout := Layout.new()
+var motion := Motion.new()
+var focused := ""
+var _hits: Dictionary[String, Rect2] = {}
 
 
-func _init() -> void:
+func _ready() -> void:
 	mouse_filter = Control.MOUSE_FILTER_STOP
-	_serif = SystemFont.new()
-	_serif.font_names = PackedStringArray(["Georgia", "Noto Serif", "Times New Roman", "serif"])
-	_serif.font_weight = 700
-	_sans = load("res://fonts/ui/IBMPlexSans-Medium.ttf")
-	_bold = load("res://fonts/ui/IBMPlexSans-SemiBold.ttf")
+	UiKit.warm_fonts(self, [500, 600])
 	resized.connect(queue_redraw)
+	visibility_changed.connect(cancel_motion)
 
 
 static func data() -> Dictionary:
@@ -88,6 +80,8 @@ func open(state: Dictionary, at_tab := 1) -> void:
 	tab = 0
 	all_people = not int(s.get("id", 8)) in _options()
 	tab = at_tab
+	_tab_at = float(tab)
+	_tab_t = Motion.TAB
 	visible = true
 	_show()
 
@@ -154,161 +148,151 @@ func equip() -> void:
 
 
 func _draw() -> void:
-	_k = size.y / REF_H
-	_hits.clear()
-	var k := _k
-	var d := data()
-	var file := Rect2(14 * k, 10 * k, 300 * k, 318 * k)
-	draw_rect(Rect2(file.position + Vector2(4, 5) * k, file.size), Color(0, 0, 0, .18))
-	draw_rect(file, PAPER)
-	draw_rect(Rect2(file.position, Vector2(file.size.x, 4 * k)), DEEP)
-	var x := file.position.x + 14 * k
-	var right := file.end.x - 14 * k
-	var w := right - x
-	var y := file.position.y + 24 * k
-	_text(Words.w("equipment_allocation"), Vector2(x, y), 13, INK, _serif)
-	_text_right("38 / HR", Vector2(right - 26 * k, y), 8, MUTED)
-	var close := Rect2(right - 20 * k, y - 16 * k, 22 * k, 22 * k)
-	_text("×", close.position + Vector2(4, 17) * k, 18, INK, _bold)
-	_hits["close"] = close
-	y += 10 * k
-	var tabs := [Words.w("tab_driver"), Words.w("tab_chair"), Words.w("tab_kit")]
-	var tw := w / 3.0
-	for i in 3:
-		var tr := Rect2(x + i * tw, y, tw - 3 * k, 22 * k)
-		draw_rect(tr, DEEP if i == tab else Color(INK, .08))
-		draw_string(_bold, Vector2(tr.position.x, tr.get_center().y + 4 * k), str(tabs[i]), HORIZONTAL_ALIGNMENT_CENTER, tr.size.x, int(10 * k), PAPER if i == tab else INK)
-		_hits["tab%d" % i] = tr
-	y += 38 * k
+	layout.update(size)
+	if look.is_empty():
+		return
+	var opts := _options()
+	var g := layout.garage(opts.size(), tab == 0)
+	var sheet := g["sheet"]
+	var pt := layout.pt
+	var x := sheet.position.x + Layout.PAD * pt
+	var y := sheet.position.y
+	var w := sheet.size.x - 2.0 * Layout.PAD * pt
 	var id := int(look["id"])
 	var c := int(look["chair"])
 	var kit := int(look["kit"])
 	var own := _owned(c)
-	var roles := Words.list("roles")
-	var chairs := Words.list("chairs")
-	var kits: Array = d.get("kits", [])
-	var asset := ""
-	match tab:
-		0: asset = roles[id]
-		1: asset = Words.w("seating") + "   /   " + Words.w("owned" if own else "locked")
-		2: asset = Words.w("workshop_included")
-	_text(asset.to_upper(), Vector2(x, y), 8, MUTED, _bold)
-	if tab == 0:
-		var more := Rect2(right - 96 * k, y - 11 * k, 96 * k, 15 * k)
-		_text_right(Words.w("featured") if all_people else Words.w("all_employees_10"), Vector2(right, y), 8, INK)
-		_hits["people"] = more
-	y += 24 * k
-	var subject: String = [NAMES[id], chairs[c], _pick(kits[kit])][tab]
-	_text(subject, Vector2(x, y), 20, INK, _serif, w)
-	y += 16 * k
-	var file_line: Array = (d.get("files", []) as Array)[id]
-	var trait_line: String = [_pick(file_line[1]) + " · " + _pick(file_line[2]), _pick((d.get("benefits", []) as Array)[c]), _pick((d.get("upgrades", []) as Array)[kit])][tab]
-	_text(trait_line, Vector2(x, y), 9, INK, _sans, w)
-	y += 12 * k
-	# The rack.
-	var opts := _options()
-	var rw := (w - 36 * k) / opts.size()
-	var prev := Rect2(x, y, 16 * k, 30 * k)
-	var next := Rect2(right - 16 * k, y, 16 * k, 30 * k)
-	_text("‹", prev.position + Vector2(3, 22) * k, 18, INK, _bold)
-	_text("›", next.position + Vector2(3, 22) * k, 18, INK, _bold)
-	_hits["prev"] = prev
-	_hits["next"] = next
-	for j in opts.size():
-		var v := int(opts[j])
-		var cell := Rect2(x + 18 * k + j * rw, y, rw - 3 * k, 30 * k)
-		var on := v == int(look[_key()])
-		draw_rect(cell, DEEP if on else Color(INK, .08))
-		var label := ""
-		match tab:
-			0:
-				draw_rect(Rect2(cell.position + Vector2(3, 3) * k, Vector2(4 * k, cell.size.y - 6 * k)), Color(COLOURS[v]))
-				label = str(NAMES[v]).split(" ")[0] if opts.size() <= 4 else _initials(str(NAMES[v]))
-			1:
-				label = "%02d" % (v + 1)
-				if not _owned(v):  # locked: a red corner (the web game's lock)
-					draw_rect(Rect2(cell.end - Vector2(9, 9) * k, Vector2(6, 6) * k), RED)
-			2:
-				label = _pick(kits[v]).split(" ")[0]
-		draw_string(_bold, Vector2(cell.position.x, cell.get_center().y + 4 * k), label, HORIZONTAL_ALIGNMENT_CENTER, cell.size.x, int(9 * k), PAPER if on else INK)
-		_hits["opt%d" % v] = cell
-	y += 46 * k
-	var pairing: Array = [NAMES[id], chairs[c], _pick(kits[kit])]
-	pairing.remove_at(tab)
 	var base := equipped(s)
-	var current: bool = base["id"] == id and base["chair"] == c and base["kit"] == kit
-	_text("  ·  ".join(pairing), Vector2(x, y), 9, INK, _bold, w - 70 * k)
-	_text_right(Words.w("equipped") if current else Words.w("preview"), Vector2(right, y), 9, GOOD if current else MUTED)
-	y += 10 * k
-	# The numbers against the equipped set.
-	var m := ratings(id, c, kit)
-	var ref := ratings(int(base["id"]), int(base["chair"]), int(base["kit"]))
-	var names := [Words.w("metric_launch"), Words.w("metric_pace"), Words.w("metric_cornering"), Words.w("metric_stability")]
-	var units := ["s", "km/h", "km/h", "cm"]
-	var cw := w / 4.0
-	for j in 4:
-		var cell := Rect2(x + j * cw, y, cw - 4 * k, 46 * k)
-		draw_rect(cell, Color(INK, .06))
-		_text(str(names[j]), cell.position + Vector2(5, 12) * k, 7, MUTED, _bold, cell.size.x - 8 * k)
-		var val := float(m[j])
-		_text(("%.3f" if j == 0 else "%.1f") % val + " " + str(units[j]), cell.position + Vector2(5, 28) * k, 10, INK, _bold, cell.size.x - 8 * k)
-		var delta := snappedf(val - float(ref[j]), .001 if j == 0 else .01)
-		var better := delta < 0.0 if (j == 0 or j == 3) else delta > 0.0
-		var dtext := "—" if delta == 0.0 else ("%+.3f" if j == 0 else "%+.2f") % delta
-		_text(dtext, cell.position + Vector2(5, 41) * k, 8, MUTED if delta == 0.0 else (GOOD if better else RED), _bold)
-	y += 56 * k
-	_text(Words.w("vs_equipped"), Vector2(x, y), 7, MUTED, _sans, w)
-	y += 18 * k
-	# The ledger.
+	var current := base == look
 	var bal := int(s.get("balance", 0))
 	var cost := 0 if own else price(c)
 	var short := cost > bal
-	_text(Words.w("d_pln_available") % bal, Vector2(x, y), 10, INK, _bold)
-	var state := Words.w("owned") if own else (Words.w("locked_d_pln") % cost + "  ·  " + (Words.w("d_short") % (cost - bal) if short else Words.w("d_left") % (bal - cost)))
-	_text_right(state, Vector2(right, y), 9, RED if short else MUTED)
-	y += 12 * k
-	var bw := (w - 6 * k) * .5
-	_button(Rect2(x, y, bw, 32 * k), Words.w("test_drive"), PAPER, INK, "test", true)
-	var label := Words.w("done") if current else (Words.w("equip") if own else ((Words.w("confirm") if confirm == look else Words.w("buy_and_equip")) + " · %d %s" % [cost, Words.w("pln")]))
-	_button(Rect2(x + bw + 6 * k, y, bw, 32 * k), label, Color(DEEP, .35) if short else DEEP, PAPER, "" if short else "equip")
+	var d := data()
+	var chairs := Words.list("chairs")
+	var kits: Array = d["kits"]
+	var employee := Words.employee(id)
+	var subjects: Array[String] = [str(employee["name"]), chairs[c], _pick(kits[kit])]
+	var title_end: Rect2 = g["people"] if tab == 0 else g["close"]
+
+	_hits.clear()
+	layout.menu_sheet(self, sheet)
+	layout.label(self, Rect2(x, y + 8 * pt, title_end.position.x - x - 8 * pt, 34 * pt),
+		Words.w("equipment_allocation"), UiKit.T_SCREEN, UiKit.INK, HORIZONTAL_ALIGNMENT_LEFT, 2)
+	if tab == 0:
+		_button(g, "people", Words.w("featured" if all_people else "all_employees_10"))
+	_button(g, "close", "×")
+	var tabs := ["tab_driver", "tab_chair", "tab_kit"]
+	for i in 3:
+		_button(g, "tab%d" % i, Words.w(tabs[i]))
+	var tab_rect := g["tab0"]
+	var stride := g["tab1"].position.x - tab_rect.position.x
+	var underline := Rect2(tab_rect.position.x + _tab_at * stride + 6 * pt, tab_rect.end.y - 4 * pt,
+		tab_rect.size.x - 12 * pt, 2 * pt)
+	draw_rect(Layout.snap(underline), UiKit.GOLD)
+
+	var subject_w := g["prev"].position.x - x - 8 * pt
+	layout.label(self, Rect2(x, y + 108 * pt, subject_w, 27 * pt), subjects[tab], UiKit.T_SCREEN)
+	var file: Array = d["files"][id]
+	var traits := [_pick(file[1]) + " · " + _pick(file[2]), _pick(d["benefits"][c]), _pick(d["upgrades"][kit])]
+	layout.label(self, Rect2(x, y + 135 * pt, subject_w, 29 * pt), traits[tab], UiKit.T_META,
+		UiKit.SUB, HORIZONTAL_ALIGNMENT_LEFT, 2, 500)
+	_button(g, "prev", "‹")
+	_button(g, "next", "›")
+	for i in opts.size():
+		var v := int(opts[i])
+		var cell := g["cell%d" % i]
+		var active := v == int(look[_key()])
+		var label: String
+		match tab:
+			0: label = str(Words.employee(v)["initials"])
+			1: label = "%02d%s" % [v + 1, "" if _owned(v) else " ▪"]
+			_: label = _pick(kits[v]).get_slice(" ", 0)
+		layout.button(self, cell, label, false, true, active)
+		if tab == 0:
+			draw_rect(Layout.snap(Rect2(cell.position + Vector2(8, 40) * pt,
+				Vector2(cell.size.x - 16 * pt, 3 * pt))), Color(Words.employee(v)["colour"]))
+		_hits["opt%d" % v] = cell
+
+	_draw_ratings(Rect2(x, y + 216 * pt, w, 40 * pt), ratings(id, c, kit),
+		ratings(int(base["id"]), int(base["chair"]), int(base["kit"])))
+	var label := Words.w("done") if current else (Words.w("equip") if own else
+		Words.w("confirm" if confirm == look else "buy_and_equip") + " · %d %s" % [cost, Words.w("pln")])
+	_button(g, "test", Words.w("test_drive"))
+	_button(g, "equip", label if not short else Words.w("d_short") % (cost - bal), true, not short)
+
+	var account := Words.w("d_pln_available") % bal
+	var state := Words.w("equipped" if current else "preview")
+	if not own:
+		state = Words.w("locked_d_pln") % cost
+		if not short:
+			state += " · " + Words.w("d_left") % (bal - cost)
+	var role := Words.list("roles")[id] if tab == 0 else ""
+	if not role.is_empty():
+		state += " · " + role
+	var details := Rect2(x, y + 42 * pt, w, 18 * pt)
+	layout.label(self, details, account + "  ·  " + state, UiKit.T_LABEL, UiKit.SUB)
 
 
-func _button(r: Rect2, label: String, bg: Color, fg: Color, action: String, line := false) -> void:
-	draw_rect(r, bg)
-	if line:
-		draw_rect(r, Color(INK, .45), false, maxf(1.0, _k))
-	draw_string(_bold, Vector2(r.position.x, r.get_center().y + 4 * _k), label, HORIZONTAL_ALIGNMENT_CENTER, r.size.x, int(10 * _k), fg)
-	if action != "":
-		_hits[action] = r
+func _draw_ratings(r: Rect2, values: Array, ref: Array) -> void:
+	var names := ["metric_launch", "metric_pace", "metric_cornering", "metric_stability"]
+	var units := ["s", "km/h", "km/h", "cm"]
+	var pt := layout.pt
+	var cw := r.size.x / 4.0
+	for i in 4:
+		var cell := Layout.snap(Rect2(r.position + Vector2(i * cw, 0), Vector2(cw - 4 * pt, r.size.y)))
+		layout.panel(self, cell, UiKit.RAISED)
+		var inner := layout.inset(cell, 4)
+		layout.label(self, Rect2(inner.position, Vector2(inner.size.x, 21 * pt)),
+			Words.w(names[i]), UiKit.T_LABEL, UiKit.SUB, HORIZONTAL_ALIGNMENT_CENTER)
+		var value := float(values[i])
+		var delta := snappedf(value - float(ref[i]), .001 if i == 0 else .01)
+		var better := delta < 0.0 if i == 0 or i == 3 else delta > 0.0
+		var detail := "—" if delta == 0.0 else ("%+.3f" if i == 0 else "%+.2f") % delta
+		layout.label(self, Rect2(inner.position + Vector2(0, 21 * pt), Vector2(inner.size.x, 17 * pt)),
+			(("%.3f" if i == 0 else "%.1f") % value) + " " + units[i] + "  " + detail,
+			UiKit.T_LABEL, UiKit.SUB if delta == 0.0 else (UiKit.GO if better else UiKit.ALERT_TEXT),
+			HORIZONTAL_ALIGNMENT_CENTER)
 
 
-func _text(t: String, at: Vector2, px: int, c: Color, f: Font, width := -1.0) -> void:
-	draw_string(f, at, t, HORIZONTAL_ALIGNMENT_LEFT, width, int(px * _k), c)
+func _button(g: Dictionary[String, Rect2], action: String, label: String, primary := false,
+		enabled := true, selected := false) -> void:
+	layout.button(self, g[action], label, primary, enabled, selected or focused == action,
+		motion.inset(action, view != null and view.motion_reduced()))
+	if enabled:
+		_hits[action] = g[action]
 
 
-func _text_right(t: String, at: Vector2, px: int, c: Color) -> void:
-	var w := _bold.get_string_size(t, HORIZONTAL_ALIGNMENT_LEFT, -1, int(px * _k)).x
-	draw_string(_bold, at - Vector2(w, 0), t, HORIZONTAL_ALIGNMENT_LEFT, -1, int(px * _k), c)
+func cancel_motion() -> void:
+	motion.clear()
+	focused = ""
+	_tab_at = float(tab)
+	_tab_t = Motion.TAB
+	queue_redraw()
 
 
-static func _initials(n: String) -> String:
-	var p := n.split(" ")
-	return (p[0].left(1) + (p[1].left(1) if p.size() > 1 else "")).to_upper()
+func _process(dt: float) -> void:
+	if visible and _tab_t < Motion.TAB:
+		_tab_t += dt
+		_tab_at = float(tab) if view != null and view.motion_reduced() else lerpf(_tab_from, float(tab), Motion.out_cubic(_tab_t / Motion.TAB))
+		queue_redraw()
+	if visible and not motion.button.is_empty():
+		motion.step(dt, view != null and view.motion_reduced())
+		queue_redraw()
 
 
 func _gui_input(ev: InputEvent) -> void:
-	var at := Vector2.INF
-	if ev is InputEventMouseButton and ev.pressed and ev.button_index == MOUSE_BUTTON_LEFT:
-		at = ev.position
-	elif ev is InputEventScreenTouch and ev.pressed and not ProjectSettings.get_setting("input_devices/pointing/emulate_mouse_from_touch", true):
-		at = ev.position
-	if at == Vector2.INF:
-		return
-	accept_event()
-	for action: String in _hits:
-		if (_hits[action] as Rect2).has_point(at):
-			press(action)
-			return
+	var was := motion.source
+	var action := motion.pointer(ev, _hits)
+	if not action.is_empty():
+		activate(action)
+	if not was.is_empty() or not motion.source.is_empty():
+		accept_event()
+		queue_redraw()
+
+
+func activate(action: String) -> void:
+	press(action)
+	queue_redraw()
 
 
 ## A press by name (also the tests'): close, tab0..2, people, prev, next, optN, test, equip.
@@ -319,7 +303,13 @@ func press(action: String) -> void:
 			view.look_at(int(s.get("id", 8)), int(s.get("chair", 0)))
 			view.sheet_closed()
 	elif action.begins_with("tab"):
+		_tab_from = _tab_at
 		tab = int(action.substr(3))
+		if view != null and view.motion_reduced():
+			_tab_at = float(tab)
+			_tab_t = Motion.TAB
+		else:
+			_tab_t = 0.0
 		confirm = {}
 		queue_redraw()
 	elif action == "people":

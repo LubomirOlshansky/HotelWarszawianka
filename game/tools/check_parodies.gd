@@ -131,17 +131,24 @@ var _triple_n := 0
 
 func _check_rules() -> void:
 	# The card: a shop once a day, ten stamps a day, the 10th stamp the free hot dog.
-	var r := Storefronts.stamp_rule(3, [], 0)
+	var r := Storefronts.stamp_rule("n301", [], 0)
 	_expect(r["stamp"] and not r["free"], "stamp_rule: a first stamp %s" % r)
-	r = Storefronts.stamp_rule(3, [3], 1)
+	r = Storefronts.stamp_rule("n301", ["n301"], 1)
 	_expect(not r["stamp"], "stamp_rule: the same shop twice a day stamps (%s)" % r)
-	r = Storefronts.stamp_rule(4, [3], 9)
+	r = Storefronts.stamp_rule("n402", ["n301"], 9)
 	_expect(r["stamp"] and r["free"], "stamp_rule: the 10th stamp isn't the free one (%s)" % r)
 	var ten: Array = []
 	for k in Storefronts.STAMPS_DAY:
-		ten.append(100 + k)
-	r = Storefronts.stamp_rule(5, ten, 2)
+		ten.append("n%d" % (100 + k))
+	r = Storefronts.stamp_rule("n5", ten, 2)
 	_expect(not r["stamp"], "stamp_rule: an 11th stamp in a day (%s)" % r)
+	# A save from before the ids (today's list held list positions): the old entries match no id
+	# but still count toward the day's ten until midnight.
+	r = Storefronts.stamp_rule("n3", [3, 7], 2)
+	_expect(r["stamp"], "stamp_rule: an old position entry blocks a shop by id (%s)" % r)
+	var old_nine: Array = [0, 1, 2, 3, 4, 5, 6, 7, 8, 9]
+	r = Storefronts.stamp_rule("n3", old_nine, 2)
+	_expect(not r["stamp"], "stamp_rule: ten old position entries do not fill the day (%s)" % r)
 	# The detour passenger: half a star once.
 	var rr := RideRules.new()
 	var b0 := rr.bonus
@@ -174,18 +181,18 @@ func _check_picks(sf: Storefronts, data: Dictionary, book: Notebook, graph: Lane
 				_triple_n += 1
 			continue
 		plain.append(r)
-		_expect(s.get("real", false), "Frogs at %.0f, %.0f is not a real convenience shop" % [r.x, r.y])
-		_expect(not Storefronts.on_landmark(lm, s["bld"]), "Frogs at %.0f, %.0f on a landmark" % [r.x, r.y])
-	for i in plain.size():
-		for k in range(i + 1, plain.size()):
-			_expect(plain[i].distance_to(plain[k]) >= Storefronts.SPACING - 0.01, "Frogs %.0f m apart at %.0f, %.0f" % [plain[i].distance_to(plain[k]), plain[i].x, plain[i].y])
-	# Every plain Frogs is a `fr` convenience poi of the data.
-	var fr_pois := 0
-	for p: Dictionary in data.get("pois", []):
-		fr_pois += int(str(p.get("k", "")) == "convenience" and int(p.get("fr", 0)) == 1)
-	# 80 % rounded down: the 70 m spacing alone decides the last one or two (map review C, 2026-11-02:
-	# with Złota car-free a corner shop's door moved round to Zgoda and the pick came to 130 of 163).
-	_expect(plain.size() >= floori(fr_pois * 0.8) and plain.size() <= fr_pois, "Frogs: %d plain of %d convenience pois with fr" % [plain.size(), fr_pois])
+		# chain-shops plan v2 PR 2: every plain Frogs is a placed FROGS of the store table (its id,
+		# its door), so the stamp stop stands at the front the city builder drew
+		_expect(s.get("real", false) and s.get("table", false), "Frogs at %.0f, %.0f is not a store of the chain table" % [r.x, r.y])
+		_expect(str(s.get("id", "")).length() > 1 and str(s["id"]).substr(1).is_valid_int(), "Frogs at %.0f, %.0f: id %s is no OSM id" % [r.x, r.y, s.get("id", "")])
+	# Every placed FROGS of the table stands (no 70 m thinning of real stores, plan v2's default) and
+	# every Frogs has its own id (the stamps are kept by id).
+	var placed_frogs := Storefronts.table_frogs(Storefronts.CHAIN_STORES_PATH).size()
+	_expect(plain.size() == placed_frogs, "Frogs: %d plain of %d placed FROGS in the store table" % [plain.size(), placed_frogs])
+	var ids := {}
+	for s in sf.shops:
+		_expect(not ids.has(s["id"]), "Frogs: id %s twice" % s["id"])
+		ids[s["id"]] = true
 	for id: String in Storefronts.TRIPLES:
 		_expect(int(per_triple.get(id, 0)) == 3, "triple corner %s: %d Frogs (want 3)" % [id, per_triple.get(id, 0)])
 		var angs: Array[float] = []
@@ -221,8 +228,8 @@ func _check_picks(sf: Storefronts, data: Dictionary, book: Notebook, graph: Lane
 	var walled := 0
 	var n := 0
 	for s in sf.shops:
-		if s.has("corner"):
-			continue
+		if s.has("corner") or s.get("table", false):
+			continue   # a table store's wall is fitted and checked by tools/chain_stores.py
 		n += 1
 		if _hit_building(grid, data["buildings"], s["road"], s["bld"], Storefronts.RAY_FAR, Storefronts.SHOP_ROOF):
 			walled += 1
@@ -296,6 +303,12 @@ func _check_picks(sf: Storefronts, data: Dictionary, book: Notebook, graph: Lane
 	_expect(roofs == 13, "Leżaks: %d on a shelter roof (want 13)" % roofs)
 	for m in sf.metros:
 		_expect(str(m["station"]) != "", "a metro entrance without a station")
+		# Rondo ONZ's entrances are the mw_onz site's wells and OSM lift boxes: no generic tent, wall or
+		# lift prop of Storefronts stands in the station's box (F 2026-12-20, "unclear blocks").
+		if str(m["station"]) == "Rondo ONZ":
+			var mp: Vector3 = m["at"]
+			_expect(not Storefronts.in_onz_wells_box(mp.x, mp.z) or m["form"] == "none",
+				"Rondo ONZ metro prop (%s) at %.0f,%.0f over the mw_onz wells" % [m["form"], mp.x, mp.z])
 	for id: String in Storefronts.NAMED_STANDS:
 		_expect(at.has(id), "named kebab stand %s: no place" % id)
 	for id: String in Storefronts.STAND_TAGS:

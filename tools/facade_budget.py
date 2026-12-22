@@ -60,6 +60,8 @@ COST = {
     "ribbon": (4, 2, "bays"),
     "curtain_grid": (2, 2, "panes"),
     "curtain": (2, 2, "panes and mullions"),
+    "slotted_wall": (12, 10, "slots"),
+    "ring_spandrels": (12, 22, "arc segments"),
     "chimney": (12, 0, ""),
     "roof_parapet": (24, 0, ""),
     "panes": (2, 0, ""),               # kit_panes: one bare lit pane

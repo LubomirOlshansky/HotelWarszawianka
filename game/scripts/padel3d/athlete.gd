@@ -108,6 +108,7 @@ func setup(key: String, moves: Motion) -> void:
 		mat.set_shader_parameter("cloth", (m.mesh.surface_get_material(0) as BaseMaterial3D).albedo_texture)
 		Cast.dress(key, mat)
 		m.material_override = mat
+		Cast.shape(key, m, _bones)
 		# The bones move far from the rest pose the box was measured in.
 		m.custom_aabb = AABB(Vector3(-2, -1, -2), Vector3(4, 4, 4))
 	for i in _bones.get_bone_count():
@@ -397,6 +398,12 @@ func _shape(ticks: float) -> void:
 	_cheer = move_toward(_cheer, 1.0 if cheer else 0.0, ticks / 26.0)
 	if _cheer > 0.0:
 		_raise_arm(smoothstep(0.0, 1.0, _cheer))
+	if _struck and _fade > 0.0 and absf(_ticks) < 12.0:
+		# Keep the body transition while the hitting hand meets the ball through a late swing change.
+		var near := exp(-_ticks * _ticks / 81.0)
+		var hand := _contact - _hand_basis(_pose, 12) * (FACE[_hand] as Vector3)
+		for k in 3:
+			_pose[12 + k] = lerpf(_pose[12 + k], hand[k], near)
 
 
 ## The racket sinks to the side and the open hand goes up beside the head, waving a little.
@@ -463,7 +470,7 @@ func _skeleton(ticks: float) -> void:
 	var stretch := _three(_pose, 12) - (root + spine + chest * (_rest[&"arm1"] - _rest[&"chest"]))
 	var over := stretch.length() - (UPPER_ARM + FOREARM) * 0.99
 	if over > 0.0:
-		root += stretch.normalized() * minf(over, 0.45)
+		root += stretch.normalized() * minf(over, 0.52)
 	# ...unless the ball is above them: then both feet leave the court.
 	hop = _short(root, hips, ankles) if over > 0.0 else 0.0
 	ankles[0].y += hop

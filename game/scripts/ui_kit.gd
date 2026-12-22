@@ -56,6 +56,8 @@ const OUTLINE := Color("#1d1b19")
 
 ## Action. The one gold (replaces #f0b429, #ffe27a, #f2d34a).
 const GOLD := Color("#ffd23f")
+## Circle Back’s overtime charge and ghost.
+const OFFICE := Color("#a8f0dd")
 const GOLD_PRESS := Color("#d9b235")
 ## A chosen tab, toggle or row: gold at 22 % under a gold edge.
 const GOLD_TINT := Color(1.0, 0.824, 0.247, 0.22)
@@ -83,6 +85,8 @@ const T_BANNER := 44.0
 const T_CLOCK := 22.0
 const T_HINT := 18.0
 const T_TITLE := 17.0
+## The toast's wrap width (points): hud.gd draws it, street_meet.gd fits its gap line to it.
+const TOAST_W := 420.0
 const T_BODY := 15.0
 const T_META := 14.0
 const T_SUB := 13.0
@@ -126,6 +130,7 @@ const NAV_CAR := Color("#ff4f6d")
 const T_NAME := 17.0
 const T_SCREEN := 20.0
 const T_SPEED := 26.0
+const T_WORDMARK := 36.0
 
 ## v2 geometry (points): HIT_MIN (the smallest hit area) and BUTTON_H are declared once, above; the one main action:
 const PRIMARY_H := 52.0
@@ -137,14 +142,18 @@ const FONT_DIR := "res://fonts/ui/"
 const FONT_FILES := {400: "IBMPlexSans-Regular.ttf", 500: "IBMPlexSans-Medium.ttf", 600: "IBMPlexSans-SemiBold.ttf"}
 
 
+const WORDMARK_FONT := "IBMPlexSerif-Bold.ttf"
+
+
 ## The UI font at `weight` (400, 500 or 600; others take the nearest). The engine caches the load,
 ## so every caller shares one FontFile. The engine's own font backs it for glyphs Plex lacks (★ ☀).
-static func font_for(weight := 500) -> Font:
+static func font_for(weight := 500, wordmark := false) -> Font:
 	var best := 500
 	for w: int in FONT_FILES:
 		if absi(w - weight) < absi(best - weight):
 			best = w
-	var f := load(FONT_DIR + str(FONT_FILES[best])) as FontFile
+	var file := WORDMARK_FONT if wordmark else str(FONT_FILES[best])
+	var f := load(FONT_DIR + file) as FontFile
 	if f == null:
 		return ThemeDB.fallback_font
 	if f.fallbacks.is_empty() and ThemeDB.fallback_font != null and ThemeDB.fallback_font != f:
@@ -156,17 +165,22 @@ static func font_for(weight := 500) -> Font:
 ## A56 an imported font drawn with draw_string showed solid blocks until a Label had used it (14 Dec).
 ## A script that paints Plex itself calls this first (check_ui_kit IMMEDIATE_FONT; phone check
 ## 22zzpadelfont1 confirms it on the phone).
-static func warm_fonts(parent: Node, weights: Array) -> void:
+static func warm_fonts(parent: Node, weights: Array, wordmark := "") -> void:
+	if not wordmark.is_empty():
+		_warm_font(parent, font_for(700, true), wordmark)
 	for w: int in weights:
-		var l := Label.new()
-		# Polish letters by code point: glyphs to load, not words to translate.
-		l.text = "Aa0" + String.chr(0x0105) + String.chr(0x0119)
-		l.add_theme_font_override("font", font_for(w))
-		l.add_theme_font_size_override("font_size", 14)
-		l.modulate = Color(1, 1, 1, 0.02)
-		l.mouse_filter = Control.MOUSE_FILTER_IGNORE
-		l.position = Vector2(-2.0, -2.0)
-		parent.add_child(l)
+		_warm_font(parent, font_for(w), "Aa0" + String.chr(0x0105) + String.chr(0x0119))
+
+
+static func _warm_font(parent: Node, font: Font, sample: String) -> void:
+	var l := Label.new()
+	l.text = sample
+	l.add_theme_font_override("font", font)
+	l.add_theme_font_size_override("font_size", 14)
+	l.modulate = Color(1, 1, 1, 0.02)
+	l.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	l.position = Vector2(-2.0, -2.0)
+	parent.add_child(l)
 
 
 ## The title font (Pixelify Sans, OFL, game/fonts/title with its licence; Polish and Ukrainian
@@ -450,7 +464,7 @@ static func rail_rect(size: Vector2, pt: float, radius: float) -> Rect2:
 	return Rect2(radius * pt, pt, size.x - (radius + R_SHEET) * pt, RAIL * pt)
 
 
-static func _rail(ci: CanvasItem, rect: Rect2) -> void:
+static func draw_rail(ci: CanvasItem, rect: Rect2) -> void:
 	var r := rect.size.y * 0.5
 	if rect.size.x <= 2.0 * r:
 		return
@@ -488,7 +502,7 @@ static func _surface(ci: CanvasItem, size: Vector2, pt: float, ticket: bool, rai
 		return
 	ci.draw_colored_polygon(_perimeter(size, pt, ticket, 0.0), fill)
 	if rail:
-		_rail(ci, rail_rect(size, pt, R_TICKET if ticket else R_SHEET))
+		draw_rail(ci, rail_rect(size, pt, R_TICKET if ticket else R_SHEET))
 	var outline := _perimeter(size, pt, ticket, pt * 0.5)
 	outline.append(outline[0])
 	ci.draw_polyline(outline, LINE2, pt, true)
