@@ -346,7 +346,8 @@ func _over() -> float:
 ## room, in this order: the app tiles get lower (never under 44 pt; Codex review of the one offer PR 5),
 ## the story SMS keeps two lines, the home bar goes (a tap outside, the phone button or Back puts
 ## the phone away as well), another friend's missed call folds into a named callback in the status
-## row (in the title's place), the SMS keeps one line, and last the next suggestion goes (ZADANIA
+## row (in the title's place), the SMS keeps one line, the unread messages fold into the title's place
+## if it is still free, and last the next suggestion goes (ZADANIA
 ## stays on its tile; work under way never gives way). Recheck the SMS and bar before growing tiles
 ## into the room freed by a later step.
 func _fit_home(tiles: GridContainer, apps: Array, misses: Array) -> void:
@@ -367,13 +368,15 @@ func _fit_home(tiles: GridContainer, apps: Array, misses: Array) -> void:
 		_missed_chip(missed[0] as Button, misses[0])
 	if _over() > 0.0 and sms != null:
 		sms.max_lines_visible = 1
+	var unread_row := _body.get_node_or_null("unread") as Button
+	if _over() > 0.0 and unread_row != null and _body.get_node("status").has_node("title"):
+		unread_row = _unread_chip(unread_row)
 	var nx := _body.get_node_or_null("next_ticket")
 	if _over() > 0.0 and nx != null:
 		_body.remove_child(nx)
 		nx.queue_free()
-	var unread_row := _body.get_node_or_null("unread")
 	if _over() > 0.0 and unread_row != null:
-		_body.remove_child(unread_row)
+		unread_row.get_parent().remove_child(unread_row)
 		unread_row.queue_free()
 	_restore_sms_lines(sms, 2)
 	if bar != null:
@@ -916,6 +919,23 @@ func _missed_chip(row: Button, entry: Dictionary) -> void:
 	head.queue_free()
 	_body.remove_child(row)
 	row.queue_free()
+
+
+## The crowded home puts the unread messages in the status strip, so a missed radio joke never pushes
+## the next suggestion out of the phone.
+func _unread_chip(row: Button) -> Button:
+	var strip := _body.get_node("status") as HBoxContainer
+	var head := strip.get_node("title")
+	(strip.get_child(0) as Control).size_flags_horizontal = Control.SIZE_SHRINK_BEGIN
+	_body.remove_child(row)
+	row.add_theme_font_size_override("font_size", UiKit.px(UiKit.T_META * Access.text_scale, pt))
+	row.clip_text = true
+	row.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	strip.add_child(row)
+	strip.move_child(row, head.get_index())
+	strip.remove_child(head)
+	head.queue_free()
+	return row
 
 
 ## Screens v3: a missed call: the caller's face, "Nieodebrane: Mati" in red, ODDZWOŃ › on the right.
