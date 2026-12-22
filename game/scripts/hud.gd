@@ -616,12 +616,7 @@ var _stick_origin := Vector2.ZERO
 var _stick_point := Vector2.ZERO
 ## The slider loop: when the stick's thumb came down (ms), for the knob's growth.
 var _stick_down_ms := 0
-## DEV „Czucie jazdy" centre (feel_tune.gd TRIAL, F 2026-12-13): a thumb that landed on the hinted
-## strip keeps the strip's centre until it lifts (`_strip_to`), and is never taken into a pinch; a
-## floating thumb runs STRIP_OVER pt past the end before the centre follows. Astra 6.3: 60 pt right
-## and back to the start used to leave the floating centre shifted, so "straight" steered 27 % left.
-const FeelTune := preload("res://scripts/feel_tune.gd")
-const STRIP_OVER := 14.0
+## The steering thumb landed on the hinted strip: it is never taken into a pinch.
 var _strip_anchor := false
 ## The controls plan PR 2: a second finger that may become a pinch with the steering thumb (-1 none),
 ## and the span between them when it came down.
@@ -5727,23 +5722,14 @@ func _near_pedals(p: Vector2) -> bool:
 			or (nitro_owned and p.distance_to(_nitro_centre()) < NITRO_R * pt + near)
 
 
-## The steering strip: left / right only; its centre follows a thumb that runs past the end.
+## The steering strip: left / right only. Its centre stays put until the thumb lifts, and travel stops
+## at the strip's end, so the thumb back where it started always steers straight (F 2026-12-22). A
+## centre that followed the thumb left 7 / 27 / 85 % of lock the wrong way after a 50 / 60 / 80 pt swipe.
 func _strip_to(p: Vector2) -> void:
 	var radius := STICK_R * pt
-	var dx := p.x - _stick_origin.x
-	if FeelTune.trial.has("centre"):
-		var over := 0.0 if _strip_anchor else STRIP_OVER * pt
-		if not _strip_anchor and absf(dx) > radius + over:
-			_stick_origin.x += signf(dx) * (absf(dx) - radius - over)
-			dx = p.x - _stick_origin.x
-		dx = clampf(dx, -radius, radius)
-		_stick_point = Vector2(_stick_origin.x + dx, _stick_origin.y)
-		stick = Vector2(dx / radius, 0.0)
-		return
-	if absf(dx) > radius:
-		_stick_origin.x += signf(dx) * (absf(dx) - radius)
-	_stick_point = Vector2(p.x, _stick_origin.y)
-	stick = Vector2((_stick_point.x - _stick_origin.x) / radius, 0.0)
+	var dx := clampf(p.x - _stick_origin.x, -radius, radius)
+	_stick_point = Vector2(_stick_origin.x + dx, _stick_origin.y)
+	stick = Vector2(dx / radius, 0.0)
 
 
 ## The slider loop: whether `p` is on the hinted strip (its plate and STRIP_HINT_GRACE round it),
@@ -5985,12 +5971,18 @@ func _input(event: InputEvent) -> void:
 				_stick_down_ms = Time.get_ticks_msec()
 				_strip_anchor = false
 				if scheme == CLASSIC and not flying and _on_strip_hint(touch.position):
-					_strip_anchor = FeelTune.trial.has("centre")
+					_strip_anchor = true
 					# The slider loop (tester 2026-12-05: "the slider should move left and right"):
 					# a thumb that lands on the hinted strip steers from the strip's own centre,
 					# so a touch on its arrow steers that way at once (before, the strip centred
 					# under the thumb wherever it landed, so a tap on an arrow steered zero).
 					_stick_origin = Vector2(_strip_hint_centre().x, touch.position.y)
+					_strip_to(touch.position)
+				elif scheme == CLASSIC and not flying:
+					# The centre no longer follows the thumb, so a strip begun at the screen's edge
+					# keeps its whole travel on the glass: both ways still reach full lock.
+					var reach := STICK_R * pt
+					_stick_origin.x = clampf(touch.position.x, reach, maxf(reach, _screen.x - reach))
 					_strip_to(touch.position)
 			elif touch.position.y > _row_bottom():
 				# The follow-camera loop: a second finger while the stick's finger has hardly moved
