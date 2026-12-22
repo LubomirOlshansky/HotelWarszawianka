@@ -49,4 +49,6 @@ its head and tail lamps' points.
 - Left out: the taxi strip on Smolna's west side; red cars (the parked paints have no red).
 
 ## Done
-See the PR. Owed: F's word on the result.
+Pull request of 2026-12-22. Drive: three lines up the aisles in `check_stuck_spots.gd`, both city
+paths. Draw calls beside the lot (1280x720, `--probe --at=101,93 --heading=70`, prebuilt): night
+99 before, 100 after; day 122 before, 124 after. Owed: F's word on the result.
