@@ -760,10 +760,17 @@ func _panel_step(dt: float) -> void:
 func _panel_geometry() -> Array:
 	var area := _area()
 	var w := minf(PANEL_W, area.size.x / pt * PANEL_SHARE)
+	var hud := get_parent()
+	var slot := Rect2()
+	if hud != null and hud.get("one_line") == true:
+		slot = hud.line_slot()
+		w = slot.size.x / pt
 	var m := _measure(_cur, w - PAD * 2.0 - FACE - FACE_GAP)
 	m["size"].x = w * pt
 	var size: Vector2 = m["size"]
 	var rect := Rect2(Vector2(area.position.x + (area.size.x - size.x) * 0.48, area.end.y - size.y - 4.0 * pt), size)
+	if slot.size.x > 0.0:
+		rect.position = Vector2(slot.position.x, slot.position.y - size.y)
 	return [rect, m]
 
 

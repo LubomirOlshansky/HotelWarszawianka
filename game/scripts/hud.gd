@@ -1375,6 +1375,9 @@ func _layout() -> void:
 	_taken.append(_speed_rect())
 	_taken.append_array(_pedal_rects())
 	_status.visible = bool(_wants.get(_status, false))
+	if one_line:
+		for box: PanelContainer in _line_boxes():
+			_dress_line(box)
 	if _status.visible:
 		_status.position = Vector2(_safe.end.x - EDGE * pt - _status.size.x, _top_y).round()
 		_placed[_status] = _status.get_rect()
@@ -1448,6 +1451,73 @@ func _layout() -> void:
 	_layout_next_line()
 	if call_visible() and is_instance_valid(_card_owner) and _card_owner.has_method("ring_shown"):
 		_card_owner.ring_shown()
+
+
+## One place for every line of text while driving (F 2026-12-22: "messages appear at random, wherever
+## there is room"): the bottom centre, behind the car, between the steering and the pedals. The radio,
+## a find, a landmark, a job's feedback and a person all speak from here, one at a time.
+var one_line := false
+const LINE_W := 360.0
+const LINE_MIN_W := 236.0
+const LINE_ICON := 28.0
+
+
+func _line_boxes() -> Array:
+	return [_toast_box, _ticker, _note, _info_card]
+
+
+## The slot's x and width: the room round the middle that the thumbs' controls leave, in every layout.
+func line_slot() -> Rect2:
+	var cx := _safe.get_center().x
+	var half := LINE_W * 0.5 * pt
+	for r in _pedal_rects():
+		if r.end.y < _bottom_y - 90.0 * pt:
+			continue
+		half = minf(half, (r.position.x - cx if r.get_center().x > cx else cx - r.end.x) - GAP * pt)
+	half = maxf(half, LINE_MIN_W * 0.5 * pt)
+	return Rect2(roundf(cx - half), _bottom_y, roundf(half * 2.0), 0.0)
+
+
+## The same box for every speaker: a round mark on the left says who talks, the words beside it.
+func _dress_line(box: PanelContainer) -> void:
+	var w := line_slot().size.x
+	if not box.has_meta("line"):
+		var st := UiKit.box(UiKit.CARD, UiKit.EDGE, pt, UiKit.R_CARD, 1.0, 8.0)
+		st.content_margin_left = (LINE_ICON + 18.0) * pt
+		st.content_margin_right = 12.0 * pt
+		box.add_theme_stylebox_override("panel", st)
+		box.set_meta("line", true)
+		box.draw.connect(_draw_line_mark.bind(box))
+	for l: Label in box.find_children("*", "Label", true, false):
+		l.horizontal_alignment = HORIZONTAL_ALIGNMENT_LEFT
+		l.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+		l.custom_minimum_size.x = w - (LINE_ICON + 30.0) * pt
+		if l.visible and l != _note_title and l != _info_en:
+			l.add_theme_font_size_override("font_size", _px((16.0 if l != _info_pl else 14.0) * Access.text_scale))
+	box.reset_size()
+
+
+func _draw_line_mark(box: PanelContainer) -> void:
+	var r := LINE_ICON * 0.5 * pt
+	var c := Vector2(9.0 * pt + r, box.size.y * 0.5)
+	var tint: Color = {_toast_box: UiKit.GOLD, _ticker: UiKit.NEON_PINK, _note: UiKit.NEON_CYAN, _info_card: UiKit.NEON_CYAN}[box]
+	box.draw_circle(c, r, Color(tint, 0.2), true, -1.0, true)
+	box.draw_arc(c, r - 0.75 * pt, 0.0, TAU, 40, tint, 1.5 * pt, true)
+	if box == _ticker:  # a note
+		for x: float in [-3.5, 4.5]:
+			box.draw_circle(c + Vector2(x, 5.0) * pt, 2.7 * pt, tint, true, -1.0, true)
+			box.draw_line(c + Vector2(x + 2.0, 5.0) * pt, c + Vector2(x + 2.0, -6.0) * pt, tint, 1.6 * pt, true)
+		box.draw_line(c + Vector2(-1.5, -6.0) * pt, c + Vector2(6.5, -6.0) * pt, tint, 3.0 * pt, true)
+	elif box == _toast_box:  # the job: a map pin
+		var at := c + Vector2(0.0, -2.0) * pt
+		box.draw_circle(at, 5.2 * pt, tint, true, -1.0, true)
+		box.draw_colored_polygon(PackedVector2Array([at + Vector2(-4.6, 2.4) * pt, at + Vector2(4.6, 2.4) * pt, at + Vector2(0.0, 9.6) * pt]), tint)
+		box.draw_circle(at, 1.9 * pt, UiKit.CARD, true, -1.0, true)
+	else:  # a find: a star
+		var star := PackedVector2Array()
+		for i in 10:
+			star.append(c + Vector2.UP.rotated(TAU * i / 10.0) * (8.0 if i % 2 == 0 else 3.6) * pt)
+		box.draw_colored_polygon(star, tint)
 
 
 ## Large text (2026-11-02): a panel that must show (cards and banners) and found
@@ -1649,6 +1719,9 @@ func _spots(c: Control, s: Vector2) -> Array:
 		return [[top, DOWN], [beside, DOWN]]
 	if _panel_spots.get(c, "") == "bottom":
 		return [[bottom, UP], [beside_low, UP]]
+	if one_line and c == _card and (_card_side or _call_mode):
+		# A question always stands under the job's row, whether a job is on or not: the clock and its ✕ stay.
+		return [[Vector2(_safe.end.x - EDGE * pt - s.x, _top_y + _status.size.y + GAP * pt), DOWN]]
 	if c == _card and _card_side:
 		var right := Vector2(_safe.end.x - EDGE * pt - s.x, _top_y)
 		return [[right, DOWN], [Vector2(col, _col_y), DOWN]] if _card_optional else [[right, DOWN]]
@@ -1661,6 +1734,10 @@ func _spots(c: Control, s: Vector2) -> Array:
 		return [[bottom, UP], [beside_low, UP]] if _card_bottom else [[high, DOWN], [beside, DOWN]]
 	if c == _challenge:
 		return [[bottom, UP], [beside_low, UP]]
+	if one_line and c in _line_boxes():
+		if bool(_wants.get(_challenge, false)):
+			return []  # a rival's button has the slot; the line waits for it
+		return [[Vector2(line_slot().position.x, _bottom_y - s.y), UP]]
 	if c == _toast_box:
 		return [[bottom, UP], [beside_low, UP], [top, DOWN]]
 	if c == _banner:
