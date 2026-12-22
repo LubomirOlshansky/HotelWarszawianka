@@ -51,6 +51,8 @@ const PATH := "user://save.cfg"
 const MEET_POT_KEY := "meet_pending_pot"
 ## An accepted drag rematch's stake and whether a completed loss earned it.
 const MEET_REMATCH_KEY := "meet_rematch"
+## The accepted night's tier and, after the pack race, its finishing place and stake.
+const MEET_NIGHT_KEY := "meet_night"
 ## Legacy chapter number of the friend who should call first after a story result.
 const OWED_CHAPTER_KEY := "qowed"
 ## Stable chapter ID of the friend who should call first after a story result.
@@ -259,7 +261,13 @@ func load_save() -> void:
 	for key in (cfg.get_section_keys("jobs") if cfg.has_section("jobs") else PackedStringArray()):
 		jobs[key] = _num(cfg.get_value("jobs", key, 0), 0)
 	for key in (cfg.get_section_keys("best") if cfg.has_section("best") else PackedStringArray()):
-		best[key] = _num(cfg.get_value("best", key, 0.0), 0.0)
+		var value: Variant = cfg.get_value("best", key, 0.0)
+		if key.begins_with("chair_gp_floor38_f2_") or key.begins_with("chair_gp_lap_floor38_f2_"):
+			var limit := 3600.0 if key.begins_with("chair_gp_lap_") else 10800.0
+			if (value is int or value is float) and value >= 1.0 and value <= limit:
+				best[key] = snappedf(float(value), 0.001)
+		else:
+			best[key] = _num(value, 0.0)
 	for key in (cfg.get_section_keys("eggs") if cfg.has_section("eggs") else PackedStringArray()):
 		var v: Variant = cfg.get_value("eggs", key, false)
 		if v is int and int(v) > 0:
@@ -400,6 +408,9 @@ static func damage(cfg: ConfigFile) -> String:
 	if cfg.has_section("keep") and cfg.has_section_key("keep", MEET_REMATCH_KEY) \
 			and not _valid_meet_rematch(cfg.get_value("keep", MEET_REMATCH_KEY)):
 		return "invalid " + MEET_REMATCH_KEY
+	if cfg.has_section("keep") and cfg.has_section_key("keep", MEET_NIGHT_KEY) \
+			and not _valid_meet_night(cfg.get_value("keep", MEET_NIGHT_KEY)):
+		return "invalid " + MEET_NIGHT_KEY
 	return ""
 
 
@@ -1055,6 +1066,31 @@ static func _valid_meet_rematch(saved: Variant) -> bool:
 ## Clear the countdown before settling or quitting it. The caller saves the associated result.
 func clear_meet_rematch() -> void:
 	keep.erase(MEET_REMATCH_KEY)
+
+
+## The race payment saves its place and stake. The stadium verdict advances the same checkpoint.
+func set_meet_night(tier: int, place := 0, stake := 0, raid_resolved := false) -> void:
+	keep[MEET_NIGHT_KEY] = {"tier": tier, "place": place, "stake": stake}
+	if raid_resolved:
+		keep[MEET_NIGHT_KEY]["raid_resolved"] = true
+
+
+## The resumable night's checkpoint. Older saves can have a run mark with no checkpoint.
+func meet_night() -> Dictionary:
+	var saved: Variant = keep.get(MEET_NIGHT_KEY)
+	return saved if _valid_meet_night(saved) else {}
+
+
+static func _valid_meet_night(saved: Variant) -> bool:
+	return saved is Dictionary and saved.get("tier") is int and saved.tier >= 1 and saved.tier <= 4 \
+			and saved.get("place") is int and saved.place >= 0 \
+			and saved.get("stake") is int and saved.stake >= 0 \
+			and saved.get("raid_resolved", false) is bool and (not saved.get("raid_resolved", false) or saved.place > 0)
+
+
+## Clear with the run mark at the end of the night.
+func clear_meet_night() -> void:
+	keep.erase(MEET_NIGHT_KEY)
 
 
 ## Loop 3h slice 4: the jobs finished, of every paid kind but NOT_JOBS (a kebab, słoiki, a rescue,

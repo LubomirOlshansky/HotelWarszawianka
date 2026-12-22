@@ -4,6 +4,8 @@
 ## match3d.gd runs it as the practice mode &"lesson" and match_hud.gd draws its card and the finger.
 extends RefCounted
 
+const Stroke := preload("res://scripts/padel3d/stroke.gd")
+
 ## key: the words' key (lesson_<key>_touch, _keys, _pad); need: how many times it must be done.
 const STEPS: Array[Dictionary] = [
 	{"key": "move", "need": 1},
@@ -18,9 +20,7 @@ const WALK := 2.5
 ## A shot aimed this far to a side counts for the aim step, and this much power for the power step.
 const SIDE := 0.35
 const STRONG := 0.85
-## |timing| under this is on time (match3d.gd CLEAN); a step on timing also ends after this many shots
-## of any kind, so nobody is kept on it.
-const CLEAN := 0.32
+## The timing step also ends after this many shots of any kind.
 const ENOUGH := 5
 
 var step := 0
@@ -56,7 +56,7 @@ func struck(stroke: StringName, timing: float, shot: Dictionary) -> bool:
 	_tries += 1
 	match key():
 		"hit":
-			if absf(timing) < CLEAN:
+			if Stroke.is_clean(timing):
 				count += 1
 			if count >= int(STEPS[step]["need"]) or _tries >= ENOUGH:
 				return _next()

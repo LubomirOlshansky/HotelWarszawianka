@@ -28,6 +28,7 @@ extends SceneTree
 
 const BoatRace := preload("res://scripts/boat_race.gd")
 const V2 := preload("res://scripts/boat_race_v2.gd")
+const Hud := preload("res://scripts/hud.gd")
 const Main := preload("res://scripts/main.gd")
 const QuestBook := preload("res://scripts/quest_book.gd")
 const Boat := preload("res://scripts/boat.gd")
@@ -125,6 +126,13 @@ class BaselineRace extends BoatRace:
 var _fails: Array[String] = []
 
 
+class MarinaSelection extends BoatRace:
+	var selected := -1
+
+	func _card_pressed(index: int) -> void:
+		selected = index
+
+
 func _initialize() -> void:
 	var map := WaterMap.new()
 	root.add_child(map)
@@ -144,6 +152,7 @@ func _initialize() -> void:
 	_skip_after_again(map, hud, true)
 	_lines()
 	await _play(map)
+	await _check_marina_pad()
 	if _fails.is_empty():
 		print("check_boat_race: OK (the play: %d checks)" % _plays)
 		quit(0)
@@ -155,6 +164,29 @@ func _initialize() -> void:
 
 func _fail(s: String) -> void:
 	_fails.append(s)
+
+
+func _check_marina_pad() -> void:
+	var hud := Hud.new()
+	root.add_child(hud)
+	var race := MarinaSelection.new()
+	race.hud = hud
+	race.phase = Activity.Phase.RUN
+	var right := InputEventJoypadButton.new()
+	right.button_index = JOY_BUTTON_DPAD_RIGHT
+	right.pressed = true
+	var choices: int = BoatRace.FLEET.size() + 1
+	for index in choices:
+		race.selected = -1
+		race._show_marina()
+		await process_frame  # the HUD places the card before it accepts pad input
+		# A confirms the HUD's selection. Wrap to the first choice from the last one.
+		for step in (choices if index == 0 else index):
+			hud._card_pad_input(right)
+		if not hud.press_card_selection() or race.selected != index:
+			_fail("marina: D-pad and confirm could not select choice %d" % (index + 1))
+	race.free()
+	hud.free()
 
 
 func _course(map: WaterMap) -> void:
@@ -429,7 +461,7 @@ func _skip_after_again(map: WaterMap, hud: Fakes.Hud, v2 := false) -> void:
 		if v2:
 			main = Main.new()
 			main.boat_race = race
-			race.v2_camera_reset.connect(main._reset_boat_camera)
+			race.v2_camera_reset.connect(main.boat_camera_reset)
 			main.fcam.lead = Vector3.FORWARD * 12.0
 		hud.press(1)
 		if v2:
@@ -1207,6 +1239,7 @@ func _p_marina() -> void:
 	_h.context_pressed.emit("boat")
 	_ok(_r.stage == BoatRace.Stage.MENU and _r.phase == Activity.Phase.RUN, "the pill opens the marina's card")
 	_ok(_h.card == "PRZYSTAŃ · wybierz łódź" and _h.buttons == BoatRace.FLEET.size() + 1 and _h.accent == BoatRace.FREE_COLOUR, "the marina's card: its title, a button a boat and WYŚCIG, in FREE_COLOUR")
+	_ok(_h.card_modal, "the marina owns D-pad selection for all four choices")
 	_ok(_h.pill == "" and _r.busy() and not _r.boating(), "the pill is down, busy, not boating")
 	_ok(_r._auto_button() == -1, "MENU: the autopilot's button is -1")
 	_r.autopilot = true
@@ -1649,7 +1682,7 @@ func _p_v2_lifecycle() -> void:
 		_fr(BoatRace.COUNT + STEP)
 		var main := Main.new()
 		main.boat_race = _r
-		_r.v2_camera_reset.connect(main._reset_boat_camera)
+		_r.v2_camera_reset.connect(main.boat_camera_reset)
 		var audio := Main.Sfx.new()
 		var loop := AudioStreamPlayer.new()
 		audio.add_child(loop)
@@ -1728,7 +1761,7 @@ func _p_v2_lifecycle() -> void:
 		else:
 			_ok(_r.v2_states.is_empty() and _r._ring_nodes.is_empty() and _r._ramp_nodes.is_empty()
 					and not _h.capture_nitro_taps, exit + ": grid state and touch capture were removed")
-		_r.v2_camera_reset.disconnect(main._reset_boat_camera)
+		_r.v2_camera_reset.disconnect(main.boat_camera_reset)
 		_r.sfx = null
 		audio.free()
 		main.free()

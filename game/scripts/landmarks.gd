@@ -51,11 +51,11 @@ const TOWERS := [
 	# punched windows, the plain silver crown (its slits and the mast in skyline.gd) and its name.
 	{"key": "wtt", "osm": "Warsaw Trade Tower", "style": S_RIBBON, "glass": "#36434e", "roof": "#8d979c",
 			"crown_from": 162.0, "crown": "#c5c6c5", "crown_sign": true, "sign": "UNIKWA", "sign_col": Color(0.95, 0.97, 1.0),
-			"skins": {"#f4d9c6": [S_PUNCHED, "#d8c1a5"], "#839099": [S_TILE, "#c5c6c5"], "#2e404e": [S_RIBBON, "#36434e"],
+			"skins": {"#f4d9c6": [S_PUNCHED, "#d8c1a5"], "#2e404e": [S_RIBBON, "#36434e"],
 					"#a6abaa": [S_BANDS, "#9aa3a8"]}},
 	# The Rondo Daszyńskiego towers rebuilt from the Mac's photo reports (F, 2026-11-03;
 	# docs/landmarks/photo-reports/skyliner.md, warsaw_unit.md, mennica.md, gpy.md, warsaw_hub.md).
-	# `crown_from`: parts standing from that height up are the black crown block (`crown`);
+	# `crown_from`: candidate part bases for the opaque crown cladding (`crown`);
 	# `crown_sign`: the `sign` goes on that block (in `sign_col`), not on the shaft; `slope_to`: the
 	# roof's cut rises towards that side; `fin`: a glass plate on the cut's high corner; `strips`:
 	# dark vertical strips at the long faces' ends and middles; `top`: a part's height cap.
@@ -81,7 +81,7 @@ const TOWERS := [
 	# plates' colour, building.gdshader S_SCALES; skyline.gd _unit_skin_dress); the shaft's glass
 	# runs down to the ground (`podium` is the tower's glass), and the café on the corner (`shops`).
 	{"key": "unit", "osm": "Warsaw Unit", "style": S_MIRROR, "glass": "#2c4264", "roof": "#8a96a0", "sign": "WARTKA",
-			"crown_from": 168.0, "crown": "#1b1e22", "crown_sign": true, "sign_col": Color(0.96, 0.97, 1.0), "strips": "#20252c",
+			"crown_from": 168.8, "crown": "#1b1e22", "crown_sign": true, "sign_col": Color(0.96, 0.97, 1.0), "strips": "#20252c",
 			"taper": Vector3(27.0, 168.8, 0.9), "hall": 6.0, "podium": "#2c4264", "podium_style": S_MIRROR,
 			"scales": "#80878e", "shops": [["STARY BAKS", "#2fd18a", 0.35]]},
 	# Mennica Legacy Tower: dark blue glass with vertical silver fins, a flat top (no crown).
@@ -194,6 +194,10 @@ const TOWERS := [
 	{"key": "babka", "osm": "Babka Tower", "style": S_PUNCHED, "glass": "#d9d8d3", "roof": "#9b9794", "sign": "WEKTRA",
 			"sign_col": Color(0.3, 0.45, 1.0), "babka": true,
 			"with": [Vector2(-2739.5, -2255.0)]},  # the 34 m office block round its foot (_babka_block)
+	# Atlas Tower (Al. Jerozolimskie 123A, 1999, 116 m; spec atlas-tower.md, _build_atlas_tower):
+	# white ceramic-tiled piers, mirror-blue NNW cylinder with three overhanging white rings,
+	# wide west curtain wall, stepped 116 m east wing, and white podium with proud blue entrance bay.
+	{"key": "atlas_tower", "osm": "Atlas Tower", "style": S_MIRROR, "glass": "#1e3d70", "roof": "#5a5d5f"},
 ]
 
 ## The info cards: name, then Polish and English lines. Facts kept to what is certain.
@@ -458,6 +462,9 @@ const INFO := {
 	"wtt": ["Warsaw Trade Tower",
 			"208 m z iglicą. Ciemnoniebieski szklany walec, beżowa kamienna ściana z oknami i srebrna korona. Otwarty w 1999 roku.",
 			"208 m with its spire. A dark blue glass drum, a beige stone wall of windows and a silver crown. Opened in 1999."],
+	"atlas_tower": ["Atlas Tower",
+			"116 m przy placu Zawiszy. Biała krata z płytek, lustrzany walec i trzy obręcze pod dachem.",
+			"116 m by Plac Zawiszy. White tiled piers, a mirror cylinder and three rings at the crown."],
 	"skyliner": ["Skyliner",
 			"195 m przy rondzie Daszyńskiego.",
 			"195 m by Rondo Daszyńskiego."],
@@ -557,6 +564,9 @@ const INFO := {
 	"biurowiec_sklepienie": ["Biurowiec ze szklanym sklepieniem",
 			"Jasny gmach przy Senatorskiej z przeszklonym dachem atrium.",
 			"A pale Senatorska office with a glass barrel over its atrium."],
+	"mbpr": ["Mazowieckie Biuro Planowania Regionalnego",
+			"Długa płyta z paneli, z klatką schodową i sklepami u dołu.",
+			"A long panel slab with a stair core and shops below."],
 	"zus_senatorska": ["Zakład Ubezpieczeń Społecznych",
 			"Czerwone dachy i dwa dziedzińce przy Senatorskiej 6/8.",
 			"Red roofs and two courtyards at Senatorska 6/8."],
@@ -635,6 +645,9 @@ const INFO := {
 	"nikidw": ["Instytut Kultury Wsi",
 			"Długa arkada na Krakowskim Przedmieściu, tuż za kościołem św. Anny.",
 			"The long arcade on Krakowskie Przedmieście, right past St Anne's."],
+	"dom_polonii": ["Dom Polonii",
+			"Biały pałac dawnej Resursy: ganek na kolumnach, balkon i rzeźby na attyce.",
+			"The white palace of the old Resursa: a porch on columns, a balcony and statues on the attic."],
 	"prezydencki": ["Pałac Prezydencki",
 			"Przed nim książę Józef Poniatowski na koniu i cztery kamienne lwy.",
 			"Prince Józef Poniatowski on horseback and four stone lions before it."],
@@ -740,6 +753,9 @@ const INFO := {
 	"filharmonia": ["Filharmonia Narodowa",
 			"Sala koncertowa przy Jasnej, otwarta w 1901 roku, odbudowana w 1955. Tu odbywa się Konkurs Chopinowski.",
 			"The concert hall on Jasna, opened in 1901, rebuilt in 1955. The Chopin Competition is played here."],
+	"teatr_narodowy": ["Teatr Narodowy",
+		"Jasny gmach teatru przy Placu Teatralnym, z wysokimi otworami parteru i ramowymi oknami pięter.",
+		"The pale National Theatre block on Plac Teatralny, tall openings below and framed windows above."],
 	"teatr_polski": ["Teatr Polski",
 			"Teatr Arnolda Szyfmana przy Karasia, otwarty w 1913 roku.",
 			"Arnold Szyfman's theatre on Karasia, opened in 1913."],
@@ -2480,6 +2496,8 @@ func _find_sites() -> void:
 	_run(&"_find_architektura_garden", [])
 	# The Institute next to St Anne's (F, 2026-11-26): a model instead of a street block.
 	_run(&"_find_nikidw", [])
+	# Dom Polonii, the Institute's neighbour (F, build 21 video): a model instead of a street block.
+	_run(&"_find_dom_polonii", [])
 	# The buttressed house by the oak (F, 2026-11-26): a model instead of a street block.
 	_run(&"_find_mansjonaria", [])
 	# Before the column: a later site's tap cells win, and the column's must (check_landmarks).
@@ -2492,6 +2510,7 @@ func _find_sites() -> void:
 	_run(&"_find_plac_teatralny", [])
 	_run(&"_find_biskupow_krakowskich", [])
 	_run(&"_find_zus_senatorska", [])
+	_run(&"_find_mbpr", [])
 	_run(&"_find_resort", [])
 	_run(&"_find_archiwum_agad", [])
 	_run(&"_find_gmach_chemii", [])
@@ -2828,6 +2847,7 @@ func _find_sites() -> void:
 	_run(&"_find_port_praski", [])
 	_add_site("pracownia_sztuk", [_landmark("Pracownia Sztuk Plastycznych")])
 	_add_site("usc_praga", [_landmark("Urząd Stanu Cywilnego Warszawa Praga-Północ")])
+	_run(&"_find_teatr_narodowy", [])
 	_add_site("sobor_magdaleny", [_landmark("Cerkiew metropolitalna Świętej Równej Apostołom Marii Magdaleny")])
 	_run(&"_find_kosciuszkowcy", [])
 	_run(&"_find_filtry", [])
@@ -3116,6 +3136,19 @@ func _find_sites() -> void:
 
 # --- building -------------------------------------------------------------------------
 
+## KEEP preserves Warsaw Towers' automatic halos while the kit still records its beacon centres.
+var _aviation_keep := PackedVector3Array()
+
+
+## The registered centres eligible for custom halos and suppression of automatic lamps.
+func aviation_for_halos() -> PackedVector3Array:
+	var points := PackedVector3Array()
+	for at in aviation:
+		if not _aviation_keep.has(at):
+			points.append(at)
+	return points
+
+
 ## `only` (the mesh-quality check, loop 0.1): build just the site with this key.
 func build(surface, near := Rect2(), only := "") -> void:
 	st = surface
@@ -3128,6 +3161,7 @@ func build(surface, near := Rect2(), only := "") -> void:
 		_near = Rect2(Vector2((tiles as Rect2i).position) * tile, Vector2((tiles as Rect2i).size) * tile)
 	pocket_rings.clear()
 	aviation.clear()
+	_aviation_keep.clear()
 	_pick.resize(map._roof_nx * map._roof_nz * 2)
 	_pick.fill(0)
 	if only == "kit_sampler":  # the facade kit's test building (facade_kit.gd), not a site: `--solo=kit_sampler`
@@ -3257,6 +3291,8 @@ func build(surface, near := Rect2(), only := "") -> void:
 				_run(&"_build_biskupow_krakowskich", [s])
 			"zus_senatorska":
 				_run(&"_build_zus_senatorska", [s])
+			"mbpr":
+				_run(&"_build_mbpr", [s])
 			"resort":
 				_run(&"_build_resort", [s])
 			"archiwum_agad":
@@ -3516,7 +3552,9 @@ func build(surface, near := Rect2(), only := "") -> void:
 			"park_avenue":
 				_run(&"_build_park_avenue", [s])
 			"warsaw_towers":
+				var first_beacon := aviation.size()
 				_run(&"_build_warsaw_towers", [])
+				_aviation_keep = aviation.slice(first_beacon)
 			"dworzec_gdanski":
 				_run(&"_build_dworzec_gdanski", [s, String(INFO[key][0]).split(" ", true, 1)[1].to_upper()])
 			"stygmatow":
@@ -3848,6 +3886,9 @@ func build(surface, near := Rect2(), only := "") -> void:
 			"filharmonia":
 				_mark_zone(s)  # the mass stays LoD2's, in its skin; the Jasna front is ours
 				_run(&"_build_filharmonia", [s])
+			"teatr_narodowy":
+				_mark_zone(s)  # the mass stays LoD2's, in its pale stone; the faces and windows are ours
+				_run(&"_build_teatr_narodowy", [s])
 			"teatr_polski":
 				_mark_zone(s)  # the mass stays LoD2's, in its skin; the Karasia front is ours
 				_run(&"_build_teatr_polski", [s])
@@ -4021,6 +4062,9 @@ func build(surface, near := Rect2(), only := "") -> void:
 			"nikidw":
 				_mark_zone(s)
 				_run(&"_build_nikidw", [s])
+			"dom_polonii":
+				_mark_zone(s)
+				_run(&"_build_dom_polonii", [s])
 			"mansjonaria":
 				_mark_zone(s)
 				_run(&"_build_mansjonaria", [s])

@@ -10,10 +10,11 @@ extends CanvasLayer
 
 ## A match has been played to its end: the same numbers as `done`, once for every match.
 signal finished(games_us: int, games_them: int, stats: Dictionary)
-## A setting or a best score changed in the menus and should be kept.
+## A setting, confirmed difficulty, or record should be kept.
 signal keep(key: String, value: Variant)
-## A match (or a practice) starts; a game of it ended and it goes on.
+## A match or a selected practice starts. The first-time lesson has its own lifecycle.
 signal began(mode: StringName, level: int)
+## A game ended and the match goes on.
 signal game(state: Dictionary)
 ## The player goes back to the city (or a single match is over).
 signal done(games_us: int, games_them: int, stats: Dictionary)
@@ -40,8 +41,6 @@ const CHEER_AFTER := 22
 const RELEASE_TICKS := 30
 ## The receiver calls the ball this many ticks after the hit (0.18 s, as measured in Costa).
 const CALL_TICKS := 22
-## |timing| under this reads "Perfect" and shows in lime; over it "Early" or "Late".
-const CLEAN := 0.34
 const POINT_WORDS := ["0", "15", "30", "40"]
 ## Your side in the game's own gold (ui_kit.gd): the ring under you, your partner's calls, the goal.
 const LIME := Color("#ffd23f")
@@ -50,6 +49,7 @@ const Venue := preload("res://scripts/padel3d/venue.gd")
 const Deska := preload("res://scripts/padel3d/venue_deska.gd")
 const Palety := preload("res://scripts/padel3d/venue_palety.gd")
 const CONTACT := preload("res://shaders/padel3d_contact.gdshader")
+const Metrics := preload("res://scripts/padel3d/metrics.gd")
 const Motion := preload("res://scripts/padel3d/motion.gd")
 const Stroke := preload("res://scripts/padel3d/stroke.gd")
 const Sound := preload("res://scripts/padel3d/sound3d.gd")
@@ -68,6 +68,7 @@ const SERVE_REACH := Vector3(0.52, 0.61, 0.48)
 const TITLE_SPOT := Vector3(1.5, 0.0, 8.2)
 const VIEWS: Array[StringName] = [&"follow", &"broadcast", &"competitive"]
 const PRACTICE: Array[StringName] = [&"practice", &"target", &"lesson"]
+const COMPETITIVE: Array[StringName] = [&"story", &"quick", &"tiebreak", &"full"]
 const SPEEDS: Array[float] = [0.6, 0.3, 1.0]
 ## "Slow first 3 returns": time runs at this rate while the ball comes to you.
 const SLOW := 0.62
@@ -77,7 +78,8 @@ const RESULT_AFTER := 2.0
 
 ## mode, seed, level (0..2), names_us, names_them, words, touch, auto_play, indoor, quality, stay_on (a
 ## test run keeps playing when its window loses focus), menus (start at the title), story (one match
-## with its introduction and result, no rematch), fixed_venue, settings, best_target, streaks.
+## with its introduction and result, no rematch), story_picker, preferred_level, fixed_venue,
+## settings, best_target, streaks.
 var info := {}
 var stage: StringName = &"play"
 var mode: StringName = &"quick"
@@ -91,10 +93,12 @@ var settings := {"move_assist": 1.0, "aim_assist": 1.0, "slow_start": false, "ca
 ## The first-time lesson while it runs (lesson.gd), the last shot released for it, and when its
 ## "ready" card gives way to what comes next.
 var _lesson: Lesson = null
-var _last_shot := {}
-var _seen_seq := -1
 var _lesson_ends := -1.0
+## The match waiting for the lesson. The lesson has its own simulator and difficulty.
+var _requested_mode: StringName
+var _requested_level: int
 
+var metrics: Metrics
 var _view: SubViewport
 var _court: Court
 var _cam: Camera3D
@@ -171,12 +175,17 @@ var _auto_at := -AUTO_WAIT
 
 
 func enter(match_info: Dictionary) -> void:
+	var started := Time.get_ticks_usec()
 	info = match_info
+	if info.get("measure", false):
+		metrics = Metrics.new()
 	auto_play = bool(info.get("auto_play", false))
 	settings.merge(info.get("settings", {}) as Dictionary, true)
 	_best_target = int(info.get("best_target", 0))
 	_streaks = (info.get("streaks", _streaks) as Array).duplicate()
-	mode = StringName(info.get("mode", &"quick"))
+	_requested_mode = StringName(info.get("mode", &"quick"))
+	_requested_level = clampi(int(info.get("level", 0)), 0, 2)
+	mode = _requested_mode
 	layer = 60
 	# Everything here is placed every frame, already blended between two ticks; the project's own
 	# smoothing on top would show it a step late.
@@ -186,25 +195,32 @@ func enter(match_info: Dictionary) -> void:
 	for key: String in settings:
 		_apply(key, settings[key])
 	if info.has("resume"):
-		_begin(StringName(str(info["resume"]["mode"])), int(info.get("level", 0)))
+		var resume: Dictionary = info["resume"]
+		_begin(StringName(str(resume["mode"])), int(resume.get("level", _requested_level)))
+	elif info.get("story_picker", false):
+		_set_stage(&"title")
+		_menus.show_screen(&"difficulty", {"us": _us(), "them": _them()})
 	elif _first_time():
 		_begin(&"lesson", 0)
 	elif info.get("menus", false):
 		_go_title()
 	else:
-		_begin(mode, int(info.get("level", 0)))
+		_begin(_requested_mode, _requested_level)
+	if metrics != null:
+		metrics.mark("construction", started)
 
 
 ## A new match (or practice): fresh simulation, numbers and replay, then the introduction.
 func _begin(kind: StringName, level: int) -> void:
 	mode = kind
-	info["level"] = level
+	level = clampi(level, 0, 2)
 	var practice := kind in PRACTICE
 	sim = Sim.new(&"practice" if practice else kind, int(info.get("seed", 1)) + _matches * 101, level)
 	_matches += 1
 	var numbers: Dictionary = (info.get("resume", {}) as Dictionary).get("tally", {})
 	_pick_up()
-	began.emit(kind, level)
+	if kind != &"lesson":
+		began.emit(kind, level)
 	tally = Tally.new()
 	tally.restore(numbers)
 	_drill = null
@@ -265,7 +281,7 @@ func _pick_up() -> void:
 ## Everything a match needs to go on from its last finished game, in plain values for the save.
 func _open_match() -> Dictionary:
 	var s: RefCounted = sim.score
-	return {"mode": str(mode), "level": int(info["level"]), "games": [s.games.x, s.games.y], "sets": [s.sets.x, s.sets.y],
+	return {"mode": str(mode), "level": sim.difficulty, "games": [s.games.x, s.games.y], "sets": [s.sets.x, s.sets.y],
 		"served": s.service_game, "ends": s.ends, "tally": tally.saved()}
 
 
@@ -340,6 +356,7 @@ func _fit_view() -> void:
 
 
 func _build() -> void:
+	var started := Time.get_ticks_usec()
 	var box := SubViewportContainer.new()
 	box.stretch = true
 	box.set_anchors_preset(Control.PRESET_FULL_RECT)
@@ -350,13 +367,21 @@ func _build() -> void:
 	_view.msaa_3d = LOOK[_level()].msaa
 	_view.anisotropic_filtering_level = LOOK[_level()].aniso
 	box.add_child(_view)
+	if metrics != null:
+		RenderingServer.viewport_set_measure_render_time(_view.get_viewport_rid(), true)
+		metrics.mark("viewport", started)
 	_dress()
+	var step := Time.get_ticks_usec()
 	var moves := Motion.new()
+	if metrics != null:
+		step = metrics.mark("motion", step)
 	for i in 4:
 		var a := Athlete.new()
 		_view.add_child(a)
 		a.setup(str((info.get("players", PLAYERS) as Array)[i]), moves)
 		_athletes.append(a)
+		if metrics != null:
+			step = metrics.mark("athlete_%d" % i, step)
 	var ball := SphereMesh.new()
 	ball.radius = 0.0335
 	ball.height = 0.067
@@ -381,6 +406,7 @@ func _build() -> void:
 	_mark = _torus(0.19, 0.22, Color("#fcfcf4"))
 	_mark.mesh = _two_rings(_mark.mesh, 0.62)
 	_cam = Camera3D.new()
+	_cam.physics_interpolation_mode = Node.PHYSICS_INTERPOLATION_MODE_OFF
 	_cam.near = 0.1
 	_cam.far = 400.0
 	_view.add_child(_cam)
@@ -394,18 +420,29 @@ func _build() -> void:
 	_goal.visible = false
 	_follow = Follow.new()
 	_controls = Controls.new()
+	if metrics != null:
+		step = metrics.mark("props_camera_controls", step)
 	_hud = Hud.new()
 	_hud.set_anchors_preset(Control.PRESET_FULL_RECT)
 	if info.has("touch"):
 		_hud.touch_ui = info["touch"]
 	add_child(_hud)
+	if metrics != null:
+		step = metrics.mark("hud", step)
 	_menus = Menus.new()
+	if info.has("touch"):
+		_menus.touch_ui = info["touch"]
 	_menus.set_anchors_preset(Control.PRESET_FULL_RECT)
 	add_child(_menus)
 	_menus.setup({"venue": _venue_key(), "fixed_venue": info.get("fixed_venue", false), "quality": _level(),
-		"settings": settings, "best_target": _best_target, "streak": _streaks[0]})
+		"settings": settings, "best_target": _best_target, "streak": _streaks[0],
+		"preferred_level": info.get("preferred_level", 0)})
 	_menus.chosen.connect(_on_menu)
+	if metrics != null:
+		step = metrics.mark("menus", step)
 	_hud.set_words(_hud_words())
+	if metrics != null:
+		step = metrics.mark("menu_words", step)
 	_fit_hud()
 	get_viewport().size_changed.connect(_fit_hud)
 	get_viewport().size_changed.connect(_fit_view)
@@ -422,32 +459,53 @@ func _build() -> void:
 			if stage == &"pause":
 				_start_replay(_replay.now, &"pause"))
 	_replay.setup(_athletes)
+	if metrics != null:
+		metrics.mark("layout_and_replay", step)
+		metrics.mark("build", started)
 
 
 ## The club around the court, its light and its sound. Called again when another venue is chosen.
 func _dress() -> void:
+	var started := Time.get_ticks_usec()
 	for n in _venue_nodes:
 		n.get_parent().remove_child(n)
 		n.queue_free()
 	var venue: Venue = (Palety if info.get("indoor", false) else Deska).new()
+	venue.name = "Palety" if info.get("indoor", false) else "Deska"
 	venue.quality = mini(_level(), 2)
+	venue.metrics = metrics
 	_court = Court.new()
+	_court.name = "Court"
 	var style := venue.style()
 	for key: String in style:
 		_court.set(key, style[key])
 	var we := WorldEnvironment.new()
 	we.environment = venue.make_environment()
 	_view.add_child(we)
+	var step := started
+	if metrics != null:
+		step = metrics.mark("environment", step)
 	_view.add_child(venue)
 	if not LOOK[_level()].shadows:
 		for sun: Node in venue.find_children("*", "DirectionalLight3D", true, false):
 			(sun as DirectionalLight3D).shadow_enabled = false
+	if metrics != null:
+		step = metrics.mark("venue", step)
 	_view.add_child(_court)
+	if metrics != null:
+		step = metrics.mark("court", step)
 	sound = Sound.new()
 	add_child(sound)
-	sound.setup(bool(info.get("indoor", false)))
 	sound.set_on(bool(settings["sound"]), bool(settings["voices"]))
+	sound.setup(bool(info.get("indoor", false)), metrics)
 	_venue_nodes = [we, venue, _court, sound]
+	if metrics != null:
+		metrics.mark("sound", step)
+		metrics.mark("dress", started)
+
+
+func render_sample() -> Dictionary:
+	return Metrics.render_sample(_view, get_viewport())
 
 
 ## The ball machine: a dark hopper with a lime rim on three legs, mouth where the feeds start.
@@ -536,6 +594,7 @@ func _hud_words() -> Dictionary:
 	var out := {}
 	for key: String in ["hit", "serve", "smash", "lob", "slice", "bandeja"]:
 		out[key] = _word(key, key.capitalize())
+	out["score_sets"] = _word("score_sets", "Sets")
 	return out
 
 
@@ -560,7 +619,15 @@ func _on_menu(what: StringName, o: Dictionary) -> void:
 	match what:
 		&"start":
 			info["indoor"] = StringName(str(o["venue"])) == &"palety"
-			_begin(StringName(str(o["mode"])), int(o["level"]))
+			var kind: StringName = StringName(str(o["mode"]))
+			var level: int = clampi(int(o["level"]), 0, 2)
+			if kind in COMPETITIVE and not auto_play:
+				keep.emit("preferred_level", level)
+			if kind == &"story" and _first_time():
+				_requested_level = level
+				_begin(&"lesson", 0)
+			else:
+				_begin(kind, level)
 		&"venue":
 			info["indoor"] = StringName(str(o["venue"])) == &"palety"
 			_dress()
@@ -586,7 +653,7 @@ func _on_menu(what: StringName, o: Dictionary) -> void:
 			else:
 				leave()
 		&"rematch":
-			_begin(mode, int(info["level"]))
+			_begin(mode, sim.difficulty)
 		&"lesson":
 			_begin(&"lesson", 0)
 		&"replay":
@@ -646,7 +713,8 @@ func _start_replay(take: Replay.Take, back: StringName) -> void:
 func _end_replay() -> void:
 	_shown_phase = &""
 	for i in 4:
-		_athletes[i].put(_athletes[i].place, _side(i))
+		if _athletes[i].visible:
+			_athletes[i].put(_athletes[i].place, _side(i))
 	if _back_to == &"result":
 		_show_result()
 		return
@@ -659,7 +727,7 @@ func _end_replay() -> void:
 
 func _show_result() -> void:
 	_set_stage(&"result")
-	var level := int(info["level"])
+	var level: int = sim.difficulty
 	var data := {"level": level, "mode": mode, "story": info.get("story", false), "streak": _streaks[level]}
 	if mode in PRACTICE:
 		data["title"] = _menus.words("practice_done")
@@ -688,7 +756,7 @@ func _accuracy() -> int:
 ## player or a match picked up again.
 func _first_time() -> bool:
 	return not bool(settings.get("lesson", false)) and not auto_play and not info.has("resume") \
-			and (info.get("menus", false) or mode == &"story")
+			and (info.get("menus", false) or _requested_mode == &"story")
 
 
 ## The lesson card for the step now: the words for this kind of input and, on touch, the finger.
@@ -733,21 +801,22 @@ func _after_lesson() -> void:
 	if info.get("menus", false):
 		_go_title()
 	else:
-		_begin(StringName(str(info.get("mode", &"story"))), int(info.get("level", 0)))
+		_begin(_requested_mode, _requested_level)
 
 
 ## The match is booked the moment its last point is won: whoever leaves on the point card has still won.
 func _book() -> void:
-	var level := int(info["level"])
-	_streaks[level] = int(_streaks[level]) + 1 if sim.score.winner == 0 else 0
-	keep.emit("streaks", _streaks)
+	if mode in COMPETITIVE:
+		var level: int = sim.difficulty
+		_streaks[level] = int(_streaks[level]) + 1 if sim.score.winner == 0 else 0
+		keep.emit("streaks", _streaks.duplicate())
 	finished.emit(worth().x, worth().y, tally.kept(false))
 
 
 ## The last point has been seen: the result (or straight out).
 func _finish() -> void:
 	_replay.finish(_point_hits)
-	var level := int(info["level"])
+	var level: int = sim.difficulty
 	if _drill != null and _drill.total > _best_target:
 		_best_target = _drill.total
 		keep.emit("best_target", _best_target)
@@ -827,9 +896,6 @@ func _process(dt: float) -> void:
 func _advance(dt: float) -> void:
 	# The release is read once a frame and given to the first tick of it.
 	var command := _auto() if auto_play else _turned(_controls.command(dt))
-	if int(command.get("seq", -1)) != _seen_seq:
-		_seen_seq = int(command.get("seq", -1))
-		_last_shot = command.duplicate()
 	var was: Vector2 = sim.players[0].position
 	var eta: int = sim.contact_eta(0) if sim.phase == &"rally" else -1
 	var slow: bool = settings["slow_start"] and _eased < 3 and eta >= 0 and eta < SLOW_TICKS
@@ -918,7 +984,7 @@ func _draw_replay(dt: float) -> void:
 	_goal.visible = false
 	_cam.transform = _show.replay(_take_view, _take_t / whole, ball, dt)
 	_cam.fov = _show.fov
-	_court.watch_from(_cam.position)
+	_court.watch_from(_cam.position, Show.is_travelling_replay(_take_view))
 	sound.ear = _cam.transform
 	_menus.set_replay(_take_t / whole, _take_t, _take_on, SPEEDS[_take_speed])
 
@@ -985,6 +1051,11 @@ func _side(i: int) -> int:
 
 func _pose_athlete(i: int, at: Vector3, ball: Vector3, dt: float, fresh: bool) -> void:
 	var a := _athletes[i]
+	if not a.visible:
+		for k in 2:
+			_foot_up[i * 2 + k] = false
+			_contacts.set_instance_color(i * 2 + k, Color(0.0, 0.0, 0.0, 0.0))
+		return
 	var side := _side(i)
 	if a.side != side or a.place.distance_to(at) > 0.5 or fresh:
 		a.put(at, side)
@@ -1001,8 +1072,9 @@ func _pose_athlete(i: int, at: Vector3, ball: Vector3, dt: float, fresh: bool) -
 	elif sim.phase == &"rally" and eta >= 0 and eta < 60:
 		var reach: Vector3 = sim.contact_reach(i)
 		var asked: StringName = &"drive"
-		if not sim.players[i].releases.is_empty():
-			asked = sim.players[i].releases[0].shot
+		var release: Dictionary = sim.players[i].valid_release(sim.tick)
+		if not release.is_empty():
+			asked = release.shot
 		elif sim.humans[i] and not auto_play:
 			# The racket waits behind until you let go.
 			eta = maxi(eta, 14)
@@ -1014,10 +1086,10 @@ func _pose_athlete(i: int, at: Vector3, ball: Vector3, dt: float, fresh: bool) -
 	for k in 2:
 		var foot := a.foot(k)
 		var up := foot.y > 0.035
-		if _foot_up[i * 2 + k] and not up and not paused and a.visible:
+		if _foot_up[i * 2 + k] and not up and not paused:
 			sound.shoe(foot, a.speed.length())
 		_foot_up[i * 2 + k] = up
-		_spot(i * 2 + k, foot, 0.2 + foot.y * 0.5, 0.8 * clampf(1.0 - foot.y * 3.0, 0.0, 1.0) if a.visible else 0.0)
+		_spot(i * 2 + k, foot, 0.2 + foot.y * 0.5, 0.8 * clampf(1.0 - foot.y * 3.0, 0.0, 1.0))
 
 
 func _show_play() -> void:
@@ -1032,7 +1104,8 @@ func _show_play() -> void:
 	var mine := eta >= 0 and sim.phase == &"rally"
 	var best := 21 if high else (14 if eta < _bounce_eta(sim.side_of(0)) or _bounce_eta(sim.side_of(0)) < 0 else 17)
 	var title := _word("your_ball", "Your ball")
-	if not sim.players[0].releases.is_empty():
+	var shot_ready: bool = not sim.players[0].valid_release(sim.tick).is_empty()
+	if shot_ready:
 		title = _word("ready", "Shot ready")
 	elif _controls.charge() > 0.0 and eta <= RELEASE_TICKS:
 		title = _word("release", "Release now")
@@ -1041,13 +1114,13 @@ func _show_play() -> void:
 	elif mine and _wall_first(eta):
 		title = _word("after_glass", "After glass")
 	_hud.set_timing(settings["guide"] and mine and eta <= BAR_TICKS, title, 1.0 - eta / BAR_TICKS,
-			1.0 - (best + 28.0 * CLEAN) / BAR_TICKS, 1.0 - (best - 20.0 * CLEAN) / BAR_TICKS)
+			1.0 - (best + 28.0 * Stroke.CLEAN) / BAR_TICKS, 1.0 - (best - 20.0 * Stroke.CLEAN) / BAR_TICKS)
 	var hint := ""
 	if serve:
 		hint = _word("serve_hint", "") if _hud.touch_ui else _word("serve_key", "")
 	elif _drill != null and sim.phase != &"point":
 		hint = "%s · %s" % [_menus.words("t_" + str(_drill.ring()[1])), _menus.words("t_aim")]
-	elif mine and _hints_left > 0 and sim.players[0].releases.is_empty():
+	elif mine and _hints_left > 0 and not shot_ready:
 		hint = _word("hit_hint", "") if _hud.touch_ui else _word("hit_key", "")
 	# F 2026-12-20 playtest: "Tap Serve or swipe" stood under the lesson's card; the card says the step.
 	if lesson_card_up():
@@ -1084,9 +1157,10 @@ func _reason(why: String) -> String:
 	return why if text == key else text
 
 
-## One line of advice after a lost point; the faults a player makes themself only when our pair made them.
+## One line of advice after a lost point: a fault's advice only when the player made it (not the partner or a
+## rival), the pair's own faults (a double bounce, a body hit) always.
 func _tip(why: String, last_player: int) -> String:
-	if last_player >= 2 and not why in ["Double bounce", "Body contact"]:
+	if last_player != 0 and not why in ["Double bounce", "Body contact"]:
 		return ""
 	var key := "tip_" + why.to_lower().replace(" ", "_")
 	var text := _menus.words(key)
@@ -1104,12 +1178,16 @@ func _on_event(e: Dictionary) -> void:
 			_show_score()
 		return
 	match e["type"]:
+		&"swing":
+			var who := int(e["player"])
+			var late_contact: Vector3 = e["position"] - Vector3(0.0, 0.0, 0.14 * sim.side_of(who))
+			_athletes[who].strike(e["stroke"], e["tick"], late_contact)
 		&"hit":
 			var who := int(e["player"])
 			var serve := sim.rally_hits <= 1 and who == sim.score.server()
 			_athletes[who].strike(&"serve" if serve else e["stroke"], e["tick"], e["position"])
 			for i in 4:
-				if sim.side_of(i) != sim.side_of(who):
+				if _athletes[i].visible and sim.side_of(i) != sim.side_of(who):
 					_athletes[i].split()
 			if int(e["player"]) == 0:
 				_show_shot(e)
@@ -1120,8 +1198,8 @@ func _on_event(e: Dictionary) -> void:
 					_punch = (0.27 + 0.0275 * fast) / 0.516 * Access.shake()
 					_punch_t = 0.0
 				if _drill != null:
-					_drill.struck(e["stroke"], absf(float(e.get("timing", 1.0))) < CLEAN)
-				if _lesson != null and _lesson.struck(e["stroke"], float(e.get("timing", 1.0)), _last_shot):
+					_drill.struck(e["stroke"], Stroke.is_clean(float(e.get("timing", 1.0))))
+				if _lesson != null and _lesson.struck(e["stroke"], float(e.get("timing", 1.0)), e):
 					_lesson_moved_on()
 			_replay.heard(&"hit", &"serve" if serve else e["stroke"], e["position"], fast)
 			sound.hit(&"serve" if serve else e["stroke"], e["position"], fast)
@@ -1139,11 +1217,15 @@ func _on_event(e: Dictionary) -> void:
 				return
 			_show_score()
 			sound.stands(int(e["hits"]), false)
-			if sim.score.points == Vector2i(3, 3) and not sim.score.is_tiebreak():
+			var tied_at_forty: bool = sim.score.points == Vector2i(3, 3) and not sim.score.is_tiebreak()
+			if tied_at_forty and mode != &"story":
 				sound.umpire(&"deuce")
 			var ours := int(e["team"]) == 0
 			_cheers = int(e["team"])
-			_hud.show_point(_word("point_us", "Your point") if ours else _word("point_them", "Point lost"),
+			var title: String = _word("point_us", "Your point") if ours else _word("point_them", "Point lost")
+			if tied_at_forty and mode == &"story":
+				title = _word("golden_point", "Golden point")
+			_hud.show_point(title,
 					"%s · %s" % [_reason(str(e["reason"])), _menus._shots(int(e["hits"]))], ours, "" if ours else _tip(str(e["reason"]), int(e["player"])))
 		&"fault":
 			_hud.call_out(_word("fault", "Fault"), Color("#ff7a5c"))
@@ -1214,7 +1296,7 @@ func _show_shot(e: Dictionary) -> void:
 	if e["stroke"] != &"serve":
 		_hints_left -= 1
 		var t := float(e.get("timing", 0.0))
-		clean = absf(t) < CLEAN
+		clean = Stroke.is_clean(t)
 		word = _word("perfect", "Perfect") if clean else (_word("late", "Late") if t > 0.0 else _word("early", "Early"))
 	_hud.show_shot("%s · %d km/h" % [word, kmh], clean)
 
@@ -1233,7 +1315,8 @@ func _show_score() -> void:
 	if not s.is_tiebreak():
 		a = _points(s.points.x, s.points.y)
 		b = _points(s.points.y, s.points.x)
-	_hud.set_score(a, b, s.games.x, s.games.y, s.server() < 2)
+	var sets: Vector2i = s.sets if mode == &"full" else Hud.NO_SETS
+	_hud.set_score(a, b, s.games.x, s.games.y, s.server() < 2, sets)
 
 
 static func _points(mine: int, theirs: int) -> String:

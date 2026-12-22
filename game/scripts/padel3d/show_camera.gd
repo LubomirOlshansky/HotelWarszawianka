@@ -47,6 +47,10 @@ func cut() -> void:
 
 
 ## `part` of the replay shown (0..1). View 0 and 1 travel along the two long sides, 2 sits behind.
+static func is_travelling_replay(view: int) -> bool:
+	return view == 0 or view == 1
+
+
 func replay(view: int, part: float, ball: Vector3, dt: float) -> Transform3D:
 	if _fresh:
 		_ball = ball

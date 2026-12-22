@@ -15,7 +15,7 @@ extends SceneTree
 ##      (DOOR_STRICT off, F 2026-11-10: any answer gets you in); the lights' pose has no NaN, the strobe dark with
 ##      `calm`; the club's lights stay inside the room, the dance's beat check is on the beat;
 ##   5. the real lane graph: every spot and Smoła found with a door on a ground road within 160 m,
-##      Mati's pickup found from 30 seeded places, a meeting point 260-820 m from each night spot;
+##      Mati's pickup found by Smolna from 30 seeded places all over the map (F 2026-12-21), a meeting point 260-820 m from each night spot;
 ##      both starts on a ground road, 300 m apart, and past the start beacon's reach from the spawn;
 ##   6. main.gd's arrow: every quest branch of `_show_target` ends in a return, so the next branch's
 ##      "nothing on" can't hide the arrow and re-fire the camera's look every frame (F 2026-11-10);
@@ -472,12 +472,23 @@ func _check_map(g: LaneGraph, map: Node3D, origin: Array, digest: PackedStringAr
 				problems.append("%s: meeting point %.0f m away" % [s["id"], md])
 		if verbose:
 			print("  %s at %d,%d, door %.0f m on %s" % [s["id"], roundi(at.x), roundi(at.z), dd, s["door"]["street"]])
+	# Mati's pickup after his call (F 2026-12-21: it was at the very edge of the map; "closer to
+	# Smolna"): from anywhere on the map, a kerb by Smolna, never further than PICK_TO (and its 25 %
+	# slack) from Smoła, whichever side the player comes from.
 	var found := 0
+	var anchor := Notebook.project(origin, float(Rave.PICK_LL[0]), float(Rave.PICK_LL[1]))
+	if not club.is_empty() and Vector2(club["at"].x, club["at"].z).distance_to(anchor) > 60.0:
+		problems.append("Mati's pickup anchor is %.0f m from Smoła" % Vector2(club["at"].x, club["at"].z).distance_to(anchor))
 	for k in 30:
-		var from := Vector2(rng.randf_range(-1800.0, 1200.0), rng.randf_range(-1200.0, 1500.0))
-		if not Rave.kerb_ring(g, from, Rave.PICK_FROM, Rave.PICK_TO, Vector2.ZERO, rng).is_empty():
-			found += 1
-	if found < 27:
+		var from := Vector2(rng.randf_range(-3000.0, 2100.0), rng.randf_range(-2700.0, 1700.0))
+		var kerb := Rave.pickup_kerb(g, anchor, from, rng)
+		if kerb.is_empty():
+			continue
+		found += 1
+		var d := Vector2(kerb["at"].x, kerb["at"].z).distance_to(anchor)
+		if d > Rave.PICK_TO * 1.25:
+			problems.append("Mati's pickup %.0f m from Smolna (from %d,%d)" % [d, roundi(from.x), roundi(from.y)])
+	if found < 30:
 		problems.append("Mati's pickup found from %d of 30 places" % found)
 	digest.append("%d spots + Smoła, doors within %.0f m, pickups %d/30" % [spots.size(), far, found])
 
@@ -739,10 +750,14 @@ func _play(g: LaneGraph, origin: Array, digest: PackedStringArray) -> void:
 	_hud.press(1)
 	var remaining := _director.inbox()
 	_ok(remaining.size() == 1 and remaining[0].story == "rave", "a Smoła callback leaves the optional rave miss intact")
-	_pos = Vector3(1.0e6, 0.0, 1.0e6)
+	# Mati's kerb is drawn round Smolna (PICK_LL), not round the player: an origin that puts Smolna
+	# off the map leaves no kerb to meet at.
+	var real_origin: Array = c.origin
+	c.origin = [0.0, 0.0]
 	c.ring()
 	_hud.press(0)
 	_ok(c.idle() and _hud.card == "" and c.pickup.is_empty() and not c.busy(), "no kerb to meet at: the call ends where the offer would be")
+	c.origin = real_origin
 	_pos = Vector3.ZERO
 
 	# JADĘ!: Mati at his block.
@@ -755,6 +770,11 @@ func _play(g: LaneGraph, origin: Array, digest: PackedStringArray) -> void:
 	_ok(b.visible and b.position == c.pickup["side"] and b.pattern == Beacon.Pattern.DASHED and is_equal_approx(b._ring_radius, Rave.PICK_R) and b._person.visible
 			and b._colour == Rave.PICK_COLOUR, "the dashed amber ring on the pavement beside the kerb, Mati in it")
 	_ok(not c._hood.visible, "no hooded man yet")
+	# F 2026-12-21: no helicopter on Mati's night (the teleport was refused, the take-off was not);
+	# a call taken in the air shows Mati's ring from above, to land by him.
+	_ok(not _director.grounded().is_empty() and _director.grounded() == c.grounded() and "helikopter" in str(c.grounded()[0]),
+			"on the way to Mati: the director refuses the helicopter")
+	_ok(c.flies_to_target() and _director.targeted(true) == c, "on the way to Mati: his ring shows from the air, to land by him")
 	var t: Vector3 = c.target_position()
 	_pos = Vector3(t.x - 200.0, t.y, t.z + 80.0)
 	_kmh = 40.0
@@ -910,6 +930,8 @@ func _play(g: LaneGraph, origin: Array, digest: PackedStringArray) -> void:
 		_radio.station = 0
 		_reach(int(row[0]))
 		_ok(_is(int(row[0])) and _calls._held(), "the ✕ night at stage %d is on" % int(row[0]))
+		_ok(not _director.grounded().is_empty() and (int(row[0]) == Rave.Stage.PICKUP or (not c.flies_to_target() and "dowieź" in str(c.grounded()[0]))),
+				"stage %d: no take-off, and with Mati aboard no arrow in the air" % int(row[0]))
 		var kept: int = c.night_spot
 		var boarded: bool = c._station_before != -2
 		money = _wallet.money
@@ -918,6 +940,7 @@ func _play(g: LaneGraph, origin: Array, digest: PackedStringArray) -> void:
 		_bubbles.forgotten.clear()
 		_hud.abort_pressed.emit()
 		_ok(c.idle() and _hud.status == "" and not b.visible and not c._hood.visible and not c.has_target() and not _director.busy(), "the ✕ at stage %d ends the night: idle, nothing up" % int(row[0]))
+		_ok(_director.grounded().is_empty() and c.grounded().is_empty(), "the ✕ at stage %d: the helicopter is free again" % int(row[0]))
 		# B20-31/32 (F 2026-12-08): Mati's "abort" line queued with no run and played later in free roam.
 		_ok(_toast("Mati łapie nocny autobus") and not "rave_ziomek:abort" in _talk.said and _bubbles.forgotten == ["Mati"] and _wallet.money == money,
 				"the night-bus toast only: no Mati line queued, his unsaid lines dropped (%s, %s), nothing paid" % [_talk.said, _bubbles.forgotten])
@@ -996,7 +1019,7 @@ func _play(g: LaneGraph, origin: Array, digest: PackedStringArray) -> void:
 	_ok(c.password == word and c.call_in == due and c._rng.state == dice.state, "the dice: LEKTI draws the password, then Mati's call")
 	c.ring()
 	_hud.press(0)
-	var kerb: Dictionary = Rave.kerb_ring(g, Vector2.ZERO, Rave.PICK_FROM, Rave.PICK_TO, Vector2.ZERO, dice)
+	var kerb: Dictionary = Rave.pickup_kerb(g, Notebook.project(origin, float(Rave.PICK_LL[0]), float(Rave.PICK_LL[1])), Vector2.ZERO, dice)
 	_ok(not kerb.is_empty() and c.pickup.get("at") == kerb.get("at") and c._rng.state == dice.state, "the dice: the offer draws Mati's kerb")
 	_hud.press(0)
 	_nights += 1

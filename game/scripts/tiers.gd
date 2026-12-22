@@ -28,6 +28,38 @@ const AUTO := -1
 ## Perf thread (F 2026-11-20): the fifth level is Max (it was Experimental), for everyone.
 const NAMES := ["Low", "Medium", "High", "Ultra", "Max"]
 
+## Floor 38 owns a separate 3D viewport. The city budget and overrides do not govern it (ADR-0046).
+## High and Ultra keep the shipped look (full scale, 22 m two-split shadow) until phone benches
+## justify a pixel cap; "mp" 99 means no cap.
+const FLOOR38 := [
+	{"scale": .75, "mp": .85, "msaa": Viewport.MSAA_DISABLED, "shadow_m": 0.0,
+		"shadow_mode": DirectionalLight3D.SHADOW_ORTHOGONAL, "omnis": 0, "detail_m": 6.0,
+		"proxy_m": 12.0, "staff": 1, "office_close_m": 24.0, "office_mid_m": 48.0, "simple_city": true},
+	{"scale": .85, "mp": 1.20, "msaa": Viewport.MSAA_DISABLED, "shadow_m": 12.0,
+		"shadow_mode": DirectionalLight3D.SHADOW_ORTHOGONAL, "omnis": 1, "detail_m": 8.0,
+		"proxy_m": 15.0, "staff": 2, "office_close_m": 36.0, "office_mid_m": 72.0, "simple_city": false},
+	{"scale": 1.0, "mp": 99.0, "msaa": Viewport.MSAA_2X, "shadow_m": 22.0,
+		"shadow_mode": DirectionalLight3D.SHADOW_PARALLEL_2_SPLITS, "omnis": 3, "detail_m": 9.0,
+		"proxy_m": 17.0, "staff": 4, "office_close_m": 0.0, "office_mid_m": 0.0, "simple_city": false},
+	{"scale": 1.0, "mp": 99.0, "msaa": Viewport.MSAA_2X, "shadow_m": 22.0,
+		"shadow_mode": DirectionalLight3D.SHADOW_PARALLEL_2_SPLITS, "omnis": 3, "detail_m": 9.0,
+		"proxy_m": 17.0, "staff": 5, "office_close_m": 0.0, "office_mid_m": 0.0, "simple_city": false},
+]
+
+
+static func floor38(quality: int) -> Dictionary:
+	return FLOOR38[clampi(quality, LOW, ULTRA)]
+
+
+static func floor38_scale(profile: Dictionary, viewport_size: Vector2i) -> float:
+	var pixels := maxf(1.0, float(viewport_size.x) * viewport_size.y)
+	return minf(profile.scale, sqrt(profile.mp * 1000000.0 / pixels))
+
+
+static func floor38_flag(tier: String) -> int:
+	return ["low", "medium", "high", "ultra"].find(tier)
+
+
 ## Low, Medium, High, Ultra. step: whole screen pixels coarser than the style's own scale
 ## (loop 2b); budget: the most megapixels the pixel image may have (G1); the sun's shadow map
 ## (loop 2b: 2048 on High and 1024 on Medium cover only the view, finer than 4096 did over
@@ -118,6 +150,44 @@ static func extra(quality: int, key: String) -> Variant:
 	if mac and key == "msaa" and quality >= HIGH and not overrides.has(key):
 		return maxi(int(value(quality, key, EXTRA_DEFAULTS[key])), MAC_MSAA)
 	return value(quality, key, EXTRA_DEFAULTS.get(key))
+
+
+## Launch time PR 1 (2026-12-20, docs/changes/2026-12-20-keep-warmed-pipelines.md): the project's
+## sun soft-filter setting, the value the engine starts with (renderer_scene_render_rd.cpp reads it
+## at start-up).
+const SOFT_SETTING := &"rendering/lights_and_shadows/directional_shadow/soft_shadow_filter_quality"
+## The sun's soft-shadow filter the engine has now (-1: not read yet; then the project's value).
+static var _soft_now := -1
+
+
+## Launch time PR 1 (2026-12-20): the extras' one owner on the 3D view and the sun (main.gd calls
+## it before the build's warm-up and on every level change, `_apply_experimental`). Godot 4.7.2's
+## `directional_soft_shadow_filter_set_quality` throws away every scene shader's pipelines even
+## when the value is the same (renderer_scene_render_rd.cpp `_update_shader_quality_settings` ->
+## scene_shader_forward_mobile.cpp `set_default_specialization` -> `clear_pipelines`): the build's
+## end set it under the title and the first city frame recompiled what the warm-up had compiled.
+## The filter is now set only when it changes. MSAA is part of each pipeline's key, so the warm-up
+## draws with the level's final MSAA (the view's own setters skip equal values in the engine).
+## `own_aniso` is the view's own anisotropic level, kept below Max. Returns whether a call that
+## clears the pipelines was made (check_tiers.gd: never on the same level twice).
+static func apply_render_extras(view: Viewport, quality: int, own_aniso: int) -> bool:
+	view.msaa_3d = int(extra(quality, "msaa")) as Viewport.MSAA
+	var aniso: int = int(extra(quality, "aniso")) if quality == EXPERIMENTAL or overrides.has("aniso") else own_aniso
+	view.anisotropic_filtering_level = aniso as Viewport.AnisotropicFiltering
+	view.mesh_lod_threshold = float(extra(quality, "lod"))
+	return set_soft_filter(int(extra(quality, "soft")))
+
+
+## The sun's soft-shadow filter, set only when it differs from the engine's (see apply_render_extras).
+## Every call of the engine's setter in the game goes through here (check_tiers.gd scans the scripts).
+static func set_soft_filter(want: int) -> bool:
+	if _soft_now < 0:
+		_soft_now = int(ProjectSettings.get_setting_with_override(SOFT_SETTING))
+	if want == _soft_now:
+		return false
+	_soft_now = want
+	RenderingServer.directional_soft_shadow_filter_set_quality(want as RenderingServer.ShadowQuality)
+	return true
 
 
 ## Perf thread (2026-11-19): one option's value at a level, with the per-option overrides on top
@@ -363,8 +433,10 @@ const MAC_BUDGET := 2.0
 
 ## The level Auto picks on a Mac from its GPU's name: a base M1 or M2 ("Apple M1", "Apple M2",
 ## the MacBook Air's 7 to 10 GPU cores) High, every other (Pro, Max, Ultra, M3 and newer) Ultra.
+## The name is read without Godot's " (Apple7)" suffix (as MacMode.chip; not preloaded here, the
+## title's boot scripts load tiers.gd and must not pull mac_mode.gd in): the whole name never matched.
 static func for_mac(adapter: String) -> int:
-	return HIGH if adapter in ["Apple M1", "Apple M2"] else ULTRA
+	return HIGH if adapter.get_slice(" (", 0).strip_edges() in ["Apple M1", "Apple M2"] else ULTRA
 
 
 ## A Mac's image scale for a window `size`: 2, coarser until the image fits MAC_BUDGET; 1 in a
