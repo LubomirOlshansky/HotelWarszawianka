@@ -448,6 +448,8 @@ func setup(nodes: Dictionary, data: Dictionary, world: Node3D) -> void:
 		(_bay_cells[c] as Array).append(i)
 	now = opts.get("now", false)
 	log_on = opts.get("log", false)
+	if opts.get("old_way", false):
+		traffic.siren_way = false
 	auto = String(opts.get("auto", ""))
 	day = int(opts.get("day", 0))
 	_today = _caution_day()

@@ -99,7 +99,7 @@ func ask(key) -> void:
 
 ## Every perception tick of a chase: the player's car at `p` on street `street` (-1: off the roads).
 func perceive(street: int, p: Vector2) -> void:
-	if goal >= 0 and traffic is Traffic:
+	if goal >= 0 and traffic is Traffic and traffic.siren_way:
 		turns.tick(session.racers, street, p, graph.clock)
 
 

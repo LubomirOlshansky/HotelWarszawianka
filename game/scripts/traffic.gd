@@ -1190,6 +1190,11 @@ var _race_traffic_owner: WeakRef
 ## town cars drive as they do round a street race. --town-manners turns it on.
 const TOWN_MANNERS := false
 var town_manners := TOWN_MANNERS
+## The off switch of "smarter police" item 1 (2026-12-22): false, or --police-old-way, and town cars
+## give way to a siren as before (the kerb lane, 18 km/h), nobody drives between them and no chaser
+## turns round (siren_way.gd, police/turn_round.gd).
+const SIREN_WAY := true
+var siren_way := SIREN_WAY
 ## Crazy drivers: out now, the most at once, the Pasatinis out (one at most), their generator.
 var crazy_count := 0
 var crazy_target := 3
@@ -2836,7 +2841,10 @@ func _give_way_to_sirens() -> void:
 	for i in _sirens.size():
 		var p := _sirens[i]
 		if (_tick + i) % SirenWay.PERIOD == 0 and p.active and not p.parked and p.reg >= 0:
-			SirenWay.ask(self, p)
+			if siren_way:
+				SirenWay.ask(self, p)
+			else:
+				SirenWay.ask_lane(self, p)
 
 
 ## A town vehicle that gives way to a siren: every kind of the band and the bikes, not the police
@@ -4120,7 +4128,7 @@ func _drive(d: Driver, dt: float) -> void:
 	if d.yield_t > 0.0:
 		# Loop 3g-1: giving way to a police car with its lights on.
 		d.yield_t -= dt
-		v0 = minf(v0, YIELD_SPEED if d.in_conn or absf(d.aside - SirenWay.aside(self, d)) > SirenWay.ASIDE_DONE else SirenWay.ASIDE_SPEED)
+		v0 = minf(v0, YIELD_SPEED if not siren_way or d.in_conn or absf(d.aside - SirenWay.aside(self, d)) > SirenWay.ASIDE_DONE else SirenWay.ASIDE_SPEED)
 	if d.shoulder != 0.0:
 		v0 = minf(v0, SHOULDER_SPEED)
 	if d.pass_t > 0.0:
@@ -4210,7 +4218,7 @@ func _drive(d: Driver, dt: float) -> void:
 	# the cars that make way too (siren_way.gd).
 	if d.way_back and (d.in_conn or absf(d.off - d.off_target) < 0.05):
 		d.way_back = false
-	var by_place := (racer or d.lights or d.way_back) and not d.in_conn
+	var by_place := (racer or (d.lights and siren_way) or d.way_back) and not d.in_conn
 	var out_gap := -INF
 	var lat := 0.0
 	var side_to := d.off_target
@@ -4222,7 +4230,7 @@ func _drive(d: Driver, dt: float) -> void:
 		lat = _lat_at(e, d.s, Vector2(d.pos.x, d.pos.z))
 		if d.lights:
 			d.way_t -= dt
-			if (_tick + d.slot) % SirenWay.LOOK_EVERY == 0 and d.pass_t <= 0.0 and d.shoulder == 0.0 and d.move_state == Manners.Move.FOLLOW:
+			if siren_way and (_tick + d.slot) % SirenWay.LOOK_EVERY == 0 and d.pass_t <= 0.0 and d.shoulder == 0.0 and d.move_state == Manners.Move.FOLLOW:
 				SirenWay.steer(self, d, lat)
 		if d.pass_t > 0.0:
 			# (A pass given up, falling back: as near its lane as the car beside it lets it.)
@@ -4653,6 +4661,8 @@ func _drive(d: Driver, dt: float) -> void:
 				_change_lane(d, 12.0)
 	if d.move_merge_possible:
 		_lane_moves.offer_merge(self, d)
+	if not siren_way and d.yield_t > 0.0 and d.route.is_empty() and not d.in_conn and not recovering and d.lane < graph.e_lanes[e] - 1:
+		_change_lane_to(d, graph.e_lanes[e] - 1)
 	var dazed := d.daze > 0.0
 	var swerve_creep := swerve_gap < INF and gap == swerve_gap and yield_gap > gap \
 			and not dazed and not d.held and d.stun <= 0.0 and not d.arrived
@@ -4685,7 +4695,7 @@ func _drive(d: Driver, dt: float) -> void:
 			d.swerve_now = d.off - to if d.pass_t <= 0.0 and d.block_t <= 0.0 and (d.swerve != 0.0 or d.swerve_now != 0.0) else 0.0
 		else:
 			if d.move_state < Manners.Move.SIGNAL_AND_CHECK or d.move_state == Manners.Move.DISPLACED:
-				if d.yield_t > 0.0 or d.aside != 0.0:
+				if siren_way and (d.yield_t > 0.0 or d.aside != 0.0):
 					SirenWay.pull_over(self, d, dt)
 					to += d.aside
 				d.off = move_toward(d.off, to, (4.0 if racer else TOWN_LANE_SPEED) * dt)

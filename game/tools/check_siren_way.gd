@@ -13,6 +13,8 @@ extends SceneTree
 ## - W7 (Hoża): so does a police car that searches, or any other siren, on the town's own driver.
 ## - W8 (Wybrzeże, one lane each way): its lights go off beside the car it passes, on the oncoming
 ##   side: it goes back to its own lane and stays there, and touches nobody.
+## - OFF (the switch, traffic.gd SIREN_WAY false): town cars slow down but none pulls over, and the
+##   chaser takes no way between them.
 ## - In all of them the town's cars stay on their road while they make way, and are back in their
 ##   lane after.
 ## - T1, T2 (two avenues with a strip between the carriageways) and T3 (one lane each way): the
@@ -52,7 +54,7 @@ func _run() -> void:
 		print("check_siren_way: %s" % _bench.error)
 		quit(1)
 		return
-	for name in ["W1", "W2", "W3", "W4", "W6", "W7", "W8", "T1", "T2", "T3"]:
+	for name in ["W1", "W2", "W3", "W4", "W6", "W7", "W8", "OFF", "T1", "T2", "T3"]:
 		if only == "" or only == name:
 			call("_" + name.to_lower())
 	_bench.close()
@@ -265,6 +267,28 @@ func _w8() -> void:
 	_expect(off_at >= 0.0, "W8: its lights went off %.1f m out of its lane, beside the car" % aside)
 	_expect(back_at >= 0.0 and back_at < 5.0, "W8: back in its lane %.1f s later, to stay" % back_at)
 	_expect(touched == 0, "W8: %d frames into the other car" % touched)
+	traffic.free()
+	t[1].free()
+
+
+func _off() -> void:
+	var st := _street(Vector2(-1126.5, 1021.3).lerp(Vector2(-844.8, 920.0), 0.3), Vector2(281.7, -101.3))
+	var t := _town()
+	var traffic: Node3D = t[0]
+	traffic.siren_way = false
+	var s0: float = _bench.graph.e_s0[st[0]] + 2.0
+	var o = traffic.add_car(st[0], 0, s0 + 20.0, 0, Color.WHITE)
+	o.v = 8.0
+	var d = _chaser(traffic, st[0], s0)[0]
+	traffic.player_on_road = false
+	var gave_way := false
+	var smart := false
+	for i in 600:
+		_look(t[1], d.pos)
+		traffic._process(DT)
+		gave_way = gave_way or o.yield_t > 0.0
+		smart = smart or o.aside != 0.0 or d.way_t > 0.0
+	_expect(gave_way and not smart, "OFF: the car slows down for the siren (%s), nobody pulls over or drives between (%s)" % [gave_way, not smart])
 	traffic.free()
 	t[1].free()
 

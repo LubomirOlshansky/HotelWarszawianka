@@ -72,6 +72,20 @@ static func ask(traffic: Traffic, p: Traffic.Driver) -> void:
 		_ask_street(traffic, p.next_edge, p.ls, reach)
 
 
+## `ask` with the switch off (traffic.gd SIREN_WAY): the cars of its own lane and of the one it
+## turns into, YIELD_REACH m ahead.
+static func ask_lane(traffic: Traffic, p: Traffic.Driver) -> void:
+	var graph := traffic.graph
+	for o: Traffic.Driver in traffic._lane_cars[p.reg]:
+		if o != p and Traffic.gives_way(o) and o.ls > p.ls and o.ls - p.ls < Traffic.YIELD_REACH:
+			o.yield_t = Traffic.YIELD_TIME
+	if p.in_conn or p.next_reg < 0 or graph.e_s1[p.edge] - p.s >= Traffic.YIELD_REACH:
+		return
+	for o: Traffic.Driver in traffic._lane_cars[p.next_reg]:
+		if Traffic.gives_way(o) and o.ls - graph.e_s0[p.next_edge] < Traffic.YIELD_REACH - (graph.e_s1[p.edge] - p.s):
+			o.yield_t = Traffic.YIELD_TIME
+
+
 static func _ask_street(traffic: Traffic, e: int, from: float, reach: float) -> void:
 	var graph := traffic.graph
 	for k in graph.e_lanes[e]:

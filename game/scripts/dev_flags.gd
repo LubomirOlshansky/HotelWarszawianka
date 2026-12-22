@@ -1781,6 +1781,8 @@ func _police_flag(arg: String) -> void:
 		free_roam = true
 	elif arg == "--police-now":
 		m.police_opts["now"] = true
+	elif arg == "--police-old-way":
+		m.police_opts["old_way"] = true  # (police and town cars as before traffic.gd SIREN_WAY)
 	elif arg == "--police-log":
 		m.police_opts["log"] = true
 	elif arg.begins_with("--police-auto="):
