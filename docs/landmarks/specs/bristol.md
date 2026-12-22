@@ -7,8 +7,8 @@ Rebuilt 2026-12-14 from Google Photorealistic 3D Tiles (`refs/bristol13/3dtiles/
 Replaces v2 (7,489 tris), fixing four faults flagged on 2026-12-13: the needle-like corner
 belvedere (rebuilt wide and squat directly on the main cornice), the wrong segmental gable on
 Krakowskie (replaced by a triangular pediment over a projecting central risalit, plus the matching
-low triangular pediment on Karowa), the flat cream-slab mansard (rebuilt as a steep dark-slate
-lower mansard slope under a silver-grey upper zinc roof with regular dormers and rooftop boxes),
+low triangular pediment on Karowa), the flat cream-slab mansard (rebuilt as a steep
+lower mansard slope (read as dark slate then, corrected to light zinc on 22 Dec) under a silver-grey upper zinc roof with regular dormers and rooftop boxes),
 and flat window stamps (rebuilt with lean facade-kit casements and tenement windows with dark
 frames, reveals, glazing bars, alternating heads, rusticated base, iron balconies, awnings, and
 arched mahogany entrances).
@@ -26,8 +26,8 @@ over the Krakowskie entrance.
 2. **Triangular pediments** crowning the slightly projecting central risalits on both Krakowskie
    Przedmieście (3-bay risalit with giant pilasters and entrance canopy) and Karowa (2-bay risalit
    over twin arched mahogany doorways).
-3. **Two-tone zinc mansard roof** round a large rectangular open court: steep dark slate-grey lower
-   slope with a regular row of zinc dormers (reads dark slate from the street), breaking at a curb
+3. **Two-tone zinc mansard roof** round a large rectangular open court: steep light blue-grey zinc
+   lower slope with a regular row of zinc dormers, breaking at a curb
    into a broad silver-grey upper zinc roof with rooftop skylight/mechanical boxes (reads silver-grey
    from the air).
 4. **Articulated neo-Renaissance / Secession street fronts**: tall dark café and shopfront glazing
@@ -89,25 +89,25 @@ Storeys on the street fronts:
 
 | side | faces | view | photo | hero | shows |
 | --- | --- | --- | --- | --- | --- |
-| west | Krakowskie Przedmieście | 315 | refs/bristol13/streetview/zk44meif-eXAqhiQ0lrB5w_h030.jpg, refs/bristol13/streetview/CAoSF0NJSE0wb2dLRUlDQWdJRHBpdC1HdEFF_h120.jpg | yes | north arched gateway, tall dark shop/café glass with cream awnings and mezzanine band, rusticated 1st floor with iron balconies, giant pilasters framing 3+risalit+3 bays (hooded/gabled 2nd-3rd floors, arched 4th floor, attic frieze), central triangular pediment, slate mansard with 8 dormers |
+| west | Krakowskie Przedmieście | 315 | refs/bristol13/streetview/zk44meif-eXAqhiQ0lrB5w_h030.jpg, refs/bristol13/streetview/CAoSF0NJSE0wb2dLRUlDQWdJRHBpdC1HdEFF_h120.jpg | yes | north arched gateway, tall dark shop/café glass with cream awnings and mezzanine band, rusticated 1st floor with iron balconies, giant pilasters framing 3+risalit+3 bays (hooded/gabled 2nd-3rd floors, arched 4th floor, attic frieze), central triangular pediment, zinc mansard with 8 dormers |
 | south-west corner | Krakowskie / Karowa intersection | 0 | refs/bristol13/streetview/zk44meif-eXAqhiQ0lrB5w_h075.jpg, refs/bristol13/streetview/CAoSF0NJSE0wb2dLRUlDQWdJRHE1OTZhOEFF_h040.jpg | yes | full-height 3-bay rounded bay with dark café canopy/mezzanine rail, rusticated 1st floor, curved stone balustrade balcony, 4 giant pilasters framing arched/hooded windows, wide squat 8-column open belvedere directly on main cornice with balustrade crown and shallow dome-cap |
-| south | Karowa | 45 | refs/bristol13/streetview/Up4M1ec4GyPgiGYLdc3OIw_h300.jpg, refs/bristol13/streetview/Up4M1ec4GyPgiGYLdc3OIw_h345.jpg, refs/bristol13/streetview/Up4M1ec4GyPgiGYLdc3OIw_h030.jpg, refs/bristol13/streetview/PpLMSTs_xB2Ea9xXEE_U4w_h330.jpg | yes | rusticated ground floor with dark restaurant windows and two round-arched mahogany doors under bracketed iron-and-glass canopies, alternating rectangular and paired arched 1st-floor windows, 4+risalit+4+1 bays between giant pilasters with iron balconies, low central triangular pediment, slate mansard with 10 dormers |
-| north | Presidential Palace south wing / garden | 225 | none (blocked at street level by the closed Presidential Palace courtyard and its 2-storey south wing; read from bristol13_h120.png and bristol13_h180.png) | no | plain cream wall with flanking pedimented end bays, 8-bay window grid, main cornice, dark slate mansard with 6 dormers |
+| south | Karowa | 45 | refs/bristol13/streetview/Up4M1ec4GyPgiGYLdc3OIw_h300.jpg, refs/bristol13/streetview/Up4M1ec4GyPgiGYLdc3OIw_h345.jpg, refs/bristol13/streetview/Up4M1ec4GyPgiGYLdc3OIw_h030.jpg, refs/bristol13/streetview/PpLMSTs_xB2Ea9xXEE_U4w_h330.jpg | yes | rusticated ground floor with dark restaurant windows and two round-arched mahogany doors under bracketed iron-and-glass canopies, alternating rectangular and paired arched 1st-floor windows, 4+risalit+4+1 bays between giant pilasters with iron balconies, low central triangular pediment, zinc mansard with 10 dormers |
+| north | Presidential Palace south wing / garden | 225 | none (blocked at street level by the closed Presidential Palace courtyard and its 2-storey south wing; read from bristol13_h120.png and bristol13_h180.png) | no | plain cream wall with flanking pedimented end bays, 8-bay window grid, main cornice, zinc mansard with 6 dormers |
 | east | service annex / Karowa 18A rear | 135 | none (private rear service yard behind Karowa 18A; read from bristol13_h240.png and bristol13_top.png) | no | plain cream upper wall over the 18.4 m flat-roofed service annex with simple window grid |
 
 ## 4. Roof
 
 Read from `bristol13_top.png`, `bristol13_h000.png`, `bristol13_h060.png`:
-- Steep lower mansard slope (`25.2–28.5 m`, inset `1.15 m`, dark slate-grey `#4c535a`), ringed by a
-  mid-zinc curb (`28.5–28.75 m`, `#82888e`).
-- Regular rows of slate-zinc dormers set into the lower slope: 8 on Krakowskie (4 north, 4 south of
+- Steep lower mansard slope (`25.2–28.5 m`, inset `1.15 m`, light blue-grey zinc `#8e9aa6`), ringed by a
+  paler zinc curb (`28.5–28.75 m`).
+- Regular rows of zinc dormers set into the lower slope: 8 on Krakowskie (4 north, 4 south of
   the central pediment), 10 on Karowa (5 west, 5 east of the central pediment), and 6 on the north
   slope.
 - Broad gently pitched upper zinc roof (`28.75–30.3 m`, inset `5.0 m`, silver-grey `#b6bcc0`)
   meeting a flat mid-silver zinc deck (`#9ea4a9`) around the open rectangular court (`30.3 m`, low
   coping rim to `30.65 m`).
 - Three rooftop skylight/mechanical boxes on the flat roof (SW skylight penthouse, NW stair box, NE
-  mechanical penthouse) and the annex's dark-grey flat roof (`18.4 m`) with rooftop plant boxes.
+  mechanical penthouse) and the annex's dark-grey flat roof (`#495056`) (`18.4 m`) with rooftop plant boxes.
 
 ## 5. Colour and material
 
@@ -123,9 +123,9 @@ All geometry merges into the single city building surface (no new materials, lig
 | Karowa arched doors (mahogany) | `#521f18` (`BRISTOL_DOOR`) | `M_STONE` | `Up4M1ec_h345.jpg` |
 | Café awnings (Krakowskie) | `#d6cab0` (`BRISTOL_AWNING`) | `M_STONE` | `bristol13_h060.png` |
 | Balconies, canopies, shop frames | `#2a2c2f` (`PAL_IRON`) | `M_STONE` | `Up4M1ec_h345.jpg` |
-| Lower mansard & dormers (dark slate) | `#4c535a` (`BRISTOL_SLATE`) | `M_STONE` (unfloodlit) | `zk44meif_h030.jpg` |
+| Lower mansard, dormers, pediment roofs (light zinc) | `#8e9aa6` (`BRISTOL_SLATE`) | `M_STONE` (unfloodlit) | 3D view `bristol13_h000.png`; Mapillary `4222642424413570` (2009, daylight) |
 | Upper mansard zinc (silver-grey) | `#b6bcc0` (`BRISTOL_ZINC`) | `M_STONE` (unfloodlit) | `bristol13_top.png` |
-| Flat roof deck & annex roof | `#9ea4a9` / `#52575c` | `M_STONE` (unfloodlit) | `bristol13_top.png` |
+| Flat roof deck & annex roof | `#9ea4a9` / `#495056` | `M_STONE` (unfloodlit) | `bristol13_top.png` |
 | Belvedere inner core | `#9b9380` (day) / royal blue (night) | `M_LAMP + 0.5` | `zk44meif_h075.jpg` / F's night photos |
 | Entrance neon board `BRISTOL` | `#ffd173` on `#2a2420` | `M_LAMP` | v1/v2 kept board |
 | Belvedere finial | `#c9a24c` (`PAL_GOLD`) | `M_STONE` | `zk44meif_h075.jpg` |
@@ -150,7 +150,7 @@ Profile: hotel_grid (even spread of warm pale guestroom windows across all upper
 | letters | small dark signboard over the Krakowskie entrance canopy (`BRISTOL`) | warm gold neon | dusk to dawn | kit_letters("BRISTOL", ..., M_LAMP) |
 
 By day and in rain: low late-afternoon sun from the west turns the Krakowskie plaster, giant
-pilasters and rounded belvedere warm gold while the recessed window reveals and dark slate mansard
+pilasters and rounded belvedere warm gold while the recessed window reveals and zinc mansard
 hold crisp shadow; at night in rain, the warm cream floodlight, amber café shopfronts, gold
 `BRISTOL` sign and blue-lit belvedere reflect cleanly along wet Krakowskie Przedmieście and Karowa.
 
@@ -168,8 +168,8 @@ belvedere). Target build ~7,500–8,400 triangles; `check_mesh_quality.gd` BUDGE
 | mass | closed courtyard shell on `ring`, plinth + ledges + `kit_cornice_ring` | 44.6 x 56.3 x 25.2 m | mapped outline to `BRISTOL_KAROWA_END` | `M_STONE` / `M_MONUMENT` (floodlit) | main block mass |
 | court | inner courtyard walls + roof coping rim | ~19 x 15 x 30.3 m | `courts.json` open court | `M_MONUMENT` (unfloodlit) | open rectangular court |
 | annex | stepped service wing + dark flat roof + plant boxes + `kit_panes` | ~22 x 18 x 18.4 m | NE tail behind main block | `M_STONE` (unfloodlit) | lower service annex |
-| mansard | steep dark-slate lower slope, curb, silver-zinc upper slope, flat roof, 3 rooftop boxes | 25.2–30.3 m (+2.3 m boxes) | full main block ring around court | `M_STONE` `#4c535a` / `#b6bcc0` (unfloodlit) | two-tone zinc mansard |
-| dormers | 24 slate-zinc mansard dormers with dark casement panes | 1.5 x 1.9 m | 8 Krakowskie, 10 Karowa, 6 north | `M_STONE` `#4c535a`, `M_PANE` | regular dormer row |
+| mansard | steep light-zinc lower slope, curb, silver-zinc upper slope, flat roof, 3 rooftop boxes | 25.2–30.3 m (+2.3 m boxes) | full main block ring around court | `M_STONE` `#8e9aa6` / `#b6bcc0` (unfloodlit) | two-tone zinc mansard |
+| dormers | 24 zinc mansard dormers with dark casement panes | 1.5 x 1.9 m | 8 Krakowskie, 10 Karowa, 6 north | `M_STONE` `#8e9aa6`, `M_PANE` | regular dormer row |
 | krakowskie_gf | café shopfronts (`M_PAVILION`), cream awnings, mezzanine band, `kit_gateway` north, projecting entrance + canopy + `kit_letters` `BRISTOL` | 44.6 x 6.8 m | west front | `M_PAVILION`, `M_STONE`, `M_LAMP` | Krakowskie ground floor & sign |
 | krakowskie_upper | rusticated 1st floor (`kit_bands`), giant `kit_pilaster`, dressed `kit_tenement_window` (`GABLE`/`HOOD`/`ARCH`), `kit_balcony_run` (`SCREEN`), projecting risalit + `kit_pediment` | 44.6 x 18.4 m + 2.8 m pediment | west front (`6.95–28.0 m`) | `M_STONE`, `M_PANE` (`hotel_grid`) | Krakowskie hero facade & triangular pediment |
 | corner_bay | 3 curved facets with café canopy/rail, rusticated 1st floor, curved stone balustrade, 4 giant pilasters, 3 stacks of arched/hooded windows | r ~4.5 m, 0–25.2 m | SW corner (`BRISTOL_TOWER`) | `M_PAVILION`, `M_STONE`, `M_PANE` | rounded full-height corner bay |

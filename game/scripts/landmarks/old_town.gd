@@ -4092,7 +4092,8 @@ const BRISTOL_TRIM := Color("#f7f3e8")      # pale stone pilasters, cornices, su
 const BRISTOL_FRAME := Color("#3a2b22")     # dark brown wooden window frames (Up4M1ec_h300.jpg)
 const BRISTOL_DOOR := Color("#521f18")      # mahogany arched doors on Karowa (Up4M1ec_h345.jpg)
 const BRISTOL_AWNING := Color("#d6cab0")    # cream canvas cafe awnings on Krakowskie (bristol13_h060.png)
-const BRISTOL_SLATE := Color("#4c535a")     # dark slate-grey steep lower mansard and dormers
+const BRISTOL_SLATE := Color("#8e9aa6")     # light blue-grey zinc: steep lower mansard, dormers, pediment roofs
+const BRISTOL_ANNEX_ROOF := Color("#495056")  # dark flat roof of the NE service annex
 const BRISTOL_ZINC := Color("#b6bcc0")      # silver-grey upper zinc mansard (bristol13_top.png)
 const BRISTOL_ROOF_FLAT := Color("#9ea4a9") # mid-silver flat zinc roof around the court
 const BRISTOL_GLASS := Color("#2a3238")     # dark window glass
@@ -6077,7 +6078,7 @@ func _bristol_north(from: Vector2, to: Vector2) -> void:
 
 
 ## Two-tone zinc mansard roof (bristol13_top.png, h000, h060): steep dark slate-grey lower slope
-## (reads dark from the street), mid-grey curb, broad silver-grey upper zinc slope, flat zinc deck
+## (light blue-grey zinc), a paler curb, broad silver-grey upper zinc slope, flat zinc deck
 ## around the open court, and three rooftop skylight/mechanical boxes.
 func _bristol_mansard(ring: PackedVector2Array, courts: Array[PackedVector2Array]) -> void:
 	var curb := _inset_ring(ring, BRISTOL_MANSARD_INSET)
@@ -6173,7 +6174,7 @@ func _bristol_annex(ring: PackedVector2Array) -> void:
 		var length := kit_front(b, a)
 		kit_night("hotel_grid")
 		kit_panes(_spread(0.8, length - 0.8, maxi(1, floori(length / 5.4))), rows, 1.3, 2.1, BRISTOL_GLASS)
-	_cap(ring, top, BRISTOL_SLATE.darkened(0.04))
+	_cap(ring, top, BRISTOL_ANNEX_ROOF)
 	_parapet(ring, top, 0.5, BRISTOL_WALL.darkened(0.08))
 	_flood = flood
 
