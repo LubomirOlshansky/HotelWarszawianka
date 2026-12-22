@@ -622,7 +622,10 @@ func step(dt: float) -> void:
 	_strand_tick(dt, at, flying)
 	if phase == Phase.IDLE:
 		var invitation := STORY_ID if _story_run() else ""
-		if auto and automatic_story(invitation) and _free():
+		# F's rule (a finished mission's character never calls again; phone review 2026-12-20 B06):
+		# once his chapter is done Bartek's own call stays quiet; strangers' cars and replay stay.
+		var done := invitation == "" and story_closed_now(STORY_ID)
+		if auto and not done and automatic_story(invitation) and _free():
 			call_in -= dt
 			# Not again straight after its own call while another's waits (TD-3's variety): retry.
 			if call_in <= 0.0 and not (_ring_turn(invitation) and ring()):

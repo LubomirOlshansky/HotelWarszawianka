@@ -53,6 +53,13 @@
 		"first_call": 60,
 		"next_call": 90
 	},
+	"street_moments": {
+		"_note": "Placement lookahead in driving seconds. A consequential owner checks other owners' readable major and nearby site recency before activation.",
+		"major_gap": [60, 100],
+		"site_gap": 180,
+		"site_metres": 350,
+		"lookahead": [6, 12]
+	},
 	"crash_scenes": {
 		"_note": "A long driving leg starts a separate hazards van countdown. Placement waits while scenes are hushed.",
 		"van_delay": 8

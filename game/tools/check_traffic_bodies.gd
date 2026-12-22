@@ -14,15 +14,21 @@ extends SceneTree
 ## R0b: walkers on a retained cut's footway span make planned and planless racers refuse it.
 ## A clear crossing is taken, with braking for late entrants and clearance by level and direction.
 ## CH-07: a racer at the map edge waits for a safe landing and keeps its race.
+## S5m: lane-graph road rules, topology and sector parity, setup size and query cost.
 ## Prints "check_traffic_bodies: OK (...)" or the problems (exit 1).
-##   godot --headless --path game --script res://tools/check_traffic_bodies.gd [-- --verbose]
+##   godot --headless --path game --quit-after 200000 --script res://tools/check_traffic_bodies.gd -- --nosave [--verbose|--stand-only]
 
 const Traffic := preload("res://scripts/traffic.gd")
+const InstanceBuffers := preload("res://scripts/instance_buffers.gd")
+const Manners := preload("res://scripts/traffic_manners.gd")
 const TrafficCensus := preload("res://scripts/traffic_census.gd")
+const Models := preload("res://scripts/models.gd")
 const LaneGraph := preload("res://scripts/lane_graph.gd")
+const IndexPack := preload("res://scripts/index_pack.gd")
 const Trams := preload("res://scripts/trams.gd")
 const Fakes := preload("res://tools/fakes.gd")
 const Main := preload("res://scripts/main.gd")
+const Sfx := preload("res://scripts/sfx.gd")
 const RaceCuts := preload("res://scripts/race_cuts.gd")
 const RacePlanner := preload("res://scripts/race_planner.gd")
 const RaceSession := preload("res://scripts/race_session.gd")
@@ -65,9 +71,12 @@ func _initialize() -> void:
 func _run() -> void:
 	await process_frame
 	var data: Dictionary = JSON.parse_string(FileAccess.get_file_as_string("res://map/centrum.json"))
+	var stand_only := "--stand-only" in OS.get_cmdline_user_args()
 	var map := Fakes.FlatMap.new()
 	root.add_child(map)
-	var g := LaneGraph.new(data["graph"], map)
+	var g := LaneGraph.new(data["graph"], map, data)
+	if not stand_only:
+		_check_road_rules(data, g, map)
 	var cam := Camera3D.new()
 	cam.projection = Camera3D.PROJECTION_ORTHOGONAL
 	cam.size = 90.0
@@ -78,6 +87,8 @@ func _run() -> void:
 	traffic.set_physics_process(false)
 	await _check_startup(traffic, g, map, cam)
 	_check_avoidance_reset(traffic)
+	_check_lamp_contract(traffic)
+	_check_manner_profiles()
 	var focus := Vector3(AT.x, 0.0, AT.y)
 	cam.global_transform = Transform3D(Basis.IDENTITY, focus + Vector3(0.0, 80.0, 60.0)).looking_at(focus, Vector3.UP)
 	traffic.player_on_road = true
@@ -89,11 +100,18 @@ func _run() -> void:
 	var swaps := 0
 	var misplaced := 0
 	var usec := 0
+	var stand_times := PackedInt32Array()
+	stand_times.resize(60 * SECONDS)
+	var stand_total := 0
+	var stand_drivers := 0
+	var stand_visible := 0
 	var bodies: Array = traffic._bodies
 	var before: Array = []
 	before.resize(Traffic.BODIES)
 	for f in 60 * SECONDS:
 		traffic.call("_process", 1.0 / 60.0)
+		stand_drivers += traffic.drivers().size()
+		stand_visible += traffic.visible_count
 		var near: Array = []
 		for d in traffic.drivers():
 			if d.ghost:
@@ -111,7 +129,10 @@ func _run() -> void:
 		var still_near := want.duplicate()
 		var t0 := Time.get_ticks_usec()
 		traffic.call("_bodies_step", 1.0 / 60.0)
-		usec += Time.get_ticks_usec() - t0
+		var bodies_usec := Time.get_ticks_usec() - t0
+		usec += bodies_usec
+		stand_times[f] = traffic.last_usec + bodies_usec
+		stand_total += stand_times[f]
 		var got := {}
 		for k in Traffic.BODIES:
 			var d = traffic._body_driver[k]
@@ -138,6 +159,14 @@ func _run() -> void:
 					print("frame %d: the car %.1f m away has no body" % [f, want[d]])
 		if bad:
 			wrong += 1
+	stand_times.sort()
+	print("traffic stand: mean %.3f ms, p95 %.3f ms, worst %.3f ms" % [
+			float(stand_total) / stand_times.size() / 1000.0,
+			stand_times[ceili(0.95 * stand_times.size()) - 1] / 1000.0,
+			stand_times[-1] / 1000.0])
+	print("traffic stand workload: %.2f drivers, %.2f visible" % [
+			float(stand_drivers) / stand_times.size(), float(stand_visible) / stand_times.size()])
+	print("traffic stand road-rule warmup: worst frame %.3f ms" % (traffic._lane_moves.warm_peak_usec / 1000.0))
 	if wrong > 0:
 		problems.append("1: %d of %d steps gave the bodies to other cars than the %d nearest" % [wrong, 60 * SECONDS, Traffic.BODIES])
 	if misplaced > 0:
@@ -146,6 +175,11 @@ func _run() -> void:
 		problems.append("2: %d times a body went to another car while its own was still among the nearest" % swaps)
 	if crowded == 0:
 		problems.append("3: never more than %d cars within %.0f m at %s (most %d): the stand is not a crowded one" % [Traffic.BODIES, Traffic.BODY_RANGE, AT, most])
+	if stand_only:
+		for p in problems:
+			print(p)
+		quit(int(not problems.is_empty()))
+		return
 	traffic.player_on_road = false
 	traffic.call("_bodies_step", 1.0 / 60.0)
 	for body: AnimatableBody3D in bodies:
@@ -157,14 +191,17 @@ func _run() -> void:
 	await _blocked_tow()
 	_stacked_roads(traffic)
 	await _check_driver_clearance(map, cam)
+	await _check_lane_reservations(map, cam)
+	await _check_overtakes(g, map, cam)
 	await _check_cut_clearance(g, map, cam)
 	_check_edge_replacement(g, map, cam)
 	await _check_clear_start(g, map, cam)
 	await _check_census(g, map, cam)
 	# The level cases need real ramp, deck and terrain heights: the sector split (verify step
 	# trafficlevels, CI group smoke). The quick tier has only centrum.json.
-	if ResourceLoader.exists("res://map/index.res"):
-		await _check_map_clearance(data, cam)
+	var runtime_levels := "--runtime-levels" in OS.get_cmdline_user_args()
+	if runtime_levels or ResourceLoader.exists("res://map/index.res"):
+		await _check_map_clearance(cam, runtime_levels)
 	else:
 		print("traffic bodies: level cases skipped (no game/map/index.res; step trafficlevels runs them)")
 	if verbose:
@@ -173,7 +210,7 @@ func _run() -> void:
 		c.queue_free()
 	await process_frame
 	if problems.is_empty():
-		print("check_traffic_bodies: OK (PT-66 setup stayed idle; %d s at %s: most %d cars in %.0f m, %d crowded steps, the %d nearest bodied every step, no body handed over; %.1f µs a step)" % [
+		print("check_traffic_bodies: OK (lamp buffer round-trips; PT-66 setup stayed idle; %d s at %s: most %d cars in %.0f m, %d crowded steps, the %d nearest bodied every step, no body handed over; %.1f µs a step)" % [
 				SECONDS, AT, most, Traffic.BODY_RANGE, crowded, Traffic.BODIES, float(usec) / (60 * SECONDS)])
 		quit(0)
 	else:
@@ -183,6 +220,382 @@ func _run() -> void:
 		quit(1)
 
 
+func _check_road_rules(data: Dictionary, original: LaneGraph, map: Node3D) -> void:
+	_check_road_rule_fixture()
+	var rules := _bench_road_rule_setup(data, map)
+	var eager := LaneGraph.new(data["graph"], map)
+	var start := Time.get_ticks_usec()
+	eager._build_road_rules_eager(data["graph"]["edges"], data)
+	var eager_ms := (Time.get_ticks_usec() - start) / 1000.0
+	if not rules.move_exclusions.is_empty() or not rules.merge_links.is_empty() or rules._move_first.count(-1) != rules.e_a.size():
+		problems.append("road rules: setup populated the lazy cache")
+	_bench_cold_road_rules(rules, data, map)
+	if not _same_road_rules(rules, eager):
+		problems.append("road rules differ between lazy and eager construction")
+	else:
+		print("road rules: lazy and eager agree on all %d edges" % rules.e_a.size())
+	if rules.e_lane0 != original.e_lane0 or rules.lane_count != original.lane_count \
+			or rules.e_lanes != original.e_lanes or rules.e_a != original.e_a or rules.e_b != original.e_b \
+			or rules.node_in != original.node_in or rules.node_out != original.node_out or rules.grid != original.grid \
+			or rules.e_reverse != original.e_reverse or rules.pts != original.pts or rules.nrm != original.nrm \
+			or rules.e_len != original.e_len or rules.cum != original.cum \
+			or rules.e_s0 != original.e_s0 or rules.e_s1 != original.e_s1 \
+			or rules.e_off0 != original.e_off0 or rules.e_lw != original.e_lw:
+		problems.append("road rules changed lane IDs, adjacency or distances")
+	var index_path := "res://map/index.json"
+	for arg in OS.get_cmdline_user_args():
+		if arg.begins_with("--road-rules-index="):
+			index_path = arg.trim_prefix("--road-rules-index=")
+	if FileAccess.file_exists(index_path):
+		var index: Dictionary = JSON.parse_string(FileAccess.get_file_as_string(index_path))
+		if index.has("road_rule_marks"):
+			var runtime := LaneGraph.new(index["graph"], map, index)
+			_warm_road_rules(runtime)
+			IndexPack.pack(index)
+			var packed := LaneGraph.new(index["graph"], map, index)
+			_warm_road_rules(packed)
+			if not _same_road_rules(rules, runtime) or not _same_road_rules(runtime, packed):
+				problems.append("road rules differ between centrum, the sector index and the packed sector index")
+			else:
+				print("road rules: centrum, runtime sector index and packed sector index agree")
+		else:
+			print("road rules: legacy sector index has no global paint; run bake_sectors.py for parity")
+	if ResourceLoader.exists("res://map/index.res"):
+		var prebuilt := (load("res://map/index.res") as PackedScene).instantiate()
+		var index: Dictionary = prebuilt.index_data
+		if index.has("road_rule_marks"):
+			var saved := LaneGraph.new(index["graph"], map, index)
+			_warm_road_rules(saved)
+			if not _same_road_rules(rules, saved):
+				problems.append("road rules differ between centrum and the saved prebuilt index")
+		prebuilt.free()
+	var aleje := 0
+	var aleje_lanes := 0
+	var buses := 0
+	var probes := PackedInt32Array()
+	var counts := PackedInt32Array()
+	counts.resize(LaneGraph.Restriction.size())
+	for kind in rules._move_type:
+		counts[kind] += 1
+	for kind in range(1, counts.size()):
+		if counts[kind] == 0:
+			problems.append("road rules: centrum has no exclusions of type %d" % kind)
+	for e in rules.e_a.size():
+		if rules.bus_mask[e] != 0:
+			buses += 1
+		if rules.e_name[e] == "Aleje Jerozolimskie" and rules.e_cf[e] == 0:
+			aleje_lanes += rules.e_lanes[e]
+			for lane in rules.e_lanes[e]:
+				if not rules.lane_available_for(e, lane, LaneGraph.VehicleClass.ORDINARY):
+					aleje += 1
+					if not rules.lane_available_for(e, lane, LaneGraph.VehicleClass.BUS):
+						problems.append("road rules: an Aleje bus lane rejected a bus")
+				elif (rules.bus_mask[e] & (1 << lane)) != 0:
+					problems.append("road rules: an Aleje bus lane admitted an ordinary car")
+		if rules.e_lanes[e] >= 2 and rules.e_s1[e] - rules.e_s0[e] >= 30.0 and rules.e_cf[e] == 0:
+			probes.append(e)
+		for i in range(rules._move_first[e], rules._move_first[e] + rules._move_count[e]):
+			var first := rules.move_exclusions[2 * i]
+			var last := rules.move_exclusions[2 * i + 1]
+			if first < 0.0 or first > last or last > rules.e_len[e] \
+					or (i > rules._move_first[e] and first < rules.move_exclusions[2 * (i - 1)]):
+				problems.append("road rules: invalid or unsorted exclusion on edge %d" % e)
+				break
+	if aleje_lanes == 0 or (buses > 0 and aleje == 0):
+		problems.append("road rules: expected an ordinary-car exclusion from a bus mask on Aleje")
+	if not rules.opp_pass.is_empty():
+		problems.append("road rules: an opposing corridor was enabled without survey evidence")
+	for e in [2892, 461, 4472, 4473]:
+		var name := "Wilcza" if e == 461 else "Hoża"
+		if e >= rules.e_name.size() or rules.e_name[e] != name \
+				or rules.opposing_interval(e, rules.e_len[e] * 0.5) != LaneGraph.NO_OPPOSING_INTERVAL:
+			problems.append("road rules: missing or enabled opposing-pass fixture %s %d" % [name, e])
+		elif e in [4472, 4473] and (rules.e_reverse[e] != (4473 if e == 4472 else 4472) \
+				or rules.e_lw[e] >= LaneGraph.OPPOSING_MIN_WIDTH or rules._opposing_width_ok(e)):
+			problems.append("road rules: Hoża %d passed the opposing width test" % e)
+	var merge_bytes := 0
+	var merge_lanes := 0
+	for key: Vector2i in rules.merge_links:
+		var landings: PackedInt32Array = rules.merge_links[key]
+		merge_bytes += 8 + landings.size() * 4
+		for lane in landings.size():
+			if landings[lane] >= 0:
+				merge_lanes += 1
+				if landings[lane] != original.next_lane(key.x, lane, key.y):
+					problems.append("road rules: merge disagrees with the existing lane link %s" % key)
+	var cell_bytes := 0
+	for key: Vector3i in rules._road_index.cells:
+		cell_bytes += 12 + rules._road_index.cells[key].size() * 4
+	print("road rules: eager setup +%.3f ms; source %d features/%d cells/%d B of keys and IDs" % [
+		eager_ms, rules._road_index.geometry.size(), rules._road_index.cells.size(), cell_bytes])
+	print("road rules: bus %d B/%d edges/%d Aleje lanes; move %d B/%d (%s); merge %d B/%d links/%d lanes; opposing %d" % [
+		rules.bus_mask.size() * 4, buses, aleje,
+		rules.move_exclusions.size() * 4 + (rules._move_first.size() + rules._move_count.size()) * 4
+				+ rules._move_type.size() + rules._move_boundary.size(),
+		rules._move_type.size(), counts, merge_bytes, rules.merge_links.size(), merge_lanes, rules.opp_pass.size()])
+	_bench_road_rules(rules, probes)
+
+
+## Pair full constructors so the measurement includes launching and joining the source index job.
+func _bench_road_rule_setup(data: Dictionary, map: Node3D) -> LaneGraph:
+	var baseline := PackedInt32Array()
+	var indexed := PackedInt32Array()
+	var added := PackedInt32Array()
+	var sample: LaneGraph
+	for pair in 9:
+		var base_usec := 0
+		var indexed_usec := 0
+		for pass_index in 2:
+			if pass_index == pair % 2:
+				var start := Time.get_ticks_usec()
+				var graph := LaneGraph.new(data["graph"], map)
+				base_usec = Time.get_ticks_usec() - start
+			else:
+				sample = null
+				var start := Time.get_ticks_usec()
+				sample = LaneGraph.new(data["graph"], map, data)
+				indexed_usec = Time.get_ticks_usec() - start
+		baseline.append(base_usec)
+		indexed.append(indexed_usec)
+		added.append(indexed_usec - base_usec)
+	var first := added[0]
+	baseline.sort()
+	indexed.sort()
+	added.sort()
+	print("road rules: baseline construction %.3f ms, lazy construction %.3f ms, paired lazy setup %+.3f ms (first pair %+.3f ms)" % [
+		baseline[4] / 1000.0, indexed[4] / 1000.0, added[4] / 1000.0, first / 1000.0])
+	return sample
+
+
+func _same_road_rules(a: LaneGraph, b: LaneGraph) -> bool:
+	if a.bus_mask != b.bus_mask or a._move_count != b._move_count or a.merge_links != b.merge_links or a.opp_pass != b.opp_pass:
+		return false
+	for e in a.e_a.size():
+		var first_a := a._move_first[e]
+		var first_b := b._move_first[e]
+		if first_a < 0 or first_b < 0:
+			return false
+		for offset in a._move_count[e]:
+			var i := first_a + offset
+			var j := first_b + offset
+			if a.move_exclusions[2 * i] != b.move_exclusions[2 * j] or a.move_exclusions[2 * i + 1] != b.move_exclusions[2 * j + 1] \
+					or a._move_type[i] != b._move_type[j] or a._move_boundary[i] != b._move_boundary[j]:
+				return false
+	return true
+
+
+func _warm_road_rules(graph: LaneGraph) -> void:
+	for e in graph.e_a.size():
+		graph.next_restriction(e, 0, 0.0)
+
+
+## Exercise public first-touch queries in reverse edge order, then time the builder itself.
+func _bench_cold_road_rules(graph: LaneGraph, data: Dictionary, map: Node3D) -> void:
+	var times := PackedInt32Array()
+	var total := 0
+	for e in range(graph.e_a.size() - 1, -1, -1):
+		var start := Time.get_ticks_usec()
+		graph.next_restriction(e, 0, 0.0)
+		var elapsed := Time.get_ticks_usec() - start
+		times.append(elapsed)
+		total += elapsed
+	times.sort()
+	var cold := LaneGraph.new(data["graph"], map, data)
+	var worst_build := -1
+	var worst_edge := -1
+	for e in cold.e_a.size():
+		var start := Time.get_ticks_usec()
+		cold._build_edge_road_rules(e)
+		var elapsed := Time.get_ticks_usec() - start
+		if elapsed > worst_build:
+			worst_build = elapsed
+			worst_edge = e
+	print("road rules: first query mean %.2f µs, p95 %d µs, max %d µs; worst single-edge build %d µs (edge %d)" % [
+		float(total) / times.size(), times[ceili(times.size() * 0.95) - 1], times[-1], worst_build, worst_edge])
+
+
+func _bench_road_rules(rules: LaneGraph, probes: PackedInt32Array) -> void:
+	if probes.is_empty():
+		problems.append("road rules: no edges for the lateral query benchmark")
+		return
+	var runs := PackedFloat32Array()
+	var allowed := 0
+	var total_ms := 0.0
+	for batch in 21:
+		var start := Time.get_ticks_usec()
+		for i in 10000:
+			var e := probes[i % probes.size()]
+			var s := rules.e_s0[e] + 2.0 + i % 20
+			allowed += int(rules.lateral_move_allowed(e, 0, 1, s, s + 5.0))
+		if batch > 0:
+			var elapsed_ms := (Time.get_ticks_usec() - start) / 1000.0
+			runs.append(elapsed_ms)
+			total_ms += elapsed_ms
+	runs.sort()
+	if allowed == 0 or allowed == 210000 or runs[18] > 150.0:
+		problems.append("road rules: lateral benchmark must exercise both outcomes and stay under 150 ms per 10,000 calls")
+	print("road rules: 10,000 lateral queries per batch, mean %.3f ms, p95 %.3f ms (%d allowed across all batches)" % [
+		total_ms / runs.size(), runs[18], allowed])
+
+
+func _check_road_rule_fixture() -> void:
+	var base := {"k": "secondary", "n": 3, "lw": 3.0, "o": 0.0, "s0": 2.0, "s1": 98.0, "name": "Test", "v": 10.0}
+	var graph := {"nodes": [0, 0, 100, 0, 200, 0, 0, 0, 100, 0, 200, 0], "scc": [1, 1, 1, 1, 1, 1], "ctrl": [],
+		"edges": [
+			base.merged({"a": 0, "b": 1, "p": [0, 0, 100, 0], "bm": 4}),
+			base.merged({"a": 1, "b": 2, "p": [100, 0, 200, 0], "n": 2}, true),
+			base.merged({"a": 3, "b": 4, "p": [0, 0, 100, 0], "dk": 7, "br": 1}),
+			base.merged({"a": 4, "b": 5, "p": [100, 0, 200, 0], "dk": 8, "br": 1, "n": 2}, true),
+		]}
+	var city := {"graph": graph, "paths": [
+		{"k": "zebra", "w": 2.0, "p": [40, -4, 40, 10]},
+		{"k": "cyclecross", "w": 2.0, "p": [78, -4, 78, 10]}], "road_rule_marks": [
+		{"k": "solid", "p": [25, 1.5, 70, 1.5]},
+		{"k": "solid", "p": [184, 1.5, 198, 1.5]},
+		{"k": "stop", "p": [55, -1, 55, 7], "dk": 7}]}
+	var g := LaneGraph.new(graph, null, city)
+	g.ctrl_groups.append(2)
+	g.e_stops[1] = PackedFloat32Array([97.0, 0.0, 0.0])
+	g.e_stops[2] = PackedFloat32Array([97.0, 0.0, 0.0])
+	var cold_merge := g.merge_target(0, 2, 1)
+	var offset := g._move_first[0]
+	if cold_merge != 1 or offset < 0 or g._move_first.count(-1) != 3:
+		problems.append("road rules: a merge query must build and cache only its source edge")
+	if not g.lateral_move_allowed(2, 0, 1, 15.0, 20.0) or g._move_first[2] < 0 or g._move_first.count(-1) != 2:
+		problems.append("road rules: a lateral query must build and cache only its source edge")
+	if g.lane_available_for(0, 2, LaneGraph.VehicleClass.ORDINARY) \
+			or not g.lane_available_for(0, 2, LaneGraph.VehicleClass.BUS) \
+			or not g.lane_available_for(0, 2, LaneGraph.VehicleClass.POLICE) \
+			or not g.lane_available_for(0, 2, LaneGraph.VehicleClass.EMERGENCY) \
+			or not g.lane_available_for(2, 2, LaneGraph.VehicleClass.ORDINARY):
+		problems.append("road rules: bus eligibility or absent-mask fallback")
+	if g.lateral_move_allowed(0, 1, 2, 15.0, 20.0) \
+			or not g.lateral_move_allowed(0, 1, 2, 15.0, 20.0, LaneGraph.VehicleClass.BUS) \
+			or g.lateral_move_allowed(0, 2, 0, 15.0, 20.0) or g.lateral_move_allowed(-1, 0, 1, 15.0, 20.0) \
+			or g.lateral_move_allowed(0, 0, 1, 0.0, 1.0) or g.lateral_move_allowed(0, 0, 1, 99.0, 100.0):
+		problems.append("road rules: bus target, adjacency or connector exclusion")
+	if g.lateral_move_allowed(0, 0, 1, 27.0, 29.0) \
+			or not g.lateral_move_allowed(0, 2, 1, 27.0, 29.0) \
+			or g.lateral_move_allowed(0, 2, 1, 32.0, 48.0) or g.lateral_move_allowed(0, 2, 1, 72.0, 72.0) \
+			or not g.lateral_move_allowed(2, 0, 1, 32.0, 48.0) \
+			or g.lateral_move_allowed(2, 0, 1, 50.0, 60.0) or not g.lateral_move_allowed(0, 2, 1, 50.0, 60.0):
+		problems.append("road rules: solid boundary, swept crossing buffer or stacked paint")
+	if g.next_restriction(0, 2, 31.0) != Vector2(3.0, LaneGraph.Restriction.ZEBRA) \
+			or g.next_restriction(0, 2, 42.0) != Vector2(0.0, LaneGraph.Restriction.ZEBRA) \
+			or g.next_restriction(2, 1, 50.0) != Vector2(4.5, LaneGraph.Restriction.STOP_LINE) \
+			or g.next_restriction(0, 0, 101.0) != Vector2(INF, LaneGraph.Restriction.NONE):
+		problems.append("road rules: next restriction type, distance or sentinel")
+	if g.merge_target(0, 2, 1) != 1 or g.merge_target(0, 1, 1) != -1 or g.merge_target(2, 2, 3) != -1 \
+			or g.merge_target(0, 2, 3) != -1 or g._move_first[0] != offset:
+		problems.append("road rules: lane reduction landing or stacked-deck merge")
+	var ordinary := LaneGraph.VehicleClass.ORDINARY
+	if not g.lateral_move_allowed(2, 0, 1, 83.0, 86.0, ordinary, false, false, 4.0) \
+			or g.lateral_move_allowed(2, 0, 1, 83.0, 86.0, ordinary, false, false, 12.0):
+		problems.append("road rules: a signal approach without paint must grow with speed")
+	if not g.lateral_move_allowed(1, 0, 1, 80.0, 83.0, ordinary, false, false, 15.0) \
+			or g.lateral_move_allowed(1, 0, 1, 80.0, 85.0, ordinary, false, false, 4.0) \
+			or g.lateral_move_allowed(1, 0, 1, 97.0, 99.0, ordinary, false, false, 4.0):
+		problems.append("road rules: authored approach paint and connector trim must gate moving cars")
+
+
+## Exercise the real writer and evaluate the shader's shape and mode expressions on its output.
+func _check_lamp_contract(traffic: Traffic) -> void:
+	var shader := FileAccess.get_file_as_string("res://shaders/actor.gdshader")
+	var raw_decode := _shader_expression(shader.replace("INSTANCE_CUSTOM.a", "alpha"), "instance_bits", "alpha")
+	var shape_decode := _shader_expression(shader, "shape")
+	var mode_decode := _shader_expression(shader, "siren_mode")
+	if raw_decode == null or shape_decode == null or mode_decode == null:
+		return
+	for mask: String in ["instance_bits & 32", "instance_bits & 256", "side == 1 ? 64 : 128"]:
+		if not shader.contains(mask):
+			problems.append("traffic lamp shader lost " + mask)
+	var d := Traffic.Driver.new()
+	d.slot = 0
+	var dirs := [Traffic.Indicator.OFF, Traffic.Indicator.LEFT, Traffic.Indicator.RIGHT, Traffic.Indicator.HAZARDS]
+	traffic._active.append(d)
+	# Mode 5–7 are reserved. Use synthetic dress modes to exercise those low bits as well.
+	for mode in 8:
+		d.kind = Traffic.Kind.POLICE if mode in [1, 2] else Traffic.Kind.CAR
+		d.lights = mode == 2
+		d.dress = mode - 2 if mode >= 3 else Traffic.DRESS_NONE
+		for shape in 4:
+			d.shape = shape
+			for flags in 16:
+				d.brake_lamp = (flags & 1) != 0
+				d.indicator = dirs[(flags >> 1) & 3]
+				d.flash = (flags & 8) != 0
+				traffic._write()
+				var alpha := traffic._buf[d.kind][15]
+				var packed: int = raw_decode.execute([alpha], null, false)
+				if packed != alpha or packed != shape + 4 * mode + 32 * flags \
+						or shape_decode.execute([packed], null, false) != shape \
+						or mode_decode.execute([packed], null, false) != mode:
+					problems.append("lamp round-trip failed at shape %d mode %d flags %d (alpha %d)" % [shape, mode, flags, packed])
+	# Exercise the other legacy mode-2 senders with the new flags overlaid.
+	for kind: int in [Traffic.Kind.VAN, Traffic.Kind.BUS]:
+		d.kind = kind
+		d.hazard = kind == Traffic.Kind.VAN
+		d.lights = kind == Traffic.Kind.BUS
+		for shape in Models.TRAFFIC[kind].size():
+			d.shape = shape
+			var mode := 2 if d.hazard or shape == Models.BUS_FIRE else 0
+			traffic._write()
+			if int(traffic._buf[kind][15]) != shape + 4 * mode + 480:
+				problems.append("legacy hazard or fire mode changed at kind %d shape %d" % [kind, shape])
+	d.kind = Traffic.Kind.CAR
+	d.shape = 0
+	d.dress = Traffic.DRESS_NONE
+	d.indicator = Traffic.Indicator.LEFT
+	traffic._write(Traffic.INDICATOR_PERIOD * 0.55)
+	if int(traffic._buf[d.kind][15]) != 352:
+		problems.append("a new indicator did not start lit")
+	traffic._write(Traffic.INDICATOR_PERIOD * 0.5)
+	if int(traffic._buf[d.kind][15]) != 288:
+		problems.append("indicator off beat changed the brake/flash flags")
+	traffic._write()
+	if int(traffic._buf[d.kind][15]) != 352:
+		problems.append("the CPU indicator did not complete its 1.5 Hz beat")
+	# Compatibility inserts white instance colour before RGB and the packed alpha.
+	var widen := InstanceBuffers.widen
+	InstanceBuffers.widen = true
+	var mm := MultiMesh.new()
+	mm.transform_format = MultiMesh.TRANSFORM_3D
+	mm.use_custom_data = true
+	InstanceBuffers.prepare(mm)
+	mm.instance_count = 1
+	var buf := traffic._buf[d.kind].slice(0, 16)
+	InstanceBuffers.send(mm.get_rid(), buf)
+	var expected := buf.slice(0, 12)
+	expected.append_array(PackedFloat32Array([1, 1, 1, 1]))
+	expected.append_array(buf.slice(12, 16))
+	if InstanceBuffers._wide != expected:
+		problems.append("Compatibility moved a transform, paint channel or packed alpha")
+	InstanceBuffers.widen = widen
+	for child in traffic.find_children("*", "MultiMeshInstance3D", true, false):
+		var batch := child as MultiMeshInstance3D
+		if batch.multimesh in traffic._mm:
+			if batch.material_override != Models.material():
+				problems.append("traffic family lost its shared actor material")
+		elif batch.multimesh not in traffic._beam_mm and batch.multimesh not in [traffic._lamps, traffic._halos]:
+			problems.append("unexpected traffic batch outside the vehicles, beams and junction signals")
+	if not traffic.find_children("*", "Light3D", true, false).is_empty():
+		problems.append("traffic lamp rendering added a light node")
+	traffic._active.erase(d)
+	for k in traffic._buf.size():
+		for i in 16:
+			traffic._buf[k][i] = 0.0
+	traffic._write()
+
+
+func _shader_expression(source: String, name: String, argument := "instance_bits") -> Expression:
+	var assignment := RegEx.create_from_string("\\b%s = ([^;]+);" % name).search_all(source)
+	var expr := Expression.new()
+	if assignment.size() < 2 or expr.parse(assignment[1].get_string(1), [argument]) != OK:
+		problems.append("could not read the actor shader's %s decoder" % name)
+		return null
+	return expr
+
+
 ## Watch real successful lane mutations in a short seeded drive, including one rejected request.
 func _check_census(g: LaneGraph, map: Node3D, cam: Camera3D) -> void:
 	var edge := -1
@@ -190,7 +603,10 @@ func _check_census(g: LaneGraph, map: Node3D, cam: Camera3D) -> void:
 	for e in g.e_len.size():
 		if g.e_lanes[e] < 2 or g.e_class[e] != 0 or g.e_s1[e] - g.e_s0[e] < 50.0:
 			continue
-		var distance := g.point_at(e, (g.e_s0[e] + g.e_s1[e]) * 0.5).distance_squared_to(AT)
+		var at := (g.e_s0[e] + g.e_s1[e]) * 0.5
+		if not g.lateral_move_allowed(e, 0, 1, at - 3.0, at + 18.0):
+			continue
+		var distance := g.point_at(e, at).distance_squared_to(AT)
 		if distance < nearest:
 			nearest = distance
 			edge = e
@@ -204,29 +620,55 @@ func _check_census(g: LaneGraph, map: Node3D, cam: Camera3D) -> void:
 	traffic.set_process(false)
 	traffic.set_physics_process(false)
 	await traffic.setup(g, map, cam, {})
+	traffic.spawning = false
 	traffic._rng.seed = 17
 	var at := (g.e_s0[edge] + g.e_s1[edge]) * 0.5
 	var d := traffic.add_car(edge, 0, at, 0, Color.WHITE)
-	traffic.player_pos = d.pos
-	traffic.player_on_road = false
+	var side := g.direction(edge, at).orthogonal()
+	traffic.player_pos = d.pos + Vector3(side.x, 0.0, side.y) * 15.0
+	traffic.player_on_road = true
 	_edge_view(traffic, d.pos)
+	d.visible = true
+	# Pick a legal road independently of the fixture's wandering roll.
+	for f in g.node_out[g.e_b[edge]]:
+		if g.lane_allows(edge, 1, f):
+			traffic._bind_next_lane(d, f)
+			break
 	var census := TrafficCensus.new(traffic)
 	traffic.census_lane_change = census.lane_changed
+	traffic.census_reservation = census.reservation_accepted
 	var rows: Array[Dictionary] = []
 	census.window_ready.connect(func(row: Dictionary) -> void: rows.append(row))
+	census.horn(d.pos, Sfx.HornReason.NPC_STALL, false, false)
+	census.horn(d.pos, Sfx.HornReason.NPC_STALL, true, false)
+	census.horn(d.pos, Sfx.HornReason.BUMP, true, true)
+	traffic._change_lane(d, 1000.0)
+	traffic._lane_moves.step(traffic)
+	if d.move_state != Manners.Move.FOLLOW:
+		problems.append("traffic census: a request with impossible room was accepted")
+	d.move_retry = 0.0
+	traffic._change_lane(d, 12.0)
 	var expected := 0
-	for room in [1000.0, 12.0]:
-		var lane := d.lane
-		var accepted := traffic._change_lane(d, room)
-		var committed := d.lane != lane
-		if accepted != committed:
-			problems.append("traffic census: lane-change result disagrees with committed lane")
-		expected += int(committed)
-	if expected == 0:
-		problems.append("traffic census: the free adjacent lane never received a commit")
+	var previous_lane := d.lane
 	for i in 6 * 60:
 		traffic._process(1.0 / 60.0)
+		expected += int(d.edge == edge and d.lane != previous_lane)
+		previous_lane = d.lane
 		census.advance(1.0 / 60.0)
+	if expected == 0:
+		problems.append("traffic census: the free adjacent lane never received a commit")
+	d.manner_profile = true
+	traffic.player_on_road = true
+	traffic.player_pos = d.pos
+	_edge_view(traffic, d.pos)
+	d.accel_now = -8.0
+	census.brake(d, 12.0)
+	census.brake(d, 11.0)
+	d.accel_now = 0.0
+	census.brake(d, 10.0)
+	d.accel_now = -8.0
+	census.brake(d, 9.0)
+	census.advance(TrafficCensus.SAMPLE_SECONDS)
 	census.finish()
 	if rows.size() != 1 or rows[0]["samples"] <= 0 or rows[0]["speed_samples"] <= 0 or rows[0]["town_cars_seen"] <= 0:
 		problems.append("traffic census: a short seeded window produced no car data")
@@ -234,6 +676,17 @@ func _check_census(g: LaneGraph, map: Node3D, cam: Camera3D) -> void:
 		var row := rows[0]
 		if row["lane_changes"] != expected:
 			problems.append("traffic census: counted %d lane changes, observed %d commits" % [row["lane_changes"], expected])
+		for gate in ["multiple_owners_of_one_gap", "stale_reservations", "route_rerolls_from_lane_change",
+				"accepted_moves_crossing_protected_intervals"]:
+			if row[gate] != 0:
+				problems.append("traffic census: gate %s was %d" % [gate, row[gate]])
+		if row["hard_brakes"] != 1 or row["brake_car_minutes"] <= 0.0 \
+				or not is_equal_approx(row["hard_brakes_per_car_minute"], 1.0 / row["brake_car_minutes"]):
+			problems.append("traffic census: the hard-brake episode or exposure was counted incorrectly")
+		var horns: Dictionary = row["horns_by_reason"]
+		if horns["npc_stall"] != {"requested": 2, "admitted": 1, "played": 0} \
+				or horns["bump"] != {"requested": 1, "admitted": 1, "played": 1}:
+			problems.append("traffic census: the horn counts mixed decisions, playback or causes")
 		for value: Variant in row.values() + row["speed_ratio"].values():
 			if (value is float or value is int) and (not is_finite(float(value)) or value < 0):
 				problems.append("traffic census: negative or non-finite metric")
@@ -249,8 +702,8 @@ func _check_census(g: LaneGraph, map: Node3D, cam: Camera3D) -> void:
 
 ## A clear start (F 2026-12-14, Traffic BEHIND_*): a new game's first fill around a standing
 ## player's car, then CLEAR_SECONDS s with the car still. No traffic car may wait in the lane
-## behind it longer than CLEAR_WAIT s at the guided start (First10.START, put on its kerb lane as
-## main.gd _put_at_kerb does) or CLEAR_WAIT_ANY s at CLEAR_SPOTS other main-road spots (a queue at
+## behind it with an open, legal bypass longer than CLEAR_WAIT s at the guided start (First10.START,
+## put on its kerb lane as main.gd _put_at_kerb does) or CLEAR_WAIT_ANY s at other main-road spots (a queue at
 ## the lights in the next lane may hold it a while, never for good), and none may be waiting there
 ## in the first CLEAR_FIRST s (the fill put it there). Before the fix the guided start held one
 ## 11-14 s: the start stood between two lanes and nobody could go round.
@@ -302,9 +755,12 @@ func _check_clear_start(g: LaneGraph, map: Node3D, cam: Camera3D) -> void:
 		traffic.player_on_road = true
 		traffic.player_pos = Vector3(p.x, y, p.y)
 		traffic.player_vel = Vector3.ZERO
+		traffic.player_yaw = atan2(-way.x, -way.y)
 		var focus := Vector3(p.x, y, p.y)
 		cam.global_transform = Transform3D(Basis.IDENTITY, focus + Vector3(0.0, 80.0, 60.0)).looking_at(focus, Vector3.UP)
 		var waited := {}
+		var open_wait := {}
+		var longest_open := 0.0
 		var early := 0
 		var t_us := 0
 		for f in 60 * CLEAR_SECONDS:
@@ -313,12 +769,25 @@ func _check_clear_start(g: LaneGraph, map: Node3D, cam: Camera3D) -> void:
 			t_us += Time.get_ticks_usec() - t0
 			for d in traffic.drivers():
 				if d.ghost or d.v > 0.5:
+					open_wait.erase(d)
 					continue
 				var rel := p - Vector2(d.pos.x, d.pos.z)
 				var along := rel.dot(way)
 				if along <= 0.0 or along > CLEAR_BEHIND or absf(rel.cross(way)) > CLEAR_LANE or absf(d.pos.y - y) > 3.0:
+					open_wait.erase(d)
 					continue
 				waited[d] = float(waited.get(d, 0.0)) + 1.0 / 60.0
+				var edge := d.edge
+				var lane := d.lane - 1
+				if edge == e and d.lane == g.e_lanes[e] - 1 and lane >= 0 and not d.in_conn \
+						and (d.next_edge < 0 or g.lane_allows(edge, lane, d.next_edge)) \
+						and g.road_rules_ready(edge) and g.lateral_move_allowed(edge, d.lane, lane, d.s - 3.0, d.s + 14.0) \
+						and traffic.lane_free(edge, lane, d.s - 16.0, d.s + 22.0, 0.0):
+					var duration := float(open_wait.get(d, 0.0)) + 1.0 / 60.0
+					open_wait[d] = duration
+					longest_open = maxf(longest_open, duration)
+				else:
+					open_wait.erase(d)
 				if f < 60.0 * CLEAR_FIRST:
 					early += 1
 		var most := 0.0
@@ -326,11 +795,12 @@ func _check_clear_start(g: LaneGraph, map: Node3D, cam: Camera3D) -> void:
 			most = maxf(most, waited[d])
 		worst = maxf(worst, most)
 		if verbose:
-			print("clear start at %s (%s): longest wait behind %.1f s, %d early frames, %.1f µs a step" % [at, g.e_name[e], most, early, float(t_us) / (60 * CLEAR_SECONDS)])
+			print("clear start at %s (%s): longest wait %.1f s, open bypass %.1f s, %d early frames, %.1f µs a step" % [
+					at, g.e_name[e], most, longest_open, early, float(t_us) / (60 * CLEAR_SECONDS)])
 		if early > 0:
 			problems.append("clear start at %s (%s): a car waits behind the standing player in the first %.0f s" % [at, g.e_name[e], CLEAR_FIRST])
-		elif most > (CLEAR_WAIT if spot == spots[0] else CLEAR_WAIT_ANY):
-			problems.append("clear start at %s (%s): a car waited %.1f s behind the standing player" % [at, g.e_name[e], most])
+		elif longest_open > (CLEAR_WAIT if spot == spots[0] else CLEAR_WAIT_ANY):
+			problems.append("clear start at %s (%s): a car waited %.1f s with an open bypass" % [at, g.e_name[e], longest_open])
 		traffic.queue_free()
 		await process_frame
 	cam.size = old_size
@@ -379,11 +849,124 @@ func _check_avoidance_reset(traffic: Traffic) -> void:
 	d.pass_t = 2.0
 	d.cross_ignore = 2.0
 	d.cross_wait = 2.0
+	d.indicator = Traffic.Indicator.HAZARDS
+	d.brake_lamp = true
+	d.flash = true
+	d.hazard_ttc = 0.9
+	d.hazard_generation = 37
+	d.hazard_until = 2.0
+	d.brake_lamp_hold = 0.25
+	d.brake_pitch = deg_to_rad(2.4)
+	d.hard_brake_active = true
+	d.skid_ready_at = 8.0
+	d.hazard_lamp_until = 2.5
+	d.nervous_stop_until = 3.0
 	traffic.remove(d)
 	var reused := traffic.add_police(0, 0, traffic.graph.e_s0[0])
 	if reused != d or reused.squeeze != 0.0 or reused.pass_t != 0.0 or reused.cross_ignore != 0.0 or reused.cross_wait != 0.0:
 		problems.append("CH-10: a reused driver kept its avoidance timers")
+	if reused.indicator != Traffic.Indicator.OFF or reused.brake_lamp or reused.flash or reused._lamp_bits != 0:
+		problems.append("a reused driver kept its lamp requests")
+	if reused.hazard_ttc != INF or reused.hazard_generation != -1 or reused.hazard_until != 0.0 \
+			or reused.brake_lamp_hold != 0.0 or reused.brake_pitch != 0.0 or reused.hard_brake_active \
+			or reused.skid_ready_at != 0.0 or reused.hazard_lamp_until != 0.0 or reused.nervous_stop_until != 0.0:
+		problems.append("a reused driver kept its brake or bump state")
 	traffic.remove(reused)
+
+
+func _check_manner_profiles() -> void:
+	const DRAWS := 10000
+	var rng := RandomNumberGenerator.new()
+	var repeat := RandomNumberGenerator.new()
+	rng.seed = Manners.SEED
+	repeat.seed = Manners.SEED
+	var d := Traffic.Driver.new()
+	var same := Traffic.Driver.new()
+	var car_speeds := PackedFloat32Array()
+	for row: Array in [
+		[Traffic.Kind.CAR, 0, [0.25, 0.50, 0.15, 0.10]],
+		[Traffic.Kind.TAXI, 0, [0.12, 0.46, 0.37, 0.05]],
+		[Traffic.Kind.VAN, 0, [0.18, 0.48, 0.28, 0.06]],
+		[Traffic.Kind.VAN, Models.VAN_TOW, [0.65, 0.35, 0.0, 0.0]],
+		[Traffic.Kind.VAN, Models.VAN_TOW_LOADED, [0.65, 0.35, 0.0, 0.0]],
+		[Traffic.Kind.CAR, 0, [0.0, 0.0, 0.0, 1.0], Traffic.DRESS_ELKA],
+		[Traffic.Kind.BUS, 0, [1.0, 0.0, 0.0, 0.0]],
+	]:
+		d.kind = row[0]
+		d.shape = row[1]
+		d.dress = row[3] if row.size() > 3 else Traffic.DRESS_NONE
+		same.kind = d.kind
+		same.shape = d.shape
+		same.dress = d.dress
+		var counts := [0, 0, 0, 0]
+		var fixed_pace := d.kind == Traffic.Kind.BUS or d.dress == Traffic.DRESS_ELKA
+		var laweta := d.kind == Traffic.Kind.VAN and d.shape in [Models.VAN_TOW, Models.VAN_TOW_LOADED]
+		d.speed_factor = 0.85 if d.kind == Traffic.Kind.BUS else Traffic.ELKA_PACE
+		d.accel_factor = 0.7 if d.kind == Traffic.Kind.BUS else Traffic.ELKA_ACCEL
+		same.speed_factor = d.speed_factor
+		same.accel_factor = d.accel_factor
+		for i in DRAWS:
+			Manners.assign(d, rng)
+			Manners.assign(same, repeat)
+			var profile := d.temperament
+			if not d.manner_profile or profile != same.temperament or d.speed_factor != same.speed_factor \
+					or d.accel_factor != same.accel_factor or d.decision_phase != same.decision_phase:
+				problems.append("manners: fixed seed did not reproduce pace and profile")
+				return
+			counts[profile] += 1
+			if fixed_pace:
+				var speed := 0.85 if d.kind == Traffic.Kind.BUS else Traffic.ELKA_PACE
+				var accel := 0.7 if d.kind == Traffic.Kind.BUS else Traffic.ELKA_ACCEL
+				if d.speed_factor != speed or d.accel_factor != accel:
+					problems.append("manners: a bus or learner lost its existing pace")
+					return
+				continue
+			var speed: Vector2 = Manners.SPEED[profile]
+			var accel: Vector2 = Manners.ACCEL[profile]
+			var speed_max := minf(speed.y, 1.0) if laweta else speed.y
+			if d.speed_factor < speed.x - 0.000001 or d.speed_factor > speed_max + 0.000001 \
+					or d.accel_factor < accel.x - 0.000001 or d.accel_factor > accel.y + 0.000001:
+				problems.append("manners: kind %d shape %d profile %d rolled factors out of bounds" % [d.kind, d.shape, profile])
+				return
+			if d.kind == Traffic.Kind.CAR:
+				car_speeds.append(d.speed_factor)
+		for profile in counts.size():
+			var share: float = row[2][profile]
+			var tolerance := 0.0 if share <= 0.0 or share >= 1.0 else 0.015
+			if absf(float(counts[profile]) / DRAWS - share) > tolerance:
+				problems.append("manners: kind %d shape %d got %s profiles, expected shares %s" % [d.kind, d.shape, counts, row[2]])
+	car_speeds.sort()
+	var spread := car_speeds[8999] - car_speeds[999]
+	if spread < 0.28 or spread > 0.32:
+		problems.append("manners: ordinary CAR desired speed spread %.3f is outside 0.28–0.32" % spread)
+	if verbose:
+		print("manners: %d ordinary CAR desired factors p10/p50/p90 %.3f/%.3f/%.3f" % [
+			DRAWS, car_speeds[999], car_speeds[4999], car_speeds[8999]])
+	d.speed_factor = 1.22
+	if not is_equal_approx(Manners.speed_factor(d, 2), 1.10) or not is_equal_approx(Manners.speed_factor(d, 3), 1.00):
+		problems.append("manners: an impatient driver exceeded a residential or living-street cap")
+
+	# This checkout has no BIKE enum yet. Use the actual value when it lands.
+	for spec: Dictionary in [
+		{"kind": Traffic.Kind.get("BIKE", 100)},
+		{"kind": Traffic.Kind.POLICE},
+		{"kind": Traffic.Kind.NODE},
+		{"ghost": true},
+		{"loud": true},
+		{"crazy": 1},
+		{"race_accel": 1.0},
+		{"dress": Traffic.DRESS_WEDDING},
+		{"kind": Traffic.Kind.BUS, "shape": Models.BUS_FIRE},
+	]:
+		d = Traffic.Driver.new()
+		d.speed_factor = 1.31
+		d.accel_factor = 1.42
+		for key: String in spec:
+			d.set(key, spec[key])
+		var before := rng.state
+		Manners.assign(d, rng)
+		if d.manner_profile or d.speed_factor != 1.31 or d.accel_factor != 1.42 or rng.state != before:
+			problems.append("manners: an excluded driver changed its profile, pace, or RNG %s" % spec)
 
 
 ## Drive the same approach with and without a person. Use a retained central cut with an
@@ -1324,6 +1907,733 @@ func _edge_view(traffic: Traffic, at: Vector3) -> void:
 	traffic._update_view()
 
 
+## A three-lane road with two exits and a protected stop line farther along.
+func _check_lane_reservations(map: Node3D, cam: Camera3D) -> void:
+	var data := {"nodes": [0.0, 0.0, 240.0, 0.0, 420.0, 0.0, 240.0, -100.0], "scc": [1, 1, 1, 1],
+		"ctrl": [], "poles": [], "portals": [], "edges": [
+			{"a": 0, "b": 1, "p": [0.0, 0.0, 240.0, 0.0], "k": "primary", "n": 3,
+				"lw": 3.2, "o": 1.6, "v": 13.9, "s0": 1.0, "s1": 239.0},
+			{"a": 1, "b": 2, "p": [240.0, 0.0, 420.0, 0.0], "k": "primary", "n": 2,
+				"lw": 3.2, "o": 1.6, "v": 13.9, "s0": 1.0, "s1": 179.0},
+			{"a": 1, "b": 3, "p": [240.0, 0.0, 240.0, -100.0], "k": "primary", "n": 1,
+				"lw": 3.2, "o": 1.6, "v": 13.9, "s0": 1.0, "s1": 99.0},
+		]}
+	var g := LaneGraph.new(data, map, {"graph": data})
+	g.e_stops[0] = PackedFloat32Array([108.0, 0.0, 0.0])
+	g.ctrl_groups.append(2)
+	g.ctrl_offset.append(0.0)
+	var traffic := Traffic.new()
+	root.add_child(traffic)
+	traffic.set_process(false)
+	traffic.set_physics_process(false)
+	await traffic.setup(g, map, cam, {})
+	traffic.spawning = false
+	var focus := Vector3(70.0, 0.0, 0.0)
+	var moves := traffic._lane_moves
+	traffic.player_pos = Vector3(234.0, 0.0, 0.0)
+	var cold := g._move_first.count(-1)
+	moves.step(traffic)
+	if g._move_first.count(-1) != cold - 1:
+		problems.append("reservations: sliced warmup did not build exactly one of the nearby cold edges")
+	moves.step(traffic)
+	if g._move_first.count(-1) != cold - 2:
+		problems.append("reservations: sliced warmup did not drain the next queued edge")
+	traffic.player_pos = focus + Vector3(0.0, 0.0, 19.0)
+	traffic.player_on_road = true
+	_edge_view(traffic, focus)
+	var a := _brake_driver(traffic, 65.0, 0)
+	var b := _brake_driver(traffic, 65.0, 2)
+	# Equal waiting times and priority. Invert both the request and driver order.
+	for reverse: bool in [false, true]:
+		if reverse:
+			traffic._active.reverse()
+		for d: Traffic.Driver in ([b, a] if reverse else [a, b]):
+			traffic._change_lane_to(d, 1, Manners.MoveReason.BLOCKED)
+		moves.step(traffic)
+		if a.move_state != Manners.Move.SIGNAL_AND_CHECK or b.move_state != Manners.Move.FOLLOW or moves.owner_count != 1:
+			problems.append("reservations: opposing requests did not give the middle gap to the same generation")
+		if a.indicator != Traffic.Indicator.RIGHT or traffic.lane_free(0, 1, 63.0, 67.0, 0.0) \
+				or not traffic.lane_free(0, 1, 210.0, 215.0, 0.0) or a.lane != 0:
+			problems.append("reservations: signalling did not hold only the nearby gap with the source registered")
+		traffic.teleport(a, 0, 0, 65.0)
+		traffic.teleport(b, 0, 2, 65.0)
+		if moves.owner_count != 0 or not traffic.lane_free(0, 1, 63.0, 67.0, 0.0):
+			problems.append("reservations: teleport left a claim or its lane blocked")
+
+	traffic.teleport(b, 0, 0, 73.0)
+	b.blocked = 3.0
+	traffic._change_lane_to(a, 1, Manners.MoveReason.BLOCKED)
+	traffic._change_lane_to(b, 1, Manners.MoveReason.BLOCKED)
+	moves.step(traffic)
+	if b.move_reservation < 0 or a.move_reservation >= 0:
+		problems.append("reservations: the vehicle waiting longer did not win a following gap conflict")
+	traffic.park(b, 0, b.s, b.pos + Vector3(0.0, 0.0, 15.0), b.yaw)
+	if b.move_reservation >= 0 or b.near_occupant < 0 or not traffic.lane_free(0, 1, 63.0, 80.0, 0.0):
+		problems.append("reservations: parking did not replace the claim with an off-rail footprint")
+	traffic.unpark(b, 0, 1, 42.0)
+	traffic.teleport(a, 0, 0, 70.0)
+	traffic._change_lane_to(a, 1, Manners.MoveReason.BLOCKED)
+	moves.step(traffic)
+	if a.move_state != Manners.Move.SIGNAL_AND_CHECK or b.near_occupant >= 0:
+		problems.append("reservations: a clear gap was refused or unpark kept the parked footprint")
+	b.v = 16.0
+	traffic.graph.clock += 0.20
+	moves.step(traffic)
+	if a.move_state != Manners.Move.FOLLOW or a.indicator != Traffic.Indicator.OFF:
+		problems.append("reservations: an accelerating target follower did not cancel signalling")
+	traffic.teleport(a, 0, 0, 70.0)
+	traffic.teleport(b, 0, 1, 70.0)
+	traffic._change_lane_to(a, 1)  # a siren yield also reserves and signals first
+	moves.step(traffic)
+	if a.move_state != Manners.Move.FOLLOW:
+		problems.append("reservations: a siren yield started into an occupied target")
+	# The same follower has now gone past. Its old presence must not poison the gap.
+	traffic.teleport(b, 0, 1, 101.0)
+	traffic.teleport(a, 0, 0, 70.0)
+	traffic._change_lane_to(a, 1, Manners.MoveReason.BLOCKED)
+	moves.step(traffic)
+	if a.move_state != Manners.Move.SIGNAL_AND_CHECK:
+		problems.append("reservations: the passed car could not reserve the lane after the other car cleared")
+	traffic.player_pos = Vector3(71.0, 0.0, g.lane_offset(0, 1))
+	traffic.player_yaw = -PI * 0.5
+	moves.step(traffic)
+	if a.move_state != Manners.Move.FOLLOW or a.lane != 0:
+		problems.append("reservations: the player's oriented footprint entering the target did not cancel signalling")
+	traffic.remove(b)
+	traffic.player_pos = focus + Vector3(0.0, 0.0, 19.0)
+
+	# The narrow occupant traverses both lane centres before the first 0.25 s sample.
+	traffic.teleport(a, 0, 0, 70.0)
+	var right := _brake_driver(traffic, 70.0, 2)
+	var bike := traffic.add_near_occupant(Vector3(71.0, 0.0, -10.0), Vector3(0.0, 0.0, 100.0), PI,
+			Vector2(1.8, 0.45))
+	traffic._change_lane_to(a, 1)
+	traffic._change_lane_to(right, 1)
+	moves.step(traffic)
+	if a.move_state != Manners.Move.FOLLOW or right.move_state != Manners.Move.FOLLOW:
+		problems.append("reservations: a narrow actor crossing between sweep samples was missed")
+	traffic.remove_near_occupant(bike)
+	traffic.remove(right)
+	traffic.teleport(a, 0, 0, 104.0)
+	traffic._change_lane_to(a, 1)
+	moves.step(traffic)
+	if a.move_state != Manners.Move.FOLLOW:
+		problems.append("reservations: a stop-line interval was reserved")
+	# A car already at its desired pace has room to cross before the line. A
+	# constant 3 m/s² forecast covered the line and rejected this viable bypass.
+	traffic.teleport(a, 0, 0, 72.0)
+	a.v = 8.0
+	a.speed_factor = a.v / g.e_speed[0]
+	traffic._change_lane_to(a, 1, Manners.MoveReason.BLOCKED)
+	moves.step(traffic)
+	var line := a.s + g.next_restriction(0, 0, a.s).x
+	if a.move_state != Manners.Move.SIGNAL_AND_CHECK or a.move_span.y >= line:
+		problems.append("reservations: the at-pace bypass before the stop line was refused or reached the line")
+	for i in 360:
+		traffic._process(1.0 / 60.0)
+		if a.move_reservation < 0:
+			break
+	if a.lane != 1 or a.move_reservation >= 0 or a.s + a.length * 0.5 >= line:
+		problems.append("reservations: the at-pace bypass did not finish and clear its claim before the stop line")
+	traffic.teleport(a, 0, 0, 70.0)
+	a.speed_factor = 1.0
+	g._turn_codes[0] = PackedStringArray(["T", "L", "T"])
+	traffic._bind_next_lane(a, 1)
+	traffic._change_lane_to(a, 1)
+	moves.step(traffic)
+	if a.move_state != Manners.Move.FOLLOW:
+		problems.append("reservations: a lane arrow incompatible with the chosen exit was accepted")
+	g._turn_codes.erase(0)
+	g.bus_mask[0] = 2
+	traffic.teleport(a, 0, 0, 70.0)
+	traffic._change_lane_to(a, 1)
+	moves.step(traffic)
+	if a.move_state != Manners.Move.FOLLOW:
+		problems.append("reservations: a car reserved a marked bus lane")
+	var bus := traffic.add_bus(0, 0, 70.0)
+	bus.visible = true
+	bus.v = 5.0
+	bus.v_cap = 5.0
+	traffic._change_lane_to(bus, 1, Manners.MoveReason.BUS_STOP)
+	moves.step(traffic)
+	if bus.move_state != Manners.Move.SIGNAL_AND_CHECK:
+		problems.append("reservations: a bus could not reserve its marked lane")
+	for i in 180:
+		traffic._process(1.0 / 60.0)
+		if bus.move_progress > 0.10:
+			break
+	if bus.move_state != Manners.Move.CROSS or bus.lane != 0:
+		problems.append("reservations: bus release fixture did not reach the first half of its arc")
+	var kerb := bus.off_target
+	traffic.let_go(bus)
+	if bus.off_target != kerb or bus.move_state != Manners.Move.CROSS:
+		problems.append("reservations: releasing a bus order reversed its committed steering")
+	traffic.remove(bus)
+	g.bus_mask[0] = 0
+
+	traffic.teleport(a, 0, 0, 70.0)
+	traffic._bind_next_lane(a, 2)
+	a.run_red = true
+	a.finish = 3
+	a.route = g.distances_to(3)
+	a.wrong_edge = a.edge
+	var rng_state := traffic._rng.state
+	traffic._change_lane_to(a, 1, Manners.MoveReason.BLOCKED)
+	moves.step(traffic)
+	var saw_tail := false
+	var follower := Traffic.Driver.new()
+	follower.edge = 0
+	follower.lane = 0
+	var bad_registration := false
+	for i in 360:
+		traffic._process(1.0 / 60.0)
+		if a.reg != g.e_lane0[0] + a.lane or not traffic._lane_cars[a.reg].has(a) \
+				or traffic._lane_cars[g.e_lane0[0] + (1 - a.lane)].has(a):
+			bad_registration = true
+		if a.lane == 1 and a.move_source_held:
+			saw_tail = saw_tail or not traffic.lane_free(0, 0, a.s, a.s, 0.1)
+		if a.lane == 1 and a.move_state == Manners.Move.FOLLOW:
+			break
+	if bad_registration or not saw_tail or a.lane != 1 or a.move_state != Manners.Move.FOLLOW \
+			or not traffic.lane_free(0, 0, a.s, a.s, 0.1):
+		problems.append("reservations: centre crossing or keeping and releasing the old lane's tail was incorrect")
+	if a.next_edge != 2 or a.finish != 3 or not a.run_red or a.wrong_edge != 0 \
+			or traffic._rng.state != rng_state or traffic.route_rerolls_from_lane_change != 0:
+		problems.append("reservations: lane commit re-rolled route, destination, red permission or turn memory")
+
+	traffic.teleport(a, 0, 0, 70.0)
+	traffic._change_lane_to(a, 1)
+	moves.step(traffic)
+	for i in 100:
+		traffic._process(1.0 / 60.0)
+		if a.move_state == Manners.Move.CROSS:
+			break
+	if a.move_state != Manners.Move.CROSS:
+		problems.append("reservations: release fixture failed to start a move")
+	var generation := a.generation
+	a.persistent = false
+	traffic.remove(a)
+	var reuse := traffic.add_car(0, 2, 72.0, 0, Color.WHITE)
+	if reuse != a or reuse.generation == generation or reuse.move_reservation >= 0 \
+			or reuse.indicator != Traffic.Indicator.OFF or moves.owner_count != 0:
+		problems.append("reservations: a new generation inherited the released slot's move")
+	_check_smooth_move(traffic, reuse, focus)
+	traffic.queue_free()
+	await process_frame
+	await _check_smooth_merge(map, cam)
+
+
+## The actual town drive step observes lead time and trajectory on every update.
+func _check_smooth_move(traffic: Traffic, d: Traffic.Driver, focus: Vector3) -> void:
+	var g := traffic.graph
+	var moves := traffic._lane_moves
+	var dt := 1.0 / 60.0
+	traffic.player_pos = Vector3(212.0, 0.0, 19.0)
+	_edge_view(traffic, Vector3(212.0, 0.0, 0.0))
+	traffic.teleport(d, 0, 0, 209.0)
+	d.v = 10.0
+	traffic._change_lane_to(d, 1)
+	moves.step(traffic)
+	if d.move_state != Manners.Move.FOLLOW or d.indicator != Traffic.Indicator.OFF:
+		problems.append("smooth move: projected nose entered a junction approach")
+	traffic.player_pos = Vector3(10.0, 0.0, 19.0)
+	_edge_view(traffic, Vector3(10.0, 0.0, 0.0))
+	traffic.teleport(d, 0, 0, g.e_s0[0] + 5.0)
+	traffic._change_lane_to(d, 1)
+	moves.step(traffic)
+	if d.move_state != Manners.Move.FOLLOW or d.indicator != Traffic.Indicator.OFF:
+		problems.append("smooth move: the rear was still inside the departure buffer")
+
+	traffic.player_pos = focus + Vector3(0.0, 0.0, 19.0)
+	_edge_view(traffic, focus)
+	traffic.teleport(d, 0, 0, 43.0)
+	d.v = 5.0
+	d.v_cap = 5.0
+	traffic._change_lane_to(d, 1, Manners.MoveReason.BLOCKED)
+	moves.step(traffic)
+	var first_side := false
+	var paused := false
+	var protected := false
+	var first_lamp := g.clock if d.indicator != Traffic.Indicator.OFF else INF
+	for i in 360:
+		var s := d.s
+		var off := d.off
+		traffic._process(dt)
+		var lateral := absf(d.off - off)
+		if lateral > 0.000001:
+			if not first_side and (g.clock - first_lamp < Manners.SIGNAL_LEAD[d.temperament] - 0.001 \
+					or d.indicator == Traffic.Indicator.OFF):
+				problems.append("smooth move: lateral motion began before the signal lead")
+			first_side = true
+			if lateral > 2.6 * dt + 0.0001 or d.s <= s:
+				problems.append("smooth move: stationary slide or a step above the lateral speed cap")
+				break
+		if not paused and d.move_progress > 0.15:
+			paused = true
+			d.held = true
+			d.v = 0.0
+			off = d.off
+			s = d.s
+			for j in 5:
+				traffic._process(dt)
+			d.held = false
+			if d.off != off or d.s != s:
+				problems.append("smooth move: an already committed car continued sideways while held")
+		if not protected and d.move_progress > 0.25:
+			protected = true
+			var end := g.e_s1[0]
+			g.e_s1[0] = d.s + d.length * 0.5 + 6.0
+			off = d.off
+			traffic._process(dt)
+			g.e_s1[0] = end
+			if d.off != off:
+				problems.append("smooth move: an already committed car crossed a newly prohibited box")
+			var source_player := g.point_at(0, d.s + 8.0, d.move_from_off)
+			traffic.player_pos = Vector3(source_player.x, 0.0, source_player.y)
+			traffic.player_yaw = -PI * 0.5
+			moves._offer_return(traffic, d)
+			traffic.player_pos = focus + Vector3(0.0, 0.0, 19.0)
+			if d.move_state != Manners.Move.CROSS:
+				problems.append("smooth move: returning to the source treated the standing player as clear")
+		if d.move_state == Manners.Move.FOLLOW:
+			break
+	if not first_side or not paused or not protected or d.lane != 1 or d.move_state != Manners.Move.FOLLOW:
+		problems.append("smooth move: the stationary and box fixture did not finish after both cleared")
+
+	traffic.teleport(d, 0, 0, 43.0)
+	d.v = 5.0
+	traffic._change_lane_to(d, 1, Manners.MoveReason.BLOCKED)
+	moves.step(traffic)
+	for i in 180:
+		traffic._process(dt)
+		if d.move_progress > 0.47:
+			break
+	# Park the player's footprint just clear of the front of the crossing body.
+	# Keep it across the target while the driver brakes or finds a clear return.
+	var player_s := d.s + (d.length + Traffic.PLAYER_LONG) * 0.5 + 0.3
+	var player_off := g.lane_offset(0, 1)
+	var p := g.point_at(0, player_s, player_off)
+	traffic.player_pos = Vector3(p.x, 0.0, p.y)
+	traffic.player_yaw = -PI * 0.5
+	var clear := true
+	for i in 180:
+		traffic._process(dt)
+		if absf(d.s - player_s) < (d.length + Traffic.PLAYER_LONG) * 0.5 \
+				and absf(d.off - player_off) < (d.size.x + Traffic.PLAYER_WIDE) * 0.5:
+			clear = false
+			break
+	if not clear or d.s > player_s and d.lane == 1:
+		problems.append("smooth move: committed corridor advanced through the player's footprint")
+
+
+## An S5m lane ending feeds the same adjacent reservation while keeping its exit.
+func _check_smooth_merge(map: Node3D, cam: Camera3D) -> void:
+	var data := {"nodes": [0, 0, 200, 0, 400, 0], "scc": [1, 1, 1], "ctrl": [], "edges": [
+		{"a": 0, "b": 1, "p": [0, 0, 200, 0], "k": "secondary", "name": "Test", "n": 3,
+			"lw": 3.0, "o": 0.0, "s0": 2.0, "s1": 198.0, "v": 10.0},
+		{"a": 1, "b": 2, "p": [200, 0, 400, 0], "k": "secondary", "name": "Test", "n": 2,
+			"lw": 3.0, "o": 0.0, "s0": 2.0, "s1": 198.0, "v": 10.0},
+	]}
+	var g := LaneGraph.new(data, map, {"graph": data})
+	var traffic := Traffic.new()
+	root.add_child(traffic)
+	traffic.set_process(false)
+	traffic.set_physics_process(false)
+	await traffic.setup(g, map, cam, {})
+	traffic.spawning = false
+	traffic.player_pos = Vector3(155.0, 0.0, 18.0)
+	traffic.player_on_road = true
+	_edge_view(traffic, Vector3(155.0, 0.0, 0.0))
+	var d := _brake_driver(traffic, 137.0, 2)
+	d.v = 7.0
+	d.v_cap = 7.0
+	traffic._bind_next_lane(d, 1)
+	var saw_signal := false
+	for i in 360:
+		traffic._process(1.0 / 60.0)
+		saw_signal = saw_signal or (d.move_reason == Manners.MoveReason.MERGE \
+				and d.move_state == Manners.Move.SIGNAL_AND_CHECK and d.indicator == Traffic.Indicator.LEFT)
+		if d.lane == 1 and d.move_state == Manners.Move.FOLLOW:
+			break
+	if not saw_signal or d.edge != 0 or d.in_conn or d.lane != 1 or d.next_edge != 1 or d.next_lane != 1:
+		problems.append("smooth merge: the ending lane failed to signal and merge before its existing exit")
+	traffic.queue_free()
+	await process_frame
+
+
+enum OvertakeCase {
+	TAXI, LEARNER, BUS, FAST_REAR, CONTEST, TURN, ARROWS, RED, BOUNDARY, PLAYER, BUS_STOP, STRAIGHT,
+	SEAM, REAL_BOX, MOVING_TARGET_LEAD, BRAKING_TARGET_LEAD, PLAYER_OPENING, PLAYER_CLOSING, BALANCE, CULL,
+}
+
+
+## Exercise the town policy through the normal drive loop on real roads and Testowa.
+func _check_overtakes(warsaw: LaneGraph, map: Node3D, cam: Camera3D) -> void:
+	var gd := {"nodes": [0, 0, 250, 0, 850, 0, 250, -200], "scc": [1, 1, 1, 1], "ctrl": [],
+		"edges": [
+			{"a": 0, "b": 1, "p": [0, 0, 250, 0], "k": "primary", "n": 2, "lw": 3.25, "o": 1.625,
+				"v": 13.9, "s0": 2.0, "s1": 248.0, "name": "Testowa"},
+			{"a": 1, "b": 2, "p": [250, 0, 850, 0], "k": "primary", "n": 2, "lw": 3.25, "o": 1.625,
+				"v": 13.9, "s0": 2.0, "s1": 598.0, "name": "Testowa"},
+			{"a": 1, "b": 3, "p": [250, 0, 250, -200], "k": "primary", "n": 2, "lw": 3.25, "o": 1.625,
+				"v": 13.9, "s0": 2.0, "s1": 198.0, "name": "Boczna"},
+		]}
+	var testowa := LaneGraph.new(gd, map)
+	var split_data := gd.duplicate(true)
+	var split_edges: Array = split_data["edges"]
+	split_edges.pop_back()
+	var split := LaneGraph.new(split_data, map)
+	testowa.ctrl_groups.append(2)
+	testowa.ctrl_offset.append(0.0)
+	var clear_trials := 0
+	var passed := 0
+	var return_trials := 0
+	var returned := 0
+	for fixture: OvertakeCase in OvertakeCase.values():
+		var real := fixture == OvertakeCase.TAXI or fixture == OvertakeCase.ARROWS
+		var g := warsaw if real else split if fixture == OvertakeCase.SEAM else testowa
+		var old_clock := g.clock
+		g.clock = LaneGraph.GREEN_TIME + LaneGraph.AMBER_TIME + 1.0 if fixture == OvertakeCase.RED else 0.0
+		var edge := 1793 if fixture == OvertakeCase.TAXI else (4965 if fixture == OvertakeCase.ARROWS else 0)
+		var home := 1
+		var start := 42.0 if fixture != OvertakeCase.STRAIGHT and fixture != OvertakeCase.TURN else 145.0
+		if fixture == OvertakeCase.SEAM or fixture == OvertakeCase.REAL_BOX:
+			start = 215.0
+		var traffic := Traffic.new()
+		root.add_child(traffic)
+		traffic.set_process(false)
+		traffic.set_physics_process(false)
+		await traffic.setup(g, map, cam, {})
+		traffic.spawning = false
+		var d := _overtake_taxi(traffic, edge, home, start) if fixture == OvertakeCase.TAXI else _brake_driver(traffic, start, home, edge)
+		if d == null:
+			problems.append("overtake taxi: seeded spawn never produced an ordinary taxi")
+			traffic.queue_free()
+			await process_frame
+			continue
+		d.temperament = Manners.Temperament.IMPATIENT
+		d.manner_headway = float(Manners.HEADWAY[d.temperament])
+		d.speed_factor = 1.20
+		d.v = 11.0
+		var moving_player := fixture in [OvertakeCase.PLAYER_OPENING, OvertakeCase.PLAYER_CLOSING]
+		var balancing := fixture == OvertakeCase.BALANCE
+		if moving_player:
+			d.v = 7.0
+		elif balancing:
+			traffic.teleport(d, edge, 0, start)
+		var lead: Traffic.Driver
+		if fixture == OvertakeCase.BUS or fixture == OvertakeCase.BUS_STOP:
+			lead = traffic.add_bus(edge, home, start + 26.0)
+			if fixture == OvertakeCase.BUS_STOP:
+				traffic.send_to_stop(lead, edge, lead.s + lead.length * 0.5, g.distances_to(g.e_b[edge]), INF, 0.0)
+				lead.halting = true
+		else:
+			var dress := Traffic.DRESS_ELKA if fixture == OvertakeCase.LEARNER else Traffic.DRESS_NONE
+			lead = traffic.add_car(edge, home, start + 18.0, 0, Color.WHITE, dress)
+		lead.speed_factor = Traffic.ELKA_PACE if fixture == OvertakeCase.LEARNER else 0.80
+		if fixture == OvertakeCase.BUS:
+			lead.speed_factor = 0.72
+		lead.v = g.e_speed[edge] * lead.speed_factor if fixture != OvertakeCase.BUS_STOP else 0.0
+		if moving_player:
+			lead.speed_factor = 6.5 / g.e_speed[edge]
+			lead.v = 6.5
+		elif balancing:
+			traffic.remove(lead)
+		if not real:
+			traffic._bind_next_lane(d, 1)
+			if fixture != OvertakeCase.BUS_STOP and not balancing:
+				traffic._bind_next_lane(lead, 1)
+		if fixture == OvertakeCase.STRAIGHT or fixture == OvertakeCase.TURN:
+			# The driver has to cross the connector with a live objective.
+			lead.speed_factor = 0.85
+			lead.v = g.e_speed[edge] * lead.speed_factor
+			traffic._bind_next_lane(d, 1)
+			traffic._bind_next_lane(lead, 1)
+		var exit := d.next_edge
+		if fixture == OvertakeCase.ARROWS:
+			exit = 260  # straight on Marszałkowska, with a right-only kerb lane
+			traffic._bind_next_lane(d, exit)
+			traffic._bind_next_lane(lead, exit)
+			var queue_head := _brake_driver(traffic, lead.s + 22.0, home, edge)
+			queue_head.speed_factor = lead.speed_factor
+			queue_head.v = lead.v
+			traffic._bind_next_lane(queue_head, exit)
+			if not g.lane_allows(edge, home, exit) or g.lane_allows(edge, home + 1, exit):
+				problems.append("overtake arrows: fixture lost the through lane or its right-only neighbour")
+		if fixture == OvertakeCase.RED:
+			g.e_stops[0] = PackedFloat32Array([86.0, 0.0, 0.0])
+			if g.light(0, 0) != LaneGraph.RED:
+				problems.append("overtake red: fixture did not begin at a red signal")
+		var rear: Traffic.Driver
+		if fixture == OvertakeCase.FAST_REAR:
+			rear = _brake_driver(traffic, start - 21.0, home - 1)
+			rear.speed_factor = 1.35
+			rear.v = 17.0
+		elif balancing:
+			rear = _brake_driver(traffic, start - 28.0, home)
+			rear.speed_factor = 0.75
+			rear.v = 10.0
+			traffic._bind_next_lane(rear, exit)
+		var target_lead: Traffic.Driver
+		if fixture in [OvertakeCase.MOVING_TARGET_LEAD, OvertakeCase.BRAKING_TARGET_LEAD]:
+			target_lead = _brake_driver(traffic, start + 28.0, home - 1)
+			target_lead.v_cap = 14.7
+			target_lead.v = target_lead.v_cap
+			traffic._bind_next_lane(target_lead, exit)
+		var bike := -1
+		var bike_s := start + 1.0
+		var boundary := (g.lane_offset(edge, home) + g.lane_offset(edge, home - 1)) * 0.5 - 0.3
+		if fixture == OvertakeCase.BOUNDARY:
+			bike = traffic.add_near_occupant(Vector3(bike_s, 0.0, boundary), Vector3(d.v, 0.0, 0.0),
+					-PI * 0.5, Vector2(1.8, 0.45))
+		traffic.player_on_road = true
+		var census := TrafficCensus.new(traffic)
+		traffic.census_reservation = census.reservation_accepted
+		traffic.census_move_start = census.move_started
+		traffic.census_move_step = census.move_step
+		traffic.census_move_completed = census.move_completed
+		traffic.census_overtake = census.overtake_event
+		traffic.census_overtake_look = census.overtake_look
+		traffic.census_overtake_admission = census.overtake_admission
+		traffic.census_overtake_sweep = census.overtake_sweep
+		traffic.census_overtake_brake = census.overtake_brake
+		var rows: Array[Dictionary] = []
+		census.window_ready.connect(func(row: Dictionary) -> void: rows.append(row))
+		var label := String(OvertakeCase.find_key(fixture)).to_lower()
+		if fixture == OvertakeCase.CONTEST:
+			_check_overtake_contention(traffic, d, lead)
+			traffic.queue_free()
+			await process_frame
+			continue
+		var legal_exit := true
+		var kept_at_join := false
+		var dropped_turn := false
+		var leader_changed_exit := false
+		var saw_early_return := false
+		var last_settled := INF
+		var abrupt_settle := false
+		var crossed_seam := false
+		var crossed_box := false
+		var conditional_signal := false
+		var player_s := start + 4.5
+		var player_speed := 7.5
+		var signal_with_old_veto := false
+		var no_player_contact := true
+		var checked_cull := false
+		for frame in 24 * 60:
+			var side := g.direction(d.edge, minf(d.s, g.e_len[d.edge])).orthogonal()
+			traffic.player_pos = d.pos + Vector3(side.x, 0.0, side.y) * 18.0
+			if fixture == OvertakeCase.PLAYER or fixture == OvertakeCase.ARROWS:
+				var p := g.point_at(edge, d.s + 2.0, g.lane_offset(edge, home - 1))
+				var heading := g.direction(edge, d.s)
+				traffic.player_pos = Vector3(p.x, 0.0, p.y)
+				traffic.player_yaw = atan2(-heading.x, -heading.y)
+				traffic.player_vel = Vector3(heading.x, 0.0, heading.y) * d.v
+			elif moving_player:
+				if fixture == OvertakeCase.PLAYER_CLOSING and signal_with_old_veto:
+					player_speed = maxf(2.0, player_speed - 6.0 / 60.0)
+				elif fixture == OvertakeCase.PLAYER_OPENING and d.lane != home:
+					player_speed = minf(15.0, player_speed + 2.0 / 60.0)
+				player_s += player_speed / 60.0
+				traffic.player_pos = Vector3(player_s, 0.0, g.lane_offset(edge, home - 1))
+				traffic.player_yaw = -PI * 0.5
+				traffic.player_vel = Vector3(player_speed, 0.0, 0.0)
+			if bike >= 0:
+				traffic.update_near_occupant(bike, Vector3(bike_s, 0.0, boundary), Vector3(d.v, 0.0, 0.0),
+						-PI * 0.5, Vector2(1.8, 0.45))
+				bike_s += d.v / 60.0
+			_edge_view(traffic, d.pos)
+			var was_crossing := d.move_state == Manners.Move.CROSS
+			var previous_edge := d.edge
+			var generation := d.move_generation
+			var previous_progress := d.move_progress
+			var old_pos := d.pos
+			var speed := d.v
+			traffic._process(1.0 / 60.0)
+			if fixture == OvertakeCase.CULL and not checked_cull and d.move_state == Manners.Move.CROSS and d.move_progress > 0.0:
+				checked_cull = true
+				_edge_view(traffic, d.pos + Vector3(0.0, 0.0, 180.0))
+				d.visible = false
+				traffic._target_at = traffic.view_centre
+				traffic._target = 0
+				traffic._manage()
+				if not d.active or d.move_state != Manners.Move.CROSS:
+					problems.append("overtake cull: turning the camera away retired a crossing driver")
+					break
+			if moving_player:
+				no_player_contact = no_player_contact and not Manners.LaneMoves.player_body_contact(traffic, d)
+				if not signal_with_old_veto and d.move_state == Manners.Move.SIGNAL_AND_CHECK:
+					var signal_left := d.move_started_at - g.clock
+					var horizon := signal_left + d.move_duration
+					var front := d.move_span.y - Manners.LaneMoves._nose(d)
+					signal_with_old_veto = not traffic._lane_moves.non_lane_clear(traffic, d, d.move_to_off,
+							signal_left, d.move_duration, horizon, true, front)
+			if target_lead != null and not conditional_signal and d.move_state == Manners.Move.SIGNAL_AND_CHECK:
+				var horizon := d.move_started_at - g.clock + d.move_duration
+				var front := d.move_span.y - Manners.LaneMoves._nose(d)
+				# The full forecast would veto this signal. The real gap must pass
+				# that same forecast once the signal has finished.
+				conditional_signal = traffic._lane_moves._target_room(traffic, d, home - 1, horizon, front) <= 0.0
+				if fixture == OvertakeCase.BRAKING_TARGET_LEAD:
+					target_lead.v = 0.0
+					target_lead.held = true
+			if balancing and not conditional_signal and d.move_state == Manners.Move.SIGNAL_AND_CHECK:
+				var horizon := d.move_started_at - g.clock + d.move_duration
+				var front := d.move_span.y - Manners.LaneMoves._nose(d)
+				conditional_signal = traffic._lane_moves._target_room(traffic, d, home, horizon, front) <= 0.0
+			if previous_edge == 0 and d.edge == 1 and was_crossing:
+				crossed_seam = d.move_generation == generation and d.move_state == Manners.Move.CROSS \
+						and d.move_progress > previous_progress and d.pos.distance_to(old_pos) < 0.45 \
+						and d.move_before == Vector3i(0, home, home - 1)
+			if d.edge == 0 and d.move_reservation >= 0:
+				crossed_box = crossed_box or d.move_span.y >= g.town_approach_end(0, maxi(d.move_from_lane, d.move_to_lane), d.v)
+			if fixture == OvertakeCase.TURN and not leader_changed_exit and d.move_state == Manners.Move.CROSS:
+				traffic._bind_next_lane(lead, 2)
+				leader_changed_exit = true
+			census.advance(1.0 / 60.0)
+			if was_crossing and d.move_state == Manners.Move.FOLLOW and speed - d.v > 1.0:
+				abrupt_settle = true
+			legal_exit = legal_exit and (d.edge != edge or d.next_edge == exit)
+			kept_at_join = kept_at_join or (d.edge == 1 and d.ovt_leader_id != 0 and d.ovt_home_lane == home)
+			dropped_turn = dropped_turn or (lead.in_conn and lead.next_edge == 2 and d.ovt_leader_id == 0)
+			if d.move_state == Manners.Move.FOLLOW and d.lane == home - 1 and last_settled == INF:
+				last_settled = g.clock
+			if d.move_state == Manners.Move.SIGNAL_AND_CHECK and d.move_reason == Manners.MoveReason.RETURN:
+				saw_early_return = saw_early_return or g.clock < last_settled + Manners.OVT_SETTLED_SECONDS
+			if fixture == OvertakeCase.FAST_REAR and (rear.s > d.s or frame == 3 * 60):
+				break
+			if fixture in [OvertakeCase.ARROWS, OvertakeCase.RED, OvertakeCase.BOUNDARY, OvertakeCase.PLAYER] and frame == 4 * 60:
+				break
+			if fixture == OvertakeCase.BRAKING_TARGET_LEAD and frame == 5 * 60:
+				break
+			if fixture == OvertakeCase.PLAYER_CLOSING and signal_with_old_veto and d.move_state == Manners.Move.FOLLOW:
+				break
+		census.finish()
+		var row := rows[0]
+		print("overtake fixture %s: opportunities %d, accepted %d, passed %d, returns %d/%d" % [
+				label, row["overtake_opportunities"], row["accepted_overtakes"], row["town_overtakes"],
+				row["safe_returns"], row["return_opportunities"]])
+		if not legal_exit or saw_early_return or abrupt_settle or row["overtake_follower_brakes_below_minus_4"] != 0 \
+				or row["route_rerolls_from_lane_change"] != 0 or row["immediate_lane_reversals"] != 0 \
+				or row["lane_move_player_contacts"] != 0 or not no_player_contact:
+			problems.append("overtake %s: exit kept %s, early return %s, abrupt settle %s, hard follower brakes %d, "
+					% [label, legal_exit, saw_early_return, abrupt_settle, row["overtake_follower_brakes_below_minus_4"]]
+					+ "rerolls %d, reversals %d, player clear %s" % [row["route_rerolls_from_lane_change"],
+						row["immediate_lane_reversals"], no_player_contact and row["lane_move_player_contacts"] == 0])
+		if moving_player and not signal_with_old_veto:
+			problems.append("overtake %s: no signal on a gap the uncapped sweep would veto" % label)
+		if fixture == OvertakeCase.PLAYER_CLOSING:
+			var player_veto := false
+			for veto: Dictionary in row["overtake_sweep_rejections"]:
+				player_veto = player_veto or (veto["blocker"] == "player" and veto["during_signal"])
+			if not player_veto or row["ordinary_move_starts"] != 0:
+				problems.append("overtake player closing: the moving player must veto the signalled crossing")
+		if fixture == OvertakeCase.PLAYER_OPENING and row["town_overtakes_in_view"] != 1:
+			problems.append("overtake player opening: the pass did not finish in view")
+		if balancing and (not conditional_signal or row["completed_ordinary_lane_changes_in_view"] != 1):
+			problems.append("lane balance: the clear right lane must signal under the rolling forecast and settle in view")
+		if fixture == OvertakeCase.SEAM and (not crossed_seam or row["accepted_overtakes"] < 1
+				or row["accepted_moves_crossing_protected_intervals"] != 0 or row["junction_box_lateral_moves"] != 0 or row["stale_reservations"] != 0):
+			problems.append("overtake seam: crossing failed to carry a live, legal reservation and continuous progress")
+		if fixture == OvertakeCase.REAL_BOX and (crossed_box or crossed_seam):
+			problems.append("overtake real box: a passing reservation reached the protected junction margin")
+		if target_lead != null:
+			var funnel: Dictionary = row["overtake_funnel"]
+			var expected := int(fixture == OvertakeCase.MOVING_TARGET_LEAD)
+			if not conditional_signal or funnel["accepted"] != expected:
+				problems.append("overtake %s: the conditional signal or its commitment check failed" % label)
+		if fixture in [OvertakeCase.TAXI, OvertakeCase.LEARNER, OvertakeCase.BUS, OvertakeCase.BUS_STOP,
+				OvertakeCase.STRAIGHT, OvertakeCase.SEAM, OvertakeCase.MOVING_TARGET_LEAD, OvertakeCase.PLAYER_OPENING,
+				OvertakeCase.CULL]:
+			clear_trials += 1
+			passed += int(row["town_overtakes"] == 1)
+			return_trials += int(row["return_opportunities"])
+			returned += int(row["safe_returns"])
+		elif fixture == OvertakeCase.TURN:
+			if row["accepted_overtakes"] != 1 or not dropped_turn or row["safe_returns"] != 0:
+				problems.append("overtake turn: the abandoned objective survived the leader's turn")
+		elif fixture not in [OvertakeCase.REAL_BOX, OvertakeCase.BRAKING_TARGET_LEAD, OvertakeCase.PLAYER_CLOSING] \
+				and row["accepted_overtakes"] != 0:
+			problems.append("overtake %s: an unsafe or illegal passing gap was accepted" % label)
+		if fixture == OvertakeCase.STRAIGHT and not kept_at_join:
+			problems.append("overtake straight: the objective did not survive a compatible lane link")
+		if fixture == OvertakeCase.CULL and not checked_cull:
+			problems.append("overtake cull: the fixture never reached a live crossing")
+		if fixture in [OvertakeCase.LEARNER, OvertakeCase.BUS]:
+			var funnel: Dictionary = row["overtake_funnel"]
+			if funnel["eligible"] <= 0 or funnel["permitted_lane"] <= 0 or funnel["accepted"] != 1:
+				problems.append("overtake %s: the diagnostic funnel missed the accepted moving pass" % label)
+		if fixture == OvertakeCase.BUS and (lead.move_reason == Manners.MoveReason.OVERTAKE or lead.length != 18.0):
+			problems.append("overtake bus: the fixture lost the articulated bus or made it an overtaker")
+		if bike >= 0:
+			traffic.remove_near_occupant(bike)
+		g.e_stops[edge] = PackedFloat32Array() if fixture == OvertakeCase.RED else g.e_stops[edge]
+		g.clock = old_clock
+		traffic.queue_free()
+		await process_frame
+	print("overtake fixtures: clear passes %d/%d, safe returns %d/%d" % [passed, clear_trials, returned, return_trials])
+	if passed < 0.90 * clear_trials or return_trials == 0 or returned < 0.75 * return_trials:
+		problems.append("overtake fixtures: clear-pass or safe-return gate missed")
+
+
+## Use a real ambient spawn so the taxi keeps its own slot, profile and dimensions.
+func _overtake_taxi(traffic: Traffic, edge: int, home: int, s: float) -> Traffic.Driver:
+	traffic._slot_e = PackedInt32Array([edge])
+	traffic._slot_s = PackedFloat32Array([s])
+	traffic._slot_sum = PackedFloat32Array([1.0])
+	traffic._rng.seed = 17
+	for attempt in 64:
+		if not traffic._try_spawn(true):
+			continue
+		var d := traffic.drivers().back() as Traffic.Driver
+		if d.kind == Traffic.Kind.TAXI and d.manner_profile:
+			traffic.teleport(d, edge, home, s)
+			return d
+		traffic.remove(d)
+	return null
+
+
+## Submit two qualifying observations from one snapshot and check that only one
+## claimant gets the corridor, regardless of their insertion order.
+func _check_overtake_contention(traffic: Traffic, d: Traffic.Driver, lead: Traffic.Driver) -> void:
+	var follower := _brake_driver(traffic, d.s - 8.0, d.lane)
+	follower.temperament = d.temperament
+	follower.speed_factor = d.speed_factor
+	follower.v = d.v
+	lead.v = 6.0
+	var g := traffic.graph
+	g.warm_road_rules(d.edge)
+	_edge_view(traffic, d.pos)
+	var moves := traffic._lane_moves
+	var slow_gap := lead.s - d.s - (lead.length + d.length) * 0.5
+	traffic.player_pos = d.pos + Vector3(0.0, 0.0, 65.0)
+	lead.v = 15.6
+	moves.consider_overtake(traffic, d, lead, slow_gap, 16.0, true)
+	var observed_at := d.slow_leader_since
+	g.clock += float(Manners.OVT_OBSERVE[d.temperament]) + Manners.OVT_LOOK_INTERVAL
+	lead.v = 6.0
+	moves.consider_overtake(traffic, d, lead, slow_gap, 16.0, true)
+	if d.move_request >= 0:
+		problems.append("overtake observation: a moving pass was requested outside the admission radius")
+	traffic.player_pos = d.pos + Vector3(0.0, 0.0, 18.0)
+	g.clock += Manners.OVT_LOOK_INTERVAL + 0.01
+	moves.consider_overtake(traffic, d, lead, slow_gap, 16.0, true)
+	if d.move_request < 0 or d.slow_leader_since != observed_at:
+		problems.append("overtake observation: entering range with enough advantage restarted the same leader's timer")
+	moves.detach(d)
+	for car: Traffic.Driver in [follower, d]:
+		car.slow_leader_generation = lead.generation
+		car.slow_leader_since = g.clock - 2.0
+		car.ovt_check_at = g.clock
+		var gap := lead.s - car.s - (lead.length + car.length) * 0.5
+		moves.consider_overtake(traffic, car, lead, gap, 16.0, true)
+	if moves.request_count != 2:
+		problems.append("overtake contention: the two drivers did not request the same lead's gap")
+	moves.step(traffic)
+	if moves.owner_count != 1 or d.move_reservation < 0 or follower.move_reservation >= 0:
+		problems.append("overtake contention: the shared gap did not get one deterministic owner")
+
+
 ## Twelve closer cars under a viaduct must leave a collider for the car on the player's deck.
 func _stacked_roads(traffic: Traffic) -> void:
 	traffic.player_on_road = true
@@ -1350,6 +2660,8 @@ func _check_driver_clearance(map: Node3D, cam: Camera3D) -> void:
 				"lw": 3.2, "o": 1.6, "v": 13.9, "s0": 1.0, "s1": 199.0},
 			{"a": 1, "b": 2, "p": [200.0, 0.0, 400.0, 0.0], "k": "primary", "n": 2,
 				"lw": 3.2, "o": 1.6, "v": 13.9, "s0": 1.0, "s1": 199.0},
+			{"a": 1, "b": 0, "p": [200.0, 0.0, 0.0, 0.0], "k": "primary", "n": 1,
+				"lw": 3.2, "o": 1.6, "v": 13.9, "s0": 1.0, "s1": 199.0},
 		]}
 	var g := LaneGraph.new(data, map)
 	var traffic := Traffic.new()
@@ -1364,11 +2676,729 @@ func _check_driver_clearance(map: Node3D, cam: Camera3D) -> void:
 	cam.global_transform = Transform3D(Basis.IDENTITY, to + Vector3(0.0, 80.0, 60.0)).looking_at(to, Vector3.UP)
 	traffic._update_view()
 	await process_frame
+	_check_manner_spawn(traffic)
+	_check_manner_episodes(traffic)
+	_check_horn_causes(traffic)
+	_check_scene_glances(traffic)
+	_check_predictive_brake(traffic)
+	_check_brake_contacts(traffic)
+	_check_crossing_budget(traffic)
+	_check_skid_cooldown(traffic)
+	_check_bump_recovery(traffic)
+	_check_junction_sweep(traffic)
 	_check_tram_crossing(traffic, car)
 	_check_moving_tram(traffic, car)
 	_check_player_level(traffic, car)
 	traffic.queue_free()
 	await process_frame
+
+
+## The real ambient and dedicated bus spawn paths preserve their special pace.
+func _check_manner_spawn(traffic: Traffic) -> void:
+	traffic._slot_e.append(0)
+	traffic._slot_s.append(100.0)
+	traffic._slot_sum.append(1.0)
+	traffic.elka_share = 1.0
+	traffic.player_pos = Vector3(185.0, 0.0, 0.0)
+	var learner: Traffic.Driver
+	for i in 24:
+		if not traffic._try_spawn(true):
+			continue
+		var d := traffic.drivers().back() as Traffic.Driver
+		if d.kind == Traffic.Kind.CAR:
+			learner = d
+			break
+		traffic.remove(d)
+	if learner == null:
+		problems.append("manners: the seeded ambient fixture never spawned a learner")
+	else:
+		var phase := learner.decision_phase
+		var generation := learner.generation
+		learner.reverse_used = true
+		learner.horn_ready_at = 20.0
+		traffic.teleport(learner, 0, 0, 100.0)
+		if not learner.manner_profile or learner.temperament != Manners.Temperament.NERVOUS \
+				or learner.dress != Traffic.DRESS_ELKA or learner.speed_factor != Traffic.ELKA_PACE \
+				or learner.accel_factor != Traffic.ELKA_ACCEL or learner.decision_phase != phase:
+			problems.append("manners: relocation changed a learner's profile, dress or pace")
+		if learner.generation == generation or learner.reverse_used or learner.horn_ready_at != 0.0:
+			problems.append("manners: relocation kept transient decisions or the old generation")
+		traffic.remove(learner)
+	traffic.elka_share = 0.0
+	traffic._slot_e.clear()
+	traffic._slot_s.clear()
+	traffic._slot_sum.clear()
+	var bus := traffic.add_bus(0, 0, 100.0)
+	if not bus.manner_profile or bus.temperament != Manners.Temperament.PATIENT \
+			or bus.speed_factor != 0.85 or bus.accel_factor != 0.7:
+		problems.append("manners: an explicit bus lost its patient profile or original factors")
+	traffic.remove(bus)
+	var wedding := traffic.add_car(0, 0, 100.0, 0, Color.WHITE, Traffic.DRESS_WEDDING)
+	if wedding.manner_profile or wedding.speed_factor != 1.0 or wedding.accel_factor != 1.0:
+		problems.append("manners: the owner's wedding pace was overridden")
+	traffic.remove(wedding)
+
+
+## Hold a normal driver behind two successively parked cars on the same lane.
+func _check_manner_episodes(traffic: Traffic) -> void:
+	var g := traffic.graph
+	var clock_was := g.clock
+	var rng_was := traffic._horn_rng.state
+	_horn_roll(traffic._horn_rng, Manners.STALL_HORN_CHANCE[Manners.Temperament.NORMAL], true)
+	var d := traffic.add_car(0, 0, 178.0, 0, Color.WHITE)
+	d.manner_profile = true
+	var horns: Array[int] = []
+	var watch := func(who: Traffic.Driver) -> void:
+		if who == d:
+			horns.append(who.obstruction_generation)
+	traffic.obstruction_horn.connect(watch)
+	var lead := _park_for_manners(traffic, 183.0, 0)
+	var beside := _park_for_manners(traffic, 178.0, 1)
+	_manner_frames(traffic, d, 108)
+	if not is_equal_approx(d.blocked, 1.8) or d.obstruction_generation != lead.generation:
+		problems.append("manners: first parked leader did not accumulate 1.8 s")
+	traffic.drop_parked(lead)
+	var replacement := _park_for_manners(traffic, 183.0, 0)
+	_manner_frames(traffic, d, 42)
+	if not is_equal_approx(d.blocked, 0.7) or not horns.is_empty() or d.obstruction_generation != replacement.generation:
+		problems.append("manners: a new parked generation inherited the previous obstruction time")
+	_manner_frames(traffic, d, 110)
+	if d.obstruction_horn_state != Manners.Horn.REQUESTED or horns != [replacement.generation]:
+		problems.append("manners: a normal driver did not honk after waiting 2.5 s on the same blockage")
+	_manner_frames(traffic, d, 30 * 60)
+	if horns.size() != 1:
+		problems.append("manners: a continuous blockage produced another horn after the cooldown")
+
+	# The signal stop line is nearer than the parked leader, then the tram and the junction take over.
+	g.ctrl_groups.append(2)
+	g.ctrl_offset.append(0.0)
+	g.e_stops[0] = PackedFloat32Array([180.8, 0.0, 0.0])
+	g.clock = LaneGraph.GREEN_TIME + LaneGraph.AMBER_TIME + 0.5
+	_manner_frames(traffic, d, 60)
+	if d.blocked != 0.0 or d.obstruction_reason != Manners.Obstruction.NONE or d.manner_stop_reason != Manners.Stop.CONTROL:
+		problems.append("manners: red-light waiting advanced the obstruction episode")
+	g.e_stops[0] = PackedFloat32Array()
+	g.ctrl_groups.resize(0)
+	g.ctrl_offset.resize(0)
+	d.tram_gap = 0.0
+	_manner_frames(traffic, d, 60)
+	if d.blocked != 0.0 or d.manner_stop_reason != Manners.Stop.CONTROL:
+		problems.append("manners: tram waiting advanced the obstruction episode")
+	d.tram_gap = INF
+	d.cross_gap = 0.0
+	_manner_frames(traffic, d, 60)
+	if d.blocked != 0.0 or d.manner_stop_reason != Manners.Stop.CONTROL:
+		problems.append("manners: junction waiting advanced the obstruction episode")
+	d.cross_gap = INF
+
+	# Replace the wreck with a slow learner. A queue stop propagates to the follower,
+	# while the same leader stationary on a free road starts a new stall episode.
+	traffic.drop_parked(replacement)
+	var learner := traffic.add_car(0, 0, 183.0, 0, Color.WHITE)
+	learner.manner_profile = true
+	learner.still = 1.0
+	learner.manner_stop_reason = Manners.Stop.TRAFFIC
+	_manner_frames(traffic, d, 30)
+	if d.blocked != 0.0:
+		problems.append("manners: a queued learner was treated as a free stall")
+	learner.manner_stop_reason = Manners.Stop.FREE
+	_manner_frames(traffic, d, 30)
+	if not is_equal_approx(d.blocked, 0.5) or d.obstruction_reason != Manners.Obstruction.STALL:
+		problems.append("manners: a stationary, free-to-move learner did not start a stall episode")
+
+	d.reverse_used = true
+	d.persistent = false
+	traffic.remove(d)
+	var reused := traffic.add_bus(0, 0, 100.0)
+	if reused != d or reused.blocked != 0.0 or reused.obstruction_reason != Manners.Obstruction.NONE \
+			or reused.obstruction_generation != -1 or reused.obstruction_edge != -1 or reused.obstruction_lane != -1 \
+			or reused.obstruction_horn_state != Manners.Horn.UNCHECKED or reused.horn_ready_at != 0.0 \
+			or reused.attempt_ready_at != 0.0 or reused.reverse_used:
+		problems.append("manners: a released and reused driver kept obstruction state")
+	traffic.remove(reused)
+	traffic.remove(learner)
+	traffic.drop_parked(beside)
+	traffic.obstruction_horn.disconnect(watch)
+	g.clock = clock_was
+	traffic._horn_rng.state = rng_was
+
+
+## Exercise the real obstruction decisions with binding gaps and no available passing lane.
+func _check_horn_causes(traffic: Traffic) -> void:
+	var g := traffic.graph
+	var clock_was := g.clock
+	var rng_was := traffic._horn_rng.state
+	var d := traffic.add_car(0, 0, 172.0, 0, Color.WHITE)
+	var lead := traffic.add_car(0, 0, 178.0, 0, Color.WHITE)
+	var tail := traffic.add_car(0, 0, 166.0, 0, Color.WHITE)
+	for who in [d, lead, tail]:
+		who.manner_profile = true
+		who.visible = true
+		who.v = 0.0
+		who.attempt_ready_at = INF
+	lead.still = 2.0
+	var npc: Array[Traffic.Driver] = []
+	var player: Array[Traffic.Driver] = []
+	var npc_watch := func(who: Traffic.Driver) -> void: npc.append(who)
+	var player_watch := func(who: Traffic.Driver) -> void: player.append(who)
+	traffic.obstruction_horn.connect(npc_watch)
+	traffic.blocked_by_player.connect(player_watch)
+	var wait: float = Manners.HORN_WAIT[d.temperament]
+	var stall_chance: float = Manners.STALL_HORN_CHANCE[d.temperament]
+	var player_chance: float = Manners.PLAYER_HORN_CHANCE[d.temperament]
+	_horn_roll(traffic._horn_rng, stall_chance, true)
+	lead.v = 1.0
+	Manners.observe(traffic, d, lead, 2.0, 2.0, INF, false, wait)
+	lead.v = 0.0
+	lead.halting = true
+	lead.parked = true
+	Manners.observe(traffic, d, lead, 2.0, 2.0, INF, false, wait)
+	lead.halting = false
+	Manners.clear_obstruction(d)
+	lead.kind = Traffic.Kind.POLICE
+	Manners.observe(traffic, d, lead, 2.0, 2.0, INF, false, wait)
+	lead.kind = Traffic.Kind.CAR
+	lead.parked = false
+	lead.manner_stop_reason = Manners.Stop.CONTROL
+	Manners.observe(traffic, d, lead, 2.0, 2.0, INF, false, wait)
+	if not npc.is_empty():
+		problems.append("horn: slow traffic, boarding, police or a controlled leader caused a horn")
+	lead.manner_stop_reason = Manners.Stop.FREE
+	Manners.observe(traffic, d, lead, 2.0, 2.0, INF, false, wait)
+	d.still = 2.0
+	Manners.observe(traffic, tail, d, 2.0, 2.0, INF, false, wait)
+	if npc != [d] or not player.is_empty() or tail.horn_ready_at != 0.0:
+		problems.append("horn: a direct stall reaction crossed to the player or spread back through the queue")
+
+	_horn_roll(traffic._horn_rng, stall_chance, false)
+	var stalled := d.horn_ready_at
+	g.clock = stalled + 1.0
+	Manners.clear_obstruction(d)
+	Manners.observe(traffic, d, lead, 2.0, 2.0, INF, false, wait)
+	var after_roll := traffic._horn_rng.state
+	Manners.observe(traffic, d, lead, 2.0, 2.0, INF, false, 30.0)
+	if npc != [d] or d.obstruction_horn_state != Manners.Horn.DECLINED or traffic._horn_rng.state != after_roll:
+		problems.append("horn: an unwilling driver rolled again during the same episode")
+
+	# A player in front of a nearby red binds before the line in IDM. It still cannot cause a horn.
+	Manners.clear_obstruction(d)
+	g.ctrl_groups.append(2)
+	g.ctrl_offset.append(0.0)
+	g.e_stops[0] = PackedFloat32Array([184.0, 0.0, 0.0])
+	g.clock = ceilf(g.clock / LaneGraph.CYCLE) * LaneGraph.CYCLE + LaneGraph.GREEN_TIME + LaneGraph.AMBER_TIME + 0.5
+	_horn_roll(traffic._horn_rng, player_chance, true)
+	Manners.observe(traffic, d, null, 2.0, INF, 2.0, false, wait)
+	if not player.is_empty():
+		problems.append("horn: the binding player drew a horn at a nearby red")
+	g.e_stops[0] = PackedFloat32Array()
+	g.ctrl_groups.resize(0)
+	g.ctrl_offset.resize(0)
+
+	# A green joke and a general player reaction compete for one request in both orders.
+	Manners.clear_obstruction(d)
+	Manners.observe(traffic, d, null, 2.0, INF, 2.0, false, wait)
+	if player != [d] or Manners.claim_green_horn(traffic, d) or npc != [d]:
+		problems.append("horn: a player block did not stay player-directed or allowed a second green horn")
+	g.clock = d.horn_ready_at + 1.0
+	Manners.clear_obstruction(d)
+	Manners.observe(traffic, d, null, 2.0, INF, 2.0, false, 0.1)
+	if not Manners.claim_green_horn(traffic, d):
+		problems.append("horn: a fresh player obstruction could not be claimed by the green joke")
+	g.clock = d.horn_ready_at + 1.0
+	Manners.observe(traffic, d, null, 2.0, INF, 2.0, false, wait)
+	if player != [d]:
+		problems.append("horn: a general player horn followed the green joke during one obstruction")
+
+	Manners.clear_obstruction(d)
+	Manners.observe(traffic, d, null, 2.0, INF, 2.0, false, 0.1)
+	Manners.claim_green_horn(traffic, d)
+	var ready := d.horn_ready_at
+	# A fresh stall appears during d's cooldown. The other driver is also tested
+	# as its direct follower, with an independent clock.
+	_horn_roll(traffic._horn_rng, stall_chance, true)
+	Manners.observe(traffic, d, lead, 2.0, 2.0, INF, false, wait)
+	Manners.observe(traffic, tail, lead, 2.0, 2.0, INF, false, wait)
+	if npc != [d, tail] or d.horn_ready_at != ready or tail.horn_ready_at <= g.clock:
+		problems.append("horn: callers shared a cooldown or a new episode bypassed a driver's cooldown")
+	traffic.obstruction_horn.disconnect(npc_watch)
+	traffic.blocked_by_player.disconnect(player_watch)
+	for who in [d, lead, tail]:
+		traffic.remove(who)
+	g.clock = clock_was
+	traffic._horn_rng.state = rng_was
+
+
+func _horn_roll(rng: RandomNumberGenerator, chance: float, willing: bool) -> void:
+	for seed_value in 100:
+		rng.seed = seed_value
+		var before := rng.state
+		if (rng.randf() < chance) == willing:
+			rng.state = before
+			return
+	problems.append("horn: fixture did not find a seed for the requested chance")
+
+
+func _park_for_manners(traffic: Traffic, s: float, lane: int) -> Traffic.Driver:
+	var p := traffic.graph.point_at(0, s, traffic.graph.lane_offset(0, lane))
+	return traffic.add_parked_car(0, s, Vector3(p.x, 0.0, p.y), -PI * 0.5, lane, 0, Color.WHITE)
+
+
+func _manner_frames(traffic: Traffic, d: Traffic.Driver, frames: int) -> void:
+	for i in frames:
+		traffic.graph.clock += 1.0 / 60.0
+		traffic._drive(d, 1.0 / 60.0)
+
+
+## A pooled car with the town policy and repeatable pull on the straight fixture.
+func _brake_driver(traffic: Traffic, s: float, lane := 0, edge := 0) -> Traffic.Driver:
+	var d := traffic.add_car(edge, lane, s, 0, Color.WHITE)
+	d.manner_profile = true
+	d.manner_headway = 1.12
+	d.visible = true
+	return d
+
+
+func _step_brake(traffic: Traffic, d: Traffic.Driver, dt: float) -> void:
+	traffic.graph.clock += dt
+	if traffic._race_traffic_owner == null and traffic.player_on_road:
+		Manners.look_crossings(traffic)
+	traffic._drive(d, dt)
+
+
+## Put the player's across-the-road rectangle at the requested future overlap.
+func _brake_crossing(traffic: Traffic, d: Traffic.Driver, ttc: float, speed: float, y := 0.0) -> void:
+	traffic.player_on_road = true
+	traffic.player_yaw = 0.0
+	traffic.player_vel = Vector3(0.0, 0.0, -speed)
+	var nose_gap := ttc * d.v + (d.length + Traffic.PLAYER_WIDE) * 0.5
+	traffic.player_pos = d.pos + Vector3(nose_gap, y, ttc * speed + 0.15)
+
+
+func _check_scene_glances(traffic: Traffic) -> void:
+	var g := traffic.graph
+	var hint := traffic.scene_hint
+	hint.edge = 0
+	hint.lane = 1
+	hint.span = Vector2(140.0, 155.0)
+	var at := 125.0
+	var speed := 12.0
+	var d := _brake_driver(traffic, at)
+	d.v = speed
+	d.temperament = Manners.Temperament.NERVOUS
+	d.decision_phase = 0.8
+	var original_player := traffic.player_pos
+	var on_road := traffic.player_on_road
+	traffic.player_pos = d.pos + Vector3(0.0, 0.0, -12.0)
+	traffic.player_on_road = true
+	while posmod(d.generation * 7853 + hint.generation * 5147, 10007) / 10007.0 >= 0.35 or hint.generation == 0:
+		hint.generation += 1
+	var dt := 1.0 / 60.0
+	var rear := _brake_driver(traffic, at - 7.0)
+	rear.v = speed + 1.0
+	if Manners.scene_accel(traffic, d, null, INF, INF, speed, false, dt) != INF or d.scene_glance != 0:
+		problems.append("scene glance: slowed in front of a closely following faster driver")
+	traffic.remove(rear)
+	var siren := _brake_driver(traffic, at - 12.0, 1)
+	traffic.set_lights(siren, true)
+	if Manners.scene_accel(traffic, d, null, INF, INF, speed, false, dt) != INF or d.scene_glance != 0:
+		problems.append("scene glance: hesitated as a nearby siren approached")
+	traffic.set_lights(siren, false)
+	traffic.remove(siren)
+	if Manners.scene_accel(traffic, d, null, INF, 12.0, speed, true, dt) != INF or d.scene_glance != 0:
+		problems.append("scene glance: slowed under an existing traffic constraint")
+	traffic.player_pos.y += 7.0
+	if Manners.scene_accel(traffic, d, null, INF, INF, speed, false, dt) != INF or d.scene_glance != 0:
+		problems.append("scene glance: reacted to an incident on a different level")
+	traffic.player_pos = d.pos + Vector3(0.0, 0.0, -12.0)
+	var opposite := _brake_driver(traffic, 200.0 - at, 0, 2)
+	opposite.v = speed
+	if Manners.scene_accel(traffic, opposite, null, INF, INF, speed, false, dt) != INF or opposite.scene_glance != 0:
+		problems.append("scene glance: reacted from the opposing carriageway")
+	traffic.remove(opposite)
+	var brake := Manners.scene_accel(traffic, d, null, INF, INF, speed, false, dt)
+	if brake >= 0.0 or brake < -Manners.GLANCE_DECEL or d.scene_glance != hint.generation:
+		problems.append("scene glance: first look did not use the bounded same-level slowdown")
+	var until := d.scene_glance_until
+	var clock := g.clock
+	var min_pace := 1.0
+	while g.clock < until:
+		var a := Manners.scene_accel(traffic, d, null, INF, INF, speed, false, dt)
+		d.v += minf(0.0, a) * dt
+		min_pace = minf(min_pace, d.v / speed)
+		g.clock += dt
+	if min_pace < Manners.GLANCE_SPEED.x - 0.0001 or min_pace > Manners.GLANCE_SPEED.y + 0.0001:
+		problems.append("scene glance: the whole slowdown fell outside the allowed pace range")
+	print("scene glance fixture: minimum voluntary pace %.1f %%" % (100.0 * min_pace))
+	g.clock = until + 0.01
+	if Manners.scene_accel(traffic, d, null, INF, INF, speed, false, dt) != INF or d.scene_glance_until != until:
+		problems.append("scene glance: the same driver reacted twice to one occurrence")
+	Manners.reset(d, true)
+	if Manners.scene_accel(traffic, d, null, INF, INF, speed, false, dt) != INF:
+		problems.append("scene glance: relocation made the same driver repeat its reaction")
+	g.clock = clock
+	hint.edge = -1
+	traffic.remove(d)
+	traffic.player_on_road = on_road
+	traffic.player_pos = original_player
+
+
+func _check_predictive_brake(traffic: Traffic) -> void:
+	var g := traffic.graph
+	var clock_was := g.clock
+	for dt: float in [1.0 / 60.0, 1.0 / 30.0, 0.12]:
+		var d := _brake_driver(traffic, 140.0)
+		for ttc: float in [1.5, 1.1, 0.9, 2.25]:
+			traffic.teleport(d, 0, 0, 140.0)
+			d.visible = true
+			d.v = 13.0
+			_brake_crossing(traffic, d, ttc, 5.0)
+			_step_brake(traffic, d, dt)
+			var want := -8.0 if ttc < 1.2 else -5.0 if ttc <= 2.0 else 0.0
+			if (want == 0.0 and (d.hazard_ttc < INF or d.accel_now < -0.01 or d.brake_lamp)) \
+					or (want != 0.0 and (absf(d.accel_now - want) > 0.05 or not d.brake_lamp \
+					or absf(d.hazard_ttc - ttc) > 0.03 or d.brake_pitch <= 0.0)):
+				problems.append("predictive %.2fs at %.3fs step: TTC %.2f, acceleration %.2f, lamp %s" % [
+						ttc, dt, d.hazard_ttc, d.accel_now, d.brake_lamp])
+		traffic.teleport(d, 0, 0, 140.0)
+		d.visible = true
+		d.v = 13.0
+		_brake_crossing(traffic, d, 0.9, 5.0)
+		_step_brake(traffic, d, dt)
+		traffic.player_vel = Vector3.ZERO
+		traffic.player_pos.z += 20.0
+		_step_brake(traffic, d, dt)
+		if d.hazard_ttc >= INF or d.accel_now > -7.9:
+			problems.append("predictive: an established hazard did not survive a brief clear look")
+		# Hold expires before the lamp hold. Dip follows actual deceleration, then returns to zero.
+		var peak := rad_to_deg(d.brake_pitch)
+		var lamp_held := false
+		for i in ceili(0.9 / dt):
+			_step_brake(traffic, d, dt)
+			peak = maxf(peak, rad_to_deg(d.brake_pitch))
+			lamp_held = lamp_held or (d.hazard_ttc == INF and d.accel_now > -2.0 and d.brake_lamp)
+		if peak < 2.0 or peak > 2.41 or not lamp_held or d.brake_lamp or d.brake_pitch != 0.0:
+			problems.append("predictive: peak pitch %.2f°, lamp hold %s or recovery failed" % [peak, lamp_held])
+		traffic.teleport(d, 0, 0, 140.0)
+		d.visible = true
+		d.v = 13.0
+		_brake_crossing(traffic, d, 2.01, 5.0)
+		var response := INF
+		for i in ceili(0.25 / dt):
+			_step_brake(traffic, d, dt)
+			if d.hazard_ttc < INF:
+				# The first update is the look with TTC still above the horizon.
+				response = i * dt
+				break
+			traffic.player_pos += traffic.player_vel * dt
+		if response < dt or response > 0.15:
+			problems.append("predictive: entering the horizon after a clear look took %.3f s" % response)
+		traffic.remove(d)
+
+	var follower := _brake_driver(traffic, 140.0)
+	var leader := _brake_driver(traffic, 166.0)
+	traffic.player_pos = follower.pos + Vector3(0.0, 0.0, -20.0)
+	traffic.player_vel = Vector3.ZERO
+	follower.v = 13.0
+	_step_brake(traffic, follower, 1.0 / 60.0)
+	if follower.hazard_generation != leader.generation or follower.accel_now > -5.0:
+		problems.append("predictive: a stationary leader 26 m ahead did not bind")
+	traffic.teleport(follower, 0, 0, 140.0)
+	follower.visible = true
+	traffic.teleport(leader, 0, 0, follower.s + 20.0 + (leader.length + follower.length) * 0.5)
+	follower.v = 13.0
+	leader.v = 12.0
+	_step_brake(traffic, follower, 1.0 / 60.0)
+	if follower.hazard_ttc < INF:
+		problems.append("predictive: matched following speed caused a false trigger")
+	leader.v = 2.5
+	_step_brake(traffic, follower, 1.0 / 60.0)
+	if follower.hazard_ttc > 2.0 or follower.accel_now > -5.0:
+		problems.append("predictive: a slowing leader did not bind after its speed changed")
+	traffic.remove(leader)
+
+	for intruding: bool in [false, true]:
+		traffic.teleport(follower, 0, 0, 140.0)
+		follower.visible = true
+		follower.v = 13.0
+		leader = _brake_driver(traffic, 33.0, 0, 2)
+		leader.v = 7.0
+		if intruding:
+			leader.off = -follower.off
+			leader.off_target = leader.off
+			traffic._place(leader)
+		_step_brake(traffic, follower, 1.0 / 60.0)
+		if (follower.hazard_generation == leader.generation) != intruding:
+			problems.append("predictive: oncoming traffic with corridor entry %s had the wrong result" % intruding)
+		traffic.remove(leader)
+
+	traffic.teleport(follower, 0, 0, 140.0)
+	follower.visible = true
+	follower.v = 13.0
+	leader = _brake_driver(traffic, 140.0 + 13.0 * 1.5 + follower.length, 1)
+	_step_brake(traffic, follower, 1.0 / 60.0)
+	# Inject a legacy cut-in to exercise braking independently of reservation admission.
+	leader.off_target = traffic.graph.lane_offset(0, 0)
+	traffic._commit_lane(leader, 0, false)
+	_step_brake(traffic, follower, 1.0 / 60.0)
+	if follower.hazard_generation != leader.generation or follower.accel_now > -5.0:
+		problems.append("predictive: a committed adjacent car was missed while moving across")
+	for i in 120:
+		traffic._drive(leader, 1.0 / 60.0)
+		_step_brake(traffic, follower, 1.0 / 60.0)
+		var rel := Vector2(leader.pos.x - follower.pos.x, leader.pos.z - follower.pos.z)
+		if traffic._boxes_overlap(follower, leader, rel):
+			problems.append("predictive: the two town bodies overlapped during a committed lane change")
+			break
+	traffic.remove(leader)
+
+	traffic.teleport(follower, 0, 0, 140.0)
+	follower.visible = true
+	follower.v = 8.0
+	leader = _brake_driver(traffic, 160.0)
+	leader.manner_stop_reason = Manners.Stop.CONTROL
+	_step_brake(traffic, follower, 1.0 / 60.0)
+	if follower.hazard_ttc < INF:
+		problems.append("predictive: a controlled stationary queue with room to brake caused a TTC intervention")
+	traffic.remove(leader)
+
+	traffic.teleport(follower, 0, 0, 140.0)
+	follower.visible = true
+	follower.v = 13.0
+	# At x overlap the player has already left the road. The broad phase still sees it.
+	_brake_crossing(traffic, follower, 1.5, 4.0)
+	traffic.player_pos.z = follower.pos.z + 4.0
+	traffic.player_vel.z = -12.0
+	_step_brake(traffic, follower, 1.0 / 60.0)
+	if follower.hazard_ttc < INF or follower.accel_now < -0.01:
+		problems.append("predictive: crossing paths at different times caused braking")
+
+	var race := RefCounted.new()
+	traffic.use_race_traffic(race, true)
+	traffic.teleport(follower, 0, 0, 140.0)
+	follower.visible = true
+	follower.v = 13.0
+	_brake_crossing(traffic, follower, 0.9, 5.0)
+	_step_brake(traffic, follower, 1.0 / 60.0)
+	if follower.hazard_ttc < INF or follower.brake_lamp or follower.brake_pitch != 0.0 or follower.accel_now < -0.01:
+		problems.append("predictive: race-owned town traffic inherited the new braking")
+	traffic.use_race_traffic(race, false)
+
+	traffic.teleport(follower, 0, 0, 172.0)
+	follower.visible = true
+	traffic.player_pos = follower.pos + Vector3(0.0, 0.0, -12.0)
+	traffic.player_vel = Vector3.ZERO
+	g.ctrl_groups.append(2)
+	g.ctrl_offset.append(0.0)
+	g.e_stops[0] = PackedFloat32Array([follower.s + follower.length * 0.5 + 1.2, 0.0, 0.0])
+	g.clock = LaneGraph.GREEN_TIME + LaneGraph.AMBER_TIME + 0.5
+	leader = _brake_driver(traffic, 175.0, 1)
+	leader.v = 8.0
+	_step_brake(traffic, follower, 1.0 / 60.0)
+	if not follower.brake_lamp or follower.hazard_ttc < INF or follower.brake_pitch != 0.0:
+		problems.append("predictive: a red with an adjacent moving queue got the wrong brake feedback")
+	traffic.remove(leader)
+	traffic.remove(follower)
+	g.e_stops[0] = PackedFloat32Array()
+	g.ctrl_groups.resize(0)
+	g.ctrl_offset.resize(0)
+	g.clock = clock_was
+	traffic.player_on_road = false
+
+
+## Compare the same cut-ins with the predictive look enabled and with the town driver
+## just outside its candidate view. Count geometric contacts using the real lane integrator.
+func _check_brake_contacts(traffic: Traffic) -> void:
+	var saved_clock := traffic.graph.clock
+	var contacts := Vector2i.ZERO
+	var late := 0
+	var new_contacts := 0
+	for dt: float in [1.0 / 60.0, 1.0 / 30.0, 0.12]:
+		for conflict: float in [0.9, 1.1, 1.3, 1.5]:
+			var baseline_hit := false
+			for enabled: bool in [false, true]:
+				var d := _brake_driver(traffic, 140.0)
+				d.v = 13.0
+				_brake_crossing(traffic, d, conflict, 1.3)
+				# The front corner reaches the lane before the player's centre
+				# enters the old centreline look.
+				traffic.player_pos.z += 2.45
+				for frame in ceili(4.0 / dt):
+					d.visible = enabled
+					_step_brake(traffic, d, dt)
+					var rel := traffic.player_pos - d.pos
+					if absf(rel.x) < (d.length + Traffic.PLAYER_WIDE) * 0.5 \
+							and absf(rel.z) < (d.size.x + Traffic.PLAYER_LONG) * 0.5:
+						contacts[int(enabled)] += 1
+						if enabled and not baseline_hit:
+							new_contacts += 1
+						baseline_hit = true
+						break
+					traffic.player_pos += traffic.player_vel * dt
+					if enabled and frame == 0 and d.hazard_ttc == INF:
+						late += 1
+				traffic.remove(d)
+	if contacts.x == 0 or contacts.y > contacts.x * 0.7 or late > 0 or new_contacts > 0:
+		problems.append("predictive contacts: %d baseline, %d with braking, %d new, %d late" % [
+				contacts.x, contacts.y, new_contacts, late])
+	else:
+		print("traffic brakes: %d baseline contacts, %d with prediction, all recognized in the first step" % [contacts.x, contacts.y])
+	traffic.graph.clock = saved_clock
+	traffic.player_on_road = false
+
+
+## All these probes can see the same conflict. The scan must advance through
+## them in batches even when every slot can consume a crossing look.
+func _check_crossing_budget(traffic: Traffic) -> void:
+	var cars: Array[Traffic.Driver] = []
+	var cursor := traffic.brake_look_cursor
+	traffic.brake_look_cursor = 0
+	for i in 14:
+		var d := _brake_driver(traffic, 140.0)
+		d.v = 13.0
+		cars.append(d)
+	_brake_crossing(traffic, cars[0], 1.5, 5.0)
+	for frame in 4:
+		Manners.look_crossings(traffic)
+		var seen := 0
+		for d in cars:
+			if d.hazard_ttc < INF:
+				seen += 1
+		if seen != mini(4 * (frame + 1), cars.size()):
+			problems.append("predictive: crossing look budget or round robin failed on frame %d" % frame)
+			break
+	for d in cars:
+		traffic.remove(d)
+	traffic.brake_look_cursor = cursor
+	traffic.player_on_road = false
+	traffic.player_vel = Vector3.ZERO
+
+
+func _check_skid_cooldown(traffic: Traffic) -> void:
+	var saved_clock := traffic.graph.clock
+	var d := _brake_driver(traffic, 140.0)
+	d.v = 12.0
+	var requests: Array[Vector3] = []
+	var skid := func(at: Vector3) -> void: requests.append(at)
+	traffic.hard_braked.connect(skid)
+	d.accel_now = -8.0
+	Manners.brake_feedback(traffic, d, 9.0, false, 0.1)
+	if not requests.is_empty():
+		problems.append("predictive skid: played at the speed threshold")
+	for t: float in [0.0, 1.0, 7.99, 8.01]:
+		traffic.graph.clock = saved_clock + t
+		d.accel_now = 0.0
+		Manners.brake_feedback(traffic, d, 12.0, false, 0.1)
+		d.accel_now = -8.0
+		Manners.brake_feedback(traffic, d, 12.0, false, 0.1)
+		Manners.brake_feedback(traffic, d, 12.0, false, 0.1)
+	if requests.size() != 2:
+		problems.append("predictive skid: expected two hard-brake onsets separated by the local cooldown")
+	traffic.hard_braked.disconnect(skid)
+	traffic.remove(d)
+	traffic.graph.clock = saved_clock
+
+
+## Bump a real collision body halfway through a lane change and check the render buffer.
+func _check_bump_recovery(traffic: Traffic) -> void:
+	var saved_clock := traffic.graph.clock
+	var d := _brake_driver(traffic, 140.0, 1)
+	d.temperament = Manners.Temperament.NERVOUS
+	traffic.player_pos = d.pos + Vector3(0.0, 0.0, 16.0)
+	traffic.player_on_road = true
+	traffic.player_vel = Vector3.ZERO
+	traffic.graph.warm_road_rules(0)
+	traffic._change_lane_to(d, 0)
+	traffic._lane_moves.step(traffic)
+	for i in 360:
+		traffic.graph.clock += 1.0 / 60.0
+		traffic._lane_moves.step(traffic)
+		traffic._drive(d, 1.0 / 60.0)
+		if d.lane == 0:
+			break
+	if d.lane != 0 or d.move_state != Manners.Move.CROSS or not d.move_source_held:
+		problems.append("bump: the reserved move did not reach centre crossing")
+	d.v = 7.0
+	traffic.player_pos = d.pos + Vector3(-4.0, 0.0, 0.0)
+	traffic.player_vel = Vector3(12.0, 0.0, 0.0)
+	traffic.player_on_road = true
+	traffic._bodies_step(0.0)
+	var body_id := traffic._body_driver.find(d)
+	if body_id < 0:
+		problems.append("bump: the mid-lane-change car had no collision body")
+		traffic.remove(d)
+		return
+	var requests: Array[int] = []
+	var reaction := func(who: Traffic.Driver) -> void: requests.append(who.generation)
+	traffic.bumped_driver.connect(reaction)
+	var body := traffic._bodies[body_id]
+	var bump_clock := traffic.graph.clock
+	traffic.on_player_bump(body, Traffic.FULL_HIT)
+	var recover := d.nervous_stop_until
+	if d.move_state != Manners.Move.DISPLACED or d.move_reservation < 0 or d.indicator != Traffic.Indicator.OFF:
+		problems.append("bump: a shove did not interrupt a committed move and retain the physical occupancy")
+	traffic.on_player_bump(body, Traffic.BRUSH_HIT)
+	traffic.on_player_bump(body, Traffic.FULL_HIT)
+	var b := d.slot * 16
+	traffic._write()
+	if not (int(traffic._buf[d.kind][b + 15]) & Traffic.INDICATOR_MASK) \
+			or not is_equal_approx(d.hazard_lamp_until - bump_clock, 2.5) \
+			or d.daze < Traffic.DAZE or recover != d.nervous_stop_until \
+			or requests != [d.generation, d.generation, d.generation]:
+		problems.append("bump: hazard lamps, daze, capped recovery or existing bump signals failed")
+	var braking_dt := 0.1
+	_step_brake(traffic, d, braking_dt)
+	traffic._bodies_step(0.0)
+	traffic._write(braking_dt)
+	var render := traffic._buf[d.kind]
+	if absf(render[b + 6]) < 0.001 or render[b + 7] <= d.pos.y or absf(body.global_transform.basis.z.y) > 0.001:
+		problems.append("bump: the nose dip did not stay in the visual transform")
+	while traffic.graph.clock < recover - 0.05:
+		_step_brake(traffic, d, 0.05)
+	if d.v > 0.01 or d.lane != 0:
+		problems.append("bump: the car abandoned the committed lane or failed to stop to recover")
+	for i in 20:
+		_step_brake(traffic, d, 0.05)
+	traffic._write()
+	if int(traffic._buf[d.kind][b + 15]) & Traffic.INDICATOR_MASK or d.v <= 0.1 or absf(d.off - d.off_target) > 0.12 \
+			or d.move_reservation >= 0:
+		problems.append("bump: hazards or stationary recovery outlived the episode")
+	traffic.bumped_driver.disconnect(reaction)
+	traffic.remove(d)
+	traffic.player_on_road = false
+	traffic.player_vel = Vector3.ZERO
+	traffic.graph.clock = saved_clock
+
+
+## Compare the projected rejections and early return with every original metre
+## sample. Include short end steps and cars approaching in both directions.
+func _check_junction_sweep(traffic: Traffic) -> void:
+	var rng := RandomNumberGenerator.new()
+	rng.seed = 4357
+	var p := Traffic.Driver.new()
+	var q := Traffic.Driver.new()
+	for i in 2000:
+		p.length = rng.randf_range(2.5, 8.0)
+		q.length = rng.randf_range(2.5, 8.0)
+		q.v = rng.randf_range(0.0, 20.0)
+		var pf := Vector2.from_angle(rng.randf_range(-PI, PI))
+		var qf := Vector2.from_angle(rng.randf_range(-PI, PI))
+		var rel := Vector2(rng.randf_range(-14.0, 14.0), rng.randf_range(-14.0, 14.0))
+		var want := INF
+		var front := p.length * 0.5
+		var reach := (p.size.x + q.size.x) * 0.5 + Traffic.PATH_MARGIN
+		var offset := -q.length * 0.5
+		var last := q.length * 0.5 + q.v * Traffic.PATH_LOOK
+		while true:
+			var point := rel + qf * minf(offset, last)
+			var along := point.dot(pf) - front
+			if along > -front and along < Traffic.PATH_AHEAD and absf(point.cross(pf)) < reach:
+				want = minf(want, along - q.size.x * 0.5)
+			if offset >= last:
+				break
+			offset += 1.0
+		if traffic._path_gap(p, pf, q, qf, rel) != want:
+			problems.append("junction sweep: candidate %d changed the legacy sampled clearance" % i)
+			return
 
 
 ## A tram perpendicular to the road holds a racer even when the road-car look finds open space.
@@ -1404,6 +3434,18 @@ func _check_tram_crossing(traffic: Traffic, car: Node3D) -> void:
 		if d.v <= 0.01:
 			problems.append("CH-01 %s: the racer still waited after the tram cleared" % mode)
 		traffic.remove(d)
+	var town := _brake_driver(traffic, 190.0)
+	town.v = 8.0
+	traffic.player_pos = town.pos + Vector3(0.0, 0.0, -10.0)
+	traffic.player_on_road = true
+	tram.s = 1005.25
+	trams._pose(tram)
+	traffic._junction_conflicts()
+	_step_brake(traffic, town, 1.0 / 60.0)
+	if town.tram_gap == INF or town.s > 190.16 or town.v > 0.01 or not town.brake_lamp:
+		problems.append("CH-01: town braking disturbed the tram stop or missed its brake lamps")
+	traffic.remove(town)
+	traffic.player_on_road = false
 	# Code review 13 Dec: a stopped player across the rails, centre 2.8 m off the track but the 4 m box reaching
 	# 0.8 m from it (inside the tram's half width), stops the tram like a road car does.
 	trams.player_on_road = true
@@ -1480,7 +3522,16 @@ func _check_player_level(traffic: Traffic, car: Node3D) -> void:
 			problems.append("CH-06 y=%+.0f: wrong player level for braking" % y)
 		traffic.teleport(d, 0, 0, 100.0)
 	traffic.remove(d)
+	for y: float in [-6.0, 0.0, 6.0]:
+		d = _brake_driver(traffic, 145.0)
+		d.v = 13.0
+		_brake_crossing(traffic, d, 1.1, 5.0, y)
+		_step_brake(traffic, d, 1.0 / 30.0)
+		if (d.hazard_ttc < INF) != (y == 0.0) or d.brake_lamp != (y == 0.0):
+			problems.append("predictive: player cut-in on deck y=%+.0f affected the wrong level" % y)
+		traffic.remove(d)
 	traffic.player_on_road = false
+	traffic.player_vel = Vector3.ZERO
 
 
 ## Run the actual tram integrator on a long track through the road fixture.
@@ -1569,15 +3620,19 @@ func _check_moving_tram(traffic: Traffic, car: Node3D) -> void:
 	traffic.view_centre = home
 
 
-func _check_map_clearance(data: Dictionary, cam: Camera3D) -> void:
+func _check_map_clearance(cam: Camera3D, runtime: bool) -> void:
 	var map: Node3D
-	if ResourceLoader.exists("res://map/index.res"):
+	if not runtime:
 		map = (load("res://map/index.res") as PackedScene).instantiate()
 		map.data = map.index_data
 		map.hydrate_heights()
 	else:
+		var index: Variant = JSON.parse_string(FileAccess.get_file_as_string("res://map/index.json"))
+		if not index is Dictionary:
+			problems.append("traffic levels: runtime index is missing, run tools/bake_sectors.py")
+			return
 		map = Main.MapBuilder.new()
-		map.setup_streamed(data, ShaderMaterial.new(), ShaderMaterial.new())
+		map.setup_streamed(index, ShaderMaterial.new(), ShaderMaterial.new())
 	root.add_child(map)
 	var g := LaneGraph.new(map.data["graph"], map)
 	var traffic := Traffic.new()
@@ -1608,6 +3663,14 @@ func _check_ramp(traffic: Traffic, car: Node3D) -> void:
 	if rise < 3.0 or d.v >= 12.0:
 		problems.append("CH-06a ramp 742: %.2f m uphill and 29 m ahead, driver went from 12 to %.3f m/s" % [rise, d.v])
 	traffic.remove(d)
+	d = _brake_driver(traffic, 2.0, 0, 742)
+	d.v = 17.0
+	traffic.player_yaw = d.yaw
+	traffic.player_vel = Vector3.ZERO
+	_step_brake(traffic, d, 1.0 / 30.0)
+	if d.hazard_ttc == INF or not d.brake_lamp:
+		problems.append("predictive: the stationary player on the same uphill lane was missed")
+	traffic.remove(d)
 	traffic.player_on_road = false
 
 
@@ -1634,6 +3697,13 @@ func _check_ramp_pass(traffic: Traffic, car: Node3D) -> void:
 		traffic._drive(d, 1.0 / 60.0)
 		if (d.pass_t > 0.0) == same_level:
 			problems.append("CH-06b edge 4027: wrong passing decision with same lane level = %s" % same_level)
+		traffic.remove(d)
+		d = _brake_driver(traffic, 25.0, 0, EDGE)
+		d.v = 18.0
+		traffic.player_yaw = d.yaw
+		_step_brake(traffic, d, 1.0 / 30.0)
+		if (d.hazard_generation == lead.generation and d.brake_lamp) != same_level:
+			problems.append("predictive: stationary downhill leader, wrong player level scope")
 		traffic.remove(d)
 	traffic.remove(lead)
 	traffic.player_on_road = false

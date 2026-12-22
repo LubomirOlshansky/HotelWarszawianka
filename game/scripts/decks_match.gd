@@ -217,16 +217,7 @@ func start(seed_value: int, first_set := false) -> void:
 	_done_t = -1.0
 	_shown = false
 	_result = {}
-	_zone_of.clear()
-	_jog_acc = 0.0
-	_pitch_acc = 0.0
-	_xf_acc = 0.0
-	_key_jog = 0
-	_key_pitch = 0
-	_key_xf = 0
-	_pad_stick = Vector2.ZERO
-	_pad_fader = 0
-	_held.clear()
+	_release_input()
 	_disp = sim.hype
 	_band = Sim.band_of(_disp, sim.bands)
 	_call = ""
@@ -732,7 +723,22 @@ func _audio() -> void:
 		p.pitch_scale = maxf(0.05, speed * (1.0 + nudge))
 
 
+func _release_input() -> void:
+	_zone_of.clear()
+	_jog_acc = 0.0
+	_pitch_acc = 0.0
+	_xf_acc = 0.0
+	_key_jog = 0
+	_key_pitch = 0
+	_key_xf = 0
+	_pad_stick = Vector2.ZERO
+	_pad_fader = 0
+	_held.clear()
+
+
 func _notification(what: int) -> void:
+	if what in [NOTIFICATION_APPLICATION_FOCUS_OUT, NOTIFICATION_WM_WINDOW_FOCUS_OUT, NOTIFICATION_APPLICATION_PAUSED]:
+		_release_input()
 	if what == NOTIFICATION_APPLICATION_PAUSED:
 		_paused = true
 		for p in _players:

@@ -20,6 +20,7 @@ extends RefCounted
 
 const Solidity := preload("res://scripts/solidity.gd")
 const PixelFont := preload("res://scripts/pixel_font.gd")
+const BarrierCull := preload("res://scripts/barrier_cull.gd")
 
 const TEXTS := "res://data/wall_marks.json"
 ## The atlas is this many pixels wide; cells are packed in shelves.
@@ -44,7 +45,7 @@ class Tile:
 	var norms := PackedVector3Array()
 	var uvs := PackedVector2Array()
 	var box := AABB()
-	var started := false
+	var cells := BarrierCull.OccupiedCells.new()
 	var quads := 0
 
 	func add(a: Vector3, b: Vector3, c: Vector3, d: Vector3, n: Vector3, uv: Rect2) -> void:
@@ -58,12 +59,9 @@ class Tile:
 			verts.append(p[0])
 			norms.append(n)
 			uvs.append(p[1])
-		for v: Vector3 in [a, b, c, d]:
-			if not started:
-				started = true
-				box = AABB(v, Vector3.ZERO)
-			else:
-				box = box.expand(v)
+		var quad := AABB(a, Vector3.ZERO).expand(b).expand(c).expand(d)
+		box = quad if quads == 0 else box.merge(quad)
+		cells.add((a + b + c + d) * 0.25, quad)
 		quads += 1
 
 
@@ -203,10 +201,12 @@ static func _uv(r: Rect2i, img: Image) -> Rect2:
 ## The marks of line `l` drawn by `look` (city_barriers.gd `_typed`: a heavy `slab` row, or the
 ## hoarding), its points `pts`: colour quads into the city mesh `st`, slogan and banner quads into
 ## `cb.mark_tiles`; what was made counted in `cb.mark_counts`. `cb` is the CityBarriers.
-static func draw(cb, st, l: Dictionary, pts: PackedVector2Array, look: Dictionary) -> void:
+static func draw(cb, st, l: Dictionary, pts: PackedVector2Array, look: Dictionary,
+		record := {}, cut_gaps: Array[Vector2] = []) -> void:
 	var row: Dictionary = look["row"]
 	var marks: Array = row.get("marks", [])
-	if marks.is_empty() or pts.size() < 2:
+	var yielding: bool = record.get("response") == "S"
+	if marks.is_empty() or pts.size() < 2 or (yielding and record.get("material") == "stone"):
 		return
 	var tab := Solidity.marks_table()
 	var ty := str(row["id"])
@@ -230,6 +230,9 @@ static func draw(cb, st, l: Dictionary, pts: PackedVector2Array, look: Dictionar
 		return
 	var total: float = segs[segs.size() - 1]["e"]
 	var gaps: Array = _blocks(cb, l, pts, row)
+	if not record.is_empty():
+		for gap: Vector2 in cut_gaps:
+			gaps.append([gap.x, gap.y])
 	var guarded := false
 	if "graffiti" in marks or "poster" in marks:
 		guarded = cb.near_landmark(l["p"])
@@ -244,7 +247,7 @@ static func draw(cb, st, l: Dictionary, pts: PackedVector2Array, look: Dictionar
 		_ivy(ctx)
 	if "poster" in marks and not guarded:
 		_slogans(ctx)
-	if "banner" in marks and not look.has("panel"):
+	if "banner" in marks and not yielding and not look.has("panel"):
 		_banners(ctx)
 
 

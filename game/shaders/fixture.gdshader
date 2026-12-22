@@ -1,9 +1,9 @@
 shader_type spatial;
-// Street lamps: vertex-coloured boxes whose head (UV.x = 1, map_builder.gd) glows
+// Street lamps: vertex-coloured fixtures whose head (UV.x = 1, furniture_models.gd) glows
 // when the city's lights are on, in the colour of the lamp's own light
 // (INSTANCE_CUSTOM.rgb: sodium orange or LED white, from the baked light map). Parts marked
 // UV.x = 2 glow in their own colour instead (Krakowskie Przedmieście's Christmas chandeliers:
-// green glass and gold beads, map_builder.gd _kp_lamp_mesh).
+// green glass and gold beads, furniture_models.gd kp_lamp).
 
 #include "res://shaders/common.gdshaderinc"
 #include "res://shaders/tunnel_cut.gdshaderinc"

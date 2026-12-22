@@ -22,6 +22,7 @@ const FollowCamera := preload("res://scripts/follow_camera.gd")
 const COHORTS := ["pro", "avg", "novice"]
 const DT := RaceBench.DT
 const RANK_FRAMES := 12
+const PACK_SAMPLE_FRAMES := roundi(1.0 / DT)
 const FINAL_LIMIT := 900.0
 const COLLISION_PRESET := Car.CollideRules.MID
 ## Frozen representatives of the starts and finishes the ladder can offer, in rung order.
@@ -105,7 +106,7 @@ func _build_course(id: String) -> Dictionary:
 			s = minf(s, spot)
 		if graph.e_lanes[e] == 1:
 			s = maxf(s - StreetMeet.GRID, graph.e_s0[e])
-		return {"legs": PackedInt32Array([pack["node"]]), "goal": pack["goal"], "finish": "Meet 2",
+		return {"legs": PackedInt32Array([pack["gate"], pack["node"]]), "goal": pack["goal"], "finish": StreetMeet.FINISH["name"][0],
 				"car": [e, 0, s], "pack": pack, "class": Ladder.club_class(1)}
 	var guided := id == "guided"
 	var rung := 0 if guided else SCENARIOS.find(id)
@@ -158,14 +159,17 @@ func run(spec: Dictionary, trace: bool) -> Dictionary:
 	traffic.set_process(false)
 	traffic.set_physics_process(false)
 	await traffic.setup(graph, _bench._map, camera, {})
-	traffic.density = Settings.TRAFFIC[Settings.DEFAULT_TRAFFIC]
+	var traffic_level := Settings.TRAFFIC_KEYS.find(spec.get("traffic", "low"))
+	traffic.density = Settings.TRAFFIC[traffic_level]
 	traffic._rng.seed = 2026 + draw
 
-	var session := RaceSession.new()
+	var session: RaceSession = StreetMeet.PackRace.new() if id == "meet" else RaceSession.new()
 	session.setup(graph, traffic, _bench.planner, _bench.cuts, _bench._roads)
 	var legs: PackedInt32Array = course["legs"]
-	var radius := 0.0 if id == "meet" else RaceSession.FINISH_RADIUS
-	session.course(legs, Vector2(goal.x, goal.z), radius)
+	if session is StreetMeet.PackRace:
+		session.stadium_course(legs[-1], goal, legs[0] if legs.size() > 1 else -1)
+	else:
+		session.course(legs, Vector2(goal.x, goal.z), RaceSession.FINISH_RADIUS)
 	session.home_circle = id != "final"
 	var go_frames := _add_racers(session, id, course, player_class, draw)
 	session.prepare()
@@ -251,8 +255,6 @@ func _add_racers(session: RaceSession, id: String, course: Dictionary, pc: int, 
 
 ## The eight meet racers join at the same scatter slots and stagger as RaceBench._pack_race.
 func _add_pack(session: RaceSession, pack: Dictionary, pc: int, draw: int) -> PackedInt32Array:
-	session.round_robin = true
-	session.home_within = StreetMeet.THERE_M
 	var go := PackedInt32Array()
 	var e: int = pack["door"]["e"]
 	var scatter: Array = pack["scatter"]
@@ -295,8 +297,6 @@ func _route(course: Dictionary, session: RaceSession, car: Car, pro: bool, densi
 		var target := session.legs[leg]
 		var last := leg == session.legs.size() - 1
 		var radius := session.radius
-		if last and course.has("pack"):
-			radius = StreetMeet.ARRIVE_R
 		var ends := _bench.planner.ends(target, goal, radius) if last else {}
 		var dist := graph.distances_to(target, INF, false, _bench.planner.links(target, ends))
 		var plan: RacePlanner.Plan
@@ -336,7 +336,7 @@ func _route(course: Dictionary, session: RaceSession, car: Car, pro: bool, densi
 	var finish: Vector3 = course["goal"]
 	var tail: Vector3 = route.points[-1] if not route.points.is_empty() else car.global_position
 	# Some finishes are in a plaza. Extend the line to the arrival circle from the last road.
-	if Vector2(tail.x - finish.x, tail.z - finish.z).length() > (StreetMeet.ARRIVE_R if course.has("pack") else RaceSession.FINISH_RADIUS) - 2.0:
+	if Vector2(tail.x - finish.x, tail.z - finish.z).length() > RaceSession.FINISH_RADIUS - 2.0:
 		var length := tail.distance_to(finish)
 		var n := maxi(1, ceili(length / LaneDriver.STEP))
 		for k in range(1, n + 1):
@@ -356,10 +356,10 @@ func _drive(row: Dictionary, course: Dictionary, route: LaneDriver.Route, sessio
 	driver.prepare(_bench.graph, car, cruise)
 	var goal: Vector3 = course["goal"]
 	var pack: Dictionary = course.get("pack", {})
+	var pack_session := session as StreetMeet.PackRace
 	var final: TrzyMosty = course.get("final")
 	var via: Vector3 = course.get("via", Vector3.INF)
 	var player_first := final == null and via == Vector3.INF and pack.is_empty()
-	var meet_frames := roundi(StreetMeet.TICK / DT)
 	var checkpoints := PackedFloat64Array()
 	var player_t := -1.0
 	var first_rival_t := -1.0
@@ -382,6 +382,19 @@ func _drive(row: Dictionary, course: Dictionary, route: LaneDriver.Route, sessio
 	previous.fill(Vector3.INF)
 	var rival_peaks := PackedFloat32Array()
 	rival_peaks.resize(go.size())
+	var pack_gaps: Array[Dictionary] = []
+	var pack_finish_gaps: Array = []
+	var pack_start_left := PackedFloat64Array()
+	var pack_probes: Array[RaceBench.Probe] = []
+	if not pack.is_empty():
+		for k in go.size():
+			var probe := RaceBench.Probe.new()
+			probe.graph = _bench.graph
+			pack_probes.append(probe)
+			var e: int = pack["door"]["e"]
+			var s: float = pack["scatter"][0][k]
+			pack_start_left.append(RaceSession._metres_on(_bench.graph, pack_session.rank_dist, e, s, session.ends) if pack_session.gate < 0
+					else RaceSession._metres_on(_bench.graph, pack_session.gate_dist, e, s, {}) + pack_session.gate_after)
 	var finite := true
 	var max_step := 0.0
 	var phone_t := -1.0
@@ -441,6 +454,9 @@ func _drive(row: Dictionary, course: Dictionary, route: LaneDriver.Route, sessio
 		for k in go.size():
 			var r := session.racers[k]
 			if r.started and not r.home:
+				if not pack.is_empty():
+					pack_probes[k].d = r.d
+					pack_probes[k].sample(t, traffic, null, false, player_t < 0.0)
 				var pos: Vector3 = r.d.pos
 				rival_peaks[k] = maxf(rival_peaks[k], r.d.v)
 				live_visible = live_visible or traffic.on_screen(pos, r.d.size.y)
@@ -453,10 +469,10 @@ func _drive(row: Dictionary, course: Dictionary, route: LaneDriver.Route, sessio
 			break
 		visible += int(live_visible)
 		# Ordinary and guided races check the player before advancing rivals. The final and
-		# Kebabulo advance rivals every frame, as does the meet before its quarter-second tick.
+		# Kebabulo and the meet advance rivals first.
 		var rank_tick := frame % RANK_FRAMES == 0
-		var finish_tick := (final == null or rank_tick) and (pack.is_empty() or (frame + 1) % meet_frames == 0)
-		if player_first and player_t < 0.0 and _player_home(at, goal, final, via, checkpoints, session.ends, false, t):
+		var finish_tick := final == null or rank_tick
+		if player_first and player_t < 0.0 and _player_home(at, goal, final, via, checkpoints, session, t):
 			player_t = t
 			place = session.place_of(0.0)
 		session.advance(t)
@@ -479,9 +495,18 @@ func _drive(row: Dictionary, course: Dictionary, route: LaneDriver.Route, sessio
 				stalls += 1
 				traffic_stalls += int(car._contact > 0.0 and car._fixed_contact <= 0.0)
 		if player_t < 0.0:
-			if not player_first and finish_tick and _player_home(at, goal, final, via, checkpoints, session.ends, not pack.is_empty(), t):
+			if not player_first and finish_tick and _player_home(at, goal, final, via, checkpoints, session, t):
 				player_t = t
 				place = session.place_of(0.0)
+		if not pack.is_empty() and (player_t < 0.0 or player_t == t):
+			var sample_tick := (frame + 1) % PACK_SAMPLE_FRAMES == 0
+			if sample_tick or player_t == t:
+				var left := 0.0 if player_t == t else pack_session.left_at(at)
+				var gaps := _pack_gaps(session, left, t, pack_start_left, go)
+				if sample_tick:
+					pack_gaps.append({"t_s": t, "gaps_s": gaps})
+				if player_t == t:
+					pack_finish_gaps = gaps
 		if rank_tick:
 			var left := _player_left(at, goal, final, via, checkpoints.size(), session) if player_t < 0.0 else 0.0
 			session.rank(left)
@@ -528,11 +553,69 @@ func _drive(row: Dictionary, course: Dictionary, route: LaneDriver.Route, sessio
 			"rival_dnfs": go.size() - rival_home, "checkpoints_s": Array(checkpoints), "phone_s": phone_t if phone_t >= 0.0 else null,
 			"max_boost": boost, "finite": finite, "player_jumps": jumped, "rival_jumps": rival_jumps,
 			"unsticks": car.unsticks, "max_player_step_m": max_step})
+	if not pack.is_empty():
+		_pack_result(row, pack_gaps, pack_finish_gaps, pack_probes, session, first_rival_t, rival_home == go.size())
+
+
+## Rival minus player in seconds, in opponents order. A finisher is already across by home_t - t.
+## Before a rival joins the road, use its grid position and include its remaining start delay.
+static func _pack_gaps(session: RaceSession, left: float, t: float, start_left: PackedFloat64Array,
+		go: PackedInt32Array) -> Array:
+	var gaps: Array = []
+	for k in session.racers.size():
+		var r := session.racers[k]
+		if r.home:
+			gaps.append(r.home_t - t)
+			continue
+		var metres := session.metres_left(r) if r.started else start_left[k]
+		if r.started and not is_finite(metres):
+			# A connector can be outside the shared ranking graph. The driver still knows its way.
+			metres = session.traffic.remaining(r.d)
+		var delay := 0.0 if r.started else maxf(0.0, go[k] * DT - t)
+		var pace := RaceSession.own_pace(r.top, float(r.stats["share"]))
+		gaps.append((metres - left) / pace + delay if is_finite(metres) and is_finite(left) else null)
+	return gaps
+
+
+## Finish spread is between the first and last pack racer, including any still racing after the player.
+static func _pack_result(row: Dictionary, samples: Array[Dictionary], finish_gaps: Array,
+		probes: Array[RaceBench.Probe], session: RaceSession, first_time: float, all_home: bool) -> void:
+	var absolute: Array[float] = []
+	var close := 0
+	for sample in samples:
+		var nearby := 0
+		for gap in sample["gaps_s"]:
+			if gap != null:
+				absolute.append(absf(gap))
+				nearby += int(absf(gap) <= 10.0)
+		close += int(nearby >= 3)
+	absolute.sort()
+	var n := absolute.size()
+	var farthest: Variant = null
+	if not finish_gaps.is_empty() and null not in finish_gaps:
+		farthest = 0.0
+		for gap in finish_gaps:
+			farthest = maxf(farthest, absf(gap))
+	var last_time := first_time
+	for r in session.racers:
+		last_time = maxf(last_time, r.home_t)
+	var overlaps := 0
+	var slips_seen := 0
+	for k in probes.size():
+		var probe := probes[k]
+		overlaps += probe.overlaps
+		slips_seen += probe.slips_seen
+		row["opponents"][k]["overlap_log"] = probe.overlap_log
+	row.merge({"pack_gap_samples": samples, "pack_finish_gaps_s": finish_gaps,
+			"pack_abs_gap_median_s": (absolute[(n - 1) / 2] + absolute[n / 2]) * 0.5 if n > 0 else null,
+			"pack_close_share": float(close) / samples.size() if not samples.is_empty() else null,
+			"pack_farthest_at_finish_s": farthest, "pack_finish_spread_s": last_time - first_time if all_home else null,
+			"overlaps": overlaps, "slips_seen": slips_seen})
 
 
 ## Ordered checkpoints and the same player arrival predicates used by the three activities.
 func _player_home(at: Vector3, goal: Vector3, final: TrzyMosty, via: Vector3, checkpoints: PackedFloat64Array,
-		ends: Dictionary, pack: bool, t: float) -> bool:
+		session: RaceSession, t: float) -> bool:
 	if final != null and checkpoints.size() < final.checkpoints.size():
 		if final.passed(checkpoints.size(), at):
 			checkpoints.append(t)
@@ -541,16 +624,18 @@ func _player_home(at: Vector3, goal: Vector3, final: TrzyMosty, via: Vector3, ch
 		if Vector2(at.x - via.x, at.z - via.z).length() >= TajnyKlient.VIA_R or absf(at.y - via.y) >= 6.0:
 			return false
 		checkpoints.append(t)
-	if pack:
-		return Vector2(at.x - goal.x, at.z - goal.z).length() <= StreetMeet.ARRIVE_R
-	return RaceSession.home_at(_bench.graph, at, goal, ends)
+	if session is StreetMeet.PackRace:
+		if not session.gate_passed and session.player_gate(at):
+			checkpoints.append(t)
+		return session.gate_passed and session.at_finish(at)
+	return RaceSession.home_at(_bench.graph, at, goal, session.ends)
 
 
 func _player_left(at: Vector3, goal: Vector3, final: TrzyMosty, via: Vector3, cp: int, session: RaceSession) -> float:
 	var p := Vector2(at.x, at.z)
 	var r := session.racers[0]
-	if session.home_within > 0.0:
-		return _meet_left(p, goal, session)
+	if session is StreetMeet.PackRace:
+		return session.left_at(at)
 	if via != Vector3.INF:
 		return TajnyKlient.left_by_road(_bench.graph, session, r, p, goal, via, cp > 0)
 	var last := session.legs.size() - 1
@@ -560,22 +645,6 @@ func _player_left(at: Vector3, goal: Vector3, final: TrzyMosty, via: Vector3, cp
 		return RaceSession.remaining_from(_bench.graph, session.distances(r, j), p, target,
 				session.ends if j == last else {}) + r.after[j]
 	return RaceSession.remaining_from(_bench.graph, session.distances(r, last), p, goal, session.ends)
-
-
-## StreetMeet._player_left uses the roads to the door and a penalty for turning around.
-func _meet_left(p: Vector2, goal: Vector3, session: RaceSession) -> float:
-	var graph := _bench.graph
-	var hit := graph.snap(p, 25.0)
-	if hit.is_empty():
-		return p.distance_to(Vector2(goal.x, goal.z)) * 1.3
-	var edge: int = hit[0]
-	var s: float = hit[2]
-	var dist := session.roads_to(session.legs[0])
-	var left := graph.remaining(dist, edge, s)
-	var reverse := graph.e_reverse[edge]
-	if reverse >= 0:
-		left = minf(left, graph.remaining(dist, reverse, graph.e_len[edge] - s) + 25.0)
-	return left
 
 
 static func _point(p: Vector2) -> Vector3:

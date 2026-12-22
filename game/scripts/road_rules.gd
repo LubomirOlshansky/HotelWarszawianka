@@ -145,3 +145,86 @@ static func promil(amount: float) -> float:
 	if amount < SOBER_TRACE:
 		return 0.0
 	return maxf(snappedf(amount * SOBER_PER_AMOUNT, 0.01), SOBER_MIN_PROMIL)
+
+
+# --- Street moments --------------------------------------------------------------------------
+
+const Pacer := preload("res://scripts/pacer.gd")
+static var LOOKAHEAD: Vector2 = Pacer.span("street_moments", "lookahead")
+static var MAJOR_GAP: Vector2 = Pacer.span("street_moments", "major_gap")
+static var SITE_GAP: float = Pacer.num("street_moments", "site_gap")
+static var SITE_METRES: float = Pacer.num("street_moments", "site_metres")
+const PACING_SPEED := 2.0
+const VISIBLE_SECONDS := 0.6
+
+## Owner-local state. Report only the first readable action of each occurrence. The owner calls
+## observe with its own view and level test, whether or not a diagnostic report is enabled.
+class Recency:
+	var last_visible_moment := -INF
+	var last_major_moment := -INF
+	var last_site := Vector2.INF
+	var _visible_for := 0.0
+	var _credited := false
+
+	func reset_action() -> void:
+		_visible_for = 0.0
+		_credited = false
+
+	func needs_observation() -> bool:
+		return not _credited
+
+
+	func observe(visible: bool, dt: float, now: float, site: Vector2, major: bool) -> void:
+		if _credited:
+			return
+		_visible_for = _visible_for + dt if visible else 0.0
+		if _visible_for + 0.000001 < VISIBLE_SECONDS:
+			return
+		_credited = true
+		last_visible_moment = now
+		last_site = site
+		if major:
+			last_major_moment = now
+
+
+	func status(active: bool, prepared: Dictionary) -> Dictionary:
+		var out := {"last_visible_moment": last_visible_moment, "last_major_moment": last_major_moment,
+				"last_site": last_site, "consequential_active": active, "prepared_near": prepared}
+		out.make_read_only()
+		return out
+
+
+## One slot across the participating owners. A peer's prepared site wins by game time and then
+## by a stable site key containing its owner. Preparations get one owner tick to publish intent.
+static func may_activate(prepared: Dictionary, other: Dictionary, now: float, major_gap: float,
+		major: bool) -> bool:
+	if bool(other.get("consequential_active", false)):
+		return false
+	if not _recency_allows(prepared, now, major_gap, major, other.get("last_major_moment", -INF),
+			other.get("last_visible_moment", -INF), other.get("last_site", Vector2.INF)):
+		return false
+	var peer: Dictionary = other.get("prepared_near", {})
+	if peer.is_empty():
+		return true
+	if is_equal_approx(float(prepared["time"]), float(peer["time"])):
+		return String(prepared["site"]) < String(peer["site"])
+	return float(prepared["time"]) < float(peer["time"])
+
+
+static func own_recency_allows(recent: Recency, prepared: Dictionary, now: float,
+		major_gap: float, major: bool) -> bool:
+	return _recency_allows(prepared, now, major_gap, major, recent.last_major_moment,
+			recent.last_visible_moment, recent.last_site)
+
+
+static func _recency_allows(prepared: Dictionary, now: float, major_gap: float, major: bool,
+		last_major: float, last_visible: float, last_site: Vector2) -> bool:
+	if major and now - last_major < major_gap:
+		return false
+	return now - last_visible >= SITE_GAP or (prepared["point"] as Vector2).distance_to(last_site) >= SITE_METRES
+
+
+static func prepare_site(owner: String, edge: int, point: Vector2, time: float) -> Dictionary:
+	var prepared := {"site": "%s/%d" % [owner, edge], "point": point, "time": time}
+	prepared.make_read_only()
+	return prepared

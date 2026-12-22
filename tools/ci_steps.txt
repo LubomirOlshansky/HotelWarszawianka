@@ -28,6 +28,8 @@ aviation             landmarks
 barriergates         quick
 barrierlook          quick
 barrierpaths         smoke
+barrierrules         quick
+barriertiers         smoke
 beach                local     slow
 blockeaves           quick
 boatrace             quick
@@ -42,10 +44,13 @@ carbalance           quick
 cassettes            quick
 centralnataxis       smoke
 centralnyramp        quick
+chainbuild           smoke
 chainfronts          quick
+chainstores          quick
 chair3dclock         quick
 chair3dflow          quick
 chair3dpack          quick
+chair3dpackv2        quick
 chair3dsim           quick
 chairrace            quick
 chairs-door          smokelong slow
@@ -113,6 +118,7 @@ fountainshow         quick
 freecam              quick
 frontbodies          smoke     slow
 fronts               quick
+furniture            quick
 gamepad              quick
 gametime             quick
 garage               quick
@@ -184,7 +190,7 @@ oldtowndrive         smoke
 oldtownroofs         smoke
 oldtram              quick
 opening              quick
-opening-drive         local     slow
+opening-drive        smoke     slow
 osmroofs             quick
 outline              roads
 overrides            quick
@@ -192,6 +198,9 @@ pacing               quick
 packs                quick
 padel                quick
 padel3dathletes      quick
+padel3dbalance       quick
+padel3dbalancefull   local     slow
+padel3dbudget        quick
 padel3dcamera        quick
 padel3dcontrols      quick
 padel3dflow          quick
@@ -276,6 +285,8 @@ shaderids            quick
 shisha               quick
 shisha-run           local     slow
 showers              quick
+signalbindings       quick
+siteground           smoke
 sites                quick
 smooth               quick
 softthings           smoke

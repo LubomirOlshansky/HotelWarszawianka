@@ -251,7 +251,7 @@ func _handoff(id: String, now: bool) -> bool:
 	else:
 		ok = _dispatch(id, false, "handoff", true) or _dispatch(id, true, "handoff")
 	if not ok and hud != null:
-		var words := Activity.handoff_unavailable(id)
+		var words := Activity.QuestBook.fmt("handoff_blocked", [StoryArc.chapter(id).get("title", ["", ""])])
 		hud.toast(words[0], words[1])
 	return ok
 
@@ -442,9 +442,15 @@ func _withdraw(why: String) -> void:
 	greeting = -1
 
 
-## A chapter ended and its next chapter's friend has not phoned yet: every other caller waits.
+## In the air at the last `owed_tick`: the owed friend can't ring there.
+var _owed_in_air := false
+
+
+## A chapter ended and its next chapter's friend has not phoned yet: every other caller waits. Not in
+## the air, where only the flown callers (the rescue line) ring and the friend can't: waiting for him
+## there kept the rescue calls away for the whole flight (review 2026-12-21, OP21-B1).
 func owes() -> bool:
-	return owed != "" and not StoryArc.presented(wallet.intro, owed)
+	return owed != "" and not _owed_in_air and not StoryArc.presented(wallet.intro, owed)
 
 
 ## Queue the next friend so the caller can save its priority with this chapter's first finish.
@@ -500,6 +506,7 @@ func _clear_owed() -> void:
 ## The next chapter's call after a chapter's first finish (OWED_CALL), `dt` s after the last look.
 ## `busy`: a questline or anything else is on; `flying`: in the air (nobody's phone rings there).
 func owed_tick(dt: float, busy: bool, flying: bool) -> void:
+	_owed_in_air = flying
 	if wallet == null or not ("intro" in wallet):
 		return
 	var n := StoryArc.cleared_count(wallet.intro, wallet.jobs)
@@ -539,6 +546,19 @@ func owed_tick(dt: float, busy: bool, flying: bool) -> void:
 		_owed_in = OWED_RETRY
 	if owed != "":
 		wallet.keep_progress(Wallet.OWED_TIME_KEY, Vector2(maxf(0.0, _owed_in), _owed_left))
+
+
+## The gate for an automatic chapter call. The owed call (the next friend after a chapter's first
+## finish, F 2026-12-03 "after a chapter the next friend calls first") is the story's handoff, not
+## an ambient friend's call: it rings by the ringing card's own rule (`ring_ok`, as the re-rings and
+## Kebabulo's invites do), on ground and free play (`owed_tick`), never by the friends' pacing
+## (`call_ok`: CALL_QUIET 45 s after any run ended, CALL_SETTLE 15 s, OFFER_SPACING 25 s after the
+## last card, CALL_GAP 150 s after the last call). F 2026-12-21 (build 21): out of Smoła's room the
+## pacing kept Darek's call back past half a minute, and he quit thinking nothing comes next.
+func _call_admitted(id: String, act: Activity) -> bool:
+	if id == owed:
+		return hud == null or not hud.has_method("ring_ok") or bool(hud.ring_ok())
+	return act._call_gate()
 
 
 ## Save exposure and retry state at the visible ring, once per presentation.
@@ -979,7 +999,7 @@ func _dispatch(id: String, playing: bool, source := "quests", offer := false, pl
 	if not call.is_valid():
 		return false
 	var act := call.get_object() as Activity
-	if source == "call" and (not StoryArc.may_invite(wallet, id) or (act != null and not act._call_gate())
+	if source == "call" and (not StoryArc.may_invite(wallet, id) or (act != null and not _call_admitted(id, act))
 			or (automatic_call.is_valid() and not bool(automatic_call.call(act)))):
 		return false
 	if act != null:
@@ -1101,6 +1121,10 @@ func skip_current(id: String, attempt: int, surface := "phone") -> bool:
 		"padel":
 			var padel: GDScript = load("res://scripts/trend_job.gd")
 			retire = func(intro: Dictionary, keep: Dictionary) -> void: padel.retire_padel_checkpoint(intro, keep)
+		"meet":
+			retire = func(_intro: Dictionary, _keep: Dictionary) -> void:
+				wallet.clear_meet_night()
+				wallet.clear_meet_rematch()
 	if not wallet.commit_chapter_skip(id, retire):
 		skip_decision(id, "blocked", surface)
 		if hud != null:  # A held save refuses the write: say so, the player can tap again.

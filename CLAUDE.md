@@ -29,6 +29,11 @@ text, site, docs, object polish, applying a spec, CI and check fixes. **Haiku**:
 logs, waiting on CI. Agent files carry their model; a brief does not override it. A worker that
 comes back with an open question sends that question to Opus; the task is not re-run a tier up.
 
+These names are aliases for the newest model (2026-12-21: Opus 5.6, Sonnet 5.6, Haiku 5.5, Fable
+5.2; 5.6 needs Claude Code 2.1.354 or later, `claude update`), so agents, skills and briefs name no
+version. **Effort** defaults to `medium` on these models: agent files set their own; raise a
+session to `high` for a root cause, map geometry, performance or gameplay design.
+
 **Codex** (F, 2026-12-10): Sol (high effort) is the default for builds, reviews and critiques.
 Astra only when the best is needed: a whole-game bug hunt or a cross-system architecture plan.
 Astra means `gpt-6.3-astra` (F, 2026-12-11); never fall back to 6.2 Astra.
@@ -49,6 +54,12 @@ delegate file dumps, logs and shot sets and keep the summary. Say which model ea
   Wait on CI with one foreground wait of up to ~9.5 min and post only on a change.
 - **Merge your own PR** once `gate` is green on the PR's head sha (the run for that exact commit,
   not an older one). Merge main into the PR only for a real conflict.
+- **Release train** (week review, 2026-12-20; docs/build-train.md; a default under test until F
+  answers docs/questions/2026-12-20-release-train.md): store builds are cut at fixed
+  times from main's newest reviewed commit; a PR that misses the cut takes the next train; after
+  the cut only S1 fixes, cherry-picked onto the release branch. `tools/release.sh` needs CI
+  evidence on the exact commit (`tools/release_evidence.py`). Something red on main gets an owner
+  within a day (the daily red check, `tools/ci_health.py`).
 - **Audit GO** (the audit thread) is needed only when the PR touches map data or bakes, shaders,
   per-frame or performance code, save data, platform/export or CI and gates. The audit posts its
   verdict and the reviewed sha on the PR itself; ask for its checklist when the PR opens and bring

@@ -1877,6 +1877,12 @@ func _start_match() -> void:
 		var info := {"partner": str(order["customer"]), "rivals": ARCADE_RIVALS, "flew": bool(order.get("flew", false)),
 				"seed": int(order.get("seed", done)), "hour": float(hour_now.call()) if hour_now.is_valid() else 12.0,
 				"on_game": _padel_game, "indoor": _at_palety(), "story": not _at_palety() and _padel_story()}
+		# The result screen says what the match is worth, by the same sum `_end_match` banks.
+		var flew := bool(order.get("flew", false))
+		info["reward"] = func(us: int, them: int) -> Dictionary: return match_pay(arcade_tier(us, them), flew)
+		var nid := handoff_id() if run_story == "padel" else ""
+		if nid != "":
+			info["next"] = QuestBook.StoryArc.chapter(nid).get("friend", ["", ""])
 		var kept: Variant = wallet.keep.get(_games_key()) if wallet != null else null
 		if kept is Array and (kept as Array).size() == 3:
 			# Astra hunt A14: the app was closed mid-match; back at the games it had, same match.
@@ -1961,7 +1967,8 @@ func arcade_done(g_us: int, g_them: int, stats: Dictionary) -> void:
 		return
 	var tier := arcade_tier(g_us, g_them)
 	order["won"] = tier
-	order["score"] = ["gemy %d:%d" % [g_us, g_them], "games %d-%d" % [g_us, g_them]]
+	# The 3D court may play to three games or to sets: it says the score it really had.
+	order["score"] = stats.get("played", ["gemy %d:%d" % [g_us, g_them], "games %d-%d" % [g_us, g_them]])
 	var sm := int(stats.get("smashes", 0))
 	order["said"] = "Twoje uderzenia: %d, najdłuższa wymiana: %d." % [int(stats.get("your_hits", 0)), int(stats.get("longest", 0))]
 	order["said_en"] = "Your hits: %d, longest rally: %d." % [int(stats.get("your_hits", 0)), int(stats.get("longest", 0))]
@@ -2236,8 +2243,8 @@ func padel_busy() -> bool:
 # --- PALETY PADEL on the Błonia: the walk-in court (F 2026-12-11) ------------------------------
 
 const PALETY_NAME := ["Padel pod plandeką", "Padel under canvas"]
-const PALETY_HELLO := ["„Cześć! Mamy kort na Błoniach, a czwarty utknął na Wisłostradzie. Wchodzisz? Do dwóch gemów”",
-		"\"Hi! We've got a court on the Błonia and our fourth is stuck on the Wisłostrada. You in? First to two games\""]
+const PALETY_HELLO := ["„Cześć! Mamy kort na Błoniach, a czwarty utknął na Wisłostradzie. Wchodzisz?”",
+		"\"Hi! We've got a court on the Błonia and our fourth is stuck on the Wisłostrada. You in?\""]
 const PALETY_CLOSED := ["„Hala zamknięta, lampy zgaszone. Gramy od siódmej rano do północy”",
 		"\"The hall is shut, the lamps are off. We play from seven in the morning till midnight\""]
 

@@ -118,7 +118,7 @@ func build() -> void:
 				_egg(st, xf)
 				_solid(body, xf, Vector3(3.2, 2.4, 2.3))
 		count += 1
-	pour(st.commit(), true, "PlacPieciuRogowProps")
+	pour(st, true, "PlacPieciuRogowProps")
 	part(body)
 
 
