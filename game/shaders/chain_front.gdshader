@@ -2,7 +2,9 @@ shader_type spatial;
 // The chain stores' fronts (map_builder.gd _build_chain_fronts: one ChainFronts mesh per sector,
 // both city paths, front_kit.gd add_chain_front). Boxes coloured like actor.gdshader's (UV.x says
 // how): 1 = its own colour, 5 = a lit window (the glazing glows warm at night), 6 = a lit sign (the
-// word and the mark glow in their own colour). Under the street lamps (night.gdshaderinc) they catch
+// word and the mark glow in their own colour), 8 = a sign's face, badge or cube (lit just enough to
+// keep its own colour: unlit, BIEDRONIX's yellow went mud brown at night; a full glow washes white).
+// Under the street lamps (night.gdshaderinc) they catch
 // the light at night.
 //
 // OP21-F1 (Opus review 2026-12-21): the fronts drew with actor.gdshader, which has no occlusion
@@ -24,6 +26,8 @@ uniform float ghost_keep = 0.19;
 
 const float BAYER[16] = float[16](0.0, 8.0, 2.0, 10.0, 12.0, 4.0, 14.0, 6.0, 3.0, 11.0, 1.0, 9.0, 15.0, 7.0, 13.0, 5.0);
 
+const float SIGN_FACE_GLOW = 0.55;
+
 varying vec3 world_pos;
 varying vec3 tint;
 varying vec3 glow;
@@ -36,6 +40,8 @@ void vertex() {
 		glow = vec3(1.0, 0.82, 0.55) * 0.75;
 	} else if (part == 6) {
 		glow = c * 1.6;
+	} else if (part == 8) {
+		glow = c * SIGN_FACE_GLOW;
 	}
 	tint = c;
 	world_pos = (MODEL_MATRIX * vec4(VERTEX, 1.0)).xyz;

@@ -12,6 +12,7 @@ extends SceneTree
 
 const MapBuilder := preload("res://scripts/map_builder.gd")
 const TABLE := "res://data/chain_stores.json"
+const FrontKit := preload("res://scripts/front_kit.gd")
 const INDEX_JSON := "res://map/index.json"
 const REACH := 1.5
 ## The front kit's budget per store (Astra's plan review: ~1,000 for a marked, dressed BIEDRONIX).
@@ -79,6 +80,7 @@ func _initialize() -> void:
 			sector.free()
 		map.free()
 	_index_material()
+	_signs()
 	if neon_seen == 0:
 		problems.append("no neon word read from any prebuilt sector: the neon check sees nothing")
 	for p in problems:
@@ -195,3 +197,32 @@ func _index_material() -> void:
 	if m == null or m != load("res://map/shared/chain_front.res"):
 		problems.append("map/index.res: chain_front_material is not the sectors' shared/chain_front.res, so the ghost cannot reach the fronts (stale city: re-run bake_city.gd)")
 	index.free()
+
+
+## Every chain's sign as the kit builds it: the face is lit at night in its own colour (it went mud
+## brown on BIEDRONIX, out-V.md V-3), and the cube sign stands clear of the word (it covered the end of
+## HEJ BEJBE, V-4). A 9 m front with room for a cube, the narrowest that gets one is 8 m.
+func _signs() -> void:
+	for chain in ["biedronix", "frogs", "midl", "rosomak", "hej_bejbe"]:
+		for w: float in [8.0, 9.0, 14.0]:
+			var st := SurfaceTool.new()
+			st.begin(Mesh.PRIMITIVE_TRIANGLES)
+			var built := FrontKit.add_chain_front(st, Transform3D.IDENTITY, chain, w, {"room": 3.0, "top": 3.4})
+			var a := st.commit_to_arrays()
+			var at: PackedVector3Array = a[Mesh.ARRAY_VERTEX]
+			var uv: PackedVector2Array = a[Mesh.ARRAY_TEX_UV]
+			var dull := 0
+			var face := 0
+			var word_end := -INF
+			for i in at.size():
+				if absf(at[i].z - 0.255) < 0.001:   # the sign face's front
+					face += 1
+					dull += int(roundi(uv[i].x) != FrontKit.SIGN_FACE)
+				elif absf(at[i].z - 0.275) < 0.001:   # the word's pixels
+					word_end = maxf(word_end, at[i].x)
+			if face == 0 or word_end == -INF or not built.has("cube sign"):
+				problems.append("kit %s %.0f m: no sign face, word or cube found, so this check sees nothing" % [chain, w])
+			if dull > 0:
+				problems.append("kit %s %.0f m: the sign face is not lit at night (part SIGN_FACE)" % [chain, w])
+			if word_end > w * 0.5 - 1.05:   # the cube is 0.9 m wide, its middle 0.6 m from the end
+				problems.append("kit %s %.0f m: the cube sign covers %.2f m of the word" % [chain, w, word_end - w * 0.5 + 1.05])
