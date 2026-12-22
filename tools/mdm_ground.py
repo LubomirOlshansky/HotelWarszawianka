@@ -82,6 +82,10 @@ SOUTH_CLEAR = 23.0
 AISLE_CLEAR = 0.2  # a car keeps this far off an aisle's asphalt
 # PARKED_FOOT (map_builder.gd): half width and half length.
 CAR_HALF = (0.9, 2.1)
+# The west row's south end lies by the junction of the Plac Konstytucji link road, whose lanes
+# reach the island's kerb there: parked_thin's rules (no car in a lane, none within 1 m of a lane by
+# a junction; verify step parkedthin) keep its bays south of this s empty, as they are paint only.
+WEST_EMPTY_S = 54.0
 # Empty bays (every n-th, offset by row) so the lot reads busy but real, not a pattern.
 GAPS = {"w": (11, 4), "e": (9, 2), "b": (7, 5)}
 PAINTS = [3, 0, 6, 9, 2, 1, 4, 3, 9, 5, 6, 0, 3, 1, 2, 8, 9, 4, 3, 0, 6, 2, 5, 9, 7, 1, 0, 3]
@@ -190,7 +194,7 @@ def build_cars():
     for name in ("w", "e", "b"):
         every, offset = GAPS[name]
         for i, (s, t, ns, nt) in enumerate(rows[name]):
-            if (i + offset) % every == 0:
+            if (i + offset) % every == 0 or (name == "w" and s < WEST_EMPTY_S):
                 continue
             x, z = pt(s, t)
             nx, nz = _world_dir(ns, nt)

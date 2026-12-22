@@ -51,6 +51,7 @@ from bake_lights import BRIDGE_MIN_LENGTH, BRIDGE_SPACING, SCALE
 from bake_sectors import apply_lot_edits, road_rule_marks
 from bake_water import DRY_FOUNTAINS, inside, ring
 from check_roads import Pieces, cum_of, pairs
+import mlotek_carpark
 import signal_bindings
 from bake_furniture import FIELDS
 from check_furniture import verify_map as verify_furniture_map
@@ -148,11 +149,14 @@ from check_furniture import verify_map as verify_furniture_map
 # WTS DESKA's garden (2026-12-18, tools/deska_ground.py): 8 thujas against the hall wall (trees3d
 # 308982 -> 309030, trees3d_crown 51497 -> 51505), 11 cars in the club's yard (parked 21700 ->
 # 21744), the yard, the walk, the forecourt and 3 tree islands (surfaces 1618 -> 1624).
-# Plac Konstytucji car park (2026-12-22, tools/mdm_ground.py + road_objects.json mdm_carpark): 76 cars
-# in the angled bays for the lot bake's 9 (parked 21744 -> 22012), 88 bay lines and 1 lot kerb
-# line (markings 13227 -> 13316), the island's asphalt (surfaces 1624 -> 1625).
-EXPECTED = {"trees3d": 309030, "pois": 7552, "trees3d_crown": 51505, "parked": 22012,
-            "surfaces": 1625, "markings": 13316, "symbols": 3838, "lamps": 11572,
+# The car park beside Młotek (2026-12-22, tools/mlotek_carpark.py + road_objects.json mlotek_carpark):
+# 73 parked cars where the map had none (parked 21744 -> 22036), 10 surfaces (1624 -> 1634), 79 lines
+# (row mouths' dashes, blue bays, kerbs: markings 13227 -> 13306), 5 lamps for 2 (lamps 11572 -> 11578).
+# Plac Konstytucji car park (2026-12-22, tools/mdm_ground.py + road_objects.json mdm_carpark): 65 cars
+# in the angled bays for the lot bake's 9 (parked 22036 -> 22260), 88 bay lines and 1 lot kerb
+# (markings 13306 -> 13395), the island's asphalt (surfaces 1634 -> 1635).
+EXPECTED = {"trees3d": 309030, "pois": 7552, "trees3d_crown": 51505, "parked": 22260,
+            "surfaces": 1635, "markings": 13395, "symbols": 3838, "lamps": 11578,
             "tram_xings": 116, "tram_noses": 34, "kerbs": 9500}
 # Street furniture pilot (2026-12-21): 44 supports and heads, 36 mapped rows suppressed,
 # and six D-6 boards sharing one payload.
@@ -312,6 +316,9 @@ def main() -> int:
     bridge_light_pools(data, report)
     roof_parts_check(data, report)
     deska_check(data, report)
+    carpark = mlotek_carpark.check(data)
+    report("FAIL" if carpark else "OK", "mlotek car park",
+           carpark or "cars, lamps, posts and ground as laid out, no car in an aisle or another car")
     bankowy_routes(data, report)
     dry_fountains(data, report)
 
