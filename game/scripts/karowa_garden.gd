@@ -13,10 +13,10 @@ extends "res://scripts/place.gd"
 const Props := preload("res://scripts/props.gd")
 
 ## Garden frame: world = CENTRE + u * AXIS + v * NORMAL (x east, z south). AXIS follows the long
-## brick wall, NW to SE.
+## brick wall and the grid of the garden's own paths (mapped in OSM), NW to SE.
 const CENTRE := Vector2(-372.0, -884.0)
-const AXIS := Vector2(0.67, 0.742)
-const NORMAL := Vector2(-0.742, 0.67)
+const AXIS := Vector2(0.557, 0.830)
+const NORMAL := Vector2(-0.830, 0.557)
 ## Half extent of the bed field along the axis (u) and across it (v), metres.
 const HALF_U := 20.0
 const HALF_V := 14.0
