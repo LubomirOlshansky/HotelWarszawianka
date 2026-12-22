@@ -13,6 +13,7 @@ const Models := preload("res://scripts/models.gd")
 const TramFleet := preload("res://scripts/tram_fleet.gd")
 const MlotekLights := preload("res://scripts/mlotek_lights.gd")
 const FacadeKit := preload("res://scripts/facade_kit.gd")
+const GLOW_SHADER := preload("res://shaders/promo_glow.gdshader")
 const PANE_SHADER := preload("res://shaders/promo_pane.gdshader")
 
 const LENGTH := 10.0
@@ -52,6 +53,25 @@ const TRAM_SPEED := 13.0
 const BELFRY_HITS := {"S": [4.0, 5.0], "N": [4.5, 5.5]}
 const TOWERS_ON := 6.0
 const TOWERS_RISE := 0.5
+## Two rows of the car park answer like a car being unlocked, both blinkers twice: when, and each car's
+## x, z and yaw (rows B and D of tools/mlotek_carpark.py).
+const HAZARDS := [
+	[3.0, [
+		[89.60, 87.96, -2.833], [91.88, 87.20, 0.304], [94.17, 86.50, 0.294], [96.46, 85.76, 0.295],
+		[98.74, 85.03, 0.299], [100.98, 84.17, -2.822], [105.54, 82.66, -2.805], [107.84, 81.96, -2.812],
+		[110.13, 81.23, 0.319], [112.40, 80.48, -2.827], [114.70, 79.78, -2.799], [116.94, 78.91, 0.335],
+		[119.25, 78.24, -2.802], [121.53, 77.51, -2.801]]],
+	[3.5, [
+		[95.72, 102.33, -2.830], [98.01, 101.62, 0.314], [100.28, 100.83, -2.816], [102.58, 100.13, 0.323],
+		[104.84, 99.33, -2.838], [107.12, 98.58, 0.323], [109.40, 97.84, -2.828], [111.70, 97.14, 0.337],
+		[113.97, 96.36, -2.801], [116.26, 95.64, -2.831], [118.55, 94.93, -2.828], [123.10, 93.40, -2.846],
+		[125.34, 92.54, -2.797], [127.63, 91.80, -2.800], [131.20, 90.60, -2.222]]],
+]
+## The share of a row that stays quiet, so that it reads as cars and not as a string of bulbs.
+const QUIET_CARS := 0.35
+const HAZARD_AMBER := Color(1.0, 0.36, 0.03)
+## From a car's middle to its lamps, along and across, and their height (m).
+const CAR_LAMP := Vector3(0.62, 0.62, 2.1)
 const BELFRY_AMBER := Color(1.0, 0.50, 0.14, 0.2)
 const TOWER_WARM := Color(1.0, 0.68, 0.36, 0.2)
 ## The track along Aleje and out on the viaduct (centrum.json trams), with the deck of each leg, and how
@@ -70,6 +90,7 @@ var _flat_of := PackedInt32Array()
 var _head_u := PackedFloat32Array()
 var _flats: Array[Dictionary] = []
 var _flat_ids := {}
+var _hazards: Array[ShaderMaterial] = []
 var _tram: Node3D
 var _tram_panes: MultiMesh
 var _tram_way := Curve3D.new()
@@ -103,6 +124,7 @@ func _build() -> void:
 	_table_windows("smolna_10", list)
 	_bridge_towers(list)
 	_panes = _pane_mesh(self, list)
+	_build_hazards()
 	_build_tram()
 	_head_lamp = OmniLight3D.new()
 	_head_lamp.omni_range = 26.0
@@ -255,6 +277,44 @@ func _bridge_towers(list: Array[Dictionary]) -> void:
 	print("reel: bridge towers %d lights" % rows.size())
 
 
+## The two rows' blinkers: a spot at each of a car's four corners and a pool on the asphalt at both ends.
+func _build_hazards() -> void:
+	for row: Array in HAZARDS:
+		var spots: Array[Transform3D] = []
+		var pools: Array[Transform3D] = []
+		for car: Array in row[1]:
+			if _hash(car[0], car[1]) < QUIET_CARS:
+				continue
+			var ahead := -Vector3(sin(car[2]), 0.0, cos(car[2]))
+			var side := ahead.cross(Vector3.UP)
+			var mid := Vector3(car[0], _map.ground_height(car[0], car[1]), car[1])
+			for end: float in [-1.0, 1.0]:
+				for s: float in [-1.0, 1.0]:
+					spots.append(Transform3D(Basis.from_scale(Vector3.ONE * 1.15), mid + ahead * end * (CAR_LAMP.z + 0.1)
+							+ side * s * CAR_LAMP.x + Vector3.UP * CAR_LAMP.y))
+				pools.append(Transform3D(Basis(side * 4.2, ahead * 3.6, Vector3.UP), mid + ahead * end * 3.0 + Vector3.UP * 0.12))
+		var mm := MultiMesh.new()
+		mm.transform_format = MultiMesh.TRANSFORM_3D
+		mm.use_colors = true
+		mm.use_custom_data = true
+		mm.mesh = QuadMesh.new()
+		mm.instance_count = spots.size() + pools.size()
+		for i in mm.instance_count:
+			var spot := i < spots.size()
+			mm.set_instance_transform(i, spots[i] if spot else pools[i - spots.size()])
+			mm.set_instance_color(i, HAZARD_AMBER * (2.4 if spot else 0.5))
+			mm.set_instance_custom_data(i, Color(1.0 if spot else 0.0, 0.0, 0.0, 0.0))
+		var node := MultiMeshInstance3D.new()
+		node.multimesh = mm
+		var mat := ShaderMaterial.new()
+		mat.shader = GLOW_SHADER
+		mat.render_priority = 1   # after the post-process quad, or it paints over them
+		node.material_override = mat
+		node.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		add_child(node)
+		_hazards.append(mat)
+
+
 func _pane_mesh(parent: Node3D, list: Array[Dictionary]) -> MultiMesh:
 	var mm := MultiMesh.new()
 	mm.transform_format = MultiMesh.TRANSFORM_3D
@@ -397,6 +457,10 @@ func _pose(t: float) -> void:
 	_head_lamp.light_color = _head_colour(0.8, t)
 	_head_lamp.light_energy = head * 0.9
 	_head_lamp.visible = head > 0.01
+	for k in HAZARDS.size():
+		var since := t - float(HAZARDS[k][0])
+		var up := since >= -0.001 and since < 0.42 and (since < 0.15 or since >= 0.27)
+		_hazards[k].set_shader_parameter(&"level", 1.0 if up else 0.0)
 	RenderingServer.global_shader_parameter_set("lights_on", _city_level(t))
 	# The moonlit ground goes down with the city, or the lawn and the crowns outshine the one window.
 	var tod: Object = _main.get("tod")
