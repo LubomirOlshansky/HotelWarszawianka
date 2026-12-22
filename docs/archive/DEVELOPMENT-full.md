@@ -5500,6 +5500,14 @@ System Trace: the iPhone 11 at ×2 holds 60 at its lowest GPU clock, Loop G1 abo
 
 ## Map data
 
+**Marszałkowska street furniture pilot (2026-12-21).** The furniture post-pass writes 44 lamp
+supports and six verified D-6 signs into `centrum.json`. The flat arrays hold 308 furniture values,
+264 head values, 72 suppression values, 42 sign values and one payload. The citywide light bake
+reads the recorded sockets and writes `lights.bin`. Each head follows its support into the sector
+split, and the signs and payload stay in the common index.
+[The pilot street record](../streets/marszalkowska-centrum-furniture.md).
+
+
 **The river at the Bella Wiślana quay wall (2026-12-11, v7 of the Pawilon reel, F's aerial)**.
 `tools/quay_water.py` (a stamped post-pass, `check_post_passes`, after powisle_ground) moves OSM's
 riverbank, which ran 3.1 m off the deck's quay wall and 0.4 m off the Patton steps' bottom tread with a
