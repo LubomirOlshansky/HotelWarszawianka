@@ -3207,6 +3207,7 @@ func build(surface, near := Rect2(), only := "") -> void:
 		_bbc_lvl = 0
 		_flood = FLOODLIT_SITES.has(key)
 		_flood_frac = FLOOD_CREAM
+		_flood_top = 0.0
 		built += 1
 		match key:
 			"zaglebie_row":
@@ -4592,6 +4593,7 @@ func build(surface, near := Rect2(), only := "") -> void:
 			_holes = []
 	_id = 0
 	_flood = false
+	_flood_top = 0.0
 	if not near.has_area():
 		print("landmarks: %d built in %d ms" % [built, Time.get_ticks_msec() - t0])
 
