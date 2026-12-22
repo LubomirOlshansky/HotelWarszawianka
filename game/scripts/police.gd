@@ -111,6 +111,9 @@ const RESEEN := 50.0
 ## koguty 2 at once).
 const SECOND_UNIT := 60.0
 const LEVEL_HOLD := 5.0
+## Koguty 2's blocker and koguty 3's roadblock are tried once BARRIER_RETRY s until one stands: a
+## turning, a narrow street or a parked car only delays it, and the megaphone names it once it is there.
+const BARRIER_RETRY := 1.0
 ## Pulling over: under PULL_SPEED m/s with a chaser's bumper within PULL_DIST m, PULL_HOLD s.
 const PULL_DIST := 15.0
 const PULL_SPEED := 1.0
@@ -285,6 +288,9 @@ var phase := Phase.CALM:
 		phase = next
 var level := 0
 var top_level := 0
+## The chase or stop that ended last, for the play stats: its highest level (0: a stop with no
+## chase), its length (s) and what started it.
+var last_chase := {"level": 0, "secs": 0, "why": ""}
 var strikes := 0
 ## Seconds of play, of the cooldown left, of the chase (from its start).
 var clock := 0.0
@@ -313,6 +319,13 @@ var _megaphone := 0.0
 var _chase_line := 0.0
 var _rise_wait := 0.0
 var _level_at := 0.0
+## The barrier this level still owes ("", "blocker", "roadblock"), the wait before the next try,
+## the reason last logged for not placing it.
+var _barrier_due := ""
+var _barrier_wait := 0.0
+var _barrier_note := ""
+var _barrier_quiet := false
+var _chase_why := ""
 var _unseen := 0.0
 ## The raid's hold left (s; RAID_HOLD from police.raid).
 var _raid_t := 0.0
@@ -770,7 +783,7 @@ func _perceive() -> void:
 		for u in _units:
 			# A second unit seeing the player close joins and raises the level.
 			if u.driver != null and not u in _engaged and u.role() == "patrol" and u.sees and u.dist < SECOND_UNIT:
-				if _raise("second unit %d" % u.number):
+				if _raise("second unit %d" % u.number, true):
 					_engage(u, "chaser")
 					break  # the next patrol has to wait for the new level's hold
 	_lane_check()
@@ -986,6 +999,7 @@ func _start_chase(lvl: int, u: Unit, why: String) -> void:
 	strikes = 0
 	chases_started += 1
 	_in_chase = true
+	_chase_why = why.get_slice(",", 0)
 	_log("L%d (%s) unit %d" % [lvl, why, u.number])
 	_log("wallet %d zł (chase start)" % wallet.zl)
 	_engage(u, "chaser")
@@ -998,10 +1012,9 @@ func _start_chase(lvl: int, u: Unit, why: String) -> void:
 	chase_started.emit()
 	_chase_line = randf_range(CHASE_LINES.x, CHASE_LINES.y)
 	sfx_cue("whoop")
-	if lvl >= 3:
-		_place_roadblock()
-	elif lvl >= 2:
-		_place_blocker()
+	_barrier_due = ""
+	if lvl >= 2:
+		_owe_barrier("roadblock" if lvl >= 3 else "blocker")
 
 
 func _engage(u, role: String) -> void:
@@ -1016,8 +1029,9 @@ func _engage(u, role: String) -> void:
 
 
 ## +1 level (koguty 2: a blocker, 3: the roadblock), unless at 3 or in the backstop's last NO_RISE s.
-## Patrol sightings wait for LEVEL_HOLD. Rams are exempt and use their own RAM_GAP cooldown.
-func _raise(why: String) -> bool:
+## `joined`: a second patrol came with it, so the backup is real at once. Patrol sightings wait for
+## LEVEL_HOLD. Rams are exempt and use their own RAM_GAP cooldown.
+func _raise(why: String, joined := false) -> bool:
 	if level >= 3 or chase_t > BACKSTOP - NO_RISE:
 		return false
 	level += 1
@@ -1026,12 +1040,41 @@ func _raise(why: String) -> bool:
 	_log("L%d (%s)" % [level, why])
 	sfx_cue("whoop")
 	if level == 2:
-		_place_blocker()
-		_say(_chaser(), "police_chase", "backup", true)
+		if joined:
+			_say(_chaser(), "police_chase", "backup", true, true)
+		_owe_barrier("blocker", joined)
 	elif level == 3:
-		_place_roadblock()
-		_say(_chaser(), "police_chase", "roadblock", true)
+		_owe_barrier("roadblock")
 	return true
+
+
+## This level's barrier: placed now, or as soon as the way ahead has room for one. `quiet`: the
+## backup has been announced already.
+func _owe_barrier(kind: String, quiet := false) -> void:
+	_barrier_due = kind
+	_barrier_note = ""
+	_barrier_quiet = quiet
+	_try_barrier()
+
+
+func _try_barrier() -> void:
+	_barrier_wait = BARRIER_RETRY
+	var placed := _place_roadblock() if _barrier_due == "roadblock" else _place_blocker()
+	if not placed:
+		return
+	var tag := "roadblock" if _barrier_due == "roadblock" else "backup"
+	_barrier_due = ""
+	# The chase's own first line has just been said when the level came with the start.
+	if not _barrier_quiet and chase_t > 0.0:
+		_say(_chaser(), "police_chase", tag, true, true)
+
+
+## Why there is no barrier here, once per reason (the tries repeat).
+func _no_barrier(text: String) -> bool:
+	if text != _barrier_note:
+		_barrier_note = text
+		_log(text)
+	return false
 
 
 func _chase_frame(dt: float) -> void:
@@ -1043,6 +1086,10 @@ func _chase_frame(dt: float) -> void:
 		_end("shift")
 		return
 	_hide_scan()
+	if _barrier_due != "" and phase == Phase.CHASE:
+		_barrier_wait -= dt
+		if _barrier_wait <= 0.0:
+			_try_barrier()
 	var p := car.global_position
 	var near := INF
 	var near_any := INF
@@ -1200,6 +1247,8 @@ func _end(how: String) -> void:
 		Exposure.report(&"police", &"police", id, Exposure.Stage.RESPONDED, null, false, how)
 		Exposure.report(&"police", &"police", id, Exposure.Stage.CLEARED)
 	var t := chase_t
+	last_chase = {"level": top_level, "secs": roundi(t), "why": _chase_why} if _in_chase else {"level": 0, "secs": 0, "why": ""}
+	_barrier_due = ""
 	raid_chase = false
 	_raid_owns_chase = false
 	_raid_pullover = true
@@ -1564,13 +1613,13 @@ func _spot_ahead(lo: float, hi: float) -> Array:
 
 
 ## Koguty 2: a single blocker at a junction ahead.
-func _place_blocker() -> void:
-	_place_barrier(false)
+func _place_blocker() -> bool:
+	return _place_barrier(false)
 
 
 ## Koguty 3: a two-car V with a single-blocker fallback.
-func _place_roadblock() -> void:
-	_place_barrier(true)
+func _place_roadblock() -> bool:
+	return _place_barrier(true)
 
 
 ## Half the collision box's projection across the road, for clearance at a rotated blocker.
@@ -1650,12 +1699,11 @@ static func _parked_box_meets(pos: Vector2, turn: float, size: Vector3, area: Ve
 
 ## Check both directions before parking. Both cars and police units are reserved before a V is
 ## committed, so a failed reservation cannot leave one arm on the road.
-func _place_barrier(want_v: bool) -> void:
+func _place_barrier(want_v: bool) -> bool:
 	var kind := "roadblock" if want_v else "blocker"
 	var spot := _spot_ahead(150.0, 320.0) if want_v else _spot_ahead(250.0, 400.0)
 	if spot.is_empty():
-		_log("no %s spot ahead" % kind)
-		return
+		return _no_barrier("no %s spot ahead" % kind)
 	var e: int = spot[0]
 	var s: float = spot[1]
 	var n := graph.e_lanes[e]
@@ -1669,11 +1717,10 @@ func _place_barrier(want_v: bool) -> void:
 	var min_open := 2.5 if n == 1 else 2.8
 	var opposite_open := (2.5 if graph.e_lanes[reverse] == 1 else 2.8) if reverse >= 0 else 0.0
 	if road.y - road.x < min_open or opposite.y - opposite.x < opposite_open:
-		_log("no %s at %s: carriageway too narrow for a safe opening" % [kind, origin.round()])
-		return
+		return _no_barrier("no %s at %s: carriageway too narrow for a safe opening" % [kind, origin.round()])
 	var first = traffic.add_police(e, 0, s)
 	if first == null:
-		return
+		return false
 	var turn := deg_to_rad(40.0)
 	var half := _blocker_half_width(first.size, turn)
 	var left := road.x + 0.4
@@ -1695,26 +1742,24 @@ func _place_barrier(want_v: bool) -> void:
 			boxes.assign([Vector2(left - half, left + half)])
 		if _blocker_gap(road, boxes) < min_open or _blocker_gap(opposite, boxes) < opposite_open:
 			traffic.remove(first)
-			_log("no %s at %s: no safe opening for traffic in both directions" % [kind, origin.round()])
-			return
+			return _no_barrier("no %s at %s: no safe opening for traffic in both directions" % [kind, origin.round()])
 	var area := Vector2(minf(road.x, boxes.front().x), maxf(road.y, boxes.back().y))
 	if reverse >= 0:
 		area = Vector2(minf(area.x, opposite.x), maxf(area.y, opposite.y))
 	var reach: float = Vector2(first.size.x, first.size.z).length() * 0.5
 	if _barrier_occupied(at, dir, across, area, reach):
 		traffic.remove(first)
-		_log("no %s at %s: a parked vehicle occupies the spot" % [kind, origin.round()])
-		return
+		return _no_barrier("no %s at %s: a parked vehicle occupies the spot" % [kind, origin.round()])
 	if _free.size() < (2 if use_v else 1):
 		traffic.remove(first)
-		return
+		return false
 	var base := atan2(-dir.x, -dir.y)
 	var lateral := Vector3(across.x, 0.0, across.y)
 	if use_v:
 		var second = traffic.add_police(e, n - 1, s)
 		if second == null:
 			traffic.remove(first)
-			return
+			return false
 		_engaged.append(_bind(first, "roadblock"))
 		_engaged.append(_bind(second, "roadblock"))
 		traffic.park(first, e, s, at + lateral * left, base + turn, 0 if n > 2 else -1)
@@ -1726,6 +1771,7 @@ func _place_barrier(want_v: bool) -> void:
 		var pos := at + lateral * left
 		traffic.park(first, e, s, pos, base + turn, lane if n > 1 else -1)
 		_log("blocker (unit %d) at %d,%d" % [u.number, roundi(pos.x), roundi(pos.z)])
+	return true
 
 
 # --- speed traps and the lizak ---------------------------------------------------------------
