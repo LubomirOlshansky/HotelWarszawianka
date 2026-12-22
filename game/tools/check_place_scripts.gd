@@ -9,7 +9,13 @@ extends SceneTree
 ##     loses or adds a triangle;
 ##   - a script in game/scripts extends place.gd and has no row, or a row's script does not;
 ##   - main.gd names a table script (a hand hook came back);
+##   - a player's place is loaded by its path at build time, or a script that SHARED_BY places or more
+##     preload is not preloaded by main.gd: the engine then parses the shared files again for every
+##     place (30 times models.gd, props.gd and place.gd at each launch until 2026-12-22);
 ##   - `--solo=KEY` builds a place that does not name the site;
+##   - a place, its owner or the launch's other prop builders read a mesh back from the graphics chip
+##     (`append_from`, `surface_get_arrays`): each call stops the renderer, and they were most of what the
+##     places cost at launch (2026-12-21); `Models.append_arrays` and `pour(SurfaceTool)` do not;
 ##   - a mesh defect of the mesh check's kinds (ZFIGHT, DEGENERATE, BADNORMAL, FLOAT) is found
 ##     beyond the KNOWN ratchet below (per place and kind; below it the check says so: lower it).
 ##   - the MDM square's parked cars stand on a baked lot's bays or on a baked car, or the pub's walls
@@ -26,6 +32,8 @@ const MeshProbe := preload("res://tools/mesh_probe.gd")
 const Fakes := preload("res://tools/fakes.gd")
 const Weather := preload("res://scripts/weather.gd")
 const PLACE_BASE := "extends \"res://scripts/place.gd\""
+## A script this many places preload has to be held by main.gd (`_shared_scripts_held`).
+const SHARED_BY := 16
 ## The defect pass cuts a mesh of more than TILE_AT triangles into TILE m tiles (see _tiles).
 const TILE := 48.0
 const TILE_AT := 4000
@@ -78,7 +86,9 @@ func _grab_parked(spots: Array[Transform3D], _mesh: Mesh, _material: Material, _
 class Collector extends Node:
 	var meshes: Array[Mesh] = []
 
-	func take(mesh: ArrayMesh, _shadows: bool, _sector_anchor := Vector2.INF) -> void:
+	func take(arrays: Array, _shadows: bool, _sector_anchor: Vector2) -> void:
+		var mesh := ArrayMesh.new()
+		mesh.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, arrays)
 		meshes.append(mesh)
 
 
@@ -88,10 +98,16 @@ func _initialize() -> void:
 		print("check_place_scripts: 1 problem\n  map/centrum.json missing or unreadable")
 		quit(1)
 		return
+	# Exercise the Place/index contract away from the other Places.
+	data["furniture_kinds"] = {"version": 1, "ids": ["lamp.led.single", "sign.d6"]}
+	data["furniture_signs"] = [10240.0, 10240.0, 0.0, 1, 0, -1, 0]
+	data["furniture_payloads"] = [{"code": "D-6"}]
 	var ctx := {"data": data, "dialogue": null, "clock": Callable(), "focus": Callable(),
 			"vehicle": Callable(), "logs": {}}
 	_table_and_scripts()
 	_main_has_no_hooks()
+	_no_readbacks()
+	_shared_scripts_held()
 	var map := Fakes.BuilderMap.new()
 	map.data = data
 	var places := Places.new()
@@ -115,21 +131,37 @@ func _initialize() -> void:
 		quit(1)
 
 
+## The launch's prop builders keep their geometry on the CPU until its one commit (see the header).
+func _no_readbacks() -> void:
+	var paths: Array[String] = ["res://scripts/place.gd", "res://scripts/places.gd", "res://scripts/wellness.gd",
+			"res://scripts/fans.gd", "res://scripts/cassettes.gd"]
+	for row: Dictionary in Places.TABLE:
+		paths.append(_script_path(row))
+	for path: String in paths:
+		for line: String in FileAccess.get_file_as_string(path).split("\n"):
+			var code := line.get_slice("#", 0)
+			if code.contains(".append_from(") or code.contains(".surface_get_arrays("):
+				problems.append("%s reads a mesh back from the graphics chip: %s" % [path.get_file(), code.strip_edges()])
+
+
 ## Every row has a budget and a script that extends place.gd; every script that extends place.gd
 ## has a row.
 func _table_and_scripts() -> void:
 	var rows := {}
 	for row: Dictionary in Places.TABLE:
 		var key := str(row.get("key", ""))
-		rows[str(row.get("script", ""))] = key
+		var script_path := _script_path(row)
+		rows[script_path] = key
+		if not row.get("script") is GDScript and not row.get("study", false):
+			problems.append("%s: its script is a path, loaded at build time: make it a preload" % key)
 		if int(row.get("tris", 0)) <= 0:
 			problems.append("%s: no tris budget in Places.TABLE" % key)
 		if not row.has("own"):
 			problems.append("%s: no own count in Places.TABLE" % key)
-		if not FileAccess.file_exists(str(row.get("script", ""))):
-			problems.append("%s: script %s not found" % [key, row.get("script", "")])
-		elif not FileAccess.get_file_as_string(str(row["script"])).contains(PLACE_BASE):
-			problems.append("%s: %s does not extend place.gd" % [key, row["script"]])
+		if not FileAccess.file_exists(script_path):
+			problems.append("%s: script %s not found" % [key, script_path])
+		elif not FileAccess.get_file_as_string(script_path).contains(PLACE_BASE):
+			problems.append("%s: %s does not extend place.gd" % [key, script_path])
 	var dir := DirAccess.open("res://scripts")
 	for f in dir.get_files():
 		if not f.ends_with(".gd") or f == "place.gd":
@@ -139,12 +171,34 @@ func _table_and_scripts() -> void:
 			problems.append("%s extends place.gd and has no row in Places.TABLE" % path)
 
 
+## A row's script as a path (a preload, or the path itself on a `study` row).
+static func _script_path(row: Dictionary) -> String:
+	var script: Variant = row.get("script", "")
+	return (script as GDScript).resource_path if script is GDScript else str(script)
+
+
+## What most places preload, main.gd preloads too, so the engine parses it once (see the header).
+func _shared_scripts_held() -> void:
+	var find := RegEx.create_from_string("preload\\(\"(res://[^\"]+\\.gd)\"\\)")
+	var users := {}
+	for row: Dictionary in Places.TABLE:
+		var seen := {}
+		for m in find.search_all(FileAccess.get_file_as_string(_script_path(row))):
+			seen[m.get_string(1)] = true
+		for path: String in seen:
+			users[path] = int(users.get(path, 0)) + 1
+	var held := FileAccess.get_file_as_string("res://scripts/main.gd")
+	for path: String in users:
+		if users[path] >= SHARED_BY and not held.contains("preload(\"%s\")" % path):
+			problems.append("%d places preload %s and main.gd does not: it is parsed again for each" % [users[path], path])
+
+
 ## main.gd wires no place by hand: none of the table's scripts is named there.
 func _main_has_no_hooks() -> void:
 	var main := FileAccess.get_file_as_string("res://scripts/main.gd")
 	for row: Dictionary in Places.TABLE:
-		if main.contains(str(row["script"])):
-			problems.append("main.gd names %s: a hand hook came back (put it in Places.TABLE)" % row["script"])
+		if main.contains(_script_path(row)):
+			problems.append("main.gd names %s: a hand hook came back (put it in Places.TABLE)" % _script_path(row))
 
 
 ## Builds the whole table through places.gd and judges the triangles, the own parts and the merge.
@@ -154,6 +208,8 @@ func _build_and_count(places: Node3D, map: Node3D, ctx: Dictionary) -> void:
 	var total := 0
 	for row: Dictionary in Places.TABLE:
 		var key := str(row["key"])
+		if row.get("study", false):
+			continue  # a study row (dev flag only) is not built without its flag: Places.build skips it
 		if not places.facts.has(key):
 			problems.append("%s: a row but nothing built" % key)
 			continue
@@ -278,7 +334,9 @@ func _solo(map: Node3D, ctx: Dictionary) -> void:
 func _defects(map: Node3D, ctx: Dictionary, probe: MeshProbe) -> void:
 	for row: Dictionary in Places.TABLE:
 		var key := str(row["key"])
-		var place := (load(str(row["script"])) as GDScript).new() as Node3D
+		if row.get("study", false):
+			continue  # study rows are dev-only mock-ups behind a flag, never in the shipped city
+		var place := (load(_script_path(row)) as GDScript).new() as Node3D
 		var col := Collector.new()
 		place.set("map", map)
 		place.set("ctx", ctx)

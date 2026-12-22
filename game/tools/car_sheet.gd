@@ -104,7 +104,7 @@ func _run(cars: Array, paint: Color, stripe: Color, wing: bool, out: String, mix
 		if mix and MIX.has(id):
 			pc = Color(str(MIX[id][0]))
 			sc = Color(str(MIX[id][1]))
-		var meshes := Models.player_meshes(Models.fin(pc, Models.HERO, 1.0), Models.fin(sc, Models.HERO, 0.3), kind, wing)
+		var meshes := Models.player_meshes(Models.fin(pc, Models.HERO, 1.0), Models.fin(sc, Models.HERO, 0.3), kind, wing, true)
 		var holder := Node3D.new()
 		vp.add_child(holder)
 		var mats: Array[Material] = [body_mat, head_mat, tail_mat]

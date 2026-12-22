@@ -111,6 +111,9 @@ const RESEEN := 50.0
 ## koguty 2 at once).
 const SECOND_UNIT := 60.0
 const LEVEL_HOLD := 5.0
+## Koguty 2's blocker and koguty 3's roadblock are tried once BARRIER_RETRY s until one stands: a
+## turning, a narrow street or a parked car only delays it, and the megaphone names it once it is there.
+const BARRIER_RETRY := 1.0
 ## Pulling over: under PULL_SPEED m/s with a chaser's bumper within PULL_DIST m, PULL_HOLD s.
 const PULL_DIST := 15.0
 const PULL_SPEED := 1.0
@@ -285,6 +288,9 @@ var phase := Phase.CALM:
 		phase = next
 var level := 0
 var top_level := 0
+## The chase or stop that ended last, for the play stats: its highest level (0: a stop with no
+## chase), its length (s) and what started it.
+var last_chase := {"level": 0, "secs": 0, "why": ""}
 var strikes := 0
 ## Seconds of play, of the cooldown left, of the chase (from its start).
 var clock := 0.0
@@ -298,6 +304,8 @@ var _in_chase := false
 
 var _units: Array = []
 var _free: Array = []
+## The stadium car gets one unit of its own, even when the dispatch pool is full.
+var _scene_reserve: Unit
 var _unit_of := {}
 var _engaged: Array = []
 ## Racer AI step 6b part 2: the replan rule and the chase's race session (the chasers on the
@@ -311,6 +319,13 @@ var _megaphone := 0.0
 var _chase_line := 0.0
 var _rise_wait := 0.0
 var _level_at := 0.0
+## The barrier this level still owes ("", "blocker", "roadblock"), the wait before the next try,
+## the reason last logged for not placing it.
+var _barrier_due := ""
+var _barrier_wait := 0.0
+var _barrier_note := ""
+var _barrier_quiet := false
+var _chase_why := ""
 var _unseen := 0.0
 ## The raid's hold left (s; RAID_HOLD from police.raid).
 var _raid_t := 0.0
@@ -318,6 +333,7 @@ var _raid_t := 0.0
 var raid_chase := false
 ## The raid started the chase and can call it off when the meet is given up.
 var _raid_owns_chase := false
+var _raid_pullover := true
 var _search_t := 0.0
 ## The search's length this frame (SEARCH, or SEARCH_HIDDEN in a hiding spot).
 var _search_need := SEARCH
@@ -439,14 +455,17 @@ func setup(nodes: Dictionary, data: Dictionary, world: Node3D) -> void:
 		var fk := t.split(":")
 		if fk.size() == 2:
 			_offences.append([int(fk[0]), fk[1]])
-	for i in POOL:
+	for i in POOL + 1:
 		var u := Unit.new(i + 1)
 		u.police = self
 		u.traffic = traffic
 		u.build()
 		add_child(u)
-		_units.append(u)
-		_free.append(u)
+		if i == POOL:
+			_scene_reserve = u
+		else:
+			_units.append(u)
+			_free.append(u)
 	traffic.police_spawned.connect(_on_spawned)
 	traffic.police_released.connect(_on_released)
 	traffic.bumped_police.connect(_on_bumped)
@@ -584,10 +603,17 @@ func _on_released(d) -> void:
 		_unbind(u)
 
 
-func _bind(d, role: String):
-	if _free.is_empty():
-		return null
-	var u = _free.pop_back()
+func _bind(d, role: String, reserved_scene := false):
+	var u: Unit
+	if reserved_scene:
+		if _scene_reserve == null or _scene_reserve.driver != null:
+			return null
+		u = _scene_reserve
+		_units.append(u)
+	else:
+		if _free.is_empty():
+			return null
+		u = _free.pop_back()
 	u.bind(d, role)
 	_unit_of[d] = u
 	return u
@@ -607,7 +633,10 @@ func _unbind(u) -> void:
 	if _talk_unit == u:
 		_talk_unit = null
 	u.unbind()
-	_free.append(u)
+	if u == _scene_reserve:
+		_units.erase(u)
+	else:
+		_free.append(u)
 
 
 ## A unit's car leaves the street (out of sight), or, on screen, rejoins the traffic.
@@ -754,7 +783,7 @@ func _perceive() -> void:
 		for u in _units:
 			# A second unit seeing the player close joins and raises the level.
 			if u.driver != null and not u in _engaged and u.role() == "patrol" and u.sees and u.dist < SECOND_UNIT:
-				if _raise("second unit %d" % u.number):
+				if _raise("second unit %d" % u.number, true):
 					_engage(u, "chaser")
 					break  # the next patrol has to wait for the new level's hold
 	_lane_check()
@@ -970,6 +999,7 @@ func _start_chase(lvl: int, u: Unit, why: String) -> void:
 	strikes = 0
 	chases_started += 1
 	_in_chase = true
+	_chase_why = why.get_slice(",", 0)
 	_log("L%d (%s) unit %d" % [lvl, why, u.number])
 	_log("wallet %d zł (chase start)" % wallet.zl)
 	_engage(u, "chaser")
@@ -982,10 +1012,9 @@ func _start_chase(lvl: int, u: Unit, why: String) -> void:
 	chase_started.emit()
 	_chase_line = randf_range(CHASE_LINES.x, CHASE_LINES.y)
 	sfx_cue("whoop")
-	if lvl >= 3:
-		_place_roadblock()
-	elif lvl >= 2:
-		_place_blocker()
+	_barrier_due = ""
+	if lvl >= 2:
+		_owe_barrier("roadblock" if lvl >= 3 else "blocker")
 
 
 func _engage(u, role: String) -> void:
@@ -1000,8 +1029,9 @@ func _engage(u, role: String) -> void:
 
 
 ## +1 level (koguty 2: a blocker, 3: the roadblock), unless at 3 or in the backstop's last NO_RISE s.
-## Patrol sightings wait for LEVEL_HOLD. Rams are exempt and use their own RAM_GAP cooldown.
-func _raise(why: String) -> bool:
+## `joined`: a second patrol came with it, so the backup is real at once. Patrol sightings wait for
+## LEVEL_HOLD. Rams are exempt and use their own RAM_GAP cooldown.
+func _raise(why: String, joined := false) -> bool:
 	if level >= 3 or chase_t > BACKSTOP - NO_RISE:
 		return false
 	level += 1
@@ -1010,12 +1040,41 @@ func _raise(why: String) -> bool:
 	_log("L%d (%s)" % [level, why])
 	sfx_cue("whoop")
 	if level == 2:
-		_place_blocker()
-		_say(_chaser(), "police_chase", "backup", true)
+		if joined:
+			_say(_chaser(), "police_chase", "backup", true, true)
+		_owe_barrier("blocker", joined)
 	elif level == 3:
-		_place_roadblock()
-		_say(_chaser(), "police_chase", "roadblock", true)
+		_owe_barrier("roadblock")
 	return true
+
+
+## This level's barrier: placed now, or as soon as the way ahead has room for one. `quiet`: the
+## backup has been announced already.
+func _owe_barrier(kind: String, quiet := false) -> void:
+	_barrier_due = kind
+	_barrier_note = ""
+	_barrier_quiet = quiet
+	_try_barrier()
+
+
+func _try_barrier() -> void:
+	_barrier_wait = BARRIER_RETRY
+	var placed := _place_roadblock() if _barrier_due == "roadblock" else _place_blocker()
+	if not placed:
+		return
+	var tag := "roadblock" if _barrier_due == "roadblock" else "backup"
+	_barrier_due = ""
+	# The chase's own first line has just been said when the level came with the start.
+	if not _barrier_quiet and chase_t > 0.0:
+		_say(_chaser(), "police_chase", tag, true, true)
+
+
+## Why there is no barrier here, once per reason (the tries repeat).
+func _no_barrier(text: String) -> bool:
+	if text != _barrier_note:
+		_barrier_note = text
+		_log(text)
+	return false
 
 
 func _chase_frame(dt: float) -> void:
@@ -1027,6 +1086,10 @@ func _chase_frame(dt: float) -> void:
 		_end("shift")
 		return
 	_hide_scan()
+	if _barrier_due != "" and phase == Phase.CHASE:
+		_barrier_wait -= dt
+		if _barrier_wait <= 0.0:
+			_try_barrier()
 	var p := car.global_position
 	var near := INF
 	var near_any := INF
@@ -1071,7 +1134,7 @@ func _chase_frame(dt: float) -> void:
 		var speed: float = car.vel.length()
 		var gap: float = near - (nearest.driver.length * 0.5 + 2.0 if nearest != null else 0.0)
 		# (--police-auto=still, for the probes: the car stands and the chase goes on.)
-		if not drag_active and nearest != null and speed < PULL_SPEED and gap < PULL_DIST and auto != "still":
+		if not drag_active and _raid_pullover and nearest != null and speed < PULL_SPEED and gap < PULL_DIST and auto != "still":
 			if _still <= 0.0:
 				_log("stopping by unit %d (%.1f m between the bumpers; pulled over after %.1f s still)" % [nearest.number, gap, PULL_HOLD])
 			_still += dt
@@ -1184,8 +1247,11 @@ func _end(how: String) -> void:
 		Exposure.report(&"police", &"police", id, Exposure.Stage.RESPONDED, null, false, how)
 		Exposure.report(&"police", &"police", id, Exposure.Stage.CLEARED)
 	var t := chase_t
+	last_chase = {"level": top_level, "secs": roundi(t), "why": _chase_why} if _in_chase else {"level": 0, "secs": 0, "why": ""}
+	_barrier_due = ""
 	raid_chase = false
 	_raid_owns_chase = false
+	_raid_pullover = true
 	_raid_t = 0.0
 	var lost = _chaser()
 	match how:
@@ -1362,18 +1428,18 @@ func _clubs_tick() -> void:
 ## The crash scenes (crash_scenes.gd, 2026-11-01): a car of the police family parked at a scene
 ## at `at` heading `yaw`, standing in lane `lane` of edge e at s (the traffic stops behind it and
 ## goes round): shape 0 the patrol car, 2 the ambulance. A unit of role "crash" (lights on, sees
-## nothing, starts nothing, never a chaser). Null if the pool is out.
-func scene_car(e: int, lane: int, s: float, at: Vector3, yaw: float, shape: int):
-	if _free.is_empty():
+## nothing, starts nothing). The stadium's reserved car never joins a chase.
+func scene_car(e: int, lane: int, s: float, at: Vector3, yaw: float, shape: int, reserved_scene := false):
+	if not reserved_scene and _free.is_empty():
 		return null
-	var d = traffic.add_police(e, lane, s, shape)
+	var d = traffic.add_police(e, lane, s, shape, true) if reserved_scene else traffic.add_police(e, lane, s, shape)
 	if d == null:
 		return null
-	var u = _bind(d, "crash")
+	var u = _bind(d, "crash", reserved_scene)
 	if u == null:
 		traffic.remove(d)
 		return null
-	traffic.park(d, e, s, at, yaw, lane)
+	traffic.park(d, e, s, at, yaw, -1 if reserved_scene else lane)
 	traffic.set_lights(d, true)
 	return d
 
@@ -1401,7 +1467,7 @@ func ambulance_car(e: int, lane: int, s: float):
 ## "chaser" role. False when it is no scene car, there is no chase to join, or no lane is near.
 func scene_to_chaser(d) -> bool:
 	var u = _unit_of.get(d)
-	if u == null or u.role() != "crash" or phase != Phase.CHASE or graph == null:
+	if u == null or u == _scene_reserve or u.role() != "crash" or phase != Phase.CHASE or graph == null:
 		return false
 	var hit: Array = graph.snap(Vector2(d.pos.x, d.pos.z), 40.0, Vector2.ZERO, true, true)
 	if hit.is_empty():
@@ -1438,7 +1504,7 @@ const RAID_HOLD := 15.0
 const RAID_ESCAPE := 160.0
 
 
-func raid(at: Vector3, n: int, lvl := 2, hold := RAID_HOLD) -> int:
+func raid(at: Vector3, n: int, lvl := 2, hold := RAID_HOLD, allow_pullover := true) -> int:
 	if gentle or flying or graph == null or phase == Phase.PULLOVER:
 		return 0
 	var placed: Array = []
@@ -1498,6 +1564,8 @@ func raid(at: Vector3, n: int, lvl := 2, hold := RAID_HOLD) -> int:
 		return 0
 	for u in placed:
 		_engage(u, "chaser")
+	if _raid_owns_chase:
+		_raid_pullover = allow_pullover
 	raid_chase = true
 	_raid_t = hold
 	_log("raid at %.0f, %.0f: %d cars" % [at.x, at.z, placed.size()])
@@ -1545,13 +1613,13 @@ func _spot_ahead(lo: float, hi: float) -> Array:
 
 
 ## Koguty 2: a single blocker at a junction ahead.
-func _place_blocker() -> void:
-	_place_barrier(false)
+func _place_blocker() -> bool:
+	return _place_barrier(false)
 
 
 ## Koguty 3: a two-car V with a single-blocker fallback.
-func _place_roadblock() -> void:
-	_place_barrier(true)
+func _place_roadblock() -> bool:
+	return _place_barrier(true)
 
 
 ## Half the collision box's projection across the road, for clearance at a rotated blocker.
@@ -1631,12 +1699,11 @@ static func _parked_box_meets(pos: Vector2, turn: float, size: Vector3, area: Ve
 
 ## Check both directions before parking. Both cars and police units are reserved before a V is
 ## committed, so a failed reservation cannot leave one arm on the road.
-func _place_barrier(want_v: bool) -> void:
+func _place_barrier(want_v: bool) -> bool:
 	var kind := "roadblock" if want_v else "blocker"
 	var spot := _spot_ahead(150.0, 320.0) if want_v else _spot_ahead(250.0, 400.0)
 	if spot.is_empty():
-		_log("no %s spot ahead" % kind)
-		return
+		return _no_barrier("no %s spot ahead" % kind)
 	var e: int = spot[0]
 	var s: float = spot[1]
 	var n := graph.e_lanes[e]
@@ -1650,11 +1717,10 @@ func _place_barrier(want_v: bool) -> void:
 	var min_open := 2.5 if n == 1 else 2.8
 	var opposite_open := (2.5 if graph.e_lanes[reverse] == 1 else 2.8) if reverse >= 0 else 0.0
 	if road.y - road.x < min_open or opposite.y - opposite.x < opposite_open:
-		_log("no %s at %s: carriageway too narrow for a safe opening" % [kind, origin.round()])
-		return
+		return _no_barrier("no %s at %s: carriageway too narrow for a safe opening" % [kind, origin.round()])
 	var first = traffic.add_police(e, 0, s)
 	if first == null:
-		return
+		return false
 	var turn := deg_to_rad(40.0)
 	var half := _blocker_half_width(first.size, turn)
 	var left := road.x + 0.4
@@ -1676,26 +1742,24 @@ func _place_barrier(want_v: bool) -> void:
 			boxes.assign([Vector2(left - half, left + half)])
 		if _blocker_gap(road, boxes) < min_open or _blocker_gap(opposite, boxes) < opposite_open:
 			traffic.remove(first)
-			_log("no %s at %s: no safe opening for traffic in both directions" % [kind, origin.round()])
-			return
+			return _no_barrier("no %s at %s: no safe opening for traffic in both directions" % [kind, origin.round()])
 	var area := Vector2(minf(road.x, boxes.front().x), maxf(road.y, boxes.back().y))
 	if reverse >= 0:
 		area = Vector2(minf(area.x, opposite.x), maxf(area.y, opposite.y))
 	var reach: float = Vector2(first.size.x, first.size.z).length() * 0.5
 	if _barrier_occupied(at, dir, across, area, reach):
 		traffic.remove(first)
-		_log("no %s at %s: a parked vehicle occupies the spot" % [kind, origin.round()])
-		return
+		return _no_barrier("no %s at %s: a parked vehicle occupies the spot" % [kind, origin.round()])
 	if _free.size() < (2 if use_v else 1):
 		traffic.remove(first)
-		return
+		return false
 	var base := atan2(-dir.x, -dir.y)
 	var lateral := Vector3(across.x, 0.0, across.y)
 	if use_v:
 		var second = traffic.add_police(e, n - 1, s)
 		if second == null:
 			traffic.remove(first)
-			return
+			return false
 		_engaged.append(_bind(first, "roadblock"))
 		_engaged.append(_bind(second, "roadblock"))
 		traffic.park(first, e, s, at + lateral * left, base + turn, 0 if n > 2 else -1)
@@ -1707,6 +1771,7 @@ func _place_barrier(want_v: bool) -> void:
 		var pos := at + lateral * left
 		traffic.park(first, e, s, pos, base + turn, lane if n > 1 else -1)
 		_log("blocker (unit %d) at %d,%d" % [u.number, roundi(pos.x), roundi(pos.z)])
+	return true
 
 
 # --- speed traps and the lizak ---------------------------------------------------------------
@@ -2342,7 +2407,7 @@ func _build_halos(world: Node3D) -> void:
 	_halo_mm.transform_format = MultiMesh.TRANSFORM_3D
 	_halo_mm.use_colors = true
 	_halo_mm.mesh = MapBuilder.halo_quad(1.0)
-	_halo_mm.instance_count = POOL * 2 + 1
+	_halo_mm.instance_count = (POOL + 1) * 2 + 1
 	_halo_mm.visible_instance_count = 0
 	# The lane graph's extent (traffic.gd lanes_box); a stand-in traffic (the checks) has none.
 	var box: Variant = traffic.get("cars_box") if traffic != null else null

@@ -39,6 +39,7 @@ func _go() -> void:
 		return
 	_expect(d.has("lengths"), "missing lengths table")
 	_sane(d)
+	_street_moments(d.get("street_moments", {}))
 	_asks()
 	_tours()
 	_unused(d)
@@ -51,6 +52,13 @@ func _go() -> void:
 		for f in _fails:
 			print("check_pacing: FAIL " + f)
 		quit(1)
+
+
+func _street_moments(config: Dictionary) -> void:
+	var lookahead: Array = config.get("lookahead", [])
+	var major_gap: Array = config.get("major_gap", [])
+	_expect(lookahead.size() == 2 and major_gap.size() == 2 and float(major_gap[0]) > float(lookahead[1]),
+			"street moments need a major quiet interval longer than a placement horizon")
 
 
 func _expect(ok: bool, what: String) -> void:

@@ -1,0 +1,6 @@
+- Dom Polonii on Krakowskie Przedmieście is a whole white palace now: the porch on four columns with its balcony, the statues on the attic, pedimented windows, wings with arched shop windows, and a proper back with real windows.
+
+## Backlog
+- fixed: Dom Polonii (KP 64) showed holes and slivers in its front and a grey slab of a back (F, build 21 video). Root cause: street block 43281055's windows were frames with no glass; its front walls stayed on the building shader's own window grid (tools/block_eaves.py leaves a wall's shader windows on when its frames cover under 15 % of it, WIN_COVER), so the shader's lit panes cut across the modelled relief. The site `dom_polonii` replaces the block on both city paths (fronts.gd LM_BLOCKS) with real glass panes on plain stone.
+- found: 54 other live street blocks have a wall with four or more glassless frames left on the shader's window grid (the same WIN_COVER rule), e.g. 202087645, 238772839, 1420247973, 44190665, 30302706, 118255639; a look pass or a lower WIN_COVER with a re-bake of panes.json would show which of them read as holes.
+- found: the brief's "courtyard at the back" photos (pano CAoSFkNJ...) show the Institute's yard; Dom Polonii has no courtyard of its own (3D Tiles top view).

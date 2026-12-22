@@ -251,7 +251,7 @@ func _handoff(id: String, now: bool) -> bool:
 	else:
 		ok = _dispatch(id, false, "handoff", true) or _dispatch(id, true, "handoff")
 	if not ok and hud != null:
-		var words := Activity.handoff_unavailable(id)
+		var words := Activity.QuestBook.fmt("handoff_blocked", [StoryArc.chapter(id).get("title", ["", ""])])
 		hud.toast(words[0], words[1])
 	return ok
 
@@ -442,14 +442,20 @@ func _withdraw(why: String) -> void:
 	greeting = -1
 
 
-## A chapter ended and its next chapter's friend has not phoned yet: every other caller waits.
+## In the air at the last `owed_tick`: the owed friend can't ring there.
+var _owed_in_air := false
+
+
+## A chapter ended and its next chapter's friend has not phoned yet: every other caller waits. Not in
+## the air, where only the flown callers (the rescue line) ring and the friend can't: waiting for him
+## there kept the rescue calls away for the whole flight (review 2026-12-21, OP21-B1).
 func owes() -> bool:
-	return owed != "" and not StoryArc.presented(wallet.intro, owed)
+	return owed != "" and not _owed_in_air and not StoryArc.presented(wallet.intro, owed)
 
 
 ## Queue the next friend so the caller can save its priority with this chapter's first finish.
 func chapter_finished() -> void:
-	_seen = StoryArc.cleared_count(wallet.intro, wallet.jobs)
+	_seen = StoryArc.recorded_count(wallet.intro, wallet.jobs)
 	_refresh_successor()
 
 
@@ -500,9 +506,10 @@ func _clear_owed() -> void:
 ## The next chapter's call after a chapter's first finish (OWED_CALL), `dt` s after the last look.
 ## `busy`: a questline or anything else is on; `flying`: in the air (nobody's phone rings there).
 func owed_tick(dt: float, busy: bool, flying: bool) -> void:
+	_owed_in_air = flying
 	if wallet == null or not ("intro" in wallet):
 		return
-	var n := StoryArc.cleared_count(wallet.intro, wallet.jobs)
+	var n := StoryArc.recorded_count(wallet.intro, wallet.jobs)
 	var nxt := StoryArc.next_id(wallet.intro, wallet.jobs)
 	if _seen < 0 and wallet.keep.has(Wallet.OWED_CHAPTER_ID_KEY):
 		var saved_id: Variant = wallet.keep[Wallet.OWED_CHAPTER_ID_KEY]
@@ -516,7 +523,7 @@ func owed_tick(dt: float, busy: bool, flying: bool) -> void:
 				wallet.keep_progress(Wallet.OWED_TIME_KEY, Vector2(_owed_in, _owed_left))
 		if owed == "":
 			_clear_owed()
-	elif _seen >= 0 and n > _seen:
+	elif _seen >= 0 and n > _seen:  # a chapter played or skipped now, never one a side job implies
 		# The opening writes its own completion.
 		_refresh_successor()
 		wallet.save()
@@ -539,6 +546,19 @@ func owed_tick(dt: float, busy: bool, flying: bool) -> void:
 		_owed_in = OWED_RETRY
 	if owed != "":
 		wallet.keep_progress(Wallet.OWED_TIME_KEY, Vector2(maxf(0.0, _owed_in), _owed_left))
+
+
+## The gate for an automatic chapter call. The owed call (the next friend after a chapter's first
+## finish, F 2026-12-03 "after a chapter the next friend calls first") is the story's handoff, not
+## an ambient friend's call: it rings by the ringing card's own rule (`ring_ok`, as the re-rings and
+## Kebabulo's invites do), on ground and free play (`owed_tick`), never by the friends' pacing
+## (`call_ok`: CALL_QUIET 45 s after any run ended, CALL_SETTLE 15 s, OFFER_SPACING 25 s after the
+## last card, CALL_GAP 150 s after the last call). F 2026-12-21 (build 21): out of Smoła's room the
+## pacing kept Darek's call back past half a minute, and he quit thinking nothing comes next.
+func _call_admitted(id: String, act: Activity) -> bool:
+	if id == owed:
+		return hud == null or not hud.has_method("ring_ok") or bool(hud.ring_ok())
+	return act._call_gate()
 
 
 ## Save exposure and retry state at the visible ring, once per presentation.
@@ -678,6 +698,7 @@ func step(elapsed := TICK) -> void:
 			_greeted[id] = r
 			_log("%s: its run %s, the friend greets again past %.0f m" % [id, "started" if on else "ended", r])
 	retry_tick(elapsed, any_busy, flying)
+	_spot_tick(at, float(v[1]), flying, any_busy)
 	if defs.is_empty():
 		return
 	owed_tick(TICK, any_busy, flying)
@@ -979,7 +1000,7 @@ func _dispatch(id: String, playing: bool, source := "quests", offer := false, pl
 	if not call.is_valid():
 		return false
 	var act := call.get_object() as Activity
-	if source == "call" and (not StoryArc.may_invite(wallet, id) or (act != null and not act._call_gate())
+	if source == "call" and (not StoryArc.may_invite(wallet, id) or (act != null and not _call_admitted(id, act))
 			or (automatic_call.is_valid() and not bool(automatic_call.call(act)))):
 		return false
 	if act != null:
@@ -1111,7 +1132,7 @@ func skip_current(id: String, attempt: int, surface := "phone") -> bool:
 			var refused := PhoneRules.words("story_skip_blocked")
 			hud.toast(refused[0], refused[1])
 		return false
-	_seen = StoryArc.cleared_count(wallet.intro, wallet.jobs)
+	_seen = StoryArc.recorded_count(wallet.intro, wallet.jobs)
 	owed = ""
 	var next := StoryArc.next_id(wallet.intro, wallet.jobs)
 	if wallet.keep.get(Wallet.OWED_CHAPTER_ID_KEY) == next:
@@ -1124,7 +1145,7 @@ func skip_current(id: String, attempt: int, surface := "phone") -> bool:
 	if clear_skip_miss.is_valid():
 		clear_skip_miss.call(id)
 	skip_decision(id, "confirm", surface)
-	_event("chapter_skipped", {"id": id, "successor": next if next != "" else "none", "cleared": _seen})
+	_event("chapter_skipped", {"id": id, "successor": next if next != "" else "none", "cleared": StoryArc.cleared_count(wallet.intro, wallet.jobs)})
 	_skip_handoff.call_deferred(next)
 	return true
 
@@ -1189,7 +1210,8 @@ func phone_story(reason: Array, missed: Array) -> Dictionary:
 		reason_key = "story_land"
 	elif not _resolve(id, false, null, true).is_valid():
 		action = "blocked"
-		reason_key = "chapter_blocked"
+		# Say what is in the way when it is something the player can finish.
+		reason_key = "story_busy" if talking() or (act != null and not act.idle()) else "chapter_blocked"
 	elif id == StoryArc.TAJNY_KEY and int(wallet.intro.get(id, 0)) > 0:
 		action = "resume"
 	elif Activity.QuestBook.cut_short(wallet.intro, id):
@@ -1267,7 +1289,36 @@ func star_facts(busy: bool, held := false) -> Dictionary:
 	var g := next_guidance(null, held)
 	if g.is_empty():
 		return {}
-	return {"story_next": g.id, "story_n": g.n, "story_line": _line_for(g), "story_at": g.at, "busy": busy}
+	return {"story_next": g.id, "story_n": g.n, "story_line": _line_for(g), "story_at": _gold_at(g), "busy": busy}
+
+
+## Where a chapter that starts with a call has its gold spot: its friend's activity says (`gold_spot`:
+## Kemal's kerb, the dead TESŁO's lane). The def keeps no `at`, so nobody walks up there; the friend rings
+## when the player stops on it (`_spot_tick`).
+func _gold_at(g: Dictionary) -> Vector2:
+	if g.at != Vector2.INF:
+		return g.at
+	var act := _chapter_activity(g.id)
+	return act.gold_spot() if act != null and act.has_method("gold_spot") else Vector2.INF
+
+
+## A gold spot must answer: the player who stops on a call chapter's spot gets that friend's call, as
+## CALL BACK in the phone does. Once per arrival (LEAVE again past REARM_R).
+var _spot_armed := ""
+
+func _spot_tick(at: Vector2, kmh: float, flying: bool, busy: bool) -> void:
+	var g := next_guidance()
+	if g.is_empty() or g.at != Vector2.INF:
+		_spot_armed = ""
+		return
+	var spot := _gold_at(g)
+	if spot == Vector2.INF:
+		return
+	if at.distance_to(spot) > REARM_R:
+		_spot_armed = g.id
+	elif _spot_armed == g.id and not busy and greet_ready(at, spot, kmh, flying) and bool(free_now.call()) \
+			and callback(g.id, "spot"):
+		_spot_armed = ""
 
 
 ## True while the friend talks in person (the card is ours).

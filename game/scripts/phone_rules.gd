@@ -60,9 +60,9 @@ static func keys() -> Array:
 	var k: Array = ["title", "b_close", "b_back", "b_take", "b_skip", "soon", "busy", "no_ride", "searching",
 			"none_luber", "none_glodno", "offer_glodno", "offer_glodno_sub",
 			"pickup_title", "pickup_now", "pickup_metres", "pickup_drive", "pickup_stop", "pickup_air", "pickup_cancel", "pickup_expire",
-			"chapter_blocked",
+			"chapter_blocked", "story_busy", "next_line", "next_call", "next_blocked", "next_far", "next_pin_now",
 			"b_route", "b_ride", "next_route", "ride_short", "next_trip", "next_ride", "next_pin", "map_pin", "stand", "stale",
-			"next_garage", "next_garage_sub", "missed", "missed_sub", "missed_expired",
+			"next_garage_sub", "missed", "missed_sub", "missed_expired",
 			"k_pin", "k_garage", "k_trip", "b_guide", "b_callback", "story_label", "story_complete", "story_land", "story_missed",
 			"story_call", "story_callback", "story_route", "story_underway", "story_resume", "story_retry", "story_look", "story_show", "story_ignore",
 			"story_chapters", "story_current", "story_prerequisite", "story_skipped", "story_skipped_replay", "story_medal_replay",
@@ -132,25 +132,59 @@ static func story_of(story: Dictionary) -> Dictionary:
 			"skip_attempt": story.get("skip_attempt", -1)}
 
 
+## THE next step, one for every screen (UI critique 2026-12-21: pause, map, phone and the driving screen
+## gave four answers): the story's next chapter, then what `next_of` picks (the workshop, the nearest
+## job). A chosen pin is what the player does now, not what is next. `line` is its one short line and
+## `ready` whether a press can start it; a call that cannot go out says why in `sub`.
+static func next_step(facts: Dictionary) -> Dictionary:
+	var story := {} if bool(facts.get("story_held", false)) else story_of(facts.get("story", {}))
+	if not story.is_empty() and not story.action in ["complete", "route"]:
+		var friend: Array = facts.story.friend
+		var ready: bool = story.action != "blocked"
+		var call := words("next_call")
+		var sub: Array = [str(call[0]) % friend[0], str(call[1]) % friend[1]]
+		var line := sub
+		if not ready:
+			sub = story.reason
+			var why := words("next_blocked")
+			line = [str(why[0]) % [friend[0], sub[0]], str(why[1]) % [friend[1], sub[1]]]
+		return {"kind": "story", "id": story.id, "title": story.title, "face": str(friend[1]), "sub": sub, "line": line,
+				"ready": ready, "entry": {}}
+	var row := next_of(facts.merged({"pin": {}}, true))
+	if row.is_empty():
+		return {}
+	row["line"] = row.title
+	row["ready"] = true
+	row["entry"] = facts.get("garage_entry", {})
+	if row.kind == "trip":
+		var far := words("next_far")
+		var metres := roundi(facts.trip.road)
+		row["line"] = [str(far[0]) % [row.title[0], metres], str(far[1]) % [row.title[1], metres]]
+		row["entry"] = facts.trip
+		# While driving only what it is and how far: the street is on the map and in the phone.
+		row["short"] = [str(far[0]) % [str(row.title[0]).get_slice(" · ", 0), metres], str(far[1]) % [str(row.title[1]).get_slice(" · ", 0), metres]]
+	return row
+
+
 ## A chosen destination wins the optional row. Otherwise use the shop or a pickup.
 static func next_of(facts: Dictionary) -> Dictionary:
 	var pin: Dictionary = facts.get("pin", {})
 	if not pin.is_empty():
 		var far: Array = pin.get("far", words("b_route"))
 		if pin.get("order", false):
-			return {"kind": "pickup", "id": pin.id, "colour": pin.colour, "title": words("pickup_title"), "verb": "b_view_pickup",
-					"sub": [pin.pl + " · " + far[0], pin.en + " · " + far[1]]}
+			return {"kind": "pickup", "id": pin.id, "colour": pin.colour, "title": [pin.pl, pin.en],
+					"verb": "b_view_pickup", "sub": far}
 		var w := words("next_pin")
+		# The ticket's kicker already identifies the pin. Pause uses the full context.
 		return {"kind": "pin", "id": pin["id"], "colour": pin["colour"], "title": [pin["pl"], pin["en"]], "verb": "b_guide",
-				"sub": [w[0] % far[0], w[1] % far[1]]}
+				"distance": far, "sub": [w[0] % far[0], w[1] % far[1]]}
 	var g: Array = facts.get("garage_buy", [])
 	if not g.is_empty():
-		var w := words("next_garage")
 		return {"kind": "garage", "id": "garage", "colour": GARAGE_COLOUR, "face": "mirek", "verb": "b_guide",
-				"title": [str(w[0]) % g[0], str(w[1]) % g[1]], "sub": words("next_garage_sub")}
+				"title": g, "sub": words("next_garage_sub")}
 	var trip: Dictionary = facts.get("trip", {})
 	if not trip.is_empty() and is_finite(trip.get("road", INF)):
-		# Keep metres on the second line when the handset shortens a long street name.
+		# Keep the distance separate from the destination name.
 		var w := words("next_route")
 		return {"kind": "trip", "id": trip["id"], "colour": trip["colour"], "title": [trip.pl, trip.en], "verb": "b_guide",
 				"sub": [w[0] % roundi(trip.road), w[1] % roundi(trip.road)]}
@@ -208,8 +242,11 @@ static func button(key: String) -> String:
 static func missed_of(facts: Dictionary) -> Array:
 	var out: Array = []
 	var story: Dictionary = facts.get("story", {})
+	# A chapter's ticket replaces its inbox button when the ticket can call the chapter.
+	var story_calls := str(story.get("action", "call")) in ["call", "callback", "retry", "resume"]
+	var story_id := str(story.get("id", ""))
 	var box: Array = (facts.get("missed", []) as Array).filter(func(entry: Dictionary) -> bool:
-		return story.is_empty() or story.get("id", "") == "" or entry.get("story", "") != story.id)
+		return not story_calls or story_id == "" or entry.get("story", "") != story_id)
 	for i in range(box.size() - 1, -1, -1):
 		if out.size() >= MISSED_ROWS:
 			break
@@ -218,8 +255,10 @@ static func missed_of(facts: Dictionary) -> Array:
 		var pl := parts[0]
 		var en := parts[1] if parts.size() > 1 else parts[0]
 		var w := words("missed")
-		var more := " (+%d)" % (box.size() - 1) if box.size() > 1 else ""
-		out.append({"tag": str(box[i].get("tag", "")), "story": str(box[i].get("story", "")), "who": who, "title": [str(w[0]) % pl + more, str(w[1]) % en + more],
+		var more := "(+%d)" % (box.size() - 1) if box.size() > 1 else ""
+		var suffix := " " + more if more != "" else ""
+		out.append({"tag": str(box[i].get("tag", "")), "story": str(box[i].get("story", "")), "who": who,
+				"caller": [pl, en], "more": more, "title": [str(w[0]) % pl + suffix, str(w[1]) % en + suffix],
 				"sub": words("missed_sub")})
 	return out
 
@@ -264,7 +303,7 @@ static func food_offer(entries: Array, from: Vector2) -> Dictionary:
 	var far_pl := Lines.far_text(from, at, true)
 	var far_en := Lines.far_text(from, at, false)
 	if best.has("road"):
-		far_pl = "%d m" % roundi(best_d)
+		far_pl = "%d\u00a0m" % roundi(best_d)
 		far_en = far_pl
 	var t := words("offer_glodno")
 	var sub := words("offer_glodno_sub")

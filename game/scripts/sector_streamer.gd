@@ -242,7 +242,8 @@ var _kinds := {}
 
 ## Opens the city: the index, the proxies and the sectors round `at` (in full, before the first
 ## frame; the spawn when `at` is INF). Returns the game's data (index.json's).
-func open(world: Node3D, use_prebuilt: bool, building_mat: ShaderMaterial, flat_mat: ShaderMaterial, at: Vector3) -> Dictionary:
+func open(world: Node3D, use_prebuilt: bool, building_mat: ShaderMaterial, flat_mat: ShaderMaterial,
+		at: Vector3, start_position := Callable(), street_geometry_only := false) -> Dictionary:
 	var t0 := Time.get_ticks_msec()
 	prebuilt = use_prebuilt and ResourceLoader.exists(INDEX_SCENE)
 	if prebuilt:
@@ -259,6 +260,13 @@ func open(world: Node3D, use_prebuilt: bool, building_mat: ShaderMaterial, flat_
 	if prebuilt:
 		ready_prebuilt(map)
 	map.set_city_experiments(city_experiments)
+	if street_geometry_only and not prebuilt:
+		# The street route rig runs with collision disabled. Its diagnostics read the
+		# same baked index, roadworks and ground/deck heights as the runtime city.
+		load_all = true
+		map.open_maps(keys, CityMaps.SLOTS)
+		IndexPack.pack(map.index_data)
+		return map.index_data
 	for k: Array in map.index_data["sectors"]["keys"]:
 		keys.append(Vector2i(int(k[0]), int(k[1])))
 	# Loop 3d-2b: the baked maps' slots, one per sector in full detail (all of them with --sectors=all).
@@ -311,6 +319,9 @@ func open(world: Node3D, use_prebuilt: bool, building_mat: ShaderMaterial, flat_
 		_proxy[_key_of(c.name)] = c
 	for key in keys:
 		_state[key] = {"s": QUEUED}
+	# The DEV route can choose its exact start once the bake's graph and heights are available.
+	if start_position.is_valid():
+		at = start_position.call(map, map.index_data)
 	if at == Vector3.INF:
 		var spawn: Dictionary = map.index_data.get("spawn", {})
 		at = Vector3(float(spawn.get("x", 0.0)), 0.0, float(spawn.get("z", 0.0)))

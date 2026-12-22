@@ -52,6 +52,22 @@ def gh(path: str):
         return out.stdout
 
 
+## A job log from the REST API. Newer gh (2.9x on the Mac) refuses to print a body with terminal
+## escape sequences unless told to, and CI logs carry colour codes; older gh has no such flag. So try
+## with the flag, fall back without it, and strip the codes either way: the judge reads plain rows.
+ANSI = re.compile(r"\x1b\[[0-9;?]*[ -/]*[@-~]")
+
+
+def gh_log(path: str) -> str:
+    for extra in (["--allow-escape-sequences"], []):
+        out = subprocess.run(["gh", "api", *extra, path], capture_output=True, text=True, timeout=120)
+        if out.returncode == 0:
+            return ANSI.sub("", out.stdout)
+        if not extra or "allow-escape-sequences" not in out.stderr:
+            break
+    raise RuntimeError("gh api %s: %s" % (path, out.stderr.strip()[:200]))
+
+
 def newest_decisive(runs: list[dict], events: set[str], branch_main_for_push: bool = True) -> dict | None:
     """The newest completed, not-cancelled run among `events` (a push counts only on main)."""
     ok = []
@@ -161,9 +177,9 @@ def main(argv: list[str]) -> int:
         if n is not None and n["conclusion"] in ("success", "failure"):
             jobs = gh("repos/%s/actions/runs/%s/jobs?per_page=50" % (repo, n["id"]))["jobs"]
             for j in jobs:
+                # Every finished shard's log is read: the judge checks its STEPS line and RESULT table.
                 if j["name"].startswith("local ") and j.get("conclusion") in ("success", "failure"):
-                    t = gh("repos/%s/actions/jobs/%s/logs" % (repo, j["id"]))
-                    logs[j["id"]] = t if isinstance(t, str) else ""
+                    logs[j["id"]] = gh_log("repos/%s/actions/jobs/%s/logs" % (repo, j["id"]))
     except (RuntimeError, KeyError) as e:
         print("release_evidence: GitHub did not answer: %s" % e)
         return 2

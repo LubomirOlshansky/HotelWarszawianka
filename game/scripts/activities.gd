@@ -384,6 +384,15 @@ func opening_settled() -> bool:
 
 
 ## This applies to timed calls, owed-story dispatch and unsolicited roadside invitations.
+## A story chapter's first run is under way (the main mission itself, not a replay or a side job):
+## the main line's gold spot then rides on its target (main_line.gd `story`, main.gd `_main_line_tick`).
+func chapter_run() -> bool:
+	for a: Activity in list:
+		if a.phase == Activity.Phase.RUN and a._first_story_run and a.run_story != "":
+			return true
+	return false
+
+
 func automatic_admitted(a: Activity) -> bool:
 	if not _opening_career() or (a != null and a == opening_caller):
 		return true
@@ -591,8 +600,16 @@ func air_callback(tag: String) -> bool:
 
 ## A police chase has started (police.gd `chase_started`): a ringing call is set aside (no missed
 ## call) and an offer card is withdrawn, so nothing accepted mid-chase starts a run under it
-## (phone review 2026-12-20 B02, with R21-1629-1).
+## (phone review 2026-12-20 B02, with R21-1629-1). The next story chapter's friend is the exception:
+## a shown ring is that chapter's only automatic call (story_arc.gd `may_invite`), so it stays in the
+## phone as a missed call to ring back, as one that rang out does (review 2026-12-21, OP21-C1). An
+## answered call or one the player placed is no miss: its STORY row keeps CALL BACK.
 func chase_started() -> void:
+	for o in list:
+		var story := o.invitation_id()
+		if o.phase == Activity.Phase.RING and o.call_origin != Activity.CallOrigin.PLAYER and wallet != null \
+				and StoryArc.number(story) > 0 and StoryArc.next_id(wallet.intro, wallet.jobs) == story:
+			_answered(o, "rang_out")
 	_take_offer_slot(null)
 
 

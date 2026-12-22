@@ -8095,6 +8095,256 @@ func _build_nikidw(site: Dictionary) -> void:
 	_collide(ring)
 
 
+## Dom Polonii (the old Resursa Obywatelska, Krakowskie Przedmieście 64), modelled whole (F, build 21
+## video: "the facade has holes, the back is badly made": it was street block 43281055, frames
+## with no glass over the shader's own window grid). Spec docs/landmarks/specs/dom_polonii.md; from
+## Street View of the front from the square, 3D Tiles orbits and top view (refs/dom_polonii, never
+## shipped). A white classical palace front on the square, facing west-south-west: a four-storey
+## middle block of five bays (its middle three in a slightly proud risalit) with a porch of four
+## Tuscan columns and a balustraded balcony on it, pedimented first-floor windows, giant pilasters
+## through the second and third floors, the main cornice and a balustrade with a sculpture group in
+## the middle; two-storey wings of three bays each (north to the Institute, `nikidw`; south to the
+## Res Sacra Miser church, `church_niepokalanego`, whose walls close the ends) with arched shop
+## windows on the ground floor and a balustrade; grey hipped roofs; a plain plastered back with
+## its window grid, a lower ground there (the plot falls to the east). Frame: u along the front
+## from its north end (the outline's corner at the Institute) to its south end (at the church),
+## +v out to the square.
+const DPL_N := Vector2(-667.1, -1282.9)
+const DPL_S := Vector2(-655.8, -1243.3)
+const DPL_WALL := Color("#e2d6bf")    # the cream plaster (Street View in sun, a step warmer than the trim)
+const DPL_TRIM := Color("#f6f3eb")    # white cornices, pilasters, surrounds, balustrades, columns
+const DPL_FRAME := Color("#4b3b2f")   # dark brown wooden window frames
+const DPL_DOOR := Color("#3b2a21")    # the entrance door's dark wood
+const DPL_ROOF := Color("#a2a8ac")    # grey zinc roofs (3D Tiles top view)
+const DPL_STATUE := Color("#c6bfae")  # the weathered stone sculpture group and urns
+const DPL_AWNING := Color("#e8b62c")  # the café's yellow awning on the south wing
+const DPL_LAMP := Color("#ffd58a")    # the two entrance lanterns
+## The three masses in the frame's (u, v): the north wing, the middle block, the south wing. The
+## wings reach 0.1 m into the middle block so no two walls share a plane; their ends at the
+## neighbours follow the mapped outline (the shared walls are the Institute's and the church's).
+const DPL_WING_N := [[-0.04, -0.42], [9.4, -0.42], [9.4, -24.2], [-0.9, -24.18], [-1.17, -13.02], [-0.5, -5.55]]
+const DPL_MID := [[9.3, 0.0], [13.5, 0.0], [13.5, 0.4], [27.4, 0.4], [27.4, 0.0], [31.3, 0.0], [31.25, -24.45],
+		[25.17, -24.45], [25.17, -25.6], [15.98, -25.6], [15.98, -24.45], [9.3, -24.45]]
+const DPL_WING_S := [[31.2, -0.45], [41.16, -0.45], [40.57, -18.27], [40.5, -24.22], [31.2, -24.2]]
+## The porch: its slab from the risalit (v 0.4) to v 4.4, columns on v 3.6.
+const DPL_PORCH := Rect2(13.2, 0.4, 14.5, 4.0)
+
+
+func _find_dom_polonii() -> void:
+	var outline := _landmark("Dom Polonii")
+	if outline.size() < 3:
+		return
+	_add_site("dom_polonii", [outline])
+	if not sites.is_empty() and sites[-1]["key"] == "dom_polonii":
+		# the porch stands 4.4 m out on the square, past the outline
+		kit_front(DPL_N, DPL_S)
+		sites[-1]["box"] = (sites[-1]["box"] as Rect2).merge(_box_of([_lrect(DPL_PORCH)]))
+
+
+func _build_dom_polonii(_site: Dictionary) -> void:
+	var length := kit_front(DPL_N, DPL_S)
+	var gp := _w(20.45, 3.0)
+	_g = map.terrain_height(gp.x, gp.y)
+	var g := _g
+	var none := Color(0, 0, 0, 0)
+	var wing_n := _lpoly(DPL_WING_N)
+	var mid := _lpoly(DPL_MID)
+	var wing_s := _lpoly(DPL_WING_S)
+	var foot := minf(_ground_under(mid), minf(_ground_under(wing_n), _ground_under(wing_s))) - 0.6
+	_mode = M_STONE
+	kit_flood(FLOOD_CREAM)
+	# --- the masses: walls to the eaves, flat tops under the hips, cornices round each
+	var wing_top := g + 10.9
+	var mid_top := g + 17.9
+	_prism(wing_n, foot, wing_top, DPL_WALL, DPL_ROOF, M_STONE, M_STONE)
+	_prism(wing_s, foot, wing_top, DPL_WALL, DPL_ROOF, M_STONE, M_STONE)
+	_prism(mid, foot, mid_top, DPL_WALL, DPL_ROOF, M_STONE, M_STONE)
+	kit_cornice_ring(wing_n, g + 10.45, DPL_TRIM, 0.5, 0.5)
+	kit_cornice_ring(wing_s, g + 10.45, DPL_TRIM, 0.5, 0.5)
+	kit_cornice_ring(mid, g + 17.45, DPL_TRIM, 0.55, 0.65)
+	_dpl_front(length, g)
+	_dpl_porch(g)
+	_dpl_top(g)
+	_dpl_sides(g)
+	_dpl_back(g, foot)
+	# --- the roofs (3D Tiles top view): grey hips behind the balustrades, unlit at night
+	_flood = false
+	kit_front(DPL_N, DPL_S)
+	_hip(4.4, -12.3, 4.4, 11.5, wing_top, 1.3, DPL_ROOF)
+	_hip(35.9, -12.3, 4.3, 11.5, wing_top, 1.3, DPL_ROOF)
+	_hip(20.3, -12.2, 10.6, 12.0, mid_top, 3.6, DPL_ROOF)
+	_lbox(20.3, -12.2, 1.2, 1.2, mid_top + 3.2, mid_top + 3.9, DPL_ROOF.lightened(0.12))  # the skylight
+	kit_chimney(12.6, -6.0, mid_top + 0.4, 2.3, DPL_WALL, 0.8, DPL_ROOF.darkened(0.2))
+	kit_chimney(28.0, -18.0, mid_top + 0.4, 2.3, DPL_WALL, 0.8, DPL_ROOF.darkened(0.2))
+	_lbox(36.4, -15.0, 1.4, 1.1, wing_top + 0.3, wing_top + 1.5, DPL_ROOF.darkened(0.08))  # the south wing's roof box
+	# --- collision: the masses' own faces (the shop signs hang off them) and the porch
+	var ring := _largest(Geometry2D.merge_polygons(_largest(Geometry2D.merge_polygons(wing_n, mid)), wing_s))
+	_collide(ring)
+	_collide(_lrect(DPL_PORCH))
+
+
+## The street front: the wings' arched shop windows and pedimented first floor, the middle block's
+## four storeys, the giant pilasters, the ledges and the balustrades with the sculpture group.
+func _dpl_front(length: float, g: float) -> void:
+	kit_front(DPL_N, DPL_S)
+	kit_night("palace_warm", 19.0)
+	var shop := pack_pane(0, 0.25, 0.7)  # the shops and the café: lit in the evening, dark late
+	# the wings (u 0-9.3 north, 31.3-41.2 south): three bays each
+	var wings: Array = [[0.0, 9.3, -0.42], [31.3, length, -0.45]]
+	for w: Array in wings:
+		var u0: float = w[0]
+		var u1: float = w[1]
+		kit_face(float(w[2]))
+		kit_ledge(u0, u1, g - 0.3, 0.7, DPL_WALL.darkened(0.1), 0.12)
+		kit_bands(u0, u1, g + 0.4, g + 4.9, 0.9, DPL_WALL)
+		kit_ledge(u0, u1, g + 4.9, 0.35, DPL_TRIM, 0.14)
+		for u: float in _spread(u0, u1, 3):
+			_dpl_arch(u, g, shop)
+			kit_tenement_window(u, g + 6.1, 2.4, 0.62, DPL_FRAME, DPL_TRIM, Head.GABLE, PAL_GLASS_DARK, Bars.TEE)
+		kit_attic(u0 + 0.2, u1 - 0.2, g + 10.95, DPL_TRIM, 1.0)
+	# the café's yellow awning over the middle block's south flank bay by the porch (Street View
+	# h090, h120); the south wing stays clear for the storefront sign (`kp_pamiatki`) on it
+	kit_face(0.0)
+	_kbox(27.7, 31.1, 0.0, 1.6, g + 4.4, g + 4.6, DPL_AWNING)
+	# the middle block's flanks (one bay each) and its risalit (three bays)
+	# (u0, u1, face, and where its ledges and grooves run: 5 cm past the mass's corner on the side
+	# of a jog, so no end of them lies in a wall's plane)
+	for f: Array in [[9.3, 13.5, 0.0, 9.25, 13.45], [27.4, 31.3, 0.0, 27.45, 31.35], [13.5, 27.4, 0.4, 13.45, 27.45]]:
+		var u0: float = f[0]
+		var u1: float = f[1]
+		var l0: float = f[3]
+		var l1: float = f[4]
+		kit_face(float(f[2]))
+		var risalit := u1 - u0 > 10.0
+		kit_ledge(l0, l1, g - 0.3, 0.7, DPL_WALL.darkened(0.1), 0.12)
+		if not risalit:
+			kit_bands(l0, l1, g + 0.4, g + 4.9, 0.9, DPL_WALL)  # (the porch's shade hides the risalit's)
+		kit_ledge(l0, l1, g + 4.9, 0.4, DPL_TRIM, 0.16)
+		kit_ledge(l0, l1, g + 10.2, 0.4, DPL_TRIM, 0.22)
+		for u: float in _spread(u0, u1, 3 if risalit else 1):
+			if not risalit:
+				_dpl_arch(u, g, shop)
+			# first floor: pedimented windows, the risalit's taller doors onto the balcony
+			if risalit:
+				kit_tenement_window(u, g + 5.85, 2.9, 0.72, DPL_FRAME, DPL_TRIM, Head.GABLE, PAL_GLASS_DARK, Bars.TEE)
+			else:
+				kit_tenement_window(u, g + 6.1, 2.4, 0.62, DPL_FRAME, DPL_TRIM, Head.GABLE, PAL_GLASS_DARK, Bars.TEE)
+			kit_tenement_window(u, g + 11.3, 2.4, 0.62, DPL_FRAME, DPL_TRIM, Head.HOOD, PAL_GLASS_DARK, Bars.TEE)
+			kit_tenement_window(u, g + 14.7, 1.35, 0.55, DPL_FRAME, DPL_TRIM, Head.ARCH, PAL_GLASS_DARK, Bars.MULLION)
+		# the giant pilasters through the second and third floors
+		var at: Array = [u0 + 0.4, u1 - 0.4]
+		if risalit:
+			at = [u0 + 0.4, u0 + (u1 - u0) / 3.0, u0 + (u1 - u0) * 2.0 / 3.0, u1 - 0.4]
+		for pu: float in at:
+			kit_pilaster(pu, g + 10.6, g + 17.05, DPL_TRIM, 0.62, 0.14)
+	# the main balustrade over the cornice, the risalit's a step prouder
+	kit_face(0.25)
+	kit_attic(9.6, 13.4, g + 18.0, DPL_TRIM, 1.0)
+	kit_attic(27.5, 31.0, g + 18.0, DPL_TRIM, 1.0)
+	kit_face(0.65)
+	kit_attic(13.5, 27.4, g + 18.0, DPL_TRIM, 1.0)
+
+
+## A ground-floor arched opening at u: the white archivolt, the shop glass inside it.
+func _dpl_arch(u: float, g: float, glass_mode: float) -> void:
+	var at := _w(u, _face)
+	# proud of the rustication's grooves (3 cm), which run behind it
+	_arch_panel(at, _a, _b, 1.1, g + 0.55, g + 3.2, DPL_TRIM, 0.065, M_STONE)
+	_arch_panel(at, _a, _b, 0.86, g + 0.65, g + 3.2, PAL_GLASS_DARK, 0.1, glass_mode)
+
+
+## The porch on the risalit (Street View h060, h090; the light terrace in the top view): a step,
+## four Tuscan columns, the entablature, the balcony's balustrade on it, and behind it the three
+## arched openings, the middle one the entrance's dark door.
+func _dpl_porch(g: float) -> void:
+	kit_front(DPL_N, DPL_S)
+	var p := DPL_PORCH
+	var u0 := p.position.x
+	var u1 := p.end.x
+	var vf := p.end.y
+	_kbox(u0, u1, 0.4, vf, g - 0.4, g + 0.3, DPL_WALL.darkened(0.1))
+	for u: float in [14.25, 18.13, 22.77, 26.65]:
+		kit_column(u, vf - 0.75, g + 0.3, g + 5.0, DPL_TRIM, 0.36)
+	_kbox(u0 + 0.2, u1 - 0.2, 0.4, vf - 0.2, g + 5.0, g + 5.45, DPL_TRIM)
+	_kbox(u0, u1, 0.4, vf, g + 5.45, g + 5.7, DPL_TRIM.darkened(0.04))
+	kit_face(vf - 0.18)
+	kit_attic(u0 + 0.1, u1 - 0.1, g + 5.7, DPL_TRIM, 0.95)
+	_kbox(u0 + 0.05, u0 + 0.35, 0.4, vf - 0.3, g + 5.7, g + 6.55, DPL_TRIM)
+	_kbox(u1 - 0.35, u1 - 0.05, 0.4, vf - 0.3, g + 5.7, g + 6.55, DPL_TRIM)
+	# the openings behind the columns
+	kit_face(0.4)
+	kit_door(20.45, g + 0.3, 3.9, 1.1, DPL_TRIM, DPL_DOOR, true)
+	for u: float in [15.82, 25.08]:
+		_dpl_arch(u, g, pack_pane(0, 0.25, 0.7))
+	# the entrance's two lanterns on the wall either side of the door (lit at night)
+	for s: float in [-1.0, 1.0]:
+		_kbox(20.45 + s * 1.65 - 0.14, 20.45 + s * 1.65 + 0.14, 0.4, 0.62, g + 2.6, g + 3.1, DPL_LAMP, M_LAMP)
+
+
+## The top of the middle block (Street View h060, h090): the sculpture group on a pedestal over the
+## risalit, the urns on the balustrade's ends.
+func _dpl_top(g: float) -> void:
+	kit_front(DPL_N, DPL_S)
+	var y := g + 18.0
+	_kbox(18.4, 22.5, -0.3, 0.75, y, y + 1.25, DPL_TRIM)
+	_kbox(18.3, 22.6, -0.36, 0.81, y + 1.25, y + 1.4, DPL_TRIM)
+	var top := y + 1.4
+	# three figures: the middle one standing, two seated either side
+	for f: Array in [[20.45, 2.1, 0.3], [19.15, 1.45, 0.36], [21.75, 1.45, 0.36]]:
+		var u: float = f[0]
+		var h: float = f[1]
+		var hw: float = f[2]
+		_lbox(u, 0.2, hw, 0.26, top, top + h * 0.82, DPL_STATUE, M_STONE, DPL_STATUE)
+		_lbox(u, 0.22, 0.13, 0.13, top + h * 0.82, top + h, DPL_STATUE, M_STONE, DPL_STATUE)
+	_lbox(20.75, 0.2, 0.06, 0.06, top + 1.4, top + 2.6, DPL_STATUE, M_STONE, DPL_STATUE)  # the raised staff
+	for u: float in [9.75, 13.75, 27.15, 31.0]:
+		kit_stone_ball(u, 0.35 if u < 13.6 or u > 27.0 else 0.7, y + 1.1, 0.28, DPL_STATUE)
+
+
+## The middle block's side walls over the wings' roofs (3D Tiles h045, h225): three windows a
+## storey on each.
+func _dpl_sides(g: float) -> void:
+	kit_front(DPL_N, DPL_S)
+	for side: Array in [[_w(9.3, -24.4), _w(9.3, 0.0)], [_w(31.3, 0.0), _w(31.25, -24.45)]]:
+		kit_front(side[0], side[1])
+		kit_night("palace_warm", 19.0)
+		kit_casements([6.0, 12.2, 18.4], [g + 11.3, g + 14.7], 1.9, 0.55, DPL_FRAME, PAL_GLASS_DARK, Bars.NONE, true)
+
+
+## The back (east) over the falling garden (3D Tiles face270, h225, h270): plain plaster, a plinth
+## where the ground is lower, a window grid of five storeys in the middle block (the lowest under
+## the front's ground) and four in the wings, the cornices round it. Frame: u from the south end
+## to the north end along v = -24.2, +v out to the east.
+func _dpl_back(g: float, foot: float) -> void:
+	kit_front(DPL_N, DPL_S)
+	var south := _w(41.0, -24.2)
+	var north := _w(-1.0, -24.2)
+	kit_front(south, north)
+	kit_night("palace_warm", 19.0)
+	# (u along the back, face, bays, top storey)
+	var parts: Array = [[0.5, 9.8, 0.0, 3, false], [9.75, 15.85, 0.25, 2, true], [15.85, 25.0, 1.4, 3, true],
+			[25.0, 31.7, 0.25, 2, true], [31.6, 41.9, 0.0, 3, false]]
+	for pt: Array in parts:
+		var u0: float = pt[0]
+		var u1: float = pt[1]
+		kit_face(float(pt[2]))
+		var mid_at := _w((u0 + u1) * 0.5, float(pt[2]) + 1.0)
+		var low: float = map.terrain_height(mid_at.x, mid_at.y)
+		# (sill, glass height): the basement only where the garden lies low enough to show it
+		var rows: Array = []
+		if g - 1.0 > low + 0.4:
+			rows.append(Vector2(g - 1.0, 1.1))
+			if g - 1.3 > foot + 0.6:
+				kit_ledge(u0, u1, foot + 0.2, g - 1.3 - foot - 0.2, DPL_WALL.darkened(0.1), 0.1)
+		rows.append_array([Vector2(g + 1.6, 2.3), Vector2(g + 6.3, 2.3)])
+		if pt[4]:
+			rows.append_array([Vector2(g + 11.3, 2.3), Vector2(g + 14.7, 1.6)])
+		kit_ledge(u0, u1, g + 4.9, 0.3, DPL_WALL.lightened(0.05), 0.1)
+		var cols := _spread(u0, u1, int(pt[3]))
+		for r: Vector2 in rows:
+			kit_casements(cols, [r.x], r.y, 0.55, DPL_FRAME, PAL_GLASS_DARK, Bars.NONE, true)
+
+
 ## St John's Archcathedral (Archikatedra św. Jana Chrzciciela, Old Town): the nave stays the
 ## kept LoD2 mass in brick; the model adds the front, a stepped brick gable over the nave end
 ## with a tall pointed window, a pointed portal porch and pinnacles on the buttresses.

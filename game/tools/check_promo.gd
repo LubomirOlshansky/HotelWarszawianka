@@ -19,6 +19,10 @@ extends SceneTree
 ##   back with tools/promo_shot.py to the same camera, clock and frame, also resized and as a JPEG
 ##   of 70 quality when Pillow is there, and a screenshot without it (or with the panel over it)
 ##   says so and exits 1;
+## - real touches (Input, with their mouse copies) on the panel over the real HUD, on an iPhone's
+##   screen: each of -15, +15, VERTICAL, PROMO, COPY, the readout and CLEAN fires once and nothing
+##   under it does (the minimap's map, the wheel, a pedal), also with a thumb already on GAS; off
+##   the panel the minimap still opens the map;
 ## - --promo=free,grid,9:16 sets those switches;
 ## - the video rigs (`make_video_rigs`, main.gd's one call): no flags build nothing and return null;
 ##   --promo-heli alone returns the PromoHeli placed at its start and height, as make_heli did, and
@@ -36,6 +40,7 @@ const FollowCamera := preload("res://scripts/follow_camera.gd")
 const Fakes := preload("res://tools/fakes.gd")
 const PromoStamp := preload("res://scripts/promo_stamp.gd")
 const CityLife := preload("res://scripts/city_life.gd")
+const Hud := preload("res://scripts/hud.gd")
 
 var _fails: Array[String] = []
 
@@ -76,6 +81,7 @@ func _run() -> void:
 	_promo()
 	_video_rigs()
 	_riders_back()
+	await _touches_reach_the_panel()
 	if _fails.is_empty():
 		print("check_promo: OK")
 		quit(0)
@@ -392,3 +398,175 @@ func _riders_back() -> void:
 	rig.free()
 	if CityLife.no_riders:
 		_fails.append("CityLife.no_riders stays on after the Powiśle rig leaves the tree")
+
+
+func _finger(index: int, at: Vector2, down: bool) -> void:
+	var e := InputEventScreenTouch.new()
+	e.index = index
+	e.position = at
+	e.pressed = down
+	Input.parse_input_event(e)
+	Input.flush_buffered_events()
+	await process_frame
+
+
+## F 2026-12-22: the panel lies over the minimap, and the HUD reads its touches before the GUI does.
+## One finger drawn 60 px across the screen; how far the camera's focus went.
+func _drag(p: PromoMode, index: int, from: Vector2) -> float:
+	var before := p.focus
+	await _finger(index, from, true)
+	for k in 3:
+		var d := InputEventScreenDrag.new()
+		d.index = index
+		d.relative = Vector2(20.0, 0.0)
+		d.position = from + d.relative * (k + 1)
+		Input.parse_input_event(d)
+		Input.flush_buffered_events()
+		await process_frame
+	var went := p.focus.distance_to(before)
+	await _finger(index, from + Vector2(60.0, 0.0), false)
+	p._glide = Vector2.ZERO
+	return went
+
+
+## FREE: one finger flies the camera from anywhere off the panel, upright and lying, and nothing in
+## the car or the map hears it; a finger whose release was lost must not turn it into a pinch (F
+## 2026-12-22: on the phone the view zoomed and turned but the camera never left the car).
+func _free_flies(p: PromoMode, hud: CanvasLayer) -> void:
+	var maps := [0]
+	var count := func() -> void: maps[0] += 1
+	hud.map_pressed.connect(count)
+	for size: Vector2i in [Vector2i(2868, 1320), Vector2i(1320, 2868)]:
+		root.size = size
+		p.portrait = size.y > size.x
+		p._panel_open = p.portrait
+		p._set_cam(PromoMode.Cam.FREE)
+		_expect(not p._panel.visible, "%s: the open panel covers the ground FREE flies over" % size)
+		for i in 3:
+			await process_frame
+		var screen := Vector2(size)
+		for at: Vector2 in [screen * 0.5, screen * Vector2(0.2, 0.85), hud._gas_centre(), hud._strip_hint_centre(),
+				Vector2(hud._minimap.get_global_rect().get_center().x, hud._minimap.get_global_rect().end.y - 6.0)]:
+			if p.control_at(at) != null:
+				continue
+			var went: float = await _drag(p, 0, at)
+			_expect(went > 0.5, "%s: a finger at %s does not fly the camera" % [size, at])
+			_expect(not hud.gas and hud._stick_index == -1 and maps[0] == 0, "%s: FREE's finger at %s also drove or opened the map" % [size, at])
+		# Lost releases: in a pause, when iOS takes the screen, and with no word at all.
+		for how: String in ["pause", "focus", "silent"]:
+			await _finger(0, screen * 0.5, true)
+			await _finger(1, screen * 0.6, true)
+			match how:
+				"pause":
+					paused = true
+					await _finger(1, screen * 0.6, false)
+					await _finger(0, screen * 0.5, false)
+					paused = false
+				"focus":
+					p.notification(Node.NOTIFICATION_APPLICATION_FOCUS_OUT)
+				"silent":
+					await _finger(0, screen * 0.5, false)
+					p._touch_ms[1] = Time.get_ticks_msec() - PromoMode.FINGER_STALE - 1
+			var view := p.size
+			var went: float = await _drag(p, 0, screen * 0.5)
+			_expect(went > 0.5 and is_equal_approx(p.size, view), "%s: after a release lost to %s one finger no longer flies" % [size, how])
+			p._drop_fingers()
+		# Two fingers still pinch, the first one resting for a while.
+		var wide := p.size
+		await _finger(0, screen * 0.5, true)
+		p._touch_ms[0] = Time.get_ticks_msec() - PromoMode.FINGER_STALE - 1
+		await _finger(1, screen * 0.7, true)
+		for k in 4:
+			var d := InputEventScreenDrag.new()
+			d.index = k % 2
+			d.relative = Vector2(0.0, 30.0 if d.index == 1 else -30.0)
+			d.position = screen * (0.7 if d.index == 1 else 0.5) + d.relative * (1 + k / 2)
+			Input.parse_input_event(d)
+			Input.flush_buffered_events()
+			await process_frame
+		_expect(p.size < wide, "%s: two fingers no longer pinch" % size)
+		await _finger(0, screen * 0.5, false)
+		await _finger(1, screen * 0.7, false)
+		_expect(p._touches.is_empty() and p._touch_lost.is_empty(), "%s: a lifted finger is still held" % size)
+	hud.map_pressed.disconnect(count)
+	p._set_cam(PromoMode.Cam.CAR)
+	root.size = Vector2i(2868, 1320)
+	p.set_portrait(false)
+	for i in 3:
+		await process_frame
+
+
+func _touches_reach_the_panel() -> void:
+	var was := root.size
+	root.size = Vector2i(2868, 1320)
+	var hud: CanvasLayer = Hud.new()
+	root.add_child(hud)
+	hud.setup_minimap({"areas": [], "roads": [{"p": [-200.0, 0.0, 200.0, 0.0], "k": "primary", "w": 12.0}],
+			"bounds": [-900.0, -600.0, 900.0, 600.0], "landmarks": []})
+	hud.set_scheme(1)
+	var g := _game()
+	g.hud = hud
+	var p := PromoMode.new()
+	p.game = g
+	p.log_on = false
+	g.add_child(p)
+	p.set_on(true)
+	var maps := [0]
+	hud.map_pressed.connect(func() -> void:
+		maps[0] += 1
+		paused = true)  # as main.gd does under the full map
+	var city := [0]
+	hud.tapped.connect(func(_at: Vector2) -> void: city[0] += 1)
+	for i in 3:
+		await process_frame
+	var mini: Rect2 = hud._minimap.get_global_rect()
+	_expect(mini.intersects((p._buttons["minus15"] as Button).get_global_rect()), "the panel is off the minimap: this test no longer covers a tap over it")
+	for thumb in [false, true]:
+		var finger := 1 if thumb else 0
+		if thumb:
+			await _finger(0, hud._gas_centre(), true)
+			_expect(hud.gas, "the thumb is not on GAS")
+		p.set_portrait(false)
+		p._panel_open = false
+		p._refresh()
+		for key: String in ["minus15", "plus15", "rotate", "panel", "copy", "readout", "clean"]:
+			var what := "%s%s" % [key, " with a thumb on GAS" if thumb else ""]
+			var fired := [0]
+			var count := func() -> void: fired[0] += 1
+			var c: Control = p._readout_box if key == "readout" else p._buttons[key]
+			if key != "readout":
+				(c as Button).pressed.connect(count)
+			_expect(c.is_visible_in_tree(), "%s is not on screen" % what)
+			var at := c.get_global_rect().get_center()
+			if key == "readout":
+				at = Vector2(mini.get_center().x, c.get_global_rect().end.y - 6.0)
+				_expect(mini.has_point(at), "the readout is off the minimap")
+				_expect(p.control_at(at) == c, "the readout does not take its own touch")
+			maps[0] = 0
+			city[0] = 0
+			await _finger(finger, at, true)
+			_expect(hud._stick_index == -1 and not hud.brake and hud.gas == thumb, "%s also steered or pressed a pedal" % what)
+			await _finger(finger, at, false)
+			if key != "readout":
+				_expect(fired[0] == 1, "a tap on %s fired it %d times" % [what, fired[0]])
+				(c as Button).pressed.disconnect(count)
+			_expect(maps[0] == 0 and city[0] == 0, "a tap on %s also tapped the minimap or the city under it" % what)
+			paused = false
+		_expect(p.portrait and p._panel_open and p.clean, "the taps did not turn the screen, open the panel and clean it")
+		p.clean = false
+		p._refresh()
+		if thumb:
+			await _finger(0, hud._gas_centre(), false)
+	await _free_flies(p, hud)
+	# Off the panel the game keeps its touches.
+	maps[0] = 0
+	var bare := Vector2(mini.get_center().x, mini.end.y - 6.0)
+	_expect(p.control_at(bare) == null, "the panel takes the bare minimap's touch")
+	await _finger(0, bare, true)
+	await _finger(0, bare, false)
+	_expect(maps[0] == 1, "a tap on the bare minimap no longer opens the map")
+	paused = false
+	p.set_on(false)
+	g.free()
+	hud.free()
+	root.size = was

@@ -847,11 +847,16 @@ func handoff_id() -> String:
 
 
 ## Keep the next chapter visible when it cannot start. OK only closes this result.
+## A blocked handoff (the next chapter can't start from here: padel ends in the air by DESKA, and
+## the chair race wants the car) presents nothing: the next friend's owed call (story_quests.gd
+## `owed`) stays armed and rings once the player is free on the ground. F 2026-12-21 (build 21):
+## after padel the card said "Wyścig krzeseł can't start now" and, by marking the chapter presented,
+## cancelled Aga's call for good; only the map's star was left.
 func handoff_offer(nid: String) -> Dictionary:
-	QuestBook.StoryArc.present(wallet, nid)
 	if handoff_ready.is_valid() and not bool(handoff_ready.call(nid, self)):
 		handoff_step(nid, "blocked")
-		return {"id": "", "line": handoff_unavailable(nid), "buttons": PackedStringArray(["OK"])}
+		return {"id": "", "line": handoff_unavailable(nid, bool(vehicle.call()[2]) if vehicle.is_valid() else false), "buttons": PackedStringArray(["OK"])}
+	QuestBook.StoryArc.present(wallet, nid)
 	_handoff_pending = nid
 	_handoff_card = nid
 	var close: Array = []
@@ -860,8 +865,13 @@ func handoff_offer(nid: String) -> Dictionary:
 	return {"id": nid, "line": QuestBook.StoryArc.prepend(close, handoff_line(nid)), "buttons": handoff_buttons(nid)}
 
 
-static func handoff_unavailable(nid: String) -> Array:
-	return QuestBook.fmt("handoff_unavailable", [QuestBook.StoryArc.chapter(nid)["title"]])
+## The blocked handoff's line: the next friend calls as soon as the player is free ("Aga z IT
+## zadzwoni, jak wylądujesz..."), with the chapter's number, so the player knows what comes next.
+## `flying`: nobody's phone rings in the air, so the line asks the player to land.
+static func handoff_unavailable(nid: String, flying := false) -> Array:
+	var c := QuestBook.StoryArc.chapter(nid)
+	return QuestBook.fmt("handoff_land" if flying else "handoff_unavailable", [QuestBook.StoryArc.number(nid), QuestBook.StoryArc.ids().size(),
+			c.get("title", ["", ""]), c.get("friend", ["", ""])])
 
 
 ## The handoff's line under the result: "Next 3/6: Bartek · by helicopter, 19:30" [pl, en].
@@ -933,7 +943,7 @@ func _show_ring() -> void:
 		pl = "%s\n%s" % [back[0], pl]
 		en = "%s\n%s" % [back[1], en]
 	hud.show_call(str(c.get("who", "")), pl, colour, en, str(c.get("face", "")),
-			PackedStringArray(CALL_BUTTONS), call_origin)
+			PackedStringArray(c.get("buttons", CALL_BUTTONS)), call_origin)
 	_own_card()
 	hud.ticker_out()
 	Access.buzz(60, 0.6)

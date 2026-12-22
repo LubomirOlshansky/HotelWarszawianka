@@ -138,6 +138,9 @@
 # lanes, no real brand, the lines and the font, the wall ray on a synthetic facade, the stamps,
 # the knock and the two Frogs/Leżak eggs once, the cost; centrum.json only (CI too).
 # `chainfronts` checks the chain fronts' data, names, and clearance from the city's existing sites.
+# `chainstores` (chain-shops PR 1) runs tools/chain_stores.py check on the store table; `chainbuild` runs
+# game/tools/check_chain_stores.gd: every placed store's front is in its prebuilt sector's one ChainFronts
+# mesh (no shadow, shared material, within the triangle cap), and the runtime path builds the same.
 # Loop jobs-2: `jobs2` runs game/tools/check_side_jobs.gd: the courier race (night, 1 in 4, the
 # 1.6 × detour rule, the rider's way and speed, a win's +30 zł +30 respect once), the Leżak round-up
 # (the pay, the boot of 5, the depots, ten Leżaks on the real map, late, ✕, back by morning), the
@@ -176,6 +179,10 @@
 # stands at night (1 or 2, none by day, the race's take), the kerb riders on the real lane graph (the
 # count in the band, on the kerb line, through the junctions), the swerve / hop on synthetic inputs and
 # a car driven at one (never in its footprint), the near miss's line once per 30 s; centrum.json only (CI too).
+# F 2026-12-20: `bikeriders` runs game/tools/check_bike_riders.gd: the four mopeds and motorbikes (shares,
+# characters, paints, meshes), the car's light answer, real traffic with bikes (under their top speed, no
+# body), the swept hit (rear, crossing, alongside, separating, other level, ghost car), the thrown rider
+# (up, lands by his lowest point, never under the road, gets up once, gone by LIFE), a wall, the words.
 # F's scooter chaos: `kukuryznik` runs game/tools/check_kukuryznik.gd: the Kukuryźnik riders' rules (hours,
 # the gang's stands, the mob, the overtake, the wheelie), the mesh, the words, and the real city: riders by
 # the rule, walkers leaping, an encounter, an overtake past a car, the mob together, the gang, KEBAB FM.
@@ -279,8 +286,8 @@
 # 3D padel (2026-12-17): `padeldoor` runs game/tools/check_padel_door.gd: the choice of pixel or 3D, one
 # result a visit, an open match back in its own mode, ten visits that leave nothing behind. `padel3dsim`
 # (rules, glass, seeded matches), `padel3dathletes` (feet, reach), `padel3dcamera` (the measured anchors),
-# `padel3dcontrols`, `padel3dmenus` and `padel3dflow` (a whole evening tapped through) run
-# game/tools/check_padel3d_*.gd; no map (CI too).
+# `padel3dbudget`, `padel3dcontrols`, `padel3dmenus` and `padel3dflow` (a whole evening tapped through) run
+# game/tools/check_padel3d_*.gd; no map (CI too). `padel3dbalance` runs the fast competitive matrix; `padel3dbalancefull` (nightly) the whole one with its bands.
 # Boat race (2026-11-06): `boatrace` runs game/tools/check_boat_race.gd: the course from water.bin
 # (every ring in open water, in order, the finish last), the boat's pull, turn and banks, a whole race
 # with the four boats driven by the rivals' driver (all finish or drop out, the careful one with no
@@ -506,6 +513,9 @@
 # docs/streets/ may never get worse), `models` runs tools/model_library.py --check (every model a
 # street record names is in the library or on its wanted list), `overrides` runs
 # game/tools/check_object_overrides.gd (every id in game/data/road_objects.json names a barrier).
+# Fence answers (2026-12-21): `barriertiers` runs tools/barrier_tiers.py --check, a fresh plan against the
+# committed fv2 answers. It needs terrain.json, which `postpasses`' quick shard lacks, so it is a smoke step.
+#
 # W2 of the walls look (2026-11-15): `barrierlook` runs game/tools/check_barrier_look.gd (the palette's
 # barrier_look is the default the checks were measured in, panels since the switch-on of 2026-12-05; every barrier type on the map has a `looks` row; the typed drawing's
 # triangles and colliders per draw kind on a flat synthetic map; the alt colours stable). W4
@@ -1370,6 +1380,18 @@ for s in $want; do
 				0) row PASS "pois" $secs "check_pois: OK · $counts" ;;
 				*) row FAIL "pois" $secs "$(grep '^check_pois: ' $logs/pois.log | tail -1) · $counts ($logs/pois.log)" ;;
 			esac ;;
+		# Chain stores (chain-shops plan PR 1, 2026-12-20): tools/chain_stores.py check: every store of the
+		# chains built into the city has one row of game/data/chain_stores.json (placed or skipped with a
+		# reason), typed unique ids, fronts on their host's outline facing out, no two overlapping (~2 s).
+		chainstores)
+			t0=$EPOCHREALTIME
+			python3 -I $ROOT/tools/chain_stores.py check > $logs/chainstores.log 2>&1
+			code=$?
+			secs=$(printf '%.0f' $(( EPOCHREALTIME - t0 )))
+			case $code in
+				0) row PASS "chainstores" $secs "$(grep '^chain_stores: ' $logs/chainstores.log | head -1)" ;;
+				*) row FAIL "chainstores" $secs "$(grep '^chain_stores: ' $logs/chainstores.log | tail -1) ($logs/chainstores.log)" ;;
+			esac ;;
 		streetdetails)
 			t0=$EPOCHREALTIME
 			python3 -I $ROOT/tools/check_street_details.py > $logs/streetdetails.log 2>&1
@@ -1562,6 +1584,15 @@ for s in $want; do
 				0) row PASS "barriergates" $secs "$(grep '^barrier_gates: [0-9]' $logs/barriergates.log | tail -1)" ;;
 				*) row FAIL "barriergates" $secs "$(grep -m1 'FAIL' $logs/barriergates.log) ($logs/barriergates.log)" ;;
 			esac ;;
+		barriertiers)
+			t0=$EPOCHREALTIME
+			python3 -I $ROOT/tools/barrier_tiers.py --check > $logs/barriertiers.log 2>&1
+			code=$?
+			secs=$(printf '%.0f' $(( EPOCHREALTIME - t0 )))
+			case $code in
+				0) row PASS "barriertiers" $secs "$(grep '^barrier_tiers: ' $logs/barriertiers.log | tail -1)" ;;
+				*) row FAIL "barriertiers" $secs "$(grep '^barrier_tiers: ' $logs/barriertiers.log | tail -1) ($logs/barriertiers.log)" ;;
+			esac ;;
 		graftgraph)
 			t0=$EPOCHREALTIME
 			python3 -I $ROOT/tools/graft_graph.py --selftest > $logs/graftgraph.log 2>&1
@@ -1573,12 +1604,13 @@ for s in $want; do
 			esac ;;
 		objecttypes)
 			t0=$EPOCHREALTIME
-			python3 -I $ROOT/tools/object_types.py --selftest > $logs/objecttypes.log 2>&1
+			python3 -I $ROOT/tools/object_types.py --selftest > $logs/objecttypes.log 2>&1 && \
+				python3 -I $ROOT/tools/barrier_tiers.py --selftest >> $logs/objecttypes.log 2>&1
 			code=$?
 			secs=$(printf '%.0f' $(( EPOCHREALTIME - t0 )))
 			case $code in
-				0) row PASS "objecttypes" $secs "$(grep '^object_types selftest: ' $logs/objecttypes.log | tail -1)" ;;
-				*) row FAIL "objecttypes" $secs "$(grep -m1 '^object_types selftest: ' $logs/objecttypes.log) ($logs/objecttypes.log)" ;;
+				0) row PASS "objecttypes" $secs "$(grep -E '^(object_types selftest|barrier_tiers): ' $logs/objecttypes.log | paste -sd ' ' -)" ;;
+				*) row FAIL "objecttypes" $secs "$(tail -2 $logs/objecttypes.log | tr '\n' ' ') ($logs/objecttypes.log)" ;;
 			esac ;;
 		objects)
 			t0=$EPOCHREALTIME
@@ -1702,6 +1734,7 @@ for s in $want; do
 			esac ;;
 		parkmesh) check parkmesh '^park_details:' --script res://tools/check_park_details.gd ;;
 		overrides) check overrides '^check_object_overrides:' --script res://tools/check_object_overrides.gd ;;
+		barrierrules) check barrierrules '^check_barrier_rules:' --script res://tools/check_barrier_rules.gd ;;
 		barrierlook) check barrierlook '^check_barrier_look:' --script res://tools/check_barrier_look.gd ;;
 		barrierpaths) skip_prebuilt barrierpaths || check barrierpaths '^check_barrier_look:' --script res://tools/check_barrier_look.gd -- --paths ;;
 		panelrule) check panelrule '^check_panel_rule:' --script res://tools/check_panel_rule.gd ;;
@@ -1931,6 +1964,7 @@ for s in $want; do
 				check walk '^check_walk:' --script res://tools/check_walk.gd
 			fi ;;
 		workerbuild) check workerbuild '^check_worker_build:' --script res://tools/check_worker_build.gd ;;
+		chainbuild) check chainbuild '^check_chain_stores:' --script res://tools/check_chain_stores.gd ;;
 		steering) check steering 'check_steering:' --fixed-fps 60 --script res://tools/check_steering.gd ;;
 		colliderules) check colliderules '^check_collide_rules:' --fixed-fps 60 --script res://tools/check_collide_rules.gd ;;
 		stats) check stats '^check_stats:' --script res://tools/check_stats.gd ;;
@@ -1979,7 +2013,12 @@ for s in $want; do
 		nightsync) check nightsync '^check_night_sync:' --script res://tools/check_night_sync.gd ;;
 		shaderbudget) check shaderbudget '^check_shader_budget:' --script res://tools/check_shader_budget.gd ;;
 		# The castle's street-level shot (2026-12-08): a material id decoded with int() comes through a flat varying, or a perspective camera speckles it (source only; CI too).
-		shaderids) check shaderids '^check_shader_ids:' --script res://tools/check_shader_ids.gd -- --selftest ;;
+		shaderids)
+			if python3 -I "$ROOT/tools/glass_profiles.py" --check; then
+				check shaderids '^check_shader_ids:' --script res://tools/check_shader_ids.gd -- --selftest
+			else
+				row FAIL shaderids 0 "glass profile ledger or generated constants are stale"
+			fi ;;
 		heliview) check heliview '^check_heli_view:' --script res://tools/check_heli_view.gd ;;
 		# Loop 2e: the HUD at phone size: 44 pt controls, 11 / 13 pt text, the safe area, no overlaps.
 		hud) check hud '^check_hud:' --script res://tools/check_hud.gd ;;
@@ -2016,6 +2055,7 @@ for s in $want; do
 		# Loop couriers: the waiting couriers, the kerb riders, the dodge, the near miss's line.
 		couriers) check couriers '^check_couriers:' --script res://tools/check_couriers.gd ;;
 		kukuryznik) check kukuryznik '^check_kukuryznik:' --script res://tools/check_kukuryznik.gd ;;
+		bikeriders) check bikeriders '^check_bike_riders:' --script res://tools/check_bike_riders.gd ;;
 		# Beta values: the deliveries' route, the heat's words, NASTĘPNE.
 		delivery) check delivery '^check_delivery:' --script res://tools/check_delivery.gd ;;
 		# The deliveries played on the activity kit (the committed map, fake HUD, the autopilot over the engine's frames).
@@ -2035,15 +2075,18 @@ for s in $want; do
 		rave) check rave '^check_rave:' --script res://tools/check_rave.gd ;;
 		# Bitok po 200: the shisha night's lines, votes, door quiz, ticker, pay, the mini-game's rules, the lounge mesh, the places on the real graph.
 		shisha) check shisha '^check_shisha:' --script res://tools/check_shisha.gd ;;
-		padel) check padel '^check_padel:' --script res://tools/check_padel.gd ;;
-		# The 3D court's script comes in through threaded_art.gd's threaded load: 11 engine tokens (TD-22).
-		padeldoor) ENGINE_TOKENS=11 check padeldoor '^padel door:' --script res://tools/check_padel_door.gd ;;
-		padel3dathletes) check padel3dathletes '^padel3d athletes:' --script res://tools/check_padel3d_athletes.gd ;;
-		padel3dcamera) check padel3dcamera '^padel3d camera:' --script res://tools/check_padel3d_camera.gd ;;
-		padel3dcontrols) check padel3dcontrols '^padel3d controls:' --script res://tools/check_padel3d_controls.gd ;;
-		padel3dflow) check padel3dflow '^padel3d flow:' --fixed-fps 30 --script res://tools/check_padel3d_flow.gd ;;
-		padel3dmenus) check padel3dmenus '^padel3d menus:' --script res://tools/check_padel3d_menus.gd ;;
-		padel3dsim) check padel3dsim '^padel3d sim:' --script res://tools/check_padel3d_sim.gd ;;
+		padel) check padel '^check_padel:' --quit-after 60000 --script res://tools/check_padel.gd -- --nosave ;;
+		# TD-22 covers the padel worker’s 11 original dependency tokens plus 10 signs, 2 shaders and 34 audio clips.
+		padeldoor) ENGINE_TOKENS=57 check padeldoor '^padel door:' --quit-after 60000 --script res://tools/check_padel_door.gd -- --nosave ;;
+		padel3dathletes) check padel3dathletes '^padel3d athletes:' --quit-after 60000 --script res://tools/check_padel3d_athletes.gd -- --nosave ;;
+		padel3dbalance) check padel3dbalance '^padel3d balance:' --quit-after 12000 --script res://tools/check_padel3d_balance.gd -- --nosave ;;
+		padel3dbalancefull) STEP_LIMIT=$(( STEP_LIMIT > 3600 ? STEP_LIMIT : 3600 )) check padel3dbalancefull '^padel3d balance:' --quit-after 400000 --script res://tools/check_padel3d_balance.gd -- --nosave --extended ;;
+		padel3dbudget) check padel3dbudget '^padel3d budget:' --quit-after 30000 --script res://tools/check_padel3d_budget.gd -- --nosave ;;
+		padel3dcamera) check padel3dcamera '^padel3d camera:' --quit-after 60000 --script res://tools/check_padel3d_camera.gd -- --nosave ;;
+		padel3dcontrols) check padel3dcontrols '^padel3d controls:' --quit-after 60000 --script res://tools/check_padel3d_controls.gd -- --nosave ;;
+		padel3dflow) check padel3dflow '^padel3d flow:' --fixed-fps 30 --quit-after 60000 --script res://tools/check_padel3d_flow.gd -- --nosave ;;
+		padel3dmenus) check padel3dmenus '^padel3d menus:' --quit-after 60000 --script res://tools/check_padel3d_menus.gd -- --nosave ;;
+		padel3dsim) check padel3dsim '^padel3d sim:' --quit-after 60000 --script res://tools/check_padel3d_sim.gd -- --nosave ;;
 		# Nocny spot: the club's cars, lines, clock, pay, the drag's times, the meets and the strip on the real graph.
 		# Fixed step (2026-12-06): every check run here with --fixed-fps 60 calls Fakes.require_fixed_fps
 		# in _initialize (tools/check_fixed_fps.py and its selftest), and two of them, one driven by
@@ -2070,6 +2113,12 @@ for s in $want; do
 		# Free camera (--cam=X,Y,Z): the flag's text and the view it gives.
 		# Site turntable (tools/turntable.sh): the cameras' maths for a site and the sheet's tiling; no renderer.
 		turntable) check turntable '^check_turntable:' --script res://tools/check_turntable.gd ;;
+		furniture)
+			if python3 -I $ROOT/tools/check_furniture.py > $logs/furniture_catalogue.log 2>&1; then
+				check furniture '^check_furniture:' --script res://tools/check_furniture.gd --quit-after 600 -- --nosave
+			else
+				row FAIL furniture 0 "$(head -1 $logs/furniture_catalogue.log)"
+			fi ;;
 		freecam) check freecam '^check_free_cam:' --script res://tools/check_free_cam.gd ;;
 		ghostgate) check ghostgate '^check_ghost_gate:' --script res://tools/check_ghost_gate.gd ;;
 		# The rising chase (camera rework 2026-12-05): the angle's curve, the sight rule, rates, Obraz's row, old saves, main.gd's wiring.
@@ -2098,8 +2147,8 @@ for s in $want; do
 		# Circle Back, the 3D floor (2026-12-17): the race replays the original's seven probes tick for tick
 		# from tools/fixtures/chair3d/probes.json and its stated outcomes (nitro, kick, panel); no map.
 		# The clock: the same stamped actions at 30/60/120 fps, uneven and dropped frames and a pause give one race.
-		chair3dclock) check chair3dclock '^chair3d clock:' --script res://tools/check_chair3d_clock.gd ;;
-		chair3dsim) check chair3dsim '^chair3d sim:' --script res://tools/check_chair3d_sim.gd ;;
+		chair3dclock) check chair3dclock '^chair3d clock:' --quit-after 30000 --script res://tools/check_chair3d_clock.gd -- --nosave ;;
+		chair3dsim) check chair3dsim '^chair3d sim:' --quit-after 30000 --script res://tools/check_chair3d_sim.gd -- --nosave ;;
 		# The gate (floor 38 only from High up, never preloaded), one visit from the lobby menu against the
 		# host's contracts (started once at GO, finished once before the card, closed once) and the rig on
 		# every employee and chair.
@@ -2107,7 +2156,25 @@ for s in $want; do
 		# The pack on lap two: three test pilots × Standard and Two challengers on the first four of the
 		# original's 16 paired seeds (tools/fixtures/chair3d/paired-cups.csv); the group means within a
 		# small margin. All 16 seeds by hand: check_chair3d_pack.gd -- --nosave (about 4 min).
-		chair3dpack) check chair3dpack '^chair3d pack:' --script res://tools/check_chair3d_pack.gd -- --nosave --seeds=4 ;;
+		chair3dpack)
+			guard_arg=
+			for arg in --rules=challenge --level=rookie --duel=2 --policy=unknown --suite=unknown --seeds=0 --case=absent; do
+				guard_log=$logs/chair3dpack-args.log
+				( cd $GAME && limited 15 $GODOT --headless --path . --quit-after 300 \
+					--script res://tools/check_chair3d_pack.gd -- --nosave "$arg" ) > $guard_log 2>&1
+				guard_code=$?
+				if (( guard_code != 1 )) || ! grep -q '^chair3d pack: FAIL ' $guard_log; then
+					guard_arg=$arg
+					break
+				fi
+			done
+			if [[ -n $guard_arg ]]; then
+				row FAIL chair3dpack 0 "argument guard failed for $guard_arg ($guard_log)"
+			else
+				check chair3dpack '^chair3d pack:' --quit-after 30000 --script res://tools/check_chair3d_pack.gd -- --nosave --seeds=4
+			fi ;;
+		# One four-seed v2 smoke for each level and pilot, plus paired Drift challengers.
+		chair3dpackv2) check chair3dpackv2 '^chair3d pack:' --quit-after 30000 --script res://tools/check_chair3d_pack.gd -- --nosave --rules=v2 --level=all ;;
 		drift) check drift '^check_drift:' --script res://tools/check_drift.gd ;;
 		drift-event) check drift-event '^check_drift_event:' --fixed-fps 60 --script res://tools/check_drift_event.gd ;;
 		# Za deckami, stage A: the DJ game's rules, tracks and tuning; four bots against the design's targets.
@@ -2132,6 +2199,8 @@ for s in $want; do
 		showers) check showers '^check_showers:' --script res://tools/check_showers.gd ;;
 		# Wawa-life step 1 (docs/design/wawa-life.md): KEBAB FM's "what is on in the city now": the facts, the lines, the host's memory.
 		citynow) check citynow '^check_city_now:' --script res://tools/check_city_now.gd ;;
+		# Wild boar families (dziki.gd, 2026-12-20): the rules, the owner on a fake park, the dog slots, the data.
+		dziki) check dziki '^check_dziki:' --script res://tools/check_dziki.gd ;;
 		# PT-55: the collision bodies go to the cars nearest the player, and stay with them.
 		trafficbodies) check trafficbodies '^check_traffic_bodies:' --script res://tools/check_traffic_bodies.gd ;;
 		# PR #1555: the same check with the sector split, so its ramp, bridge and tram-deck level cases run (smoke).

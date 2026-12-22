@@ -266,7 +266,9 @@ func _activity_landings() -> void:
 	var drift := preload("res://scripts/drift_event.gd").new()
 	drift._inside = true
 	var tapczan := preload("res://scripts/tapczan.gd").new()
-	for activity: Node in [tajny, shop, drop, kino, dekalog, rivals, boat, stadium, drift, tapczan]:
+	var rave := preload("res://scripts/rave.gd").new()  # F 2026-12-21: Mati rides in the car
+	rave.stage = rave.Stage.DRIVE
+	for activity: Node in [tajny, shop, drop, kino, dekalog, rivals, boat, stadium, drift, tapczan, rave]:
 		var script_name: String = activity.get_script().resource_path.get_file()
 		activity.phase = activity.Phase.RUN
 		game.activities.list.assign([activity])
