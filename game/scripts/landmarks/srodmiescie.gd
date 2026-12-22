@@ -20750,24 +20750,53 @@ func _ns15_roof_fittings(eave: Vector3, ridge: Vector3, wing_eave: Vector3, wing
 const KOS_O := Vector2(-269.6, 203.9)
 const KOS_A := Vector2(-0.4075046, -0.9132031)
 const KOS_LEN := 40.7357
-const KOS_WALL := Color("#ede6d2")
-const KOS_BASE := Color("#d9d0b8")
-const KOS_FRAME := Color("#f2efe6")
+const KOS_WALL := Color("#ece9e2")
+const KOS_BASE := Color("#dedad1")
+const KOS_PLINTH := Color("#b3aca0")
+const KOS_FRAME := Color("#f4f2ed")
 const KOS_GLASS := Color("#46535a")
-const KOS_STONE := Color("#e6dfcb")
+const KOS_STONE := Color("#e2ded5")
+const KOS_FIGURE := Color("#cfc9bc")
 const KOS_ZINC := Color("#9ea6a9")
-const KOS_IRON := Color("#2e2c2b")
-const KOS_HONEY := Color("#ffd088")
-const KOS_BLUE := Color("#3d63a8")
-const KOS_FASCIA := Color("#26478f")
-const KOS_SIGN := Color("#cfe6ff")
+## The balconies' wrought iron as a panel: black scrolls with the white wall between them.
+const KOS_LACE := Color("#5f5d5b")
+const KOS_JOINERY := Color("#26282b")
+const KOS_COUNTER := Color("#0c0806")
+const KOS_GUEST := Color("#120c08")
+const KOS_NEWSPAPER := Color("#8f7d58")
+const KOS_FROST := Color("#7d8186")
+const KOS_HEADER := Color("#a9c6d3")
+const KOS_CREAM := Color("#b9ae93")
+const KOS_SIGN := Color("#6ea6ea")
+const KOS_NEON_BLUE := Color("#1f7dff")
+const KOS_NEON_PINK := Color("#e0409a")
+const KOS_NEON_TEAL := Color("#1fb8ae")
+const KOS_NEON_AMBER := Color("#d08a1c")
+const KOS_BULB_WARM := Color("#ffb45a")
+const KOS_BULB_WHITE := Color("#e8e6dc")
+## The rooms behind the shop glass from dusk to dawn, dim enough for the neon and the people to read.
+const KOS_AMBER_ROOM := Color("#80581f")
+const KOS_AMBER_LAMPS := Color("#c98428")
+const KOS_WARM_ROOM := Color("#7c6440")
+const KOS_VIOLET_ROOM := Color("#3f1a6e")
+const KOS_HEADER_NIGHT := Color("#2032a0")
+## Shop glass that stays closed (building.gdshader's M_PAVILION branch).
+const KOS_SHUT := M_PAVILION + 0.96875
+## The street lamps' wash is strongest at a wall's foot and gone 12 m up. The front reads its
+## heights from this far down, so it keeps about half of the wash at the pavement and little above
+## the shops: grey-white plaster at night, as in the photos, with the colour left to the neon.
+const KOS_WASH_DROP := 5.5
 const KOS_BRICK := Color("#8c5d4c")
 const KOS_EAVE := 14.5
 const KOS_RIDGE := 17.0
-const KOS_PAV_EAVE := 16.5
-const KOS_PAV_RIDGE := 19.0
+const KOS_PAV_EAVE := 18.1
+const KOS_PAV_RIDGE := 19.6
 const KOS_DEPTH := 14.5
 const KOS_PASSAGE := 12.0
+## Half the width of the wall the gateway's arch is cut in.
+const KOS_GATE_WALL := 1.9
+## The eleven bays' relative widths, south to north: the end towers' single bays are wider.
+const KOS_BAYS := [1.35, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1.35]
 ## The mapped ring in the frame (u, v): the street face, the slanted north end, the rear wings.
 const KOS_PLAN := [
 	[0.0, 0.0], [40.74, 0.0], [42.52, -16.51], [42.62, -17.23], [33.86, -17.96], [33.56, -14.59],
@@ -20799,30 +20828,37 @@ func _build_kossakowski(_site: Dictionary) -> void:
 	_g = g
 	_mode = M_STONE
 	var ring := _lpoly(KOS_PLAN)
-	var bay := KOS_LEN / 12.0
-	var gate := bay * 2.5
+	var axes := kit_rhythm(0.0, KOS_LEN, KOS_BAYS)
+	var piers: Array[float] = []
+	for k in 10:
+		piers.append(lerpf(axes[k], axes[k + 1], 0.5))
+	var tower := KOS_LEN * 1.35 / 11.7
+	piers[0] = tower
+	piers[9] = KOS_LEN - tower
+	var gate := axes[2]
+	_g = g - KOS_WASH_DROP
 	# Walls: the street face in pieces round the gateway, every other edge plain.
 	for i in range(1, ring.size()):
 		var a := ring[i]
 		var b := ring[(i + 1) % ring.size()]
 		_wall(a, b, g - 0.9, g + KOS_EAVE, _out(ring, a, b), KOS_WALL)
-	var piece := [[0.0, gate - 2.0], [gate + 2.0, 40.74]]
+	var piece := [[0.0, gate - KOS_GATE_WALL], [gate + KOS_GATE_WALL, 40.74]]
 	for p: Array in piece:
 		_wall(_w(p[0], 0.0), _w(p[1], 0.0), g - 0.9, g + 4.6, _b, KOS_BASE)
 		_wall(_w(p[0], 0.0), _w(p[1], 0.0), g + 4.6, g + KOS_EAVE, _b, KOS_WALL)
-	_wall(_w(gate - 2.0, 0.0), _w(gate + 2.0, 0.0), g + 5.35, g + KOS_EAVE, _b, KOS_WALL)
+	_wall(_w(gate - KOS_GATE_WALL, 0.0), _w(gate + KOS_GATE_WALL, 0.0), g + 5.35, g + KOS_EAVE, _b, KOS_WALL)
 	# The passage's dark back wall and the roof caps of the rear wings.
 	_wall(_w(gate + 1.6, -KOS_PASSAGE), _w(gate - 1.6, -KOS_PASSAGE), g - 0.9, g + 5.2, _b, Color("#16181a"))
 	_cap(_lpoly([[13.25, -14.3], [27.0, -14.3], [27.0, -15.87], [13.31, -15.85]]), g + KOS_EAVE, KOS_ZINC)
 	_cap(_lpoly([[33.56, -14.5], [42.5, -14.5], [42.62, -17.23], [33.86, -17.96]]), g + KOS_EAVE, KOS_ZINC)
 	# The two end pavilions: an attic storey over the cornice and a hip each.
-	var south := [[0.0, 0.0], [bay * 2.0, 0.0], [bay * 2.0, -KOS_DEPTH], [-0.1, -KOS_DEPTH]]
-	var north := [[bay * 10.0, 0.0], [40.74, 0.0], [42.43, -KOS_DEPTH], [bay * 10.0, -KOS_DEPTH]]
+	var south := [[0.0, 0.0], [tower, 0.0], [tower, -KOS_DEPTH], [-0.1, -KOS_DEPTH]]
+	var north := [[piers[9], 0.0], [40.74, 0.0], [42.43, -KOS_DEPTH], [piers[9], -KOS_DEPTH]]
 	for pav: Array in [south, north]:
 		_prism(_lpoly(pav), g + KOS_EAVE, g + KOS_PAV_EAVE, KOS_WALL, Color(0, 0, 0, 0))
 		_kos_hip(pav, g)
-	_kos_range_roof(g, bay)
-	_kos_facade(g, bay, gate)
+	_kos_range_roof(g, tower, piers[9])
+	_kos_facade(g, axes, piers)
 	var hole := KOS_PLAN.duplicate()
 	hole.insert(1, [gate - 1.6, 0.0])
 	hole.insert(2, [gate - 1.6, -KOS_PASSAGE])
@@ -20863,9 +20899,7 @@ func _kos_hip(pav: Array, g: float) -> void:
 
 
 ## The long low roof between the pavilions: two pitches to a 17 m ridge, skylights, two chimneys.
-func _kos_range_roof(g: float, bay: float) -> void:
-	var u0 := bay * 2.0
-	var u1 := bay * 10.0
+func _kos_range_roof(g: float, u0: float, u1: float) -> void:
 	var e := g + KOS_EAVE
 	var r := g + KOS_RIDGE
 	kit_seamed_pitch(Vector3(u0, e, -0.2), Vector3(u1, e, -0.2), Vector3(u0, r, -7.4), Vector3(u1, r, -7.4), KOS_ZINC, 1.2)
@@ -20880,99 +20914,189 @@ func _kos_range_roof(g: float, bay: float) -> void:
 		kit_chimney(u, -7.4, r - 0.3, 2.2, KOS_BRICK, 0.9)
 
 
-func _kos_facade(g: float, bay: float, gate: float) -> void:
-	var width := kit_front(KOS_O, KOS_O + KOS_A * KOS_LEN)
-	kit_flat(0.0)  # Profile: palace_warm
-	kit_night("palace_warm")
-	var axes := kit_rhythm(0.0, width, [1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1])
-	var left := gate - 2.0
-	var right := gate + 2.0
-	# Ground floor: rustication, a string course, the gateway.
-	kit_bands(0.0, left, g, g + 4.6, 0.55, KOS_BASE)
-	kit_bands(right, width, g, g + 4.6, 0.55, KOS_BASE)
-	kit_ledge(0.0, left, g + 4.6, 0.4, KOS_STONE, 0.12)
-	kit_ledge(right, width, g + 4.6, 0.4, KOS_STONE, 0.12)
-	kit_open_portal(gate, g - 0.65, g + 3.6, g + 5.35, 1.6, 2.0, KOS_PASSAGE, KOS_BASE)
-	_collide(_lrect(Rect2(left, -KOS_PASSAGE, 0.4, KOS_PASSAGE)))
-	_collide(_lrect(Rect2(right - 0.4, -KOS_PASSAGE, 0.4, KOS_PASSAGE)))
-	_kos_shops(g, axes, bay)
-	# First floor: tall windows, alternating hoods, a flat pilaster on every pier.
-	for k in 12:
-		var head := Head.GABLE if k % 2 == 0 else Head.SEGMENTAL
-		kit_tenement_window(axes[k], g + 5.4, 2.3, 0.62, KOS_FRAME, KOS_STONE, head, KOS_GLASS, Bars.CROSS)
-	for k in range(1, 12):
-		var pier := bay * k
-		kit_lesenes(pier - 0.3, pier + 0.3, g + 5.05, g + 8.9, 1, KOS_STONE, 0.6)
-	# Second floor: shorter windows, and a small statue on a plinth on every pier.
-	kit_casements(axes, [g + 10.0], 1.4, 0.55, KOS_FRAME, KOS_GLASS, Bars.MULLION, true)
-	for k in range(1, 12):
-		var u := bay * k
-		_lbox(u, 0.18, 0.26, 0.18, g + 9.1, g + 9.55, KOS_STONE)
-		var foot := PackedVector2Array()
-		var head_r := PackedVector2Array()
+## The front from photos of July to September 2026: eleven bays, the end towers one wide bay each.
+## From the south: tower, a cocktail bar, the gateway, the Pijalnia's two windows and its door under
+## the middle balcony, a shisha lounge (window, door), a kebab house (wide arch, window), tower.
+func _kos_facade(g: float, axes: Array, piers: Array) -> void:
+	kit_front(KOS_O, KOS_O + KOS_A * KOS_LEN)
+	kit_flat(0.0)  # Profile: public_dark
+	kit_night("public_dark")
+	var width := KOS_LEN
+	var gate: float = axes[2]
+	var left := gate - KOS_GATE_WALL
+	var right := gate + KOS_GATE_WALL
+	# Ground floor: a stone plinth, rustication, a string course, the gateway.
+	for run: Array in [[0.0, left], [right, width]]:
+		_kquad(run[0], run[1], g - 0.6, g + 0.62, 0.03, KOS_PLINTH)
+		kit_bands(run[0], run[1], g + 0.62, g + 4.6, 0.55, KOS_BASE)
+		kit_ledge(run[0], run[1], g + 4.6, 0.35, KOS_STONE, 0.14)
+	kit_open_portal(gate, g - 0.65, g + 2.15, g + 5.35, 1.6, KOS_GATE_WALL, KOS_PASSAGE, KOS_BASE)
+	_collide(_lrect(Rect2(left, -KOS_PASSAGE, KOS_GATE_WALL - 1.6, KOS_PASSAGE)))
+	_collide(_lrect(Rect2(gate + 1.6, -KOS_PASSAGE, KOS_GATE_WALL - 1.6, KOS_PASSAGE)))
+	_kos_shops(g, axes, piers)
+	kit_ledge(0.0, width, g + 5.35, 0.14, KOS_STONE, 0.1)
+	# First floor: round blind heads over the middle three and the towers' windows, straight hoods
+	# over the rest. Second floor: straight hoods throughout.
+	for k in 11:
+		# Two rooms with somebody still up; the rest of the house is offices, dark after hours.
+		kit_night("palace_warm" if k == 8 else "public_dark")
+		if k in [0, 4, 5, 6, 10]:
+			kit_casement(axes[k], g + 5.75, 2.35, 0.62, KOS_FRAME, KOS_GLASS, Bars.CROSS, false, KOS_STONE)
+			_kos_blind_head(axes[k], g + 8.33, 0.98, 0.62)
+		else:
+			kit_tenement_window(axes[k], g + 5.75, 2.35, 0.62, KOS_FRAME, KOS_STONE, Head.HOOD, KOS_GLASS, Bars.CROSS)
+		kit_night("palace_warm" if k == 3 else "public_dark")
+		kit_casement(axes[k], g + 10.15, 1.6, 0.58, KOS_FRAME, KOS_GLASS, Bars.CROSS, false, KOS_STONE)
+		_kquad(axes[k] - 0.95, axes[k] + 0.95, g + 12.02, g + 12.2, 0.055, KOS_STONE.lightened(0.3))
+	kit_night("public_dark")
+	# A pilaster on every pier with its capital, the frieze over them, and the towers' quoined edges.
+	for u: float in piers:
+		_kquad(u - 0.3, u + 0.3, g + 5.5, g + 8.75, 0.03, KOS_STONE)
+		_kquad(u - 0.38, u + 0.38, g + 8.4, g + 8.75, 0.055, KOS_STONE.lightened(0.3))
+	_kquad(0.0, width, g + 8.95, g + 9.3, 0.03, KOS_STONE.darkened(0.05))
+	kit_ledge(0.0, width, g + 9.3, 0.28, KOS_STONE, 0.24)
+	for u: float in [0.28, piers[0] - 0.28, piers[9] + 0.28, width - 0.28]:
 		for s in 6:
-			var an := TAU * s / 6.0
-			foot.append(_w(u + cos(an) * 0.24, 0.18 + sin(an) * 0.24))
-			head_r.append(_w(u + cos(an) * 0.12, 0.18 + sin(an) * 0.12))
-		_frustum(foot, g + 9.55, head_r, g + 11.2, KOS_STONE, KOS_STONE.lightened(0.05))
-	# Iron balconies over the south pavilion's first bay and the door under the flag.
-	for k: int in [0, 7]:
-		kit_balcony_run(axes[k] - 1.6, axes[k] + 1.6, g + 5.3, Rail.IRON, KOS_IRON, KOS_STONE, 1.0)
-	# Pavilions' attic windows and their own cornice.
-	for pair: Array in [[0, 1], [10, 11]]:
-		kit_casements([axes[pair[0]], axes[pair[1]]], [g + 14.9], 1.0, 0.5, KOS_FRAME, KOS_GLASS, Bars.MULLION, false)
-		kit_cornice(bay * pair[0], bay * (pair[1] + 1), g + 16.0, KOS_STONE, 0.5, 0.7)
-	# The main cornice with its modillions, and the balustrade on top with a finial on each pier.
+			_kquad(u - 0.28, u + 0.28, g + 9.75 + s * 0.68, g + 10.2 + s * 0.68, 0.03, KOS_STONE)
+	# Four standing figures on the frieze, on the piers of the middle three bays.
+	for k in range(3, 7):
+		_kos_figure(piers[k], g + 9.58)
+	for k: int in [0, 5, 10]:
+		kit_balcony_run(axes[k] - 1.5, axes[k] + 1.5, g + 5.3, Rail.SCREEN, KOS_LACE, KOS_STONE, 0.85)
+	# The main cornice with its modillions, the balustrade and its urns between the towers.
 	kit_cornice(0.0, width, g + 14.0, KOS_STONE, 0.5, 0.9)
 	kit_face(0.14)
-	kit_lesenes(0.3, width - 0.3, g + 13.6, g + 14.0, 60, KOS_BASE.darkened(0.08), 0.2)
-	kit_face(0.7)
-	var b0 := bay * 2.0
-	var b1 := bay * 10.0
-	kit_attic(b0, b1, g + KOS_EAVE, KOS_STONE, 1.1, Attic.BALUSTRADE)
-	var n := maxi(1, roundi((b1 - b0) / 3.0))
-	for k in n + 1:
-		var u := b0 + 0.2 + (b1 - b0 - 0.4) * float(k) / float(n)
-		var foot := PackedVector2Array()
-		var top := PackedVector2Array()
-		for s in 6:
-			var an := TAU * s / 6.0
-			foot.append(_w(u + cos(an) * 0.17, 0.68 + sin(an) * 0.17))
-			top.append(_w(u + cos(an) * 0.09, 0.68 + sin(an) * 0.09))
-		_frustum(foot, g + KOS_EAVE + 1.2, top, g + KOS_EAVE + 2.0, KOS_STONE, KOS_STONE)
+	kit_lesenes(0.3, width - 0.3, g + 13.6, g + 14.0, 40, KOS_BASE.darkened(0.2), 0.3)
+	kit_face(0.0)
+	var b0: float = piers[0]
+	var b1: float = piers[9]
+	var top := g + KOS_EAVE
+	_kbox(b0, b1, 0.42, 0.78, top, top + 0.18, KOS_STONE)
+	_kbox(b0, b1, 0.5, 0.7, top + 0.18, top + 0.82, KOS_STONE.darkened(0.16))
+	_kbox(b0, b1, 0.44, 0.76, top + 0.82, top + 1.0, KOS_STONE)
+	for k in range(1, 9):
+		_kbox(piers[k] - 0.24, piers[k] + 0.24, 0.38, 0.82, top, top + 1.1, KOS_STONE)
+		_kos_urn(piers[k], 0.6, top + 1.1)
+	# The towers' attic storey: three windows each, square under a blind round head.
+	for pair: Array in [[0.0, b0], [b1, width]]:
+		var mid: float = (pair[0] + pair[1]) * 0.5
+		for s: float in [-1.35, 0.0, 1.35]:
+			kit_casement(mid + s, g + 15.2, 1.5, 0.42, KOS_FRAME, KOS_GLASS, Bars.MULLION, false, KOS_STONE)
+			_kos_blind_head(mid + s, g + 16.88, 0.56, 0.4)
+		kit_ledge(pair[0] - 0.3, pair[1] + 0.3, g + KOS_PAV_EAVE - 0.25, 0.25, KOS_STONE, 0.4)
 	kit_face(0.0)
 
 
-## The ground floor's shop bays from the south: a blue-lit pane and the balcony bay, the gateway
-## (built by the caller), a wall bay, the PIJALNIA shop over two bays, two doors, the café and the
-## north pavilion's shop and entrance.
-func _kos_shops(g: float, axes: Array, bay: float) -> void:
-	var glass := KOS_GLASS.lerp(KOS_HONEY, 0.12)
+## The blind round head over a square window, 2 * `hw` wide and `h` high.
+func _kos_blind_head(u: float, y: float, hw: float, h: float) -> void:
+	for s in 4:
+		var a0 := PI * s / 4.0
+		var a1 := PI * (s + 1) / 4.0
+		_ktri(u, y, u + cos(a0) * hw, y + sin(a0) * h, u + cos(a1) * hw, y + sin(a1) * h, 0.055, KOS_STONE.darkened(0.07))
+
+
+## A standing stone figure on a low plinth: robe, chest, shoulders, head.
+func _kos_figure(u: float, y: float) -> void:
+	_lbox(u, 0.14, 0.24, 0.14, y, y + 0.2, KOS_STONE)
+	_frustum(_kos_oval(u, 0.28, 0.16), y + 0.2, _kos_oval(u, 0.17, 0.12), y + 0.9, KOS_FIGURE)
+	_frustum(_kos_oval(u, 0.17, 0.12), y + 0.9, _kos_oval(u, 0.29, 0.14), y + 1.22, KOS_FIGURE)
+	_frustum(_kos_oval(u, 0.29, 0.14), y + 1.22, _kos_oval(u, 0.09, 0.08), y + 1.4, KOS_FIGURE)
+	_frustum(_kos_oval(u, 0.13, 0.12), y + 1.4, _kos_oval(u, 0.09, 0.08), y + 1.7, KOS_FIGURE, KOS_FIGURE)
+
+
+func _kos_oval(u: float, hu: float, hv: float) -> PackedVector2Array:
+	var out := PackedVector2Array()
+	for s in 6:
+		var an := TAU * s / 6.0
+		out.append(_w(u + cos(an) * hu, 0.16 + sin(an) * hv))
+	return out
+
+
+## A stone urn on the balustrade: a foot flaring into a wide shallow bowl.
+func _kos_urn(u: float, v: float, y: float) -> void:
+	var c := _w(u, v)
+	_frustum(_circle(c, 0.12, 5), y, _circle(c, 0.34, 5), y + 0.5, KOS_STONE, KOS_STONE.darkened(0.1))
+
+
+## The ground floor's bars, from the photos: colour comes from the neon, the walls stay plain.
+func _kos_shops(g: float, axes: Array, piers: Array) -> void:
+	# The south tower's dark shop and the cocktail bar beside the gateway, its name in two tubes.
+	kit_shop_pane(axes[0], g + 0.75, g + 3.7, 0.95, KOS_JOINERY, KOS_GLASS)
+	kit_shop_pane(axes[1], g + 0.75, g + 3.7, 0.95, KOS_JOINERY, KOS_GLASS)
+	_kquad(axes[1] - 0.6, axes[1] - 0.05, g + 2.5, g + 3.1, 0.105, KOS_NEON_PINK.darkened(0.45), M_NIGHT_LAMP)
 	kit_face(0.05)
-	kit_display_window(axes[0], g + 0.55, g + 3.7, 0.95, KOS_FRAME, KOS_BLUE, true)
-	kit_display_window(axes[1], g + 0.55, g + 3.7, 1.35, KOS_FRAME, KOS_BLUE, true)
-	# Pijalnia: two wide lit panes, a blue fascia over both bays with the parody name.
-	for k: int in [4, 5]:
-		kit_display_window(axes[k], g + 0.55, g + 3.6, 1.3, KOS_FRAME, glass, true)
-	var f0: float = axes[4] - bay * 0.5
-	var f1: float = axes[5] + bay * 0.5
-	_kquad(f0, f1, g + 3.65, g + 4.5, 0.1, KOS_FASCIA, M_NIGHT_LAMP)
-	kit_face(0.08)
-	kit_letters("WÓDKI I PIANY", (f0 + f1) * 0.5, g + 3.72, 0.22, KOS_SIGN, M_LAMP)
-	kit_face(0.05)
-	var at := _w((f0 + f1) * 0.5, 0.16)
-	signs.append(["PIJALNIA", Vector3(at.x, g + 4.12, at.y), Vector3(_b.x, 0.0, _b.y),
-			3.2 / Neon.length_of("PIJALNIA"), KOS_SIGN])
-	kit_display_window(axes[6], g + 0.1, g + 3.0, 0.55, KOS_FRAME, KOS_GLASS, false, true)
-	kit_display_window(axes[7], g + 0.1, g + 3.0, 0.6, KOS_FRAME, KOS_GLASS, false, true)
-	for k: int in [8, 9]:
-		kit_display_window(axes[k], g + 0.55, g + 3.4, 1.25, KOS_FRAME, glass, true)
-		kit_face(0.02)
-		kit_canopy(axes[k], g + 3.95, 1.3, 0.9, Color("#4c5a6a"), KOS_BASE)
-		kit_face(0.05)
-	kit_display_window(axes[10], g + 0.55, g + 3.6, 1.3, KOS_FRAME, glass, true)
-	kit_display_window(axes[11], g + 0.1, g + 3.4, 1.1, KOS_FRAME, KOS_GLASS, false, true)
+	kit_letters("KOZY I", axes[1] - 0.95, g + 4.0, 0.32, KOS_NEON_PINK, M_LAMP)
+	kit_letters("GORYLE", axes[1] + 0.8, g + 4.0, 0.32, KOS_NEON_BLUE, M_LAMP)
 	kit_face(0.0)
+	_kos_pijalnia(g, axes[3], axes[4], axes[5])
+	# The shisha lounge: amber letters, violet glass with drinks drawn in neon tubes, a black door.
+	kit_face(0.05)
+	kit_letters("MEZALIANS", axes[6] + 0.25, g + 3.98, 0.3, KOS_NEON_AMBER, M_LAMP)
+	kit_face(0.0)
+	kit_shop_pane(axes[6], g + 0.75, g + 3.7, 0.95, KOS_JOINERY, KOS_GLASS, KOS_VIOLET_ROOM)
+	_kquad(axes[6] - 0.55, axes[6] + 0.1, g + 2.55, g + 2.66, 0.13, KOS_NEON_AMBER, M_NIGHT_LAMP)
+	_kquad(axes[6] - 0.3, axes[6] + 0.45, g + 2.28, g + 2.39, 0.13, KOS_NEON_PINK, M_NIGHT_LAMP)
+	_kquad(axes[6] - 0.05, axes[6] + 0.7, g + 2.0, g + 2.11, 0.13, KOS_NEON_TEAL, M_NIGHT_LAMP)
+	kit_shop_pane(axes[7], g + 0.02, g + 2.95, 0.85, KOS_JOINERY, KOS_GLASS)
+	_kquad(axes[7] - 0.62, axes[7] + 0.62, g + 1.5, g + 1.85, 0.105, KOS_NEON_TEAL.darkened(0.4), M_NIGHT_LAMP)
+	_kquad(axes[7] - 0.62, axes[7] + 0.62, g + 1.15, g + 1.5, 0.105, KOS_NEON_PINK.darkened(0.4), M_NIGHT_LAMP)
+	# The kebab house: a wide low arch with a black fascia, its window and the north tower's, a row of
+	# white bulbs through all three.
+	var u: float = axes[8]
+	_kquad(u - 1.4, u + 1.4, g + 0.02, g + 3.3, 0.055, KOS_JOINERY)
+	for s in 4:
+		var x0 := lerpf(-1.4, 1.4, s / 4.0)
+		var x1 := lerpf(-1.4, 1.4, (s + 1) / 4.0)
+		var h0 := 0.55 * (1.0 - pow(x0 / 1.4, 2.0))
+		var h1 := 0.55 * (1.0 - pow(x1 / 1.4, 2.0))
+		_ktri(u, g + 3.3, u + x1, g + 3.3 + h1, u + x0, g + 3.3 + h0, 0.055, KOS_JOINERY)
+	for s: float in [-0.92, 0.0, 0.92]:
+		_kquad(u + s - 0.38, u + s + 0.38, g + 0.15, g + 2.6, 0.08, KOS_GLASS, KOS_SHUT)
+		_kquad(u + s - 0.38, u + s + 0.38, g + 0.15, g + 2.6, 0.105, KOS_WARM_ROOM, M_NIGHT_LAMP)
+	kit_face(0.05)
+	kit_letters("KEBAB KSIĄŻĘ", u, g + 3.02, 0.26, KOS_CREAM, M_LAMP)
+	kit_face(0.0)
+	_kos_bulbs(u - 1.25, u + 1.25, g + 2.78, 8, KOS_BULB_WHITE)
+	for k: int in [9, 10]:
+		kit_shop_pane(axes[k], g + 0.75, g + 3.7, 0.95, KOS_JOINERY, KOS_GLASS, KOS_WARM_ROOM)
+		_kquad(axes[k] - 0.84, axes[k] + 0.84, g + 0.85, g + 1.75, 0.13, KOS_FROST)
+		_kos_bulbs(axes[k] - 0.75, axes[k] + 0.75, g + 2.95, 5, KOS_BULB_WHITE)
+
+
+## The Pijalnia: two windows framed in a blue tube with a blue light box in the head, an amber
+## room with pictures and people behind the glass, warm bulbs strung along the wall, and the name in
+## plain glowing letters over the door, under the balcony.
+func _kos_pijalnia(g: float, w0: float, w1: float, door: float) -> void:
+	for u: float in [w0, w1]:
+		kit_shop_pane(u, g + 0.75, g + 3.7, 0.95, KOS_JOINERY, KOS_GLASS, KOS_AMBER_ROOM)
+		_kquad(u - 0.84, u + 0.84, g + 2.95, g + 3.59, 0.13, KOS_HEADER)
+		_kquad(u - 0.84, u + 0.84, g + 2.95, g + 3.59, 0.155, KOS_HEADER_NIGHT, M_NIGHT_LAMP)
+		_kquad(u - 0.84, u + 0.84, g + 2.72, g + 2.95, 0.13, KOS_AMBER_LAMPS, M_NIGHT_LAMP)
+		_kquad(u - 1.0, u + 1.0, g + 3.66, g + 3.78, 0.155, KOS_NEON_BLUE, M_NIGHT_LAMP)
+		_kquad(u - 1.0, u - 0.88, g + 0.75, g + 3.64, 0.18, KOS_NEON_BLUE, M_NIGHT_LAMP)
+		# The room: a dark counter, a framed newspaper and two guests against the light.
+		_kquad(u - 0.84, u + 0.84, g + 0.84, g + 1.3, 0.13, KOS_COUNTER, M_NIGHT_LAMP)
+		_kquad(u - 0.68, u - 0.2, g + 2.05, g + 2.65, 0.13, KOS_NEWSPAPER, M_NIGHT_LAMP)
+		for guest: Array in [[-0.32, 1.72], [0.4, 1.85]]:
+			var x: float = u + guest[0]
+			var y: float = g + guest[1]
+			_kquad(x - 0.2, x + 0.2, g + 1.32, y, 0.155, KOS_GUEST, M_NIGHT_LAMP)
+			_kquad(x - 0.1, x + 0.1, y + 0.03, y + 0.28, 0.155, KOS_GUEST, M_NIGHT_LAMP)
+		_kos_bulbs(u - 1.2, u + 1.2, g + 4.05, 6, KOS_BULB_WARM)
+	kit_shop_pane(door, g + 0.02, g + 2.95, 0.72, KOS_JOINERY, KOS_GLASS, KOS_AMBER_ROOM)
+	_kquad(door - 0.62, door + 0.62, g + 0.1, g + 1.15, 0.13, KOS_COUNTER)
+	_kos_bulbs(door - 1.3, door + 1.3, g + 3.07, 6, KOS_BULB_WARM)
+	kit_face(0.05)
+	kit_letters("PIJALNIA", door, g + 3.68, 0.72, KOS_SIGN, M_LAMP)
+	kit_letters("WÓDKI I PIANY", door, g + 3.24, 0.34, KOS_SIGN, M_LAMP)
+	kit_face(0.0)
+
+
+## A string of `n` small bulbs from u0 to u1 at height y, lit from dusk to dawn.
+func _kos_bulbs(u0: float, u1: float, y: float, n: int, colour: Color) -> void:
+	for k in n:
+		var u := lerpf(u0, u1, float(k) / float(n - 1))
+		_kquad(u - 0.055, u + 0.055, y - 0.055, y + 0.055, 0.18, colour, M_NIGHT_LAMP)
 
 
 # --- Al. Jerozolimskie 28 --------------------------------------------------------------------

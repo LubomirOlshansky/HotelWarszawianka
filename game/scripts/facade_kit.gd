@@ -1839,6 +1839,17 @@ func kit_shop_bay(u: float, y0: float, y1: float, hw: float, trim: Color, glass:
 	_kbox(u - hw - 0.12, u + hw + 0.12, _face - 0.03, _face + 0.15, y1, y1 + 0.2, trim)
 
 
+## One shop window or glass door from y0 to y1 (absolute), 2 * `hw` wide: flat `joinery` round one
+## pane that stays dark inside at night, unlike `kit_shopfront`'s. An opaque `room` is the colour a
+## bar's or shop's room glows behind the pane from dusk to dawn, whatever the street's hours say.
+func kit_shop_pane(u: float, y0: float, y1: float, hw: float, joinery: Color, glass: Color,
+		room := Color.TRANSPARENT) -> void:
+	_kquad(u - hw, u + hw, y0, y1, _face + 0.055, joinery)
+	_kquad(u - hw + 0.11, u + hw - 0.11, y0 + 0.09, y1 - 0.11, _face + 0.08, glass, M_PAVILION + 0.96875)
+	if room.a > 0.0:
+		_kquad(u - hw + 0.11, u + hw - 0.11, y0 + 0.09, y1 - 0.11, _face + 0.105, room, M_NIGHT_LAMP)
+
+
 ## A door leaf at u, foot at y (absolute), `h` tall and 2 * `hw` wide in `leaf`, in a surround of
 ## `trim`: a flat head, or when `arched` a round head with a keystone (`h` then counts the arch).
 func kit_door(u: float, y: float, h: float, hw: float, trim: Color, leaf: Color, arched := false) -> void:
