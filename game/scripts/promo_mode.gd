@@ -1108,6 +1108,8 @@ func _log(line: String) -> void:
 ## promo_powisle.gd, promo_reel_pawilon.gd).
 static func make_video_rigs(flags: Object, map: Node3D, world: Node3D, m: Node,
 		graph: LaneGraph = null, data: Dictionary = {}) -> Node3D:
+	if "film_rain" in flags and str(flags.get("film_rain")) != "-":
+		preload("res://scripts/film_rain.gd").make(m, world, str(flags.get("film_rain")))
 	var reel: PackedStringArray = flags.reel
 	if reel.size() >= 1 and reel[0] == "saski":
 		preload("res://scripts/promo_reel.gd").make(reel, map, world, m)
