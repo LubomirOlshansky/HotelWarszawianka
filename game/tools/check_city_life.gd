@@ -19,6 +19,7 @@ extends SceneTree
 ##   9. loop jobs-2: the armchair man (E34): one day in three, there and back, his two ends on a
 ##      synthetic street; on the real map his way on Mokotowska, his guest and the chair near the
 ##      view (none far), incremental guest transforms, the car beside him counted; E34 an event egg, once.
+##   10. S4 walker placement at the camera edge, groups, slot budgets and underpass arrivals.
 ## Prints "check_city_life: OK (...)" or the problems (exit 1).
 ##   godot --headless --path game --script res://tools/check_city_life.gd [-- --verbose]
 
@@ -38,6 +39,9 @@ const Blvd := preload("res://scripts/boulevard_life.gd")
 const Kladka := preload("res://scripts/kladka_life.gd")
 const Jarmark := preload("res://scripts/jarmark_life.gd")
 const Pedestrians := preload("res://scripts/pedestrians.gd")
+const Governor := preload("res://scripts/governor.gd")
+const Settings := preload("res://scripts/settings.gd")
+const Tiers := preload("res://scripts/tiers.gd")
 const Fakes := preload("res://tools/fakes.gd")
 
 
@@ -82,11 +86,13 @@ func _run() -> void:
 	_check_pay()
 	_check_zajac()
 	_check_action_exposure()
+	_check_rider_census()
 	_check_distinctive_lines()
 	_check_fat_thursday()
 	_check_meshes()
 	_check_armchair_rules()
 	_check_boulevard_rules()
+	await _check_walkers_ahead()
 	var data: Variant = JSON.parse_string(FileAccess.get_file_as_string("res://map/centrum.json"))
 	var book: Notebook = Notebook.new()
 	root.add_child(book)
@@ -101,6 +107,7 @@ func _run() -> void:
 	book.queue_free()
 	await process_frame
 	if problems.is_empty():
+		print("check_city_life: walkers ahead OK (%s)" % _summary["walkers_ahead"])
 		print("check_city_life: OK (dog hours and caps, riders, runners, Kolka; horn %s; trend cycle on synthetic dates, sync every %d cycles; pay %s; Zając once; Fat Thursday %s; eggs E16 E18 E19 E20 E27 E28 E29 E30 E34 once each; dogs %d tris; city %s; the armchair man %s, his way %s; steps' life (Schodki Phase B): %s; %s; the footbridge's life: %s; the market's strollers: %s)" % [
 				_summary.get("horn", "?"), CityLife.SYNC_EVERY, _summary.get("pay", "?"), _summary.get("fat", "?"),
 				_summary.get("tris", 0), _summary.get("city", "?"), _summary.get("armchair", "?"), _summary.get("armchair_city", "?"), _summary.get("blvd", "?"), _summary.get("blvd_paving", "?"), _summary.get("kladka", "?"), _summary.get("jarmark", "?")])
@@ -417,6 +424,309 @@ func _check_action_exposure() -> void:
 	Exposure.active = null
 	people.free()
 	life.free()
+
+
+class WalkerMap extends Fakes.FlatMap:
+	func shore_distance(_x: float, _z: float) -> float:
+		return -100.0
+
+	func deck_height(deck: int, _x: float, _z: float, _lanes := false) -> float:
+		return 6.0 if deck >= 0 else 0.0
+
+
+class WalkerView extends Node3D:
+	var view_centre := Vector2.ZERO
+	var view_right := Vector2.DOWN
+	var view_ahead := Vector2.RIGHT
+	var view_half := Vector2(30.0, 20.0)
+	var player_pos := Vector3.ZERO
+	var player_vel := Vector3(12.0, 0.0, 0.0)
+	var player_on_road := true
+	var screen_override: Callable
+
+	func on_screen(p: Vector3, _height: float) -> bool:
+		if screen_override.is_valid():
+			return screen_override.call(p)
+		return absf(p.x - view_centre.x) <= 22.0 and absf(p.z - view_centre.y) <= 32.0
+
+
+class WalkerProbe extends Pedestrians:
+	var births := 0
+	var in_view_births := 0
+	var changed_birth_poses := 0
+	var births_at_target := 0
+	var portal_arrival := false
+	var birth_poses := {}
+	var join_spawn := false
+
+	func _process(dt: float) -> void:
+		birth_poses.clear()
+		super._process(dt)
+		for n: int in birth_poses:
+			var p := submitted_position(n)
+			changed_birth_poses += int(_alive[n] == 0 or not p.is_equal_approx(birth_poses[n]))
+			in_view_births += int(traffic.on_screen(p, 1.8))
+
+	func submitted_position(n: int) -> Vector3:
+		# _process has sent this buffer to the MultiMesh. Headless has no renderer readback.
+		var b := n * 16
+		return Vector3(_buf[b + 3], _buf[b + 7], _buf[b + 11])
+
+	func _try_spawn(centre: Vector2, right: Vector2, ahead: Vector2, half: Vector2, anywhere: bool) -> void:
+		if join_spawn:
+			_rng.seed = 97
+			_spawn_on(0, _len[0], centre, right, ahead, half, anywhere, 1.0)
+		else:
+			super._try_spawn(centre, right, ahead, half, anywhere)
+
+	func _try_spawn_portal(centre: Vector2, right: Vector2, ahead: Vector2, half: Vector2) -> void:
+		portal_arrival = true
+		super._try_spawn_portal(centre, right, ahead, half)
+		portal_arrival = false
+
+	func _place_walker(n: int, i: int, s: float, off: float, pos: Vector3, dir: float, speed: float) -> void:
+		if _filled:
+			births_at_target += int(_alive_count >= _target(cam.size < 160.0 and busy_now()))
+		if _filled and not portal_arrival:
+			births += 1
+			birth_poses[n] = pos
+		super._place_walker(n, i, s, off, pos, dir, speed)
+
+
+func _check_walkers_ahead() -> void:
+	var car := Vector2(10.0, 20.0)
+	var axis := Vector2.DOWN
+	for row: Array in [[Vector2(14, 0), 0.0, Vector2(28, 0)], [Vector2(14, 0), 1.0, Vector2(70, 0)],
+			[Vector2(-1.9, 0), 0.5, Vector2(0, 22.5)], [Vector2(2, 0), 0.0, Vector2(15, 0)],
+			[Vector2(50, 0), 1.0, Vector2(80, 0)]]:
+		_expect(Pedestrians.ahead_point(car, row[0], axis, row[1]).is_equal_approx(car + row[2]), "walker ahead point for %s" % [row])
+	var sizes := [0, 0, 0, 0]
+	for roll in 100:
+		var size := Pedestrians.group_size((roll + 0.5) / 100.0)
+		_expect(size >= 2 and size <= 5, "walker group size %d" % size)
+		if size >= 2 and size <= 5:
+			sizes[size - 2] += 1
+	_expect(sizes == [65, 25, 8, 2], "walker group weights %s" % [sizes])
+
+	var people := WalkerProbe.new()
+	var map := WalkerMap.new()
+	var view := WalkerView.new()
+	var camera := Camera3D.new()
+	root.add_child(map)
+	root.add_child(view)
+	root.add_child(people)
+	root.add_child(camera)
+	camera.size = 24.0
+	people.set_process(false)
+	await people.setup(map, camera, view, {"paths": [
+		{"k": "foot", "p": [-100, 3, 400, 3, 1200, 3], "w": 2.0},
+		{"k": "foot", "p": [-100, -7, 1200, -7], "w": 3.0},
+		{"k": "foot", "p": [-100, 0, 1200, 0], "w": 3.0, "dk": 0},
+	]})
+	var band := view.view_half + Vector2.ONE * Pedestrians.MARGIN
+	var pick := people._ahead_footway(Vector2(30.0, 0.0), Vector2.ZERO, Vector2.RIGHT, 0.0,
+			Vector2.ZERO, view.view_right, view.view_ahead, band)
+	_expect(pick.is_equal_approx(Vector2(0.0, 130.0)), "segment projection selected %s instead of the nearby same-level pavement" % pick)
+	people._spawn_on(0, 130.0, Vector2.ZERO, view.view_right, view.view_ahead, band, true)
+	pick = people._ahead_footway(Vector2(30.0, 0.0), Vector2.ZERO, Vector2.RIGHT, 0.0,
+			Vector2.ZERO, view.view_right, view.view_ahead, band)
+	_expect(pick.is_equal_approx(Vector2(1.0, 130.0)), "empty nearby pavement lost to the occupied one: %s" % pick)
+	people._kill(0)
+	people._filled = true
+	for size in range(2, 6):
+		people._spawn_ahead(0, 130.0, size, 0.0, Vector2.ZERO, view.view_right, view.view_ahead, band)
+		_expect(people.alive_count() == size, "walker group of %d spawned %d members" % [size, people.alive_count()])
+		for n in size:
+			_expect(people._path[n] == 0 and people._dir[n] == people._dir[0] and people._speed[n] == people._speed[0], "group member left its path, direction or speed")
+			_expect(absf(people._off[n]) <= 1.0, "group member outside the footway")
+			if n > 0:
+				var gap := people._s[n] - people._s[n - 1]
+				_expect(gap >= 0.7999 and gap <= 1.6001, "group spacing %.3f m" % gap)
+				_expect(people._pos[n].distance_to(people._pos[n - 1]) >= 1.1999, "group members spawned closer than 1.2 m")
+		for n in size:
+			if people._alive[n] == 1:
+				people._kill(n)
+	people._spawn_ahead(0, 122.3, 2, 0.0, Vector2.ZERO, view.view_right, view.view_ahead, band)
+	_expect(people.alive_count() == 0, "group partially spawned with one member in view")
+	people._rng.seed = 19
+	people._spawn_ahead(0, 130.0, 2, 0.0, Vector2.ZERO, view.view_right, view.view_ahead, band)
+	people._rng.seed = 19
+	people._spawn_ahead(0, 130.0, 2, 0.0, Vector2.ZERO, view.view_right, view.view_ahead, band)
+	_expect(people.alive_count() == 2, "overlapping group was committed")
+	people._spawn_on(0, people._s[0] + 0.85, Vector2.ZERO, view.view_right, view.view_ahead, band, true)
+	_expect(people.alive_count() == 2, "ordinary spawn bypassed 1.2 m clearance")
+	for n in 2:
+		if people._alive[n] == 1:
+			people._kill(n)
+
+	# Slot order is ahead, behind, diving, leaping, then less than 25 m behind.
+	for x: float in [34.0, -30.0, -36.0, -38.0, -23.0]:
+		people._spawn_on(0, 100.0 + x, Vector2.ZERO, view.view_right, view.view_ahead, band, true, 1.0)
+	people._dive[2] = 1.0
+	people._jump[3] = 1.0
+	people._trim(4, Vector2.ZERO, Vector2.RIGHT, true)
+	_expect(people._alive[0] == 1 and people._alive[1] == 0, "an ahead walker was trimmed before a rear walker")
+	_expect(people._rear_walker(Vector2.ZERO, Vector2.RIGHT) == -1, "recycling selected a diver, leaper or close rear walker")
+	people._jump[3] = 0.0
+	_expect(people._rear_walker(Vector2.ZERO, Vector2.RIGHT) == 3, "recycling missed the eligible rear walker")
+	for n in [0, 2, 3, 4]:
+		if people._alive[n] == 1:
+			people._kill(n)
+	people.limit = 1
+	people._spawn_on(0, 70.0, Vector2.ZERO, view.view_right, view.view_ahead, band, true, 1.0)
+	view.player_on_road = false
+	view.player_vel = -view.player_vel
+	view.screen_override = func(p: Vector3) -> bool: return p.x >= 0.0
+	var births_before := people.births
+	for frame in 14:
+		people._process(0.1)
+	_expect(people._alive[0] == 1 and people._pos[0].x < -25.0, "rear walker was recycled before 1.5 s")
+	people._process(0.1)
+	_expect(people._alive[0] == 1 and people._pos[0].x < -25.0 and people.births == births_before,
+			"recycling retired a walker without a valid forward replacement")
+	view.screen_override = Callable()
+	people._rng.seed = 1611
+	for frame in 15:
+		people._process(0.1)
+	_expect(people.alive_count() == 1 and people.births == births_before + 1 and people.submitted_position(0).x > 22.0,
+			"recycling did not submit a forward replacement in the rear walker's step")
+	if people._alive[0] == 1:
+		people._kill(0)
+	view.player_on_road = true
+	view.player_vel = -view.player_vel
+	_check_walker_targets(people, view, band)
+
+	people.limit = 16
+	people._filled = false
+	people.births = 0
+	people.in_view_births = 0
+	people.changed_birth_poses = 0
+	people.births_at_target = 0
+	for frame in 2400:
+		view.player_pos.x = frame * 0.4
+		view.view_centre.x = view.player_pos.x + 5.0
+		people._process(1.0 / 30.0)
+	_expect(people.births >= 50 and people.in_view_births == 0, "%d in-view births out of %d post-fill spawns" % [people.in_view_births, people.births])
+	_expect(people.changed_birth_poses == 0, "%d births changed pose before submission" % people.changed_birth_poses)
+	_expect(people.births_at_target == 0, "%d births occurred while at or above target" % people.births_at_target)
+	var portal := people._portals[0]
+	people._portals = PackedInt32Array([portal])
+	var mouth := people._at(portal, people._len[portal])
+	view.view_centre = mouth
+	if people.alive_count() == people.limit:
+		people._kill(people._alive.find(1))
+	var empty := people._alive.find(0)
+	people._try_spawn_portal(mouth, view.view_right, view.view_ahead, band)
+	_expect(empty >= 0 and people._alive[empty] == 1 and people._path[empty] == portal, "underpass arrival missing")
+	if empty >= 0 and people._alive[empty] == 1:
+		people._walk(empty, 0.1)
+		_expect(people._s[empty] > people._len[portal] - 0.5 and people._dir[empty] == -1.0, "underpass arrival snapped to the entrance")
+	_summary["walkers_ahead"] = "groups 2–5, clearance, both pavements, same-level and elevated joins, deferred targets, recycling, portal exit, %d post-fill births, %d on screen, %d at or above target" % [people.births, people.in_view_births, people.births_at_target]
+	people.free()
+	await _check_walker_joins(map, camera, view, band)
+	await _check_walker_pavements(map, camera, view, band)
+	map.free()
+	view.free()
+	camera.free()
+
+
+func _check_walker_targets(people: WalkerProbe, view: WalkerView, band: Vector2) -> void:
+	# main applies the tier and governor to limit. Zoom and busy are applied by the walker owner.
+	var high := roundi(float(Tiers.value(Tiers.HIGH, "people")) * Settings.PEOPLE[1])
+	var low := roundi(float(Tiers.value(Tiers.LOW, "people")) * Settings.PEOPLE[1])
+	var governed := roundi(high * float(Governor.PEOPLE[0]))
+	for row: Array in [["High to Low", high, low, 24.0, false, low],
+			["zoom-out", high, high, 160.0, false, high / 2],
+			["CPU governor", high, governed, 24.0, false, governed],
+			["leaving busy zone", low, low, 24.0, true, low]]:
+		var count: int = row[5] + 4
+		people.limit = row[1]
+		people.cam.size = 24.0
+		if row[4]:
+			people._busy_boxes.append(Rect2(-5, -5, 10, 10))
+			people._busy_i.append(0)
+		var before := people._target(people.busy_now())
+		_expect(before >= count, "target transition fixture started over budget: %s" % row[0])
+		for n in count:
+			people._spawn_on(0, 100.0 - count + n * 2.0, Vector2.ZERO, view.view_right, view.view_ahead, band, true, 1.0)
+		_expect(people.alive_count() == count, "%s fixture placed %d of %d walkers" % [row[0], people.alive_count(), count])
+		people.limit = row[2]
+		people.cam.size = row[3]
+		people._busy_boxes.clear()
+		people._busy_i.clear()
+		view.screen_override = func(p: Vector3) -> bool: return absf(p.x) <= count + 1.0 and absf(p.z - 3.0) < 2.0
+		var births_before := people.births
+		people.births_at_target = 0
+		for frame in 5:
+			people._process(1.0 / 30.0)
+		_expect(people.alive_count() == count and people.births == births_before and people.births_at_target == 0,
+				"%s removed a visible walker or spawned while above target" % row[0])
+		view.screen_override = func(p: Vector3) -> bool: return p.x > -count + 7.0 and absf(p.z - 3.0) < 2.0
+		people._process(1.0 / 30.0)
+		_expect(people.alive_count() == row[5] and people.births == births_before and people.births_at_target == 0,
+				"%s did not settle at %d after the excess went off-screen (got %d)" % [row[0], row[5], people.alive_count()])
+		for n in count:
+			_expect(people._alive[n] == int(n >= 4), "%s removed the wrong occupant in slot %d" % [row[0], n])
+			if people._alive[n] == 1:
+				people._kill(n)
+	people.cam.size = 24.0
+	view.screen_override = Callable()
+
+
+func _check_walker_joins(map: WalkerMap, camera: Camera3D, view: WalkerView, band: Vector2) -> void:
+	view.player_pos = Vector3.ZERO
+	view.view_centre = Vector2.ZERO
+	var rng := RandomNumberGenerator.new()
+	rng.seed = 97
+	var lateral := rng.randf_range(-0.3, 0.3) * 4.0
+	for deck in [-1, 0]:
+		var people := WalkerProbe.new()
+		root.add_child(people)
+		people.set_process(false)
+		await people.setup(map, camera, view, {"paths": [
+			{"k": "foot", "p": [10, 0, 24, 0], "w": 4.0},
+			{"k": "foot", "p": [40, 0, 24, 0], "w": 4.0, "dk": deck},
+		]})
+		people.is_wet(0)
+		people._portals.clear()
+		people._ahead_grid.clear()
+		people.limit = 1
+		people._filled = true
+		people.join_spawn = true
+		view.screen_override = func(p: Vector3) -> bool: return p.z * lateral < 0.0 or p.y > 3.0
+		people._process(0.1)
+		var born := people.submitted_position(0)
+		_expect(people.births == 1 and people.changed_birth_poses == 0 and people.in_view_births == 0
+				and born.is_equal_approx(Vector3(24.0, 0.0, lateral)) and people._path[0] == 0,
+				"join to deck %d submitted %s on the birth frame" % [deck, born])
+		people._process(0.1)
+		var entered := people.submitted_position(0)
+		_expect(people._path[0] == 1 and view.on_screen(entered, 1.8)
+				and Vector2(entered.x, entered.z).is_equal_approx(Vector2(24.0, -lateral))
+				and absf(entered.y - (6.0 if deck >= 0 else 0.0)) <= 0.05,
+				"join to deck %d did not exercise a visible next step at %s" % [deck, entered])
+		people.free()
+	view.screen_override = Callable()
+
+
+func _check_walker_pavements(map: WalkerMap, camera: Camera3D, view: WalkerView, band: Vector2) -> void:
+	var people := WalkerProbe.new()
+	root.add_child(people)
+	people.set_process(false)
+	await people.setup(map, camera, view, {"paths": [
+		{"k": "foot", "p": [-100, -16, 100, -16], "w": 2.0},
+		{"k": "foot", "p": [-100, 24, 100, 24], "w": 2.0},
+	]})
+	view.player_pos.z = 17.0
+	var reached := [false, false]
+	for j in 64:
+		people._try_spawn_ahead(view.player_pos, Vector2(12, 0), Vector2.RIGHT, view.view_centre,
+				view.view_right, view.view_ahead, band, 1)
+		if people.alive_count() == 1:
+			reached[people._path[0]] = true
+			people._kill(0)
+	_expect(reached == [true, true], "forward probe missed a pavement across a 40 m street: %s" % [reached])
+	people.free()
 
 
 func _check_distinctive_lines() -> void:
@@ -1204,3 +1514,26 @@ func _check_boulevard_paving(data: Dictionary) -> void:
 		worst = maxf(worst, gap if gap < INF else 99.0)
 	_expect(bad == 0, "%d of %d promenade samples are over 1.5 m from paving (worst %.1f m)" % [bad, n, worst])
 	_summary["blvd_paving"] = "%d samples on paving (worst %.1f m off)" % [n, worst]
+
+
+
+## A people-only view of a mixed bike batch respects instance caps, scale and render range.
+func _check_rider_census() -> void:
+	var bike := MultiMeshInstance3D.new()
+	root.add_child(bike)
+	var mm := MultiMesh.new()
+	mm.transform_format = MultiMesh.TRANSFORM_3D
+	mm.instance_count = 4
+	mm.visible_instance_count = 3
+	bike.multimesh = mm
+	var buf := PackedFloat32Array()
+	buf.resize(4 * 16)
+	CityLife.put(buf, 0, Vector3.RIGHT, 0.0, Vector3.ONE, Color.WHITE, CityLife.COMMUTER)
+	CityLife.put(buf, 1, Vector3.UP, 0.0, Vector3.ONE, Color.WHITE, CityLife.PARKED)
+	CityLife.put(buf, 2, Vector3.BACK, 0.0, Vector3.ZERO, Color.WHITE, CityLife.COMMUTER)
+	CityLife.put(buf, 3, Vector3.FORWARD, 0.0, Vector3.ONE, Color.WHITE, CityLife.COMMUTER)
+	var seen := Exposure.exposure_points(bike, buf, Vector3.ZERO, 0, -1, CityLife.PARKED)
+	_expect(seen == PackedVector3Array([Vector3.RIGHT]), "census includes the rider and excludes empty and parked slots")
+	bike.visibility_range_end = 10.0
+	_expect(Exposure.exposure_points(bike, buf, Vector3(50, 0, 0)).is_empty(), "census excludes a batch outside its draw range")
+	bike.free()

@@ -214,6 +214,26 @@ const SPOTS := [
 	[-1409.6, 614.5, 161.0, 8.0, 1.8, 0.4, "Centralna south car park, out south through the parked row over the old wall line"],
 	[-1408.5, 613.0, 175.0, 8.0, 1.8, 0.4, "Centralna south car park, out south-south-east over the old wall line", 175.0],
 	[-1440.0, 629.0, 70.5, 9.0, 4.0, 0.5, "Centralna south car park, the long aisle east", 70.5],
+	# The WKD slot's east end by the Varso car park (F's recording, 2026-12-17: the car drove west-south-
+	# west over the plaza above the tunnel, (-1629.8, 697.1) at 14.1 m, and fell 6.4 m to the slot's floor at
+	# (-1636.6, 702.7) through the open end). The 11th field is a floor: the car fails by falling under it
+	# (the street is 14.1 m, the slot's floor 7.7). Three approach lines; a wall or the slot's edge must hold them.
+	[-1619.2, 688.3, -129.0, 8.0, 3.0, 0.0, "WKD slot's east end, west-south-west over the plaza above the tunnel", null, false, 99.0, 11.0],
+	[-1623.0, 694.0, -120.0, 8.0, 3.0, 0.0, "WKD slot's east end, from the plaza along the tunnel's roof", null, false, 99.0, 11.0],
+	[-1612.0, 692.0, -150.0, 8.0, 3.0, 0.0, "WKD slot's east end, from the car park's edge towards the slot's mouth", null, false, 99.0, 11.0],
+	# Kino Muranów's forecourt (F, 2026-12-20: the doors were buried two thirds deep by the grid's ramp,
+	# the side stairs a sloped slab). The forecourt is now a flat floor at the sill (8.10) with its own
+	# rings along the wings (map_builder.gd SUNKEN km_*), the flights are the site's (muranow.gd
+	# _km_stairs, solid). Gas held at the doors, at each side flight's foot and along both arcade
+	# fronts: the car must neither climb (the old ramp ran it 1.4 m up the doors, a flight would lift it
+	# to the terrace) nor sink under the floor. On the old ground the doors line climbed the 1.4 m ramp
+	# (check_site_ground --without=km_ measures it). The arcade lines stop short of the pavilions' ends:
+	# past the south one the real ground rises to the mound by al. Solidarności.
+	[-1647.4, -1215.5, 241.0, 6.0, 3.0, 0.0, "Kino Muranów, the square into the cinema doors", 241.0, false, 9.1, 7.8],
+	[-1671.4, -1233.1, 151.0, 6.0, 3.0, 0.0, "Kino Muranów, into the north side flight's foot", 151.0, false, 9.7, 8.4],
+	[-1646.2, -1185.3, 331.0, 6.0, 3.0, 0.0, "Kino Muranów, into the south side flight's foot", 331.0, false, 9.9, 8.6],
+	[-1678.0, -1244.3, 331.0, 8.0, 2.2, 0.0, "Kino Muranów, along the north wing's arcade front", 331.0, false, 9.6, 8.5],
+	[-1639.5, -1174.2, 151.0, 8.0, 2.2, 0.0, "Kino Muranów, along the south wing's arcade front", 151.0, false, 10.3, 8.65],
 ]
 ## PT-41: [x, z, the level a car drives at there, what]: drive_height must give it within SEAM_TOL m.
 const SEAMS := [
@@ -239,6 +259,7 @@ var _t := 0
 var _stalled := 0.0
 var _worst := 0.0
 var _peak := -1e9
+var _low := 1e9
 var _v0 := 0.0
 var _failures := 0
 
@@ -314,6 +335,7 @@ func _next() -> bool:
 	_stalled = 0.0
 	_worst = 0.0
 	_peak = -1e9
+	_low = 1e9
 	return true
 
 
@@ -329,8 +351,9 @@ func _physics_process(dt: float) -> bool:
 	_stalled = _stalled + dt if v < STALL else 0.0
 	_worst = maxf(_worst, _stalled)
 	_peak = maxf(_peak, car.global_position.y)
+	_low = minf(_low, car.global_position.y)
 	if verbose and _t % 15 == 0:
-		print("   t=%.2f at %.1f, %.1f  %.1f m/s%s" % [_t * dt, car.global_position.x, car.global_position.z, v,
+		print("   t=%.2f at %.1f, %.1f  y %.1f  %.1f m/s%s" % [_t * dt, car.global_position.x, car.global_position.z, car.global_position.y, v,
 				"  touching" if car.get_slide_collision_count() > 0 else ""])
 	if _t * dt < float(s[4]):
 		return false
@@ -340,6 +363,8 @@ func _physics_process(dt: float) -> bool:
 			why.append("climbed to %.1f m, past the keep-out level %.1f" % [_peak, float(s[9])])
 	elif _worst > STALL_TIME:
 		why.append("stalled under %.0f m/s for %.1f s" % [STALL, _worst])
+	if s.size() > 10 and _low < float(s[10]):
+		why.append("fell to %.1f m, under the floor %.1f (an open edge or a missing wall)" % [_low, float(s[10])])
 	if s.size() <= 9 and int(car.unsticks) > 0:
 		why.append("unstuck %d×" % int(car.unsticks))
 	if s.size() <= 9 and v < _v0 * float(s[5]):

@@ -139,7 +139,6 @@ galeria_wilenska.md
 gbc.md
 generation_park_xz.md
 gfk_polonia.md
-gigantami.md
 gis.md
 gmach_chemii.md
 gmach_technologii_chemicznej.md
@@ -220,7 +219,6 @@ kazimierz_sakramentki.md
 kazimierzowski.md
 kemal.md
 kiersnowska.md
-kino_muranow.md
 kladka.md
 klif.md
 klinika_dermatologiczna.md
@@ -496,13 +494,11 @@ slominskiego7.md
 sluzki_dom_generalny.md
 smolna38.md
 sobieski.md
-sobor_magdaleny.md
 socjologii.md
 solec_dom.md
 solec_residence.md
 sp_210.md
 spektrum.md
-spire.md
 srodmiescie.md
 stacja_dializ.md
 stacja_muzeum.md
@@ -549,7 +545,6 @@ tyszkiewicz_potocki.md
 uczennice_boskiego_mistrza.md
 ufficio_primo.md
 ujazdowski.md
-ujazdowskie47.md
 ujazdowskie_row1.md
 ujazdowskie_row2.md
 underpass-emilii-plater.md

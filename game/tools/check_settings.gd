@@ -41,7 +41,7 @@ func _initialize() -> void:
 	fresh.load_file()
 	var defaults := fresh.controls == 1 and fresh.traffic == Settings.DEFAULT_TRAFFIC and fresh.quality == Settings.AUTO \
 			and fresh.master == 1.0 and fresh.music == 1.0 and fresh.effects == 1.0 and not fresh.perf and fresh.classic_follow \
-			and fresh.fps == 60 and fresh.style == 0 and not fresh.zone_cap and fresh.handling == 0 and is_equal_approx(fresh.character, Settings.CHARACTER_DEFAULT) \
+			and fresh.fps == 60 and fresh.style == 0 and not fresh.zone_cap and fresh.handling == 1 and is_equal_approx(fresh.character, Settings.CHARACTER_DEFAULT) \
 			and not fresh.text_large and not fresh.calm and not fresh.color_safe and fresh.vibration and fresh.stop_assist \
 			and not fresh.left_handed and not fresh.auto_pour and not fresh.lane_assist and fresh.pads == Settings.PADS_SLIDER and fresh.view == Main.FollowCamera.START_VIEW and fresh.pitch == 30.0 and fresh.camera_view == Main.FollowCamera.VIEW_RISING \
 			and fresh.collide == Settings.DEFAULT_COLLIDE and fresh.soft_fences == Settings.DEFAULT_SOFT and fresh.arrow == 0 \
@@ -116,7 +116,7 @@ func _initialize() -> void:
 	a.style = 3
 	a.grade = 1  # Neon by choice (Warsaw is the default, F 2026-11-15)
 	a.zone_cap = true
-	a.handling = 1
+	a.handling = 0  # arcade by choice (Realnie is the default since 2026-12-21) survives
 	a.collide = 3  # firm and hard fences by choice (mid and breakable are the defaults since 2026-11-16) survive
 	a.soft_fences = false
 	a.character = 0.8
@@ -155,7 +155,7 @@ func _initialize() -> void:
 		same = false
 	# H1: saves from before the „Charakter jazdy" slider: Sport is its right end, Cruise the new
 	# default, Grounded Realnie, and a moved sensitivity shifts it by half its offset.
-	for row: Array in [[1, 0.5, 1.0, 0], [0, 0.5, Settings.CHARACTER_DEFAULT, 0], [2, 0.5, Settings.CHARACTER_DEFAULT, 1], [0, 0.9, Settings.CHARACTER_DEFAULT + 0.2, 0]]:
+	for row: Array in [[1, 0.5, 1.0, 1], [0, 0.5, Settings.CHARACTER_DEFAULT, 1], [2, 0.5, Settings.CHARACTER_DEFAULT, 1], [0, 0.9, Settings.CHARACTER_DEFAULT + 0.2, 1]]:
 		var old := ConfigFile.new()
 		old.set_value("game", "handling", row[0])
 		old.set_value("game", "sensitivity", row[1])
@@ -293,6 +293,7 @@ func _initialize() -> void:
 		if FileAccess.file_exists(f):
 			DirAccess.remove_absolute(ProjectSettings.globalize_path(f))
 	ok = _check_tint() and ok
+	ok = _check_emergency_lenses() and ok
 	ok = _check_beacons() and ok
 	await process_frame
 	ok = _restore_defaults() and ok
@@ -330,6 +331,35 @@ func _check_tint() -> bool:
 	A.color_safe = was
 	print("colour-safe tint: %s (%d greens -> blue, %d reds -> vermilion, %d others kept)" % ["OK" if good else "WRONG",
 			greens.size(), reds.size(), others.size()])
+	return good
+
+
+## Calm and colour-safe reach the emergency roof lenses (LC-L01, 20 Dec): actor.gdshader draws them
+## and reads only the shader global `access_lights`, so Access.apply must hand both settings over
+## (Calm: steady lenses like police.gd's halos; colour-safe: the red lens white), and the shader must
+## gate its flash on that global. Before the fix the halos went steady while the bar kept flashing.
+func _check_emergency_lenses() -> bool:
+	var A := preload("res://scripts/access.gd")
+	var was := [A.calm, A.color_safe]
+	var good := true
+	var on := Settings.new()
+	on.calm = true
+	on.color_safe = true
+	A.apply(on)
+	var on_got: Vector2 = A.lights_pushed
+	good = good and on_got == Vector2(1, 1)
+	var off := Settings.new()
+	A.apply(off)
+	var got: Vector2 = A.lights_pushed
+	good = good and got == Vector2(0, 0)
+	var src := FileAccess.get_file_as_string("res://shaders/actor.gdshader")
+	var gated := src.contains("global uniform vec2 access_lights") and src.contains("access_lights.x > 0.5") \
+			and src.contains("access_lights.y > 0.5")
+	good = good and gated
+	A.calm = was[0]
+	A.color_safe = was[1]
+	A.push_lights()
+	print("emergency lenses follow Calm/colour-safe: %s (global on %s then off %s, shader gated %s)" % ["OK" if good else "WRONG", on_got, got, gated])
 	return good
 
 
@@ -516,9 +546,9 @@ func _check_howto() -> bool:
 	vp.size = Vector2i(2532, 1170)
 	vp.disable_3d = true
 	root.add_child(vp)
-	var panel: Control = SettingsPanel.new()
-	panel.pt = 3.0
-	vp.add_child(panel)
+	var hud := Main.Hud.new()
+	vp.add_child(hud)
+	var panel: Control = hud.settings_panel
 	panel.open({"controls": 1, "follow": true, "pads": 1})
 	await process_frame
 	var on := [true]
@@ -544,7 +574,9 @@ func _check_howto() -> bool:
 	panel.open({"controls": 1, "pads": 1})  # replay closes the card
 	var old_lang := Lang.code
 	var old_pad := Gamepad.last_pad
-	for pad: bool in [true, false]:
+	for mode: String in ["pad", "keys", "touch"]:
+		var pad := mode == "pad"
+		hud.set_keys_mode(mode == "keys", false)
 		Lang.code = Lang.EN if pad else Lang.PL
 		Gamepad.last_pad = Gamepad.last_other + int(pad)
 		var state := {"controls": 0 if pad else 1, "pads": 0, "follow": true}
@@ -556,7 +588,7 @@ func _check_howto() -> bool:
 				panel.open(state)
 				await process_frame
 			var scroll := panel._howto.get_parent() as ScrollContainer
-			var words := SettingsPanel.howto_word("pad_point" if pad else ("gas" if DisplayServer.is_touchscreen_available() else "keys"))
+			var words := SettingsPanel.howto_word("pad_point" if pad else ("keys" if mode == "keys" else "gas"))
 			var line := panel._howto.get_child(1) as Label
 			good = good and panel.page() == "howto" and line.is_visible_in_tree() and line.text == Lang.pick(words[0], words[1])
 			good = good and panel._howto.find_children("tips_replay", "Button", true, false).size() == 1

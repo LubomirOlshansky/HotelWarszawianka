@@ -34,6 +34,7 @@ after the scale-up, so they stay sharp and need no 3D transparency.
 | `map_edge.gdshader` | Land past the map edge |
 | `panel.gdshader` | W4 and W5 of the walls look: every light fence and hedge (W5: all light rows but the tram's railing) as instanced 2 m panels (one `Panels` MultiMesh a sector, `barrier_look` `panels` only): posts, rails, bars and a tint fill by the pixel rule (`panel_rule.gd`), the row's numbers from a rows texture, `discard` holes (`tiers.gd` panel_holes), no shadow; W5: sagging and leafy tops, closed rows (wood, hoarding, hedges) with joints and no holes, leaves on a green fence, the gap (squashed in vertex) and a wood gap's two boards; 3 of the lit budget |
 | `poster.gdshader`, `led_screen.gdshader`, `spire_*.gdshader`, `event_fog.gdshader` | Single landmarks and events |
+| `chain_front.gdshader` | The chain stores' fronts (one `ChainFronts` mesh a sector, `front_kit.gd` boxes, both city paths): own colour, lit glazing and glowing word and mark at night, cut by the see-through ghost with the wall they hang on (OP21-F1; `main.gd` feeds it through `map_builder.gd` `ghost_extras()`), no shadow |
 | `wall_mark.gdshader` | W9 of the walls look: the words painted on walls and the hoardings' banners (one `Slogans` mesh a sector, `barrier_look` `typed` and `panels` only; `wall_marks.gd` draws the atlas): poster.gdshader's day look with no emission (paint darkens at night with its wall), holed and ghosted with the wall as building.gdshader is (`main.gd` sets its values); no shadow; 14 of the lit budget |
 | `post.gdshader`, `vhs.gdshader` | Full-screen passes |
 | `title.gdshader`, `chrome.gdshader`, `solo.gdshader` | Title screen, wordmark, landmark review look |
@@ -60,8 +61,12 @@ element: [night.md](night.md) (`check_night_sync`).
 - `quality_keep.gd` owns sustained Auto changes, heat and session learning
   ([ADR-0035](decisions/0035-auto-live-steps-heat.md)). Both windows use measured ground play.
   Manual Low retains the governor. Other manual levels normally hold it.
-- The game clock predicts one solar sample ahead. Only the sun rotates between lighting ticks.
-  Rising uses the widest speed zoom and shallowest driving angle for directional shadow coverage.
+- The game clock predicts one solar sample ahead and holds the sun's direction until it has moved
+  `SUN_HOLD_TEXELS` (4) shadow texels, capped at `SUN_HOLD_MAX_DEG` (0.112°, so Medium's 1024 map
+  turns after one texel). Each turn redraws the shadow map on a new grid at a fixed
+  shimmer cost, so the hold sets how often shadows twitch, not how much (#1680 measurements).
+  Driving keeps the directional shadow fit in steps with hysteresis. Rising uses the widest speed
+  zoom and shallowest driving angle for its fit.
   Medium and High stay hard by default. `--gfx=pcf=on` tries Soft Low at their existing map sizes.
 - New extras belong in the tier table. Features never classify the device themselves.
 
@@ -71,9 +76,10 @@ element: [night.md](night.md) (`check_night_sync`).
   Measure with `--probe` at 2868x1320 on the Mobile renderer.
 - **Scripts**: all systems about 1 ms a frame on the Mac at the spawn.
 - **Adreno shader budget**: the Android driver fails to link fragment shaders past a
-  control-flow ceiling. The building shader (the lite copy differs only in its render mode) stands at 371 of 505 (`check_shader_budget`, 2026-11-30 on 54d0e72; the house types moved the facades to rows on 2026-11-26; the check prints the number, trust it over this line), and all 16 skin slots are taken (slot 1 went to Warsaw UNIT's Dragon Skin, `S_SCALES`). Prefer `step`, `mix`,
-  ternaries and `all()`/`any()` over `if`; run `check_shader_budget.gd`. The next shader change to
-  building must slim it first.
+  control-flow ceiling. The full building shader and its generated lite copy each count 352 of 505
+  after A0.5a (2026-12-20). The lite copy changes only the render mode. All 16 skin slots are taken
+  (slot 1 is Warsaw UNIT's Dragon Skin, `S_SCALES`). Prefer `step`, `mix`, and `all()`/`any()`
+  over `if`. The checker counts both variants with includes resolved.
 - **Streaming**: a frame that loads a sector at most 33 ms; the main thread per frame at most 3 ms.
 
 ## 5. Cheap ways to add things

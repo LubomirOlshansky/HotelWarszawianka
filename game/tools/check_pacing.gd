@@ -16,9 +16,9 @@ const Tour := preload("res://scripts/tour.gd")
 
 const SCRIPTS := "res://scripts"
 ## A script's own name filled from the file.
-const OWN := "static var ([A-Z_]+): [A-Za-z0-9]+ = Pacer\\.(num|span|pair)\\(\"([a-z_]+)\", \"([a-z_]+)\"\\)"
+const OWN := "static var ([A-Z_]+): [A-Za-z0-9]+ = Pacer\\.(num|span|pair|ids)\\(\"([a-z_]+)\", \"([a-z_]+)\"\\)"
 ## Any ask with a written source and key.
-const ASK := "Pacer\\.(num|span|pair)\\(\"([a-z_]+)\", \"([a-z_]+)\"\\)"
+const ASK := "Pacer\\.(num|span|pair|ids)\\(\"([a-z_]+)\", \"([a-z_]+)\"\\)"
 
 var _fails: Array[String] = []
 var _numbers := 0
@@ -39,6 +39,7 @@ func _go() -> void:
 		return
 	_expect(d.has("lengths"), "missing lengths table")
 	_sane(d)
+	_street_moments(d.get("street_moments", {}))
 	_asks()
 	_tours()
 	_unused(d)
@@ -51,6 +52,13 @@ func _go() -> void:
 		for f in _fails:
 			print("check_pacing: FAIL " + f)
 		quit(1)
+
+
+func _street_moments(config: Dictionary) -> void:
+	var lookahead: Array = config.get("lookahead", [])
+	var major_gap: Array = config.get("major_gap", [])
+	_expect(lookahead.size() == 2 and major_gap.size() == 2 and float(major_gap[0]) > float(lookahead[1]),
+			"street moments need a major quiet interval longer than a placement horizon")
 
 
 func _expect(ok: bool, what: String) -> void:
@@ -86,7 +94,13 @@ func _sane(d: Dictionary) -> void:
 			_numbers += 1
 			var v: Variant = src[k]
 			var w := "%s.%s" % [s, k]
-			if s == "reading":
+			if s == "story" and k == "rering_chapters":
+				var arc := preload("res://scripts/story_arc.gd")
+				_expect(v is Array and not v.is_empty() and v.all(func(id: Variant) -> bool: return id in arc.ids()),
+						w + " must list story chapter ids")
+			elif s == "story" and k == "rering_max":
+				_expect((v is float or v is int) and float(v) > 0.0 and float(v) == floorf(v), w + " must be a positive integer")
+			elif s == "reading":
 				_expect((v is float or v is int) and float(v) == floorf(v) and (float(v) >= 0.0 if k in ["fast", "quiet"] else float(v) > 0.0),
 						w + " must be a whole word allowance")
 			elif typeof(v) == TYPE_FLOAT or typeof(v) == TYPE_INT:
@@ -158,6 +172,8 @@ func _wanted(fn: String, source: String, key: String) -> Variant:
 			return Pacer.num(source, key)
 		"span":
 			return Pacer.span(source, key)
+		"ids":
+			return Pacer.ids(source, key)
 		_:
 			return Pacer.pair(source, key)
 

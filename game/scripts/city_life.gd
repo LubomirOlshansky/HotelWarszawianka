@@ -43,6 +43,7 @@ const PixelFont := preload("res://scripts/pixel_font.gd")
 const Crowds := preload("res://scripts/crowds.gd")
 const EggBook := preload("res://scripts/egg_book.gd")
 const Pedestrians := preload("res://scripts/pedestrians.gd")
+const WalkerIndex := preload("res://scripts/walker_index.gd")
 const BoulevardLife := preload("res://scripts/boulevard_life.gd")
 const KladkaLife := preload("res://scripts/kladka_life.gd")
 const JarmarkLife := preload("res://scripts/jarmark_life.gd")
@@ -51,6 +52,7 @@ const Props := preload("res://scripts/props.gd")
 const LaneGraph := preload("res://scripts/lane_graph.gd")
 const ScooterZones := preload("res://scripts/scooter_zones.gd")
 const DevFlags := preload("res://scripts/dev_flags.gd")
+const Sfx := preload("res://scripts/sfx.gd")
 
 ## Seconds between two ticks of the logic, and between two moves of the movers.
 const TICK := 0.5
@@ -475,6 +477,7 @@ var car: Node3D
 ## traffic.gd (its view's ground rectangle: view_centre, view_right, view_ahead, view_half), for who
 ## is on screen; null without traffic.
 var view: Node
+var _walker_index: WalkerIndex
 ## The view's focus, -> Vector3.
 var focus: Callable
 ## The game clock, -> {hour, weekday}.
@@ -1067,6 +1070,9 @@ static func clear_of_car(p: Vector2, car_at: Vector2, ahead := Vector2.ZERO) -> 
 ## The places (notebook.gd's, each with `at`), the map data (paths, trees, pois). The footway,
 ## cycle path and tree grids and Kolka's route are made in a worker thread; nothing moves before.
 func setup(places: Array, data: Dictionary, seed_value := 4404) -> void:
+	if view != null and "walker_index" in view:
+		_walker_index = view.get("walker_index") as WalkerIndex
+		_walker_index.add_publisher(_publish_walkers)  # on the index's flip to wanted, too
 	_rng.seed = seed_value
 	for p: Dictionary in places:
 		if p["at"] != Vector2.INF:
@@ -2068,13 +2074,15 @@ func tick(step: float) -> void:
 			break
 	# The movers: spawn up to the count near the view, drop the far ones.
 	var car2 := p2 if vp != Vector3.INF and not bool(veh[2]) else Vector2.INF
-	_keep(_dogs, dog_count(_hour, zone, amount), "dog", eye, car2)
+	var dogs_changed := _keep(_dogs, dog_count(_hour, zone, amount), "dog", eye, car2)
 	_keep(_riders, rider_count(_hour, amount, blvd), "rider", eye, car2)
 	_keep(_pedziks, pedzik_count(_hour, amount) if pedzik_on else 0, "pedzik", eye, car2)
 	_keep(_kerbers, kerb_count(_hour, amount) if pedzik_on and graph != null else 0, "kerb", eye, car2)
-	_keep(_runners, runner_count(_hour, run_zone, amount), "runner", eye, car2)
+	var runners_changed := _keep(_runners, runner_count(_hour, run_zone, amount), "runner", eye, car2)
 	_keep(_scoots, scoot_count(_hour, amount) if pedzik_on else 0, "scoot", eye, car2)
 	_keep_mob(eye)
+	if dogs_changed or runners_changed:
+		_publish_walkers()
 	_shown_now = _shown_bits(eye)
 	# Who is on screen, for the step's rate: inside the view's ground rectangle and VIS_MARGIN
 	# (traffic.gd's, read once), else on_screen per mover (without either: all are).
@@ -2141,6 +2149,8 @@ func tick(step: float) -> void:
 			or not _kerbers.is_empty() or not _waiting.is_empty() or not _scoots.is_empty() or not _mob.is_empty() or not _gang.is_empty()
 	if was and not _active:
 		_hide_all()
+		if _walker_index != null:
+			_walker_index.clear(WalkerIndex.Layer.CITY_LIFE)
 	if pedzik_on:
 		_scoot_tick(eye, veh, step)
 	if not veh[2] and vp != Vector3.INF:
@@ -2321,11 +2331,13 @@ func _hide_all() -> void:
 
 ## Keeps `list` at `want` movers of `kind` near the view: the far ones go, new ones start on a
 ## path SPAWN_R from the view.
-func _keep(list: Array[Mover], want: int, kind: String, eye: Vector2, car2 := Vector2.INF) -> void:
+func _keep(list: Array[Mover], want: int, kind: String, eye: Vector2, car2 := Vector2.INF) -> bool:
+	var changed := false
 	for i in range(list.size() - 1, -1, -1):
 		var m: Mover = list[i]
 		if m.p2.distance_to(eye) > NEAR_R or (list.size() > want and not _seen(m)) or m.v <= 0.0:
 			list.remove_at(i)
+			changed = true
 			_full = true  # the slots move: the next step writes everything
 	var tries := 4
 	while list.size() < want and tries > 0:
@@ -2337,7 +2349,9 @@ func _keep(list: Array[Mover], want: int, kind: String, eye: Vector2, car2 := Ve
 				_reach2 = maxf(_reach2, 10.5 * 10.5)
 				_clear_mover(m, m.kd, car2, Vector2.ZERO, false)
 			list.append(m)
+			changed = true
 			_full = true
+	return changed
 
 
 func _seen(m: Mover) -> bool:
@@ -2759,6 +2773,21 @@ func _advance(m: Mover, dt: float) -> void:
 	m.s = s
 
 
+
+func _publish_walkers() -> void:
+	if _walker_index != null:
+		_walker_index.clear(WalkerIndex.Layer.CITY_LIFE)
+		if _walker_index.wanted:
+			_index_walkers(_dogs)
+			_index_walkers(_runners)
+
+
+func _index_walkers(people: Array[Mover]) -> void:
+	for m in people:
+		var move := m.udir * m.dir * m.v if m.wait <= 0.0 else Vector2.ZERO
+		_walker_index.add(WalkerIndex.Layer.CITY_LIFE, m.p3, Vector3(move.x, 0.0, move.y))
+
+
 ## The movers' step (15 Hz near the view): each mover along its path and out of the car's way,
 ## then the dogs', the bikes' and the guests' instances. Within FAR_CAR of the car a mover steps
 ## every time; else walkers and runners (1-3 m/s: 7-40 cm a step) and far riders every other
@@ -2788,6 +2817,7 @@ func _move(dt: float) -> void:
 	_step_dogs(dt, eye, car2, ahead, full)
 	_step_list(_riders, RIDER_K, dt, eye, car2, ahead, full)
 	_step_list(_runners, RUNNER_K, dt, eye, car2, ahead, full)
+	_publish_walkers()
 	_step_list(_pedziks, PEDZIK_K, dt, eye, car2, ahead, full)
 	_step_list(_kerbers, PEDZIK_K, dt, eye, car2, ahead, full, _pedziks.size())
 	_step_list(_scoots, SCOOT_K, dt, eye, car2, ahead, full)
@@ -3818,7 +3848,7 @@ func _zajac_tick(vp: Vector3, kmh: float, flying: bool, step: float) -> void:
 		if Exposure.active != null and not line.is_empty():
 			Exposure.active.record_line(&"city_life", &"runners", zajac_cheers, dialogue, anchor, true, "zajac")
 	if sfx != null and car != null:
-		sfx.horn(car.global_position + car.global_transform.basis.z * 18.0)
+		sfx.horn(car.global_position + car.global_transform.basis.z * 18.0, Sfx.HornReason.SCRIPTED)
 	# This run's start window is checked by _kolka_clock; E29 can pay as long as the run is underway.
 	var paid := _fire("e29")
 	zajac_paid += int(paid)
@@ -4668,6 +4698,8 @@ static func kukuryznik_mesh() -> ArrayMesh:
 
 
 func _exit_tree() -> void:
+	if _walker_index != null:
+		_walker_index.clear(WalkerIndex.Layer.CITY_LIFE)
 	if soak:
 		print("life: soak done %.1f min · dogs met %d · riders met %d · overlaps %d · closest %s" % [t / 60.0, met_dogs, met_riders,
 				overlaps, "%.2f m" % closest if closest < INF else "-"])

@@ -834,6 +834,7 @@ func _start_grid() -> void:
 	_show_race(true)
 	_update_rings()
 	stage = Stage.COUNTDOWN
+	race_committed.emit()
 	_count = COUNT + 0.6
 	clock_t = 0.0
 	_stage_t = 0.0
@@ -933,7 +934,7 @@ func _show_marina() -> void:
 		buttons.append(String(f["short"]))
 	buttons.append("WYŚCIG")
 	show_card(["PRZYSTAŃ · wybierz łódź", "MARINA · pick a boat"], ["Rekin X: skuter. Srebrna Strzała: elektryczna. Czarna Pantera: offshore, najszybsza, ponad 70 km/h.",
-			"Rekin X: jet ski. Srebrna Strzała: electric. Czarna Pantera: offshore, the fastest, over 70 km/h."], buttons, CARD_LIFE, false, FREE_COLOUR)
+			"Rekin X: jet ski. Srebrna Strzała: electric. Czarna Pantera: offshore, the fastest, over 70 km/h."], buttons, CARD_LIFE, false, FREE_COLOUR, true)
 	_log("marina card")
 
 

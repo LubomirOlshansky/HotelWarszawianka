@@ -846,6 +846,7 @@ func start_race(i: int, finish := {}) -> void:
 	escape_bonus = false
 	state = State.CHALLENGE
 	_stage_t = 0.0
+	race_committed.emit()
 	start()
 	hud.hide_challenge()
 	hud.hide_pill()
@@ -1151,7 +1152,7 @@ func _run_tick(dt: float) -> void:
 			_track(dt)
 			if state == State.RACE:
 				_route_tick(dt)
-				if final_on:
+				if final_on or (_racer != null and not _racer.no_cut.is_empty()):
 					_plan_tick()
 
 
@@ -1590,6 +1591,8 @@ func rematch() -> bool:
 
 ## The kit's end of a run (its card is already down): cruising again, the rescue calls free.
 func _ended() -> void:
+	if _race_session != null:
+		traffic.use_race_traffic(_race_session, false)
 	state = State.CRUISE
 	_rest_t = PROMPT_REST
 
@@ -2398,6 +2401,7 @@ func start_final() -> void:
 	escape_bonus = false
 	state = State.CHALLENGE
 	_stage_t = 0.0
+	race_committed.emit()
 	start()
 	hud.hide_challenge()
 	hud.hide_pill()

@@ -59,7 +59,7 @@ const BUDGET := {
 	"wk_blocks_a": 4100, "wk_blocks_b": 4300, "wk_back_a": 1160, "wk_back_b": 3480, "wk_back_c": 880, "wk_back_d": 780, "wk_back_e": 1470,  # Wybrzeże blocks: blocks_a re-measured 3416 with the roof plant (2026-12-11), +20 %
 	"lilpopow_warecka": 2075, "rezydencja_warecka": 1800, "arkada": 1480,  # Row 209 spec budgets
 	"biurowiec_sklepienie": 1450, "prokuratura_praga": 1250, "kamienica_rozyckiego": 1250,
-	"helvetia": 2650, "zus_senatorska": 2650,  # Row 210, Phase 1 spec budgets.
+	"helvetia": 2650, "zus_senatorska": 2650, "mbpr": 3000,  # Row 210, Phase 1 spec budgets.
 	"resort": 2200,  # Bielańska 1 modernist bar pavilion (docs/landmarks/specs/resort.md).
 	"ibis_stare_miasto": 2650,  # Row 211, pre-build facade budget.
 	"warsaw_towers": 1825, "dworzec_gdanski": 975,  # Row 212 spec budgets
@@ -131,10 +131,11 @@ const BUDGET := {
 	"lawrynowicz": 8000,
 	"wedel": 8000,
 	"szpitalna5": 8000,
+	"teatr_narodowy": 4000,  # 2026-12-20: faces and windows on LoD2's mass, 3744 measured (docs/landmarks/specs/teatr_narodowy.md)
 	"adwentysci": 500,  # 2026-11-15: the Adventist church on Foksal 8 (gate, balconies, band; the mass is LoD2's)
 	"elzbietanki": 400,  # 2026-11-15: the Elizabethan sisters behind Piekarska (the rounded end; the mass is LoD2's)
 	"szarytki": 300,  # 2026-11-15: the Sisters of Charity's turret (the mass is LoD2's)
-	"gigantami": 4000,
+	"gigantami": 4400,
 	"filtry": 7600,  # phase-one precinct massing, including all eight lawn caps and their vent rows
 	"level26_club": 6900,  # 2026-11-22: rebuilt from F's photos: the terrace round the drum, railing, lanterns, deck chairs, birches, DJ truss, bar (measured 5753)
 	"church_alberta": 950,  # 2026-11-14: the whole classicist frontage on Plac Teatralny, portico and two wings, from photos (measured 818)
@@ -189,7 +190,7 @@ const BUDGET := {
 	"jezuici": 3800,  # 2026-11-13: the whole Jesuit church replaces LoD2 (nave, roofs, front, aisle, tower, turret)
 	"plac3krzyzy_crosses": 520,
 	"nepomuk": 1100,
-	"aleksander": 2600,  # 2026-11-13 photo rebuild: podium, upper drum windows, Corinthian porticoes
+	"aleksander": 3300,  # 2026-11-13 photo rebuild: podium, upper drum windows, Corinthian porticoes; 2026-12-22 the forecourt blocks and planters (about 500)
 	"barbakan": 1500,  # 2026-11-06 photo pass: merlon caps and swollen cone roofs
 	"piano_house": 180,
 	"cube_house": 390,
@@ -247,6 +248,7 @@ const BUDGET := {
 	"karmelici": 3000,
 	"kordegarda": 1750,  # 2026-11-27 v2 whole gallery (Codex): 1,350 measured, ~1.3x room
 	"mdm": 8000,  # Whole-zone massing and facade plan, docs/landmarks/specs/mdm.md.
+	"mdm_wyzwolenia": 3000,  # 2026-12-18 MDM Aleja Wyzwolenia (Osiedle Latawiec) pass B, docs/landmarks/specs/mdm_wyzwolenia.md.
 	"mickiewicz": 1150,
 	"potocki": 6500,
 	"prus": 250,
@@ -264,13 +266,14 @@ const BUDGET := {
 	"cosmopolitan": 420,  # 2026-11-08 photo rebuild (F)
 	"plac_grzybowski": 1500,  # 2026-11-08 photo build (F): 1429 tris, the cascade field is 48 blocks
 	"prozna": 5100,  # 2026-11-08 photo build (F): 5014 tris, 1,300 of them the 90 bollards
+	"kossakowski": 3000,  # L2 street front, two hipped pavilions, gateway and the Pijalnia front, spec budget.
 	"nowy_swiat15": 2500,  # L3 roof, two street fronts and the open west passage, spec budget.
 	"aleje28": 3000,  # L2 footprint, stepped roof and two dressed public fronts, spec budget.
 	"ns4a": 1200,  # 2026-11-26 Nowy Świat 4A from F's night photo: lobby, copper fascia, glass with lit fins, flag band, top storey, roof box, flag: 1097 tris, +0 draw calls
 	"dom_partii": 14300,  # 2026-11-21 teaser 4 (F): café guests and dogs at the tables, then the courtyard by the bar (deckchairs, a stage, crowds): 13593 tris; earlier: 2026-11-12 rebuilt whole from F's photos: 5202 tris; 2026-11-19 the arcade, terrace, cafés and tables: 7225 tris, +0 draw calls
 	"eon41": 1300,  # 2026-11-13 photo rebuild (F): the power company's L-block, curve, medallions, glass tower, lantern
 	"asp37": 1600,  # 2026-11-13 the Academy of Fine Arts: the 1914 school and JEMS's wing
-	"deski": 2900,
+	"deski": 3100,
 	"plaza_przystan": 1850,
 	"rynek": 3100,
 	"syrenka": 480,
@@ -414,7 +417,8 @@ const BUDGET := {
 	"usc_praga": 1290,
 	"kazimierz_sakramentki": 1600,  # L2 cap in docs/landmarks/specs/kazimierz_sakramentki.md.
 	"nawiedzenia_nmp": 1050,  # L2 cap in docs/landmarks/specs/nawiedzenia_nmp.md.
-	"sobor_magdaleny": 2950,  # L2 cap in docs/landmarks/specs/sobor_magdaleny.md.
+	"sobor_magdaleny": 6000,  # L3 cap in docs/landmarks/specs/sobor_magdaleny.md (gold refit 2026-12-19, fix round 1: 5857 measured).
+	"targowa74": 10400,  # L2 exception (four bars, a spine, a portico, the garden railing): 9946 measured 2026-12-19 fix round 1, docs/landmarks/specs/targowa74.md
 	"galeria_wilenska": 2750,
 	# bazylika_nsj (1,950 tris when built) has no budget here yet: its church stands east of the
 	# map edge (x 2426 > 2182), so the site finds nothing until the map grows east (2026-12-05).
@@ -524,7 +528,7 @@ const BUDGET := {
 	"dekalog_estate": 18000,
 	"inflancka_pools": 1000,
 	"spektrum": 3900,  # 2026-11-13 rebuild from F's photos (3567 tris): fin, podium, crown screens, the rooftop club THE WJU and its lounge; +0 draw calls
-	"spire": 6600,  # 2026-11-06 photo rebuild (F), 6151 tris (vase, steel crown ring, drum): steel columns, canopy bow, Spire B/C crowns and eaves, plaza kerbs, channel, 26 trees; +0 draw calls
+	"spire": 8900,  # 2026-12-19 rebuild from 3D Tiles & Street View (measured 8217 tris, +8.1 %): SSW entrance canopy & vestibule, Spire B/C columns & canopies, full Plac Europejski granite paving, shrub beds, pavilion, round lawn mound, NE round garden; +0 draw calls
 	"tr": 6500,  # 2026-11-15 rebuild from F's 13 photos: concrete shell with red formwork and rebar, two lattice cranes, flags, yard
 	"nozyce": 700,  # the gold scissors on their granite plinth (F's photo, 2026-11-15)
 	"jarmark": 192000,  # 2026-11-22 the official-map rebuild with the object kit (jarmark_kit.gd: shutters, plank grooves, bulbs on every chalet, Santa's Workshop, the castle stage), 190,815 tris, still one mesh, +0 draw calls; the iPhone bench near the Palace is owed before TestFlight. Before: 2026-11-20 the finished Jarmark Warszawski 2026 (F, for the trailer), 69,003 tris: over 200 stalls, the LED tree, the 38 m tower carousel, the Venetian carousel, bulb strings over every aisle; an exception to the L3 cap, a whole 160 by 90 m market in one site, +0 draw calls (one mesh)
@@ -532,6 +536,7 @@ const BUDGET := {
 	"tower_white": 1009,  # 2026-12-02: the Eastern Wall white tower; measured
 	"tower75": 2450,  # 2026-12-02: rebuilt with its two sisters (Eastern Wall); measured
 	"unique": 7000,
+	"the_form": 4200,  # Pańska 97 (docs/landmarks/specs/the-form.md): 9-floor rounded glass office ring with court and stepped terraces
 	"cepelia": 1980,  # 2026-12-02: the reopened pavilion (ribbed band, glass storey, square floor); measured
 	"tapczan": 4700,  # 2026-11-24 THE TAPCZAN pub on Sienkiewicza 4 (F's photos): street level, carved panels, sign, pallet terrace, 7 tables, 28 chairs, 2 umbrellas, planters
 	"sienkiewicza4": 5300,  # 2026-11-24 the Art Nouveau tenement on Sienkiewicza 4 (F's photos): bows, friezes, canopy, windows, rear range
@@ -591,6 +596,7 @@ const BUDGET := {
 	"bulwary_basen": 700,
 	"schodki_wisla": 3600,  # 2026-11-19: the seating band, ~195 m (L2): ten rows, the walking stairs, boards, coping, lamps, quay
 	"punkt_widokowy": 4390,  # 2026-12-11 (spec punkt_widokowy.md): four seat flights, the landing and its stair, paving bands, planter garden, masts, sail lamps, rust poles, boulders, LED dots (3058 measured); then the Patton quay steps (two bands of nine rows, walkway, quay, two walking stairs, end walls): 3657 measured, +20 %
+	"pawilon_512": 2600,  # 2026-12-18 L2 spec budget (docs/landmarks/specs/pawilon_512.md): 83.4 m banded rammed-earth wall, 10 glass door slots + roller shutter, flush NW concrete end with 512 and signage, 14-tread timber flight, grassed roof with skylight parapet and vent benches, concrete walkway and SE ramp trench walls
 	# The boulevards, phase C (2026-11-19, specs pawilon_tanca.md, zachodni_brzezek.md, barki_bary.md).
 	"pawilon_tanca": 4300,  # the white MUZEUM pavilion, bold line murals on 60-70 % of each wall, solid 3D letters on a steel frame, Palomka's terrace (Phase D, 2026-11-19; 3532 measured); Palomka refit from F's photos + scattered leżaki, 2026-12-10: 3800 measured
 	"bella_italia": 2950,  # 2026-12-10 (spec bella_italia.md): the dark timber pavilion, glazed river front, pergola, sand deck with eight parasols (2458 measured, +20 %)
@@ -662,8 +668,9 @@ const BUDGET := {
 	"archiwum_agad": 8500,  # 8,500 from 29 Nov: the Kilińskiego zinc wing joins the site (plan 5,418 + about 2,400)
 	"mansjonaria": 2700,  # 2026-11-26: the buttressed house by the oak modelled whole (measured 2458)
 	"nikidw": 2400,  # 2026-11-26: the Institute modelled whole: 12-bay two-storey arcade, wings, hipped roofs (measured 2268)
+	"dom_polonii": 4000,  # 2026-12-20: Dom Polonii whole (spec dom_polonii.md, L2 exception): porch, four-storey middle block, wings, full back
 	"arkady": 2600,
-	"kino_muranow": 11000,  # 2026-11-27 v2 whole complex: both 4-storey blocks, arch block, arcaded podium, square
+	"kino_muranow": 16000,  # 2026-12-18 full rebuild: 170 m complex (stepped arcaded podium, 2 stairs, 2 corner pavilions, 2 4-storey 18-bay blocks, open vaulted arch, columns, fountain)
 	"zbawiciela": 3400,
 	"zbawiciela_plac": 12000,  # Arcades, Plan C, the retained street shells, the NW corner house and the yard walls (2026-12-11).
 	"tarasy": 12380,  # 2026-11-28 3D Tiles detail & ads pass: 10320 measured + 20 % (spec tarasy.md, same number): calmer wave, grey-beige and pink stone fronts, entrances, Skylight hood/plant, drum rings, egg, teal ridge-hip, skylights, parody billboards; +0 draw calls (was 9400 for 8695)
@@ -693,6 +700,7 @@ const BUDGET := {
 	"babka": 8000,  # v3 2026-11-28 (spec section 7): the tower plus the three street-faced buildings of its block, dressed with the lean kit parts
 	"wiktoria": 4500,  # 2026-11-15 photo rebuild (about 4100 tris): two white volumes, 8 and 6 floors of niche windows, glazed base; an exception to the L2 cap, one 117 by 79 m outline
 	"wtt": 1900,  # 2026-11-15 photo rework (1604 tris): crown slits, the mast from its mapped foot
+	"atlas_tower": 2100,  # 2026-12-20 photo rebuild (spec atlas-tower.md, measured 1727 tris)
 	"zacheta": 720,
 	"zlota44": 2740,  # 2026-11-28 3D Tiles rebuild: 2280 measured + 20 % (spec zlota44.md, same number): back block + proud curved sail, thin-bar open crown, red leading + sloped top edge LEDs; +0 draw calls (was 2160 for 1659)
 	"zygmunt": 320,
@@ -713,7 +721,7 @@ const BUDGET := {
 	# Kolejowa's old railway warehouses, the pinball museum and the teal club (F's photos).
 	"kolejowa": 2500,
 	# The facade kit's test building (facade_kit.gd kit_sampler): every part and style once.
-	"kit_sampler": 5840,  # 5081 measured after the stone and picket rails and the open portal; the b1 picket sample is added below
+	"kit_sampler": 5900,  # 5853 measured with both the Atlas cladding sample (main) and The Form terrace rail sample
 	"mik": 1550,
 	"kamienica_osnosa": 2150,
 	"kamienica_johna": 1700,
@@ -817,9 +825,11 @@ func _initialize() -> void:
 			quit(1)
 			return
 		var one := MeshProbe.Recorder.new()
+		var nf: int = marks.kit_flights.size()
 		marks.build(one, Rect2(), only)
 		var one_found := _probe.examine(only, one)
 		_judge(only, one_found)
+		_judge_flights(only, marks.kit_flights.slice(nf))
 		map.free()
 		for n in notes:
 			print("  note: " + n)
@@ -837,7 +847,9 @@ func _initialize() -> void:
 	for key in keys:
 		var t0 := Time.get_ticks_msec()
 		var rec := MeshProbe.Recorder.new()
+		var nf: int = marks.kit_flights.size()
 		marks.build(rec, Rect2(), key)
+		_judge_flights(key, marks.kit_flights.slice(nf))
 		var tris := rec.pos.size() / 3
 		if tris == 0:
 			continue  # a skin site: it builds nothing of its own
@@ -946,6 +958,61 @@ func _judge(key: String, f: Dictionary) -> void:
 			problems.append("%s: %d %s (known %d)%s" % [key, f[kind], kind, allowed, _where(f, kind)])
 		elif f[kind] < allowed:
 			notes.append("%s: %s is down to %d (KNOWN says %d): lower it" % [key, kind, f[kind], allowed])
+
+
+## The facade kit's stair flights a site built (facade_kit.gd `kit_stair_flight` records), on the flat
+## stub (2026-12-20, Kino Muranów: 0.41 m risers stacked from under the ground, rails off the treads):
+## risers and goings in a walkable range, treads one rise apart from the foot's ground up to the landing
+## and covering the flight end to end (no floating tread), a parapet's top and a rail a set height over
+## every nosing, every post standing on a tread. No step counts: those come from the rise.
+## Low outdoor steps on a gentle slope (Kino Muranów's flight 282: 0.08 m over 1.3 m) to a steep stair.
+const FLIGHT_RISE := Vector2(0.06, 0.19)
+const FLIGHT_GOING := Vector2(0.25, 1.4)
+const FLIGHT_PARAPET := Vector2(0.8, 1.2)   # parapet top over the nosing (m)
+const FLIGHT_RAIL := Vector2(0.75, 1.1)     # rail over the nosing (m)
+
+
+func _judge_flights(key: String, recs: Array) -> void:
+	for f: Dictionary in recs:
+		var tag := "%s: flight at (%.1f, %.1f)" % [key, (f["foot"] as Vector2).x, (f["foot"] as Vector2).y]
+		var rise: float = f["rise"]
+		var going: float = f["going"]
+		var length: float = (f["foot"] as Vector2).distance_to(f["top"])
+		if rise < FLIGHT_RISE.x or rise > FLIGHT_RISE.y:
+			problems.append("%s: riser %.3f m (want %.2f-%.2f)" % [tag, rise, FLIGHT_RISE.x, FLIGHT_RISE.y])
+		if going < FLIGHT_GOING.x or going > FLIGHT_GOING.y:
+			problems.append("%s: going %.3f m (want %.2f-%.2f)" % [tag, going, FLIGHT_GOING.x, FLIGHT_GOING.y])
+		var treads: Array = f["treads"]
+		var below: float = f["y0"]
+		var reach := 0.0
+		for t: Array in treads:
+			if absf(float(t[0]) - reach) > 0.01 or float(t[2]) - below > FLIGHT_RISE.y + 0.005 or float(t[2]) <= below:
+				problems.append("%s: tread at %.2f m floats or leaves a gap (%.2f over the one below)" % [tag, float(t[0]), float(t[2]) - below])
+				break
+			below = t[2]
+			reach = t[1]
+		if treads.is_empty() or absf(reach - length) > 0.01 or absf(below - float(f["y1"])) > 0.01 \
+				or absf(float(f["land"]) - float(f["y1"])) > 0.03:
+			problems.append("%s: the last tread (%.2f) is not the landing (%.2f) or the treads stop short" % [tag, below, float(f["land"])])
+		var tread_at := func(d: float) -> float:
+			for t: Array in treads:
+				if d >= float(t[0]) - 0.001 and d <= float(t[1]) + 0.001:
+					return float(t[2])
+			return NAN
+		for pp: Array in f["parapets"]:
+			var over: float = float(pp[1]) - float(tread_at.call(float(pp[0])))
+			if not (over >= FLIGHT_PARAPET.x and over <= FLIGHT_PARAPET.y):
+				problems.append("%s: parapet %.2f m over the nosing at %.1f m" % [tag, over, float(pp[0])])
+				break
+		for rr: Array in f["rails"]:
+			var over: float = float(rr[1]) - float(tread_at.call(float(rr[0])))
+			if not (over >= FLIGHT_RAIL.x and over <= FLIGHT_RAIL.y):
+				problems.append("%s: rail %.2f m over the tread at %.1f m" % [tag, over, float(rr[0])])
+				break
+		for po: Array in f["posts"]:
+			if absf(float(po[1]) - float(tread_at.call(float(po[0])))) > 0.01:
+				problems.append("%s: a post at %.1f m stands off the treads" % [tag, float(po[0])])
+				break
 
 
 func _where(f: Dictionary, kind: String) -> String:

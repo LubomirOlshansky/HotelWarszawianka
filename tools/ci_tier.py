@@ -68,6 +68,10 @@ LANDMARK_SCRIPTS = [
     "powisle_houses", "roof_dress", "tenement_trim", "osm_roofs", "old_town_roofs", "tarasy_screen",
     "spire_motion", "skwer_zlota", "plac_pieciu_rogow", "ratusz_hub", "rail_yard", "park_props_life",
     "park_props_play", "park_props_water", "patelnia", "places", "place", "first_scene", "tamka",
+    # Not city objects, but the landmark check runs them: it flies the helicopter at every site and
+    # picks rescue spots on them. #1825 changed heli.gd as `code`, so its own run left the check out
+    # and main went red (2026-12-21). `group_script_gaps` keeps this list honest.
+    "heli", "rescue_places",
 ]
 LANDMARKS = ["game/scripts/%s.gd" % name for name in LANDMARK_SCRIPTS] + [
     "game/scripts/landmarks/*.gd",  # TD-10: landmarks.gd's area files
@@ -136,7 +140,7 @@ STEP_SECONDS: dict[str, int] = {
     # quick (15 s and over)
     "architecture": 24, "barrierlook": 51, "boatrace": 30, "callcards": 49, "chairrace": 150, "devflags": 25,
     "drift": 77, "drift-event": 22, "edge": 16, "fans": 15, "hud": 27, "jobplay": 54, "meshq1": 372, "meshq2": 459, "meshq3": 359,
-    "packs": 17, "padel": 83, "placescripts": 108, "postpasses": 19, "racebench": 88, "raceline": 24,
+    "opening-drive": 60, "packs": 17, "padel": 83, "placescripts": 108, "postpasses": 19, "racebench": 88, "raceline": 24,
     "raceplanner": 18, "rivals": 25, "sites": 39, "tapczan": 15, "turntable": 15,
     # the map groups split in parts
     "finite": 929, "lanedrive": 528, "drift-quest": 436,
@@ -313,6 +317,20 @@ def verify_cases() -> list[str]:
     return [n for n in re.findall(r"^\t\t([a-z0-9][a-z0-9-]*)\)", block, re.M) if n != "ios"]
 
 
+def group_script_gaps(group: str) -> list[str]:
+    """Game scripts a CI group's check scripts load by path whose own change wouldn't run that group."""
+    _rest, arms = _without_cases((ROOT / "tools" / "verify.sh").read_text(encoding="utf-8"))
+    gaps = set()
+    for step in steps()[group]:
+        for tool in re.findall(r"res://(tools/check_\w+\.gd)", arms[step]):
+            text = (ROOT / "game" / tool).read_text(encoding="utf-8")
+            for script in re.findall(r"load\(\"res://(scripts/[\w/]+\.gd)\"\)", text):
+                path = "game/" + script
+                if TIERS.index(tier_of(path)) < TIERS.index(group):
+                    gaps.add("%s loads %s (tier %s)" % (tool, path, tier_of(path)))
+    return sorted(gaps)
+
+
 def plan(tier: str, extra: list[str] | None = None) -> dict:
     """What the verify workflow runs for a tier (plus `extra`: new map steps, one shard of their own)."""
     groups = steps()
@@ -349,17 +367,18 @@ NIGHTLY_DEFAULT_MINUTES = 15
 # Measured on the first nightly (PR #1246's proof run, 2026-11-30, ubuntu-latest, one step's row time).
 NIGHTLY_MINUTES: dict[str, float] = {
     "beach": 9, "calls-soak": 12, "classic": 5, "coffee": 8, "crawl-run": 7, "decks-run": 6, "first10-run": 13,
-    "heli": 9, "kebab": 7, "lanedrive-grounded": 6, "life-soak": 7, "police-runs": 8, "police-soak": 10,
+    "heli": 9, "kebab": 7, "lanedrive-grounded": 6, "life-soak": 7, "padel3dbalancefull": 27, "police-runs": 8, "police-soak": 10,
     "race": 9, "rain": 5, "ride": 8, "ride-police": 1, "sectororder": 17, "shisha-run": 14, "splash": 9,
     "tajny-run": 7, "tapczan-run": 6, "tour-run": 8, "trzy-mosty": 7,
 }
 # Rows of the nightly known to be red on main, each with the fix thread that owns it: the summary
 # marks them "known red" and they still fail the night. Remove the line with the fix.
 NIGHTLY_KNOWN_RED: dict[str, str] = {
-    "run: first10-run": "the first race never starts (\"race could not be made in 15 tries\"); fix thread "
-                        "\"Fix the first race starting too late\" (cmsg_01Wpeh8EWgTuMb2pLZqwgbx2GdubHVmuveckS5ifmywav9)",
-    "sectororder": "sectors 0_-3, 0_-2, 3_-2 differ by build order; fix thread "
-                   "\"Make sector builds order-independent\" (cmsg_01Wpeh8EWgTuMb2pLZqwgbx2CqBCBK4hVX1SHUSx8WG4d8)",
+}
+# The date each known red line runs out (week review, 20 Dec 2026: a known red row had named an old
+# failure and a closed thread for weeks). tools/ci_health.py treats a line past its date as unowned, so
+# the daily red check asks again; renew it only with the owner's new date. At most two weeks ahead.
+KNOWN_RED_UNTIL: dict[str, str] = {
 }
 # Local steps the nightly leaves to the Mac, each with its reason (the summary lists them).
 NIGHTLY_SKIP: dict[str, str] = {
@@ -477,6 +496,7 @@ def selftest() -> int:
         (["game/scripts/landmarks/churches.gd"], "landmarks"),
         (["game/scripts/landmarks/skyline.gd.uid"], "landmarks"),
         (["game/data/courts.json"], "landmarks"),
+        (["game/scripts/heli.gd", "game/tools/check_heli_handling.gd"], "landmarks"),
         (["game/scripts/map_builder.gd"], "full"),
         (["game/scripts/map_builder.gd.uid"], "full"),
         (["game/scripts/city_barriers.gd"], "full"),
@@ -513,6 +533,9 @@ def selftest() -> int:
             failed += 1
     if plan("docs")["quick_matrix"]["include"] != [{"part": "none", "steps": ""}]:
         print("ci_tier selftest: FAIL: a docs change gets quick jobs")
+        failed += 1
+    for gap in group_script_gaps("landmarks"):
+        print("ci_tier selftest: FAIL: %s: its change must run the landmark check (add it to LANDMARK_SCRIPTS)" % gap)
         failed += 1
     # Registering checks: adding is cheap, anything else is full.
     sh = "x\n\tcase $s in\n\t\ta)\n\t\t\trun a ;;\n\t\tb)\n\t\t\trun b ;;\n\tesac\ny\n"

@@ -96,6 +96,8 @@ extends SceneTree
 
 const Sim := preload("res://scripts/chair_sim.gd")
 const Match := preload("res://scripts/chair_match.gd")
+const Floor38 := preload("res://scripts/chair3d/floor.gd")
+const Race38 := preload("res://scripts/chair3d/race.gd")
 const ChairRace := preload("res://scripts/chair_race.gd")
 const Fakes := preload("res://tools/fakes.gd")
 const GameCtx := preload("res://scripts/game_ctx.gd")
@@ -2120,10 +2122,130 @@ func _kit() -> void:
 	print("chair_race: K the activity: in, a race of %d frames to its card, out" % frames)
 	a.free()  # its pill listener would answer the visit's GO IN too
 	_visit(world, hud, car)
+	_fund38(world, hud, car)
 	vp.queue_free()
 
 
 # ---- C12 and K's visit: the staff door (PR 3a, chair-race.md 13.9) ----
+
+## Floor 38's coffee fund (review R19-G3): the lift to 38 takes nothing; a Time Trial, an Appeal or a test
+## drive starts unpaid; the visit's first Cup pays the fund once, a second Cup nothing more.
+func _fund38(world: Node3D, hud: Node, car: Node3D) -> void:
+	var wallet := SettlementWallet.new()
+	wallet.zl = 100
+	var ctx := GameCtx.new()
+	ctx.flags = {"chairs_flag": "lobby:seed:11", "chairs_log": false, "solo_site": "", "autopilot": false}
+	ctx.hud = hud
+	ctx.wallet = wallet
+	ctx.world = world
+	ctx.dialogue = Dialogue.new()
+	world.add_child(ctx.dialogue)
+	ctx.city_drawn = func(_on: bool) -> void: pass
+	ctx.vehicle = func() -> Array: return [Vector3(ChairRace.RING.x + 3.0, 0.0, ChairRace.RING.y), 0.0, false]
+	ctx.hour = func() -> float: return 12.0
+	var v := ChairRace.new()
+	if not v.install(ctx):
+		_fail("R19-G3: install refused --chairs=lobby")
+		return
+	v._car_body = car
+	world.add_child(v)
+	v.setup(world)
+	v.set_process(false)
+	v._door_tick(1.0)
+	hud.context_pressed.emit(ChairRace.PILL)
+	# The floor itself, unbuilt and out of the tree (its art never warms: the fund is the host's alone).
+	v.floor3d = Floor38.new()
+	v._three_d = true
+	v._on_floor_pressed(38, "staz")
+	for mode: String in ["trial", "appeal", "test"]:
+		v.floor3d.mode = mode
+		v._on_started(false)
+	if wallet.zl != 100 or ChairRace.slots_used(wallet, ChairRace.today()) != 0:
+		_fail("Floor 38 charged for the lift or a solo mode")
+	_cup_settlement(v, wallet)
+	v.floor3d.free()
+	v.free()
+	wallet.free()
+	ctx.dialogue.queue_free()
+
+
+func _cup_settlement(visit: ChairRace, wallet: SettlementWallet) -> void:
+	var floor: Floor38 = visit.floor3d
+	floor.mode = "cup"
+	var archive := [{"name": "Colleague", "lap": 19000, "chair": 1}]
+	wallet.keep["chair3d_laps"] = archive
+	wallet.best["chair_gp_lap_floor38_r2"] = 19.0
+	wallet.best["chair_gp_floor38_r2"] = 59.0
+	floor.prefs = Floor38.clean_prefs(wallet.keep)
+	floor.finished.connect(visit._on_finished)
+	visit.run_story = ChairRace.STORY_ID
+	var chapter := "qdone_" + ChairRace.STORY_ID
+	visit.story_finished = func(id: String) -> void:
+		wallet.intro["qdone_" + id] = 1
+		wallet.save()
+	var levels := ["specialist", "intern", "director", "intern", "specialist", "director", "specialist", "specialist"]
+	var paid := [250, 60, 60, 0, 0, 0, 0, 0]
+	for i in levels.size():
+		var level: String = levels[i]
+		var duel := i in [3, 4, 5]
+		var board_key := Floor38.cup_board_key(level, duel)
+		var keys := Floor38.cup_record_keys(board_key)
+		var before := wallet.zl
+		var respect := wallet.respect
+		visit._on_started(i > 0)
+		wallet.writes.clear()
+		var race := Race38.new({"rules": "v2", "level": level, "duel": duel,
+			"chair": 1 if i == 6 else 2, "kit": 1})
+		floor.race = race
+		floor.phase = Floor38.Phase.RACE
+		var me := race.player()
+		me.rank = 1
+		me.laps.assign([20.000 if i != 7 else 19.999, 21.0, 22.0])
+		me.finish = me.laps[0] + 43.0
+		me.stats["bonus"] = 15
+		floor._finished()
+		visit._on_finished(floor.result)  # a duplicate must not book another settlement or write
+		var slip := floor.slip
+		var keep := wallet.keep
+		var rows: Array = keep.get("chair3d_laps_v2", {}).get(board_key, [])
+		if wallet.writes.size() != 1 or wallet.zl - before != paid[i] or slip.get("total") != paid[i] \
+				or wallet.respect - respect != (50 if i == 0 else (10 if i < 3 else 0)) \
+				or slip.get("spent") != (i >= 3) or int(keep.get("chair3d_balance", 0)) != (i + 1) * 15 \
+				or floor.prefs.get("chair3d_balance") != keep.get("chair3d_balance") \
+				or ChairRace.slots_used(wallet, ChairRace.today()) != mini(i + 1, 3):
+			_fail("Cup %d %s: settlement diverged between wallet, booked slot and slip %s" % [i, board_key, slip])
+		if rows.size() != 1 or rows[0].chair != 2 or rows[0].lap != roundi(me.laps[0] * 1000.0) \
+				or roundi(wallet.best_time(keys[0]) * 1000.0) != roundi(me.laps[0] * 1000.0) \
+				or roundi(wallet.best_time(keys[1]) * 1000.0) != roundi(me.finish * 1000.0) \
+				or floor.result.get("try_director") != (i == 0):
+			_fail("Cup %s: wrong board row, record, or first Specialist hint" % board_key)
+		if wallet.writes.size() == 1:
+			var snap := wallet.writes[0]
+			if snap.get_value("keep", "chair3d_laps_v2", {}) != keep.get("chair3d_laps_v2") \
+					or snap.get_value("keep", "chair3d_wins_v2", {}) != keep.get("chair3d_wins_v2") \
+					or snap.get_value("keep", "chair3d_balance", 0) != (i + 1) * 15 \
+					or snap.get_value("intro", chapter, 0) != 1 \
+					or snap.get_value("wallet", "zl", 0) != wallet.zl \
+					or snap.get_value("wallet", "respect", 0) != wallet.respect \
+					or snap.get_value("best", keys[0], 0.0) != wallet.best_time(keys[0]):
+				_fail("Cup %s: one snapshot must contain the pay, chapter, board and records" % board_key)
+		if i == 6 and slip.get("record", "") != "":
+			_fail("equal Cup times produced a record")
+		if i == 7 and not str(slip.get("record", "")).replace(",", ".").contains("0.001"):
+			_fail("the slip omitted the 1 ms Cup improvement")
+	if wallet.keep.get("chair3d_wins_v2") != {"intern": 2, "specialist": 4, "director": 2} \
+			or wallet.keep.get("chair3d_laps") != archive or wallet.best_time("chair_gp_lap_floor38_r2") != 19.0 \
+			or wallet.best_time("chair_gp_floor38_r2") != 59.0:
+		_fail("Cup settlement changed the archive or counted the wrong wins")
+	var before := wallet.zl
+	visit._floor_no = 45
+	visit._on_started(false)
+	visit._on_finished({"finished": true, "place": 1, "time": 60.0, "best_lap": 19.0, "track": "tour"})
+	if wallet.zl != before or not visit.race_view.slip.get("spent", false) \
+			or wallet.best_time(ChairRace.record_keys("tour")[0]) != 19.0:
+		_fail("a 2D race after the 3D visit did not share the spent day and keep its own records")
+	print("chair_race: Floor 38 settled all six Cup boards, then Floor 45 shared the spent day")
+
 
 ## C12, the pay table (critique-2 item 18): the day's three paid slots, the first slot's double whatever
 ## its place, a quit or a finish off the podium 0, a spent day 0, a league's first win once.

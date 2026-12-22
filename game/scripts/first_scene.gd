@@ -181,7 +181,7 @@ func build() -> void:
 			body.add_child(shape)
 		count += 1
 	_pasaz_masts(st)
-	pour(st.commit(), true, "FirstSceneProps")
+	pour(st, true, "FirstSceneProps")
 	part(body)
 
 

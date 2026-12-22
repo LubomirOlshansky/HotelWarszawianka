@@ -53,6 +53,13 @@ enum {FREE, QUEST, CHASE, FOCUS}
 enum {AMBIENT, RADIO, INFO, QUEST_LINE, ALERT}
 enum {SHOW, DEFER, DROP}
 
+## Who placed a call: a friend's call by its own clock (AUTO), a story re-ring (RETRY), one the
+## player asked for (PLAYER), or the 112 dispatcher's line (LINE). Only AUTO changes the refusal
+## streak (`declines`): the dispatcher's calls space the next call, but an unanswered one is not the
+## player turning a friend down (release gate 19 Dec: hands-off, two unanswered dispatcher calls
+## grew the gap to 600 s and no friend rang in 15 minutes; tools/verify.sh `calls-soak`).
+enum CallOrigin { AUTO, RETRY, PLAYER, LINE }
+
 const CONTEXT_NAMES := ["free", "quest", "chase", "focus"]
 const PRIORITY_NAMES := ["ambient", "radio", "info", "quest", "alert"]
 const CHANNELS := ["ticker", "toast", "note", "find", "bubble", "panel", "coach", "call"]
@@ -179,6 +186,7 @@ var _done_at := -INF
 var _card_at := -INF
 ## A call's card is up and not answered or turned down yet (`call_closed`).
 var _call_open := false
+var _call_origin := CallOrigin.AUTO
 ## Calls turned down or rung out in a row (`gap_now`); an answered one resets it.
 var declines := 0
 var calls := 0
@@ -484,8 +492,9 @@ func attention_ok() -> bool:
 
 ## A ringing card waits for free play outside the opening holds and live turns. Callers own
 ## their pacing and ground rules, and the caption budget stays available for reading decisions.
-func ring_ok() -> bool:
-	return context == FREE and not nav_turn_waiting() and not _decision_up \
+## `over_order`: the only quest on is a taken food order on its way (the caller knows), which may be rung over.
+func ring_ok(over_order := false) -> bool:
+	return (context == FREE or (over_order and context == QUEST)) and not nav_turn_waiting() and not _decision_up \
 			and not _opening_receipt and not guided and _control_s >= OPENING_CONTROL_S
 
 
@@ -1033,24 +1042,25 @@ func gap_now() -> float:
 	return maxf(CALL_GAP, minf(DECLINE_MAX, DECLINE_GAP * float(declines)))
 
 
-## A call rang just now (any caller). `card`: its card waits for an answer (`call_closed`); the
-## rescue line's pill (false) counts from its ring.
-func call_rang(card := true) -> void:
+## A call rang just now. Its origin remains attached until the card closes.
+## The rescue line's pill (card false) counts from its ring.
+func call_rang(card := true, origin := CallOrigin.AUTO) -> void:
+	_call_origin = origin
 	_call_at = clock
 	_card_at = clock
 	_call_open = card
 	calls += 1
 
 
-## The call's card went: answered (the gap again, the no's forgotten) or not (turned down, rung
-## out, taken away: the next call waits longer). The gap counts from now.
+## Closing a call starts the gap. Only an ordinary automatic call changes the refusal streak.
 func call_closed(answered: bool) -> void:
 	if not _call_open:
 		return
 	_call_open = false
 	_call_at = clock
 	_card_at = clock
-	declines = 0 if answered else declines + 1
+	if _call_origin == CallOrigin.AUTO:
+		declines = 0 if answered else declines + 1
 
 
 ## Displacement still observes card spacing, without recording a decline.
@@ -1113,3 +1123,24 @@ func summary() -> String:
 	for c: String in CHANNELS:
 		parts.append("%s %d/%d/%d" % [c, shown[c], deferred[c], dropped[c]])
 	return "messages %s: shown/deferred/dropped %s, %d waiting, %d calls (%d turned down in a row)" % [CONTEXT_NAMES[context], ", ".join(parts), _queue.size(), calls, declines]
+
+
+## Floor 38's single live ticker. Race time supplies expiry, and lower-priority arrivals drop.
+class RaceTicker:
+	enum {FLAVOUR, CHARGE, PASS, AWARD, RESULT, ALERT, HAZARD}
+
+	var text := ""
+	var priority := FLAVOUR
+	var until := 0.0
+
+	func offer(line: String, rank: int, at: float, duration := 1.6) -> void:
+		if line.is_empty() or (at < until and rank < priority):
+			return
+		text = line
+		priority = rank
+		until = at + duration
+
+	func current(now: float, status := "", status_priority := FLAVOUR) -> String:
+		if not status.is_empty() and (now >= until or status_priority >= priority):
+			return status
+		return text if now < until else ""

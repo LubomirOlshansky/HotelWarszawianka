@@ -25,6 +25,7 @@ Buttons is fine). Lift the rule only with a phone check that shows Plex draw_str
 --measure (design system v2, phase 0): every script that styles controls (a theme override), in or
 out of BASELINE, with its colour literals and theme overrides: the real size of the move to the kit.
 """
+import fnmatch
 import json
 import pathlib
 import re
@@ -43,7 +44,10 @@ OVERRIDE = re.compile(r"add_theme_(?:color|font_size|font|stylebox|constant)_ove
 # script (relative to game/scripts): colour literals it may still hold. Falls as screens move onto
 # the kit (steps 1 to 4 of the design doc); a 3D scene's own light colours count too until they
 # move to a named palette of that scene.
+CHAIR_UI = ("hud", "menu", "garage", "board_sheet", "appeal_sheet")
+
 BASELINE = {
+    **{f"chair3d/{name}.gd": 0 for name in CHAIR_UI},
     "hud.gd": 34,
     "full_map.gd": 7,
     "quests_screen.gd": 1,
@@ -78,7 +82,8 @@ GAME = ROOT / "game"
 PRESETS = GAME / "export_presets.cfg"
 FONT_LOAD = re.compile(r'(?:load|preload)\(\s*"res://addons/[^"]*\.(?:ttf|otf|woff2?)"')
 # every letter the game's three languages need beyond ASCII (Polish, Ukrainian)
-LETTERS = "ąćęłńóśźżĄĆĘŁŃÓŚŹŻ" + "абвгґдеєжзиіїйклмнопрстуфхцчшщьюяАБВГҐДЕЄЖЗИІЇЙКЛМНОПРСТУФХЦЧШЩЬЮЯ'"
+POLISH = "ąćęłńóśźżĄĆĘŁŃÓŚŹŻ"
+LETTERS = POLISH + "абвгґдеєжзиіїйклмнопрстуфхцчшщьюяАБВГҐДЕЄЖЗИІЇЙКЛМНОПРСТУФХЦЧШЩЬЮЯ'"
 
 
 def cmap(path: pathlib.Path) -> set:
@@ -115,6 +120,14 @@ def font_problems(kit: str) -> list:
     if not m or not files:
         return ["ui_kit.gd lost FONT_DIR or FONT_FILES (the v2 UI font)"]
     folder = GAME / m.group(1)
+    serif = "IBMPlexSerif-Bold.ttf"
+    serif_license = "OFL.txt"
+    if f'const WORDMARK_FONT := "{serif}"' not in kit:
+        out.append("ui_kit.gd must register IBM Plex Serif Bold for the wordmark")
+    ofl = folder / serif_license
+    if not ofl.is_file() or "SIL OPEN FONT LICENSE" not in ofl.read_text(encoding="utf-8"):
+        out.append("IBM Plex Serif Bold is missing its SIL Open Font License")
+    files.append(serif)
     if not (folder / "OFL.txt").exists():
         out.append("%s has no OFL.txt: the font's licence ships with it" % folder.relative_to(ROOT))
     for name in files:
@@ -124,17 +137,33 @@ def font_problems(kit: str) -> list:
             continue
         if not (folder / (name + ".import")).exists():
             out.append("%s has no .import file: open the project once (godot --headless --import)" % f.relative_to(ROOT))
-        lacks = [ch for ch in LETTERS if ord(ch) not in cmap(f)]
+        codepoints = cmap(f)
+        letters = POLISH if name == serif else LETTERS
+        lacks = [ch for ch in letters if ord(ch) not in codepoints]
         if lacks:
             out.append("the UI font %s lacks %s" % (name, "".join(lacks)))
     rel = m.group(1)
-    if PRESETS.exists():
-        for line in PRESETS.read_text(encoding="utf-8").splitlines():
-            if line.startswith("exclude_filter="):
-                for pat in line.split("=", 1)[1].strip('"').split(","):
-                    pat = pat.strip()
-                    if pat and re.fullmatch(re.escape(pat).replace(r"\*", ".*"), rel + files[0]):
-                        out.append("export exclude_filter %s drops the UI font %s" % (pat, rel))
+    font_paths = [rel + name for name in files + [serif_license]]
+    if not PRESETS.is_file():
+        out.append("export presets missing")
+        return out
+    for line in PRESETS.read_text(encoding="utf-8").splitlines():
+        if line.startswith("export_filter=") and line != 'export_filter="all_resources"':
+            out.append("verify UI font inclusion for the selective export preset")
+        if line.startswith("exclude_filter="):
+            patterns = line.split("=", 1)[1].strip('"').split(",")
+            for path in font_paths:
+                if any(fnmatch.fnmatchcase(path, pat.strip()) for pat in patterns):
+                    out.append(f"export exclude_filter drops {path}")
+    for name in CHAIR_UI:
+        code = (SCRIPTS / f"chair3d/{name}.gd").read_text(encoding="utf-8")
+        warm = re.search(r"UiKit\.warm_fonts\(self, \[500, 600\](.*)\)", code)
+        if not warm or (name == "menu" and "wordmark" not in warm[1]):
+            out.append(f"chair3d/{name}.gd must warm the Plex faces it draws")
+        if re.search(r'SystemFont|(?:load|preload)\([^\n]*\.ttf', code):
+            out.append(f"chair3d/{name}.gd must take its font through UiKit")
+        if IMMEDIATE.search(code):
+            out.append(f"chair3d/{name}.gd must draw text through the measured layout")
     return out
 
 
@@ -173,19 +202,33 @@ def immediate_font_problems() -> list:
 def drive_lesson_problems() -> list:
     problems = []
     hud = (SCRIPTS / "hud.gd").read_text(encoding="utf-8")
-    for name in ("_draw_coach_ticket", "_draw_lesson", "_draw_lesson_reverse_arrow"):
+    for name in ("_draw_coach_ticket", "_draw_lesson", "_draw_lesson_arrows", "_draw_lesson_swipe",
+                 "_draw_lesson_check", "_draw_lesson_reverse_arrow"):
         body = re.search(rf"^func {name}\([^\n]*\n((?:\t[^\n]*\n|\n)*)", hud, re.M)
         if body is None or IMMEDIATE.search(body[1]):
             problems.append(f"hud.gd {name} must draw lesson geometry only and keep type in Labels")
     hints = json.loads((GAME / "data/tips.json").read_text(encoding="utf-8"))["hints"]
-    for step in ("gas", "brake", "reverse"):
-        fields = {f"lesson_{step}_title": 2}
+    if re.search(r'\b(?:preload|load)\("res://scripts/first10\.gd"\)', hud):
+        problems.append("hud.gd must use the shared lesson steps without loading first10.gd")
+    fields = {"lesson_done_word": 1, "lesson_steer_arrows": 5}
+    for step in ("gas", "steer", "brake", "reverse"):
+        fields[f"lesson_{step}_title"] = 2
         fields.update({f"lesson_{step}_{mode}": 5 for mode in
                        ("gas", "point", "key", "key_point", "pad", "pad_point")})
-        for key, limit in fields.items():
-            for lang in ("pl", "en"):
-                if not 0 < len(hints.get(key, {}).get(lang, "").split()) <= limit:
-                    problems.append(f"tips.json {key}.{lang} must have 1–{limit} words")
+    for key, limit in fields.items():
+        for lang in ("pl", "en"):
+            if not 0 < len(hints.get(key, {}).get(lang, "").split()) <= limit:
+                problems.append(f"tips.json {key}.{lang} must have 1–{limit} words")
+    # STEER counts the wheel input alone (no GAS needed, F 2026-12-19): the Arrows cue names its buttons.
+    for lang, arrows in (("pl", "strzałki"), ("en", "arrows")):
+        arrow_words = hints.get("lesson_steer_arrows", {}).get(lang, "")
+        if arrows not in arrow_words:
+            problems.append(f"tips.json the STEER Arrows cue must name its buttons ({lang})")
+    for key in ("lesson_steer_gas", "lesson_steer_arrows", "lesson_steer_key", "lesson_steer_pad", "lesson_steer_point"):
+        for lang in ("pl", "en"):
+            words = hints.get(key, {}).get(lang, "")
+            if any(x in words for x in ("GAZ", "GAS", "Hold", "Trzymaj", "{rt}")):
+                problems.append(f"tips.json {key}.{lang} must not demand GAS: STEER counts the wheel alone")
     return problems
 
 
@@ -267,6 +310,8 @@ def main() -> int:
     source = ROOT / "build/polish/mockups/heli.png"
     if not art.is_file() or (source.is_file() and art.read_bytes() != source.read_bytes()):
         problems.append("art/ui/heli.png must match the supplied helicopter")
+    if not (GAME / "art/ui/car.png").is_file():
+        problems.append("art/ui/car.png (the vehicle button's car while flying) is missing")
     problems += font_problems(kit)
     problems += immediate_font_problems()
     problems += drive_lesson_problems()

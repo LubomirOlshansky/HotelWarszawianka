@@ -32,6 +32,7 @@ extends SceneTree
 ##   godot --headless --path game --script res://tools/check_crowds.gd [-- --verbose]
 
 const Landmarks := preload("res://scripts/landmarks.gd")
+const Exposure := preload("res://scripts/street_exposure.gd")
 const Crowds := preload("res://scripts/crowds.gd")
 const Notebook := preload("res://scripts/notebook.gd")
 const EggBook := preload("res://scripts/egg_book.gd")
@@ -354,6 +355,13 @@ func _check_sites(c: Crowds) -> void:
 			and Crowds.pub_level(10.0, 5, 7, false) == 0.0 and Crowds.pub_level(23.5, 2, 7, false) < 0.5
 			and Crowds.pub_level(23.5, 5, 1, false) >= 0.6 and Crowds.pub_level(23.5, 5, 7, true) <= Crowds.RAIN_OUT,
 			"Nowogrodzka: the pub crowd by hour, night, month and rain")
+	# Nowy Świat at night (F, 2026-12-18): the pavement crowds outside the Pijalnia front are sites, kept in
+	# muted clothes (the Warsaw way), none of the party palette's colours.
+	_expect(Crowds.NOWY_SWIAT_NIGHT.size() >= 3 and Crowds.NOWY_SWIAT_NIGHT.keys().all(func(id: String) -> bool:
+			return c.by_id.has(id) and bool(c.sites[c.by_id[id]].get("muted", false)) and bool(c.sites[c.by_id[id]].get("pub", false))),
+			"Nowy Świat night: %d pub spots are muted sites" % Crowds.NOWY_SWIAT_NIGHT.size())
+	_expect(Crowds.MUTED.size() >= 8 and Crowds.MUTED.all(func(col: String) -> bool: return not Crowds.BRIGHT.has(col)),
+			"Nowy Świat night: the muted palette shares nothing with the bright one")
 	_expect(Crowds.WILCZA.size() >= 5 and Crowds.WILCZA.keys().all(func(id: String) -> bool: return c.by_id.has(id)),
 			"Wilcza: %d pub spots are sites" % Crowds.WILCZA.size())
 	_expect(Crowds.PRAGA.size() >= 5 and Crowds.PRAGA.keys().all(func(id: String) -> bool: return c.by_id.has(id)),
@@ -1033,11 +1041,16 @@ func _check_campus(c: Crowds, dlg: Fakes.Dialogue) -> void:
 
 func _show_walk_umbrellas(c: Crowds, mode: String) -> void:
 	c._move_walkers()
+	var people := Exposure.exposure_points(c._walk_mmi, c._walk_buf, eye)
+	_expect(people.size() == c._walk_mm.visible_instance_count,
+			"census counts each of the rainy %s walkers once" % mode)
 	_expect(c._walk_umb.visible and c._walk_umb.multimesh.visible_instance_count > 0,
 			"S3-62 umbrellas are visible during the rainy %s walk" % mode)
 
 
 func _check_walk_hidden(c: Crowds, mode: String) -> void:
+	_expect(Exposure.exposure_points(c._walk_mmi, c._walk_buf, eye).is_empty(),
+			"census excludes the hidden %s walker batch" % mode)
 	_expect(not c._walk_mmi.visible and not c._walk_umb.visible and c._walk_umb.multimesh.visible_instance_count == 0,
 			"S3-62 no visible people or umbrellas after the rainy %s walk" % mode)
 
@@ -1060,6 +1073,11 @@ func _check_pedestrian_umbrellas() -> void:
 	_expect(twin.buffer == initial and not people._umb.visible, "S4-25 dry pedestrians leave their hidden twin buffer untouched")
 	weather.state = Weather.RAIN
 	people._process(1.0 / 60.0)
+	var ordinary := Exposure.exposure_points(people._mmi, people._buf, Vector3.ZERO, 0, Pedestrians.MAX)
+	var fixed := Exposure.exposure_points(people._mmi, people._buf, Vector3.ZERO, Pedestrians.MAX,
+			Pedestrians.MAX + Pedestrians.FIXED)
+	_expect(ordinary.is_empty() and fixed == PackedVector3Array([Vector3(1, 0, 0)]),
+			"census keeps fixed people separate from ordinary walkers when the rain twin is active")
 	_expect(twin.buffer == people._mm.buffer and twin.buffer != initial and people._umb.visible,
 			"S4-25 the first rainy frame uploads and shows the current umbrella transforms")
 	people.set_fixed(0, Vector3(2.0, 0.0, 0.0), 0.0, Color.RED, 0.5)

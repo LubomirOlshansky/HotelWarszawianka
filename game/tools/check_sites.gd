@@ -34,7 +34,7 @@ const BUDGET := {
 		# The Aleje north front for the time-and-weather reel (2026-12-13).
 		"aleje2": 3350, "aleje4": 2150, "aleje4a": 1600, "sowa": 2300, "jerozolimskie6": 1700,
 		"nordic_park": 3000,
-		"plac3krzyzy_crosses": 520, "nepomuk": 1100, "aleksander": 2600,
+		"plac3krzyzy_crosses": 520, "nepomuk": 1100, "aleksander": 3300,
 		# Frascati and Wiejska, from the pre-build site specs.
 		"frascati_3": 2300, "frascati_4": 1900, "frascati_6": 1350,
 		"frascati_8_10": 1900, "frascati_8_10a": 1400, "frascati_12": 2450,
@@ -56,7 +56,7 @@ const BUDGET := {
 		"wk_blocks_a": 4100, "wk_blocks_b": 4300, "wk_back_a": 1160, "wk_back_b": 3480, "wk_back_c": 880, "wk_back_d": 780, "wk_back_e": 1470,  # Wybrzeże blocks: blocks_a re-measured 3416 with the roof plant (2026-12-11), +20 %
 		"lilpopow_warecka": 2075, "rezydencja_warecka": 1800, "arkada": 1480,  # Row 209
 		"biurowiec_sklepienie": 1450, "prokuratura_praga": 1250, "kamienica_rozyckiego": 1250,
-		"helvetia": 2650, "zus_senatorska": 2650,  # Row 210, Phase 1 spec budgets.
+		"helvetia": 2650, "zus_senatorska": 2650, "mbpr": 3000,  # Row 210, Phase 1 spec budgets.
 		"resort": 2200,  # Bielańska 1 modernist bar pavilion (docs/landmarks/specs/resort.md).
 		"ibis_stare_miasto": 2650,  # Row 211
 		"warsaw_towers": 1825, "dworzec_gdanski": 975,  # Row 212 spec budgets
@@ -78,7 +78,8 @@ const BUDGET := {
 		"pomnik_solidarnosci": 320,
 		"memorial_wolnego_slowa": 170,
 		"plac_zamkowy_north": 5000,
-		"deski": 2900, "plaza_przystan": 1850,
+		# deski 2900 -> 3100 (2026-12-19 DESKA garden): mesh cage, swan-neck lamps, clubhouse stair; 0 extra draws
+		"deski": 3100, "plaza_przystan": 1850,
 		"port_majami": 4200,
 		"port_wtw": 1400,
 		"port_boatyard": 1800,
@@ -216,7 +217,7 @@ const BUDGET := {
 		"nik": 5000, "hotel_saski": 7200, "palac_blekitny": 5600, "city_gate": 3500, "meridian": 3500, "oxygen": 3500, "muzeum": 7600, "europejski": 9900, "grob": 600, "metropolitan": 3200, "wiktoria": 4500,
 		"hotel_kasztel": 400, "hotel_canaletto": 400, "hotel_starowka": 400, "polonia": 1450, "ujazdowski": 1650, "sobieski": 1500,
 		"palac_pod_blacha": 3650, "biblioteka_krolewska": 1150,
-		"zamek": 24500, "arkady": 2400, "kino_muranow": 11000, "intraco": 3000, "dekalog_estate": 18000, "inflancka_pools": 1000, "zamkowy": 8300,
+		"zamek": 24500, "arkady": 2400, "kino_muranow": 16000, "intraco": 3000, "dekalog_estate": 18000, "inflancka_pools": 1000, "zamkowy": 8300,
 		"gpxz": 12000, "centrum_praha": 4000, "targowa33a": 3000, "rainbow_center": 2500, "pod_sowami": 3500,
 		"manufaktura_praska": 5000, "na_okrzei": 3500, "polskie_radio": 3000,
 		"dom_poselski": 5000, "stary_dom_poselski": 7000,
@@ -297,10 +298,13 @@ func _initialize() -> void:
 	_check_aleje_pick_join(marks, map)
 	for key: String in BUDGET:
 		_check_site(marks, map, key)
+	_check_wyzwolenia_piers(marks, map)
 	_check_skins(marks, data)
 	_check_block_overlaps(marks)
 	_check_boats(marks, data)
+	_check_roof_props(marks, data, map)
 	_check_baseline(marks)
+	_check_address_anchors(marks)
 	map.free()
 	if problems.is_empty():
 		print("check_sites: OK")
@@ -355,6 +359,35 @@ func _check_baseline(marks) -> void:
 		print("check_sites: baseline-add wrote %d new keys" % fresh.size())
 	elif not fresh.is_empty():
 		print("check_sites: note: %d sites not in site_keys.txt yet (run with -- --baseline-add): %s" % [fresh.size(), ", ".join(fresh.slice(0, 8))])
+
+
+## Houses that carry a street address stand on that address's parcel (F, 2026-12-18: a reel patch glued
+## Apteka Ujazdowska, Al. Ujazdowskie 47, onto Pod Gigantami, Al. Ujazdowskie 24, on the other side of
+## the avenue). key -> [x, z, tolerance m, evidence]. The two stand 60 m apart, one each side of the avenue.
+const ADDRESS_ANCHORS := {
+	"ujazdowskie47": [-80.0, 782.0, 18.0, "Al. Ujazdowskie 47: Street View of June 2026 from the pano at (-46.4, 780.9) looking west shows the door plate 47 and the pharmacy arches here"],
+	"gigantami": [-12.0, 776.0, 24.0, "Kamienica Pod Gigantami (Al. Ujazdowskie 24), east side of the avenue, OSM landmark outline"],
+}
+
+
+func _check_address_anchors(marks) -> void:
+	var centres := {}
+	for key: String in ADDRESS_ANCHORS:
+		var found := false
+		for s: Dictionary in marks.sites:
+			if s["key"] != key:
+				continue
+			found = true
+			var c := _ring_centre(s["zone"])
+			centres[key] = c
+			var a: Array = ADDRESS_ANCHORS[key]
+			var want := Vector2(float(a[0]), float(a[1]))
+			_expect_ok(c.distance_to(want) <= float(a[2]),
+					"site '%s' centre %.1f, %.1f is %.0f m from its address (%.1f, %.1f; %s)" % [key, c.x, c.y, c.distance_to(want), want.x, want.y, a[3]])
+		_expect_ok(found, "address anchor site '%s' does not exist" % key)
+	if centres.has("ujazdowskie47") and centres.has("gigantami"):
+		_expect_ok((centres["ujazdowskie47"] as Vector2).distance_to(centres["gigantami"]) > 40.0,
+				"ujazdowskie47 and gigantami stand on one parcel: they are opposite houses, 60 m apart")
 
 
 func _expect_ok(cond: bool, msg: String) -> void:
@@ -2542,6 +2575,47 @@ func _check_suburban_hall(marks, data: Dictionary) -> void:
 				problems.append("wschodnia_podm: the suburban hall reaches the north-east map cut")
 
 
+## Sites with a walkable roof deck (2026-12-18, PR 1688 follow-up): the map's street props (benches, bins,
+## bike racks, lamps, columns, shelters, signals, parked cars) never stand inside such a site's outline, so none
+## ends up on the grass roof. The owner is the object audit's P1 rule (tools/object_fixes.py, "inside a
+## building or landmark"), which already drops them from centrum.json; this guards that it stays true for the
+## site's outline. Props baked only into sector files (street details) are checked by check_city_zfight.
+const ROOF_DECK_SITES := ["pawilon_512"]
+const ROOF_PROP_STRIDE := {"lamps": 2, "signals": 3, "benches": 3, "bins": 3, "bikes": 3, "columns": 3, "shelters": 3, "parked": 4}
+
+
+func _check_roof_props(marks, data: Dictionary, map: Fakes.BuilderMap) -> void:
+	for s: Dictionary in marks.sites:
+		if not ROOF_DECK_SITES.has(str(s["key"])):
+			continue
+		# The roof is flush with the park's lawn (PR 1688 audit): a car may drive onto it from the park, so no
+		# car wall stands on the inland edge (the line x - z = 1256 of pawilon_512's outline), only the river
+		# face and the ends. The site is built alone on the stub map and its car walls read.
+		marks.st = Recorder.new()
+		var from := map._wall_faces.size()
+		marks._run(&"_build_" + StringName(str(s["key"])), [s])
+		var walls := (map._wall_faces.size() - from) / 6
+		if walls < 4:
+			problems.append("%s: %d car walls (the river face and the ends need some)" % [s["key"], walls])
+		for f in range(from, map._wall_faces.size() - 2, 3):
+			var on_edge := true
+			for v in 3:
+				var q: Vector3 = map._wall_faces[f + v]
+				if absf((q.x - q.z) - 1256.0) > 0.35:
+					on_edge = false
+			if on_edge:
+				problems.append("%s: a car wall stands on the roof's inland edge (an invisible wall at the lawn)" % s["key"])
+				break
+		for ring: PackedVector2Array in s["zone"]:
+			for key: String in ROOF_PROP_STRIDE:
+				var list: Array = data.get(key, [])
+				var st: int = ROOF_PROP_STRIDE[key]
+				for i in range(0, list.size() - st + 1, st):
+					if Geometry2D.is_point_in_polygon(Vector2(float(list[i]), float(list[i + 1])), ring):
+						problems.append("%s: a map %s at (%.1f, %.1f) stands on the roof deck" % [
+								s["key"], key, float(list[i]), float(list[i + 1])])
+
+
 func _check_site(marks, map: Fakes.BuilderMap, key: String) -> void:
 	var k := -1
 	for i in marks.sites.size():
@@ -2583,7 +2657,7 @@ func _check_site(marks, map: Fakes.BuilderMap, key: String) -> void:
 			marks.build(rec, Rect2(), key)
 		"palac_lubomirskich", "kamienica_krasinskich", "concept_tower", "kolmex_prime":
 			marks.build(rec, Rect2(), key)
-		"biurowiec_sklepienie", "prokuratura_praga", "kamienica_rozyckiego", "helvetia", "zus_senatorska", "resort":
+		"biurowiec_sklepienie", "prokuratura_praga", "kamienica_rozyckiego", "helvetia", "zus_senatorska", "resort", "mbpr":
 			marks.build(rec, Rect2(), key)
 		"swedecenter", "collegium_anatomicum", "park_avenue", "astoria", "centrum_jasna", "hotel_mazowiecki":
 			marks.build(rec, Rect2(), key)
@@ -3172,3 +3246,78 @@ func _check_skins(marks, data: Dictionary) -> void:
 			_check_card(key, card)
 		print("check_sites: %-12s skin %s, mode %.2f, %s" % [key, (site["skin"]["wall"] as Color).to_html(false),
 				float(site["skin"]["mode"]), "no card" if card.is_empty() else "card"])
+
+
+## The Wyzwolenia arcade's front piers are at street level in front of the recessed ground wall
+## (review 2026-12-19: a car clipped through a pier before it reached the wall). Builds the site
+## and probes its car walls along the same frame the kit draws in: a probe 2 m out in front of
+## each pier's face must hit a wall within 2.15 m (the pier's own footprint), and one into the
+## middle of each opening, down to 20 cm short of the recessed wall, must hit nothing.
+func _check_wyzwolenia_piers(marks, map: Fakes.BuilderMap) -> void:
+	var k := -1
+	for i in marks.sites.size():
+		if marks.sites[i]["key"] == "mdm_wyzwolenia":
+			k = i
+	if k < 0:
+		problems.append("mdm_wyzwolenia: site not found (pier probe)")
+		return
+	var rec := Recorder.new()
+	marks.st = rec
+	marks._pick.resize(map._roof_nx * map._roof_nz * 2)
+	marks._pick.fill(0)
+	marks._id = k + 1
+	var walls0 := map._wall_faces.size()
+	marks._run(&"_build_mdm_wyzwolenia", [marks.sites[k]])
+	marks._id = 0
+	var segs: Array[PackedVector2Array] = []
+	var faces := map._wall_faces
+	for i in range(walls0, faces.size() - 5, 6):
+		segs.append(PackedVector2Array([Vector2(faces[i].x, faces[i].z), Vector2(faces[i + 1].x, faces[i + 1].z)]))
+	var consts: Dictionary = (load("res://scripts/landmarks/srodmiescie.gd") as GDScript).get_script_constant_map()
+	var wings: Dictionary = consts["WYZW_WINGS"]
+	var depth: float = consts["WYZW_ARCADE_D"]
+	var probed := 0
+	for name: String in wings:
+		var cfg: Dictionary = wings[name]
+		var ring := PackedVector2Array(cfg["ring"])
+		var ti: int = cfg["throat"]
+		var a := ring[ti]
+		var b := ring[(ti + 1) % ring.size()]
+		var dir := (b - a).normalized()
+		var left := Vector2(-dir.y, dir.x)
+		# The wing's outward side of the throat edge: away from the ring's centre.
+		var c := Vector2.ZERO
+		for p in ring:
+			c += p
+		c /= ring.size()
+		var out := left if left.dot((a + b) * 0.5 - c) > 0.0 else -left
+		var o := a
+		var u := dir
+		if left.dot(out) < 0.0:
+			o = b
+			u = -dir
+		var tw := a.distance_to(b)
+		var piers: Array[Vector4] = marks.kit_arcade_piers(0.35, tw - 0.35, 3, depth, 0.90)
+		for j in piers.size():
+			var uc := (piers[j].x + piers[j].y) * 0.5
+			if _probe_walls(segs, o + u * uc + out * 2.0, o + u * uc - out * 0.2) > 2.15:
+				problems.append("mdm_wyzwolenia %s: no car wall at front pier %d (a car clips through it)" % [name, j])
+			probed += 1
+			if j + 1 < piers.size():
+				var oc := (piers[j].y + piers[j + 1].x) * 0.5
+				var gap := _probe_walls(segs, o + u * oc + out * 2.0, o + u * oc - out * (depth - 0.2))
+				if gap < INF:
+					problems.append("mdm_wyzwolenia %s: a car wall blocks arcade opening %d (%.2f m from the front)" % [name, j, gap])
+	if probed == 0:
+		problems.append("mdm_wyzwolenia: the pier probe found no arcade")
+	print("check_sites: mdm_wyzwolenia piers: %d probed" % probed)
+
+
+## Distance along from -> to to the first wall segment crossed (INF when none).
+func _probe_walls(segs: Array[PackedVector2Array], from: Vector2, to: Vector2) -> float:
+	var best := INF
+	for sg in segs:
+		var hit: Variant = Geometry2D.segment_intersects_segment(from, to, sg[0], sg[1])
+		if hit != null:
+			best = minf(best, from.distance_to(hit as Vector2))
+	return best

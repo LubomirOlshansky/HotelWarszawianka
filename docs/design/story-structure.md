@@ -27,6 +27,16 @@ lesson is skipped. The first 20 playable seconds, driving decisions and live tur
 ring. It can come at road speed. The [opening contract](../architecture/first-ten-minutes.md) gives
 the full admission rules.
 
+The first visible automatic ring leaves Kebabulo’s SMS at the top of STORY. If the player declines,
+misses or leaves an invitation unresolved, Kebabulo re-rings after 90 eligible seconds, up to twice.
+Then the SMS and CALL BACK remain available. A visible automatic re-ring uses the chapter’s STORY
+priority and waits for the slot, grounded free play and the opening holds.
+
+QUESTS CALL and STORY CALL BACK both show the ringing phone. The player can answer or decline after
+the ringtone stops at six seconds. ANSWER opens the offer and accepting it applies the chapter’s
+authored time. Chapter 1 keeps the current time. PLAY and handoffs can start a chapter directly
+through their existing gates.
+
 ## The seven chapters (data/story_arc.json)
 
 F 2026-11-26 named five; on 2026-11-27 F added Smoła ("a strong quest"), so it leaves the side questlines and comes between the night meet and dawn.
@@ -41,15 +51,24 @@ F 2026-11-26 named five; on 2026-11-27 F added Smoła ("a strong quest"), so it 
 | 6 | Nocny spot | Darek | 23:30 | race |
 | 7 | Wiślana Szprotka | Szymek | 06:30 | boat |
 
-- **Gates are calls, never doors.** Every chapter can be played at any time from QUESTS or its
-  spot, in any order. The order only says which friend rings next.
-- **No skip button.** Losing still finishes a chapter (silver); winning makes it gold. A chapter
-  is never replayed by a call (F's missions rule, 2026-11-25), only by the player's choice.
+- **First clears follow chapter order.** QUESTS, STORY, calls, and greetings offer the next eligible
+  chapter. Cleared chapters can be replayed by choice.
+- **Chapter clearance.** An earned finish awards silver or gold. An eligible confirmed skip
+  advances the story and leaves that chapter’s medal available through replay.
 - **Done** comes from the save: `qdone_<id>` (activity.gd `finish`). An old save counts the night
   meet and the boat by their job counts, never TESŁO (strangers' tows count there too) or padel
   (paid as "trend") or Smoła (paid as "rave" with the secret rave). Chapter 1 is done at the Tajny klient's stage 3, or, on a save that never saw
   it, at the old guide's end or any job. `qseen_<id>` makes an old save's chapters count once,
   quietly, with no rewards.
+
+## The first stand
+
+GO shows the stand objective and minimap route right away. The short delivery is optional.
+Leaving the stand area before pickup, timing out while driving with the controls lesson
+inactive, or cancelling or stalling the order retires it for this career. SKIP LESSON (ZNAM GRĘ)
+on the first card skips only the controls lesson and still leads to the short delivery (F 21 Dec).
+The stand then takes regular orders, and Kebabulo remains the first story invitation. The
+opening rules and thresholds are in [The first ten minutes](../architecture/first-ten-minutes.md).
 
 ## The clock
 

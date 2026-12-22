@@ -25,6 +25,7 @@ extends SceneTree
 
 const Access := preload("res://scripts/access.gd")
 const DriveControls := preload("res://scripts/drive_controls.gd")
+const First10 := preload("res://scripts/first10.gd")
 const Hud := preload("res://scripts/hud.gd")
 const Messages := preload("res://scripts/messages.gd")
 const UiKit := preload("res://scripts/ui_kit.gd")
@@ -118,6 +119,45 @@ func _check_kit_font() -> void:
 	var b := UiKit.font_for().get_string_size(words, HORIZONTAL_ALIGNMENT_LEFT, -1, UiKit.px(UiKit.T_META, 3.0))
 	if not a.is_equal_approx(b) or a.x <= 0.0:
 		problems.append("UiKit.measure_text %s differs from the drawn size %s" % [a, b])
+
+
+## Playtest 20 Dec point 5 ("unclear where the rival is"): a quest racer's minimap mark is at least
+## QUEST_DOT pt, stays inside the rim with room for its arrow, and once out of reach it is pinned
+## with the arrow pointing on towards the racer.
+## F 21 Dec: the full map shows a quest's racers too: on screen at their point, at least as big as the
+## minimap's mark; off screen pinned inside the view's edge, never lost.
+func _check_full_quest_mark() -> void:
+	var pt := 2.0
+	var inner := Rect2(Vector2(36, 36), Vector2(1200, 600))
+	if Hud.QUEST_DOT_FULL < Hud.QUEST_DOT:
+		problems.append("full-map racer mark %.1f pt is smaller than the minimap's %.1f" % [Hud.QUEST_DOT_FULL, Hud.QUEST_DOT])
+	var on: Dictionary = Hud.full_quest_mark(Vector2(400, 300), inner, pt)
+	if on["edge"] or (on["at"] as Vector2) != Vector2(400, 300):
+		problems.append("an on-screen racer moved on the full map")
+	for far: Vector2 in [Vector2(-500, 300), Vector2(4000, -900), Vector2(600, 5000)]:
+		var off: Dictionary = Hud.full_quest_mark(far, inner, pt)
+		if not off["edge"] or not inner.grow(0.01).has_point(off["at"]):
+			problems.append("an off-screen racer at %s is not pinned inside the full map's edge" % far)
+
+
+func _check_quest_mark() -> void:
+	var pt := 3.0
+	var radius := 60.0 * pt
+	if Hud.QUEST_DOT < 4.0:
+		problems.append("quest racer dot %.1f pt is back to a small dot (< 4 pt)" % Hud.QUEST_DOT)
+	var near: Dictionary = Hud.quest_mark(Vector2(20.0, -10.0) * pt, radius, pt)
+	if near["pinned"] or not (near["at"] as Vector2).is_equal_approx(Vector2(20.0, -10.0) * pt):
+		problems.append("a racer within reach is not drawn where it is: %s" % near)
+	var far_at := Vector2(-400.0, 300.0) * pt
+	var far: Dictionary = Hud.quest_mark(far_at, radius, pt)
+	var at: Vector2 = far["at"]
+	if not far["pinned"]:
+		problems.append("a racer out of reach is not pinned to the rim")
+	if (far["dir"] as Vector2).dot(far_at.normalized()) < 0.999:
+		problems.append("the rim arrow does not point at the racer: %s" % far["dir"])
+	var outer := at.length() + float(far["radius"]) + 6.7 * pt
+	if outer > radius + 0.01:
+		problems.append("the pinned mark and its arrow stick out of the minimap (%.1f > %.1f)" % [outer, radius])
 
 
 ## Perf thread (2026-11-20): an Android phone's points come from its density (dpi / 160), not
@@ -861,7 +901,7 @@ func _check_drive_lesson_input() -> void:
 	hud._input(touch)
 	if not hud.gas or not taps.is_empty():
 		problems.append("drive lesson: GAS hit outside the plate did not drive through")
-	hud.lesson_coach(1, "brake", "BRAKE", "Press to slow down.")
+	hud.lesson_coach(2, "brake", "BRAKE", "Press to slow down.")
 	var steer := InputEventScreenTouch.new()
 	steer.index = 1
 	steer.position = hud._strip_hint_centre()
@@ -871,7 +911,7 @@ func _check_drive_lesson_input() -> void:
 	drag.index = steer.index
 	drag.position = steer.position + Vector2.RIGHT * 28.0 * hud.pt
 	hud._input(drag)
-	if not hud.gas or hud.stick.x <= DriveControls.STEER_DEAD or hud.lesson_step() != 1 or not taps.is_empty():
+	if not hud.gas or hud.stick.x <= DriveControls.STEER_DEAD or hud.lesson_step() != 2 or not taps.is_empty():
 		problems.append("drive lesson: dragging the Classic strip while holding GAS must steer under BRAKE")
 	steer.position = drag.position
 	steer.pressed = false
@@ -879,8 +919,8 @@ func _check_drive_lesson_input() -> void:
 	if not hud.gas or hud.stick_active() or not taps.is_empty():
 		problems.append("drive lesson: lifting the steering thumb must leave GAS held and the step unchanged")
 	var off_hint := hud._strip_hint_centre() - Vector2.DOWN * 80.0 * hud.pt
-	for step in 3:
-		hud.lesson_coach(step, "gas" if step == 0 else "brake", ["GAS", "BRAKE", "REVERSE"][step], "Try the control.")
+	for step in First10.LESSON_STEPS.size():
+		hud.lesson_coach(step, First10.LESSON_TARGETS[step], ["GAS", "STEER", "BRAKE", "REVERSE"][step], "Try the control.")
 		_press(hud, 1, off_hint, true)
 		_slide(hud, 1, off_hint + Vector2.RIGHT * 30.0 * hud.pt)
 		if hud._on_strip_hint(off_hint) or not hud.gas or hud.stick.x <= DriveControls.STEER_DEAD:
@@ -888,11 +928,31 @@ func _check_drive_lesson_input() -> void:
 		_press(hud, 1, off_hint + Vector2.RIGHT * 30.0 * hud.pt, false)
 		if not hud.gas or hud.stick_active() or hud.lesson_step() != step or not taps.is_empty():
 			problems.append("drive lesson: an off-strip drag must leave GAS held and step %d unchanged" % step)
+	for done: bool in [false, true]:
+		hud.lesson_coach(1, "steer", "STEER", "Swipe left/right anywhere.", done)
+		# F 2026-12-20 playtest: the steering cue was 94 × 44 pt and hard to find; it is STEER_CUE now.
+		var cue: Rect2 = hud.spotlight_target_rect()
+		if cue.size.x < Hud.STEER_CUE.x * hud.pt * 0.95 or cue.size.y < Hud.STEER_CUE.y * hud.pt * 0.95 or Hud.STEER_CUE.x < 180.0:
+			problems.append("drive lesson: the steering cue is %s, smaller than STEER_CUE %s" % [_pts(cue, hud.pt), Hud.STEER_CUE])
+		hud.set_lesson_sides(true, false)
+		if int(hud.get("_lesson_sides")) != 1:
+			problems.append("drive lesson: steering left did not light the left side of the cue")
+		hud.set_lesson_sides(false, false)
+		var swipe := cue.get_center()
+		_press(hud, 1, swipe, true)
+		_slide(hud, 1, swipe + Vector2.RIGHT * 30.0 * hud.pt)
+		var went_right: bool = hud.stick.x > DriveControls.STEER_DEAD
+		_slide(hud, 1, swipe + Vector2.LEFT * 30.0 * hud.pt)
+		if not went_right or hud.stick.x >= -DriveControls.STEER_DEAD or hud._on_strip_hint(swipe) or not hud.gas:
+			problems.append("drive lesson: dragging over the swipe glyph must steer both ways with GAS held")
+		_press(hud, 1, swipe + Vector2.LEFT * 30.0 * hud.pt, false)
+		if hud.stick_active() or not hud.gas or not taps.is_empty():
+			problems.append("drive lesson: a swipe through STEER must release the stick without skipping")
 	touch.pressed = false
 	hud._input(touch)
 	if hud.gas or not taps.is_empty():
 		problems.append("drive lesson: releasing GAS advanced or left it held")
-	if not hud.lesson_coach(1, "brake", "BRAKE", "Press to slow down."):
+	if not hud.lesson_coach(2, "brake", "BRAKE", "Press to slow down.", true):
 		problems.append("drive lesson: BRAKE was not placed")
 	touch.position = hud.spotlight_target_rect("brake").get_center()
 	touch.pressed = true
@@ -908,29 +968,34 @@ func _check_drive_lesson_input() -> void:
 		problems.append("drive lesson: an outside press advanced before release")
 	touch.pressed = false
 	hud._input(touch)
-	if hud.brake or taps != [1]:
+	if hud.brake or taps != [2]:
 		problems.append("drive lesson: an outside tap must advance exactly once")
 	touch.position = hud.skip_tips_rect().get_center()
 	touch.pressed = true
 	hud._input(touch)
 	touch.pressed = false
 	hud._input(touch)
-	if not hud.tips_off or hud.lesson_step() != -1 or hud._lesson_fx.visible or taps != [1]:
+	if not hud.tips_off or hud.lesson_step() != -1 or hud._lesson_fx.visible or taps != [2]:
 		problems.append("drive lesson: SKIP TIPS must close the overlay without advancing")
 	hud.tips_off = false
 	hud.set_arrows_layout(true)
-	hud.lesson_coach(1, "brake", "BRAKE", "Press to slow down.")
-	touch.position = hud._arrow_centre(-1)
-	touch.pressed = true
-	hud._input(touch)
-	if hud.arrows() != 1 or taps != [1]:
-		problems.append("drive lesson: the left arrow must steer through the overlay")
-	touch.pressed = false
-	hud._input(touch)
+	for left_handed: bool in [false, true]:
+		hud.left_handed = left_handed
+		var words := Hints.words_of("lesson_steer_arrows")
+		if not hud.lesson_coach(1, "steer_arrows", "STEER", words):
+			problems.append("drive lesson: the Arrow layout must fit the STEER ticket")
+		var arrows := hud.spotlight_target_rect()
+		for side: int in [-1, 1]:
+			var at := hud._arrow_centre(side)
+			_press(hud, 0, at, true)
+			if not arrows.has_point(at) or hud.arrows() != -side or taps != [2]:
+				problems.append("drive lesson: both lit arrows must steer through the overlay")
+			_press(hud, 0, at, false)
+	hud.left_handed = false
 	hud.set_nav_car_screen(hud.safe_rect().get_center() + Vector2.RIGHT * hud.safe_rect().size.x * 0.2)
 	for scheme: int in [DriveControls.POINT, DriveControls.FIXED]:
 		hud.set_scheme(scheme)
-		if not hud.lesson_coach(1, "car", "BRAKE", "Press to slow down."):
+		if not hud.lesson_coach(2, "car", "BRAKE", "Press to slow down."):
 			problems.append("drive lesson: scheme %d did not get the car spotlight" % scheme)
 			continue
 		touch.position = hud.spotlight_target_rect().get_center()
@@ -939,7 +1004,7 @@ func _check_drive_lesson_input() -> void:
 		drag.index = touch.index
 		drag.position = touch.position - Vector2.DOWN * 30.0 * hud.pt
 		hud._input(drag)
-		if not hud.stick_active() or hud.stick.length() <= DriveControls.DEAD or taps != [1]:
+		if not hud.stick_active() or hud.stick.length() <= DriveControls.DEAD or taps != [2]:
 			problems.append("drive lesson: scheme %d cannot drive through the car spotlight" % scheme)
 		touch.pressed = false
 		hud._input(touch)
@@ -949,13 +1014,15 @@ func _check_drive_lesson_input() -> void:
 		if hud._cue_car_zone().has_point(outside) or not hud.stick_active() or hud.stick.length() <= DriveControls.DEAD:
 			problems.append("drive lesson: scheme %d must steer outside the car spotlight" % scheme)
 		_press(hud, 0, outside - Vector2.DOWN * 30.0 * hud.pt, false)
-		if hud.lesson_step() != 1 or taps != [1]:
+		if hud.lesson_step() != 2 or taps != [2]:
 			problems.append("drive lesson: scheme %d advanced on an outside drag" % scheme)
 	hud.free()
 
 
 class LessonLayoutHud extends Hud:
 	var layouts := 0
+	var swipes_drawn := 0
+	var arrows_drawn := 0
 	var obstacles: Array[Rect2] = []
 
 	func _layout() -> void:
@@ -966,6 +1033,14 @@ class LessonLayoutHud extends Hud:
 		var rects := super.keep_clear_rects()
 		rects.append_array(obstacles)
 		return rects
+
+	func _draw_lesson_swipe(at: Vector2) -> void:
+		swipes_drawn += 1
+		super._draw_lesson_swipe(at)
+
+	func _draw_lesson_arrows() -> void:
+		arrows_drawn += 1
+		super._draw_lesson_arrows()
 
 
 func _check_compact_drive_lesson() -> void:
@@ -993,9 +1068,9 @@ func _check_compact_drive_lesson() -> void:
 		for scale: float in [1.0, Access.LARGE_TEXT]:
 			Access.text_scale = scale
 			hud.apply_text_scale()
-			for step in 3:
-				var id: String = ["lesson_gas", "lesson_brake", "lesson_reverse"][step]
-				var target := "gas" if step == 0 else "brake"
+			for step in First10.LESSON_STEPS.size():
+				var id: String = First10.LESSON_STEPS[step]
+				var target: String = First10.LESSON_TARGETS[step]
 				var title := Hints.words_of(id + "_title")
 				var words := Hints.words_of(id + "_gas")
 				var tag := "drive lesson %s pt at %.2f scale, %s" % [Vector2(screen) / hud.pt, scale, id]
@@ -1007,6 +1082,16 @@ func _check_compact_drive_lesson() -> void:
 						or hud.keep_clear_rects().any(func(r: Rect2) -> bool: return r.intersects(box)):
 					problems.append(tag + ": ticket and contents must fit inside the safe area, clear of the road")
 					continue
+				if target == "steer":
+					var swipe := hud.spotlight_target_rect()
+					if not swipe.has_area() or not hud.safe_rect().encloses(swipe) or box.intersects(swipe) \
+							or swipe.end.x > centre.x or hud._on_strip_hint(swipe.get_center()) \
+							or not hud._lesson_fx.is_visible_in_tree():
+						problems.append(tag + ": the swipe FX must have a clear spot in the left steering zone")
+					var drawn := hud.swipes_drawn
+					await process_frame
+					if hud.swipes_drawn == drawn:
+						problems.append(tag + ": the lesson spotlight must draw the swipe glyph")
 				var layouts := hud.layouts
 				for frame in 60:
 					hud.set_nav_car_screen(centre + Vector2.DOWN * (6.0 * hud.pt if frame % 2 == 0 else 0.0))
@@ -1015,6 +1100,19 @@ func _check_compact_drive_lesson() -> void:
 					hud._relayout()
 				if hud.layouts - layouts > 1:
 					problems.append(tag + ": %d relayouts in 60 frames with a small change in car position" % (hud.layouts - layouts))
+				hud.lesson_coach(step, target, title, words, true)
+				hud._relayout()
+				var done_box: Rect2 = hud._coach_ticket.get_global_rect()
+				if not hud._lesson_done or hud._coach_words.text != Hints.words_of("lesson_done_word") \
+						or hud._coach_words.get_theme_color("font_color") != UiKit.GO \
+						or not hud.safe_rect().encloses(done_box) or not done_box.encloses(hud._coach_words.get_global_rect()):
+					problems.append(tag + ": the green success word must fit on the ticket")
+				layouts = hud.layouts
+				for frame in 60:
+					hud._frame(1.0 / 60.0)
+					hud.lesson_coach(step, target, title, words, true)
+				if hud.layouts != layouts:
+					problems.append(tag + ": a success hold must not relayout each frame")
 				var tap := InputEventScreenTouch.new()
 				tap.position = centre
 				tap.pressed = true
@@ -1024,21 +1122,31 @@ func _check_compact_drive_lesson() -> void:
 				if taps != [step]:
 					problems.append(tag + ": outside tap must advance the step")
 				taps.clear()
+			hud.set_arrows_layout(true)
+			var arrows_drawn := hud.arrows_drawn
+			var swipes_drawn := hud.swipes_drawn
+			hud.lesson_coach(1, "steer_arrows", Hints.words_of("lesson_steer_title"), Hints.words_of("lesson_steer_arrows"))
+			await process_frame
+			if hud.arrows_drawn == arrows_drawn or hud.swipes_drawn != swipes_drawn or hud.lesson_success_visible(1):
+				problems.append("drive lesson: Arrows must draw the steering cue on the buttons at %.2f text scale" % scale)
+			hud.set_arrows_layout(false)
 		# A viewport that has no room must give up its reading slot until the viewport changes.
 		hud.messages.opening_active = true
 		vp.size = Vector2i(360, 270)
 		await process_frame
+		var title := Hints.words_of("lesson_reverse_title")
+		var words := Hints.words_of("lesson_reverse_gas")
+		hud.lesson_coach(3, "brake", title, words)
+		hud._relayout()
 		var layouts := hud.layouts
 		for frame in 60:
 			hud._frame(1.0 / 60.0)
-			hud.lesson_coach(2, "brake", Hints.words_of("lesson_reverse_title"), Hints.words_of("lesson_reverse_gas"))
+			hud.lesson_coach(3, "brake", title, words)
 			hud._relayout()
 		if hud.coach_up() != "" or hud.lesson_step() != -1 or not hud.ring_ok() or not hud.messages.attention_ok() or hud.layouts != layouts:
 			problems.append("drive lesson: a failed fit must release its slot and stop laying out")
 		vp.size = screen
-		var title := Hints.words_of("lesson_reverse_title")
-		var words := Hints.words_of("lesson_reverse_gas")
-		if not hud.lesson_coach(2, "brake", title, words):
+		if not hud.lesson_coach(3, "brake", title, words):
 			problems.append("drive lesson: resize must retry a failed fit")
 		hud.obstacles = [hud.safe_rect(), hud.safe_rect().grow(-10.0 * hud.pt)]
 		hud._layout()
@@ -1048,28 +1156,69 @@ func _check_compact_drive_lesson() -> void:
 			problems.append("drive lesson: temporary obstacles must release the reading slot")
 		for frame in 60:
 			hud.obstacles.reverse()
-			hud.lesson_coach(2, "brake", title, words)
+			hud.lesson_coach(3, "brake", title, words)
 		if hud.layouts != blocked_layouts:
 			problems.append("drive lesson: reordering the same obstacles must not trigger layout")
 		hud.obstacles.clear()
-		if not hud.lesson_coach(2, "brake", title, words):
+		if not hud.lesson_coach(3, "brake", title, words):
 			problems.append("drive lesson: removing obstacles must restore the ticket without resizing")
-		hud.lesson_coach(2, "brake", title.repeat(100), words)
-		if hud.lesson_step() != -1 or not hud.lesson_coach(2, "brake", title, words):
+		hud.lesson_coach(3, "brake", title.repeat(100), words)
+		if hud.lesson_step() != -1 or not hud.lesson_coach(3, "brake", title, words):
 			problems.append("drive lesson: changed content must retry a failed fit without resizing")
 		vp.free()
 	Access.text_scale = old_scale
 	Lang.set_code(old_lang)
 
 
+## Retry, player and dispatcher (112 line) rings leave the ordinary decline streak across answers and refusals.
+func _check_call_origin() -> void:
+	var hud := Hud.new()
+	root.add_child(hud)
+	hud.messages.declines = 2
+	var buttons := PackedStringArray(["ODBIERZ|ANSWER", "ODRZUĆ|DECLINE"])
+	for origin in [Messages.CallOrigin.RETRY, Messages.CallOrigin.PLAYER, Messages.CallOrigin.LINE]:
+		for answer in [0, 1]:
+			if "_call_origin" in hud:
+				hud.callv("show_call", ["Kebabulo", "", Color.WHITE, "", "", buttons, origin])
+			else:
+				hud.show_call("Kebabulo", "", Color.WHITE, "", "", buttons)
+			hud._press_card(answer)
+			hud.hide_card()
+			if hud.messages.declines != 2:
+				problems.append("call origin %d: button %d changed the ordinary decline streak" % [origin, answer])
+			hud.messages.declines = 2
+	hud.free()
+
+
+func _check_phone_resize() -> void:
+	var vp := SubViewport.new()
+	vp.size = Vector2i(1280, 720)
+	root.add_child(vp)
+	var hud := Hud.new()
+	vp.add_child(hud)
+	var rules := preload("res://scripts/phone_rules.gd")
+	hud.open_phone(rules.model({"can_ride": true}))
+	vp.size = Vector2i(760, 400)
+	await process_frame
+	await process_frame
+	var hub: Control = hud.phone_hub
+	var phone := hub.find_child("Handset", true, false) as Control
+	if hub.safe != hud.safe_rect() or not hud.safe_rect().encloses(phone.get_global_rect()):
+		problems.append("PH-06: the open phone kept the old HUD safe area after viewport resize")
+	vp.queue_free()
+
+
 func _run() -> void:
 	await process_frame  # the tree is ready for nodes only once the first frame runs
 	var states := 0
+	await _check_mac_map_zoom()
 	for screen in SCREENS:
 		states += await _check_screen(screen)
 	await _check_auto_tier()
 	_check_kit_font()
 	_check_android_points()
+	_check_quest_mark()
+	_check_full_quest_mark()
 	_check_quiet_driving()
 	await _check_stand_alone()
 	_check_offers_wait()
@@ -1079,6 +1228,8 @@ func _run() -> void:
 	_check_coach()
 	_check_drive_lesson_input()
 	await _check_compact_drive_lesson()
+	_check_call_origin()
+	await _check_phone_resize()
 	_check_faces()
 	_check_people_have_faces()
 	_check_abort_asks_once()
@@ -1336,6 +1487,27 @@ func _fixed_geometry(hud: Hud, screen: Vector2i) -> void:
 			hud.show_status("Race", "0:12", "40 m", "", 0.0, Color.WHITE, "1/2", {}, "", true)
 			if not hud._status_title.text.begins_with("1/2") or not hud._status_chase:
 				problems.append("race dropped position or chase")
+			# Onboarding pass 19 Dec: the race back to Kemal's showed "2/2  The church on…" on a phone.
+			# Every line the race puts in the mission card fits whole next to its place badge.
+			for line: Array in _race_lines():
+				hud.show_status("WYŚCIG DO KEMALA", "", "316 m", str(line[0]), 0.0, Color.WHITE, "2/2", {}, str(line[1]), true)
+				hud._layout()
+				await process_frame
+				hud.show_status("WYŚCIG DO KEMALA", "", "316 m", str(line[0]), 0.0, Color.WHITE, "2/2", {}, str(line[1]), true)
+				if hud._status_title.text.contains("…") or not hud._status_title.text.ends_with(Lang.pick(str(line[0]), str(line[1]))):
+					problems.append("race line cut in the mission card (%s, text x%.2f): %s" % [code, Access.text_scale, hud._status_title.text])
+			# Night meet A4 (21 Dec): a hint that changes only in its numbers keeps its toast, and the
+			# toast's words follow them (the gap line's metres were frozen at the first value). Out of a
+			# chase, where the toast shows (in one the mission card carries the line, live).
+			hud.clear_all()
+			hud.show_status("NOCNY SPOT · WYŚCIG", "", "900 m", "Z PRZODU Kombi 12 m", 0.0, Color.WHITE, "2/8", {}, "AHEAD Kombi 12 m", false)
+			hud._layout()
+			await process_frame
+			var shown_toast := hud._toast_box.visible and hud._toast.text.contains("12 m")
+			hud.show_status("NOCNY SPOT · WYŚCIG", "", "880 m", "Z PRZODU Kombi 9 m", 0.0, Color.WHITE, "2/8", {}, "AHEAD Kombi 9 m", false)
+			await process_frame
+			if shown_toast and not (hud._toast_box.visible and hud._toast.text.contains("9 m") and not hud._toast.text.contains("12 m")):
+				problems.append("gap hint toast kept stale metres (%s): %s" % [code, hud._toast.text])
 			hud.show_status("Rescue", "0:25", "8 m", "Stop", 0.4, Color.WHITE, "", {}, "Stop", false, {"urgent": true})
 			hud._layout()
 			if hud._status_title.text != "Stop" or hud.status_rect() != expected:
@@ -2028,6 +2200,7 @@ func _check_full_map(hud: CanvasLayer, tag: String) -> int:
 	await _check_map_track(hud, fm, where, pt, safe)
 	await _check_quests_screen(fm, where, pt, safe)
 	await _check_map_coach(fm, where, pt, safe)
+	_check_map_zoom(fm, where, pt, safe)
 	# A one-finger pan of 100 px moves the map 100 px; a pinch to twice the span doubles the zoom.
 	var c0: Vector2 = fm.centre
 	var ppm0: float = fm.ppm
@@ -2082,6 +2255,77 @@ func _check_full_map(hud: CanvasLayer, tag: String) -> int:
 		print("  %s: ✕ %s, QUESTS %s, NEXT %s; pan %.0f px, pinch %.2f×" % [where, _pts(rs.get("close", Rect2()), pt),
 				_pts(rs.get("quests", Rect2()), pt), _pts(rs.get("next", Rect2()), pt), moved, fm.ppm / ppm0])
 	return 1
+
+
+func _check_mac_map_zoom() -> void:
+	var forced := Hud.MacMode.forced
+	Hud.MacMode.forced = 1
+	var vp := SubViewport.new()
+	vp.size = Vector2i(1512, 982)
+	vp.disable_3d = true
+	root.add_child(vp)
+	var hud := Hud.new()
+	vp.add_child(hud)
+	await hud.setup_minimap({"areas": [], "roads": [], "bounds": [-900.0, -600.0, 900.0, 600.0]})
+	hud.open_full_map(Vector2.ZERO, 0.0, PackedVector2Array())
+	await process_frame
+	_check_map_zoom(hud.full_map, "1512x982 Mac full map", hud.pt, hud.safe_rect())
+	vp.free()
+	Hud.MacMode.forced = forced
+
+
+func _check_map_zoom(fm: Control, where: String, pt: float, safe: Rect2) -> void:
+	var vp := fm.get_viewport()
+	var ppm0: float = fm.ppm
+	var c0: Vector2 = fm.centre
+	var lo: float = fm._ppm_min()
+	var hi: float = fm._ppm_max()
+	var mid_ppm := sqrt(lo * hi)
+	for key: Key in [KEY_EQUAL, KEY_PLUS, KEY_MINUS, KEY_KP_ADD, KEY_KP_SUBTRACT]:
+		fm.ppm = mid_ppm
+		var ev := InputEventKey.new()
+		ev.keycode = key
+		ev.pressed = true
+		vp.push_input(ev, true)
+		var ratio := 1.0 / 1.15 if key in [KEY_MINUS, KEY_KP_SUBTRACT] else 1.15
+		if not is_equal_approx(fm.ppm, mid_ppm * ratio) or not fm.centre.is_equal_approx(c0):
+			problems.append("%s: %s does not zoom by %.3fx about the centre" % [where, OS.get_keycode_string(key), ratio])
+	fm._say(["Za daleko. Przybliż mapę.", "Too far away. Zoom in on the map."])
+	var rs: Dictionary = fm.rects()
+	for k in ["zoom_in", "zoom_out"]:
+		if not rs.has(k):
+			problems.append("%s: no %s button" % [where, k])
+			continue
+		var r: Rect2 = rs[k]
+		_check_touch(where + " " + k, r, pt, safe)
+		if not fm._over_ui(r.get_center()):
+			problems.append("%s: %s does not reserve its touch from the map" % [where, k])
+		for other in rs:
+			if other != k and r.intersects(rs[other]):
+				problems.append("%s: %s overlaps %s" % [where, k, other])
+		var ratio := 1.15 if k == "zoom_in" else 1.0 / 1.15
+		fm.ppm = mid_ppm
+		_history_tap(vp, r)
+		if not is_equal_approx(fm.ppm, mid_ppm * ratio) or not fm.centre.is_equal_approx(c0):
+			problems.append("%s: clicking %s does not zoom about the centre" % [where, k])
+		var limit := hi if k == "zoom_in" else lo
+		fm.ppm = limit / sqrt(ratio)
+		_history_tap(vp, r)
+		if not is_equal_approx(fm.ppm, limit):
+			problems.append("%s: clicking %s bypassed the zoom limit" % [where, k])
+	fm.close_card()
+	fm.open_screen()
+	fm.ppm = mid_ppm
+	var ev := InputEventKey.new()
+	ev.keycode = KEY_EQUAL
+	ev.pressed = true
+	vp.push_input(ev, true)
+	if fm.rects().has("zoom_in") or fm.rects().has("zoom_out") or not is_equal_approx(fm.ppm, mid_ppm):
+		problems.append("%s: the QUESTS screen still exposes map zoom" % where)
+	fm.close_screen()
+	fm.ppm = ppm0
+	fm.centre = c0
+	fm._place()
 
 
 ## One questline's facts as main.gd `_fill_map_list` gives them (quest_book.gd `tabs`).
@@ -2544,7 +2788,8 @@ func _check_map_hold(hud: CanvasLayer, where: String) -> int:
 			fm._process(0.05)
 			t += 0.05
 	var cases := [["let go early", 0.3, "early"], ["dragged", 1.0, "drag"], ["two fingers", 1.0, "two"],
-			["refused", 1.0, "refused"], ["held", 1.0, "held"], ["C07 MY CAR held", 1.0, "car"]]
+			["refused", 1.0, "refused"], ["held", 1.0, "held"], ["C07 MY CAR held", 1.0, "car"],
+			["MAC-5 interrupted hold", 1.0, "focus"], ["MAC-5 interrupted pinch", 1.0, "pause"]]
 	for c: Array in cases:
 		hud.open_full_map(Vector2(10.0, 20.0), 0.5, PackedVector2Array())
 		await process_frame
@@ -2567,6 +2812,13 @@ func _check_map_hold(hud: CanvasLayer, where: String) -> int:
 			fm._input(d)
 		elif c[2] == "two":
 			touch.call(1, mid + Vector2(80.0 * pt, 0.0), true)
+		elif c[2] == "focus":
+			fm.notification(Node.NOTIFICATION_APPLICATION_FOCUS_OUT)
+		elif c[2] == "pause":
+			touch.call(1, mid + Vector2(80.0 * pt, 0.0), true)
+			fm.notification(Node.NOTIFICATION_APPLICATION_PAUSED)
+			if not fm._touches.is_empty() or fm._pinch != 0.0 or fm._tap_at != Vector2.INF:
+				problems.append("%s MAC-5: map pinch survived interruption" % where)
 		hold.call(float(c[1]))
 		if c[2] == "refused":
 			var rs: Dictionary = fm.rects()
@@ -2649,6 +2901,18 @@ func _check_fotka(vp: SubViewport, hud: CanvasLayer, tag: String) -> int:
 	f.close()
 	if f.layer.visible or not hud.visible:
 		problems.append("%s: closing left its layer up or the HUD hidden" % where)
+	var escape := InputEventKey.new()
+	escape.keycode = KEY_ESCAPE
+	escape.pressed = true
+	var back := InputEventJoypadButton.new()
+	back.button_index = JOY_BUTTON_BACK
+	back.pressed = true
+	for event: InputEvent in [escape, back]:
+		f.open(Vector3.ZERO, 45.0, 40.0, 110.0)
+		vp.push_input(event, true)
+		if f.is_open() or f.layer.visible or not hud.visible:
+			problems.append("%s MAC-2: %s failed to close PHOTO and restore the HUD" % [where, event.as_text()])
+			f.close()
 	f.queue_free()
 	return 1
 
@@ -2856,6 +3120,14 @@ func _check_bubble_sweep(hud: CanvasLayer, bubbles: Control, screen: Vector2i, t
 		for k in ["minimap", "zoom_in", "zoom_out", "wallet", "gear"]:
 			if named.has(k):
 				keep.append(named[k])
+		# F 2026-12-20: the zoom buttons fly too, so the card column starts right of them in flight
+		# as on the road (hud.gd `_col_right` skipped their width while flying).
+		for k in ["zoom_in", "zoom_out"]:
+			if not named.has(k):
+				problems.append("%s %s: no %s button" % [tag, "flying" if flying else "driving", k])
+			elif float(hud.get("_col_right")) < (named[k] as Rect2).end.x:
+				problems.append("%s %s: the card column starts at %.0f, over the %s button (ends %.0f)" % [
+						tag, "flying" if flying else "driving", float(hud.get("_col_right")), k, (named[k] as Rect2).end.x])
 		for line in lines:
 			for ix in 41:
 				for iy in 41:
@@ -4161,7 +4433,12 @@ func _check_map_coach(fm: Control, where: String, pt: float, safe: Rect2) -> voi
 		_history_tap(fm.get_viewport(), fm._looks[int(night)].get_global_rect())
 		if not fm.sheet_on() or fm.night_look != night or place != [fm._story_sel, fm.centre, fm.ppm, fm.filter, fm.quest_pick]:
 			problems.append("%s: changing look lost the selected place or moved the map" % where)
-	clear_of.call("hold", ["quests", "my_car", "clock", "next", "close", "note", "offer", "details"])
+	clear_of.call("hold", ["quests", "my_car", "clock", "next", "close", "note", "offer", "details", "zoom_in", "zoom_out"])
+	var sheet: Dictionary = fm.rects()
+	if sheet.has("note"):
+		for zoom in ["zoom_in", "zoom_out"]:
+			if sheet.has(zoom) and (sheet["note"] as Rect2).intersects(sheet[zoom]):
+				problems.append("%s: the place sheet covers %s" % [where, zoom])
 	fm.call("_start_hold", 7, fm.get_viewport().get_visible_rect().size * 0.5)
 	fm.call("_cancel_hold")
 	fm.call("_process", 0.016)
@@ -4188,3 +4465,15 @@ func _check_map_coach(fm: Control, where: String, pt: float, safe: Rect2) -> voi
 	fm.set_next([], Vector2.INF)
 	fm.set_book({})
 	await process_frame
+
+
+## The mission lines of the race back to Kemal's (tajny_klient.gd `race_hint`), [pl, en] each.
+func _race_lines() -> Array:
+	var data: Dictionary = JSON.parse_string(FileAccess.get_file_as_string("res://data/dialogue.json"))
+	var out: Array = []
+	for l: Array in data.get("tajny_klient", []):
+		if l.size() >= 3 and str((l[2] as Dictionary).get("only", "")) in ["st_via", "st_missed", "st_race"]:
+			out.append(l)
+	if out.size() != 3:
+		problems.append("the race's three mission lines are missing from dialogue.json: %d" % out.size())
+	return out

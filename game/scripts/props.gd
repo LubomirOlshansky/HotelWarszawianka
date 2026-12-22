@@ -529,6 +529,15 @@ static func mermaid() -> ArrayMesh:
 ## A person standing, 1.75 m tall, in their own colours (no instance paint), so it
 ## can be a plain MeshInstance3D. `bags` adds two bags of jars and `smoking` raises one arm.
 static func person(shirt: Color, trousers: Color, bags := false, smoking := false) -> ArrayMesh:
+	return _person_tool(shirt, trousers, bags, smoking).commit()
+
+
+## A person into a prop's or place's own surface at `xf` (no mesh of their own: Models.append_arrays).
+static func add_person(st: SurfaceTool, xf: Transform3D, shirt: Color, trousers: Color, bags := false, smoking := false) -> void:
+	Models.append_arrays(st, _person_tool(shirt, trousers, bags, smoking).commit_to_arrays(), xf)
+
+
+static func _person_tool(shirt: Color, trousers: Color, bags: bool, smoking: bool) -> SurfaceTool:
 	var st := _begin()
 	for side in [-1.0, 1.0]:
 		box(st, Vector3(0.11 * side, 0.43, 0), Vector3(0.17, 0.86, 0.22), trousers)
@@ -549,7 +558,7 @@ static func person(shirt: Color, trousers: Color, bags := false, smoking := fals
 			for k in 2:
 				box(st, Vector3(0.48 * side + (k - 0.5) * 0.14, 0.82, 0), Vector3(0.11, 0.14, 0.11), Color("#d9a441"))
 				box(st, Vector3(0.48 * side + (k - 0.5) * 0.14, 0.9, 0), Vector3(0.12, 0.03, 0.12), Color("#c8282a"))
-	return st.commit()
+	return st
 
 
 ## A billboard's frame: two posts and a dark border round a board w × h metres whose

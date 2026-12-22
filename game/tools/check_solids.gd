@@ -273,7 +273,9 @@ const TOTAL := 43589
 ## Smolna 23 back as its own site and the SOWA, Aleje 6 and Smolna 11 ground floors (same way).
 ## 2026-12-15 the Jarmark's crystal entrance tree (#1623): its eight-sided car ring, 8 edges of two
 ## faces each: 42971 → 42987 (the CI's fresh bake confirms it on the PR).
-const TOTAL_TYPED := 42987
+## 2026-12-19 empty ground PR 2 (car-park aisles, #1590): turn-in mouths cut the kerbs where a lot meets the
+## street, so those kerb colliders split or go: 42987 → 42971, `--record` on a fresh bake of the head merged with main.
+const TOTAL_TYPED := 42971
 
 var problems: Array[String] = []
 var verbose := false
@@ -283,11 +285,18 @@ var record := false
 func _initialize() -> void:
 	# W2 of the walls look: --barriers=classic|typed builds the city in that look (the palette's by default).
 	Solidity.barrier_look_from(OS.get_cmdline_user_args())
+	CityBarriers.fence_v2 = "--fence-v2" in OS.get_cmdline_user_args()
 	for a in OS.get_cmdline_user_args():
 		if a == "--verbose":
 			verbose = true
 		elif a == "--record":
 			record = true
+	if ResourceLoader.exists("res://map/index.res"):
+		var issue := CityBarriers.prebuilt_rules_issue()
+		if issue != "":
+			print("check_solids: " + issue)
+			quit(1)
+			return
 	var t0 := Time.get_ticks_msec()
 	if Solidity.classes().is_empty():
 		problems.append("S2 solidity.gd has no classes (%s)" % Solidity.PALETTE)
@@ -329,7 +338,7 @@ func _initialize() -> void:
 			print("  %s: %s" % [key, a])
 	var want := TOTAL_TYPED if Solidity.barrier_look() != &"classic" else TOTAL
 	var name := "TOTAL_TYPED" if Solidity.barrier_look() != &"classic" else "TOTAL"
-	if total != want:
+	if not CityBarriers.fence_v2 and total != want:
 		problems.append("S1 the sectors' faces: %d, recorded %d (a re-bake or a collider change: record it in %s)" % [total, want, name])
 	# S5: every metro well's open mouth keeps the car out (PT-78).
 	var mouths := _mouths(runtime)

@@ -74,6 +74,7 @@ class PlayDialogue extends Fakes.Dialogue:
 
 class MessageHud extends Fakes.Hud:
 	var messages := Messages.new()
+	var input_ms := 0
 
 	func toast(a: String, b := "", priority := 2, objective_id := "", _resume_reading := false) -> void:
 		super.toast(a, b, priority, objective_id)
@@ -363,6 +364,7 @@ func _go() -> void:
 	_s_n_book()
 	_s_o_ends()
 	_s_o_guided()
+	_production_first_drops()
 	_guided_handover_caption()
 	_attempts()
 	_s_p_stands_file(original)
@@ -1416,10 +1418,10 @@ func _s_d_drive() -> void:
 	_ok(r.hud.status == "Zimny: bez napiwku, kurs się liczy" and r.hud.hint_en == "Cold: no tip, the fare still counts", "D: the cold hint")
 	_by(ring, 30.0, 10.0)
 	_f()
-	_ok(r.hud.status == "Stań w kręgu" and r.hud.hint_en == "Pull up inside the ring", "D: 30 m: pull up inside the ring")
+	_ok(r.hud.status == "Stań w kręgu" and r.hud.hint_en == "Stop in the ring", "D: 30 m: stop in the ring")
 	_by(ring, 10.0, 6.5)
 	_f()
-	_ok(r.hud.status == "Stań pod drzwiami" and r.hud.hint_en == "Stop at the door" and _stage() == 2, "D: inside rolling: stop at the door")
+	_ok(r.hud.status == "Hamuj w kręgu" and r.hud.hint_en == "Brake in the ring" and _stage() == 2, "D: inside rolling: brake in the ring (the coach's words)")
 	_fly = true
 	_by(ring, 300.0, 10.0)
 	_f()
@@ -1987,7 +1989,7 @@ func o_check_go(q: Node, k0: int) -> void:
 	_ok(r.hud.status == "Spokojnie! Słoiki dzwonią", "G: the rattle's hint within 40 m")
 	_by(ring, 10.0, 6.5)
 	_f()
-	_ok(r.hud.status == "Stań pod drzwiami" and _stage() == 2, "G: inside the ring rolling: the door, not the rattle")
+	_ok(r.hud.status == "Hamuj w kręgu" and _stage() == 2, "G: inside the ring rolling: brake, not the rattle")
 	q._stress = 0.0
 	_fly = true
 	_by(ring, 300.0, 10.0)
@@ -2188,8 +2190,16 @@ func _s_j_names() -> void:
 	# first10.gd `_on_job_paid` opens HELI inside the pay, before the receipt is written (Codex 13 Dec #1).
 	var opens := func(_k: String) -> void: r.hud.vehicle_shown = true
 	q.wallet.job_paid.connect(opens)
-	_deliver()
+	# F 2026-12-19: the guided first kebab never cools (Jobs.keeps_hot), so it always pays three
+	# stars; its hint says so instead of counting down. 30 s on the road cools an ordinary one ~30 %.
+	_press(0)
+	_drive_far(1800)
+	_ok(q.keeps_hot() and is_equal_approx(float(q._heat), q.start_heat) and q.heat_hint() == Jobs.FirstSteps.words("fm_hot"),
+			"J: the guided first kebab stays hot on the road (heat %.2f, hint %s)" % [float(q._heat), q.heat_hint()])
+	_arrive_now()
 	q.wallet.job_paid.disconnect(opens)
+	_ok(float(q._heat) >= 0.7 and q._receipt_ticket(true, 0, 0, 1.0, 1.0, 0, false, 0.0)["stars"] == "★★★",
+			"J: the guided first delivery pays three stars (heat %.2f)" % float(q._heat))
 	_ok(q.unlock_told and r.hud.body_en.ends_with("HELI · PHONE: UNLOCKED\nThe city is yours.") and r.hud.body.ends_with("HELI · TELEFON: ODBLOKOWANE\nMiasto twoje."),
 			"J: the first receipt says the unlock, and marks it told (first10.gd then skips its HELI toast)")
 	r.hud.vehicle_shown = true
@@ -2204,6 +2214,21 @@ func _s_j_names() -> void:
 	_at(Vector2(oring.x, oring.z))
 	_f()
 	_ok(int(q.pinned) == fs, "J: a pull-in at another stand keeps the pin")
+	_turn_down()
+	# F 21 Dec (build 21): while Kebabulo's opening call is owed (tajny_klient.gd win_call_pending), no
+	# stand starts an ordinary order, so a long pick-a-job delivery never comes before his call.
+	q.call_first = func() -> bool: return true
+	_at(FAR)
+	_f()
+	_at(Vector2(oring.x, oring.z))
+	_f()
+	_ok(_stage() == 0, "J: no ordinary order before Kebabulo's opening call (stage %d)" % _stage())
+	q.call_first = Callable()
+	_at(FAR)
+	_f()
+	_at(Vector2(oring.x, oring.z))
+	_f()
+	_ok(_stage() == 1, "J: once the call has rung, the stand takes the car again")
 	_turn_down()
 	_rig()
 	q = r.q
@@ -2686,7 +2711,7 @@ func _s_h_courier() -> void:
 	_fly = false
 	_by(ring, 10.0, 6.5)
 	_f()
-	_ok(r.hud.status == "Stań pod drzwiami" and r.hud.hint_en == "Stop at the door" and _stage() == 2, "H3: inside the ring rolling: stop at the door, not the courier's")
+	_ok(r.hud.status == "Hamuj w kręgu" and r.hud.hint_en == "Brake in the ring" and _stage() == 2, "H3: inside the ring rolling: brake in the ring, not the courier's")
 	# won
 	_by(ring, 250.0, 10.0)
 	_f(5)
@@ -4745,7 +4770,7 @@ func _guided_handover_caption() -> void:
 	w.free()
 
 
-## The first guided order hands over without an offer card and can be tried again after a stall.
+## The legacy first order hands over without an offer card and can be tried again after a stall.
 func _s_o_guided() -> void:
 	var reasons: Array = []
 	_rig()
@@ -4758,7 +4783,7 @@ func _s_o_guided() -> void:
 	q.first_hold = true
 	_at(Vector2(ring.x, ring.z), 3.0)
 	_f(30)
-	_ok(_stage() == 0 and int(q.pinned) == fs, "G: held (steps 1-2), the first stand takes no one (stage %d)" % _stage())
+	_ok(_stage() == 0 and int(q.pinned) == fs, "G: held on the controls card, the first stand takes no one (stage %d)" % _stage())
 	_ok(not (_stand(fs)["marker"] as Node3D).visible or not q._places_shown, "G: held, the first stand's ring is hidden")
 	_at(FAR)
 	_f()
@@ -4779,9 +4804,10 @@ func _s_o_guided() -> void:
 	_o_park(300.0, 50.0)
 	_ok(_stage() == 2, "G: 50 s under a pull-over's card: the order stays (stage %d)" % _stage())
 	q.heat_frozen = false
-	# No progress for 45 s: back to the stand quietly; the next pull-in hands it over again, no ticket.
+	# Ungoverned career: a stall keeps the short order for another ticketless pull-in.
+	var stall_toasts: int = r.hud.toasts.size()
 	_o_park(300.0, 46.0)
-	_ok(_stage() == 0 and reasons == ["stuck"] and int(q.pinned) == fs, "G: no closer for 45 s: it goes back quietly (%s, pinned %d)" % [reasons, int(q.pinned)])
+	_legacy_quiet(fs, reasons, "stuck", stall_toasts)
 	_at(FAR)
 	_f()
 	_at(Vector2(ring.x, ring.z), 3.0)
@@ -4906,8 +4932,8 @@ func _o_park(d: float, seconds: float) -> void:
 	_f(roundi(seconds * 60.0))
 
 
-## Asserts the quiet end: no card, the status line down, one toast, the stand keeps the short order.
-func _o_quiet(fs: int, reasons: Array, why: String, toasts0: int) -> void:
+## An ungoverned drop closes the job and re-offers the short order after a fresh approach.
+func _legacy_quiet(fs: int, reasons: Array, why: String, toasts0: int) -> void:
 	var q: Node = r.q
 	_ok(_stage() == 0 and int(q.phase) == 0, "O(%s): the first order is over (stage %d)" % [why, _stage()])
 	_ok(r.hud.card == "", "O(%s): no card (%s)" % [why, r.hud.card])
@@ -4917,6 +4943,64 @@ func _o_quiet(fs: int, reasons: Array, why: String, toasts0: int) -> void:
 	_ok(int(q.pinned) == fs and bool(q.first_gone), "O(%s): the stand keeps the short order (pinned %d), first_gone" % [why, int(q.pinned)])
 	_ok(reasons == [why], "O(%s): first_dropped said %s" % [why, reasons])
 	_ok(not q._beacon.visible, "O(%s): the door's beacon is gone" % why)
+
+
+## The real Jobs exit paths end a governed first win and leave a regular vendor when revisited.
+func _production_first_drops() -> void:
+	for reason: String in ["x", "stuck"]:
+		_rig(true, {}, {"messages": true})
+		var q: Jobs = r.q
+		var w := First10.Wallet.new()
+		w.persistent = false
+		First10.prepare_career(w)
+		q.wallet = w
+		var guide := First10.new()
+		guide.hud = r.hud
+		guide.wallet = w
+		guide.jobs = q
+		guide.setup(false, false, true)
+		var tajny := Tajny.new()
+		tajny.wallet = w
+		tajny.active = true
+		guide.link_tajny(tajny)
+		guide.begin()
+		guide.card_pressed(0)
+		guide._to_phase("pickup")
+		var reasons: Array[String] = []
+		q.first_dropped.connect(func(why: String) -> void: reasons.append(why))
+		var ring := q.stand_ring(q.first_stand())
+		_at(Vector2(ring.x, ring.z), 3.0)
+		_f()
+		_ok(q.stage == Jobs.Stage.DELIVER and q.first_on() and guide.phase == "deliver",
+				"production %s starts the ticketless guided order" % reason)
+		var before: int = r.hud.toasts.size()
+		if reason == "x":
+			r.hud.abort_pressed.emit()
+			_f()
+		else:
+			_o_park(300.0, 46.0)
+		_ok(q.idle() and r.hud.status == "" and reasons == [reason] and q.pinned == -1
+				and not q.first_guided and not q._beacon.visible and r.hud.toasts.size() == before,
+				"production %s retires the order quietly" % reason)
+		_ok(w.intro.get(First10.FIRST_WIN_KEY) == First10.Wallet.FIRST_WIN_SKIPPED
+				and w.keep.has(Tajny.WIN_CALL_KEY) and not guide.hint_shown(),
+				"production %s saves SKIPPED and queues Kebabulo" % reason)
+		_at(FAR)
+		_f()
+		_at(Vector2(ring.x, ring.z), 3.0)
+		_f()
+		# F 21 Dec: Kebabulo's call comes before any ordinary (long) order.
+		_ok(q.idle() and tajny.win_call_pending(), "production %s: no ordinary order before Kebabulo's call" % reason)
+		tajny._clear_win_call()  # the call rang
+		_at(FAR)
+		_f()
+		_at(Vector2(ring.x, ring.z), 3.0)
+		_f()
+		_ok(q.stage == Jobs.Stage.ORDER and not q.first_on(), "production %s leaves an ordinary stand" % reason)
+		guide.free()
+		tajny.free()
+		q.wallet = r.wallet
+		w.free()
 
 
 func _s_o_ends() -> void:
@@ -4929,7 +5013,7 @@ func _s_o_ends() -> void:
 	_ok(_stage() == 2 and reasons.is_empty(), "O: the first order is still on after 44 s no closer (stage %d)" % _stage())
 	_ok(r.q.stuck_s() > 43.0, "O: stuck_s counts the wait (%.1f)" % r.q.stuck_s())
 	_o_park(300.0, 1.5)
-	_o_quiet(int(f["stand"]), reasons, "stuck", t0)
+	_legacy_quiet(int(f["stand"]), reasons, "stuck", t0)
 	# The pull-in there gives the short order again.
 	var ring: Vector3 = _stand(int(f["stand"]))["ring"]
 	_at(FAR)
@@ -4954,20 +5038,20 @@ func _s_o_ends() -> void:
 	t0 = r.hud.toasts.size()
 	r.hud.abort_pressed.emit()
 	_f()
-	_o_quiet(int(f["stand"]), reasons, "x", t0)
+	_legacy_quiet(int(f["stand"]), reasons, "x", t0)
 	reasons = []
 	f = _o_first(reasons)
 	t0 = r.hud.toasts.size()
 	r.hud.abort_pressed.emit()
 	_f()
-	_o_quiet(int(f["stand"]), reasons, "x", t0)
+	_legacy_quiet(int(f["stand"]), reasons, "x", t0)
 	# NOT NOW on the order card.
 	reasons = []
 	f = _o_first(reasons)
 	t0 = r.hud.toasts.size()
 	_press(1)
 	_f()
-	_o_quiet(int(f["stand"]), reasons, "not_now", t0)
+	_legacy_quiet(int(f["stand"]), reasons, "not_now", t0)
 	# 4. An ordinary order left behind: on while hot, ends with its own red card once cold and no
 	# closer for 60 s (the wait counts from GO).
 	_rig()

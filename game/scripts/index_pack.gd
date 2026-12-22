@@ -15,7 +15,7 @@ extends RefCounted
 
 ## Lists of features whose `p` (a flat x, z outline) is packed.
 const OUTLINED := ["areas", "paths", "roads", "landmarks", "trams", "platforms", "kerbs", "medians",
-		"site_parts", "fills", "islands", "ped_zones"]
+		"site_parts", "fills", "islands", "ped_zones", "road_rule_marks"]
 ## Flat lists of numbers packed whole: [x, z, ...] runs per tree and per parked car.
 const FLAT := ["trees3d", "parked"]
 

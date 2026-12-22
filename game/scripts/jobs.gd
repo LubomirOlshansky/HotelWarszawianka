@@ -235,16 +235,15 @@ var _rng := RandomNumberGenerator.new()
 ## Loop 3h slice 4: the stand whose next order is the guided first order (first10.gd `pin_first`;
 ## -1: none). Cleared once that order is made.
 var pinned := -1
-## First minute v3 (F 2026-12-14): while first10.gd's first minute teaches the controls and lets the
-## player drive (steps 1-2), no stand or station takes the car and the pinned stand's ring is hidden;
-## step 3 lets go (first10.gd `_phase_tick`). Off everywhere else.
-## First minute v3: the guided first order is handed over with no ticket (`_first_handover`). Set by
-## first10.gd while its first minute runs; a skip or a let-go first win turns it off (Astra review 14 Dec
-## F05: a later slow pass must not start the lesson the player skipped: the short order then asks).
+## First10 sets ticketless handover for the opening order (`_first_handover`).
 var first_guided := false
-## First minute v3, step 3 (Astra review F03): only the pinned first stand takes the car; the other stands
-## and the stations wait, so no other ticket asks while the arrow points at the first one.
+## From GO to pickup, only the pinned stand takes the car.
 var first_only := false
+## True while Kebabulo's opening call is owed and not yet rung (tajny_klient.gd `win_call_pending`,
+## wired by first10.gd `link_tajny`): no stand or station starts an ordinary order meanwhile, so a
+## long pick-a-job delivery never comes before his call (F 21 Dec, build 21).
+var call_first := Callable()
+## The controls card holds pickups and hides the pinned stand's ring.
 var first_hold := false:
 	set(on):
 		if on == first_hold:
@@ -937,7 +936,9 @@ func _look_for_work() -> void:
 			clear_next_stand()
 		return
 	if first_hold:
-		return  # first minute v3: steps 1-2 take no pickups
+		return  # the controls card holds pickups
+	if idle() and call_first.is_valid() and bool(call_first.call()):
+		return  # Kebabulo's opening call comes first
 	var p := car.global_position
 	var speed: float = car.vel.length()
 	var slow: bool = speed < PULL_IN_SPEED
@@ -1662,7 +1663,7 @@ func _deliver_tick(dt: float) -> void:
 	var d := _flat(p, target)
 	var reach := stop_reach()
 	var speed: float = car.vel.length()
-	if job == Job.KEBAB and not heat_frozen:
+	if job == Job.KEBAB and not heat_frozen and not keeps_hot():
 		_heat = maxf(0.0, _heat - dt * 0.6 / float(_order["fair"]))
 	if d < reach and speed < ARRIVE_SPEED and not flying:
 		_arrive()
@@ -1679,9 +1680,11 @@ func _deliver_tick(dt: float) -> void:
 		if job == Job.KEBAB:
 			hint = heat_hint()
 	elif d < reach:
-		hint = ["Stań pod drzwiami", "Stop at the door"]
+		# Onboarding pass 19 Dec: one instruction near the door, the coach's own words (tips.json
+		# `door_brake`); it read "Stop in the ring", "Pull up inside the r…", "Stop at the door" in 4 s.
+		hint = ["Hamuj w kręgu", "Brake in the ring"]
 	else:
-		hint = ["Stań w kręgu", "Pull up inside the ring"]
+		hint = ["Stań w kręgu", "Stop in the ring"]
 	if job == Job.KEBAB:
 		_kebab_status(d, hint)
 	else:
@@ -1774,10 +1777,10 @@ func stuck_s() -> float:
 	return _stuck if stage == Stage.DELIVER else 0.0
 
 
-## First hour, step 1: the guided first order goes back to its stand with one toast and no card;
-## the stand keeps the short order for the next pull-in (`pinned`), and waits until the car has
-## driven off (`cool`). `reason`: "x", "not_now" or "stuck".
+## End the first order and require a fresh approach to its stand. Governed careers retire it.
+## The legacy opening keeps the short order and gives one toast.
 func drop_quiet(reason: String) -> void:
+	var opening_career: bool = wallet.intro.has(StoryArc.OPENING_RULES)
 	attempt.emit("drop", {"reason": reason})
 	if reason == "expired":
 		close_offer("expired", "timer")  # the asking ticket ran out unanswered (P2)
@@ -1791,19 +1794,25 @@ func drop_quiet(reason: String) -> void:
 	if i >= 0 and i < _stands.size():
 		bubbles.hush(_stands[i]["node"])
 		_stands[i]["cool"] = true
-		pinned = i
+		if not opening_career:
+			pinned = i
 	first_gone = true
 	_delivered = false
-	print("jobs: the first order went back to stand %d quietly (%s, %.0f s after GO)" % [i, reason, _clock])
+	print("jobs: the first order at stand %d ended quietly (%s, %.0f s after GO)" % [i, reason, _clock])
 	finish("failed" if reason == "stuck" else "quit")  # not a delivered order (Astra fix 1b)
+	if opening_career:
+		retire_first()
 	first_dropped.emit(reason)
-	hud.toast(QUIET_WORDS[0], QUIET_WORDS[1])
+	if not opening_career:
+		hud.toast(QUIET_WORDS[0], QUIET_WORDS[1])
 
 
 ## Beta values (2026-11-04): the kebab's clock in words [pl, en]: how long it stays hot (the tip's
 ## top band), then warm (a tip at all), from the heat's own decay (_deliver_tick: 0.6 / fair a
 ## second). It was a bare "GORĄCY 85 %" that never said how long was left.
 func heat_hint() -> Array:
+	if keeps_hot():
+		return FirstSteps.words("fm_hot")
 	var rate := 0.6 / maxf(float(_order.get("fair", 60.0)), 1.0)
 	if _heat >= 0.7:
 		var s := ceili((_heat - 0.7) / rate - 0.01)
@@ -2355,6 +2364,14 @@ func orders_started() -> int:
 ## one at another stand left the first win waiting for a lure that never came (fix 2, 2026-12-10).
 func first_on() -> bool:
 	return job == Job.KEBAB and stage != Stage.NONE and bool(_order.get("first", false))
+
+
+## F 2026-12-19 (onboarding weak-spot pass): the guided first kebab never cools, so the first
+## delivery always pays three stars. A new player's first drive is about finding the door, not
+## racing a clock; a 64 % ★★☆ receipt read as a telling-off. Only the delivery clock is held:
+## the stuck drop (FIRST_STUCK) and every other order cool as before.
+func keeps_hot() -> bool:
+	return job == Job.KEBAB and bool(_order.get("first", false))
 
 
 ## The ring of stand `i` (Vector3.INF if none): the guide's pointer.

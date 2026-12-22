@@ -40,6 +40,7 @@ extends SceneTree
 ## Never touches the real user://save.cfg or settings.cfg; deletes its scratch files.
 ##   godot --headless --path game --script res://tools/check_save.gd
 
+const Floor := preload("res://scripts/chair3d/floor.gd")
 const ChairRace := preload("res://scripts/chair_race.gd")
 const ErrorTrap := preload("res://scripts/error_trap.gd")
 const Ghost := preload("res://scripts/chair_ghost.gd")
@@ -50,6 +51,7 @@ const QuestBook := preload("res://scripts/quest_book.gd")
 const Tajny := preload("res://scripts/tajny_klient.gd")
 const Settings := preload("res://scripts/settings.gd")
 const First10 := preload("res://scripts/first10.gd")
+const LessonSteps := preload("res://scripts/lesson_steps.gd")
 const Activities := preload("res://scripts/activities.gd")
 const Title := preload("res://scripts/title.gd")
 const Fakes := preload("res://tools/fakes.gd")
@@ -74,10 +76,14 @@ func _initialize() -> void:
 		return
 	_old_save()
 	_opening_migration()
+	_paid_opening_without_result()
 	_malformed_foreground()
+	_malformed_intro_value()
+	_malformed_every_section()
 	_round_trip()
 	_seen_after_downgrade()
 	_chairs()
+	_cup_saves()
 	_old_story()
 	_old_story_handoff()
 	_story_sms_migration()
@@ -238,6 +244,28 @@ func _opening_migration() -> void:
 			"opening migration preserves the legacy fixture for the round trip")
 
 
+## Diagnostic for the reported paid opening with its result and pending call missing.
+func _paid_opening_without_result() -> void:
+	var path := _scratch_dir.path_join("opening-without-result.cfg")
+	var cfg := ConfigFile.new()
+	cfg.set_value("save", "version", Wallet.VERSION)
+	cfg.set_value("wallet", "zl", 82)
+	cfg.set_value("jobs", "kebab", 1)
+	cfg.set_value("intro", StoryArc.OPENING_RULES, 1)
+	cfg.set_value("intro", StoryArc.TAJNY_OWED, 1)
+	cfg.set_value("intro", First10.LESSON_KEY, 1)
+	_expect(cfg.save(path) == OK, "the paid opening diagnostic fixture writes")
+	var w := Wallet.new()
+	w.path = path
+	w.load_save()
+	_expect(w.zl == 82 and w.jobs.get("kebab") == 1 and First10.governed(w)
+			and w.intro.get(StoryArc.TAJNY_OWED) == 1 and w.intro.get(First10.LESSON_KEY) == 1
+			and not w.intro.has(Wallet.FIRST_WIN_KEY) and not w.intro.has("fs_kebab")
+			and not w.keep.has(Tajny.WIN_CALL_KEY), "the diagnostic reproduces the reported save facts")
+	_expect(not First10.phone_available(w), "a governed paid kebab save without first_win still has its phone locked")
+	w.free()
+
+
 ## Invalid foreground time in a structurally valid record falls back to zero after loading.
 func _malformed_foreground() -> void:
 	var cfg := ConfigFile.new()
@@ -265,6 +293,45 @@ func _malformed_foreground() -> void:
 	w.free()
 
 
+## A non-numeric intro value (lesson_step=[]) is skipped; the sections after it still load.
+func _malformed_intro_value() -> void:
+	var cfg := ConfigFile.new()
+	cfg.set_value("save", "version", Wallet.VERSION)
+	cfg.set_value("wallet", "zl", 0)
+	cfg.set_value("intro", "lesson_step", [])
+	cfg.set_value("cassettes", "check_save_tape", 1)
+	cfg.set_value("napkin", "check_save_note", 1)
+	var w := Wallet.new()
+	w.path = _scratch_dir.path_join("intro_value.cfg")
+	_expect(cfg.save(w.path) == OK, "malformed intro fixture writes")
+	w.load_save()
+	_expect(not w.intro.has("lesson_step") and w.cassettes.has("check_save_tape") and w.napkin.has("check_save_note"),
+			"a non-numeric intro value is skipped and later sections still load")
+	w.free()
+
+
+## One damaged (array) value per numeric section: the load never aborts, the damaged key falls back to
+## its default and the sections after it still load (the table lists every section load_save reads as numbers; jobs and district_jobs are rejected earlier by
+## the file check, see the "invalid jobs" case).
+func _malformed_every_section() -> void:
+	var table := [["wallet", "zl"], ["wallet", "respect"], ["best", "race"], ["police", "cautions_today"],
+		["police", "cautions_day"], ["police", "escapes_total"], ["notes", "n1"], ["notes_chapters", "c1"],
+		["polnoc", "track_1"], ["polnoc", "chapters"], ["tapes", "t1"], ["kadr", "k1"], ["garage", "own_red"],
+		["garage", "ownc_hatch"], ["garage", "tune_hatch"], ["districts", "d1"], ["syrenki", "s1"], ["ladder", "l1"], ["cassettes", "c1"], ["napkin", "n1"], ["save", "version"]]
+	for row: Array in table:
+		var cfg := ConfigFile.new()
+		cfg.set_value("save", "version", Wallet.VERSION)
+		cfg.set_value("wallet", "zl", 7)
+		cfg.set_value(row[0], row[1], [])
+		cfg.set_value("napkin", "check_save_last", 1)  # the last section read: proves the load went on
+		var w := Wallet.new()
+		w.path = _scratch_dir.path_join("section_%s_%s.cfg" % [row[0], row[1]])
+		_expect(cfg.save(w.path) == OK, "damaged %s/%s fixture writes" % row)
+		w.load_save()
+		_expect(w.napkin.has("check_save_last"), "damaged %s/%s does not abort the load" % row)
+		w.free()
+
+
 func _round_trip() -> void:
 	var w := Wallet.new()
 	w.path = _scratch
@@ -272,6 +339,7 @@ func _round_trip() -> void:
 	w.set_run_origin("padel", 12, 7)
 	w.set_run_origin("chairs", 10, 9)
 	w.set_meet_rematch(50, true)
+	w.set_meet_night(3, 2, 160)
 	w.districts = {"powisle": 20261031, "srodmiescie": 20261030}
 	w.syrenki = {"s01": 20261031}
 	w.intro = {"finger": 20261031, "end_seen": 20261031, "tajny_no": 2, "janusz_retry": 1}  # loop 3h slice 4
@@ -297,6 +365,7 @@ func _round_trip() -> void:
 	b.path = _scratch
 	b.load_save()
 	_expect(b.meet_rematch() == {"stake": 50, "earned": true}, "a rematch stake survives a restart")
+	_expect(b.meet_night() == {"tier": 3, "place": 2, "stake": 160}, "a paid race's tier, place and stake survive a restart")
 	_expect(b.run_origin("padel") == {"origin_launch": 12, "origin_run": 7} and b.run_origin("tajny").is_empty(),
 			"run origins survive a restart and are scoped to the checkpoint")
 	_expect(b.districts == w.districts and b.district_jobs == w.district_jobs and b.syrenki == w.syrenki,
@@ -347,6 +416,7 @@ func _round_trip() -> void:
 	_expect(b.pushed_cars() == 0, "reset() left the pushed cars' counter: %d" % b.pushed_cars())
 	_expect(b.seen_count() == 0, "reset() left the visited map: %d squares" % b.seen_count())
 	_expect(b.meet_rematch().is_empty(), "reset() clears the rematch checkpoint")
+	_expect(b.meet_night().is_empty(), "reset() clears the night meet checkpoint")
 	w.free()
 	b.free()
 
@@ -547,6 +617,96 @@ func _chairs() -> void:
 	_chairs_3b()
 
 
+## Both builds share the same wallet version. Opening the new UI leaves the archived data untouched.
+func _cup_saves() -> void:
+	_drop(_scratch)
+	var archive := [{"name": "Colleague", "lap": 19123, "chair": 2}]
+	var legacy_keys := Floor.cup_record_keys("previous")
+	var cfg := ConfigFile.new()
+	cfg.set_value("save", "version", Wallet.VERSION)
+	cfg.set_value("wallet", "zl", 0)
+	cfg.set_value("wallet", "respect", 0)
+	cfg.set_value("keep", "chair3d_laps", archive)
+	cfg.set_value("keep", "chair3d_duel", true)
+	cfg.set_value("best", legacy_keys[0], 19.12)
+	cfg.set_value("best", legacy_keys[1], 60.05)
+	cfg.set_value("best", "chair_ah_lap_floor38_r2", 56.123)
+	cfg.set_value("keep", "chair_ghost_floor38_r2", "fixture")
+	cfg.set_value("keep", "chair3d_appeal", {"ms": 21001})
+	cfg.set_value("keep", "chair_medal_floor38", 2)
+	_expect(cfg.save(_scratch) == OK, "write the pre-picker Floor 38 save")
+	var w := Wallet.new()
+	w.path = _scratch
+	w.load_save()
+	var prefs := Floor.clean_prefs(w.keep)
+	_expect(prefs.chair3d_level == "specialist" and prefs.chair3d_duel and prefs.chair3d_laps == archive
+		and prefs.chair3d_wins_v2 == {"intern": 0, "specialist": 0, "director": 0},
+		"old Floor 38 save defaults to Specialist and keeps its modifier and archive")
+	var boards: Dictionary = prefs.chair3d_laps_v2
+	_expect(boards.size() == 6 and boards.values().all(func(rows: Array) -> bool: return rows.is_empty()),
+		"old Cup rows stay in Previous Cups")
+	for i in boards.size():
+		var id: String = boards.keys()[i]
+		var row := {"name": "Colleague", "lap": 18001 + i, "chair": 2, "driver": i, "kit": 1}
+		boards[id].append(row)
+		for key: String in Floor.cup_record_keys(id):
+			var t := float(row.lap) / 1000.0
+			_expect(w.record(key, t, 0.001) and not w.record(key, t, 0.001)
+				and w.record(key, t - 0.001, 0.001), "equal time and 1 ms improvement for " + key)
+	w.keep_set("chair3d_laps_v2", boards)
+	w.keep_set("chair3d_wins_v2", {"intern": 1, "specialist": 2, "director": 3})
+	w.keep_set("chair3d_level", "director")
+	var downgraded := Wallet.new()
+	downgraded.path = _scratch
+	downgraded.load_save()
+	_expect(downgraded.loaded_version == Wallet.VERSION and downgraded.keep.chair3d_laps == archive
+		and downgraded.best_time(legacy_keys[0]) == 19.12 and downgraded.best_time(legacy_keys[1]) == 60.05
+		and downgraded.best_time(ChairRace.ah_key("floor38")) == 56.123
+		and downgraded.keep[ChairRace.ghost_key("floor38")] == "fixture"
+		and downgraded.keep.chair3d_appeal == {"ms": 21001} and downgraded.keep.chair_medal_floor38 == 2,
+		"the prior build's record and solo keys still load from the new save")
+	downgraded.keep_set("chair3d_duel", false)  # The prior build knows this key and round-trips the rest.
+	w.free()
+	w = Wallet.new()
+	w.path = _scratch
+	w.load_save()
+	var reopened := Floor.clean_prefs(w.keep)
+	_expect(reopened.chair3d_level == "director" and not reopened.chair3d_duel
+		and reopened.chair3d_wins_v2 == {"intern": 1, "specialist": 2, "director": 3}
+		and reopened.chair3d_laps_v2 == boards, "a save through the prior build preserves all six Cup boards")
+	for id: String in boards:
+		for key: String in Floor.cup_record_keys(id):
+			var t := (int(boards[id][0].lap) - 1) / 1000.0
+			_expect(roundi(w.best_time(key) * 1000.0) == roundi(t * 1000.0)
+				and not w.record(key, t, 0.001), "milliseconds round-trip for " + key)
+	var zoe := {"name": "Zoe", "lap": 20000.0, "chair": 2, "driver": 0, "kit": 1}
+	var ada := {"name": "Ada", "lap": 20000, "chair": 0, "driver": 1, "kit": 2}
+	w.keep_set("chair3d_laps_v2", {"specialist_0": [zoe, ada, zoe.merged({"chair": 5}, true),
+		zoe.merged({"lap": INF}, true), zoe.merged({"driver": 10}, true),
+		ada.merged({"lap": 1000.5}, true), ada.merged({"kit": -1}, true), "row", {}],
+		"director_0": false, "other_1": [ada]})
+	w.keep_set("chair3d_wins_v2", {"specialist": -1, "director": INF, "intern": 1.5, "other": 7})
+	w.keep_set("chair3d_level", ["director"])
+	var bad_key: String = Floor.cup_record_keys("director_1")[0]
+	w.best[bad_key] = false
+	w.save()
+	downgraded.free()
+	downgraded = Wallet.new()
+	downgraded.path = _scratch
+	downgraded.load_save()
+	prefs = Floor.clean_prefs(downgraded.keep)
+	_expect(prefs.chair3d_level == "specialist" and prefs.chair3d_wins_v2 == {"intern": 0, "specialist": 0, "director": 0}
+		and prefs.chair3d_laps_v2.size() == 6 and prefs.chair3d_laps_v2.director_0.is_empty()
+		and prefs.chair3d_laps_v2.specialist_0 == [ada, zoe.merged({"lap": 20000}, true)]
+		and downgraded.best_time(bad_key) < 0.0 and downgraded.record(bad_key, 19.001, 0.001),
+		"damaged boards and bests are repaired on read, keeping equal first achievements in name order")
+	_expect(Floor.clean_prefs({"chair3d_laps_v2": [ada]}).chair3d_laps_v2.specialist_0.is_empty(),
+		"a non-dictionary board index falls back to empty boards")
+	w.free()
+	downgraded.free()
+	_drop(_scratch)
+
+
 ## PR 3b (chair-race.md 13.12): the invite, the after-hours ghost (base64 text in [keep] under the rev) and
 ## its best lap in [best], the medals, the picked chair: `keep_set` saves at once and every value round-trips;
 ## another rev's ghost stays in the file, unread.
@@ -735,9 +895,17 @@ func _resume() -> void:
 	w.reset()
 	w.played()  # in play: saves stamp seen_at (first10.gd `begin`)
 	_expect(not w.has_progress() and w.resume_spot().is_empty(), "a wiped save has progress: %s" % w.summary())
-	w.intro["lesson_done"] = 1  # the first-drive control lesson alone is no progress (audit note, PR 1661)
+	w.intro[LessonSteps.DONE_KEY] = 1
 	_expect(not w.has_progress(), "the control lesson alone counted as progress: %s" % w.summary())
-	w.intro.erase("lesson_done")
+	w.intro.erase(LessonSteps.DONE_KEY)
+	w.intro[LessonSteps.STEP_KEY] = LessonSteps.LessonStep.REVERSE
+	w.save()
+	var lesson := Wallet.new()
+	lesson.path = _scratch
+	lesson.load_save()
+	_expect(lesson.intro.get(LessonSteps.STEP_KEY) == LessonSteps.LessonStep.REVERSE and not lesson.has_progress(),
+			"the next lesson step round-trips without counting as career progress")
+	lesson.free()
 	_expect(w.remember_spot(Vector3(-696.0, 31.2, -1279.0), 1.25, false, 1793000000), "the first spot not written")
 	_expect(not w.remember_spot(Vector3(-693.0, 31.2, -1279.0), 0.5, false, 1793000005), "a spot 3 m away was written")
 	_expect(w.remember_spot(Vector3(-693.0, 31.2, -1279.0), 0.5, true, 1793000006), "into a tunnel (same place) not written")
@@ -780,6 +948,8 @@ func _resume() -> void:
 			and repaired.resume_spot()[0] == next, "A23 a legacy session with x but no z cannot be repaired")
 	repaired.free()
 	b.pay(40, 2, "kebab")
+	b.intro[LessonSteps.STEP_KEY] = LessonSteps.LessonStep.REVERSE
+	b.save()
 	# Exercise the spawn-height choice before it is handed to the lane snap.
 	var main: Node = load("res://scripts/main.gd").new()
 	var flyover := Flyover.new()
@@ -800,14 +970,15 @@ func _resume() -> void:
 	var c := Wallet.new()
 	c.path = _scratch
 	c.load_save()
-	_expect(c.zl == 40 and c.has_progress(), "before the new game: %s" % c.summary())
+	_expect(c.zl == 40 and c.has_progress() and c.intro.has(LessonSteps.STEP_KEY), "before the new game: %s" % c.summary())
 	_expect(c.start_over(), "start_over refused")
 	_expect(FileAccess.get_file_as_string(c.previous_path()) == before, "the old save not kept as %s" % c.previous_path())
 	_expect(c.zl == 0 and not c.has_progress(), "start_over left %s" % c.summary())
 	var d := Wallet.new()
 	d.path = _scratch
 	d.load_save()
-	_expect(d.zl == 0 and d.resume_spot().is_empty() and d.jobs.is_empty(), "after a new game the file has %s" % d.summary())
+	_expect(d.zl == 0 and d.resume_spot().is_empty() and d.jobs.is_empty() and d.intro.is_empty(),
+			"after a new game the file has %s" % d.summary())
 	c.free()
 	d.free()
 	# A newer build's file: never wiped.
