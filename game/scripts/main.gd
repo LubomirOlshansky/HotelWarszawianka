@@ -552,7 +552,7 @@ var fans: Fans
 var event_day: EventDay
 ## Wellness circles (wellness.gd); flags --wellness=0 (none), --wellness-now (every spot on at any hour), --wellness-log.
 var wellness: Wellness
-## The garage loop (garage.gd): Warsztat u Mirka on Grzybowska; flags --paint=<id> (the car starts in
+## The garage loop (garage.gd): Warsztat u Mirka on Emilii Plater; flags --paint=<id> (the car starts in
 ## that paint, owned for the run), --garage (the car on the garage's forecourt, the card open; the
 ## garage shown whatever the wallet), --garage-log (`garage:` lines).
 var garage: Garage
@@ -2955,15 +2955,14 @@ func _build_first10() -> void:
 	first10.install(_build_ctx(), activities, tajny)
 
 
-## Warsztat u Mirka (garage.gd): its forecourt on Grzybowska, the car's saved paint (or --paint), the card
+## Warsztat u Mirka (garage.gd): its drive-in bay on Emilii Plater, the car's saved paint (or --paint), the card
 ## that pauses the game like the settings card.
 func _build_garage(world: Node3D) -> void:
 	garage = Garage.new()
 	garage.name = "Garage"
 	garage.wallet = wallet; garage.hud = hud
 	garage.dialogue = dialogue; garage.car = car
-	garage.map = map
-	garage.graph = graph
+	garage.map = map; garage.graph = graph
 	garage.log_on = flags.garage_log
 	if egg_book != null:
 		garage.eggs_found = egg_book.found_total
@@ -2997,12 +2996,13 @@ func _build_garage(world: Node3D) -> void:
 		_pause.hold(PauseReasons.GARAGE)
 		_blip_sound())
 	garage.closed.connect(func() -> void:
+		if garage.mode == "garage": _cut_camera()  # the platform has turned the car (garage.gd turn_out)
 		_pause.release(PauseReasons.GARAGE)
 		_blip_sound())
 
 
 ## --garage: the car on the forecourt facing the door, still (the card opens at the garage's next
-## look); --garage=ring: 16 m back from it, towards Grzybowska, facing the door.
+## look); --garage=ring: 16 m back from it, towards Emilii Plater, facing the bay.
 func _put_at_garage() -> void:
 	if garage == null or garage.at == Vector3.INF:
 		return
