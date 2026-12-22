@@ -2027,15 +2027,56 @@ func _lit_flat(u: float, y: float) -> float:
 	return pack_pane(0, unpack_pane(mode).y, 0.70) if _flat_warm else mode
 
 
+## The light table of a filmed building (the Młotek light reel, 2026-12-22). A reel puts a site's key
+## in here before the city builds: `FacadeKit.reel_sites["smolna_10"] = []`. That site's windows,
+## shop glass and sign are then built dark, and each glowing pane is listed in the key's array:
+## {kind ("window", "blind", "shop" or "sign"), face, floor, flat, leaf, look (HomeLight), centre,
+## right, up, out, w, h} in world space, on the glass itself, so frames and mullions stay clear.
+## Empty in the game: nothing is listed and every light is built as always.
+static var reel_sites := {}
+var _reel: Variant = null
+var _reel_tag := {"face": "", "floor": 0, "flat": 0, "look": 0, "leaf": 0}
+
+
+## Start (or, with "", end) a site that a reel may light: see `reel_sites`.
+func kit_reel_site(key: String) -> void:
+	_reel = reel_sites.get(key)
+
+
+## Names what the next panes belong to in the reel's table: the face, the storey (0 = the ground
+## floor) and the flat, counted along the face. The leaves count from 0 again.
+func kit_reel_tag(face: String, storey: int, flat: int) -> void:
+	_reel_tag = {"face": face, "floor": storey, "flat": flat, "look": 0, "leaf": 0}
+
+
+## A glowing pane's material: as given in the game; for a filmed site the pane is listed and comes
+## back dark. `a` to `d` are its corners from the bottom left, anticlockwise.
+func _reel_pane(a: Vector3, b: Vector3, d: Vector3, mode: float) -> float:
+	if _reel == null or mode < M_PAVILION or (mode >= M_ATTIC and mode < M_LAMP) or (mode >= M_LAMP + 1.0 and mode < M_PANE) or mode >= M_ICE:
+		return mode
+	var row: Dictionary = _reel_tag.duplicate()
+	var lamp := mode >= M_LAMP and mode < M_LAMP + 1.0
+	row["kind"] = "sign" if lamp else ("shop" if mode < M_ATTIC or String(_reel_tag["face"]).begins_with("shop") else "window")
+	row["right"] = (b - a).normalized()
+	row["up"] = (d - a).normalized()
+	row["out"] = Vector3(_b.x, 0.0, _b.y)
+	row["w"] = a.distance_to(b)
+	row["h"] = a.distance_to(d)
+	row["centre"] = (b + d) * 0.5
+	(_reel as Array).append(row)
+	_reel_tag["leaf"] += 1
+	return M_STONE if lamp else (M_PAVILION + 0.96875 if mode < M_ATTIC else pack_pane(1, 0.99, 0.5))
+
+
 ## One flat quad on the current front from u0 to u1 and y0 to y1 (absolute), `v` metres out of
 ## the frame's line, facing out, in material `mode`. Never cut and never registered as a wall.
 func _kquad(u0: float, u1: float, y0: float, y1: float, v: float, col: Color, mode := M_STONE) -> void:
 	if u1 - u0 < 0.005 or y1 - y0 < 0.005:
 		return
 	var keep := _mode
-	_mode = mode
 	var a := _w(u0, v)
 	var b := _w(u1, v)
+	_mode = _reel_pane(Vector3(a.x, y0, a.y), Vector3(b.x, y0, b.y), Vector3(a.x, y1, a.y), mode)
 	_quad(Vector3(a.x, y0, a.y), Vector3(b.x, y0, b.y), Vector3(b.x, y1, b.y), Vector3(a.x, y1, a.y),
 			Vector3(_b.x, 0.0, _b.y), col,
 			Vector2(u0, y0 - _g), Vector2(u1, y0 - _g), Vector2(u1, y1 - _g), Vector2(u0, y1 - _g), y1 - _g)
@@ -2118,6 +2159,72 @@ func kit_casements(cols: Array, rows: Array, h: float, hw: float, frame: Color, 
 			if skip.has(Vector2i(c, r)):
 				continue
 			kit_casement(float(cols[c]), float(rows[r]), h, hw, frame, glass, bars, sill, trim, lights)
+
+
+## How a home's window looks when the room is lit (`kit_home_window`): AUTO deals one by hash.
+enum HomeLight { AUTO, OPEN, SIDES, DRAWN, BLIND, TV, COOL }
+## Middle of each room-colour band of the shader's `typed_pane` for homes: amber, pale warm, cool, TV.
+const HOME_AMBER := 0.30
+const HOME_PALE := 0.69
+const HOME_COOL := 0.81
+const HOME_TV := 0.93
+const HOME_CURTAIN := Color("#efe6d2")
+
+
+## A lived-in home's window at u, sill at y (absolute), the opening `h` tall and 2 * `hw` wide, in
+## casements side by side of the relative widths in `sashes` ([1, 1, 1, 1], [1, 2, 1, 2]) (F,
+## 2026-12-22: lit windows must read as homes, not as an office). Each sash is its own pane, all on
+## one night rank, so a room comes on whole; what hangs behind them differs by window: nothing (pale
+## warm), curtains at the sides or drawn (amber at night, cream by day), a half-lowered blind, a TV,
+## rarely a cool lamp. `light` pins one (HomeLight); `rank` pins when it is lit (0 with the first
+## lamps, 1 never; the same number for the windows of one flat; below 0 by hash). The frame shows
+## between the sashes. 4 triangles + 2 a sash, + 2 with a blind, + 2 with a `sill`.
+func kit_home_window(u: float, y: float, h: float, hw: float, sashes: Array, frame: Color,
+		glass := PAL_GLASS_DARK, rank := -1.0, light := HomeLight.AUTO, sill := false) -> void:
+	var f := _face
+	var deal := _hash01(u * 1.7 + 3.1, y * 0.61 + 0.7)
+	var at := _hash01(y * 1.3 + 5.9, u * 0.43 + 2.3) if rank < 0.0 else rank
+	var state := light
+	if state == HomeLight.AUTO:
+		state = HomeLight.OPEN if deal < 0.24 else (HomeLight.SIDES if deal < 0.50
+				else (HomeLight.DRAWN if deal < 0.74 else (HomeLight.BLIND if deal < 0.90
+				else (HomeLight.TV if deal < 0.95 else HomeLight.COOL))))
+	_reel_tag["look"] = state
+	_kquad(u - hw - 0.07, u + hw + 0.07, y - 0.07, y + h + 0.07, f + 0.03, frame)
+	var total := 0.0
+	for part: float in sashes:
+		total += part
+	var head := y + h - minf(0.12, h * 0.1)
+	var last := sashes.size() - 1
+	var edge := u - hw
+	for k in sashes.size():
+		var pick := HOME_PALE
+		match state:
+			HomeLight.DRAWN:
+				pick = HOME_AMBER
+			HomeLight.SIDES:
+				pick = HOME_AMBER if k == 0 or k == last else HOME_PALE
+			HomeLight.TV:
+				pick = HOME_TV
+			HomeLight.COOL:
+				pick = HOME_COOL
+		# A curtain shows pale behind an unlit pane too, by day and at dusk.
+		var veil := glass.lerp(HOME_CURTAIN, 0.7) if pick < 0.5 else glass
+		# A small step inside the colour's band: the shader gives every pane number its own brightness.
+		pick += 0.045 * (_hash01(float(k) * 2.9 + u, y) * 2.0 - 1.0)
+		var next := edge + 2.0 * hw * float(sashes[k]) / maxf(total, 0.01)
+		_kquad(edge + (0.0 if k == 0 else 0.035), next - (0.0 if k == last else 0.035), y, head,
+				f + 0.055, veil, pack_pane(0, at, pick))
+		edge = next
+	if state == HomeLight.BLIND:
+		var drop := h * (0.30 + 0.35 * _hash01(u + 8.8, y * 0.3))
+		_kquad(u - hw + 0.02, u + hw - 0.02, head - drop, head, f + 0.08,
+				glass.lerp(HOME_CURTAIN, 0.85), pack_pane(0, at, HOME_AMBER))
+		if _reel != null:
+			(_reel as Array)[-1]["kind"] = "blind"
+	_kquad(u - hw, u + hw, head, y + h, f + 0.055, KIT_SHADE)
+	if sill:
+		_kquad(u - hw - 0.14, u + hw + 0.14, y - 0.15, y - 0.07, f + 0.105, frame.lerp(Color.WHITE, 0.35))
 
 
 ## A band of shade on the face from u0 to u1, `h` tall with its top at y (absolute): what a
@@ -2928,7 +3035,8 @@ func kit_curtain_grid(u0: float, u1: float, cuts: Array, bays: int, glass: Color
 			var x := u0 + bay * column
 			var a := _w(x + half_mullion, _face + 0.055)
 			var b := _w(x + bay - half_mullion, _face + 0.055)
-			_mode = lit_mode if all_lit or Vector2i(column, row) in lit_cells else closed_mode
+			_mode = _reel_pane(Vector3(a.x, y0, a.y), Vector3(b.x, y0, b.y), Vector3(a.x, y1, a.y),
+					lit_mode if all_lit or Vector2i(column, row) in lit_cells else closed_mode)
 			_quad(Vector3(a.x, y0, a.y), Vector3(b.x, y0, b.y), Vector3(b.x, y1, b.y), Vector3(a.x, y1, a.y),
 					normal, glass, Vector2(0.24, 0.47), Vector2(0.84, 0.47),
 					Vector2(0.84, 3.7), Vector2(0.24, 3.7), 3.8)
@@ -3368,7 +3476,10 @@ func kit_sampler() -> void:
 	for k in cols.size():
 		kit_casement(cols[k], g + 1.2, 1.7, 0.8, PAL_DARK_STEEL, glass, styles[k], true, PAL_GREY_STONE)
 	kit_casements(cols, floors, 1.5, 0.75, PAL_WHITE_STONE, glass, Bars.CROSS, true, Color(0, 0, 0, 0),
-			[Vector2i(0, 1), Vector2i(0, 2), Vector2i(7, 1), Vector2i(7, 2), Vector2i(3, 3), Vector2i(4, 3)])
+			[Vector2i(0, 1), Vector2i(0, 2), Vector2i(7, 1), Vector2i(7, 2), Vector2i(3, 3), Vector2i(4, 3), Vector2i(5, 3)])
+	# a lived-in home's window in each of its states
+	for k in 3:
+		kit_home_window(cols[3 + k], g + 13.1, 1.4, 0.8, [1, 2, 1], PAL_WHITE_STONE, glass, 0.1, k * 2 as HomeLight, true)
 	kit_loggia(cols[0], g + 6.5, 2.5, 1.5, Rail.SOLID, PAL_OCHRE, plaster, glass)
 	kit_loggia(cols[0], g + 9.4, 2.5, 1.5, Rail.GLASS, PAL_GLASS_PALE, plaster, glass)
 	kit_loggia(cols[7], g + 6.5, 2.5, 1.5, Rail.SCREEN, PAL_IRON, plaster, glass)
