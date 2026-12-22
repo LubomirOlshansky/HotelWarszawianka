@@ -1005,6 +1005,8 @@ class Driver:
 
 
 signal bumped_driver(d: Driver)
+## A pooled collider has lost its driver, before it can be assigned to another one.
+signal body_released(body: AnimatableBody3D)
 ## A hard braking episode near the player requests one positional skid.
 signal hard_braked(at: Vector3)
 ## A racer found its street blocked and turns back (BACK_* above): its plan has shut the street;
@@ -1511,7 +1513,7 @@ func _bodies_step(_dt: float) -> void:
 	for k in BODIES:
 		var had: Driver = _body_driver[k]
 		if had != null and not _body_near.has(had):
-			_body_driver[k] = null
+			_release_body(k)
 	for d in _body_near:
 		var k := _body_driver.find(d)
 		if k < 0:
@@ -1531,6 +1533,12 @@ func _bodies_step(_dt: float) -> void:
 			_bodies[k].global_position = Vector3(0, -500 - k * 10, 0)
 
 
+## Also called before a Driver object can be recycled by the driver's pool.
+func _release_body(k: int) -> void:
+	_body_driver[k] = null
+	body_released.emit(_bodies[k])
+
+
 ## Tests the live traffic boxes independently of their pooled colliders, for car placement.
 func overlaps_car_box(pose: Transform3D, size: Vector3) -> bool:
 	var fwd := Vector2(pose.basis.z.x, pose.basis.z.z)
@@ -1547,23 +1555,44 @@ func overlaps_car_box(pose: Transform3D, size: Vector3) -> bool:
 	return false
 
 
-## The player's car hit something; if it was one of ours, that car stops a moment.
-func on_player_bump(collider: Object, speed := 0.0) -> void:
+## Wire the player's car: one event per hit, the shove per contact tick, and recycled bodies.
+func bind_player_contacts(car: CharacterBody3D) -> void:
+	car.bumped.connect(on_player_bump)
+	car.bump_pressure.connect(on_player_bump_pressure)
+	body_released.connect(car.release_traffic_body)
+
+
+## Which live driver owns the pooled collider.
+func _bumped_driver(collider: Object) -> Driver:
 	# Walls, kiosks and statues are static bodies: not one of ours (and a typed
 	# array's find() refuses another type).
 	if not _ready_done or not collider is AnimatableBody3D:
-		return
+		return null
 	var k := _bodies.find(collider)
-	if k >= 0 and _body_driver[k] != null:
-		var d: Driver = _body_driver[k]
-		_shove(d)
-		if d.kind == Kind.POLICE:
-			# Loop 3g-1: police.gd decides (a warning, a ram); a parked one doesn't budge.
-			if not d.parked:
-				d.daze = DAZE_POLICE
-			bumped_police.emit(d, speed)
-			return
+	return _body_driver[k] if k >= 0 else null
+
+
+## Keep the shove and driving response on each qualifying physics tick.
+func on_player_bump_pressure(collider: Object, speed: float) -> void:
+	var d := _bumped_driver(collider)
+	if d == null:
+		return
+	_shove(d)
+	if d.kind == Kind.POLICE:
+		if not d.parked:
+			d.daze = DAZE_POLICE
+	else:
 		d.daze = maxf(d.daze, lerpf(DAZE_BRUSH, DAZE, clampf((speed - BRUSH_HIT) / (FULL_HIT - BRUSH_HIT), 0.0, 1.0)))
+
+
+## Notify listeners once per hit. Police decides between a warning and a ram.
+func on_player_bump(collider: Object, speed: float) -> void:
+	var d := _bumped_driver(collider)
+	if d == null:
+		return
+	if d.kind == Kind.POLICE:
+		bumped_police.emit(d, speed)
+	else:
 		if d.lights:
 			bumped_siren.emit(d, speed)
 		if d.manner_profile and d.race_accel <= 0.0 and _race_traffic_owner == null \
@@ -2101,6 +2130,9 @@ func _start(d: Driver, e: int, lane: int, s: float, keep_cut_memory := false, re
 
 
 func _release(d: Driver) -> void:
+	var body_slot := _body_driver.find(d)
+	if body_slot >= 0:
+		_release_body(body_slot)
 	_lane_moves.detach(d)
 	_committed_cuts.erase(d)
 	d.trace = Callable()
