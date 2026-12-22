@@ -175,9 +175,9 @@ const TOWERS := [
 			"skins": {"#c1a48b": [S_PUNCHED, "#e4e0d6"], "#647887": [S_BANDS, "#8aa1ad"]}},
 	# The bank tower on Grzybowska (T37, 2026-11-08; OSM name kept for the lookup only): beige stone with punched windows over a green
 	# glass grid on the lower floors, the bank's name (the parody) on the crown, grey glass podium.
-	# The street block under it (blk_238169923) is the better body (the stone crown, the glass grid): `on_block`.
+	# Built whole from photos (landmarks/pepeo_tower.gd): the row keeps the name and the card.
 	{"key": "pepeo_tower", "osm": "Pekao Tower", "style": S_PUNCHED, "glass": "#d9d2c2", "roof": "#a9a69c", "mapped": true,
-			"sign": "PEPEO ŻUBR", "on_block": 82.2,
+			"sign": "PEPEO ŻUBR",
 			"skins": {"#ffffff": [S_PUNCHED, "#d9d2c2"], "#2c4c50": [S_GRID, "#4f7a76"], "#545a56": [S_DARK, "#545a56"],
 					"": [S_GRID, "#6f7c80"]}},
 	# Widok Towers (F's photos, 2026-11-08, folder E4-widok): pale blue-grey glass in a white
@@ -2118,6 +2118,7 @@ const PARTS: Array[String] = [
 	"old_town_xmas",
 	"wola",
 	"wola_offices",
+	"pepeo_tower",
 	"works",
 ]
 const PART_DIR := "res://scripts/landmarks/"
@@ -4566,6 +4567,8 @@ func build(surface, near := Rect2(), only := "") -> void:
 				_run(&"_build_gigantami", [s])
 			"bez_kantow":
 				_run(&"_build_bez_kantow", [s])  # the whole block, Królewska 2 included (it replaces LoD2's wings)
+			"pepeo_tower":
+				_run(&"_build_pepeo_tower", [s])  # found by the tower table, its body in its own part
 			_:
 				if key.begins_with("church_"):
 					_run(&"_build_church", [s])
