@@ -6724,42 +6724,10 @@
   {
    "id": "n9227091920",
    "chain": "frogs",
-   "state": "placed",
-   "a": [
-    -2092.54,
-    -978.07
-   ],
-   "b": [
-    -2094.46,
-    -981.83
-   ],
-   "n": [
-    -0.89,
-    0.455
-   ],
-   "proud": 0.1,
-   "sector": [
-    -5,
-    -2
-   ],
-   "door": [
-    -2094.5,
-    -979.4
-   ],
-   "fit": {
-    "h": 7.6,
-    "parking": 22.2,
-    "pavilion": true,
-    "room": 2.0
-   },
-   "drawn": {
-    "kind": "wall",
-    "walk": 0.1,
-    "upper": -0.4,
-    "glass_top": null
-   },
-   "host": 7136,
-   "card": "likely built into a low red two-storey retail row on Jana Pawła II, small illuminated green lettering over the shop glass, trees and traffic obscure the front and the letters blur together"
+   "state": "skipped",
+   "why": "card_skip",
+   "x": -2092.0,
+   "z": -980.7
   },
   {
    "id": "n9261677237",
