@@ -21,8 +21,10 @@ tier any of its paths asks for, and a path no rule knows is `full`, so a new fol
 under-checked. Pushes to main always run the full set: that run is the net under the tiers.
 
     docs       text, the site, the wiki, agent files: the Python checks in the tier job only
-    content    game data, dialogue, audio and art that the city build doesn't read: quick
-    code       gameplay scripts and check scripts: quick + the prebuilt city (smoke, smokelong)
+    content    game data, dialogue, audio and art that the city build doesn't read, and the helper
+               tools no map step uses: quick
+    code       gameplay scripts, their rules data and check scripts: quick + the prebuilt city
+               (smoke, smokelong)
     landmarks  landmark, model, sign and prop code and their data: code + the landmark check
     full       map data, bakes, the map builder, streaming, shaders, CI itself, anything unknown
 
@@ -51,16 +53,43 @@ DOCS = [
     # The page builders: the site and wiki workflows run them.
     "tools/site_build.py", "tools/wiki_build.py",
     "tools/status_page.py", "tools/changelog.py", "tools/pr_lists.py", "tools/shot_sheet.py",
+    # The tier job's own checks and their lists: that job runs them, so nothing else has to.
+    "tools/check_architecture.py", "tools/check_decisions.py", "tools/check_spec.py", "tools/spec_*_legacy.txt",
 ]
+# Helper scripts and lists under tools/ that only the quick checks run, or no check at all (the Mac's
+# benches, Codex, photo and sheet helpers). Workflow audit, 2026-12-22: `tools/*` was `full`, so a new
+# line in check_ui_kit.py cost ~300 runner minutes. A bake, the runner and a new file stay `full`;
+# the selftest fails when a map step or the map setup reaches one of these.
+QUICK_TOOLS = ["tools/%s" % name for name in [
+    "add_sfx.py", "area_pass.py", "autopilot/*", "beta_shots.py", "block_eaves.py", "chain_stores.py",
+    "chair3d/*", "chair_art_sheets.py", "check_alignment.py", "check_codex_review.py", "check_facade_kit.py",
+    "check_fixed_fps.py", "check_monuments.py", "check_phone_bench.py", "check_ui_kit.py",
+    "ci_health.py", "city_inventory.py", "clip.sh", "closeups.sh", "codex_auth.py", "codex_review.py",
+    "codex_run.py", "decks_art_sheets.py", "device_run.sh", "facade_budget.py", "fixtures/chair3d/*",
+    "front_chain_cards.py", "front_needs.py", "front_set.py", "front_slots.py", "house_zones.py",
+    "make_*.py", "model_tracker.py", "night_readability.py", "overlay_landmarks.py", "phone_bench.json",
+    "phones_status.sh", "place_exposure.py", "prepush.py", "promo_shot.py", "race_ai.sh", "race_bench.sh", "race_cuts.py",
+    "race_traffic.*", "reel/*", "refs_compare.py", "shots.sh", "site_parity.py", "street_sample.sh",
+    "turntable.sh",
+]]
 # game/data files no city-building script reads (checked 2026-11-12 with grep over game/scripts).
 CONTENT_DATA = [
     "bar_crawl", "boat_race", "brand_denylist", "cassettes", "dialogue", "districts", "eggs", "kadr",
     "palace_lights", "places", "police_guards", "police_traps", "race_bench", "race_cuts", "radio",
-    "shisha", "syrenki", "taxi_stories", "then_cards", "turn_gaps",
+    "shisha", "syrenki", "taxi_stories", "then_cards",
+    # 2026-12-22: read by gameplay and interface scripts only; the selftest holds them against the
+    # bake's own input list (bake_city.gd CITY_INPUTS).
+    "chair3d_garage", "chair3d_lines", "chair3d_ui", "chair_art", "decks_art", "feedback", "lang_uk",
+    "napkin", "site_retired", "tips",
+]
+# Rules and numbers of the gameplay: the same size of run as the script that reads them.
+CODE_DATA = [
+    "chair_race", "decks", "decks_tracks", "drift_tracks", "kebab_stand", "kebab_stands", "pacing",
+    "padel3d_motion", "story_arc", "tapczan", "turn_gaps",
 ]
 CONTENT = ["game/dialogue/*", "game/audio/*", "game/art/*", "game/icon.png"] + [
     "game/data/%s.json" % name for name in CONTENT_DATA
-]
+] + ["game/data/site_keys.txt", "game/data/chain_cards/*"] + QUICK_TOOLS
 # Objects built in code and the data they read: they change the city's meshes and colliders,
 # not the roads or the ground.
 LANDMARK_SCRIPTS = [
@@ -89,8 +118,8 @@ FULL = ["game/scripts/%s.gd" % name for name in MAP_SCRIPTS] + [
 ]
 CODE = [
     "game/scripts/*", "game/tools/*", "game/addons/*", "game/project.godot", "game/main.tscn",
-    "game/export_presets.cfg",
-]
+    "game/export_presets.cfg", "game/fonts/*",
+] + ["game/data/%s.json" % name for name in CODE_DATA]
 
 # The shards of the full set: (name, groups from tools/ci_steps.txt). Each pays the map setup
 # (6-12 min on a cache miss, seconds on a hit). Measured on the first run (2026-11-12, #665):
@@ -150,7 +179,7 @@ STEP_SECONDS: dict[str, int] = {
     # smoke (split since #1257's run: 27 min on a slow runner) and the groups in one job
     "water": 668, "drape": 447, "ground": 520, "barrierpaths": 86, "colliders": 100, "drivelog": 78,
     "panelstates": 104, "softthings": 112, "solids": 160, "water-prebuilt": 74,
-    "oldtowndrive": 40, "streamquit": 35, "walk": 200, "cityzfight": 110, "railnet": 75,
+    "offerpairs-runs": 420, "offerpairs-moments": 300, "oldtowndrive": 40, "streamquit": 35, "walk": 200, "cityzfight": 110, "railnet": 75,
 }
 
 
@@ -331,6 +360,52 @@ def group_script_gaps(group: str) -> list[str]:
     return sorted(gaps)
 
 
+def bake_input_gaps() -> list[str]:
+    """Files the city bake reads (bake_city.gd CITY_INPUTS, CITY_INPUT_DIRS) that a tier below
+    `code` covers: such a change would never see the city it changes."""
+    text = (ROOT / "game" / "tools" / "bake_city.gd").read_text(encoding="utf-8")
+    out = []
+    for name in ("CITY_INPUTS", "CITY_INPUT_DIRS"):
+        block = re.search(r"^const %s := \[(.*?)\]" % name, text, re.M | re.S)
+        listed = re.findall(r'"([\w/.]+)"', re.sub(r"#.*", "", block.group(1))) if block else []
+        if not listed:
+            return ["bake_city.gd's %s could not be read" % name]
+        out += ["game/" + p + ("/x.json" if name == "CITY_INPUT_DIRS" else "") for p in listed]
+    return sorted(p for p in out if TIERS.index(tier_of(p)) < TIERS.index("code"))
+
+
+def map_tool_gaps() -> list[str]:
+    """Tools the map setup or a map step runs or imports whose own change would run no map step."""
+    def code(path: Path) -> str:
+        return "\n".join(l for l in path.read_text(encoding="utf-8").splitlines() if not l.lstrip().startswith("#"))
+    tools = ROOT / "tools"
+    rest, arms = _without_cases((tools / "verify.sh").read_text(encoding="utf-8"))
+    funcs = dict(re.findall(r"^(\w+)\(\) \{\n(.*?)^\}", rest, re.M | re.S))
+    text = code(tools / "setup_map.sh")
+    for group, names in steps().items():
+        if group != "quick":
+            text += "\n".join(arms[n] for n in names)
+    used: set[str] = set()
+    while True:  # the helper functions those arms call, and the ones these call
+        more = {f for f in funcs if f not in used and re.search(r"\b%s\b" % f, text)}
+        if not more:
+            break
+        used |= more
+        text += "\n".join(funcs[f] for f in sorted(more))
+    seen: set[str] = set()
+    todo = re.findall(r"tools/([\w/]+\.(?:py|sh))", text)
+    while todo:
+        rel = todo.pop()
+        path = tools / rel
+        if rel in seen or not path.is_file():
+            continue
+        seen.add(rel)
+        body = code(path)
+        todo += ["%s.py" % m for m in re.findall(r"^\s*(?:import|from)\s+(\w+)", body, re.M)]
+        todo += re.findall(r"tools/([\w/]+\.(?:py|sh))", body) if rel.endswith(".sh") else []
+    return sorted("tools/" + r for r in seen if TIERS.index(tier_of("tools/" + r)) < TIERS.index("code"))
+
+
 def plan(tier: str, extra: list[str] | None = None) -> dict:
     """What the verify workflow runs for a tier (plus `extra`: new map steps, one shard of their own)."""
     groups = steps()
@@ -370,6 +445,8 @@ NIGHTLY_MINUTES: dict[str, float] = {
     "heli": 9, "kebab": 7, "lanedrive-grounded": 6, "life-soak": 7, "padel3dbalancefull": 27, "police-runs": 8, "police-soak": 10,
     "race": 9, "rain": 5, "ride": 8, "ride-police": 1, "sectororder": 17, "shisha-run": 14, "splash": 9,
     "tajny-run": 7, "tapczan-run": 6, "tour-run": 8, "trzy-mosty": 7,
+    # The whole map for drawn walls a car drives through (2026-12-22), measured in the cloud, not a runner.
+    "through-1": 7, "through-2": 9, "through-3": 9, "through-4": 9,
 }
 # Rows of the nightly known to be red on main, each with the fix thread that owns it: the summary
 # marks them "known red" and they still fail the night. Remove the line with the fix.
@@ -503,6 +580,12 @@ def selftest() -> int:
         (["game/shaders/building.gdshader"], "full"),
         (["game/map/centrum.json"], "full"),
         (["tools/verify.sh"], "full"),
+        (["tools/bake_roads.py"], "full"),
+        (["tools/a_new_tool.py"], "full"),
+        (["tools/check_ui_kit.py", "game/data/tips.json"], "content"),
+        (["tools/spec_night_legacy.txt"], "docs"),
+        (["game/data/pacing.json"], "code"),
+        (["game/data/chain_stores.json"], "full"),
         ([".claude/agents/scout.md"], "docs"),
         (["./docs/BACKLOG.md"], "docs"),
         ([".github/workflows/verify.yml"], "full"),
@@ -536,6 +619,12 @@ def selftest() -> int:
         failed += 1
     for gap in group_script_gaps("landmarks"):
         print("ci_tier selftest: FAIL: %s: its change must run the landmark check (add it to LANDMARK_SCRIPTS)" % gap)
+        failed += 1
+    for gap in bake_input_gaps():
+        print("ci_tier selftest: FAIL: the city bake reads %s but its change bakes no city" % gap)
+        failed += 1
+    for gap in map_tool_gaps():
+        print("ci_tier selftest: FAIL: a map step reaches %s but its change runs no map step (take it out of QUICK_TOOLS)" % gap)
         failed += 1
     # Registering checks: adding is cheap, anything else is full.
     sh = "x\n\tcase $s in\n\t\ta)\n\t\t\trun a ;;\n\t\tb)\n\t\t\trun b ;;\n\tesac\ny\n"

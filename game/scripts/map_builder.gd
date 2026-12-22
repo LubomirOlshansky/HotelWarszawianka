@@ -40,6 +40,10 @@ const InstanceBuffers := preload("res://scripts/instance_buffers.gd")
 const WallMarks := preload("res://scripts/wall_marks.gd")
 ## Pasaż Wiecha's white Y masts stand in place of the map's lamps there (first_scene.gd PASAZ).
 const FirstScene := preload("res://scripts/first_scene.gd")
+## A chain front stands on the pavement this far out from its wall (m).
+const CHAIN_FOOT := 1.5
+
+
 ## The chain stores' fronts (chain-shops plan v2, 2026-12-20): the kit and the store table.
 const FrontKit := preload("res://scripts/front_kit.gd")
 const ChainCatalogue := preload("res://scripts/chain_catalogue.gd")
@@ -9732,7 +9736,11 @@ const MINOR_ROAD_BIAS := 0.25
 ## Service lanes a landmark site has paved over (their ends, x z): the Empik square's old lane up
 ## the Metropol front (OSM 794's ends; landmarks/centre.gd _build_square), whose asphalt drew
 ## through the square's paving in dark patches (F, 2026-12-01, the day 1 / day 20 reel).
-const PAVED_OVER := [[Vector2(-852.2, 593.2), Vector2(-881.0, 517.6)]]
+## The Presidential Palace's forecourt is stone slabs with no asphalt (3D view, 2026-12-22): its
+## loop and its two ways out (landmarks/plac.gd _prez_ground paves them).
+const PAVED_OVER := [[Vector2(-852.2, 593.2), Vector2(-881.0, 517.6)],
+		[Vector2(-572.6, -995.2), Vector2(-558.8, -966.9)], [Vector2(-558.8, -966.9), Vector2(-592.0, -950.8)],
+		[Vector2(-607.0, -979.1), Vector2(-572.6, -995.2)]]
 func _paved_over(r: Dictionary) -> bool:
 	if str(r.get("k", "")) != "service":
 		return false
@@ -10037,6 +10045,9 @@ const SURFACE_STYLE := {
 	# wet band's shading, L_WET, its colour from the vertex).
 	"wet": ["#a3adb0", 17.0],
 	"ballast": ["#8f887d", 15.0],
+	# Old granite setts under parked cars (tools/mlotek_carpark.py, F 2026-12-22): the ballast's
+	# stone grain, grey-beige, laid over the car park's asphalt and slabs.
+	"setts": ["#a19c92", 15.0],
 	"flowerbed": ["#6c9844", 11.0],
 	"construction": ["#a48b6a", 12.0],
 	# A finished building site's car park (tools/port_bridge.py: the lot north-west of Port
@@ -10074,7 +10085,7 @@ func is_dry_fountain(p: Array) -> bool:
 ## order: paving, ballast, concrete, car parks, granite, building sites and playgrounds,
 ## beds and gardens, fountains, the wet film. Stays under the paths (Y_PATH 0.04).
 const SURFACE_LIFT := {
-	"paving": 0.0, "ballast": 0.002, "parking": 0.005, "concrete": 0.004, "granite": 0.006,
+	"paving": 0.0, "ballast": 0.002, "parking": 0.005, "concrete": 0.004, "granite": 0.006, "setts": 0.008,
 	"construction": 0.008, "playground": 0.008, "flowerbed": 0.010, "garden": 0.010,
 	"fountain": 0.012, "wet": 0.014,
 }
@@ -16402,7 +16413,12 @@ func _build_chain_fronts() -> void:
 		var base := (a + b) * 0.5 + n2 * float(r["proud"])
 		var n := Vector3(n2.x, 0.0, n2.y)
 		var x := Vector3.UP.cross(n).normalized()   # x along the wall, y up, z out to the street
-		var xf := Transform3D(Basis(x, Vector3.UP, n), Vector3(base.x, ground_height(base.x, base.y), base.y) + n * 0.02)
+		var foot := base + n2 * CHAIN_FOOT
+		var y := ground_height(base.x, base.y)
+		var y_street := ground_height(foot.x, foot.y)
+		if absf(y - y_street) > 1.0:
+			y = y_street   # a house set in a slope or under a viaduct: its wall line is on the upper ground
+		var xf := Transform3D(Basis(x, Vector3.UP, n), Vector3(base.x, y, base.y) + n * 0.02)
 		var fit: Dictionary = r["fit"]
 		FrontKit.add_chain_front(st, xf, str(r["chain"]), a.distance_to(b), fit)
 		count += 1

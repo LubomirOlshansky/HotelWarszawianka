@@ -188,6 +188,8 @@ nightkit             quick
 nightsync            quick
 objects              quick
 objecttypes          quick
+offerpairs-moments   smoke     slow
+offerpairs-runs      smoke     slow
 oldtowndrive         smoke
 oldtownroofs         smoke
 oldtram              quick
@@ -330,6 +332,10 @@ tarasyscreen         quick
 targetroute          quick
 teleport             runs
 tenementtrim         quick
+through-1            local     slow
+through-2            local     slow
+through-3            local     slow
+through-4            local     slow
 tiers                quick
 tour-run             local     slow
 tracker              quick
