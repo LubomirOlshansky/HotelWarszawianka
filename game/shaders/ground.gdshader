@@ -306,34 +306,43 @@ vec3 wz_frame(vec2 wp) {
 // the bend at the escarpment's foot, the carriageway is granite setts in segmental arcs (the
 // "fish scale" the 2006-07 restoration found under the asphalt; Mapillary 2019-2025), the paint
 // kept (the double line under the arches). The map's lines (KR_LINE, as WZ_LINE: x, z, the setts'
-// half width; a 0 starts a line square, a negative half breaks it from the next; printed by
-// tools/karowa_road.py --setts, its --check compares), drawn by the W-Z slip roads' setts. The box
-// test keeps the cost off every other fragment.
+// half width; printed by tools/karowa_road.py --setts, its --check compares), drawn by the W-Z slip
+// roads' setts. The box test keeps the cost off every other fragment, and the lines are cut into parts
+// with a box each (KR_PART: first point, last point, metres along where it starts): a pixel on the
+// setts measures about 7 of the 65 pieces, 15 at most.
 const vec4 KR_BOX = vec4(-363.0, -270.0, -990.0, -879.0);   // x0, x1, z0, z1
-const int KR_N = 86;
-const vec3 KR_LINE[86] = vec3[86](
-	vec3(-337.6, -934.8, 0.00), vec3(-337.6, -934.8, 5.25), vec3(-348.8, -945.9, 5.25), vec3(-356.2, -955.9, 5.25),
-	vec3(-357.3, -958.5, 5.18), vec3(-357.8, -964.1, 4.87), vec3(-356.7, -969.7, 4.70), vec3(-355.6, -972.3, 4.70),
-	vec3(-352.1, -976.7, 4.70), vec3(-349.7, -979.2, 4.70), vec3(-346.9, -981.0, 4.70), vec3(-340.6, -983.2, 4.70),
-	vec3(-337.2, -983.4, 4.70), vec3(-333.6, -982.9, 4.70), vec3(-330.1, -981.8, 4.70), vec3(-327.0, -979.9, 4.70),
-	vec3(-324.3, -977.5, 4.70), vec3(-322.0, -974.8, 4.70), vec3(-303.7, -941.6, 4.83), vec3(-301.4, -938.2, 5.14),
-	vec3(-299.2, -933.5, 5.51), vec3(-298.5, -928.1, 5.60), vec3(-300.0, -921.6, 5.60), vec3(-301.7, -918.5, 5.60),
-	vec3(-305.8, -913.1, 5.60), vec3(-311.5, -907.9, 5.60), vec3(-314.5, -905.8, 5.60), vec3(-318.8, -903.4, 5.60),
-	vec3(-327.0, -900.2, 5.60), vec3(-335.0, -899.3, 5.60), vec3(-341.3, -900.8, 5.31), vec3(-344.1, -902.3, 5.02),
-	vec3(-346.8, -904.0, 4.68), vec3(-349.7, -907.2, 4.20), vec3(-355.8, -916.1, 3.50), vec3(-355.8, -916.1, -1.00),
-	vec3(-337.6, -934.8, 0.00), vec3(-337.6, -934.8, 3.00), vec3(-325.2, -911.4, 3.00), vec3(-316.1, -889.9, 3.00),
-	vec3(-314.4, -887.3, 3.01), vec3(-312.5, -885.6, 3.01), vec3(-309.8, -884.6, 3.03), vec3(-304.5, -884.5, 3.05),
-	vec3(-299.2, -886.8, 3.09), vec3(-294.0, -890.8, 3.13), vec3(-288.9, -896.2, 3.17), vec3(-286.1, -900.3, 3.19),
-	vec3(-282.9, -907.2, 3.20), vec3(-282.9, -907.2, -1.00), vec3(-282.9, -907.2, 0.00), vec3(-282.9, -907.2, 3.20),
-	vec3(-288.9, -906.7, 3.12), vec3(-293.6, -907.1, 3.02), vec3(-296.3, -908.2, 3.00), vec3(-312.8, -920.9, 3.00),
-	vec3(-337.6, -934.8, 3.00), vec3(-337.6, -934.8, -1.00), vec3(-282.1, -948.6, 0.00), vec3(-282.1, -948.6, 5.10),
-	vec3(-279.0, -940.2, 5.10), vec3(-277.9, -934.8, 5.10), vec3(-277.4, -925.5, 5.10), vec3(-279.0, -918.8, 5.10),
-	vec3(-281.6, -913.1, 5.10), vec3(-284.5, -908.2, 5.10), vec3(-284.5, -908.2, -1.00), vec3(-334.5, -934.5, 0.00),
-	vec3(-334.5, -934.5, 1.50), vec3(-325.8, -925.4, 5.50), vec3(-321.3, -919.4, 8.50), vec3(-321.3, -919.4, -1.00),
-	vec3(-316.7, -921.6, 0.00), vec3(-316.7, -921.6, 4.20), vec3(-320.4, -918.2, 4.20), vec3(-324.6, -915.6, 4.20),
-	vec3(-324.6, -915.6, -1.00), vec3(-287.0, -911.9, 0.00), vec3(-287.0, -911.9, 6.80), vec3(-290.7, -906.1, 6.80),
-	vec3(-295.7, -900.1, 6.80), vec3(-301.5, -894.9, 6.80), vec3(-308.0, -890.5, 6.80), vec3(-315.0, -887.1, 6.80),
-	vec3(-320.6, -885.2, 6.80), vec3(-320.6, -885.2, -1.00));
+const int KR_PARTS = 20;
+const vec3 KR_LINE[72] = vec3[72](
+	vec3(-337.6, -934.8, 5.25), vec3(-348.8, -945.9, 5.25), vec3(-356.2, -955.9, 5.25), vec3(-357.3, -958.5, 5.18),
+	vec3(-357.8, -964.1, 4.87), vec3(-356.7, -969.7, 4.70), vec3(-355.6, -972.3, 4.70), vec3(-352.1, -976.7, 4.70),
+	vec3(-349.7, -979.2, 4.70), vec3(-346.9, -981.0, 4.70), vec3(-340.6, -983.2, 4.70), vec3(-337.2, -983.4, 4.70),
+	vec3(-333.6, -982.9, 4.70), vec3(-330.1, -981.8, 4.70), vec3(-327.0, -979.9, 4.70), vec3(-324.3, -977.5, 4.70),
+	vec3(-322.0, -974.8, 4.70), vec3(-303.7, -941.6, 4.83), vec3(-301.4, -938.2, 5.14), vec3(-299.2, -933.5, 5.51),
+	vec3(-298.5, -928.1, 5.60), vec3(-300.0, -921.6, 5.60), vec3(-301.7, -918.5, 5.60), vec3(-305.8, -913.1, 5.60),
+	vec3(-311.5, -907.9, 5.60), vec3(-314.5, -905.8, 5.60), vec3(-318.8, -903.4, 5.60), vec3(-327.0, -900.2, 5.60),
+	vec3(-335.0, -899.3, 5.60), vec3(-341.3, -900.8, 5.31), vec3(-344.1, -902.3, 5.02), vec3(-346.8, -904.0, 4.68),
+	vec3(-349.7, -907.2, 4.20), vec3(-355.8, -916.1, 3.50), vec3(-337.6, -934.8, 3.00), vec3(-325.2, -911.4, 3.00),
+	vec3(-316.1, -889.9, 3.00), vec3(-314.4, -887.3, 3.01), vec3(-312.5, -885.6, 3.01), vec3(-309.8, -884.6, 3.03),
+	vec3(-304.5, -884.5, 3.05), vec3(-299.2, -886.8, 3.09), vec3(-294.0, -890.8, 3.13), vec3(-288.9, -896.2, 3.17),
+	vec3(-286.1, -900.3, 3.19), vec3(-282.9, -907.2, 3.20), vec3(-282.9, -907.2, 3.20), vec3(-288.9, -906.7, 3.12),
+	vec3(-293.6, -907.1, 3.02), vec3(-296.3, -908.2, 3.00), vec3(-312.8, -920.9, 3.00), vec3(-337.6, -934.8, 3.00),
+	vec3(-282.1, -948.6, 5.10), vec3(-279.0, -940.2, 5.10), vec3(-277.9, -934.8, 5.10), vec3(-277.4, -925.5, 5.10),
+	vec3(-279.0, -918.8, 5.10), vec3(-281.6, -913.1, 5.10), vec3(-284.5, -908.2, 5.10), vec3(-334.5, -934.5, 1.50),
+	vec3(-325.8, -925.4, 5.50), vec3(-321.3, -919.4, 8.50), vec3(-316.7, -921.6, 4.20), vec3(-320.4, -918.2, 4.20),
+	vec3(-324.6, -915.6, 4.20), vec3(-287.0, -911.9, 6.80), vec3(-290.7, -906.1, 6.80), vec3(-295.7, -900.1, 6.80),
+	vec3(-301.5, -894.9, 6.80), vec3(-308.0, -890.5, 6.80), vec3(-315.0, -887.1, 6.80), vec3(-320.6, -885.2, 6.80));
+const vec4 KR_PART_BOX[20] = vec4[20](
+	vec4(-362.7, -332.2, -963.9, -929.4), vec4(-363.1, -346.8, -982.0, -953.2), vec4(-356.9, -332.4, -988.2, -971.9), vec4(-342.0, -322.2, -988.2, -975.1),
+	vec4(-332.2, -296.2, -985.1, -933.0), vec4(-307.4, -292.8, -943.9, -912.8), vec4(-320.2, -296.0, -924.2, -900.1), vec4(-347.0, -308.8, -911.5, -893.6),
+	vec4(-361.2, -335.9, -921.5, -895.4), vec4(-340.7, -311.3, -937.9, -884.2), vec4(-317.6, -296.0, -890.5, -881.3), vec4(-302.5, -279.6, -910.5, -883.5),
+	vec4(-296.9, -279.6, -910.5, -903.4), vec4(-340.7, -290.5, -937.9, -904.0), vec4(-287.3, -272.2, -953.8, -920.3), vec4(-289.7, -272.2, -930.7, -903.0),
+	vec4(-343.1, -312.7, -943.1, -910.8), vec4(-328.9, -312.4, -925.9, -911.3), vec4(-308.4, -280.1, -918.8, -888.0), vec4(-327.5, -294.6, -901.8, -878.3));
+const vec3 KR_PART[20] = vec3[20](
+	vec3(0.0, 3.0, 0.00), vec3(3.0, 7.0, 31.03), vec3(7.0, 11.0, 50.81), vec3(11.0, 14.0, 67.68),
+	vec3(14.0, 18.0, 78.62), vec3(18.0, 22.0, 127.79), vec3(22.0, 25.0, 148.63), vec3(25.0, 29.0, 166.79),
+	vec3(29.0, 33.0, 195.04), vec3(34.0, 37.0, 242.61), vec3(37.0, 41.0, 295.55), vec3(41.0, 45.0, 312.06),
+	vec3(46.0, 48.0, 338.62), vec3(48.0, 51.0, 349.35), vec3(52.0, 55.0, 458.71), vec3(55.0, 58.0, 482.49),
+	vec3(59.0, 61.0, 557.83), vec3(62.0, 64.0, 583.02), vec3(65.0, 68.0, 630.77), vec3(68.0, 71.0, 653.25));
 
 // The deck's circle (karowa.gd MK_C, its roadway's middle) and the tyre marks of the rally's last
 // stage on it: three soft paired arcs, each drifting off the line as its angle grows (radius at the
@@ -359,22 +368,27 @@ vec3 kr_frame(vec2 wp) {
 	if (any(bvec4(wp.x < KR_BOX.x, wp.x > KR_BOX.y, wp.y < KR_BOX.z, wp.y > KR_BOX.w))) {
 		return best;
 	}
-	float run = 0.0;
-	for (int i = 0; i < KR_N - 1; i++) {
-		vec3 a = KR_LINE[i];
-		vec3 b = KR_LINE[i + 1];
-		vec2 ab = b.xy - a.xy;
-		float len = max(length(ab), 1e-3);
-		vec2 dir = ab / len;
-		float along = dot(wp - a.xy, dir);
-		float t = clamp(along, 0.0, len);
-		vec2 off = wp - a.xy - dir * t;
-		float inside = mix(a.z, b.z, t / len) - length(off);
-		// (The break between two lines has no length: it takes no pixel. `along` runs on past a line's
-		// end, so the rows of setts go on in its round cap.)
-		float take = step(best.z, inside) * step(0.01, length(ab));
-		best = mix(best, vec3(run + along, dir.x * off.y - dir.y * off.x, inside), take);
-		run += len;
+	for (int k = 0; k < KR_PARTS; k++) {
+		vec4 box = KR_PART_BOX[k];
+		if (any(bvec4(wp.x < box.x, wp.x > box.y, wp.y < box.z, wp.y > box.w))) {
+			continue;
+		}
+		vec3 part = KR_PART[k];
+		float run = part.z;
+		for (int i = int(part.x); i < int(part.y); i++) {
+			vec3 a = KR_LINE[i];
+			vec3 b = KR_LINE[i + 1];
+			vec2 ab = b.xy - a.xy;
+			float len = length(ab);
+			vec2 dir = ab / len;
+			float along = dot(wp - a.xy, dir);
+			float t = clamp(along, 0.0, len);
+			vec2 off = wp - a.xy - dir * t;
+			float inside = mix(a.z, b.z, t / len) - length(off);
+			// (`along` runs on past a line's end, so the rows of setts go on in its round cap.)
+			best = mix(best, vec3(run + along, dir.x * off.y - dir.y * off.x, inside), step(best.z, inside));
+			run += len;
+		}
 	}
 	return best;
 }

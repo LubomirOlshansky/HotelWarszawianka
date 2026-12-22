@@ -49,6 +49,7 @@ STREET_W = 7.0                  # Karowa above the viaduct, west of this pass's 
 LOWER = (10.2, 1.9)             # the lower road: width, centre to the right of its line (towards the viaduct)
 PASS_W = 6.0
 ARM_W = 6.4                     # the one-way lane round the forecourt
+PART = 4                        # pieces of a line of setts the shader measures behind one box test
 DOUBLE = 0.17                   # the double line's halves this far off the centre
 # The ways by their first and last points: name -> (start, end, ((width, offset) at the start, at the end)).
 WAYS = {
@@ -597,7 +598,7 @@ def _push(q, pts, ws, cs, gap):
 # --- the setts and the check ---------------------------------------------------------------------
 
 def setts(out):
-    """ground.gdshader's KR_LINE for this plan: [x, z, half width] chains; 0 starts, a negative ends one."""
+    """ground.gdshader's KR_LINE for this plan: chains of [x, z, half width]."""
     ways = plan(out)
     chains = []
     r0 = ways
@@ -621,12 +622,7 @@ def setts(out):
     chains.append([(-334.5, -934.5, 1.5), polar(17.0, 53.1) + (5.5,), polar(24.5, 53.1) + (8.5,)])
     chains.append([polar(26.0, b) + (4.2,) for b in (42, 53, 64)])
     chains.append([polar(56.0, b) + (6.8,) for b in (29, 36, 44, 52, 60, 68, 74)])
-    rows = []
-    for c in chains:
-        rows.append((c[0][0], c[0][1], 0.0))
-        rows += c
-        rows.append((c[-1][0], c[-1][1], -1.0))
-    return rows
+    return chains
 
 
 def _thin3(q, tol=0.3):
@@ -662,18 +658,39 @@ def check(out):
         bad.append("karowa.gd MK_KERB is not the deck's %.1f m roadway" % DECK_W)
     with open(os.path.join(ROOT, "game/shaders/ground.gdshader"), encoding="utf-8") as f:
         src = f.read()
-    m = re.search(r"const int KR_N = (\d+);", src)
-    if not m or int(m[1]) != len(setts(out)) or setts_glsl(out) not in src:
+    if setts_glsl(out) not in src:
         bad.append("ground.gdshader KR_LINE is not this plan's setts (--setts prints it)")
     return bad
 
 
 def setts_glsl(out):
-    rows = setts(out)
-    lines = []
-    for i in range(0, len(rows), 4):
-        lines.append("\t" + ", ".join("vec3(%.1f, %.1f, %.2f)" % r for r in rows[i:i + 4]))
-    return "const vec3 KR_LINE[%d] = vec3[%d](\n%s);" % (len(rows), len(rows), ",\n".join(lines))
+    """The chains' points, and the chains cut into parts of at most PART pieces: each part's box (with
+    its widest half round it) and [first point, last point, metres along the list where it starts], so a
+    pixel measures only the few pieces near it and not the whole street."""
+    points, boxes, parts, run = [], [], [], 0.0
+    for c in setts(out):
+        c = [(round(x, 1), round(z, 1), round(h, 2)) for x, z, h in c]
+        n = len(c) - 1
+        m = math.ceil(n / PART)
+        run += math.dist(points[-1][:2], c[0][:2]) if points else 0.0
+        for j in range(m):
+            i0, i1 = n * j // m, n * (j + 1) // m
+            q = c[i0:i1 + 1]
+            h = max(v[2] for v in q) + 0.1
+            boxes.append((min(v[0] for v in q) - h, max(v[0] for v in q) + h, min(v[1] for v in q) - h, max(v[1] for v in q) + h))
+            parts.append((len(points) + i0, len(points) + i1, run))
+            run += sum(math.dist(u[:2], v[:2]) for u, v in zip(q, q[1:]))
+        points += c
+    return "\n".join(("const int KR_PARTS = %d;" % len(parts),
+                      _glsl_array("KR_LINE", "vec3(%.1f, %.1f, %.2f)", points),
+                      _glsl_array("KR_PART_BOX", "vec4(%.1f, %.1f, %.1f, %.1f)", boxes),
+                      _glsl_array("KR_PART", "vec3(%d.0, %d.0, %.2f)", parts)))
+
+
+def _glsl_array(name, form, rows):
+    lines = ["\t" + ", ".join(form % r for r in rows[i:i + 4]) for i in range(0, len(rows), 4)]
+    kind = form[:4]
+    return "const %s %s[%d] = %s[%d](\n%s);" % (kind, name, len(rows), kind, len(rows), ",\n".join(lines))
 
 
 def main(argv):
@@ -683,7 +700,6 @@ def main(argv):
         text = f.read()
     out = json.loads(text)
     if "--setts" in argv:
-        print("const int KR_N = %d;" % len(setts(out)))
         print(setts_glsl(out))
         return 0
     if "--check" in argv:
