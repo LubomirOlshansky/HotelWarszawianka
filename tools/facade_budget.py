@@ -67,6 +67,8 @@ COST = {
     "standing_seam": (2, 2, "strips"),
     "deep_window": (26, 0, ""),
     "chimney": (12, 0, ""),
+    "depot_bays": (14, 22, "bays"),
+    "shed_lantern": (22, 0, ""),
     "roof_parapet": (24, 0, ""),
     "panes": (2, 0, ""),               # kit_panes: one bare lit pane
     "pier_windows": (0, 2, "panes"),   # kit_pier_windows: tall panes between piers, a row at a time

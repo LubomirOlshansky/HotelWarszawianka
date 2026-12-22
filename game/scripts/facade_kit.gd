@@ -3530,6 +3530,157 @@ func kit_chimney(u: float, v: float, y: float, h: float, col: Color, w := 0.9, c
 	_kbox(u - w * 0.5, u + w * 0.5, v - 0.3, v + 0.3, y, y + h, col)
 
 
+## A row of `n` tall rectangular depot portals (tram depot, fire station, railway shed) from u0
+## to u1, y0 to y1 (absolute), with dark interior recess (warm M_PAVILION night glow for bay
+## indices listed in `open_bays`), folding double door leaves in `door`, piers in `pier`, a
+## projecting lintel cornice at `y1`, optional white track-number plaques in `plaque`, and when
+## `attic_top > y1 + 0.5` an articulated panelled attic parapet up to `attic_top`.
+## About 14 + 16 * n triangles (14 + 22 * n with attic parapet).
+func kit_depot_bays(u0: float, u1: float, y0: float, y1: float, n: int, pier: Color,
+		door: Color, dark: Color, attic_top := 0.0, plaque := Color(0, 0, 0, 0),
+		open_bays: Array = []) -> void:
+	if n < 1 or u1 - u0 < 2.0 or y1 - y0 < 2.0:
+		return
+	var f := _face
+	var pw := clampf((u1 - u0) / (float(n) * 6.0), 0.48, 0.72)
+	var bay := (u1 - u0 - pw) / float(n)
+	var head := y1 - 0.62
+	var lintel_bot := y1 - 0.20
+	for k in n:
+		var a := u0 + bay * float(k) + pw
+		var b := u0 + bay * float(k + 1)
+		var mid := (a + b) * 0.5
+		var is_open := open_bays.has(k)
+		_kquad(a - 0.02, b + 0.02, y0, head, f + 0.03, dark, M_STONE)
+		if is_open:
+			var leaf_w := minf(0.46, (b - a) * 0.16)
+			_kquad(a, a + leaf_w, y0, head, f + 0.055, door)
+			_kquad(b - leaf_w, b, y0, head, f + 0.055, door)
+			var gx0 := a + leaf_w + 0.20
+			var gx1 := b - leaf_w - 0.20
+			if gx1 - gx0 > 0.4:
+				_kquad(gx0, gx1, y0 + 0.30, head - 0.85, f + 0.055, dark.darkened(0.25), M_PAVILION + 0.75)
+		else:
+			_kquad(a + 0.02, mid - 0.04, y0, head, f + 0.055, door)
+			_kquad(mid + 0.04, b - 0.02, y0, head, f + 0.055, door)
+		_kquad(a, b, head - 0.18, head, f + 0.08, KIT_SHADE)
+		if plaque.a > 0.0:
+			_kquad(mid - 0.22, mid + 0.22, head + 0.06, lintel_bot - 0.04, f + 0.105, plaque)
+	for k in n + 1:
+		var p := u0 + bay * float(k)
+		_kquad(p, p + pw, y0, head, f + 0.08, pier)
+	_kquad(u0, u1, head, lintel_bot, f + 0.08, pier.lightened(0.03))
+	_kbox(u0 - 0.05, u1 + 0.05, f + 0.01, f + 0.22, lintel_bot, y1, pier.lightened(0.05))
+	if attic_top > y1 + 0.5:
+		var cop_bot := attic_top - 0.22
+		for k in n:
+			var a := u0 + bay * float(k) + pw
+			var b := u0 + bay * float(k + 1)
+			_kquad(a + 0.14, b - 0.14, y1 + 0.34, cop_bot - 0.22, f + 0.03, pier.darkened(0.09))
+			_kquad(a + 0.14, b - 0.14, cop_bot - 0.36, cop_bot - 0.22, f + 0.055, KIT_SHADE)
+		for k in n + 1:
+			var p := u0 + bay * float(k)
+			_kquad(p + 0.06, p + pw - 0.06, y1, cop_bot, f + 0.055, pier)
+		_kbox(u0 - 0.05, u1 + 0.05, f + 0.01, f + 0.20, cop_bot, attic_top, pier.lightened(0.05))
+
+
+## A pitched hipped industrial roof skylight lantern standing on a flat or sloped roof in the
+## current local frame (`_o`, `_a`, `_b`): centred at `(cu, cv)` with half-sizes `(hu, hv)`,
+## sitting on `y_base + (u - cu) * slope_u + (v - cv) * slope_v`, rising `rise` m above the deck.
+## Ridge runs along the longer axis; metal curb sinks 0.18 m into the slope so nothing floats.
+## 22 triangles per lantern.
+func kit_shed_lantern(cu: float, cv: float, hu: float, hv: float, y_base: float, rise: float,
+		slope_u: float, slope_v: float, glass: Color, metal: Color) -> void:
+	if hu < 0.2 or hv < 0.2 or rise < 0.2:
+		return
+	var keep := _mode
+	var curb_h := minf(0.26, rise * 0.28)
+	var sink := 0.18
+	var c_uv: Array[Vector2] = [
+		Vector2(cu - hu, cv - hv), Vector2(cu + hu, cv - hv),
+		Vector2(cu + hu, cv + hv), Vector2(cu - hu, cv + hv),
+	]
+	var bot: Array[Vector3] = []
+	var top: Array[Vector3] = []
+	for p: Vector2 in c_uv:
+		var wp := _w(p.x, p.y)
+		var yr := y_base + (p.x - cu) * slope_u + (p.y - cv) * slope_v
+		bot.append(Vector3(wp.x, yr - sink, wp.y))
+		top.append(Vector3(wp.x, yr + curb_h, wp.y))
+	var centre_w := _w(cu, cv)
+	var centre_v := Vector3(centre_w.x, y_base, centre_w.y)
+	_mode = M_STONE
+	for i in 4:
+		var a := bot[i]
+		var b := bot[(i + 1) % 4]
+		var c := top[(i + 1) % 4]
+		var d := top[i]
+		var mid := (a + b) * 0.5 - centre_v
+		var out := Vector3(mid.x, 0.0, mid.z).normalized()
+		var n := (b - a).cross(d - a).normalized()
+		if n.dot(out) < 0.0:
+			_quad(b, a, d, c, -n, metal)
+		else:
+			_quad(a, b, c, d, n, metal)
+	var ridge_along_v := hv >= hu
+	var ins := minf(hu * 0.80, hv * 0.38) if ridge_along_v else minf(hv * 0.80, hu * 0.38)
+	var r0_uv := Vector2(cu, cv - hv + ins) if ridge_along_v else Vector2(cu - hu + ins, cv)
+	var r1_uv := Vector2(cu, cv + hv - ins) if ridge_along_v else Vector2(cu + hu - ins, cv)
+	var r0_w := _w(r0_uv.x, r0_uv.y)
+	var r1_w := _w(r1_uv.x, r1_uv.y)
+	var r0 := Vector3(r0_w.x, y_base + (r0_uv.x - cu) * slope_u + (r0_uv.y - cv) * slope_v + rise, r0_w.y)
+	var r1 := Vector3(r1_w.x, y_base + (r1_uv.x - cu) * slope_u + (r1_uv.y - cv) * slope_v + rise, r1_w.y)
+	var slopes: Array = [
+		[top[0], top[3], r1, r0], [top[1], top[2], r1, r0],
+	] if ridge_along_v else [
+		[top[0], top[1], r1, r0], [top[3], top[2], r1, r0],
+	]
+	var hips: Array = [
+		[top[0], top[1], r0], [top[2], top[3], r1],
+	] if ridge_along_v else [
+		[top[0], top[3], r0], [top[1], top[2], r1],
+	]
+	var uv := Vector2(-1.0, -1.0)
+	for s: Array in slopes:
+		var e0: Vector3 = s[0]
+		var e1: Vector3 = s[1]
+		var rr1: Vector3 = s[2]
+		var rr0: Vector3 = s[3]
+		var n := (e1 - e0).cross(rr0 - e0).normalized()
+		if n.y < 0.0:
+			n = -n
+		_mode = M_GLASS_ROOF + 0.75
+		if (e1 - e0).cross(rr0 - e0).dot(n) >= 0.0:
+			_quad(e0, e1, rr1, rr0, n, glass)
+		else:
+			_quad(e1, e0, rr0, rr1, n, glass)
+		_mode = M_STONE
+		var along := (e1 - e0).normalized() * 0.055
+		var lift := n * 0.04
+		for frac: float in [0.33, 0.67]:
+			var lo := e0.lerp(e1, frac) + lift
+			var hi := rr0.lerp(rr1, frac) + lift
+			var q0 := lo - along
+			var q1 := lo + along
+			var q2 := hi + along
+			var q3 := hi - along
+			if (q1 - q0).cross(q3 - q0).dot(n) >= 0.0:
+				_quad(q0, q1, q2, q3, n, metal)
+			else:
+				_quad(q1, q0, q3, q2, n, metal)
+	_mode = M_GLASS_ROOF + 0.75
+	for hp: Array in hips:
+		var a: Vector3 = hp[0]
+		var b: Vector3 = hp[1]
+		var c: Vector3 = hp[2]
+		var n := (b - a).cross(c - a).normalized()
+		if n.y < 0.0:
+			_tri(b, a, c, -n, glass, uv, uv, uv, -1.0)
+		else:
+			_tri(a, b, c, n, glass, uv, uv, uv, -1.0)
+	_mode = keep
+
+
 # --- the sampler ---
 
 ## One street front and one free-standing pavilion that use every kit part and style once
@@ -3759,3 +3910,8 @@ func kit_sampler() -> void:
 	# Contemporary glass-and-steel French balcony on the interwar block's east return (Nowowiejska 37A).
 	kit_front(Vector2(x0 + 152.0, z0), Vector2(x0 + 152.0, z0 - 6.0))
 	kit_french_balcony_glass(3.0, g + 4.2, 2.2, 0.8, PAL_WHITE_STONE, PAL_ALUMINIUM, glass, PAL_GLASS_PALE)
+	# Industrial depot bay sample and pitched shed skylight sample (Kaweczynska 16A, 2026-12-20).
+	kit_front(Vector2(x0 + 156.0, z0), Vector2(x0 + 168.0, z0))
+	_kbox(0.0, 12.0, -6.0, 0.0, g, g + 8.4, PAL_CREAM_STONE)
+	kit_depot_bays(0.0, 12.0, g, g + 5.8, 3, PAL_CREAM_STONE, PAL_OAK, PAL_IRON, g + 8.4, PAL_WHITE_STONE, [1])
+	kit_shed_lantern(6.0, -3.0, 1.5, 2.2, g + 8.4, 1.1, 0.0, 0.0, PAL_GLASS_PALE, PAL_DARK_STEEL)
