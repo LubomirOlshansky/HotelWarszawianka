@@ -52,8 +52,10 @@ The city's pixels are the same before and after; only the radio's cards differ.
 
 The phones' gain is not measured yet: phone check 23zzoffscreen1.
 
-More nodes and saved pieces a sector (tools/sector_weight.json is recorded again), and a sector loads
-over a few more frames because its pieces go in one a frame.
+A sector has 45 % more saved pieces, but smaller ones (the 95th centile 272 to 156 KB;
+tools/sector_weight.json is recorded again). The streamer loads two a frame instead of one, and six
+instead of four while a sector in the view is missing, so a load takes about as many frames as before.
+Building the sectors takes 7 % longer (the cloud bake, 1,374 to 1,476 s).
 
 ## Revisit when
 
