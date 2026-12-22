@@ -150,11 +150,11 @@ from check_furniture import verify_map as verify_furniture_map
 # 21744), the yard, the walk, the forecourt and 3 tree islands (surfaces 1618 -> 1624).
 # 2026-12-22, Karowa's viaduct and both roads at their surveyed widths (tools/karowa_road.py): kerbs
 # 9500 -> 9497, markings 13227 -> 13259 (double line, pit wedge, forecourt), 7 forecourt cars (21772).
-# 2026-12-22, Karowa's park and upper street (tools/karowa_park.py): 15 park and loop trees (trees3d
-# 309030 -> 309120, trees3d_crown 51505 -> 51520), 26 parked cars (21772 -> 21876), the park's walks,
+# 2026-12-22, Karowa's park and upper street (tools/karowa_park.py): 62 park, loop, yard and slope trees (trees3d
+# 309030 -> 309402, trees3d_crown 51505 -> 51567), 26 parked cars (21772 -> 21876), the park's walks,
 # plaza, bed, sand and the parking strip for the rubber playground (surfaces 1624 -> 1629), the double
 # line and red panels for the dashes (markings 13259 -> 13263).
-EXPECTED = {"trees3d": 309120, "pois": 7552, "trees3d_crown": 51520, "parked": 21876,
+EXPECTED = {"trees3d": 309402, "pois": 7552, "trees3d_crown": 51567, "parked": 21876,
             "surfaces": 1629, "markings": 13263, "symbols": 3838, "lamps": 11572,
             "tram_xings": 116, "tram_noses": 34, "kerbs": 9497}
 # Street furniture pilot (2026-12-21): 44 supports and heads, 36 mapped rows suppressed,

@@ -63,8 +63,9 @@ HEDGES = (
 )
 
 # Crowns at full size: (x0, z0, x1, z1). The loop with its slopes, the park and its play spot, the
-# convent-side garden square by Krakowskie.
-FULL = ((-378.0, -1002.0, -270.0, -912.0), (-270.0, -950.0, -200.0, -880.0), (-520.0, -885.0, -455.0, -835.0))
+# convent-side garden square by Krakowskie, the old trees between the convent yard and Karowa.
+FULL = ((-378.0, -1002.0, -270.0, -912.0), (-270.0, -950.0, -200.0, -880.0), (-520.0, -885.0, -455.0, -835.0),
+        (-475.0, -932.0, -418.0, -895.0))
 # The canopy the laser scan missed: x, z, top, crown radius, crown base.
 NEW_TREES = (
     (-344.5, -975.5, 16.0, 4.6, 5.0), (-337.0, -958.0, 17.0, 5.0, 5.5), (-330.0, -951.0, 15.0, 4.4, 5.0),
@@ -73,6 +74,9 @@ NEW_TREES = (
     (-296.0, -955.0, 14.0, 4.0, 4.8), (-299.0, -966.0, 15.0, 4.4, 5.0),
     (-262.0, -941.0, 15.0, 4.6, 5.0), (-258.0, -929.0, 16.0, 5.0, 5.4), (-259.0, -911.0, 14.0, 4.4, 4.8),
     (-249.0, -927.0, 13.0, 3.8, 4.4), (-246.0, -906.0, 12.0, 3.6, 4.2),
+    # Outside the convent's walls, over the grey yard (F, 2026-12-22: the left of the reel's frame).
+    (-446.0, -910.0, 21.0, 6.4, 6.5), (-439.0, -915.0, 19.0, 5.8, 6.0), (-433.0, -909.0, 20.0, 6.0, 6.2),
+    (-443.5, -922.0, 17.0, 5.0, 5.5), (-452.0, -919.0, 18.0, 5.4, 5.8),
 )
 
 
@@ -156,6 +160,91 @@ def put(rows, gone, new):
     return [a for a in out if not gone(a)] + new
 
 
+# The woods on the slopes and inside the loop, where the real crowns touch (the 3D view through the reel's
+# camera, 2026-12-22): outlines read off the top view.
+WOODS = (
+    ((-353.0, -973.2), (-342.2, -977.6), (-330.7, -974.5), (-323.1, -963.0), (-311.6, -951.5), (-310.4, -942.6),
+     (-318.0, -935.0), (-325.6, -929.9), (-332.0, -940.1), (-340.9, -952.8), (-351.1, -963.0)),
+    ((-381.7, -989.8), (-361.3, -988.5), (-358.7, -973.2), (-360.0, -957.9), (-351.1, -940.1), (-348.5, -927.4),
+     (-356.2, -923.5), (-366.4, -932.5), (-375.3, -954.1), (-382.9, -973.2)),
+    ((-352.4, -1005.0), (-307.8, -1006.0), (-300.2, -985.9), (-300.2, -957.9), (-307.8, -960.5),
+     (-315.5, -985.9), (-330.7, -993.6), (-348.5, -994.8)),
+    ((-305.3, -969.4), (-296.4, -956.6), (-288.7, -940.1), (-286.2, -928.6), (-292.6, -932.5), (-301.5, -951.5)),
+    ((-292.5, -1008.0), (-278.5, -1004.0), (-276.0, -973.0), (-267.0, -958.0), (-268.5, -943.0), (-276.0, -950.0),
+     (-285.0, -974.5), (-291.0, -992.0)),
+    ((-269.6, -945.2), (-254.3, -940.1), (-248.0, -922.3), (-245.4, -893.0), (-256.9, -889.0), (-267.1, -896.8),
+     (-270.9, -922.3)),
+    ((-311.6, -877.7), (-292.5, -885.4), (-273.4, -889.2), (-254.3, -884.1), (-244.1, -871.4), (-254.3, -858.6),
+     (-305.3, -858.6), (-318.0, -866.3)),
+    ((-338.4, -881.5), (-318.0, -880.3), (-311.6, -873.9), (-323.1, -861.2), (-337.1, -865.0)),
+    # The bank inside the loop, under the upper road.
+    ((-354.0, -944.0), (-338.0, -940.0), (-322.0, -928.0), (-318.0, -916.0), (-332.0, -912.0), (-346.0, -922.0)),
+)
+SPACING = 6.8
+# The reel's camera (shots.md): its target, the ground directions up and right on screen, pixels per metre.
+CAM_AT, CAM_FWD, CAM_RIGHT = (-401.43, -938.58), (-0.984, -0.177), (0.177, -0.984)
+ARCHES = (130.0, 1380.0, 640.0, 1640.0)     # the two arches and the gallery on that screen
+
+
+def hides_arches(x, z, radius, top):
+    """Whether a crown here would stand between the reel's camera and the viaduct's outer face."""
+    d = (x - CAM_AT[0], z - CAM_AT[1])
+    far = d[0] * CAM_FWD[0] + d[1] * CAM_FWD[1]
+    u = 540.0 + 11.46 * (d[0] * CAM_RIGHT[0] + d[1] * CAM_RIGHT[1])
+    if far > -100.0:
+        return False
+    low = 960.0 - 11.46 * (far * 0.43 - 5.0 * 0.9)          # the ground there, about 5 m under the target
+    high = low - 11.46 * top * 0.9
+    x0, y0, x1, y1 = ARCHES
+    r = 11.46 * radius * 0.8
+    return u + r > x0 and u - r < x1 and low > y0 and high < y1
+
+
+def seg_dist(q, a, b):
+    d = (b[0] - a[0], b[1] - a[1])
+    n = d[0] * d[0] + d[1] * d[1]
+    t = max(0.0, min(1.0, ((q[0] - a[0]) * d[0] + (q[1] - a[1]) * d[1]) / n)) if n else 0.0
+    return math.dist(q, (a[0] + d[0] * t, a[1] + d[1] * t))
+
+
+def woods(out):
+    """One tree about every SPACING m over WOODS (a hex grid, shaken by a fixed hash), clear of the streets,
+    walks, walls, buildings, the other trees and the arches."""
+    box = (-390.0, -1012.0, -240.0, -852.0)
+
+    def near(p):
+        return any(box[0] - 20 < x < box[2] + 20 and box[1] - 20 < z < box[3] + 20 for x, z in pairs(p))
+    lanes = []
+    for key, extra in (("roads", 2.2), ("paths", 1.2), ("lines", 1.2)):
+        for r in out.get(key, []):
+            if near(r["p"]):
+                pts = pairs(r["p"])
+                half = max(r.get("wv") or [r.get("w", 0.0)]) * 0.5 + extra
+                lanes += [(a, b, half) for a, b in zip(pts, pts[1:])]
+    closed = [a["p"] for key in ("buildings", "surfaces", "asphalt_fills") for a in out.get(key, []) if isinstance(a, dict) and a.get("p") and near(a["p"])]
+    t = out["trees3d"]
+    taken = [(t[i], t[i + 1]) for i in range(0, len(t) - 5, 6)
+             if box[0] - 10 < t[i] < box[2] + 10 and box[1] - 10 < t[i + 1] < box[3] + 10]
+    new = []
+    rows = int((box[3] - box[1]) / (SPACING * 0.87)) + 1
+    for j in range(rows):
+        for i in range(int((box[2] - box[0]) / SPACING) + 1):
+            h = math.modf(abs(math.sin(i * 12.9898 + j * 78.233) * 43758.5453))[0]
+            k = math.modf(h * 57.31)[0]
+            q = (round(box[0] + (i + 0.5 * (j % 2)) * SPACING + (h - 0.5) * 2.4, 1),
+                 round(box[1] + j * SPACING * 0.87 + (k - 0.5) * 2.4, 1))
+            top, radius = round(11.0 + 7.0 * h, 1), round(3.8 + 1.6 * k, 1)
+            if not any(inside(q, [v for p in w for v in p]) for w in WOODS):
+                continue
+            if any(seg_dist(q, a, b) < half for a, b, half in lanes) or any(inside(q, c) for c in closed):
+                continue
+            if any(math.dist(q, p) < 4.5 for p in taken) or hides_arches(q[0], q[1], radius, top):
+                continue
+            taken.append(q)
+            new.append((q[0], q[1], top, radius, round(top * 0.32, 1)))
+    return new
+
+
 def apply(out):
     if out.get(KEY) == VERSION:
         return "already applied"
@@ -175,6 +264,10 @@ def apply(out):
         if any(x0 < t[i] < x1 and z0 < t[i + 1] < z1 for x0, z0, x1, z1 in FULL):
             crowns[i // 6] = 100
     for x, z, top, r, base in NEW_TREES:
+        t += [x, z, top, r, base, 0]
+        crowns.append(100)
+    wood = woods(out)
+    for x, z, top, r, base in wood:
         t += [x, z, top, r, base, 0]
         crowns.append(100)
     # The street: parking strip, double line, red panels.
@@ -209,7 +302,7 @@ def apply(out):
     deska_ground.apply(out)
     varso_lot.apply(out)
     out[KEY] = VERSION
-    return "park, %d new trees, the street's parking strip and lines" % len(NEW_TREES)
+    return "park, %d new trees, the street's parking strip and lines" % (len(NEW_TREES) + len(wood))
 
 
 def offset_line(flat, off):
