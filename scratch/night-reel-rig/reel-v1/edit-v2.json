@@ -1,6 +1,6 @@
 {
  "note": "v2, F 22 Dec 18:15: PLAN C behind the side view, ring from above fixed at 19.04 (the scream), no crane on Nowy Swiat, the closer bridge shot starts with the second sung line (1.25), faster start, no text (the song captions are added in Instagram)",
- "fps": 30, "seconds": 26.54, "song_start": 6.5,
+ "fps": 30, "seconds": 24.47, "song_start": 6.5,
  "cuts": [
   {"at": 0, "clip": "00-opener-bridge-Narodowy", "in": 0.8, "cloud": "t201"},
   {"at": 1.25, "clip": "experiment/x02-bridge-low-pylon", "in": 1.0, "cloud": "e02"},
@@ -18,8 +18,8 @@
   {"at": 17.54, "clip": "Zbawiciela-laps-from-the-middle", "in": 4.55, "cloud": "t204"},
   {"at": 19.04, "clip": "experiment/x08-Zbawiciela-ring-above", "in": 1.4, "cloud": "e08"},
   {"at": 20.54, "clip": "V1-19-Pl3K", "in": 1.2, "cloud": "t146"},
-  {"at": 22.04, "clip": "72-pharmacy", "in": 3.0, "cloud": "t072"},
-  {"at": 23.54, "clip": "experiment/x10-goodbye-Jerozolimskie", "in": 0.9, "cloud": "e10"}
+  {"at": 22.04, "clip": "72-pharmacy", "in": 3.2, "cloud": "t072"},
+  {"at": 22.79, "clip": "experiment/x10-goodbye-Jerozolimskie", "in": 0.9, "cloud": "e10"}
  ],
  "text": []
 }
