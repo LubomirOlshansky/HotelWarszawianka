@@ -54,3 +54,4 @@ changes and 0 overtakes today. Without one owner, each manner would add its own 
 - 2026-12-20: proposed with #1744.
 - 2026-12-20: lane-graph rule tables added (#1759).
 - 2026-12-20: lane change keeps its exit; shared occupancy (#1769).
+- 2026-12-22: ships switched off (`TOWN_MANNERS`), because it costs about 0.3 ms of the A56 traffic step; `--town-manners` turns it on.

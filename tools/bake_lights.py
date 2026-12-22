@@ -8,11 +8,9 @@ Usage: python3 -I tools/bake_lights.py game/map
 
 Reads  game/map/centrum.json (lamps, roads, paths, buildings), game/map/lod2.json (footprints)
        and game/data/mdm_shop_lights.json (oriented shop fronts and arcade depths)
-Writes game/map/lights.bin (uint32 width, uint32 height, float32 x0, z0, metres per pixel,
-       then width*height pairs of bytes: warm, neutral; 160 = full brightness, so
-       overlapping pools have headroom up to 255; then uint32 n and n triples of
-       float32 x, z, yaw: lamps this bake adds where OpenStreetMap maps none, on
-       the bridges; map_builder.gd puts lamp posts there)
+Writes lights.bin with citywide RG8 pools and generated support transforms.
+The pilot's compact support and socket records come from centrum.json.
+
 
 Night plan C2 (2026-11-29): Warsaw's streets are LED now, warm white (about 3000-3500 K); the
 sodium orange is gone. The first byte ("sodium" in the code, a name kept for the history) is
@@ -27,7 +25,12 @@ import os
 import struct
 import sys
 from pathlib import Path
+from tempfile import NamedTemporaryFile
 from time import perf_counter
+
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+import bake_furniture
+import mlotek_carpark
 
 PX = 1.0             # metres per pixel (matches ao.bin)
 RADIUS = {"sodium": 15.0, "led": 12.0}
@@ -607,8 +610,15 @@ def under_deck_light(map_dir, x0, z0, w, h, px):
 
 
 def main(map_dir):
-    osm = json.load(open(os.path.join(map_dir, "centrum.json"), encoding="utf-8"))
-    lod2 = json.load(open(os.path.join(map_dir, "lod2.json")))
+    directory = Path(map_dir)
+    osm = json.loads((directory / "centrum.json").read_text(encoding="utf-8"))
+    lod2 = json.loads((directory / "lod2.json").read_text(encoding="utf-8"))
+    resolved = bake_furniture.validate_records(osm)
+    frame = bake_furniture.pilot_frame() if resolved else None
+    lamps_rows = osm.get("furniture", [])
+    heads = osm.get("furniture_heads", [])
+    suppressed = osm.get("furniture_suppressed", [])
+    replaced_mapped = set(zip(suppressed[::2], suppressed[1::2]))
     x0, z0, x1, z1 = osm["bounds"]
     w = int(math.ceil((x1 - x0) / PX))
     h = int(math.ceil((z1 - z0) / PX))
@@ -715,6 +725,10 @@ def main(map_dir):
                         lambda x, z: (-1.0,) if carriage.hit(x, z) else None, APPROACH_SPACING, 12.0, 12.0, None)
     # The street's own kind (as its mapped lamps: NEUTRAL_STREETS by its name), not the nearest
     # road's at the lamp (an unnamed ramp beside it made every other lamp LED).
+    # Legacy generation still runs against the original anchors and earlier fills.
+    # Remove pilot transforms only after all the legacy placement decisions.
+    replaced_extras = [q[:3] for q in streets if frame is not None and q[3] == bake_furniture.STREET and frame.inside(q[:2])]
+    replaced_extra_set = set(replaced_extras)
     for (px, pz, a, name) in streets:
         todo.append((px, pz, a, "led" if street_is_led(name) else "sodium", None))
     for (px, pz, a, name) in abut:
@@ -724,11 +738,21 @@ def main(map_dir):
     for (px, pz, a) in stadium:
         todo.append((px, pz, a, "led", None))
     n_bridge = len(added)
-    added = added + streets + stadium
+    added = added + [q for q in streets if q not in replaced_extra_set] + stadium
+    # The affected legacy pools are used solely for the boundary transition.
+    # Keep their accumulation order, so every pixel outside the frame is identical.
+    pools = [(*lamp, None, lamp[:2] in replaced_mapped or lamp[:3] in replaced_extra_set) for lamp in todo]
+    for i in range(0, len(heads), 6):
+        hx, hz, _, channel, fixture, _ = heads[i:i + 6]
+        px, pz, yaw = lamps_rows[fixture * 7:fixture * 7 + 3]
+        pools.append((px, pz, yaw, "sodium" if channel == bake_furniture.WARM else "led", None, (hx, hz), False))
+    # The car park by Młotek: two lanterns share one lamp's light, or white cars under them burn out.
+    dimmed = {(l["x"], l["z"]): mlotek_carpark.HEAD_POWER for l in mlotek_carpark.lamps()}
     counts = {"sodium": 0, "led": 0}
-    for (px, pz, a, fixed, profile) in todo:
-        # The head hangs out along the arm: Basis(UP, a) turns +X to (cos a, -sin a).
-        cx, cz = px + ARM * math.cos(a), pz - ARM * math.sin(a)
+    for (px, pz, a, fixed, profile, head, fading_legacy) in pools:
+        # Retain the old pool offset for every other fixture: the head hangs out along the arm,
+        # Basis(UP, a) turns +X to (cos a, -sin a).
+        cx, cz = head if head is not None else (px + ARM * math.cos(a), pz - ARM * math.sin(a))
         near = roads.nearest(px, pz)
         if fixed:
             kind = fixed
@@ -744,9 +768,11 @@ def main(map_dir):
         ) <= PLAC_TRZECH_KRZYZY_REACH
         if pastoral:
             kind = "sodium"  # legacy channel name for the city's 3000 K LEDs
-        counts[kind] += 1
+        if not fading_legacy:
+            counts[kind] += 1
         radius = PASTORAL_RADIUS if pastoral else RADIUS[kind]
         peak = PASTORAL_PEAK if pastoral else PEAK[kind]
+        peak *= dimmed.get((px, pz), 1.0)
         skirt, core, core_r = 0.7, 0.3, 3.2
         if profile is not None:
             tx, tz, across = profile
@@ -806,6 +832,9 @@ def main(map_dir):
                 q = 1.0 - e
                 # A bright core under the head and a soft skirt that overlaps the next station.
                 v = peak * (skirt * q * q + core * math.exp(-(r / core_r) ** 2))
+                if fading_legacy or head is not None:
+                    blend = frame.pool_blend((cx + xc, cz + zc))
+                    v *= 1. - blend if fading_legacy else blend
                 target[row + i] += v
 
     # The lit shop fronts' spill (SHOP_STREETS): a strip of soft gaussians a metre apart along each
@@ -846,15 +875,25 @@ def main(map_dir):
         data[2 * k + 1] = b
         if a or b:
             lit += 1
-    with open(os.path.join(map_dir, "lights.bin"), "wb") as f:
-        f.write(struct.pack("<IIfff", w, h, x0, z0, PX))
+    header = struct.pack("<IIfff", w, h, x0, z0, PX)
+    lights = directory / "lights.bin"
+    trailer = [struct.pack("<fff", *lamp) for lamp in added]
+    with NamedTemporaryFile(dir=directory, prefix="lights.", suffix=".pending", delete=False) as f:
+        pending_lights = Path(f.name)
+        f.write(header)
         f.write(data)
-        f.write(struct.pack("<I", len(added)))
-        for (px, pz, a) in added:
-            f.write(struct.pack("<fff", px, pz, a))
+        f.write(struct.pack("<I", len(trailer)))
+        f.writelines(trailer)
+    pending_lights.chmod(lights.stat().st_mode if lights.exists() else 0o644)
+    pending_lights.replace(lights)
+    if resolved:
+        print(f"pilot lights: {len(replaced_mapped)} mapped and {len(replaced_extras)} generated legacy supports "
+              f"replaced by {len(heads) // 6} resolved sockets")
     print(f"lights {w}x{h} at {PX} m/px: {counts['sodium']} sodium, {counts['led']} LED lamps "
           f"({n_bridge} added on bridges, {len(added) - n_bridge - len(stadium)} on unlit main streets, {len(stadium)} round the stadium), {100.0 * lit / (w * h):.1f}% of the map lit, {len(fronts)} m of lit shop windows")
 
 
 if __name__ == "__main__":
+    if len(sys.argv) != 2:
+        raise SystemExit("usage: python3 -I tools/bake_lights.py MAP_DIR")
     main(sys.argv[1])

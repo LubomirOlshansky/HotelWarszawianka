@@ -2,7 +2,8 @@
 
 importer="texture"
 type="CompressedTexture2D"
-path="res://.godot/imported/car.png-00000000000000000000000000000000.ctex"
+uid="uid://be10qc450jesx"
+path="res://.godot/imported/car.png-d95665ac8d980c70df991ade8079d245.ctex"
 metadata={
 "vram_texture": false
 }
@@ -10,7 +11,7 @@ metadata={
 [deps]
 
 source_file="res://art/ui/car.png"
-dest_files=["res://.godot/imported/car.png-00000000000000000000000000000000.ctex"]
+dest_files=["res://.godot/imported/car.png-d95665ac8d980c70df991ade8079d245.ctex"]
 
 [params]
 

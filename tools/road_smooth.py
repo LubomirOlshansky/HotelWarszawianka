@@ -59,6 +59,8 @@ import json
 import math
 import os
 import sys
+
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 from collections import defaultdict
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
@@ -2903,6 +2905,8 @@ def main():
     if "--dry" not in sys.argv:
         print("road_smooth: " + apply(d))
         signal_bindings.apply(d)
+        import bake_furniture
+        bake_furniture.apply(d, os.path.dirname(path))
         with open(path, "w", encoding="utf-8") as fh:
             json.dump(d, fh, ensure_ascii=False, separators=(",", ":"))
     return 0

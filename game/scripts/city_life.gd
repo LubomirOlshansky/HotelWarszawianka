@@ -684,6 +684,12 @@ var _guests_used := 0
 var _dog_mm: MultiMesh
 var _dog_mmi: MultiMeshInstance3D
 var _dog_buf := PackedFloat32Array()
+## The boars' rows (dziki.gd's own list, read in place: no copy), their first slot after the last
+## full write's dogs, how many are drawn, and their box apart from the dogs' (`_dbox`).
+var _wild: Array = []
+var _wild0 := 0
+var _wild_n := 0
+var _wbox := AABB()
 var _bike_mm: MultiMesh
 var _bike_mmi: MultiMeshInstance3D
 var _ped_mm: MultiMesh
@@ -781,6 +787,10 @@ var _kp_h := PackedFloat32Array()
 var _kp_len := 0.0
 
 const DOG_CAP := 48
+## Wild boars (dziki.gd, F 2026-12-20): rented at the end of the dog MultiMesh, after every dog,
+## barrier and ball (`set_wild`), at most WILD_MAX, in the squat dog's shape scaled and coloured.
+## Their slots come on top of DOG_CAP, so the dogs' share is unchanged.
+const WILD_MAX := 8
 const BIKE_CAP := 24
 
 
@@ -1711,8 +1721,8 @@ func _sign_mesh(lines: Array, px: float, ink: Color, board: Color, posts := 0) -
 
 
 func _build_drawing() -> void:
-	_dog_mm = _new_mm(dog_mesh(), DOG_CAP)
-	_dog_buf.resize(DOG_CAP * 16)
+	_dog_mm = _new_mm(dog_mesh(), DOG_CAP + WILD_MAX)
+	_dog_buf.resize((DOG_CAP + WILD_MAX) * 16)
 	_dog_buf.fill(0.0)
 	_dog_mmi = _new_mmi(_dog_mm, "Dogs")
 	_bike_mm = _new_mm(bike_mesh(), BIKE_CAP)
@@ -2315,6 +2325,9 @@ func _hide_all() -> void:
 		_chair.visible = false
 	_dog_mm.visible_instance_count = 0
 	_dog_mmi.visible = false
+	_dn = 0
+	_wild0 = 0
+	_wild_n = 0
 	_bike_mm.visible_instance_count = 0
 	_bike_mmi.visible = false
 	_ped_mm.visible_instance_count = 0
@@ -3190,7 +3203,7 @@ func _write_moved(car2: Vector2) -> void:
 	if _dogs_moved:
 		_dogs_moved = false
 		InstanceBuffers.send(_dog_mm.get_rid(), _dog_buf)
-		_dog_mm.custom_aabb = _dbox.grow(1.5).expand(_dbox.end + Vector3(0, 1.5, 0))
+		_dog_mm.custom_aabb = _dog_aabb()
 	if _bikes_moved:
 		_bikes_moved = false
 		InstanceBuffers.send(_bike_mm.get_rid(), _bike_buf)
@@ -3267,10 +3280,12 @@ func _write_all(eye: Vector2, car2: Vector2) -> void:
 		if _dn < DOG_CAP:
 			_ball_slot = _dn
 		_add_dog(ball, 0.0, Vector3(0.6, 0.6, 0.45), Color("#e8f23a"), SQUAT)
+	_wild0 = _dn
+	_put_wild()
 	_dog_mm.visible_instance_count = _dn
 	if _dn > 0:
 		InstanceBuffers.send(_dog_mm.get_rid(), _dog_buf)
-		_dog_mm.custom_aabb = _dbox.grow(1.5).expand(_dbox.end + Vector3(0, 1.5, 0))
+		_dog_mm.custom_aabb = _dog_aabb()
 	_dog_mmi.visible = _dn > 0
 	# The bikes: the docks' in view (fixed, written when that set changes) first, then the riders.
 	var dock_bikes := 0
@@ -3365,6 +3380,49 @@ func _infl_fixed() -> Vector3:
 		var ia: Vector2 = _infl["at"]
 		_infl["p3"] = Vector3(ia.x, _ground(ia), ia.y)
 	return _infl["p3"]
+
+
+## The wild boars' instances (dziki.gd `draw`): each [at, yaw, scale, coat], written after the
+## last full write's dogs (`_wild0`) and sent at once; an empty list takes them away (and the
+## Dogs node goes when nothing else is in it). The dogs' own per-step writes go to their slots
+## below `_wild0` (`_step_dogs`, the ball, the steps' dog), so the two never overwrite each other.
+func set_wild(list: Array) -> void:
+	_wild = list
+	if _dog_mm == null:
+		return
+	_dn = _wild0
+	_put_wild()
+	_dog_mm.visible_instance_count = _dn
+	if _dn > 0:
+		InstanceBuffers.send(_dog_mm.get_rid(), _dog_buf)
+		_dog_mm.custom_aabb = _dog_aabb()
+	_dog_mmi.visible = _dn > 0
+
+
+## The boars from `_wild0` on, at most WILD_MAX; their own box.
+func _put_wild() -> void:
+	_wild_n = 0
+	for k in mini(_wild.size(), WILD_MAX):
+		var w: Array = _wild[k]
+		var at: Vector3 = w[0]
+		put(_dog_buf, _dn, at, float(w[1]), w[2], w[3], SQUAT)
+		_wbox = AABB(at, Vector3.ZERO) if _wild_n == 0 else _wbox.expand(at)
+		_dn += 1
+		_wild_n += 1
+
+
+## The Dogs MultiMesh's box: the dogs' (`_dbox`, when there are any) and the boars' (`_wbox`, when
+## there are any), grown by the figures' size.
+func dog_box() -> AABB:
+	var b := _dbox
+	if _wild_n > 0:
+		b = _wbox if _wild0 == 0 else _dbox.merge(_wbox)
+	return b
+
+
+func _dog_aabb() -> AABB:
+	var b := dog_box()
+	return b.grow(1.5).expand(b.end + Vector3(0, 1.5, 0))
 
 
 func _add_dog(at: Vector3, yaw: float, sc: Vector3, paint: Color, shape: int) -> void:
@@ -4576,8 +4634,7 @@ func _bump(m: Mover, car2: Vector2) -> void:
 	m.bump = BUMP_T
 	m.bump_t = t
 	m.bump_said = false
-	var dir := m.udir * m.dir
-	m.roll_side = 1.0 if (m.p2 - car2).dot(Vector2(-dir.y, dir.x)) >= 0.0 else -1.0
+	m.roll_side = roll_away(m.p2, car2, m.udir * m.dir)
 	m.hop = 0.0
 	m.wheelie = false
 	if m.boost > 0.0:
@@ -4590,6 +4647,13 @@ func _bump(m: Mover, car2: Vector2) -> void:
 	if life_log or pedzik_log:
 		print("life: the car bumps a %s at %.0f, %.0f (%.0f km/h)" % ["Kukuryznik" if m.kd == SCOOT_K else "Pedzik courier",
 				m.p2.x, m.p2.y, _car_kmh])
+
+
+## Fun drives lane C: the sign of a bumped rider's roll (Basis(BACK, roll) under his yaw) that tips his
+## head AWAY from the car at `car2`: rider at `p2` going `dir` (x, z). (2D (-dir.y, dir.x) is his
+## right; a positive roll tips him to his left, so a car on his left needs -1: Astra 20 Dec F03.)
+static func roll_away(p2: Vector2, car2: Vector2, dir: Vector2) -> float:
+	return -1.0 if (p2 - car2).dot(Vector2(-dir.y, dir.x)) >= 0.0 else 1.0
 
 
 ## Fun drives lane C: a bumped rider's step: still but kept clear of the car, down and up; his shout

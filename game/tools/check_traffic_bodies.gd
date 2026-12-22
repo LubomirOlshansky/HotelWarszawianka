@@ -65,6 +65,13 @@ class LandingMap extends Fakes.FlatMap:
 		return Vector2(x, z)
 
 
+## The living town's rules are off in the shipped game (traffic.gd TOWN_MANNERS). They are checked here with them on.
+func _living_traffic() -> Traffic:
+	var traffic := Traffic.new()
+	traffic.town_manners = true
+	return traffic
+
+
 func _initialize() -> void:
 	verbose = "--verbose" in OS.get_cmdline_user_args()
 	_run()
@@ -83,7 +90,7 @@ func _run() -> void:
 	cam.projection = Camera3D.PROJECTION_ORTHOGONAL
 	cam.size = 90.0
 	root.add_child(cam)
-	var traffic := Traffic.new()
+	var traffic := _living_traffic()
 	root.add_child(traffic)
 	traffic.set_process(false)
 	traffic.set_physics_process(false)
@@ -189,6 +196,7 @@ func _run() -> void:
 			problems.append("4: a body keeps its layer with the player off the road")
 			break
 	_landing_spot(traffic)
+	_ghosted_body_reuse(traffic)
 	await _blocked_tow()
 	_stacked_roads(traffic)
 	await _check_driver_clearance(map, cam)
@@ -580,7 +588,8 @@ func _check_lamp_contract(traffic: Traffic) -> void:
 		if batch.multimesh in traffic._mm:
 			if batch.material_override != Models.material():
 				problems.append("traffic family lost its shared actor material")
-		elif batch.multimesh not in traffic._beam_mm and batch.multimesh not in [traffic._lamps, traffic._halos]:
+		elif batch.multimesh not in traffic._beam_mm and batch.multimesh not in [traffic._lamps, traffic._halos] \
+				and not (traffic.bikes != null and traffic.bikes.is_ancestor_of(batch)):  # the bike crash pool's two (hidden when empty)
 			problems.append("unexpected traffic batch outside the vehicles, beams and junction signals")
 	if not traffic.find_children("*", "Light3D", true, false).is_empty():
 		problems.append("traffic lamp rendering added a light node")
@@ -619,7 +628,7 @@ func _check_census(g: LaneGraph, map: Node3D, cam: Camera3D) -> void:
 		return
 	var old_view := cam.global_transform
 	var old_clock := g.clock
-	var traffic := Traffic.new()
+	var traffic := _living_traffic()
 	root.add_child(traffic)
 	traffic.set_process(false)
 	traffic.set_physics_process(false)
@@ -751,7 +760,7 @@ func _check_clear_start(g: LaneGraph, map: Node3D, cam: Camera3D) -> void:
 		var s: float = hit[2]
 		var way := (g.point_at(e, minf(s + 2.0, g.e_s1[e])) - g.point_at(e, maxf(s - 2.0, g.e_s0[e]))).normalized()
 		var y := g.height(e, s)
-		var traffic := Traffic.new()
+		var traffic := _living_traffic()
 		root.add_child(traffic)
 		traffic.setup(g, map, cam, {})
 		traffic.set_process(false)
@@ -1019,7 +1028,7 @@ func _check_cut_clearance(g: LaneGraph, map: Node3D, cam: Camera3D) -> void:
 		problems.append("R0b: no viable mapped cut with an interior crossing for the runtime fixture")
 		return
 
-	var traffic := Traffic.new()
+	var traffic := _living_traffic()
 	root.add_child(traffic)
 	traffic.set_process(false)
 	traffic.set_physics_process(false)
@@ -1615,9 +1624,56 @@ func _landing_spot(traffic: Traffic) -> void:
 	var spot: Vector3 = game._free_car_spot(landing, 0.0)
 	if not spot.is_equal_approx(landing + Vector3(4.0, 0.0, 0.0)):
 		problems.append("B-08 landing with traffic bodies off picked %s beside a queued car at %s" % [spot, landing])
+	traffic.drivers().clear()
+	var soft := Main.SoftThings.new()
+	var sector := Node3D.new()
+	sector.name = "s_0_0"
+	sector.set_meta(&"soft_cars", {"cars": PackedFloat64Array([AT.x, AT.y, 0.4, 0.0, 1.0, 0.0, 0.0, -1.0])})
+	soft.add_sector(sector)
+	game.soft_things = soft
+	spot = game._free_car_spot(landing, 0.0)
+	if spot == landing or spot == Vector3.INF:
+		problems.append("C04 landing did not find a clear spot around a parked car with no solid layer")
+	soft.free()
+	sector.free()
 	game.car.free()
 	game.map.free()
 	game.free()
+
+
+## A traffic collider is reused while the old driver's ghost timer is still running.
+func _ghosted_body_reuse(traffic: Traffic) -> void:
+	var car := Main.Car.new()
+	root.add_child(car)
+	traffic.body_released.connect(car.release_traffic_body)
+	var old := Traffic.Driver.new()
+	old.pos = traffic.player_pos
+	traffic.player_on_road = true
+	traffic.drivers().assign([old])
+	traffic._bodies_step(0.0)
+	var slot := traffic._body_driver.find(old)
+	if slot < 0:
+		problems.append("C02 fixture did not assign the old driver a body")
+	else:
+		var body := traffic._bodies[slot]
+		car.add_collision_exception_with(body)
+		car._ghosted[body] = car.GHOST_TIME
+		car._bump_episodes[body.get_instance_id()] = 1.0
+		traffic._bodies_step(0.0)
+		if not car.get_collision_exceptions().has(body):
+			problems.append("C02 a driver keeping its collider lost its ghost exception")
+		var next := Traffic.Driver.new()
+		next.pos = old.pos + Vector3.RIGHT
+		old.pos.x += Traffic.BODY_RANGE * 2.0
+		traffic.drivers().append(next)
+		traffic._bodies_step(0.0)
+		if traffic._body_driver[slot] != next or car.get_collision_exceptions().has(body) \
+				or car._ghosted.has(body) or car._bump_episodes.has(body.get_instance_id()):
+			problems.append("C02 recycled traffic body kept the previous driver's contact state")
+	traffic.player_on_road = false
+	traffic._bodies_step(0.0)
+	traffic.drivers().clear()
+	car.free()
 
 
 ## Spokojna has a progress-neutral portal, and a shorter portal which would award progress.
@@ -1642,7 +1698,7 @@ func _check_edge_replacement(g: LaneGraph, map: Node3D, cam: Camera3D) -> void:
 	var shut := g.e_shut[OUT]
 	var old_size := cam.size
 	cam.size = 20.0
-	var traffic := Traffic.new()
+	var traffic := _living_traffic()
 	root.add_child(traffic)
 	traffic.setup(g, map, cam, {})
 	traffic.set_process(false)
@@ -1977,7 +2033,7 @@ func _check_lane_reservations(map: Node3D, cam: Camera3D) -> void:
 	g.e_stops[0] = PackedFloat32Array([108.0, 0.0, 0.0])
 	g.ctrl_groups.append(2)
 	g.ctrl_offset.append(0.0)
-	var traffic := Traffic.new()
+	var traffic := _living_traffic()
 	root.add_child(traffic)
 	traffic.set_process(false)
 	traffic.set_physics_process(false)
@@ -2294,7 +2350,7 @@ func _check_smooth_merge(map: Node3D, cam: Camera3D) -> void:
 			"lw": 3.0, "o": 0.0, "s0": 2.0, "s1": 198.0, "v": 10.0},
 	]}
 	var g := LaneGraph.new(data, map, {"graph": data})
-	var traffic := Traffic.new()
+	var traffic := _living_traffic()
 	root.add_child(traffic)
 	traffic.set_process(false)
 	traffic.set_physics_process(false)
@@ -2358,7 +2414,7 @@ func _check_overtakes(warsaw: LaneGraph, map: Node3D, cam: Camera3D) -> void:
 		var start := 42.0 if fixture != OvertakeCase.STRAIGHT and fixture != OvertakeCase.TURN else 145.0
 		if fixture == OvertakeCase.SEAM or fixture == OvertakeCase.REAL_BOX:
 			start = 215.0
-		var traffic := Traffic.new()
+		var traffic := _living_traffic()
 		root.add_child(traffic)
 		traffic.set_process(false)
 		traffic.set_physics_process(false)
@@ -2773,7 +2829,7 @@ func _stacked_roads(traffic: Traffic) -> void:
 ## Put isolated drivers on a straight approach so their braking and available room can be measured.
 ## Keep the gap behind blocked until the ladder starts, then open the other lane.
 func _check_racer_recovery(g: LaneGraph, map: Node3D, cam: Camera3D) -> void:
-	var traffic := Traffic.new()
+	var traffic := _living_traffic()
 	root.add_child(traffic)
 	traffic.set_process(false)
 	traffic.set_physics_process(false)
@@ -2877,7 +2933,7 @@ func _check_recovery_junction(map: Node3D, cam: Camera3D) -> void:
 				"lw": 1.8, "o": 0.0, "v": 8.3, "s0": 6.0, "s1": 39.0},
 		]}
 	var g := LaneGraph.new(data, map)
-	var traffic := Traffic.new()
+	var traffic := _living_traffic()
 	root.add_child(traffic)
 	traffic.set_process(false)
 	traffic.set_physics_process(false)
@@ -2915,7 +2971,7 @@ func _check_recovery_street_crossing(map: Node3D, cam: Camera3D) -> void:
 				"lw": 3.0, "o": 0.0, "v": 8.3, "s0": 2.0, "s1": 23.0},
 		]}
 	var g := LaneGraph.new(data, map)
-	var traffic := Traffic.new()
+	var traffic := _living_traffic()
 	root.add_child(traffic)
 	traffic.set_process(false)
 	traffic.set_physics_process(false)
@@ -3434,7 +3490,7 @@ func _check_driver_clearance(map: Node3D, cam: Camera3D) -> void:
 				"lw": 3.2, "o": 1.6, "v": 13.9, "s0": 1.0, "s1": 199.0},
 		]}
 	var g := LaneGraph.new(data, map)
-	var traffic := Traffic.new()
+	var traffic := _living_traffic()
 	traffic.spawning = false
 	traffic.set_process(false)
 	traffic.set_physics_process(false)
@@ -3454,6 +3510,7 @@ func _check_driver_clearance(map: Node3D, cam: Camera3D) -> void:
 	_check_predictive_brake(traffic)
 	_check_brake_contacts(traffic)
 	_check_crossing_budget(traffic)
+	_check_manners_switch(traffic)
 	_check_skid_cooldown(traffic)
 	_check_bump_recovery(traffic)
 	_check_junction_sweep(traffic)
@@ -3732,6 +3789,32 @@ func _manner_frames(traffic: Traffic, d: Traffic.Driver, frames: int) -> void:
 		traffic._drive(d, 1.0 / 60.0)
 
 
+## The switch: off by default, and off leaves a town car its plain driving (no lane claims, no
+## crossing look, no horn, its base speed) with no race about.
+func _check_manners_switch(traffic: Traffic) -> void:
+	var fresh := Traffic.new()
+	if fresh.town_manners:
+		problems.append("switch: the living town is on by default; it ships off until it costs less")
+	fresh.free()
+	var d := _brake_driver(traffic, 40.0)
+	d.temperament = Manners.Temperament.IMPATIENT
+	if not Manners.LaneMoves.uses_lane_reservation(traffic, d):
+		problems.append("switch: the fixture's town car claims no lane with the living town on")
+	traffic.town_manners = false
+	if Manners.LaneMoves.uses_lane_reservation(traffic, d):
+		problems.append("switch: a town car still claims lanes with the living town off")
+	traffic.brake_lane_movers.clear()
+	Manners.note_lane_mover(traffic, d)
+	if not traffic.brake_lane_movers.is_empty():
+		problems.append("switch: cars are still noted for the crossing look with the living town off")
+	d.obstruction_reason = Manners.Obstruction.NONE
+	_manner_frames(traffic, d, 30)
+	if d.obstruction_reason != Manners.Obstruction.NONE or d.manner_stop_reason != Manners.Stop.FREE:
+		problems.append("switch: a town car still keeps manners' notes with the living town off")
+	traffic.town_manners = true
+	traffic.remove(d)
+
+
 ## A pooled car with the town policy and repeatable pull on the straight fixture.
 func _brake_driver(traffic: Traffic, s: float, lane := 0, edge := 0) -> Traffic.Driver:
 	var d := traffic.add_car(edge, lane, s, 0, Color.WHITE)
@@ -3743,7 +3826,7 @@ func _brake_driver(traffic: Traffic, s: float, lane := 0, edge := 0) -> Traffic.
 
 func _step_brake(traffic: Traffic, d: Traffic.Driver, dt: float) -> void:
 	traffic.graph.clock += dt
-	if traffic._race_traffic_owner == null and traffic.player_on_road:
+	if traffic.town_manners and traffic._race_traffic_owner == null and traffic.player_on_road:
 		Manners.look_crossings(traffic)
 	traffic._drive(d, dt)
 
@@ -4115,11 +4198,17 @@ func _check_bump_recovery(traffic: Traffic) -> void:
 	traffic.bumped_driver.connect(reaction)
 	var body := traffic._bodies[body_id]
 	var bump_clock := traffic.graph.clock
+	# The car's first contact tick: the shove (bump_pressure), then the one hit event (bumped).
+	traffic.on_player_bump_pressure(body, Traffic.FULL_HIT)
 	traffic.on_player_bump(body, Traffic.FULL_HIT)
 	var recover := d.nervous_stop_until
 	if d.move_state != Manners.Move.DISPLACED or d.move_reservation < 0 or d.indicator != Traffic.Indicator.OFF:
 		problems.append("bump: a shove did not interrupt a committed move and retain the physical occupancy")
+	# The car's first contact tick: the shove (bump_pressure), then the one hit event (bumped).
+	traffic.on_player_bump_pressure(body, Traffic.BRUSH_HIT)
 	traffic.on_player_bump(body, Traffic.BRUSH_HIT)
+	# The car's first contact tick: the shove (bump_pressure), then the one hit event (bumped).
+	traffic.on_player_bump_pressure(body, Traffic.FULL_HIT)
 	traffic.on_player_bump(body, Traffic.FULL_HIT)
 	var b := d.slot * 16
 	traffic._write()
@@ -4488,7 +4577,7 @@ func _check_map_clearance(cam: Camera3D, runtime: bool) -> void:
 		map.setup_streamed(index, ShaderMaterial.new(), ShaderMaterial.new())
 	root.add_child(map)
 	var g := LaneGraph.new(map.data["graph"], map)
-	var traffic := Traffic.new()
+	var traffic := _living_traffic()
 	root.add_child(traffic)
 	traffic.setup(g, map, cam, {})
 	traffic.set_process(false)
@@ -4615,7 +4704,30 @@ func _blocked_tow() -> void:
 	game._tow_to_lane("check")
 	if game.car.global_position.distance_to(Vector3(40.0, 0.0, 0.0)) > 0.01:
 		problems.append("B-22 roadside assistance reports success at the original blocked spot")
-	for node: Node in [obstacle, game.car, game.hud, game.map, game]:
+	obstacle.global_position.x = 40.0
+	box.size = Vector3(110.0, 2.0, 54.0)
+	await physics_frame
+	await physics_frame
+	var before := game.car.global_transform
+	if game._free_car_spot(before.origin, 0.0) != Vector3.INF:
+		problems.append("C04 exhausted placement search returned an occupied spot")
+	game._tow_to_lane("check")
+	if game.car.global_transform != before:
+		problems.append("C04 roadside assistance moved the car with no clear candidate")
+	game.car.in_water = true
+	game._last_dry = before.origin
+	game._tow_out_of_water()
+	if game.car.global_transform != before or not game.car.in_water or game.car.water_tow_wait <= 0.0:
+		problems.append("C04 water recovery failed to wait for a clear candidate")
+	game.heli = Main.Heli.new()
+	root.add_child(game.heli)
+	game.heli.set_physics_process(false)
+	game.heli.global_position = before.origin
+	game.flying = true
+	game._on_heli_landed()
+	if not game.flying or game.car.global_transform != before or game.heli.alt_target < Main.Heli.CRUISE:
+		problems.append("C04 blocked landing did not return the helicopter to flight")
+	for node: Node in [obstacle, game.heli, game.car, game.hud, game.map, game]:
 		node.free()
 
 

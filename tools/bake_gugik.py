@@ -27,6 +27,7 @@ import glob
 import json
 import math
 import os
+from pathlib import Path
 import struct
 import sys
 import xml.etree.ElementTree as ET
@@ -672,9 +673,15 @@ def main(raw, out_dir):
         f.write(struct.pack("<I", count))
         for arr in (pos, nrm, col, uvs, uv2s):
             arr.tofile(f)
+    lod2 = {"vertices": count, "buildings": len(kept), "keep_osm": keep_osm, "footprints": footprints_out,
+            "source": "GUGiK LoD2 3D building models (2018), aerial photo, NMT"}
     with open(os.path.join(out_dir, "lod2.json"), "w") as f:
-        json.dump({"vertices": count, "buildings": len(kept), "keep_osm": keep_osm, "footprints": footprints_out,
-                   "source": "GUGiK LoD2 3D building models (2018), aerial photo, NMT"}, f)
+        json.dump(lod2, f)
+    import bake_furniture
+    previous = {key: osm.get(key) for key in bake_furniture.FIELDS}
+    bake_furniture.apply(osm, out_dir, lod2)
+    if any(osm[key] != previous[key] for key in bake_furniture.FIELDS):
+        bake_furniture.write_map(Path(out_dir) / "centrum.json", osm)
     # Loop 3d-1: terrain.json is tools/bake_terrain.py's now (it runs first, from the same grid).
     print(f"LoD2 buildings {len(kept)} ({stats['roof']} roof and {stats['wall']} wall polygons), "
           f"{count} vertices; OSM buildings kept {len(keep_osm)} of {len(osm_polys)}")

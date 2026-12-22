@@ -40,7 +40,7 @@ extends Node
 ##   Callable() -> bool (optional, 2026-11-27: the drift side quest, drift_event.gd: false while its
 ##   gate is closed, so no badge, no start, no QUESTS row and no call from the list until it opens).
 ##
-## Cost: a 0.25 s timer; one shared start beacon (ring, column, waving friend: about 10 draw calls)
+## Cost: a 0.25 s timer; one shared start beacon (circle, waving friend: about 8 draw calls)
 ## shown only within BEACON_R of the nearest start, never during a quest.
 
 const Activity := preload("res://scripts/activity.gd")
@@ -50,6 +50,7 @@ const MapMarkers := preload("res://scripts/map_markers.gd")
 const Lang := preload("res://scripts/lang.gd")
 const GameTime := preload("res://scripts/game_time.gd")
 const StoryArc := preload("res://scripts/story_arc.gd")
+const MainLine := preload("res://scripts/main_line.gd")
 const Wallet := preload("res://scripts/wallet.gd")
 const PhoneRules := preload("res://scripts/phone_rules.gd")
 const UiKit := preload("res://scripts/ui_kit.gd")
@@ -455,7 +456,7 @@ func owes() -> bool:
 
 ## Queue the next friend so the caller can save its priority with this chapter's first finish.
 func chapter_finished() -> void:
-	_seen = StoryArc.cleared_count(wallet.intro, wallet.jobs)
+	_seen = StoryArc.recorded_count(wallet.intro, wallet.jobs)
 	_refresh_successor()
 
 
@@ -509,7 +510,7 @@ func owed_tick(dt: float, busy: bool, flying: bool) -> void:
 	_owed_in_air = flying
 	if wallet == null or not ("intro" in wallet):
 		return
-	var n := StoryArc.cleared_count(wallet.intro, wallet.jobs)
+	var n := StoryArc.recorded_count(wallet.intro, wallet.jobs)
 	var nxt := StoryArc.next_id(wallet.intro, wallet.jobs)
 	if _seen < 0 and wallet.keep.has(Wallet.OWED_CHAPTER_ID_KEY):
 		var saved_id: Variant = wallet.keep[Wallet.OWED_CHAPTER_ID_KEY]
@@ -523,7 +524,7 @@ func owed_tick(dt: float, busy: bool, flying: bool) -> void:
 				wallet.keep_progress(Wallet.OWED_TIME_KEY, Vector2(_owed_in, _owed_left))
 		if owed == "":
 			_clear_owed()
-	elif _seen >= 0 and n > _seen:
+	elif _seen >= 0 and n > _seen:  # a chapter played or skipped now, never one a side job implies
 		# The opening writes its own completion.
 		_refresh_successor()
 		wallet.save()
@@ -714,7 +715,10 @@ func step(elapsed := TICK) -> void:
 		if near >= 0:
 			var s: Vector2 = defs[near]["at"]
 			var y: float = ground.call(s.x, s.y) if ground.is_valid() else p.y
-			_beacon.recolour(defs[near]["colour"])
+			# The main mission's start stands out: gold like its spot on both maps, and a higher wall.
+			var main_start: bool = str(defs[near]["id"]) in StoryArc.ids()
+			_beacon.recolour(MainLine.COLOUR if main_start else defs[near]["colour"])
+			_beacon.tall = main_start
 			_beacon.place(Vector3(s.x, y, s.y), GREET_R * 0.5)
 		else:
 			_beacon.visible = false
@@ -1132,7 +1136,7 @@ func skip_current(id: String, attempt: int, surface := "phone") -> bool:
 			var refused := PhoneRules.words("story_skip_blocked")
 			hud.toast(refused[0], refused[1])
 		return false
-	_seen = StoryArc.cleared_count(wallet.intro, wallet.jobs)
+	_seen = StoryArc.recorded_count(wallet.intro, wallet.jobs)
 	owed = ""
 	var next := StoryArc.next_id(wallet.intro, wallet.jobs)
 	if wallet.keep.get(Wallet.OWED_CHAPTER_ID_KEY) == next:
@@ -1145,7 +1149,7 @@ func skip_current(id: String, attempt: int, surface := "phone") -> bool:
 	if clear_skip_miss.is_valid():
 		clear_skip_miss.call(id)
 	skip_decision(id, "confirm", surface)
-	_event("chapter_skipped", {"id": id, "successor": next if next != "" else "none", "cleared": _seen})
+	_event("chapter_skipped", {"id": id, "successor": next if next != "" else "none", "cleared": StoryArc.cleared_count(wallet.intro, wallet.jobs)})
 	_skip_handoff.call_deferred(next)
 	return true
 

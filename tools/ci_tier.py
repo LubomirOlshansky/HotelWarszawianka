@@ -63,7 +63,7 @@ DOCS = [
 QUICK_TOOLS = ["tools/%s" % name for name in [
     "add_sfx.py", "area_pass.py", "autopilot/*", "beta_shots.py", "block_eaves.py", "chain_stores.py",
     "chair3d/*", "chair_art_sheets.py", "check_alignment.py", "check_codex_review.py", "check_facade_kit.py",
-    "check_fixed_fps.py", "check_furniture.py", "check_monuments.py", "check_phone_bench.py", "check_ui_kit.py",
+    "check_fixed_fps.py", "check_monuments.py", "check_phone_bench.py", "check_ui_kit.py",
     "ci_health.py", "city_inventory.py", "clip.sh", "closeups.sh", "codex_auth.py", "codex_review.py",
     "codex_run.py", "decks_art_sheets.py", "device_run.sh", "facade_budget.py", "fixtures/chair3d/*",
     "front_chain_cards.py", "front_needs.py", "front_set.py", "front_slots.py", "house_zones.py",

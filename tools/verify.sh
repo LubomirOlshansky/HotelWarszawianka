@@ -179,6 +179,10 @@
 # stands at night (1 or 2, none by day, the race's take), the kerb riders on the real lane graph (the
 # count in the band, on the kerb line, through the junctions), the swerve / hop on synthetic inputs and
 # a car driven at one (never in its footprint), the near miss's line once per 30 s; centrum.json only (CI too).
+# F 2026-12-20: `bikeriders` runs game/tools/check_bike_riders.gd: the four mopeds and motorbikes (shares,
+# characters, paints, meshes), the car's light answer, real traffic with bikes (under their top speed, no
+# body), the swept hit (rear, crossing, alongside, separating, other level, ghost car), the thrown rider
+# (up, lands by his lowest point, never under the road, gets up once, gone by LIFE), a wall, the words.
 # F's scooter chaos: `kukuryznik` runs game/tools/check_kukuryznik.gd: the Kukuryźnik riders' rules (hours,
 # the gang's stands, the mob, the overtake, the wheelie), the mesh, the words, and the real city: riders by
 # the rule, walkers leaping, an encounter, an overtake past a car, the mob together, the gang, KEBAB FM.
@@ -2014,7 +2018,12 @@ for s in $want; do
 		nightsync) check nightsync '^check_night_sync:' --script res://tools/check_night_sync.gd ;;
 		shaderbudget) check shaderbudget '^check_shader_budget:' --script res://tools/check_shader_budget.gd ;;
 		# The castle's street-level shot (2026-12-08): a material id decoded with int() comes through a flat varying, or a perspective camera speckles it (source only; CI too).
-		shaderids) check shaderids '^check_shader_ids:' --script res://tools/check_shader_ids.gd -- --selftest ;;
+		shaderids)
+			if python3 -I "$ROOT/tools/glass_profiles.py" --check; then
+				check shaderids '^check_shader_ids:' --script res://tools/check_shader_ids.gd -- --selftest
+			else
+				row FAIL shaderids 0 "glass profile ledger or generated constants are stale"
+			fi ;;
 		heliview) check heliview '^check_heli_view:' --script res://tools/check_heli_view.gd ;;
 		# Loop 2e: the HUD at phone size: 44 pt controls, 11 / 13 pt text, the safe area, no overlaps.
 		hud) check hud '^check_hud:' --script res://tools/check_hud.gd ;;
@@ -2051,6 +2060,7 @@ for s in $want; do
 		# Loop couriers: the waiting couriers, the kerb riders, the dodge, the near miss's line.
 		couriers) check couriers '^check_couriers:' --script res://tools/check_couriers.gd ;;
 		kukuryznik) check kukuryznik '^check_kukuryznik:' --script res://tools/check_kukuryznik.gd ;;
+		bikeriders) check bikeriders '^check_bike_riders:' --script res://tools/check_bike_riders.gd ;;
 		# Beta values: the deliveries' route, the heat's words, NASTĘPNE.
 		delivery) check delivery '^check_delivery:' --script res://tools/check_delivery.gd ;;
 		# The deliveries played on the activity kit (the committed map, fake HUD, the autopilot over the engine's frames).
@@ -2194,6 +2204,8 @@ for s in $want; do
 		showers) check showers '^check_showers:' --script res://tools/check_showers.gd ;;
 		# Wawa-life step 1 (docs/design/wawa-life.md): KEBAB FM's "what is on in the city now": the facts, the lines, the host's memory.
 		citynow) check citynow '^check_city_now:' --script res://tools/check_city_now.gd ;;
+		# Wild boar families (dziki.gd, 2026-12-20): the rules, the owner on a fake park, the dog slots, the data.
+		dziki) check dziki '^check_dziki:' --script res://tools/check_dziki.gd ;;
 		# PT-55: the collision bodies go to the cars nearest the player, and stay with them.
 		trafficbodies) check trafficbodies '^check_traffic_bodies:' --script res://tools/check_traffic_bodies.gd ;;
 		# PR #1555: the same check with the sector split, so its ramp, bridge and tram-deck level cases run (smoke).
