@@ -2120,6 +2120,69 @@ func kit_casements(cols: Array, rows: Array, h: float, hw: float, frame: Color, 
 			kit_casement(float(cols[c]), float(rows[r]), h, hw, frame, glass, bars, sill, trim, lights)
 
 
+## How a home's window looks when the room is lit (`kit_home_window`): AUTO deals one by hash.
+enum HomeLight { AUTO, OPEN, SIDES, DRAWN, BLIND, TV, COOL }
+## Middle of each room-colour band of the shader's `typed_pane` for homes: amber, pale warm, cool, TV.
+const HOME_AMBER := 0.30
+const HOME_PALE := 0.69
+const HOME_COOL := 0.81
+const HOME_TV := 0.93
+const HOME_CURTAIN := Color("#efe6d2")
+
+
+## A lived-in home's window at u, sill at y (absolute), the opening `h` tall and 2 * `hw` wide, in
+## casements side by side of the relative widths in `sashes` ([1, 1, 1, 1], [1, 2, 1, 2]) (F,
+## 2026-12-22: lit windows must read as homes, not as an office). Each sash is its own pane, all on
+## one night rank, so a room comes on whole; what hangs behind them differs by window: nothing (pale
+## warm), curtains at the sides or drawn (amber at night, cream by day), a half-lowered blind, a TV,
+## rarely a cool lamp. `light` pins one (HomeLight); `rank` pins when it is lit (0 with the first
+## lamps, 1 never; the same number for the windows of one flat; below 0 by hash). The frame shows
+## between the sashes. 4 triangles + 2 a sash, + 2 with a blind, + 2 with a `sill`.
+func kit_home_window(u: float, y: float, h: float, hw: float, sashes: Array, frame: Color,
+		glass := PAL_GLASS_DARK, rank := -1.0, light := HomeLight.AUTO, sill := false) -> void:
+	var f := _face
+	var deal := _hash01(u * 1.7 + 3.1, y * 0.61 + 0.7)
+	var at := _hash01(y * 1.3 + 5.9, u * 0.43 + 2.3) if rank < 0.0 else rank
+	var state := light
+	if state == HomeLight.AUTO:
+		state = HomeLight.OPEN if deal < 0.24 else (HomeLight.SIDES if deal < 0.50
+				else (HomeLight.DRAWN if deal < 0.74 else (HomeLight.BLIND if deal < 0.90
+				else (HomeLight.TV if deal < 0.95 else HomeLight.COOL))))
+	_kquad(u - hw - 0.07, u + hw + 0.07, y - 0.07, y + h + 0.07, f + 0.03, frame)
+	var total := 0.0
+	for part: float in sashes:
+		total += part
+	var head := y + h - minf(0.12, h * 0.1)
+	var last := sashes.size() - 1
+	var edge := u - hw
+	for k in sashes.size():
+		var pick := HOME_PALE
+		match state:
+			HomeLight.DRAWN:
+				pick = HOME_AMBER
+			HomeLight.SIDES:
+				pick = HOME_AMBER if k == 0 or k == last else HOME_PALE
+			HomeLight.TV:
+				pick = HOME_TV
+			HomeLight.COOL:
+				pick = HOME_COOL
+		# A curtain shows pale behind an unlit pane too, by day and at dusk.
+		var veil := glass.lerp(HOME_CURTAIN, 0.7) if pick < 0.5 else glass
+		# A small step inside the colour's band: the shader gives every pane number its own brightness.
+		pick += 0.045 * (_hash01(float(k) * 2.9 + u, y) * 2.0 - 1.0)
+		var next := edge + 2.0 * hw * float(sashes[k]) / maxf(total, 0.01)
+		_kquad(edge + (0.0 if k == 0 else 0.035), next - (0.0 if k == last else 0.035), y, head,
+				f + 0.055, veil, pack_pane(0, at, pick))
+		edge = next
+	if state == HomeLight.BLIND:
+		var drop := h * (0.30 + 0.35 * _hash01(u + 8.8, y * 0.3))
+		_kquad(u - hw + 0.02, u + hw - 0.02, head - drop, head, f + 0.08,
+				glass.lerp(HOME_CURTAIN, 0.85), pack_pane(0, at, HOME_AMBER))
+	_kquad(u - hw, u + hw, head, y + h, f + 0.055, KIT_SHADE)
+	if sill:
+		_kquad(u - hw - 0.14, u + hw + 0.14, y - 0.15, y - 0.07, f + 0.105, frame.lerp(Color.WHITE, 0.35))
+
+
 ## A band of shade on the face from u0 to u1, `h` tall with its top at y (absolute): what a
 ## cornice, a balcony slab or an overhang throws on the wall under it. `wall` is the wall's colour.
 func kit_shade(u0: float, u1: float, y: float, h: float, wall: Color, proud := 0.03) -> void:
@@ -3368,7 +3431,10 @@ func kit_sampler() -> void:
 	for k in cols.size():
 		kit_casement(cols[k], g + 1.2, 1.7, 0.8, PAL_DARK_STEEL, glass, styles[k], true, PAL_GREY_STONE)
 	kit_casements(cols, floors, 1.5, 0.75, PAL_WHITE_STONE, glass, Bars.CROSS, true, Color(0, 0, 0, 0),
-			[Vector2i(0, 1), Vector2i(0, 2), Vector2i(7, 1), Vector2i(7, 2), Vector2i(3, 3), Vector2i(4, 3)])
+			[Vector2i(0, 1), Vector2i(0, 2), Vector2i(7, 1), Vector2i(7, 2), Vector2i(3, 3), Vector2i(4, 3), Vector2i(5, 3)])
+	# a lived-in home's window in each of its states
+	for k in 3:
+		kit_home_window(cols[3 + k], g + 13.1, 1.4, 0.8, [1, 2, 1], PAL_WHITE_STONE, glass, 0.1, k * 2 as HomeLight, true)
 	kit_loggia(cols[0], g + 6.5, 2.5, 1.5, Rail.SOLID, PAL_OCHRE, plaster, glass)
 	kit_loggia(cols[0], g + 9.4, 2.5, 1.5, Rail.GLASS, PAL_GLASS_PALE, plaster, glass)
 	kit_loggia(cols[7], g + 6.5, 2.5, 1.5, Rail.SCREEN, PAL_IRON, plaster, glass)
