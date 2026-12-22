@@ -190,7 +190,7 @@ const BUDGET := {
 	"jezuici": 3800,  # 2026-11-13: the whole Jesuit church replaces LoD2 (nave, roofs, front, aisle, tower, turret)
 	"plac3krzyzy_crosses": 520,
 	"nepomuk": 1100,
-	"aleksander": 2600,  # 2026-11-13 photo rebuild: podium, upper drum windows, Corinthian porticoes
+	"aleksander": 3300,  # 2026-11-13 photo rebuild: podium, upper drum windows, Corinthian porticoes; 2026-12-22 the forecourt blocks and planters (about 500)
 	"barbakan": 1500,  # 2026-11-06 photo pass: merlon caps and swollen cone roofs
 	"piano_house": 180,
 	"cube_house": 390,
@@ -536,6 +536,7 @@ const BUDGET := {
 	"tower_white": 1009,  # 2026-12-02: the Eastern Wall white tower; measured
 	"tower75": 2450,  # 2026-12-02: rebuilt with its two sisters (Eastern Wall); measured
 	"unique": 7000,
+	"the_form": 4200,  # Pańska 97 (docs/landmarks/specs/the-form.md): 9-floor rounded glass office ring with court and stepped terraces
 	"cepelia": 1980,  # 2026-12-02: the reopened pavilion (ribbed band, glass storey, square floor); measured
 	"tapczan": 4700,  # 2026-11-24 THE TAPCZAN pub on Sienkiewicza 4 (F's photos): street level, carved panels, sign, pallet terrace, 7 tables, 28 chairs, 2 umbrellas, planters
 	"sienkiewicza4": 5300,  # 2026-11-24 the Art Nouveau tenement on Sienkiewicza 4 (F's photos): bows, friezes, canopy, windows, rear range
@@ -552,7 +553,7 @@ const BUDGET := {
 	"brama": 100,  # equator, equator2 and pepeo_tower build only their signs on their street blocks (TOWERS on_block, 2026-11-26): no budget
 	"wiecha": 3700,  # 2026-11-19 night life (lit displays, awnings, kebab hatch, bulbs); 2026-11-22 the cafés' own lit bays, words and bulb strings (3,042)
 	"niecala7": 13000,  # 2026-11-26 Rezydencja Opera, Niecała 7 (F): the whole block on its mapped outline, stacked round balconies, pergola; +0 draw calls. 8000 → 11500 the same day: F asked for the balconies of the photos F sent (dish bowls, posts, hoops, a stack on every arc edge), 10930 tris; 13000 for the ivy and the geranium boxes (F, 12478 tris)
-	"warsztat_mirka": 3600,  # 2026-11-24 Mirek's tuning workshop on Grzybowska (F): the hall with three doors, two lifts (a hatch, a stripped shell), two supercars, the Bawarka in its oil, a stripped car, tyres, the roof car, 2,981 tris; +0 draw calls
+	"warsztat_mirka": 4200,  # 2026-12-21 (was 3600): the roadside sign, the roof spanner, the arrows, the concrete draped on the plot; 2026-11-24 Mirek's tuning workshop on Grzybowska (F): the hall with three doors, two lifts (a hatch, a stripped shell), two supercars, the Bawarka in its oil, a stripped car, tyres, the roof car, 2,981 tris; +0 draw calls
 	"rynek_swieta": 58000,  # 2026-12-12 the Rynek at Christmas 2026: rink, light net from two masts (hoops, sleeves) to gold-poled light trees with a bulb festoon, 24 stalls, light trees, 4 arches, folk-baubled tree, angel; measured 53,043 tris; +0 draw calls (one mesh)
 	"zamkowy_swieta": 13000,  # 2026-12-11 Plac Zamkowy's legends 2026: WARSZAWA letters, maze + golden fish, Golden Duck, Wars i Sawa frame, book, swan sleigh; 12 Dec the maze rebuilt from F's photo (~80 framed panels, lattice egg); ~11,300 tris
 	"wiecha_swieta": 27000,  # 2026-11-22 Pasaż Wiecha at Christmas (F's photos): 22 shooting stars on the masts, the gingerbread tunnel, the neon fir, bauble benches, two photo frames, LED curtains, 26,230 tris; +0 draw calls (one mesh)
@@ -720,7 +721,7 @@ const BUDGET := {
 	# Kolejowa's old railway warehouses, the pinball museum and the teal club (F's photos).
 	"kolejowa": 2500,
 	# The facade kit's test building (facade_kit.gd kit_sampler): every part and style once.
-	"kit_sampler": 5840,  # 5081 measured after the stone and picket rails and the open portal; the b1 picket sample is added below
+	"kit_sampler": 5900,  # 5853 measured with both the Atlas cladding sample (main) and The Form terrace rail sample
 	"mik": 1550,
 	"kamienica_osnosa": 2150,
 	"kamienica_johna": 1700,

@@ -78,6 +78,9 @@ levels (if their folder is given) to balance the buses against.
   bark_small / bark_mid / bark_big   loop MW-4 (city_life.gd): a dog's bark at a horn, three
       sizes (a long low dog, a squat flat-faced one, a big fluffy one): a glottal pulse train
       through formants, higher and shorter for the small dog, two yaps or one woof
+  boar_grunt / boar_squeal   the wild boars (dziki.gd, 2026-12-20): the sow's two rough
+      grunts (a low pulse train through nasal formants, noisy, 0.55 s), a piglet's short
+      rising squeal (a bright pulse train sweeping up and back, 0.35 s)
   bike_bell      a bicycle's thumb bell: two strikes of a small bell, 0.6 s
   watch_beep     a running watch's double beep at 2.4 kHz as Kolka passes
   queue_chatter  a trend queue's chatter: six voices, closer and brighter than the murmur (a 6 s
@@ -97,6 +100,7 @@ levels (if their folder is given) to balance the buses against.
       (a dull thud, three clanks of thin steel, a rattle of mesh); boards snapping (a woody
       knock at 240 Hz, a crack, splinters); a hedge pushed through (a soft thump under a long
       leafy rustle, a few twigs snapping)
+  smash_stone    fence v2: low masonry cracking, followed by a filtered grit tail, 0.34 s
   smash_car      the city objects plan, step 8a (soft_things.gd): a parked car shoved, 0.9 s: the
       collisions' hard knock (thump_hard, the same seed) played at 0.8 of its speed, a heavier,
       duller body
@@ -394,6 +398,21 @@ def tyre_squeal(seconds, seed):
     grit = biquad(noise(n, rnd), "bp", 1500.0, 1.5, True)
     out = mix((1.0, out), (0.25, grit))
     return biquad(out, "lp", 4200.0, 0.7, True)
+
+
+def traffic_brake_short(seed):
+    """A short tyre chirp with a falling pitch and a dry rubber tail."""
+    rnd = random.Random(seed)
+    n = round(0.24 * RATE)
+    grit = biquad(noise(n, rnd), "bp", 1900.0, 1.3)
+    out = zeros(n)
+    phase = 0.0
+    for i in range(n):
+        t = i / n
+        phase += (1500.0 - 720.0 * t) / RATE
+        chirp = math.sin(TAU * phase) + 0.22 * math.sin(TAU * 2.0 * phase)
+        out[i] = (chirp * (1.0 - t) + 0.52 * grit[i]) * (1.0 - t) ** 1.7
+    return fade(out, 0.012, 0.035)
 
 
 def rotor(seconds, seed):
@@ -1112,6 +1131,35 @@ def bark(seed, size):
     return fade(echo(out, [(0.09, 0.18)], 0.15), 0.0, 0.05)
 
 
+def boar(seed, squeal):
+    """A wild boar: the sow's grunt (two low rough snorts) or a piglet's squeal (one bright rise)."""
+    rnd = random.Random(seed)
+    if squeal:
+        parts = [(0.0, 0.33, 700.0, 1250.0, 820.0, (1800.0, 3200.0, 4300.0), 0.12)]
+    else:
+        parts = [(0.0, 0.2, 95.0, 120.0, 80.0, (420.0, 900.0, 1900.0), 0.55),
+                 (0.27, 0.24, 105.0, 125.0, 85.0, (400.0, 860.0, 1800.0), 0.5)]
+    n = int((0.42 if squeal else 0.62) * RATE)
+    out = zeros(n)
+    for at, length, f0, fpeak, f1, formants, rough in parts:
+        m = int(length * rnd.uniform(0.92, 1.08) * RATE)
+        sig = zeros(m)
+        ph = 0.0
+        for i in range(m):
+            t = i / m
+            f = f0 + (fpeak - f0) * min(1.0, t * 2.5) if t < 0.4 else fpeak + (f1 - fpeak) * (t - 0.4) / 0.6
+            f *= 1.0 + 0.04 * math.sin(i / RATE * 2 * math.pi * 23.0)
+            ph += f / RATE
+            glottal = (ph % 1.0) ** 4
+            env = math.sin(math.pi * t) ** 0.6
+            sig[i] = (glottal - 0.2 + rough * rnd.uniform(-1, 1)) * env
+        voiced = mix((1.0, biquad(sig, "bp", formants[0], 2.5)), (0.6, biquad(sig, "bp", formants[1], 3.5)),
+                     (0.25, biquad(sig, "bp", formants[2], 4.5)))
+        place(out, voiced[: n - int(at * RATE)], int(at * RATE), rnd.uniform(0.85, 1.0))
+    out = biquad(out, "lp", 5200.0 if squeal else 2600.0, 0.7)
+    return fade(echo(out, [(0.08, 0.12)], 0.1), 0.0, 0.04)
+
+
 def bike_bell(seed):
     """A thumb bell: two strikes, partials of a small dome (inharmonic), 0.6 s."""
     rnd = random.Random(seed)
@@ -1349,6 +1397,25 @@ def smash_fence_wood(seed):
         _place_cut(out, biquad(click, "bp", rnd.uniform(1800, 4200), 2.0), at, rnd.uniform(0.15, 0.4))
     _place_cut(out, _thud(int(0.12 * RATE), 140.0, 220.0, 34.0), int(0.32 * RATE), 0.45)
     return fade(saturate(out, 1.3), 0.0, 0.06)
+
+
+def smash_stone(seed):
+    """A low masonry panel cracks, followed by a short scatter of grit."""
+    rnd = random.Random(seed)
+    n = int(0.34 * RATE)
+    out = zeros(n)
+    _place_cut(out, _thud(int(0.10 * RATE), 150.0, 260.0, 43.0), 0, 0.5)
+    for at, gain in ((0.0, 1.0), (0.021, 0.5), (0.051, 0.28)):
+        crack = noise(int(0.019 * RATE), rnd)
+        for i in range(len(crack)):
+            crack[i] *= (1.0 - i / len(crack)) ** 3
+        _place_cut(out, biquad(crack, "bp", rnd.uniform(1400.0, 2400.0), 0.65), int(at * RATE), gain)
+    grit = biquad(biquad(noise(n, rnd), "hp", 1000.0, 0.7), "lp", 5700.0, 0.7)
+    for i in range(n):
+        t = i / RATE
+        grit[i] *= (1.0 - math.exp(-t * 70.0)) * math.exp(-t * 15.0) * rnd.uniform(0.2, 0.8)
+    _place_cut(out, grit, int(0.025 * RATE), 0.43)
+    return fade(saturate(out, 1.2), 0.0, 0.05)
 
 
 def smash_car():
@@ -2381,6 +2448,7 @@ def quack(seed):
 
 # Loop MW-5: the city's sounds (city_sounds.gd), made on their own with --only=.
 CITY = {"club_leak": lambda: [club_leak(71)], "metro_chime": lambda: [metro_chime(72)],
+        "traffic_brake_short": lambda: [traffic_brake_short(124)],
         "church_bell": lambda: [church_bell(73)], "busker": lambda: [busker(74)],
         # Loop MW-3: the crowds' (city_sounds.gd add_crowd).
         "crowd_murmur": lambda: [crowd_murmur(75)], "steps_guitar": lambda: [steps_guitar(76)],
@@ -2388,6 +2456,7 @@ CITY = {"club_leak": lambda: [club_leak(71)], "metro_chime": lambda: [metro_chim
         "fountain_water": lambda: [fountain_water(77)],
         # Loop MW-4: everyday life's (city_life.gd, the trend queues through city_sounds.gd).
         "bark_small": lambda: [bark(81, 0)], "bark_mid": lambda: [bark(82, 1)], "bark_big": lambda: [bark(83, 2)],
+        "boar_grunt": lambda: [boar(91, False)], "boar_squeal": lambda: [boar(92, True)],
         "bike_bell": lambda: [bike_bell(84)], "watch_beep": lambda: [watch_beep(85)],
         "queue_chatter": lambda: [queue_chatter(86)], "phone_shutter": lambda: [phone_shutter(87)],
         "cafe_bell": lambda: [cafe_bell(88)],
@@ -2396,6 +2465,7 @@ CITY = {"club_leak": lambda: [club_leak(71)], "metro_chime": lambda: [metro_chim
         # The city objects plan, step 7 (soft_things.gd, main.gd _on_soft_broke): a fence or hedge broken.
         "smash_fence_metal": lambda: [smash_fence_metal(112)], "smash_fence_wood": lambda: [smash_fence_wood(113)],
         "smash_hedge": lambda: [smash_hedge(114)],
+        "smash_stone": lambda: [smash_stone(115)],
         # Step 8a (soft_things.gd, main.gd _on_car_pushed): a parked car pushed.
         "smash_car": lambda: [smash_car()],
         # The night-buses loop (buses.gd): the player's horn.

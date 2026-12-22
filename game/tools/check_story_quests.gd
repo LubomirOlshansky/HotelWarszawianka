@@ -38,6 +38,12 @@ class FakeAct extends "res://scripts/activity.gd":
 	func _begin() -> void:
 		begun += 1
 
+## A chapter that starts with a call and says where its gold spot stands.
+class SpotAct extends FakeAct:
+	func gold_spot() -> Vector2:
+		return Vector2(500, 0)
+
+
 ## Exercise the opening's real checkpoint, advance and call. Only the kerb needs the city.
 class Opening extends "res://scripts/tajny_klient.gd":
 	var visits := 0
@@ -296,6 +302,7 @@ func _initialize() -> void:
 	_expect("star: then padel (chapter 3) at its start: %s" % [f], f["story_next"] == "padel" and f["story_at"] == Vector2(40, 60) \
 			and f["story_n"] == 3 and str(f["story_line"][0]).contains("Kuba") and str(f["story_line"][1]).contains("Kuba"))
 	await _rearm_after_run(world, hud)
+	_gold_spot_rings(world, hud)
 	_owed()
 	_owed_pacing()
 	_retry_admission()
@@ -459,6 +466,54 @@ func _owed_pacing() -> void:
 ## OWED_CALL s of free ground time later, and until then `owes` holds every other caller; for every
 ## chapter, at any hour, while free and grounded. A call that has never reached the player may wait
 ## for the slot until its cap. A presented invitation remains manual across restarts.
+## Review 2026-12-22: a chapter that starts with a call has a gold spot too, and it answers: the friend
+## rings when the player stops there, once per arrival, never in the air or during a run.
+func _gold_spot_rings(world: Node3D, hud: Node) -> void:
+	var s := Story.new()
+	world.add_child(s)
+	s.set_process(false)
+	var w := Wallet.new()
+	w.persistent = false
+	w.intro = {"tajny": 3}
+	root.add_child(w)
+	s.wallet = w
+	s.hud = hud
+	var now := [Vector3(500, 0, 0), 0.0, false]
+	s.vehicle = func() -> Array: return now
+	var act := SpotAct.new()
+	act.hud = hud
+	act.wallet = w
+	world.add_child(act)
+	act.set_process(false)
+	s.add({"id": "tesla", "call": act.ring, "busy": act.busy, "idle": act.idle})
+	_expect("gold spot: a call chapter shows its friend's place", s.star_facts(false).story_at == Vector2(500, 0) and s.next_guidance().at == Vector2.INF)
+	s.step()
+	_expect("gold spot: no call to a player who was already there", act.idle())
+	now[0] = Vector3(0, 0, 0)
+	s.step()
+	now[0] = Vector3(495, 0, 0)
+	now[2] = true
+	s.step()
+	_expect("gold spot: no call in the air", act.idle())
+	now[2] = false
+	now[1] = 60.0
+	s.step()
+	_expect("gold spot: no call to a car passing by", act.idle())
+	now[1] = 0.0
+	s.focus = true
+	s.step()
+	_expect("gold spot: no call during a run", act.idle())
+	s.focus = false
+	s.step()
+	_expect("gold spot: the friend rings when the player stops there", act.phase == act.Phase.RING and act.call_origin == act.CallOrigin.PLAYER)
+	hud.press(1)
+	s.step()
+	_expect("gold spot: once per arrival", act.idle())
+	s.queue_free()
+	act.queue_free()
+	w.free()
+
+
 func _owed() -> void:
 	var s := Story.new()
 	var hud := Fakes.Hud.new()

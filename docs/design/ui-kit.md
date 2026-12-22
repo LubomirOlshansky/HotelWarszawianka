@@ -46,7 +46,7 @@ kept their own copy of those colours, though, and the edges had drifted:
 
 The type sizes, in points, are `T_BANNER` 44, `T_CLOCK` 22, `T_HINT` 18 for moving tickers,
 `T_TITLE` 17, `T_BODY` 15,
-`T_SUB` 13 and `T_LABEL` 11. These are hud.gd's scale from loop 2e, now named in the kit.
+`T_SUB` 13, `T_LABEL` 13 and `T_FINE` 11 (tile captions and test cards only). These are hud.gd's scale from loop 2e, now named in the kit.
 
 There are three corner sizes: `R_SMALL` 6 for chips, tiles and rows, `R_CARD` 12 for cards and
 buttons, and a pill for round things. Spacing steps are 4, 8, 12, 16 and 24 pt. A card's padding
@@ -114,8 +114,8 @@ font before any screen moves onto them. Each screen's own PR then swaps its lite
 The route's `NAV_AMBER` `#ffb83e`, `NAV_OUTLINE` `#211b29` and `NAV_WHITE` come with the
 navigation PR (#1566), which owns them.
 
-Type in points: `T_META` 14 is the floor for any reading text. `T_LABEL` 11 stays only for caps
-labels of one to three words. `T_NAME` 17 is for item and place names, `T_HINT` 18 for anything
+Type in points: `T_META` 14 is the floor for any reading text. `T_LABEL` 13 is for caps
+labels of one to three words; `T_FINE` 11 only for a tile's caption where 13 has no room. `T_NAME` 17 is for item and place names, `T_HINT` 18 for anything
 read while driving, `T_SCREEN` 20 for screen titles and `T_SPEED` 26 for the speed.
 
 Geometry in points: `HIT_MIN` 44 is the smallest hit area, a button is `BUTTON_H` 48 and the one

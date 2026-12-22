@@ -2066,6 +2066,12 @@ func camera_lead(camera: FollowCamera, size: float, dt: float) -> Vector3:
 	return V2.camera_lead(player, camera, size, dt)
 
 
+## main.gd `_update_camera`'s speed zoom on the v2 grid: the boat's own top speed, nitro capped at it.
+func v2_zoom(camera: FollowCamera, view: float, speed: float, top_down: bool, dt: float) -> float:
+	var top := float(player.spec["top"])
+	return camera.speed_zoom(view, minf(speed, top), top, top_down, dt)
+
+
 func frame_focus(tracked: Vector3, hull: Vector3, basis: Basis, size: float) -> Vector3:
 	return V2.frame_focus(player, tracked, hull, basis, size)
 

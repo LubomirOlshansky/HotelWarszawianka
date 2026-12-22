@@ -1079,12 +1079,19 @@ class Sfx extends Node3D:
 
 	## sfx.gd's `horn` and road life's `ambulance_siren`: the horns' places, the siren's last place.
 	var horns: Array = []
+	var horn_reasons: Array[int] = []
 	var siren := Vector3.INF
 	## True while the last siren asked for was the fire engine's.
 	var siren_fire := false
 
-	func horn(at: Vector3) -> void:
+	func horn(at: Vector3, reason: int) -> void:
 		horns.append(at)
+		horn_reasons.append(reason)
+
+	func try_traffic_horn(at: Vector3, two_tone: bool, gain_db: float, reason: int) -> bool:
+		horn(at, reason)
+		play_at("horn_double" if two_tone else "horn", at, gain_db)
+		return true
 
 	func ambulance_siren(at: Vector3, fire := false) -> void:
 		siren = at
@@ -1102,6 +1109,7 @@ class CitySounds extends Node3D:
 ## pedestrians.gd for a check with no walkers (TD-11 group 3): the figures standing at a bus stop and at a
 ## crash scene (each by its index, with where it stands), and how often people were startled.
 class Walkers extends Node3D:
+	var footway := true
 	var stops := {}
 	var scenes := {}
 	var startled := 0
@@ -1117,6 +1125,9 @@ class Walkers extends Node3D:
 
 	func clear_scene(i: int) -> void:
 		scenes.erase(i)
+
+	func on_footway(_p: Vector2, _margin := 1.0) -> bool:
+		return footway
 
 	## How many walkers it startled: none here.
 	func startle(_at: Vector2, _r: float) -> int:

@@ -134,6 +134,12 @@ func put(at: Vector3, facing: int) -> void:
 	_before = &""
 	_weight = 0.0
 	_fade = 0.0
+	# The last point is over: its stroke and its raised arm must not hold back the new one's first swing.
+	cheer = false
+	_cheer = 0.0
+	_struck = false
+	_aimed = false
+	_ticks = 999.0
 	for f in _feet:
 		f.step = -1.0
 		f.at = _home(f, 0.0)

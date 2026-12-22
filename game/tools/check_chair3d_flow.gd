@@ -601,6 +601,46 @@ func _event_timing() -> void:
 	floor.queue_free()
 
 
+## Review 2026-12-22: a newcomer's Cup says how to drift at a corner, until the first drift boost; a save
+## with a finished Cup never hears it.
+func _drift_tip(floor: Floor) -> void:
+	var race: Race = floor.race
+	var me: Race.Rider = race.player()
+	var was := [me.s, race.time, me.finish, me.stats["driftBoosts"], floor.prefs["chair3d_laps_v2"], floor.mode]
+	var corner := -1.0
+	var straight := -1.0
+	for k in int(race.track.length):
+		if corner < 0.0 and absf(race.track.bend(k)) > Hud.TIP_BEND * 1.5:
+			corner = k
+		if straight < 0.0 and maxf(absf(race.track.bend(k)), absf(race.track.bend(k + Hud.TIP_AHEAD))) < Hud.TIP_BEND * .5:
+			straight = k
+	race.time = maxf(race.time, 1.0)
+	me.finish = 0.0
+	me.stats["driftBoosts"] = 0
+	floor.mode = "cup"
+	floor.prefs["chair3d_laps_v2"] = {"normal_0": []}
+	me.s = corner
+	if floor.hud.status_note(race, me) != Words.w("tip_drift"):
+		_fails.append("a first Cup's corner does not explain DRIFT")
+	me.s = straight
+	if floor.hud.status_note(race, me) == Words.w("tip_drift"):
+		_fails.append("the DRIFT line stays on a straight")
+	me.s = corner
+	me.stats["driftBoosts"] = 1
+	if floor.hud.status_note(race, me) == Words.w("tip_drift"):
+		_fails.append("the DRIFT line stays after a drift boost")
+	me.stats["driftBoosts"] = 0
+	floor.prefs["chair3d_laps_v2"] = {"normal_0": [{"name": "A", "lap": 20000}]}
+	if floor.hud.status_note(race, me) == Words.w("tip_drift"):
+		_fails.append("a save with a finished Cup is still taught DRIFT")
+	me.s = was[0]
+	race.time = was[1]
+	me.finish = was[2]
+	me.stats["driftBoosts"] = was[3]
+	floor.prefs["chair3d_laps_v2"] = was[4]
+	floor.mode = was[5]
+
+
 func _hud_item_feedback(floor: Floor) -> void:
 	var race: Race = floor.race
 	var me: Race.Rider = race.player()
@@ -618,6 +658,11 @@ func _hud_item_feedback(floor: Floor) -> void:
 	if floor.hud.status_note(race, me) != Words.w("spinout"):
 		_fails.append("the collision spin does not say Spinout")
 	floor.hud.reset()
+	floor.hud.event({"type": "clock", "slot": 0})
+	if floor.hud.status_note(race, me) != Words.w("good_start"):
+		_fails.append("an earned start boost says nothing")
+	floor.hud.reset()
+	_drift_tip(floor)
 	floor.hud.event({"type": "circle", "slot": 0})
 	floor.hud.event({"type": "nitroGain", "slot": 0, "source": "spin", "gain": 26})
 	if floor.hud.status_note(race, me) != Words.w("full_circle"):

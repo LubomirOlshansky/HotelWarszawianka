@@ -46,7 +46,7 @@ the whole line; two gate posts GATE_RISE m taller than the line at a gap's edges
 inside the line (the opening's width for the car is the gap's, or the cut's, unchanged); the leaves
 lie along the line on the yard side. Classic ignores both keys, so the classic city is main's.
 
-The stamp `barrier_gates`: {"v": VERSION, "lines": lines with a gate, "gaps": gaps, "gap_m": metres,
+The stamp `barrier_gates`: {"v": VERSION, "in": input fingerprint, "lines": lines with a gate, "gaps": gaps, "gap_m": metres,
 "ends": gate ends, "leaves": ends and gaps with leaves, "by": {"gap_path", "gap_service", "open_path",
 "open_service"}} (by the way that made each gate: a path or a service road). bake_osm.py runs `apply` last; tools/check_post_passes.py runs it on main's map.
 After it: tools/bake_street_details.py and tools/bake_park_details.py (their stamps hash `lines`; the
@@ -63,7 +63,7 @@ HERE = os.path.dirname(os.path.abspath(__file__))
 ROOT = os.path.normpath(os.path.join(HERE, ".."))
 
 KEY = "barrier_gates"
-VERSION = 2          # 2: leaves off (LEAVES), service gates get posts only
+VERSION = 3          # 3: include crossing ways in the input fingerprint
 KINDS = ("fence", "wall", "hedge")
 CLASSES = ("S", "H")
 GAP_PAD = 0.4       # m: a gap is the way's width and this much (the brief; object_fixes GATE_PAD)
@@ -110,14 +110,14 @@ def runs(line):
 
 
 def ways_of(d):
-    """[(kind, width, points, on a deck)]: every `paths` way and every service road."""
+    """[(kind, width, points, deck flag, bridge flag)] in planning order."""
     out = []
     for p in d.get("paths", []):
         if p.get("k") in PATH_KINDS:
-            out.append(("path", float(p.get("w", 2.0)), pairs(p["p"]), "dk" in p))
+            out.append(("path", float(p.get("w", 2.0)), pairs(p["p"]), "dk" in p, False))
     for r in d.get("roads", []):
         if r.get("k") == "service":
-            out.append(("service", float(r.get("w", 3.0)), pairs(r["p"]), "dk" in r or bool(r.get("bridge"))))
+            out.append(("service", float(r.get("w", 3.0)), pairs(r["p"]), "dk" in r, bool(r.get("bridge"))))
     return out
 
 
@@ -141,9 +141,9 @@ class Grid:
 
 
 def eligible(l):
-    """A line that can get a gate: fence, wall or hedge, class S or H, no hazard, not a closed ring's
-    nothing (a ring can take gaps; it has no ends)."""
-    return l.get("k") in KINDS and l.get("sc") in CLASSES and not l.get("hz") and len(l.get("p", ())) >= 4
+    """A line that can get a gate. A ring can take gaps but has no ends."""
+    return (l.get("k") in KINDS and l.get("sc") in CLASSES and len(l.get("p", ())) >= 4
+            and not l.get("hz") and l.get("bt") != "HAZARD")
 
 
 def way_part_lengths(pts, k, t):
@@ -167,8 +167,8 @@ def crossings(line, ways, wgrid):
     z1 = max(p[1] for p in line) + 1.0
     seen_v = set()
     for wi, vi in wgrid.near(x0, z0, x1, z1):
-        kind, ww, pts, deck = ways[wi]
-        if deck:
+        kind, ww, pts, deck, bridge = ways[wi]
+        if deck or bridge:
             continue
         c, e = pts[vi], pts[vi + 1]
         for k, (a, b) in enumerate(zip(line, line[1:])):
@@ -222,7 +222,7 @@ def crossings(line, ways, wgrid):
         dx, dz = nb[1][0] - nb[-1][0], nb[1][1] - nb[-1][1]
         n = math.hypot(dx, dz)
         sin = abs((b[0] - a[0]) * dz - (b[1] - a[1]) * dx) / (La * n) if n > 1e-9 else 1.0
-        kind, _, pts, _ = ways[wi]
+        kind, _, pts, _, _ = ways[wi]
         key = (wi, round(s, 1))
         if key not in hits:
             hits[key] = (s, wi, sin, _yard(kind, pts, min(v, len(pts) - 2), 0.0 if v < len(pts) - 1 else 1.0, a, b))
@@ -244,7 +244,7 @@ def plan_gaps(line, cr, ways):
     L = runs(line)[-1]
     spans = []
     for s, wi, sin, yard in cr:
-        kind, ww, _, _ = ways[wi]
+        kind, ww, _, _, _ = ways[wi]
         w = (ww + GAP_PAD) / max(sin, SIN_MIN)
         spans.append([s - w * 0.5, s + w * 0.5, yard, kind])
     spans.sort()
@@ -285,8 +285,8 @@ def plan_opens(d, ways, wgrid):
             info[(i, e)] = (p, q)
             ends.add((i, e), p[0], p[1], p[0], p[1])
     found = {}
-    for wi, (kind, ww, pts, deck) in enumerate(ways):
-        if deck:
+    for wi, (kind, ww, pts, deck, bridge) in enumerate(ways):
+        if deck or bridge:
             continue
         reach = ww * 0.5 + OPEN_REACH
         for k, (a, b) in enumerate(zip(pts, pts[1:])):
@@ -344,7 +344,7 @@ def plan(d):
     The third value names the way behind each gate: {(line, "g", n) or (line, "ge", end): kind}."""
     ways = ways_of(d)
     wgrid = Grid()
-    for wi, (kind, ww, pts, deck) in enumerate(ways):
+    for wi, (_, _, pts, _, _) in enumerate(ways):
         for vi, (a, b) in enumerate(zip(pts, pts[1:])):
             wgrid.add((wi, vi), min(a[0], b[0]), min(a[1], b[1]), max(a[0], b[0]), max(a[1], b[1]))
     res = {}
@@ -411,19 +411,15 @@ def write(d, res, counts):
 
 
 def lines_in(d):
-    """A fingerprint of what the gates are planned from on the lines side: which lines are eligible
-    and their shape. Fence check 2026-12-03: object_types retyped six lines `removed` (class G) after
-    this pass had stamped the map, and the version-only guard kept their gates until --force; the
-    stamp now carries this, so a retype, a removal or a new line upstream replans by itself."""
-    h = hashlib.sha1()
-    for i, l in enumerate(d.get("lines", [])):
-        if eligible(l):
-            h.update(json.dumps([i, l.get("k"), l.get("sc"), l.get("p")], separators=(",", ":")).encode())
-    return h.hexdigest()[:16]
+    """Fingerprint crossing ways and both sides of every possible opening in input order."""
+    lines = [(i, l["k"], l["p"], eligible(l)) for i, l in enumerate(d.get("lines", []))
+             if l.get("k") in KINDS]
+    inputs = (LEAVES, lines, ways_of(d))
+    return hashlib.sha256(json.dumps(inputs, separators=(",", ":")).encode()).hexdigest()[:16]
 
 
 def apply(d, map_dir=None, force=False):
-    """Writes the gates into the map data `d` in place (stamp-guarded on VERSION and the lines'
+    """Writes the gates into the map data `d` in place (stamp-guarded on VERSION and the inputs'
     fingerprint `in`); returns a one-line summary."""
     stamp = d.get(KEY) or {}
     if int(stamp.get("v", 0)) >= VERSION and stamp.get("in") == lines_in(d) and not force:
@@ -467,6 +463,9 @@ def check(map_dir):
     stamp = d.get(KEY) or {}
     if int(stamp.get("v", 0)) < VERSION:
         print("barrier_gates: FAIL (the map has no %s stamp v%d)" % (KEY, VERSION))
+        return 1
+    if stamp.get("in") != lines_in(d):
+        print("barrier_gates: FAIL (input fingerprint is stale)")
         return 1
     res, counts, _ = plan(d)
     have = {i: {k: l[k] for k in ("g", "ge") if k in l} for i, l in enumerate(d.get("lines", [])) if "g" in l or "ge" in l}
@@ -531,6 +530,22 @@ def selftest():
     d3 = json.loads(json.dumps(d2))
     d3["lines"][0].update(ty="removed", sc="G")
     ok("removed line replans", (apply(d3).startswith("already"), "g" in d3["lines"][0], d3[KEY]["lines"]), (False, False, 0))
+    # Each edit starts with the same stamped map. Exercise gap and paired-end inputs.
+    for name, group, index, edit, line, key, want in (
+        ("path deck", "paths", 0, {"dk": 0}, 0, "g", [[13.8, 2.4, 0], [28.8, 2.4, 0]]),
+        ("service width", "roads", 0, {"w": 4.0}, 3, "ge", None),
+        ("service bridge", "roads", 0, {"bridge": True}, 4, "ge", None),
+        ("path geometry", "paths", 0, {"p": [7, -5, 7, 5]}, 0, "g",
+         [[5.8, 2.4, 0], [13.8, 2.4, 0], [28.8, 2.4, 0]]),
+        ("protected opening side", "lines", 3, {"hz": "drop"}, 4, "ge", None),
+    ):
+        edited = json.loads(snap)
+        edited[group][index].update(edit)
+        ok(name + " invalidates stamp", apply(edited).startswith("already"), False)
+        ok(name + " gate", edited["lines"][line].get(key), want)
+        guarded = json.dumps(edited, sort_keys=True)
+        apply(edited, force=True)
+        ok(name + " guarded matches forced", guarded, json.dumps(edited, sort_keys=True))
     # LEAVES on (the rule kept for a later photo check): leaves on the yard side. The yard is south
     # (+z: the drive runs 40 m that way, 2 m north): line 3 runs east, its left is (-dz, dx) = (0, 1),
     # +z: +2. Line 4 runs west, its left is -z: -2.
