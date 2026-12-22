@@ -38,7 +38,7 @@ Two radial one-way passages at bearings 37.9° and 68.3°, 11.9 m wide, crown 0.
 | Roadway on the deck | 5.9 m | 11.2 m, survey 11.20 m | fixed (r 34.1 to 45.3, tools/karowa_road.py) |
 | Two passages | 11.9 m at 37.9° and 68.3° | the same spans and bearings | match |
 | Gallery opening | none | a third arch, about 9.4 m wide | fixed (half width 4.7 m, glass 0.8 m deep) |
-| Cones at the east end | none | stone-clad half cones at both faces | fixed (r 4.0 and 3.6 m) |
+| Cones at the east end | none | stone-clad half cones at both faces | fixed (r 4.0 and 2.8 m) |
 | Pier walk in the pit | grass | a rounded paved nose | fixed (2.9 m deep) |
 | Forecourt | pavement and a 6 m lane | one sheet of setts out to the far kerb | fixed (tools/karowa_road.py) |
 

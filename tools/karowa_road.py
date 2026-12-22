@@ -269,6 +269,8 @@ def apply(out, map_dir=None):
     n["path"] = _lower_path(out)
     # `g`: laid on the ground grid's own triangles (map_builder.gd), or the pit's grass cuts through.
     out["asphalt_fills"] += [{"p": flat(s), "g": 1} for s in sheets]
+    # The grass bed between the pit's old two arms: the real pit is one sheet of setts.
+    out["medians"] = [v for v in out["medians"] if not any(near(v["s"][i:i + 2], (-333.0, -929.43)) for i in range(0, len(v["s"]) - 1, 2))]
     # The deck's walks are small grey setts, not the city's pale slabs (Mapillary 170408941629760).
     for q in out["paths"]:
         if q["k"] == "foot" and "dk" in q and all(29.0 < math.dist(v, C) < 50.4 for v in pairs(q["p"])):
@@ -445,9 +447,11 @@ def _tunnels(out):
 
 
 # Ground levelled under the wider road where the slope beside the old one would cover it: the line, its
-# heights (the road's own), and the reach left and right of travel.
+# heights (the road's own), and the reach left and right of travel. Two one-sided halves have no round
+# end (map_builder.gd _fill_base), so the west one stops where the slope across the road is least.
 CORRIDORS = (
-    ([(-350.9, -908.9), (-353.4, -912.6), (-355.8, -916.1), (-357.2, -918.1)], [-1.49, -1.3, -1.16, -1.1], 5.9, 5.9),
+    ([(-349.3, -906.8), (-353.4, -912.6), (-355.8, -916.1), (-358.1, -919.4), (-360.7, -923.1)], [-1.61, -1.3, -1.16, -1.05, -0.98], 6.8, 0.05),
+    ([(-349.3, -906.8), (-353.4, -912.6), (-355.8, -916.1), (-358.1, -919.4), (-360.7, -923.1)], [-1.61, -1.3, -1.16, -1.05, -0.98], 0.05, 6.8),
     ([(-277.2, -940.7), (-276.0, -935.1), (-275.6, -930.0), (-275.5, -925.3), (-275.9, -923.45)], [-9.94, -9.78, -9.6, -9.41, -9.32], 0.05, 7.6),
     ([(-335.9, -933.1), (-337.6, -934.8), (-339.0, -936.2)], [-7.18, -7.13, -6.92], 7.0, 5.4),
 )

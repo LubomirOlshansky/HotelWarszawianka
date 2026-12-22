@@ -366,11 +366,14 @@ vec3 kr_frame(vec2 wp) {
 		vec2 ab = b.xy - a.xy;
 		float len = max(length(ab), 1e-3);
 		vec2 dir = ab / len;
-		float t = clamp(dot(wp - a.xy, dir), 0.0, len);
+		float along = dot(wp - a.xy, dir);
+		float t = clamp(along, 0.0, len);
 		vec2 off = wp - a.xy - dir * t;
 		float inside = mix(a.z, b.z, t / len) - length(off);
-		float take = step(best.z, inside);
-		best = mix(best, vec3(run + t, dir.x * off.y - dir.y * off.x, inside), take);
+		// (The break between two lines has no length: it takes no pixel. `along` runs on past a line's
+		// end, so the rows of setts go on in its round cap.)
+		float take = step(best.z, inside) * step(0.01, length(ab));
+		best = mix(best, vec3(run + along, dir.x * off.y - dir.y * off.x, inside), take);
 		run += len;
 	}
 	return best;

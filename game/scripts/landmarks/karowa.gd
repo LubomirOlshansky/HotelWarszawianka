@@ -765,12 +765,18 @@ func _mk_ground() -> void:
 	for a: float in [60.2, 58.2, 55.8, 53.1, 50.4, 48.0, 46.0]:
 		terrace.append(_mk_p(MK_OUT + (2.2 if a > 60.0 or a < 47.0 else 3.0), a))
 	slab.call(terrace, MK_TERRACE)
-	for c: Array in [[_mk_p(MK_OUT - 2.2, MK_A0 - 0.5), 4.0, true], [_mk_p(MK_IN + 1.2, MK_A0 - 0.5), 3.6, false]]:
+	for c: Array in [[_mk_p(MK_OUT - 2.2, MK_A0 - 0.5), 4.0, true], [_mk_p(MK_IN - 0.2, MK_A0 - 0.5), 2.8, false]]:
 		var at: Vector2 = c[0]
 		var y1 := _mk_y(MK_A0) - 0.35
 		var y0 := _mk_floor(MK_A0, c[2]) - 0.5
 		_frustum(_circle(at, float(c[1]), 14), y0, _circle(at, float(c[1]) * 0.4, 14), y1, MK_CONE)
-		_collide(_circle(at, float(c[1]) * 0.85, 8))
+		# Solid only as high as the cone: the deck's own cars and walkers pass over its top.
+		var foot := _circle(at, float(c[1]) * 0.8, 8)
+		for i in foot.size():
+			var p := foot[i]
+			var q := foot[(i + 1) % foot.size()]
+			map._solid(&"landmark", PackedVector3Array([Vector3(p.x, y0, p.y), Vector3(q.x, y0, q.y), Vector3(q.x, y1 - 0.6, q.y),
+					Vector3(p.x, y0, p.y), Vector3(q.x, y1 - 0.6, q.y), Vector3(p.x, y1 - 0.6, p.y)]), _r2)
 
 
 # --- the memorial ------------------------------------------------------------------------------
