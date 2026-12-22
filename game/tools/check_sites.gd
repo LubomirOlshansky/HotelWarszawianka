@@ -34,7 +34,7 @@ const BUDGET := {
 		# The Aleje north front for the time-and-weather reel (2026-12-13).
 		"aleje2": 3350, "aleje4": 2150, "aleje4a": 1600, "sowa": 2300, "jerozolimskie6": 1700,
 		"nordic_park": 3000,
-		"plac3krzyzy_crosses": 520, "nepomuk": 1100, "aleksander": 2600,
+		"plac3krzyzy_crosses": 520, "nepomuk": 1100, "aleksander": 3300,
 		# Frascati and Wiejska, from the pre-build site specs.
 		"frascati_3": 2300, "frascati_4": 1900, "frascati_6": 1350,
 		"frascati_8_10": 1900, "frascati_8_10a": 1400, "frascati_12": 2450,

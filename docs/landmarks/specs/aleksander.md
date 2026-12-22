@@ -169,4 +169,4 @@ the true dome curve (LoD2 is coarse; the photos show faint ribs, not built).
 | doors | 3 panels + surround | 2.6 x 5.9 m and 1.2 x 3.2 m | cella front | M_STONE | 4 porticoes |
 | side windows | 4 panels | 0.7 x 1.1 m | cella sides | M_PANE | 4 porticoes |
 | pediment cross | 2 boxes | 1.7 m | apex | M_STONE | 4 porticoes |
-| forecourt terrace | platform, 3 steps, 2 cheek walls with iron rail, grate | 15.2 x 16.8 m, 0.6 m | south of the south portico (u -36..-19.2) | M_STONE | Street View 2015-17 |
+| forecourt blocks | two U-shaped stone parapet blocks, iron grille on the open side, a flight of steps beside each, five oval planters | 4.8 x 4 m, 1.1 m | south of the south portico (u -33, v +-7.3) | M_STONE | Street View Aug 2026 |

@@ -42,33 +42,54 @@ const ALEKS_COLS := [-5.75, -3.45, -1.15, 1.15, 3.45, 5.75]
 const ALEKS_RETURN := 2.3
 
 
-## The forecourt terrace south of the church: local frame of `_build_aleksander` (u north, v east).
-const ALEKS_TERRACE_U := -27.6    ## the middle of the terrace along the axis
-const ALEKS_TERRACE_HU := 8.4     ## half its length: u -36 (the steps) to -19.2 (the portico's flight)
-const ALEKS_TERRACE_HV := 7.6     ## half its width, over the cheek walls
-const ALEKS_TERRACE_TOP := 0.6    ## the paving's height over the square
+## The two stone parapet blocks in front of the church's south portico (Street View, Aug 2026: F's
+## photo of 20 Dec): each a low U of thick stone walls about 1.1 m high round a dark well, open on the
+## side towards the axis where an ornate iron grille closes it, with a flight of steps beside it, and big
+## oval stone planters on the paved forecourt. Local frame of `_build_aleksander` (u north, v east).
+const ALEKS_BLOCK_U := -33.2
+const ALEKS_BLOCK_V := 7.3        ## each block's middle, east and west of the axis
+const ALEKS_BLOCK_HU := 2.4
+const ALEKS_BLOCK_HV := 2.0
+const ALEKS_BLOCK_H := 1.1
+const ALEKS_PLANTERS := [Vector2(-37.8, -4.2), Vector2(-37.8, 4.2), Vector2(-37.0, -12.5), Vector2(-37.0, 12.5), Vector2(-30.0, 0.0)]
 
 
-func _aleks_terrace(g: float) -> void:
+func _aleks_blocks(g: float) -> void:
 	_mode = M_STONE
-	var u0 := ALEKS_TERRACE_U - ALEKS_TERRACE_HU
-	var top := g + ALEKS_TERRACE_TOP
-	var paving := ALEKS_STEP.lightened(0.1)
-	# the platform and the three steps down its south edge
-	_lbox(ALEKS_TERRACE_U + 0.9, 0.0, ALEKS_TERRACE_HU - 0.9, ALEKS_TERRACE_HV - 0.5, g - 0.5, top, paving, M_STONE, paving.lightened(0.05))
-	for k in 3:
-		var rise := ALEKS_TERRACE_TOP * float(k + 1) / 4.0
-		_lbox(u0 + 0.3 + 0.6 * float(k), 0.0, 0.3, ALEKS_TERRACE_HV - 0.5, g - 0.5, g + rise, ALEKS_STEP, M_STONE, ALEKS_STEP.lightened(0.06))
-	# the iron grate in the paving
-	_lbox(-26.0, 0.0, 1.0, 0.6, top - 0.05, top + 0.05, PAL_IRON.darkened(0.3), M_STONE, PAL_IRON.darkened(0.3))
-	# the cheek walls on both flanks, rising 0.5 m over the paving, and the iron rail on them
+	var stone := ALEKS_STEP.darkened(0.04)
+	var t := 0.45
 	for side: float in [-1.0, 1.0]:
-		var v := side * (ALEKS_TERRACE_HV - 0.25)
-		_lbox(ALEKS_TERRACE_U + 0.4, v, ALEKS_TERRACE_HU - 0.4, 0.25, g - 0.5, top + 0.5, ALEKS_STEP, M_STONE, ALEKS_STEP.lightened(0.12))
-		_lbox(ALEKS_TERRACE_U + 0.4, v, ALEKS_TERRACE_HU - 0.4, 0.04, top + 0.5 + 0.8, top + 0.5 + 0.86, ALEKS_IRON, M_STONE, ALEKS_IRON)
+		var cv := side * ALEKS_BLOCK_V
+		var top := g + ALEKS_BLOCK_H
+		# three thick walls: the outer side, the south and north ends; the axis side stays open
+		_lbox(ALEKS_BLOCK_U, cv + side * (ALEKS_BLOCK_HV - t * 0.5), ALEKS_BLOCK_HU, t * 0.5, g - 0.3, top, stone, M_STONE, stone.lightened(0.12))
+		for end: float in [-1.0, 1.0]:
+			_lbox(ALEKS_BLOCK_U + end * (ALEKS_BLOCK_HU - t * 0.5), cv, t * 0.5, ALEKS_BLOCK_HV, g - 0.3, top, stone, M_STONE, stone.lightened(0.12))
+		# a panelled band on the outer wall's face and a cap course on all three
+		_lbox(ALEKS_BLOCK_U, cv + side * (ALEKS_BLOCK_HV + 0.03), ALEKS_BLOCK_HU - 0.5, 0.03, g + 0.3, g + 0.85, stone.darkened(0.12), M_STONE)
+		_lbox(ALEKS_BLOCK_U, cv + side * (ALEKS_BLOCK_HV - t * 0.5), ALEKS_BLOCK_HU + 0.1, t * 0.5 + 0.1, top, top + 0.1, stone.lightened(0.1), M_STONE)
+		# the dark well inside
+		_lbox(ALEKS_BLOCK_U, cv, ALEKS_BLOCK_HU - t, ALEKS_BLOCK_HV - t, g + 0.1, g + 0.5, PAL_GLASS_DARK, M_STONE)
+		# the iron grille on the open side: a rail, a foot rail and bars with scrolls
+		var gv := cv - side * ALEKS_BLOCK_HV
+		_lbox(ALEKS_BLOCK_U, gv, ALEKS_BLOCK_HU - 0.4, 0.03, top - 0.1, top, ALEKS_IRON, M_STONE, ALEKS_IRON)
+		_lbox(ALEKS_BLOCK_U, gv, ALEKS_BLOCK_HU - 0.4, 0.03, g + 0.15, g + 0.25, ALEKS_IRON, M_STONE, ALEKS_IRON)
 		for k in 9:
-			var pu := u0 + 0.8 + float(k) * (2.0 * ALEKS_TERRACE_HU - 1.6) / 8.0
-			_lbox(pu, v, 0.04, 0.04, top + 0.5, top + 0.5 + 0.86, ALEKS_IRON, M_STONE, ALEKS_IRON)
+			var bu := ALEKS_BLOCK_U - ALEKS_BLOCK_HU + 0.6 + float(k) * (2.0 * ALEKS_BLOCK_HU - 1.2) / 8.0
+			_lbox(bu, gv, 0.02, 0.02, g + 0.15, top - 0.1, ALEKS_IRON, M_STONE, ALEKS_IRON)
+			if k % 2 == 0:
+				_lbox(bu, gv, 0.12, 0.02, g + 0.6, g + 0.68, ALEKS_IRON, M_STONE, ALEKS_IRON)
+		# the flight of steps along the outer side, rising to the block's cap
+		for k in 5:
+			var rise := 0.18 * float(k + 1)
+			_lbox(ALEKS_BLOCK_U, cv + side * (ALEKS_BLOCK_HV + 0.4 + 0.5 * float(4 - k)), ALEKS_BLOCK_HU - 0.6, 0.25, g - 0.3, g + rise, ALEKS_STEP, M_STONE, ALEKS_STEP.lightened(0.06))
+	# the big oval planters on the forecourt: a stone tub with a green top
+	for pt: Vector2 in ALEKS_PLANTERS:
+		var ring := PackedVector2Array()
+		for k in 12:
+			var ang := TAU * float(k) / 12.0
+			ring.append(_w(pt.x + cos(ang) * 1.1, pt.y + sin(ang) * 0.6))
+		_prism(ring, g - 0.2, g + 0.7, ALEKS_STEP.lightened(0.06), Color("#4f6b3c"), M_STONE, M_STONE)
 
 
 func _find_aleksander() -> void:
@@ -231,15 +252,12 @@ func _build_aleksander(_site: Dictionary) -> void:
 		var merged := Geometry2D.merge_polygons(ring, arm)
 		if not merged.is_empty():
 			ring = _largest(merged)
-	# The forecourt terrace south of the church (Street View 2015-17): a paved stone platform
-	# the width of the front, three broad steps down to the square along its south edge, a low
-	# stone cheek wall with an iron rail on each flank and an iron grate in the paving. It
-	# replaces two mapped U-shaped wall lines that drew as boxes (road_objects.json, 19 Dec).
-	_aleks_terrace(g)
-	var terrace := _rect(ALEKS_TERRACE_U, 0.0, ALEKS_TERRACE_HU, ALEKS_TERRACE_HV)
-	var terrace_merged := Geometry2D.merge_polygons(ring, terrace)
-	if not terrace_merged.is_empty():
-		ring = _largest(terrace_merged)
+	# The two stone parapet blocks south of the church and the forecourt's planters (Street View,
+	# Aug 2026). They replace the two mapped U-shaped wall lines removed in road_objects.json.
+	_aleks_blocks(g)
+	for side: float in [-1.0, 1.0]:
+		var block := _rect(ALEKS_BLOCK_U, side * ALEKS_BLOCK_V, ALEKS_BLOCK_HU, ALEKS_BLOCK_HV)
+		_collide(block)
 	_collide(ring)
 
 
