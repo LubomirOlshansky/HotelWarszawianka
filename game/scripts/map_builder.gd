@@ -13106,12 +13106,15 @@ const BLOCK_SHARE := 0.25
 ## a block go to the block; the rest of the run stays as it is. Returns pos.
 func _shared_lod2_run(marks, pos: PackedVector3Array, nrm: PackedVector3Array, t0: int, t1: int,
 		box: Rect2, dropped: PackedByteArray) -> PackedVector3Array:
+	# Neighbours' grown zones overlap at their shared wall: a triangle goes to one block only, the
+	# first that takes it, or its roof would be lifted twice.
+	var given := {}
 	for b: Dictionary in marks.roof_blocks_near(box):
 		var zone: PackedVector2Array = b["zone"]
 		var tris: Array[int] = []
 		var cover := 0.0
 		for t in range(t0, t1, 3):
-			if dropped[t / 3] or not Geometry2D.is_point_in_polygon(_lod2_inside(pos, nrm, t), zone):
+			if dropped[t / 3] or given.has(t) or not Geometry2D.is_point_in_polygon(_lod2_inside(pos, nrm, t), zone):
 				continue
 			tris.append(t)
 			if absf(nrm[t].y) >= 0.3:
@@ -13119,6 +13122,8 @@ func _shared_lod2_run(marks, pos: PackedVector3Array, nrm: PackedVector3Array, t
 						Vector2(pos[t + 2].x - pos[t].x, pos[t + 2].z - pos[t].z))) * 0.5
 		if cover > BLOCK_SHARE * float(b["area"]):
 			pos = _give_block(marks, pos, nrm, tris, b["eaves"], dropped)
+			for t in tris:
+				given[t] = true
 	return pos
 
 
