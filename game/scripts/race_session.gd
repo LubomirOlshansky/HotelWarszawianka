@@ -181,6 +181,9 @@ var exact_left := false
 ## slice of one plan, so eight racers cost a frame what one does), and a racer on the last leg
 ## with less than `home_within` m left is home too (0: off; street_meet.gd's 12 m, as before).
 var round_robin := false
+## Police chases and crazy drivers' fares: the town round them is no race, so its traffic keeps
+## its manners (`add` claims nothing).
+var keeps_town_traffic := false
 var home_within := 0.0
 var _turn := 0
 ## Step 6b part 2, the police chase: the distances of a leg without shortcuts searched no further
@@ -260,7 +263,8 @@ func add(d, name: String, profile: Dictionary, pace: Vector2, opts := {}) -> Rac
 	racers.append(r)
 	# Street races retain their traffic conditions from the lead-in. Chase and fare
 	# sessions still use the surrounding town's current driving policy.
-	if traffic is Traffic and (round_robin or (d is Traffic.Driver and d.kind == Traffic.Kind.NODE and not d.ghost)):
+	if traffic is Traffic and not keeps_town_traffic \
+			and (round_robin or (d is Traffic.Driver and d.kind == Traffic.Kind.NODE and not d.ghost)):
 		traffic.use_race_traffic(self, true)
 	return r
 
