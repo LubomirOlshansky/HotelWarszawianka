@@ -853,6 +853,7 @@ func _ready() -> void:
 		title.phase("build1")
 		LoadYield.begin()  # the long setups let a frame through now and then (load_yield.gd)
 	await _build_world()
+	Traffic.BikeRiders.wire(self)  # F 2026-12-20: the mopeds' share, their hits' answer and lines
 	LoadYield.finish()
 	if title != null:
 		LoadYield.warm_end()  # launch time PR 1: the pipeline counters the warm-up left
@@ -6143,6 +6144,7 @@ func _feed_life(pos: Vector3) -> void:
 	# Astra bug hunt 2026-12-07 B-20: the car proxy follows the boat under bridges.
 	var on_road := not flying and (boat_race == null or not boat_race.boating())
 	traffic.player_on_road = on_road
+	traffic.player_hits = car.collision_mask != 0
 	trams.player_pos = ground
 	trams.player_yaw = car.rotation.y
 	trams.player_on_road = on_road
