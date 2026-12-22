@@ -126,6 +126,7 @@ func _run() -> void:
 	_check_hit(traffic)
 	_check_throw(traffic)
 	_check_throw_matrix(traffic)
+	_check_rest(traffic)
 	await _check_wall(traffic)
 	if problems.is_empty():
 		print("check_bike_riders: OK (%d bikes at once, %d kinds, hit kept %.2f, throws %d; matrix %s)" % [most, shapes.size(),
@@ -374,6 +375,36 @@ func _check_throw_matrix(traffic: Traffic) -> void:
 				_expect(not c.on, "5: %s: still on after %.0f s" % [label, t])
 				cases += 1
 	_matrix = "%d throws, lowest corner %.2f m over the road" % [cases, worst]
+
+
+## 5b (release bench 22 Dec): once rider and bike are at rest the pool stops writing its buffers;
+## a new throw writes again.
+func _check_rest(traffic: Traffic) -> void:
+	var bikes: BikeRiders = traffic.bikes
+	for c0 in bikes.crashes:
+		c0.on = false
+	bikes.rays = false
+	var at := Vector3(0.0, 2.0, 0.0)
+	bikes.throw(BikeRiders.SKUTER, Color.WHITE, at, 0.0, Vector3(0, 0, -6), Vector3(0, 0, -12), at + Vector3(0, 0, 2.5), 9.0)
+	var c: BikeRiders.Crash = null
+	for k in bikes.crashes:
+		if k.on:
+			c = k
+	var t := 0.0
+	while c.on and not BikeRiders.at_rest(c) and t < BikeRiders.SEEN_AFTER:
+		bikes.step(1.0 / 60.0)
+		t += 1.0 / 60.0
+	_expect(BikeRiders.at_rest(c), "5b: rider and bike not at rest %.1f s after a 9 m/s throw" % t)
+	bikes.step(1.0 / 60.0)
+	var w0 := bikes.writes
+	for f in 60:
+		bikes.step(1.0 / 60.0)
+	_expect(bikes.writes == w0, "5b: %d buffer writes in 1 s with every crash at rest" % (bikes.writes - w0))
+	bikes.throw(BikeRiders.CHOPPER, Color.WHITE, at, 0.0, Vector3(0, 0, -6), Vector3(0, 0, -12), at + Vector3(0, 0, 2.5), 9.0)
+	bikes.step(1.0 / 60.0)
+	_expect(bikes.writes == w0 + 1, "5b: a new throw beside a crash at rest was not written")
+	for c0 in bikes.crashes:
+		c0.on = false
 
 
 ## 5: one throw on open ground, stepped to its end.

@@ -164,6 +164,12 @@ var _rider_mm: MultiMesh
 var _bike_mi: MultiMeshInstance3D
 var _rider_mi: MultiMeshInstance3D
 var _bike_buf := PackedFloat32Array()
+## Every crash on was at rest and written so last step (`step` skips the writes); a throw or an
+## ending crash sets `_dirty` to write again.
+var _rested := false
+## Steps that wrote the instance buffers (the checks).
+var writes := 0
+var _dirty := false
 var _rider_buf := PackedFloat32Array()
 
 
@@ -305,6 +311,7 @@ func throw(shape: int, paint: Color, at: Vector3, yaw: float, bike_v: Vector3, c
 	c.b_side = 1.0 if away.dot(Vector3(cos(yaw), 0.0, -sin(yaw))) > 0.0 else -1.0
 	c.b_up = 0.0
 	thrown += 1
+	_dirty = true
 	set_process(true)
 
 
@@ -328,6 +335,7 @@ func step(dt: float) -> void:
 		return
 	var t0 := Time.get_ticks_usec()
 	var n := 0
+	var still := true
 	for c in crashes:
 		if not c.on:
 			continue
@@ -336,10 +344,24 @@ func step(dt: float) -> void:
 		_bike_step(c, dt)
 		if c.t > LIFE or (c.t > SEEN_AFTER and c.r_still >= 0.0 and not _seen(c)):
 			c.on = false
+			_dirty = true
 			continue
-		_put_bike(c, n)
-		_put_rider(c, n)
+		still = still and at_rest(c)
 		n += 1
+	# Release bench 22 Dec: a rider standing by his bike lying still (most of a crash's 14 s) changes
+	# nothing drawn: once every crash is at rest and written so, no buffer is written or sent again.
+	if still and _rested and not _dirty:
+		spent_usec += Time.get_ticks_usec() - t0
+		return
+	_rested = still
+	_dirty = false
+	writes += 1
+	var k := 0
+	for c in crashes:
+		if c.on:
+			_put_bike(c, k)
+			_put_rider(c, k)
+			k += 1
 	_bike_mm.visible_instance_count = n
 	_rider_mm.visible_instance_count = n
 	_bike_mi.visible = n > 0
@@ -349,14 +371,23 @@ func step(dt: float) -> void:
 	if n > 0:
 		InstanceBuffers.send(_bike_mm.get_rid(), _bike_buf)
 		InstanceBuffers.send(_rider_mm.get_rid(), _rider_buf)
-		var box := AABB(crashes[0].bp, Vector3.ZERO)
+		var box := AABB()
+		var first := true
 		for c in crashes:
 			if c.on:
-				box = box.expand(c.bp).expand(c.rp)
+				box = AABB(c.bp, Vector3.ZERO) if first else box.expand(c.bp)
+				box = box.expand(c.rp)
+				first = false
 		var grown := box.grow(3.0)
 		_bike_mm.custom_aabb = grown
 		_rider_mm.custom_aabb = grown
 	spent_usec += Time.get_ticks_usec() - t0
+
+
+## Crash `c` draws the same as last step: its rider up and standing, its bike flat and still.
+static func at_rest(c: Crash) -> bool:
+	return c.r_still >= SIT_T and c.pose == POSE_UP and c.b_up <= 0.0 and c.bv.y <= 0.0 \
+			and c.bv.x == 0.0 and c.bv.z == 0.0 and c.b_spin == 0.0 and absf(c.b_roll - 1.42 * c.b_side) < 1e-4
 
 
 ## The road under (x, z) near height `near` (the deck it was on, not one overhead).
