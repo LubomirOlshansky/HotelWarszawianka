@@ -3583,7 +3583,7 @@ func _blvd_target() -> Dictionary:
 func _blvd_sig() -> int:
 	var pose := _blvd_pose()
 	return (pose["figs"] as Array).size() | (1 if not (pose["dog"] as Array).is_empty() else 0) << 4 \
-			| _walkers_now(0.0).size() << 5 | _riders_now(0.0).size() << 11 | int(_kl_on) << 17 | int(_jm_on) << 18 | int(_wx_on) << 19 \
+			| (NorblinLife.walker_count(_hour) if _nb_on else _walkers_now(0.0).size()) << 5 | _riders_now(0.0).size() << 11 | int(_kl_on) << 17 | int(_jm_on) << 18 | int(_wx_on) << 19 \
 			| int(_nb_on) << 20
 
 

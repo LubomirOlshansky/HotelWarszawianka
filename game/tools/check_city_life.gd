@@ -1542,6 +1542,12 @@ func _check_rider_census() -> void:
 	bike.free()
 
 
+## Flat ground for the lane's place, built alone.
+class NorblinFlat extends Node3D:
+	func ground_height(_x: float, _z: float) -> float:
+		return 0.0
+
+
 ## Fabryka Norblina (scripts/norblin_life.gd, F 2026-12-22): a car's width down the lane stays free of
 ## tables, pots and seated guests; nothing and nobody of the lane is inside a house; the strollers walk
 ## clear of the tables and fit the guest slots.
@@ -1594,14 +1600,29 @@ func _check_norblin_rules(data: Dictionary) -> void:
 		_expect(near_d < 9.0, "norblin life: a light pool at %s with nothing of the lane near it" % at_l)
 		for q in houses:
 			_expect(not Geometry2D.is_point_in_polygon(at_l, q), "norblin life: a light pool at %s is inside a house" % at_l)
+	# the machines, the trailer, the stage ... : the lane's own solid boxes, as the place builds them
+	var lane := NorblinLane.new()
+	lane.map = NorblinFlat.new()
+	lane.build()
+	var boxes: Array = []
+	for cs: CollisionShape3D in lane.get_node("NorblinSolids").get_children():
+		boxes.append([cs.transform.affine_inverse(), ((cs.shape as BoxShape3D).size * 0.5)])
+	lane.map.free()
+	lane.free()
+	_expect(boxes.size() >= 25, "norblin life: only %d solid boxes in the lane" % boxes.size())
 	var eve := Norblin.walker_figures(100.0, 20.0)
+	_expect(eve.size() == Norblin.walker_count(20.0), "norblin life: walker_count says %d of %d" % [Norblin.walker_count(20.0), eve.size()])
 	_expect(eve.size() >= 24 and eve.size() <= 48, "norblin life: %d strollers in the evening (24 to 48, the guest slots)" % eve.size())
 	_expect(Norblin.walker_figures(100.0, 4.0).is_empty() and Norblin.walker_figures(100.0, 9.0).size() < eve.size(), "norblin life: the strollers' hours")
-	for k in 60:
-		for f: Array in Norblin.walker_figures(k * 37.0, 20.0):
+	for k in 400:
+		for f: Array in Norblin.walker_figures(k * 7.3, 20.0):
 			var at: Vector2 = f[0]
 			for q in houses:
-				_expect(not Geometry2D.is_point_in_polygon(at, q), "norblin life: a stroller walks through a house at %s, t %d" % [at, k * 37])
+				_expect(not Geometry2D.is_point_in_polygon(at, q), "norblin life: a stroller walks through a house at %s, t %.0f" % [at, k * 7.3])
+			for b: Array in boxes:
+				var l: Vector3 = (b[0] as Transform3D) * Vector3(at.x, 0.5, at.y)
+				var half: Vector3 = b[1]
+				_expect(absf(l.x) > half.x + 0.2 or absf(l.z) > half.z + 0.2, "norblin life: a stroller walks into a solid thing at %s" % at)
 			for tr in trees:
 				_expect(tr.distance_to(at) > 0.4, "norblin life: a stroller walks through the tree at %s" % tr)
 			for th: Array in things:

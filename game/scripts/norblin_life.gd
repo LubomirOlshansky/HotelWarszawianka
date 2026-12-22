@@ -90,12 +90,12 @@ const MID_UV := Vector2(66.0, -1.0)
 ## The strollers' walks, polylines in (u, v): the lane both sides of its middle, the square's way to the
 ## north court, the passage, the plaza, and in from the gate to the lounge.
 const PATHS := [
-	[Vector2(-13.0, -0.4), Vector2(9.0, -0.3), Vector2(33.0, 0.7), Vector2(74.0, 0.6), Vector2(84.0, 0.9), Vector2(104.0, 0.8), Vector2(113.0, -7.6),
-			Vector2(146.0, -8.4)],
-	[Vector2(-13.0, -1.3), Vector2(10.0, -1.3), Vector2(44.0, -1.2), Vector2(72.5, -1.0), Vector2(73.0, -20.0)],
-	[Vector2(0.0, 0.0), Vector2(34.5, 0.2), Vector2(35.2, -16.0), Vector2(36.6, -34.0)],
-	[Vector2(47.0, 1.8), Vector2(68.0, 1.8), Vector2(76.0, 1.0), Vector2(84.0, 1.4), Vector2(103.0, 1.9), Vector2(106.4, 5.0), Vector2(107.0, 20.0)],
-	[Vector2(73.2, -18.0), Vector2(73.4, -1.8), Vector2(79.0, 0.0), Vector2(84.0, 0.4), Vector2(90.0, -0.8), Vector2(106.0, -1.4), Vector2(115.0, -8.8), Vector2(147.0, -9.2)],
+	[Vector2(-13.0, -0.4), Vector2(9.0, -0.3), Vector2(33.0, 0.7), Vector2(74.0, 0.6), Vector2(84.0, 0.9), Vector2(104.0, 0.8), Vector2(109.6, -1.5), Vector2(113.0, -8.6),
+			Vector2(120.0, -9.25), Vector2(146.0, -9.25)],
+	[Vector2(-13.0, -0.7), Vector2(-6.0, -0.8), Vector2(10.0, -1.3), Vector2(44.0, -1.2), Vector2(72.5, -1.0), Vector2(73.0, -20.0)],
+	[Vector2(0.0, 0.0), Vector2(43.0, 0.2), Vector2(43.9, -2.5), Vector2(43.9, -12.0), Vector2(39.5, -20.0), Vector2(36.6, -34.0)],
+	[Vector2(47.0, 1.8), Vector2(68.0, 1.8), Vector2(76.0, 1.0), Vector2(84.0, 1.4), Vector2(103.0, 1.9), Vector2(108.2, 4.6), Vector2(108.2, 20.0)],
+	[Vector2(73.2, -18.0), Vector2(73.4, -1.8), Vector2(79.0, 0.0), Vector2(84.0, 0.4), Vector2(90.0, -0.8), Vector2(106.0, -1.4), Vector2(109.8, -2.4), Vector2(115.0, -8.9), Vector2(120.0, -9.25), Vector2(147.0, -9.25)],
 ]
 ## The strollers: [kind, path, phase 0..1, speed m/s, lane (m, off the path's line), shirt, shirt2], in
 ## the order they come out as the lane fills.
@@ -111,6 +111,12 @@ const WALKERS := [
 	["single", 0, 0.47, 0.95, -0.2, "#8a7a62", ""], ["couple", 4, 0.38, 0.7, 0.3, "#1c1d22", "#f2efe8"],
 	["single", 3, 0.45, 1.1, 0.3, "#4a5a8a", ""], ["single", 0, 0.75, 1.0, 0.0, "#e57aa0", ""],
 ]
+## What a step need not work out again: the paths' lengths, the strollers' colours (parsed) and how many
+## figures the first n strollers make.
+static var _lengths := PackedFloat32Array()
+static var _colours: Array[Color] = []
+static var _figures := PackedInt32Array([0])
+
 const CHILD_SCALE := 0.62
 const PAIR_GAP := 0.42
 
@@ -214,15 +220,34 @@ static func _along(path: Array, s: float) -> Array:
 	return [path[0], Vector2.RIGHT]
 
 
+static func _prepare() -> void:
+	if not _lengths.is_empty():
+		return
+	for w: Array in WALKERS:
+		_colours.append(Color(str(w[5])))
+		_colours.append(Color(str(w[6])) if str(w[6]) != "" else Color(str(w[5])))
+		_figures.append(_figures[-1] + int({"couple": 2, "family": 3}.get(str(w[0]), 1)))
+	for path: Array in PATHS:
+		var length := 0.0
+		for k in range(1, path.size()):
+			length += (path[k] as Vector2).distance_to(path[k - 1])
+		_lengths.append(length)
+
+
+## How many figures `walker_figures` gives at `hour`, without posing them.
+static func walker_count(hour: float) -> int:
+	_prepare()
+	return _figures[roundi(WALKERS.size() * level(hour))]
+
+
 ## The strollers' figures at clock `t` and `hour`: [position (map x, z), yaw, shirt, trousers, scale].
 static func walker_figures(t: float, hour: float) -> Array:
+	_prepare()
 	var out: Array = []
 	for i in roundi(WALKERS.size() * level(hour)):
 		var w: Array = WALKERS[i]
 		var path: Array = PATHS[int(w[1])]
-		var length := 0.0
-		for k in range(1, path.size()):
-			length += (path[k] as Vector2).distance_to(path[k - 1])
+		var length := _lengths[int(w[1])]
 		var x := fposmod(float(w[2]) + t * float(w[3]) / (2.0 * length), 1.0)
 		var way := 1.0 if x < 0.5 else -1.0
 		var on: Array = _along(path, length * (x * 2.0 if x < 0.5 else 2.0 - x * 2.0))
@@ -232,8 +257,8 @@ static func walker_figures(t: float, hour: float) -> Array:
 		var uv: Vector2 = on[0]
 		var mid := at(uv.x, uv.y) + side * float(w[4]) * way
 		var yaw := atan2(-face.x, -face.y)
-		var c1 := Color(str(w[5]))
-		var c2 := Color(str(w[6])) if str(w[6]) != "" else c1
+		var c1 := _colours[i * 2]
+		var c2 := _colours[i * 2 + 1]
 		match str(w[0]):
 			"couple":
 				out.append([mid + side * PAIR_GAP, yaw, c1, 0.1 + 0.25 * (i % 3), Vector3.ONE])

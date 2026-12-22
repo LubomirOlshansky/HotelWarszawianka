@@ -3,7 +3,7 @@
 Claim: the works' lane from the gate on Żelazna to the west plaza by the food hall, centre
 -2245,215, 150 m long. F, 2026-12-22: "it is modelled, but there is no life there at all, just houses
 standing: find photos, add bars, people walking, tables, everything else". The buildings are
-docs/landmarks/specs/norblin.md. Evidence (local only, never committed): 48 street panoramas of 2025
+docs/landmarks/specs/norblin.md (its "Left:" list, the gate, the café tables and the stage, is this place now). Evidence (local only, never committed): 48 street panoramas of 2025
 along the lane, F's night aerials, the orthophoto. Cameras, `--time=day` and `--time=night --clock=21:30`
 (the `night` look alone is 01:30, after closing):
 `--cams="ov:-2238,,222,45,-40,110+gate:-2192,,207,45,-40,40+sq:-2217,,214,45,-40,40+mid:-2255,,229,45,-40,44+plaza:-2300,,240,45,-40,50"`
