@@ -1979,7 +1979,7 @@ func _paint() -> void:
 		if view.has_point(g):
 			var sshape := (service["shape"] as PackedInt32Array)[i]
 			if sshape in MapIcons.SERVICE_ICONS:
-				hud.poi_mark(g, 6.0 * pt, (service["colour"] as PackedColorArray)[i], sshape)
+				hud.poi_mark(g, MapIcons.service_half(sshape, true) * pt, (service["colour"] as PackedColorArray)[i], sshape)
 			else:
 				hud._tri_diamond(g, 6.5 * pt, (service["colour"] as PackedColorArray)[i])
 	# Loop 3h slice 3's diamond at the final's start is the main line's star now.
@@ -2168,7 +2168,7 @@ func _paint() -> void:
 		if text == "":
 			continue
 		var w := font.get_string_size(text, HORIZONTAL_ALIGNMENT_LEFT, -1, ns).x
-		var p := to_screen((svc["at"] as PackedVector2Array)[i]) + Vector2(-w * 0.5, 10.0 * pt + ns)
+		var p := to_screen((svc["at"] as PackedVector2Array)[i]) + Vector2(-w * 0.5, (4.0 + MapIcons.service_half((svc["shape"] as PackedInt32Array)[i], true)) * pt + ns)
 		var box := Rect2(p - Vector2(0.0, ns), Vector2(w, ns * 1.3)).grow(2.0 * pt)
 		if not view.has_point(p):
 			continue

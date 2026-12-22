@@ -51,6 +51,10 @@ from it into the plot; WM_O is the carriageway's middle at about -1731.8, -253.4
 | Supercars | -26.3, -21.4 | 16.0, 17.2 | 1.2 m |
 | Stripped car | -24 | 28.5 | 1.55 m |
 | Roof car | -11 | 23.3 | on the roof |
+| Roadside sign | -29.2 | 9.9 .. 18.3 | board 6.2-10.7 m, spanner disc to 14.6 m |
+| Roof spanner | 0.4 | 26.4 | flat on the roof, radius 3.6 |
+| Lit arrows (the way in) | 7.4, 4.2, 1.0 | 12.9 | painted, lit |
+| Ground opened in the mapped building site (site_free) | -31.5 .. 12.5 | 9 .. 36.5 | |
 | Porsza 911 | 1.6 | 18.2 (heading 15°) | 1.42 m with the wing |
 
 The forecourt's middle (u -6, v 14) is garage.gd's SPOT; the mapped service stub at u 9 is the
@@ -87,13 +91,16 @@ MultiMesh's (neon_signs.gd LANDMARK_WORDS), night only.
 
 Everything stands on the concrete; the hall's walls go 0.5 m under the ground's mean so a slope
 never shows a gap. The trees in the plot are taken out (tree_free), no parked car stands in it
-(parked_free). Solid: the hall, the two supercars, the stripped car, the Bawarka and the Porsza (car colliders); the bay
+(parked_free). OpenStreetMap maps the whole plot as a fenced building site; its fence stood solid across
+the forecourt and its dirt over the concrete until 2026-12-21, so the workshop takes its own ground out of it
+(site_free: no fence line, no dirt). The concrete is draped on the plot, which falls 0.8 m. Solid: the
+sign's two posts, the hall, the two supercars, the stripped car, the Bawarka and the Porsza (car colliders); the bay
 and the forecourt are free to drive. By night the blue bay, the door frame, the fascia edges,
 the strip lights inside, the underglow and the floodlights glow, and the three neon words light.
 
 ## 7. Detail level and budget
 
-L3: the hall with its doors, the inside, seven modelled cars and the clutter. Triangle budget 3600 (measured 3,367)
+L3: the hall with its doors, the inside, seven modelled cars and the clutter. Triangle budget 4200 (measured 4,020 on 2026-12-22 with the sign, the roof spanner, the arrows and the draped concrete)
 (`check_mesh_quality.gd`), +0 draw calls.
 
 ## 8. Parts table
@@ -114,5 +121,8 @@ L3: the hall with its doors, the inside, seven modelled cars and the clutter. Tr
 | clutter | tyre stacks, oil drums | 0.72 m and 0.58 m across | along the west wall and the yard | black, blue and red | a working yard |
 | tuning_sign | board with cyan edges | 8 x 2.1 m | west wall, 2.6-4.9 m | black, cyan M_LAMP | CHIP TUNING in cyan neon |
 | masts | two floodlight masts | 7.85 m | the hall's front corners | grey, warm M_LAMP | lit forecourt |
+| totem | two hazard posts, a board, the maps' spanner disc | 8.4 x 4.5 m board, disc 3.7 m | u -29.2, v 9.9..18.3 | black, blue M_LAMP | WARSZTAT / U MIRKA in neon on both faces, read along Grzybowska |
+| roof_spanner | the same disc, flat | 7.2 m across | u 0.4, v 26.4, on the roof | blue and white M_LAMP | the map's icon from above |
+| arrows | three chevrons | 2.1 x 2.6 m each | u 7.4, 4.2, 1.0, v 12.9 | garage blue M_LAMP | the way in |
 | porsza | rounded tub wider at the hips, fastback glass, stripes, frog eyes, GT wing, tail bar | 4.5 x 1.9 m | u 1.6, v 18.2, heading 15° | red #cf2230, white, black | the 911 parody outside |
 | bay | painted outline and chevrons | 6 x 6.8 m | u -6, v 14 | garage blue M_LAMP | where Mirek asks |

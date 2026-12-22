@@ -4508,7 +4508,7 @@ func _paint_minimap_overlay() -> void:
 		if g.length() <= _mini_radius - 6.0 * pt:
 			var sshape := (service["shape"] as PackedInt32Array)[i]
 			if sshape in MapIcons.SERVICE_ICONS:
-				poi_mark(centre + g, 3.6 * pt, (service["colour"] as PackedColorArray)[i], sshape)
+				poi_mark(centre + g, MapIcons.service_half(sshape) * pt, (service["colour"] as PackedColorArray)[i], sshape)
 			else:
 				_tri_diamond(centre + g, 4.6 * pt, (service["colour"] as PackedColorArray)[i])
 	_tri_fade(faded, fade)

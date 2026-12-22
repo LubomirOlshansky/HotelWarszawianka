@@ -41,8 +41,20 @@ const WM_LIFTS := [Vector2(-5.0, 28.0), Vector2(1.5, 28.0)]
 ## parody of the Bavarian saloon) in the yard, bonnet up, in its own puddle of oil: [u, v, heading].
 const WM_BAWARKA := Vector3(-23.5, 23.8, 90.0)
 const WM_DOOR_H := 4.4
+## The concrete's lift over the ground.
+const WM_LIFT := 0.07
 ## The whole site (the zone, no trees in it): forecourt, yard, hall.
 const WM_PLOT := [-31.0, 11.0, 9.5, 36.5]
+## The ground taken from the mapped building site: the plot and the fence's corner by the driveway.
+const WM_OPEN := [-31.5, 12.5, 9.0, 36.5]
+## The roadside sign (F 2026-12-21: "not prominent in the game"): its u, its v0..v1 across the road's
+## direction, the board's bottom and top over the ground. Both faces look along Grzybowska.
+const WM_TOTEM := [-29.2, 9.9, 18.3, 6.2, 10.7]
+## The spanner of the maps' icon on the roof, for the camera above and the helicopter: u, v, radius.
+const WM_ROOF_SPANNER := Vector3(0.4, 26.4, 3.6)
+## The lit arrows on the forecourt from the driveway to the bay: their u, at v.
+const WM_ARROWS := [7.4, 4.2, 1.0]
+const WM_ARROW_V := 12.9
 ## The supercars: [u, v, heading (degrees from -v, towards the road, + turns to +u), body, glow].
 const WM_SUPERCARS := [[-26.3, 16.0, -18.0, Color("#73e62e"), Color(1.0, 0.25, 0.75)],
 		[-21.4, 17.2, -10.0, Color("#ff6a14"), Color(0.2, 0.9, 1.0)]]
@@ -88,12 +100,22 @@ static func mr_world(u: float, v: float) -> Vector2:
 	return WM_O + a * u + Vector2(-a.y, a.x) * v
 
 
+## The ground a thing at (u, v) of the yard stands on (its concrete is draped).
+func _wm_level(u: float, v: float) -> float:
+	var p := _w(u, v)
+	return map.terrain_height(p.x, p.y) + WM_LIFT - 0.05
+
+
 func _find_warsztat_mirka() -> void:
 	_wm_frame()
 	var plot := _urect(WM_PLOT[0], WM_PLOT[1], WM_PLOT[2], WM_PLOT[3])
 	_add_site("warsztat_mirka", [plot])
 	tree_free.append([plot, 0.0, _box_of([plot])])
 	parked_free.append([plot, _box_of([plot])])
+	# OpenStreetMap maps the whole plot as a fenced building site: its fence stood across the forecourt,
+	# solid, and its dirt over the concrete (F, 2026-12-21: "I can't enter").
+	var open := _urect(WM_OPEN[0], WM_OPEN[1], WM_OPEN[2], WM_OPEN[3])
+	site_free.append([open, _box_of([open])])
 
 
 func _build_warsztat_mirka(_site: Dictionary) -> void:
@@ -107,16 +129,17 @@ func _build_warsztat_mirka(_site: Dictionary) -> void:
 	_wm_inside(g)
 	_wm_roof(g)
 	for c: Array in WM_SUPERCARS:
-		_wm_supercar(Vector2(c[0], c[1]), float(c[2]), g, c[3], c[4])
-	_wm_wreck(g)
-	_wm_bawarka(g)
-	_wm_porsza(g)
-	_wm_yard(g)
+		_wm_supercar(Vector2(c[0], c[1]), float(c[2]), _wm_level(c[0], c[1]), c[3], c[4])
+	_wm_wreck(_wm_level(WM_WRECK.x, WM_WRECK.y))
+	_wm_bawarka(_wm_level(WM_BAWARKA.x, WM_BAWARKA.y))
+	_wm_porsza(_wm_level(WM_PORSZA.x, WM_PORSZA.y))
+	_wm_yard()
 	_wm_masts(g)
+	_wm_totem()
 	# The words (night neon): the fascia, the west wall (the traffic along Grzybowska sees it), the roof.
 	_usign("WARSZTAT U MIRKA", -6.0, WM_HALL[2], g + 4.95, -_b, 13.0, 1.05, WM_PINK)
 	_usign("CHIP TUNING", WM_HALL[0] + 0.2, 28.0, g + 3.15, -_a, 7.6, 1.25, WM_CYAN)
-	_usign("OLEJ DO BAWARKI", WM_BAWARKA.x, 21.2, g + 2.55, -_b, 5.6, 0.7, WM_YELLOW)
+	_usign("OLEJ DO BAWARKI", WM_BAWARKA.x, 21.2, _wm_level(WM_BAWARKA.x, WM_BAWARKA.y) + 2.55, -_b, 5.6, 0.7, WM_YELLOW)
 	_usign("ZROBI SIĘ!", -4.2, WM_HALL[2] + 1.05, g + WM_H + 1.05, -_b, 6.2, 0.95, WM_YELLOW)
 	# The car stops on the forecourt; the hall, the yard's cars and the stripped one are solid.
 	_collide(_urect(WM_HALL[0], WM_HALL[1], WM_HALL[2], WM_HALL[3]))
@@ -162,10 +185,12 @@ func _wm_face(u0: float, u1: float, v: float, y0: float, y1: float, col: Color, 
 	_mode = keep
 
 
-## A flat strip on the ground (painted or lit), out of the roof grid.
-func _wm_paint(u0: float, u1: float, v0: float, v1: float, y: float, col: Color, mode := M_STONE) -> void:
+## A strip on the forecourt's draped concrete (painted or lit), out of the roof grid.
+func _wm_paint(u0: float, u1: float, v0: float, v1: float, col: Color, mode := M_STONE) -> void:
 	_no_roof = true
-	_ubox(u0, u1, v0, v1, y, y + 0.03, col, mode, col)
+	_mode = mode
+	_drape_cap(_urect(u0, u1, v0, v1), WM_LIFT + 0.04, col)
+	_mode = M_STONE
 	_no_roof = false
 
 
@@ -180,22 +205,101 @@ func _wm_tyres(u: float, v: float, y: float, n: int) -> void:
 ## The concrete of the forecourt and the yard, the parking lines, the glowing bay at the door.
 func _wm_ground(g: float) -> void:
 	_no_roof = true
-	_ubox(WM_PLOT[0] + 1.0, WM_PLOT[1] - 1.0, WM_PLOT[2] + 0.3, WM_HALL[2], g - 0.35, g + 0.05, WM_CONCRETE, M_STONE, WM_CONCRETE)
-	_ubox(WM_PLOT[0] + 1.0, WM_HALL[0], WM_HALL[2], WM_PLOT[3] - 1.0, g - 0.35, g + 0.05, WM_CONCRETE.darkened(0.06), M_STONE, WM_CONCRETE.darkened(0.06))
+	# Draped: the plot falls 0.8 m across, and one flat slab sank under it in most of the forecourt.
+	_drape_cap(_urect(WM_PLOT[0] + 1.0, WM_PLOT[1], WM_PLOT[2] + 0.3, WM_HALL[2]), WM_LIFT, WM_CONCRETE)
+	_drape_cap(_urect(WM_PLOT[0] + 1.0, WM_HALL[0], WM_HALL[2], WM_PLOT[3] - 1.0), WM_LIFT, WM_CONCRETE.darkened(0.06))
 	_no_roof = false
-	var y := g + 0.05
 	# The yard's three bays (white lines), the supercars in two of them.
 	for u: float in [-28.9, -23.9, -18.9]:
-		_wm_paint(u - 0.07, u + 0.07, 12.0, 20.0, y, WM_WHITE)
+		_wm_paint(u - 0.07, u + 0.07, 12.0, 20.0, WM_WHITE)
 	# The bay at the open door, in the garage's blue, glowing at night: where Mirek asks.
 	var f: Vector2 = WM_FORECOURT
 	for e: Array in [[f.x - 3.0, f.x + 3.0, f.y - 3.4, f.y - 3.0], [f.x - 3.0, f.x + 3.0, f.y + 3.0, f.y + 3.4],
 			[f.x - 3.0, f.x - 2.6, f.y - 3.0, f.y + 3.0], [f.x + 2.6, f.x + 3.0, f.y - 3.0, f.y + 3.0]]:
-		_wm_paint(e[0], e[1], e[2], e[3], y, WM_BLUE, M_LAMP)
+		_wm_paint(e[0], e[1], e[2], e[3], WM_BLUE, M_LAMP)
 	# Three chevrons from the bay to the door.
 	for k in 3:
 		var v0 := f.y + 4.2 + 0.9 * k
-		_wm_paint(f.x - 1.4, f.x + 1.4, v0, v0 + 0.4, y, WM_BLUE, M_LAMP)
+		_wm_paint(f.x - 1.4, f.x + 1.4, v0, v0 + 0.4, WM_BLUE, M_LAMP)
+	# The way in: three lit arrows from the driveway to the bay.
+	_no_roof = true
+	_mode = M_LAMP
+	for u: float in WM_ARROWS:
+		for s: float in [-1.0, 1.0]:
+			_drape_cap(_wm_ccw([_w(u - 1.5, WM_ARROW_V), _w(u - 0.6, WM_ARROW_V), _w(u + 0.6, WM_ARROW_V + 1.3 * s), _w(u - 0.3, WM_ARROW_V + 1.3 * s)]),
+					WM_LIFT + 0.04, WM_BLUE)
+	_mode = M_STONE
+	_no_roof = false
+
+
+## The ring turned the way `_drape_cap` wants it.
+static func _wm_ccw(pts: Array) -> PackedVector2Array:
+	var out := PackedVector2Array(pts)
+	if Geometry2D.is_polygon_clockwise(out):
+		out.reverse()
+	return out
+
+
+## The maps' spanner icon (hud.gd POI_WRENCH: a white spanner on a blue disc) built from flat plates:
+## `at` its middle, `x` and `y` the plate's own axes, `n` the way it faces, `r` its radius. The jaw
+## points to +x +y.
+func _wm_spanner(at: Vector3, x: Vector3, y: Vector3, n: Vector3, r: float) -> void:
+	_wm_plate(at, x, y, n, _wm_disc(Vector2.ZERO, r * 1.1, 20), WM_BLACK, M_STONE)
+	_wm_plate(at + n * 0.08, x, y, n, _wm_disc(Vector2.ZERO, r, 20), WM_BLUE, M_LAMP)
+	var d := Vector2(0.7071, 0.7071)
+	var e := Vector2(-0.7071, 0.7071)
+	_wm_plate(at + n * 0.16, x, y, n, [(-d * 0.62 - e * 0.13) * r, (d * 0.3 - e * 0.13) * r, (d * 0.3 + e * 0.13) * r, (-d * 0.62 + e * 0.13) * r], WM_WHITE, M_LAMP)
+	_wm_plate(at + n * 0.2, x, y, n, _wm_disc(-d * 0.62 * r, r * 0.17, 10), WM_WHITE, M_LAMP)
+	_wm_plate(at + n * 0.24, x, y, n, _wm_disc(d * 0.42 * r, r * 0.36, 14), WM_WHITE, M_LAMP)
+	_wm_plate(at + n * 0.32, x, y, n, [(d * 0.42 - e * 0.13) * r, (d * 0.84 - e * 0.13) * r, (d * 0.84 + e * 0.13) * r, (d * 0.42 + e * 0.13) * r], WM_BLUE, M_LAMP)
+
+
+static func _wm_disc(c: Vector2, r: float, n: int) -> Array:
+	var out: Array = []
+	for k in n:
+		out.append(c + Vector2.from_angle(TAU * k / n) * r)
+	return out
+
+
+## One flat convex plate (`pts` in the axes `x`, `y` about `at`), facing `n`.
+func _wm_plate(at: Vector3, x: Vector3, y: Vector3, n: Vector3, pts: Array, col: Color, mode: float) -> void:
+	var keep := _mode
+	_mode = mode
+	var p: Array[Vector3] = []
+	for q: Vector2 in pts:
+		p.append(at + x * q.x + y * q.y)
+	for i in range(1, p.size() - 1):
+		_tri(p[0], p[i], p[i + 1], n, col, Vector2(-1, -1), Vector2(-1, -1), Vector2(-1, -1), -1.0)
+	_mode = keep
+
+
+## The roadside sign at the forecourt's west end, over the roofs of the parked cars: two posts in
+## hazard bands, a black board with WARSZTAT / U MIRKA in neon on both faces, edged in the garage's blue,
+## and the maps' spanner disc on top, both ways too. Drivers on both carriageways meet it face on.
+func _wm_totem() -> void:
+	var u: float = WM_TOTEM[0]
+	var v0: float = WM_TOTEM[1]
+	var v1: float = WM_TOTEM[2]
+	var g := _mean_ground(_urect(u - 0.3, u + 0.3, v0, v1))
+	var y0: float = g + WM_TOTEM[3]
+	var y1: float = g + WM_TOTEM[4]
+	var vm := (v0 + v1) * 0.5
+	for v: float in [v0 + 1.2, v1 - 1.2]:
+		_ubox(u - 0.16, u + 0.16, v - 0.16, v + 0.16, g - 0.4, y0 - 0.05, WM_BLACK)
+		for k in 3:
+			_ubox(u - 0.18, u + 0.18, v - 0.18, v + 0.18, g + 0.5 + 0.8 * k, g + 0.9 + 0.8 * k, WM_HAZARD)
+		_collide(_urect(u - 0.18, u + 0.18, v - 0.18, v + 0.18))
+	_ubox(u - 0.2, u + 0.2, v0, v1, y0, y1, WM_BOARD)
+	for y: float in [y0 - 0.1, y1 - 0.03]:
+		_ubox(u - 0.24, u + 0.24, v0, v1, y, y + 0.12, WM_BLUE, M_LAMP)
+	for s: float in [-1.0, 1.0]:
+		var out := _a * s
+		_usign("WARSZTAT", u + 0.26 * s, vm, y0 + 2.45, out, 7.8, 1.65, WM_PINK)
+		_usign("U MIRKA", u + 0.26 * s, vm, y0 + 0.4, out, 7.8, 1.65, WM_YELLOW)
+		# The disc: its x axis to the right of whoever looks at this face.
+		var n := Vector3(out.x, 0.0, out.y)
+		_wm_spanner(Vector3(_w(u, vm).x, y1 + 2.0, _w(u, vm).y) + n * 0.12, Vector3.UP.cross(n), Vector3.UP, n, 1.7)
+	_ubox(u - 0.04, u + 0.04, vm - 0.2, vm + 0.2, y1 - 0.2, y1 + 2.0, WM_BLACK)
 
 
 ## The hall's walls and their ribs (the front is `_wm_front`).
@@ -282,7 +386,7 @@ func _wm_inside(g: float) -> void:
 	var v1: float = WM_HALL[3] - 0.3
 	var top := g + WM_H - 0.3
 	_no_roof = true
-	_ubox(u0, u1, v0, v1, g, g + 0.03, WM_FLOOR, M_STONE, WM_FLOOR)
+	_drape_cap(_urect(u0, u1, WM_HALL[2], v1), WM_LIFT, WM_FLOOR)
 	_ubox(u0, u1, v1 - 0.06, v1, g, top, WM_INSIDE)
 	_soffit(_urect(u0, u1, v0, v1), top, WM_INSIDE.darkened(0.25))
 	for u: float in [-6.4, -3.6, 0.3, 2.7]:
@@ -335,6 +439,10 @@ func _wm_roof(g: float) -> void:
 	_no_roof = false
 	_ubox(-1.0, 1.4, 31.0, 33.0, y, y + 1.1, Color("#9aa0a8"))
 	_ubox(-14.5, -12.5, 30.0, 31.6, y, y + 0.9, Color("#9aa0a8"))
+	var sp := _w(WM_ROOF_SPANNER.x, WM_ROOF_SPANNER.y)
+	_no_roof = true
+	_wm_spanner(Vector3(sp.x, y + 0.1, sp.y), Vector3(_a.x, 0.0, _a.y), Vector3(-_b.x, 0.0, -_b.y), Vector3.UP, WM_ROOF_SPANNER.z)
+	_no_roof = false
 	# The meme: a little cream hatchback, its front wheels at the edge, and ZROBI SIĘ! on two posts.
 	var rc := Vector2(WM_ROOF_CAR.x, WM_ROOF_CAR.y)
 	_wm_hatch(rc, WM_ROOF_CAR.z, y, Color("#e6d8b8"))
@@ -518,12 +626,12 @@ func _wm_porsza(g: float) -> void:
 
 
 ## The yard's clutter: tyre stacks along the west wall, oil drums, a pile of wheels by the wreck.
-func _wm_yard(g: float) -> void:
-	var y := g + 0.05
+func _wm_yard() -> void:
 	for t: Array in [[-17.65, 22.0, 5], [-17.65, 22.8, 4], [-18.45, 22.4, 3], [-17.65, 33.6, 5], [-18.45, 33.6, 4],
 			[-26.5, 30.6, 4], [-27.3, 31.2, 3]]:
-		_wm_tyres(t[0], t[1], y, t[2])
+		_wm_tyres(t[0], t[1], _wm_level(t[0], t[1]) + 0.05, t[2])
 	for d: Array in [[-18.0, 25.2, Color("#2f6fd0")], [-18.0, 25.9, Color("#c62f2a")], [-18.7, 25.55, Color("#2f6fd0")]]:
+		var y := _wm_level(d[0], d[1]) + 0.05
 		_prism(_circle(_w(d[0], d[1]), 0.29, 8), y, y + 0.9, d[2], (d[2] as Color).darkened(0.25), M_STONE, M_STONE)
 
 

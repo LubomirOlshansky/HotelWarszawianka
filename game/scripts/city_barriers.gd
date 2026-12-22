@@ -1650,6 +1650,25 @@ func _paved_over(flat: Array) -> bool:
 	return false
 
 
+## The stretches of line `pts` inside a landmark's own ground (landmarks.gd `site_free`), as gate gaps
+## [[s, w], ...] in metres along the line; [] for a line that touches none.
+func _site_gaps(pts: PackedVector2Array) -> Array:
+	var out: Array = []
+	if map._marks == null or pts.size() < 2:
+		return out
+	for f: Array in map._marks.site_free:
+		if not (f[1] as Rect2).intersects(map._box_of_pts(pts), true):
+			continue
+		var run := 0.0
+		for i in pts.size() - 1:
+			for piece in Geometry2D.intersect_polyline_with_polygon(PackedVector2Array([pts[i], pts[i + 1]]), f[0]):
+				var s0 := pts[i].distance_to(piece[0])
+				var s1 := pts[i].distance_to(piece[piece.size() - 1])
+				out.append([run + minf(s0, s1), absf(s1 - s0)])
+			run += pts[i].distance_to(pts[i + 1])
+	return out
+
+
 func build_barriers(st) -> void:
 	map._uv2 = Vector2(0.5, -1.0)
 	_load_object_overrides()
@@ -1789,7 +1808,14 @@ func build_barriers(st) -> void:
 		# look, the stadium's railing with its own gates among them, stays as it is): its pieces between
 		# the gaps, each drawn as a whole line is, with the runs along the line (soft segments, panel
 		# indices) carried on from where the piece starts, then its gate posts and leaves.
-		if typed_on and not look.is_empty() and not stadium_fence_line(l) and (l.has("g") or l.has("ge")):
+		# A landmark's own ground (landmarks.gd site_free) is open in every look, by the same pieces.
+		var site_gaps := _site_gaps(pts) if l["k"] != "platform" else []
+		if not site_gaps.is_empty():
+			for pc: Array in gate_pieces(pts, site_gaps + (l.get("g", []) as Array if typed_on and not look.is_empty() else [])):
+				_soft_run = float(pc[1])
+				_panel_run = float(pc[1])
+				_draw_line(st, l, pc[0], style, look, solid, cls)
+		elif typed_on and not look.is_empty() and not stadium_fence_line(l) and (l.has("g") or l.has("ge")):
 			gate_counts["lines"] += 1
 			gate_counts["gaps"] += (l.get("g", []) as Array).size()
 			var cut := gate_pieces(pts, l.get("g", []))
