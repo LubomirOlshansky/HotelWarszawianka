@@ -350,6 +350,30 @@ func _build_block(site: Dictionary) -> void:
 		_fit_skirts(fit, wall_col)
 	_mode = keep
 	_collide_raw(site)
+	if fit != null:
+		_collide_out(site, fit)
+
+
+## How far (m) past a block's outline one of LoD2's walls stands before the outline's own collider
+## leaves a car room in front of it, and how high over the ground a car is stopped.
+const OUT_WALL := 0.5
+const BUMPER := 1.2
+
+
+## LoD2's walls are no longer drawn or solid once the block's model has them (map_builder.gd
+## `_give_block`), and the block's collider is its outline from the map. Where a wall stands out past
+## that outline (a bay, a deeper wing, or a measured wall the model lacks, drawn by `_fit_skirts`), the
+## measured one stays solid, so a car does not drive into the front (check_colliders.gd kind T).
+func _collide_out(site: Dictionary, fit: BlockFit.Block) -> void:
+	var ring: PackedVector2Array = site["raw"]
+	var faces := PackedVector3Array()
+	for q in fit.out_walls(ring, OUT_WALL):
+		var low := minf(q[0].y, minf(q[1].y, q[2].y))
+		var mid := (q[0] + q[1] + q[2]) / 3.0
+		if low < map.ground_height(mid.x, mid.z) + BUMPER:
+			faces.append_array(q)
+	if not faces.is_empty():
+		map._solid(&"landmark", faces, _r2)
 
 
 ## The measured roof over a modelled block that keeps one, or null (its own roof, or none here).

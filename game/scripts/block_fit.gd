@@ -74,8 +74,17 @@ func block(zone: PackedVector2Array) -> Block:
 		var n := Vector2(_wall_n[t].x, _wall_n[t].z)
 		if n.length() < 0.1:
 			continue
-		var m := (_walls[t * 3] + _walls[t * 3 + 1] + _walls[t * 3 + 2]) / 3.0
-		if Geometry2D.is_point_in_polygon(Vector2(m.x, m.z) - n.normalized(), zone):
+		# By the middle of its longest side in plan, which both halves of a wall share: by its own
+		# centre one half was the block's and the other nobody's, and half a wall was drawn.
+		var m := Vector2.ZERO
+		var longest := -1.0
+		for i in 3:
+			var p := Vector2(_walls[t * 3 + i].x, _walls[t * 3 + i].z)
+			var q := Vector2(_walls[t * 3 + (i + 1) % 3].x, _walls[t * 3 + (i + 1) % 3].z)
+			if p.distance_to(q) > longest + 0.001:
+				longest = p.distance_to(q)
+				m = (p + q) * 0.5
+		if Geometry2D.is_point_in_polygon(m - n.normalized(), zone):
 			b.walls.append(t)
 	b.of = self
 	return b
@@ -308,6 +317,24 @@ class Block:
 			if a.lerp(b, k).distance_to(p) < STEP_REACH:
 				top = maxf(top, lerpf(s[2], s[3], k))
 		return top
+
+	## LoD2's walls that stand more than `out` m past the outline `ring`: three points each. Something is
+	## drawn at each, the model's own wall or, where it has none, the measured one (`skirts`).
+	func out_walls(ring: PackedVector2Array, out: float) -> Array[PackedVector3Array]:
+		var found: Array[PackedVector3Array] = []
+		for t in walls:
+			var q := of._walls.slice(t * 3, t * 3 + 3)
+			for v in q:
+				var p := Vector2(v.x, v.z)
+				if Geometry2D.is_point_in_polygon(p, ring):
+					continue
+				var d := INF
+				for i in ring.size():
+					d = minf(d, p.distance_to(Geometry2D.get_closest_point_to_segment(p, ring[i], ring[(i + 1) % ring.size()])))
+				if d > out:
+					found.append(q)
+					break
+		return found
 
 	## What LoD2's walls stand over the model's: [[a, b, c, normal], ...], from the model's top (or
 	## the wall's own foot, on a step between two roofs) up to the roof.
