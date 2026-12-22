@@ -764,7 +764,7 @@ func _first_call() -> void:
 	for pair: Array in [t._call_card()["about"], t._offer_card()["title"]]:
 		_expect(chapter in pair[0] and chapter in pair[1], "opening cards count the chapters in both languages")
 	_tick_tajny(t, 30.0)
-	_expect(t.idle(), "no call while the first win runs")
+	_expect(t.idle() and not t.win_call_pending(), "no call while the first win runs, and no hold on ordinary orders")
 	guide._on_first_receipt(true)
 	w.pay(20, 0, "kebab")
 	_tick_tajny(t, 601.0)
@@ -775,19 +775,23 @@ func _first_call() -> void:
 			"the receipt saves the pay, first win and pending call together and keeps flight locked")
 	receipt.free()
 	guide._on_first_receipt(false)
+	# F 21 Dec: no ordinary order (a long pick-a-job delivery) before Kebabulo's opening call.
+	_expect(t.win_call_pending(), "after the receipt the owed call holds ordinary orders (jobs.gd call_first)")
 	world_held[0] = true
 	_tick_tajny(t, Tajny.AFTER_WIN + 1.0)
 	_expect(t.idle(), "a different card holds the initial call")
 	world_held[0] = false
+	# Review 2026-12-21, OP21-B2: the stands wait for this call, so an order taken from the phone must
+	# not hold it back too (the player stood at a silent stand for up to WIN_HOLD_MAX s).
 	blocked[0] = true
-	_tick_tajny(t, Tajny.AFTER_WIN + 1.0)
-	_expect(t.idle(), "a food order holds the initial call")
-	blocked[0] = false
 	_tick_tajny(t, Tajny.AFTER_WIN - 0.5)
 	_expect(t.idle(), "the call waits the eligible delay")
 	_tick_tajny(t, 0.5)
+	_expect(t.phase == Tajny.Phase.RING, "a GŁODNO order taken before the call does not hold it back")
+	blocked[0] = false
 	_expect(t.phase == Tajny.Phase.RING and not w.keep.has(Tajny.WIN_CALL_KEY) and not director.grounded().is_empty(),
 			"the parked first-win call consumes its pending flag and blocks takeoff")
+	_expect(not t.win_call_pending(), "the ring releases ordinary orders")
 	_expect(Tajny.AFTER_WIN >= 9.5 and Tajny.AFTER_WIN <= 12.0, "the first-win call is scheduled about ten seconds after the payout")
 	_expect(chapter in hud.body and chapter in hud.body_en, "the initial ring shows the chapter count in both languages")
 	hud.press(1)
@@ -829,6 +833,37 @@ func _first_call() -> void:
 	hud.free()
 	dlg.free()
 	await _first_call_with_unfinished_lesson()
+	_win_call_hold_cap()
+
+
+## A tour let go (driven past, 400 m, 90 s) queues the call at once and holds ordinary orders only
+## until it rings, and never past WIN_HOLD_MAX s of play (a call kept out by a chase or a race).
+func _win_call_hold_cap() -> void:
+	var hud := Fakes.Hud.new()
+	var dlg := Dialogue.new()
+	root.add_child(hud)
+	root.add_child(dlg)
+	var w := SaveWallet.new()
+	First10.prepare_career(w)
+	var t := _opening_install(w, hud, dlg)
+	var guide := First10.new()
+	guide.wallet = w
+	guide.setup(false, true, true)
+	guide.link_tajny(t)
+	guide._on_first_dropped("drive_off")
+	_expect(int(w.intro.get(First10.FIRST_WIN_KEY, 0)) == Wallet.FIRST_WIN_SKIPPED and t.win_call_pending(),
+			"a let-go first order queues Kebabulo's call and holds ordinary orders")
+	t.free_now = func() -> bool: return false
+	t.start_blocker = func() -> String: return "chase"
+	_tick_tajny(t, Tajny.WIN_HOLD_MAX - 1.0)
+	_expect(t.idle() and t.win_call_pending(), "a call kept out still holds orders inside the cap")
+	_tick_tajny(t, 1.5)
+	_expect(t.idle() and not t.win_call_pending(), "past WIN_HOLD_MAX the stands take orders again")
+	guide.free()
+	t.free()
+	w.free()
+	hud.free()
+	dlg.free()
 
 
 func _first_call_with_unfinished_lesson() -> void:

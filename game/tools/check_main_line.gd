@@ -62,17 +62,27 @@ func _check_gate(here: Vector2) -> void:
 		_check_story(here)
 
 
-## The story's star (main_line.gd `story`): past the guide it stands on the next chapter's start,
-## hidden while anything runs. The opening has words only and never a nudge.
+## The story's gold spot (main_line.gd `story`): past the guide it stands on the next chapter's start,
+## and on the chapter's target while it runs. The opening has words only and never a nudge.
 func _check_story(here: Vector2) -> void:
 	var line := ["Rozdział 2: Padel na Desce · Kuba", "Chapter 2: Padel at the Deck · Kuba"]
 	var f := {"guide": false, "jobs": 3, "story_next": "padel", "story_n": 2, "story_line": line, "story_at": here, "busy": false}
 	var st := MainLine.now(f)
 	_expect(st["id"] == "story_padel" and st["at"] == here and st["pl"] == line[0] and st["chapter"] == 2, "story: the star on Kuba's deck: %s" % [st])
+	# F 2026-12-21: the main mission is always on the map. A side job running keeps the spot on the
+	# next chapter's start (the maps draw it quieter); the chapter's own run carries it on its target.
 	f["busy"] = true
 	st = MainLine.now(f)
-	_expect(st["id"] == "story_padel" and st["at"] == Vector2.INF, "story: hidden while anything runs: %s" % [st])
-	_expect(MainLine.map_marks(st["at"]).is_empty(), "story: no star mark while busy")
+	_expect(st["id"] == "story_padel" and st["at"] == here and MainLine.map_marks(st["at"]).size() == 1,
+			"story: still on the map while a side job runs: %s" % [st])
+	var run_at := here + Vector2(300, -120)
+	f["story_running"] = true
+	f["story_run_at"] = run_at
+	st = MainLine.now(f)
+	_expect(st["id"] == "story_padel" and st["at"] == run_at, "story: on the chapter's own target while it runs: %s" % [st])
+	f["story_run_at"] = Vector2.INF
+	_expect(MainLine.now(f)["at"] == Vector2.INF, "story: a run with no target yet has no spot")
+	f["story_running"] = false
 	f["busy"] = false
 	f["story_next"] = "tesla"
 	f["story_at"] = Vector2.INF

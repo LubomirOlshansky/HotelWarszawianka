@@ -8,22 +8,25 @@ extends SceneTree
 ## code shares the limit, so a lit shader has less room than an unshaded one, and building.gdshader's
 ## lite copy (no specular lobe) more than ground.gdshader.
 ##
-## This counts that cost for every spatial shader in res://shaders from the source (includes
-## resolved, comments dropped; the macros in common.gdshaderinc cost nothing) and fails when one is
-## over its budget. The budgets sit a little under the first count that failed on the phone:
+## This estimates that cost from the source (includes resolved, comments dropped). The estimate
+## also counts ternaries. It checks every spatial shader in res://shaders and the generated lite
+## building shader. The budgets sit a little under the first count that failed on the phone:
 ## ground.gdshader passed at 275 and failed at 285 (lit), building's lite copy passed at 508 and
 ## failed at 518, led_screen.gdshader (unshaded) passes at 309.
 ## Prints each shader's cost and `check_shader_budget: OK`, else the shaders over and exit 1.
 ##   godot --headless --path game --script res://tools/check_shader_budget.gd
 
 const DIR := "res://shaders/"
+const GPU_QUIRKS := preload("res://scripts/gpu_quirks.gd")
 const LIT_BUDGET := 260
 const UNSHADED_BUDGET := 320
 ## building.gdshader runs as its lite copy on these GPUs (gpu_quirks.gd).
 const BUDGETS := {"building.gdshader": 505}
+const BUILDING_SINGLE_CALLS := ["ghost_fade", "glass_wall"]
 ## W4 of the walls look (docs/design/walls-true-to-life.md 6.4): panel.gdshader keeps well under the
 ## lit budget (the panels are the one light fence; a fence that fails to link draws nothing).
-const CAPS := {"panel.gdshader": 200}
+## Świętokrzyski's profile uses the branch freed by the membrane gain. Keep the 418 baseline.
+const CAPS := {"building.gdshader": 419, "panel.gdshader": 200}
 
 var _func := RegEx.create_from_string("(?m)^[a-z][A-Za-z0-9_]*\\s+([A-Za-z_][A-Za-z0-9_]*)\\s*\\([^;{]*\\)\\s*\\{")
 var _flow := RegEx.create_from_string("\\bif\\s*\\(|\\bfor\\s*\\(|\\bwhile\\s*\\(|\\breturn\\b|\\?|&&|\\|\\|")
@@ -33,29 +36,47 @@ var _call := RegEx.create_from_string("\\b([A-Za-z_][A-Za-z0-9_]*)\\s*\\(")
 func _init() -> void:
 	var over: PackedStringArray = []
 	var files := DirAccess.get_files_at(DIR)
+	var building_file := GPU_QUIRKS.BUILDING.get_file()
+	if not files.has(building_file):
+		over.append("%s is missing" % building_file)
 	for f in files:
 		if not f.ends_with(".gdshader"):
 			continue
 		var code := _strip(_resolve(DIR + f, {}))
-		if not code.contains("shader_type spatial"):
-			continue
-		var unshaded := RegEx.create_from_string("render_mode[^;]*\\bunshaded\\b").search(code) != null
-		var budget: int = BUDGETS.get(f, UNSHADED_BUDGET if unshaded else LIT_BUDGET)
-		var cost := fragment_cost(code)
-		print("%s: %d of %d%s" % [f, cost, budget, " (unshaded)" if unshaded else ""])
-		if cost > budget:
-			over.append("%s %d > %d" % [f, cost, budget])
-		if CAPS.has(f) and cost >= int(CAPS[f]):
-			over.append("%s %d, its cap is under %d" % [f, cost, CAPS[f]])
-	# The A13 rule (2026-12-18): no spatial shader samples anisotropically with repeat (see below).
-	for f in files:
-		if f.ends_with(".gdshader") and not aniso_repeat(_strip(_resolve(DIR + f, {}))).is_empty():
-			over.append("%s samples %s anisotropically with repeat_enable (the A13 has no slot for it)" % [f, aniso_repeat(_strip(_resolve(DIR + f, {})))])
-	if GpuQuirks.lite_code("render_mode cull_disabled;") == "render_mode cull_disabled;" \
-			or not (load(GpuQuirks.BUILDING) as Shader).code.contains(GpuQuirks.BUILDING_MODE):
-		over.append("gpu_quirks.gd's lite anchor \"%s\" is not in building.gdshader" % GpuQuirks.BUILDING_MODE)
-	if not GpuQuirks.is_old_adreno("Adreno (TM) 642L") or not GpuQuirks.is_old_adreno("adreno (tm) 642l") or GpuQuirks.is_old_adreno("Adreno (TM) 740") \
-			or GpuQuirks.is_old_adreno("Apple A13 GPU") or GpuQuirks.is_old_adreno("Mali-G78"):
+		var variants := {f: code}
+		if f == building_file:
+			if code.count(GPU_QUIRKS.BUILDING_MODE) != 1:
+				over.append("%s must have exactly one lite anchor \"%s\"" % [f, GPU_QUIRKS.BUILDING_MODE])
+			else:
+				var lite := GPU_QUIRKS.lite_code(code)
+				if lite == code or not lite.contains(GPU_QUIRKS.BUILDING_LITE_MODE):
+					over.append("gpu_quirks.gd did not apply the lite render mode to %s" % f)
+				variants[f + " (lite)"] = lite
+		for label: String in variants:
+			var source: String = variants[label]
+			# Check the A13 sampler rule on both source variants.
+			var sampler := aniso_repeat(source)
+			if not sampler.is_empty():
+				over.append("%s samples %s anisotropically with repeat_enable (the A13 has no slot for it)" % [label, sampler])
+			if f == building_file:
+				var calls := _func.sub(source, "", true)
+				for callee: String in BUILDING_SINGLE_CALLS:
+					var pattern := RegEx.create_from_string("\\b" + callee + "\\s*\\(")
+					var count := pattern.search_all(calls).size()
+					if count != 1:
+						over.append("%s has %d call sites for %s, expected one" % [label, count, callee])
+			if not source.contains("shader_type spatial"):
+				continue
+			var unshaded := RegEx.create_from_string("render_mode[^;]*\\bunshaded\\b").search(source) != null
+			var budget: int = BUDGETS.get(f, UNSHADED_BUDGET if unshaded else LIT_BUDGET)
+			var cost := fragment_cost(source)
+			print("%s: %d of %d%s" % [label, cost, budget, " (unshaded)" if unshaded else ""])
+			if cost > budget:
+				over.append("%s %d > %d" % [label, cost, budget])
+			if CAPS.has(f) and cost >= int(CAPS[f]):
+				over.append("%s %d, its cap is under %d" % [label, cost, CAPS[f]])
+	if not GPU_QUIRKS.is_old_adreno("Adreno (TM) 642L") or not GPU_QUIRKS.is_old_adreno("adreno (tm) 642l") or GPU_QUIRKS.is_old_adreno("Adreno (TM) 740") \
+			or GPU_QUIRKS.is_old_adreno("Apple A13 GPU") or GPU_QUIRKS.is_old_adreno("Mali-G78"):
 		over.append("gpu_quirks.gd is_old_adreno picks the wrong GPUs")
 	if over.is_empty():
 		print("check_shader_budget: OK")

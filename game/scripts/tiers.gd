@@ -28,6 +28,38 @@ const AUTO := -1
 ## Perf thread (F 2026-11-20): the fifth level is Max (it was Experimental), for everyone.
 const NAMES := ["Low", "Medium", "High", "Ultra", "Max"]
 
+## Floor 38 owns a separate 3D viewport. The city budget and overrides do not govern it (ADR-0046).
+## High and Ultra keep the shipped look (full scale, 22 m two-split shadow) until phone benches
+## justify a pixel cap; "mp" 99 means no cap.
+const FLOOR38 := [
+	{"scale": .75, "mp": .85, "msaa": Viewport.MSAA_DISABLED, "shadow_m": 0.0,
+		"shadow_mode": DirectionalLight3D.SHADOW_ORTHOGONAL, "omnis": 0, "detail_m": 6.0,
+		"proxy_m": 12.0, "staff": 1, "office_close_m": 24.0, "office_mid_m": 48.0, "simple_city": true},
+	{"scale": .85, "mp": 1.20, "msaa": Viewport.MSAA_DISABLED, "shadow_m": 12.0,
+		"shadow_mode": DirectionalLight3D.SHADOW_ORTHOGONAL, "omnis": 1, "detail_m": 8.0,
+		"proxy_m": 15.0, "staff": 2, "office_close_m": 36.0, "office_mid_m": 72.0, "simple_city": false},
+	{"scale": 1.0, "mp": 99.0, "msaa": Viewport.MSAA_2X, "shadow_m": 22.0,
+		"shadow_mode": DirectionalLight3D.SHADOW_PARALLEL_2_SPLITS, "omnis": 3, "detail_m": 9.0,
+		"proxy_m": 17.0, "staff": 4, "office_close_m": 0.0, "office_mid_m": 0.0, "simple_city": false},
+	{"scale": 1.0, "mp": 99.0, "msaa": Viewport.MSAA_2X, "shadow_m": 22.0,
+		"shadow_mode": DirectionalLight3D.SHADOW_PARALLEL_2_SPLITS, "omnis": 3, "detail_m": 9.0,
+		"proxy_m": 17.0, "staff": 5, "office_close_m": 0.0, "office_mid_m": 0.0, "simple_city": false},
+]
+
+
+static func floor38(quality: int) -> Dictionary:
+	return FLOOR38[clampi(quality, LOW, ULTRA)]
+
+
+static func floor38_scale(profile: Dictionary, viewport_size: Vector2i) -> float:
+	var pixels := maxf(1.0, float(viewport_size.x) * viewport_size.y)
+	return minf(profile.scale, sqrt(profile.mp * 1000000.0 / pixels))
+
+
+static func floor38_flag(tier: String) -> int:
+	return ["low", "medium", "high", "ultra"].find(tier)
+
+
 ## Low, Medium, High, Ultra. step: whole screen pixels coarser than the style's own scale
 ## (loop 2b); budget: the most megapixels the pixel image may have (G1); the sun's shadow map
 ## (loop 2b: 2048 on High and 1024 on Medium cover only the view, finer than 4096 did over
@@ -366,8 +398,10 @@ const MAC_BUDGET := 2.0
 
 ## The level Auto picks on a Mac from its GPU's name: a base M1 or M2 ("Apple M1", "Apple M2",
 ## the MacBook Air's 7 to 10 GPU cores) High, every other (Pro, Max, Ultra, M3 and newer) Ultra.
+## The name is read without Godot's " (Apple7)" suffix (as MacMode.chip; not preloaded here, the
+## title's boot scripts load tiers.gd and must not pull mac_mode.gd in): the whole name never matched.
 static func for_mac(adapter: String) -> int:
-	return HIGH if adapter in ["Apple M1", "Apple M2"] else ULTRA
+	return HIGH if adapter.get_slice(" (", 0).strip_edges() in ["Apple M1", "Apple M2"] else ULTRA
 
 
 ## A Mac's image scale for a window `size`: 2, coarser until the image fits MAC_BUDGET; 1 in a

@@ -633,9 +633,13 @@ func _on_context(owner: String) -> void:
 ## "ask for a ride" opens that app): in the car, nothing else on. First 10 minutes plan row 5 (F's
 ## go 2026-12-10): a ride the player asks for comes at once; FIRST_OFFER s only hold the requests
 ## that come by themselves (`_process`).
+func can_request() -> bool:
+	return idle() and _free() and str(start_blocker.call()) == ""
+
+
 ## QUESTS may list the ride under the map itself. The phone checks again after the map closes.
-func can_request(directory := false) -> bool:
-	return idle() and _free(directory)
+func can_list_request() -> bool:
+	return idle() and _free(true)
 
 
 ## F 2026-11-27 (the phone, ŁUBER app): the next passenger looked at without a card on the road.
@@ -707,7 +711,7 @@ func take_peeked(offer: Dictionary = {}) -> bool:
 
 func _take_ride(r: Dictionary, source: String) -> bool:
 	var preview := source == "handoff"
-	if r.is_empty() or not can_request() or r["n"] != _base + _offers + int(preview) \
+	if r.is_empty() or not (idle() and _free() if preview else can_request()) or r["n"] != _base + _offers + int(preview) \
 			or (preview and chosen_pin.is_valid() and not chosen_pin.call().is_empty()) or not _reachable(r, _car_lane(true)):
 		offer_step("phone", "blocked", source)
 		return false
@@ -2171,7 +2175,7 @@ func _night() -> bool:
 
 
 func _rain() -> bool:
-	return weather != null and weather.state == 1
+	return weather != null and weather.raining()
 
 
 ## The job's log (--parody-log): `ride: ...`, in place of the kit's `tag: ...`.
