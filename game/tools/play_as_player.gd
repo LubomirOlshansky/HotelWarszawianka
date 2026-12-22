@@ -539,6 +539,12 @@ func _probe() -> Dictionary:
 	out["zl"] = m.wallet.zl
 	out["context"] = Messages.CONTEXT_NAMES[m.hud.messages.context]
 	out["call_may_ring"] = m.hud.call_ok()
+	if m.get("flying") == true:
+		# x, y, z are the parked car's: the helicopter's own place, and its height over what is under it.
+		var h: Vector3 = m.heli.global_position
+		out["heli_x"] = snappedf(h.x, 0.1)
+		out["heli_z"] = snappedf(h.z, 0.1)
+		out["heli_over_m"] = snappedf(h.y - float(m.map.top_height(h.x, h.z, 8.0)), 0.1)
 	var status: Dictionary = m.hud.status_now()
 	if not status.is_empty():
 		out["objective"] = str(status.get("objective", ""))

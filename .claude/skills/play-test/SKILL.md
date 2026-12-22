@@ -62,7 +62,8 @@ python3 -I tools/playtest.py quit
   point beyond it on another street. The ✕ on an order asks twice: tap it twice within a second or two.
 - Start from the title. A start flag (`-- --ride=2`, `-- --at=X,Z --heading=H`) is allowed only to
   reach something more than about 5 minutes in, and only if it doesn't do the thing under test.
-  Name it in the report.
+  Name it in the report. `-- --heli` starts in the air with the lesson card still up, which holds the
+  helicopter: tap "SKIP LESSON" first (a player never meets that pair, so it is not a finding).
 - `STUCK` lines give the place and the `--at=` to return there. A bump from a traffic car is not a
   bug: play it again before you report it.
 - Something failed: play it **once more from the start**. Then play the same steps on main (or on
