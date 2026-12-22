@@ -402,7 +402,7 @@ const NOWY_SWIAT := {
 ## navy, olive and black, no party colours. id -> [spot (the pavement 3 m out of the palace's street
 ## face, game coordinates), most people, radius]. The same machinery as NOWOGRODZKA.
 const NOWY_SWIAT_NIGHT := {
-	"pub_nowy_pijalnia": [Vector2(-274.5, 190.0), 12, 9.0],
+	"pub_nowy_pijalnia": [Vector2(-274.6, 186.5), 12, 9.0],
 	"pub_nowy_gate": [Vector2(-266.0, 122.0), 8, 10.0],
 	"pub_nowy_north": [Vector2(-279.0, 160.0), 6, 8.0],
 }

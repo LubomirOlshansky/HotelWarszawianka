@@ -25,6 +25,7 @@ extends "res://scripts/activity.gd"
 signal accepted
 
 const Gamepad := preload("res://scripts/gamepad.gd")  # the pad's A in the call toast (2026-11-03)
+const Messages := preload("res://scripts/messages.gd")
 const Haptics := preload("res://scripts/haptics.gd")
 const Lines := preload("res://scripts/quest_lines.gd")
 ## Where the people wait and the hospitals (the second half of this script until TD-1's step M0).
@@ -308,6 +309,9 @@ func can_request() -> bool:
 	if not bool(opening_settled.call()):
 		return false
 	if hud != null and hud.has_method("vehicle_available") and not bool(hud.vehicle_available(true)):
+		return false
+	# A chase takes every offer card down (activities.gd `chase_started`), so QUESTS puts none up in one.
+	if hud != null and hud.has_method("context_now") and int(hud.context_now()) >= Messages.CHASE:
 		return false
 	return (state == State.CLOSED or state == State.RINGING) and not calls_off and not held and not _held() \
 			and not places.hospitals.is_empty() and bool(free_now.call()) and bool(heli_open.call())

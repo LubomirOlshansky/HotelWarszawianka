@@ -84,13 +84,11 @@ const TOWERS := [
 			"crown_from": 168.8, "crown": "#1b1e22", "crown_sign": true, "sign_col": Color(0.96, 0.97, 1.0), "strips": "#20252c",
 			"taper": Vector3(27.0, 168.8, 0.9), "hall": 6.0, "podium": "#2c4264", "podium_style": S_MIRROR,
 			"scales": "#80878e", "shops": [["STARY BAKS", "#2fd18a", 0.35]]},
-	# Mennica Legacy Tower: dark blue glass with vertical silver fins, a flat top (no crown).
-	# RD-2 (2026-11-06): the 13 m ground storeys are an open arcade: the copper-tinted lobby
-	# set 5 m in under the shaft's soffit, the mapped posts as round stainless columns (`arcade`).
+	# Mennica Legacy Tower (Prosta 18, the bank's head office): two sloping glass blades with
+	# silver fins, built whole from photos (skyline.gd _build_mennica, docs/landmarks/specs/mennica.md).
 	# F's photos (2026-11-06): the bank's white name high on the faces, here the parody MBĄK.
-	{"key": "mennica", "use": "office", "osm": "Mennica Legacy Tower", "style": S_FINS, "glass": "#3a5474", "roof": "#b5c0c9",
-			"sign": "MBĄK", "sign_col": Color(0.95, 0.97, 1.0), "arcade": 13.0, "lobby": "#8a4a32", "columns": "#c9ced3",
-			"shops": [["BISTRO", "#ffd27a", 0.3, 5.0], ["LUNCH", "#7fe0ff", 0.7, 5.0]]},
+	{"key": "mennica", "use": "office", "osm": "Mennica Legacy Tower", "style": S_MIRROR, "glass": "#37547a", "roof": "#b5c0c9",
+			"sign": "MBĄK", "sign_col": Color(0.95, 0.97, 1.0), "lobby": "#8a4a32", "columns": "#c9ced3"},
 	# Generation Park Y: dark blue glass in a white grid (white piers every 3 m), a flat roof; 140 m.
 	# RD-3 (2026-11-06): black spandrel patches a bay or two wide every few storeys and the two
 	# dark top storeys (`patches`), and the decked roof terraces of the Z and X wings (`terraces`:
@@ -175,9 +173,9 @@ const TOWERS := [
 			"skins": {"#c1a48b": [S_PUNCHED, "#e4e0d6"], "#647887": [S_BANDS, "#8aa1ad"]}},
 	# The bank tower on Grzybowska (T37, 2026-11-08; OSM name kept for the lookup only): beige stone with punched windows over a green
 	# glass grid on the lower floors, the bank's name (the parody) on the crown, grey glass podium.
-	# The street block under it (blk_238169923) is the better body (the stone crown, the glass grid): `on_block`.
-	{"key": "pepeo_tower", "use": "office", "block": "238169923", "osm": "Pekao Tower", "style": S_PUNCHED, "glass": "#d9d2c2", "roof": "#a9a69c", "mapped": true,
-			"sign": "PEPEO ŻUBR", "on_block": 82.2,
+	# Built whole from photos (landmarks/pepeo_tower.gd): the row keeps the name and the card.
+	{"key": "pepeo_tower", "use": "office", "osm": "Pekao Tower", "style": S_PUNCHED, "glass": "#d9d2c2", "roof": "#a9a69c", "mapped": true,
+			"sign": "PEPEO ŻUBR",
 			"skins": {"#ffffff": [S_PUNCHED, "#d9d2c2"], "#2c4c50": [S_GRID, "#4f7a76"], "#545a56": [S_DARK, "#545a56"],
 					"": [S_GRID, "#6f7c80"]}},
 	# Widok Towers (F's photos, 2026-11-08, folder E4-widok): pale blue-grey glass in a white
@@ -2118,6 +2116,7 @@ const PARTS: Array[String] = [
 	"old_town_xmas",
 	"wola",
 	"wola_offices",
+	"pepeo_tower",
 	"works",
 ]
 const PART_DIR := "res://scripts/landmarks/"
@@ -4580,6 +4579,8 @@ func build(surface, near := Rect2(), only := "") -> void:
 				_run(&"_build_gigantami", [s])
 			"bez_kantow":
 				_run(&"_build_bez_kantow", [s])  # the whole block, Królewska 2 included (it replaces LoD2's wings)
+			"pepeo_tower":
+				_run(&"_build_pepeo_tower", [s])  # found by the tower table, its body in its own part
 			"grzybowska63":
 				_run(&"_build_grzybowska63", [s])
 			"platinum_a", "platinum_b":

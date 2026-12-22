@@ -1839,6 +1839,17 @@ func kit_shop_bay(u: float, y0: float, y1: float, hw: float, trim: Color, glass:
 	_kbox(u - hw - 0.12, u + hw + 0.12, _face - 0.03, _face + 0.15, y1, y1 + 0.2, trim)
 
 
+## One shop window or glass door from y0 to y1 (absolute), 2 * `hw` wide: flat `joinery` round one
+## pane that stays dark inside at night, unlike `kit_shopfront`'s. An opaque `room` is the colour a
+## bar's or shop's room glows behind the pane from dusk to dawn, whatever the street's hours say.
+func kit_shop_pane(u: float, y0: float, y1: float, hw: float, joinery: Color, glass: Color,
+		room := Color.TRANSPARENT) -> void:
+	_kquad(u - hw, u + hw, y0, y1, _face + 0.055, joinery)
+	_kquad(u - hw + 0.11, u + hw - 0.11, y0 + 0.09, y1 - 0.11, _face + 0.08, glass, M_PAVILION + 0.96875)
+	if room.a > 0.0:
+		_kquad(u - hw + 0.11, u + hw - 0.11, y0 + 0.09, y1 - 0.11, _face + 0.105, room, M_NIGHT_LAMP)
+
+
 ## A door leaf at u, foot at y (absolute), `h` tall and 2 * `hw` wide in `leaf`, in a surround of
 ## `trim`: a flat head, or when `arched` a round head with a keystone (`h` then counts the arch).
 func kit_door(u: float, y: float, h: float, hw: float, trim: Color, leaf: Color, arched := false) -> void:
@@ -2433,6 +2444,23 @@ func kit_loggia(u: float, y: float, h: float, hw: float, kind: Rail, rail: Color
 	var body := rail.lerp(Color.WHITE, 0.25) if kind == Rail.GLASS else (rail.lerp(wall, 0.35) if kind == Rail.SCREEN else rail)
 	_kquad(u - hw, u + hw, y, y + 1.0, f + 0.105, body)
 	_kquad(u - hw, u + hw, y + 0.94, y + 1.0, f + 0.13, PAL_ALUMINIUM if kind == Rail.GLASS else body.lightened(0.18))
+
+
+## A loggia that is a real hole: the cheeks and the back wall of a recess from u0 to u1 and y0 to
+## y1 (absolute), from the wall's plane at `front` in to `back` (both v), with a glazed door-window in
+## `frame` to the right on the back wall, its night light in `pane` (`_lit_flat`). The caller leaves
+## the opening in its wall and draws the floor and the ceiling (the boxes over and under it at
+## Karowa 18a). For a block whose dark gaps are its look from above; elsewhere `kit_loggia`. 10 triangles.
+func kit_deep_loggia(u0: float, u1: float, y0: float, y1: float, front: float, back: float, recess: Color,
+		frame: Color, glass: Color, pane: float) -> void:
+	var keep := _mode
+	_mode = M_STONE
+	_wall(_w(u0, back), _w(u1, back), y0, y1, _b, recess, u0)
+	_wall(_w(u0, back), _w(u0, front), y0, y1, _a, recess, u0)
+	_wall(_w(u1, front), _w(u1, back), y0, y1, -_a, recess, u1)
+	_kquad(u0 + 0.8, u1 - 0.1, y0 + 0.1, y1 - 0.05, back + 0.04, frame)
+	_kquad(u0 + 0.9, u1 - 0.2, y0 + 0.2, y1 - 0.15, back + 0.09, glass, pane)
+	_mode = keep
 
 
 # --- lean parts II (2026-11-28): Warsaw's building types in flat layers --------------------------

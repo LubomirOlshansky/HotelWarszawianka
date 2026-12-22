@@ -42,6 +42,7 @@ const LaneGraph := preload("res://scripts/lane_graph.gd")
 const CourierRace := preload("res://scripts/courier_race.gd")
 const Zaglebie := preload("res://scripts/zaglebie.gd")
 const Upgrades := preload("res://scripts/upgrades.gd")  # Mirek's warm bag
+const FrontKit := preload("res://scripts/front_kit.gd")
 const RouteLine := preload("res://scripts/route_line.gd")
 const Notebook := preload("res://scripts/notebook.gd")
 const PhoneRules := preload("res://scripts/phone_rules.gd")
@@ -91,12 +92,17 @@ const FIRST_DOOR_REACH := 4.0
 const FIRST_STREET := "Marszałkowska"
 const FIRST_ROAD := 300.0
 ## F 2026-12-10 (docs/design/discover-jobs.md): orders only where the city is well built. The stands
-## file says which map stands close (kiosk kept, no ring, no map mark, no orders) and which stands are
+## file says which map stands close (shop kept, no ring, no map mark, no orders) and which stands are
 ## new; a map stand within CLOSED_R m of a `closed` point is closed.
 const STANDS_PATH := "res://data/kebab_stands.json"
 const CLOSED_R := 30.0
 ## The stands file this game reads (checks set "" for the map's stands all open).
 var stands_path := STANDS_PATH
+## F 2026-12-22 ("integrate them with some building"): the stands' real shop fronts, the `kebab` rows of the
+## store table (tools/chain_stores.py; map_builder.gd draws them on their walls). A stand with a front has no
+## kiosk: it stands at the shop's door (`pav`); its ring on the road stays where it was. Read only
+## with the game's stands file (the checks' rigs with stands_path "" keep plain booths).
+const FRONTS_PATH := "res://data/chain_stores.json"
 ## Discover jobs PR 2: how well built the way to a door is (job_places.gd), built at setup from the
 ## map's sites; `_pick_address` prefers the doors reached through the modelled city.
 var places: JobPlaces = JobPlaces.new()
@@ -228,10 +234,10 @@ var _said_order := false
 var _ghost = null
 var _slide := false
 var _stall := 0.0
-var _ring_mats := {}
 var _stand_halo: ArrayMesh
 var _halo_mat: ShaderMaterial
 var _places_shown := false
+var _places_safe := Access.color_safe  # what the places' circles are drawn for
 ## The free-ride boat's mooring (boat_race.gd fleet_spot(1), set by main.gd; INF: none) and its mark's colour.
 var boat_spot := Vector2.INF
 const BOAT_COLOUR := Color("#1f4fa8")
@@ -339,7 +345,7 @@ func setup(world: Node3D) -> void:
 	_rng.randomize()
 	_route = RouteLine.new(graph)
 	var t0 := Time.get_ticks_msec()
-	var stand_mesh := Props.kebab_stand()
+	var stand_mesh := FrontKit.kebab_booth()
 	_stand_halo = Props.halo(7.5, Color(1.0, 0.5, 0.25, 0.5))
 	_halo_mat = Props.glow_material(true)
 	var origin: Array = map_data.get("origin", [52.234, 21.024])
@@ -354,12 +360,11 @@ func setup(world: Node3D) -> void:
 	pois.append_array(Zaglebie.extra_pois(origin))
 	var rules := stand_rules(origin, stands_path)
 	pois.append_array(rules["new"])
-	var closed: PackedVector2Array = rules["closed"]
+	var fronts := stand_fronts() if stands_path != "" else {}
 	for p in pois:
 		match String(p["k"]):
 			"kebab":
-				var q: Dictionary = p.duplicate()
-				q["open"] = not is_closed(Vector2(float(p["x"]), float(p["z"])), closed)
+				var q := stand_poi(p, rules, fronts)
 				_add_stand(q, stand_mesh, world)
 			"station":
 				_add_station(p, world)
@@ -380,6 +385,9 @@ func setup(world: Node3D) -> void:
 			(Time.get_ticks_usec() - tp) / 1000])
 	_zag_row = Zaglebie.row_at(origin)
 	_build_stand_tiles()
+	for i in _stands.size():
+		if _stands[i].has("own_name"):
+			name_stand(i, _stands[i]["own_name"], "")
 	_name_zaglebie()
 	for s in _stands:
 		s["across"] = _district_near(Vector2(s["ring"].x, s["ring"].z)) == "praga"
@@ -419,12 +427,13 @@ func setup(world: Node3D) -> void:
 static func stand_rules(origin: Array, path := STANDS_PATH) -> Dictionary:
 	var closed := PackedVector2Array()
 	var added: Array[Dictionary] = []
+	var gone := PackedVector2Array()
 	if path == "":
-		return {"closed": closed, "new": added}
+		return {"closed": closed, "gone": gone, "new": added}
 	var data: Variant = JSON.parse_string(FileAccess.get_file_as_string(path)) if FileAccess.file_exists(path) else null
 	if not data is Dictionary:
 		push_warning("jobs: the stands file %s is missing or not JSON; every map stand stays open" % path)
-		return {"closed": closed, "new": added}
+		return {"closed": closed, "gone": gone, "new": added}
 	var rows_c: Variant = data.get("closed", [])
 	var rows_n: Variant = data.get("new", [])
 	for c: Variant in (rows_c if rows_c is Array else []):
@@ -440,7 +449,50 @@ static func stand_rules(origin: Array, path := STANDS_PATH) -> Dictionary:
 			continue
 		var at := Notebook.project(origin, ll[0], ll[1])
 		added.append({"k": "kebab", "x": at.x, "z": at.y, "door": [at.x, at.y], "w": float(n.get("w", 5.5)), "id": String(n["id"])})
-	return {"closed": closed, "new": added}
+	var rows_g: Variant = data.get("gone", [])
+	for g: Variant in (rows_g if rows_g is Array else []):
+		var ll := _row_ll(g)
+		if not ll.is_empty():
+			gone.append(Notebook.project(origin, ll[0], ll[1]))
+	return {"closed": closed, "gone": gone, "new": added}
+
+
+## The stands' shop fronts by their poi's place (map m): {at (the door, 1 m out from the glass), n (out of
+## the wall), name}; and the booths' names and looks, {name, look}. A missing table
+## leaves plain booths.
+static func stand_fronts() -> Dictionary:
+	var out := {}
+	var data: Variant = JSON.parse_string(FileAccess.get_file_as_string(FRONTS_PATH)) if FileAccess.file_exists(FRONTS_PATH) else null
+	if not data is Dictionary:
+		push_warning("jobs: %s is missing or broken; the kebab stands are plain booths" % FRONTS_PATH)
+		return out
+	for r: Dictionary in data.get("stores", []):
+		if str(r.get("chain", "")) != "kebab":
+			continue
+		if str(r["state"]) == "placed":
+			out[Vector2(r["poi"][0], r["poi"][1])] = {"at": Vector2(r["door"][0], r["door"][1]), "n": Vector2(r["n"][0], r["n"][1]), "name": str(r["fit"].get("name", ""))}
+		else:
+			var fit: Dictionary = r.get("fit", {})
+			out[Vector2(r["x"], r["z"])] = {"name": str(fit.get("name", "")), "look": str(fit.get("look", "red"))}
+	return out
+
+
+## A kebab poi ready for `_add_stand`: open or not, drawn or not (`gone`), and its shop front.
+static func stand_poi(p: Dictionary, rules: Dictionary, fronts: Dictionary) -> Dictionary:
+	var q: Dictionary = p.duplicate()
+	var here := Vector2(float(p["x"]), float(p["z"]))
+	q["gone"] = is_closed(here, rules["gone"])
+	q["open"] = not bool(q["gone"]) and not is_closed(here, rules["closed"])
+	q["front"] = {} if p.has("zag") else front_at(fronts, here)
+	return q
+
+
+## The front (or the booth's card) of the stand whose poi is at `at`, {} for none.
+static func front_at(fronts: Dictionary, at: Vector2) -> Dictionary:
+	for k: Vector2 in fronts:
+		if k.distance_to(at) < 1.5:
+			return fronts[k]
+	return {}
 
 
 ## A stands-file row's [lat, lon], or [] when the row isn't a dictionary with two numbers there.
@@ -461,7 +513,7 @@ static func is_closed(at: Vector2, closed: PackedVector2Array) -> bool:
 	return false
 
 
-## Stand i gives orders (false: a closed stand, its kiosk only).
+## Stand i gives orders (false: a closed stand, its shop front only).
 func stand_open(i: int) -> bool:
 	return i >= 0 and i < _stands.size() and bool(_stands[i].get("open", true))
 
@@ -487,7 +539,8 @@ func clear_stands() -> void:
 	_build_stand_tiles()
 
 
-## The generic stands' kiosks: one MultiMesh per 512 m tile (made again when a stand is named).
+## The booths nobody named (a check's rig, a stand without a card): one MultiMesh per 512 m tile (made
+## again when a stand is named). The game's own map leaves none: check_delivery's fronts.
 func _build_stand_tiles() -> void:
 	for t in _stand_tiles:
 		t.queue_free()
@@ -496,7 +549,7 @@ func _build_stand_tiles() -> void:
 		return
 	var tiles := {}
 	for st in _stands:
-		if st["name"] != "":
+		if st["name"] != "" or bool(st.get("gone", false)) or bool(st.get("pav", false)):
 			continue
 		var o: Vector3 = (st["xf"] as Transform3D).origin
 		var key := Vector2i(floori(o.x / 512.0), floori(o.z / 512.0))
@@ -517,7 +570,7 @@ func _build_stand_tiles() -> void:
 		var mmi := MultiMeshInstance3D.new()
 		mmi.name = "KebabStands"
 		mmi.multimesh = mm
-		mmi.material_override = Models.material()
+		mmi.material_override = _booth_material()
 		mmi.physics_interpolation_mode = Node.PHYSICS_INTERPOLATION_MODE_OFF
 		# A small prop's sun shadow: on High only, as the map's small casters (main.gd _apply_extras).
 		mmi.add_to_group("small_casters", true)
@@ -525,10 +578,28 @@ func _build_stand_tiles() -> void:
 		_stand_tiles.append(mmi)
 
 
-## Where the stands are (their kiosks), in their order.
+## The booths wear the fronts' material (the sign faces light up, the ghost cuts them) when the map has one.
+func _booth_material() -> Material:
+	var m: Material = map.get("chain_front_material") if map != null else null
+	return m if m != null else Models.material()
+
+
+## The stand whose own sign says `words` (-1: none). A sign, not a distance: a shop's door may be nearer to the
+## next stand's place than that stand is.
+func stand_named(words: String) -> int:
+	for i in _stands.size():
+		if _stands[i]["name"] == words:
+			return i
+	return -1
+
+
+## Where the stands are (their shops' doors or booths), in their order; a `gone` one is out of anyone's reach.
 func stand_points() -> PackedVector2Array:
 	var out := PackedVector2Array()
 	for st in _stands:
+		if bool(st.get("gone", false)):
+			out.append(Vector2(1.0e6, 1.0e6))
+			continue
 		out.append(Vector2(st["at"].x, st["at"].z))
 	return out
 
@@ -538,13 +609,20 @@ func stand_points() -> PackedVector2Array:
 func stand_frames() -> Array:
 	var out: Array = []
 	for st in _stands:
+		if bool(st.get("gone", false)):
+			out.append([Vector3(1.0e6, 0.0, 1.0e6), 0.0])  # nobody waits where no stand is
+			continue
 		out.append([st["at"], (st["xf"] as Transform3D).basis.get_euler().y])
 	return out
 
 
-## Stand i gets a name board under KEBAB (props.gd named_kebab_stand) and its vendor's tag.
+## Stand i gets a name board under KEBAB and its vendor's tag.
 func name_stand(i: int, words: String, line_tag: String) -> void:
-	if i < 0 or i >= _stands.size() or _stands[i]["name"] != "":
+	if i < 0 or i >= _stands.size():
+		return
+	if _stands[i]["name"] == words and _stands[i]["tag"] == "":
+		_stands[i]["tag"] = line_tag  # its own front already says so (the store table)
+	if _stands[i]["name"] != "":
 		return
 	_stands[i]["name"] = words
 	_stands[i]["tag"] = line_tag
@@ -553,8 +631,8 @@ func name_stand(i: int, words: String, line_tag: String) -> void:
 		return
 	var mi := MeshInstance3D.new()
 	mi.name = "NamedStand"
-	mi.mesh = Props.named_kebab_stand(words)
-	mi.material_override = Models.material()
+	mi.mesh = FrontKit.kebab_booth(words, String(_stands[i].get("look", "red")))
+	mi.material_override = _booth_material()
 	mi.add_to_group("small_casters", true)
 	(_stands[i]["node"] as Node3D).add_child(mi)
 	_build_stand_tiles()
@@ -614,25 +692,31 @@ func _add_stand(p: Dictionary, _mesh: ArrayMesh, world: Node3D) -> void:
 	var side: Vector2 = k["side"]
 	# A Zagłębie pavilion (`pav`): the row's building is the shop, so the stand sits at its door
 	# on the pavement with no kiosk of its own (no mesh, no body).
-	var pav := bool(p.get("pav", false))
-	if pav:
+	var front: Dictionary = p.get("front", {})
+	var gone := bool(p.get("gone", false))
+	var pav := bool(p.get("pav", false)) or front.has("at")
+	if front.has("at"):
+		spot = front["at"]
+	elif pav:
 		spot = Vector2(door[0], door[1])
 	var ring2: Vector2 = k["centre"] + side * maxf(half - 2.0, 0.0)
 	var ring3 := Vector3(ring2.x, _road_y(ring2, k["edge"]), ring2.y)
 	var at := Vector3(spot.x, map.terrain_height(spot.x, spot.y), spot.y)
 	var yaw := atan2(side.x, side.y)  # the counter faces the road
+	if front.has("n"):
+		yaw = atan2(-front["n"].x, -front["n"].y)  # the shop faces the way its wall does
 	var node := Node3D.new()
 	# Loop MW-2 (parodies.md 6.1): the stand's kiosk is drawn by its tile's MultiMesh
 	# (_build_stand_tiles); a named stand gets a mesh of its own (name_stand).
 	# Solid: the car stops at the kiosk.
-	if not pav:
+	if not pav and not gone:
 		var body := StaticBody3D.new()
 		body.set_meta(&"solid", &"small_building")
 		var shape := CollisionShape3D.new()
 		var box := BoxShape3D.new()
-		box.size = Vector3(3.1, 2.6, 2.1)
+		box.size = FrontKit.BOOTH
 		shape.shape = box
-		shape.position.y = 1.3
+		shape.position.y = FrontKit.BOOTH.y * 0.5
 		body.add_child(shape)
 		node.add_child(body)
 	# The board's glow at night.
@@ -642,8 +726,11 @@ func _add_stand(p: Dictionary, _mesh: ArrayMesh, world: Node3D) -> void:
 	halo.position = Vector3(0, 3.9, 0)
 	halo.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	halo.visible = false
-	halo.add_to_group("night_lights")
-	node.add_child(halo)
+	if gone:
+		halo.free()
+	else:
+		halo.add_to_group("night_lights")
+		node.add_child(halo)
 	world.add_child(node)
 	node.global_position = at
 	node.rotation.y = yaw
@@ -653,8 +740,12 @@ func _add_stand(p: Dictionary, _mesh: ArrayMesh, world: Node3D) -> void:
 	var open := bool(p.get("open", true))
 	marker.visible = open
 	_stands.append({"open": open, "ring": ring3, "at": at, "heading": k["heading"], "node": node, "marker": marker, "cool": false,
-			"edge": k["edge"], "s": k["s"], "xf": Transform3D(Basis(Vector3.UP, yaw), at), "name": "", "tag": "",
-			"zag": String(p.get("zag", "")), "pav": pav, "id": String(p.get("id", ""))})
+			"edge": k["edge"], "s": k["s"], "xf": Transform3D(Basis(Vector3.UP, yaw), at), "name": "", "tag": "", "gone": gone,
+			"zag": String(p.get("zag", "")), "pav": pav, "id": String(p.get("id", "")), "look": String(front.get("look", "red"))})
+	if pav and front.has("at"):
+		_stands[-1]["name"] = String(front.get("name", ""))
+	elif not gone and String(front.get("name", "")) != "":
+		_stands[-1]["own_name"] = String(front["name"])
 
 
 ## The pavilion's commerce POI supplies the road point for the guided delivery ring.
@@ -712,35 +803,12 @@ func _station_near(at: Vector2) -> bool:
 	return false
 
 
-## A ring on the road: "pull in here" (the stand's own sign and the minimap mark
-## the place from afar).
+## A circle on the road: "pull in here" (beacon.gd's own; the stand's sign and the minimap mark the
+## place from afar). Dashed under colour-safe: something to pick up.
 func _marker(tint: Color, radius: float) -> Node3D:
-	var root := Node3D.new()
-	if not _ring_mats.has(tint):
-		var m := StandardMaterial3D.new()
-		m.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
-		m.albedo_color = tint
-		_ring_mats[tint] = m
-	var st := SurfaceTool.new()
-	st.begin(Mesh.PRIMITIVE_TRIANGLES)
-	var n := 28
-	for i in n:
-		var a0 := TAU * i / n
-		var a1 := TAU * (i + 1) / n
-		var o0 := Vector3(cos(a0), 0.0, sin(a0))
-		var o1 := Vector3(cos(a1), 0.0, sin(a1))
-		var y := Vector3(0, 0.4, 0)
-		# Dashed: every other segment, so it reads as a pull-in bay, not a beacon.
-		if i % 2 == 1:
-			continue
-		for v in [o0 * radius, o1 * radius, o0 * (radius - 0.5), o1 * radius, o1 * (radius - 0.5), o0 * (radius - 0.5)]:
-			st.add_vertex(v + y)
-	var dashes := MeshInstance3D.new()
-	dashes.mesh = st.commit()
-	dashes.material_override = _ring_mats[tint]
-	dashes.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-	root.add_child(dashes)
-	return root
+	var circle := Beacon.Circle.new()
+	circle.draw(tint, radius, Beacon.Pattern.DASHED)
+	return circle
 
 
 ## The road surface at a point beside lane graph edge e: its own deck (loop 3a, R8: never
@@ -1034,8 +1102,12 @@ func offer_places(pickup := false) -> Array:
 	return out
 
 
-## Rings, columns and minimap squares for the job places while nothing else runs.
+## Circles and minimap squares for the job places while nothing else runs.
 func _show_places(on: bool, again := false) -> void:
+	if _places_safe != Access.color_safe:  # switched in Settings: the circles change shape
+		_places_safe = Access.color_safe
+		for place: Dictionary in _stands + _stations:
+			(place["marker"] as Beacon.Circle).refresh()
 	if on == _places_shown and not again:
 		return
 	_places_shown = on

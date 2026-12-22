@@ -12,7 +12,8 @@ extends RefCounted
 ## "pin" and "trip": a chosen map entry and an available pickup, "jobs_done": int,
 ## "story": {} or {"id", "title": [pl, en], "friend": [pl, en], "n", "of"} (the story's
 ## next chapter), "garage_buy": [] or [pl, en] (a thing at Mirek's the wallet can pay for now),
-## "missed": [{"tag", "who"}] (the director's inbox, oldest first)}.
+## "missed": [{"tag", "who"}] (the director's inbox, oldest first), "missed_off": the tags among them that
+## cannot be called back now}.
 ## Model: {"title": [pl, en], "story": a dedicated chapter ticket, "next": the optional destination,
 ## "missed": [{"tag", "who", "title", "sub"}] (newest first, at most MISSED_ROWS), "apps": [app]}, an app
 ## {"key", "title": [pl, en], "sub": [pl, en], "colour", "enabled": bool}.
@@ -246,7 +247,8 @@ static func missed_of(facts: Dictionary) -> Array:
 	var story_calls := str(story.get("action", "call")) in ["call", "callback", "retry", "resume"]
 	var story_id := str(story.get("id", ""))
 	var box: Array = (facts.get("missed", []) as Array).filter(func(entry: Dictionary) -> bool:
-		return not story_calls or story_id == "" or entry.get("story", "") != story_id)
+		return not (facts.get("missed_off", []) as Array).has(entry.get("tag", "")) \
+				and (not story_calls or story_id == "" or entry.get("story", "") != story_id))
 	for i in range(box.size() - 1, -1, -1):
 		if out.size() >= MISSED_ROWS:
 			break
