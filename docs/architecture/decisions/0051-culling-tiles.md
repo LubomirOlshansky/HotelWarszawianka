@@ -2,7 +2,7 @@
 
 - Status: accepted
 - Date: 2026-12-22
-- PRs: #NNNN
+- PRs: #1868
 - Area: performance
 - Owner: game/scripts/chunked_surface.gd (TILE), game/scripts/map_builder.gd (INSTANCE_CELL), game/scripts/places.gd (CELL)
 - Guards: sectorweight, streaming, sectororder, hud
@@ -35,7 +35,22 @@ whole (cutting those too doubles the meshes to save 3 % more); 64 m tiles add ov
 
 ## Consequences
 
-MEASURED
+Nine fixed cameras, High, summer, clear, no traffic, the prebuilt city, all passes (cloud, 1266x585).
+The city's pixels are the same before and after; only the radio's cards differ.
+
+| View (its height) | Draws by day | Triangles by day, thousand | by night |
+| --- | --- | --- | --- |
+| Centrum, 40 m | 139 to 159 | 1791 to 911 (-49 %) | 1083 to 471 (-57 %) |
+| Centrum, 80 m | 160 to 199 | 1953 to 1203 (-38 %) | 1099 to 614 (-44 %) |
+| Old Town, 80 m | 144 to 155 | 1112 to 541 (-51 %) | 692 to 254 (-63 %) |
+| Spawn, 80 m | 109 to 140 | 1281 to 872 (-32 %) | 849 to 429 (-49 %) |
+| River, 80 m | 101 to 117 | 680 to 325 (-52 %) | 463 to 176 (-62 %) |
+| River, 220 m | 135 to 196 | 1135 to 778 (-31 %) | 829 to 448 (-46 %) |
+| Helicopter over Praga, 150 m | 135 to 170 | 991 to 601 (-39 %) | 703 to 339 (-52 %) |
+| Centrum, 220 m | 207 to 306 | 2909 to 2008 (-31 %) | 1748 to 1044 (-40 %) |
+| Mokotów, 80 m | 143 to 157 | 787 to 398 (-49 %) | 595 to 260 (-56 %) |
+
+The phones' gain is not measured yet: phone check 23zzoffscreen1.
 
 More nodes and saved pieces a sector (tools/sector_weight.json is recorded again), and a sector loads
 over a few more frames because its pieces go in one a frame.
