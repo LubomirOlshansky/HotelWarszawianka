@@ -209,9 +209,14 @@ func _typed_run(mb: Node3D, at: Vector2, h: float, c: Color, marks = null, bound
 
 
 func _modern_offices(map: Dictionary) -> void:
+	# The LoD2 survey is the map pack (derived, not in a plain CI checkout): like
+	# check_front_bodies, say it skipped instead of failing when it is absent.
+	if not FileAccess.file_exists("res://map/lod2.json") or not FileAccess.file_exists("res://map/lod2.bin"):
+		print("check_house_types: modern offices skipped (no map/lod2.*; tools/map_pack.py fetch)")
+		return
 	var parsed = JSON.parse_string(FileAccess.get_file_as_string("res://map/lod2.json"))
-	if not parsed is Dictionary or not FileAccess.file_exists("res://map/lod2.bin"):
-		_expect(false, "modern office evidence needs the LoD2 survey")
+	if not parsed is Dictionary:
+		_expect(false, "modern office evidence needs a readable LoD2 survey")
 		return
 	var lod2: Dictionary = parsed
 	var Builder: GDScript = load("res://scripts/map_builder.gd")
