@@ -35,7 +35,13 @@ No floating things, almost no glow. Tried in the real game by day and by night:
 The race circle in these pictures (and in round 2) is drawn at 9 m, today's is 14 m; the build keeps the size of the real stop area.
 Not tested: movement, reading at speed, the phone.
 
-Waiting on F's pick. The rest of this page is round 1.
+**F picked 2, Low light (22 Dec).** Built in `beacon.gd` (`Circle`) and `shaders/place_circle.gdshader`:
+- one mesh, one shared material, one draw call a circle (before: ring and column, two);
+- colours stay each job's own, because the arrow, the maps and the hints name them; the main mission's start turns gold with a higher wall;
+- colour-safe: gaps for something to pick up, white blocks for a race, a blue circle for a success;
+- by night the wall adds its light, by day it covers a little of the street.
+
+The rest of this page is round 1.
 
 ## What the game draws today
 
