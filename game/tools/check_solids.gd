@@ -289,7 +289,10 @@ const TOTAL := 43589
 ## (4 + 6 edges), two faces an edge: 42971 → 42959, `--record`, the runtime and the baked sectors the same.
 ## 2026-12-22 the car park by Młotek (tools/mlotek_carpark.py): 73 parked cars of 8 faces in (0, 0), nothing
 ## else moves (per class against main b05e2c1): 42971 → 43555, `--record`; CI's fresh bake compares the paths.
-const TOTAL_TYPED := 43555
+## 2026-12-22 Młotek and its yard (#1884), with #1867 under it, per class against main 64f7504, all in (0, 0): walls
+## 648 → 474 (nine wall lines gone, three now low rails: city_barriers.gd SITE_WALLS), landmarks 640 → 636 (Smolna 10
+## -12, Młotek's outline and white wall +8): 43555 → 43377, `--record`, the runtime and the baked sectors the same.
+const TOTAL_TYPED := 43377
 
 var problems: Array[String] = []
 var verbose := false
