@@ -264,7 +264,10 @@ void fragment() {
 					// hi until a closer sample passes the same depth window.
 					float lo = max(t - step_t, 0.0);
 					float hi = t;
-					for (int b = 0; b < (lens ? 0 : reflect_refine); b++) {
+					for (int b = 0; b < reflect_refine; b++) {
+						if (lens) {
+							break;  // its steps bend on the screen: the coarse hit is enough
+						}
 						float mid = 0.5 * (lo + hi);
 						vec2 muv = SCREEN_UV + duv * mid + vec2(wobble, 0.0);
 						float gap = c - r_view.z * mid - linear_depth(muv, INV_PROJECTION_MATRIX);
