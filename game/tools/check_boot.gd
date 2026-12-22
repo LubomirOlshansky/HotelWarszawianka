@@ -98,7 +98,9 @@ func _title_header() -> void:
 				"%s title header fits above the tip and inside the safe area" % size)
 		if size == Vector2i(2535, 1170):
 			_expect(logo == Rect2(Vector2(874.5, 18.0), Vector2(786.0, 786.0 / 2.285))
-					and language == Rect2(1887.0, 30.0, 648.0, 132.0), "19.5:9 keeps the iPhone header geometry")
+					and language == Rect2(size.x - 648.0 - Title.SIDE_MARGIN * title._pt, 30.0, 648.0, 132.0), "19.5:9 keeps the iPhone header geometry")
+		_expect(language.end.x <= size.x - Title.SIDE_MARGIN * title._pt + 0.5, "%s the languages touch the side of the screen" % size)
+	_expect(Title.SIDE_MARGIN == load("res://scripts/screen_points.gd").MENU_MARGIN, "the title's side margin is the menus' (MENU_MARGIN)")
 	vp.free()
 
 

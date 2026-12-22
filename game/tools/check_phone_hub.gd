@@ -95,6 +95,7 @@ func _initialize() -> void:
 	await _modal_input(m)
 	await _phone_edges()
 	await _trip_decisions()
+	await _standing_search()
 	if _problems == 0:
 		print("check_phone_hub: OK")
 		quit(0)
@@ -121,6 +122,13 @@ func _co_teraz_rules() -> void:
 	_expect(top.story.id == "padel" and top.next.kind == "pin" and top.missed == m.missed,
 			"the v3 route ticket and inbox remain below STORY")
 	_expect(Rules.next_of({"trip": trip}).sub[1].contains("120 m"), "short trip after the shop")
+	# One next step for every screen: the story first, even with a pin; then the job, with its road metres.
+	var told := {"id": "tajny", "n": 1, "of": 7, "title": ["A", "A"], "friend": ["Kebabulo", "Kebabulo"], "action": "call"}
+	_expect(Rules.next_step({"story": told, "trip": trip}).line[1] == "Call Kebabulo", "next step: the story comes first")
+	var grounded := Rules.next_step({"story": told.merged({"action": "blocked", "reason_key": "story_land"}, true), "trip": trip})
+	_expect(not grounded.ready and grounded.sub[1] == "Land to call." and grounded.line[1].contains("Land to call."), "next step: a blocked call says why")
+	for held: Dictionary in [{"story": told, "story_held": true, "trip": trip}, {"story": told.merged({"action": "complete"}, true), "trip": trip}]:
+		_expect(Rules.next_step(held).kind == "trip" and Rules.next_step(held).line[1].contains("120 m"), "next step: the nearest job by road")
 	var g := Rules.model({"busy": false, "garage_buy": ["Nitro", "Nitro"], "trip": trip})
 	_expect(str(g["next"].get("kind", "")) == "garage" and str(g["next"]["title"][1]).contains("Nitro"), "no chapter left: an upgrade Mirek can sell: %s" % [g["next"]])
 	_expect(Rules.model({"busy": false})["next"].is_empty(), "nothing to suggest: no row")
@@ -288,7 +296,8 @@ func _handset_bounds(hub: PhoneHub, at: String) -> void:
 			var words := 0
 			for word: String in c.text.split(" ", false):
 				words += int(word.to_upper() != word.to_lower())
-			var floor_pt := UiKit.T_LABEL if c.uppercase and words in [1, 2, 3] else UiKit.T_META
+			var tile := str(c.get_parent().get_parent().name).begins_with("app_") or str(c.get_parent().name).begins_with("app_")
+			var floor_pt := UiKit.T_FINE if tile else UiKit.T_LABEL if c.uppercase and words in [1, 2, 3] else UiKit.T_META
 			_expect(c.get_theme_font_size("font_size") >= UiKit.px(floor_pt * Access.text_scale, density),
 					"%s: '%s' is below its text floor" % [at, c.text])
 
@@ -1205,6 +1214,60 @@ func _phone_edges() -> void:
 	_expect(not hub.is_open() and not paused, "PH-04: ui_cancel closes home and releases PHONE pause")
 	hub.close()
 	game.free()
+	vp.queue_free()
+	await process_frame
+
+
+class CountingPhone extends "res://scripts/phone.gd":
+	var searches := 0
+
+	func busy() -> bool:
+		return false
+
+	func _can_search() -> bool:
+		return true
+
+	func facts(_remember := true, search := true) -> Dictionary:
+		searches += int(search)
+		var f := {"story_held": true}
+		if search:
+			f["trip"] = {"id": "kebab", "colour": Color.RED, "road": 417.0, "pl": "Kebab · Aleje", "en": "Kebab · Aleje", "at": Vector2.ONE}
+		return f
+
+
+## The driving line's job search (about 10 ms) runs once where the car stands, and again only after it
+## has moved: at a standstill it used to repeat every NEXT_LINE_MS (audit of PR 1850, 2026-12-22).
+func _standing_search() -> void:
+	var vp := SubViewport.new()
+	root.add_child(vp)
+	var hud := Hud.new()
+	vp.add_child(hud)
+	var car := Node3D.new()
+	vp.add_child(car)
+	var main := _stub("Node", "var car: Node3D\nvar flying := false\nfunc _vehicle_position() -> Vector3:\n\treturn car.global_position") as Node
+	main.set("car", car)
+	var phone := CountingPhone.new(main)
+	phone.hud = hud
+	hud._phone_button.visible = true
+	var look := func() -> Array:
+		phone._line_ms = -CountingPhone.NEXT_LINE_MS
+		return phone.next_line(true)
+	hud._kmh = 0
+	var first: Array = look.call()
+	for i in 5:
+		_expect(look.call() == first and not first.is_empty(), "standing still keeps the NEXT line")
+	_expect(phone.searches == 1, "standing still searches for the job once, not %d times" % phone.searches)
+	hud._kmh = 40
+	car.position.x = 30.0
+	look.call()
+	_expect(phone.searches == 1, "no search on the move")
+	hud._kmh = 0
+	look.call()
+	_expect(phone.searches == 2, "a stop somewhere else searches again")
+	phone.next_line(false)
+	look.call()
+	_expect(phone.searches == 3, "after a job the next stop searches again")
+	main.free()
 	vp.queue_free()
 	await process_frame
 

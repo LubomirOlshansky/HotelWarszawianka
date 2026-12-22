@@ -90,7 +90,10 @@ const TOAST_W := 420.0
 const T_BODY := 15.0
 const T_META := 14.0
 const T_SUB := 13.0
-const T_LABEL := 11.0
+const T_LABEL := 13.0
+## The smallest size there is (Apple's floor): a tile's caption where 13 would not fit (the phone's
+## app names, the garage's prices, the chair race's fixed boxes) and the test cards. Everything else starts at T_LABEL.
+const T_FINE := 11.0
 
 const R_SMALL := 6.0
 const R_CARD := 12.0
@@ -126,7 +129,7 @@ const NAV_TIP := Color("#ffbf47")
 const NAV_CAR := Color("#ff4f6d")
 
 ## v2 type sizes (points). T_META (14, the floor for any reading text) and T_HINT (18, anything read
-## while driving) are declared once, above; T_LABEL (11) stays only for caps labels of one to three words.
+## while driving) are declared once, above; T_LABEL (13) is for caps labels of one to three words.
 const T_NAME := 17.0
 const T_SCREEN := 20.0
 const T_SPEED := 26.0
@@ -452,6 +455,14 @@ static func pill_text(b: Button) -> String:
 	if b.has_meta("pill") and b.get_child_count() > 0:
 		return (b.get_child(0) as Label).text.to_upper()
 	return b.text
+
+
+## Other words on a `pill_button` (its label carries them; the button's own text stays empty).
+static func pill_say(b: Button, word: String) -> void:
+	if b.has_meta("pill") and b.get_child_count() > 0:
+		(b.get_child(0) as Label).text = word
+	else:
+		b.text = word
 
 
 ## A `pill_button`'s words: dark on the chosen gold, `ink` on the others.

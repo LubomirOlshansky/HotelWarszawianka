@@ -2291,6 +2291,23 @@ func _check_ring_late_exits() -> void:
 	bank.free()
 
 
+## A night race lost off the podium eases the next one, as on the street ladder; a win puts it back.
+func _race_ease_follows(bank: Node) -> void:
+	var m := _m
+	var eases := []
+	for p in [5, 4, 2, 1, 5]:
+		_jump("race")
+		eases.append(m._race.racers[0].ease)
+		m._race_done(p)
+		m._race_done(p)  # the finish counts once
+		_hud.abort_pressed.emit()
+	var base := Meet.Ladder.race_ease(Meet.Ladder.level_of(m.settings), 0)
+	var want := [0, 1, 2, 2, 0].map(func(n: int) -> float: return base + Meet.Ladder.ease_of(n))
+	for i in want.size():
+		_ok(is_equal_approx(eases[i], want[i]), "night race %d: the pack's ease is %.2f, want %.2f" % [i, eases[i], want[i]])
+	_ok(bank.meet_races_lost() == 1, "the streak starts again after a win (%d)" % bank.meet_races_lost())
+
+
 ## Reopening before and after the stadium fine keeps the current route, stake and one race payment.
 func _check_race_restart() -> void:
 	var m := _m
@@ -2308,6 +2325,7 @@ func _check_race_restart() -> void:
 	bank.save()
 	var reboot := _reload_rematch(bank)
 	_check_stadium_recovered(before_restore, "before reopening after the race")
+	_ok(bank.meet_races_lost() == 0, "a podium leaves the night races lost in a row alone")
 	_until(func() -> bool: return m.busy(), Activity.RESUME_SETTLE + 2.0)
 	_ok(m.meet_i == 1 and m.pot == stake
 			and reboot.respect == respect and int(reboot.jobs.get("meet_race", 0)) == races,
@@ -2350,6 +2368,7 @@ func _check_race_restart() -> void:
 	_ok(fresh.respect == respect + int(Meet.place_pay(2)[1]),
 			"NM06: after an explicit quit, a new night can pay its race")
 	_hud.abort_pressed.emit()
+	_race_ease_follows(fresh)
 	_director.wallet = _wallet
 	m.wallet = _wallet
 	fresh.free()
@@ -2958,6 +2977,10 @@ func _check_b23_neighbours() -> void:
 	_ok(glows == [0, 1, 2, 3, 4, 5, 6, 7] and internal.slice(0, 6) == ["racer 0", "racer 1", "racer 2", "racer 3", "racer 4", "racer 5"]
 			and internal[6] == Meet.FRIEND and internal[7] == Meet.DRIFTER and Meet.GLOWS.size() == 8,
 			"B23_neighbours: the racers keep their internal names, order and glow slots (%s)" % str(internal))
+	var dots := {}
+	for c: Color in Meet.GLOWS:
+		dots[c.to_html()] = true
+	_ok(dots.size() == Meet.GLOWS.size(), "every racer has a colour of its own on the maps")
 	# remaining_from's fallback (no lane within its snap) is told from a real gap.
 	var race: Meet.PackRace = _m._race
 	var far := race.goal + Vector3(5000.0, 0.0, 5000.0)
