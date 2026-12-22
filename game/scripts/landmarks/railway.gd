@@ -744,15 +744,16 @@ var _pow_west := Vector2.ZERO  # the entrance side in the frame's (u, v), a unit
 # The 2026-12-22 pass against the 3D Tiles top view and the entrance photos: the roof is dark
 # weathered membrane from above (it was white), its underside stays pale, and the west (entrance)
 # edge sags between its corners while the south edge stays straight (F, 2026-11-13).
-const POW_ROOF_TOP := Color("#57534d")
+const POW_ROOF_TOP := Color("#7d736b")
 const POW_ROOF_SAG := 1.0
 const POW_FASCIA_R := 0.16
 # The hall's night is one regular grid of panes, so a film can play them one by one
 # (`powisle_lights`): columns of about POW_PANE_W, a door row and a clerestory row.
 const POW_PANE_W := 1.8
 const NO_UV := Vector2(-1, -1)
+const POW_SIGN_SHIFT := 0.17     # of the face's length
 const POW_SILL := 1.3           # the stone wall under the north and south glass
-const POW_STONE_PALE := Color("#8f8b83")
+const POW_STONE_PALE := Color("#706c65")
 const POW_DOOR_H := 2.45
 const POW_DOORS := [0.36, 0.64]         # where the two doors stand along the entrance face
 const POW_DOWNLIGHT_STEP := 2.4
@@ -763,10 +764,10 @@ const POW_POST_STEP := 14.0             # the platform lamp posts beyond the can
 const POW_NIGHT_ONLY := 0.125
 const POW_ROOM_PROUD := 0.035
 # Glow = colour x 2.4: brown at the floor, amber at the middle, cream under the roof.
-const POW_FADE := [[0.0, 0.5, Color(0.12, 0.065, 0.035)], [0.5, 1.0, Color(0.21, 0.115, 0.05)],
-		[1.0, 1.6, Color(0.31, 0.18, 0.075)], [1.6, 2.4, Color(0.40, 0.25, 0.11)],
-		[2.4, 3.2, Color(0.44, 0.31, 0.16)], [3.2, 4.2, Color(0.47, 0.37, 0.22)],
-		[4.2, 8.0, Color(0.49, 0.41, 0.27)]]
+const POW_FADE := [[0.0, 0.5, Color(0.36, 0.22, 0.09)], [0.5, 1.0, Color(0.48, 0.31, 0.13)],
+		[1.0, 1.6, Color(0.62, 0.43, 0.18)], [1.6, 2.4, Color(0.74, 0.55, 0.27)],
+		[2.4, 3.2, Color(0.80, 0.64, 0.36)], [3.2, 4.2, Color(0.84, 0.72, 0.46)],
+		[4.2, 8.0, Color(0.86, 0.76, 0.54)]]
 const POW_STRIP_Y := 3.05
 const POW_ROOM_STRIP := Color(0.75, 0.68, 0.52)
 const POW_ROOM_BOARD := Color(0.36, 0.22, 0.035)
@@ -1187,7 +1188,9 @@ func _pow_room(pane: Dictionary) -> void:
 	var q: PackedVector3Array = pane["quad"]
 	var n: Vector3 = pane["normal"]
 	var seed: int = pane["side"] * 37 + pane["col"] * 11 + pane["row"] * 5
-	var lit := 0.62 + 0.52 * fposmod(seed * 0.6180339, 1.0)     # one brightness a pane
+	var lit := 0.72 + 0.42 * fposmod(seed * 0.6180339, 1.0)     # one brightness a pane
+	if pane["face"] == "E":
+		lit *= 0.24      # the narrow strip over the east block stays quiet
 	_mode = M_LAMP + POW_NIGHT_ONLY
 	# A fade in steps from the floor to the lit ceiling, in metres over the hall's floor.
 	var base: float = q[0].y - _g
@@ -1351,6 +1354,8 @@ func pow_downlights(f: Array, g: float) -> Array[Dictionary]:
 		var c1: Vector2 = corners[(i + 1) % 4]
 		var mid := (c0 + c1) * 0.5
 		var out := _a * signf(mid.x) if absf(mid.x) > absf(mid.y) else _b * signf(mid.y)
+		if out.x > 0.7:
+			continue    # no eave on the east: the roof sits on the flat block there
 		var cols := maxi(2, roundi(c0.distance_to(c1) / POW_DOWNLIGHT_STEP))
 		for k in cols:
 			var l := c0.lerp(c1, (k + 0.5) / cols)
@@ -1383,9 +1388,13 @@ func _pow_names(f: Array, g: float) -> void:
 		var out: Vector2 = face[0]
 		var along := Vector2(-out.y, out.x)
 		var k := 0.36
+		var shift := Vector2.ZERO
+		if out != entrance:
+			# Westward on the camera's face, so the gate tower does not cut the name.
+			shift = entrance * (2.0 * (iu if absf(out.dot(_a)) < 0.5 else iv) * POW_SIGN_SHIFT)
 		for word: Array in [["WARSZAWA", 1.0], ["POWIŚLE", -1.0]]:
 			var w: String = word[0]
-			var at := _o + out * (float(face[1]) + 0.25) + along * (float(word[1]) * (Neon.length_of(w) * k * 0.5 + 0.3))
+			var at := _o + shift + out * (float(face[1]) + 0.25) + along * (float(word[1]) * (Neon.length_of(w) * k * 0.5 + 0.3))
 			signs.append([w, Vector3(at.x, g + 2.75, at.y), Vector3(out.x, 0.0, out.y), k, POW_BLUE])
 	# The blue hexagon board at the left of the entrance letters.
 	var side := Vector2(-entrance.y, entrance.x)
