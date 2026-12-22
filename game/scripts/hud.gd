@@ -4780,36 +4780,71 @@ func _police_marks_on(centre: Vector2, s: float) -> void:
 ## A patrol car on the minimap: a blue shield with a white edge, its point the way the car drives. It
 ## holds still in colour and is no disc, so it never reads as a chaser (round, blue and red in turns).
 func patrol_mark(at: Vector2, dir: Vector2, a := 1.0) -> void:
-	var side := dir.orthogonal()
-	for g: Array in [[1.35, Color(1, 1, 1, a)], [1.0, Color(POLICE_BLUE, a)]]:
-		var k := float(g[0]) * pt
-		var col: Color = g[1]
-		var tip := at + dir * 5.8 * k
-		var l1 := at + (dir * 0.8 + side * 3.9) * k
-		var r1 := at + (dir * 0.8 - side * 3.9) * k
-		var l0 := at + (-dir * 4.2 + side * 3.9) * k
-		var r0 := at + (-dir * 4.2 - side * 3.9) * k
-		_tri(tip, l1, r1, col, col, col)
-		_tri(l1, l0, r1, col, col, col)
-		_tri(l0, r0, r1, col, col, col)
+	var from := _tri_cols.size()
+	_tri_stamp(&"patrol", Transform2D(dir.angle(), at))
+	_tri_fade(from, a)
 
 
 ## A roadblock: bars in red and white stripes with a dark edge along `across` (across the road): two with
 ## the way through between them (`pair`, the V of two cars), or a single car's short one.
 func roadblock_mark(at: Vector2, across: Vector2, pair: bool) -> void:
-	var up := across.orthogonal()
-	var bar := func(x0: float, x1: float, h: float, col: Color) -> void:
-		var a := at + (across * x0 + up * h) * pt
-		var b := at + (across * x1 + up * h) * pt
-		var c := at + (across * x1 - up * h) * pt
-		var d := at + (across * x0 - up * h) * pt
-		_tri(a, b, c, col, col, col)
-		_tri(a, c, d, col, col, col)
-	for from: float in ([-8.0, 2.0] if pair else [-4.0]):
-		var w := 2.0 if pair else 8.0 / 3.0
-		bar.call(from - 1.0, from + 3.0 * w + 1.0, 3.6, OUTLINE)
-		for i in 3:
-			bar.call(from + w * i, from + w * (i + 1), 2.6, UiKit.ALERT if i % 2 == 0 else Color.WHITE)
+	_tri_stamp(&"block_pair" if pair else &"block_one", Transform2D(across.angle(), at))
+
+
+## The police marks' shapes, each built once round (0, 0) at the point size `_stamps_pt` (as `_question_pts`):
+## key -> [corners, colours]. Built anew each frame they cost about twice as much (cloud CPU, #1901).
+var _stamps := {}
+var _stamps_pt := 0.0
+
+
+## The shape `key` moved to `at` into the batch; `flat`: all of it in that one colour instead of its own.
+func _tri_stamp(key: StringName, at: Transform2D, flat := Color.TRANSPARENT) -> void:
+	if _stamps_pt != pt:
+		_stamps_pt = pt
+		_stamps.clear()
+	if not _stamps.has(key):
+		var keep_pts := _tri_pts
+		var keep_cols := _tri_cols
+		_tri_pts = PackedVector2Array()
+		_tri_cols = PackedColorArray()
+		_build_stamp(key)
+		_stamps[key] = [_tri_pts, _tri_cols]
+		_tri_pts = keep_pts
+		_tri_cols = keep_cols
+	var stamp: Array = _stamps[key]
+	_tri_pts.append_array(at * (stamp[0] as PackedVector2Array))
+	var cols: PackedColorArray = stamp[1]
+	if flat.a > 0.0:
+		cols = cols.duplicate()
+		cols.fill(flat)
+	_tri_cols.append_array(cols)
+
+
+## One shape of `_stamps` round (0, 0), pointing right (+x: a patrol's way, a roadblock's line across the road).
+func _build_stamp(key: StringName) -> void:
+	match key:
+		&"patrol":
+			for g: Array in [[1.35, Color.WHITE], [1.0, POLICE_BLUE]]:
+				var k := float(g[0]) * pt
+				var col: Color = g[1]
+				var tip := Vector2(5.8, 0.0) * k
+				_tri(tip, Vector2(0.8, -3.9) * k, Vector2(0.8, 3.9) * k, col, col, col)
+				_tri_rect(Rect2(Vector2(-4.2, -3.9) * k, Vector2(5.0, 7.8) * k), col)
+		&"block_pair", &"block_one":
+			var pair := key == &"block_pair"
+			var w := 2.0 if pair else 8.0 / 3.0
+			for from: float in ([-8.0, 2.0] if pair else [-4.0]):
+				_tri_rect(Rect2(Vector2(from - 1.0, -3.6) * pt, Vector2(3.0 * w + 2.0, 7.2) * pt), OUTLINE)
+				for i in 3:
+					_tri_rect(Rect2(Vector2(from + w * i, -2.6) * pt, Vector2(w, 5.2) * pt), UiKit.ALERT if i % 2 == 0 else Color.WHITE)
+		&"limit":
+			_tri_fan(Vector2.ZERO, LIMIT_R * pt, 0.0, TAU, OUTLINE)
+			_tri_fan(Vector2.ZERO, (LIMIT_R - 1.0) * pt, 0.0, TAU, UiKit.ALERT)
+			_tri_fan(Vector2.ZERO, (LIMIT_R - 3.4) * pt, 0.0, TAU, Color.WHITE)
+		&"limit_edge":
+			_tri_fan(Vector2.ZERO, LIMIT_R * pt, 0.0, TAU, OUTLINE)
+		&"limit_disc":
+			_tri_fan(Vector2.ZERO, (LIMIT_R - 1.0) * pt, 0.0, TAU, UiKit.ALERT)
 
 
 ## The strip of road an armed radar measures (RADAR_STRIP), from the officer (z.x, z.y) against the
@@ -4831,13 +4866,13 @@ func _radar_strip(centre: Vector2, s: float, z: Vector4) -> void:
 ## The road's limit as its road sign: a white disc in a red ring; too fast (the police would stop the
 ## car), the whole disc is red and breathes (steady in the Calm setting).
 func _limit_sign(at: Vector2) -> void:
-	_tri_fan(at, LIMIT_R * pt, 0.0, TAU, OUTLINE)
-	_tri_fan(at, (LIMIT_R - 1.0) * pt, 0.0, TAU, UiKit.ALERT)
-	if _road_over:
-		if not Access.calm:
-			_tri_fan(at, (LIMIT_R - 1.0) * pt, 0.0, TAU, Color(0, 0, 0, 0.3 * (0.5 + 0.5 * sin(Time.get_ticks_msec() * 0.008))))
-	else:
-		_tri_fan(at, (LIMIT_R - 3.4) * pt, 0.0, TAU, Color.WHITE)
+	var to := Transform2D(0.0, at)
+	if not _road_over:
+		_tri_stamp(&"limit", to)
+		return
+	_tri_stamp(&"limit_edge", to)
+	var breath := 0.0 if Access.calm else 0.15 + 0.15 * sin(Time.get_ticks_msec() * 0.008)
+	_tri_stamp(&"limit_disc", to, UiKit.ALERT.darkened(breath))
 
 
 ## F 2026-11-28 ("a big mark where the player is"): the player's mark on a map, one shape for the

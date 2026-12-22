@@ -354,6 +354,7 @@ var gap_share := 0.0
 var _hides := PackedVector2Array()
 var _hide_next := 0
 var _hide_shown := PackedVector2Array()
+var _on_map := []  # the last _map_marks()
 var _still := 0.0
 var _last_seen := Vector3.ZERO
 var _rewarded := false
@@ -2380,9 +2381,11 @@ func _hud_frame() -> void:
 		_hide_shown = PackedVector2Array()
 	elif _frame % 12 == 0 or _hide_shown.is_empty():
 		_hide_shown = _hides_near(_xz(car.global_position))
-	var on_map := _map_marks()
-	hud.set_police_marks(marks, known, _hide_shown, on_map[0], on_map[1], on_map[2])
-	_road_sign(on_map[0], on_map[1])
+	# Every third frame: a patrol moves under half a point on the minimap between two of them.
+	if _frame % 3 == 0 or _on_map.is_empty():
+		_on_map = _map_marks()
+		_road_sign(_on_map[0], _on_map[1])
+	hud.set_police_marks(marks, known, _hide_shown, _on_map[0], _on_map[1], _on_map[2])
 	var lizak := Vector2.INF
 	match phase:
 		Phase.CHASE:
@@ -2428,14 +2431,15 @@ func _map_marks() -> Array:
 		var d = u.driver
 		if d == null:
 			continue
-		match u.role():
+		var role: String = u.role()
+		match role:
 			"patrol":
 				if not flying:
 					patrols.append(Vector3(d.pos.x, d.pos.z, d.yaw))
 			"roadblock", "blocker":
 				var dir := graph.direction(d.edge, d.s)
 				var yaw := atan2(-dir.x, -dir.y)
-				if u.role() == "blocker":
+				if role == "blocker":
 					blocks.append(Vector4(d.pos.x, d.pos.z, yaw, 0.0))
 				elif arms.has(d.edge):
 					var i: int = arms[d.edge]
