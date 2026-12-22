@@ -1508,6 +1508,9 @@ const RICH_BODIES := {"player_bolonez": Bolonez, "player": StripedHatch,
 ## Whether road cars take their rich body: main.gd `_set_quality` sets it from the quality (High and
 ## up). Kept here, not read from tiers.gd, so the city bake never depends on the quality tables.
 static var rich_road := true
+## --film-car (dev_flags.gd): the Bolonez wears film_car.gd's close-up body, for videos only. Nothing
+## in the game sets it.
+static var film_body := false
 ## Rich bodies already built (see player_meshes); a few paints and looks, cleared when full.
 static var _rich_cache: Dictionary = {}
 const RICH_CACHE_MAX := 8
