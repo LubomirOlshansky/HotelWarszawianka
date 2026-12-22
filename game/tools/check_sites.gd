@@ -1812,6 +1812,13 @@ func _check_zones(marks, data: Dictionary) -> void:
 	# The demolished shell at (-115.0, -837.0) sits inside Dobra 55 Stage 2 and is now replaced by dobra55.
 	if not marks.replaces(Vector2(-115.0, -837.0)) or _host_at(marks, Vector2(-115.0, -837.0), {}).get("key") != "dobra55":
 		problems.append("dobra55: the demolished box at (-115.0, -837.0) inside Stage 2 should be replaced by dobra55")
+	# Nowowiejska 37A replaces the plain map boxes inside the school + Internat zone while leaving outside neighbours untouched.
+	for at: Vector2 in [Vector2(-1449.4, 1618.1), Vector2(-1483.7, 1555.8)]:
+		if not marks.replaces(at) or _host_at(marks, at, {}).get("key") != "nowowiejska":
+			problems.append("nowowiejska: plain map box at %s should be replaced by nowowiejska" % at)
+	for at: Vector2 in [Vector2(-1457.4, 1641.0), Vector2(-1392.2, 1556.9), Vector2(-1522.3, 1597.0)]:
+		if marks.replaces(at):
+			problems.append("nowowiejska: neighbouring building at %s should not be dropped" % at)
 	# Row 99 divides one OSM shell and its four LoD2 runs at the passage between the blocks.
 	var graniczna_runs := {
 		"graniczna_a": [Vector2(-1434.52, -395.15), Vector2(-1457.92, -390.88)],

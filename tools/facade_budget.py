@@ -26,6 +26,7 @@ COST = {
     "casement_dressed": (12, 0, ""),   # frame, lip, pane, sill and a cross of bars
     "tenement_window": (20, 0, ""),    # HOOD; 16 LINTEL, 24 GABLE, 22 ARCH
     "french_balcony": (18, 0, ""),
+    "french_balcony_glass": (38, 0, ""),
     "loggia": (10, 0, ""),
     "balcony_run": (20, 0, ""),
     "balcony_pickets": (6, 2, "pickets including returns"),
