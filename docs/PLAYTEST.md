@@ -12,6 +12,7 @@ log, then fix them one by one in separate threads").
 | Static | `tools/check_roads.py`, `check_map_data.py`, the `check_*.gd` scripts (`tools/verify.sh`) | road/deck rules, map counts, lane boxes overlapping colliders | cloud + Mac, every PR |
 | Scripted drive | `game/tools/check_drive.gd`; the game's own `--autopilot` (missions, races, jobs) | fixed routes over bridges and tunnels, mission flows end to end | cloud + Mac |
 | Looks | `tools/shots.sh`, screenshot-review skill, art-director | wrong-looking things at fixed spots | cloud (lavapipe) + Mac |
+| **Finished work** | agent `play-tester` (`.claude/skills/play-test`, `tools/playtest.py`) | a change that is green but does not do in the real game what it claims; played from the title with touches, one move at a time | cloud + Mac, per change |
 | **Play checks** | **Autopilot** (`.claude/skills/autopilot-playtest`) | short verify/goal rows from a start flag: cards, buttons, calls, quest beats, menus, races, the helicopter, labels at 1266x585; a place and frames for a stop it meets | Mac only (Godot editor + Aura) |
 | Feel and frame time | the iPhone (device-run skill), the user | touch feel, haptics, frame time, heat | the phone, with the user's yes |
 

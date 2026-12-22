@@ -4,21 +4,31 @@ extends SceneTree
 ## at the weekend, blends between phases instead of jumping, keeps the evening's day after
 ## midnight; the shader global is declared; and building.gdshader has no window rule left that
 ## rolls `rank < k * lights_on` without the night clock (stairwells, lobbies and lanterns, on all
-## night by the plan's Q2, are listed below). No map, no renderer.
+## night by the plan's Q2, are listed below). Crown materials use the mapped parts on a flat
+## test map, with no sector bake or renderer.
 ## Prints `check_night_kit: OK`, else what failed, and exits 0 / 1.
 ##   godot --headless --path game --script res://tools/check_night_kit.gd
 
 const UiKit := preload("res://scripts/ui_kit.gd")
 const TOD := preload("res://scripts/time_of_day.gd")
 const KIT := preload("res://scripts/facade_kit.gd")
+const Fakes := preload("res://tools/fakes.gd")
+const MeshProbe := preload("res://tools/mesh_probe.gd")
 const SHADER := "res://shaders/building.gdshader"
 ## Window rules that stay on all night by design (plan section 1, Q2): a post-war stairwell.
 const ALL_NIGHT := ["0.85 * lights_on"]
+## Position, normal, colour, UV and material stream at 5c100c1.
+const KEEP_MESH := {
+	"palace": "cf93d9b88cc70379a32f64df467147b72c7e551309999b31fd775992eaec465e",
+	"zlota44": "9dabe07841aebe53e54e207d2fbcbd42c9f1339d4e93d7550fe3e7ab17d5b698",
+	"warsaw_towers": "dd645540f0c544f1099468685089fd0767c8c5c9aed0e6a7ccdd97597efdb851",
+	"asbud": "ae2b989080b5be5acfa6f1661694ab3ea4fb24230c3ce9661bb17ce60c73bde6",
+}
 
 var _fails: PackedStringArray = []
 
 
-func _init() -> void:
+func _initialize() -> void:
 	var size := Vector2(990, 876)
 	if UiKit.rail_rect(size, 3, UiKit.R_TICKET) != Rect2(42, 3, 900, 6) or UiKit.rail_rect(size, 3, UiKit.R_SHEET) != Rect2(48, 3, 894, 6):
 		_fails.append("the ticket or sheet rail crosses a curve or the cut")
@@ -75,7 +85,10 @@ func _init() -> void:
 	if not code.contains("#define HOUR_SHARE"):
 		_fails.append("building.gdshader has no HOUR_SHARE")
 	_check_kit()
+	_check_occupancy(code, sunset)
 	_check_houses()
+	_check_crowns()
+	_check_tall_fallback()
 	if _fails.is_empty():
 		print("check_night_kit: OK")
 		quit(0)
@@ -89,12 +102,14 @@ func _init() -> void:
 ## B1 and B2: the pane packer round-trips; each profile's lit share at the Evening, Late and Dead phases
 ## is in its range; two builds deal the same ranks; every profile a landmark script names exists.
 func _check_kit() -> void:
-	for cls in 2:
+	for cls in range(KIT.PANE_HOME, KIT.PANE_OFFICE_ROOM + 1):
+		var rank_step := 1.0 / (2 * KIT.PANE_RANKS if cls == KIT.PANE_OFFICE_ROOM else KIT.PANE_RANKS)
+		var pick_step := 1.0 / (KIT.PANE_PICKS / 2 if cls == KIT.PANE_OFFICE_ROOM else KIT.PANE_PICKS)
 		for r in [0.0, 0.03, 0.5, 0.97, 0.999]:
 			for p in [0.0, 0.2, 0.71, 0.99]:
 				var m := KIT.pack_pane(cls, r, p)
 				var back := KIT.unpack_pane(m)
-				if int(back.x) != cls or absf(back.y - r) > 0.5 / KIT.PANE_RANKS + 0.001 or absf(back.z - p) > 1.0 / KIT.PANE_PICKS:
+				if int(back.x) != cls or absf(back.y - r) > 0.5 * rank_step + 0.001 or absf(back.z - p) > pick_step:
 					_fails.append("pack_pane(%d, %.3f, %.2f) comes back as %s" % [cls, r, p, back])
 				if int(m) != int(KIT.M_PANE):
 					_fails.append("pack_pane(%d, %.3f, %.2f) leaves M_PANE: %f" % [cls, r, p, m])
@@ -103,8 +118,6 @@ func _check_kit() -> void:
 	var want := {
 		"flats_warm": {"tol": 0.06},
 		"panel_estate": {"tol": 0.1},
-		"office_rows": {"tol": 0.16},
-		"hotel_grid": {"tol": 0.05},
 		"public_dark": {"evening": [0.0, 0.08], "dead": [0.0, 0.03]},
 		"retail_podium": {"evening": [0.04, 0.07], "dead": [0.04, 0.07]},
 		"glass_lantern": {"evening": [0.99, 1.0], "dead": [0.99, 1.0]},
@@ -126,8 +139,7 @@ func _check_kit() -> void:
 			var lo := 0.0
 			var hi := 1.0
 			if rule.has("tol"):
-				var cls := 1 if prof == "office_rows" else 0
-				var s: float = share.y if cls == 1 else share.x
+				var s: float = share.x
 				lo = s - rule["tol"]
 				hi = s + rule["tol"]
 			elif rule.has(ph):
@@ -171,6 +183,86 @@ func _deal(prof: String) -> Array:
 	return out
 
 
+## A3: sample both procedural rooms and actual facade-kit pane ranks before geometry masking.
+func _check_occupancy(shader: String, sunset: float) -> void:
+	var weights := RegEx.create_from_string("OFFICE_FLOOR_RUN = vec2\\(([0-9.]+), ([0-9.]+)\\)").search(shader)
+	if weights == null or not shader.contains("min(hash12(floor_key + 9.1) / OFFICE_FLOOR_RUN.x,") \
+			or not shader.contains("hash12(run_key + 11.7) / OFFICE_FLOOR_RUN.y)") \
+			or not shader.contains("float(rank < p)"):
+		_fails.append("building shader must union independent floor and run ranks")
+		return
+	var whole := float(weights.get_string(1))
+	var run := float(weights.get_string(2))
+	if not is_equal_approx(whole, 0.4) or not is_equal_approx(run, 0.6):
+		_fails.append("office floor and run weights must be 0.4 and 0.6")
+		return
+	var office := PackedFloat64Array()
+	var kit_office := PackedFloat64Array()
+	var hotels := PackedFloat64Array()
+	var flats := PackedFloat64Array()
+	var shops := PackedFloat64Array()
+	var kit := KIT.new()
+	for site in 48:
+		var seed := fposmod((1000 + site) * 0.618034, 1.0)
+		var origin := Vector2(site * 13.4, site * 19.1)
+		kit.kit_front(origin, origin + Vector2(64.0, 0.0))
+		for level in 40:
+			var floor_key := Vector2(level, seed * 71.0)
+			var span := 3.0 + floorf(5.0 * _shader_hash(floor_key + Vector2.ONE * 2.0))
+			var shift := floorf(span * _shader_hash(floor_key + Vector2.ONE * 5.1))
+			var floor_rank := _shader_hash(floor_key + Vector2.ONE * 9.1) / whole
+			for bay in 40:
+				var run_key := Vector2(floorf((bay + shift) / span), level) + Vector2.ONE * seed * 53.0
+				office.append(minf(floor_rank, _shader_hash(run_key + Vector2.ONE * 11.7) / run))
+				var u := bay * 1.6 + 0.8
+				var y := level * KIT.NIGHT_STOREY + 1.0
+				kit.kit_night("office_rows")
+				kit_office.append(KIT.unpack_pane(kit._lit(u, y)).y)
+				kit.kit_night("hotel_grid")
+				hotels.append(KIT.unpack_pane(kit._lit(u, y)).y)
+				kit.kit_night("flats_warm")
+				flats.append(KIT.unpack_pane(kit._lit(u, y)).y)
+				kit.kit_use(KIT.Use.RETAIL)
+				shops.append(KIT.unpack_pane(kit._lit(u, y)).y)
+	var cases := [
+		["Dusk blend", 15.8, 5, 0.55, -1.0],
+		["Weekday Evening", 20.0, 5, 1.0, 0.278],
+		["Saturday Evening", 20.0, 6, 1.0, 0.078],
+		["Weekday Late blend", 22.15, 5, 1.0, -1.0],
+		["Weekday Late after midnight", 0.5, 6, 1.0, -1.0],
+		["Saturday Late after midnight", 0.5, 7, 1.0, -1.0],
+		["Weekday Dead", 3.0, 6, 1.0, 0.062],
+		["Saturday Dead", 3.0, 7, 1.0, 0.062],
+		["Dawn blend", 5.15, 6, 1.0, -1.0],
+		["Weekday Dawn", 5.5, 6, 1.0, -1.0],
+		["Saturday Dawn", 5.5, 7, 1.0, -1.0],
+	]
+	for row in cases:
+		var share := TOD.night_share_at(row[1], row[2], sunset) * float(row[3])
+		var expected: float = row[4] if row[4] >= 0.0 else 1.0 - (1.0 - whole * share.y) * (1.0 - run * share.y)
+		var measured := _share_below(office, share.y)
+		var packed := _share_below(kit_office, share.y)
+		print("office %s: %.1f%% procedural, %.1f%% modelled" % [row[0], measured * 100.0, packed * 100.0])
+		for check in [[measured, expected, "procedural offices"], [packed, expected, "modelled offices"],
+				[_share_below(hotels, share.x), share.x, "hotels"], [_share_below(flats, share.x), share.x, "flats"],
+				[_share_below(shops, share.z), share.z, "retail"]]:
+			if absf(check[0] - check[1]) > 0.02:
+				_fails.append("%s %s: %.3f outside %.3f ± .02" % [row[0], check[2], check[0], check[1]])
+
+
+func _shader_hash(p: Vector2) -> float:
+	var f := Vector3(fposmod(p.x * 0.1031, 1.0), fposmod(p.y * 0.1031, 1.0), fposmod(p.x * 0.1031, 1.0))
+	var d := f.dot(Vector3(f.y, f.z, f.x) + Vector3.ONE * 33.33)
+	return fposmod((f.x + f.y + 2.0 * d) * (f.z + d), 1.0)
+
+
+func _share_below(ranks: PackedFloat64Array, threshold: float) -> float:
+	var occupied := 0
+	for rank in ranks:
+		occupied += int(rank < threshold)
+	return float(occupied) / ranks.size()
+
+
 ## B3: every house type carries a night row (HOUSE_N): class 0 or 1, a share in (0, 1.2]; the office
 ## family's types follow the office hours, every other type the flats'.
 func _check_houses() -> void:
@@ -188,3 +280,286 @@ func _check_houses() -> void:
 			_fails.append("house type %s night row %s, %s" % [key, cls, share])
 		if (cls == 1.0) != office:
 			_fails.append("house type %s (%s) follows the %s hours" % [key, t.get("name"), "office" if cls == 1.0 else "homes'"])
+
+
+class CrownRecorder extends MeshProbe.Recorder:
+	var colours := PackedColorArray()
+	var _colour := Color.WHITE
+
+	var uvs := PackedVector2Array()
+	var _uv := Vector2.ZERO
+
+	func set_uv(uv: Vector2) -> void:
+		_uv = uv
+
+	func set_color(colour: Color) -> void:
+		_colour = colour
+
+	func add_vertex(p: Vector3) -> void:
+		super.add_vertex(p)
+		colours.append(_colour)
+		uvs.append(_uv)
+
+
+## Inspect emitted wall materials. The swatches identify which faces the builders clad as crowns
+## and strips. WTT uses the neutral S_TILE branch and its real glass ring stays windowed.
+func _check_crowns() -> void:
+	var data: Variant = JSON.parse_string(FileAccess.get_file_as_string("res://map/centrum.json"))
+	if not data is Dictionary:
+		_fails.append("missing map/centrum.json for the crown materials")
+		return
+	var map := Fakes.BuilderMap.new()
+	var marks_script: GDScript = load("res://scripts/landmarks.gd")
+	var marks: RefCounted = marks_script.new(map, data)
+	var stone := KIT.M_STONE
+	var tile := KIT.M_SKIN + float(KIT.S_TILE) / 16.0
+	var ribbon := KIT.skin_use(KIT.S_RIBBON, KIT.Use.OFFICE)
+	var walls := {
+		"q22": {Color("#40464b"): stone},
+		"rondo1": {Color("#3b4147"): stone},
+		"skyliner": {Color("#1e2226"): stone},
+		"unit": {Color("#1b1e22"): stone, Color("#20252c"): stone},
+		"wtt": {Color("#c5c6c5"): tile},
+	}
+	for key: String in walls:
+		var rec := CrownRecorder.new()
+		marks.build(rec, Rect2(), key)
+		var expected: Dictionary = walls[key]
+		var missing := expected.duplicate()
+		var glazing := false
+		for i in range(0, rec.pos.size(), 3):
+			if absf(rec.norms[i].y) > 0.5:
+				continue
+			var colour := rec.colours[i]
+			if expected.has(colour):
+				missing.erase(colour)
+				if not is_equal_approx(rec.codes[i], expected[colour]):
+					_fails.append("%s emits a crown or strip wall with material %s" % [key, rec.codes[i]])
+					break
+			if key == "wtt" and colour == Color("#36434e") and is_equal_approx(rec.codes[i], ribbon):
+				glazing = glazing or maxf(rec.pos[i].y, maxf(rec.pos[i + 1].y, rec.pos[i + 2].y)) > 162.0
+		if not missing.is_empty():
+			_fails.append("%s is missing crown or strip walls in %s" % [key, missing.keys()])
+		if key == "wtt" and not glazing:
+			_fails.append("wtt has no ribbon glazing above 162 m")
+	_check_tower_uses(marks, marks_script.get_script_constant_map()["TOWERS"])
+	_check_b1a_uses(marks)
+	_check_b1b_uses(marks)
+	_check_keep(marks)
+	map.free()
+
+
+## KEEP fingerprints the emitted geometry, colour and facade codes on the flat test map.
+func _check_keep(marks: RefCounted) -> void:
+	for key: String in KEEP_MESH:
+		var rec := CrownRecorder.new()
+		marks.build(rec, Rect2(), key)
+		var digest := HashingContext.new()
+		digest.start(HashingContext.HASH_SHA256)
+		digest.update(rec.pos.to_byte_array())
+		digest.update(rec.norms.to_byte_array())
+		digest.update(rec.colours.to_byte_array())
+		digest.update(rec.uvs.to_byte_array())
+		digest.update(rec.codes.to_byte_array())
+		if digest.finish().hex_encode() != KEEP_MESH[key]:
+			_fails.append("%s KEEP geometry, colour, UV or materials changed" % key)
+
+
+## Inspect actual emitted UV2 codes on the sites with procedural and physical window streams.
+## Loads landmarks.gd at run time (a const preload here kept script cycles alive and leaked at exit).
+func _check_tower_uses(marks: RefCounted, towers: Array) -> void:
+	for tower: Dictionary in towers:
+		if KIT.USES.find(tower.get("use", "")) <= KIT.Use.LEGACY:
+			_fails.append("%s has no valid use" % tower["key"])
+	var kit := KIT.new()
+	kit.kit_front(Vector2.ZERO, Vector2.RIGHT)
+	kit.kit_night("office_rows")
+	kit.kit_front(Vector2.RIGHT, Vector2.ONE)
+	if KIT.unpack_pane(kit._lit(0.5, 6.0)).x != KIT.PANE_OFFICE_ROOM:
+		_fails.append("kit_front lost the office profile on the return")
+
+	var offices := ["gpxz", "v_tower", "prosta_office", "gbc", "intraco", "intraco_prime",
+			"central_point", "blk_238169923", "blk_238772839", "blk_105154470",
+			"blk_947207791", "blk_947207792"]
+	var seeded := ["blk_31002630", "blk_305521858"]
+	var service := {
+		"skyliner": [Color("#c9a24a")],
+		"bridge": [Color("#24282c")],
+		"central_point": [Color("#536f83").darkened(0.27)],
+		"cosmopolitan": [Color("#1d2630"), Color("#8d7a58"), Color("#58564f"), Color("#a9c4c4").lightened(0.15)],
+		"spektrum": [Color("#9cc6c2"), Color("#a8cbcb")],
+		"v_tower": [Color("#253b58").darkened(0.16)],
+		"lim": [Color("#1b1d20")],
+		"forest": [Color("#2b2d2f")],
+		"metropolitan": [Color("#aab5ba").lightened(0.08)],
+	}
+	var sites := {}
+	for key: String in offices + seeded + service.keys():
+		sites[key] = true
+	sites["unique"] = true
+	for key: String in sites:
+		var rec := CrownRecorder.new()
+		marks.build(rec, Rect2(), key)
+		if rec.pos.is_empty():
+			_fails.append("%s emitted no faces for the use check" % key)
+			continue
+		var found_office := false
+		var found_service := false
+		var found_hotel := false
+		var found_flat := false
+		var seen := {}
+		for i in range(0, rec.pos.size(), 3):
+			if absf(rec.norms[i].y) > 0.5:
+				continue
+			var mode := rec.codes[i]
+			if key in offices and int(mode) == int(KIT.M_PANE):
+				var cls := int(KIT.unpack_pane(mode).x)
+				if key == "blk_238169923" and cls != KIT.PANE_OFFICE_ROOM:
+					seen["imported panes outside the office-room class"] = true
+				if cls == KIT.PANE_HOME:
+					seen["home-class panes on office faces"] = true
+				found_office = found_office or cls in [KIT.PANE_OFFICE, KIT.PANE_OFFICE_ROOM]
+			elif key in seeded and mode < 0.0:
+				found_office = true
+			elif key == "unique" and int(mode) == int(KIT.M_PANE):
+				var cls := int(KIT.unpack_pane(mode).x)
+				found_hotel = found_hotel or cls == KIT.PANE_HOTEL
+				found_flat = found_flat or cls == KIT.PANE_HOME
+			var swatches: Array = service.get(key, [])
+			var deck := key == "v_tower" and rec.colours[i] == Color("#253b58") \
+					and minf(rec.pos[i].y, minf(rec.pos[i + 1].y, rec.pos[i + 2].y)) >= 74.39
+			if rec.colours[i] in swatches or deck:
+				found_service = true
+				if not _service_material(mode):
+					seen["occupied service faces"] = true
+		if (key in offices or key in seeded) and not found_office:
+			seen["no office glazing detected"] = true
+		if service.has(key) and not found_service:
+			seen["no service faces detected"] = true
+		if key == "unique" and not (found_hotel and found_flat):
+			seen["missing hotel or residential glazing"] = true
+		for problem: String in seen:
+			_fails.append("%s has %s" % [key, problem])
+
+
+## The hotel and twins deliberately mix profiled glass and physical base panes.
+func _check_b1a_uses(marks: RefCounted) -> void:
+	var parts := {
+		"grzybowska63": [KIT.GlassProfiles.HILTON, 10.0, [KIT.PANE_RETAIL, KIT.PANE_LOBBY]],
+		"platinum_a": [KIT.GlassProfiles.PLATINUM_A_RECESS, 5.0, [KIT.PANE_LOBBY]],
+		"platinum_b": [KIT.GlassProfiles.PLATINUM_B_RECESS, 5.0, [KIT.PANE_LOBBY]],
+	}
+	var flats := KIT.skin_use(KIT.S_PUNCHED, KIT.Use.FLAT)
+	for key: String in parts:
+		var rec := CrownRecorder.new()
+		var first_sign: int = marks.signs.size()
+		marks.build(rec, Rect2(), key)
+		if key == "grzybowska63":
+			var crown_signs: Array = marks.signs.slice(first_sign)
+			if crown_signs.size() != 2 or crown_signs.any(func(sign: Array) -> bool:
+					return sign[0] != "CHILTON" or (sign[1] as Vector3).y < 86.0):
+				_fails.append("grzybowska63 needs both CHILTON crown signs")
+		var expected: Array = parts[key]
+		var curtain := KIT.kit_glass_mode(expected[0])
+		var bottom := INF
+		var pane_classes := {}
+		var skin_top := 0.0
+		var invalid := {}
+		for i in range(0, rec.codes.size(), 3):
+			var code := rec.codes[i]
+			match int(code):
+				int(KIT.M_GLASS):
+					if code != curtain:
+						invalid[code] = true
+					else:
+						bottom = minf(bottom, minf(rec.uvs[i].y, minf(rec.uvs[i + 1].y, rec.uvs[i + 2].y)))
+				int(KIT.M_PANE):
+					pane_classes[int(KIT.unpack_pane(code).x)] = true
+				int(KIT.M_SKIN):
+					if key == "grzybowska63" or code != flats:
+						invalid[code] = true
+					else:
+						skin_top = maxf(skin_top, maxf(rec.uvs[i].y, maxf(rec.uvs[i + 1].y, rec.uvs[i + 2].y)))
+		if not is_equal_approx(bottom, float(expected[1])):
+			_fails.append("%s has a missing curtain or a shifted first floor: %s" % [key, bottom])
+		if key != "grzybowska63" and not is_equal_approx(skin_top, 21.0 * 2.95):
+			_fails.append("%s needs 21 flat-class punched rows aligned to the balcony floors" % key)
+		var seen := pane_classes.keys()
+		seen.sort()
+		if seen != expected[2] or not invalid.is_empty():
+			_fails.append("%s has pane classes %s and unexpected materials %s" % [key, seen, invalid.keys()])
+
+
+func _check_b1b_uses(marks: RefCounted) -> void:
+	var jm := CrownRecorder.new()
+	marks.build(jm, Rect2(), "jm")
+	var office := KIT.kit_glass_mode(KIT.GlassProfiles.JM_OFFICES)
+	var hotel := KIT.kit_glass_mode(KIT.GlassProfiles.JM_HOTEL)
+	# Levels 2–17 are offices, 18–27 hotel rooms. Both start counting at grade + 7.
+	var rows := PackedInt32Array()
+	rows.resize(26)
+	var lobby := false
+	for i in range(0, jm.pos.size(), 3):
+		var code := jm.codes[i]
+		var low := minf(jm.pos[i].y, minf(jm.pos[i + 1].y, jm.pos[i + 2].y))
+		var high := maxf(jm.pos[i].y, maxf(jm.pos[i + 1].y, jm.pos[i + 2].y))
+		match int(code):
+			int(KIT.M_GLASS):
+				var row := roundi((low - 7.55) / 3.3)
+				if row < 0 or row >= rows.size() or code != (office if row < 16 else hotel) \
+						or absf(low - (7.55 + row * 3.3)) > 0.001 or absf(high - (10.3 + row * 3.3)) > 0.001:
+					_fails.append("jm has wrong glazing at %.2f–%.2f m (code %s)" % [low, high, code])
+					break
+				for v in range(i, i + 3):
+					if not is_equal_approx(jm.uvs[v].y, jm.pos[v].y):
+						_fails.append("jm curtain UV resets above the grade datum")
+						break
+				rows[row] += 1
+			int(KIT.M_PANE):
+				if high > 7.0 or int(KIT.unpack_pane(code).x) != KIT.PANE_LOBBY:
+					_fails.append("jm has an occupied pane outside the lobby")
+					break
+				lobby = true
+			int(KIT.M_SKIN):
+				_fails.append("jm emitted a legacy skin over the mapped ribs or crown")
+				break
+	if not lobby or rows.count(8) != rows.size():
+		_fails.append("jm needs a lobby and four profiled faces on each occupied floor")
+
+	var m32 := CrownRecorder.new()
+	marks.build(m32, Rect2(), "m32")
+	var office_panes := 0
+	for code in m32.codes:
+		if int(code) != int(KIT.M_PANE):
+			continue
+		if int(KIT.unpack_pane(code).x) != KIT.PANE_OFFICE_ROOM:
+			_fails.append("m32 emitted a pane outside its office profile")
+			break
+		office_panes += 1
+	if office_panes == 0 or not m32.codes.has(KIT.M_PAVILION):
+		_fails.append("m32 needs office panes and its warm lobby")
+
+	var sign := CrownRecorder.new()
+	var first_sign: int = marks.signs.size()
+	marks.build(sign, Rect2(), "pepeo_tower")
+	var crown: Array = marks.signs.slice(first_sign)
+	if not sign.pos.is_empty() or crown.size() != 1 or crown[0][0] != "PEPEO ŻUBR" \
+			or not is_equal_approx((crown[0][1] as Vector3).y, 77.22527):
+		_fails.append("pepeo_tower must retain the imported block's existing sign record")
+
+
+func _service_material(mode: float) -> bool:
+	if int(mode) == int(KIT.M_SKIN):
+		return roundi((mode - KIT.M_SKIN) * 128.0) % 8 == KIT.Use.SERVICE
+	if int(mode) == int(KIT.M_GLASS):
+		return mode == KIT.kit_glass_mode(KIT.GlassProfiles.SPEKTRUM_FIN)
+	return int(mode) == int(KIT.M_STONE) or mode == KIT.M_PAVILION + 0.96875
+
+
+## Limit lightness and saturation of unmapped tall-wall colours to keep the fallback subdued.
+func _check_tall_fallback() -> void:
+	var builder: GDScript = load("res://scripts/map_builder.gd")
+	for i in builder.TALL_WALLS.size():
+		var colour: Color = builder._tall_wall_colour("", i)
+		if colour.srgb_to_linear().get_luminance() > 0.20 or colour.s > 0.55:
+			_fails.append("tall building fallback is too light or saturated: %s" % colour)

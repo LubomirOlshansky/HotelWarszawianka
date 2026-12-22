@@ -35,13 +35,24 @@ func _run() -> void:
 			var row: Dictionary = Models.TRAFFIC[kind][shape]
 			_check_roots(mesh, template, Traffic.beam_half_lengths(kind), shape + 8, row)
 	var glow := FileAccess.get_file_as_string("res://shaders/glow.gdshader")
+	var decode := RegEx.create_from_string("int shape = ([^;]+);").search(glow)
+	var shape := Expression.new()
+	if decode == null or shape.parse(decode.get_string(1).replace("INSTANCE_CUSTOM.a", "alpha"), ["alpha"]) != OK:
+		_fail("glow.gdshader: could not read the fleet shape decoder")
+	else:
+		for alpha in 512:
+			if shape.execute([float(alpha)], null, false) != (alpha & 3):
+				_fail("glow.gdshader: the road pools read lamp flags as shape")
+				break
+	if not glow.contains("INSTANCE_CUSTOM.a < 0.0") or glow.count("INSTANCE_CUSTOM") != 2:
+		_fail("glow.gdshader: only the fleet shape and lifted-car visibility may read custom data")
 	if not glow.contains("float tail = max(player, float(soft_fan)) * step(0.0, VERTEX.z);"):
 		_fail("glow.gdshader: traffic (soft_fan) tails are not shortened and wet-gated like the player's")
 	if not glow.contains("smooth_beam = max(player, float(soft_fan));"):
 		_fail("glow.gdshader: the cars' headlight fans are banded again on some nights (F: smooth always)")
 	if not glow.contains("COLOR.a *= mix(1.0, wet * (1.0 + 0.65 * braking), tail);"):
 		_fail("glow.gdshader: the red tail streaks are no longer wet-only")
-	if not glow.contains("int(round(INSTANCE_CUSTOM.a)) % 4") \
+	if decode == null or not decode.get_string(1).contains("& 31") \
 			or not glow.contains("fleet_template_half - fleet_half[shape]") \
 			or not glow.contains("mix(offset, -offset, tail)") \
 			or glow.find("VERTEX.z += mix(offset, -offset, tail)") > glow.find("VERTEX.z -= tail * UV.y"):

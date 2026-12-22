@@ -198,10 +198,12 @@ var open_quests: Callable
 var _next_id := ""
 ## First10 holds the clock until the first win ends and queues the follow-up with its save.
 var wait_first: Callable
-## An accepted phone order holds even the first-win follow-up.
-var automatic_offers_held: Callable
 ## When the first win's call rings (s of `_played`; INF: not armed).
 var _win_ring_at := INF
+## When the opening call was queued (`_played`); a restored call counts from the launch.
+var _win_queued_at := 0.0
+## The longest the queued opening call holds ordinary orders (`win_call_pending`), seconds of play.
+const WIN_HOLD_MAX := 90.0
 var _win_free := 0.0
 var _receipt_open := false
 ## Kebabulo's minimap dot is up (`_porsza_dot`).
@@ -575,6 +577,7 @@ func queue_win_call(receipt_open := false) -> void:
 	if wallet == null or not active or not idle() or saved != Saved.NONE or calls_stopped(wallet.intro):
 		return
 	wallet.keep_set(WIN_CALL_KEY, 0.0)
+	_win_queued_at = _played
 	_win_ring_at = _played + AFTER_WIN
 	_win_free = 0.0
 	_receipt_open = receipt_open
@@ -584,6 +587,7 @@ func queue_win_call(receipt_open := false) -> void:
 func first_receipt_closed() -> void:
 	if _receipt_open:
 		_receipt_open = false
+		_win_queued_at = _played
 		_win_ring_at = _played + AFTER_WIN
 
 
@@ -595,9 +599,13 @@ func win_call_tick() -> bool:
 		return false
 	if _receipt_open:
 		return true
-	# Use the start gate and the order hold. The usual offer pacing includes a longer quiet period.
-	if (automatic_offers_held.is_valid() and bool(automatic_offers_held.call())) or str(start_blocker.call()) != "" \
-			or not bool(auto_admitted.call()) or not _call_gate():
+	# Use the start gate; the usual offer pacing includes a longer quiet period. A GŁODNO order taken
+	# from the phone does not hold this call: the stands wait for it (`win_call_pending`), so an order
+	# that held it back left the player at a silent stand (review 2026-12-21, OP21-B2). To the HUD that
+	# order is a quest (main.gd `quest_on`), so the gate hears that it is the only one: `start_blocker`
+	# has refused every real run by then.
+	if str(start_blocker.call()) != "" \
+			or not bool(auto_admitted.call()) or not _ring_gate(bool(order_holds_offers.call())):
 		return true
 	if wallet.intro.has(StoryArc.OPENING_RULES):
 		_win_free += 0.5
@@ -638,6 +646,15 @@ func rings_for(story: String) -> bool:
 ## A callback shares the saved invitation lifecycle and is available from the ground.
 func ring_again(story: String) -> bool:
 	return rings_for(story) and ring()
+
+
+## The opening call is owed and has not rung yet, for at most WIN_HOLD_MAX s of play since it was
+## queued: jobs.gd `call_first` holds ordinary orders meanwhile (F 21 Dec: a long delivery taken
+## before the call pushed Kebabulo back by minutes). The cap keeps a call that cannot be admitted
+## (chase, race, flight) from holding the stands for good.
+func win_call_pending() -> bool:
+	return active and _win_ring_at != INF and wallet != null and not calls_stopped(wallet.intro) \
+			and _played - _win_queued_at < WIN_HOLD_MAX
 
 
 func _clear_win_call() -> void:
@@ -691,7 +708,11 @@ func chapter_skipped() -> void:
 
 ## The first-win clock uses ring admission because its delay and offer priority are owned here.
 func _call_gate() -> bool:
-	return hud == null or not hud.has_method("ring_ok") or bool(hud.ring_ok())
+	return _ring_gate(false)
+
+
+func _ring_gate(over_order: bool) -> bool:
+	return hud == null or not hud.has_method("ring_ok") or bool(hud.ring_ok(over_order))
 
 
 ## The chapter left mid-way resumes once the player has been free RESUME_SETTLE s (twice a second
@@ -724,7 +745,9 @@ func _chapter_words(tag: String) -> Array:
 
 
 func _call_card() -> Dictionary:
-	return {"who": "Kebabulo", "about": _chapter_words("call_about")}
+	# LATER, not a refusal (UI critique 2026-12-21: 22 of 35 new players declined the first call).
+	return {"who": "Kebabulo", "about": _chapter_words("call_about"),
+			"buttons": PackedStringArray(["|".join(w("btn_answer")), "|".join(w("btn_later"))])}
 
 
 func _offer_card() -> Dictionary:
@@ -753,6 +776,9 @@ func _player_refused(timed_out: bool) -> void:
 
 
 func _record_refusal(timed_out: bool) -> void:
+	if not timed_out and hud != null and not replay_run:
+		var l := w("in_phone")
+		hud.toast(l[0], l[1], Messages.QUEST_LINE)
 	_beat("declined", ("missed" if phase == Phase.RING else "expired") if timed_out else "button")
 
 
@@ -833,8 +859,21 @@ func _to_shop() -> void:
 	stage = Stage.TO_SHOP
 	_hold_t = 0.0
 	var r: Vector3 = _shop_kerb["ring"]
+	_shop_from = Vector2(car.global_position.x, car.global_position.z).distance_to(Vector2(r.x, r.z))
+	_shop_said = 0
 	set_target(Vector2(r.x, r.z), false, Vector3.INF, ARRIVE_R)  # the ring is the zone `_arrived` tests
 	_log("to KEBAB U KEMALA: %.0f m" % Vector2(car.global_position.x, car.global_position.z).distance_to(Vector2(r.x, r.z)))
+
+
+## Kemal's kerb on the map while the opening is next (story_quests.gd `_gold_at`), found once.
+var _gold := Vector2.INF
+
+func gold_spot() -> Vector2:
+	if _gold == Vector2.INF and crowds != null and "by_id" in crowds:
+		var k := _kerb_at(SITE)
+		if not k.is_empty():
+			_gold = Vector2((k["ring"] as Vector3).x, (k["ring"] as Vector3).z)
+	return _gold
 
 
 ## The kerb in front of a crowd site's door: {"ring": Vector3 on the road, "edge", "s", "heading"}.
@@ -866,6 +905,7 @@ func _run_tick(dt: float) -> void:
 		Stage.TO_SHOP:
 			var r: Vector3 = _shop_kerb["ring"]
 			_status("st_shop", r, at, 0.0)
+			_shop_lines(Vector2(at.x, at.z).distance_to(Vector2(r.x, r.z)))
 			if _arrived(dt, at, kmh, v[2], r):
 				_counter()
 		Stage.TO_PALM:
@@ -883,6 +923,22 @@ func _run_tick(dt: float) -> void:
 				_race_call()
 		Stage.RACE:
 			_race_tick(dt, at)
+
+
+## The drive to Kemal's is nearly two minutes with only the metres on screen, right after the hook (review
+## 2026-12-22): Kebabulo says a word a third and two thirds of the way. A short drive has none.
+const SHOP_LINES := ["way_quiet", "way_sauce"]
+const SHOP_LINES_FROM := 700.0
+var _shop_from := 0.0
+var _shop_said := 0
+
+func _shop_lines(left: float) -> void:
+	if _shop_said >= SHOP_LINES.size() or _shop_from < SHOP_LINES_FROM \
+			or left > _shop_from * (1.0 - float(_shop_said + 1) / (SHOP_LINES.size() + 1)):
+		return
+	var l := w(SHOP_LINES[_shop_said])
+	_shop_said += 1
+	hud.toast(l[0], l[1], Messages.QUEST_LINE, "tajny-way")
 
 
 func _status(t: String, goal: Vector3, at: Vector3, heat: float) -> void:
@@ -1796,7 +1852,10 @@ func _window_done(r: Dictionary) -> void:
 		_next_id = ""
 		if advances:
 			_next_id = StoryArc.next_id(wallet.intro, wallet.jobs)
-			StoryArc.present(wallet, _next_id)
+			# A handoff that can't start from here presents nothing: Bartek's owed call stays armed
+			# (activity.gd `handoff_offer`, F 2026-12-21).
+			if not handoff_ready.is_valid() or bool(handoff_ready.call(_next_id, self)):
+				StoryArc.present(wallet, _next_id)
 			if chapter_advanced.is_valid():
 				chapter_advanced.call()
 		pay_result(PAY if first else 0, RESPECT if first else 0, "tajny", "won" if won else "lost", first)
@@ -1831,8 +1890,13 @@ func _window_done(r: Dictionary) -> void:
 		var heli := w("heli_open")
 		body = [str(body[0]) + "\n" + str(heli[0]), str(body[1]) + "\n" + str(heli[1])]
 	_handoff_pending = _next_id
-	show_card(w("next_title"), body,
-			PackedStringArray([next_button(_next_id, w("btn_play"), _b("btn_quests")), _b("btn_drive")]), 0.0, true)
+	var buttons := PackedStringArray([next_button(_next_id, w("btn_play"), _b("btn_quests")), _b("btn_drive")])
+	if _next_id != "":
+		# F 2026-12-20: and WSZYSTKIE ZADANIA, the quests list (activity.gd HANDOFF_ALL; the chapter waits).
+		_handoff_card = _next_id
+		var all := QuestBook.words("handoff_all")
+		buttons.append("%s|%s" % all)
+	show_card(w("next_title"), body, buttons, 0.0, true)
 
 
 ## This first clear is what opens the helicopter (pure, for the check; first10.gd `heli_available`:

@@ -76,8 +76,8 @@ const BUILDER_MARKS := ["_solid", "_roof_triangle", "_grid_height", "platform_to
 ## The private stand-ins still left, by file. The racer work has its checks in hand (2026-11-13): each moves
 ## to fakes.gd with that work's next change to the check.
 const LEFT := {
-	"check_police.gd": ["FakeHud", "FakeBubbles", "FakeRadio"],
-	"check_crazy_drivers.gd": ["FakeBubbles", "FakeMap", "FakeSfx"],
+	"check_police.gd": ["FakeHud", "FakeBubbles", "FakeMap", "FakeRadio"],
+	"check_crazy_drivers.gd": ["FakeBubbles", "FakeMap"],
 	"check_ladder.gd": ["FakeMap"],
 	"check_race_cuts.gd": ["FakeMap"],
 	"check_race_links.gd": ["FakeMap"],

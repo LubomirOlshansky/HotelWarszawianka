@@ -397,9 +397,9 @@ func _build_hortus(site: Dictionary) -> void:
 	# the ground floor pulled in under the offices, dark glass (lit warm at night)
 	for q: PackedVector2Array in Geometry2D.offset_polygon(ring, -HORTUS_RECESS, Geometry2D.JOIN_MITER):
 		if q.size() >= 3 and absf(_area(q)) > 30.0:
-			_prism(q, g - 1.5, g + HORTUS_LOBBY, HORTUS_GLASS.darkened(0.2), HORTUS_ROOF, M_SKIN + float(S_DARK) / 16.0, M_STONE)
+			_prism(q, g - 1.5, g + HORTUS_LOBBY, HORTUS_GLASS.darkened(0.2), HORTUS_ROOF, skin_use(S_DARK, Use.LOBBY), M_STONE)
 	# the five office floors over it, glass in a white frame, a plain parapet band on top
-	_prism(ring, g + HORTUS_LOBBY, g + HORTUS_TOP, HORTUS_GLASS, HORTUS_ROOF, M_SKIN + float(S_GRID) / 16.0, M_STONE)
+	_prism(ring, g + HORTUS_LOBBY, g + HORTUS_TOP, HORTUS_GLASS, HORTUS_ROOF, skin_use(S_GRID, Use.OFFICE), M_STONE)
 	_prism(ring, g + HORTUS_TOP, g + HORTUS_TOP + 0.6, Color("#e6e4de"), HORTUS_ROOF, M_STONE, M_STONE)
 	# slim piers under the overhang on the street sides (the edges that face out of the block)
 	for i in ring.size():

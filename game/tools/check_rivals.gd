@@ -71,7 +71,7 @@ const WIN_GREEN := Color("#56d68a")
 const LOSE_RED := Color("#e2574c")
 const LOCKED_GREY := Color("#9a93ab")
 const GOLD := Color("#ffcf3a")
-const PARTS := ["A", "B", "C", "D", "E", "F", "G", "H", "I", "J", "K", "L", "M", "N", "O", "P", "Q", "R"]
+const PARTS := ["A", "B", "C", "D", "E", "F", "G", "H", "I", "J", "K", "L", "M", "N", "O", "P", "Q", "R", "S", "T", "U"]
 const GROUNDED := ["Najpierw dokończ wyścig", "Finish the race first"]
 const HALINA_APPROACH := "Panie, mrugnij pan, to się ścigamy do bazaru!"
 const HALINA_CHALLENGE := ["Mój Paszat nie kopci, on się rozgrzewa. Jedziemy %s!", "Z Niemiec, od jednego pana, nieklepany. Jedziemy %s!"]
@@ -251,6 +251,9 @@ func _run() -> void:
 	_part_run("P", _route_records)
 	_part_run("Q", _q_first_v2)
 	_part_run("R", _polna_boundary)
+	_part_run("S", _failed_rival_finishes_first)
+	_part_run("T", _pace_route_total)
+	_part_run("U", _parked_car_trace)
 	for part: String in PARTS:
 		if (_only.is_empty() or part in _only) and not _marks.has(part):
 			problems.append("part %s did not run to its end (a script error?)" % part)
@@ -262,6 +265,59 @@ func _run() -> void:
 		for p in problems:
 			print("  problem: " + p)
 		quit(1)
+
+
+func _pace_route_total() -> void:
+	var mike := Traffic.Driver.new()
+	mike.race_top = 30.0
+	var pace := RaceSession.Pace.new()
+	RaceSession.pace_tick(pace, mike, 0.0, INF, 420.0)
+	_eq(pace.route_total, 0.0, "an unreachable rival leaves the route total unset")
+	RaceSession.pace_tick(pace, mike, 0.0, 400.0, 410.0)
+	_eq(pace.route_total, 410.0, "the first reachable sample sets the route total")
+	RaceSession.pace_tick(pace, mike, 0.0, 390.0, 400.0)
+	_eq(pace.route_total, 410.0, "later samples keep the initial route total")
+
+
+func _parked_car_trace() -> void:
+	_new_world(false)
+	var edge := -1
+	for e in _graph.e_lanes.size():
+		if _graph.e_lanes[e] == 1 and _graph.e_reverse[e] < 0 and _graph.e_stops[e].is_empty() \
+				and _graph.e_s1[e] - _graph.e_s0[e] > 50.0:
+			edge = e
+			break
+	_ok(edge >= 0, "a single lane with no signal or passing lane")
+	if edge < 0:
+		return
+	_traffic.player_on_road = false
+	var s := _graph.e_s0[edge] + 12.0
+	var body := Node3D.new()
+	_world.add_child(body)
+	var driver := _traffic.add_node_driver(body, Vector3(1.8, 1.5, 4.2), edge, 0, s)
+	var parked := _traffic.add_car(edge, 0, s + 6.0, 0, Color.WHITE)
+	_traffic.park(parked, edge, parked.s, parked.pos, parked.yaw, 0)
+	var session := RaceSession.new()
+	session.setup(_graph, _traffic, _rv._planner, _rv._cuts)
+	session.course(PackedInt32Array([_graph.e_b[edge]]))
+	var rival := session.add(driver, "rival", Ladder.racer(0), Ladder.pace(0), {"cuts": false, "plan": false})
+	_ok(not session.trace_enabled and session.trace_summary().is_empty(), "normal play starts with tracing off")
+	session.trace_enabled = true
+	session.start(rival)
+	_ok(driver.trace.is_valid(), "the session installs a trace callback on the rival")
+	for frame in 180:
+		_traffic._process(DT)
+		session.observe_trace((frame + 1) * DT)
+	var trace := session.trace_summary()
+	var rivals: Array = trace.get("rivals", [])
+	_eq(rivals.size(), 1, "the trace records the one rival")
+	if rivals.size() == 1:
+		var reasons: Dictionary = rivals[0]["reasons"]
+		_eq(reasons["traffic_car"]["episodes"], 1, "a parked car causes one traffic-car stall episode")
+		_ok(reasons["traffic_car"]["seconds"] >= 1.0, "the traffic-car stall lasts at least a second")
+		_eq(rivals[0]["route_replacements"], 0, "an unchanged route records no replacements")
+	session.end()
+	_ok(not driver.trace.is_valid(), "the trace unregisters when the session ends")
 
 
 func _part_run(name: String, fn: Callable) -> void:
@@ -305,6 +361,7 @@ func _new_world(auto: bool, pace := WIN_PACE, night := false, at := HOME, direct
 	_traffic = Traffic.new()
 	root.add_child(_traffic)
 	_traffic.setup(_graph, _map, _cam, {})
+	_ok(_traffic.active_recovery, "normal rival sessions use active recovery")
 	_traffic.set_process(false)
 	_traffic.set_physics_process(false)
 	_traffic.spawning = false
@@ -793,6 +850,19 @@ func _c_lose() -> void:
 	_ok(_rv.raced(), "a lost race counts as raced")
 	_eq(_wallet.payments.size(), 0, "still nothing paid")
 	_eq(_hud.cards, ["PRZEGRANA · 2. MIEJSCE"], "one card in the whole race")
+
+
+func _failed_rival_finishes_first() -> void:
+	_race_on(JANUSZ, 0)
+	var d: Traffic.Driver = _rv._racer.d
+	d.recovery.set("failed", true)
+	d.arrived = true
+	_rv._track(1.0 / 60.0)
+	_ok(_rv._racer.home and _rv._racer.place == 1, "the failed rival crossed first on the road")
+	_ok(_rv.state == Rivals.State.RACE, "the failed rival's finish leaves the player in the race")
+	if _rv.state == Rivals.State.RACE:
+		_finish_now()
+	_eq(_hud.card_en, "Win · 1st", "the player's finish wins against the failed rival")
 
 
 # --- D. given up with the cross ----------------------------------------------------------------------

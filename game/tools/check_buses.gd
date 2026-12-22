@@ -80,6 +80,7 @@ func _check_sign(digest: PackedStringArray) -> void:
 			problems.append("night bus: %d surfaces, %d added triangles (want 1 and 40)" % [night.get_surface_count(), added])
 		if Traffic.night_bus_mesh(rich) != night or Models.bus_mesh(rich) != day:
 			problems.append("BUS day and night must be cached at each detail")
+		_check_sign_emission(day, night, rich)
 		for which in 3:
 			_check_shell(which, rich)
 			_check_sign_faces(which, rich)
@@ -197,6 +198,41 @@ func _plate_clearance(body: Models.Shape, plate: Rect2, depth: float, across: Ve
 				var surface_depth := normal.dot(a - offset) / normal_depth
 				clearance = minf(clearance, depth - surface_depth)
 	return clearance
+
+
+func _check_sign_emission(day: ArrayMesh, night: ArrayMesh, rich: bool) -> void:
+	var dv := (day.surface_get_arrays(0)[Mesh.ARRAY_VERTEX] as PackedVector3Array).size()
+	var nv := (night.surface_get_arrays(0)[Mesh.ARRAY_VERTEX] as PackedVector3Array).size()
+	if night.get_surface_count() != 1 or nv <= dv:
+		problems.append("night bus: %d surfaces, %d vertices (the day bus %d)" % [night.get_surface_count(), nv, dv])
+	if Traffic.night_bus_mesh(rich) != night:
+		problems.append("night bus: made again (not cached)")
+	var base_indices: PackedInt32Array = day.surface_get_arrays(0)[Mesh.ARRAY_INDEX]
+	var arrays := night.surface_get_arrays(0)
+	var indices: PackedInt32Array = arrays[Mesh.ARRAY_INDEX]
+	var vertices: PackedVector3Array = arrays[Mesh.ARRAY_VERTEX]
+	var uv: PackedVector2Array = arrays[Mesh.ARRAY_TEX_UV]
+	for shape in [Models.BUS_ARTIC, Models.BUS_SOLO, Models.BUS_FIRE]:
+		var signs := 0
+		for t in range(base_indices.size(), indices.size(), 3):
+			var i := indices[t]
+			if uv[i].x != Models.MORPH + Models.LIT_SIGN:
+				continue
+			var a := _bus_vertex(vertices, arrays, shape, i)
+			var b := _bus_vertex(vertices, arrays, shape, indices[t + 1])
+			var c := _bus_vertex(vertices, arrays, shape, indices[t + 2])
+			if (b - a).cross(c - a).length_squared() > 1e-10:
+				signs += 1
+		if (signs > 0) != (shape != Models.BUS_FIRE):
+			problems.append("night sign: shape %d has %d visible sign triangles" % [shape, signs])
+
+
+func _bus_vertex(vertices: PackedVector3Array, arrays: Array, shape: int, index: int) -> Vector3:
+	if shape == Models.BUS_ARTIC:
+		return vertices[index]
+	var data: PackedFloat32Array = arrays[Mesh.ARRAY_CUSTOM0 + shape - 1]
+	var offset := index * 4
+	return Vector3(data[offset], data[offset + 1], data[offset + 2])
 
 
 func _check_hub_clock(digest: PackedStringArray) -> void:
@@ -512,7 +548,7 @@ class JumpGame extends Main:
 	func _lane_spot(at: Vector3, yaw: float) -> Array:
 		return [at, yaw]
 
-	func _free_car_spot(at: Vector3, _yaw: float, _require_free := false) -> Vector3:
+	func _free_car_spot(at: Vector3, _yaw: float) -> Vector3:
 		return at
 
 

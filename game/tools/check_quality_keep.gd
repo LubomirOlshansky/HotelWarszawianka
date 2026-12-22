@@ -402,6 +402,11 @@ func _road_body_swaps(main: TestGame) -> void:
 		main._feed_life(main.car.global_position)
 		_expect(traffic.body_upgrade_pending and car_mm.mesh == lean_car and taxi_mm.mesh == lean_taxi,
 				"the upgrade waits at the speed threshold")
+		var counts: Array[int] = []
+		for kind in bodies.size():
+			var expected := 0 if kind == Main.Traffic.Kind.BIKE else 1
+			_expect(bodies[kind].visible_instance_count == expected, "body swap fixture holds %d of kind %d" % [expected, kind])
+			counts.append(expected)
 		var before_car := [car.pos, car.paint, car.shape, car.dress]
 		var before_taxi := [taxi.pos, taxi.paint, taxi.shape, taxi.slot]
 		var before_patrol := [patrol.pos, patrol.paint, patrol.shape, patrol.lights]
@@ -415,7 +420,7 @@ func _road_body_swaps(main: TestGame) -> void:
 				and patrol_mm.mesh == rich_patrol and van_mm.mesh == rich_van and bus.mesh == Main.Traffic.night_bus_mesh(true),
 				"dropping below the speed threshold restores all cached rich meshes")
 		_expect(traffic._mm == bodies and traffic._buf == buffers and _pool_layout(traffic) == layout
-				and bodies.all(func(mm: MultiMesh) -> bool: return mm.visible_instance_count == 1)
+				and _visible_counts(bodies) == counts
 				and before_car == [car.pos, car.paint, car.shape, car.dress]
 				and taxi.active and before_taxi == [taxi.pos, taxi.paint, taxi.shape, taxi.slot]
 				and before_patrol == [patrol.pos, patrol.paint, patrol.shape, patrol.lights]
@@ -430,6 +435,13 @@ func _road_body_swaps(main: TestGame) -> void:
 	main.rivals.free()
 	map.remove_child(traffic)
 	map.free()
+
+
+func _visible_counts(bodies: Array) -> Array[int]:
+	var counts: Array[int] = []
+	for mm: MultiMesh in bodies:
+		counts.append(mm.visible_instance_count)
+	return counts
 
 
 func _pool_layout(traffic: Main.Traffic) -> Array:

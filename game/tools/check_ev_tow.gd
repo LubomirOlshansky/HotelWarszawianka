@@ -553,6 +553,11 @@ func _check_play(g: LaneGraph, map: Node3D, spawn: Vector3, digest: PackedString
 	_frames(2.0)
 	_ok(t.call_in == left, "and in a test run (no timers)")
 	t.auto = true
+	var closed_was: Callable = t.story_closed
+	t.story_closed = func(id: String) -> bool: return id == EvTow.STORY_ID
+	_frames(2.0)
+	_ok(t.call_in == left, "his own call stays quiet once his chapter is done (F's rule; phone review 2026-12-20 B06)")
+	t.story_closed = closed_was
 
 	# The call.
 	_director.wallet = _wallet
@@ -909,7 +914,7 @@ func _check_airborne_handoff(world: Node3D, map: Node3D, bank: Wallet) -> void:
 	padel.flying = _flying
 	_carry_home()
 	_ok(_is(EvTow.Stage.RESULT) and _flying and _hud.card_is(_tow)
-			and _hud.buttons == 2 and "PLAY" in _hud.button_words[0],
+			and _hud.buttons == 3 and "PLAY" in _hud.button_words[0] and "ALL QUESTS" in _hud.button_words[2],
 			"the airborne tow result offers PLAY for DESKA")
 	game.car.in_water = true
 	_ok(not game.stories.playable("padel", _tow), "airborne PLAY still waits for the car's water tow")
@@ -917,6 +922,7 @@ func _check_airborne_handoff(world: Node3D, map: Node3D, bank: Wallet) -> void:
 	var shown := _hud.shown
 	_hud.press(0)
 	await process_frame
+	# F 2026-12-20: in flight DESKA's call can't ring, so PLAY still starts it straight (story_quests.gd `_handoff`).
 	_ok(_tow.idle() and game.flying and padel.padel_busy() and padel.stage == TrendJob.Stage.DELIVER
 			and padel.run_story == "padel" and _director.targeted(true) == padel
 			and _hud.shown == shown and not game.stories.owes(),

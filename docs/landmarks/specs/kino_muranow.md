@@ -21,7 +21,7 @@ Frame: `KM_O = (-1653.5, -1212.1)` (cinema entrance middle), `KM_U = (0.481, 0.8
 
 | volume | map | 3D view | verdict |
 | --- | --- | --- | --- |
-| podium & cinema (`idx=2018`) | h 4.3 m (OSM tag only), 48 corners, 168 × 45 m, 2501 m2 (`u = -85.8..82.0`, `v = -43.7..0.0`); LoD2 18 m over arch | stepped 1-storey cream podium (~5.1 m above square) with 9-bay north & south arcaded wings, diagonal step-outs, two grand exterior staircases, central projecting cinema front, and north/south 1-storey links | fixed: built to exact stepped OSM outline at `g + 5.1 m`, recessed behind 3D open arcades, with both grand staircases and balustraded terrace |
+| podium & cinema (`idx=2018`) | h 4.3 m (OSM tag only), 48 corners, 168 × 45 m, 2501 m2 (`u = -85.8..82.0`, `v = -43.7..0.0`); LoD2 18 m over arch | stepped 1-storey cream podium (~5.1 m above square) with 9-bay north & south arcaded wings, diagonal step-outs, two grand exterior staircases, central projecting cinema front, and north/south 1-storey links | fixed (2026-12-20): two levels, the cinema's roof at `g + 5.0` (13.1 m abs) and the upper terrace (wings, rims behind the side flights, diagonals, columns' terrace, arch passage) at `g + 6.55` (14.65 m abs; grid nodes 14.54-14.60), `g` the doors' sill on the site's own floor (8.10 m abs); built to the stepped OSM outline, recessed behind 3D open arcades, both side flights and the main flight from the kit |
 | north residential block (`idx=2014`) | h 14.2 m (LoD2 roof `y = 28.4 m`), 16 corners, 78 × 12 m, 794 m2 (`u = -78.1..-0.6`, `v = -38.9..-26.1`) | 4 storeys above terrace (~14.5 m over terrace to parapet, flat grey roof at `y ≈ 28.4 m` with 3 chimney clusters), blind north gable, courtyard central & end risalits | fixed: raised to full LoD2 elevation (`top + 14.5 m` parapet), flat roof with 3 chimney clusters, accurate courtyard risalits |
 | south residential block (`idx=2904`) | h 14.2 m (LoD2 roof `y = 28.4 m`), 14 corners, 76 × 12 m, 763 m2 (`u = -0.8..75.0`, `v = -39.2..-27.4`) | 4 storeys above terrace (~14.5 m over terrace to parapet, flat grey roof at `y ≈ 28.4 m` with 3 chimney clusters), butts against neighbour al. Solidarności 72 at south end, courtyard risalits | fixed: raised to full LoD2 elevation (`top + 14.5 m` parapet), flat roof with 3 chimney clusters, accurate courtyard risalits |
 | central gate arch block (bridge of `2014`/`2904`/`2018`) | bridge between `u = -5.7` and `u = 4.4`, `v = -36.5..-30.7`, LoD2 roof 18 m over square | recessed ~3.5 m behind blocks' east front (`v = -30.7`), giant 3-storey open round arch (~5.0 m wide, springing ~7.2 m), raised east attic parapet ~1.5 m above blocks' cornice, flanked by narrow recessed balcony slots | fixed: recessed to real `v = -30.7`, real open barrel vault (`kit_open_portal`), no east windows, raised attic + flanking recessed balcony slots |
@@ -66,11 +66,32 @@ Sampled from daylight 2025 photos (`commons_01.jpg`–`commons_15.jpg`), keeping
 
 ## 6. Ground
 
-- **Grand exterior staircases**: two wide granite flights flanking the cinema (`u = -23.9..-11.3` and `u = 11.3..23.5`, matching OSM steps 283 & 94), rising from square ground (`g`) to terrace level (`top`) with a mid-landing, sloped rusticated cream cheek walls and iron handrails.
+Levels and flights (2026-12-20, F: "the cinema doors are buried"; build/km2/brief.md and critique.md). Photos:
+refs/kino_muranow/photos/commons_07.jpg, commons_08.jpg, commons_13.jpg, commons_15.jpg (c08_stairs: a crop of commons_08);
+3D Tiles refs/km_front/3dtiles_close/km_stairs_h151.png, km_stairs_h196.png, km_stairs_h241.png, km_stairs_h286.png, km_stairs_top.png;
+Street View refs/km_front/streetview/ (h080, h120, h200, h241).
+
+- **The square's floor** (map_builder.gd SUNKEN `km_fore_*`, `km_fountain`; site-owned floors, style `floor`): the 10 m grid has nodes
+  on the podium and the cinema roof at its foot, so it ramped the ground 1-5 m up the whole front (2.1 m at the doors). The floors run from
+  inside the walls out to where the grid is at the square's natural level: 8.10 at the doors (`u = -8..8`), the square's own fall and rise
+  either side (8.18 north, 8.20-8.55 south of the doors), the north wing 8.8-8.95, the south wing 8.95-9.3, the south pavilion 9.4-10.35; the
+  fountain on its own flat floor at 8.45. Each outer edge meets the grid within 0.1 m (`check_site_ground.gd`).
+- **Side flights** (OSM 283 north, 94 south, `kit_stair_flight`): the OSM step lines are their centre lines, the outer parapets OSM lines
+  3698 (`v = -1.8`) and 3697 (`v = -2.9`): treads `v = -9.1..-2.15` (north, 6.95 m) and `v = -9.7..-3.25` (south, 6.45 m), `u = ±23.5..±11.8`,
+  from the local floor at the foot (8.68 north, 8.88 south) to the cinema roof (13.1): 28 and 27 risers of 0.156-0.158 m, going 0.42-0.43 m.
+  Square side: a solid cream parapet 0.35 m thick, 0.95 m over the nosings, level along the top; its tall end has two small barred windows
+  facing the square (c08_stairs). The podium's wall closes the other side. No tube rails by default (F); the 2025 photo shows three (Q1).
+- **Main flight** (OSM 807): from the cinema roof (`v = -8.6`) up to the columns' terrace (`v = -11.3`, the terrace lip), 14 m wide on the
+  arch's axis (km_stairs_h241), 10 risers of 0.155 m; solid parapets both sides, two square capped stone posts at its foot; beside it on
+  the terrace edge a low solid parapet (commons_13), white balusters on the rims and the terrace's short sides.
+- **Flight 282** (cinema's south corner, `u = 20.4..23.0`, `v = 0.55`): the forecourt's step up south of the cinema, closed sides, a pram
+  ramp's channel. On our ground it rises 0.16 m (2 risers of 0.08 m); OSM has 6 steps (open question).
+- **The bake draws none of these**: their footprints are map_builder.gd `SITE_FLIGHTS` `kino_muranow` (no bake flight, no painted strip, no
+  barrier line there; SITE_WALLS for lines 3697/3698 are the site's).
 - **Putti fountain** (`u = -0.3, v = 19.2`, OSM basin ring): round platform (`r = 6.6 m`) up three granite steps on the cinema half and one low kerb on the Andersa half, round stone basin (`r = 5.0 m`) with water, green-bronze scrolled pedestal, 4 putti around a central column, and wide flared bowl (`h = 4.3 m`). Trees kept 1 m clear (`tree_free`).
 - **Paved bench strip**: under the straight row of four benches (`KM_BENCH_MID`, aligned by `map_builder.gd` `BENCH_ROWS`).
 - **Café garden**: five small square tables with two folding chairs each in front of the left cinema posters (`u = -12.6..-5.2, v = 2.6..6.0`), framed by four dark steel festoon posts (`h = 3.6 m`).
-- **Colliders**: podium body (`body`), both residential blocks (`north`, `south`), both corner pavilions (`north_pav`, `south_pav`), and fountain platform; cars are kept out of buildings and fountain while driving freely on ul. Generała Andersa, al. Solidarności and the square edges. Metro entrances and fences across the square are untouched.
+- **Colliders**: podium body (`body`), the cinema's box, every flight's plan (the car never climbs one), both residential blocks (`north`, `south`), both corner pavilions (`north_pav`, `south_pav`), and fountain platform; cars are kept out of buildings and fountain while driving freely on ul. Generała Andersa, al. Solidarności and the square edges. Metro entrances and fences across the square are untouched.
 
 ## 7. Night and hours
 
@@ -89,16 +110,16 @@ By day and in rain: morning sun catches the east-facing cream podium, white balu
 
 ## 8. Detail level and budget
 
-L3, triangle budget 16,000 (exception fixed before the build for a ~170 m full multi-building complex: podium with 18 open 3D arcade arches, two grand stairs, two corner pavilions, two 4-storey 18-bay residential blocks, open vaulted gate arch, terrace columns, putti fountain and café garden; set in `check_mesh_quality.gd` `BUDGET` and `check_sites.gd`). One site mesh, shared building material, zero extra draw calls or lights.
+L3, triangle budget 16,000 (14,689 on the flat stub after the 2026-12-20 surroundings fix, 14,466 before; exception fixed before the build for a ~170 m full multi-building complex: podium with 18 open 3D arcade arches, two grand stairs, two corner pavilions, two 4-storey 18-bay residential blocks, open vaulted gate arch, terrace columns, putti fountain and café garden; set in `check_mesh_quality.gd` `BUDGET` and `check_sites.gd`). One site mesh, shared building material, zero extra draw calls or lights.
 
 ## 9. Parts table
 
 | id | shape | size | position | material | feature |
 | --- | --- | --- | --- | --- | --- |
-| km_podium | stepped OSM 2018 prism + cornice + cobble terrace | 168 × 44 m, `h = 5.1 m` over square | `u = -85.8..82.0, v = -43.7..0.0` | M_STONE `#e5dec8` / `#7a756c` | 1 |
+| km_podium | stepped OSM 2018 prism + cornice + cobble terrace, the cinema's box under its lower roof | 168 × 44 m, `h = 6.55 m` over the doors' sill (roof `5.0 m`) | `u = -85.8..82.0, v = -43.7..0.0` | M_STONE `#e5dec8` / `#7a756c` | 1 |
 | km_arcades | two `kit_open_arcade` runs, 9 round arches each | 38 × 4.6 m, 1.6 m deep each | `u = -69.5..-30.7`, `30.1..67.6`, `v = -16` | M_STONE `#e5dec8` + M_PAVILION | 1 |
 | km_balustrade | `kit_attic` `Attic.BALUSTRADE` + cinema black iron rail | `h = 1.05 m` along square & link edges | terrace rim at `top` | M_STONE `#ede8dc` / `PAL_IRON` | 1 |
-| km_stairs | two wide stepped granite flights + sloped grooved cheek walls | 12.2 × 4.2 m each, rising `5.1 m` | `u = -23.9..-11.3`, `11.3..23.5` | M_STONE `#c9c3b6` / `#e5dec8` | 1 |
+| km_stairs | `kit_stair_flight` ×4: two side flights with solid parapets and barred windows, the main flight with parapets and capped posts, flight 282 | 11.7 × 7.0 / 6.5 m rising 4.2-4.4 m; 14 × 2.7 m rising 1.55 m; 3 × 2.6 m | `u = ±23.5..±11.8`; `u = -7..7, v = -8.6..-11.3`; `u = 20.4..23.0` | M_STONE `#c9c3b6` / `#e5dec8` | 1 |
 | km_cinema_front | glazed doors (`kit_lobby`), 4 parody posters + lamps, `MURANÓW` & `KINO` (`M_LAMP`) | 22.6 × 5.1 m | `u = -11.3..11.3, v = 0.0` | M_PAVILION / M_LAMP / M_STONE | 2 |
 | km_pavilions | two 2-storey corner pavilions (`7281` south, `10102` north) + `kit_casements` + `kit_roof_parapet` | 14.5 × 8.1 × 9.2 m each | `u = 68.8..83.3`, `-84.2..-69.4` | M_STONE `#e5dec8` + M_PANE | 4 |
 | km_columns | two fluted round columns on square pedestals with dark ball finials | `r = 0.34 m`, `h = 6.0 m` | `u = KM_ARCH_U ± 5.2, v = -16.0` | M_STONE `#ede8dc` / `PAL_IRON` | 3 |

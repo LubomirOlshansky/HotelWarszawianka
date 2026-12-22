@@ -118,6 +118,7 @@ class Hud extends CanvasLayer:
 	var pill_free := true
 	## The banner that is up ("" when none) and every banner shown so far.
 	var banner := ""
+	var banner_serial := 0
 	var banners: Array[String] = []
 	## Every note shown ("title: text"), how many quest dots the minimap has, the quiet screen.
 	var notes: Array[String] = []
@@ -249,6 +250,19 @@ class Hud extends CanvasLayer:
 		ambient.append(a)
 		ambient_en.append(b)
 
+	var nitro_held := false
+	var capture_nitro_taps := false
+	var nitro_taps := 0
+	var nitro_display: Array = []
+
+	func consume_nitro_taps() -> int:
+		var taps := nitro_taps
+		nitro_taps = 0
+		return taps
+
+	func set_nitro(owned: bool, charge: float, bottles := 2, burning := false) -> void:
+		nitro_display = [owned, charge, bottles, burning]
+
 	func set_minimap_dots(points: PackedVector2Array, _colours: PackedColorArray) -> void:
 		mini_dots = points.size()
 
@@ -259,9 +273,11 @@ class Hud extends CanvasLayer:
 	var status_chase := false
 	var status_goal := Vector3.INF
 	var status_source := ""
+	var status_owner := 0
 
 	func show_status(t: String, c: String, d: String, h: String, p: float, a: Color, b := "", i := {}, he := "", chase := false, facts := {}) -> void:
 		icons = i
+		status_owner = facts.get("owner", 0)
 		status_goal = facts.get("nav_goal", Vector3.INF)
 		status_source = facts.get("nav_source", "")
 		status_chase = chase
@@ -275,8 +291,16 @@ class Hud extends CanvasLayer:
 		tint = a
 		badge = b
 
+	func update_boat_status(owner: int, clock: String, fill: float) -> bool:
+		if status_owner != owner:
+			return false
+		count = clock
+		progress = fill
+		return true
+
 	func hide_status() -> void:
 		icons = {}
+		status_owner = 0
 		status = ""
 		count = ""
 		distance = ""
@@ -406,6 +430,7 @@ class Hud extends CanvasLayer:
 		return pill_free
 
 	func show_banner(text: String, _a: Color) -> void:
+		banner_serial += 1
 		banner = text
 		banners.append(text)
 
@@ -471,6 +496,13 @@ class Hud extends CanvasLayer:
 
 	func call_ok() -> bool:
 		return calls_ok
+
+	## What `ring_ok` answers (hud.gd: a ringing card may come up now, the owed chapter call's and the
+	## re-rings' gate); a check sets it to false.
+	var rings_ok := true
+
+	func ring_ok(_over_order := false) -> bool:
+		return rings_ok
 
 	## hud.gd `press_card`: a key's press of the showing card's button `i` (false with no card up).
 	func press_card(i: int) -> bool:
@@ -1082,12 +1114,19 @@ class Sfx extends Node3D:
 
 	## sfx.gd's `horn` and road life's `ambulance_siren`: the horns' places, the siren's last place.
 	var horns: Array = []
+	var horn_reasons: Array[int] = []
 	var siren := Vector3.INF
 	## True while the last siren asked for was the fire engine's.
 	var siren_fire := false
 
-	func horn(at: Vector3) -> void:
+	func horn(at: Vector3, reason: int) -> void:
 		horns.append(at)
+		horn_reasons.append(reason)
+
+	func try_traffic_horn(at: Vector3, two_tone: bool, gain_db: float, reason: int) -> bool:
+		horn(at, reason)
+		play_at("horn_double" if two_tone else "horn", at, gain_db)
+		return true
 
 	func ambulance_siren(at: Vector3, fire := false) -> void:
 		siren = at
@@ -1105,6 +1144,7 @@ class CitySounds extends Node3D:
 ## pedestrians.gd for a check with no walkers (TD-11 group 3): the figures standing at a bus stop and at a
 ## crash scene (each by its index, with where it stands), and how often people were startled.
 class Walkers extends Node3D:
+	var footway := true
 	var stops := {}
 	var scenes := {}
 	var startled := 0
@@ -1120,6 +1160,9 @@ class Walkers extends Node3D:
 
 	func clear_scene(i: int) -> void:
 		scenes.erase(i)
+
+	func on_footway(_p: Vector2, _margin := 1.0) -> bool:
+		return footway
 
 	## How many walkers it startled: none here.
 	func startle(_at: Vector2, _r: float) -> int:

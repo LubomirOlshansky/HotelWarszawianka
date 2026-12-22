@@ -56,6 +56,7 @@ func _initialize() -> void:
 	_first_frame_scripts()
 	_waits()
 	_loading_bar()
+	await _title_header()
 	await _player_launch()
 	_prompt(true)
 	_prompt(false)
@@ -75,6 +76,32 @@ func _expect(ok: bool, what: String) -> void:
 	if not ok:
 		_problems += 1
 		print("  WRONG: %s" % what)
+
+
+func _title_header() -> void:
+	var vp := SubViewport.new()
+	vp.disable_3d = true
+	root.add_child(vp)
+	var title := Title.new()
+	vp.add_child(title)
+	for size: Vector2i in [Vector2i(2048, 1536), Vector2i(1512, 982), Vector2i(1500, 1000),
+			Vector2i(1920, 1080), Vector2i(2535, 1170), Vector2i(2520, 1080)]:
+		vp.size = size
+		await process_frame
+		var logo := title._logo.get_rect()
+		var tagline := title._tag_pl.get_rect()
+		var gap := 8.0 * title._pt
+		var language := title._lang_btns[0].get_rect().merge(title._lang_btns[1].get_rect())
+		_expect(not logo.grow(gap - 0.01).intersects(language), "%s title logo %s is too close to languages %s" % [size, logo, language])
+		_expect(not tagline.intersects(language), "%s title tagline overlaps the languages" % size)
+		_expect(title._safe.encloses(logo) and title._safe.encloses(language) and tagline.end.y <= title._card.position.y,
+				"%s title header fits above the tip and inside the safe area" % size)
+		if size == Vector2i(2535, 1170):
+			_expect(logo == Rect2(Vector2(874.5, 18.0), Vector2(786.0, 786.0 / 2.285))
+					and language == Rect2(size.x - 648.0 - Title.SIDE_MARGIN * title._pt, 30.0, 648.0, 132.0), "19.5:9 keeps the iPhone header geometry")
+		_expect(language.end.x <= size.x - Title.SIDE_MARGIN * title._pt + 0.5, "%s the languages touch the side of the screen" % size)
+	_expect(Title.SIDE_MARGIN == load("res://scripts/screen_points.gd").MENU_MARGIN, "the title's side margin is the menus' (MENU_MARGIN)")
+	vp.free()
 
 
 func _clean() -> void:

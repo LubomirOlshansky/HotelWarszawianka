@@ -8,6 +8,7 @@ extends SceneTree
 ##   godot --headless --path game --script res://tools/check_centralna_taxis.gd
 
 const Models := preload("res://scripts/models.gd")
+const Exposure := preload("res://scripts/street_exposure.gd")
 const Rank := preload("res://scripts/centralna_taxis.gd")
 const Soft := preload("res://scripts/soft_things.gd")
 const Streamer := preload("res://scripts/sector_streamer.gd")
@@ -58,6 +59,22 @@ func _run() -> void:
 	rank.ctx = {"parked": soft.add_parked, "dialogue": dialogue, "vehicle": func() -> Array: return vehicle}
 	root.add_child(rank)
 	rank.build()
+	expect(rank.exposure_points().is_empty(), "driver feet are absent outside a place pass")
+	var sample := Exposure.new()
+	sample.place_mode = true
+	Exposure.active = sample
+	var census := Rank.new()
+	census.map = map
+	root.add_child(census)
+	census.build()
+	Exposure.active = null
+	var feet := census.exposure_points()
+	expect(feet.size() == 7, "the census retains all seven poured driver feet")
+	for foot: Vector3 in feet:
+		expect(absf(foot.y - map.terrain_height(foot.x, foot.z) - 0.02) < 0.001, "driver feet use the poured height")
+	census.hide()
+	expect(census.exposure_points().is_empty(), "hidden rank does not return people")
+	census.free()
 	var placed := soft.get_node("PlacedParked")
 	var metadata: Dictionary = placed.get_meta(&"soft_cars")
 	var rows: PackedFloat64Array = metadata["cars"]

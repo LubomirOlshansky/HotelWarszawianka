@@ -1,6 +1,6 @@
 // The time of day, shared by the city shaders. time_of_day.gd alone sets these globals
-// (project.godot [shader_globals]; docs/architecture/night.md); in the day they are lights_on 0
-// and daylight 1, which leaves every shader's daytime output untouched. The night's numbers
+// (project.godot [shader_globals]; docs/architecture/night.md). By day lights_on is 0
+// and daylight is 1. The night's numbers
 // behind them live in game/scripts/night_look.gd (NightLook): read a global, never copy a number.
 
 // How far the city's lights are on: 0 day, ~0.8 dusk, 1 night.
@@ -9,6 +9,9 @@ global uniform float lights_on;
 global uniform float daylight;
 // The sky the glass reflects (sRGB): pale blue by day, pink at dusk, navy at night.
 global uniform vec3 sky_colour;
+// The graded sky gradient reflected by A2 glass (linear light, horizon to zenith).
+global uniform vec3 glass_sky_top;
+global uniform vec3 glass_sky_bottom;
 // The night clock (time_of_day.gd night_share_at): the share of each class of window lit now,
 // (homes, work, shops, spare), from NightLook.PHASES: highest in the Evening, a sleeping city's
 // floor in the dead of night, the work column lower at the weekend.

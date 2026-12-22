@@ -6,8 +6,8 @@ extends RefCounted
 ##
 ## - Turning: the camera turns towards the vehicle's heading at a rate set by the error (a gain
 ##   per second), the rate itself easing in and out (critically damped: no overshoot), never
-##   faster than MAX_TURN (Nesky's comfort limit, docs/DEMO.md 1.1). Classic turns with the car;
-##   Point and the helicopter hold still while the finger (or a key) is down and HOLD_DELAY after
+##   faster than its turn cap. Classic and the helicopter turn with the vehicle's heading.
+##   Point's wait path holds still while the finger (or a key) is down and HOLD_DELAY after
 ##   it lifts, then come round, easing in over RETURN_EASE: a held direction must not turn with the
 ##   view (loop 2a's steering fix, tools/check_steering.gd). A standing car's camera holds still
 ##   (the hovering helicopter's comes round); heading wiggles under YAW_DEAD don't turn it.
@@ -55,13 +55,6 @@ const HELI_START := 90.0
 ## F 2026-12-20: 0.2 (was 0.3), with the smaller widening by height (main.gd `heli_widen`).
 const HELI_SPEED_ZOOM := 0.2
 const HELI_LEAD := 0.3
-## The helicopter's stick, held into the top of the screen within AHEAD_CONE degrees of straight up,
-## is flying ahead: the camera comes round behind it as it turns (`heli_yaw`). B20-14 (F: "flying
-## forward it does not turn, only when going up or down"): the camera held still under any held
-## stick (ADR-0026), so a turn ahead never showed as a turn until the thumb lifted for ▲ ▼.
-const AHEAD_CONE := 60.0
-## The turn rate per degree of error (1/s) while flying ahead, gentler than a release's.
-const AHEAD_GAIN := 0.8
 ## The camera's angle over the ground in degrees (main.gd camera_pitch is minus this), Settings →
 ## Obraz "Kąt kamery" (F, 2026-11-07). 30 is the game's look and the default; steeper ones show
 ## less of the street ahead (ground depth = view height / sin angle) and more of the roofs.
@@ -179,22 +172,21 @@ const FAST_FROM := 110.0
 const FAST_TO := 180.0
 const TOP_FOLLOW_PITCH := 72.0
 const AERIAL_VIEW := 260.0
-## The fastest the camera ever turns, degrees a second.
+## Turn caps in degrees per second. The flight camera can catch up to an 80°/s heading turn.
 const MAX_TURN := 64.0
+const HELI_MAX_TURN := 100.0
 ## Classic: the turn rate per degree of error (1/s), at FULL_SPEED and over (loop 2a's 2.2).
 const TURN_GAIN := 2.2
-## Point and the helicopter, after a release: the turn rate per degree of error (1/s).
+## Point: the turn rate per degree of error (1/s).
 const RETURN_GAIN := 1.1
-## Point and the helicopter: hold still this long after the finger lifts, then ease in over
+## When waiting, hold still this long after the finger lifts, then ease in over
 ## RETURN_EASE.
 const HOLD_DELAY := 0.6
 const RETURN_EASE := 0.8
 ## The speed (m/s) from which the camera turns in full: Classic at 8 m/s, Point down to a crawl
-## (3 m/s: off the gas the car soon slows down). The helicopter turns in full even hovering (it
-## stops within a second of a release, and hovers facing the way it flew): FULL_SPEED_HELI 0.
+## (3 m/s: off the gas the car soon slows down).
 const FULL_SPEED := 8.0
 const FULL_SPEED_POINT := 3.0
-const FULL_SPEED_HELI := 0.0
 ## Heading wiggles under this (degrees) don't turn the camera.
 const YAW_DEAD := 1.0
 ## The look-ahead: LEAD_TIME s of the speed, LEAD_TIME_FAST s more at top speed, at most LEAD_MAX
@@ -334,7 +326,7 @@ func shadow_depth(height: float, widest_height: float, aspect: float, pitch: flo
 
 
 ## The follow camera's next yaw (degrees, main.gd's cam_yaw) for a vehicle with `heading`
-## (degrees, its rotation.y) going `speed` m/s. `waits` (Point, the helicopter): it holds still
+## (degrees, its rotation.y) going `speed` m/s. With `waits` it holds still
 ## while `held` and HOLD_DELAY after `since_release`, then comes round; otherwise (Classic) it turns
 ## with the vehicle, at `gain` (Classic's TURN_GAIN; Point's RETURN_GAIN since the follow-camera
 ## loop). `full`: the speed from which it turns in full (0: at any speed).
@@ -350,24 +342,9 @@ func follow_yaw(yaw: float, heading: float, speed: float, waits: bool, held: boo
 	return turn_towards(yaw, heading, gain, share, dt)
 
 
-## The helicopter's camera turn (F, 2026-12-07, "hard to go with the heli"; ADR-0026): it waits
-## while the stick is held and HOLD_DELAY s after, then eases round to the heading. The stick points
-## in screen space and a held direction keeps the world way it meant when it was set (main.gd
-## `_read_heli_input`); a camera that turned under a held stick put that way somewhere else on the
-## screen than the thumb, and the next small correction (REAIM°) re-read the turned screen and sent
-## the helicopter round in a spiral after its own camera.
-## Build 20 (B20-14): held `ahead` (`aims_ahead`), it comes round at AHEAD_GAIN. No spiral: a held
-## way keeps its world direction (main.gd `_read_heli_input`), so the turn ends when the camera is
-## behind the helicopter; only a sideways or backwards hold, where it would, keeps it still.
-func heli_yaw(yaw: float, heading: float, held: bool, since_release: float, dt: float, ahead := false) -> float:
-	if held and ahead:
-		return turn_towards(yaw, heading, AHEAD_GAIN, 1.0, dt)
-	return follow_yaw(yaw, heading, 0.0, true, held, since_release, FULL_SPEED_HELI, dt, RETURN_GAIN)
-
-
-## Whether a stick's `aim` (screen: y down) points ahead, within AHEAD_CONE of the screen's top.
-static func aims_ahead(aim: Vector2) -> bool:
-	return aim != Vector2.ZERO and absf(rad_to_deg(aim.angle_to(Vector2.UP))) <= AHEAD_CONE
+## Follow the helicopter even at a hover. Its yaw rate (degrees/s) keeps the camera with a long turn.
+func follow_heli(yaw: float, heading: float, yaw_rate: float, dt: float) -> float:
+	return turn_towards(yaw, heading, TURN_GAIN, 1.0, dt, yaw_rate, HELI_MAX_TURN)
 
 
 ## The helicopter's zoom `steps` HELI_VIEWS steps wider (+) or closer (-) from `size`.
@@ -379,13 +356,13 @@ static func heli_step(size: float, steps: int) -> float:
 	return HELI_VIEWS[clampi(k + steps, 0, HELI_VIEWS.size() - 1)]
 
 
-## One step of the turn towards `heading`: the rate `gain` × error (less YAW_DEAD), times `share`
-## (0..1), at most MAX_TURN; the turn rate eases towards it over 1 / (4 gain) s, which makes the
-## whole turn critically damped (no overshoot; with share < 1, slower and still none).
-func turn_towards(yaw: float, heading: float, gain: float, share: float, dt: float) -> float:
+## Ease towards the heading's turn rate plus the yaw correction (`gain` × error beyond YAW_DEAD).
+## `share` scales the capped rate, which eases in over 1 / (4 gain) s.
+func turn_towards(yaw: float, heading: float, gain: float, share: float, dt: float,
+		heading_rate := 0.0, max_turn := MAX_TURN) -> float:
 	var err := wrapf(heading - yaw, -180.0, 180.0)
 	err = signf(err) * maxf(absf(err) - YAW_DEAD, 0.0)
-	var want := clampf(gain * err, -MAX_TURN, MAX_TURN) * share
+	var want := clampf(heading_rate + gain * err, -max_turn, max_turn) * share
 	turn += (want - turn) * (1.0 - exp(-4.0 * gain * dt))
 	return yaw + turn * dt
 
@@ -401,9 +378,14 @@ func stop_turning() -> void:
 ## turns (along the car's way, it would sweep the car round the screen's middle as the camera
 ## lags behind the car in a turn); otherwise (Point, Fixed, the helicopter: any way across the
 ## screen) along the way the car goes.
-func lead_step(vel: Vector3, top: float, size: float, dt: float, forward := Vector3.ZERO, most_share := LEAD_MAX) -> Vector3:
+func lead_step(vel: Vector3, top: float, size: float, dt: float, forward := Vector3.ZERO, most_share := LEAD_MAX,
+		distance := -1.0) -> Vector3:
 	var v := Vector3(vel.x, 0.0, vel.z)
 	var speed := v.length()
+	if distance >= 0.0:
+		var want := v.normalized() * distance * smoothstep(0.0, 0.15, speed / top)
+		lead = lead.lerp(want, 1.0 - exp(-dt / 0.25))
+		return lead
 	var most := size * most_share
 	if speed < 0.05:
 		if forward != Vector3.ZERO:
@@ -437,6 +419,14 @@ func lead_step(vel: Vector3, top: float, size: float, dt: float, forward := Vect
 ## A placed or towed car: no look-ahead.
 func reset_lead() -> void:
 	lead = Vector3.ZERO
+
+
+## Drop the boat's lead, tracking window and speed zoom when the race releases the camera.
+func reset_boat_frame() -> void:
+	reset_lead()
+	_window = Vector3.INF
+	felt = 0.0
+	rise = RISE_LOW
 
 
 ## The view's next centre: `focus` (main.gd's cam_focus) follows a window DEAD_ZONE × `size`

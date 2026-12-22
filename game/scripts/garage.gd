@@ -36,6 +36,7 @@ signal shop_action(action: String, id: String, price: int)
 const MapMarkers := preload("res://scripts/map_markers.gd")
 const MapIcons := preload("res://scripts/map_icons.gd")
 const Lang := preload("res://scripts/lang.gd")
+const Beacon := preload("res://scripts/beacon.gd")
 const GarageCard := preload("res://scripts/garage_card.gd")
 ## G13: the second tab, "Części i auta" (a faster car, nitro, tyres and engine): upgrades.gd.
 const Upgrades := preload("res://scripts/upgrades.gd")
@@ -59,6 +60,11 @@ const RING := 8.0
 const STOP_SPEED := 2.5
 const COOL := 20.0
 const CHECK_EVERY := 0.25
+## F 2026-12-21 ("Mirek's workshop is not prominent in the game"): a slab block hides the hall from half
+## the camera's sides, so within MARK_NEAR m a blue ring and a light column (beacon.gd, over the roofs)
+## stand on the forecourt while nothing else is on; MARK_R is the ring's radius.
+const MARK_NEAR := 260.0
+const MARK_R := 5.0
 ## Egg cards found that open the gold paint (DEMO 6.3: collectibles unlock a gold paint).
 const GOLD_EGGS := 5
 const DEFAULT := "red"
@@ -125,6 +131,8 @@ var at := Vector3.INF
 ## The card (built at the first open).
 var card: Control
 var _shown := false
+## The ring and light column on the forecourt (MARK_NEAR).
+var _beacon: Node3D
 ## The side card's question (WJEŻDŻAM / NIE TERAZ) is up and this garage's.
 var _asking := false
 var _cool := false
@@ -179,7 +187,14 @@ func setup(_world: Node3D) -> void:
 	var y: float = map.ground_height(SPOT.x, SPOT.y) if map != null else 0.0
 	at = Vector3(SPOT.x, y, SPOT.y)
 	if hud != null:
-		hud.markers.put("garage:workshop", MapMarkers.Layer.SERVICE, SPOT, GARAGE_COLOUR, MapIcons.POI_WRENCH, "garage")
+		# F 2026-12-21: his name stands under the spanner on the full map (the same word in both languages).
+		hud.markers.put_all("garage", [{"key": "workshop", "layer": MapMarkers.Layer.SERVICE, "at": SPOT, "colour": GARAGE_COLOUR,
+				"shape": MapIcons.POI_WRENCH, "group": "garage", "extra": {"name": "MIREK"}}])
+	_beacon = Beacon.new()
+	_beacon.name = "GarageMark"
+	_beacon.joined = true
+	add_child(_beacon)
+	_beacon.setup(GARAGE_COLOUR, GARAGE_COLOUR)
 	apply_saved()
 	apply_car()
 	_refresh(true)
@@ -477,6 +492,7 @@ func tick() -> void:
 		return
 	var p := car.global_position
 	var d := Vector2(p.x - at.x, p.z - at.z).length()
+	_mark(d)
 	if _asking:
 		if hud == null or not hud.card_is(self):
 			_asking = false  # another card took its place: asked again when it has gone
@@ -496,6 +512,18 @@ func tick() -> void:
 	if hud == null or hud.card_showing():
 		return
 	_ask()
+
+
+## The forecourt's ring and light column: near it, with nothing else on (`busy`: the main mission's
+## own marks stand alone while it runs), and not once the car stands there.
+func _mark(d: float) -> void:
+	if _beacon == null:
+		return
+	var on := d < MARK_NEAR and d > RING and not (busy.is_valid() and bool(busy.call()))
+	if on and not _beacon.visible:
+		_beacon.place(at, MARK_R, true, false)
+	elif not on:
+		_beacon.visible = false
 
 
 ## The side card at the door: WARSZTAT U MIRKA, Mirek's call, WJEŻDŻAM / NIE TERAZ; its buttons
@@ -564,7 +592,7 @@ func open_card(start_tab := "paint", how := "garage") -> void:
 		card.name = "garage_card"
 		card.garage = self
 		card.pt = hud.pt
-		card.safe = hud.safe_rect()
+		card.safe = hud.menu_rect()
 		hud.add_child(card)
 		card.closed.connect(close_card)
 		# PT-91: money that lands while the card is open (First Steps pays on `opened`) shows at once.
@@ -573,7 +601,7 @@ func open_card(start_tab := "paint", how := "garage") -> void:
 	hud.release_all()
 	hud.move_child(card, -1)
 	card.pt = hud.pt
-	card.safe = hud.safe_rect()
+	card.safe = hud.menu_rect()
 	mode = how
 	card.open(start_tab, how)
 	if hud.has_method("stand_alone"):

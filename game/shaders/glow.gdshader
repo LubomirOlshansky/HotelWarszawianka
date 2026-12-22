@@ -47,7 +47,7 @@ void vertex() {
 			// The same flag that switches off the lifted car's lenses collapses its road pools.
 			VERTEX = vec3(0.0);
 		} else {
-			int shape = int(round(INSTANCE_CUSTOM.a)) % 4;
+			int shape = (int(round(INSTANCE_CUSTOM.a)) & 31) % 4;
 			float offset = fleet_template_half - fleet_half[shape];
 			VERTEX.z += mix(offset, -offset, tail);
 		}

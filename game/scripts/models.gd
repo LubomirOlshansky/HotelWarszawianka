@@ -43,8 +43,16 @@ const SHOP_GLASS := 12.0
 const SHOP_DISPLAY := 13.0
 ## ...and its plain frame (no glow): hidden with the rest where the wall faces away from the camera.
 const SHOP_FRAME := 14.0
-## A BLINK lamp's UV.y at the hazard beat (actor.gdshader: over 9.5, all together at 1.4 Hz).
-const HAZARD_BEAT := 10.0
+## Family-only amber corners. UV.y identifies left/right at the nose (1/2) and tail (3/4).
+## Vans use the negative IDs so their legacy hazard mode can still flash the same lenses.
+const TRAFFIC_SIGNAL := 15.0
+const CAR_SIGNAL_SIZE := Vector3(0.30, 0.13, 0.18)
+const TAXI_SIGNAL_SIZE := Vector3(0.32, 0.14, 0.19)
+const VAN_SIGNAL_SIZE := Vector3(0.35, 0.16, 0.21)
+const BUS_SIGNAL_SIZE := Vector3(0.40, 0.18, 0.24)
+## The front-facing lens and its extra upper face both respond to traffic lamp bits.
+const ROAD_LAMP_FACE := 2.0
+const ROAD_LAMP_LIP := 1.0
 const HAZARD := Color("#ffa51e")
 ## The Polish L sign: a blue square, a white L.
 const L_BLUE := Color("#1f5fbf")
@@ -118,6 +126,21 @@ const TRAFFIC := [
 		# Road life stage 3 (F, 2026-11-23): the fire engine (straż pożarna, bus_shape(BUS_FIRE)),
 		# never a random bus (share 0): road_life.gd sends one on a call (traffic.gd add_fire_engine).
 		{"name": "fire engine", "share": 0.0, "size": Vector3(2.5, 3.4, 8.4), "paint": ["#ffffff"]},
+	],
+	# POLICE draws police_mesh() (its own shapes, police.md section 9).
+	[],
+	# BIKE (F 2026-12-20, bike_riders.gd: the meshes and the crash): mopeds and motorbikes in the
+	# lanes, each with its character: `top` its top speed (km/h; 0: the road's), `pace` the range of
+	# its share of the road's speed, `pull` its pull away (traffic.gd accel_factor).
+	[
+		{"name": "skuter", "share": 0.35, "size": Vector3(0.75, 1.75, 1.85), "top": 45.0, "pace": Vector2(0.9, 1.0), "pull": 0.85,
+			"paint": ["#a8d8c8", "#efe6cf", "#1d1e21", "#7a2f3a", "#f2f2ee", "#c9c25a", "#8c9096"]},
+		{"name": "dostawa", "share": 0.3, "size": Vector3(0.75, 1.75, 1.95), "top": 55.0, "pace": Vector2(1.05, 1.15), "pull": 1.2,
+			"paint": ["#1d1e21", "#f2f2ee", "#6f7378"]},
+		{"name": "scigacz", "share": 0.2, "size": Vector3(0.8, 1.55, 2.1), "top": 0.0, "pace": Vector2(1.2, 1.35), "pull": 2.2,
+			"paint": ["#a6e22e", "#f2f2ee", "#1a1a1d", "#e8f03a", "#7b3fd1", "#16a39a"]},
+		{"name": "chopper", "share": 0.15, "size": Vector3(0.95, 1.7, 2.45), "top": 0.0, "pace": Vector2(0.95, 1.05), "pull": 1.3,
+			"paint": ["#1a1a1d", "#efe6cf", "#2f3d33", "#5b4f63", "#c3c8ce"]},
 	],
 ]
 ## Loop 2c, for loop 3g: the police car's and the city guards' paint (police.md section 9).
@@ -329,14 +352,23 @@ class Shape:
 		return [p.call(0), p.call(3), p.call(2), p.call(1), Vector3(sgn, 0, 0)]
 
 	## A pane laid on `face` (edge_face / side_face) over u0..u1, v0..v1, `lift` off it.
-	func pane(face: Array, u0: float, u1: float, v0: float, v1: float, f: Array, lift := 0.012) -> void:
-		pane_quad(face, Vector2(u0, v0), Vector2(u1, v0), Vector2(u1, v1), Vector2(u0, v1), f, lift)
+	func pane(face: Array, u0: float, u1: float, v0: float, v1: float, f: Array, lift := 0.012, lamp_lip := 0.0) -> void:
+		pane_quad(face, Vector2(u0, v0), Vector2(u1, v0), Vector2(u1, v1), Vector2(u0, v1), f, lift, lamp_lip)
 
 	## Like pane(), with independent corners in face coordinates for tapered glass and lamps.
-	func pane_quad(face: Array, a: Vector2, b: Vector2, c: Vector2, d: Vector2, f: Array, lift := 0.012) -> void:
-		var offset := face_normal(face) * lift
-		quad(face_point(face, a) + offset, face_point(face, b) + offset,
-				face_point(face, c) + offset, face_point(face, d) + offset, f, face[4])
+	func pane_quad(face: Array, a: Vector2, b: Vector2, c: Vector2, d: Vector2, f: Array, lift := 0.012, lamp_lip := 0.0) -> void:
+		var normal := face_normal(face)
+		var offset := normal * lift
+		var p := face_point(face, a) + offset
+		var q := face_point(face, b) + offset
+		var r := face_point(face, c) + offset
+		var t := face_point(face, d) + offset
+		quad(p, q, r, t, f, face[4])
+		if lamp_lip > 0.0:
+			var reach := Vector3(0.0, -0.024, signf(normal.z) * lamp_lip)
+			var left := p if p.y > t.y else t
+			var right := q if q.y > r.y else r
+			quad(left, right, right + reach, left + reach, [f[0], Vector2(f[1].x, ROAD_LAMP_LIP)], Vector3.UP)
 
 	static func face_point(face: Array, at: Vector2, lift := 0.0) -> Vector3:
 		var bottom: Vector3 = face[0].lerp(face[1], at.x)
@@ -445,6 +477,14 @@ func refresh_beacon_access() -> bool:
 	return true
 
 
+static func _set_road_detail(rich: bool, changed := false, traffic = null, car = null) -> void:
+	rich_road = rich
+	if changed and traffic != null:
+		traffic.request_body_detail(rich)
+	if changed and car != null and has_rich_body(str(PLAYER_BODIES.get(car.model, ""))):
+		car.detail_pending = true
+
+
 ## Left and right roof gains, guard gain, and auxiliary strength relative to each side.
 ## All periods fit exactly into the 120 s clock. The guard always keeps its amber beat.
 static func emergency_sample(t: float, pattern: int, calm: bool) -> Vector4:
@@ -500,6 +540,31 @@ static func box(st: SurfaceTool, centre: Vector3, size: Vector3, colour: Color, 
 				st.set_normal(n)
 				st.set_uv(Vector2(part, leg))
 				st.add_vertex(q[k])
+
+
+## The triangles of one surface's arrays (indexed or not).
+static func arrays_triangles(arrays: Array) -> int:
+	if arrays.size() < Mesh.ARRAY_MAX or arrays[Mesh.ARRAY_VERTEX] == null:
+		return 0
+	if arrays[Mesh.ARRAY_INDEX] != null:
+		return (arrays[Mesh.ARRAY_INDEX] as PackedInt32Array).size() / 3
+	return (arrays[Mesh.ARRAY_VERTEX] as PackedVector3Array).size() / 3
+
+
+## Appends a prop's arrays (`SurfaceTool.commit_to_arrays` of this kit's boxes: positions, normals,
+## colours, the part id in UV, no index) to `st`, moved by `xf`. Use it in place of
+## `SurfaceTool.append_from`, which reads the mesh back from the graphics chip on every call and
+## stops the renderer for it: 20,000 of them were 69 s on the A56 (Circle Back, 2026-12-18).
+static func append_arrays(st: SurfaceTool, arrays: Array, xf: Transform3D) -> void:
+	var at: PackedVector3Array = xf * (arrays[Mesh.ARRAY_VERTEX] as PackedVector3Array)
+	var n: PackedVector3Array = Transform3D(xf.basis, Vector3.ZERO) * (arrays[Mesh.ARRAY_NORMAL] as PackedVector3Array)
+	var c: PackedColorArray = arrays[Mesh.ARRAY_COLOR]
+	var uv: PackedVector2Array = arrays[Mesh.ARRAY_TEX_UV]
+	for i in at.size():
+		st.set_color(c[i])
+		st.set_normal(n[i])
+		st.set_uv(uv[i])
+		st.add_vertex(at[i])
 
 
 static func _begin() -> SurfaceTool:
@@ -818,7 +883,7 @@ static func spec(name: String) -> Dictionary:
 ## grille, lamps (`lamps` false: the player's car has its own), wheels in arches and roof
 ## rails. `paint` colours the body, `roof` the roof, `glass` the panes.
 static func _vehicle(s: Shape, p: Dictionary, paint: Array, roof: Array = [], glass: Array = [],
-		lamps := true, wheel_slots := 0, roof_rails := true, powered_lamps := true) -> void:
+		lamps := true, wheel_slots := 0, roof_rails := true, powered_lamps := true, traffic_lamps := false) -> void:
 	if roof.is_empty():
 		roof = paint
 	if glass.is_empty():
@@ -888,22 +953,23 @@ static func _vehicle(s: Shape, p: Dictionary, paint: Array, roof: Array = [], gl
 		s.show()
 	if lamps:
 		var back := s.edge_face(lower, lw, 5)
-		var head_finish := fin(HEADLIGHT, HEAD_LAMP if powered_lamps else FIXED)
-		var tail_finish := fin(TAIL, TAIL_LAMP if powered_lamps else FIXED)
+		var head_finish := fin(HEADLIGHT, HEAD_LAMP if powered_lamps else FIXED, ROAD_LAMP_FACE if traffic_lamps else 0.0)
+		var tail_finish := fin(TAIL, TAIL_LAMP if powered_lamps else FIXED, ROAD_LAMP_FACE if traffic_lamps else 0.0)
+		var lip := 0.14 if traffic_lamps else 0.0
 		if pilot:
 			# The outer tip rises towards the swept corner, with a darker slot between lamps.
 			_lamp_pair(s, nose, Vector2(0.045, 0.32), Vector2(0.27, 0.40),
-					Vector2(0.31, 0.68), Vector2(0.055, 0.91), head_finish)
+					Vector2(0.31, 0.68), Vector2(0.055, 0.91), head_finish, 0.012, lip)
 			var inner := 0.23 if p.has("quarter_glass") else 0.34
 			var low := 0.13 if p.has("quarter_glass") else 0.30
 			_lamp_pair(s, back, Vector2(0.045, 0.06), Vector2(inner, 0.13),
-					Vector2(inner - 0.025, low + 0.22), Vector2(0.065, 0.55), tail_finish)
+					Vector2(inner - 0.025, low + 0.22), Vector2(0.065, 0.55), tail_finish, 0.012, lip)
 		else:
-			s.pane(nose, 0.05, 0.27, 0.3, 0.9, head_finish)
-			s.pane(nose, 0.73, 0.95, 0.3, 0.9, head_finish)
+			s.pane(nose, 0.05, 0.27, 0.3, 0.9, head_finish, 0.012, lip)
+			s.pane(nose, 0.73, 0.95, 0.3, 0.9, head_finish, 0.012, lip)
 			var thin: bool = p.get("thin_tails", false)
-			s.pane(back, 0.04, 0.34 if thin else 0.25, 0.35 if thin else 0.08, 0.50 if thin else 0.7, tail_finish)
-			s.pane(back, 0.66 if thin else 0.75, 0.96, 0.35 if thin else 0.08, 0.50 if thin else 0.7, tail_finish)
+			s.pane(back, 0.04, 0.34 if thin else 0.25, 0.35 if thin else 0.08, 0.50 if thin else 0.7, tail_finish, 0.012, lip)
+			s.pane(back, 0.66 if thin else 0.75, 0.96, 0.35 if thin else 0.08, 0.50 if thin else 0.7, tail_finish, 0.012, lip)
 	# Wheels in their arches.
 	var r: float = p["r"]
 	var sides: int = p["sides"]
@@ -953,11 +1019,11 @@ static func _road_lower_sides(s: Shape, lower: PackedVector2Array, lw: PackedFlo
 
 
 static func _lamp_pair(s: Shape, face: Array, a: Vector2, b: Vector2, c: Vector2, d: Vector2,
-		finish: Array, lift := 0.012) -> void:
-	s.pane_quad(face, a, b, c, d, finish, lift)
+		finish: Array, lift := 0.012, lamp_lip := 0.0) -> void:
+	s.pane_quad(face, a, b, c, d, finish, lift, lamp_lip)
 	var flip := Vector2(-1.0, 1.0)
 	s.pane_quad(face, b * flip + Vector2.RIGHT, a * flip + Vector2.RIGHT,
-			d * flip + Vector2.RIGHT, c * flip + Vector2.RIGHT, finish, lift)
+			d * flip + Vector2.RIGHT, c * flip + Vector2.RIGHT, finish, lift, lamp_lip)
 
 
 static func _bumper_plates(s: Shape, lower: PackedVector2Array, widths: PackedFloat32Array, strips: bool) -> void:
@@ -987,7 +1053,7 @@ static func _road_vehicle(s: Shape, p: Dictionary, rich: bool, roof_rails := tru
 	var pilot: bool = p.get("road_pilot", false)
 	if rich:
 		p["sides"] = 8
-	_vehicle(s, p, fin(Color.WHITE, PAINT), [], [], true, 8 if rich else 6, roof_rails)
+	_traffic_vehicle(s, p, fin(Color.WHITE, PAINT), CAR_SIGNAL_SIZE, false, false, 8 if rich else 6, roof_rails)
 	var W: float = p["W"]
 	var sill: float = p["sill"]
 	var anchor := Vector3(0.0, sill, 0.0)
@@ -1022,6 +1088,60 @@ static func _road_vehicle(s: Shape, p: Dictionary, rich: bool, roof_rails := tru
 		s.keep_if(pilot and not p.has("quarter_glass"), anchor)
 		s.pane(s.edge_face(lower, lw, 5), 0.35, 0.65, 0.015, 0.17, fin(Color("#aeb4bf"), PAINT))
 	s.show()
+
+
+## Keep the existing lenses and give traffic an upper face for the orthographic camera.
+static func _rect_lamp_pair(s: Shape, face: Array, u: Vector2, v: Vector2, head: bool, traffic_lamps: bool) -> void:
+	var lens := fin(HEADLIGHT if head else TAIL, HEAD_LAMP if head else TAIL_LAMP, ROAD_LAMP_FACE if traffic_lamps else 0.0)
+	var lip := 0.14 if traffic_lamps else 0.0
+	s.pane(face, u.x, u.y, v.x, v.y, lens, 0.012, lip)
+	s.pane(face, 1.0 - u.y, 1.0 - u.x, v.x, v.y, lens, 0.012, lip)
+
+
+## Four amber lenses, each with an end face, an outboard face and a raked top with a brighter
+## centre. The van's negative IDs preserve its existing mode-2 hazard beat.
+static func _indicator_pair(s: Shape, half_width: float, y: float, z: float, size: Vector3,
+		front: bool, van := false) -> void:
+	var end := -1.0 if front else 1.0
+	for side: float in [-1.0, 1.0]:
+		var id := (1.0 if side < 0.0 else 2.0) + (0.0 if front else 2.0)
+		if van:
+			id = -id
+		var rim := fin(HAZARD.darkened(0.22), TRAFFIC_SIGNAL, id)
+		var a := Vector3(side * half_width, y, z)
+		var b := a - Vector3(side * size.x, 0.0, 0.0)
+		var back := Vector3(0.0, size.y * 0.28, -end * size.z)
+		var down := Vector3.DOWN * size.y
+		s.quad(a, b, b + down, a + down, rim, Vector3(0.0, 0.0, end))
+		s.quad(a, a + down, a + back + down, a + back, rim, Vector3(side, 0.0, 0.0))
+		if van:
+			s.quad(a + down, b + down, b + back + down, a + back + down, rim, Vector3.DOWN)
+		var centre := (a + b + back) * 0.5
+		var corners := [a, a + back, b + back, b]
+		for i in 4:
+			s.tri(centre, corners[i], corners[(i + 1) % 4], rim, Vector3.UP)
+			s.col[s.col.size() - 3] = HAZARD  # tri() keeps its first vertex when it flips winding
+
+
+## Mount a signal to the outside edge of its own raked lamp face.
+static func _face_indicators(s: Shape, face: Array, size: Vector3, front: bool, van: bool) -> void:
+	var top: Vector3 = face[2] if face[2].y > face[1].y else face[1]
+	var bottom: Vector3 = face[1] if face[2].y > face[1].y else face[2]
+	var edge := top.lerp(bottom, minf(1.0, size.y / (top.y - bottom.y)))
+	var end := -1.0 if front else 1.0
+	_indicator_pair(s, maxf(top.x, edge.x) + 0.021, top.y + 0.02, edge.z + end * 0.024, size, front, van)
+
+
+static func _traffic_vehicle(s: Shape, p: Dictionary, paint: Array, size: Vector3,
+		van := false, tow := false, wheel_slots := 0, roof_rails := true) -> void:
+	_vehicle(s, p, paint, [], [], true, wheel_slots, roof_rails, true, true)
+	var lower := _lower(p)
+	var lw := _body_widths(lower, p)
+	_face_indicators(s, s.edge_face(lower, lw, 1), size, true, van)
+	if tow:
+		_indicator_pair(s, 1.142, TOW_LOAD_AT.y + 0.09, p["L"] * 0.5 + 0.15, size, false, van)
+	else:
+		_face_indicators(s, s.edge_face(lower, lw, 5), size, false, van)
 
 
 ## Loop 2c: traffic.gd's mesh for a kind (0 cars, 1 taxis, 2 vans, 3 the bus): a family of the
@@ -1109,9 +1229,11 @@ static func _road_car(s: Shape, p: Dictionary, chassis: int, rich: bool) -> void
 	var tail := s.edge_face(lower, lw, 5)
 	s.pane(nose, 0.32, 0.68, 0.24, 0.71, fin(GRILLE))
 	_lamp_pair(s, nose, Vector2(0.045, 0.32), Vector2(0.27, 0.40),
-			Vector2(0.31, 0.68), Vector2(0.055, 0.91), fin(HEADLIGHT, HEAD_LAMP))
+			Vector2(0.31, 0.68), Vector2(0.055, 0.91), fin(HEADLIGHT, HEAD_LAMP, ROAD_LAMP_FACE), 0.012, 0.14)
 	_lamp_pair(s, tail, Vector2(0.045, 0.13), Vector2(0.34, 0.25),
-			Vector2(0.315, 0.65), Vector2(0.065, 0.57), fin(TAIL, TAIL_LAMP))
+			Vector2(0.315, 0.65), Vector2(0.065, 0.57), fin(TAIL, TAIL_LAMP, ROAD_LAMP_FACE), 0.012, 0.14)
+	_face_indicators(s, nose, CAR_SIGNAL_SIZE, true, false)
+	_face_indicators(s, tail, CAR_SIGNAL_SIZE, false, false)
 	if rich:
 		_lamp_pair(s, nose, Vector2(0.035, 0.60), Vector2(0.29, 0.43),
 				Vector2(0.315, 0.70), Vector2(0.05, 0.98), fin(Color("#e0edff"), HEAD_LAMP), 0.017)
@@ -1281,12 +1403,15 @@ static func _taxi(which: int, parked := false, rich := false) -> Shape:
 	elif which == TAXI_PASAT:
 		p.merge({"sill": 0.21, "gw1": 0.75, "hub_scale": 0.76, "r": 0.32,
 				"belt_z": 2.00, "tail_in": 0.11}, true)
-	_vehicle(s, p, fin(Color.WHITE, PAINT))
+	var paint := fin(Color.WHITE, PAINT)
 	if parked:
+		_vehicle(s, p, paint)
 		# The white paint is fixed and the driving lamps are off while waiting at a rank.
 		for i in s.uv.size():
 			if s.uv[i].x in [PAINT, HEAD_LAMP, TAIL_LAMP]:
 				s.uv[i].x = FIXED
+	else:
+		_traffic_vehicle(s, p, paint, TAXI_SIGNAL_SIZE)
 	var roof_y: float = p["roof_y"]
 	var mid := Vector3(0.0, roof_y - 0.2, (p["roof_z0"] + p["roof_z1"]) * 0.5)
 	var W: float = p["W"]
@@ -1474,7 +1599,7 @@ static func _van(which: int, rich := false) -> Shape:
 	var paint := fin(Color.WHITE, PAINT)
 	if rich:
 		p["sides"] = 8
-	_vehicle(s, p, paint, [], [], true, 0, false)
+	_traffic_vehicle(s, p, paint, VAN_SIGNAL_SIZE, true, tow, 0, false)
 	var L: float = p["L"]
 	var roof_y: float = p["roof_y"]
 	var trim := fin(TRIM)
@@ -1498,6 +1623,11 @@ static func _van(which: int, rich := false) -> Shape:
 		var x1 := sgn * 0.95 + 0.28
 		s.quad(Vector3(x0, top, z1), Vector3(x1, top, z1), Vector3(x1, top - 0.38, z1 + 0.42),
 				Vector3(x0, top - 0.38, z1 + 0.42), alu, Vector3(0.0, 0.7, 0.7))
+		# The ramp covers the chassis tail lamp from above. Put a red lens inboard of it.
+		var tx := sgn * 0.5 - 0.16
+		s.quad(Vector3(tx, top + 0.012, z1 - 0.1), Vector3(tx + 0.32, top + 0.012, z1 - 0.1),
+				Vector3(tx + 0.32, top + 0.012, z1 + 0.045), Vector3(tx, top + 0.012, z1 + 0.045),
+				fin(TAIL, TAIL_LAMP, ROAD_LAMP_LIP), Vector3.UP)
 		# The yellow-and-black stripes on the platform's sides.
 		s.side_rect(sgn * 1.125, sgn, top - 0.13, top - 0.03, z0 + 0.2, z1 - 0.2, fin(TOW_BEACON))
 	# The headboard behind the cab: two posts and two bars.
@@ -1515,13 +1645,6 @@ static func _van(which: int, rich := false) -> Shape:
 	_tow_cargo(s, rich)
 	s.xform = Transform3D.IDENTITY
 	s.show()
-	# Road life (2026-11-26): the hazard lamps at the four corners (traffic.gd Driver.hazard: the
-	# dostawczak), dim amber lenses unless they flash.
-	var W: float = p["W"]
-	var lamp := fin(HAZARD, BLINK, HAZARD_BEAT)
-	for e: float in [-1.0, 1.0]:
-		for sgn: float in [-1.0, 1.0]:
-			s.box(Vector3(sgn * (W - 0.02), float(p["sill"]) + 0.42, e * (L * 0.5 + 0.02)), Vector3(0.16, 0.14, 0.14), lamp)
 	return s
 
 
@@ -1663,15 +1786,11 @@ static func bus_shape(which: int, rich := false) -> Shape:
 	for z: float in [-5.0, -0.6]:
 		_bus_door(s, z, rich)
 	s.box(Vector3(0.0, 3.12, 1.0), Vector3(1.7, 0.28, 3.2), fin(Color("#d9d4c8")))
-	var nose := s.edge_face(lower, lw, 1)
-	s.pane(nose, 0.05, 0.22, 0.25, 0.85, fin(HEADLIGHT, HEAD_LAMP))
-	s.pane(nose, 0.78, 0.95, 0.25, 0.85, fin(HEADLIGHT, HEAD_LAMP))
+	_rect_lamp_pair(s, s.edge_face(lower, lw, 1), Vector2(0.05, 0.22), Vector2(0.25, 0.85), true, true)
 	s.box(Vector3(0.0, 0.3, -5.92), Vector3(2.54, 0.2, 0.2), fin(TRIM))
 	# The section's back end: tail lamps and a back window (the solo bus's own; on the
 	# articulated bus they sit inside the bellows).
-	var tail := s.edge_face(lower, lw, 5)
-	s.pane(tail, 0.04, 0.18, 0.1, 0.9, fin(TAIL, TAIL_LAMP))
-	s.pane(tail, 0.82, 0.96, 0.1, 0.9, fin(TAIL, TAIL_LAMP))
+	_rect_lamp_pair(s, s.edge_face(lower, lw, 5), Vector2(0.04, 0.18), Vector2(0.1, 0.9), false, true)
 	s.pane(s.edge_face(house, hw, 2), 0.1, 0.9, 0.12, 0.5, fin(GLASS))
 	var r := 0.48
 	var sides := 8 if rich else 6
@@ -1698,9 +1817,7 @@ static func bus_shape(which: int, rich := false) -> Shape:
 		var rside := s.side_face(rh, rhw, sgn)
 		for b: Vector2 in rb:
 			s.pane(rside, b.x, b.y, 0.28, 0.82, glass)
-	var back := s.edge_face(rl, rlw, 2)
-	s.pane(back, 0.04, 0.18, 0.1, 0.7, fin(TAIL, TAIL_LAMP))
-	s.pane(back, 0.82, 0.96, 0.1, 0.7, fin(TAIL, TAIL_LAMP))
+	_rect_lamp_pair(s, s.edge_face(rl, rlw, 2), Vector2(0.04, 0.18), Vector2(0.1, 0.7), false, true)
 	s.pane(s.edge_face(rh, rhw, 2), 0.1, 0.9, 0.12, 0.5, fin(GLASS))
 	s.box(Vector3(0.0, 0.3, 8.92), Vector3(2.54, 0.2, 0.2), fin(TRIM))
 	for sgn: float in [-1.0, 1.0]:
@@ -1718,6 +1835,9 @@ static func bus_shape(which: int, rich := false) -> Shape:
 	_fire_engine(s, rich)
 	s.xform = Transform3D.IDENTITY
 	s.show()
+	var half_length := 4.2 if fire else (6.0 if solo else 9.0)
+	_indicator_pair(s, W + 0.021, 1.06, -half_length - 0.028, BUS_SIGNAL_SIZE, true)
+	_indicator_pair(s, W + 0.021, 1.14, half_length + 0.028, BUS_SIGNAL_SIZE, false)
 	return s
 
 
@@ -1790,10 +1910,12 @@ static func _fire_engine(s: Shape, rich: bool) -> void:
 		s.quad(Vector3(x - 0.13, 2.89, 4.206), Vector3(x + 0.13, 2.89, 4.206),
 				Vector3(x + 0.13, 2.97, 4.206), Vector3(x - 0.13, 2.97, 4.206), lamp, Vector3(0, 0, 1))
 	for x: float in [-0.95, 0.95]:
-		s.quad(Vector3(x - 0.2, 0.72, -4.209), Vector3(x + 0.2, 0.72, -4.209), Vector3(x + 0.2, 0.95, -4.209),
-				Vector3(x - 0.2, 0.95, -4.209), fin(HEADLIGHT, HEAD_LAMP), Vector3(0, 0, -1))
-		s.quad(Vector3(x - 0.18, 0.7, 4.205), Vector3(x + 0.18, 0.7, 4.205), Vector3(x + 0.18, 1.0, 4.205),
-				Vector3(x - 0.18, 1.0, 4.205), fin(TAIL, TAIL_LAMP), Vector3(0, 0, 1))
+		var head := [Vector3(x - 0.2, 0.72, -4.209), Vector3(x + 0.2, 0.72, -4.209),
+				Vector3(x + 0.2, 0.95, -4.209), Vector3(x - 0.2, 0.95, -4.209), Vector3.FORWARD]
+		var tail := [Vector3(x - 0.18, 0.7, 4.205), Vector3(x + 0.18, 0.7, 4.205),
+				Vector3(x + 0.18, 1.0, 4.205), Vector3(x - 0.18, 1.0, 4.205), Vector3.BACK]
+		s.pane(head, 0.0, 1.0, 0.0, 1.0, fin(HEADLIGHT, HEAD_LAMP, ROAD_LAMP_FACE), 0.0, 0.12)
+		s.pane(tail, 0.0, 1.0, 0.0, 1.0, fin(TAIL, TAIL_LAMP, ROAD_LAMP_FACE), 0.0, 0.12)
 	s.box(Vector3(0.0, 0.48, -4.28), Vector3(2.55, 0.26, 0.18), fin(TRIM))
 	s.box(Vector3(0.0, 0.48, 4.25), Vector3(2.5, 0.22, 0.14), fin(TRIM))
 	# The wheels: one axle under the cab, two at the back.
@@ -2866,6 +2988,58 @@ static func rain_sync(twin: MultiMeshInstance3D, src: MultiMeshInstance3D, raini
 	twin.multimesh.custom_aabb = src.multimesh.custom_aabb
 	if twin.visible != on:
 		twin.visible = on
+
+
+## The pedestrian figure as one table (person_mesh's boxes): name, centre, size, colour, part, leg mark
+## (actor.gdshader swings marked legs), the joint it turns about, and whether the upper body carries it.
+## person_shape() poses it; walker_family() makes the walkers' dive poses from it, so a change of the
+## figure here changes every pose with it (shared with the livelier-places thread's people pilot).
+const PERSON := [
+	["leg_l", Vector3(-0.11, 0.43, 0), Vector3(0.17, 0.86, 0.22), Color.WHITE, TROUSERS, -1.0, Vector3(-0.11, 0.86, 0), false],
+	["leg_r", Vector3(0.11, 0.43, 0), Vector3(0.17, 0.86, 0.22), Color.WHITE, TROUSERS, 1.0, Vector3(0.11, 0.86, 0), false],
+	["torso", Vector3(0, 1.15, 0), Vector3(0.46, 0.62, 0.28), Color.WHITE, PAINT, 0.0, Vector3(0, 0.86, 0), true],
+	["arm_l", Vector3(-0.29, 1.12, 0), Vector3(0.12, 0.56, 0.16), Color.WHITE, PAINT, 0.0, Vector3(-0.29, 1.4, 0), true],
+	["arm_r", Vector3(0.29, 1.12, 0), Vector3(0.12, 0.56, 0.16), Color.WHITE, PAINT, 0.0, Vector3(0.29, 1.4, 0), true],
+	["head", Vector3(0, 1.58, 0), Vector3(0.26, 0.26, 0.26), Color("#e2b48c"), FIXED, 0.0, Vector3(0, 1.46, 0), true],
+	["hair", Vector3(0, 1.72, 0.02), Vector3(0.28, 0.08, 0.3), Color("#4a3426"), FIXED, 0.0, Vector3(0, 1.46, 0), true],
+]
+## Hip height (the upper body turns about it).
+const PERSON_HIP := Vector3(0, 0.86, 0)
+## The walkers' dive poses (Astra 6.3 reactions plan 2.2, Opus review: discrete poses, no shader
+## blend): per part [x, y, z] degrees about its joint; "upper" leans the whole upper body about the
+## hip, "drop" lowers the whole figure (m). Feet stay the origin for an upright figure.
+const PERSON_LEAP := {"leg_r": Vector3(80, 0, 0), "leg_l": Vector3(-40, 0, 0), "arm_l": Vector3(40, 0, -115),
+		"arm_r": Vector3(55, 0, 100), "upper": Vector3(-25, 0, 0)}
+const PERSON_CATCH := {"leg_l": Vector3(84, 0, 6), "leg_r": Vector3(70, 0, -8), "arm_l": Vector3(-55, 0, -12),
+		"arm_r": Vector3(105, 0, 25), "upper": Vector3(8, 0, 0), "drop": 0.68}
+
+
+## The figure (PERSON) in `pose` (see PERSON_LEAP) as a Shape.
+static func person_shape(pose := {}) -> Shape:
+	var s := Shape.new()
+	var drop := Transform3D(Basis.IDENTITY, Vector3(0, -float(pose.get("drop", 0.0)), 0))
+	var upper := _about(PERSON_HIP, pose.get("upper", Vector3.ZERO))
+	for p: Array in PERSON:
+		var x := drop * (upper if p[7] else Transform3D.IDENTITY) * _about(p[6], pose.get(p[0], Vector3.ZERO))
+		s.xform = x
+		s.box(p[1], p[2], fin(p[3], p[4], p[5]), true)
+	s.xform = Transform3D.IDENTITY
+	return s
+
+
+## A turn of `deg` (x, then y, then z degrees) about point `at`.
+static func _about(at: Vector3, deg: Vector3) -> Transform3D:
+	if deg == Vector3.ZERO:
+		return Transform3D.IDENTITY
+	var b := Basis.from_euler(Vector3(deg_to_rad(deg.x), deg_to_rad(deg.y), deg_to_rad(deg.z)), EULER_ORDER_XYZ)
+	return Transform3D(Basis.IDENTITY, at) * Transform3D(b, Vector3.ZERO) * Transform3D(Basis.IDENTITY, -at)
+
+
+## The walkers' mesh (pedestrians.gd): a family of the figure walking (shapes 0 and 1: a walker's
+## own alpha 0..1 rounds to either), leaping and catching his fall (shapes 2, 3; pedestrians.gd
+## pose_alpha picks them during a dive). The same look as person_mesh by construction.
+static func walker_family() -> ArrayMesh:
+	return family([person_shape(), person_shape(), person_shape(PERSON_LEAP), person_shape(PERSON_CATCH)])
 
 
 static func person_mesh() -> ArrayMesh:

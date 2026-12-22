@@ -239,6 +239,10 @@ var pinned := -1
 var first_guided := false
 ## From GO to pickup, only the pinned stand takes the car.
 var first_only := false
+## True while Kebabulo's opening call is owed and not yet rung (tajny_klient.gd `win_call_pending`,
+## wired by first10.gd `link_tajny`): no stand or station starts an ordinary order meanwhile, so a
+## long pick-a-job delivery never comes before his call (F 21 Dec, build 21).
+var call_first := Callable()
 ## The controls card holds pickups and hides the pinned stand's ring.
 var first_hold := false:
 	set(on):
@@ -619,6 +623,7 @@ func _add_stand(p: Dictionary, _mesh: ArrayMesh, world: Node3D) -> void:
 	# Solid: the car stops at the kiosk.
 	if not pav:
 		var body := StaticBody3D.new()
+		body.set_meta(&"solid", &"small_building")
 		var shape := CollisionShape3D.new()
 		var box := BoxShape3D.new()
 		box.size = Vector3(3.1, 2.6, 2.1)
@@ -933,6 +938,8 @@ func _look_for_work() -> void:
 		return
 	if first_hold:
 		return  # the controls card holds pickups
+	if idle() and call_first.is_valid() and bool(call_first.call()):
+		return  # Kebabulo's opening call comes first
 	var p := car.global_position
 	var speed: float = car.vel.length()
 	var slow: bool = speed < PULL_IN_SPEED

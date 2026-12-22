@@ -10,9 +10,9 @@ extends RefCounted
 ## adds a pass, a texture, a light or a draw call: a few instructions in the post pass.
 
 ## The looks Settings offers, in the order of its segments; the saved value is the index.
-const SETTING := ["warsaw", "neon", "classic"]
+const SETTING := ["warsaw", "neon", "classic", "taco"]
 const NAMES := ["warsaw", "neon", "classic", "natural", "cinematic", "golden", "pastel", "n1", "moon", "moonriver",
-		"film_2am", "film_rain", "film_sodium"]
+		"film_2am", "film_rain", "film_sodium", "taco"]
 
 ## The grade values that leave the image alone (merged into every look first).
 const NEUTRAL := {
@@ -56,6 +56,16 @@ const NIGHT_LOOKS := {
 		"g_sat": 0.9, "g_mist": 0.12, "g_halation": 0.6, "g_grain": 0.025, "g_vignette": 0.2,
 	},
 }
+## "Taco" (F, 2026-12-20): the night-drive reel's colour and lighting vibe as a player look. Day and
+## dusk are Natural's (the Warsaw default); the night is the reel's grade B "cold rain" (what
+## "film_rain" above is: cold navy shade, greyed colour that keeps the lamps warm, mist, a little
+## orange halation, grain). Same post-pass uniforms as the film looks, so no new pass or draw call.
+const TACO_NIGHT := {
+	"g_rod": 0.85, "tone_amount": 1.0, "tone_shadow": Vector3(0.84, 0.98, 1.14), "tone_light": Vector3(1.0, 1.0, 0.97),
+	"g_gain": Vector3(0.78, 0.78, 0.78), "g_contrast": 1.1, "g_pivot": 0.1, "g_lift": Vector3(0.004, 0.004, 0.005),
+	"g_shoulder": 0.5, "g_sat": 0.62, "g_mist": 0.32, "g_halation": 0.3, "g_grain": 0.03, "g_vignette": 0.25,
+}
+
 ## The DEV page's night look slider, in its order: "" = the Settings look (Kolory), then NIGHT_LOOKS.
 const DEV_NIGHT := ["", "n1", "moon", "moonriver", "film_2am", "film_rain", "film_sodium"]
 
@@ -169,6 +179,10 @@ const LOOKS := {
 static func looks_of(name: String) -> Array:
 	if name == "warsaw":
 		return [LOOKS["natural"][0], LOOKS["golden"][1], LOOKS["natural"][2]]
+	if name == "taco":
+		var taco: Dictionary = (LOOKS["natural"][2] as Dictionary).duplicate()
+		taco.merge(TACO_NIGHT, true)
+		return [LOOKS["natural"][0], LOOKS["golden"][1], taco]
 	if NIGHT_LOOKS.has(name):
 		var night: Dictionary = (LOOKS["natural"][2] as Dictionary).duplicate()
 		night.merge(NIGHT_LOOKS[name], true)
