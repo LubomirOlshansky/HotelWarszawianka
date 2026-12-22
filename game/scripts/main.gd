@@ -850,6 +850,7 @@ func _ready() -> void:
 		title.phase("build1")
 		LoadYield.begin()  # the long setups let a frame through now and then (load_yield.gd)
 	await _build_world()
+	Traffic.BikeRiders.wire(self)  # F 2026-12-20: the mopeds' share, their hits' answer and lines
 	LoadYield.finish()
 	if title != null:
 		LoadYield.warm_end()  # launch time PR 1: the pipeline counters the warm-up left
@@ -2180,10 +2181,6 @@ func _build_sound(data: Dictionary, world: Node3D) -> void:
 		trams.bell.connect(sfx.tram_bell)
 	if traffic != null:
 		TrafficManners.wire_sound(traffic, sfx)
-		traffic.bike_hit.connect(_on_bike_hit)
-		traffic.bikes.rider_up.connect(func(at: Vector3, shape: int) -> void:
-			if dialogue != null:
-				dialogue.say_reaction(at + Vector3(0, 2.0, 0), "", "bike_rider", Traffic.BikeRiders.TAGS[shape], 3.5, Color("#f2efe8"), 2.0, false, "bike"))
 	if eggs != null:
 		eggs.flushed.connect(sfx.pigeons)
 	if zamkowy_life != null:
@@ -2866,9 +2863,6 @@ func _build_loud_cars(world: Node3D) -> void:
 		traffic.loud_target = flags.loud_flag
 		# Road life (2026-11-26): the driving schools' Elkas, in a normal launch (or --elka=X).
 		traffic.elka_share = flags.elka_flag if flags.elka_flag >= 0.0 else (Traffic.ELKA_CHANCE if flags._crash_auto else 0.0)
-		traffic.bike_share = flags.bike_share(Traffic.BIKE_SHARE)  # F 2026-12-20: mopeds and motorbikes
-		if flags.bike_throws:
-			traffic.bikes.start_demo(func() -> Transform3D: return car.global_transform)
 	if flags.loud_flag == 0:
 		return
 	loud_cars = LoudCars.new()
@@ -5525,16 +5519,6 @@ func _on_car_pushed(_id: String, at: Vector3, _dir: Vector3, speed: float) -> vo
 			_push_said_t = now
 
 
-## F 2026-12-20: the car threw a moped or motorbike rider (traffic.gd `_bike_hits`): the car's light
-## answer through its hook, the clatter and a thump, a short buzz. The rider's line is his, on rising.
-func _on_bike_hit(at: Vector3, closing: float, keep: float, nudge: Vector3) -> void:
-	car.apply_soft_cost(keep, nudge)
-	if sfx != null:
-		sfx.play_at("scooter_clatter", at, clampf((closing - 8.0) * 0.4, -4.0, 3.0))
-		sfx.play_at("thump_soft", at)
-	Access.buzz(60, 0.5)
-
-
 ## Every panel counts for the wallet and rides. Tiered feedback comes through smash_feedback.gd.
 func _on_soft_broke(id: String, _panel: int, kind: StringName, at: Vector3, _dir: Vector3, speed: float) -> void:
 	if wallet != null:
@@ -6158,7 +6142,6 @@ func _feed_life(pos: Vector3) -> void:
 	# Astra bug hunt 2026-12-07 B-20: the car proxy follows the boat under bridges.
 	var on_road := not flying and (boat_race == null or not boat_race.boating())
 	traffic.player_on_road = on_road
-	traffic.player_yaw = car.rotation.y
 	traffic.player_hits = car.collision_mask != 0
 	trams.player_pos = ground
 	trams.player_yaw = car.rotation.y

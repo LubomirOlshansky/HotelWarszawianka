@@ -14,6 +14,7 @@ extends Node3D
 
 const Models := preload("res://scripts/models.gd")
 const InstanceBuffers := preload("res://scripts/instance_buffers.gd")
+const Access := preload("res://scripts/access.gd")
 
 ## The shapes (models.gd TRAFFIC[Kind.BIKE] in this order).
 const SKUTER := 0
@@ -164,6 +165,32 @@ var _bike_mi: MultiMeshInstance3D
 var _rider_mi: MultiMeshInstance3D
 var _bike_buf := PackedFloat32Array()
 var _rider_buf := PackedFloat32Array()
+
+
+## Wires the game to the bikes (main.gd calls it once the world is built): their share of the
+## town's spawns (dev_flags `bike_share`: --bikes=X, none in test runs), the busy-pool demo
+## (--bike-throws), a thrown rider's answer (traffic.gd `bike_hit`: the car's light answer through
+## car.gd `apply_soft_cost`, a clatter, a soft thump, a short buzz) and a rider back up saying his line
+## (dialogue.json "bike_rider", chatter key "bike"). `main` is read when each happens.
+static func wire(main: Node) -> void:
+	var traffic: Node = main.get("traffic")
+	if traffic == null:
+		return
+	var flags: Object = main.get("flags")
+	traffic.bike_share = flags.bike_share(traffic.BIKE_SHARE)
+	if flags.bike_throws:
+		traffic.bikes.start_demo(func() -> Transform3D: return main.car.global_transform)
+	if main.get("sfx") == null:
+		return
+	traffic.bike_hit.connect(func(at: Vector3, closing: float, keep: float, nudge: Vector3) -> void:
+		main.car.apply_soft_cost(keep, nudge)
+		main.sfx.play_at("scooter_clatter", at, clampf((closing - 8.0) * 0.4, -4.0, 3.0))
+		main.sfx.play_at("thump_soft", at)
+		Access.buzz(60, 0.5))
+	traffic.bikes.rider_up.connect(func(at: Vector3, shape: int) -> void:
+		var dlg: Node = main.get("dialogue")
+		if dlg != null:
+			dlg.say_reaction(at + Vector3(0, 2.0, 0), "", "bike_rider", TAGS[shape], 3.5, Color("#f2efe8"), 2.0, false, "bike"))
 
 
 func _ready() -> void:

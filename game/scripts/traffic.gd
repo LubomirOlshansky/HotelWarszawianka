@@ -1185,9 +1185,8 @@ var _tow_rng := RandomNumberGenerator.new()
 var bike_share := 0.0
 var _bike_rng := RandomNumberGenerator.new()
 var bikes: BikeRiders
-## The player's car's heading (main.gd `_feed_life`), for the bikes' hits, and whether its
-## collider is on (false: a bench ghost or the autopilot riding a route: it throws nobody).
-var player_yaw := 0.0
+## Whether the player's car's collider is on (main.gd `_feed_life`; false: a bench ghost or the
+## autopilot riding a route: it throws no bike rider). Its heading is `player_yaw` above.
 var player_hits := true
 ## The last physics step's player pose for the swept hit (INF: none yet).
 var _hit_prev_pos := Vector3.INF
