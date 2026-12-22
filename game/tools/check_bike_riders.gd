@@ -524,18 +524,27 @@ func _check_wreck_racers(traffic: Traffic) -> void:
 			d.chase = true
 		d.v = 10.0
 		var past := -1.0
+		var gave := -1.0
 		var t0 := t
+		var w: Traffic.Driver = traffic._wrecks.values()[0] if traffic.wreck_count() > 0 else null
 		while c.on and c.b_down and t - t0 < 10.0:
 			traffic.call("_process", 1.0 / 60.0)
 			bikes.step(1.0 / 60.0)
 			t += 1.0 / 60.0
+			if gave < 0.0 and w != null and w.reg < 0:
+				gave = t - t0
 			if d.edge != e or (not d.in_conn and d.ls > ws + 2.0):
 				past = t - t0
 				break
 		d.persistent = false
 		traffic.remove(d)
-		_expect(past >= 0.0, "7b: a %s waited behind the lying bike for %.0f s" % [who, t - t0])
-		notes.append("%s past in %.1f s" % [who, past])
+		# The rule: the wreck leaves the lane as soon as the racer or chaser is within WRECK_GIVE m.
+		_expect(gave >= 0.0 and gave < 0.5, "7b: the wreck kept its lane from a %s %.0f m behind it" % [who, ws - (d.ls if d.edge == e else 0.0)])
+		# A rival in racer mode drives on by itself; a chaser goes where the chase takes it (the
+		# player), so only its lane matters there and how long it took is noted, not asserted.
+		if who == "rival":
+			_expect(past >= 0.0, "7b: a rival waited behind the lying bike for %.0f s" % (t - t0))
+		notes.append("%s %s" % [who, "past in %.1f s" % past if past >= 0.0 else "not past in %.1f s (it chased elsewhere)" % (t - t0)])
 	traffic.graph.e_stops[e] = stops
 	for c0 in bikes.crashes:
 		if c0.on and c0.b_down:
