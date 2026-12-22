@@ -31,6 +31,7 @@ COST = {
     "balcony_pickets": (6, 2, "pickets including returns"),
     "balcony_balusters": (12, 4, "balusters across the front and returns"),
     "curved_balcony_run": (50, 2, "pickets"),
+    "terrace_rail": (0, 4, "edges"),
     "balcony_cells": (20, 4, "partitions"),
     "shade": (2, 0, ""),
     "shop_band": (2, 2, "bays"),

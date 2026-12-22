@@ -143,7 +143,7 @@ const SPAWN_START := "spawn"
 const FINAL_START := "poniatowski"
 const FINAL_RIVAL := "Seba z Pragi"
 ## Racer AI step 6b part 1b, the night club's pack race (street_meet.gd): the course "club" from
-## the door of meet 1 (Plac Defilad) to the finish by Siwca (`find_meets`); the eight racers of
+## the door of meet 1 (Plac Teatralny) through the gate on Plac Bankowy to the finish on Aleje (`find_meets`); the eight racers of
 ## ladder.gd CLUB come onto the kerb lane where and when the scatter brings them (glides at GLIDE_V
 ## STAGGER s apart from the raid on; the plans searched from then, as street_meet.gd does); the
 ## test player in the next lane level with the last of them (behind it on a road of one lane).
@@ -1273,7 +1273,7 @@ func pack_course() -> Dictionary:
 	var froms: Array[Vector3] = []
 	for k in Ladder.CLUB.size():
 		froms.append(meets[0]["at"] if k == Ladder.CLUB.size() - 1 else slots[k])
-	return {"door": door, "goal": finish["at"], "node": finish["node"],
+	return {"door": door, "goal": finish["at"], "node": finish["node"], "gate": finish["gate"],
 			"froms": froms, "scatter": StreetMeet.scatter_plan(graph, door, froms)}
 
 
@@ -1292,6 +1292,7 @@ func _pack_race(spec: Dictionary) -> Array:
 	var door: Dictionary = course["door"]
 	var e0: int = door["e"]
 	var node: int = course["node"]
+	var gate: int = course["gate"]
 	var goal: Vector3 = course["goal"]
 	var lane0: int = graph.e_lanes[e0] - 1
 	var club := Ladder.CLUB.size()
@@ -1320,8 +1321,9 @@ func _pack_race(spec: Dictionary) -> Array:
 	# PIN_AFTER s after the sirens: t = 0).
 	var session := StreetMeet.PackRace.new()
 	session.setup(graph, traffic, planner, cuts, _roads)
-	session.stadium_course(node, goal)
+	session.stadium_course(node, goal, gate)
 	var plain := graph.distances_to(node, INF, true, planner.links(node, session.ends))
+	var to_gate := graph.distances_to(gate, INF, true, planner.links(gate, {}))
 	var froms: Array[Vector3] = course["froms"]
 	var scatter: Array = course["scatter"]
 	var outs: Array = []
@@ -1347,7 +1349,8 @@ func _pack_race(spec: Dictionary) -> Array:
 		var id := "club%d/%s/%s/%s/%s" % [k, tuning, PACK_START, situation + ("-s%d" % int(spec["seed"]) if int(spec.get("seed", 0)) != 0 else ""), kind]
 		outs.append({"id": id, "rival": "club%d" % k, "tuning": tuning, "start": PACK_START, "situation": situation, "player": kind,
 				"seed": int(spec.get("seed", 0)), "finished": false, "time": TIME_LIMIT, "hold_s": 0.0,
-				"route_m": graph.remaining(session.distances(session.racers[session.racers.size() - 1], 0), e0, s), "road_m": graph.remaining(plain, e0, s)})
+				"route_m": graph.remaining(session.distances(session.racers[-1], 0), e0, s) + session.distances(session.racers[-1], 1)[gate],
+				"road_m": graph.remaining(to_gate, e0, s) + plain[gate]})
 	var ghost = null
 	if kind != "none":
 		ghost = traffic.add_ghost(e0, 0 if lane0 > 0 else lane0, back_s if lane0 > 0 else maxf(back_s - StreetMeet.GRID, graph.e_s0[e0]))
@@ -1396,7 +1399,7 @@ func _pack_race(spec: Dictionary) -> Array:
 			started = true
 			t = 0.0
 			if ghost != null:
-				_arm_player(traffic, ghost, kind, node, plain, plain, {})
+				_arm_player(traffic, ghost, kind, gate, to_gate, to_gate, {})
 		# The racers that reach the road: into traffic and away (street_meet.gd `_hand_over`).
 		for k in n:
 			var r: RaceSession.Racer = session.racers[k]
@@ -1465,7 +1468,9 @@ func _pack_race(spec: Dictionary) -> Array:
 				if r.sig.indicating():
 					lit[k] += 1
 			conn[k] = 1 if r.d.in_conn else 0
-		if player_live and session.at_finish(ghost.pos):
+		if player_live and not session.gate_passed and session.player_gate(ghost.pos):
+			_arm_player(traffic, ghost, kind, node, plain, plain, {})  # through the gate, on to the finish
+		if player_live and session.gate_passed and session.at_finish(ghost.pos):
 			player_live = false
 			for o: Dictionary in outs:
 				o["player_time"] = snappedf(t, 0.01)

@@ -192,6 +192,7 @@ const SHOTS := {
 	# The city objects plan, step 7 (soft_things.gd, main.gd _on_soft_broke, tools/make_sfx.py): the car
 	# through a steel fence, a wooden one, a hedge (set near scooter_clatter by the files' RMS).
 	"smash_fence_metal": -12.0, "smash_fence_wood": -11.0, "smash_hedge": -12.0,
+	"smash_stone": -12.0,
 	# Step 8a (soft_things.gd, main.gd _on_car_pushed, tools/make_sfx.py): a parked car shoved, the hard
 	# knock pitched down (3 dB under thump_hard: a push, not a crash).
 	"smash_car": -9.0,
@@ -245,6 +246,7 @@ const SHOT_RULES := {
 	"loud_rev": [NORMAL, 1, 0.06], "tram_bell": [NORMAL, 2, 0.0], "old_tram_bell": [NORMAL, 1, 0.0], "tram_creak": [LOW, 1, 0.05],
 	"train_rumble": [NORMAL, 1, 0.04], "train_bridge": [NORMAL, 1, 0.04], "train_horn": [NORMAL, 1, 0.0], "station_gong": [NORMAL, 1, 0.0],
 	"smash_fence_metal": [NORMAL, 2, 0.08], "smash_fence_wood": [NORMAL, 2, 0.08], "smash_hedge": [NORMAL, 2, 0.08],
+	"smash_stone": [NORMAL, 2, 0.08],
 	"smash_car": [NORMAL, 2, 0.06],
 	"beer_pour": [NORMAL, 1, 0.03], "glass_clink": [NORMAL, 1, 0.05], "pong_bounce": [NORMAL, 2, 0.08],
 	"pong_cup": [HIGH, 1, 0.05], "pong_rim": [NORMAL, 1, 0.04],
@@ -1189,15 +1191,28 @@ func _play3(n: String, at: Vector3, gain_db: float) -> bool:
 	if d > REACH * 0.95:
 		return false
 	var pick: AudioStreamPlayer3D = null
+	# Tiered stone cracks can overlap at the fence feedback cadence. Reuse a stone voice at its limit.
+	if n == "smash_stone":
+		var stream: AudioStream = _streams.get(n)
+		var limit: int = rule_of(n)[1]
+		var playing := 0
+		for p in _pool3:
+			if p.playing and p.stream == stream:
+				playing += 1
+				if pick == null or p.get_playback_position() > pick.get_playback_position():
+					pick = p  # the oldest one
+		if playing < limit:
+			pick = null
 	var far := d
-	for p in _pool3:
-		if not p.playing:
-			pick = p
-			break
-		var dp := p.global_position.distance_to(ear)
-		if dp > far:
-			far = dp
-			pick = p
+	if pick == null:
+		for p in _pool3:
+			if not p.playing:
+				pick = p
+				break
+			var dp := p.global_position.distance_to(ear)
+			if dp > far:
+				far = dp
+				pick = p
 	if pick == null:
 		return false
 	var stream := _take(n)
