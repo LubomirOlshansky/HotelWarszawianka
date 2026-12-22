@@ -1,5 +1,5 @@
 {
- "_about": "The kebab stands' cards (F 2026-12-22: built into real houses, no generic kiosks): what stands there (photo: seen on a street photo; the rest from the map), and `fit`: look (front_kit.gd KEBAB_LOOKS), name (the parody under KEBAB on the sign), at (the map has no shop front near the poi: the front goes on the house by this point), skip (no house: jobs.gd draws a booth, or nothing for a stand kebab_stands.json lists as `gone`).",
+ "_about": "The kebab stands' cards (F 2026-12-22: built into real houses, no generic kiosks): what stands there (photo: seen on a street photo; the rest from the map), and `fit`: look (front_kit.gd KEBAB_LOOKS), name (the parody under KEBAB on the sign), at (the map has no shop front near the poi: the front goes on the house by this point), unit (a shop unit this many m deep under the house's overhang, its front at `proud`: a recessed ground floor hides a front on its glass), skip (no house: jobs.gd draws a booth, or nothing for a stand kebab_stands.json lists as `gone`).",
  "stores": {
   "k-1020_-1689": {
    "real": "photo: built into a new block's ground floor, blue sign box, photo menus under it, tables outside",
@@ -138,11 +138,11 @@
    }
   },
   "k-2365_958": {
-   "real": "photo: a row of brick kiosks by the WKD stairs, menus over the windows",
+   "real": "photo: a row of brick kiosks by the WKD stairs, menus over the windows (the game's station stands on a bank: a booth)",
    "fit": {
+    "skip": true,
     "look": "red",
-    "name": "PRZY TORACH",
-    "pavilion": false
+    "name": "PRZY TORACH"
    }
   },
   "k-2485_-545": {
@@ -292,7 +292,9 @@
    "fit": {
     "look": "turquoise",
     "name": "WILCZY APETYT",
-    "pavilion": false
+    "pavilion": false,
+    "unit": 2.5,
+    "top": 2.9
    }
   },
   "k1368_-1700": {
@@ -366,7 +368,11 @@
    "fit": {
     "look": "red",
     "name": "POD WIADUKTEM",
-    "pavilion": false
+    "pavilion": false,
+    "at": [
+     638.0,
+     -54.5
+    ]
    }
   },
   "k782_-2620": {
@@ -414,7 +420,10 @@
    "fit": {
     "look": "red",
     "name": "NA START",
-    "pavilion": false
+    "pavilion": false,
+    "unit": 6.8,
+    "proud": 0.05,
+    "top": 2.8
    }
   },
   "k_plac_trzech_krzyzy": {

@@ -630,7 +630,9 @@ const KEBAB_WORD := "KEBAB"
 
 
 ## One kebab shop's front, `w` wide, on the wall frame `xf`. `fit`: look (a KEBAB_LOOKS key), name, top (where the
-## sign starts), dress (the host draws its own shop glass: only the serving window, the photos and the sign).
+## sign starts), dress (the host draws its own shop glass: only the serving window, the photos and the sign),
+## unit (a shop unit this deep, built under the house's overhang), sign_out (the floor above juts out by this: the
+## signs hang on its face).
 static func add_kebab_front(st: SurfaceTool, xf: Transform3D, w: float, fit: Dictionary) -> Array[String]:
 	var s: Dictionary = KEBAB_LOOKS.get(str(fit.get("look", "red")), KEBAB_LOOKS["red"])
 	var frame := Color(str(s["frame"]))
@@ -641,6 +643,10 @@ static func add_kebab_front(st: SurfaceTool, xf: Transform3D, w: float, fit: Dic
 	var arcade := bool(fit.get("arcade", false))   # the sign alone, on the colonnade's outer face
 	var hatch_w := minf(1.9, w * 0.45)
 	var hatch_u := w * 0.5 - hatch_w * 0.5 - 0.3
+	var unit := float(fit.get("unit", 0.0))
+	if unit > 0.0:
+		_b(st, xf, Vector3(0, (top + KEBAB_SIGN_H) * 0.5, -unit * 0.5), Vector3(w, top + KEBAB_SIGN_H, unit), frame.lightened(0.15))
+		built.append("unit")
 	if not arcade:
 		if not bool(fit.get("dress", false)):
 			for u in [-w * 0.5 + 0.1, w * 0.5 - 0.1]:
@@ -685,6 +691,7 @@ static func add_kebab_front(st: SurfaceTool, xf: Transform3D, w: float, fit: Dic
 					for k in 3:
 						_b(st, xf, Vector3(-w * 0.5 + 2.1, 0.76 - k * 0.2, 1.185), Vector3(0.36 - k * 0.06, 0.05, 0.01), Color(str(s["name"])))
 			built.append("pavement: %s" % str(s["side"]))
+	xf = xf * Transform3D(Basis.IDENTITY, Vector3(0, 0, float(fit.get("sign_out", 0.0))))
 	_kebab_sign(st, xf, Vector3(0, top + KEBAB_SIGN_H * 0.5 + 0.06, 0.0), w, s, str(fit.get("name", "")))
 	# a thin lit sign out from the wall over the box, the spit on both faces: read along the street
 	var bx := xf * Transform3D(Basis.IDENTITY, Vector3(w * 0.5 - 0.2, top + KEBAB_SIGN_H + 0.72, 0.0))

@@ -53,6 +53,7 @@ ROAD_REACH = 30.0    # m, a wall further from any street is not a shop front
 LOT_REACH = 80.0     # m, a store with its own building may stand back behind its car park
 MIN_WALL = 4.0       # m, shorter outline edges are piers and kinks
 BUILT_IN_W = 12.0    # m, the widest front built into a ground floor
+SIGN_OUT_MIN, SIGN_OUT_MAX = 0.3, 2.5   # an upper floor this far proud of the shop's wall hides a sign on that wall (m)
 CHAIN_W = {"frogs": 7.0, "kebab": 6.0}   # m, a narrower built-in front (a FROGS is one or two bays, cards 20 Dec)
 CORNER_LEN = 2.4     # m, the sign's return on the side street's wall at a corner shop
 PAVILION_W = 30.0    # m, the widest front of a store with its own building
@@ -368,9 +369,15 @@ def resolve(out_dir):
             fit.update(dress=True, pavilion=False, top=3.2)
             if p["chain"] == "kebab":
                 fit["arcade"] = True   # no serving window hanging between the columns
+        elif fit.get("unit"):
+            # a shop unit under the house's overhang: its own front, where the card puts it
+            proud = float(fit.pop("proud", proud))
         elif w.get("glass_top") is not None and not fit.get("pavilion", False):
             # a host with its own shop glass is dressed: the sign hangs at the top of its glass
             fit.update(dress=True, top=max(float(w["glass_top"]), 2.6))   # a low glass line: the sign still clears a door
+        if p["chain"] == "kebab" and w["kind"] == "wall" and not fit.get("unit") and w["upper"] is not None \
+                and SIGN_OUT_MIN < float(w["upper"]) - proud < SIGN_OUT_MAX:
+            fit["sign_out"] = round(float(w["upper"]) - proud, 2)   # the floor above juts out: the sign goes on its face
         a, b, n = p["a"], p["b"], p["n"]
         mid = ((a[0] + b[0]) / 2, (a[1] + b[1]) / 2)
         door = [round(mid[0] + n[0] * (proud + 1.0), 1), round(mid[1] + n[1] * (proud + 1.0), 1)]

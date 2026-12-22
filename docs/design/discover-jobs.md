@@ -52,7 +52,8 @@ board on the kerb outside it. Now:
   `ChainFronts` mesh. Name and look of each stand: `game/data/chain_cards/kebab.json`; the six
   looks: `front_kit.gd` `KEBAB_LOOKS`. `at` in a card names the house when the poi stands in a yard.
 - **A booth** (`front_kit.gd` `kebab_booth`, drawn and solid in `jobs.gd`) only where the real one stands free:
-  the Śródmieście station's stairs, the tram stop under Rondo Czterdziestolatka and Rondo Waszyngtona.
+  the Śródmieście station's stairs, the WKD stairs at Ochota, the tram stop under Rondo Czterdziestolatka and Rondo
+  Waszyngtona. Where a house's ground floor is set back under its upper floors, the card's `unit` builds the shop out to the street line.
 - **`gone`** in `kebab_stands.json`: two pois in the open with no shop near. They stay in the stand list,
   because best times are saved by a stand's number.
 

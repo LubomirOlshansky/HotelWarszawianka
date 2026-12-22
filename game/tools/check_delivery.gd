@@ -579,7 +579,7 @@ func _check_fronts(jobs: Jobs) -> String:
 		for b: Vector2 in looks:
 			if a != b and a.distance_to(b) < LOOK_NEAR:
 				_expect(looks[a] != looks[b], "kebab fronts at %s and %s look the same (%s)" % [a, b, looks[a]])
-	_expect(n["booth"] <= 3, "%d stands are booths; the rest belong in houses" % n["booth"])
+	_expect(n["booth"] <= 4, "%d stands are booths; the rest belong in houses" % n["booth"])
 	return "%d in houses, %d booths, %d gone" % [n["front"], n["booth"], n["gone"]]
 
 
