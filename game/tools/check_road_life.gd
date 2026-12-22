@@ -356,7 +356,23 @@ func _road(map: Node3D) -> Array:
 	traffic.player_on_road = false
 	traffic.set_process(false)
 	traffic.set_physics_process(false)
+	traffic.set_meta(&"pool", _drivers(traffic))
 	return [g, traffic, cam]
+
+
+## Every driver the town can use: the waiting ones and the ones out on the road.
+func _drivers(traffic: Node3D) -> int:
+	return (traffic.get("_free") as Array).size() + (traffic.get("_active") as Array).size()
+
+
+## A scene is over: no driver was lost on the way. A lost one never drives again, so the town thins
+## out over a long session (DR21-G1's night meet, ARCH-1's fire engine). Looking at `active` alone
+## cannot see it.
+func _pool_whole(traffic: Node3D, what: String) -> void:
+	var had: int = traffic.get_meta(&"pool")
+	var now := _drivers(traffic)
+	if now != had:
+		problems.append("%s: %d traffic drivers after it, %d before (lost for good, or returned twice)" % [what, now, had])
 
 
 func _dialogue() -> Node:
@@ -461,6 +477,7 @@ func _check_taxi_traffic(map: Node3D, digest: PackedStringArray) -> void:
 	digest.append("taxi check passed by %d/%d cars" % [passed.size(), cars.size()])
 	for d in cars:
 		traffic.remove(d)
+	_pool_whole(traffic, "taxi_traffic")
 	cs.queue_free()
 	traffic.queue_free()
 	(made[2] as Node).queue_free()
@@ -563,6 +580,7 @@ func _check_green_horn(map: Node3D, living: bool) -> void:
 		driver.horn_ready_at = 0.0
 		_want(not Manners.claim_green_horn(traffic, driver), "green: a driver honked at a green during a race")
 		traffic.use_race_traffic(race, false)
+	_pool_whole(bits[1], "green_horn")
 	_free(bits)
 	await process_frame
 
@@ -654,6 +672,7 @@ func _check_ambulance(map: Node3D, digest: PackedStringArray, mode: String) -> v
 	if mode != "blocked" and not life.reached:
 		problems.append("ambulance (%s): never reached the hospital" % mode)
 	digest.append("%s: started %.0f m back, %+d respect, run %.0f s" % ["fire engine" if fire else "ambulance " + mode, start_gap, got, t])
+	_pool_whole(bits[1], "ambulance (%s)" % mode)
 	_free(bits)
 	await process_frame
 
@@ -672,6 +691,7 @@ func _check_blocking_interruptions(map: Node3D) -> void:
 		car.global_transform = Transform3D(Basis(Vector3.UP, -PI * 0.5), Vector3(300.0, 0.0, 1.6))
 		if not life.send(true):
 			problems.append("F03 %s: no ambulance sent" % interruption)
+			_pool_whole(bits[1], "blocking_interruptions")
 			_free(bits)
 			continue
 		var d: Traffic.Driver = life.run["d"]
@@ -700,6 +720,7 @@ func _check_blocking_interruptions(map: Node3D) -> void:
 		life._rules(d, amb, me, moving, RoadLife.TICK)
 		_want(wallet.respect == respect - Rules.BLOCK_LOSS and life.blocked == 1,
 				"F03 %s: continuous blocking must cost respect once" % interruption)
+		_pool_whole(bits[1], "blocking_interruptions")
 		_free(bits)
 	await process_frame
 
@@ -733,6 +754,7 @@ func _check_tunnel_block(map: Node3D, g: LaneGraph) -> void:
 			_want(wallet.respect == 140, "F03a traffic above the tunnel must not count as blocking")
 	_want(wallet.respect == 137 and life.blocked == 1, "F03a blocking in Tunel Wisłostrady did not cost -3 once")
 	life.run.clear()
+	_pool_whole(bits[1], "tunnel_block")
 	_free(bits)
 	await process_frame
 
@@ -778,6 +800,7 @@ func _check_tunnel_encounter(flat_map: Node3D, flat_graph: LaneGraph) -> void:
 		_want(bool(life.run["thanked"]) != above and wallet.respect == (140 if above else 140 + Rules.THANKS_GAIN),
 				"F03b reward for giving way on the wrong level")
 	life.run.clear()
+	_pool_whole(bits[1], "tunnel_encounter")
 	_free(bits)
 	if map != flat_map:
 		map.queue_free()
@@ -798,6 +821,7 @@ func _check_hit(map: Node3D, digest: PackedStringArray) -> void:
 		(bits[7] as Array)[0] = 9.0
 		if not life.send(true):
 			problems.append("hit: send() found no start")
+			_pool_whole(bits[1], "hit")
 			_free(bits)
 			continue
 		var d = life.run["d"]
@@ -809,6 +833,7 @@ func _check_hit(map: Node3D, digest: PackedStringArray) -> void:
 		var want := mini(Rules.HIT_LOSS, r - Rules.respect_floor(r))
 		if r - wallet.respect != want:
 			problems.append("hit at %d respect: took %d (want %d)" % [r, r - wallet.respect, want])
+		_pool_whole(bits[1], "hit")
 		_free(bits)
 		await process_frame
 	digest.append("hits at fault take 10 / 4 / 0 above rung 1")
@@ -829,6 +854,7 @@ func _check_fire_hit(map: Node3D, digest: PackedStringArray) -> void:
 	(bits[7] as Array)[0] = 9.0
 	if not life.send(true):
 		problems.append("fire hit: send() found no start")
+		_pool_whole(bits[1], "fire_hit")
 		_free(bits)
 		return
 	var d = life.run["d"]
@@ -840,6 +866,7 @@ func _check_fire_hit(map: Node3D, digest: PackedStringArray) -> void:
 		problems.append("fire hit: took %d (want %d)" % [r - wallet.respect, Rules.HIT_LOSS])
 	if not (hud.toasts as Array).any(func(x) -> bool: return String(x).begins_with("UDERZENIE W WÓZ")):
 		problems.append("fire hit: no UDERZENIE W WÓZ STRAŻY toast (%s)" % [hud.toasts])
+	_pool_whole(bits[1], "fire_hit")
 	_free(bits)
 	await process_frame
 	digest.append("fire engine hit takes %d" % Rules.HIT_LOSS)
@@ -1029,6 +1056,7 @@ func _check_tow_traffic(map: Node3D, digest: PackedStringArray, kind := "tow") -
 	if counts1[0] != counts0[0] or counts1[2] != counts0[2]:
 		problems.append(kind + " traffic: pools CAR %d → %d, VAN %d → %d after the scene" % [counts0[0], counts1[0], counts0[2], counts1[2]])
 	digest.append("%s: loaded %.1f s in, left %.1f s later, %.0f m on" % ["Odholowanie" if kind == "tow" else "wreck towed", loaded_at, left_at - loaded_at, tow.s - start_s])
+	_pool_whole(traffic, "tow_traffic")
 	cs.queue_free()
 	traffic.queue_free()
 	(made[2] as Node).queue_free()
@@ -1130,6 +1158,7 @@ func _check_delivery(map: Node3D, digest: PackedStringArray) -> void:
 	if van.active:
 		traffic.remove(van)
 	digest.append("dostawczak: hazards on, 1 horn answered, left %.0f s in" % left_at)
+	_pool_whole(traffic, "delivery")
 	cs.queue_free()
 	traffic.queue_free()
 	(made[2] as Node).queue_free()
@@ -1213,6 +1242,7 @@ func _check_sober(map: Node3D, digest: PackedStringArray, tipsy: float, how: Str
 		problems.append(tag + ": the first toast is %s (want the wave-in)" % [toasts])
 	digest.append("%s: %s" % [tag, toasts.back() if not toasts.is_empty() else "no toast"])
 	cs.clear()
+	_pool_whole(traffic, tag)
 	for b in [cs, police, wallet, cs.hud, traffic, made[2]]:
 		(b as Node).queue_free()
 	await process_frame
@@ -1233,8 +1263,17 @@ func _check_wedding(map: Node3D, digest: PackedStringArray) -> void:
 	car.global_position = Vector3(300.0, 0.0, 4.8)
 	car.global_transform.basis = Basis(Vector3.UP, -PI * 0.5)  # facing +x
 	life.wedding_on = true
+	# Two cars left in the pool: the convoy can't fill its column, so it does not set off and its
+	# first cars go back.
+	var slots: Array = traffic.get("_free_slots")
+	var spare: PackedInt32Array = slots[0].slice(2)
+	slots[0] = slots[0].slice(0, 2)
+	_want(not life.send_convoy(true) and life.convoy.is_empty(), "wedding: a convoy set off without all its cars")
+	slots[0] = slots[0] + spare
+	_pool_whole(traffic, "wedding with too few cars")
 	if not life.send_convoy(true):
 		problems.append("wedding: no convoy sent on the test road")
+		_pool_whole(bits[1], "wedding")
 		_free(bits)
 		await process_frame
 		return
@@ -1280,6 +1319,7 @@ func _check_wedding(map: Node3D, digest: PackedStringArray) -> void:
 	for d in cars:
 		if d.active:
 			traffic.remove(d)
+	_pool_whole(bits[1], "wedding")
 	_free(bits)
 	await process_frame
 
@@ -1310,6 +1350,7 @@ func _check_elka(map: Node3D, digest: PackedStringArray) -> void:
 	var cars_n: int = traffic.drivers().filter(func(d): return d.kind == 0).size()
 	if elkas.is_empty() or elkas.size() != cars_n or traffic.elka_count != elkas.size():
 		problems.append("elka: %d Elkas of %d cars, count %d" % [elkas.size(), cars_n, traffic.elka_count])
+		_pool_whole(bits[1], "elka")
 		_free(bits)
 		await process_frame
 		return
@@ -1332,5 +1373,6 @@ func _check_elka(map: Node3D, digest: PackedStringArray) -> void:
 	digest.append("elka: %d of %d spawns, a line when tailed, one at a horn" % [elkas.size(), made])
 	for d in traffic.drivers().duplicate():
 		traffic.remove(d)
+	_pool_whole(bits[1], "elka")
 	_free(bits)
 	await process_frame
