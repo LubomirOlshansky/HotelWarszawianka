@@ -18,6 +18,12 @@ extends SceneTree
 ## macOS; there Auto is Ultra (High on a base M1 / M2), every level below Experimental draws x2
 ## (Low / Medium x3) inside 2 MP, High and up with MSAA 4x; an override still wins; the keys
 ## that hide the touch pads and the presses that bring them back.
+## Launch time PR 1 (2026-12-20): the extras' owner (tiers.gd apply_render_extras) makes no
+## pipeline-clearing call when a level is applied again or its filter is the engine's, and one on a
+## real change; it is the only caller of those engine setters, and main.gd applies it before the
+## build's warm-up draws.
+## Launch time (2026-12-21): the warm-up starts in the launch's own light, and the loading bar's
+## frames leave the build most of the time (load_yield.gd gap_after).
 ## Prints `check_tiers: OK` (exit 0) or the problems (exit 1).
 ##   godot --headless --path game --script res://tools/check_tiers.gd
 
@@ -140,6 +146,7 @@ func _initialize() -> void:
 	_check_shadow_trial()
 	_check_android()
 	_check_mac()
+	_check_render_extras()
 
 	if problems.is_empty():
 		print("check_tiers: OK (%d model ids, %d screens, %d comparisons with loop 2b, %d phones for Auto's budget)" % [
@@ -437,3 +444,92 @@ func _check_mac() -> void:
 	if not MacMode.is_touch(touch) or not MacMode.is_touch(click) or MacMode.is_touch(wheel):
 		problems.append("mac: a touch or click brings the pads back, the wheel doesn't")
 	print("mac: detection, Auto, x2 inside %.0f MP with MSAA 4x, overrides, keys and touches checked" % Tiers.MAC_BUDGET)
+
+
+## The RenderingServer setters that, in Godot 4.7.2, throw away every scene shader's pipelines on
+## each call, the same value or not (renderer_scene_render_rd.cpp: they end in
+## `_update_shader_quality_settings`; decals, projectors and bicubic lightmaps skip equal values, the
+## rest don't). Only tiers.gd may call them, through a setter that skips an unchanged value.
+const CLEARING_SETTERS := ["directional_soft_shadow_filter_set_quality", "positional_soft_shadow_filter_set_quality",
+		"material_set_use_debanding", "decals_set_filter", "light_projectors_set_filter", "lightmaps_set_bicubic_filter"]
+
+
+## Launch time PR 1 (2026-12-20, docs/changes/2026-12-20-keep-warmed-pipelines.md): applying a
+## level again, at any level, Mac or phone, with or without --gfx= overrides, never makes a
+## pipeline-clearing call; a level change makes one only when the sun's filter really changes; the
+## project's own filter is never set again; the 3D view gets the level's MSAA.
+func _check_render_extras() -> void:
+	var view := SubViewport.new()
+	var own := view.anisotropic_filtering_level
+	var applied := 0
+	Tiers._soft_now = -1
+	var start := int(ProjectSettings.get_setting_with_override(Tiers.SOFT_SETTING))
+	if Tiers.set_soft_filter(start):
+		problems.append("render extras: the project's own sun filter %d was set again at start-up" % start)
+	for mac: bool in [false, true]:
+		Tiers.mac = mac
+		for flag: String in ["", "pcf=on", "soft=2", "msaa=2,aniso=16"]:
+			Tiers.overrides = Tiers.parse_overrides(flag)
+			for q: int in Tiers.QUALITY.size():
+				Tiers.apply_render_extras(view, q, own)
+				if Tiers.apply_render_extras(view, q, own):
+					problems.append("render extras: %s again (mac %s, --gfx=%s) cleared the pipelines" % [Tiers.NAMES[q], mac, flag])
+				if int(view.msaa_3d) != int(Tiers.extra(q, "msaa")):
+					problems.append("render extras: %s (mac %s, --gfx=%s) left MSAA %d, wanted %d" % [Tiers.NAMES[q], mac,
+							flag, view.msaa_3d, int(Tiers.extra(q, "msaa"))])
+				for to: int in Tiers.QUALITY.size():
+					Tiers.apply_render_extras(view, q, own)
+					var cleared: bool = Tiers.apply_render_extras(view, to, own)
+					var change := int(Tiers.extra(q, "soft")) != int(Tiers.extra(to, "soft"))
+					applied += int(cleared)
+					if cleared != change:
+						problems.append("render extras: %s to %s (mac %s, --gfx=%s) %s the pipelines" % [Tiers.NAMES[q],
+								Tiers.NAMES[to], mac, flag, "cleared" if cleared else "did not reset the filter for"])
+	Tiers.overrides = {}
+	Tiers.mac = false
+	view.free()
+	if applied == 0:
+		problems.append("render extras: no level change ever set the sun's filter (Ultra and Max are soft)")
+	# One owner: no script calls those setters apart from tiers.gd, and main.gd leaves the 3D view's
+	# MSAA to it.
+	var scripts: Array[String] = []
+	_gd_files("res://scripts", scripts)
+	for path: String in scripts:
+		if path.get_file() == "tiers.gd":
+			continue
+		for line: String in FileAccess.get_file_as_string(path).split("\n"):
+			var code := line.strip_edges()
+			if code.begins_with("#"):
+				continue
+			for setter: String in CLEARING_SETTERS:
+				if code.contains(setter + "("):
+					problems.append("render extras: %s calls %s apart from tiers.gd (it clears every pipeline)" % [path, setter])
+	var main_src := FileAccess.get_file_as_string("res://scripts/main.gd")
+	if main_src.contains("sv.msaa_3d ="):
+		problems.append("render extras: main.gd sets the 3D view's MSAA apart from Tiers.apply_render_extras")
+	# main.gd's build applies the level's extras before the warm-up starts drawing.
+	var build := main_src.get_slice("\nfunc _build_world()", 1).get_slice("\nfunc ", 0)
+	var at := build.find("Tiers.apply_render_extras(sv, quality")
+	var warm := build.find("_warm_under_title(")
+	if scripts.size() < 10 or at < 0 or warm < 0 or at > warm:
+		problems.append("render extras: main.gd _build_world does not apply the level's extras before the warm-up (%d scripts read)" % scripts.size())
+	# The warm-up starts in the light the city will have (ADR-0028, 2026-12-21): the level and the hour are
+	# on, and the camera placed, before the view is handed over; and its frames take a bounded share.
+	var light := build.find("tod.warm(quality, flags)")
+	var hand := build.find("LoadYield.warm_view = sv")
+	if light < 0 or hand < light or hand > build.find("_load_mark(0.26)"):
+		problems.append("render extras: main.gd _build_world does not set the launch's light before it hands the view to the warm-up")
+	for ms: int in [0, 5, 17, 40, 200, 5000]:
+		var gap := LoadYield.gap_after(ms)
+		if gap < LoadYield.GAP_MS or gap > LoadYield.GAP_MAX_MS or (ms * LoadYield.WORK_SHARE < LoadYield.GAP_MAX_MS and gap < ms * LoadYield.WORK_SHARE):
+			problems.append("loading bar: %d ms of work after a frame of %d ms" % [gap, ms])
+	print("render extras: no pipeline-clearing call on a level applied twice (%d levels x 4 override sets, phone and Mac), %d genuine filter changes, one owner in %d scripts, applied before the warm-up" % [
+			Tiers.QUALITY.size(), applied, scripts.size()])
+
+
+func _gd_files(dir: String, out: Array[String]) -> void:
+	for f: String in DirAccess.get_files_at(dir):
+		if f.ends_with(".gd"):
+			out.append(dir.path_join(f))
+	for d: String in DirAccess.get_directories_at(dir):
+		_gd_files(dir.path_join(d), out)

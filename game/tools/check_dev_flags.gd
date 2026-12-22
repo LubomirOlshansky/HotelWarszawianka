@@ -66,6 +66,7 @@ const HARNESS_LISTS := [
 	["--nosave", "--shots=300"], ["--nosave", "--ram-test"], ["--nosave", "--egg={EGG}"],
 	["--nosave", "--street-report"], ["--nosave", "--street-report=x.json"],
 	["--nosave", "--traffic-census"],
+	["--nosave", "--traffic-lamps"], ["--nosave", "--traffic-lamps=steady"],
 	["--nosave", "--street-sample"], ["--nosave", "--street-route=hoza"],
 	["--nosave", "--opening-drive"], ["--nosave", "--place-pass=03a"],
 ]
@@ -73,7 +74,9 @@ const HARNESS_LISTS := [
 ## flags itself and does nothing when they are empty (callee -> those flag values, read as
 ## `m.flags.NAME` in its body in dev_harness.gd).
 const TESTS_ITSELF := {"_inject_clicks": ["clicks", "drags"], "_stop_step": ["stops"], "_frame": ["street_report", "traffic_census"],
-		"_place_start_callback": ["place_pass"], "_place_start": ["place_pass"], "_place_environment": ["place_pass"], "_build_furniture_specimen": ["solo_site"]}
+		"seed_street_traffic": ["street_report"], "street_geometry_only": ["street_report"],
+		"_place_start_callback": ["place_pass"], "_place_start": ["place_pass"], "_place_environment": ["place_pass"], "_build_furniture_specimen": ["solo_site"],
+		"_build_traffic_lamps": ["traffic_lamps"]}
 ## main.gd's values that only the harness sets to what a call's test looks for (value -> those
 ## values): water_test is 1 or 2 only after `harness._start_water_test()`, which runs under
 ## `flags._water_test_at`.
@@ -134,7 +137,7 @@ func _street_sample() -> void:
 	var f: DevFlags = game.get("flags")
 	f.m = game
 	f.parse_with(PackedStringArray(["--street-sample", "--street-route=hoza", "--street-seed=17", "--street-report=x.json"]))
-	if not f.street_report or f.street_report_file != "x.json" or f.street_seed != 17:
+	if not f.street_report or f.street_report_file != "x.json" or f.street_seed != 17 or f.street_seconds != 120:
 		_fails.append("street sample does not preserve the report destination and seed")
 	if f._crash_auto or f.show_title or not f.free_roam:
 		_fails.append("street route does not start a title-free test drive")
@@ -148,6 +151,9 @@ func _street_sample() -> void:
 		_fails.append("street sample does not pin the speed trap and roadworks day")
 	if not f._flag_soft or f._flag_collide != &"mid":
 		_fails.append("street sample does not use soft scenery and mid collisions")
+	f.parse_with(PackedStringArray(["--street-sample", "--street-route=aleje", "--street-seconds=300", "--traffic=busy"]))
+	if f.street_seconds != 300 or f.street_route != "aleje" or f._flag_traffic != 3:
+		_fails.append("street sample lost the long Busy Aleje override")
 	var place := DevFlags.new()
 	place.m = game
 	place.parse_with(PackedStringArray(["--street-sample", "--place-pass=03a", "--title", "--place-clock-hold",
@@ -186,6 +192,20 @@ func _barrier_flags() -> void:
 		f.parse_with(PackedStringArray(args))
 		if f.barrier_day != 20261111 or f._flag_barriers != &"typed":
 			_fails.append("barrier day and style did not survive %s" % [args])
+	var fence := DevFlags.new()
+	fence.m = game
+	if fence.fence_v2:
+		_fails.append("fence v2 should be off by default")
+	fence.parse_with(PackedStringArray(["--fence-v2", "--barriers=20261111", "--barriers=typed"]))
+	if not fence.fence_v2 or fence.barrier_day != 20261111 or fence._flag_barriers != &"typed":
+		_fails.append("fence v2 must coexist with the barrier day and look")
+	var cull := DevFlags.new()
+	cull.m = game
+	if cull.no_barrier_cull:
+		_fails.append("barrier culling should be enabled by default")
+	cull.parse_with(PackedStringArray(["--no-barrier-cull"]))
+	if not cull.no_barrier_cull:
+		_fails.append("--no-barrier-cull should disable the visibility trial")
 	game.free()
 
 

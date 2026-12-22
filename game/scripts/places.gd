@@ -83,7 +83,7 @@ const TABLE: Array[Dictionary] = [
 var facts := {}
 ## The merged sector meshes, after `build`.
 var sector_meshes: Array[MeshInstance3D] = []
-## The poured meshes waiting for the merge: [mesh, shadows, sector anchor].
+## The poured arrays waiting for the merge: [surface arrays, shadows, sector anchor, summer].
 var _poured: Array = []
 ## The merged summer sets (Place.pour_summer): shown in Lato, hidden in Zima (bind_season).
 var summer_meshes: Array[MeshInstance3D] = []
@@ -143,33 +143,30 @@ func honk(at: Vector3) -> void:
 			c.call("honk", at)
 
 
-## Takes a poured mesh (Place.pour): kept until `_merge` puts every one into its sector's mesh.
-func take(mesh: ArrayMesh, shadows: bool, sector_anchor := Vector2.INF) -> void:
-	_poured.append([mesh, shadows, sector_anchor, false])
+## Takes poured arrays (Place.pour) with the point that names their sector: kept until `_merge` puts
+## them all into their sector's mesh.
+func take(arrays: Array, shadows: bool, sector_anchor: Vector2) -> void:
+	_poured.append([arrays, shadows, sector_anchor, false])
 
 
 ## Takes a summer set (Place.pour_summer): merged apart, shown in Lato only (bind_season).
-func take_summer(mesh: ArrayMesh, shadows: bool, sector_anchor := Vector2.INF) -> void:
-	_poured.append([mesh, shadows, sector_anchor, true])
+func take_summer(arrays: Array, shadows: bool, sector_anchor: Vector2) -> void:
+	_poured.append([arrays, shadows, sector_anchor, true])
 
 
-## One MeshInstance3D per (sector, shadows): the poured meshes' arrays concatenated as they are
-## (positions, normals, colours and both UV sets are copied value for value, so the actors'
-## material reads exactly what it read before). The batch anchor defaults to the mesh's AABB centre.
+## One MeshInstance3D per (sector, shadows): the poured arrays concatenated as they are (positions,
+## normals, colours and both UV sets are copied value for value, so the actors' material reads
+## exactly what it read before). Nothing is read back from the graphics chip.
 func _merge() -> void:
-	var groups := {}  # "cx_cz_shadows" -> {"cx", "cz", "shadows", "meshes"}
+	var groups := {}  # "cx_cz_shadows" -> {"cx", "cz", "shadows", "summer", "surfaces"}
 	for rec: Array in _poured:
-		var mesh := rec[0] as ArrayMesh
 		var anchor: Vector2 = rec[2]
-		if anchor == Vector2.INF:
-			var c := mesh.get_aabb().get_center()
-			anchor = Vector2(c.x, c.z)
 		var cx := floori(anchor.x / CELL)
 		var cz := floori(anchor.y / CELL)
 		var gk := "%d_%d_%d_%d" % [cx, cz, 1 if rec[1] else 0, 1 if rec[3] else 0]
 		if not groups.has(gk):
-			groups[gk] = {"cx": cx, "cz": cz, "shadows": rec[1], "summer": rec[3], "meshes": []}
-		(groups[gk]["meshes"] as Array).append(mesh)
+			groups[gk] = {"cx": cx, "cz": cz, "shadows": rec[1], "summer": rec[3], "surfaces": []}
+		(groups[gk]["surfaces"] as Array).append(rec[0])
 	_poured.clear()
 	var list: Array = groups.values()
 	list.sort_custom(func(a: Dictionary, b: Dictionary) -> bool:
@@ -181,7 +178,8 @@ func _merge() -> void:
 			return not a["summer"]
 		return a["shadows"] and not b["shadows"])
 	for g: Dictionary in list:
-		var merged := _concat(g["meshes"] as Array)
+		var merged := _concat(g["surfaces"] as Array)
+		(g["surfaces"] as Array).clear()  # the arrays go as each mesh is made, not all at the end
 		var mi := MeshInstance3D.new()
 		mi.name = "places_%d_%d%s%s" % [g["cx"], g["cz"], "" if g["shadows"] else "_ns", "_summer" if g["summer"] else ""]
 		mi.mesh = merged
@@ -197,9 +195,9 @@ func _merge() -> void:
 		merged_tris += Place.mesh_triangles(merged)
 
 
-## One mesh from several: every surface's arrays appended in order. An attribute some meshes have
+## One mesh from several surfaces' arrays, appended in order. An attribute some meshes have
 ## and others lack is filled with the engine's default for the ones without (white, zero, up).
-func _concat(meshes: Array) -> ArrayMesh:
+func _concat(surfaces: Array) -> ArrayMesh:
 	var pos := PackedVector3Array()
 	var nor := PackedVector3Array()
 	var col := PackedColorArray()
@@ -211,16 +209,12 @@ func _concat(meshes: Array) -> ArrayMesh:
 	var has_u := false
 	var has_u2 := false
 	var has_i := false
-	var surfaces: Array = []
-	for mesh: ArrayMesh in meshes:
-		for s in mesh.get_surface_count():
-			var a := mesh.surface_get_arrays(s)
-			surfaces.append(a)
-			has_n = has_n or a[Mesh.ARRAY_NORMAL] != null
-			has_c = has_c or a[Mesh.ARRAY_COLOR] != null
-			has_u = has_u or a[Mesh.ARRAY_TEX_UV] != null
-			has_u2 = has_u2 or a[Mesh.ARRAY_TEX_UV2] != null
-			has_i = has_i or a[Mesh.ARRAY_INDEX] != null
+	for a: Array in surfaces:
+		has_n = has_n or a[Mesh.ARRAY_NORMAL] != null
+		has_c = has_c or a[Mesh.ARRAY_COLOR] != null
+		has_u = has_u or a[Mesh.ARRAY_TEX_UV] != null
+		has_u2 = has_u2 or a[Mesh.ARRAY_TEX_UV2] != null
+		has_i = has_i or a[Mesh.ARRAY_INDEX] != null
 	for a: Array in surfaces:
 		var p: PackedVector3Array = a[Mesh.ARRAY_VERTEX]
 		var n := p.size()

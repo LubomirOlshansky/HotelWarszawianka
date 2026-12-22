@@ -656,12 +656,6 @@ def main(src, trees_src, dst, extras_src=None, more_src=None, corner_rules=None)
     # its parked cars (tools/deska_ground.py); before barrier_gates, which reads the hedges.
     import deska_ground
     print(deska_ground.apply(out))
-    # Walls look W8 (2026-11-20): gates and gaps. Where a path or a service drive crosses a fence, wall
-    # or hedge, a gap (`g`) on the line; where the bake already cut one (clear_carriageways, object_fixes
-    # L4), gate posts and a drive's open leaves at the line ends facing it (`ge`); last, on the lines'
-    # final classes, as on main's map (tools/barrier_gates.py; drawn only under typed and panels).
-    import barrier_gates
-    print("barrier_gates: " + barrier_gates.apply(out, map_dir))
     if corner_rules is not None:
         # The ordinary road fixes can extend zebras to the kerbs or copy them across a median.
         paths = []
@@ -690,6 +684,12 @@ def main(src, trees_src, dst, extras_src=None, more_src=None, corner_rules=None)
     authored = object_fixes.apply_point_fixes(out)
     if authored:
         print("object_fixes: " + authored)
+    # Audit the finished lines, terrain and shore. Candidate answers stay under fv2.
+    import barrier_tiers
+    print("barrier_tiers: " + barrier_tiers.apply(out, map_dir))
+    # Plan shipping gaps and posts after the final path and line edits, as on main's map.
+    import barrier_gates
+    print("barrier_gates: " + barrier_gates.apply(out, map_dir))
     signal_bindings.apply(out)
     import bake_furniture
     bake_furniture.apply(out, map_dir)
@@ -2476,6 +2476,9 @@ def bake_graph(els, nodes, ways, rect, signal_src, source_rows, bed=None, levels
     for i, e in enumerate(edges):
         if i in stops:
             e["st"] = sorted(stops[i])
+        mask = sum(1 << lane for lane in e["_bus"] if 0 <= lane < min(e["n"], 32))
+        if mask:
+            e["bm"] = mask
         del e["_len"]
     print(f"graph: {len(node_xz)} nodes ({len(biggest)} connected), {len(edges)} directed edges, "
           f"{len(portals)} off-map links, {len(controllers)} signal controllers "

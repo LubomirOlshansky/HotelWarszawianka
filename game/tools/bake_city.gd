@@ -24,6 +24,8 @@ const MapBuilder := preload("res://scripts/map_builder.gd")
 const Landmarks := preload("res://scripts/landmarks.gd")
 const Proxies := preload("res://scripts/sector_proxies.gd")
 const IndexPack := preload("res://scripts/index_pack.gd")
+const CityBarriers := preload("res://scripts/city_barriers.gd")
+const BarrierRules := preload("res://scripts/barrier_rules.gd")
 const Solidity := preload("res://scripts/solidity.gd")
 const SHARED := "res://map/shared/"
 ## index.json keys used by the builder. The FurnitureDressing Place still reads
@@ -39,7 +41,7 @@ const CITY_INPUTS := ["map/lod2.bin", "map/terrain.json", "map/ao.bin", "map/gro
 		"scripts/map_builder.gd", "scripts/furniture_models.gd", "data/street_furniture.json", "scripts/furniture_dressing.gd", "scripts/chunked_surface.gd", "scripts/neon_signs.gd", "scripts/landmarks.gd",
 		"scripts/sector_proxies.gd", "scripts/models.gd", "scripts/pixel_font.gd", "scripts/index_pack.gd",
 		"scripts/city_maps.gd", "tools/bake_city.gd", "data/courts.json", "scripts/solidity.gd", "data/object_palette.json",
-		"scripts/city_barriers.gd", "scripts/facade_kit.gd", "scripts/panel_rule.gd", "scripts/house_types.gd",
+		"scripts/city_barriers.gd", "scripts/barrier_rules.gd", "scripts/facade_kit.gd", "scripts/panel_rule.gd", "scripts/barrier_cull.gd", "scripts/house_types.gd",
 		"data/house_types.json",
 		# 2026-12-01: the scripts the bake reaches that the list missed, and the data files they
 		# read (tools/check_map_data.py --inputs fails when another one is missing).
@@ -67,7 +69,9 @@ func _initialize() -> void:
 	var t0 := Time.get_ticks_msec()
 	# W2 of the walls look: `-- --barriers=classic|typed` bakes the barriers in that look over the
 	# palette's barrier_look; the look baked goes into map/sectors/city.stamp.
-	Solidity.barrier_look_from(OS.get_cmdline_user_args())
+	var args := OS.get_cmdline_user_args()
+	Solidity.barrier_look_from(args)
+	CityBarriers.fence_v2 = "--fence-v2" in args
 	print("bake_city: barriers %s" % Solidity.barrier_look())
 	var err := _bake()
 	if err == OK and not _finished:
@@ -82,6 +86,9 @@ func _bake() -> Error:
 	if not index is Dictionary:
 		push_error("bake_city: no map/index.json: run tools/bake_sectors.py first")
 		return ERR_FILE_NOT_FOUND
+	if CityBarriers.fence_v2 and int((index.get("barrier_tiers", {}) as Dictionary).get("rules", 0)) != BarrierRules.VERSION:
+		push_error("bake_city: split has an old fence rule version; run tools/barrier_tiers.py and tools/bake_sectors.py")
+		return ERR_INVALID_DATA
 	var building_mat := ShaderMaterial.new()
 	building_mat.shader = load("res://shaders/building.gdshader")
 	var flat_mat := ShaderMaterial.new()
@@ -266,7 +273,10 @@ func _write_stamp() -> Error:
 	for p: String in city_inputs():
 		inputs[p] = FileAccess.get_sha256("res://" + p) if FileAccess.file_exists("res://" + p) else ""
 	var stamp := {"split": (split as Dictionary).get("digest", "") if split is Dictionary else "", "inputs": inputs,
-			"barrier_look": str(Solidity.barrier_look())}
+			"barrier_look": str(Solidity.barrier_look()),
+			BarrierRules.STAMP_KEY: BarrierRules.version(CityBarriers.fence_v2)}
+	if CityBarriers.fence_v2:
+		stamp[CityBarriers.HARD_LOOK_STAMP] = CityBarriers.HARD_LOOK_VERSION
 	var f := FileAccess.open("res://map/sectors/city.stamp", FileAccess.WRITE)
 	if f == null:
 		push_error("bake_city: can't write map/sectors/city.stamp")

@@ -10,6 +10,9 @@ extends SceneTree
 ##   - a script in game/scripts extends place.gd and has no row, or a row's script does not;
 ##   - main.gd names a table script (a hand hook came back);
 ##   - `--solo=KEY` builds a place that does not name the site;
+##   - a place, its owner or the launch's other prop builders read a mesh back from the graphics chip
+##     (`append_from`, `surface_get_arrays`): each call stops the renderer, and they were most of what the
+##     places cost at launch (2026-12-21); `Models.append_arrays` and `pour(SurfaceTool)` do not;
 ##   - a mesh defect of the mesh check's kinds (ZFIGHT, DEGENERATE, BADNORMAL, FLOAT) is found
 ##     beyond the KNOWN ratchet below (per place and kind; below it the check says so: lower it).
 ##   - the MDM square's parked cars stand on a baked lot's bays or on a baked car, or the pub's walls
@@ -78,7 +81,9 @@ func _grab_parked(spots: Array[Transform3D], _mesh: Mesh, _material: Material, _
 class Collector extends Node:
 	var meshes: Array[Mesh] = []
 
-	func take(mesh: ArrayMesh, _shadows: bool, _sector_anchor := Vector2.INF) -> void:
+	func take(arrays: Array, _shadows: bool, _sector_anchor: Vector2) -> void:
+		var mesh := ArrayMesh.new()
+		mesh.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, arrays)
 		meshes.append(mesh)
 
 
@@ -96,6 +101,7 @@ func _initialize() -> void:
 			"vehicle": Callable(), "logs": {}}
 	_table_and_scripts()
 	_main_has_no_hooks()
+	_no_readbacks()
 	var map := Fakes.BuilderMap.new()
 	map.data = data
 	var places := Places.new()
@@ -117,6 +123,19 @@ func _initialize() -> void:
 		for p in problems:
 			print("  " + p)
 		quit(1)
+
+
+## The launch's prop builders keep their geometry on the CPU until its one commit (see the header).
+func _no_readbacks() -> void:
+	var paths: Array[String] = ["res://scripts/place.gd", "res://scripts/places.gd", "res://scripts/wellness.gd",
+			"res://scripts/fans.gd", "res://scripts/cassettes.gd"]
+	for row: Dictionary in Places.TABLE:
+		paths.append(str(row["script"]))
+	for path: String in paths:
+		for line: String in FileAccess.get_file_as_string(path).split("\n"):
+			var code := line.get_slice("#", 0)
+			if code.contains(".append_from(") or code.contains(".surface_get_arrays("):
+				problems.append("%s reads a mesh back from the graphics chip: %s" % [path.get_file(), code.strip_edges()])
 
 
 ## Every row has a budget and a script that extends place.gd; every script that extends place.gd

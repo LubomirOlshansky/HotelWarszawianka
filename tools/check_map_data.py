@@ -19,7 +19,7 @@ sectors/split.stamp (the SHA-256 of what it read) and bake_city.gd writes sector
 (the split's digest and the SHA-256 of the maps and scripts it builds from); a stamp that
 doesn't match today's files is a WARN (stale: re-run, see docs/DEVELOPMENT.md "Sectors and streaming").
 
---fresh[ --barriers=LOOK]: only the derived files, quietly: exit 0 when the split and the prebuilt sectors are
+--fresh[ --barriers=LOOK][ --fence-v2]: only the derived files, quietly: exit 0 when the split and the prebuilt sectors are
 there and match their inputs, 3 when either is missing or stale (tools/setup_map.sh
 --if-needed and tools/verify.sh use it). With --barriers=typed a city stamped with another walls
 look counts as stale (tools/export_android.sh --skip-city).
@@ -47,7 +47,7 @@ ROOT = os.path.normpath(os.path.join(os.path.dirname(os.path.abspath(__file__)),
 MAP = os.path.join(ROOT, "game", "map")
 sys.path.insert(0, os.path.join(ROOT, "tools"))
 from bake_lights import BRIDGE_MIN_LENGTH, BRIDGE_SPACING, SCALE
-from bake_sectors import apply_lot_edits
+from bake_sectors import apply_lot_edits, road_rule_marks
 from check_roads import Pieces, cum_of, pairs
 import signal_bindings
 from bake_furniture import FIELDS
@@ -196,17 +196,15 @@ LOW_KEPT = 221
 # docs/DEMO.md 7 row 7: the lane graph's strongly connected share at least this.
 SCC_SHARE = 0.95
 
-# Loop 3d-1: what tools/bake_sectors.py reads to split the map (map-dir files, and the script
-# itself; the same names as its SPLIT_INPUTS), and what tools/bake_city.gd builds the prebuilt
-# sectors from besides the split (res:// paths: its CITY_INPUTS; the split itself is covered by
-# split.stamp's digest). Shaders are referenced by path, so they need no rebuild.
-SPLIT_INPUTS = ["centrum.json", "lots.json", "lod2.bin", "lod2.json"]
+# Loop 3d-1: what tools/bake_city.gd builds the prebuilt sectors from besides the split
+# (res:// paths: its CITY_INPUTS; the split itself is covered by split.stamp's digest).
+# Shaders are referenced by path, so they need no rebuild.
 CITY_INPUTS = ["map/lod2.bin", "map/terrain.json", "map/ao.bin", "map/grounds.bin", "map/lots.json", "map/lights.bin", "map/water.bin",
                "scripts/map_builder.gd", "scripts/furniture_models.gd", "data/street_furniture.json", "scripts/furniture_dressing.gd", "scripts/chunked_surface.gd", "scripts/neon_signs.gd",
                "scripts/landmarks.gd", "scripts/sector_proxies.gd", "scripts/models.gd",
                "scripts/pixel_font.gd", "scripts/index_pack.gd", "scripts/city_maps.gd",
                "tools/bake_city.gd", "data/courts.json", "scripts/solidity.gd", "data/object_palette.json",
-               "scripts/city_barriers.gd", "scripts/facade_kit.gd", "scripts/panel_rule.gd",
+               "scripts/city_barriers.gd", "scripts/barrier_rules.gd", "scripts/facade_kit.gd", "scripts/panel_rule.gd", "scripts/barrier_cull.gd",
                "scripts/house_types.gd", "data/house_types.json",
                # 2026-12-01 (thread "Speed up CI"): the scripts the bake reaches that the list missed,
                # and the data files they read; --inputs fails when another one is missing.
@@ -228,13 +226,25 @@ SETUP = "run tools/setup_map.sh"
 GUGIK_DERIVED = ["lod2.bin", "lod2.json", "terrain.json"]
 
 
+def check_bus_masks(edges, report):
+    masked = [e for e in edges if "bm" in e]
+    bad = [e for e in masked if type(e["bm"]) is not int or not 0 < e["bm"] < (1 << min(e["n"], 32))]
+    if bad:
+        report("FAIL", "bus masks", f"{len(bad)} invalid masks")
+    elif not masked:
+        report("OK", "bus masks", "legacy graph, eligibility falls back to unrestricted")
+    else:
+        aleje = sum(e["name"] == "Aleje Jerozolimskie" for e in masked)
+        report("OK" if aleje else "FAIL", "bus masks", f"{len(masked)} directed edges, {aleje} on Aleje Jerozolimskie")
+
+
 def main() -> int:
     expected = dict(EXPECTED)
     if "--inputs" in sys.argv[1:]:
         return inputs_check()
     if "--fresh" in sys.argv[1:]:
         look = next((a.split("=", 1)[1] for a in sys.argv[1:] if a.startswith("--barriers=")), "")
-        state = freshness(look)
+        state = freshness(look, "--fence-v2" in sys.argv[1:])
         print("derived map files: %s" % state[1])
         return 0 if state[0] == "OK" else 3
     expected.update(FURNITURE_EXPECTED)
@@ -274,6 +284,7 @@ def main() -> int:
                "%d of %d nodes strongly connected (%.1f %%, at least %.0f %%), %d directed edges, "
                "%d signal controllers, %d portals" % (sum(scc), len(scc), share * 100, SCC_SHARE * 100, len(graph["edges"]),
                                                       len(graph.get("ctrl", [])), len(graph.get("portals", []))))
+        check_bus_masks(graph["edges"], report)
     else:
         report("FAIL", "graph", "missing or empty (the lane graph: traffic, races and jobs need it)")
 
@@ -647,11 +658,11 @@ def split_state():
     stamp = read_json(os.path.join(MAP, "sectors", "split.stamp"))
     if not isinstance(stamp, dict):
         return "STALE", "no sectors/split.stamp (split before loop 3d-1): run python3 -I tools/bake_sectors.py", ""
+    from bake_sectors import SPLIT_INPUTS, split_inputs
     absent = [f for f in SPLIT_INPUTS if not os.path.isfile(os.path.join(MAP, f))]
     if absent:
         return "MISSING", "missing split input: " + ", ".join(absent) + "; " + SETUP, ""
-    now = {f: sha256_file(os.path.join(MAP, f)) for f in SPLIT_INPUTS}
-    now["bake_sectors.py"] = sha256_file(os.path.join(ROOT, "tools", "bake_sectors.py"))
+    now = split_inputs(MAP)
     changed = [f for f, h in sorted(now.items()) if stamp.get("inputs", {}).get(f) != h]
     if changed:
         return "STALE", "made from another %s: run python3 -I tools/bake_sectors.py" % ", ".join(changed), ""
@@ -670,7 +681,16 @@ def removed_inputs(stamped, current):
     return sorted(set(stamped) - set(current))
 
 
-def city_state(keys, split_digest, look=""):
+def rule_mismatch(stamp, fence_v2):
+    from barrier_tiers import RULE_VERSION
+    wanted = RULE_VERSION if fence_v2 else 0
+    baked = stamp.get("fence_rule_version", 0)
+    if type(baked) not in (int, float) or baked != wanted:
+        return "fence rule version (%s, expected %d)" % (baked, wanted)
+    return ""
+
+
+def city_state(keys, split_digest, look="", fence_v2=False):
     """("OK" | "MISSING" | "STALE", detail) for the prebuilt sectors, index.res, proxies.scn."""
     if not os.path.isfile(os.path.join(MAP, "grounds.bin")):
         return "MISSING", "missing: grounds.bin (run python3 -I tools/bake_ground_mix.py with raw OSM)"
@@ -693,6 +713,9 @@ def city_state(keys, split_digest, look=""):
     # --barriers=LOOK: a city baked in another walls look is not the one asked for (Codex review
     # 2026-12-17, platform #1: Android's --skip-city reused the iOS city with panel fences).
     mismatch = look_mismatch(stamp, look)
+    if mismatch:
+        changed.insert(0, mismatch)
+    mismatch = rule_mismatch(stamp, fence_v2)
     if mismatch:
         changed.insert(0, mismatch)
     if changed:
@@ -775,14 +798,14 @@ def gd_city_inputs():
     return lists
 
 
-def key_gaps_in(text, listed):
+def key_gaps_in(text, listed, prefix="game/"):
     """The city inputs one workflow's map-derived hashFiles key misses; a key it cannot read counts as a gap."""
     import fnmatch
     miss, found = set(), 0
     for m in re.finditer(r"map-derived-\$\{\{\s*hashFiles\(([^)]*)\)", text):
         found += 1
         pats = re.findall(r"'([^']+)'", m.group(1))
-        miss.update(p for p in listed if not any(fnmatch.fnmatch("game/" + p, q) for q in pats))
+        miss.update(p for p in listed if not any(fnmatch.fnmatch(prefix + p, q) for q in pats))
     if len(re.findall(r"map-derived-\$\{\{", text)) != found:  # 2026-12-12, Codex review tools #10
         miss.add("a map-derived key whose hashFiles(...) could not be read")
     return sorted(miss)
@@ -793,12 +816,15 @@ def cache_key_gaps(listed):
 
     The derived map files are cached under a key hashed from those patterns; a city input left out
     lets a changed input reuse sectors baked from the old one (an exact key hit is never re-saved)."""
+    from bake_sectors import SPLIT_SCRIPTS
     out = []
     folder = os.path.join(ROOT, ".github", "workflows")
     for name in sorted(os.listdir(folder)) if os.path.isdir(folder) else []:
         with open(os.path.join(folder, name), encoding="utf-8") as fh:
             text = fh.read()
-        out += [(name, miss) for miss in [key_gaps_in(text, listed)] if miss]
+        missing = sorted(set(key_gaps_in(text, listed) + key_gaps_in(text, SPLIT_SCRIPTS, "tools/")))
+        if missing:
+            out.append((name, missing))
     return out
 
 
@@ -827,9 +853,18 @@ def inputs_check():
     for wf, uncovered in cache_key_gaps(listed):
         # 2026-12-11 (PR #1517): a street-fronts set changed but the CI cache key didn't, so the
         # jobs restored sectors baked from the old set under the same (immutable) key and --fresh failed.
-        print("check_map_data: FAIL: %s's map-derived cache key doesn't hash these city inputs (add them to "
+        print("check_map_data: FAIL: %s's map-derived cache key doesn't hash these bake inputs (add them to "
               "its hashFiles list): %s" % (wf, ", ".join(uncovered)))
         failed += 1
+    from barrier_tiers import RULE_VERSION
+    rule_stamp = {"fence_rule_version": RULE_VERSION}
+    if rule_mismatch({}, False) or not rule_mismatch({}, True) or rule_mismatch(rule_stamp, True) or not rule_mismatch(rule_stamp, False):
+        print("check_map_data: FAIL: fence rule versions must match the requested mode")
+        return 1
+    source = open(os.path.join(ROOT, "game", "scripts", "barrier_rules.gd"), encoding="utf-8").read()
+    if f"const VERSION := {RULE_VERSION}\n" not in source:
+        print("check_map_data: FAIL: Python and Godot fence rule versions differ")
+        return 1
     # The walls look is part of a city's freshness when one is asked for (Codex review 2026-12-17).
     if look_mismatch({"barrier_look": "panels"}, "typed") == "" or look_mismatch({}, "typed") == "" \
             or look_mismatch({"barrier_look": "typed"}, "typed") != "" or look_mismatch({"barrier_look": "panels"}, "") != "":
@@ -861,7 +896,7 @@ def gugik_missing():
     return [f for f in GUGIK_DERIVED if not os.path.exists(os.path.join(MAP, f))]
 
 
-def freshness(look=""):
+def freshness(look="", fence_v2=False):
     """--fresh: the GUGiK outputs, the split, then the prebuilt sectors (baked in walls look `look`, when given)."""
     if gugik_missing():
         return "MISSING", "missing: %s: run tools/setup_map.sh --full (it needs GUGiK's raw data)" % ", ".join(gugik_missing())
@@ -873,7 +908,7 @@ def freshness(look=""):
     missing = [k for k in keys if not os.path.exists(os.path.join(MAP, "sectors", "%d_%d.json" % k))]
     if not keys or missing:
         return "MISSING", "sector files missing: " + SETUP
-    state, detail = city_state(keys, digest, look)
+    state, detail = city_state(keys, digest, look, fence_v2)
     return state, ("split OK; " if state == "OK" else "") + detail
 
 
@@ -989,6 +1024,12 @@ def sectors(data, expected, report, layer):
     report("OK" if pois == expected["pois"] else "FAIL", "index pois", f"{pois} (expected {expected['pois']})")
     report("OK" if index.get("graph", {}).get("edges") and index.get("palm") else "FAIL", "index graph, palm",
            "present" if index.get("graph", {}).get("edges") and index.get("palm") else "missing")
+    if state == "OK":
+        same_graph = index.get("graph") == data.get("graph")
+        same_input = index.get("paths") == data.get("paths") and index.get("road_rule_marks") == road_rule_marks(data)
+        report("OK" if same_graph and same_input else "FAIL", "index road rules",
+               "graph, crossings and paint match centrum.json" if same_graph and same_input
+               else "global rule inputs differ from centrum.json: re-run bake_sectors.py")
     report("OK" if state == "OK" else "WARN", "sector files", detail)
     state, detail = city_state(keys, digest)
     report("OK" if state == "OK" else "WARN", "prebuilt sectors", detail)

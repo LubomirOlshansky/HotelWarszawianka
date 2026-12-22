@@ -28,6 +28,8 @@ aviation             landmarks
 barriergates         quick
 barrierlook          quick
 barrierpaths         smoke
+barrierrules         quick
+barriertiers         smoke
 beach                local     slow
 blockeaves           quick
 boatrace             quick
@@ -197,6 +199,7 @@ packs                quick
 padel                quick
 padel3dathletes      quick
 padel3dbalance       quick
+padel3dbalancefull   local     slow
 padel3dbudget        quick
 padel3dcamera        quick
 padel3dcontrols      quick

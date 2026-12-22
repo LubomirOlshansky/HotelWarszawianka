@@ -148,7 +148,7 @@ static func _cassette(st: SurfaceTool, p: Vector3) -> void:
 	cube.begin(Mesh.PRIMITIVE_TRIANGLES)
 	Models.box(cube, Vector3.ZERO, Vector3.ONE * MARKER_SIZE, COLOUR, Models.LIT_SIGN)
 	var tilt := Basis(Vector3.RIGHT, atan(1.0 / sqrt(2.0))) * Basis(Vector3.FORWARD, PI * 0.25)
-	st.append_from(cube.commit(), 0, Transform3D(tilt, p + Vector3(0.0, MARKER_UP, 0.0)))
+	Models.append_arrays(st, cube.commit_to_arrays(), Transform3D(tilt, p + Vector3(0.0, MARKER_UP, 0.0)))
 
 
 func _process(dt: float) -> void:
