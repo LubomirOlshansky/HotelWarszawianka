@@ -1182,8 +1182,10 @@ func _check_link_walkers(traffic: Traffic, planner: RacePlanner, cuts: RaceCuts,
 		for f: int in cuts.exits_ab[i]:
 			var plan := planner.plan(g.e_b[f], profile, 30.0, table, 0.0)
 			for e: int in g.node_in[cuts.a[i]]:
-				if e != street and g.e_s1[e] - g.e_s0[e] >= 20.0 and g.e_tn[e] < 0 and g.e_bridge[e] == 0 \
-						and plan.choose(e, g.e_s1[e] - 6.0, 8.0) == f and plan.chosen_cut:
+				if e == street or g.e_s1[e] - g.e_s0[e] < 20.0 or g.e_tn[e] >= 0 or g.e_bridge[e] != 0:
+					continue
+				plan.step(e, 1 << 30)  # (`choose` only reads a search that has got here.)
+				if plan.choose(e, g.e_s1[e] - 6.0, 8.0) == f and plan.chosen_cut:
 					edges = Vector2i(e, f)
 					break
 			if edges.x >= 0:
@@ -2797,7 +2799,6 @@ func _check_racer_recovery(g: LaneGraph, map: Node3D, cam: Camera3D) -> void:
 			if driver == d:
 				horn[0] += 1
 		traffic.obstruction_horn.connect(listen)
-		d.race_knot = 3.0 # Exercise the legacy timeout while both lanes are blocked.
 		var reverse := 0.0
 		var safe := true
 		var overlap := false

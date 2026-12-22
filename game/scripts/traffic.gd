@@ -4128,7 +4128,10 @@ func _drive(d: Driver, dt: float) -> void:
 		var looked := racer and d.crazy == 0 and d.squeeze <= 0.0 and d.cross_ignore <= 0.0 and _race_cross(d)
 		# (On a street only: in a connector the sideways step is not tracked, `swerve_now` stays,
 		# and the hold never ends. Kebabulo stood 10 s in one on Marszałkowska.)
-		if racer and d.crazy == 0 and d.swerve != 0.0 and not d.in_conn and d.squeeze <= 0.0 and d.cross_ignore <= 0.0:
+		# (Not while the recovery ladder is at work on a jam: its own swept crawl holds the car then,
+		# and braking on top of it kept Mike's detour standing for good.)
+		if racer and d.crazy == 0 and d.swerve != 0.0 and not d.in_conn and d.squeeze <= 0.0 and d.cross_ignore <= 0.0 \
+				and not (ladder and d.recovery.age > 0.0):
 			var shift := d.swerve - d.swerve_now
 			if d.look_tick == _tick and d.swerve_t == SWERVE_HOLD and absf(shift) > PATH_MARGIN:
 				# The look cleared the shifted path. Keep braking for any body still in the

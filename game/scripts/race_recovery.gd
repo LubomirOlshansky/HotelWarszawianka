@@ -23,8 +23,9 @@ const RACER_CRAWL_SPEED := 4.0
 const CRAWL_LOOK := 3.0
 const CRAWL_SAMPLE := 0.25
 const CRAWL_MARGIN := 0.08
-## The rounding of one sweep sample along a contact, metres.
-const SCRAPE_SLACK := 0.002
+## How much deeper one sweep sample may slide along a contact, metres: the road bends a little
+## under it. Driving into the other body deepens it by the whole CRAWL_SAMPLE.
+const SCRAPE_SLACK := 0.01
 const CRAWL_TRAFFIC_STEP := 0.05
 
 var episodes := 0
@@ -77,8 +78,12 @@ func _init(knot := Traffic.RACE_KNOT_LAST) -> void:
 	next_retry = retry_at
 
 
+## A racer with a quick nerve (Kebabulo, `knot` 3 s) keeps the town's own way out of a knot, which
+## his race is tuned on: with the ladder he stood nose to nose with a turning car for the whole
+## race in most Busy draws (22 Dec 2026).
 static func enabled(traffic: Traffic, d: Traffic.Driver) -> bool:
-	return traffic.active_recovery and d.crazy == 0 and not d.ghost and Traffic.racing_mode(d)
+	return traffic.active_recovery and d.crazy == 0 and not d.ghost and Traffic.racing_mode(d) \
+			and d.race_knot >= Traffic.RACE_KNOT_LAST
 
 
 static func competitive(traffic: Traffic, d: Traffic.Driver) -> bool:
