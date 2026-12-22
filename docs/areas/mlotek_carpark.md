@@ -28,9 +28,11 @@ Aleje's stop south. No fence. Black ball-top bollards round the blocks' noses an
 east side's cars.
 **(e) Furniture.** Five black double swan-neck lantern lamps on the spines, 14.6 m apart; blue P
 signs on the west noses; parking meters; the shelter and the advertising column (already in the
-map, KEEP). One tree in the north block's spine (KEEP).
-**(f) Life.** Full by day and in the evening (about 94 cars in the 3D view). 83 fit here: two
-bays stand free, the kiosk and the kerb take the rest.
+map, KEEP). One tree in the north block's spine (KEEP); the bays beside it stay free, and `--check`
+fails when any map tree stands in a car.
+**(f) Life.** Full by day and in the evening (about 94 cars in the 3D view). 73 stand here: after
+F's look (2026-12-22, "the cars could stand more interestingly") each is a little askew and in or
+out of its bay (`LOOSE`), a dozen bays stand free, and four cars stand out of line (`EXTRA`).
 **(g) Night.** The five lamps' warm pools join into one lit yard; row E and the north kerb stay
 in half shade. The cars' own lamps are off; the reel lights them by address.
 
@@ -51,4 +53,5 @@ its head and tail lamps' points.
 ## Done
 Pull request of 2026-12-22. Drive: three lines up the aisles in `check_stuck_spots.gd`, both city
 paths. Draw calls beside the lot (1280x720, `--probe --at=101,93 --heading=70`, prebuilt): night
-99 before, 100 after; day 122 before, 124 after. Owed: F's word on the result.
+99 before, 100 after; day 122 before, 124 after. F saw it the same day: very good, loosen the
+cars and free the tree (done).
