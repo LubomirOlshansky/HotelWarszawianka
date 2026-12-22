@@ -291,6 +291,10 @@ const TOTAL := 43589
 ## its own plan in place of one box, and the kiosk a round-ended drum: 18 more collider walls, 42971 → 43007,
 ## `--record` on a fresh bake, runtime and prebuilt alike.
 ## Both together (not recorded yet): 42971 - 12 + 36 = 42995.
+## 2026-12-22, the houses behind Młotek (landmarks/okolnik.gd): eight sites stand on their own clean rings in
+## place of the map's outlines and one old street block: 42971 → 42959, measured on a fresh bake of the branch
+## (TOTAL not measured again here).
+## All together: to be recorded once the pull requests are on main.
 const TOTAL_TYPED := 42995
 
 var problems: Array[String] = []

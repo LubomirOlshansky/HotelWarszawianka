@@ -5274,26 +5274,28 @@
     0.378,
     0.926
    ],
-   "proud": 0.39,
+   "proud": 1.5,
    "sector": [
     -1,
     -1
    ],
    "door": [
-    -153.5,
-    -99.7
+    -153.0,
+    -98.7
    ],
    "fit": {
-    "foil": true,
+    "dress": true,
+    "foil": false,
     "h": 34.0,
     "parking": 13.6,
     "pavilion": false,
-    "room": 2.0
+    "room": 2.0,
+    "top": 3.2
    },
    "drawn": {
-    "kind": "wall",
-    "walk": 0.39,
-    "upper": 0.39,
+    "kind": "arcade",
+    "walk": 0.03,
+    "upper": 1.5,
     "glass_top": null
    },
    "host": 2745,
