@@ -85,6 +85,8 @@ const T_BANNER := 44.0
 const T_CLOCK := 22.0
 const T_HINT := 18.0
 const T_TITLE := 17.0
+## The toast's wrap width (points): hud.gd draws it, street_meet.gd fits its gap line to it.
+const TOAST_W := 420.0
 const T_BODY := 15.0
 const T_META := 14.0
 const T_SUB := 13.0
