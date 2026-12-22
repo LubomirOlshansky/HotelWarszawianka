@@ -78,6 +78,7 @@ func _initialize() -> void:
 				print("check_chain_stores: %s runtime = prebuilt, %d triangles, %d stores" % [k, tris, (by_sector[k] as Array).size()])
 			sector.free()
 		map.free()
+	_index_material()
 	if neon_seen == 0:
 		problems.append("no neon word read from any prebuilt sector: the neon check sees nothing")
 	for p in problems:
@@ -181,3 +182,16 @@ func _neon_clear(sector: Node, rows: Array, where: String) -> void:
 						Vector2(r["a"][0], r["a"][1]), Vector2(r["b"][0], r["b"][1]))
 				if pts[0].distance_to(pts[1]) < NEON_CLEAR:
 					problems.append("%s: a generic neon word hangs across store %s's front" % [where, r["id"]])
+
+
+## The prebuilt index hands main.gd the very material the sectors draw with. If its chain_front_material
+## were null or another instance, the ghost's values would never reach the fronts on the phone.
+func _index_material() -> void:
+	if not ResourceLoader.exists("res://map/index.res"):
+		problems.append("no map/index.res (run bake_city.gd)")
+		return
+	var index := (load("res://map/index.res") as PackedScene).instantiate()
+	var m: Material = index.get("chain_front_material")
+	if m == null or m != load("res://map/shared/chain_front.res"):
+		problems.append("map/index.res: chain_front_material is not the sectors' shared/chain_front.res, so the ghost cannot reach the fronts (stale city: re-run bake_city.gd)")
+	index.free()
