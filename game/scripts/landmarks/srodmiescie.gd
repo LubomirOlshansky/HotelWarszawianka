@@ -7885,8 +7885,8 @@ func _build_mlotek(site: Dictionary) -> void:
 	# the west bay: its core behind the corner balconies and the pale end wall in front of them.
 	_prism(_rect(2.9, ML_WID * 0.5, 2.6, 6.55), g - 0.8, g + ML_NECK, ML_BACK, none, M_STONE)
 	_prism(_rect(0.15, ML_WID * 0.5, 0.15, 7.55), g - 0.8, g + ML_NECK, ML_PALE, none, M_STONE)
-	_build_mlotek_windows(g)
-	_build_mlotek_balconies(g)
+	_build_mlotek_fronts(g)
+	_build_mlotek_stacks(g)
 	_build_mlotek_head(g)
 	_build_mlotek_foot(g)
 	_collide_raw(site)
@@ -7894,7 +7894,7 @@ func _build_mlotek(site: Dictionary) -> void:
 
 ## window_groups, stair_slot: every home window of the table on its wall, the dark panels between the
 ## groups of one row, the painted lowest row with the south door, the stair slot of the west end.
-func _build_mlotek_windows(g: float) -> void:
+func _build_mlotek_fronts(g: float) -> void:
 	for row in MlotekLights.ROW.size():
 		var r: Array = MlotekLights.ROW[row]
 		var a := MlotekLights.along(r[0], r[1])
@@ -7939,25 +7939,25 @@ func _build_mlotek_windows(g: float) -> void:
 
 ## balcony_stack: a storey is a slab edge, a dark ribbed rail and the yellow trough on top of it; the
 ## deep stack over the whole east end in three bays, the west one round both corners.
-func _build_mlotek_balconies(g: float) -> void:
+func _build_mlotek_stacks(g: float) -> void:
 	for v: float in [5.75, 11.6]:
 		_lbox(34.25, v, 0.85, 0.12, g - 0.8, g + ML_TOP_RAIL - 0.9, ML_BACK, M_STONE, ML_CONCRETE)
 	for k in range(1, ML_FLOORS):
 		var y := g + ML_GROUND + ML_FLOOR * k
 		var east := MlotekLights.front(MlotekLights.Face.EAST, -0.04)
 		kit_front(Vector2(east.x, east.y), Vector2(east.z, east.w))
-		_ml_balcony(0.0, ML_WID, y, 2.1)
+		kit_balcony_flush(0.0, ML_WID, y, 2.1, ML_RAIL, ML_CONCRETE, ML_SOFFIT)
 		for bay: Vector2 in [Vector2(0.0, 5.45), Vector2(5.5, 11.3), Vector2(11.35, ML_WID)]:
 			# here and there a flat has taken its trough down (photos 15, 16)
 			if k == ML_FLOORS - 1 or _hash01(bay.x + 0.7, k * 1.7) < 0.9:
-				_ml_trough(bay.x, bay.y, y)
+				kit_trough(bay.x, bay.y, y + 0.38, 0.47, ML_YELLOW)
 		for face: MlotekLights.Face in [MlotekLights.Face.SOUTH, MlotekLights.Face.NORTH]:
 			var f := MlotekLights.front(face)
 			kit_front(Vector2(f.x, f.y), Vector2(f.z, f.w))
 			var a := MlotekLights.along(face, 0.0)
 			var b := MlotekLights.along(face, ML_BAY)
-			_ml_balcony(minf(a, b), maxf(a, b), y, 2.0)
-			_ml_trough(minf(a, b), maxf(a, b), y)
+			kit_balcony_flush(minf(a, b), maxf(a, b), y, 2.0, ML_RAIL, ML_CONCRETE, ML_SOFFIT)
+			kit_trough(minf(a, b), maxf(a, b), y + 0.38, 0.47, ML_YELLOW)
 			# the balcony's west end, a metre beside the pale wall
 			var w := MlotekLights.front(MlotekLights.Face.WEST)
 			kit_front(Vector2(w.x, w.y), Vector2(w.z, w.w))
@@ -7965,27 +7965,6 @@ func _build_mlotek_balconies(g: float) -> void:
 			_kquad(v0, v0 + 1.0, y - 0.45, y + 0.38, 0.0, ML_RAIL)
 			_kquad(v0, v0 + 1.0, y + 0.38, y + 0.85, 0.0, ML_YELLOW)
 	_ml_frame()
-
-
-## One storey's balcony on the current front: the slab (edge, floor, underside) and the dark rail.
-func _ml_balcony(u0: float, u1: float, y: float, deep: float) -> void:
-	_kquad(u0, u1, y - 0.45, y - 0.18, 0.0, ML_CONCRETE)
-	_kquad(u0, u1, y - 0.18, y + 0.38, 0.0, ML_RAIL)
-	var ring := PackedVector2Array([_w(u0, -deep), _w(u1, -deep), _w(u1, 0.0), _w(u0, 0.0)])
-	_mode = M_STONE
-	_soffit(ring, y - 0.45, ML_SOFFIT)
-	_quad(Vector3(ring[0].x, y, ring[0].y), Vector3(ring[1].x, y, ring[1].y), Vector3(ring[2].x, y, ring[2].y),
-			Vector3(ring[3].x, y, ring[3].y), Vector3.UP, ML_CONCRETE)
-
-
-## The yellow flower trough on a balcony's rail: a box 20 cm out, open to nothing behind.
-func _ml_trough(u0: float, u1: float, y: float) -> void:
-	_kquad(u0, u1, y + 0.38, y + 0.85, 0.2, ML_YELLOW)
-	var ring := PackedVector2Array([_w(u0, -0.05), _w(u1, -0.05), _w(u1, 0.2), _w(u0, 0.2)])
-	_mode = M_STONE
-	_soffit(ring, y + 0.38, ML_YELLOW.darkened(0.35))
-	_quad(Vector3(ring[0].x, y + 0.85, ring[0].y), Vector3(ring[1].x, y + 0.85, ring[1].y),
-			Vector3(ring[2].x, y + 0.85, ring[2].y), Vector3(ring[3].x, y + 0.85, ring[3].y), Vector3.UP, ML_YELLOW)
 
 
 ## A side of the head: the outline `pts` (u, y over the ground, convex, in order) on the plane v.

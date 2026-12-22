@@ -181,6 +181,8 @@ layers 2.5 cm apart, never through `_wall`, no new material, no draw call.
 | `kit_letters(text, u, y, h, colour, mode := M_STONE, heavy := false)` | Centred sign lettering in the shared pixel font. Heavy strokes are 50% wider. The M_LAMP mode glows at night. | 2 per merged pixel rectangle |
 | `kit_canopy(u, y, hw, depth, col, wall)` | an entrance canopy: one slab and its shade on the wall | 14 |
 | `kit_balcony_cells(u0, u1, y, n, kind, rail, slab, depth, wall)` | a `kit_balcony_run` split into `n` flats' balconies by partition screens (the panel block's gallery) | 20 + 4 a partition |
+| `kit_balcony_flush(u0, u1, y, depth, rail, slab, under)` | one storey of a stack whose outer edge is the front and whose rooms stand `depth` behind it (Młotek's ends): slab edge, floor, underside and a low solid rail for a `kit_trough` | 8 |
+| `kit_trough(u0, u1, y, h, col)` | a flower trough along a balcony's rail, 0.2 out from the face | 6 |
 | `kit_chimney(u, v, y, h, col, w := 0.9, cap := none)` | a chimney stack on the roof, `v` behind the front's line; an opaque `cap` draws its top 0.35 m in that colour (a brick crown on a rendered stack) | 12 (20 with `cap`) |
 
 One layer rule to know: every lean part's first layer is 3 cm out of the wall (surrounds,
