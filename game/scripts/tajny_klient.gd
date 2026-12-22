@@ -735,7 +735,9 @@ func _chapter_words(tag: String) -> Array:
 
 
 func _call_card() -> Dictionary:
-	return {"who": "Kebabulo", "about": _chapter_words("call_about")}
+	# LATER, not a refusal (UI critique 2026-12-21: 22 of 35 new players declined the first call).
+	return {"who": "Kebabulo", "about": _chapter_words("call_about"),
+			"buttons": PackedStringArray(["|".join(w("btn_answer")), "|".join(w("btn_later"))])}
 
 
 func _offer_card() -> Dictionary:
@@ -764,6 +766,9 @@ func _player_refused(timed_out: bool) -> void:
 
 
 func _record_refusal(timed_out: bool) -> void:
+	if not timed_out and hud != null and not replay_run:
+		var l := w("in_phone")
+		hud.toast(l[0], l[1], Messages.QUEST_LINE)
 	_beat("declined", ("missed" if phase == Phase.RING else "expired") if timed_out else "button")
 
 

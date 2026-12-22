@@ -471,6 +471,10 @@ var _bench_text := ""
 var _fingers := {}
 ## The now-playing ticker: a panel that slides in, holds, and slides out.
 var _ticker: PanelContainer
+## The next step's quiet line (`set_next_line`) and its widest (pt).
+const NEXT_LINE_W := 250.0
+var _next_plate: Panel
+var _next_line: Label
 var _ticker_label: Label
 var _ticker_style: StyleBoxFlat
 var _ticker_left := 0.0
@@ -971,6 +975,16 @@ func _ready() -> void:
 	radio_pressed.connect(radio_touched)
 	radio_skip_pressed.connect(radio_touched)
 	_build_ticker()
+	_next_plate = Panel.new()
+	_next_plate.name = "NextLine"
+	_next_plate.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_next_plate.add_theme_stylebox_override("panel", UiKit.box(UiKit.NIGHT_CARD, UiKit.LINE, pt, UiKit.R_PILL, 1.0, 0.0))
+	add_child(_next_plate)
+	_next_line = _label(UiKit.T_LABEL, UiKit.SECONDARY_INK)
+	_next_line.clip_text = true
+	_next_line.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
+	_next_plate.add_child(_next_line)
+	_next_plate.hide()
 	_build_mission_panels()
 	_build_toast()
 	_build_wallet()
@@ -1343,6 +1357,7 @@ func _layout() -> void:
 			_unplaced.append(c.name)
 	if _wants.get(_missed_button, false):
 		_layout_missed()
+	_layout_next_line()
 	if call_visible() and is_instance_valid(_card_owner) and _card_owner.has_method("ring_shown"):
 		_card_owner.ring_shown()
 
@@ -3035,6 +3050,10 @@ func compact_welcome() -> void:
 	_leave_welcome()
 	var k := int(Access.text_scale > 1.0)
 	var dims: Vector2 = UiKit.WELCOME[k]
+	var tiles_y := dims.y - UiKit.PAD - TOUCH
+	var choice := _pedals_look() and not pad_mode
+	if choice:
+		dims.y += STEER_TILE.y + GAP
 	_card_rows.hide()
 	_card.add_theme_stylebox_override("panel", StyleBoxEmpty.new())
 	_card.custom_minimum_size = (dims * pt).round()
@@ -3049,6 +3068,25 @@ func compact_welcome() -> void:
 	if k:
 		instruction.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 		instruction.max_lines_visible = 2
+	# How you steer is picked here, with the car held: in play the first stand is five seconds ahead, and
+	# most new players never reached a choice in the lesson (stats of build 21, 2026-12-22).
+	if choice:
+		var tile_w := (dims.x - 2.0 * UiKit.PAD - STEER_TILE_GAP) * 0.5
+		for i in 2:
+			var tile := Button.new()
+			tile.name = "steer_arrows" if i == 0 else "steer_slider"
+			tile.flat = true
+			tile.focus_mode = Control.FOCUS_NONE
+			tile.accessibility_name = HintWords.words_of("lesson_arrows_name" if i == 0 else "lesson_slider_name")
+			for state: String in ["normal", "hover", "pressed", "focus"]:
+				tile.add_theme_stylebox_override(state, StyleBoxEmpty.new())
+			tile.position = (Vector2(UiKit.PAD + i * (tile_w + STEER_TILE_GAP), tiles_y) * pt).round()
+			tile.size = (Vector2(tile_w, STEER_TILE.y) * pt).round()
+			tile.draw.connect(func() -> void: _draw_steer_tile(tile, i == 0, Rect2(Vector2.ZERO, tile.size)))
+			tile.pressed.connect(func() -> void:
+				if arrows_layout != (i == 0):
+					steer_picked.emit("pads", i))
+			_welcome.add_child(tile)
 	var skip_w: float = UiKit.SKIP_WIDTH[k]
 	for i: int in [1, 0]:
 		var b := Button.new()
@@ -4879,6 +4917,39 @@ func set_main_goal(pl: String, en: String) -> void:
 	main_goal = PackedStringArray([pl, en])
 
 
+## The driving screen's one quiet line under the radio, what to do next ([] none; phone.gd `next_line`).
+## It takes the strip's corner only while that corner is free, and never moves another panel.
+func set_next_line(words: Array) -> void:
+	var line := "" if words.is_empty() else Lang.pick(str(words[0]), str(words[1]))
+	if line == _next_line.text:
+		return
+	_next_line.text = line
+	_mark()
+
+
+func _layout_next_line() -> void:
+	_next_plate.hide()
+	if _next_line.text == "" or _call_mode and call_visible():
+		return
+	var fs := _px(UiKit.T_LABEL * Access.text_scale)
+	_next_line.add_theme_font_size_override("font_size", fs)
+	var font := _next_line.get_theme_font("font")
+	var pad := Vector2(10.0, 5.0) * pt
+	var want := font.get_string_size(_next_line.text, HORIZONTAL_ALIGNMENT_LEFT, -1, fs).x + 2.0
+	var width := minf(want, NEXT_LINE_W * pt)
+	var size_ := (Vector2(width, font.get_height(fs)) + pad * 2.0).ceil()
+	var box := Rect2(Vector2(_safe.end.x - EDGE * pt - size_.x, _top_y).round(), size_)
+	for r: Rect2 in _taken:
+		if r.intersects(box):
+			return
+	_next_plate.position = box.position
+	_next_plate.size = box.size
+	_next_line.position = pad
+	_next_line.size = box.size - pad * 2.0
+	_next_plate.show()
+	_taken.append(box)
+
+
 ## The garage loop: a diamond `r` from its centre to a corner, with the dark outline (two
 ## triangles each: no draw call of its own, it joins the overlay's batch).
 func _tri_diamond(at: Vector2, r: float, colour: Color) -> void:
@@ -6496,33 +6567,35 @@ func steer_tile_rect(arrows_: bool) -> Rect2:
 	return Rect2(at + (Vector2.ZERO if arrows_ else Vector2((STEER_TILE.x + STEER_TILE_GAP) * pt, 0.0)), STEER_TILE * pt)
 
 
-## Each picture shows its own control; gold is the one in use now.
 func _draw_steer_choice() -> void:
-	var font := UiKit.caps_font(700, 0.4, pt)
-	var fs := _px(UiKit.T_LABEL)
 	for i in 2:
-		var on := arrows_layout == (i == 0)
-		var tile := Rect2(Vector2(i * (STEER_TILE.x + STEER_TILE_GAP) * pt, 0.0), STEER_TILE * pt)
-		_steer_tile_box.bg_color = UiKit.GOLD_TINT if on else UiKit.LINE
-		_steer_tile_box.border_color = UiKit.GOLD if on else UiKit.LINE2
-		_steer_tile_box.set_border_width_all(roundi((2.0 if on else 1.0) * pt))
-		_steer_tile_box.set_corner_radius_all(roundi(UiKit.R_SMALL * pt))
-		_lesson_choice.draw_style_box(_steer_tile_box, tile)
-		var c := tile.position + Vector2(STEER_TILE.x * 0.5, 22.0) * pt
-		for side: float in [-1.0, 1.0]:
-			if i == 0:
-				var at := c + Vector2(side * 19.0, 0.0) * pt
-				_lesson_choice.draw_arc(at, 14.0 * pt, 0.0, TAU, 32, UiKit.INK, 1.6 * pt, true)
-				_lesson_choice.draw_polyline(PackedVector2Array([at + Vector2(-side * 3.0, -6.0) * pt, at + Vector2(side * 4.0, 0.0) * pt,
-						at + Vector2(-side * 3.0, 6.0) * pt]), UiKit.INK, 2.6 * pt, true)
-			else:
-				var tip := c + Vector2(side * 38.0, 0.0) * pt
-				_lesson_choice.draw_colored_polygon(PackedVector2Array([tip, tip + Vector2(-side * 7.0, -5.5) * pt, tip + Vector2(-side * 7.0, 5.5) * pt]), UiKit.INK)
-		if i == 1:
-			_lesson_choice.draw_line(c - Vector2(27.0, 0.0) * pt, c + Vector2(27.0, 0.0) * pt, UiKit.INK, 1.6 * pt)
-			_lesson_choice.draw_circle(c, 9.0 * pt, UiKit.INK, true, -1, true)
-		_lesson_choice.draw_string(font, Vector2(tile.position.x, tile.end.y - 6.0 * pt),
-				HintWords.words_of("lesson_arrows_name" if i == 0 else "lesson_slider_name"), HORIZONTAL_ALIGNMENT_CENTER, tile.size.x, fs, UiKit.INK)
+		_draw_steer_tile(_lesson_choice, i == 0, Rect2(Vector2(i * (STEER_TILE.x + STEER_TILE_GAP) * pt, 0.0), STEER_TILE * pt))
+
+
+## One picture of the choice, on the lesson's ticket and on the controls card: it shows its own control,
+## and gold is the one in use now.
+func _draw_steer_tile(canvas: CanvasItem, arrows_: bool, tile: Rect2) -> void:
+	var on := arrows_layout == arrows_
+	_steer_tile_box.bg_color = UiKit.GOLD_TINT if on else UiKit.LINE
+	_steer_tile_box.border_color = UiKit.GOLD if on else UiKit.LINE2
+	_steer_tile_box.set_border_width_all(roundi((2.0 if on else 1.0) * pt))
+	_steer_tile_box.set_corner_radius_all(roundi(UiKit.R_SMALL * pt))
+	canvas.draw_style_box(_steer_tile_box, tile)
+	var c := tile.position + Vector2(tile.size.x * 0.5, 22.0 * pt)
+	for side: float in [-1.0, 1.0]:
+		if arrows_:
+			var at := c + Vector2(side * 19.0, 0.0) * pt
+			canvas.draw_arc(at, 14.0 * pt, 0.0, TAU, 32, UiKit.INK, 1.6 * pt, true)
+			canvas.draw_polyline(PackedVector2Array([at + Vector2(-side * 3.0, -6.0) * pt, at + Vector2(side * 4.0, 0.0) * pt,
+					at + Vector2(-side * 3.0, 6.0) * pt]), UiKit.INK, 2.6 * pt, true)
+		else:
+			var tip := c + Vector2(side * 38.0, 0.0) * pt
+			canvas.draw_colored_polygon(PackedVector2Array([tip, tip + Vector2(-side * 7.0, -5.5) * pt, tip + Vector2(-side * 7.0, 5.5) * pt]), UiKit.INK)
+	if not arrows_:
+		canvas.draw_line(c - Vector2(27.0, 0.0) * pt, c + Vector2(27.0, 0.0) * pt, UiKit.INK, 1.6 * pt)
+		canvas.draw_circle(c, 9.0 * pt, UiKit.INK, true, -1, true)
+	canvas.draw_string(UiKit.caps_font(700, 0.4, pt), Vector2(tile.position.x, tile.end.y - 6.0 * pt),
+			HintWords.words_of("lesson_arrows_name" if arrows_ else "lesson_slider_name"), HORIZONTAL_ALIGNMENT_CENTER, tile.size.x, _px(UiKit.T_LABEL), UiKit.INK)
 
 
 func set_lesson_reverse(fill: float) -> void:

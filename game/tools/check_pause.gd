@@ -193,7 +193,7 @@ func _scripts() -> void:
 			and main.contains("_pause.release(PauseReasons.MENU)"), "the pause screen's hold and release are not in main.gd")
 	var pm := FileAccess.get_file_as_string("res://scripts/pause_menu.gd")
 	var bind := _body(pm, "func bind(host: Node, release: Callable) -> void:")
-	_ok(bind.contains("release.call()") and bind.contains("resumed.connect(leave)") and bind.count("leave.call()") == 5, "a pause screen row opens a card without letting go of the pause screen's reason")
+	_ok(bind.contains("release.call()") and bind.contains("resumed.connect(leave)") and bind.count("leave.call()") == 6, "a pause screen row opens a card without letting go of the pause screen's reason")
 	_ok(bind.contains("feedback_pressed.connect") and bind.contains("settings_panel.open_feedback()")
 			and FileAccess.get_file_as_string("res://scripts/settings_panel.gd").contains("func open_feedback()"),
 			"the pause screen's NAPISZ DO AUTORA row (F 21 Dec) does not open the feedback card")
@@ -578,8 +578,9 @@ func _menu_snapshot() -> void:
 	_ok(idle.now.is_empty() and idle.next.get("face") == "Kuba", "idle Pause keeps the Phone's chapter recommendation")
 	main.quest_pin = {"id": "chosen", "at": Vector2(1500, 100), "pl": "Wybrana ulica", "en": "Chosen street", "colour": Color.RED}
 	idle = PauseMenu.model_of(main)
-	_ok(idle.now.is_empty() and idle.next.get("title", [])[1] == "Chosen street", "idle pin takes priority over the chapter")
+	_ok(idle.now.get("title") == "Chosen street" and idle.next.get("face") == "Kuba", "a chosen pin is NOW, and the chapter is still what comes next")
 	main.quest_pin = {}
+	await _check_next_button(main, view)
 	main.wallet.intro["qdone_padel"] = 1
 	_ok(PauseMenu.model_of(main).next.is_empty(), "a completed chapter is omitted when no next chapter is available")
 	menu.open(PauseMenu.model_of(main))
@@ -793,3 +794,30 @@ func _key(code: Key) -> void:
 		Input.parse_input_event(e)
 		await _frames(2)
 	await _frames(4)
+
+
+## UP NEXT starts the step it shows, the same one the map and the driving screen name; a step that
+## cannot start has no button and says why.
+func _check_next_button(main: Node, view: SubViewport) -> void:
+	var step: Dictionary = main.phone.next_step()
+	var shown := PauseMenu._idle_preview(main.phone.facts(false), true)
+	_ok(not step.is_empty() and shown.get("title") == step.title, "Pause and the driving screen name one next step: %s" % [step])
+	for ready: bool in [true, false]:
+		var menu := PauseMenu.new()
+		view.add_child(menu)
+		menu.pt = 3.0
+		menu.safe = Rect2(186, 0, 2496, 1257)
+		var next := {"title": step.title, "sub": ["Wyląduj, żeby zadzwonić.", "Land to call."], "face": "Kuba"}
+		if ready:
+			next["step"] = step
+		menu.open({"zl": 0, "stars": 0, "lines": [0, 7], "quests_new": 0, "next": next})
+		await process_frame
+		var got: Array = []
+		menu.next_pressed.connect(func(s: Dictionary) -> void: got.append(s.id))
+		var button := menu.find_child("next", true, false) as Button
+		_ok((button != null) == ready, "UP NEXT is a button only when the step can start (%s)" % ready)
+		if button != null:
+			_ok(button.size.y >= 44.0 * menu.pt, "UP NEXT is a full touch target")
+			_menu_tap(view, button.get_global_rect().get_center())
+			_ok(got == [step.id], "a tap on UP NEXT starts its step: %s" % [got])
+		menu.free()

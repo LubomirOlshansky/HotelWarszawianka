@@ -872,6 +872,31 @@ func _check_coach() -> void:
 	hud.queue_free()
 
 
+## The next step's quiet line stands under the radio, inside the safe area, and gives way to the job's strip.
+func _check_next_line() -> void:
+	var vp := SubViewport.new()
+	vp.size = Vector2i(1334, 750)
+	vp.disable_3d = true
+	root.add_child(vp)
+	var hud := Hud.new()
+	vp.add_child(hud)
+	await process_frame
+	hud.set_next_line(["DALEJ · Kebab · Aleje Jerozolimskie róg Marszałkowskiej · 417 m", "NEXT · Kebab · Aleje Jerozolimskie corner Marszałkowska · 417 m"])
+	hud._relayout()
+	var box: Rect2 = hud._next_plate.get_global_rect()
+	if not hud._next_plate.visible or not hud.safe_rect().encloses(box) or box.intersects(hud.car_zone()):
+		problems.append("next line: %s must show under the radio, clear of the car" % _pts(box, hud.pt))
+	hud.show_status("TEST", "", "", "", 0.0, Color.WHITE)
+	hud._relayout()
+	if hud._status.visible and hud._next_plate.visible:
+		problems.append("next line: it must give way to the job's strip")
+	hud.set_next_line([])
+	hud._relayout()
+	if hud._next_plate.visible:
+		problems.append("next line: no step, no line")
+	vp.free()
+
+
 func _check_drive_lesson_input() -> void:
 	var hud := Hud.new()
 	root.add_child(hud)
@@ -1246,6 +1271,7 @@ func _run() -> void:
 	_check_finger_drive_only()
 	_check_coach()
 	_check_drive_lesson_input()
+	await _check_next_line()
 	await _check_compact_drive_lesson()
 	_check_call_origin()
 	await _check_phone_resize()

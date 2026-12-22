@@ -1094,8 +1094,13 @@ func _fit() -> void:
 		var right := _car_btn.position.x - m if _car_btn.visible else s.end.x
 		var room := right - (_chips_right() + m)
 		# Its words' width (the button clips them, so its own minimum is none), at least a touch target.
-		var want := _next.get_theme_font("font").get_string_size(_next.text, HORIZONTAL_ALIGNMENT_LEFT, -1,
-				_next.get_theme_font_size("font_size")).x + _next.get_theme_stylebox("normal").get_minimum_size().x + 4.0
+		var want := 0.0
+		for key: String in ["words", "short"]:  # no room for the street: the metres matter more
+			if key == "short" and (not next_info.has("short") or want <= minf(NEXT_W * pt, room)):
+				break
+			_next.text = Lang.pick(str(next_info[key][0]), str(next_info[key][1]))
+			want = _next.get_theme_font("font").get_string_size(_next.text, HORIZONTAL_ALIGNMENT_LEFT, -1,
+					_next.get_theme_font_size("font_size")).x + _next.get_theme_stylebox("normal").get_minimum_size().x + 4.0
 		_next.size = Vector2(clampf(want, NEXT_H * pt, maxf(NEXT_H * pt, minf(NEXT_W * pt, room))), 44.0 * pt)
 		_next.position = Vector2(right - _next.size.x, _car_btn.position.y)
 	for c: Control in [_sheet_disc, _sheet_kicker, _sheet_title, _sheet_sub, _close_face]:
@@ -1500,6 +1505,10 @@ func _rebuild() -> void:
 	_fit()
 
 
+## The one next step (phone.gd `next_step`), the same as Pause and the driving screen show. Set before `set_book`.
+var next_step: Dictionary = {}
+
+
 ## A phone-only chapter still has a destination in STORY.
 func set_next(words: Array, at := Vector2.INF, chapter := "") -> void:
 	next_words = words
@@ -1525,6 +1534,14 @@ func _next_of() -> Dictionary:
 		var dist := "%d m" % (int(round(d / 10.0)) * 10) if d < 995.0 else "%.1f km" % (d / 1000.0)
 		return {"words": ["◆ %s · %s" % [tr["pl"], dist.replace(".", ",")], "◆ %s · %s" % [tr["en"], dist]],
 				"colour": GOLD, "at": tr["at"], "entry": {}, "id": "", "tracked": true}
+	if not next_step.is_empty():
+		var story: bool = next_step.kind == "story"
+		var short: Array = next_step.get("short", next_step.line)
+		return {"words": ["%s · %s" % [nx[0], next_step.line[0]], "%s · %s" % [nx[1], next_step.line[1]]],
+				"short": ["%s · %s" % [nx[0], short[0]], "%s · %s" % [nx[1], short[1]]],
+				"colour": MainLine.COLOUR if story else next_step.colour, "entry": next_step.entry,
+				"at": next_step.entry.get("at", next_at if next_chapter == next_step.id else Vector2.INF),
+				"id": ("arc_" if story else "") + str(next_step.id)}
 	if next_chapter != "":
 		return {"words": ["%s · %s" % [nx[0], next_words[0]], "%s · %s" % [nx[1], next_words[1]]],
 				"colour": MainLine.COLOUR, "at": next_at, "entry": {}, "id": "arc_" + next_chapter}

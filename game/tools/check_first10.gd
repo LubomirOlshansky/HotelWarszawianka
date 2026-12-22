@@ -114,11 +114,23 @@ func _welcome_hud() -> void:
 			await process_frame
 			hud._layout()
 			_expect(g.controls_line() == "fm_ctl_" + mode and hud.card_is(g), "welcome follows " + mode)
-			_expect(hud._card.get_global_rect().is_equal_approx(expected), "welcome geometry %s for %s" % [hud._card.get_global_rect(), mode])
+			# Classic touch also picks its steering here: the card grows by one row of pictures.
+			var picks := mode in ["gas", "arrows"]
+			var grown := expected.grow_individual(0.0, 0.0, 0.0, (Hud.STEER_TILE.y + Hud.GAP) * hud.pt if picks else 0.0)
+			_expect(hud._card.get_global_rect().is_equal_approx(grown), "welcome geometry %s for %s" % [hud._card.get_global_rect(), mode])
 			var welcome := hud._welcome
 			if welcome == null:
 				_expect(false, "missing compact welcome")
 				break
+			var tile := welcome.get_node_or_null("steer_slider" if mode == "arrows" else "steer_arrows") as Button
+			_expect((tile != null) == picks, "the steering pictures are for Classic touch only: " + mode)
+			if tile != null:
+				var asked: Array = []
+				var note := func(_key: String, value: Variant) -> void: asked.append(value)
+				hud.steer_picked.connect(note)
+				tile.pressed.emit()
+				hud.steer_picked.disconnect(note)
+				_expect(asked == [1 if mode == "arrows" else 0] and hud.card_is(g), "a picture asks for its control and keeps the card")
 			_expect((welcome.get_child(0) as Label).text == FirstSteps.words("fm_tag")[pick] and (welcome.get_child(1) as Label).text == g.controls_words()[pick], "one tagline and " + mode)
 		_expect(hud._vehicle_locked and not hud._phone_button.visible, "both locked initially")
 		if hud._welcome != null:

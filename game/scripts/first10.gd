@@ -1376,10 +1376,11 @@ func _on_lesson_tap(step: int) -> void:
 		_advance_lesson("tap")
 
 
-## ARROWS or SLIDER picked on the STEER step (main.gd saves it): the step starts over on the new control.
+## ARROWS or SLIDER picked on the controls card or the STEER step (main.gd saves it). The step starts
+## over on the new control; the card's own line follows it at the next tick.
 func _on_steer_picked(_key: String, value: Variant) -> void:
+	lesson_hint.emit(LESSON_STEPS[LessonSteps.LessonStep.STEER], "slider" if int(value) == 1 else "arrows")
 	if _lesson_step == LessonSteps.LessonStep.STEER:
-		lesson_hint.emit(LESSON_STEPS[_lesson_step], "slider" if int(value) == 1 else "arrows")
 		var seen := _lesson_seen
 		_reset_lesson_step()
 		_lesson_seen = seen

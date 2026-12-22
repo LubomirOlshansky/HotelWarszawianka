@@ -1202,7 +1202,8 @@ func phone_story(reason: Array, missed: Array) -> Dictionary:
 		reason_key = "story_land"
 	elif not _resolve(id, false, null, true).is_valid():
 		action = "blocked"
-		reason_key = "chapter_blocked"
+		# Say what is in the way when it is something the player can finish.
+		reason_key = "story_busy" if talking() or (act != null and not act.idle()) else "chapter_blocked"
 	elif id == StoryArc.TAJNY_KEY and int(wallet.intro.get(id, 0)) > 0:
 		action = "resume"
 	elif Activity.QuestBook.cut_short(wallet.intro, id):

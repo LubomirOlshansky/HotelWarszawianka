@@ -942,7 +942,7 @@ func _show_ring() -> void:
 		pl = "%s\n%s" % [back[0], pl]
 		en = "%s\n%s" % [back[1], en]
 	hud.show_call(str(c.get("who", "")), pl, colour, en, str(c.get("face", "")),
-			PackedStringArray(CALL_BUTTONS), call_origin)
+			PackedStringArray(c.get("buttons", CALL_BUTTONS)), call_origin)
 	_own_card()
 	hud.ticker_out()
 	Access.buzz(60, 0.6)

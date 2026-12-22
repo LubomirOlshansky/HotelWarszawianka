@@ -9,6 +9,8 @@ extends Control
 
 signal resumed
 signal map_pressed
+## UP NEXT was pressed: the step it showed (phone.gd `take_next`).
+signal next_pressed(step: Dictionary)
 signal quests_pressed
 signal settings_pressed
 signal howto_pressed
@@ -113,7 +115,10 @@ static func model_of(m: Node) -> Dictionary:
 			target = _xz(current.target_position())
 		out["next"] = _chapter_preview(guidance, active, pin, target)
 	else:
-		out["next"] = _idle_preview(facts, guidance)
+		if not pin.is_empty():  # a chosen pin is what the player does now
+			out["now"] = {"title": _pick([pin.pl, pin.en]), "sub": _pick(PhoneRules.words("next_pin_now")),
+					"distance": _distance(m, pin.at, _direct_metres(m, pin.at)), "at": pin.at}
+		out["next"] = _idle_preview(facts, phone != null and hud != null and hud._phone_button.visible)
 	return out
 
 
@@ -129,17 +134,17 @@ static func _chapter_preview(g: Dictionary, active: String, pin: Dictionary, tar
 			"sub": QuestBook.words("pause_where_story"), "face": str(g.friend[1])}
 
 
-## Keep Phone's destination priority and use informational copy on Pause.
-static func _idle_preview(facts: Dictionary, guidance: Dictionary) -> Dictionary:
-	var next := PhoneRules.next_of(facts)
-	if facts.get("pin", {}).is_empty() and not guidance.is_empty():
-		return _chapter_preview(guidance, "", {}, Vector2.INF)
-	match str(next.get("kind", "")):
-		"pin", "pickup", "trip":
-			return {"title": next.title, "sub": next.sub}
-		"garage":
-			return {"title": next.title, "sub": QuestBook.words("pause_where_garage"), "face": next.face}
-	return {}
+## The one next step (phone_rules.gd `next_step`), a button once the player has the phone.
+static func _idle_preview(facts: Dictionary, pressable: bool) -> Dictionary:
+	var step := PhoneRules.next_step(facts)
+	if step.is_empty():
+		return {}
+	var out := {"title": step.title, "sub": step.sub, "face": step.get("face", "")}
+	if step.kind == "garage":
+		out["sub"] = QuestBook.words("pause_where_garage")
+	if pressable and step.ready:
+		out["step"] = step
+	return out
 
 
 ## Jobs already hold the full address, customer and raw heat while the HUD is covered.
@@ -244,6 +249,7 @@ func bind(host: Node, release: Callable) -> void:
 		print("pause screen: closed")
 	resumed.connect(leave)
 	map_pressed.connect(func() -> void: leave.call(); host.call("_open_full_map"))
+	next_pressed.connect(func(step: Dictionary) -> void: leave.call(); host.get("phone").take_next(step))
 	quests_pressed.connect(func() -> void:
 		leave.call()
 		host.call("_open_full_map")
@@ -461,23 +467,44 @@ func _build_card(m: Dictionary, at: Vector2, width: float, limit: float) -> void
 	_mount_card(info, width, y + 18.0, limit)
 
 
-## Keep the portrait and chapter copy read-only, including inside a scrolled ticket.
+## The next step: a button that starts it when it can start now, else read-only words that say why.
 func _build_preview(info: Control, next: Dictionary, width: float, y: float) -> float:
 	var x := INSET
+	var top := y
+	var press: Button = null
+	if next.has("step"):
+		press = Button.new()
+		press.name = "next"
+		UiKit.style_button(press, UiKit.Kind.SECONDARY, pt, 15.0, 12.0)
+		for state: String in ["normal", "hover"]:
+			press.add_theme_stylebox_override(state, UiKit.box(RAISED, LINE2, pt, 12.0, 1.0, 0.0))
+		press.accessibility_name = _pick(next.title)
+		press.pressed.connect(func() -> void: next_pressed.emit(next.step))
+		info.add_child(press)
+		y += 10.0
+		x += 12.0
+		width -= 44.0
+		press.draw.connect(func() -> void:
+			var tip := Vector2(press.size.x - 16.0 * pt, press.size.y * 0.5)
+			press.draw_polyline(PackedVector2Array([tip + Vector2(-6, -7) * pt, tip, tip + Vector2(-6, 7) * pt]), UiKit.INK, 2.2 * pt, true))
 	var portrait := Portraits.face(str(next.get("face", "")))
 	if portrait != null:
 		var face := Control.new()
 		face.name = "face"
 		face.mouse_filter = Control.MOUSE_FILTER_IGNORE
 		info.add_child(face)
-		_set_rect(face, Rect2(INSET, y + 9.0, 44, 44))
+		_set_rect(face, Rect2(x, y + 9.0, 44, 44))
 		face.draw.connect(_draw_portrait.bind(face, portrait))
 		x += 56.0
 		width -= 56.0
 	_label(info, "next_kicker", _pick(next.get("kicker", QuestBook.words("pause_next"))), Rect2(x, y, width, 16), UiKit.T_LABEL, UiKit.GOLD, 600, 1.3, 12.0)
 	var last := _wrap(info, "next_title", _pick(next.title), Rect2(x, y + 18.0, width, 22), 15.0, UiKit.INK, 600, 16.0)
 	last = _wrap(info, "next_sub", _pick(next.get("sub", [])), Rect2(x, last + 1.0, width, 19), 14.0, SUB, 500, 14.0)
-	return maxf(last, y + 53.0) if portrait != null else last
+	last = maxf(last, y + 53.0) if portrait != null else last
+	if press != null:
+		last += 10.0
+		_set_rect(press, Rect2(INSET, top, width + (56.0 if portrait != null else 0.0) + 44.0, last - top))
+	return last
 
 
 ## Cover-fit the portrait at 50% x and 20% y, then paint the 2 pt inside rim.

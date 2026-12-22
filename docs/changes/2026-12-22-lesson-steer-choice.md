@@ -1,4 +1,4 @@
-- The first lesson now lets you pick how you steer: two pictures, ARROWS and SLIDER, and the control changes at once under your thumb. One turn either way finishes the step.
+- You now pick how you steer before the first metre: two pictures, ARROWS and SLIDER, on the opening card and again in the steering lesson. The control changes at once. One turn either way finishes the step.
 - The lesson no longer darkens the city, its words sit beside the control, and SKIP is a small button.
 
 ## Backlog
