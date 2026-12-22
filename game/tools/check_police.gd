@@ -1392,6 +1392,46 @@ func _roadblock() -> void:
 			"the second add failed and the first reservation was returned")
 
 
+## Koguty 2 and 3 promise a car across the road: when the first place has no room the promise is
+## kept at a later try, and the megaphone speaks once the barrier stands, never before.
+func _owed_barrier() -> void:
+	for lvl: int in [2, 3]:
+		var said := "line police_chase/%s" % ("roadblock" if lvl == 3 else "backup")
+		_fresh(true, _block_road(3, 3.25))
+		_block_approach(0)
+		var logs: Array[String] = []
+		p.log_sink = logs
+		p._start_chase(lvl - 1, _patrol(470.0), "check")
+		for u: Unit in p._engaged.duplicate():
+			if u.role() == "blocker":
+				traffic.remove(u.driver)
+		var parked: FakeDriver = traffic.add_police(0, 1, 753.0)
+		parked.kind = 0
+		traffic.park(parked, 0, 753.0, parked.pos, 0.0)
+		p._raise("check")
+		p.chase_t = 3.0
+		var stands := func() -> bool: return p._engaged.any(func(u: Unit) -> bool: return u.role() in ["blocker", "roadblock"])
+		var heard := func() -> int: return logs.filter(func(l: String) -> bool: return said in l).size()
+		_case("owed barrier waits L%d" % lvl, p.level == lvl and not stands.call() and heard.call() == 0,
+				"no room yet: no barrier and no word of one")
+		traffic.remove(parked)
+		p._edge = 0
+		p._s = 500.0
+		p._barrier_wait = 0.0
+		p._chase_frame(DT)
+		_case("owed barrier comes L%d" % lvl, stands.call() and heard.call() == 1,
+				"the barrier stands at the next try and is announced (%d)" % heard.call())
+		var cars: int = traffic.cars.size()
+		p._barrier_wait = 0.0
+		p._chase_frame(DT)
+		_case("owed barrier once L%d" % lvl, traffic.cars.size() == cars and heard.call() == 1, "one level, one barrier")
+		p._end("escaped")
+		_case("chase facts L%d" % lvl, p.last_chase["level"] == lvl and p.last_chase["why"] == "check" and p.last_chase["secs"] == 3,
+				"the play stats get the chase's level, length and cause (%s)" % p.last_chase)
+		p._end("pullover")
+		_case("stop facts L%d" % lvl, p.last_chase["level"] == 0, "a stop with no chase is not counted as one")
+
+
 ## Scene and service cars cannot be recruited directly or as a fallback. A vanished pursuer
 ## also cannot turn the stopped chase into a paid escape.
 func _chase_eligibility() -> void:
@@ -1466,8 +1506,10 @@ func _scripted_ram() -> void:
 
 ## Play the short chase cases together so they can share the synthetic world and its stand-ins.
 func _chase_regressions() -> void:
+	await _held_light_bump()
 	_patrol_hold()
 	_roadblock()
+	_owed_barrier()
 	await _occluded_pull_over()
 	_interrupted_pull_over()
 	_drag_pull_over()
@@ -1484,6 +1526,50 @@ func _chase_regressions() -> void:
 	_autopilot_objective()
 	_world.free()
 
+
+## Three real physics contacts with a patrol car should count as one light hit.
+func _held_light_bump() -> void:
+	_fresh()
+	p.grace_over = true
+	var unit = _patrol(520.0)
+	var probe := preload("res://scripts/car.gd").new()
+	probe.collide = probe.CollideRules.MID
+	_world.add_child(probe)
+	probe.set_physics_process(false)
+	var patrol_body := AnimatableBody3D.new()
+	patrol_body.sync_to_physics = false
+	var shape := CollisionShape3D.new()
+	var box := BoxShape3D.new()
+	box.size = Vector3(2.0, 1.5, 4.0)
+	shape.shape = box
+	patrol_body.add_child(shape)
+	_world.add_child(patrol_body)
+	patrol_body.position = Vector3(0.0, 0.75, -4.02)
+	var pressure: Array[float] = []
+	probe.bump_pressure.connect(func(body: Object, speed: float) -> void:
+		if body == patrol_body:
+			pressure.append(speed))
+	probe.bumped.connect(func(body: Object, speed: float) -> void:
+		if body == patrol_body:
+			traffic.bumped_police.emit(unit.driver, speed))
+	await physics_frame
+	await physics_frame
+	for tick in 3:
+		probe.vel = Vector3(0.0, 0.0, -3.0)
+		probe._step(DT)
+		await physics_frame
+	_case("C07 held patrol bump", pressure.size() == 3 and p.strikes == 1 and p.phase == Police.Phase.CALM,
+			"%d qualifying contact ticks, %d strikes, phase %s" % [pressure.size(), p.strikes, Police.PHASES[p.phase]])
+	probe.position = Vector3(0.0, 0.0, 8.0)
+	probe.vel = Vector3.ZERO
+	for tick in ceili(probe.CollideRules.BUMP_EPISODE_GAP / DT) + 1:
+		probe._step(DT)
+		await physics_frame
+	probe.position = Vector3.ZERO
+	probe.vel = Vector3(0.0, 0.0, -3.0)
+	probe._step(DT)
+	_case("C07 patrol recontact", pressure.size() == 4 and p.phase == Police.Phase.CHASE,
+			"a new touch after the gap can give the second strike")
 
 ## Sample the real chase route with a quicker U-turn and an open route round the block.
 func _chase_target_reversal() -> void:

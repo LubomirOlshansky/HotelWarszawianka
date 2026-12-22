@@ -20,6 +20,8 @@ traffic.gd      every AI car: one Driver per car on the graph, drawn as one Mult
      ├─ police.gd        patrol cars (POLICE kind) + perception + the chase state machine
      │    └─ police/     beehave trees that only move a unit's car (5 Hz, ticked by hand)
      ├─ buses.gd         buses on traffic's BUS pool, sent to stops (send_to_stop / let_go)
+     ├─ bike_riders.gd   mopeds and motorbikes (traffic's BIKE kind): their meshes, and the thrown
+     │                   rider and sliding bike when the player's car hits one (a pool of 4 crashes)
      ├─ crazy_drivers.gd voices for traffic's crazy racer-mode cars
      │    └─ crazy_route.gd  their fares: a RaceSession each, the racers' driver to a junction 0.6-1.5 km off
      ├─ crash_scenes.gd  two parked cars and a police car on a main road ahead, a taxi check, or a
@@ -40,7 +42,8 @@ pedestrians.gd  walkers on footways in one MultiMesh, plus fixed "slots" other s
      ├─ city_life.gd     dog walkers, cyclists, runners, Hyrax, the Wiralek trend cycle,
      │                   the Kukuryźnik e-scooter riders (docs/design/kukuryznik.md)
      │   ├─ boulevard_life.gd  the Vistula steps' life: police/Straż patrol with a dog, walkers, queues, scooters (closed-form poses)
-     │   └─ kladka_life.gd     the footbridge's walkers, cyclists, scooters (closed-form poses on the bridge's line)
+     │   ├─ kladka_life.gd     the footbridge's walkers, cyclists, scooters (closed-form poses on the bridge's line)
+     │   └─ dziki.gd           wild boar families on the parks' footpaths (dusk, night), drawn in city_life's dog MultiMesh (`set_wild`); rules in dziki_rules.gd
      ├─ packs.gd         running clubs, cycling packs and coffee raves
      ├─ fans.gd          football fans on match evenings
      └─ wellness.gd      sound healing, yoga and other park circles
@@ -60,6 +63,12 @@ plac_zamkowy_life.gd   tourists and a pigeon flock on Plac Zamkowy (own MultiMes
   the road's speed, picks a random way at junctions (`next_lane`), keeps its gap with a simple
   intelligent-driver model (`ACCEL`, `DECEL`, `HEADWAY`, `MIN_GAP`), stops at red lights
   (`light`) and for the player's car.
+- **Bikes are a traffic kind** (`Kind.BIKE`, F 2026-12-20): a share of town-car spawns (`BIKE_SHARE`,
+  own generator) become a moped or motorbike of models.gd TRAFFIC[BIKE], each with its top speed,
+  pace and pull; they lean into turns and give way to sirens like the band (`gives_way`). They get
+  no physics body: `_bike_hits` sweeps the car's own box against theirs each physics step and hands
+  a hit to `bike_riders.gd` (the fly-off) and `bike_hit` (the car's light answer, collide_rules.gd
+  `bike_keep`, through car.gd `apply_soft_cost` in main.gd). Check: `check_bike_riders`.
 - **It exists only near the view.** Cars appear and vanish out of sight, so the count stays near a
   target from how much road is on screen (`MAX_CARS` 140 pool). The governor and the Traffic
   setting scale that share. Cars out of sight update every other frame.
@@ -343,6 +352,14 @@ traffic Driver because the campus paths are not in the lane graph.
   city_life.gd calls it at 15 Hz and says one `walker_dive` line. A Kukuryźnik or Pędzik the car
   drives at is bumped (`bumped`, `_bump_step`: wobble, soft fall, get up, a `bump` line) while the
   clearing keeps him off the car. Nobody is hurt and neither pays anything (tone rule). +0 draw calls.
+- **Wild boars** (`dziki.gd`, `dziki_rules.gd`, F 2026-12-20): one family at a time near the view (a
+  sow and her young, tiers.gd `boars` 3-7) on the park footpaths round the sites of
+  `game/data/dziki.json` (found at load inside the map's park areas, cut under decks and by the
+  water); the young follow the sow's trail; the car closing in or the horn (HORN_GROUP) sends them
+  off, a touch makes one hop aside (no damage, no reward). Instances at the end of city_life.gd's
+  dog MultiMesh (`set_wild`, WILD_MAX on top of DOG_CAP): +0 draw items of its own. Walkers react
+  through pedestrians.gd `startle` and `leap`; lines `dziki` (`say_ambient`); sounds `boar_grunt`,
+  `boar_squeal`. Checked by `check_dziki` (verify step `dziki`).
 - **Reactions** go through bubbles and the chatter budget (`say_reaction`, `say_ambient`), never a
   private cooldown.
 

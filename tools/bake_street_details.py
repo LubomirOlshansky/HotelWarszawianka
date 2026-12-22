@@ -22,6 +22,7 @@ import hashlib
 import json
 import math
 import os
+from pathlib import Path
 import sys
 
 TOOLS = os.path.dirname(os.path.abspath(__file__))
@@ -632,6 +633,12 @@ def main(argv):
     with open(out, "w", encoding="utf-8") as f:
         json.dump(doc, f, ensure_ascii=False, separators=(",", ":"))
         f.write("\n")
+    if os.path.abspath(out) == OUT:
+        import bake_furniture
+        previous = {key: data.get(key) for key in bake_furniture.FIELDS}
+        bake_furniture.apply(data, Path(path).parent)
+        if any(data[key] != previous[key] for key in bake_furniture.FIELDS):
+            bake_furniture.write_map(Path(path), data)
     print("street details: %d items (%s), %d stop kit pieces -> %s" % (len(items), ", ".join("%s %d" % kv for kv in sorted(counts.items())), stops, out))
 
 
