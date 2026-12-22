@@ -642,6 +642,9 @@ const INFO := {
 	"nikidw": ["Instytut Kultury Wsi",
 			"Długa arkada na Krakowskim Przedmieściu, tuż za kościołem św. Anny.",
 			"The long arcade on Krakowskie Przedmieście, right past St Anne's."],
+	"dom_polonii": ["Dom Polonii",
+			"Biały pałac dawnej Resursy: ganek na kolumnach, balkon i rzeźby na attyce.",
+			"The white palace of the old Resursa: a porch on columns, a balcony and statues on the attic."],
 	"prezydencki": ["Pałac Prezydencki",
 			"Przed nim książę Józef Poniatowski na koniu i cztery kamienne lwy.",
 			"Prince Józef Poniatowski on horseback and four stone lions before it."],
@@ -2490,6 +2493,8 @@ func _find_sites() -> void:
 	_run(&"_find_architektura_garden", [])
 	# The Institute next to St Anne's (F, 2026-11-26): a model instead of a street block.
 	_run(&"_find_nikidw", [])
+	# Dom Polonii, the Institute's neighbour (F, build 21 video): a model instead of a street block.
+	_run(&"_find_dom_polonii", [])
 	# The buttressed house by the oak (F, 2026-11-26): a model instead of a street block.
 	_run(&"_find_mansjonaria", [])
 	# Before the column: a later site's tap cells win, and the column's must (check_landmarks).
@@ -4051,6 +4056,9 @@ func build(surface, near := Rect2(), only := "") -> void:
 			"nikidw":
 				_mark_zone(s)
 				_run(&"_build_nikidw", [s])
+			"dom_polonii":
+				_mark_zone(s)
+				_run(&"_build_dom_polonii", [s])
 			"mansjonaria":
 				_mark_zone(s)
 				_run(&"_build_mansjonaria", [s])
