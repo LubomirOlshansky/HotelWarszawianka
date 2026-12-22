@@ -30,6 +30,10 @@ var pattern := Pattern.SOLID:
 		pattern = v
 		if _ring != null:
 			_refresh()
+## The ring in the column's own mesh, so the marker costs one draw call instead of two (the garage's
+## mark, which shows on every pass of Grzybowska). The ring then pulses with the column and is always
+## SOLID. Set it before `setup`.
+var joined := false
 var _ring: MeshInstance3D
 var _ring_radius := 0.0
 var _ring_mat: StandardMaterial3D
@@ -101,7 +105,11 @@ func _refresh() -> void:
 	_safe = Access.color_safe
 	_shown = Access.tint(_colour)
 	_column_mat.albedo_color = _shown
-	if _ring_radius > 0.0:
+	if _ring_radius <= 0.0:
+		return
+	if joined:
+		_column.mesh = _column_mesh(_ring_radius)
+	else:
 		_ring.mesh = _ring_mesh(_ring_radius)
 
 
@@ -111,7 +119,7 @@ func place(at: Vector3, radius: float, column := true, person := true) -> void:
 	if radius != _ring_radius or _safe != Access.color_safe:
 		_ring_radius = radius
 		_refresh()
-	_ring.visible = column
+	_ring.visible = column and not joined
 	_column.visible = column
 	_person.visible = person
 	visible = true
@@ -135,7 +143,12 @@ func _process(dt: float) -> void:
 func _ring_mesh(radius: float) -> ArrayMesh:
 	var st := SurfaceTool.new()
 	st.begin(Mesh.PRIMITIVE_TRIANGLES)
-	var shape := pattern if _safe else Pattern.SOLID
+	_add_ring(st, radius, pattern if _safe else Pattern.SOLID, _shown)
+	return st.commit()
+
+
+## The ring's triangles, in `colour`.
+func _add_ring(st: SurfaceTool, radius: float, shape: Pattern, colour: Color) -> void:
 	var n := 32
 	if shape == Pattern.DASHED:
 		n = DASHES * 2
@@ -146,7 +159,7 @@ func _ring_mesh(radius: float) -> ArrayMesh:
 	for i in n:
 		if shape == Pattern.DASHED and i % 2 == 1:
 			continue  # the gap between two dashes
-		var c := CHEQUER_WHITE if shape == Pattern.CHEQUER and i % 2 == 1 else _shown
+		var c := CHEQUER_WHITE if shape == Pattern.CHEQUER and i % 2 == 1 else colour
 		var a0 := TAU * i / n
 		var a1 := TAU * (i + 1) / n
 		var o0 := Vector3(cos(a0), 0.0, sin(a0))
@@ -155,13 +168,15 @@ func _ring_mesh(radius: float) -> ArrayMesh:
 		# Clockwise seen from above (Godot's front faces).
 		for v in [o0 * radius, o1 * radius, o0 * inner, o1 * radius, o1 * inner, o0 * inner]:
 			st.add_vertex(v + y)
-	return st.commit()
 
 
-## A six-sided column of light, fading out towards the top.
-func _column_mesh() -> ArrayMesh:
+## A six-sided column of light, fading out towards the top; with `ring_radius` the ring stands at its
+## foot in the same mesh (`joined`; white, as the material carries the colour).
+func _column_mesh(ring_radius := 0.0) -> ArrayMesh:
 	var st := SurfaceTool.new()
 	st.begin(Mesh.PRIMITIVE_TRIANGLES)
+	if ring_radius > 0.0:
+		_add_ring(st, ring_radius, Pattern.SOLID, Color.WHITE)
 	var r := 1.1
 	for i in 6:
 		var a := Vector3(cos(TAU * i / 6.0) * r, 0.0, sin(TAU * i / 6.0) * r)

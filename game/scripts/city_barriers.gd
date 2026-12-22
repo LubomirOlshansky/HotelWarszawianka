@@ -1669,6 +1669,16 @@ func _site_gaps(pts: PackedVector2Array) -> Array:
 	return out
 
 
+## Whether `p` is on a landmark's own ground (landmarks.gd `site_free`).
+func _in_site_free(p: Vector2) -> bool:
+	if map._marks == null:
+		return false
+	for f: Array in map._marks.site_free:
+		if (f[1] as Rect2).has_point(p) and Geometry2D.is_point_in_polygon(p, f[0]):
+			return true
+	return false
+
+
 func build_barriers(st) -> void:
 	map._uv2 = Vector2(0.5, -1.0)
 	_load_object_overrides()
@@ -1810,20 +1820,17 @@ func build_barriers(st) -> void:
 		# indices) carried on from where the piece starts, then its gate posts and leaves.
 		# A landmark's own ground (landmarks.gd site_free) is open in every look, by the same pieces.
 		var site_gaps := _site_gaps(pts) if l["k"] != "platform" else []
-		if not site_gaps.is_empty():
-			for pc: Array in gate_pieces(pts, site_gaps + (l.get("g", []) as Array if typed_on and not look.is_empty() else [])):
+		var gated: bool = typed_on and not look.is_empty() and not stadium_fence_line(l) and (l.has("g") or l.has("ge"))
+		if gated or not site_gaps.is_empty():
+			var gaps: Array = l.get("g", []) if gated else []
+			for pc: Array in gate_pieces(pts, gaps + site_gaps):
 				_soft_run = float(pc[1])
 				_panel_run = float(pc[1])
 				_draw_line(st, l, pc[0], style, look, solid, cls)
-		elif typed_on and not look.is_empty() and not stadium_fence_line(l) and (l.has("g") or l.has("ge")):
-			gate_counts["lines"] += 1
-			gate_counts["gaps"] += (l.get("g", []) as Array).size()
-			var cut := gate_pieces(pts, l.get("g", []))
-			for pc: Array in cut:
-				_soft_run = float(pc[1])
-				_panel_run = float(pc[1])
-				_draw_line(st, l, pc[0], style, look, solid, cls)
-			_gate_kit(st, l, pts, style, look, cls)
+			if gated:
+				gate_counts["lines"] += 1
+				gate_counts["gaps"] += gaps.size()
+				_gate_kit(st, l, pts, style, look, cls)
 		else:
 			_draw_line(st, l, pts, style, look, solid, cls)
 		_soft_line = {}
@@ -2171,6 +2178,8 @@ func _gate_kit(st, l: Dictionary, pts: PackedVector2Array, style: Array, look: D
 		# The post's middle half its width back from the opening, so it stands wholly inside the line.
 		var s := clampf(float(m[1]) - out * post_w * 0.5, 0.0, total)
 		var p := line_at(pts, s)
+		if _in_site_free(p):
+			continue  # the gate went with its fence
 		var dir := line_dir(pts, s)
 		var y: float = map.terrain_height(p.x, p.y)
 		if m[0] == &"post":

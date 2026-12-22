@@ -62,6 +62,15 @@ driveway; the footway along Grzybowska crosses the forecourt's front at v 8-10.
 
 ## 3. Facade, base to top
 
+An invented building has no photo (`tools/check_spec.py` INVENTED); `shows` is what is built.
+
+| side | faces | view | photo | hero | shows |
+| --- | --- | --- | --- | --- | --- |
+| front (north-west) | Grzybowska | 225 | none (invented building) | yes | three 4.4 m doors, the pink neon fascia, the forecourt with its bay and arrows |
+| west | the yard, Grzybowska from the west | 315 | none (invented building) | yes | ribs every 1.4 m, the CHIP TUNING board, the supercars and the roadside sign in front |
+| east | the driveway and the slab at Grzybowska 61 | 135 | none (invented building) | no | plain cladding with ribs every 1.4 m |
+| back | the rest of the plot | 45 | none (invented building) | no | plain cladding with ribs, a low parapet |
+
 The front (facing the road): hazard posts (black and yellow 0.4 m blocks) either side of each door
 and a yellow lintel band; the left door a grey roller shutter with slats and three sprayed bands
 (pink, cyan, yellow); the middle and right doors open in blue LED frames, the rolled shutters'
@@ -87,7 +96,7 @@ underglow, warm white strips and floodlights, head and tail lamps. Everything is
 building surface: no new material, +0 draw calls; the three words are the landmark neon
 MultiMesh's (neon_signs.gd LANDMARK_WORDS), night only.
 
-## 6. Ground and night
+## 6. Ground
 
 Everything stands on the concrete; the hall's walls go 0.5 m under the ground's mean so a slope
 never shows a gap. The trees in the plot are taken out (tree_free), no parked car stands in it
@@ -95,15 +104,31 @@ never shows a gap. The trees in the plot are taken out (tree_free), no parked ca
 the forecourt and its dirt over the concrete until 2026-12-21, so the workshop takes its own ground out of it
 (site_free: no fence line, no dirt). The concrete is draped on the plot, which falls 0.8 m. Solid: the
 sign's two posts, the hall, the two supercars, the stripped car, the Bawarka and the Porsza (car colliders); the bay
-and the forecourt are free to drive. By night the blue bay, the door frame, the fascia edges,
-the strip lights inside, the underglow and the floodlights glow, and the three neon words light.
+and the forecourt are free to drive.
 
-## 7. Detail level and budget
+## 7. Night and hours
+
+Night check: no night photo (invented building), the genre: a lit workshop under pink neon.
+Family: neon and letters
+Profile: industrial (no ordinary windows; the light is the two open doors and the signs)
+
+| element | where | colour | hours | kit call |
+| --- | --- | --- | --- | --- |
+| letters | the fascia, the west wall, the roof board, the Bawarka's board, both faces of the roadside sign | pink, cyan, yellow | all night | neon_signs.gd LANDMARK_WORDS |
+| edges | the fascia, the open doors' frames, the sign, the bay, the arrows | garage blue | all night | M_LAMP strips |
+| lobby | the inside behind the two open doors | warm white | all night | four M_LAMP strips |
+| flood | two masts over the forecourt | warm white | all night | M_LAMP heads |
+
+Also lit: the roof spanner and the sign's disc (blue and white), the supercars' pink and cyan underglow.
+By day and in rain: the lamps keep their colour by day, so the blue and the neon boards read in the
+sun; at night the wet forecourt carries the blue bay and the pink fascia.
+
+## 8. Detail level and budget
 
 L3: the hall with its doors, the inside, seven modelled cars and the clutter. Triangle budget 4200 (measured 4,020 on 2026-12-22 with the sign, the roof spanner, the arrows and the draped concrete)
 (`check_mesh_quality.gd`), +0 draw calls.
 
-## 8. Parts table
+## 9. Parts table
 
 | id | shape | size | position | material | feature |
 | --- | --- | --- | --- | --- | --- |

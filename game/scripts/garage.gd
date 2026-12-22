@@ -192,6 +192,7 @@ func setup(_world: Node3D) -> void:
 				"shape": MapIcons.POI_WRENCH, "group": "garage", "extra": {"name": "MIREK"}}])
 	_beacon = Beacon.new()
 	_beacon.name = "GarageMark"
+	_beacon.joined = true
 	add_child(_beacon)
 	_beacon.setup(GARAGE_COLOUR, GARAGE_COLOUR)
 	apply_saved()
