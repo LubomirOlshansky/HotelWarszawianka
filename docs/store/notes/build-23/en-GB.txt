@@ -1,0 +1,9 @@
+- Smoother, and much faster to load from the second start.
+- Two helicopter jobs: a flying cow and a late striker.
+- Bring the camera much closer. It stays put at speed.
+- Messages in one place, one at a time.
+- Steadier slider; first minutes teach each control when needed.
+- Mirek's new garage in the centre.
+- Smarter police; the map shows where they look for you.
+- Street scenes, courier vans, mopeds, boars. Snow you can hear.
+- Faster padel. Many real buildings rebuilt.
