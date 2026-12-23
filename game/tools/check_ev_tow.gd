@@ -101,6 +101,8 @@ var _flying := false
 var _free := true
 var _took_off := 0
 var _checks := 0
+var _turn_most := 0.0   ## rad/s, the towed car's fastest turn
+var _slide_most := 0.0  ## m/s, its fastest slide onto the bay
 
 
 func _initialize() -> void:
@@ -133,21 +135,29 @@ func _run() -> void:
 
 
 func _check_meshes(digest: PackedStringArray) -> void:
+	# The bay's paint lies on the asphalt: over the road's lines (depth bias 0.38), facing up.
+	var bay := EvTow.bay_mesh().surface_get_arrays(0)
+	for uv: Vector2 in bay[Mesh.ARRAY_TEX_UV]:
+		if uv.x <= 0.38:
+			problems.append("the charging bay's paint is under the road (bias %.2f)" % uv.x)
+			break
 	var tris := 0
 	for row: Array in [["car", EvTow.car_mesh()], ["hazards", EvTow.hazard_mesh()], ["rope", EvTow.rope_mesh()], ["charger", EvTow.charger_mesh()]]:
 		var m: ArrayMesh = row[1]
 		if m.get_surface_count() != 1:
 			problems.append("%s: %d surfaces (want 1)" % [row[0], m.get_surface_count()])
 		var arrays := m.surface_get_arrays(0)
-		tris += (arrays[Mesh.ARRAY_VERTEX] as PackedVector3Array).size() / 3
+		tris += Models.arrays_triangles(arrays)
 		var parts := {}
 		for uv: Vector2 in arrays[Mesh.ARRAY_TEX_UV]:
 			parts[uv.x] = true
 		var want_parts := [Models.FIXED]
 		if row[0] == "car":
-			want_parts.append(Models.TAIL_LAMP)
+			want_parts.append_array([Models.HEAD_LAMP, Models.TAIL_LAMP])  # the light bars, front and back
 		elif row[0] == "hazards":
 			want_parts = [Models.LIT_SIGN]
+		elif row[0] == "charger":
+			want_parts.append(Models.LIT_SIGN)  # its sign and screens glow at night
 		if parts.size() != want_parts.size() or not parts.has_all(want_parts):
 			problems.append("%s: tow mesh lost its fixed colours or authored lamp roles" % row[0])
 	var box := EvTow.car_mesh().get_aabb()
@@ -377,7 +387,7 @@ func _ok(good: bool, what: String) -> void:
 
 func _frames(seconds: float) -> void:
 	for i in roundi(seconds / DT):
-		_tow._process(DT)
+		_step()
 
 
 func _is(stage: int) -> bool:
@@ -424,9 +434,24 @@ func _fly_to(dest: Vector3, speed: float) -> void:
 		_heli.v = _heli.vel.length()
 		if _heli.v > 0.5:
 			_heli.rotation.y = atan2(-dir.x, -dir.z)
-		_tow._process(DT)
+		_step()
 	_hover(dest)
+	_step()
+
+
+## One frame of the tow. The car it carries never jumps or spins round in it, hung or set down (F
+## 2026-12-23: on landing it changed its direction in one frame).
+func _step() -> void:
+	var was := _tow._car.global_transform
+	var seen := _tow._car.visible and _tow.stage == EvTow.Stage.CARRY
+	seen = seen or (_tow._car.visible and _tow.stage == EvTow.Stage.RESULT)
 	_tow._process(DT)
+	if not seen or not _tow._car.visible:
+		return
+	var now := _tow._car.global_transform
+	_turn_most = maxf(_turn_most, absf(angle_difference(was.basis.get_euler().y, now.basis.get_euler().y)) / DT)
+	if _tow.stage == EvTow.Stage.RESULT:
+		_slide_most = maxf(_slide_most, was.origin.distance_to(now.origin) / DT)
 
 
 ## Bartek rings, the call is answered, LECĘ! pressed.
@@ -583,6 +608,8 @@ func _check_play(g: LaneGraph, map: Node3D, spawn: Vector3, digest: PackedString
 	_ok(message.get("id") == EvTow.STORY_ID and "Plac Konstytucji" in message.text[1]
 			and "placu Konstytucji" in message.text[0] and _director.inbox().is_empty(),
 			"declining Bartek delivers his bilingual SMS without a miss")
+	chapter.vehicle = func() -> Array: return [Vector3.ZERO, 0.0, true]
+	_ok(chapter.phone_story([], _director.inbox()).action != "blocked", "in flight the phone tells the player to land for Bartek, who is flown for")
 	t.call_in = 0.1
 	_frames(10.0)
 	_ok(t.idle(), "the activity's own clock cannot ring Bartek again after the SMS")
@@ -626,7 +653,7 @@ func _check_play(g: LaneGraph, map: Node3D, spawn: Vector3, digest: PackedString
 	t.ring()
 	_hud.press(0)
 	_hud.press(1)
-	_ok(t.idle() and t.job.is_empty() and _toasted("Spoko, poczekam"), "the offer declined: he will wait")
+	_ok(t.idle() and t.job.is_empty() and _toasted("Poczekam. Mam 0"), "the offer declined: he will wait")
 	_pos = Vector3(90000.0, 0.0, 90000.0)
 	t.ring()
 	_hud.press(0)
@@ -645,7 +672,7 @@ func _check_play(g: LaneGraph, map: Node3D, spawn: Vector3, digest: PackedString
 			"the pickup ring: dashed, amber, Bartek waving beside his car")
 	_ok(t.has_target() and _director.targeted() == t and t.target_position() == car and t.target_colour() == EvTow.PICK_COLOUR
 			and t.stop_spot() == Vector3.INF, "the arrow leads to the car; no stop assist for a ring that is flown to")
-	_ok(_toasted("W górę! Leć do") and not _toasted("Do śmigłowca"), "lifted by LECĘ!: the toast says fly to the car, not go find the helicopter")
+	_ok(_toasted("Leć do") and not _toasted("Do śmigłowca"), "lifted by LECĘ!: the toast says fly to the car, not go find the helicopter")
 	_flying = false
 	_frames(0.5)
 	_ok("Do śmigłowca" in _hud.status and _hud.tint == EvTow.PICK_COLOUR, "landed again: the status line says take the helicopter")
@@ -783,7 +810,7 @@ func _check_play(g: LaneGraph, map: Node3D, spawn: Vector3, digest: PackedString
 	var bartek: float = t.call_in
 	_hover(m + Vector3(50.0, 30.0, 0.0))
 	_frames(0.5)
-	_ok(_toasted("Rozładowane"), "from the air: the hint to hook it on")
+	_ok(_toasted("Puste"), "from the air: the hint to hook it on")
 	_free = false
 	_hover(m + Vector3(2.0, 8.0, 0.0))
 	_frames(1.5)
@@ -879,6 +906,8 @@ func _check_play(g: LaneGraph, map: Node3D, spawn: Vector3, digest: PackedString
 	t.chargers = none
 	_ok(not t.ring() and t.idle(), "no chargers on the map: Bartek does not ring")
 	t.chargers = kept
+	_ok(_turn_most > 0.0 and _turn_most < 5.0, "the towed car never snaps to another direction (fastest turn %.1f rad/s)" % _turn_most)
+	_ok(_slide_most < 30.0, "it eases onto the bay's middle, no jump (fastest %.1f m/s)" % _slide_most)
 	digest.append("the play: %d tows, %d checks" % [t.carried, _checks])
 
 

@@ -21,6 +21,7 @@ extends RefCounted
 
 const PixelFont := preload("res://scripts/pixel_font.gd")
 const InstanceBuffers := preload("res://scripts/instance_buffers.gd")
+const RoofLoads := preload("res://scripts/roof_loads.gd")  # Mirek's loads on the player's roof
 const FleetLooks := preload("res://scripts/fleet_looks.gd")
 const Access := preload("res://scripts/access.gd")
 
@@ -455,6 +456,7 @@ static func material() -> ShaderMaterial:
 	if _material == null:
 		_material = ShaderMaterial.new()
 		_material.shader = load("res://shaders/actor.gdshader")
+		FleetLooks.dress_material(_material)
 	return _material
 
 
@@ -1717,7 +1719,36 @@ static func _van_delivery(s: Shape, which: int, p: Dictionary, rich: bool) -> vo
 		for x: float in [0.11, 0.89]:
 			for v: float in [0.10, 0.78]:
 				s.pane(rear, x - 0.032, x + 0.032, v, v + 0.035, hinge, 0.018)
+	_van_livery(s, boxed, p, rich)
 	s.show()
+
+
+## Courier liveries (fleet_looks.gd LIVERIES): two bands on the roof, which the camera sees most,
+## one along each sill, and with `rich` a name plate on each flank (the shader writes the brand on
+## it). One mesh for all of them; the shader keeps the instance's own (+0 draw calls).
+static func _van_livery(s: Shape, boxed: bool, p: Dictionary, rich: bool) -> void:
+	var roof: float = p["roof_y"] if not boxed else 2.76
+	var half := 1.0 if boxed else 0.88
+	var end: float = p["L"] * 0.5
+	var band := fin(Color.WHITE, FIXED, -32.0)
+	for span: Vector2 in [Vector2(0.15, 1.05), Vector2(1.3, 1.55)]:
+		s.quad(Vector3(-half, roof + 0.016, span.x), Vector3(half, roof + 0.016, span.x),
+				Vector3(half, roof + 0.016, span.y), Vector3(-half, roof + 0.016, span.y), band, Vector3.UP)
+	for side: float in [-1.0, 1.0]:
+		s.side_rect(side * 1.05 if boxed else side * 1.012, side, 0.74, 1.08, -1.2, end - 0.16, band)
+	if not rich:
+		return
+	var mid := Vector2(1.18, 2.02) if boxed else Vector2(1.15, 1.7)
+	var y0 := mid.y - 0.242
+	var y1 := mid.y + 0.242
+	var z0 := mid.x - 1.408
+	var z1 := mid.x + 1.37
+	for side: float in [-1.0, 1.0]:
+		# The panel van's flank leans in from the belt to the roof.
+		var x0 := 1.062 if boxed else lerpf(0.97, 0.92, inverse_lerp(1.12, 2.42, y0)) + 0.025
+		var x1 := 1.062 if boxed else lerpf(0.97, 0.92, inverse_lerp(1.12, 2.42, y1)) + 0.025
+		s.quad(Vector3(side * x0, y0, z0), Vector3(side * x0, y0, z1), Vector3(side * x1, y1, z1),
+				Vector3(side * x1, y1, z0), fin(Color.WHITE, FIXED, -33.0), Vector3(side, 0, 0))
 
 
 ## The hitched car keeps the hatch's wheelbase, roof height and footprint at the end
@@ -2257,7 +2288,8 @@ static func _parked_saloon(profile: Array) -> Shape:
 ## (car.gd BODIES) wear their own kit (`_player_kit`) and lamps instead of the twin stripes; the
 ## Bawarka keeps Darek's silver and blue whatever the paint.
 ## `wing` (F 2026-11-24, bought at Mirek's: upgrades.gd LOOKS "wing"): a GT wing on two struts, its
-## plate in the stripes' colour, in the body's one mesh (no new draw call).
+## plate in the stripes' colour, in the body's one mesh (no new draw call). `roof`: a load on the roof
+## (upgrades.gd ROOFS, roof_loads.gd), in that mesh too.
 ## The shop's cars (upgrades.gd CARS ids) and their bodies here (car.gd, the garage's stage).
 const PLAYER_BODIES := {"hatch": "player", "tt": "player_tt", "bolonez": "player_bolonez", "paszat": "player_paszat",
 		"mjata": "player_mjata", "kadilak": "player_kadilak", "gr86": "player_gr86", "porsza": "player_porsza",
@@ -2288,9 +2320,50 @@ static func has_rich_body(kind: String) -> bool:
 	return RICH_BODIES.has(kind)
 
 
-## Road and garage use the current tier at build time. Car sheets request full detail.
+## The player's car with what stands on its roof: `_player_bodies` and, for a `roof` load, its triangles
+## joined to the body's one surface. The lamps are the car's own.
 static func player_meshes(paint: Array, stripes: Array, kind := "player", wing := false,
-		rich: bool = rich_road) -> Array[ArrayMesh]:
+		rich: bool = rich_road, roof := "") -> Array[ArrayMesh]:
+	var bare := _player_bodies(paint, stripes, kind, wing, rich)
+	if roof == "" or not RoofLoads.fits(kind):
+		return bare
+	var load_shape := Shape.new()
+	RoofLoads.add(load_shape, roof, kind, wing)
+	return [_joined(bare[0], load_shape.mesh(true)), bare[1], bare[2]]
+
+
+## The first surfaces of two meshes as one: `b`'s vertices after `a`'s, its indices moved up by them.
+static func _joined(a: ArrayMesh, b: ArrayMesh) -> ArrayMesh:
+	var had := a.surface_get_arrays(0)
+	var more := b.surface_get_arrays(0)
+	var pos: PackedVector3Array = had[Mesh.ARRAY_VERTEX]
+	var normal: PackedVector3Array = had[Mesh.ARRAY_NORMAL]
+	var colour: PackedColorArray = had[Mesh.ARRAY_COLOR]
+	var uv: PackedVector2Array = had[Mesh.ARRAY_TEX_UV]
+	var index: PackedInt32Array = had[Mesh.ARRAY_INDEX]
+	var first := pos.size()
+	pos.append_array(more[Mesh.ARRAY_VERTEX])
+	normal.append_array(more[Mesh.ARRAY_NORMAL])
+	colour.append_array(more[Mesh.ARRAY_COLOR])
+	uv.append_array(more[Mesh.ARRAY_TEX_UV])
+	for i: int in more[Mesh.ARRAY_INDEX]:
+		index.append(first + i)
+	# The channels the actor material reads, no others (the engine hands back filled-in tangents).
+	var out := []
+	out.resize(Mesh.ARRAY_MAX)
+	out[Mesh.ARRAY_VERTEX] = pos
+	out[Mesh.ARRAY_NORMAL] = normal
+	out[Mesh.ARRAY_COLOR] = colour
+	out[Mesh.ARRAY_TEX_UV] = uv
+	out[Mesh.ARRAY_INDEX] = index
+	var mesh := ArrayMesh.new()
+	mesh.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, out)
+	return mesh
+
+
+## Road and garage use the current tier at build time. Car sheets request full detail.
+static func _player_bodies(paint: Array, stripes: Array, kind: String, wing: bool,
+		rich: bool) -> Array[ArrayMesh]:
 	if rich and has_rich_body(kind):
 		# A rich body takes ~30 ms to build on a desktop CPU (several times that on a weak phone),
 		# so each (kind, paint, stripes, wing) is built once and kept (audit 18 Dec, PR #1687).

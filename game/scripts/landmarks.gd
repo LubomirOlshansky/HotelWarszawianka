@@ -1829,6 +1829,33 @@ const INFO := {
 	"smolna_10": ["Smolna 10",
 			"Blok z zabudowanymi balkonami, a pod nim siłownia z czerwoną dychą.",
 			"Flats with glazed-in balconies over a gym with a big red ten."],
+	"szczygla_slab": ["Blok przy Szczyglej",
+			"Dziewięć pięter mieszkań nad białym daszkiem. Na dole FROGS, na górze loggie i widok na wszystko.",
+			"Nine floors of flats over a long white canopy. FROGS downstairs, loggias and the whole view upstairs."],
+	"foksal_10": ["Foksal 10",
+			"Pałacyk z czerwonym dachem na rogu Foksal i Krywulta.",
+			"A small palace with a red roof on the corner of Foksal and Krywulta."],
+	"foksal_city": ["Biurowiec przy Krywulta",
+			"Piaskowiec, szkło i trawa na dachu. Trawnika nie wolno deptać, bo nikt tam nie wejdzie.",
+			"Sandstone, glass and grass on the roof. Keep off the grass: nobody can get up there anyway."],
+	"okolnik_9": ["Okólnik 9",
+			"Biała kamienica wciśnięta między blok a bibliotekę.",
+			"A white tenement squeezed between the tower block and the library."],
+	"smolna_10a": ["Smolna 10A",
+			"Biała kamienica schowana na podwórku, między blokiem a Młotkiem.",
+			"A white tenement tucked into the yard, between the flats and Młotek."],
+	"okolnik_9a": ["Okólnik 9A",
+			"Biała kamienica pod zielonym dachem, tuż za biblioteką.",
+			"A white house under a green roof, right behind the library."],
+	"szczygla_8": ["Szczygla 8",
+			"Cztery piętra i balkony rozrzucone jak na szachownicy.",
+			"Four storeys with balconies scattered like chess pieces."],
+	"kopernika_6": ["Kopernika 6",
+			"Wieżowiec w kratkę: loggia, okno, okno, loggia, i tak do samej góry.",
+			"A chequered tower: loggia, window, window, loggia, all the way up."],
+	"kopernika_8": ["Kopernika 8/18",
+			"Sto dwadzieścia metrów balkonów, na zmianę czerwonych i kremowych.",
+			"A hundred and twenty metres of balconies, red and cream by turns."],
 	"smolna23": ["Smolna 23",
 			"Dom z czarnymi balkonami i tarasem nad przystankiem w Alejach.",
 			"A pale apartment house with black balconies by the bus stop and lawn."],
@@ -2126,6 +2153,7 @@ const PARTS: Array[String] = [
 	"norblin",
 	"nowe_miasto",
 	"nowowiejska",
+	"okolnik",
 	"old_town",
 	"sad_najwyzszy",
 	"plac",
@@ -3147,6 +3175,7 @@ func _find_sites() -> void:
 	_run(&"_find_padel_blonia", [])
 	_run(&"_find_zoo_brama", [])
 	_run(&"_find_smolna_north", [])
+	_run(&"_find_okolnik", [])
 	_run(&"_find_smolna23", [])
 	# The University campus's escarpment wall and furniture (2026-11-15): quiet, so here.
 	_run(&"_find_uw_kampus_quiet", [])
@@ -3298,6 +3327,7 @@ func build(surface, near := Rect2(), only := "") -> void:
 		_night_site = (s["box"] as Rect2).get_center()
 		_flood = FLOODLIT_SITES.has(key)
 		_flood_frac = FLOOD_CREAM
+		_flood_top = 0.0
 		built += 1
 		match key:
 			_ when s.has("fuel"):
@@ -4599,6 +4629,24 @@ func build(surface, near := Rect2(), only := "") -> void:
 				_run(&"_build_smolna_12", [s])
 			"smolna_10":
 				_run(&"_build_smolna_10", [s])
+			"szczygla_slab":
+				_run(&"_build_szczygla_slab", [s])
+			"foksal_10":
+				_run(&"_build_foksal_10", [s])
+			"foksal_city":
+				_run(&"_build_foksal_city", [s])
+			"okolnik_9":
+				_run(&"_build_okolnik_9", [s])
+			"smolna_10a":
+				_run(&"_build_smolna_10a", [s])
+			"okolnik_9a":
+				_run(&"_build_okolnik_9a", [s])
+			"szczygla_8":
+				_run(&"_build_szczygla_8", [s])
+			"kopernika_6":
+				_run(&"_build_kopernika_6", [s])
+			"kopernika_8":
+				_run(&"_build_kopernika_8", [s])
 			"smolna38":
 				_run(&"_build_smolna38", [s])
 			"smolna23":
@@ -4723,6 +4771,7 @@ func build(surface, near := Rect2(), only := "") -> void:
 			_holes = []
 	_id = 0
 	_flood = false
+	_flood_top = 0.0
 	if not near.has_area():
 		print("landmarks: %d built in %d ms" % [built, Time.get_ticks_msec() - t0])
 

@@ -2055,8 +2055,9 @@ func _count_target() -> int:
 				if seen.has(e):
 					continue
 				seen[e] = true
-				# PT-63: no town car starts on the stadium or port access lanes.
-				if graph.e_access[e]:
+				# PT-63: no town car starts on the stadium or port access lanes, nor on a street it
+				# could only vanish from.
+				if graph.e_access[e] or graph.e_stub[e]:
 					continue
 				var w: float = graph.e_lanes[e] * DENSITY[graph.e_class[e]] * SLOT
 				var at := graph.e_s0[e] + 4.0
@@ -2192,7 +2193,12 @@ func _try_spawn(anywhere: bool) -> bool:
 	d.shape = shape
 	var paints: Array = look["paint"]
 	var paint_roll := _rng.randi()
-	if kind == Kind.CAR or (kind == Kind.VAN and crazy == 0 and shape < Models.VAN_TOW):
+	var livery := 0
+	if kind == Kind.VAN and shape < Models.VAN_TOW:
+		livery = FleetLooks.livery(paint_roll / FleetLooks.TABLE_SIZE)
+	if livery > 0:
+		paint_courier(d, livery)
+	elif kind == Kind.CAR or (kind == Kind.VAN and crazy == 0 and shape < Models.VAN_TOW):
 		var appearance := FleetLooks.sample(shape, paint_roll, kind == Kind.VAN)
 		d.paint = FleetLooks.SWATCHES[appearance & 31]
 		if kind == Kind.CAR:
@@ -2289,6 +2295,8 @@ func add_crazy(e: int, lane: int, s: float, crazy: int) -> Driver:
 	d.node = null
 	d.core_only = false
 	d.crazy = crazy
+	if crazy == 2:
+		paint_courier(d, 1 + d.slot % (FleetLooks.LIVERIES.size() - 1))
 	crazy_count += 1
 	if crazy == 3:
 		pasat_count += 1
@@ -2297,6 +2305,13 @@ func add_crazy(e: int, lane: int, s: float, crazy: int) -> Driver:
 	d.v = 0.0
 	crazy_spawned.emit(d)
 	return d
+
+
+## Puts a van in courier livery `id` (fleet_looks.gd LIVERIES): `paint` is its body colour, the
+## upload carries the livery too.
+func paint_courier(d: Driver, id: int) -> void:
+	d.paint = FleetLooks.LIVERIES[id]["body"]
+	d.upload_paint = FleetLooks.pack_livery(id)
 
 
 ## Road life (2026-11-26, road_life.gd's wedding convoy): a CAR of `shape` in `paint` dressed
@@ -3604,7 +3619,7 @@ func _choose_way(d: Driver, road_only := false) -> void:
 		var weights := PackedFloat32Array()
 		for f in outs:
 			var w := 0.0
-			if f != rev and not d.edge_exits.has(f) and not graph.closed.has(f) and not (d.core_only and graph.node_scc[graph.e_b[f]] == 0):
+			if f != rev and not d.edge_exits.has(f) and not graph.closed.has(f) and not graph.e_stub[f] and not (d.core_only and graph.node_scc[graph.e_b[f]] == 0):
 				w = [3.0, 2.0, 1.0, 0.35][graph.e_class[f]]
 				# PT-63: a wandering town car keeps off the access lanes unless nothing else is open.
 				if graph.e_access[f]:

@@ -105,11 +105,41 @@ def shader_rows(rows):
             r.get("pilot_skin", "-2" if r["name"] in CURTAINS else "-1") for r in rows
         ]),
     ):
+        if label == "MODULE":
+            # Indexed per pixel, the tables cost GPU time (A56, 2026-12-23): the shader's
+            # NO_GLASS_TABLES define leaves them out.
+            yield "#ifndef NO_GLASS_TABLES"
         yield f"const {kind} GLASS_{label}[{n}] = {kind}[{n}]("
         for r, value in zip(rows, values):
             yield f"\t{value}{',' if r['id'] < n - 1 else ''} // {r['id']} {r['name']}"
         yield ");"
+    yield "#endif"
+    yield from lite_rows(rows)
     yield END
+
+
+def lite_rows(rows):
+    """The only use of the ledger without the tables: which tags keep a skin (>= 0), which are a plain
+    curtain (-2) and which are no tag at all (-1)."""
+    def test(ids):
+        parts = [f"id == {i}" for i in ids]
+        groups = [parts[k:k + 4] for k in range(0, len(parts), 4)]
+        calls = [g[0] if len(g) == 1 else f"any(bvec{len(g)}({', '.join(g)}))" for g in groups]
+        while len(calls) > 1:
+            calls = [calls[k] if k + 1 == len(calls) else f"any(bvec2({calls[k]}, {calls[k + 1]}))"
+                     for k in range(0, len(calls), 2)]
+        return calls[0]
+    value = "-1"
+    curtains = [r["id"] for r in rows if r["name"] in CURTAINS]
+    value = f"({test(curtains)} ? -2 : {value})"
+    for skin in sorted(set(PILOTS.values())):
+        ids = [i for i, s in PILOTS.items() if s == skin]
+        value = f"({test(ids)} ? {skin} : {value})"
+    yield "#ifdef NO_GLASS_TABLES"
+    yield "int glass_lite_skin(int id) {"
+    yield f"\treturn {value};"
+    yield "}"
+    yield "#endif"
 
 
 def outputs(rows):

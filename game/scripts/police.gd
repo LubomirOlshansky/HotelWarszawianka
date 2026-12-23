@@ -23,7 +23,8 @@ extends Node
 ##   (1.5 s under 1 m/s within 15 m) or by the officer opens the pull-over (Dialogue Manager,
 ##   game/dialogue/police.dialogue; police/police_balloon.gd), which ends in a caution.
 ## - The HUD (hud.gd): the koguty, the pill with the gap bar (UCIEKAJ: the gap opened against the
-##   160 m they see, or the time out of sight; SZUKAJĄ CIĘ: the search emptying), the edge breath, an
+##   160 m they see, or the time out of sight; ŁAPIĄ CIĘ: a red bar that fills while the car stands by a
+##   chaser; SZUKAJĄ CIĘ: the search emptying, its circle on both maps), the edge breath, an
 ##   edge rooster for an off-screen chaser, the lizak, chasers and known traps on the minimap.
 ##   The light bars flash in actor.gdshader (SIREN); at night their halos and the koguty-3
 ##   searchlight are one glow MultiMesh.
@@ -130,6 +131,13 @@ const PULL_DIST := 15.0
 const PULL_SPEED := 1.0
 const PULL_HOLD := 1.5
 const PULL_LEVEL_GAP := 3.0
+## The being-caught bar (F 2026-12-22, "smarter police" item 4): it stands empty as soon as the car is
+## under CATCH_SPEED m/s with a chaser within PULL_DIST, so the player knows before the PULL_HOLD s run. It
+## stays until the car is over CATCH_OFF m/s or away, and CATCH_KEEP s more: a bump that only slows the car
+## must not blink it. It fills only while the PULL_HOLD s really run.
+const CATCH_SPEED := 2.5
+const CATCH_OFF := 6.0
+const CATCH_KEEP := 0.6
 const ESCAPE_RESPECT := 15
 ## Hiding spots on the minimap during a chase (first-hour step 2): the road edges in a tunnel or
 ## under a deck (the `_hidden` test at an edge's middle), found HIDE_SCAN edges a frame while a
@@ -311,6 +319,8 @@ var phase := Phase.CALM:
 	set(next):
 		if phase != next:
 			_still = 0.0
+			catch_share = -1.0
+			_catch_keep = 0.0
 			# Searching and reacquiring continue the same escape objective.
 			if next != Phase.SEARCH and (next != Phase.CHASE or phase != Phase.SEARCH):
 				_auto_edge_failed = false
@@ -380,6 +390,10 @@ var _hide_next := 0
 var _hide_shown := PackedVector2Array()
 var _on_map := []  # the last _map_marks()
 var _still := 0.0
+## The being-caught bar: the share of PULL_HOLD stood (0..1), -1 while nobody is about to catch the car.
+var catch_share := -1.0
+var _catch_keep := 0.0
+var _catch_words: Array = []
 ## What the police know of the car: where they last saw it, on which street (-1: off the roads) and
 ## how far along, how fast (`chase_route.live`: that is where it is now: seen, or not KNOW s ago).
 var _last_seen := Vector3.ZERO
@@ -1252,7 +1266,8 @@ func _chase_frame(dt: float) -> void:
 		# (--police-auto=still, for the probes: the car stands and the chase goes on.)
 		if _raid_found != Vector3.INF and Vector2(p.x - _raid_found.x, p.z - _raid_found.z).length() > RAID_LEFT:
 			_raid_found = Vector3.INF
-		if not drag_active and _raid_pullover and _raid_found == Vector3.INF and nearest != null and speed < PULL_SPEED and gap < PULL_DIST and auto != "still":
+		var can_stop: bool = not drag_active and _raid_pullover and _raid_found == Vector3.INF and nearest != null and gap < PULL_DIST and auto != "still"
+		if can_stop and speed < PULL_SPEED:
 			if _still <= 0.0:
 				_log("stopping by unit %d (%.1f m between the bumpers; pulled over after %.1f s still)" % [nearest.number, gap, PULL_HOLD])
 			_still += dt
@@ -1264,6 +1279,8 @@ func _chase_frame(dt: float) -> void:
 			if _still > 0.0:
 				_log("drove off after %.1f s still: the chase goes on" % _still)
 			_still = 0.0
+		_catch_keep = CATCH_KEEP if can_stop and speed < (CATCH_OFF if _catch_keep > 0.0 else CATCH_SPEED) else maxf(0.0, _catch_keep - dt)
+		catch_share = _still / PULL_HOLD if _catch_keep > 0.0 else -1.0
 		if _chase_line <= 0.0 and nearest != null:
 			_chase_line = randf_range(CHASE_LINES.x, CHASE_LINES.y)
 			_say(nearest, "police_chase", "", false)
@@ -2397,8 +2414,8 @@ func _talk_done() -> void:
 	if _caution_n > 0:
 		hud.toast("POUCZENIE · W ZESZYCIE: %d DZIŚ" % _caution_n, "CAUTION · IN THE NOTEBOOK: %d TODAY" % _caution_n)
 	elif _routine:
-		hud.toast("KOGUTY = POLICJA. UCIEKNIJ ALBO STAŃ: NIC NIE TRACISZ",
-				"ROOSTERS = POLICE. ESCAPE OR STOP: YOU LOSE NOTHING.")
+		hud.toast("POLICJA! Uciekaj albo stań: nic nie tracisz",
+				"POLICE! Escape or stop: you lose nothing")
 	_freeze_heat(false)
 	# Loop 3g-2: a guard's talk: back to the post, no star, no cooldown.
 	if _guard != null:
@@ -2504,11 +2521,18 @@ func _hud_frame() -> void:
 		_on_map = _map_marks()
 		_road_sign(_on_map[0], _on_map[1])
 	hud.set_police_marks(marks, known, _hide_shown, _on_map[0], _on_map[1], _on_map[2])
+	hud.set_search_area(search_circle())
 	var lizak := Vector2.INF
 	match phase:
 		Phase.CHASE:
 			hud.set_koguty(level, 1)
-			hud.police_pill("UCIEKAJ", "GET AWAY", gap_share, 1)
+			if catch_share >= 0.0:
+				if _catch_words.is_empty() and dialogue != null:
+					_catch_words = dialogue.line("police_pill", "caught")
+				if not _catch_words.is_empty():
+					hud.police_pill(_catch_words[0], _catch_words[1], catch_share, 3)
+			else:
+				hud.police_pill("UCIEKAJ", "GET AWAY", gap_share, 1)
 		Phase.SEARCH:
 			hud.set_koguty(level, 2)
 			hud.police_pill("SZUKAJĄ CIĘ", "SEARCHING", gap_share, 2)
