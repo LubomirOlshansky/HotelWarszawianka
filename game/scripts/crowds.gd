@@ -56,6 +56,7 @@ extends Node3D
 ## The rules are static functions (check_crowds.gd runs them on synthetic clocks).
 
 const Exposure := preload("res://scripts/street_exposure.gd")
+const NorblinLife := preload("res://scripts/norblin_life.gd")
 const Models := preload("res://scripts/models.gd")
 const InstanceBuffers := preload("res://scripts/instance_buffers.gd")
 const WalkerIndex := preload("res://scripts/walker_index.gd")
@@ -331,7 +332,7 @@ const PLAN_C_ID := "plan_c"
 ## yard), most people, radius to look for footways (m)]. A spot that finds no footway puts its
 ## people in a loose spiral round the point.
 const CHILL := {
-	"chill_norblin": [Vector2(-2236.0, 204.0), 30, 34.0],  # the court's mouth on the glass street (photo report)
+	"chill_norblin": [Vector2(-2214.9, 211.2), 14, 9.0],  # the machine square, open ground (norblin_life.gd's gardens hold the rest)
 	"chill_browary": [Vector2(-2503.0, -100.0), 36, 36.0],
 	"chill_koszyki": [Vector2(-884.0, 1266.0), 30, 30.0],
 	"chill_elektrownia": [Vector2(241.0, -704.0), 34, 32.0],  # 2026-11-13: the setts plaza by Dobra (the model's rebuild)
@@ -1441,7 +1442,10 @@ func setup(places: Array, data: Dictionary, seed_value := 1703) -> void:
 	yards.merge(NOWY_SWIAT)
 	for cid: String in yards:
 		var cs: Array = yards[cid]
-		_add_site({"id": cid, "kind": "chill", "at": cs[0], "max": int(cs[1]), "radius": float(cs[2])})
+		var yard := {"id": cid, "kind": "chill", "at": cs[0], "max": int(cs[1]), "radius": float(cs[2])}
+		if cid == "chill_norblin":
+			yard["talk"] = "norblin"
+		_add_site(yard)
 	for qid: String in PORT_PRASKI:
 		var qs: Array = PORT_PRASKI[qid]
 		_add_site({"id": qid, "kind": "chill", "at": qs[0], "max": int(qs[1]), "radius": float(qs[2]), "talk": "port_praski"})
@@ -1493,6 +1497,10 @@ func setup(places: Array, data: Dictionary, seed_value := 1703) -> void:
 		var total := (bp["seats"] as Array).size() + (bp["standing"] as Array).size() + (bp["staff"] as Array).size()
 		_add_site({"id": bid, "kind": "bar", "at": bp["centre"], "max": mini(total, int(BAR_MAX[bid])), "plan": bp,
 				"barge": bid in BAR_BARGES})
+	# Fabryka Norblina's gardens (F, 2026-12-22): norblin_lane.gd's tables, the same plan.
+	var works := NorblinLife.plans(ground)
+	for nid: String in works:
+		_add_site({"id": nid, "kind": "bar", "at": works[nid]["centre"], "max": int(works[nid]["max"]), "plan": works[nid], "barge": false})
 	for uid: String in CAMPUS:
 		var us: Array = CAMPUS[uid]
 		_add_site({"id": uid, "kind": "chill", "campus": true, "at": us[0], "max": int(us[1]), "radius": float(us[2]),

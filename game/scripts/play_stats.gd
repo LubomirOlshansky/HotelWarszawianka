@@ -390,7 +390,7 @@ func choice_name() -> String:
 
 
 ## The camera views' names (follow_camera.gd VIEW_*) for `settings_now`.
-const CAMERAS := ["classic", "top", "aerial", "rising", "top_follow"]
+const CAMERAS := ["classic", "top", "aerial", "rising", "top_follow", "chase", "cabin"]
 
 
 static func camera_name(view: int) -> String:
