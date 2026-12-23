@@ -109,19 +109,19 @@ const ELKA_BUBBLE := Color("#5b9bf0")
 ## The stall: seconds between two looks for a light, when the player gets there (s), the Elka's middle before
 ## the stop line and the free lane it needs behind and before it (m), how near the player must be to see it
 ## (m), its hops, the seconds from one to the next and of one hop, the hop's speed (m/s), and how long it may
-## wait for the player, or be out of his reach (m), before it is let go.
+## wait for the player, and how far he may have come away from it again (m), before it is let go.
 const STALL := &"elka_stall"
 const STALL_LOOK := 3.0
 const STALL_ARRIVAL := Vector2(5.0, 14.0)
-const STALL_LINE := 3.4
-const STALL_ROOM := Vector2(14.0, 5.0)
+const STALL_LINE := 6.0
+const STALL_ROOM := Vector2(8.0, 7.0)
 const STALL_NEAR := 50.0
 const STALL_HOPS := 3
 const STALL_BEAT := 1.5
 const STALL_HOP := 0.5
 const STALL_KICK := 2.4
 const STALL_LIFE := 70.0
-const STALL_FAR := 160.0
+const STALL_PASSED := 30.0
 ## The wedding convoy: seconds to the first and between them, its hours, its cars, their spacing (m),
 ## where it starts ahead of the player (m along their road), how far its church is (m, straight;
 ## reached by road within WED_ROUTE m), its pace (× the road's speed), its longest run (s), where
@@ -185,10 +185,12 @@ var _elka_wait := 0.0
 var _elka_turn := 0
 var _elka_honk_at := -INF
 var _elka_encounters := {}
-## The Elka that stalls: {d, generation, controller, group, age, t (-1: not yet), hops, left, honked}, {}: none.
+## The Elka that stalls: {d, generation, controller, group, age, t (-1: not yet), hops, left, honked, near}, {}: none.
 var stall := {}
 var stalls := 0
 var _stall_wait := 20.0
+## (at, from): a driver at `from` sees the ground point `at` past the roofs (pavement_scenes.gd `sees`); empty: yes.
+var sees := Callable()
 ## --elka=stall: one at the next light on the way, whatever its colour, in view or not.
 var _stall_now := false
 var _elka_encounter_serial := 0
@@ -228,13 +230,14 @@ var _test_now := false
 
 ## A road life installed from the ctx, quiet while `hush` says so, added under `parent` and set up;
 ## or null (freed, so a --no-police run leaks no node at exit) when there is no traffic or police.
-static func make(ctx, parent: Node, hush: Callable) -> Node:
+static func make(ctx, parent: Node, hush: Callable, driver_sees := Callable()) -> Node:
 	var life: Node = (load("res://scripts/road_life.gd") as GDScript).new()
 	if not life.install(ctx):
 		life.free()
 		return null
 	life.name = "RoadLife"
 	life.hushed = hush
+	life.sees = driver_sees
 	parent.add_child(life)
 	life.setup()
 	return life
@@ -932,7 +935,7 @@ func _stall_step(dt: float, v: Array) -> void:
 ## An Elka first at the line of a light on the player's way that is red now, out of view. False: no such light.
 func _stall_place(v: Array) -> bool:
 	var ask := RouteAhead.Request.new()
-	ask.arrival = STALL_ARRIVAL
+	ask.arrival = STALL_ARRIVAL if not _stall_now else Vector2(0.0, STALL_ARRIVAL.y)
 	ask.surfaces = RouteAhead.Surface.GROUND
 	var b := car.global_basis.z
 	var speed := maxf(float(v[1]) / 3.6, 8.0)
@@ -948,7 +951,7 @@ func _stall_place(v: Array) -> bool:
 			var s := stops[k] - STALL_LINE
 			var controller := int(stops[k + 1])
 			var group := int(stops[k + 2])
-			if s < float(c["s"]) or s - STALL_ROOM.x < graph.e_s0[e] or graph.closed_at(e, s):
+			if s < float(c["s"]) - STALL_ROOM.x or s - STALL_ROOM.x < graph.e_s0[e] or graph.closed_at(e, s):
 				continue
 			var lane: int = c["lane"]
 			var q := graph.point_at(e, s, graph.lane_offset(e, lane))
@@ -968,7 +971,7 @@ func _stall_place(v: Array) -> bool:
 			stalls += 1
 			_stall_now = false
 			stall = {"d": d, "generation": d.generation, "controller": controller, "group": group, "age": 0.0,
-					"t": -1.0, "hops": 0, "left": STALL_HOPS, "honked": false}
+					"t": -1.0, "hops": 0, "left": STALL_HOPS, "honked": false, "near": INF}
 			_recency.reset_action()
 			Exposure.report(&"road_life", STALL, stalls, Exposure.Stage.ELIGIBLE, null, false, "", Exposure.Moment.SMALL)
 			Exposure.report(&"road_life", STALL, stalls, Exposure.Stage.PREPARED)
@@ -985,9 +988,11 @@ func _stall_play(dt: float, v: Array) -> void:
 	stall["age"] = float(stall["age"]) + dt
 	var me: Vector3 = v[0]
 	var away := d.pos.distance_to(me)
-	var seen: bool = not bool(v[2]) and away < STALL_NEAR and traffic.moment_visible(d.pos, me.y)
+	var seen: bool = not bool(v[2]) and away < STALL_NEAR and traffic.moment_visible(d.pos, me.y) \
+			and (not sees.is_valid() or bool(sees.call(d.pos, me)))
 	var on := float(stall["t"]) >= 0.0
-	if not on and (float(stall["age"]) > STALL_LIFE or away > STALL_FAR or _quiet()):
+	stall["near"] = minf(float(stall["near"]), away)
+	if not on and (float(stall["age"]) > STALL_LIFE or away > float(stall["near"]) + STALL_PASSED or _quiet()):
 		_stall_over("not met")
 		return
 	var green := graph.light(int(stall["controller"]), int(stall["group"])) == LaneGraph.GREEN

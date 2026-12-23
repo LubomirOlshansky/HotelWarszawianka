@@ -1482,6 +1482,10 @@ func _check_elka_stall(map: Node3D, digest: PackedStringArray) -> void:
 			await tick.call()
 		_want(d.pos.distance_to(from) < 0.3 and float(life.stall["t"]) < 0.0, "elka stall: played with nobody watching")
 		look.call(181.0)
+		life.sees = func(_at: Vector3, _from: Vector3) -> bool: return false
+		await tick.call()
+		_want(float(life.stall["t"]) < 0.0, "elka stall: played behind a roof")
+		life.sees = Callable()
 		var near := g.point_at(0, 172.0, g.lane_offset(0, 0))
 		car.global_position = Vector3(near.x, 0.0, near.y)
 		traffic.player_pos = car.global_position
