@@ -37,6 +37,7 @@ label{display:block;font-size:14px;color:var(--dim)}
 #time{font:600 20px/1 system-ui,sans-serif;font-variant-numeric:tabular-nums;margin-left:auto}
 ol{list-style:none;margin:0;padding:0}
 #cuts li{display:grid;grid-template-columns:92px 54px minmax(0,1fr) auto;gap:12px;align-items:center;padding:8px;border-bottom:1px solid var(--line);cursor:pointer}
+#ver button[aria-pressed=true]{background:var(--plate);color:#15161a;font-weight:700}
 #cuts li.now{background:var(--up)}
 #cuts li.sel{background:var(--up);box-shadow:inset 0 0 0 2px var(--red)}
 #cuts img{width:54px;height:96px;object-fit:cover;display:block}
@@ -63,6 +64,7 @@ ul{padding-left:20px;max-width:72ch}
 </style></head><body><main>
 <h1>Night reel edit sheet</h1>
 <p id="intro">Press play. To change a shot, press Swap beside it and pick another clip. When you're done, copy the changes at the bottom and send them to Claude in the reel thread.</p>
+<div class="row" id="ver" role="group" aria-label="Version of the reel" style="margin:14px 0"></div>
 <div id="top"><div id="left">
 <div id="screen"><video id="va" muted playsinline preload="auto"></video><video id="vb" muted playsinline preload="auto"></video><div id="say"></div></div>
 <div id="bar" role="slider" aria-label="Position in the reel" tabindex="0"><div id="head"></div></div>
@@ -88,13 +90,16 @@ ul{padding-left:20px;max-width:72ch}
 const D=window.REEL,$=i=>document.getElementById(i),E=s=>String(s??'').replace(/[&<>"']/g,c=>'&#'+c.charCodeAt()+';');
 const KEY='night-reel-v3-edit',clip=Object.fromEntries(D.clips.map(c=>[c.n,c])),L=D.seconds,cl=x=>JSON.parse(JSON.stringify(x));
 const T=s=>{s=Math.round(s*100)/100;const q=(s%60).toFixed(2);return Math.floor(s/60)+':'+(q<10?'0':'')+q};
-const base={cuts:D.cuts,words:D.words};
+// Two orders of the same reel. Each keeps its own changes; V is the one on screen.
+const VS=[{id:'palace',name:'Opens with the Palace',...D.palace},{id:'bridge',name:'Opens with the bridge',cuts:D.cuts,words:D.words}];let V=VS[0];const plan=v=>({v:v.id,cuts:v.cuts,words:v.words}),bridge=VS[1];let base=plan(V);
 // A saved edit from before a clip changed in the plan: a shot the person left alone takes the new clip.
-const fresh=o=>{for(const p of D.replaced||[]){const c=o.cuts[p.i];if(c&&c.n===p.n&&c.in===p.in&&!c.note){c.n=base.cuts[p.i].n;c.in=base.cuts[p.i].in}}return o};let S=cl(base),hist=[],sel=0,pos=0,on=false,stop=L,cur=-1,A=$('va'),B=$('vb'),t0=0,p0=0;
-try{const o=JSON.parse(localStorage.getItem(KEY));if(o&&o.cuts.every(c=>clip[c.n]))S=fresh(o)}catch(e){}
-const start=o=>{if(o?.cuts?.every(c=>clip[c.n]))S=fresh(o);draw()};
+const fresh=o=>{o.v??='bridge';if(o.v==='bridge')for(const p of D.replaced||[]){const c=o.cuts[p.i];if(c&&c.n===p.n&&c.in===p.in&&!c.note){c.n=bridge.cuts[p.i].n;c.in=bridge.cuts[p.i].in}}return o};let S=cl(base),hist=[],sel=0,pos=0,on=false,stop=L,cur=-1,A=$('va'),B=$('vb'),t0=0,p0=0;
+const kept=id=>{try{const o=JSON.parse(localStorage.getItem(id==='bridge'?KEY:KEY+'-'+id));if(o&&o.cuts.every(c=>clip[c.n]))return fresh(o)}catch(e){}return null};
+const openV=id=>{V=VS.find(v=>v.id===id)||VS[0];base=plan(V);S=kept(V.id)||cl(base);hist=[];sel=0;pos=0;try{localStorage.setItem(KEY+'-version',V.id)}catch(e){}};
+{let v;try{v=localStorage.getItem(KEY+'-version')}catch(e){}openV(v)}
+const start=o=>{if(o?.cuts?.every(c=>clip[c.n])){o=fresh(o);V=VS.find(v=>v.id===o.v)||VS[0];base=plan(V);S=o}draw()};
 const end=i=>S.cuts[i+1]?.at??L,at=t=>{let i=S.cuts.length-1;while(i&&S.cuts[i].at>t+1e-4)i--;return i},wordAt=t=>S.words.find(w=>t>=w.from&&t<w.to&&(w.pl||w.en));
-const save=()=>{try{localStorage.setItem(KEY,JSON.stringify(S))}catch(e){}window.claude?.hot?.snapshot(()=>S)};
+const save=()=>{try{localStorage.setItem(V.id==='bridge'?KEY:KEY+'-'+V.id,JSON.stringify(S))}catch(e){}window.claude?.hot?.snapshot(()=>S)};
 const change=f=>{hist.push(cl(S));f();save();draw()};
 let snd=null,off=0;const useSong=(u,t)=>{snd=new Audio(u);snd.preload='auto';snd.onloadedmetadata=()=>off=snd.duration>60?6.5:0;$('snd').textContent=t};
 if(D.song){useSong(D.song,'Plays with the song. This page stays on this computer.');$('songl').hidden=true}
@@ -121,6 +126,7 @@ $('bar').onkeydown=e=>{const d={ArrowLeft:-.25,ArrowRight:.25}[e.key];if(d){e.pr
 const thumb=c=>{const f=D.thumbAt?.[c.n+'@'+c.in];return f?window.THUMBS?.[f.slice(0,-4)]||'thumbs/'+f:img(c.n)};
 const badge=c=>c.look==='new'?'New':c.look==='soon'?'Not filmed yet':'Old look, would be filmed again';
 function draw(){
+ $('ver').innerHTML=VS.map(v=>`<button data-ver="${v.id}" aria-pressed="${v===V}">${v.name}</button>`).join('');
  [...$('bar').querySelectorAll('span')].forEach(e=>e.remove());
  S.cuts.forEach((c,i)=>{const s=document.createElement('span');s.style.flex=(end(i)-c.at)+' 1 0';s.style.backgroundImage=`url("${thumb(c)}")`;s.className=i===sel?'sel':'';$('bar').insertBefore(s,$('head'))});
  $('cuts').innerHTML=S.cuts.map((c,i)=>{const k=clip[c.n],b=base.cuts[i],w=S.words.filter(w=>w.from<end(i)-.05&&w.to>c.at+.05).map(w=>w.pl).filter(Boolean).join(' / '),d=end(i)-c.at,mx=Math.max(0,k.seconds-d);
@@ -129,13 +135,14 @@ function draw(){
  $('undo').disabled=!hist.length;text();cur=-1;if(!on)show(pos,true);ready()}
 function text(){const o=[];S.cuts.forEach((c,i)=>{const b=base.cuts[i],p=[];if(c.n!==b.n)p.push(`put clip ${c.n} (${clip[c.n].place}) in place of clip ${b.n}, from ${c.in.toFixed(1)} s of the clip`);else if(c.in!==b.in)p.push(`start clip ${c.n} at ${c.in.toFixed(1)} s of the clip (was ${b.in.toFixed(1)})`);if(c.at!==b.at)p.push(`start this shot at ${T(c.at)} (was ${T(b.at)})`);if(c.note)p.push('note: '+c.note);if(p.length)o.push(`At ${T(b.at)}: ${p.join('; ')}`)});
  if(JSON.stringify(S.words)!==JSON.stringify(base.words)){o.push('Words:');S.words.forEach(w=>(w.pl||w.en)&&o.push(`${T(w.from)} to ${T(w.to)}: ${w.pl}${w.en?' | '+w.en:''}`))}
- $('out').value=o.length?'Night reel, changes\n'+o.join('\n'):'No changes yet.';$('copy').disabled=!o.length}
+ $('out').value=o.length?'Night reel, changes to the version that '+V.name.toLowerCase().replace('palace','Palace')+'\n'+o.join('\n'):'No changes yet.';$('copy').disabled=!o.length}
 $('cuts').onclick=e=>{const s=e.target.closest('[data-swap]'),l=e.target.closest('li');if(e.target.closest('.more')||!l)return;sel=+l.dataset.i;halt();pos=S.cuts[sel].at;draw();if(s)open(sel)};
 $('cuts').oninput=e=>{if(e.target.id==='ins'){const v=+e.target.value;$('inv').textContent=v.toFixed(1);A.currentTime=v}};
 $('cuts').onchange=e=>{const v=e.target.value,i=sel;if(e.target.id==='ins')change(()=>S.cuts[i].in=+v);if(e.target.id==='nts')change(()=>S.cuts[i].note=v);if(e.target.id==='ats'){const x=Math.max(S.cuts[i-1].at+.25,Math.min(end(i)-.25,+v||S.cuts[i].at));change(()=>S.cuts[i].at=Math.round(x*100)/100)}};
 $('words').onchange=e=>{const i=+e.target.closest('li').dataset.w,k={f:'from',t:'to',p:'pl',e:'en'}[e.target.id[1]],v=e.target.value;change(()=>S.words[i][k]=k==='from'||k==='to'?+v||0:v)};
 $('words').onclick=e=>{const b=e.target.closest('[data-del]');if(b)change(()=>S.words.splice(+b.dataset.del,1))};
 $('addw').onclick=()=>change(()=>S.words.push({from:Math.round(pos*10)/10,to:Math.min(L,Math.round(pos*10)/10+1.5),pl:'',en:'',y:1310}));
+$('ver').onclick=e=>{const b=e.target.closest('[data-ver]');if(!b||b.dataset.ver===V.id)return;halt();openV(b.dataset.ver);draw();lib()};
 $('undo').onclick=()=>{S=hist.pop();save();draw()};$('reset').onclick=()=>change(()=>S=cl(base));
 const groups=[['new','New, ready to use'],['soon','Waiting to be filmed'],['old','Filmed before, in the old look'],['idea','Rough previews'],['take','The old numbered takes']];
 const card=(c,use)=>{const u=S.cuts.map((x,i)=>x.n===c.n?T(x.at):0).filter(Boolean);return `<div class="card"><button class="pic" data-v="${c.n}" aria-label="Watch clip ${c.n}" style="background-image:url('${img(c.n)}')"></button><div><span class="n">${c.n}</span>${E(c.place)}<small>${c.seconds.toFixed(1)} s${u.length?', in the reel at '+u.join(', '):''}</small></div>${use?`<button class="use" data-use="${c.n}">Use this clip</button>`:''}</div>`};

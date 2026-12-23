@@ -30,7 +30,7 @@ def one(c):
 
 with ThreadPoolExecutor(3) as ex: D['clips'] = [c for c in ex.map(one, D['clips']) if c]
 have = {c['n']: c for c in D['clips']}; D['thumbAt'] = {}
-for c in D['cuts']:                       # the picture of the very moment used, for the cut list
+for c in D['cuts'] + D['palace']['cuts']:  # the picture of the very moment used, for the cut list
     f = have[c['n']]['f']; jpg = f"{f}-cut.jpg"
     ff('-ss', str(c['in'] + .3), '-i', f"{out}/previews/{f}.mp4", '-frames:v', '1', '-vf', 'scale=270:480', '-q:v', '4', f'{out}/thumbs/{jpg}')
     D['thumbAt'][f"{c['n']}@{c['in']:g}"] = jpg
