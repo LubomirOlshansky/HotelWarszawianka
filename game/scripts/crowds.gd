@@ -740,6 +740,9 @@ var _props_buf := PackedFloat32Array()
 var props_shown := 0
 ## The footways near the crowds: {pts: PackedVector2Array, dk: int, w: float, k: String}.
 var _foot: Array[Dictionary] = []
+## The same by place: a cell of FOOT_CELL m -> the indices of the footways whose box touches it.
+var _foot_cells := {}
+const FOOT_CELL := 64.0
 var _route_task := -1
 var _route_out: Array = []
 var _route_in := {}
@@ -1942,13 +1945,32 @@ func _scan_paths(data: Dictionary, from: Array, ends: Array) -> void:
 		for i in n:
 			pts.append(Vector2(float(flat[i * 2]), float(flat[i * 2 + 1])))
 		_foot.append({"pts": pts, "dk": int(p.get("dk", -1)), "w": float(p.get("w", 2.0)), "k": k})
+		var box := MapBuilderData._poly_box(pts)
+		for x in range(floori(box.position.x / FOOT_CELL), floori(box.end.x / FOOT_CELL) + 1):
+			for z in range(floori(box.position.y / FOOT_CELL), floori(box.end.y / FOOT_CELL) + 1):
+				var c := Vector2i(x, z)
+				if not _foot_cells.has(c):
+					_foot_cells[c] = []
+				(_foot_cells[c] as Array).append(_foot.size() - 1)
+
+
+## The footways with a part maybe within `reach` of `p` (every one that has one), in `_foot`'s order.
+func _foot_near(p: Vector2, reach: float) -> Array:
+	var found := {}
+	for x in range(floori((p.x - reach) / FOOT_CELL), floori((p.x + reach) / FOOT_CELL) + 1):
+		for z in range(floori((p.y - reach) / FOOT_CELL), floori((p.y + reach) / FOOT_CELL) + 1):
+			for i: int in _foot_cells.get(Vector2i(x, z), []):
+				found[i] = true
+	var out := found.keys()
+	out.sort()
+	return out
 
 
 ## The footway point nearest `p` within `reach`: [path index, segment, the point], or [].
 func nearest_foot(p: Vector2, reach: float) -> Array:
 	var best: Array = []
 	var best_d := reach
-	for i in _foot.size():
+	for i: int in _foot_near(p, reach):
 		var f: Dictionary = _foot[i]
 		if f["k"] != "foot" or int(f["dk"]) >= 0:
 			continue
@@ -2231,7 +2253,10 @@ func _place_square(s: Dictionary) -> void:
 	# First scene item 6: the street's standers at the kiosk and on the paving don't sit.
 	var chill := str(s["kind"]) == "chill" and bool(s.get("sit", true))
 	var muted := bool(s.get("muted", false))
-	for f in _foot:
+	# Only the footways in reach: every group walked the whole city's in 2.5 m steps, 2.4 s of the
+	# launch (2026-12-22).
+	for i: int in _foot_near(at, radius):
+		var f := _foot[i]
 		if f["k"] != "foot":
 			continue
 		var pts: PackedVector2Array = f["pts"]

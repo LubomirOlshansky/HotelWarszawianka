@@ -41,6 +41,7 @@ const Props := preload("res://scripts/props.gd")
 const LaneGraph := preload("res://scripts/lane_graph.gd")
 const CourierRace := preload("res://scripts/courier_race.gd")
 const Zaglebie := preload("res://scripts/zaglebie.gd")
+const Upgrades := preload("res://scripts/upgrades.gd")  # Mirek's warm bag
 const FrontKit := preload("res://scripts/front_kit.gd")
 const RouteLine := preload("res://scripts/route_line.gd")
 const Notebook := preload("res://scripts/notebook.gd")
@@ -216,6 +217,9 @@ var _orders := 0
 var _go_left := -1
 var _clock := 0.0
 var _heat := 1.0
+## The heat this kebab would have without the warm bag: the receipt says what the bag earned.
+var _plain_heat := 1.0
+const BAG_COOLS := 0.5
 var _jars := JARS
 var _stress := 0.0
 var _brake_s := 0.0
@@ -1710,6 +1714,7 @@ func _go(source := "tap") -> void:
 	_route_to(int(_order["edge"]), float(_order["s"]), ring3, bool(_order["reached"]), int(_order["finish"]))
 	if job == Job.KEBAB:
 		_heat = start_heat
+		_plain_heat = start_heat
 		if not bool(_order.get("first", false)):
 			_kebab_status(_flat(car.global_position, ring3), heat_hint())
 		_beacon.recolour(KEBAB_COLOUR)
@@ -1737,7 +1742,8 @@ func _deliver_tick(dt: float) -> void:
 	var reach := stop_reach()
 	var speed: float = car.vel.length()
 	if job == Job.KEBAB and not heat_frozen and not keeps_hot():
-		_heat = maxf(0.0, _heat - dt * 0.6 / float(_order["fair"]))
+		_heat = maxf(0.0, _heat - dt * cool_rate(float(_order["fair"]), has_bag()))
+		_plain_heat = maxf(0.0, _plain_heat - dt * cool_rate(float(_order["fair"]), false))
 	if d < reach and speed < ARRIVE_SPEED and not flying:
 		_arrive()
 		return
@@ -1883,10 +1889,19 @@ func drop_quiet(reason: String) -> void:
 ## Beta values (2026-11-04): the kebab's clock in words [pl, en]: how long it stays hot (the tip's
 ## top band), then warm (a tip at all), from the heat's own decay (_deliver_tick: 0.6 / fair a
 ## second). It was a bare "GORĄCY 85 %" that never said how long was left.
+## The kebab's heat lost a second on an order whose fair time is `fair` s; Mirek's warm bag halves it.
+static func cool_rate(fair: float, bag: bool) -> float:
+	return 0.6 / maxf(fair, 1.0) * (BAG_COOLS if bag else 1.0)
+
+
+func has_bag() -> bool:
+	return Upgrades.has_gear(wallet, "bag")
+
+
 func heat_hint() -> Array:
 	if keeps_hot():
 		return FirstSteps.words("fm_hot")
-	var rate := 0.6 / maxf(float(_order.get("fair", 60.0)), 1.0)
+	var rate := cool_rate(float(_order.get("fair", 60.0)), has_bag())
 	if _heat >= 0.7:
 		var s := ceili((_heat - 0.7) / rate - 0.01)
 		return ["Gorący jeszcze %d s" % s, "Hot for %d s more" % s]
@@ -1922,12 +1937,17 @@ func _result_shown(how: String) -> void:
 	_result_at = car.global_position
 
 
+func _tip(heat_now: float, road: float, zag: String) -> int:
+	return roundi(heat_now * (10.0 + road * 0.02) * Zaglebie.tip(zag)) if heat_now >= 0.4 else 0
+
+
 func _kebab_result() -> void:
 	var hot := _heat >= 0.4
 	var road: float = _order["road"]
 	var fare := roundi(12.0 + road * 0.015)
 	var zag := String(_order.get("zag", ""))
-	var tip := roundi(_heat * (10.0 + road * 0.02) * Zaglebie.tip(zag)) if hot else 0
+	var tip := _tip(_heat, road, zag)
+	var bag_tip := tip - _tip(_plain_heat, road, zag) if has_bag() else 0
 	var bonus := NIGHT_BONUS if _night() else 1.0
 	var shop := Zaglebie.pay(zag, _night(), bool(_order.get("premium", false)))
 	var total := roundi((fare + tip) * bonus * shop)
@@ -1992,7 +2012,7 @@ func _kebab_result() -> void:
 		for lang in line.size():
 			body[lang] += "\n" + line[lang]
 		next_line = line
-	card_ticket = _receipt_ticket(first, fare, tip, bonus, shop, (wallet.zl - zl_before) if first else total, record and best > 0.0, best)
+	card_ticket = _receipt_ticket(first, fare, tip, bonus, shop, (wallet.zl - zl_before) if first else total, record and best > 0.0, best, bag_tip)
 	if not first:
 		# Screens v3 (mock 6-paragon): the sums and times are the ticket's rows; the words keep the
 		# customer's line and what comes next.
@@ -2008,13 +2028,15 @@ func _kebab_result() -> void:
 
 ## Screens v3 (mock 6-paragon): the receipt's parts: the sum big with the heat's stars, the fare and
 ## the tip (and the night) and the time as rows, a stamp for a new record.
-func _receipt_ticket(first: bool, fare: int, tip: int, bonus: float, shop: float, total: int, record: bool, best: float) -> Dictionary:
+func _receipt_ticket(first: bool, fare: int, tip: int, bonus: float, shop: float, total: int, record: bool, best: float, bag_tip := 0) -> Dictionary:
 	var stars := "★★★" if _heat >= 0.7 else ("★★☆" if _heat >= 0.4 else "★☆☆")
 	var t := {"big": "+" + _money(total), "stars": stars, "width": 330.0, "dim": true}
 	if first:
 		return t
 	var state := QuestBook.words("rcpt_hot" if _heat >= 0.7 else ("rcpt_warm" if _heat >= 0.4 else "rcpt_cold"))
 	var lines: Array = [[QuestBook.words("rcpt_fare"), _money(fare)], [QuestBook.fmt("rcpt_tip", [state]), _money(tip)]]
+	if bag_tip > 0:  # in the tip's own row: one more row pushed the customer's words off the card
+		lines[1][0] = QuestBook.fmt("rcpt_tip_bag", [state, _money(bag_tip)])
 	if bonus > 1.0:
 		lines.append([QuestBook.fmt("rcpt_night", [[("%.1f" % bonus).replace(".", ","), "%.1f" % bonus]]), "×"])
 	if not is_equal_approx(shop, 1.0):  # K17-6: the shop's pay and the craft premium, or the rows do not add up
@@ -2165,7 +2187,9 @@ func _step(dt: float) -> void:
 		var k := 1.0 - exp(-dt / 0.12)
 		_brake_s = lerpf(_brake_s, maxf(0.0, -a_long * signf(v)), k)
 		_lat_s = lerpf(_lat_s, minf(lat, 60.0), k)
-	_stress += dt * (maxf(0.0, _brake_s - BRAKE_FREE) / 10.0 + maxf(0.0, _lat_s - CORNER_FREE) / 10.0)
+	# A car that turns tighter (car.gd `corner_share`) rattles the jars no more in the same bend.
+	var lat_felt: float = _lat_s / (car.corner_share() if car.has_method("corner_share") else 1.0)
+	_stress += dt * (maxf(0.0, _brake_s - BRAKE_FREE) / 10.0 + maxf(0.0, lat_felt - CORNER_FREE) / 10.0)
 	_stress = maxf(0.0, _stress - dt * 0.12)
 	_check_jars()
 
