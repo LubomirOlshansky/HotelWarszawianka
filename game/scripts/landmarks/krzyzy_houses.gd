@@ -489,7 +489,7 @@ func _build_mokotowska_67(_site: Dictionary) -> void:
 	_collide(M67)
 	_collide(M67_LOW)
 	for side: int in [1, 3]:
-		_m67_balconies(side)
+		_m67_galleries(side)
 	# The south end: two tall strips of brown brick on the pale wall, a small window column by one.
 	var width := _tk_front(M67, 0)
 	_kquad(0.0, width, g + 21.0, g + M67_TOP - 0.4, 0.03, TK_WHITE.lerp(M67_WALL, 0.45))
@@ -514,7 +514,7 @@ func _build_mokotowska_67(_site: Dictionary) -> void:
 
 ## A long side: white balcony panels from end to end on every floor under a thin brown rail, the
 ## flats' windows in the shade behind them, partitions between the flats.
-func _m67_balconies(side: int) -> void:
+func _m67_galleries(side: int) -> void:
 	var g := _g
 	var width := _tk_front(M67, side)
 	var from := 7.4 if side == 1 else 0.6
@@ -530,9 +530,8 @@ func _m67_balconies(side: int) -> void:
 			var u := from + (to - from) * (float(bay) + 0.5) / bays
 			kit_casement(u, y + 0.75, 1.55, 1.05, TK_WHITE, TK_GLASS, Bars.THIRDS, false)
 		kit_face(0.0)
-		_kbox(from, to, 0.0, 1.15, y - 0.16, y, M67_WALL.darkened(0.3))
-		_kbox(from, to, 1.07, 1.15, y - 0.16, y + 0.78, TK_WHITE)
-		_kbox(from, to, 1.07, 1.17, y + 0.90, y + 1.04, M67_BROWN)
+		kit_balcony_run(from, to, y, Rail.SOLID, TK_WHITE, M67_WALL.darkened(0.3), 1.13)
+		_kbox(from, to, 1.07, 1.19, y + 0.95, y + 1.07, M67_BROWN)
 		for k in range(0, bays + 1, 2):
 			var u := from + (to - from) * float(k) / bays
 			_kbox(u - 0.05, u + 0.05, 0.0, 1.06, y, y + M67_STOREY - 0.2, M67_WALL.lightened(0.05))
@@ -1084,7 +1083,7 @@ func _n2_street() -> void:
 			kit_face(0.06)
 			kit_tenement_window(cols[i], g + 5.4, 2.6, 0.55, TK_WHITE, N2_STAIN.lightened(0.1), Head.SEGMENTAL, TK_GLASS)
 			kit_face(0.0)
-		_n2_column(cols[i], y, middle)
+		_n2_axis(cols[i], y, middle)
 		if not middle:
 			kit_tenement_window(cols[i], g + 20.3, 1.75, 0.5, TK_WHITE, N2_TRIM, Head.SEGMENTAL, TK_GLASS)
 	kit_face(0.0)
@@ -1095,7 +1094,7 @@ func _n2_street() -> void:
 
 
 ## Three upper windows of one bay: round-headed, tall with an iron grille, segment-headed.
-func _n2_column(u: float, y: float, middle := false) -> void:
+func _n2_axis(u: float, y: float, middle := false) -> void:
 	kit_tenement_window(u, y, 1.9, 0.52, TK_WHITE, N2_TRIM, Head.ARCH, TK_GLASS)
 	kit_french_balcony(u, y + 3.3, 2.5, 0.52, TK_WHITE, PAL_IRON)
 	kit_tenement_window(u, y + 7.0, 1.95, 0.52, TK_WHITE, N2_TRIM, Head.LINTEL if middle else Head.SEGMENTAL, TK_GLASS)
@@ -1130,7 +1129,7 @@ func _n2_corner(edge: int) -> void:
 		kit_face(0.06)
 		kit_tenement_window(u, g + 5.4, 2.6, 0.62, TK_WHITE, N2_STAIN.lightened(0.1), Head.ARCH, TK_GLASS)
 		kit_face(0.0)
-		_n2_column(u, g + 9.8)
+		_n2_axis(u, g + 9.8)
 		kit_tenement_window(u, g + 20.3, 1.75, 0.5, TK_WHITE, N2_TRIM, Head.SEGMENTAL, TK_GLASS)
 	if edge != 4:
 		return

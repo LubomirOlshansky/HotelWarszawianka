@@ -9,7 +9,7 @@ OpenStreetMap has the rebuilt square's beds and paths; the tree scan and the bar
 From street photos of 2026 (Mapillary, May to September) and ZDM's account of the works (28 trees
 planted in 2023, ten limes and one more tree in 2025):
 - TREES: the limes on the Bracka/Żurawia triangle, along the Ethos front, by Prusa and in front of the
-  ministry, appended to trees3d; TREES_KEY keeps them, so a re-run takes its own out first;
+  ministry, added to trees3d; TREES_KEY keeps them, so a re-run takes its own out first;
 - RAILS: the triangle's fence is a black knee rail, not a 1.8 m one, and the monument island has the same;
 - GREY_PATHS: the cycle path along Ethos and past Prusa is grey asphalt, not brick red;
 - SLAB: the walks and paved corners are one grey-beige slab, not white bands on grey ground.
@@ -52,8 +52,8 @@ TREES = {
     "triangle": [(-178.0, 505.0), (-160.0, 505.0), (-141.5, 491.5), (-141.5, 501.0), (-151.0, 502.5),
                  (-143.5, 510.0), (-168.5, 510.5), (-159.5, 514.5), (-151.0, 512.5), (-146.0, 519.0),
                  (-154.0, 522.5), (-148.0, 537.0)],
-    "ethos": [(-97.2, 486.0), (-93.5, 494.2), (-89.8, 502.4), (-86.1, 510.6), (-82.4, 518.8),
-              (-78.7, 527.0), (-75.0, 535.2)],
+    "ethos": [(-97.05, 486.0), (-93.35, 494.2), (-89.65, 502.4), (-85.95, 510.6), (-82.25, 518.8),
+              (-78.55, 527.0), (-74.85, 535.2)],   # clear of the cycle path (check_tree_paths)
     "prusa": [(-66.0, 552.0), (-61.2, 570.0), (-55.6, 581.6), (-58.4, 592.0)],
     "ministry": [(-149.8, 561.5), (-147.2, 575.0), (-138.2, 573.0), (-133.4, 584.0), (-129.8, 594.0),
                  (-126.8, 604.0), (-123.6, 614.5), (-120.2, 631.0), (-117.4, 641.0), (-114.4, 653.0)],
@@ -113,8 +113,13 @@ def _plant(out):
     for k, (x, z) in enumerate(_trees()):
         grow = 0.92 + 0.04 * ((k * 7) % 5)   # no two neighbours the same size
         rows.extend([x, z, round(LIME[0] * grow, 2), round(LIME[1] * grow, 2), LIME[2], 0])
-    out["trees3d"].extend(rows)
-    out["trees3d_crown"].extend(bake_osm.crown_scales(rows, out.get("roads", [])))
+    # In front of deska_ground's thujas, which that pass re-appends at the end of the list on every run:
+    # behind them, a re-run of either pass would swap the two groups (check_post_passes).
+    flat = out["trees3d"]
+    last = {(round(x, 2), round(z, 2)) for x, z in out.get("deska_trees", [])}
+    at = next((i for i in range(0, len(flat) - 5, 6) if (round(flat[i], 2), round(flat[i + 1], 2)) in last), len(flat))
+    flat[at:at] = rows
+    out["trees3d_crown"][at // 6:at // 6] = bake_osm.crown_scales(rows, out.get("roads", []))
     out[TREES_KEY] = [[x, z] for x, z in _trees()]
 
 

@@ -54,7 +54,7 @@ By day and in rain: low sun rakes along the bands and draws one line of shade a 
 
 ## 8. Detail level and budget
 
-L2. Triangle budget 5400 (exception: ten floors of continuous balconies); measured 4486.
+L2. Triangle budget 5400 (exception: ten floors of continuous balconies); measured 4526.
 
 ## 9. Parts
 
