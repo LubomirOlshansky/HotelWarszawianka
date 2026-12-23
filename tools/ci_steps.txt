@@ -362,6 +362,7 @@ vipkac-run           local     slow
 walk                 smoke     slow
 water                water     slow
 water-prebuilt       smoke     slow
+wedding              quick
 wellness             quick
 wetstreaks           quick
 workerbuild          smoke

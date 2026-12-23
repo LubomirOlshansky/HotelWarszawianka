@@ -9750,6 +9750,18 @@
     ["Widok z boku", "Sideline", {"only": "view_sideline"}],
     ["Widok z klubu", "Club view", {"only": "view_club"}]
   ],
+  "wedding_quest": [
+    ["ORSZAK", "CONVOY", {"only": "title"}],
+    ["Trzymaj się Krzycha", "Stay with Krzychu", {"only": "hint"}],
+    ["Gorzko! Gorzko!", "Gorzko! Kiss, kiss!", {"only": "close"}],
+    ["Gdzie jest fotograf?!", "Where's the photographer?!", {"only": "wait"}],
+    ["Najpierw drużba, potem młodzi!", "Best man first, then the couple!", {"only": "ahead"}],
+    ["Było żółte!", "It was amber!", {"only": "amber"}],
+    ["Jedźcie, dogonię!", "Go on, I'll catch up!", {"only": "wave"}],
+    ["Krzychu: Już stoimy. Rosół stygnie!", "Krzychu: We're parked. The soup's getting cold!", {"only": "gone_on"}],
+    ["Tu! Tu jest pięknie!", "Here! It's beautiful here!", {"only": "there"}],
+    ["Wesele pojechało dalej.", "The wedding drove on.", {"only": "quit"}]
+  ],
   "closed_race": [
     ["START!", "GO!", {"only": "go"}],
     ["Ostatnie okrążenie", "Last lap", {"only": "last_lap"}],

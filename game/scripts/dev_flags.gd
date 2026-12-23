@@ -326,6 +326,9 @@ var chairs_flag := ""
 ## Closed-city racing (closed_race.gd): --closed-race=go (straight to the grid), =bot (the same, driven by
 ## itself), each with `:rivals:N`; --closed-race=0 (none).
 var closed_race_flag := ""
+## The wedding quest (wedding.gd): --wedding-quest=convoy1|convoy2, one leg of its convoy at once, with
+## `:bot` (it drives itself) and `:bot:alone` (the same drive without the convoy, for a bench).
+var wedding_quest_flag := ""
 var chairs_log := false
 var _crawl_auto := false
 var ev_flag := ""
@@ -1298,6 +1301,9 @@ func parse_with(args: PackedStringArray) -> void:
 				m.start_at = Vector3(ring.x, 0.0, ring.y)
 				if not _has_arg("--heading="):
 					m.start_heading = 76.0
+		elif arg.begins_with("--wedding-quest="):
+			wedding_quest_flag = arg.trim_prefix("--wedding-quest=")
+			autopilot = autopilot or ":bot" in wedding_quest_flag
 		elif arg.begins_with("--closed-race="):
 			closed_race_flag = arg.trim_prefix("--closed-race=")
 			autopilot = autopilot or closed_race_flag.begins_with("bot")
@@ -1662,7 +1668,7 @@ func parse_with(args: PackedStringArray) -> void:
 		show_title = false  # loop 3h slice 4: --first10 and --end-card are test runs
 	# PT-71: --chairs= and --drift= start their test race at once; the title would sit over it.
 	if (chairs_flag != "" and chairs_flag != "0") or (drift_flag != "" and drift_flag != "0") \
-			or (closed_race_flag != "" and closed_race_flag != "0"):
+			or (closed_race_flag != "" and closed_race_flag != "0") or wedding_quest_flag != "":
 		show_title = false
 	# Loop MW-4: --zajac is Kolka's Wednesday evening (Live), --life-soak a Friday dusk.
 	if zajac_flag or life_soak or trend_job_flag > 0 or armchair_flag or dzemini_flag:
