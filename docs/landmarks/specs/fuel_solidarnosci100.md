@@ -68,7 +68,7 @@ One grey paved forecourt over the map's service lanes (in the photos nothing sep
 the yard; `lane_free` keeps those lanes from being drawn under it), to the footways and the grass of the south-east tongue. White bay lines north, east and
 south of the shop, a blue bay for disabled drivers by the south-west corner, pink charging bays at
 the east end, four tank lids west of the canopy, a lawn round the south pylon. The columns, pumps, island bars, pylons, shop,
-planters, tables, cash machine and cabinet are solid; the canopy is open. `check_fuel_stations.gd` drives a car along
+planters (closed round the terrace: a 2 m gap trapped the car), tables, cash machine and cabinet are solid; the canopy is open. `check_fuel_stations.gd` drives a car along
 seven routes, both sides of every pump.
 
 ## 7. Night and hours

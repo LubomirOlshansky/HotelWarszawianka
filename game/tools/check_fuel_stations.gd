@@ -2,7 +2,7 @@ extends SceneTree
 ## The petrol stations' layouts (game/data/fuel_stations.json) and what fuel.gd builds from them:
 ##  - each row names a fuel poi of the map and that poi's chain, and draws only invented words;
 ##  - columns and pumps stand on an island under a canopy a van can pass under;
-##  - nothing solid stands in a street;
+##  - nothing solid stands in a street, and no gap between two solids is one a car noses into and jams;
 ##  - every column, pump, pylon and shop wall is really solid once built, and a car driven along
 ##    the row's routes, both sides of every pump, touches nothing: no wall under the open canopy.
 ##
@@ -23,6 +23,9 @@ const CAR := Vector2(4.0, 1.8)  # car.gd's collision box: length, width
 const GAP := 0.3  # room the car keeps on every side
 const CAR_TOP := 1.4
 const STEP := 0.5
+## A gap a car's nose enters but the car can't leave: the first play test wedged between two planters
+## 2 m apart and was towed (PR #1930). Narrower stops the bumper, wider lets the car through.
+const TRAP := Vector2(1.7, 2.4)
 const PUMP_REACH := 4.0  # from a pump to the middle of the lane beside it (two cars fit between islands)
 
 var problems: Array[String] = []
@@ -123,6 +126,10 @@ func _check_layout(key: String, row: Dictionary) -> void:
 		for j in range(i + 1, solids.size()):
 			if not Geometry2D.intersect_polygons(ring, solids[j][1]).is_empty():
 				_fail(key, "a %s and a %s overlap at %s" % [solids[i][0], solids[j][0], _mid(ring)])
+			var span := _gap(ring, solids[j][1])
+			var gap := span[0].distance_to(span[1])
+			if gap > TRAP.x and gap < TRAP.y and not _filled(span, solids, [i, j]):
+				_fail(key, "the %.1f m gap between a %s and a %s at %s traps a car" % [gap, solids[i][0], solids[j][0], _mid(ring)])
 	# Every pump has a driven lane on both sides.
 	for isle: Dictionary in row["islands"]:
 		var along := Vector2(1, 0) if isle["along"] == "u" else Vector2(0, 1)
@@ -216,6 +223,29 @@ func _drive(route: Array, walls: Array[PackedVector2Array]) -> Vector2:
 				if Geometry2D.is_point_in_polygon(w[0], box) or not Geometry2D.intersect_polyline_with_polygon(w, box).is_empty():
 					return c
 	return Vector2.INF
+
+
+## The shortest line between two rings.
+static func _gap(a: PackedVector2Array, b: PackedVector2Array) -> PackedVector2Array:
+	var best := PackedVector2Array([Vector2.ZERO, Vector2.INF])
+	for pair: Array in [[a, b], [b, a]]:
+		for p: Vector2 in pair[0]:
+			for i in (pair[1] as PackedVector2Array).size():
+				var q := Geometry2D.get_closest_point_to_segment(p, pair[1][i], pair[1][(i + 1) % pair[1].size()])
+				if p.distance_to(q) < best[0].distance_to(best[1]):
+					best = PackedVector2Array([p, q])
+	return best
+
+
+## Whether a third solid stands in that gap (the pump between a column and the bar at its island's end).
+static func _filled(span: PackedVector2Array, solids: Array, ends: Array) -> bool:
+	for k in solids.size():
+		if k in ends:
+			continue
+		for wide in Geometry2D.offset_polygon(solids[k][1], 0.4):
+			if not Geometry2D.intersect_polyline_with_polygon(span, wide).is_empty():
+				return true
+	return false
 
 
 static func _island_rect(isle: Dictionary) -> Array:
