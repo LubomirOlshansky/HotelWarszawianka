@@ -1880,11 +1880,8 @@ func _build_world() -> void:
 					club.go_patio())
 	await LoadYield.tick("rave")
 	# Darek's calls, the meets, the raids and the drag (street_meet.gd wires itself); none with
-	# --no-traffic or --meet=0. START DRAG and the test jumps put the car with main.gd's own hook
-	# (`_place_car` also cuts the camera), set after the join.
+	# --no-traffic or --meet=0.
 	meet = _join(StreetMeet.new(), world) as StreetMeet
-	if meet != null:
-		meet.place_car = _place_car
 	await LoadYield.tick("meet")
 	# Szymek's call, the start pontoon and the race down the river (boat_race.gd wires itself); none
 	# with --boat-race=0. A stop at the pontoon hands the race the controls and leaving hands them back:
@@ -1922,7 +1919,7 @@ func _build_world() -> void:
 	await LoadYield.tick("ev_tow")
 	drift = venues.join("stadium", _join(DriftEvent.new(), world, func() -> bool: return _free_block(true, true) == ""), "car") as DriftStadium  # Darek's call; DEV asks in
 	chairs = venues.join("chairs", _join(preload("res://scripts/chair_race.gd").new(), world), "foot")  # the office-chair race's grey box (DEV, --chairs=gp)
-	for v: Script in [preload("res://scripts/vipkac_shop.gd"), preload("res://scripts/vipkac_drop.gd")]: _join(v.new(), world)  # Vipkac's two questlines on Bracka
+	for v: Script in [preload("res://scripts/vipkac_shop.gd"), preload("res://scripts/vipkac_drop.gd"), preload("res://scripts/closed_race.gd")]: _join(v.new(), world)  # Vipkac's two questlines on Bracka; the closed-city race (DEV, --closed-race=go)
 	_build_stories(world)
 	_join(MirekCall.new(garage), world)  # A restored invitation needs the garage's story gate.
 	await LoadYield.tick("_build_stories")
@@ -2295,7 +2292,7 @@ func _apply_traffic() -> void:
 	governor.cars_active = traffic != null and not flags.traffic_none
 	governor.walker_share = float(Settings.PEOPLE[traffic_level]) if walkers != null and flags.people <= 0 else 0.0
 	if traffic != null:
-		var density := 0.0 if flags.traffic_none else float(Settings.TRAFFIC[traffic_level]) * float(Tiers.value(quality, "traffic")) * float(Governor.TRAFFIC[governor.cpu])
+		var density := 0.0 if flags.traffic_none else minf(traffic.density_most, float(Settings.TRAFFIC[traffic_level]) * float(Tiers.value(quality, "traffic")) * float(Governor.TRAFFIC[governor.cpu]))
 		if not is_equal_approx(traffic.density, density):
 			traffic.density = density
 	if walkers != null:
@@ -3592,7 +3589,7 @@ func _free_block(ringing_ok := false, guide_ok := false, player := false, closin
 func _place_car(at: Vector3, yaw: float) -> void:
 	car.relocate(Transform3D(Basis(Vector3.UP, yaw), at + Vector3(0, 0.05, 0)))
 	_cut_camera()
-	print("teleport: the car to %.0f, %.0f for the meet" % [at.x, at.z])
+	print("teleport: the car to %.0f, %.0f" % [at.x, at.z])
 
 
 # --- the activities' wiring (TD-4 b, docs/design/wiring-out-of-main.md) ------------------------
@@ -3613,6 +3610,7 @@ func _build_ctx() -> GameCtx:
 	_ctx.missions = missions
 	_ctx.graph = graph
 	_ctx.traffic = traffic
+	_ctx.place_car = _place_car
 	_ctx.jobs = jobs
 	_ctx.rides = rides
 	_ctx.police = police
@@ -5284,8 +5282,8 @@ func _on_setting(key: String, value: Variant, batch := false) -> void:
 		"unstuck":
 			_unstuck.call_deferred()
 			return
-		"drift", "chairs":
-			return  # DEV → BOKIEM / KRZESŁA: drift_stadium.gd's and chair_race.gd's own (`_ask_in`), nothing to save
+		"drift", "chairs", "closed_race":
+			return  # DEV → BOKIEM / KRZESŁA / TOR: drift_stadium.gd's, chair_race.gd's and closed_race.gd's own (`_ask_in`), nothing to save
 		"chairs_3d":
 			settings.chairs_3d = int(value) == 1  # Circle Back's floor 38 (chair_race.gd makes its view when on)
 		"new_game", "previous_game":

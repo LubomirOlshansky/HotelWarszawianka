@@ -9590,5 +9590,25 @@
     ["Najszybsza piłka", "Top speed", {"only": "a_speed"}],
     ["Widok z boku", "Sideline", {"only": "view_sideline"}],
     ["Widok z klubu", "Club view", {"only": "view_club"}]
+  ],
+  "closed_race": [
+    ["START!", "GO!", {"only": "go"}],
+    ["Ostatnie okrążenie", "Last lap", {"only": "last_lap"}],
+    ["Okrążenie", "Lap", {"only": "lap"}],
+    ["Z PRZODU %s %s s", "AHEAD %s %s s", {"only": "ahead"}],
+    ["Z TYŁU %s %s s", "BEHIND %s %s s", {"only": "behind"}],
+    ["Trzymaj się strzałek", "Follow the arrows", {"only": "alone"}],
+    ["TY", "YOU", {"only": "you"}],
+    ["WRÓĆ NA TOR", "BACK ON TRACK", {"only": "reset"}],
+    ["ZAWRÓĆ!", "WRONG WAY!", {"only": "wrong_way"}],
+    ["WYGRANA · 1. MIEJSCE", "Win · 1st", {"only": "won"}],
+    ["META · %d. MIEJSCE", "Finish · place %d", {"only": "placed"}],
+    ["META JUŻ ZWINIĘTA", "They've packed up the finish line", {"only": "late"}],
+    ["Najlepsze okrążenie", "Best lap", {"only": "best_lap"}],
+    ["REWANŻ", "REMATCH", {"only": "again"}],
+    ["Wyścig poddany. Barierki wracają na pakę.", "Race given up. The barriers go back on the truck.", {"only": "quit"}],
+    ["Najpierw wyląduj", "Land first", {"only": "land_first"}],
+    ["Najpierw dokończ to, co robisz", "Finish what you're doing first", {"only": "busy"}],
+    ["Tor nie pasuje do tej mapy", "The course doesn't fit this map", {"only": "no_course"}]
   ]
 }

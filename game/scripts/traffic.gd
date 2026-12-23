@@ -1911,6 +1911,28 @@ func _manage() -> void:
 	_filled = true
 
 
+## The most `density` main.gd may set (INF: whatever the level says): a closed course keeps it low
+## while the governor and the settings go on asking for theirs.
+var density_most := INF
+
+
+## The town's cars taken away and put down anew by the streets as they are now: a closed course has
+## just shut or opened some (closed_race.gd, behind its fade). Whoever is somebody's (`persistent`,
+## ghosts, the police) stays. The next `_manage` fills the view at once, also in sight.
+func refill() -> void:
+	for i in range(_active.size() - 1, -1, -1):
+		var d := _active[i]
+		if not d.persistent and not d.ghost and d.kind != Kind.POLICE:
+			_release(d)
+		elif d.finish >= 0 and not d.route.is_empty():
+			# A bus, a chase or an escort on its way somewhere: by the streets that are open now.
+			reroute(d, graph.distances_to(d.finish, INF, not d.ghost), true)
+		elif not d.in_conn and d.next_edge < 0 and d.route.is_empty():
+			_choose_next(d)  # its street was shut when it last looked for a way on
+	_target_at = Vector2.INF
+	_filled = false
+
+
 ## A clear start (BEHIND_* above): whether a car put down at q (s along edge e, height y) would stand
 ## in the lane behind the player's standing car, facing it.
 func _behind_standing_player(e: int, s: float, q: Vector2, y: float) -> bool:
@@ -3360,7 +3382,7 @@ func _choose_way(d: Driver, road_only := false) -> void:
 		var second := -1
 		var second_d := INF
 		for f in outs:
-			if d.edge_exits.has(f) or (d.plan != null and d.plan.shut.has(f)) or (road_only and graph.e_shut[f] < INF):
+			if d.edge_exits.has(f) or graph.closed.has(f) or (d.plan != null and d.plan.shut.has(f)) or (road_only and graph.e_shut[f] < INF):
 				continue
 			var cost: float = graph.e_len[f] + dist[graph.e_b[f]] + (60.0 if f == rev else 0.0)
 			if cost < best_d:
@@ -3390,7 +3412,7 @@ func _choose_way(d: Driver, road_only := false) -> void:
 			# lies nearest the goal; back the way it came only at a dead end.
 			var goal := d.goal if d.goal != Vector2.INF else graph.node_pos[d.finish]
 			for f in outs:
-				if d.edge_exits.has(f) or (d.plan != null and d.plan.shut.has(f)) or (road_only and graph.e_shut[f] < INF):
+				if d.edge_exits.has(f) or graph.closed.has(f) or (d.plan != null and d.plan.shut.has(f)) or (road_only and graph.e_shut[f] < INF):
 					continue
 				var cost: float = graph.node_pos[graph.e_b[f]].distance_to(goal) + (1000.0 if f == rev else 0.0)
 				if cost < best_d:
@@ -3401,7 +3423,7 @@ func _choose_way(d: Driver, road_only := false) -> void:
 		var weights := PackedFloat32Array()
 		for f in outs:
 			var w := 0.0
-			if f != rev and not d.edge_exits.has(f) and not (d.core_only and graph.node_scc[graph.e_b[f]] == 0):
+			if f != rev and not d.edge_exits.has(f) and not graph.closed.has(f) and not (d.core_only and graph.node_scc[graph.e_b[f]] == 0):
 				w = [3.0, 2.0, 1.0, 0.35][graph.e_class[f]]
 				# PT-63: a wandering town car keeps off the access lanes unless nothing else is open.
 				if graph.e_access[f]:
@@ -3426,7 +3448,7 @@ func _choose_way(d: Driver, road_only := false) -> void:
 				if r <= 0.0 and weights[k] > 0.0:
 					best = outs[k]
 					break
-		elif rev >= 0 and not d.edge_exits.has(rev):
+		elif rev >= 0 and not d.edge_exits.has(rev) and not graph.closed.has(rev):
 			best = rev
 	_bind_next_lane(d, best)
 	if best < 0:
