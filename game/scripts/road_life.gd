@@ -189,6 +189,7 @@ var _elka_encounters := {}
 ## The Elka that stalls: {d, generation, controller, group, age, t (-1: not yet), hops, left, honked, near}, {}: none.
 var stall := {}
 var stalls := 0
+var stall_on := STALL_ON
 var _stall_wait := 20.0
 ## (at, from): a driver at `from` sees the ground point `at` past the roofs (pavement_scenes.gd `sees`); empty: yes.
 var sees := Callable()
@@ -927,7 +928,7 @@ func _stall_step(dt: float, v: Array) -> void:
 			or bool(v[2]) or car == null or _quiet():
 		return
 	_stall_wait = STALL_LOOK
-	if not _stall_now and (not STALL_ON or float(v[1]) / 3.6 < Rules.PACING_SPEED or not _recency.rested(STALL) \
+	if not _stall_now and (not stall_on or float(v[1]) / 3.6 < Rules.PACING_SPEED or not _recency.rested(STALL) \
 			or not Rules.room_for(false, _recency, Rules.ask(peers))):
 		return
 	_stall_place(v)

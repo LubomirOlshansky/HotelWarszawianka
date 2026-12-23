@@ -1504,6 +1504,9 @@ func _check_dog(stage: Pavement, lay: Dictionary, name: String) -> void:
 ## Where a street has no room for a van, every kind beside the kerb gets its try once, then the draw again.
 func _check_beside_order(cs: CrashScenes) -> void:
 	cs.hour = func() -> float: return 12.0
+	# The order holds also in a build that ships with a kind switched off (its _SHARE at 0).
+	for share: StringName in [&"parcels_share", &"scooter_stop_share", &"clamp_share", &"dog_share", &"tills_share"]:
+		cs.set(share, 0.25)
 	var firsts := {}
 	for round_no in 40:
 		var tried := []
