@@ -30,18 +30,29 @@ static var warm_view: SubViewport
 ## build goes on, seldom enough that the city is not drawn hundreds of times unseen.
 const WARM_EVERY_MS := 500
 static var _warm_at_ms := 0
-## Until main.gd calls `warm_look`, the warm-up draws through this camera, which stands AWAY m off the
-## map and sees nothing. The engine asks its worker threads for the pipelines of every new surface when
-## a view is about to be drawn, seen or not, but a surface that IS seen makes the frame wait for them:
-## the first one stood still for 14 s on a first launch (iPhone 11, 2026-12-22) while the build could
-## have gone on beside the workers.
+## A first launch only (`_first`): until main.gd calls `warm_look`, the warm-up draws through this
+## camera, which stands AWAY m off the map and sees nothing. The engine asks its worker threads for the
+## pipelines of every new surface when a view is about to be drawn, seen or not, but a surface that IS
+## seen makes the frame wait for them: the first one stood still for 10 s on the Samsung A56's first
+## launch while the build could have gone on beside the workers (4.6 s this way, 2026-12-23).
 const AWAY := 1.0e5
 static var _away: Camera3D
+## Nothing is compiled yet on this phone (`first_launch`, read as the build begins). With the pipelines
+## kept, the empty view cost the same phone 5.5 s a launch, so later launches draw the city itself.
+static var _first := false
+
+
+## Whether the engine starts with no saved pipelines: `driver` is the rendering driver, `kept` what
+## `kept_bytes` found. Vulkan only: Metal's are kept by the system, where the game can't see them.
+static func first_launch(driver: String, kept: int) -> bool:
+	return driver == "vulkan" and kept == 0
 
 
 ## The warm-up may start: `view` is the hidden 3D view, its camera, level and light as at play.
 static func warm_start(view: SubViewport) -> void:
 	warm_view = view
+	if not _first:
+		return
 	_away = Camera3D.new()
 	_away.projection = Camera3D.PROJECTION_ORTHOGONAL
 	_away.size = 1.0
@@ -56,6 +67,8 @@ static func warm_look() -> void:
 	if _away != null:
 		_away.queue_free()
 	_away = null
+
+
 ## The frames this build let through and the time they took: the loading bar's own price (main.gd
 ## prints it, so a phone's log says how much of the wait was work and how much was drawing).
 static var frames := 0
@@ -80,7 +93,9 @@ static func kept_bytes() -> int:
 ## Start the clock of a build under the title.
 static func begin() -> void:
 	on = true
-	print("pipelines: %d KB kept from earlier launches" % (kept_bytes() / 1024))
+	var kept := kept_bytes()
+	_first = first_launch(RenderingServer.get_current_rendering_driver_name(), kept)
+	print("pipelines: %d KB kept from earlier launches%s" % [kept / 1024, ", the first launch: compiled beside the build" if _first else ""])
 	frames = 0
 	waited_ms = 0
 	_gap_ms = GAP_MS

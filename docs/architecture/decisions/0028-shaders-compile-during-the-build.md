@@ -69,3 +69,8 @@ Chosen against:
   a launch with warm caches built the city in 34 to 36 s (61 to 68 s before); on cold caches the last frame of the
   build went from 24 s to 2.7 s. Phones not measured yet. Tried and dropped, no gain in the cloud: asking
   for the pipelines with the camera seeing nothing, and starting the shaders in boot.gd.
+- 2026-12-23: on a launch with no saved Vulkan pipelines the warm-up looks at nothing until the build's
+  last steps (load_yield.gd `first_launch`, `_away`): the engine asks for a new surface's pipelines all
+  the same, and no frame waits for them. Dropped in the cloud on 12-21 (lavapipe compiles at the draw),
+  measured on the A56: longest frame 10.3 s to 4.7 s, city built 4.5 s sooner; on every launch it cost
+  5.5 s with the pipelines kept, so later launches and Metal draw the city as before.

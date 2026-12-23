@@ -576,15 +576,35 @@ func _check_render_extras() -> void:
 	# The warm-up starts in the light the city will have (ADR-0028, 2026-12-21): the level and the hour are
 	# on, and the camera placed, before the view is handed over; and its frames take a bounded share.
 	var light := build.find("tod.warm(quality, flags)")
-	var hand := build.find("LoadYield.warm_view = sv")
+	var hand := build.find("LoadYield.warm_start(sv)")
 	if light < 0 or hand < light or hand > build.find("_load_mark(0.26)"):
 		problems.append("render extras: main.gd _build_world does not set the launch's light before it hands the view to the warm-up")
+	_check_first_launch()
 	for ms: int in [0, 5, 17, 40, 200, 5000]:
 		var gap := LoadYield.gap_after(ms)
 		if gap < LoadYield.GAP_MS or gap > LoadYield.GAP_MAX_MS or (ms * LoadYield.WORK_SHARE < LoadYield.GAP_MAX_MS and gap < ms * LoadYield.WORK_SHARE):
 			problems.append("loading bar: %d ms of work after a frame of %d ms" % [gap, ms])
 	print("render extras: no pipeline-clearing call on a level applied twice (%d levels x 4 override sets, phone and Mac), %d genuine filter changes, one owner in %d scripts, applied before the warm-up" % [
 			Tiers.QUALITY.size(), applied, scripts.size()])
+
+
+## The empty warm-up view (load_yield.gd `_away`, 2026-12-23) is for a launch with no saved pipelines
+## only: with them kept it cost the Samsung A56 5.5 s a launch. It is gone once the city is looked at.
+func _check_first_launch() -> void:
+	if not LoadYield.first_launch("vulkan", 0) or LoadYield.first_launch("vulkan", 1) or LoadYield.first_launch("metal", 0):
+		problems.append("loading bar: the empty warm-up view is not for a launch without saved Vulkan pipelines alone")
+	for first: bool in [true, false]:
+		var hidden := SubViewport.new()
+		LoadYield._first = first
+		LoadYield.warm_start(hidden)
+		if hidden.get_child_count() != (1 if first else 0) or LoadYield.warm_view != hidden:
+			problems.append("loading bar: %s launch's warm-up has %d empty cameras" % ["the first" if first else "a later", hidden.get_child_count()])
+		LoadYield.warm_look()
+		if LoadYield._away != null:
+			problems.append("loading bar: the warm-up still looks at nothing after warm_look")
+		LoadYield.warm_view = null
+		hidden.free()
+	LoadYield._first = false
 
 
 func _gd_files(dir: String, out: Array[String]) -> void:
