@@ -62,6 +62,10 @@ var detoured := false
 ## A story passenger's question answered the way they liked (taxi_stories.json `star`): +0.5 once.
 var chatted := false
 var early := false
+## The soft seat (upgrades.gd GEAR): the ride's first driving mistake costs nothing. `cushioned` is true
+## from the moment it was used.
+var cushion := false
+var cushioned := false
 var _drive_at := -INF
 
 
@@ -79,6 +83,7 @@ func begin(eta_seconds: float, from := START) -> void:
 	detoured = false
 	chatted = false
 	early = false
+	cushioned = false
 	_drive_at = -INF
 
 
@@ -98,6 +103,10 @@ func tick(dt: float) -> bool:
 func drive_event(kind: String, amount: float) -> bool:
 	var limit: float = {"bump": BUMP_FREE, "brake": BRAKE_FREE, "corner": CORNER_FREE}.get(kind, INF)
 	if amount <= limit or clock - _drive_at < DRIVE_GAP or drive >= DRIVE_CAP:
+		return false
+	if cushion and not cushioned:
+		cushioned = true
+		_drive_at = clock
 		return false
 	drive = minf(DRIVE_CAP, drive + DRIVE_STEP)
 	_drive_at = clock

@@ -26,6 +26,7 @@ extends SceneTree
 ##   godot --headless --fixed-fps 60 --path game --script res://tools/check_ride_play.gd
 
 const Rides := preload("res://scripts/rides.gd")
+const Messages := preload("res://scripts/messages.gd")
 const TimeOfDay := preload("res://scripts/time_of_day.gd")
 const Activity := preload("res://scripts/activity.gd")
 const Activities := preload("res://scripts/activities.gd")
@@ -71,6 +72,7 @@ const GATES := ["flying", "away", "mission", "water", "rescue target", "rescue o
 
 class PlayWallet extends Fakes.Wallet:
 	var all_seen := false
+	var tune := {}
 	func seen(_cell: int) -> bool:
 		return all_seen
 
@@ -1783,6 +1785,17 @@ func _e_driving(n: int) -> void:
 	_secs(3.1)
 	_ok(q.drive_toasts == 2 and _toast_n() == toasts + 2 and _last_toast() == "−½ ★ · stłuczka" and hud.count == "★★★★ 4,0",
 			"two bumps 5.1 s apart, two toasts: %s / %d / %s" % [_last_toast(), q.drive_toasts, hud.count])
+	# Mirek's soft seat: the first bump is free and says so at once, over the passenger's crash line.
+	r = _ride_ready(n, {"setup": func() -> void: wallet.tune = {"seat": 1}})
+	toasts = _toast_n()
+	_bump(12.0)
+	_frame()
+	_ok(hud.count == "★★★★★ 5,0" and _toast_n() == toasts + 1 and hud.toast_priority >= Messages.QUEST_LINE,
+			"the soft seat's bump: %s, %d toasts, rank %d" % [hud.count, _toast_n() - toasts, hud.toast_priority])
+	_secs(5.1)
+	_bump(7.0)
+	_frame()
+	_ok(hud.count == "★★★★½ 4,5", "the soft seat took a second bump: %s" % hud.count)
 	# A second bump 4.9 s after the first costs nothing.
 	r = _ride_ready(n)
 	_bump(7.0)
