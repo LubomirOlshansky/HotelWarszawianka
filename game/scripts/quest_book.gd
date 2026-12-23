@@ -278,9 +278,6 @@ static func tabs(f: Dictionary) -> Array[Dictionary]:
 				t["items"] = _stories(f.get("stories", []), car, str(f.get("tracked", "")), f.get("jobs", {}))
 				t["head"] = words("stories_head") if bool(f.get("friends", true)) else words("friends_wait")
 				for it: Dictionary in t["items"]:
-					if str(it["id"]).trim_prefix("story_") in HELI_LINES:
-						it["new"] = false  # NEW stands on its row under HELIKOPTER
-				for it: Dictionary in t["items"]:
 					t["new"] = int(t["new"]) + (1 if bool(it["new"]) else 0)
 			"jobs":
 				t["items"] = _jobs(f.get("entries", []), car, str(f.get("tracked", "")), f.get("jobs", {}), f.get("chairs", {}))
@@ -293,8 +290,6 @@ static func tabs(f: Dictionary) -> Array[Dictionary]:
 			"heli":
 				t["items"] = _heli_lines(f.get("stories", []), car, str(f.get("tracked", "")), f.get("jobs", {}))
 				t["head"] = words("heli_head")
-				for it: Dictionary in t["items"]:
-					t["new"] = int(t["new"]) + (1 if bool(it["new"]) else 0)
 			"rivals":
 				t["items"] = _rivals(f.get("rivals", []), f.get("final", []), bool(f.get("night", false)), f.get("entries", []), car)
 				var tracked := str(f.get("tracked", ""))
@@ -321,7 +316,35 @@ static func tabs(f: Dictionary) -> Array[Dictionary]:
 		if (t["items"] as Array).is_empty() and not key in ALWAYS:
 			continue
 		out.append(t)
+	_new_to_twins(out)
 	return out
+
+
+## An invite's NEW mark stands on the row the menu shows (`twin`): a friend's questline that is a chapter or
+## a race has no row of its own under ZNAJOMI, so a mark left there could never be looked at and cleared.
+static func _new_to_twins(tabs_list: Array) -> void:
+	for t: Dictionary in tabs_list:
+		if str(t["key"]) != "stories":
+			continue
+		for it: Dictionary in t["items"]:
+			var other := twin(tabs_list, str(it["id"]))
+			if not bool(it["new"]) or other == str(it["id"]):
+				continue
+			it["new"] = false
+			t["new"] = int(t["new"]) - 1
+			var at := find(tabs_list, other)
+			for home: Dictionary in tabs_list:
+				if str(home["key"]) == str(at[0]):
+					home["items"][int(at[1])]["new"] = true
+					home["new"] = int(home["new"]) + 1
+
+
+## The questline (story_quests.gd id) behind the row `id`, whichever of its rows it is; any other row is itself.
+static func line_id(id: String) -> String:
+	for prefix: String in ["story_", "arc_", "race_", "heli_"]:
+		if id.begins_with(prefix):
+			return id.trim_prefix(prefix)
+	return id
 
 
 ## How many things the QUESTS button counts as new (questlines invited and not opened here yet).
@@ -355,7 +378,7 @@ static func find(tabs_list: Array, id: String) -> Array:
 static func groups(tabs_list: Array) -> Array:
 	var out: Array = []
 	for t: Dictionary in tabs_list:
-		if str(t["key"]) == "collection" or (t["items"] as Array).is_empty():
+		if str(t["key"]) == "collection" or shown(tabs_list, t).is_empty():
 			continue
 		if str(t["key"]) == "steps":
 			out.push_front(t)
@@ -714,7 +737,7 @@ static func _race_lines(stories: Array, car: Vector2, tracked: String, jobs: Dic
 		for it: Dictionary in _stories([s], car, tracked, jobs):
 			it["id"] = "race_" + id
 			it["tab"] = "rivals"
-			it["new"] = false  # NEW is counted once, on the friend's row
+			it["new"] = false  # NEW is counted once: `_new_to_twins` brings it here from the friend's row
 			open.append(it)
 	return open + locked
 
@@ -729,6 +752,7 @@ static func _heli_lines(stories: Array, car: Vector2, tracked: String, jobs: Dic
 			for it: Dictionary in _stories([s], car, tracked, jobs):  # none while it is locked
 				it["id"] = "heli_" + id
 				it["tab"] = "heli"
+				it["new"] = false  # `_new_to_twins` brings it here from the friend's row
 				out.append(it)
 	return out
 
