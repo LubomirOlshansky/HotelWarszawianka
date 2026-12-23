@@ -592,6 +592,10 @@ def main(src, trees_src, dst, extras_src=None, more_src=None, corner_rules=None)
     # runs on a baked map). After lane_tapers: the corridors take the roads' final widths.
     import road_profiles
     print("road_profiles: " + road_profiles.apply(out, map_dir))
+    # Karowa's bridge and both its roads at their surveyed widths, with the kerbs, paint, forecourt and
+    # pit (F, 2026-12-22, tools/karowa_road.py; the same code runs on a baked map). Before lane_links.
+    import karowa_road
+    print("karowa_road: " + karowa_road.apply(out, map_dir))
     # Where streets cross the Ochota cutting (F, 2026-11-16): Plac Zawiszy's narrow decks made one slab
     # over the line, Żelazna's deck over the tunnel's roof made a ground street again
     # (tools/rail_covers.py; the same code runs on a baked map).
