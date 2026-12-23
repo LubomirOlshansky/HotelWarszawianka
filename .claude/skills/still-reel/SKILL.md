@@ -97,8 +97,8 @@ Ledger: `/mnt/project-files/<reel>/shots.md` (place, x, z, cells, status, owner,
 
 **What F is shown: always these two pictures of a place** (F, 2026-12-23), also when a fix is shown again.
 
-1. *What is what*: F's own screenshot, the same frame with a number on every building we named, and the names, so F can say
-   "number 9". Positions come from `frame.json` (`px`), names from the ledger; check each tag sits on its house. About 15 to 20 rows.
+1. *What is what*: F's own screenshot and the new frame, **both with the same numbers** (F, 2026-12-23: "why not on the old one?"),
+   and the names, so F can say "number 9". Positions come from `frame.json` (`px`), names from the ledger; check each tag sits on its house in both (` @ U V` moves it on the screenshot, ` @ -` leaves it out). About 15 to 20 rows.
 2. *Before, after, real*: before, after and the real place from the same camera ("so that I see how it looks in life").
 
 ```zsh

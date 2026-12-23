@@ -35,9 +35,10 @@ behind a roof, trees. --game takes the picture to judge (a scout still) when it 
 camera, side by side. --note says what is out of date in the real view (3D Tiles can be years old).
 It holds Google imagery with its credit line: F's private project only, never the repo or a public place.
 
---numbered makes the other picture F is shown of a place: F's own screenshot, the same frame with a number
-on every building we named, and the names. KEY.txt has one line a building, "U V name", U and V the
-label's place as shares of the frame (frame.json's `px`), numbered from the top of the file.
+--numbered makes the other picture F is shown of a place: F's own screenshot and the same frame, both with the
+same number on every building we named, and the names. KEY.txt has one line a building, "U V name", U and V
+the label's place as shares of the frame (frame.json's `px`), numbered from the top of the file. End a line
+with " @ U V" when the building sits elsewhere on the screenshot, or " @ -" when it wasn't there yet.
 
 Status is a proposal, checked by eye on the scout still:
     READY   a model of its own with a 3D Tiles spec and a night check
@@ -556,17 +557,19 @@ def triple(path, before, after, real, title="", note="", ratio=0.5625):
 
 
 def read_key(text):
-    """The rows of a key file: (u, v, name)."""
+    """The rows of a key file: (u, v, name, where on the old screenshot or None when it isn't there)."""
     rows = []
     for line in text.splitlines():
         if line.strip() and not line.startswith("#"):
             u, v, name = line.split(None, 2)
-            rows.append((float(u), float(v), name.strip()))
+            name, _, old = (part.strip() for part in name.partition(" @ "))
+            new = (float(u), float(v))
+            rows.append(new + (name, None if old == "-" else tuple(map(float, old.split())) if old else new))
     return rows
 
 
 def numbered(path, shot, frame, rows, title="", ratio=0.5625):
-    """F's screenshot, the same frame with a number on each named building, and the names."""
+    """F's screenshot and the same frame, both with a number on each named building, and the names."""
     from PIL import Image, ImageDraw, ImageFont
     w, gap, top = 1080, 24, 130
     h = round(w / ratio)
@@ -579,14 +582,16 @@ def numbered(path, shot, frame, rows, title="", ratio=0.5625):
     def tag(x, y, n):
         d.ellipse((x - 31, y - 31, x + 31, y + 31), fill=(20, 60, 170), outline="white", width=4)
         d.text((x, y), str(n), fill="white", font=font(38), anchor="mm")
-    for i, (words, src) in enumerate((("YOUR SCREENSHOT", shot), ("WHAT IS WHAT", frame))):
+    for i, (words, src) in enumerate((("YOUR SCREENSHOT", shot), ("NEW PICTURE", frame))):
         im.paste(fitted(src, ratio, w), (i * (w + gap), top))
         d.text((i * (w + gap) + w / 2, top / 2), words, fill="white", font=font(60), anchor="mm")
     x0 = 2 * (w + gap)
     d.text((x0 + 20, top / 2), title, fill=(255, 214, 120), font=font(56), anchor="lm")
     step = min(96, h / max(1, len(rows)))
-    for n, (u, v, name) in enumerate(rows, 1):
-        tag(w + gap + min(w - 36, max(36, u * w)), top + min(h - 36, max(36, v * h)), n)
+    for n, (u, v, name, old) in enumerate(rows, 1):
+        for x, at in ((0, old), (w + gap, (u, v))):
+            if at:
+                tag(x + min(w - 36, max(36, at[0] * w)), top + min(h - 36, max(36, at[1] * h)), n)
         y = top + step * (n - 0.5)
         tag(x0 + 50, y, n)
         size = 44
@@ -667,7 +672,9 @@ def selftest():
     want(compare_sheet(f, "x").count("| OPEN |") == CELLS[0] * CELLS[1], "every cell waits for a verdict")
     want(not may_hold_google(os.path.join(ROOT, "docs", "x.jpg")), "Google imagery is refused in the repository")
     want(may_hold_google(os.path.join(ROOT, "refs", "a", "x.jpg")), "refs/ may hold Google imagery")
-    want(read_key("# x\n0.5 0.25 Hotel Bristol\n") == [(0.5, 0.25, "Hotel Bristol")], "a key row is a place and a name")
+    want(read_key("# x\n0.5 0.25 Hotel Bristol\n") == [(0.5, 0.25, "Hotel Bristol", (0.5, 0.25))], "a key row is a place and a name")
+    want([row[3] for row in read_key("0.5 0.25 A @ 0.4 0.3\n0.5 0.25 B @ -\n")] == [(0.4, 0.3), None],
+         "a key row can sit elsewhere on the old screenshot, or not be there")
     import promo_shot
     stamp = {"x": 1, "y": 2, "z": 3, "yaw": 4, "tilt": 20, "frame_m": 100, "hour": None, "date": None, "rain": False}
     want("--camview=0" in promo_shot.flags(stamp).split(), "a shot's flags hold the pitch against other driving views")
