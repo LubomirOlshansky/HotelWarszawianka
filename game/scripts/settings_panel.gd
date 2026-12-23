@@ -137,8 +137,9 @@ const AUTO_OFF_ON := [["Auto", "Auto"], ON_OFF[0], ON_OFF[1]]
 const RIVALS := [["Luzik", "Easier"], ["Normalnie", "Normal"], ["Ostro", "Harder"]]
 ## F 2026-11-17: DEV's camera view (settings.gd `camera_view`).
 const CAMERA_VIEW := [["Normalny", "Normal"], ["Z góry", "Top"], ["Z lotu", "Aerial"], ["Rising", "Rising"], ["Top+", "Top+"]]
-## F 2026-12-22: DEV's street-level views (eye_view.gd `pick`): off, behind the car, from inside it.
-const STREET_CAM := [ON_OFF[0], ["Za autem", "Behind"], ["Z kabiny", "Inside"]]
+## F 2026-12-22: DEV's street-level views (eye_view.gd `pick`): off, behind the car, from inside
+## it, high behind it (F 2026-12-23).
+const STREET_CAM := [ON_OFF[0], ["Za autem", "Behind"], ["Z kabiny", "Inside"], ["Wysoko", "High"]]
 ## grades.gd SETTING, in its order.
 const GRADE := [["Natura", "Natural"], ["Neon", "Neon"], ["Klasyk", "Classic"], ["Taco", "Taco"]]
 ## F (2026-11-07): the camera's angle over the ground (30° the default); 2026-11-24 a fourth choice,

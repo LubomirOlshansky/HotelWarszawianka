@@ -1,6 +1,7 @@
 extends RefCounted
 ## The street-level cameras (DEV → "Widok z ulicy (test)", F 2026-12-22, an experiment): a low chase
-## camera behind the car (follow_camera.gd VIEW_CHASE) and the driver's own eyes (VIEW_CABIN), both
+## camera behind the car (follow_camera.gd VIEW_CHASE), the driver's own eyes (VIEW_CABIN) and a high
+## camera behind the car that looks down the road (VIEW_HIGH, F 2026-12-23, after the game #DRIVE), all
 ## through a perspective lens on the game's one camera.
 ##
 ## main.gd's `_update_camera` runs the follow camera as ever (its yaw, focus and view size feed the
@@ -22,12 +23,23 @@ const BACK := 7.2
 const UP := 3.1
 const DOWN := 12.0
 const CHASE_FOV := Vector2(50.0, 62.0)
+## The high camera, measured on a #DRIVE frame: the car 1/6 of the picture's height wide, two thirds of
+## the way down, the horizon near the top. Its lens never widens: nothing pulls away from the car.
+const HIGH_BACK := 10.2
+const HIGH_UP := 5.8
+const HIGH_DOWN := 17.0
+const HIGH_FOV := 50.0
+## Under a deck it comes down to the low camera's place, at this rate (1/s): the decks are not solid, so
+## the walls' ray can't tell it.
+const DUCK_RATE := 5.0
 ## The driver's lens and how far it looks down.
 const CABIN_FOV := Vector2(56.0, 64.0)
 const CABIN_DOWN := 4.0
 ## How far the lens sees (m), by quality (tiers.gd LOW .. EXPERIMENTAL). post.gdshader fades the last
 ## half of it into the sky, so nothing is seen cut off.
 const SIGHT: Array[float] = [260.0, 340.0, 480.0, 600.0, 680.0]
+## The high camera looks down, so the road leaves the picture sooner: a shorter sight draws less.
+const HIGH_SIGHT: Array[float] = [180.0, 230.0, 300.0, 380.0, 440.0]
 ## The sun's shadow map covers this far from the lens (the follow camera's covers its whole depth).
 const SHADOW_FAR := 110.0
 ## The solid classes (solidity.gd) that push the chase camera in: what the eye can't stand inside. A
@@ -43,7 +55,8 @@ const HEIGHT_RATE := 9.0
 ## Whether the lens is on the camera now.
 var on := false
 var _mode := -1
-var _back := BACK
+var _back := 1.0  ## the share of the way back to its place the camera stands at
+var _duck := 0.0  ## 0 the high camera at its height, 1 down at the low one's place
 var _y := INF
 var _far_shadow := 900.0
 var _cabin: Cabin
@@ -53,12 +66,12 @@ var _before := FollowCamera.VIEW_NORMAL
 var _ray := PhysicsRayQueryParameters3D.new()
 
 
-## The camera view for the DEV row's `choice` (0 off, 1 chase, 2 cabin); off goes back to the view
+## The camera view for the DEV row's `choice` (0 off, 1 chase, 2 cabin, 3 high); off goes back to the view
 ## the player had (`now`: the one set).
 func pick(choice: int, now: int) -> int:
 	if now < FollowCamera.VIEW_CHASE:
 		_before = now
-	return _before if choice <= 0 else mini(FollowCamera.VIEW_CHASE + choice - 1, FollowCamera.VIEW_CABIN)
+	return _before if choice <= 0 else mini(FollowCamera.VIEW_CHASE + choice - 1, FollowCamera.VIEW_HIGH)
 
 
 ## The follow camera's yaw this frame (degrees): the driver looks where the car points, and a view just
@@ -66,7 +79,7 @@ func pick(choice: int, now: int) -> int:
 func yaw_now(mode: int, yaw: float, heading: float) -> float:
 	var fresh := mode != _mode
 	_mode = mode
-	return heading if mode == FollowCamera.VIEW_CABIN or (fresh and mode == FollowCamera.VIEW_CHASE) else yaw
+	return heading if mode == FollowCamera.VIEW_CABIN or (fresh and mode >= FollowCamera.VIEW_CHASE) else yaw
 
 
 ## A point's place in the camera's picture. A lens mirrors what lies behind it into the picture: that
@@ -94,41 +107,45 @@ func release(cam: Camera3D, sun: DirectionalLight3D) -> void:
 
 
 ## The lens for this frame. `yaw`: the follow camera's (degrees). `quality`: the tier's index.
-func place(cam: Camera3D, sun: DirectionalLight3D, car: Node3D, mode: int, yaw: float, quality: int, dt: float) -> void:
+## `under`: a deck stands over the car.
+func place(cam: Camera3D, sun: DirectionalLight3D, car: Node3D, mode: int, yaw: float, quality: int, dt: float, under := false) -> void:
 	on = true
 	_far_shadow = sun.directional_shadow_max_distance
 	sun.directional_shadow_max_distance = SHADOW_FAR
 	cam.projection = Camera3D.PROJECTION_PERSPECTIVE
-	cam.far = SIGHT[clampi(quality, 0, SIGHT.size() - 1)]
+	var high := mode == FollowCamera.VIEW_HIGH
+	cam.far = (HIGH_SIGHT if high else SIGHT)[clampi(quality, 0, SIGHT.size() - 1)]
+	_duck = lerpf(_duck, float(under), 1.0 - exp(-DUCK_RATE * dt)) if high else 1.0
 	var fast := clampf(absf(car.forward_speed) / maxf(car.max_speed * car.top_mult, 1.0), 0.0, 1.0)
 	# The ROWERILO bike has no cabin: the rider is seen from behind.
 	if mode == FollowCamera.VIEW_CABIN and car.model != "bike":
 		_place_inside(cam, car, fast)
 	else:
-		_place_behind(cam, car, yaw, fast, dt)
+		_place_behind(cam, car, yaw, fast, high, dt)
 
 
-func _place_behind(cam: Camera3D, car: Node3D, yaw: float, fast: float, dt: float) -> void:
+func _place_behind(cam: Camera3D, car: Node3D, yaw: float, fast: float, high: bool, dt: float) -> void:
 	var at := car.get_global_transform_interpolated().origin
 	_y = at.y if absf(at.y - _y) > 3.0 else lerpf(_y, at.y, 1.0 - exp(-HEIGHT_RATE * dt))
 	at.y = _y
-	var basis := Basis.from_euler(Vector3(deg_to_rad(-DOWN), deg_to_rad(yaw), 0.0))
+	var basis := Basis.from_euler(Vector3(deg_to_rad(-lerpf(HIGH_DOWN, DOWN, _duck)), deg_to_rad(yaw), 0.0))
 	var away := Vector3(basis.z.x, 0.0, basis.z.z).normalized()
 	var from := at + Vector3.UP * 1.3
-	var reach := away * BACK + Vector3.UP * (UP - 1.3)
-	var room := _room(cam, car, from, reach)
-	_back = minf(room, move_toward(_back, room, BACK_OFF * dt))
+	var back := lerpf(HIGH_BACK, BACK, _duck)
+	var reach := away * back + Vector3.UP * (lerpf(HIGH_UP, UP, _duck) - 1.3)
+	var room := _room(cam, car, from, reach, back)
+	_back = minf(room, move_toward(_back, room, BACK_OFF / back * dt))
 	cam.near = 0.3
-	cam.fov = lerpf(CHASE_FOV.x, CHASE_FOV.y, fast)
-	cam.global_transform = Transform3D(basis, from + reach * (_back / BACK))
+	cam.fov = HIGH_FOV if high else lerpf(CHASE_FOV.x, CHASE_FOV.y, fast)
+	cam.global_transform = Transform3D(basis, from + reach * _back)
 
 
-## How far back (m, of BACK) the camera can stand before a wall.
-func _room(cam: Camera3D, car: Node3D, from: Vector3, reach: Vector3) -> float:
+## The share of `reach` (`back` m along the ground) the camera can stand at before a wall.
+func _room(cam: Camera3D, car: Node3D, from: Vector3, reach: Vector3, back: float) -> float:
 	var space := cam.get_world_3d().direct_space_state
 	var skip: Array[RID] = [(car as CollisionObject3D).get_rid()]
 	_ray.from = from
-	_ray.to = from + reach * ((BACK + WALL_GAP) / BACK)
+	_ray.to = from + reach * ((back + WALL_GAP) / back)
 	for i in 6:
 		_ray.exclude = skip
 		var hit := space.intersect_ray(_ray)
@@ -136,9 +153,9 @@ func _room(cam: Camera3D, car: Node3D, from: Vector3, reach: Vector3) -> float:
 			break
 		if StringName(str((hit["collider"] as Object).get_meta("solid", ""))) in WALLS:
 			var share := from.distance_to(hit["position"]) / reach.length()
-			return clampf(share * BACK - WALL_GAP, LEAST_BACK, BACK)
+			return clampf(share - WALL_GAP / back, LEAST_BACK / back, 1.0)
 		skip.append(hit["rid"])
-	return BACK
+	return 1.0
 
 
 func _place_inside(cam: Camera3D, car: Node3D, fast: float) -> void:

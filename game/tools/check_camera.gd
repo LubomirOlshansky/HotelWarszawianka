@@ -338,6 +338,23 @@ func _street_views() -> void:
 	_expect(absf(at.x - 0.5) < 0.02 and at.y > 0.5 and at.y < 0.8, "the car stands low in the middle of the chase view (%s)" % at)
 	var ahead := cam.unproject_position(Vector3(0.0, 0.0, -80.0)) / size
 	_expect(ahead.y > 0.15 and ahead.y < 0.5, "80 m of road ahead stand in the chase view (%s)" % ahead)
+	# The high view: the car at least 1/8 of the picture's height wide, in the lower middle, the same size
+	# flat out, the horizon in the picture; under a deck it comes down to the low one's height.
+	eyes.release(cam, sun)
+	for speed: float in [0.0, car.max_speed]:
+		car.forward_speed = speed
+		eyes.place(cam, sun, car, FollowCamera.VIEW_HIGH, 0.0, 2, 1.0)
+		var mid := cam.unproject_position(car.global_position + Vector3.UP * 0.7) / size
+		var wide := (cam.unproject_position(car.global_position + Vector3.RIGHT * 0.85).x - cam.unproject_position(car.global_position + Vector3.LEFT * 0.85).x) / size.y
+		_expect(absf(mid.x - 0.5) < 0.02 and mid.y > 0.55 and mid.y < 0.8, "the car stands low in the middle of the high view (%s)" % mid)
+		_expect(wide > 0.125, "the car is large in the high view at %.0f m/s (%.3f of the height)" % [speed, wide])
+		_expect(cam.unproject_position(Vector3(0.0, 0.0, -200.0)).y > size.y * 0.05, "200 m of road ahead stand in the high view")
+		eyes.release(cam, sun)
+	car.forward_speed = 0.0
+	eyes.place(cam, sun, car, FollowCamera.VIEW_HIGH, 0.0, 2, 5.0, true)
+	_expect(cam.global_position.y - car.global_position.y < EyeView.UP + 0.1, "under a deck the high view comes down (%.1f m)" % (cam.global_position.y - car.global_position.y))
+	eyes.release(cam, sun)
+	eyes.place(cam, sun, car, FollowCamera.VIEW_CHASE, 0.0, 2, 5.0)
 	var open := cam.global_position.distance_to(car.global_position)
 	var right := eyes.spot(cam, Vector3(40.0, 0.0, 60.0))
 	_expect(right.x > size.x, "a target behind on the right points off the right edge (%s)" % right)
@@ -378,7 +395,7 @@ func _street_views() -> void:
 			and is_equal_approx(eyes.yaw_now(FollowCamera.VIEW_CABIN, 10.0, 80.0), 80.0), "the chase view starts behind the car and then follows it, the driver's is locked to its heading")
 	_expect(EyeView.new().pick(0, FollowCamera.VIEW_CHASE) == FollowCamera.VIEW_NORMAL, "a street-level view kept from the last launch goes off to the fixed view, not the rising one")
 	_expect(eyes.pick(1, FollowCamera.VIEW_NORMAL) == FollowCamera.VIEW_CHASE and eyes.pick(2, FollowCamera.VIEW_CHASE) == FollowCamera.VIEW_CABIN
-			and eyes.pick(0, FollowCamera.VIEW_CABIN) == FollowCamera.VIEW_NORMAL, "the DEV row switches, and off gives the old view back")
+			and eyes.pick(3, FollowCamera.VIEW_CABIN) == FollowCamera.VIEW_HIGH and eyes.pick(0, FollowCamera.VIEW_HIGH) == FollowCamera.VIEW_NORMAL, "the DEV row switches, and off gives the old view back")
 	world.free()
 
 

@@ -147,6 +147,9 @@ const VIEW_TOP_FOLLOW := 4
 ## perspective lenses that eye_view.gd puts on after this camera's step (which goes on as VIEW_NORMAL).
 const VIEW_CHASE := 5
 const VIEW_CABIN := 6
+## The same row's third choice (F 2026-12-23, after the game #DRIVE): high behind the car, looking down
+## the road, the car large in the lower middle.
+const VIEW_HIGH := 7
 ## RISE_LOW 30 (F 2026-12-10: "standing we had 30, why 35?"): the classic angle at a crawl; was 35.
 const RISE_LOW := 30.0
 const RISE_HIGH := 50.0
@@ -255,7 +258,7 @@ func sighted() -> bool:
 
 ## Whether the view is one of eye_view.gd's street-level ones.
 func eyed() -> bool:
-	return mode == VIEW_CHASE or mode == VIEW_CABIN
+	return mode == VIEW_CHASE or mode == VIEW_CABIN or mode == VIEW_HIGH
 
 
 ## The camera's pitch this frame (main.gd's sign: minus degrees over the ground): the rising

@@ -7114,7 +7114,7 @@ func _update_camera(dt: float) -> void:
 	var driving := not cinematic and not flying and not top_down and (boat_race == null or not boat_race.boating())
 	cam.far = _camera_far(maxf(CAMERA_DISTANCE, cam.size * 1.6), size, driving)
 	if driving and fcam.eyed():
-		eyes.place(cam, sun, car, fcam.mode, cam_yaw, quality, dt)
+		eyes.place(cam, sun, car, fcam.mode, cam_yaw, quality, dt, _deck_hid)
 
 
 ## --cams: camera `i` of the list becomes the free camera (what it leaves out stays the run's).
