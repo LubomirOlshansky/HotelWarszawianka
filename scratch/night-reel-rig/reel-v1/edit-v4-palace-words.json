@@ -1,5 +1,5 @@
 {
- "note": "edit-v4-palace.json with our own words; line 1 sits between the trees and the car (y 1080).",
+ "note": "edit-v4-palace.json with our own words; line 1 sits on the empty road under the car in both of its shots (y 1430).",
  "fps": 30,
  "seconds": 24.47,
  "song_start": 6.5,
@@ -136,7 +136,7 @@
   {
    "from": 0.14,
    "to": 2.54,
-   "y": 1080,
+   "y": 1430,
    "pl": "Warszawa, druga w nocy",
    "en": "Warsaw, two in the morning",
    "type": true
