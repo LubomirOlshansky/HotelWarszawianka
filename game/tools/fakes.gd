@@ -225,9 +225,13 @@ class Hud extends CanvasLayer:
 		return vehicle_locked
 
 	# 2 is Messages.INFO, hud.gd's default.
-	func toast(a: String, b := "", _priority := 2, _objective_id := "", _resume_reading := false) -> void:
+	func toast(a: String, b := "", priority := 2, _objective_id := "", _resume_reading := false) -> void:
+		toast_priority = priority
 		toasts.append(a)
 		toasts_en.append(b)
+
+	## The last toast's rank (messages.gd): below QUEST_LINE it may expire unread in a job.
+	var toast_priority := -1
 
 	## The requests to retire a toast, kept apart from the history of what was sent.
 	var dismissed_toasts: Array[String] = []
@@ -839,6 +843,12 @@ class FlatMap extends Node3D:
 
 	func in_tunnel(_x: float, _z: float, _y: float) -> bool:
 		return false
+
+	## map_builder.gd's crown grid, for the stages that keep off the trees.
+	var under_crown := false
+
+	func crown_over(_x: float, _z: float) -> bool:
+		return under_crown
 
 
 class Car extends Node3D:

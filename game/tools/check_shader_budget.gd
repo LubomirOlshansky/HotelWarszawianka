@@ -26,6 +26,9 @@ const BUILDING_SINGLE_CALLS := ["ghost_fade", "glass_wall"]
 ## W4 of the walls look (docs/design/walls-true-to-life.md 6.4): panel.gdshader keeps well under the
 ## lit budget (the panels are the one light fence; a fence that fails to link draws nothing).
 ## Świętokrzyski's profile uses the branch freed by the membrane gain. Keep the 418 baseline.
+## Shaders for filming from the project, which no exported game carries: each must be in the
+## exclude_filter of every export preset, and then no phone ever links it.
+const FILM_ONLY := ["film_car.gdshader"]
 const CAPS := {"building.gdshader": 419, "panel.gdshader": 200}
 
 var _func := RegEx.create_from_string("(?m)^[a-z][A-Za-z0-9_]*\\s+([A-Za-z_][A-Za-z0-9_]*)\\s*\\([^;{]*\\)\\s*\\{")
@@ -68,6 +71,10 @@ func _init() -> void:
 						over.append("%s has %d call sites for %s, expected one" % [label, count, callee])
 			if not source.contains("shader_type spatial"):
 				continue
+			if f in FILM_ONLY:
+				over.append_array(_shipped_in(f))
+				print("%s: videos only, left out of every export" % label)
+				continue
 			var unshaded := RegEx.create_from_string("render_mode[^;]*\\bunshaded\\b").search(source) != null
 			var budget: int = BUDGETS.get(f, UNSHADED_BUDGET if unshaded else LIT_BUDGET)
 			var cost := fragment_cost(source)
@@ -85,6 +92,19 @@ func _init() -> void:
 	else:
 		print("check_shader_budget: %d over: %s" % [over.size(), "; ".join(over)])
 		quit(1)
+
+
+## The export presets that would carry a videos-only shader.
+func _shipped_in(f: String) -> PackedStringArray:
+	var out: PackedStringArray = []
+	var cfg := ConfigFile.new()
+	if cfg.load("res://export_presets.cfg") != OK:
+		return PackedStringArray(["export_presets.cfg does not load"])
+	for s in cfg.get_sections():
+		if cfg.has_section_key(s, "exclude_filter") \
+				and not String(cfg.get_value(s, "exclude_filter")).split(",").has("shaders/" + f):
+			out.append("%s is for videos only, but export \"%s\" carries it" % [f, cfg.get_value(s, "name", s)])
+	return out
 
 
 func _glass_variant_problems(full: String, lite: String) -> PackedStringArray:

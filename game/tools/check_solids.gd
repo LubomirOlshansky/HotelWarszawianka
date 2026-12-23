@@ -289,10 +289,14 @@ const TOTAL := 43589
 ## else moves (per class against main b05e2c1): 42971 → 43555, `--record`; CI's fresh bake compares the paths.
 ## 2026-12-22 Smolna 10 rebuilt (#1867): four overlapping rectangles (16 edges) became one slab and its shop
 ## (4 + 4 edges), two faces an edge: 43555 → 43539, `--record`, the runtime and the baked sectors the same.
-## 2026-12-23 Młotek and its yard (#1884), per class against main 46fde77, all in (0, 0): walls 648 → 474 (nine wall
+## 2026-12-22 block walls fitted to their roofs (#1880): the measured walls that stood inside a fitted block are
+## dropped with their shared runs, all class lod2: (-2, 0) 4704 → 4604, (-2, 1) 8771 → 8563; those past the
+## block's outline come back as class landmark, +8 and +12 (fronts.gd `_collide_out`). Nothing else moves (per
+## class, against main 1788344d): 43555 - 308 + 20 = 43267, `--record`. Merged after #1867's -16: 43251.
+## 2026-12-23 Młotek and its yard (#1884), per class against main bdc1fa6, all in (0, 0): walls 648 → 474 (nine wall
 ## lines gone, three now low rails: city_barriers.gd SITE_WALLS), landmarks +56 (its outline and the yard's white wall 8,
-## four hedge beds and two planters 48): 43539 → 43421, `--record`; CI's fresh bake compares the paths.
-const TOTAL_TYPED := 43421
+## four hedge beds and two planters 48): 43251 → 43133, `--record`; CI's fresh bake compares the paths.
+const TOTAL_TYPED := 43133
 
 ## The kebab shops' bodies (map_builder.gd `_kebab_solid`, 8 faces each) are counted from the store table and taken
 ## off before the recorded totals, so a shop moved by its table needs no new record here (2026-12-22: 9 in SECTORS).

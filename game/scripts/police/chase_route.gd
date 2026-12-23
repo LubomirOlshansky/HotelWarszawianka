@@ -25,6 +25,7 @@ const Ladder := preload("res://scripts/ladder.gd")
 const RacePlanner := preload("res://scripts/race_planner.gd")
 const RaceSession := preload("res://scripts/race_session.gd")
 const Traffic := preload("res://scripts/traffic.gd")
+const TurnRound := preload("res://scripts/police/turn_round.gd")
 
 ## A chaser's route: once REPLAN s, its search (the distances) bounded at MAX_COST m.
 const MAX_COST := 800.0
@@ -42,6 +43,8 @@ var graph: LaneGraph
 var traffic
 ## The chase's race: its racers are the chasers on the racers' driver.
 var session: RaceSession
+## Turning round after a player who turned back (police/turn_round.gd).
+var turns := TurnRound.new()
 ## The chasers drive the racers' driver (false: the old driver, the race bench's `old`).
 var planned := true
 ## The session's goal junction now (-1: none yet).
@@ -70,6 +73,7 @@ func setup(lane_graph: LaneGraph, traffic_node, race_planner: RacePlanner) -> vo
 	session.keeps_town_traffic = true
 	session.max_cost = MAX_COST
 	session.chase_memory = true
+	turns.setup(graph, traffic)
 
 
 ## The player's street from where the car is (`p`), its heading `fwd` and its speed (m/s):
@@ -91,6 +95,12 @@ static func goal_of(lane_graph: LaneGraph, street: int, p: Vector2) -> int:
 func ask(key) -> void:
 	if not key in _asked:
 		_asked.append(key)
+
+
+## Every perception tick of a chase: the player's car at `p` on street `street` (-1: off the roads).
+func perceive(street: int, p: Vector2) -> void:
+	if goal >= 0 and traffic is Traffic and traffic.siren_way:
+		turns.tick(session.racers, street, p, graph.clock)
 
 
 ## `key` is gone (its car released).
@@ -142,6 +152,8 @@ func leave(d) -> void:
 	if r == null:
 		return
 	session.remove(r)
+	if traffic is Traffic:
+		turns.forget(d)
 	_resend.erase(r)
 	if d.active and d.plan != null and not d.route.is_empty():
 		traffic.race_to(d, d.finish, d.route)

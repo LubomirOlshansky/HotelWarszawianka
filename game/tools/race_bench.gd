@@ -1630,6 +1630,7 @@ func chase(spec: Dictionary) -> Array:
 				# police.gd's perception, 5 times a second: the player's street, each chaser's distance.
 				var hit := ChaseRoute.player_street(graph, p, Vector2(-sin(ghost.yaw), -cos(ghost.yaw)), ghost.v)
 				street = int(hit[0]) if not hit.is_empty() else -1
+				route.perceive(street, p)
 			# police.gd `_replan_one`: one chaser a frame, those that asked first, else the one due.
 			var who = route.next(chasers, t)
 			if who != null and who.active and not who.parked:

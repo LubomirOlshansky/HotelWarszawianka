@@ -220,6 +220,9 @@ const TUNE_NITRO_BURN := 2.0
 const TUNE_NITRO_KICK := 2.8
 const TUNE_NITRO_TOP := 1.08
 var grip_mult := 1.0
+## Mirek's tyres on the turn itself (upgrades.gd PARTS `turn`): grip alone only ends a slide sooner, so three
+## levels left the turning circle as it was. On `turn_pull` in every handling; slow turns keep `turn_cap`.
+var turn_mult := 1.0
 ## C1a (F 2026-11-27: "a few different cars at Mirek's, each drives its own way"): the car's own
 ## feel on top of the slider and the tuning (upgrades.gd CARS `feel`, all 1.0 for the hatch):
 ## `turn` the turning (turn limit, sideways pull, pivot), `steer` the steering's lag (more is
@@ -516,6 +519,7 @@ var _pin_at := Vector2.ZERO
 var _last_unstick := -100.0
 var _clock := 0.0
 var _body: Node3D
+var _film: Node3D = null
 ## F 2026-11-27: the TT's active spoiler (models.gd tt_spoiler), up above SPOILER_UP m/s, down
 ## below SPOILER_DOWN (the real one's two speeds, scaled to the game's), sliding in between.
 var _spoiler: MeshInstance3D
@@ -620,6 +624,8 @@ func _apply_brake_lights() -> void:
 	for m in _tails:
 		m.emission_energy_multiplier = energy
 	_night_beams.set_instance_shader_parameter(&"braking", float(brakes_on))
+	if _film != null:
+		_film.set_brake(float(brakes_on))
 
 
 ## Fit the streaks to the current model's rear lamps on the same surface as the fan.
@@ -1664,7 +1670,7 @@ func _apply_handling() -> void:
 	# as the slider lets it slide at all (b.y), so the calm half stays planted in every car.
 	var tf := float(feel.get("turn", 1.0))
 	turn_cap *= tf
-	turn_pull *= tf
+	turn_pull *= tf * turn_mult
 	pivot *= tf
 	steer_time *= float(feel.get("steer", 1.0))
 	onset = clampf(onset * float(feel.get("onset", 1.0)), 0.05, 1.0)
@@ -1774,12 +1780,19 @@ func set_feel(f: Dictionary) -> void:
 
 ## G13: the shop's tuning (upgrades.gd `stats`): multipliers on top speed, pull and grip. Grip goes
 ## on the handling profile's numbers (Cruise or Sport still decides how the car steers).
-func set_tuning(top: float, pull: float, grip_x: float, high := 1.0) -> void:
+func set_tuning(top: float, pull: float, grip_x: float, high := 1.0, turn_x := 1.0) -> void:
 	top_mult = top
 	accel_mult = pull
 	_high_tune = high
 	grip_mult = grip_x
+	turn_mult = turn_x
 	_apply_handling()
+
+
+## How much harder than the plain hatch this car corners (its own `feel.turn` and the tyres). The jobs that
+## mind a fast corner (rides.gd, jobs.gd) divide by it, or a better car would cost stars and jars.
+func corner_share() -> float:
+	return maxf(float(feel.get("turn", 1.0)) * turn_mult, 1.0)
 
 
 ## The DEV „Strojenie jazdy" tuning (see `tune`; feel_tune.gd): {} puts today's car back.
@@ -1801,8 +1814,28 @@ func set_model(id: String) -> void:
 		(_body.get_child(2) as MeshInstance3D).mesh = m[2]
 		_fit_night_beams(m[2])
 		_fit_spoiler(_body)
+		_fit_film()
 	if _neon_pad != null:
 		_neon_pad.visible = neon and model != "bike"  # no underglow under the ROWERILO bike
+
+
+## Videos only (--film-car): film_car.gd's close-up Bolonez over the game's own body, which stays
+## hidden under it and keeps lending the beams and lamps their shapes.
+func _fit_film() -> void:
+	if not Models.film_body and _film == null:
+		return
+	# An exported game leaves film_car.gd out (export_presets.cfg): it films from the project only.
+	var want := Models.film_body and model == "bolonez" and ResourceLoader.exists("res://scripts/film_car.gd")
+	if want and _film == null:
+		_film = (load("res://scripts/film_car.gd") as GDScript).make(paint, paint_glow)
+		_body.add_child(_film)
+	elif not want and _film != null:
+		_film.queue_free()
+		_film = null
+	elif want:
+		_film.set_paint(paint, paint_glow)
+	for i in 3:
+		(_body.get_child(i) as MeshInstance3D).visible = not want
 
 
 func _kind() -> String:
@@ -2268,6 +2301,7 @@ func set_paint(body: Color, stripes: Color, body_glow := HERO_PAINT, stripes_glo
 				Models.fin(stripe, Models.HERO, stripe_glow), _kind(), wing)[0]
 		if _body != null:
 			_fit_spoiler(_body)
+			_fit_film()
 
 
 ## G13b: two flames out of the tail, orange fading to a transparent blue-white tip, drawn like the
