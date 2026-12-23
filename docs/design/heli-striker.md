@@ -31,5 +31,5 @@ from Halina. No small talk (F: "too much text"). check_striker_lift.gd holds the
 - `activity.gd tilt()`, asked through `activities.gd tilted()` by main.gd `_view_pitch`: a mission may ask the camera to look
   further down over a place that hides its own ground. It never looks up from the player's angle.
 - `pacing.json` "striker_lift", `dialogue.json` "striker_lift", "striker_lift_halina", "striker_lift_oskar", wallet job
-  `striker_lift`, flags `--striker=call|fly|carry|pitch|late|0`, `--striker-log`.
+  `striker_lift`, flags `--striker=call|fly|carry|pitch|late|hold|dark|0`, `--striker-log`.
 - Everybody is drawn 1.8 times life: at life size a footballer is a dot from the helicopter.

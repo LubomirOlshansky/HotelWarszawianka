@@ -11,7 +11,8 @@ extends "res://scripts/activity.gd"
 ##     paid. Nothing fails: ✕ sends Oskar back to his smoothie.
 ## Result: stars for arriving, for the kick-off and for a careful flight; all three are GOLD.
 ## Flags (dev_flags.gd): --striker=call (Halina rings), --striker=fly (taken, near the club), --striker=carry
-## (hooked on), --striker=pitch (over the stadium), --striker=late (the same after the kick-off), --striker=0;
+## (hooked on), --striker=pitch (over the stadium), --striker=late (the same after the kick-off), --striker=hold (over the
+## stadium and never let down, to measure the frame), --striker=dark (the same without its two lamps), --striker=0;
 ## --striker-log.
 ## Cost: idle, the kit's call clock; on a run Oskar's 7 draw calls, the club's rug, the rope and one beacon, and the match's
 ## (stadium_match.gd) from MATCH_R on.
@@ -166,7 +167,7 @@ func setup(world: Node3D) -> void:
 
 ## The test starts, a second into the drive.
 func joined(ctx: GameCtx) -> void:
-	if _flag in ["call", "fly", "carry", "pitch", "late"]:
+	if _flag in ["call", "fly", "carry", "pitch", "late", "hold", "dark"]:
 		var focus_at: Callable = ctx.focus_at
 		get_tree().create_timer(1.0).timeout.connect(func() -> void: _test_start(focus_at))
 
@@ -182,7 +183,7 @@ func _test_start(focus_at: Callable) -> void:
 	heli.place(at, -PI * 0.5, at.y - _ground(Vector2(at.x, at.z)))
 	if _flag != "fly":
 		_hook()
-	if _flag in ["pitch", "late"]:
+	if _flag in ["pitch", "late", "hold", "dark"]:
 		var over := pitch_at + Vector3(-6.0, Heli.CRUISE, -4.0)
 		heli.place(over, -PI * 0.5, over.y - pitch_at.y)
 		sling.p = over - Vector3(0, Sling.ROPE, 0)
@@ -428,7 +429,7 @@ func _carry(dt: float) -> void:
 		heli.alt_target = Heli.CRUISE
 	if match_scene == null and d < MATCH_R:
 		_kick_up()
-	if sling.stands_on(pitch_at, DROP_R):
+	if sling.stands_on(pitch_at, DROP_R) and not _flag in ["hold", "dark"]:
 		_drop_t += dt
 		if _drop_t >= DROP_HOLD:
 			_set_down()
@@ -468,7 +469,7 @@ func _kick_up() -> void:
 	match_scene.ball_at = BALL_AT + Vector3(0, 0, 6.0)
 	_beacon.get_parent().add_child(match_scene)
 	match_scene.global_transform = StadiumMatch.frame(_grass())
-	match_scene.lamps(clock_node != null and clock_node.lit())
+	match_scene.lamps(clock_node != null and clock_node.lit() and _flag != "dark")
 
 
 func _sound(n: String, louder := 0.0) -> void:
