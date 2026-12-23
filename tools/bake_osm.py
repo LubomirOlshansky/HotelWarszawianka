@@ -595,6 +595,9 @@ def main(src, trees_src, dst, extras_src=None, more_src=None, corner_rules=None)
     # pit (F, 2026-12-22, tools/karowa_road.py; the same code runs on a baked map). Before lane_links.
     import karowa_road
     print("karowa_road: " + karowa_road.apply(out, map_dir))
+    # Karowa's park, trees and upper street (2026-12-22, tools/karowa_park.py), stamped.
+    import karowa_park
+    print("karowa_park: " + karowa_park.apply(out))
     # Where streets cross the Ochota cutting (F, 2026-11-16): Plac Zawiszy's narrow decks made one slab
     # over the line, Żelazna's deck over the tunnel's roof made a ground street again
     # (tools/rail_covers.py; the same code runs on a baked map).
