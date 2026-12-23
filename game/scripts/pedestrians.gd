@@ -154,6 +154,11 @@ var _alive := PackedByteArray()
 ## Walkers born so far (each one's look comes from it, Models.person_look).
 var _births := 0
 var _pos := PackedVector3Array()
+## 1: stands beside a car that crosses the pavement (traffic.gd `across`) until it is gone.
+var _waits := PackedByteArray()
+var _across: Array = []
+## Metres they keep from its sides.
+const ACROSS_GAP := 0.5
 var _alive_count := 0
 var _filled := false
 var _full_time := 0.0
@@ -206,6 +211,7 @@ func setup(map_node: Node3D, camera: Camera3D, traffic_node: Node3D, data: Dicti
 	traffic = traffic_node
 	if traffic != null and "walker_index" in traffic:
 		_walker_index = traffic.walker_index
+		_across = traffic.across  # the same array, kept up to date there
 		_walker_index.add_publisher(_publish_now)
 	_rng.seed = seed_value
 	var water: Array[PackedVector2Array] = []
@@ -327,6 +333,7 @@ func setup(map_node: Node3D, camera: Camera3D, traffic_node: Node3D, data: Dicti
 	_dive_o.resize(MAX)
 	_dive_yaw.resize(MAX)
 	_dive_kind.resize(MAX)
+	_waits.resize(MAX)
 	_phase.resize(MAX)
 	_alive.resize(MAX)
 	_alive.fill(0)
@@ -826,6 +833,7 @@ func _dive_from(k: int, side: Vector2, lat: float, half_w: float) -> void:
 	_dive_o[k] = Vector2(_off[k], to_o)
 	_dive_yaw[k] = atan2(-way.x, -way.y) if way.length_squared() > 0.0001 else 0.0
 	_jump[k] = 0.0
+	_waits[k] = 0
 	_dive_kind[k] = dive_kind(k, i, _umb != null and _umb.visible)
 	_buf[k * 16 + 15] = pose_alpha(_buf[k * 16 + 15], POSE_STILL)
 	dives += 1
@@ -1310,6 +1318,7 @@ func _place_walker(n: int, i: int, s: float, off: float, pos: Vector3, dir: floa
 	_off[n] = off
 	_jump[n] = 0.0
 	_dive[n] = 0.0
+	_waits[n] = 0
 	_phase[n] = _rng.randf() * TAU
 	var k := _segment_at(i, s)
 	var heading := (_pts[k + 1] - _pts[k]) * dir
@@ -1364,6 +1373,14 @@ func _walk(n: int, dt: float) -> void:
 		else:
 			_dir[n] = -_dir[n]
 			s = clampf(s, _lo[i], _hi[i])
+	if not _across.is_empty() and _jump[n] <= 0.0 and _car_in_way(_pos[n], _at(i, s, _off[n])):
+		if _waits[n] == 0:
+			_waits[n] = 1
+			_buf[n * 16 + 15] = pose_alpha(_buf[n * 16 + 15], POSE_STILL)
+		return
+	if _waits[n] == 1:
+		_waits[n] = 0
+		_buf[n * 16 + 15] = walk_alpha(_buf[n * 16 + 15])
 	_s[n] = s
 	var hop := 0.0
 	if _jump[n] > 0.0:
@@ -1380,6 +1397,23 @@ func _walk(n: int, dt: float) -> void:
 	var step := Vector2(q.x - _pos[n].x, q.y - _pos[n].z)
 	var yaw := atan2(-step.x, -step.y) if step.length_squared() > 0.000001 else 0.0
 	_write_walk_pose(n, Vector3(q.x, y, q.y), yaw)
+
+
+## A car across the pavement in the walker's next step towards it. One it has caught may walk on out.
+func _car_in_way(from: Vector3, to: Vector2) -> bool:
+	for d: Object in _across:
+		var at: Vector3 = d.pos
+		if absf(at.x - to.x) > 5.0 or absf(at.z - to.y) > 5.0 or absf(at.y - from.y) > 2.0:
+			continue
+		var fwd := Vector2(-sin(d.yaw), -cos(d.yaw))
+		var room := Vector2(d.size.x * 0.5 + ACROSS_GAP, d.length * 0.5 + ACROSS_GAP)
+		var a := Vector2(from.x - at.x, from.z - at.z)
+		var b := to - Vector2(at.x, at.z)
+		var side := absf(b.dot(fwd.orthogonal()))
+		if side < room.x and absf(b.dot(fwd)) < room.y and side < absf(a.dot(fwd.orthogonal())) \
+				and not (absf(a.dot(fwd.orthogonal())) < d.size.x * 0.5 and absf(a.dot(fwd)) < d.length * 0.5):
+			return true
+	return false
 
 
 func _write_walk_pose(n: int, pos: Vector3, yaw: float) -> void:

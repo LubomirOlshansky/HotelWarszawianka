@@ -8,6 +8,7 @@ extends SceneTree
 ##   3. with a stream of cars behind, nobody touches it and nobody brakes harder than HARDEST;
 ##   4. a player who drives by at 50 km/h is never cut off; one who slows down lets it out and is
 ##      thanked; a honk holds it; a car across the driveway stops it;
+##      a walker on the pavement waits beside a car that stands across it, and holds nothing up;
 ##   5. nothing starts while the street is hushed, and one already turning finishes;
 ##   6. one is placed ahead of a driving player, out of view, and goes back to the pool behind them.
 ## Prints "check_parking_moves: OK (...)" or the problems (exit 1).
@@ -16,6 +17,7 @@ extends SceneTree
 const Fakes := preload("res://tools/fakes.gd")
 const LaneGraph := preload("res://scripts/lane_graph.gd")
 const ParkingMoves := preload("res://scripts/parking_moves.gd")
+const Pedestrians := preload("res://scripts/pedestrians.gd")
 const Traffic := preload("res://scripts/traffic.gd")
 
 const DT := 1.0 / 60.0
@@ -45,8 +47,8 @@ func _run() -> void:
 	root.add_child(map)
 	var places := _check_list(map)
 	var out := PackedStringArray()
-	for test: Callable in [_goes_out, _in_a_stream, _player_passes, _player_lets_out, _honked, _blocked, _hushed, _chosen]:
-		out.append(test.call(map))
+	for test: Callable in [_goes_out, _in_a_stream, _player_passes, _player_lets_out, _honked, _blocked, _hushed, _chosen, _walker_waits]:
+		out.append(await test.call(map))
 		if verbose:
 			print(out[-1])
 	for p in problems.slice(0, 30):
@@ -297,6 +299,44 @@ func _blocked(map: Node3D) -> String:
 	_want(moves.gone == 1, "it stayed in the lane after the way was free")
 	_end(bits, "a blocked way")
 	return "stops for the player"
+
+
+## It stands across the footway for 20 s: the walker stops short of it, and goes on once it has gone.
+func _walker_waits(map: Node3D) -> String:
+	var bits := _street(map)
+	var moves: ParkingMoves = bits[3]
+	var m: ParkingMoves.Mover = moves.movers[0]
+	var d := m.d
+	var people := Pedestrians.new()
+	root.add_child(people)
+	people.set_process(false)
+	await people.setup(map, bits[2], bits[1], {"paths": [{"k": "foot", "p": [580, 7, 640, 7], "w": 2.0}]})
+	people._hi[0] = 60.0
+	people._place_walker(0, 0, 4.0, 0.0, Vector3(584.0, 0.0, 7.0), 1.0, 1.3)
+	var look: float = people._buf[15]
+	var stood := 0.0
+	var inside := 0
+	var t := 0.0
+	while t < 60.0 and people._pos[0].x < 606.0:
+		if t < 30.0:
+			m.hold = 0.5 if m.stage == ParkingMoves.Stage.WAIT else 0.0
+		_tick(bits)
+		for n in people.MAX:
+			if people._alive[n] == 1:
+				people._walk(n, DT)
+				people._walker_index.clear(people.WalkerIndex.Layer.PAVEMENT)
+				people._walker_index.add(people.WalkerIndex.Layer.PAVEMENT, people._pos[n])
+		stood += DT * people._waits[0]
+		var rel := Vector2(people._pos[0].x - d.pos.x, people._pos[0].z - d.pos.z).rotated(d.yaw)
+		inside += int(absf(rel.x) < d.size.x * 0.5 and absf(rel.y) < d.length * 0.5)
+		t += DT
+	_want(stood > 10.0, "a walker did not wait beside the car across the pavement (%.1f s)" % stood)
+	_want(inside == 0, "a walker was inside the car for %d frames" % inside)
+	_want(moves.gone == 1, "the waiting walker held the car up")
+	_want(people._pos[0].x >= 606.0 and is_equal_approx(people._buf[15], look), "the walker did not go on afterwards")
+	people.free()
+	_end(bits, "a walker beside it")
+	return "a walker waits %.0f s beside it" % stood
 
 
 func _touches(traffic: Traffic, d: Traffic.Driver) -> bool:

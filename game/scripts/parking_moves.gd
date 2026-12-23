@@ -40,8 +40,8 @@ const PULL := 1.9
 const BRAKE := 2.4
 const HARD := 7.0
 ## The car starts to roll when the player is this many seconds, or metres, from it.
-const ROLL_ETA := 13.0
-const ROLL_NEAR := 90.0
+const ROLL_ETA := 11.0
+const ROLL_NEAR := 75.0
 ## The player's spare time over the whole move, and the time the pull up to town speed costs them.
 const SPARE := 2.0
 const PULL_AWAY := 3.0
@@ -53,7 +53,8 @@ const LET_NEAR := 40.0
 const LET_FOR := 0.4
 ## After a honk, and after a touch, it stands this long.
 const HONK_HOLD := 6.0
-const HONK_REACH := 30.0
+## (Further than LET_NEAR, so that a honk always beats slowing for it.)
+const HONK_REACH := 50.0
 const TOUCH_HOLD := 2.5
 ## It takes a gap that makes the car behind brake this hard; after PATIENCE s, a tighter one.
 const GAP_BRAKE := 1.6
@@ -189,10 +190,11 @@ func step(dt: float) -> void:
 		_steer(m, dt, look)
 		if m.d == null:
 			movers.remove_at(i)
-	var people := false
+	traffic.across.clear()
 	for m in movers:
-		people = people or m.stage == Stage.WAIT or m.v > 0.0
-	traffic.people_wanted = people
+		if m.stage != Stage.YARD:
+			traffic.across.append(m.d)
+	traffic.people_wanted = not traffic.across.is_empty()
 	if _t < TICK:
 		return
 	_t = 0.0

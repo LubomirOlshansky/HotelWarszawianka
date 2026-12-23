@@ -1125,6 +1125,8 @@ var player_vel := Vector3.ZERO
 var player_yaw := 0.0
 ## A car that crosses a pavement asks for the people index (parking_moves.gd).
 var people_wanted := false
+## The cars that stand or roll across a pavement: walkers wait beside them (pedestrians.gd).
+var across: Array[Driver] = []
 var brake_look_cursor := 0
 var brake_lane_movers: Array[Driver] = []
 var player_on_road := true

@@ -1,0 +1,2 @@
+part: 5
+| 23zzdriveway1 | On the A56 (F's yes first), `--at=1006,-2066 --heading=57 --time=day --probe --bench-seconds=12 --traffic=busy --parking-log` with `--parking=1036,-2086@4` and then with `--parking=0`, three runs each | the scripts' time with the car coming out is at most 0.25 ms above the run without (F's limit; the cloud shows +0.13 ms while it moves); above it, `ON` in parking_moves.gd goes to false | driveway cars |
