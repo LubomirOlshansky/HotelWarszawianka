@@ -3061,6 +3061,8 @@ func _check_site(marks, map: Fakes.BuilderMap, key: String) -> void:
 			marks._run(&"_build_muzeum_etnograficzne", [s])
 		"hotel_kasztel", "hotel_canaletto", "hotel_starowka":
 			marks._run(&"_build_hotel", [s])
+		"bulwar_plac":
+			marks._run(&"_build_bulwar_plac", [s])
 	marks._id = 0
 	if key == "m10":
 		# Both roofs, on opposite sides of Stawki, must point to this site's one card.

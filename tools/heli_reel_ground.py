@@ -107,14 +107,6 @@ def _drop(flat_list, stride, spots, near=NEAR):
     return keep, gone
 
 
-def _drop_trees(trees, crowns, spots):
-    """The trees without those at `spots`, with their crown scales (changed in place) and the indexes that went."""
-    kept, gone = _drop(trees, 6, spots)
-    if crowns:
-        crowns[:] = [c for i, c in enumerate(crowns) if i not in set(gone)]
-    return kept, gone
-
-
 def _is_place(surface, kinds, at):
     return surface.get("k") in kinds and math.dist(_first(surface), at) < NEAR
 
@@ -147,19 +139,15 @@ def apply(out):
     for key, spots in GONE.items():
         out[key], went = _drop(out.get(key, []), 3, [world(*s) for s in spots])
         gone += len(went)
-    trees, crowns = out.get("trees3d", []), out.get("trees3d_crown", [])
-    new = [(t[0], t[1]) for t in TREES_NEW]
-    trees, _ = _drop_trees(trees, crowns, TREES_GONE)
-    # Its own trees go back to where they stood in the list: deska_ground also puts its trees last, and
-    # two passes that each append can never both be a fixed point (tools/check_post_passes.py).
-    trees, went = _drop_trees(trees, crowns, new)
-    at = went[0] if went else len(trees) // 6
-    trees[at * 6:at * 6] = [v for t in TREES_NEW for v in t]
-    if crowns:
-        crowns[at:at] = [100] * len(TREES_NEW)
-    out["trees3d"], out["trees3d_crown"] = trees, crowns
+    # Each of the two trees moves in place: lots.json and the pavement pits name trees by their index in
+    # this list (tools/check_lots.py, check_tree_paths.py), so nothing is taken out of it or added.
+    trees = out.get("trees3d", [])
+    for at, tree in zip(TREES_GONE, TREES_NEW):
+        for i in range(0, len(trees), 6):
+            if math.dist((trees[i], trees[i + 1]), at) < NEAR:
+                trees[i:i + 6] = tree
     out[STAMP] = VERSION
-    return f"{len(own)} surfaces, {len(promenade)} promenade lanes red, {len(lanes)} lanes in setts, {len(walks)} walkways on the steps, {gone} benches and bins out, {len(TREES_NEW)} trees in"
+    return f"{len(own)} surfaces, {len(promenade)} promenade lanes red, {len(lanes)} lanes in setts, {len(walks)} walkways on the steps, {gone} benches and bins out, {len(TREES_NEW)} trees moved"
 
 
 def check(out):

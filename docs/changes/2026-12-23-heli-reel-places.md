@@ -7,6 +7,6 @@
 
 ## Evidence
 
-Map pass `tools/heli_reel_ground.py` (stamped, a fixed point in `check_post_passes.py`). Sites `bulwar_plac`
+11 parked cars on Leszczyńska and by the church, all clear of the lanes. Map pass `tools/heli_reel_ground.py` (stamped, a fixed point in `check_post_passes.py`). Sites `bulwar_plac`
 (new), `wk_blocks_a`, `wk_blocks_b` and `elektrownia` (rebuilt). Triangles: 8,068, 14,462, 14,536 and 9,242; no new
 material.
