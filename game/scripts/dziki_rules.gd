@@ -52,9 +52,9 @@ const WINTER_RATE := 0.7
 const RAIN_RATE := 0.65
 
 ## The family's looks (boar_models.gd): a dark sow, striped light-brown piglets (warchlaki) in summer, plain
-## browner half-grown young in winter. Half again a real boar (the sow 1.1 m tall, 1.9 m long), so she reads
+## browner half-grown young in winter. Half again a real boar (the sow 1.25 m tall, 2.1 m long), so she reads
 ## at the driving zoom on a phone: at life size they were a few pixels (the city's dogs are drawn 1.35x too).
-const SOW_SCALE := 1.25
+const SOW_SCALE := 1.4
 const PIGLET_SCALE := 1.35
 const YOUNG_WINTER_SCALE := 1.8
 ## How long the models are at scale 1 (m), the sow and a young one, and the length KEEP_APART is for.
