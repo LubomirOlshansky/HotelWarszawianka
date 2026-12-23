@@ -6,3 +6,4 @@
 - fixed: the hotel tower had six columns of windows on its north and south sides, where the real one has stone fins
 - fixed: the raised beds and paths of Plac Powstańców were flat lawns with no tree
 - found: the bank's hall is shown finished; the real one is being rebuilt until 2027, so its new front should be compared again then
+- found: three older places (Skwer Złota, Plac Pięciu Rogów, Norblin's lane) have 49 solids lower than 0.9 m, which a car can climb onto and get stuck; `check_place_scripts` now counts them (`low`) and lets no new one in

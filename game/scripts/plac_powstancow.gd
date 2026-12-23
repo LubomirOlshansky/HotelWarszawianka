@@ -26,6 +26,9 @@ const STEEL := Color("#4a4f55")
 const TUBE := Color("#8693a8")
 const TIMBER := Color("#a8693c")
 const EDGE_H := 0.5
+## How high a bed's solid stands, m, over the drawn edge: the car's box starts 0.2 m up, so against a
+## solid as low as the edge the shortest way out of a touch was up, and the car ended in the plants.
+const EDGE_SOLID := 1.4
 ## The raised beds in the frame, corner by corner (OpenStreetMap's own beds; the two it has between
 ## them that are lawn in the photos stay the map's grass).
 const BEDS: Array[PackedVector2Array] = [
@@ -38,7 +41,7 @@ const BEDS: Array[PackedVector2Array] = [
 	[Vector2(89.3, 70.1), Vector2(89.3, 66.0), Vector2(94.3, 66.0), Vector2(94.3, 61.9), Vector2(100.5, 61.9), Vector2(100.5, 70.1)],
 	[Vector2(78.2, 58.3), Vector2(94.3, 58.3), Vector2(94.3, 49.0), Vector2(88.2, 49.0), Vector2(88.2, 51.6), Vector2(78.2, 51.6)],
 	[Vector2(98.0, 40.5), Vector2(98.0, 46.5), Vector2(94.3, 46.5), Vector2(94.3, 43.8), Vector2(86.9, 43.8), Vector2(86.9, 40.5)],
-	[Vector2(12.3, 48.8), Vector2(12.3, 41.4), Vector2(19.5, 41.4), Vector2(19.5, 48.8)],
+	[Vector2(12.3, 48.8), Vector2(12.3, 41.4), Vector2(17.5, 41.4), Vector2(17.5, 48.8)],  # 2 m shorter than the map's: room for a car to turn before the pergola's legs
 	[Vector2(24.8, 56.2), Vector2(24.8, 52.3), Vector2(37.9, 52.3), Vector2(37.9, 57.5)],
 ]
 ## What grows in the beds, picked clump by clump: [colour, radius, height].
@@ -157,7 +160,7 @@ func _bed(ring: PackedVector2Array, body: StaticBody3D) -> void:
 		for c in piece:
 			var p := _at(c.x, c.y)
 			pts.append(Vector3(p.x, top - EDGE_H - 0.3, p.z))
-			pts.append(Vector3(p.x, top, p.z))
+			pts.append(Vector3(p.x, top - EDGE_H + EDGE_SOLID, p.z))
 		var shape := CollisionShape3D.new()
 		var hull := ConvexPolygonShape3D.new()
 		hull.points = pts
