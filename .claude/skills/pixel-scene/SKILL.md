@@ -15,12 +15,13 @@ The cow's film (`cow_roof`, `cow_beach`, `cow_clip`) is the exception: F likes i
 
 What makes the goal film work:
 
-- **Real pixels.** Canvas 192 x 88, each pixel 8 x 8 on a 1536-wide screen, everything on that one grid: nothing rotated or scaled
-  after drawing, except a close-up that is drawn big from the start. Flat colours, one shade darker for shadow, a dark outline.
-- **Something happens in every shot.** Seven short shots in 11.7 s: he comes down on the sofa, runs, jumps a tackle, the boot hits the ball,
+- **Real pixels.** Canvas 192 x 88 (each point 4 x 4 in the player's 768 x 352), everything on that one grid: nothing rotated or scaled
+  after drawing, except a close-up that is drawn big from the start. About 25 flat colours, two tones a surface, no smoothing, one dark
+  ink line round everything that moves, a sky of 5 bands with a dithered row between them.
+- **Something happens in every shot.** Seven shots of 0.8 to 2.8 s with hard cuts, one action each: he comes down on the sofa, runs, jumps a tackle, the boot hits the ball,
   the keeper dives too late, the stand goes wild, he slides on his knees. The action is shown, not talked about.
 - **Shots change size.** Wide, wide, a boot that fills the screen, the goal, the crowd with GOOOL! across it, wide again.
-- **It moves all the time.** About 11 new pictures a second: speed lines, grass kicked up, fans that jump, confetti, a ball that spins.
+- **It moves all the time.** 12 pictures a second: speed lines, grass kicked up, fans that jump, confetti, a ball that spins.
 - **The place in a few shapes.** The Palace as a dark outline on a sunset in bands, the stadium's white wavy roof, green stands, parody
   boards round the pitch (BIEDRONIX, KEBAB FM, FROGS). The same place stays behind every wide shot.
 - **Hardly any words.** The scoreboard and one shout tell it. The joke is in the picture (a striker delivered on his sofa).
@@ -44,10 +45,16 @@ What makes the goal film work:
 
 ## 3a. Draw it by hand (new scenes)
 
-- The place first: take a game shot or a photo from the real spot, and keep only the 3-5 shapes that name it.
-- Then each figure as a set of small drawings (stand, 4-6 for a run, the jump, the fall), tried alone at 8x before the film is put together.
+`tools/pixel_scenes/draw.py` has the parts (figure, ball, letters, word, confetti, save) and `oskar.py` is the pattern (both come with the
+footballer mission's pull request).
+
+- The place first: take a game shot or a photo from the real spot, and keep only the 3-5 shapes that name it. The Palace needs its spire,
+  its side turrets and about 20 rows of sky, or it is a blob.
+- A figure is joints and angles, not separate drawings: a stride is a sine over about 5 pictures. Try each figure alone at 8x first.
+- Arms up in side view cover the face, so people who cheer face us. A thing that is missed must be missed by a clear hand's width.
+- Letters of 3 x 5 mix up M and N, K and H; a G needs an open gap or it reads as C. A ball of radius 3 or 4 needs its own simple drawing.
 - Look at a sheet with a picture from every shot, then at the moving film. A shot where nothing moves for half a second gets something.
-- Write the pictures as one numpy array per scene, (pictures, 88, 192, 3), and go on with `pack.py` in step 4 (`--fps=` when it isn't 10).
+- `pack.py --fps=12` takes the pictures as they are saved; about 130 of them take 0.3 MB. Go on with step 4 from there.
 
 ## 3b. Draw it from our 3D (the cow's film)
 
