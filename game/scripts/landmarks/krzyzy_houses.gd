@@ -97,7 +97,7 @@ const K6: PackedVector2Array = [Vector2(-101.8, 450.5), Vector2(-70.2, 450.2), V
 		Vector2(-83.1, 438.8), Vector2(-83.5, 437.2), Vector2(-97.0, 437.7), Vector2(-101.4, 439.6)]
 const K6_WING: PackedVector2Array = [Vector2(-90.5, 429.5), Vector2(-80.1, 428.0), Vector2(-78.7, 429.1), Vector2(-78.6, 438.7),
 		Vector2(-71.4, 438.3), Vector2(-72.8, 420.2), Vector2(-91.4, 423.4)]
-const K6_WALL := Color("#e6d29b")
+const K6_WALL := Color("#e2cb9b")
 const K6_TRIM := Color("#f0e4c0")
 const K6_EAVE := 22.9
 const K6_TOP := 27.5
@@ -838,6 +838,7 @@ func _m64_street() -> void:
 func _build_plac3krzyzy_16(_site: Dictionary) -> void:
 	_g = _ground_under(P16)
 	var g := _g
+	kit_flood()  # lamps under the cornice wash both fronts in the evening (2026 night photo)
 	_prism(P16, g - 0.8, g + P16_EAVE, P16_WALL, TK_CLEAR, M_STONE, M_STONE)
 	_prism(P16A, g - 0.8, g + 15.2, P16_WALL.darkened(0.04), TK_CLEAR, M_STONE, M_STONE)
 	_collide(P16)
@@ -1135,9 +1136,9 @@ func _n2_corner(edge: int) -> void:
 	for y: float in [16.2, 19.9]:
 		kit_balcony_run(0.2, width - 0.3, g + y, Rail.IRON, PAL_IRON, N2_TRIM.darkened(0.1), 0.6)
 	# The watchmaker's letters on their frame at the roof's edge.
-	_kbox(-1.8, width - 0.4, -0.62, -0.56, g + N2_EAVE + 0.55, g + N2_EAVE + 0.63, PAL_DARK_STEEL)
+	_kbox(-2.6, width - 0.3, -0.62, -0.56, g + N2_EAVE + 0.55, g + N2_EAVE + 0.63, PAL_DARK_STEEL)
 	kit_face(-0.45)
-	kit_letters("SIKOREX", width * 0.5 - 0.9, g + N2_EAVE + 0.7, 1.15, Color("#1f7a4c"), M_LAMP)
+	kit_letters("SIKOREX", width * 0.5 - 1.1, g + N2_EAVE + 0.7, 1.5, Color("#0f6b3c"), M_LAMP, true)
 	kit_face(0.0)
 
 

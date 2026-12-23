@@ -1533,8 +1533,17 @@ func _check_zones(marks, data: Dictionary) -> void:
 		problems.append("indigo: the adjoining run no longer belongs to Smolna 38")
 	if _host_at(marks, Vector2(-450.255, 240.437), {}).get("key") != "kiersnowska":
 		problems.append("brzozowski: the adjoining run no longer belongs to Bracka 18")
-	if not marks.sites.any(func(s: Dictionary) -> bool: return s["key"] == "pf_b6926"):
-		problems.append("row 76: neighbouring site pf_b6926 is missing")
+	if not marks.sites.any(func(s: Dictionary) -> bool: return s["key"] == "plac3krzyzy_16"):
+		problems.append("row 76: neighbouring site plac3krzyzy_16 is missing")
+	# Plac Trzech Krzyży: each house owns its mapped block and its measured roof (the middle of a bent
+	# outline's box falls in the yard: the old roof of Książęca 6 stood through the new one).
+	var krzyzy := {"ksiazeca_6": [Vector2(-83.21, 434.38), Vector2(-86.0, 435.35)], "nowy_swiat_2": [Vector2(-107.69, 437.04),
+			Vector2(-106.7, 436.95)], "nowy_swiat_4": [Vector2(-89.93, 408.88), Vector2(-96.4, 409.3)],
+			"plac3krzyzy_16": [Vector2(-153.0, 455.0)]}
+	for key: String in krzyzy:
+		for at: Vector2 in krzyzy[key]:
+			if not marks.replaces(at):
+				problems.append("%s: the old block or roof at %s would stay" % [key, at])
 	for at: Vector2 in [Vector2(-219.35, 165.64), Vector2(-246.72, 186.37), Vector2(-257.99, 155.35),
 			Vector2(-251.08, 149.28)]:
 		if _host_at(marks, at, {}).get("key") != "branicki_ns" or marks.keeps_lod2_roof(at):
