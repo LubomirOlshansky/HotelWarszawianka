@@ -33,6 +33,8 @@ const FILM_ONLY := ["film_car.gdshader"]
 ## glass tables cost 0.88 ms of GPU on the Galaxy A56 (2026-12-23).
 const TABLE_ROWS := 16
 const NO_GLASS := "#define NO_GLASS_TABLES\n"
+## The scripts of the same kind.
+const FILM_SCRIPTS := ["film_car.gd", "film_riders.gd"]
 const CAPS := {"building.gdshader": 419, "panel.gdshader": 200}
 
 var _func := RegEx.create_from_string("(?m)^[a-z][A-Za-z0-9_]*\\s+([A-Za-z_][A-Za-z0-9_]*)\\s*\\([^;{]*\\)\\s*\\{")
@@ -77,7 +79,7 @@ func _init() -> void:
 			if not source.contains("shader_type spatial"):
 				continue
 			if f in FILM_ONLY:
-				over.append_array(_shipped_in(f))
+				over.append_array(_shipped_in("shaders/" + f))
 				print("%s: videos only, left out of every export" % label)
 				continue
 			var unshaded := RegEx.create_from_string("render_mode[^;]*\\bunshaded\\b").search(source) != null
@@ -88,6 +90,8 @@ func _init() -> void:
 				over.append("%s %d > %d" % [label, cost, budget])
 			if CAPS.has(f) and cost >= int(CAPS[f]):
 				over.append("%s %d, its cap is under %d" % [label, cost, CAPS[f]])
+	for f: String in FILM_SCRIPTS:
+		over.append_array(_shipped_in("scripts/" + f))
 	if not GPU_QUIRKS.is_old_adreno("Adreno (TM) 642L") or not GPU_QUIRKS.is_old_adreno("adreno (tm) 642l") or GPU_QUIRKS.is_old_adreno("Adreno (TM) 740") \
 			or GPU_QUIRKS.is_old_adreno("Apple A13 GPU") or GPU_QUIRKS.is_old_adreno("Mali-G78"):
 		over.append("gpu_quirks.gd is_old_adreno picks the wrong GPUs")
@@ -107,7 +111,7 @@ func _shipped_in(f: String) -> PackedStringArray:
 		return PackedStringArray(["export_presets.cfg does not load"])
 	for s in cfg.get_sections():
 		if cfg.has_section_key(s, "exclude_filter") \
-				and not String(cfg.get_value(s, "exclude_filter")).split(",").has("shaders/" + f):
+				and not String(cfg.get_value(s, "exclude_filter")).split(",").has(f):
 			out.append("%s is for videos only, but export \"%s\" carries it" % [f, cfg.get_value(s, "name", s)])
 	return out
 

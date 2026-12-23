@@ -1,12 +1,13 @@
 extends Node3D
 ## Packs (docs/design/packs.md, F's ask 2026-11-01): the city's sporty and caffeinated crowds.
 ##  - **Running clubs**: three parody clubs (`RUN_CLUBS`: TEMPO NA KAWĘ, KILOMETRY I KRUASANY,
-##    NOGI Z MORDORU), 20-28 runners each in rows of three in the club's colour, out and back on a
+##    NOGI Z MORDORU), 20-28 runners each, strung out in bunches of
+##    one to seven, everyone in his own kit, out and back on a
 ##    footway route (A* over the footways and crossings between the club's points, Crowds.build_routes)
 ##    at ~3 m/s, in their hours (mornings, lunch, evenings; the Day look's Friday 14:00 has two);
 ##    KOLKA (city_life.gd, Wednesdays 19:00) stays the boulevards' own club.
 ##  - **Cycling packs**: two parody packs (`RIDE_CLUBS`: KARBONOWE KOLANA, WATY I LATTE), 10-14
-##    road riders two abreast on carbon road bikes (our own shapes: `roadie_mesh`), out and back on
+##    road riders in twos, threes and alone on carbon road bikes (our own shapes: `roadie_mesh`), out and back on
 ##    the cycle paths at ~7 m/s, gear meme lines (WĄWÓZ, CEGŁA and SPECJAŁ bikes, the GARNEK watch,
 ##    the SZPAN app: parodies, docs/design/packs.md).
 ##  - **Coffee raves**: at the COFFEECHAIR cafés (Storefronts.CAFES), one a weekday (08:00-15:00,
@@ -26,6 +27,8 @@ extends Node3D
 const Exposure := preload("res://scripts/street_exposure.gd")
 const Rules := preload("res://scripts/road_rules.gd")
 const Models := preload("res://scripts/models.gd")
+const RiderModels := preload("res://scripts/rider_models.gd")
+const FigureDetail := preload("res://scripts/figure_detail.gd")
 const InstanceBuffers := preload("res://scripts/instance_buffers.gd")
 const Notebook := preload("res://scripts/notebook.gd")
 const Storefronts := preload("res://scripts/storefronts.gd")
@@ -67,11 +70,21 @@ const RIVER_PREP := [11.0, 12.0]
 const MORDOR_PREP := [10.75, 12.0]
 enum ClubAction { WARMUP, COACH, WATTS }
 const PERFORMANCE_TAGS := ["warmup", "coach", "watts"]
-## The formation: runners three abreast ROW_RUN m apart, riders two abreast ROW_RIDE m apart.
-const ROW_RUN := 1.15
-const ROW_RIDE := 2.0
-const COLS_RUN := [-0.75, 0.0, 0.75]
-const COLS_RIDE := [-0.42, 0.42]
+## The formation (F 2026-12-23: not one tight column): a leading bunch of LEAD in rows ROW m apart,
+## the one that performs, and behind it bunches of BUNCH[] sizes in turn, GAP m between them. A row
+## holds up to COLS abreast within SIDE m of the path's middle.
+const LEAD := {"run": 6, "ride": 4}
+const ROW := {"run": 1.25, "ride": 2.6}
+const BUNCH := {"run": [1, 5, 2, 7, 3, 1, 4], "ride": [1, 3, 2, 1, 2]}
+const GAP := {"run": Vector2(3.5, 8.0), "ride": Vector2(9.0, 14.0)}
+const COLS := {"run": [-0.75, 0.0, 0.75], "ride": [-0.42, 0.42]}
+const SIDE := {"run": 0.85, "ride": 0.5}
+## Everyone behind the lead keeps his own pace: his bunch falls back and catches up by the first
+## metres, he within it by the second, over DRIFT_S seconds (the least and the most).
+const DRIFT := {"run": Vector2(1.0, 0.2), "ride": Vector2(3.0, 0.45)}
+const DRIFT_S := Vector2(26.0, 48.0)
+## The longest club, head to tail (m): the view's margin for a head whose tail may still be seen.
+const LONGEST := 85.0
 ## The runners' legs swing faster than a walker's (actor.gdshader `walk`), the dancers' slower.
 const RUN_STRIDE := 0.3
 const DANCE_STRIDE := 0.1
@@ -106,8 +119,10 @@ const RIDE_CLUBS := {
 			"via": [[52.2330, 20.9985], [52.2196, 21.0170]],
 			"hours": {"all": [[11.0, 16.0]], "weekend": [[8.0, 11.0]]}},
 }
-## The kit's other colours (a club's colour on most, these on the rest).
-const KIT := ["#1c2230", "#f2efe8", "#2b2c2f", "#d8432f", "#3b8f5a", "#5aa9c9"]
+## The share of a club in its colour; the rest wear KIT, each colour once before any comes twice.
+const CLUB_KIT := 0.15
+const KIT := ["#1c2230", "#f2efe8", "#d8432f", "#3b8f5a", "#5aa9c9", "#f0c23a", "#e57aa0", "#6b4a8f", "#8c939c", "#ff8a3c", "#2f5fb3",
+		"#a8d13f", "#7a2f3a", "#4ae0c0"]
 const DANCE := ["#ff5fa2", "#ffd23f", "#4ae0c0", "#9b6bff", "#f2efe8", "#ff8a3c", "#5aa9c9", "#e57aa0"]
 const DJ_SHIRT := Color("#141416")
 const BUBBLE := Color("#ffb86b")
@@ -238,11 +253,39 @@ static func head_at(length: float, v: float, phase: float, secs: float) -> float
 	return fposmod(phase + v * secs, maxf(length, 0.001))
 
 
-## Member `j`'s place in the formation: [metres behind the head, metres to the side].
-static func slot_of(kind: String, j: int) -> Vector2:
-	var cols: Array = COLS_RUN if kind == "run" else COLS_RIDE
-	var gap := ROW_RUN if kind == "run" else ROW_RIDE
-	return Vector2((j / cols.size()) * gap, float(cols[j % cols.size()]))
+## The formation of `n` members, each [metres behind the head, metres to the right, his bunch]
+## (bunch 0 leads), the farther back the later.
+static func formation(kind: String, n: int, rng: RandomNumberGenerator) -> Array[Vector3]:
+	var out: Array[Vector3] = []
+	var cols: Array = COLS[kind]
+	var row := float(ROW[kind])
+	var side := float(SIDE[kind])
+	var gap: Vector2 = GAP[kind]
+	var sizes: Array = BUNCH[kind]
+	var turn := rng.randi() % sizes.size()
+	var back := 0.0
+	var bunch := 0
+	while out.size() < n:
+		var left := mini(int(LEAD[kind]) if bunch == 0 else int(sizes[(turn + bunch) % sizes.size()]), n - out.size())
+		if bunch == 0:
+			for j in left:
+				out.append(Vector3((j / cols.size()) * row + rng.randf_range(-0.15, 0.15), float(cols[j % cols.size()]) + rng.randf_range(-0.08, 0.08), 0))
+			back = ((left - 1) / cols.size()) * row
+		else:
+			back += rng.randf_range(gap.x, gap.y)
+			# Rows of one, two or three, nobody quite level, a lone one anywhere but mostly on the right.
+			while left > 0:
+				var abreast := mini(rng.randi_range(1, cols.size()), left)
+				var line := rng.randf_range(-0.4, 1.0) * side
+				for k in abreast:
+					var x := line if abreast == 1 else lerpf(-side, side, float(k) / (abreast - 1)) + rng.randf_range(-0.08, 0.08)
+					out.append(Vector3(back + rng.randf_range(0.0, row * 0.3), clampf(x, -side, side), bunch))
+				left -= abreast
+				if left > 0:
+					back += row * rng.randf_range(1.35, 1.8)
+			back += row * 0.3
+		bunch += 1
+	return out
 
 
 ## The club's loop (pure: a worker thread runs it; check_packs.gd too): legs between its `via`
@@ -531,20 +574,27 @@ func _new_club(id: String, kind: String, spec: Dictionary, via: Array) -> Dictio
 	var back := PackedFloat32Array()
 	var shirt := PackedColorArray()
 	var tr := PackedFloat32Array()
+	var looks := PackedFloat32Array()
+	var bunch := PackedInt32Array()
 	var colour := Color(str(spec["colour"]))
-	for j in cap:
-		var sl := slot_of(kind, j)
-		back.append(sl.x + _rng.randf_range(-0.25, 0.25))
-		lat.append(sl.y + _rng.randf_range(-0.12, 0.12))
-		shirt.append(colour if _rng.randf() < 0.7 else Color(KIT[_rng.randi() % KIT.size()]))
+	var bag: Array = []
+	for slot in formation(kind, cap, _rng):
+		back.append(slot.x)
+		lat.append(slot.y)
+		bunch.append(int(slot.z))
+		if bag.is_empty():
+			bag = KIT.duplicate()
+		shirt.append(colour if _rng.randf() < CLUB_KIT else Color(str(bag.pop_at(_rng.randi() % bag.size()))))
 		tr.append(_rng.randf() * 0.99 if kind == "run" else float(_rng.randi() % 2))
+		var key := id.hash() + tr.size() - 1
+		looks.append(RiderModels.alpha(RiderModels.runner_look(key) if kind == "run" else RiderModels.roadie_look(key, tr[-1] > 0.5)))
 	var pos := PackedVector3Array()
 	pos.resize(cap)
 	var yaw := PackedFloat32Array()
 	yaw.resize(cap)
 	return {"id": id, "kind": kind, "name": spec["name"], "gloss": spec["gloss"], "colour": colour, "max": int(spec["max"]),
 			"v": float(spec["v"]), "hours": spec["hours"], "via": via, "phase": _rng.randf_range(0.0, 5000.0), "route": {},
-			"n": 0, "on": false, "near": false, "lat": lat, "back": back, "shirt": shirt, "tr": tr, "pos": pos, "yaw": yaw,
+			"n": 0, "on": false, "near": false, "lat": lat, "back": back, "bunch": bunch, "shirt": shirt, "tr": tr, "looks": looks, "pos": pos, "yaw": yaw,
 			"line_t": _rng.randf_range(4.0, 10.0), "met": false, "cap": cap, "placed": 0,
 			"shown": false, "seen_t": -INF, "seen_moving": -INF, "seen_at": Vector2.INF,
 			"planned_moving": -INF, "planned_at": Vector2.INF, "action": {}}
@@ -778,7 +828,7 @@ static func roadie_mesh() -> ArrayMesh:
 	var aero := [Vector3(0, 1.47, -0.28), Vector3(0.25, 0.13, 0.56)]
 	var tt := [wf, disc, frame, [Vector3(0, 0.95, -0.62), Vector3(0.24, 0.05, 0.3)], seat, hub, head, aero, torso,
 			[Vector3(0, 1.08, -0.5), Vector3(0.3, 0.12, 0.3)], leg_l, leg_r, shoe_l, shoe_r]
-	return CityLife.family_mesh(parts, [road, tt, road, tt])
+	return Models.figure(CityLife.family_mesh(parts, [road, tt, road, tt]), "roadie")
 
 
 ## The rave's booth, facing +z (the street): a table on trestles with two decks and a laptop, two
@@ -840,7 +890,7 @@ func _build_drawing() -> void:
 	run_mat.set_shader_parameter("walk", RUN_STRIDE)
 	var dance_mat := Models.material().duplicate() as ShaderMaterial
 	dance_mat.set_shader_parameter("walk", DANCE_STRIDE)
-	_run_mm = _new_mm(person, maxi(run_cap, 1))
+	_run_mm = _new_mm(Models.figure(Models.person_mesh(), "runner"), maxi(run_cap, 1))
 	_run_mmi = _new_mmi(_run_mm, "RunClubs", run_mat)
 	_run_buf.resize(maxi(run_cap, 1) * 16)
 	_run_buf.fill(0.0)
@@ -928,7 +978,7 @@ func tick(step: float) -> void:
 	if camera != null:
 		var rect := camera.get_viewport().get_visible_rect()
 		_phase_view = rect.grow(rect.size.y * 0.06)
-		_phase_margin = _phase_view.grow(45.0 * rect.size.y / maxf(camera.size, 1.0))
+		_phase_margin = _phase_view.grow(LONGEST * rect.size.y / maxf(camera.size, 1.0))
 		_roadside_view = Rect2(rect.position + rect.size * Vector2(0.05, 0.13), rect.size * Vector2(0.90, 0.82))
 	var veh: Array = vehicle.call() if vehicle.is_valid() else [Vector3.INF, 0.0, false]
 	var vp: Vector3 = veh[0]
@@ -1118,7 +1168,7 @@ func _action_points(c: Dictionary) -> PackedVector3Array:
 	if not bool(c["shown"]) or t - float(action.get("at", -INF)) >= ACTION_SECONDS:
 		return points
 	var pos: PackedVector3Array = c["pos"]
-	var count := int(c["n"]) if c["kind"] == "ride" else mini(int(c["n"]), 6)
+	var count := mini(int(c["n"]), int(LEAD[c["kind"]]))
 	for j in count:
 		var at := pos[j]
 		if _phase_visible(at) and _action_sight_clear(at):
@@ -1185,7 +1235,7 @@ static func _space_for(c: Dictionary, span: Vector4, s: float) -> bool:
 	var ride: bool = c["kind"] == "ride"
 	var back: PackedFloat32Array = c["back"]
 	var n := int(c["n"])
-	var tail := back[n - 1] if ride else back[mini(n, 6) - 1]
+	var tail := back[mini(n, int(LEAD[c["kind"]])) - 1]
 	return span.w >= (0.54 if ride else 0.87) and s - tail - 2.0 >= span.y \
 			and s + float(c["v"]) * ACTION_SECONDS + 1.0 <= span.z
 
@@ -1317,7 +1367,7 @@ func summary() -> String:
 			_weekday, ", ".join(runs), ", ".join(rides), ", ".join(rv) if not rv.is_empty() else "none", lines_said, meets]
 
 
-## Is any of the pack within ACTIVE_R of the view (its head or its tail, the pack is ≤ 30 m long)?
+## Is any of the pack within ACTIVE_R of the view (by its head: the pack is under LONGEST m long)?
 func _club_near(c: Dictionary, eye: Vector2) -> bool:
 	var route: Dictionary = c["route"]
 	var head := head_at(float(route["len"]), float(c["v"]), float(c["phase"]), t)
@@ -1363,9 +1413,14 @@ func _place_club(c: Dictionary) -> void:
 	var envelope := sin(PI * progress) if active else 0.0
 	var kind: ClubAction = action.get("kind", ClubAction.COACH)
 	var width := float(action.get("width", INF))
-	var actors := int(action.get("n", 0)) if not run else 6
+	var actors := int(LEAD[c["kind"]])
+	var bunch: PackedInt32Array = c["bunch"]
+	var drift: Vector2 = DRIFT[c["kind"]]
+	var fine := FigureDetail.is_fine(_run_mm)
 	for j in int(c["n"]):
 		var along := head - back[j]
+		if bunch[j] > 0:
+			along += drift.x * sin(TAU * t / _drift_s(bunch[j]) + bunch[j] * 2.4) + drift.y * sin(TAU * t / _drift_s(j + 7) + j * 1.7)
 		var side := lat[j]
 		var turn := 0.0
 		if active and j < actors:
@@ -1374,12 +1429,17 @@ func _place_club(c: Dictionary) -> void:
 			side = lerpf(side, clampf(slot.y, -width, width), minf(envelope * 4.0, 1.0))
 			turn = slot.z
 		var ps := route_pose(route, along, side)
-		# A runner's bounce in the stride.
-		var y := ps.y + (absf(sin(t * 9.0 + j * 1.7)) * 0.06 if run else 0.0)
+		# A runner's bounce in the stride (the detailed figure's stride has its own).
+		var y := ps.y + (absf(sin(t * 9.0 + j * 1.7)) * 0.06 if run and not fine else 0.0)
 		pos[j] = Vector3(ps.x, y, ps.z)
 		yaw[j] = ps.w + turn
 	c["pos"] = pos
 	c["yaw"] = yaw
+
+
+## How long (s) number `k`'s falling back and catching up takes.
+static func _drift_s(k: int) -> float:
+	return lerpf(DRIFT_S.x, DRIFT_S.y, fposmod(k * 0.618034, 1.0))
 
 
 ## Continuous offsets return to the ordinary formation at each end of the action.
@@ -1409,6 +1469,7 @@ func move_packs() -> void:
 	var nd := 0
 	var rbox := AABB()
 	var dbox := AABB()
+	var fine := FigureDetail.is_fine(_run_mm)
 	for c in clubs:
 		if not bool(c["near"]):
 			continue
@@ -1421,17 +1482,18 @@ func move_packs() -> void:
 		var yaw: PackedFloat32Array = c["yaw"]
 		var shirt: PackedColorArray = c["shirt"]
 		var tr: PackedFloat32Array = c["tr"]
+		var looks: PackedFloat32Array = c["looks"]
 		for j in int(c["n"]):
 			if run:
 				if nr >= _run_mm.instance_count:
 					break
-				Crowds.put(_run_buf, nr, pos[j], yaw[j], Crowds.STAND, shirt[j], tr[j])
+				Crowds.put(_run_buf, nr, pos[j], yaw[j], Crowds.STAND, shirt[j], tr[j] + (looks[j] if fine else 0.0))
 				rbox = AABB(pos[j], Vector3.ZERO) if nr == 0 else rbox.expand(pos[j])
 				nr += 1
 			else:
 				if nd >= _ride_mm.instance_count:
 					break
-				CityLife.put(_ride_buf, nd, pos[j], yaw[j], Vector3.ONE, shirt[j], tr[j])
+				CityLife.put(_ride_buf, nd, pos[j], yaw[j], Vector3.ONE, shirt[j], tr[j] + looks[j])
 				dbox = AABB(pos[j], Vector3.ZERO) if nd == 0 else dbox.expand(pos[j])
 				nd += 1
 	_send(_run_mm, _run_mmi, _run_buf, nr, rbox)
