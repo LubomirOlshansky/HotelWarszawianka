@@ -107,7 +107,7 @@ const D22_RIDGE := 17.4
 
 const SW9_WEST: PackedVector2Array = [Vector2(-1236.6, -1820.4), Vector2(-1209.3, -1783.7), Vector2(-1196.7, -1793.0), Vector2(-1224.0, -1829.7)]
 const SW9_EAST: PackedVector2Array = [Vector2(-1209.7, -1840.2), Vector2(-1182.4, -1803.6), Vector2(-1169.8, -1812.8), Vector2(-1197.0, -1849.5)]
-const SW9_LINK: PackedVector2Array = [Vector2(-1213.2, -1815.1), Vector2(-1204.8, -1803.8), Vector2(-1190.4, -1814.6), Vector2(-1198.8, -1825.8)]
+const SW9_LINK: PackedVector2Array = [Vector2(-1213.2, -1815.1), Vector2(-1204.8, -1803.8), Vector2(-1190.24, -1814.72), Vector2(-1198.64, -1825.92)]
 const SW9_WALL := Color("#ead9ab")
 const SW9_END := Color("#e3ac98")
 const SW9_ROOF := Color("#8792a0")
@@ -830,7 +830,7 @@ func _m23_street() -> void:
 	var g := _g
 	var width := _pk_front(M23, 6)
 	kit_flat(3.4)
-	_kquad(0.0, width, g + M23_TOP - 0.55, g + M23_TOP - 0.35, 0.055, PK_WHITE)
+	_kquad(0.12, width - 0.12, g + M23_TOP - 0.55, g + M23_TOP - 0.35, 0.055, PK_WHITE)
 	var part := width / 4.0
 	for k in 4:
 		var at := part * k
@@ -839,7 +839,7 @@ func _m23_street() -> void:
 		for fin: float in [stair - 1.45, stair + 1.45]:
 			_kbox(fin - 0.14, fin + 0.14, 0.0, 0.42, g + 4.6, g + M23_TOP - 0.35, PK_WHITE)
 		kit_face(0.03)
-		kit_curtain_grid(stair - 1.3, stair + 1.3, [g + 4.7, g + 6.8, g + 8.9, g + 11.0, g + 13.1, g + 15.2, g + 17.0], 3, PK_GLASS, PAL_ALUMINIUM)
+		kit_curtain_grid(stair - 1.3, stair + 1.3, [g + 4.7, g + 6.8, g + 8.9, g + 11.0, g + 13.1, g + 15.2, g + 16.9], 3, PK_GLASS, PAL_ALUMINIUM)
 		kit_face(0.0)
 		for fin: float in [at + 6.6, at + 10.6]:
 			_kquad(fin - 0.18, fin + 0.18, g + 4.7, g + M23_TOP - 0.55, 0.055, PK_WHITE)
@@ -896,7 +896,7 @@ func _build_miodowa_26(_site: Dictionary) -> void:
 		var width := _pk_front(ring, e[1])
 		_ktri(0.0, g + M26_EAVE - 0.3, width, g + M26_EAVE - 0.3, width * 0.5, g + M26_RIDGE - 0.15, 0.0, M26_WALL)
 	_pk_eave(M26, M26_EAVE, PK_WHITE, 0.5)
-	_pk_eave(M26_SQUARE, M26_EAVE, PK_WHITE, 0.5)
+	_pk_eave(M26_SQUARE, M26_EAVE - 0.04, PK_WHITE, 0.46)   # under the other wing's where they meet
 	_m26_front(M26, 0, 12, 6)
 	_m26_front(M26_SQUARE, 0, 7, 3)
 	var width := _pk_front(M26, 2)
@@ -906,7 +906,11 @@ func _build_miodowa_26(_site: Dictionary) -> void:
 	# The pediment over the square.
 	width = _pk_front(M26_SQUARE, 0)
 	kit_ledge(width * 0.5 - 4.4, width * 0.5 + 4.4, g + M26_EAVE, 0.25, PK_WHITE, 0.6)
-	_gable(-3.4, 0.35, width * 0.5, 4.2, g + M26_EAVE + 0.25, 1.9, M26_WALL, M26_ROOF, false)
+	var out := _b
+	_o = _w(width * 0.5, 0.0)
+	_b = -_a
+	_a = out   # the gable's ridge runs out over the front
+	_gable(0.35, -3.4, 0.0, 4.2, g + M26_EAVE + 0.25, 1.9, M26_WALL, M26_ROOF, false)
 	_pk_chimneys(ridge, M26_RIDGE, [0.12, 0.42, 0.7, 0.93], 1.1, M26_WALL)
 	_pk_front(M26, 0)
 	var rise := (M26_RIDGE - M26_EAVE) / 5.05
@@ -1010,7 +1014,7 @@ func _build_swietojerska_9(_site: Dictionary) -> void:
 		for k in 9:
 			var u := 4.0 + 4.7 * k
 			_kbox(u - 0.8, u + 0.8, -4.6 - 5.0 * float(k % 2), -4.1 - 5.0 * float(k % 2), deck - 0.1, deck + 0.7, SW9_ROOF.lightened(0.15))
-	_pk_walls(SW9_LINK, 6.2, SW9_WALL)
+	_pk_walls(SW9_LINK, 6.25, SW9_WALL)
 	_pk_flat_roof(SW9_LINK, 6.6, SW9_WALL, SW9_ROOF.darkened(0.08), PK_WHITE)
 	for side: int in [1, 3]:
 		var width := _pk_front(SW9_LINK, side, "public_dark")
