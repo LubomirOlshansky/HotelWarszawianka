@@ -1317,9 +1317,9 @@ static func _metro_crystal(st: SurfaceTool, xf: Transform3D, form: String) -> vo
 ## ~150 triangles.
 static func _metro_shard(st: SurfaceTool, xf: Transform3D, hand: float) -> void:
 	# The sides glow blue at night (LIT_SIGN keeps its colour; LIT_WINDOW would turn them cream).
-	var glass := Color("#1b5fae")
-	var light := Color("#2f86d6")
-	var deep := Color("#164a8c")
+	var glass := Color("#12417e")
+	var light := Color("#1e5a98")
+	var deep := Color("#0f3666")
 	var steel := Color("#22303f")
 	var stone := Color("#cfc7b8")
 	var hw := 2.45

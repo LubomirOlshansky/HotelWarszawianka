@@ -960,9 +960,9 @@ func _wilenska_clock_tower(foot: float) -> void:
 	for y: float in [9.0, 12.2, 15.4, 18.6, 21.8]:
 		_kquad(minf(at.call(5.0), at.call(18.0)), maxf(at.call(5.0), at.call(18.0)), _g + y, _g + y + 0.06, 0.04,
 				WILENSKA_WALL.darkened(0.14))
-	var sign_u: float = at.call(11.9)
-	kit_letters("DWORZEC", sign_u, _g + 7.95, 1.05, WILENSKA_INK, M_STONE)
-	kit_letters("WILEŃSKI", sign_u, _g + 6.45, 1.05, WILENSKA_INK, M_STONE)
+	var sign_u: float = at.call(14.3)
+	kit_letters("DWORZEC", sign_u, _g + 7.95, 1.0, WILENSKA_INK, M_STONE)
+	kit_letters("WILEŃSKI", sign_u, _g + 6.45, 1.0, WILENSKA_INK, M_STONE)
 	_wilenska_clock(at.call(14.6), _g + 19.6, 1.35)
 	for s: float in [6.6, 12.2, 17.8, 24.6]:
 		var pier := _rect(at.call(s), -0.8, 0.5, 0.5)
