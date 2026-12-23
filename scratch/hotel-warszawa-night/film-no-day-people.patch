@@ -1,0 +1,16 @@
+--- a/game/scripts/plac_powstancow.gd
++++ b/game/scripts/plac_powstancow.gd
+@@ -96,11 +96,11 @@
+ 	_bikes()
+ 	_carpet()
+ 	_long_car(body)
+-	_cradle()
++	pass  # REEL-LOCAL: no window cleaners at 02:00
+ 	for p: Array in PEOPLE:
+ 		Props.add_person(_st, _xf(p[0], p[1], p[2]), Color(p[3]), Color(p[4]))
+ 	_dog(_xf(101.4, 59.2, 1.6))
+-	_lunch()
++	pass  # REEL-LOCAL: no picnic at 02:00
+ 	pour(_st, true, "PlacPowstancow")
+ 	pour_summer(_summer, true, "PlacPowstancowLato")
+ 	part(body)
