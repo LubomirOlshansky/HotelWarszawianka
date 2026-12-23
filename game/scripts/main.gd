@@ -141,6 +141,7 @@ const OldTram := preload("res://scripts/old_tram.gd")
 const CampusCart := preload("res://scripts/campus_cart.gd")
 const CrashScenes := preload("res://scripts/crash_scenes.gd")
 const RoadLife := preload("res://scripts/road_life.gd")
+const Rules := preload("res://scripts/road_rules.gd")
 ## Sekretny rave (rave.gd, F's ask 2026-11-06): LEKTI on MORDOR FM, Mati's call, the raves' rigs.
 const Rave := preload("res://scripts/rave.gd")
 ## Nocny spot (street_meet.gd, F's ask 2026-11-06): the WARSAW NIGHT RACING CLUB's meets, raids and drag.
@@ -553,7 +554,7 @@ var fans: Fans
 var event_day: EventDay
 ## Wellness circles (wellness.gd); flags --wellness=0 (none), --wellness-now (every spot on at any hour), --wellness-log.
 var wellness: Wellness
-## The garage loop (garage.gd): Warsztat u Mirka on Grzybowska; flags --paint=<id> (the car starts in
+## The garage loop (garage.gd): Warsztat u Mirka on Emilii Plater; flags --paint=<id> (the car starts in
 ## that paint, owned for the run), --garage (the car on the garage's forecourt, the card open; the
 ## garage shown whatever the wallet), --garage-log (`garage:` lines).
 var garage: Garage
@@ -2959,15 +2960,14 @@ func _build_first10() -> void:
 	first10.install(_build_ctx(), activities, tajny)
 
 
-## Warsztat u Mirka (garage.gd): its forecourt on Grzybowska, the car's saved paint (or --paint), the card
+## Warsztat u Mirka (garage.gd): its drive-in bay on Emilii Plater, the car's saved paint (or --paint), the card
 ## that pauses the game like the settings card.
 func _build_garage(world: Node3D) -> void:
 	garage = Garage.new()
 	garage.name = "Garage"
 	garage.wallet = wallet; garage.hud = hud
 	garage.dialogue = dialogue; garage.car = car
-	garage.map = map
-	garage.graph = graph
+	garage.map = map; garage.graph = graph
 	garage.log_on = flags.garage_log
 	if egg_book != null:
 		garage.eggs_found = egg_book.found_total
@@ -3001,12 +3001,13 @@ func _build_garage(world: Node3D) -> void:
 		_pause.hold(PauseReasons.GARAGE)
 		_blip_sound())
 	garage.closed.connect(func() -> void:
+		if garage.mode == "garage": _cut_camera()  # the platform has turned the car (garage.gd turn_out)
 		_pause.release(PauseReasons.GARAGE)
 		_blip_sound())
 
 
 ## --garage: the car on the forecourt facing the door, still (the card opens at the garage's next
-## look); --garage=ring: 16 m back from it, towards Grzybowska, facing the door.
+## look); --garage=ring: 16 m back from it, towards Emilii Plater, facing the bay.
 func _put_at_garage() -> void:
 	if garage == null or garage.at == Vector3.INF:
 		return
@@ -3087,13 +3088,12 @@ func _build_crash_scenes() -> void:
 	crash_scenes.stranded_on = func() -> bool: return rides != null and rides.stranded_on()
 	# Road life (2026-11-26): the sobriety check reads the pub's beer.
 	crash_scenes.tipsy = func() -> float: return tapczan.tipsy.amount if tapczan != null and tapczan.tipsy != null else 0.0
+	crash_scenes.entrance_near = func(at: Vector2, reach: float) -> bool: return hud != null and hud.markers.entrance_near(at, reach)
 	crash_scenes.hushed = func() -> bool: return (police != null and police.phase != 0) or _guide_on() or (first10 != null and first10.guided()) \
-			or (activities.current() != null and activities.current().target_source() == "race")
+			or (moments != null and moments.playing()) or activities.hush_street()
 	crash_scenes.start(self, car, flags.crash_flag if first10 == null or not first10.guide else "")
 	road_life = RoadLife.make(_build_ctx(), self, crash_scenes.hushed) as RoadLife  # the ambulance, Zielone!: quiet alike
-	if road_life != null:
-		crash_scenes.other_moment = road_life.moment_status
-		road_life.other_moment = crash_scenes.moment_status
+	Rules.introduce([crash_scenes, road_life, packs, life], crash_scenes.hushed)
 
 
 # --- the boat race ---------------------------------------------------------------------------
@@ -5782,7 +5782,7 @@ static func _compass_yaw(yaw: float) -> float:
 ## While the game is paused (settings) main.gd doesn't process: the frame count and the
 ## screenshots carry on here.
 func _paused_frame() -> void:
-	if not get_tree().paused or not _started:
+	if not is_inside_tree() or not get_tree().paused or not _started:  # a reload (NEW GAME) takes the scene out while the tree still signals it
 		return
 	if barrier_cull != null:
 		barrier_cull.update(cam)
