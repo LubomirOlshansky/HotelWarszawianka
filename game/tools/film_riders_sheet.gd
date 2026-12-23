@@ -10,6 +10,8 @@ extends SceneTree
 const Models := preload("res://scripts/models.gd")
 const RiderModels := preload("res://scripts/film_rider_models.gd")
 const MotoModels := preload("res://scripts/film_moto_models.gd")
+const PeopleModels := preload("res://scripts/film_people_models.gd")
+const Props := preload("res://scripts/props.gd")
 const BikeRiders := preload("res://scripts/bike_riders.gd")
 const Packs := preload("res://scripts/packs.gd")
 const CityLife := preload("res://scripts/city_life.gd")
@@ -17,7 +19,7 @@ const CityLife := preload("res://scripts/city_life.gd")
 const BIB := 1 << RiderModels.Run.BIB
 const CORAL := Color("#ff6b4a")
 const GOLD := Color("#e0b23a")
-const FIGURES := ["runner", "roadie", "city", "roller", "moto", "thrown"]
+const FIGURES := ["runner", "roadie", "city", "roller", "moto", "thrown", "walker", "poses", "courier", "corn"]
 const BLUE := Color("#3d6fa8")
 
 var out := "user://film_riders_sheet"
@@ -82,6 +84,10 @@ static func _mesh(name: String) -> ArrayMesh:
 		"runner": return RiderModels.runner_mesh()
 		"roadie": return RiderModels.roadie_mesh()
 		"city": return RiderModels.city_mesh()
+		"walker": return PeopleModels.walker_mesh()
+		"poses": return PeopleModels.poses_mesh()
+		"courier": return PeopleModels.courier_poses_mesh()
+		"corn": return PeopleModels.corn_scooter_mesh()
 		"moto": return MotoModels.bike_mesh()
 		"thrown": return MotoModels.rider_mesh(BikeRiders.POSES)
 	return RiderModels.roller_mesh()
@@ -104,6 +110,14 @@ func _add(mesh: ArrayMesh, mat: Material, p: Vector3, yaw: float, paint: Color, 
 
 
 func _figure(name: String, after: bool, p: Vector3, yaw: float, k := 0) -> void:
+	if name in ["walker", "poses", "courier", "corn"]:
+		var colour: Color = [CORAL, BLUE, GOLD, Color("#6f7f5a")][k]
+		var a := float(k)
+		if name == "walker":
+			a = [0.1, 1.0, 0.6, 0.3][k] + 16.0 * ([8, 1, 2 | 4, 16 | 4][k] as int) + (RiderModels.STILL if after else 0.0)
+		var box: ArrayMesh = Models.walker_family() if name in ["walker", "poses"] else Props.pedzik_rider() if name == "courier" else CityLife.kukuryznik_mesh()
+		_add(_mesh(name) if after else box, RiderModels.material() if after and name == "walker" else Models.material(), p, yaw, Color.WHITE if name == "courier" else colour, a)
+		return
 	if name == "moto" or name == "thrown":
 		var lean: ArrayMesh = BikeRiders.bike_mesh() if name == "moto" else BikeRiders.rider_mesh()
 		var paints: Array = [Color("#a8d8c8"), Color("#f2f2ee"), Color("#a6e22e"), Color("#5b2f33")]
@@ -159,10 +173,11 @@ func _process(_dt: float) -> bool:
 		# In one MultiMesh each instance is at its own moment (INSTANCE_ID turns the phase).
 		_add(_mesh("runner"), RiderModels.material(), Vector3(-4.4, 0, 0), 90.0, CORAL, RiderModels.alpha(BIB, true), 7, Vector3(1.5, 0, 0))
 		_add(_mesh("roadie"), RiderModels.material(), Vector3(-5.0, 0, 3.4), 90.0, GOLD, RiderModels.alpha(2, true), 6, Vector3(2.0, 0, 0))
+		_add(_mesh("walker"), RiderModels.material(), Vector3(-4.4, 0, -2.6), 90.0, BLUE, 0.1 + RiderModels.STILL, 8, Vector3(1.25, 0, 0))
 		cam.fov = 30.0
 		cam.look_at_from_position(Vector3(0, 7.0, 14), Vector3(0, 0.6, 1.5), Vector3.UP)
 	else:
-		var gap := 1.35 if name == "runner" else 1.6 if name == "thrown" else 2.1
+		var gap := 1.35 if name == "runner" else 1.6 if name in ["thrown", "walker", "poses"] else 2.1
 		for k in 4:
 			_figure(name, after, Vector3((k - 1.5) * gap, 0, 0), ([90.0, 150.0, 35.0, -60.0] if name != "roller" else [120.0, 140.0, 110.0, 60.0])[k], k)
 		cam.look_at_from_position(Vector3(0, 2.0, 7.5 if name == "runner" else 11.0), Vector3(0, 0.85, 0), Vector3.UP)

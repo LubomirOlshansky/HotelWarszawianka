@@ -18,7 +18,10 @@ extends SceneTree
 ## Prints "check_packs: OK (...)" or the problems (exit 1).
 ##   godot --headless --path game --quit-after 20000 --script res://tools/check_packs.gd -- --nosave [--verbose]
 
+const Models := preload("res://scripts/models.gd")
 const RiderModels := preload("res://scripts/film_rider_models.gd")
+const PeopleModels := preload("res://scripts/film_people_models.gd")
+const MotoModels := preload("res://scripts/film_moto_models.gd")
 const Packs := preload("res://scripts/packs.gd")
 const CityLife := preload("res://scripts/city_life.gd")
 const Storefronts := preload("res://scripts/storefronts.gd")
@@ -158,9 +161,31 @@ func _check_club_schedule() -> void:
 # 2. -------------------------------------------------------------------------------------------
 
 func _check_formation() -> void:
-	_expect(Packs.slot_of("run", 0) == Vector2(0.0, Packs.COLS_RUN[0]), "the first runner isn't at the head's left")
-	_expect(is_equal_approx(Packs.slot_of("run", 3).x, Packs.ROW_RUN), "the fourth runner isn't in the second row")
-	_expect(is_equal_approx(Packs.slot_of("ride", 2).x, Packs.ROW_RIDE), "the third rider isn't in the second row")
+	# Bunches of different sizes with lone ones among them, nobody inside another however they drift,
+	# all on the path and shorter than the margin that guards a tail in view.
+	for kind: String in ["run", "ride"]:
+		var most := 0
+		for spec: Dictionary in (Packs.RUN_CLUBS if kind == "run" else Packs.RIDE_CLUBS).values():
+			most = maxi(most, int(spec["max"]))
+		var drift: Vector2 = Packs.DRIFT[kind]
+		var body := Vector2(0.45, 0.5) if kind == "run" else Vector2(1.75, 0.5)  # length, width
+		for salt in 40:
+			var rng := RandomNumberGenerator.new()
+			rng.seed = salt
+			var slots := Packs.formation(kind, most, rng)
+			var sizes := {}
+			for j in most:
+				var a := slots[j]
+				sizes[int(a.z)] = int(sizes.get(int(a.z), 0)) + 1
+				_expect(absf(a.y) <= float(Packs.SIDE[kind]) + 0.1, "%s: member %d is %.2f m off the path's middle" % [kind, j, a.y])
+				for i in j:
+					var b := slots[i]
+					var slack := (2.0 * drift.y if a.z > 0.0 else 0.0) if a.z == b.z else 2.0 * (drift.x + drift.y)
+					_expect(absf(a.x - b.x) - slack >= body.x or absf(a.y - b.y) >= body.y,
+							"%s, seed %d: members %d and %d can meet (%.2f m, %.2f m apart)" % [kind, salt, i, j, a.x - b.x, a.y - b.y])
+			_expect(sizes.values().count(1) >= 1 and sizes.values().max() >= int(Packs.LEAD[kind]) and sizes.size() >= 4,
+					"%s, seed %d: not bunches of different sizes: %s" % [kind, salt, sizes])
+			_expect(slots[most - 1].x + drift.x + drift.y < Packs.LONGEST, "%s, seed %d: %.0f m long" % [kind, salt, slots[most - 1].x])
 	_expect(is_equal_approx(Packs.head_at(100.0, 3.0, 10.0, 40.0), 30.0), "the head doesn't wrap round the loop")
 	_expect(Packs.head_at(100.0, 3.0, 0.0, 1e6) < 100.0, "the head runs off the loop")
 
@@ -349,6 +374,7 @@ func _check_node(data: Dictionary, digest: PackedStringArray) -> void:
 		_expect(bool(c["near"]) and mm.visible_instance_count == near, "%s at the view: %d drawn (want %d)" % [c["id"], mm.visible_instance_count, near])
 		_expect(int(c["n"]) == int(c["max"]), "%s has %d out with --packs-now (want %d)" % [c["id"], c["n"], c["max"]])
 	await _check_film(p)
+	_check_film_street()
 	# At a rave: its booth shown, the DJ and the dancers drawn; the others' booths hidden if far.
 	var r0: Dictionary = p.raves[0]
 	eye = r0["at"]
@@ -383,6 +409,81 @@ func _check_node(data: Dictionary, digest: PackedStringArray) -> void:
 
 class FilmHost extends Node3D:
 	var packs: Packs
+	var walkers: FilmCrowd
+	var traffic: FilmTraffic
+
+
+## What film_riders.gd reads of pedestrians.gd, and of traffic.gd.
+class FilmCrowd extends Node3D:
+	var _mm := MultiMesh.new()
+	var _mmi := MultiMeshInstance3D.new()
+	var _buf := PackedFloat32Array()
+	var guest_filter: Callable
+
+
+class FilmTraffic extends Node3D:
+	var _mm: Array[MultiMesh] = []
+	var _buf: Array[PackedFloat32Array] = []
+	var bikes: Node
+
+
+## One row at `x`, his code `alpha`.
+func _film_row(x: float, alpha: float) -> PackedFloat32Array:
+	return PackedFloat32Array([1, 0, 0, x, 0, 1, 0, 0, 0, 0, 1, 0, 1, 1, 1, alpha])
+
+
+## --film-riders on the street: a walker strides, one who stands or leaps holds a pose, nobody is drawn
+## twice; a crowd's boxes turn round and sit; a motorbike's wheels turn by the way it made.
+func _check_film_street() -> void:
+	var code := (preload("res://shaders/actor.gdshader") as Shader).code
+	_expect(code.count(PeopleModels.SHADER_START) == 1 and code.count(MotoModels.SHADER_AFTER) == 1,
+			"actor.gdshader no longer has the lines the film's sitters and wheels are added to")
+	var host := FilmHost.new()
+	root.add_child(host)
+	var crowd := MultiMeshInstance3D.new()
+	crowd.multimesh = MultiMesh.new()
+	crowd.multimesh.mesh = Models.person_mesh()
+	crowd.material_override = Models.material()
+	host.add_child(crowd)
+	var walkers := FilmCrowd.new()
+	host.walkers = walkers
+	host.add_child(walkers)
+	walkers._mm.transform_format = MultiMesh.TRANSFORM_3D
+	walkers._mm.use_custom_data = true
+	walkers._mm.instance_count = 4
+	var traffic := FilmTraffic.new()
+	host.traffic = traffic
+	host.add_child(traffic)
+	var kind := preload("res://scripts/traffic.gd").Kind.BIKE
+	for k in kind + 1:
+		traffic._mm.append(MultiMesh.new())
+		traffic._buf.append(PackedFloat32Array())
+	traffic._mm[kind].transform_format = MultiMesh.TRANSFORM_3D
+	traffic._mm[kind].use_custom_data = true
+	traffic._mm[kind].instance_count = 1
+	traffic._mm[kind].visible_instance_count = 1
+	var boxes := MultiMeshInstance3D.new()
+	boxes.multimesh = traffic._mm[kind]
+	traffic.add_child(boxes)
+	var film := preload("res://scripts/film_riders.gd").make(host, host)
+	film.set_process(false)
+	for i in 30:
+		var x := i * 0.05
+		var empty := PackedFloat32Array()
+		empty.resize(16)
+		walkers._buf = _film_row(x, 16.3) + _film_row(5.0, 0.3) + _film_row(9.0 + x, 6.3) + empty
+		traffic._buf[kind] = _film_row(x, 2.0)
+		film._process(1.0 / 30.0)
+	var strides: PackedFloat32Array = film._sets["walker"][2]
+	var poses: PackedFloat32Array = film._sets["walker_poses"][2]
+	_expect([strides[5], strides[21], strides[37], strides[53]] == [1.0, 0.0, 0.0, 0.0], "the film's strides go to the wrong walkers")
+	_expect([poses[5], poses[21], poses[37], poses[53]] == [0.0, 1.0, 1.0, 0.0], "the film's poses go to the wrong walkers")
+	_expect(poses[47] == walkers._buf[47], "the film changed the leaping man's pose")
+	_expect(walkers._mmi.layers == 0 and boxes.layers == 0, "the film draws the box walkers or bikes too")
+	_expect(not film._is_box_person(crowd.multimesh.mesh) and crowd.material_override != Models.material(), "the film left a crowd its boxes")
+	_expect(is_equal_approx(film._moto_turn[0], fposmod(29 * 0.05 / (TAU * 0.3), 1.0)), "29 steps of 5 cm turned the wheel %.3f" % film._moto_turn[0])
+	walkers._mmi.free()
+	host.free()
 
 
 ## --film-riders (videos only): off without the flag, and on it draws every member near the view at his
@@ -585,13 +686,15 @@ func _check_camera_guards(p: Packs, c: Dictionary) -> void:
 			cam.transform = Transform3D(basis, focus + basis.z * 120.0)
 			var blocked := _placement_blocked(p, c, head.x)
 			var label := "%s at %.0f m" % [size, zoom]
-			var tail := Packs.route_pose(c["route"], head.x - c["back"][n - 1], c["lat"][n - 1])
-			var tail_px := cam.unproject_position(Vector3(tail.x, tail.y, tail.z) + Vector3.UP)
-			_expect(view.get_visible_rect().has_point(tail_px) and not p._phase_visible(head)
-					and p._formation_in_view(c, head.x, n),
-					"%s failed to protect the visible tail (viewport %s, head %s, tail %s)" % [
-						label, view.get_visible_rect(), cam.unproject_position(head + Vector3.UP), tail_px])
-			_expect(blocked, "%s relocated a formation while its tail was in view" % label)
+			# The head has just left the view; someone behind him is still in it.
+			var seen := false
+			for j in n:
+				var pose := Packs.route_pose(c["route"], head.x - c["back"][j], c["lat"][j])
+				seen = seen or view.get_visible_rect().has_point(cam.unproject_position(Vector3(pose.x, pose.y, pose.z) + Vector3.UP))
+			_expect(seen and not p._phase_visible(head) and p._formation_in_view(c, head.x, n),
+					"%s failed to protect the members in view (viewport %s, head %s)" % [
+						label, view.get_visible_rect(), cam.unproject_position(head + Vector3.UP)])
+			_expect(blocked, "%s relocated a formation while some of it was in view" % label)
 	# The wide view can see the proposed new formation before it starts, with the old one far away.
 	cam.transform = Transform3D(basis, Vector3(85.0, 0.0, 8.0) + basis.z * 120.0)
 	_expect(_placement_blocked(p, c), "the wide driving camera accepted a visible placement")

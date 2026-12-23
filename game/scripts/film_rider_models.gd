@@ -22,8 +22,8 @@ const BEAT := 9.0
 const STILL := 2.0
 
 ## Look bits (actor.gdshader: UV.y 20 + bit is drawn with it, 40 + bit without).
-enum Run { CAP, PONY, TIGHTS, FAIR, BIB, SHADES }
-enum Ride { AERO, SHADES, FAIR }
+enum Run { CAP, PONY, TIGHTS, FAIR, BIB, SHADES, VEST, LONG, BAND, TEAL }
+enum Ride { AERO, SHADES, FAIR, BAND, LONG }
 enum City { PARKED, STEP, CARGO, PONY, HELMET }
 enum Roll { SCOOTER, BLADER, CYCLIST, SKATER }
 
@@ -111,7 +111,7 @@ static func boxed(m: ArrayMesh) -> ArrayMesh:
 	return m
 
 
-## An instance's alpha from its looks.
+## An instance's alpha from its looks. Add 0 to 0.99 for a runner's shorts (actor.gdshader TROUSERS).
 static func alpha(look: int, still := false) -> float:
 	return 16.0 * look + (STILL if still else 0.0)
 
@@ -130,6 +130,16 @@ static func runner_look(key: int) -> int:
 		look |= 1 << Run.FAIR
 	if (h / 1000) % 100 < 25:
 		look |= 1 << Run.SHADES
+	# What he wears: a vest, a long sleeve or a T-shirt; a pale band across it; coral or teal shoes.
+	h = hash(key * 104729 + 17)
+	if h % 100 < 30:
+		look |= 1 << Run.VEST
+	elif h % 100 < 60:
+		look |= 1 << Run.LONG
+	if (h / 100) % 100 < 35:
+		look |= 1 << Run.BAND
+	if (h / 10000) % 100 < 50:
+		look |= 1 << Run.TEAL
 	return look
 
 
@@ -150,7 +160,8 @@ static func city_alpha(shape: int, key: int, still: bool) -> float:
 ## A road rider's look: `aero` the time-trial bike and helmet.
 static func roadie_look(key: int, aero: bool) -> int:
 	var h := hash(key * 7919 + 11)
-	return int(aero) << Ride.AERO | int(h % 100 < 60) << Ride.SHADES | int((h / 100) % 100 < 35) << Ride.FAIR
+	return int(aero) << Ride.AERO | int(h % 100 < 60) << Ride.SHADES | int((h / 100) % 100 < 35) << Ride.FAIR \
+			| int((h / 10000) % 100 < 45) << Ride.BAND | int((h / 1000000) % 100 < 40) << Ride.LONG
 
 
 ## Round solids into a models.gd Shape, smooth-shaded.
@@ -356,6 +367,14 @@ static func _arm(b: Body, sh: Vector3, el: Vector3, wr: Vector3, sleeve: Array, 
 	b.turned(xf, [[l - 0.01, 0.024, 0.026], [l + 0.035, 0.026, 0.042], [l + 0.075, 0.022, 0.038], [l + 0.1, 0.0, 0.0]], 7, glove)
 
 
+## A long sleeve over a bare arm, elbow to wrist and shoulder to elbow.
+static func _sleeve(b: Body, sh: Vector3, el: Vector3, wr: Vector3, f: Array) -> void:
+	var l := sh.distance_to(el)
+	b.turned(Body.along(sh, el), [[l * 0.3, 0.05, 0.05], [l * 0.45, 0.058, 0.058], [l, 0.05, 0.05], [l + 0.03, 0.0, 0.0]], 8, f)
+	l = el.distance_to(wr)
+	b.turned(Body.along(el, wr), [[-0.03, 0.0, 0.0], [0.0, 0.048, 0.049], [l * 0.3, 0.05, 0.052], [l * 0.95, 0.036, 0.038], [l * 0.95 + 0.003, 0.02, 0.02]], 8, f)
+
+
 ## The head sits a little down into the neck and is drawn a tenth larger than life, as the game's
 ## small people are: it reads from the driving camera.
 static func skull(neck: Transform3D) -> Transform3D:
@@ -422,18 +441,23 @@ static func _runner(b: Body, k: int) -> void:
 		_leg(b, hip, knee, ankle, skin, _look(SKIN, Run.TIGHTS, false))
 		# Tights to the ankle, or loose shorts to the middle of the thigh.
 		_leg(b, hip, knee, ankle, _look(INK, Run.TIGHTS), _look(INK, Run.TIGHTS), 1.06)
-		b.turned(Body.along(hip, knee), [[-0.03, 0.05, 0.06], [0.03, 0.096, 0.104], [0.1, 0.108, 0.12], [0.2, 0.112, 0.124], [0.202, 0.07, 0.08]], 9, Models.fin(INK))
-		_shoe(b, ankle, deg_to_rad(q[2]) - kn * 0.75, Models.fin(Color("#ff5a3c")), Models.fin(WHITE), Models.fin(WHITE))
+		b.turned(Body.along(hip, knee), [[-0.03, 0.05, 0.06], [0.03, 0.096, 0.104], [0.1, 0.108, 0.12], [0.2, 0.112, 0.124], [0.202, 0.07, 0.08]], 9, Models.fin(Color.WHITE, Models.TROUSERS))
+		_shoe(b, ankle, deg_to_rad(q[2]) - kn * 0.75, _look(Color("#ff5a3c"), Run.TEAL, false), Models.fin(WHITE), Models.fin(WHITE))
+		_shoe(b, ankle, deg_to_rad(q[2]) - kn * 0.75, _look(Color("#2fa8a0"), Run.TEAL), Models.fin(WHITE), Models.fin(WHITE))
 		# The arm swings against its own leg, the elbow bent square.
 		var sw := deg_to_rad(-14.0 - 38.0 * cos(phase + (0.0 if side > 0.0 else PI)))
 		var sh := chest * Vector3(side * 0.168, 0.425, 0.0)
 		var el := sh + chest.basis * (Vector3(side * 0.2, -cos(sw), -sin(sw)).normalized() * UPPER)
 		var fw := sw + deg_to_rad(98.0)
 		var wr := el + chest.basis * (Vector3(side * -0.3, -cos(fw), -sin(fw)).normalized() * FORE)
-		_arm(b, sh, el, wr, Models.fin(Color.WHITE, Models.PAINT), 0.52, skin, skin)
-	b.turned(pelvis, [[-0.12, 0.08, 0.07], [-0.08, 0.15, 0.115], [0.0, 0.156, 0.116], [0.04, 0.13, 0.09]], 12, Models.fin(INK))
+		_arm(b, sh, el, wr, _look(Color.WHITE, Run.VEST, false, Models.PAINT), 0.52, skin, skin)
+		_sleeve(b, sh, el, wr, _look(Color.WHITE, Run.LONG, true, Models.PAINT))
+		# A vest's bare shoulder.
+		b.ball(Transform3D(Basis.IDENTITY, sh - chest.basis.x * side * 0.016), Vector3(0.062, 0.058, 0.057), 8, _look(SKIN, Run.VEST))
+	b.turned(pelvis, [[-0.12, 0.08, 0.07], [-0.08, 0.15, 0.115], [0.0, 0.156, 0.116], [0.04, 0.13, 0.09]], 12, Models.fin(Color.WHITE, Models.TROUSERS))
 	b.turned(chest, _trunk(0.5), 14, Models.fin(Color.WHITE, Models.PAINT))
-	# A race number on the chest and a pale stripe down the back.
+	b.turned(chest, [[0.295, 0.13, 0.09], [0.3, 0.176, 0.126], [0.35, 0.186, 0.132], [0.355, 0.14, 0.1]], 14, _look(WHITE, Run.BAND))
+	# A race number on the chest.
 	b.block(chest, Vector3(0, 0.27, -0.112), Vector3(0.17, 0.13, 0.012), _look(WHITE, Run.BIB))
 	b.block(chest, Vector3(0, 0.275, -0.12), Vector3(0.11, 0.05, 0.004), _look(INK, Run.BIB))
 	var head := Transform3D(Basis(Vector3.RIGHT, deg_to_rad(-3.0)), chest * Vector3(0, 0.5, 0.0))
@@ -499,11 +523,14 @@ static func _pedalling(b: Body, hips: Transform3D, bb: Vector3, k: int, thigh: A
 
 # --- the club cyclist --------------------------------------------------------------------------
 
-static func _roadie(b: Body, k: int) -> void:
-	var skin := Models.fin(SKIN)
+## The middle of the road bike's bottom bracket.
+const ROAD_BB := Vector3(0, 0.27, 0.09)
+
+
+## The drop-bar road bike, its cranks at key pose `k`, the frame in `paint`.
+static func _road_bike(b: Body, k: int, paint: Array) -> void:
 	var carbon := Models.fin(INK)
-	var paint := Models.fin(Color.WHITE, Models.PAINT)
-	var bb := Vector3(0, 0.27, 0.09)
+	var bb := ROAD_BB
 	var rear := Vector3(0, WHEEL, 0.5)
 	var front := Vector3(0, WHEEL, -0.5)
 	var turn := TAU * k / 4.0
@@ -535,6 +562,14 @@ static func _roadie(b: Body, k: int) -> void:
 		b.tube(Vector3(x, 0.875, -0.52), Vector3(x, 0.93, -0.575), 0.016, carbon, 5, 0.012)
 	for q: Array in [[Vector3(0, 0.45, -0.08), Vector3(0, 0.61, -0.24)]]:
 		b.tube(q[0] + Vector3(0, 0.045, 0.045), q[1] + Vector3(0, 0.045, 0.045), 0.033, Models.fin(WHITE), 7)
+
+
+static func _roadie(b: Body, k: int) -> void:
+	var skin := Models.fin(SKIN)
+	var carbon := Models.fin(INK)
+	var paint := Models.fin(Color.WHITE, Models.PAINT)
+	var bb := ROAD_BB
+	_road_bike(b, k, paint)
 	# The rider: long and low, a flat back, hands on the hoods.
 	var hips := Transform3D(Basis(Vector3.RIGHT, deg_to_rad(-20.0)), Vector3(0, 1.0, 0.245))
 	var chest := Transform3D(Basis(Vector3.RIGHT, deg_to_rad(-50.0)), Vector3(0, 1.015, 0.235))
@@ -542,13 +577,14 @@ static func _roadie(b: Body, k: int) -> void:
 	b.turned(hips, [[-0.09, 0.05, 0.06], [-0.06, 0.125, 0.105], [0.03, 0.155, 0.12], [0.1, 0.13, 0.09]], 12, carbon)
 	b.turned(chest, _trunk(0.52, 0.94, -0.01), 14, paint)
 	# The jersey's pale band and the three pockets low on the back.
-	b.turned(chest, [[0.295, 0.13, 0.09], [0.3, 0.172, 0.126], [0.35, 0.187, 0.134, -0.006], [0.355, 0.14, 0.1]], 14, Models.fin(WHITE))
+	b.turned(chest, [[0.295, 0.13, 0.09], [0.3, 0.172, 0.126], [0.35, 0.187, 0.134, -0.006], [0.355, 0.14, 0.1]], 14, _look(WHITE, Ride.BAND))
 	b.turned(chest * Transform3D(Basis.IDENTITY, Vector3(0, 0.03, 0.094)), [[0.0, 0.08, 0.02], [0.01, 0.11, 0.036], [0.1, 0.108, 0.036], [0.105, 0.09, 0.02]], 9, paint)
 	for side: float in [-1.0, 1.0]:
 		var sh := chest * Vector3(side * 0.17, 0.455, -0.01)
 		var wr := Vector3(side * 0.2, 0.945, -0.5)
 		var el := _joint(sh, wr, UPPER, FORE, Vector3(side * 0.6, -0.6, 0.5))
 		_arm(b, sh, el, wr, paint, 0.6, skin, carbon)
+		_sleeve(b, sh, el, wr, _look(Color.WHITE, Ride.LONG, true, Models.PAINT))
 	var head := Transform3D(Basis(Vector3.RIGHT, deg_to_rad(-16.0)), chest * Vector3(0, 0.52, 0.01))
 	_head(b, head, skin)
 	var top := skull(head)
@@ -766,25 +802,35 @@ static func _roller(b: Body, k: int) -> void:
 ## of the upper body, `knees` the way the knees bend, `look` how far the head turns to its left (degrees).
 static func _upright(b: Body, hips: Vector3, turn: Vector3, lean: float, feet: Array, hands: Array, knees: Vector3, trousers: Color, shoes: Color,
 		helmet: bool, look := 0.0) -> void:
-	var skin := Models.fin(SKIN)
-	var paint := Models.fin(Color.WHITE, Models.PAINT)
-	var cloth := Models.fin(trousers)
+	_legs(b, hips, turn, feet, knees, Models.fin(trousers), Models.fin(shoes))
+	var top := _torso(b, hips, turn, lean, hands, Models.fin(Color.WHITE, Models.PAINT), look)[1] as Transform3D
+	_hair(b, top, Models.fin(BROWN))
+	if helmet:
+		b.ball(top * Transform3D(Basis(Vector3.RIGHT, 0.04), Vector3(0, 0.226, 0.004)), Vector3(0.104, 0.122, 0.126), 12, Models.fin(WHITE), 0.0, 90.0)
+
+
+## Trousers and shoes down to the `feet` (the ankles, right then left), and the pelvis.
+static func _legs(b: Body, hips: Vector3, turn: Vector3, feet: Array, knees: Vector3, cloth: Array, shoe: Array, pitch := 0.0) -> void:
 	var pelvis := Transform3D(Basis.from_euler(turn * 0.4), hips)
-	var chest := Transform3D(Basis.from_euler(turn) * Basis(Vector3.RIGHT, deg_to_rad(lean)), hips)
 	for i in 2:
 		var side := 1.0 if i == 0 else -1.0
 		var hip := pelvis * Vector3(side * 0.09, -0.02, 0)
 		var knee := _joint(hip, feet[i], THIGH, SHIN, knees + Vector3(side * 0.12, 0, 0))
 		_leg(b, hip, knee, feet[i], cloth, cloth, 1.12)
-		_shoe(b, feet[i], 0.0, Models.fin(shoes), Models.fin(WHITE), cloth)
+		_shoe(b, feet[i], pitch, shoe, Models.fin(WHITE), cloth)
+	b.turned(pelvis, [[-0.11, 0.06, 0.06], [-0.07, 0.15, 0.12], [0.0, 0.162, 0.122], [0.05, 0.12, 0.09]], 12, cloth)
+
+
+## A long-sleeved upper body and its bare head: [the chest's place, the skull's].
+static func _torso(b: Body, hips: Vector3, turn: Vector3, lean: float, hands: Array, coat: Array, look := 0.0) -> Array:
+	var skin := Models.fin(SKIN)
+	var chest := Transform3D(Basis.from_euler(turn) * Basis(Vector3.RIGHT, deg_to_rad(lean)), hips)
+	for i in 2:
+		var side := 1.0 if i == 0 else -1.0
 		var sh := chest * Vector3(side * 0.176, 0.44, 0.0)
 		var el := _joint(sh, hands[i], UPPER, FORE, Vector3(side * 0.6, -0.8, 0.5))
-		_arm(b, sh, el, hands[i], paint, 0.98, paint, skin, 1.1)
-	b.turned(pelvis, [[-0.11, 0.06, 0.06], [-0.07, 0.15, 0.12], [0.0, 0.162, 0.122], [0.05, 0.12, 0.09]], 12, cloth)
-	b.turned(chest, _trunk(0.52, 1.08, -0.05), 14, paint)
+		_arm(b, sh, el, hands[i], coat, 0.98, coat, skin, 1.1)
+	b.turned(chest, _trunk(0.52, 1.08, -0.05), 14, coat)
 	var head := Transform3D(Basis(Vector3.UP, turn.y + deg_to_rad(look)) * Basis(Vector3.RIGHT, deg_to_rad(lean * 0.25)), chest * Vector3(0, 0.52, 0.0))
 	_head(b, head, skin)
-	var top := skull(head)
-	_hair(b, top, Models.fin(BROWN))
-	if helmet:
-		b.ball(top * Transform3D(Basis(Vector3.RIGHT, 0.04), Vector3(0, 0.226, 0.004)), Vector3(0.104, 0.122, 0.126), 12, Models.fin(WHITE), 0.0, 90.0)
+	return [chest, skull(head)]

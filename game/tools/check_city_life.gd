@@ -1145,11 +1145,19 @@ func _check_film(life: CityLife, fake: FakeWalkers) -> void:
 	for i in dogs:
 		_expect(fake.guest_transform(i).basis.x != Vector3.ZERO, "--film-riders took dog walker %d" % i)
 	_expect(film._sets["city"][3] == (life._bike_mm.visible_instance_count if life._bike_mmi.visible else 0), "--film-riders lost a bike")
-	_expect(life._bike_mmi.layers == 0, "--film-riders draws the box bikes too")
+	_expect(life._bike_mmi.layers == 0 and life._ped_mmi.layers == 0, "--film-riders draws the box bikes or couriers too")
+	if life._ped_mmi.visible:
+		var out := 0
+		for i in life._ped_mm.visible_instance_count:
+			var o := i * 16 + 5
+			out += int(film._sets["courier"][2][o] != 0.0) + int(film._sets["courier_poses"][2][o] != 0.0)
+		_expect(out == life._ped_mm.visible_instance_count, "--film-riders draws %d of %d couriers" % [out, life._ped_mm.visible_instance_count])
 	host.free()
 	fake.guest_filter = Callable()
 	life._bike_mmi.layers = 1
 	life._scoot_mmi.layers = 1
+	life._ped_mmi.layers = 1
+	life._sc_mm.mesh = CityLife.kukuryznik_mesh()
 	life._full = true
 
 

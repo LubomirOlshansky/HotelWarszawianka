@@ -2,7 +2,7 @@ extends RefCounted
 ## The close-up mopeds and motorbikes for filming only (F 2026-12-23), beside film_rider_models.gd: the
 ## four bikes of bike_riders.gd `shapes()` with real wheels, forks, tanks and pipes, and round riders.
 ## Same places, sizes and paint as the boxes, so the traffic, the crash and the lamps' halos fit both,
-## and the same material and alpha (Models.material(), the shape and its lamps).
+## and the same alpha (the shape and its lamps); `material()` also turns the wheels.
 ##
 ## Three meshes, each a models.gd family of four: the bikes with their riders, the bikes alone (a
 ## crash's) and the thrown rider in bike_riders.gd's POSES. The four bikes have different parts; the
@@ -28,7 +28,38 @@ const LEATHER := Color("#1f1f22")
 const HELMET := Color("#e9e9e6")
 
 
+## UV.y of the wheels' triangles: material() turns them about their axles (over the looks' marks, which
+## the shader passes by).
+const FRONT := 60.0
+const REAR := 61.0
+const SHADER_AFTER := "	vec3 c = srgb_to_linear(parked ? parked_paint : COLOR.rgb);"
+## x the radius (the axle's height), y and z the front and rear axles' z, by shape.
+const SPIN := """	if (UV.y > 59.5) {
+		const vec3 AXLES[4] = vec3[](vec3(0.22, -0.62, 0.62), vec3(0.22, -0.62, 0.62), vec3(0.3, -0.7, 0.7), vec3(0.3, -0.92, 0.72));
+		vec2 axle = vec2(AXLES[shape].x, UV.y < 60.5 ? AXLES[shape].y : AXLES[shape].z);
+		float turn = -COLOR.a * 6.2831853;
+		mat2 roll = mat2(vec2(cos(turn), sin(turn)), vec2(-sin(turn), cos(turn)));
+		VERTEX.yz = roll * (VERTEX.yz - axle) + axle;
+		NORMAL.yz = roll * NORMAL.yz;
+	}
+"""
+
 static var _cache := {}
+
+
+## The bikes' material: the game's own, with the wheels turned by the instance colour's alpha (in
+## turns; film_riders.gd gives it). Without instance colours they stand still.
+static func material() -> ShaderMaterial:
+	if not _cache.has("material"):
+		var code := RiderModels.SHADER.code
+		if code.count(SHADER_AFTER) != 1:
+			push_error("film_moto_models: actor.gdshader's lines have changed; the wheels will not turn")
+		var shader := Shader.new()
+		shader.code = code.replace(SHADER_AFTER, SPIN + SHADER_AFTER)
+		var m := Models.material().duplicate() as ShaderMaterial
+		m.shader = shader
+		_cache["material"] = m
+	return _cache["material"]
 
 
 ## The bikes with their riders, or alone (a crash's).
@@ -94,11 +125,11 @@ static func _across(at: Vector3) -> Transform3D:
 
 
 ## A cast wheel: a fat tyre, a rim and `spokes` flat spokes (0: a closed disc).
-static func _wheel(b: Body, at: Vector3, r: float, w: float, rim: Color, spokes: int) -> void:
+static func _wheel(b: Body, at: Vector3, r: float, w: float, rim: Color, spokes: int, mark := 0.0) -> void:
 	var h := w * 0.5
 	b.turned(_across(at), [[-h * 0.8, r * 0.6, r * 0.6], [-h, r * 0.82, r * 0.82], [-h * 0.55, r * 0.98, r * 0.98], [h * 0.55, r * 0.98, r * 0.98],
-			[h, r * 0.82, r * 0.82], [h * 0.8, r * 0.6, r * 0.6]], 24, Models.fin(Models.TYRE))
-	var f := Models.fin(rim)
+			[h, r * 0.82, r * 0.82], [h * 0.8, r * 0.6, r * 0.6]], 24, Models.fin(Models.TYRE, Models.FIXED, mark))
+	var f := Models.fin(rim, Models.FIXED, mark)
 	b.turned(_across(at), [[-h * 0.45, r * 0.5, r * 0.5], [-h * 0.68, r * 0.57, r * 0.57], [-h * 0.68, r * 0.7, r * 0.7], [h * 0.68, r * 0.7, r * 0.7], [h * 0.68, r * 0.57, r * 0.57], [h * 0.45, r * 0.5, r * 0.5]], 24, f)
 	b.turned(_across(at), [[-h * 0.9, 0.0, 0.0], [-h * 0.88, r * 0.17, r * 0.17], [h * 0.88, r * 0.17, r * 0.17], [h * 0.9, 0.0, 0.0]], 12, f)
 	if spokes == 0:
@@ -143,8 +174,8 @@ static func _moped(b: Body, delivery: bool) -> void:
 	var cream := Models.fin(CREAM)
 	var front := Vector3(0, 0.22, -0.62)
 	var rear := Vector3(0, 0.22, 0.62)
-	_wheel(b, front, 0.22, 0.1, CHROME, 0)
-	_wheel(b, rear, 0.22, 0.12, CHROME, 0)
+	_wheel(b, front, 0.22, 0.1, CHROME, 4, FRONT)
+	_wheel(b, rear, 0.22, 0.12, CHROME, 4, REAR)
 	# The front mudguard over its wheel, the fork's leg beside it.
 	b.ball(Transform3D(Basis(Vector3.RIGHT, 0.12), front + Vector3(0, 0.02, 0)), Vector3(0.095, 0.27, 0.3), 14, paint, 12.0, 90.0)
 	for x: float in [-0.08, 0.08]:
@@ -198,8 +229,8 @@ static func _sport(b: Body) -> void:
 	var chrome := Models.fin(CHROME)
 	var front := Vector3(0, 0.3, -0.7)
 	var rear := Vector3(0, 0.3, 0.7)
-	_wheel(b, front, 0.3, 0.12, METAL, 5)
-	_wheel(b, rear, 0.3, 0.19, METAL, 5)
+	_wheel(b, front, 0.3, 0.12, METAL, 5, FRONT)
+	_wheel(b, rear, 0.3, 0.19, METAL, 5, REAR)
 	for x: float in [-0.1, 0.1]:
 		b.tube(front + Vector3(x, 0, 0), Vector3(x, 0.62, -0.6), 0.028, Models.fin(Color("#b98a4e")), 8)
 		b.tube(Vector3(x, 0.6, -0.605), Vector3(x, 0.92, -0.5), 0.022, metal, 7)
@@ -241,8 +272,8 @@ static func _cruiser(b: Body) -> void:
 	var chrome := Models.fin(CHROME)
 	var front := Vector3(0, 0.3, -0.92)
 	var rear := Vector3(0, 0.3, 0.72)
-	b.wheel(front, 0.3, 0.042, 0.0)
-	_wheel(b, rear, 0.3, 0.2, CHROME, 9)
+	b.wheel(front, 0.3, 0.042, 0.0, FRONT)
+	_wheel(b, rear, 0.3, 0.2, CHROME, 9, REAR)
 	for x: float in [-0.095, 0.095]:
 		b.tube(front + Vector3(x, 0, 0), Vector3(x, 0.66, -0.76), 0.03, chrome, 8)
 		b.tube(Vector3(x, 0.64, -0.77), Vector3(x, 1.08, -0.575), 0.022, chrome, 7)

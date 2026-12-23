@@ -30,7 +30,7 @@ const BUILDING_SINGLE_CALLS := ["ghost_fade", "glass_wall"]
 ## exclude_filter of every export preset, and then no phone ever links it.
 const FILM_ONLY := ["film_car.gdshader"]
 ## The scripts of the same kind.
-const FILM_SCRIPTS := ["film_car.gd", "film_riders.gd", "film_rider_models.gd", "film_moto_models.gd"]
+const FILM_SCRIPTS := ["film_car.gd", "film_riders.gd", "film_rider_models.gd", "film_moto_models.gd", "film_people_models.gd"]
 const CAPS := {"building.gdshader": 419, "panel.gdshader": 200}
 
 var _func := RegEx.create_from_string("(?m)^[a-z][A-Za-z0-9_]*\\s+([A-Za-z_][A-Za-z0-9_]*)\\s*\\([^;{]*\\)\\s*\\{")
