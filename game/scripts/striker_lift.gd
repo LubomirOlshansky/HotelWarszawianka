@@ -41,7 +41,7 @@ static var CALL_COOL: float = Pacer.num("striker_lift", "call_cool")
 
 ## The sofa's place on THE WJU's deck: the free corner behind the DJ's booth, between two palms (landmarks/
 ## shared.gd `spektrum_layout`), and the deck's height over the street (`spektrum_plan` deck_h).
-const CLUB := Vector2(-1674.1, -95.4)
+const CLUB := Vector2(-1674.5, -95.2)
 const CLUB_DECK := 125.4
 const CLUB_YAW := 0.0
 ## The ring round it: the deck's free corner. The rope hooks on from Sling.HOOK_R all the same.
@@ -67,6 +67,7 @@ const RESPECT := 30
 const LOOK_DOWN := 15.0
 const LOOK_NEAR := 60.0
 const CLUB_NEAR := 0.65
+const CLUB_UP := 9.0
 const SHOW_ALONG := 26.0
 const SHOW_DOWN := 14.0
 const SHOW_NEAR := 0.55
@@ -291,8 +292,8 @@ func close_shot(focus: Vector3) -> Vector4:
 		return Vector4(focus.x, focus.y, focus.z, 1.0)
 	if stage == Stage.CARRY:
 		return Vector4(focus.x, focus.y - LOOK_DOWN, focus.z, 1.0)
-	var mid := focus.lerp(club_at, 0.4)
-	return Vector4(mid.x, focus.y, mid.z, CLUB_NEAR)
+	var mid := focus.lerp(club_at, 0.55)
+	return Vector4(mid.x, focus.y + CLUB_UP, mid.z, CLUB_NEAR)
 
 
 func tilt() -> Vector2:

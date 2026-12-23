@@ -9313,7 +9313,7 @@
     ["Na Stadion Leguminy", "To Stadion Leguminy", {"only": "hint_pitch"}],
     ["Buja! Prosto i bez szarpania", "He's swinging! Fly straight, no jerks", {"only": "hint_swing"}],
     ["Zatrzymaj się nad środkiem boiska", "Stop over the middle of the pitch", {"only": "hint_ring"}],
-    ["Zostań nad kręgiem, kanapa zjeżdża", "Stay over the ring, the sofa's going down", {"only": "hint_hold"}],
+    ["Zostań nad kręgiem, zjeżdża", "Stay over the ring, he's going down", {"only": "hint_hold"}],
     ["Trochę niżej (▼), lina nie sięga", "A bit lower (▼), the rope doesn't reach", {"only": "hint_lower"}],
     ["do meczu", "to kick-off", {"only": "until"}],
     ["z ławki", "off the bench", {"only": "entry_1"}],
