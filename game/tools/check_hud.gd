@@ -2702,6 +2702,21 @@ func _check_quests_screen(fm: Control, where: String, pt: float, safe: Rect2) ->
 		problems.append("%s: the NEW questline is not first or not seen (%s, %s)" % [where, scr.picked().get("id", ""), seen_ids])
 	if (fm.get("_badge") as Label).visible:
 		problems.append("%s: the NEW badge stays once the questline was seen" % where)
+	# B23-Q1: a race's invite stands on its RACES row, and looking at that row clears the badge too.
+	var quiet: bool = f["stories"][0]["new"]
+	f["stories"][0]["new"] = false
+	f["stories"][1]["new"] = true
+	reopen.call()
+	var lit: bool = (fm.get("_badge") as Label).visible
+	fm.open_screen("", "race_boat")
+	await process_frame
+	if not lit or not "race_boat" in seen_ids or (fm.get("_badge") as Label).visible:
+		problems.append("%s: the race's NEW badge: lit %s, seen %s, still on %s" % [where, lit, seen_ids, (fm.get("_badge") as Label).visible])
+	f["stories"][0]["new"] = quiet
+	f["stories"][1]["new"] = false
+	reopen.call()
+	fm.open_screen("", "story_rave")
+	await process_frame
 	if scr.find_child("b_map", true, false) == null or scr.find_child("b_start", true, false) == null:
 		problems.append("%s: a questline offers no SHOW ON MAP and CALL" % where)
 	# Without a home bar the list and the card still end above the glass (2026-12-22).
