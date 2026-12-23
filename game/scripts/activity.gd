@@ -1544,6 +1544,12 @@ func close_shot(focus: Vector3) -> Vector4:
 	return Vector4(focus.x, focus.y, focus.z, 1.0)
 
 
+## The camera's own tilt for a place that hides its ground at the player's angle (a stadium's pitch from the air):
+## (degrees over the ground, share 0..1 of the way there). It only ever looks further down than the player chose.
+func tilt() -> Vector2:
+	return Vector2.ZERO
+
+
 ## Back to idle: a subclass clears its own run here.
 func _ended() -> void:
 	pass

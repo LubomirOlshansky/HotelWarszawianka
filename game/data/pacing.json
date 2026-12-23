@@ -206,6 +206,12 @@
 		"first_call": [420, 660],
 		"call_cool": 1800
 	},
+	"striker_lift": {
+		"_note": "Halina's late striker (striker_lift.gd): between these hours (THE WJU's sofas from noon, no match after ten); the first call after first_call s of play once the helicopter is open, then every call_cool s.",
+		"hours": [12, 22],
+		"first_call": [360, 540],
+		"call_cool": 1800
+	},
 	"vipkac_drop": {
 		"_note": "Fabian's drop queue at Vipkac (vipkac_drop.gd): between these hours; the first call after first_call s (after Klaudia's, as the 2026-11-11 build), then every call_cool s.",
 		"hours": [9, 20],
