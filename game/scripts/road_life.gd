@@ -58,6 +58,10 @@ const Manners := preload("res://scripts/traffic_manners.gd")
 const Sfx := preload("res://scripts/sfx.gd")
 
 const TICK := 0.25
+## The big moments' kinds: the memory's (road_rules.gd Recency) and the exposure report's.
+const AMBULANCE := &"ambulance_run"
+const FIRE := &"fire_run"
+const WEDDING := &"wedding"
 ## Seconds to the first ambulance, and from one leaving to the next.
 const FIRST := Vector2(150.0, 300.0)
 const GAP := Vector2(210.0, 400.0)
@@ -182,10 +186,10 @@ var reached := false
 var spent_usec := 0
 var _rng := RandomNumberGenerator.new()
 var _t := 0.0
-var other_moment: Callable
+## The other owners' `moment_status` (road_rules.gd `introduce`): the beat of the street's moments.
+var peers: Array[Callable] = []
 var _sample_seed := -1
 var _recency := Rules.Recency.new()
-var _major_gap := 0.0
 var _prepared_near := {}
 var _prepared_kind := ""
 var _clock := 0.0
@@ -252,7 +256,7 @@ func setup(seed_value := -1) -> void:
 	else:
 		_rng.randomize()
 	wait = _rng.randf_range(FIRST.x, FIRST.y)
-	_major_gap = lerpf(Rules.MAJOR_GAP.x, Rules.MAJOR_GAP.y, posmod(_rng.state, 1000) / 999.0)
+	_recency.vary(posmod(_rng.state, 1000) / 999.0)
 	_honk_wait = 30.0
 	wed_wait = _rng.randf_range(WED_FIRST.x, WED_FIRST.y)
 	if traffic.has_signal("bumped_police"):
@@ -287,6 +291,9 @@ func _exit_tree() -> void:
 func step(dt: float) -> void:
 	_clock += dt
 	var v: Array = vehicle.call() if vehicle.is_valid() else [Vector3.ZERO, 0.0, false, 0.0]
+	_recency.advance(dt, not bool(v[2]) and float(v[1]) > Rules.PACING_SPEED * 3.6)
+	if not (run.is_empty() and convoy.is_empty()) and _quiet():
+		_leave_unseen()
 	if ambulance_on:
 		if run.is_empty():
 			wait -= dt
@@ -308,14 +315,31 @@ func step(dt: float) -> void:
 
 
 func moment_status() -> Dictionary:
-	return _recency.status(not run.is_empty() or not convoy.is_empty(), _prepared_near)
+	return _recency.status(not convoy.is_empty() or not (run.is_empty() or bool(run["done"])), false, _prepared_near)
 
 
 func _peer_active() -> bool:
-	if not other_moment.is_valid():
-		return false
-	var peer: Dictionary = other_moment.call()
-	return bool(peer.get("consequential_active", false)) or not peer.get("prepared_near", {}).is_empty()
+	for other: Dictionary in Rules.ask(peers):
+		if bool(other["major_active"]) or not other["prepared_near"].is_empty():
+			return true
+	return false
+
+
+func _quiet() -> bool:
+	return hushed.is_valid() and bool(hushed.call())
+
+
+## A race, a chase, the first lesson or a story scene began: what the player can't see is over.
+func _leave_unseen() -> void:
+	if not run.is_empty():
+		var d: Traffic.Driver = run["d"]
+		if not d.active or not traffic.on_screen(d.pos, d.size.y):
+			_end("quiet")
+	if not convoy.is_empty():
+		for d: Traffic.Driver in convoy["cars"]:
+			if d.active and traffic.on_screen(d.pos, d.size.y):
+				return
+		_end_convoy("quiet")
 
 
 func _schedule(v: Array) -> void:
@@ -330,12 +354,11 @@ func _schedule(v: Array) -> void:
 	if not _can_prepare(kind, v):
 		_defer(kind, 5.0 if kind == "emergency" else 20.0)
 		return
-	var peer: Dictionary = other_moment.call() if other_moment.is_valid() else {}
-	if bool(peer.get("consequential_active", false)) \
-			or (_prepared_near.is_empty() and not peer.get("prepared_near", {}).is_empty()):
-		_defer(kind, RouteAhead.RETRY_SECONDS)
-		return
+	var others := Rules.ask(peers)
 	if _prepared_near.is_empty():
+		if not Rules.room_for(true, _recency, others):
+			_defer(kind, RouteAhead.RETRY_SECONDS)
+			return
 		var road := _player_road()
 		if road.is_empty():
 			_defer(kind, RouteAhead.RETRY_SECONDS)
@@ -344,18 +367,24 @@ func _schedule(v: Array) -> void:
 		_prepared_near = Rules.prepare_site("road_life/" + kind, road["e"], Vector2(p.x, p.z), _clock)
 		_prepared_kind = kind
 		return
-	var allowed := Rules.own_recency_allows(_recency, _prepared_near, _clock, _major_gap, true) \
-			and Rules.may_activate(_prepared_near, peer, _clock, _major_gap, true)
+	var allowed := Rules.may_activate(_prepared_near, _recency, others)
 	_prepared_near = {}
 	_prepared_kind = ""
-	if not allowed or not (send(false) if kind == "emergency" else send_convoy(false)):
-		_defer(kind, RouteAhead.RETRY_SECONDS)
+	if allowed and (send(false) if kind == "emergency" else send_convoy(false)):
+		return
+	if allowed:
+		Exposure.no_room(&"road_life", StringName(kind))
+	_defer(kind, RouteAhead.RETRY_SECONDS)
 
 
 func _can_prepare(kind: String, v: Array) -> bool:
-	if bool(v[2]) or (hushed.is_valid() and bool(hushed.call())):
+	if bool(v[2]) or _quiet():
 		return false
+	if kind == "emergency":
+		return _recency.rested(FIRE) or _recency.rested(AMBULANCE)
 	if kind == "wedding":
+		if not _recency.rested(WEDDING):
+			return false
 		var h := float(hour.call()) if hour.is_valid() else 12.0
 		return h >= WED_HOURS.x and h < WED_HOURS.y
 	return true
@@ -375,7 +404,8 @@ func _observe_run(dt: float, v: Array) -> void:
 	if d == null or not d.active or bool(run["done"]):
 		return
 	var p: Vector3 = v[0]
-	_recency.observe(not bool(v[2]) and traffic.moment_visible(d.pos, p.y), dt, _clock, Vector2(d.pos.x, d.pos.z), true)
+	_recency.observe(not bool(v[2]) and traffic.moment_visible(d.pos, p.y), dt, FIRE if bool(run["fire"]) else AMBULANCE,
+			Vector2(d.pos.x, d.pos.z), true)
 
 
 # --- the ambulance ---------------------------------------------------------------------------
@@ -438,6 +468,9 @@ func send(near: bool) -> bool:
 	if road.is_empty():
 		return false
 	var fire := _rng.randf() < fire_share
+	# The one the player has just seen rests: the other goes.
+	if not near and not _recency.rested(FIRE if fire else AMBULANCE):
+		fire = not fire
 	if not fire and hospitals.is_empty():
 		return false
 	var back := _rng.randf_range(40.0, 60.0) if near else _rng.randf_range(AHEAD.x, AHEAD.y)
@@ -485,7 +518,7 @@ func _run_exposure(stage: Exposure.Stage, cue := "") -> void:
 		var d: Traffic.Driver = run["d"]
 		var generation := d.generation
 		anchor = func() -> Variant: return d.pos if d.active and d.generation == generation else null
-	Exposure.report(&"road_life", &"fire_run" if run.get("fire", false) else &"ambulance_run",
+	Exposure.report(&"road_life", FIRE if run.get("fire", false) else AMBULANCE,
 			sent, stage, anchor, false, cue, Exposure.Moment.MAJOR)
 
 
@@ -870,7 +903,7 @@ func honk(at: Vector3) -> void:
 		if d.active and Vector2(d.pos.x, d.pos.z).distance_to(me) < WED_GUEST_NEAR:
 			convoy["guest"] = true
 			guests += 1
-			Exposure.report(&"road_life", &"wedding", convoys, Exposure.Stage.RESPONDED, null, false, "guest")
+			Exposure.report(&"road_life", WEDDING, convoys, Exposure.Stage.RESPONDED, null, false, "guest")
 			if wallet != null:
 				wallet.add_respect(WED_GUEST_GAIN)
 			_toast("wed_guest", WED_GUEST_GAIN)
@@ -938,7 +971,7 @@ func send_convoy(near: bool) -> bool:
 	_recency.reset_action()
 	convoy = {"cars": cars, "age": 0.0, "honk_t": 0.0, "shout_t": 0.0, "shouts": 0, "guest": false,
 			"goal": goal["name"], "action": false}
-	Exposure.report(&"road_life", &"wedding", convoys, Exposure.Stage.PLACED, null, false, "", Exposure.Moment.MAJOR)
+	Exposure.report(&"road_life", WEDDING, convoys, Exposure.Stage.PLACED, null, false, "", Exposure.Moment.MAJOR)
 	_log("wedding convoy %d on edge %d (%s) to %s, %.0f m by road" % [convoys, e, graph.e_name[e], goal["name"],
 			traffic.remaining(cars[0])])
 	_announce(graph.e_name[e], "wedding")
@@ -976,7 +1009,7 @@ func _convoy_step(dt: float, v: Array) -> void:
 		_end_convoy("at the church" if arrived else "gone" if near_car == null else "over")
 		return
 	if bool(convoy["action"]) and _recency.needs_observation():
-		_recency.observe(important_visible == 2 and not bool(v[2]), dt, _clock, me, true)
+		_recency.observe(important_visible == 2 and not bool(v[2]), dt, WEDDING, me, true)
 	if near > WED_HEAR or not seen or bool(v[2]):
 		return
 	convoy["honk_t"] = float(convoy["honk_t"]) - dt
@@ -988,7 +1021,7 @@ func _convoy_step(dt: float, v: Array) -> void:
 		if not bool(convoy["action"]):
 			convoy["action"] = true
 			if Exposure.active != null:
-				Exposure.report(&"road_life", &"wedding", convoys, Exposure.Stage.ACTION,
+				Exposure.report(&"road_life", WEDDING, convoys, Exposure.Stage.ACTION,
 						func() -> Array[Vector3]:
 							var points: Array[Vector3] = []
 							for d in cars:
@@ -1006,7 +1039,7 @@ func _convoy_step(dt: float, v: Array) -> void:
 
 
 func _end_convoy(why: String) -> void:
-	Exposure.report(&"road_life", &"wedding", convoys, Exposure.Stage.CLEARED)
+	Exposure.report(&"road_life", WEDDING, convoys, Exposure.Stage.CLEARED)
 	for d in convoy["cars"]:
 		if not d.active:
 			continue

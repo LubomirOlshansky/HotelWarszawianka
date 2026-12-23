@@ -601,6 +601,10 @@ setopt pipe_fail
 zmodload zsh/datetime
 
 ROOT=${0:A:h:h}
+# A project's cloud thread doesn't run .claude/settings.json's hooks: turn the push check on as a git hook.
+if [[ $CLAUDE_CODE_REMOTE == true && -z $CI && -z "$(git -C $ROOT config core.hooksPath)" ]]; then
+	git -C $ROOT config core.hooksPath tools/githooks || true
+fi
 GAME=$ROOT/game
 GODOT=${GODOT:-godot}
 # The steps and the --quick set come from tools/ci_steps.txt: one line per step (its name, its CI
