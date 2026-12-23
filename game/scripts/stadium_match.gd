@@ -106,17 +106,6 @@ func _ready() -> void:
 	_ball = _add(_shared_ball, Vector3.ZERO)
 	_ball.scale = Vector3.ONE * SIZE * 1.4
 	_board = _add(board_mesh(0), BOARD)
-	if DisplayServer.get_name() != "headless":
-		var chant := AudioStreamPlayer3D.new()
-		chant.stream = load("res://audio/sfx/fan_chant.wav")
-		chant.bus = &"SFX"
-		chant.unit_size = 45.0
-		chant.max_distance = 450.0
-		chant.volume_db = -10.0
-		chant.doppler_tracking = AudioStreamPlayer3D.DOPPLER_TRACKING_DISABLED
-		chant.finished.connect(chant.play)
-		add_child(chant)
-		chant.play()
 	_players = _crowd(_footballer, FORMATION.size() * 2)
 	_players.custom_aabb = AABB(Vector3(-40, 0, -60), Vector3(80, 6, 120))
 	var legs: ShaderMaterial = Models.material().duplicate()

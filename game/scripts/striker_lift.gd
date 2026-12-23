@@ -101,6 +101,8 @@ var heli: Node3D
 var take_off: Callable
 ## The game's sounds (null in a check): the whistle and the stands.
 var sfx: Node
+## The city's sounds, for the chant of the full stands (null in a check).
+var city_sounds: Node
 var sling: Sling
 ## The sofa's foot on the deck, and the ring's middle on the pitch (what the map says a load stands on there:
 ## the roof grid holds the grass; `_grass` is where it is drawn).
@@ -152,6 +154,7 @@ func install(ctx: GameCtx) -> bool:
 	heli = ctx.heli
 	take_off = ctx.take_off
 	sfx = ctx.sfx
+	city_sounds = ctx.city_sounds
 	return true
 
 
@@ -163,6 +166,8 @@ func setup(world: Node3D) -> void:
 	sling = Sling.new()
 	sling.map = map
 	world.add_child(sling)
+	if city_sounds != null:
+		city_sounds.add_crowd("striker_stands", "stands", Vector3(mid.x, _grass(), mid.y), func() -> bool: return match_scene != null)
 
 
 ## The test starts, a second into the drive.
