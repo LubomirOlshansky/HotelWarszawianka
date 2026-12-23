@@ -158,8 +158,13 @@ from check_furniture import verify_map as verify_furniture_map
 # six full-grown trees the scan missed (trees3d 309030 -> 309066, trees3d_crown 51505 -> 51511).
 # The Praga bank at Most Świętokrzyski (2026-12-22, tools/praga_beach.py): 126 trees and 96 bushes between
 # the scan's crowns (trees3d 309066 -> 310398, trees3d_crown 51511 -> 51733).
-EXPECTED = {"trees3d": 310398, "pois": 7552, "trees3d_crown": 51733, "parked": 22060,
-            "surfaces": 1634, "markings": 13338, "symbols": 3838, "lamps": 11578,
+# Plac Konstytucji car park (2026-12-22, tools/mdm_ground.py + road_objects.json mdm_carpark): 65 cars
+# in the angled bays for the lot bake's 9 (parked 22060 -> 22284), 88 bay lines and 1 lot kerb
+# (markings 13338 -> 13427), the island's asphalt (surfaces 1634 -> 1635).
+# Aleje Ujazdowskie before Pod Gigantami (2026-12-23, tools/ujazdowskie_ground.py): the gate's drive of
+# setts (surfaces 1635 -> 1636) and two bicycle symbols (symbols 3838 -> 3840).
+EXPECTED = {"trees3d": 310398, "pois": 7552, "trees3d_crown": 51733, "parked": 22284,
+            "surfaces": 1636, "markings": 13427, "symbols": 3840, "lamps": 11578,
             "tram_xings": 116, "tram_noses": 34, "kerbs": 9497}
 # Street furniture pilot (2026-12-21): 44 supports and heads, 36 mapped rows suppressed,
 # and six D-6 boards sharing one payload.

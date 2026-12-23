@@ -64,8 +64,9 @@ def apply(out):
     surfaces[:] = [s for s in surfaces if not s.get(TAG)]
     surfaces.append({"k": "setts", "p": [v for pt in DRIVE for v in pt], "tone": SETTS, TAG: 1})
     symbols[:] = [m for m in symbols if not m.get(TAG)]
-    for (x, z), (dx, dz) in BIKES:
-        symbols.append({"k": "bike", "x": x, "z": z, "d": [dx, dz], "on": "uj-path", TAG: 1})
+    # Before powisle_ground's bikes, which that pass puts back at the end of the list on every run.
+    at = next((i for i, m in enumerate(symbols) if m.get("pw")), len(symbols))
+    symbols[at:at] = [{"k": "bike", "x": x, "z": z, "d": [dx, dz], "on": "uj-path", TAG: 1} for (x, z), (dx, dz) in BIKES]
     out[STAMP] = VERSION
     return f"1 cycle path toned grey, {len(BIKES)} bikes, {len(strips)} grass strips, 1 drive of setts"
 
