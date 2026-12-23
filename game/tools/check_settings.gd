@@ -745,6 +745,15 @@ func _check_confirms() -> bool:
 	panel._previous_button.pressed.emit()
 	if not asked.has("previous_game"):
 		problems.append("the previous game: the second tap did nothing")
+	# Arming one confirm takes the others back: their timer is stale by then and would never do it.
+	for pair: Array in [["_on_new_game_pressed", "_on_previous_pressed", "_new_game_armed"],
+			["_on_previous_pressed", "_on_defaults_pressed", "_previous_armed"],
+			["_on_defaults_pressed", "_on_new_game_pressed", "_defaults_armed"]]:
+		panel._disarm_confirms()
+		panel.call(pair[0])
+		panel.call(pair[1])
+		if panel.get(pair[2]):
+			problems.append("%s stays armed after another confirm was armed" % pair[2])
 	print("settings confirms: %s%s" % ["OK" if problems.is_empty() else "WRONG", "" if problems.is_empty() else " " + str(problems)])
 	vp.queue_free()
 	await process_frame
