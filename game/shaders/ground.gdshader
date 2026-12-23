@@ -80,8 +80,13 @@ void vertex() {
 	street = UV2;
 	layer = UV.y;
 	vec4 view = MODELVIEW_MATRIX * vec4(VERTEX, 1.0);
-	view.z += max(UV.x, layer == 23.0 ? LOT_PAINT_BIAS : 0.0);
+	float bias = max(UV.x, layer == 23.0 ? LOT_PAINT_BIAS : 0.0);
+	// Through a street-level lens (eye_view.gd) a shifted layer would slide on the screen, so the bias
+	// goes on the depth alone, as a share of it: the same few centimetres of lift near and far.
+	float lens = 1.0 - PROJECTION_MATRIX[3].w;
+	view.z += bias * (1.0 - lens);
 	POSITION = PROJECTION_MATRIX * view;
+	POSITION.z *= 1.0 + 0.18 * bias * lens;
 }
 
 // The lamps on the river (F, 2026-11-15: "the lighting of the bridge and the water"): each lamp
