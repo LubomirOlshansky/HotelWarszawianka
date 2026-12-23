@@ -92,7 +92,8 @@ def point_fixes(data):
     with open(OVERRIDES, encoding="utf-8") as f:
         areas = json.load(f).get("point_fixes", {})
     shape = Shape(data["bounds"], data.get("outside", []))
-    return {name: {key: [row for row in rows if shape.contains(*row[:2])] if isinstance(rows, list) else rows
+    positions = ("lamps", "parked", "remove_lamps", "remove_parked")
+    return {name: {key: [row for row in rows if shape.contains(*row[:2])] if key in positions else rows
                    for key, rows in area.items()}
             for name, area in areas.items()}
 
@@ -157,7 +158,27 @@ def apply_point_fixes(out, dry=False):
             notes.append(note)
             if not dry:
                 out[key] = rows
+    notes += area_fixes(out, areas, dry)
     return ", ".join(notes)
+
+
+def area_fixes(out, areas, dry):
+    """Ground areas a street photo corrects: `remove_areas` rows [kind, x, z] drop the area of that
+    kind with a vertex there, `areas` rows {"k", "p"} are drawn once."""
+    old = out.get("areas", [])
+    gone = [row for area in areas for row in area.get("remove_areas", [])]
+    add = [row for area in areas for row in area.get("areas", [])]
+
+    def retired(a):
+        return any(a["k"] == kind and (x, z) in zip(a["p"][0::2], a["p"][1::2]) for kind, x, z in gone)
+
+    keep = [a for a in old if not retired(a)]
+    keep += [row for row in add if row not in keep]
+    if keep == old:
+        return []
+    if not dry:
+        out["areas"] = keep
+    return [f"areas {len(old)} → {len(keep)}"]
 
 
 def barrier_id(kind, flat):

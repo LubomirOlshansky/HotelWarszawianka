@@ -1324,10 +1324,11 @@ func _pth_wing_street(shell: PackedVector2Array) -> void:
 
 # --- Wydział Socjologii, Karowa 18 ----------------------------------------------------------
 
-const SOCJOLOGII_WALL := Color("#e3e2da")
+const SOCJOLOGII_WALL := Color("#eeefec")
 const SOCJOLOGII_ACCENT := Color("#918b80")
 const SOCJOLOGII_FRAME := Color("#fbfcf5")
 const SOCJOLOGII_GLASS := Color("#53616a")
+const SOCJOLOGII_DARK := Color("#2b333a")
 const SOCJOLOGII_DECK := Color("#666770")
 const SOCJOLOGII_PLANT := Color("#bab9b2")
 
@@ -1387,25 +1388,23 @@ func _socjologii_facades(walls: PackedVector2Array) -> void:
 	kit_flat(3.82)
 	kit_night("office_rows")
 	var street := kit_rhythm(0.55, 19.65, [1.0, 1.0, 1.0, 1.0, 1.0])
-	kit_casements(street, [_g + 7.15, _g + 10.75, _g + 14.4, _g + 18.03],
-			2.6, 1.02, SOCJOLOGII_FRAME, SOCJOLOGII_GLASS, Bars.GRID, true, SOCJOLOGII_ACCENT)
+	kit_casements(street, [_g + 7.3, _g + 10.9, _g + 14.55, _g + 18.18],
+			2.15, 0.76, SOCJOLOGII_FRAME, SOCJOLOGII_GLASS, Bars.CROSS)
 	kit_shade(-0.2, 19.98, _g + 6.85, 0.08, SOCJOLOGII_ACCENT)
-	for y: float in [10.5, 14.13, 17.76, 21.58, 22.43]:
-		kit_shade(-0.2, 19.98, _g + y, 0.16, SOCJOLOGII_ACCENT)
+	var course := SOCJOLOGII_WALL.darkened(0.14)
+	for y: float in [10.5, 14.13, 17.76, 21.58]:
+		kit_shade(-0.2, 19.98, _g + y, 0.1, course)
+	kit_shade(-0.2, 19.98, _g + 22.43, 0.16, SOCJOLOGII_ACCENT)
 	var entry_datum := _g
 	_g += 2.65
+	# A dark doorway uphill, then four tall dark windows, three of them with the white U of the
+	# old theatre union's glazing (street photos, 2026-12-23).
 	var door := street[0]
-	var timber := Color("#765d49")
-	kit_gateway(door, _g + 0.12, 3.32, 1.32, timber, false)
-	kit_lobby(door - 1.20, door + 1.20, 3.32, Color("#a5bcc5"), true)
-	_kquad(door - 0.05, door + 0.05, _g + 0.12, _g + 2.53, _face + 0.15, timber)
-	_kquad(door - 1.20, door + 1.20, _g + 2.53, _g + 2.64, _face + 0.15, timber)
-	var notices := [Color("#798c8b"), Color("#886c6b"), Color("#697f90"), Color("#777485")]
+	kit_gateway(door, _g + 0.12, 3.32, 1.12, SOCJOLOGII_WALL.darkened(0.08), false)
+	kit_lobby(door - 0.95, door + 0.95, 3.0, SOCJOLOGII_DARK, true)
+	_kquad(door - 0.05, door + 0.05, _g + 0.12, _g + 3.12, _face + 0.15, SOCJOLOGII_ACCENT)
 	for i in range(1, street.size()):
-		var u := street[i]
-		kit_shopfront(u, _g + 0.44, _g + 3.39, 1.38, SOCJOLOGII_FRAME, SOCJOLOGII_GLASS, SOCJOLOGII_ACCENT)
-		_kquad(u - 1.1, u + 0.03, _g + 1.04, _g + 2.72, _face + 0.085, notices[i - 1])
-		_kquad(u - 0.98, u - 0.11, _g + 2.35, _g + 2.48, _face + 0.12, SOCJOLOGII_FRAME)
+		kit_u_window(street[i], _g + 0.3, _g + 3.95, 1.22, SOCJOLOGII_FRAME, SOCJOLOGII_DARK, i != 3)
 	_g = entry_datum
 
 	var court := [
@@ -1453,7 +1452,7 @@ const K20_PLINTH := Color("#918b80")
 const K20_FRAME := Color("#eeeadf")
 const K20_GLASS := Color("#4d5a63")
 const K20_GRILLE := Color("#35342f")
-const K20_DECK := Color("#4b4c50")
+const K20_DECK := Color("#7b7d81")
 ## Parapet over the pavement; the rear range behind it is lower (LoD2 25 m against 28 to 30 m).
 const K20_TOP := 26.0
 const K20_REAR_TOP := 22.4
@@ -1485,9 +1484,9 @@ func _build_karowa20(site: Dictionary) -> void:
 		_prism(rear, foot - 1.0, _g + K20_REAR_TOP, K20_WALL.darkened(0.08), K20_DECK.lightened(0.08))
 	_collide(walls)
 	# The lift house and two plant boxes, set back from the parapet.
-	_lbox(9.0, -8.5, 2.6, 2.0, _g + K20_TOP, _g + K20_TOP + 1.8, K20_WALL.darkened(0.12), M_STONE, K20_DECK)
-	_lbox(21.0, -7.0, 1.3, 1.1, _g + K20_TOP, _g + K20_TOP + 0.9, PAL_WARM_GRANITE)
-	_lbox(26.0, -10.5, 0.9, 0.9, _g + K20_TOP, _g + K20_TOP + 0.7, PAL_WARM_GRANITE)
+	_lbox(9.0, -8.5, 1.5, 1.2, _g + K20_TOP, _g + K20_TOP + 1.2, K20_WALL.darkened(0.12), M_STONE, K20_DECK)
+	_lbox(21.0, -7.0, 0.8, 0.7, _g + K20_TOP, _g + K20_TOP + 0.6, PAL_WARM_GRANITE)
+	_lbox(26.0, -10.5, 0.6, 0.6, _g + K20_TOP, _g + K20_TOP + 0.5, PAL_WARM_GRANITE)
 
 	# The rear and court faces: plain rows of work windows.
 	var front_out := _b
@@ -1577,15 +1576,16 @@ func _karowa20_lunette(u: float, y: float, r: float) -> void:
 const K14_AT := Vector2(-413.0, -984.0)
 ## The Karowa front, west end to east end.
 const K14_FRONT := [Vector2(-422.6, -970.7), Vector2(-400.6, -986.0)]
-const K14_WALL := Color("#c3bcab")
-const K14_PLINTH := Color("#a49d8f")
+const K14_WALL := Color("#cbcbc6")
+const K14_PLINTH := Color("#a7a6a1")
 const K14_FRAME := Color("#eceae2")
 const K14_GLASS := Color("#54626b")
 const K14_RAIL := Color("#343438")
-const K14_DECK := Color("#515257")
+const K14_DECK := Color("#76787d")
 const K14_TERRACE := Color("#97684c")
 const K14_GLAZING := Color("#8fa4ad")
 const K14_TOP := 22.0
+const K14_BED := [Vector2(-398.4, -973.0), Vector2(-400.3, -976.8), Vector2(-403.2, -975.6), Vector2(-401.8, -973.2)]
 const K14_WING_TOP := 18.8
 
 
@@ -1734,6 +1734,28 @@ func _karowa14_front(width: float, foot: float) -> void:
 	kit_shade(0.0, width, _g + K14_TOP - 0.38, 0.3, K14_WALL, 0.035)
 
 
+## The viewpoint's planted bed, between the footways that cross it: a low stone wall and shrubs
+## (street photos, 2026-12-23).
+func _karowa14_viewpoint_bed() -> void:
+	var ring := kit_ccw(PackedVector2Array(K14_BED))
+	var low := INF
+	var high := -INF
+	var mid := Vector2.ZERO
+	for p in ring:
+		var y: float = map.terrain_height(p.x, p.y)
+		low = minf(low, y)
+		high = maxf(high, y)
+		mid += p / ring.size()
+	_prism(ring, low - 0.3, high + 0.35, K14_PLINTH, Color("#59663f"))
+	_collide(ring)
+	for p in ring:
+		var at := mid.lerp(p, 0.45)
+		var shrub := PackedVector2Array()
+		for q in 4:
+			shrub.append(at + Vector2.from_angle(TAU * q / 4.0 + 0.4) * 0.45)
+		_prism(kit_ccw(shrub), high + 0.35, high + 0.8, Color("#4e6a3a"), Color("#5f7d45"))
+
+
 ## In front of the eastern bays: the raised bed with red flowers, three steps at its end and a
 ## row of bollards along the paved viewpoint.
 func _karowa14_forecourt(width: float) -> void:
@@ -1763,3 +1785,4 @@ func _karowa14_forecourt(width: float) -> void:
 		for q in 4:
 			ring.append(at + Vector2.from_angle(TAU * q / 4.0) * 0.16)
 		_collide(ring)
+	_karowa14_viewpoint_bed()
