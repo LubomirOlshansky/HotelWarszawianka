@@ -181,4 +181,4 @@ scope; never skip the testing.
 ### The build train
 
 When and how a store build is cut (the review covering it, the Mac build gate, F's yes, the
-phone-check sitting) is in `docs/build-train.md`.
+phone-check sitting) is in `docs/build-train.md`; the order of work is skill `release`.
