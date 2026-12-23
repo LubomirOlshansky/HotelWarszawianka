@@ -33,8 +33,10 @@ extends Node3D
 ##                  turns a loop, in whole numbers
 ## A mover that rides on another says "on": its id. "y" is also "roof": the roof under the first key.
 ## Both take "paint", "shape" (the mesh family's shape; for people 0..1 picks trousers, +2 stands still), "scale", "up".
+## A van also takes "livery": 1 to 5, the courier paints of fleet_looks.gd LIVERIES (its "paint" is then not used).
 
 const Models := preload("res://scripts/models.gd")
+const FleetLooks := preload("res://scripts/fleet_looks.gd")
 const CityLife := preload("res://scripts/city_life.gd")
 const RiderModels := preload("res://scripts/rider_models.gd")
 const PeopleModels := preload("res://scripts/people_models.gd")
@@ -337,6 +339,8 @@ func figures(t: float) -> Array:
 
 static func _paint(d: Dictionary) -> Color:
 	var c := Color(str(d.get("paint", "#e9e9e6")))
+	if d.has("livery"):
+		c = FleetLooks.pack_livery(int(d["livery"]))
 	c.a = _looks(str(d["mesh"]), float(d.get("shape", 0.0)), hash(str(d["id"])), int(d.get("look", -1)))
 	return c
 
@@ -420,7 +424,7 @@ static func _mesh(id: String) -> ArrayMesh:
 		"police": return Models.police_mesh()
 		"car": return Models.traffic_mesh(0)
 		"taxi": return Models.traffic_mesh(1)
-		"van": return Models.traffic_mesh(2)
+		"van": return Models.traffic_mesh(2, true)  # the couriers' names are only on the rich one
 		"bus": return Models.bus_mesh()
 		"bird": return _boxes([[Vector3(0.0, 0.0, 0.0), Vector3(0.24, 0.18, 0.7), ""], [Vector3(0.3, 0.08, 0.0), Vector3(0.4, 0.05, 0.36), ""],
 				[Vector3(-0.3, 0.08, 0.0), Vector3(0.4, 0.05, 0.36), ""], [Vector3(0.66, 0.2, 0.06), Vector3(0.36, 0.05, 0.26), ""],
