@@ -241,7 +241,8 @@ var first10_flag := false
 var opening_drive := false
 var end_card_flag := false
 var first_race_flag := false
-## First hour step 6: --hint=ID puts that hint up at once (hints.gd IDS: a shot of the spotlight),
+## First hour step 6: --hint=ID puts that hint up at once (hints.gd IDS: a shot of the spotlight;
+## steer_left / steer_right: the STEER cue, with --probe too),
 ## --no-hints keeps every hint down.
 var hint_flag := ""
 var no_hints := false

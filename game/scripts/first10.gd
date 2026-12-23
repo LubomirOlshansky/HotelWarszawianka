@@ -1369,6 +1369,13 @@ func _lesson_frame(dt: float) -> void:
 		hud.lesson_coach(_lesson_step, target, title, words, true, _road_side)
 
 
+## --hint=steer_left / steer_right (hints.gd STEER_CUES): the cue as `_lesson_frame` shows it, held up.
+func hold_steer_cue(side: int) -> void:
+	var arrows: bool = hud.spotlight_target_rect("steer_arrows").has_area()
+	var words: String = _lesson_words(LESSON_STEPS[LessonSteps.LessonStep.STEER], arrows, side)
+	hud.lesson_coach(LessonSteps.LessonStep.STEER, "steer_arrows" if arrows else "steer", _lesson_words_cache[1], words, false, side)
+
+
 ## The lesson on the first delivery: what the road asks for, when it asks. Returns the side STEER
 ## teaches now (0: nothing to show). BRAKE never has a ticket here: the stand's cue shows it to a car that
 ## comes in too fast, and braking or taking the order ends the step. STEER skips a player who steers already.
