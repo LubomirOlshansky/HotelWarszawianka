@@ -1748,12 +1748,10 @@ func _karowa14_viewpoint_bed() -> void:
 		mid += p / ring.size()
 	_prism(ring, low - 0.3, high + 0.35, K14_PLINTH, Color("#59663f"))
 	_collide(ring)
-	for p in ring:
-		var at := mid.lerp(p, 0.45)
-		var shrub := PackedVector2Array()
-		for q in 4:
-			shrub.append(at + Vector2.from_angle(TAU * q / 4.0 + 0.4) * 0.45)
-		_prism(kit_ccw(shrub), high + 0.35, high + 0.8, Color("#4e6a3a"), Color("#5f7d45"))
+	var shrub := PackedVector2Array()
+	for q in 6:
+		shrub.append(mid + Vector2.from_angle(TAU * q / 6.0) * 0.85)
+	_prism(kit_ccw(shrub), high + 0.35, high + 0.85, Color("#4e6a3a"), Color("#5f7d45"))
 
 
 ## In front of the eastern bays: the raised bed with red flowers, three steps at its end and a
