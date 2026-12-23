@@ -103,7 +103,8 @@ the house is, whether it is fixed, and show that; a new fault goes to its owner 
 ## 4. Still, rough, final
 
 1. One still on merged code: F's exact flags, `--camview=0`, `--prebuilt` (the runtime city can leave holes at the frame's edge), clock frozen, weather clear. Run 1b again on it (`--game=STILL.png`); every cell right, or F knows which is not.
-2. Rough video at low quality. It may come earlier, from the joined local build: don't wait for the last merge to show motion. Check every frame for overlaps, for sun, for things that vanish.
+2. The cast is data: one `game/data/still_reels/NAME.json` played by `--reel=still,NAME` (format in `still_reel.gd`; Karowa is the example), main story and small scenes on one loop. It prints `layout OK` or what touches; `--fixed-fps 1 --shots=10,12,..` gives a still a second in one minute.
+   Rough video at low quality. It may come earlier, from the joined local build: don't wait for the last merge to show motion. Check every frame for overlaps, for sun, for things that vanish.
 3. F's one before/after, F's pins fixed; F says yes to the rough video, then Max on the Mac (skill `shoot-video`). Only the takes F named.
 4. The winter version: still first, then video.
 
