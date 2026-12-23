@@ -1,0 +1,126 @@
+config_version=5
+[application]
+config/name="AW Shader Probe"
+run/main_scene="res://probe.tscn"
+config/features=PackedStringArray("4.7","Mobile")
+[display]
+window/handheld/orientation=0
+window/size/viewport_width=1280
+window/size/viewport_height=592
+[rendering]
+renderer/rendering_method="mobile"
+rendering_device/pipeline_cache/save_chunk_size_mb=0.25
+lights_and_shadows/directional_shadow/size=4096
+lights_and_shadows/directional_shadow/soft_shadow_filter_quality=0
+textures/vram_compression/import_etc2_astc=true
+[shader_globals]
+
+glass_mode={
+"type": "int",
+"value": 0
+}
+
+moon_path={
+"type": "float",
+"value": 0.0
+}
+lights_on={
+"type": "float",
+"value": 0.0
+}
+access_lights={
+"type": "vec2",
+"value": Vector2(0, 0)
+}
+emergency_lights={
+"type": "vec4",
+"value": Vector4(0, 0, 0, 0)
+}
+daylight={
+"type": "float",
+"value": 1.0
+}
+night_share={
+"type": "vec4",
+"value": Vector4(0.55, 0.3, 0.8, 0)
+}
+night_hours={
+"type": "vec4",
+"value": Vector4(1, 1, 1, 0)
+}
+night_sky={
+"type": "vec3",
+"value": Vector3(0.0134117, 0.0153252, 0.0835351)
+}
+sky_colour={
+"type": "vec3",
+"value": Vector3(0.66, 0.8, 0.91)
+}
+glass_sky_top={
+"type": "vec3",
+"value": Vector3(0.28304865, 0.43475568, 0.58128905)
+}
+glass_sky_bottom={
+"type": "vec3",
+"value": Vector3(0.40491682, 0.62194216, 0.83156629)
+}
+wetness={
+"type": "float",
+"value": 0.0
+}
+tree_light={
+"type": "vec4",
+"value": Vector4(1, 0, 0, 0)
+}
+tree_season={
+"type": "vec4",
+"value": Vector4(1, 0.5, 0, 0)
+}
+rain={
+"type": "float",
+"value": 0.0
+}
+wet_streak_phase={
+"type": "float",
+"value": 0.0
+}
+simple_snow={
+"type": "float",
+"value": 0.0
+}
+snow_cover={
+"type": "float",
+"value": 0.0
+}
+edge_haze={
+"type": "vec3",
+"value": Vector3(0.39, 0.61, 0.79)
+}
+city_ao={
+"type": "sampler2DArray",
+"value": ""
+}
+city_light={
+"type": "sampler2DArray",
+"value": ""
+}
+city_surface={
+"type": "sampler2DArray",
+"value": ""
+}
+city_slots={
+"type": "sampler2D",
+"value": ""
+}
+city_slots_grid={
+"type": "vec4",
+"value": Vector4(0, 0, 0, 0)
+}
+city_fine_map={
+"type": "vec4",
+"value": Vector4(0, 0, 1, 1)
+}
+city_surface_map={
+"type": "vec4",
+"value": Vector4(0, 0, 1, 1)
+}
