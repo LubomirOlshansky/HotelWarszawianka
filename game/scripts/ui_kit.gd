@@ -327,6 +327,7 @@ const MARKS := {
 	"sun": '<circle cx="12" cy="12" r="4.5"/>',
 	"snow": '<path d="M12 3v18M4.2 7.5l15.6 9M19.8 7.5l-15.6 9M9.5 4.5 12 6.5l2.5-2M9.5 19.5l2.5-2 2.5 2"/>',
 	"star": '<path d="m12 1 3.2 7.1 7.8.9-5.8 5.4 1.6 7.6-6.8-4-6.8 4 1.6-7.6L1 9l7.8-.9Z"/>',
+	"pin": '<path d="M8 2h8v2l-1.5 1v6l3.5 3v2h-5.2v6h-1.6v-6H6v-2l3.5-3V5L8 4Z"/>',
 	"back": '<path d="M15.5 5l-7 7 7 7" stroke-linejoin="round"/>',
 	"close": '<path d="M5.5 5.5l13 13M18.5 5.5l-13 13"/>',
 	"plus": '<path d="M5 12h14M12 5v14"/>',

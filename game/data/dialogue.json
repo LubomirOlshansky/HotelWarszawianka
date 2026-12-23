@@ -3369,6 +3369,9 @@
     ["Nic się nie stało! Kukuryźnik ma poduszkę powietrzną. Mnie.", "I'm fine! The Kukuryźnik has an airbag. Me.", {"only": "bump"}],
     ["Stłuczka! Spisujemy się? Ja nie mam dowodu, ty nie masz wstydu.", "A fender bender! Swap details? I've got no ID, you've got no shame.", {"only": "bump"}],
     ["Leżę, bo chciałem. Tak się parkuje kukuryźnika.", "I'm lying down because I wanted to. That's how you park a Kukuryźnik.", {"only": "bump"}],
+    ["Trzymaj się! Nie mnie, kierownicy!", "Hold on! Not to me, to the handlebars!", {"only": "bump_duo"}],
+    ["Spokojnie, we dwóch mamy podwójny balans.", "Relax, two of us means double the balance.", {"only": "bump_duo"}],
+    ["Kuba, nagrałeś? Kuba? Puść mnie, już stoimy.", "Kuba, did you film it? Kuba? Let go, we're standing.", {"only": "bump_duo"}],
     ["Ej, uważaj! Prawie zrobiłeś ze mnie kontent!", "Hey, watch it! You nearly turned me into content!", {"only": "near_miss"}],
     ["Auto na ścieżce? Wrzucam cię do sieci.", "A car on the bike path? You're going online.", {"only": "near_miss"}]
   ],
@@ -3413,8 +3416,8 @@
     ]
 ,
     ["Spokojnie, zupa cała! Klient się nie dowie.", "Relax, the soup's fine! The customer will never know.", {"only": "bump"}],
-    ["Spokojnie, kierowniku. Leżenie wliczone w stawkę.", "Relax, boss. Lying down is included in the rate.", {"only": "bump"}],
-    ["Leżę na trasie! Aplikacja pisze: kurier w drodze.", "I'm lying on the route! The app says: courier on the way.", {"only": "bump"}]
+    ["Torba cała, pierogi całe. Ja prawie cały.", "Bag's fine, the pierogi are fine. I'm mostly fine.", {"only": "bump"}],
+    ["Sprawdzam torbę. Aplikacja pyta, czy jestem w drodze.", "Checking the bag. The app asks if I'm on my way.", {"only": "bump"}]
   ],
   "walker_dive": [
     ["Chodnik! To był chodnik!", "Pavement! That was a pavement!"],
@@ -3761,6 +3764,48 @@
       "Your first slip in a ride costs no stars.",
       {
         "only": "seat"
+      }
+    ],
+    [
+      "ODKŁADAM",
+      "Save for it",
+      {
+        "only": "save_on"
+      }
+    ],
+    [
+      "ODEPNIJ",
+      "Unpin",
+      {
+        "only": "save_off"
+      }
+    ],
+    [
+      "brakuje {zl}",
+      "{zl} short",
+      {
+        "only": "save_short"
+      }
+    ],
+    [
+      "Karteczka wisi nad ladą. Kasa sama się nie odłoży.",
+      "Noted, over the counter. Now go and earn.",
+      {
+        "only": "save"
+      }
+    ],
+    [
+      "Zdejmuję karteczkę. Nowe marzenie, nowa cena.",
+      "Taking the note down. New dream, new price.",
+      {
+        "only": "unsave"
+      }
+    ],
+    [
+      "Uzbierane: {what}. Mirek czeka.",
+      "Saved up: {what}. Mirek's waiting.",
+      {
+        "only": "save_reached"
       }
     ],
     [
@@ -9591,5 +9636,25 @@
     ["Najszybsza piłka", "Top speed", {"only": "a_speed"}],
     ["Widok z boku", "Sideline", {"only": "view_sideline"}],
     ["Widok z klubu", "Club view", {"only": "view_club"}]
+  ],
+  "closed_race": [
+    ["START!", "GO!", {"only": "go"}],
+    ["Ostatnie okrążenie", "Last lap", {"only": "last_lap"}],
+    ["Okrążenie", "Lap", {"only": "lap"}],
+    ["Z PRZODU %s %s s", "AHEAD %s %s s", {"only": "ahead"}],
+    ["Z TYŁU %s %s s", "BEHIND %s %s s", {"only": "behind"}],
+    ["Trzymaj się strzałek", "Follow the arrows", {"only": "alone"}],
+    ["TY", "YOU", {"only": "you"}],
+    ["WRÓĆ NA TOR", "BACK ON TRACK", {"only": "reset"}],
+    ["ZAWRÓĆ!", "WRONG WAY!", {"only": "wrong_way"}],
+    ["WYGRANA · 1. MIEJSCE", "Win · 1st", {"only": "won"}],
+    ["META · %d. MIEJSCE", "Finish · place %d", {"only": "placed"}],
+    ["META JUŻ ZWINIĘTA", "They've packed up the finish line", {"only": "late"}],
+    ["Najlepsze okrążenie", "Best lap", {"only": "best_lap"}],
+    ["REWANŻ", "REMATCH", {"only": "again"}],
+    ["Wyścig poddany. Barierki wracają na pakę.", "Race given up. The barriers go back on the truck.", {"only": "quit"}],
+    ["Najpierw wyląduj", "Land first", {"only": "land_first"}],
+    ["Najpierw dokończ to, co robisz", "Finish what you're doing first", {"only": "busy"}],
+    ["Tor nie pasuje do tej mapy", "The course doesn't fit this map", {"only": "no_course"}]
   ]
 }

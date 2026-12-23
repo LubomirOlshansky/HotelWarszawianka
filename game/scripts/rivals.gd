@@ -468,6 +468,7 @@ func install(ctx: GameCtx) -> bool:
 	tod = ctx.tod  # loop 3h slice 3: the final waits for the night
 	night_now = ctx.night_now  # first hour step 5: the sixth win's NOC
 	graph = ctx.graph as LaneGraph
+	graph.streets_changed.connect(func() -> void: _dist_to.clear())
 	traffic = ctx.traffic as Traffic
 	bubbles = ctx.bubbles
 	car = ctx.car
