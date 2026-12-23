@@ -51,6 +51,7 @@ from bake_lights import BRIDGE_MIN_LENGTH, BRIDGE_SPACING, SCALE
 from bake_sectors import apply_lot_edits, road_rule_marks
 from bake_water import DRY_FOUNTAINS, inside, ring
 from check_roads import Pieces, cum_of, pairs
+import krasinskich_ground
 import mlotek_carpark
 import signal_bindings
 from bake_furniture import FIELDS
@@ -152,8 +153,11 @@ from check_furniture import verify_map as verify_furniture_map
 # The car park beside Młotek (2026-12-22, tools/mlotek_carpark.py + road_objects.json mlotek_carpark):
 # 73 parked cars where the map had none (parked 21744 -> 22036), 10 surfaces (1624 -> 1634), 79 lines
 # (row mouths' dashes, blue bays, kerbs: markings 13227 -> 13306), 5 lamps for 2 (lamps 11572 -> 11578).
-EXPECTED = {"trees3d": 309030, "pois": 7552, "trees3d_crown": 51505, "parked": 22036,
-            "surfaces": 1634, "markings": 13306, "symbols": 3838, "lamps": 11578,
+# Plac Krasińskich (2026-12-23, tools/krasinskich_ground.py): 22 trees the scan lacks (trees3d
+# 309030 -> 309162, trees3d_crown 51505 -> 51527), 35 parked cars (parked 22036 -> 22176), 2 slab
+# pavements (surfaces 1634 -> 1636), 4 red cycle strips the street does not have (markings 13306 -> 13302).
+EXPECTED = {"trees3d": 309162, "pois": 7552, "trees3d_crown": 51527, "parked": 22176,
+            "surfaces": 1636, "markings": 13302, "symbols": 3838, "lamps": 11578,
             "tram_xings": 116, "tram_noses": 34, "kerbs": 9500}
 # Street furniture pilot (2026-12-21): 44 supports and heads, 36 mapped rows suppressed,
 # and six D-6 boards sharing one payload.
@@ -316,6 +320,9 @@ def main() -> int:
     carpark = mlotek_carpark.check(data)
     report("FAIL" if carpark else "OK", "mlotek car park",
            carpark or "cars, lamps, posts and ground as laid out, no car in an aisle or another car")
+    square = krasinskich_ground.check(data)
+    report("FAIL" if square else "OK", "plac Krasińskich",
+           square or "setts, slabs, trees and parked cars as laid out, no cycle strip, no car in a lane")
     bankowy_routes(data, report)
     dry_fountains(data, report)
 

@@ -212,7 +212,15 @@ const BUDGET := {
 	"cube_house": 390,
 	"hortus": 590,
 	"moderna": 90,
-	"pomnik_powstania": 1820,
+	"pomnik_powstania": 4600,  # 2026-12-23 rebuilt from the 3D view: terrace, slabs, ten fighters, wreaths, the planted bed
+	"dluga_19": 3700,  # 2026-12-23 (docs/landmarks/specs/dluga_19.md)
+	"dluga_22": 2700,  # 2026-12-23 (docs/landmarks/specs/dluga_22.md)
+	"dluga_red_row": 4600,  # 2026-12-23 (docs/landmarks/specs/dluga_red_row.md)
+	"komora_celna": 3600,  # 2026-12-23 (docs/landmarks/specs/komora_celna.md)
+	"miodowa_23": 4000,  # 2026-12-23 (docs/landmarks/specs/miodowa_23.md)
+	"miodowa_26": 2600,  # 2026-12-23 (docs/landmarks/specs/miodowa_26.md)
+	"schillera_4": 3700,  # 2026-12-23 (docs/landmarks/specs/schillera_4.md)
+	"swietojerska_9": 4700,  # 2026-12-23 (docs/landmarks/specs/swietojerska_9.md)
 	"krasinski": 1810,
 	"sad_najwyzszy": 8000,
 	"ostrogski": 870,

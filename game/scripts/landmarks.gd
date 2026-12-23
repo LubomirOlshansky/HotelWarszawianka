@@ -1496,6 +1496,30 @@ const INFO := {
 	"pomnik_powstania": ["Pomnik Powstania Warszawskiego",
 			"Wincenty Kućma, 1989. Powstańcy wybiegają spod walących się murów; obok zejście do kanału.",
 			"Wincenty Kućma, 1989. Insurgents run out from under falling walls; beside them, the descent into the sewers."],
+	"komora_celna": ["Komora Celna",
+			"Dawna komora celna na rogu Długiej i Miodowej, pod stromym dachem z dwoma rzędami okienek.",
+			"The old customs house on the corner of Długa and Miodowa, under a steep roof with two rows of dormers."],
+	"dluga_red_row": ["Czerwone dachy na Długiej",
+			"Pomarańczowa kamienica, kremowy narożnik i skrzydło w ogrodzie, wszystko pod czerwoną dachówką.",
+			"An orange house, a cream end house and a wing in the garden, all under red tiles."],
+	"dluga_19": ["Długa 19",
+			"Blok z lat 60.: loggie od podwórza, a na dachu trzy szklane daszki nad klatkami schodowymi.",
+			"A 1960s block of flats with loggias to the yard and three glass lights over its stairs on the roof."],
+	"schillera_4": ["Schillera 4",
+			"Bliźniak bloku z Długiej 19, po drugiej stronie wspólnego podwórza z drzewami.",
+			"The twin of the block at Długa 19, across a shared yard full of trees."],
+	"miodowa_23": ["Miodowa 23",
+			"Długi blok nad sklepami. Klatki schodowe oświetlają wysokie szklane pasy.",
+			"A long block over a row of shops. Tall strips of glass light its stairs."],
+	"miodowa_26": ["Miodowa 26",
+			"Klasycystyczny dom obok katedry polowej, z boniowanym parterem i blaszanym dachem.",
+			"A classicist house beside the Field Cathedral, with a rusticated ground floor and a metal roof."],
+	"dluga_22": ["Długa 22",
+			"Różowa kamienica z miedzianym dachem zamyka plac Krasińskich od wschodu.",
+			"A pink house with a copper roof end closes Krasiński Square to the east."],
+	"swietojerska_9": ["Świętojerska 9",
+			"Centrum doskonalenia nauczycieli: dwa równoległe skrzydła i niska sala między nimi.",
+			"A training centre for teachers: two parallel wings with a low hall between them."],
 	"krasinski": ["Pałac Krasińskich",
 			"Barok Tylmana z Gameren, 1677–1683. Dziś zbiory specjalne Biblioteki Narodowej.",
 			"Tylman van Gameren's baroque palace, 1677–1683. Today the National Library's special collections."],
@@ -2126,6 +2150,7 @@ const PARTS: Array[String] = [
 	"wola",
 	"wola_offices",
 	"pepeo_tower",
+	"plac_krasinskich",
 	"works",
 ]
 const PART_DIR := "res://scripts/landmarks/"
@@ -2718,7 +2743,7 @@ func _find_sites() -> void:
 	# Sąd Najwyższy's colonnade (2026-11-02): green ribbed columns instead of OSM's white boxes.
 	# Found (and built) before the monument: its beams' cells would cover the monument's tap.
 	_run(&"_find_sad_najwyzszy", [])
-	_run(&"_find_pomnik_powstania", [])
+	_run(&"_find_plac_krasinskich", [])
 	_run(&"_find_krasinski", [])
 	# The Długa whole-building models keep their courts open.
 	_run(&"_find_rpo", [])
@@ -3465,6 +3490,22 @@ func build(surface, near := Rect2(), only := "") -> void:
 				_run(&"_build_bursa_salezjanska", [s])
 			"pomnik_powstania":
 				_run(&"_build_pomnik_powstania", [s])
+			"komora_celna":
+				_run(&"_build_komora_celna", [s])
+			"dluga_red_row":
+				_run(&"_build_dluga_red_row", [s])
+			"dluga_19":
+				_run(&"_build_dluga_19", [s])
+			"schillera_4":
+				_run(&"_build_schillera_4", [s])
+			"miodowa_23":
+				_run(&"_build_miodowa_23", [s])
+			"miodowa_26":
+				_run(&"_build_miodowa_26", [s])
+			"dluga_22":
+				_run(&"_build_dluga_22", [s])
+			"swietojerska_9":
+				_run(&"_build_swietojerska_9", [s])
 			"krasinski":
 				_run(&"_build_krasinski", [s])
 			"sad_najwyzszy":

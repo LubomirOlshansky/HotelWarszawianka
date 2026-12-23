@@ -12,6 +12,10 @@
   "blk_43281055": "replaced by dom_polonii (2026-12-20, F's build 21 video: holes in the front, a bad back)",
   "landau": "replaced by bankowy_east: the Landau row's outline was the unnamed east slab itself, now the Plac Bankowy 4 site (#1643)",
   "pf_b299": "replaced by smolna_12 and smolna_14 (#1594)",
-  "pf_b3469": "replaced by atlas_tower (Atlas Tower photo rebuild, 2026-12-20)"
+  "pf_b3469": "replaced by atlas_tower (Atlas Tower photo rebuild, 2026-12-20)",
+  "pf_b798": "replaced by komora_celna (landmarks/plac_krasinskich.gd, 2026-12-23)",
+  "pf_b799": "replaced by dluga_19 (landmarks/plac_krasinskich.gd, 2026-12-23)",
+  "pf_b800": "replaced by miodowa_23 (landmarks/plac_krasinskich.gd, 2026-12-23)",
+  "pf_b1844": "replaced by miodowa_26 (landmarks/plac_krasinskich.gd, 2026-12-23)"
  }
 }

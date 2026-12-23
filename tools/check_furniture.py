@@ -213,7 +213,11 @@ def road_sections(data, frame, chain, station):
 
 def verify_boarding(state):
     owners = pilot.boarding_owners(state)
-    for assembly in ("platforms[169]", "markings[12824]"):
+    # The bus boarding kerb by its place, not its number: any map pass may add or drop markings before it.
+    kerb = next((i for i, m in enumerate(state.data["markings"])
+                 if m["k"] == "stopkerb" and math.dist(m["p"][:2], (-993.8, -11.43)) < 1.), -1)
+    require(kerb >= 0, "the bus boarding kerb of Centrum's shelter is gone")
+    for assembly in ("platforms[169]", f"markings[{kerb}]"):
         require(owners.get(assembly) == ["embedded_shelter_flag"],
                 f"{assembly}: expected one embedded shelter flag owner")
     require("first_scene_stop" in owners.get("platforms[83]", []), "First Scene stop lost its platform claim")

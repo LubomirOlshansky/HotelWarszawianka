@@ -679,6 +679,10 @@ def main(src, trees_src, dst, extras_src=None, more_src=None, corner_rules=None)
     # bollards are its road_objects.json `mlotek_carpark` rows, placed just below.
     import mlotek_carpark
     print("mlotek_carpark: " + mlotek_carpark.apply(out))
+    # Plac Krasińskich (2026-12-23): grey setts, slabs, trees, no cycle strips; its cars, lamps and posts are
+    # its road_objects.json rows. Before barrier_gates, which reads the lines.
+    import krasinskich_ground
+    print("krasinskich_ground: " + krasinskich_ground.apply(out))
     # The river up to the quay wall at Bella Wiślana and the Patton steps (F 2026-12-11): OSM's bank
     # 3 m off the wall, a natural shore and a footway in between (map_builder SUNKEN `quay_water_*`).
     import quay_water
