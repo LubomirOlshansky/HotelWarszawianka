@@ -316,81 +316,156 @@ func _build_dworzec_wodny(site: Dictionary) -> void:
 
 # --- Most Świętokrzyski (the landmarks loop, the user's ask 2026-10-31) --------------------------
 
-## The cable-stayed bridge (2000): one concrete pylon on the Praga bank, in the 2.6 m median
-## between the carriageways, leaning back east, and its stays in one plane along the median: a
-## fan of 12 over the main span west across the river and 9 back to the east. The decks are
-## map_builder's; the deck's height along the axis is its profile from the bake (a parabola
-## through its crown, within about a metre). The site is the median strip under the stays, so
+## The cable-stayed bridge (2000), measured 2026-12-22 on the 3D view and photos (spec
+## docs/landmarks/specs/swieto.md): a concrete pylon on the Praga bank whose two legs stand astride
+## the road, just outside its railings, lean in and meet at 35 m; over that two upright arms with
+## the dark steel core that holds the stays between them. The stays are 48, in two planes: 12 a
+## side over the river and 12 a side back to Praga, each landing behind the road's railing. The
+## decks are map_builder's; the deck's height along the axis is its profile from the bake (a
+## parabola through its crown, within about a metre). The site is the strip under the stays, so
 ## every sector they cross builds them.
-const SWIETO_PYLON := Vector2(737.5, -898.4)
+const SWIETO_PYLON := Vector2(755.0, -910.9)   # the axis between the legs, where the deck widens
 const SWIETO_WEST := Vector2(-0.8142, 0.5806)  # along the deck, towards the Old Town bank
-const SWIETO_TOP := 70.0                       # the pylon's top (map y)
-const SWIETO_LEAN := 7.0                       # its top stands this far back east
+const SWIETO_TOP := 63.5                       # the arms' top (map y)
+const SWIETO_CORE_TOP := 66.2                  # the steel core stands out over them
+const SWIETO_BEND := 35.0                      # where the legs meet and turn upright
+## Half the distance between the leg axes: at the deck, and from the bend up.
+const SWIETO_FOOT_T := 11.25
+const SWIETO_ARM_T := 1.95
+const SWIETO_RAIL_T := 9.9                     # the stays' anchors, behind the railing at 9.5 m
+const SWIETO_SPAN := 14.6                      # the first stay from the pylon, and the next ones' step
+const SWIETO_STEP := 12.4
 const SWIETO_GREY := Color("#cfcdc6")
+const SWIETO_CORE := Color("#2c2f36")
+const SWIETO_SHELTER_T := 16.6                 # the shelters on the footways' bulges
+const SWIETO_SHELTER := Color("#6b7078")
 const SWIETO_STAY := Color("#e6eaee")
-## The shaft's uplight starts at the deck and the stays fade toward their crowded shaft anchors.
+## The legs' uplight starts at the deck and the stays fade toward their crowded pylon anchors.
 ## The material fractions select profiles in building.gdshader. check_deck_surface syncs its copy.
 const SWIETO_PYLON_PARAM := 0.375
 const SWIETO_STAY_PARAM := 0.75
 const SWIETO_PYLON_MODE := M_STONE + SWIETO_PYLON_PARAM
 const SWIETO_STAY_MODE := M_MEMBRANE + SWIETO_STAY_PARAM
 const SWIETO_MARKER := Color("#c12420")
+
+
 func _find_swieto() -> void:
-	var across := Vector2(-SWIETO_WEST.y, SWIETO_WEST.x)
-	var a := SWIETO_PYLON - SWIETO_WEST * 120.0
-	var b := SWIETO_PYLON + SWIETO_WEST * 175.0
-	_add_site("swieto", [PackedVector2Array([a - across * 1.2, b - across * 1.2, b + across * 1.2, a + across * 1.2])])
+	_o = SWIETO_PYLON
+	_a = SWIETO_WEST
+	_b = Vector2(-_a.y, _a.x)
+	_add_site("swieto", [_rect(1.0, 0.0, 156.0, 14.0)])
 
 
-## The deck's top on the median at `s` metres west of the pylon.
+## The deck's top on the axis at `s` metres west of the pylon.
 func _swieto_deck(s: float) -> float:
-	return -7.89 - 0.00007 * (s - 72.0) * (s - 72.0)
+	return -7.89 - 0.00007 * (s - 93.5) * (s - 93.5)
+
+
+## The leg axis' distance from the bridge's axis at height y.
+func _swieto_leg_t(y: float) -> float:
+	return lerpf(SWIETO_FOOT_T, SWIETO_ARM_T, minf((y - _swieto_deck(0.0)) / (SWIETO_BEND - _swieto_deck(0.0)), 1.0))
+
+
+## A leg's cross-section at height y: x half along the deck, y half across it.
+func _swieto_leg_half(y: float) -> Vector2:
+	var deck := _swieto_deck(0.0)
+	if y < SWIETO_BEND:
+		return Vector2(2.3, 1.0).lerp(Vector2(1.9, 0.92), (y - deck) / (SWIETO_BEND - deck))
+	return Vector2(1.9, 0.92).lerp(Vector2(1.7, 0.85), (y - SWIETO_BEND) / (SWIETO_TOP - SWIETO_BEND))
+
+
+## One stretch of a leg on `side` (+1 or -1) of the road, its four faces lit by the pylon's profile:
+## the shader reads metres over the deck, the pylon's whole height, and a face's width as 7.2 m
+## (long) or 2.3 m (narrow), so a face of any width spans that much of it.
+func _swieto_leg(side: float, y0: float, y1: float) -> void:
+	var rings: Array[PackedVector2Array] = []
+	for y: float in [y0, y1]:
+		var h := _swieto_leg_half(y)
+		rings.append(_rect(0.0, side * _swieto_leg_t(y), h.x, h.y))
+	var deck := _swieto_deck(0.0)
+	var c := _centre(rings[0])
+	for i in 4:
+		var k := (i + 1) % 4
+		var out := (rings[0][i] + rings[0][k]) * 0.5 - c
+		var p0 := Vector3(rings[0][i].x, y0, rings[0][i].y)
+		var p1 := Vector3(rings[0][k].x, y0, rings[0][k].y)
+		var p2 := Vector3(rings[1][k].x, y1, rings[1][k].y)
+		var p3 := Vector3(rings[1][i].x, y1, rings[1][i].y)
+		var n := (p1 - p0).cross(p3 - p0).normalized()
+		if Vector2(n.x, n.z).dot(out) < 0.0:
+			n = -n
+		var span := 2.3 if absf(out.normalized().dot(SWIETO_WEST)) > 0.5 else 7.2
+		var h0 := y0 - deck
+		var h1 := y1 - deck
+		_quad(p0, p1, p2, p3, n, SWIETO_GREY, Vector2(0.0, h0), Vector2(span, h0), Vector2(span, h1),
+				Vector2(0.0, h1), SWIETO_TOP - deck)
 
 
 func _build_swieto(_site: Dictionary) -> void:
-	var w := SWIETO_WEST
-	var across := Vector2(-w.y, w.x)
+	_o = SWIETO_PYLON
+	_a = SWIETO_WEST
+	_b = Vector2(-_a.y, _a.x)
 	var deck := _swieto_deck(0.0)
-	var ground := _ground_under(_circle(SWIETO_PYLON, 2.0, 6))
-	# The pylon: a tapering shaft from the ground through the deck to its top, leaning east.
-	var ring := func(at: Vector2, half_along: float, half_across: float) -> PackedVector2Array:
-		return PackedVector2Array([at - w * half_along - across * half_across, at + w * half_along - across * half_across,
-				at + w * half_along + across * half_across, at - w * half_along + across * half_across])
-	var foot: PackedVector2Array = ring.call(SWIETO_PYLON, 3.6, 1.15)
-	var top_at := SWIETO_PYLON - w * SWIETO_LEAN
-	var summit: PackedVector2Array = ring.call(top_at, 2.0, 0.85)
-	# Write deck-relative heights to the stone profile. The footing ends at height zero.
-	_g = deck
-	_prism(foot, ground - 1.0, deck, SWIETO_GREY, Color(0, 0, 0, 0), SWIETO_PYLON_MODE)
-	_mode = SWIETO_PYLON_MODE
-	_frustum(foot, deck, summit, SWIETO_TOP, SWIETO_GREY)
+	var ground := INF
+	for side: float in [-1.0, 1.0]:
+		ground = minf(ground, _ground_under(_rect(0.0, side * 12.6, 2.5, 1.2)))
 	_g = ground
-	_mode = M_STONE
-	_cap(summit, SWIETO_TOP, SWIETO_GREY.darkened(0.1))
+	for side: float in [-1.0, 1.0]:
+		# Under the deck the leg runs on outwards to the bank.
+		var low := _swieto_leg_t(deck) + (deck - ground) * 0.215
+		_mode = M_STONE
+		_frustum(_rect(0.0, side * low, 2.5, 1.15), ground - 1.0, _rect(0.0, side * SWIETO_FOOT_T, 2.3, 1.0), deck, SWIETO_GREY)
+		_mode = SWIETO_PYLON_MODE
+		_swieto_leg(side, deck, SWIETO_BEND)
+		_swieto_leg(side, SWIETO_BEND, SWIETO_TOP)
+		_mode = M_STONE
+		_cap(_rect(0.0, side * SWIETO_ARM_T, 1.7, 0.85), SWIETO_TOP, SWIETO_GREY.darkened(0.1))
+		# Solid in slices, so the lean never reaches the lane: under the deck, beside a car or a
+		# bus, then up to the bend.
+		_collide_span(_rect(0.0, side * low, 2.5, 1.2), ground - 1.0, deck)
+		for slice: Vector2 in [Vector2(0.0, 3.5), Vector2(3.5, 15.0), Vector2(15.0, 29.0), Vector2(29.0, SWIETO_BEND - deck)]:
+			var t0 := _swieto_leg_t(deck + slice.x)
+			var t1 := _swieto_leg_t(deck + slice.y)
+			_collide_span(_rect(0.0, side * (t0 + t1) * 0.5, 2.3, 1.0 + (t0 - t1) * 0.5), deck + slice.x, deck + slice.y)
+	# The tie beam between the feet, low over the bank.
+	var tie := SWIETO_FOOT_T + (deck - ground) * 0.215 - 0.6
+	_lbox(0.0, 0.0, 1.2, tie, ground - 0.5, ground + 1.6, SWIETO_GREY.darkened(0.08))
+	_collide_span(_rect(0.0, 0.0, 1.2, tie), ground - 0.5, ground + 1.6)
+	# The concrete web where the legs meet, a dark gantry under it, and the steel core over it.
+	_lbox(0.0, 0.0, 1.3, 1.6, SWIETO_BEND - 2.4, 43.6, SWIETO_GREY.darkened(0.06))
+	_lbox(0.0, 0.0, 1.75, 1.35, SWIETO_BEND - 2.95, SWIETO_BEND - 2.5, SWIETO_CORE)
+	_lbox(0.0, 0.0, 1.5, 0.95, 43.5, SWIETO_CORE_TOP, SWIETO_CORE)
+	_collide_span(_rect(0.0, 0.0, 1.9, SWIETO_ARM_T + 0.9), SWIETO_BEND - 2.4, SWIETO_CORE_TOP)
 	# A deeper red makes the aviation light's bloom smaller at night.
-	_prism(_circle(top_at, 0.35, 6), SWIETO_TOP, SWIETO_TOP + 0.6, SWIETO_MARKER, SWIETO_MARKER, M_LAMP, M_LAMP)
-	# Solid from the ground to the top for the car under the deck, on it and the helicopter: one
-	# column round the foot and the leaning top together.
-	_collide_span(ring.call(SWIETO_PYLON.lerp(top_at, 0.5), 3.6 + SWIETO_LEAN * 0.5, 1.15), _g - 1.0, SWIETO_TOP)
-	# The stays: anchored up the pylon's top 30 m, landing along the median.
-	var shaft := func(y: float) -> Vector3:
-		var t := (y - deck) / (SWIETO_TOP - deck)
-		var p := SWIETO_PYLON.lerp(top_at, t)
-		return Vector3(p.x, y, p.y)
-	for k in 12:
-		var s := 30.0 + k * 11.5
-		var land := SWIETO_PYLON + w * s
-		# Each stay sits a few cm to the side of the others (z-fighting fix: stays in one plane
-		# share their side faces where they cross near the top).
-		var off := Vector3(across.x, 0.0, across.y) * (((k * 5) % 13 - 6) * 0.035)
-		_beam(shaft.call(SWIETO_TOP - 3.0 - k * 2.3) + off, Vector3(land.x, _swieto_deck(s) + 1.0, land.y) + off,
-				0.16, SWIETO_STAY, false, SWIETO_STAY_MODE, true)
-	for k in 9:
-		var s := -(22.0 + k * 10.5)
-		var land := SWIETO_PYLON + w * s
-		var off := Vector3(across.x, 0.0, across.y) * (((k * 5 + 4) % 13 - 6) * 0.035)
-		_beam(shaft.call(SWIETO_TOP - 4.0 - k * 2.6) + off, Vector3(land.x, _swieto_deck(s) + 1.0, land.y) + off,
-				0.2, SWIETO_STAY, false, SWIETO_STAY_MODE, true)
+	_prism(_circle(SWIETO_PYLON, 0.35, 6), SWIETO_CORE_TOP, SWIETO_CORE_TOP + 0.6, SWIETO_MARKER, SWIETO_MARKER, M_LAMP, M_LAMP)
+	# The stays: 12 a fan, from the arms' end faces (60 m down to 39 m) to white anchor housings
+	# behind the road's railings. The two last ones back to Praga share the anchor pier.
+	for way: float in [1.0, -1.0]:
+		for side: float in [-1.0, 1.0]:
+			for k in 12:
+				var s := way * (SWIETO_SPAN + SWIETO_STEP * k)
+				if way < 0.0 and k > 9:
+					s = -(SWIETO_SPAN + SWIETO_STEP * 9.0 + 3.6 * (k - 9))
+				var land := _w(s, side * SWIETO_RAIL_T)
+				var from := _w(way * 1.7, side * SWIETO_ARM_T)
+				var foot := Vector3(land.x, _swieto_deck(s) + 0.1, land.y)
+				var head := Vector3(from.x, 38.8 + 1.92 * k, from.y)
+				_beam(head, foot, 0.2, SWIETO_STAY, false, SWIETO_STAY_MODE, true)
+				_beam(foot + (head - foot).normalized() * 2.6, foot, 0.5, SWIETO_STAY, false, M_STONE)
+	# A steel shelter on each widened footway: one post under two roof wings that rise outwards.
+	for side: float in [-1.0, 1.0]:
+		var at := _w(-1.5, side * SWIETO_SHELTER_T)
+		_prism(_circle(at, 0.14, 4), deck - 0.2, deck + 2.9, SWIETO_CORE, SWIETO_CORE, M_STONE, M_STONE)
+		for wing: float in [-1.0, 1.0]:
+			var root: Array[Vector2] = [_w(-1.5, side * SWIETO_SHELTER_T - 1.3), _w(-1.5, side * SWIETO_SHELTER_T + 1.3)]
+			var tip: Array[Vector2] = [_w(-1.5 + wing * 2.4, side * SWIETO_SHELTER_T - 1.3), _w(-1.5 + wing * 2.4, side * SWIETO_SHELTER_T + 1.3)]
+			var q: Array[Vector3] = [Vector3(root[0].x, deck + 2.9, root[0].y), Vector3(root[1].x, deck + 2.9, root[1].y),
+					Vector3(tip[1].x, deck + 3.6, tip[1].y), Vector3(tip[0].x, deck + 3.6, tip[0].y)]
+			var up := (q[1] - q[0]).cross(q[3] - q[0]).normalized()
+			up = up if up.y > 0.0 else -up
+			_mode = M_STONE
+			_quad(q[0], q[1], q[2], q[3], up, SWIETO_SHELTER)
+			_quad(q[0] - up * 0.12, q[1] - up * 0.12, q[2] - up * 0.12, q[3] - up * 0.12, -up, SWIETO_CORE)
 
 
 # --- Most Poniatowskiego's towers ---------------------------------------------------------------
