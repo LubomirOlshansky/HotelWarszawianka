@@ -21,8 +21,8 @@ const SWATCHES := [
 	Color(0x385849ff), Color(0x487775ff), Color(0x788665ff), Color(0x629188ff),
 	Color(0x937452ff), Color(0xb9a487ff), Color(0x765670ff), Color(0x967a74ff),
 ]
-## Courier liveries (F 2026-12-23): parodies, `id` a parcel locker brand of chains.json or a row
-## of couriers.json (courier_name()). `body` is the van's paint, `accent` its bands, `ink` its name
+## Courier liveries (F 2026-12-23): parodies, `id` a parcel locker brand or a row of
+## "couriers" in chains.json (courier_name()). `body` is the van's paint, `accent` its bands, `ink` its name
 ## on the flanks; `share` is out of 100 ordinary panel and box vans. Entry 0 is a tradesman's plain
 ## van. Red and orange stay muted: they belong to the player's car and the jobs.
 const LIVERIES := [
@@ -33,7 +33,7 @@ const LIVERIES := [
 	{"id": "adagio_box", "share": 10, "body": Color(0x34373eff), "accent": Color(0xcf7a3aff), "ink": Color(0xe8934aff)},
 	{"id": "golab", "share": 8, "body": Color(0x36527cff), "accent": Color(0xd5dbe2ff), "ink": Color(0xf4f3eeff)},
 ]
-## Long-haul lorries (F 2026-12-23, lorries.gd): parody hauliers, `id` a row of hauliers.json. `body`
+## Long-haul lorries (F 2026-12-23, lorries.gd): parody hauliers, `id` a row of chains.json `hauliers`. `body`
 ## is the trailer's colour, `accent` its bands, `ink` the name; `cabs` the cab paints they run
 ## (LORRY_CABS), `trailers` their trailers (0 curtain-sider, 1 fridge, 2 container, 3 tanker);
 ## `share` is out of 100 lorries. Real road colours, none of them bright (F: no toy paint). Their
@@ -143,11 +143,10 @@ static func _row(id: int) -> Dictionary:
 
 static func courier_name(id: int) -> String:
 	var key: String = _row(id)["id"]
-	for file: Array in [["res://data/chains.json", "chains"], ["res://data/couriers.json", "couriers"],
-			["res://data/hauliers.json", "hauliers"]]:
-		var rows: Dictionary = JSON.parse_string(FileAccess.get_file_as_string(file[0]))[file[1]]
-		if rows.has(key):
-			return rows[key]["name"]
+	var catalogue: Dictionary = JSON.parse_string(FileAccess.get_file_as_string("res://data/chains.json"))
+	for section: String in ["chains", "couriers", "hauliers"]:
+		if catalogue[section].has(key):
+			return catalogue[section][key]["name"]
 	return ""
 
 

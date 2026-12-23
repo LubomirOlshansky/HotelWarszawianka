@@ -1,6 +1,0 @@
-{
- "_about": "Courier parodies that drive vans but have no parcel locker (the others' names are chains.json's). fleet_looks.gd LIVERIES names them by id.",
- "couriers": {
-  "golab": {"name": "GOŁĄB", "en": "Pigeon", "about": "the parcel arrives when the pigeon does"}
- }
-}

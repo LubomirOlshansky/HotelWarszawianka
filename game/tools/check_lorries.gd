@@ -110,7 +110,7 @@ func _check_mesh() -> void:
 
 
 func _check_names() -> void:
-	var rows: Dictionary = JSON.parse_string(FileAccess.get_file_as_string("res://data/hauliers.json"))["hauliers"]
+	var rows: Dictionary = JSON.parse_string(FileAccess.get_file_as_string("res://data/chains.json"))["hauliers"]
 	var deny: Dictionary = JSON.parse_string(FileAccess.get_file_as_string("res://data/brand_denylist.json"))
 	var shares := 0
 	for i in FleetLooks.LORRY_LIVERIES.size():

@@ -42,8 +42,7 @@ const STRAIGHT := 0.35
 const RADIUS := 12.0
 ## From every lorry road a lorry can go on for at least this far (m) without a turn it can't make.
 const RUN := 600.0
-## The hauliers' names, and the streets no lorry takes.
-const HAULIERS := "res://data/hauliers.json"
+const ROADS := "res://data/lorry_roads.json"
 ## The packing of the paint channels (lorry.gdshaderinc has the other half): red + 2 x the fold's step,
 ## green + 2 x the look, blue + 2 x the company (after the couriers').
 const FOLD_STEPS := 8191.0
@@ -55,7 +54,7 @@ var roads := PackedByteArray()
 ## Per edge: how far a lorry can go on from its start (m; INF: for ever, 0: no road for it).
 var run := PackedFloat32Array()
 ## Streets no lorry takes, wide or not: weight limits, or the showpiece centre streets with trams and
-## crowds (hauliers.json keep_off).
+## crowds (lorry_roads.json).
 var keep_off := []
 var out := 0
 ## How many may be out (main.gd --lorries=N; 0 none), and a share of the chances above (tests: more).
@@ -76,7 +75,7 @@ func ask(count: int) -> void:
 ## fit for it, so it does not have to turn round or squeeze into a side street in front of the player.
 func setup(lane_graph: LaneGraph) -> void:
 	graph = lane_graph
-	keep_off = JSON.parse_string(FileAccess.get_file_as_string(HAULIERS))["keep_off"]
+	keep_off = JSON.parse_string(FileAccess.get_file_as_string(ROADS))["keep_off"]
 	_rng.seed = 2034
 	var n := graph.e_a.size()
 	roads.resize(n)

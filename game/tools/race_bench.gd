@@ -1038,6 +1038,7 @@ func race(spec: Dictionary) -> Dictionary:
 	traffic.setup(graph, _map, cam, {})
 	traffic.set_process(false)
 	traffic.set_physics_process(false)
+	traffic.lorries.most = int(spec.get("lorries", traffic.lorries.most))
 	var level := int(spec.get("traffic", sit.get("traffic", -1)))
 	traffic.spawning = level >= 0
 	if level >= 0:
