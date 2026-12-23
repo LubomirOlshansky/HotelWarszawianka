@@ -289,7 +289,10 @@ const TOTAL := 43589
 ## else moves (per class against main b05e2c1): 42971 → 43555, `--record`; CI's fresh bake compares the paths.
 ## 2026-12-22 Smolna 10 rebuilt (#1867): four overlapping rectangles (16 edges) became one slab and its shop
 ## (4 + 4 edges), two faces an edge: 43555 → 43539, `--record`, the runtime and the baked sectors the same.
-const TOTAL_TYPED := 43539
+## 2026-12-23, the nine houses behind Młotek (landmarks/okolnik.gd, #1877): they stand on their own clean rings
+## in place of the map's outlines: 43539 → 43504, `--record` on a fresh bake of the branch with main merged in
+## (TOTAL not measured again).
+const TOTAL_TYPED := 43504
 
 var problems: Array[String] = []
 var verbose := false

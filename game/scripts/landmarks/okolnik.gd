@@ -348,6 +348,9 @@ func _build_foksal_10(_site: Dictionary) -> void:
 	_kquad(mid - 0.7, mid + 0.7, g + 3.75, g + 4.35, 0.16, OK_GLASS, pack_pane(0, 0.0, HOME_AMBER))
 	kit_stair_flight(_w(mid, 2.7), _w(mid, 0.02), map.terrain_height(_w(mid, 2.7).x, _w(mid, 2.7).y), g + 1.2, 3.0, 8,
 			F10_WALL.darkened(0.12), StairSide.PARAPET, StairSide.PARAPET)
+	# The steps' stone sides stop a car like the wall behind them (check_colliders kind T).
+	_collide_span(PackedVector2Array([_w(mid - 1.75, 0.0), _w(mid - 1.75, 2.8), _w(mid + 1.75, 2.8), _w(mid + 1.75, 0.0)]),
+			g - 1.0, g + 2.1)
 	# Roof: hipped on Krywulta, against the neighbour's fire wall on the east.
 	width = _ok_front(F10, Side.SOUTH)
 	var deep := F10[1].distance_to(F10[2])
