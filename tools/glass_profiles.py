@@ -105,11 +105,41 @@ def shader_rows(rows):
             r.get("pilot_skin", "-2" if r["name"] in CURTAINS else "-1") for r in rows
         ]),
     ):
+        if label == "MODULE":
+            # The tables stay out of the old Adrenos' copy (gpu_quirks.gd): indexed per pixel there,
+            # they are the Nothing Phone 1's suspected 3 fps (2026-12-23).
+            yield "#ifndef BUILDING_LITE"
         yield f"const {kind} GLASS_{label}[{n}] = {kind}[{n}]("
         for r, value in zip(rows, values):
             yield f"\t{value}{',' if r['id'] < n - 1 else ''} // {r['id']} {r['name']}"
         yield ");"
+    yield "#endif"
+    yield from lite_rows(rows)
     yield END
+
+
+def lite_rows(rows):
+    """The lite copy's only use of the ledger: which tags keep a skin (>= 0), which are a plain
+    curtain (-2) and which are no tag at all (-1)."""
+    def test(ids):
+        parts = [f"id == {i}" for i in ids]
+        groups = [parts[k:k + 4] for k in range(0, len(parts), 4)]
+        calls = [g[0] if len(g) == 1 else f"any(bvec{len(g)}({', '.join(g)}))" for g in groups]
+        while len(calls) > 1:
+            calls = [calls[k] if k + 1 == len(calls) else f"any(bvec2({calls[k]}, {calls[k + 1]}))"
+                     for k in range(0, len(calls), 2)]
+        return calls[0]
+    value = "-1"
+    curtains = [r["id"] for r in rows if r["name"] in CURTAINS]
+    value = f"({test(curtains)} ? -2 : {value})"
+    for skin in sorted(set(PILOTS.values())):
+        ids = [i for i, s in PILOTS.items() if s == skin]
+        value = f"({test(ids)} ? {skin} : {value})"
+    yield "#ifdef BUILDING_LITE"
+    yield "int glass_lite_skin(int id) {"
+    yield f"\treturn {value};"
+    yield "}"
+    yield "#endif"
 
 
 def outputs(rows):

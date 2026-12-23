@@ -29,8 +29,11 @@ const BUILDING_SINGLE_CALLS := ["ghost_fade", "glass_wall"]
 ## Shaders for filming from the project, which no exported game carries: each must be in the
 ## exclude_filter of every export preset, and then no phone ever links it.
 const FILM_ONLY := ["film_car.gdshader"]
+## The largest const table the old Adrenos' building shader may hold (build 21 shipped 16-row ones).
+const LITE_TABLE_ROWS := 16
 const CAPS := {"building.gdshader": 419, "panel.gdshader": 200}
 
+var _lite_only := RegEx.create_from_string("(?ms)^#ifdef BUILDING_LITE\\n.*?^#endif\\n")
 var _func := RegEx.create_from_string("(?m)^[a-z][A-Za-z0-9_]*\\s+([A-Za-z_][A-Za-z0-9_]*)\\s*\\([^;{]*\\)\\s*\\{")
 var _flow := RegEx.create_from_string("\\bif\\s*\\(|\\bfor\\s*\\(|\\bwhile\\s*\\(|\\breturn\\b|\\?|&&|\\|\\|")
 var _call := RegEx.create_from_string("\\b([A-Za-z_][A-Za-z0-9_]*)\\s*\\(")
@@ -46,7 +49,8 @@ func _init() -> void:
 		if not f.ends_with(".gdshader"):
 			continue
 		var code := _strip(_resolve(DIR + f, {}))
-		var variants := {f: code}
+		# The full source as the compiler sees it: its lite-only blocks are not in it.
+		var variants := {f: _lite_only.sub(code, "", true)}
 		if f == building_file:
 			if code.count(GPU_QUIRKS.BUILDING_MODE) != 1:
 				over.append("%s must have exactly one lite anchor \"%s\"" % [f, GPU_QUIRKS.BUILDING_MODE])
@@ -115,9 +119,13 @@ func _glass_variant_problems(full: String, lite: String) -> PackedStringArray:
 	var pilot_gate := "if (all(bvec2(profile > 0, glass_mode > 0)))"
 	if not full.contains(pilot_gate):
 		problems.append("building.gdshader: A2 optics must require both a pilot tag and glass_mode > 0")
-	for variant in [full, lite]:
-		if not variant.contains("profile = id;") or not variant.contains("GLASS_MODULE[profile]"):
-			problems.append("building.gdshader: the full and lite night patterns both need the measured pilot profile")
+	if not full.contains("profile = tag;") or not full.contains("GLASS_MODULE[profile]"):
+		problems.append("building.gdshader: the full night pattern needs the measured pilot profile")
+	# A const table indexed per pixel is what the old Adrenos may not take (the Nothing Phone 1 at
+	# 3 fps, 2026-12-23): no table over LITE_TABLE_ROWS reaches their copy, whoever adds it.
+	for m in RegEx.create_from_string("(?m)^const\\s+\\w+\\s+(\\w+)\\s*\\[(\\w+)\\]").search_all(lite):
+		if not m.get_string(2).is_valid_int() or int(m.get_string(2)) > LITE_TABLE_ROWS:
+			problems.append("building.gdshader (lite): const table %s[%s] is over %d rows" % [m.get_string(1), m.get_string(2), LITE_TABLE_ROWS])
 	return problems
 
 
