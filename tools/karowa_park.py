@@ -181,6 +181,19 @@ WOODS = (
     ((-354.0, -944.0), (-338.0, -940.0), (-322.0, -928.0), (-318.0, -916.0), (-332.0, -912.0), (-346.0, -922.0)),
 )
 SPACING = 6.8
+# The lawn strip inside the loop, between the upper and the lower road: really all thicket and trees up to
+# the kerb. The park at the frame's lower right: crowns that touch (the lower left stays open lawn).
+STRIP_WOOD = ((-340.8, -912.6), (-351.3, -920.7), (-359.2, -929.2), (-365.6, -941.0), (-371.9, -951.0),
+              (-361.3, -946.5), (-349.0, -935.4), (-335.9, -925.9), (-336.7, -918.9))
+PARK_WOOD = ((-268.9, -918.3), (-282.2, -965.0), (-244.0, -958.2), (-249.2, -913.0))
+# (outlines, spacing, top from and span, crown radius from and span, crown base as a share of the top,
+#  clearance past a road's half width, past a walk or wall, least distance between trunks)
+PATCHES = (
+    (WOODS, SPACING, 11.0, 7.0, 3.8, 1.6, 0.32, 2.2, 1.2, 4.5),
+    ((STRIP_WOOD,), 7.5, 9.0, 4.0, 3.0, 0.8, 0.32, 0.8, 0.6, 4.0),     # its few trees
+    ((STRIP_WOOD,), 2.6, 2.6, 1.0, 1.7, 0.5, 0.15, 0.5, 0.3, 2.0),     # the thicket under them
+    ((PARK_WOOD,), 5.6, 12.0, 6.0, 4.4, 1.2, 0.32, 1.6, 0.6, 3.8),
+)
 # The reel's camera (shots.md): its target, the ground directions up and right on screen, pixels per metre.
 CAM_AT, CAM_FWD, CAM_RIGHT = (-401.43, -938.58), (-0.984, -0.177), (0.177, -0.984)
 ARCHES = (130.0, 1380.0, 640.0, 1640.0)     # the two arches and the gallery on that screen
@@ -208,40 +221,42 @@ def seg_dist(q, a, b):
 
 
 def woods(out):
-    """One tree about every SPACING m over WOODS (a hex grid, shaken by a fixed hash), clear of the streets,
-    walks, walls, buildings, the other trees and the arches."""
+    """Each of PATCHES filled with a tree about every `spacing` m (a hex grid, shaken by a fixed hash), clear
+    of the streets, walks, walls, buildings, the other trees and the arches."""
     box = (-390.0, -1012.0, -240.0, -852.0)
 
     def near(p):
         return any(box[0] - 20 < x < box[2] + 20 and box[1] - 20 < z < box[3] + 20 for x, z in pairs(p))
     lanes = []
-    for key, extra in (("roads", 2.2), ("paths", 1.2), ("lines", 1.2)):
+    for key in ("roads", "paths", "lines"):
         for r in out.get(key, []):
             if near(r["p"]):
                 pts = pairs(r["p"])
-                half = max(r.get("wv") or [r.get("w", 0.0)]) * 0.5 + extra
-                lanes += [(a, b, half) for a, b in zip(pts, pts[1:])]
+                half = max(r.get("wv") or [r.get("w", 0.0)]) * 0.5
+                lanes += [(a, b, half, key == "roads") for a, b in zip(pts, pts[1:])]
     closed = [a["p"] for key in ("buildings", "surfaces", "asphalt_fills") for a in out.get(key, []) if isinstance(a, dict) and a.get("p") and near(a["p"])]
     t = out["trees3d"]
     taken = [(t[i], t[i + 1]) for i in range(0, len(t) - 5, 6)
              if box[0] - 10 < t[i] < box[2] + 10 and box[1] - 10 < t[i + 1] < box[3] + 10]
     new = []
-    rows = int((box[3] - box[1]) / (SPACING * 0.87)) + 1
-    for j in range(rows):
-        for i in range(int((box[2] - box[0]) / SPACING) + 1):
-            h = math.modf(abs(math.sin(i * 12.9898 + j * 78.233) * 43758.5453))[0]
-            k = math.modf(h * 57.31)[0]
-            q = (round(box[0] + (i + 0.5 * (j % 2)) * SPACING + (h - 0.5) * 2.4, 1),
-                 round(box[1] + j * SPACING * 0.87 + (k - 0.5) * 2.4, 1))
-            top, radius = round(11.0 + 7.0 * h, 1), round(3.8 + 1.6 * k, 1)
-            if not any(inside(q, [v for p in w for v in p]) for w in WOODS):
-                continue
-            if any(seg_dist(q, a, b) < half for a, b, half in lanes) or any(inside(q, c) for c in closed):
-                continue
-            if any(math.dist(q, p) < 4.5 for p in taken) or hides_arches(q[0], q[1], radius, top):
-                continue
-            taken.append(q)
-            new.append((q[0], q[1], top, radius, round(top * 0.32, 1)))
+    for number, (outlines, step, top0, top1, r0, r1, base, road, walk, apart) in enumerate(PATCHES):
+        rows = int((box[3] - box[1]) / (step * 0.87)) + 1
+        for j in range(rows):
+            for i in range(int((box[2] - box[0]) / step) + 1):
+                h = math.modf(abs(math.sin(i * 12.9898 + j * 78.233 + number * 3.1) * 43758.5453))[0]
+                k = math.modf(h * 57.31)[0]
+                q = (round(box[0] + (i + 0.5 * (j % 2)) * step + (h - 0.5) * step * 0.35, 1),
+                     round(box[1] + j * step * 0.87 + (k - 0.5) * step * 0.35, 1))
+                top, radius = round(top0 + top1 * h, 1), round(r0 + r1 * k, 1)
+                if not any(inside(q, [v for p in w for v in p]) for w in outlines):
+                    continue
+                if any(seg_dist(q, a, b) < half + (road if is_road else walk) for a, b, half, is_road in lanes) \
+                        or any(inside(q, c) for c in closed):
+                    continue
+                if any(math.dist(q, p) < apart for p in taken) or hides_arches(q[0], q[1], radius, top):
+                    continue
+                taken.append(q)
+                new.append((q[0], q[1], top, radius, round(top * base, 1)))
     return new
 
 
