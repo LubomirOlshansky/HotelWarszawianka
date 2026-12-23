@@ -462,6 +462,8 @@
 # Re-bake guard (2026-11-14): `postpasses` runs tools/check_post_passes.py (road_fixes, lane_tapers, zamek_ramps,
 # object_fixes, road_profiles, lane_links and parked_thin each leave the committed map unchanged: a pass that is not
 # idempotent drifts it on every re-run).
+# Karowa (2026-12-22): `karowaroad` runs tools/karowa_road.py --check (both roads at their surveyed widths, no
+# lamp or tree in the roadway, and the viaduct's kerbs and the shader's setts on the same numbers).
 # Signal bindings (SF-01): `signalbindings` runs the synthetic reconciliation fixtures.
 # Walkers on the road (Widok, 2026-11-26): `footroad` runs tools/check_foot_on_road.py (the metres of
 # footway along a kerb whose walkers reach the carriageway, off any crossing, over the whole map: at
@@ -1516,6 +1518,15 @@ for s in $want; do
 			case $code in
 				0) row PASS "defiladobelisk" $secs "$(grep '^defilad_obelisk: ' $logs/defiladobelisk.log | tail -1)" ;;
 				*) row FAIL "defiladobelisk" $secs "$(grep '^defilad_obelisk: ' $logs/defiladobelisk.log | tail -1) ($logs/defiladobelisk.log)" ;;
+			esac ;;
+		karowaroad)
+			t0=$EPOCHREALTIME
+			python3 -I $ROOT/tools/karowa_road.py --check > $logs/karowaroad.log 2>&1
+			code=$?
+			secs=$(printf '%.0f' $(( EPOCHREALTIME - t0 )))
+			case $code in
+				0) row PASS "karowaroad" $secs "$(grep '^karowa_road: ' $logs/karowaroad.log | tail -1)" ;;
+				*) row FAIL "karowaroad" $secs "$(grep '^karowa_road: ' $logs/karowaroad.log | tail -1) ($logs/karowaroad.log)" ;;
 			esac ;;
 		roadprofiles)
 			t0=$EPOCHREALTIME
