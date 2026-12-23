@@ -1263,6 +1263,8 @@ func _place_prepared(spot: Dictionary, from: Vector2, kind: String) -> bool:
 			d = traffic.add_parked_car(e, s, c[1], c[2], lane, shape, Color(vp[_rng.randi() % vp.size()]), 2)
 			if d != null:
 				d.hazard = true
+				# A courier's van: always in a courier's livery.
+				traffic.paint_courier(d, 1 + d.slot % (Traffic.FleetLooks.LIVERIES.size() - 1))
 		elif c[0] == "clamped":
 			# On the pavement: out of every lane again, so the street drives past it.
 			d = traffic.add_parked_car(e, s, c[1], c[2], lane, Pavement.CAR_SHAPE, Color(paints[_rng.randi() % paints.size()]))

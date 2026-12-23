@@ -1,6 +1,7 @@
 extends RefCounted
 ## Ordinary moving fleet. Swatches are sRGB; actor.gdshader linearizes them after unpacking.
 ## Each row has cabin weight, seven paint bucket weights and the contrast-roof percentage.
+const PixelFont := preload("res://scripts/pixel_font.gd")
 const CAR_ROWS := [
 	[[19, [18, 17, 21, 12, 15, 9, 8], 10], [10, [15, 20, 15, 12, 16, 12, 10], 20], [7, [20, 21, 19, 9, 15, 9, 7], 36]],
 	[[13, [21, 18, 30, 11, 10, 5, 5], 2], [8, [21, 18, 24, 12, 13, 6, 6], 6], [5, [16, 10, 23, 22, 12, 9, 8], 0]],
@@ -20,6 +21,21 @@ const SWATCHES := [
 	Color(0x385849ff), Color(0x487775ff), Color(0x788665ff), Color(0x629188ff),
 	Color(0x937452ff), Color(0xb9a487ff), Color(0x765670ff), Color(0x967a74ff),
 ]
+## Courier liveries (F 2026-12-23): parodies, `id` a parcel locker brand of chains.json or a row
+## of couriers.json (courier_name()). `body` is the van's paint, `accent` its bands, `ink` its name
+## on the flanks; `share` is out of 100 ordinary panel and box vans. Entry 0 is a tradesman's plain
+## van. Red and orange stay muted: they belong to the player's car and the jobs.
+const LIVERIES := [
+	{"id": "", "share": 30},
+	{"id": "skrytkomat", "share": 25, "body": Color(0x2f7a45ff), "accent": Color(0xf0c63cff), "ink": Color(0xf4f3eeff)},
+	{"id": "depesza", "share": 15, "body": Color(0xeeede8ff), "accent": Color(0x992f3cff), "ink": Color(0x992f3cff)},
+	{"id": "zolty_box", "share": 12, "body": Color(0xe3b92fff), "accent": Color(0x9c2f38ff), "ink": Color(0x7d1f28ff)},
+	{"id": "adagio_box", "share": 10, "body": Color(0x34373eff), "accent": Color(0xcf7a3aff), "ink": Color(0xe8934aff)},
+	{"id": "golab", "share": 8, "body": Color(0x36527cff), "accent": Color(0xd5dbe2ff), "ink": Color(0xf4f3eeff)},
+]
+## The names texture's size in pixel-font pixels: one row of text per courier.
+const NAME_COLS := 64
+const NAME_ROWS := PixelFont.LINE
 const TABLE_SIZE := 10000
 static var _tables: Array[PackedInt32Array] = []
 
@@ -74,6 +90,51 @@ static func sample(shape: int, roll: int, van := false) -> int:
 
 static func pack(paint: Color, cabin: int, finish: int) -> Color:
 	return Color(paint.r + 2.0 * cabin, paint.g + 2.0 * finish, paint.b, paint.a)
+
+
+## The livery for a spawn's `roll` (no dice of its own, so seeded traffic stays the same).
+static func livery(roll: int) -> int:
+	var left := roll % 100
+	for id in LIVERIES.size():
+		left -= LIVERIES[id]["share"]
+		if left < 0:
+			return id
+	return 0
+
+
+## A van's livery rides in the blue channel (actor.gdshader unpacks it); cars use red and green.
+static func pack_livery(id: int) -> Color:
+	var body: Color = LIVERIES[id]["body"]
+	return Color(body.r, body.g, body.b + 2.0 * id, body.a)
+
+
+static func courier_name(id: int) -> String:
+	var key: String = LIVERIES[id]["id"]
+	for file: Array in [["res://data/chains.json", "chains"], ["res://data/couriers.json", "couriers"]]:
+		var rows: Dictionary = JSON.parse_string(FileAccess.get_file_as_string(file[0]))[file[1]]
+		if rows.has(key):
+			return rows[key]["name"]
+	return ""
+
+
+## actor.gdshader's courier uniforms: the bands' and names' colours, and every name drawn once in
+## the pixel font (one row each), so a van's flank is one quad instead of hundreds of triangles.
+static func dress_material(material: ShaderMaterial) -> void:
+	var count := LIVERIES.size() - 1
+	var image := Image.create_empty(NAME_COLS, NAME_ROWS * count, false, Image.FORMAT_L8)
+	var accents := PackedColorArray()
+	var inks := PackedColorArray()
+	for id in range(1, LIVERIES.size()):
+		accents.append(LIVERIES[id]["accent"])
+		inks.append(LIVERIES[id]["ink"])
+		var text := courier_name(id)
+		var top := NAME_ROWS * (id - 1)
+		PixelFont.each_pixel(text, (NAME_COLS - PixelFont.width(text)) / 2, func(col: int, row: int) -> void:
+			image.set_pixel(col, top + row, Color.WHITE))
+	image.generate_mipmaps()
+	material.set_shader_parameter("courier_names", ImageTexture.create_from_image(image))
+	material.set_shader_parameter("courier_accent", accents)
+	material.set_shader_parameter("courier_ink", inks)
 
 
 ## Skip reserved shapes even when randf() hits its inclusive upper endpoint.
