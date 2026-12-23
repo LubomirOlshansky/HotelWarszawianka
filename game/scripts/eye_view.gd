@@ -37,9 +37,6 @@ const DECK_SLAB := 1.6
 const DECK_ROOM := 0.8
 const DECK_LEAST := 2.5
 const DECK_EVERY := 4
-## Tree crowns between the high camera and the car open round the car's sight line over this radius (m,
-## foliage.gdshader's own hole): the camera stands as high as the crowns beside a street.
-const CROWN_HOLE := 18.0
 ## The driver's lens and how far it looks down.
 const CABIN_FOV := Vector2(56.0, 64.0)
 const CABIN_DOWN := 4.0
@@ -66,6 +63,7 @@ var _mode := -1
 var _back := 1.0  ## the share of the way back to its place the camera stands at
 var _low := false  ## a deck too low for the high camera stands over it or the car
 var _asked := 0
+var _cleared := false
 var _duck := 0.0  ## 0 the high camera at its height, 1 down at the low one's place
 var _y := INF
 var _far_shadow := 900.0
@@ -138,9 +136,20 @@ func place(cam: Camera3D, sun: DirectionalLight3D, car: Node3D, mode: int, yaw: 
 		_place_behind(cam, car, yaw, fast, high, dt)
 
 
-## The radius of the hole in the tree crowns in front of the car (0: none).
-func crown_hole() -> float:
-	return CROWN_HOLE if on and _mode == FollowCamera.VIEW_HIGH else 0.0
+## The trees between the camera behind the car and the car go whole (foliage.gdshader `lens_fade`): `map`'s
+## crowns and trunks, `car_view` the car in the camera's own space. Every frame; back as they were once
+## the lens is off.
+func clear_trees(map: Object, car_view: Vector3) -> void:
+	var clear := on and _mode != FollowCamera.VIEW_CABIN
+	if not clear and not _cleared:
+		return
+	_cleared = clear
+	for m: ShaderMaterial in map.cut_materials:
+		if m.shader != map.leaf_material.shader or m in map.fade_materials and m != map.leaf_material:
+			continue  # the lamps' own shader; the parked cars' paint
+		m.set_shader_parameter("lens_fade", float(clear))
+		if m != map.leaf_material:  # main.gd aims the leaves itself
+			m.set_shader_parameter("car_view", car_view if clear else Vector3(0.0, 0.0, -100000.0))
 
 
 ## Whether a deck over the car, over the high camera or between them is too low for the camera.

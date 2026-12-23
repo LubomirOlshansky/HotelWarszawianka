@@ -17,7 +17,7 @@ extends "res://scripts/activity.gd"
 ## status, the order and the dots at TICK_HZ. Nothing when idle.
 ##
 ## Flags (dev_flags.gd): --closed-race=go (straight to the grid) or =bot (the same, the player's car
-## driven by a driver like the rivals', the result read and left), with `:rivals:N` and `:course:ID`;
+## driven by a driver like the rivals', the result read and left), with `:rivals:N`, `:course:ID` and `:bare` (no street level);
 ## --closed-race=0 (none).
 
 const Lang := preload("res://scripts/lang.gd")
@@ -104,6 +104,11 @@ var _lend_view: Callable
 var _flag := ""
 var _place_car: Callable
 var _scene: CourseScene
+## The course without its street level (`:bare`, for before and after, and to measure what it costs).
+var _bare := false
+var _street_t := 0.0
+## `_measure`: for the finished piece and for the rest, the frames' ms, draw calls, thousands of triangles, the GPU's ms.
+var _cost := [[[], [], [], []], [[], [], [], []]]
 var _planner: RacePlanner
 var _cuts: RaceCuts
 var _stage_t := 0.0
@@ -148,6 +153,7 @@ func install(ctx: GameCtx) -> bool:
 	_lend_view = ctx.lend_view
 	log_on = _flag != ""
 	var parts := _flag.split(":")
+	_bare = "bare" in parts
 	bot = parts[0] == "bot"
 	autopilot = ctx.flags.autopilot
 	for i in range(1, parts.size() - 1):
@@ -244,6 +250,8 @@ func _tick(dt: float) -> void:
 			_veil.visible = false
 	if _closed and course.view >= 0 and _fcam != null:
 		_fcam.look_to = _look()
+	if log_on and stage == Stage.RACE:
+		_measure(dt)
 	if stage in [Stage.FADE_OUT, Stage.SET, Stage.COUNT, Stage.RESULT] and car != null:
 		car.target_dir = Vector3.ZERO
 		car.steer = 0.0
@@ -267,8 +275,56 @@ func _look() -> float:
 	return heading + clampf(turn * LOOK_SHARE, -LOOK_MOST, LOOK_MOST)
 
 
+## The course's street level: the people jump, what the cars touch goes over.
+func _street(dt: float) -> void:
+	if _scene == null or _scene.things == null or session == null:
+		return
+	_street_t += dt
+	_scene.cheer(_street_t)
+	var others := []
+	for r in session.racers:
+		if r.d != _ghost:
+			others.append([r.d.pos, Vector2(-sin(r.d.yaw), -cos(r.d.yaw)) * r.d.v])
+	_scene.things.step(dt, car, others)
+
+
+## What the frame costs on the finished piece of the street and on the rest of the lap, side by side in one
+## run (a test run's log, `_measured` says it each lap). What the street level itself costs is the finished
+## piece here against the same metres with `:bare`, with --fps=0 and --bench or --probe for the GPU's time.
+func _measure(dt: float) -> void:
+	if _scene.finished == Vector2.ZERO:
+		return
+	var m := course.along(Vector2(car.global_position.x, car.global_position.z))
+	var row: Array = _cost[0] if m >= _scene.finished.x and m <= _scene.finished.y else _cost[1]
+	(row[0] as Array).append(dt * 1000.0)
+	(row[3] as Array).append(RenderingServer.viewport_get_measured_render_time_gpu(car.get_viewport().get_viewport_rid()))
+	(row[1] as Array).append(Performance.get_monitor(Performance.RENDER_TOTAL_DRAW_CALLS_IN_FRAME))
+	(row[2] as Array).append(Performance.get_monitor(Performance.RENDER_TOTAL_PRIMITIVES_IN_FRAME) / 1000.0)
+
+
+func _measured() -> void:
+	for i in 2:
+		var row: Array = _cost[i]
+		var n: int = row[0].size()
+		if n < 10:
+			continue
+		for list: Array in row:
+			list.sort()
+		_log("cost, %s: %d frames, %.1f ms middle, %.1f ms slowest in a hundred, GPU %.2f ms, %d draw calls (most %d), %dk triangles (most %dk)" % [
+				"the finished piece" + (" (bare)" if _bare else "") if i == 0 else "the rest of the lap", n, row[0][n / 2], row[0][n * 99 / 100], row[3][n / 2],
+				row[1][n / 2], row[1][n - 1], row[2][n / 2], row[2][n - 1]])
+	_cost = [[[], [], [], []], [[], [], [], []]]
+
+
+func _on_knocked(at: Vector3, speed: float, tall: bool) -> void:
+	if sfx != null:
+		sfx.play_at("clang" if tall else "thump_soft", at, clampf(speed * 0.3 - 6.0, -6.0, 0.0))
+	Access.buzz(25 if tall else 12, 0.3)
+
+
 func _run_tick(dt: float) -> void:
 	_stage_t += dt
+	_street(dt)
 	match stage:
 		Stage.FADE_OUT:
 			if _veil.modulate.a >= 1.0:
@@ -355,10 +411,20 @@ func _close_town() -> void:
 		_scene = CourseScene.new()
 		_scene.name = "ClosedCourse"
 		_beacon.get_parent().add_child(_scene)
+		_scene.bare = _bare
 		_scene.build(course, map, Models.material(), _beacon.get_parent())
+		if _scene.things != null:
+			_scene.things.knocked.connect(_on_knocked)
 	_scene.show_course(true)
+	if _scene.things != null:
+		_scene.things.restore()
 	if course.view >= 0 and _lend_view.is_valid():
 		_lend_view.call(course.view)
+	if not course.rail_left.is_empty() and "kerb_feel" in car:
+		# Between rails the pavement is racing road; its kerbs would brake the player alone (the rivals keep to
+		# the lanes).
+		_was["kerb"] = car.kerb_feel
+		car.kerb_feel = func(_from: Vector2, _to: Vector2, _y: float) -> Vector2: return Vector2.ZERO
 	graph.close_streets(course.shut)
 	_was.merge({"density": traffic.density, "most": traffic.density_most, "crazy": traffic.crazy_target}, true)
 	var most := TRAFFIC_MOST if course.town else 0.0
@@ -382,6 +448,9 @@ func _open_town() -> void:
 		_lend_view.call(-1)
 	if _fcam != null:
 		_fcam.look_to = INF
+	if _was.has("kerb"):
+		car.kerb_feel = _was["kerb"]
+		_was.erase("kerb")
 	graph.open_streets()
 	traffic.density_most = _was["most"]
 	traffic.density = _was["density"]
@@ -468,7 +537,9 @@ func _race_frame(dt: float) -> void:
 			_aim()
 		"lap":
 			_lap_said()
+			_measured()
 		"home":
+			_measured()
 			_result(false)
 			return
 	if hud.has_method("hide_banner") and _stage_t > GO_SHOWN and _count >= 0:

@@ -7,6 +7,8 @@ extends Node3D
 ## No rigid bodies: a spill is a closed-form tumble that ends flat on its spot, so the boxes never leave the
 ## ground the stage cleared. Only a car sends one flying, and one ray ahead stops it at the first wall. A box
 ## costs the player no speed and pays nothing.
+## A street race has piles of its own (race_things.gd): `most` things of another mesh (`thing_mesh`, 1 m a side,
+## stretched to each one's size), stood on their spots by `stand`.
 ## One MultiMesh in the city's shared material, hidden while there is no pile (+1 draw call while there is);
 ## `step` returns at once then, and writes the buffer only while something moves.
 
@@ -73,6 +75,9 @@ class Box:
 var ground_at := Callable()
 var traffic_at := Callable()
 var boxes: Array[Box] = []
+## How many at most, and what one looks like (null: a carton). Set before the first pile.
+var most := CAP
+var thing_mesh: Mesh
 ## Boxes a car has sent flying (the checks, the log).
 var hits := 0
 var _way := Vector2.RIGHT
@@ -93,12 +98,35 @@ func pile(sizes: Array[Vector3], paints: Array[Color], way: Vector2, seed_value:
 	clear()
 	_rng.seed = seed_value
 	_way = way
-	for i in mini(sizes.size(), CAP):
+	for i in mini(sizes.size(), most):
 		var b := Box.new()
 		b.size = sizes[i]
 		b.paint = paints[i % paints.size()]
 		boxes.append(b)
 	_draw_on()
+
+
+## Box `i` upright and at rest on `foot` (on the ground), turned by `yaw`.
+func stand(i: int, foot: Vector3, yaw: float) -> void:
+	var b := boxes[i]
+	b.state = State.RESTING
+	b.turn = Basis(Vector3.UP, yaw)
+	b.at = foot + Vector3.UP * b.size.y * 0.5
+	b.vel = Vector3.ZERO
+	b.spin = Vector3.ZERO
+	_dirty = true
+
+
+## A car that is not the player's, going `v` (m/s, on the ground) with its middle at `at`: what it touches
+## flies on. `reach` is how near (m).
+func hit_by(at: Vector3, v: Vector2, reach: float) -> void:
+	if v.length() < KICK_LEAST:
+		return
+	for b in boxes:
+		if b.state == State.HELD or absf(b.at.y - at.y) > 1.6 or Vector2(b.at.x - at.x, b.at.z - at.z).length_squared() > reach * reach:
+			continue
+		if (v - Vector2(b.vel.x, b.vel.z)).dot(v) > 0.5 * v.length():
+			_kick(b, v * KICK + v.normalized().orthogonal() * _rng.randf_range(-1.0, 1.0), null)
 
 
 ## The held pile stands on `hands` and leans by `lean` (radians at the top) towards `side` (unit, on the
@@ -324,9 +352,9 @@ func _draw_on() -> void:
 		_mm.transform_format = MultiMesh.TRANSFORM_3D
 		_mm.use_custom_data = true
 		InstanceBuffers.prepare(_mm)
-		_mm.mesh = box_mesh()
-		_mm.instance_count = CAP
-		_buf.resize(CAP * 16)
+		_mm.mesh = thing_mesh if thing_mesh != null else box_mesh()
+		_mm.instance_count = most
+		_buf.resize(most * 16)
 		_mmi = MultiMeshInstance3D.new()
 		_mmi.name = "Boxes"
 		_mmi.multimesh = _mm

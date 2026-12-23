@@ -14,11 +14,17 @@ extends Node3D
 ## side streets, no boards. They are drawn in lengths of RAIL_RUN m, so that a length out of sight costs
 ## nothing.
 ##
+## A course with street level data (street_level.gd) also gets its houses' ground floors, people behind the
+## rails, strings of bulbs (one mesh for each front and each lot of STREET_RUN m, so what is out of sight costs
+## nothing) and things to knock over (race_things.gd, `things`). `cheer` moves the people.
+##
 ## Built hidden and without collision: `show_course(true)` puts the course on the street.
 
 const Props := preload("res://scripts/props.gd")
 const Models := preload("res://scripts/models.gd")
 const PixelFont := preload("res://scripts/pixel_font.gd")
+const StreetLevel := preload("res://scripts/street_level.gd")
+const RaceThings := preload("res://scripts/race_things.gd")
 const Lang := preload("res://scripts/lang.gd")
 
 ## The solid class of its colliders (data/object_palette.json: a guard rail on the ground, hard).
@@ -58,8 +64,18 @@ const RAIL_RUN := 80.0
 ## a bend: chevrons over it.
 const RAIL_BEND := 0.4
 const RAIL_LOOK := 9.0
+## A bend of more than SHARP (radians) within BEND_OVER m gets warning boards this far before it (m).
+const SHARP := 0.9
+const BEND_OVER := 24.0
+const WARN_AT: Array[float] = [75.0, 50.0, 25.0]
 ## With rails the posts stand past them.
 const RAIL_POST_OUT := 2.4
+
+## The street level's people and stands go in lots of this many metres of the lap; how high the people jump (m)
+## and how fast.
+const STREET_RUN := 60.0
+const CHEER_H := 0.16
+const CHEER_PACE := 7.0
 
 const RED := Color("#d8262b")
 const WHITE := Color("#f6f3ec")
@@ -79,6 +95,13 @@ var _map: Node3D
 var _body: StaticBody3D
 var _static: MeshInstance3D
 var _high: MultiMeshInstance3D
+## The street level, null and empty where the course has none.
+var things: RaceThings
+## Set before `build`: no street level.
+var bare := false
+## The metres of the lap whose street level is finished (from, to).
+var finished := Vector2.ZERO
+var _people: Array[Node3D] = [null, null]
 ## The next gate's lights, one mesh for each of `course.frames()`.
 var _gate_meshes: Array[ArrayMesh] = []
 
@@ -99,6 +122,7 @@ func build(course: RefCounted, map: Node3D, material: Material, solids: Node3D) 
 	if railed:
 		_rail(course.rail_left, -1.0, material)
 		_rail(course.rail_right, 1.0, material)
+		_warnings(st)
 	else:
 		for b: Dictionary in course.barriers:
 			_barrier_line(st, b)
@@ -119,6 +143,11 @@ func build(course: RefCounted, map: Node3D, material: Material, solids: Node3D) 
 	add_child(_static)
 	_high = _highlight(material)
 	add_child(_high)
+	var data := StreetLevel.read(course.id)
+	if data.has("finished"):
+		finished = Vector2(data["finished"][0], data["finished"][1])
+	if not bare:
+		_street_level(data, material)
 	show_course(false)
 
 
@@ -129,6 +158,62 @@ func show_course(on: bool) -> void:
 		return
 	for cs: Node in _body.get_children():
 		(cs as CollisionShape3D).disabled = not on
+
+
+## The street level of `data`: static meshes, the two halves of the crowd, the things to knock over.
+func _street_level(data: Dictionary, material: Material) -> void:
+	if data.is_empty():
+		return
+	var ground := func(x: float, z: float) -> float: return _height(Vector2(x, z), _course.pose(_course.spot(_course.along(Vector2(x, z)))).origin.y)
+	for row: Dictionary in data["fronts"]:
+		var st := _begin()
+		StreetLevel.add_front(st, row, ground)
+		_piece(self, st, material, "Front")
+	var lots: Dictionary[int, SurfaceTool] = {}
+	for row: Array in data["stands"]:
+		StreetLevel.add_stand(_lot(lots, row[1]), row, _course, ground)
+	for m: float in data["lights"]:
+		StreetLevel.add_lights(_lot(lots, m), m, _course, ground)
+	for k: int in lots:
+		_piece(self, lots[k], material, "Street")
+	for half in 2:
+		_people[half] = Node3D.new()
+		_people[half].name = "Crowd%d" % half
+		_people[half].physics_interpolation_mode = Node.PHYSICS_INTERPOLATION_MODE_OFF
+		add_child(_people[half])
+	for row: Array in data["crowd"]:
+		var a := _begin()
+		var b := _begin()
+		StreetLevel.add_crowd(a, b, row, _course, ground)
+		_piece(_people[0], a, material, "Crowd").cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		_piece(_people[1], b, material, "Crowd").cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	things = RaceThings.new()
+	things.name = "RaceThings"
+	add_child(things)
+	things.build(data["loose"], _course, ground)
+
+
+func _lot(lots: Dictionary[int, SurfaceTool], m: float) -> SurfaceTool:
+	var k := int(m / STREET_RUN)
+	if not lots.has(k):
+		lots[k] = _begin()
+	return lots[k]
+
+
+func _piece(under: Node3D, st: SurfaceTool, material: Material, what: String) -> MeshInstance3D:
+	var mi := MeshInstance3D.new()
+	mi.name = what
+	mi.mesh = st.commit()
+	mi.material_override = material
+	under.add_child(mi)
+	return mi
+
+
+## The people jump, each half in its turn (`t`: the race's clock, s).
+func cheer(t: float) -> void:
+	for half in 2:
+		if _people[half] != null:
+			_people[half].position.y = CHEER_H * maxf(0.0, sin(t * CHEER_PACE + half * PI))
 
 
 ## Lights gate `i` of `course.frames()` (0: the start and finish line) as the next one; any other
@@ -287,6 +372,42 @@ func _rail(line: PackedVector2Array, side: float, material: Material) -> void:
 			mi.material_override = material
 			add_child(mi)
 			st = _begin()
+
+
+## Boards over the rail before each sharp bend, on its outside: three bars, two, one, as on a motorway exit.
+## From behind the car a bend is hidden by the houses until it is too late to brake.
+func _warnings(st: SurfaceTool) -> void:
+	for bend: Array in sharp_bends(_course):
+		for k in WARN_AT.size():
+			var r := StreetLevel.rail_at(_course, float(bend[0]) - WARN_AT[k], -float(bend[1]))
+			var out: Vector2 = r[1]
+			var at: Vector2 = r[0] + out * 0.25
+			var side := -float(bend[1])
+			# x to the driver's left, -z to the driver, as `_boards`.
+			var ahead := Vector2(out.y, -out.x) * side
+			var xf := Transform3D(Basis(Vector3(ahead.y, 0, -ahead.x), Vector3.UP, Vector3(ahead.x, 0, ahead.y)), Vector3(at.x, _height(at, r[2]), at.y))
+			_box(st, xf, Vector3(0, 1.1, 0.06), Vector3(0.12, 2.2, 0.12), STEEL)
+			_box(st, xf, Vector3(0, 2.3, 0), Vector3(1.5, 1.7, 0.08), NAVY)
+			_box(st, xf, Vector3(0, 3.18, 0), Vector3(1.56, 0.08, 0.12), PINK, Models.LIT_SIGN)
+			var bars := WARN_AT.size() - k
+			for i in bars:
+				Props.obox(st, xf * Vector3((i - (bars - 1) * 0.5) * 0.44, 2.3, -0.06), xf.basis * Basis(Vector3.BACK, 0.45 * float(bend[1])), Vector3(0.22, 1.2, 0.03), LIME, Models.LIT_SIGN)
+
+
+## The bends of `course` that need braking: [the metres where it begins, 1 to the right or -1 to the left].
+static func sharp_bends(course: RefCounted) -> Array:
+	var out := []
+	var m := 0.0
+	var clear_at := -INF
+	while m < course.length:
+		var a: Vector3 = -course.pose(course.spot(m)).basis.z
+		var b: Vector3 = -course.pose(course.spot(m + BEND_OVER)).basis.z
+		var turn := Vector2(a.x, a.z).angle_to(Vector2(b.x, b.z))
+		if absf(turn) > SHARP and m > clear_at:
+			out.append([m + BEND_OVER * 0.5, signf(turn)])
+			clear_at = m + BEND_OVER * 2.0
+		m += 2.0
+	return out
 
 
 # --- corners ---------------------------------------------------------------------------------

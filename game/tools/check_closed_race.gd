@@ -21,6 +21,9 @@ extends SceneTree
 ## of 3, 5 and 7 against the race bench's test players over SEEDS draws and prints a row for each
 ## (`--levels=0,1,2 --fields=3,5,7 --kinds=average,pro` pick rows, to run them side by side).
 
+const StreetLevel := preload("res://scripts/street_level.gd")
+const CourseScene := preload("res://scripts/closed_course_scene.gd")
+const RaceThings := preload("res://scripts/race_things.gd")
 const RaceBench := preload("res://tools/race_bench.gd")
 const ClosedCourse := preload("res://scripts/closed_course.gd")
 const Session := preload("res://scripts/closed_race_session.gd")
@@ -40,6 +43,9 @@ const FollowCamera := preload("res://scripts/follow_camera.gd")
 const LENGTH := 0.02
 ## A rail may come this far over the road's edge (m, under 0) where a narrow street meets a wide one.
 const RAIL_NEAR := -0.6
+## On a straight a rail comes nearer to the road by at most this much a metre: more is a wall to a car sliding
+## along it.
+const RAIL_SLOPE := 0.2
 const DT := 1.0 / 60.0
 const LIMIT := 420.0
 const SEEDS := 6
@@ -80,6 +86,7 @@ func _run() -> void:
 		_closed(c)
 		_barred(c)
 		_railed(c, row)
+		_street(c)
 		_ruler(c)
 		_races(c)
 	if not bench:  # `-- --exits`: C6 alone, 10 s
@@ -144,6 +151,24 @@ func _railed(c: ClosedCourse, row: Dictionary) -> void:
 		return
 	_expect(not c.rail_left.is_empty() and not c.rail_right.is_empty(), "C3 %s: no rails of version %d in %s" % [c.id, c.version, ClosedCourse.RAILS])
 	var way := c.driven(2.0)
+	_expect(CourseScene.sharp_bends(c).size() >= c.gate_nodes.size(), "C3 %s: %d bends have warning boards" % [c.id, CourseScene.sharp_bends(c).size()])
+	for side: float in [-1.0, 1.0]:
+		var before := -1.0
+		var line: PackedVector2Array = c.rail_left if side < 0.0 else c.rail_right
+		var n := way.size()
+		for i in range(0, n, 2):
+			# How far the rail is off the middle of the road, where the road is straight.
+			var at: Vector2 = way[i][0]
+			var ahead := ((way[(i + 1) % n][0] as Vector2) - (way[posmod(i - 1, n)][0] as Vector2)).normalized()
+			var straight := true
+			for k: int in [-8, -4, 4, 8]:
+				straight = straight and absf(ahead.angle_to((way[posmod(i + k + 1, n)][0] as Vector2) - (way[posmod(i + k - 1, n)][0] as Vector2))) < 0.06
+			var off := INF
+			for k in line.size():
+				off = minf(off, Geometry2D.get_closest_point_to_segment(at, line[k], line[(k + 1) % line.size()]).distance_to(at))
+			if before > 0.0 and straight:
+				_expect((before - off) / 4.0 < RAIL_SLOPE, "C3 %s: the rail turns %.2f m a metre into the road at %s" % [c.id, (before - off) / 4.0, at])
+			before = off if straight else -1.0
 	for line: PackedVector2Array in [c.rail_left, c.rail_right]:
 		var near := INF
 		for i in line.size():
@@ -152,6 +177,43 @@ func _railed(c: ClosedCourse, row: Dictionary) -> void:
 			for w: Array in way:
 				near = minf(near, line[i].distance_to(w[0]) - float(w[1]))
 		_expect(near > RAIL_NEAR, "C3 %s: a rail comes %.1f m over the edge of the road" % [c.id, -near])
+
+
+## C3b: a course's street level (street_level.gd, race_things.gd) stands where it belongs: every front looks at
+## the road from behind the rail, nothing but the things to knock over is on the road, a mast hit by a car goes
+## over and stands again once the car is far, and so does a cone.
+func _street(c: ClosedCourse) -> void:
+	var data := StreetLevel.read(c.id)
+	if data.is_empty():
+		return
+	for f: Dictionary in data["fronts"]:
+		var from := Vector2(f["from"][0], f["from"][1])
+		var to := Vector2(f["to"][0], f["to"][1])
+		var mid := (from + to) * 0.5
+		var out := Vector2(-(to - from).y, (to - from).x).normalized()
+		var road := c.pose(c.spot(c.along(mid))).origin
+		_expect(out.dot(Vector2(road.x, road.z) - mid) > 0.0, "C3b %s: \"%s\" has its back to the road" % [c.id, f["street"]])
+		_expect(minf(c.from_loop(from + out), minf(c.from_loop(mid + out), c.from_loop(to + out))) > 0.5, "C3b %s: \"%s\" stands on the road" % [c.id, f["street"]])
+	var flat := func(_x: float, _z: float) -> float: return 0.0
+	var things := RaceThings.new()
+	things.build(data["loose"], c, flat)
+	root.add_child(things)
+	for m in things.masts:
+		_expect(c.from_loop(Vector2(m.home.x, m.home.z)) > -2.2, "C3b %s: a mast stands in the middle of the road at %s" % [c.id, m.home])
+	var home: Vector3 = things.masts[0].home
+	var cone: Vector3 = things.cones.boxes[0].at
+	var away := home + Vector3(0, 0, 500)
+	things.step(1.0 / 60.0, null, [[home, Vector2(15, 0)], [cone, Vector2(0, 15)]])
+	_expect(things.masts[0].down, "C3b %s: a car went through a mast" % c.id)
+	for i in 180:
+		things.step(1.0 / 60.0, null, [[home + Vector3(30, 0, 0), Vector2(15, 0)], [cone + Vector3(30, 0, 0), Vector2(15, 0)]])
+	_expect(things.masts[0].angle >= RaceThings.LYING, "C3b %s: the mast hangs at %.2f" % [c.id, things.masts[0].angle])
+	_expect(things.cones.boxes[0].at.distance_to(cone) > 1.0, "C3b %s: a car went through a cone" % c.id)
+	for i in 180:
+		things.step(1.0 / 60.0, null, [[away, Vector2(15, 0)]])
+	_expect(not things.masts[0].down and things.masts[0].foot == home, "C3b %s: the mast is not up for the next lap" % c.id)
+	_expect(things.cones.boxes[0].at.distance_to(cone) < 0.05, "C3b %s: the cone is not back for the next lap" % c.id)
+	things.free()
 
 
 func _ruler(c: ClosedCourse) -> void:

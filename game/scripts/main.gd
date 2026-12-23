@@ -5960,8 +5960,8 @@ func _process(dt: float) -> void:
 	# F 2026-12-19: a tree crown over the car opens the leaves' hole alone (follow_camera.gd `crowned`).
 	var leaf_hole := hole_size * fcam.crown_shown()
 	if flags.no_ghost or top_down or eyes.on:
-		hole = 0.0  # --no-ghost: the see-through hole is off too
-		leaf_hole = eyes.crown_hole()
+		hole = 0.0; leaf_hole = 0.0  # --no-ghost: the see-through hole is off too
+	eyes.clear_trees(map, car_view)
 	building_mat.set_shader_parameter("fade_radius", hole)
 	for m: ShaderMaterial in _wall_marks_material():  # W9: the words on walls go with their wall
 		m.set_shader_parameter("fade_radius", hole)

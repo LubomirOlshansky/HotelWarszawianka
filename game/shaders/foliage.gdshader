@@ -65,6 +65,11 @@ uniform float limbs = 1.0;
 
 uniform vec3 car_view = vec3(0.0, 0.0, -100000.0);
 uniform float fade_radius = 6.0;
+// 1 while a lens stands behind the car (eye_view.gd): a tree between it and the car goes whole, crown and
+// trunk, by how near its middle is to the line of sight. A hole of a radius cut every crown beside a
+// street into a ring from down there. `tree_gone` is worked out once for a tree.
+uniform float lens_fade = 0.0;
+varying flat float tree_gone;
 
 // The broadleaf crown's middle in its model space (map_builder.gd _broadleaf_mesh) and how
 // far the lumps push it out and in (share of the radius).
@@ -154,6 +159,13 @@ vec3 autumn(vec3 c) {
 
 void vertex() {
 	paint = COLOR.rgb * tint;
+	tree_gone = 0.0;
+	if (lens_fade > 0.5 && PROJECTION_MATRIX[3][3] < 0.5) {
+		vec3 middle = (VIEW_MATRIX * MODEL_MATRIX * vec4(sway > 0.0 ? CROWN_MIDDLE : vec3(0.0), 1.0)).xyz;
+		float half_wide = sway > 0.0 ? length(MODEL_MATRIX[0].xyz) * CROWN_HALF.x : 0.4;
+		float near = length(middle - car_view * clamp(dot(middle, car_view) / dot(car_view, car_view), 0.0, 1.0));
+		tree_gone = 1.0 - smoothstep(half_wide + 0.2, half_wide + 1.8, near);
+	}
 	if (parked_part(UV.x)) {
 		int preset = int(clamp(round((1.0 - COLOR.a) * 255.0), 0.0, 15.0));
 		parked_shape(VERTEX, NORMAL, preset, CUSTOM0, CUSTOM1, CUSTOM2);
@@ -291,8 +303,9 @@ void fragment() {
 	}
 
 	float d = length(VERTEX.xy - car_view.xy);
-	if (VERTEX.z > car_view.z + 0.5 && d < fade_radius) {
-		float fade = smoothstep(fade_radius, fade_radius * 0.5, d);
+	bool hole = lens_fade < 0.5 && VERTEX.z > car_view.z + 0.5 && d < fade_radius;
+	if (hole || tree_gone > 0.01) {
+		float fade = max(tree_gone, hole ? smoothstep(fade_radius, fade_radius * 0.5, d) : 0.0);
 		ivec2 p = ivec2(FRAGCOORD.xy) % 4;
 		float threshold = (BAYER[p.y * 4 + p.x] + 0.5) / 16.0;
 		if (threshold < fade * 0.92) {

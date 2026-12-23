@@ -1,0 +1,50 @@
+{
+	"_note": "Street level of the race seen from behind the car (street_level.gd). `finished`: the metres of the lap brought to the full level, measured apart from the rest (closed_race.gd `_measure`). `fronts`: one wall each, from the viewer's left end `from` to the right end `to` (map metres), its units laid side by side and stretched to fill it: kind (shop, door, gate, window), w (metres, a share of the wall), and for a shop its sign, colours, goods and awning. Written from street photos of 2026: which houses have shops, doors and gates, where. The names are ours. The rest goes by metres round the lap and side (-1 left, 1 right of the way driven): `stands` on the pavement as [kind, metres, side, metres past the rail] (cafe, planter, stall, heater), `crowd` as [from, to, side], `lights` strings of bulbs across the road at these metres, `loose` things on the road that a car knocks over, against the rail, as [kind, metres, side] (cone, bin, mast).",
+	"finished": [620, 915],
+	"fronts": [
+		{"street": "Wilcza, the corner tower with the dark arcade", "from": [-1111.1, 1185.0], "to": [-1084.2, 1175.9], "h": 3.9, "wall": "#2b2c30", "units": [
+			{"kind": "shop", "w": 7, "sign": "KWIATKI BRATKI", "paint": "#2f6b45", "ink": "#fff4d6", "goods": "flowers", "awning": "#f4efe2"},
+			{"kind": "door", "w": 2.6, "paint": "#6b4a2f"},
+			{"kind": "shop", "w": 9, "sign": "SZEWC BEZ BUTÓW", "paint": "#b3402b", "ink": "#ffe9c4", "goods": "shoes"},
+			{"kind": "shop", "w": 9, "sign": "KAWA NA ŁAWĘ", "paint": "#22323f", "ink": "#ffd27a", "goods": "cakes", "awning": "#d95f3b"}]},
+		{"street": "Wilcza 72, pale house with a gateway", "from": [-1131.8, 1194.5], "to": [-1110.5, 1187.0], "h": 3.9, "wall": "#d9d4c6", "units": [
+			{"kind": "gate", "w": 4},
+			{"kind": "window", "w": 3},
+			{"kind": "door", "w": 2.6, "paint": "#7a4a2a"},
+			{"kind": "shop", "w": 6.5, "sign": "NA ZERO", "paint": "#1d2733", "ink": "#7fe3ff", "goods": "barber"},
+			{"kind": "shop", "w": 6, "sign": "MÓL", "paint": "#7b2d3b", "ink": "#ffe6b8", "goods": "books", "awning": "#7b2d3b"}]},
+		{"street": "Wilcza, the long 1950s block at the bend", "from": [-1169.0, 1203.5], "to": [-1138.3, 1196.3], "h": 3.7, "wall": "#a79c8b", "units": [
+			{"kind": "window", "w": 2.6},
+			{"kind": "window", "w": 2.6},
+			{"kind": "door", "w": 2.6, "paint": "#4a3b30"},
+			{"kind": "shop", "w": 6.5, "sign": "NA OKO", "paint": "#e8b52a", "ink": "#1c1c22", "goods": "glasses"},
+			{"kind": "shop", "w": 7.5, "sign": "APTEKA", "paint": "#1f8a55", "ink": "#ffffff", "goods": "bottles", "cross": true},
+			{"kind": "door", "w": 2.6, "paint": "#4a3b30"},
+			{"kind": "shop", "w": 7, "sign": "BRUDNA SPRAWA", "paint": "#2d6fb3", "ink": "#ffffff", "goods": "laundry"}]},
+		{"street": "Koszykowa, the house with bay windows", "from": [-1087.6, 1228.7], "to": [-1063.3, 1230.5], "h": 3.8, "wall": "#b9a789", "units": [
+			{"kind": "shop", "w": 6.5, "sign": "ŚWIĘTY PIERÓG", "paint": "#c9342c", "ink": "#fff2cf", "goods": "cakes", "awning": "#c9342c"},
+			{"kind": "door", "w": 2.8, "paint": "#8a5228"},
+			{"kind": "window", "w": 2.8},
+			{"kind": "door", "w": 2.8, "paint": "#8a5228"},
+			{"kind": "shop", "w": 7, "sign": "WINO I ŚPIEW", "paint": "#5b2140", "ink": "#ffd9a0", "goods": "bottles", "awning": "#efe6d2"}]},
+		{"street": "Koszykowa, the corner house of Emilii Plater", "from": [-1038.8, 1234.7], "to": [-1022.0, 1232.7], "h": 3.8, "wall": "#c6b592", "units": [
+			{"kind": "shop", "w": 6, "sign": "KLUCZ DO SUKCESU", "paint": "#f0c419", "ink": "#20222a", "goods": "keys"},
+			{"kind": "door", "w": 2.6, "paint": "#3f5a4a"},
+			{"kind": "shop", "w": 7, "sign": "LUMPEX LUX", "paint": "#d6457e", "ink": "#fff3e0", "goods": "clothes", "awning": "#2f2f3a"}]},
+		{"street": "Koszykowa, the food kiosk", "from": [-1052.6, 1249.8], "to": [-1058.4, 1251.9], "h": 3.4, "wall": "#26282c", "units": [
+			{"kind": "shop", "w": 6, "sign": "ZUPA BYŁA", "paint": "#26282c", "ink": "#ff8a3c", "goods": "cakes", "awning": "#e5533c"}]}
+	],
+	"stands": [
+		["planter", 660, 1, 3.4], ["cafe", 666, 1, 4.2], ["cafe", 670, 1, 4.2], ["heater", 668, 1, 3.2], ["stall", 687, 1, 4.6],
+		["planter", 694, 1, 2.6], ["planter", 704, 1, 2.6], ["planter", 724, 1, 3.0],
+		["cafe", 849, -1, 3.0], ["cafe", 853, -1, 3.0], ["planter", 858, -1, 2.8], ["cafe", 865, -1, 3.0],
+		["cafe", 886, 1, 2.4], ["planter", 900, -1, 3.4]],
+	"crowd": [[636, 654, 1], [674, 684, 1], [696, 712, 1], [728, 744, 1], [770, 800, 1], [806, 836, 1], [840, 847, -1], [868, 878, -1], [888, 904, -1]],
+	"lights": [656, 680, 704, 728, 848, 868, 888, 908],
+	"loose": [
+		["mast", 640, 1], ["mast", 652, -1], ["mast", 664, -1], ["mast", 676, -1], ["mast", 688, -1], ["mast", 700, -1], ["mast", 712, -1], ["mast", 724, -1],
+		["cone", 736, -1], ["cone", 739, -1], ["cone", 742, -1], ["cone", 745, -1], ["cone", 748, -1], ["cone", 751, -1],
+		["bin", 716, 1], ["bin", 718, 1], ["bin", 660, 1], ["bin", 862, -1], ["bin", 864, -1],
+		["cone", 826, -1], ["cone", 829, -1], ["cone", 832, -1], ["cone", 835, -1],
+		["mast", 850, 1], ["mast", 862, 1], ["mast", 874, 1], ["mast", 886, 1], ["mast", 898, 1]]
+}

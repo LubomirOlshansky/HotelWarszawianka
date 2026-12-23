@@ -24,13 +24,16 @@ const BEND := 0.35
 const BEND_SPAN := 8.0
 ## The rail's front stands this far before a thing on the pavement.
 const GAP := 0.45
-## A thing narrows the rail this far before and after it, eased over EASE m.
-const HOLD := 6.0
-const EASE := 6.0
+## A thing narrows the rail this far before and after it, eased over EASE m: long, or the rail turns into
+## the road like a wall at every tree (check_closed_race.gd C3 bounds its slope).
+const HOLD := 10.0
+const EASE := 12.0
 ## The map's lists that hold standing things: numbers for one, its radius (m).
 const THINGS := {"trees3d": [6, 0.35], "lamps": [2, 0.15], "signals": [3, 0.2], "shelters": [3, 1.9], "columns": [3, 0.8],
 		"bins": [3, 0.3], "benches": [3, 0.9], "bikes": [3, 0.9]}
 const REACH := 12.0
+## A rail comes nearer to the road by at most this much a metre (check_closed_race.gd RAIL_SLOPE).
+const SLOPE := 0.14
 
 
 func _initialize() -> void:
@@ -98,11 +101,19 @@ func _rails(c: ClosedCourse, city: Dictionary) -> Dictionary:
 		var line: Array[float] = []
 		var span := int(EASE / STEP)
 		var last := Vector2.INF
+		var offs := PackedFloat32Array()
 		for i in n:
 			var sum := 0.0
 			for j in range(-span, span + 1):
 				sum += hold[posmod(i + j, n)]
-			var off := maxf(sum / (span * 2 + 1), float(way[i][1]) + LEAST)
+			offs.append(maxf(sum / (span * 2 + 1), float(way[i][1]) + LEAST))
+		for i in n:
+			# Where the road itself gets narrower at a stroke, the rail comes in slowly.
+			var off := offs[i]
+			for j in range(-span * 2, span * 2 + 1):
+				off = maxf(off, offs[posmod(i + j, n)] - absf(j) * STEP * SLOPE)
+			if off > free[side][i] + 0.3 and off > offs[i] + 0.1:
+				print("  %s rail at (%.1f, %.1f): %.1f m past what is free" % ["left" if side == 0 else "right", way[i][0].x, way[i][0].y, off - free[side][i]])
 			wide[i] += off
 			var at: Vector2 = way[i][0] + normal[i] * off * (1.0 if side == 1 else -1.0)
 			# On the inside of a tight bend the offset line folds back on itself: those points go.
