@@ -9151,7 +9151,7 @@
     ["W górę! Mućka opala się na Poniatówce", "Up you go! Mućka is sunbathing at Poniatówka", {"only": "go"}],
     ["Mućka leci! Im płynniej, tym więcej mleka", "Mućka is flying! The smoother, the more milk", {"only": "hooked"}],
     ["Leć na plażę Poniatówka", "Fly to the Poniatówka beach", {"only": "hint_beach"}],
-    ["Zniż się nad Mućkę (▼), aż uprząż zaczepi", "Come down over Mućka (▼) until the harness hooks on", {"only": "hint_down"}],
+    ["Zniż się nad Mućkę (▼) i zaczep linę", "Come down over Mućka (▼) to hook her on", {"only": "hint_down"}],
     ["Do helikoptera! (przycisk pojazdu)", "Take the helicopter (the vehicle button)", {"only": "hint_heli"}],
     ["KROWA 2.0, ulica Żelazna", "KROWA 2.0, Żelazna street", {"only": "hint_bar"}],
     ["Buja! Prosto i bez szarpania", "She's swinging! Fly straight, no jerks", {"only": "hint_swing"}],
