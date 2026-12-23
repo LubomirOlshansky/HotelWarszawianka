@@ -186,7 +186,7 @@ func _street(c: ClosedCourse) -> void:
 	var data := StreetLevel.read(c.id)
 	if data.is_empty():
 		return
-	for f: Dictionary in data["fronts"]:
+	for f: Dictionary in data["houses"]:
 		var from := Vector2(f["from"][0], f["from"][1])
 		var to := Vector2(f["to"][0], f["to"][1])
 		var mid := (from + to) * 0.5
@@ -194,6 +194,19 @@ func _street(c: ClosedCourse) -> void:
 		var road := c.pose(c.spot(c.along(mid))).origin
 		_expect(out.dot(Vector2(road.x, road.z) - mid) > 0.0, "C3b %s: \"%s\" has its back to the road" % [c.id, f["street"]])
 		_expect(minf(c.from_loop(from + out), minf(c.from_loop(mid + out), c.from_loop(to + out))) > 0.5, "C3b %s: \"%s\" stands on the road" % [c.id, f["street"]])
+	# Where there is no rail the houses close the road: straight out from the rail's line there is a front, no
+	# further than the ends' blocks reach.
+	for row: Array in data.get("open", []):
+		var m := float(row[1])
+		while m <= float(row[2]):
+			var r := StreetLevel.rail_at(c, m, float(row[0]))
+			var foot: Vector2 = r[0]
+			var reach := foot + (r[1] as Vector2) * (maxf(float(row[3]), float(row[4])) + 2.0)
+			var shut := false
+			for f: Dictionary in data["houses"]:
+				shut = shut or Geometry2D.segment_intersects_segment(foot, reach, Vector2(f["from"][0], f["from"][1]), Vector2(f["to"][0], f["to"][1])) != null
+			_expect(shut, "C3b %s: no house closes the open stretch at %.0f m" % [c.id, m])
+			m += 1.0
 	var flat := func(_x: float, _z: float) -> float: return 0.0
 	var things := RaceThings.new()
 	things.build(data["loose"], c, flat)
@@ -236,11 +249,13 @@ func _ruler(c: ClosedCourse) -> void:
 	_expect(x.home and gates == c.gate_nodes.size() * c.laps and laps == c.laps - 1 and x.laps.size() == c.laps,
 			"C4 %s: driven round: home %s, %d gates, %d laps" % [c.id, x.home, gates, x.laps.size()])
 	# Round the wrong way a lap is worth the one gate that was next, and to and fro over the line nothing.
-	var y := s.enter("cheat")
-	for k in 3 * int(c.length / 4.0):
-		s.drive(y, c.pose(c.spot(-4.0 * k)).origin)
+	# So a short race is home after as many wrong laps as it has gates: fewer must not do.
 	var n := c.gate_nodes.size()
-	_expect(not y.home and y.leg <= 3 * n / (n - 1), "C4 %s: the wrong way round took %d gates" % [c.id, y.leg])
+	var back := mini(3, c.laps * (n - 1))
+	var y := s.enter("cheat")
+	for k in back * int(c.length / 4.0):
+		s.drive(y, c.pose(c.spot(-4.0 * k)).origin)
+	_expect(not y.home and y.leg <= back * n / (n - 1), "C4 %s: the wrong way round took %d gates" % [c.id, y.leg])
 	var z := s.enter("shuttle")
 	for k in 200:
 		s.drive(z, c.pose(c.spot(20.0 * sin(k * 0.3))).origin)

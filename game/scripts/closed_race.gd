@@ -17,7 +17,7 @@ extends "res://scripts/activity.gd"
 ## status, the order and the dots at TICK_HZ. Nothing when idle.
 ##
 ## Flags (dev_flags.gd): --closed-race=go (straight to the grid) or =bot (the same, the player's car
-## driven by a driver like the rivals', the result read and left), with `:rivals:N`, `:course:ID` and `:look:N` (0: no street level);
+## driven by a driver like the rivals', the result read and left), with `:rivals:N`, `:course:ID` and `:look:0` (no street level), `:above` (seen from above);
 ## --closed-race=0 (none).
 
 const Lang := preload("res://scripts/lang.gd")
@@ -80,6 +80,8 @@ const LOST_T := 3.0
 const WRONG_T := 1.2
 ## The player's race is stopped this long after the last rival is home.
 const LATE := 60.0
+## `_measure` takes a bend from this far before it to this far after it (m).
+const BEND_NEAR := 40.0
 
 enum Stage { NONE, FADE_OUT, SET, COUNT, RACE, RESULT }
 
@@ -106,9 +108,14 @@ var _place_car: Callable
 var _scene: CourseScene
 ## The people on the footways: none are about while a railed course is on (F 2026-12-23).
 var _walkers: Node3D
-## How much of the street level is drawn (closed_course_scene.gd LOOK_*, `:look:N`: to compare, and to measure what
-## it costs).
-var _look_level := CourseScene.LOOK_BIG
+## The city's cyclists, couriers and runners (city_life.gd): the same.
+var _life: Node3D
+## Whether the street level is drawn (closed_course_scene.gd `dressed`; `:look:0` leaves it out, to measure what it costs).
+var _dressed := true
+## `:above`: the same race in the player's own view, from above.
+var _from_above := false
+## `_measure`, for each sharp bend: where (m), the most speed before it and the least in it (km/h), the least room (m).
+var _bends: Array = []
 ## `_measure`: for the finished piece and for the rest, the frames' ms, draw calls, thousands of triangles, the GPU's ms.
 var _cost := [[[], [], [], []], [[], [], [], []]]
 var _planner: RacePlanner
@@ -150,6 +157,7 @@ func install(ctx: GameCtx) -> bool:
 	sfx = ctx.sfx
 	car = ctx.car
 	_walkers = ctx.walkers
+	_life = ctx.life
 	vehicle = ctx.vehicle
 	_place_car = ctx.place_car
 	_fcam = ctx.fcam
@@ -157,7 +165,8 @@ func install(ctx: GameCtx) -> bool:
 	log_on = _flag != ""
 	var parts := _flag.split(":")
 	if "look" in parts:
-		_look_level = int(parts[parts.find("look") + 1])
+		_dressed = parts[parts.find("look") + 1] != "0"
+	_from_above = "above" in parts
 	bot = parts[0] == "bot"
 	autopilot = ctx.flags.autopilot
 	for i in range(1, parts.size() - 1):
@@ -189,7 +198,9 @@ func setup(world: Node3D) -> void:
 		(panel as Control).connect("changed", func(key: String, v: Variant) -> void:
 			if key == "closed_race":
 				if phase == Phase.IDLE:
+					# 1 the Palace, 2 Koszyki from behind the car, 3 Koszyki from above.
 					_course_id = COURSES[clampi(int(v) - 1, 0, COURSES.size() - 1)]
+					_from_above = int(v) == 3
 				ask_in.call_deferred())
 
 
@@ -252,7 +263,7 @@ func _tick(dt: float) -> void:
 		_veil.modulate.a = move_toward(_veil.modulate.a, _veil_to, dt / FADE)
 		if _veil.modulate.a <= 0.0 and _veil_to <= 0.0:
 			_veil.visible = false
-	if _closed and course.view >= 0 and _fcam != null:
+	if _closed and _own_view() and _fcam != null:
 		_fcam.look_to = _look()
 	if log_on and stage == Stage.RACE:
 		_measure(dt)
@@ -304,7 +315,27 @@ func _measure(dt: float) -> void:
 	(row[2] as Array).append(Performance.get_monitor(Performance.RENDER_TOTAL_PRIMITIVES_IN_FRAME) / 1000.0)
 
 
+	# How the bends are driven: the speed coming in, the least in it, the least room to a rail (the car's middle).
+	if _bends.is_empty():
+		for b: Array in CourseScene.sharp_bends(course):
+			_bends.append([float(b[0]), 0.0, INF, INF])
+	for b: Array in _bends:
+		var to := wrapf(m - float(b[0]), -course.length * 0.5, course.length * 0.5)
+		if absf(to) > BEND_NEAR:
+			continue
+		var v := Vector2(car.vel.x, car.vel.z).length() * 3.6
+		b[1] = maxf(b[1], v) if to < 0.0 else b[1]
+		b[2] = minf(b[2], v)
+		var p := Vector2(car.global_position.x, car.global_position.z)
+		for line: PackedVector2Array in [course.rail_left, course.rail_right]:
+			for i in line.size():
+				b[3] = minf(b[3], p.distance_to(Geometry2D.get_closest_point_to_segment(p, line[i], line[(i + 1) % line.size()])))
+
+
 func _measured() -> void:
+	for b: Array in _bends:
+		_log("bend at %.0f m: in at %.0f km/h, slowest %.0f, %.1f m from the rail at the least" % b)
+	_bends.clear()
 	for i in 2:
 		var row: Array = _cost[i]
 		var n: int = row[0].size()
@@ -313,7 +344,7 @@ func _measured() -> void:
 		for list: Array in row:
 			list.sort()
 		_log("cost, %s: %d frames, %.1f ms middle, %.1f ms slowest in a hundred, GPU %.2f ms, %d draw calls (most %d), %dk triangles (most %dk)" % [
-				"the finished piece at look %d" % _look_level if i == 0 else "the rest of the lap", n, row[0][n / 2], row[0][n * 99 / 100], row[3][n / 2],
+				"the finished piece%s" % ("" if _dressed else ", bare") if i == 0 else "the rest of the lap", n, row[0][n / 2], row[0][n * 99 / 100], row[3][n / 2],
 				row[1][n / 2], row[1][n - 1], row[2][n / 2], row[2][n - 1]])
 	_cost = [[[], [], [], []], [[], [], [], []]]
 
@@ -404,6 +435,11 @@ func _set_grid() -> bool:
 	return true
 
 
+## Whether the course brings its own camera (closed_courses.json `view`).
+func _own_view() -> bool:
+	return course.view >= 0 and not _from_above
+
+
 ## What the race changes in the town, each with its way back (`_open_town`).
 func _close_town() -> void:
 	if _closed:
@@ -413,18 +449,21 @@ func _close_town() -> void:
 		_scene = CourseScene.new()
 		_scene.name = "ClosedCourse"
 		_beacon.get_parent().add_child(_scene)
-		_scene.look = _look_level
+		_scene.dressed = _dressed
 		_scene.build(course, map, Models.material(), _beacon.get_parent())
 		if _scene.things != null:
 			_scene.things.knocked.connect(_on_knocked)
 	_scene.show_course(true)
 	if _scene.things != null:
 		_scene.things.restore()
-	if course.view >= 0 and _lend_view.is_valid():
+	if _own_view() and _lend_view.is_valid():
 		_lend_view.call(course.view)
 	if not course.rail_left.is_empty() and _walkers != null:
 		_was["walkers"] = _walkers.visible
 		_walkers.visible = false
+	if not course.rail_left.is_empty() and _life != null:
+		_was["life"] = _life.amount
+		_life.amount = 0.0
 	if not course.rail_left.is_empty() and "kerb_feel" in car:
 		# Between rails the pavement is racing road; its kerbs would brake the player alone (the rivals keep to
 		# the lanes).
@@ -449,13 +488,16 @@ func _open_town() -> void:
 		return
 	_closed = false
 	_scene.show_course(false)
-	if course.view >= 0 and _lend_view.is_valid():
+	if _own_view() and _lend_view.is_valid():
 		_lend_view.call(-1)
 	if _fcam != null:
 		_fcam.look_to = INF
 	if _was.has("walkers"):
 		_walkers.visible = _was["walkers"]
 		_was.erase("walkers")
+	if _was.has("life"):
+		_life.amount = _was["life"]
+		_was.erase("life")
 	if _was.has("kerb"):
 		car.kerb_feel = _was["kerb"]
 		_was.erase("kerb")
@@ -580,8 +622,8 @@ func _race_frame(dt: float) -> void:
 
 func _lap_said() -> void:
 	var t := me.laps[-1] - (me.laps[-2] if me.laps.size() > 1 else 0.0)
-	var w := _say("last_lap" if course.lap_of(me.leg) == course.laps else "lap")
-	hud.toast("%s · %s" % [w[0], clock_words(t)], "%s · %s" % [w[1], clock_words(t)])
+	var w := _say("last_lap" if me.laps.size() + 1 == course.laps else "lap")
+	hud.toast("%s · %s" % [w[0], clock_words(t)], "%s · %s" % [w[1], clock_words(t)], MessagesScript.ALERT)
 	_log("lap in %.1f s" % t)
 
 
@@ -655,7 +697,7 @@ func _show_status() -> void:
 	elif list.size() > 1:
 		hint = _gap_words("behind", list[1], -session.gap(me, list[1], v))
 	var goal := target_position()
-	status("%s · %d/%d" % [Lang.pick(str(course.name[0]), str(course.name[1])).to_upper(), course.lap_of(me.leg), course.laps],
+	status("%s · %d/%d" % [Lang.pick(str(course.name[0]), str(course.name[1])).to_upper(), mini(me.laps.size() + 1, course.laps), course.laps],
 			clock_words(race_t), "%d m" % roundi(Vector2(goal.x - car.global_position.x, goal.z - car.global_position.z).length()),
 			hint, 0.0, GOLD, Lang.place_badge(_place, list.size()), {}, true)
 

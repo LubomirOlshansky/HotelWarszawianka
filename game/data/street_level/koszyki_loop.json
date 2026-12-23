@@ -1,49 +1,77 @@
 {
-	"_note": "Street level of the race seen from behind the car (street_level.gd). `finished`: the metres of the lap brought to the full level, measured apart from the rest (closed_race.gd `_measure`). `fronts`: one wall each, from the viewer's left end `from` to the right end `to` (map metres), its units laid side by side and stretched to fill it: kind (shop, door, gate, window), w (metres, a share of the wall), and for a shop its sign, colours, goods and awning. Written from street photos of 2026: which houses have shops, doors and gates, where. The names are ours. The rest goes by metres round the lap and side (-1 left, 1 right of the way driven): `stands` on the pavement as [kind, metres, side, metres past the rail] (cafe, planter, stall, heater), `lights` strings of bulbs across the road at these metres, `loose` things on the road that a car knocks over, against the rail, as [kind, metres, side] (cone, bin, mast).",
+	"_note": "Real houses along the race course, seen from behind the car (street_level.gd), from street photos of June and September 2026. A house: its front wall from the viewer's left end `from` to the right end `to` (map metres), `gf` the ground floor's height, `h` the whole house's, colours, `ground` the ground floor's units in their real order (k: win, shop, door, gate, garage, arcade, wall; w: metres, a share of the wall; open, foot, head: the opening), `floors` rows of `cols` windows over it, `signs` on the wall (at: metres from the left). Shops are the real kinds in the real places, with names of our own. `stands` on the pavement as [kind, metres round the lap, side (-1 left, 1 right of the way driven), metres past the rail], `loose` things a car knocks over, against the rail, as [kind, metres, side] (cone, bin, bollard, scooter, post), with a fourth number that many metres past the line of the rail. `overhangs`: upper floors over the street that the city's colliders leave out, made solid for the lens. `open`: stretches with no rail, where the houses are the edge, as [side, from, to, metres from the rail to the wall at each end]. `finished`: the metres of the lap brought to this level, measured apart from the rest (closed_race.gd `_measure`).",
 	"finished": [620, 915],
-	"fronts": [
-		{"street": "Wilcza, the corner tower with the dark arcade", "from": [-1111.1, 1185.0], "to": [-1084.2, 1175.9], "h": 3.9, "wall": "#2b2c30", "units": [
-			{"kind": "shop", "w": 7, "sign": "KWIATKI BRATKI", "paint": "#2f6b45", "ink": "#fff4d6", "goods": "flowers", "awning": "#f4efe2"},
-			{"kind": "door", "w": 2.6, "paint": "#6b4a2f"},
-			{"kind": "shop", "w": 9, "sign": "SZEWC BEZ BUTÓW", "paint": "#b3402b", "ink": "#ffe9c4", "goods": "shoes"},
-			{"kind": "shop", "w": 9, "sign": "KAWA NA ŁAWĘ", "paint": "#22323f", "ink": "#ffd27a", "goods": "cakes", "awning": "#d95f3b"}]},
-		{"street": "Wilcza 72, pale house with a gateway", "from": [-1131.8, 1194.5], "to": [-1110.5, 1187.0], "h": 3.9, "wall": "#d9d4c6", "units": [
-			{"kind": "gate", "w": 4},
-			{"kind": "window", "w": 3},
-			{"kind": "door", "w": 2.6, "paint": "#7a4a2a"},
-			{"kind": "shop", "w": 6.5, "sign": "NA ZERO", "paint": "#1d2733", "ink": "#7fe3ff", "goods": "barber"},
-			{"kind": "shop", "w": 6, "sign": "MÓL", "paint": "#7b2d3b", "ink": "#ffe6b8", "goods": "books", "awning": "#7b2d3b"}]},
-		{"street": "Wilcza, the long 1950s block at the bend", "from": [-1169.0, 1203.5], "to": [-1138.3, 1196.3], "h": 3.7, "wall": "#a79c8b", "units": [
-			{"kind": "window", "w": 2.6},
-			{"kind": "window", "w": 2.6},
-			{"kind": "door", "w": 2.6, "paint": "#4a3b30"},
-			{"kind": "shop", "w": 6.5, "sign": "NA OKO", "paint": "#e8b52a", "ink": "#1c1c22", "goods": "glasses"},
-			{"kind": "shop", "w": 7.5, "sign": "APTEKA", "paint": "#1f8a55", "ink": "#ffffff", "goods": "bottles", "cross": true},
-			{"kind": "door", "w": 2.6, "paint": "#4a3b30"},
-			{"kind": "shop", "w": 7, "sign": "BRUDNA SPRAWA", "paint": "#2d6fb3", "ink": "#ffffff", "goods": "laundry"}]},
-		{"street": "Koszykowa, the house with bay windows", "from": [-1087.6, 1228.7], "to": [-1063.3, 1230.5], "h": 3.8, "wall": "#b9a789", "units": [
-			{"kind": "shop", "w": 6.5, "sign": "ŚWIĘTY PIERÓG", "paint": "#c9342c", "ink": "#fff2cf", "goods": "cakes", "awning": "#c9342c"},
-			{"kind": "door", "w": 2.8, "paint": "#8a5228"},
-			{"kind": "window", "w": 2.8},
-			{"kind": "door", "w": 2.8, "paint": "#8a5228"},
-			{"kind": "shop", "w": 7, "sign": "WINO I ŚPIEW", "paint": "#5b2140", "ink": "#ffd9a0", "goods": "bottles", "awning": "#efe6d2"}]},
-		{"street": "Koszykowa, the corner house of Emilii Plater", "from": [-1038.8, 1234.7], "to": [-1022.0, 1232.7], "h": 3.8, "wall": "#c6b592", "units": [
-			{"kind": "shop", "w": 6, "sign": "KLUCZ DO SUKCESU", "paint": "#f0c419", "ink": "#20222a", "goods": "keys"},
-			{"kind": "door", "w": 2.6, "paint": "#3f5a4a"},
-			{"kind": "shop", "w": 7, "sign": "LUMPEX LUX", "paint": "#d6457e", "ink": "#fff3e0", "goods": "clothes", "awning": "#2f2f3a"}]},
-		{"street": "Koszykowa, the food kiosk", "from": [-1052.6, 1249.8], "to": [-1058.4, 1251.9], "h": 3.4, "wall": "#26282c", "units": [
-			{"kind": "shop", "w": 6, "sign": "ZUPA BYŁA", "paint": "#26282c", "ink": "#ff8a3c", "goods": "cakes", "awning": "#e5533c"}]}
+	"open": [[1, 664, 730, 6.8, 5.3]],
+	"houses": [
+		{"street": "Wilcza, the grey 1950s block with the optician and the pharmacy", "from": [-1169.0, 1203.5], "to": [-1132.5, 1194.9],
+			"wall": "#93897a", "base": "#a9a79f", "trim": "#857c6e", "gf": 4.0, "h": 20.6, "floors": 5, "cols": 11, "ground": [
+			{"k": "win", "w": 2.9}, {"k": "win", "w": 2.9}, {"k": "win", "w": 2.9},
+			{"k": "door", "w": 2.6, "fill": "#dfe3e4"}, {"k": "win", "w": 2.9}, {"k": "win", "w": 2.9, "fill": "#55697c"},
+			{"k": "win", "w": 2.9, "poster": "#4f8a4a"}, {"k": "win", "w": 2.9, "poster": "#d9862f"},
+			{"k": "door", "w": 2.4, "fill": "#3b3029"}, {"k": "win", "w": 2.6, "fill": "#d9d7d0"}, {"k": "wall", "w": 4.2}],
+			"signs": [
+				{"at": 10.1, "y": 3.35, "w": 2.7, "h": 0.8, "paint": "#f4f3ef", "ink": "#33373b", "mark": "glasses", "text": [["OPTYK", 0, -0.2, 1.3, 0.035]]},
+				{"at": 18.4, "y": 3.5, "w": 6.0, "h": 0.95, "paint": "#1e5a3c", "ink": "#f3f6ef", "mark": "flower", "text": [["APTEKA", 0.5, 0.0, 4.2, 0.09]]},
+				{"at": 24.0, "y": 2.1, "w": 0.8, "h": 1.1, "paint": "#c22f2b", "ink": "#ffffff"},
+				{"at": 28.6, "y": 3.5, "w": 1.0, "h": 0.7, "paint": "#e9e8e2", "ink": "#ffffff", "deep": 0.4},
+				{"at": 31.4, "y": 3.3, "w": 0.7, "h": 0.5, "paint": "#1f4fa3", "ink": "#ffffff", "text": [["72", 0, 0, 0.5, 0.04]]}]},
+		{"street": "Wilcza, the house over the garage", "from": [-1131.8, 1194.5], "to": [-1125.7, 1192.4],
+			"wall": "#94866f", "base": "#b3afa4", "trim": "#6f8890", "gf": 4.1, "h": 17.6, "floors": 4, "cols": 3, "win_h": 2.2, "slabs": true, "ground": [
+			{"k": "garage", "w": 5.0}, {"k": "wall", "w": 1.4}],
+			"signs": [{"at": 5.6, "y": 2.9, "w": 1.2, "h": 0.45, "paint": "#2d7a3e", "ink": "#ffffff", "text": [["PARKING", 0, 0, 1.0, 0.03]]}]},
+		{"street": "Wilcza 72, the white tenement with the arched gate", "from": [-1125.7, 1192.4], "to": [-1116.7, 1189.3],
+			"wall": "#d6d2c7", "base": "#c4beb0", "trim": "#e3dfd5", "gf": 4.4, "h": 18.0, "base_h": 0.7, "floors": 4, "cols": 4, "win_w": 1.2, "win_h": 2.2, "rails": [0, 1, 2, 3], "ground": [
+			{"k": "shop", "w": 3.1, "frame": "#6b6f70", "fill": "#b9cfc4", "foot": 0.5}, {"k": "door", "w": 1.7, "fill": "#2a2724", "head": 2.9}, {"k": "door", "w": 1.7, "fill": "#8f2f2a"}, {"k": "gate", "w": 3.1, "arch": true}],
+			"signs": [
+				{"at": 3.2, "y": 3.5, "w": 0.5, "h": 0.5, "paint": "#26282c", "ink": "#ffffff", "deep": 0.5},
+				{"at": 1.55, "y": 3.35, "w": 2.2, "h": 0.4, "paint": "#d6d2c7", "ink": "#4d5a55", "text": [["GALERIA", 0, 0, 1.8, 0.045]]},
+				{"at": 9.2, "y": 3.35, "w": 0.6, "h": 0.4, "paint": "#1f4fa3", "ink": "#ffffff", "text": [["72", 0, 0, 0.45, 0.035]]}]},
+		{"street": "Wilcza, the cosmetics shop with the short white awning", "from": [-1116.7, 1189.3], "to": [-1110.5, 1187.0],
+			"wall": "#ddd8cb", "base": "#bdb7a9", "trim": "#e8e4d9", "gf": 4.2, "h": 18.0, "base_h": 0.6, "floors": 4, "cols": 2, "win_w": 1.5, "win_h": 2.2, "slabs": true, "ground": [
+			{"k": "shop", "w": 4.2, "awning": true, "frame": "#f1eee6", "fill": "#efe3cd"}, {"k": "wall", "w": 2.2}],
+			"signs": [{"at": 2.1, "y": 3.6, "w": 3.8, "h": 0.55, "paint": "#f1eee6", "ink": "#7a7368", "text": [["KREM-POL", 0, 0, 2.4, 0.045]]}]},
+		{"street": "Wilcza, the tower over the dark arcade", "from": [-1111.1, 1185.0], "to": [-1084.2, 1175.9],
+			"wall": "#ded5bf", "base": "#2c2e33", "gf": 4.0, "h": 4.0, "base_h": 0.0, "ground": [
+			{"k": "gate", "w": 3.4, "pier": "#33363b", "bars": true}, {"k": "arcade", "w": 5.0, "pier": "#33363b", "frame": "#26282c"}, {"k": "arcade", "w": 5.0, "pier": "#33363b", "frame": "#26282c"},
+			{"k": "arcade", "w": 5.0, "pier": "#33363b", "frame": "#26282c"}, {"k": "arcade", "w": 5.0, "pier": "#33363b", "frame": "#26282c"}, {"k": "arcade", "w": 5.0, "pier": "#33363b", "frame": "#26282c"}],
+			"signs": [{"at": 28.0, "y": 3.2, "w": 0.7, "h": 0.4, "paint": "#1f4fa3", "ink": "#ffffff", "text": [["70", 0, 0, 0.5, 0.035]]}]},
+		{"street": "Koszykowa, the old house with the bay windows", "from": [-1087.6, 1228.7], "to": [-1063.3, 1230.5],
+			"wall": "#8f806b", "base": "#a79b87", "trim": "#a5967f", "gf": 4.4, "h": 23.8, "base_h": 1.3, "floors": 5, "cols": 8, "win_h": 2.0, "win_w": 1.3, "bays": [1, 5, 7], "rails": [2, 4, 6], "ground": [
+			{"k": "gate", "w": 3.4, "arch": true}, {"k": "win", "w": 3.0, "foot": 1.6, "head": 3.3}, {"k": "win", "w": 3.0, "foot": 1.6, "head": 3.3}, {"k": "win", "w": 2.6, "foot": 1.6, "head": 3.3},
+			{"k": "door", "w": 2.4, "fill": "#8a5228"}, {"k": "win", "w": 3.6, "foot": 1.6, "head": 3.4, "open": 1.7, "arch": true}, {"k": "door", "w": 3.2, "fill": "#a8672f", "open": 1.8, "head": 3.2, "arch": true}, {"k": "win", "w": 3.4, "foot": 2.0, "head": 3.3, "open": 1.1, "arch": true}],
+			"signs": [
+				{"at": 13.1, "y": 3.5, "w": 1.1, "h": 0.5, "paint": "#c26a35", "ink": "#ffffff"},
+				{"at": 16.1, "y": 0.85, "w": 1.2, "h": 1.1, "paint": "#5e4538", "ink": "#e8d9b8", "bands": ["#7a5a48", "#3f2f28"]},
+				{"at": 22.8, "y": 3.6, "w": 0.5, "h": 0.7, "paint": "#ffffff", "ink": "#ffffff", "bands": ["#ffffff", "#d8262b"]}]},
+		{"street": "Koszykowa and Emilii Plater, the corner house under the advert", "from": [-1038.8, 1234.7], "to": [-1022.0, 1232.7],
+			"wall": "#dcd8cc", "base": "#c9c4b6", "gf": 4.6, "h": 4.6, "base_h": 0.5, "ground": [
+			{"k": "win", "w": 2.4, "open": 1.6, "foot": 0.8, "head": 3.0, "fill": "#2f5f63", "frame": "#1f3d40"}, {"k": "wall", "w": 2.6}, {"k": "shop", "w": 4.6, "fill": "#3a7076", "frame": "#1f3d40", "foot": 0.8},
+			{"k": "door", "w": 2.0, "fill": "#2f4f50"}, {"k": "wall", "w": 1.6}, {"k": "door", "w": 1.8, "fill": "#e2dfd6"}, {"k": "gate", "w": 1.9, "open": 1.3}],
+			"signs": [
+				{"at": 3.7, "y": 1.7, "w": 1.7, "h": 0.5, "paint": "#d3cec1", "ink": "#6a4aa8", "deep": 0.02, "text": [["PRAGA?", 0, 0, 1.5, 0.05]]},
+				{"at": 12.0, "y": 1.6, "w": 1.1, "h": 0.5, "paint": "#d3cec1", "ink": "#2f8a55", "deep": 0.02, "text": [["NIE.", 0, 0, 0.9, 0.05]]},
+				{"at": 8.45, "y": 10.6, "w": 16.5, "h": 11.0, "paint": "#b9793f", "ink": "#fff3dc", "deep": 0.5, "bands": ["#6d5140", "#8d6240", "#b57a42", "#cf9550", "#a8693a"],
+					"text": [["BOLONEZ 8", -2.6, 3.6, 9.5, 0.17], ["SUPER HYBRYDA", -3.2, 1.7, 8.5, 0.1], ["TROCHĘ JEDZIE,", 2.4, -2.4, 10.0, 0.13], ["TROCHĘ PCHASZ", 2.4, -4.0, 10.0, 0.13]]}]},
+		{"street": "Koszykowa, the Vietnamese kiosk with the painted wall", "from": [-1052.6, 1249.8], "to": [-1058.4, 1251.9],
+			"wall": "#2b2e33", "base": "#2b2e33", "gf": 4.4, "h": 4.4, "base_h": 0.0, "ground": [
+			{"k": "wall", "w": 6.0}],
+			"signs": [
+				{"at": 3.0, "y": 3.7, "w": 6.2, "h": 1.3, "paint": "#3a3e45", "ink": "#ffffff", "deep": 0.25, "text": [["PHO PROSTU", 0, 0, 5.2, 0.1]]},
+				{"at": 3.0, "y": 2.75, "w": 5.6, "h": 0.5, "paint": "#c9b13c", "ink": "#ffffff"},
+				{"at": 3.0, "y": 1.4, "w": 5.6, "h": 1.9, "paint": "#b8322c", "ink": "#ffffff", "bands": ["#3f7a45", "#b8322c", "#3f7a45"], "mark": "face"}]}
 	],
+	"overhangs": [
+		{"house": "Nobu Hotel, the floors that hang 1.4 m over the ground floor round the hairpin", "out": 0.8, "low": 4.1, "high": 24.0,
+			"line": [[-1107.9, 1204.1], [-1152.1, 1219.8], [-1153.0, 1220.5], [-1153.2, 1221.4], [-1152.6, 1222.3], [-1151.7, 1222.7], [-1097.4, 1227.6]]}],
 	"stands": [
-		["planter", 660, 1, 3.4], ["cafe", 666, 1, 4.2], ["cafe", 670, 1, 4.2], ["heater", 668, 1, 3.2], ["stall", 687, 1, 4.6],
-		["planter", 694, 1, 2.6], ["planter", 704, 1, 2.6], ["planter", 724, 1, 3.0],
-		["cafe", 849, -1, 3.0], ["cafe", 853, -1, 3.0], ["planter", 858, -1, 2.8], ["cafe", 865, -1, 3.0],
-		["cafe", 886, 1, 2.4], ["planter", 900, -1, 3.4]],
-	"lights": [656, 680, 704, 728, 848, 868, 888, 908],
+		["bins", 860, -1, 3.6], ["board", 737, 1, 3.4],
+		["bollard", 872, 1, 0.5], ["bollard", 874, 1, 0.5], ["bollard", 876, 1, 0.5], ["bollard", 878, 1, 0.5], ["bollard", 880, 1, 0.5],
+		["bollard", 846, -1, 0.5], ["bollard", 848, -1, 0.5], ["bollard", 850, -1, 0.5], ["bollard", 866, -1, 0.5], ["bollard", 868, -1, 0.5]],
 	"loose": [
-		["mast", 640, 1], ["mast", 652, -1], ["mast", 664, -1], ["mast", 676, -1], ["mast", 688, -1], ["mast", 700, -1], ["mast", 712, -1], ["mast", 724, -1],
+		["bollard", 668, 1, 0.45], ["bollard", 670, 1, 0.45], ["bollard", 672, 1, 0.45], ["bollard", 674, 1, 0.45], ["bollard", 676, 1, 0.45], ["bollard", 678, 1, 0.45], ["bollard", 694, 1, 0.45], ["bollard", 696, 1, 0.45], ["bollard", 698, 1, 0.45], ["bollard", 712, 1, 0.45], ["bollard", 714, 1, 0.45], ["bollard", 716, 1, 0.45], ["bollard", 718, 1, 0.45], ["bollard", 720, 1, 0.45],
+		["scooter", 700, 1, 2.6], ["scooter", 701, 1, 2.6], ["scooter", 702, 1, 2.6], ["scooter", 703, 1, 2.6], ["scooter", 704.4, 1, 2.7],
+		["post", 652, -1], ["post", 676, -1], ["post", 700, -1], ["post", 722, -1], ["post", 850, 1], ["post", 874, 1], ["post", 898, 1],
 		["cone", 736, -1], ["cone", 739, -1], ["cone", 742, -1], ["cone", 745, -1], ["cone", 748, -1], ["cone", 751, -1],
-		["bin", 716, 1], ["bin", 718, 1], ["bin", 660, 1], ["bin", 862, -1], ["bin", 864, -1],
-		["cone", 826, -1], ["cone", 829, -1], ["cone", 832, -1], ["cone", 835, -1],
-		["mast", 850, 1], ["mast", 862, 1], ["mast", 874, 1], ["mast", 886, 1], ["mast", 898, 1]]
+		["bin", 709.5, 1, 4.4], ["bin", 711, 1, 4.4], ["bin", 862, -1], ["bin", 864, -1],
+		["cone", 826, -1], ["cone", 829, -1], ["cone", 832, -1], ["cone", 835, -1]]
 }

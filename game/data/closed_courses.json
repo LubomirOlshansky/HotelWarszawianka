@@ -14,7 +14,7 @@
 			"id": "koszyki_loop",
 			"version": 1,
 			"name": ["Koszyki", "Koszyki"],
-			"laps": 3,
+			"laps": 1,
 			"line": [-944.8, 1249.5],
 			"gates": [[-773.0, 1265.5], [-792.5, 1086.3], [-1167.2, 1228.3]],
 			"length": 990,
