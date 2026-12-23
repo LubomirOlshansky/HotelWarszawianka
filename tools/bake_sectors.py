@@ -165,6 +165,8 @@ SITE_KINDS = ("boat", "houseboat")
 # floating sauna, mapped as a pavilion; build 20 M5, 2026-12-10).
 SITE_BUILDING_NAMES = ("Sauna Wisła", "Pałac Kossakowskich")
 SITE_AREAS = [
+    (-496.0, -950.0, -486.0, -932.0),  # Karowa 20, unnamed office outline (landmarks/karowa.gd).
+    (-420.0, -996.0, -412.0, -982.0),  # Karowa 14/16, unnamed apartments outline.
     (-1460.0, -775.0, -1400.0, -672.0),  # mbpr: the 86 m slab of the Mazowieckie Biuro Planowania Regionalnego (landmarks/muranow.gd)
     (440.0, -821.0, 448.0, -813.0),  # Pawilon 512 (river.gd PAV_AT, 2026-12-18)
     (-330.0, 1515.0, -75.0, 1630.0),  # mdm_wyzwolenia: Osiedle Latawiec along Aleja Wyzwolenia (pass B).
@@ -228,6 +230,7 @@ SITE_AREAS = [
     (779.5, -2032.6, 782.5, -2029.6),   # klopotowskiego_manor
     (806.9, -2036.1, 809.9, -2033.1),   # hotel_hit
     (241.6, -1901.7, 244.6, -1898.7),   # sor_praski
+    (593.0, -2323.0, 597.0, -2318.0),  # cyryla_metodego_4: the housing block behind the parish house (praga3.gd)
     (-149.0, -920.0, 27.0, -805.0),    # dobra55: UW Faculty of Modern Languages, Dobra 55 (dobra55.gd)
     (-1493.0, 1550.0, -1402.0, 1637.0),  # nowowiejska: XIV LO Staszic & Internat, Nowowiejska 37A (nowowiejska.gd)
     (2010.0, -2502.0, 2190.0, -2364.0),  # kaw: Zajezdnia Tramwajowa Praga, Kaweczynska 16A (kaw.gd)

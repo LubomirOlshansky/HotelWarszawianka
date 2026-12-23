@@ -184,6 +184,10 @@ func _d55_sw_corner(foot: float) -> void:
 		_prism(_lrect(Rect2(b_out, 33.0, b_in - b_out, l_in - 33.0)), bot, top, D55_STONE.lightened(0.04), D55_STONE)
 		# Lipowa + corner miter riser strip (u b_out..16.0, v l_in..l_out).
 		_prism(_lrect(Rect2(b_out, l_in, 16.0 - b_out, l_out - l_in)), bot, top, D55_STONE.lightened(0.04), D55_STONE)
+	# The landing and its stairs stop the car like the plinth beside them, down to the last low tread.
+	_collide(kit_ccw(_lpoly([
+		[0.2, 33.0], [3.5, 33.0], [3.5, 44.3], [16.0, 44.3], [16.0, 48.4], [0.2, 48.4],
+	])))
 	# Round columns supporting the cantilevered upper floors at the SW corner.
 	var cols_uv: Array[Vector2] = [
 		Vector2(0.7, 34.0), Vector2(0.7, 41.2), Vector2(0.7, 47.8),

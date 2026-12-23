@@ -452,6 +452,8 @@ class CarRelocation extends Node:
 func setup(nodes: Dictionary, data: Dictionary, world: Node3D) -> void:
 	for k in nodes:
 		set(k, nodes[k])
+	if graph != null:
+		graph.streets_changed.connect(func() -> void: _escort_routes.clear())
 	_parked_bays = PackedFloat32Array(data.get("parked", []))
 	_bay_cells.clear()
 	for i in range(0, _parked_bays.size() - 3, 4):
@@ -461,6 +463,8 @@ func setup(nodes: Dictionary, data: Dictionary, world: Node3D) -> void:
 		(_bay_cells[c] as Array).append(i)
 	now = opts.get("now", false)
 	log_on = opts.get("log", false)
+	if opts.get("old_way", false):
+		traffic.siren_way = false
 	auto = String(opts.get("auto", ""))
 	day = int(opts.get("day", 0))
 	_today = _caution_day()
@@ -799,6 +803,8 @@ func _perceive() -> void:
 				if _raise("second unit %d" % u.number, true):
 					_engage(u, "chaser")
 					break  # the next patrol has to wait for the new level's hold
+	if phase == Phase.CHASE:
+		chase_route.perceive(_edge, _xz(p))
 	_lane_check()
 
 

@@ -21,8 +21,8 @@ const FL_COPPER := Color("#74a38e")     # the spires
 const FL_COPPER_DARK := Color("#567f6d")
 const FL_COPPER_PALE := Color("#93b8a3")  # the aisles' flat green roofs, seen from above
 const FL_IRON := Color("#2c3130")
-const FL_GLASS := Color("#3f444c")
-const FL_LEAD := Color("#7d8186")        # the glazing bars of the gable's lancets
+const FL_GLASS := Color("#30343b")
+const FL_LEAD := Color("#5c6168")        # the glazing bar of the gable's lancets
 const FL_LOUVRE := Color("#8b8781")     # the belfry's weathered slats
 const FL_GOLD := Color("#c9a24a")
 const FL_MOSAIC := Color("#4f8f8a")     # the portals' tympana
@@ -147,11 +147,11 @@ func _fl_rose(u: float, y: float, r: float, v: float) -> void:
 ## The eight-spoke wheel of the twin windows: dark wedges between brick spokes.
 func _fl_wheel(u: float, y: float, r: float, v: float, spokes := 8) -> void:
 	_fl_round(u, y, r, v, FL_TRACERY, 12)
-	var half := PI / spokes - 0.09
+	var half := PI / spokes - 0.05
 	for k in spokes:
 		var a := TAU * (k + 0.5) / spokes
-		_ktri(u + cos(a) * r * 0.24, y + sin(a) * r * 0.24, u + cos(a - half) * r * 0.86, y + sin(a - half) * r * 0.86,
-				u + cos(a + half) * r * 0.86, y + sin(a + half) * r * 0.86, v + 0.03, FL_GLASS)
+		_ktri(u + cos(a) * r * 0.1, y + sin(a) * r * 0.1, u + cos(a - half) * r * 0.95, y + sin(a - half) * r * 0.95,
+				u + cos(a + half) * r * 0.95, y + sin(a + half) * r * 0.95, v + 0.03, FL_GLASS)
 
 
 ## A traceried window on the current front from its sill `y0` to its point `top`, as the photos show
@@ -258,12 +258,15 @@ func _fl_stepped_gable(u0: float, u1: float, y: float, h: float, steps: int, dee
 
 
 ## A plain brick gable on the current front between u0 and u1 from `y` up with an unbroken slate
-## coping, `hooks` dark crockets up each slope and a finial (the portals have them).
-func _fl_gablet(u0: float, u1: float, y: float, h: float, deep: float, hooks := 0) -> void:
+## coping, `hooks` dark crockets up each slope and a finial (the portals have them). `cut` is the
+## height its own wall starts at where the wall behind already covers its foot.
+func _fl_gablet(u0: float, u1: float, y: float, h: float, deep: float, hooks := 0, cut := 0.0) -> void:
 	var mid := (u0 + u1) * 0.5
 	var hw := (u1 - u0) * 0.5
-	_ktri(u0, _g + y, u1, _g + y, mid, _g + y + h, 0.03, FL_BRICK)
-	_ktri(u0, _g + y, u1, _g + y, mid, _g + y + h, -deep, FL_BRICK, M_STONE, false)
+	var foot := maxf(y, cut)
+	var fw := hw * (y + h - foot) / h
+	_ktri(mid - fw, _g + foot, mid + fw, _g + foot, mid, _g + y + h, 0.03, FL_BRICK)
+	_ktri(mid - fw, _g + foot, mid + fw, _g + foot, mid, _g + y + h, -deep, FL_BRICK, M_STONE, false)
 	for sd: float in [-1.0, 1.0]:
 		var a := _w(mid + sd * (hw + 0.12), 0.14)
 		var b := _w(mid, 0.14)
@@ -293,10 +296,17 @@ func _fl_slope(pts: Array, col: Color, look := Vector3.UP) -> void:
 	if n.dot(look) < 0.0:
 		n = -n
 	_mode = M_STONE
+	# an upright face is a wall: heights along it let the night's floodlight wash it
+	var uv: Array[Vector2] = []
+	var top := -1.0
+	for p: Array in pts:
+		var wall := absf(n.y) < 0.3
+		uv.append(Vector2(0.0, p[2]) if wall else Vector2(-1, -1))
+		top = maxf(top, p[2]) if wall else -1.0
 	if q.size() == 3:
-		_tri(q[0], q[1], q[2], n, col, Vector2(-1, -1), Vector2(-1, -1), Vector2(-1, -1), -1.0)
+		_tri(q[0], q[1], q[2], n, col, uv[0], uv[1], uv[2], top)
 	else:
-		_quad(q[0], q[1], q[2], q[3], n, col)
+		_quad(q[0], q[1], q[2], q[3], n, col, uv[0], uv[1], uv[2], uv[3], top)
 
 
 ## A flying buttress on side `sd` at v: the outer pier with its point, the straight arm with a green
@@ -603,13 +613,10 @@ func _fl_west() -> void:
 		for q: float in [3.45, 4.0]:
 			_fl_lancet(m + sd * q, 0.13, _g + 29.2, _g + 29.6, 0.2, 0.05, FL_WHITE)
 	_fl_lancet(m, 0.16, _g + 33.85, _g + 34.2, 0.35, 0.07, FL_WHITE)
-	for q: Array in [[0.0, 0.46, 31.6, 5], [-1.75, 0.42, 29.4, 2], [1.75, 0.42, 29.4, 2]]:
+	for q: Array in [[0.0, 0.46, 31.6], [-1.75, 0.42, 29.4], [1.75, 0.42, 29.4]]:
 		_fl_lancet(m + q[0], q[1] + 0.16, _g + 27.8, _g + q[2], 0.95, 0.06, FL_BRICK_DARK)
 		_fl_lancet(m + q[0], q[1], _g + 27.9, _g + q[2], 0.75, 0.09, FL_GLASS)
-		_kquad(m + q[0] - 0.03, m + q[0] + 0.03, _g + 27.9, _g + q[2] + 0.6, 0.12, FL_LEAD)
-		for k: int in q[3]:
-			var y := _g + lerpf(27.9, q[2], (k + 1.0) / (q[3] + 0.4))
-			_kquad(m + q[0] - q[1], m + q[0] + q[1], y - 0.03, y + 0.03, 0.12, FL_LEAD)
+		_kquad(m + q[0] - 0.05, m + q[0] + 0.05, _g + 27.9, _g + q[2] + 0.6, 0.12, FL_LEAD)
 	# the portals and the slate ledge over them
 	_fl_portal(0.0, 3.7, 9.4, 14.8, 2.5, 6.0, 3.4, 1.4, 5.4)
 	_fl_side(0.0, FL_FRONT + 0.8, 3.7, 0.6, 0)
@@ -692,7 +699,7 @@ func _fl_tower(cu: float, sd: float) -> void:
 		_fl_window(m, 1.0, _g + 25.7, _g + 29.8, "wheel")
 		for q: float in [-2.2, 2.2]:
 			_fl_lancet(m + q, 0.3, _g + 25.8, _g + 27.4, 0.4, 0.05, FL_WHITE)
-		_fl_gablet(m - 1.6, m + 1.6, 30.25, 2.65, 0.4)
+		_fl_gablet(m - 1.6, m + 1.6, 29.3, 3.0, 0.4, 0, 30.9)
 		for q: float in [-1.75, 1.75]:
 			_kbox(m + q - 0.2, m + q + 0.2, -0.1, 0.2, _g + 28.4, _g + 31.2, FL_BRICK)
 			_pyramid(_rect(m + q, 0.03, 0.26, 0.2), _g + 31.2, _g + 31.8, FL_LEDGE)
@@ -732,8 +739,9 @@ func _fl_belfry(cu: float, cv: float) -> void:
 		# grey slats close together right up into the point, in a stepped brick order
 		_fl_lancet(m, 0.88, _g + 41.1, _g + 48.0, 2.1, 0.125, FL_BRICK_DARK, M_STONE, true)
 		_fl_lancet(m, 0.6, _g + 41.2, _g + 47.8, 1.6, 0.16, FL_LOUVRE, M_STONE, true)
-		for q in 13:
-			_kquad(m - 0.6, m + 0.6, _g + 41.5 + q * 0.5, _g + 41.66 + q * 0.5, 0.195, FL_IRON)
+		for q in 11:
+			var half := 0.6 if q < 10 else 0.5
+			_kquad(m - half, m + half, _g + 41.5 + q * 0.7, _g + 41.78 + q * 0.7, 0.195, FL_IRON)
 		var apex := _g + 52.0
 		_ktri(0.0, _g + FL_CONE - 0.6, w, _g + FL_CONE - 0.6, m, apex, 0.08, FL_BRICK)
 		_kdiag(0.0, _g + FL_CONE - 0.4, m, apex, 0.09, 0.23, FL_COPPER_DARK)
