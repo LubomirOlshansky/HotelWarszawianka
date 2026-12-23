@@ -5,6 +5,7 @@
 - fixed: south of the water station the river's edge stood about 14 m too far inland
 - fixed: an asphalt street was drawn across the Syrenka's plaza
 - fixed: a long slanted sunken ring made the whole box round it fine ground (map_builder.gd `_fine_index`); one mesh had 231,000 triangles for it, now only the cells the ring touches are fine
+- fixed: a car could get down the stair and the foot ramp by the water station (play test); steel posts close both, and the painted wall under the bridge is solid
 - found: nothing is moored where the barge `barka_barkas` stands (705, -562); the real one is probably the tent barge further on
 - found: the real Dworzec Wodny is an open deck barge with a red roof at one end; the model is a glazed pavilion on a barge
 - found: the garden by the plaza lacks its brick bands and blue kiosk, and the street's park side its painted containers

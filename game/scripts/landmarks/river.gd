@@ -5810,6 +5810,9 @@ func _build_bulwar_syrenka(_site: Dictionary) -> void:
 	_bs_ramp((own["bs_m_ramp"] as Dictionary)["ring"])
 	for w in BS_WALLS.size():
 		_bs_wall(BS_WALLS[w], 0.023 * w)
+	# Steps and a foot ramp, too narrow for a car, which could get down them and not back up (play test, 2026-12-23).
+	_bs_bollards(Vector2(599.3, -691.0), Vector2(601.6, -692.9))
+	_bs_bollards(Vector2(641.0, -639.0), Vector2(643.0, -633.6))
 	_bs_plaza()
 	_bs_stones()
 	_bs_underpass()
@@ -5864,6 +5867,25 @@ func _bs_wall(line: Array, lift: float) -> void:
 			_beam(Vector3(a.x, ya + h, a.y), Vector3(b.x, yb + h, b.y), 0.06, BS_RAIL, false)
 		map._solid(&"landmark", [Vector3(a.x, y0, a.y), Vector3(b.x, y0, b.y), Vector3(b.x, yb + 1.0, b.y),
 				Vector3(a.x, y0, a.y), Vector3(b.x, yb + 1.0, b.y), Vector3(a.x, ya + 1.0, a.y)], _r2)
+
+
+## A row of steel posts from `a` to `b` that people walk through and a car can't.
+func _bs_bollards(a: Vector2, b: Vector2) -> void:
+	var n := maxi(1, ceili(a.distance_to(b) / 1.4))
+	for k in n + 1:
+		var p := a.lerp(b, float(k) / n)
+		var y: float = map.terrain_height(p.x, p.y)
+		_prism(_circle(p, 0.1, 6), y - 0.1, y + 0.9, BS_RAIL, BS_WALL)
+	_bs_stop(a, b, 0.9)
+
+
+## Car collision along the plan line `a`-`b`, `h` m over the ground.
+func _bs_stop(a: Vector2, b: Vector2, h: float) -> void:
+	var y: float = minf(map.terrain_height(a.x, a.y), map.terrain_height(b.x, b.y))
+	var a0 := Vector3(a.x, y - 0.5, a.y)
+	var b0 := Vector3(b.x, y - 0.5, b.y)
+	var up := Vector3.UP * (h + 0.5)
+	map._solid(&"landmark", [a0, b0, b0 + up, a0, b0 + up, a0 + up], _r2)
 
 
 ## The plaza's dressing: the masts with their floods and hammocks, the dark U-shaped bench, the slanted light bars
@@ -5971,6 +5993,7 @@ func _bs_underpass() -> void:
 		_beam(Vector3(p.x + river.x * 0.12, g + 3.45, p.y + river.y * 0.12), Vector3(q.x + river.x * 0.12, g + 3.45, q.y + river.y * 0.12), 0.2,
 				BS_NEON[(k / 3) % BS_NEON.size()], false, M_NIGHT_LAMP)
 		_mode = M_STONE
+	_bs_stop(a, b, 3.3)
 	for l: Array in [[3.0, 5.0, 8.0, 0.35], [6.5, 11.0, 6.0, 0.5], [10.0, 3.5, 5.0, 0.3]]:
 		var c := a + d * float(l[1]) + river * float(l[0])
 		var h: float = map.terrain_height(c.x, c.y)
