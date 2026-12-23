@@ -70,6 +70,7 @@ extends Node
 ## "scooter_stop": two officers stop a Kukuryźnik on the pavement. "clamp": a city guard clamps a car left on it.
 
 const RouteAhead := preload("res://scripts/route_ahead.gd")
+const ParkingMoves := preload("res://scripts/parking_moves.gd")
 const TargetRoute := preload("res://scripts/target_route.gd")
 const Exposure := preload("res://scripts/street_exposure.gd")
 const Traffic := preload("res://scripts/traffic.gd")
@@ -319,6 +320,11 @@ var _clock := 0.0
 var _heading := Vector2.ZERO
 var _last_at := Vector2.INF
 var spent_usec := 0
+## Cars that come out of driveways (parking_moves.gd), null when off.
+var parking: ParkingMoves
+var _parking_flag := ""
+var _parking_log := false
+var _normal := false
 
 
 ## The kinds a test flag may ask for (--crash=KIND, --crash=KIND,X,Z).
@@ -356,6 +362,9 @@ func install(ctx) -> void:
 	if f != null:
 		_sample_seed = f.street_seed
 		log_on = f.crash_log
+		_parking_flag = f.parking_flag
+		_parking_log = f.parking_log
+		_normal = f._crash_auto
 		enabled = f.crash_flag != "0" and (f._crash_auto or f.crash_flag != "")
 
 
@@ -364,6 +373,11 @@ func start(parent: Node, car: Node3D, flag: String) -> void:
 	name = "CrashScenes"
 	parent.add_child(self)
 	setup()
+	# Cars out of driveways: not a moment of the beat, but quiet at the same times and on the same route.
+	parking = ParkingMoves.make(self, {"traffic": traffic, "graph": graph, "map": map, "vehicle": vehicle, "hushed": hushed,
+			"entrance_near": entrance_near, "log_on": _parking_log,
+			"target": func() -> Vector2: return hud.markers.target() if hud != null else Vector2.INF,
+			"route": func() -> Dictionary: return guide.route_snapshot() if guide != null else {}}, _parking_flag, _normal)
 	if flag.is_empty():
 		return
 	var at := car.global_position
@@ -1715,6 +1729,8 @@ func _release_ready(d: Traffic.Driver) -> bool:
 ## The player's horn (main.gd `_honk`) at `at`: a courier still at their van within HONK_REACH m
 ## answers (at most every HONK_REPLY_GAP s).
 func honk(at: Vector3) -> void:
+	if parking != null:
+		parking.honk(at)
 	if scene.is_empty() or scene.get("van") == null or scene.has("release_at"):
 		return
 	var van = scene["van"]

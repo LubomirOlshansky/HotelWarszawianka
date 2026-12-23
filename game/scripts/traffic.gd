@@ -1123,6 +1123,8 @@ var commit_preview := true
 var player_pos := Vector3.ZERO
 var player_vel := Vector3.ZERO
 var player_yaw := 0.0
+## A car that crosses a pavement asks for the people index (parking_moves.gd).
+var people_wanted := false
 var brake_look_cursor := 0
 var brake_lane_movers: Array[Driver] = []
 var player_on_road := true
@@ -1606,7 +1608,7 @@ func _process(dt: float) -> void:
 	# races it is on while one is out (Mac bench #1573 r5: people +0.05 ms, the walker check's cost).
 	# A committed cut keeps it on whoever drives it: a race cancelled mid-cut turns its rival back
 	# into a cruiser (race_accel 0) that still finishes or backs out of the cut (review R20-G2).
-	var want := not _committed_cuts.is_empty()
+	var want := people_wanted or not _committed_cuts.is_empty()
 	if not want:
 		for d in _racers:
 			if not d.cuts.is_empty() or d.on_cut or d.cut_reversing or Recovery.enabled(self, d):
@@ -3036,6 +3038,101 @@ func unpark(d: Driver, e: int, lane: int, s: float, keep_offset := false) -> voi
 	if keep_offset:
 		d.off = offset
 	_place(d)
+
+
+# --- a car on a path of its own (parking_moves.gd) ----------------------------------------------
+#
+# A pool car that comes out of a yard is `parked` for everything here (never driven, never culled)
+# while its owner moves it by hand; then it is handed over to the lane still rolling.
+
+## A town car standing in a yard at `at`, in no lane; null if the pool is out. Kept (persistent)
+## until `hand_over` or `drop_parked`.
+func add_yard_car(e: int, lane: int, s: float, at: Vector3, yaw: float, rng: RandomNumberGenerator) -> Driver:
+	var shape := FleetLooks.body_shape(Models.TRAFFIC[Kind.CAR], rng.randf())
+	var look := FleetLooks.sample(shape, rng.randi(), false)
+	var d := add_parked_car(e, s, at, yaw, lane, shape, FleetLooks.SWATCHES[look & 31])
+	if d != null:
+		d.upload_paint = FleetLooks.pack(d.paint, look >> 7, (look >> 5) & 3)
+		park(d, e, s, at, yaw)
+	return d
+
+
+## Its place and speed now. The cars that move sideways look at its live body (`near_occupant`).
+func steer_parked(d: Driver, at: Vector3, yaw: float, v: float) -> void:
+	var fwd := Vector3(-sin(yaw), 0.0, -cos(yaw))
+	d.pos = at
+	d.yaw = yaw
+	d.park_yaw = yaw
+	d.v = v
+	update_near_occupant(d.near_occupant, at, fwd * v, yaw, Vector2(d.length, d.size.x))
+
+
+## It takes lane (e, lane): the cars behind follow it as one centred on metre `ls`.
+func hold_lane(d: Driver, e: int, lane: int, ls: float) -> void:
+	if d.reg != graph.e_lane0[e] + lane:
+		_register(d, graph.e_lane0[e] + lane)
+		d.lane = lane
+	d.ls = ls
+
+
+## Ordinary traffic from here on: its speed, heading and place stay, the band may let it go.
+func hand_over(d: Driver, e: int, lane: int, s: float) -> void:
+	var v := d.v
+	d.parked = false
+	d.persistent = false
+	_enter_edge(d, e, lane, s)
+	d.v = v
+	d.indicator = Indicator.OFF
+	Manners.assign(d, _manner_rng)
+	_place(d)
+
+
+## Its hazard lamps blink a few times: thank you.
+func thank(d: Driver) -> void:
+	d.hazard_lamp_until = graph.clock + Manners.BUMP_HAZARDS
+	if not _brake_visuals.has(d):
+		_brake_visuals.append(d)
+
+
+## Whether a car may come out onto lane (e, lane) from the side now, its body on metres s0 to s1:
+## nobody stands there or just past it, and everyone who comes can slow for it at `brake` m/s².
+## Racers, sirens and the lane beside (a waiting car may change into this one) keep it back too.
+func pull_out_clear(d: Driver, e: int, lane: int, s0: float, s1: float, brake: float) -> bool:
+	for k in range(maxi(lane - 1, 0), mini(lane + 2, graph.e_lanes[e])):
+		for o: Driver in _lane_cars[graph.e_lane0[e] + k]:
+			if o == d:
+				continue
+			var nose := o.ls + o.length * 0.5
+			if o.ls - o.length * 0.5 > s1:
+				if k == lane and o.ls - o.length * 0.5 < s1 + 4.0 and o.v < 3.0:
+					return false
+			elif nose > s0 - _pull_room(o, brake):
+				return false
+	# Those still on the streets before this one.
+	for o in _active:
+		if o.next_edge == e and not o.in_conn and not o.parked and o.edge != e \
+				and graph.e_s1[o.edge] - o.s + o.conn_len + s0 - graph.e_s0[e] - o.length * 0.5 < _pull_room(o, brake):
+			return false
+	var p := graph.point_at(e, s1, graph.lane_offset(e, lane))
+	return lane_free(e, lane, s0, s1, 0.0) and not (trams != null and _tram_at_spawn(p, graph.height(e, s1)))
+
+
+static func _pull_room(o: Driver, brake: float) -> float:
+	if o.race_accel > 0.0 or o.lights:
+		return 90.0
+	return o.v * o.v / (2.0 * brake) + 5.0
+
+
+## Any drawn car but `d` whose body meets a box of `size` standing at `at`, heading `yaw`.
+func body_in(d: Driver, at: Vector3, yaw: float, size: Vector3) -> bool:
+	var fwd := Vector2(-sin(yaw), -cos(yaw))
+	for o in _active:
+		var rel := Vector2(o.pos.x - at.x, o.pos.z - at.z)
+		if o == d or o.ghost or rel.length_squared() > 100.0 or absf(o.pos.y - at.y) > 2.5:
+			continue
+		if _sat(fwd, size.z, size.x, Vector2(-sin(o.yaw), -cos(o.yaw)), o.length, o.size.x, rel, 0.0):
+			return true
+	return false
 
 
 ## Loop 3g-1: a police car's light bar on or off (SIREN in actor.gdshader; traffic gives way).

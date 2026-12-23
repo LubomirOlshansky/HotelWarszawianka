@@ -31,6 +31,9 @@ traffic.gd      every AI car: one Driver per car on the graph, drawn as one Mult
      │    └─ pavement_scenes.gd  its kinds that need no lane: finds the free room beside the kerb and
      │                   plays the scene (a courier's stack goes over, boxes: loose_boxes.gd;
      │                   a scooter stop and a wheel clamp, props: stage_props.gd)
+     ├─ parking_moves.gd cars that come out of driveways ahead of the player: rolls to the street,
+     │                   waits, goes when it is safe or the player lets it out, joins the traffic
+     │                   (places: data/parking_moves.json; docs/design/parking-cars.md)
      ├─ road_life.gd     the ambulance on a call behind the player (police pool shape 2, racer driver
      │    │              to a hospital) or the fire engine (BUS pool shape 2, to a fire), the honk
      │    │              at a green, the Elka's lines, the wedding convoy (traffic.gd add_car,
@@ -349,6 +352,13 @@ traffic Driver because the campus paths are not in the lane graph.
   owners (`Rules.introduce`) and gives them one quiet test (`_build_crash_scenes`: a race, a chase, the
   first lesson, a story scene). `tools/street_beat.py` prints the rate, the quiet, the repeats and the
   misses from `tools/street_sample.sh` reports.
+- **Cars out of driveways** (`parking_moves.gd`). `crash_scenes.gd` makes it and passes the horn on. It
+  is not a street moment and takes no slot in the beat: it is ordinary traffic. `tools/parking_moves.py`
+  makes the 862 places from the map, `game/tools/parking_survey.gd` sweeps each path through the built
+  city's colliders and writes the refused ones to `tools/parking_blocked.json`. After a re-bake run the
+  first (verify step `parkingmoves` says so); a new model across a drive turns `parkingclear` red: run
+  the survey, then the tool. Traffic owns the car (`add_yard_car`, `steer_parked`, `hold_lane`,
+  `hand_over`); `people_wanted` keeps the people index live while one moves. `ON` is the switch.
 - Traffic owns `walker_index.gd` for the live shortcut check. Pavement walkers, active crowds
   and city-life dog walkers and runners publish their positions on their existing updates.
   Reusable eight-metre buckets and sweep storage hold one second of predicted movement. Owners
@@ -396,7 +406,7 @@ traffic Driver because the campus paths are not in the lane graph.
    `--bench` before and after.
 5. Words: `data/dialogue.json` group and `bubbles.say_*` with the right chatter class.
 6. Add a check in `game/tools/check_*.gd` (the existing ones: `check_police`, `check_crowds`,
-   `check_city_life`, `check_kukuryznik`, `check_buses`, `check_trains`, `check_crash_scenes`, `check_race_bench`,
+   `check_city_life`, `check_kukuryznik`, `check_buses`, `check_trains`, `check_crash_scenes`, `check_parking_moves`, `check_race_bench`,
    `check_race_planner`, `check_race_line`).
 
 ## 8. The town

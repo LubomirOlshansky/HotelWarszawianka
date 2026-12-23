@@ -4,7 +4,7 @@ F: "cars leaving a parking spot and others parking could come into the game, tha
 cool mechanic, and it would look good in the reels too." Only from places where parking is allowed.
 
 Research and map measurements: [2026-12-23-parking-cars.md](../research/2026-12-23-parking-cars.md).
-**Status: F approved steps 0 and 1 (driveways) on 23 Dec; steps 2 and 3 wait until F has seen them.** For a build after 23. A second Opus review read it against the code (section 8).
+**Built 23 Dec: steps 0 and 1** (862 places; `parking_moves.gd`; the A56 number is owed). **Status: F approved steps 0 and 1 (driveways) on 23 Dec; steps 2 and 3 wait until F has seen them.** For a build after 23. A second Opus review read it against the code (section 8).
 
 ## 1. What the player gets
 
@@ -56,7 +56,7 @@ Not in this plan: kerbside parking on side streets. In the game Hoża and Wilcza
 
 ## 6. Reels
 
-`--parking=X,Z,out|in@T` plays one move at a set second, the same every run. The still-reel rig can read the same paths, so its cars also use only legal places. Step 1 is enough for that.
+`--parking=X,Z@T` (several with `;`) plays one move at a set second, the same every run. The still-reel rig can read the same paths, so its cars also use only legal places. Step 1 is enough for that.
 
 ## 7. Done means
 

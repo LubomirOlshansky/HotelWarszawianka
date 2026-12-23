@@ -278,6 +278,11 @@ var bus_log := false
 var honk_frames: Array[int] = []
 var crash_flag := ""
 var crash_log := false
+## Cars that come out of driveways (parking_moves.gd): --parking=on (in a test run too), =0 (none),
+## =X,Z@T[;X,Z@T] (a film: the driveway nearest X,Z, its car starts to roll T s after the city is
+## up, the same every run); --parking-log prints what they do.
+var parking_flag := ""
+var parking_log := false
 ## Road life (road_life.gd): --ambulance=now (one comes up behind in 2 s, 40-60 m back), =0 (none;
 ## the honk at a green stays), =on (on in a test run too); --road-log prints its log.
 var ambulance_flag := ""
@@ -1252,6 +1257,10 @@ func parse_with(args: PackedStringArray) -> void:
 			bus_log = true
 		elif arg.begins_with("--crash="):
 			crash_flag = arg.trim_prefix("--crash=")
+		elif arg.begins_with("--parking="):
+			parking_flag = arg.trim_prefix("--parking=")
+		elif arg == "--parking-log":
+			parking_log = true
 		elif arg == "--secret-rave":
 			secret_rave = true
 		elif arg in ["--rave-call", "--rave-smola", "--rave-club", "--rave-patio"]:

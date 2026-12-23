@@ -2244,6 +2244,17 @@ for s in $want; do
 				*) row FAIL "turngaps" $secs "$(tail -1 $logs/turngaps.log | cut -c1-200) ($logs/turngaps.log)" ;;
 			esac ;;
 		# PT-55: the collision bodies go to the cars nearest the player, and stay with them.
+		# Cars that come out of driveways (docs/design/parking-cars.md): every stored place still fits the
+		# map (after a re-bake: `python3 -I tools/parking_moves.py`), then the rules on a test street.
+		parkingmoves)
+			t0=$EPOCHREALTIME
+			if python3 -I $ROOT/tools/parking_moves.py --check > $logs/parkingmoves-map.log 2>&1; then
+				check parkingmoves '^check_parking_moves:' --script res://tools/check_parking_moves.gd
+			else
+				row FAIL parkingmoves $(printf '%.0f' $(( EPOCHREALTIME - t0 ))) "$(tail -1 $logs/parkingmoves-map.log) ($logs/parkingmoves-map.log)"
+			fi ;;
+		# The same paths swept through the prebuilt city's colliders (what the map data doesn't know).
+		parkingclear) skip_prebuilt parkingclear || check parkingclear '^parking_survey:' --script res://tools/parking_survey.gd -- --check ;;
 		trafficbodies) check trafficbodies '^check_traffic_bodies:' --script res://tools/check_traffic_bodies.gd ;;
 		# PR #1555: the same check with the sector split, so its ramp, bridge and tram-deck level cases run (smoke).
 		trafficlevels) [[ -f $GAME/map/index.res ]] || { row FAIL trafficlevels 0 "no game/map/index.res: run tools/setup_map.sh"; continue }; check trafficlevels '^check_traffic_bodies:' --script res://tools/check_traffic_bodies.gd ;;
