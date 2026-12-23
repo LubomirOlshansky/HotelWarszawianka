@@ -48,7 +48,7 @@ const PIGEONS_AT := 39.0
 ## the last 150 m to the charger by the old power station. pick,X,Z,DEG tries another place.
 const TAKES := {
 	"heli": [Vector2(-497, -668), 17.5],
-	"pick": [Vector2(-287, 279), -68.0],
+	"pick": [Vector2(90, -1122), 20.0],
 	"land": [Vector2(102, -901), 17.5],
 }
 ## The dead car stands across the lane this much, so that its side is seen from behind the helicopter.
@@ -404,19 +404,28 @@ func _strand(tow: Node) -> void:
 ## The cars stuck behind it, all lanes full: why it has to go (F's title: "save the TESŁO").
 func _jam(spot: Vector2) -> void:
 	var g: LaneGraph = _m.graph
-	var hit: Array = g.snap(spot, 40.0, Vector2.ZERO, false, true, true)
+	var deg: float = _take()[1]
+	var hit: Array = g.snap(spot, 40.0, Vector2.UP.rotated(deg_to_rad(-deg)), false, false, true)
 	if hit.is_empty():
 		return
-	var e: int = hit[0]
 	var paints: Array[Color] = [Color("#c8402f"), Color("#e8e4da"), Color("#2f5f9e"), Color("#d9a62e"), Color("#3a3f46"), Color("#7fa07a")]
-	for lane in g.e_lanes[e]:
+	for lane in g.e_lanes[hit[0]]:
 		for k in 6:
+			var e: int = hit[0]
 			var s := float(hit[2]) - JAM_FROM - JAM_GAP * k - 1.3 * ((lane * 2 + k) % 3)
-			if s < g.e_s0[e] + 3.0:
+			# A bridge is many short pieces of road: the queue goes on along the piece behind.
+			while s < g.e_s0[e]:
+				var d := g.direction(e, g.e_s0[e])
+				var behind: Array = g.snap(g.point_at(e, g.e_s0[e]) - d * (g.e_s0[e] - s), 6.0, d, false, false, true)
+				if behind.is_empty() or behind[0] == e:
+					break
+				e = behind[0]
+				s = behind[2]
+			if s < g.e_s0[e] or lane >= g.e_lanes[e]:
 				continue
 			var p := g.point_at(e, s, g.lane_offset(e, lane))
-			var d := g.direction(e, s)
-			_m.traffic.add_parked_car(e, s, Vector3(p.x, g.height(e, s), p.y), atan2(d.x, d.y) + PI, lane, lane + k, paints[(lane * 4 + k) % paints.size()])
+			var way := g.direction(e, s)
+			_m.traffic.add_parked_car(e, s, Vector3(p.x, g.height(e, s), p.y), atan2(way.x, way.y) + PI, lane, lane + k, paints[(lane * 4 + k) % paints.size()])
 
 
 ## The stick as a player holds it: sideways turns the nose to `to`, forward flies; easing within
