@@ -30,13 +30,10 @@ const NITRO := [["Teraz", "Today"], ["Nowe", "New"]]
 
 
 ## „Czucie jazdy" (F 2026-12-13, the controls + camera plan's first phone trial, Astra 6.3:
-## https://claude.ai/artifact/MrgTrkjbssjEbttqsinCio): four Classic-driving experiments to feel one
-## by one, then together. Step 0 is the game exactly. Each step names the parts it turns on:
-## centre: a thumb that lands on the strip steers from the strip's own centre until it lifts (the
-##   centre never moves; travel and the knob stop at ±STICK_R), and is never taken into a pinch;
-##   a floating thumb gets STRIP_OVER pt past the end before the centre follows (hud.gd `_strip_to`);
-## release: the wheel lets go in TRIAL_LET of its turn-in time and eases a same-side lock in
-##   TRIAL_EASE of it (car.gd, Classic only: drive_controls.gd sets car.quick_release);
+## https://claude.ai/artifact/MrgTrkjbssjEbttqsinCio): Classic-driving experiments to feel one by one,
+## then together. Step 0 is the game exactly. The slider's fixed centre and the quicker release started
+## here and became the game's on F 2026-12-22 (hud.gd `_strip_to`, car.gd RELEASE_LET). Each step names
+## the parts it turns on:
 ## arrows: a tap starts softer and a held arrow reaches full lock sooner, and a reversal after a
 ##   hold gets full opposite lock in ARROW_FLIP s (drive_controls.gd `_arrow_share`);
 ## ahead: the camera's look-ahead grows at most TRIAL_LEAD_RATE of the view a second (follow_camera.gd
@@ -44,14 +41,12 @@ const NITRO := [["Teraz", "Today"], ["Nowe", "New"]]
 ## [label pl, label en, parts]
 const TRIAL := [
 	["Gra", "Game", []],
-	["Centrum", "Centre", ["centre"]],
-	["Puszczenie", "Release", ["release"]],
 	["Przyciski", "Arrows", ["arrows"]],
 	["Kamera", "Ahead", ["ahead"]],
-	["Razem", "Together", ["centre", "release", "arrows", "ahead"]],
+	["Razem", "Together", ["arrows", "ahead"]],
 ]
-## The trial's step this session (0: the game) and its parts ({part: true}); hud.gd, drive_controls.gd
-## and main.gd read `trial` live, so `clear` puts all of them back at once.
+## The trial's step this session (0: the game) and its parts ({part: true}); drive_controls.gd and
+## main.gd read `trial` live, so `clear` puts all of them back at once.
 static var trial_step := 0
 static var trial := {}
 

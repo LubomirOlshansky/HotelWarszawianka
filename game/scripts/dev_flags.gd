@@ -147,6 +147,8 @@ var promo_heli := PackedFloat32Array()
 ## car and camera of promo_reel.gd, START s (6) after the city is up.
 ## --reel=powisle[,START]: Powiśle's 12 s cast and full jazz terrace, START s (0) after the city
 ## is up. Uses F's portrait framing and Fri 13:25 on 2026-12-04 unless the shot flags override them.
+## --reel=play,NAME[,TOP]: a mission played on the HUD's own stick and pedals for a gameplay reel
+## (promo_play.gd: heli, kebab, police).
 ## Empty: none.
 var reel := PackedStringArray()
 var out_dir := "user://"
@@ -241,7 +243,8 @@ var first10_flag := false
 var opening_drive := false
 var end_card_flag := false
 var first_race_flag := false
-## First hour step 6: --hint=ID puts that hint up at once (hints.gd IDS: a shot of the spotlight),
+## First hour step 6: --hint=ID puts that hint up at once (hints.gd IDS: a shot of the spotlight;
+## steer_left / steer_right: the STEER cue, with --probe too),
 ## --no-hints keeps every hint down.
 var hint_flag := ""
 var no_hints := false
@@ -317,6 +320,9 @@ var tapczan_log := false
 ## --chairs=lobby (straight into the lobby; `:bot` plays the visit). PR 3b: --chairs=invite (the crew met, the COTAM
 ## invite 2 s after the join), `:night` (the hour 22: AFTER HOURS), `:skins` (the lobby's chair picker), `invite:book` (QUESTS after the note).
 var chairs_flag := ""
+## Closed-city racing (closed_race.gd): --closed-race=go (straight to the grid), =bot (the same, driven by
+## itself), each with `:rivals:N`; --closed-race=0 (none).
+var closed_race_flag := ""
 var chairs_log := false
 var _crawl_auto := false
 var ev_flag := ""
@@ -505,6 +511,8 @@ var weather_forced := false
 var wet_hold := Vector2.INF
 ## --film-rain[=AMOUNT[,PARTS]]: the filming rain (film_rain.gd) for reel takes at Max; "-" = off.
 var film_rain := "-"
+## --film-splash[=AMOUNT[,PARTS]]: the wheels' splashes and wet tracks (film_splash.gd) for reel takes; "-" = off.
+var film_splash := "-"
 ## --snow-road=X (0..1): the roads this snowy for the run (weather.gd `snow`: the car's grip and
 ## tail swing, the snow trail, the town's traffic; F 2026-12-11), until the snow look sets it itself.
 var snow_road := -1.0
@@ -615,6 +623,11 @@ var tram_watch := -1
 ## Loop 2c, --lineup (testing aid): every vehicle model standing round the car, no traffic, for
 ## close-up screenshots (with --size=25 or so).
 var lineup := false
+const BAR_TESTS := ["legacy", "blue", "group"]
+var fleet := ""
+var bar_test := 0
+var fleet_access := ""
+var fleet_motion := "pass"
 ## Five parked cars in the live traffic pool, cycling their lamps or holding them lit for a shot.
 var traffic_lamps := ""
 var cam_log := false
@@ -669,7 +682,8 @@ static func _is_wednesday(ymd: int) -> bool:
 
 
 ## The test flags whose runs call the test harness (TD-4 a2, dev_harness.gd), by the value each sets:
-## --bench, --probe, --cam-log, --cam-test=, --lineup, --teleport-test, --quest-quit=, --contacts=,
+## --bench, --probe, --cam-log, --cam-test=, --lineup, --fleet=, --bar-test=, --fleet-access=,
+## --fleet-motion=, --teleport-test, --quest-quit=, --contacts=,
 ## --tram-watch=, --drive-into-water=, --clicks=, --drag=, --stops=, --spots=, --stream-pass=,
 ## --stream-soak=, --shots=, --furniture=, --ram-test, --egg=, --push-parked=, --smash-fence=, --traffic-lamps
 ## and --opening-drive.
@@ -885,6 +899,10 @@ func parse_with(args: PackedStringArray) -> void:
 			stats_flag = arg.trim_prefix("--stats=")
 		elif arg == "--heli":
 			start_flying = true
+		elif arg.begins_with("--hud-safe="):  # videos: the HUD off Instagram's own buttons (screen_points.gd)
+			var hs_safe := arg.trim_prefix("--hud-safe=").split(",")
+			if hs_safe.size() == 2:
+				preload("res://scripts/screen_points.gd").film_safe = Vector2(float(hs_safe[0]), float(hs_safe[1]))
 		elif arg.begins_with("--reel="):
 			reel = arg.trim_prefix("--reel=").split(",")
 		elif arg.begins_with("--promo-heli="):
@@ -945,6 +963,23 @@ func parse_with(args: PackedStringArray) -> void:
 			lineup = true
 			no_traffic = true
 			free_roam = true
+		elif arg == "--fleet=emergency":
+			fleet = "emergency"
+		elif arg.begins_with("--bar-test="):
+			var candidate := BAR_TESTS.find(arg.trim_prefix("--bar-test="))
+			if candidate >= 0:
+				bar_test = candidate
+				fleet = "emergency"
+		elif arg.begins_with("--fleet-access="):
+			var preset := arg.trim_prefix("--fleet-access=")
+			if preset in ["normal", "calm", "safe", "both"]:
+				fleet_access = preset
+				fleet = "emergency"
+		elif arg.begins_with("--fleet-motion="):
+			var motion := arg.trim_prefix("--fleet-motion=")
+			if motion in ["pass", "hold", "swap"]:
+				fleet_motion = motion
+				fleet = "emergency"
 		elif arg in ["--traffic-lamps", "--traffic-lamps=steady"]:
 			traffic_lamps = "steady" if arg.ends_with("=steady") else "cycle"
 			show_title = false
@@ -1095,6 +1130,8 @@ func parse_with(args: PackedStringArray) -> void:
 			weather_forced = true
 		elif arg == "--film-rain" or arg.begins_with("--film-rain="):
 			film_rain = arg.trim_prefix("--film-rain").trim_prefix("=")
+		elif arg == "--film-splash" or arg.begins_with("--film-splash="):
+			film_splash = arg.trim_prefix("--film-splash").trim_prefix("=")
 		elif arg.begins_with("--wet-hold="):
 			var pair := arg.trim_prefix("--wet-hold=").split(",")
 			if pair.size() == 2 and pair[0].is_valid_float() and pair[1].is_valid_float():
@@ -1255,6 +1292,9 @@ func parse_with(args: PackedStringArray) -> void:
 				m.start_at = Vector3(ring.x, 0.0, ring.y)
 				if not _has_arg("--heading="):
 					m.start_heading = 76.0
+		elif arg.begins_with("--closed-race="):
+			closed_race_flag = arg.trim_prefix("--closed-race=")
+			autopilot = autopilot or closed_race_flag.begins_with("bot")
 		elif arg == "--chairs-log":
 			chairs_log = true
 		elif arg == "--rave-log":
@@ -1481,6 +1521,8 @@ func parse_with(args: PackedStringArray) -> void:
 			free_roam = true
 		elif arg == "--garage-log":
 			garage_log = true
+		elif arg == "--film-car":
+			preload("res://scripts/models.gd").film_body = true  # videos only: film_car.gd's Bolonez
 		elif arg.begins_with("--upgrades="):
 			upgrades_flag = arg.trim_prefix("--upgrades=")  # G13: all | tt | nitro, for this run
 		elif arg.begins_with("--egg="):
@@ -1594,6 +1636,11 @@ func parse_with(args: PackedStringArray) -> void:
 			print("powisle reel: building the city at runtime (the saved sectors hold the everyday terrace)")
 		prebuilt = false
 	# Test runs go straight to the city (--title brings the title screen back).
+	if fleet != "":
+		lineup = true
+		no_traffic = true
+		free_roam = true
+		show_title = false
 	if demo or not m.shots.is_empty() or autopilot or start_race > 0 or start_mission > 0 or start_rival > 0 or bench or probe \
 			or start_kebab >= 0 or start_sloik >= 0 or sound_check or open_settings_at_start or open_map_at_start or hold_stick != Vector2.INF or bench_button \
 			or _water_test_at != Vector2.INF or m.cam_test != "" or m.ram_test > 0 or tram_watch >= 0 or old_tram_flag != "" or m.first_life:
@@ -1606,7 +1653,8 @@ func parse_with(args: PackedStringArray) -> void:
 	if first10_flag or end_card_flag or first_race_flag or (tajny_flag != "" and tajny_flag != "0"):
 		show_title = false  # loop 3h slice 4: --first10 and --end-card are test runs
 	# PT-71: --chairs= and --drift= start their test race at once; the title would sit over it.
-	if (chairs_flag != "" and chairs_flag != "0") or (drift_flag != "" and drift_flag != "0"):
+	if (chairs_flag != "" and chairs_flag != "0") or (drift_flag != "" and drift_flag != "0") \
+			or (closed_race_flag != "" and closed_race_flag != "0"):
 		show_title = false
 	# Loop MW-4: --zajac is Kolka's Wednesday evening (Live), --life-soak a Friday dusk.
 	if zajac_flag or life_soak or trend_job_flag > 0 or armchair_flag or dzemini_flag:
@@ -1785,6 +1833,8 @@ func _police_flag(arg: String) -> void:
 		free_roam = true
 	elif arg == "--police-now":
 		m.police_opts["now"] = true
+	elif arg == "--police-old-way":
+		m.police_opts["old_way"] = true  # (police and town cars as before traffic.gd SIREN_WAY)
 	elif arg == "--police-log":
 		m.police_opts["log"] = true
 	elif arg.begins_with("--police-auto="):

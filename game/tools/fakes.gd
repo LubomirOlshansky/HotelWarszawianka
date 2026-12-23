@@ -225,9 +225,19 @@ class Hud extends CanvasLayer:
 		return vehicle_locked
 
 	# 2 is Messages.INFO, hud.gd's default.
-	func toast(a: String, b := "", _priority := 2, _objective_id := "", _resume_reading := false) -> void:
+	func toast(a: String, b := "", priority := 2, _objective_id := "", _resume_reading := false) -> void:
+		toast_priority = priority
 		toasts.append(a)
 		toasts_en.append(b)
+
+	## As hud.gd: the toast asked for last is the one on the screen, unless a check hides it (`toast_waits`).
+	var toast_waits := false
+	var goal_text: Callable
+	func toast_is(a: String) -> bool:
+		return not toast_waits and not toasts.is_empty() and toasts.back() == a
+
+	## The last toast's rank (messages.gd): below QUEST_LINE it may expire unread in a job.
+	var toast_priority := -1
 
 	## The requests to retire a toast, kept apart from the history of what was sent.
 	var dismissed_toasts: Array[String] = []
@@ -840,6 +850,12 @@ class FlatMap extends Node3D:
 	func in_tunnel(_x: float, _z: float, _y: float) -> bool:
 		return false
 
+	## map_builder.gd's crown grid, for the stages that keep off the trees.
+	var under_crown := false
+
+	func crown_over(_x: float, _z: float) -> bool:
+		return under_crown
+
 
 class Car extends Node3D:
 	signal bumped(collider: Object, speed: float)
@@ -984,6 +1000,41 @@ class FixedFpsProbe extends Node:
 			print("%s: FAIL needs the engine flag --fixed-fps 60 (a frame here was %.4f s, not 1/60)" % [check_name, delta])
 			get_tree().quit(1)
 		queue_free()
+
+
+## The driver's local box is centred on X and Z and rests on the road.
+static func body_fits_driver(mesh: Mesh, size: Vector3) -> bool:
+	var bounds := AABB(Vector3(-size.x * 0.5, 0, -size.z * 0.5), size)
+	return bounds.grow(0.0001).encloses(mesh.get_aabb())
+
+
+## At each hub, intersect the side panel, rich well, tyre and cap independently.
+static func sporting_wheel_order(mesh: ArrayMesh, profile: Dictionary, rich: bool) -> bool:
+	const Models := preload("res://scripts/models.gd")
+	var arrays := mesh.surface_get_arrays(0)
+	var positions: PackedVector3Array = arrays[Mesh.ARRAY_VERTEX]
+	var colours: PackedColorArray = arrays[Mesh.ARRAY_COLOR]
+	var indices: PackedInt32Array = arrays[Mesh.ARRAY_INDEX]
+	var r: float = profile["r"]
+	var y := maxf(float(profile["sill"]) + 0.025, r * cos(PI / (8 if rich else 6)) + r * 0.28)
+	var finishes := [Models.WELL.to_rgba32(), Models.TYRE.to_rgba32(), Models.HUB.to_rgba32()]
+	for side: float in [-1, 1]:
+		for z: float in [profile["axle_f"], profile["axle_r"]]:
+			var layers := PackedFloat32Array([-INF, -INF, -INF, -INF])
+			var outside := Vector3(side * (float(profile["W"]) + 0.04), y, z)
+			var inside := Vector3(side * (float(profile["W"]) - 0.09), y, z)
+			for i in range(0, indices.size(), 3):
+				var a := indices[i]
+				var hit: Variant = Geometry3D.segment_intersects_triangle(outside, inside,
+						positions[a], positions[indices[i + 1]], positions[indices[i + 2]])
+				if hit != null:
+					var layer := finishes.find(colours[a].to_rgba32()) + 1
+					layers[layer] = maxf(layers[layer], side * hit.x)
+			if not is_finite(layers[0]) or layers[0] >= layers[2] or layers[2] >= layers[3]:
+				return false
+			if rich and (layers[0] >= layers[1] or layers[1] >= layers[2]):
+				return false
+	return true
 
 
 ## tools/bake_sectors.py's SECTOR_ONLY, read from the script itself (one list: the bake's), or [] when the

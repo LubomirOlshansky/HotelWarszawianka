@@ -5,11 +5,11 @@ extends "res://scripts/place.gd"
 ##     hire, shoppers at the stalls and round high tables, families under the tree, groups and couples
 ##     on the setts, a horse cab waiting in the west corner and a barrel organ in the north one;
 ##  2. strollers who walk: along the house fronts and round the inside of the market. One MultiMesh, up
-##     only while the view is within ACTIVE_R of the fountain;
+##     only while the view is within ACTIVE_R of the fountain, and not built with --life=0.
 ## The 58 café parasols that stood open beside the ice are gone: the market has the square all year
 ## until the seasons plan takes it down; the summer cafés (eight white octagons on the Barss side, white
 ## tents on the Kołłątaj side) belong to that change.
-## Everything that stands still is poured, so it adds no draw call. Nothing here is solid.
+## Everything that stands still is poured, so it adds no draw call. Only the horse cab is solid.
 ##
 ## Frame: the market's (landmarks/old_town_xmas.gd XM_YAW), `u` along the square from the Dekert side (-)
 ## to the Zakrzewski side (+), `v` across it from the Barss side (-) to the Kołłątaj side (+), the fountain at 0.
@@ -87,7 +87,9 @@ func build() -> void:
 	for b: Array in BENCHES:
 		Props.add_long_bench(st, _at(b[0], b[1], float(b[2])), 2.2)
 	pour(st, true, "RynekLife", FOUNTAIN)
-	_build_walkers()
+	if bool(ctx.get("life", true)):  # --life=0, as for the skaters (city_life.gd): the crowd's cost in one build
+		_build_walkers()
+	set_process(_walkers != null)
 
 
 func _tool() -> SurfaceTool:
@@ -251,6 +253,17 @@ func _cab(st: SurfaceTool) -> void:
 		_bit(st, xf, Vector3(x, 1.91, 1.0), Vector3(0.25, 0.26, 0.25), Color("#e2b48c"))
 		_bit(st, xf, Vector3(x, 2.08, 1.0), Vector3(0.29, 0.15, 0.3), HATS[1 if x < 0.0 else 2])
 	_bit(st, xf, Vector3(0, 1.22, 0.72), Vector3(1.04, 0.14, 0.6), Color("#a8453a"))
+	# Horse and carriage stop a car; the people round them do not.
+	var body := StaticBody3D.new()
+	body.name = "RynekCabCollider"
+	body.set_meta(&"solid", &"landmark")
+	var box := BoxShape3D.new()
+	box.size = Vector3(1.4, 2.4, 6.4)
+	var cs := CollisionShape3D.new()
+	cs.shape = box
+	body.add_child(cs)
+	body.transform = xf * Transform3D(Basis.IDENTITY, Vector3(0.0, 1.2, -1.4))
+	part(body)
 
 
 ## The barrel organ of the Old Town with its player and the green parrot that draws fortunes.

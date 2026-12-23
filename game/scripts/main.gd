@@ -362,6 +362,7 @@ const GHOST_SUN_HIGH := 40.0
 const GHOST_SUN_SCALE := 1.9
 var _ghost_px := Vector4.ZERO
 var _started := false
+var _models: Models = Models.production_clock()
 ## Time of day (N / TIME / --time=), the radio (R / RADIO / --radio=), the VHS
 ## tape overlay (KASETA pulses it, no setting) and the title screen (skipped by the testing flags).
 var tod: TimeOfDay
@@ -1880,11 +1881,8 @@ func _build_world() -> void:
 					club.go_patio())
 	await LoadYield.tick("rave")
 	# Darek's calls, the meets, the raids and the drag (street_meet.gd wires itself); none with
-	# --no-traffic or --meet=0. START DRAG and the test jumps put the car with main.gd's own hook
-	# (`_place_car` also cuts the camera), set after the join.
+	# --no-traffic or --meet=0.
 	meet = _join(StreetMeet.new(), world) as StreetMeet
-	if meet != null:
-		meet.place_car = _place_car
 	await LoadYield.tick("meet")
 	# Szymek's call, the start pontoon and the race down the river (boat_race.gd wires itself); none
 	# with --boat-race=0. A stop at the pontoon hands the race the controls and leaving hands them back:
@@ -1922,7 +1920,7 @@ func _build_world() -> void:
 	await LoadYield.tick("ev_tow")
 	drift = venues.join("stadium", _join(DriftEvent.new(), world, func() -> bool: return _free_block(true, true) == ""), "car") as DriftStadium  # Darek's call; DEV asks in
 	chairs = venues.join("chairs", _join(preload("res://scripts/chair_race.gd").new(), world), "foot")  # the office-chair race's grey box (DEV, --chairs=gp)
-	for v: Script in [preload("res://scripts/vipkac_shop.gd"), preload("res://scripts/vipkac_drop.gd")]: _join(v.new(), world)  # Vipkac's two questlines on Bracka
+	for v: Script in [preload("res://scripts/vipkac_shop.gd"), preload("res://scripts/vipkac_drop.gd"), preload("res://scripts/closed_race.gd")]: _join(v.new(), world)  # Vipkac's two questlines on Bracka; the closed-city race (DEV, --closed-race=go)
 	_build_stories(world)
 	_join(MirekCall.new(garage), world)  # A restored invitation needs the garage's story gate.
 	await LoadYield.tick("_build_stories")
@@ -2118,7 +2116,7 @@ func _build_places(data: Dictionary, world: Node3D) -> void:
 		"clock": tod.local_clock,
 		"focus": func() -> Vector3: return cam_focus,
 		"vehicle": vehicle_now, "parked": soft_things.add_parked,
-		"logs": {"tamka": flags.tamka_log, "front_study": flags.front_study}, "weather": weather,
+		"logs": {"tamka": flags.tamka_log, "front_study": flags.front_study}, "weather": weather, "life": flags.life_flag > 0,
 	}
 	await places.build(map, ctx, flags.solo_site)
 
@@ -2219,14 +2217,8 @@ func _set_quality(choice: int, save_now := true) -> void:
 	quality_choice = clampi(choice, Tiers.AUTO, Tiers.EXPERIMENTAL)
 	if quality_choice == Tiers.AUTO and settings.quality != Tiers.AUTO and _started: _keep.rejoin(self)  # code review 13 Dec: back to Auto starts from the saved level
 	quality = auto_quality if quality_choice == Tiers.AUTO else quality_choice
-	# A change that crosses the detail threshold (Settings or Auto's live steps) asks the car for
-	# its other body; the car swaps it when it next stands still (car.gd `detail_pending`), so a
-	# rebuild never lands mid-drive (audit 18 Dec, PR #1687).
-	var detail_changed := (Tiers.level >= Tiers.HIGH) != (quality >= Tiers.HIGH)
 	Tiers.level = quality
-	Models.rich_road = quality >= Tiers.HIGH
-	if detail_changed and car != null and Models.has_rich_body(str(Models.PLAYER_BODIES.get(car.model, ""))):
-		car.detail_pending = true
+	Models._set_road_detail(quality >= Tiers.HIGH, traffic, car)  # bodies swap only at a stop (ADR-0042)
 	RenderingServer.global_shader_parameter_set("glass_mode", Tiers.glass_mode(quality))
 	if settings.quality != quality_choice and _started: _keep.chosen(self, save_now)  # perf thread: saved, Experimental too (quality_keep.gd)
 	tod.apply_level(quality)
@@ -2295,7 +2287,7 @@ func _apply_traffic() -> void:
 	governor.cars_active = traffic != null and not flags.traffic_none
 	governor.walker_share = float(Settings.PEOPLE[traffic_level]) if walkers != null and flags.people <= 0 else 0.0
 	if traffic != null:
-		var density := 0.0 if flags.traffic_none else float(Settings.TRAFFIC[traffic_level]) * float(Tiers.value(quality, "traffic")) * float(Governor.TRAFFIC[governor.cpu])
+		var density := 0.0 if flags.traffic_none else minf(traffic.density_most, float(Settings.TRAFFIC[traffic_level]) * float(Tiers.value(quality, "traffic")) * float(Governor.TRAFFIC[governor.cpu]))
 		if not is_equal_approx(traffic.density, density):
 			traffic.density = density
 	if walkers != null:
@@ -3084,6 +3076,7 @@ func _build_crash_scenes() -> void:
 	crash_scenes.install(_build_ctx())
 	crash_scenes.guide = target_route
 	crash_scenes.walkers = walkers
+	crash_scenes.pavement.join(walkers, soft_things, crowds, traffic, wet_streaks, func(at: Vector3, from: Vector3) -> bool: return fcam.shows(map, cam.global_transform.basis, cam.size, from, at, settings.ghost_scale))
 	# Road life stage 3, "Pan wolny?!": a taxi check's passenger asks Łuber for the ride.
 	crash_scenes.stranded = func(at: Vector2) -> bool: return rides != null and rides.offer_stranded(at)
 	crash_scenes.stranded_on = func() -> bool: return rides != null and rides.stranded_on()
@@ -3131,7 +3124,7 @@ func _build_stories(world: Node3D) -> void:
 	stories.wallet = wallet
 	if jobs != null: jobs.story_line = stories.receipt_line.bind(jobs)
 	if rides != null: rides.story_line = stories.receipt_line.bind(rides)
-	if garage != null: garage.story_pending = stories.has_guidance
+	if garage != null: garage.story_pending = stories.has_guidance; garage.story_owed = stories.owes
 	activities.story_owed = stories.owes
 	stories.automatic_call = activities.automatic_admitted
 	stories.start_block = func() -> String: return " / ".join(_teleport_refusal(true))
@@ -3591,7 +3584,7 @@ func _free_block(ringing_ok := false, guide_ok := false, player := false, closin
 func _place_car(at: Vector3, yaw: float) -> void:
 	car.relocate(Transform3D(Basis(Vector3.UP, yaw), at + Vector3(0, 0.05, 0)))
 	_cut_camera()
-	print("teleport: the car to %.0f, %.0f for the meet" % [at.x, at.z])
+	print("teleport: the car to %.0f, %.0f" % [at.x, at.z])
 
 
 # --- the activities' wiring (TD-4 b, docs/design/wiring-out-of-main.md) ------------------------
@@ -3612,6 +3605,7 @@ func _build_ctx() -> GameCtx:
 	_ctx.missions = missions
 	_ctx.graph = graph
 	_ctx.traffic = traffic
+	_ctx.place_car = _place_car
 	_ctx.jobs = jobs
 	_ctx.rides = rides
 	_ctx.police = police
@@ -4510,6 +4504,7 @@ func _load_settings() -> void:
 	auto_quality = _keep.auto_level(self, Tiers.for_device(model_name, RenderingServer.get_video_adapter_name() if flags._flag_model == "" else "", OS.get_name(), Tiers.ram_gib()))
 	quality_choice = flags._flag_quality if flags._flag_quality != -2 else settings.quality
 	quality = auto_quality if quality_choice == Tiers.AUTO else quality_choice
+	Models._set_road_detail(quality >= Tiers.HIGH)
 	_keep.launch(self)
 	Tiers.full_image = settings.image_full
 	print("quality: %s · Auto picks %s for %s" % [Tiers.describe(quality_choice, quality, model_name),
@@ -5283,8 +5278,8 @@ func _on_setting(key: String, value: Variant, batch := false) -> void:
 		"unstuck":
 			_unstuck.call_deferred()
 			return
-		"drift", "chairs":
-			return  # DEV → BOKIEM / KRZESŁA: drift_stadium.gd's and chair_race.gd's own (`_ask_in`), nothing to save
+		"drift", "chairs", "closed_race":
+			return  # DEV → BOKIEM / KRZESŁA / TOR: drift_stadium.gd's, chair_race.gd's and closed_race.gd's own (`_ask_in`), nothing to save
 		"chairs_3d":
 			settings.chairs_3d = int(value) == 1  # Circle Back's floor 38 (chair_race.gd makes its view when on)
 		"new_game", "previous_game":
@@ -5561,6 +5556,7 @@ func _tow_to_lane(why: String) -> void:
 	if hud.pill_shown("unstuck"):
 		hud.hide_pill()
 	hud.toast("Pomoc drogowa: wyciągnięci!", "Towed free")
+	car.towed.emit()
 	_cut_camera()
 	print("%s: moved to %.1f, %.1f" % [why, spot.x, spot.z])
 
@@ -5684,6 +5680,7 @@ func _tow_out_of_water() -> void:
 		_contacts.mark("tow")
 	var where: Vector3 = spot[0]
 	car.relocate(Transform3D(Basis(Vector3.UP, spot[1]), where))
+	car.towed.emit()
 	cam_focus = where
 	_cut_camera()
 	var l: Array = dialogue.line("water_tow", _water_kind(at)) if dialogue != null else []
@@ -5786,6 +5783,10 @@ static func _compass_yaw(yaw: float) -> float:
 func _paused_frame() -> void:
 	if not is_inside_tree() or not get_tree().paused or not _started:  # a reload (NEW GAME) takes the scene out while the tree still signals it
 		return
+	if _models.refresh_beacon_access():  # the light settings changed while paused
+		if police != null: police._halos_frame()
+		if flags.lineup:
+			if harness != null: harness._fleet_frame(0.0)
 	if barrier_cull != null:
 		barrier_cull.update(cam)
 	governor.interrupted = true
@@ -5822,6 +5823,7 @@ func _process(dt: float) -> void:
 	if not _started:
 		return
 	var t_main := Time.get_ticks_usec()
+	_models.advance_beacon(dt)  # Before the police child submits its halos.
 	if flags.bench or flags.probe:
 		if harness != null: harness._bench_frame()
 	_read_input(dt)
@@ -6015,7 +6017,7 @@ func _update_ghost(pos: Vector3, car_view: Vector3, peek: Vector3) -> void:
 	var occ := Vector4(pos.x, pos.z, ahead_xz.x, ahead_xz.y)
 	var pv := cam.global_transform.affine_inverse() * (peek + Vector3(0, 3.5 if flying else 1.0, 0))
 	var peek_view := Vector4(pv.x, pv.y, peek.x, peek.z)
-	var ghost_r := clampf(cam.size * 0.22, 14.0, 50.0) * (0.6 if flying else 1.0) * settings.ghost_scale * fcam.gate_shown()
+	var ghost_r := clampf(cam.size * FollowCamera.WINDOW_SHARE, FollowCamera.WINDOW_MIN, FollowCamera.WINDOW_MAX) * (0.6 if flying else 1.0) * settings.ghost_scale * fcam.gate_shown()
 	if flags.no_ghost or top_down or eyes.on:
 		ghost_r = 0.0
 	for m: ShaderMaterial in [building_mat, map.flat_material, post_mat] + _neon_materials() + _wall_marks_material() + map.ghost_extras():  # sweep 2: + neon; W9: + the words on walls
@@ -6141,6 +6143,8 @@ func _set_palace_lights(local: Dictionary) -> void:
 func _feed_life(pos: Vector3) -> void:
 	if traffic == null:
 		return
+	if traffic.body_upgrade_pending and absf(car.forward_speed) < Car.DETAIL_SWAP_SPEED:
+		traffic.refresh_body_detail(true)
 	var ground: Vector3 = car.global_position if not flying else Vector3(pos.x, map.ground_height(pos.x, pos.z), pos.z)
 	traffic.player_pos = ground
 	traffic.player_vel = car.vel if not flying else Vector3.ZERO

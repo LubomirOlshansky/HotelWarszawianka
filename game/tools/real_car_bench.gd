@@ -185,7 +185,7 @@ func run(spec: Dictionary, trace: bool) -> Dictionary:
 	car.collide = COLLISION_PRESET
 	car.set_model(model)
 	car.set_feel(Upgrades.feel(model))
-	car.set_tuning(stats["top_mult"], stats["pull"], stats["grip"], stats["high"])
+	car.set_tuning(stats["top_mult"], stats["pull"], stats["grip"], stats["high"], stats["turn"])
 	car.set_character(Settings.CHARACTER_DEFAULT)
 	car.ground_height = _ground
 	_tree.root.add_child(car)

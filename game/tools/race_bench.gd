@@ -24,6 +24,7 @@ extends RefCounted
 
 const LaneGraph := preload("res://scripts/lane_graph.gd")
 const Traffic := preload("res://scripts/traffic.gd")
+const Models := preload("res://scripts/models.gd")
 const Rivals := preload("res://scripts/rivals.gd")
 const Ladder := preload("res://scripts/ladder.gd")
 const RaceCuts := preload("res://scripts/race_cuts.gd")
@@ -1045,6 +1046,11 @@ func race(spec: Dictionary) -> Dictionary:
 		traffic._rng.seed = 2026 + int(out["seed"])
 	var body := Node3D.new()
 	traffic.add_child(body)
+	if spec.get("sporting_body", false):
+		var visual := MeshInstance3D.new()
+		body.add_child(visual)
+		var style: int = Rivals.RIVALS[who]["style"]
+		traffic.bind_body_detail(visual, func(rich: bool) -> ArrayMesh: return Models.rival_mesh(style, rich))
 	var d = traffic.add_node_driver(body, Rivals.RIVALS[who]["size"], e0, lane0, s0)
 	d.held = true
 	var ghost = null
@@ -1630,6 +1636,7 @@ func chase(spec: Dictionary) -> Array:
 				# police.gd's perception, 5 times a second: the player's street, each chaser's distance.
 				var hit := ChaseRoute.player_street(graph, p, Vector2(-sin(ghost.yaw), -cos(ghost.yaw)), ghost.v)
 				street = int(hit[0]) if not hit.is_empty() else -1
+				route.perceive(street, p)
 			# police.gd `_replan_one`: one chaser a frame, those that asked first, else the one due.
 			var who = route.next(chasers, t)
 			if who != null and who.active and not who.parked:

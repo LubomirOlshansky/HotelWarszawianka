@@ -8,7 +8,6 @@ anna.md
 archikatedra.md
 archiwum_agad.md
 arkadia.md
-asp37.md
 ateneum.md
 auditorium_maximum.md
 augustyn.md
@@ -54,11 +53,9 @@ dzieciatka.md
 dzielnica19.md
 elektrownia.md
 elzbietanki.md
-eon41.md
 faustyna_klasztor.md
 feniks.md
 filharmonia.md
-flisac.md
 florian.md
 foksal.md
 forest.md
@@ -217,7 +214,6 @@ tarasy.md
 targowa33a.md
 teatr.md
 teatr_polski.md
-teresy.md
 tides.md
 torwar.md
 towarowa22.md

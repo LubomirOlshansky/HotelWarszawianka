@@ -43,7 +43,7 @@ func _initialize() -> void:
 			and fresh.master == 1.0 and fresh.music == 1.0 and fresh.effects == 1.0 and not fresh.perf and fresh.classic_follow \
 			and fresh.fps == 60 and fresh.style == 0 and not fresh.zone_cap and fresh.handling == 1 and is_equal_approx(fresh.character, Settings.CHARACTER_DEFAULT) \
 			and not fresh.text_large and not fresh.calm and not fresh.color_safe and fresh.vibration and fresh.stop_assist \
-			and not fresh.left_handed and not fresh.auto_pour and not fresh.lane_assist and fresh.pads == Settings.PADS_SLIDER and fresh.view == Main.FollowCamera.START_VIEW and fresh.pitch == 30.0 and fresh.camera_view == Main.FollowCamera.VIEW_RISING \
+			and not fresh.left_handed and not fresh.auto_pour and not fresh.lane_assist and fresh.pads == Settings.PADS_SLIDER and fresh.view == Main.FollowCamera.START_VIEW and fresh.pitch == 30.0 and fresh.camera_view == Main.FollowCamera.VIEW_NORMAL \
 			and fresh.collide == Settings.DEFAULT_COLLIDE and fresh.soft_fences == Settings.DEFAULT_SOFT and fresh.arrow == 0 \
 			and fresh.rivals == 1 and int(fresh.player_defaults()["rivals"]) == 1 \
 			and fresh.nav_hints == Access.Hints.BALANCED
@@ -341,6 +341,45 @@ func _check_tint() -> bool:
 func _check_emergency_lenses() -> bool:
 	var A := preload("res://scripts/access.gd")
 	var was := [A.calm, A.color_safe]
+	const Models := preload("res://scripts/models.gd")
+	var clock := Models.new()
+	var previous_pattern := Models.emergency_pattern
+	Models.set_emergency_pattern(Models.PRODUCTION_BEACON)
+	var good := Models.PRODUCTION_BEACON == Models.Beacon.LEGACY
+	var phase := 0.49
+	clock.advance_beacon(phase)
+	for mode in [0, 1, 3, 2, 0]:
+		var settings := Settings.new()
+		settings.calm = bool(mode & 1)
+		settings.color_safe = bool(mode & 2)
+		A.apply(settings)
+		clock.refresh_beacon_access()
+		good = good and A.lights_pushed == Vector2(float(settings.calm), float(settings.color_safe)) \
+				and is_equal_approx(clock._beacon_time, phase) \
+				and Models.emergency_lights.is_equal_approx(Models.emergency_sample(phase, Models.Beacon.LEGACY, settings.calm))
+	Models.set_emergency_pattern(previous_pattern)
+	Models.set_emergency_sample(Vector4.ZERO)
+	# The dummy renderer cannot shade a frame. Check that both sources of emission use the
+	# resolved lens and that the exact ivory branch bypasses the normal contrast reduction.
+	var src := FileAccess.get_file_as_string("res://shaders/actor.gdshader")
+	var fragment := src.get_slice("void fragment()", 1)
+	var ivory := fragment.find("if (red_lens && access_lights.y > 0.5 && (!blue_bar || siren.z > 1.75))")
+	var blue := fragment.find("lens = srgb_to_linear(vec3(0.2392, 0.4824, 1.0));")
+	var street := fragment.find("lens * lamp_light(world_pos.xz)")
+	var exact := RegEx.create_from_string("lens = vec3\\(1\\.0, 0\\.97, 0\\.88\\);\\s*\\} else \\{")
+	var gated := src.contains("global uniform vec2 access_lights") and fragment.contains("access_lights.x > 0.5") \
+			and ivory >= 0 and blue > ivory and street > blue and exact.search(fragment, ivory) != null \
+			and fragment.contains("lens * lit * (1.2 + 2.8 * lights_on)") \
+			and not fragment.contains("tint * lamp_light")
+	A.calm = was[0]
+	A.color_safe = was[1]
+	A.push_lights()
+	print("emergency lenses: four live settings %s, street-light shader paths %s" % [
+			"OK" if good else "WRONG", "OK" if gated else "WRONG"])
+	return good and gated and _check_live_light_settings(A, was, src)
+
+
+func _check_live_light_settings(A: GDScript, was: Array, src: String) -> bool:
 	var good := true
 	var on := Settings.new()
 	on.calm = true
@@ -352,7 +391,6 @@ func _check_emergency_lenses() -> bool:
 	A.apply(off)
 	var got: Vector2 = A.lights_pushed
 	good = good and got == Vector2(0, 0)
-	var src := FileAccess.get_file_as_string("res://shaders/actor.gdshader")
 	var gated := src.contains("global uniform vec2 access_lights") and src.contains("access_lights.x > 0.5") \
 			and src.contains("access_lights.y > 0.5")
 	good = good and gated
