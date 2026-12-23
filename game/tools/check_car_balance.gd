@@ -22,8 +22,9 @@ extends SceneTree
 ##    nitro gains NITRO_GAIN km/h over no nitro in its burn from 60 km/h;
 ##  - snow (car.gd `snow`, F 2026-12-11 "As planned"): less grip and brake than rain, the wheels spin
 ##    only from a stop (the pull is dry's from SPIN_V), a lift-off in a turn swings the tail and it is
-##    caught within SWING_CAUGHT s, held longer on the brake, never on steady gas, in the drag or on
-##    the bike, and a dry road (snow 0) is today's car.
+##    caught within SWING_CAUGHT s; never in the drag, on the bike, aiming or under the road nitro;
+##  - the Realnie winter (F 2026-12-22, plan v2 Astra 6.3) on the real car (`_snow_drive`): the target
+##    card's bands, the gates, the stop sight, and a dry road that drives exactly as without it.
 ## The table it prints is the PR's numbers (0-50, 60-100, distance to 90 %, top).
 ##   godot --headless --path game --script res://tools/check_car_balance.gd
 
@@ -32,6 +33,8 @@ const Upgrades := preload("res://scripts/upgrades.gd")
 const Ladder := preload("res://scripts/ladder.gd")
 const FollowCamera := preload("res://scripts/follow_camera.gd")
 const FeelTune := preload("res://scripts/feel_tune.gd")
+const Settings := preload("res://scripts/settings.gd")
+const Weather := preload("res://scripts/weather.gd")
 const PullCurve := preload("res://scripts/pull_curve.gd")
 const RaceSession := preload("res://scripts/race_session.gd")
 const Traffic := preload("res://scripts/traffic.gd")
@@ -70,7 +73,7 @@ func _car(id: String, stage: int) -> Car:
 	var c := Upgrades.car(id)
 	var st := Upgrades.stats(id, {"engine": stage}, false)
 	car.set_feel(c.get("feel", {}))
-	car.set_tuning(float(st["top_mult"]), float(st["pull"]), float(st["grip"]), float(st["high"]))
+	car.set_tuning(float(st["top_mult"]), float(st["pull"]), float(st["grip"]), float(st["high"]), float(st["turn"]))
 	return car
 
 
@@ -140,12 +143,81 @@ func _init() -> void:
 		var t3: float = runs[1]["p98"][0] - runs[1][60][0]
 		_expect(t3 <= t0 * (1.0 - STAGE_GAIN), "%s: engine stage 3 cuts 60-to-top from %.2f to %.2f s (at least %d %%)" % [id, t0, t3, roundi(STAGE_GAIN * 100.0)])
 	_expect(is_equal_approx(Car.NITRO_TOP, 1.15), "the nitro's top is ×1.15 (F 2026-12-05)")
+	_tyres()
 	_racers()
 	_tune_presets()
 	_snow()
+	_finish.call_deferred()
+
+
+## The real-car winter drive needs the tree (the car's own collision box); then the verdict.
+func _finish() -> void:
+	await physics_frame
+	_snow_drive()
 	if _problems == 0:
-		print("check_car_balance: OK (%d cars × 2 stages: launch, reach, knee, stages, classes, sight at top and in nitro; DEV tuning presets; snow)" % Upgrades.CARS.size())
+		print("check_car_balance: OK (%d cars × 2 stages: launch, reach, knee, stages, classes, sight at top and in nitro; DEV tuning presets; snow; the Realnie winter on the real car)" % Upgrades.CARS.size())
 	quit(0 if _problems == 0 else 1)
+
+
+## Mirek's tyres turn the car (whole-game audit 2026-12-21: three levels, 560 zł, left the turning circle as
+## it was). The circle really driven at full lock, slide included (car.gd `_grounded_grip` in Realnie), gets
+## smaller with every level, the first the most; at parking speed nothing changes. And a fast corner costs
+## no more for it: the sideways pull over `corner_share` stays the plain hatch's, in every car.
+func _tyres() -> void:
+	for realnie: bool in [false, true]:
+		var what := "Realnie" if realnie else "Classic"
+		for kmh: float in [50.0, 100.0]:
+			var last := INF
+			var said: Array[String] = []
+			for level in Upgrades.MAX_LEVEL + 1:
+				var r := _circle(level, realnie, kmh / 3.6)
+				said.append("%.1f" % r)
+				var most := last * (0.94 if level == 1 else 0.98)
+				_expect(level == 0 or r <= most, "tyres %d, %s, %.0f km/h: a %.1f m turn (%.1f before)" % [level, what, kmh, r, last])
+				last = r
+			print("tyres %s at %.0f km/h: %s m" % [what, kmh, " → ".join(said)])
+		var stock := _tyred("hatch", 0, realnie)
+		var worn := _tyred("hatch", Upgrades.MAX_LEVEL, realnie)
+		_expect(is_equal_approx(stock.max_turn(15.0 / 3.6, 1.0), worn.max_turn(15.0 / 3.6, 1.0)), "tyres, %s: a slow turn changed" % what)
+		var felt := 60.0 / 3.6 * stock.max_turn(60.0 / 3.6, 1.0)
+		for c: Dictionary in Upgrades.CARS:
+			var car := _tyred(str(c["id"]), Upgrades.MAX_LEVEL, realnie)
+			var lat := 60.0 / 3.6 * car.max_turn(60.0 / 3.6, 1.0) / car.corner_share()
+			_expect(lat <= felt + 0.01, "%s on level 3 tyres, %s: a corner feels like %.1f m/s² (hatch %.1f)" % [c["id"], what, lat, felt])
+			car.free()
+		stock.free()
+		worn.free()
+
+
+func _tyred(id: String, level: int, realnie: bool) -> Car:
+	var car: Car = Car.new()
+	var st := Upgrades.stats(id, {"tyres": level}, false)
+	car.set_feel(Upgrades.feel(id))
+	car.set_tuning(float(st["top_mult"]), float(st["pull"]), float(st["grip"]), float(st["high"]), float(st["turn"]))
+	car.set_character(0.65, realnie)
+	return car
+
+
+## The radius (m) of the hatch's circle at full lock and a steady `v` m/s, once it has settled.
+func _circle(level: int, realnie: bool, v: float) -> float:
+	var car := _tyred("hatch", level, realnie)
+	var dt := 1.0 / 120.0
+	var nose := 0.0
+	var vel := Vector3(0.0, 0.0, -v)
+	var turned := 0.0
+	var path := 0.0
+	for i in 480:
+		nose += car.max_turn(v, 1.0) * dt
+		var fwd := Vector3.FORWARD.rotated(Vector3.UP, nose)
+		var lateral := vel - fwd * vel.dot(fwd)
+		lateral = car._grounded_grip(lateral, 0.0, dt) if realnie else lateral * exp(-car.grip * dt)
+		var next := fwd * v + lateral
+		if i >= 240:
+			turned += absf(vel.signed_angle_to(next, Vector3.UP))
+			path += next.length() * dt
+		vel = next
+	car.free()
+	return path / turned
 
 
 ## The DEV „Strojenie jazdy" presets (feel_tune.gd) on the stock hatch.
@@ -187,13 +259,13 @@ func _tune_presets() -> void:
 	_expect(player.tune.is_empty(), "tuning: a run that starts puts today's car back")
 	kit.on = true
 	_expect(not FeelTune.pick(player, "feel_speed", 2, kit) and player.tune.is_empty(), "tuning: a row does nothing while an activity runs")
-	# DEV „Czucie jazdy" (F 2026-12-13): every step round trips, Together is all four parts, the speed
+	# DEV „Czucie jazdy" (F 2026-12-13): every step round trips, Together is every part, the speed
 	# rows keep the trial and the trial keeps the speed rows; refused while busy, cleared by a run.
 	kit.on = false
 	for i in FeelTune.TRIAL.size():
 		_expect(FeelTune.pick(player, "feel_trial", i, kit) and int(FeelTune.state(player)["feel_trial"]) == i
 				and FeelTune.trial.size() == (FeelTune.TRIAL[i][2] as Array).size(), "driving feel: step %d round trips" % i)
-	_expect(FeelTune.trial.has_all(["centre", "release", "arrows", "ahead"]), "driving feel: Together is all four changes")
+	_expect(FeelTune.trial.has_all(["arrows", "ahead"]), "driving feel: Together is every change")
 	_expect(FeelTune.pick(player, "feel_speed", 2, kit) and FeelTune.trial_step == FeelTune.TRIAL.size() - 1
 			and int(FeelTune.state(player)["feel_speed"]) == 2, "driving feel: the 0-100 row and the trial keep each other")
 	_expect(FeelTune.trial_of(0).is_empty(), "driving feel: step 0 is the game exactly")
@@ -301,7 +373,8 @@ class FakeKit:
 		return on
 
 
-## The snow's driving (car.gd `snow`, SNOW_*, SWING_*) on the stock hatch.
+## The snow's road helpers and swing (car.gd `snow`, SNOW_*, SWING_*) on the stock hatch; the Realnie
+## winter on the real car in `_snow_drive`.
 func _snow() -> void:
 	var c := _car("hatch", 0)
 	var dry_g := c.road_grip()
@@ -310,7 +383,7 @@ func _snow() -> void:
 	var wet_g := c.road_grip()
 	var wet_b := c.road_brake(0.15)
 	c.wet = 0.0
-	c.snow = 1.0
+	_feed(c, 1.0)
 	_expect(is_equal_approx(dry_g, 1.0) and is_equal_approx(dry_b, 1.0), "snow: a dry road keeps all its grip and brakes")
 	_expect(c.road_grip() < wet_g and c.road_brake(0.15) < wet_b, "snow: less grip and brake than rain (%.2f / %.2f vs %.2f / %.2f)"
 			% [c.road_grip(), c.road_brake(0.15), wet_g, wet_b])
@@ -326,42 +399,481 @@ func _snow() -> void:
 	_expect(is_equal_approx(c._pull(Car.SPIN_V + 0.5, top, 1.0, 0.1), dry._pull(Car.SPIN_V + 0.5, top, 1.0, 0.1)),
 			"snow: the pull over SPIN_V is not dry's")
 	dry.free()
-	# A lift-off in a turn at 50 km/h swings the tail, caught within SWING_CAUGHT s.
+	# The swing's speed window: none at a crawl or on the motorway, full at city speed.
+	_expect(Car.snow_window(Car.SWING_V) == 0.0 and Car.snow_window(50.0 / 3.6) == 1.0 and Car.snow_window(100.0 / 3.6) == 0.0,
+			"snow: the swing's window is not none at %.0f km/h, full at 50, none at 100" % (Car.SWING_V * 3.6))
+	# A stale throttle peak never reads as a fresh lift (the 11 Dec Codex review).
 	var dt := 1.0 / 60.0
 	var v := 50.0 / 3.6
-	c.steer_now = 0.6
-	c._swing_step(1.0, v, 0.7, false, dt)
+	c.steer = 0.8
+	c.steer_now = 0.8
+	c._swing_step(v, 0.7, dt)
 	for i in 9:
-		c._swing_step(1.0, v, 0.1, false, dt)
-	_expect(c._swing_step(1.0, v, 0.0, false, dt) == 0.0, "snow: a release after 10 ticks used a stale throttle peak")
-	c._swing_step(1.0, v, 1.0, false, dt)
-	var kick := c._swing_step(1.0, v, 0.0, false, dt)
-	_expect(kick > 0.2 and kick <= Car.SWING_KICK, "snow: a lift-off at 50 km/h kicks %.2f rad/s (0.2-%.1f)" % [kick, Car.SWING_KICK])
+		c._swing_step(v, 0.1, dt)
+	_expect(c._swing_step(v, 0.0, dt) == 0.0, "snow: a release after 10 ticks used a stale throttle peak")
+	# A lift kicks; the brake stab on the same tick wins; caught within SWING_CAUGHT s off the gas.
+	c._swing_step(v, 1.0, dt)
+	var kick := c._swing_step(v, 0.0, dt)
+	_expect(kick > 0.2 and kick <= Car.SWING_KICK, "snow: a lift-off at 50 km/h kicks %.2f rad/s (0.2-%.2f)" % [kick, Car.SWING_KICK])
 	var t := 0.0
 	while t < SWING_CAUGHT:
-		c._swing_step(1.0, v, 0.0, false, dt)
+		c._swing_step(v, 0.0, dt)
 		t += dt
 	_expect(absf(c.swing) < 0.1 * kick, "snow: the swing is %.2f rad/s after %.1f s off the gas (caught under 10 %%)" % [c.swing, SWING_CAUGHT])
-	# On the brake it stays out longer (a spin is the player's).
-	c.swing = 0.0
-	c._swing_step(1.0, v, 0.0, false, dt)
-	var stab := c._swing_step(1.0, v, 0.0, true, dt)
-	t = 0.0
-	while t < SWING_CAUGHT:
-		c._swing_step(1.0, v, 0.0, true, dt)
-		t += dt
-	_expect(stab > kick and absf(c.swing) > 0.25 * stab, "snow: held on the brake the swing is %.2f of %.2f rad/s after %.1f s" % [c.swing, stab, SWING_CAUGHT])
-	# Steady gas through a corner: no swing; nor in the drag, on the bike, under SWING_V or on a dry road.
-	c.swing = 0.0
-	for i in 120:
-		c._swing_step(1.0, v, 1.0, false, dt)
-	_expect(c.swing == 0.0, "snow: steady gas through a corner swings the tail")
-	for k in 4:
-		c.swing = 0.0
-		c._swing_step(1.0, v, 1.0, false, dt)
+	c._swing_clear(1.0, false)
+	c.braking = true
+	var both := c._swing_step(v, 0.0, dt)
+	c.braking = false
+	_expect(both > kick, "snow: a brake stab with a lift kicks %.2f rad/s, the brake's (over the lift's %.2f)" % [both, kick])
+	# The road nitro holds the gas: no lift while it burns, none when it ends.
+	c._swing_clear(1.0, false)
+	c.nitro_on = true
+	var lit := absf(c._swing_step(v, 0.0, dt))
+	c.nitro_on = false
+	lit = maxf(lit, absf(c._swing_step(v, 0.0, dt)))
+	_expect(lit == 0.0, "snow: a lift under the road nitro (or as it ends) swings %.2f rad/s" % lit)
+	# No swing on the bike, in the drag, aiming (Point), along a wall's line, on a dry road, or a light wheel.
+	for k in 6:
+		c._swing_clear(1.0, false)
 		c.drag_fade = 0.6 if k == 0 else -1.0
-		c.model = "bike" if k == 1 else "hatch"
-		c.snow = 0.0 if k == 3 else 1.0
-		var low := Car.SWING_V - 1.0 if k == 2 else v
-		_expect(c._swing_step(1.0, low, 0.0, true, dt) == 0.0, "snow: a swing %s" % ["in the drag", "on the bike", "under SWING_V", "on a dry road"][k])
+		c.set_model("bike" if k == 1 else "hatch")
+		c.target_dir = Vector3.FORWARD if k == 2 else Vector3.ZERO
+		c._wall_turn = k == 3
+		_feed(c, 0.0 if k == 4 else 1.0)
+		var wheel := 0.3 if k == 5 else 0.8
+		c.steer = wheel
+		c.steer_now = wheel
+		var got := 0.0
+		for i in 60:
+			got = maxf(got, absf(c._swing_step(v, 1.0, dt)))
+		got = maxf(got, absf(c._swing_step(v, 0.0, dt)))
+		_expect(got == 0.0, "snow: a swing of %.2f rad/s %s" % [got, ["in the drag", "on the bike", "aiming (Point)", "along a wall's line", "on a dry road", "under SWING_STEER"][k]])
 	c.free()
+
+
+## Feeds the road's snow as the game does (weather.gd `feed_snow`), never by hand.
+func _feed(c: Car, snow: float) -> void:
+	var w := Weather.new()
+	w.snow = snow
+	w.feed_snow([c], false)
+	w.free()
+
+
+const DT_SIM := 1.0 / 60.0
+
+
+## The real car on a flat empty plane (car.gd `_physics_process` stepped by hand at DT_SIM, no map, no
+## forced speed): a run of `frames` steps from `kmh` straight ahead with `input` (Callable(c, frame)
+## setting the controls), Realnie unless `realnie` is false, car `id` at engine stage 0 on slider
+## `character`. Rows per completed step: [beta deg (signed, body to ground velocity), forward km/h,
+## swing rad/s, travel heading rad, ground m, body heading rad (unwrapped), ground km/h].
+func _drive(snow: float, kmh: float, frames: int, input: Callable, realnie := true, id := "hatch", character := Settings.CHARACTER_DEFAULT) -> Array:
+	var c := _car(id, 0)
+	c.set_character(character, realnie)
+	_expect(c.weighty == realnie, "winter drive: %s is %s Realnie" % [id, "not" if realnie else "still"])
+	root.add_child(c)
+	c.set_process(false)
+	c.set_physics_process(false)
+	c.global_position = Vector3.ZERO
+	c.rotation.y = 0.0
+	c.vel = -c.global_transform.basis.z * (kmh / 3.6)
+	c.forward_speed = kmh / 3.6
+	_feed(c, snow)
+	var rows: Array = []
+	var last := c.global_position
+	var head := 0.0
+	var prev := 0.0
+	for i in frames:
+		input.call(c, i)
+		c._physics_process(DT_SIM)
+		var f := -c.global_transform.basis.z
+		f.y = 0.0
+		f = f.normalized()
+		var flat := Vector3(c.vel.x, 0.0, c.vel.z)
+		var at := c.global_position
+		var step := Vector2(at.x - last.x, at.z - last.z)
+		last = at
+		head += wrapf(c.rotation.y - prev, -PI, PI)
+		prev = c.rotation.y
+		rows.append([rad_to_deg(atan2(flat.dot(f.cross(Vector3.UP)), flat.dot(f))), flat.dot(f) * 3.6, c.swing,
+				atan2(step.x, -step.y), step.length(), head, flat.length() * 3.6])
+	root.remove_child(c)
+	c.free()  # (now: a car left in the tree till the frame's end would be the next run's wall)
+	return rows
+
+
+## The largest |beta| (deg) over rows [a, b) while going forward at `floor_kmh` or more.
+func _peak(rows: Array, a: int, b: int, floor_kmh := 8.0) -> float:
+	var m := 0.0
+	for i in range(a, mini(b, rows.size())):
+		if float(rows[i][1]) <= 0.0:
+			break
+		if float(rows[i][6]) >= floor_kmh:
+			m = maxf(m, absf(float(rows[i][0])))
+	return m
+
+
+## The path's radius over rows [a, b): ground travelled over the travel heading's turn.
+func _radius(rows: Array, a: int, b: int) -> float:
+	var turn := 0.0
+	var dist := 0.0
+	for i in range(a + 1, b):
+		turn += absf(wrapf(float(rows[i][3]) - float(rows[i - 1][3]), -PI, PI))
+		dist += float(rows[i][4])
+	return dist / maxf(turn, 0.0001)
+
+
+## Seconds from the input change at row `from` (its own step counted) until |beta| stays under 3 deg
+## for 0.15 s; -1 if never.
+func _catch(rows: Array, from: int) -> float:
+	for i in range(from, rows.size() - 9):
+		var ok := true
+		for j in range(i, i + 9):
+			ok = ok and absf(float(rows[j][0])) < 3.0
+		if ok:
+			return (i - from + 1) * DT_SIM
+	return -1.0
+
+
+## Seconds until the forward speed first reaches `kmh` (-1 never).
+func _reach(rows: Array, kmh: float) -> float:
+	for i in rows.size():
+		if float(rows[i][1]) >= kmh:
+			return (i + 1) * DT_SIM
+	return -1.0
+
+
+## Metres to a stop braking straight from `kmh` on the car's own `_weighty_speed` (no reaction).
+func _stop_m(c: Car, kmh: float) -> float:
+	c._brake_build = 0.0
+	var v := kmh / 3.6
+	var d := 0.0
+	while v > 0.5:
+		v = c._weighty_speed(v, 0.0, 0.0, true, DT_SIM)
+		d += v * DT_SIM
+	return d
+
+
+## Realnie winter (F 2026-12-22; plan v2 Astra 6.3 §10, the target card): the default hatch on the
+## default slider, full snow through weather.gd, the real car, free speed. Full lock holds the tail at
+## the car's allowance (no spin) on a line 1.2-1.4x dry's; a light wheel is nearly dry; a lift or a
+## brake stab kicks and comes back; a held brake stays bounded; a straight wheel and a counter-steer
+## catch it (the counter quicker, no pendulum); the stop and the launch are longer than dry's and
+## within the card; the 100 km/h lane change stays calm; left mirrors right; the bike, the drag,
+## reversing, contacts, walls and Point keep out; a trace of snow is a trace of change; and a dry road
+## drives exactly as without any winter state.
+func _snow_drive() -> void:
+	var ceiling := rad_to_deg(Car.SNOW_HOLD)
+	var full := func(c: Car, _i: int) -> void:
+		c.throttle = 1.0
+		c.steer = 1.0
+	# Full lock and full gas from 30, 50 and 80: bounded at the allowance, never a spin.
+	var dry50 := _drive(0.0, 50.0, 360, full)
+	var line := "winter (hatch, Realnie, default slider), full lock slip at 1/3/6 s:"
+	var snow50: Array = []
+	for kmh: float in [30.0, 50.0, 80.0]:
+		var r := _drive(1.0, kmh, 360, full)
+		if kmh == 50.0:
+			snow50 = r
+		line += "  %.0f km/h %.1f/%.1f/%.1f" % [kmh, absf(r[59][0]), absf(r[179][0]), absf(r[359][0])]
+		_expect(_peak(r, 0, 360) <= ceiling + 1.0, "winter: full lock from %.0f km/h reaches %.1f deg (at most the hold %.1f + 1)" % [kmh, _peak(r, 0, 360), ceiling])
+		_expect(float(r[359][1]) > 20.0, "winter: full lock from %.0f km/h is at %.0f km/h after 6 s (it spun or stopped)" % [kmh, r[359][1]])
+	print(line)
+	var s1 := absf(float(snow50[59][0]))
+	var s3 := absf(float(snow50[179][0]))
+	var ratio := _radius(snow50, 120, 180) / _radius(dry50, 120, 180)
+	_expect(s1 >= 12.0 and s1 <= 18.0 and s3 >= 15.0 and s3 <= 19.0, "winter: full lock from 50 slips %.1f deg at 1 s (12-18), %.1f at 3 s (15-19)" % [s1, s3])
+	_expect(ratio >= 1.2 and ratio <= 1.4, "winter: the full-lock line is %.2f x dry's (1.2-1.4)" % ratio)
+	# Left mirrors right.
+	var left := func(c: Car, _i: int) -> void:
+		c.throttle = 1.0
+		c.steer = -1.0
+	var lr := _drive(1.0, 50.0, 180, left)
+	_expect(absf(absf(float(lr[59][0])) - s1) < 0.3 and absf(absf(float(lr[179][0])) - s3) < 0.3,
+			"winter: left %.1f/%.1f deg vs right %.1f/%.1f" % [absf(lr[59][0]), absf(lr[179][0]), s1, s3])
+	# A light wheel (0.5): nearly dry, same line.
+	var half := func(c: Car, _i: int) -> void:
+		c.throttle = 1.0
+		c.steer = 0.5
+	var hs := _drive(1.0, 50.0, 180, half)
+	var hd := _drive(0.0, 50.0, 180, half)
+	var hr := _radius(hs, 120, 180) / _radius(hd, 120, 180)
+	_expect(_peak(hs, 0, 180) < 4.0 and absf(hr - 1.0) <= 0.1, "winter: a 0.5 wheel slips %.1f deg (under 4), line %.2f x dry's (within 10 %%)" % [_peak(hs, 0, 180), hr])
+	# A lift and a six-tick brake stab at a 0.8 wheel: a visible kick, back to the allowance + 2 within 1 s.
+	var lift := func(c: Car, i: int) -> void:
+		c.throttle = 1.0 if i < 60 else 0.0
+		c.steer = 0.8
+	var stab := func(c: Car, i: int) -> void:
+		c.throttle = 0.0 if i >= 60 and i < 66 else 1.0
+		c.braking = i >= 60 and i < 66
+		c.steer = 0.8
+	var kicks: Array = []
+	for k: int in 2:
+		var r := _drive(1.0, 50.0, 150, lift if k == 0 else stab)
+		var dr := _drive(0.0, 50.0, 150, lift if k == 0 else stab)
+		var was := absf(float(r[59][0]))
+		var top := _peak(r, 60, 150)
+		var after := absf(float(r[119][0]))
+		kicks.append([was, top, after])
+		var what := "a lift" if k == 0 else "a brake stab"
+		_expect(top - was >= 5.0 and top - was > _peak(dr, 60, 150) - absf(float(dr[59][0])),
+				"winter: %s at a 0.8 wheel kicks from %.1f to %.1f deg (5+ more, more than dry's)" % [what, was, top])
+		_expect(top <= ceiling + 7.0 and after <= ceiling + 2.0, "winter: %s peaks %.1f deg (at most %.1f), %.1f after 1 s (at most %.1f)" % [what, top, ceiling + 7.0, after, ceiling + 2.0])
+	# A brake held in a bend (0.7 wheel and full lock): bounded while it still goes over 15 km/h.
+	for w: float in [0.7, 1.0]:
+		var ww := w
+		var held := func(c: Car, i: int) -> void:
+			c.throttle = 1.0 if i < 60 else 0.0
+			c.braking = i >= 60
+			c.steer = ww
+		var r := _drive(1.0, 50.0, 240, held)
+		_expect(_peak(r, 60, 240, 15.0) <= ceiling + 7.0, "winter: a brake held at a %.1f wheel slips %.1f deg over 15 km/h (at most %.1f)" % [w, _peak(r, 60, 240, 15.0), ceiling + 7.0])
+	# The catch after 2 s of full lock: the wheel straight, or a -0.5 counter-steer (quicker); no pendulum.
+	var catches: Array = []
+	for m: float in [0.0, -0.5]:
+		var mm := m
+		var cat := func(c: Car, i: int) -> void:
+			c.throttle = 1.0
+			c.steer = 1.0 if i < 120 else mm
+		var r := _drive(1.0, 50.0, 300, cat)
+		catches.append(_catch(r, 120))
+		if m == 0.0:
+			var opp := 0.0
+			for i in range(120, 180):
+				if float(r[i][0]) * float(r[119][0]) < 0.0:
+					opp = maxf(opp, absf(float(r[i][0])))
+			_expect(opp <= 5.0, "winter: the straightened wheel swings %.1f deg the other way (at most 5)" % opp)
+	_expect(float(catches[0]) >= 0.55 and float(catches[0]) <= 0.9, "winter: the straight wheel catches in %.2f s (0.55-0.9)" % catches[0])
+	_expect(float(catches[1]) >= 0.3 and float(catches[1]) <= 0.55 and float(catches[1]) < float(catches[0]),
+			"winter: the counter-steer catches in %.2f s (0.3-0.55, quicker than %.2f)" % [catches[1], catches[0]])
+	# Stops: longer than dry's, about 14 m from 50; from 80 no longer than today's winter rule (the cars
+	# the plan leaves alone keep it: the drag's car brakes as today).
+	var cd := _car("hatch", 0)
+	cd.set_character(Settings.CHARACTER_DEFAULT, true)
+	var cs := _car("hatch", 0)
+	cs.set_character(Settings.CHARACTER_DEFAULT, true)
+	_feed(cs, 1.0)
+	var today := _car("hatch", 0)
+	today.set_character(Settings.CHARACTER_DEFAULT, true)
+	_feed(today, 1.0)
+	today.drag_fade = 0.6
+	var stops: Array = []
+	for kmh: float in [50.0, 80.0]:
+		stops.append([_stop_m(cd, kmh), _stop_m(cs, kmh), _stop_m(today, kmh)])
+	_expect(float(stops[0][1]) > 1.3 * float(stops[0][0]) and float(stops[0][1]) >= 13.0 and float(stops[0][1]) <= 15.5,
+			"winter: the stop from 50 is %.1f m (dry %.1f; 13-15.5 and 1.3x dry)" % [stops[0][1], stops[0][0]])
+	_expect(float(stops[1][1]) > float(stops[1][0]) and float(stops[1][1]) <= float(stops[1][2]) + 0.1,
+			"winter: the stop from 80 is %.1f m (dry %.1f, today's winter %.1f: longer than dry, no longer than today)" % [stops[1][1], stops[1][0], stops[1][2]])
+	for c: Car in [cd, cs, today]:
+		c.free()
+	# 0-30: slower than dry, 1.30-1.55 s.
+	var go := func(c: Car, _i: int) -> void:
+		c.throttle = 1.0
+	var t30 := _reach(_drive(1.0, 0.0, 180, go), 30.0)
+	var d30 := _reach(_drive(0.0, 0.0, 180, go), 30.0)
+	_expect(t30 > d30 and t30 >= 1.3 and t30 <= 1.55, "winter: 0-30 km/h in %.2f s (dry %.2f; 1.30-1.55)" % [t30, d30])
+	# The 100 km/h lane change: under 2 deg, within 1 deg of dry's heading.
+	var lc := func(c: Car, i: int) -> void:
+		c.throttle = 1.0
+		c.steer = 0.6 if i < 15 else (-0.6 if i < 30 else 0.0)
+	var ls := _drive(1.0, 100.0, 120, lc)
+	var ld := _drive(0.0, 100.0, 120, lc)
+	var dh := rad_to_deg(absf(float(ls[119][5]) - float(ld[119][5])))
+	_expect(_peak(ls, 0, 120) < 2.0 and dh < 1.0, "winter: the 100 km/h lane change slips %.2f deg (under 2), heading %.2f deg off dry's (under 1)" % [_peak(ls, 0, 120), dh])
+	# Point aiming 90 deg at 50 km/h: no swing, bounded, and it gets there.
+	var point := func(c: Car, _i: int) -> void:
+		c.throttle = 1.0
+		c.target_dir = Vector3.LEFT
+	var pr := _drive(1.0, 50.0, 240, point)
+	var swung := 0.0
+	for row: Array in pr:
+		swung = maxf(swung, absf(float(row[2])))
+	_expect(swung == 0.0 and _peak(pr, 0, 240) <= ceiling + 2.0 and absf(rad_to_deg(float(pr[239][5])) - 90.0) < 10.0,
+			"winter: Point aiming 90 deg swings %.2f rad/s, slips %.1f deg, heads %.0f deg after 4 s" % [swung, _peak(pr, 0, 240), rad_to_deg(float(pr[239][5]))])
+	# A trace of snow is a trace of change (no jump at the first snowflake, SR06).
+	var trace := _drive(0.001, 50.0, 180, full)
+	_expect(absf(absf(float(trace[179][0])) - absf(float(dry50[179][0]))) < 0.3, "winter: a trace of snow slips %.1f deg at 3 s against dry's %.1f" % [absf(trace[179][0]), absf(dry50[179][0])])
+	# The arcade handling keeps today's grip and gets the same swing: a lift kicks and is caught.
+	var ar := _drive(1.0, 50.0, 150, lift, false)
+	var arc := 0.0
+	for i in range(60, 150):
+		arc = maxf(arc, absf(float(ar[i][2])))
+	_expect(arc > 0.2 and absf(float(ar[119][2])) < 0.1 * arc, "winter arcade: a lift swings %.2f rad/s, %.2f after 1 s" % [arc, absf(ar[119][2])])
+	# The fleet: every garage car on its slider ends holds its own allowance.
+	var worst := ""
+	var most := 0.0
+	for car: Dictionary in Upgrades.CARS:
+		for ch: float in [0.0, 1.0]:
+			var r := _drive(1.0, 50.0, 240, full, true, str(car["id"]), ch)
+			var cap := rad_to_deg(Car.SNOW_HOLD * clampf(float(car.get("feel", {}).get("slide", 1.0)), Car.SNOW_TAIL_MIN, Car.SNOW_TAIL_MAX)) + 1.0
+			if _peak(r, 0, 240) > most:
+				most = _peak(r, 0, 240)
+				worst = "%s %.0f" % [car["id"], ch]
+			_expect(_peak(r, 0, 240) <= cap and float(r[239][1]) > 20.0, "winter: %s on slider %.0f slips %.1f deg (at most %.1f) at %.0f km/h"
+					% [car["id"], ch, _peak(r, 0, 240), cap, r[239][1]])
+	_gates()
+	_dry_same()
+	print("winter: full lock 1/3 s %.1f/%.1f deg, line %.2fx; lift %.1f->%.1f (+1 s %.1f); stab %.1f->%.1f (+1 s %.1f); catch %.2f / counter %.2f s; stop 50 %.1f (dry %.1f), 80 %.1f (dry %.1f, today %.1f) m; 0-30 %.2f (dry %.2f) s; lane change %.2f deg; fleet worst %.1f deg (%s)"
+			% [s1, s3, ratio, kicks[0][0], kicks[0][1], kicks[0][2], kicks[1][0], kicks[1][1], kicks[1][2], catches[0], catches[1],
+			stops[0][1], stops[0][0], stops[1][1], stops[1][0], stops[1][2], t30, d30, _peak(ls, 0, 120), most, worst])
+	_stop_sight()
+
+
+## The winter's gates on the hold itself: it never raises the yaw or flips it, a counter-steer passes,
+## and it keeps out of the bike, the drag, reversing, a contact and a wall's line.
+func _gates() -> void:
+	var c := _car("hatch", 0)
+	c.set_character(Settings.CHARACTER_DEFAULT, true)
+	root.add_child(c)
+	c.set_process(false)
+	c.set_physics_process(false)
+	_feed(c, 1.0)
+	var fwd := Vector3.FORWARD
+	var bad := 0
+	for lead_deg: float in [-30.0, 0.0, 10.0, 17.0, 25.0, 60.0]:
+		for path: float in [-1.0, 0.0, 0.5, 2.0]:
+			for rate: float in [-2.0, -0.3, 0.3, 2.0]:
+				# The travel `lead_deg` to the outside of a turn the `rate` way.
+				c.vel = fwd.rotated(Vector3.UP, -signf(rate) * deg_to_rad(lead_deg)) * 14.0
+				c._snow_path_rate = path
+				var out := c._snow_hold(rate, fwd, 14.0)
+				if absf(out) > absf(rate) or out * rate < 0.0 or (lead_deg <= 0.0 and out != rate):
+					bad += 1
+	_expect(bad == 0, "winter: the hold raised, flipped or touched a counter-steer's yaw %d times" % bad)
+	c.vel = fwd.rotated(Vector3.UP, -deg_to_rad(40.0)) * 14.0
+	c._snow_path_rate = 0.0
+	_expect(c._snow_hold(2.0, fwd, 14.0) < 2.0, "winter: the hold does not hold a 40 deg lead")
+	_expect(c._snow_hold(2.0, fwd, -3.0) == 2.0, "winter: the hold acts going backwards")
+	c._contact = 0.2
+	_expect(c._snow_hold(2.0, fwd, 14.0) == 2.0, "winter: the hold acts in a contact")
+	c._contact = 0.0
+	c._wall_turn = true
+	_expect(c._snow_hold(2.0, fwd, 14.0) == 2.0, "winter: the hold acts on a wall's line")
+	c._wall_turn = false
+	c.drag_fade = 0.6
+	_expect(c._snow_hold(2.0, fwd, 14.0) == 2.0 and c.grounded_brake(5.0) == c.road_brake(0.25), "winter: the hold or the brakes reach the drag")
+	c.drag_fade = -1.0
+	c.set_model("bike")
+	_expect(c.weighty and c._snow_hold(2.0, fwd, 14.0) == 2.0 and c.grounded_brake(5.0) == c.road_brake(0.25)
+			and is_equal_approx(c._pull(0.5, 20.0, 1.0, 0.1) - 0.5, (1.0 - Car.SNOW_SPIN * (1.0 - 0.5 / Car.SPIN_V)) * (c._pull_dry(0.5, 20.0, 1.0, 0.1) - 0.5)),
+			"winter: the coffee job's bike (weighty) gets the hold, the brakes or the launch")
+	c.set_model("hatch")
+	_expect(c.grounded_brake(5.0) < c.road_brake(0.25) and c.grounded_brake(25.0) == 1.0, "winter: Realnie's brakes are %.2f at 18 km/h, %.2f at 90" % [c.grounded_brake(5.0), c.grounded_brake(25.0)])
+	# A relocation or a reset clears the winter's passing state.
+	c.swing = 0.4
+	c._snow_path_rate = 1.0
+	c._wall_turn = true
+	c.reset_motion()
+	_expect(c.swing == 0.0 and c._snow_path_rate == 0.0 and not c._wall_turn, "winter: a reset keeps the swing or the measured turn")
+	c.swing = 0.4
+	c._snow_path_rate = 1.0
+	c.relocate(Transform3D.IDENTITY)
+	_expect(c.swing == 0.0 and c._snow_path_rate == 0.0, "winter: a relocation keeps the swing or the measured turn")
+	for k in 2:
+		c.swing = 0.4
+		c._snow_path_rate = 1.0
+		if k == 0:
+			c.set_character(1.0, true)
+		else:
+			c.set_model("bawarka")
+		_expect(c.swing == 0.0 and c._snow_path_rate == 0.0, "winter: a %s change keeps the swing or the measured turn" % ["handling", "vehicle"][k])
+	root.remove_child(c)
+	c.free()
+	# Every 0.6 s window of a full-lock reverse on snow turns as dry's (the hold is forward only).
+	var rev := func(car: Car, i: int) -> void:
+		car.braking = true
+		car.steer = 1.0 if i > 30 else 0.0
+	var rs := _drive(1.0, 0.0, 150, rev)
+	var rd := _drive(0.0, 0.0, 150, rev)
+	_expect(float(rs[149][1]) < -1.0 and absf(float(rs[149][5]) - float(rd[149][5])) < deg_to_rad(15.0),
+			"winter: reversing at full lock turns %.0f deg on snow against %.0f dry" % [rad_to_deg(rs[149][5]), rad_to_deg(rd[149][5])])
+
+
+## Dry identity (plan v2 "Dry identity proof"): on a dry road the winter's private state (the measured
+## turn, the tail share, the swing and the pedals' history) poisoned every step changes nothing: the
+## same inputs give the same position, heading and velocity, Realnie and arcade, Classic and Point.
+## (The PR also compared these traces against origin/main's car.gd: identical.)
+func _dry_same() -> void:
+	var differ := 0
+	for realnie: bool in [true, false]:
+		for point: bool in [false, true]:
+			var runs: Array = []
+			for poison: bool in [false, true]:
+				var c := _car("hatch", 0)
+				c.set_character(Settings.CHARACTER_DEFAULT, realnie)
+				root.add_child(c)
+				c.set_process(false)
+				c.set_physics_process(false)
+				c.global_position = Vector3.ZERO
+				var out := PackedFloat64Array()
+				for i in 600:
+					c.wet = 1.0 if i >= 300 else 0.0
+					c.throttle = 0.0 if i % 100 > 80 else 1.0
+					c.braking = i % 100 > 90
+					if point:
+						var a := float(i / 75) * 1.1
+						c.target_dir = Vector3(-sin(a), 0.0, -cos(a))
+					else:
+						c.steer = 1.0 if i % 120 < 50 else (-0.6 if i % 120 < 70 else 0.0)
+					if poison:
+						c._snow_path_rate = 9.0
+						c._snow_tail = 1.5
+						c.swing = 0.5
+						c._gas_peak = 1.0
+						c._brake_was = false
+					c._physics_process(DT_SIM)
+					var x := c.global_transform
+					out.append_array([x.origin.x, x.origin.z, x.basis.z.x, x.basis.z.z, c.vel.x, c.vel.z, c.yaw_rate, c.steer_now])
+				runs.append(out)
+				root.remove_child(c)
+				c.free()
+			if runs[0] != runs[1]:
+				differ += 1
+	_expect(differ == 0, "winter: the winter's state changed %d dry drives" % differ)
+
+
+## Realnie's stop against the rising chase (plan v2 §6, "stopping-sight ownership"), at every car's
+## stage-3 top with and without nitro: the dry deficit (the camera's and the balance's, reported only),
+## winter's addition, and the change against today's winter rule, which must never grow above 80 km/h.
+func _stop_sight() -> void:
+	var worst_dry := 0.0
+	var worst_add := 0.0
+	var worse := 0
+	for cfg: Dictionary in Upgrades.CARS:
+		var id := str(cfg["id"])
+		var cars: Array = []
+		for k in 3:
+			var c := _car(id, 3)
+			c.set_character(Settings.CHARACTER_DEFAULT, true)
+			_feed(c, 0.0 if k == 0 else 1.0)
+			c.drag_fade = 0.6 if k == 2 else -1.0  # (today's rule: the drag's car keeps road_brake(0.25))
+			cars.append(c)
+		for nitro: bool in [false, true]:
+			var c0: Car = cars[0]
+			c0.nitro_on = nitro
+			var v: float = c0.top_speed()
+			c0.nitro_on = false
+			var size := START_VIEW + clampf(FollowCamera.sight_size(v * 3.6, FollowCamera.RISE_HIGH) - START_VIEW, 0.0, FollowCamera.sight_cap(START_VIEW, v * 3.6))
+			var ahead := size * FollowCamera.SIGHT_SHARE / sin(deg_to_rad(FollowCamera.RISE_HIGH))
+			var m: Array = []
+			for c: Car in cars:
+				m.append(_stop_m(c, v * 3.6) + REACTION * v)
+			worst_dry = maxf(worst_dry, float(m[0]) - ahead)
+			worst_add = maxf(worst_add, float(m[1]) - float(m[0]))
+			if v * 3.6 >= 80.0 and float(m[1]) > float(m[2]) + 0.1:
+				worse += 1
+				print("check_car_balance: winter stop %s%s at %.0f km/h: %.1f m against today's %.1f" % [id, " nitro" if nitro else "", v * 3.6, m[1], m[2]])
+		for c: Car in cars:
+			c.free()
+	# At town speed the winter stop fits what the start zoom shows.
+	var town := _car("hatch", 0)
+	town.set_character(Settings.CHARACTER_DEFAULT, true)
+	_feed(town, 1.0)
+	var v50 := 50.0 / 3.6
+	var ahead50 := START_VIEW * FollowCamera.SIGHT_SHARE / sin(deg_to_rad(FollowCamera.RISE_HIGH))
+	var stop50 := _stop_m(town, 50.0) + REACTION * v50
+	town.free()
+	_expect(stop50 <= ahead50, "winter: the stop from 50 km/h with reaction is %.1f m, the start zoom shows %.1f" % [stop50, ahead50])
+	_expect(worse == 0, "winter: %d stage-3 stops are longer than today's winter" % worse)
+	print("winter stop sight: Realnie dry worst deficit %.1f m (camera and balance owners), winter adds up to %.1f m, none longer than today's winter above 80 km/h; 50 km/h %.1f of %.1f m"
+			% [worst_dry, worst_add, stop50, ahead50])

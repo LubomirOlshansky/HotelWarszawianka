@@ -17,6 +17,11 @@ pieces (meshes, multimeshes, collider shapes in map/sectors/s_<i>_<j>/), and its
 
 SLACK keeps a nearly empty sector from failing on one extra node (nodes 2, pieces 2, 64 KiB).
 
+2026-12-23, ADR-0053: every sector re-recorded (6234 -> 8319 nodes, 4367 -> 6451 pieces, 242.1 ->
+241.3 MB). Heavy house and ground blocks are cut in 128 m tiles and heavy tree, lamp and parked-car
+batches in 256 m cells, so there are more and smaller pieces (the 95th centile 272 -> 156 KB); the
+streamer loads two a frame. What a frame draws goes down: the numbers are in the record.
+
 2026-12-03: recorded s_-7_-4 at 27 nodes, 18 pieces and 163400 bytes (up from 23, 16
 and 149594). Vizja Park's perimeter adds a landmark body and shape, and its INFO card
 activates the landmark guard for the nearby fence, adding a hard fence body and shape.
@@ -160,6 +165,16 @@ both flights' feet and the fountain in the ground's 2 m (1 m at the fountain and
 instead of the 10 m grid, which is what removes the 1.4 m mound over the doors. Loaded once with the sector;
 one mesh in the existing ground piece, nothing is duplicated or baked twice.
 
+2026-12-22, missing real buildings (PR #1900): s_-3_3 1047620 (Nowowiejska 37A, +10.6 % against a
+fresh bake of main d9c77f9) and s_4_-5 525050 (Kawęczyńska 16A tram depot, +17.7 %) recorded in bytes
+only; nodes and pieces equal main's bake in every sector, so no new draw calls. The two sites' walls,
+windows and roofs join the sector's existing landmark meshes.
+
+2026-12-23, Dworzec Wileński (PR #1938): s_1_-5 recorded in bytes only, 3169246 (up from 2832540, +12 %,
+CI's own bake). Galeria Wileńska's west end in its real tiers, the block at Cyryla i Metodego 4 and the
+metro's glass entrances join the sector's existing landmark and prop meshes, so no new nodes or pieces;
+the view at the crossing went from 134 to 136 draw calls.
+
 Usage:
   python3 -I tools/check_sector_weight.py              compare (exit 0 OK, 1 heavier/new, 2 no bake)
   python3 -I tools/check_sector_weight.py --record     write the bake's numbers as the new record
@@ -167,6 +182,10 @@ Usage:
   [--weights PATH] [--record-file PATH]                other files (tests)
 
 Prints `check_sector_weight: OK` or `check_sector_weight: FAIL ...`, and a `counts:` line.
+
+2026-12-23, Fabryka Norblina rebuilt whole (PR #1941): s_-5_0 2917603 bytes (up from 2566762, +14 %),
+59 nodes and 43 pieces (58, 42). The two office blocks and the old works are 19747 triangles in the
+sector's one landmark mesh; the probe on the crossing counts 137 draw calls before and after by day.
 """
 import json
 import os

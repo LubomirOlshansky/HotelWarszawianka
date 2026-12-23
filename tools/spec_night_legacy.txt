@@ -8,7 +8,6 @@ anna.md
 archikatedra.md
 archiwum_agad.md
 arkadia.md
-asp37.md
 ateneum.md
 auditorium_maximum.md
 augustyn.md
@@ -54,11 +53,9 @@ dzieciatka.md
 dzielnica19.md
 elektrownia.md
 elzbietanki.md
-eon41.md
 faustyna_klasztor.md
 feniks.md
 filharmonia.md
-flisac.md
 florian.md
 foksal.md
 forest.md
@@ -84,7 +81,6 @@ kaplica_lucka.md
 kapucyni.md
 kapucyni_klasztor.md
 karol.md
-karowa18a.md
 kaskada.md
 katedra_polowa.md
 kazimierzowski.md
@@ -175,7 +171,6 @@ potocki.md
 powstancow_ramp.md
 powszechny.md
 praga_okrzei_row.md
-prezydencki.md
 prosta28.md
 prosta32.md
 prosta_office.md
@@ -188,7 +183,6 @@ rodziny_maryi_pawilon.md
 rondo-dmowskiego.md
 rondo1.md
 rynek.md
-sad_najwyzszy.md
 sad_okregowy.md
 sala_faustyny.md
 saski.md
@@ -220,7 +214,6 @@ tarasy.md
 targowa33a.md
 teatr.md
 teatr_polski.md
-teresy.md
 tides.md
 torwar.md
 towarowa22.md
@@ -240,7 +233,6 @@ varso_place.md
 vitkac.md
 wcf.md
 wedel.md
-wiadukt_markiewicza.md
 wiecha.md
 wiecha_swieta.md
 wiejska_row.md

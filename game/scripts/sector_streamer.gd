@@ -144,10 +144,12 @@ var _focus := Vector3.INF
 var _quitting := false
 ## The main thread waits for the worker (a sector needed at once): no more gates.
 var _rush := false
-## Pieces the worker loads before it waits at the gate: 1, or URGENT_PIECES while a sector in the
+## Pieces the worker loads before it waits at the gate: CALM_PIECES (two since ADR-0053 cut the big
+## meshes in smaller ones: about as many bytes a frame as one was), or URGENT_PIECES while a sector in the
 ## view isn't in yet (its proxy shows: better a busier frame than a longer gap).
-var _pieces_per_frame := 1
-const URGENT_PIECES := 4
+const CALM_PIECES := 2
+const URGENT_PIECES := 6
+var _pieces_per_frame := CALM_PIECES
 ## The loading fix: under the title screen nothing on screen can hitch, so a sector's pieces load
 ## this many a frame (main.gd sets `hurry` while the title shows).
 const HURRY_PIECES := 64
@@ -535,7 +537,7 @@ func update(focus: Vector3, car: Vector3, cam: Camera3D) -> void:
 	_jump_left = maxi(_jump_left - 1, 0)
 	var urgent := missing or first_waits or (_thread != null and _state.has(_task_key) \
 			and float(_state[_task_key].get("prio", FIRST_REST)) < FIRST_REST)
-	_pieces_per_frame = HURRY_PIECES if hurry else (URGENT_PIECES if urgent else 1)
+	_pieces_per_frame = HURRY_PIECES if hurry else (URGENT_PIECES if urgent else CALM_PIECES)
 	_check_abort(first_waits)
 	max_loaded = maxi(max_loaded, in_full)
 	var t1 := Time.get_ticks_usec()
@@ -986,6 +988,11 @@ func _start_adding(key: Vector2i, root: Node3D) -> void:
 	for c in root.get_children():
 		root.remove_child(c)
 		_drop_owner(c)
+		# A saved automatic name ("@MultiMeshInstance3D@2988") can be given again to a node added here in
+		# play. The engine does not look, and the sector forgets the first one: a row of parked cars
+		# stayed in the city after its sector had gone (check_offer_pairs.gd found it).
+		if str(c.name).begins_with("@"):
+			c.name = "part_%d" % queue.size()
 		queue.append(c)
 	# Colliders first: the car may be about to need them.
 	queue.sort_custom(func(a: Node, b: Node) -> bool: return a is StaticBody3D and not b is StaticBody3D)

@@ -5,8 +5,8 @@ extends Node3D
 ##
 ## What it does that the hand wiring did not:
 ##  - a place's static dressing (`Place.pour`) is merged here into ONE MeshInstance3D per map
-##    sector and shadow setting (`places_<cx>_<cz>`), in the actors' material, so dressing costs
-##    one draw call per sector however many places stand in it (before: one per place and, for
+##    CELL and shadow setting (`places_<cx>_<cz>`), in the actors' material, so dressing costs
+##    one draw call per cell however many places stand in it (before: one per place and, for
 ##    street_details, park_details and Tamka, one per 256 m cell of their own);
 ##  - every row has a triangle budget and a count of the draw items of its own it may add
 ##    (`own`: a mesh with its own material, a mover), which check_places.gd holds it to.
@@ -21,13 +21,17 @@ const Models := preload("res://scripts/models.gd")
 const Place := preload("res://scripts/place.gd")
 const Weather := preload("res://scripts/weather.gd")
 
-## The merge cell: a map sector (512 m). Both city paths use the same cells, so the merged
-## meshes are the same on the runtime build and the prebuilt sectors.
-const CELL := MapBuilderRef.SECTOR
+## The merge cell: a quarter of a map sector (2026-12-22, graphics.md "Tiles"; a whole one before
+## sent some 40,000 triangles off the screen in the main pass and again in the shadows). Both city paths use
+## the same cells, so the merged meshes are the same on the runtime build and the prebuilt sectors.
+const CELL := MapBuilderRef.INSTANCE_CELL
 
 ## One row per place, in the order the places were built by hand (Tamka last):
 ##   key    short id (the log line, the check's facts)
-##   script the place script (extends place.gd), loaded here at build time
+##   script the place script (extends place.gd), a preload: loaded with the rest of the game's code.
+##          Loaded one by one at build time, each place made the engine parse models.gd, props.gd and
+##          place.gd again (it drops a parsed file when nothing that is loading holds it): 30 times,
+##          half of this step's time (2026-12-22). A `study` row, which players never see, keeps its path
 ##   node   the node's name under "Places"
 ##   tris   the triangle budget of everything the place makes, poured and own (measured on
 ##          check_places' flat stub map and on the real city, plus about 20 %: raise on purpose only)
@@ -35,44 +39,48 @@ const CELL := MapBuilderRef.SECTOR
 ##   solo   optional: the `--solo=` site keys the place is still built for (every other place is
 ##          skipped while a solo site is set)
 const TABLE: Array[Dictionary] = [
-	{"key": "first_scene", "script": "res://scripts/first_scene.gd", "node": "FirstScene", "tris": 19800, "own": 0},
-	{"key": "skwer_zlota", "script": "res://scripts/skwer_zlota.gd", "node": "SkwerZlota", "tris": 5300, "own": 0},
-	{"key": "centralny_ramp", "script": "res://scripts/centralny_ramp.gd", "node": "CentralnyRamp", "tris": 5900, "own": 0},
-	{"key": "centralna_north", "script": "res://scripts/centralna_north.gd", "node": "CentralnaNorth", "tris": 7000, "own": 1},
-	{"key": "centralna_taxis", "script": "res://scripts/centralna_taxis.gd", "node": "CentralnaTaxis", "tris": 780, "own": 0},
-	{"key": "zbawiciela_night", "script": "res://scripts/zbawiciela_night.gd", "node": "ZbawicielaNight", "tris": 800, "own": 0},
-	{"key": "trasa_wz", "script": "res://scripts/trasa_wz.gd", "node": "TrasaWZ", "tris": 20300, "own": 0},
-	{"key": "patelnia", "script": "res://scripts/patelnia.gd", "node": "Patelnia", "tris": 19300, "own": 0},
-	{"key": "plac_pieciu_rogow", "script": "res://scripts/plac_pieciu_rogow.gd", "node": "PlacPieciuRogow", "tris": 10200, "own": 0},
-	{"key": "tarasy_screen", "script": "res://scripts/tarasy_screen.gd", "node": "TarasyScreen", "tris": 8, "own": 1},
-	{"key": "arkadia_screen", "script": "res://scripts/arkadia_screen.gd", "node": "ArkadiaScreen", "tris": 4, "own": 1},
-	{"key": "dtc_screen", "script": "res://scripts/dtc_screen.gd", "node": "DtcScreen", "tris": 4, "own": 1},
-	{"key": "spire_motion", "script": "res://scripts/spire_motion.gd", "node": "SpireMotion", "tris": 7300, "own": 2,
+	{"key": "first_scene", "script": preload("res://scripts/first_scene.gd"), "node": "FirstScene", "tris": 19800, "own": 0},
+	{"key": "skwer_zlota", "script": preload("res://scripts/skwer_zlota.gd"), "node": "SkwerZlota", "tris": 5300, "own": 0},
+	{"key": "centralny_ramp", "script": preload("res://scripts/centralny_ramp.gd"), "node": "CentralnyRamp", "tris": 5900, "own": 0},
+	{"key": "centralna_north", "script": preload("res://scripts/centralna_north.gd"), "node": "CentralnaNorth", "tris": 7000, "own": 1},
+	{"key": "centralna_taxis", "script": preload("res://scripts/centralna_taxis.gd"), "node": "CentralnaTaxis", "tris": 780, "own": 0},
+	{"key": "zbawiciela_night", "script": preload("res://scripts/zbawiciela_night.gd"), "node": "ZbawicielaNight", "tris": 800, "own": 0},
+	{"key": "trasa_wz", "script": preload("res://scripts/trasa_wz.gd"), "node": "TrasaWZ", "tris": 20300, "own": 0},
+	{"key": "patelnia", "script": preload("res://scripts/patelnia.gd"), "node": "Patelnia", "tris": 19300, "own": 0},
+	{"key": "plac_pieciu_rogow", "script": preload("res://scripts/plac_pieciu_rogow.gd"), "node": "PlacPieciuRogow", "tris": 10200, "own": 0},
+	{"key": "tarasy_screen", "script": preload("res://scripts/tarasy_screen.gd"), "node": "TarasyScreen", "tris": 8, "own": 1},
+	{"key": "arkadia_screen", "script": preload("res://scripts/arkadia_screen.gd"), "node": "ArkadiaScreen", "tris": 4, "own": 1},
+	{"key": "dtc_screen", "script": preload("res://scripts/dtc_screen.gd"), "node": "DtcScreen", "tris": 4, "own": 1},
+	{"key": "spire_motion", "script": preload("res://scripts/spire_motion.gd"), "node": "SpireMotion", "tris": 7300, "own": 2,
 			"solo": ["spire"]},
-	{"key": "street_details", "script": "res://scripts/street_details.gd", "node": "StreetDetails", "tris": 96200, "own": 0},
-	{"key": "ratusz_hub", "script": "res://scripts/ratusz_hub.gd", "node": "RatuszHub", "tris": 14000, "own": 0},
-	{"key": "furniture_dressing", "script": "res://scripts/furniture_dressing.gd", "node": "FurnitureDressing", "tris": 900, "own": 0},
-	{"key": "park_details", "script": "res://scripts/park_details.gd", "node": "ParkDetails", "tris": 142000, "own": 0},
-	{"key": "light_garden", "script": "res://scripts/light_garden.gd", "node": "LightGarden", "tris": 25000, "own": 1},
-	{"key": "pkin_hoardings", "script": "res://scripts/pkin_hoardings.gd", "node": "PkinHoardings", "tris": 6000, "own": 0},
-	{"key": "tamka", "script": "res://scripts/tamka.gd", "node": "Tamka", "tris": 138300, "own": 1},
-	{"key": "bulwar_food", "script": "res://scripts/bulwar_food.gd", "node": "BulwarFood", "tris": 2950, "own": 0},
-	{"key": "jarmark_rides", "script": "res://scripts/jarmark_rides.gd", "node": "JarmarkRides", "tris": 4500, "own": 1,
+	{"key": "street_details", "script": preload("res://scripts/street_details.gd"), "node": "StreetDetails", "tris": 96200, "own": 0},
+	{"key": "ratusz_hub", "script": preload("res://scripts/ratusz_hub.gd"), "node": "RatuszHub", "tris": 14000, "own": 0},
+	{"key": "furniture_dressing", "script": preload("res://scripts/furniture_dressing.gd"), "node": "FurnitureDressing", "tris": 900, "own": 0},
+	{"key": "park_details", "script": preload("res://scripts/park_details.gd"), "node": "ParkDetails", "tris": 142000, "own": 0},
+	{"key": "light_garden", "script": preload("res://scripts/light_garden.gd"), "node": "LightGarden", "tris": 25000, "own": 1},
+	{"key": "pkin_hoardings", "script": preload("res://scripts/pkin_hoardings.gd"), "node": "PkinHoardings", "tris": 6000, "own": 0},
+	{"key": "tamka", "script": preload("res://scripts/tamka.gd"), "node": "Tamka", "tris": 138300, "own": 1},
+	{"key": "bulwar_food", "script": preload("res://scripts/bulwar_food.gd"), "node": "BulwarFood", "tris": 2950, "own": 0},
+	{"key": "jarmark_rides", "script": preload("res://scripts/jarmark_rides.gd"), "node": "JarmarkRides", "tris": 4500, "own": 1,
 			"solo": ["jarmark"]},
-	{"key": "syrenka_plaza", "script": "res://scripts/syrenka_plaza.gd", "node": "SyrenkaPlaza", "tris": 4000, "own": 0},
-	{"key": "towarowa22_life", "script": "res://scripts/towarowa22_life.gd", "node": "Towarowa22Life", "tris": 20800, "own": 0,
+	{"key": "syrenka_plaza", "script": preload("res://scripts/syrenka_plaza.gd"), "node": "SyrenkaPlaza", "tris": 4000, "own": 0},
+	{"key": "norblin_lane", "script": preload("res://scripts/norblin_lane.gd"), "node": "NorblinLane", "tris": 31500, "own": 0,
+			"solo": ["norblin"]},
+	{"key": "towarowa22_life", "script": preload("res://scripts/towarowa22_life.gd"), "node": "Towarowa22Life", "tris": 20800, "own": 0,
 			"solo": ["towarowa22"]},
-	{"key": "spire_staff_door", "script": "res://scripts/spire_staff_door.gd", "node": "SpireStaffDoor", "tris": 1700, "own": 0},
-	{"key": "park_fontann", "script": "res://scripts/park_fontann.gd", "node": "ParkFontann", "tris": 11800, "own": 2},
-	{"key": "resort_terrace", "script": "res://scripts/resort_terrace.gd", "node": "ResortTerrace", "tris": 4800, "own": 0,
+	{"key": "spire_staff_door", "script": preload("res://scripts/spire_staff_door.gd"), "node": "SpireStaffDoor", "tris": 1700, "own": 0},
+	{"key": "park_fontann", "script": preload("res://scripts/park_fontann.gd"), "node": "ParkFontann", "tris": 11800, "own": 2},
+	{"key": "resort_terrace", "script": preload("res://scripts/resort_terrace.gd"), "node": "ResortTerrace", "tris": 4800, "own": 0,
 			"solo": ["resort"]},
-	{"key": "bankowy_east_strip", "script": "res://scripts/bankowy_east_strip.gd", "node": "BankowyEastStrip", "tris": 6400, "own": 0,
+	{"key": "bankowy_east_strip", "script": preload("res://scripts/bankowy_east_strip.gd"), "node": "BankowyEastStrip", "tris": 6400, "own": 0,
 			"solo": ["bankowy_east"]},
-	{"key": "blekitny_plaza", "script": "res://scripts/blekitny_plaza.gd", "node": "BlekitnyPlaza", "tris": 6400, "own": 0,
+	{"key": "wilenski_square", "script": preload("res://scripts/wilenski_square.gd"), "node": "WilenskiSquare", "tris": 11500, "own": 0},
+	{"key": "blekitny_plaza", "script": preload("res://scripts/blekitny_plaza.gd"), "node": "BlekitnyPlaza", "tris": 6400, "own": 0,
 			"solo": ["blekitny"]},
-	{"key": "mdm_square", "script": "res://scripts/mdm_square.gd", "node": "MdmSquare", "tris": 2400, "own": 0,
+	{"key": "mdm_square", "script": preload("res://scripts/mdm_square.gd"), "node": "MdmSquare", "tris": 2400, "own": 0,
 			"solo": ["mdm"]},
-	{"key": "deska_garden", "script": "res://scripts/deska_garden.gd", "node": "DeskaGarden", "tris": 1230, "own": 0,
+	{"key": "praga_campfire", "script": preload("res://scripts/praga_campfire.gd"), "node": "PragaCampfire", "tris": 2000, "own": 1},
+	{"key": "deska_garden", "script": preload("res://scripts/deska_garden.gd"), "node": "DeskaGarden", "tris": 1230, "own": 0,
 			"solo": ["deski"]},
 	# The fronts study (front_kit.gd): built only with --front-study (`study` rows wait for their flag).
 	{"key": "front_study", "script": "res://scripts/front_study.gd", "node": "FrontStudy", "tris": 9000, "own": 0,
@@ -108,7 +116,8 @@ func build(map: Node3D, ctx: Dictionary, solo_site := "") -> void:
 		if row.get("study", false) and str((ctx.get("logs", {}) as Dictionary).get(row["key"], "")) == "":
 			continue
 		var t0 := Time.get_ticks_usec()
-		var place := (load(row["script"]) as GDScript).new() as Node3D
+		var script: GDScript = row["script"] if row["script"] is GDScript else load(row["script"])
+		var place := script.new() as Node3D
 		place.name = row["node"]
 		place.set("map", map)
 		place.set("ctx", ctx)
@@ -154,7 +163,7 @@ func take_summer(arrays: Array, shadows: bool, sector_anchor: Vector2) -> void:
 	_poured.append([arrays, shadows, sector_anchor, true])
 
 
-## One MeshInstance3D per (sector, shadows): the poured arrays concatenated as they are (positions,
+## One MeshInstance3D per (cell, shadows): the poured arrays concatenated as they are (positions,
 ## normals, colours and both UV sets are copied value for value, so the actors' material reads
 ## exactly what it read before). Nothing is read back from the graphics chip.
 func _merge() -> void:

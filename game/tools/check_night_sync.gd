@@ -1,12 +1,13 @@
 extends SceneTree
 ## The night lighting's layers agree with its one clock (night system audit 2026-11-30, PR 1;
 ## docs/architecture/night.md). time_of_day.gd alone writes the shader globals `lights_on`,
-## `daylight`, `sky_colour`, `night_share`, `night_hours` and `night_sky`; the night's numbers live
+## `daylight`, `sky_colour`, `night_share`, `night_hours`, `night_sky` and the glass sky endpoints;
+## the night's numbers live
 ## in night_look.gd (NightLook, PR 2). The layers below the clock (shaders, the builder, the sheet
 ## tools) may still copy a few of them, and this check holds every copy to the table's own value,
 ## read from NightLook or parsed from the files rather than written here, so a retune of the table
 ## fails the check until the copies follow it. No map, no renderer.
-##   a. one writer: `global_shader_parameter_set` of the six globals only in time_of_day.gd, and
+##   a. one writer: `global_shader_parameter_set` of the globals only in time_of_day.gd, and
 ##      time_of_day.gd sets each of them
 ##   b. the Evening base has no copies: building.gdshader defines HOUR_SHARE as `night_hours`, no
 ##      shader divides `night_share` by a number or writes the Evening's three shares in a row,
@@ -18,7 +19,7 @@ extends SceneTree
 ##      `dusk` row passes `dusk` and its `dead` row `dead`; and a fixed look started without
 ##      --clock= pins its own phase (time_of_day.gd fixed_phase: Dusk the dusk, Dawn the dawn, Night
 ##      and Day the Evening)
-##   d. a .gdshader that uses one of the six names includes night.gdshaderinc (directly or through
+##   d. a .gdshader that uses one of these names includes night.gdshaderinc (directly or through
 ##      another include) or declares that name `global uniform`, never a plain `uniform`
 ##   e. a shader that rolls lit windows reads the night clock: `night_share`, or `night_hours`
 ##      (time_of_day.gd, the one writer, derives it from night_share; map_edge.gdshader reads it
@@ -35,13 +36,21 @@ extends SceneTree
 ##      Gameplay also uses `is_night()` in place of testing the clock's fixed Night mode.
 ##   i. every glass roof's albedo fades with the clock's light level through sunset.
 ##   j. buildings, actors and foliage fade their cloud shade in rain and skip it at night.
+##   k. A2 glass uses the graded linear sky, caps the added pane luminance and keeps navy in range.
 ## The clock rules' helpers read text only; `_selftest` feeds them broken text first and fails the check
 ## when a rule would not fire. Prints `check_night_sync: OK`, else what failed, and exits 0 / 1.
 ##   godot --headless --path game --script res://tools/check_night_sync.gd
 
 const TOD := preload("res://scripts/time_of_day.gd")
+const Models := preload("res://scripts/models.gd")
+const Traffic := preload("res://scripts/traffic.gd")
+const Access := preload("res://scripts/access.gd")
+const LANDMARKS := preload("res://scripts/landmarks.gd")
+const SKYLINE := preload("res://scripts/landmarks/skyline.gd")
 const SELF := "res://tools/check_night_sync.gd"
-const GLOBALS := ["lights_on", "daylight", "sky_colour", "night_share", "night_hours", "night_sky"]
+const GLASS_SKY := ["glass_sky_top", "glass_sky_bottom"]
+const GLOBALS := ["lights_on", "daylight", "sky_colour", "night_share", "night_hours", "night_sky",
+		"glass_sky_top", "glass_sky_bottom"]
 const BUILDING := "res://shaders/building.gdshader"
 const NIGHT_INC := "res://shaders/night.gdshaderinc"
 const BUILDER := "res://scripts/map_builder.gd"
@@ -117,6 +126,10 @@ func _init() -> void:
 	_fails.append_array(predicate_problems(game_scripts, PREDICATES))
 	_check_glass_roof(shaders[BUILDING.get_file()])
 	_check_cloud_shade(shaders, incs)
+	_check_beacon(scripts, shaders["actor.gdshader"])
+	_check_fire_lights()
+	_check_room_colour(shaders[BUILDING.get_file()])
+	_check_glass_sky(shaders[BUILDING.get_file()], incs[NIGHT_INC])
 	for n in _notes:
 		print("  note: " + n)
 	if _fails.is_empty():
@@ -127,6 +140,106 @@ func _init() -> void:
 			print("  " + f)
 		print("check_night_sync: %d failed" % _fails.size())
 		quit(1)
+
+func _check_beacon(scripts: Dictionary, actor: String) -> void:
+	var writer := RegEx.create_from_string('global_shader_parameter_set\\s*\\(\\s*&?"emergency_lights"')
+	var owners: Array[String] = []
+	for f: String in scripts:
+		for write in writer.search_all(_gd_code(scripts[f])):
+			owners.append(f.get_file())
+	if owners != ["models.gd"] or _project_global("emergency_lights", TYPE_VECTOR4) != Vector4.ZERO:
+		_fails.append("emergency_lights needs one writer and a dark vec4 default")
+	if not actor.contains("global uniform vec4 emergency_lights") or not actor.contains("emergency_lights.x : emergency_lights.y") \
+			or not scripts["res://scripts/police.gd"].contains("Models.emergency_lights"):
+		_fails.append("lenses and pools must consume the same sampled beacon channels")
+	for pattern: int in Models.Beacon.values():
+		_check_beacon_pattern(pattern)
+		Models.set_emergency_pattern(pattern)
+		for fps in [30, 40, 60]:
+			var clock := Models.new()
+			var dt := 1.0 / float(fps)
+			for frame in range(1, fps * 8 + 1):
+				clock.advance_beacon(dt)
+				var sample := Models.emergency_sample(float(frame) / fps, pattern, false)
+				if not Models.emergency_lights.is_equal_approx(sample):
+					_fails.append("beacon %d differs at %d FPS, frame %d" % [pattern, fps, frame])
+					break
+	var paused_clock := Models.new()
+	paused_clock.advance_beacon(Models.BEACON_WRAP - 0.01)
+	paused_clock.advance_beacon(0.02)
+	var wrapped := Models.emergency_lights
+	paused_clock.advance_beacon(0.0)
+	if not is_equal_approx(paused_clock._beacon_time, 0.01) or not wrapped.is_equal_approx(Models.emergency_lights):
+		_fails.append("beacon clock drifted at wrap or during a zero-delta frame")
+	Access.calm = true
+	Access.push_lights()
+	if not paused_clock.refresh_beacon_access() or not Models.emergency_lights.is_equal_approx(Vector4(0.5, 0.5, 0.5, 0.65)) \
+			or paused_clock.refresh_beacon_access():
+		_fails.append("paused beacon needs one refresh when Calm changes")
+	Access.calm = false
+	Access.push_lights()
+	if not paused_clock.refresh_beacon_access() or not wrapped.is_equal_approx(Models.emergency_lights) \
+			or not is_equal_approx(paused_clock._beacon_time, 0.01):
+		_fails.append("paused beacon must resume the same flash phase after Calm")
+	Models.set_emergency_pattern(Models.PRODUCTION_BEACON)
+
+
+func _check_fire_lights() -> void:
+	var expected := {0.0: 10, 0.5: 10, 2.0: 4, 2.5: 4, 4.0: 6, 4.5: 6, 6.0: 2, 6.5: 2}
+	for rich in [false, true]:
+		var fire := Traffic._night_bus_shape(Models.BUS_FIRE, rich)
+		var phases := {}
+		for i in range(0, fire.pos.size(), 3):
+			if fire.pos[i] == fire.pos[i + 1]:
+				continue
+			var uv := fire.uv[i]
+			if uv.x == Models.LIT_SIGN:
+				_fails.append("fire engine submitted a destination sign")
+			if uv.x == Models.BLINK:
+				if uv.y < 6.0 and fire.col[i] != Models.BEACON_BLUE:
+					_fails.append("fire engine's emergency lenses must stay blue")
+				phases[uv.y] = int(phases.get(uv.y, 0)) + 1
+		if phases != expected or Traffic.body_alpha(Traffic.Kind.BUS, Models.BUS_FIRE, true) != Models.BUS_FIRE + 8:
+			_fails.append("fire engine lost a roof, auxiliary or reflective light channel")
+
+
+func _check_beacon_pattern(pattern: int) -> void:
+	var starts := Vector3i.ZERO
+	var was := Models.emergency_sample(-1.0 / 240.0, pattern, false)
+	var energy := 0.0
+	for frame in 8 * 240:
+		var t := float(frame) / 240.0
+		var sample := Models.emergency_sample(t, pattern, false)
+		var calm := Models.emergency_sample(t, pattern, true)
+		if not sample.is_finite() or sample.x < 0.0 or sample.y < 0.0 or sample.z < 0.0 or sample.w < 0.0 \
+				or sample.x + sample.y > 1.00001 or sample.z > 1.0 or sample.w > 0.65 \
+				or not calm.is_equal_approx(Vector4(0.5, 0.5, 0.5, 0.65)) \
+				or not sample.is_equal_approx(Models.emergency_sample(t + Models.BEACON_WRAP, pattern, false)):
+			_fails.append("beacon %d violates the gain, Calm or wrap invariant at %.4f s" % [pattern, t])
+			return
+		if pattern == Models.Beacon.BLUE and not is_equal_approx(sample.x + sample.y, 1.0):
+			_fails.append("Blue's combined roof gain dips during the crossfade at %.4f s" % t)
+			return
+		for channel in 3:
+			if sample[channel] > 0.00001 and was[channel] <= 0.00001:
+				starts[channel] += 1
+		energy += sample.x + sample.y
+		was = sample
+	var cycles := [20, 16, 10][pattern] as int
+	if starts != Vector3i(cycles, cycles, 12) or energy / (8 * 240) < 0.55:
+		_fails.append("beacon %d has the wrong group cadence or too little roof illumination" % pattern)
+	if pattern == Models.Beacon.BLUE:
+		var handoff := Models.emergency_sample(0.25, pattern, false)
+		var wrap := Models.emergency_sample(0.0, pattern, false)
+		if not is_equal_approx(handoff.x, 0.5) or not is_equal_approx(wrap.x, 0.5) \
+				or not is_equal_approx(Models.emergency_sample(0.23, pattern, false).x, 1.0) \
+				or not is_zero_approx(Models.emergency_sample(0.27, pattern, false).x):
+			_fails.append("Blue must crossfade over 40 ms at each handoff")
+	if pattern == Models.Beacon.GROUP:
+		var early := Models.emergency_sample(0.10, pattern, false)
+		var late := Models.emergency_sample(0.22, pattern, false)
+		if late.x <= 0.0 or late.x >= early.x or late.w * late.x <= early.w * early.x:
+			_fails.append("Group must shift weight from a continuously lit roof to the auxiliary modules")
 
 
 ## Both roof albedo paths must blend with the live clock, or the glass jumps at sunset.
@@ -154,6 +267,108 @@ func _check_cloud_shade(shaders: Dictionary, incs: Dictionary) -> void:
 		"(?s)amount \\* sun \\* \\(1\\.0 - rain_amount\\).*?if \\(weight <= 0\\.0\\)\\s*\\{\\s*return 1\\.0;\\s*\\}").search(helper)
 	if gate == null or helper.find("cloud_shadow(") < gate.get_end():
 		_fails.append("common.gdshaderinc: cloud shade must fade with rain and return before sampling when its weight is zero")
+
+
+func _check_glass_sky(shader: String, inc: String) -> void:
+	var day := TOD.glass_sky_gradient(TOD.LOOKS[TOD.DAY])
+	for i in GLASS_SKY.size():
+		var name: String = GLASS_SKY[i]
+		if not _near3(day[i], _project_global(name, TYPE_VECTOR3)):
+			_fails.append("project.godot %s must match the linear daytime glass sky" % name)
+		if not _shader_code(inc).contains("global uniform vec3 %s;" % name):
+			_fails.append("night.gdshaderinc must declare %s as a global vec3" % name)
+	var src := _shader_code(shader)
+	var pane_lift := RegEx.create_from_string("const float GLASS_PANE_LIFT = ([0-9.]+);").search(src)
+	var base_at := src.find("float base_pane_y = dot(c, LUMA);")
+	var limit_at := src.find("float max_pane_lift = base_pane_y * GLASS_PANE_LIFT;\n"
+			+ "\t\tfloat lift_limit = clamp(base_pane_y + max_pane_lift - dot(c, LUMA), 0.0, max_pane_lift);")
+	var cap_at := src.find("float reflection_y = dot(reflection, LUMA);\n"
+			+ "\t\treflection *= lift_limit * inversesqrt(max(lift_limit * lift_limit + reflection_y * reflection_y, 0.00000001));")
+	var split_at := src.find("vec3 reflected_albedo = reflection * (1.0 - share);")
+	# Check the bound before the albedo/emission split. The rendered face average also
+	# depends on lighting, grading and the subpixel coverage of the metal trim.
+	var caps_before_split := base_at >= 0 and base_at < limit_at and limit_at < cap_at and cap_at < split_at
+	if pane_lift == null or float(pane_lift.get_string(1)) <= 0.0 or float(pane_lift.get_string(1)) > 0.15 or not caps_before_split:
+		_fails.append("building.gdshader: A2 must cap the total linear pane lift at 15% before splitting it")
+	var optics_row := RegEx.create_from_string("GLASS_OPTICS\\[4\\]\\s*=\\s*vec4\\[4\\]\\(\\s*vec4\\(([^)]*)\\)").search(src)
+	var tint_rows := RegEx.create_from_string(
+		"GLASS_TINT\\[4\\]\\s*=\\s*vec3\\[4\\]\\(\\s*vec3\\(([^)]*)\\),\\s*vec3\\(([^)]*)\\)").search(src)
+	var limits := RegEx.create_from_string(
+		"GLASS_NAVY_BASE_Y = ([0-9.]+);\\s*const float GLASS_NAVY_REFLECTION_Y = ([0-9.]+);").search(src)
+	if optics_row == null or tint_rows == null or limits == null:
+		_fails.append("building.gdshader: missing pilot glass optics, tints or navy luminance limits")
+		return
+	var optics := _floats(optics_row.get_string(1))
+	var navy_tint := _floats(tint_rows.get_string(1))
+	var q22_tint := _floats(tint_rows.get_string(2))
+	if navy_tint.size() != 3 or q22_tint.size() != 3:
+		_fails.append("building.gdshader: invalid pilot glass tints")
+		return
+	if optics.size() != 4 or not (0.0 < optics[0] and optics[0] <= optics[1] and optics[1] <= 1.0) \
+			or optics[2] < 0.0 or optics[2] > 1.0 or optics[3] < 0.0 or optics[3] > 1.0:
+		_fails.append("building.gdshader: invalid navy facing, grazing, skyline or emission weights")
+	var base_max := float(limits.get_string(1))
+	var reflection_max := float(limits.get_string(2))
+	if reflection_max <= 0.0 or base_max + reflection_max > 0.140001:
+		_fails.append("building.gdshader: add the navy reflection within the clear-day pane luminance limit")
+	var base_colours := {"cosmopolitan": SKYLINE.CS_GLASS}
+	for spec: Dictionary in LANDMARKS.TOWERS:
+		if spec["key"] in ["spire", "unit", "skyliner"]:
+			base_colours[spec["key"]] = Color(spec["glass"])
+	for grade: String in Grades.SETTING:
+		var looks := TOD.build_looks(grade, -35.0)
+		for mode: int in [TOD.DUSK, TOD.NIGHT]:
+			var sky := TOD.glass_sky_gradient(looks[mode])
+			if not _near3(sky[0], TOD._linear3(looks[mode]["sky_top"])) \
+					or not _near3(sky[1], TOD._linear3(looks[mode]["sky_bottom"])):
+				_fails.append("%s: glass sky must reach the graded %s endpoints" % [grade, TOD.NAMES[mode]])
+		var endpoints := TOD.glass_sky_gradient(looks[TOD.DAY])
+		var luma := Vector3(0.2126, 0.7152, 0.0722)
+		for endpoint: Vector3 in endpoints:
+			var navy_sky := endpoint * Vector3(navy_tint[0], navy_tint[1], navy_tint[2])
+			var q22_sky := endpoint * Vector3(q22_tint[0], q22_tint[1], q22_tint[2])
+			if not (navy_sky.z > navy_sky.y and navy_sky.y > navy_sky.x):
+				_fails.append("%s: the navy sky contribution must keep B > G > R" % grade)
+			if not (q22_sky.z > q22_sky.y and q22_sky.y > q22_sky.x):
+				_fails.append("%s: Q22's sky contribution must support the blue-grey base" % grade)
+		for key: String in base_colours:
+			var base := TOD._linear3(base_colours[key])
+			# Before lighting, the pane mixes with the legacy sky, then takes the worst
+			# mirror ripple (0.9) and panel variation (0.97). Its A2 lift is non-negative.
+			var low := minf(base_max, minf(base.dot(luma), (endpoints[0] * 0.45).dot(luma)) * 0.9 * 0.97)
+			if low < 0.025 or not (base.z > base.y and base.y > base.x):
+				_fails.append("%s/%s: clear-day navy pane Y or B > G > R is out of range" % [grade, key])
+
+
+## The emitted office colour has headroom at its brightest ceiling for both lamp temperatures.
+func _check_room_colour(shader: String) -> void:
+	var code := _shader_code(shader)
+	var gain := RegEx.create_from_string("const float ROOM_GAIN = ([0-9.]+);").search(code)
+	var cool := RegEx.create_from_string("TOWER_COOL = vec3\\(([^)]*)\\)").search(code)
+	var warm := RegEx.create_from_string("WARM_PALE = vec3\\(([^)]*)\\)").search(code)
+	if gain == null or cool == null or warm == null \
+			or not code.contains("mix(TOWER_COOL, WARM_PALE, step(0.8, pick))") \
+			or not code.contains("ROOM_GAIN * mix(0.78, 1.12, intensity) * ceiling") \
+			or not code.contains("float ceiling = mix(0.60, 1.0, smoothstep(0.15, 0.95, y));"):
+		_fails.append("building.gdshader: office rooms need the 80/20 tones, run variation and ceiling gradient")
+		return
+	var c := _floats(cool.get_string(1))
+	var w := _floats(warm.get_string(1))
+	if c.size() != 3 or w.size() != 3:
+		_fails.append("building.gdshader: invalid office room palette")
+		return
+	var peak := float(gain.get_string(1)) * 1.12
+	if peak <= 0.0 or peak * maxf(c[2], w[0]) > 0.60:
+		_fails.append("building.gdshader: office room emission needs at least 0.4 linear headroom")
+	if not (c[0] < c[1] and c[1] < c[2] and w[0] > w[1] and w[1] > w[2]):
+		_fails.append("building.gdshader: keep distinct cool and warm office pane colours")
+	for binding in ["float office_run = float(subcode == 0.375);", "float ranks = mix(32.0, 64.0, office_run);",
+			"max(office_run, float(subcode == 0.25))) * on;",
+			"glow = mix(TOWER_DARK_GLOW * lights_on, occupied_colour", "ncol = mix(occupied_colour(", "room_col = occupied_colour(occupied.y, occupied.z, 1.0, 1.0, 0.0);",
+			"+ occupied_colour(room.y, room.z, fy, office, hotel) * room.x * (glass + spill);"]:
+		if not code.contains(binding):
+			_fails.append("building.gdshader: a refined room path lost its colour or occupancy mask")
+			break
 
 
 ## a. Every call that sets one of the night globals outside `owner` ("file: name"), and every one of

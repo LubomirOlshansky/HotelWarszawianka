@@ -80,8 +80,13 @@ void vertex() {
 	street = UV2;
 	layer = UV.y;
 	vec4 view = MODELVIEW_MATRIX * vec4(VERTEX, 1.0);
-	view.z += max(UV.x, layer == 23.0 ? LOT_PAINT_BIAS : 0.0);
+	float bias = max(UV.x, layer == 23.0 ? LOT_PAINT_BIAS : 0.0);
+	// Through a street-level lens (eye_view.gd) a shifted layer would slide on the screen, so the bias
+	// goes on the depth alone, as a share of it: the same few centimetres of lift near and far.
+	float lens = 1.0 - PROJECTION_MATRIX[3].w;
+	view.z += bias * (1.0 - lens);
 	POSITION = PROJECTION_MATRIX * view;
+	POSITION.z *= 1.0 + 0.18 * bias * lens;
 }
 
 // The lamps on the river (F, 2026-11-15: "the lighting of the bridge and the water"): each lamp
@@ -305,25 +310,62 @@ vec3 wz_frame(vec2 wp) {
 // viaduct's west end over Wiadukt Markiewicza, round the loop, through the two arches and down to
 // the bend at the escarpment's foot, the carriageway is granite setts in segmental arcs (the
 // "fish scale" the 2006-07 restoration found under the asphalt; Mapillary 2019-2025), the paint
-// kept (the double line under the arches). Four lines of the map (KR_LINE, as WZ_LINE: x, z, the
-// setts' half width; a 0 starts a line square, a negative half breaks it from the next), drawn by
-// the W-Z slip roads' setts. The box test keeps the cost off every other fragment.
-const vec4 KR_BOX = vec4(-363.0, -270.0, -990.0, -879.0);   // x0, x1, z0, z1
-const int KR_N = 52;
-const vec3 KR_LINE[52] = vec3[52](
-	vec3(-337.6, -934.8, 0.00), vec3(-337.6, -934.8, 3.40), vec3(-348.8, -945.9, 3.40), vec3(-357.4, -958.5, 3.40),
-	vec3(-358.4, -964.1, 3.40), vec3(-357.5, -970.0, 3.40), vec3(-352.7, -977.3, 3.40), vec3(-347.3, -981.7, 3.40),
-	vec3(-340.7, -984.0, 3.40), vec3(-337.2, -984.2, 3.40), vec3(-329.8, -982.5, 3.40), vec3(-323.7, -978.1, 3.40),
-	vec3(-321.3, -975.2, 3.40), vec3(-301.0, -938.4, 3.40), vec3(-299.1, -933.5, 3.40), vec3(-298.5, -928.1, 3.40),
-	vec3(-300.0, -921.6, 3.40), vec3(-305.8, -913.1, 3.40), vec3(-314.5, -905.8, 3.40), vec3(-327.0, -900.2, 3.40),
-	vec3(-335.0, -899.3, 3.40), vec3(-344.1, -902.3, 3.40), vec3(-349.7, -907.2, 3.40), vec3(-355.8, -916.1, 3.40),
-	vec3(-355.8, -916.1, -1.00), vec3(-337.6, -934.8, 0.00), vec3(-337.6, -934.8, 2.90), vec3(-325.2, -911.4, 2.90),
-	vec3(-316.1, -889.9, 2.90), vec3(-312.5, -885.6, 2.90), vec3(-309.8, -884.6, 2.90), vec3(-304.5, -884.5, 2.90),
-	vec3(-299.2, -886.8, 2.90), vec3(-288.9, -896.2, 2.90), vec3(-282.9, -907.2, 2.90), vec3(-282.9, -907.2, -1.00),
-	vec3(-282.9, -907.2, 0.00), vec3(-282.9, -907.2, 2.90), vec3(-288.9, -906.7, 2.90), vec3(-296.3, -908.2, 2.90),
-	vec3(-312.8, -920.9, 2.90), vec3(-337.6, -934.8, 2.90), vec3(-337.6, -934.8, -1.00), vec3(-293.0, -974.5, 0.00),
-	vec3(-293.0, -974.5, 3.75), vec3(-280.4, -949.5, 3.75), vec3(-276.0, -935.1, 3.75), vec3(-275.5, -925.3, 3.75),
-	vec3(-276.3, -921.6, 3.75), vec3(-279.9, -912.2, 3.75), vec3(-282.9, -907.2, 3.75), vec3(-282.9, -907.2, -1.00));
+// kept (the double line under the arches). The map's lines (KR_LINE, as WZ_LINE: x, z, the setts'
+// half width; printed by tools/karowa_road.py --setts, its --check compares), drawn by the W-Z slip
+// roads' setts. The box test keeps the cost off every other fragment, and the lines are cut into parts
+// with a box each (KR_PART: first point, last point, metres along where it starts): a pixel on the
+// setts measures about 7 of the 65 pieces, 15 at most.
+const vec4 KR_BOX = vec4(-363.0, -270.0, -990.0, -878.0);   // x0, x1, z0, z1
+const int KR_PARTS = 20;
+const vec3 KR_LINE[72] = vec3[72](
+	vec3(-337.6, -934.8, 5.25), vec3(-348.8, -945.9, 5.25), vec3(-356.2, -955.9, 5.25), vec3(-357.3, -958.5, 5.18),
+	vec3(-357.8, -964.1, 4.87), vec3(-356.7, -969.7, 4.70), vec3(-355.6, -972.3, 4.70), vec3(-352.1, -976.7, 4.70),
+	vec3(-349.7, -979.2, 4.70), vec3(-346.9, -981.0, 4.70), vec3(-340.6, -983.2, 4.70), vec3(-337.2, -983.4, 4.70),
+	vec3(-333.6, -982.9, 4.70), vec3(-330.1, -981.8, 4.70), vec3(-327.0, -979.9, 4.70), vec3(-324.3, -977.5, 4.70),
+	vec3(-322.0, -974.8, 4.70), vec3(-303.7, -941.6, 4.83), vec3(-301.4, -938.2, 5.14), vec3(-299.2, -933.5, 5.51),
+	vec3(-298.5, -928.1, 5.60), vec3(-300.0, -921.6, 5.60), vec3(-301.7, -918.5, 5.60), vec3(-305.8, -913.1, 5.60),
+	vec3(-311.5, -907.9, 5.60), vec3(-314.5, -905.8, 5.60), vec3(-318.8, -903.4, 5.60), vec3(-327.0, -900.2, 5.60),
+	vec3(-335.0, -899.3, 5.60), vec3(-341.3, -900.8, 5.31), vec3(-344.1, -902.3, 5.02), vec3(-346.8, -904.0, 4.68),
+	vec3(-349.7, -907.2, 4.20), vec3(-355.8, -916.1, 3.50), vec3(-337.6, -934.8, 3.00), vec3(-325.2, -911.4, 3.00),
+	vec3(-316.1, -889.9, 3.00), vec3(-314.4, -887.3, 3.01), vec3(-312.5, -885.6, 3.01), vec3(-309.8, -884.6, 3.03),
+	vec3(-304.5, -884.5, 3.05), vec3(-299.2, -886.8, 3.09), vec3(-294.0, -890.8, 3.13), vec3(-288.9, -896.2, 3.17),
+	vec3(-286.1, -900.3, 3.19), vec3(-282.9, -907.2, 3.20), vec3(-282.9, -907.2, 3.20), vec3(-288.9, -906.7, 3.12),
+	vec3(-293.6, -907.1, 3.02), vec3(-296.3, -908.2, 3.00), vec3(-312.8, -920.9, 3.00), vec3(-337.6, -934.8, 3.00),
+	vec3(-282.1, -948.6, 5.10), vec3(-279.0, -940.2, 5.10), vec3(-277.9, -934.8, 5.10), vec3(-277.4, -925.5, 5.10),
+	vec3(-279.0, -918.8, 5.10), vec3(-281.6, -913.1, 5.10), vec3(-284.5, -908.2, 5.10), vec3(-334.5, -934.5, 1.50),
+	vec3(-325.8, -925.4, 5.50), vec3(-321.3, -919.4, 8.50), vec3(-316.7, -921.6, 4.20), vec3(-320.4, -918.2, 4.20),
+	vec3(-324.6, -915.6, 4.20), vec3(-287.0, -911.9, 6.80), vec3(-290.7, -906.1, 6.80), vec3(-295.7, -900.1, 6.80),
+	vec3(-301.5, -894.9, 6.80), vec3(-308.0, -890.5, 6.80), vec3(-315.0, -887.1, 6.80), vec3(-320.6, -885.2, 6.80));
+const vec4 KR_PART_BOX[20] = vec4[20](
+	vec4(-362.7, -332.2, -963.9, -929.4), vec4(-363.1, -346.8, -982.0, -953.2), vec4(-356.9, -332.4, -988.2, -971.9), vec4(-342.0, -322.2, -988.2, -975.1),
+	vec4(-332.2, -296.2, -985.1, -933.0), vec4(-307.4, -292.8, -943.9, -912.8), vec4(-320.2, -296.0, -924.2, -900.1), vec4(-347.0, -308.8, -911.5, -893.6),
+	vec4(-361.2, -335.9, -921.5, -895.4), vec4(-340.7, -311.3, -937.9, -884.2), vec4(-317.6, -296.0, -890.5, -881.3), vec4(-302.5, -279.6, -910.5, -883.5),
+	vec4(-296.9, -279.6, -910.5, -903.4), vec4(-340.7, -290.5, -937.9, -904.0), vec4(-287.3, -272.2, -953.8, -920.3), vec4(-289.7, -272.2, -930.7, -903.0),
+	vec4(-343.1, -312.7, -943.1, -910.8), vec4(-328.9, -312.4, -925.9, -911.3), vec4(-308.4, -280.1, -918.8, -888.0), vec4(-327.5, -294.6, -901.8, -878.3));
+const vec3 KR_PART[20] = vec3[20](
+	vec3(0.0, 3.0, 0.00), vec3(3.0, 7.0, 31.03), vec3(7.0, 11.0, 50.81), vec3(11.0, 14.0, 67.68),
+	vec3(14.0, 18.0, 78.62), vec3(18.0, 22.0, 127.79), vec3(22.0, 25.0, 148.63), vec3(25.0, 29.0, 166.79),
+	vec3(29.0, 33.0, 195.04), vec3(34.0, 37.0, 242.61), vec3(37.0, 41.0, 295.55), vec3(41.0, 45.0, 312.06),
+	vec3(46.0, 48.0, 338.62), vec3(48.0, 51.0, 349.35), vec3(52.0, 55.0, 458.71), vec3(55.0, 58.0, 482.49),
+	vec3(59.0, 61.0, 557.83), vec3(62.0, 64.0, 583.02), vec3(65.0, 68.0, 630.77), vec3(68.0, 71.0, 653.25));
+
+// The deck's circle (karowa.gd MK_C, its roadway's middle) and the tyre marks of the rally's last
+// stage on it: three soft paired arcs, each drifting off the line as its angle grows (radius at the
+// middle, drift per radian, middle angle, half length in radians).
+const vec2 KR_C = vec2(-336.0, -939.0);
+const vec3 KR_SKID_R = vec3(38.2, 40.6, 42.3);
+const vec3 KR_SKID_D = vec3(3.4, -2.6, 4.2);
+const vec3 KR_SKID_A = vec3(0.62, 1.12, 1.42);
+const vec3 KR_SKID_L = vec3(0.34, 0.27, 0.2);
+
+// How dark the rubber is at wp, 0 to 1: the arcs' two tyre lines, 1.5 m apart, faded at both ends.
+float kr_skid(vec2 wp) {
+	vec2 d = wp - KR_C;
+	vec3 da = vec3(atan(d.y, d.x)) - KR_SKID_A;
+	vec3 off = abs(abs(vec3(length(d)) - KR_SKID_R - KR_SKID_D * da) - 0.75);
+	vec3 mark = (1.0 - smoothstep(vec3(0.08), vec3(0.2), off)) * (1.0 - smoothstep(KR_SKID_L * 0.55, KR_SKID_L, abs(da)));
+	return max(mark.x, max(mark.y, mark.z));
+}
 
 // Karowa's frame at wp (as wz_frame; -1e4 in z outside the box).
 vec3 kr_frame(vec2 wp) {
@@ -331,19 +373,27 @@ vec3 kr_frame(vec2 wp) {
 	if (any(bvec4(wp.x < KR_BOX.x, wp.x > KR_BOX.y, wp.y < KR_BOX.z, wp.y > KR_BOX.w))) {
 		return best;
 	}
-	float run = 0.0;
-	for (int i = 0; i < KR_N - 1; i++) {
-		vec3 a = KR_LINE[i];
-		vec3 b = KR_LINE[i + 1];
-		vec2 ab = b.xy - a.xy;
-		float len = max(length(ab), 1e-3);
-		vec2 dir = ab / len;
-		float t = clamp(dot(wp - a.xy, dir), 0.0, len);
-		vec2 off = wp - a.xy - dir * t;
-		float inside = mix(a.z, b.z, t / len) - length(off);
-		float take = step(best.z, inside);
-		best = mix(best, vec3(run + t, dir.x * off.y - dir.y * off.x, inside), take);
-		run += len;
+	for (int k = 0; k < KR_PARTS; k++) {
+		vec4 box = KR_PART_BOX[k];
+		if (any(bvec4(wp.x < box.x, wp.x > box.y, wp.y < box.z, wp.y > box.w))) {
+			continue;
+		}
+		vec3 part = KR_PART[k];
+		float run = part.z;
+		for (int i = int(part.x); i < int(part.y); i++) {
+			vec3 a = KR_LINE[i];
+			vec3 b = KR_LINE[i + 1];
+			vec2 ab = b.xy - a.xy;
+			float len = length(ab);
+			vec2 dir = ab / len;
+			float along = dot(wp - a.xy, dir);
+			float t = clamp(along, 0.0, len);
+			vec2 off = wp - a.xy - dir * t;
+			float inside = mix(a.z, b.z, t / len) - length(off);
+			// (`along` runs on past a line's end, so the rows of setts go on in its round cap.)
+			best = mix(best, vec3(run + along, dir.x * off.y - dir.y * off.x, inside), step(best.z, inside));
+			run += len;
+		}
 	}
 	return best;
 }
@@ -501,7 +551,8 @@ void fragment() {
 		// cobbles carry no paint.)
 		// Asphalt: fine grain, a little lighter wear, darker repair patches.
 		shade = asphalt_shade(wp, n1);
-		if (wz.z <= 0.0) {
+		bool karowa = wz.z <= 0.0;
+		if (karowa) {
 			wz = kr_frame(wp);  // Karowa's serpentine: the same setts (its paint stays: id 6 only)
 		}
 		if (wz.z > 0.0) {
@@ -528,6 +579,12 @@ void fragment() {
 			stone = mix(stone, vec3(0.44, 0.45, 0.47), gut);
 			base = srgb_to_linear(mix(stone, vec3(0.42, 0.4, 0.37), joint * 0.7));
 			shade = 0.9 + mix(0.09, 0.18 * hash12(floor(q) + 5.7), fine) - 0.1 * joint;
+			if (karowa) {
+				// Worn wheel tracks (each lane's two, 1.5 m apart) and the rally's rubber.
+				float half_lane = (wz.z + abs(wz.y)) * 0.5;
+				float track = abs(abs(abs(wz.y) - half_lane) - 0.75);
+				shade *= (1.0 - 0.1 * (1.0 - smoothstep(0.1, 0.45, track))) * (1.0 - 0.6 * kr_skid(wp));
+			}
 		} else if (any(bvec2(kp_setts_at(wp) > 0.5, pz_dist(wp) < PZ_HALF + 0.35))) {
 			// Granite setts, 0.12 x 0.1 m in rows broken like bricks; each stone its own grey
 			// or warm pink; dark joints.

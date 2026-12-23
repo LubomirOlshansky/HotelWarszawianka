@@ -1,0 +1,727 @@
+extends SceneTree
+## Every running activity against every offer, in the real game (architecture audit 2026-12-22, step 4).
+##
+## The other activity checks build one activity on a stand-in HUD, so a gate that lives in main.gd, in
+## the real HUD or in the phone is never asked, and a fix can pass its check and do nothing in the game
+## (#1838). This one boots main.tscn on the prebuilt city and asks the real screen, phone, message
+## director and activity director:
+##
+##   rows      what is on: every activity in `activities.list`, started by the ways a player has
+##             (its call answered on the card, a pull-in, a walk-up), and the moments between
+##             (`_moments`): a call that rings, an offer card, a friend at the car, a food order
+##             taken in the phone, a police chase;
+##   columns   what may come: every call by its own clock and each chapter's owed call (`_clocks`),
+##             every place in the street that starts something when the car stops there (`_places`),
+##             every QUESTS row and phone button that starts something (`_buttons`).
+##
+## What must hold in each cell:
+##   - the run stays on, the same run, and nothing else rings, offers or starts;
+##   - a button the player can press does what it says, or says why not: never silence, never an
+##     enabled button that ends in "busy", and what it brought is still there a moment later;
+##   - once the run is over nothing is left holding the next start.
+## The first row has nothing on, and there every column must really come: a column that no longer fires
+## would otherwise pass in every row. An activity that no column starts fails the check: give it one in
+## `_clocks` or `_places`.
+## Not here: the trend job's roadside fares (they need a crowd at one door; check_trend_job.gd).
+##
+## Run, one part at a time (each about four minutes, so CI runs them side by side):
+##   godot --headless --path game --fixed-fps 30 --script res://tools/check_offer_pairs.gd
+##       -- --nosave --notitle --prebuilt --pairs-part=runs|moments [--pairs-row=NAME] [--pairs-log]
+
+const Activity := preload("res://scripts/activity.gd")
+const StoryArc := preload("res://scripts/story_arc.gd")
+const Rules := preload("res://scripts/phone_rules.gd")
+const Rivals := preload("res://scripts/rivals.gd")
+const BoatRace := preload("res://scripts/boat_race.gd")
+const ChairRace := preload("res://scripts/chair_race.gd")
+const Tapczan := preload("res://scripts/tapczan.gd")
+const TajnyKlient := preload("res://scripts/tajny_klient.gd")
+const Napkin := preload("res://scripts/napkin.gd")
+
+const START_FRAMES := 9000
+## A clock set this far (s) does not come due during the check.
+const NEVER := 1.0e6
+const REFUSED := ["Nie teraz: najpierw skończ to, co trwa", "Not now: finish what's on first"]
+## The callers' own clocks, by the name each script gives its countdown.
+const COUNTDOWNS := ["_next_call", "call_in", "_call_in", "_offer_in", "tease_in"]
+## The activities with no call of their own: they start from a place in the street, by the owed call
+## or by a rival's approach, all columns of their own.
+const NO_CLOCK := ["rival race", "jobs", "shisha", "chairs", "tapczan", "closed_race"]
+## Frames a caller or a place is given in the first row; the other rows wait as long as it took there.
+const PATIENCE := 240
+const MARGIN := 10
+const SEARCHES := 8
+## Frames the last thing may take to go (a door's button looks for the car four times a second).
+const SETTLE := 60
+
+var g: Node
+var hud: CanvasLayer
+var acts: RefCounted
+var fails := 0
+var cells := 0
+var log_on := false
+var only := ""
+## "runs", "moments" or both when empty.
+var part := ""
+var home := Transform3D.IDENTITY
+var columns := {}
+var buttons := {}
+## Frames each column took to come in the first row.
+var took := {}
+
+
+func _initialize() -> void:
+	for a in OS.get_cmdline_user_args():
+		if a.begins_with("--pairs-row="):
+			only = a.trim_prefix("--pairs-row=")
+		elif a.begins_with("--pairs-part="):
+			part = a.trim_prefix("--pairs-part=")
+		log_on = log_on or a == "--pairs-log"
+	_run()
+
+
+func _run() -> void:
+	g = (load("res://main.tscn") as PackedScene).instantiate()
+	root.add_child(g)
+	current_scene = g
+	var n := 0
+	while not bool(g._started) and n < START_FRAMES:
+		await process_frame
+		n += 1
+	if not bool(g._started):
+		_fail("boot", "the game did not start in %d frames" % START_FRAMES)
+		quit(1)
+		return
+	hud = g.hud
+	acts = g.activities
+	home = g.car.global_transform
+	g.wallet.intro[Napkin.DAWN_KEY] = 1  # the story's end card came long ago
+	g.wallet.zl = 100000  # Mirek calls once something can be bought
+	await _clear()
+	await _frames(30)
+	await _control()
+	buttons = _buttons()
+	if part != "moments":
+		for name: String in buttons:
+			_career(buttons[name].get("next", ""))
+			_pacing_shut()
+			await _press("nothing on, %s" % name, buttons[name], true, false)
+			await _clear()
+		await _rows()
+	if part != "runs":
+		await _moments()
+	print("offer_pairs: %d cells" % cells)
+	print("offer_pairs: OK" if fails == 0 else "offer_pairs: %d FAILED" % fails)
+	# The last scene still plays (a chase's sounds and cards): let it go before the engine does.
+	columns.clear()
+	buttons.clear()
+	g.queue_free()
+	await _frames(SETTLE)
+	quit(0 if fails == 0 else 1)
+
+
+func _fail(where: String, what: String) -> void:
+	fails += 1
+	print("  FAIL %s: %s" % [where, what])
+
+
+func _frames(n: int) -> void:
+	for i in n:
+		await process_frame
+
+
+# --- the save and the clocks -------------------------------------------------------------------
+
+## The save of a player whose next chapter is `next` ("" the story is over).
+func _career(next: String) -> void:
+	var before := true
+	for id: String in StoryArc.ids():
+		before = before and id != next
+		for key: String in [StoryArc.DONE_KEY, StoryArc.PRESENTED_KEY, StoryArc.STARTED_KEY, StoryArc.RUN_KEY, StoryArc.GOLD_KEY]:
+			g.wallet.intro.erase(key + id)
+		if before:
+			g.wallet.intro[StoryArc.DONE_KEY + id] = 1
+	g.wallet.intro[StoryArc.TAJNY_KEY] = StoryArc.TAJNY_DONE if next != StoryArc.TAJNY_KEY else 0
+	g.wallet.jobs.erase("meet_drag")
+	g.wallet.jobs.erase("boat_race")
+	g.wallet.intro.erase(StoryArc.TAJNY_NO)
+	g.wallet.intro.erase(TajnyKlient.ADVANCE_USED)
+	TajnyKlient.retire_checkpoint(g.wallet.intro, g.wallet.keep)
+	g.tajny.saved = TajnyKlient.Saved.NONE if next == StoryArc.TAJNY_KEY else TajnyKlient.Saved.DONE
+	g.tajny.active = next == StoryArc.TAJNY_KEY
+	g.stories._clear_owed()
+	g.stories._seen = StoryArc.recorded_count(g.wallet.intro, g.wallet.jobs)
+
+
+## No caller comes by itself.
+func _hush() -> void:
+	for a: Activity in acts.list:
+		for v: String in COUNTDOWNS:
+			if v in a:
+				a.set(v, NEVER)
+	for i in g.rivals._cooldown.size():
+		g.rivals._cooldown[i] = NEVER
+	if g.rivals.state == Rivals.State.PROMPT:
+		g.rivals.state = Rivals.State.CRUISE
+		hud.hide_challenge()
+	g.trend_job._call_rest = 0.0
+	g.trend_job._kawa_rest = 0.0
+	g.trend_job._deski_at = NEVER
+	g.trend_job._dz_at = NEVER
+	g.trend_job._kawa_at = NEVER
+	g.stories._clear_owed()
+
+
+## The message director's waits between calls are over: what still holds an offer is a gate, not a timer.
+func _pacing_open() -> void:
+	var m: RefCounted = hud.messages
+	for v: String in ["_calm_since", "_done_at", "_card_at", "_call_at"]:
+		m.set(v, -NEVER)
+	m.declines = 0
+
+
+## A run ended and a card closed this moment. That holds the calls that come by themselves, never a
+## button the player presses.
+func _pacing_shut() -> void:
+	var m: RefCounted = hud.messages
+	for v: String in ["_calm_since", "_done_at", "_card_at", "_call_at"]:
+		m.set(v, m.clock)
+
+
+## Everything that is not idle: a run, a ring, an offer, a friend's card, a rival's prompt, a door's button.
+func _on() -> PackedStringArray:
+	var out := PackedStringArray()
+	for a: Activity in acts.list:
+		if a.phase != Activity.Phase.IDLE:
+			out.append("%s %s" % [a.tag, ["idle", "rings", "offers", "runs"][a.phase]])
+	if g.stories.greeting >= 0:
+		out.append("%s walks up" % g.stories.defs[g.stories.greeting]["id"])
+	if g.rivals.state == Rivals.State.PROMPT:
+		out.append("rival prompt")
+	for p: String in ["boat", ChairRace.PILL, Tapczan.PILL]:
+		if hud.pill_shown(p):
+			out.append("%s button" % p)
+	if out.is_empty() and hud.card_showing():
+		out.append("a card of %s" % hud._card_owner)
+	return out
+
+
+## What holds the player now, for a failure's line.
+func _why() -> String:
+	return "on: %s; gate: %s; context %d, quest %s, chase %s, flying %s, inside %s, HUD %s, %s" % [", ".join(_on()), g._free_block(), hud.messages.context,
+			hud.quest_on.call(), g.police.chasing(), g.flying, g.venues.inside_name(), hud.visible, g.car.global_position]
+
+
+## Ends whatever is on and puts the car back.
+func _clear() -> void:
+	if g.police.chasing():
+		g.police._end("shift")
+	paused = false
+	if hud.phone_open():
+		hud.phone_hub.close()
+	if hud.card_showing() and not hud._card_owner is Activity:
+		hud.press_card(_last_button())
+	for a: Activity in acts.list:
+		if a.phase == Activity.Phase.RING or a.phase == Activity.Phase.OFFER:
+			a.card_pressed(1)
+	var n := 0
+	while acts.current() != null and n < PATIENCE:
+		# The ✕, and then the way out a result card gives: its last button.
+		if not acts.abort() and hud.card_is(acts.current()):
+			hud.press_card(_last_button())
+		await process_frame
+		n += 1
+	if acts.current() != null:
+		_leave_room(acts.current())
+	if g.stories.greeting >= 0:
+		g.stories._withdraw("the check")
+	g.stories._greeted.clear()
+	g.quest_pin = {}
+	if g.flying:
+		g._set_flying(false)
+	_put(home)
+	_hush()
+	for i in SETTLE:
+		await process_frame
+		if _on().is_empty():
+			return
+
+
+func _last_button() -> int:
+	return maxi(0, hud._card_buttons.get_child_count() - 1)
+
+
+## A run inside a room has no ✕ of the HUD's: the room's own way out.
+func _leave_room(a: Activity) -> void:
+	if g.padel != null and a == g.trend_job:
+		g.padel._on_cancel()
+	else:
+		a.finish("quit")
+
+
+func _put(at: Transform3D) -> void:
+	g.car.relocate(at)
+
+
+func _put_at(at: Vector2) -> void:
+	_put(Transform3D(home.basis, Vector3(at.x, g.map.ground_height(at.x, at.y) + 0.05, at.y)))
+
+
+# --- the columns -------------------------------------------------------------------------------
+
+## name -> {"due": what makes that caller come (called every frame while the check waits for it),
+## "is": what then shows in `_on`, "next": the save's next chapter, "at": where the car stands}.
+func _clocks() -> Dictionary:
+	var out := {}
+	for a: Activity in acts.list:
+		if NO_CLOCK.has(a.tag):
+			continue
+		var chapter := StoryArc.TAJNY_KEY if a == g.tajny else ""
+		for id: String in a.invites:
+			if StoryArc.number(id) > 0:
+				chapter = id
+		out["%s's clock" % a.tag] = {"due": _due.bind(a), "is": a.tag, "next": chapter}
+	for id: String in StoryArc.ids():
+		if id != StoryArc.TAJNY_KEY:
+			out["%s owed" % id] = {"due": _owe, "is": g.stories._chapter_activity(id).tag, "next": id, "owed": true}
+	return out
+
+
+func _due(a: Activity) -> void:
+	a.force_hours = true
+	for v: String in COUNTDOWNS:
+		if v in a:
+			a.set(v, 0.0)
+	for v: String in ["auto", "force"]:
+		if v in a and a != g.shisha:
+			a.set(v, true)
+	if a == g.rides:
+		a._played = NEVER
+	if a == g.trend_job:
+		a._deski_at = 0.0
+		a._call_rest = 0.0
+		a._played = maxf(a._played, 1000.0)
+	if a.tag == "mirek":
+		g.wallet.keep.erase("mirek_called")
+	if a == g.tajny:
+		a._due = 0.0
+
+
+func _owe() -> void:
+	g.stories._owed_in = 0.0
+	g.stories._owed_left = 100.0
+
+
+func _places() -> Dictionary:
+	var out := {}
+	for i in g.jobs._stands.size():
+		if g.jobs.stand_open(i):
+			out["kebab stand"] = {"is": "jobs", "at": _flat(g.jobs._stands[i]["ring"])}
+			break
+	if not g.jobs._stations.is_empty():
+		out["jars"] = {"is": "jobs", "at": _flat(g.jobs._stations[0]["ring"])}
+	for d: Dictionary in g.stories.defs:
+		if (d["at"] as Vector2).is_finite():
+			var id := str(d["id"])
+			out["%s in person" % id] = {"is": id, "at": d["at"], "def": d, "next": id if StoryArc.number(id) > 0 else "",
+					"due": func() -> void: g.stories._greeted.clear()}
+	if g.jobs.roundup != null:  # parked: not in the game unless its flag is on
+		g.jobs.roundup.force = true
+		out["round-up depot"] = {"is": g.jobs.roundup.tag, "at": _flat(g.jobs.roundup.depots[0]["at"])}
+	out["pub door"] = {"is": Tapczan.PILL, "at": Tapczan.ring_point()}
+	out["chairs door"] = {"is": ChairRace.PILL, "at": ChairRace.RING}
+	out["shisha spot"] = {"is": "shisha", "at": _flat(g.shisha.spot), "due": func() -> void: g.shisha._spot_armed = true}
+	out["rival ahead"] = {"is": "rival prompt", "due": _rival_near}
+	# A button the player presses, so a food order on its way does not hold it (main.gd `_free_block`).
+	out["TRACK on the DEV page"] = {"is": "closed_race", "pressed": true, "due": hud.settings_panel.changed.emit.bind("closed_race", 1)}
+	return out
+
+
+func _flat(p: Vector3) -> Vector2:
+	return Vector2(p.x, p.z)
+
+
+## A rival drives up beside the car.
+func _rival_near() -> void:
+	var r: Activity = g.rivals
+	r._rest_t = 0.0
+	if r._cooldown[0] <= 0.0:
+		return
+	var p := _flat(g.car.global_position)
+	var hit: Array = g.graph.snap(p, 120.0, Vector2.ZERO, true)
+	if hit.is_empty():
+		return
+	g.traffic.teleport(r._drivers[0], hit[0], hit[1], hit[2])
+	r._cooldown[0] = 0.0
+
+
+# --- nothing on: every column comes ------------------------------------------------------------
+
+func _control() -> void:
+	columns = _clocks().merged(_places())
+	for name: String in columns:
+		var c: Dictionary = columns[name]
+		_set_up(c)
+		var n := 0
+		while n < PATIENCE and _on().is_empty():
+			_pacing_open()
+			_make_due(c)
+			await process_frame
+			n += 1
+		took[name] = n
+		var seen := " + ".join(_on())
+		if log_on:
+			print("control %s: %s after %d frames %s" % [name, seen, n, "" if seen != "" else g._free_block()])
+		if not seen.contains(c["is"]):
+			_fail("nothing on, %s" % name, "%s did not come (%s) %s" % [c["is"], seen, _why()])
+		await _clear()
+		if not _on().is_empty():
+			_fail(name, "cannot clear %s" % [_on()])
+
+
+func _set_up(c: Dictionary) -> void:
+	_career(c.get("next", ""))
+	if c.has("owed"):
+		g.stories._queue_owed(c["next"])
+	if c.has("at"):
+		_put_at(c["at"])
+
+
+func _make_due(c: Dictionary) -> void:
+	if c.has("due"):
+		(c["due"] as Callable).call()
+
+
+# --- the player's own buttons -------------------------------------------------------------------
+
+## The words that turn a press down (dialogue.json `phone_hub`, main.gd `_on_quest_picked`).
+func _refused() -> bool:
+	for w: Array in [Rules.words("stale"), Rules.words("busy"), Rules.words("missed_expired"), REFUSED]:
+		if hud.messages.has_request("toast:%s\n%s" % [w[0], w[1]]):
+			return true
+	return false
+
+
+## Forget a refusal already read, so the next press has to say its own.
+func _forget_refusals() -> void:
+	for w: Array in [Rules.words("stale"), Rules.words("busy"), Rules.words("missed_expired"), REFUSED]:
+		hud.messages.dismiss_toast(w[0], w[1])
+
+
+## name -> {"row", "story" or "phone": what is pressed, "next": the save's next chapter}: every row QUESTS lists,
+## every questline and chapter, and the phone's rows that start something.
+func _buttons() -> Dictionary:
+	var out := {}
+	for id: String in ["call", "peacock"]:
+		out["QUESTS %s" % id] = {"row": id}
+	for d: Dictionary in g.stories.defs:
+		if (d.get("call", Callable()) as Callable).is_valid():
+			var id := str(d["id"])
+			out["QUESTS %s" % id] = {"story": id, "next": id if StoryArc.number(id) > 0 else ""}
+	for what: String in ["luber", "glodno", "story", "missed"]:
+		out["phone %s" % what] = {"phone": what, "next": "chairs" if what == "story" else ""}
+	return out
+
+
+## The tap on button `b` as the screens show it now, invalid when it is not there or is off.
+func _tap(b: Dictionary) -> Callable:
+	if b.has("story"):
+		return g._on_quest_picked.bind({"id": b["story"], "action": "story", "story": b["story"]})
+	if b.has("row"):
+		for e: Dictionary in g._quest_entries():
+			if e.get("action", "") == b["row"]:
+				return g._on_quest_picked.bind(e)
+		return Callable()
+	if b["phone"] == "missed":
+		acts._answered(_tour(), "rang_out")
+	g.phone.open()
+	if not hud.phone_open():
+		return Callable()
+	var model: Dictionary = Rules.model(g.phone._suggestion)
+	match b["phone"]:
+		"luber", "glodno":
+			for app: Dictionary in model["apps"]:
+				if app["key"] == b["phone"] and app["enabled"]:
+					return _take.bind(b["phone"])
+		"story":
+			var story: Dictionary = model["story"]
+			if str(story.get("action", "")) in ["call", "callback", "retry", "resume"]:
+				return g.phone._next.bind("story", str(story["id"]))
+		"missed":
+			for m: Dictionary in model["missed"]:
+				return g.phone._call_back.bind(m["tag"], m["story"])
+	return Callable()
+
+
+## Button `b` pressed while `before` is on. A questline's row can always be pressed, so it may be turned
+## down with a word; a phone button that is on, or a row only listed when it can start, has to start.
+## `free`: nothing is on, so every button is there and starts. `taken`: what is on (a run, a chase) stays, and nothing starts beside it.
+func _press(where: String, b: Dictionary, free: bool, taken: bool) -> void:
+	cells += 1
+	var before := _on()
+	var order: bool = acts.automatic_offers_held()
+	var tap := _tap(b)
+	if tap.is_valid():
+		_forget_refusals()
+		tap.call()
+		var said := _refused()
+		await _frames(2)
+		var now := _on()
+		var came: bool = now != before or acts.automatic_offers_held() != order
+		if now.size() > 1 or (taken and came):
+			_fail(where, "%s became %s" % [before, now])
+		elif not came and not said:
+			_fail(where, "pressed, and nothing happens (%s)" % _why())
+		elif came and not taken and b.has("next") and not now.is_empty() and now[0].ends_with(" rings"):
+			# The friend the player called is answered: the offer comes, or the run it leads to.
+			hud.press_card(0)
+			await _frames(3)
+			if _on().size() != 1:
+				_fail(where, "%s, answered, and it is gone (%s)" % [now, _why()])
+		elif not came and (free or not b.has("story")):
+			_fail(where, "the button is on, and the answer is no (%s)" % _why())
+	elif free:
+		_fail(where, "the button is not there or is off (%s)" % _why())
+	if hud.phone_open():
+		hud.phone_hub.close()
+	acts._inbox = []
+
+
+func _tour() -> Activity:
+	return g.dekalog_tour if acts.current() != g.dekalog_tour else g.kino_tour
+
+
+## The app's search is over at once, and its offer is taken.
+func _take(key: String) -> void:
+	g.phone._app(key)
+	for i in SEARCHES:  # nobody near is an answer too: the player looks again
+		g.phone._searched(key)
+		if not g.phone._ride.is_empty() or not g.phone._food.is_empty():
+			break
+	g.phone._taken(key)
+
+
+# --- something on ------------------------------------------------------------------------------
+
+## Each way in that came in the first row, once per activity and questline, is taken: its card, prompt
+## or door is pressed until it runs, and every other column is tried on that run.
+func _rows() -> void:
+	var done := {}
+	var ran := {}
+	for name: String in columns:
+		if only != "" and not name.contains(only):
+			continue
+		var a := await _enter(name)
+		if a == null:
+			_fail(name, "its offer was taken and it does not run: %s" % _why())
+			await _clear()
+			continue
+		ran[a] = true
+		var key := "%s %s %s" % [a.tag, a.run_story, name if a == g.jobs else ""]
+		if not done.has(key):
+			done[key] = true
+			var c := cells
+			await _row(name, a)
+			print("row %s: %s, %d cells%s" % [name, key, cells - c, "" if _in_the_car() else " (not in the car)"])
+		await _clear()
+		if g._free_block(true, true) != "" or not _on().is_empty() or not hud.visible:
+			_fail(name, "over, and something still holds the next start: %s" % _why())
+	for a: Activity in acts.list:
+		if only == "" and not ran.has(a):
+			_fail(a.tag, "no column starts it, so its run was never tried")
+
+
+## Every column against the run `a`.
+func _row(row: String, a: Activity) -> void:
+	for name: String in columns:
+		var c: Dictionary = columns[name]
+		if c["is"] == a.tag or a.invites.has(c["is"]) or (c.has("owed") and a.run_story == c["next"]):
+			continue  # its own offer
+		if c.has("at") and not _in_the_car():
+			continue
+		cells += 1
+		var serial := a.run_serial
+		var at: Transform3D = g.car.global_transform
+		# A friend on foot comes to the car: driving it to each of them would load that part of the
+		# city again for every pair. The first row meets them all where they really stand.
+		var spot: Vector2 = c["def"]["at"] if c.has("def") else Vector2.INF
+		if c.has("def"):
+			c["def"]["at"] = _flat(at.origin)
+			c = c.duplicate()
+			c.erase("at")
+		_set_up(c)
+		for i in int(took[name]) + MARGIN:
+			_pacing_open()
+			_make_due(c)
+			await process_frame
+			if _broken(a, serial):
+				break
+		if spot != Vector2.INF:
+			c["def"]["at"] = spot
+		if _broken(a, serial):
+			_fail("%s, %s" % [row, name], "now on: %s" % [", ".join(_on())])
+			await _clear()
+			_hush()
+			a = await _enter(row)
+			if a == null:
+				_fail(row, "does not start a second time: %s" % _why())
+				return
+		elif c.has("at"):
+			_put(at)
+		_hush()
+	if hud.visible and not hud.away:
+		for name: String in buttons:
+			await _press("%s, %s" % [row, name], buttons[name], false, true)
+
+
+# --- between offers ----------------------------------------------------------------------------
+
+## The moments when nothing runs yet and the player is not simply free. name -> {"enter": the column that
+## comes and stays unanswered (or how it begins), "answer": its call is answered and its offer card is up,
+## "keeps": nothing that comes by itself may take its place, "shut": no button starts anything either}.
+func _moments() -> void:
+	var moments := {
+		"a friend rings": {"enter": "kino's clock", "keeps": true},
+		"the next chapter rings": {"enter": "boat owed", "keeps": true},
+		"the rescue line rings": {"enter": "rescue's clock", "keeps": true},
+		"an answered call's offer": {"enter": "kino's clock", "answer": true, "keeps": true},
+		"a friend at the car": {"enter": "vipkac_shop in person", "keeps": true},
+		"a ride request": {"enter": "podwózka's clock"},
+		"a food order": {"begin": _order, "is_on": func() -> bool: return acts.automatic_offers_held(), "keeps": true},
+		"a police chase": {"begin": _chase, "is_on": func() -> bool: return g.police.chasing(), "keeps": true, "shut": true},
+	}
+	for name: String in moments:
+		if only != "" and not name.contains(only):
+			continue
+		var c := cells
+		await _moment(name, moments[name])
+		print("moment %s: %d cells" % [name, cells - c])
+
+
+func _order() -> void:
+	g.phone.open()
+	_take("glodno")
+
+
+func _chase() -> void:
+	g.police._test_chase(1)
+	if not g.police.chasing():  # every patrol car is already out: the nearest one comes
+		g.police._start_chase(1, null, "test")
+
+
+func _moment(row: String, m: Dictionary) -> void:
+	for name: String in columns:
+		var c: Dictionary = columns[name]
+		if m.has("enter") and columns[m["enter"]]["is"] == c["is"]:
+			continue  # its own offer
+		if row == "a food order" and c["is"] == "jobs":
+			continue  # the order is picked up there
+		cells += 1
+		await _begin_moment(m)
+		var before := _on()
+		if not _moment_on(m, before):
+			_fail(row, "does not begin: %s" % _why())
+			return
+		if c.has("def"):
+			c["def"]["at"] = _flat(g.car.global_position)
+		elif c.has("at"):
+			_put_at(c["at"])
+		if c.has("owed"):
+			g.stories._queue_owed(c["next"])
+		var by_itself: bool = not c.has("at") and not c.has("pressed")
+		for i in int(took[name]) + MARGIN:
+			_pacing_open()
+			_make_due(c)
+			_hold_card()
+			await process_frame
+			var now := _on()
+			if now.size() > 1 or (now != before and by_itself and m.has("keeps") and _moment_on(m, before)):
+				_fail("%s, %s" % [row, name], "%s became %s" % [before, now])
+				await _clear()
+				break
+		if c.has("def"):
+			c["def"]["at"] = c["at"]
+		await _clear()
+	if row == "a police chase":
+		# The dispatch key itself (main.gd `_primary`): not a button on a screen, so not in `buttons`.
+		await _begin_moment(m)
+		var before := _on()
+		cells += 1
+		for i in 2:
+			g._primary()
+			await _frames(2)
+		if _on() != before:
+			_fail("%s, M twice" % row, "%s became %s" % [before, _on()])
+		await _clear()
+	for name: String in buttons:
+		await _begin_moment(m)
+		if not m.has("enter") or StoryArc.number(columns[m["enter"]]["next"]) == 0:
+			_career(buttons[name].get("next", ""))  # the player's story is not over in every moment
+		await _press("%s, %s" % [row, name], buttons[name], false, m.has("shut"))
+		await _clear()
+		if not m.has("keeps") or not buttons[name].has("story") or not buttons[name].has("next") or m.has("enter"):
+			continue
+		await _begin_moment(m)  # and the same questline again by a player whose story is over
+		await _press("%s, %s again" % [row, name], buttons[name], false, m.has("shut"))
+		await _clear()
+
+
+func _begin_moment(m: Dictionary) -> void:
+	if m.has("begin"):
+		_career("")
+		(m["begin"] as Callable).call()
+		await _frames(2)
+		return
+	var c: Dictionary = columns[m["enter"]]
+	_set_up(c)
+	for i in PATIENCE:
+		_pacing_open()
+		_make_due(c)
+		await process_frame
+		if not _on().is_empty():
+			break
+	if m.has("answer"):
+		hud.press_card(0)
+	_hush()
+
+
+func _moment_on(m: Dictionary, before: PackedStringArray) -> bool:
+	return bool((m["is_on"] as Callable).call()) if m.has("is_on") else before.size() == 1
+
+
+## The card up now does not run out while the check looks.
+func _hold_card() -> void:
+	for a: Activity in acts.list:
+		if a.phase == Activity.Phase.RING or a.phase == Activity.Phase.OFFER:
+			a._t = 0.0
+	g.stories._greet_t = 0.0
+
+
+## The run is no longer the only thing on, or no longer the same run.
+func _broken(a: Activity, serial: int) -> bool:
+	return a.phase != Activity.Phase.RUN or a.run_serial != serial or _on().size() != 1
+
+
+func _in_the_car() -> bool:
+	return hud.visible and not g.flying and g.venues.inside_name() == "" and not (g.boat_race != null and g.boat_race.boating())
+
+
+## The activity that runs once `name`'s offer is accepted (null: it never ran).
+func _enter(name: String) -> Activity:
+	var c: Dictionary = columns[name]
+	_set_up(c)
+	for i in PATIENCE:
+		_pacing_open()
+		if _on().is_empty():
+			_make_due(c)
+		await process_frame
+		var a: Activity = acts.current()
+		if a != null and a.phase == Activity.Phase.RUN:
+			return a
+		if hud.card_showing():
+			hud.press_card(0)
+		elif g.rivals.state == Rivals.State.PROMPT:
+			hud.challenge_pressed.emit()
+		elif hud.pill_shown(Tapczan.PILL) or hud.pill_shown(ChairRace.PILL):
+			hud.press_pill()
+	return null

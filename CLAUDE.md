@@ -9,55 +9,79 @@ The repo is meant to be private; the design wiki stays public until F decides.
 
 ## Where things are
 
-| Path | What |
-| --- | --- |
-| `game/` | Godot project: `scripts/`, `shaders/`, `tools/` (check scripts, `bake_city.gd`), `data/`, `map/` (baked), `audio/` |
-| `tools/` | Python bakes and helpers, `verify.sh`, `shots.sh`, `device_run.sh`, `check_map_data.py`, `export_ios.sh`, `hooks/guard_godot.py` (blocks game runs without `--nosave` or a quit flag), `safe_rm.py` + `hooks/guard_delete.py` (the only way to clear a folder; blocks deletes outside the project) |
-| `docs/architecture/` | **the architecture map**: README (one screen), systems, city-ai, map-markers, graphics, pipelines, extending (where each change plugs in), tech-debt (planned work, in order), decisions (what was chosen against). Read README and `extending.md` before adding a system |
-| `docs/DEVELOPMENT.md` | short INDEX. The full reference is `docs/archive/DEVELOPMENT-full.md` (~490 KB): never read it whole, grep a section and read that range |
-| `docs/WORKFLOW.md` | the loop, owners, light/full definition of done, milestone gates |
-| `docs/CITY_INVENTORY.md` (every characteristic place, ranked, street by street) · `docs/BACKLOG.md` (issues, decisions) · `docs/QUESTIONS.md` (parked questions) · `docs/ROADMAP.md` (order of work) · `docs/DEMO.md` · `docs/LANDMARKS.md` · `docs/ADDONS.md` · `docs/PLAYTEST.md` (test plan, PT-n bug log) | read only the section you need |
-| `.claude/agents`, `.claude/skills` | agents and skills (their descriptions say when to use them) |
-| `data/raw/`, `build/`, `shots/`, `game_*/`, `refs/` | gitignored, never committed |
-| `game/map/index.*`, `sectors/`, `proxies.scn`, `shared/`, `lod2.*`, `terrain.json` | derived, gitignored; a fresh clone runs `tools/setup_map.sh` once (`--full` for GUGiK data) |
+Only what the folders don't show:
+
+- `docs/architecture/extending.md` says where each kind of change plugs in; read it before adding a system.
+- `docs/DEVELOPMENT.md` is a short index. The full reference, `docs/archive/DEVELOPMENT-full.md`, is
+  ~490 KB: grep a section and read that range. A citation of `DEVELOPMENT.md "<section>"` means the archive.
+- Long lists, read by section: `docs/BACKLOG.md`, `docs/ROADMAP.md` (order of work), `docs/CITY_INVENTORY.md`
+  (every place, ranked), `docs/PLAYTEST.md` (test plan, PT-n bug log).
+- Gitignored: `data/raw/`, `build/`, `shots/`, `game_*/`, `refs/`, and the derived map (`game/map/index.*`,
+  `sectors/`, `proxies.scn`, `shared/`, `lod2.*`, `terrain.json`). A fresh clone runs `tools/setup_map.sh`
+  once (`--full` for GUGiK data).
+- **Hooks** (`.claude/settings.json`) run in Mac sessions, not in a project's cloud threads. There,
+  `tools/verify.sh` and `tools/setup_map.sh` turn the push check on as a git hook (a thread that runs
+  neither: `git config core.hooksPath tools/githooks`). The "Runs" and "Deletes" rules below have no
+  guard there, so keep them yourself.
 
 ## Model routing
 
-Pick the model by the work, not by habit. **Opus**: map geometry, gameplay design and feel,
-performance, device-gated work, root causes, accepting art. **Sonnet** (the default): content,
-text, site, docs, object polish, applying a spec, CI and check fixes. **Haiku**: lookups, counts,
-logs, waiting on CI. Agent files carry their model; a brief does not override it. A worker that
-comes back with an open question sends that question to Opus; the task is not re-run a tier up.
+Pick the model by the work. **Opus**: map geometry, gameplay design and feel, performance,
+device-gated work, root causes, accepting art. **Sonnet** (the default): content, text, site, docs,
+object polish, applying a spec, CI and check fixes. **Haiku**: lookups, counts, logs. Agent files carry
+their model; a brief does not override it. A worker that comes back with an open question sends that
+question to Opus; the task is not re-run a tier up.
 
-These names are aliases for the newest model (2026-12-21: Opus 5.6, Sonnet 5.6, Haiku 5.5, Fable
-5.2; 5.6 needs Claude Code 2.1.354 or later, `claude update`), so agents, skills and briefs name no
-version. **Effort** defaults to `medium` on these models: agent files set their own; raise a
-session to `high` for a root cause, map geometry, performance or gameplay design.
+Agents, skills and briefs use the aliases (`opus`, `sonnet`, `haiku`, `fable`), never a version, so they
+follow the newest model. Never switch the model inside a running thread (it re-reads the whole history);
+a new item gets a new thread. **Effort** is `medium` by default and agent files set their own; use `high`
+for a root cause, map geometry, performance or gameplay design.
 
-**Codex** (F, 2026-12-10): Sol (high effort) is the default for builds, reviews and critiques.
-Astra only when the best is needed: a whole-game bug hunt or a cross-system architecture plan.
-Astra means `gpt-6.3-astra` (F, 2026-12-11); never fall back to 6.2 Astra.
+**Codex** (F, 2026-12-21): plans, builds and critiques run on Claude (Opus for the hard ones);
+Codex runs the daily batched review and what F asks it for. Astra plans and reviews, never builds,
+and only when the best is needed: a whole-game bug hunt or a cross-system architecture plan. It
+means `gpt-6.3-astra`, never 6.2. Never buy Codex credits.
 **Fable** only for one final critique of a plan that is more than a day of work or cannot be
-undone. A fix of an hour or less gets no critique pass. Only the main session spawns agents;
-delegate file dumps, logs and shot sets and keep the summary. Say which model each delegation used.
+undone. A fix of an hour or less gets no critique pass. Only the main session spawns agents, for
+parallel work, noisy output (file dumps, logs, shot sets) or a fresh review; a few tool calls it does
+itself. Say which model each delegation used.
+
+## How much to do and check
+
+- Do what was asked. Other work worth doing goes in the report or the change note's `found:` lines.
+- Run the checks for what you changed, once, and the set the definition of done names once at the end.
+  Repeat a passing check, or add a bench or an old/new comparison, only when the definition of done
+  asks for it or the result is in doubt. A root cause, a map bake, save data or a release gets as much
+  checking as it needs.
+- A new model, screen or reel gets a second look by an agent that didn't build it, then one more pass;
+  two rounds at most.
+- Another agent's finding, warning or note is a claim to check in the code, not an order. Finish what F
+  asked and report minor side effects instead of stopping. This does not loosen F's yes, the audit GO or
+  the hard rules.
 
 ## Work and merging
 
 - **Plan with research** (F, 2026-12-13): a gameplay, design or UX change of a day or more, or a
   new system, starts with skill `design-research` (how other games do it, what fits ours), then
   the plan, then the critique (docs/WORKFLOW.md "The loop").
-- One item per thread. A question for F that has a safe default is parked as one file
+- **One item per thread, and the thread ends with its merge** (F, 2026-12-22: four long threads used
+  half of all usage, 90 % of it re-reading their own history). The next item, even in the same area,
+  gets a fresh thread with a short brief: goal, files, what was ruled out, how to check. Turn on
+  auto-merge when a PR needs nothing more, instead of waking to look at CI. Put several notes for a
+  busy thread into one message.
+- A question for F that has a safe default is parked as one file
   `docs/questions/YYYY-MM-DD-name.md` (never an edit of `docs/QUESTIONS.md`) and the work goes on
   with the default. Irreversible things, paid tools, device runs and store submissions wait for F's yes.
 - Finished work always gets a PR (unmerged branches get lost). Run `tools/verify.sh --quick` (or
   the steps you touched) before the first push, and push once per fix: every push restarts CI.
-  Wait on CI with one foreground wait of up to ~9.5 min and post only on a change.
+  `tools/prepush.py` runs before each `git push` (text rules, and that changed scripts compile;
+  ~5-30 s) and stops one CI would fail.
+  When you do need the CI result, use one foreground wait of up to ~9.5 min and post only on a change.
 - **Merge your own PR** once `gate` is green on the PR's head sha (the run for that exact commit,
   not an older one). Merge main into the PR only for a real conflict.
-- **Release train** (week review, 2026-12-20; docs/build-train.md; a default under test until F
-  answers docs/questions/2026-12-20-release-train.md): store builds are cut at fixed
-  times from main's newest reviewed commit; a PR that misses the cut takes the next train; after
-  the cut only S1 fixes, cherry-picked onto the release branch. `tools/release.sh` needs CI
+- **Releases** (F, 2026-12-21 and 23; skill `release`, docs/build-train.md): no fixed times and no automatic
+  releases. F says when; then a release branch is cut from main and tested, main never freezes, and what
+  is not merged goes into the next build. After the cut only S1 fixes, merged to main and cherry-picked. `tools/release.sh` needs CI
   evidence on the exact commit (`tools/release_evidence.py`). Something red on main gets an owner
   within a day (the daily red check, `tools/ci_health.py`).
 - **Audit GO** (the audit thread) is needed only when the PR touches map data or bakes, shaders,
@@ -65,12 +89,9 @@ delegate file dumps, logs and shot sets and keep the summary. Say which model ea
   verdict and the reviewed sha on the PR itself; ask for its checklist when the PR opens and bring
   that evidence in one go. A GO carries over later commits that only merge
   main, add docs or sort `tools/ci_steps.txt`; new code gets a re-read.
-- **Code review** (F, 2026-12-11): no Codex review per PR. A daily run at 07:00 Warsaw reviews
-  main's merges since the last reviewed sha in one batch (skill `codex`,
-  `tools/codex_review.py --checkpoint`), verifies each finding, fixes S1 at once and S2 that day
-  (root cause + guard, usual gate and audit rules) and logs the rest. A store build waits until
-  the accepted review covers its sha. Every Codex run goes through skill `codex`
-  (`tools/codex_run.py`, sign-in by `tools/codex_auth.py`). A thread runs the skill on its own PR (`--pr=N`) only when F asks.
+- **Code review** (F, 2026-12-11): none per PR, unless F asks. A daily run reviews main's merges in one
+  batch, fixes S1 at once and S2 that day, and logs the rest. A store build waits until the accepted
+  review covers its sha. Every Codex run goes through skill `codex`, which has the steps.
 - **Play it before "done".** A change a player can meet is played in the real game once its checks
   are green (agent `play-tester`, skill `play-test`, `tools/playtest.py`). If the game doesn't do what
   the change claims, it is not finished; anything else found goes to its owner and holds no merge.
@@ -100,15 +121,14 @@ delegate file dumps, logs and shot sets and keep the summary. Say which model ea
 - **Content.** Original art, music and writing. Real place names are fine; brands only as
   parodies; affectionate humour, never about real private people; on-screen text in Polish with
   English (warsaw-tone skill).
-- **Device runs** only when the user said so for the current loop (device-run skill); never write
-  a device identifier into a tracked file.
-- **Repo.** No secrets, keys, device identifiers, emails or absolute home paths in tracked files.
-- **Deletes** (2026-12-04, after a scratch script's `rmtree` got `../` and wiped the Mac's whole
-  Developer folder). Scratch scripts never delete outside their own temp dir. Every folder clear
-  goes through `tools/safe_rm.py` (`safe_rmtree(path, allowed_root)` or `python3 -I tools/safe_rm.py
-  --root DIR PATH`), never a bare `shutil.rmtree` or `rm -rf $var`; nothing is ever written or
-  deleted in a parent of the worktree. In zsh `set -- $pair` does not split (use `${=pair}`).
-  `tools/hooks/guard_delete.py` blocks the rest, verify step `safedelete` keeps tools/ clean.
+- **Device runs** only when the user said so for the current loop (device-run skill).
+- **Repo.** No secrets, keys, device identifiers, personal data, emails, logs or absolute home paths in
+  tracked files.
+- **Deletes.** Every folder clear goes through `tools/safe_rm.py` (`safe_rmtree(path, allowed_root)` or
+  `python3 -I tools/safe_rm.py --root DIR PATH`), never a bare `shutil.rmtree` or `rm -rf $var`, because
+  a computed path that came out as `../` once wiped the Mac's whole Developer folder. Scratch scripts
+  delete only in their own temp dir; nothing is written or deleted in a parent of the worktree. In zsh
+  `set -- $pair` does not split (use `${=pair}`).
 
 ## Conventions
 
@@ -120,7 +140,7 @@ delegate file dumps, logs and shot sets and keep the summary. Say which model ea
   format in `docs/changes/README.md`): the plain line a player or visitor can see (it feeds the
   live /progress/ page), what the change fixed and found for the BACKLOG, and the ROADMAP "v1.0
   checklist" line it ticks or adds. A pull request does not edit `docs/CHANGELOG.md`,
-  `docs/BACKLOG.md`, `docs/ROADMAP.md`, `docs/PHONE-CHECK.md` or `docs/QUESTIONS.md`; the weekly fold
+  `docs/BACKLOG.md`, `docs/ROADMAP.md`, `docs/PHONE-CHECK.md` or `docs/QUESTIONS.md`; the fold after each store build
   moves the notes there. A phone check (only for a named risk only the phone can show, at most one per PR) is one file `docs/phone-check/<id>.md` and a parked question or
   lane one file `docs/questions/YYYY-MM-DD-name.md` (formats in their READMEs; `tools/pr_lists.py`).
 - **Architecture.** A new activity, text, call, map target, sound, saved value or per-frame system plugs into the owner
@@ -147,8 +167,6 @@ of every side; `tools/check_spec.py` rules S5 to S7 enforce them).
 ```zsh
 tools/verify.sh [--quick|--ios|--only=a,b]   # the verification set, one PASS/FAIL table
 tools/shots.sh [--set=core|quick|names] [--size=2532x1170]   # phone-size screenshots
-tools/turntable.sh KEY [--looks=lit,flat,sil]   # one site alone from every side, one sheet (~50 s)
-tools/closeups.sh KEY [--span=46] [--at=X,Z]     # the facade sheet: four sides at the driving zoom, day and night (~1 min)
 cd game && godot --path . --disable-vsync -- --bench --nosave  # bench
 tools/export_ios.sh   # splits the map, prebuilds sectors, exports build/ios
 tools/export_android.sh [--skip-city|--apk]   # the signed Play AAB
@@ -156,7 +174,5 @@ tools/export_android.sh [--skip-city|--apk]   # the signed Play AAB
 
 ## Git
 
-Work on your thread's branch; commit and push there, and merge your own PR as in "Work and
-merging". Never force-push, rewrite published history or delete a remote branch. Never commit
-`data/raw/`, `build/`, `shots/`, `game_*/` copies, logs, keys, device identifiers or personal data.
-Subagents don't touch git unless their brief says so.
+Work on your thread's branch. Never force-push, rewrite published history or delete a remote branch:
+other threads build on them. Subagents don't touch git unless their brief says so.

@@ -21,7 +21,7 @@ part: 4
 - A question with a default still goes to `docs/questions/`; a look goes here.
 
 `python3 -I tools/pr_lists.py --check` checks the format and the unique ids (CI runs it on every pull
-request; verify step `prlists`). The weekly bookkeeping pull request runs `python3 -I tools/changelog.py
+request; verify step `prlists`). The bookkeeping pull request after a store build runs `python3 -I tools/changelog.py
 --fold`, which also runs `python3 -I tools/pr_lists.py --fold`: the rows move into the table, the files go.
 F's answers ("fine", "wrong: ...", "skip") still edit `docs/PHONE-CHECK.md` itself, in the bookkeeping
 pull request.

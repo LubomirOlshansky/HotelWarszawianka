@@ -187,14 +187,15 @@ func _check_rules(digest: PackedStringArray) -> void:
 		var b := Rules.prepare_site("road_life", rng.randi_range(0, 9), Vector2(i, 200.0), t + float(rng.randi_range(0, 1)))
 		var ra := Rules.Recency.new()
 		var rb := Rules.Recency.new()
-		var a_ok := Rules.may_activate(a, rb.status(false, b), 100.0, 30.0, false)
-		var b_ok := Rules.may_activate(b, ra.status(false, a), 100.0, 30.0, false)
+		var a_ok := Rules.may_activate(a, ra, [rb.status(false, false, b)])
+		var b_ok := Rules.may_activate(b, rb, [ra.status(false, false, a)])
 		both += int(a_ok and b_ok)
 		neither += int(not a_ok and not b_ok)
 	_want(both == 0 and neither == 0, "prepared peers: %d pairs both activated, %d neither (want exactly one each)" % [both, neither])
 	var quiet := Rules.Recency.new()
-	_want(not Rules.may_activate(Rules.prepare_site("crash_scenes", 1, Vector2.ZERO, 0.0), quiet.status(true, {}), 100.0, 30.0, false),
-			"a moment activated while the peer's consequential moment is active")
+	_want(not Rules.may_activate(Rules.prepare_site("crash_scenes", 1, Vector2.ZERO, 0.0), Rules.Recency.new(), [quiet.status(true)]),
+			"a big moment activated while a peer's big one is on")
+	_beat_rules()
 	_want(Rules.honk_at_green(3.0, 4.0, 7.0), "no honk 3 s into a green, 4 m from the line, a car 7 m behind")
 	_want(not Rules.honk_at_green(1.0, 4.0, 7.0) and not Rules.honk_at_green(3.0, 30.0, 7.0) and not Rules.honk_at_green(3.0, 4.0, 20.0),
 			"a honk too soon, too far from the line or with nobody behind")
@@ -208,6 +209,56 @@ func _check_rules(digest: PackedStringArray) -> void:
 			"promil: 0 sober, a trace 0, half tipsy 0.7 (got %.2f)" % Rules.promil(0.5))
 	_want(CrashScenes.is_night(22.0) and CrashScenes.is_night(3.0) and not CrashScenes.is_night(12.0) and not CrashScenes.is_night(20.5), "is_night's hours")
 	digest.append("rules ok (floor %d at %d)" % [Rules.respect_floor(t1 + 5), t1 + 5])
+
+
+## The beat (docs/design/eventful-drives.md, step 1): sizes space themselves, a seen kind rests, a
+## missed one may come back, and a red light is no quiet road.
+func _beat_rules() -> void:
+	var me := Rules.Recency.new()
+	var peer := Rules.Recency.new()
+	_want(Rules.room_for(false, me, [peer.status(true)]), "a peer's big moment that is still on silences the small ones")
+	peer.observe(true, 1.0, &"crash", Vector2.ZERO, true)
+	_want(not Rules.room_for(false, me, [peer.status(true)]), "a small moment lands together with a big one")
+	peer.advance(Rules.APART + 1.0, true)
+	_want(Rules.room_for(false, me, [peer.status(true)]), "a small moment waits longer than APART for a big one")
+	_want(not Rules.room_for(true, me, [peer.status(false)]), "two big moments inside MAJOR_GAP")
+	peer.advance(Rules.Recency.MAJOR_GAP.y, false)
+	_want(not Rules.room_for(true, me, [peer.status(false)]), "standing still counted towards MAJOR_GAP")
+	peer.advance(Rules.Recency.MAJOR_GAP.y, true)
+	_want(Rules.room_for(true, me, [peer.status(false)]), "no big moment after MAJOR_GAP moving seconds")
+
+	# One small moment staged and unseen holds the others, but not for ever.
+	peer = Rules.Recency.new()
+	peer.reset_action()
+	_want(not Rules.room_for(false, me, [peer.status(false, true)]), "two unseen small moments at once")
+	peer.advance(Rules.WAITING_SECONDS + 1.0, true)
+	_want(Rules.room_for(false, me, [peer.status(false, true)]), "an unseen small moment blocks the street for good")
+
+	# The memory of kinds.
+	peer.observe(true, Rules.VISIBLE_SECONDS * 0.5, &"van", Vector2.ZERO, false)
+	peer.observe(false, 1.0, &"van", Vector2.ZERO, false)
+	_want(peer.rested(&"van"), "a glimpse counted as seen, so a missed moment can not come back")
+	peer.observe(true, 1.0, &"van", Vector2.ZERO, false)
+	peer.advance(Rules.Recency.KIND_GAP - 1.0, true)
+	_want(not peer.rested(&"van") and peer.rested(&"tow"), "a seen kind may repeat inside KIND_GAP, or another kind rests with it")
+	peer.advance(2.0, false)
+	_want(peer.rested(&"van"), "a seen kind never comes back")
+
+	# Everyone asks everyone else, never themselves; a switched-off owner is no peer.
+	var owners: Array = [PeerFake.new(), null, PeerFake.new(), PeerFake.new()]
+	var quiet_test := func() -> bool: return true
+	Rules.introduce(owners, quiet_test)
+	for owner: PeerFake in owners.filter(func(o: Variant) -> bool: return o != null):
+		_want(owner.peers.size() == 2 and not owner.peers.has(Callable(owner, "moment_status")) and owner.hushed == quiet_test,
+				"introduce() left an owner alone, asking itself or without the quiet test")
+
+
+class PeerFake:
+	var hushed: Callable
+	var peers: Array[Callable] = []
+
+	func moment_status() -> Dictionary:
+		return {}
 
 
 func _want(ok: bool, problem: String) -> void:
@@ -356,7 +407,23 @@ func _road(map: Node3D) -> Array:
 	traffic.player_on_road = false
 	traffic.set_process(false)
 	traffic.set_physics_process(false)
+	traffic.set_meta(&"pool", _drivers(traffic))
 	return [g, traffic, cam]
+
+
+## Every driver the town can use: the waiting ones and the ones out on the road.
+func _drivers(traffic: Node3D) -> int:
+	return (traffic.get("_free") as Array).size() + (traffic.get("_active") as Array).size()
+
+
+## A scene is over: no driver was lost on the way. A lost one never drives again, so the town thins
+## out over a long session (DR21-G1's night meet, ARCH-1's fire engine). Looking at `active` alone
+## cannot see it.
+func _pool_whole(traffic: Node3D, what: String) -> void:
+	var had: int = traffic.get_meta(&"pool")
+	var now := _drivers(traffic)
+	if now != had:
+		problems.append("%s: %d traffic drivers after it, %d before (lost for good, or returned twice)" % [what, now, had])
 
 
 func _dialogue() -> Node:
@@ -461,6 +528,7 @@ func _check_taxi_traffic(map: Node3D, digest: PackedStringArray) -> void:
 	digest.append("taxi check passed by %d/%d cars" % [passed.size(), cars.size()])
 	for d in cars:
 		traffic.remove(d)
+	_pool_whole(traffic, "taxi_traffic")
 	cs.queue_free()
 	traffic.queue_free()
 	(made[2] as Node).queue_free()
@@ -563,6 +631,7 @@ func _check_green_horn(map: Node3D, living: bool) -> void:
 		driver.horn_ready_at = 0.0
 		_want(not Manners.claim_green_horn(traffic, driver), "green: a driver honked at a green during a race")
 		traffic.use_race_traffic(race, false)
+	_pool_whole(bits[1], "green_horn")
 	_free(bits)
 	await process_frame
 
@@ -606,6 +675,14 @@ func _check_ambulance(map: Node3D, digest: PackedStringArray, mode: String) -> v
 		problems.append("fire engine: kind %d shape %d lights %s tag %s (want the BUS pool's fire engine, lights on)" % [d.kind, d.shape, d.lights, d.tag])
 	elif not fire and (d.shape != 2 or d.kind != 4 or not d.lights):
 		problems.append("ambulance: kind %d shape %d lights %s (want the police pool's ambulance, lights on)" % [d.kind, d.shape, d.lights])
+	traffic._write()
+	var lit_mode: float = traffic._buf[d.kind][d.slot * 16 + 15]
+	d.lights = false
+	traffic._write()
+	var off_mode: float = traffic._buf[d.kind][d.slot * 16 + 15]
+	d.lights = true
+	_want(lit_mode == d.shape + 8 and off_mode == d.shape + 4,
+			"%s: the moving family must submit both active and off lamp modes" % mode)
 	var start_gap: float = x - d.pos.x
 	var warned := false
 	var t := 0.0
@@ -654,6 +731,7 @@ func _check_ambulance(map: Node3D, digest: PackedStringArray, mode: String) -> v
 	if mode != "blocked" and not life.reached:
 		problems.append("ambulance (%s): never reached the hospital" % mode)
 	digest.append("%s: started %.0f m back, %+d respect, run %.0f s" % ["fire engine" if fire else "ambulance " + mode, start_gap, got, t])
+	_pool_whole(bits[1], "ambulance (%s)" % mode)
 	_free(bits)
 	await process_frame
 
@@ -672,6 +750,7 @@ func _check_blocking_interruptions(map: Node3D) -> void:
 		car.global_transform = Transform3D(Basis(Vector3.UP, -PI * 0.5), Vector3(300.0, 0.0, 1.6))
 		if not life.send(true):
 			problems.append("F03 %s: no ambulance sent" % interruption)
+			_pool_whole(bits[1], "blocking_interruptions")
 			_free(bits)
 			continue
 		var d: Traffic.Driver = life.run["d"]
@@ -700,6 +779,7 @@ func _check_blocking_interruptions(map: Node3D) -> void:
 		life._rules(d, amb, me, moving, RoadLife.TICK)
 		_want(wallet.respect == respect - Rules.BLOCK_LOSS and life.blocked == 1,
 				"F03 %s: continuous blocking must cost respect once" % interruption)
+		_pool_whole(bits[1], "blocking_interruptions")
 		_free(bits)
 	await process_frame
 
@@ -733,6 +813,7 @@ func _check_tunnel_block(map: Node3D, g: LaneGraph) -> void:
 			_want(wallet.respect == 140, "F03a traffic above the tunnel must not count as blocking")
 	_want(wallet.respect == 137 and life.blocked == 1, "F03a blocking in Tunel Wisłostrady did not cost -3 once")
 	life.run.clear()
+	_pool_whole(bits[1], "tunnel_block")
 	_free(bits)
 	await process_frame
 
@@ -778,6 +859,7 @@ func _check_tunnel_encounter(flat_map: Node3D, flat_graph: LaneGraph) -> void:
 		_want(bool(life.run["thanked"]) != above and wallet.respect == (140 if above else 140 + Rules.THANKS_GAIN),
 				"F03b reward for giving way on the wrong level")
 	life.run.clear()
+	_pool_whole(bits[1], "tunnel_encounter")
 	_free(bits)
 	if map != flat_map:
 		map.queue_free()
@@ -798,6 +880,7 @@ func _check_hit(map: Node3D, digest: PackedStringArray) -> void:
 		(bits[7] as Array)[0] = 9.0
 		if not life.send(true):
 			problems.append("hit: send() found no start")
+			_pool_whole(bits[1], "hit")
 			_free(bits)
 			continue
 		var d = life.run["d"]
@@ -809,6 +892,7 @@ func _check_hit(map: Node3D, digest: PackedStringArray) -> void:
 		var want := mini(Rules.HIT_LOSS, r - Rules.respect_floor(r))
 		if r - wallet.respect != want:
 			problems.append("hit at %d respect: took %d (want %d)" % [r, r - wallet.respect, want])
+		_pool_whole(bits[1], "hit")
 		_free(bits)
 		await process_frame
 	digest.append("hits at fault take 10 / 4 / 0 above rung 1")
@@ -829,6 +913,7 @@ func _check_fire_hit(map: Node3D, digest: PackedStringArray) -> void:
 	(bits[7] as Array)[0] = 9.0
 	if not life.send(true):
 		problems.append("fire hit: send() found no start")
+		_pool_whole(bits[1], "fire_hit")
 		_free(bits)
 		return
 	var d = life.run["d"]
@@ -840,6 +925,7 @@ func _check_fire_hit(map: Node3D, digest: PackedStringArray) -> void:
 		problems.append("fire hit: took %d (want %d)" % [r - wallet.respect, Rules.HIT_LOSS])
 	if not (hud.toasts as Array).any(func(x) -> bool: return String(x).begins_with("UDERZENIE W WÓZ")):
 		problems.append("fire hit: no UDERZENIE W WÓZ STRAŻY toast (%s)" % [hud.toasts])
+	_pool_whole(bits[1], "fire_hit")
 	_free(bits)
 	await process_frame
 	digest.append("fire engine hit takes %d" % Rules.HIT_LOSS)
@@ -866,14 +952,37 @@ func _check_tow_shapes(digest: PackedStringArray) -> void:
 		share += float(l["share"])
 	if absf(share - 1.0) > 0.001:
 		problems.append("laweta: the VAN shares add up to %.2f" % share)
-	var counts: Array = []
-	for i in 4:
-		counts.append(Models._van(i).pos.size())
-	if counts.count(counts[0]) != 4:
-		problems.append("laweta: the VAN family's shapes have %s vertices (want the same)" % [counts])
 	if float(looks[2]["share"]) != 0.0 or float(looks[3]["share"]) != 0.0:
 		problems.append("laweta: a random van share for the laweta (traffic.gd TOW_CHANCE picks them)")
-	digest.append("laweta: VAN family 4 shapes of %d vertices, tow trucks %.0f %% of vans" % [counts[0], 100.0 * Traffic.TOW_CHANCE])
+	for rich in [false, true]:
+		var loaded := Models._van(Models.VAN_TOW_LOADED, rich)
+		var empty := Models._van(Models.VAN_TOW, rich)
+		var truck_lamps := {}
+		var cargo_lamps := {}
+		var contact := {}
+		for i in range(0, loaded.pos.size(), 3):
+			if loaded.pos[i] == loaded.pos[i + 1]:
+				continue
+			var colour := loaded.col[i]
+			var part := loaded.uv[i].x
+			if loaded.pos[i] != empty.pos[i]:
+				_want(empty.pos[i] == empty.pos[i + 1] and part == Models.FIXED,
+						"laweta: cargo must collapse on the empty deck and carry no powered parts")
+				if colour == Models.HEADLIGHT or colour == Models.TAIL:
+					cargo_lamps[colour] = true
+				if colour == Models.TYRE:
+					for j in range(i, i + 3):
+						var v := loaded.pos[j] - Models.TOW_LOAD_AT
+						var wheel := Vector2i(int(signf(v.x)), int(signf(v.z)))
+						contact[wheel] = minf(float(contact.get(wheel, INF)), v.y)
+			elif colour == Models.HEADLIGHT or colour == Models.TAIL or colour == Models.TOW_BEACON:
+				truck_lamps[part] = true
+		_want(contact.size() == 4 and absf(float(contact.values().min())) < 0.001
+				and absf(float(contact.values().max())) < 0.001, "laweta: all four cargo tyres must sit on the deck")
+		_want(cargo_lamps.has(Models.HEADLIGHT) and cargo_lamps.has(Models.TAIL)
+				and truck_lamps.has(Models.HEAD_LAMP) and truck_lamps.has(Models.TAIL_LAMP)
+				and truck_lamps.has(Models.LIT_SIGN), "laweta: truck head/tail and steady amber, with fixed cargo lenses")
+	digest.append("laweta: grounded cargo at both details, tow trucks %.0f %% of vans" % (100.0 * Traffic.TOW_CHANCE))
 
 
 func _check_tow_spots(g: LaneGraph, digest: PackedStringArray) -> void:
@@ -959,7 +1068,7 @@ func _check_wreck_tow_spots(g: LaneGraph, digest: PackedStringArray) -> void:
 func _check_tow_traffic(map: Node3D, digest: PackedStringArray, kind := "tow") -> void:
 	var made := _road(map)
 	var g: LaneGraph = made[0]
-	var traffic: Node3D = made[1]
+	var traffic: Traffic = made[1]
 	await process_frame
 	var cs := CrashScenes.new()
 	cs.traffic = traffic
@@ -982,8 +1091,8 @@ func _check_tow_traffic(map: Node3D, digest: PackedStringArray, kind := "tow") -
 	if cs.scene.get("kind", "") != kind or drivers.size() != (2 if kind == "tow" else 3) or cs.scene.get("tow_truck") == null:
 		problems.append("%s traffic: the scene is %s with %d vehicles" % [kind, cs.scene.get("kind", ""), drivers.size()])
 		return
-	var car = cs.scene["tow_car"]
-	var tow = cs.scene["tow_truck"]
+	var car: Traffic.Driver = cs.scene["tow_car"]
+	var tow: Traffic.Driver = cs.scene["tow_truck"]
 	if car.kind != 0 or car.paint != Models.TOW_LOAD_PAINT or tow.kind != 2 or tow.shape != Models.VAN_TOW:
 		problems.append(kind + " traffic: car kind %d paint %s, laweta kind %d shape %d" % [car.kind, car.paint.to_html(false), tow.kind, tow.shape])
 	if (cs.walkers as Fakes.Walkers).scenes.size() != CrashScenes.people_of(kind).size():
@@ -994,6 +1103,11 @@ func _check_tow_traffic(map: Node3D, digest: PackedStringArray, kind := "tow") -
 	var loaded_at := -1.0
 	var left_at := -1.0
 	var jump := 0.0
+	# Enable the night beam pool so each tick sends the same live slot to both meshes.
+	traffic._beam_mmi[Traffic.Kind.CAR].visible = true
+	var car_base := car.slot * 16
+	var last_frames := 0
+	var bad_light_frames := 0
 	for f in 60 * 40:
 		var t := f * dt
 		if t > 6.0:
@@ -1003,11 +1117,24 @@ func _check_tow_traffic(map: Node3D, digest: PackedStringArray, kind := "tow") -
 		traffic.call("_process", dt)
 		if car.active and loaded_at < 0.0:
 			jump = maxf(jump, before.distance_to(car.pos))
-		if t < 6.0 and cs.scene.get("tow_stage", 0) != 0:
+		var stage: int = cs.scene.get("tow_stage", 0)
+		if t < 6.0 and stage != 0:
 			problems.append(kind + " traffic: the lift started with the player %.0f m away" % player[0].distance_to(tow.pos))
 			break
-		if loaded_at < 0.0 and cs.scene.get("tow_stage", 0) >= 2:
+		if car.active and stage <= 1:
+			var packed := traffic._buf[Traffic.Kind.CAR][car_base + 15]
+			var expected := float(car.shape) if stage == 0 else -1.0 - float(car.shape)
+			if packed != expected:
+				bad_light_frames += 1
+			if stage == 1 and float(cs.scene["load_t"]) >= CrashScenes.TOW_LOAD_TIME - 0.1:
+				last_frames += 1
+		if loaded_at < 0.0 and stage >= 2:
 			loaded_at = t
+			var van_packed := traffic._buf[Traffic.Kind.VAN][tow.slot * 16 + 15]
+			_want(van_packed >= 0.0 and int(van_packed) % 4 == Models.VAN_TOW_LOADED,
+					kind + " traffic: handoff must keep the laweta's road lights")
+			_want(traffic._buf[Traffic.Kind.CAR][car_base + 5] == 0.0,
+					kind + " traffic: handoff left the separate CAR slot visible")
 		if left_at < 0.0 and cs.towed > 0:
 			left_at = t
 		if left_at > 0.0 and t > left_at + 8.0:
@@ -1016,6 +1143,8 @@ func _check_tow_traffic(map: Node3D, digest: PackedStringArray, kind := "tow") -
 		problems.append(kind + " traffic: the car never got onto the laweta")
 	elif car.active or tow.shape != Models.VAN_TOW_LOADED:
 		problems.append(kind + " traffic: loaded, but the car is %s and the laweta's shape %d" % ["still out" if car.active else "back", tow.shape])
+	_want(last_frames >= 5 and bad_light_frames == 0,
+			"%s traffic: checked %d final lift frames, wrong lamp/beam mode on %d frames" % [kind, last_frames, bad_light_frames])
 	if jump > 0.5:
 		problems.append(kind + " traffic: the lifted car jumped %.2f m in a frame" % jump)
 	if left_at < 0.0:
@@ -1028,7 +1157,9 @@ func _check_tow_traffic(map: Node3D, digest: PackedStringArray, kind := "tow") -
 	var counts1: Array = traffic.get("_counts")
 	if counts1[0] != counts0[0] or counts1[2] != counts0[2]:
 		problems.append(kind + " traffic: pools CAR %d → %d, VAN %d → %d after the scene" % [counts0[0], counts1[0], counts0[2], counts1[2]])
-	digest.append("%s: loaded %.1f s in, left %.1f s later, %.0f m on" % ["Odholowanie" if kind == "tow" else "wreck towed", loaded_at, left_at - loaded_at, tow.s - start_s])
+	digest.append("%s: %d final lift frames, loaded %.1f s in, left %.1f s later, %.0f m on" % [
+			"Odholowanie" if kind == "tow" else "wreck towed", last_frames, loaded_at, left_at - loaded_at, tow.s - start_s])
+	_pool_whole(traffic, "tow_traffic")
 	cs.queue_free()
 	traffic.queue_free()
 	(made[2] as Node).queue_free()
@@ -1043,17 +1174,17 @@ func _check_tow_traffic(map: Node3D, digest: PackedStringArray, kind := "tow") -
 func _check_dress_shapes(digest: PackedStringArray) -> void:
 	var cars: Array = []
 	var parts := {}
-	for n: String in ["hatch", "saloon", "estate", "suv"]:
-		var sh := Models.Shape.new()
-		Models._vehicle(sh, Models.spec(n), Models.fin(Color.WHITE, Models.PAINT))
-		Models._dress(sh, Models.spec(n))
-		cars.append(sh.pos.size())
+	var shapes := Models._road_cars(false)
+	for i in shapes.size():
+		var sh: Models.Shape = shapes[i]
+		var n: String = Models.TRAFFIC[Traffic.Kind.CAR][i]["name"]
+		cars.append(sh.pos.size() / 3)
 		for k in sh.uv.size():
 			var part := roundi(sh.uv[k].x)
 			if part == roundi(Models.DRESS_L) or part == roundi(Models.DRESS_WEDDING):
 				parts["%s %d" % [n, part]] = int(parts.get("%s %d" % [n, part], 0)) + 1
 	if cars.count(cars[0]) != 4:
-		problems.append("dress: the CAR shapes have %s vertices (want the same)" % [cars])
+		problems.append("dress: the CAR shapes have %s triangles (want the same)" % [cars])
 	for n: String in ["hatch", "saloon", "estate", "suv"]:
 		for part in [roundi(Models.DRESS_L), roundi(Models.DRESS_WEDDING)]:
 			if int(parts.get("%s %d" % [n, part], 0)) == 0:
@@ -1070,7 +1201,7 @@ func _check_dress_shapes(digest: PackedStringArray) -> void:
 		hazards.append(ids.size())
 	if hazards != [4, 4, 4, 4]:
 		problems.append("dress: the vans' hazard lamps per shape %s (want 4 each)" % [hazards])
-	digest.append("dress: CAR shapes %d vertices with the L box and the ribbons, vans 4 hazard lamps" % cars[0])
+	digest.append("dress: CAR shapes %d triangles with the L box and the ribbons, vans 4 hazard lamps" % cars[0])
 
 
 ## The dostawczak on the test road: a van on its hazards (the alpha says so), two people, the
@@ -1130,6 +1261,7 @@ func _check_delivery(map: Node3D, digest: PackedStringArray) -> void:
 	if van.active:
 		traffic.remove(van)
 	digest.append("dostawczak: hazards on, 1 horn answered, left %.0f s in" % left_at)
+	_pool_whole(traffic, "delivery")
 	cs.queue_free()
 	traffic.queue_free()
 	(made[2] as Node).queue_free()
@@ -1213,6 +1345,7 @@ func _check_sober(map: Node3D, digest: PackedStringArray, tipsy: float, how: Str
 		problems.append(tag + ": the first toast is %s (want the wave-in)" % [toasts])
 	digest.append("%s: %s" % [tag, toasts.back() if not toasts.is_empty() else "no toast"])
 	cs.clear()
+	_pool_whole(traffic, tag)
 	for b in [cs, police, wallet, cs.hud, traffic, made[2]]:
 		(b as Node).queue_free()
 	await process_frame
@@ -1233,8 +1366,17 @@ func _check_wedding(map: Node3D, digest: PackedStringArray) -> void:
 	car.global_position = Vector3(300.0, 0.0, 4.8)
 	car.global_transform.basis = Basis(Vector3.UP, -PI * 0.5)  # facing +x
 	life.wedding_on = true
+	# Two cars left in the pool: the convoy can't fill its column, so it does not set off and its
+	# first cars go back.
+	var slots: Array = traffic.get("_free_slots")
+	var spare: PackedInt32Array = slots[0].slice(2)
+	slots[0] = slots[0].slice(0, 2)
+	_want(not life.send_convoy(true) and life.convoy.is_empty(), "wedding: a convoy set off without all its cars")
+	slots[0] = slots[0] + spare
+	_pool_whole(traffic, "wedding with too few cars")
 	if not life.send_convoy(true):
 		problems.append("wedding: no convoy sent on the test road")
+		_pool_whole(bits[1], "wedding")
 		_free(bits)
 		await process_frame
 		return
@@ -1280,6 +1422,7 @@ func _check_wedding(map: Node3D, digest: PackedStringArray) -> void:
 	for d in cars:
 		if d.active:
 			traffic.remove(d)
+	_pool_whole(bits[1], "wedding")
 	_free(bits)
 	await process_frame
 
@@ -1310,6 +1453,7 @@ func _check_elka(map: Node3D, digest: PackedStringArray) -> void:
 	var cars_n: int = traffic.drivers().filter(func(d): return d.kind == 0).size()
 	if elkas.is_empty() or elkas.size() != cars_n or traffic.elka_count != elkas.size():
 		problems.append("elka: %d Elkas of %d cars, count %d" % [elkas.size(), cars_n, traffic.elka_count])
+		_pool_whole(bits[1], "elka")
 		_free(bits)
 		await process_frame
 		return
@@ -1332,5 +1476,6 @@ func _check_elka(map: Node3D, digest: PackedStringArray) -> void:
 	digest.append("elka: %d of %d spawns, a line when tailed, one at a horn" % [elkas.size(), made])
 	for d in traffic.drivers().duplicate():
 		traffic.remove(d)
+	_pool_whole(bits[1], "elka")
 	_free(bits)
 	await process_frame

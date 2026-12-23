@@ -21,13 +21,27 @@ const RHYTHM_OFFICE := 3
 const ROWS := 16
 ## The Old Town and New Town (map_builder _tenement_facades), drawn by the shader's own function.
 const OLD_TOWN := 4
+## A low house (low_type): plain walls, windows in white frames, never a shop front. It takes the
+## tables' row 0 (no other wall can carry it: type 0 keeps its seed), so its number is ROWS.
+const LOW_HOUSE := 16
+## Under this height (m) a building of a LOW_KINDS kind is a low house, unless R4 types it.
+const LOW_MAX := 10.0
+## The same for a kind the zone's own "low" list names (Jazdów's brick ward is 11 m to its ridge).
+const LISTED_MAX := 14.0
+## The OpenStreetMap kinds that are homes, sheds or public houses, never shops. "yes", retail,
+## service and the like stay with the seed's look: a low pavilion can be a shop.
+const LOW_KINDS := ["house", "detached", "semidetached_house", "bungalow", "cabin", "hut", "residential",
+		"apartments", "shed", "outbuilding", "garage", "garages", "guardhouse", "school", "kindergarten", "hospital"]
+## Positively identified modern offices. Only MapBuilder's footprint checks may assign it.
+const MODERN_GLASS_OFFICE := 14
 ## map_builder's R4 kinds (_building_type: 1 tenement, 2 slab, 3 office) as types, for the houses
 ## the street lists still type (TD-37).
 const FROM_R4 := {1: 1, 2: 8, 3: 11, 4: OLD_TOWN}
 
 static var _data: Dictionary = {}
-static var _zones: Array = []  # [id, PackedVector2Array, Rect2, mix Dictionary, grey_override]
+static var _zones: Array = []  # [id, PackedVector2Array, Rect2, mix Dictionary, grey_override, parked, low]
 static var _keep: PackedVector2Array = PackedVector2Array()  # keep_look points
+static var _modern_offices := {}  # full baked OSM outline -> verified office part
 
 
 ## The JSON, read once.
@@ -48,14 +62,24 @@ static func data() -> Dictionary:
 			for q in poly:
 				box = box.expand(q)
 			zones.append([str(z["id"]), poly, box, z.get("mix", {}), bool(z.get("grey_override", true)),
-					clampf(float(z.get("parked", 1.0)), 0.0, 1.0)])
+					clampf(float(z.get("parked", 1.0)), 0.0, 1.0), z.get("low", {})])
 		var keep := PackedVector2Array()
 		for k: Dictionary in d.get("keep_look", []):
 			var at: Array = k.get("at", [])
 			if at.size() == 2:
 				keep.append(Vector2(float(at[0]), float(at[1])))
+		var offices := {}
+		for entry: Dictionary in d.get("modern_offices", []):
+			var office := entry.duplicate()
+			var bounds: Array = office.get("lod2", [])
+			if bounds.size() == 4:
+				var lo := Vector2(bounds[0], bounds[1])
+				var hi := Vector2(bounds[2], bounds[3])
+				office["bounds"] = Rect2(lo, hi - lo)
+			offices[office["p"]] = office
 		_zones = zones
 		_keep = keep
+		_modern_offices = offices
 		_data = d
 	return _data
 
@@ -105,6 +129,25 @@ static func keeps_look(poly: PackedVector2Array) -> bool:
 static func keep_points() -> PackedVector2Array:
 	data()
 	return _keep
+
+
+## A verified office part at this path's height. A generic building:part keeps its baked
+## kind only when the catalogue ties that exact outline to an OSM office building.
+static func modern_office(bld: Dictionary, h: float) -> Dictionary:
+	if h < 25.0 or h > 55.0:
+		return {}
+	data()
+	var office: Dictionary = _modern_offices.get(bld["p"], {})
+	if office.is_empty() or bld["kind"] != office.get("kind", "office"):
+		return {}
+	for key in ["historic", "heritage", "protect_class"]:
+		if str(bld.get(key, "")).to_lower() not in ["", "no", "0"]:
+			return {}
+	for key in ["start_date", "construction:year"]:
+		var year := str(bld.get(key, "")).left(4)
+		if year.is_valid_int() and int(year) < 1990:
+			return {}
+	return office
 
 
 ## A zone index's id from the JSON ("default" for -1).
@@ -163,7 +206,7 @@ static func pick(zone: int, fam: String, h: float, long: float, short: float, se
 	var allowed: Array = []
 	for key in mix:
 		var t: Dictionary = types.get(str(key), {})
-		if t.is_empty():
+		if t.is_empty() or int(key) == MODERN_GLASS_OFFICE:
 			continue
 		if fam != "" and str(t.get("family", "")) != fam:
 			continue
@@ -173,6 +216,8 @@ static func pick(zone: int, fam: String, h: float, long: float, short: float, se
 	if allowed.is_empty() or total <= 0.0:
 		var fallback: Dictionary = d.get("family_default", {})
 		picked = int(fallback.get(fam if fam != "" else "prewar", "1"))
+		if picked == MODERN_GLASS_OFFICE:
+			picked = 11 if fam == "office" else 1
 	else:
 		var r := seed * total
 		picked = int(allowed[-1][0])
@@ -188,18 +233,41 @@ static func pick(zone: int, fam: String, h: float, long: float, short: float, se
 	return picked
 
 
-## A wall's UV2.x for type `type` (1..15) and seed 0..1, the shader's encoding; 0 keeps the seed.
+## LOW_HOUSE for a building of OSM `kind`, `h` metres tall, in `zone`, 0 when it is none. Asked
+## only for a building R4 leaves untyped: without a type its ground floor is drawn as shop windows
+## with neon, which made shops of Jazdów's timber houses, of sheds, garages and low schools (F,
+## 2026-12-22). A zone's "low" list may add kinds of its own.
+static func low_type(zone: int, kind: String, h: float) -> int:
+	data()
+	var listed := zone >= 0 and (_zones[zone][6] as Dictionary).has(kind)
+	return LOW_HOUSE if (listed and h < LISTED_MAX) or (h < LOW_MAX and LOW_KINDS.has(kind)) else 0
+
+
+## A low house's wall colour from its zone's list for its kind, alpha 0 where the zone has none
+## (it keeps its own colour).
+static func low_wall(zone: int, kind: String, seed: float) -> Color:
+	data()
+	var walls: Array = (_zones[zone][6] as Dictionary).get(kind, []) if zone >= 0 else []
+	if walls.is_empty():
+		return Color(0, 0, 0, 0)
+	return Color(str(walls[int(fposmod(seed * 7.31, 1.0) * walls.size()) % walls.size()]))
+
+
+## A wall's UV2.x for type `type` (1..16) and seed 0..1, the shader's encoding (16, LOW_HOUSE, is
+## row 0); 0 keeps the seed.
 static func encode(type: int, seed: float) -> float:
-	if type <= 0 or type >= ROWS:
+	if type <= 0 or type > ROWS:
 		return seed
-	return 1.0 + (float(type) + 0.96 * clampf(seed, 0.0, 0.999)) / float(ROWS)
+	# Row 0 starts off the edge: an interpolated 1.0 can land under it and read as untyped.
+	return 1.0 + (float(type % ROWS) + 0.96 * clampf(seed, 0.02 if type == ROWS else 0.0, 0.999)) / float(ROWS)
 
 
 ## The type a UV2.x carries (0 untyped, a landmark code or out of range).
 static func decode(x: float) -> int:
 	if x < 1.0 or x >= 2.0:
 		return 0
-	return clampi(int((x - 1.0) * ROWS), 0, ROWS - 1)
+	var row := clampi(int((x - 1.0) * ROWS), 0, ROWS - 1)
+	return LOW_HOUSE if row == 0 else row
 
 
 ## The roof dress class of a type (0 generic, 1 tenement, 2 slab, 3 office).

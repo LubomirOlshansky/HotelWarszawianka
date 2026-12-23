@@ -492,6 +492,26 @@ var _wallet_respect := 0
 var _wallet_gain := 0
 var _wallet_flash := 0.0
 const WALLET_FLASH := 2.2
+## The quiet driving screen (UX critique step 5, F's go 2026-12-22): the wallet shows for this long after
+## the money or the stars change (Pause always has them), and RADIO is one round button that opens into
+## the station and NEXT for this long after a tap or a new station.
+const WALLET_SHOW := 4.0
+const RADIO_SHOW := 4.0
+const QUIET_FADE := 0.3
+var _wallet_left := WALLET_SHOW
+var _radio_left := RADIO_SHOW
+var _radio_art: TextureRect
+## The − and + go from the driving screen once the player zooms with two fingers (main.gd `_on_pinch`);
+## in the air they stay (F 2026-12-20).
+var _zoom_known := false
+const PINCH_KNOWN := 3
+var _pinch_steps := 0
+## Mirek's shop, "saving for": after the payment the money's place shows the goal for GOAL_TIME s, then
+## the total again. `goal_text` is garage.gd's (unset or "": no goal).
+const GOAL_TIME := 4.0
+var goal_text: Callable
+var _goal_words := ""
+var _goal_left := 0.0
 var _wallet_plate: StyleBoxFlat
 var _cash: Label
 var _respect: Label
@@ -616,12 +636,9 @@ var _stick_origin := Vector2.ZERO
 var _stick_point := Vector2.ZERO
 ## The slider loop: when the stick's thumb came down (ms), for the knob's growth.
 var _stick_down_ms := 0
-## DEV „Czucie jazdy" centre (feel_tune.gd TRIAL, F 2026-12-13): a thumb that landed on the hinted
-## strip keeps the strip's centre until it lifts (`_strip_to`), and is never taken into a pinch; a
-## floating thumb runs STRIP_OVER pt past the end before the centre follows. Astra 6.3: 60 pt right
-## and back to the start used to leave the floating centre shifted, so "straight" steered 27 % left.
-const FeelTune := preload("res://scripts/feel_tune.gd")
-const STRIP_OVER := 14.0
+## The shortest travel (pt) from the strip's centre to the screen's edge (`_strip_to`).
+const STRIP_EDGE := 12.0
+## The steering thumb landed on the hinted strip: it is never taken into a pinch.
 var _strip_anchor := false
 ## The controls plan PR 2: a second finger that may become a pinch with the steering thumb (-1 none),
 ## and the span between them when it came down.
@@ -687,6 +704,23 @@ var _edge_roosters := PackedVector2Array()
 var _lizak := Vector2.INF
 var _police_marks := PackedVector2Array()
 var _trap_marks := PackedVector2Array()
+## Police on the minimap (F 2026-12-22, police.gd `_map_marks`): patrols as (x, z, yaw), the zones armed
+## radars cover as (officer x, z, the traffic's direction x, z), the roadblocks as (x, z, the road's
+## yaw, 1 for the V of two cars, 0 for one car), and the road's limit (km/h, 0: no sign) with whether
+## the car is fast enough to be stopped.
+var _patrol_marks := PackedVector3Array()
+var _radar_marks := PackedVector4Array()
+var _block_marks := PackedVector4Array()
+var _road_limit := 0
+var _road_over := false
+## How far (m) a patrol shows, fading in over the last PATROL_FADE; the strip a radar
+## measures (police.gd RADAR and its 14 m to each side: length, half width); the limit sign's radius and
+## its number's size (pt).
+const PATROL_SHOWN := 180.0
+const PATROL_FADE := 30.0
+const RADAR_STRIP := Vector2(40.0, 14.0)
+const LIMIT_R := 13.0
+const LIMIT_PT := 13.0
 ## A crash scene (crash_scenes.gd): Vector2.INF when there is none.
 var _scene_mark := Vector2.INF
 ## Panels added by other scripts (`add_panel`): their spot, "top" or "bottom".
@@ -743,12 +777,13 @@ const STEER_CUE := Vector2(200.0, 84.0)
 ## One picture of the STEER step's choice (pt): arrows or slider, each a full touch target.
 const STEER_TILE := Vector2(104.0, 58.0)
 const STEER_TILE_GAP := 8.0
-const LESSON_BAR_WIDTH := LessonSteps.LessonStep.COUNT * 10.0 + 6.0
 var _lesson_index := -1
-var _lesson_fill := 0.0
 var _lesson_done := false
 ## The steering step's sides done so far (first10.gd `set_lesson_sides`): 1 left, 2 right.
 var _lesson_sides := 0
+## STEER at a turn on the first delivery: the side to steer (-1 left, 1 right). The ticket is then the
+## control's cue alone: no pictures to pick, no "tap for next", and taps go to the game under it.
+var _lesson_side := 0
 var _lesson_fx: Control
 ## The STEER step's two pictures, on the ticket; `_lesson_choice_fits` is false where they have no room.
 var _lesson_choice: Control
@@ -792,14 +827,25 @@ void fragment() {
 var _minimap: Control
 var _mini_content: Node2D
 var _mini_mesh: ArrayMesh
-## --exp=localminimap only. Index the same finished triangles so long rivers, tunnel dashes
-## and the edge keep their original coverage and paint order. One mesh lasts at least 120 m.
+## The minimap draws only the ground round the car (2026-12-22): the whole city was 230,000
+## triangles a frame, all but about 12,000 of them outside the little circle. The same finished
+## triangles are indexed by cell, so long rivers, tunnel dashes and the edge keep their coverage
+## and paint order. One cut lasts at least MINI_MARGIN m; the next is made on a worker from
+## MINI_AHEAD m on (about 4 ms on a desktop core: a hitch on a phone's main thread), and only a
+## jump makes it at once. Until the index is ready the whole city's mesh draws, as before.
+## --exp=wholeminimap keeps that mesh, for a before/after.
 const MINI_CELL := 160.0
 const MINI_MARGIN := 120.0
+const MINI_AHEAD := 60.0
 var _mini_cells: Dictionary[Vector2i, PackedInt32Array] = {}
 var _mini_vertices := PackedVector2Array()
 var _mini_colours := PackedColorArray()
+## The middle of the cut drawn now (INF: the whole city's mesh).
 var _mini_origin := Vector2.INF
+## The worker's task (-1: none): first the index, then a cut round `_mini_next`.
+var _mini_task := -1
+var _mini_next := Vector2.INF
+var _mini_cut: Array = []
 var _mini_clip: ShaderMaterial
 var _mini_overlay: Control
 var _mini_radius := 48.0
@@ -912,6 +958,13 @@ func _ready() -> void:
 	for state: String in ["normal", "hover", "pressed", "hover_pressed"]:
 		var plate := _radio_button.get_theme_stylebox(state) as StyleBoxFlat
 		plate.expand_margin_right = _px(TOUCH)
+	_radio_art = TextureRect.new()
+	_radio_art.name = "art"
+	_radio_art.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_radio_art.texture = UiKit.mark("radio", _px(UiKit.ICON))
+	_radio_art.position = Vector2.ONE * (TOUCH - UiKit.ICON) * 0.5 * pt
+	_radio_art.visible = false
+	_radio_button.add_child(_radio_art)
 	_station = UiKit.line(_radio_button, Rect2(0, 0, radio_w - TOUCH, TOUCH), pt,
 			UiKit.T_SUB * Access.text_scale, 600, INK, HORIZONTAL_ALIGNMENT_CENTER, UiKit.TRACKING)
 	_station.uppercase = true
@@ -932,7 +985,10 @@ func _ready() -> void:
 	_radio_button.button_up.connect(func(): _radio_down_ms = -1)
 	_radio_button.pressed.connect(func():
 		if not _radio_skipped:
-			radio_pressed.emit()
+			if radio_open():
+				radio_pressed.emit()
+			else:
+				open_radio()  # the first tap shows the station and NEXT, the next one changes it
 		_radio_skipped = false)
 	# Beta radio (F, 2026-11-02): a retro player's "next" key joined to the RADIO chip, one
 	# segmented plate: [KEBAB FM | ▶▶|]. Drawn (two triangles and a bar), no font glyph.
@@ -1044,16 +1100,75 @@ func apply_text_scale() -> void:
 	_scaled_labels = alive
 	for l in _scaled_labels:
 		l.add_theme_font_size_override("font_size", _px(float(l.get_meta("base_pt")) * Access.text_scale))
-	var large := int(Access.text_scale > 1.0)
-	var w := UiKit.RADIO_LARGE_W if large else UiKit.RADIO_W
-	_radio_button.custom_minimum_size.x = _px(w) - _px(TOUCH)
-	_station.size.x = _radio_button.custom_minimum_size.x
+	_fit_radio()
 	_station.add_theme_font_size_override("font_size", _px(UiKit.T_SUB * Access.text_scale))
 	_size_status()
 	_refresh_nav_distance(true)
 	if _welcome != null:
 		compact_welcome()
 	_mark()
+
+
+## RADIO shows its station and NEXT (or is one round button).
+func radio_open() -> bool:
+	return _radio_left > 0.0
+
+
+func open_radio() -> void:
+	var was := radio_open()
+	_radio_left = RADIO_SHOW
+	if not was:
+		_fit_radio()
+
+
+func _fit_radio() -> void:
+	var on := radio_open()
+	var w := UiKit.RADIO_LARGE_W if Access.text_scale > 1.0 else UiKit.RADIO_W
+	_radio_button.custom_minimum_size.x = _px(w) - _px(TOUCH) if on else _px(TOUCH)
+	for state: String in ["normal", "hover", "pressed", "hover_pressed"]:
+		(_radio_button.get_theme_stylebox(state) as StyleBoxFlat).expand_margin_right = _px(TOUCH) if on else 0
+	_station.size.x = _px(w) - _px(TOUCH)
+	_station.visible = on
+	_radio_art.visible = not on
+	_radio_art.modulate.a = UiKit.DISABLED_ART if _radio_name == "OFF" else 1.0
+	_skip_button.visible = on
+	_mark()
+
+
+## Counts the wallet's and RADIO's time on screen down; a call only when one of them goes.
+func _quiet_tick(dt: float) -> void:
+	if _wallet_left > 0.0:
+		_wallet_left -= dt
+		_wallet.modulate.a = clampf(_wallet_left / QUIET_FADE, 0.0, 1.0)
+		if _wallet_left <= 0.0:
+			_mark()
+	if _radio_left > 0.0 and _radio_down_ms < 0:
+		_radio_left -= dt
+		if _radio_left <= 0.0:
+			_fit_radio()
+
+
+## The save's own state on the driving screen: its money, and whether the player already pinches.
+func open_wallet(wallet: Node) -> void:
+	set_wallet(wallet.zl, wallet.respect)
+	set_zoom_known(wallet.intro.has("pinched"))
+
+
+## One zoom step made with two fingers (main.gd `_on_pinch`; two fingers that only brush the glass make
+## none). At PINCH_KNOWN of them the player knows it, and the save keeps that.
+func count_pinch(wallet: Node) -> void:
+	_pinch_steps += 1
+	if _pinch_steps == PINCH_KNOWN:
+		if wallet != null:
+			wallet.mark_intro("pinched")
+		set_zoom_known(true)
+
+
+## The player zooms with two fingers: the driving screen drops − and +.
+func set_zoom_known(on: bool) -> void:
+	if _zoom_known != on:
+		_zoom_known = on
+		_mark()
 
 
 ## A font size in pixels for a size in points.
@@ -1243,18 +1358,21 @@ func _layout_fixed() -> void:
 		var zy := _minimap.position.y
 		var zx := _minimap.position.x + _minimap.size.x + ceili(GAP * pt)
 		# F 2026-12-20 playtest: they stay up in flight too (were hidden: a pinch was the only zoom).
+		# Once the player pinches they leave the driving screen (`set_zoom_known`).
 		for zb: Button in [_zoom_in_button, _zoom_out_button]:
+			zb.visible = flying or not _zoom_known
 			zb.size = zb.custom_minimum_size
 			zb.position = Vector2(zx, zy)
 			zy += zb.size.y + ceili(GAP * pt)
 		below = _minimap.position.y + _minimap.size.y + ceili(GAP * pt)
+	_wallet.visible = _wallet_left > 0.0
 	_wallet.position = Vector2(x0, below)
 	_wallet.size = Vector2(_wallet_width(), 30.0 * pt)
 	_top_y = y + _px(TOUCH) + ceili(GAP * pt)
 	_col_y = _wallet.position.y + _wallet.size.y + GAP * pt
-	_col_right = maxf(_wallet.position.x + _wallet.size.x, x0 if _minimap == null else _minimap.position.x + _minimap.size.x + ceili(GAP * pt) + _zoom_in_button.size.x) + GAP * pt
+	_col_right = maxf(_wallet.position.x + _wallet.size.x, x0 if _minimap == null else _minimap.position.x + _minimap.size.x + (ceili(GAP * pt) + _zoom_in_button.size.x if _zoom_in_button.visible else 0.0)) + GAP * pt
 	# Loop 3g-1: the koguty beside the wallet, on its row.
-	_koguty.position = Vector2(_wallet.position.x + _wallet.size.x + 6.0 * pt, _wallet.position.y)
+	_koguty.position = Vector2(_wallet.position.x + (_wallet.size.x + 6.0 * pt if _wallet.visible else 0.0), _wallet.position.y)
 	_koguty.size = Vector2(KOGUTY_W * pt, _wallet.size.y)
 	# The credit line left the screen (the credits page in Settings has it): the bottom is the safe edge.
 	_bottom_y = _safe.end.y - 9.0 * pt - 14.0 * pt
@@ -1755,6 +1873,7 @@ func clear_all() -> void:
 	_note_left = 0.0
 	_info_left = 0.0
 	_wallet_flash = 0.0
+	_goal_left = 0.0
 	hide_pill()
 	hide_bench_card()
 	set_koguty(0, 0)
@@ -1875,6 +1994,8 @@ func _draw_vehicle() -> void:
 
 ## Keep the radio data API independent of the fixed station label.
 func set_radio_name(station_name: String, _freq := "") -> void:
+	if station_name != _radio_name:
+		open_radio()
 	_radio_name = station_name
 	_station.text = _station_label()
 	set_radio_skip(_can_skip)
@@ -1980,7 +2101,7 @@ func pill_free() -> bool:
 ## START KURS, PRZYSTAŃ, the Tapczan door, the chair race's staff door) lowest, the tow, a rescue call, and the drag race's own
 ## controls (START DRAG, ⬆ BIEG) on top, since a race must never lose its start or its gear button.
 const PILL_RANK := {"tape": 1, "ride_start": 1, "boat": 1, "tapczan": 1, "chairs": 1, "unstuck": 2, "call": 3,
-		"drag": 4, "drag_shift": 4}
+		"drag": 4, "drag_shift": 4, "closed_race": 4}
 
 
 ## True when `owner` outranks `held` (an owner not in PILL_RANK ranks with a call).
@@ -2450,6 +2571,11 @@ func toast(text: String, gloss := "", priority := Messages.INFO, objective_id :=
 ## Activities retire the instruction and the dialogue of a completed stage together.
 func withdraw(id: String) -> void:
 	messages.withdraw(id)
+
+
+## Is the toast with this Polish text on the screen now (not only asked for)?
+func toast_is(text: String) -> bool:
+	return _toast_left > 0.0 and str(_toast_item.get("text_pl", "")) == text
 
 
 func dismiss_toast(text: String, gloss := "") -> void:
@@ -3925,8 +4051,7 @@ func _frame(dt: float) -> void:
 	if not covered and not _dirty and (_coach_box.has_area() or (_card_optional and _card.visible)):
 		var ticket := _coach_box if _coach_box.has_area() else _card.get_rect()
 		var clearance := ticket.grow((_coach_gap if _coach_box.has_area() else GAP) * pt)
-		if keep_clear_rects().any(func(r: Rect2) -> bool: return clearance.intersects(r)) \
-				or (_lesson_index == LessonSteps.LessonStep.REVERSE and clearance.intersects(_lesson_reverse_rect())):
+		if keep_clear_rects().any(func(r: Rect2) -> bool: return clearance.intersects(r)):
 			_mark()
 	if _stick_index != -1 and Time.get_ticks_msec() - _stick_down_ms <= int(STRIP_KNOB_GROW) + 20:
 		_pad.queue_redraw()  # the slider loop: the knob grows over its first frames
@@ -3980,11 +4105,17 @@ func _frame(dt: float) -> void:
 			shown.call()
 		if _ticker_left <= 0.0:
 			messages.complete(_ticker_item)
+	_quiet_tick(dt)
 	if _wallet_flash > 0.0:
 		_wallet_flash -= dt
 		if _wallet_flash <= 0.0:
 			_mark()  # back to the total: the wallet's width may change
 		_wallet.queue_redraw()
+	if _goal_left > 0.0:
+		_goal_left -= dt
+		if _goal_left <= 0.0:
+			_mark()
+			_wallet.queue_redraw()
 	if reading_dt > 0.0 and _note_left > 0.0 and _note.visible:
 		if _note_item.get("persistent", false):
 			_note.modulate.a = 1.0
@@ -4286,8 +4417,9 @@ func _gui_at(parent: Node, at: Vector2) -> bool:
 
 # --- the minimap -----------------------------------------------------------------------------
 
-## `outline` and `outside`: the map's shape (map north; empty: the bounds' rectangle).
-func setup_minimap(data: Dictionary, outline := PackedVector2Array(), outside: Array[Rect2] = [], local := false) -> void:
+## `outline` and `outside`: the map's shape (map north; empty: the bounds' rectangle). `local`
+## false keeps the whole city's mesh (see MINI_CELL).
+func setup_minimap(data: Dictionary, outline := PackedVector2Array(), outside: Array[Rect2] = [], local := true) -> void:
 	_map_data = data
 	_map_outline = outline
 	_map_outside = outside
@@ -4340,9 +4472,7 @@ func update_minimap(car_xz: Vector2, car_yaw: float, view_yaw: float, speed := -
 		_mini_reach = lerpf(_mini_reach, want, 1.0 - exp(-get_process_delta_time() / MINI_ZOOM_S))
 		_mini_scale = _mini_radius / _mini_reach
 	var s := _mini_scale
-	if not _mini_cells.is_empty() and car_xz.distance_squared_to(_mini_origin) >= MINI_MARGIN * MINI_MARGIN:
-		_mini_mesh = _local_minimap(car_xz)
-		_mini_content.queue_redraw()
+	_follow_minimap(car_xz)
 	_mini_car = car_xz
 	_mini_yaw = view_yaw
 	_mini_content.rotation = view_yaw
@@ -4472,9 +4602,43 @@ func _minimap_mesh(data: Dictionary, local: bool) -> ArrayMesh:
 				tri.call(centre, centre + Vector2.from_angle(TAU * k / 24.0) * 2.8 * pt,
 						centre + Vector2.from_angle(TAU * (k + 1) / 24.0) * 2.8 * pt, Color("#c9a24a"))
 	if local:
-		_index_minimap(verts, cols)
-		return null  # the first position arrives in update_minimap
+		_mini_task = WorkerThreadPool.add_task(_index_minimap.bind(verts, cols), false, "minimap index")
 	return _mini_surface(verts, cols)
+
+
+## Keeps the cut of the map round the car. Everything the worker writes is read here only after
+## its task is done.
+func _follow_minimap(car_xz: Vector2) -> void:
+	if _mini_task >= 0:
+		if not WorkerThreadPool.is_task_completed(_mini_task):
+			if not _mini_origin.is_finite() or car_xz.distance_to(_mini_origin) < MINI_MARGIN:
+				return  # the mesh drawn now still covers the circle
+		_wait_minimap()
+		if _mini_next.is_finite():
+			_show_minimap_cut(_mini_next, _mini_cut)
+	if _mini_cells.is_empty():
+		return
+	var gone := car_xz.distance_to(_mini_origin) if _mini_origin.is_finite() else INF
+	if gone >= MINI_MARGIN and _mini_origin.is_finite():
+		_show_minimap_cut(car_xz, _cut_minimap(car_xz))  # a jump: at once
+	elif gone >= MINI_AHEAD:
+		_mini_next = car_xz
+		_mini_task = WorkerThreadPool.add_task(func() -> void:
+			_mini_cut = _cut_minimap(car_xz), false, "minimap cut")
+
+
+func _wait_minimap() -> void:
+	if _mini_task >= 0:
+		WorkerThreadPool.wait_for_task_completion(_mini_task)
+		_mini_task = -1
+
+
+func _show_minimap_cut(at: Vector2, cut: Array) -> void:
+	_mini_origin = at
+	_mini_next = Vector2.INF
+	_mini_cut = []
+	_mini_mesh = _mini_surface(cut[0], cut[1]) if not cut.is_empty() else null
+	_mini_content.queue_redraw()
 
 
 ## Index in mesh coordinates. Each tile keeps offsets into the one vertex pool, including
@@ -4494,10 +4658,10 @@ func _index_minimap(verts: PackedVector2Array, cols: PackedColorArray) -> void:
 				_mini_cells[cell].append(i)
 
 
-## A square enclosing the fastest zoom at any rotation, plus travel before the next refresh.
-## Sort and deduplicate the offsets to draw each triangle exactly once in its original order.
-func _local_minimap(at: Vector2) -> ArrayMesh:
-	_mini_origin = at
+## The triangles (vertices, colours; empty: none) in a square enclosing the fastest zoom at any
+## rotation, plus travel before the next cut. Sort and deduplicate the offsets to draw each
+## triangle exactly once in its original order. Reads only what the index task left: safe on a worker.
+func _cut_minimap(at: Vector2) -> Array:
 	var reach := Vector2.ONE * (MINI_REACH_FAST + MINI_MARGIN)
 	var lo := Vector2i(((at - reach) / MINI_CELL).floor())
 	var hi := Vector2i(((at + reach) / MINI_CELL).floor())
@@ -4508,7 +4672,7 @@ func _local_minimap(at: Vector2) -> ArrayMesh:
 			if _mini_cells.has(cell):
 				ids.append_array(_mini_cells[cell])
 	if ids.is_empty():
-		return null
+		return []
 	ids.sort()
 	var verts := PackedVector2Array()
 	var cols := PackedColorArray()
@@ -4527,7 +4691,7 @@ func _local_minimap(at: Vector2) -> ArrayMesh:
 			n += 1
 	verts.resize(n)
 	cols.resize(n)
-	return _mini_surface(verts, cols)
+	return [verts, cols]
 
 
 ## Both minimaps submit a single canvas draw under the same circular night shader.
@@ -4634,6 +4798,8 @@ func _paint_minimap_overlay() -> void:
 			var base := at + d * (rad + 1.2 * pt)
 			_tri(tip + d * 1.2 * pt, base + side * 1.35, base - side * 1.35, OUTLINE, OUTLINE, OUTLINE)
 			_tri(tip, base + side, base - side, Color.WHITE, Color.WHITE, Color.WHITE)
+	for z in _radar_marks:
+		_radar_strip(centre, s, z)
 	# Loop 3g-1: known speed traps (a small hair dryer in police blue) and the chasers (blue and
 	# red in turns, a white outline), within the minimap's reach.
 	for q in _trap_marks:
@@ -4684,6 +4850,7 @@ func _paint_minimap_overlay() -> void:
 			var r := ((q - _mini_car) * s).rotated(_mini_yaw).limit_length(_mini_radius - 6.0 * pt)
 			_tri_fan(centre + r, 4.2 * pt, 0.0, TAU, Color(CARD_BG, 0.85))
 			_tri_ring(centre + r, 2.6 * pt, 4.2 * pt, 0.0, TAU, Color(HIDE_GREEN, glow))
+	_police_marks_on(centre, s)
 	var flip := lights_flip(200)
 	for i in _police_marks.size():
 		var r := ((_police_marks[i] - _mini_car) * s).rotated(_mini_yaw)
@@ -4714,11 +4881,145 @@ func _paint_minimap_overlay() -> void:
 	mini_player_mark(centre, _car_dir)
 	# Screens v3 (mock 1-hud): a bright 2 pt rim and a dark 3 pt ring outside it, day and night.
 	_tri_rim(centre, _mini_radius - 2.0 * pt, _mini_radius, Color(1, 1, 1, 0.85), _mini_radius + 3.0 * pt, UiKit.CARD_SOLID)
+	var sign_at := limit_sign_at(_mini_radius)
+	if _road_limit > 0:
+		_limit_sign(sign_at)
 	_tri_flush(o)
 	var font := ThemeDB.fallback_font
 	var fs := _px(T_LABEL)
 	var n := centre + _north * (_mini_radius - 8.0 * pt)
-	o.draw_string(font, n + Vector2(-fs * 0.3, fs * 0.35), "N", HORIZONTAL_ALIGNMENT_LEFT, -1, fs, Color("#2a2622").lerp(INK, _night))
+	if _road_limit == 0 or n.distance_to(sign_at) > (LIMIT_R + 6.0) * pt:  # the sign lies over it
+		o.draw_string(font, n + Vector2(-fs * 0.3, fs * 0.35), "N", HORIZONTAL_ALIGNMENT_LEFT, -1, fs, Color("#2a2622").lerp(INK, _night))
+	if _road_limit > 0:
+		# The engine's own font, as the N (check_ui_kit: the v2 font drawn at once came out as white blocks
+		# on the A56), twice a hair apart so the number is as bold as on a road sign.
+		var size := roundi(LIMIT_PT * pt)
+		var text := str(_road_limit)
+		var w := font.get_string_size(text, HORIZONTAL_ALIGNMENT_LEFT, -1, size).x
+		for dx: float in [-0.3, 0.3]:
+			o.draw_string(font, sign_at + Vector2(dx * pt - w * 0.5, (font.get_ascent(size) - font.get_descent(size)) * 0.5), text,
+					HORIZONTAL_ALIGNMENT_LEFT, -1, size, Color.WHITE if _road_over else UiKit.NAV_OUTLINE)
+
+
+## The limit sign's middle on a minimap of `radius`: on its rim at the bottom right (behind the car,
+## where the map says least), the whole sign inside the minimap's own square.
+static func limit_sign_at(radius: float) -> Vector2:
+	return Vector2.ONE * radius * (1.0 + sqrt(0.5))
+
+
+## Patrols and roadblocks into the batch, over the places' marks ("?", "!") and under the chasers.
+func _police_marks_on(centre: Vector2, s: float) -> void:
+	for u in _patrol_marks:
+		var off := Vector2(u.x, u.y) - _mini_car
+		var r := (off * s).rotated(_mini_yaw)
+		# Fading in from the 180 m or from the map's own edge (161 m at the slow zoom), whichever is near.
+		var a := clampf(minf((PATROL_SHOWN - off.length()) / PATROL_FADE, (_mini_radius - 8.0 * pt - r.length()) / (6.0 * pt)), 0.0, 1.0)
+		if a > 0.0:
+			patrol_mark(centre + r, Vector2(-sin(u.z), -cos(u.z)).rotated(_mini_yaw), a)
+	for b in _block_marks:
+		# On the rim beyond the map's reach while it is ahead (worth a detour); one left behind goes.
+		var r := ((Vector2(b.x, b.y) - _mini_car) * s).rotated(_mini_yaw)
+		var room := _mini_radius - 10.0 * pt
+		if r.length() <= room or r.dot(_car_dir) > 0.0:
+			roadblock_mark(centre + r.limit_length(room), Vector2(cos(b.z), -sin(b.z)).rotated(_mini_yaw), b.w > 0.5)
+
+
+## A patrol car on the minimap: a blue shield with a white edge, its point the way the car drives. It
+## holds still in colour and is no disc, so it never reads as a chaser (round, blue and red in turns).
+func patrol_mark(at: Vector2, dir: Vector2, a := 1.0) -> void:
+	var from := _tri_cols.size()
+	_tri_stamp(&"patrol", Transform2D(dir.angle(), at))
+	_tri_fade(from, a)
+
+
+## A roadblock: bars in red and white stripes with a dark edge along `across` (across the road): two with
+## the way through between them (`pair`, the V of two cars), or a single car's short one.
+func roadblock_mark(at: Vector2, across: Vector2, pair: bool) -> void:
+	_tri_stamp(&"block_pair" if pair else &"block_one", Transform2D(across.angle(), at))
+
+
+## The police marks' shapes, each built once round (0, 0) at the point size `_stamps_pt` (as `_question_pts`):
+## key -> [corners, colours]. Built anew each frame they cost about twice as much (cloud CPU, #1901).
+var _stamps := {}
+var _stamps_pt := 0.0
+
+
+## The shape `key` moved to `at` into the batch; `flat`: all of it in that one colour instead of its own.
+func _tri_stamp(key: StringName, at: Transform2D, flat := Color.TRANSPARENT) -> void:
+	if _stamps_pt != pt:
+		_stamps_pt = pt
+		_stamps.clear()
+	if not _stamps.has(key):
+		var keep_pts := _tri_pts
+		var keep_cols := _tri_cols
+		_tri_pts = PackedVector2Array()
+		_tri_cols = PackedColorArray()
+		_build_stamp(key)
+		_stamps[key] = [_tri_pts, _tri_cols]
+		_tri_pts = keep_pts
+		_tri_cols = keep_cols
+	var stamp: Array = _stamps[key]
+	_tri_pts.append_array(at * (stamp[0] as PackedVector2Array))
+	var cols: PackedColorArray = stamp[1]
+	if flat.a > 0.0:
+		cols = cols.duplicate()
+		cols.fill(flat)
+	_tri_cols.append_array(cols)
+
+
+## One shape of `_stamps` round (0, 0), pointing right (+x: a patrol's way, a roadblock's line across the road).
+func _build_stamp(key: StringName) -> void:
+	match key:
+		&"patrol":
+			for g: Array in [[1.35, Color.WHITE], [1.0, POLICE_BLUE]]:
+				var k := float(g[0]) * pt
+				var col: Color = g[1]
+				var tip := Vector2(5.8, 0.0) * k
+				_tri(tip, Vector2(0.8, -3.9) * k, Vector2(0.8, 3.9) * k, col, col, col)
+				_tri_rect(Rect2(Vector2(-4.2, -3.9) * k, Vector2(5.0, 7.8) * k), col)
+		&"block_pair", &"block_one":
+			var pair := key == &"block_pair"
+			var w := 2.0 if pair else 8.0 / 3.0
+			for from: float in ([-8.0, 2.0] if pair else [-4.0]):
+				_tri_rect(Rect2(Vector2(from - 1.0, -3.6) * pt, Vector2(3.0 * w + 2.0, 7.2) * pt), OUTLINE)
+				for i in 3:
+					_tri_rect(Rect2(Vector2(from + w * i, -2.6) * pt, Vector2(w, 5.2) * pt), UiKit.ALERT if i % 2 == 0 else Color.WHITE)
+		&"limit":
+			_tri_fan(Vector2.ZERO, LIMIT_R * pt, 0.0, TAU, OUTLINE)
+			_tri_fan(Vector2.ZERO, (LIMIT_R - 1.0) * pt, 0.0, TAU, UiKit.ALERT)
+			_tri_fan(Vector2.ZERO, (LIMIT_R - 3.4) * pt, 0.0, TAU, Color.WHITE)
+		&"limit_edge":
+			_tri_fan(Vector2.ZERO, LIMIT_R * pt, 0.0, TAU, OUTLINE)
+		&"limit_disc":
+			_tri_fan(Vector2.ZERO, (LIMIT_R - 1.0) * pt, 0.0, TAU, UiKit.ALERT)
+
+
+## The strip of road an armed radar measures (RADAR_STRIP), from the officer (z.x, z.y) against the
+## traffic's direction (z.z, z.w), brightest at the officer; none unless the whole of it is on the disc.
+func _radar_strip(centre: Vector2, s: float, z: Vector4) -> void:
+	var at := ((Vector2(z.x, z.y) - _mini_car) * s).rotated(_mini_yaw)
+	var dir := Vector2(z.z, z.w).rotated(_mini_yaw)
+	var back := -dir * RADAR_STRIP.x * s
+	var side := dir.orthogonal() * RADAR_STRIP.y * s
+	for q: Vector2 in [at + side, at - side, at + back + side, at + back - side]:
+		if q.length() > _mini_radius - 3.0 * pt:
+			return
+	var near := Color(UiKit.ALERT, 0.7)
+	var far := Color(UiKit.ALERT, 0.2)
+	_tri(centre + at + side, centre + at - side, centre + at + back + side, near, near, far)
+	_tri(centre + at - side, centre + at + back - side, centre + at + back + side, near, far, far)
+
+
+## The road's limit as its road sign: a white disc in a red ring; too fast (the police would stop the
+## car), the whole disc is red and breathes (steady in the Calm setting).
+func _limit_sign(at: Vector2) -> void:
+	var to := Transform2D(0.0, at)
+	if not _road_over:
+		_tri_stamp(&"limit", to)
+		return
+	_tri_stamp(&"limit_edge", to)
+	var breath := 0.0 if Access.calm else 0.15 + 0.15 * sin(Time.get_ticks_msec() * 0.008)
+	_tri_stamp(&"limit_disc", to, UiKit.ALERT.darkened(breath))
 
 
 ## F 2026-11-28 ("a big mark where the player is"): the player's mark on a map, one shape for the
@@ -5412,19 +5713,32 @@ func _build_wallet() -> void:
 
 
 func set_wallet(zl: int, respect: int, gained := 0) -> void:
+	if zl != _wallet_zl or respect != _wallet_respect or gained != 0:
+		_wallet_left = WALLET_SHOW
+		_wallet.modulate.a = 1.0
 	_wallet_zl = zl
 	_wallet_respect = respect
 	if gained != 0:
 		_wallet_gain = gained
 		_wallet_flash = WALLET_FLASH
+		_goal_words = str(goal_text.call()) if gained > 0 and goal_text.is_valid() else ""
+		_goal_left = PAID_TIME + GOAL_TIME if _goal_words != "" else 0.0
+		if _goal_left > 0.0:  # the wallet stays up until the goal has been read and the total is back
+			_wallet_left = maxf(_wallet_left, _goal_left + PAID_TIME)
 	_wallet.queue_redraw()
 	_mark()
 
 
-## The text in the money's place: the payment for its first 1.6 s, then the total.
+## Seconds the payment itself stands in the money's place.
+const PAID_TIME := 1.6
+
+
+## The text in the money's place: the payment for its first PAID_TIME s, the goal saved for, the total.
 func _money_text() -> String:
-	if _wallet_flash > WALLET_FLASH - 1.6:
+	if _wallet_flash > WALLET_FLASH - PAID_TIME:
 		return ("+" if _wallet_gain > 0 else "") + _money(_wallet_gain)
+	if _goal_left > 0.0:
+		return _goal_words
 	return _money(_wallet_zl)
 
 
@@ -5432,6 +5746,8 @@ func _money_text() -> String:
 func _wallet_width() -> float:
 	var money := maxf(UiKit.measure_text(_money(_wallet_zl), T_SUB, pt, UiKit.font_for(600)).x,
 			UiKit.measure_text(_money_text(), T_SUB, pt, UiKit.font_for(600)).x)
+	if _goal_left > 0.0:  # from the payment on, so the plate changes size once
+		money = maxf(money, UiKit.measure_text(_goal_words, T_SUB, pt, UiKit.font_for(600)).x)
 	_cash.size.x = maxf(UiKit.WALLET_CASH.size.x * pt, money)
 	_respect.position.x = (UiKit.WALLET_STARS.position.x - UiKit.WALLET_CASH.size.x) * pt + _cash.size.x
 	_respect.size.x = maxf(UiKit.WALLET_STARS.size.x * pt, UiKit.measure_text(str(_wallet_respect), T_SUB, pt, UiKit.font_for(600)).x)
@@ -5444,7 +5760,7 @@ func _draw_wallet() -> void:
 	_wallet.draw_circle(coin, UiKit.COIN_R * pt, UiKit.COIN_EDGE, true, -1, true)
 	_wallet.draw_circle(coin - Vector2.DOWN * pt, (UiKit.COIN_R - 1.0) * pt, ACCENT, true, -1, true)
 	var colour := INK
-	if _wallet_flash > WALLET_FLASH - 1.6:
+	if _wallet_flash > WALLET_FLASH - PAID_TIME:
 		colour = UiKit.GO.lerp(ACCENT, 0.5 + 0.5 * sin(_wallet_flash * 12.0))
 	_cash.add_theme_color_override("font_color", colour)
 	_cash.text = _money_text()
@@ -5754,23 +6070,17 @@ func _near_pedals(p: Vector2) -> bool:
 			or (nitro_owned and p.distance_to(_nitro_centre()) < NITRO_R * pt + near)
 
 
-## The steering strip: left / right only; its centre follows a thumb that runs past the end.
+## The steering strip: left / right only. Its centre stays put until the thumb lifts, and travel stops
+## at the strip's end, so the thumb back where it started always steers straight (F 2026-12-22). A
+## centre that followed the thumb left 7 / 27 / 85 % of lock the wrong way after a 50 / 60 / 80 pt swipe.
+## Near the screen's edge the travel towards it is only what the glass has left, still to full lock.
 func _strip_to(p: Vector2) -> void:
-	var radius := STICK_R * pt
 	var dx := p.x - _stick_origin.x
-	if FeelTune.trial.has("centre"):
-		var over := 0.0 if _strip_anchor else STRIP_OVER * pt
-		if not _strip_anchor and absf(dx) > radius + over:
-			_stick_origin.x += signf(dx) * (absf(dx) - radius - over)
-			dx = p.x - _stick_origin.x
-		dx = clampf(dx, -radius, radius)
-		_stick_point = Vector2(_stick_origin.x + dx, _stick_origin.y)
-		stick = Vector2(dx / radius, 0.0)
-		return
-	if absf(dx) > radius:
-		_stick_origin.x += signf(dx) * (absf(dx) - radius)
-	_stick_point = Vector2(p.x, _stick_origin.y)
-	stick = Vector2((_stick_point.x - _stick_origin.x) / radius, 0.0)
+	var glass := _stick_origin.x if dx < 0.0 else _screen.x - _stick_origin.x
+	var reach := clampf(glass, STRIP_EDGE * pt, STICK_R * pt)
+	dx = clampf(dx, -reach, reach)
+	_stick_point = Vector2(_stick_origin.x + dx, _stick_origin.y)
+	stick = Vector2(dx / reach, 0.0)
 
 
 ## The slider loop: whether `p` is on the hinted strip (its plate and STRIP_HINT_GRACE round it),
@@ -5896,6 +6206,7 @@ func _wait_map_art() -> void:
 
 func _exit_tree() -> void:
 	_wait_map_art()
+	_wait_minimap()
 
 
 func full_map_open() -> bool:
@@ -6015,12 +6326,17 @@ func _input(event: InputEvent) -> void:
 				_stick_down_ms = Time.get_ticks_msec()
 				_strip_anchor = false
 				if scheme == CLASSIC and not flying and _on_strip_hint(touch.position):
-					_strip_anchor = FeelTune.trial.has("centre")
+					_strip_anchor = true
 					# The slider loop (tester 2026-12-05: "the slider should move left and right"):
 					# a thumb that lands on the hinted strip steers from the strip's own centre,
 					# so a touch on its arrow steers that way at once (before, the strip centred
 					# under the thumb wherever it landed, so a tap on an arrow steered zero).
 					_stick_origin = Vector2(_strip_hint_centre().x, touch.position.y)
+					_strip_to(touch.position)
+				elif scheme == CLASSIC and not flying:
+					# The thumb's own place steers straight. Only on the last STRIP_EDGE pt of the
+					# glass does the centre sit inside it, so that way still reaches full lock.
+					_stick_origin.x = clampf(touch.position.x, STRIP_EDGE * pt, _screen.x - STRIP_EDGE * pt)
 					_strip_to(touch.position)
 			elif touch.position.y > _row_bottom():
 				# The follow-camera loop: a second finger while the stick's finger has hardly moved
@@ -6464,7 +6780,7 @@ func _show_coach(item: Dictionary) -> void:
 	(_coach_skip_button.get_child(0) as Label).text = _skip_tips_word()  # both turn every tip off
 	_coach_ticket.modulate.a = 0.0
 	if item.has("lesson"):
-		_set_lesson_ticket(item.lesson, _spot, item.title, _spot_words, item.done)
+		_set_lesson_ticket(item.lesson, _spot, item.title, _spot_words, item.done, item.side)
 	_layout()  # Publish the ticket and its action on admission, before any frame or tap.
 
 
@@ -6478,9 +6794,9 @@ func _end_coach() -> void:
 	_spot_words = ""
 	_coach_id = ""
 	_lesson_index = -1
-	_lesson_fill = 0.0
 	_lesson_done = false
 	_lesson_sides = 0
+	_lesson_side = 0
 	_coach_words.add_theme_color_override("font_color", UiKit.INK)
 	_lesson_fx.hide()
 	_lesson_title.hide()
@@ -6519,7 +6835,9 @@ func lesson_success_visible(step: int) -> bool:
 	return _lesson_done and lesson_step() == step
 
 
-func lesson_coach(step: int, target: String, title: String, words: String, done := false) -> bool:
+## `side` (-1 left, 1 right): STEER at a turn. It is the driving cue the road needs now, so it comes up
+## beside the turn's own arrow and over an instruction, which a lesson at rest waits for.
+func lesson_coach(step: int, target: String, title: String, words: String, done := false, side := 0) -> bool:
 	if not lesson_allowed():
 		return false
 	if done:
@@ -6537,20 +6855,21 @@ func lesson_coach(step: int, target: String, title: String, words: String, done 
 				return false
 		clear_lesson_fit()
 	if _lesson_index >= 0:
-		if step != _lesson_index or target != _spot or words != _spot_words or title != _lesson_title.text or done != _lesson_done:
-			_set_lesson_ticket(step, target, title, words, done)
+		if step != _lesson_index or target != _spot or words != _spot_words or title != _lesson_title.text or done != _lesson_done \
+				or side != _lesson_side:
+			_set_lesson_ticket(step, target, title, words, done, side)
 			_layout()
 		else:
 			_relayout()
 	else:
-		if _spot != "" or _finger or messages.nav_turn_waiting():
+		if _spot != "" or _finger or (side == 0 and messages.nav_turn_waiting()):
 			return false
 		_sync_messages()
-		if messages.decide("hint", Messages.INFO) != Messages.SHOW:
+		if messages.decide("hint", Messages.INFO if side == 0 else Messages.QUEST_LINE) != Messages.SHOW:
 			return false
 		messages.request({"id": "spotlight", "channel": "coach", "priority": Messages.QUEST_LINE,
 				"coach_id": DRIVE_LESSON, "target": target, "text_pl": words, "text_en": words,
-				"lesson": step, "title": title, "done": done, "life": INF, "expires": INF})
+				"lesson": step, "title": title, "done": done, "side": side, "life": INF, "expires": INF})
 	return lesson_step() == step
 
 
@@ -6573,21 +6892,20 @@ func _lesson_clearance_matches(blocks: Array[Rect2], previous: Array[Rect2]) -> 
 			return block.position.distance_to(old.position) <= tolerance and block.end.distance_to(old.end) <= tolerance))
 
 
-func _set_lesson_ticket(step: int, target: String, title: String, words: String, done: bool) -> void:
-	if step != _lesson_index:
-		_lesson_fill = 0.0
+func _set_lesson_ticket(step: int, target: String, title: String, words: String, done: bool, side: int) -> void:
 	_lesson_index = step
+	_lesson_side = side
 	_lesson_done = done
 	_spot = target
 	_spot_words = words
-	_coach_kicker.text = HintWords.words_of("lesson_kicker") % (step + 1)
+	_coach_kicker.text = HintWords.words_of("lesson_kicker")
 	_lesson_title.text = title
 	_lesson_next.text = HintWords.words_of("lesson_next")
 	# The choice's words sit on the ticket, and the control's own words right beside the control.
 	_coach_words.text = HintWords.words_of("lesson_steer_choice") if _lesson_choice_on() and not done else words
 	_coach_words.add_theme_color_override("font_color", UiKit.GO if done else UiKit.INK)
 	_lesson_title.show()
-	_lesson_next.show()
+	_lesson_next.visible = side == 0
 	_coach_ticket.z_index = 2
 	_coach_ticket.modulate.a = 1.0
 	_coach_ticket.queue_redraw()
@@ -6604,7 +6922,7 @@ func set_lesson_sides(left: bool, right: bool) -> void:
 
 ## The STEER step offers ARROWS or SLIDER: Classic on touch only, as the Settings row.
 func _lesson_choice_on() -> bool:
-	return _lesson_index == LessonSteps.LessonStep.STEER and _spot in ["steer", "steer_arrows"] and _pedals_look() and not pad_mode
+	return _lesson_index == LessonSteps.LessonStep.STEER and _lesson_side == 0 and _spot in ["steer", "steer_arrows"] and _pedals_look() and not pad_mode
 
 
 ## A picture's screen rect (`arrows` true the arrows'), empty while the choice is not up.
@@ -6646,10 +6964,6 @@ func _draw_steer_tile(canvas: CanvasItem, arrows_: bool, tile: Rect2) -> void:
 			HintWords.words_of("lesson_arrows_name" if arrows_ else "lesson_slider_name"), HORIZONTAL_ALIGNMENT_CENTER, tile.size.x, _px(UiKit.T_LABEL), UiKit.INK)
 
 
-func set_lesson_reverse(fill: float) -> void:
-	_lesson_fill = clampf(fill, 0.0, 1.0)
-
-
 ## Track outside taps until release. A floating stick can start on the same press.
 func _lesson_input(event: InputEvent) -> bool:
 	# The project emulates mouse clicks as screen touches. Leave the emulated touch to
@@ -6686,6 +7000,8 @@ func _lesson_input(event: InputEvent) -> bool:
 		_lesson_touches[event.index] = [p, 0, -1, false]
 		skip_tips()
 		return true
+	if _lesson_side != 0:
+		return false
 	for arrows_: bool in [true, false]:
 		if steer_tile_rect(arrows_).has_point(p):
 			_lesson_touches[event.index] = [p, 0, -1, false]
@@ -6847,8 +7163,6 @@ func _lesson_blocks(taken: Array[Rect2], target: Rect2, car: Rect2, step: int) -
 	blocks.append_array(keep_clear_rects())
 	blocks.append(car)
 	blocks.append(target)
-	if step == LessonSteps.LessonStep.REVERSE:
-		blocks.append(_lesson_reverse_rect())
 	if step >= 0 and not touch_off:
 		var brake_reach := Vector2.ONE * _brake_reach()
 		blocks.append(Rect2(_brake_centre() - brake_reach, brake_reach * 2.0))
@@ -6999,6 +7313,8 @@ func _fit_lesson(bounds: Rect2, blocks: Array[Rect2], target: Rect2, scale: floa
 	_coach_words.add_theme_constant_override("line_spacing", 0)
 	_coach_words.autowrap_mode = TextServer.AUTOWRAP_OFF
 	for label: Label in [_coach_kicker, _lesson_title, _coach_words, _lesson_next]:
+		if not label.visible:
+			continue
 		var points := float(label.get_meta("base_pt"))
 		if compact and label in [_lesson_title, _coach_words]:
 			points -= 4.0
@@ -7008,7 +7324,7 @@ func _fit_lesson(bounds: Rect2, blocks: Array[Rect2], target: Rect2, scale: floa
 		label.position = Vector2(pad, y)
 		label.size = size_
 		y += size_.y + gap
-		width = maxf(width, size_.x + (LESSON_BAR_WIDTH * pt if label == _coach_kicker else 0.0))
+		width = maxf(width, size_.x)
 		if label == _coach_words and _lesson_choice_fits and not compact:
 			_lesson_choice.position = Vector2(pad, y)
 			y += STEER_TILE.y * pt + 2.0 * gap
@@ -7054,7 +7370,8 @@ func _steer_choice_size() -> Vector2:
 func _compact_lesson_slot(bounds: Rect2, blocks: Array[Rect2], target: Rect2, skip: Vector2, pad: float, gap: float) -> Rect2:
 	var by_x := blocks.duplicate()
 	by_x.sort_custom(func(a: Rect2, b: Rect2) -> bool: return a.position.x < b.position.x)
-	var header_w := maxf(_coach_kicker.size.x + LESSON_BAR_WIDTH * pt, _lesson_next.size.x) + 2.0 * pad
+	var next_size := _lesson_next.size if _lesson_next.visible else Vector2.ZERO
+	var header_w := maxf(_coach_kicker.size.x, next_size.x) + 2.0 * pad
 	var row_extra := skip.x + gap + 2.0 * pad
 	var choice := _steer_choice_size() if _lesson_choice_fits else Vector2.ZERO
 	header_w = maxf(header_w, choice.x + 2.0 * pad)
@@ -7070,7 +7387,7 @@ func _compact_lesson_slot(bounds: Rect2, blocks: Array[Rect2], target: Rect2, sk
 		var words_h := ceilf(lines * line_h + 2.0)
 		var choice_y := maxf(title_y + skip.y, words_y + words_h) + gap
 		var next_y := choice_y + choice.y + (gap if _lesson_choice_fits else 0.0)
-		var height := next_y + _lesson_next.size.y + pad
+		var height := next_y + next_size.y + pad
 		var width := floorf(_coach_band_width(bounds, by_x, height, ceilf(ideal_w)))
 		if width < ceilf(min_w):
 			continue
@@ -7090,16 +7407,6 @@ func _compact_lesson_slot(bounds: Rect2, blocks: Array[Rect2], target: Rect2, sk
 
 func _draw_coach_ticket() -> void:
 	UiKit.draw_ticket_v3(_coach_ticket, _coach_ticket.size, pt)
-	if _lesson_index < 0:
-		return
-	var end := Vector2(_coach_ticket.size.x - 12.0 * pt, _coach_kicker.get_rect().get_center().y)
-	var count := LessonSteps.LessonStep.COUNT
-	for i in count:
-		var bar := Rect2(end - Vector2((count - i) * 10.0, 1.5) * pt, Vector2(7, 3) * pt)
-		if _lesson_done and i == _lesson_index:
-			_draw_lesson_check(_coach_ticket, bar.get_center(), 0.4 * pt)
-		else:
-			_coach_ticket.draw_rect(bar, UiKit.NEON_CYAN if i <= _lesson_index else UiKit.FAINT)
 
 
 func _draw_lesson() -> void:
@@ -7130,14 +7437,9 @@ func _draw_lesson() -> void:
 	if _lesson_done:
 		_draw_lesson_check(_lesson_fx, at, pt)
 		return
-	if _lesson_fill > 0.0:
-		_lesson_fx.draw_arc(at, ring - 3.0 * pt, -PI / 2.0, TAU * _lesson_fill - PI / 2.0,
-				32, UiKit.NEON_CYAN, 3.0 * pt, true)
 	# The ghost fingertip used by the driving cues.
 	_lesson_fx.draw_circle(at, 8.0 * pt, UiKit.INK, true, -1, true)
 	_lesson_fx.draw_arc(at, 11.0 * pt, 0.0, TAU, 32, UiKit.INK, 1.5 * pt, true)
-	if _lesson_index == LessonSteps.LessonStep.REVERSE:
-		_draw_lesson_reverse_arrow()
 
 
 ## The STEER step's words right beside the control itself, on a small plate, while the ticket holds the choice.
@@ -7161,6 +7463,8 @@ func _draw_lesson_words(at: Vector2, above: bool) -> void:
 func _draw_lesson_arrows() -> void:
 	var pulse := 0.5 + 0.5 * sin(Time.get_ticks_msec() * TAU / 1100.0)
 	for side: int in [-1, 1]:
+		if side == -_lesson_side:
+			continue
 		var at := _arrow_centre(side)
 		var done := _lesson_done or (_lesson_sides & (1 if side < 0 else 2)) != 0
 		var c := UiKit.GO if done else UiKit.NEON_CYAN
@@ -7184,6 +7488,8 @@ func _draw_lesson_swipe(at: Vector2) -> void:
 		var start := at + Vector2(i * 12.0 - 3.0, 0.0) * pt
 		_lesson_fx.draw_line(start, start + Vector2.RIGHT * 6.0 * pt, Color(UiKit.NEON_CYAN, 0.7), 2.0 * pt, true)
 	for side: float in [-1.0, 1.0]:
+		if int(side) == -_lesson_side:
+			continue
 		var done := (_lesson_sides & (1 if side < 0.0 else 2)) != 0
 		var tip := at + Vector2.RIGHT * side * (half.x - 12.0 * pt)
 		var wing := Vector2(-side * 16.0, 18.0) * pt
@@ -7191,7 +7497,10 @@ func _draw_lesson_swipe(at: Vector2) -> void:
 				UiKit.GO if done else UiKit.NEON_CYAN, 5.0 * pt, true)
 		if done:
 			_draw_lesson_check(_lesson_fx, tip + Vector2(-side * 34.0, -26.0) * pt, pt * 1.4)
-	var finger := at + Vector2.RIGHT * sin(Time.get_ticks_msec() * TAU / 1500.0) * (half.x - 44.0 * pt)
+	var sweep := sin(Time.get_ticks_msec() * TAU / 1500.0)
+	if _lesson_side != 0:
+		sweep = _lesson_side * (0.5 + 0.5 * sweep)  # from the middle to the turn's side
+	var finger := at + Vector2.RIGHT * sweep * (half.x - 44.0 * pt)
 	_lesson_fx.draw_circle(finger, 15.0 * pt, UiKit.INK, true, -1, true)
 	_lesson_fx.draw_arc(finger, 20.0 * pt, 0.0, TAU, 40, UiKit.NEON_CYAN, 3.0 * pt, true)
 
@@ -7200,27 +7509,6 @@ func _draw_lesson_check(canvas: CanvasItem, at: Vector2, scale: float) -> void:
 	canvas.draw_polyline(PackedVector2Array([at + Vector2(-8.0, 0.0) * scale,
 			at + Vector2(-2.0, 6.0) * scale, at + Vector2(9.0, -6.0) * scale]),
 			UiKit.GO, maxf(1.0, 3.0 * scale), true)
-
-
-func _lesson_back() -> Vector2:
-	return -Vector2(_car_dir.x, _car_dir.y * VIEW_SQUASH).normalized()
-
-
-func _lesson_reverse_rect() -> Rect2:
-	var at := _cue_car_zone().get_center()
-	return Rect2(at, Vector2.ZERO).expand(at + _lesson_back() * 69.0 * pt).grow(7.0 * pt)
-
-
-func _draw_lesson_reverse_arrow() -> void:
-	var back := _lesson_back()
-	if back == Vector2.ZERO:
-		return
-	var at := _cue_car_zone().get_center()
-	var side := back.orthogonal() * 5.0 * pt
-	for i in 7:
-		_lesson_fx.draw_circle(at + back * (18.0 + i * 6.0) * pt, 1.8 * pt, UiKit.NEON_CYAN, true, -1, true)
-	var head := at + back * 60.0 * pt
-	_lesson_fx.draw_colored_polygon(PackedVector2Array([head + back * 9.0 * pt, head + side, head - side]), UiKit.NEON_CYAN)
 
 
 ## A free band can slide up to the bounds or the bottom of a block. At each such edge,
@@ -8215,9 +8503,10 @@ func police_pill(pl: String, en: String, gap := 0.0, mode := 0) -> void:
 		_police_pill.reset_size()
 	gap = clampf(gap, 0.0, 1.0)
 	if bar and (mode != _gap_mode or absf(gap - _gap_share) > 0.004):
+		# Only a drawn share is kept: a slow bar (the search, 0.002 a frame) adds up to its next step.
+		_gap_share = gap
+		_gap_mode = mode
 		_police_gap.queue_redraw()
-	_gap_share = gap
-	_gap_mode = mode
 	_show(_police_pill, true)
 
 
@@ -8420,10 +8709,22 @@ func _tri_flush(item: CanvasItem) -> void:
 
 ## Chasers (map x, z) and the speed traps the player knows of, on the minimap; in a chase, the
 ## hiding spots near (first-hour step 2: a blinking green ring, pinned to the rim).
-func set_police_marks(chasers: PackedVector2Array, traps: PackedVector2Array, hides := PackedVector2Array()) -> void:
+## `patrols`, `radars` and `blocks`: see `_patrol_marks`.
+func set_police_marks(chasers: PackedVector2Array, traps: PackedVector2Array, hides := PackedVector2Array(),
+		patrols := PackedVector3Array(), radars := PackedVector4Array(), blocks := PackedVector4Array()) -> void:
 	_police_marks = chasers
 	_trap_marks = traps
 	_hide_marks = hides
+	_patrol_marks = patrols
+	_radar_marks = radars
+	_block_marks = blocks
+
+
+## The road's speed limit as a sign on the minimap's rim (km/h; 0: none); `over`: fast enough for the
+## police to act. police.gd shows it only while a patrol or an armed radar is near.
+func set_road_limit(kmh: int, over := false) -> void:
+	_road_limit = kmh
+	_road_over = over
 
 
 ## The crash scene's spot (map x, z) on the minimap and the full map, or Vector2.INF for none.
@@ -8563,11 +8864,12 @@ func ring_ok(over_order := false) -> bool:
 
 
 ## The quiet time after a finish is on (messages.gd `quiet`), or the last card is under OFFER_SPACING s
-## back (`spaced`, F 2026-11-19): the ride app's requests and Bartek's
-## calls, which do not ask `call_ok`, wait for it too (TD-3).
+## back (`spaced`, F 2026-11-19), or a chase or a scripted moment is on: the ride app's requests and
+## Bartek's calls, which do not ask `call_ok`, wait for it too (TD-3). A passenger's request card came
+## up in the middle of a chase (check_offer_pairs.gd).
 func offers_quiet() -> bool:
 	messages.tick(0.0, context_now(), _kmh)
-	return messages.quiet() or not messages.spaced()
+	return messages.context >= Messages.CHASE or messages.quiet() or not messages.spaced()
 
 
 ## An offer that comes by itself may show now (messages.gd `offer_ok`): free roam, settled, OFFER_SPACING

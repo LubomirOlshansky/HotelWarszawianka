@@ -1691,10 +1691,10 @@ const METRO_COURT := Vector2(-800.3, -932.0)   # the courtyard's centre (the blo
 
 # --- from landmarks/powisle.gd ----------------------------------------------------------------------
 
-const EON_STONE := Color("#b3a78f")
+const EON_STONE := Color("#c4b9a5")
 
 
-const ASP_PLASTER := Color("#e2cbae")
+const ASP_PLASTER := Color("#ecd3b0")
 
 
 const FLISAC_STONE := Color("#e9e6df")
@@ -3240,7 +3240,7 @@ const KZ_WALL := Color("#b8b1a0")
 const S38_CREAM := Color("#d6c6a6")
 
 
-const KR_TAN := Color("#c4a07e")
+const KR_TAN := Color("#d3b19b")
 
 
 const CP_RED := Color("#b64a3e")

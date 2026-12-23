@@ -47,6 +47,14 @@ const SCRIM := Color(0.02, 0.01, 0.05, 0.55)
 ## A faint fill (an empty slot, a bar's track).
 const DIM := Color(1, 1, 1, 0.07)
 
+## A page of the city notebook (KOLEKCJA, F's go 2026-12-22): paper, its ruled lines, the ink on it, and
+## the rubber stamps' inks (one a chapter, in turn). Only on that page.
+const PAPER := Color("#f3ead2")
+const PAPER_LINE := Color("#2f4a7a", 0.16)
+const PAPER_INK := Color("#2a2433")
+const PAPER_SUB := Color("#6a6070")
+const STAMPS := [Color("#b3263e"), Color("#1f4e9c"), Color("#2d7a46"), Color("#7a3fa0"), Color("#b0561a")]
+
 ## Text.
 const INK := Color("#fbf7ee")
 const SUB := Color("#c9c2d8")
@@ -287,7 +295,7 @@ const HUB_WIDTHS := [68, 100, 118]
 const CLOCK_WIDTH := 112.0
 const CLOCK_ART := Rect2(12, 13, 18, 18)
 const CLOCK_WORDS := Rect2(34, 0, 66, 44)
-const GAME_WIDTHS := {"tabs": [72, 94, 82, 86, 98, 58], "pads": [98, 90],
+const GAME_WIDTHS := {"tabs": [100, 72, 152, 86, 98, 58], "pads": [98, 90],
 		"lane_assist": [60, 56], "season": [94, 90], "weather": [104, 60, 68]}
 const GAME_ROW_LABEL := {"pads": 174.0, "lane_assist": 144.0, "season": 144.0, "weather": 144.0}
 const GAME_TITLE := 126.0
@@ -313,11 +321,13 @@ const GAME_STEP_LABEL := 18.0
 const MARKS := {
 	"pause": '<rect x="5.5" y="4" width="4" height="16" rx="1"/><rect x="14.5" y="4" width="4" height="16" rx="1"/>',
 	"phone": '<rect x="5.5" y="2.5" width="13" height="19" rx="3" fill="none" stroke="white" stroke-width="2"/><rect x="10" y="17" width="4" height="1.8" rx=".9"/>',
+	"radio": '<path d="M8.5 5.2v9.6a3.3 3.3 0 1 0 2 3V9.1l7.5-1.7v5.4a3.3 3.3 0 1 0 2 3V2.6Z"/>',
 	"skip": '<path d="M4 6v12l7-6v6l7-6-7-6v6zM18.5 6h2v12h-2z"/>',
 	"moon": '<path d="M14 3A9 9 0 1 0 21 15A8 8 0 0 1 14 3Z"/>',
 	"sun": '<circle cx="12" cy="12" r="4.5"/>',
 	"snow": '<path d="M12 3v18M4.2 7.5l15.6 9M19.8 7.5l-15.6 9M9.5 4.5 12 6.5l2.5-2M9.5 19.5l2.5-2 2.5 2"/>',
 	"star": '<path d="m12 1 3.2 7.1 7.8.9-5.8 5.4 1.6 7.6-6.8-4-6.8 4 1.6-7.6L1 9l7.8-.9Z"/>',
+	"pin": '<path d="M8 2h8v2l-1.5 1v6l3.5 3v2h-5.2v6h-1.6v-6H6v-2l3.5-3V5L8 4Z"/>',
 	"back": '<path d="M15.5 5l-7 7 7 7" stroke-linejoin="round"/>',
 	"close": '<path d="M5.5 5.5l13 13M18.5 5.5l-13 13"/>',
 	"plus": '<path d="M5 12h14M12 5v14"/>',

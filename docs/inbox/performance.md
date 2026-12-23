@@ -5,7 +5,7 @@ note's date, its pull request, the line). Sorted into lanes by keyword, so a lin
 lane: move it. A lane's thread takes from here: fix it (its change note says `fixed:`), move it to
 `docs/BACKLOG.md` as an item, or strike it as stale (`~~line~~ stale, date`). Rules: `docs/inbox/README.md`.
 
-## Open (108)
+## Open (149)
 
 - 2026-11-12 (#676): `game/audio/sfx` grew from 14 MB to 22 MB in the repo (the beds are longer); in memory they are QOA like before
 - 2026-11-12 (#684): Passes traffic still fails on the full bench: Pani Halina waits 6.2 s behind two cars that move off side by side from the lights 20 m before the junction, where no pass is allowed in the last 40 m of a street (Wybrzeże Kościuszkowskie, `--at=385,-683`); on the quick bench the mark turns with the draw of the town's cars and is recorded unsteady (step 4b: a pass through a junction, and a way past by the lane that clears first)
@@ -115,3 +115,44 @@ lane: move it. A lane's thread takes from here: fix it (its change note says `fi
 - 2026-11-29 (#1208): added: napkin.json `seen_look` (shirt and trousers per friend); one figure (props.gd `person`, the city material, no sun shadow) 3 m from the car towards the place, shown 25 s or until the car is 60 m away: +1 draw call only while it stands
 - 2026-11-29 (#1222): phone check 15zznclk (night clock on the game clock, BENCH at 03:00)
 - 2026-11-29 (#1198): phone: the close countdown shot at 19.5:9 and 20:9, and whether the zoom back out after START feels smooth at 60 fps (PHONE-CHECK).
+- 2026-12-03: Phone check `15zzgrzyb43` covers the two facades, lighting by the hour and tap cards with BENCH open.
+- 2026-12-03: Phone check `15zzcyfr` covers the facade, lighting by the hour and tap card with BENCH open.
+- 2026-12-03: Phone check `15zzethnau` covers the two facades, lighting by the hour and tap cards with BENCH open.
+- 2026-12-04 (#1358): bench owed on the phone for the castle and gardens at night (fill rate of the emissive windows, loggias and spots), phone check 18zzzamek1
+- 2026-12-04 (#1362): bench owed on the phone round the castle with the three new sites in frame, phone check 18zzzamek2
+- 2026-12-04 (#1331): the after-hours view's phone bench is still owed (one more rider drawn)
+- 2026-12-04 (#1328): chair race: the phone bench of the look (pass 1 to 3) is still owed
+- 2026-12-04: iPhone, Samsung A56 and Nothing stadium bench still owed (now 13 of 20 stadium draws, 53,184 of 60,000 triangles)
+- 2026-12-04: `settings_now` (one snapshot per launch), `quality_change` (from, to, Auto or player), fps at 0.5/2/5/10/20 min with `choice`, `gpu` and `ram_gb` on every event
+- 2026-12-05 (#1379): Wawa-life, the living city plan (docs/design/wawa-life.md, F 2026-12-05, plan v2 after Fable and Astra critique): no director, every happening keeps its own hours on the game clock; order radio "what's on", gatherings and queues, "what's new" after an update, moment gaps into pacing.json, rush hour (after T2), closures and the Nowy Świat promenade, road works, small moments, a far-crowd bench.
+- 2026-12-06 (#1415): decisions that only a project-memory note holds (Codex/Fable model routing, Google imagery never in project files, Street View daily cap) have no record in the repo
+- 2026-12-06 (#1413): video memory on the iPhone 11 is 620-650 MB on the bench at ×2 (buffers 474 MB) against ~336 MB in loop G1b; static memory 469-508 MB; s_-4_1 (Varso) holds +40 MB static. The mesh buffers grew with the city (bisect on the Mac in thread "Find the iPhone 11 slowdown").
+- 2026-12-06: every Android build since PR #1348 (rows 84-86) crashes about 10 s after launch on the Galaxy A56 and the Nothing Phone (a loader runs out of memory loading the landmark scripts); no Android build to Play until it is fixed (docs/builds/phone-check-2026-12-06.md)
+- 2026-12-06: the iPhone 11 at Auto (High ×1) is down from 60 fps (loop G1b) to 34.7 on the bench and 25-49 standing; video memory 400-650 MB against ~336 then; needs a bisect over iPhone builds
+- 2026-12-06: Rondo ONZ at night is the slowest spot on the iPhone 11 (25 fps, 1 % low 12.5, video 646 MB)
+- 2026-12-06: the Varso car park (sector s_-4_1) holds ~40 MB more static memory than any other spot on the iPhone 11 (494 MB against 446-464) and the run's longest frame (112 ms)
+- 2026-12-07 (#1430): the iPhone 11's "48 to 35 fps" slide of 20 Nov-6 Dec was mostly heat in single runs; alternating repeats show a real 3-5 fps from about 17 % more triangles, no single culprit (the lit panes #1397 are cleared)
+- 2026-12-07 (#1430): the opening flyover runs about 46 fps on the iPhone 11 at Auto (1 % low 21), against 60 while driving; the first-ever run opened with a 2 s freeze
+- 2026-12-07 (#1430): Samsung A56 43 fps at Auto (High), GPU-bound 20.5 ms; Nothing Phone 1 26 fps at Low (bench 6 Dec); the plan is docs/design/phone-perf-plan.md
+- 2026-12-07 (#1430): bench floors for the iPhone 16 Pro Max, Samsung A56 and Nothing Phone; check_phone_bench reads Android logcat captures and `--expect=all` fails a phone left out of the weekly run
+- 2026-12-10 (#1504): jobs reads the notebook through the shared context (an explicit Notebook query would be cleaner); the pick costs ~13 ms per offer against ~9 ms unscored (once per offer, guarded under 25 ms).
+- 2026-12-10 (#1456): iOS has no heat reading in Godot (needs a small native plugin for ProcessInfo.thermalState)
+- 2026-12-11 (#1535): cost: the quay_water rings add about 78k ground vertices to sector s_0_-3 (+5.5 % bytes, inside the ratchet; draw calls unchanged); an A56 bench at the quay is owed as a phone row (docs/phone-check/21zzpawquay1.md)
+- 2026-12-12 (#1533): a phone check of the night looks owes iPhone and A56 night benches before any of them becomes a default
+- 2026-12-12 (#1546): owed on the phone (22zzmoonglint1): A56 look (Medium bridge reflection edge, clear-night river moon glint, rain), A56 rain bench, wet_streaks rebuilds per second and ms per rebuild (they now also fire on pitch and viewport changes); a clear-night --prebuilt water look was not shot here (no renderer in this container)
+- 2026-12-13 (#1565): SSR side colour taps are still not depth-checked (needs 2 extra depth reads per hit; bench first)
+- 2026-12-13 (#1573): In a 600-frame headless fixture with eight Street Meet drivers approaching the same mapped crossing, clearance averaged 0.276 ms per frame and index updates averaged 0.134 ms. Combined p95 was 0.615 ms and the maximum was 1.881 ms. All eight committing together took 1.616 ms. Eight simultaneous refusals took 1.311 ms, and the largest later refresh slice took 2.201 ms. These are Linux headless timings.
+- 2026-12-13 (#1572): bot cohorts of the real-car race bench (docs/design/real-car-bench.md) still need calibration against human play (C4b)
+- 2026-12-15 (#1641): the optional local minimap needs phone measurements of frame time, memory and hitches at refreshes before it can become the default
+- 2026-12-19 (#1696): the first frames of each 3D padel visit have one hitch of about 100 to 135 ms on the iPhone 11 (the court is built in one frame, then its pipelines compile). The loading picture covers the build, but not the first frame of play. Spreading the build over frames would remove the hitch.
+- 2026-12-20 (#1757): Low/Medium floor-38 profile needs phone benches on A56 and Nothing before 3D is offered on those tiers
+- 2026-12-20 (#1841): the launch log has a `pipelines: warm end` and a `pipelines: first city frame` line (mesh / surface / draw / specialization compilations, the second with its growth over the first); compare them before and after on the iPhone 11 and the Nothing Phone (launch-time plan v2 item 1)
+- 2026-12-20 (#1841): the warm-up still draws with the sun's shadows and glow allowed (time_of_day.gd defaults) until `_set_quality` at the 0.99 mark; on Low (Auto's level on the Nothing Phone) that compiles shadow-pass pipelines the level never uses. Applying the level's shadows and glow before the warm-up is the next small candidate, after the counters show this one
+- 2026-12-20 (#1761): warm construction DESKA 394 to 167 ms, PALETY 172 to 86 ms; crowd 116,860 to 90,708 triangles; practice CPU 606 to 175 µs a frame; play draws 141 (main 140) on High, cloud GL count, phone bench still owed.
+- 2026-12-20 (#1789): bench and trap headers and office-talk still say "Rain" for snow; roads may look pale without wet darkening (needs a winter shot); no winter clothes yet (hoods, hats)
+- 2026-12-21 (#1841): the launch log says what the loading bar costs (`loading bar: N frames let through, M ms in them`) and names each frame over a second with the pipelines compiled in it; read both on the iPhone 11 and the Nothing Phone, first and second launch
+- 2026-12-22 (#1883): the phone numbers taken for #1843 were likely measured with the manners off, so re-bench them
+- 2026-12-22 (#1851): what is left in a headless build is a long tail of 0.15 to 0.35 s parts (the minimap's mesh, Patelnia, the park details, the trains, the police, the easter eggs, the job stands); fewer shader pipelines (TD-48) comes before them
+- 2026-12-22 (#1886): the log says how much was kept: `pipelines: N KB kept from earlier launches` at the start of the build and `pipelines: N KB on disk for the next launch` at its end. 0 on iPhones: the engine keeps no file on Metal
+- 2026-12-22 (#1847): after the next release, check in PostHog that `ram_gb` is over 0 on Android and that Mali-G68 phones hold 28 fps or more on Low
+- 2026-12-23 (#1839): check_street_meet's stadium tick cap (2 ms) failed once in three runs with 14.5 ms on an unchanged stadium path (a loaded machine); the cap may flake under load

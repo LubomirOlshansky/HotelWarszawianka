@@ -1108,11 +1108,19 @@ func _log(line: String) -> void:
 ## promo_powisle.gd, promo_reel_pawilon.gd).
 static func make_video_rigs(flags: Object, map: Node3D, world: Node3D, m: Node,
 		graph: LaneGraph = null, data: Dictionary = {}) -> Node3D:
+	if "film_rain" in flags and str(flags.get("film_rain")) != "-":
+		# load, not preload: a player's start never reads the script or its shaders.
+		(load("res://scripts/film_rain.gd") as GDScript).call("make", m, world, str(flags.get("film_rain")))
+	if "film_splash" in flags and str(flags.get("film_splash")) != "-":
+		(load("res://scripts/film_splash.gd") as GDScript).call("make", m, world, str(flags.get("film_splash")))
 	var reel: PackedStringArray = flags.reel
 	if reel.size() >= 1 and reel[0] == "saski":
 		preload("res://scripts/promo_reel.gd").make(reel, map, world, m)
 	elif reel.size() >= 1 and reel[0] == "pawilon":
 		preload("res://scripts/promo_reel_pawilon.gd").make(reel, map, world, m)
+	elif reel.size() >= 1 and reel[0] == "play":
+		# load, not preload: a player's start never reads the script.
+		(load("res://scripts/promo_play.gd") as GDScript).call("make", reel, m)
 	elif graph != null and flags.has_method("is_powisle_reel") and flags.is_powisle_reel():
 		var rig: Node3D = (load("res://scripts/promo_powisle.gd") as GDScript).new()
 		rig.name = "PromoPowisle"

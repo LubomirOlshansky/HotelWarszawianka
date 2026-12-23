@@ -30,6 +30,7 @@ extends SceneTree
 
 const Tiers := preload("res://scripts/tiers.gd")
 const MacMode := preload("res://scripts/mac_mode.gd")
+const Main := preload("res://scripts/main.gd")
 
 ## Model id -> the level Auto picks.
 const MODELS := {
@@ -147,6 +148,8 @@ func _initialize() -> void:
 	_check_shadow_trial()
 	_check_android()
 	_check_mac()
+	_check_road_detail()
+	_check_glass_mode()
 	_check_boars()
 	_check_render_extras()
 
@@ -159,6 +162,51 @@ func _initialize() -> void:
 			print("  PROBLEM " + p)
 		print("check_tiers: %d problems" % problems.size())
 		quit(1)
+
+
+func _check_road_detail() -> void:
+	var main := Main.new()
+	main.flags.m = main
+	for level in [Tiers.LOW, Tiers.MEDIUM, Tiers.HIGH, Tiers.ULTRA, Tiers.EXPERIMENTAL]:
+		Main.Models.rich_road = level < Tiers.HIGH
+		main.flags.parse_with(PackedStringArray(["--nosave", "--quality=" + Tiers.NAMES[level]]))
+		main._load_settings()
+		if main.quality != level or Main.Models.rich_road != (level >= Tiers.HIGH):
+			problems.append("cold %s: road detail was not resolved before world setup" % Tiers.NAMES[level])
+	main.wet_streaks.free()
+	main.free()
+
+	# Read a fresh settings file through Main with no --quality flag. The synthetic desktop
+	# model uses High as its Auto base, and the saved drop takes it through the detail threshold.
+	const PATH := "user://check_tiers_road_detail.cfg"
+	for c in [[Tiers.AUTO, 1, Tiers.MEDIUM], [Tiers.HIGH, 1, Tiers.HIGH]]:
+		var cfg := ConfigFile.new()
+		cfg.set_value("world", "quality", c[0])
+		cfg.set_value("world", "tiers", 1)
+		cfg.set_value("world", "auto_drop", c[1])
+		if cfg.save(PATH) != OK:
+			problems.append("cold road detail: could not write the settings fixture")
+			return
+		main = Main.new()
+		main.settings.path = PATH
+		main.flags.m = main
+		main.flags.parse_with(PackedStringArray(["--model=desktop-fixture"]))
+		Main.Models.rich_road = c[2] < Tiers.HIGH
+		main._load_settings()
+		if main.auto_quality != Tiers.MEDIUM or main.quality_choice != c[0] or main.quality != c[2] \
+				or Main.Models.rich_road != (c[2] >= Tiers.HIGH):
+			problems.append("cold saved %s: expected %s road detail with Auto at Medium" % [
+					Tiers.NAMES[c[0]] if c[0] != Tiers.AUTO else "Auto", Tiers.NAMES[c[2]]])
+		var rich: bool = c[2] >= Tiers.HIGH
+		var van := Main.Models.traffic_mesh(Main.Traffic.Kind.VAN)
+		var day := Main.Models.bus_mesh()
+		var night := Main.Traffic.night_bus_mesh()
+		if van != Main.Models.traffic_mesh(Main.Traffic.Kind.VAN, rich) or day != Main.Models.bus_mesh(rich) \
+				or night != Main.Traffic.night_bus_mesh(rich) or night == Main.Traffic.night_bus_mesh(not rich):
+			problems.append("cold saved %s: VAN and both BUS signs must resolve to the saved detail" % Tiers.NAMES[c[2]])
+		main.wet_streaks.free()
+		main.free()
+	DirAccess.remove_absolute(ProjectSettings.globalize_path(PATH))
 
 
 func _check_floor38() -> void:
@@ -456,6 +504,37 @@ func _check_mac() -> void:
 	print("mac: detection, Auto, x2 inside %.0f MP with MSAA 4x, overrides, keys and touches checked" % Tiers.MAC_BUDGET)
 
 
+func _check_glass_mode() -> void:
+	var setting: Dictionary = ProjectSettings.get_setting("shader_globals/glass_mode", {})
+	if setting.get("type") != "int" or setting.get("value") != 0:
+		problems.append("glass_mode must default to integer zero")
+	var main_src := FileAccess.get_file_as_string("res://scripts/main.gd")
+	var set_quality := main_src.get_slice("func _set_quality(", 1).get_slice("\nfunc ", 0)
+	if not set_quality.contains('global_shader_parameter_set("glass_mode", Tiers.glass_mode(quality))'):
+		problems.append("main.gd must write glass_mode from the resolved tier")
+	var forced := GpuQuirks.forced
+	var old_overrides := Tiers.overrides
+	Tiers.overrides = {}
+	GpuQuirks.forced = false
+	var expected := [0, 1, 2, 2, 2]
+	for quality in expected.size():
+		var want: int = 0 if GpuQuirks.lite() else expected[quality]
+		if Tiers.glass_mode(quality) != want:
+			problems.append("wrong glass_mode at %s" % Tiers.NAMES[quality])
+	Tiers.overrides = {"glass_mode": 2}
+	if Tiers.glass_mode(Tiers.LOW) != 0:
+		problems.append("an override enabled profile glass at Low")
+	if not GpuQuirks.lite():
+		for quality in [Tiers.HIGH, Tiers.MEDIUM, Tiers.LOW, Tiers.MEDIUM, Tiers.HIGH]:
+			var want := 0 if quality == Tiers.LOW else 2
+			if Tiers.glass_mode(quality) != want:
+				problems.append("glass_mode did not follow a change to %s with an override" % Tiers.NAMES[quality])
+	GpuQuirks.forced = true
+	for quality in expected.size():
+		if Tiers.glass_mode(quality) != 0:
+			problems.append("lite enabled profile glass at %s" % Tiers.NAMES[quality])
+	GpuQuirks.forced = forced
+	Tiers.overrides = old_overrides
 ## Stands in for android.system.Os.
 class FakeOs extends RefCounted:
 	var pages: Variant
