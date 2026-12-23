@@ -25,8 +25,9 @@ from map_shape import Shape
 
 # The city fixture must retain the measured coverage as well as meeting the
 # 10% limit. Count original car centres once, even in overlapping outlines.
-MIN_PAINTED_BAYS = 7697  # map pack 3 LoD2 (7764 was a stale pack); 7721 -> 7697 on 19 Dec: the Plac Bankowy
-MIN_PAINTED_LOTS = 258  # remodel (#1643) paints its own car park (way/1408143874, 24 bays), so the lot bake leaves it
+# 7697 -> 7672 and 258 -> 257 on 23 Dec: the lot behind the Supreme Court (way/1021108488, 25 bays) is sand, not asphalt.
+MIN_PAINTED_BAYS = 7672  # map pack 3 LoD2 (7764 was a stale pack); 7721 -> 7697 on 19 Dec: the Plac Bankowy
+MIN_PAINTED_LOTS = 257  # remodel (#1643) paints its own car park (way/1408143874, 24 bays), so the lot bake leaves it
 MAX_CAR_DROPS = 188
 REQUIRED_ROWS = {"way/886805976": "Powiśle", "way/1015858141": "Koneser", "way/380885030": "Wójtowska"}
 
