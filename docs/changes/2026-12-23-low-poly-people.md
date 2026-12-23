@@ -1,4 +1,4 @@
-- Runners, cyclists, walkers, couriers, scooters and mopeds have new low-poly figures with knees, elbows and round wheels on High, Ultra and Max.
+- Runners, cyclists, walkers, couriers, scooters and mopeds have new low-poly figures with knees, elbows and round wheels on High, Ultra and Max, and dress differently: caps, beanies, scarves, coats, packs, helmets, red and green bikes.
 - Running and cycling clubs dress differently and move in loose groups, pairs and alone, no longer in one block.
 
 ## Backlog
@@ -13,11 +13,11 @@ draw them, from High up (`tiers.gd` `fine_people`). Same place, High, day, 39 wa
 | | box figures | new figures |
 |---|---|---|
 | draw calls (main / shadow) | 106 (70 / 35) | 106 (70 / 35) |
-| triangles, all passes | 0.85 M | 0.99 M |
-| scripts | 12.9 ms | 12.7 ms |
-| game loop, median | 2.95 ms | 2.97 ms |
+| triangles, all passes | 0.85 M | 1.06 M |
+| scripts | 12.2 ms | 13.1 ms (noise: 12.9 and 12.7 in the run before) |
+| game loop, median | 2.69 ms | 2.82 ms |
 
 Only a phone can show the triangles' cost: an A56 reading of the two runs is owed before the build; over
-+0.25 ms `fine_people` moves up to Ultra. The figures are worked out on a worker thread (224 ms of work in
++0.25 ms `fine_people` moves up to Ultra. The figures are worked out on a worker thread (240 ms of work in
 the cloud) and reach the renderer one a frame (under 0.8 ms each).
 Close-ups: `xvfb-run -a godot --path game --resolution 2400x1000 --script res://tools/film_riders_sheet.gd -- --out=DIR`
