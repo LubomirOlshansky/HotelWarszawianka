@@ -91,6 +91,21 @@ static func background(k: Dictionary, cast: Array, path: String) -> void:
 		d.free()
 
 
+## Nothing of the actors shows below height `y`: they are drawn alone, so the ground can't hide what sinks into it.
+## pixels.py takes this colour away.
+static func mask_below(parent: Node3D, y: float) -> void:
+	var m := MeshInstance3D.new()
+	var plane := PlaneMesh.new()
+	plane.size = Vector2(20, 20)
+	m.mesh = plane
+	var paint := StandardMaterial3D.new()
+	paint.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	paint.albedo_color = Color.MAGENTA
+	m.material_override = paint
+	m.position.y = y
+	parent.add_child(m)
+
+
 static func mesh(s, parent: Node3D) -> MeshInstance3D:
 	var mi := MeshInstance3D.new()
 	mi.mesh = s.mesh()

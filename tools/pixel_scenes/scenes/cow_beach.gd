@@ -14,7 +14,7 @@ static func go(tree: SceneTree, m) -> void:
 	var dir := Vector3(to.x - eye.x, 0, to.z - eye.z).normalized()
 	m.sun.light_energy = 1.2
 	K.aim(k, eye, eye + dir * 40.0 + Vector3(0, -0.95, 0), 15.6, Vector3(-0.55, -0.6, -0.35))
-	var c := eye + dir * 15.0
+	var c := eye + dir * 16.5
 	c.y = m.map.ground_height(c.x, c.z)
 	var right := dir.cross(Vector3.UP).normalized()
 	var F := Transform3D(Basis(right, Vector3.UP, -dir), c)
@@ -26,15 +26,16 @@ static func go(tree: SceneTree, m) -> void:
 	var b := func(at: Vector3, z: Vector3, col: String) -> void: s.box(at, z, Models.fin(Color(col)), true)
 	for i in 9:
 		b.call(Vector3(-1.1 + i * 0.5, 0.03, 0.1), Vector3(0.5, 0.06, 2.2), "#2fa8c9" if i % 2 == 0 else "#f7f1e4")
-	b.call(Vector3(-2.1, 0.3, -0.3), Vector3(0.95, 0.6, 0.6), "#3a6fd1")
-	b.call(Vector3(-2.1, 0.66, -0.3), Vector3(1.0, 0.12, 0.66), "#fbf7ee")
-	b.call(Vector3(-1.95, 0.82, -0.25), Vector3(0.16, 0.24, 0.16), "#ffffff")
-	b.call(Vector3(-1.95, 0.99, -0.25), Vector3(0.1, 0.1, 0.1), "#e2483d")
+	b.call(Vector3(-2.1, 0.3, -3.0), Vector3(0.95, 0.6, 0.6), "#3a6fd1")
+	b.call(Vector3(-2.1, 0.66, -3.0), Vector3(1.0, 0.12, 0.66), "#fbf7ee")
+	b.call(Vector3(-1.95, 0.82, -2.95), Vector3(0.16, 0.24, 0.16), "#ffffff")
+	b.call(Vector3(-1.95, 0.99, -2.95), Vector3(0.1, 0.1, 0.1), "#e2483d")
 	K.mesh(s, sp)
 	# --- the cast
 	var act := Node3D.new()
 	k.ac.add_child(act)
 	act.transform = F
+	K.mask_below(act, 0.05)
 	var cow: Dictionary = Cow.build()
 	act.add_child(cow.root)
 	cow.body.scale = Vector3.ONE
@@ -62,7 +63,7 @@ static func go(tree: SceneTree, m) -> void:
 			top + Vector3(0, 0.1, 0),
 			p,
 			r,
-			Models.fin(Color("#a8433d") if q % 2 == 0 else Color("#c9bfae")),
+			Models.fin(Color("#f0584a") if q % 2 == 0 else Color("#fff6e6")),
 			Vector3.DOWN
 		)
 	K.mesh(s, par)

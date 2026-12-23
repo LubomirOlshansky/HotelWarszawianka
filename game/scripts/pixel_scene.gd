@@ -34,6 +34,7 @@ var _over := false
 var _reel: PixelReel
 var _says: Array = []
 var _hold := 1.0
+var _left := false
 var _said := -2
 var _back: ColorRect
 var _picture: TextureRect
@@ -115,6 +116,7 @@ func _next() -> void:
 	var mine: Dictionary = data.get(id, {})
 	_says = mine.get("says", [])
 	_hold = float(mine.get("hold", 1.0))
+	_left = mine.get("side", "") == "left"
 	_said = -2
 	_t = 0.0
 	frame = 0
@@ -135,7 +137,8 @@ func _lay_out() -> void:
 	var fill := maxf(screen.x / art.x, screen.y / art.y)
 	var fit := minf(screen.x / art.x, screen.y / art.y)
 	_picture.size = art * (fill if fit / fill >= 1.0 - CROP else fit)
-	_picture.position = ((screen - _picture.size) * 0.5).round()
+	# With bars above and below, the lower one is the bigger: the words stand on it, not on the picture.
+	_picture.position = ((screen - _picture.size) * Vector2(0.5, 0.2 if _picture.size.y < screen.y else 0.5)).round()
 	var at := ScreenPoints.measure(screen)
 	var pt: float = at["pt"]
 	var safe: Rect2 = at["safe"]
@@ -150,7 +153,7 @@ func _lay_out() -> void:
 	_skip.reset_size()
 	_skip.position = Vector2(safe.end.x - _skip.size.x - 14.0 * pt, safe.end.y - _skip.size.y - 10.0 * pt)
 	_panel.reset_size()
-	_panel.position = Vector2((screen.x - _panel.size.x) * 0.5, safe.end.y - _panel.size.y - 8.0 * pt)
+	_panel.position = Vector2(safe.position.x + 14.0 * pt if _left else (screen.x - _panel.size.x) * 0.5, safe.end.y - _panel.size.y - 8.0 * pt)
 
 
 func _unpack(bytes: PackedByteArray) -> Image:

@@ -281,5 +281,7 @@ def scene(folder, sky_rgb, horizon, clouds, kb=72, ka=56, s=2):
         im[cov] = pal[v[cov]]
         city[int(b[-6:-4])] = im
     rs = [np.array(Image.open(f)) for f in fs]
+    for r in rs:  # kit.gd mask_below
+        r[(r[..., 0] > 240) & (r[..., 1] < 15) & (r[..., 2] > 240), 3] = 0
     ap = palette(np.concatenate([r[r[..., 3] > 200][::7, :3] for r in rs[::6]]), ka)
     return [over(city[max(q for q in city if q <= i)].copy(), actor(r, ap, s)) for i, r in enumerate(rs)]

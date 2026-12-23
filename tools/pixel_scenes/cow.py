@@ -82,14 +82,14 @@ SMALL = ImageFont.truetype(F, 19)
 def main():
     work, out = sys.argv[1:3]
     roof = [(472, 44, 72), (660, 80, 52)]
-    wait = scene(work + "/wait", SKY, 216, roof)
+    wait = scene(work + "/wait", SKY, 198, roof)
     for i, im in enumerate(wait):
         if 17 <= i < 36:
-            pop(im, bubble(join(COW, ASK), "left"), 108, 72, i - 17)
+            pop(im, bubble(join(COW, ASK), "left"), 108, 64, i - 17)
         if i >= 36:
-            pop(im, bubble(SEA, "right"), 318, 76, i - 36)
+            pop(im, bubble(SEA, "right"), 318, 67, i - 36)
     beach = scene(work + "/beach", SKY, 132, [(140, 48, 92), (600, 32, 72)])
-    clip = scene(work + "/clip", SKY, 216, roof)
+    clip = scene(work + "/clip", SKY, 198, roof)
     for i, im in enumerate(clip):
         if i % 10 < 7:
             im[20:32, 18:30][np.hypot(*np.mgrid[-5.5:6, -5.5:6]) < 6] = (226, 72, 61)

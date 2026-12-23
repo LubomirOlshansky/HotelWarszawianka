@@ -24,5 +24,10 @@ func _initialize() -> void:
 		reel.at.append(int(info["at"][i][0]))
 		reel.at.append(int(info["at"][i][1]))
 	var err := ResourceSaver.save(reel, to)
-	print("pixel scene %s: %d frames, %d KB (%s)" % [to, reel.frames.size(), FileAccess.get_file_as_bytes(to).size() / 1024, error_string(err)])
+	print(
+		(
+			"pixel scene %s: %d frames, %d KB (%s)"
+			% [to, reel.frames.size(), FileAccess.get_file_as_bytes(to).size() / 1024, error_string(err)]
+		)
+	)
 	quit(0 if err == OK else 1)
