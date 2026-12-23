@@ -19,6 +19,8 @@ extends SceneTree
 ##   - E01 (crowds.gd `door_egg` at Lusterko, egg_book.gd `fire` with its conditions: black, a
 ##     Friday or Saturday night, 23-06) and E21 (stop 2 s at Glon, green) fire on synthetic inputs,
 ##     not without their paint or time, and reward once (+50, +15).
+##   - saving for one thing: pin, pay, reach (one toast, only once it is on the screen), buy, reload, a goal
+##     that no longer exists; the card's button and the HUD's money after a payment;
 ## Prints `check_garage: OK` (exit 0) or the problems (exit 1).
 ##   godot --headless --path game --script res://tools/check_garage.gd
 
@@ -36,7 +38,8 @@ const Upgrades := preload("res://scripts/upgrades.gd")
 const Dialogue := preload("res://scripts/dialogue.gd")
 const SCRATCH := "user://check_garage.cfg"
 const TAGS := ["hello", "buy", "black", "green", "gold", "switch", "short", "locked", "parts", "tt", "nitro", "part", "max",
-		"mine", "ask", "ask_yes", "ask_no", "cars", "style", "wing", "neon", "wing_buy", "neon_buy", "call", "go", "bag", "bag_buy", "seat", "seat_buy", "seat_saved"]
+		"mine", "ask", "ask_yes", "ask_no", "cars", "style", "wing", "neon", "wing_buy", "neon_buy", "call", "go", "bag", "bag_buy", "seat", "seat_buy", "seat_saved",
+		"save_on", "save_off", "save_short", "save", "unsave", "save_reached"]
 const GarageCard := preload("res://scripts/garage_card.gd")
 ## F 2026-11-24: the workshop's building (the forecourt the game stops the car on is its frame's).
 const Mirek := preload("res://scripts/landmarks/mirek.gd")
@@ -101,6 +104,8 @@ func _run() -> void:
 	_check_shop_rules()
 	_check_shop_buying()
 	_check_shop_save()
+	_check_saving()
+	await _check_saving_screen()
 	await _check_shop_car()
 	await _check_looks()
 	if FileAccess.file_exists(SCRATCH):
@@ -988,6 +993,155 @@ func _check_shop_save() -> void:
 	g.free()
 	for n in [w, back, w2, w3]:
 		n.free()
+
+
+## Saving for one thing (garage.gd `goal`): pin, pay, reach, buy, reload, and goals that stop being any.
+func _check_saving() -> void:
+	for p: Dictionary in Garage.PAINTS:
+		_expect("no shop item shares the paint's id %s" % p["id"], Upgrades.kind(str(p["id"])), "")
+	var w := _wallet(180)
+	w.persistent = true
+	w.path = SCRATCH
+	var g := _garage(w)
+	var hud := Fakes.Hud.new()
+	g.hud = hud
+	g.dialogue = Dialogue.new()
+	root.add_child(g.dialogue)
+	var asked: Array = []
+	g.shop_action.connect(func(action: String, id: String, price: int) -> void: asked.append([action, id, price]))
+	_expect("no goal at first", g.goal(), "")
+	_expect("no goal's words", g.goal_text(), "")
+	_expect("a thing you can pay for is not saved for", g.save_for("tyres"), "")
+	_expect("a locked car is not saved for", g.save_for("mruczelago"), "")
+	_expect("an unknown thing is not saved for", g.save_for("rocket"), "")
+	_expect("pins the nitro", g.save_for("nitro"), "on")
+	_expect("one goal at a time", g.save_for("bolonez"), "on")
+	_expect("the goal is the last one pinned", g.goal(), "bolonez")
+	_expect("what the stats hear", asked, [["goal", "nitro", 350], ["goal", "bolonez", 300]])
+	_expect("pinning costs nothing", int(w.zl), 180)
+	_expect("the goal's words", g.goal_text(), "Bolonez 180/300")
+	g._tell_goal()
+	_expect("no toast before the goal", hud.toasts.size(), 0)
+	# Reload: the goal is in the save.
+	var back := _wallet(0)
+	back.persistent = true
+	back.path = SCRATCH
+	back.load_save()
+	var g2 := _garage(back)
+	_expect("the goal after a reload", g2.goal(), "bolonez")
+	# Reached: silent under a job and under an owed story call, asked again until it is on the screen, then never.
+	w.pay(150)
+	_expect("the words never pass the price", g.goal_text(), "Bolonez 300/300")
+	var on := [true, true]
+	g.busy = func() -> bool: return on[0]
+	g.story_owed = func() -> bool: return on[1]
+	g._tell_goal()
+	on[0] = false
+	g._tell_goal()
+	_expect("no toast over a job or an owed call", hud.toasts.size(), 0)
+	on[1] = false
+	hud.toast_waits = true
+	g._tell_goal()
+	g._tell_goal()
+	_expect("a toast not on the screen is asked for again", hud.toasts.size(), 2)
+	_expect("and says what is ready", "Bolonez" in str(hud.toasts.back()), true)
+	hud.toast_waits = false
+	g._tell_goal()
+	g._tell_goal()
+	hud.toast_waits = true
+	g._tell_goal()
+	_expect("a toast pushed off after half a second is asked for again", hud.toasts.size(), 3)
+	hud.toast_waits = false
+	for i in ceili(Garage.TOLD_AFTER / Garage.CHECK_EVERY):
+		g._tell_goal()
+	hud.toast_waits = true
+	g._tell_goal()
+	_expect("a toast read is not repeated", hud.toasts.size(), 3)
+	_expect("buys the goal", g.choose_item("bolonez"), "buy")
+	_expect("buying clears the goal", w.keep.has(Garage.SAVING) or w.keep.has(Garage.SAVING_TOLD), false)
+	back.load_save()
+	# A part: its level is the goal, the next one is not.
+	w.zl = 0
+	_expect("pins the tyres", g.save_for("tyres"), "on")
+	w.zl = 100
+	_expect("buys the tyres", g.choose_item("tyres"), "buy")
+	_expect("the next level is not a goal by itself", g.goal(), "")
+	# A paint, unpinned and pinned again.
+	_expect("pins a paint", g.save_for("black"), "on")
+	_expect("the paint's words", g.goal_text(), "Czarny 0/120")
+	_expect("the second tap takes the pin off", g.save_for("black"), "off")
+	_expect("no goal after it", g.goal(), "")
+	g.save_for("black")
+	w.zl = 120
+	_expect("buys the paint", g.choose("black"), "buy")
+	_expect("buying the paint clears the goal", w.keep.has(Garage.SAVING), false)
+	# Goals that stop being any: got another way, off sale, from another build, a broken file.
+	w.zl = 0
+	g.save_for("mjata")
+	w.cars["mjata"] = 20261223
+	_expect("a goal got another way", g.goal(), "")
+	for bad: Variant in ["rocket", "porsza", "hatch", "gold", 7, ["bolonez"]]:
+		w.keep[Garage.SAVING] = bad
+		_expect("the goal %s is none" % [bad], g.goal(), "")
+		_expect("the goal %s has no words" % [bad], g.goal_text(), "")
+	g.dialogue.free()
+	for n: Node in [g, g2, w, back]:
+		n.free()
+	hud.free()
+
+
+## The same on the real screen: the card's button pins, the tile shows it, the HUD's money tells after a payment.
+func _check_saving_screen() -> void:
+	var lang: GDScript = load("res://scripts/lang.gd")
+	var before: String = lang.code
+	lang.set_code("pl")
+	var hud: CanvasLayer = Hud.new()
+	root.add_child(hud)
+	await process_frame
+	var w := _wallet(180)
+	var g := _garage(w)
+	g.hud = hud
+	g.dialogue = Dialogue.new()
+	root.add_child(g.dialogue)
+	hud.goal_text = g.goal_text
+	w.changed.connect(hud.set_wallet)
+	hud.set_wallet(180, 0)
+	w.pay(5)
+	_expect("without a goal the money goes back to the total", _money_after(hud, 1.7), "185 zł")
+	g.open_card("cars")
+	g.card.pick_item("bolonez")
+	var action: Button = g.card._action
+	_expect("the button of a thing you can't afford is live", action.disabled, false)
+	_expect("and says what is missing", (action.get_child(0).get_child(1) as Label).text, "brakuje 115 zł")
+	action.pressed.emit()
+	_expect("the button pins it", g.goal(), "bolonez")
+	_expect("its tile has the pin", (g.card._items["bolonez"].get_node("pin") as Control).visible, true)
+	_expect("no money was taken", int(w.zl), 185)
+	action.pressed.emit()
+	_expect("the button takes the pin off", g.goal(), "")
+	_expect("its tile has no pin", (g.card._items["bolonez"].get_node("pin") as Control).visible, false)
+	action.pressed.emit()
+	g.close_card()
+	w.pay(15)
+	_expect("the payment first", hud._money_text(), "+15 zł")
+	_expect("then the goal", _money_after(hud, 1.7), "Bolonez 200/300")
+	_expect("its words fit the plate", hud._wallet_width() >= hud._cash.size.x and hud._cash.size.x >= UiKit.measure_text("Bolonez 200/300", UiKit.T_SUB, hud.pt, UiKit.font_for(600)).x, true)
+	_expect("for four seconds", _money_after(hud, 3.7), "Bolonez 200/300")
+	_expect("then the total", _money_after(hud, 0.5), "200 zł")
+	w.spend(20)
+	_expect("spending does not show the goal", _money_after(hud, 1.7), "180 zł")
+	lang.set_code(before)
+	g.dialogue.free()
+	g.free()
+	w.free()
+	hud.free()
+
+
+## What the wallet's plate says `seconds` later.
+func _money_after(hud: CanvasLayer, seconds: float) -> String:
+	for i in roundi(seconds / 0.05):
+		hud._frame(0.05)
+	return hud._money_text()
 
 
 ## The car: the model swap (the same nodes), the tuning's multipliers, the nitro tank, and a real
