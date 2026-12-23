@@ -456,6 +456,8 @@ class CarRelocation extends Node:
 func setup(nodes: Dictionary, data: Dictionary, world: Node3D) -> void:
 	for k in nodes:
 		set(k, nodes[k])
+	if graph != null:
+		graph.streets_changed.connect(func() -> void: _escort_routes.clear())
 	_parked_bays = PackedFloat32Array(data.get("parked", []))
 	_bay_cells.clear()
 	for i in range(0, _parked_bays.size() - 3, 4):

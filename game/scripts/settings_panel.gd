@@ -959,6 +959,13 @@ func _dev_page(body: Control) -> Control:
 		close()
 		changed.emit("chairs", 1))
 	perf_row.add_child(chairs)
+	# Closed-city racing's test version (closed_race.gd): two laps round the Palace, the streets shut.
+	var track := _word_button("TOR", "TRACK")
+	track.name = "closed_race"
+	track.pressed.connect(func():
+		close()
+		changed.emit("closed_race", 1))
+	perf_row.add_child(track)
 	_heading(tests[1], "Gadatliwość miasta", "City chattiness")
 	_segments(tests[1], "chatter", CHATTER)
 	# Circle Back (chair_race.gd, scripts/chair3d/): the Spire's lift offers floor 38, the 3D race, beside 45.
