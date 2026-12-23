@@ -131,11 +131,8 @@ func _video_rigs() -> void:
 
 
 ## Flat ground with one fence along z = 0.
-class FencedCity extends Node:
+class FencedCity extends Fakes.FlatMap:
 	var data := {"lines": [{"p": [-20.0, 0.0, 20.0, 0.0]}], "walls": [], "buildings": []}
-
-	func terrain_height(_x: float, _z: float) -> float:
-		return 0.0
 
 
 ## Every still-shot reel (data/still_reels/*.json): the loop closes, every figure has a place, and no store
