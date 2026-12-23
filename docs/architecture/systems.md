@@ -113,7 +113,7 @@ fails if a script is in neither page, so add a row when you add a file.
 | `landmarks/frascati.gd` | Whole-building landmarks on Frascati and its approach from Wiejska, with the Nullo and Konopnickiej returns and Willa Pniewskiego. |
 | `landmarks/fronts.gd` | Landmark area: the kept skins (SKINS), the street blocks with modelled fronts, the photo fronts and the single houses' fronts. Uses only itself, `shared.gd`, `common.gd` and the kit. |
 | `film_car.gd` | The close-up Bolonez for videos only (`--film-car`, or `make()` in a reel's rig), with its own shader `film_car.gdshader`; no player builds it. Its close-up sheet: `game/tools/film_car_sheet.gd`. |
-| `show_cars.gd` | The low-poly show cars (tuned, sporty, loaded for the seaside): `mesh(id)` builds one flat-shaded mesh from `game/data/show_cars/ID.json` (shape, colour blocks, wheels, extras, paints; `mesh("rauta:calm")`) for `Models.material()`, at most 1,000 triangles. The still reels use them; no player meets them yet. Pictures: `game/tools/show_car_sheet.gd`. |
+| `show_cars.gd` | The low-poly show cars, seventeen from a classic Mini to a limousine: `mesh(id)` builds one flat-shaded mesh from `game/data/show_cars/ID.json` (shape, colour, wheels, extras) for `Models.material()`, at most 1,000 triangles. The still reels use them; no player meets them yet. Pictures: `game/tools/show_car_sheet.gd`. |
 | `models.gd` | Meshes of everything that moves (cars, buses, trams, people) and shared materials. |
 | `fleet_looks.gd` | Traffic paint, cabin and finish selection, with RGB packing for the shared vehicle instance buffer. |
 | `props.gd`, `park_props_life.gd`, `park_props_play.gd`, `park_props_water.gd` | Box-built props in the actors' material, one surface. |

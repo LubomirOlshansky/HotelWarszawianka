@@ -1,10 +1,10 @@
 extends SceneTree
 ## The reels' and the street's show cars (show_cars.gd) on one picture, first as small as a still reel shows
 ## them, then close up, with the game's own material and flat daylight:
-##   godot --path game --resolution 320x180 --script res://tools/show_car_sheet.gd -- [--cars=rauta,maluch]
+##   godot --path game --resolution 320x180 --script res://tools/show_car_sheet.gd -- [--cars=rauta,minik]
 ##       [--views=far,nose,tail,side,front,back,top] [--size=640x420] [--out=PATH]
 ## "far" is Karowa's camera and scale (1920 lines for 167.5 m), blown up four times without smoothing.
-## Writes PATH.png, a row a car, and prints each car's triangles. "game:N" is a rival, to compare; "rauta:calm" is another paint.
+## Writes PATH.png, a row a car, and prints each car's triangles. "game:N" is a rival, to compare.
 
 const Models := preload("res://scripts/models.gd")
 const ShowCars := preload("res://scripts/show_cars.gd")
