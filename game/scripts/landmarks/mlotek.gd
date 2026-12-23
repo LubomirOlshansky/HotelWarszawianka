@@ -406,13 +406,14 @@ func _wat(u: float, v: float) -> Vector2:
 
 
 ## planting: the hedges of the two front beds, the yew on the terrace corner, the concrete lawn
-## planters and the globe lamps along the brick path.
+## planters and the globe lamps along the brick path. The beds and planters stop the car (check_colliders T).
 func _build_mlotek_planting(t: float) -> void:
 	for h: Vector4 in [Vector4(5.7, 10.8, 18.7, 0.9), Vector4(0.6, 4.9, 19.0, 0.6), Vector4(15.8, 21.4, 18.8, 0.7), Vector4(22.0, 28.3, 18.9, 1.0)]:
 		var c := _w((h.x + h.y) * 0.5, h.z)
 		var y: float = map.terrain_height(c.x, c.y)
 		_frustum(_rect((h.x + h.y) * 0.5, h.z, (h.y - h.x) * 0.5, 0.55), y - 0.5, _rect((h.x + h.y) * 0.5, h.z, (h.y - h.x) * 0.5 - 0.15, 0.4), y + h.w,
 				ML_HEDGE, ML_HEDGE.lightened(0.1))
+		_collide_span(_rect((h.x + h.y) * 0.5, h.z, (h.y - h.x) * 0.5, 0.55), y - 0.5, y + maxf(h.w, 1.2))
 	var yew := _w(43.2, 18.6)
 	_frustum(_circle(yew, 0.5, 6), t - 0.1, _circle(yew, 1.35, 6), t + 1.5, ML_YEW)
 	_pyramid(_circle(yew, 1.35, 6), t + 1.5, t + 5.0, ML_YEW.lightened(0.06))
@@ -420,6 +421,7 @@ func _build_mlotek_planting(t: float) -> void:
 		var c := _w(p.x, p.y)
 		var y: float = map.terrain_height(c.x, c.y)
 		_lbox(p.x, p.y, 1.9, 2.1, y - 0.6, y + 0.4, ML_CONCRETE.darkened(0.15), M_STONE, Color("#62773f"))
+		_collide_span(_rect(p.x, p.y, 1.9, 2.1), y - 0.6, y + 1.2)
 	for v: float in [-9.0, 4.0, 17.0]:
 		var c := _w(51.7, v)
 		var y: float = map.terrain_height(c.x, c.y)

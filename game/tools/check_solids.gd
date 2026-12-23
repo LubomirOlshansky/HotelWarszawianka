@@ -289,7 +289,10 @@ const TOTAL := 43589
 ## else moves (per class against main b05e2c1): 42971 → 43555, `--record`; CI's fresh bake compares the paths.
 ## 2026-12-22 Smolna 10 rebuilt (#1867): four overlapping rectangles (16 edges) became one slab and its shop
 ## (4 + 4 edges), two faces an edge: 43555 → 43539, `--record`, the runtime and the baked sectors the same.
-const TOTAL_TYPED := 43539
+## 2026-12-23 Młotek and its yard (#1884), per class against main 46fde77, all in (0, 0): walls 648 → 474 (nine wall
+## lines gone, three now low rails: city_barriers.gd SITE_WALLS), landmarks +56 (its outline and the yard's white wall 8,
+## four hedge beds and two planters 48): 43539 → 43421, `--record`; CI's fresh bake compares the paths.
+const TOTAL_TYPED := 43421
 
 var problems: Array[String] = []
 var verbose := false
