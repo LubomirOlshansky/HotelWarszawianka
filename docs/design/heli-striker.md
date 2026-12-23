@@ -28,7 +28,7 @@ from Halina. No small talk (F: "too much text"). check_striker_lift.gd holds the
 ## Where it plugs in
 
 - `striker_lift.gd`, an activity of the kit; `striker.gd`, Oskar and the sofa; `stadium_match.gd`, the match.
-- `activity.gd tilt()`, asked through `activities.gd` by main.gd `_view_pitch`: a mission may ask the camera to look
+- `activity.gd tilt()`, asked through `activities.gd tilted()` by main.gd `_view_pitch`: a mission may ask the camera to look
   further down over a place that hides its own ground. It never looks up from the player's angle.
 - `pacing.json` "striker_lift", `dialogue.json` "striker_lift", "striker_lift_halina", "striker_lift_oskar", wallet job
   `striker_lift`, flags `--striker=call|fly|carry|pitch|late|0`, `--striker-log`.

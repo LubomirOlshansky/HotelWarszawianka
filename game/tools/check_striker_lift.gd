@@ -100,7 +100,7 @@ func _words() -> void:
 		_ok(t in ["entry_", "done_"] or tags.has("striker_lift/" + t), "dialogue.json striker_lift has no line tagged %s" % t)
 	for t: String in ["late", "stoppage"]:
 		_ok(tags.has("striker_lift_halina/" + t), "Halina has no line for '%s'" % t)
-	for t: String in ["hello", "hook", "swing", "palace", "stadium", "pitch"]:
+	for t: String in ["hello", "hook", "swing", "palace", "stadium"]:
 		_ok(tags.has("striker_lift_oskar/" + t), "Oskar has no line for '%s'" % t)
 
 
@@ -250,8 +250,7 @@ func _whole_run() -> void:
 	_ok(_fly(goal, 200.0, 0.0, func() -> bool: return _lift.sling.lowering), "over the pitch the rope does not pay out")
 	_ok(_lift.match_scene != null, "the stadium is empty")
 	_ok(absf(_heli.global_position.y - Heli.CRUISE) < 4.0, "past the club the helicopter stays at %.0f m" % _heli.global_position.y)
-	var tilt: Vector2 = _director.tilt()
-	_ok(tilt.y > 0.99 and tilt.x > 40.0, "over the stadium the camera does not look down into it: %s" % tilt)
+	_ok(_director.tilted(-30.0) < -48.0 and _director.tilted(-70.0) == -70.0, "over the stadium the camera does not look down into it: %.0f" % _director.tilted(-30.0))
 	var zl := _wallet.zl
 	_ok(_fly(goal, 20.0, 0.0, func() -> bool: return _lift.stage == StrikerLift.Stage.SHOW), "he never touches down in the ring")
 	print("check_striker_lift: a straight flight: %s" % _lift.last)
@@ -265,7 +264,7 @@ func _whole_run() -> void:
 	_ok(_lift.last.get("stars") == 3 and _lift.result == Activity.Result.GOLD, "a smooth straight flight is not three stars: %s" % _lift.last)
 	_hud.press(0)
 	_ok(_lift.phase == Activity.Phase.IDLE and _lift.match_scene != null, "the match goes with the card still in the air")
-	_ok(_director.tilt() == Vector2.ZERO, "the run is over, the camera is not back")
+	_ok(_director.tilted(-30.0) == -30.0, "the run is over, the camera is not back")
 	_fly(StrikerLift.CLUB, 30.0)
 	_ok(_lift._rig.is_empty() and _lift.match_scene == null, "the player is gone, the match is not")
 

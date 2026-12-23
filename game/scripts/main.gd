@@ -1915,7 +1915,7 @@ func _build_world() -> void:
 	await LoadYield.tick("shisha")
 	# Bartek's call and the stranded TESŁO cars (none with --no-traffic or --ev=0); it may start from the air.
 	ev_tow = _join(EvTow.new(), self, _ev_free) as EvTow
-	_join(preload("res://scripts/cow_lift.gd").new(), self, _ev_free)  # Sylwia's flying cow, from the air too
+	for flown: GDScript in [preload("res://scripts/striker_lift.gd"), preload("res://scripts/cow_lift.gd")]: _join(flown.new(), self, _ev_free)  # flown from the air too
 	await LoadYield.tick("ev_tow")
 	drift = venues.join("stadium", _join(DriftEvent.new(), world, func() -> bool: return _free_block(true, true) == ""), "car") as DriftStadium  # Darek's call; DEV asks in
 	chairs = venues.join("chairs", _join(preload("res://scripts/chair_race.gd").new(), world), "foot")  # the office-chair race's grey box (DEV, --chairs=gp)
@@ -7072,7 +7072,7 @@ func _update_camera(dt: float) -> void:
 		# middle of the screen, and widen the view a little, up to HELI_WIDEN_MAX.
 		focus.y -= heli.above_ground * heli_aim_share(heli.above_ground)
 		fcam.fly_step(dt)  # the rising chase's flight angle
-		var heli_view := fcam.heli_view + heli_widen(heli.above_ground)  # its own zoom, not the car's
+		var heli_view := (fcam.heli_view + heli_widen(heli.above_ground)) * shot.w  # its own zoom, not the car's
 		var heli_zoom := fcam.heli_view * FollowCamera.HELI_SPEED_ZOOM * clampf(speed / Heli.MAX_SPEED, 0.0, 1.0)
 		size = heli_view + heli_zoom
 		_view_size = fcam.zoom_step(_view_size, heli_view, heli_zoom, dt)
@@ -7210,7 +7210,7 @@ var _boat_look := Vector2.ZERO  ## boat_race.gd `look` this frame: (degrees lowe
 var boat_camera_reset := func() -> void: fcam.reset_boat_frame(); _boat_look = Vector2.ZERO; _view_size = base_size; cam_focus = car.global_position if is_instance_valid(car) and car.is_inside_tree() else cam_focus  # WORKAROUND(arch): TD-53, every v2 exit hands the view back to the car
 ## The camera's pitch this frame: the road view's straight down, or the player's setting.
 func _view_pitch() -> float:
-	return TOP_DOWN_PITCH if top_down else minf(fcam.pitch_now(camera_pitch) + _boat_look.x, -10.0)
+	return TOP_DOWN_PITCH if top_down else activities.tilted(minf(fcam.pitch_now(camera_pitch) + _boat_look.x, -10.0))
 
 
 func _camera_far(distance: float, size: float, driving := false) -> float:

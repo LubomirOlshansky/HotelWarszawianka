@@ -23,8 +23,12 @@ const AXIS := Vector2(-0.089966, 0.995945)
 const GRASS := 0.45
 const HALF := Vector2(34.0, 52.5)
 
+## The floodlights after dark: two lamps with no shadow under the roof's edge, so the grass and the stands are lit
+## and the roof's top is not. [height, share of the pitch's half length, reach, energy].
+const LAMPS: Array[float] = [25.0, 0.5, 85.0, 4.0]
+
 const SIZE := Striker.SIZE
-const LEGUMINA := Color("#1f9d57")
+const LEGUMINA := Color("#2bb365")
 const KISIEL := Color("#d8335f")
 const WHITE := Color("#f4f1ea")
 
@@ -37,7 +41,7 @@ const FULL := 0.84
 ## The section behind one goal that came for the guests.
 const GUESTS := 3
 
-const GOAL := Vector3(6.0, 4.2, 4.0)   ## half width, height, depth
+const GOAL := Vector3(6.0, 4.2, 2.6)   ## half width, height, depth
 ## Where the board stands: the far touchline as the helicopter comes from the city.
 const BOARD := Vector3(41.0, 4.5, 0.0)
 const BOARD_PX := 0.34
@@ -81,9 +85,9 @@ static var _goals: ArrayMesh
 static var _shared_ball: ArrayMesh
 
 
-## Where the match is played: `ground` the terrain's height under CENTRE.
-static func frame(ground: float) -> Transform3D:
-	return Transform3D(Basis(Vector3(AXIS.y, 0, -AXIS.x), Vector3.UP, Vector3(AXIS.x, 0, AXIS.y)), Vector3(CENTRE.x, ground + GRASS, CENTRE.y))
+## Where the match is played: `grass` the height of the grass.
+static func frame(grass: float) -> Transform3D:
+	return Transform3D(Basis(Vector3(AXIS.y, 0, -AXIS.x), Vector3.UP, Vector3(AXIS.x, 0, AXIS.y)), Vector3(CENTRE.x, grass, CENTRE.y))
 
 
 func _init() -> void:
@@ -102,6 +106,17 @@ func _ready() -> void:
 	_ball = _add(_shared_ball, Vector3.ZERO)
 	_ball.scale = Vector3.ONE * SIZE * 1.4
 	_board = _add(board_mesh(0), BOARD)
+	if DisplayServer.get_name() != "headless":
+		var chant := AudioStreamPlayer3D.new()
+		chant.stream = load("res://audio/sfx/fan_chant.wav")
+		chant.bus = &"SFX"
+		chant.unit_size = 45.0
+		chant.max_distance = 450.0
+		chant.volume_db = -10.0
+		chant.doppler_tracking = AudioStreamPlayer3D.DOPPLER_TRACKING_DISABLED
+		chant.finished.connect(chant.play)
+		add_child(chant)
+		chant.play()
 	_players = _crowd(_footballer, FORMATION.size() * 2)
 	_players.custom_aabb = AABB(Vector3(-40, 0, -60), Vector3(80, 6, 120))
 	var legs: ShaderMaterial = Models.material().duplicate()
@@ -141,6 +156,21 @@ func _crowd(m: Mesh, count: int) -> MultiMeshInstance3D:
 ## The score after `goals` of LEGUMINA's.
 func score(goals: int) -> void:
 	_board.mesh = board_mesh(goals)
+
+
+## The floodlights: on for a match after dark.
+func lamps(on: bool) -> void:
+	if not on:
+		return
+	for side: float in [-1.0, 1.0]:
+		var l := OmniLight3D.new()
+		l.position = Vector3(0, LAMPS[0], HALF.y * LAMPS[1] * side)
+		l.omni_range = LAMPS[2]
+		l.omni_attenuation = 0.7
+		l.light_energy = LAMPS[3]
+		l.light_color = Color("#f2f6ff")
+		l.light_specular = 0.0
+		add_child(l)
 
 
 func _process(dt: float) -> void:
@@ -317,17 +347,18 @@ static func _footballer_mesh() -> ArrayMesh:
 static func _goals_mesh() -> ArrayMesh:
 	var s := Models.Shape.new()
 	var post := Models.fin(Color.WHITE)
-	var net := Models.fin(Color("#cfd6d2"))
+	var net := Models.fin(Color("#8fa39a"))
 	for side: float in [-1.0, 1.0]:
 		var z := HALF.y * side
 		var back := z + GOAL.z * side
 		for x: float in [-GOAL.x, GOAL.x]:
-			s.box(Vector3(x, GOAL.y * 0.5, z), Vector3(0.32, GOAL.y, 0.32), post)
+			s.box(Vector3(x, GOAL.y * 0.5, z), Vector3(0.5, GOAL.y, 0.5), post)
 			s.box(Vector3(x, 0.1, (z + back) * 0.5), Vector3(0.14, 0.14, GOAL.z), net)
 			s.box(Vector3(x, GOAL.y - 0.1, z + 0.75 * side), Vector3(0.14, 0.14, 1.5), net)
 			for h: float in [1.4, 2.8]:
-				s.box(Vector3(x, h, z + 1.5 * side), Vector3(0.1, 0.1, 3.0), net)
-		s.box(Vector3(0, GOAL.y, z), Vector3(GOAL.x * 2.0 + 0.32, 0.32, 0.32), post)
+				var deep := lerpf(GOAL.z, 1.5, h / GOAL.y)
+				s.box(Vector3(x, h, z + deep * 0.5 * side), Vector3(0.1, 0.1, deep), net)
+		s.box(Vector3(0, GOAL.y, z), Vector3(GOAL.x * 2.0 + 0.5, 0.5, 0.5), post)
 		for i in 9:
 			var x := lerpf(-GOAL.x, GOAL.x, i / 8.0)
 			s.quad(Vector3(x - 0.06, GOAL.y, z + 1.5 * side), Vector3(x + 0.06, GOAL.y, z + 1.5 * side), Vector3(x + 0.06, 0.05, back),

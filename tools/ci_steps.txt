@@ -321,6 +321,7 @@ streetdetails        quick
 streetmesh           roads
 streetpass           quick
 streets              roads
+strikerlift          quick
 stuckoffer           quick
 stuckspots           roads
 stuckspots-prebuilt  smoke     slow

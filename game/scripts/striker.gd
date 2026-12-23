@@ -18,13 +18,17 @@ const TALL := TIE * SIZE
 
 const LEATHER := Color("#f4f1ea")
 const LEATHER_DARK := Color("#d3cdc1")
+## The seat and the cushion under his head: darker than he is, so his white shorts and green shirt stand out.
+const SEAT_TONE := Color("#b9a99a")
+const VIOLET := Color("#7b4bc4")
+const RUG := Color("#4a2f7a")
 const GOLD := Color("#e0b04a")
 const STRAP := Color("#ff7a2a")
 const STEEL := Color("#c3c9cf")
-const SHIRT := Color("#1f9d57")
+const SHIRT := Color("#2bb365")
 const COLLAR := Color("#f4f1ea")
 const SHORTS := Color("#f4f1ea")
-const SOCKS := Color("#1f9d57")
+const SOCKS := Color("#2bb365")
 const BOOTS := Color("#ff5a1f")
 const SKIN := Color("#e9b48c")
 const HAIR := Color("#9c4a22")
@@ -85,7 +89,8 @@ static func lounge(rig: Dictionary, t: float, wild := 0.0) -> void:
 	var legs: Array[MeshInstance3D] = rig["legs"]
 	var sip := smoothstep(0.75, 0.95, sin(t * 0.7))
 	arms[0].rotation = Vector3(lerpf(lerpf(-0.9, -2.3, sip), -0.3, wild), 0.0, lerpf(-0.35, -0.9, wild))
-	arms[1].rotation = Vector3(lerpf(-2.9, -0.4, wild), 0.0, lerpf(0.5, 1.0, wild))
+	arms[0].mesh = _parts["arm_drink"]
+	arms[1].rotation = Vector3(lerpf(-3.63, -0.4, wild), 0.0, lerpf(-0.45, 1.0, wild))
 	# The legs flat on the cushions and over the far armrest, crossed; kicking when it swings.
 	var beat := 0.12 * absf(sin(t * 4.0))
 	legs[0].rotation = Vector3(-PROPPED * 0.25 - beat - 0.5 * wild * (0.6 + 0.4 * sin(t * 9.0)), 0.0, 0.1)
@@ -107,6 +112,7 @@ static func stand(rig: Dictionary, at: Vector3, yaw: float, t: float, run := 0.0
 	(rig["body"] as Node3D).rotation = Vector3.ZERO
 	var arms: Array[MeshInstance3D] = rig["arms"]
 	var legs: Array[MeshInstance3D] = rig["legs"]
+	arms[0].mesh = _parts["arm"]  # the smoothie stays behind
 	var swing := 0.9 * run * sin(t * 9.0)
 	for i in 2:
 		var side := -1.0 if i == 0 else 1.0
@@ -136,7 +142,7 @@ static func _sofa() -> ArrayMesh:
 	s.box(Vector3(0, 0.24, 0), Vector3(3.0, 0.2, 1.16), Models.fin(LEATHER_DARK), true)
 	s.box(Vector3(0, 0.33, 0.585), Vector3(3.0, 0.04, 0.02), Models.fin(GOLD), true)
 	for x: float in [-0.63, 0.63]:
-		s.box(Vector3(x, 0.43, 0.1), Vector3(1.22, 0.2, 0.96), Models.fin(LEATHER), true)
+		s.box(Vector3(x, 0.43, 0.1), Vector3(1.22, 0.2, 0.96), Models.fin(SEAT_TONE), true)
 		s.box(Vector3(x, 0.8, -0.42), Vector3(1.22, 0.62, 0.3), Models.fin(LEATHER), true)
 		for b: float in [-0.32, 0.0, 0.32]:
 			s.box(Vector3(x + b, 0.86, -0.265), Vector3(0.05, 0.05, 0.03), Models.fin(GOLD), true)
@@ -148,19 +154,31 @@ static func _sofa() -> ArrayMesh:
 			_bar(s, Vector3(x * 0.98, 0.3, z), Vector3(x * 0.98, 0.95, z * 1.12), 0.09, STRAP)
 			_bar(s, Vector3(x * 0.98, 0.95, z * 1.12), Vector3(0, TIE - 0.14, 0), 0.07, STRAP)
 	# A cushion behind his head.
-	s.box(Vector3(-1.02, 0.76, 0.1), Vector3(0.3, 0.42, 0.66), Models.fin(SHIRT), true)
+	s.box(Vector3(-1.02, 0.76, 0.1), Vector3(0.3, 0.42, 0.66), Models.fin(VIOLET), true)
 	s.box(Vector3(0, TIE - 0.08, 0), Vector3(0.26, 0.24, 0.1), Models.fin(STEEL), true)
+	return s.mesh()
+
+
+## The club's round rug the sofa stands on: it stays on the roof, and shows a white sofa on a white deck.
+static func rug_mesh() -> ArrayMesh:
+	var s := Models.Shape.new()
+	var ring: Array = [[1.0, RUG, 0.03], [0.86, GOLD, 0.045], [0.8, RUG.lightened(0.12), 0.06]]
+	for r: Array in ring:
+		for i in 20:
+			var a := TAU * i / 20.0
+			var b := TAU * (i + 1) / 20.0
+			var k: float = r[0]
+			s.tri(Vector3(0, r[2], 0), Vector3(cos(a) * 3.2 * k, r[2], sin(a) * 2.0 * k), Vector3(cos(b) * 3.2 * k, r[2], sin(b) * 2.0 * k),
+					Models.fin(r[1]), Vector3.UP)
 	return s.mesh()
 
 
 ## Hips, shirt, neck and head; origin at the hip, facing +z.
 static func _body() -> ArrayMesh:
 	var s := Models.Shape.new()
-	s.box(Vector3(0, 0.03, 0), Vector3(0.44, 0.24, 0.29), Models.fin(SHORTS), true)
+	s.box(Vector3(0, 0.03, 0), Vector3(0.44, 0.24, 0.27), Models.fin(SHORTS), true)
 	s.box(Vector3(0, 0.38, 0), Vector3(0.5, 0.5, 0.29), Models.fin(SHIRT), true)
 	s.box(Vector3(0, 0.62, 0.01), Vector3(0.26, 0.06, 0.27), Models.fin(COLLAR), true)
-	for x: float in [-0.17, 0.17]:
-		s.box(Vector3(x, 0.38, 0.0), Vector3(0.05, 0.5, 0.3), Models.fin(COLLAR), true)
 	s.box(Vector3(0, 0.69, 0), Vector3(0.13, 0.1, 0.13), Models.fin(SKIN), true)
 	s.box(Vector3(0, 0.87, 0.01), Vector3(0.31, 0.32, 0.31), Models.fin(SKIN), true)
 	s.box(Vector3(0, 0.87, 0.19), Vector3(0.07, 0.07, 0.06), Models.fin(SKIN.darkened(0.08)), true)

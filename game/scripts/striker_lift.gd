@@ -13,7 +13,7 @@ extends "res://scripts/activity.gd"
 ## Flags (dev_flags.gd): --striker=call (Halina rings), --striker=fly (taken, near the club), --striker=carry
 ## (hooked on), --striker=pitch (over the stadium), --striker=late (the same after the kick-off), --striker=0;
 ## --striker-log.
-## Cost: idle, the kit's call clock; on a run Oskar's 7 draw calls, the rope and one beacon, and the match's
+## Cost: idle, the kit's call clock; on a run Oskar's 7 draw calls, the club's rug, the rope and one beacon, and the match's
 ## (stadium_match.gd) from MATCH_R on.
 
 const Striker := preload("res://scripts/striker.gd")
@@ -41,11 +41,11 @@ static var CALL_COOL: float = Pacer.num("striker_lift", "call_cool")
 
 ## The sofa's place on THE WJU's deck: the free corner behind the DJ's booth, between two palms (landmarks/
 ## shared.gd `spektrum_layout`), and the deck's height over the street (`spektrum_plan` deck_h).
-const CLUB := Vector2(-1674.9, -95.2)
+const CLUB := Vector2(-1674.1, -95.4)
 const CLUB_DECK := 125.4
 const CLUB_YAW := 0.0
 ## The ring round it: the deck's free corner. The rope hooks on from Sling.HOOK_R all the same.
-const PICK_R := 3.6
+const PICK_R := 4.6
 ## From the hook until this far from the club the helicopter keeps over the roof.
 const CLUB_CLEAR := 60.0
 
@@ -66,6 +66,10 @@ const RESPECT := 30
 ## TILT degrees: at the usual angle the stadium's near roof hides the middle of the pitch.
 const LOOK_DOWN := 15.0
 const LOOK_NEAR := 60.0
+const CLUB_NEAR := 0.65
+const SHOW_ALONG := 26.0
+const SHOW_DOWN := 14.0
+const SHOW_NEAR := 0.55
 const TILT := 52.0
 const TILT_FAR := 240.0
 const TILT_NEAR := 110.0
@@ -88,13 +92,16 @@ const SHOT := 1.1
 const PARTY := 2.0
 ## The ball's place and where it goes in, in the match's frame (LEGUMINA attacks +z).
 const BALL_AT := Vector3(-2.0, 0.0, 14.0)
-const TOP_CORNER := Vector3(-4.6, 2.6, 54.5)
+const TOP_CORNER := Vector3(-4.6, 2.6, 53.8)
 
 var stage := Stage.NONE
 var heli: Node3D
 var take_off: Callable
+## The game's sounds (null in a check): the whistle and the stands.
+var sfx: Node
 var sling: Sling
-## The sofa's foot on the deck, and the ring's middle on the pitch (the map's ground: the grass is GRASS over it).
+## The sofa's foot on the deck, and the ring's middle on the pitch (what the map says a load stands on there:
+## the roof grid holds the grass; `_grass` is where it is drawn).
 var club_at := Vector3.ZERO
 var pitch_at := Vector3.ZERO
 var match_scene: StadiumMatch
@@ -102,6 +109,7 @@ var match_scene: StadiumMatch
 var last := {}
 
 var _rig := {}
+var _rug: MeshInstance3D
 var _at := Vector3.ZERO
 var _yaw := 0.0
 var _clock := 0.0
@@ -141,13 +149,15 @@ func install(ctx: GameCtx) -> bool:
 	dialogue = ctx.dialogue
 	heli = ctx.heli
 	take_off = ctx.take_off
+	sfx = ctx.sfx
 	return true
 
 
 func setup(world: Node3D) -> void:
 	super(world)
 	club_at = Vector3(CLUB.x, _ground(CLUB) + CLUB_DECK, CLUB.y)
-	pitch_at = Vector3(StadiumMatch.CENTRE.x, _ground(StadiumMatch.CENTRE), StadiumMatch.CENTRE.y)
+	var mid := StadiumMatch.CENTRE
+	pitch_at = Vector3(mid.x, map.top_height(mid.x, mid.y, 1.2), mid.y)
 	sling = Sling.new()
 	sling.map = map
 	world.add_child(sling)
@@ -167,13 +177,13 @@ func _test_start(focus_at: Callable) -> void:
 	start()
 	var at := club_at + Vector3(0, Sling.ROPE + Striker.TALL - 0.5, 0)
 	if _flag == "fly":
-		at += Vector3(-70.0, 8.0, 40.0)
-	heli.place(at, PI * 0.5, at.y - _ground(Vector2(at.x, at.z)))
+		at += Vector3(-50.0, 0.0, -10.0)
+	heli.place(at, -PI * 0.5, at.y - _ground(Vector2(at.x, at.z)))
 	if _flag != "fly":
 		_hook()
 	if _flag in ["pitch", "late"]:
-		var over := pitch_at + Vector3(-60.0, Heli.CRUISE + 12.0, -34.0)
-		heli.place(over, PI * 0.5, over.y - pitch_at.y)
+		var over := pitch_at + Vector3(-6.0, Heli.CRUISE, -4.0)
+		heli.place(over, -PI * 0.5, over.y - pitch_at.y)
 		sling.p = over - Vector3(0, Sling.ROPE, 0)
 		if _flag == "late":
 			sling.secs = KICKOFF - 3.0
@@ -263,14 +273,26 @@ static func clock_text(secs: float) -> String:
 	return "%d'" % minute if minute <= 90 else "90+%d'" % (minute - 90)
 
 
+func _grass() -> float:
+	return _ground(StadiumMatch.CENTRE) + StadiumMatch.GRASS
+
+
 ## The ring he is flown to now.
 func _ring_at() -> Vector3:
 	return club_at if stage == Stage.FLY else pitch_at
 
 
+## Near a ring lower, over the club closer too; over the show closest, between the ring and the goal.
 func close_shot(focus: Vector3) -> Vector4:
-	var near := stage in [Stage.FLY, Stage.CARRY] and bool(vehicle.call()[2]) and _flat(focus, _ring_at()) < LOOK_NEAR
-	return Vector4(focus.x, focus.y - (LOOK_DOWN if near else 0.0), focus.z, 1.0)
+	if stage in [Stage.SHOW, Stage.RESULT] and phase == Phase.RUN and bool(vehicle.call()[2]) and _flat(focus, pitch_at) < LINGER_R * 0.3:
+		var at := pitch_at + Vector3(StadiumMatch.AXIS.x, 0, StadiumMatch.AXIS.y) * SHOW_ALONG
+		return Vector4(at.x, focus.y - SHOW_DOWN, at.z, SHOW_NEAR)
+	if not stage in [Stage.FLY, Stage.CARRY] or not bool(vehicle.call()[2]) or _flat(focus, _ring_at()) >= LOOK_NEAR:
+		return Vector4(focus.x, focus.y, focus.z, 1.0)
+	if stage == Stage.CARRY:
+		return Vector4(focus.x, focus.y - LOOK_DOWN, focus.z, 1.0)
+	var mid := focus.lerp(club_at, 0.4)
+	return Vector4(mid.x, focus.y, mid.z, CLUB_NEAR)
 
 
 func tilt() -> Vector2:
@@ -285,6 +307,11 @@ func _begin() -> void:
 	_put_away()
 	_rig = Striker.build()
 	_beacon.get_parent().add_child(_rig["root"])
+	_rug = MeshInstance3D.new()
+	_rug.mesh = Striker.rug_mesh()
+	_rug.material_override = Models.material()
+	_beacon.get_parent().add_child(_rug)
+	_rug.global_position = club_at
 	_at = club_at
 	_yaw = CLUB_YAW
 	stage = Stage.FLY
@@ -298,6 +325,7 @@ func _begin() -> void:
 	_beacon.pattern = Beacon.Pattern.DASHED
 	_beacon.recolour(PICK_COLOUR)
 	set_target(CLUB, false, club_at, PICK_R)
+	_target.y = club_at.y + 9.0  # the arrow stands over the sofa, not in the street under the tower
 	if not bool(vehicle.call()[2]) and take_off.is_valid():
 		take_off.call()
 	var t := _w("go")
@@ -316,9 +344,9 @@ func _tick(dt: float) -> void:
 		_yaw = lerp_angle(_yaw, PITCH_YAW if near else heli.rotation.y + PI, 1.0 - exp(-1.2 * dt))
 		var pose := sling.pose(Sling.anchor_of(heli), _yaw)
 		_at = pose.origin
-		# The grass is drawn over the map's ground (stadium_match.gd): he comes down onto it, not into it.
+		# He comes down onto the grass as it is drawn, not into it.
 		if near:
-			pose.origin.y += StadiumMatch.GRASS * clampf(1.0 - (_at.y - pitch_at.y) / 3.0, 0.0, 1.0)
+			pose.origin.y += (_grass() - pitch_at.y) * clampf(1.0 - (_at.y - pitch_at.y) / 3.0, 0.0, 1.0)
 		_rig["root"].global_transform = pose
 		Striker.lounge(_rig, _clock, clampf((sling.angle - 0.35) / (Sling.SWING_WILD - 0.35), 0.0, 1.0))
 	elif stage in [Stage.NONE, Stage.FLY]:
@@ -387,7 +415,7 @@ func _hook() -> void:
 	_swing_t = HOOKED_HINT
 	_beacon.pattern = Beacon.Pattern.SOLID
 	_beacon.recolour(COLOUR)
-	set_target(StadiumMatch.CENTRE, false, pitch_at + Vector3(0, StadiumMatch.GRASS, 0), DROP_R)
+	set_target(StadiumMatch.CENTRE, false, Vector3(pitch_at.x, _grass() + 0.05, pitch_at.z), DROP_R)
 	Access.buzz(30, 0.4)
 	_log("hooked on")
 
@@ -409,7 +437,7 @@ func _carry(dt: float) -> void:
 	var now := entry(sling.secs)
 	if now != _entry:
 		_entry = now
-		hud.cue("whistle")
+		_sound("whistle", 6.0)
 		_say(HALINA, "late" if now == Entry.BENCH else "stoppage")
 		_log("%s now" % Entry.keys()[now])
 		if match_scene != null:
@@ -435,7 +463,13 @@ func _kick_up() -> void:
 	match_scene.act = StadiumMatch.Act.WARM_UP if _entry == Entry.STARTS else StadiumMatch.Act.PLAY
 	match_scene.ball_at = BALL_AT + Vector3(0, 0, 6.0)
 	_beacon.get_parent().add_child(match_scene)
-	match_scene.global_transform = StadiumMatch.frame(pitch_at.y)
+	match_scene.global_transform = StadiumMatch.frame(_grass())
+	match_scene.lamps(clock_node != null and clock_node.lit())
+
+
+func _sound(n: String, louder := 0.0) -> void:
+	if sfx != null:
+		sfx.play(n, louder)
 
 
 static func _metres(d: float) -> String:
@@ -480,7 +514,7 @@ func _set_down() -> void:
 	hide_status()
 	if match_scene == null:
 		_kick_up()
-	_at = Vector3(sling.p.x, pitch_at.y + StadiumMatch.GRASS, sling.p.z)
+	_at = Vector3(sling.p.x, _grass(), sling.p.z)
 	var p := pay(churn, secs)
 	last = {"entry": entry(secs), "stars": p[2], "pay": p[0], "secs": secs, "churn": churn}
 	result = Result.GOLD if p[2] == 3 else Result.SILVER
@@ -490,8 +524,7 @@ func _set_down() -> void:
 	_show_from = _rig["root"].global_transform * (Vector3(0.0, 0.0, 1.5) * Striker.SIZE)
 	_show_from.y = _at.y
 	match_scene.act = StadiumMatch.Act.WARM_UP
-	hud.cue("whistle")
-	_say(_oskar(), "pitch")
+	_sound("whistle", 6.0)
 	_log("set down: %s, churn %.1f, %.0f s, %d stars, pay %d" % [Entry.keys()[last["entry"]], churn, secs, p[2], p[0]])
 
 
@@ -523,7 +556,7 @@ func _show(dt: float) -> void:
 		match_scene.act = StadiumMatch.Act.GOAL
 		match_scene.joy = 1.0
 		match_scene.score(1)
-		hud.cue("crowd_cheer")
+		_sound("crowd_cheer", 2.0)
 		Access.buzz(60, 0.6)
 	if stage == Stage.SHOW and phase == Phase.RUN and _show_t >= kick + SHOT + PARTY:
 		_card()
@@ -561,6 +594,9 @@ func _put_away() -> void:
 	if not _rig.is_empty():
 		_rig["root"].queue_free()
 		_rig = {}
+	if _rug != null:
+		_rug.queue_free()
+		_rug = null
 	if match_scene != null:
 		match_scene.queue_free()
 		match_scene = null
