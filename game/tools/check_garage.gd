@@ -1046,9 +1046,17 @@ func _check_saving() -> void:
 	_expect("a toast not on the screen is asked for again", hud.toasts.size(), 2)
 	_expect("and says what is ready", "Bolonez" in str(hud.toasts.back()), true)
 	hud.toast_waits = false
-	for i in 3:
+	g._tell_goal()
+	g._tell_goal()
+	hud.toast_waits = true
+	g._tell_goal()
+	_expect("a toast pushed off after half a second is asked for again", hud.toasts.size(), 3)
+	hud.toast_waits = false
+	for i in ceili(Garage.TOLD_AFTER / Garage.CHECK_EVERY):
 		g._tell_goal()
-	_expect("a toast seen is not repeated", hud.toasts.size(), 2)
+	hud.toast_waits = true
+	g._tell_goal()
+	_expect("a toast read is not repeated", hud.toasts.size(), 3)
 	_expect("buys the goal", g.choose_item("bolonez"), "buy")
 	_expect("buying clears the goal", w.keep.has(Garage.SAVING) or w.keep.has(Garage.SAVING_TOLD), false)
 	back.load_save()

@@ -73,6 +73,8 @@ const DEFAULT := "red"
 ## The goal's id in wallet.gd `keep`, and whether its toast has been on the screen.
 const SAVING := "saving_for"
 const SAVING_TOLD := "saving_told"
+## Seconds the toast has to stand to count as read (under messages.gd `moving_time`'s least, 2.5 s).
+const TOLD_AFTER := 2.0
 ## id, name [pl, en], the body's colour and glow (car.gd HERO_PAINT is 1.4), the stripes' colour
 ## and glow (HERO_STRIPE 0.3), the price (zł), `eggs`: egg cards needed instead of money (loop 3h
 ## slice 2: `syrenki`: Syrenki found needed, the same way: "scale" at 5, "silver" at 20). Black
@@ -143,6 +145,8 @@ var _beacon: Node3D
 ## The side card's question (WJEŻDŻAM / NIE TERAZ) is up and this garage's.
 var _asking := false
 var _cool := false
+## How long the goal's toast has stood so far.
+var _telling := 0.0
 var _t := 0.0
 var _open := false
 
@@ -512,7 +516,8 @@ func goal_text() -> String:
 
 
 ## The goal is reached: one toast, once, when nothing else is on and no friend is about to call. It counts
-## as told only once it is on the screen, since a queued toast can expire unread.
+## as told only once it has stood TOLD_AFTER s: a queued toast can expire unread, and a First Steps reward
+## for the same payment can push it off after a second or two (seen in play, 2026-12-23).
 func _tell_goal() -> void:
 	if hud == null or wallet == null or not wallet.keep.has(SAVING) or bool(wallet.keep.get(SAVING_TOLD, false)):
 		return
@@ -526,8 +531,12 @@ func _tell_goal() -> void:
 	var pl := str(say[0]).replace("{what}", str(row["name"][0]))
 	var en := str(say[1]).replace("{what}", str(row["name"][1]))
 	if hud.toast_is(pl):
-		wallet.keep_set(SAVING_TOLD, true)
+		_telling += CHECK_EVERY
+		if _telling >= TOLD_AFTER:
+			_telling = 0.0
+			wallet.keep_set(SAVING_TOLD, true)
 	else:
+		_telling = 0.0
 		hud.toast(pl, en)
 
 
