@@ -11,7 +11,8 @@ six times a second (ffmpeg, small and grey) and writes to DIR (default build/ree
                    the share of the cell that moves, in thousandths; the cells and the seconds where nothing
                    happens; how close the last frame is to the first
     heat.png       the first frame, darkened, with everything that ever moved lit up (needs Pillow)
-    look_1.jpg ..  the video as sheets, one picture a second, six to a sheet, to look at by eye
+    look_1.jpg ..  the video as sheets, one small picture a second, twelve to a sheet, about as big as on a phone;
+                   cut out a spot at full size (ffmpeg -ss SECOND -i VIDEO -frames:v 1 -vf crop=W:H:X:Y) to read a detail
 
 It finds what is EMPTY, not what is dull: twelve cars of the same colour score well here. The judging is
 skill `reel-life`. Swaying trees count as motion: a cell of trees alone is empty whatever its number says.
@@ -131,7 +132,7 @@ def main(argv):
     with open(os.path.join(out, "motion.md"), "w", encoding="utf-8") as fh:
         fh.write(text)
     heat(videos[0], ever, os.path.join(out, "heat.png"))
-    subprocess.run(["ffmpeg", "-v", "error", "-y", "-i", videos[0], "-vf", "fps=1,scale=640:-2,tile=3x2", "-q:v", "3",
+    subprocess.run(["ffmpeg", "-v", "error", "-y", "-i", videos[0], "-vf", "fps=1,scale=320:-2,tile=6x2", "-q:v", "3",
                     os.path.join(out, "look_%d.jpg")], check=True)
     print(text)
     return 0

@@ -7,6 +7,7 @@ Usage:
     python3 -I tools/reel_frame.py --triple=OUT.jpg --before=OLD.png --after=NEW.png --real=refs/NAME/3dtiles/NAME_frame.png [--title="..."] [--note="..."]
     python3 -I tools/reel_frame.py --numbered=OUT.jpg --shot=SHOT.png --frame=NEW.png --key=KEY.txt [--title="..."]
     python3 -I tools/reel_frame.py --match=DIR --key=KEY.txt --frame=NEW.png --real=refs/NAME/3dtiles/NAME_frame.png
+    python3 -I tools/reel_frame.py --marked=DIR/match.md
     python3 -I tools/reel_frame.py --selftest
 
 The first step of a still-shot reel (skill `still-reel`). SHOT is a Promo Mode screenshot (its stamp
@@ -36,13 +37,15 @@ behind a roof, trees. --game takes the picture to judge (a scout still) when it 
 camera, side by side. --note says what is out of date in the real view (3D Tiles can be years old).
 It holds Google imagery with its credit line: F's private project only, never the repo or a public place.
 
+--marked=match.md fails while a row has no mark, or a 0 is left: the end of pass 2.
+
 --numbered makes the other picture F is shown of a place: F's own screenshot and the same frame, both with the
 same number on every building we named, and the names. KEY.txt has one line a building, "U V name", U and V
 the label's place as shares of the frame (frame.json's `px`), numbered from the top of the file. End a line
 with " @ U V" when the building sits elsewhere on the screenshot, or " @ -" when it wasn't there yet.
 
 --match is the second look, after the building (skill `place-match`): every named thing of KEY.txt is cut out of the
-new frame and of the real view at the same spot, magnified and side by side, four to a sheet (match_1.jpg ..), and
+new frame and of the real view at the same spot, magnified and side by side, six to a sheet (match_1.jpg ..), and
 match.md gets a row for each with marks to fill in: shape, front, roof, colour, what stands by it. A match.md that is
 there already is kept: later rounds add their marks to it. DIR holds Google imagery, so refs/ or outside the repository.
 
@@ -615,21 +618,22 @@ def match_box(u, v, share, w, h):
 
 
 def match(out, frame, real, rows, ratio=0.5625, share=0.3):
-    """Each named thing twice at the same spot: the real place left, the game right, four things to a sheet."""
+    """Each named thing twice at the same spot: the real place left, the game right, six things to a sheet."""
     from PIL import Image, ImageDraw, ImageFont
     a, b = fitted(real, ratio), fitted(frame, ratio)
-    big, bar, gap = 720, 54, 12
-    font = ImageFont.truetype(os.path.join(ROOT, "game", "fonts", "ui", "IBMPlexSans-SemiBold.ttf"), 34)
-    for first in range(0, len(rows), 4):
-        im = Image.new("RGB", (4 * big + 3 * gap, 2 * (big + bar)), (16, 20, 26))
+    big, bar, gap, cols = 420, 40, 8, 2       # a 3D Tiles cut has no more detail than that, and big sheets cost tokens
+    font = ImageFont.truetype(os.path.join(ROOT, "game", "fonts", "ui", "IBMPlexSans-SemiBold.ttf"), 26)
+    per = 3 * cols
+    for first in range(0, len(rows), per):
+        im = Image.new("RGB", (2 * cols * (big + gap), 3 * (big + bar)), (16, 20, 26))
         d = ImageDraw.Draw(im)
-        for k, (u, v, name, _) in enumerate(rows[first:first + 4]):
-            x, y = k % 2 * 2 * (big + gap), k // 2 * (big + bar)
+        for k, (u, v, name, _) in enumerate(rows[first:first + per]):
+            x, y = k % cols * 2 * (big + gap), k // cols * (big + bar)
             box = match_box(u, v, share, *a.size)
             for i, src in enumerate((a, b)):
                 im.paste(src.crop(box).resize((big, big)), (x + i * (big + gap), y + bar))
             d.text((x + 12, y + bar / 2), "%d %s: real, game" % (first + k + 1, name), fill="white", font=font, anchor="lm")
-        im.save(os.path.join(out, "match_%d.jpg" % (first // 4 + 1)), quality=90)
+        im.save(os.path.join(out, "match_%d.jpg" % (first // per + 1)), quality=90)
 
 
 def match_table(rows):
@@ -639,6 +643,23 @@ def match_table(rows):
            "| No. | What | Shape | Front | Roof | Colour | Beside it | Evidence | What to fix | Round |", "| --- |" + " --- |" * 9]
     out += ["| %d | %s | OPEN | | | | | | | 1 |" % (n, row[2]) for n, row in enumerate(rows, 1)]
     return "\n".join(out) + "\n"
+
+
+def unmarked(text):
+    """What keeps a filled-in match.md from being done. The last row of a number counts (round 2 comes under round 1)."""
+    last = {}
+    for line in text.splitlines():
+        c = [x.strip() for x in line.strip().strip("|").split("|")]
+        if len(c) == 10 and c[0].isdigit():
+            last[int(c[0])] = c
+    bad = []
+    for n, c in sorted(last.items()):
+        marks = c[2:7]
+        if any(m not in ("0", "1", "2", "-") for m in marks):
+            bad.append("%d %s: not marked" % (n, c[1]))
+        elif "0" in marks:
+            bad.append("%d %s: still wrong" % (n, c[1]))
+    return bad or ([] if last else ["no rows"])
 
 
 def labels(path, f, depth, shot):
@@ -717,6 +738,10 @@ def selftest():
          "a key row can sit elsewhere on the old screenshot, or not be there")
     want(match_box(0.0, 1.0, 0.3, 1000, 2000) == (0, 1700, 300, 2000), "a thing at the edge is cut out whole")
     want(match_table(read_key("0.5 0.25 A\n0.1 0.2 B\n")).count("| OPEN |") == 2, "every thing waits for its marks")
+    row = "| 1 | A | %s | 2 | 2 | 2 | - | photo | | 1 |\n"
+    want(unmarked(match_table(read_key("0.5 0.25 A\n"))) and unmarked(row % "0") and unmarked("") and not unmarked(row % "1"),
+         "a table is done when every row has marks and none is 0")
+    want(not unmarked(row % "0" + row % "2"), "the later round counts")
     import promo_shot
     stamp = {"x": 1, "y": 2, "z": 3, "yaw": 4, "tilt": 20, "frame_m": 100, "hour": None, "date": None, "rain": False}
     want("--camview=0" in promo_shot.flags(stamp).split(), "a shot's flags hold the pitch against other driving views")
@@ -740,6 +765,11 @@ def main(argv):
         numbered(opt["numbered"], opt["shot"], opt["frame"], rows, opt.get("title", ""))
         print("reel_frame: %d named buildings -> %s" % (len(rows), opt["numbered"]))
         return 0
+    if "marked" in opt:
+        with open(opt["marked"], encoding="utf-8") as fh:
+            bad = unmarked(fh.read())
+        print("reel_frame: " + ("; ".join(bad) if bad else "every row marked, nothing wrong left"))
+        return 1 if bad else 0
     if "match" in opt:
         if not all(k in opt for k in ("key", "frame", "real")):
             sys.exit("reel_frame: --match needs --key=, --frame= and --real=")

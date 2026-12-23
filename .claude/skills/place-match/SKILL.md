@@ -31,14 +31,15 @@ for the whole project; above that we can be billed. In December 2026 it ran out:
 - F's camera never moves, so one session per place is enough for all passes and rounds. A second one only when the frame itself changes.
 - No saved view and no sessions left: work from dated street photos and the city's aerial photo, and say so under "Evidence".
 
-1. Open every sheet. Fill in every row of `match.md`: shape, front (count windows a floor and floors), roof, colour, what stands
+1. Open every sheet (six things on each). Fill in every row of `match.md`: shape, front (count windows a floor and floors), roof, colour, what stands
    beside it. 0 wrong, 1 differs, 2 right. A row without a mark is not looked at. "Right by eye" from an earlier day is no mark.
 2. Judge light apart from colour: the 3D view has its own sun and its own season. A colour is settled by a dated street photo in dull light.
 3. The view can be years old. Before a house gets a 0, check its newest photo. Newer than the view: photos only, and say so in "Evidence".
 4. No photo of a side: write "guess", go on, tell F in the end. Don't mark a guess 2.
 5. Fix: every 0; every 1 in the hero, in the near half of the frame, or beside the action. Other 1s when they cost minutes (a roof
    colour, a wall's tone), otherwise they go into the ledger as "still plain" with the share of the frame.
-6. New picture, same command. `match.md` is kept: add the new marks with round 2.
+6. New picture, same command. `match.md` is kept: add a new row for each fixed thing with round 2.
+7. `python3 -I tools/reel_frame.py --marked=refs/NAME/match/match.md` must pass. (Karowa's first cell table was made and never filled in: 15 of 15 open.)
 
 ## Pass B: roads and small things
 
