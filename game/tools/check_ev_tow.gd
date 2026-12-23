@@ -608,6 +608,8 @@ func _check_play(g: LaneGraph, map: Node3D, spawn: Vector3, digest: PackedString
 	_ok(message.get("id") == EvTow.STORY_ID and "Plac Konstytucji" in message.text[1]
 			and "placu Konstytucji" in message.text[0] and _director.inbox().is_empty(),
 			"declining Bartek delivers his bilingual SMS without a miss")
+	chapter.vehicle = func() -> Array: return [Vector3.ZERO, 0.0, true]
+	_ok(chapter.phone_story([], _director.inbox()).action != "blocked", "in flight the phone tells the player to land for Bartek, who is flown for")
 	t.call_in = 0.1
 	_frames(10.0)
 	_ok(t.idle(), "the activity's own clock cannot ring Bartek again after the SMS")

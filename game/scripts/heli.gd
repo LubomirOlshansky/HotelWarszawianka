@@ -142,6 +142,8 @@ var ceiling := MAX_HEIGHT
 var _ceiling_wait := 0.0
 ## True on a frame where a building stopped the helicopter.
 var blocked := false
+## True on a frame where the lift slowed it for a tower by itself (sling.gd: that swing is not the pilot's).
+var held_back := false
 ## False: no lift at all, the roofs stop it as before ADR-0026 (check_landmarks.gd flies at each
 ## site to prove its roof grid is solid; the lift would carry it over and prove nothing).
 var auto_lift := true
@@ -279,7 +281,9 @@ func _step(dt: float) -> void:
 	var top := MAX_SPEED * (1.0 - LOAD_SLOW * sling)
 	var want := Vector3.ZERO if landing else direction.limit_length(1.0) * top
 	_lift_step(p, want, dt)
+	var asked := want.length()
 	want = _lift_slow(p, want, top)
+	held_back = want.length() < asked - 0.5
 	var ease_rate := LAND_BRAKE if landing else _ease_rate(want)
 	vel = vel.lerp(want, 1.0 - exp(-ease_rate * (1.0 - LOAD_EASE * sling) * dt))
 

@@ -681,12 +681,17 @@ var _police_pl: Label
 var _police_en: Label
 ## First-hour step 2 (2026-11-15): the pill's bar under its words, one draw call while it shows:
 ## mode 1 the chase (the share of the escape made, gold), 2 the search (the share left, grey-blue
-## emptying), 0 none.
+## emptying), 3 being caught (the share of the stop made, red), 0 none.
 var _police_gap: Control
 var _gap_share := 0.0
 var _gap_mode := 0
 const GAP_GOLD := UiKit.GOLD
 const GAP_SEARCH := Color("#9fb4d8")
+## Where the police look for the car (police.gd `search_circle`): map x, z and the radius (m), INF: no
+## search. On both maps a blue wash with a light edge, under every mark.
+var _search_area := Vector3.INF
+const SEARCH_STEPS := 48
+const SEARCH_WASH := 0.26
 ## Hiding spots blinking on the minimap during a chase (police.gd `_hides_near`).
 const HIDE_GREEN := UiKit.GO
 var _hide_marks := PackedVector2Array()
@@ -4765,6 +4770,7 @@ func _paint_minimap_overlay() -> void:
 	# Loop 3g-1: every shape below is gathered as triangles and drawn with one call (each draw_*
 	# was a draw call of its own: ~10-15 for the minimap's marks; the police's added more).
 	_tri_begin()
+	_search_area_on(centre, s)
 	# Side-job places: small blinking squares, pinned to the rim up to 700 m away.
 	var blink := 0.55 + 0.45 * sin(Time.get_ticks_msec() * 0.006)
 	# Quest focus (story_quests.gd, F 2026-11-07): while something runs, the side places, the garage
@@ -6203,6 +6209,7 @@ func open_full_map(car_xz: Vector2, car_yaw: float, found: PackedVector2Array) -
 		add_child(full_map)
 	move_child(full_map, -1)
 	full_map.scene_mark = _scene_mark
+	full_map.search_area = _search_area
 	full_map.found = found
 	full_map.markers = markers
 	full_map.focus = quest_focus
@@ -8501,8 +8508,8 @@ func _koguty_tris() -> void:
 
 
 ## The police pill at the top centre (Polish over English); empty words hide it. First-hour step 2:
-## `gap` (0..1) fills the bar under the words in `mode` 1 (a chase: the escape made) or 2 (the
-## search: what is left of it); mode 0 has no bar.
+## `gap` (0..1) fills the bar under the words in `mode` 1 (a chase: the escape made), 2 (the
+## search: what is left of it) or 3 (being caught: how far the stop is); mode 0 has no bar.
 func police_pill(pl: String, en: String, gap := 0.0, mode := 0) -> void:
 	pl = Lang.pick(pl, en)
 	en = ""
@@ -8516,6 +8523,7 @@ func police_pill(pl: String, en: String, gap := 0.0, mode := 0) -> void:
 		_police_en.visible = en != ""
 		_police_gap.visible = bar
 		_police_pill.reset_size()
+		_mark()  # other words, another width: back to the middle
 	gap = clampf(gap, 0.0, 1.0)
 	if bar and (mode != _gap_mode or absf(gap - _gap_share) > 0.004):
 		# Only a drawn share is kept: a slow bar (the search, 0.002 a frame) adds up to its next step.
@@ -8534,7 +8542,7 @@ func _draw_police_gap() -> void:
 	_tri_round_rect(track, h * 0.5, Color(1, 1, 1, 0.16))
 	var w := track.size.x * _gap_share
 	if w >= 1.0:
-		_tri_round_rect(Rect2(track.position, Vector2(maxf(w, h), h)), h * 0.5, GAP_GOLD if _gap_mode == 1 else GAP_SEARCH)
+		_tri_round_rect(Rect2(track.position, Vector2(maxf(w, h), h)), h * 0.5, [GAP_GOLD, GAP_SEARCH, UiKit.ALERT][_gap_mode - 1])
 	_tri_flush(_police_gap)
 
 
@@ -8733,6 +8741,74 @@ func set_police_marks(chasers: PackedVector2Array, traps: PackedVector2Array, hi
 	_patrol_marks = patrols
 	_radar_marks = radars
 	_block_marks = blocks
+
+
+## Where the police look for the car on both maps: (x, z, radius in m), or INF for no search.
+func set_search_area(area: Vector3) -> void:
+	_search_area = area
+
+
+## The part of a circle of radius `r` round `c` that lies on a disc of radius `disc` round (0, 0):
+## [its corners in order, how many of them, from the first, are on the circle's own edge]; the rest is
+## the disc's rim. Empty when they don't meet; no edge when the whole disc is inside the circle.
+static func search_shape(c: Vector2, r: float, disc: float) -> Array:
+	var pts := PackedVector2Array()
+	var d := c.length()
+	if d >= r + disc:
+		return [pts, 0]
+	if d + r <= disc:
+		for k in SEARCH_STEPS + 1:
+			pts.append(c + Vector2.from_angle(TAU * k / SEARCH_STEPS) * r)
+		return [pts, pts.size()]
+	if d + disc <= r:
+		for k in SEARCH_STEPS:
+			pts.append(Vector2.from_angle(TAU * k / SEARCH_STEPS) * disc)
+		return [pts, 0]
+	# Two arcs between the two points where the edges cross: the circle's, then the rim's.
+	var out := c.angle()
+	var own := acos(clampf((d * d + r * r - disc * disc) / (2.0 * d * r), -1.0, 1.0))
+	var rim := acos(clampf((d * d + disc * disc - r * r) / (2.0 * d * disc), -1.0, 1.0))
+	var n := SEARCH_STEPS / 2
+	for k in n + 1:
+		pts.append(c + Vector2.from_angle(out + PI - own + 2.0 * own * k / n) * r)
+	for k in range(1, n):
+		pts.append(Vector2.from_angle(out - rim + 2.0 * rim * k / n) * disc)
+	return [pts, n + 1]
+
+
+## The search on the minimap, under every mark.
+func _search_area_on(centre: Vector2, s: float) -> void:
+	if _search_area != Vector3.INF:
+		search_mark(centre + ((Vector2(_search_area.x, _search_area.y) - _mini_car) * s).rotated(_mini_yaw),
+				_search_area.z * s, centre, _mini_radius - 2.0 * pt)
+
+
+## The search into the batch: a circle of radius `r` round `at`, the part on the disc of radius `disc`
+## round `centre` (INF: all of it, the full map). Its edge breathes slowly (steady in the Calm setting).
+func search_mark(at: Vector2, r: float, centre := Vector2.ZERO, disc := INF) -> void:
+	var c := at - centre
+	var shape := search_shape(c, r, disc if disc < INF else c.length() + r + 1.0)
+	var pts: PackedVector2Array = shape[0]
+	var first := _tri_pts.size()
+	for k in range(1, pts.size() - 1):
+		_tri_pts.append(centre + pts[0])
+		_tri_pts.append(centre + pts[k])
+		_tri_pts.append(centre + pts[k + 1])
+	var wash := _tri_pts.size()
+	var w := 2.0 * pt
+	for k in int(shape[1]) - 1:
+		var a := pts[k]
+		var b := pts[k + 1]
+		var a2 := a - (a - c) * (w / r)
+		var b2 := b - (b - c) * (w / r)
+		_tri_pts.append_array(PackedVector2Array([centre + a, centre + b, centre + b2, centre + a, centre + b2, centre + a2]))
+	var cols := PackedColorArray()
+	cols.resize(wash - first)
+	cols.fill(Color(POLICE_BLUE, SEARCH_WASH))
+	_tri_cols.append_array(cols)
+	cols.resize(_tri_pts.size() - wash)
+	cols.fill(Color(LENS_BLUE, 0.9 if Access.calm else 0.85 + 0.15 * sin(Time.get_ticks_msec() * 0.005)))
+	_tri_cols.append_array(cols)
 
 
 ## The road's speed limit as a sign on the minimap's rim (km/h; 0: none); `over`: fast enough for the

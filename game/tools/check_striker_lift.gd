@@ -1,0 +1,299 @@
+extends SceneTree
+## The late striker (striker_lift.gd, striker.gd, stadium_match.gd; docs/design/heli-striker.md) on the activity
+## kit, the real director, the real helicopter and the shared rope, over a flat world with the club's tower; the
+## places on the committed map:
+##  1. the words: every tag the script asks for is in dialogue.json in both languages, each talker has lines for
+##     each moment, and what is said on a phone's screen stays short;
+##  2. the rules: starts, bench and stoppage time by the clock, all paid, starting best; the clock's text;
+##  3. the places: the sofa stands on THE WJU's deck clear of its furniture; the whole pitch lies inside the
+##     stadium; the straight flight at full speed fits the kick-off with a few seconds to spare, not many;
+##  4. a whole run flown with the stick: the call only with the helicopter open, take-off, the hook over the
+##     roof without ▼, no landing with a load, the set-down on the pitch, paid once, the goal, the card, GOLD;
+##  5. late and wild: still paid, SILVER, and the match has begun without him; ✕ with a load pays nothing and
+##     leaves nothing behind, and ✕ does nothing once he is paid;
+##  6. nothing of it is left drawn after a run, once the player has gone.
+##   godot --headless --path game --script res://tools/check_striker_lift.gd -- --nosave
+const Fakes := preload("res://tools/fakes.gd")
+const Activity := preload("res://scripts/activity.gd")
+const Activities := preload("res://scripts/activities.gd")
+const GameCtx := preload("res://scripts/game_ctx.gd")
+const DevFlags := preload("res://scripts/dev_flags.gd")
+const Wallet := preload("res://scripts/wallet.gd")
+const Heli := preload("res://scripts/heli.gd")
+const Sling := preload("res://scripts/sling.gd")
+const Landmarks := preload("res://scripts/landmarks.gd")
+const Striker := preload("res://scripts/striker.gd")
+const StadiumMatch := preload("res://scripts/stadium_match.gd")
+const StrikerLift := preload("res://scripts/striker_lift.gd")
+
+const DT := 1.0 / 60.0
+const SCRATCH := "user://check_striker_lift.cfg"
+## A bubble and a hint stay under this many letters, the offer
+## in two lines, the row in QUESTS in one (F: "there is too much text").
+const SHORT := 62
+const OFFER := 84
+const ROW := 41
+
+
+## Flat ground with the club's tower on it.
+class TowerMap extends Fakes.FlatMap:
+	func top_height(x: float, z: float, _r := 0.0) -> float:
+		return StrikerLift.CLUB_DECK if Vector2(x, z).distance_to(StrikerLift.CLUB) < 20.0 else 0.0
+
+
+var bad: Array[String] = []
+var _hud: Fakes.Hud
+var _wallet: Wallet
+var _dialogue: Fakes.Dialogue
+var _heli: Heli
+var _director: Activities
+var _lift: StrikerLift
+var _flying := false
+
+
+func _init() -> void:
+	_run.call_deferred()
+
+
+func _ok(good: bool, what: String) -> void:
+	if not good:
+		bad.append(what)
+
+
+func _run() -> void:
+	await process_frame
+	var data: Dictionary = JSON.parse_string(FileAccess.get_file_as_string("res://map/centrum.json"))
+	_words()
+	_rules()
+	_places(data)
+	_make()
+	_whole_run()
+	_late_run()
+	_given_up()
+	_wallet.free()
+	if FileAccess.file_exists(SCRATCH):
+		DirAccess.remove_absolute(ProjectSettings.globalize_path(SCRATCH))
+	if bad.is_empty():
+		print("check_striker_lift: OK")
+	for b in bad:
+		print("check_striker_lift: " + b)
+	quit(0 if bad.is_empty() else 1)
+
+
+func _words() -> void:
+	var d: Dictionary = JSON.parse_string(FileAccess.get_file_as_string("res://data/dialogue.json"))
+	var tags := {}
+	for g: String in ["striker_lift", "striker_lift_halina", "striker_lift_oskar"]:
+		for l: Array in d.get(g, []):
+			var t := str((l[2] as Dictionary).get("only", "") if l.size() > 2 else "")
+			tags[g + "/" + t] = true
+			_ok(str(l[0]) != "" and str(l[1]) != "" and str(l[0]).count("{") == str(l[1]).count("{"), "%s: both languages, the same blanks: %s" % [g, l[0]])
+			for k in 2:
+				_ok(str(l[k]).length() <= {"offer_body": OFFER, "blurb": ROW}.get(t, SHORT), "too long (%d): %s" % [str(l[k]).length(), l[k]])
+	var want := ["entry_1", "entry_2"]
+	for n in 3:
+		want.append_array(["done_%d_title" % n, "done_%d_body" % n])
+	for m: RegExMatch in RegEx.create_from_string("\"(hint_[a-z]+)\"|_w\\(\"([a-z_]+)\"").search_all(FileAccess.get_file_as_string("res://scripts/striker_lift.gd")):
+		want.append(m.get_string(1) + m.get_string(2))
+	_ok(want.size() > 24, "the script's word tags were read (%d)" % want.size())
+	for t: String in want:
+		_ok(t in ["entry_", "done_"] or tags.has("striker_lift/" + t), "dialogue.json striker_lift has no line tagged %s" % t)
+	for t: String in ["late", "stoppage"]:
+		_ok(tags.has("striker_lift_halina/" + t), "Halina has no line for '%s'" % t)
+	for t: String in ["hello", "hook", "swing", "palace", "stadium"]:
+		_ok(tags.has("striker_lift_oskar/" + t), "Oskar has no line for '%s'" % t)
+
+
+func _rules() -> void:
+	var k := StrikerLift.KICKOFF
+	var best := StrikerLift.pay(0.0, k - 1.0)
+	var rough := StrikerLift.pay(999.0, k - 1.0)
+	var bench := StrikerLift.pay(0.0, k + 5.0)
+	var last := StrikerLift.pay(999.0, 9999.0)
+	_ok(best[2] == 3 and rough[2] == 2 and bench[2] == 2 and last[2] == 1, "stars: in time and smooth 3, one missed 2, both missed 1")
+	_ok(best[0] > rough[0] and best[0] > bench[0] and bench[0] > last[0] and last[0] >= 200, "the starting eleven pays best, stoppage time is still paid well")
+	_ok(StrikerLift.clock_text(k - 61.0) == "1:01" and StrikerLift.clock_text(k + 0.5) == "1'" and StrikerLift.clock_text(k + 95.5) == "90+6'",
+			"the clock reads %s, %s, %s" % [StrikerLift.clock_text(k - 61.0), StrikerLift.clock_text(k + 0.5), StrikerLift.clock_text(k + 95.5)])
+	var rig := Striker.build()
+	var n := (rig["root"] as Node3D).find_children("*", "MeshInstance3D", true, false).size()
+	_ok(n <= 7, "Oskar and his sofa are %d draw calls, not 7" % n)
+	(rig["root"] as Node3D).free()
+
+
+static func _inside(p: Vector2, ring: Array) -> bool:
+	var pts := PackedVector2Array()
+	for i in ring.size() / 2:
+		pts.append(Vector2(ring[i * 2], ring[i * 2 + 1]))
+	return Geometry2D.is_point_in_polygon(p, pts)
+
+
+func _places(data: Dictionary) -> void:
+	var club := Landmarks.spektrum_plan(data)
+	_ok(not club.is_empty(), "THE WJU is not on the map")
+	if club.is_empty():
+		return
+	_ok(absf(float(club["deck_h"]) - StrikerLift.CLUB_DECK) < 0.3, "the club's deck is %.1f m up, the sofa %.1f" % [club["deck_h"], StrikerLift.CLUB_DECK])
+	# The sofa's corners stay on the deck, and nothing of the club's stands in it.
+	var turn := Transform2D(-StrikerLift.CLUB_YAW, StrikerLift.CLUB)
+	var half := Vector2(1.6, 0.65) * Striker.SIZE
+	for c: Vector2 in [Vector2(-1, -1), Vector2(1, -1), Vector2(1, 1), Vector2(-1, 1)]:
+		_ok((turn * (c * half)).distance_to(club["centre"]) < float(club["rc"]) - 0.3, "a corner of the sofa hangs over the railing")
+	var lay: Dictionary = club["layout"]
+	var things: Array = [[lay["dj"], 1.6]]
+	for p: Vector2 in lay["palms"]:
+		things.append([p, 0.6])
+	for g: Array in lay["groups"]:
+		things.append([g[0], 1.7])
+	for t: Array in things:
+		var q := (turn.affine_inverse() * (t[0] as Vector2)).abs() - half
+		var gap := Vector2(maxf(q.x, 0.0), maxf(q.y, 0.0)).length()
+		_ok(gap >= float(t[1]), "the sofa stands in the club's furniture at %s (%.1f m)" % [t[0], gap])
+	var bowl: Array = data["buildings"].filter(func(b: Dictionary) -> bool: return _inside(StadiumMatch.CENTRE, b["p"]))
+	_ok(not bowl.is_empty(), "the pitch's middle is not in the stadium")
+	var f := StadiumMatch.frame(0.0)
+	for c in StadiumMatch.tier_ring(1.0):
+		var q := f * Vector3(c.x, 0, c.y)
+		_ok(bowl.any(func(b: Dictionary) -> bool: return _inside(Vector2(q.x, q.z), b["p"])), "a corner of the stands is outside the stadium")
+	# The frame is the one the stadium is modelled in (ujazdow.gd `_find_legia`): its walls' half sizes fit the
+	# mapped outline from the middle, both ways (a wrong axis put the match across the stands).
+	var half_box := Vector2.ZERO
+	var lop := Vector2.ZERO
+	for b: Dictionary in bowl.slice(0, 1):
+		var lo := Vector2(INF, INF)
+		var hi := -lo
+		for i in (b["p"] as Array).size() / 2:
+			var q := f.affine_inverse() * Vector3(b["p"][i * 2], 0, b["p"][i * 2 + 1])
+			lo = lo.min(Vector2(q.x, q.z))
+			hi = hi.max(Vector2(q.x, q.z))
+		half_box = (hi - lo) * 0.5
+		lop = (hi + lo) * 0.5
+	_ok(half_box.distance_to(Vector2(76.4, 96.5)) < 1.5 and lop.length() < 1.0, "the match is not laid along the stadium: %s, off by %s" % [half_box, lop])
+	_ok(absf(f.basis.determinant() - 1.0) < 0.001, "the match's frame is turned inside out")
+
+
+func _make() -> void:
+	var world := Node3D.new()
+	root.add_child(world)
+	_hud = Fakes.Hud.new()
+	_wallet = Wallet.new()
+	_wallet.path = SCRATCH
+	_dialogue = Fakes.Dialogue.new()
+	_heli = Heli.new()
+	_heli.bounds = Rect2(-9000, -9000, 18000, 18000)
+	var map := TowerMap.new()
+	for n: Node in [_hud, _dialogue, _heli, map]:
+		world.add_child(n)
+	_heli.top_height = map.top_height
+	_heli.set_physics_process(false)
+	_heli.physics_interpolation_mode = Node.PHYSICS_INTERPOLATION_MODE_OFF
+	_director = Activities.new()
+	_director.world_free = func() -> bool: return true
+	var ctx := GameCtx.new()
+	ctx.flags = DevFlags.new()
+	ctx.world = world
+	ctx.hud = _hud
+	ctx.wallet = _wallet
+	ctx.dialogue = _dialogue
+	ctx.map = map
+	ctx.heli = _heli
+	ctx.vehicle = func() -> Array: return [_heli.global_position, _heli.speed() * 3.6, _flying, _heli.speed()]
+	ctx.hour = func() -> float: return 15.0
+	ctx.take_off = func() -> void:
+		_flying = true
+		_heli.place(Vector3(StrikerLift.CLUB.x - 200.0, 2.0, StrikerLift.CLUB.y + 60.0), 0.0, Heli.CRUISE)
+	_lift = StrikerLift.new()
+	_ok(_lift.install(ctx), "the mission installs")
+	world.add_child(_lift)
+	_lift.setup_in(ctx)
+	_lift.set_process(false)
+	_director.add(_lift)
+	_lift.joined(ctx)
+	_lift.invites["striker"] = ["x", "x"]
+
+
+## Frames of flight: the stick towards `to` as a player holds it, `side` a sideways wobble. Stops when `done` says so.
+func _fly(to: Vector2, secs: float, side := 0.0, done := Callable()) -> bool:
+	for i in int(secs / DT):
+		var p := _heli.global_position
+		var d := to - Vector2(p.x, p.z)
+		var push := clampf(d.length() / 30.0, 0.0, 1.0)
+		var dir := d.normalized() * push + d.normalized().orthogonal() * side * signf(sin(i * DT * 0.8)) * push
+		_heli.input_dir = Vector3(dir.x, 0, dir.y).limit_length(1.0)
+		_heli.climb = 0.0
+		_heli._step(DT)
+		_lift._process(DT)
+		if done.is_valid() and bool(done.call()):
+			return true
+	return false
+
+
+func _hook() -> void:
+	_ok(_fly(StrikerLift.CLUB, 60.0, 0.0, func() -> bool: return _lift.stage == StrikerLift.Stage.CARRY),
+			"hovering over the club the sofa does not hook on: %s" % _heli.global_position)
+
+
+func _whole_run() -> void:
+	_hud.vehicle_shown = false
+	_ok(not _lift.ring() and _lift.phase == Activity.Phase.IDLE, "Halina rings while the helicopter is locked")
+	_hud.vehicle_shown = true
+	_ok(_lift.ring(), "Halina does not ring")
+	_hud.press(0)
+	_hud.press(0)
+	_ok(_lift.phase == Activity.Phase.RUN and _flying and _lift.stage == StrikerLift.Stage.FLY, "taking the job does not take off")
+	_ok(_director.load_words().is_empty(), "before the pickup landing is not free")
+	_hook()
+	_ok(_director.load_words().size() == 2 and str(_director.load_words()[0]) != "", "the helicopter may land with a sofa under it")
+	var goal := StadiumMatch.CENTRE
+	_fly(goal, 3.0)
+	_ok(_lift._at.y > StrikerLift.CLUB_DECK - 0.1, "the sofa left the roof through it: %.0f m" % _lift._at.y)
+	_ok(_hud.status_title.contains(" · "), "the status line does not name him and the clock: %s" % _hud.status_title)
+	_ok(_fly(goal, 200.0, 0.0, func() -> bool: return _lift.sling.lowering), "over the pitch the rope does not pay out")
+	_ok(_lift.match_scene != null, "the stadium is empty")
+	_ok(absf(_heli.global_position.y - Heli.CRUISE) < 4.0, "past the club the helicopter stays at %.0f m" % _heli.global_position.y)
+	_ok(_director.tilted(-30.0) < -48.0 and _director.tilted(-70.0) == -70.0, "over the stadium the camera does not look down into it: %.0f" % _director.tilted(-30.0))
+	var zl := _wallet.zl
+	_ok(_fly(goal, 20.0, 0.0, func() -> bool: return _lift.stage == StrikerLift.Stage.SHOW), "he never touches down in the ring")
+	print("check_striker_lift: a straight flight: %s" % _lift.last)
+	var spare := StrikerLift.KICKOFF - float(_lift.last.get("secs", 0.0))
+	_ok(spare > 8.0 and spare < 45.0, "a straight flight leaves %.0f s of the clock" % spare)
+	_ok(_wallet.zl == zl + int(_lift.last["pay"]) and int(_wallet.jobs.get("striker_lift", 0)) == 1, "the pay is not in the wallet once")
+	_ok(_heli.sling == 0.0 and not _lift.sling.visible, "set down: the rope is still there or the helicopter still heavy")
+	_ok(not _lift.takes_abort(), "he is paid, and the ✕ can still give the run up")
+	_ok(_fly(goal, 10.0, 0.0, func() -> bool: return _lift.stage == StrikerLift.Stage.RESULT), "no result card after the goal")
+	_ok(_lift._scored and _lift.match_scene.act == StadiumMatch.Act.GOAL, "he does not score")
+	_ok(_lift.last.get("stars") == 3 and _lift.result == Activity.Result.GOLD, "a smooth straight flight is not three stars: %s" % _lift.last)
+	_hud.press(0)
+	_ok(_lift.phase == Activity.Phase.IDLE and _lift.match_scene != null, "the match goes with the card still in the air")
+	_ok(_director.tilted(-30.0) == -30.0, "the run is over, the camera is not back")
+	_fly(StrikerLift.CLUB, 30.0)
+	_ok(_lift._rig.is_empty() and _lift.match_scene == null, "the player is gone, the match is not")
+
+
+func _late_run() -> void:
+	_heli.place(Vector3(StrikerLift.CLUB.x - 60.0, 140.0, StrikerLift.CLUB.y), 0.0, 140.0)
+	_lift.start()
+	_hook()
+	_lift.sling.secs = StrikerLift.KICKOFF - 60.0
+	var goal := StadiumMatch.CENTRE
+	_ok(_fly(goal, 260.0, 0.8, func() -> bool: return _heli.global_position.distance_to(_lift.pitch_at) < 200.0), "a weaving flight never gets there")
+	_ok(_lift.match_scene != null and _lift.match_scene.act == StadiumMatch.Act.PLAY, "after the kick-off they do not play")
+	_ok(_fly(goal, 60.0, 0.0, func() -> bool: return _lift.stage == StrikerLift.Stage.RESULT), "the late flight never lands")
+	print("check_striker_lift: a late, wild flight: %s" % _lift.last)
+	_heli.alt_target = 3.0  # ▼ still held
+	_fly(goal, 0.2)
+	_ok(_heli.alt_target >= Heli.CRUISE, "the helicopter stays low over Oskar and hides the goal")
+	_ok(_lift.last.get("entry") != StrikerLift.Entry.STARTS and int(_lift.last.get("pay", 0)) >= 200 and _lift.result == Activity.Result.SILVER,
+			"a late flight is not paid off the bench: %s" % _lift.last)
+	_ok(_dialogue.count("striker_lift_oskar", "swing") > 0 and _dialogue.count("striker_lift_halina", "late") == 1, "nobody says a word about the swing or the whistle")
+	_hud.press(0)
+
+
+func _given_up() -> void:
+	_heli.place(Vector3(StrikerLift.CLUB.x - 60.0, 140.0, StrikerLift.CLUB.y), 0.0, 140.0)
+	_lift.start()
+	_hook()
+	var zl := _wallet.zl
+	_ok(_lift.takes_abort(), "the ✕ does not give the run up")
+	_lift.drop(true)
+	_ok(_wallet.zl == zl and _heli.sling == 0.0 and not _lift.sling.visible and _lift._rig.is_empty() and _lift.match_scene == null,
+			"given up with a load: something of it is left, or it was paid")
