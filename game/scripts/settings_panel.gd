@@ -881,7 +881,7 @@ func _dev_page(body: Control) -> Control:
 	_heading(drive[7], "Strojenie: nitro", "Tuning: nitro")
 	_steps(drive[7], "feel_nitro", FeelTune.options("feel_nitro"), 200.0)
 	# F 2026-12-13 (the controls + camera plan, "I like the idea"): „Czucie jazdy", the first phone
-	# trial of four Classic-driving changes, one by one and together (feel_tune.gd TRIAL; session only).
+	# trial of the Classic-driving changes, one by one and together (feel_tune.gd TRIAL; session only).
 	_heading(drive[8], "Czucie jazdy", "Driving feel")
 	_steps(drive[8], "feel_trial", FeelTune.options("feel_trial"), 420.0)
 	# KAMERA
@@ -959,6 +959,13 @@ func _dev_page(body: Control) -> Control:
 		close()
 		changed.emit("chairs", 1))
 	perf_row.add_child(chairs)
+	# Closed-city racing's test version (closed_race.gd): two laps round the Palace, the streets shut.
+	var track := _word_button("TOR", "TRACK")
+	track.name = "closed_race"
+	track.pressed.connect(func():
+		close()
+		changed.emit("closed_race", 1))
+	perf_row.add_child(track)
 	_heading(tests[1], "Gadatliwość miasta", "City chattiness")
 	_segments(tests[1], "chatter", CHATTER)
 	# Circle Back (chair_race.gd, scripts/chair3d/): the Spire's lift offers floor 38, the 3D race, beside 45.

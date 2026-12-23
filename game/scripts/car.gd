@@ -59,6 +59,8 @@ const SCRAPE_EVERY := 0.07
 var _scrape_wait := 0.0
 ## Loop 2a: pinned twice within a few seconds; the game moves the car to a free spot.
 signal stuck
+## Roadside assistance put the car back on a road, from a wall or out of the water (main.gd emits it).
+signal towed
 ## G13b: the nitro just lit (sfx whoosh, a buzz in main.gd).
 signal nitro_started
 ## G17 (2026-11-02): jammed among traffic cars for JAM_TIME s (never fixed walls); the game tows it.
@@ -208,12 +210,12 @@ var tune := {}
 const TUNE_LAT := 1.174
 const TUNE_STEER := 0.6
 const TUNE_UNWIND := 0.5
-## DEV „Czucie jazdy" release (feel_tune.gd TRIAL, F 2026-12-13; Classic only, drive_controls.gd sets
-## `quick_release`): the thumb's wheel lets go to the centre in TRIAL_LET of its turn-in time and eases a
-## same-side lock in TRIAL_EASE of it (stock 60 -> 40 / 45 ms; the reversal keeps TUNE_UNWIND). Shares,
-## so each car's own wheel time stays its own.
-const TRIAL_LET := 2.0 / 3.0
-const TRIAL_EASE := 0.75
+## The quick release (tried in DEV from 2026-12-13, the game's since F 2026-12-22; Classic only,
+## drive_controls.gd sets `quick_release`): the thumb's wheel lets go to the centre in RELEASE_LET of its
+## turn-in time and eases a same-side lock in RELEASE_EASE of it (stock 60 -> 40 / 45 ms; the reversal
+## keeps TUNE_UNWIND). Shares, so each car's own wheel time stays its own.
+const RELEASE_LET := 2.0 / 3.0
+const RELEASE_EASE := 0.75
 var quick_release := false
 ## `tune.nitro`: a 2.0 s burn, +2.8 m/s² of extra pull (the design said 2.4; that gave only +10 km/h) that fades to the boosted top, +8 % top.
 const TUNE_NITRO_BURN := 2.0
@@ -846,7 +848,7 @@ func _step(dt: float) -> void:
 		# its gain and damping were tuned on (quicker, it overshoots a tight yard by 2.5 m).
 		var k := TUNE_UNWIND if steer_now * s < 0.0 else 1.0
 		if quick_release and steer_now * s >= 0.0 and absf(s) < absf(steer_now):
-			k = TRIAL_LET if absf(s) < 0.01 else TRIAL_EASE
+			k = RELEASE_LET if absf(s) < 0.01 else RELEASE_EASE
 		st *= TUNE_STEER * k
 	steer_now = lerpf(steer_now, clampf(s, -1.0, 1.0), 1.0 - exp(-dt / st))
 	var yaw := steer_now * max_turn(absf(speed), maxf(gas, throttle)) * backwards
