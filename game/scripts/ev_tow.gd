@@ -129,9 +129,9 @@ const STORY_EDGE := 20.0
 ## The car's size (x wide over the wheel arches, y high at the roof's peak, z long) and the paints.
 ## Another car is another `car_mesh` and its SIZE: the collider, the hook and the hazards follow.
 const SIZE := Vector3(2.1, 1.82, 5.6)
-const STEEL := Color("#b9c0c6")        ## the bare steel of the doors and the roof rails
-const STEEL_DARK := Color("#9da5ac")   ## the panels under the shoulder crease
-const STEEL_LIGHT := Color("#cfd5da")  ## the bonnet and the tailgate
+const STEEL := Color("#a9b1b8")        ## the bare steel of the doors and the roof rails
+const STEEL_DARK := Color("#939ba3")   ## the panels under the shoulder crease
+const STEEL_LIGHT := Color("#b4bbc2")  ## the bonnet and the tailgate
 const SEAM := Color("#4b5258")
 const TRIM := Color("#24272b")         ## the bumpers, sills and arches, raw plastic
 const COVER := Color("#3a4046")        ## the bed's roller cover
@@ -407,7 +407,7 @@ static func car_mesh() -> ArrayMesh:
 	var tops := [light, steel, steel, steel]
 	for i in 4:
 		s.quad_flat(at.call(i, 2, -1.0), at.call(i, 2, 1.0), at.call(i + 1, 2, 1.0), at.call(i + 1, 2, -1.0), tops[i], Vector3.UP)
-	for row: Array in [[1, 0.03, 0.97, 0.90, glass], [2, 0.05, 0.93, 0.86, glass], [3, 0.03, 0.96, 0.86, Models.fin(COVER)]]:
+	for row: Array in [[1, 0.03, 0.97, 0.90, glass], [2, 0.05, 0.97, 0.86, glass], [3, 0.02, 0.96, 0.86, Models.fin(COVER)]]:
 		var i: int = row[0]
 		var pts: Array[Vector3] = []
 		for q: Array in [[-1.0, row[1]], [1.0, row[1]], [1.0, row[2]], [-1.0, row[2]]]:
@@ -427,10 +427,10 @@ static func car_mesh() -> ArrayMesh:
 		var out := Vector3(0, 0, f)
 		s.quad_flat(at.call(i, 0, -1.0), at.call(i, 0, 1.0), at.call(i, 1, 1.0), at.call(i, 1, -1.0), light, out)
 		s.quad_flat(at.call(i, 1, -1.0), at.call(i, 1, 1.0), at.call(i, 2, 1.0), at.call(i, 2, -1.0), light, out)
-		s.box(Vector3(0, 0.52, f * (nose - 0.1)), Vector3(1.9, 0.26, 0.2), trim)
+		s.box(Vector3(0, 0.52, f * (nose - 0.19)), Vector3(1.9, 0.26, 0.38), trim)
 		s.box(Vector3(0, 0.53, f * nose), Vector3(0.52, 0.12, 0.03), Models.fin(PLATE))
 	s.box(Vector3(0, 0.86, nose - 0.05), Vector3(1.94, 0.28, 0.05), trim)
-	s.box(Vector3(0, 0.94, nose - 0.04), Vector3(1.96, 0.06, 0.07), Models.fin(LAMP, Models.HEAD_LAMP))
+	s.box(Vector3(0, 0.94, nose - 0.04), Vector3(1.96, 0.1, 0.07), Models.fin(LAMP, Models.HEAD_LAMP))
 	s.box(Vector3(0, 1.17, -nose + 0.04), Vector3(1.94, 0.09, 0.06), Models.fin(TAIL, Models.TAIL_LAMP))
 	# The floor, seen when it swings.
 	s.quad(Vector3(-0.9, 0.42, nose - 0.2), Vector3(0.9, 0.42, nose - 0.2), Vector3(0.9, 0.42, -nose + 0.2), Vector3(-0.9, 0.42, -nose + 0.2), trim, Vector3.DOWN)
@@ -442,7 +442,9 @@ static func hazard_mesh() -> ArrayMesh:
 	var st := Models._begin()
 	for f: float in [-1.0, 1.0]:
 		for x: float in [-1.0, 1.0]:
-			Models.box(st, Vector3(x * 0.78, 0.82 if f > 0.0 else 1.04, f * (SIZE.z * 0.5 - 0.01)), Vector3(0.3, 0.09, 0.06), AMBER, Models.LIT_SIGN)
+			# Small at the nose, so that by day the white bar reads as the headlights.
+			var at := Vector3(x * 0.86, 0.80, SIZE.z * 0.5 - 0.01) if f > 0.0 else Vector3(x * 0.78, 1.04, 0.01 - SIZE.z * 0.5)
+			Models.box(st, at, Vector3(0.18 if f > 0.0 else 0.3, 0.08, 0.06), AMBER, Models.LIT_SIGN)
 	return st.commit()
 
 
