@@ -1011,8 +1011,8 @@ func _gg_pavement(mid: float) -> void:
 		for leaf: Array in [[-0.2, 0.1, 0.55, 1.3], [0.25, -0.15, 0.5, 1.7], [0.05, 0.25, 0.42, 2.1]]:
 			var c := _w(q.x + leaf[0], q.y + leaf[1])
 			var foot: float = g + 0.9
-			_frustum(_circle(c, leaf[2] * 0.45, 6), foot, _circle(c, leaf[2], 6), foot + leaf[3] * 0.5, Color("#3d4c30"))
-			_frustum(_circle(c, leaf[2], 6), foot + leaf[3] * 0.5, _circle(c, leaf[2] * 0.3, 6), foot + leaf[3], Color("#4d5f3a"), Color("#4d5f3a"))
+			_frustum(_circle(c, leaf[2] * 0.45, 6), foot, _circle(c, leaf[2], 6), foot + leaf[3] * 0.5, Color("#28331f"))
+			_frustum(_circle(c, leaf[2], 6), foot + leaf[3] * 0.5, _circle(c, leaf[2] * 0.3, 6), foot + leaf[3], Color("#323f26"), Color("#323f26"))
 
 
 ## A stone baluster at u, v: a round foot, the swelling and a slim neck.
