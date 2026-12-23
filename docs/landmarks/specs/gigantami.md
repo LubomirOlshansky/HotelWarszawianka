@@ -5,7 +5,7 @@ Two stone giants flanking the gate and holding a small balcony; the long iron ba
 
 ## Massing
 
-3D check: refs/gigantami/3dtiles/gigantami_h060.png 2026-12-23
+3D check: refs/gigantami/3dtiles/gigantami_top.png 2026-12-23, with gigantami_h060.png for the front: one straight street front, a closed court behind it, flat dark roofs
 
 LoD2's mass kept in its stone skin. Street front on Aleje Ujazdowskie from (-32.1, 763.1) to (-27.7, 793.6), 30.8 m.
 
@@ -56,7 +56,7 @@ Profile: flats_warm
 By day and in rain: grey patterned stone, the giants a step paler; the wet avenue mirrors the warm gate.
 
 ## Detail level and budget
-L2 (no real night photo found, so not L3), triangle budget 4400 (exception: the two atlantes, about 260 triangles each, over the old 4000). Shots: the street front from Aleje Ujazdowskie.
+L2 (no real night photo found, so not L3), triangle budget 8600 (exception, 2026-12-23: 8,379 measured; two different atlantes, the vermiculated blocks with their worm marks, three iron balconies, the stone balusters and the pavement before the gate). Shots: the street front from Aleje Ujazdowskie.
 
 ## Parts table
 | id | shape | size | position | material | feature |

@@ -722,7 +722,7 @@ func _gg_blocks(u0: float, u1: float, y0: float, y1: float) -> void:
 		for m in 3:
 			var a := u0 + 0.15 + w * (m + 0.55 * _hash01(u0 + m * 1.7, y)) / 3.0
 			var up := y + h * (0.28 + 0.34 * _hash01(y + m * 2.3, u0))
-			_kquad(a, a + w * 0.2, up, up + 0.07, _face + 0.06, tone.darkened(0.1))
+			_kquad(a, a + w * 0.2, up, up + 0.07, _face + 0.07, tone.darkened(0.1))
 
 
 ## A pair (or one) of the black scroll consoles under an iron balcony: deep at the top, curling in below.
@@ -756,7 +756,7 @@ func _gg_rail(u0: float, u1: float, y: float, v: float, rich: bool) -> void:
 
 ## A round iron medallion on a rail, `r` in radius.
 func _gg_medal(u: float, y: float, v: float, r: float) -> void:
-	for ring: Array in [[1.0, GG_IRON, 0.05], [0.74, GG_IRON.lightened(0.3), 0.07], [0.5, GG_IRON, 0.09]]:
+	for ring: Array in [[1.0, GG_IRON, 0.055], [0.74, GG_IRON.lightened(0.3), 0.08], [0.5, GG_IRON, 0.105]]:
 		for k in 8:
 			var a0 := TAU * k / 8.0
 			var a1 := TAU * (k + 1) / 8.0
@@ -781,7 +781,7 @@ func _build_gigantami(site: Dictionary) -> void:
 	kit_wall(0.0, width, g + GG_PLINTH, g + GG_LONG_SLAB - 0.35, GG_JOINT)
 	kit_wall(0.0, width, g + GG_LONG_SLAB - 0.35, g + GG_CORNICE, GG_UPPER)
 	var hw := 0.88
-	var gate_half := 2.75  # the gate's plain stone each side of its middle
+	var gate_half := 2.3  # the gate's plain stone each side of its middle
 	kit_ledge(0.0, mid - gate_half, g + GG_PLINTH - 0.12, 0.12, GG_BASE.lightened(0.08), 0.06)
 	kit_ledge(mid + gate_half, width, g + GG_PLINTH - 0.12, 0.12, GG_BASE.lightened(0.08), 0.06)
 	for k in 9:
@@ -789,25 +789,25 @@ func _build_gigantami(site: Dictionary) -> void:
 		var left := 0.0 if k == 0 else u - GG_BAY * 0.5
 		var right := width if k == 8 else u + GG_BAY * 0.5
 		if k == 4:
-			_gg_blocks(u - GG_BAY * 0.5, u + GG_BAY * 0.5, 11.25, GG_LONG_SLAB - 0.4)
-			_gg_blocks(u - GG_BAY * 0.5, u - 0.98, 8.4, 11.25)
-			_gg_blocks(u + 0.98, u + GG_BAY * 0.5, 8.4, 11.25)
+			_gg_blocks(u - GG_BAY * 0.5, u + GG_BAY * 0.5, 11.3, GG_LONG_SLAB - 0.4)
+			_gg_blocks(u - GG_BAY * 0.5, u - 1.1, 8.4, 11.3)
+			_gg_blocks(u + 1.1, u + GG_BAY * 0.5, 8.4, 11.3)
 			kit_casement(u, g + 7.35, 3.75, 0.85, GG_FRAME, GG_GLASS, Bars.TEE, false, GG_BASE)
 			continue
 		if absf(u - mid) > gate_half + 1.5:
 			_kquad(u - 0.5, u + 0.5, g + 0.72, g + 1.32, _face + 0.03, GG_JOINT.darkened(0.55))  # a cellar light
-			_gg_blocks(left, u - hw - 0.12, GG_PLINTH, 8.0)
-			_gg_blocks(u + hw + 0.12, right, GG_PLINTH, 8.0)
+			_gg_blocks(left, u - hw - 0.2, GG_PLINTH, 8.0)
+			_gg_blocks(u + hw + 0.2, right, GG_PLINTH, 8.0)
 		else:  # the bays beside the gate: the plain stone takes their inner pier
 			var out := signf(u - mid)
 			if out < 0.0:
-				_gg_blocks(left, u - hw - 0.12, GG_PLINTH, 8.0)
+				_gg_blocks(left, u - hw - 0.2, GG_PLINTH, 8.0)
 			else:
-				_gg_blocks(u + hw + 0.12, right, GG_PLINTH, 8.0)
-		_gg_blocks(u - hw - 0.12, u + hw + 0.12, 6.15, 8.0)
-		_gg_blocks(left, u - hw - 0.12, 8.0, GG_LONG_SLAB - 0.4)
-		_gg_blocks(u + hw + 0.12, right, 8.0, GG_LONG_SLAB - 0.4)
-		_gg_blocks(u - hw - 0.12, u + hw + 0.12, 11.35, GG_LONG_SLAB - 0.4)
+				_gg_blocks(u + hw + 0.2, right, GG_PLINTH, 8.0)
+		_gg_blocks(u - hw - 0.2, u + hw + 0.2, 6.15, 8.0)
+		_gg_blocks(left, u - hw - 0.2, 8.0, GG_LONG_SLAB - 0.4)
+		_gg_blocks(u + hw + 0.2, right, 8.0, GG_LONG_SLAB - 0.4)
+		_gg_blocks(u - hw - 0.2, u + hw + 0.2, 11.35, GG_LONG_SLAB - 0.4)
 		# the tall ground window, its barred transom and the iron tray at its foot; the first floor's
 		kit_casement(u, g + 1.98, 3.95, hw, GG_FRAME, GG_GLASS, Bars.TEE, false, GG_BASE)
 		for q: float in [-0.66, -0.33, 0.33, 0.66]:
@@ -821,14 +821,18 @@ func _build_gigantami(site: Dictionary) -> void:
 	while y < GG_CORNICE - 1.4:
 		_kquad(0.0, width, g + y, g + y + 0.045, _face + 0.028, GG_UPPER.darkened(0.16))
 		y += 0.62
+	# (each layer stands over 2 cm off the one behind it, or it flickers from across the street)
+	var ashlar := _face
+	kit_face(ashlar + 0.03)
 	for k in 9:
 		var u := mid + (k - 4) * GG_BAY
 		for r: Array in GG_UPPER_ROWS:
 			kit_casement(u, g + float(r[0]), r[1], 0.8, GG_FRAME, GG_GLASS, Bars.TEE, true, GG_PALE)
 		if absi(k - 4) <= 1:  # the carved trophies
 			kit_cartouche(u, g + 16.45, 1.5, 1.05, GG_PALE)
-			_kquad(u - 1.05, u + 1.05, g + 16.7, g + 17.1, _face + 0.05, GG_PALE.darkened(0.12))
+			_kquad(u - 1.05, u + 1.05, g + 16.7, g + 17.1, ashlar + 0.055, GG_PALE.darkened(0.12))
 			kit_cartouche(u, g + 21.2, 1.0, 0.7, GG_PALE.darkened(0.05))
+	kit_face(ashlar)
 	var axes := [mid - 1.5 * GG_BAY, mid - 0.5 * GG_BAY, mid + 0.5 * GG_BAY, mid + 1.5 * GG_BAY]
 	kit_fluted_lesenes(axes, g + GG_LONG_SLAB, g + 26.4, 1.15, GG_PALE, 5, 0.22)
 	for u: float in axes:  # the composite capitals: a bell, two leaf rows and the abacus
@@ -894,19 +898,19 @@ func _build_gigantami(site: Dictionary) -> void:
 		_kbox(mid + d * 1.5 - 0.32, mid + d * 1.5 + 0.32, _face, _face + 0.14, g + GG_GATE_SPRING - 0.3, g + GG_GATE_SPRING, GG_BASE)
 	kit_face(wall_face)
 	# The passage: its side walls and vault narrowing to the lit court end, a wooden transom and fan.
-	var deep := _face + 0.02
+	var deep := _face + 0.025
 	# (drawn flat in perspective: the two walls, the floor and the vault meet at the court door)
 	var spring := g + GG_GATE_SPRING - 0.4
 	_kquad(mid - GG_GATE_R, mid + GG_GATE_R, g, g + GG_GATE_SPRING, deep, Color("#23140b"), M_LAMP)
 	for d: float in [-1.0, 1.0]:
-		_ktri(mid + d * GG_GATE_R, g, mid + d * 0.52, g + 0.85, mid + d * GG_GATE_R, spring, deep + 0.015, Color("#4a2d15"), M_LAMP)
-		_ktri(mid + d * GG_GATE_R, spring, mid + d * 0.52, g + 0.85, mid + d * 0.52, g + 2.75, deep + 0.015, Color("#5a381b"), M_LAMP)
-	_ktri(mid - GG_GATE_R, g, mid + GG_GATE_R, g, mid + 0.52, g + 0.85, deep + 0.015, Color("#38220f"), M_LAMP)
-	_ktri(mid - GG_GATE_R, g, mid + 0.52, g + 0.85, mid - 0.52, g + 0.85, deep + 0.015, Color("#38220f"), M_LAMP)
-	_kquad(mid - 0.52, mid + 0.52, g + 0.85, g + 2.75, deep + 0.03, Color("#1a1c26"), M_LAMP)  # the dark court
+		_ktri(mid + d * GG_GATE_R, g, mid + d * 0.52, g + 0.85, mid + d * GG_GATE_R, spring, deep + 0.025, Color("#4a2d15"), M_LAMP)
+		_ktri(mid + d * GG_GATE_R, spring, mid + d * 0.52, g + 0.85, mid + d * 0.52, g + 2.75, deep + 0.025, Color("#5a381b"), M_LAMP)
+	_ktri(mid - GG_GATE_R, g, mid + GG_GATE_R, g, mid + 0.52, g + 0.85, deep + 0.025, Color("#38220f"), M_LAMP)
+	_ktri(mid - GG_GATE_R, g, mid + 0.52, g + 0.85, mid - 0.52, g + 0.85, deep + 0.025, Color("#38220f"), M_LAMP)
+	_kquad(mid - 0.52, mid + 0.52, g + 0.85, g + 2.75, deep + 0.05, Color("#1a1c26"), M_LAMP)  # the dark court
 	for d: float in [-0.52, -0.26, 0.0, 0.26, 0.52]:  # its iron gate
-		_kquad(mid + d - 0.02, mid + d + 0.02, g + 0.85, g + 2.3, deep + 0.045, GG_IRON)
-	_kbox(mid - 0.1, mid + 0.1, deep, deep + 0.16, g + 2.72, g + 3.08, Color("#ffdf9c"), M_LAMP)  # the lantern
+		_kquad(mid + d - 0.02, mid + d + 0.02, g + 0.85, g + 2.3, deep + 0.075, GG_IRON)
+	_kbox(mid - 0.1, mid + 0.1, deep, deep + 0.18, g + 2.72, g + 3.08, Color("#ffdf9c"), M_LAMP)  # the lantern
 	_kquad(mid - 0.02, mid + 0.02, g + 3.08, spring, deep + 0.1, GG_IRON)
 	for k in 8:
 		var a0 := PI * k / 8.0
@@ -946,8 +950,8 @@ func _build_gigantami(site: Dictionary) -> void:
 	var rail_y := g + 8.15
 	var foot := g + GG_SMALL_SLAB + 0.36
 	_kbox(b0, b1, out_v - 0.3, out_v, rail_y, rail_y + 0.2, GG_PALE.lightened(0.06))
-	_kbox(b0, b0 + 0.3, _face, out_v, rail_y, rail_y + 0.2, GG_PALE.lightened(0.06))
-	_kbox(b1 - 0.3, b1, _face, out_v, rail_y, rail_y + 0.2, GG_PALE.lightened(0.06))
+	_kbox(b0, b0 + 0.3, _face, out_v - 0.3, rail_y, rail_y + 0.2, GG_PALE.lightened(0.06))
+	_kbox(b1 - 0.3, b1, _face, out_v - 0.3, rail_y, rail_y + 0.2, GG_PALE.lightened(0.06))
 	for u: float in [b0 + 0.2, mid - 0.95, mid + 0.95, b1 - 0.2]:
 		_kbox(u - 0.19, u + 0.19, out_v - 0.32, out_v + 0.02, foot, rail_y, GG_PALE)
 	for span: Array in [[b0 + 0.4, mid - 1.15, 4], [mid - 0.75, mid + 0.75, 4], [mid + 1.15, b1 - 0.4, 4]]:
@@ -985,13 +989,13 @@ func _gg_pavement(mid: float) -> void:
 	for p: Vector2 in [Vector2(-36.0, 798.4), Vector2(-35.6, 801.0)]:
 		var q := _local(p)
 		_prism(_rect(q.x, q.y, 0.7, 0.7), g, g + 0.95, Color("#5b5049"), Color("#33291f"), M_STONE, M_STONE)
-		for y: float in [0.02, 0.86]:  # the dark steel frame round the boards
+		for y: float in [0.02, 0.9]:  # the dark steel frame round the boards
 			_prism(_rect(q.x, q.y, 0.74, 0.74), g + y, g + y + 0.1, Color("#2d3033"), Color("#2d3033"), M_STONE, M_STONE)
 		for leaf: Array in [[-0.2, 0.1, 0.55, 1.3], [0.25, -0.15, 0.5, 1.7], [0.05, 0.25, 0.42, 2.1]]:
 			var c := _w(q.x + leaf[0], q.y + leaf[1])
-			var foot: float = g + 0.95 + leaf[3] * 0.25
-			_frustum(_circle(c, leaf[2] * 0.45, 6), foot, _circle(c, leaf[2], 6), foot + leaf[3] * 0.35, Color("#3d4c30"))
-			_frustum(_circle(c, leaf[2], 6), foot + leaf[3] * 0.35, _circle(c, leaf[2] * 0.3, 6), foot + leaf[3] * 0.75, Color("#4d5f3a"), Color("#4d5f3a"))
+			var foot: float = g + 0.9
+			_frustum(_circle(c, leaf[2] * 0.45, 6), foot, _circle(c, leaf[2], 6), foot + leaf[3] * 0.5, Color("#3d4c30"))
+			_frustum(_circle(c, leaf[2], 6), foot + leaf[3] * 0.5, _circle(c, leaf[2] * 0.3, 6), foot + leaf[3], Color("#4d5f3a"), Color("#4d5f3a"))
 
 
 ## A stone baluster at u, v: a round foot, the swelling and a slim neck.
