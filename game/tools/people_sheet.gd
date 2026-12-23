@@ -134,8 +134,8 @@ func _shot(i: int) -> void:
 	var night: bool = s[1]
 	var look: Vector3 = s[2]
 	var size: float = s[3]
-	RenderingServer.global_shader_parameter_set("lights_on", 1.0 if night else 0.0)
-	RenderingServer.global_shader_parameter_set("daylight", 0.1 if night else 1.0)
+	# The night globals (lights_on, daylight) belong to time_of_day.gd alone (check_night_sync a), so
+	# the night shot only dims the light here; the real night look is in tools/shots.sh night sets.
 	env.background_color = Color("#1a2030") if night else Color("#9fb6c9")
 	env.ambient_light_color = Color("#4a5468") if night else Color("#b8c4d0")
 	env.ambient_light_energy = 0.5 if night else 0.6
