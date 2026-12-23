@@ -3,65 +3,24 @@ extends SceneTree
 ## through chair3d/clock.gd at 30, 60 and 120 frames a second, on uneven frames, with dropped frames and
 ## with a pause whose wall time is thrown away, must give the same race to the bit: the player's and
 ## every bot's state, and the same events on the same ticks. A press is used once; a release across a
-## pause never comes back as a press. Also times one eight-chair tick against a yardstick, a fixed piece
-## of script timed between the ticks (the median under TYPICAL_YARDS of it,
-## p99.9 under TICK_YARDS), over several identical runs.
+## pause never comes back as a press. Also times one eight-chair tick against yardstick.gd's
+## fixed piece of script (the median under TYPICAL_YARDS of it, p99.9 under TICK_YARDS).
 ##
 ##   godot --headless --path game --quit-after 600 --script res://tools/check_chair3d_clock.gd -- --nosave
 ## Prints `chair3d clock: OK` and exits 0, or the failures and exits 1.
 
 const Race := preload("res://scripts/chair3d/race.gd")
 const Clock := preload("res://scripts/chair3d/clock.gd")
+const Yardstick := preload("res://tools/yardstick.gd")
 const CupRules := preload("res://scripts/chair3d/cup_rules.gd")
 const RACE_SECONDS := 24.0
-## What a tick may cost, in yardsticks (see Yard): the median tick and p99.9, the 6th worst of
-## COST_TICKS. Until 2026-12-23 p99.9 was held under 1.5 ms on the clock, and CI, which runs three
-## checks on one machine, read up to 1.68 ms for the same work. Measured after enough passes: median 2.2 to 2.7,
-## p99.9 2.9 with the reference rules and 3.4 with v2 (0.6 to 1.1 ms; the phone has ~5 ms of
-## game script a frame).
+## What a tick may cost, in yardsticks (yardstick.gd): the median tick and p99.9, the 6th worst of
+## COST_TICKS. Until 2026-12-23 p99.9 was held under 1.5 ms on the clock, and CI read up to 1.68 ms for
+## the same work. Measured: median 2.2 to 2.7, p99.9 2.9 with the reference rules and 3.4 with v2 after
+## enough passes (0.6 to 1.1 ms; the phone has ~5 ms of game script a frame).
 const TYPICAL_YARDS := 3.2
 const TICK_YARDS := 4.5
-const YARD_EVERY := 10
 const COST_TICKS := 6000
-## The race is deterministic, so every pass does the same work on the same tick: a costly tick is costly
-## in all of them, a shared machine stalling the process is not. So more passes only take noise away,
-## and they stop as soon as the cost is under the limit.
-const COST_PASSES_MIN := 2
-const COST_PASSES_MAX := 6
-
-## The yardstick: script like a tick's (method calls, properties, arrays, dictionaries, float math) that
-## no game change touches, so its time says only how fast this machine runs script right now.
-class Yard:
-	class Dot:
-		var at := Vector2.ZERO
-		var v := 1.0
-		func move(dt: float) -> float:
-			v = clampf(v + sin(at.x) * dt, 0.5, 2.0)
-			at += Vector2(v, -v) * dt
-			return at.length()
-
-	var dots: Array[Dot] = []
-	var near := {}
-
-	func _init() -> void:
-		for i in 32:
-			dots.append(Dot.new())
-
-	func run() -> void:
-		for k in 16:
-			for i in dots.size():
-				var d := dots[i].move(0.016)
-				near[i] = minf(float(near.get(i, INF)), absf(d - dots[(i + k) % 32].v))
-
-
-# Time the production pre-move work, including the single shared snapshot.
-class TimedRace extends Race:
-	var bots_usec := 0
-
-	func _prepare_bots(by_slot: Array) -> void:
-		var start := Time.get_ticks_usec()
-		super(by_slot)
-		bots_usec = Time.get_ticks_usec() - start
 
 
 var _fail: Array[String] = []
@@ -170,7 +129,7 @@ func _init() -> void:
 	_cost(CupRules.V2)
 	_touch_commands()
 	if _fail.is_empty():
-		print("chair3d clock: OK (tick in yardsticks: %s passes)" % " passes, ".join(_costs))
+		print("chair3d clock: OK (tick in yardsticks: %s)" % "; ".join(_costs))
 		quit(0)
 	else:
 		for f in _fail:
@@ -243,56 +202,20 @@ func _touch_commands() -> void:
 
 
 func _cost(rules: String) -> void:
-	var costs: Array[float] = []
-	costs.resize(COST_TICKS)
-	costs.fill(INF)
-	var yard := Yard.new()
-	var passes := 0
-	var p50 := INF
-	var p999 := INF
-	while passes < COST_PASSES_MAX and (passes < COST_PASSES_MIN or p50 > TYPICAL_YARDS or p999 > TICK_YARDS):
-		passes += 1
-		var race := TimedRace.new({"id": 8, "chair": 0, "seed": 2008, "rules": rules})
+	var begin := func() -> Callable:
+		var race := Race.new({"id": 8, "chair": 0, "seed": 2008, "rules": rules})
 		var c := Race.Cmd.new()
 		c.gas = true
 		c.back = 0
-		var ticks: Array[float] = []
-		var bots: Array[float] = []
-		var yards: Array[float] = []
-		for t in COST_TICKS:
-			if t % YARD_EVERY == 0:
-				var y0 := Time.get_ticks_usec()
-				yard.run()
-				yards.append((Time.get_ticks_usec() - y0) / 1000.0)
+		return func(_t: int) -> int:
 			c.steer = clampf((race.track.curve_at(race.player().s + 2.0) * 7.0 - race.player().x) * .78, -1.0, 1.0)
-			var t0 := Time.get_ticks_usec()
+			var start := Time.get_ticks_usec()
 			race.step(Race.TICK, c)
-			ticks.append((Time.get_ticks_usec() - t0) / 1000.0)
-			bots.append(race.bots_usec / 1000.0)
+			var usec := Time.get_ticks_usec() - start
 			race.events.clear()
-		var shares: Array[float] = []
-		shares.resize(COST_TICKS)
-		for t in COST_TICKS:
-			# The median of the yardsticks around this tick: one that was stalled itself doesn't count.
-			var y := t / YARD_EVERY
-			var near := yards.slice(maxi(y - 3, 0), y + 4)
-			near.sort()
-			shares[t] = ticks[t] / near[near.size() / 2]
-			costs[t] = minf(costs[t], shares[t])
-		var sorted := costs.duplicate()
-		sorted.sort()
-		# Stalls don't move a median, so the typical tick is the best pass's own (the fastest of several
-		# runs, tick by tick, would read lower with every pass).
-		shares.sort()
-		p50 = minf(p50, shares[COST_TICKS / 2])
-		p999 = sorted[int(COST_TICKS * 0.999)]
-		for list: Array[float] in [ticks, bots, yards]:
-			list.sort()
-		print("chair3d clock: %s pass %d: tick p50 %.2f yardsticks, %.3f ms, p99.9 %.3f ms, bots and snapshot p50 %.3f ms, yardstick %.3f ms" %
-				[rules, passes, shares[COST_TICKS / 2], ticks[COST_TICKS / 2], ticks[int(COST_TICKS * 0.999)], bots[COST_TICKS / 2], yards[yards.size() / 2]])
-	print("chair3d clock: %s eight-chair tick p50 %.2f yardsticks (under %.1f), p99.9 %.2f (under %.1f), %d passes" % [rules, p50, TYPICAL_YARDS, p999, TICK_YARDS, passes])
-	_costs.append("%s p50 %.2f p99.9 %.2f in %d" % [rules, p50, p999, passes])
-	if p50 > TYPICAL_YARDS:
-		_fail.append("%s median tick costs %.2f yardsticks, over %.1f" % [rules, p50, TYPICAL_YARDS])
-	if p999 > TICK_YARDS:
-		_fail.append("%s tick p99.9 costs %.2f yardsticks, over %.1f" % [rules, p999, TICK_YARDS])
+			return usec
+	var cost := Yardstick.new().measure(rules + " eight-chair tick", begin, COST_TICKS, TYPICAL_YARDS, TICK_YARDS)
+	print("chair3d clock: " + cost.text)
+	_costs.append("%s %.2f, p99.9 %.2f, %d passes" % [rules, cost.typical, cost.tail, cost.passes])
+	if cost.fault != "":
+		_fail.append(cost.fault)
