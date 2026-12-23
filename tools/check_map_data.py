@@ -154,10 +154,12 @@ from check_furniture import verify_map as verify_furniture_map
 # (row mouths' dashes, blue bays, kerbs: markings 13227 -> 13306), 5 lamps for 2 (lamps 11572 -> 11578).
 # The wood round the cerkiew by Dworzec Wileński (2026-12-22, planted_trees.py PLACE wilenski_church):
 # six full-grown trees the scan missed (trees3d 309030 -> 309066, trees3d_crown 51505 -> 51511).
+# The Praga bank at Most Świętokrzyski (2026-12-22, tools/praga_beach.py): 126 trees and 96 bushes between
+# the scan's crowns (trees3d 309066 -> 310398, trees3d_crown 51511 -> 51733).
 # Plac Konstytucji car park (2026-12-22, tools/mdm_ground.py + road_objects.json mdm_carpark): 65 cars
 # in the angled bays for the lot bake's 9 (parked 22036 -> 22260), 88 bay lines and 1 lot kerb
 # (markings 13306 -> 13395), the island's asphalt (surfaces 1634 -> 1635).
-EXPECTED = {"trees3d": 309066, "pois": 7552, "trees3d_crown": 51511, "parked": 22260,
+EXPECTED = {"trees3d": 310398, "pois": 7552, "trees3d_crown": 51733, "parked": 22260,
             "surfaces": 1635, "markings": 13395, "symbols": 3838, "lamps": 11578,
             "tram_xings": 116, "tram_noses": 34, "kerbs": 9500}
 # Street furniture pilot (2026-12-21): 44 supports and heads, 36 mapped rows suppressed,
@@ -212,7 +214,7 @@ SCC_SHARE = 0.95
 # Shaders are referenced by path, so they need no rebuild.
 CITY_INPUTS = ["map/lod2.bin", "map/terrain.json", "map/ao.bin", "map/grounds.bin", "map/lots.json", "map/lights.bin", "map/water.bin",
                "scripts/map_builder.gd", "scripts/furniture_models.gd", "data/street_furniture.json", "scripts/furniture_dressing.gd", "scripts/chunked_surface.gd", "scripts/neon_signs.gd",
-               "scripts/landmarks.gd", "scripts/sector_proxies.gd", "scripts/models.gd",
+               "scripts/landmarks.gd", "scripts/sector_proxies.gd", "scripts/models.gd", "scripts/fleet_looks.gd",
                "scripts/pixel_font.gd", "scripts/index_pack.gd", "scripts/city_maps.gd",
                "tools/bake_city.gd", "data/courts.json", "scripts/solidity.gd", "data/object_palette.json",
                "scripts/city_barriers.gd", "scripts/barrier_rules.gd", "scripts/facade_kit.gd", "scripts/panel_rule.gd", "scripts/barrier_cull.gd",
@@ -220,6 +222,7 @@ CITY_INPUTS = ["map/lod2.bin", "map/terrain.json", "map/ao.bin", "map/grounds.bi
                # 2026-12-01 (thread "Speed up CI"): the scripts the bake reaches that the list missed,
                # and the data files they read; --inputs fails when another one is missing.
                "scripts/edge_roadworks.gd", "scripts/first_scene.gd", "scripts/fountain_jets.gd", "scripts/gpu_quirks.gd", "scripts/instance_buffers.gd",
+               "scripts/access.gd", "scripts/gamepad.gd", "scripts/haptics.gd",
                "scripts/lang.gd", "scripts/load_yield.gd", "scripts/map_edge.gd", "scripts/night_look.gd",
                "scripts/old_town_roofs.gd", "scripts/osm_roofs.gd", "scripts/place.gd", "scripts/powisle_houses.gd",
                "scripts/props.gd", "scripts/rail_cut.gd", "scripts/rail_yard.gd", "scripts/ratusz_hub.gd",
@@ -318,6 +321,7 @@ def main() -> int:
     bridge_light_pools(data, report)
     roof_parts_check(data, report)
     deska_check(data, report)
+    praga_beach_check(data, report)
     carpark = mlotek_carpark.check(data)
     report("FAIL" if carpark else "OK", "mlotek car park",
            carpark or "cars, lamps, posts and ground as laid out, no car in an aisle or another car")
@@ -620,6 +624,14 @@ def deska_check(data, report):
     import deska_ground
     problem = deska_ground.check(data)
     report("FAIL" if problem else "OK", "deska garden", problem or "lawn, yard, walk, hedges, thujas and cars in place")
+
+
+def praga_beach_check(data, report):
+    """The Praga bank at Most Świętokrzyski (tools/praga_beach.py): applied once, no tree on a way."""
+    sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+    import praga_beach
+    problem = praga_beach.check(data)
+    report("FAIL" if problem else "OK", "praga beach", problem or "beach, wood floors, trees and bushes in place")
 
 
 def roof_parts_check(data, report):
