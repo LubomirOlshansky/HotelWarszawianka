@@ -294,6 +294,7 @@ func _asp_head(head: PackedVector2Array, g: float) -> void:
 		kit_column(c + sd * 3.0, 0.75, g + 4.3, g + 14.0, ASP_WHITE, 0.6, Order.CORINTHIAN)
 		_kbox(c + sd * 3.0 - 0.9, c + sd * 3.0 + 0.9, -0.1, 1.5, g + 3.3, g + 4.3, ASP_WHITE)
 		_kbox(c + sd * 3.0 - 0.9, c + sd * 3.0 + 0.9, -0.1, 1.3, g + 1.0, g + 3.3, ASP_PLASTER)
+		_collide_span(_rect(c + sd * 3.0, 0.7, 0.9, 0.8), g - 0.3, g + 4.3)
 		kit_face(0.22)
 		_kquad(c + sd * 6.4 - 1.5, c + sd * 6.4 + 1.5, g + 5.2, g + 13.4, 0.26, ASP_PLASTER)
 		kit_face(0.26)

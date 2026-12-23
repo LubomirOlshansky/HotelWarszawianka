@@ -289,7 +289,9 @@ const TOTAL := 43589
 ## else moves (per class against main b05e2c1): 42971 → 43555, `--record`; CI's fresh bake compares the paths.
 ## 2026-12-22 Smolna 10 rebuilt (#1867): four overlapping rectangles (16 edges) became one slab and its shop
 ## (4 + 4 edges), two faces an edge: 43555 → 43539, `--record`, the runtime and the baked sectors the same.
-const TOTAL_TYPED := 43539
+## 2026-12-23 the banks at Most Świętokrzyski (#1935): in (1, -1) the Academy of Fine Arts' new rings replace the
+## old ones and its two column bases are solid (+16): 43539 → 43515, `--record`; CI's fresh bake compares the paths.
+const TOTAL_TYPED := 43515
 
 ## The kebab shops' bodies (map_builder.gd `_kebab_solid`, 8 faces each) are counted from the store table and taken
 ## off before the recorded totals, so a shop moved by its table needs no new record here (2026-12-22: 9 in SECTORS).
