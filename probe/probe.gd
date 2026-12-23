@@ -2,7 +2,10 @@ extends Node3D
 ## Shader probe for old Adrenos (test only, never ships): each city shader alone on a small mesh, one at a
 ## time, and whether anything was drawn. Every line starts with PROBE; engine errors land between them.
 
-const NAMES: Array[String] = ["ground_7c", "building_7c", "ground_99", "building_99", "ground_fx", "building_fx"]
+const NAMES: Array[String] = [
+	"ground_7c", "building_7c", "ground_99", "building_99", "ground_fx", "building_fx",
+	"ground_a_fx52", "ground_b_7c72", "ground_c_noskid", "ground_d_uniform", "ground_e_nokarowa",
+	"building_a_rooms", "building_b_lived", "building_c_both", "building_d_uniform"]
 const BACK := Color(1.0, 0.0, 1.0)
 const WAIT_S := 12.0  ## the exact version may compile after the general one, so look again until then
 
@@ -42,7 +45,7 @@ func _ready() -> void:
 	_label.position = Vector2(60.0, 10.0)
 	add_child(_label)
 	_say("%s | %s | Godot %s" % [RenderingServer.get_video_adapter_name(), RenderingServer.get_video_adapter_api_version(), Engine.get_version_info()["string"]])
-	for msaa: int in [Viewport.MSAA_DISABLED, Viewport.MSAA_2X]:
+	for msaa: int in [Viewport.MSAA_DISABLED]:
 		get_viewport().msaa_3d = msaa as Viewport.MSAA
 		for n in NAMES:
 			await _try(n, msaa)
