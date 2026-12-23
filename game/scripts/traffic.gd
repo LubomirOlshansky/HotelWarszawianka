@@ -1475,6 +1475,9 @@ func setup(lane_graph: LaneGraph, map_node: Node3D, camera: Camera3D, data: Dict
 	bikes = BikeRiders.new()
 	bikes.cam = cam
 	bikes.map = map
+	bikes.bike_down.connect(_on_bike_down)
+	bikes.way_clear = bike_way_clear
+	bikes.bike_cleared.connect(_on_bike_cleared)
 	add_child(bikes)
 	await LoadYield.tick("traffic bodies")
 	_build_lamps(data.get("signals", []))
@@ -1559,6 +1562,8 @@ func _process(dt: float) -> void:
 			visible_count += 1
 		i += 1
 	_frame_dt = dt
+	if not _wrecks.is_empty():
+		_wrecks_give_way()
 	_write(dt)
 	if count_overlaps:
 		_count_overlaps()
@@ -1909,6 +1914,28 @@ func _manage() -> void:
 		if _try_spawn(not _filled):
 			made += 1
 	_filled = true
+
+
+## The most `density` main.gd may set (INF: whatever the level says): a closed course keeps it low
+## while the governor and the settings go on asking for theirs.
+var density_most := INF
+
+
+## The town's cars taken away and put down anew by the streets as they are now: a closed course has
+## just shut or opened some (closed_race.gd, behind its fade). Whoever is somebody's (`persistent`,
+## ghosts, the police) stays. The next `_manage` fills the view at once, also in sight.
+func refill() -> void:
+	for i in range(_active.size() - 1, -1, -1):
+		var d := _active[i]
+		if not d.persistent and not d.ghost and d.kind != Kind.POLICE:
+			_release(d)
+		elif d.finish >= 0 and not d.route.is_empty():
+			# A bus, a chase or an escort on its way somewhere: by the streets that are open now.
+			reroute(d, graph.distances_to(d.finish, INF, not d.ghost), true)
+		elif not d.in_conn and d.next_edge < 0 and d.route.is_empty():
+			_choose_next(d)  # its street was shut when it last looked for a way on
+	_target_at = Vector2.INF
+	_filled = false
 
 
 ## A clear start (BEHIND_* above): whether a car put down at q (s along edge e, height y) would stand
@@ -2771,6 +2798,97 @@ func add_parked_car(e: int, s: float, at: Vector3, yaw: float, block_lane: int, 
 	return d
 
 
+## Phase B of the reactions plan (Opus review, 20 Dec): a thrown rider's bike at rest on the road
+## stands in its lane as a parked BIKE driver with no slot (never drawn: the crash pool draws the
+## bike; no body: bikes have none) until its crash is over, so the cars behind stop or go round it
+## like any parked wreck instead of driving through it. Off the road (no lane within WRECK_SNAP m on
+## its level) it blocks nothing.
+const WRECK_SNAP := 1.6
+const WRECK_SIZE := Vector3(0.9, 0.7, 2.0)
+## Crash id (bike_riders.gd crashes index) -> its blocking driver. Only `_on_bike_cleared` ever
+## drops one (persistent: the band's remove() and the bike-hit sweep leave it alone), so the map
+## never holds a driver the pool has handed to another car.
+var _wrecks := {}
+
+
+func _on_bike_down(id: int, at: Vector3, yaw: float) -> void:
+	_on_bike_cleared(id)
+	if not _ready_done or _free.is_empty() or graph == null:
+		return
+	var hit := graph.snap(Vector2(at.x, at.z), WRECK_SNAP, Vector2.ZERO, false, false, false, false, at.y)
+	if hit.is_empty():
+		return
+	var d: Driver = _free.pop_back()
+	d.kind = Kind.BIKE
+	d.slot = -1
+	d.shape = 0
+	d.size = WRECK_SIZE
+	d.length = WRECK_SIZE.z
+	d.speed_factor = 1.0
+	d.accel_factor = 1.0
+	d.persistent = true
+	d.ghost = false
+	d.node = null
+	d.core_only = false
+	_start(d, hit[0], hit[1], hit[2])
+	park(d, hit[0], hit[2], at, yaw, hit[1])
+	_wrecks[id] = d
+
+
+func _on_bike_cleared(id: int) -> void:
+	var d: Driver = _wrecks.get(id)
+	if d != null:
+		_wrecks.erase(id)
+		drop_parked(d)
+
+
+## A thrown rider's run back to his bike (bike_riders.gd `_run_step`, Opus review: never through
+## traffic): no moving car and not the player within WAY_ROOM m (plus its half length) of the line
+## `from`-`to` now or over the next WAY_AHEAD s, sampled at WAY_STEPS points.
+const WAY_ROOM := 1.2
+const WAY_AHEAD := 1.5
+const WAY_STEPS := 4
+func bike_way_clear(from: Vector3, to: Vector3) -> bool:
+	var a := Vector2(from.x, from.z)
+	var b := Vector2(to.x, to.z)
+	for k in WAY_STEPS:
+		var t := WAY_AHEAD * k / float(WAY_STEPS - 1)
+		var p := Vector2(player_pos.x + player_vel.x * t, player_pos.z + player_vel.z * t)
+		if p.distance_to(Geometry2D.get_closest_point_to_segment(p, a, b)) < WAY_ROOM + 2.3:
+			return false
+	for d in _active:
+		if d.parked or d.v < 0.5 or absf(d.pos.y - from.y) > 3.0:
+			continue
+		var f := Vector2(-sin(d.yaw), -cos(d.yaw)) * d.v
+		for k in WAY_STEPS:
+			var t := WAY_AHEAD * k / float(WAY_STEPS - 1)
+			var p := Vector2(d.pos.x, d.pos.z) + f * t
+			if p.distance_to(Geometry2D.get_closest_point_to_segment(p, a, b)) < WAY_ROOM + d.length * 0.5:
+				return false
+	return true
+
+
+## A lying bike stops the town's cars, not a race or a chase (audit 22 Dec: a rival or a police car
+## queued behind it for the crash's 14 s changed how a race played): once a racer or a chaser is
+## within WRECK_GIVE m behind it in its lane, the wreck leaves the lane (it stays drawn; they squeeze
+## past it) until its crash ends.
+const WRECK_GIVE := 40.0
+func _wrecks_give_way() -> void:
+	for w: Driver in _wrecks.values():
+		if w.reg < 0:
+			continue
+		for o: Driver in _lane_cars[w.reg]:
+			if o != w and o.ls < w.ls and w.ls - o.ls < WRECK_GIVE and (o.chase or racing_mode(o)):
+				_lane_cars[w.reg].erase(w)
+				w.reg = -1
+				break
+
+
+## Wrecks lying in lanes now (the checks).
+func wreck_count() -> int:
+	return _wrecks.size()
+
+
 ## A persistent pool car (a wreck from add_parked_car(), the fire engine, a wedding car) leaves, its
 ## driver back to the pool. remove() keeps a persistent driver out of it.
 func drop_parked(d: Driver) -> void:
@@ -3360,7 +3478,7 @@ func _choose_way(d: Driver, road_only := false) -> void:
 		var second := -1
 		var second_d := INF
 		for f in outs:
-			if d.edge_exits.has(f) or (d.plan != null and d.plan.shut.has(f)) or (road_only and graph.e_shut[f] < INF):
+			if d.edge_exits.has(f) or graph.closed.has(f) or (d.plan != null and d.plan.shut.has(f)) or (road_only and graph.e_shut[f] < INF):
 				continue
 			var cost: float = graph.e_len[f] + dist[graph.e_b[f]] + (60.0 if f == rev else 0.0)
 			if cost < best_d:
@@ -3390,7 +3508,7 @@ func _choose_way(d: Driver, road_only := false) -> void:
 			# lies nearest the goal; back the way it came only at a dead end.
 			var goal := d.goal if d.goal != Vector2.INF else graph.node_pos[d.finish]
 			for f in outs:
-				if d.edge_exits.has(f) or (d.plan != null and d.plan.shut.has(f)) or (road_only and graph.e_shut[f] < INF):
+				if d.edge_exits.has(f) or graph.closed.has(f) or (d.plan != null and d.plan.shut.has(f)) or (road_only and graph.e_shut[f] < INF):
 					continue
 				var cost: float = graph.node_pos[graph.e_b[f]].distance_to(goal) + (1000.0 if f == rev else 0.0)
 				if cost < best_d:
@@ -3401,7 +3519,7 @@ func _choose_way(d: Driver, road_only := false) -> void:
 		var weights := PackedFloat32Array()
 		for f in outs:
 			var w := 0.0
-			if f != rev and not d.edge_exits.has(f) and not (d.core_only and graph.node_scc[graph.e_b[f]] == 0):
+			if f != rev and not d.edge_exits.has(f) and not graph.closed.has(f) and not (d.core_only and graph.node_scc[graph.e_b[f]] == 0):
 				w = [3.0, 2.0, 1.0, 0.35][graph.e_class[f]]
 				# PT-63: a wandering town car keeps off the access lanes unless nothing else is open.
 				if graph.e_access[f]:
@@ -3426,7 +3544,7 @@ func _choose_way(d: Driver, road_only := false) -> void:
 				if r <= 0.0 and weights[k] > 0.0:
 					best = outs[k]
 					break
-		elif rev >= 0 and not d.edge_exits.has(rev):
+		elif rev >= 0 and not d.edge_exits.has(rev) and not graph.closed.has(rev):
 			best = rev
 	_bind_next_lane(d, best)
 	if best < 0:

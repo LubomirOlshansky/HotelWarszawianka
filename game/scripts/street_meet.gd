@@ -590,7 +590,7 @@ func _init() -> void:
 
 ## Wires the club from the game (activity.gd `install`; main.gd's `_build_meet` until TD-4 b3). None
 ## with --no-traffic or --meet=0. `autopilot` stays off: a test run does not answer Darek or the
-## result card (it never did). `place_car` is main.gd's hook, set after the join (it cuts the camera).
+## result card (it never did). `place_car` is main.gd's hook (it cuts the camera).
 func install(ctx: GameCtx) -> bool:
 	if ctx.traffic == null or ctx.graph == null or ctx.flags.meet_flag == "0":
 		return false
@@ -603,6 +603,7 @@ func install(ctx: GameCtx) -> bool:
 	police = ctx.police
 	sfx = ctx.sfx
 	car = ctx.car
+	place_car = ctx.place_car
 	settings = ctx.settings
 	flat_mat = ctx.ground_mat
 	origin = ctx.data.get("origin", [52.234, 21.024])

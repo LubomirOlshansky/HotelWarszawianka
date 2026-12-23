@@ -2100,6 +2100,7 @@ const PARTS: Array[String] = [
 	"mlotek",
 	"muranow",
 	"niecala",
+	"norblin",
 	"nowe_miasto",
 	"nowowiejska",
 	"old_town",
@@ -2851,6 +2852,7 @@ func _find_sites() -> void:
 	_run(&"_find_karskich", [])
 	_run(&"_find_lindelfelda", [])
 	# F's ask (2026-11-01): Norblin, Browary Warszawskie, Hala Koszyki, Elektrownia Powiśle.
+	_run(&"_find_norblin", [])
 	_run(&"_find_works", [])
 	# F's ask (2026-11-02, CITY_INVENTORY #21): the Warsaw Rising Museum, from the Mac's photos.
 	_run(&"_find_mpw", [])
