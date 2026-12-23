@@ -348,11 +348,11 @@ const BUDGET := {
 	"itc": 5500,  # 2026-11-28 Instytut Techniki Cieplnej PW on Nowowiejska: 6-storey front, portal, canopies, flat back wings, courtyard industrial hall with parallel skylight strips (3D Tiles)
 	"pasta": 580,
 	"msn": 900,
-	# Norblin on its real block (2026-11-02, photo report): two blocks, Plater and Galwan, about
-	# three times the first footprint, arched windows round their courts, green roofs and terraces.
-	# 2026-11-03 look check: the copper base, finned storeys, set-back tops, the passage roof and
-	# the old white workshops under zinc (the Mac's spec).
-	"norblin": 5700,
+	# 2026-12-23 the whole works from F's photos, the 3D view and LoD2 heights (measured 19779): the two
+	# office blocks (finned floors, copper strips, terraces and crowns, ~12400), the row of old lane
+	# houses with their own roofs, the machine hall's lantern, the rolling hall, the food hall, the
+	# corner house and two pergolas. It is a whole street block, 150 x 120 m, that the lane runs through.
+	"norblin": 20300,
 	# Browary + the Central Garden's gravel path, café clearings and the sedum roofs (2026-11-02).
 	"browary": 3900,   # 2026-11-03: paved main path and clearing edges (look check)
 	"koszyki": 1900,
