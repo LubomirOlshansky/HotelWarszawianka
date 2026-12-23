@@ -417,6 +417,12 @@ func _tree_lights(pos: Vector3, lit: bool) -> void:
 	_tree_step(0.0)
 
 
+## Videos (promo_play.gd): the tree is lit already and its crowd has gone.
+func after_the_show() -> void:
+	_tree_t = TREE_SHOW
+	christmas.send_home()
+
+
 ## The video's wait (--tree-show): the tree's lights off until the show starts.
 func _hold_dark() -> void:
 	if tree_k == 0.0:
