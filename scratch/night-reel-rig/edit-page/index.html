@@ -82,6 +82,7 @@ ul{padding-left:20px;max-width:72ch}
 <dialog id="dlg"><div class="row" style="justify-content:space-between"><strong id="dt"></strong><button id="dx">Close</button></div><input id="find" placeholder="Find a place or a number" aria-label="Find a clip" style="margin-top:10px"><div id="pick"></div></dialog>
 </main>
 <script src="data.js"></script>
+<!-- takes.js: pictures of clips 42 and up, only in the online copy --><script src="takes.js" onerror="void 0"></script>
 <script>
 {
 const D=window.REEL,$=i=>document.getElementById(i),E=s=>String(s??'').replace(/[&<>"']/g,c=>'&#'+c.charCodeAt()+';');
@@ -96,7 +97,7 @@ const change=f=>{hist.push(cl(S));f();save();draw()};
 let snd=null,off=0;const useSong=(u,t)=>{snd=new Audio(u);snd.preload='auto';snd.onloadedmetadata=()=>off=snd.duration>60?6.5:0;$('snd').textContent=t};
 if(D.song){useSong(D.song,'Plays with the song. This page stays on this computer.');$('songl').hidden=true}
 $('songf').onchange=e=>{const f=e.target.files[0];if(f){halt();useSong(URL.createObjectURL(f),'Plays with '+f.name+'. The file stays on your device.')}};
-const src=n=>'previews/'+clip[n].f+'.mp4',img=n=>'thumbs/'+clip[n].f+'.jpg';
+const src=n=>'previews/'+clip[n].f+'.mp4',img=n=>window.THUMBS?.[clip[n].f]||'thumbs/'+clip[n].f+'.jpg';
 // Clips are fetched whole, so that jumping inside them works on any server; a page opened from disk reads them directly.
 const got={},disk=location.protocol==='file:',fetchClip=n=>got[n]??=disk?Promise.resolve(got['u'+n]=src(n)):fetch(src(n)).then(r=>{if(!r.ok)throw 0;return r.blob()}).then(b=>got['u'+n]=URL.createObjectURL(b)).catch(()=>got['u'+n]=src(n));
 async function ready(){const need=[...new Set(S.cuts.map(c=>c.n))].filter(n=>!got['u'+n]);if(!need.length)return;const b=$('play');halt();b.disabled=$('one').disabled=true;let k=0;b.textContent=`Loading clips, ${k} of ${need.length}`;await Promise.all(need.map(n=>fetchClip(n).then(()=>{b.textContent=`Loading clips, ${++k} of ${need.length}`})));b.disabled=$('one').disabled=false;b.textContent='Play';cur=-1;show(pos,true)}
