@@ -362,6 +362,7 @@ const GHOST_SUN_HIGH := 40.0
 const GHOST_SUN_SCALE := 1.9
 var _ghost_px := Vector4.ZERO
 var _started := false
+var _models: Models = Models.production_clock()
 ## Time of day (N / TIME / --time=), the radio (R / RADIO / --radio=), the VHS
 ## tape overlay (KASETA pulses it, no setting) and the title screen (skipped by the testing flags).
 var tod: TimeOfDay
@@ -2216,14 +2217,8 @@ func _set_quality(choice: int, save_now := true) -> void:
 	quality_choice = clampi(choice, Tiers.AUTO, Tiers.EXPERIMENTAL)
 	if quality_choice == Tiers.AUTO and settings.quality != Tiers.AUTO and _started: _keep.rejoin(self)  # code review 13 Dec: back to Auto starts from the saved level
 	quality = auto_quality if quality_choice == Tiers.AUTO else quality_choice
-	# A change that crosses the detail threshold (Settings or Auto's live steps) asks the car for
-	# its other body; the car swaps it when it next stands still (car.gd `detail_pending`), so a
-	# rebuild never lands mid-drive (audit 18 Dec, PR #1687).
-	var detail_changed := (Tiers.level >= Tiers.HIGH) != (quality >= Tiers.HIGH)
 	Tiers.level = quality
-	Models.rich_road = quality >= Tiers.HIGH
-	if detail_changed and car != null and Models.has_rich_body(str(Models.PLAYER_BODIES.get(car.model, ""))):
-		car.detail_pending = true
+	Models._set_road_detail(quality >= Tiers.HIGH, traffic, car)  # bodies swap only at a stop (ADR-0042)
 	RenderingServer.global_shader_parameter_set("glass_mode", Tiers.glass_mode(quality))
 	if settings.quality != quality_choice and _started: _keep.chosen(self, save_now)  # perf thread: saved, Experimental too (quality_keep.gd)
 	tod.apply_level(quality)
@@ -4509,6 +4504,7 @@ func _load_settings() -> void:
 	auto_quality = _keep.auto_level(self, Tiers.for_device(model_name, RenderingServer.get_video_adapter_name() if flags._flag_model == "" else "", OS.get_name(), Tiers.ram_gib()))
 	quality_choice = flags._flag_quality if flags._flag_quality != -2 else settings.quality
 	quality = auto_quality if quality_choice == Tiers.AUTO else quality_choice
+	Models._set_road_detail(quality >= Tiers.HIGH)
 	_keep.launch(self)
 	Tiers.full_image = settings.image_full
 	print("quality: %s · Auto picks %s for %s" % [Tiers.describe(quality_choice, quality, model_name),
@@ -5787,6 +5783,10 @@ static func _compass_yaw(yaw: float) -> float:
 func _paused_frame() -> void:
 	if not is_inside_tree() or not get_tree().paused or not _started:  # a reload (NEW GAME) takes the scene out while the tree still signals it
 		return
+	if _models.refresh_beacon_access():  # the light settings changed while paused
+		if police != null: police._halos_frame()
+		if flags.lineup:
+			if harness != null: harness._fleet_frame(0.0)
 	if barrier_cull != null:
 		barrier_cull.update(cam)
 	governor.interrupted = true
@@ -5823,6 +5823,7 @@ func _process(dt: float) -> void:
 	if not _started:
 		return
 	var t_main := Time.get_ticks_usec()
+	_models.advance_beacon(dt)  # Before the police child submits its halos.
 	if flags.bench or flags.probe:
 		if harness != null: harness._bench_frame()
 	_read_input(dt)
@@ -6142,6 +6143,8 @@ func _set_palace_lights(local: Dictionary) -> void:
 func _feed_life(pos: Vector3) -> void:
 	if traffic == null:
 		return
+	if traffic.body_upgrade_pending and absf(car.forward_speed) < Car.DETAIL_SWAP_SPEED:
+		traffic.refresh_body_detail(true)
 	var ground: Vector3 = car.global_position if not flying else Vector3(pos.x, map.ground_height(pos.x, pos.z), pos.z)
 	traffic.player_pos = ground
 	traffic.player_vel = car.vel if not flying else Vector3.ZERO
