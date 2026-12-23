@@ -255,6 +255,10 @@ const INFO := {
 		"Kamienny dom i pracownia architekta na skraju skarpy.",
 		"The architect’s stone home and studio on the escarpment."],
 	"targowa74": ["Dawna Dyrekcja Kolei", "Gmach dawnej Dyrekcji Okręgowej Kolei Państwowych (1928–30), z doryckim portykiem od Targowej.", "The former State Railways district directorate (1928–30), its Doric portico facing Targowa."],
+	"dobra55": ["Dobra 55 (UW)", "Gmach Wydziału Neofilologii i Lingwistyki Stosowanej Uniwersytetu Warszawskiego naprzeciwko BUW-u.", "The University of Warsaw’s Faculty of Modern Languages opposite the university library."],
+	"nowowiejska": ["XIV LO im. Staszica i Internat", "Gmach XIV Liceum im. Stanisława Staszica i internat przy Nowowiejskiej 37A na Ochocie.", "The XIV LO Stanisław Staszic high school and boarding house complex at Nowowiejska 37A in Ochota."],
+	"kaw": ["Zajezdnia Praga", "Zabytkowa hala postojowa tramwajów z 1925 roku przy ul. Kawęczyńskiej 16A.", "Historic 1925 Praga tram depot hall at Kawęczyńska 16A."],
+	"pwt": ["Pracownia Przewrotu Kopernikańskiego", "Szklano-stalowy budynek badawczy Centrum Nauki Kopernik przy Wybrzeżu Kościuszkowskim 18, z panelami słonecznymi na dachu.", "The Copernicus Science Centre’s glass-and-steel research lab at Wybrzeże Kościuszkowskie 18, with roof solar panels."],
 	"m11": ["Urząd Dzielnicy Praga-Północ", "Jasny gmach urzędu przy Kłopotowskiego 15.", "The pale district offices at Kłopotowskiego 15."],
 	"m12": ["Szkoła Poligraficzna", "Szkoła na Stawkach z zębatym dachem warsztatów.", "The printing school on Stawki, with a sawtooth workshop roof."],
 	"m13": ["Dobra 32", "Grafitowe apartamenty i sąsiedni biurowiec przy Zajęczej.", "Graphite apartments and their office neighbour on Zajęcza."],
@@ -1799,8 +1803,8 @@ const INFO := {
 			"Wstęgi okien nad wejściem z ulicy Smolnej.",
 			"Ribbon windows above the Smolna entrance."],
 	"smolna_10": ["Smolna 10",
-			"Wysokie skrzydło mieszkalne nad niskim pawilonem.",
-			"A tall residential wing above a low pavilion."],
+			"Blok z zabudowanymi balkonami, a pod nim siłownia z czerwoną dychą.",
+			"Flats with glazed-in balconies over a gym with a big red ten."],
 	"smolna23": ["Smolna 23",
 			"Dom z czarnymi balkonami i tarasem nad przystankiem w Alejach.",
 			"A pale apartment house with black balconies by the bus stop and lawn."],
@@ -1889,8 +1893,8 @@ const INFO := {
 			"Luksusowa kamienica z 2005 roku tuż przy Ogrodzie Saskim: kremowy tynk na miodowym piaskowcu, okrągłe balkony na żelaznych wspornikach i pergola nad łukiem od strony ogrodu.",
 			"A luxury block of 2005 beside the Saxon Garden: cream plaster on honey sandstone, round balconies on iron brackets and a pergola over the arc on the garden side."],
 	"warsztat_mirka": ["Warsztat u Mirka",
-			"Tuning, lakier i kawa z fusami. Na dachu stoi auto, bo „zrobi się”, a na podwórku czekają dwa wyścigowe i jedno na kołkach. Wjedź pod niebieski neon.",
-			"Tuning, paint and coffee with grounds. There's a car on the roof because \"it'll get done\", and in the yard two racers and one on axle stands are waiting. Drive in under the blue neon."],
+			"Trzeci wieżowiec między dwoma prawdziwymi: osiem pięter aut, warsztat z podnośnikami i komis. Jedno auto stoi na dachu, bo „zrobi się”. Wjedź pod różowy neon.",
+			"The third high-rise between two real ones: eight floors of cars, a workshop with lifts and a car lot. One car stands on the roof because \"it'll get done\". Drive in under the pink neon."],
 	"rynek_swieta": ["Święta na Rynku Starego Miasta",
 			"Lodowisko dookoła Syrenki pod parasolem z tysięcy żarówek, krąg drewnianych budek z grzańcem, białe świetlne drzewa i kolorowe bramy. Do 14 lutego.",
 			"An ice rink round the Syrenka under an umbrella of thousands of bulbs, a ring of wooden stalls with mulled wine, white light trees and coloured arches. Until 14 February."],
@@ -2089,16 +2093,21 @@ const PARTS: Array[String] = [
 	"fronts",
 	"jarmark",
 	"karowa",
+	"kaw",
 	"kladka",
+	"mdm",
 	"mirek",
 	"muranow",
 	"niecala",
 	"nowe_miasto",
+	"nowowiejska",
 	"old_town",
 	"plac",
 	"powisle",
 	"powisle2",
 	"powisle3",
+	"dobra55",
+	"pwt",
 	"praga",
 	"praga2",
 	"praga3",
@@ -2973,7 +2982,7 @@ func _find_sites() -> void:
 		_add_site("solec_dom", [sld])
 		if not sites.is_empty() and sites[-1]["key"] == "solec_dom":
 			sites[-1]["skin"] = {"mode": M_MONUMENT, "wall": SLD_WALL, "roof": SLD_ROOF}
-	# F (2026-11-24): Mirek's tuning workshop on the empty plot on Grzybowska (garage.gd's place).
+	# F (2026-11-24): Mirek's tuning workshop, since 2026-12-22 on the empty plot on Emilii Plater (garage.gd's place).
 	# It has a card, so it comes before the first quiet site below (the cards skip quiet sites).
 	_run(&"_find_warsztat_mirka", [])
 	# Rezydencja Opera, Niecała 7 (F, 2026-11-26): a whole model over the mapped outline, with a card.
@@ -3079,6 +3088,10 @@ func _find_sites() -> void:
 	_run(&"_find_row_236", [])
 	_run(&"_find_row_237", [])
 	_run(&"_find_targowa74", [])
+	_run(&"_find_dobra55", [])
+	_run(&"_find_nowowiejska37", [])
+	_run(&"_find_kaw", [])
+	_run(&"_find_pwt", [])
 	_run(&"_find_frascati", [])
 	_run(&"_find_padel_blonia", [])
 	_run(&"_find_zoo_brama", [])
@@ -3619,6 +3632,14 @@ func build(surface, near := Rect2(), only := "") -> void:
 				_run(&"_build_m11", [s])
 			"targowa74":
 				_run(&"_build_targowa74", [s])
+			"dobra55":
+				_run(&"_build_dobra55", [s])
+			"nowowiejska":
+				_run(&"_build_nowowiejska", [s])
+			"kaw":
+				_run(&"_build_kaw", [s])
+			"pwt":
+				_run(&"_build_pwt", [s])
 			"m12":
 				_run(&"_build_m12", [s])
 			"m13":

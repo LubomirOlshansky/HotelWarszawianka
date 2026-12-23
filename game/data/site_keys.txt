@@ -480,6 +480,7 @@ departament
 departament_mecenatu
 desa_unicum
 deski
+dobra55
 dom_chlopa
 dom_dziennikarza
 dom_katolicki_roma
@@ -616,6 +617,7 @@ karowa_14_16
 karowa_20
 karskich
 katakumby
+kaw
 kaweczynska_12
 kaweczynska_depot_front
 kaweczynska_east_north
@@ -786,6 +788,7 @@ nowa_dziekanka
 nowa_kreslarnia
 nowogrodzka31
 nowolipie17b
+nowowiejska
 nowy_swiat15
 nozyce
 ns4a
@@ -1260,6 +1263,7 @@ pw_lotniczy
 pw_mechaniki
 pw_nowy_lotniczy
 pwpw
+pwt
 pzu
 q22
 radisson_coll

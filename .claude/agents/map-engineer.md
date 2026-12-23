@@ -59,7 +59,7 @@ whole map, verify it, and report. You don't spawn other agents.
    both city paths, looked at yourself.
 4. `tools/verify.sh` PASS (traffic, races and jobs use the lane graph); `--ios` at the end.
 5. Bench and vertices within the budget; docs/archive/DEVELOPMENT-full.md "Map data" / "Real roads"
-   and BACKLOG updated (no ROADMAP row).
+   updated; what was fixed and found goes in the change note (`docs/changes/`), not in BACKLOG.
 
 ## Helpers
 
