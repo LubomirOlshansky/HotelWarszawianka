@@ -485,7 +485,7 @@ func _check_glass_mode() -> void:
 	Tiers.overrides = {"lived_in": true}
 	if Tiers.walls(Tiers.LOW) != GpuQuirks.Walls.FULL:
 		problems.append("a walls' shader without rooms was picked with the rooms switched on")
-	if main_src.count("Tiers.walls(quality)") < 3:
+	if main_src.count("Tiers.apply_walls(building_mat, quality)") < 2 or not main_src.contains("GpuQuirks.building_shader(Tiers.walls(quality))"):
 		problems.append("main.gd must pick the walls' shader by level at launch, on the prebuilt city and in _set_quality")
 	Tiers.overrides = {"glass_mode": 2}
 	if Tiers.glass_mode(Tiers.LOW) != 0:

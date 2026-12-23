@@ -227,6 +227,16 @@ static func walls(quality: int) -> GpuQuirks.Walls:
 	return GpuQuirks.Walls.NO_ROOMS
 
 
+## The buildings' material on a level: its shader copy and its switches (main.gd, at launch on the
+## prebuilt city's material and on every level change).
+static func apply_walls(material: ShaderMaterial, quality: int) -> void:
+	if material == null:
+		return
+	GpuQuirks.apply_building_shader(material, walls(quality))
+	material.set_shader_parameter("clutter", 1.0 if value(quality, "house_clutter", true) else 0.0)
+	material.set_shader_parameter("lived_in", 1.0 if value(quality, "lived_in", false) else 0.0)
+
+
 ## The --gfx= flag's text, "key=value,key=value", as overrides: true/false/on/off as bools,
 ## numbers as int or float, msaa as 0/2/4/8 (Viewport.MSAA_*), soft as 0 (hard) to 5
 ## (RenderingServer.SHADOW_QUALITY_*), aniso as 0/2/4/8/16. --gfx=pcf=on trials
