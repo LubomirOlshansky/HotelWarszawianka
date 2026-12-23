@@ -45,6 +45,9 @@ uniform bool blue_bar = false;
 uniform float clouds = 0.18;
 // Pedestrians swing their legs; vehicles leave this at 0.
 uniform float walk = 0.0;
+// rider_models.gd: radians a second of a stride or a pedal stroke. Over 0 the mesh's four shapes are one
+// figure at the quarters of a cycle, and every vertex runs through them (0: the shapes are variants).
+uniform float gait = 0.0;
 // Event flags (event_day.gd, 11 listopada): the cloth (UV.y = 2) ripples in the wind, more the
 // further it is from the pole; every other material leaves this at 0.
 uniform float sway = 0.0;
@@ -86,7 +89,19 @@ void vertex() {
 		instance_bits = int(abs(INSTANCE_CUSTOM.a + 0.5));
 		siren_mode = float((instance_bits & 31) >> 2);
 		shape = (instance_bits & 31) % 4;
-		if (shape > 0) {
+		if (gait > 0.0) {
+			// The one curve of two harmonics through the four keys: a pedal's circle stays a circle.
+			// An alpha of 4 or more under its look's 16s holds the pose.
+			float at = float(INSTANCE_ID) * 1.7 + (mod(INSTANCE_CUSTOM.a, 16.0) < 4.0 ? TIME * gait : 0.0);
+			float c1 = 0.5 * cos(at);
+			float s1 = 0.5 * sin(at);
+			float c2 = 0.25 * cos(2.0 * at);
+			vec4 w = vec4(0.25 + c2 + c1, 0.25 - c2 + s1, 0.25 + c2 - c1, 0.25 - c2 - s1);
+			VERTEX = VERTEX * w.x + CUSTOM0.xyz * w.y + CUSTOM1.xyz * w.z + CUSTOM2.xyz * w.w;
+			NORMAL = normalize(NORMAL * w.x + unpack_normal(CUSTOM0.w) * w.y + unpack_normal(CUSTOM1.w) * w.z
+					+ unpack_normal(CUSTOM2.w) * w.w);
+			shape = 0;
+		} else if (shape > 0) {
 			vec4 m = shape == 1 ? CUSTOM0 : (shape == 2 ? CUSTOM1 : CUSTOM2);
 			VERTEX = m.xyz;
 			NORMAL = unpack_normal(m.w);
