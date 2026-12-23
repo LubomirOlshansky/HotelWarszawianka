@@ -56,6 +56,9 @@ const BUTTER := 25.0
 ## talk at the bottom of the screen.
 const LOOK_DOWN := 15.0
 const LOOK_NEAR := 60.0
+## The first seconds on the rope say how the milk works; within QUIET_R of the bar nobody chats over the hints.
+const HOOKED_HINT := 5.0
+const QUIET_R := 220.0
 
 const TICK := 0.25
 const TALK := Vector2(9.0, 14.0)
@@ -323,14 +326,11 @@ func _hook() -> void:
 	heli.sling = 1.0
 	sling.hook(_cow_at, Cow.TALL)
 	stage = Stage.CARRY
-	_talk_t = 7.0
-	_swing_t = 5.0
+	_talk_t = HOOKED_HINT
+	_swing_t = HOOKED_HINT
 	_beacon.pattern = Beacon.Pattern.SOLID
 	_beacon.recolour(COLOUR)
 	set_target(BAR, false, bar_at, DROP_R)
-	_say(_mucka(), "hook")
-	var t := _w("hooked")
-	hud.toast(str(t[0]), str(t[1]))
 	Access.buzz(30, 0.4)
 	_log("hooked on")
 
@@ -350,7 +350,8 @@ func _carry(dt: float) -> void:
 		hud.cue("ping")
 		_say(SYLWIA, "cream" if now == Product.CREAM else "butter")
 		_log("the milk is %s now (churn %.1f)" % [Product.keys()[now], sling.churn])
-	var hint := _w("hint_bar")
+	# What the flight is about comes first, alone on the screen: she speaks after it.
+	var hint := _w("hooked" if sling.secs < HOOKED_HINT else "hint_bar")
 	if sling.lowering:
 		hint = _w("hint_lower" if sling.too_high(Sling.anchor_of(heli), bar_at) else "hint_hold")
 	elif sling.swing == Sling.Swing.WILD:
@@ -375,24 +376,30 @@ func _chat(dt: float) -> void:
 		_swing_t = SWING_GAP
 		_say(_mucka(), "swing")
 		return
+	if sling.lowering or _flat(_cow_at, bar_at) < QUIET_R:
+		return
 	for s: Array in SIGHTS:
 		if not _seen.has(s[2]) and Vector2(_cow_at.x, _cow_at.z).distance_to(s[0]) < float(s[1]):
 			_seen[s[2]] = true
 			_talk_t = TALK.x
 			_say(_mucka(), s[2])
 			return
-	if _talk_t <= 0.0:
+	if _talk_t <= 0.0 and not _seen.has("hook"):
+		_seen["hook"] = true
+		_talk_t = TALK.x
+		_say(_mucka(), "hook")
+	elif _talk_t <= 0.0:
 		_talk_t = randf_range(TALK.x, TALK.y)
 		_say(SYLWIA if randf() < 0.45 else _mucka(), "")
 
 
-## Mućka's lines come from Mućka, Sylwia's from the helicopter's phone.
+## Every line hangs on Mućka herself: when she goes, what is still waiting to be said goes with her (after ✕ she
+## talked on), and a new line takes the place of the old one instead of queueing over the hints.
 func _say(who: String, t: String) -> void:
-	if dialogue == null:
+	if dialogue == null or _rig.is_empty():
 		return
 	var mucka := who == _mucka()
-	var at := (func() -> Vector3: return _cow_at) if mucka or stage == Stage.RESULT else (func() -> Vector3: return heli.global_position)
-	dialogue.say(at, who, "cow_lift_mucka" if mucka else "cow_lift_sylwia", t, 4.6, colour, 3.2 if mucka else 2.6, t != "")
+	dialogue.say(_rig["root"], who, "cow_lift_mucka" if mucka else "cow_lift_sylwia", t, 4.6, colour, 6.0, t != "")
 
 
 func _set_down() -> void:

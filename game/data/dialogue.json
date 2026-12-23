@@ -9187,7 +9187,7 @@
     ["Muu! Nareszcie klasa biznes.", "Moo! Business class at last.", {"only": "hook"}],
     ["Muu. Poproszę miejsce przy oknie. O, same okna.", "Moo. Window seat, please. Oh, it's all window.", {"only": "hook"}],
     ["Muuu! Ja jestem krowa, nie shaker!", "Mooo! I'm a cow, not a cocktail shaker!", {"only": "swing"}],
-    ["Muuu! Czuję, jak mi się robi śmietana!", "Mooo! I can feel the cream coming!", {"only": "swing"}],
+    ["Muuu! Trzęsie gorzej niż w 175!", "Mooo! This is bumpier than the 175 bus!", {"only": "swing"}],
     ["Muu. Wisła. Największe poidło, jakie widziałam.", "Moo. The Vistula. Biggest trough I've ever seen.", {"only": "river"}],
     ["Muu. Pałac. Tyle pięter i ani jednego pastwiska.", "Moo. The Palace. All those floors and not one meadow.", {"only": "palace"}],
     ["Muu. Stolik na zewnątrz, trawa, bez dressingu.", "Moo. Table outside, grass, no dressing.", {"only": "bar"}],

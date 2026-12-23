@@ -34,9 +34,9 @@ const EXCUSED := 3.0
 const MOVES := 2.0
 ## The most one second of wild swinging adds to `churn` (1.0 at SWING_WILD).
 const CHURN_MOST := 2.0
-## A flight under this much churn is a careful one (the care star): one full-stick start and one let-go
-## stop pass, weaving and zigzags do not (check_sling.gd flies the real helicopter both ways).
-const CAREFUL := 9.0
+## A flight under this much churn is a careful one (the care star): a full-stick start, a let-go stop
+## and one pause on the way pass, weaving and zigzags do not (check_sling.gd flies the real helicopter both ways).
+const CAREFUL := 12.0
 ## The winch: the fastest it pays out and winds in (m/s; it eases off over the ground), and the longest
 ## rope: enough from the cruise height and over a tenement's roof.
 const WINCH := 12.0
