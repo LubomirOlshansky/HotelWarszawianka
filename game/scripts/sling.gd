@@ -43,6 +43,11 @@ const WINCH := 12.0
 const WINCH_IN := 24.0
 const WINCH_TOUCH := 2.0
 const GUIDE := 0.6            ## 1/s, how fast the guide line takes the load to the ring's middle
+const GUIDE_SECS := 0.9       ## s from the winch's start until the guide line pulls with all of it
+## The load waits WAIT_OVER m over the ring until it hangs within WAIT_IN m of the middle: over a roof the
+## helicopter is only a few metres up, and the load came down on whoever stood at the ring's edge.
+const WAIT_OVER := 3.0
+const WAIT_IN := 2.0
 const ROPE_MOST := 70.0
 ## It opens with the helicopter inside the ring and slower than WINCH_SPEED, and shuts only past
 ## WINCH_KEEP times the ring or WINCH_GONE m/s (a thumb's twitch does not wind it back).
@@ -75,6 +80,7 @@ var resting := false
 ## The rope's length now (ROPE, longer while the winch pays out).
 var length := ROPE
 var lowering := false
+var _guide := 0.0
 ## The angle now (rad), the seconds since the hook, and the shaking so far.
 var angle := 0.0
 var secs := 0.0
@@ -184,6 +190,7 @@ func hook(at: Vector3, height: float) -> void:
 	attached = true
 	resting = true
 	lowering = false
+	_guide = 0.0
 	_paint()
 	visible = true
 
@@ -217,8 +224,8 @@ func step(dt: float, anchor: Vector3, anchor_v: Vector3, ring := Vector3.INF, ri
 	_winch(dt, anchor, anchor_v, ring, ring_r)
 	var from := anchor
 	if lowering:
-		# A guide line: the more rope is out, the nearer the ring's middle the load hangs.
-		var k := clampf((length - ROPE) / ROPE, 0.0, 1.0)
+		# A guide line: the longer it lowers, the nearer the ring's middle the load hangs.
+		var k := _guide
 		from.x = lerpf(anchor.x, ring.x, k)
 		from.z = lerpf(anchor.z, ring.z, k)
 		var pull := 1.0 - exp(-GUIDE * k * dt)
@@ -266,11 +273,14 @@ func _winch(dt: float, anchor: Vector3, anchor_v: Vector3, ring: Vector3, ring_r
 	var speed := Vector2(anchor_v.x, anchor_v.z).length()
 	var off := Vector2(anchor.x - ring.x, anchor.z - ring.z).length() if ring != Vector3.INF else INF
 	lowering = off <= ring_r * (WINCH_KEEP if lowering else 1.0) and speed <= (WINCH_GONE if lowering else WINCH_SPEED)
+	_guide = clampf(_guide + (dt if lowering else -dt) / GUIDE_SECS, 0.0, 1.0)
 	if not lowering:
 		length = maxf(ROPE, length - WINCH_IN * dt)
 	elif not resting:
 		# Never more rope than the load pulls: a slack rope would drop it straight down, past the guide line.
-		var more := length + clampf((p.y - tall - ring.y) * 1.5, WINCH_TOUCH, WINCH) * dt
+		var foot := p.y - tall - ring.y
+		var beside := Vector2(p.x - ring.x, p.z - ring.z).length() > WAIT_IN
+		var more := length + (clampf((foot - WAIT_OVER) * 1.5, 0.0, WINCH) if beside else clampf(foot * 1.5, WINCH_TOUCH, WINCH)) * dt
 		length = clampf(p.distance_to(anchor) + 0.6, length, minf(more, ROPE_MOST))
 
 

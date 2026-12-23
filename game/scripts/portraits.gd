@@ -17,8 +17,8 @@ const ALIAS := {"kuba": "kuba_padel", "sierzant": "sierzant_bogdan", "straznik":
 		"kebabulo": "mrozulo", "barman": "barman_kuba"}  # F 2026-11-26: Kebabulo everywhere on screen; his art file keeps the old id
 ## First words that are not a name on their own: the file key is this word and the next ("Janusz z Paszatem" ->
 ## pani_halina, "Pan Kołek" -> pan_kolek, "Bulwar Bartek" -> bulwar_bartek, "Dr Bernard" -> dr_bernard,
-## "Lord Hector" -> lord_hector; the Łuber passengers' faces, 2026-11-27).
-const TITLES := ["pan", "pani", "bulwar", "dr", "lord"]
+## "Lord Hector" -> lord_hector, "Młody Pyza" -> mlody_pyza; the Łuber passengers' faces, 2026-11-27).
+const TITLES := ["pan", "pani", "bulwar", "dr", "lord", "mlody"]
 
 ## Speakers that are not a person (the sat-nav, a lift, the player, a crowd): their lines keep the
 ## name only, no face. Compared on `key` (first word, plain, lower case).

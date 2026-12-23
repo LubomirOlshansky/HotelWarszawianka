@@ -303,8 +303,8 @@ var crawl_group := ""
 var crawl_log := false
 ## THE TAPCZAN (tapczan.gd): --tapczan=0|in|taps|pong|drunk, --tapczan-log.
 var tapczan_flag := ""
-## The flying cow (cow_lift.gd): --cow=call (Sylwia rings), --cow=fly (taken, near the beach), --cow=carry (hooked on),
-## --cow=bar (over the bar), --cow=0 (none); --cow-log.
+## The flying cow (cow_lift.gd): --cow=call (Młody Pyza rings), --cow=fly (taken, near the beach), --cow=carry (hooked on),
+## --cow=roof (over the roof of the video), --cow=0 (none); --cow-log.
 var cow_flag := ""
 var cow_log := false
 ## The late striker (striker_lift.gd): --striker=call (Halina rings), --striker=fly (taken, near the club), --striker=carry

@@ -462,7 +462,7 @@ func _rivals(f: Dictionary) -> void:
 func _heli(f: Dictionary) -> void:
 	_expect((_tab(QuestBook.tabs(f), "heli")["items"] as Array).is_empty(), "no HELIKOPTER before a mission of it is open")
 	var g := f.duplicate(true)
-	var def := {"id": "cow", "pl": "Krowa", "en": "Cow", "who": ["Sylwia", "Sylwia"], "call": func() -> bool: return true}
+	var def := {"id": "cow", "pl": "Krowa", "en": "Cow", "who": ["Młody Pyza", "Młody Pyza"], "call": func() -> bool: return true}
 	var shut := def.duplicate()
 	shut["shown"] = func() -> bool: return false
 	g["stories"] = (f["stories"] as Array) + QuestBook.story_facts([shut], [12.0, 3], {})

@@ -2,16 +2,16 @@
 
 importer="texture"
 type="CompressedTexture2D"
-uid="uid://cmvjyf46ajpm"
-path="res://.godot/imported/sylwia.png-c85d6cb8e26f4f25bfa6b25d12f9915a.ctex"
+uid="uid://cm00cg8rqt7tj"
+path="res://.godot/imported/mlody_pyza.png-6c8d40921f904b96acde86c493f972d0.ctex"
 metadata={
 "vram_texture": false
 }
 
 [deps]
 
-source_file="res://art/portraits/sylwia.png"
-dest_files=["res://.godot/imported/sylwia.png-c85d6cb8e26f4f25bfa6b25d12f9915a.ctex"]
+source_file="res://art/portraits/mlody_pyza.png"
+dest_files=["res://.godot/imported/mlody_pyza.png-6c8d40921f904b96acde86c493f972d0.ctex"]
 
 [params]
 
@@ -23,7 +23,7 @@ compress/rdo_quality_loss=0.0
 compress/hdr_compression=1
 compress/normal_map=0
 compress/channel_pack=0
-mipmaps/generate=true
+mipmaps/generate=false
 mipmaps/limit=-1
 roughness/mode=0
 roughness/src_normal=""

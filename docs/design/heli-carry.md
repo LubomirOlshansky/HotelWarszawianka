@@ -28,20 +28,25 @@ ground because they forgot ▲.
 
 ## 2. The cow: `game/scripts/cow_lift.gd` (story `cow`, an activity of the kit)
 
-1. **Start.** KROWA 2.0's founder, Sylwia, phones by the pacer's clock, or the player picks it in QUESTS. Only once
+The story changed on 23 Dec (F: the milk inspector was too generic; "he needs the cow for a music video"). Build 23
+has the first one: Sylwia of KROWA 2.0, an inspector, milk, cream and butter, a ring on Żelazna.
+
+1. **Start.** Młody Pyza, a rapper from Praga named after the dumplings of Bazar Różyckiego (invented, no real
+   artist), phones by the pacer's clock, or the player picks it in QUESTS. Only once
    the helicopter is open (as Bartek's chapter): `shown`, `ready` and `ring()` all ask it. **Its place** (F
    2026-12-23): a friend's side mission, not a story chapter, in the HELIKOPTER group of QUESTS (`HELI_LINES`),
    between ZLECENIA and WYŚCIGI, where every mission flown with a load stands. The group comes with the first one open.
-2. **The ask.** The bar's sign promises milk straight from the cow. An inspector comes today to see the
-   cow. There is no cow: Mućka is on the Poniatówka beach and is not coming on foot.
+2. **The ask.** Everything for his video "Krowa na dachu" is set up on a roof except the star: Mućka is on the
+   Poniatówka beach. She has the day off.
 3. **Pickup.** The helicopter takes off, the ring is on the open sand (1204, -322), Mućka lies on a towel with
    sunglasses. The tow's own hook rule: low and slow over her for 0.8 s.
-4. **The flight**, 3.4 km over the river, past the Palace, about 2 minutes. She hangs in a padded harness,
-   legs paddling, chewing. The status bar fills with the churn: MLEKO, then ŚMIETANKA (12), then MASŁO (25).
-   She says a short line at the lift, over the river, by the Palace and on a wild swing; no other talk (F: too much text). She is never hurt or scared.
-5. **Set-down** on the street corner by the zebra, 50 m from the bar's door: the one spot near it that neither
-   the towers nor the square's trees hide from a helicopter coming from the river. No lane is blocked.
-6. **Result.** Milk 320 zł, cream 270, butter 220, +60 under 165 s, 30 respect. Three stars = gold.
+4. **The flight**, 2.8 km over the river and the centre, about 2 minutes. She hangs in a padded harness, legs
+   paddling, chewing. The status bar fills with the churn: her mood goes from chilled to dizzy (12) to wild (25).
+   She says a short line at the lift, over the river, over the centre and on a wild swing; no other talk (F: too much text). She is never hurt or scared.
+5. **Set-down** on the roof of Chałubińskiego 8 (-1358, 857), 140 m up: flat and bare for 28 m across, nothing taller
+   within 125 m, the Palace behind it. The helicopter's own auto-lift takes it over the roof with the load. The crew
+   (`clip_crew.gd`: Pyza, Vika with the camera, the set) waves; the view comes in; for 3.5 s they film, then the card.
+6. **Result.** Chilled 320 zł, dizzy 270, wild 220, +60 under 140 s, 30 respect. Three stars = gold.
    Nothing new is saved (the later hard version can add it).
 
 Drawn only on a run: six parts in the shared actor material (body with harness, head, jaw, two leg pairs,
@@ -52,10 +57,10 @@ tail), the beach towel, the rope and the ring.
 - `activity.gd`: `load_words()` (why the helicopter may not land) and `needs_heli()`; `activities.gd` asks the
   running one, and main.gd's landing block and helicopter hint ask the director.
 - Clock and hours in `pacing.json` "cow_lift"; words in `dialogue.json` group "cow_lift"; questline through
-  `story_def`; `quest_book.gd` icon row and `HELI_LINES`; flags `--cow=call|fly|carry|bar|0`, `--cow-log`.
+  `story_def`; `quest_book.gd` icon row and `HELI_LINES`; flags `--cow=call|fly|carry|roof|0`, `--cow-log`.
 - Checks: `check_sling.gd` (the rules, the real helicopter's flights, winch only in the ring, helicopter
   height untouched, walls) and `check_cow_lift.gd` (the whole run on the fakes; pickup and drop on the real
-  map: dry, flat, clear of roofs). `check_ev_tow.gd` keeps its cases on the moved rules.
+  map: open sand, the whole ring on the tower's own roof). `check_ev_tow.gd` keeps its cases on the moved rules.
 
 ## 4. Order
 
