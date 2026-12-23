@@ -372,7 +372,21 @@ func _rh_front(h: Dictionary, q: PackedVector2Array) -> void:
 	# The gutter board and the pipe between two houses.
 	kit_ledge(0.0, w, eave - 0.32, 0.32, trim.lerp(col, 0.25), 0.3)
 	_kbox(w - 0.1, w + 0.02, 0.0, 0.14, g, eave - 0.32, RH_PIPE)
-	_rh_windows(h, w, trim, frame)
+	# The window rows, all kit windows.
+	var hw: float = h["hw"]
+	var rows: Array = h["rows"]
+	for r in rows.size():
+		var top_row: bool = r == rows.size() - 1
+		kit_face(0.03 if h.has("top_floor") and top_row else 0.0)
+		for x: float in h["x"]:
+			var head := Head.LINTEL if r == 0 else Head.NONE
+			if h.get("head", "") == "seg" and not top_row:
+				head = Head.SEGMENTAL
+			if h.get("arched_top", false) and top_row:
+				head = Head.ARCH
+			kit_tenement_window(x * w, float(rows[r][0]), float(rows[r][1]), hw, frame, trim, head, RH_GLASS,
+					Bars.CROSS if hw > 0.6 else Bars.TEE)
+	kit_face(0.0)
 	kit_face(0.03)
 	for o: Array in h["ground"]:
 		_rh_opening(o, w, trim, frame)
@@ -395,22 +409,6 @@ func _rh_plinth(ground: Array, w: float, col: Color) -> void:
 			_kquad(from, gap[0], _g - 0.3, _g + 0.55, 0.055, col)
 		from = maxf(from, gap[1])
 
-
-func _rh_windows(h: Dictionary, w: float, trim: Color, frame: Color) -> void:
-	var hw: float = h["hw"]
-	var rows: Array = h["rows"]
-	for r in rows.size():
-		var top_row: bool = r == rows.size() - 1
-		kit_face(0.03 if h.has("top_floor") and top_row else 0.0)
-		for x: float in h["x"]:
-			var head := Head.LINTEL if r == 0 else Head.NONE
-			if h.get("head", "") == "seg" and not top_row:
-				head = Head.SEGMENTAL
-			if h.get("arched_top", false) and top_row:
-				head = Head.ARCH
-			kit_tenement_window(x * w, float(rows[r][0]), float(rows[r][1]), hw, frame, trim, head, RH_GLASS,
-					Bars.CROSS if hw > 0.6 else Bars.TEE)
-	kit_face(0.0)
 
 
 ## A ground-floor opening: "a" an arched gate, "p" the same in a carved stone portal, "d" a door,
