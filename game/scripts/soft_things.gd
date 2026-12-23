@@ -42,6 +42,9 @@ extends Node
 ## `debris` (the looks row's: metal, wood, sheet, leaf; the soft list's "mats") in the palette's
 ## "debris" table (Solidity.debris_colour).
 ##
+## The loose boxes (loose_boxes.gd, `boxes`): a street scene's cartons (pavement_scenes.gd), stepped here with the
+## car's box whether or not the fences are soft; their thumps go out as an `impact` of kind `box`.
+##
 ## `no_soft` on (main.gd: Settings → Łamliwe płoty off, the default since 2026-11-14, or `--no-soft`):
 ## nothing is swept, and every loaded sector's soft lines collide: TD-26, the sector carries their
 ## colliders ready (map_builder.gd `_soft_bodies`, `SoftHard_<class>` bodies on, the very faces of
@@ -87,7 +90,9 @@ const Solidity := preload("res://scripts/solidity.gd")
 const CityBarriers := preload("res://scripts/city_barriers.gd")
 const MapBuilder := preload("res://scripts/map_builder.gd")
 const LaneGraph := preload("res://scripts/lane_graph.gd")
+const InstanceBuffers := preload("res://scripts/instance_buffers.gd")
 const CollideRules := preload("res://scripts/collide_rules.gd")
+const LooseBoxes := preload("res://scripts/loose_boxes.gd")
 
 ## The cell hash's cell (m).
 const CELL := 8.0
@@ -159,6 +164,8 @@ var contacts: RefCounted
 ## Nothing breaks; loaded sectors get their soft lines' colliders back (set before the first sector,
 ## then through `set_soft`).
 var no_soft := false
+## A street scene's cartons (loose_boxes.gd).
+var boxes: LooseBoxes
 ## Microseconds spent making a sector's fences hard (on the main thread when a sector comes in with
 ## the fences hard, or at a toggle; TD-26: a layer flip on the builder's bodies, `harden` only for a
 ## sector without them), for the bench and the check.
@@ -269,6 +276,12 @@ var _cars_gen := 0
 func _ready() -> void:
 	# After the car's own step (car.gd runs at the default 0): its motion this frame is done.
 	process_physics_priority = 100
+	boxes = LooseBoxes.new()
+	boxes.name = "LooseBoxes"
+	boxes.ground_at = func(x: float, z: float) -> float: return float(ground_at.call(x, z)) if ground_at.is_valid() else 0.0
+	boxes.knocked.connect(func(at: Vector3, gain: float, by_car: bool) -> void:
+		impact.emit("thump_soft", &"box", at, gain, 12 if by_car else 0, 0.15))
+	add_child(boxes)
 
 
 ## A sector is in (the streamer's sector_ready, twice per sector: once is enough): its soft list
@@ -291,6 +304,7 @@ func add_sector(root: Node3D) -> void:
 
 ## Install a place's parked cars after either city path opens. The same parked faces, metadata
 ## and MultiMesh slots drive the settings toggle, pushes and returns as for the map's parked rows.
+## Pass the full custom colour through, including the ordinary parked preset or the patrol's mode.
 func add_parked(spots: Array[Transform3D], mesh: Mesh, material: Material, paints: Array[Color] = []) -> void:
 	if spots.is_empty():
 		return
@@ -304,8 +318,12 @@ func add_parked(spots: Array[Transform3D], mesh: Mesh, material: Material, paint
 	var mm := MultiMesh.new()
 	mm.transform_format = MultiMesh.TRANSFORM_3D
 	mm.use_custom_data = not paints.is_empty()
+	if mm.use_custom_data:
+		InstanceBuffers.prepare(mm)
 	mm.mesh = mesh
 	mm.instance_count = spots.size()
+	if mm.use_custom_data:
+		InstanceBuffers.whiten(mm)
 	var rows := PackedFloat64Array()
 	for i in spots.size():
 		var at := spots[i]
@@ -599,6 +617,9 @@ func step(dt: float) -> void:
 		_repair_tick()
 	if not _sliding.is_empty():
 		_slide_cars(dt)
+	if boxes != null and boxes.active():
+		var on_road := car != null and is_instance_valid(car) and car.collision_mask != 0
+		boxes.step(dt, car if on_road else null, _half() if on_road else HALF)
 	if car == null or not is_instance_valid(car) or no_soft:
 		_have_prev = false
 		return
@@ -1061,10 +1082,14 @@ func _show(p: Parked) -> void:
 	var mm := p.mm
 	if mm == null or p.slot >= mm.instance_count:
 		return
+	var xf := p.xf
 	if p.hidden:
-		mm.set_instance_transform(p.slot, Transform3D(Basis.from_scale(Vector3(0.001, 0.001, 0.001)), p.bay.origin - Vector3(0, 20.0, 0)))
-	else:
-		mm.set_instance_transform(p.slot, p.xf)
+		xf = Transform3D(Basis.from_scale(Vector3(0.001, 0.001, 0.001)), p.bay.origin - Vector3(0, 20.0, 0))
+	_set_parked_slot_transform(mm, p.slot, xf)
+
+
+func _set_parked_slot_transform(mm: MultiMesh, slot: int, xf: Transform3D) -> void:
+	mm.set_instance_transform(slot, xf)
 
 
 ## The MultiMesh drawing `p` (its tile's, under its sector root; null when there is none).
@@ -1161,6 +1186,30 @@ func overlaps_car_box(pose: Transform3D, size: Vector3) -> bool:
 		var y := p.xf.origin.y
 		if bottom <= y + CAR_HIGH and top >= y and polys_meet(hull, box_of(p.xf, CAR_HALF)):
 			return true
+	return false
+
+
+## A fence or hedge line crosses the box, broken or not, collider or not.
+func overlaps_soft_line(pose: Transform3D, size: Vector3) -> bool:
+	var hull := box_of(pose, Vector2(size.x, size.z) * 0.5)
+	var bounds := Rect2(hull[0], Vector2.ZERO)
+	for corner: Vector2 in hull:
+		bounds = bounds.expand(corner)
+	var c0 := Vector2i((bounds.position / CELL).floor())
+	var c1 := Vector2i((bounds.end / CELL).floor())
+	var bottom := pose.origin.y - size.y * 0.5
+	var top := pose.origin.y + size.y * 0.5
+	for sec: Dictionary in _sectors.values():
+		var cells: Dictionary = sec["cells"]
+		var segs: PackedFloat64Array = sec["soft"]["segs"]
+		for cz in range(c0.y, c1.y + 1):
+			for cx in range(c0.x, c1.x + 1):
+				for s: int in cells.get(Vector2i(cx, cz), []):
+					var o := s * CityBarriers.SOFT_STRIDE
+					var foot := minf(segs[o + 5], segs[o + 6])
+					if bottom <= maxf(segs[o + 5], segs[o + 6]) + segs[o + 8] and top >= foot \
+							and clip(Vector2(segs[o + 1], segs[o + 2]), Vector2(segs[o + 3], segs[o + 4]), hull).x >= 0.0:
+						return true
 	return false
 
 

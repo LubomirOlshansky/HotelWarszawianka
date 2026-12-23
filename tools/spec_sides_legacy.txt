@@ -16,7 +16,6 @@ arkada.md
 arkadia.md
 arte_praga.md
 artes_liberales.md
-asp37.md
 astoria.md
 atelier.md
 atelier_residence.md
@@ -124,18 +123,15 @@ dzielnica19.md
 dziennikarstwa.md
 elektrownia.md
 elzbietanki.md
-eon41.md
 faustyna_klasztor.md
 feniks.md
 filharmonia.md
 filtry.md
-flisac.md
 florian.md
 foksal.md
 forest.md
 fort_legionow.md
 franciszkanki_piwna.md
-galeria_wilenska.md
 gbc.md
 generation_park_xz.md
 gfk_polonia.md
@@ -175,7 +171,6 @@ itb.md
 jablkowscy.md
 jacek.md
 jagiellonska_lyceum.md
-jagiellonska_plebania.md
 jagiellonska_praga_i.md
 jagiellonska_tenements_east.md
 jagiellonska_tenements_west.md
@@ -527,7 +522,6 @@ targowa_west_83.md
 teatr.md
 teatr_polski.md
 teppera_duckerta.md
-teresy.md
 tides.md
 torwar.md
 torwar2.md

@@ -73,10 +73,12 @@ const TABLE: Array[Dictionary] = [
 			"solo": ["resort"]},
 	{"key": "bankowy_east_strip", "script": preload("res://scripts/bankowy_east_strip.gd"), "node": "BankowyEastStrip", "tris": 6400, "own": 0,
 			"solo": ["bankowy_east"]},
+	{"key": "wilenski_square", "script": preload("res://scripts/wilenski_square.gd"), "node": "WilenskiSquare", "tris": 11500, "own": 0},
 	{"key": "blekitny_plaza", "script": preload("res://scripts/blekitny_plaza.gd"), "node": "BlekitnyPlaza", "tris": 6400, "own": 0,
 			"solo": ["blekitny"]},
 	{"key": "mdm_square", "script": preload("res://scripts/mdm_square.gd"), "node": "MdmSquare", "tris": 2400, "own": 0,
 			"solo": ["mdm"]},
+	{"key": "praga_campfire", "script": preload("res://scripts/praga_campfire.gd"), "node": "PragaCampfire", "tris": 2000, "own": 1},
 	{"key": "deska_garden", "script": preload("res://scripts/deska_garden.gd"), "node": "DeskaGarden", "tris": 1230, "own": 0,
 			"solo": ["deski"]},
 	# The fronts study (front_kit.gd): built only with --front-study (`study` rows wait for their flag).
