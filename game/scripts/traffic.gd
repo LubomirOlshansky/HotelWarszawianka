@@ -4844,8 +4844,8 @@ func _drive(d: Driver, dt: float) -> void:
 			# chanced a red into the box: each waits for the other) goes after KNOT_BOX_WAIT, not 8 s
 			# (the first race's Low-traffic run stood 10.5 s at Emilii Plater x Świętokrzyska, 4 Dec 2026).
 			var give_up := d.race_cross_wait if racer else (KNOT_BOX_WAIT if d.in_conn and gap == out_gap else 8.0)
-			if d.cross_wait > give_up and lorries.out > 0 and d.cross_wait < Lorries.PATIENCE and lorries.between(d):
-				pass  # nobody drives through a lorry, or a lorry through a car: the light will change
+			if d.cross_wait > give_up and not racer and lorries.out > 0 and d.cross_wait < Lorries.PATIENCE and lorries.between(d):
+				pass  # nobody drives through a lorry, or a lorry through a car: the light will change (a racer has its own rule)
 			elif d.cross_wait > give_up:
 				d.cross_ignore = 3.0
 				_trace(d, &"cross_ignore")
