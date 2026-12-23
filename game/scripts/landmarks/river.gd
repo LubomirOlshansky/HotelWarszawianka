@@ -3435,6 +3435,9 @@ func _find_bulwar_dress() -> void:
 		if kind == "pavilion" and BULWAR_PAW_BOX.has_point(c):
 			paws.append(q)
 			continue
+		# The four bars on the boulevard's lawn are `bulwar_syrenka_bary`'s, not containers as well.
+		if BS_BARS.any(func(b: Array) -> bool: return Geometry2D.is_point_in_polygon(b[0], q)):
+			continue
 		for i in BULWAR_BAR_BOXES.size():
 			if (BULWAR_BAR_BOXES[i] as Rect2).has_point(c) and kind in ["pavilion", "service", "yes"]:
 				bars.append([i, q])
@@ -6174,7 +6177,8 @@ func _build_bulwar_syrenka_bary(site: Dictionary) -> void:
 			# The lit serving hatch, a dark counter under it.
 			_lbox(0.0, sd * (hv + 0.03), hu * 0.55, 0.05, g + 1.05, g + 2.1, Color("#ffd08a"), M_PAVILION)
 			_lbox(0.0, sd * (hv + 0.2), hu * 0.6, 0.22, g + 0.9, g + 1.02, Color("#3c2f28"), M_STONE)
-		_collide(zone[i])
+		# The drawn cabin, not OSM's outline: two of the outlines have notches a car's nose went into.
+		_collide(_rect(0.0, 0.0, hu, hv))
 	var k := 0
 	for t: Vector2 in [Vector2(680.4, -561.6), Vector2(677.6, -558.8), Vector2(682.6, -558.4), Vector2(674.6, -574.0), Vector2(684.6, -570.6),
 			Vector2(690.8, -549.6), Vector2(694.6, -541.2), Vector2(697.6, -538.0), Vector2(698.8, -541.6), Vector2(707.8, -545.4)]:
