@@ -1,2 +1,0 @@
-part: 3
-| 22zzszprotka2 | Run the experimental boat race (DEV flag `--boat-race=v2`, or the v2 build F plays) on the iPhone and the A56: tap the lightning on a straight, tap again in the air off the first ramp, take the gold arch under Poniatowski, race Szymek out of the last bridge | the next gate or its edge arrow is always visible (also under bridge decks and after a miss), the gold wedges read at speed, an air tap spins the boat and never spends charge, the frame holds (draw calls within +10 of the old race) | #1786 |

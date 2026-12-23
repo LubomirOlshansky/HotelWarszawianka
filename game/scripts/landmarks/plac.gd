@@ -2466,7 +2466,18 @@ const PREZ_PLAQUE := Color("#f3ead6")
 const PREZ_FLAG_WHITE := Color("#f2f2f2")
 const PREZ_FLAG_RED := Color("#c8102e")
 const PREZ_FRONT_U := 94.0
-const PREZ_STATUE_U := 70.0
+const PREZ_STATUE_U := 75.0
+## The line of the hedge between the paved court and the monument's square (3D view, 2026-12-22).
+const PREZ_FENCE_U := 57.0
+const PREZ_PATINA := Color("#74877b")
+const PREZ_GLAZING := Color("#a3bab2")
+const PREZ_DOME := Color("#e3e3dc")
+const PREZ_DOME_RIB := Color("#cfd2cd")
+const PREZ_FLAT_ROOF := Color("#6f7272")
+const PREZ_SLABS: Array[Color] = [Color("#cfcabe"), Color("#c7c2b6"), Color("#d4d0c5")]
+const PREZ_SQUARE: Array[Color] = [Color("#c6c3ba"), Color("#cbc8bf"), Color("#c1beb5")]
+const PREZ_SEAM := Color("#8d887d")
+const PREZ_DOME_AT := Vector2(-18.0, -31.5)
 const PREZ_WING_EAVE := 10.5
 const PREZ_WING_RISE := 4.2
 const PREZ_BAY := 3.6
@@ -2490,8 +2501,12 @@ func _build_prezydencki(site: Dictionary) -> void:
 	var court := _w(40.0, 0.0)
 	_g = map.terrain_height(court.x, court.y)
 	_mode = M_STONE
+	_prez_ground()
 	_prez_main()
 	_prez_annex()
+	_prez_links()
+	_prez_dome_pavilion()
+	_prez_garden_gallery()
 	_prez_risalit()
 	_prez_wing(84.0, -40.5, -25.5, -25.5)
 	_prez_wing(88.0, 23.0, 40.0, 23.0)
@@ -2540,43 +2555,51 @@ func _prez_footing(from: Vector2, to: Vector2) -> float:
 	return low
 
 
-## Three floors and an attic above the main block's rusticated base, under a broad hipped top.
+## Three floors and a deep white attic above the rusticated base, under a green hipped roof. The
+## block is only as wide as the court: the low links and the dome pavilion stand beside it.
 func _prez_main() -> void:
-	var ring := _urect(-25.0, 0.0, -41.0, 42.0)
+	var ring := _urect(-25.0, 0.0, -24.0, 25.0)
 	var from := _w(0.0, 42.0)
 	var to := _w(0.0, -41.0)
 	kit_front(from, to)
-	# Fifteen bays per side fit between the risalit and the outer end. The panes share sill courses.
-	for span: Vector2 in [Vector2(0.0, 28.0), Vector2(56.0, 83.0)]:
-		var visible := Vector2(19.0, 28.0) if span.x == 0.0 else Vector2(56.0, 67.5)
-		kit_bands(visible.x, visible.y, _g, _g + 4.0, 0.98, PREZ_BASE)
+	# The visible bays each side of the risalit (front u = 42 - v). The panes share sill courses.
+	for span: Vector2 in [Vector2(17.0, 28.0), Vector2(56.0, 66.0)]:
+		kit_bands(span.x, span.y, _g, _g + 4.0, 0.98, PREZ_BASE)
 		var bays: Array[float] = []
-		var exposed: Array[float] = []
-		for i in 15:
-			var u := lerpf(span.x, span.y, (i + 0.5) / 15.0)
-			bays.append(u)
-			if u >= visible.x and u <= visible.y:
-				exposed.append(u)
-		kit_panes(exposed, [_g + 1.0], 0.95, 2.1, PREZ_ARCH, 0.075)
-		kit_panes(exposed, [_g + 4.55], 1.05, 2.7, PAL_GLASS_DARK)
-		kit_panes(exposed, [_g + 8.0], 1.05, 2.2, PAL_GLASS_DARK)
+		var count := floori((span.y - span.x) / 1.85)
+		for i in count:
+			bays.append(lerpf(span.x, span.y, (i + 0.5) / count))
+		kit_panes(bays, [_g + 1.0], 0.95, 2.1, PREZ_ARCH, 0.075)
+		kit_panes(bays, [_g + 4.55], 1.05, 2.7, PAL_GLASS_DARK)
+		kit_panes(bays, [_g + 8.0], 1.05, 2.2, PAL_GLASS_DARK)
 		kit_panes(bays, [_g + 10.95], 1.0, 1.75, PAL_GLASS_DARK)
 		kit_panes(bays, [_g + 13.55], 0.85, 0.95, PAL_GLASS_DARK)
-		for sill: float in [4.35, 7.8]:
-			kit_ledge(visible.x, visible.y, _g + sill, 0.13, PREZ_WALL)
-		for sill: float in [10.75, 13.35]:
+		for sill: float in [4.35, 7.8, 10.75, 13.35]:
 			kit_ledge(span.x, span.y, _g + sill, 0.13, PREZ_WALL)
-		var pilaster := 22.4 if span.x == 0.0 else 61.4
+		var pilaster := 22.4 if span.x < 28.0 else 61.4
 		kit_pilaster(pilaster, _g + 4.18, _g + 13.21, PREZ_WALL, 0.42, 0.16)
 		kit_face(0.14)
-		kit_attic(span.x + 0.16, span.y - 0.1, _g + 15.5, PREZ_WALL, 1.0, Attic.WALL)
+		kit_attic(span.x + 0.16, span.y - 0.1, _g + 15.5, PREZ_WALL, 2.0, Attic.WALL)
 		kit_face(0.0)
 	_prez_frame()
 	_prez_masonry(ring, 4.0, 15.5, [1])
 	kit_cornice_ring(ring, _g + 15.05, PREZ_WALL, 0.45, 0.4)
-	_prez_roof(ring, _rect(-12.5, 0.5, 7.0, 35.5), _g + 15.5, _g + 20.5, PREZ_ROOF)
-	for v: float in [-21.0, 24.0]:
-		_lbox(-15.0, v, 0.4, 0.75, _g + 20.49, _g + 21.25, PREZ_ROOF.lightened(0.12))
+	_prez_roof(ring, _rect(-12.5, 0.5, 0.6, 14.0), _g + 15.5, _g + 20.5, PREZ_PATINA)
+	for v: float in [-9.0, 11.0]:
+		_lbox(-12.5, v, 0.5, 0.9, _g + 20.3, _g + 21.5, PREZ_WALL)
+	# Skylights lie in the south hip, which rises 5 m from v -24 to the ridge's end at v -13.5.
+	for u: float in [-16.0, -12.5, -9.0]:
+		var lo := _g + 15.5 + 5.0 * 2.5 / 10.5 + 0.09
+		var hi := _g + 15.5 + 5.0 * 4.3 / 10.5 + 0.09
+		_quad(_prez_point(u - 0.8, -21.5, lo), _prez_point(u + 0.8, -21.5, lo),
+				_prez_point(u + 0.8, -19.7, hi), _prez_point(u - 0.8, -19.7, hi), Vector3.UP, PAL_GLASS_DARK)
+	# The two end bays stand forward on the garden side, each under its own low hip.
+	for v: Vector2 in [Vector2(14.0, 25.0), Vector2(-24.0, -15.0)]:
+		var bay := _urect(-26.5, -24.9, v.x, v.y)
+		_prism(bay, _prez_footing(bay[0], bay[3]), _g + 15.5, PREZ_WALL, Color(0, 0, 0, 0), M_MONUMENT)
+		kit_cornice_ring(bay, _g + 15.0, PREZ_WALL, 0.45, 0.3)
+		_prez_roof(bay, _rect(-25.6, (v.x + v.y) * 0.5, 0.1, 1.5), _g + 15.5, _g + 17.0, PREZ_PATINA)
+		_collide(bay)
 
 
 ## The low garden annex joins the south end of the main block under its own hip.
@@ -2584,7 +2607,138 @@ func _prez_annex() -> void:
 	var ring := _urect(-25.0, -14.0, 42.0, 50.0)
 	_prism(ring, _prez_footing(ring[3], ring[0]), _g + 12.0, PREZ_WALL, Color(0, 0, 0, 0), M_MONUMENT)
 	kit_cornice_ring(ring, _g + 11.6, PREZ_WALL, 0.4, 0.3)
-	_prez_roof(ring, _rect(-19.5, 46.0, 1.65, 0.15), _g + 12.0, _g + 15.0, PREZ_ROOF)
+	_prez_roof(ring, _rect(-19.5, 46.0, 1.65, 0.15), _g + 12.0, _g + 15.0, PREZ_PATINA)
+
+
+## The court's pale stone slabs in their grid and the lighter square round the monument, laid on
+## the ground. They are unlit at night and give no roof for the helicopter.
+func _prez_ground() -> void:
+	var flood := _flood
+	var no_roof := _no_roof
+	_flood = false
+	_no_roof = true
+	_prez_slabs(Rect2(1.3, -25.3, 52.0, 48.2), Vector2(4.0, 3.0), PREZ_SLABS)
+	# Beside the hedge strip (v -15..13) the paving runs on to the square.
+	_prez_slabs(Rect2(53.3, -25.3, 8.0, 10.0), Vector2(4.0, 5.0), PREZ_SLABS)
+	_prez_slabs(Rect2(53.3, 13.0, 8.0, 9.9), Vector2(4.0, 5.0), PREZ_SLABS)
+	_prez_slabs(Rect2(61.3, -25.3, 30.0, 48.2), Vector2(5.0, 6.0), PREZ_SQUARE)
+	# The monument stands on a low two-step platform.
+	var at := _w(PREZ_STATUE_U, 0.0)
+	var y: float = map.terrain_height(at.x, at.y)
+	_lbox(PREZ_STATUE_U, 0.0, 7.6, 7.6, y - 0.4, y + 0.17, PREZ_SQUARE[2])
+	_lbox(PREZ_STATUE_U, 0.0, 6.2, 6.2, y + 0.17, y + 0.26, PREZ_SLABS[2])
+	_flood = flood
+	_no_roof = no_roof
+
+
+## A rectangle (u, v) of slabs of about `cell`, each with a seam along two of its sides.
+func _prez_slabs(area: Rect2, cell: Vector2, tones: Array[Color]) -> void:
+	var nu := maxi(1, roundi(area.size.x / cell.x))
+	var nv := maxi(1, roundi(area.size.y / cell.y))
+	var du := area.size.x / nu
+	var dv := area.size.y / nv
+	var seam := 0.16
+	for i in nu:
+		for j in nv:
+			var u := area.position.x + i * du
+			var v := area.position.y + j * dv
+			_prez_slab(u, u + du - seam, v, v + dv - seam, tones[(i * 2 + j * 5 + i * j) % tones.size()])
+			_prez_slab(u + du - seam, u + du, v, v + dv, PREZ_SEAM)
+			_prez_slab(u, u + du - seam, v + dv - seam, v + dv, PREZ_SEAM)
+
+
+func _prez_slab(u0: float, u1: float, v0: float, v1: float, col: Color) -> void:
+	var points: Array[Vector3] = []
+	for p in _urect(u0, u1, v0, v1):
+		points.append(Vector3(p.x, map.terrain_height(p.x, p.y) + 0.1, p.y))
+	_quad(points[0], points[1], points[2], points[3], Vector3.UP, col)
+
+
+## The lower green-roofed ranges that close the gaps beside the main block, to the north and
+## between the main block, the south wing and the dome.
+func _prez_links() -> void:
+	for link: Array in [[-25.0, 0.0, 25.0, 42.0, 11.0], [-12.0, -0.05, -40.0, -23.9, 12.4]]:
+		var ring := _urect(link[0], link[1], link[2], link[3])
+		var top: float = _g + link[4]
+		_prism(ring, _prez_footing(ring[0], ring[3]), top, PREZ_WALL, Color(0, 0, 0, 0), M_MONUMENT)
+		kit_cornice_ring(ring, top - 0.4, PREZ_WALL, 0.4, 0.3)
+		var half := Vector2(link[1] - link[0], link[3] - link[2]) * 0.5
+		var mid := Vector2(link[0] + half.x, link[2] + half.y)
+		var run := minf(half.x, half.y) - 0.2
+		_prez_roof(ring, _rect(mid.x, mid.y, half.x - run, half.y - run), top, top + 1.8, PREZ_PATINA)
+		_collide(ring)
+
+
+## The white garden pavilion at the back, by the Bristol: two storeys with three tall round
+## windows to the garden, a parapet, and a pale dome of ribbed rings on its flat roof.
+func _prez_dome_pavilion() -> void:
+	var ring := _urect(-24.2, -12.0, -39.0, -24.0)
+	var foot := _prez_footing(ring[0], ring[3])
+	_prism(ring, foot, _g + 9.6, PREZ_WALL.lightened(0.2), PREZ_FLAT_ROOF, M_STONE)
+	kit_cornice_ring(ring, _g + 8.6, PREZ_WALL, 0.4, 0.35)
+	for side: Array in [[-18.1, -38.82, 6.1, 0.18], [-18.1, -24.18, 6.1, 0.18],
+			[-24.02, -31.5, 0.18, 7.1], [-12.18, -31.5, 0.18, 7.1]]:
+		_lbox(side[0], side[1], side[2], side[3], _g + 9.6, _g + 10.5, PREZ_WALL)
+	kit_front(_w(-24.2, -39.0), _w(-24.2, -24.0))
+	for u: float in [3.2, 7.5, 11.8]:
+		kit_round_window(_w(u, 0.035), _a, _b, _g + 4.6, _g + 6.7, 1.0, PREZ_WALL)
+		kit_panes([u], [_g + 1.0], 1.6, 2.2, PAL_GLASS_DARK)
+	_prez_frame()
+	var c := PREZ_DOME_AT
+	_frustum(_prez_circle(c, 5.2), _g + 9.6, _prez_circle(c, 5.1), _g + 10.3, PREZ_FLAT_ROOF.lightened(0.2),
+			PREZ_DOME_RIB.darkened(0.15))
+	var profile: Array[Vector2] = [Vector2(4.7, 10.3), Vector2(4.45, 11.4), Vector2(3.9, 12.3),
+			Vector2(3.0, 13.1), Vector2(1.9, 13.65), Vector2(0.8, 13.95)]
+	for i in profile.size() - 1:
+		var lo := profile[i]
+		var hi := profile[i + 1]
+		# A narrow step at the foot of each ring draws the rib.
+		_frustum(_prez_circle(c, lo.x), _g + lo.y, _prez_circle(c, lo.x - 0.04), _g + lo.y + 0.2, PREZ_DOME_RIB.darkened(0.12))
+		_frustum(_prez_circle(c, lo.x - 0.04), _g + lo.y + 0.2, _prez_circle(c, hi.x), _g + hi.y,
+				PREZ_DOME if i % 2 == 0 else PREZ_DOME_RIB)
+	_pyramid(_prez_circle(c, 0.8), _g + 13.95, _g + 14.55, PREZ_DOME_RIB)
+	_collide(ring)
+
+
+func _prez_circle(at: Vector2, r: float) -> PackedVector2Array:
+	var ring := PackedVector2Array()
+	for i in 16:
+		var angle := TAU * i / 16.0
+		ring.append(_w(at.x + r * cos(angle), at.y + r * sin(angle)))
+	return ring
+
+
+## The long low gallery along the garden front: a pale wall under a glazed lean-to roof.
+func _prez_garden_gallery() -> void:
+	var ring := _urect(-31.0, -25.05, -23.0, 23.0)
+	var foot := _prez_footing(ring[0], ring[3])
+	_prism(ring, foot, _g + 3.4, PREZ_BASE.darkened(0.1), Color(0, 0, 0, 0), M_STONE)
+	var high := _g + 4.8
+	var low := _g + 3.4
+	_quad(_prez_point(-25.0, -23.3, high), _prez_point(-31.4, -23.3, low),
+			_prez_point(-31.4, 23.3, low), _prez_point(-25.0, 23.3, high), Vector3.UP, PREZ_GLAZING)
+	for i in 15:
+		var v := -21.0 + i * 3.0
+		_quad(_prez_point(-25.0, v - 0.09, high + 0.05), _prez_point(-31.4, v - 0.09, low + 0.05),
+				_prez_point(-31.4, v + 0.09, low + 0.05), _prez_point(-25.0, v + 0.09, high + 0.05),
+				Vector3.UP, PREZ_PATINA)
+	for v: float in [-23.0, 23.0]:
+		var out := _b * signf(v)
+		_tri(_prez_point(-25.05, v, low), _prez_point(-31.0, v, low), _prez_point(-25.05, v, high - 0.02),
+				Vector3(out.x, 0.0, out.y), PREZ_WALL, Vector2(-1, -1), Vector2(-1, -1), Vector2(-1, -1), -1.0)
+	kit_front(_w(-31.0, -23.0), _w(-31.0, 23.0))
+	var bays: Array[float] = []
+	for i in 15:
+		var u := 2.0 + i * 3.0
+		if absf(u - 23.0) > 4.5:
+			bays.append(u)
+	kit_panes(bays, [_g + 0.9], 1.5, 1.8, PAL_GLASS_DARK)
+	_prez_frame()
+	var porch := _urect(-33.2, -30.95, -4.0, 4.0)
+	_prism(porch, _prez_footing(porch[0], porch[3]), _g + 3.1, PREZ_WALL, Color(0, 0, 0, 0), M_STONE)
+	_prez_roof(porch, _rect(-32.0, 0.0, 0.1, 3.0), _g + 3.1, _g + 4.0, PREZ_GLAZING)
+	_collide(ring)
+	_collide(porch)
 
 
 ## Both long wings use the same cadence on their courtyard faces and carry flat slate dormers.
@@ -2744,21 +2898,21 @@ func _prez_risalit() -> void:
 		kit_column(u, 0.25, _g + 4.2, _g + 15.4, PREZ_WALL, 0.5, Order.CORINTHIAN)
 	kit_cornice_ring(ring, _g + 15.78, PREZ_WALL, 0.62, 0.32)
 	kit_face(0.08)
-	kit_attic(0.06, 27.94, _g + 16.4, PREZ_WALL)
+	kit_attic(0.06, 27.94, _g + 16.4, PREZ_WALL, 2.0, Attic.WALL)
 	_prez_frame()
 	_prez_masonry(ring, 4.0, 16.4, [1])
 	# The risalit roof ties the crown back into the main roof slope.
-	_cap(_urect(-1.2, 1.2, -14.0, 14.0), _g + 16.36, PREZ_ROOF)
+	_cap(_urect(-1.2, 1.2, -14.0, 14.0), _g + 16.36, PREZ_PATINA)
 	_prez_figures()
 	_prez_flags()
 
 
 ## Stone figures on low square plinths accent the columns and the outer balustrade.
 func _prez_figures() -> void:
-	for v: float in [-38.0, -27.0, -11.5, -6.9, -2.3, 2.3, 6.9, 11.5, 27.0, 38.0]:
+	for v: float in [-19.0, -11.5, -6.9, -2.3, 2.3, 6.9, 11.5, 19.0]:
 		var central := absf(v) < 14.0
 		var u := 1.26 if central else 0.12
-		var y := _g + (17.4 if central else 16.5)
+		var y := _g + (18.4 if central else 17.5)
 		_lbox(u, v, 0.28, 0.29, y, y + 0.5, PREZ_WALL)
 		_frustum(_rect(u, v, 0.2, 0.22), y + 0.5, _rect(u + 0.03, v, 0.15, 0.16),
 				y + 1.98, PREZ_STATUES, PREZ_STATUES)
@@ -2768,7 +2922,7 @@ func _prez_figures() -> void:
 ## Twin poles carry Polish flags in two horizontal bands, visible from either side.
 func _prez_flags() -> void:
 	for v: float in [-4.0, 4.0]:
-		var foot := _g + 17.39
+		var foot := _g + 18.39
 		var u := 1.06
 		_beam(_prez_point(u, v, foot), _prez_point(u, v, foot + 6.0), 0.085, PREZ_FLAG_WHITE, false)
 		_two_sided(_prez_point(u, v, foot + 5.32), _prez_point(u, v + 1.8, foot + 5.32),
@@ -2821,7 +2975,7 @@ func _prez_lion(v: float) -> void:
 
 ## The inner railings meet the wings and stop at dressed stone piers on either side of the drive.
 func _prez_inner_fence() -> void:
-	var u := 22.0
+	var u := PREZ_FENCE_U
 	for span: Vector2 in [Vector2(-25.53, -5.44), Vector2(5.44, 23.03)]:
 		for h: float in [0.45, 2.38]:
 			_beam(_prez_point(u, span.x, _g + h), _prez_point(u, span.y, _g + h), 0.085, PREZ_IRON, false)
@@ -2848,12 +3002,13 @@ func _prez_inner_fence() -> void:
 ## Two small sentry boxes stand just inside the open gate below grey pyramid roofs.
 func _prez_sentries() -> void:
 	for v: float in [-7.0, 7.0]:
-		var ring := _rect(20.0, v, 0.7, 0.7)
-		kit_front(_w(20.7, v + 0.7), _w(20.7, v - 0.7))
+		var u := PREZ_FENCE_U - 2.0
+		var ring := _rect(u, v, 0.7, 0.7)
+		kit_front(_w(u + 0.7, v + 0.7), _w(u + 0.7, v - 0.7))
 		kit_door(0.7, _g + 0.03, 1.83, 0.27, PREZ_WALL, PREZ_IRON)
 		_prez_frame()
 		_prism(ring, _g - 0.65, _g + 2.14, PREZ_WALL, Color(0, 0, 0, 0), M_MONUMENT)
-		_pyramid(_rect(20.0, v, 0.77, 0.77), _g + 2.14, _g + 2.6, PREZ_PAVILION_ROOF)
+		_pyramid(_rect(u, v, 0.77, 0.77), _g + 2.14, _g + 2.6, PREZ_PAVILION_ROOF)
 		_collide(ring)
 
 

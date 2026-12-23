@@ -12,7 +12,9 @@ extends SceneTree
 ##   6. the season (Settings „Pora roku", F 2026-12-14): Lato has no snow anywhere; Zima covers the
 ##      city, makes the road snowy, bares the trees, lets snow fall and turns a shower into thicker
 ##      snow with no rain streaks; back to Lato clears all of it and gives the trees their look back;
-##      the row keeps the choice and --season=winter pins it.
+##      the row keeps the choice and --season=winter pins it;
+##   7. the filming rain (film_rain.gd, `film`) takes the flat streaks off the picture, stays off
+##      through a quality change, and does so only when asked (F 2026-12-22).
 ## Prints "check_showers: OK (...)" or the problems (exit 1).
 ##   godot --headless --path game --script res://tools/check_showers.gd
 
@@ -55,6 +57,7 @@ func _initialize() -> void:
 	_modes()
 	_flags()
 	_drying_look()
+	_film()
 	await _season()
 	if problems.is_empty():
 		print("check_showers: OK (%s)" % digest)
@@ -275,6 +278,22 @@ func _drying_look() -> void:
 		problems.append("D13 the final dry endpoint was not applied")
 	w.free()
 	look.free()
+
+
+func _film() -> void:
+	var post := ShaderMaterial.new()
+	post.shader = load("res://shaders/post.gdshader")
+	var w := _make()
+	w.post = post
+	w.set_mode(Weather.M_RAIN)
+	w.refresh()
+	if float(post.get_shader_parameter("rain_density")) <= 0.0:
+		problems.append("film: the game's own rain lost its streaks")
+	w.film = true
+	w.apply_level(4)
+	if float(post.get_shader_parameter("rain_density")) != 0.0:
+		problems.append("film: the flat streaks draw under the filming rain")
+	w.free()
 
 
 func _season() -> void:

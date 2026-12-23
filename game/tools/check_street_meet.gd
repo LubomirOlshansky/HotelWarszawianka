@@ -497,7 +497,7 @@ func _input_run(pattern: String, night := 1, handling := Car.Handling.CRUISE, ca
 	world.add_child(car)
 	var st := Upgrades.stats(car_id, {})
 	car.feel = car.FEEL_PLAIN.merged(Upgrades.feel(car_id), true)
-	car.set_tuning(float(st["top_mult"]), float(st["pull"]), float(st["grip"]), float(st["high"]))
+	car.set_tuning(float(st["top_mult"]), float(st["pull"]), float(st["grip"]), float(st["high"]), float(st["turn"]))
 	var hud := PlayHud.new()
 	world.add_child(hud)
 	var meet := Meet.new()

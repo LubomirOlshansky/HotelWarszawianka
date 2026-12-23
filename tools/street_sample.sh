@@ -283,4 +283,6 @@ if club_rows:
     count_fast = sum(gap < 120.0 for gap in repeat_gaps)
     print(f"Named club repeats within 120 s  {count_fast}")
 PY
+print
+python3 -I "$ROOT/tools/street_beat.py" "${reports[@]}"
 print -u2 -r -- "street sample: finished in ${SECONDS}s"
