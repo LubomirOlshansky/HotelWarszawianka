@@ -162,7 +162,8 @@ const BEACON_WRAP := 120.0
 static var emergency_pattern := PRODUCTION_BEACON
 static var emergency_lights := Vector4.ZERO
 var _beacon_time := 0.0
-var _beacon_access := Vector2.ZERO
+## The light settings of the last sample; none yet, so the first paused frame samples too.
+var _beacon_access := Vector2(-1.0, -1.0)
 
 static var _material: ShaderMaterial
 static var _glow_material: ShaderMaterial
@@ -462,6 +463,12 @@ static func set_emergency_pattern(pattern: int) -> void:
 	material().set_shader_parameter("blue_bar", pattern != Beacon.LEGACY)
 
 
+## The game's beacon clock, with the production light pattern set (a DEV --bar-test changes it later).
+static func production_clock() -> RefCounted:
+	set_emergency_pattern(PRODUCTION_BEACON)
+	return new()
+
+
 ## One clock per game. Lenses and road halos use the same sample for the frame.
 func advance_beacon(dt: float) -> void:
 	_beacon_time = fposmod(_beacon_time + dt, BEACON_WRAP)
@@ -477,7 +484,12 @@ func refresh_beacon_access() -> bool:
 	return true
 
 
-static func _set_road_detail(rich: bool, changed := false, traffic = null, car = null) -> void:
+## A change that crosses the detail threshold (Settings or Auto's live steps) asks the car and the
+## traffic pools for their other bodies; each swaps when it next stands still (car.gd
+## `detail_pending`, traffic.gd `body_upgrade_pending`), so a rebuild never lands mid-drive
+## (audit 18 Dec, PR #1687, ADR-0042). A drop to lean swaps at once.
+static func _set_road_detail(rich: bool, traffic = null, car = null) -> void:
+	var changed := rich != rich_road
 	rich_road = rich
 	if changed and traffic != null:
 		traffic.request_body_detail(rich)

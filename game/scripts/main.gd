@@ -362,7 +362,7 @@ const GHOST_SUN_HIGH := 40.0
 const GHOST_SUN_SCALE := 1.9
 var _ghost_px := Vector4.ZERO
 var _started := false
-var _models := Models.new()
+var _models: Models = Models.production_clock()
 ## Time of day (N / TIME / --time=), the radio (R / RADIO / --radio=), the VHS
 ## tape overlay (KASETA pulses it, no setting) and the title screen (skipped by the testing flags).
 var tod: TimeOfDay
@@ -755,7 +755,6 @@ func _ready() -> void:
 		harness = load(DEV_HARNESS).new()
 		harness.m = self
 	_load_settings()
-	Models.set_emergency_pattern(Models.PRODUCTION_BEACON)
 	# The audio buses first: the radio plays on Music from the title screen on.
 	Sfx.setup_buses()
 	Sfx.set_levels(settings.master, settings.music, settings.effects)
@@ -887,7 +886,6 @@ func _ready() -> void:
 		radio.now_playing()
 		if first10 != null and not _opening_on: first10.begin()
 		play_stats.begin(false, _opening_on)
-	_models.advance_beacon(0.0)
 	_started = true
 
 
@@ -2222,12 +2220,8 @@ func _set_quality(choice: int, save_now := true) -> void:
 	quality_choice = clampi(choice, Tiers.AUTO, Tiers.EXPERIMENTAL)
 	if quality_choice == Tiers.AUTO and settings.quality != Tiers.AUTO and _started: _keep.rejoin(self)  # code review 13 Dec: back to Auto starts from the saved level
 	quality = auto_quality if quality_choice == Tiers.AUTO else quality_choice
-	# A change that crosses the detail threshold (Settings or Auto's live steps) asks the car for
-	# its other body; the car swaps it when it next stands still (car.gd `detail_pending`), so a
-	# rebuild never lands mid-drive (audit 18 Dec, PR #1687).
-	var detail_changed := (Tiers.level >= Tiers.HIGH) != (quality >= Tiers.HIGH)
 	Tiers.level = quality
-	Models._set_road_detail(quality >= Tiers.HIGH, detail_changed, traffic, car)
+	Models._set_road_detail(quality >= Tiers.HIGH, traffic, car)  # bodies swap only at a stop (ADR-0042)
 	RenderingServer.global_shader_parameter_set("glass_mode", Tiers.glass_mode(quality))
 	if settings.quality != quality_choice and _started: _keep.chosen(self, save_now)  # perf thread: saved, Experimental too (quality_keep.gd)
 	tod.apply_level(quality)
@@ -5788,7 +5782,7 @@ static func _compass_yaw(yaw: float) -> float:
 func _paused_frame() -> void:
 	if not is_inside_tree() or not get_tree().paused or not _started:  # a reload (NEW GAME) takes the scene out while the tree still signals it
 		return
-	if _models.refresh_beacon_access():
+	if _models.refresh_beacon_access():  # the light settings changed while paused
 		if police != null: police._halos_frame()
 		if flags.lineup:
 			if harness != null: harness._fleet_frame(0.0)
