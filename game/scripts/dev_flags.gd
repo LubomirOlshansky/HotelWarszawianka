@@ -804,6 +804,9 @@ func parse_with(args: PackedStringArray) -> void:
 		elif arg.begins_with("--palace="):
 			# The Blender trial (2026-11-13): code, blender (LOD 0) or blender1 (LOD 1).
 			preload("res://scripts/landmarks.gd").palace_flag = arg.trim_prefix("--palace=")
+		elif arg == "--lights-out":
+			# Sites that list their lights build them dark, for a reel that plays the list (facade_kit.gd).
+			preload("res://scripts/landmarks.gd").lights_out = true
 		elif arg.begins_with("--era="):
 			var year := arg.trim_prefix("--era=")
 			if OS.has_feature("editor") and not args.has("--prebuilt") and year in ["1930", "2026", "2030"]:
