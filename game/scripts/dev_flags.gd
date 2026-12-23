@@ -283,6 +283,9 @@ var crash_log := false
 ## up, the same every run); --parking-log prints what they do.
 var parking_flag := ""
 var parking_log := false
+## --parcels=SHARE: how often a small street scene is the parcel avalanche, with no other scene beside the
+## kerb; 0 is none at all (a bench of one build with and without it). Under 0: the game's own shares.
+var parcels_flag := -1.0
 ## Road life (road_life.gd): --ambulance=now (one comes up behind in 2 s, 40-60 m back), =0 (none;
 ## the honk at a green stays), =on (on in a test run too); --road-log prints its log.
 var ambulance_flag := ""
@@ -1384,6 +1387,8 @@ func parse_with(args: PackedStringArray) -> void:
 			ev_flag = "0"
 		elif arg == "--ev-log":
 			ev_log = true
+		elif arg.begins_with("--parcels="):
+			parcels_flag = clampf(float(arg.trim_prefix("--parcels=")), 0.0, 1.0)
 		elif arg == "--crash-log":
 			crash_log = true
 		elif arg.begins_with("--ambulance="):

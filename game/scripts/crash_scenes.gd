@@ -365,6 +365,11 @@ func install(ctx) -> void:
 		_parking_flag = f.parking_flag
 		_parking_log = f.parking_log
 		_normal = f._crash_auto
+		if f.parcels_flag >= 0.0:
+			# A bench of the avalanche: no other scene beside the kerb takes its place.
+			parcels_share = f.parcels_flag
+			scooter_stop_share = 0.0
+			clamp_share = 0.0
 		enabled = f.crash_flag != "0" and (f._crash_auto or f.crash_flag != "")
 
 
