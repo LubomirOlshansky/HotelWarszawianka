@@ -571,13 +571,27 @@ func _piure_free(list: Array, own: Array, su: float, y0: float, y1: float) -> bo
 	return true
 const GG_N := Vector2(-32.1, 763.1)  # the street front's north corner, on Aleje Ujazdowskie
 const GG_S := Vector2(-27.7, 793.6)
-const GG_BASE := Color("#a29b8c")
+const GG_BASE := Color("#b3ada0")    # the smooth plinth and the gate's plain stone
+const GG_BLOCK := Color("#a89b84")   # the vermiculated blocks of the two lower storeys
+const GG_JOINT := Color("#7d7260")   # the joints between them
+const GG_UPPER := Color("#bdb5a4")   # the smooth ashlar of the three upper storeys
 const GG_PALE := Color("#cfc8b8")
+const GG_FRAME := Color("#e9e8e3")
 const GG_GLASS := Color("#2e3840")
-const GG_IRON := Color("#2b2d2e")
-const GG_MARBLE := Color("#e2ded4")  # the atlantes are paler than the stone front
+const GG_IRON := Color("#25272a")
+const GG_WOOD := Color("#4a2c20")
+const GG_MARBLE := Color("#f0ede6")  # the atlantes are the palest thing on the street
 const GG_BAY := 3.42
-const GG_FLOORS := [5.4, 9.6, 13.4, 17.0]  # sills of the four upper storeys
+## Heights over the pavement, measured on the June 2026 Street View panorama (pano YQ6Nc, 16.7 m from
+## the front): the plinth, the ground windows, the first floor's, the long balcony, the upper sills.
+const GG_PLINTH := 1.85
+const GG_GATE_SPRING := 4.3
+const GG_GATE_R := 1.23
+const GG_SMALL_SLAB := 6.9
+const GG_LONG_SLAB := 12.45
+const GG_UPPER_ROWS := [[13.0, 3.1], [17.85, 2.7], [22.6, 2.65]]  # [sill, height]
+const GG_CORNICE := 27.5
+const GG_GIANT_U := 2.1  # a giant's plinth from the gate's middle
 
 
 ## A point on the front: `u` along it, `y` over the ground, `v` out of the wall.
@@ -586,137 +600,406 @@ func _gg_at(u: float, y: float, v: float) -> Vector3:
 	return Vector3(p.x, _g + y, p.y)
 
 
-## One of the two atlantes at the gate, from the 2026 Street View close-up: a pale marble nude of
-## about 3.4 m on a rough rock over a low plinth, the gate-side leg stepping up onto the rock, a cloth
-## round the hips falling on the outer side, a broad chest, the head bowed towards the gate and both
-## arms raised and bent, the hands on the stone block that carries the balcony. `side` is 1 when
-## the gate is on +u. Beams and frusta only, about 260 triangles.
-func _gg_giant(u: float, side: float, g: float) -> void:
-	var marble := GG_MARBLE
-	var shade := GG_MARBLE.darkened(0.1)
-	var cloth := GG_MARBLE.darkened(0.16)
-	var s := side
-	# The plinth, the rock on it, and the higher lump the front foot stands on.
-	_lbox(u, 0.78, 0.62, 0.5, g, g + 0.55, GG_PALE)
-	_lbox(u, 0.78, 0.68, 0.56, g + 0.55, g + 0.68, GG_PALE)
-	_frustum(_rect(u - s * 0.04, 0.86, 0.5, 0.38), g + 0.68, _rect(u - s * 0.08, 0.9, 0.38, 0.3), g + 1.05, shade)
-	_frustum(_rect(u + s * 0.3, 1.02, 0.2, 0.2), g + 1.05, _rect(u + s * 0.3, 1.02, 0.14, 0.15), g + 1.38, shade)
-	# Legs: the outer one straight under the weight, the gate-side one bent up onto the rock.
-	var hip_o := _gg_at(u - s * 0.14, 2.5, 0.9)
-	var hip_i := _gg_at(u + s * 0.12, 2.5, 0.93)
-	var knee_o := _gg_at(u - s * 0.2, 1.8, 0.96)
-	var knee_i := _gg_at(u + s * 0.26, 2.0, 1.24)
-	_beam(hip_o, knee_o, 0.25, marble, false)
-	_beam(knee_o, _gg_at(u - s * 0.26, 1.05, 0.92), 0.18, marble, false)
-	_lbox(u - s * 0.27, 1.0, 0.1, 0.16, g + 1.05, g + 1.14, marble)
-	_beam(hip_i, knee_i, 0.25, marble, false)
-	_beam(knee_i, _gg_at(u + s * 0.3, 1.38, 1.06), 0.18, marble, false)
-	_lbox(u + s * 0.3, 1.1, 0.1, 0.16, g + 1.38, g + 1.47, marble)
-	# The cloth round the hips and its fall down the outer thigh.
-	_frustum(_rect(u, 0.92, 0.25, 0.18), g + 2.28, _rect(u, 0.92, 0.23, 0.17), g + 2.74, cloth)
-	_frustum(_rect(u - s * 0.24, 0.98, 0.1, 0.14), g + 2.5, _rect(u - s * 0.3, 1.02, 0.05, 0.12), g + 1.55, cloth)
-	# The torso widens to the shoulders and leans towards the gate.
-	_frustum(_rect(u, 0.9, 0.21, 0.15), g + 2.74, _rect(u + s * 0.06, 0.88, 0.32, 0.19), g + 3.62, marble)
-	_frustum(_rect(u + s * 0.06, 0.88, 0.32, 0.19), g + 3.62, _rect(u + s * 0.07, 0.86, 0.26, 0.16), g + 3.8, shade)
-	# The head bowed forward and towards the gate, under the raised arms.
-	_frustum(_rect(u + s * 0.13, 1.0, 0.11, 0.12), g + 3.74, _rect(u + s * 0.15, 1.04, 0.1, 0.11), g + 4.04, marble)
-	# Both arms up: elbows out, forearms bent back over the head, hands flat under the block.
-	var sh_i := _gg_at(u + s * 0.32, 3.66, 0.88)
-	var sh_o := _gg_at(u - s * 0.22, 3.66, 0.88)
-	var el_i := _gg_at(u + s * 0.52, 4.12, 0.98)
-	var el_o := _gg_at(u - s * 0.42, 4.22, 1.02)
-	_beam(sh_i, el_i, 0.19, marble, false)
-	_beam(el_i, _gg_at(u + s * 0.26, 4.5, 0.84), 0.15, marble, false)
-	_beam(sh_o, el_o, 0.19, marble, false)
-	_beam(el_o, _gg_at(u - s * 0.06, 4.52, 0.86), 0.15, marble, false)
-	_lbox(u + s * 0.1, 0.8, 0.26, 0.12, g + 4.5, g + 4.6, shade)
+## A limb, a trunk or a fold of cloth: `n`-sided rings along `pts` (each Vector3(u, y, v) on the front),
+## `radii` the half width and half depth at each, closed at both ends. The faces carry wall coordinates,
+## so the floodlight takes them (a `_beam` has none: the old giants' arms stayed black at night), and
+## a tone by which way they face, as marble lit from the pavement: chests bright, undersides deep.
+func _gg_tube(pts: Array[Vector3], radii: Array[Vector2], n: int, col: Color) -> void:
+	var rings: Array[PackedVector3Array] = []
+	for i in pts.size():
+		var t := (pts[mini(i + 1, pts.size() - 1)] - pts[maxi(i - 1, 0)]).normalized()
+		var ref := Vector3(0, 0, 1) if absf(t.z) < 0.85 else Vector3(0, 1, 0)
+		var x := t.cross(ref).normalized()
+		var z := x.cross(t).normalized()
+		var ring := PackedVector3Array()
+		for k in n:
+			var a := TAU * (k + 0.5) / n
+			ring.append(pts[i] + x * cos(a) * radii[i].x + z * sin(a) * radii[i].y)
+		rings.append(ring)
+	for i in rings.size() - 1:
+		var mid := (pts[i] + pts[i + 1]) * 0.5
+		for k in n:
+			var q := (k + 1) % n
+			_gg_face(rings[i][k], rings[i][q], rings[i + 1][q], mid, col)
+			_gg_face(rings[i][k], rings[i + 1][q], rings[i + 1][k], mid, col)
+	for i: int in [0, rings.size() - 1]:
+		var inner := pts[1] if i == 0 else pts[i - 1]
+		for k in range(1, n - 1):
+			_gg_face(rings[i][0], rings[i][k], rings[i][k + 1], inner, col)
 
 
-## The street front on Aleje Ujazdowskie, 30.8 m and nine bays: a banded stone ground floor, patterned
-## stone above, pale pilasters round the middle bays, the long iron balcony on the third storey, a
-## deep cornice with a balustrade, and the gate with its two giants under a small balcony.
+## One face of a giant, a, b, c in (u, y, v), turned away from `inside`.
+func _gg_face(a: Vector3, b: Vector3, c: Vector3, inside: Vector3, col: Color) -> void:
+	var nl := (b - a).cross(c - a)
+	if nl.length_squared() < 1e-9:
+		return
+	nl = nl.normalized()
+	if nl.dot((a + b + c) / 3.0 - inside) < 0.0:
+		nl = -nl
+	var lit := clampf(0.5 + 0.5 * nl.dot(Vector3(0.62, 0.12, 0.78)), 0.0, 1.0)
+	var tone := col.darkened(0.78 * (1.0 - lit))
+	var n := Vector3(_a.x * nl.x + _b.x * nl.z, nl.y, _a.y * nl.x + _b.y * nl.z)
+	_tri(_gg_at(a.x, a.y, a.z), _gg_at(b.x, b.y, b.z), _gg_at(c.x, c.y, c.z), n, tone,
+			Vector2(a.x, a.y), Vector2(b.x, b.y), Vector2(c.x, c.y), 12.0, false)
+
+
+## `_gg_tube` for a giant at `u`, points given as [towards the gate, height, out of the wall, half width, half
+## depth]; `s` is 1 when the gate is on +u.
+func _gg_part(u: float, s: float, rows: Array, n: int, col: Color) -> void:
+	var pts: Array[Vector3] = []
+	var radii: Array[Vector2] = []
+	for r: Array in rows:
+		pts.append(Vector3(u + s * float(r[0]), float(r[1]), _face + float(r[2])))
+		radii.append(Vector2(float(r[3]), float(r[4])))
+	_gg_tube(pts, radii, n, col)
+
+
+## One of the two atlantes, 4.4 m from the plinth to the block on their hands. They are two different
+## men (Street View close-ups, June 2026): the north one (`north`) twists away with his bearded head out
+## over the pavement, one arm wrapped across his chest, his knee up on a beast's head; the south one
+## stands square, both elbows raised and the head thrown back between them, a cloth falling from his hip.
+func _gg_giant(u: float, s: float, north: bool) -> void:
+	var m := GG_MARBLE
+	var cloth := GG_MARBLE.darkened(0.06)
+	var rock := GG_MARBLE.darkened(0.14)
+	if north:
+		_gg_part(u, s, [[0.1, 1.75, 0.85, 0.78, 0.62], [0.2, 2.1, 0.85, 0.66, 0.55], [0.38, 2.5, 0.9, 0.44, 0.42], [0.42, 2.85, 0.95, 0.3, 0.32]], 7, rock)
+		_gg_part(u, s, [[0.5, 2.62, 1.2, 0.2, 0.2], [0.42, 2.45, 1.5, 0.15, 0.15], [0.4, 2.36, 1.66, 0.09, 0.08]], 6, rock)  # the beast's muzzle
+		# hips, waist, ribs, shoulders: an S from the gate side up and outwards
+		_gg_part(u, s, [[0.3, 3.7, 0.86, 0.3, 0.28], [0.32, 4.0, 0.86, 0.42, 0.35], [0.28, 4.35, 0.85, 0.36, 0.29], [0.16, 4.7, 0.9, 0.42, 0.33],
+				[0.0, 5.1, 0.95, 0.55, 0.38], [-0.08, 5.4, 0.92, 0.56, 0.32], [-0.14, 5.62, 0.9, 0.3, 0.22]], 9, m)
+		# the outer leg, long and straight down to the plinth's corner
+		_gg_part(u, s, [[0.14, 3.95, 0.92, 0.29, 0.29], [-0.06, 3.55, 1.05, 0.27, 0.28], [-0.26, 3.15, 1.12, 0.19, 0.2], [-0.4, 2.8, 1.02, 0.2, 0.21],
+				[-0.58, 2.3, 0.96, 0.12, 0.13], [-0.64, 1.98, 0.96, 0.12, 0.13]], 7, m)
+		_gg_part(u, s, [[-0.62, 1.86, 0.86, 0.13, 0.11], [-0.7, 1.87, 1.12, 0.14, 0.11], [-0.75, 1.82, 1.38, 0.13, 0.06]], 6, m)
+		# the gate-side knee up on the beast
+		_gg_part(u, s, [[0.38, 3.9, 0.92, 0.3, 0.29], [0.62, 3.6, 1.2, 0.27, 0.27], [0.78, 3.28, 1.42, 0.2, 0.2], [0.76, 3.02, 1.22, 0.18, 0.18],
+				[0.66, 2.7, 0.95, 0.13, 0.13], [0.6, 2.55, 0.82, 0.1, 0.1]], 7, m)
+		# the cloth over the hip
+		_gg_part(u, s, [[0.4, 4.12, 0.84, 0.42, 0.37], [0.5, 3.86, 0.86, 0.42, 0.4], [0.66, 3.5, 0.84, 0.3, 0.3], [0.74, 2.95, 0.72, 0.18, 0.2], [0.7, 2.6, 0.66, 0.1, 0.12]], 7, cloth)
+		# the gate-side arm: up, elbow out, the hand on the block
+		_gg_part(u, s, [[0.3, 5.42, 0.92, 0.2, 0.2], [0.6, 5.66, 1.02, 0.18, 0.18], [0.84, 5.92, 1.02, 0.15, 0.15], [0.6, 6.02, 1.05, 0.13, 0.13], [0.3, 6.2, 1.0, 0.1, 0.1]], 6, m)
+		# the outer arm across the chest, its forearm standing up by the face
+		_gg_part(u, s, [[-0.52, 5.4, 0.98, 0.2, 0.2], [-0.62, 5.08, 1.24, 0.18, 0.18], [-0.44, 4.86, 1.46, 0.15, 0.15], [-0.02, 5.08, 1.46, 0.14, 0.14],
+				[0.2, 5.5, 1.32, 0.12, 0.12], [0.24, 5.9, 1.2, 0.1, 0.1], [0.18, 6.2, 1.1, 0.1, 0.09]], 6, m)
+		# the head, bowed out over the street, with its beard and hair
+		_gg_part(u, s, [[-0.16, 5.55, 0.98, 0.15, 0.15], [-0.3, 5.62, 1.18, 0.17, 0.19], [-0.36, 5.84, 1.2, 0.22, 0.25], [-0.34, 6.06, 1.14, 0.2, 0.22], [-0.3, 6.18, 1.08, 0.1, 0.11]], 8, m)
+		_gg_part(u, s, [[-0.36, 5.74, 1.36, 0.13, 0.09], [-0.36, 5.56, 1.38, 0.1, 0.09], [-0.34, 5.42, 1.34, 0.04, 0.04]], 5, cloth)
+		return
+	_gg_part(u, s, [[0.05, 1.75, 0.85, 0.72, 0.6], [0.1, 2.0, 0.85, 0.6, 0.5], [0.18, 2.35, 0.8, 0.4, 0.36], [0.22, 2.75, 0.76, 0.22, 0.22]], 7, rock)
+	_gg_part(u, s, [[0.02, 3.68, 0.86, 0.3, 0.27], [0.02, 3.95, 0.87, 0.42, 0.33], [0.1, 4.3, 0.88, 0.35, 0.28], [0.18, 4.65, 0.93, 0.42, 0.33],
+			[0.24, 5.05, 0.98, 0.54, 0.38], [0.2, 5.38, 0.96, 0.58, 0.32], [0.14, 5.62, 0.9, 0.32, 0.22]], 9, m)
+	# the outer leg carries the weight, striding away from the gate
+	_gg_part(u, s, [[-0.12, 3.92, 0.92, 0.29, 0.29], [-0.18, 3.55, 1.08, 0.27, 0.28], [-0.26, 3.16, 1.16, 0.19, 0.2], [-0.36, 2.8, 1.06, 0.2, 0.21],
+			[-0.5, 2.3, 0.98, 0.12, 0.13], [-0.54, 1.98, 0.98, 0.12, 0.13]], 7, m)
+	_gg_part(u, s, [[-0.52, 1.86, 0.88, 0.13, 0.11], [-0.58, 1.87, 1.14, 0.14, 0.11], [-0.62, 1.82, 1.4, 0.13, 0.06]], 6, m)
+	# the gate-side thigh forward, its shin folded back on the rock
+	_gg_part(u, s, [[0.2, 3.9, 0.92, 0.29, 0.28], [0.42, 3.62, 1.16, 0.26, 0.26], [0.56, 3.34, 1.32, 0.2, 0.2], [0.54, 3.05, 1.12, 0.17, 0.18],
+			[0.46, 2.65, 0.86, 0.13, 0.14], [0.42, 2.4, 0.76, 0.1, 0.1]], 7, m)
+	# the cloth: a roll round the hips and the long fall between the legs
+	_gg_part(u, s, [[-0.36, 3.98, 1.0, 0.13, 0.13], [0.02, 3.88, 1.24, 0.13, 0.12], [0.38, 4.04, 1.08, 0.12, 0.12]], 5, cloth)
+	_gg_part(u, s, [[0.08, 3.98, 1.12, 0.2, 0.12], [0.1, 3.5, 1.2, 0.17, 0.12], [0.16, 2.9, 1.16, 0.2, 0.13], [0.2, 2.3, 1.1, 0.26, 0.17], [0.22, 1.9, 1.08, 0.3, 0.2]], 6, cloth)
+	# both elbows high, the hands meeting behind the head under the block
+	_gg_part(u, s, [[0.66, 5.36, 0.94, 0.2, 0.2], [0.8, 5.68, 1.06, 0.19, 0.19], [0.82, 5.98, 1.14, 0.15, 0.15], [0.58, 6.1, 1.0, 0.13, 0.13], [0.3, 6.18, 0.84, 0.1, 0.1]], 6, m)
+	_gg_part(u, s, [[-0.26, 5.38, 0.96, 0.21, 0.21], [-0.32, 5.72, 1.14, 0.19, 0.19], [-0.24, 6.02, 1.28, 0.15, 0.15], [-0.04, 6.12, 1.08, 0.13, 0.13], [0.12, 6.18, 0.86, 0.1, 0.1]], 6, m)
+	_gg_part(u, s, [[0.2, 5.55, 0.94, 0.15, 0.15], [0.24, 5.7, 1.08, 0.18, 0.2], [0.26, 5.92, 1.08, 0.2, 0.22], [0.24, 6.12, 1.0, 0.13, 0.14]], 8, m)
+	# the beast's skin over the outer shoulder
+	_gg_part(u, s, [[-0.56, 5.95, 0.86, 0.14, 0.16], [-0.62, 5.6, 0.86, 0.17, 0.18], [-0.56, 5.0, 0.78, 0.13, 0.14], [-0.5, 4.3, 0.74, 0.15, 0.13], [-0.52, 3.5, 0.7, 0.09, 0.09]], 5, cloth)
+
+
+## The vermiculated blocks between two u from y0 to y1 (over the ground), one course every 0.6 m:
+## each a face proud of the joints with a worm-eaten patch a tone darker or lighter by its place.
+func _gg_blocks(u0: float, u1: float, y0: float, y1: float) -> void:
+	var courses := maxi(1, roundi((y1 - y0) / 0.6))
+	var h := (y1 - y0) / courses
+	for c in courses:
+		var y := _g + y0 + c * h
+		var r := _hash01(u0 + c * 0.37, y0 + c)
+		var tone := GG_BLOCK.lightened(0.1 * r) if r > 0.45 else GG_BLOCK.darkened(0.16 * (0.45 - r))
+		_kquad(u0 + 0.04, u1 - 0.04, y + 0.045, y + h - 0.045, _face + 0.045, tone)
+		# the relief: a few short worm marks a course, shifted from block to block
+		var w := u1 - u0 - 0.3
+		for m in 3:
+			var a := u0 + 0.15 + w * (m + 0.55 * _hash01(u0 + m * 1.7, y)) / 3.0
+			var up := y + h * (0.28 + 0.34 * _hash01(y + m * 2.3, u0))
+			_kquad(a, a + w * 0.2, up, up + 0.07, _face + 0.06, tone.darkened(0.1))
+
+
+## A pair (or one) of the black scroll consoles under an iron balcony: deep at the top, curling in below.
+func _gg_console(u: float, y: float, drop: float, depth: float) -> void:
+	var iron := GG_IRON.lightened(0.14)
+	_kbox(u - 0.14, u + 0.14, _face, _face + depth, y - drop * 0.35, y, iron)
+	_kbox(u - 0.14, u + 0.14, _face, _face + depth * 0.62, y - drop * 0.72, y - drop * 0.35, iron.lightened(0.08))
+	_kbox(u - 0.12, u + 0.12, _face, _face + depth * 0.34, y - drop, y - drop * 0.72, iron)
+
+
+## An ornate iron rail on the front plane at `v`, from u0 to u1, foot at y (absolute): rails, bars and,
+## with `rich`, a scroll band of lozenges and a round medallion in the middle of every bay.
+func _gg_rail(u0: float, u1: float, y: float, v: float, rich: bool) -> void:
+	var h := 1.15
+	for r: float in [0.04, h - 0.26, h - 0.06]:
+		_kquad(u0, u1, y + r, y + r + 0.07, v + 0.02, GG_IRON)
+	var step := 0.19
+	var n := maxi(2, roundi((u1 - u0) / step))
+	for k in n + 1:
+		var u := lerpf(u0, u1, float(k) / n)
+		_kquad(u - 0.024, u + 0.024, y, y + h, v, GG_IRON)
+	if not rich:
+		return
+	var m := maxi(2, roundi((u1 - u0) / 0.55))
+	for k in m:
+		var a := lerpf(u0, u1, float(k) / m)
+		var b := lerpf(u0, u1, float(k + 1) / m)
+		_kdiag(a, y + 0.1, b, y + h - 0.26, 0.035, v + 0.03, GG_IRON)
+		_kdiag(a, y + h - 0.26, b, y + 0.1, 0.035, v + 0.03, GG_IRON)
+
+
+## A round iron medallion on a rail, `r` in radius.
+func _gg_medal(u: float, y: float, v: float, r: float) -> void:
+	for ring: Array in [[1.0, GG_IRON, 0.05], [0.74, GG_IRON.lightened(0.3), 0.07], [0.5, GG_IRON, 0.09]]:
+		for k in 8:
+			var a0 := TAU * k / 8.0
+			var a1 := TAU * (k + 1) / 8.0
+			_ktri(u, y, u + cos(a0) * r * ring[0], y + sin(a0) * r * ring[0], u + cos(a1) * r * ring[0], y + sin(a1) * r * ring[0], v + ring[2], ring[1])
+
+
+## The street front on Aleje Ujazdowskie 24, 30.8 m and nine bays, from the June 2026 panoramas: a smooth
+## plinth with cellar lights, two tall storeys of vermiculated blocks, the iron balcony along the whole
+## front on black scrolls, three storeys of smooth stone with four fluted giant pilasters round the
+## middle, two iron balconies, the deep bracketed cornice, and the gate between its two giants.
 func _build_gigantami(site: Dictionary) -> void:
 	_o = GG_N
 	_a = (GG_S - GG_N).normalized()
 	_b = Vector2(-_a.y, _a.x)  # out of the front
-	kit_face(0.34)
+	kit_face(0.44)  # LoD2's own wall leans out to 0.39 m at the north end
+	kit_night("flats_warm", 27.0)
 	var width := GG_N.distance_to(GG_S)
 	var mid := width * 0.5
-	var ring := _pts(GG_OUTLINE)
-	_g = _ground_under(ring)
+	_g = _ground_under(_pts(GG_OUTLINE))
 	var g := _g
-	_lbox(mid, 0.14, mid, 0.2, g - 0.3, g + 4.9, GG_BASE)
-	_lbox(mid, 0.14, mid, 0.2, g + 4.9, g + 21.0, GG_STONE)
-	for y: float in [1.2, 2.4, 3.6]:
-		_lbox(mid, 0.34, mid, 0.03, g + y, g + y + 0.09, GG_BASE.darkened(0.14))
-	_lbox(mid, 0.36, mid, 0.08, g + 4.75, g + 5.1, GG_PALE)
+	kit_wall(0.0, width, g - 0.3, g + GG_PLINTH, GG_BASE)
+	kit_wall(0.0, width, g + GG_PLINTH, g + GG_LONG_SLAB - 0.35, GG_JOINT)
+	kit_wall(0.0, width, g + GG_LONG_SLAB - 0.35, g + GG_CORNICE, GG_UPPER)
+	var hw := 0.88
+	var gate_half := 2.75  # the gate's plain stone each side of its middle
+	kit_ledge(0.0, mid - gate_half, g + GG_PLINTH - 0.12, 0.12, GG_BASE.lightened(0.08), 0.06)
+	kit_ledge(mid + gate_half, width, g + GG_PLINTH - 0.12, 0.12, GG_BASE.lightened(0.08), 0.06)
 	for k in 9:
 		var u := mid + (k - 4) * GG_BAY
-		if k != 4:
-			_lbox(u, 0.36, 0.95, 0.03, g + 1.0, g + 3.8, GG_GLASS)
-			_lbox(u, 0.4, 1.05, 0.1, g + 3.8, g + 4.0, GG_PALE)
-		for i in GG_FLOORS.size():
-			kit_window(u, g + GG_FLOORS[i], 2.5 if i < 2 else 2.2, Win.HOODED if i == 1 else Win.FRAMED, GG_PALE, GG_GLASS, 0.72)
-	for k: float in [-2.5, -1.5, -0.5, 0.5, 1.5, 2.5]:  # the pilasters round the middle
-		_lbox(mid + k * GG_BAY, 0.42, 0.26, 0.12, g + 9.3, g + 19.6, GG_PALE)
-	# The long balcony, seven bays, on brackets, and the two small ones above it.
-	var half := GG_BAY * 3.6
-	_lbox(mid, 0.9, half, 0.62, g + 9.2, g + 9.42, GG_PALE)
-	_lbox(mid, 1.48, half, 0.04, g + 10.32, g + 10.4, GG_IRON)
-	_lbox(mid, 1.48, half, 0.03, g + 9.42, g + 9.56, GG_IRON)
-	var bars := 40
-	for k in bars + 1:
-		_lbox(mid - half + 2.0 * half * k / bars, 1.48, 0.03, 0.03, g + 9.56, g + 10.32, GG_IRON)
-	_lbox(mid - half, 0.9, 0.03, 0.6, g + 9.42, g + 10.4, GG_IRON)
-	_lbox(mid + half, 0.9, 0.03, 0.6, g + 9.42, g + 10.4, GG_IRON)
+		var left := 0.0 if k == 0 else u - GG_BAY * 0.5
+		var right := width if k == 8 else u + GG_BAY * 0.5
+		if k == 4:
+			_gg_blocks(u - GG_BAY * 0.5, u + GG_BAY * 0.5, 11.25, GG_LONG_SLAB - 0.4)
+			_gg_blocks(u - GG_BAY * 0.5, u - 0.98, 8.4, 11.25)
+			_gg_blocks(u + 0.98, u + GG_BAY * 0.5, 8.4, 11.25)
+			kit_casement(u, g + 7.35, 3.75, 0.85, GG_FRAME, GG_GLASS, Bars.TEE, false, GG_BASE)
+			continue
+		if absf(u - mid) > gate_half + 1.5:
+			_kquad(u - 0.5, u + 0.5, g + 0.72, g + 1.32, _face + 0.03, GG_JOINT.darkened(0.55))  # a cellar light
+			_gg_blocks(left, u - hw - 0.12, GG_PLINTH, 8.0)
+			_gg_blocks(u + hw + 0.12, right, GG_PLINTH, 8.0)
+		else:  # the bays beside the gate: the plain stone takes their inner pier
+			var out := signf(u - mid)
+			if out < 0.0:
+				_gg_blocks(left, u - hw - 0.12, GG_PLINTH, 8.0)
+			else:
+				_gg_blocks(u + hw + 0.12, right, GG_PLINTH, 8.0)
+		_gg_blocks(u - hw - 0.12, u + hw + 0.12, 6.15, 8.0)
+		_gg_blocks(left, u - hw - 0.12, 8.0, GG_LONG_SLAB - 0.4)
+		_gg_blocks(u + hw + 0.12, right, 8.0, GG_LONG_SLAB - 0.4)
+		_gg_blocks(u - hw - 0.12, u + hw + 0.12, 11.35, GG_LONG_SLAB - 0.4)
+		# the tall ground window, its barred transom and the iron tray at its foot; the first floor's
+		kit_casement(u, g + 1.98, 3.95, hw, GG_FRAME, GG_GLASS, Bars.TEE, false, GG_BASE)
+		for q: float in [-0.66, -0.33, 0.33, 0.66]:
+			_kquad(u + q * hw - 0.018, u + q * hw + 0.018, g + 4.62, g + 5.76, _face + 0.13, GG_FRAME)
+		_kquad(u - hw, u + hw, g + 5.16, g + 5.2, _face + 0.135, GG_FRAME)
+		_kbox(u - hw - 0.06, u + hw + 0.06, _face, _face + 0.24, g + 1.95, g + 2.42, GG_IRON)
+		kit_casement(u, g + 8.2, 2.95, 0.85, GG_FRAME, GG_GLASS, Bars.TEE, false, GG_BASE)
+		kit_ledge(u - 1.1, u + 1.1, g + 7.95, 0.16, GG_BASE, 0.18)
+	# The upper storeys: ashlar joints, plain framed windows, reliefs under the middle three.
+	var y := GG_LONG_SLAB + 0.6
+	while y < GG_CORNICE - 1.4:
+		_kquad(0.0, width, g + y, g + y + 0.045, _face + 0.028, GG_UPPER.darkened(0.16))
+		y += 0.62
+	for k in 9:
+		var u := mid + (k - 4) * GG_BAY
+		for r: Array in GG_UPPER_ROWS:
+			kit_casement(u, g + float(r[0]), r[1], 0.8, GG_FRAME, GG_GLASS, Bars.TEE, true, GG_PALE)
+		if absi(k - 4) <= 1:  # the carved trophies
+			kit_cartouche(u, g + 16.45, 1.5, 1.05, GG_PALE)
+			_kquad(u - 1.05, u + 1.05, g + 16.7, g + 17.1, _face + 0.05, GG_PALE.darkened(0.12))
+			kit_cartouche(u, g + 21.2, 1.0, 0.7, GG_PALE.darkened(0.05))
+	var axes := [mid - 1.5 * GG_BAY, mid - 0.5 * GG_BAY, mid + 0.5 * GG_BAY, mid + 1.5 * GG_BAY]
+	kit_fluted_lesenes(axes, g + GG_LONG_SLAB, g + 26.4, 1.15, GG_PALE, 5, 0.22)
+	for u: float in axes:  # the composite capitals: a bell, two leaf rows and the abacus
+		_kbox(u - 0.66, u + 0.66, _face, _face + 0.34, g + 25.15, g + 25.35, GG_PALE)
+		_kbox(u - 0.62, u + 0.62, _face, _face + 0.38, g + 25.35, g + 25.85, GG_PALE.darkened(0.2))
+		_kbox(u - 0.76, u + 0.76, _face, _face + 0.46, g + 25.85, g + 26.15, GG_PALE.darkened(0.08))
+		_kbox(u - 0.84, u + 0.84, _face, _face + 0.42, g + 26.15, g + 26.4, GG_PALE.lightened(0.05))
+	# The balcony along the whole front; its middle, round the pilasters, stands out further.
+	var rich := GG_BAY * 1.68
+	var slab := g + GG_LONG_SLAB
+	_kbox(0.15, width - 0.15, _face, _face + 1.0, slab - 0.3, slab, GG_PALE.darkened(0.1))
+	_kbox(mid - rich, mid + rich, _face, _face + 1.35, slab - 0.34, slab + 0.02, GG_PALE)
+	_gg_rail(0.2, mid - rich, slab, _face + 0.95, false)
+	_gg_rail(mid + rich, width - 0.2, slab, _face + 0.95, false)
+	_gg_rail(mid - rich, mid + rich, slab, _face + 1.3, true)
+	for k in 3:
+		_gg_medal(mid + (k - 1) * GG_BAY, slab + 0.6, _face + 1.3, 0.5)
+	for u: float in axes:
+		_kbox(u - 0.09, u + 0.09, _face + 1.22, _face + 1.38, slab, slab + 1.3, GG_IRON)
+		for d: float in [-0.3, 0.3]:
+			_gg_console(u + d, slab - 0.34, 1.5, 1.15)
+	for k: float in [-3.5, -2.5, 2.5, 3.5]:
+		_gg_console(mid + k * GG_BAY, slab - 0.3, 0.7, 0.8)
+	for u: float in [0.2, width - 0.2]:  # the ends of the rail back to the wall
+		_kbox(u - 0.03, u + 0.03, _face, _face + 0.95, slab + 1.05, slab + 1.13, GG_IRON)
 	for k: int in [-3, 3]:
 		var u: float = mid + k * GG_BAY
-		_lbox(u, 0.78, 1.1, 0.42, g + 13.1, g + 13.3, GG_PALE)
-		_lbox(u, 1.18, 1.1, 0.03, g + 14.12, g + 14.2, GG_IRON)
-		for j in 7:
-			_lbox(u - 1.1 + j * 2.2 / 6.0, 1.18, 0.03, 0.03, g + 13.3, g + 14.12, GG_IRON)
-	# The cornice, its frieze and the balustrade on top.
-	_lbox(mid, 0.3, mid, 0.14, g + 19.7, g + 20.2, GG_PALE)
-	_lbox(mid, 0.72, mid + 0.4, 0.56, g + 20.6, g + 21.2, GG_PALE)
-	_lbox(mid, 0.32, mid, 0.14, g + 21.2, g + 22.2, GG_STONE)
-	_lbox(mid, 0.32, mid + 0.1, 0.18, g + 22.2, g + 22.4, GG_PALE)
-	# Night: a warm uplight from the pavement washes the gate, the giants and the balcony (the 2026 night
-	# look of Pod Gigantami): the stone takes the floodlight, a small lamp at each plinth foot shows the source.
+		var sy := g + 17.55
+		_kbox(u - 1.75, u + 1.75, _face, _face + 1.05, sy - 0.26, sy, GG_PALE.darkened(0.1))
+		_gg_rail(u - 1.7, u + 1.7, sy, _face + 1.0, true)
+		for d: float in [-1.4, 1.4]:
+			_gg_console(u + d, sy - 0.26, 1.35, 0.9)
+	# Frieze, brackets, the slab and the low attic.
+	_kbox(0.0, width, _face, _face + 0.12, g + 26.4, g + 26.6, GG_PALE)
+	_kbox(0.0, width, _face, _face + 0.2, g + 27.15, g + 27.4, GG_PALE.darkened(0.06))
+	var brackets := 36
+	for k in brackets + 1:
+		var u := lerpf(0.25, width - 0.25, float(k) / brackets)
+		_kbox(u - 0.14, u + 0.14, _face, _face + 1.0, g + 27.4, g + 27.72, GG_PALE.darkened(0.12))
+	_kbox(-0.2, width + 0.2, _face - 0.4, _face + 1.3, g + 27.72, g + 28.1, GG_PALE)
+	_kbox(-0.3, width + 0.3, _face - 0.4, _face + 1.45, g + 28.1, g + 28.35, GG_PALE.lightened(0.05))
+	_kbox(0.0, width, _face - 0.6, _face - 0.1, g + 28.35, g + 29.0, GG_UPPER)
+	# The gate at night (F, 2026-12-18): lamps on the pavement wash the plain stone, the giants and the
+	# small balcony; the passage behind the arch is lit by its lantern.
 	kit_flood(FLOOD_WARM)
-	for k: float in [-1.0, 1.0]:
-		_lbox(mid + k * 1.95, 1.42, 0.22, 0.06, g + 0.02, g + 0.12, Color("#ffd9a0"), M_LAMP)
-	# The gate: an arch over a dark door with its fanlight, the giants on their plinths, a stone block
-	# on each giant's hands and the small balustraded balcony on the blocks.
-	_lbox(mid, 0.38, 1.1, 0.04, g, g + 3.2, Color("#241d1a"))
-	_prism(_rect(mid, 0.38, 0.78, 0.05), g + 3.2, g + 3.75, Color("#241d1a"), Color("#241d1a"), M_STONE, M_STONE)
-	_lbox(mid, 0.4, 1.0, 0.03, g + 3.05, g + 3.15, Color("#5a4a3c"))
-	_lbox(mid - 1.2, 0.42, 0.12, 0.1, g, g + 3.4, GG_PALE)
-	_lbox(mid + 1.2, 0.42, 0.12, 0.1, g, g + 3.4, GG_PALE)
-	_prism(_rect(mid, 0.42, 1.32, 0.1), g + 3.4, g + 3.62, GG_PALE, GG_PALE, M_STONE, M_STONE)
-	_lbox(mid, 0.44, 0.92, 0.1, g + 3.62, g + 3.98, GG_PALE)
-	_lbox(mid, 0.46, 0.2, 0.12, g + 3.6, g + 4.1, GG_PALE)  # the keystone
-	_gg_giant(mid - 1.95, 1.0, g)
-	_gg_giant(mid + 1.95, -1.0, g)
-	for k: float in [-1.0, 1.0]:
-		_lbox(mid + k * 1.95, 0.8, 0.42, 0.4, g + 4.6, g + 5.3, GG_PALE)
-		_lbox(mid + k * 1.95, 0.82, 0.48, 0.46, g + 5.3, g + 5.5, GG_PALE)
-	_lbox(mid, 1.0, 2.7, 0.76, g + 5.5, g + 5.84, GG_PALE)
-	_lbox(mid, 1.0, 2.55, 0.62, g + 5.84, g + 5.96, GG_PALE)
-	_lbox(mid, 1.62, 2.6, 0.14, g + 6.56, g + 6.72, GG_PALE)
-	_lbox(mid - 2.6, 1.0, 0.12, 0.72, g + 6.56, g + 6.72, GG_PALE)
-	_lbox(mid + 2.6, 1.0, 0.12, 0.72, g + 6.56, g + 6.72, GG_PALE)
-	for k: float in [-2.5, 0.0, 2.5]:  # the posts at the corners and the middle
-		_lbox(mid + k, 1.6, 0.13, 0.13, g + 5.96, g + 6.56, GG_PALE)
-	for k in 14:  # the balusters, a swelling under a neck
-		var bu: float = mid - 2.25 + k * 4.5 / 13.0
-		if absf(bu - mid) < 0.2:
-			continue
-		_frustum(_rect(bu, 1.62, 0.07, 0.07), g + 5.96, _rect(bu, 1.62, 0.09, 0.09), g + 6.24, GG_PALE)
-		_lbox(bu, 1.62, 0.045, 0.045, g + 6.24, g + 6.56, GG_PALE)
-	for u: float in [mid - 2.6, mid + 2.6]:  # the short return sides
-		for j in 3:
-			_lbox(u, 0.6 + j * 0.3, 0.05, 0.05, g + 5.96, g + 6.56, GG_PALE)
+	kit_flood_wall(12.0)
+	var stone := GG_BASE.darkened(0.12)
+	_kbox(mid - gate_half, mid - GG_GATE_R, _face - 0.1, _face + 0.1, g, g + GG_SMALL_SLAB, stone)
+	_kbox(mid + GG_GATE_R, mid + gate_half, _face - 0.1, _face + 0.1, g, g + GG_SMALL_SLAB, stone)
+	var wall_face := _face
+	kit_face(wall_face + 0.1)
+	kit_arch_wall([mid], mid - GG_GATE_R, mid + GG_GATE_R, g + GG_GATE_SPRING, g + GG_SMALL_SLAB, GG_GATE_R, 0.09, stone, GG_BASE.darkened(0.3), 8)
+	for ring: Array in [[GG_GATE_R + 0.5, 0.03, GG_BASE], [GG_GATE_R + 0.26, 0.06, GG_BASE.darkened(0.16)]]:
+		var r: float = ring[0]
+		var r_in := GG_GATE_R + (0.26 if ring[1] == 0.03 else 0.0)
+		for k in 10:  # the archivolt's two steps
+			var a0 := PI * k / 10.0
+			var a1 := PI * (k + 1) / 10.0
+			var sy := g + GG_GATE_SPRING
+			_ktri(mid + cos(a0) * r_in, sy + sin(a0) * r_in, mid + cos(a0) * r, sy + sin(a0) * r, mid + cos(a1) * r, sy + sin(a1) * r, _face + ring[1], ring[2])
+			_ktri(mid + cos(a0) * r_in, sy + sin(a0) * r_in, mid + cos(a1) * r, sy + sin(a1) * r, mid + cos(a1) * r_in, sy + sin(a1) * r_in, _face + ring[1], ring[2])
+	for d: float in [-1.0, 1.0]:  # the imposts the arch springs from
+		_kbox(mid + d * 1.5 - 0.32, mid + d * 1.5 + 0.32, _face, _face + 0.14, g + GG_GATE_SPRING - 0.3, g + GG_GATE_SPRING, GG_BASE)
+	kit_face(wall_face)
+	# The passage: its side walls and vault narrowing to the lit court end, a wooden transom and fan.
+	var deep := _face + 0.02
+	# (drawn flat in perspective: the two walls, the floor and the vault meet at the court door)
+	var spring := g + GG_GATE_SPRING - 0.4
+	_kquad(mid - GG_GATE_R, mid + GG_GATE_R, g, g + GG_GATE_SPRING, deep, Color("#23140b"), M_LAMP)
+	for d: float in [-1.0, 1.0]:
+		_ktri(mid + d * GG_GATE_R, g, mid + d * 0.52, g + 0.85, mid + d * GG_GATE_R, spring, deep + 0.015, Color("#4a2d15"), M_LAMP)
+		_ktri(mid + d * GG_GATE_R, spring, mid + d * 0.52, g + 0.85, mid + d * 0.52, g + 2.75, deep + 0.015, Color("#5a381b"), M_LAMP)
+	_ktri(mid - GG_GATE_R, g, mid + GG_GATE_R, g, mid + 0.52, g + 0.85, deep + 0.015, Color("#38220f"), M_LAMP)
+	_ktri(mid - GG_GATE_R, g, mid + 0.52, g + 0.85, mid - 0.52, g + 0.85, deep + 0.015, Color("#38220f"), M_LAMP)
+	_kquad(mid - 0.52, mid + 0.52, g + 0.85, g + 2.75, deep + 0.03, Color("#1a1c26"), M_LAMP)  # the dark court
+	for d: float in [-0.52, -0.26, 0.0, 0.26, 0.52]:  # its iron gate
+		_kquad(mid + d - 0.02, mid + d + 0.02, g + 0.85, g + 2.3, deep + 0.045, GG_IRON)
+	_kbox(mid - 0.1, mid + 0.1, deep, deep + 0.16, g + 2.72, g + 3.08, Color("#ffdf9c"), M_LAMP)  # the lantern
+	_kquad(mid - 0.02, mid + 0.02, g + 3.08, spring, deep + 0.1, GG_IRON)
+	for k in 8:
+		var a0 := PI * k / 8.0
+		var a1 := PI * (k + 1) / 8.0
+		_ktri(mid, g + GG_GATE_SPRING, mid + cos(a0) * GG_GATE_R, g + GG_GATE_SPRING + sin(a0) * GG_GATE_R,
+				mid + cos(a1) * GG_GATE_R, g + GG_GATE_SPRING + sin(a1) * GG_GATE_R, deep, Color("#3a2412"), M_LAMP)
+	_kbox(mid - GG_GATE_R, mid + GG_GATE_R, deep, deep + 0.07, g + GG_GATE_SPRING - 0.62, g + GG_GATE_SPRING - 0.3, GG_WOOD)
+	_kbox(mid - GG_GATE_R, mid - GG_GATE_R + 0.12, deep, deep + 0.07, g, g + GG_GATE_SPRING, GG_WOOD)
+	_kbox(mid + GG_GATE_R - 0.12, mid + GG_GATE_R, deep, deep + 0.07, g, g + GG_GATE_SPRING, GG_WOOD)
+	for k in range(1, 6):
+		var a := PI * k / 6.0
+		_kdiag(mid, g + GG_GATE_SPRING - 0.3, mid + cos(a) * GG_GATE_R, g + GG_GATE_SPRING + sin(a) * GG_GATE_R, 0.035, deep + 0.05, GG_WOOD)
+	for d: float in [-1.0, 1.0]:
+		var u := mid + d * GG_GIANT_U
+		_kbox(u - 0.8, u + 0.8, _face, _face + 1.5, g - 0.1, g + 1.6, GG_BASE.darkened(0.22))  # his plinth
+		_kbox(u - 0.86, u + 0.86, _face, _face + 1.56, g + 1.6, g + 1.76, GG_BASE.lightened(0.1))
+		kit_flood(FLOOD_CREAM)  # white marble against the warmer stone
+		_gg_giant(u, -d, d < 0.0)
+		kit_flood(FLOOD_WARM)
+		_kbox(u - 0.46, u + 0.46, _face, _face + 1.3, g + 6.2, g + 6.32, GG_PALE.darkened(0.08))  # the block on his hands
+		_kbox(u - 0.5, u + 0.5, _face, _face + 1.4, g + 6.32, g + 6.72, GG_PALE)
+		_kbox(u - 0.58, u + 0.58, _face, _face + 1.5, g + 6.72, g + GG_SMALL_SLAB, GG_PALE.lightened(0.05))
+		_kbox(u - 0.24, u + 0.24, _face + 1.66, _face + 1.8, g + 0.02, g + 0.14, Color("#ffd9a0"), M_LAMP)  # the uplight at its foot
+		# the planter by the plinth
+		_kbox(u - 0.62, u + 0.62, _face + 1.9, _face + 2.7, g, g + 0.8, GG_BASE.lightened(0.05))
+		for leaf: Array in [[-0.3, 0.0, 0.27, 0.42], [0.02, 0.1, 0.31, 0.58], [0.32, -0.04, 0.26, 0.38]]:
+			var c := _w(u + leaf[0], _face + 2.3 + leaf[1])
+			_frustum(_circle(c, leaf[2] * 0.8, 6), g + 0.76, _circle(c, leaf[2], 6), g + 0.8 + leaf[3] * 0.5, Color("#33432a"))
+			_frustum(_circle(c, leaf[2], 6), g + 0.8 + leaf[3] * 0.5, _circle(c, leaf[2] * 0.4, 6), g + 0.8 + leaf[3], Color("#435636"), Color("#4c6040"))
+	# The small balcony on their hands: a moulded slab, round balusters between square posts.
+	var b0 := mid - 2.95
+	var b1 := mid + 2.95
+	var out_v := _face + 1.85
+	_kbox(b0, b1, _face, out_v, g + GG_SMALL_SLAB, g + GG_SMALL_SLAB + 0.22, GG_PALE)
+	_kbox(b0 - 0.1, b1 + 0.1, _face, out_v + 0.1, g + GG_SMALL_SLAB + 0.22, g + GG_SMALL_SLAB + 0.36, GG_PALE.lightened(0.06))
+	_soffit(_rect(mid, (_face + out_v) * 0.5, 2.95, (out_v - _face) * 0.5), g + GG_SMALL_SLAB, GG_PALE.darkened(0.3))
+	var rail_y := g + 8.15
+	var foot := g + GG_SMALL_SLAB + 0.36
+	_kbox(b0, b1, out_v - 0.3, out_v, rail_y, rail_y + 0.2, GG_PALE.lightened(0.06))
+	_kbox(b0, b0 + 0.3, _face, out_v, rail_y, rail_y + 0.2, GG_PALE.lightened(0.06))
+	_kbox(b1 - 0.3, b1, _face, out_v, rail_y, rail_y + 0.2, GG_PALE.lightened(0.06))
+	for u: float in [b0 + 0.2, mid - 0.95, mid + 0.95, b1 - 0.2]:
+		_kbox(u - 0.19, u + 0.19, out_v - 0.32, out_v + 0.02, foot, rail_y, GG_PALE)
+	for span: Array in [[b0 + 0.4, mid - 1.15, 4], [mid - 0.75, mid + 0.75, 4], [mid + 1.15, b1 - 0.4, 4]]:
+		for k: int in span[2]:
+			_gg_baluster(lerpf(span[0], span[1], (k + 0.5) / span[2]), out_v - 0.15, foot, rail_y)
+	for u: float in [b0 + 0.15, b1 - 0.15]:
+		for k in 3:
+			_gg_baluster(u, _face + 0.35 + k * 0.42, foot, rail_y)
+	kit_flood_wall(0.0)
 	_flood = false
+	_gg_pavement(mid)
+
+
+const GG_STRIP := [Vector2(-37.1, 781.6), Vector2(-34.9, 795.8), Vector2(-36.8, 796.1), Vector2(-38.7, 783.7)]
+
+
+## What stands on the pavement before the gate (June 2026): three black bollards each side of its drive,
+## the low iron rail round the grass strip by the kerb and two timber planters with young bushes past it.
+func _gg_pavement(mid: float) -> void:
+	var g := _g
+	for d: float in [-1.0, 1.0]:
+		for k in 3:
+			var c := _w(mid + d * (2.6 + 0.25 * k), _face + 3.6 + 1.7 * k)
+			_prism(_circle(c, 0.07, 6), g, g + 0.85, GG_IRON, GG_IRON, M_STONE, M_STONE)
+			_prism(_circle(c, 0.09, 6), g + 0.85, g + 0.95, Color("#b9a56a"), GG_IRON, M_STONE, M_STONE)
+	for i in GG_STRIP.size():
+		var a: Vector2 = GG_STRIP[i]
+		var b: Vector2 = GG_STRIP[(i + 1) % GG_STRIP.size()]
+		var n := maxi(1, roundi(a.distance_to(b) / 2.0))
+		for k in n:
+			_prism(_circle(a.lerp(b, float(k) / n), 0.04, 5), g, g + 0.5, GG_IRON, GG_IRON, M_STONE, M_STONE)
+		var side := (b - a).normalized().orthogonal() * 0.025
+		for y: float in [0.2, 0.42]:
+			_prism(PackedVector2Array([a - side, b - side, b + side, a + side]), g + y, g + y + 0.05, GG_IRON, GG_IRON, M_STONE, M_STONE)
+	for p: Vector2 in [Vector2(-36.0, 798.4), Vector2(-35.6, 801.0)]:
+		var q := _local(p)
+		_prism(_rect(q.x, q.y, 0.7, 0.7), g, g + 0.95, Color("#5b5049"), Color("#33291f"), M_STONE, M_STONE)
+		for y: float in [0.02, 0.86]:  # the dark steel frame round the boards
+			_prism(_rect(q.x, q.y, 0.74, 0.74), g + y, g + y + 0.1, Color("#2d3033"), Color("#2d3033"), M_STONE, M_STONE)
+		for leaf: Array in [[-0.2, 0.1, 0.55, 1.3], [0.25, -0.15, 0.5, 1.7], [0.05, 0.25, 0.42, 2.1]]:
+			var c := _w(q.x + leaf[0], q.y + leaf[1])
+			var foot: float = g + 0.95 + leaf[3] * 0.25
+			_frustum(_circle(c, leaf[2] * 0.45, 6), foot, _circle(c, leaf[2], 6), foot + leaf[3] * 0.35, Color("#3d4c30"))
+			_frustum(_circle(c, leaf[2], 6), foot + leaf[3] * 0.35, _circle(c, leaf[2] * 0.3, 6), foot + leaf[3] * 0.75, Color("#4d5f3a"), Color("#4d5f3a"))
+
+
+## A stone baluster at u, v: a round foot, the swelling and a slim neck.
+func _gg_baluster(u: float, v: float, y0: float, y1: float) -> void:
+	var c := _w(u, v)
+	var h := y1 - y0
+	_frustum(_circle(c, 0.09, 6), y0, _circle(c, 0.13, 6), y0 + h * 0.36, GG_PALE)
+	_frustum(_circle(c, 0.13, 6), y0 + h * 0.36, _circle(c, 0.065, 6), y1, GG_PALE.darkened(0.06))
 const SZ_CORNER := Vector2(-643.4, 92.8)  # Szpitalna meets Przeskok
 const SZ_SOUTH := Vector2(-627.5, 120.5)
 const SZ_WEST := Vector2(-679.6, 106.5)
@@ -1121,8 +1404,9 @@ func _build_photo_fronts(site: Dictionary) -> void:
 	var d: Dictionary = site["fronts"]
 	var outline := _pts(d["outline"])
 	_g = _ground_under(outline)
-	for f: Dictionary in d["fronts"]:
-		_pf_front(f, d)
+	if str(d["id"]) != "145110262":  # No. 26 has a whole front of its own
+		for f: Dictionary in d["fronts"]:
+			_pf_front(f, d)
 	for face: Dictionary in d.get("shop_glazing", []):
 		var a := Vector2(face["a"][0], face["a"][1])
 		var b := Vector2(face["b"][0], face["b"][1])
@@ -1137,6 +1421,8 @@ func _build_photo_fronts(site: Dictionary) -> void:
 			_pf_karnickich(d)
 		"145110262":
 			_pf_puslowski(d)
+		"b2101":
+			_pf_ujazdowskie28()
 
 
 ## The street fronts pipeline (F, 2026-12-05; docs/design/street-fronts.md): houses an agent read
@@ -1235,9 +1521,9 @@ func _sf_look(j: Dictionary) -> Dictionary:
 func _pf_front(f: Dictionary, d: Dictionary) -> void:
 	var from := Vector2(f["a"][0], f["a"][1])
 	var to := Vector2(f["b"][0], f["b"][1])
-	_o = from
 	_a = (to - from).normalized()
 	_b = Vector2(-_a.y, _a.x)  # out of the front
+	_o = from + _b * float(f.get("out", 0.0))  # LoD2's own wall can lean out past the front: `out` clears it
 	var width := from.distance_to(to)
 	var mid := width * 0.5
 	var g := _g
@@ -1475,22 +1761,152 @@ func _pf_karnickich(d: Dictionary) -> void:
 		_lbox(u, 0.5, 0.7, 0.2, y1 - 2.7, y1 - 2.45, trim)
 
 
-## Kamienica Pusłowskiego's portico: four columns to a heavy beam, a rail along its top, and iron
-## balconies on the two storeys above.
+const PU_LOW := Color("#a49d90")  # the banded stone of the two lower storeys
+const PU_WALL := Color("#bdb9ae")  # the smooth ashlar above
+const PU_TRIM := Color("#cbc7bb")
+const PU_SASH := Color("#eeeeea")
+const PU_BAY := 2.7
+const PU_MID := 11.9
+
+
+## Kamienica Pusłowskiego, Aleje Ujazdowskie 26, from the June 2026 panoramas: nine bays and six storeys,
+## 24.3 m to the cornice (one storey lower than No. 24). Two storeys of deep-banded stone, the four-column
+## portico with a stone balustrade before the middle three bays and their iron doors, four smooth storeys
+## above with an iron balcony at each middle window of the upper three.
 func _pf_puslowski(d: Dictionary) -> void:
-	var fr := _pf_frame(d)
-	var mid: float = fr[0] * 0.5
+	var width: float = _pf_frame(d)[0]
 	var g := _g
-	var trim := Color(d["trim"])
-	var iron := Color("#26282a")
+	kit_face(0.46)  # LoD2's own wall leans out to 0.39 m at the south end
+	kit_night("flats_warm", 23.0)
+	kit_wall(0.0, width, g - 0.3, g + 0.42, Color("#4b4a48"))
+	kit_wall(0.0, width, g + 0.42, g + 8.0, PU_LOW)
+	kit_wall(0.0, width, g + 8.0, g + 23.7, PU_WALL)
+	var in0 := PU_MID - 4.35
+	var in1 := PU_MID + 4.35
+	for c in 17:  # the bands: each course stands out from a dark joint
+		var y := g + 0.5 + c * 0.44
+		for span: Array in [[0.0, in0], [in1, width]]:
+			_kquad(span[0], span[1], y + 0.32, y + 0.42, _face + 0.02, PU_LOW.darkened(0.3))
+	var y := 8.9
+	while y < 23.2:
+		_kquad(0.0, width, g + y, g + y + 0.04, _face + 0.02, PU_WALL.darkened(0.13))
+		y += 0.6
+	kit_ledge(0.0, width, g + 7.95, 0.28, PU_TRIM, 0.2)
+	kit_ledge(0.0, width, g + 11.85, 0.22, PU_TRIM, 0.18)
+	for k in 9:
+		var u := PU_MID + (k - 4) * PU_BAY
+		var inner := absi(k - 4) <= 1
+		if inner:  # a barred iron door under a blank panel
+			_kquad(u - 0.98, u + 0.98, g + 0.3, g + 5.2, _face + 0.03, PU_WALL)
+			_kquad(u - 0.78, u + 0.78, g + 0.3, g + 3.95, _face + 0.05, Color("#17181a"))
+			for q in 5:
+				var v := lerpf(-0.7, 0.7, q / 4.0)
+				_kquad(u + v - 0.025, u + v + 0.025, g + 0.3, g + 3.95, _face + 0.08, Color("#3b3d40"))
+			for q in 6:
+				_kquad(u - 0.78, u + 0.78, g + 0.7 + q * 0.6, g + 0.75 + q * 0.6, _face + 0.08, Color("#3b3d40"))
+			_kquad(u - 0.45, u + 0.45, g + 2.95, g + 3.2, _face + 0.1, Color("#a3262b"))
+			_kbox(u - 0.3, u + 0.3, _face, _face + 0.12, g + 4.25, g + 4.9, PU_TRIM)
+		elif k == 0:  # the side entrance under its little hood
+			_kbox(u - 0.85, u + 0.85, _face, _face + 0.1, g, g + 3.5, PU_WALL)
+			_kquad(u - 0.55, u + 0.55, g, g + 3.0, _face + 0.12, Color("#2b2c2d"))
+			_kbox(u - 1.0, u + 1.0, _face, _face + 0.4, g + 3.5, g + 3.72, PU_TRIM)
+		else:
+			kit_casement(u, g + 2.12, 1.85, 0.7, PU_SASH, GG_GLASS, Bars.MULLION, true, PU_LOW.lightened(0.12))
+		kit_casement(u, g + 5.75, 1.55, 0.68, PU_SASH, GG_GLASS, Bars.MULLION, true, PU_LOW.lightened(0.12))
+		kit_casement(u, g + 8.95, 2.2, 0.66, PU_SASH, GG_GLASS, Bars.TEE, false, PU_TRIM)
+		_kbox(u - 1.0, u + 1.0, _face, _face + 0.24, g + 11.45, g + 11.62, PU_TRIM)
+		for row in 3:
+			var sill := g + 13.4 + row * 3.78
+			if inner:
+				kit_casement(u, sill - 0.75, 2.4, 0.66, PU_SASH, GG_GLASS, Bars.TEE, false, PU_TRIM)
+				kit_balcony_run(u - 0.95, u + 0.95, sill - 0.8, Rail.PICKETS, Color("#3a3c40"), PU_TRIM, 0.45)
+			else:
+				kit_casement(u, sill, 1.65, 0.66, PU_SASH, GG_GLASS, Bars.MULLION, true, PU_TRIM)
+	# The portico: a step, four round columns with rusticated blocks on their heads, the slab and its rail.
+	var front := _face + 2.1
+	_kbox(in0 - 0.2, in1 + 0.2, _face, front + 0.3, g - 0.1, g + 0.16, Color("#6d6c69"))
+	_kbox(in0, in1, _face, front + 0.05, g + 0.16, g + 0.3, Color("#85837e"))
 	for k: float in [-1.5, -0.5, 0.5, 1.5]:
-		_column(mid + k * 2.5, 1.9, 0.3, g, g + 4.9, trim)
-	_lbox(mid, 1.1, 4.7, 1.0, g + 4.9, g + 5.5, trim)
-	_lbox(mid, 2.06, 4.7, 0.04, g + 5.5, g + 6.4, iron)
-	_lbox(mid, 1.1, 0.04, 1.0, g + 5.5, g + 6.4, iron)
-	_lbox(mid - 4.7, 1.1, 0.04, 1.0, g + 5.5, g + 6.4, iron)
-	_lbox(mid + 4.7, 1.1, 0.04, 1.0, g + 5.5, g + 6.4, iron)
-	_lbox(mid, 0.4, 1.4, 0.05, g + 0.2, g + 4.2, Color("#2b2320"))
+		var u := PU_MID + k * PU_BAY
+		var c := _w(u, front - 0.45)
+		_mode = M_STONE
+		_frustum(_circle(c, 0.56, 10), g + 0.3, _circle(c, 0.5, 10), g + 0.55, PU_TRIM)
+		_frustum(_circle(c, 0.44, 10), g + 0.55, _circle(c, 0.37, 10), g + 4.75, PU_TRIM.lightened(0.05))
+		_frustum(_circle(c, 0.4, 10), g + 4.75, _circle(c, 0.54, 10), g + 5.05, PU_TRIM)
+		for q in 5:  # the banded block over the shaft
+			var yb := g + 5.05 + q * 0.46
+			_kbox(u - 0.5, u + 0.5, front - 0.95, front + 0.05, yb, yb + 0.36, PU_TRIM.darkened(0.04 * (q % 2)))
+			_kbox(u - 0.42, u + 0.42, front - 0.87, front - 0.03, yb + 0.36, yb + 0.46, PU_LOW.darkened(0.15))
+	_kbox(in0 - 0.25, in1 + 0.25, _face, front + 0.15, g + 7.35, g + 7.62, PU_TRIM.darkened(0.05))
+	_kbox(in0 - 0.4, in1 + 0.4, _face, front + 0.3, g + 7.62, g + 7.88, PU_TRIM)
+	_soffit(_rect(PU_MID, (_face + front) * 0.5, 4.5, (front - _face) * 0.5), g + 7.35, PU_LOW.darkened(0.25))
+	var foot := g + 7.88
+	_kbox(in0 - 0.2, in1 + 0.2, front - 0.25, front + 0.1, foot + 0.75, foot + 0.95, PU_TRIM)
+	for u: float in [in0, in1]:
+		_kbox(u - 0.18, u + 0.18, _face, front + 0.1, foot + 0.75, foot + 0.95, PU_TRIM)
+		for q in 3:
+			_gg_baluster(u, _face + 0.45 + q * 0.5, foot, foot + 0.75)
+	for k: float in [-1.5, -0.5, 0.5, 1.5]:
+		_kbox(PU_MID + k * PU_BAY - 0.24, PU_MID + k * PU_BAY + 0.24, front - 0.3, front + 0.12, foot, foot + 0.75, PU_TRIM)
+	for k: float in [-1.0, 0.0, 1.0]:
+		for q in 6:
+			_gg_baluster(PU_MID + k * PU_BAY + (q - 2.5) * 0.36, front - 0.08, foot, foot + 0.75)
+	# The bracketed eaves and the rain pipe on the party line with No. 24.
+	_kbox(0.0, width, _face, _face + 0.15, g + 23.2, g + 23.45, PU_TRIM)
+	for k in 31:
+		var u := lerpf(0.2, width - 0.2, k / 30.0)
+		_kbox(u - 0.13, u + 0.13, _face, _face + 0.75, g + 23.45, g + 23.72, PU_TRIM.darkened(0.1))
+	_kbox(-0.15, width + 0.1, _face - 0.5, _face + 0.95, g + 23.72, g + 24.05, PU_TRIM)
+	_kbox(-0.2, width + 0.1, _face - 0.5, _face + 1.05, g + 24.05, g + 24.25, Color("#5d5c59"))
+	_kbox(width - 0.3, width - 0.16, _face, _face + 0.14, g + 0.3, g + 23.6, Color("#6f7680"))
+
+
+## Aleje Ujazdowskie 28 on the avenue (June 2026 panoramas): a white classical front of three tall bays,
+## 21.6 m: a low rusticated base, square windows, round-headed windows between two giant Corinthian
+## pilasters, the deep cornice and two plain attic storeys above it.
+func _pf_ujazdowskie28() -> void:
+	var white := Color("#e6e4dc")
+	var trim := Color("#f2f0ea")
+	var a := Vector2(-38.5, 723.8)
+	var b := Vector2(-36.8, 738.1)
+	_o = a
+	_a = (b - a).normalized()
+	_b = Vector2(-_a.y, _a.x)
+	var width := a.distance_to(b)
+	var g := _g
+	kit_face(0.24)
+	kit_night("flats_warm", 20.0)
+	kit_wall(0.0, width, g - 0.3, g + 3.1, white.darkened(0.08))
+	kit_bands(0.0, width, g + 0.3, g + 3.1, 0.55, white.darkened(0.08))
+	kit_wall(0.0, width, g + 3.1, g + 21.3, white)
+	kit_ledge(0.0, width, g + 3.05, 0.2, trim, 0.14)
+	for k in 3:
+		var u := 3.7 + k * 3.8
+		if k == 1:
+			kit_door(u, g, 2.6, 0.75, trim, Color("#3a2a1f"))
+		else:
+			kit_casement(u, g + 1.0, 1.35, 0.6, trim, GG_GLASS, Bars.MULLION, true, white)
+		kit_casement(u, g + 4.1, 2.35, 0.68, trim, GG_GLASS, Bars.TEE, true, white.darkened(0.06))
+		kit_round_window(_w(u, _face), _a, _b, g + 8.2, g + 11.35, 0.85, trim, GG_GLASS)
+		_kquad(u - 0.035, u + 0.035, g + 8.2, g + 12.15, _face + 0.12, trim)
+		for q: float in [9.5, 10.75]:
+			_kquad(u - 0.85, u + 0.85, g + q, g + q + 0.07, _face + 0.12, trim)
+		_kbox(u - 1.1, u + 1.1, _face, _face + 0.2, g + 7.85, g + 8.05, trim)
+		kit_casement(u, g + 16.95, 1.6, 0.62, trim, GG_GLASS, Bars.MULLION, true, white.darkened(0.06))
+		kit_casement(u, g + 19.65, 1.05, 0.8, trim, GG_GLASS, Bars.THIRDS, false, white.darkened(0.06))
+	for u: float in [0.95, width - 0.95]:
+		_kbox(u - 0.6, u + 0.6, _face, _face + 0.28, g + 3.25, g + 12.5, trim)
+		_kbox(u - 0.66, u + 0.66, _face, _face + 0.36, g + 12.5, g + 12.7, trim)
+		_kbox(u - 0.68, u + 0.68, _face, _face + 0.44, g + 12.7, g + 13.5, white.darkened(0.16))
+		_kbox(u - 0.8, u + 0.8, _face, _face + 0.52, g + 13.5, g + 13.8, trim)
+	_kbox(0.0, width, _face, _face + 0.34, g + 13.8, g + 14.35, trim)
+	_kbox(0.0, width, _face, _face + 0.26, g + 14.35, g + 15.1, white.darkened(0.07))
+	for k in 20:
+		var u := lerpf(0.25, width - 0.25, k / 19.0)
+		_kbox(u - 0.14, u + 0.14, _face, _face + 0.8, g + 15.1, g + 15.42, trim.darkened(0.1))
+	_kbox(-0.1, width, _face, _face + 1.05, g + 15.42, g + 15.95, trim)
+	kit_ledge(0.0, width, g + 19.1, 0.22, trim, 0.2)
+	_kbox(0.0, width, _face - 0.4, _face + 0.3, g + 21.3, g + 21.6, trim)
 
 
 # --- Scena Relax (F's photos, 2026-11-06): spec docs/landmarks/specs/scena_relax.md -------------
