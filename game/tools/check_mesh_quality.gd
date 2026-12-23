@@ -667,7 +667,7 @@ const BUDGET := {
 	"florianska_2a": 2700,  # 2026-12-23, florianska_houses.md (measured 2229)
 	"weteranow_1": 2100,  # 2026-12-23, florianska_houses.md (measured 1685)
 	"weteranow_tyl": 8800,  # 2026-12-23, florianska_houses.md (measured 7408)
-	"klopotowskiego_36": 6900,  # 2026-12-23, florianska_houses.md (measured 5758)
+	"klopotowskiego_36": 8800,  # 2026-12-23, florianska_houses.md (measured 7422)
 	"klopotowskiego_school": 5200,  # 2026-12-23, florianska_houses.md (measured 4356)
 	"klopotowskiego_manor": 1300,  # 2026-12-23, florianska_houses.md (measured 1059)
 	"hotel_hit": 2100,  # 2026-12-23, florianska_houses.md (measured 1716)

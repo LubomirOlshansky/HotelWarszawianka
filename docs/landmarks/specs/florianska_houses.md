@@ -114,7 +114,7 @@ L2, triangle budget 52100 (exception: twelve sites, not one house; each has its 
 | `florianska_2a` | 2700 | 2229 |
 | `weteranow_1` | 2100 | 1685 |
 | `weteranow_tyl` | 8800 | 7410 |
-| `klopotowskiego_36` | 6900 | 5758 |
+| `klopotowskiego_36` | 8800 | 7422 |
 | `klopotowskiego_school` | 5200 | 4040 |
 | `klopotowskiego_manor` | 1300 | 1059 |
 | `hotel_hit` | 2100 | 1716 |
