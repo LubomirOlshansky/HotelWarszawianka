@@ -41,12 +41,14 @@ const Recovery := preload("res://scripts/race_recovery.gd")
 const RaceLine := preload("res://scripts/race_line.gd")
 const WalkerIndex := preload("res://scripts/walker_index.gd")
 const PullCurve := preload("res://scripts/pull_curve.gd")
+const FleetLooks := preload("res://scripts/fleet_looks.gd")
 const Models := preload("res://scripts/models.gd")
 const InstanceBuffers := preload("res://scripts/instance_buffers.gd")
 const BikeRiders := preload("res://scripts/bike_riders.gd")
 const CollideRules := preload("res://scripts/collide_rules.gd")
 const MapBuilder := preload("res://scripts/map_builder.gd")
 const Manners := preload("res://scripts/traffic_manners.gd")
+const MotoModels := preload("res://scripts/moto_models.gd")
 const SirenWay := preload("res://scripts/siren_way.gd")
 
 enum Kind { CAR, TAXI, VAN, BUS, POLICE, BIKE, NODE }
@@ -628,7 +630,11 @@ class Driver:
 	var ghost := false
 	var length := 4.2
 	var size := Vector3(1.8, 1.5, 4.2)
-	var paint := Color.WHITE
+	var upload_paint := Color.WHITE
+	var paint := Color.WHITE:
+		set(value):
+			paint = value
+			upload_paint = value
 	## Loop 2c: which of its kind's shapes it is (models.gd TRAFFIC; the instance's custom alpha).
 	var shape := 0
 	var edge := -1
@@ -978,6 +984,8 @@ class Driver:
 	## `keep_gap` metres it keeps behind the player's car, and `goal`: where it heads at a
 	## junction its route doesn't reach (distances_to's max_cost).
 	var lights := false
+	## The light mode in the submitted body. Police behaviours run after traffic writes it.
+	var lights_drawn := false
 	var patrol := false
 	var parked := false
 	var park_yaw := 0.0
@@ -1015,6 +1023,8 @@ class Driver:
 	## Elka, a wedding car), and a VAN standing on its hazard lights (the dostawczak, crash_scenes.gd).
 	var dress := 0
 	var hazard := false
+	## The car going onto a laweta keeps its lenses but switches off its road lights.
+	var road_lights_off := false
 	## Rendering requests only. The indicator starts lit each time its direction changes.
 	## Town manners remember an occurrence across temporary relocations.
 	var scene_glance := 0
@@ -1037,6 +1047,8 @@ class Driver:
 			flash = value
 			_lamp_bits = (_lamp_bits | FLASH_BIT) if value else (_lamp_bits & ~FLASH_BIT)
 	var _lamp_bits := 0
+	## A bike's rider: his helmet and jacket (moto_models.gd rider_bits); 0 on every other kind.
+	var rider_bits := 0
 	var _indicator_age := 0.0
 	## Crazy drivers (CRAZY_* above): 0 a town car, 1 a Szkoda Oktawia taxi, 2 a Szprynter
 	## courier, 3 the Pasatini.
@@ -1146,9 +1158,7 @@ var night_sign := false:
 		night_sign = value
 		if _ready_done:
 			_apply_bus_sign()
-## The day bus (kept while the night one is on).
-var _bus_day: Mesh
-static var _bus_night: ArrayMesh
+static var _bus_night: Dictionary[bool, ArrayMesh] = {}
 ## Police cars with their lights on this frame (traffic ahead gives way to them).
 var _sirens: Array[Driver] = []
 
@@ -1158,6 +1168,10 @@ var _lane_cars: Array = []
 var _lane_moves := Manners.LaneMoves.new()
 var scene_hint := Manners.SceneHint.new()
 var _mm: Array[MultiMesh] = []
+var _rich_bodies := false
+var _want_rich_bodies := false
+var _fixed_body_builders: Dictionary[int, Callable] = {}
+var body_upgrade_pending := false
 ## Headlight pools for each kind, drawn from the same instance buffer (night only).
 var _beam_mm: Array[MultiMesh] = []
 var _beam_mmi: Array[MultiMeshInstance3D] = []
@@ -1338,11 +1352,15 @@ var keep_out: Callable
 var view_right := Vector2.RIGHT
 var view_ahead := Vector2.UP
 var view_half := Vector2.ONE
-var _lamps: MultiMesh
-## Soft halos round the lit signal lamps (night only).
-var _halos: MultiMesh
+## The junction signals' lamps, a MultiMesh per LAMP_CELL m square with signals in it (2026-12-22:
+## one for the whole map drew 3,700 boxes, 45,000 triangles, in every frame anywhere).
+var _lamps: Array[MultiMesh] = []
+## Soft halos round the lit signal lamps (night only): the same cells and instances.
+var _halos: Array[MultiMesh] = []
+const LAMP_CELL := 512.0
 var _lamp_state := PackedInt32Array()
-## Controller*2+group -> lamp instance indices (first of three per pole).
+## Controller*2+group -> its poles, two numbers each: the cell in `_lamps`, the first of the
+## pole's three instances in it.
 var _lamp_slots := {}
 ## The performance lane (2026-10-30): `_lamp_slots`' keys, checked LAMP_STRIDE frames apart in
 ## turn. Loop 3d-1's bigger map has every signal of 18.6 km² in here, and asking each one's
@@ -1399,19 +1417,25 @@ func setup(lane_graph: LaneGraph, map_node: Node3D, camera: Camera3D, data: Dict
 	for i in MAX_CARS + 8:
 		_free.append(Driver.new())
 	cars_box = lanes_box(graph)
+	_rich_bodies = Models.rich_road
+	_want_rich_bodies = _rich_bodies
 	for k in POOL.size():
 		await LoadYield.tick("traffic kind %d" % k)  # the loading bar: a frame between the kinds' meshes
 		var mm := MultiMesh.new()
 		mm.transform_format = MultiMesh.TRANSFORM_3D
 		mm.use_custom_data = true
 		InstanceBuffers.prepare(mm)
-		# Loop 3g-1: POLICE draws the patrol estate and the guards' car (shapes 0 and 1).
-		if k == Kind.POLICE:
-			mm.mesh = Models.police_mesh()
-		elif k == Kind.BIKE:
-			mm.mesh = BikeRiders.bike_mesh()
-		else:
-			mm.mesh = Models.traffic_mesh(k)
+		# Prewarm the lean fallback during rich loading, so an Auto drop can swap at once.
+		mm.mesh = _pilot_mesh(k, false)
+		if k == Kind.BUS:
+			await LoadYield.tick("traffic lean night bus")
+			night_bus_mesh(false)
+		if _rich_bodies:
+			await LoadYield.tick("traffic rich body %d" % k)
+			mm.mesh = _pilot_mesh(k, true)
+			if k == Kind.BUS:
+				await LoadYield.tick("traffic rich night bus")
+				night_bus_mesh(true)
 		mm.instance_count = POOL[k]
 		mm.visible_instance_count = 0
 		# Instances move all over the map; never cull the whole set. The box is the lane graph's
@@ -1454,6 +1478,8 @@ func setup(lane_graph: LaneGraph, map_node: Node3D, camera: Camera3D, data: Dict
 		bmi.material_override = Models.glow_material()
 		# Traffic's fans get the two near lobes and the wet smoothing too (F, 2026-12-08: "all cars").
 		bmi.set_instance_shader_parameter(&"soft_fan", true)
+		bmi.set_instance_shader_parameter(&"fleet_half", beam_half_lengths(k))
+		bmi.set_instance_shader_parameter(&"fleet_template_half", LENGTH[k] * 0.5)
 		bmi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 		bmi.physics_interpolation_mode = Node.PHYSICS_INTERPOLATION_MODE_OFF
 		bmi.visible = false
@@ -1484,6 +1510,57 @@ func setup(lane_graph: LaneGraph, map_node: Node3D, camera: Camera3D, data: Dict
 	if night_sign:
 		_apply_bus_sign()
 	_ready_done = true
+	refresh_body_detail(true)
+
+
+static func _pilot_mesh(kind: int, rich: bool) -> ArrayMesh:
+	match kind:
+		Kind.POLICE: return Models.police_mesh(rich)
+		Kind.BIKE: return BikeRiders.bike_mesh()
+	return Models.traffic_mesh(kind, rich)
+
+
+static func beam_half_lengths(kind: int) -> Vector4:
+	var lengths := Vector4.ONE * (float(LENGTH[kind]) * 0.5)
+	for shape in Models.TRAFFIC[kind].size():
+		var size: Vector3 = Models.TRAFFIC[kind][shape]["size"]
+		lengths[shape] = size.z * 0.5
+	return lengths
+
+
+## Prewarm the fallback and attach a fixed-colour body to the moving pools' swap.
+func bind_body_detail(body: MeshInstance3D, build: Callable) -> void:
+	var lean: ArrayMesh = build.call(false)
+	body.mesh = build.call(true) if _rich_bodies else lean
+	_fixed_body_builders[body.get_instance_id()] = build
+
+
+func request_body_detail(rich: bool) -> void:
+	_want_rich_bodies = rich
+	body_upgrade_pending = rich and not _rich_bodies
+	refresh_body_detail(false)
+
+
+## Drops use the prewarmed fallback. Coalesce upgrades until stopped, preserving each MultiMesh
+## and its live buffer, bounds, visibility and render settings.
+func refresh_body_detail(stopped: bool) -> void:
+	if not _ready_done or _want_rich_bodies == _rich_bodies or (_want_rich_bodies and not stopped):
+		return
+	_rich_bodies = _want_rich_bodies
+	for k in POOL.size():
+		if k == Kind.BUS:
+			# Warm both signs on a stopped upgrade, even if the clock currently wants day.
+			night_bus_mesh(_rich_bodies)
+			_apply_bus_sign()
+		else:
+			_mm[k].mesh = _pilot_mesh(k, _rich_bodies)
+	for id: int in _fixed_body_builders.keys():
+		var body := instance_from_id(id) as MeshInstance3D
+		if body == null:
+			_fixed_body_builders.erase(id)
+		else:
+			body.mesh = _fixed_body_builders[id].call(_want_rich_bodies)
+	body_upgrade_pending = false
 
 
 # --- the frame ------------------------------------------------------------------
@@ -1626,7 +1703,7 @@ func _bike_hits() -> void:
 			continue
 		var at := d.pos
 		if bikes != null:
-			bikes.throw(d.shape, d.paint, at, d.yaw, bike_v, flat, player_pos, closing)
+			bikes.throw(d.shape, d.paint, at, d.yaw, bike_v, flat, player_pos, closing, d.rider_bits)
 		var away := Vector3(player_pos.x - at.x, 0.0, player_pos.z - at.z).normalized()
 		_release(d)
 		i -= 1
@@ -1981,8 +2058,9 @@ func _count_target() -> int:
 				if seen.has(e):
 					continue
 				seen[e] = true
-				# PT-63: no town car starts on the stadium or port access lanes.
-				if graph.e_access[e]:
+				# PT-63: no town car starts on the stadium or port access lanes, nor on a street it
+				# could only vanish from.
+				if graph.e_access[e] or graph.e_stub[e]:
 					continue
 				var w: float = graph.e_lanes[e] * DENSITY[graph.e_class[e]] * SLOT
 				var at := graph.e_s0[e] + 4.0
@@ -2031,11 +2109,7 @@ func _try_spawn(anywhere: bool) -> bool:
 			return false
 	var y := graph.height(e, s)
 	var shapes: Array = Models.TRAFFIC[kind]
-	var shape := 0
-	var pick := _looks.randf()
-	while shape < shapes.size() - 1 and pick >= float(shapes[shape]["share"]):
-		pick -= float(shapes[shape]["share"])
-		shape += 1
+	var shape := FleetLooks.body_shape(shapes, _looks.randf())
 	# City-life satire #1: now and then a car is a loud supercar (a taxi's slot, its shape).
 	var loud := false
 	if kind == Kind.CAR and cls <= 1 and loud_count < loud_target and not _free_slots[Kind.TAXI].is_empty() \
@@ -2121,7 +2195,14 @@ func _try_spawn(anywhere: bool) -> bool:
 	d.length = size.z
 	d.shape = shape
 	var paints: Array = look["paint"]
-	d.paint = Color(paints[_rng.randi() % paints.size()])
+	var paint_roll := _rng.randi()
+	if kind == Kind.CAR or (kind == Kind.VAN and crazy == 0 and shape < Models.VAN_TOW):
+		var appearance := FleetLooks.sample(shape, paint_roll, kind == Kind.VAN)
+		d.paint = FleetLooks.SWATCHES[appearance & 31]
+		if kind == Kind.CAR:
+			d.upload_paint = FleetLooks.pack(d.paint, appearance >> 7, (appearance >> 5) & 3)
+	else:
+		d.paint = Color(paints[paint_roll % paints.size()])
 	d.speed_factor = _rng.randf_range(0.85, 1.08) * (0.85 if kind == Kind.BUS else 1.0)
 	d.accel_factor = 0.7 if kind == Kind.BUS else _rng.randf_range(0.85, 1.15)
 	d.loud = loud
@@ -2168,6 +2249,7 @@ func _bike_stats(d: Driver, look: Dictionary) -> void:
 	d.accel_factor = float(look["pull"])
 	d.bike_top = float(look["top"]) / 3.6
 	d.lean_yaw = d.yaw
+	d.rider_bits = MotoModels.rider_bits(hash(d.speed_factor))
 
 
 ## A crazy driver's racer mode with no route (CRAZY_* above), after _start (which clears a pooled
@@ -2283,6 +2365,7 @@ func _start(d: Driver, e: int, lane: int, s: float, keep_cut_memory := false, re
 	d.pending = 0.0
 	d.arrived = false
 	d.bike_top = 0.0
+	d.rider_bits = 0
 	d.lean = 0.0
 	d.lean_yaw = d.yaw
 	d.route = PackedFloat32Array()
@@ -2359,6 +2442,7 @@ func _start(d: Driver, e: int, lane: int, s: float, keep_cut_memory := false, re
 	if not relocating or not d.manner_profile:
 		d.dress = DRESS_NONE
 	d.hazard = false
+	d.road_lights_off = false
 	d.parked = false
 	d.line = null
 	d.line_was = null
@@ -2399,6 +2483,7 @@ func _release(d: Driver) -> void:
 		elka_count -= 1
 	d.dress = DRESS_NONE
 	d.hazard = false
+	d.road_lights_off = false
 	d.indicator = Indicator.OFF
 	d.brake_lamp = false
 	d.flash = false
@@ -2412,6 +2497,7 @@ func _release(d: Driver) -> void:
 		var base := d.slot * 16
 		for k in 12:
 			_buf[d.kind][base + k] = 0.0
+		d.upload_paint = d.paint
 		if d != _scene_police_driver:
 			_free_slots[d.kind].append(d.slot)
 		_counts[d.kind] -= 1
@@ -2691,8 +2777,7 @@ func _take_police(shape: int, reserved_scene := false) -> Driver:
 			Vector3(1.98, 2.56, 5.2)][clampi(shape, 0, 3)]
 	d.length = d.size.z
 	d.shape = shape
-	d.paint = [Models.POLICE_SILVER, Models.GUARD_MUSTARD, Models.AMBULANCE_YELLOW,
-			Models.POLICE_SILVER][clampi(shape, 0, 3)]
+	d.paint = police_paint(shape)
 	d.speed_factor = 0.95
 	d.accel_factor = 1.0
 	d.ghost = false
@@ -2702,9 +2787,15 @@ func _take_police(shape: int, reserved_scene := false) -> Driver:
 	return d
 
 
+static func police_paint(shape: int) -> Color:
+	return [Models.POLICE_SILVER, Models.GUARD_MUSTARD, Models.AMBULANCE_YELLOW,
+			Models.POLICE_SILVER][clampi(shape, 0, 3)]
+
+
 ## Clears a police car's state (on taking it and on releasing it).
 func _police_reset(d: Driver) -> void:
 	d.lights = false
+	d.lights_drawn = false
 	d.patrol = false
 	d.parked = false
 	d.chase = false
@@ -3519,7 +3610,7 @@ func _choose_way(d: Driver, road_only := false) -> void:
 		var weights := PackedFloat32Array()
 		for f in outs:
 			var w := 0.0
-			if f != rev and not d.edge_exits.has(f) and not graph.closed.has(f) and not (d.core_only and graph.node_scc[graph.e_b[f]] == 0):
+			if f != rev and not d.edge_exits.has(f) and not graph.closed.has(f) and not graph.e_stub[f] and not (d.core_only and graph.node_scc[graph.e_b[f]] == 0):
 				w = [3.0, 2.0, 1.0, 0.35][graph.e_class[f]]
 				# PT-63: a wandering town car keeps off the access lanes unless nothing else is open.
 				if graph.e_access[f]:
@@ -7247,29 +7338,29 @@ func _write(dt := 0.0) -> void:
 		buf[b + 9] = 0.0
 		buf[b + 10] = c * z
 		buf[b + 11] = o.z
-		buf[b + 12] = d.paint.r
-		buf[b + 13] = d.paint.g
-		buf[b + 14] = d.paint.b
-		# Loop 3g-1: a police car's custom alpha also says its light bar's state (actor.gdshader
-		# SIREN: + 4 lights off, + 8 flashing).
-		# (Road life stage 3: so does the fire engine's, models.gd BUS_FIRE.)
+		buf[b + 12] = d.upload_paint.r
+		buf[b + 13] = d.upload_paint.g
+		buf[b + 14] = d.upload_paint.b
+		# Keep the live submission inline. body_alpha() packs the same modes for DEV fixtures.
 		var bar := d.kind == Kind.POLICE or (d.kind == Kind.BUS and d.shape == Models.BUS_FIRE)
 		# Road life (2026-11-26): a dressed car's mode shows its dressing (+ 12 the Elka, + 16 the
 		# wedding), a van's + 8 flashes its hazard lamps.
 		var mode := 0
 		if bar:
-			mode = 8 if d.lights else 4
+			d.lights_drawn = d.lights
+			mode = 8 if d.lights_drawn else 4
 		elif d.kind == Kind.CAR and d.dress != DRESS_NONE:
 			mode = (d.dress + 2) << 2
 		elif d.kind == Kind.VAN and d.hazard:
 			mode = 8
-		# Shape and mode occupy bits 0–4. The lens requests occupy 5–8, with bit 9 reserved.
-		var packed := d.shape | mode | d._lamp_bits
+		# Shape and mode occupy bits 0–4. The lens requests occupy 5–8, with bit 9 reserved;
+		# a bike rider's helmet and jacket 10–12 (moto_models.gd rider_bits).
+		var packed := d.shape | mode | d._lamp_bits | d.rider_bits
 		if packed & INDICATOR_MASK:
 			if d._indicator_age >= INDICATOR_PERIOD * 0.5:
 				packed &= ~INDICATOR_MASK
 			d._indicator_age = fposmod(d._indicator_age + dt, INDICATOR_PERIOD)
-		buf[b + 15] = float(packed)
+		buf[b + 15] = -1.0 - float(packed) if d.road_lights_off else float(packed)
 		if d.kind == Kind.BIKE:
 			_lean(d, buf, b, dt)
 		_top[d.kind] = maxi(_top[d.kind], d.slot + 1)
@@ -7286,7 +7377,10 @@ func _write(dt := 0.0) -> void:
 			pitched = pitched or d.brake_pitch > 0.0
 			if now < d.hazard_lamp_until and Manners.in_brake_view(self, d):
 				var b := d.slot * 16 + 15
-				var packed := int(_buf[d.kind][b]) & ~INDICATOR_MASK
+				var alpha := _buf[d.kind][b]
+				if alpha < 0.0:
+					continue
+				var packed := int(alpha) & ~INDICATOR_MASK
 				var elapsed := maxf(0.0, now - d.hazard_lamp_until + Manners.BUMP_HAZARDS)
 				if fposmod(elapsed, INDICATOR_PERIOD) < INDICATOR_PERIOD * 0.5:
 					packed |= INDICATOR_MASK
@@ -7303,7 +7397,7 @@ func _write(dt := 0.0) -> void:
 		if not pitched and ((k != Kind.POLICE and k != Kind.BIKE) or _drawn[k] > 0):
 			InstanceBuffers.send(_mm[k].get_rid(), _buf[k])  # loop 3g-1: no police car (or bike) out, nothing to send
 		if k < TRAFFIC_KINDS and _beam_mmi[k].visible:
-			# The pool material reads the flat transform and ignores custom alpha.
+			# The pool material reads the flat transform, shape and lifted-car flag.
 			InstanceBuffers.send(_beam_mm[k].get_rid(), _buf[k])
 	if not pitched:
 		return
@@ -7351,45 +7445,55 @@ func _lean(d: Driver, buf: PackedFloat32Array, b: int, dt: float) -> void:
 		buf[b + r * 4 + 2] = bas.z[r]
 
 
+## actor.gdshader reads shape and mode from the same float. The DEV lineup uses this packing too.
+static func body_alpha(kind: int, shape: int, lights := false, dress := DRESS_NONE, hazard := false) -> float:
+	if kind == Kind.POLICE or (kind == Kind.BUS and shape == Models.BUS_FIRE):
+		return float(shape) + (8.0 if lights else 4.0)
+	if kind == Kind.CAR and dress != DRESS_NONE:
+		return float(shape + 4 * (dress + 2))
+	if kind == Kind.VAN and hazard:
+		return float(shape + 8)
+	return float(shape)
+
+
 # --- the night-buses loop: the N sign, stops, extra buses ------------------------------------
 
 ## Apply the requested sign once the bus mesh exists, including requests made during setup.
 func _apply_bus_sign() -> void:
-	if _bus_day == null:
-		_bus_day = _mm[Kind.BUS].mesh
-	_mm[Kind.BUS].mesh = night_bus_mesh() if night_sign else _bus_day
+	var day := Models.bus_mesh(_rich_bodies)
+	_mm[Kind.BUS].mesh = night_bus_mesh(_rich_bodies) if night_sign else day
 
 
-## The N, four by five (the route sign's letter; no operator's name or number).
-const N_GLYPH := ["#..#", "##.#", "#.##", "#..#", "#..#"]
+## The four-by-five N, with contiguous pixels merged into two vertical bars.
+const N_GLYPH := [Rect2i(0, 0, 1, 5), Rect2i(3, 0, 1, 5), Rect2i(1, 1, 1, 1), Rect2i(2, 2, 1, 1)]
 
 
 ## The bus with its night route sign: models.gd's bus plus a dark display with an amber N
 ## (LIT_SIGN: it glows with the city's lights) on both sides by the front door, the back and
 ## over the windscreen, merged into the bus's one surface (one mesh, made once).
-static func night_bus_mesh() -> ArrayMesh:
-	if _bus_night != null:
-		return _bus_night
+static func night_bus_mesh(rich: bool = Models.rich_road) -> ArrayMesh:
+	if _bus_night.has(rich):
+		return _bus_night[rich]
+	_bus_night[rich] = Models.family([_night_bus_shape(Models.BUS_ARTIC, rich),
+			_night_bus_shape(Models.BUS_SOLO, rich), _night_bus_shape(Models.BUS_FIRE, rich)])
+	return _bus_night[rich]
+
+
+static func _night_bus_shape(which: int, rich: bool) -> Models.Shape:
+	var s := Models.bus_shape(which, rich)
+	if which == Models.BUS_FIRE:
+		s.xform = Models.gone(Vector3(0.0, 1.5, 0.0))
 	var plate := Models.fin(Color("#16171b"))
 	var lit := Models.fin(Color("#ffb21e"), Models.LIT_SIGN)
-	# One shape per bus (models.gd bus_mesh: the articulated and the solo bus; the fire engine gets none), the signs placed
-	# by its front (-9 or -6) and back (9 or 6).
-	var shapes: Array = []
-	for which in [Models.BUS_ARTIC, Models.BUS_SOLO, Models.BUS_FIRE]:
-		var solo: bool = which == Models.BUS_SOLO
-		var s := Models.bus_shape(which)
-		if which == Models.BUS_FIRE:
-			s.xform = Models.gone(Vector3(0.0, 1.5, 0.0))  # no N signs on the fire engine
-		var front := -6.0 if solo else -9.0
-		var back := 6.0 if solo else 9.0
-		# A side's "right" as seen from outside it: -z on the +x side, +z on the -x side.
-		for sgn: float in [-1.0, 1.0]:
-			_n_sign(s, Vector3(sgn * 1.262, 2.12, front + 2.45), Vector3(0, 0, -sgn), Vector3(sgn, 0, 0), Vector2(1.2, 1.0), 0.19, plate, lit)
-		_n_sign(s, Vector3(0.0, 2.44, back - 0.005), Vector3.RIGHT, Vector3.BACK, Vector2(1.0, 0.8), 0.15, plate, lit)
-		_n_sign(s, Vector3(0.0, 2.56, front + 0.1), Vector3.LEFT, Vector3.FORWARD, Vector2(0.9, 0.72), 0.13, plate, lit)
-		shapes.append(s)
-	_bus_night = Models.family(shapes)
-	return _bus_night
+	var back := 6.0 if which == Models.BUS_SOLO else 9.0
+	var front := -back
+	# A side's right as seen from outside it: -z on the +x side, +z on the -x side.
+	for sgn: float in [-1.0, 1.0]:
+		_n_sign(s, Vector3(sgn * 1.262, 2.12, front + 2.45), Vector3(0, 0, -sgn), Vector3(sgn, 0, 0),
+				Vector2(1.2, 1.0), 0.19, plate, lit)
+	_n_sign(s, Vector3(0.0, 2.44, back + 0.016), Vector3.RIGHT, Vector3.BACK, Vector2(1.0, 0.8), 0.15, plate, lit)
+	_n_sign(s, Vector3(0.0, 2.56, front + 0.1), Vector3.LEFT, Vector3.FORWARD, Vector2(0.9, 0.72), 0.13, plate, lit)
+	return s
 
 
 ## A dark plate `size` (w, h) at `centre` facing `out`, with N_GLYPH on it in `px` m pixels.
@@ -7400,13 +7504,11 @@ static func _n_sign(s: Models.Shape, centre: Vector3, right: Vector3, out: Vecto
 	var hh := up * size.y * 0.5
 	s.quad(centre - hw - hh, centre + hw - hh, centre + hw + hh, centre - hw + hh, plate, out)
 	var o := centre - right * px * 2.0 + up * px * 2.5 + out * 0.006
-	for r in N_GLYPH.size():
-		var row: String = N_GLYPH[r]
-		for c in row.length():
-			if row[c] != "#":
-				continue
-			var a := o + right * px * c - up * px * r
-			s.quad(a, a + right * px, a + right * px - up * px, a - up * px, lit, out)
+	for rect: Rect2i in N_GLYPH:
+		var a := o + right * px * rect.position.x - up * px * rect.position.y
+		var width := right * px * rect.size.x
+		var height := up * px * rect.size.y
+		s.quad(a, a + width, a + width - height, a - height, lit, out)
 
 
 ## The buses out now (traffic and buses.gd's).
@@ -7581,11 +7683,8 @@ func _build_lamps(signals: Array) -> void:
 	mat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
 	mat.vertex_color_use_as_albedo = true
 	mat.vertex_color_is_srgb = true
-	_lamps = MultiMesh.new()
-	_lamps.transform_format = MultiMesh.TRANSFORM_3D
-	_lamps.use_colors = true
-	_lamps.mesh = mesh
-	var spots: Array[Transform3D] = []
+	var cells: Dictionary[Vector2i, int] = {}
+	var spots: Array[Array] = []  # per cell, its lamps' transforms
 	for i: int in range(signals.size() / 3):
 		var c := poles[i * 2]
 		if c < 0:
@@ -7596,47 +7695,53 @@ func _build_lamps(signals: Array) -> void:
 		var key := c * 2 + poles[i * 2 + 1]
 		if not _lamp_slots.has(key):
 			_lamp_slots[key] = PackedInt32Array()
-		_lamp_slots[key].append(spots.size())
+		var cell := Vector2i(floori(x / LAMP_CELL), floori(z / LAMP_CELL))
+		if not cells.has(cell):
+			cells[cell] = spots.size()
+			spots.append([])
+		var here: Array = spots[cells[cell]]
+		_lamp_slots[key].append_array(PackedInt32Array([cells[cell], here.size()]))
 		for y in [3.65, 3.35, 3.05]:
-			spots.append(t * Transform3D(Basis(), Vector3(0, y, 0.2)))
-	_lamps.instance_count = spots.size()
-	var box := AABB()
-	for k in spots.size():
-		_lamps.set_instance_transform(k, spots[k])
-		_lamps.set_instance_color(k, LAMP_OFF)
-		box = AABB(spots[k].origin, Vector3.ZERO) if k == 0 else box.expand(spots[k].origin)
-	_lamps.custom_aabb = box.grow(2.0)
-	var mmi := MultiMeshInstance3D.new()
-	mmi.multimesh = _lamps
-	mmi.material_override = mat
-	mmi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-	add_child(mmi)
+			here.append(t * Transform3D(Basis(), Vector3(0, y, 0.2)))
 	# Halos: the same spots, a billboard each, coloured like the lamp (black when off).
-	_halos = MultiMesh.new()
-	_halos.transform_format = MultiMesh.TRANSFORM_3D
-	_halos.use_colors = true
-	_halos.mesh = MapBuilder.halo_quad(1.5)
-	_halos.instance_count = spots.size()
-	for k in spots.size():
-		_halos.set_instance_transform(k, spots[k])
-		_halos.set_instance_color(k, Color.BLACK)
-	_halos.custom_aabb = _lamps.custom_aabb
 	var glow := ShaderMaterial.new()
 	glow.shader = load("res://shaders/glow.gdshader")
 	glow.set_shader_parameter("billboard", true)
 	glow.set_shader_parameter("radial", true)
 	glow.set_shader_parameter("lift", 0.6)
 	glow.render_priority = 1
-	var hmi := MultiMeshInstance3D.new()
-	hmi.multimesh = _halos
-	hmi.material_override = glow
-	hmi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-	hmi.visible = false
-	hmi.add_to_group("night_lights")
-	add_child(hmi)
+	var quad := MapBuilder.halo_quad(1.5)
+	for here: Array in spots:
+		var lamps := _lamp_batch(mesh, mat, here, LAMP_OFF)
+		_lamps.append(lamps.multimesh)
+		var halos := _lamp_batch(quad, glow, here, Color.BLACK)
+		halos.visible = false
+		halos.add_to_group("night_lights")
+		_halos.append(halos.multimesh)
 	_lamp_state.resize(graph.ctrl_pos.size() * 2)
 	_lamp_state.fill(-1)
 	_lamp_keys = PackedInt32Array(_lamp_slots.keys())
+
+
+func _lamp_batch(mesh: Mesh, material: Material, spots: Array, colour: Color) -> MultiMeshInstance3D:
+	var mm := MultiMesh.new()
+	mm.transform_format = MultiMesh.TRANSFORM_3D
+	mm.use_colors = true
+	mm.mesh = mesh
+	mm.instance_count = spots.size()
+	var box := AABB((spots[0] as Transform3D).origin, Vector3.ZERO)
+	for k in spots.size():
+		var at: Transform3D = spots[k]
+		mm.set_instance_transform(k, at)
+		mm.set_instance_color(k, colour)
+		box = box.expand(at.origin)
+	mm.custom_aabb = box.grow(2.0)
+	var mmi := MultiMeshInstance3D.new()
+	mmi.multimesh = mm
+	mmi.material_override = material
+	mmi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	add_child(mmi)
+	return mmi
 
 
 func _update_lamps() -> void:
@@ -7650,10 +7755,14 @@ func _update_lamps() -> void:
 		var red := state == LaneGraph.RED or state == LaneGraph.RED_AMBER
 		var amber := state == LaneGraph.AMBER or state == LaneGraph.RED_AMBER
 		var green := state == LaneGraph.GREEN
-		for first in _lamp_slots[key]:
-			_lamps.set_instance_color(first, LAMP_ON[0] if red else LAMP_OFF)
-			_lamps.set_instance_color(first + 1, LAMP_ON[1] if amber else LAMP_OFF)
-			_lamps.set_instance_color(first + 2, LAMP_ON[2] if green else LAMP_OFF)
-			_halos.set_instance_color(first, HALO[0] if red else Color.BLACK)
-			_halos.set_instance_color(first + 1, HALO[1] if amber else Color.BLACK)
-			_halos.set_instance_color(first + 2, HALO[2] if green else Color.BLACK)
+		var poles: PackedInt32Array = _lamp_slots[key]
+		for i in range(0, poles.size(), 2):
+			var lamps := _lamps[poles[i]]
+			var halos := _halos[poles[i]]
+			var first := poles[i + 1]
+			lamps.set_instance_color(first, LAMP_ON[0] if red else LAMP_OFF)
+			lamps.set_instance_color(first + 1, LAMP_ON[1] if amber else LAMP_OFF)
+			lamps.set_instance_color(first + 2, LAMP_ON[2] if green else LAMP_OFF)
+			halos.set_instance_color(first, HALO[0] if red else Color.BLACK)
+			halos.set_instance_color(first + 1, HALO[1] if amber else Color.BLACK)
+			halos.set_instance_color(first + 2, HALO[2] if green else Color.BLACK)

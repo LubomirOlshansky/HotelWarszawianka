@@ -279,14 +279,18 @@ var bus_log := false
 var honk_frames: Array[int] = []
 var crash_flag := ""
 var crash_log := false
+## --parcels=SHARE: how often a small street scene is the parcel avalanche, with no other scene beside the
+## kerb; 0 is none at all (a bench of one build with and without it). Under 0: the game's own shares.
+var parcels_flag := -1.0
 ## Road life (road_life.gd): --ambulance=now (one comes up behind in 2 s, 40-60 m back), =0 (none;
 ## the honk at a green stays), =on (on in a test run too); --road-log prints its log.
 var ambulance_flag := ""
 ## Road life (2026-11-26): --wedding=now (a wedding convoy just ahead in 2 s), =0 (none), =on (on in
 ## a test run too); --elka=X (that share of the band's cars are an Elka, 0..1; default ELKA_CHANCE
-## in a normal launch, none in a test run).
+## in a normal launch, none in a test run); --elka=stall (one stalls at the next light ahead).
 var wedding_flag := ""
 var elka_flag := -1.0
+var elka_stall := false
 ## F 2026-12-20 (bike_riders.gd): --bikes=X, that share of the band's town cars are mopeds and
 ## motorbikes, 0..1 (default traffic.gd BIKE_SHARE in a normal launch, none in a test run).
 var bike_flag := -1.0
@@ -514,6 +518,8 @@ var wet_hold := Vector2.INF
 var film_rain := "-"
 ## --film-splash[=AMOUNT[,PARTS]]: the wheels' splashes and wet tracks (film_splash.gd) for reel takes; "-" = off.
 var film_splash := "-"
+## --film-riders: the close-up runners, cyclists, bikes and motorbikes (film_riders.gd) for reel takes.
+var film_riders := false
 ## --snow-road=X (0..1): the roads this snowy for the run (weather.gd `snow`: the car's grip and
 ## tail swing, the snow trail, the town's traffic; F 2026-12-11), until the snow look sets it itself.
 var snow_road := -1.0
@@ -546,6 +552,8 @@ var _stress_kind := ""
 var _stress_n := 0
 var _stress_from := 0.0
 var _stress_to := INF
+## --hud-load: a --probe or --bench keeps a job row, a message and two street bubbles on the screen.
+var hud_load := false
 ## -2: no --quality= (Tiers.AUTO is -1).
 var _flag_quality := -2
 var _flag_controls := -1
@@ -624,6 +632,11 @@ var tram_watch := -1
 ## Loop 2c, --lineup (testing aid): every vehicle model standing round the car, no traffic, for
 ## close-up screenshots (with --size=25 or so).
 var lineup := false
+const BAR_TESTS := ["legacy", "blue", "group"]
+var fleet := ""
+var bar_test := 0
+var fleet_access := ""
+var fleet_motion := "pass"
 ## Five parked cars in the live traffic pool, cycling their lamps or holding them lit for a shot.
 var traffic_lamps := ""
 var cam_log := false
@@ -678,7 +691,8 @@ static func _is_wednesday(ymd: int) -> bool:
 
 
 ## The test flags whose runs call the test harness (TD-4 a2, dev_harness.gd), by the value each sets:
-## --bench, --probe, --cam-log, --cam-test=, --lineup, --teleport-test, --quest-quit=, --contacts=,
+## --bench, --probe, --cam-log, --cam-test=, --lineup, --fleet=, --bar-test=, --fleet-access=,
+## --fleet-motion=, --teleport-test, --quest-quit=, --contacts=,
 ## --tram-watch=, --drive-into-water=, --clicks=, --drag=, --stops=, --spots=, --stream-pass=,
 ## --stream-soak=, --shots=, --furniture=, --ram-test, --egg=, --push-parked=, --smash-fence=, --traffic-lamps
 ## and --opening-drive.
@@ -796,6 +810,9 @@ func parse_with(args: PackedStringArray) -> void:
 		elif arg.begins_with("--palace="):
 			# The Blender trial (2026-11-13): code, blender (LOD 0) or blender1 (LOD 1).
 			preload("res://scripts/landmarks.gd").palace_flag = arg.trim_prefix("--palace=")
+		elif arg == "--lights-out":
+			# Sites that list their lights build them dark, for a reel that plays the list (facade_kit.gd).
+			preload("res://scripts/landmarks.gd").lights_out = true
 		elif arg.begins_with("--era="):
 			var year := arg.trim_prefix("--era=")
 			if OS.has_feature("editor") and not args.has("--prebuilt") and year in ["1930", "2026", "2030"]:
@@ -958,6 +975,23 @@ func parse_with(args: PackedStringArray) -> void:
 			lineup = true
 			no_traffic = true
 			free_roam = true
+		elif arg == "--fleet=emergency":
+			fleet = "emergency"
+		elif arg.begins_with("--bar-test="):
+			var candidate := BAR_TESTS.find(arg.trim_prefix("--bar-test="))
+			if candidate >= 0:
+				bar_test = candidate
+				fleet = "emergency"
+		elif arg.begins_with("--fleet-access="):
+			var preset := arg.trim_prefix("--fleet-access=")
+			if preset in ["normal", "calm", "safe", "both"]:
+				fleet_access = preset
+				fleet = "emergency"
+		elif arg.begins_with("--fleet-motion="):
+			var motion := arg.trim_prefix("--fleet-motion=")
+			if motion in ["pass", "hold", "swap"]:
+				fleet_motion = motion
+				fleet = "emergency"
 		elif arg in ["--traffic-lamps", "--traffic-lamps=steady"]:
 			traffic_lamps = "steady" if arg.ends_with("=steady") else "cycle"
 			show_title = false
@@ -980,6 +1014,8 @@ func parse_with(args: PackedStringArray) -> void:
 		elif arg == "--probe":
 			probe = true
 			free_roam = true
+		elif arg == "--hud-load":
+			hud_load = true
 		elif arg == "--no-map-edge":
 			_flag_no_map_edge = true
 		elif arg == "--no-edge-roadworks":
@@ -1110,6 +1146,8 @@ func parse_with(args: PackedStringArray) -> void:
 			film_rain = arg.trim_prefix("--film-rain").trim_prefix("=")
 		elif arg == "--film-splash" or arg.begins_with("--film-splash="):
 			film_splash = arg.trim_prefix("--film-splash").trim_prefix("=")
+		elif arg == "--film-riders":
+			film_riders = true
 		elif arg.begins_with("--wet-hold="):
 			var pair := arg.trim_prefix("--wet-hold=").split(",")
 			if pair.size() == 2 and pair[0].is_valid_float() and pair[1].is_valid_float():
@@ -1353,12 +1391,16 @@ func parse_with(args: PackedStringArray) -> void:
 			ev_flag = "0"
 		elif arg == "--ev-log":
 			ev_log = true
+		elif arg.begins_with("--parcels="):
+			parcels_flag = clampf(float(arg.trim_prefix("--parcels=")), 0.0, 1.0)
 		elif arg == "--crash-log":
 			crash_log = true
 		elif arg.begins_with("--ambulance="):
 			ambulance_flag = arg.trim_prefix("--ambulance=")
 		elif arg.begins_with("--wedding="):
 			wedding_flag = arg.trim_prefix("--wedding=")
+		elif arg == "--elka=stall":
+			elka_stall = true
 		elif arg.begins_with("--elka="):
 			elka_flag = clampf(float(arg.trim_prefix("--elka=")), 0.0, 1.0)
 		elif arg == "--bike-throws":
@@ -1614,6 +1656,11 @@ func parse_with(args: PackedStringArray) -> void:
 			print("powisle reel: building the city at runtime (the saved sectors hold the everyday terrace)")
 		prebuilt = false
 	# Test runs go straight to the city (--title brings the title screen back).
+	if fleet != "":
+		lineup = true
+		no_traffic = true
+		free_roam = true
+		show_title = false
 	if demo or not m.shots.is_empty() or autopilot or start_race > 0 or start_mission > 0 or start_rival > 0 or bench or probe \
 			or start_kebab >= 0 or start_sloik >= 0 or sound_check or open_settings_at_start or open_map_at_start or hold_stick != Vector2.INF or bench_button \
 			or _water_test_at != Vector2.INF or m.cam_test != "" or m.ram_test > 0 or tram_watch >= 0 or old_tram_flag != "" or m.first_life:

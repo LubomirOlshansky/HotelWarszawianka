@@ -33,6 +33,8 @@ extends SceneTree
 
 const GameTime := preload("res://scripts/game_time.gd")
 const Meet := preload("res://scripts/street_meet.gd")
+const Traffic := preload("res://scripts/traffic.gd")
+const Tajny := preload("res://scripts/tajny_klient.gd")
 const Upgrades := preload("res://scripts/upgrades.gd")
 const LaneGraph := preload("res://scripts/lane_graph.gd")
 const MapBuilder := preload("res://scripts/map_builder.gd")
@@ -46,7 +48,6 @@ const Fakes := preload("res://tools/fakes.gd")
 const Access := preload("res://scripts/access.gd")
 const RealWallet := preload("res://scripts/wallet.gd")
 const Police := preload("res://scripts/police.gd")
-const Traffic := preload("res://scripts/traffic.gd")
 const BAWARKA_OPEN := Upgrades.OPEN_KEY + Upgrades.MEET_CAR
 const QuestBook := preload("res://scripts/quest_book.gd")
 const BUBBLE := 90
@@ -464,6 +465,7 @@ func _run() -> void:
 	var g := LaneGraph.new(data["graph"], map)
 	var sp: Dictionary = data.get("spawn", {})
 	_check_map(g, map, data.get("origin", [52.234, 21.024]), digest, Vector2(float(sp.get("x", 0.0)), float(sp.get("z", 0.0))))
+	_check_live_bodies(g, map, digest)
 	_check_finish_map(data, digest)
 	_check_clear(data, digest)
 	_check_drag_hud(digest)
@@ -578,16 +580,142 @@ func _check_drag_inputs() -> void:
 
 
 func _check_meshes(digest: PackedStringArray) -> void:
-	var tris := 0
-	for k: String in ["bawarka", "porsze", "skajlajner", "show_a", "show_b"]:
-		var m: ArrayMesh = Meet.car_mesh(k)
-		if m.get_surface_count() != 1:
-			problems.append("%s: %d surfaces (want 1)" % [k, m.get_surface_count()])
-		tris += (m.surface_get_arrays(0)[Mesh.ARRAY_VERTEX] as PackedVector3Array).size() / 3
-	var marks := Meet.marks_mesh()
-	if marks.get_surface_count() != 1:
-		problems.append("marks: %d surfaces (want 1)" % marks.get_surface_count())
-	digest.append("6 meshes, %d triangles" % tris)
+	var caps := [244, 224, 228, 204, 204]
+	var counts := PackedStringArray()
+	for i in Meet.SHOW_MODELS.size():
+		var kind: String = Meet.SHOW_MODELS[i]
+		var lean := Meet.car_mesh(kind, false)
+		var full := Meet.car_mesh(kind, true)
+		_ok(full != lean and full.surface_get_array_index_len(0) - lean.surface_get_array_index_len(0) <= 64 * 3,
+				kind + ": rich geometry adds at most 64 triangles")
+		var variants := PackedStringArray()
+		for rich: bool in [false, true]:
+			var m := Meet.car_mesh(kind, rich)
+			var tris := m.surface_get_array_index_len(0) / 3
+			var limit: int = caps[i] + (64 if rich else 0)
+			var arrays := m.surface_get_arrays(0)
+			var pos: PackedVector3Array = arrays[Mesh.ARRAY_VERTEX]
+			var normals: PackedVector3Array = arrays[Mesh.ARRAY_NORMAL]
+			var indices: PackedInt32Array = arrays[Mesh.ARRAY_INDEX]
+			var winding := true
+			for j in range(0, indices.size(), 3):
+				var cross := (pos[indices[j + 1]] - pos[indices[j]]).cross(pos[indices[j + 2]] - pos[indices[j]])
+				winding = winding and normals[indices[j]].is_finite() and cross.dot(normals[indices[j]]) < 0.0
+			_ok(m.get_surface_count() == 1 and tris > 0 and tris <= limit, "%s: %d/%d triangles in one surface" % [kind, tris, limit])
+			_ok(m == Meet.car_mesh(kind, rich) and winding, kind + ": cached body with outward winding")
+			_ok(Fakes.sporting_wheel_order(m, Meet.car_profile(kind), rich),
+					"%s: side, well, tyre and hub have outward clearance at both axles (%s)" % [kind, rich])
+			variants.append(str(tris))
+			if kind == "show_b":
+				_check_show_wing(arrays)
+		counts.append(kind + " " + "/".join(variants))
+	_ok(Meet.marks_mesh().get_surface_count() == 1, "one skid-mark surface")
+	digest.append("bodies lean/rich tris " + ", ".join(counts))
+
+
+func _check_show_wing(arrays: Array) -> void:
+	var pos: PackedVector3Array = arrays[Mesh.ARRAY_VERTEX]
+	var colour: PackedColorArray = arrays[Mesh.ARRAY_COLOR]
+	for side: float in [-1, 1]:
+		var feet := 0
+		var tops := 0
+		for j in pos.size():
+			var v := pos[j]
+			if colour[j].r > 0.3 or signf(v.x) != side or absf(v.x) < 0.40 or absf(v.x) > 0.60:
+				continue
+			if absf(v.z - 1.98) > 0.081:
+				continue
+			if is_equal_approx(v.y, 1.0):
+				feet += 1
+			elif is_equal_approx(v.y, 1.29):
+				tops += 1
+		_ok(feet >= 4 and tops >= 4, "Show B upright reaches the deck and underside on side %d" % side)
+	# The two mount points sit on the painted deck, below a continuous blade underside.
+	var indices: PackedInt32Array = arrays[Mesh.ARRAY_INDEX]
+	for x: float in [-0.51, 0.51]:
+		var from := Vector3(x, 1.12, 1.98)
+		var deck := false
+		var blade := false
+		for j in range(0, indices.size(), 3):
+			var a := pos[indices[j]]
+			var b := pos[indices[j + 1]]
+			var c := pos[indices[j + 2]]
+			var hit: Variant = Geometry3D.segment_intersects_triangle(from, Vector3(x, 0.95, 1.98), a, b, c)
+			deck = deck or (hit != null and is_equal_approx(hit.y, 1.0))
+			hit = Geometry3D.segment_intersects_triangle(from, Vector3(x, 1.31, 1.98), a, b, c)
+			blade = blade or (hit != null and is_equal_approx(hit.y, 1.29))
+		_ok(deck and blade, "Show B blade and rear deck meet the upright on side %.2f" % x)
+
+
+func _check_live_bodies(g: LaneGraph, map: Node3D, digest: PackedStringArray) -> void:
+	var traffic := Traffic.new()
+	var cam := Camera3D.new()
+	root.add_child(cam)
+	root.add_child(traffic)
+	traffic.setup(g, map, cam, {})
+	traffic.set_process(false)
+	traffic.set_physics_process(false)
+	traffic.request_body_detail(false)
+	traffic.request_body_detail(true)
+	var meet := Meet.new()
+	meet.traffic = traffic
+	var nodes: Array[Node3D] = []
+	var beams: Array[Mesh] = []
+	for kind: String in Meet.SHOW_MODELS:
+		var node := meet._car_node(kind)
+		nodes.append(node)
+		_ok(node.get_child_count() == 2, kind + ": body and beam only")
+		var beam: Mesh = node.get_child(1).mesh
+		beams.append(beam)
+		var data := beam.surface_get_arrays(0)
+		var positions: PackedVector3Array = data[Mesh.ARRAY_VERTEX]
+		var colours: PackedColorArray = data[Mesh.ARRAY_COLOR]
+		var start := INF
+		for j in positions.size():
+			if colours[j].g < 0.2 and colours[j].a > 0.0:
+				start = minf(start, positions[j].z)
+		var model_bounds := Meet.car_mesh(kind, false).get_aabb()
+		_ok(absf(start - model_bounds.end.z) < 0.02, "%s: beam root %.3f follows rear %.3f" % [kind, start, model_bounds.end.z])
+
+	var quest := Tajny.new()
+	quest.hud = PlayHud.new()
+	quest.add_child(quest.hud)
+	quest.traffic = traffic
+	quest.setup(map)
+	var porsze: MeshInstance3D = quest._porsza.get_child(0)
+	_ok(quest._porsza.get_child_count() == 1, "quest Porsze has a single body draw")
+	var driver_sizes := [Meet.BAWARKA_SIZE, Meet.PORSZE_SIZE]
+	traffic.refresh_body_detail(false)
+	for i in nodes.size():
+		_ok(nodes[i].get_child(0).mesh == Meet.car_mesh(Meet.SHOW_MODELS[i], false), "moving upgrade holds meet body")
+	_ok(porsze.mesh == nodes[1].get_child(0).mesh, "quest Porsze shares the live lean meet mesh")
+	for i in driver_sizes.size():
+		var body: Mesh = nodes[i].get_child(0).mesh
+		_ok(Fakes.body_fits_driver(body, driver_sizes[i]), "%s's lean body fits its meet driver box: %s"
+				% [nodes[i].name, body.get_aabb()])
+	_ok(Fakes.body_fits_driver(porsze.mesh, Tajny.PORSZA_SIZE), "lean quest Porsze fits its driver box")
+	traffic.refresh_body_detail(true)
+	for i in nodes.size():
+		_ok(nodes[i].get_child(0).mesh == Meet.car_mesh(Meet.SHOW_MODELS[i], true), "stopped upgrade swaps meet body")
+		_ok(nodes[i].get_child(1).mesh == beams[i], "the original beam survives the body swap")
+	_ok(porsze.mesh == nodes[1].get_child(0).mesh, "quest Porsze shares the live rich meet mesh")
+	for i in driver_sizes.size():
+		var body: Mesh = nodes[i].get_child(0).mesh
+		_ok(Fakes.body_fits_driver(body, driver_sizes[i]), "%s's rich body fits its meet driver box: %s"
+				% [nodes[i].name, body.get_aabb()])
+	_ok(Fakes.body_fits_driver(porsze.mesh, Tajny.PORSZA_SIZE), "rich quest Porsze fits its driver box")
+	traffic.request_body_detail(false)
+	_ok(porsze.mesh == Meet.car_mesh("porsze", false), "quest Porsze downgrades immediately")
+	for i in nodes.size():
+		_ok(nodes[i].get_child(0).mesh == Meet.car_mesh(Meet.SHOW_MODELS[i], false), "meet body downgrades immediately")
+		nodes[i].free()
+	quest._porsza.free()
+	quest._beacon.free()
+	quest.free()
+	meet.free()
+	traffic.free()
+	cam.free()
+	digest.append("beam roots, wing contacts and live meet/quest swaps")
 
 
 func _check_lines(digest: PackedStringArray) -> void:
@@ -1436,7 +1564,7 @@ func _play(g: LaneGraph, origin: Array, digest: PackedStringArray) -> void:
 	_ok(m.phase == Activity.Phase.RING and _hud.card.contains("DZWONI"), "the ✕ does nothing on a call")
 	_frames(Meet.RING_LIFE + 0.5)
 	var drawn := dice.randf_range(Meet.NEXT_CALL.x, Meet.NEXT_CALL.y)
-	_ok(m.phase == Activity.Phase.IDLE and _toast("Nieodebrane połączenie") and _hud.card == "", "a call nobody answers goes after RING_LIFE: the missed-call toast, idle")
+	_ok(m.phase == Activity.Phase.IDLE and _toast("Nieodebrane") and _hud.card == "", "a call nobody answers goes after RING_LIFE: the missed-call toast, idle")
 	_ok(m._rng.state == dice.state and m.call_in <= drawn and m.call_in > drawn - 40.0, "the dice: the missed call draws call_in once (%.0f s)" % m.call_in)
 	m.call_in = 900.0
 	var state: int = m._rng.state
@@ -1452,7 +1580,7 @@ func _play(g: LaneGraph, origin: Array, digest: PackedStringArray) -> void:
 	_hud.abort_pressed.emit()
 	_ok(m.phase == Activity.Phase.OFFER and _hud.card.contains("DAREK"), "the ✕ does nothing on an offer")
 	_hud.press(1)
-	_ok(m.idle() and _toast("Dobra. Ale jak Lena") and _hud.card == "" and m._rng.state == state, "a declined offer: its toast, idle, no dice")
+	_ok(m.idle() and _toast("Dobra. Lena zrobi") and _hud.card == "" and m._rng.state == state, "a declined offer: its toast, idle, no dice")
 	_hud.toasts.clear()
 	m.ring()
 	_hud.press(0)

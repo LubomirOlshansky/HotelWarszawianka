@@ -35,11 +35,13 @@ const NITRO_AHEAD := 25.0
 const Crowds := preload("res://scripts/crowds.gd")
 const Car := preload("res://scripts/car.gd")
 const Upgrades := preload("res://scripts/upgrades.gd")
+const RoofLoads := preload("res://scripts/roof_loads.gd")
 const Dialogue := preload("res://scripts/dialogue.gd")
 const SCRATCH := "user://check_garage.cfg"
 const TAGS := ["hello", "buy", "black", "green", "gold", "switch", "short", "locked", "parts", "tt", "nitro", "part", "max",
 		"mine", "ask", "ask_yes", "ask_no", "cars", "style", "wing", "neon", "wing_buy", "neon_buy", "call", "go", "bag", "bag_buy", "seat", "seat_buy", "seat_saved",
-		"save_on", "save_off", "save_short", "save", "unsave", "save_reached"]
+		"save_on", "save_off", "save_short", "save", "unsave", "save_reached", "put_on", "take_off", "bare",
+		"roof_taxi", "roof_taxi_buy", "roof_tree", "roof_tree_buy", "roof_kebab", "roof_kebab_buy", "roof_sofa", "roof_sofa_buy"]
 const GarageCard := preload("res://scripts/garage_card.gd")
 ## F 2026-11-24: the workshop's building (the forecourt the game stops the car on is its frame's).
 const Mirek := preload("res://scripts/landmarks/mirek.gd")
@@ -108,6 +110,8 @@ func _run() -> void:
 	await _check_saving_screen()
 	await _check_shop_car()
 	await _check_looks()
+	await _check_roof_loads()
+	_check_roof_fit()
 	if FileAccess.file_exists(SCRATCH):
 		DirAccess.remove_absolute(ProjectSettings.globalize_path(SCRATCH))
 	if problems.is_empty():
@@ -761,7 +765,7 @@ func _check_shop_rules() -> void:
 				problems.append("shop: %s level %d is not dearer than the last" % [p["id"], i + 1])
 	for id: String in Upgrades.ORDER:
 		var row := Upgrades.find(id)
-		var said: bool = Upgrades.kind(id) in ["look", "gear"] or (row.get("blurb", []) as Array).size() == 2
+		var said: bool = Upgrades.kind(id) in ["look", "gear", "roof"] or (row.get("blurb", []) as Array).size() == 2
 		if row.is_empty() or (row["name"] as Array).size() != 2 or not said:
 			problems.append("shop: %s without names or blurbs in both languages" % id)
 		# The card's tile shows the short name whole (F 2026-11-24: everything reads).
@@ -1372,6 +1376,16 @@ func _check_looks() -> void:
 	car.set_model("hatch")
 	_expect("--film-car: only on the Bolonez", car.get("_film") == null and (car.get("_body_mesh") as Node3D).visible, true)
 	Models.film_body = false
+	# The show cars (show_cars.gd, data/show_cars): every file builds a car that stands on the road and stays
+	# light enough for a street.
+	var show_cars: GDScript = load("res://scripts/show_cars.gd")
+	var shown_ids: PackedStringArray = show_cars.call("ids")
+	_expect("the show cars' files are found", shown_ids.is_empty(), false)
+	for id: String in shown_ids:
+		var shown: ArrayMesh = show_cars.call("mesh", id)
+		var triangles := Models.arrays_triangles(shown.surface_get_arrays(0)) if shown != null and shown.get_surface_count() == 1 else 0
+		_expect("show car %s: one surface, 200 to 1,000 triangles (%d)" % [id, triangles], triangles >= 200 and triangles <= 1000, true)
+		_expect("show car %s stands on the road" % id, shown != null and absf(shown.get_aabb().position.y) < 0.02, true)
 	car.set_model("tt")
 	_expect("the wing kept on the TT", bool(car.get("wing")), true)
 	car.set_model("bike")
@@ -1401,6 +1415,162 @@ func _check_looks() -> void:
 	w.free()
 	car.queue_free()
 	await process_frame
+
+
+## Mirek's shop part 1 step 4 (upgrades.gd ROOFS): a load is bought once and worn at once, one at a time, put
+## on, swapped and taken off for free, and none of it ever touches the car on the road or its numbers.
+func _check_roof_loads() -> void:
+	var car: CharacterBody3D = Car.new()
+	root.add_child(car)
+	await process_frame
+	var w := _wallet(300)
+	w.cars["mjata"] = 20261223
+	var g := _garage(w)
+	g.car = car
+	g.dialogue = Dialogue.new()
+	root.add_child(g.dialogue)
+	g.choose_item("mjata")
+	var bare: Mesh = (car.get("_body_mesh") as MeshInstance3D).mesh
+	var nodes := car.find_children("*", "", true, false).size()
+	var numbers := Upgrades.stats("mjata", w.tune, false)
+	_expect("roof: a load not owned", g.item_rule_now("roof_sofa"), "buy")
+	_expect("roof: taking off what is not owned", str(g.shop_state()["roof"]), "")
+	_expect("roof: buy the sofa", g.choose_item("roof_sofa"), "buy")
+	_expect("roof: zł after the sofa", int(w.zl), 150)
+	_expect("roof: worn from the buy", str(car.get("roof")), "roof_sofa")
+	_expect("roof: the sofa is on the body", (car.get("_body_mesh") as MeshInstance3D).mesh != bare, true)
+	_expect("roof: no node of its own", car.find_children("*", "", true, false).size(), nodes)
+	_expect("roof: buy the sign", g.choose_item("roof_taxi"), "buy")
+	_expect("roof: one at a time", [str(car.get("roof")), g.item_rule_now("roof_taxi"), g.item_rule_now("roof_sofa")], ["roof_taxi", "worn", "switch"])
+	_expect("roof: back to the sofa", g.choose_item("roof_sofa"), "switch")
+	_expect("roof: the sofa worn", str(car.get("roof")), "roof_sofa")
+	_expect("roof: the car is still the Mjata", [str(w.car), str(car.get("model"))], ["mjata", "mjata"])
+	_expect("roof: swapping is free", int(w.zl), 110)
+	_expect("roof: no numbers changed", Upgrades.stats("mjata", w.tune, false), numbers)
+	# Another paint and another car keep it.
+	g.choose("cream")
+	g.choose_item("hatch")
+	_expect("roof: kept on another car", str(car.get("roof")), "roof_sofa")
+	var worn := (car.get("_body_mesh") as MeshInstance3D).mesh.get_aabb().end.y
+	_expect("roof: the hatch carries it", worn > 1.9, true)
+	car.set_model("bike")
+	car.set_model("hatch")
+	_expect("roof: back after the ROWERILO bike", is_equal_approx((car.get("_body_mesh") as MeshInstance3D).mesh.get_aabb().end.y, worn), true)
+	# The save keeps what is owned and what is worn.
+	DirAccess.remove_absolute(ProjectSettings.globalize_path(SCRATCH))
+	w.persistent = true
+	w.path = SCRATCH
+	w.save()
+	var again: Node = Wallet.new()
+	again.path = SCRATCH
+	root.add_child(again)
+	again.load_save()
+	_expect("roof: the save keeps it", Upgrades.roof_worn(again.keep, again.tune), "roof_sofa")
+	again.free()
+	DirAccess.remove_absolute(ProjectSettings.globalize_path(SCRATCH))
+	w.persistent = false
+	_expect("roof: take it off", g.choose_item("roof_sofa"), "worn")
+	_expect("roof: bare", [str(car.get("roof")), g.item_rule_now("roof_sofa"), w.keep.has(Upgrades.ROOF_ON)], ["", "switch", false])
+	_expect("roof: the bare body back", (car.get("_body_mesh") as MeshInstance3D).mesh.get_aabb().end.y < 1.5, true)
+	# A save naming a load this build doesn't have, or one not owned, is a bare roof.
+	for bad: String in ["roof_piano", "roof_kebab", "hatch"]:
+		w.keep[Upgrades.ROOF_ON] = bad
+		_expect("roof: %s in the save" % bad, str(g.shop_state()["roof"]), "")
+	w.keep.erase(Upgrades.ROOF_ON)
+	_expect("roof: MOJE AUTO shows what is owned", [GarageCard.mine_shows("roof", "worn"), GarageCard.mine_shows("roof", "switch"), GarageCard.mine_shows("roof", "buy")], [true, true, false])
+	# The screen: a load picked is tried on, its button puts it on and takes it off, and then the car is bare.
+	var hud: CanvasLayer = Hud.new()
+	root.add_child(hud)
+	await process_frame
+	g.hud = hud
+	w.zl = 100
+	g.open_card("style")
+	var action: Button = g.card._action
+	g.card.pick_item("roof_kebab")
+	_expect("roof screen: tried on before buying", g.card.stage.roof_load(), "roof_kebab")
+	action.pressed.emit()
+	_expect("roof screen: too dear, saved for", g.goal(), "roof_kebab")
+	w.zl = 130
+	g.card.pick_item("roof_kebab")
+	action.pressed.emit()
+	_expect("roof screen: bought and worn", [str(car.get("roof")), g.goal(), int(w.zl)], ["roof_kebab", "", 10])
+	g.card.pick_item("wing")
+	_expect("roof screen: the load stays on under the wing", g.card.stage.roof_load(), "roof_kebab")
+	g.card.pick_item("roof_kebab")
+	_expect("roof screen: it can be taken off", action.disabled, false)
+	action.pressed.emit()
+	_expect("roof screen: off, and the car shown bare", [str(car.get("roof")), g.card.stage.roof_load()], ["", ""])
+	action.pressed.emit()
+	_expect("roof screen: on again", [str(car.get("roof")), g.card.stage.roof_load()], ["roof_kebab", "roof_kebab"])
+	g.close_card()
+	g.dialogue.free()
+	g.free()
+	w.free()
+	hud.free()
+	car.queue_free()
+	await process_frame
+
+
+## Every load on every car, simple and detailed, with and without the GT wing: one surface, inside the
+## width, few triangles, its feet in the body and its bars not sunk into it, and nothing through the wing.
+func _check_roof_fit() -> void:
+	_expect("roof: the shader parts", [RoofLoads.FIXED, RoofLoads.LIT_SIGN, RoofLoads.HERO], [Models.FIXED, Models.LIT_SIGN, Models.HERO])
+	var paint := Models.fin(Color.RED, Models.HERO, 1.0)
+	var stripe := Models.fin(Color.WHITE, Models.HERO, 0.3)
+	for item: Dictionary in Upgrades.CARS:
+		var kind := str(Models.PLAYER_BODIES[str(item["id"])])
+		if not RoofLoads.fits(kind):
+			problems.append("roof: %s has no place for a load (roof_loads.gd AT)" % kind)
+			continue
+		for rich: bool in [false, true]:
+			var plain := Models.player_meshes(paint, stripe, kind, false, rich)[0]
+			var known := {}
+			for p: Vector3 in plain.surface_get_arrays(0)[Mesh.ARRAY_VERTEX]:
+				known[p] = true
+			for wing: bool in [false, true]:
+				var where := "roof: %s%s%s" % [item["id"], " detailed" if rich else "", " with the wing" if wing else ""]
+				var body := Models.player_meshes(paint, stripe, kind, wing, rich)[0]
+				var faces := body.get_faces()
+				var at: Dictionary = RoofLoads.AT[kind]
+				var foot := RoofLoads.FOOT
+				if wing and at.has("wing"):
+					at = at["wing"]
+					foot = float(at["foot"])
+				for x: float in [-RoofLoads.FOOT_X, RoofLoads.FOOT_X]:
+					for z: float in [-RoofLoads.BAR_Z, RoofLoads.BAR_Z]:
+						var top := _top_at(faces, x, float(at["rack"]) + z)
+						if top < float(at["y"]) - foot or top > float(at["y"]) + 0.04:
+							problems.append("%s: a rack foot at %.2f, %.2f misses the body (%.2f, the rack %.2f)" % [where, x, float(at["rack"]) + z, top, float(at["y"])])
+				var spoiler := AABB()
+				for p: Vector3 in body.surface_get_arrays(0)[Mesh.ARRAY_VERTEX]:
+					if not known.has(p):
+						spoiler = AABB(p, Vector3.ZERO) if spoiler == AABB() else spoiler.expand(p)
+				for load_row: Dictionary in Upgrades.ROOFS:
+					var id := str(load_row["id"])
+					var meshes := Models.player_meshes(paint, stripe, kind, wing, rich, id)
+					var added := _triangles("%s %s" % [where, id], meshes) - _triangles(where, Models.player_meshes(paint, stripe, kind, wing, rich))
+					if added <= 0 or added > RoofLoads.MAX_TRIANGLES:
+						problems.append("%s: %s adds %d triangles (1 to %d)" % [where, id, added, RoofLoads.MAX_TRIANGLES])
+					var pos: PackedVector3Array = meshes[0].surface_get_arrays(0)[Mesh.ARRAY_VERTEX]
+					var box := AABB(pos[pos.size() - 1], Vector3.ZERO)
+					for i in range((body.surface_get_arrays(0)[Mesh.ARRAY_VERTEX] as PackedVector3Array).size(), pos.size()):
+						box = box.expand(pos[i])
+					if box.position.x < -RoofLoads.HALF_WIDTH or box.end.x > RoofLoads.HALF_WIDTH:
+						problems.append("%s: %s is %.2f to %.2f m wide" % [where, id, box.position.x, box.end.x])
+					if box.end.y > float(at["y"]) + 1.0:
+						problems.append("%s: %s stands %.2f m over the roof" % [where, id, box.end.y - float(at["y"])])
+					if spoiler != AABB() and not at.has("foot") and box.end.z > spoiler.position.z:
+						problems.append("%s: %s reaches %.2f, into the wing at %.2f" % [where, id, box.end.z, spoiler.position.z])
+
+
+## The highest point of `faces` over (x, z), -1 for none.
+func _top_at(faces: PackedVector3Array, x: float, z: float) -> float:
+	var top := -1.0
+	for i in range(0, faces.size(), 3):
+		var hit: Variant = Geometry3D.ray_intersects_triangle(Vector3(x, 5.0, z), Vector3.DOWN, faces[i], faces[i + 1], faces[i + 2])
+		if hit != null:
+			top = maxf(top, (hit as Vector3).y)
+	return top
 
 
 ## The bought wings take the secondary finish. The race coupe and V12 keep

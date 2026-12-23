@@ -411,8 +411,7 @@ func _build() -> void:
 	_quests_btn = _hub_button(Lang.pick(str(qw[0]), str(qw[1])), 1)
 	_quests_btn.name = "quests"
 	_quests_btn.pressed.connect(func() -> void:
-		# Never back on KOLEKCJA (that tab has its own button; review 13).
-		open_screen(QuestBook.TABS[0] if _screen != null and _screen.tab == "collection" else ""))
+		open_screen())
 	row.add_child(_quests_btn)
 	var cw: Array = QuestBook.words("tab_collection")
 	_coll_btn = _hub_button(Lang.pick(str(cw[0]), str(cw[1])), 2)
@@ -1507,6 +1506,8 @@ func _rebuild() -> void:
 		_style_next(Access.tint(next_info["colour"]), bool(next_info.get("tracked", false)))
 	_screen.quit_what = quit_what
 	_screen.now_entry = book.get("now", {})
+	_screen.next_step = next_step
+	_screen.car = book.get("car", Vector2.INF)
 	if _screen.visible:
 		_screen.show_book(tabs)
 	_fit()
