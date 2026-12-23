@@ -53,7 +53,6 @@ const NB_TOP := 43.2
 
 func _find_norblin() -> void:
 	var zone: Array = []
-	var solid: Array = []
 	for at: Vector2 in NB_OUTLINES:
 		var p := _nb_p(at.x, at.y)
 		var best := PackedVector2Array()
@@ -71,13 +70,9 @@ func _find_norblin() -> void:
 		# A block's carved court can take the outline's own centre out of it: the hull keeps it replaced.
 		if absf(_area(best)) > 2000.0:
 			zone.append(Geometry2D.convex_hull(best))
-		else:
-			solid.append(_simplify(best, 0.4))
 	if zone.is_empty():
 		return
 	_add_site("norblin", zone)
-	if sites[-1]["key"] == "norblin":
-		sites[-1]["solid"] = solid
 
 
 func _nb_p(u: float, v: float) -> Vector2:
@@ -113,7 +108,7 @@ func _nb_front(u0: float, v0: float, u1: float, v1: float, du: float, dv: float)
 	return kit_front_out(_nb_p(u0, v0), _nb_p(u1, v1), _nb_p(du, dv) - _nb_p(0.0, 0.0))
 
 
-func _build_norblin(site: Dictionary) -> void:
+func _build_norblin(_site: Dictionary) -> void:
 	_mode = M_STONE
 	# One level for the whole works: the floors run through from Żelazna to the west plaza.
 	_g = map.terrain_height(_nb_p(-8.0, 0.0).x, _nb_p(-8.0, 0.0).y)
@@ -130,11 +125,9 @@ func _build_norblin(site: Dictionary) -> void:
 	_nb_pergola(33.5, 45.6, true)
 	_nb_pergola(69.4, 76.3, false)  # the way into the passage
 	_nb_frame()
-	# The two blocks are solid as they are drawn, the small houses as they are mapped.
+	# Everything is solid as it is drawn: the two blocks here, each old house in `_nb_gable`.
 	_collide(_nb_ring(NB_PLATER_BASE))
 	_collide(_nb_ring(NB_GALWAN_BASE))
-	for ring: PackedVector2Array in site.get("solid", []):
-		_collide(ring)
 
 
 # --- the office blocks ---------------------------------------------------------------------------
@@ -585,6 +578,7 @@ func _nb_gable(u0: float, u1: float, v0: float, v1: float, along_u: bool, e0: fl
 	var loc := func(s: float, c: float, y: float) -> Vector3:
 		var q: Vector2 = plan.call(s, c)
 		return Vector3(-q.x, _g + y, q.y)
+	_collide(_nb_rect(u0, u1, v0, v1))
 	# The long walls and the ends (each a wall and, without a hip, its gable).
 	for side: Array in [[c0, e0, -1.0], [c1, e1, 1.0]]:
 		var p: Vector2 = plan.call(s0, side[0])
@@ -845,6 +839,7 @@ func _nb_food_hall() -> void:
 	_nb_band(0.0, side, 0.08, 3.9, 4.15, NB_BRICK.darkened(0.2))
 	# The terrace, its rail, and the cube.
 	_nb_box(126.2, 142.4, -5.6, 12.6, -1.0, 7.6, NB_BRICK, NB_DECK)
+	_collide(_nb_rect(126.2, 142.4, -5.6, 12.6))
 	side = _nb_front(126.2, -5.6, 142.4, -5.6, 0.0, -1.0)
 	for k in 4:
 		_nb_door(side * (k + 0.5) / 4.0, 1.4, 3.3, 2)
