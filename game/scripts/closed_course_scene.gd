@@ -48,6 +48,8 @@ const BOARD_FOOT := 0.7
 const BOARD_OFF := 2.0
 ## The gantry's clearance over the road (m).
 const CLEARANCE := 5.6
+## The start banner's over a course with a camera of its own behind the car: that one passes under it too.
+const CLEARANCE_LENS := 8.2
 ## Posts stand this far past the street's outer lanes and at least POST_OFF off the loop.
 const POST_OUT := 0.8
 const POST_OFF := 0.5
@@ -179,6 +181,8 @@ func _street_level(data: Dictionary, material: Material) -> void:
 	for row: Dictionary in data["houses"]:
 		StreetLevel.add_house(_lot(rows, _course.along(_at(row["from"])), HOUSE_RUN), row, ground)
 		_solid(StreetLevel.wall_block(_at(row["from"]), _at(row["to"]), StreetLevel.THICK, -1.0, float(row["h"]), ground))
+		if row.has("slabs") or row.has("bays"):
+			_solid(StreetLevel.wall_block(_at(row["from"]), _at(row["to"]), StreetLevel.THICK + 0.9, float(row["gf"]), float(row["h"]), ground))
 	for row: Dictionary in data.get("overhangs", []):
 		var line: Array = row["line"]
 		for i in line.size() - 1:
@@ -517,6 +521,7 @@ func _gate(st: SurfaceTool, lit: SurfaceTool, f: Dictionary) -> void:
 ## gantry's lights.
 func _start_line(st: SurfaceTool, lit: SurfaceTool, f: Dictionary) -> void:
 	var g := _across(f)
+	var clear := CLEARANCE if _course.view < 0 else CLEARANCE_LENS
 	var basis: Basis = g["basis"]
 	var left: Vector2 = g["left"]
 	var right: Vector2 = g["right"]
@@ -541,27 +546,27 @@ func _start_line(st: SurfaceTool, lit: SurfaceTool, f: Dictionary) -> void:
 			_flat(st, Vector3(p.x, h, p.z), basis, Vector2(cw, 0.7), WHITE if (i + row) % 2 == 0 else BLACK)
 	for p: Vector2 in [left, right]:
 		var post := Transform3D(basis, Vector3(p.x, _height(p, f["y"]), p.y))
-		var top := CLEARANCE + 1.5
+		var top := clear + 1.5
 		_box(st, post, Vector3(0, 0.15, 0), Vector3(0.6, 0.3, 0.6), FOOT)
 		_box(st, post, Vector3(0, top * 0.5, 0), Vector3(0.26, top, 0.26), STEEL)
 		for band in 6:
 			_box(st, post, Vector3(0, 0.6 + band * 0.55, 0), Vector3(0.3, 0.27, 0.3), BLACK if band % 2 == 0 else WHITE)
 		_collider(Vector3(0.4, 3.0, 0.4), Transform3D(basis, post * Vector3(0, 1.5, 0)))
-		_lamp(lit, post, Vector3(0, CLEARANCE * 0.5 + 1.0, 0), Vector3(0.36, CLEARANCE - 2.4, 0.36), GO)
+		_lamp(lit, post, Vector3(0, clear * 0.5 + 1.0, 0), Vector3(0.36, clear - 2.4, 0.36), GO)
 		_lamp(lit, post, Vector3(0, top + 0.25, 0), Vector3(0.6, 0.5, 0.6), GO)
 	# The banner: a dark board whose foot is the clearance, checkers along its top and foot.
 	var high := 1.5
-	_box(st, xf, Vector3(0, CLEARANCE + high * 0.5, 0), Vector3(span, high, 0.14), NAVY)
+	_box(st, xf, Vector3(0, clear + high * 0.5, 0), Vector3(span, high, 0.14), NAVY)
 	var cells := maxi(2, roundi(span / 0.35))
 	var w := span / cells
 	for i in cells:
 		var cx := -span * 0.5 + w * (i + 0.5)
-		for row: float in [CLEARANCE + 0.15, CLEARANCE + high - 0.15]:
-			var odd := (i + (0 if row < CLEARANCE + 1.0 else 1)) % 2 == 0
+		for row: float in [clear + 0.15, clear + high - 0.15]:
+			var odd := (i + (0 if row < clear + 1.0 else 1)) % 2 == 0
 			_box(st, xf, Vector3(cx, row, 0), Vector3(w, 0.3, 0.18), WHITE if odd else BLACK)
-	_banner_name(st, xf, CLEARANCE + high * 0.5, span - 0.8)
-	_lamp(lit, xf, Vector3(0, CLEARANCE - 0.02, 0), Vector3(span - 0.4, 0.16, 0.3), GO)
-	_lamp(lit, xf, Vector3(0, CLEARANCE + high + 0.1, 0), Vector3(span, 0.16, 0.3), GO)
+	_banner_name(st, xf, clear + high * 0.5, span - 0.8)
+	_lamp(lit, xf, Vector3(0, clear - 0.02, 0), Vector3(span - 0.4, 0.16, 0.3), GO)
+	_lamp(lit, xf, Vector3(0, clear + high + 0.1, 0), Vector3(span, 0.16, 0.3), GO)
 
 
 ## The course's name in pixel letters on both faces of the banner, at height `y`, `room` m wide at

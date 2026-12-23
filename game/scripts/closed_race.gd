@@ -44,6 +44,9 @@ const LOOK_S := 0.9
 const LOOK_M := Vector2(9.0, 24.0)
 const LOOK_SHARE := 0.65
 const LOOK_MOST := 50.0
+## The look is tied to the street from so far off the road's edge to so far (m), then to so many degrees of it.
+const PAVEMENT := Vector2(-1.5, 1.5)
+const PAVEMENT_MOST := 4.0
 const PILL := "closed_race"
 const GOLD := Color("#d4ff1f")
 const LOST := Color("#ff2fa0")
@@ -277,9 +280,17 @@ func _tick(dt: float) -> void:
 
 
 ## Where the camera behind the car looks (degrees): between where the car points and the road ahead. The
-## car turned round or off the road is looked after as it stands.
+## car turned round is looked after as it stands. On the pavement of a stretch without a rail it looks along the
+## street whatever the car does: behind a car that turns off a wall stands the lens, in the wall.
 func _look() -> float:
 	var at := Vector2(car.global_position.x, car.global_position.z)
+	var free := _look_free(at)
+	var most := lerpf(180.0, PAVEMENT_MOST, smoothstep(PAVEMENT.x, PAVEMENT.y, course.from_loop(at)))
+	var way := rad_to_deg(course.pose(course.spot(course.along(at))).basis.get_euler().y)
+	return way + clampf(wrapf(free - way, -180.0, 180.0), -most, most)
+
+
+func _look_free(at: Vector2) -> float:
 	var heading := rad_to_deg(car.rotation.y)
 	var along := course.along(at)
 	var ahead := course.pose(course.spot(along + clampf(Vector2(car.vel.x, car.vel.z).length() * LOOK_S, LOOK_M.x, LOOK_M.y))).origin
@@ -475,6 +486,9 @@ func _close_town() -> void:
 	traffic.density_most = most
 	traffic.density = minf(traffic.density, most)
 	traffic.crazy_target = 0
+	if not course.town:
+		_was["patrols"] = traffic.police_target
+		traffic.police_target = 0
 	if police != null and "gentle" in police:
 		_was["gentle"] = police.gentle
 		police.gentle = true
@@ -503,6 +517,9 @@ func _open_town() -> void:
 		_was.erase("kerb")
 	graph.open_streets()
 	traffic.density_most = _was["most"]
+	if _was.has("patrols"):
+		traffic.police_target = _was["patrols"]
+		_was.erase("patrols")
 	traffic.density = _was["density"]
 	traffic.crazy_target = _was["crazy"]
 	if _was.has("gentle"):
@@ -633,6 +650,7 @@ func _lap_said() -> void:
 func _care(dt: float) -> void:
 	if bot:
 		return
+	car.stalled = 0.0  # the race has its own way back: no tow truck offered over it (stuck_offer.gd)
 	var p := Vector2(car.global_position.x, car.global_position.z)
 	var off := course.from_loop(p)
 	var v := Vector2(car.vel.x, car.vel.z)

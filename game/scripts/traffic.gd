@@ -2001,7 +2001,7 @@ var density_most := INF
 func refill() -> void:
 	for i in range(_active.size() - 1, -1, -1):
 		var d := _active[i]
-		if not d.persistent and not d.ghost and d.kind != Kind.POLICE:
+		if not d.persistent and not d.ghost and (d.kind != Kind.POLICE or (d.patrol and police_target == 0)):
 			_release(d)
 		elif d.finish >= 0 and not d.route.is_empty():
 			# A bus, a chase or an escort on its way somewhere: by the streets that are open now.

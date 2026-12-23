@@ -21,6 +21,7 @@ extends SceneTree
 ## of 3, 5 and 7 against the race bench's test players over SEEDS draws and prints a row for each
 ## (`--levels=0,1,2 --fields=3,5,7 --kinds=average,pro` pick rows, to run them side by side).
 
+const EyeView := preload("res://scripts/eye_view.gd")
 const StreetLevel := preload("res://scripts/street_level.gd")
 const CourseScene := preload("res://scripts/closed_course_scene.gd")
 const RaceThings := preload("res://scripts/race_things.gd")
@@ -207,6 +208,7 @@ func _street(c: ClosedCourse) -> void:
 				shut = shut or Geometry2D.segment_intersects_segment(foot, reach, Vector2(f["from"][0], f["from"][1]), Vector2(f["to"][0], f["to"][1])) != null
 			_expect(shut, "C3b %s: no house closes the open stretch at %.0f m" % [c.id, m])
 			m += 1.0
+	_lens(c, data)
 	var flat := func(_x: float, _z: float) -> float: return 0.0
 	var things := RaceThings.new()
 	things.build(data["loose"], c, flat)
@@ -227,6 +229,38 @@ func _street(c: ClosedCourse) -> void:
 	_expect(not things.masts[0].down and things.masts[0].foot == home, "C3b %s: the mast is not up for the next lap" % c.id)
 	_expect(things.cones.boxes[0].at.distance_to(cone) < 0.05, "C3b %s: the cone is not back for the next lap" % c.id)
 	things.free()
+
+
+## On a stretch without a rail the lens behind the car stays in the street, whichever way the car points on the
+## pavement: no wall between it and the car but for a car that all but touches one (eye_view.gd pulls it in there).
+func _lens(c: ClosedCourse, data: Dictionary) -> void:
+	var race := ClosedRace.new()
+	race.course = c
+	var car := RaceCar.new()
+	root.add_child(car)
+	race.car = car
+	for row: Array in data.get("open", []):
+		var m := float(row[1]) + 8.0
+		while m < float(row[2]) - 8.0:
+			var r := StreetLevel.rail_at(c, m, float(row[0]))
+			for out: float in [-3.0, 0.0, 1.5, 3.0]:
+				var at: Vector2 = (r[0] as Vector2) + (r[1] as Vector2) * out
+				for turn in 8:
+					car.position = Vector3(at.x, 0.0, at.y)
+					car.rotation.y = turn * TAU / 8.0
+					var yaw := deg_to_rad(race._look())
+					var lens := at + Vector2(sin(yaw), cos(yaw)) * EyeView.HIGH_BACK
+					if out <= 0.0 and absf(wrapf(yaw - c.pose(c.spot(m)).basis.get_euler().y, -PI, PI)) > 0.6:
+						continue  # on the road the camera turns with the car
+					for f: Dictionary in data["houses"]:
+						var from := Vector2(f["from"][0], f["from"][1])
+						var to := Vector2(f["to"][0], f["to"][1])
+						var face := Vector2(-(to - from).y, (to - from).x).normalized() * StreetLevel.THICK
+						_expect(Geometry2D.segment_intersects_segment(at, lens, from + face, to + face) == null,
+								"C3b %s: the lens is in \"%s\" with the car at %.0f m, %.1f m out, turned %d°" % [c.id, f["street"], m, out, turn * 45])
+			m += 6.0
+	car.free()
+	race.free()
 
 
 func _ruler(c: ClosedCourse) -> void:
