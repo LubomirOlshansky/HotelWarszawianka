@@ -61,6 +61,8 @@ BELTS = {
     "Stawki side": ([(-2727.5, -2035.4), (-2709.0, -2002.9), (-2696.0, -1971.8), (-2695.3, -1955.2), (-2712.5, -1973.7), (-2731.7, -2016.3),
         (-2741.9, -2033.6)], 6.4, 9.0, 14.0),
 }
+# The hotel's car park on the avenue (lots.json way outline): no trunk in or right by its bays.
+CAR_PARK = [(-2753.0, -2056.0), (-2787.0, -2122.0), (-2782.0, -2124.0), (-2773.0, -2120.0), (-2742.0, -2061.0)]
 CLEAR = 1.0        # metres a trunk keeps off a road's kerb line, a track, a house
 WALK_CLEAR = 0.8   # and off the edge of a walk or cycle path
 TREE_GAP = 4.2     # and off another trunk
@@ -158,8 +160,18 @@ def _hash(i, j, k):
     return v - math.floor(v)
 
 
+def _off_the_paths(out):
+    """The test check_tree_paths.py makes: a trunk clear of every walk, cycle path and zebra (bake_lots.py
+    TreePaths), and none in a kerbside pavement, where a tree needs a pit."""
+    import bake_lots
+    walks = bake_lots.read(bake_lots.GROUND_POC).get("walks", []) if bake_lots.GROUND_POC.exists() else []
+    paths, sidewalks = bake_lots.TreePaths(out, walks), bake_lots.Sidewalks(out)
+    return lambda p: paths.offender(p) is None and sidewalks.hit(p) is None
+
+
 def _belt_trees(out, ground):
     """[x, z, top, crown radius, crown base] of every new tree."""
+    off_paths = _off_the_paths(out)
     flat = out["trees3d"]
     box = Ground.BOX
     old = [(flat[i], flat[i + 1]) for i in range(0, len(flat) - 5, 6)
@@ -173,7 +185,9 @@ def _belt_trees(out, ground):
                 z = round((j + 0.7 * (_hash(i, j, 2) - 0.5)) * step, 2)
                 if not _inside(ring, x, z) or not ground.clear(x, z, CLEAR, WALK_CLEAR):
                     continue
-                if any(math.dist((x, z), o) < TREE_GAP for o in old):
+                if any(math.dist((x, z), o) < TREE_GAP for o in old) or not off_paths((x, z)):
+                    continue
+                if _inside(CAR_PARK, x, z) or any(_seg(x, z, a, b) < 2.5 for a, b in zip(CAR_PARK, CAR_PARK[1:] + CAR_PARK[:1])):
                     continue
                 size = _hash(i, j, 3)
                 top = low + (high - low) * size

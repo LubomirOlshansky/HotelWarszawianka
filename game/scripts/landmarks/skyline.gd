@@ -3182,6 +3182,7 @@ func _babka_gallery() -> void:
 	var row: PackedVector2Array = [Vector2(-2726.2, -2173.7), Vector2(-2729.4, -2172.7), Vector2(-2746.2, -2226.3), Vector2(-2743.0, -2227.3)]
 	_prism(row, g + 7.4, g + 27.4, BABKA_CREAM, BABKA_ROOF, M_STONE, M_STONE)
 	_soffit(row, g + 7.4, BABKA_CREAM.darkened(0.3))
+	_collide(row)
 	_parapet(row, g + 27.4, 1.0, BABKA_WHITE)
 	var width := kit_front_out(row[1], row[2], Vector2(-1.0, 0.31))
 	var bays := 9

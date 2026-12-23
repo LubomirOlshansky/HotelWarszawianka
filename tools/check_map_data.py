@@ -153,9 +153,9 @@ from check_furniture import verify_map as verify_furniture_map
 # The car park beside Młotek (2026-12-22, tools/mlotek_carpark.py + road_objects.json mlotek_carpark):
 # 73 parked cars where the map had none (parked 21744 -> 22036), 10 surfaces (1624 -> 1634), 79 lines
 # (row mouths' dashes, blue bays, kerbs: markings 13227 -> 13306), 5 lamps for 2 (lamps 11572 -> 11578).
-# Rondo Radosława's tree belts (2026-12-23, tools/radoslawa_ground.py): 231 trees the scan lacks (trees3d
-# 309030 -> 310416, trees3d_crown 51505 -> 51736) and 43 parked cars (parked 22036 -> 22208).
-EXPECTED = {"trees3d": 310416, "pois": 7552, "trees3d_crown": 51736, "parked": 22208,
+# Rondo Radosława's tree belts (2026-12-23, tools/radoslawa_ground.py): 208 trees the scan lacks (trees3d
+# 309030 -> 310278, trees3d_crown 51505 -> 51713) and 43 parked cars (parked 22036 -> 22208).
+EXPECTED = {"trees3d": 310278, "pois": 7552, "trees3d_crown": 51713, "parked": 22208,
             "surfaces": 1634, "markings": 13306, "symbols": 3838, "lamps": 11578,
             "tram_xings": 116, "tram_noses": 34, "kerbs": 9500}
 # Street furniture pilot (2026-12-21): 44 supports and heads, 36 mapped rows suppressed,

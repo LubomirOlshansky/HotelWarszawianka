@@ -307,6 +307,7 @@ func _rr_tower(at: Vector2, top: float, roof: float) -> void:
 	var g := _g
 	var ring := _circle(at, 3.05, 16)
 	_prism(ring, g - 0.8, g + top, RR_RED, RR_FELT, M_STONE, M_STONE)
+	_collide(ring)
 	var y := RR_FIRST
 	while y < top - 2.0:
 		_prism(_circle(at, 3.09, 16), g + y, g + y + 0.14, RR_RED.darkened(0.35), RR_CLEAR, M_STONE)
@@ -370,6 +371,7 @@ func _rr_slab() -> void:
 		var u0 := flat + k * (flat + bay)
 		kit_face(0.0)
 		_kbox(u0, u0 + bay, -0.5, 1.5, g - 0.8, g + 33.2, RR_CREAM)
+		_collide(PackedVector2Array([_w(u0, -0.5), _w(u0 + bay, -0.5), _w(u0 + bay, 1.5), _w(u0, 1.5)]))
 		_kbox(u0 - 0.1, u0 + bay + 0.1, -0.5, 1.6, g + 33.2, g + 33.5, RR_WHITE)
 		kit_face(1.5)
 		kit_casements([u0 + 1.0, u0 + bay - 1.0], rows, 1.4, 0.5, RR_WHITE, RR_GLASS, Bars.MULLION, false)
@@ -408,6 +410,7 @@ func _rr_low_house() -> void:
 	_rr_flat_roof(hall, 14.6, RR_WHITE, RR_FELT)
 	for row: Array in [[Vector2(-2702.8, -2126.4), 14.0], [Vector2(-2664.4, -2055.6), 14.2]]:
 		_prism(_circle(row[0], 3.0, 16), g - 0.8, g + row[1], RR_RED, RR_FELT, M_STONE, M_STONE)
+		_collide(_circle(row[0], 3.0, 16))
 		_prism(_circle(row[0], 3.15, 16), g + row[1] - 0.3, g + row[1] + 0.2, RR_WHITE, RR_WHITE, M_STONE, M_STONE)
 		_frustum(_circle(row[0], 2.2, 8), g + row[1] + 0.2, _circle(row[0], 0.7, 8), g + row[1] + 1.7, RR_LANTERN)
 		_prism(_square(row[0], 0.7), g + row[1] + 1.6, g + row[1] + 2.4, RR_WHITE, RR_WHITE, M_STONE, M_STONE)
@@ -416,6 +419,7 @@ func _rr_low_house() -> void:
 			Vector2(-2685.2, -2135.7), Vector2(-2686.2, -2130.3), Vector2(-2687.0, -2124.1), Vector2(-2680.5, -2113.8), Vector2(-2651.6, -2059.6),
 			Vector2(-2653.7, -2055.8)]
 	_prism(passage, g - 0.8, g + 7.0, RR_CREAM, RR_BASE.lightened(0.15), M_STONE, M_STONE)
+	_collide(passage)
 	var spine: Array[Vector2] = [Vector2(-2658.6, -2059.6), Vector2(-2681.1, -2101.8), Vector2(-2693.2, -2124.4)]
 	for k in 2:
 		var width := kit_front(spine[k], spine[k + 1])
@@ -633,6 +637,7 @@ func _build_burakowska_yard(_site: Dictionary) -> void:
 			for u: float in [0.28, 0.45, 0.7]:
 				kit_chimney(width * u, -4.6, g + 11.6, 2.4, RR_WHITE.darkened(0.08), 1.6, RY_BRICK)
 	_prism(RY_NOOK, g - 0.8, g + 11.2, RY_PLASTER.lightened(0.1), RR_CLEAR, M_STONE)
+	_collide(RY_NOOK)
 	_rr_flat_roof(RY_NOOK, 11.2, RR_WHITE, RY_RED)
 	for i: int in [0, 1, 2]:
 		var width := kit_front_out(RY_NOOK[i], RY_NOOK[i + 1], _out(RY_NOOK, RY_NOOK[i], RY_NOOK[i + 1]))
