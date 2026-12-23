@@ -100,7 +100,11 @@ func _process(dt: float) -> void:
 		return
 	if not _rolling:
 		_rolling = true
-		print("still reel: second %.2f of the loop is frame %d" % [_t, Engine.get_process_frames()])
+		print("still reel: second %.2f of the loop is frame %d, drawn at x%s" % [_t, Engine.get_process_frames(),
+				OS.get_environment("AW_SS") if OS.has_environment("AW_SS") else "1"])
+	if OS.has_environment("AW_SS"):
+		# A take can draw the city at this multiple of the picture's size and scale it down: far edges come out clean.
+		(_main.get("sv") as SubViewport).scaling_3d_scale = clampf(float(OS.get_environment("AW_SS")), 1.0, 2.0)
 	_place(_t)
 	_t += dt
 
@@ -587,8 +591,9 @@ static func _covers(a: Transform3D, ha: Vector2, b: Transform3D, hb: Vector2) ->
 func report() -> PackedStringArray:
 	var out := PackedStringArray(["%d frames at %d fps = %.2f s" % [frames, int(fps), span]])
 	for m in movers:
-		out.append("%s: %.0f m in %.1f s, at %.1f m when the loop starts" % [m["id"], float(m["to"]) - float(m["from"]),
-				(m["times"] as PackedFloat32Array)[-1], along(m, 0, 0.0)])
+		var at := along(m, 0, 0.0)
+		out.append("%s: %.0f m in %.1f s, %s when the loop starts" % [m["id"], float(m["to"]) - float(m["from"]),
+				(m["times"] as PackedFloat32Array)[-1], "away" if is_nan(at) else "at %.1f m" % at])
 	var bad := faults()
 	out.append("layout OK" if bad.is_empty() else "layout FAIL: " + "; ".join(bad))
 	return out
