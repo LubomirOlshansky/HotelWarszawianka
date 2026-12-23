@@ -151,7 +151,7 @@ func _gate() -> void:
 	_b(o, Vector3(0, 4.05, 0), Vector3(1.5, 0.5, 5.1), GATE_WHITE)
 	_b(o, Vector3(0, 4.34, 0), Vector3(1.7, 0.1, 5.1), Color("#c9c7c1"))
 	for x: float in [-0.65, 0.65]:
-		for y: float in [4.55, 5.35]:
+		for y: float in [4.62, 5.35]:
 			_b(o, Vector3(x, y, 0), Vector3(0.07, 0.07, 4.9), IRON)
 		for k in 9:
 			_b(o, Vector3(x, 4.87, -2.4 + k * 0.6), Vector3(0.05, 0.98, 0.05), IRON)
