@@ -14021,6 +14021,15 @@ func _mark_crowns() -> void:
 				_crown[at + 1] = maxi(_crown[at + 1], hi)
 
 
+## Whether a tree crown hangs over the ground point (x, z), so its trunk may stand there: the prebuilt city
+## keeps no list of the trees, only this grid (pavement_scenes.gd keeps its stage off it).
+func crown_over(x: float, z: float) -> bool:
+	var i := floori((x - _roof_x0) / ROOF_CELL)
+	var j := floori((z - _roof_z0) / ROOF_CELL)
+	return i >= 0 and j >= 0 and i < _roof_nx and j < _roof_nz and not _crown.is_empty() \
+			and _crown[(j * _roof_nx + i) * 2] != 0
+
+
 ## Whether a tree crown fills the point (x, y, z) (the crown grid, `_mark_crowns`): its cell lies under
 ## a crown whose band (base to top) holds y. follow_camera.gd `covered` asks it along the view ray.
 func crown_covers(x: float, y: float, z: float) -> bool:
