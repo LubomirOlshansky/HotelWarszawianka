@@ -35,6 +35,8 @@ const Tiers := preload("res://scripts/tiers.gd")
 const MacMode := preload("res://scripts/mac_mode.gd")  # Mac review 2026-12-20: the Mac by its GPU
 const FollowCamera := preload("res://scripts/follow_camera.gd")
 const Thermal := preload("res://scripts/thermal.gd")
+const LaunchMark := preload("res://scripts/launch_mark.gd")
+const ExitReason := preload("res://scripts/exit_reason.gd")
 
 ## The project's token and host, written on the Mac (gitignored; data/*.json goes into the export).
 const KEY_PATH := "res://data/stats_key.json"
@@ -96,6 +98,10 @@ const EVENTS := {
 			"seen": TYPE_BOOL, "outcome": TYPE_STRING},
 	"first_drop": {"guided": TYPE_BOOL, "activity": TYPE_STRING, "run": TYPE_INT, "reason": TYPE_STRING},
 	"launch_stage": {"stage": TYPE_STRING, "ms": TYPE_INT, "cap_hit": TYPE_BOOL},
+	## Android safety (2026-12-22): an earlier launch that never got to the game (launch_mark.gd): the loading
+	## `stage` it had reached, its `seconds` from the start, `how` left (in the background when it ended)
+	## or lost (on screen), and Android's own reason (exit_reason.gd; left out where the system has none).
+	"launch_lost": {"stage": TYPE_STRING, "seconds": TYPE_INT, "how": TYPE_STRING, "exit": TYPE_STRING},
 	"control_ready": {"fresh_save": TYPE_BOOL},
 	"first_input": {"ms": TYPE_INT, "kind": TYPE_STRING},
 	## Build 21 first minutes (F 13 Dec): a HUD button pressed (`what` UI_TAPS' names; `locked` a
@@ -108,10 +114,11 @@ const EVENTS := {
 			"title_ms": TYPE_INT, "quality": TYPE_STRING, "crashed_before": TYPE_BOOL},
 	## A `how=lost` end (a session killed or crashed in the foreground, `_recover`) also carries the
 	## crumbs of its last checkpoint (CRUMBS, slugs only) and `hang` (the streamer's wait word, when
-	## the main thread was held by the worker: `worker_stuck`).
+	## the main thread was held by the worker: `worker_stuck`), and `exit`, Android's own reason (exit_reason.gd).
 	"session_end": {"minutes_played": TYPE_FLOAT, "km_driven": TYPE_FLOAT, "zl_earned": TYPE_INT, "runs_done": TYPE_INT,
 			"heli_pct": TYPE_INT, "how": TYPE_STRING, "activity": TYPE_STRING, "district": TYPE_STRING,
-			"vehicle": TYPE_STRING, "sector": TYPE_STRING, "worker": TYPE_STRING, "venue": TYPE_STRING, "hang": TYPE_STRING},
+			"vehicle": TYPE_STRING, "sector": TYPE_STRING, "worker": TYPE_STRING, "venue": TYPE_STRING, "hang": TYPE_STRING,
+			"exit": TYPE_STRING},
 	## A wait for the streamer's worker that held the main thread STUCK_MS or more and then ended
 	## (`why` quit or jump, the worker's `sector`, `seconds` the whole wait).
 	"stall": {"why": TYPE_STRING, "sector": TYPE_STRING, "seconds": TYPE_INT, "t_play_s": TYPE_INT},
@@ -148,7 +155,7 @@ const EVENTS := {
 	## `seconds` of play on the way, `km` driven by car, `fly_s` seconds spent in the heli.
 	"leg_end": {"from": TYPE_STRING, "to": TYPE_STRING, "how": TYPE_STRING, "seconds": TYPE_INT, "km": TYPE_FLOAT,
 			"fly_s": TYPE_INT, "t_play_s": TYPE_INT},
-	"chase_end": {"how": TYPE_STRING, "t_play_s": TYPE_INT},
+	"chase_end": {"how": TYPE_STRING, "level": TYPE_INT, "seconds": TYPE_INT, "why": TYPE_STRING, "t_play_s": TYPE_INT},
 	## The story funnel (plan v3 H, fix-plan v2 PR 2; median session 1.8 min): every answer to a
 	## ringing call (`id` the questline it invites to, or the activity's tag for a plain job; `choice`
 	## taken, declined, rang_out), and each chapter's start and result (`n` its number, `order` the
@@ -617,6 +624,9 @@ func watch(ctx: Dictionary) -> void:
 	if mode != Mode.OFF:
 		_count_launch()
 		_stage("boot_ready", int(ctx.get("boot_ms", -1)))
+		_launches_lost()
+	else:
+		LaunchMark.settled()  # nobody to tell
 	settings = ctx.get("settings")
 	governor = ctx.get("governor")
 	if ctx.get("is_flying") is Callable:
@@ -645,7 +655,9 @@ func watch(ctx: Dictionary) -> void:
 			activities.call_answered.connect(_on_call)
 	var police: Object = ctx.get("police")
 	if police != null:
-		police.chase_ended.connect(func(how: String) -> void: track("chase_end", {"how": how, "t_play_s": _play}))
+		police.chase_ended.connect(func(how: String) -> void:
+			var c: Dictionary = police.last_chase
+			track("chase_end", {"how": how, "level": c["level"], "seconds": c["secs"], "why": c["why"], "t_play_s": _play}))
 	var first10: Object = ctx.get("first10")
 	_first10 = first10
 	if first10 != null:
@@ -701,6 +713,25 @@ func watch(ctx: Dictionary) -> void:
 		_pending_note = note
 
 var _pending_note := ""
+
+
+## The launches that never got to the game, sent as soon as this one has the statistics up (before
+## the title is ready). Android's reason is the last process's, so only the newest can carry it.
+func _launches_lost() -> void:
+	var rows := LaunchMark.owed
+	for i in rows.size():
+		var props := {"stage": rows[i]["stage"], "seconds": rows[i]["seconds"], "how": rows[i]["how"]}
+		if i == rows.size() - 1:
+			_exit_told = true
+			props["exit"] = ExitReason.last(int(rows[i]["at"]))
+		track("launch_lost", props)
+	if not rows.is_empty():
+		flush()
+	LaunchMark.settled()
+
+
+## The last process's reason went out with a lost launch: an older lost session must not carry it too.
+var _exit_told := false
 
 
 ## Boot already recorded its tick before any analytics code loaded. Missing stages (test
@@ -892,6 +923,8 @@ func _recover() -> void:
 		for k: String in CRUMBS:
 			if (c as Dictionary).has(k):
 				props[k] = (c as Dictionary)[k]
+	if not _exit_told:
+		props["exit"] = ExitReason.last()
 	if str(d.get("hang", "")) != "":
 		props["hang"] = d["hang"]
 	if d.get("context") is Dictionary:
@@ -972,6 +1005,7 @@ func set_enabled(on: bool, saved := true) -> void:
 		_handoff.clear()
 		_rival = null
 		_stop_clock()
+		LaunchMark.stop()
 		_drop_checkpoint()  # A later opt-in must not report the discarded stretch as a crash.
 		_launch.input_pending = false
 		_opening_pending = false

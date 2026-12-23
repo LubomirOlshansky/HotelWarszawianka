@@ -1,2 +1,0 @@
-part: 4
-| 21zzmuranow2 | Drive up to the MURANÓW doors on the forecourt, then past both stone flights and the kerbed shrub bed opposite the tram stop on Andersa, by day and in Zima | the doors and posters stand at full height on flat paving, both side flights read as steps with a solid parapet, the main flight shows two capped posts, the bed opposite the stop has a low kerb and no tall wall, the frame holds | #1724 |

@@ -418,7 +418,7 @@ func _check_tower_uses(marks: RefCounted, towers: Array) -> void:
 		_fails.append("kit_front lost the office profile on the return")
 
 	var offices := ["gpxz", "v_tower", "prosta_office", "gbc", "intraco", "intraco_prime",
-			"central_point", "blk_238169923", "blk_238772839", "blk_105154470",
+			"central_point", "pepeo_tower", "blk_238772839", "blk_105154470",
 			"blk_947207791", "blk_947207792"]
 	var seeded := ["blk_31002630", "blk_305521858"]
 	var service := {
@@ -453,8 +453,8 @@ func _check_tower_uses(marks: RefCounted, towers: Array) -> void:
 			var mode := rec.codes[i]
 			if key in offices and int(mode) == int(KIT.M_PANE):
 				var cls := int(KIT.unpack_pane(mode).x)
-				if key == "blk_238169923" and cls != KIT.PANE_OFFICE_ROOM:
-					seen["imported panes outside the office-room class"] = true
+				if key == "pepeo_tower" and cls != KIT.PANE_OFFICE_ROOM:
+					seen["panes outside the office-room class"] = true
 				if cls == KIT.PANE_HOME:
 					seen["home-class panes on office faces"] = true
 				found_office = found_office or cls in [KIT.PANE_OFFICE, KIT.PANE_OFFICE_ROOM]
@@ -578,13 +578,13 @@ func _check_b1b_uses(marks: RefCounted) -> void:
 	if office_panes == 0 or not m32.codes.has(KIT.M_PAVILION):
 		_fails.append("m32 needs office panes and its warm lobby")
 
-	var sign := CrownRecorder.new()
+	# PEPEO ŻUBR's name is part of its crown: a sign record would hang on the wide base's outline,
+	# in the air beside the shaft (F, 2026-12-22).
+	var bank := CrownRecorder.new()
 	var first_sign: int = marks.signs.size()
-	marks.build(sign, Rect2(), "pepeo_tower")
-	var crown: Array = marks.signs.slice(first_sign)
-	if not sign.pos.is_empty() or crown.size() != 1 or crown[0][0] != "PEPEO ŻUBR" \
-			or not is_equal_approx((crown[0][1] as Vector3).y, 77.22527):
-		_fails.append("pepeo_tower must retain the imported block's existing sign record")
+	marks.build(bank, Rect2(), "pepeo_tower")
+	if bank.pos.is_empty() or marks.signs.size() != first_sign:
+		_fails.append("pepeo_tower must build its whole body, with its name on the crown and no sign record")
 
 
 func _service_material(mode: float) -> bool:
