@@ -14,7 +14,9 @@ extends SceneTree
 ##      snow with no rain streaks; back to Lato clears all of it and gives the trees their look back;
 ##      the row keeps the choice and --season=winter pins it;
 ##   7. the filming rain (film_rain.gd, `film`) takes the flat streaks off the picture, stays off
-##      through a quality change, and does so only when asked (F 2026-12-22).
+##      through a quality change, and does so only when asked (F 2026-12-22);
+##   8. the filming splash (film_splash.gd): the same water at 30 and 240 frames a second, none
+##      while the car stands or on a dry street.
 ## Prints "check_showers: OK (...)" or the problems (exit 1).
 ##   godot --headless --path game --script res://tools/check_showers.gd
 
@@ -58,6 +60,8 @@ func _initialize() -> void:
 	_flags()
 	_drying_look()
 	_film()
+	await process_frame  # the splash needs its _ready
+	_film_splash()
 	await _season()
 	if problems.is_empty():
 		print("check_showers: OK (%s)" % digest)
@@ -294,6 +298,50 @@ func _film() -> void:
 	if float(post.get_shader_parameter("rain_density")) != 0.0:
 		problems.append("film: the flat streaks draw under the filming rain")
 	w.free()
+
+
+## What film_splash.gd reads of main.gd.
+class FakeMain:
+	extends Node
+	var weather: Node
+	var car: Node3D
+	var traffic: Node
+
+
+## Two seconds at `speed` m/s, `fps` frames a second: the births of each part.
+func _drive_wet(fps: int, speed: float, wet: float) -> Dictionary:
+	var m := FakeMain.new()
+	m.weather = Weather.new()
+	m.weather.wet = wet
+	m.car = Node3D.new()
+	var world := Node3D.new()
+	root.add_child(world)
+	world.add_child(m.car)
+	var f: Node3D = (load("res://scripts/film_splash.gd") as GDScript).call("make", m, world, "1")
+	for i in fps * 2:
+		m.car.position.z = -speed * float(i) / fps
+		f.call("_process", 1.0 / fps)
+	var born: Dictionary = (f.get("born") as Dictionary).duplicate()
+	born["pools"] = f.call("pool_at", 0.0, 0.0, 0.0)
+	world.free()
+	m.weather.free()
+	m.free()
+	return born
+
+
+func _film_splash() -> void:
+	var slow := _drive_wet(30, 12.0, 1.0)
+	var fast := _drive_wet(240, 12.0, 1.0)
+	for part: String in ["d", "m", "t"]:
+		var a := float(slow[part])
+		if a < 20.0:
+			problems.append("film splash: no %s on a wet street (%d)" % [part, a])
+		elif absf(a - float(fast[part])) > a * 0.06:
+			problems.append("film splash: %s depends on the frame rate (%d at 30, %d at 240)" % [part, a, fast[part]])
+	for still: Array in [[0.0, 1.0, "a standing car"], [12.0, 0.0, "a dry street"]]:
+		var none := _drive_wet(30, still[0], still[1])
+		if int(none["d"]) + int(none["m"]) + int(none["t"]) > 0:
+			problems.append("film splash: %s throws water" % still[2])
 
 
 func _season() -> void:

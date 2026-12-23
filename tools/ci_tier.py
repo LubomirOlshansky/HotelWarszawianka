@@ -85,7 +85,7 @@ CONTENT_DATA = [
 # Rules and numbers of the gameplay: the same size of run as the script that reads them.
 CODE_DATA = [
     "chair_race", "decks", "decks_tracks", "drift_tracks", "kebab_stand", "kebab_stands", "pacing",
-    "padel3d_motion", "story_arc", "tapczan",
+    "padel3d_motion", "story_arc", "tapczan", "turn_gaps",
 ]
 CONTENT = ["game/dialogue/*", "game/audio/*", "game/art/*", "game/icon.png"] + [
     "game/data/%s.json" % name for name in CONTENT_DATA

@@ -58,6 +58,7 @@ func _initialize() -> void:
 	_enable_while_playing()
 	_launch_state()
 	_log()
+	_driving()
 	_device()
 	_signals()
 	_garage_actions()
@@ -364,6 +365,8 @@ func _log() -> void:
 	var starts := t.tracked.filter(func(e: Dictionary) -> bool: return e.event == "session_start")
 	_expect(starts.size() == 1 and starts[0].props.crashed_before, "session_start did not carry crashed_before")
 	_expect(lost.size() == 1 and not lost[0].props.has("launch"), "legacy checkpoint acquired the new launch ordinal")
+	_expect(lost.size() == 1 and PlayStats.DRIVING.keys().all(func(k: String) -> bool: return not lost[0].props.has(k)),
+			"a checkpoint from before the driving fields must not report this launch's: %s" % [lost])
 	t.pause()
 	t.queue_free()
 	# The story funnel: the three new events pass the white list, with their props.
@@ -819,6 +822,81 @@ func _documented() -> void:
 		if PRIVACY_WORDS.has(k):
 			_expect(privacy.contains(PRIVACY_WORDS[k]), "docs/privacy.md doesn't say it sends the %s (%s)" % [PRIVACY_WORDS[k], k])
 	s.free()
+
+
+class FakeCar extends Node3D:
+	signal bumped(collider: Object, speed: float)
+	signal towed
+
+
+class FakeWheel extends RefCounted:
+	signal first_drive_input
+	var scheme := 1
+	var arrows_layout := false
+	var pad_mode := false
+	var touch_off := false
+	var await_drive_input := false
+
+	func call_showing() -> bool:
+		return false
+
+
+## How the stretch was driven, on session_end (F 2026-12-22): a scrape is one crash, a light knock none,
+## a tow is no turn, the first real turn is kept once a launch, and a killed session says it all too.
+func _driving() -> void:
+	var s := PlayStats.new()
+	s.state_path = ""
+	s.setup(true, false, true, "log", {})
+	var car := FakeCar.new()
+	root.add_child(car)
+	var wheel := FakeWheel.new()
+	s.watch({"car": car, "hud": wheel})
+	s.begin()
+	car.bumped.emit(null, PlayStats.CRASH_MS - 1.0)
+	for i in 5:
+		s._play = i * 0.5
+		car.bumped.emit(null, PlayStats.CRASH_MS + 3.0)
+	s._play = 20.0
+	car.bumped.emit(null, PlayStats.CRASH_MS)
+	car.towed.emit()
+	for i in 8:  # straight on, then a tow that turns the car round
+		s._play += 1.0
+		car.position.z -= 8.0
+		s._second()
+	car.position.x += 300.0
+	car.rotation.y = PI * 0.5
+	for i in 8:
+		s._play += 1.0
+		s._second()
+	_expect(s._first_turn_s == -1, "a tow or a car standing still is not the first turn (%d)" % s._first_turn_s)
+	for i in 6:
+		s._play += 1.0
+		car.rotation.y += deg_to_rad(20.0)
+		car.position.x += 5.0
+		s._second()
+	var turned: int = s._first_turn_s
+	_expect(turned > 35 and turned <= int(s._play), "the first turn's second: %d" % turned)
+	wheel.arrows_layout = true
+	s._write_checkpoint()
+	var t := PlayStats.new()
+	t.state_path = ""
+	t.setup(true, false, true, "log", {})
+	t.begin()
+	s.pause()
+	for e: Dictionary in [_events(t, "session_end").front(), _events(s, "session_end").front()]:
+		var p: Dictionary = e.get("props", e)
+		_expect(p.get("crashes") == 2 and p.get("tows") == 1 and p.get("steer") == "arrows" and p.get("first_turn_s") == turned
+				and p.has("handling"), "session_end's driving: %s" % p)
+	s.resume()
+	s.pause()
+	var again: Dictionary = _events(s, "session_end").back()
+	again = again.get("props", again)
+	_expect(again.get("crashes") == 0 and again.get("tows") == 0 and again.get("first_turn_s") == turned,
+			"a new stretch counts its own crashes and keeps the launch's first turn: %s" % again)
+	t.pause()
+	s.free()
+	t.free()
+	car.free()
 
 
 ## Run the real toggle in a debug check with a release eligibility check and an offline SDK stand-in.

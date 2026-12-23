@@ -5870,6 +5870,9 @@ still hold, with the paths above.
    is idempotent.
    K3 (2026-11-02, `planted_trees.py` PLACE `varso`): +6 young trees in Chmielna's bare beds by
    Varso Place (`trees3d` → 269,886, `trees3d_crown` → 44,981).
+   Dworzec Wileński (2026-12-22, PLACE `wilenski_church`): +6 full-grown trees between the cerkiew
+   and the tram stop that the scan missed, each with its own place and height (`trees3d` 309,030 →
+   309,066, `trees3d_crown` 51,505 → 51,511).
    K2 (2026-11-02, `planted_trees.py` PLACE `chmielna`): one young tree per mapped tree pit on
    ul. Chmielna, +65 to the 20 scanned in its band, 85 in all (`trees3d` → 270,276,
    `trees3d_crown` → 45,046), and its two pedestrian areas re-tagged `granite`. One K5 plaza
@@ -6286,6 +6289,7 @@ Command-line options (after `--`). They are parsed in `game/scripts/dev_flags.gd
 | `--night-phase=NAME` | the same pin by the phase's name from `NightLook.NAMES` (`dusk`, `evening`, `late`, `dead`, `dawn`), that row of `NightLook.PHASES`; an unknown name is an error and pins nothing. `tools/closeups.sh` passes `dusk` on its dusk row and `dead` on its dead row (night audit PR 4) |
 | `--wet-hold=AMOUNT,WET` | the weather pinned for a reel take: rain AMOUNT and road wetness WET (0..1) for the whole run, no showers and no ramp (`0.2,0.8` = the rain easing on a soaked road; F's night reel, 2026-12-08) |
 | `--film-rain[=AMOUNT[,PARTS]]` | the filming rain (film_rain.gd) for reel takes at Max: drops in the city's space instead of the flat streaks; AMOUNT 0..1 (0.45 when left out), PARTS any of `s` air, `l` lamps, `h` headlights, `p` splashes, `r` rings (all when left out). Use with `--wet-hold=0.45,1`; never on a phone (F 2026-12-22) |
+| `--film-splash[=AMOUNT[,PARTS]]` | the wheels' water on a wet street (film_splash.gd) for reel takes at Max: a light spray, a stronger one in puddles, wet tracks; AMOUNT 0..1.5 (1 when left out), PARTS any of `d` drops, `m` mist, `t` tracks, `o` the other cars (all when left out). Needs a wet road (`--wet-hold=0.45,1`); never on a phone (F 2026-12-22) |
 | `--snow-road=X` | the roads this snowy (0..1) for the run: weather.gd `snow` (the car's grip, brakes, wheelspin and tail swing, the snow trail, the town's traffic slower and sliding, crash scenes sooner); the DEV row "Śnieg na drodze" sets 1 for the session (F 2026-12-11) |
 | `--winter-cover=X` | Zima's snow cover (0..1, default 0.8) for the run: weather.gd `cover_override`; a thin 0.35 shows what the snow leaves bare (dull lawn, frosted hedges, wet roof tile; F 2026-12-17) |
 | `--game-clock` | F 2026-11-19: run the game clock in a test run (a normal launch always does): 30x (pacing.json time.speed), the sun by the date (`--date=`, else this week's Friday), the long golden hour; `--time=` / `--clock=` set where it starts |
@@ -6333,7 +6337,7 @@ Command-line options (after `--`). They are parsed in `game/scripts/dev_flags.gd
 | `--opening-drive` | Verifies the production opening headless on the prebuilt city. Presses GO, drives the first delivery, closes the paid receipt and requires a visible Kebabulo ring within 15 s at a HUD speed of at least 50 km/h. Quits after the outcome. Use with `--nosave --prebuilt`. The `=away` variant is reserved. |
 | `--end-card` | loop 3h slice 4: the end card ("Dzięki za grę! / Thanks for playing!") at once, whatever the save (screenshots) |
 | `--first-race` | loop 3h slice 4: Pani Halina rolls up behind the car a second in, for the guided first race (the prompt, then the race to the Palm on her gentle day; screenshots, the race's feel) |
-| `--hint=ID` | first hour step 6 (hints.gd): puts hint ID up at once and holds it (stop, reverse, minimap, heli, climb, land), for a shot of the spotlight |
+| `--hint=ID` | first hour step 6 (hints.gd): puts hint ID up at once and holds it (stop, reverse, minimap, heli, climb, land), for a shot of the spotlight. `steer_left` / `steer_right` hold the first delivery's STEER cue up instead, with `--probe` too, so its cost can be measured standing still: the same place with and without the flag |
 | `--no-hints` | first hour step 6: no hint in play this run (the bench, the probe and the demo have none anyway) |
 | `--map-coach` | map guidance (2026-11-16, hints.gd `use_flags`): the full map's coach marks (scroll the list, hold a spot, tap a place) show as if never seen; open the map with `--fullmap=1400` for a shot. The map's "?" button plays them again |
 | `--trzy-mosty[=N]` | loop 3h slice 3: the final race "Trzy mosty" at once (`=N`, 1-3: from the river span of bridge N, the bridges before it counted, Seba 12 m behind in the next lane: screenshots and a quick finish): the run at night, the ladder up to the final (as `--ladder=6` unless `--ladder` says), the car at its start at Rondo Daszyńskiego, Seba ahead, his challenge and the countdown; with `--autopilot` the ghost drives the seven legs (`trzy mosty:` lines: the start, the length, each checkpoint, Seba over each bridge, the result) |
@@ -6395,6 +6399,7 @@ Command-line options (after `--`). They are parsed in `game/scripts/dev_flags.gd
 | `--bike-throws` | bikes (`bike_riders.gd` `start_demo`, 2026-12-20): a rider of the next kind is thrown 6 m ahead of the car every 3 s, for a probe or bench with the crash pool busy and for reaction shots; a test flag only |
 | `--crash=delivery` / `--crash=sober` (also `KIND,X,Z`) | crash scenes: a courier's van on its hazards / a sobriety check ahead now (the check at any hour) |
 | `--crash=minor_crash` (also `minor_crash,X,Z`) | Requests a small collision with two hatchbacks and three pavement figures at a permitted spot. |
+| `--crash=parcels` (also `parcels,X,Z`) | crash scenes: the parcel avalanche (`pavement_scenes.gd`) on the nearest free pavement within 30 m of X,Z, or of a point 45 m ahead, on any class of street. |
 | `--ambulance=now` / `--ambulance=fire` / `--ambulance=on` / `--ambulance=0` | road life (`road_life.gd`): an ambulance on a call starts 2 s in, 40-60 m behind the car (it may be in view); `fire`: the same with every run a fire engine; `on`: the 2.5-5 minute timer in a test run too (it runs in a normal launch only); `0`: none |
 | `--road-log` | road life: print `road:` lines: each ambulance (lane, hospital, distance), in its way, blocking, thanks, hits, its end; each "Zielone!" honk |
 | `--boat-race`, `--boat-race=call` | boat race (`boat_race.gd`): Szymek rings now, whatever the time |
@@ -6459,6 +6464,7 @@ Command-line options (after `--`). They are parsed in `game/scripts/dev_flags.gd
 | `--garage=parts` | G13: like `--garage`, the card opens on the parts tab ("Części i auta") |
 | `--pedal=nitro` | G13b: gas and the nitro disc held (with `--upgrades=nitro`), for shots of the tail flame; N1: a full bottle fires again whenever none burns |
 | `--upgrades=all\|tt\|nitro` | G13: the car starts with the Ołdi TT, the nitro, and (all) tyres and engine at level 3, owned for the run (use with `--nosave`); the nitro is the N / Shift key or the bolt disc by the horn |
+| `--film-car` | Videos only (F 2026-12-22): the Bolonez wears `film_car.gd`'s close-up body (wet paint, a cabin with a driver, turning wheels), with `--upgrades=bolonez --paint=red --quality=max`; close-up sheet `game/tools/film_car_sheet.gd` |
 | `--garage-log` | garage loop: print `garage:` lines: the place, the card opening and closing, each buy and switch |
 | `--club=<id>` | loop MW-3: start at that club (`lusterko`, `smola`, `jasna_0`, `lombard`, `milosc_hipoteczna`, or its name): the car on the lane nearest its door (within 60 m), free roam, no title |
 | `--notes-log` | loop MW-1: print `notes:` lines: each place's resolution at load (`notes: place <id> address\|name\|poi\|near N m from the hint (x, z)`), each find (`notes: found <id> (chapter N, k/8)`) and each chapter completed |
@@ -6489,6 +6495,7 @@ Command-line options (after `--`). They are parsed in `game/scripts/dev_flags.gd
 | `--first-life` | first scene items 6-7 (2026-11-02): with `--at=` and `--heading=` on the start, after 15 s of play prints `first life: OK (...)` or its problems: walkers on Marszałkowska's busy pavements (6+, the boost on), people at the start's furniture (8+), a tram bell as one passes the car, the square's bed (`tools/verify.sh` step `firstlife`) |
 | `--traffic-overlaps` | the traffic loop: the traffic counts the pairs of its cars whose boxes overlap each frame and prints `traffic overlaps:` at the end (car-pair frames, how many on a junction curve, the spots and the worst one, knots given up), then `traffic tram overlaps:` (tram-car frames, with the tram moving, spots, the tram frames standing); use with `--traffic=busy --no-police` and an engine `--quit-after` |
 | `--tram-watch=N` | the traffic loop: the car (no collisions, standing still) is kept 30 m ahead of tram N and 20 m to its side, moved on as the tram draws level, so the view and the traffic go with that tram; with `--traffic-overlaps` |
+| `--police-old-way` | smarter police item 1 (2026-12-22): town cars and police as before it (traffic.gd `SIREN_WAY` off), for an A/B bench in one build |
 | `--no-police` | loop 3g-1: no police, traps or patrol cars |
 | `--police=1\|2\|3` | loop 3g-1: a chase at that level at frame 60, the chaser 40 m behind on your lane (and the blocker / the roadblock for 2 / 3) |
 | `--trap=N` | loop 3g-1: start 150 m before speed trap N (1-4 in today's map), heading into it, and make it one of the day's; with `--pedal=gas` the car drives flat out along the road into the radar (through the traffic) |

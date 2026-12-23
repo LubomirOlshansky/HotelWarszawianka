@@ -472,6 +472,7 @@ crowne
 cst
 cube_house
 cyfryzacja
+cyryla_metodego_4
 czapski
 d19
 defilad_ramp
@@ -527,6 +528,7 @@ frascati_8_10
 frascati_8_10a
 frascati_gate_north
 frascati_gate_south
+fuel_solidarnosci100
 galeria_wilenska
 gaulle
 gbc
@@ -614,6 +616,8 @@ kancelaria_senatu
 kancelaria_wum
 karmelici
 karowa18a
+karowa_14_16
+karowa_20
 karskich
 katakumby
 kaw
