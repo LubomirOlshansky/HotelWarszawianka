@@ -939,6 +939,7 @@ func _build_gigantami(site: Dictionary) -> void:
 		var u := mid + d * GG_GIANT_U
 		_kbox(u - 0.8, u + 0.8, _face, _face + 1.5, g - 0.1, g + 1.6, GG_BASE.darkened(0.22))  # his plinth
 		_kbox(u - 0.86, u + 0.86, _face, _face + 1.56, g + 1.6, g + 1.76, GG_BASE.lightened(0.1))
+		_collide_span(_rect(u, _face + 1.3, 0.8, 1.4), g - 0.5, g + 1.7)  # plinth and planter stop a car
 		kit_flood(FLOOD_CREAM)  # white marble against the warmer stone
 		_gg_giant(u, -d, d < 0.0)
 		kit_flood(FLOOD_WARM)
@@ -989,6 +990,7 @@ func _gg_pavement(mid: float) -> void:
 	for d: float in [-1.0, 1.0]:
 		for k in 3:
 			var c := _w(mid + d * (2.6 + 0.25 * k), _face + 3.6 + 1.7 * k)
+			_collide_span(_circle(c, 0.09, 4), g - 0.5, g + 0.95)
 			_prism(_circle(c, 0.07, 6), g, g + 0.85, GG_IRON, GG_IRON, M_STONE, M_STONE)
 			_prism(_circle(c, 0.09, 6), g + 0.85, g + 0.95, Color("#b9a56a"), GG_IRON, M_STONE, M_STONE)
 	for i in GG_STRIP.size():
@@ -1002,6 +1004,7 @@ func _gg_pavement(mid: float) -> void:
 			_prism(PackedVector2Array([a - side, b - side, b + side, a + side]), g + y, g + y + 0.05, GG_IRON, GG_IRON, M_STONE, M_STONE)
 	for p: Vector2 in [Vector2(-36.0, 798.4), Vector2(-35.6, 801.0)]:
 		var q := _local(p)
+		_collide_span(_rect(q.x, q.y, 0.7, 0.7), g - 0.5, g + 0.95)
 		_prism(_rect(q.x, q.y, 0.7, 0.7), g, g + 0.95, Color("#5b5049"), Color("#33291f"), M_STONE, M_STONE)
 		for y: float in [0.02, 0.9]:  # the dark steel frame round the boards
 			_prism(_rect(q.x, q.y, 0.74, 0.74), g + y, g + y + 0.1, Color("#2d3033"), Color("#2d3033"), M_STONE, M_STONE)
