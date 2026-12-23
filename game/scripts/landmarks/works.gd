@@ -1202,7 +1202,13 @@ const ELEK_GABLE_B := Vector2(43.6, -37.8)
 const ELEK_CROSS_U := 33.0
 const ELEK_CROSS_HV := 11.2
 const ELEK_CROSS_RISE := 6.4
-const ELEK_GABLE_GLASS := Color("#5d7280")
+const ELEK_GABLE_GLASS := Color("#34444f")  ## dark glass over the food hall, more sky in it towards the ridge
+const ELEK_GABLE_SKY := Color("#8fb0c4")
+const ELEK_SKIN := 0.36  ## the glass sheet's distance from the brick end behind it
+## Lamps behind the glass: (bay, height); guests in the food hall: metres along the front.
+const ELEK_GABLE_LAMPS := [Vector2(0.5, 6.4), Vector2(1.6, 6.4), Vector2(2.7, 6.4), Vector2(4.4, 6.4), Vector2(6.5, 6.4), Vector2(7.6, 6.4),
+	Vector2(1.4, 9.3), Vector2(3.5, 9.3), Vector2(4.6, 9.3), Vector2(7.4, 9.3), Vector2(8.5, 9.3), Vector2(2.5, 12.2), Vector2(5.5, 12.2), Vector2(6.6, 12.2), Vector2(4.4, 15.2)]
+const ELEK_GUESTS := [1.7, 2.5, 4.6, 6.1, 6.8, 15.2, 16.9, 17.6, 19.8]
 ## Barrel ventilators and rooflights on its two slopes (v of each): the Dobra side, then the river side.
 const ELEK_VENTS := [[-26.5, 38.0], [-27.0, -11.5, 4.0, 42.0]]
 const ELEK_LIGHTS := [[-33.5, 30.0, 47.0], [-34.5, -19.5, -4.0, 12.0, 30.0]]
@@ -1502,8 +1508,10 @@ func _elek_ventilator(v: float, side: float, eave: float) -> void:
 		_tri(at.call(mouth, k), at.call(mouth, k + 1), Vector3(c.x, y, c.y), out, ELEK_STEEL, Vector2.ZERO, Vector2.ZERO, Vector2.ZERO, 0.0)
 
 
-## The wing's end on Leszczyńska: glass from the pavement to the ridge in a grid of steel, the metal of the
-## roof folded down both its sides (street photo of 2019), a lit hall behind it.
+## The cross wing's glass end on Leszczyńska: one even sheet of dark glass in a thin steel grid from the
+## pavement to the ridge, more sky in every row up (plain colours, because the glass modes light whole
+## panes at dusk and the wall turns into a chessboard or a beige sheet), small lamps behind it, the food
+## hall lit behind its ground floor, the roof's metal folded down both sides. It stands ELEK_SKIN in front of the brick halls' cornice and string course.
 func _elek_glass_gable(g: float) -> void:
 	var from := _w(ELEK_GABLE_A.x, ELEK_GABLE_A.y)
 	var to := _w(ELEK_GABLE_B.x, ELEK_GABLE_B.y)
@@ -1512,43 +1520,45 @@ func _elek_glass_gable(g: float) -> void:
 	var half := width * 0.5
 	var slope := func(u: float) -> float:
 		return eave + ELEK_CROSS_RISE * (1.0 - absf(u - half) / half) - 0.35
-	var col := (width - 1.4) / 8.0
-	var rows := [g + 0.45, g + 4.3, g + 7.2, g + 10.1, g + 13.0, g + 16.0, g + 19.4]
-	for k in 8:
+	var bays := 10
+	var col := (width - 1.4) / bays
+	var rows := [g + 4.3, g + 7.2, g + 10.1, g + 13.0, g + 16.0, g + 19.4]
+	_mode = M_STONE
+	for k in bays:
 		var u0 := 0.7 + col * k
 		var u1 := u0 + col
 		for r in rows.size() - 1:
 			var y0: float = rows[r]
-			var y1: float = rows[r + 1]
-			var a: float = minf(y1, slope.call(u0))
-			var b: float = minf(y1, slope.call(u1))
+			var a: float = minf(rows[r + 1], slope.call(u0))
+			var b: float = minf(rows[r + 1], slope.call(u1))
 			if maxf(a, b) <= y0:
 				continue
-			var lit := r == 0 or (k * 3 + r * 5) % 7 < 2
-			_mode = M_LAMP if lit else M_GLASS
-			var p0 := _w(u0, 0.06)
-			var p1 := _w(u1, 0.06)
-			_quad(Vector3(p0.x, y0, p0.y), Vector3(p1.x, y0, p1.y), Vector3(p1.x, maxf(b, y0 + 0.03), p1.y), Vector3(p0.x, maxf(a, y0 + 0.03), p0.y), Vector3(_b.x, 0.0, _b.y),
-					(ELEK_HALL if r == 0 else ELEK_HALL.darkened(0.2)) if lit else ELEK_GABLE_GLASS, Vector2(u0, y0 - g), Vector2(u1, y0 - g), Vector2(u1, b - g), Vector2(u0, a - g), 20.0)
-	_mode = M_STONE
-	# The food hall behind the ground floor's glass: counters with their back walls, a bulkhead, lamps over them.
-	for k in 8:
+			a = maxf(a, y0 + 0.03)
+			b = maxf(b, y0 + 0.03)
+			var p0 := _w(u0, ELEK_SKIN)
+			var p1 := _w(u1, ELEK_SKIN)
+			_quad(Vector3(p0.x, y0, p0.y), Vector3(p1.x, y0, p1.y), Vector3(p1.x, b, p1.y), Vector3(p0.x, a, p0.y), Vector3(_b.x, 0.0, _b.y),
+					ELEK_GABLE_GLASS.lerp(ELEK_GABLE_SKY, r / float(rows.size() - 2)), Vector2(u0, y0 - g), Vector2(u1, y0 - g), Vector2(u1, b - g), Vector2(u0, a - g), 24.0)
+	# Small lamps on the floors behind the glass.
+	for lamp: Vector2 in ELEK_GABLE_LAMPS:
+		var u := 0.7 + col * lamp.x
+		_kquad(u - 0.13, u + 0.13, g + lamp.y, g + lamp.y + 0.2, ELEK_SKIN + 0.03, ELEK_HALL.lightened(0.35), M_LAMP)
+	# The food hall behind the ground floor: its warm back wall, one long counter, guests, lamps in a row.
+	_kquad(0.7, width - 0.7, g + 1.45, g + 3.75, ELEK_SKIN, ELEK_HALL.darkened(0.12), M_LAMP)
+	_kquad(0.7, width - 0.7, g + 0.45, g + 1.45, ELEK_SKIN, ELEK_COUNTER)
+	_kquad(0.7, width - 0.7, g + 3.75, g + 4.3, ELEK_SKIN, ELEK_COUNTER.darkened(0.35))
+	for u: float in ELEK_GUESTS:
+		_kquad(u - 0.24, u + 0.24, g + 1.45, g + 2.0, ELEK_SKIN + 0.03, ELEK_COUNTER)
+		_kquad(u - 0.12, u + 0.12, g + 2.0, g + 2.28, ELEK_SKIN + 0.03, ELEK_COUNTER)
+	for k in bays * 2:
+		var u := 0.7 + col * (k + 0.5) * 0.5
+		_kquad(u - 0.15, u + 0.15, g + 3.2, g + 3.45, ELEK_SKIN + 0.03, Color("#fff0cc"), M_LAMP)
+	for k in bays + 1:
 		var u := 0.7 + col * k
-		_kquad(u, u + col, g + 3.7, g + 4.25, 0.10, ELEK_COUNTER)
-		if k in [3, 4]:
-			continue
-		_kquad(u + 0.25, u + col - 0.5, g + 0.45, g + 1.5, 0.10, ELEK_COUNTER if k % 2 == 0 else ELEK_COUNTER.lightened(0.16))
-		_kquad(u + 0.6, u + col * 0.5, g + 1.9, g + 3.1, 0.10, ELEK_HALL.darkened(0.45))
-		for lamp: float in [0.3, 0.7]:
-			_kquad(u + col * lamp - 0.03, u + col * lamp + 0.03, g + 3.1, g + 3.7, 0.13, ELEK_STEEL)
-			_kquad(u + col * lamp - 0.2, u + col * lamp + 0.2, g + 2.8, g + 3.1, 0.155, Color("#fff0cc"), M_LAMP)
-	for k in 9:
-		var u := 0.7 + col * k
-		_kquad(u - 0.07, u + 0.07, g + 0.4, maxf(slope.call(u), eave - 0.3), 0.18, ELEK_STEEL.lightened(0.12))
-	for r in range(1, rows.size() - 1):
-		var y: float = rows[r]
+		_kquad(u - 0.05, u + 0.05, g + 0.4, maxf(slope.call(u), eave - 0.3), ELEK_SKIN + 0.08, ELEK_STEEL.lightened(0.12))
+	for y: float in rows.slice(0, -1):
 		var reach := half - 0.7 if y <= eave else half * (1.0 - (y - eave + 0.35) / ELEK_CROSS_RISE)
-		_kquad(half - reach, half + reach, y - 0.07, y + 0.07, 0.21, ELEK_STEEL.lightened(0.12))
+		_kquad(half - reach, half + reach, y - 0.05, y + 0.05, ELEK_SKIN + 0.11, ELEK_STEEL.lightened(0.12))
 	# The fold: the roof's metal down both sides and along both slopes.
 	for side: float in [-1.0, 1.0]:
 		var u := half + side * (half - 0.05)
@@ -1557,10 +1567,10 @@ func _elek_glass_gable(g: float) -> void:
 		var peak := _w(half, 0.3)
 		_beam(Vector3(foot.x, eave - 0.1, foot.y), Vector3(peak.x, eave + ELEK_CROSS_RISE - 0.2, peak.y), 0.69 + side * 0.03, ELEK_ZINC.darkened(0.35))
 	# Two glass doors under a thin canopy.
-	_kbox(half - 3.0, half + 3.0, 0.0, 1.5, g + 3.2, g + 3.4, ELEK_STEEL)
+	_kbox(half - 3.0, half + 3.0, 0.0, 1.8, g + 3.05, g + 3.2, ELEK_STEEL)
 	for d: float in [-1.5, 1.5]:
-		_kquad(half + d - 1.1, half + d + 1.1, g + 0.2, g + 3.0, 0.26, ELEK_STEEL)
-		_kquad(half + d - 0.95, half + d + 0.95, g + 0.35, g + 2.85, 0.30, ELEK_HALL, M_LAMP)
+		_kquad(half + d - 1.1, half + d + 1.1, g + 0.2, g + 3.0, ELEK_SKIN + 0.14, ELEK_STEEL)
+		_kquad(half + d - 0.95, half + d + 0.95, g + 0.35, g + 2.85, ELEK_SKIN + 0.17, ELEK_HALL, M_LAMP)
 	_elek_frame()
 
 

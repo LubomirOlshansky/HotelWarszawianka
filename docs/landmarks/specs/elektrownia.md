@@ -47,8 +47,9 @@ Dobra gable (u = -40.8) to the cross wing (u = 22.3), v across it, + towards Zaj
 | river side | E | 90 | refs/elektrownia_leszczynska/street/map_757164021588308.jpg | no | the low brick wing with arched windows, the cross wing's roof over it |
 | Zajęcza side | N | 180 | none (no street photo of Zajęcza found) | no | the office's arcade and fins, the cross wing's brick end |
 
-- The Leszczyńska gable (2026-12-23, `_elek_glass_gable`): eight bays of glass over a lit food hall (counters,
-  back walls and pendant lamps behind the panes), scattered lit panes above.
+- The Leszczyńska gable (2026-12-23, `_elek_glass_gable`): ten bays of even dark glass in a thin steel
+  grid, more sky in every row up, small lamps on the floors behind it; the lit food hall on the ground floor
+  (one long counter, guests, a row of lamps). No lit panes above: scattered ones read as a chessboard (F).
 - Halls: plinth 0.6 m; ground arches (half-width 1.65 m, sill 0.4, spring 3.6) as shop windows,
   lit warm at night (M_PAVILION) where the face looks onto a yard, passage or plaza; cream string
   course at 5.0-5.45 m; upper arches (half-width 1.4, 6.4 to 9.6 m spring) dark glass in cream
@@ -133,7 +134,7 @@ city day and night (the stacks' blue, the bulbs, the lit shop arches).
 | atrium | brick prism, glass cap, ribs | 11.5 m | passage block | M_PAVILION | 4 roof |
 | office | arcade, glass prism, fins | 18.9 m | Zajęcza 2B | M_GLASS | 5 new blocks |
 | wing | brick, arches, pavilion | 6.8 / 9.8 m | WK 43C | M_STONE | 2 massing |
-| glass_gable | glass bays, steel grid, folded metal, food hall | 21 x 24 m | Leszczyńska end | M_GLASS / M_LAMP | 3 facade |
+| glass_gable | glass bays, steel grid, folded metal, food hall | 21 x 24 m | Leszczyńska end | M_STONE (glass colours) / M_LAMP | 3 facade |
 | food_garden | round tables, umbrellas, 2 kiosks, pergola | 10 tables | river corner | M_STONE | 4 life |
 | festoons | wire + bulb cards | 7-26 bulbs | passage, yard, plaza, gable | M_LAMP | 4 life |
 | garden | tables, umbrellas, deck chairs, bar | 50 seats | passage, yard, plaza | M_STONE | 4 life |
