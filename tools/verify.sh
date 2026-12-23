@@ -600,6 +600,10 @@ setopt pipe_fail
 zmodload zsh/datetime
 
 ROOT=${0:A:h:h}
+# A project's cloud thread doesn't run .claude/settings.json's hooks: turn the push check on as a git hook.
+if [[ $CLAUDE_CODE_REMOTE == true && -z $CI && -z "$(git -C $ROOT config core.hooksPath)" ]]; then
+	git -C $ROOT config core.hooksPath tools/githooks || true
+fi
 GAME=$ROOT/game
 GODOT=${GODOT:-godot}
 # The steps and the --quick set come from tools/ci_steps.txt: one line per step (its name, its CI
@@ -2444,6 +2448,10 @@ for s in $want; do
 		# TD-20: the real game on the prebuilt city, through the real input: the garage card with the
 		# full map over it stays paused when the map closes; each card alone pauses and lets go.
 		pause-run) skip_prebuilt pause-run || check pause-run '^check_pause:' --fixed-fps 60 --script res://tools/check_pause.gd -- --nosave --notitle --prebuilt --garage ;;
+		# Architecture audit 2026-12-22, step 4: the real HUD, phone and activity director together, every
+		# running activity (and every moment between) against every offer; two parts run side by side in CI.
+		offerpairs-runs) skip_prebuilt offerpairs-runs || check offerpairs-runs '^offer_pairs:' --fixed-fps 30 --script res://tools/check_offer_pairs.gd -- --nosave --notitle --prebuilt --pairs-part=runs ;;
+		offerpairs-moments) skip_prebuilt offerpairs-moments || check offerpairs-moments '^offer_pairs:' --fixed-fps 30 --script res://tools/check_offer_pairs.gd -- --nosave --notitle --prebuilt --pairs-part=moments ;;
 		classic) game classic 600 "" --controls=classic ;;
 		ios) run_ios ;;
 	esac

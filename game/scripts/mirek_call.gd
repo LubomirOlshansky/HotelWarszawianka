@@ -2,7 +2,7 @@ extends "res://scripts/activity.gd"
 ## Mirek's one call (F 2026-12-10: "how do we tell the player Mirek's garage is there?"; the one offer
 ## model's garage beat, docs plan "One way in"). After the story, once a meaningful purchase is
 ## affordable (garage.gd `recommendation`), Mirek phones once through the one offer
-## slot: "you've got cash now, come by Grzybowska, I'll pimp your ride". ODBIERZ sends the player to
+## slot: "you've got cash now, come by Emilii Plater, I'll pimp your ride". ODBIERZ sends the player to
 ## the forecourt with the kit's arrow for that drive only (no second card: the answer is the yes); the
 ## run ends at the forecourt, where the garage asks its own WJEŻDŻAM card. Turned down or rung out, the
 ## call is not made again (the missed one waits in the phone's inbox; the spanner on both maps stays).

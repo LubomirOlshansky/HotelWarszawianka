@@ -22,7 +22,7 @@ under-checked. Pushes to main always run the full set: that run is the net under
 
     docs       text, the site, the wiki, agent files: the Python checks in the tier job only
     content    game data, dialogue, audio and art that the city build doesn't read, and the helper
-               tools no map step uses: quick
+               tools no map step uses: quick, plus opening-drive when game data or dialogue changed
     code       gameplay scripts, their rules data and check scripts: quick + the prebuilt city
                (smoke, smokelong)
     landmarks  landmark, model, sign and prop code and their data: code + the landmark check
@@ -179,7 +179,7 @@ STEP_SECONDS: dict[str, int] = {
     # smoke (split since #1257's run: 27 min on a slow runner) and the groups in one job
     "water": 668, "drape": 447, "ground": 520, "barrierpaths": 86, "colliders": 100, "drivelog": 78,
     "panelstates": 104, "softthings": 112, "solids": 160, "water-prebuilt": 74,
-    "oldtowndrive": 40, "streamquit": 35, "walk": 200, "cityzfight": 110, "railnet": 75,
+    "offerpairs-runs": 420, "offerpairs-moments": 300, "oldtowndrive": 40, "streamquit": 35, "walk": 200, "cityzfight": 110, "railnet": 75,
 }
 
 
@@ -374,6 +374,21 @@ def bake_input_gaps() -> list[str]:
     return sorted(p for p in out if TIERS.index(tier_of(p)) < TIERS.index("code"))
 
 
+def gate_faults(workflow: str) -> list[str]:
+    """What is wrong with verify.yml's `gate` job, the one check main requires."""
+    jobs = dict(re.findall(r"^  ([\w-]+):\n((?:(?:    .*)?\n)+)", workflow.split("\njobs:\n", 1)[-1] + "\n", re.M))
+    gate = jobs.pop("gate", "")
+    cond = re.search(r"^    if: (.*)$", gate, re.M)
+    needs = re.search(r"^    needs: \[(.*)\]$", gate, re.M)
+    faults = []
+    if not cond or not cond.group(1).startswith("${{ !cancelled() && ") or "always()" in cond.group(1):
+        faults.append("its `if` must start with !cancelled(): always() holds a newer push's run back, and no status function skips the gate after a failure (GitHub counts skipped as passed)")
+    missing = set(jobs) - {n.strip() for n in needs.group(1).split(",")} if needs else set(jobs)
+    if missing:
+        faults.append("it does not wait for %s" % ", ".join(sorted(missing)))
+    return faults
+
+
 def map_tool_gaps() -> list[str]:
     """Tools the map setup or a map step runs or imports whose own change would run no map step."""
     def code(path: Path) -> str:
@@ -406,11 +421,22 @@ def map_tool_gaps() -> list[str]:
     return sorted("tools/" + r for r in seen if TIERS.index(tier_of("tools/" + r)) < TIERS.index("code"))
 
 
-def plan(tier: str, extra: list[str] | None = None) -> dict:
-    """What the verify workflow runs for a tier (plus `extra`: new map steps, one shard of their own)."""
+def drives_opening(paths: list[str]) -> bool:
+    """False when a content change touches only helper tools (QUICK_TOOLS): they cannot change the opening."""
+    import fnmatch
+    changed = [p.strip().removeprefix("./") for p in paths if p.strip()]
+    return not changed or any(not any(fnmatch.fnmatch(p, g) for g in QUICK_TOOLS) for p in changed)
+
+
+def plan(tier: str, extra: list[str] | None = None, drive: bool = True) -> dict:
+    """What the verify workflow runs for a tier (plus `extra`: new map steps, one shard of their own).
+
+    `drive` False leaves the opening-drive shard off a content change that only touches helper tools."""
     groups = steps()
     shards: list[tuple[str, list[str]]] = []
-    if tier == "code":
+    if tier == "content" and drive:
+        shards = [("opening-drive", ["opening-drive"])]
+    elif tier == "code":
         shards = expand(SMOKE_SHARDS, groups)
     elif tier == "landmarks":
         shards = expand(LANDMARK_SHARDS, groups)
@@ -600,9 +626,18 @@ def selftest() -> int:
             failed += 1
     for tier in TIERS:
         p = plan(tier)
-        if p["map"] != (tier in ("code", "landmarks", "full")) or p["quick"] != (tier != "docs"):
-            print("ci_tier selftest: FAIL: plan(%s) = %s" % (tier, p))
+        if p["map"] != (tier != "docs") or p["quick"] != (tier != "docs"):
+            print("ci_tier selftest: FAIL: %s tier has map=%s, quick=%s" % (tier, p["map"], p["quick"]))
             failed += 1
+    content = plan(tier_for(["game/data/dialogue.json"]))
+    if content["matrix"]["include"] != [{"part": "opening-drive", "steps": "opening-drive"}]:
+        print("ci_tier selftest: FAIL: a content change must get an opening-drive map shard")
+        failed += 1
+    quiet = plan("content", None, drives_opening(["tools/add_sfx.py"]))
+    if quiet["matrix"]["include"] != [{"part": "none", "steps": ""}] or quiet["map"] or \
+            not drives_opening(["game/data/dialogue.json", "tools/add_sfx.py"]):
+        print("ci_tier selftest: FAIL: helper-tool-only changes skip opening-drive, mixed ones keep it")
+        failed += 1
     full = [s for row in plan("full")["matrix"]["include"] for s in row["steps"].split(",")]
     listed = [s for g, names in steps().items() if g != "quick" for s in names]
     if sorted(full) != sorted(listed):
@@ -626,6 +661,14 @@ def selftest() -> int:
     for gap in map_tool_gaps():
         print("ci_tier selftest: FAIL: a map step reaches %s but its change runs no map step (take it out of QUICK_TOOLS)" % gap)
         failed += 1
+    workflow = (ROOT / ".github" / "workflows" / "verify.yml").read_text(encoding="utf-8")
+    for fault in gate_faults(workflow):
+        print("ci_tier selftest: FAIL: verify.yml's gate: %s" % fault)
+        failed += 1
+    for old, new in (("if: ${{ !cancelled() && ", "if: ${{ always() && "), ("if: ${{ !cancelled() && ", "if: ${{ "), ("needs: [tier, quick, ", "needs: [tier, ")):
+        if not gate_faults(workflow.replace(old, new)):
+            print("ci_tier selftest: FAIL: a gate with `%s` passes" % new)
+            failed += 1
     # Registering checks: adding is cheap, anything else is full.
     sh = "x\n\tcase $s in\n\t\ta)\n\t\t\trun a ;;\n\t\tb)\n\t\t\trun b ;;\n\tesac\ny\n"
     sh_new = sh.replace("\tesac", "\t\tc)\n\t\t\trun c ;;\n\tesac")
@@ -689,9 +732,9 @@ def main() -> int:
         result = plan("full")
     elif base:
         tier, extra = registry_plan(paths, base)
-        result = plan(tier, extra)
+        result = plan(tier, extra, drives_opening(paths))
     else:
-        result = plan(tier_for(paths))
+        result = plan(tier_for(paths), None, drives_opening(paths))
     print("tier: %s" % result["tier"])
     print("quick: %s" % ("yes" if result["quick"] else "no"))
     for row in result["quick_matrix"]["include"]:

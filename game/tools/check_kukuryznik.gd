@@ -366,6 +366,21 @@ func _check_city(nb: Notebook, data: Dictionary) -> void:
 	var enc_ok := false
 	for m in life.get("_scoots"):
 		m.vis = true
+	# The beat (road_rules.gd): none in a race or a chase, none while a peer's small moment waits.
+	var rules := preload("res://scripts/road_rules.gd")
+	var other := rules.Recency.new()
+	other.reset_action()
+	for case: String in ["quiet", "peer"]:
+		life.hushed = func() -> bool: return case == "quiet"
+		var peers: Array[Callable] = []
+		if case == "peer":
+			peers.append(func() -> Dictionary: return other.status(false, true))
+		life.peers = peers
+		life.set("_enc_t", 0.0)
+		life.tick(0.5)
+		_expect(life.scoot_glebas + life.scoot_mamas == 0, "an encounter against the beat (%s)" % case)
+	life.hushed = Callable()
+	life.peers.clear()
 	life.set("_enc_t", 0.0)
 	life.tick(0.5)
 	var stopped: Variant = null
@@ -386,6 +401,13 @@ func _check_city(nb: Notebook, data: Dictionary) -> void:
 			life.call("_move", CityLife.MOVE_TICK)
 		_expect(float(stopped.stun) <= 0.0 and int(stopped.shape) == int(stopped.base), "the rider never got up (stun %.1f)" % stopped.stun)
 		enc_ok = true
+		var kind: StringName = CityLife.WIPEOUT if sh == CityLife.SC_GLEBA else CityLife.PHONE_STOP
+		life.tick(1.0)
+		_expect(life._moment.is_empty() and life.moment_status()["small_waiting"] == false, "an encounter that is over still holds the street")
+		life._recency = rules.Recency.new()
+		life._recency.observe(true, 1.0, kind, Vector2.ZERO, false)
+		life._recency.advance(rules.Recency.KIND_GAP - 1.0, true)
+		_expect(not life._room_for(kind) and life._room_for(CityLife.MOB), "a scooter moment the player has just seen may repeat")
 		enc_note = "a %s" % ("wipeout" if sh == CityLife.SC_GLEBA else "call to mum")
 	_expect(enc_ok, "no rider for an encounter in %d riders" % (life.get("_scoots") as Array).size())
 	_summary["city"] = "stand %d at 17:00: %d riders (%d on kerbs), %d leap asks, %d shouts in 60 s, %s" % [si, scoots.size(), kerb,
