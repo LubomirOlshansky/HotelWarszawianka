@@ -1,5 +1,8 @@
 {
  "_about": "The parody chain catalogue (living-city phase 2, 2026-12-10; ADR-0030's chain styles moved here from storefronts.gd). One row per invented chain the city's shops, cafés, banks, filling stations and parcel lockers wear: `name` the sign (Polish, uppercase, pixel font), `en` its English gloss, `kinds` the commerce poi kinds it may stand for (bake_street_pois.py COMMERCE_KINDS and convenience), `fascia` the sign board's colour, `interior` the shop window's look (0 cool, 1 warm, 2 warm with mannequins), `tube` the neon letters' colour, `about` what the joke is about (never a real name). The real brands that map to these ids live bake-side only, in tools/chain_aliases.json; baked pois carry the id as `c`. Every name passes brand_denylist.json and warsaw-tone (check_chain_fronts.gd). chain_fronts.json places hand-picked fronts by chain id (overrides).",
+ "couriers": {
+  "golab": {"name": "GOŁĄB", "en": "Pigeon", "about": "drives vans but has no locker or shop (fleet_looks.gd LIVERIES): the parcel arrives when the pigeon does"}
+ },
  "chains": {
   "rosomak": {
    "name": "ROSOMAK",

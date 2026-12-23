@@ -61,7 +61,7 @@ var grade_sweep: Array = []
 ## --pitch= was given: the saved camera angle (Settings → Obraz) doesn't override it.
 var _flag_pitch := false
 ## --camview=N: the camera view for this run (follow_camera.gd VIEW_*: 0 classic, 1 top-down, 2 aerial,
-## 3 the rising chase, 4 the top that follows), over the saved one; -1 the saved one.
+## 3 the rising chase, 4 the top that follows, 5 behind, 6 inside, 7 high), over the saved one; -1 the saved one.
 var camera_view := -1
 var zone_cap_flag := -1
 ## --train=X,Z: a train put on the track nearest that point at the start (shots).
@@ -278,14 +278,18 @@ var bus_log := false
 var honk_frames: Array[int] = []
 var crash_flag := ""
 var crash_log := false
+## --parcels=SHARE: how often a small street scene is the parcel avalanche, with no other scene beside the
+## kerb; 0 is none at all (a bench of one build with and without it). Under 0: the game's own shares.
+var parcels_flag := -1.0
 ## Road life (road_life.gd): --ambulance=now (one comes up behind in 2 s, 40-60 m back), =0 (none;
 ## the honk at a green stays), =on (on in a test run too); --road-log prints its log.
 var ambulance_flag := ""
 ## Road life (2026-11-26): --wedding=now (a wedding convoy just ahead in 2 s), =0 (none), =on (on in
 ## a test run too); --elka=X (that share of the band's cars are an Elka, 0..1; default ELKA_CHANCE
-## in a normal launch, none in a test run).
+## in a normal launch, none in a test run); --elka=stall (one stalls at the next light ahead).
 var wedding_flag := ""
 var elka_flag := -1.0
+var elka_stall := false
 ## F 2026-12-20 (bike_riders.gd): --bikes=X, that share of the band's town cars are mopeds and
 ## motorbikes, 0..1 (default traffic.gd BIKE_SHARE in a normal launch, none in a test run).
 var bike_flag := -1.0
@@ -299,6 +303,14 @@ var crawl_group := ""
 var crawl_log := false
 ## THE TAPCZAN (tapczan.gd): --tapczan=0|in|taps|pong|drunk, --tapczan-log.
 var tapczan_flag := ""
+## The flying cow (cow_lift.gd): --cow=call (Sylwia rings), --cow=fly (taken, near the beach), --cow=carry (hooked on),
+## --cow=bar (over the bar), --cow=0 (none); --cow-log.
+var cow_flag := ""
+var cow_log := false
+## The late striker (striker_lift.gd): --striker=call (Halina rings), --striker=fly (taken, near the club), --striker=carry
+## (hooked on), --striker=pitch (over the stadium), --striker=late (the same after the kick-off), --striker=hold / dark (over it for a bench, with and without lamps), --striker=0 (none); --striker-log.
+var striker_flag := ""
+var striker_log := false
 ## Vipkac's questlines (vipkac_shop.gd, vipkac_drop.gd): --vipkac=shop|drop (met a second in),
 ## --vipkac=call (Klaudia rings at once), --vipkac=client (picked up, Pani Bożena rings at once), --vipkac=0
 ## (neither); --vipkac-log (the `vipkac_shop:` and `vipkac_drop:` lines).
@@ -545,6 +557,8 @@ var _stress_kind := ""
 var _stress_n := 0
 var _stress_from := 0.0
 var _stress_to := INF
+## --hud-load: a --probe or --bench keeps a job row, a message and two street bubbles on the screen.
+var hud_load := false
 ## -2: no --quality= (Tiers.AUTO is -1).
 var _flag_quality := -2
 var _flag_controls := -1
@@ -801,6 +815,9 @@ func parse_with(args: PackedStringArray) -> void:
 		elif arg.begins_with("--palace="):
 			# The Blender trial (2026-11-13): code, blender (LOD 0) or blender1 (LOD 1).
 			preload("res://scripts/landmarks.gd").palace_flag = arg.trim_prefix("--palace=")
+		elif arg == "--lights-out":
+			# Sites that list their lights build them dark, for a reel that plays the list (facade_kit.gd).
+			preload("res://scripts/landmarks.gd").lights_out = true
 		elif arg.begins_with("--era="):
 			var year := arg.trim_prefix("--era=")
 			if OS.has_feature("editor") and not args.has("--prebuilt") and year in ["1930", "2026", "2030"]:
@@ -1002,6 +1019,8 @@ func parse_with(args: PackedStringArray) -> void:
 		elif arg == "--probe":
 			probe = true
 			free_roam = true
+		elif arg == "--hud-load":
+			hud_load = true
 		elif arg == "--no-map-edge":
 			_flag_no_map_edge = true
 		elif arg == "--no-edge-roadworks":
@@ -1119,7 +1138,7 @@ func parse_with(args: PackedStringArray) -> void:
 		elif arg == "--no-ghost":
 			no_ghost = true
 		elif arg.begins_with("--camview="):
-			camera_view = clampi(int(arg.trim_prefix("--camview=")), 0, FollowCamera.VIEW_CABIN)
+			camera_view = clampi(int(arg.trim_prefix("--camview=")), 0, FollowCamera.VIEW_HIGH)
 		elif arg == "--topdown":
 			m.top_down = true
 		elif arg.begins_with("--tap="):
@@ -1275,6 +1294,14 @@ func parse_with(args: PackedStringArray) -> void:
 			crawl_log = true
 		elif arg.begins_with("--tapczan="):
 			tapczan_flag = arg.trim_prefix("--tapczan=")
+		elif arg.begins_with("--cow="):
+			cow_flag = arg.trim_prefix("--cow=")
+		elif arg == "--cow-log":
+			cow_log = true
+		elif arg.begins_with("--striker="):
+			striker_flag = arg.trim_prefix("--striker=")
+		elif arg == "--striker-log":
+			striker_log = true
 		elif arg.begins_with("--vipkac="):
 			vipkac_flag = arg.trim_prefix("--vipkac=")
 		elif arg == "--vipkac-log":
@@ -1375,12 +1402,16 @@ func parse_with(args: PackedStringArray) -> void:
 			ev_flag = "0"
 		elif arg == "--ev-log":
 			ev_log = true
+		elif arg.begins_with("--parcels="):
+			parcels_flag = clampf(float(arg.trim_prefix("--parcels=")), 0.0, 1.0)
 		elif arg == "--crash-log":
 			crash_log = true
 		elif arg.begins_with("--ambulance="):
 			ambulance_flag = arg.trim_prefix("--ambulance=")
 		elif arg.begins_with("--wedding="):
 			wedding_flag = arg.trim_prefix("--wedding=")
+		elif arg == "--elka=stall":
+			elka_stall = true
 		elif arg.begins_with("--elka="):
 			elka_flag = clampf(float(arg.trim_prefix("--elka=")), 0.0, 1.0)
 		elif arg == "--bike-throws":

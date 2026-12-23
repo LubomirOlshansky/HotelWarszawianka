@@ -1555,6 +1555,16 @@ static func family_mesh(parts: Array, shapes: Array) -> ArrayMesh:
 	return st.commit()
 
 
+## The big fluffy dog's boxes [centre, size], in dog_mesh's order of parts (stage_props.gd draws him too).
+static func fluffy_dog() -> Array:
+	return [[Vector3(0, 0.62, 0), Vector3(0.44, 0.42, 0.82)], [Vector3(0, 0.86, -0.5), Vector3(0.32, 0.3, 0.3)],
+			[Vector3(0, 0.8, -0.69), Vector3(0.14, 0.12, 0.12)],
+			[Vector3(-0.13, 0.21, -0.28), Vector3(0.12, 0.42, 0.12)], [Vector3(0.13, 0.21, -0.28), Vector3(0.12, 0.42, 0.12)],
+			[Vector3(-0.13, 0.21, 0.28), Vector3(0.12, 0.42, 0.12)], [Vector3(0.13, 0.21, 0.28), Vector3(0.12, 0.42, 0.12)],
+			[Vector3(0, 0.84, 0.5), Vector3(0.13, 0.13, 0.3)],
+			[Vector3(-0.13, 1.02, -0.48), Vector3(0.08, 0.12, 0.06)], [Vector3(0.13, 1.02, -0.48), Vector3(0.08, 0.12, 0.06)]]
+
+
 ## The dogs (long and low, squat and flat-faced, big and fluffy; ≤ 120 triangles each) and the
 ## cordon's barrier, facing -z.
 static func dog_mesh() -> ArrayMesh:
@@ -1574,12 +1584,7 @@ static func dog_mesh() -> ArrayMesh:
 			[Vector3(-0.1, 0.08, 0.14), Vector3(0.08, 0.16, 0.08)], [Vector3(0.1, 0.08, 0.14), Vector3(0.08, 0.16, 0.08)],
 			[Vector3(0, 0.34, 0.23), Vector3(0.06, 0.06, 0.06)],
 			[Vector3(-0.1, 0.5, -0.26), Vector3(0.06, 0.06, 0.03)], [Vector3(0.1, 0.5, -0.26), Vector3(0.06, 0.06, 0.03)]]
-	var fluffy := [[Vector3(0, 0.62, 0), Vector3(0.44, 0.42, 0.82)], [Vector3(0, 0.86, -0.5), Vector3(0.32, 0.3, 0.3)],
-			[Vector3(0, 0.8, -0.69), Vector3(0.14, 0.12, 0.12)],
-			[Vector3(-0.13, 0.21, -0.28), Vector3(0.12, 0.42, 0.12)], [Vector3(0.13, 0.21, -0.28), Vector3(0.12, 0.42, 0.12)],
-			[Vector3(-0.13, 0.21, 0.28), Vector3(0.12, 0.42, 0.12)], [Vector3(0.13, 0.21, 0.28), Vector3(0.12, 0.42, 0.12)],
-			[Vector3(0, 0.84, 0.5), Vector3(0.13, 0.13, 0.3)],
-			[Vector3(-0.13, 1.02, -0.48), Vector3(0.08, 0.12, 0.06)], [Vector3(0.13, 1.02, -0.48), Vector3(0.08, 0.12, 0.06)]]
+	var fluffy := fluffy_dog()
 	# The barrier: two boards across x, two legs, the rest folded away.
 	var barrier := [[Vector3(0, 0.85, 0), Vector3(1.9, 0.24, 0.04)], [Vector3(0, 0.45, 0), Vector3(1.9, 0.18, 0.04)],
 			[Z, Z], [Vector3(-0.88, 0.47, 0), Vector3(0.05, 0.94, 0.05)], [Vector3(0.88, 0.47, 0), Vector3(0.05, 0.94, 0.05)],
@@ -4276,6 +4281,11 @@ func _soak_frame(dt: float) -> void:
 	var to := _soak_target - cp
 	var d := to.length()
 	car.collision_mask = 0
+	# The rig is the car's only driver: with its own physics step on, car.gd also moved the car by
+	# `vel` (twice the rig's 25 km/h) and turned that `vel` its own way, so the movers' look ahead
+	# (the car's `vel`) pointed elsewhere than the car went and riders were cleared off the wrong
+	# line (the 23 Dec nightly's overlaps, after the winter handling's slide).
+	car.set_physics_process(false)
 	car.set("vel", Vector3.ZERO)
 	if d > 0.5:
 		var stepm := minf(d, 7.0 * dt)

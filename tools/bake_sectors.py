@@ -165,6 +165,15 @@ SITE_KINDS = ("boat", "houseboat")
 # floating sauna, mapped as a pavilion; build 20 M5, 2026-12-10).
 SITE_BUILDING_NAMES = ("Sauna Wisła", "Pałac Kossakowskich")
 SITE_AREAS = [
+    (29.0, 28.0, 32.0, 31.0),  # smolna_10a (landmarks/okolnik.gd)
+    (-151.0, -111.0, -149.0, -109.0),  # szczygla_slab (landmarks/okolnik.gd)
+    (-109.0, -40.0, -107.0, -38.0),  # foksal_10 (landmarks/okolnik.gd)
+    (-120.0, -70.0, -118.0, -68.0),  # foksal_city (landmarks/okolnik.gd)
+    (-151.0, -120.0, -149.0, -118.0),  # okolnik_9 (landmarks/okolnik.gd)
+    (-166.0, -161.0, -164.0, -159.0),  # okolnik_9a (landmarks/okolnik.gd)
+    (-162.0, -60.0, -160.0, -58.0),  # szczygla_8 (landmarks/okolnik.gd)
+    (-178.0, -52.0, -176.0, -50.0),  # kopernika_6 (landmarks/okolnik.gd)
+    (-194.0, -155.0, -192.0, -153.0),  # kopernika_8 (landmarks/okolnik.gd)
     (-496.0, -950.0, -486.0, -932.0),  # Karowa 20, unnamed office outline (landmarks/karowa.gd).
     (-420.0, -996.0, -412.0, -982.0),  # Karowa 14/16, unnamed apartments outline.
     (-1460.0, -775.0, -1400.0, -672.0),  # mbpr: the 86 m slab of the Mazowieckie Biuro Planowania Regionalnego (landmarks/muranow.gd)
@@ -352,7 +361,8 @@ SITE_AREAS = [
     (-2215.0, -2592.0, -2020.0, -2468.0),   # Słomińskiego 5 and 7 (unnamed in OSM; muranow.gd S7_BOX, S5_BOX)
     (-1250.0, -2490.0, -1047.0, -2355.0),   # PWPW's unnamed ranges and reception (old_town.gd _find_pwpw)
     (-1360.0, -262.0, -1275.0, -225.0),     # Próżna's two south tenements (landmarks.gd _find_prozna, F's photos 2026-11-08)
-    (-1345.0, -1790.0, -1200.0, -1690.0),   # Sąd Najwyższy's colonnade (landmarks.gd SN_BOX: unnamed OSM columns)
+    (-1345.0, -1812.0, -1200.0, -1690.0),   # Sąd Najwyższy: its wings, columns and beams (unnamed in OSM; sad_najwyzszy.gd)
+    (-1400.0, -1785.0, -1335.0, -1728.0),   # and the IPN wing with the bridge over the street
     (-270.0, -1510.0, -20.0, -1260.0),      # the boulevards' bar pavilions (landmarks.gd BULWAR_PAW_BOX)
     (1015.0, -1845.0, 1152.0, -1714.0),     # Pasaż Targowa 33A's podium and the flats it keeps (unnamed in OSM; praga.gd TG_PODIUM_AT)
     (300.0, 995.0, 335.0, 1025.0),          # Stary Dom Poselski's east drum (unnamed in OSM; ujazdow.gd _find_stary_dom_poselski reads it by height)

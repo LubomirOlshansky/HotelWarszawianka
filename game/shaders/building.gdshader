@@ -1,6 +1,10 @@
 shader_type spatial;
 // Double-sided: a few LoD2 walls are wound inside out, and Godot flips the normal for back faces.
 render_mode cull_disabled;
+// The tower glass (#1804: the profile tables and everything that reads them) is compiled out on every
+// quality level: +0.88 ms of GPU on the Galaxy A56 (High, Rondo Daszyńskiego, day), compiled in even
+// with glass_mode 0 (2026-12-23). Removing this define brings it back; check_shader_budget then says so.
+#define NO_GLASS_TABLES
 // Buildings. Walls carry UV = (metres along the wall, metres above the ground)
 // and UV2 = (per-building style seed 0..1, wall top above the ground); roofs
 // have UV.x < 0. From those the shader draws each building's own window rhythm,
@@ -35,7 +39,7 @@ global uniform vec4 tree_light;
 global uniform float snow_cover;
 global uniform float simple_snow;
 global uniform float rain;
-#ifndef BUILDING_LITE
+#ifndef NO_GLASS_TABLES
 global uniform int glass_mode;
 #endif
 uniform float clouds = 0.18;
@@ -128,6 +132,12 @@ const vec2 OFFICE_FLOOR_RUN = vec2(0.4, 0.6);
 const float ROOM_GAIN = 0.52;
 
 vec3 occupied_room(vec2 grid, float seed, float p, float office, float hotel) {
+#ifdef BUILDING_LITE
+	// The old Adrenos: each window rolls on its own, no runs or pairs.
+	vec2 window = floor(grid) + seed * 53.0;
+	return vec3(float(hash12(window + 7.7) < p), hash12(window + 3.3), hash12(window + 17.9));
+#endif
+#ifndef BUILDING_LITE
 	float level = floor(grid.y);
 	float bay = floor(grid.x);
 	vec2 floor_key = vec2(level, seed * 71.0);
@@ -142,6 +152,7 @@ vec3 occupied_room(vec2 grid, float seed, float p, float office, float hotel) {
 	vec2 room_key = mix(vec2(room, level) + seed * 53.0, run_key, office);
 	float rank = mix(hash12(room_key + 7.7), office_rank, office);
 	return vec3(float(rank < p), hash12(room_key + 3.3), hash12(room_key + 17.9));
+#endif
 }
 
 vec3 occupied_colour(float pick, float intensity, float y, float office, float hotel) {
@@ -298,6 +309,7 @@ vec3 typed_pane(vec3 col, float p, float room_y, out vec3 glow) {
 	return mix(mix(col * 0.45, glass_col, 0.7), mix(col * 0.5, glass_col, 0.66) * 0.35, on);
 }
 
+#ifndef BUILDING_LITE
 const vec3 HOME_MEAN = vec3(0.62, 0.57, 0.51);  // lived_in_room's average over its kinds, of the lamp's colour
 // The room behind a home's window (facade_kit.gd kit_home_window; the look F chose from the Młotek
 // reel, 2026-12-22): on top of typed_pane's day colour and lit or dark state, the lamp's pool, a
@@ -332,6 +344,7 @@ vec3 lived_in_room(vec3 pane, vec2 q, float code, float pixels, inout vec3 glow)
 	vec3 veil = mix(vec3(0.50, 0.44, 0.35), vec3(0.62, 0.60, 0.55), r.y) * folds * mix(0.35, 1.0, daylight);
 	return mix(pane, veil, mix(dot(is_kind, vec3(0.5, 0.9, 0.5)), cloth, shown) * 0.72 * (1.0 - lit.r));
 }
+#endif
 
 // The Old Town and New Town (map_builder.gd _tenement_facades; the seed's upper half marks a
 // front on the market square).
@@ -594,6 +607,7 @@ const int GLASS_USE_LOBBY = 6;
 const int GLASS_USE_MIXED = 7;
 const int GLASS_LIM_OFFICES = 36;
 const int GLASS_LIM_HOTEL = 37;
+#ifndef NO_GLASS_TABLES
 const vec4 GLASS_MODULE[64] = vec4[64](
 	vec4(1.0, 1.0, 0.0, 0.0), // 0 LEGACY
 	vec4(1.6, 3.3, 10.0, 0.16), // 1 HILTON
@@ -1056,9 +1070,15 @@ const int GLASS_PILOT_SKIN[64] = int[64](
 	-1, // 62 POWSTANCOW_BLUE
 	-1 // 63 ELEKTROWNIA_OFFICES
 );
+#endif
+#ifdef NO_GLASS_TABLES
+int glass_lite_skin(int id) {
+	return (id == 28 ? S_RIBBON : (any(bvec3(id == 8, id == 9, id == 20)) ? S_MIRROR : (id == 31 ? S_GRID : (id == 33 ? S_BANDS : (any(bvec2(any(bvec2(any(bvec4(id == 1, id == 2, id == 3, id == 4)), any(bvec4(id == 5, id == 36, id == 37, id == 38)))), any(bvec3(id == 46, id == 54, id == 57)))) ? -2 : -1)))));
+}
+#endif
 // GLASS_PROFILES_END
 
-#ifndef BUILDING_LITE
+#ifndef NO_GLASS_TABLES
 // Facing weight, grazing weight, skyline darkening, and the emission share (linear).
 const vec4 GLASS_OPTICS[4] = vec4[4](
 	vec4(0.055, 0.20, 0.45, 0.25), // navy
@@ -1511,7 +1531,7 @@ vec3 skin(int s, int use, int profile, vec3 col, float u, float h, float top,
 	float jm_floor = floor((h - 7.0) / 3.3) + 2.0;
 	float jm_hotel = step(18.0, jm_floor) * (1.0 - step(28.0, jm_floor));
 	bool profiled = false;
-#ifndef BUILDING_LITE
+#ifndef NO_GLASS_TABLES
 	// Keep the A1a pane and frame colours, using the profile's measured spacing and datum.
 	if (all(bvec2(profile > 0, glass_mode > 0))) {
 		profiled = true;
@@ -1569,6 +1589,7 @@ vec3 skin(int s, int use, int profile, vec3 col, float u, float h, float top,
 		c += reflected_albedo;
 	}
 #endif
+#ifndef NO_GLASS_TABLES
 	if (all(bvec3(profile > 0, !profiled, lights_on > 0.001))) {
 		vec4 module = GLASS_MODULE[profile];
 		vec2 bars = GLASS_FRAME[profile];
@@ -1576,6 +1597,7 @@ vec3 skin(int s, int use, int profile, vec3 col, float u, float h, float top,
 		pane_x = u / module.x;
 		frame = any(bvec2(fract(floor_y) < max(module.w, bars.y / module.y), fract(pane_x) < bars.x / module.x));
 	}
+#endif
 	float level = floor(floor_y);
 	float nlit = 0.0;
 	vec3 ncol = vec3(0.0);
@@ -1598,7 +1620,10 @@ vec3 skin(int s, int use, int profile, vec3 col, float u, float h, float top,
 			float home = float(use == GLASS_USE_FLAT) + hotel;
 			float p = dot(night_share.xyz, vec3(home, office, retail)) * lights_on;
 			float seed_from_wall = mix(hash12(face_key), hash12(vec2(top, dot(col, LUMA) * 53.0)), office);
-			float room_seed = mix(seed_from_wall, fract(GLASS_SITE[profile].w * 0.618034), float(profile > 0));
+			float room_seed = seed_from_wall;
+#ifndef NO_GLASS_TABLES
+			room_seed = mix(seed_from_wall, fract(GLASS_SITE[profile].w * 0.618034), float(profile > 0));
+#endif
 			vec2 grid = vec2(pane_x, mix(floor_y, (h - 7.0) / 3.3, mixed));
 			// Explicit retail curtains roll by shop bay, separate from offices and legacy shopfront panes.
 			vec3 room = occupied_room(grid, room_seed, p, office, hotel);
@@ -1714,6 +1739,9 @@ vec3 glass_wall(vec3 col, float u, float h, float top, vec4 module, vec2 bars,
 	bool transom = fy * module.y < bars.y;
 	bool frame = any(bvec2(mullion > sp * 0.5 - bars.x, transom));
 	if (all(bvec2(lights_on > 0.001, h > 0.6))) {
+		bool plain = !frame;
+#ifndef NO_GLASS_TABLES
+		plain = all(bvec2(plain, profile <= 0));
 		if (profile > 0) {
 			int use = GLASS_USE[profile];
 			float office = float(use == GLASS_USE_OFFICE);
@@ -1731,7 +1759,9 @@ vec3 glass_wall(vec3 col, float u, float h, float top, vec4 module, vec2 bars,
 			glow = TOWER_DARK_GLOW * lights_on * glass
 					+ occupied_colour(room.y, room.z, fy, office, hotel) * room.x * (glass + spill);
 			c *= mix(1.0, 0.45, room.x * glass);
-		} else if (!frame) {
+		}
+#endif
+		if (plain) {
 			float level = floor(floor_y);
 			float b = hash12(vec2(floor(u / (sp * 3.0)), level) + 41.0);
 			float on = float(b < lit * lights_on);
@@ -2028,6 +2058,7 @@ vec3 landmark(int mode, float param, int profile, vec3 col, vec2 uv, float top, 
 		vec2 bars = vec2(0.12, storey * 0.05);
 		int room_id = profile;
 		float occupied_mask = 1.0;
+#ifndef NO_GLASS_TABLES
 		if (profile > 0) {
 			// At LIM the owner's listed level +20 is about 70 m. Keep the grid in
 			// phase across that floor, and darken the service belt at the top.
@@ -2038,6 +2069,7 @@ vec3 landmark(int mode, float param, int profile, vec3 col, vec2 uv, float top, 
 			bars = GLASS_FRAME[room_id];
 			occupied_mask = 1.0 - float(all(bvec2(lim, uv.y >= top - 7.0)));
 		}
+#endif
 		float lit = 0.34 * (1.0 - is_pavilion) * HOUR_SHARE.y;
 		float sky_mix = mix(0.34, 0.62, is_pavilion);
 		vec3 c = glass_wall(col, uv.x, uv.y, top, module, bars, lit, sky_mix, room_id, occupied_mask, glow);
@@ -2055,12 +2087,15 @@ vec3 landmark(int mode, float param, int profile, vec3 col, vec2 uv, float top, 
 		// place across the whole window; uv.y the sill's metres up, as every wall's, whose fraction
 		// 0.25 to 0.75 is the place up the pane (facade_kit.gd kit_home_window).
 		vec3 pane = typed_pane(col, param, 1.0 - clamp((top - uv.y) / 2.8, 0.0, 1.0), glow);
+#ifndef BUILDING_LITE
 		vec3 bare = glow;
 		// (The branch is flat over a pane, so its pixels can compare neighbours here.)
 		vec3 room = lived_in_room(pane, vec2(uv.x, fract(uv.y) * 2.0 - 0.5), top, 1.0 / max(fwidth(uv.x), 1e-4), glow);
 		float home = step(top, -99.0);
 		glow = mix(bare, glow, home);
-		return mix(pane, room, home);
+		pane = mix(pane, room, home);
+#endif
+		return pane;
 	} else if (mode == M_ICE) {
 		// A rink's ice (boar reel, F 12 Dec "the ice must shine where people skate"): the sky
 		// mirrored in it, the skates' scratches as long pale streaks that wander round, a darker
@@ -2372,13 +2407,24 @@ void fragment() {
 			float scaled = fract(style_x) * 128.0;
 			int id = int(round(scaled));
 			if (all(bvec3(id > 0, id < GLASS_PROFILE_COUNT, scaled == float(id)))) {
+#ifndef NO_GLASS_TABLES
 				int pilot_skin = GLASS_PILOT_SKIN[id];
+				int use = GLASS_USE[id];
+				int tag = id;
+#endif
+#ifdef NO_GLASS_TABLES
+				// The old Adrenos draw build 21's towers: no ledger rows, the legacy schedule.
+				int pilot_skin = glass_lite_skin(id);
+				int use = 0;
+				int tag = 0;
+				param = pilot_skin == -2 ? 0.0 : param;
+#endif
 				if (pilot_skin >= 0) {
 					mode = M_SKIN;
-					param = float(pilot_skin * 8 + GLASS_USE[id]) / 128.0;
-					profile = id;
+					param = float(pilot_skin * 8 + use) / 128.0;
+					profile = tag;
 				} else {
-					profile = id * int(pilot_skin == -2);
+					profile = tag * int(pilot_skin == -2);
 				}
 			}
 		}

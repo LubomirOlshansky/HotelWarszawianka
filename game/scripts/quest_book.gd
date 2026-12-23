@@ -26,6 +26,7 @@ extends RefCounted
 ##   taxi        ŁUBER: the taxi app's driver account (F 2026-11-20): earned ever, the average fare,
 ##               the rating, rides, best ride and streaks (ride_rules.gd `account`); only when main.gd
 ##               hands over the `taxi` fact;
+##   heli        HELIKOPTER: the missions flown with a load (HELI_LINES), once one is open;
 ##   rivals      RIVALS: the Six (ladder.gd) and the final;
 ##   collection  COLLECTION: districts, Syrenki, tapes, places found.
 ##
@@ -49,10 +50,14 @@ const GROUP := "quest_book"
 ## First 10 minutes plan row 7 (F's go 2026-12-10): one directory in the order a new player meets
 ## things: the story, friends, jobs (ŁUBER's account on the rides row, no tab of its own), races
 ## (the Six, plus the boat, chair and drift races), the collection, and the First steps last.
-const TABS := ["story", "stories", "jobs", "rivals", "collection", "steps"]
+const TABS := ["story", "stories", "jobs", "heli", "rivals", "collection", "steps"]
 ## The friends' questlines that are races: their rows show under RACES too (`_race_lines`), a gated
 ## one (the drift questline before the first night meet) as a locked row that says how to open it.
 const RACE_LINES := ["meet", "boat", "bokiem"]
+## The friends' questlines flown with something on the rope: their rows stand under HELIKOPTER, not ZNAJOMI
+## (`_heli_lines`), so the tab comes with the first of them open. A new one joins with its id here (F 2026-12-23:
+## every new mission has its category and its place in the menu).
+const HELI_LINES := ["striker", "cow"]
 ## The tabs that show even when empty.
 const ALWAYS := ["stories", "jobs", "rivals"]
 ## The side jobs' kinds, in the tab's order, and the wallet.gd `jobs` key that counts each ("" none).
@@ -63,7 +68,7 @@ const JOB_COUNT := {"kebab": "kebab", "ride": "podwozka", "call": "rescue", "slo
 ## A questline's wallet.gd `jobs` key, where its runs are counted on their own ("" none: the coffee
 ## run and padel are paid as "trend", with the other trend jobs).
 const STORY_COUNT := {"boat": "boat_race", "rave": "rave", "dekalog": "dekalog_tour", "kino": "kino_tour", "meet": "meet_race",
-		"tesla": "ev_tow", "bokiem": "bokiem"}
+		"tesla": "ev_tow", "bokiem": "bokiem", "cow": "cow_lift", "striker": "striker_lift"}
 ## Each item's icon (game/art/quest_icons/<name>.png, made with Codex on 2026-11-17 for F's ask "an
 ## icon for each quest"): by questline id, job group, First step id or tab. A missing file draws the
 ## item's colour dot instead (`icon`).
@@ -84,7 +89,7 @@ const RUN_REPLAY := 2
 const ICONS := {"kebab": "kebab", "ride": "ride", "call": "rescue", "rescue": "rescue", "sloik": "jars", "lezak": "scooter",
 		"trend": "trend", "mlask": "foodvan", "drop": "drop", "peacock": "peacock", "cassette": "cassette", "garage": "garage", "crawl": "club", "chairs": "chair",
 		"boat": "boat", "rave": "rave", "smola": "club", "tajny": "kebab", "dekalog": "film_tour", "kawa": "coffee", "padel": "padel", "palety": "padel",
-		"meet": "meet", "bokiem": "meet", "kino": "cinema", "tesla": "ev_tow", "race": "rivals", "rivals": "rivals", "final": "rivals",
+		"meet": "meet", "bokiem": "meet", "kino": "cinema", "tesla": "ev_tow", "cow": "cow", "striker": "striker", "race": "rivals", "rivals": "rivals", "final": "rivals",
 		"heli": "heli", "police": "police", "districts": "collection", "syrenki": "collection", "tapes": "cassette",
 		"places": "collection", "collection": "collection"}
 const GOLD := Color("#ffd23f")
@@ -238,7 +243,8 @@ static func mark_invite(intro: Dictionary, defs: Array, id: String) -> Array:
 ##     "new" while the invite's row was not looked at; {} before the invite);
 ##   jobs: wallet.gd `jobs`; taxi: ride_rules.gd `account` ({} none); rivals: ladder.gd `chips`; final: [text, state] (ladder `rows`' last);
 ##   night: the final's night button shows; districts: [{"name_pl", "name_en", "found", "pct"}];
-##   total: the districts' per cent; syrenki, tapes, places: [found, of].
+##   total: the districts' per cent; syrenki, tapes, places: [found, of]; syrenki_marks, tapes_marks,
+##   places_marks: one int a thing to find (-1 not yet, else its chapter).
 static func tabs(f: Dictionary) -> Array[Dictionary]:
 	var car: Vector2 = f.get("car", Vector2.ZERO)
 	var out: Array[Dictionary] = []
@@ -281,6 +287,9 @@ static func tabs(f: Dictionary) -> Array[Dictionary]:
 					t["new"] = int(t["new"]) + (1 if bool(it["new"]) else 0)
 				if (t["items"] as Array).is_empty():
 					t["head"] = words("busy") if not (f.get("now", {}) as Dictionary).is_empty() else words("empty")
+			"heli":
+				t["items"] = _heli_lines(f.get("stories", []), car, str(f.get("tracked", "")), f.get("jobs", {}))
+				t["head"] = words("heli_head")
 			"rivals":
 				t["items"] = _rivals(f.get("rivals", []), f.get("final", []), bool(f.get("night", false)), f.get("entries", []), car)
 				var tracked := str(f.get("tracked", ""))
@@ -288,7 +297,10 @@ static func tabs(f: Dictionary) -> Array[Dictionary]:
 						func(it: Dictionary) -> bool: return str(it["id"]) == "job_chairs")
 				for it: Dictionary in chair:
 					it["tab"] = "rivals"
-				t["items"] = _race_lines(f.get("stories", []), car, tracked, f.get("jobs", {})) + chair + t["items"]
+				# What can be raced first; what an earlier chapter still locks after it.
+				var races: Array = _race_lines(f.get("stories", []), car, tracked, f.get("jobs", {})) + chair + t["items"]
+				var waits := func(it: Dictionary) -> bool: return bool(it["future"])
+				t["items"] = races.filter(func(it: Dictionary) -> bool: return not waits.call(it)) + races.filter(waits)
 				for it: Dictionary in chair:
 					t["new"] = int(t["new"]) + (1 if bool(it["new"]) else 0)
 				var won := 0
@@ -304,7 +316,35 @@ static func tabs(f: Dictionary) -> Array[Dictionary]:
 		if (t["items"] as Array).is_empty() and not key in ALWAYS:
 			continue
 		out.append(t)
+	_new_to_twins(out)
 	return out
+
+
+## An invite's NEW mark stands on the row the menu shows (`twin`): a friend's questline that is a chapter or
+## a race has no row of its own under ZNAJOMI, so a mark left there could never be looked at and cleared.
+static func _new_to_twins(tabs_list: Array) -> void:
+	for t: Dictionary in tabs_list:
+		if str(t["key"]) != "stories":
+			continue
+		for it: Dictionary in t["items"]:
+			var other := twin(tabs_list, str(it["id"]))
+			if not bool(it["new"]) or other == str(it["id"]):
+				continue
+			it["new"] = false
+			t["new"] = int(t["new"]) - 1
+			var at := find(tabs_list, other)
+			for home: Dictionary in tabs_list:
+				if str(home["key"]) == str(at[0]):
+					home["items"][int(at[1])]["new"] = true
+					home["new"] = int(home["new"]) + 1
+
+
+## The questline (story_quests.gd id) behind the row `id`, whichever of its rows it is; any other row is itself.
+static func line_id(id: String) -> String:
+	for prefix: String in ["story_", "arc_", "race_", "heli_"]:
+		if id.begins_with(prefix):
+			return id.trim_prefix(prefix)
+	return id
 
 
 ## How many things the QUESTS button counts as new (questlines invited and not opened here yet).
@@ -331,11 +371,111 @@ static func find(tabs_list: Array, id: String) -> Array:
 	return ["", -1]
 
 
+# --- the menu: groups and rows --------------------------------------------------------------------
+
+## The groups in the order the hub's menu shows them down its left side: First steps on
+## top while they last (UX critique step 4, F's go 2026-12-22), then TABS' order. KOLEKCJA has its own tab.
+static func groups(tabs_list: Array) -> Array:
+	var out: Array = []
+	for t: Dictionary in tabs_list:
+		if str(t["key"]) == "collection" or shown(tabs_list, t).is_empty():
+			continue
+		if str(t["key"]) == "steps":
+			out.push_front(t)
+		else:
+			out.append(t)
+	return out
+
+
+## The rows the hub's list shows of tab `t`, as indices into its items: an activity stands in one group
+## only (a friend's questline that is a chapter, a race or a helicopter mission is shown there, not under ZNAJOMI too).
+static func shown(tabs_list: Array, t: Dictionary) -> Array[int]:
+	var out: Array[int] = []
+	var items: Array = t["items"]
+	for i in items.size():
+		var it: Dictionary = items[i]
+		if str(t["key"]) == "stories" and twin(tabs_list, str(it["id"])) != str(it["id"]):
+			continue
+		out.append(i)
+	return out
+
+
+## The one row that stands for item `id`: a friend's questline ("story_<id>") that is also a chapter,
+## a race or a helicopter mission is that row, everything else is itself.
+static func twin(tabs_list: Array, id: String) -> String:
+	if not id.begins_with("story_"):
+		return id
+	for prefix: String in ["arc_", "race_", "heli_"]:
+		var other := prefix + id.trim_prefix("story_")
+		if str(find(tabs_list, other)[0]) != "":
+			return other
+	return id
+
+
+## The row that is the game's one next step (phone_rules.gd `next_step`, {} none), so QUESTS opens on what
+## Pause, the map and the driving screen name: [group key, index], ["", -1] when the menu has no such row.
+static func next_row(tabs_list: Array, step: Dictionary) -> Array:
+	var id := str(step.get("id", ""))
+	match str(step.get("kind", "")):
+		"story":
+			id = "arc_" + id
+		"garage":
+			id = "job_garage"
+		"trip":
+			id = "job_" + str((step.get("entry", {}) as Dictionary).get("group", ""))
+		_:
+			return ["", -1]
+	return find(tabs_list, id)
+
+
+## How far item `it` is from `car`, for the row's right edge ([pl, en], ["", ""] when it has no place).
+static func far(it: Dictionary, car: Vector2) -> Array:
+	var at: Vector2 = it.get("at", Vector2.INF)
+	if at == Vector2.INF or car == Vector2.INF:
+		return ["", ""]
+	var d := car.distance_to(at)
+	if d < 995.0:
+		return ["%d m" % (roundi(d / 10.0) * 10), "%d m" % (roundi(d / 10.0) * 10)]
+	var km := "%.1f km" % (d / 1000.0)
+	return [km.replace(".", ","), km]
+
+
+## Item `it`'s second line without what stands at the row's right edge: its distance, and "next" on the row
+## marked NEXT (`next`).
+static func brief(it: Dictionary, next := false) -> Array:
+	var said: Array = words("v_arc_next") if next else []
+	var out: Array = []
+	for text: String in it["sub"]:
+		var kept := PackedStringArray()
+		for part in text.split(" · "):
+			var bits := part.split(" ")
+			if not part in said and not (bits.size() >= 2 and bits[1] in ["m", "km"] and bits[0].replace(",", ".").is_valid_float()):
+				kept.append(part)
+		out.append(" · ".join(kept))
+	return out
+
+
+## What the collections hold and what is found of each, into `f` (main.gd's facts): `<key>` [found, of]
+## and `<key>_marks`, one int a thing: -1 not found, else the ink of its stamp (the notebook's chapter).
+static func finds(f: Dictionary, syrenki: Node, cassettes: Node, notes: Node) -> void:
+	var put := func(key: String, all: Array, ink: Callable) -> void:
+		var marks := all.map(ink)
+		f[key] = [marks.size() - marks.count(-1), marks.size()]
+		f[key + "_marks"] = marks
+	if syrenki != null:
+		put.call("syrenki", syrenki.entries, func(x: Dictionary) -> int: return 0 if syrenki.is_found(str(x["id"])) else -1)
+	if cassettes != null and cassettes.ready_ok:
+		put.call("tapes", cassettes.entries, func(x: Dictionary) -> int: return 0 if cassettes.is_taken(str(x["id"])) else -1)
+	if notes != null:
+		put.call("places", notes.places, func(x: Dictionary) -> int: return int(x["chapter_i"]) if notes.is_found(str(x["id"])) else -1)
+
+
 # --- the tabs ------------------------------------------------------------------------------------
 
 static func _item(id: String, tab: String, title: Array, colour: Color, icon_key := "") -> Dictionary:
 	return {"id": id, "tab": tab, "title": title, "sub": ["", ""], "colour": colour, "who": "", "about": ["", ""],
-			"facts": [], "done": false, "new": false, "at": Vector2.INF, "buttons": [], "icon": icon_key}
+			"facts": [], "done": false, "new": false, "at": Vector2.INF, "buttons": [], "icon": icon_key,
+			"future": false}
 
 
 ## SHOW ON MAP for a place (STOP TRACKING when it is the pin already), a request's own button, or none.
@@ -415,6 +555,7 @@ static func _stories(stories: Array, car: Vector2, tracked: String, jobs: Dictio
 		var who: Array = s.get("who", ["", ""])
 		it["who"] = str(who[1])
 		it["new"] = bool(s.get("new", false))
+		it["open"] = bool(s.get("open", true))
 		var at: Vector2 = s.get("at", Vector2.INF)
 		it["at"] = at
 		var blurb: Array = s.get("blurb", ["", ""])
@@ -440,6 +581,7 @@ static func _stories(stories: Array, car: Vector2, tracked: String, jobs: Dictio
 		if not done_v.is_empty():
 			it["facts"].append([words("f_done"), done_v])
 		var future := bool(s.get("future", false))
+		it["future"] = future
 		if future:
 			it["sub"] = words("arc_prerequisite")
 		var buttons: Array = [] if future else _place_buttons(story_place(s), tracked)
@@ -480,6 +622,7 @@ static func _story(arc: Array, stories_items: Array) -> Array:
 		it["new"] = bool(r.get("next", false))
 		it["sub"] = ["%s · %s" % [friend[0], state[0]], "%s · %s" % [friend[1], state[1]]]
 		var future: bool = not (bool(it["new"]) or bool(r.get("cleared", false)))
+		it["future"] = future
 		if future:
 			it["sub"] = words("arc_prerequisite")
 		it["facts"] = [[words("f_with"), [str(friend[0]), str(friend[1])]], [words("f_arc_hour"), [at_hour[0], at_hour[0]]],
@@ -530,6 +673,7 @@ static func _jobs(entries: Array, car: Vector2, tracked: String, jobs: Dictionar
 		var it := _item("job_" + g, "jobs", words("job_" + g), e.get("colour", GOLD), g)
 		it["about"] = words("job_%s_about" % g)
 		it["at"] = e.get("at", Vector2.INF)
+		it["d"] = float(best[g]["d"]) if it["at"] != Vector2.INF else INF
 		var far := _far(car, it["at"])
 		var key := str(JOB_COUNT.get(g, ""))
 		var n := int(jobs.get(key, 0)) if key != "" else -1
@@ -583,6 +727,7 @@ static func _race_lines(stories: Array, car: Vector2, tracked: String, jobs: Dic
 		if bool(s.get("locked", false)):
 			var it := _item("race_" + id, "rivals", [str(s["pl"]), str(s["en"])], s.get("colour", Lines.STORY_COLOUR), id)
 			it["sub"] = words("v_rival_locked")
+			it["future"] = true
 			var key := "unlock_" + id
 			var unlock := fmt(key, [StoryArc.number("meet")]) if id in ["meet", "bokiem"] else words(key)
 			it["about"] = unlock
@@ -592,9 +737,24 @@ static func _race_lines(stories: Array, car: Vector2, tracked: String, jobs: Dic
 		for it: Dictionary in _stories([s], car, tracked, jobs):
 			it["id"] = "race_" + id
 			it["tab"] = "rivals"
-			it["new"] = false  # NEW is counted once, on the friend's row
+			it["new"] = false  # NEW is counted once: `_new_to_twins` brings it here from the friend's row
 			open.append(it)
 	return open + locked
+
+
+## The helicopter missions (HELI_LINES order) as HELIKOPTER rows: the questline's own row (ids "heli_<id>").
+static func _heli_lines(stories: Array, car: Vector2, tracked: String, jobs: Dictionary) -> Array:
+	var out: Array = []
+	for id: String in HELI_LINES:
+		for s: Dictionary in stories:
+			if str(s["id"]) != id:
+				continue
+			for it: Dictionary in _stories([s], car, tracked, jobs):  # none while it is locked
+				it["id"] = "heli_" + id
+				it["tab"] = "heli"
+				it["new"] = false  # `_new_to_twins` brings it here from the friend's row
+				out.append(it)
+	return out
 
 
 ## ŁUBER's driver account on the rides row (plan row 7: no tab of its own); its own row when the
@@ -648,6 +808,7 @@ static func _rivals(chips: Array, final: Array, night: bool, entries: Array, car
 		it["about"] = fmt("rival_about", [who, [str(den[1]), str(den[2])]])
 		var st: Array = words("v_rival_" + state)
 		it["done"] = state == "won"
+		it["future"] = state == "locked"
 		var zl := fmt("v_zl", [int(r["stake"])])
 		it["sub"] = ["%s · %s · %s" % [st[0], Ladder.pip_text(i), zl[0]], "%s · %s · %s" % [st[1], Ladder.pip_text(i), zl[1]]]
 		it["facts"] = [[words("f_stake"), zl], [words("f_skill"), [Ladder.pip_text(i), Ladder.pip_text(i)]],
@@ -663,6 +824,7 @@ static func _rivals(chips: Array, final: Array, night: bool, entries: Array, car
 		it["about"] = words("final_about")
 		it["sub"] = [str(final[0]), str(final[0])]
 		it["done"] = str(final[1]) == "won"
+		it["future"] = str(final[1]) == "locked"
 		it["facts"] = [[words("f_stake"), fmt("v_zl", [Ladder.FINAL_ZL])]]
 		for e: Dictionary in entries:
 			if str(e["group"]) == "final" and e.get("at", Vector2.INF) != Vector2.INF:
@@ -700,6 +862,7 @@ static func _collection(f: Dictionary) -> Array:
 		it["sub"] = v
 		it["done"] = int(n[0]) >= int(n[1])
 		it["progress"] = float(n[0]) / float(n[1])
+		it["marks"] = f.get(key + "_marks", [])  # one a thing to find: -1 not yet, else its chapter (collection_page.gd)
 		it["facts"] = [[words("f_found"), v]]
 		# Astra bug hunt 2026-12-07 A18: the notebook's Tape chapter covers Warsaw history.
 		if key == "places":
