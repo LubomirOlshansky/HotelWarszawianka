@@ -25,8 +25,10 @@ from map_shape import Shape
 
 # The city fixture must retain the measured coverage as well as meeting the
 # 10% limit. Count original car centres once, even in overlapping outlines.
-MIN_PAINTED_BAYS = 7697  # map pack 3 LoD2 (7764 was a stale pack); 7721 -> 7697 on 19 Dec: the Plac Bankowy
-MIN_PAINTED_LOTS = 258  # remodel (#1643) paints its own car park (way/1408143874, 24 bays), so the lot bake leaves it
+MIN_PAINTED_BAYS = 7643  # map pack 3 LoD2 (7764 was a stale pack); 7721 -> 7697 on 19 Dec: the Plac Bankowy
+MIN_PAINTED_LOTS = 257  # remodel (#1643) paints its own car park (way/1408143874, 24 bays), so the lot bake leaves it;
+# 7697/258 -> 7643/257 on 22 Dec: tools/mdm_ground.py lays the Plac Konstytucji island (way/5477501, 54
+# straight bays) as the real angled rows (ground_skip.json mdm_island).
 MAX_CAR_DROPS = 188
 REQUIRED_ROWS = {"way/886805976": "Powiśle", "way/1015858141": "Koneser", "way/380885030": "Wójtowska"}
 

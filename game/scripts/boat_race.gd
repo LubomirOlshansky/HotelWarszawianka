@@ -894,7 +894,7 @@ func _go_to_pier() -> void:
 	stage = Stage.TO_PIER
 	_stage_t = 0.0
 	set_target(CAR_SPOT, true)
-	hud.toast("Na przystań: start przy ujściu Portu Czerniakowskiego", "To the pontoon: the start at the mouth of Port Czerniakowski")
+	hud.toast("Na przystań: Port Czerniakowski", "To the pontoon: Port Czerniakowski")
 	_log("to the pontoon")
 
 
@@ -1110,7 +1110,7 @@ func _free_start(i: int) -> void:
 	flown = true
 	boarded.emit()
 	var name: String = FLEET[i]["name"]
-	hud.toast("%s jest twoja. ✕ na panelu: z powrotem do auta" % name, "The %s is yours. ✕ on the panel: back to the car" % name)
+	hud.toast("%s jest twoja. ✕ wraca do auta" % name, "The %s is yours. ✕ takes you back" % name)
 	_free_status()
 	_log("free ride: %s" % name)
 
@@ -1691,7 +1691,7 @@ func _draft(k: int, dt: float) -> float:
 	if k == 0 and share >= 1.0 and leader > 0 and clock_t - float(r["draft_said"]) > 12.0:
 		r["draft_said"] = clock_t
 		var who := String(RIVALS[leader - 1]["name"])
-		hud.ambient_toast("W ŚLADZIE! Ciągnie cię %s" % who, "SLIPSTREAM! %s pulls you along" % who)
+		hud.ambient_toast("W ŚLADZIE! Ciągnie cię %s" % who, "SLIPSTREAM! %s pulls you" % who)
 	return share
 
 

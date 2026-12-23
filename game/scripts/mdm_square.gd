@@ -4,8 +4,9 @@ extends "res://scripts/place.gd"
 ##     Hotel MDM's SW/W corner per ZTXz_h135/h180 and mdm_h090/h135/h180): dark-green dado and
 ##     framing, warm-lit pub windows (LIT_WINDOW), green-and-white striped sloped awning with
 ##     valance, pale flat roof deck, under-awning warm bulbs (LIT_SIGN) and a solid collider.
-##  2. The east parking pocket and the Hotel MDM forecourt bays (the central island is the baked
-##     lot way/5477501: its bays and cars are the lot bake's, the place adds none there): warm
+##  2. The east parking pocket and the Hotel MDM forecourt bays (the central island is
+##     tools/mdm_ground.py's car park: its asphalt, angled bays and cars are map data, the place adds
+##     none there): warm
 ##     granite-paver bay pads, white painted dividers and varied pushable parked cars through
 ##     `SoftThings.add_parked`; low stone bollards along the central island kerbs and two
 ##     parking meters (parkomaty).
@@ -29,12 +30,6 @@ const BOLLARD_DARK := Color("#8d8779")
 const METER_BODY := Color("#3a3e44")
 const METER_SCREEN := Color("#8fd6ff")
 
-const CAR_PAINTS: Array[Color] = [
-	Color("#e6e4de"), Color("#c2c5c9"), Color("#70757c"), Color("#2c3036"),
-	Color("#213554"), Color("#8e2e2a"), Color("#b8ad96"), Color("#345040"),
-	Color("#4a5360"), Color("#d6d8dc"),
-]
-
 ## SW corner pavilion ("U SZWAGRA") wing specs: [origin, along_unit, outward_unit, length, depth].
 ## North wing faces Plac Konstytucji along Hotel MDM's front; west wing continues south along
 ## Waryńskiego without overlapping the north wing's footprint.
@@ -44,9 +39,9 @@ const PAVILION_WINGS := [
 ]
 
 ## Parking bay rows: [p0, p1, step, off_normal, count, car_mask_seed, draw_pad].
-## ONE layout owner (review 2026-12-19): the central island is the baked lot way/5477501, whose
-## bays, paint and cars come from tools/bake_lots.py, so the place draws nothing there. The place
-## owns only what lies outside every baked lot: the east car park pocket and the Hotel MDM
+## ONE layout owner (review 2026-12-19): the central island is tools/mdm_ground.py's car park
+## (way/5477501, which the lot bake leaves since 22 Dec), whose bays, paint and cars are map data,
+## so the place draws nothing there. The place owns only the east car park pocket and the Hotel MDM
 ## forecourt. Every bay is clear of carriageways, tram tracks, candelabra plinths and buildings;
 ## check_place_scripts.gd tests the rows against lots.json and the final baked cars.
 const BAY_ROWS := [
@@ -63,16 +58,22 @@ const BAY_ROWS := [
 const BAY_SKIP := {139: [0]}
 
 ## Chunky cylindrical stone bollards along the central island's west & south kerbs (ZTXz_h045..h180).
+## The west ones stand on the kerb's edge, 0.3 m in, where the angled bays' cars nose up to them
+## (tools/mdm_ground.py; they followed a straight line up to 4.5 m into the bays before 22 Dec).
 const BOLLARD_SPANS := [
-	[Vector2(-543.8, 1290.0), Vector2(-541.5, 1321.5), 10],
+	[Vector2(-545.51, 1323.07), Vector2(-543.28, 1305.22), 6],
+	[Vector2(-543.52, 1301.58), Vector2(-543.94, 1294.8), 3],
+	[Vector2(-544.81, 1291.1), Vector2(-544.81, 1291.1), 1],
 	[Vector2(-544.2, 1349.8), Vector2(-533.0, 1345.8), 5],
 	[Vector2(-526.2, 1343.3), Vector2(-516.4, 1339.9), 4],
 ]
 
-## Parking meters (parkomaty) on the south central island (ZTXz_h135).
+## Parking meters (parkomaty) on the south central island (ZTXz_h135), at the ends of the bollard
+## line by the candelabras: out of the entrance and the aisles (one stood in the entrance, one on
+## the island's cross aisle before 22 Dec).
 const METERS := [
-	[Vector2(-530.5, 1344.2), 0.35],
-	[Vector2(-528.8, 1322.2), 1.92],
+	[Vector2(-546.91, 1350.84), 0.35],
+	[Vector2(-514.15, 1338.51), 0.35],
 ]
 
 
@@ -89,7 +90,6 @@ func build() -> void:
 	# 2. Central island, east pocket & Hotel MDM forecourt parking bays + parked cars.
 	var car_spots: Array[Transform3D] = []
 	var car_paints: Array[Color] = []
-	var paint_idx := 0
 	for row: Array in BAY_ROWS:
 		var p0: Vector2 = row[0]
 		var p1: Vector2 = row[1]
@@ -98,8 +98,7 @@ func build() -> void:
 		var n_bays: int = int(row[4])
 		var seed_k: int = int(row[5])
 		var draw_pad: bool = bool(row[6])
-		_build_bay_row(st, car_spots, car_paints, p0, p1, step, off_n, n_bays, seed_k, draw_pad, paint_idx)
-		paint_idx += n_bays
+		_build_bay_row(st, car_spots, car_paints, p0, p1, step, off_n, n_bays, seed_k, draw_pad)
 
 	# 3. Chunky low stone bollards & parking meters on the central island.
 	for span: Array in BOLLARD_SPANS:
@@ -118,7 +117,7 @@ func build() -> void:
 
 	var parked: Callable = ctx.get("parked", Callable())
 	if parked.is_valid() and not car_spots.is_empty():
-		parked.call(car_spots, Models.parked_painted_mesh(), Models.material(), car_paints)
+		parked.call(car_spots, Models.parked_mesh(), Models.material(), car_paints)
 
 
 func _build_pavilion_wing(st: SurfaceTool, col_faces: PackedVector3Array,
@@ -210,7 +209,7 @@ func _add_collider(faces: PackedVector3Array) -> void:
 
 func _build_bay_row(st: SurfaceTool, car_spots: Array[Transform3D], car_paints: Array[Color],
 		p0: Vector2, p1: Vector2, step: float, off_n: float, n_bays: int, seed_k: int,
-		draw_pad: bool, paint_offset: int) -> void:
+		draw_pad: bool) -> void:
 	var diff := p1 - p0
 	var length := diff.length()
 	if length < 0.5 or n_bays <= 0:
@@ -257,7 +256,7 @@ func _build_bay_row(st: SurfaceTool, car_spots: Array[Transform3D], car_paints: 
 		var cyaw := yaw + (PI if (seed_k + k * 3) % 4 == 0 else 0.0)
 		var gy: float = map.terrain_height(c.x, c.y)
 		car_spots.append(Transform3D(Basis(Vector3.UP, cyaw), Vector3(c.x, gy, c.y)))
-		car_paints.append(CAR_PAINTS[(paint_offset + k * 3 + seed_k) % CAR_PAINTS.size()])
+		car_paints.append(Models.parked_paint(c.x, c.y, seed_k))
 
 
 func _add_stone_bollard(st: SurfaceTool, at: Vector2) -> void:

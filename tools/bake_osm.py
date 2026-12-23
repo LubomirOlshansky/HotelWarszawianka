@@ -591,6 +591,10 @@ def main(src, trees_src, dst, extras_src=None, more_src=None, corner_rules=None)
     # runs on a baked map). After lane_tapers: the corridors take the roads' final widths.
     import road_profiles
     print("road_profiles: " + road_profiles.apply(out, map_dir))
+    # Karowa's bridge and both its roads at their surveyed widths, with the kerbs, paint, forecourt and
+    # pit (F, 2026-12-22, tools/karowa_road.py; the same code runs on a baked map). Before lane_links.
+    import karowa_road
+    print("karowa_road: " + karowa_road.apply(out, map_dir))
     # Where streets cross the Ochota cutting (F, 2026-11-16): Plac Zawiszy's narrow decks made one slab
     # over the line, Żelazna's deck over the tunnel's roof made a ground street again
     # (tools/rail_covers.py; the same code runs on a baked map).
@@ -652,10 +656,18 @@ def main(src, trees_src, dst, extras_src=None, more_src=None, corner_rules=None)
     # code runs on a baked map).
     import varso_lot
     print("varso_lot: " + varso_lot.apply(out))
+    # The Praga bank at Most Świętokrzyski (reel frame, 2026-12-22): its beach and closed woods, which
+    # neither OSM nor the tree scan has (tools/praga_beach.py).
+    import praga_beach
+    print(praga_beach.apply(out))
     # WTS DESKA's garden (F 2026-12-18): the striped lawn, walk, hedges, the pale car park, thujas and
     # its parked cars (tools/deska_ground.py); before barrier_gates, which reads the hedges.
     import deska_ground
     print(deska_ground.apply(out))
+    # The Plac Konstytucji (MDM) car park (F 2026-12-14): the island's asphalt, angled bays and lot
+    # kerbs (tools/mdm_ground.py; its cars are road_objects.json point fixes, placed below).
+    import mdm_ground
+    print("mdm_ground: " + mdm_ground.apply(out))
     if corner_rules is not None:
         # The ordinary road fixes can extend zebras to the kerbs or copy them across a median.
         paths = []
