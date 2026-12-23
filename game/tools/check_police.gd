@@ -41,6 +41,11 @@ extends SceneTree
 ##   godot --headless --path game --script res://tools/check_police.gd [-- --verbose]
 
 const Police := preload("res://scripts/police.gd")
+const Models := preload("res://scripts/models.gd")
+const Traffic := preload("res://scripts/traffic.gd")
+const Fakes := preload("res://tools/fakes.gd")
+const Access := preload("res://scripts/access.gd")
+const TimeOfDay := preload("res://scripts/time_of_day.gd")
 const Hud := preload("res://scripts/hud.gd")
 const Radio := preload("res://scripts/radio.gd")
 const Unit := preload("res://scripts/police/police_unit.gd")
@@ -87,6 +92,7 @@ var verbose := false
 
 class FakeDriver extends RefCounted:
 	var active := true
+	var shape := 0
 	## R0b: a race retarget ends a cut refusal's road-only spell (race_session.gd retarget).
 	var cut_pending := false
 	var cut_road_edge := -1
@@ -99,6 +105,7 @@ class FakeDriver extends RefCounted:
 	var parked := false
 	var held := false
 	var lights := false
+	var lights_drawn := false
 	var chase := false
 	var v_cap := 0.0
 	var keep_gap := 2.4
@@ -432,6 +439,7 @@ func _run() -> void:
 	_flow()
 	_sources()
 	_check_report()
+	await _check_halos()
 	await _machine()
 	await _chase_regressions()
 	_chase_target_reversal()
@@ -449,6 +457,171 @@ func _run() -> void:
 			print("  PROBLEM " + p)
 		print("check_police: %d problems" % problems.size())
 		quit(1)
+
+
+func _check_halos() -> void:
+	var scene := Node3D.new()
+	root.add_child(scene)
+	var police := Police.new()
+	scene.add_child(police)
+	var night := TimeOfDay.new()
+	police.tod = night
+	var driver_car := FakeCar.new()
+	scene.add_child(driver_car)
+	police.car = driver_car
+	police._build_halos(scene)
+	night.lights_on = 1.0
+	var unit := Unit.new(1)
+	police.add_child(unit)
+	police._units.append(unit)
+	await _check_light_commit(police, unit)
+	var driver := FakeDriver.new()
+	driver.lights_drawn = true
+	unit.driver = driver
+	var saved := Vector2i(int(Access.calm), int(Access.color_safe))
+	for pattern: int in Models.Beacon.values():
+		Models.set_emergency_pattern(pattern)
+		for mode in 4:
+			Access.calm = bool(mode & 1)
+			Access.color_safe = bool(mode & 2)
+			_check_rolling_flashes(police, pattern, mode)
+			for t: float in [0.12, 0.49]:
+				var sample := Models.emergency_sample(t, pattern, Access.calm)
+				Models.set_emergency_sample(sample)
+				police._halos_frame()
+				var right := Police.HALO_SAFE if Access.color_safe else (Police.HALO_RED if pattern == Models.Beacon.LEGACY else Police.HALO_BLUE)
+				var pools: Array[Color] = []
+				if sample.x > 0.0:
+					pools.append(Color(Police.HALO_BLUE, sample.x))
+				if sample.y > 0.0:
+					pools.append(Color(right, right.a * sample.y))
+				var good := police._halo_mm.visible_instance_count == pools.size()
+				for i in pools.size():
+					good = good and _pool_color(police, i).is_equal_approx(pools[i])
+				_case("beacon pools", good, "pattern %d, access %d, t %.2f match the published gain and palette" % [pattern, mode, t])
+	Models.set_emergency_sample(Vector4(0.5, 0.5, 0.5, 0.65))
+	Models.set_emergency_pattern(Models.PRODUCTION_BEACON)
+	Access.calm = true
+	driver.shape = 3
+	for safe in [false, true]:
+		Access.color_safe = safe
+		police._halos_frame()
+		var right := Police.HALO_SAFE if safe else Police.HALO_RED
+		_case("patrol van pools", police._halo_mm.visible_instance_count == 2
+				and _pool_color(police, 0).is_equal_approx(Color(Police.HALO_BLUE, 0.5))
+				and _pool_color(police, 1).is_equal_approx(Color(right, right.a * 0.5)),
+				"Calm patrol van keeps its steady blue and %s pools" % ("ivory" if safe else "red"))
+	driver.shape = 2
+	police._halos_frame()
+	_case("ambulance pools", _pool_color(police, 1).is_equal_approx(Color(Police.HALO_BLUE, 0.5)), "right side stays blue")
+	driver.shape = 1
+	police._halos_frame()
+	_case("guard pools", not police._halo_mmi.visible, "amber guard submits no pools")
+	driver.shape = 0
+	driver.clip = 0.0
+	police._halos_frame()
+	_case("clipped pools", not police._halo_mmi.visible, "clipped unit submits no pools")
+	driver.clip = 1.0
+	driver.lights_drawn = false
+	police._halos_frame()
+	_case("off pools", not police._halo_mmi.visible, "pooled slots go dark when a bar is off")
+	driver.lights_drawn = true
+	driver.active = false
+	police._halos_frame()
+	_case("released pools", not police._halo_mmi.visible, "released driver submits no pools")
+	driver.active = true
+	for i in range(1, Police.POOL):
+		var added := Unit.new(i + 1)
+		police.add_child(added)
+		added.driver = driver
+		police._units.append(added)
+	police.level = 3
+	police.phase = Police.Phase.CHASE
+	police._halos_frame()
+	var search := Police.POOL * 2
+	_case("searchlight capacity", police._halo_mm.visible_instance_count == search + 1 \
+			and is_equal_approx(_pool_color(police, search).a, 0.35), "full Calm pool leaves one searchlight slot")
+	night.lights_on = 0.0
+	police._halos_frame()
+	_case("day pools", not police._halo_mmi.visible and police._halo_mm.visible_instance_count == 0, "day hides the entire batch")
+	Access.calm = bool(saved.x)
+	Access.color_safe = bool(saved.y)
+	Access.push_lights()
+	Models.set_emergency_pattern(Models.PRODUCTION_BEACON)
+	Models.set_emergency_sample(Vector4.ZERO)
+	night.free()
+	scene.free()
+
+
+func _check_light_commit(police: Police, unit: Unit) -> void:
+	var scene := police.get_parent()
+	var roads := Fakes.FlatMap.new()
+	scene.add_child(roads)
+	var camera := Camera3D.new()
+	scene.add_child(camera)
+	var cars := Traffic.new()
+	scene.add_child(cars)
+	cars.set_process(false)
+	cars.set_physics_process(false)
+	await cars.setup(LaneGraph.new(_block_road(2, 3.25, true), roads), roads, camera, {})
+	var patrol := cars.add_police(0, 0, 50.0)
+	unit.traffic = cars
+	unit.build()
+	unit.bind(patrol, "crash")
+	Models.set_emergency_sample(Vector4(0.5, 0.5, 0.5, 0.65))
+	# Traffic submits first. The unit's behavior can change the request before police submits pools.
+	for expected: Array in [[4.0, true], [8.0, false], [4.0, false]]:
+		cars._write()
+		if not expected[1]:
+			unit.set_role("patrol")
+		unit.tick()
+		police._halos_frame()
+		var alpha := cars._buf[Traffic.Kind.POLICE][patrol.slot * 16 + 15]
+		_case("committed light mode", alpha == expected[0] and patrol.lights == expected[1] \
+				and police._halo_mm.visible_instance_count == (2 if alpha == 8.0 else 0),
+				"body alpha %.0f, requested %s, pools %d" % [alpha, patrol.lights, police._halo_mm.visible_instance_count])
+	unit.unbind()
+	unit.traffic = null
+	cars.free()
+	camera.free()
+	roads.free()
+
+
+## Sum the roof gains and active pool alphas. This checks full pulses in the driving signal.
+## Composited frames still need luminance, affected area and red-flash analysis.
+func _check_rolling_flashes(police: Police, pattern: int, mode: int) -> void:
+	var peak := 0
+	for fps: int in [30, 40, 60, 240]:
+		var completions: Array[int] = []
+		var first := 0
+		var seen_dark := false
+		var seen_bright := false
+		for frame in 8 * fps:
+			var t := fposmod(Models.BEACON_WRAP - 2.0 + float(frame) / fps, Models.BEACON_WRAP)
+			var sample := Models.emergency_sample(t, pattern, Access.calm)
+			Models.emergency_lights = sample
+			var pools := police._halo_pair(0, Vector3.ZERO, 0.0, 0)
+			var brightness := sample.x + sample.y
+			for i in pools:
+				brightness += _pool_color(police, i).a
+			if brightness <= 0.05:
+				if seen_bright:
+					completions.append(frame)
+				seen_dark = true
+				seen_bright = false
+			elif seen_dark and brightness >= 1.0:
+				seen_bright = true
+			while first < completions.size() and completions[first] < frame - fps:
+				first += 1
+			peak = maxi(peak, completions.size() - first)
+	var limit := 0 if Access.calm else 3
+	_case("rolling one-second flashes", peak <= limit,
+			"%s, access %d: %d combined roof/pool pulses (limit %d)" % [Models.Beacon.keys()[pattern], mode, peak, limit])
+
+
+static func _pool_color(police: Police, i: int) -> Color:
+	var b := 16 * i + 12
+	return Color(police._halo_buf[b], police._halo_buf[b + 1], police._halo_buf[b + 2], police._halo_buf[b + 3])
 
 
 ## Use tune itself so the host and the track really do compete in the same frame.
@@ -1422,6 +1595,20 @@ func _roadblock() -> void:
 		gap = _parked_span(traffic.cars[2]).x - _parked_span(traffic.cars[1]).y
 	_case("R01 direct L3", p._engaged.size() == 3 and gap >= 4.0,
 			"the direct chase gets just the two-car V, opening %.2f m" % gap)
+
+	# The V breaks up on screen: its two cars share one station, so the second waits for the first.
+	_fresh(true, _block_road(3, 3.25))
+	_block_approach(0)
+	p._place_roadblock()
+	traffic.screen = true
+	var arms: Array = p._engaged.duplicate()
+	for arm in arms:
+		p.dismiss(arm)
+	var one_out: bool = arms.size() == 2 and not arms[0].driver.parked and arms[1].driver.parked
+	arms[0].driver.s += Police.PULL_CLEAR + 1.0
+	p._pull_waiting()
+	_case("V pulls out one at a time", one_out and not arms[1].driver.parked,
+			"first out %s, second parked %s" % [not arms[0].driver.parked, arms[1].driver.parked])
 
 	_fresh(true, _block_road(3, 3.25))
 	_block_approach(0)
