@@ -35,6 +35,7 @@ STAMP = "powstancow_square"
 VERSION = 1
 TAG = "powst"
 TREES_KEY = "powstancow_trees"
+DESKA_KEY = "deska_trees"   # tools/deska_ground.py TREES_KEY
 
 # The square's frame, the bank hall's own (landmarks/works.gd NBP_O, NBP_A): u south along the
 # square, v west from the hall's front.
@@ -133,16 +134,23 @@ def apply(out):
     if len(crowns) * 6 != len(t):
         raise ValueError("powstancow_square: trees3d and trees3d_crown are out of step")
     old = {(round(x, 2), round(z, 2)) for x, z in out.get(TREES_KEY, [])}
+    # The trees keep their place in the list, before the first of deska_ground's on a new map:
+    # that pass takes its own out and appends them, so whatever stands after them would swap
+    # places at its every run (tools/check_post_passes.py).
+    deska = {(round(x, 2), round(z, 2)) for x, z in out.get(DESKA_KEY, [])}
     keep_t, keep_c = [], []
+    at = None
     for i in range(0, len(t), 6):
+        if at is None and (round(t[i], 2), round(t[i + 1], 2)) in deska:
+            at = len(keep_c)
         if old and (round(t[i], 2), round(t[i + 1], 2)) in old:
             continue
         keep_t.extend(t[i:i + 6])
         keep_c.append(crowns[i // 6])
     trees = rows()
-    for r in trees:
-        keep_t.extend(r)
-        keep_c.append(100)
+    at = len(keep_c) if at is None else at
+    keep_t[at * 6:at * 6] = [v for r in trees for v in r]
+    keep_c[at:at] = [100] * len(trees)
     out["trees3d"], out["trees3d_crown"] = keep_t, keep_c
     out[TREES_KEY] = [r[:2] for r in trees]
     out[STAMP] = VERSION
