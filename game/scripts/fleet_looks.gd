@@ -21,8 +21,8 @@ const SWATCHES := [
 	Color(0x385849ff), Color(0x487775ff), Color(0x788665ff), Color(0x629188ff),
 	Color(0x937452ff), Color(0xb9a487ff), Color(0x765670ff), Color(0x967a74ff),
 ]
-## Courier liveries (F 2026-12-23): parodies, `id` a parcel locker brand of chains.json or a row
-## of couriers.json (courier_name()). `body` is the van's paint, `accent` its bands, `ink` its name
+## Courier liveries (F 2026-12-23): parodies, `id` a parcel locker brand or a row of
+## "couriers" in chains.json (courier_name()). `body` is the van's paint, `accent` its bands, `ink` its name
 ## on the flanks; `share` is out of 100 ordinary panel and box vans. Entry 0 is a tradesman's plain
 ## van. Red and orange stay muted: they belong to the player's car and the jobs.
 const LIVERIES := [
@@ -110,10 +110,10 @@ static func pack_livery(id: int) -> Color:
 
 static func courier_name(id: int) -> String:
 	var key: String = LIVERIES[id]["id"]
-	for file: Array in [["res://data/chains.json", "chains"], ["res://data/couriers.json", "couriers"]]:
-		var rows: Dictionary = JSON.parse_string(FileAccess.get_file_as_string(file[0]))[file[1]]
-		if rows.has(key):
-			return rows[key]["name"]
+	var catalogue: Dictionary = JSON.parse_string(FileAccess.get_file_as_string("res://data/chains.json"))
+	for section: String in ["chains", "couriers"]:
+		if catalogue[section].has(key):
+			return catalogue[section][key]["name"]
 	return ""
 
 
