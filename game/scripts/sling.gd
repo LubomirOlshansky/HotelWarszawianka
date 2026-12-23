@@ -56,6 +56,11 @@ const RING_STEP := 1.5
 const WALL := 0.6
 const CLIMB := 15.0
 
+## The rope's own width (m), the least of the picture it takes (pixels) and the most that may widen it.
+const WIDE := 0.24
+const DOTS := 2.0
+const WIDEST := 0.7
+
 enum Swing { CALM, SWINGS, WILD }
 const COLOURS: Array[Color] = [Access.GREEN, Color("#ffc23a"), Access.RED]
 
@@ -303,8 +308,19 @@ func _draw(anchor: Vector3) -> void:
 	var ry := d / len
 	var rz := (Vector3.RIGHT if absf(ry.x) < 0.9 else Vector3.FORWARD).cross(ry).normalized()
 	var rx := ry.cross(rz).normalized()
+	var thick := _thick() / WIDE
 	# The mesh runs from 0 down to -1: its local +y is the way up the rope (load to hook).
-	global_transform = Transform3D(Basis(rx, ry, rz) * Basis.from_scale(Vector3(1, len, 1)), anchor)
+	global_transform = Transform3D(Basis(rx, ry, rz) * Basis.from_scale(Vector3(thick, len, thick)), anchor)
+
+
+## How thick to draw it: never under DOTS pixels of the drawn picture, whatever the zoom and the governor's 3D
+## scale. A rope thinner than one pixel vanished whole in every few frames.
+func _thick() -> float:
+	var view := get_viewport() if is_inside_tree() else null
+	var cam := view.get_camera_3d() if view != null else null
+	if cam == null or cam.projection != Camera3D.PROJECTION_ORTHOGONAL:
+		return WIDE
+	return clampf(DOTS * cam.size / maxf(1.0, view.get_visible_rect().size.y * view.get_final_transform().get_scale().y * view.scaling_3d_scale), WIDE, WIDEST)
 
 
 func _paint() -> void:
@@ -314,8 +330,8 @@ func _paint() -> void:
 	mesh = _meshes[swing]
 
 
-## A 24 cm lit box (thick enough to read from the follow camera) one metre long, from y 0 down to -1.
+## A lit box WIDE thick (`_thick` widens it for the zoom) and one metre long, from y 0 down to -1.
 static func rope_mesh(c: Color) -> ArrayMesh:
 	var s := Models.Shape.new()
-	s.box(Vector3(0, -0.5, 0), Vector3(0.24, 1.0, 0.24), Models.fin(Access.tint(c), Models.LIT_SIGN), true)
+	s.box(Vector3(0, -0.5, 0), Vector3(WIDE, 1.0, WIDE), Models.fin(Access.tint(c), Models.LIT_SIGN), true)
 	return s.mesh()

@@ -48,11 +48,30 @@ func _run() -> void:
 	_lowering()
 	_house()
 	_roof_in_ring()
+	_seen()
 	if bad.is_empty():
 		print("check_sling: OK")
 	for b in bad:
 		print("check_sling: " + b)
 	quit(0 if bad.is_empty() else 1)
+
+
+## The rope takes at least a whole pixel at the widest usual zoom and the governor's half 3D scale: thinner,
+## it vanished in every few frames.
+func _seen() -> void:
+	var cam := Camera3D.new()
+	cam.projection = Camera3D.PROJECTION_ORTHOGONAL
+	cam.size = 110.0
+	root.add_child(cam)
+	cam.current = true
+	root.scaling_3d_scale = 0.5
+	var s := Sling.new()
+	root.add_child(s)
+	var dots := s._thick() / cam.size * root.get_visible_rect().size.y * root.scaling_3d_scale
+	_ok(dots >= 1.0, "the rope is %.2f pixels wide zoomed out" % dots)
+	root.scaling_3d_scale = 1.0
+	s.free()
+	cam.free()
 
 
 func _rules() -> void:
