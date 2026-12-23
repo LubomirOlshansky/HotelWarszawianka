@@ -16511,7 +16511,8 @@ func _build_props() -> void:
 ## whole city), built by front_kit.gd on the wall the table measured (tools/chain_stores.py + front_walls.gd:
 ## `proud` m off the outline, the sign at the host's glass top or on an arcade's outer face) into one
 ## mesh, no sun shadow: +1 draw item in a sector with a store. Both city paths run this; the prebuilt
-## sectors save it. Nothing solid: the fronts stand on their host's wall.
+## sectors save it. A kebab shop has a body of its own (`_kebab_solid`); the other chains' fronts are
+## a hand's breadth proud of their host's wall and leave the car to that wall's collider.
 func _build_chain_fronts() -> void:
 	if _chain_stores.is_empty():
 		return
@@ -16520,9 +16521,12 @@ func _build_chain_fronts() -> void:
 	var count := 0
 	for r: Dictionary in _chain_stores:
 		var sec: Array = r["sector"]
-		if _in_sector and (int(sec[0]) != _sector.x or int(sec[1]) != _sector.y):
-			continue
+		var mine := not _in_sector or (int(sec[0]) == _sector.x and int(sec[1]) == _sector.y)
+		var body: bool = str(r["chain"]) == "kebab" and not bool((r["fit"] as Dictionary).get("arcade", false))
 		var a := Vector2(r["a"][0], r["a"][1])
+		# A body over the sector's edge is filed by both sectors: each keeps the faces whose centre is in it.
+		if not mine and not (body and _sector_rect.grow(FrontKit.KEBAB_REACH).has_point(a)):
+			continue
 		var b := Vector2(r["b"][0], r["b"][1])
 		var n2 := Vector2(r["n"][0], r["n"][1]).normalized()
 		var base := (a + b) * 0.5 + n2 * float(r["proud"])
@@ -16535,6 +16539,10 @@ func _build_chain_fronts() -> void:
 			y = y_street   # a house set in a slope or under a viaduct: its wall line is on the upper ground
 		var xf := Transform3D(Basis(x, Vector3.UP, n), Vector3(base.x, y, base.y) + n * 0.02)
 		var fit: Dictionary = r["fit"]
+		if body:
+			_kebab_solid(xf, FrontKit.kebab_body(a.distance_to(b), fit))
+		if not mine:
+			continue
 		FrontKit.add_chain_front(st, xf, str(r["chain"]), a.distance_to(b), fit)
 		count += 1
 	if count == 0:
@@ -16545,6 +16553,21 @@ func _build_chain_fronts() -> void:
 	mi.material_override = _shared["chain_front"]
 	mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	_out.add_child(mi)
+
+
+## A kebab shop's body, `box` in its wall frame `xf`: four walls, so the car stops at the serving window's
+## ledge also where the host's own collider stands further in than its drawn wall (a recessed ground floor,
+## a shop unit built under an overhang). check_colliders.gd kind T found three the car drove into.
+func _kebab_solid(xf: Transform3D, box: AABB) -> void:
+	var lo := box.position
+	var hi := box.end
+	var c: Array[Vector3] = [xf * Vector3(lo.x, lo.y, lo.z), xf * Vector3(hi.x, lo.y, lo.z),
+			xf * Vector3(hi.x, lo.y, hi.z), xf * Vector3(lo.x, lo.y, hi.z)]
+	var up := Vector3(0, box.size.y, 0)
+	for k in 4:
+		var a := c[k]
+		var b := c[(k + 1) % 4]
+		_solid(&"building", [a, b, b + up, a, b + up, a + up], {"h": hi.y})
 
 
 ## The store table, on the main thread at setup (the catalogue too: chain_catalogue.gd reads

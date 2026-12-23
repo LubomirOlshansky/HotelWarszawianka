@@ -291,6 +291,11 @@ const TOTAL := 43589
 ## (4 + 4 edges), two faces an edge: 43555 → 43539, `--record`, the runtime and the baked sectors the same.
 const TOTAL_TYPED := 43539
 
+## The kebab shops' bodies (map_builder.gd `_kebab_solid`, 8 faces each) are counted from the store table and taken
+## off before the recorded totals, so a shop moved by its table needs no new record here (2026-12-22: 9 in SECTORS).
+const STORES := "res://data/chain_stores.json"
+const KEBAB_FACES := 8
+
 var problems: Array[String] = []
 var verbose := false
 var record := false
@@ -351,6 +356,7 @@ func _initialize() -> void:
 		if verbose:
 			print("  %s: %s" % [key, a])
 	var want := TOTAL_TYPED if Solidity.barrier_look() != &"classic" else TOTAL
+	total -= _kebab_faces()
 	var name := "TOTAL_TYPED" if Solidity.barrier_look() != &"classic" else "TOTAL"
 	if not CityBarriers.fence_v2 and total != want:
 		problems.append("S1 the sectors' faces: %d, recorded %d (a re-bake or a collider change: record it in %s)" % [total, want, name])
@@ -573,3 +579,15 @@ func _dress(node: Node3D, map: Node3D, data := {}) -> Node3D:
 	root.add_child(node)
 	node.call("build")
 	return node
+
+
+## The faces of the kebab shops built in SECTORS (an arcade sign has no body).
+func _kebab_faces() -> int:
+	var n := 0
+	var table: Dictionary = JSON.parse_string(FileAccess.get_file_as_string(STORES))
+	for r: Dictionary in table["stores"]:
+		if str(r["chain"]) != "kebab" or str(r["state"]) != "placed" or bool((r["fit"] as Dictionary).get("arcade", false)):
+			continue
+		if Vector2i(int(r["sector"][0]), int(r["sector"][1])) in SECTORS:
+			n += KEBAB_FACES
+	return n
