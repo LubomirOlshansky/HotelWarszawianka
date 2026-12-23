@@ -18,7 +18,7 @@ extends SceneTree
 
 const DIR := "res://shaders/"
 const GPU_QUIRKS := preload("res://scripts/gpu_quirks.gd")
-const OLD_COSTS := {GPU_QUIRKS.OLD_GROUND: 252, GPU_QUIRKS.OLD_BUILDING: 381}
+const OLD_COSTS := {GPU_QUIRKS.OLD_GROUND: 252, GPU_QUIRKS.OLD_BUILDING: 418}
 const LIT_BUDGET := 260
 const UNSHADED_BUDGET := 320
 ## building.gdshader runs as its lite copy on these GPUs (gpu_quirks.gd).

@@ -16,7 +16,8 @@ const BUILDING := "res://shaders/building.gdshader"
 ## The line the lite copy changes (building.gdshader's first render_mode); the check asserts it.
 const BUILDING_MODE := "render_mode cull_disabled;"
 ## What an old Adreno draws the city with: copies of the last versions its driver links (2026-12-23: after
-## #1904 the ground and after #1966 the lite building failed on the Nothing Phone 1, each by itself).
+## #1904 the ground and after #1966 the lite building failed on the Nothing Phone 1, each by itself). The
+## building is build 21's: 7c27f613's drew with link errors and houses missing (2026-12-24).
 const OLD_GROUND := "res://shaders/old_adreno/ground.gdshader"
 const OLD_BUILDING := "res://shaders/old_adreno/building.gdshader"
 const GROUND := "res://shaders/ground.gdshader"
