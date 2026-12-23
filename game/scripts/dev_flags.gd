@@ -308,7 +308,7 @@ var tapczan_flag := ""
 var cow_flag := ""
 var cow_log := false
 ## The late striker (striker_lift.gd): --striker=call (Halina rings), --striker=fly (taken, near the club), --striker=carry
-## (hooked on), --striker=pitch (over the stadium), --striker=late (the same after the kick-off), --striker=hold / dark (over it for a bench, with and without lamps), --striker=gate (over the police at the entrance), --striker=0 (none); --striker-log.
+## (hooked on), --striker=pitch (over the stadium), --striker=late (the same after the kick-off), --striker=hold / dark (over it for a bench, with and without lamps), --striker=gate (over the police at the entrance), --striker=film (its pixel scenes), --striker=0 (none); --striker-log.
 var striker_flag := ""
 var striker_log := false
 ## Vipkac's questlines (vipkac_shop.gd, vipkac_drop.gd): --vipkac=shop|drop (met a second in),

@@ -2,5 +2,7 @@
 	"_note": "The words of the pixel-art scenes (pixel_scene.gd): per scene, [from this second on, who, the line's tag] in dialogue.json group `pixel_scenes` (\"\" as the tag: the words go). `hold`: how long the last picture stays. The pictures are art/scenes/<scene>.res.",
 	"cow_roof": {"hold": 1.0, "says": [[0.3, "vika", "roof_action"], [1.7, "pyza", "roof_where"], [3.6, "vika", "roof_beach"]]},
 	"cow_beach": {"hold": 1.0, "says": [[0.2, "mucka", "beach_off"], [3.0, "mucka", "beach_hey"]]},
-	"cow_clip": {"hold": 1.6, "says": [[0.1, "pyza", "clip_rap"], [2.0, "vika", "clip_move"], [4.6, "", ""]]}
+	"cow_clip": {"hold": 1.6, "says": [[0.1, "pyza", "clip_rap"], [2.0, "vika", "clip_move"], [4.6, "", ""]]},
+	"oskar_club": {"hold": 1.0, "says": [[0.2, "halina", "club_match"], [1.9, "oskar", "club_what"], [3.9, "oskar", "club_hook"]]},
+	"oskar_goal": {"hold": 1.8, "says": [[0.3, "oskar", "goal_where"], [2.5, "", ""], [5.1, "linesman", "goal_offside"], [6.4, "oskar", "goal_name"]]}
 }

@@ -9910,6 +9910,15 @@
     ["Muu. Mam wolne.", "Moo. Day off.", {"only": "beach_off"}],
     ["Muu?! Miałam wolne!", "Moo?! It's my day off!", {"only": "beach_hey"}],
     ["Pyzy gorące, krowa na dachu!", "Hot pyzy, cow on the roof!", {"only": "clip_rap"}],
-    ["Pyza, przesuń się. Zasłaniasz krowę.", "Pyza, move. You're blocking the cow.", {"only": "clip_move"}]
+    ["Pyza, przesuń się. Zasłaniasz krowę.", "Pyza, move. You're blocking the cow.", {"only": "clip_move"}],
+    ["Halina", "Halina", {"only": "who_halina"}],
+    ["Oskar", "Oskar", {"only": "who_oskar"}],
+    ["Sędzia", "Linesman", {"only": "who_linesman"}],
+    ["Oskar! Zaraz mecz!", "Oskar! The match is about to start!", {"only": "club_match"}],
+    ["Jaki mecz?", "What match?", {"only": "club_what"}],
+    ["O. Po mnie czy po kanapę?", "Oh. For me or for the sofa?", {"only": "club_hook"}],
+    ["Dzień dobry. Gdzie bramka?", "Good morning. Where's the goal?", {"only": "goal_where"}],
+    ["Spalony!", "Spalony! (Offside!)", {"only": "goal_offside"}],
+    ["Tak. Oskar Spalony, miło mi.", "Yes. Oskar Spalony, nice to meet you.", {"only": "goal_name"}]
   ]
 }

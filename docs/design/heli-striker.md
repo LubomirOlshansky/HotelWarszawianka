@@ -22,6 +22,9 @@ is about to start", with a time limit, short words and a clear place in the menu
 6. **The end.** The rope lets the sofa down in the middle; Oskar gets up (swaying after a wild flight), runs to the
    ball and scores. In the starting eleven 320 zł, off the bench (up to a minute late) 270, in the last minutes
    220; +60 for a smooth flight; 30 respect. Three stars: delivered, by the kick-off, smooth. Nothing fails.
+7. **Two pixel scenes** (skill pixel-scene; a tap skips them): `oskar_club` before the take-off, `oskar_goal` at the
+   set-down. After the goal's scene the pitch starts at the cheering; a run flown again has no scenes, so there he scores
+   on the pitch.
 
 ## The words
 
@@ -35,5 +38,5 @@ from Halina. No small talk (F: "too much text"). check_striker_lift.gd holds the
 - `activity.gd tilt()`, asked through `activities.gd tilted()` by main.gd `_view_pitch`: a mission may ask the camera to look
   further down over a place that hides its own ground. It never looks up from the player's angle.
 - `pacing.json` "striker_lift", `dialogue.json` "striker_lift", "striker_lift_halina", "striker_lift_oskar", wallet job
-  `striker_lift`, flags `--striker=call|fly|carry|pitch|late|hold|dark|gate|0`, `--striker-log`.
+  `striker_lift`, flags `--striker=call|fly|carry|pitch|late|hold|dark|gate|film|0`, `--striker-log`.
 - Everybody is drawn 1.8 times life: at life size a footballer is a dot from the helicopter.

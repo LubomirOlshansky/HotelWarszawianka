@@ -21,7 +21,8 @@ const GRACE := 0.6
 ## The picture may lose this share of a side to fill the screen; past it (a tablet) it keeps bars.
 const CROP := 0.12
 const BARS := Color("#1b1822")
-const TINTS := {"vika": Color("#ff8fc0"), "pyza": Color("#ffc72e"), "mucka": Color("#ee9a94")}
+const TINTS := {"vika": Color("#ff8fc0"), "pyza": Color("#ffc72e"), "mucka": Color("#ee9a94"), "halina": Color("#ffd98a"), "oskar": Color("#7dffa8"),
+		"linesman": Color("#ffe14a")}
 
 var dialogue: Node
 ## The scene on the screen, its frame, and seconds since it began.

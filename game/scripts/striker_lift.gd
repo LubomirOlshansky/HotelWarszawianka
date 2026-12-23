@@ -132,6 +132,8 @@ var _show_t := 0.0
 var _show_from := Vector3.ZERO
 var _dizzy := 0.0
 var _scored := false
+## The goal was shown as a pixel scene, so the pitch starts at the cheering.
+var _filmed := false
 var _linger := 0.0
 var _entry := Entry.STARTS
 var _seen := {}
@@ -178,7 +180,7 @@ func setup(world: Node3D) -> void:
 
 ## The test starts, a second into the drive.
 func joined(ctx: GameCtx) -> void:
-	if _flag in ["call", "fly", "carry", "pitch", "late", "hold", "dark", "gate"]:
+	if _flag in ["call", "fly", "carry", "pitch", "late", "hold", "dark", "gate", "film"]:
 		var focus_at: Callable = ctx.focus_at
 		get_tree().create_timer(1.0).timeout.connect(func() -> void: _test_start(focus_at))
 
@@ -186,6 +188,9 @@ func joined(ctx: GameCtx) -> void:
 func _test_start(focus_at: Callable) -> void:
 	if _flag == "call":
 		super.ring()
+		return
+	if _flag == "film":
+		play_scenes(["oskar_club", "oskar_goal"], func() -> void: _log("the film is over"))
 		return
 	start()
 	var at := club_at + Vector3(0, Sling.ROPE + Striker.TALL - 0.5, 0)
@@ -349,9 +354,14 @@ func _begin() -> void:
 	_target.y = club_at.y + 9.0  # the arrow stands over the sofa, not in the street under the tower
 	if not bool(vehicle.call()[2]) and take_off.is_valid():
 		take_off.call()
-	var t := _w("go")
-	hud.toast(str(t[0]), str(t[1]))
 	_log("to the club")
+	var go := func() -> void:
+		var t := _w("go")
+		hud.toast(str(t[0]), str(t[1]))
+	if _flag in ["", "call"]:
+		play_scenes(["oskar_club"], go)
+	else:  # a test starts at its spot, not at the party
+		go.call()
 
 
 ## Every frame, whatever the phase: Oskar's pose, the rope, the show, and the last minute on the pitch.
@@ -557,12 +567,18 @@ func _set_down() -> void:
 	result = Result.GOLD if p[2] == 3 else Result.SILVER
 	pay_and_bank(p[0], p[1], JOB)
 	_show_t = 0.0
+	_filmed = false
 	_dizzy = 0.0 if churn < Sling.CAREFUL else 1.0
 	_show_from = _rig["root"].global_transform * (Vector3(0.0, 0.0, 1.5) * Striker.SIZE)
 	_show_from.y = _at.y
 	match_scene.act = StadiumMatch.Act.WARM_UP
 	_sound("whistle", 6.0)
 	_log("set down: %s, churn %.1f, %.0f s, %d stars, pay %d" % [Entry.keys()[last["entry"]], churn, secs, p[2], p[0]])
+	# The goal as a pixel scene; where it isn't played (a run flown again), Oskar shows it on the pitch (`_show`).
+	play_scenes(["oskar_goal"], func() -> void:
+		if _filmed:
+			_show_t = UP + DIZZY * _dizzy + DASH + SHOT)
+	_filmed = pixel_scenes != null
 
 
 ## Up from the sofa (swaying if the flight was wild), a run to the ball, a shot, a goal, and everyone on him.

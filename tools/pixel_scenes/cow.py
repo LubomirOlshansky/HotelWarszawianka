@@ -101,4 +101,5 @@ def main():
     np.savez(out, cow_roof=np.array(wait), cow_beach=np.array(beach), cow_clip=np.array(clip))
 
 
-main()
+if __name__ == "__main__":
+    main()
