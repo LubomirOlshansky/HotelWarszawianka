@@ -15,7 +15,7 @@ extends Node3D
 ## nothing.
 ##
 ## A course with street level data (street_level.gd) also gets its real houses and what stands on
-## the pavement (one mesh for each house and each lot of STREET_RUN m, so what is out of sight costs
+## the pavement (one mesh for each row of houses and each lot of STREET_RUN m, so what is out of sight costs
 ## nothing) and things to knock over (race_things.gd, `things`). No people.
 ##
 ## Built hidden and without collision: `show_course(true)` puts the course on the street.
@@ -75,6 +75,8 @@ const RAIL_POST_OUT := 2.4
 
 ## The street level's stands go in lots of this many metres of the lap.
 const STREET_RUN := 60.0
+## The houses go in longer ones: the row on one street is one mesh.
+const HOUSE_RUN := 200.0
 
 const RED := Color("#d8262b")
 const WHITE := Color("#f6f3ec")
@@ -173,10 +175,9 @@ func _street_level(data: Dictionary, material: Material) -> void:
 	if data.is_empty():
 		return
 	var ground := func(x: float, z: float) -> float: return _height(Vector2(x, z), _course.pose(_course.spot(_course.along(Vector2(x, z)))).origin.y)
+	var rows: Dictionary[int, SurfaceTool] = {}
 	for row: Dictionary in data["houses"]:
-		var st := _begin()
-		StreetLevel.add_house(st, row, ground)
-		_piece(self, st, material, "House")
+		StreetLevel.add_house(_lot(rows, _course.along(_at(row["from"])), HOUSE_RUN), row, ground)
 		_solid(StreetLevel.wall_block(_at(row["from"]), _at(row["to"]), StreetLevel.THICK, -1.0, float(row["h"]), ground))
 	for row: Dictionary in data.get("overhangs", []):
 		var line: Array = row["line"]
@@ -187,6 +188,8 @@ func _street_level(data: Dictionary, material: Material) -> void:
 		StreetLevel.add_stand(_lot(lots, row[1]), row, _course, ground)
 	for k: int in lots:
 		_piece(self, lots[k], material, "Street")
+	for k: int in rows:
+		_piece(self, rows[k], material, "House")
 	things = RaceThings.new()
 	things.name = "RaceThings"
 	add_child(things)
@@ -203,8 +206,8 @@ static func _at(p: Array) -> Vector2:
 	return Vector2(p[0], p[1])
 
 
-func _lot(lots: Dictionary[int, SurfaceTool], m: float) -> SurfaceTool:
-	var k := int(m / STREET_RUN)
+func _lot(lots: Dictionary[int, SurfaceTool], m: float, run := STREET_RUN) -> SurfaceTool:
+	var k := int(m / run)
 	if not lots.has(k):
 		lots[k] = _begin()
 	return lots[k]

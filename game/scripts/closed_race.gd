@@ -581,6 +581,8 @@ func _race_frame(dt: float) -> void:
 	race_t += dt
 	session.plan_tick(false)
 	session.advance(race_t)
+	if bot and _ghost_racer != null and _ghost_racer.home and _ghost.arrived:
+		session.roll_on(_ghost_racer)  # over the line, as the rivals go
 	match session.drive(me, car.global_position):
 		"gate":
 			hud.cue("checkpoint")
