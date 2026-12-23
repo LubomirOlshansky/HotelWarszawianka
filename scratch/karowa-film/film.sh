@@ -10,6 +10,7 @@ ROOT=$PWD; OUT=$ROOT/build/clips; F=$OUT/karowa.frames; GODOT=${GODOT:-godot}
 [[ -f $ROOT/game/data/still_reels/karowa.json ]] || { print "run me from the film checkout"; exit 2; }
 [[ ! -e $ROOT/game/override.cfg ]] || { print "game/override.cfg exists, move it away first"; exit 2; }
 LOOP=${LOOP:-733} FADE=${FADE:-15} HEAD=${HEAD:-120}        # frames: the loop, the seam's crossfade, the lead-in that is dropped
+OPEN=${OPEN:-1.5}        # the loop second the file opens on: the red car is on the bridge
 mkdir -p $OUT
 if [[ $1 == bake ]]; then
 	[[ -f game/map/lod2.bin && -f game/map/terrain.json ]] || python3 -I tools/map_pack.py fetch
@@ -22,7 +23,7 @@ if [[ $1 == bake ]]; then
 fi
 case $1 in
 	still) start=$(( 12.0 - HEAD / 30.0 )); total=$((HEAD + 2)) ;;
-	take) start=$(( (LOOP - HEAD) / 30.0 )); total=$((HEAD + LOOP + FADE + 2)) ;;   # the lead-in ends as the loop begins again
+	take) start=$(( (LOOP - HEAD) / 30.0 + OPEN )); total=$((HEAD + LOOP + FADE + 2)) ;;   # the lead-in ends at second OPEN of the next round
 	*) print "bake, still or take"; exit 2 ;;
 esac
 python3 -I tools/safe_rm.py --root $OUT --mkdir $F
