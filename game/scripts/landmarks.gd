@@ -1820,6 +1820,12 @@ const INFO := {
 	"neofilologii": ["Dom Kupców",
 			"Dawna Neofilologia UW pod rzędami lukarn przy Oboźnej.",
 			"Former modern languages faculty under the dormers on Oboźna."],
+	"karowa_20": ["Karowa 20",
+			"Kremowy sąsiad Bristolu: wysokie okna za kratami i półkola nad nimi.",
+			"The Bristol's cream neighbour: tall barred windows under half-round lights."],
+	"karowa_14_16": ["Karowa 14/16",
+			"Jasny kamienny dom z balkonikami nad zakrętem Karowej.",
+			"Pale stone flats with little balconies over Karowa's bend."],
 	"socjologii": ["Wydział Socjologii",
 			"Pięć osi okien od Karowej i dziedziniec między skrzydłami.",
 			"Five window bays on Karowa and a court between the wings."],
@@ -2386,6 +2392,10 @@ static func tower_colour(key: String, fallback: Color) -> Color:
 		return CP_RED
 	if key == "karowa18a":
 		return KR_TAN
+	if key == "karowa_20":
+		return Color("#d8d0bd")
+	if key == "karowa_14_16":
+		return Color("#c3bcab")
 	if key == "florian":
 		return FL_BRICK
 	if key == "mpw":
@@ -2758,6 +2768,8 @@ func _find_sites() -> void:
 	_run(&"_find_kozia9", [])
 	_run(&"_find_karowa18a", [])
 	_run(&"_find_socjologii", [])
+	_run(&"_find_karowa20", [])
+	_run(&"_find_karowa14", [])
 	_run(&"_find_pth_higieniczne", [])
 	# Row 205: named outlines and court ranges from the whole map or the sector index.
 	_run(&"_find_opera_kameralna", [_landmark(INFO["opera_kameralna"][0])])
@@ -4008,6 +4020,10 @@ func build(surface, near := Rect2(), only := "") -> void:
 				_run(&"_build_neofilologii", [s])
 			"socjologii":
 				_run(&"_build_socjologii", [s])
+			"karowa_20":
+				_run(&"_build_karowa20", [s])
+			"karowa_14_16":
+				_run(&"_build_karowa14", [s])
 			"centrum_informatyczne_uw":
 				_run(&"_build_centrum_informatyczne_uw", [s])
 			"uw_kampus":

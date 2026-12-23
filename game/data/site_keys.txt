@@ -613,6 +613,8 @@ kancelaria_senatu
 kancelaria_wum
 karmelici
 karowa18a
+karowa_14_16
+karowa_20
 karskich
 katakumby
 kaw
