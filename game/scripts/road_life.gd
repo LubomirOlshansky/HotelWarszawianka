@@ -109,8 +109,9 @@ const ELKA_BUBBLE := Color("#5b9bf0")
 ## The stall: seconds between two looks for a light, when the player gets there (s), the Elka's middle before
 ## the stop line and the free lane it needs behind and before it (m), how near the player must be to see it
 ## (m), its hops, the seconds from one to the next and of one hop, the hop's speed (m/s), and how long it may
-## wait for the player, and how far he may have come away from it again (m), before it is let go.
+## wait for the player, and how far he may have come away from it again (m), before it is let go. `STALL_ON` false: no Elka stalls but --elka=stall's.
 const STALL := &"elka_stall"
+const STALL_ON := true
 const STALL_LOOK := 3.0
 const STALL_ARRIVAL := Vector2(5.0, 14.0)
 const STALL_LINE := 6.0
@@ -926,7 +927,7 @@ func _stall_step(dt: float, v: Array) -> void:
 			or bool(v[2]) or car == null or _quiet():
 		return
 	_stall_wait = STALL_LOOK
-	if not _stall_now and (float(v[1]) / 3.6 < Rules.PACING_SPEED or not _recency.rested(STALL) \
+	if not _stall_now and (not STALL_ON or float(v[1]) / 3.6 < Rules.PACING_SPEED or not _recency.rested(STALL) \
 			or not Rules.room_for(false, _recency, Rules.ask(peers))):
 		return
 	_stall_place(v)
