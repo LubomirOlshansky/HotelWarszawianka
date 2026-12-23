@@ -1269,6 +1269,43 @@
         ]
       ],
       "bollards_beside": "carriageway, parked car, kerb"
+    },
+    "karowa_garden": {
+      "source": "3D Tiles top and orbit views 2026-12-22 (refs local): the walled convent kitchen garden (Wizytki, Karowa) has no gate to the street and its inner path grid is the garden's own beds; visitor access to the convent gardens is limited (kb.pl 2026). The footways are removed so the city life does not walk pedestrians through a private garden; the walled house at (-411,-886) is a cream house under a dark slate hipped roof.",
+      "remove_paths": [
+        [
+          -412.9,
+          -885.0
+        ],
+        [
+          -369.9,
+          -859.3
+        ],
+        [
+          -380.7,
+          -850.5
+        ],
+        [
+          -377.7,
+          -904.5
+        ],
+        [
+          -359.4,
+          -888.7
+        ],
+        [
+          -415.6,
+          -888.6
+        ]
+      ],
+      "building_colours": [
+        [
+          -410.7,
+          -886.2,
+          "#e4dccb",
+          "#4a4d52"
+        ]
+      ]
     }
   },
   "items": {
