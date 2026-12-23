@@ -100,12 +100,18 @@ func _check_glass_transport() -> PackedStringArray:
 	var baked_mat := loaded.mesh.surface_get_material(0) as ShaderMaterial
 	var forced := GpuQuirks.forced
 	GpuQuirks.forced = true
-	GpuQuirks.apply_prebuilt_shaders(baked_mat)
+	var ground := ShaderMaterial.new()
+	ground.shader = load(GpuQuirks.GROUND) as Shader
+	var ground_uniforms := ground.shader.get_shader_uniform_list()
+	GpuQuirks.apply_prebuilt_shaders(baked_mat, ground)
+	var old_paths := baked_mat.shader.resource_path == GpuQuirks.OLD_BUILDING and ground.shader.resource_path == GpuQuirks.OLD_GROUND
 	GpuQuirks.forced = forced
 	var baked := loaded.mesh.surface_get_arrays(0)
 	var swapped := baked_mat.shader.code.contains(GpuQuirks.BUILDING_LITE_MODE)
 	var lite_uniforms := baked_mat.shader.get_shader_uniform_list()
 	loaded.free()
+	if not old_paths or ground_uniforms.is_empty() or ground.shader.get_shader_uniform_list() != ground_uniforms:
+		return ["an old Adreno must draw shaders/old_adreno's ground and building, with today's material inputs (gpu_quirks.gd)"]
 	if lite_uniforms != full_uniforms:
 		return ["lite building shader did not compile with the full shader's material inputs"]
 	if not swapped or baked != arrays or not _glass_ids_match(baked):

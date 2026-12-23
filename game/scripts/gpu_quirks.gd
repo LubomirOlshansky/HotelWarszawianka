@@ -53,10 +53,8 @@ static func is_old_adreno(adapter: String) -> bool:
 	return m != null and int(m.get_string(1)) < 7
 
 
-## The buildings' shader for this GPU: building.gdshader, or its lite copy (made once from the
-## same code, so the two never drift apart).
-## The prebuilt city's baked material keeps its surfaces; only its shader follows the adapter
-## (the lite copy on the GPUs that need it). main.gd calls this when it opens the streamed city.
+## The prebuilt city's baked materials keep their surfaces; only their shaders follow the adapter
+## (the old copies on the GPUs that need them). main.gd calls this when it opens the streamed city.
 static func apply_prebuilt_shaders(building: ShaderMaterial, ground: ShaderMaterial = null) -> void:
 	if lite() and building.shader != null and building.shader.resource_path == BUILDING:
 		building.shader = building_shader()
@@ -69,10 +67,13 @@ static func ground_shader() -> Shader:
 	return load(OLD_GROUND if lite() else GROUND) as Shader
 
 
+## The buildings' shader for this GPU.
 static func building_shader() -> Shader:
 	return load(OLD_BUILDING if lite() else BUILDING) as Shader
 
 
+## Today's building.gdshader as a lite copy: not drawn while OLD_BUILDING is, but kept within the budget
+## by check_shader_budget.gd, so an old Adreno can move to it once its driver links it again.
 ## Keep the lite render mode and strip the full-only blocks before shader compilation.
 static func lite_code(code: String) -> String:
 	if not code.contains(BUILDING_MODE):
