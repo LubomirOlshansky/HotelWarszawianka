@@ -134,6 +134,8 @@ const AUTO_OFF_ON := [["Auto", "Auto"], ON_OFF[0], ON_OFF[1]]
 const RIVALS := [["Luzik", "Easier"], ["Normalnie", "Normal"], ["Ostro", "Harder"]]
 ## F 2026-11-17: DEV's camera view (settings.gd `camera_view`).
 const CAMERA_VIEW := [["Normalny", "Normal"], ["Z góry", "Top"], ["Z lotu", "Aerial"], ["Rising", "Rising"], ["Top+", "Top+"]]
+## F 2026-12-22: DEV's street-level views (eye_view.gd `pick`): off, behind the car, from inside it.
+const STREET_CAM := [ON_OFF[0], ["Za autem", "Behind"], ["Z kabiny", "Inside"]]
 ## grades.gd SETTING, in its order.
 const GRADE := [["Natura", "Natural"], ["Neon", "Neon"], ["Klasyk", "Classic"], ["Taco", "Taco"]]
 ## F (2026-11-07): the camera's angle over the ground (30° the default); 2026-11-24 a fourth choice,
@@ -373,6 +375,15 @@ func _build() -> void:
 	_game_action(_new_game_button)
 	_new_game_button.pressed.connect(_on_new_game_pressed)
 	rescue.add_child(_new_game_button)
+	# Android safety (2026-12-22): a NEW GAME taken by mistake can be undone (wallet.gd `restore_previous`);
+	# the row shows only while a previous game is kept.
+	var previous := _say_words("previous_game")
+	_previous_button = _word_button(previous[0], previous[1])
+	_previous_button.name = "previous_game"
+	_game_action(_previous_button)
+	_previous_button.pressed.connect(_on_previous_pressed)
+	_previous_button.visible = false
+	drive[0].add_child(_previous_button)
 
 	_heading(drive[0], "Sterowanie", "Controls")
 	_segments(drive[0], "pads", PADS)
@@ -870,16 +881,19 @@ func _dev_page(body: Control) -> Control:
 	_heading(drive[7], "Strojenie: nitro", "Tuning: nitro")
 	_steps(drive[7], "feel_nitro", FeelTune.options("feel_nitro"), 200.0)
 	# F 2026-12-13 (the controls + camera plan, "I like the idea"): „Czucie jazdy", the first phone
-	# trial of four Classic-driving changes, one by one and together (feel_tune.gd TRIAL; session only).
+	# trial of the Classic-driving changes, one by one and together (feel_tune.gd TRIAL; session only).
 	_heading(drive[8], "Czucie jazdy", "Driving feel")
 	_steps(drive[8], "feel_trial", FeelTune.options("feel_trial"), 420.0)
 	# KAMERA
-	var cam := _cells(_dev_sections[1], [2, 2])
-	_heading(cam[0], "Kamera za autem", "Camera follows the car")
-	_segments(cam[0], "camera", CAMERA)
+	var cam := _cells(_dev_sections[1], [1, 2, 2])
+	# F 2026-12-22: the low chase behind the car and the driver's own view, to try (eye_view.gd).
+	_heading(cam[0], "Widok z ulicy (test)", "Street view (test)")
+	_segments(cam[0], "street_cam", STREET_CAM)
+	_heading(cam[1], "Kamera za autem", "Camera follows the car")
+	_segments(cam[1], "camera", CAMERA)
 	# F 2026-11-17: the camera view (follow_camera.gd VIEW_*): the game's, top-down, aerial.
-	_heading(cam[1], "Widok kamery", "Camera view")
-	_segments(cam[1], "camera_view", CAMERA_VIEW)
+	_heading(cam[2], "Widok kamery", "Camera view")
+	_segments(cam[2], "camera_view", CAMERA_VIEW)
 	# F 2026-12-03 ("a slider from almost 0 degrees to the top view, to try the options"): the camera's
 	# angle in 5° steps (follow_camera.gd TEST_PITCHES, then top-down) and the see-through window's
 	# size round the car (GHOST_SCALES), to find the view where a car behind a wall stays readable.
@@ -887,13 +901,13 @@ func _dev_page(body: Control) -> Control:
 	for a: float in FollowCamera.TEST_PITCHES:
 		angles.append(["%d°" % roundi(a), "%d°" % roundi(a)])
 	angles.append(["Z góry", "Top"])
-	_heading(cam[2], "Kąt kamery (test)", "Camera angle (test)")
-	_steps(cam[2], "dev_pitch", angles, 200.0)  # 200 pt fits a cell on a 375 pt phone (as traffic)
+	_heading(cam[3], "Kąt kamery (test)", "Camera angle (test)")
+	_steps(cam[3], "dev_pitch", angles, 200.0)  # 200 pt fits a cell on a 375 pt phone (as traffic)
 	var windows: Array = []
 	for s: float in FollowCamera.GHOST_SCALES:
 		windows.append(["×%s" % str(s), "×%s" % str(s)])
-	_heading(cam[3], "Okno przez budynki (test)", "See-through window (test)")
-	_steps(cam[3], "ghost", windows, 200.0)
+	_heading(cam[4], "Okno przez budynki (test)", "See-through window (test)")
+	_steps(cam[4], "ghost", windows, 200.0)
 	# WYGLĄD
 	var look := _cells(_dev_sections[2], [1, 1, 1])
 	# Settings redesign step 3 (F 2026-11-23): the time of day (the game runs its own clock, F
@@ -1243,6 +1257,7 @@ func sync(state: Dictionary) -> void:
 		return
 	_where = str(state.get("where", _where))
 	_state = state.duplicate()
+	_previous_button.visible = bool(state.get("previous", false))
 	var scheme := int(state.get("controls", 1))  # Classic, the default (settings.gd DEFAULT_CONTROLS)
 	var follow := bool(state.get("follow", scheme != 2))
 	var values := state.duplicate()
@@ -1292,9 +1307,10 @@ func stats_save_notice(saved: bool) -> void:
 
 
 ## Keep the settings open with the reason the requested restart did not happen.
-func new_game_failed() -> void:
+func new_game_failed(back := false) -> void:
 	if _built:
-		_subtitle.text = Lang.pick("Nie zapisano nowej gry", "Could not start a new game")
+		var failed := _say_words("previous_game_failed")
+		_subtitle.text = Lang.pick(failed[0], failed[1]) if back else Lang.pick("Nie zapisano nowej gry", "Could not start a new game")
 		_fit()
 
 
@@ -1535,6 +1551,32 @@ func _on_new_game_pressed() -> void:
 	changed.emit("new_game", 1)
 
 
+var _previous_button: Button
+var _previous_armed := false
+
+
+## The first tap asks, the second (within 4 s) swaps this game for the one NEW GAME replaced.
+func _on_previous_pressed() -> void:
+	if not _previous_armed:
+		_previous_armed = true
+		_confirm_gen += 1
+		var sure := _say_words("previous_game_sure")
+		_set_word_button(_previous_button, sure[0], sure[1])
+		get_tree().create_timer(4.0).timeout.connect(_disarm_previous.bind(_confirm_gen))
+		return
+	_disarm_confirms()
+	changed.emit("previous_game", 1)
+
+
+func _disarm_previous(gen: int = -1) -> void:
+	if gen >= 0 and gen != _confirm_gen:
+		return
+	_previous_armed = false
+	if is_instance_valid(_previous_button):
+		var words := _say_words("previous_game")
+		_set_word_button(_previous_button, words[0], words[1])
+
+
 ## Step 5: the first tap asks, the second (within 4 s) restores the defaults.
 func _on_defaults_pressed() -> void:
 	if not _defaults_armed:
@@ -1566,11 +1608,12 @@ func _disarm_new_game(gen: int = -1) -> void:
 			_set_word_button(_new_game_button, "NOWA GRA", "NEW GAME")
 
 
-## Both two-tap confirms go back to their first state: on close and on rebuild a destructive
+## Every two-tap confirm goes back to its first state: on close and on rebuild a destructive
 ## button must never wait armed for a tap the player does not expect.
 func _disarm_confirms() -> void:
 	_confirm_gen += 1
 	_disarm_new_game()
+	_disarm_previous()
 	_disarm_defaults()
 
 

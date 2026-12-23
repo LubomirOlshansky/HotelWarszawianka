@@ -64,6 +64,7 @@ same PR (a short row moves under "Replaced" with one line on why).
 | [ADR-0049](decisions/0049-street-furniture-catalogue.md) | Street furniture comes from one catalogue and one factory, with declared head sockets | graphics | 2026-12-21 | proposed (lands with #1806) |
 | [ADR-0050](decisions/0050-shared-route-ahead.md) | Street encounters read one route-ahead geometry owner | city | 2026-12-21 | proposed (lands with #1816) |
 | [ADR-0051](decisions/0051-glass-ledger-and-glass-mode.md) | One glass profile ledger, and a glass_mode global per tier | graphics | 2026-12-21 | accepted |
+| [ADR-0052](decisions/0052-android-backs-up-the-save-only.md) | Android backs up the save and the settings, by an include list | platform | 2026-12-22 | proposed (lands with #1859) |
 
 ## In force (short rows, 2026-11-11 to 2026-11-26)
 

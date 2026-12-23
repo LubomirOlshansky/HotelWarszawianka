@@ -160,6 +160,16 @@ both flights' feet and the fountain in the ground's 2 m (1 m at the fountain and
 instead of the 10 m grid, which is what removes the 1.4 m mound over the doors. Loaded once with the sector;
 one mesh in the existing ground piece, nothing is duplicated or baked twice.
 
+2026-12-22, missing real buildings (PR #1900): s_-3_3 1047620 (Nowowiejska 37A, +10.6 % against a
+fresh bake of main d9c77f9) and s_4_-5 525050 (Kawęczyńska 16A tram depot, +17.7 %) recorded in bytes
+only; nodes and pieces equal main's bake in every sector, so no new draw calls. The two sites' walls,
+windows and roofs join the sector's existing landmark meshes.
+
+2026-12-23, Dworzec Wileński (PR #1938): s_1_-5 recorded in bytes only, 3169246 (up from 2832540, +12 %,
+CI's own bake). Galeria Wileńska's west end in its real tiers, the block at Cyryla i Metodego 4 and the
+metro's glass entrances join the sector's existing landmark and prop meshes, so no new nodes or pieces;
+the view at the crossing went from 134 to 136 draw calls.
+
 Usage:
   python3 -I tools/check_sector_weight.py              compare (exit 0 OK, 1 heavier/new, 2 no bake)
   python3 -I tools/check_sector_weight.py --record     write the bake's numbers as the new record

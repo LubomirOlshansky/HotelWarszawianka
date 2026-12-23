@@ -59,6 +59,8 @@ const SCRAPE_EVERY := 0.07
 var _scrape_wait := 0.0
 ## Loop 2a: pinned twice within a few seconds; the game moves the car to a free spot.
 signal stuck
+## Roadside assistance put the car back on a road, from a wall or out of the water (main.gd emits it).
+signal towed
 ## G13b: the nitro just lit (sfx whoosh, a buzz in main.gd).
 signal nitro_started
 ## G17 (2026-11-02): jammed among traffic cars for JAM_TIME s (never fixed walls); the game tows it.
@@ -208,18 +210,21 @@ var tune := {}
 const TUNE_LAT := 1.174
 const TUNE_STEER := 0.6
 const TUNE_UNWIND := 0.5
-## DEV „Czucie jazdy" release (feel_tune.gd TRIAL, F 2026-12-13; Classic only, drive_controls.gd sets
-## `quick_release`): the thumb's wheel lets go to the centre in TRIAL_LET of its turn-in time and eases a
-## same-side lock in TRIAL_EASE of it (stock 60 -> 40 / 45 ms; the reversal keeps TUNE_UNWIND). Shares,
-## so each car's own wheel time stays its own.
-const TRIAL_LET := 2.0 / 3.0
-const TRIAL_EASE := 0.75
+## The quick release (tried in DEV from 2026-12-13, the game's since F 2026-12-22; Classic only,
+## drive_controls.gd sets `quick_release`): the thumb's wheel lets go to the centre in RELEASE_LET of its
+## turn-in time and eases a same-side lock in RELEASE_EASE of it (stock 60 -> 40 / 45 ms; the reversal
+## keeps TUNE_UNWIND). Shares, so each car's own wheel time stays its own.
+const RELEASE_LET := 2.0 / 3.0
+const RELEASE_EASE := 0.75
 var quick_release := false
 ## `tune.nitro`: a 2.0 s burn, +2.8 m/s² of extra pull (the design said 2.4; that gave only +10 km/h) that fades to the boosted top, +8 % top.
 const TUNE_NITRO_BURN := 2.0
 const TUNE_NITRO_KICK := 2.8
 const TUNE_NITRO_TOP := 1.08
 var grip_mult := 1.0
+## Mirek's tyres on the turn itself (upgrades.gd PARTS `turn`): grip alone only ends a slide sooner, so three
+## levels left the turning circle as it was. On `turn_pull` in every handling; slow turns keep `turn_cap`.
+var turn_mult := 1.0
 ## C1a (F 2026-11-27: "a few different cars at Mirek's, each drives its own way"): the car's own
 ## feel on top of the slider and the tuning (upgrades.gd CARS `feel`, all 1.0 for the hatch):
 ## `turn` the turning (turn limit, sideways pull, pivot), `steer` the steering's lag (more is
@@ -526,6 +531,7 @@ var _pin_at := Vector2.ZERO
 var _last_unstick := -100.0
 var _clock := 0.0
 var _body: Node3D
+var _film: Node3D = null
 ## F 2026-11-27: the TT's active spoiler (models.gd tt_spoiler), up above SPOILER_UP m/s, down
 ## below SPOILER_DOWN (the real one's two speeds, scaled to the game's), sliding in between.
 var _spoiler: MeshInstance3D
@@ -630,6 +636,8 @@ func _apply_brake_lights() -> void:
 	for m in _tails:
 		m.emission_energy_multiplier = energy
 	_night_beams.set_instance_shader_parameter(&"braking", float(brakes_on))
+	if _film != null:
+		_film.set_brake(float(brakes_on))
 
 
 ## Fit the streaks to the current model's rear lamps on the same surface as the fan.
@@ -853,7 +861,7 @@ func _step(dt: float) -> void:
 		# its gain and damping were tuned on (quicker, it overshoots a tight yard by 2.5 m).
 		var k := TUNE_UNWIND if steer_now * s < 0.0 else 1.0
 		if quick_release and steer_now * s >= 0.0 and absf(s) < absf(steer_now):
-			k = TRIAL_LET if absf(s) < 0.01 else TRIAL_EASE
+			k = RELEASE_LET if absf(s) < 0.01 else RELEASE_EASE
 		st *= TUNE_STEER * k
 	steer_now = lerpf(steer_now, clampf(s, -1.0, 1.0), 1.0 - exp(-dt / st))
 	var yaw := steer_now * max_turn(absf(speed), maxf(gas, throttle)) * backwards
@@ -1683,7 +1691,7 @@ func _apply_handling() -> void:
 	# as the slider lets it slide at all (b.y), so the calm half stays planted in every car.
 	var tf := float(feel.get("turn", 1.0))
 	turn_cap *= tf
-	turn_pull *= tf
+	turn_pull *= tf * turn_mult
 	pivot *= tf
 	steer_time *= float(feel.get("steer", 1.0))
 	onset = clampf(onset * float(feel.get("onset", 1.0)), 0.05, 1.0)
@@ -1928,12 +1936,19 @@ func set_feel(f: Dictionary) -> void:
 
 ## G13: the shop's tuning (upgrades.gd `stats`): multipliers on top speed, pull and grip. Grip goes
 ## on the handling profile's numbers (Cruise or Sport still decides how the car steers).
-func set_tuning(top: float, pull: float, grip_x: float, high := 1.0) -> void:
+func set_tuning(top: float, pull: float, grip_x: float, high := 1.0, turn_x := 1.0) -> void:
 	top_mult = top
 	accel_mult = pull
 	_high_tune = high
 	grip_mult = grip_x
+	turn_mult = turn_x
 	_apply_handling()
+
+
+## How much harder than the plain hatch this car corners (its own `feel.turn` and the tyres). The jobs that
+## mind a fast corner (rides.gd, jobs.gd) divide by it, or a better car would cost stars and jars.
+func corner_share() -> float:
+	return maxf(float(feel.get("turn", 1.0)) * turn_mult, 1.0)
 
 
 ## The DEV „Strojenie jazdy" tuning (see `tune`; feel_tune.gd): {} puts today's car back.
@@ -1956,8 +1971,28 @@ func set_model(id: String) -> void:
 		(_body.get_child(2) as MeshInstance3D).mesh = m[2]
 		_fit_night_beams(m[2])
 		_fit_spoiler(_body)
+		_fit_film()
 	if _neon_pad != null:
 		_neon_pad.visible = neon and model != "bike"  # no underglow under the ROWERILO bike
+
+
+## Videos only (--film-car): film_car.gd's close-up Bolonez over the game's own body, which stays
+## hidden under it and keeps lending the beams and lamps their shapes.
+func _fit_film() -> void:
+	if not Models.film_body and _film == null:
+		return
+	# An exported game leaves film_car.gd out (export_presets.cfg): it films from the project only.
+	var want := Models.film_body and model == "bolonez" and ResourceLoader.exists("res://scripts/film_car.gd")
+	if want and _film == null:
+		_film = (load("res://scripts/film_car.gd") as GDScript).make(paint, paint_glow)
+		_body.add_child(_film)
+	elif not want and _film != null:
+		_film.queue_free()
+		_film = null
+	elif want:
+		_film.set_paint(paint, paint_glow)
+	for i in 3:
+		(_body.get_child(i) as MeshInstance3D).visible = not want
 
 
 func _kind() -> String:
@@ -2349,6 +2384,16 @@ func _forward() -> Vector3:
 	return f.normalized()
 
 
+## The body's node (it leans and dips on its springs): eye_view.gd seats the driver's view in it.
+func inside() -> Node3D:
+	return _body
+
+
+## The driver's view draws its own cabin and bonnet (cabin.gd): the body then only throws its shadow.
+func hide_body(on: bool) -> void:
+	_body_mesh.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_SHADOWS_ONLY if on else GeometryInstance3D.SHADOW_CASTING_SETTING_ON
+
+
 func _make_body() -> Node3D:
 	# A small retro hatchback with twin racing stripes. The front is -Z. Loop 2b: one mesh
 	# with vertex colours (one draw call; it was 14 boxes, 14 materials) and each lamp pair
@@ -2413,6 +2458,7 @@ func set_paint(body: Color, stripes: Color, body_glow := HERO_PAINT, stripes_glo
 				Models.fin(stripe, Models.HERO, stripe_glow), _kind(), wing)[0]
 		if _body != null:
 			_fit_spoiler(_body)
+			_fit_film()
 
 
 ## G13b: two flames out of the tail, orange fading to a transparent blue-white tip, drawn like the

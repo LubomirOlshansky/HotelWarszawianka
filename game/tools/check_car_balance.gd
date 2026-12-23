@@ -73,7 +73,7 @@ func _car(id: String, stage: int) -> Car:
 	var c := Upgrades.car(id)
 	var st := Upgrades.stats(id, {"engine": stage}, false)
 	car.set_feel(c.get("feel", {}))
-	car.set_tuning(float(st["top_mult"]), float(st["pull"]), float(st["grip"]), float(st["high"]))
+	car.set_tuning(float(st["top_mult"]), float(st["pull"]), float(st["grip"]), float(st["high"]), float(st["turn"]))
 	return car
 
 
@@ -143,6 +143,7 @@ func _init() -> void:
 		var t3: float = runs[1]["p98"][0] - runs[1][60][0]
 		_expect(t3 <= t0 * (1.0 - STAGE_GAIN), "%s: engine stage 3 cuts 60-to-top from %.2f to %.2f s (at least %d %%)" % [id, t0, t3, roundi(STAGE_GAIN * 100.0)])
 	_expect(is_equal_approx(Car.NITRO_TOP, 1.15), "the nitro's top is ×1.15 (F 2026-12-05)")
+	_tyres()
 	_racers()
 	_tune_presets()
 	_snow()
@@ -156,6 +157,67 @@ func _finish() -> void:
 	if _problems == 0:
 		print("check_car_balance: OK (%d cars × 2 stages: launch, reach, knee, stages, classes, sight at top and in nitro; DEV tuning presets; snow; the Realnie winter on the real car)" % Upgrades.CARS.size())
 	quit(0 if _problems == 0 else 1)
+
+
+## Mirek's tyres turn the car (whole-game audit 2026-12-21: three levels, 560 zł, left the turning circle as
+## it was). The circle really driven at full lock, slide included (car.gd `_grounded_grip` in Realnie), gets
+## smaller with every level, the first the most; at parking speed nothing changes. And a fast corner costs
+## no more for it: the sideways pull over `corner_share` stays the plain hatch's, in every car.
+func _tyres() -> void:
+	for realnie: bool in [false, true]:
+		var what := "Realnie" if realnie else "Classic"
+		for kmh: float in [50.0, 100.0]:
+			var last := INF
+			var said: Array[String] = []
+			for level in Upgrades.MAX_LEVEL + 1:
+				var r := _circle(level, realnie, kmh / 3.6)
+				said.append("%.1f" % r)
+				var most := last * (0.94 if level == 1 else 0.98)
+				_expect(level == 0 or r <= most, "tyres %d, %s, %.0f km/h: a %.1f m turn (%.1f before)" % [level, what, kmh, r, last])
+				last = r
+			print("tyres %s at %.0f km/h: %s m" % [what, kmh, " → ".join(said)])
+		var stock := _tyred("hatch", 0, realnie)
+		var worn := _tyred("hatch", Upgrades.MAX_LEVEL, realnie)
+		_expect(is_equal_approx(stock.max_turn(15.0 / 3.6, 1.0), worn.max_turn(15.0 / 3.6, 1.0)), "tyres, %s: a slow turn changed" % what)
+		var felt := 60.0 / 3.6 * stock.max_turn(60.0 / 3.6, 1.0)
+		for c: Dictionary in Upgrades.CARS:
+			var car := _tyred(str(c["id"]), Upgrades.MAX_LEVEL, realnie)
+			var lat := 60.0 / 3.6 * car.max_turn(60.0 / 3.6, 1.0) / car.corner_share()
+			_expect(lat <= felt + 0.01, "%s on level 3 tyres, %s: a corner feels like %.1f m/s² (hatch %.1f)" % [c["id"], what, lat, felt])
+			car.free()
+		stock.free()
+		worn.free()
+
+
+func _tyred(id: String, level: int, realnie: bool) -> Car:
+	var car: Car = Car.new()
+	var st := Upgrades.stats(id, {"tyres": level}, false)
+	car.set_feel(Upgrades.feel(id))
+	car.set_tuning(float(st["top_mult"]), float(st["pull"]), float(st["grip"]), float(st["high"]), float(st["turn"]))
+	car.set_character(0.65, realnie)
+	return car
+
+
+## The radius (m) of the hatch's circle at full lock and a steady `v` m/s, once it has settled.
+func _circle(level: int, realnie: bool, v: float) -> float:
+	var car := _tyred("hatch", level, realnie)
+	var dt := 1.0 / 120.0
+	var nose := 0.0
+	var vel := Vector3(0.0, 0.0, -v)
+	var turned := 0.0
+	var path := 0.0
+	for i in 480:
+		nose += car.max_turn(v, 1.0) * dt
+		var fwd := Vector3.FORWARD.rotated(Vector3.UP, nose)
+		var lateral := vel - fwd * vel.dot(fwd)
+		lateral = car._grounded_grip(lateral, 0.0, dt) if realnie else lateral * exp(-car.grip * dt)
+		var next := fwd * v + lateral
+		if i >= 240:
+			turned += absf(vel.signed_angle_to(next, Vector3.UP))
+			path += next.length() * dt
+		vel = next
+	car.free()
+	return path / turned
 
 
 ## The DEV „Strojenie jazdy" presets (feel_tune.gd) on the stock hatch.
@@ -197,13 +259,13 @@ func _tune_presets() -> void:
 	_expect(player.tune.is_empty(), "tuning: a run that starts puts today's car back")
 	kit.on = true
 	_expect(not FeelTune.pick(player, "feel_speed", 2, kit) and player.tune.is_empty(), "tuning: a row does nothing while an activity runs")
-	# DEV „Czucie jazdy" (F 2026-12-13): every step round trips, Together is all four parts, the speed
+	# DEV „Czucie jazdy" (F 2026-12-13): every step round trips, Together is every part, the speed
 	# rows keep the trial and the trial keeps the speed rows; refused while busy, cleared by a run.
 	kit.on = false
 	for i in FeelTune.TRIAL.size():
 		_expect(FeelTune.pick(player, "feel_trial", i, kit) and int(FeelTune.state(player)["feel_trial"]) == i
 				and FeelTune.trial.size() == (FeelTune.TRIAL[i][2] as Array).size(), "driving feel: step %d round trips" % i)
-	_expect(FeelTune.trial.has_all(["centre", "release", "arrows", "ahead"]), "driving feel: Together is all four changes")
+	_expect(FeelTune.trial.has_all(["arrows", "ahead"]), "driving feel: Together is every change")
 	_expect(FeelTune.pick(player, "feel_speed", 2, kit) and FeelTune.trial_step == FeelTune.TRIAL.size() - 1
 			and int(FeelTune.state(player)["feel_speed"]) == 2, "driving feel: the 0-100 row and the trial keep each other")
 	_expect(FeelTune.trial_of(0).is_empty(), "driving feel: step 0 is the game exactly")
