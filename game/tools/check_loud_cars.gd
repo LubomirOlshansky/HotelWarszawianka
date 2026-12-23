@@ -25,6 +25,9 @@ const Models := preload("res://scripts/models.gd")
 const LaneGraph := preload("res://scripts/lane_graph.gd")
 const Dialogue := preload("res://scripts/dialogue.gd")
 const Sfx := preload("res://scripts/sfx.gd")
+const Eggs := preload("res://scripts/eggs.gd")
+const Powisle := preload("res://scripts/promo_powisle.gd")
+const Pawilon := preload("res://scripts/promo_reel_pawilon.gd")
 const Fakes := preload("res://tools/fakes.gd")
 const BUBBLE := 70
 
@@ -47,6 +50,7 @@ func _run() -> void:
 	_check_lines(digest)
 	var map := Fakes.FlatMap.new()
 	root.add_child(map)
+	_check_taxi_consumers(map, digest)
 	var g := LaneGraph.new(data["graph"], map)
 	await _check_traffic(g, map, digest)
 	for c in root.get_children():
@@ -63,7 +67,7 @@ func _run() -> void:
 
 
 func _check_mesh(digest: PackedStringArray) -> void:
-	var m := Models.traffic_mesh(1)
+	var m := Models.traffic_mesh(1, false)
 	if m.get_surface_count() != 1:
 		problems.append("taxi family: %d surfaces (want 1)" % m.get_surface_count())
 	if m.surface_get_format(0) & Mesh.ARRAY_FORMAT_CUSTOM1 == 0:
@@ -79,6 +83,54 @@ func _check_mesh(digest: PackedStringArray) -> void:
 			problems.append("supercar paint %s is a reserved colour (red, orange, police blue)" % hex)
 	var n := (m.surface_get_arrays(0)[Mesh.ARRAY_VERTEX] as PackedVector3Array).size()
 	digest.append("taxi family 4 shapes, 1 surface, %d vertices" % n)
+
+
+func _check_taxi_consumers(map: Node3D, digest: PackedStringArray) -> void:
+	var old_widen := Models.InstanceBuffers.widen
+	var old_detail := Models.rich_road
+	Models.InstanceBuffers.widen = true
+	Models.rich_road = true
+	var lean := Models.traffic_mesh(1, false)
+	var rich := Models.traffic_mesh(1, true)
+	var browary := LoudCars.new()
+	root.add_child(browary)
+	browary.setup()
+	var meet := browary._meet.multimesh
+	var beams := (browary.get_node("CarMeetLights") as MultiMeshInstance3D).multimesh
+	var eggs := Eggs.new()
+	eggs.map = map
+	root.add_child(eggs)
+	eggs._build_gaulle_lawn()
+	var party := eggs._inner_mm
+	var powisle := Powisle.new()
+	root.add_child(powisle)
+	powisle._build_cast()
+	var city := (powisle._taxi.get_child(0) as MultiMeshInstance3D).multimesh
+	var pawilon := Pawilon.make(PackedStringArray(), map, map, null)
+	var wedge: MultiMesh = pawilon._super
+	if meet.mesh != lean or meet.instance_count != 7 or party.mesh != lean or party.instance_count != Eggs.INNER_TAXIS:
+		problems.append("Browary and Party House should stay lean when launched at rich detail")
+	if city.mesh != rich or wedge.mesh != rich or city.instance_count != 1 or wedge.instance_count != 1:
+		problems.append("Powiśle and Pawilon should each build one current-detail taxi-family slot")
+	var consumers := {"Browary cars": meet, "Browary beams": beams, "Party House": party,
+			"Powiśle": city, "Pawilon": wedge}
+	var can_read_colours := DisplayServer.get_name() != "headless"
+	for label: String in consumers:
+		var mm: MultiMesh = consumers[label]
+		if not mm.use_custom_data or not mm.use_colors:
+			problems.append("%s: Compatibility requires custom data and instance colours" % label)
+			continue
+		if can_read_colours:
+			for i in mm.instance_count:
+				if mm.get_instance_color(i) != Color.WHITE:
+					problems.append("%s: Compatibility slot %d must be white" % [label, i])
+	if not can_read_colours:
+		print("Compatibility instance-colour readback needs a renderer (headless MultiMesh storage is a stub)")
+	Models.InstanceBuffers.widen = old_widen
+	Models.rich_road = old_detail
+	for node: Node in [browary, eggs, powisle, pawilon]:
+		node.free()
+	digest.append("lean Browary and Party House; Powiśle and Pawilon taxi consumers")
 
 
 func _pts(flat: Array) -> PackedVector2Array:

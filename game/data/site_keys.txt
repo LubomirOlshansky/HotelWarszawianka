@@ -1498,6 +1498,7 @@ wise_point
 wiselka
 witos
 wizytki
+wk43
 wk_back_a
 wk_back_b
 wk_back_c
