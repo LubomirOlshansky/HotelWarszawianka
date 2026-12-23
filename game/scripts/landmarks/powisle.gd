@@ -185,7 +185,7 @@ func _build_eon41(_site: Dictionary) -> void:
 	kit_front(Vector2(410.3, -540.4), Vector2(447.2, -571.9))
 	for box: Array in [[20.0, 32.0, 3.0, 7.0, 2.4], [35.0, 39.0, 2.0, 6.0, 3.0], [8.0, 11.0, 4.0, 7.0, 1.6]]:
 		_kbox(box[0], box[1], box[2], box[3], g + EON_LOW - 0.1, g + EON_LOW + float(box[4]), EON_ROOF.lightened(0.25))
-	kit_front(Vector2(478.7, -532.2), Vector2(452.4, -565.6))
+	kit_front(Vector2(452.4, -565.6), Vector2(478.7, -532.2))
 	for box: Array in [[4.0, 14.0, 4.0, 8.0, 1.4], [19.0, 23.0, 3.0, 8.0, 2.2], [30.0, 33.0, 4.0, 7.0, 1.4]]:
 		_kbox(box[0], box[1], box[2], box[3], g + EON_LOW - 0.1, g + EON_LOW + float(box[4]), EON_ROOF.lightened(0.25))
 
