@@ -62,7 +62,8 @@ and then it has to be fast. "Train" below means one such build. The order of wor
    comparison replaces the single benches that pull requests still owe. Then a look on an iPhone,
    and F's 10 minutes of play.
 5. **Upload:** to the internal tracks (TestFlight internal, Play internal), on F's word for
-   this train. External testers and invites only on F's own word, always.
+   this train, asked for at the cut: with it `release.sh` runs once and F tries the same files the
+   testers get; without it the upload run repeats the bake and the gate. External testers and invites only on F's own word, always.
 6. **The release page:** `docs/releases/bNN.md` (template in `docs/releases/README.md`): commit,
    evidence, review accept, phones, upload, rows owed. It is the one place other threads read.
    Status goes there, not into thread messages.

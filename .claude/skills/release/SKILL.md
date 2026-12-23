@@ -13,6 +13,7 @@ The rules and the reasons are in `docs/build-train.md`, the store side and the k
 | F says | It allows | It does not allow |
 | --- | --- | --- |
 | "build", "cut it" | the branch, all checks, both apps built, phone runs for this build | any upload |
+| "internal is fine" (ask for it at the cut) | internal TestFlight and Play internal testing, straight after a green gate | the outside testers |
 | "upload" | internal TestFlight and Play internal testing | the outside testers |
 | "release", "send it to the testers" | `tools/release.sh --promote`: the same files to the outside testers | the mailing, the public stores |
 | "send the mailing" | that one mailing | anything else |
@@ -65,6 +66,15 @@ python3 -I tools/release_evidence.py --sha=FULL_SHA --branch=BRANCH   # verify a
 Don't wait for step 2 to prepare, but `release.sh` refuses to start until `verify` and `nightly` are green on
 the exact commit.
 
+**With F's yes to internal testing** (ask at the cut, not at the end) it is one run: gate, bake, both
+apps, internal upload, candidate. F then tries the very files the testers get, and only `--promote` is left:
+
+```zsh
+tools/release.sh --ref=origin/BRANCH --notes=/ABSOLUTE/DIR
+```
+
+Without that yes, three runs, and the last one repeats up to 2 hours of work after F says "upload":
+
 ```zsh
 A="--ref=origin/BRANCH --notes=/ABSOLUTE/DIR"
 tools/release.sh ${=A} --gate-only                                   # 1. folder, bake, local steps
@@ -91,11 +101,11 @@ One comparison replaces the single benches that pull requests still owe:
    view, loading. The test app only (`tools/export_android.sh --apk`, same commit), one throwaway run, then two a side alternating.
    Slower than the last build: find the change and switch it off or fix it.
 2. **An iPhone:** a look and a short drive. F's phone keeps F's save: install over it, never uninstall.
-3. **F plays 10 minutes** and says "upload".
+3. **F plays 10 minutes**, from internal testing when that upload is allowed, and gives the next word.
 
 ## 5. Upload
 
-On F's word: command 3. Today it repeats the bake and the local steps before it uploads, because only
+With F's internal yes the upload is already done: go to section 6. Otherwise, on F's word: command 3. Today it repeats the bake and the local steps before it uploads, because only
 a run with the gate becomes the candidate that can go to the testers. Tell F that this takes a while
 (docs/build-train.md section 4 has the fix). Afterwards tell F the two build numbers, and that they are in
 internal testing only. Never `--no-gate` for an upload that testers are meant to get.
