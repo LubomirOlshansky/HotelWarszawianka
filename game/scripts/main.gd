@@ -6143,8 +6143,7 @@ func _set_palace_lights(local: Dictionary) -> void:
 func _feed_life(pos: Vector3) -> void:
 	if traffic == null:
 		return
-	if traffic.body_upgrade_pending and absf(car.forward_speed) < Car.DETAIL_SWAP_SPEED:
-		traffic.refresh_body_detail(true)
+	traffic.refresh_body_detail(absf(car.forward_speed) < Car.DETAIL_SWAP_SPEED)  # a queued rich upgrade lands at a stop
 	var ground: Vector3 = car.global_position if not flying else Vector3(pos.x, map.ground_height(pos.x, pos.z), pos.z)
 	traffic.player_pos = ground
 	traffic.player_vel = car.vel if not flying else Vector3.ZERO

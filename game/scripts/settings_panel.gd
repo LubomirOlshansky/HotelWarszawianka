@@ -1547,8 +1547,8 @@ var _confirm_gen := 0
 ## NOWA GRA in the settings: the first tap asks, the second (within 4 s) wipes the save.
 func _on_new_game_pressed() -> void:
 	if not _new_game_armed:
+		_disarm_confirms()  # one confirm at a time: another's timer is stale once this one arms
 		_new_game_armed = true
-		_confirm_gen += 1
 		_set_word_button(_new_game_button, "NA PEWNO?", "SURE? TAP AGAIN")
 		get_tree().create_timer(4.0).timeout.connect(_disarm_new_game.bind(_confirm_gen))
 		return
@@ -1565,8 +1565,8 @@ var _previous_armed := false
 ## The first tap asks, the second (within 4 s) swaps this game for the one NEW GAME replaced.
 func _on_previous_pressed() -> void:
 	if not _previous_armed:
+		_disarm_confirms()  # one confirm at a time: another's timer is stale once this one arms
 		_previous_armed = true
-		_confirm_gen += 1
 		var sure := _say_words("previous_game_sure")
 		_set_word_button(_previous_button, sure[0], sure[1])
 		get_tree().create_timer(4.0).timeout.connect(_disarm_previous.bind(_confirm_gen))
@@ -1587,8 +1587,8 @@ func _disarm_previous(gen: int = -1) -> void:
 ## Step 5: the first tap asks, the second (within 4 s) restores the defaults.
 func _on_defaults_pressed() -> void:
 	if not _defaults_armed:
+		_disarm_confirms()  # one confirm at a time: another's timer is stale once this one arms
 		_defaults_armed = true
-		_confirm_gen += 1
 		_set_word_button(_defaults_button, "NA PEWNO?", "SURE? TAP AGAIN")
 		get_tree().create_timer(4.0).timeout.connect(_disarm_defaults.bind(_confirm_gen))
 		return
