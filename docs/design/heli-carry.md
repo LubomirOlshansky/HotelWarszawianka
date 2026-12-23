@@ -29,14 +29,16 @@ ground because they forgot ▲.
 ## 2. The cow: `game/scripts/cow_lift.gd` (story `cow`, an activity of the kit)
 
 1. **Start.** KROWA 2.0's founder, Sylwia, phones by the pacer's clock, or the player picks it in QUESTS. Only once
-   the helicopter is open (as Bartek's chapter): `shown`, `ready` and `ring()` all ask it.
+   the helicopter is open (as Bartek's chapter): `shown`, `ready` and `ring()` all ask it. **Its place** (F
+   2026-12-23): a friend's side mission, not a story chapter, in the HELIKOPTER group of QUESTS (`HELI_LINES`),
+   between ZLECENIA and WYŚCIGI, where every mission flown with a load stands. The group comes with the first one open.
 2. **The ask.** The bar's sign promises milk straight from the cow. An inspector comes today to see the
    cow. There is no cow: Mućka is on the Poniatówka beach and is not coming on foot.
 3. **Pickup.** The helicopter takes off, the ring is on the open sand (1204, -322), Mućka lies on a towel with
    sunglasses. The tow's own hook rule: low and slow over her for 0.8 s.
 4. **The flight**, 3.4 km over the river, past the Palace, about 2 minutes. She hangs in a padded harness,
    legs paddling, chewing. The status bar fills with the churn: MLEKO, then ŚMIETANKA (12), then MASŁO (25).
-   She and Sylwia talk; a wild swing has its own lines. She is never hurt or scared.
+   She says a short line at the lift, over the river, by the Palace and on a wild swing; no other talk (F: too much text). She is never hurt or scared.
 5. **Set-down** on the street corner by the zebra, 50 m from the bar's door: the one spot near it that neither
    the towers nor the square's trees hide from a helicopter coming from the river. No lane is blocked.
 6. **Result.** Milk 320 zł, cream 270, butter 220, +60 under 165 s, 30 respect. Three stars = gold.
@@ -50,7 +52,7 @@ tail), the beach towel, the rope and the ring.
 - `activity.gd`: `load_words()` (why the helicopter may not land) and `needs_heli()`; `activities.gd` asks the
   running one, and main.gd's landing block and helicopter hint ask the director.
 - Clock and hours in `pacing.json` "cow_lift"; words in `dialogue.json` group "cow_lift"; questline through
-  `story_def`; `quest_book.gd` icon row; flags `--cow=call|fly|carry|bar|0`, `--cow-log`.
+  `story_def`; `quest_book.gd` icon row and `HELI_LINES`; flags `--cow=call|fly|carry|bar|0`, `--cow-log`.
 - Checks: `check_sling.gd` (the rules, the real helicopter's flights, winch only in the ring, helicopter
   height untouched, walls) and `check_cow_lift.gd` (the whole run on the fakes; pickup and drop on the real
   map: dry, flat, clear of roofs). `check_ev_tow.gd` keeps its cases on the moved rules.

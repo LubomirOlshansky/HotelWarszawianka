@@ -24,6 +24,8 @@ const CowLift := preload("res://scripts/cow_lift.gd")
 const Storefronts := preload("res://scripts/storefronts.gd")
 
 const DT := 1.0 / 60.0
+const ASK_CHARS := 80
+const LINE_CHARS := 60
 const SCRATCH := "user://check_cow_lift.cfg"
 
 
@@ -70,21 +72,22 @@ func _run() -> void:
 func _words() -> void:
 	var d: Dictionary = JSON.parse_string(FileAccess.get_file_as_string("res://data/dialogue.json"))
 	var tags := {}
-	for g: String in ["cow_lift", "cow_lift_sylwia", "cow_lift_mucka"]:
+	for g: String in ["cow_lift", "cow_lift_mucka"]:
 		for l: Array in d.get(g, []):
 			tags[g + "/" + str((l[2] as Dictionary).get("only", "") if l.size() > 2 else "")] = true
 			_ok(str(l[0]) != "" and str(l[1]) != "" and str(l[0]).count("{") == str(l[1]).count("{"), "%s: both languages, the same blanks: %s" % [g, l[0]])
+			# F 2026-12-23: "too long a text". One breath for the ask, one glance for everything else.
+			var most := ASK_CHARS if str((l[2] as Dictionary).get("only", "")) == "offer_body" else LINE_CHARS
+			_ok(str(l[0]).length() <= most and str(l[1]).length() <= most, "%s: longer than %d letters: %s" % [g, most, l[1]])
 	var want := ["product_0", "product_1", "product_2"]
 	for n in 3:
 		want.append_array(["done_%d_title" % n, "done_%d_body" % n])
 	for m: RegExMatch in RegEx.create_from_string("\"(hint_[a-z]+)\"|_w\\(\"([a-z_]+)\"").search_all(FileAccess.get_file_as_string("res://scripts/cow_lift.gd")):
 		want.append(m.get_string(1) + m.get_string(2))
-	_ok(want.size() > 24, "the script's word tags were read (%d)" % want.size())
+	_ok(want.size() > 20, "the script's word tags were read (%d)" % want.size())
 	for t: String in want:
 		_ok(t in ["product_", "done_"] or tags.has("cow_lift/" + t), "dialogue.json cow_lift has no line tagged %s" % t)
-	for t: String in ["", "cream", "butter"]:
-		_ok(tags.has("cow_lift_sylwia/" + t), "Sylwia has no line for '%s'" % t)
-	for t: String in ["", "hello", "hook", "swing", "river", "palace", "bar"]:
+	for t: String in ["hook", "swing", "river", "palace", "bar"]:
 		_ok(tags.has("cow_lift_mucka/" + t), "Mućka has no line for '%s'" % t)
 
 
@@ -240,7 +243,7 @@ func _wild_run() -> void:
 	print("check_cow_lift: a wild flight: %s" % _cow.last)
 	_ok(_cow.last.get("product") == CowLift.Product.BUTTER and int(_cow.last.get("pay", 0)) >= 200 and _cow.result == Activity.Result.SILVER,
 			"weaving all the way is not paid butter: %s" % _cow.last)
-	_ok(_dialogue.count("cow_lift_mucka", "swing") > 0 and _dialogue.count("cow_lift_sylwia", "butter") == 1, "nobody says a word about the swinging")
+	_ok(_dialogue.count("cow_lift_mucka", "swing") > 0, "nobody says a word about the swinging")
 	_hud.press(0)
 
 
