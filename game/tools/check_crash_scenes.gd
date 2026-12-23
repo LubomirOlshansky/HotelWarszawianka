@@ -19,6 +19,8 @@ extends SceneTree
 ##   6. beside the kerb (pavement_scenes.gd): the parcels stand on a one-lane street, only where the whole
 ##      stage is free; every box ends inside it, flat on the ground, the walkers' gap open; the player's car
 ##      and the traffic send boxes flying, never through a wall; nothing is left after clear().
+##      The scooter stop and the clamp: everybody inside the stage, the turn only when watched, the clamp on
+##      the wheel, the car on the pavement in no lane; with no room for one kind the others get their try.
 ## Prints "check_crash_scenes: OK (...)" or the problems (exit 1).
 ##   godot --headless --path game --script res://tools/check_crash_scenes.gd [-- --verbose]
 
@@ -402,13 +404,15 @@ func _check_lines(digest: PackedStringArray) -> void:
 	for i in CrashScenes.PEOPLE.size():
 		if not by_tag.has(CrashScenes.PEOPLE[i][0]):
 			problems.append("crash_scene: no lines for person %d (%s)" % [i, CrashScenes.PEOPLE[i][0]])
-	var parcels := {}
-	for l: Array in all.get(Pavement.LINES, []):
-		_line_ok(Pavement.LINES, l, banned)
-		parcels[l[2]["only"]] = int(parcels.get(l[2]["only"], 0)) + 1
-	for tag: String in [Pavement.TALK_CARRY, Pavement.TALK_SPILT]:
-		if int(parcels.get(tag, 0)) < 3:
-			problems.append("%s: %d lines for %s (want 3+)" % [Pavement.LINES, int(parcels.get(tag, 0)), tag])
+	for kind: String in Pavement.KINDS:
+		var cast: Dictionary = Pavement.CAST[kind]
+		var said := {}
+		for l: Array in all.get(cast["lines"], []):
+			_line_ok(cast["lines"], l, banned)
+			said[l[2]["only"]] = int(said.get(l[2]["only"], 0)) + 1
+		for row: Array in cast["before"] + cast["after"]:
+			if int(said.get(row[1], 0)) < 3:
+				problems.append("%s: %d lines for %s (want 3+)" % [cast["lines"], int(said.get(row[1], 0)), row[1]])
 	var radio := 0
 	for l: Array in all.get("radio_host", []):
 		if l.size() > 2 and (l[2] as Dictionary).get("only", "") == CrashScenes.RADIO_TAG:
@@ -1389,6 +1393,89 @@ class BandWalkers extends Fakes.Walkers:
 		return footway and absf(p.y - (from + 3.2)) < 1.0 + margin
 
 
+## Step 3: the scooter stop and the clamp, on the right kerb and (one-way) on the left: whole figures inside the
+## stage, the turn only once somebody watches, the clamp on the car's wheel, the car in no lane, nothing left.
+func _check_city_guard(cs: CrashScenes, g: LaneGraph, traffic: Traffic, walkers: Node3D, left: bool,
+		digest: PackedStringArray) -> void:
+	var stage := cs.pavement
+	for kind: String in ["scooter_stop", "clamp"]:
+		var name := "%s (%s kerb)" % [kind, "left" if left else "right"]
+		var lay := Pavement.layout(g, 0, 500.0, left, kind)
+		var spot := {"e": 0, "lane": 0, "s0": 500.0 - Pavement.ALONG, "span": Pavement.ALONG * 2.0, "lay": lay,
+				"kind": kind, "route_generation": 0, "route_revision": 0}
+		var free: int = traffic._free_slots[Traffic.Kind.CAR].size()
+		cs._start_exposure(kind)
+		if not cs._place_prepared(spot, Vector2(440.0, 1.6), kind):
+			problems.append("%s: not placed" % name)
+			continue
+		var inside := func(p: Vector3, deep: float) -> bool:
+			var rel := Vector2(p.x, p.z) - (lay["kerb"] as Vector2)
+			var v := rel.dot(lay["out"])
+			return absf(rel.dot(lay["along"])) <= Pavement.ALONG and v >= 0.15 and v <= deep - 0.15
+		var stray := false
+		for i in 60 * 10:
+			stage.animate(1.0 / 60.0, Vector3(486.0, 0.0, 1.6), 8.0, false)
+			for k in walkers.scenes:
+				stray = stray or not inside.call(walkers.scenes[k], Pavement.STRIP)
+		if stage.beat != Pavement.Beat.WAIT:
+			problems.append("%s: played with nobody watching" % name)
+		var ran := false
+		for i in 60 * 12:
+			stage.animate(1.0 / 60.0, Vector3(486.0, 0.0, 1.6), 8.0, true)
+			for k in walkers.scenes:
+				var in_gap: bool = not inside.call(walkers.scenes[k], Pavement.STRIP)
+				ran = ran or in_gap
+				stray = stray or not inside.call(walkers.scenes[k], Pavement.STRIP + Pavement.GAP)
+				if in_gap and (kind != "clamp" or k != 1 or i > 60 * 6):
+					stray = true
+		if stray:
+			problems.append("%s: somebody left the stage, or stands in the walkers' gap" % name)
+		if stage.beat != Pavement.Beat.AFTER:
+			problems.append("%s: nothing happened in front of the player" % name)
+		if not stage.props.visible:
+			problems.append("%s: no prop to see" % name)
+		if kind == "clamp":
+			var d: Traffic.Driver = cs.scene["drivers"][0]
+			var held := Vector3(stage.props._buf[3], 0.0, stage.props._buf[11])
+			var fwd := Vector3(-sin(d.yaw), 0.0, -cos(d.yaw))
+			var rel := held - Vector3(d.pos.x, 0.0, d.pos.z)
+			if absf(rel.dot(fwd) - Pavement.CAR_AXLE) > 0.05 or absf(absf(rel.dot(fwd.cross(Vector3.UP))) - d.size.x * 0.5) > 0.1:
+				problems.append("%s: the clamp is not on a wheel (%s from the car)" % [name, rel])
+			if d.reg >= 0 or not traffic.lane_free(0, 0, 480.0, 520.0, 0.0):
+				problems.append("%s: the car on the pavement blocks the lane" % name)
+			for side: float in [-0.5, 0.5]:
+				for end: float in [-0.5, 0.5]:
+					var corner := d.pos + fwd * d.size.z * end + fwd.cross(Vector3.UP) * d.size.x * side
+					var v := (Vector2(corner.x, corner.z) - (lay["kerb"] as Vector2)).dot(lay["out"])
+					if v < 0.0 or v > Pavement.STRIP + 0.1:
+						problems.append("%s: the car's corner is %.2f m from the kerb" % [name, v])
+		cs.clear()
+		if stage.props.visible or not walkers.scenes.is_empty() or traffic._free_slots[Traffic.Kind.CAR].size() != free:
+			problems.append("%s: a cleared scene left its props, people or car" % name)
+	digest.append("stop and clamp %s" % ("left" if left else "right"))
+
+
+## Where a street has no room for a van, every kind beside the kerb gets its try once, then the draw again.
+func _check_beside_order(cs: CrashScenes) -> void:
+	cs.hour = func() -> float: return 12.0
+	var firsts := {}
+	for round_no in 40:
+		var tried := []
+		var kind := cs._kind_without_a_lane("delivery")
+		firsts[kind] = true
+		while not kind.is_empty() and tried.size() < 9:
+			tried.append(kind)
+			kind = cs._kind_without_a_lane(kind)
+		tried.sort()
+		var all := Pavement.KINDS.duplicate()
+		all.sort()
+		if tried != all:
+			problems.append("beside the kerb: tried %s of %s" % [tried, all])
+			return
+	if firsts.size() != Pavement.KINDS.size():
+		problems.append("beside the kerb: the same kinds always come first (%s)" % [firsts.keys()])
+
+
 func _check_parcels(map: Node3D, digest: PackedStringArray) -> void:
 	var made := _road(map)
 	var g: LaneGraph = made[0]
@@ -1472,22 +1559,22 @@ func _check_parcels(map: Node3D, digest: PackedStringArray) -> void:
 		var boxes: Array = soft.boxes.boxes
 		_scene_view(traffic, Vector3(500.0, 0.0, 0.0))
 		player[0] = Vector3(484.0, 0.0, 1.6)
-		if not cs._courier_visible(player[0]):
+		if not cs._lead_visible(player[0]):
 			problems.append("parcels: a courier in plain view is not seen")
 		in_sight[0] = false
-		if cs._courier_visible(player[0]):
+		if cs._lead_visible(player[0]):
 			problems.append("parcels: a courier behind the roofs counts as seen")
 		in_sight[0] = true
 		_scene_view(traffic, Vector3(9000.0, 0.0, 0.0))
 		for i in 60 * 10:
 			stage.animate(1.0 / 60.0, player[0], 8.0, false)
-		if stage.beat != Pavement.Beat.CARRY:
+		if stage.beat != Pavement.Beat.WAIT:
 			problems.append("parcels: the stack went over with nobody watching")
 		player[1] = 8.0
 		for i in 60 * 5:
 			stage.animate(1.0 / 60.0, player[0], 8.0, true)
 			soft.step(1.0 / 60.0)
-		if stage.beat != Pavement.Beat.SPILT:
+		if stage.beat != Pavement.Beat.AFTER:
 			problems.append("parcels: the stack never went over in front of the player")
 		var in_gutter := 0
 		for b: LooseBoxes.Box in boxes:
@@ -1501,7 +1588,7 @@ func _check_parcels(map: Node3D, digest: PackedStringArray) -> void:
 			in_gutter += int(across < 0.0)
 		if in_gutter < 2:
 			problems.append("parcels: %d boxes in the gutter, nothing to drive through" % in_gutter)
-		if stage.courier().z - kerb > Pavement.STRIP:
+		if stage.lead().z - kerb > Pavement.STRIP:
 			problems.append("parcels: the courier stands in the walkers' gap")
 
 		# The player's car along the kerb at 12 m/s, then a town car, then one box thrown at the wall.
@@ -1535,8 +1622,12 @@ func _check_parcels(map: Node3D, digest: PackedStringArray) -> void:
 		cs.clear()
 		if soft.boxes.active() or not walkers.scenes.is_empty():
 			problems.append("parcels: a cleared scene left boxes or its courier")
-	if Pavement.open(2.0) or not Pavement.open(11.0):
+	if Pavement.open("parcels", 2.0) or not Pavement.open("parcels", 11.0):
 		problems.append("parcels: couriers at night, or none by day")
+	for left: bool in [false, true]:
+		g.e_reverse[0] = -1
+		_check_city_guard(cs, g, traffic, walkers, left, digest)
+	_check_beside_order(cs)
 	wall.queue_free()
 	lamps.free()
 	soft.queue_free()
