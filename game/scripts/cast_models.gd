@@ -35,7 +35,7 @@ const GREY_HAIR := Color("#8d8b88")
 const GLASS := Color("#4f6b33")
 const SCREEN := Color("#bcd6f2")
 
-## Who can be cast. top: [style, colour] with style jacket, puffer, coat, hoodie or tee; legs: trousers'
+## Who can be cast. top: [style, colour] with style jacket, coat, hoodie or tee; legs: trousers'
 ## colour; skirt: a colour (then `legs` are the tights); hat: [kind, colour]; act: a gesture of `_act()`.
 const CAST := {
 	# The two who stopped the taxi: a traffic officer in a vest and a white cap, and the one who writes.
@@ -50,12 +50,12 @@ const CAST := {
 	"beer_teller": {"act": "tell", "top": ["jacket", Color("#4f6f95")], "shirt": Color("#e6e1d6"), "legs": BLACK, "shoes": RiderModels.WHITE, "bottle": 1, "size": 1.03},
 	"beer_laugher": {"act": "laugh", "top": ["hoodie", Color("#7c8a6a")], "legs": Color("#6d6557"), "shoes": RiderModels.WHITE, "bottle": 0, "hat": ["beanie", Color("#b5843a")], "skin": TAN, "size": 0.99, "fat": 1.15},
 	"beer_skirt": {"act": "sip", "top": ["jacket", BLACK], "shirt": Color("#c9b7b0"), "legs": Color("#2a2529"), "skirt": Color("#7d3546"), "shoes": BOOT, "bottle": 0, "hair": "bob", "hair_colour": RED_HAIR, "skin": PALE, "size": 0.94},
-	"smoker": {"act": "smoke", "top": ["puffer", Color("#5a3f52")], "legs": Color("#3d4148"), "shoes": RiderModels.WHITE, "cigarette": true, "hair": "bun", "size": 0.96},
-	"texter": {"act": "text", "top": ["puffer", Color("#a8793a")], "legs": JEANS, "shoes": RiderModels.WHITE, "phone": true, "skin": DARK_SKIN, "hair_colour": BLACK, "size": 1.0},
+	"smoker": {"act": "smoke", "top": ["jacket", Color("#5a3f52")], "scarf": Color("#c9b7a0"), "legs": Color("#3d4148"), "shoes": RiderModels.WHITE, "cigarette": true, "hair": "bun", "size": 0.96},
+	"texter": {"act": "text", "top": ["jacket", Color("#a8793a")], "shirt": Color("#e6e1d6"), "legs": JEANS, "shoes": RiderModels.WHITE, "phone": true, "skin": DARK_SKIN, "hair_colour": BLACK, "size": 1.0},
 	"filmer": {"act": "film", "top": ["hoodie", Color("#8f959c")], "legs": BLACK, "shoes": Color("#b4483a"), "phone": true, "hat": ["cap", Color("#30466b")], "size": 1.0},
 	"hailer": {"act": "hail", "top": ["jacket", Color("#2f5d5a")], "shirt": Color("#e6e1d6"), "legs": Color("#6d6557"), "shoes": Color("#3a2a20"), "hair_colour": FAIR, "skin": PALE, "size": 1.05},
 	"dancer": {"act": "dance", "top": ["tee", Color("#c7a04a")], "legs": Color("#2a2529"), "skirt": Color("#2b3350"), "shoes": RiderModels.WHITE, "hair": "pony", "size": 0.95},
-	"waiter": {"act": "pockets", "top": ["puffer", Color("#40566f")], "legs": Color("#2d2f35"), "shoes": BOOT, "hat": ["beanie", Color("#8a3b3f")], "size": 1.02, "fat": 1.1},
+	"waiter": {"act": "pockets", "top": ["coat", Color("#40566f")], "legs": Color("#2d2f35"), "shoes": BOOT, "hat": ["beanie", Color("#8a3b3f")], "size": 1.02, "fat": 1.1},
 }
 
 static var _materials := {}
@@ -148,7 +148,7 @@ static func _act(act: String, k: float) -> Dictionary:
 			p.merge({"hips": Vector3(0.05 * s, 0.935 + 0.02 * cos(2.0 * a), 0), "turn": 14.0 * s, "yaw": -10.0 * s, "hands": [Vector3(0.36, 1.66 + 0.13 * s, -0.18), Vector3(-0.36, 1.66 - 0.13 * s, -0.18)],
 					"elbows": [Vector3(1.0, -0.4, 0.0), Vector3(1.0, -0.4, 0.0)], "feet": [Vector3(0.16, 0.105 + 0.05 * maxf(s, 0.0), 0), Vector3(-0.16, 0.105 + 0.05 * maxf(-s, 0.0), 0)]}, true)
 		"pockets":  # hands in the pockets, shoulders up, stepping from foot to foot
-			p.merge({"hips": Vector3(0.035 * s, 0.965, 0), "yaw": 15.0 * c, "hands": [Vector3(0.17, 0.99, -0.07), Vector3(-0.17, 0.99, -0.07)],
+			p.merge({"hips": Vector3(0.035 * s, 0.965, 0), "yaw": 15.0 * c, "hands": [Vector3(0.15, 0.97, 0.0), Vector3(-0.15, 0.97, 0.0)],
 					"elbows": [Vector3(0.9, -0.3, 0.6), Vector3(0.9, -0.3, 0.6)]}, true)
 	return p
 
@@ -183,7 +183,7 @@ static func _figure(b: Body, w: Dictionary, k: float) -> void:
 		var bend: Vector3 = p["elbows"][i]
 		var el := RiderModels._joint(sh, hands[i], RiderModels.UPPER, RiderModels.FORE, Vector3(side * bend.x, bend.y, bend.z))
 		var bare := style == "tee"
-		_arm(b, sh, el, hands[i], cloth, skin, bare, 1.22 if style == "puffer" else 1.0)
+		_arm(b, sh, el, hands[i], cloth, skin, bare)
 		if w.get("vest", false) or w.get("bands", false):
 			var l := el.distance_to(hands[i])
 			b.prism(Body.along(el, hands[i]), [[l * 0.45, 0.056, 0.06], [l * 0.45 + 0.05, 0.055, 0.058]], _shine(BAND))
@@ -195,8 +195,8 @@ static func _figure(b: Body, w: Dictionary, k: float) -> void:
 
 ## An arm for a folded or propped pose: a rounded shoulder and an elbow cut in two, where
 ## rider_models.gd's single mitred ring ends in a point. `bare`: a short sleeve over skin.
-static func _arm(b: Body, sh: Vector3, el: Vector3, wr: Vector3, cloth: Array, skin: Array, bare: bool, fat: float) -> void:
-	fat *= RiderModels.BOLD * (0.8 if bare else 1.0)
+static func _arm(b: Body, sh: Vector3, el: Vector3, wr: Vector3, cloth: Array, skin: Array, bare: bool) -> void:
+	var fat := RiderModels.BOLD * (0.8 if bare else 1.0)
 	var d1 := (el - sh).normalized()
 	var d2 := (wr - el).normalized()
 	var half := (d1 + d2).normalized()
@@ -241,13 +241,6 @@ static func _top(b: Body, chest: Transform3D, hips: Vector3, style: String, clot
 	var rings := RiderModels._trunk(0.52, 1.08 * fat, -0.08)
 	for r: Array in rings.slice(0, 3):
 		r[1] = float(r[1]) * sqrt(fat)
-	if style == "puffer":
-		# Three quilted rolls round the trunk.
-		rings = [[-0.1, 0.0, 0.0], [-0.1, 0.2, 0.15 * fat]]
-		for n in 3:
-			var y := -0.06 + n * 0.155
-			rings.append_array([[y, 0.238, 0.188 * fat], [y + 0.095, 0.242, 0.19 * fat], [y + 0.125, 0.208, 0.158 * fat]])
-		rings.append_array([[0.46, 0.2, 0.14], [0.54, 0.11, 0.1], [0.54, 0.0, 0.0]])
 	b.prism(chest, rings, cloth, 0.3)
 	if w.has("shirt"):
 		# The jacket hangs open over it.

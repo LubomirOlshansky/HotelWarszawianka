@@ -37,8 +37,8 @@
    ["beer_skirt", -379.33, 1544.06, -380.77, 1543.14, {"top": ["coat", "#6c7a63"], "hair_colour": "#1b1c20"}],
    ["texter", -379.05, 1543.1, -382.17, 1545.44, {"top": ["hoodie", "#c2b59a"], "skin": "#e3b48f", "hair_colour": "#8a4425"}],
    ["dancer", -376.5, 1546.2, -377.87, 1549.4, {"act": "laugh", "top": ["hoodie", "#a9a294"], "legs": "#36486b", "hair": "long", "hair_colour": "#b98a4e"}],
-   ["beer_teller", -376.28, 1548.16, -377.98, 1547.17, {"top": ["puffer", "#6d5b3f"], "legs": "#36486b", "skin": "#7a4d35", "hair_colour": "#1b1c20"}],
-   ["umbrella_man", -375.43, 1552.27, -378.04, 1551.18, {"top": ["puffer", "#4a5a52"], "legs": "#36486b", "umbrella": "#4b2f38"}],
+   ["beer_teller", -376.28, 1548.16, -377.98, 1547.17, {"top": ["jacket", "#6d5b3f"], "shirt": "#d9d2c0", "legs": "#36486b", "skin": "#7a4d35", "hair_colour": "#1b1c20"}],
+   ["umbrella_man", -375.43, 1552.27, -378.04, 1551.18, {"top": ["coat", "#4a5a52"], "legs": "#36486b", "umbrella": "#4b2f38"}],
    ["officer_guard", -381.45, 1543.15, -383.2, 1542.0],
    ["officer_notes", -383.6, 1541.5, -382.2, 1541.9, {"act": "guard"}]
   ],
