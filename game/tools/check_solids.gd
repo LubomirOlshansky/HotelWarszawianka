@@ -287,7 +287,9 @@ const TOTAL := 43589
 ## street, so those kerb colliders split or go: 42987 → 42971, `--record` on a fresh bake of the head merged with main.
 ## 2026-12-22 the car park by Młotek (tools/mlotek_carpark.py): 73 parked cars of 8 faces in (0, 0), nothing
 ## else moves (per class against main b05e2c1): 42971 → 43555, `--record`; CI's fresh bake compares the paths.
-const TOTAL_TYPED := 43555
+## 2026-12-22 Smolna 10 rebuilt (#1867): four overlapping rectangles (16 edges) became one slab and its shop
+## (4 + 4 edges), two faces an edge: 43555 → 43539, `--record`, the runtime and the baked sectors the same.
+const TOTAL_TYPED := 43539
 
 var problems: Array[String] = []
 var verbose := false

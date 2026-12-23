@@ -49,7 +49,7 @@ Save it as `docs/research/YYYY-MM-DD-topic.md`, in this order:
 5. **Recommendation**: one option and why.
 6. **Sources**: link, date and one line each.
 
-The plan links to the brief, and the plan's critique (Codex Sol, skill `codex`) reads it too. The brief goes in the plan's PR, or in its own docs-only PR.
+The plan links to the brief, and the plan's critique (a second Claude, docs/WORKFLOW.md "The loop") reads it too. The brief goes in the plan's PR, or in its own docs-only PR.
 
 ## Keep it lean
 

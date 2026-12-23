@@ -22,7 +22,7 @@ under-checked. Pushes to main always run the full set: that run is the net under
 
     docs       text, the site, the wiki, agent files: the Python checks in the tier job only
     content    game data, dialogue, audio and art that the city build doesn't read, and the helper
-               tools no map step uses: quick
+               tools no map step uses: quick, plus opening-drive when game data or dialogue changed
     code       gameplay scripts, their rules data and check scripts: quick + the prebuilt city
                (smoke, smokelong)
     landmarks  landmark, model, sign and prop code and their data: code + the landmark check
@@ -406,11 +406,22 @@ def map_tool_gaps() -> list[str]:
     return sorted("tools/" + r for r in seen if TIERS.index(tier_of("tools/" + r)) < TIERS.index("code"))
 
 
-def plan(tier: str, extra: list[str] | None = None) -> dict:
-    """What the verify workflow runs for a tier (plus `extra`: new map steps, one shard of their own)."""
+def drives_opening(paths: list[str]) -> bool:
+    """False when a content change touches only helper tools (QUICK_TOOLS): they cannot change the opening."""
+    import fnmatch
+    changed = [p.strip().removeprefix("./") for p in paths if p.strip()]
+    return not changed or any(not any(fnmatch.fnmatch(p, g) for g in QUICK_TOOLS) for p in changed)
+
+
+def plan(tier: str, extra: list[str] | None = None, drive: bool = True) -> dict:
+    """What the verify workflow runs for a tier (plus `extra`: new map steps, one shard of their own).
+
+    `drive` False leaves the opening-drive shard off a content change that only touches helper tools."""
     groups = steps()
     shards: list[tuple[str, list[str]]] = []
-    if tier == "code":
+    if tier == "content" and drive:
+        shards = [("opening-drive", ["opening-drive"])]
+    elif tier == "code":
         shards = expand(SMOKE_SHARDS, groups)
     elif tier == "landmarks":
         shards = expand(LANDMARK_SHARDS, groups)
@@ -600,9 +611,18 @@ def selftest() -> int:
             failed += 1
     for tier in TIERS:
         p = plan(tier)
-        if p["map"] != (tier in ("code", "landmarks", "full")) or p["quick"] != (tier != "docs"):
-            print("ci_tier selftest: FAIL: plan(%s) = %s" % (tier, p))
+        if p["map"] != (tier != "docs") or p["quick"] != (tier != "docs"):
+            print("ci_tier selftest: FAIL: %s tier has map=%s, quick=%s" % (tier, p["map"], p["quick"]))
             failed += 1
+    content = plan(tier_for(["game/data/dialogue.json"]))
+    if content["matrix"]["include"] != [{"part": "opening-drive", "steps": "opening-drive"}]:
+        print("ci_tier selftest: FAIL: a content change must get an opening-drive map shard")
+        failed += 1
+    quiet = plan("content", None, drives_opening(["tools/add_sfx.py"]))
+    if quiet["matrix"]["include"] != [{"part": "none", "steps": ""}] or quiet["map"] or \
+            not drives_opening(["game/data/dialogue.json", "tools/add_sfx.py"]):
+        print("ci_tier selftest: FAIL: helper-tool-only changes skip opening-drive, mixed ones keep it")
+        failed += 1
     full = [s for row in plan("full")["matrix"]["include"] for s in row["steps"].split(",")]
     listed = [s for g, names in steps().items() if g != "quick" for s in names]
     if sorted(full) != sorted(listed):
@@ -689,9 +709,9 @@ def main() -> int:
         result = plan("full")
     elif base:
         tier, extra = registry_plan(paths, base)
-        result = plan(tier, extra)
+        result = plan(tier, extra, drives_opening(paths))
     else:
-        result = plan(tier_for(paths))
+        result = plan(tier_for(paths), None, drives_opening(paths))
     print("tier: %s" % result["tier"])
     print("quick: %s" % ("yes" if result["quick"] else "no"))
     for row in result["quick_matrix"]["include"]:
