@@ -14,10 +14,10 @@ Aleje Jerozolimskie), level 1 start with the police car 40 m behind, headless pr
 
 | Driver | Main | This change |
 | --- | --- | --- |
-| 108 km/h, straight on | 14 to 30, median 23 | 23 to 37, median 34 |
-| 79 km/h, turns off and stops 300 m away | 16 to 42, 6 of 6 | 32 to 47, 4 of 6 (50 s runs) |
-| 58 km/h, straight on | 19 to 67, 6 of 6 | 39 to 69, 5 of 6 (75 s runs) |
-| 58 km/h, turns off and stops | not run | 28 to 60, 5 of 6 (75 s runs) |
+| 108 km/h, straight on | 14 to 30, median 23 | 24 to 39, median 36 |
+| 58 km/h, straight on | 19 to 67, 6 of 6 | 41 to 71, 5 of 6 (75 s runs) |
 
-The 79 km/h row was run before tired police saw less far. Nearly all chases reach level 2 (a second patrol sees the car), whose target is 28 to 45 s.
+Nearly all these chases reach level 2 (a second patrol sees the car), whose target is 28 to 45 s. Earlier builds of this
+change, with a search 2 s shorter: 58 km/h turning off and stopping 28 to 60 s, 5 of 6; 79 km/h turning off and stopping
+32 to 46 s, 5 of 6 in 54 s (main 16 to 42 s, 6 of 6).
 police.gd per frame, same runs side by side: chase 0.72 ms before, 0.68 after; search 0.52 before, 0.56 after (loaded cloud machine).

@@ -16,7 +16,7 @@ extends Node
 ## - The state machine of police.md section 4 lives here (CALM, LIZAK, CHASE at level 1-3,
 ##   SEARCH, PULLOVER; then a 180 s cooldown); each unit's beehave tree only moves its car
 ##   (police/police_unit.gd), ticked right after the perception pass.
-## - Escaping (out of every unit's sight for 4 s, 2 s once they are 100 m away, then 8 s of searching
+## - Escaping (out of every unit's sight for 3 s, 2 s once they are 100 m away, then 10 s of searching
 ##   in which nobody sees the car; the police look where they last saw it, police/search_area.gd; 4 s in a
 ##   hiding spot: under a bridge deck or in a tunnel, which blink on the minimap during a chase;
 ##   or into Mirek's garage unseen: a new paint) pays +15 respect; stopping by a chaser
@@ -107,13 +107,13 @@ const RAM_GAP := 10.0
 ## spot) in which nobody sees it. In the search a unit sees ahead of it, and all round within ROUND m:
 ## within RESEEN m the chase is on again at once, farther off after GLIMPSE s of it.
 const ESCAPE_DIST := 100.0
-const UNSEEN := 4.0
+const UNSEEN := 3.0
 const UNSEEN_FAR := 2.0
 const GLIMPSE := 0.6
 const ROUND := 15.0
 ## They know which way the car went for KNOW s after they lost sight of it (they saw it turn).
 const KNOW := 1.5
-const SEARCH := 8.0
+const SEARCH := 10.0
 const SEARCH_HIDDEN := 4.0
 const RESEEN := 50.0
 ## A second unit that sees the player this close raises the level, once the level has held

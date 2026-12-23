@@ -833,7 +833,7 @@ func _machine() -> void:
 	await _steps(Police.UNSEEN_FAR + 0.25)
 	var searched: bool = p.phase == Police.Phase.SEARCH
 	var e1 := {"t": p.clock, "esc": -1.0}
-	await _steps(9.0, func() -> void:
+	await _steps(Police.SEARCH + 1.0, func() -> void:
 		if u.driver != null:
 			u.driver.pos = car.global_position - Vector3(LOST, 0.0, 0.0)
 		if e1["esc"] < 0.0 and p.phase == Police.Phase.CALM:
@@ -841,7 +841,7 @@ func _machine() -> void:
 	var esc: float = e1["esc"]
 	_case("escape", searched and absf(esc - Police.SEARCH) < 0.3 and wallet.respect == Police.ESCAPE_RESPECT,
 			"search at %.0f m, escaped %.2f s later, respect %d" % [LOST, esc, wallet.respect])
-	# Out of sight for 4 s searches too; a hiding spot (under a deck) escapes after 4 s.
+	# Out of sight for UNSEEN s searches too; a hiding spot (under a deck) escapes SEARCH_HIDDEN s later.
 	_fresh(true)
 	u = _patrol(470.0)
 	p._start_chase(1, u, "check")
@@ -854,7 +854,7 @@ func _machine() -> void:
 			h["hid"] = p.clock - h["t"])
 	var hid: float = h["hid"]
 	_case("hiding spot", absf(hid - (Police.UNSEEN + Police.SEARCH_HIDDEN)) < 0.4,
-			"under a deck: escaped after %.2f s (4 s unseen + 4 s)" % hid)
+			"under a deck: escaped after %.2f s (%.0f s unseen + %.0f s)" % [hid, Police.UNSEEN, Police.SEARCH_HIDDEN])
 	# Seen again within 50 m during the search: back to the chase.
 	_fresh(true)
 	u = _patrol(470.0)
