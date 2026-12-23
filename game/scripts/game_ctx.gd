@@ -9,6 +9,8 @@ extends RefCounted
 ## itself. An activity copies what it needs into its own fields in `install` and does not keep the
 ## ctx. A field joins when the next activity that moves needs it.
 
+const PauseReasons := preload("res://scripts/pause_reasons.gd")
+
 ## The 3D world the activities put their rings and beacons in.
 var world: Node3D
 ## centrum.json, the city's data (`origin`: the map's [lat, lon] at 0, 0).
@@ -92,6 +94,19 @@ var night_now: Callable
 ## (bool) -> void: the city's 3D drawn or not (main.gd `set_city_drawn`): off while a full-screen
 ## pixel game covers it (padel, the pub's beer pong), so the frame is the 2D canvas alone.
 var city_drawn: Callable
+## (bool) -> void: a pixel-art scene of a quest is up or gone (activity.gd `play_scenes`): the game stands
+## still under it and the city is not drawn.
+var scene_up: Callable
+## The game's pause (pause_reasons.gd), set by main.gd: the two callables above are its.
+var pause: RefCounted:
+	set(value):
+		pause = value
+		city_drawn = func(on: bool) -> void: value.set_pixel_cover(not on)
+		scene_up = func(on: bool) -> void:
+			if on:
+				value.hold(PauseReasons.SCENE)
+			else:
+				value.release(PauseReasons.SCENE)
 ## () -> int: the graphics level in use (tiers.gd LOW..; main.gd `quality`, Auto resolved): Circle
 ## Back's 3D floor is offered from High up, weaker phones keep the pixel chair race.
 var quality: Callable
