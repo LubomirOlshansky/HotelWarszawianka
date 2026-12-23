@@ -196,7 +196,6 @@ varso_place.md
 vitkac.md
 wcf.md
 wedel.md
-wiadukt_markiewicza.md
 wiecha.md
 wiecha_swieta.md
 wiktoria.md

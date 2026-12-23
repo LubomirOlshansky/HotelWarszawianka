@@ -1498,6 +1498,16 @@ func grounded() -> Array:
 	return []
 
 
+## Why the helicopter may not land now (a load hangs under it): [Polish, English], or [] when it may.
+func load_words() -> Array:
+	return []
+
+
+## A run that waits for the helicopter while the player is on the ground (the HELI button's hint).
+func needs_heli() -> bool:
+	return false
+
+
 ## The M key (the pad's A): this activity takes it now (a card of its own is up: its first
 ## button, or what the subclass says the key does). False: not this one's, and the director asks
 ## the next (activities.gd `primary`; after the last, the rescue line's own card).
@@ -1529,7 +1539,7 @@ func drive_player() -> bool:
 ## A close shot of the follow camera this frame (main.gd `_update_camera` asks the director,
 ## `activities.close_shot`): xyz the point the view centres on in place of the car's `focus`, w
 ## its height as a share of the player's view (1.0: the usual view; the camera's own ease takes
-## it there and back). The race back's grid by the Palm: both cars close, side by side.
+## it there and back; the helicopter keeps its own height and takes only the point). The race back's grid by the Palm: both cars close, side by side.
 func close_shot(focus: Vector3) -> Vector4:
 	return Vector4(focus.x, focus.y, focus.z, 1.0)
 
