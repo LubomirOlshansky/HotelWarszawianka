@@ -881,7 +881,7 @@ func _dev_page(body: Control) -> Control:
 	_heading(drive[7], "Strojenie: nitro", "Tuning: nitro")
 	_steps(drive[7], "feel_nitro", FeelTune.options("feel_nitro"), 200.0)
 	# F 2026-12-13 (the controls + camera plan, "I like the idea"): „Czucie jazdy", the first phone
-	# trial of four Classic-driving changes, one by one and together (feel_tune.gd TRIAL; session only).
+	# trial of the Classic-driving changes, one by one and together (feel_tune.gd TRIAL; session only).
 	_heading(drive[8], "Czucie jazdy", "Driving feel")
 	_steps(drive[8], "feel_trial", FeelTune.options("feel_trial"), 420.0)
 	# KAMERA

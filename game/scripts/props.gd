@@ -33,20 +33,14 @@ static func box(st: SurfaceTool, centre: Vector3, size: Vector3, colour: Color, 
 ## A box turned by `basis` (unit axes) about its centre.
 static func obox(st: SurfaceTool, centre: Vector3, basis: Basis, size: Vector3, colour: Color, part := FIXED) -> void:
 	var h := size * 0.5
+	st.set_color(colour)
+	st.set_uv(Vector2(part, 0.0))
 	for axis in 3:
 		for sgn in [-1.0, 1.0]:
 			var n: Vector3 = basis[axis] * sgn
 			var u: Vector3 = basis[(axis + 1) % 3] * h[(axis + 1) % 3]
 			var v: Vector3 = basis[(axis + 2) % 3] * h[(axis + 2) % 3]
-			var c: Vector3 = centre + n * h[axis]
-			var q := [c - u - v, c + u - v, c + u + v, c - u + v]
-			if ((q[1] as Vector3) - q[0]).cross((q[2] as Vector3) - q[0]).dot(n) > 0.0:
-				q = [q[0], q[3], q[2], q[1]]
-			for k in [0, 1, 2, 0, 2, 3]:
-				st.set_color(colour)
-				st.set_normal(n)
-				st.set_uv(Vector2(part, 0.0))
-				st.add_vertex(q[k])
+			Models.box_face(st, centre + n * h[axis], u, v, n)
 
 
 ## A box from a to b (its long axis), `w` wide and `t` thick; `side` sets which
@@ -802,6 +796,9 @@ static func add_metro_entrance(st: SurfaceTool, xf: Transform3D, form := "canopy
 	if form == "escalator_pit":
 		_metro_escalator_pit(st, xf)
 		return
+	if form.begins_with("shard"):
+		_metro_shard(st, xf, -1.0 if form == "shard_b" else 1.0, shard_half_width(form))
+		return
 	if form == "post":
 		# Only the red M post: the stair and the glass belong to a landmark site (Metro Centrum's big
 		# pavilion by the Palace's park, landmarks/centre.gd `_glass_pavilion`).
@@ -1304,6 +1301,75 @@ static func _metro_crystal(st: SurfaceTool, xf: Transform3D, form: String) -> vo
 	_xbeam(st, xf, fr, tl, 0.07, 0.07, frame)
 	_xbeam(st, xf, tl, br, 0.07, 0.07, frame)
 	_xbeam(st, xf, tr, bl, 0.07, 0.07, frame)
+
+
+## Half the width of a `shard` entrance's glass; its plinth stands 0.18 m further out.
+static func shard_half_width(form: String) -> float:
+	return 1.4 if form == "shard_slim" else 2.45
+
+
+## Metro Dworzec Wilenski's entrances (3D Tiles view and Mapillary photos, 2026-12-22): a long folded
+## shard of deep blue glass over the stair. Two wings rise from a pale steel spine down the middle to
+## uneven points over the mouth, which leans out; the glass sinks towards the deep end and finishes in
+## a low glass box, all on a pale stone plinth. `hand` 1 or -1 says which wing is the taller one.
+## 10 m long, 5 m wide, 5.6 m at the tip. Local frame as add_metro_entrance's (open front -z).
+## ~150 triangles.
+static func _metro_shard(st: SurfaceTool, xf: Transform3D, hand: float, hw: float) -> void:
+	# The sides glow blue at night (LIT_SIGN keeps its colour; LIT_WINDOW would turn them cream).
+	var glass := Color("#12417e")
+	var light := Color("#1e5a98")
+	var deep := Color("#0f3666")
+	var steel := Color("#22303f")
+	var stone := Color("#cfc7b8")
+	var z0 := -4.6
+	var z1 := 2.7
+	var z2 := 5.0
+	var foot := 0.5
+	var lean := 1.0
+	var x_hi := hw * hand
+	# The dark way down with its first treads, and the plinth round it.
+	_xbox(st, xf, Vector3(0, 0.03, 0.0), Vector3(2.0 * hw, 0.03, z1 - z0), Color("#1d1f24"))
+	for i in 7:
+		_xbox(st, xf, Vector3(0, 0.05, z0 + 0.3 + i * 0.5), Vector3(2.0 * hw - 0.3, 0.02, 0.24),
+				Color("#a8a49b").lerp(Color("#2a2c31"), float(i) / 6.0))
+	for x: float in [-hw, hw]:
+		_xbox(st, xf, Vector3(x, foot * 0.5, (z0 + z2) * 0.5), Vector3(0.36, foot, z2 - z0), stone)
+	_xbox(st, xf, Vector3(0, foot * 0.5, z2), Vector3(2.0 * hw + 0.36, foot, 0.36), stone)
+	# The roof's edges: the taller wing, the spine and the lower wing, at the mouth and at the back.
+	var hi0 := Vector3(x_hi, 5.6, z0 - lean)
+	var lo0 := Vector3(-x_hi, 4.7, z0 - lean * 0.4)
+	var sp0 := Vector3(0.0, 3.7, z0 + 0.3)
+	var hi1 := Vector3(x_hi, 3.5, z1)
+	var lo1 := Vector3(-x_hi, 3.9, z1)
+	var sp1 := Vector3(0.0, 2.8, z1)
+	_xpane(st, xf, hi0, sp0, sp1, hi1, light)
+	_xpane(st, xf, lo0, sp0, sp1, lo1, glass, LIT_SIGN)
+	# The sides and the back wall behind the low box.
+	_xpane(st, xf, Vector3(x_hi, foot, z0), hi0, hi1, Vector3(x_hi, foot, z1), glass, LIT_SIGN)
+	_xpane(st, xf, Vector3(-x_hi, foot, z0), lo0, lo1, Vector3(-x_hi, foot, z1), deep)
+	_xpane(st, xf, Vector3(x_hi, foot, z1), hi1, sp1, Vector3(0, foot, z1), deep)
+	_xpane(st, xf, Vector3(-x_hi, foot, z1), lo1, sp1, Vector3(0, foot, z1), deep)
+	# The low box over the deep end.
+	var lid := 2.45
+	_xpane(st, xf, Vector3(-hw, lid, z1), Vector3(hw, lid, z1), Vector3(hw, lid - 0.25, z2), Vector3(-hw, lid - 0.25, z2), light)
+	_xpane(st, xf, Vector3(-hw, foot, z2), Vector3(hw, foot, z2), Vector3(hw, lid - 0.25, z2), Vector3(-hw, lid - 0.25, z2), glass, LIT_SIGN)
+	for x: float in [-hw, hw]:
+		_xpane(st, xf, Vector3(x, foot, z1), Vector3(x, lid, z1), Vector3(x, lid - 0.25, z2), Vector3(x, foot, z2), glass, LIT_SIGN)
+	# The steel: the pale spine, the dark edges and the ribs across each wing.
+	_xbeam(st, xf, sp0, sp1, 0.2, 0.16, Color("#d5dde4"))
+	_xbeam(st, xf, hi0, hi1, 0.12, 0.12, steel)
+	_xbeam(st, xf, lo0, lo1, 0.12, 0.12, steel)
+	_xbeam(st, xf, hi0, sp0, 0.14, 0.14, steel)
+	_xbeam(st, xf, lo0, sp0, 0.14, 0.14, steel)
+	_xbeam(st, xf, Vector3(x_hi, foot, z0), hi0, 0.14, 0.14, steel)
+	_xbeam(st, xf, Vector3(-x_hi, foot, z0), lo0, 0.14, 0.14, steel)
+	var up := Vector3(0, 0.05, 0)
+	for k: float in [0.33, 0.67]:
+		_xbeam(st, xf, sp0.lerp(sp1, k) + up, hi0.lerp(hi1, k) + up, 0.07, 0.07, steel)
+		_xbeam(st, xf, sp0.lerp(sp1, k) + up, lo0.lerp(lo1, k) + up, 0.07, 0.07, steel)
+	# The metro's round sign over the way in, lit at night.
+	_xbox(st, xf, Vector3(0, 3.15, z0 + 0.1), Vector3(0.9, 0.9, 0.1), Color("#f0c022"), LIT_SIGN)
+	_metro_m(st, xf, Vector3(0, 3.15, z0 + 0.03), 0.06, [-1.0], 0.04, Color("#c8202a"))
 
 
 ## Metro Nowy Swiat-Uniwersytet's entrances (street photos, Mapillary CC BY-SA, 2026-11-07): a

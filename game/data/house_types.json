@@ -1,5 +1,5 @@
 {
-	"_about": "House types (docs/design/house-types.md, PR 1). zones: first match wins; mix = type weights inside the zone. Zone outlines are boxes drawn from Warsaw's building history (lat/lon to map metres like tools/bake_osm.py), not yet photo-checked (phase 4). types: rhythm = the roof dress class (0 generic, 1 tenement chimneys, 2 slab, 3 office coping), facade = the drawn facade (tools/house_zones.py FACADE, copied into building.gdshader), 4 old_town is drawn by its own street list (map_builder _tenement_facades), never picked by a zone; family = what floor height and shape can tell (prewar, postwar, office), walls = sRGB palette.",
+	"_about": "House types (docs/design/house-types.md, PR 1). zones: first match wins; mix = type weights inside the zone. Zone outlines are boxes drawn from Warsaw's building history (lat/lon to map metres like tools/bake_osm.py), not yet photo-checked (phase 4). types: rhythm = the roof dress class (0 generic, 1 tenement chimneys, 2 slab, 3 office coping), facade = the drawn facade (tools/house_zones.py FACADE, copied into building.gdshader), 4 old_town is drawn by its own street list (map_builder _tenement_facades), never picked by a zone; 16 low_house is never in a mix: HouseTypes.low_type gives it to low houses, sheds, garages and low schools, a zone's low = their wall colours by kind; family = what floor height and shape can tell (prewar, postwar, office), walls = sRGB palette.",
 	"floor_prewar": 3.6,
 	"floor_postwar": 3.05,
 	"default_mix": {
@@ -1359,6 +1359,34 @@
 				0.0,
 				0.0
 			]
+		},
+		"16": {
+			"name": "low_house",
+			"rhythm": 0,
+			"family": "low",
+			"walls": [],
+			"facade": [
+				3.6,
+				3.0,
+				2.9,
+				0.0,
+				0.55,
+				1.15,
+				0.95,
+				0.12,
+				0.0,
+				0.0,
+				0.0,
+				0.0,
+				0.6,
+				0.0,
+				0.34,
+				0.0,
+				0.0,
+				1.0,
+				1.0,
+				0.0
+			]
 		}
 	},
 	"zones": [
@@ -1571,6 +1599,81 @@
 			},
 			"grey_override": true,
 			"parked": 1.0
+		},
+		{
+			"id": "jazdow",
+			"about": "Osiedle Jazdów: the 1945 Finnish timber houses in the gardens behind Park Ujazdowski",
+			"p": [
+				163.6,
+				1465.1,
+				446.6,
+				1465.1,
+				446.6,
+				1216.3,
+				163.6,
+				1216.3
+			],
+			"mix": {
+				"1": 5,
+				"3": 3,
+				"11": 2
+			},
+			"grey_override": true,
+			"parked": 0.65,
+			"low": {
+				"detached": [
+					"#4a382b",
+					"#40302a",
+					"#54402e",
+					"#4c3a33",
+					"#5a4634"
+				],
+				"house": [
+					"#4a382b",
+					"#40302a",
+					"#54402e",
+					"#4c3a33",
+					"#5a4634"
+				],
+				"yes": [
+					"#4a382b",
+					"#40302a",
+					"#54402e",
+					"#4c3a33",
+					"#5a4634"
+				],
+				"outbuilding": [
+					"#4a382b",
+					"#40302a",
+					"#54402e",
+					"#4c3a33",
+					"#5a4634"
+				],
+				"garage": [
+					"#4a382b",
+					"#40302a",
+					"#54402e",
+					"#4c3a33",
+					"#5a4634"
+				],
+				"ruins": [
+					"#4a382b",
+					"#40302a",
+					"#54402e",
+					"#4c3a33",
+					"#5a4634"
+				],
+				"guardhouse": [
+					"#4a382b",
+					"#40302a",
+					"#54402e",
+					"#4c3a33",
+					"#5a4634"
+				],
+				"hospital": [
+					"#ad5c46"
+				]
+			}
 		},
 		{
 			"id": "ujazdow",
