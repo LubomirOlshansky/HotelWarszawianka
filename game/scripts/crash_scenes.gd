@@ -356,6 +356,11 @@ func install(ctx) -> void:
 	if f != null:
 		_sample_seed = f.street_seed
 		log_on = f.crash_log
+		if f.parcels_flag >= 0.0:
+			# A bench of the avalanche: no other scene beside the kerb takes its place.
+			parcels_share = f.parcels_flag
+			scooter_stop_share = 0.0
+			clamp_share = 0.0
 		enabled = f.crash_flag != "0" and (f._crash_auto or f.crash_flag != "")
 
 
