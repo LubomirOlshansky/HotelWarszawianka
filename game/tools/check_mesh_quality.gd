@@ -201,7 +201,7 @@ const BUDGET := {
 	"church_piotr_pawel": 1650,  # 2026-11-26: 3D Tiles rework: pitched transept and wings, drum balustrade, fuller dome (was 1300)
 	"church_reformowany": 1150,  # 2026-11-14: the whole neo-Gothic church and its spire from photos (measured 1020)
 	"church_sw_marcin": 2400,  # 2026-11-14: the whole St Martin church and its tower from photos (measured 2043)
-	"church_trojca_praga": 520,  # 2026-11-14: Holy Trinity on Solec, temple front and crossing turret from photos (measured 469)
+	"church_trojca_praga": 1600,  # 2026-12-22: 520 to 1600, the parish house (Solec 61) joins the church: 469 church less ~35 stand-ins, ~1,050 house, a tenth margin (docs/landmarks/specs/solec.md)
 	"church_zielonoswiatkowy": 1000,  # 2026-11-14: the whole modernist Pentecostal hall from photos (measured 919)
 	"church_zwycieska": 950,
 	"jezuici": 3800,  # 2026-11-13: the whole Jesuit church replaces LoD2 (nave, roofs, front, aisle, tower, turret)
@@ -333,8 +333,8 @@ const BUDGET := {
 	"polonia_trybuna": 700,
 	"lim": 2500,  # podium from F's photos (2026-11-06) + the tower from 25 photos (2026-11-15): 2087 measured
 	"loretka": 1120,
-	"lucka": 850,  # 2026-11-06: rebuilt from F's photos (white stepped block, INTERBRUK board, masts)
-	"prosta28": 1400,  # 2026-11-06: X-braced base, stepped tree terraces, stone stack, annex
+	"lucka": 1350,  # 2026-11-06: rebuilt from F's photos (white stepped block, INTERBRUK board, masts); 2026-12-22 + the garden podium, stone annexe, bowed front, terrace (spec lucka_hall.md: 683 towers + about 645 hall)
+	"prosta28": 1480,  # 2026-11-06: X-braced base, stepped tree terraces, stone stack, annex (1400); 2026-12-22: the glass gate block on Prosta (spec prosta28_piece.md): 1347 measured, 1089 before
 	"prosta32": 3300,  # 2026-11-06: the diamond lattice, ~480 members of six triangles
 	"marszalkowska94": 1050,  # rebuilt from F's photos (2026-11-07): 402 -> 490 tris; the rondo front (F, 2026-12-01): 951
 	"mariensztat": 660,
@@ -356,11 +356,11 @@ const BUDGET := {
 	"itc": 5500,  # 2026-11-28 Instytut Techniki Cieplnej PW on Nowowiejska: 6-storey front, portal, canopies, flat back wings, courtyard industrial hall with parallel skylight strips (3D Tiles)
 	"pasta": 580,
 	"msn": 900,
-	# Norblin on its real block (2026-11-02, photo report): two blocks, Plater and Galwan, about
-	# three times the first footprint, arched windows round their courts, green roofs and terraces.
-	# 2026-11-03 look check: the copper base, finned storeys, set-back tops, the passage roof and
-	# the old white workshops under zinc (the Mac's spec).
-	"norblin": 5700,
+	# 2026-12-23 the whole works from F's photos, the 3D view and LoD2 heights (measured 19779): the two
+	# office blocks (finned floors, copper strips, terraces and crowns, ~12400), the row of old lane
+	# houses with their own roofs, the machine hall's lantern, the rolling hall, the food hall, the
+	# corner house and two pergolas. It is a whole street block, 150 x 120 m, that the lane runs through.
+	"norblin": 20300,
 	# Browary + the Central Garden's gravel path, café clearings and the sedum roofs (2026-11-02).
 	"browary": 3900,   # 2026-11-03: paved main path and clearing edges (look check)
 	"koszyki": 1900,
@@ -564,7 +564,7 @@ const BUDGET := {
 	"nozyce": 700,  # the gold scissors on their granite plinth (F's photo, 2026-11-15)
 	"jarmark": 192000,  # 2026-11-22 the official-map rebuild with the object kit (jarmark_kit.gd: shutters, plank grooves, bulbs on every chalet, Santa's Workshop, the castle stage), 190,815 tris, still one mesh, +0 draw calls; the iPhone bench near the Palace is owed before TestFlight. Before: 2026-11-20 the finished Jarmark Warszawski 2026 (F, for the trailer), 69,003 tris: over 200 stalls, the LED tree, the 38 m tower carousel, the Venetian carousel, bulb strings over every aisle; an exception to the L3 cap, a whole 160 by 90 m market in one site, +0 draw calls (one mesh)
 	"obeliski": 600,  # the two 1955 granite obelisks by the Palace and their exit hatches (F, 2026-11-15, 2026-11-17)
-	"tower_white": 1009,  # 2026-12-02: the Eastern Wall white tower; measured
+	"tower_white": 2150,  # 2026-12-22: 1009 for the two white towers (2026-12-02, measured) + about 1,030 for the glass block, passage shop and street cafe between the north tower and Poczta Glowna (spec sw27.md, L2) + a tenth of the new part
 	"tower75": 2450,  # 2026-12-02: rebuilt with its two sisters (Eastern Wall); measured
 	"unique": 7000,
 	"the_form": 4200,  # Pańska 97 (docs/landmarks/specs/the-form.md): 9-floor rounded glass office ring with court and stepped terraces

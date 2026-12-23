@@ -153,14 +153,21 @@ const WELCOME_IDLE := 4.0
 ## [intro] key: the player tapped SKIP TIPS on a cue (hud.gd `skip_tips`): no cue, hint or finger since.
 const TIPS_OFF_KEY := "tips_off"
 const LESSON_KEY := LessonSteps.DONE_KEY
-const LESSON_STEPS := ["lesson_gas", "lesson_steer", "lesson_brake", "lesson_reverse"]
-const LESSON_TARGETS := ["gas", "steer", "brake", "brake"]
+const LESSON_STEPS := ["lesson_gas", "lesson_brake", "lesson_steer"]
+const LESSON_TARGETS := ["gas", "brake", "steer"]
 ## How long each step's success stays up before the next (F 2026-12-19: GAS and STEER felt slow, BRAKE
-## vanished at once on build 21): short for the first taps, longer for the stop and the reverse.
-const LESSON_DONE_HOLDS := [0.5, 0.7, 0.9, 1.1]
-const LESSON_REVERSE_CONFIRM := 0.2
+## vanished at once on build 21): short for the first taps, longer for the stop.
+const LESSON_DONE_HOLDS := [0.5, 0.9, 0.7]
 ## Classic's STEER is done after this long of steering, either way: a turn, not a brush of the thumb.
 const LESSON_STEER_HOLD := 0.3
+## Taught on the road (F 2026-12-22; build 21: the lesson hid while the order ran, so 0 of 7 new players
+## did STEER, BRAKE or REVERSE): on the first delivery BRAKE is the stand's own cue (`_slow_tick`) and
+## STEER comes up STEER_LEAD_S seconds before the order's next turn, STEER_NEAR to STEER_FAR m from it.
+const STEER_LEAD_S := 3.0
+const STEER_NEAR := 40.0
+const STEER_FAR := 70.0
+## A wheel held this far over for LESSON_STEER_HOLD s while rolling: this player steers already.
+const STEER_KNOWN := 0.35
 signal lesson_hint(id: String, how: String)
 var _lesson_step := -1
 var _lesson_replaces_finger := false
@@ -170,6 +177,9 @@ var _lesson_done_left := 0.0
 var _lesson_steered_left := false
 var _lesson_steered_right := false
 var _lesson_first_aim := Vector3.ZERO
+## The side STEER teaches at a turn now (-1 left, 1 right, 0 none), and how long the wheel has been over.
+var _road_side := 0
+var _steered_for := 0.0
 var _pickup_toast_id: String = ""
 const STAND_AT := 10.0
 ## First hour, step 1: the kebab is a lure, not a duty. With no order started by LURE_LATEST s the
@@ -714,6 +724,9 @@ func install(ctx: GameCtx, director: Activities, opening_story: Node) -> void:
 		elif guide or first_win:
 			_lesson_step = LessonSteps.LessonStep.GAS
 	director.race_committed.connect(_on_lesson_race_committed)
+	if jobs != null and "turn_line_ok" in jobs:
+		# The STEER cue says the turn itself; the vendor's line would hold its reading slot.
+		jobs.turn_line_ok = func() -> bool: return _lesson_step != LessonSteps.LessonStep.STEER
 	if opening_story != null:
 		link_tajny(opening_story)
 	if ctx.flags.end_card_flag:
@@ -996,7 +1009,7 @@ func _first_win_tick(f: Dictionary) -> void:
 	_idle = 0.0 if moving else _idle + TICK
 	if moving:
 		_driven += TICK
-		if phase in ["drive", "pickup"] and _lesson_step < 0:
+		if phase in ["drive", "pickup"] and _lesson_step != LessonSteps.LessonStep.GAS:
 			_arrow_driven += TICK
 		if not fired.has("finger"):
 			_trigger("finger", "met")  # driving: the finger is not needed
@@ -1269,16 +1282,20 @@ static func input_id(prefix: String, scheme: int, pad: bool, keys: bool, arrows 
 
 
 ## The words of lesson step `id` for the controls and language in use, rebuilt only when one of them
-## changes (not every frame): [words, title], keyed by `_lesson_words_key`.
+## changes (not every frame): [words, title], keyed by `_lesson_words_key`. At a turn (`side`) they say
+## which way.
 var _lesson_words_key := ""
 var _lesson_words_cache: Array = ["", ""]
 
 
-func _lesson_words(id: String, arrows: bool) -> String:
-	var key := "%s|%d|%s|%s|%s|%s" % [id, int(hud.scheme), str(hud.pad_mode), str(hud.touch_off), str(arrows), str(Lang.code)]
+func _lesson_words(id: String, arrows: bool, side := 0) -> String:
+	var key := "%s|%d|%s|%s|%s|%s|%d" % [id, int(hud.scheme), str(hud.pad_mode), str(hud.touch_off), str(arrows), str(Lang.code), side]
 	if key != _lesson_words_key:
 		_lesson_words_key = key
-		_lesson_words_cache = [Gamepad.fmt(Hints.words_of(input_id(id, int(hud.scheme), bool(hud.pad_mode), bool(hud.touch_off), arrows))),
+		var words_id := input_id(id, int(hud.scheme), bool(hud.pad_mode), bool(hud.touch_off), arrows)
+		if side != 0:
+			words_id = words_id.replace("lesson_steer", "lesson_left" if side < 0 else "lesson_right")
+		_lesson_words_cache = [Gamepad.fmt(Hints.words_of(words_id)),
 				Hints.words_of(id + "_title")]
 	return _lesson_words_cache[0]
 
@@ -1290,13 +1307,18 @@ func _lesson_frame(dt: float) -> void:
 	if hud.tips_off:
 		_end_lesson("skipped")
 		return
+	_road_side = _road_lesson(dt) if first_win_waits() and not holds_car() else 0
+	if _lesson_step < 0:
+		return
+	var road := first_win_waits() and _lesson_step > LessonSteps.LessonStep.GAS
 	# The pickup line may still be queued behind a stand cue.
 	var pickup_reading: bool = false
 	if _pickup_toast_id != "":
 		pickup_reading = hud.messages.has_request(_pickup_toast_id)
 		if not pickup_reading:
 			_pickup_toast_id = ""
-	if pickup_reading or holds_car() or car.parked or not hud.lesson_allowed() or bool(side_busy.call()) \
+	if pickup_reading or holds_car() or car.parked or not hud.lesson_allowed() \
+			or (_road_side == 0 if road else bool(side_busy.call())) \
 			or (police != null and int(police.phase) != 0) or (rivals != null and rivals.busy()) \
 			or (missions != null and not missions.idle()):
 		if hud.has_method("coach_off"):
@@ -1306,7 +1328,7 @@ func _lesson_frame(dt: float) -> void:
 	var id: String = LESSON_STEPS[_lesson_step]
 	var target: String = LESSON_TARGETS[_lesson_step]
 	var arrows: bool = target == "steer" and hud.spotlight_target_rect("steer_arrows").has_area()
-	var words: String = _lesson_words(id, arrows)
+	var words: String = _lesson_words(id, arrows, _road_side)
 	var title: String = _lesson_words_cache[1]
 	if arrows:
 		target = "steer_arrows"
@@ -1315,7 +1337,7 @@ func _lesson_frame(dt: float) -> void:
 	var already_up: bool = hud.lesson_step() == _lesson_step
 	var confirming := _lesson_done_left > 0.0
 	var was_confirming: bool = confirming and hud.lesson_success_visible(_lesson_step)
-	var shown: bool = hud.lesson_coach(_lesson_step, target, title, words, confirming)
+	var shown: bool = hud.lesson_coach(_lesson_step, target, title, words, confirming, _road_side)
 	if not already_up or not shown:
 		_lesson_hold = 0.0
 	if not shown:
@@ -1342,15 +1364,64 @@ func _lesson_frame(dt: float) -> void:
 			done = _lesson_steer_changed(dt)
 		LessonSteps.LessonStep.BRAKE:
 			done = car.braking
-		LessonSteps.LessonStep.REVERSE:
-			# At rest a fresh brake press can reverse immediately. Hold the visual confirmation
-			# long enough to read in either case, without imposing a new delay on the car.
-			_lesson_hold = _lesson_hold + dt if car.braking and car.forward_speed <= 0.5 else 0.0
-			hud.set_lesson_reverse(_lesson_hold / Car.REVERSE_PAUSE)
-			done = _lesson_hold >= Car.REVERSE_PAUSE + LESSON_REVERSE_CONFIRM and car.forward_speed < -0.3
 	if done:
 		_lesson_done_left = float(LESSON_DONE_HOLDS[_lesson_step])
-		hud.lesson_coach(_lesson_step, target, title, words, true)
+		hud.lesson_coach(_lesson_step, target, title, words, true, _road_side)
+
+
+## --hint=steer_left / steer_right (hints.gd STEER_CUES): the cue as `_lesson_frame` shows it, held up.
+func hold_steer_cue(side: int) -> void:
+	var arrows: bool = hud.spotlight_target_rect("steer_arrows").has_area()
+	var words: String = _lesson_words(LESSON_STEPS[LessonSteps.LessonStep.STEER], arrows, side)
+	hud.lesson_coach(LessonSteps.LessonStep.STEER, "steer_arrows" if arrows else "steer", _lesson_words_cache[1], words, false, side)
+
+
+## The lesson on the first delivery: what the road asks for, when it asks. Returns the side STEER
+## teaches now (0: nothing to show). BRAKE never has a ticket here: the stand's cue shows it to a car that
+## comes in too fast, and braking or taking the order ends the step. STEER skips a player who steers already.
+func _road_lesson(dt: float) -> int:
+	if _lesson_step > LessonSteps.LessonStep.GAS and _lesson_done_left > 0.0:
+		if hud.lesson_success_visible(_lesson_step):
+			return _road_side
+		_advance_lesson("done")  # done on the road, then covered: nothing to come back for
+		return 0
+	var rolling: bool = car.forward_speed > MOVING
+	var ordered: bool = jobs != null and jobs.has_method("first_on") and bool(jobs.first_on())
+	_steered_for = _steered_for + dt if rolling and _steers() else 0.0
+	if _lesson_step == LessonSteps.LessonStep.GAS:
+		# Driving without the ticket (another caption had its place): GAS must not hold up the rest.
+		if ordered or (rolling and car.throttle > 0.0 and hud.lesson_step() != _lesson_step):
+			_advance_lesson("known")
+		return 0
+	if _lesson_step == LessonSteps.LessonStep.BRAKE:
+		if rolling and car.braking:
+			_advance_lesson("done")
+		elif ordered:
+			_advance_lesson("unneeded")
+		return 0
+	if hud.lesson_step() != _lesson_step and _steered_for >= LESSON_STEER_HOLD:
+		_advance_lesson("known")
+		return 0
+	if not ordered or int(jobs.stage) != Jobs.Stage.DELIVER:
+		return 0
+	var door: Vector3 = jobs.target_position()
+	var door_m := Vector2(car.global_position.x - door.x, car.global_position.z - door.z).length() if door.is_finite() else INF
+	return steer_due(jobs.first_turn(), car.forward_speed, door_m)
+
+
+## The side of the turn STEER teaches now, 0 none (pure, for check_first10.gd): `turn` is the route's
+## next one (target_route.gd `next_turn`). The last SLOW_NEAR m before the door belong to its own cue.
+static func steer_due(turn: Dictionary, speed: float, door_m: float) -> int:
+	if door_m < SLOW_NEAR or float(turn.get("dist_m", INF)) > clampf(speed * STEER_LEAD_S, STEER_NEAR, STEER_FAR):
+		return 0
+	return int(turn.get("side", 0))
+
+
+## The player holds a real turn. Classic's own input only (`steer_now` also holds the wall's help).
+func _steers() -> bool:
+	if int(hud.scheme) == DriveControls.CLASSIC:
+		return absf(car.steer) >= STEER_KNOWN
+	return car.target_dir != Vector3.ZERO and absf(car.steer_now) >= STEER_KNOWN
 
 
 ## Classic needs one real turn, left or right (UI critique 2026-12-21: both ways kept players in the step). Point and Fixed need two distinct requested headings.
@@ -1360,7 +1431,8 @@ func _lesson_steer_changed(dt: float) -> bool:
 		_lesson_steered_right = _lesson_steered_right or car.steer < -DriveControls.STEER_DEAD
 		if hud.has_method("set_lesson_sides"):
 			hud.set_lesson_sides(_lesson_steered_left, _lesson_steered_right)  # each side's chevron turns green
-		if absf(car.steer) > DriveControls.STEER_DEAD:
+		# At a turn only the turn's own side counts (car.steer is positive to the left).
+		if (absf(car.steer) if _road_side == 0 else -car.steer * _road_side) > DriveControls.STEER_DEAD:
 			_lesson_hold += dt
 		return _lesson_hold >= LESSON_STEER_HOLD
 	var aim: Vector3 = car.target_dir
@@ -1372,7 +1444,7 @@ func _lesson_steer_changed(dt: float) -> bool:
 
 
 func _on_lesson_tap(step: int) -> void:
-	if step == _lesson_step and hud.lesson_step() == step:
+	if step == _lesson_step and hud.lesson_step() == step and _road_side == 0:
 		_advance_lesson("tap")
 
 
@@ -1403,6 +1475,7 @@ func _reset_lesson_step() -> void:
 	_lesson_steered_left = false
 	_lesson_steered_right = false
 	_lesson_first_aim = Vector3.ZERO
+	_road_side = 0
 
 
 func _end_lesson(outcome: String) -> void:
