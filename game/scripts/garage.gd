@@ -38,6 +38,7 @@ signal upgraded(id: String)
 ## The action and actual charge for a shop selection.
 signal shop_action(action: String, id: String, price: int)
 
+const Gamepad := preload("res://scripts/gamepad.gd")
 const MapMarkers := preload("res://scripts/map_markers.gd")
 const MapIcons := preload("res://scripts/map_icons.gd")
 const Lang := preload("res://scripts/lang.gd")
@@ -194,6 +195,13 @@ static func open_rule(jobs: Dictionary, zl: int, owned: Dictionary) -> bool:
 # --- setup -----------------------------------------------------------------------------------
 
 ## The forecourt on the ground at SPOT, its diamond on the maps from the start; the car's saved paint.
+## The one line that tells a player what the nitro they just bought does, for the controls in use.
+static func nitro_words() -> Array[String]:
+	if Gamepad.in_use():
+		return [Gamepad.fmt("Nitro gotowe: {lb} albo {rb}. Dwie butle."), Gamepad.fmt("Nitro fitted: {lb} or {rb}. Two bottles.")]
+	return ["Nitro gotowe: stuknij błyskawicę. Dwie butle.", "Nitro fitted: tap the bolt. Two bottles."]
+
+
 func setup(_world: Node3D) -> void:
 	var y: float = map.ground_height(SPOT.x, SPOT.y) if map != null else 0.0
 	at = Vector3(SPOT.x, y, SPOT.y)
@@ -575,8 +583,8 @@ func _refresh(quiet := false) -> void:
 	if on and not quiet and not force and not call_tells and hud != null and can_buy() and not bool(wallet.keep.get("garage_told", false)):
 		wallet.keep["garage_told"] = true
 		wallet.save()
-		hud.toast("Warsztat u Mirka otwarty: Emilii Plater, wieża pełna aut. Lakier i tuning za złotówki.",
-				"Mirek's garage is open: on Emilii Plater, the tower full of cars. Paint and tuning for złoty.")
+		hud.toast("Warsztat Mirka otwarty: Emilii Plater",
+				"Mirek's garage is open: Emilii Plater")
 		if log_on:
 			print("garage: shown (the first earnings)")
 
