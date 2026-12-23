@@ -123,7 +123,7 @@ All geometry merges into the single city building surface (no new materials, lig
 | Café awnings (Krakowskie) | `#d6cab0` (`BRISTOL_AWNING`) | `M_STONE` | `bristol13_h060.png` |
 | Balconies, canopies, shop frames | `#2a2c2f` (`PAL_IRON`) | `M_STONE` | `Up4M1ec_h345.jpg` |
 | Attic (blue-grey zinc) | `#a3b1be` (`BRISTOL_ATTIC`) | `M_STONE` (unfloodlit) | `bristol22_h315.png` |
-| Pediment roofs, fan behind the belvedere | `#8e9aa6` (`BRISTOL_SLATE`) | `M_STONE` (unfloodlit) | `bristol13_h000.png` |
+| Pediment roofs, fan behind the belvedere | `#8e9aa6` (`BRISTOL_SLATE`) | `M_STONE` (unfloodlit) | `bristol13_h000.png`; Mapillary `4222642424413570` (2009, daylight) |
 | Upper roofs (pale silver-blue zinc) | `#b8c3cf` (`BRISTOL_ZINC`) | `M_STONE` (unfloodlit) | `bo_top_frame.png` |
 | Roof step, ledge behind the cornice | `#9ea4a9` (`BRISTOL_ROOF_FLAT`) | `M_STONE` (unfloodlit) | `bo_top_frame.png` |
 | Low roofs | `#495056` (`BRISTOL_ANNEX_ROOF`) | `M_STONE` (unfloodlit) | `bo_e_frame.png` |
