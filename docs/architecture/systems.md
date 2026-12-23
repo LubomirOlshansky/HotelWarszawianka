@@ -318,6 +318,7 @@ in one file, `data/pacing.json`, read by the offer pacer (`pacer.gd`, tech-debt 
 | `wallet.gd` | **The save** (`user://save.cfg`, versioned with `migrate`): złoty, respect, jobs, records, eggs, notes, session spot. Signal `changed(zl, respect, gained)`. A damaged file is moved aside and the last launch's copy loaded (`load_note`, `damage`, `keep_copy`). `flush` saves when the app leaves (main.gd `_notification`); `save_failed` is sent on a session's first failed write, for main.gd's note. |
 | `safe_file.gd` | The one way a kept file reaches the disk: a temp file, read back, then one rename (`write`, `copy`). Only `wallet.gd` and `settings.gd` call it. |
 | `upgrades.gd`, `garage.gd` | Parts and cars rules; the workshop. |
+| `roof_loads.gd` | Mirek's roof loads (taxi sign, tree, kebab, sofa): their shapes and where each car carries them (`AT`; a new car needs a row). `models.gd` `player_meshes` joins one to the body's surface, so it costs no draw call. |
 | `mirek_call.gd` | Mirek's one call (F 2026-12-10, the one offer model's garage beat): an activity of the kit that rings once per save after the first earnings (garage.gd `open_rule`), through the one offer slot; ODBIERZ sends the player to garage.gd's SPOT with the kit's arrow, the run ends at the forecourt (the garage asks its own card). Replaces the first-earnings toast (`garage.call_tells`); wallet `keep.mirek_called`. Joined in main.gd `_build_garage`; tested by `check_garage`. |
 | `notebook.gd` | MOJA WARSZAWA, 72 places found. |
 | `eggs.gd`, `egg_book.gd` | Easter eggs; their cards. |
