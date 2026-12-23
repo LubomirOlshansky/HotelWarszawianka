@@ -47,6 +47,11 @@ const DESKTOP_POINTS_TALL := 390.0
 const DESKTOP_POINTS_WIDE := 667.0
 
 
+## --hud-safe=TOP,BOTTOM (videos): the shares of the height Instagram's own buttons cover, kept free
+## of the HUD on top of the phone's insets. Zero in the game.
+static var film_safe := Vector2.ZERO
+
+
 ## {"pt": pixels per point, "safe": Rect2 in pixels, "insets": Vector4 (left, right, top,
 ## bottom) in pixels, "phone": a known iPhone size (or the device)}.
 static func measure(size: Vector2) -> Dictionary:
@@ -75,6 +80,8 @@ static func measure(size: Vector2) -> Dictionary:
 		# taken as at most MAC_POINTS_TALL points tall (982 pt on a 14" MacBook drew the HUD half
 		# the size it is on the phone), never under the window's own scale.
 		pt = maxf(pt, size.y / MacMode.MAC_POINTS_TALL)
+	insets.z += film_safe.x * size.y
+	insets.w += film_safe.y * size.y
 	var safe := Rect2(Vector2(insets.x, insets.z), size - Vector2(insets.x + insets.y, insets.z + insets.w))
 	return {"pt": pt, "safe": safe, "insets": insets, "phone": phone}
 

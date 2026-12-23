@@ -158,8 +158,20 @@ void vertex() {
 		// winter only: summer pays no vertex work for the shrubs' dulling (audit 2026-12-17)
 		fixed_part = float(part == 1 && shape == 0);
 	}
-	// A pedestrian's alpha of 2 or more (trains.gd STAND_A): one waiting on a platform, standing still.
-	if (walk > 0.0 && abs(UV.y) > 0.5 && INSTANCE_CUSTOM.a < 2.0) {
+	// A person's look (models.gd PERSON, person_look; F 2026-12-22): a row marked 20 + bit is drawn
+	// only when the instance's look (its alpha's 16s) has that bit, one marked 40 + bit only without
+	// it (the phone forearm swaps for the hanging one). Folded rows shrink to the feet.
+	if (part <= 2 && UV.y > 19.5) {
+		bool without = UV.y > 39.5;
+		int bit = int(UV.y - (without ? 40.0 : 20.0) + 0.5);
+		bool has = ((int(INSTANCE_CUSTOM.a / 16.0) >> bit) & 1) != 0;
+		if (has == without) {
+			VERTEX = vec3(0.0);
+		}
+	}
+	// A pedestrian's alpha of 2 or more (trains.gd STAND_A) below its look's 16s: one waiting on a
+	// platform, standing still. Only the legs (UV.y +-1) swing.
+	if (walk > 0.0 && abs(UV.y) > 0.5 && abs(UV.y) < 1.5 && mod(INSTANCE_CUSTOM.a, 16.0) < 2.0) {
 		float phase = TIME * 9.0 + float(INSTANCE_ID) * 1.7;
 		VERTEX.z += UV.y * sin(phase) * walk * clamp(1.0 - VERTEX.y / 0.9, 0.0, 1.0);
 	}

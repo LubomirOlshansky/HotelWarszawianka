@@ -54,7 +54,7 @@ const CITY_INPUTS := ["map/lod2.bin", "map/terrain.json", "map/ao.bin", "map/gro
 		"scripts/trains.gd", "scripts/wall_marks.gd", "data/eastern_wall_shops.json", "data/photo_fronts.json",
 		"data/ground_poc.json", "data/ground_classes.json", "data/pkin_grounds.json", "data/road_objects.json", "data/wall_marks.json",
 		# 2026-12-20 (chain-shops PR 1): the chain stores' fronts, built with the street
-		"scripts/front_kit.gd", "scripts/chain_catalogue.gd", "data/chains.json", "data/chain_stores.json"]
+		"scripts/front_kit.gd", "scripts/chain_catalogue.gd", "data/chains.json", "data/chain_stores.json", "data/fuel_stations.json"]
 ## TD-10 (2026-11-15): and every file of landmarks.gd's base chain (`scripts/landmarks/*.gd`, by name).
 const CITY_INPUT_DIRS := ["scripts/landmarks", "data/street_fronts", "data/street_blocks"]
 

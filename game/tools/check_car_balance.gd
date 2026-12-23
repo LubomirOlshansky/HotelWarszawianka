@@ -249,13 +249,13 @@ func _tune_presets() -> void:
 	_expect(player.tune.is_empty(), "tuning: a run that starts puts today's car back")
 	kit.on = true
 	_expect(not FeelTune.pick(player, "feel_speed", 2, kit) and player.tune.is_empty(), "tuning: a row does nothing while an activity runs")
-	# DEV „Czucie jazdy" (F 2026-12-13): every step round trips, Together is all four parts, the speed
+	# DEV „Czucie jazdy" (F 2026-12-13): every step round trips, Together is every part, the speed
 	# rows keep the trial and the trial keeps the speed rows; refused while busy, cleared by a run.
 	kit.on = false
 	for i in FeelTune.TRIAL.size():
 		_expect(FeelTune.pick(player, "feel_trial", i, kit) and int(FeelTune.state(player)["feel_trial"]) == i
 				and FeelTune.trial.size() == (FeelTune.TRIAL[i][2] as Array).size(), "driving feel: step %d round trips" % i)
-	_expect(FeelTune.trial.has_all(["centre", "release", "arrows", "ahead"]), "driving feel: Together is all four changes")
+	_expect(FeelTune.trial.has_all(["arrows", "ahead"]), "driving feel: Together is every change")
 	_expect(FeelTune.pick(player, "feel_speed", 2, kit) and FeelTune.trial_step == FeelTune.TRIAL.size() - 1
 			and int(FeelTune.state(player)["feel_speed"]) == 2, "driving feel: the 0-100 row and the trial keep each other")
 	_expect(FeelTune.trial_of(0).is_empty(), "driving feel: step 0 is the game exactly")

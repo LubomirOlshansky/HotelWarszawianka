@@ -59,6 +59,8 @@ const SCRAPE_EVERY := 0.07
 var _scrape_wait := 0.0
 ## Loop 2a: pinned twice within a few seconds; the game moves the car to a free spot.
 signal stuck
+## Roadside assistance put the car back on a road, from a wall or out of the water (main.gd emits it).
+signal towed
 ## G13b: the nitro just lit (sfx whoosh, a buzz in main.gd).
 signal nitro_started
 ## G17 (2026-11-02): jammed among traffic cars for JAM_TIME s (never fixed walls); the game tows it.
@@ -208,12 +210,12 @@ var tune := {}
 const TUNE_LAT := 1.174
 const TUNE_STEER := 0.6
 const TUNE_UNWIND := 0.5
-## DEV „Czucie jazdy" release (feel_tune.gd TRIAL, F 2026-12-13; Classic only, drive_controls.gd sets
-## `quick_release`): the thumb's wheel lets go to the centre in TRIAL_LET of its turn-in time and eases a
-## same-side lock in TRIAL_EASE of it (stock 60 -> 40 / 45 ms; the reversal keeps TUNE_UNWIND). Shares,
-## so each car's own wheel time stays its own.
-const TRIAL_LET := 2.0 / 3.0
-const TRIAL_EASE := 0.75
+## The quick release (tried in DEV from 2026-12-13, the game's since F 2026-12-22; Classic only,
+## drive_controls.gd sets `quick_release`): the thumb's wheel lets go to the centre in RELEASE_LET of its
+## turn-in time and eases a same-side lock in RELEASE_EASE of it (stock 60 -> 40 / 45 ms; the reversal
+## keeps TUNE_UNWIND). Shares, so each car's own wheel time stays its own.
+const RELEASE_LET := 2.0 / 3.0
+const RELEASE_EASE := 0.75
 var quick_release := false
 ## `tune.nitro`: a 2.0 s burn, +2.8 m/s² of extra pull (the design said 2.4; that gave only +10 km/h) that fades to the boosted top, +8 % top.
 const TUNE_NITRO_BURN := 2.0
@@ -519,6 +521,7 @@ var _pin_at := Vector2.ZERO
 var _last_unstick := -100.0
 var _clock := 0.0
 var _body: Node3D
+var _film: Node3D = null
 ## F 2026-11-27: the TT's active spoiler (models.gd tt_spoiler), up above SPOILER_UP m/s, down
 ## below SPOILER_DOWN (the real one's two speeds, scaled to the game's), sliding in between.
 var _spoiler: MeshInstance3D
@@ -623,6 +626,8 @@ func _apply_brake_lights() -> void:
 	for m in _tails:
 		m.emission_energy_multiplier = energy
 	_night_beams.set_instance_shader_parameter(&"braking", float(brakes_on))
+	if _film != null:
+		_film.set_brake(float(brakes_on))
 
 
 ## Fit the streaks to the current model's rear lamps on the same surface as the fan.
@@ -843,7 +848,7 @@ func _step(dt: float) -> void:
 		# its gain and damping were tuned on (quicker, it overshoots a tight yard by 2.5 m).
 		var k := TUNE_UNWIND if steer_now * s < 0.0 else 1.0
 		if quick_release and steer_now * s >= 0.0 and absf(s) < absf(steer_now):
-			k = TRIAL_LET if absf(s) < 0.01 else TRIAL_EASE
+			k = RELEASE_LET if absf(s) < 0.01 else RELEASE_EASE
 		st *= TUNE_STEER * k
 	steer_now = lerpf(steer_now, clampf(s, -1.0, 1.0), 1.0 - exp(-dt / st))
 	var yaw := steer_now * max_turn(absf(speed), maxf(gas, throttle)) * backwards
@@ -1811,8 +1816,28 @@ func set_model(id: String) -> void:
 		(_body.get_child(2) as MeshInstance3D).mesh = m[2]
 		_fit_night_beams(m[2])
 		_fit_spoiler(_body)
+		_fit_film()
 	if _neon_pad != null:
 		_neon_pad.visible = neon and model != "bike"  # no underglow under the ROWERILO bike
+
+
+## Videos only (--film-car): film_car.gd's close-up Bolonez over the game's own body, which stays
+## hidden under it and keeps lending the beams and lamps their shapes.
+func _fit_film() -> void:
+	if not Models.film_body and _film == null:
+		return
+	# An exported game leaves film_car.gd out (export_presets.cfg): it films from the project only.
+	var want := Models.film_body and model == "bolonez" and ResourceLoader.exists("res://scripts/film_car.gd")
+	if want and _film == null:
+		_film = (load("res://scripts/film_car.gd") as GDScript).make(paint, paint_glow)
+		_body.add_child(_film)
+	elif not want and _film != null:
+		_film.queue_free()
+		_film = null
+	elif want:
+		_film.set_paint(paint, paint_glow)
+	for i in 3:
+		(_body.get_child(i) as MeshInstance3D).visible = not want
 
 
 func _kind() -> String:
@@ -2278,6 +2303,7 @@ func set_paint(body: Color, stripes: Color, body_glow := HERO_PAINT, stripes_glo
 				Models.fin(stripe, Models.HERO, stripe_glow), _kind(), wing)[0]
 		if _body != null:
 			_fit_spoiler(_body)
+			_fit_film()
 
 
 ## G13b: two flames out of the tail, orange fading to a transparent blue-white tip, drawn like the

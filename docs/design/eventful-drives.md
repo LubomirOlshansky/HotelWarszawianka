@@ -8,7 +8,7 @@ Research and measurements: [docs/research/2026-12-22-eventful-drives.md](../rese
 This plan picks and orders work from [chases-and-living-street.md](chases-and-living-street.md)
 (phases 2, 4, 6) and [street-encounters.md](street-encounters.md), and adds the police pursuit, the
 motorcade and the tram trouble. A Codex Sol review checked it against the code on 22 Dec (section 8).
-**Status: F approved pack 1 in this order on 22 Dec. Step 1 is built** (measured in section 5). Packs 2 and 3 wait for F.
+**Status: F approved pack 1 in this order on 22 Dec. Steps 1 and 2 are built** (measured in section 5). Packs 2 and 3 wait for F.
 
 ## 1. F's list against the game today
 
@@ -89,6 +89,15 @@ the real start was lower on the avenues and higher on Hoża:
 
 What holds the rate down now is room, not spacing: most tries for a roadside scene find no stretch
 with two lanes and no junction, 6-12 s ahead. Steps 2-6 bring kinds that need less road.
+
+**After step 2** (the parcel avalanche; 11 drives on Hoża at 09:00, 11:00, 14:00, 16:00 and 19:00, on the
+prebuilt city): Hoża 0.50 -> 0.64 moments a minute, no drive without one (2 of 11 before), longest quiet
+120 -> 90 s; Powiśle stays at 1.00. It is not tied to surveyed setbacks: between the kerb and the mapped
+footway there is mostly room for the 1.9 m strip, and trees are what limits it (a quarter to a half of
+Hoża, Wilcza and Poznańska is free). A kind rests five minutes, so one kind adds at most one moment to a
+short drive: the way to 1 a minute on Hoża is a second and third kind beside the kerb (steps 3 and 4).
+Two things later scenes should copy: they wait until the driver has them in sight past the roofs
+(`follow_camera.gd` `shows`), and a kind that finds no second lane hands its turn to one that needs none.
 
 The arithmetic: one moment a minute with a five-minute memory needs at least five kinds a side street can
 host. Pack 1 gives Hoża seven (parcels, scooter stop, clamp, dog, queue, dig, Elka); if a third fail to

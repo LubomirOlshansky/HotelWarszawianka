@@ -230,6 +230,12 @@ class Hud extends CanvasLayer:
 		toasts.append(a)
 		toasts_en.append(b)
 
+	## As hud.gd: the toast asked for last is the one on the screen, unless a check hides it (`toast_waits`).
+	var toast_waits := false
+	var goal_text: Callable
+	func toast_is(a: String) -> bool:
+		return not toast_waits and not toasts.is_empty() and toasts.back() == a
+
 	## The last toast's rank (messages.gd): below QUEST_LINE it may expire unread in a job.
 	var toast_priority := -1
 
@@ -843,6 +849,12 @@ class FlatMap extends Node3D:
 
 	func in_tunnel(_x: float, _z: float, _y: float) -> bool:
 		return false
+
+	## map_builder.gd's crown grid, for the stages that keep off the trees.
+	var under_crown := false
+
+	func crown_over(_x: float, _z: float) -> bool:
+		return under_crown
 
 
 class Car extends Node3D:
