@@ -17,7 +17,7 @@ const BP_WOOD_2 := Color("#9a6446")
 const BP_ROOF := Color("#e9e8e3")
 const BP_RIB := Color("#5d4a40")
 const BP_DECK := Color("#b58a63")
-const BP_SAIL := Color("#fffdf6")
+const BP_SAIL := Color("#e6e3da")
 const BP_SAND := Color("#e6bd74")
 const BP_STEEL := Color("#3d4246")
 const BP_BIN := Color("#5a5d60")
@@ -62,7 +62,7 @@ const BP_BEDS := [
 	[36.8, 42.2, 0.8, 9.4, 0], [45.4, 50.2, 8.3, 10.6, 1], [53.0, 59.4, 5.6, 9.8, 0], [63.4, 70.4, 8.4, 10.6, 2], [74.4, 79.2, 5.6, 9.8, 0],
 ]
 ## Shade sails over a group of seats: the middle of each.
-const BP_SAILS := [Vector2(41.0, 22.0), Vector2(56.0, 22.2), Vector2(68.0, 22.0), Vector2(85.2, 21.8)]
+const BP_SAILS := [Vector2(39.9, 22.0), Vector2(56.0, 22.2), Vector2(68.0, 22.0), Vector2(87.6, 21.8)]
 
 
 ## The concrete steps down to the river, north-west of the mapped stair at the beach's end: from their top
