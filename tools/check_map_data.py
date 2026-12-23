@@ -152,13 +152,15 @@ from check_furniture import verify_map as verify_furniture_map
 # The car park beside Młotek (2026-12-22, tools/mlotek_carpark.py + road_objects.json mlotek_carpark):
 # 73 parked cars where the map had none (parked 21744 -> 22036), 10 surfaces (1624 -> 1634), 79 lines
 # (row mouths' dashes, blue bays, kerbs: markings 13227 -> 13306), 5 lamps for 2 (lamps 11572 -> 11578).
+# 2026-12-22, Karowa's viaduct and both roads at their surveyed widths (tools/karowa_road.py): kerbs
+# 9500 -> 9497, markings 13306 -> 13338 (double line, pit wedge, forecourt), 6 forecourt cars (22036 -> 22060).
 # The wood round the cerkiew by Dworzec Wileński (2026-12-22, planted_trees.py PLACE wilenski_church):
 # six full-grown trees the scan missed (trees3d 309030 -> 309066, trees3d_crown 51505 -> 51511).
 # The Praga bank at Most Świętokrzyski (2026-12-22, tools/praga_beach.py): 126 trees and 96 bushes between
 # the scan's crowns (trees3d 309066 -> 310398, trees3d_crown 51511 -> 51733).
-EXPECTED = {"trees3d": 310398, "pois": 7552, "trees3d_crown": 51733, "parked": 22036,
-            "surfaces": 1634, "markings": 13306, "symbols": 3838, "lamps": 11578,
-            "tram_xings": 116, "tram_noses": 34, "kerbs": 9500}
+EXPECTED = {"trees3d": 310398, "pois": 7552, "trees3d_crown": 51733, "parked": 22060,
+            "surfaces": 1634, "markings": 13338, "symbols": 3838, "lamps": 11578,
+            "tram_xings": 116, "tram_noses": 34, "kerbs": 9497}
 # Street furniture pilot (2026-12-21): 44 supports and heads, 36 mapped rows suppressed,
 # and six D-6 boards sharing one payload.
 FURNITURE_EXPECTED = {"furniture": 308, "furniture_heads": 264, "furniture_suppressed": 72,
