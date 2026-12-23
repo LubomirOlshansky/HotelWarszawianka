@@ -104,6 +104,14 @@ const PEEK_MAX := 12.0
 const PEEK_SPEED := 3.0
 ## How fast the peek point follows the travel, 1/s (a skid's wobble doesn't swing the window).
 const PEEK_EASE := 3.0
+## The window's size: this share of the view's height, within MIN..MAX m (main.gd `_update_ghost`), and its
+## shape (ghost.gdshaderinc: how far it is lifted and stretched up, and the middle of its rim).
+const WINDOW_SHARE := 0.22
+const WINDOW_MIN := 14.0
+const WINDOW_MAX := 50.0
+const WINDOW_LIFT := 0.2
+const WINDOW_UP := 1.35
+const WINDOW_RIM := 0.79
 ## Tree crowns (F 2026-12-19, a build 20 tester: "driving through the Powiśle park the big crowns hide
 ## the car; make them see-through like the buildings"). The same walk asks the map's crown grid
 ## (map_builder.gd `crown_covers`) for the vehicle's three points, from CROWN_NEAR m along the ray (a
@@ -135,6 +143,10 @@ const VIEW_AERIAL := 2
 ## the car (the north-up top kept losing where the car points: 0 of 7 players who tried it kept it).
 const VIEW_RISING := 3
 const VIEW_TOP_FOLLOW := 4
+## DEV → "Widok z ulicy (test)" (F 2026-12-22): the low chase behind the car and the driver's own view,
+## perspective lenses that eye_view.gd puts on after this camera's step (which goes on as VIEW_NORMAL).
+const VIEW_CHASE := 5
+const VIEW_CABIN := 6
 ## RISE_LOW 30 (F 2026-12-10: "standing we had 30, why 35?"): the classic angle at a crawl; was 35.
 const RISE_LOW := 30.0
 const RISE_HIGH := 50.0
@@ -239,6 +251,11 @@ func set_mode(view: int) -> bool:
 ## Whether the speed zoom follows the sight rule (the rising chase and DEV's top that follows).
 func sighted() -> bool:
 	return mode == VIEW_RISING or mode == VIEW_TOP_FOLLOW
+
+
+## Whether the view is one of eye_view.gd's street-level ones.
+func eyed() -> bool:
+	return mode == VIEW_CHASE or mode == VIEW_CABIN
 
 
 ## The camera's pitch this frame (main.gd's sign: minus degrees over the ground): the rising
@@ -582,6 +599,35 @@ static func crowned(roofs: Object, points: Array[Vector3], back: Vector3) -> boo
 			t += GATE_STEP
 			q = p + back * t
 	return false
+
+
+## Whether the driver sees the ground point `at` now: nothing hides it, or it is a roof that does and the
+## see-through window round the vehicle (`pos`, with the forward peek) reaches it. The window here is
+## ghost.gdshaderinc's `ghost_region` with a plain rim; `scale` is the setting's (settings.gd ghost_scale).
+## A tree crown's own hole is a car wide, so a crown over the point hides it. The frame's edge is the
+## caller's test; `basis` and `size` are the camera's. A pavement scene waits for it (pavement_scenes.gd): on a side street most of the way ahead
+## is behind the roofs.
+func shows(roofs: Object, basis: Basis, size: float, pos: Vector3, at: Vector3, scale: float) -> bool:
+	var points: Array[Vector3] = [at + Vector3.UP]
+	if crowned(roofs, points, basis.z):
+		return false
+	return not covered(roofs, points, basis.z) or in_window(basis, size, pos, pos + peek_off, points[0], scale)
+
+
+## Whether `at` lies in the see-through window's ellipse, swept from the vehicle to the peek's point.
+static func in_window(basis: Basis, size: float, pos: Vector3, peek: Vector3, at: Vector3, scale: float) -> bool:
+	var r := clampf(size * WINDOW_SHARE, WINDOW_MIN, WINDOW_MAX) * scale
+	if r <= 0.0:
+		return false
+	var a := _on_screen(basis, at - pos - Vector3.UP)
+	var seg := _on_screen(basis, peek - pos)
+	var u := clampf(a.dot(seg) / maxf(seg.length_squared(), 0.01), 0.0, 1.0)
+	var d := (a - seg * u) / r - Vector2(0.0, WINDOW_LIFT)
+	return Vector2(d.x * 0.78, d.y / WINDOW_UP if d.y > 0.0 else d.y).length() < WINDOW_RIM
+
+
+static func _on_screen(basis: Basis, v: Vector3) -> Vector2:
+	return Vector2(v.dot(basis.x), v.dot(basis.y))
 
 
 ## The see-through gate's next opening (0 shut .. 1 open) and the time since the vehicle was last
