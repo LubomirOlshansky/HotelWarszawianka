@@ -510,6 +510,8 @@
 # Kładka Abakanowicz (F, 2026-11-20): `kladka` runs tools/kladka.py --check (the footbridge's deck
 # pieces tagged, its seating bays, the living street's asphalt hidden, 7 supports with the Warsaw
 # meridian between the second and third from Praga; no map beyond centrum.json, CI too).
+# Streets under open buildings (2026-12-23): `openpassages` runs tools/open_passages.py --check (the
+# stretch OSM maps as a building passage has its road and both lane directions where the model is open).
 # Port Czerniakowski's footbridge (2026-11-08): `portbridge` runs tools/port_bridge.py --check (the
 # mouth's bridge by Majami Wawa is one flat railed deck joining the boulevard's paths, the finished
 # construction lot north-west of it has no site fences).
@@ -631,7 +633,7 @@ fi
 # Operation Unslop review (2026-11-05): the road loop ran the whole --quick (~100 steps, most start
 # the game) after every tweak. --roads keeps only the steps a road rule can break; steps not in
 # STEPS_ALL on this branch (e.g. `smooth` before the smooth-roads PR) are skipped.
-STEPS_ROADS=(map roads streets streetdetails streetpass design models overrides smooth fixes centralnyramp centralnataxis zamekramps photofronts objecttypes cyclehang portbridge varsolot objects tramstops drive stuckspots)
+STEPS_ROADS=(map roads streets streetdetails streetpass design models overrides smooth fixes centralnyramp centralnataxis zamekramps photofronts objecttypes cyclehang openpassages portbridge varsolot objects tramstops drive stuckspots)
 # Loop 3g-1: minutes of play in the police soak (P13; the full one is 10).
 SOAK_MINUTES=${NW_SOAK_MINUTES:-3}
 # Longest a single step may take, in seconds, before it is stopped (macOS has no `timeout`).
@@ -1490,6 +1492,15 @@ for s in $want; do
 			case $code in
 				0) row PASS "kladka" $secs "$(grep '^kladka: ' $logs/kladka.log | tail -1)" ;;
 				*) row FAIL "kladka" $secs "$(grep '^kladka: ' $logs/kladka.log | tail -1) ($logs/kladka.log)" ;;
+			esac ;;
+		openpassages)
+			t0=$EPOCHREALTIME
+			python3 -I $ROOT/tools/open_passages.py --check > $logs/openpassages.log 2>&1
+			code=$?
+			secs=$(printf '%.0f' $(( EPOCHREALTIME - t0 )))
+			case $code in
+				0) row PASS "openpassages" $secs "$(grep '^open_passages: ' $logs/openpassages.log | tail -1)" ;;
+				*) row FAIL "openpassages" $secs "$(grep '^open_passages: ' $logs/openpassages.log | tail -1) ($logs/openpassages.log)" ;;
 			esac ;;
 		limbridge)
 			t0=$EPOCHREALTIME

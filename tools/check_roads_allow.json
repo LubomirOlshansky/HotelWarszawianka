@@ -2221,6 +2221,17 @@
    "name": "Zygmunta Słomińskiego",
    "reason": "north-east area first version (PR #1319): lane edge steps on Wybrzeże Gdańskie's ramp and Słomińskiego at the north-west edge, the same places as the C1 grades; parked for the new area's street passes and TD-31 phase 2",
    "source": "tools/check_roads.py on the merged map (cloud, 4 Dec 2026)"
+  },
+  {
+   "rule": "C5",
+   "at": [
+    -1347.2,
+    -1768.6
+   ],
+   "r": 4,
+   "name": "Plac Krasińskich",
+   "reason": "the street under the glass bridge of the Institute of National Remembrance: the measured (LoD2) block fills the opening down to the ground, but the landmark model sad_najwyzszy takes its place and is open to 7.2 m over the street",
+   "source": "OpenStreetMap tunnel=building_passage joined by tools/open_passages.py; Street View 2026-09; game check: check_drive.gd sweeps both directions"
   }
  ]
 }

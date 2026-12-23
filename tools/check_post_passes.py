@@ -29,7 +29,7 @@ def canon(d):
 
 
 def passes(map_dir):
-    import road_fixes, lane_tapers, zamek_ramps, defilad_obelisk, kladka, lim_bridge, object_fixes, road_profiles, rail_covers, lane_links, parked_thin, object_types, varso_lot, barrier_gates, barrier_tiers, powisle_ground, quay_water, roof_parts, bankowy_ground, deska_ground, mlotek_carpark, praga_beach
+    import road_fixes, lane_tapers, open_passages, zamek_ramps, defilad_obelisk, kladka, lim_bridge, object_fixes, road_profiles, rail_covers, lane_links, parked_thin, object_types, varso_lot, barrier_gates, barrier_tiers, powisle_ground, quay_water, roof_parts, bankowy_ground, deska_ground, mlotek_carpark, praga_beach
     import signal_bindings
     import bake_furniture
     return [
@@ -45,6 +45,8 @@ def passes(map_dir):
         # Plac Bankowy's car park markings and arrows (2026-12-16), stamped, replaces its own src; before
         # lane_links, which reads the arrows as the approaches' turn codes
         ("bankowy_ground", lambda d: bankowy_ground.apply(d)),
+        # The streets under open buildings (2026-12-23), before lane_links (it reads the joined graph)
+        ("open_passages", lambda d: open_passages.apply(d)),
         ("lane_links", lambda d: lane_links.apply(d)),
         # W3 of the walls look (TD-25): on a typed map only its v2 fixes run, once (the stamp's v)
         ("object_types", lambda d: object_types.apply(d, map_dir)),

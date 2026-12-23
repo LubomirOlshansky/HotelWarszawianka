@@ -246,7 +246,8 @@ def main(src, trees_src, dst, extras_src=None, more_src=None, corner_rules=None)
         layer = num(t.get("layer")) or (1 if bridge else 0)
         # Loop 3a (R4): a drivable tunnel is kept as a tunnel road (not drawn on the surface;
         # loop 3b builds it), a way below ground that is no tunnel (layer < 0: a cutting) is an
-        # ordinary road. Building passages and service tunnels (garage interiors, R9) stay out.
+        # ordinary road. Building passages and service tunnels (garage interiors, R9) stay out;
+        # tools/open_passages.py joins the few whose building is modelled open.
         tunnel = t.get("tunnel") == "yes" and hw in DRIVABLE and hw != "service" and t.get("area") != "yes"
         if tunnel and is_passage(coords(ids)):
             continue  # loop 3b: a short "tunnel" under a building is a gate (a building passage)
@@ -600,6 +601,11 @@ def main(src, trees_src, dst, extras_src=None, more_src=None, corner_rules=None)
     # it reads these arrows as the approaches' turn:lanes (the three Plac Bankowy edges' `tl`).
     import bankowy_ground
     print("bankowy_ground: " + bankowy_ground.apply(out))
+    # Streets that run through a building in the open (2026-12-23): the ways `tunnel=building_passage`
+    # leaves out above, joined again where the building's model is open (tools/open_passages.py; the
+    # same code runs on a baked map). Before lane_links: it reads the joined graph.
+    import open_passages
+    print("open_passages: " + open_passages.apply(out))
     # Lane links (RT-2, F 2026-11-15 "td-23 you can go"): each lane's landing lane across every
     # junction and its turn codes, from the turn:lanes arrows as they stand, the arrows seated on
     # their lanes (tools/lane_links.py; the same code runs on a baked map). After road_fixes, which

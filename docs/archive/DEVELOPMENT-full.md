@@ -5867,6 +5867,8 @@ still hold, with the paths above.
    Dworzec Wileński (2026-12-22, PLACE `wilenski_church`): +6 full-grown trees between the cerkiew
    and the tram stop that the scan missed, each with its own place and height (`trees3d` 309,030 →
    309,066, `trees3d_crown` 51,505 → 51,511).
+   Sąd Najwyższy (2026-12-23, PLACE `sad_najwyzszy`): +9 clipped trees before the court's columns (→ 310,452 / 51,742).
+   The street under the Institute's bridge beside it is joined by `tools/open_passages.py`: +1 road, +2 pavements, +2 graph edges.
    K2 (2026-11-02, `planted_trees.py` PLACE `chmielna`): one young tree per mapped tree pit on
    ul. Chmielna, +65 to the 20 scanned in its band, 85 in all (`trees3d` → 270,276,
    `trees3d_crown` → 45,046), and its two pedestrian areas re-tagged `granite`. One K5 plaza
