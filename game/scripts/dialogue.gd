@@ -59,6 +59,7 @@ const HOST_BETWEEN := 0.5
 const HOST_AFTER_TITLE := 5.0
 ## By traffic.gd Kind (CAR, TAXI, VAN, BUS, POLICE, BIKE).
 const DRIVERS := ["Kierowca", "Taksówkarz", "Dostawca", "Kierowca autobusu", "Policjant", "Motocyklista"]
+const LORRY_DRIVER := "Tirowiec"
 
 var lines := {}
 var bubbles: Control
@@ -244,7 +245,8 @@ func _shout(d, key := "") -> void:
 		if not d.active or d.slot != slot or d.kind != kind:
 			return Vector3.INF
 		return d.pos + Vector3(0, d.size.y + 0.4, 0)
-	say_reaction(anchor, DRIVERS[clampi(kind, 0, DRIVERS.size() - 1)], "traffic", "", 3.0, Color("#e2574c"), 2.6, false, key)
+	var who: String = LORRY_DRIVER if d.lorry else DRIVERS[clampi(kind, 0, DRIVERS.size() - 1)]
+	say_reaction(anchor, who, "traffic", "", 3.0, Color("#e2574c"), 2.6, false, key)
 
 
 # --- the radio host -------------------------------------------------------------------

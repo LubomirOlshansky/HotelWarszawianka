@@ -34,6 +34,7 @@ shader_type spatial;
 #include "res://shaders/common.gdshaderinc"
 #include "res://shaders/night.gdshaderinc"
 #include "res://shaders/parked.gdshaderinc"
+#include "res://shaders/lorry.gdshaderinc"
 
 global uniform float rain;
 global uniform float snow_cover;
@@ -59,11 +60,14 @@ varying vec3 world_n;
 
 // Courier vans (models.gd _van_livery; fleet_looks.gd dress_material() sets these): the bands'
 // and names' colours per livery, and the names drawn in the pixel font, one row each.
-uniform vec4 courier_accent[5] : source_color;
-uniform vec4 courier_ink[5] : source_color;
+uniform vec4 courier_accent[12] : source_color;
+uniform vec4 courier_ink[12] : source_color;
 uniform sampler2D courier_names : hint_default_black, filter_linear_mipmap, repeat_disable;
+// Long-haul lorries (lorry.gdshaderinc): the cabs' paints.
+uniform vec4 lorry_cabs[8] : source_color;
 // A flank's name plate: xy its place in the text, z the livery (0: not a plate).
 varying vec3 name_at;
+const float NAME_ROWS = 12.0;
 const vec3 TROUSERS[4] = vec3[](vec3(0.18, 0.22, 0.33), vec3(0.12, 0.12, 0.13), vec3(0.42, 0.40, 0.37), vec3(0.55, 0.45, 0.32));
 
 void vertex() {
@@ -100,7 +104,31 @@ void vertex() {
 	int livery = int(floor(paint.b * 0.5));
 	paint.b -= float(2 * livery);
 	name_at = vec3(0.0);
-	if (UV.x > 15.5 && part == 1 && UV.y <= -32.0 && UV.y >= -33.0) {
+	if (UV.x > 15.5 && livery >= LORRY_LIVERY) {
+		// A long-haul lorry: the parts of the other cabs and trailers fold away, the rest takes its
+		// paint, and the trailer turns about the hitch.
+		int look = lorry_look(paint);
+		if (part <= 1 && UV.y <= -40.0) {
+			int tag = int(-UV.y + 0.5) - 40;
+			int role = tag / 16;
+			int kind = lorry_is_cab_role(role) ? lorry_cab(look) : lorry_trailer(look);
+			if (((tag >> kind) & 1) == 0) {
+				VERTEX = vec3(0.0);
+			} else if (role == LORRY_CAB_PAINT) {
+				c = lorry_cabs[look / 12].rgb;
+			} else if (role == LORRY_ACCENT || role == LORRY_CAB_ACCENT) {
+				c = courier_accent[livery - 1].rgb;
+			} else if (role == LORRY_NAME) {
+				c = srgb_to_linear(paint);
+				name_at = vec3(lorry_name_at(VERTEX, lorry_trailer(look)), float(livery));
+			}
+		}
+		if (lorry_on_trailer(VERTEX)) {
+			mat2 turn = lorry_fold(INSTANCE_CUSTOM.r);
+			VERTEX.xz = turn * VERTEX.xz;
+			NORMAL.xz = turn * NORMAL.xz;
+		}
+	} else if (UV.x > 15.5 && part == 1 && UV.y <= -32.0 && UV.y >= -33.0) {
 		if (livery == 0) {
 			VERTEX = vec3(0.0);
 		} else if (UV.y > -32.5) {
@@ -253,10 +281,10 @@ void vertex() {
 
 void fragment() {
 	vec3 col = tint;
-	vec2 name_dx = dFdx(name_at.xy) * vec2(1.0, 0.2);
-	vec2 name_dy = dFdy(name_at.xy) * vec2(1.0, 0.2);
+	vec2 name_dx = dFdx(name_at.xy) * vec2(1.0, 1.0 / NAME_ROWS);
+	vec2 name_dy = dFdy(name_at.xy) * vec2(1.0, 1.0 / NAME_ROWS);
 	if (name_at.z > 0.5) {
-		float row = (floor(name_at.z + 0.5) - 1.0 + clamp(name_at.y, 0.0, 1.0)) * 0.2;
+		float row = (floor(name_at.z + 0.5) - 1.0 + clamp(name_at.y, 0.0, 1.0)) / NAME_ROWS;
 		float ink = textureGrad(courier_names, vec2(name_at.x, row), name_dx, name_dy).r;
 		col = mix(col, courier_ink[int(name_at.z + 0.5) - 1].rgb, smoothstep(0.2, 0.6, ink));
 	}

@@ -8,6 +8,7 @@ extends RefCounted
 
 const Release := preload("res://scripts/release.gd")
 const MapBuilder := preload("res://scripts/map_builder.gd")
+const Lorries := preload("res://scripts/lorries.gd")
 const Car := preload("res://scripts/car.gd")
 const Heli := preload("res://scripts/heli.gd")
 const TimeOfDay := preload("res://scripts/time_of_day.gd")
@@ -382,6 +383,8 @@ var shisha_log := false
 var _shisha_auto := false
 var old_tram_flag := ""
 var tram_log := false
+## --lorries=N: at most N long-haul lorries (lorries.gd) at once; -1: the game's own number.
+var lorries_flag := -1
 var loud_flag := 3
 var loud_log := false
 ## --town-manners: the living town's drivers (traffic.gd TOWN_MANNERS), off in the shipped game.
@@ -1397,6 +1400,8 @@ func parse_with(args: PackedStringArray) -> void:
 			bike_flag = clampf(float(arg.trim_prefix("--bikes=")), 0.0, 1.0)
 		elif arg == "--road-log":
 			road_log = true
+		elif arg.begins_with("--lorries="):
+			lorries_flag = clampi(int(arg.trim_prefix("--lorries=")), 0, Lorries.MOST)
 		elif arg.begins_with("--loud="):
 			loud_flag = clampi(int(arg.trim_prefix("--loud=")), 0, 16)
 		elif arg == "--loud-log":

@@ -1,0 +1,251 @@
+extends RefCounted
+## Long-haul lorries in the town's traffic (F, 2026-12-23: "на трасах додати дальнобойщиків, що їдуть"):
+## where they may drive, how the trailer follows its tractor, and what each one looks like.
+##
+## A lorry is one Driver of the BUS kind (models.gd BUS_LORRY), so it is one instance of the buses'
+## MultiMesh (+0 draw calls). traffic.gd drives it by its middle, like every car. After each step
+## `pose` finds the hitch (the kingpin) on the lane ahead of the middle, points the tractor along
+## the lane and drags the trailer's axles after the hitch, so the trailer cuts a bend as a real one
+## does. `write` puts the instance at the hitch with the tractor's heading; the angle of the trailer,
+## the company and the shapes of cab and trailer ride in the instance's paint channels, and
+## lorry.gdshaderinc bends the mesh by it.
+
+const LaneGraph := preload("res://scripts/lane_graph.gd")
+const FleetLooks := preload("res://scripts/fleet_looks.gd")
+const Traffic := preload("res://scripts/traffic.gd")
+
+## At most this many out at once, and the share of the spawns on their roads that are lorries: the
+## through roads (primary: Wisłostrada, Trasa Łazienkowska) and the other wide avenues.
+const MOST := 3
+const CHANCE_THROUGH := 0.12
+const CHANCE_AVENUE := 0.035
+## The measures (m), from the hitch: the tractor's front, the trailer's front and rear, and the middle
+## of its three axles behind the hitch. Together 16.5 m, the longest a lorry may be on Polish roads.
+const FRONT := 4.5
+const TRAILER_FRONT := 1.6
+const REAR := 12.0
+const AXLES := 7.7
+const LENGTH := FRONT + REAR
+## The hitch is this far ahead of the lorry's middle, the tractor's front axle this far ahead of it.
+const HITCH := LENGTH * 0.5 - FRONT
+const STEER := 3.1
+## The cab behind which the tractor's box ends (from the hitch), for the player's collisions.
+const CAB_BACK := -2.1
+## It never folds further than this (rad), and turns at this share of a car's speed in a bend.
+const FOLD := 1.25
+const TURN_PACE := 0.7
+## A crossing car waits this long (s) for a standing lorry, or a lorry for it, before the town's rule
+## for knots lets it through (others: 8 s).
+const PATIENCE := 40.0
+## A turn it can make: nearly straight on, or a junction curve of at least this radius (m).
+const STRAIGHT := 0.35
+const RADIUS := 12.0
+## From every lorry road a lorry can go on for at least this far (m) without a turn it can't make.
+const RUN := 600.0
+## The hauliers' names, and the streets no lorry takes.
+const HAULIERS := "res://data/hauliers.json"
+## The packing of the paint channels (lorry.gdshaderinc has the other half): red + 2 x the fold's step,
+## green + 2 x the look, blue + 2 x the company (after the couriers').
+const FOLD_STEPS := 8191.0
+const CABS := 3
+const TRAILERS := 4
+
+## Per edge: 1 where a lorry may drive, 2 on a through road, 0 elsewhere.
+var roads := PackedByteArray()
+## Per edge: how far a lorry can go on from its start (m; INF: for ever, 0: no road for it).
+var run := PackedFloat32Array()
+## Streets no lorry takes, wide or not: weight limits, or the showpiece centre streets with trams and
+## crowds (hauliers.json keep_off).
+var keep_off := []
+var out := 0
+## How many may be out (main.gd --lorries=N; 0 none), and a share of the chances above (tests: more).
+var most := MOST
+var eager := 1.0
+var graph: LaneGraph
+var _rng := RandomNumberGenerator.new()
+
+
+## --lorries=N: at most N at once, and far more eager to come, so a shot or a test meets one soon.
+func ask(count: int) -> void:
+	if count >= 0:
+		most = count
+		eager = 8.0
+
+
+## The lorry roads of a graph: wide enough, and a lorry on one can go on for RUN m by roads and turns
+## fit for it, so it does not have to turn round or squeeze into a side street in front of the player.
+func setup(lane_graph: LaneGraph) -> void:
+	graph = lane_graph
+	keep_off = JSON.parse_string(FileAccess.get_file_as_string(HAULIERS))["keep_off"]
+	_rng.seed = 2034
+	var n := graph.e_a.size()
+	roads.resize(n)
+	roads.fill(0)
+	run.resize(n)
+	run.fill(0.0)
+	var ways := {}  # edge -> the wide roads it can turn into
+	for e in n:
+		var kind := graph.e_through[e]
+		if (kind > 0 or (graph.e_class[e] == 0 and graph.e_lanes[e] >= 2)) and graph.e_shut[e] == INF \
+				and not graph.e_name[e] in keep_off:
+			roads[e] = 2 if kind == 1 else 1
+			run[e] = INF
+			ways[e] = PackedInt32Array()
+	for e: int in ways:
+		for f in graph.node_out[graph.e_b[e]]:
+			if ways.has(f) and can_turn(e, f):
+				ways[e].append(f)
+	# Peel off the roads that lead nowhere, the last one first: what stays goes on for ever, and each
+	# peeled road's run is its own length and the longest run after it.
+	var again := true
+	while again:
+		again = false
+		for e: int in ways:
+			if run[e] < INF:
+				continue
+			var most := 0.0
+			for f: int in ways[e]:
+				most = maxf(most, run[f])
+			if most < INF:
+				run[e] = graph.e_len[e] + most
+				again = true
+	for e: int in ways:
+		if run[e] < RUN:
+			run[e] = 0.0
+			roads[e] = 0
+
+
+## Whether a lorry can turn from the end of edge e into edge f.
+func can_turn(e: int, f: int) -> bool:
+	if f == graph.e_reverse[e]:
+		return false
+	var turn := absf(graph.direction(e, graph.e_s1[e]).angle_to(graph.direction(f, graph.e_s0[f])))
+	if turn < STRAIGHT:
+		return true
+	var lane := graph.e_lanes[e] / 2
+	var curve := graph.connector(e, lane, f, graph.next_lane(e, lane, f))
+	return LaneGraph.bezier_length(curve) / turn >= RADIUS
+
+
+## How much a lorry on edge e likes the way on into f, times the town's own liking for it: a road it
+## can stay on, one that goes on for ever before one that ends; a road unfit for it only when nothing
+## else is open.
+func liking(e: int, f: int) -> float:
+	if roads[f] == 0 or not can_turn(e, f):
+		return 0.0001
+	return (1.0 if run[f] == INF else 0.02) * (3.0 if roads[f] == 2 else 1.0)
+
+
+## Whether the spawn of a car at s on edge e is a lorry instead (its own dice, so every other car's
+## stay the same).
+func wants(e: int, s: float) -> bool:
+	if roads[e] == 0:
+		return false
+	var chance := CHANCE_THROUGH if roads[e] == 2 else CHANCE_AVENUE
+	return _rng.randf() < chance * eager and out < most and s - graph.e_s0[e] > LENGTH * 0.5 and graph.e_s1[e] - s > LENGTH * 0.5
+
+
+## The metres a lorry has to the stop line when there is no room for the whole of it beyond the junction
+## (INF: go): with its trailer left in the box it would shut the crossing for everybody.
+func box_gap(d: Traffic.Driver, traffic: Traffic) -> float:
+	var left := graph.e_s1[d.edge] - d.s - LENGTH * 0.5
+	if d.next_edge < 0 or left < -1.0 or left > 30.0:
+		return INF
+	var start := graph.e_s0[d.next_edge]
+	for o: Traffic.Driver in traffic._lane_cars[d.next_reg]:
+		if o != d and o.v < 1.5 and not o.in_conn and o.ls - o.length * 0.5 - start < LENGTH + 2.0:
+			return maxf(left, 0.0)
+	return INF
+
+
+## Whether a lorry is one of the two that wait for each other at a crossing: `d`, or the car in its way.
+func between(d: Traffic.Driver) -> bool:
+	var other := instance_from_id(d.cross_traffic) as Traffic.Driver if d.cross_traffic != 0 else null
+	return d.lorry or (other != null and other.lorry)
+
+
+## A lorry's company, cab, cab paint and trailer (fleet_looks.gd LORRY_LIVERIES).
+func dress(d: Traffic.Driver) -> void:
+	paint(d, FleetLooks.pick_lorry(_rng.randi() % 100), _rng.randi())
+
+
+static func paint(d: Traffic.Driver, company: int, roll: int) -> void:
+	var livery: Dictionary = FleetLooks.LORRY_LIVERIES[company]
+	d.paint = livery["body"]
+	var colours: Array = livery["cabs"]
+	var trailers: Array = livery["trailers"]
+	var look: int = roll % CABS + CABS * int(trailers[(roll / 7) % trailers.size()]) \
+			+ CABS * TRAILERS * int(colours[(roll / 31) % colours.size()])
+	d.upload_paint = Color(d.paint.r, d.paint.g + 2.0 * look, d.paint.b + 2.0 * (FleetLooks.LIVERIES.size() + company))
+
+
+## The point `ahead` m along d's way (traffic.gd `_way_at`), straight on from the end of its next
+## street: a roundabout's streets can be shorter than a tractor, and the way beyond isn't chosen yet.
+static func _on_way(d: Traffic.Driver, traffic: Traffic, ahead: float) -> Vector2:
+	var g := traffic.graph
+	var p := traffic._way_at(d, ahead)
+	if d.next_edge < 0:
+		return p
+	var to_next := d.conn_len + (-d.cu if d.in_conn else g.e_s1[d.edge] - d.s)
+	var past := ahead - to_next - (g.e_len[d.next_edge] - g.e_s0[d.next_edge])
+	return p + g.direction(d.next_edge, g.e_len[d.next_edge]) * past if past > 0.0 else p
+
+
+## Puts the tractor and the trailer of `d`, whose middle traffic.gd has just moved to `p` on its lane:
+## the hitch and the front axle on the lane ahead, the trailer's axles dragged after the hitch. `d.pos`
+## and `d.yaw` become the middle and the heading of the whole, nose to tail, for the others' looks.
+static func pose(d: Traffic.Driver, traffic: Traffic, p: Vector2) -> void:
+	var g := traffic.graph
+	var way := Vector2(-sin(d.yaw), -cos(d.yaw))
+	if d.hitch == Vector2.INF:
+		way = g.direction(d.edge, d.s)
+		d.cab_yaw = atan2(-way.x, -way.y)
+	if not d.in_conn and d.next_edge < 0 and d.s + HITCH + STEER > g.e_len[d.edge]:
+		# The road ends here (the map's edge): straight on.
+		d.hitch = p + way * HITCH
+	else:
+		var hitch := _on_way(d, traffic, HITCH)
+		var ahead := _on_way(d, traffic, HITCH + STEER) - hitch
+		if d.hitch == Vector2.INF or hitch.distance_squared_to(d.hitch) > 64.0:
+			d.axles = hitch - way * AXLES
+		d.hitch = hitch
+		if ahead.length_squared() > 1.0:
+			d.cab_yaw = lerp_angle(d.cab_yaw, atan2(-ahead.x, -ahead.y), 0.5)
+	var pull := (d.hitch - d.axles).normalized()
+	var yaw := d.cab_yaw + clampf(angle_difference(d.cab_yaw, atan2(-pull.x, -pull.y)), -FOLD, FOLD)
+	pull = Vector2(-sin(yaw), -cos(yaw))
+	d.axles = d.hitch - pull * AXLES
+	d.trail_yaw = yaw
+	var nose := d.hitch + Vector2(-sin(d.cab_yaw), -cos(d.cab_yaw)) * FRONT
+	var tail := d.hitch - pull * REAR
+	var whole := nose - tail
+	d.yaw = atan2(-whole.x, -whole.y)
+	d.pos.x = (nose.x + tail.x) * 0.5
+	d.pos.z = (nose.y + tail.y) * 0.5
+
+
+## The lorry's instance at slot offset b of the buses' buffer: at the hitch, facing as the tractor.
+static func write(d: Traffic.Driver, buf: PackedFloat32Array, b: int) -> void:
+	var z := d.clip
+	var c := cos(d.cab_yaw)
+	var s := sin(d.cab_yaw)
+	# At the map's edge it shortens towards its tail, as every car does.
+	var back := REAR * (1.0 - z)
+	buf[b] = c
+	buf[b + 2] = s * z
+	buf[b + 3] = d.hitch.x + s * back
+	buf[b + 8] = -s
+	buf[b + 10] = c * z
+	buf[b + 11] = d.hitch.y + c * back
+	buf[b + 12] = d.upload_paint.r + 2.0 * roundf((angle_difference(d.cab_yaw, d.trail_yaw) / PI + 0.5) * FOLD_STEPS)
+
+
+## The two boxes the player's car can hit, in the frame of a body at the middle of the trailer
+## (traffic.gd `_bodies_step`): the trailer's transform and size, then the cab's local ones.
+static func boxes(d: Traffic.Driver) -> Array:
+	var trailer := Transform3D(Basis(Vector3.UP, d.trail_yaw), Vector3(d.hitch.x, d.pos.y, d.hitch.y)) \
+			* Transform3D(Basis.IDENTITY, Vector3(0.0, d.size.y * 0.5 + 0.1, (REAR - TRAILER_FRONT) * 0.5))
+	var cab := Transform3D(Basis(Vector3.UP, d.cab_yaw), Vector3(d.hitch.x, d.pos.y, d.hitch.y)) \
+			* Transform3D(Basis.IDENTITY, Vector3(0.0, d.size.y * 0.5 + 0.1, (CAB_BACK - FRONT) * 0.5))
+	return [trailer, Vector3(d.size.x, d.size.y, REAR + TRAILER_FRONT),
+			trailer.affine_inverse() * cab, Vector3(d.size.x, d.size.y, FRONT + CAB_BACK)]

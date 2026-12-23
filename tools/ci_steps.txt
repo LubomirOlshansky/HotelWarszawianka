@@ -170,6 +170,7 @@ life-soak            local     slow
 limbridge            smoke
 loadmemory           quick
 lod2                 roads     slow
+lorries quick
 lots                 smoke
 loud                 quick
 mainline             quick

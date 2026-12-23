@@ -33,7 +33,26 @@ const LIVERIES := [
 	{"id": "adagio_box", "share": 10, "body": Color(0x34373eff), "accent": Color(0xcf7a3aff), "ink": Color(0xe8934aff)},
 	{"id": "golab", "share": 8, "body": Color(0x36527cff), "accent": Color(0xd5dbe2ff), "ink": Color(0xf4f3eeff)},
 ]
-## The names texture's size in pixel-font pixels: one row of text per courier.
+## Long-haul lorries (F 2026-12-23, lorries.gd): parody hauliers, `id` a row of hauliers.json. `body`
+## is the trailer's colour, `accent` its bands, `ink` the name; `cabs` the cab paints they run
+## (LORRY_CABS), `trailers` their trailers (0 curtain-sider, 1 fridge, 2 container, 3 tanker);
+## `share` is out of 100 lorries. Real road colours, none of them bright (F: no toy paint). Their
+## livery ids follow the couriers' (LIVERIES).
+const LORRY_LIVERIES := [
+	{"id": "januszpol", "share": 22, "body": Color(0xd9d9d3ff), "accent": Color(0x2c3f5eff), "ink": Color(0x2c3f5eff), "cabs": [0, 0, 1], "trailers": [0]},
+	{"id": "kraben", "share": 16, "body": Color(0x2f5a5eff), "accent": Color(0xd8d2c0ff), "ink": Color(0xe9e6dbff), "cabs": [4, 4, 0], "trailers": [0]},
+	{"id": "juz_jade", "share": 16, "body": Color(0x5a6068ff), "accent": Color(0xc9a24aff), "ink": Color(0xe8d9a8ff), "cabs": [2, 5, 3], "trailers": [0]},
+	{"id": "spioch", "share": 14, "body": Color(0x2e3c58ff), "accent": Color(0xb9c2ccff), "ink": Color(0xe6e4dbff), "cabs": [1, 5, 0], "trailers": [0, 1]},
+	{"id": "pieropol", "share": 12, "body": Color(0xe6e6e1ff), "accent": Color(0x55704bff), "ink": Color(0x48633fff), "cabs": [0, 7], "trailers": [1]},
+	{"id": "bursztyn", "share": 12, "body": Color(0x7b4a38ff), "accent": Color(0x4f3127ff), "ink": Color(0xe3cfa6ff), "cabs": [5, 2, 7], "trailers": [2]},
+	{"id": "kompot", "share": 8, "body": Color(0xb4b9bdff), "accent": Color(0x6b2f3dff), "ink": Color(0x6b2f3dff), "cabs": [3, 0], "trailers": [3]},
+]
+## White, navy, graphite, burgundy, petrol, silver, mustard, cream.
+const LORRY_CABS := [
+	Color(0xe6e6e2ff), Color(0x2c3e5cff), Color(0x3a3d42ff), Color(0x642a34ff),
+	Color(0x2d5f63ff), Color(0xa6abb0ff), Color(0xa9853aff), Color(0xd6cbb1ff),
+]
+## The names texture's size in pixel-font pixels: one row of text per courier, then per haulier.
 const NAME_COLS := 64
 const NAME_ROWS := PixelFont.LINE
 const TABLE_SIZE := 10000
@@ -108,9 +127,24 @@ static func pack_livery(id: int) -> Color:
 	return Color(body.r, body.g, body.b + 2.0 * id, body.a)
 
 
+## The haulier for a lorry's `roll` (0 to 99).
+static func pick_lorry(roll: int) -> int:
+	for id in LORRY_LIVERIES.size():
+		roll -= LORRY_LIVERIES[id]["share"]
+		if roll < 0:
+			return id
+	return 0
+
+
+## A livery id's row: a courier's, or a haulier's after them.
+static func _row(id: int) -> Dictionary:
+	return LIVERIES[id] if id < LIVERIES.size() else LORRY_LIVERIES[id - LIVERIES.size()]
+
+
 static func courier_name(id: int) -> String:
-	var key: String = LIVERIES[id]["id"]
-	for file: Array in [["res://data/chains.json", "chains"], ["res://data/couriers.json", "couriers"]]:
+	var key: String = _row(id)["id"]
+	for file: Array in [["res://data/chains.json", "chains"], ["res://data/couriers.json", "couriers"],
+			["res://data/hauliers.json", "hauliers"]]:
 		var rows: Dictionary = JSON.parse_string(FileAccess.get_file_as_string(file[0]))[file[1]]
 		if rows.has(key):
 			return rows[key]["name"]
@@ -120,13 +154,13 @@ static func courier_name(id: int) -> String:
 ## actor.gdshader's courier uniforms: the bands' and names' colours, and every name drawn once in
 ## the pixel font (one row each), so a van's flank is one quad instead of hundreds of triangles.
 static func dress_material(material: ShaderMaterial) -> void:
-	var count := LIVERIES.size() - 1
+	var count := LIVERIES.size() - 1 + LORRY_LIVERIES.size()
 	var image := Image.create_empty(NAME_COLS, NAME_ROWS * count, false, Image.FORMAT_L8)
 	var accents := PackedColorArray()
 	var inks := PackedColorArray()
-	for id in range(1, LIVERIES.size()):
-		accents.append(LIVERIES[id]["accent"])
-		inks.append(LIVERIES[id]["ink"])
+	for id in range(1, count + 1):
+		accents.append(_row(id)["accent"])
+		inks.append(_row(id)["ink"])
 		var text := courier_name(id)
 		var top := NAME_ROWS * (id - 1)
 		PixelFont.each_pixel(text, (NAME_COLS - PixelFont.width(text)) / 2, func(col: int, row: int) -> void:
@@ -135,6 +169,7 @@ static func dress_material(material: ShaderMaterial) -> void:
 	material.set_shader_parameter("courier_names", ImageTexture.create_from_image(image))
 	material.set_shader_parameter("courier_accent", accents)
 	material.set_shader_parameter("courier_ink", inks)
+	material.set_shader_parameter("lorry_cabs", PackedColorArray(LORRY_CABS))
 
 
 ## Skip reserved shapes even when randf() hits its inclusive upper endpoint.

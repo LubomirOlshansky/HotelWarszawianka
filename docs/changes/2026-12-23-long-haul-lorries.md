@@ -1,0 +1,1 @@
+- Long-haul lorries now drive the big roads: three cabs, four kinds of trailer that swing through the bends, and seven haulage firms, from JANUSZPOL to KOMPOT.

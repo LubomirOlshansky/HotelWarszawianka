@@ -321,10 +321,11 @@ func _close_town() -> void:
 		_scene.build(course, map, Models.material(), _beacon.get_parent())
 	_scene.show_course(true)
 	graph.close_streets(course.shut)
-	_was.merge({"density": traffic.density, "most": traffic.density_most, "crazy": traffic.crazy_target}, true)
+	_was.merge({"density": traffic.density, "most": traffic.density_most, "crazy": traffic.crazy_target, "lorries": traffic.lorries.most}, true)
 	traffic.density_most = TRAFFIC_MOST
 	traffic.density = minf(traffic.density, TRAFFIC_MOST)
 	traffic.crazy_target = 0
+	traffic.lorries.most = 0
 	if police != null and "gentle" in police:
 		_was["gentle"] = police.gentle
 		police.gentle = true
@@ -342,6 +343,7 @@ func _open_town() -> void:
 	traffic.density_most = _was["most"]
 	traffic.density = _was["density"]
 	traffic.crazy_target = _was["crazy"]
+	traffic.lorries.most = _was["lorries"]
 	if _was.has("gentle"):
 		police.gentle = _was["gentle"]
 	traffic.refill()

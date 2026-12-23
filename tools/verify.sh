@@ -306,6 +306,10 @@
 # family (four shapes, one surface: the supercar), the Browary meet clear of buildings and roads, the
 # car_meet / loud_driver / KEBAB FM lines and the rev sound, the real traffic's loud cars (never over
 # the cap), the revs and the radio line once; centrum.json only (CI too).
+# Long-haul lorries (2026-12-23): `lorries` runs game/tools/check_lorries.gd: the lorry is the buses' fourth
+# shape (one surface, no draw call), the hauliers' names and the shader's counts, the lorry roads on the
+# real graph, 90 s of real traffic (on their roads, never over the cap, the trailer folds without a jump,
+# nothing inside a tractor or trailer), the two-box body; centrum.json only (CI too).
 # Crazy drivers (2026-11-05): `crazy` runs game/tools/check_crazy_drivers.gd: the taxis' family (four
 # shapes: the Pasatini), the crazy_taxi / crazy_courier / crazy_pasatini / KEBAB FM lines (no real
 # marque), 60 s of real traffic through the centre (crazy drivers in racer mode on the lanes, never over
@@ -2229,6 +2233,8 @@ for s in $want; do
 		heliswitch) check heliswitch '^check_heli_switch:' --script res://tools/check_heli_switch.gd ;;
 		# City-life satire #1: the loud cars and the Browary meet.
 		loud) check loud '^check_loud_cars:' --script res://tools/check_loud_cars.gd ;;
+		# Long-haul lorries: the mesh, the names, the roads, real traffic with them.
+		lorries) check lorries '^check_lorries:' --script res://tools/check_lorries.gd ;;
 		# Crazy drivers: Szkoda taxis, Szprynter couriers, the Pasatini.
 		crazy) check crazy '^check_crazy_drivers:' --script res://tools/check_crazy_drivers.gd ;;
 		oldtram) check oldtram '^check_old_tram:' --script res://tools/check_old_tram.gd ;;

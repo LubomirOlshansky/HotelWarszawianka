@@ -17,6 +17,7 @@ extends SceneTree
 const Models := preload("res://scripts/models.gd")
 const Car := preload("res://scripts/car.gd")
 const Traffic := preload("res://scripts/traffic.gd")
+const Lorries := preload("res://scripts/lorries.gd")
 
 var _fails: PackedStringArray = []
 
@@ -44,8 +45,9 @@ func _run() -> void:
 			if shape.execute([float(alpha)], null, false) != (alpha & 3):
 				_fail("glow.gdshader: the road pools read lamp flags as shape")
 				break
-	if not glow.contains("INSTANCE_CUSTOM.a < 0.0") or glow.count("INSTANCE_CUSTOM") != 2:
-		_fail("glow.gdshader: only the fleet shape and lifted-car visibility may read custom data")
+	if not glow.contains("INSTANCE_CUSTOM.a < 0.0") or glow.count("INSTANCE_CUSTOM") != 4 \
+			or not glow.contains("if (tail > 0.5 && INSTANCE_CUSTOM.b >= 2.0 * float(LORRY_LIVERY))"):
+		_fail("glow.gdshader: only the fleet shape, lifted-car visibility and a lorry's trailer may read custom data")
 	if not glow.contains("float tail = max(player, float(soft_fan)) * step(0.0, VERTEX.z);"):
 		_fail("glow.gdshader: traffic (soft_fan) tails are not shortened and wet-gated like the player's")
 	if not glow.contains("smooth_beam = max(player, float(soft_fan));"):
@@ -166,9 +168,18 @@ func _check_mesh(name: String, mesh: ArrayMesh, half_length: float) -> void:
 		_fail("%s: streak UV.y runs to %.2f, not 1" % [name, max_uv])
 
 
+## A lorry's origin is its hitch (lorries.gd): its nose is lengths[shape] ahead and glow.gdshader moves
+## its streaks on to LORRY_REAR behind it.
 func _check_roots(mesh: ArrayMesh, template: float, lengths: Vector4, packed: int, row: Dictionary) -> void:
 	var offset := template - lengths[packed % 4]
 	var half: float = row.size.z * 0.5
+	var nose := half
+	var tail := half
+	var behind := 0.0
+	if row.name == "lorry":
+		nose = Lorries.FRONT
+		tail = Lorries.REAR
+		behind = Lorries.REAR - lengths[packed % 4]
 	var fan := -INF
 	var roots := Vector2(INF, INF)
 	var arrays := mesh.surface_get_arrays(0)
@@ -180,9 +191,9 @@ func _check_roots(mesh: ArrayMesh, template: float, lengths: Vector4, packed: in
 			fan = maxf(fan, p.z + offset)
 		elif is_zero_approx(uvs[i].y):
 			var side := 0 if p.x < 0.0 else 1
-			roots[side] = minf(roots[side], p.z - offset)
-	if absf(fan + half + 0.2) > 0.01 or absf(roots.x - half) > 0.01 or absf(roots.y - half) > 0.01:
-		_fail("%s: fan %.3f and streak roots %s do not meet half-length %.3f" % [row.name, fan, roots, half])
+			roots[side] = minf(roots[side], p.z - offset + behind)
+	if absf(fan + nose + 0.2) > 0.01 or absf(roots.x - tail) > 0.01 or absf(roots.y - tail) > 0.01:
+		_fail("%s: fan %.3f and streak roots %s do not meet nose %.3f and tail %.3f" % [row.name, fan, roots, nose, tail])
 
 
 func _fail(msg: String) -> void:

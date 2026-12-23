@@ -49,6 +49,7 @@ const CollideRules := preload("res://scripts/collide_rules.gd")
 const MapBuilder := preload("res://scripts/map_builder.gd")
 const Manners := preload("res://scripts/traffic_manners.gd")
 const SirenWay := preload("res://scripts/siren_way.gd")
+const Lorries := preload("res://scripts/lorries.gd")
 
 enum Kind { CAR, TAXI, VAN, BUS, POLICE, BIKE, NODE }
 ## Direction from the driver's seat. Hazards request both sides on the same local beat.
@@ -63,7 +64,8 @@ const FLASH_BIT := 256
 ## BIKE (F 2026-12-20, bike_riders.gd): the mopeds and motorbikes, made out of car spawns. It comes
 ## before NODE: every drawn kind is under NODE (`kind < Kind.NODE`) and indexes POOL and models TRAFFIC.
 const POLICE_SCENE_SLOT := 8
-const POOL := [112, 16, 16, 8, POLICE_SCENE_SLOT + 1, 16]
+## The buses' eight, and Lorries.MOST more slots for the long-haul lorries that share their MultiMesh.
+const POOL := [112, 16, 16, 8 + Lorries.MOST, POLICE_SCENE_SLOT + 1, 16]
 ## The kinds the band fills by its density (POLICE is spawned by its own count) and that throw
 ## headlight pools at night.
 const TRAFFIC_KINDS := 4
@@ -636,6 +638,13 @@ class Driver:
 			upload_paint = value
 	## Loop 2c: which of its kind's shapes it is (models.gd TRAFFIC; the instance's custom alpha).
 	var shape := 0
+	## A long-haul lorry (lorries.gd): where its hitch and its trailer's axles are, and the headings of
+	## the tractor and the trailer.
+	var lorry := false
+	var hitch := Vector2.INF
+	var axles := Vector2.ZERO
+	var cab_yaw := 0.0
+	var trail_yaw := 0.0
 	var edge := -1
 	var lane := 0
 	var s := 0.0
@@ -1222,6 +1231,7 @@ var _tow_rng := RandomNumberGenerator.new()
 var bike_share := 0.0
 var _bike_rng := RandomNumberGenerator.new()
 var bikes: BikeRiders
+var lorries := Lorries.new()
 ## Whether the player's car's collider is on (main.gd `_feed_life`; false: a bench ghost or the
 ## autopilot riding a route: it throws no bike rider). Its heading is `player_yaw` above.
 var player_hits := true
@@ -1395,6 +1405,7 @@ static func lanes_box(g: LaneGraph) -> AABB:
 func setup(lane_graph: LaneGraph, map_node: Node3D, camera: Camera3D, data: Dictionary) -> void:
 	graph = lane_graph
 	_lane_moves.setup(graph)
+	lorries.setup(graph)
 	map = map_node
 	cam = camera
 	_line = RaceLine.new(graph)
@@ -1492,6 +1503,11 @@ func setup(lane_graph: LaneGraph, map_node: Node3D, camera: Camera3D, data: Dict
 		var shape := CollisionShape3D.new()
 		shape.shape = BoxShape3D.new()
 		body.add_child(shape)
+		# A lorry's cab (its trailer has the first box); off for every other car.
+		var cab := CollisionShape3D.new()
+		cab.shape = BoxShape3D.new()
+		cab.disabled = true
+		body.add_child(cab)
 		add_child(body)
 		_bodies.append(body)
 		_body_driver.append(null)
@@ -1522,6 +1538,8 @@ static func beam_half_lengths(kind: int) -> Vector4:
 	for shape in Models.TRAFFIC[kind].size():
 		var size: Vector3 = Models.TRAFFIC[kind][shape]["size"]
 		lengths[shape] = size.z * 0.5
+	if kind == Kind.BUS:
+		lengths[Models.BUS_LORRY] = Lorries.FRONT  # its origin is the hitch (glow.gdshader)
 	return lengths
 
 
@@ -1773,11 +1791,21 @@ func _bodies_step(_dt: float) -> void:
 		_body_driver[k] = d
 		var body := _bodies[k]
 		var box: BoxShape3D = (body.get_child(0) as CollisionShape3D).shape
-		if box.size != d.size:
-			box.size = d.size
+		var cab: CollisionShape3D = body.get_child(1)
+		if cab.disabled == d.lorry:
+			cab.disabled = not d.lorry
 		body.collision_layer = 1
 		if CollideRules.is_v2(collide):
 			body.set_meta(&"heavy", d.kind == Kind.BUS)
+		if d.lorry:
+			var boxes := Lorries.boxes(d)
+			body.global_transform = boxes[0]
+			box.size = boxes[1]
+			cab.transform = boxes[2]
+			(cab.shape as BoxShape3D).size = boxes[3]
+			continue
+		if box.size != d.size:
+			box.size = d.size
 		body.global_transform = Transform3D(Basis(Vector3.UP, d.yaw), d.pos + Vector3(0, d.size.y * 0.5 + 0.1, 0))
 	for k in BODIES:
 		if _body_driver[k] == null and _bodies[k].collision_layer != 0:
@@ -1865,6 +1893,8 @@ func _shove(d: Driver) -> void:
 	var pv := Vector2(player_vel.x, player_vel.z)
 	var along := pv.dot(Vector2(-sin(d.yaw), -cos(d.yaw)))
 	var closing := maxf(along - d.v, 0.0)
+	if d.lorry:
+		return  # forty tonnes: it brakes, and doesn't budge
 	if along > d.v:
 		d.v += closing * SHOVE_ALONG
 	if d.in_conn:
@@ -2144,9 +2174,17 @@ func _try_spawn(anywhere: bool) -> bool:
 		while shape < shapes.size() - 1 and roll >= float(shapes[shape]["share"]):
 			roll -= float(shapes[shape]["share"])
 			shape += 1
+	# F 2026-12-23: now and then a lorry on a road fit for one (lorries.gd; its own dice).
+	var lorry := kind == Kind.CAR and not loud and crazy == 0 and lorries.wants(e, s) and not _free_slots[Kind.BUS].is_empty()
+	if lorry:
+		kind = Kind.BUS
+		shapes = Models.TRAFFIC[kind]
+		shape = Models.BUS_LORRY
 	var look: Dictionary = shapes[shape]
 	var size: Vector3 = look["size"]
 	if not anywhere and on_screen(Vector3(q.x, y, q.y), size.y):
+		return false
+	if lorry and not _room_for_lorry(e, lane, s, size, anywhere):
 		return false
 	var lane_id: int = graph.e_lane0[e] + lane
 	for o in _lane_cars[lane_id]:
@@ -2204,6 +2242,10 @@ func _try_spawn(anywhere: bool) -> bool:
 			d.upload_paint = FleetLooks.pack(d.paint, appearance >> 7, (appearance >> 5) & 3)
 	else:
 		d.paint = Color(paints[paint_roll % paints.size()])
+	d.lorry = lorry
+	if lorry:
+		lorries.out += 1
+		lorries.dress(d)
 	d.speed_factor = _rng.randf_range(0.85, 1.08) * (0.85 if kind == Kind.BUS else 1.0)
 	d.accel_factor = 0.7 if kind == Kind.BUS else _rng.randf_range(0.85, 1.15)
 	d.loud = loud
@@ -2240,6 +2282,21 @@ func _try_spawn(anywhere: bool) -> bool:
 		d.v = minf(d.v, d.bike_top)
 	if crazy > 0:
 		crazy_spawned.emit(d)
+	return true
+
+
+## Whether a lorry fits in lane (e, lane) with its middle at s: nose and tail out of sight and clear
+## of every car (the spawn's own tests look at the middle and at a car's length).
+func _room_for_lorry(e: int, lane: int, s: float, size: Vector3, anywhere: bool) -> bool:
+	for along: float in [-0.5, 0.5]:
+		var p := graph.point_at(e, s + along * size.z, graph.lane_offset(e, lane))
+		if not anywhere and on_screen(Vector3(p.x, graph.height(e, s), p.y), size.y):
+			return false
+		if player_on_road and p.distance_squared_to(Vector2(player_pos.x, player_pos.z)) < 400.0:
+			return false
+		for o in _active:
+			if p.distance_squared_to(Vector2(o.pos.x, o.pos.z)) < 50.0 + o.length * o.length * 0.5:
+				return false
 	return true
 
 
@@ -2374,6 +2431,7 @@ func _start(d: Driver, e: int, lane: int, s: float, keep_cut_memory := false, re
 	d.pending = 0.0
 	d.arrived = false
 	d.bike_top = 0.0
+	d.hitch = Vector2.INF
 	d.lean = 0.0
 	d.lean_yaw = d.yaw
 	d.route = PackedFloat32Array()
@@ -2468,6 +2526,8 @@ func _start(d: Driver, e: int, lane: int, s: float, keep_cut_memory := false, re
 	d.yaw = atan2(-dir.x, -dir.y)
 	d.visible = d.ghost == false and on_screen(d.pos, d.size.y)
 	_active.append(d)
+	if d.lorry:
+		Lorries.pose(d, self, p)
 
 
 func _release(d: Driver) -> void:
@@ -2487,6 +2547,9 @@ func _release(d: Driver) -> void:
 	if d.loud:
 		d.loud = false
 		loud_count -= 1
+	if d.lorry:
+		d.lorry = false
+		lorries.out -= 1
 	if d.dress == DRESS_ELKA:
 		elka_count -= 1
 	d.dress = DRESS_NONE
@@ -3149,6 +3212,8 @@ func _junction_conflicts() -> void:
 		if not d.ghost and not d.parked and (d.in_conn or graph.e_s1[d.edge] - d.s < 14.0
 				or d.s - graph.e_s0[d.edge] < PATH_EXIT):
 			junction_cars.append(d)
+		elif d.lorry and (graph.e_s1[d.edge] - d.s < 20.0 or d.s - graph.e_s0[d.edge] < PATH_EXIT + d.length * 0.5):
+			junction_cars.append(d)  # its nose is there already, or its trailer still
 	if trams != null:
 		_give_way_to_trams()
 	var n := junction_cars.size()
@@ -3161,7 +3226,8 @@ func _junction_conflicts() -> void:
 		var pf := Vector2.ZERO
 		for b in range(a + 1, n):
 			var rel := _jc_at[b] - at
-			if rel.length_squared() > 196.0:
+			if rel.length_squared() > 196.0 and (lorries.out == 0 or rel.length_squared() > 484.0 \
+					or not (junction_cars[a].lorry or junction_cars[b].lorry)):
 				continue
 			if p == null:
 				p = junction_cars[a]
@@ -3626,7 +3692,9 @@ func _choose_way(d: Driver, road_only := false) -> void:
 				# The edge roadworks: a road closed at the map's edge only when nothing else is open.
 				if graph.e_shut[f] < INF:
 					w *= 0.02
-				if d.kind == Kind.BUS and graph.e_class[f] >= 2:
+				if d.lorry:
+					w *= lorries.liking(e, f)
+				elif d.kind == Kind.BUS and graph.e_class[f] >= 2:
 					w *= 0.05
 				if absf(here.angle_to(graph.direction(f, graph.e_s0[f]))) < 0.5:
 					w *= 1.6
@@ -3696,6 +3764,8 @@ func _bind_next_lane(d: Driver, best: int) -> void:
 	d.conn_y1 = graph.height(best, graph.e_s0[best])
 	var turn := absf(graph.direction(e, graph.e_s1[e]).angle_to(graph.direction(best, graph.e_s0[best])))
 	d.v_turn = UTURN_SPEED if best == rev else lerpf(16.0, 5.5, clampf(turn / 1.6, 0.0, 1.0))
+	if d.lorry:
+		d.v_turn *= Lorries.TURN_PACE
 	d.conn_pace = 1.0
 	var arc := d.conn_len
 	var hairpin := false
@@ -4695,6 +4765,8 @@ func _drive(d: Driver, dt: float) -> void:
 				# with no other way waits for its hop's street to empty): at the stop line.
 				cut_yield = true
 				stop = minf(stop, maxf(graph.e_s1[e] - d.s - d.length * 0.5, 0.0))
+			if d.lorry:
+				stop = minf(stop, lorries.box_gap(d, self))
 			if stop < gap:
 				gap = stop
 				lead_v = 0.0
@@ -4771,7 +4843,9 @@ func _drive(d: Driver, dt: float) -> void:
 			# chanced a red into the box: each waits for the other) goes after KNOT_BOX_WAIT, not 8 s
 			# (the first race's Low-traffic run stood 10.5 s at Emilii Plater x Świętokrzyska, 4 Dec 2026).
 			var give_up := d.race_cross_wait if racer else (KNOT_BOX_WAIT if d.in_conn and gap == out_gap else 8.0)
-			if d.cross_wait > give_up:
+			if d.cross_wait > give_up and lorries.out > 0 and d.cross_wait < Lorries.PATIENCE and lorries.between(d):
+				pass  # nobody drives through a lorry, or a lorry through a car: the light will change
+			elif d.cross_wait > give_up:
 				d.cross_ignore = 3.0
 				_trace(d, &"cross_ignore")
 				d.cross_wait = 0.0
@@ -7009,8 +7083,14 @@ func _place(d: Driver) -> void:
 			d.yaw = lerp_angle(d.yaw, road_yaw, 0.35)
 		d.yaw = road_yaw + clampf(angle_difference(road_yaw, d.yaw), -Manners.LaneMoves.YAW, Manners.LaneMoves.YAW)
 	d.pos = Vector3(p.x, y, p.y)
+	if d.lorry:
+		Lorries.pose(d, self, p)
 	if not d.ghost:
 		d.visible = on_screen(d.pos, d.size.y)
+		if d.lorry and not d.visible:
+			# Its middle is out of the picture; its nose or its tail may still be in it.
+			var half := Vector3(sin(d.yaw), 0.0, cos(d.yaw)) * d.length * 0.5
+			d.visible = on_screen(d.pos - half, d.size.y) or on_screen(d.pos + half, d.size.y)
 	if d.node != null:
 		d.node.global_transform = Transform3D(Basis(Vector3.UP, d.yaw), d.pos)
 
@@ -7370,6 +7450,8 @@ func _write(dt := 0.0) -> void:
 		buf[b + 15] = -1.0 - float(packed) if d.road_lights_off else float(packed)
 		if d.kind == Kind.BIKE:
 			_lean(d, buf, b, dt)
+		elif d.lorry:
+			Lorries.write(d, buf, b)
 		_top[d.kind] = maxi(_top[d.kind], d.slot + 1)
 	if bikes != null:
 		bikes.cam = cam
@@ -7409,7 +7491,7 @@ func _write(dt := 0.0) -> void:
 	if not pitched:
 		return
 	for d in _brake_visuals:
-		if d.brake_pitch == 0.0:
+		if d.brake_pitch == 0.0 or d.lorry:
 			continue
 		var buf := _buf[d.kind]
 		var b := d.slot * 16
@@ -7482,13 +7564,14 @@ static func night_bus_mesh(rich: bool = Models.rich_road) -> ArrayMesh:
 	if _bus_night.has(rich):
 		return _bus_night[rich]
 	_bus_night[rich] = Models.family([_night_bus_shape(Models.BUS_ARTIC, rich),
-			_night_bus_shape(Models.BUS_SOLO, rich), _night_bus_shape(Models.BUS_FIRE, rich)])
+			_night_bus_shape(Models.BUS_SOLO, rich), _night_bus_shape(Models.BUS_FIRE, rich),
+			_night_bus_shape(Models.BUS_LORRY, rich)])
 	return _bus_night[rich]
 
 
 static func _night_bus_shape(which: int, rich: bool) -> Models.Shape:
 	var s := Models.bus_shape(which, rich)
-	if which == Models.BUS_FIRE:
+	if which == Models.BUS_FIRE or which == Models.BUS_LORRY:
 		s.xform = Models.gone(Vector3(0.0, 1.5, 0.0))
 	var plate := Models.fin(Color("#16171b"))
 	var lit := Models.fin(Color("#ffb21e"), Models.LIT_SIGN)
@@ -7522,7 +7605,7 @@ static func _n_sign(s: Models.Shape, centre: Vector3, right: Vector3, out: Vecto
 func buses() -> Array[Driver]:
 	var out: Array[Driver] = []
 	for d in _active:
-		if d.kind == Kind.BUS:
+		if d.kind == Kind.BUS and not d.lorry:
 			out.append(d)
 	return out
 
@@ -7581,6 +7664,23 @@ func add_fire_engine(e: int, lane: int, s: float) -> Driver:
 	_start(d, e, lane, s)
 	d.tag = "fire"
 	d.v = 0.0
+	return d
+
+
+## A lorry of haulier `company` (fleet_looks.gd LORRY_LIVERIES) on lane (e, lane) with its middle at s,
+## standing, for tests and staged pictures; `roll` picks its cab and trailer; null if none is free.
+func add_lorry(e: int, lane: int, s: float, company: int, roll: int) -> Driver:
+	var d := add_bus(e, lane, s)
+	if d == null:
+		return null
+	d.shape = Models.BUS_LORRY
+	d.size = Models.TRAFFIC[Kind.BUS][Models.BUS_LORRY]["size"]
+	d.length = d.size.z
+	d.lorry = true
+	lorries.out += 1
+	Lorries.paint(d, company, roll)
+	_choose_next(d)
+	_place(d)
 	return d
 
 

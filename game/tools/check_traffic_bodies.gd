@@ -263,8 +263,8 @@ func _check_road_meshes() -> void:
 		_check_family("TAXI " + level, Models.traffic_mesh(Traffic.Kind.TAXI, rich), 468 if rich else 384, 0x7fffffff)
 		_check_family("POLICE " + level, Models.police_mesh(rich), 780 if rich else 698, 2163 if rich else 1366)
 		_check_family("VAN " + level, Models.traffic_mesh(Traffic.Kind.VAN, rich), 560 if rich else 452, 1400 if rich else 1049, Traffic.Kind.VAN)
-		_check_family("BUS day " + level, Models.bus_mesh(rich), 780 if rich else 700, 1600 if rich else 1528, Traffic.Kind.BUS)
-		_check_family("BUS night " + level, Traffic.night_bus_mesh(rich), 820 if rich else 740, 1750 if rich else 1723, Traffic.Kind.BUS)
+		_check_family("BUS day " + level, Models.bus_mesh(rich), 1840 if rich else 1410, 3570 if rich else 2790, Traffic.Kind.BUS)
+		_check_family("BUS night " + level, Traffic.night_bus_mesh(rich), 1880 if rich else 1450, 3670 if rich else 2880, Traffic.Kind.BUS)
 		var vans: Array[Models.Shape] = []
 		var buses: Array[Models.Shape] = []
 		var night_buses: Array[Models.Shape] = []
@@ -716,6 +716,9 @@ func _check_spawn_contract(data: Dictionary, map: Node3D, cam: Camera3D) -> void
 		traffic.set_process(false)
 		traffic.set_physics_process(false)
 		await traffic.setup(graph, map, cam, {})
+		# The long-haul lorries take their own dice (check_lorries.gd): with none wanted, every other
+		# spawn is what it was.
+		traffic.lorries.most = 0
 		var digests := _spawn_digests(traffic)
 		if repeat == 0:
 			_check_pooled_looks(traffic)
@@ -858,7 +861,8 @@ func _check_family(label: String, mesh: ArrayMesh, tri_cap: int, vert_cap: int, 
 		else:
 			for k in range(t, t + 3):
 				body_vertices[indices[k]] = true
-	var lamp_budget := 52 if kind == Traffic.Kind.BUS or kind == Traffic.Kind.VAN else 40
+	# The buses' family has the lorry's four lamps too.
+	var lamp_budget := 60 if kind == Traffic.Kind.BUS else (52 if kind == Traffic.Kind.VAN else 40)
 	if count <= 0 or count % 3 != 0 or count / 3 - lamp_triangles > tri_cap or body_vertices.size() > vert_cap:
 		problems.append("%s: %d body triangles and %d body vertices exceed caps %d / %d" % [
 				label, count / 3 - lamp_triangles, body_vertices.size(), tri_cap, vert_cap])
@@ -909,6 +913,8 @@ func _check_shape(label: String, shape: int, pos: PackedVector3Array, nrm: Packe
 		minimum = size - Vector3(0.10, 0.30, 0.05)
 		# Mirrors and the laweta's ramp extend beyond the chassis. Bus trim has shorter overhangs.
 		maximum = size + (Vector3(0.30, 0.15, 0.68) if kind == Traffic.Kind.VAN else Vector3(0.10, 0.10, 0.30))
+		if kind == Traffic.Kind.BUS and shape % 4 == Models.BUS_LORRY:
+			maximum = size + Vector3(0.50, 0.10, 0.30)  # its mirrors stand well out
 	if absf(bounds.position.y) > 0.002 \
 			or bounds.size.x < minimum.x or bounds.size.y < minimum.y or bounds.size.z < minimum.z \
 			or bounds.size.x > maximum.x or bounds.size.y > maximum.y or bounds.size.z > maximum.z:

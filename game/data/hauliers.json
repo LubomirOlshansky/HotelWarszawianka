@@ -1,0 +1,13 @@
+{
+ "_about": "Parody haulage companies on the long-haul lorries' trailers (Polish on the trailer, the English gloss here). fleet_looks.gd LORRY_LIVERIES names them by id.",
+ "keep_off": ["Marszałkowska", "Most Księcia Józefa Poniatowskiego", "Aleja Księcia Józefa Poniatowskiego", "Plac Konstytucji", "Ludwika Waryńskiego", "Most Śląsko-Dąbrowski", "Nowy Zjazd", "Grodzka", "Kapucyńska"],
+ "hauliers": {
+  "januszpol": {"name": "JANUSZPOL", "en": "Janusz & Co.", "about": "one lorry, one boss, one brother-in-law"},
+  "kraben": {"name": "KRABEN", "en": "The Crab", "about": "gets there, only a little sideways"},
+  "juz_jade": {"name": "JUŻ JADĘ", "en": "On My Way", "about": "what every driver says before leaving"},
+  "spioch": {"name": "ŚPIOCH", "en": "Sleepyhead", "about": "the mandatory rest is the best part of the job"},
+  "pieropol": {"name": "PIEROPOL", "en": "Frozen pierogi", "about": "grandma's recipe at minus eighteen"},
+  "bursztyn": {"name": "BURSZTYN", "en": "Amber", "about": "containers from the Baltic, sand included"},
+  "kompot": {"name": "KOMPOT", "en": "Compote", "about": "24 000 litres, still warm"}
+ }
+}

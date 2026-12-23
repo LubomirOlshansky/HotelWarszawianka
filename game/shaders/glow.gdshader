@@ -14,6 +14,7 @@ global uniform float lights_on;
 global uniform float wetness;
 
 #include "res://shaders/tunnel_cut.gdshaderinc"
+#include "res://shaders/lorry.gdshaderinc"
 
 uniform float strength = 1.0;
 // Metres the surface is pulled towards the camera (depth only): pools lie on the
@@ -50,6 +51,11 @@ void vertex() {
 			int shape = (int(round(INSTANCE_CUSTOM.a)) & 31) % 4;
 			float offset = fleet_template_half - fleet_half[shape];
 			VERTEX.z += mix(offset, -offset, tail);
+			if (tail > 0.5 && INSTANCE_CUSTOM.b >= 2.0 * float(LORRY_LIVERY)) {
+				// A lorry's origin is its hitch: the tail streaks lie behind the turned trailer.
+				VERTEX.z += LORRY_REAR - fleet_half[shape];
+				VERTEX.xz = lorry_fold(INSTANCE_CUSTOM.r) * VERTEX.xz;
+			}
 		}
 	}
 	float wet = smoothstep(0.1, 0.6, wetness);

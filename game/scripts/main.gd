@@ -2861,6 +2861,7 @@ func _build_event_day(data: Dictionary, world: Node3D) -> void:
 func _build_loud_cars(world: Node3D) -> void:
 	if traffic != null:
 		traffic.loud_target = flags.loud_flag
+		traffic.lorries.ask(flags.lorries_flag)
 		# Road life (2026-11-26): the driving schools' Elkas, in a normal launch (or --elka=X).
 		traffic.elka_share = flags.elka_flag if flags.elka_flag >= 0.0 else (Traffic.ELKA_CHANCE if flags._crash_auto else 0.0)
 	if flags.loud_flag == 0:

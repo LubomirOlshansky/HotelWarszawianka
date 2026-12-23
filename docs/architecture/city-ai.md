@@ -22,6 +22,7 @@ traffic.gd      every AI car: one Driver per car on the graph, drawn as one Mult
      ├─ buses.gd         buses on traffic's BUS pool, sent to stops (send_to_stop / let_go)
      ├─ bike_riders.gd   mopeds and motorbikes (traffic's BIKE kind): their meshes, and the thrown
      │                   rider and sliding bike when the player's car hits one (a pool of 4 crashes)
+     ├─ lorries.gd       long-haul lorries: their roads, the trailer that follows, their looks
      ├─ crazy_drivers.gd voices for traffic's crazy racer-mode cars
      │    └─ crazy_route.gd  their fares: a RaceSession each, the racers' driver to a junction 0.6-1.5 km off
      ├─ crash_scenes.gd  two parked cars and a police car on a main road ahead, a taxi check, or a
