@@ -141,7 +141,8 @@ def cars():
                          PAINTS[len(rows) % len(PAINTS)]))
     # Nose in at 45 degrees under the customs house and the red roofs, 18 of the 21 bays taken.
     row(KERB_WEST, [15.0 + 3.05 * k for k in range(20) if k not in (6, 13)], 2.75, math.radians(48))
-    row(KERB_EAST, [38.0 + 5.7 * k for k in range(7) if k != 3], -1.35, 0.0)
+    # Every other bay: the lane between the two rows is narrow (parked_thin.py's rule for a pinched row).
+    row(KERB_EAST, [38.0 + 11.4 * k for k in range(4)], -1.35, 0.0)
     row(KERB_CATHEDRAL, [12.0 + 3.05 * k for k in range(5)], 2.75, math.radians(48))
     row(KERB_SHOPS, [6.0 + 5.8 * k for k in range(8) if k not in (2, 6)], 1.35, 0.0)
     return rows

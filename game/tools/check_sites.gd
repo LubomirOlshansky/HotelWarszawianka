@@ -1414,16 +1414,18 @@ func _check_zones(marks, data: Dictionary) -> void:
 	var row77_sources := {
 		"radziwillowa": [Vector2(-1297.53, -1580.61), Vector2(-1299.60, -1582.00)],
 		"sad_rejonowy_ogrodowa": [Vector2(-2619.74, -369.17), Vector2(-2622.70, -378.40)],
+		# The palace's neighbours down Długa got their own models (landmarks/plac_krasinskich.gd, 2026-12-23).
+		"dluga_red_row": [Vector2(-1270.30, -1575.89), Vector2(-1257.21, -1586.45), Vector2(-1282.98, -1611.60)],
+		"komora_celna": [Vector2(-1245.58, -1611.33)],
 	}
 	for key: String in row77_sources:
 		for at: Vector2 in row77_sources[key]:
 			if not marks.replaces(at) or marks.keeps_lod2_roof(at) or _host_at(marks, at, {}).get("key") != key:
 				problems.append("%s: the LoD2 run or OSM shell at %s is not replaced" % [key, at])
-	# Keep the forecourt ranges, Komora Celna, and the other houses around the palace.
+	# Keep the forecourt ranges around the palace.
 	# Keep both court-side rows, the apartment abutter and the foreground roof.
 	for at: Vector2 in [
-		Vector2(-1290.90, -1549.50), Vector2(-1295.70, -1529.47), Vector2(-1270.30, -1575.89),
-		Vector2(-1257.21, -1586.45), Vector2(-1282.98, -1611.60), Vector2(-1245.58, -1611.33),
+		Vector2(-1290.90, -1549.50), Vector2(-1295.70, -1529.47),
 		Vector2(-2633.54, -402.55), Vector2(-2597.77, -375.94), Vector2(-2570.65, -396.67),
 		Vector2(-2654.31, -429.58), Vector2(-2634.52, -439.76), Vector2(-2674.27, -369.95),
 	]:

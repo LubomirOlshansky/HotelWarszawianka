@@ -154,9 +154,9 @@ from check_furniture import verify_map as verify_furniture_map
 # 73 parked cars where the map had none (parked 21744 -> 22036), 10 surfaces (1624 -> 1634), 79 lines
 # (row mouths' dashes, blue bays, kerbs: markings 13227 -> 13306), 5 lamps for 2 (lamps 11572 -> 11578).
 # Plac Krasińskich (2026-12-23, tools/krasinskich_ground.py): 22 trees the scan lacks (trees3d
-# 309030 -> 309162, trees3d_crown 51505 -> 51527), 35 parked cars (parked 22036 -> 22176), 2 slab
+# 309030 -> 309162, trees3d_crown 51505 -> 51527), 33 parked cars (parked 22036 -> 22168), 2 slab
 # pavements (surfaces 1634 -> 1636), 16 red cycle strips the streets do not have (markings 13306 -> 13290).
-EXPECTED = {"trees3d": 309162, "pois": 7552, "trees3d_crown": 51527, "parked": 22176,
+EXPECTED = {"trees3d": 309162, "pois": 7552, "trees3d_crown": 51527, "parked": 22168,
             "surfaces": 1636, "markings": 13290, "symbols": 3838, "lamps": 11578,
             "tram_xings": 116, "tram_noses": 34, "kerbs": 9500}
 # Street furniture pilot (2026-12-21): 44 supports and heads, 36 mapped rows suppressed,
