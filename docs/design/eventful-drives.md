@@ -8,7 +8,7 @@ Research and measurements: [docs/research/2026-12-22-eventful-drives.md](../rese
 This plan picks and orders work from [chases-and-living-street.md](chases-and-living-street.md)
 (phases 2, 4, 6) and [street-encounters.md](street-encounters.md), and adds the police pursuit, the
 motorcade and the tram trouble. A Codex Sol review checked it against the code on 22 Dec (section 8).
-**Status: a proposal. Nothing is built before F's go and the build 22 cut.**
+**Status: F approved pack 1 in this order on 22 Dec. Step 1 is built** (measured in section 5). Packs 2 and 3 wait for F.
 
 ## 1. F's list against the game today
 
@@ -72,6 +72,23 @@ The same 14 drives before and after, one definition of a moment:
 | Moments per moving minute, Hoża and Powiśle | 0 and 0.5 | about 1 |
 | Longest quiet stretch | 87-150 s | 60 s avenues, 90 s side streets |
 | Same kind twice in 5 minutes | not measured | never |
+
+**After step 1** (`tools/street_beat.py`, one definition for both sides; the same 14 drives). The "Now"
+column above came from a count that left clubs and scooters out and let the walkers you scare in, so
+the real start was lower on the avenues and higher on Hoża:
+
+| Measure | Before | After step 1 |
+| --- | --- | --- |
+| Moments per moving minute, avenues at 11:00 and 22:00 | 0.65, 0.65 | 0.80, 1.00 |
+| Hoża, Powiśle | 0.50, 0.50 | 0.50, 1.00 |
+| Longest quiet stretch, avenues | 98-193 s | 105-168 s |
+| Longest quiet stretch, side streets | 65-70 s | 50-69 s |
+| Different kinds seen on the 14 drives | 9 | 13 |
+| Staged and never seen | 12 of 44 | 9 of 54 |
+| Same kind twice in 5 minutes | never | never |
+
+What holds the rate down now is room, not spacing: most tries for a roadside scene find no stretch
+with two lanes and no junction, 6-12 s ahead. Steps 2-6 bring kinds that need less road.
 
 The arithmetic: one moment a minute with a five-minute memory needs at least five kinds a side street can
 host. Pack 1 gives Hoża seven (parcels, scooter stop, clamp, dog, queue, dig, Elka); if a third fail to

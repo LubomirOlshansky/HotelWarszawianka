@@ -53,8 +53,8 @@
   ],
   "radio_host": [
     ["Pozdrawiamy kierowcę, który woził Kebabula! Mówi, że jeździsz jak z Berlina. To komplement. Chyba.", "Hello to the driver who drove Kebabulo around! He says you drive like you're from Berlin. It's a compliment. Probably.", {"only": "mlask", "short": ["Jeździsz jak z Berlina. Chyba komplement.", "Berlin-style driving. Compliment, maybe."]}],
-    ["Reklama! Warsztat u Mirka na Grzybowskiej: lakier, tuning silnika, neon nad bramą. Mirek nie pyta, skąd masz złotówki.", "Ad break! Mirek's garage on Grzybowska: paint, engine tuning, a neon over the gate. Mirek does not ask where your złoty came from.", {"only": "garage", "short": ["Mirek z Grzybowskiej nie pyta, skąd kasa.", "Mirek, Grzybowska: tuning, no questions."]}],
-    ["Masz parę złotych w kieszeni? Mirek z Grzybowskiej ma na nie pomysł. Szybszy pomysł.", "A few złoty in your pocket? Mirek on Grzybowska has an idea for them. A faster idea.", {"only": "garage", "short": ["Masz złotówki? Mirek ma szybszy pomysł.", "Got złoty? Mirek has a faster idea."]}],
+    ["Reklama! Warsztat u Mirka przy Emilii Plater: lakier, tuning silnika, auta na ośmiu piętrach. Mirek nie pyta, skąd masz złotówki.", "Ad break! Mirek's garage on Emilii Plater: paint, engine tuning, cars on eight floors. Mirek does not ask where your złoty came from.", {"only": "garage", "short": ["Mirek z Emilii Plater nie pyta, skąd kasa.", "Mirek, Emilii Plater: asks no questions."]}],
+    ["Masz parę złotych w kieszeni? Mirek z Emilii Plater ma na nie pomysł. Szybszy pomysł.", "A few złoty in your pocket? Mirek on Emilii Plater has an idea for them. A faster idea.", {"only": "garage", "short": ["Masz złotówki? Mirek ma szybszy pomysł.", "Got złoty? Mirek has a faster idea."]}],
     ["Warsztat u Mirka: tuning, lakier i kawa z termosu. Szukaj klucza na mapie.", "Mirek's garage: tuning, paint and coffee from a thermos. Look for the spanner on the map.", {"only": "garage", "short": ["Warsztat Mirka: szukaj klucza na mapie.", "Mirek's garage: the spanner on the map."]}],
     ["Kebabulo na MLASKU poleca kierowcę. Kierowca nie poleca kebaba na tylnym siedzeniu.", "Kebabulo recommends his driver on MLASK. The driver does not recommend kebab on the back seat.", {"only": "mlask", "short": ["Kebab z tyłu? Kierowca nie poleca.", "Kebab in the back? Not recommended."]}],
     ["Nowy gigaekran na Marszałkowskiej: 450 metrów reklamy, zero metrów pozwolenia.", "The new giant screen on Marszałkowska: 450 square metres of ads, zero square metres of permit.", {"short": ["Gigaekran: 450 metrów, zero pozwolenia.", "Giant screen: 450 m², zero permits."]}],
@@ -3516,11 +3516,11 @@
     ]
   ],
   "garage": [
-    ["Mirek z Grzybowskiej. Już zarabiasz? Wpadnij, podrasujemy furę!", "Mirek from Grzybowska. Making money? Come by, we'll pimp your ride!", {"only": "call"}],
-    ["Grzybowska, warsztat z neonem. Stań przed bramą.", "Grzybowska, the garage with the neon. Stop at the door.", {"only": "go"}],
+    ["Mirek z Emilii Plater. Już zarabiasz? Wpadnij, podrasujemy furę!", "Mirek from Emilii Plater. Making money? Come by, we'll pimp your ride!", {"only": "call"}],
+    ["Emilii Plater, wieża z autami. Wjedź na podnośnik.", "Emilii Plater, the tower full of cars. Drive onto the lift.", {"only": "go"}],
     [
-      "Tu tylko twoje fury, zmiana gratis. Części: u Mirka na Grzybowskiej.",
-      "Only your own rides here, switching is free. Parts: Mirek's, Grzybowska.",
+      "Tu tylko twoje fury, zmiana gratis. Części: Mirek, Emilii Plater.",
+      "Only your own rides here, switching is free. Parts: Mirek's, Emilii Plater.",
       {
         "only": "mine"
       }
@@ -3750,8 +3750,8 @@
       }
     ],
     [
-      "Mirek, teraz na Grzybowskiej. Lakier od ręki, kawa z fusami.",
-      "Mirek, now on Grzybowska. Paint while you wait, coffee with grounds.",
+      "Mirek, teraz przy Emilii Plater. Lakier od ręki, kawa z fusami.",
+      "Mirek, now on Emilii Plater. Paint while you wait, coffee with grounds.",
       {
         "only": "hello"
       }
@@ -8044,6 +8044,17 @@
     ["Parkowanie równoległe za mnie? Dzięki, prawie wyszło.", "Parallel parking done for me? Thanks, nearly worked."],
     ["Bilet za szybą był! Na pchanie też trzeba?", "The ticket was on the dash! Do I need one for shoving too?"]
   ],
+  "norblin": [
+    ["Kiedyś walcowali tu blachę. Teraz walcują ciasto na pizzę.", "They used to roll sheet metal here. Now they roll pizza dough."],
+    ["Dziadek stał tu przy prasie. Ja stoję w kolejce po humus.", "My grandad stood at the press here. I stand in line for hummus."],
+    ["Ta maszyna ma sto lat i dalej wygląda na zajętą.", "That machine is a hundred years old and still looks busy."],
+    ["Fabryka znowu pracuje na trzy zmiany: lunch, kolacja, drink.", "The factory's back on three shifts: lunch, dinner, drinks."],
+    ["Szukam wyjścia od godziny. Wszędzie stoliki.", "I've been looking for the way out for an hour. It's all tables."],
+    ["Zespół gra na żywo. Sąsiedzi też słuchają, chcą czy nie.", "The band plays live. The neighbours listen too, like it or not."],
+    ["Kocie łby, szpilki i trzecia wiśniówka. Dam radę.", "Cobbles, heels and a third cherry liqueur. I'll manage."],
+    ["Stolik na zewnątrz? Jest wolny. W marcu.", "A table outside? There's one free. In March."],
+    ["Autem przez ogródek? Panie, tu się chodzi.", "Driving through the beer garden? Mister, people walk here."]
+  ],
   "port_praski": [
     ["Port budują od 1919. Śluza była w 2020. Statki? Cierpliwości.", "They've built this port since 1919. The lock came in 2020. Ships? Patience."],
     ["Sto lat portu bez śluzy. Bobry nie narzekały.", "A hundred years of port with no lock. The beavers didn't mind."],
@@ -8092,7 +8103,7 @@
     ["Polataj helikopterem", "Fly the helicopter", {"only": "step_heli"}],
     ["Spotkaj policję: stań albo uciekaj", "Meet the police: stop or get away", {"only": "step_police"}],
     ["Zajrzyj do warsztatu Mirka", "Visit Mirek's garage", {"only": "step_garage"}],
-    ["Mirek z Grzybowskiej: lakier za grosze, auto na dachu.", "Mirek's on Grzybowska: cheap paint, a car on the roof.", {"only": "unknown_garage"}],
+    ["Mirek przy Emilii Plater: lakier za grosze, auta na ośmiu piętrach.", "Mirek's on Emilii Plater: cheap paint, cars on eight floors.", {"only": "unknown_garage"}],
     ["Na dachu BUW coś leży. Dolecisz?", "Something lies on the BUW roof. Can you fly?", {"only": "unknown_heli"}],
     ["Sześciu rywali. Pokonaj wszystkich i wygraj Trzy mosty.", "Six rivals. Beat them all and win Trzy mosty.", {"only": "promise"}],
     ["JANUSZ MRUGA", "Janusz is flashing you", {"only": "choice_title"}],
@@ -8452,7 +8463,7 @@
     ["Ktoś utknął w mieście. Odbierz wezwanie i pomóż, autem albo helikopterem.", "Someone is stuck somewhere in town. Take the call and help, by car or by helicopter.", {"only": "step_rescue_about"}],
     ["Przycisk HELI zamienia auto na helikopter. Wzbij się nad miasto.", "The HELI button swaps the car for the helicopter. Take off over the city.", {"only": "step_heli_about"}],
     ["Policja prędzej czy później cię zauważy. Zatrzymaj się albo uciekaj.", "The police will notice you sooner or later. Pull over, or get away.", {"only": "step_police_about"}],
-    ["Mirek na Grzybowskiej lakieruje i tuninguje. W becie tanio.", "Mirek on Grzybowska does paint jobs and tuning. Cheap in the beta.", {"only": "step_garage_about"}],
+    ["Mirek przy Emilii Plater lakieruje i tuninguje. W becie tanio.", "Mirek on Emilii Plater does paint jobs and tuning. Cheap in the beta.", {"only": "step_garage_about"}],
     ["Kebab na dowóz", "Kebab deliveries", {"only": "job_kebab"}],
     ["Budki z kebabem w całym centrum. Weź zamówienie i dowieź, zanim wystygnie.", "Kebab stands all over the centre. Take an order and deliver it before it goes cold.", {"only": "job_kebab_about"}],
     ["Łuber", "Łuber rides", {"only": "job_ride"}],
@@ -8543,7 +8554,7 @@
     ["CO DALEJ · ROZDZIAŁ %d", "UP NEXT · CHAPTER %d", {"only": "pause_next_chapter"}],
     ["Spotkaj Kubę przy bramie DESKI", "Meet Kuba at the DESKA gate", {"only": "pause_padel"}],
     ["Zadania  ›  Wątek", "Quests  ›  Story", {"only": "pause_where_story"}],
-    ["Warsztat Mirka · Grzybowska", "Mirek’s garage · Grzybowska", {"only": "pause_where_garage"}],
+    ["Warsztat Mirka · Emilii Plater", "Mirek’s garage · Emilii Plater", {"only": "pause_where_garage"}],
     ["Dziś wieczorem, o %s? Powiedz tak, a zegar przeskoczy.", "Tonight at %s? Say yes and the clock skips ahead.", {"only": "call_night"}],
     ["Wezwanie ratunkowe. Ktoś czeka na pomoc.", "A rescue call. Someone is waiting for help.", {"only": "rescue_call"}],
     ["Kieruj się na miejsce odbioru", "Head to the pickup point", {"only": "rescue_to_pickup"}],
