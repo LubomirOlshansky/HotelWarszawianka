@@ -116,8 +116,12 @@ it back to the city, `figure(id, name)` says where somebody stands (for a camera
 says where it is. A held scene ignores hours, deck and beat, and its place gets no other scene. A quest may leave
 out figures, for example a couple that is still in the car. The quest owns its clock, story and rewards.
 
-The wedding photographer quest is another thread. It should not wait for this: its first version may place the
-couple itself and switch to `hold` when it exists.
+The wedding photographer quest is another thread. Its first version uses its own couple and does not wait for this.
+What it would use later (its thread, 23 Dec; not approved yet), so the format leaves room for it from step 1:
+
+- **Named phases.** Besides `loop`, `surprise` and `rest`, a quest's scene may list its own phases with their seconds, in an order the quest reads and drives.
+- **A photo stop**: the couple walk from the player's car to a spot, loop three phases (ready about 3 s, the moment 1.5 s, something goes wrong 1.5 s), react to a click, walk back. The way from the car is given at run time, not in the file. Street scenes are hushed within about 40 m.
+- **A wedding gate on Podwale**: neighbours hold a rope across the street, phases `blocked` and `open`. This one stands on the carriageway, so it is allowed only while a quest holds it, and traffic needs its own answer there.
 
 ## 8. Who owns what
 
