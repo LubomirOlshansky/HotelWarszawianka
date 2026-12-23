@@ -1887,8 +1887,8 @@ const INFO := {
 			"Luksusowa kamienica z 2005 roku tuż przy Ogrodzie Saskim: kremowy tynk na miodowym piaskowcu, okrągłe balkony na żelaznych wspornikach i pergola nad łukiem od strony ogrodu.",
 			"A luxury block of 2005 beside the Saxon Garden: cream plaster on honey sandstone, round balconies on iron brackets and a pergola over the arc on the garden side."],
 	"warsztat_mirka": ["Warsztat u Mirka",
-			"Tuning, lakier i kawa z fusami. Na dachu stoi auto, bo „zrobi się”, a na podwórku czekają dwa wyścigowe i jedno na kołkach. Wjedź pod niebieski neon.",
-			"Tuning, paint and coffee with grounds. There's a car on the roof because \"it'll get done\", and in the yard two racers and one on axle stands are waiting. Drive in under the blue neon."],
+			"Trzeci wieżowiec między dwoma prawdziwymi: osiem pięter aut, warsztat z podnośnikami i komis. Jedno auto stoi na dachu, bo „zrobi się”. Wjedź pod różowy neon.",
+			"The third high-rise between two real ones: eight floors of cars, a workshop with lifts and a car lot. One car stands on the roof because \"it'll get done\". Drive in under the pink neon."],
 	"rynek_swieta": ["Święta na Rynku Starego Miasta",
 			"Lodowisko dookoła Syrenki pod parasolem z tysięcy żarówek, krąg drewnianych budek z grzańcem, białe świetlne drzewa i kolorowe bramy. Do 14 lutego.",
 			"An ice rink round the Syrenka under an umbrella of thousands of bulbs, a ring of wooden stalls with mulled wine, white light trees and coloured arches. Until 14 February."],
@@ -2970,7 +2970,7 @@ func _find_sites() -> void:
 		_add_site("solec_dom", [sld])
 		if not sites.is_empty() and sites[-1]["key"] == "solec_dom":
 			sites[-1]["skin"] = {"mode": M_MONUMENT, "wall": SLD_WALL, "roof": SLD_ROOF}
-	# F (2026-11-24): Mirek's tuning workshop on the empty plot on Grzybowska (garage.gd's place).
+	# F (2026-11-24): Mirek's tuning workshop, since 2026-12-22 on the empty plot on Emilii Plater (garage.gd's place).
 	# It has a card, so it comes before the first quiet site below (the cards skip quiet sites).
 	_run(&"_find_warsztat_mirka", [])
 	# Rezydencja Opera, Niecała 7 (F, 2026-11-26): a whole model over the mapped outline, with a card.
