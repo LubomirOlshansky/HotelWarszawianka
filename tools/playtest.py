@@ -7,6 +7,7 @@
   python3 -I tools/playtest.py tap "GO"              a button or words on the screen, a control (gas,
   python3 -I tools/playtest.py tap 640 300            brake, climb ...), or a point
   python3 -I tools/playtest.py hold gas left 1.5     thumbs held on controls for 1.5 s
+  python3 -I tools/playtest.py hold 640 300 1.2      one finger held on a point
   python3 -I tools/playtest.py drive 30 [--to=X,Z] [--kmh=36]   by road to the arrow (or X,Z)
   python3 -I tools/playtest.py fly 30 [--to=X,Z]     the helicopter to the arrow (or X,Z)
   python3 -I tools/playtest.py report                every move, stop and engine error of the run
@@ -248,8 +249,12 @@ def main() -> int:
             fail("tap what?")
     elif do == "hold":
         if len(words) < 2:
-            fail("hold gas|brake|left|right|climb|sink ... SECONDS")
-        command["s"], command["what"] = number(words[-1]), words[:-1]
+            fail("hold gas|brake|left|right|climb|sink ... SECONDS, or hold X Y SECONDS")
+        command["s"] = number(words[-1])
+        if len(words) == 3 and all(re.fullmatch(r"[0-9.]+", w) for w in words[:2]):
+            command["x"], command["y"] = number(words[0]), number(words[1])
+        else:
+            command["what"] = words[:-1]
     elif do not in ("look", "quit"):
         fail(f"no move '{do}' (--help)")
     answer = move(run, command)

@@ -33,6 +33,7 @@ var _next_pulse := 0
 var _exposed := 0
 var _provoked := 0
 var _last_sample := 0.0
+var _no_room := {}
 
 
 ## Stable key within an owner's run. Anchor can be a ground-level point, several points
@@ -40,7 +41,8 @@ var _last_sample := 0.0
 ## is invisible. A transition into PLACED implies ELIGIBLE and PREPARED when they coincide.
 ## ACTION starts the exposure window. A response can happen before the instance has been seen.
 ## For a curated visual group, the first important points represent the required actors. A group that
-## reads only together (a club) also sets how many of its points must be visible at once.
+## reads only together (a club) also sets how many of its points must be visible at once, and an
+## `important` of 0 when any of them will do.
 static func report(owner: StringName, family: StringName, id: Variant, stage: Stage,
 		anchor: Variant = null, provoked := false, kind := "",
 		moment := Moment.BACKGROUND, important := 1,
@@ -53,10 +55,17 @@ static func report(owner: StringName, family: StringName, id: Variant, stage: St
 ## A timed action with no owner-side clear transition (a line, gesture, or one group's reaction).
 ## A live encounter keeps each new participant from the same source within merge_gap.
 static func pulse(owner: StringName, family: StringName, source: Variant, anchor: Variant,
-		seconds: float, provoked := false, merge_gap := 0.0) -> String:
+		seconds: float, provoked := false, merge_gap := 0.0, moment := Moment.BACKGROUND) -> String:
 	if active == null:
 		return ""
-	return active.record_pulse(owner, family, source, anchor, seconds, provoked, merge_gap)
+	return active.record_pulse(owner, family, source, anchor, seconds, provoked, merge_gap, moment)
+
+
+## An owner was due, its kind was free, and no spot on the way could hold it.
+static func no_room(owner: StringName, family: StringName) -> void:
+	if active != null:
+		var key := "%s/%s" % [owner, family]
+		active._no_room[key] = int(active._no_room.get(key, 0)) + 1
 
 
 ## Only explicit sample seeds override the two event schedulers' ordinary randomized seeds.
@@ -249,7 +258,7 @@ func _anchor_span(part: Dictionary, spans: Array, visual: Array, in_view: Callab
 					seen += int(i < required)
 				if any_visible and i >= required - 1:
 					break
-			important_visible = seen == required
+			important_visible = seen == required and any_visible
 	var from := maxf(float(part["start"]), _last_sample)
 	var to := minf(end, elapsed)
 	if (any_visible and (part["seen"] or not part["sampled"])) or (expires and part["seen"]):
@@ -356,7 +365,7 @@ func summary() -> Dictionary:
 			"exposed": _exposed, "independent": _exposed - _provoked, "provoked": _provoked,
 			"events_per_moving_minute": 60.0 * _exposed / moving if moving > 0.0 else null,
 			"first_readable_seconds": _first_event, "longest_quiet_seconds": _clock_row(_longest_gap.max(now - _last_event)),
-			"by_owner_family": totals, "instances": outcomes}
+			"no_room": _no_room, "by_owner_family": totals, "instances": outcomes}
 
 
 ## Place windows use their own observations. The street route's elapsed-time credit is unchanged.
