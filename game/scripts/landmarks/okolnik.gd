@@ -70,8 +70,9 @@ const K6_STOREY := 3.3
 const S10A: PackedVector2Array = [Vector2(22.51, 35.54), Vector2(41.31, 27.74), Vector2(35.9, 14.8), Vector2(17.1, 22.6)]
 ## The yard wing towards Smolna 10; it ends flush in the house's own yard wall.
 const S10A_WING: PackedVector2Array = [Vector2(24.6, 40.8), Vector2(30.8, 38.2), Vector2(28.72, 32.96), Vector2(22.51, 35.54)]
-const S10A_WALL := Color("#e9e7e0")
-const S10A_WING_WALL := Color("#d5d3cc")
+const S10A_WALL := Color("#dbd8d0")
+const S10A_WING_WALL := Color("#cfccc5")
+const S10A_DOOR := Color("#2b2a2b")
 const S10A_ROOF := Color("#a9b3b9")
 const S10A_EAVE := 18.2
 const S10A_RISE := 3.2
@@ -777,15 +778,21 @@ func _build_smolna_10a(_site: Dictionary) -> void:
 	_collide(S10A)
 	_collide(S10A_WING)
 	# The yard side, over the drive to Młotek: pairs of windows, and a bay by the end wall that stands
-	# out a little, with one tall window a floor and a narrow light beside it.
+	# out a little, with one tall window a floor over the door and a narrow light beside it.
 	var width := _ok_front(S10A, Side.SOUTH)
 	_ok_homes("south", [10.4, 12.5], [1.4, 5.0, 8.5, 12.0], 1.9, 0.52, [1, 1], OK_WHITE, true)
 	_ok_homes("south", [10.4, 12.5], [15.6], 1.5, 0.52, [1, 1], OK_WHITE, true, [], 5)
 	_kbox(14.0, width, 0.0, 0.5, g - 0.8, g + S10A_EAVE - 0.02, S10A_WALL.lightened(0.04))
 	kit_face(0.5)
-	_ok_homes("bay", [16.9], [1.4, 5.0, 8.5, 12.0], 2.1, 0.58, [1, 1], OK_WHITE, true)
+	_ok_homes("bay", [16.9], [5.0, 8.5, 12.0], 2.1, 0.58, [1, 1], OK_WHITE, true, [], 2)
 	_ok_homes("bay", [19.2], [3.4, 7.0, 10.5, 14.0], 1.2, 0.24, [1], OK_WHITE, false, [], 2)
+	# The way in is at the foot of the bay, under a small flat canopy (Street View from Smolna, 2026-06).
+	kit_door(16.9, g + 0.05, 2.4, 0.65, S10A_WALL.darkened(0.1), S10A_DOOR)
 	kit_face(0.0)
+	_kbox(15.8, 18.0, 0.5, 1.35, g + 2.8, g + 2.98, S10A_WALL.darkened(0.2))
+	# A string course over the ground floor and a darker foot, up to the bay.
+	kit_ledge(6.75, 14.0, g + 4.1, 0.24, S10A_WALL.darkened(0.08), 0.12)
+	_kquad(6.75, 14.0, g - 0.6, g + 0.75, 0.05, S10A_WALL.darkened(0.14))
 	# The end wall to Młotek is blank but for a column of stair lights and two attic windows.
 	_ok_front(S10A, Side.EAST)
 	_ok_homes("stair", [7.4], [3.7, 7.6, 11.4, 15.2], 0.62, 0.42, [1], OK_WHITE, false, [], 2)
