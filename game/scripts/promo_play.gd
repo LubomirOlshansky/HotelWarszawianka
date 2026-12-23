@@ -7,7 +7,7 @@ extends Node
 ## drives fast: the speed comes from the bend ahead, and it steers round the car in front.
 ##
 ## NAME: heli (a stranger's dead TESŁO from Krakowskie Przedmieście over Plac Zamkowy to its
-## charger; with --heli --at=-497,-668), kebab (the order of --kebab=N), police (away from --police=N by the
+## charger; with --heli --at=-497,-668), land (only its last 150 m; --heli --at=102,-901), kebab (the order of --kebab=N), police (away from --police=N by the
 ## points after TOP: --reel=play,police,58,X,Z,X,Z...). TOP is the most km/h it drives. Every second and every change prints one "play:" line with the reel's clock, so the
 ## cut finds its moments. Videos only: built by promo_mode.gd when the flag is given.
 
@@ -24,10 +24,19 @@ const PASS_SIDE := 3.2
 const STUCK_S := 1.6
 const BACK_S := 1.1
 
-## Over Krakowskie Przedmieście: the hook at the south end, then along the street to the castle.
+## Over Krakowskie Przedmieście: the hook at the south end, along the street past the Bristol to the
+## castle, then over the Old Town and its market square.
 const HELI_CAR := Vector2(-497, -668)
-const HELI_LINE := [Vector2(-560, -800), Vector2(-592, -905), Vector2(-657, -1064), Vector2(-717, -1333), Vector2(-725, -1470)]
+const HELI_LINE := [Vector2(-560, -800), Vector2(-592, -905), Vector2(-657, -1064), Vector2(-717, -1333), Vector2(-752, -1500),
+		Vector2(-812, -1750), Vector2(-790, -1880)]
+## Where "land" hooks on instead: 150 m short of the charger by the old power station, so the last shot is a short take.
+const LAND_CAR := Vector2(102, -901)
 const HELI_UP := 27.0
+## The view's height (m) while it hooks on and sets down, and on the way: close enough to know the car.
+const VIEW_CLOSE := 44.0
+const VIEW_WAY := 74.0
+## It hangs over the car this long (s), so that the camera is still when the shot begins.
+const SETTLE_S := 4.0
 
 var kind := ""
 var top_kmh := 72.0
@@ -61,9 +70,11 @@ func _process(dt: float) -> void:
 	if _t == 0.0:
 		_m._zoom_view(-2)  # the view's + button: the car is seen on a phone held upright
 		_m.hud.tips_off = true  # the player pressed SKIP TIPS
+		if _m.tod != null and _m.tod.game_clock:
+			_m.tod.speed = 0.0  # one light for every shot
 	_t += dt
 	match kind:
-		"heli":
+		"heli", "land":
 			_heli(dt)
 		_:
 			_car(dt)
@@ -195,7 +206,7 @@ func _thumb(v: float) -> void:
 
 # --- the helicopter -------------------------------------------------------------------------------
 
-func _heli(_dt: float) -> void:
+func _heli(dt: float) -> void:
 	var hud: Node = _m.hud
 	hud.release_all()
 	var tow: Node = _m.ev_tow
@@ -203,22 +214,30 @@ func _heli(_dt: float) -> void:
 		return
 	var h: Node3D = _m.heli
 	if _leg == 0:
-		_leg = 1
-		_m._zoom_view(-2)
+		_leg = 1 if kind == "heli" else HELI_LINE.size() + 1
 		_strand(tow)
 		if not tow.strand.is_empty():
 			var c: Vector3 = tow.strand["at"]
-			h.place(c + Vector3(3, 14, 9), deg_to_rad(17.5), 14.0)
+			h.place(c + Vector3(0, 14, 0), deg_to_rad(17.5), 14.0)
+		_m.fcam.heli_view = VIEW_CLOSE
+		if _m.flags.hide_hud:
+			_m.money_pop.visible = false  # the picture is clean of the pay too
 	var at := Vector2(h.global_position.x, h.global_position.z)
 	var over: float = h.global_position.y - float(_m.map.ground_height(at.x, at.y))
 	if not tow.strand.is_empty():
 		var c: Vector3 = tow.strand["at"]
-		_fly_to(Vector2(c.x, c.z), at, 1.0 if over < 7.0 else -0.6, 10.0)
+		_fly_to(Vector2(c.x, c.z), at, 0.0 if _t < SETTLE_S else (1.0 if over < 7.0 else -0.6), 10.0)
 		return
 	var carrying: bool = tow.job.has("resting")
 	if carrying and not _was_carrying:
 		_hooked_at = _t
 	_was_carrying = carrying
+	var bay_near := false
+	if tow.target >= 0:
+		var b: Vector3 = tow.chargers[tow.target]["at"]
+		bay_near = at.distance_to(Vector2(b.x, b.z)) < 70.0
+	var view := VIEW_CLOSE if bay_near or _t - _hooked_at < 2.0 else VIEW_WAY
+	_m.fcam.heli_view = lerpf(_m.fcam.heli_view, view, 1.0 - exp(-dt / 1.2))
 	if _leg <= HELI_LINE.size():
 		var to: Vector2 = HELI_LINE[_leg - 1]
 		if at.distance_to(to) < 25.0:
@@ -240,8 +259,9 @@ func _heli(_dt: float) -> void:
 ## The dead car on HELI_CAR: Krakowskie is for buses and taxis, so ev_tow.gd `place_stranded` (which
 ## asks for a town lane) never stands one there; the hook, the rope and the pay are the game's own.
 func _strand(tow: Node) -> void:
-	var y: float = _m.map.ground_height(HELI_CAR.x, HELI_CAR.y)
-	tow.strand = {"at": Vector3(HELI_CAR.x, y, HELI_CAR.y), "yaw": deg_to_rad(180.0 + 17.5), "e": -1, "lane": 0, "s": 0.0,
+	var spot := HELI_CAR if kind == "heli" else LAND_CAR
+	var y: float = _m.map.ground_height(spot.x, spot.y)
+	tow.strand = {"at": Vector3(spot.x, y, spot.y), "yaw": deg_to_rad(180.0 + 17.5), "e": -1, "lane": 0, "s": 0.0,
 			"street": "Krakowskie", "stranger": true, "driver": null, "age": 0.0, "life": 600.0, "talk": 0.5}
 	tow._show_car(tow._strand_car, tow._strand_hazards, tow._strand_body, tow.strand)
 
@@ -266,7 +286,7 @@ func _fly_to(to: Vector2, at: Vector2, climb: float, ease: float) -> void:
 func _tell() -> void:
 	var state := ""
 	match kind:
-		"heli":
+		"heli", "land":
 			state = "stage %d leg %d" % [int(_m.ev_tow.stage), _leg]
 			if _m.ev_tow.target >= 0 and int(_t) != _second:
 				var bay: Vector3 = _m.ev_tow.chargers[_m.ev_tow.target]["at"]
