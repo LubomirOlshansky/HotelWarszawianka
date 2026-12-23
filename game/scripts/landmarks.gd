@@ -3189,6 +3189,8 @@ func _find_sites() -> void:
 	_run(&"_find_branicki_ns", [])
 	_run(&"_find_warecka_hotel", [])
 	_run(&"_find_powstancow_pergola", [])
+	_run(&"_find_powstancow_pavilion", [])
+	_run(&"_find_swietokrzyska14", [])
 	# Petrol stations (game/data/fuel_stations.json), quiet: after the existing picking IDs.
 	_run(&"_find_fuel", [])
 
@@ -3632,6 +3634,12 @@ func build(surface, near := Rect2(), only := "") -> void:
 				_run(&"_build_stygmatow", [s])
 			"palac_sapiehow":
 				_run(&"_build_palac_sapiehow", [s])
+			"powstancow_pavilion":
+				_id = 0
+				_run(&"_build_powstancow_pavilion", [s])
+			"swietokrzyska14":
+				_id = 0
+				_run(&"_build_swietokrzyska14", [s])
 			"powstancow_pergola":
 				_id = 0
 				_run(&"_build_powstancow_pergola", [s])

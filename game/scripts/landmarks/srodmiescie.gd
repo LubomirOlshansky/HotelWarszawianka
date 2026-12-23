@@ -13972,7 +13972,7 @@ func _tvp_square_fronts(body: PackedVector2Array, attic: PackedVector2Array) -> 
 		var width := kit_front_out(a, b, _out(body, a, b))
 		var cols := kit_rhythm(0.22, width - 0.22, rhythms[edge])
 		var half := minf(0.69, width / (float(cols.size()) * 3.2))
-		kit_night("office_rows", TVP_SQUARE_CORNICE)
+		kit_night("night_shift", 15.0)  # the newsroom on the middle floor (night photo, refs/hotel_warszawa/1.jpg)
 		kit_casements(cols, [_g + 11.1, _g + 15.0, _g + 18.9], 2.54, half,
 			TVP_SQUARE_FRAME, TVP_SQUARE_GLASS, Bars.MULLION)
 		for i in cols.size():
@@ -14020,7 +14020,7 @@ func _tvp_square_fronts(body: PackedVector2Array, attic: PackedVector2Array) -> 
 					or Geometry2D.get_closest_point_to_segment((a + b) * 0.5, p, q).distance_to((a + b) * 0.5) > 1.1:
 				continue
 			var width := kit_front_out(a, b, out)
-			kit_night("office_rows", TVP_SQUARE_ATTIC)
+			kit_night("night_shift", 15.0)
 			kit_casements(kit_rhythm(0.28, width - 0.28, rhythms[edge]), [_g + 24.34], 1.46,
 				0.5, TVP_SQUARE_FRAME, TVP_SQUARE_GLASS, Bars.MULLION, false)
 			break

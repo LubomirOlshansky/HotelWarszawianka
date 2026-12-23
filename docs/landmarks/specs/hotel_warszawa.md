@@ -67,7 +67,7 @@ roof, two rows of units with round fans along the fire wall and larger plant box
 
 ## 5. Colour and material
 
-Stone #dccaa6 (the photos' #e3d6bc sunlit, calmed), pilasters #ebdfc4, spandrel/course shade
+Tower stone #b39460 (sandy in the Street View of May 2026), base and wings #dccaa6 (the photos' #e3d6bc sunlit, calmed), pilasters #ebdfc4, spandrel/course shade
 #cdbd9e, all M_STONE; windows #5f7079 (M_GLASS); portal dark #3c3733; copper #a5583f; roof #55504a;
 membrane #cfcbc4. Lettering WARSZAWA in warm grey (0.45, 0.43, 0.40), 0.42 m tall.
 
@@ -85,16 +85,19 @@ Profile: skin
 
 | element | where | colour | hours | kit call |
 | --- | --- | --- | --- | --- |
-| flood | every front and crown pilaster | warm white | all night | M_LAMP strips, 0.3 m |
+| flood | every pilaster and side fin, shaft and crown | warm gold | all night | M_LAMP strips, 0.3 m, 0.46 m on the sides, near white at the foot, amber above |
+| flood | the shaft's and crown's stone | warm gold | all night | kit_flood(FLOOD_WARM) |
 | crown | both cornices' lit edges | warm white | all night | M_LAMP strips |
-| lobby | the portal's three openings | warm white | all night | M_GLASS night glow |
+| lobby | the portal's three openings and the two copper doors | warm white | all night | M_PAVILION lit glass |
+
+About a third of the rooms stay lit all night (`hotel_late`).
 
 By day and in rain: the low sun turns the mixed slabs of the south side gold; the wet granite in front
 of the portal mirrors the floodlit pilasters.
 
 ## 7. Detail level and budget
 
-L3 (the start area's south, a skyline tower), 3018 triangles, budget 3300 (2026-12-22: the back block's glass roofs and plant) (check_mesh_quality
+L3 (the start area's south, a skyline tower), 3710 triangles, budget 4000 (2026-12-23: the light fading up every rib; 2026-12-22: the back block's glass roofs and plant) (check_mesh_quality
 BUDGET "hotel_warszawa"). No new material, node or draw call. Shots: the front from the square
 (`--at=-740,-170 --yaw=125 --lift=30`), the crown (`--at=-765,-188 --yaw=140 --lift=55`), night, solo.
 
@@ -102,14 +105,14 @@ BUDGET "hotel_warszawa"). No new material, node or draw call. Shots: the front f
 
 | id | shape | size | position | material | feature |
 | --- | --- | --- | --- | --- | --- |
-| shaft | prism | 21.7 x 15.6 x 54.8 m | u -10.5..11.2, v -15.6..0 | M_STONE #dccaa6 | 1 stepped tower |
+| shaft | prism | 21.7 x 15.6 x 54.8 m | u -10.5..11.2, v -15.6..0 | M_STONE #b39460 | 1 stepped tower |
 | pilasters | boxes | 0.6 x 0.3 x 49.2 m, 8 | front, pitch 3.1 m | M_STONE #ebdfc4 | 2 vertical stripes |
 | side_fins | boxes and quads | full height, close pitch | north and south faces | M_STONE, four creams | 2 vertical stripes |
 | windows | quads | 1.4 x 1.8 m | 7 x 12 front, one column north | M_GLASS #5f7079 | 2 small deep windows |
-| glow_strips | quads | 0.3 m wide | every front and crown pilaster | M_LAMP #dcc59a | night floodlight |
+| glow_strips | quads | 0.3 m wide, 0.46 m on the sides | every pilaster and side fin | M_LAMP #ffe6bd to #c9813a | night floodlight |
 | course | prism | shaft + 0.32 m, 0.45 m tall | 8.6 m | M_STONE #cdbd9e | 4 low base |
 | cornice | prism | shaft + 1 m, 1.6 m tall | 54.2 m | M_STONE #ebdfc4 | 1 heavy cornice |
-| crown | prism | 17.2 x 13 x 10.4 m | u -8..9.2, v -14.4..-1.4 | M_STONE #dccaa6 | 1 crown box |
+| crown | prism | 17.2 x 13 x 10.4 m | u -8..9.2, v -14.4..-1.4 | M_STONE #b39460 | 1 crown box |
 | crown_cornice | prism | crown + 0.8 m, 1.2 m tall | 66.2 m | M_STONE #ebdfc4, top #55504a | 1 second cornice |
 | masts | beams | 0.22 m, 8 m; flagpole 0.12 m, 6.5 m | roof | M_STONE #e6e6e2 | 1 masts and flag |
 | lift_head | box | 4.4 x 3.6 x 2.6 m | u 2.5, v -9 | M_STONE #cdbd9e | roof |

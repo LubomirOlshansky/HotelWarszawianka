@@ -30,6 +30,7 @@ const HW_CORNICE := 54.2     # HW_BASE_TOP + 12 storeys
 const HW_CROWN_TOP := 66.2
 const HW_BACK := 25.0
 const HW_STONE := Color("#ddcfb2")
+const HW_SANDSTONE := Color("#b39460")   # the tower's own walls, darker and yellower than its ribs (Street View, May 2026)
 const HW_PIER := Color("#ece2cc")
 const HW_SHADE := Color("#cdbfa3")
 ## The restored cladding is sorted stone, some slabs ochre, some grey (photo of September 2026).
@@ -41,7 +42,10 @@ const HW_COPPER := Color("#a5583f")
 const HW_ROOF := Color("#55504a")
 const HW_MEMBRANE := Color("#cfcbc4")
 const HW_HALL_GLASS := Color("#7f9faf")
-const HW_GLOW := Color("#dcc59a")    # the pilasters' and cornices' floodlight strips (M_LAMP)
+const HW_LAMP := Color("#ffe6bd")    # a rib's light at its foot, and (HW_AMBER) halfway up
+const HW_AMBER := Color("#c9813a")
+const HW_FADE: Array[float] = [0.0, 0.06, 0.13, 0.22, 0.34, 0.5, 0.72, 0.9, 1.0]
+const HW_GLOW := Color("#ffc98c")    # the pilasters' and cornices' floodlight strips (M_LAMP)
 const HW_LETTERS := Color(0.45, 0.43, 0.4)
 
 
@@ -59,10 +63,11 @@ func _find_hotel_warszawa() -> void:
 ## heights over the ground, each pane w × h, 7 cm proud.
 func _hw_panes(side: bool, at: float, out: float, cols: Array, rows: Array, w: float, h: float, col: Color) -> void:
 	var keep := _mode
-	_mode = M_GLASS
 	var n := _b * out if not side else _a * out
+	kit_night("hotel_late")
 	for c: float in cols:
 		for y0: float in rows:
+			_mode = _lit(c, _g + y0)
 			var p0: Vector2
 			var p1: Vector2
 			if side:
@@ -102,15 +107,17 @@ func _build_hotel_warszawa(site: Dictionary) -> void:
 	# The two sides are stone, not windows: close fins from the wings' roofs to the cornice, one
 	# column of windows on the north side, none on the south (3D view h180 and h270, photo 8).
 	_hw_panes(true, u1, 1.0, [vb + s.size.y * 2.5 / 7.0], high, 1.2, 1.8, HW_GLASS)
-	# The shaft.
-	_prism(_lrect(s), g - 0.6, g + HW_CORNICE, HW_STONE, none, M_STONE)
+	# The shaft, washed gold from the lamps at its foot at night (the night photo of 2019); the base,
+	# the wings and the block behind stay unlit.
+	kit_flood(FLOOD_WARM)
+	_prism(_lrect(s), g - 0.6, g + HW_CORNICE, HW_SANDSTONE, none, M_STONE)
 	# The eight front pilasters (0.6 m wide, 0.3 m proud), base to cornice, each with a floodlight
 	# strip down its face; the doubled strips at the corners on the sides.
 	var pitch := s.size.x / 7.0
 	for k in 8:
 		var u := u0 + pitch * k
 		_lbox(u, 0.2, 0.45, 0.2, g + HW_BASE_TOP - 3.6, g + HW_CORNICE, HW_PIER, M_STONE, HW_PIER)
-		_hw_glow_strip(Vector2(u, 0.42), Vector2(0.0, 1.0), g + HW_BASE_TOP, g + HW_CORNICE - 0.4)
+		_hw_glow_strip(Vector2(u, 0.48), Vector2(0.0, 1.0), g + HW_BASE_TOP, g + HW_CORNICE - 0.4)
 	for side: float in [-1.0, 1.0]:
 		var uf := u1 if side > 0.0 else u0
 		_hw_fins(uf, side, vb, 0.0, 7, g + HW_BACK, g + HW_CORNICE)
@@ -134,7 +141,7 @@ func _build_hotel_warszawa(site: Dictionary) -> void:
 	for side: float in [-1.0, 1.0]:
 		_hw_fins(c.position.x + (c.size.x if side > 0.0 else 0.0), side, c.position.y, c.position.y + c.size.y, 6,
 				g + cy, g + HW_CROWN_TOP)
-	_prism(_lrect(c), g + cy, g + HW_CROWN_TOP, HW_STONE, none, M_STONE)
+	_prism(_lrect(c), g + cy, g + HW_CROWN_TOP, HW_SANDSTONE, none, M_STONE)
 	var cf := c.position.y + c.size.y
 	for k in 6:
 		var u := c.position.x + c.size.x * k / 5.0
@@ -143,6 +150,7 @@ func _build_hotel_warszawa(site: Dictionary) -> void:
 	_hw_cornice(c, g + HW_CROWN_TOP, 1.1, 1.2)
 	_prism(_lrect(c, 1.18), g + HW_CROWN_TOP + 0.95, g + HW_CROWN_TOP + 1.15, HW_GLOW, none, M_LAMP)
 	_mode = M_STONE
+	_flood = false
 	# The roof: the lift head, two white masts and the flagpole with the white-and-red flag.
 	var top := g + HW_CROWN_TOP + 1.2
 	_lbox(2.5, -9.0, 2.2, 1.8, top, top + 2.6, HW_SHADE, M_STONE, HW_ROOF)
@@ -188,7 +196,9 @@ func _build_hotel_warszawa(site: Dictionary) -> void:
 	_mode = M_STONE
 	for op: Vector3 in [Vector3(0.4, 1.6, 4.2), Vector3(-3.0, 0.8, 3.5), Vector3(3.8, 0.8, 3.5)]:
 		_wall(_w(op.x - op.y - 0.25, pf + 0.03), _w(op.x + op.y + 0.25, pf + 0.03), g, g + op.z + 0.25, _b, HW_SHADE.darkened(0.25))
+		_mode = M_PAVILION + 0.90625   # the lobby behind, lit all night
 		_wall(_w(op.x - op.y, pf + 0.07), _w(op.x + op.y, pf + 0.07), g, g + op.z, _b, HW_DARK)
+		_mode = M_STONE
 	_lbox(0.4, pf * 0.5, 4.7, pf * 0.5, g - 0.6, g + 5.0, HW_PIER, M_STONE, HW_SHADE)
 	_lbox(0.4, pf * 0.5 + 0.25, 5.1, pf * 0.5 + 0.25, g + 5.0, g + 5.5, HW_PIER, M_STONE, HW_SHADE)
 	_wall(_w(-4.7, pf + 0.52), _w(5.5, pf + 0.52), g + 4.86, g + 5.0, _b, HW_DARK.lightened(0.15))
@@ -197,7 +207,9 @@ func _build_hotel_warszawa(site: Dictionary) -> void:
 	# opening holds a slim copper door with a lit slit.
 	for d: float in [-6.6, 7.6]:
 		_wall(_w(d - 1.15, 0.08), _w(d + 1.15, 0.08), g, g + 5.0, _b, HW_COPPER)
+		_mode = M_PAVILION + 0.875
 		_wall(_w(d - 0.7, 0.14), _w(d + 0.7, 0.14), g, g + 3.4, _b, HW_DARK)
+		_mode = M_STONE
 		_wall(_w(d - 0.05, 0.17), _w(d + 0.05, 0.17), g + 0.9, g + 2.1, _b, HW_COPPER.lightened(0.3))
 	_wall(_w(-0.2, pf + 0.1), _w(1.0, pf + 0.1), g, g + 3.9, _b, HW_COPPER)
 	_mode = M_LAMP
@@ -238,6 +250,7 @@ func _hw_fins(uf: float, side: float, v0: float, v1: float, bays: int, y0: float
 		var v := v0 + pitch * k
 		_lbox(uf + side * 0.08, v, 0.08, 0.52, y0, y1, HW_PIER, M_STONE, HW_PIER)
 		_lbox(uf + side * 0.2, v, 0.2, 0.24, y0, y1, HW_PIER, M_STONE, HW_PIER)
+		_hw_glow_strip(Vector2(uf + side * 0.48, v), Vector2(side, 0.0), y0 + 0.3, y1 - 0.4, 0.46)
 	_mode = M_STONE
 	var storeys := floori((y1 - y0) / HW_STOREY)
 	for k in bays:
@@ -351,13 +364,19 @@ func _hw_cornice(r: Rect2, y: float, out: float, h: float) -> void:
 
 
 ## A floodlight strip (M_LAMP) down a pilaster's face: 0.3 m wide at local `at`, facing `out`.
-func _hw_glow_strip(at: Vector2, out: Vector2, y0: float, y1: float) -> void:
+func _hw_glow_strip(at: Vector2, out: Vector2, y0: float, y1: float, w := 0.3) -> void:
 	var keep := _mode
 	_mode = M_LAMP
 	var n := _a * out.x + _b * out.y
-	var t := Vector2(-n.y, n.x)
+	var t := Vector2(-n.y, n.x) * w * 0.5
 	var c := _w(at.x, at.y)
-	_wall(c - t * 0.15, c + t * 0.15, y0, y1, n, HW_GLOW)
+	# The lamp sits at the rib's foot: almost white there, amber halfway up, caught again under the cornice.
+	for k in HW_FADE.size() - 1:
+		var f0: float = HW_FADE[k]
+		var f1: float = HW_FADE[k + 1]
+		var m := (f0 + f1) * 0.5
+		var lit := maxf(exp(-m * 3.2), 0.55 * smoothstep(0.86, 1.0, m))
+		_wall(c - t, c + t, lerpf(y0, y1, f0), lerpf(y0, y1, f1), n, HW_AMBER.lerp(HW_LAMP, lit))
 	_mode = keep
 
 
@@ -379,7 +398,7 @@ func _hw_flag(p: Vector2, y: float, flen: float) -> void:
 ## hall (an edge against the shaft or a front wing is skipped; over the hall, from its roof up).
 func _hw_back_panes(back: PackedVector2Array, rows: Array) -> void:
 	var keep := _mode
-	_mode = M_GLASS
+	kit_night("hotel_late")
 	var hidden := [_lrect(HW_SHAFT, 0.5), _lrect(HW_WING_N, 0.5), _lrect(HW_WING_S, 0.5),
 			_lrect(Rect2(-19.0, -54.0, 2.8, 38.0)), _lrect(Rect2(-16.0, -57.0, 34.0, 2.4))]   # the two blank walls
 	var hall := _lrect(HW_COURT, 0.5)
@@ -406,6 +425,7 @@ func _hw_back_panes(back: PackedVector2Array, rows: Array) -> void:
 			for y0: float in rows:
 				if over_hall and y0 < HW_COURT_ROOF:
 					continue
+				_mode = _lit(along + t0 + k * 3.2, _g + y0)
 				_wall(p - e * 0.65, p + e * 0.65, _g + y0, _g + y0 + 1.8, out, HW_GLASS, along + t0 + k * 3.2)
 		along += length
 	_mode = keep
@@ -601,3 +621,275 @@ func _build_powstancow_pergola(site: Dictionary) -> void:
 		var u := 31.0 + 4.3 * k
 		_ubox(u, u + 1.3, 38.3, 38.65, g, g + 1.5 + 0.35 * (k % 3), Color("#5f8a47") if k % 2 == 0 else Color("#7b9a4e"))
 	_mode = M_STONE
+
+
+# --- The car park's south pavilion: stairs and lift in a glass box (Street View of May 2026) ---
+# Frame: u along its south wall from the road (east) corner, v north into the house.
+
+const CP_AT := Vector2(-697.9, -74.0)
+const CP_PLINTH := Color("#a9a7a1")
+const CP_FRAME := Color("#25282b")
+const CP_CONCRETE := Color("#8fa39d")
+const CP_JOINT := Color("#6d7370")
+const CP_ROOF := Color("#c3c4c2")
+const CP_GREEN := Color("#7f9b96")
+const CP_LIGHT := Color("#fff1d6")
+const CP_TOP := 3.7
+
+
+func _find_powstancow_pavilion() -> void:
+	var ring := _tallest_at(CP_AT)
+	if ring.size() != 4:
+		return
+	_add_site("powstancow_pavilion", [ring])
+	sites[-1]["quiet"] = true
+
+
+## Clear glass is drawn as what stands behind it: slim black posts on the wall line, the lit concrete
+## stair core just inside, a light under the thin roof slab, and the frosted glass box over the slab.
+## Bikes and scooters stand along its south side, as in the photos.
+func _build_powstancow_pavilion(site: Dictionary) -> void:
+	var ring := kit_ccw(site["zone"][0])
+	_g = _ground_under(ring)
+	var g := _g
+	var top := g + CP_TOP
+	var none := Color(0, 0, 0, 0)
+	_mode = M_STONE
+	_prism(ring, g - 0.5, g + 0.3, CP_PLINTH, CP_PLINTH, M_STONE, M_STONE_LIT)
+	_prism(_grown(ring, -1.0), g + 0.3, top, CP_CONCRETE, none, M_STONE_LIT)
+	_prism(_grown(ring, 0.28), top, top + 0.3, CP_ROOF, CP_ROOF, M_STONE_LIT, M_STONE)
+	var box := _grown(ring, -0.75)
+	_prism(box, top + 0.3, top + 1.35, CP_GREEN, CP_ROOF, M_STONE_LIT, M_STONE)
+	for i in ring.size():
+		var a := ring[i]
+		var b := ring[(i + 1) % ring.size()]
+		var out := _out(ring, a, b)
+		var width := kit_front_out(a, b, out)
+		_kquad(0.7, width - 0.7, top - 0.2, top - 0.08, -0.6, CP_LIGHT, M_LAMP)
+		_kquad(0.0, width, top - 0.08, top, 0.02, CP_FRAME)
+		_kquad(0.0, width, g + 0.3, g + 0.42, 0.02, CP_FRAME)
+		var n := maxi(3, roundi(width / 1.15))
+		for k in n + 1:
+			var u := clampf(width * k / n, 0.05, width - 0.05)
+			_kbox(u - 0.045, u + 0.045, -0.12, 0.02, g + 0.3, top, CP_FRAME)
+			if k < n:   # the concrete's joints, half a pane off the posts
+				var j := width * (k + 0.5) / n
+				_kquad(j - 0.02, j + 0.02, g + 0.3, top - 0.25, -0.97, CP_JOINT)
+		_kquad(1.0, width - 1.0, g + 2.0, g + 2.04, -0.97, CP_JOINT)
+		if out.dot(Vector2(0.94, -0.33)) > 0.9:
+			# The doors to the street: a low black transom over two leaves, darker stairs behind.
+			_kquad(width * 0.5 - 1.15, width * 0.5 + 1.15, g + 0.3, g + 2.5, -0.9, Color("#4c4f4e"))
+			_kbox(width * 0.5 - 1.2, width * 0.5 + 1.2, -0.1, 0.03, g + 2.5, g + 2.62, CP_FRAME)
+		if out.dot(Vector2(0.33, 0.94)) > 0.9:
+			# The stairs' rail and the lift's dark door behind the glass, and somebody waiting for the lift.
+			_kquad(width * 0.62, width * 0.62 + 1.1, g + 0.3, g + 2.5, -0.95, Color("#3c4644"))
+			_cp_waiting(width * 0.62 - 0.7, -0.55)
+			_cp_racks(width)
+	_collide(ring)
+	_mode = M_STONE
+
+
+## A person in a dark coat, seen through the glass: legs, coat, head.
+func _cp_waiting(u: float, v: float) -> void:
+	var y := _g + 0.3
+	_kbox(u - 0.16, u + 0.16, v - 0.1, v + 0.1, y, y + 0.75, Color("#23262d"))
+	_kbox(u - 0.22, u + 0.22, v - 0.13, v + 0.13, y + 0.75, y + 1.45, Color("#5a2f36"))
+	_kbox(u - 0.1, u + 0.1, v - 0.1, v + 0.1, y + 1.5, y + 1.74, Color("#c99a7c"))
+
+
+## The row of low black posts along the pavilion's south side, with two bikes and two scooters.
+func _cp_racks(width: float) -> void:
+	var g := _g
+	for k in 8:
+		var u := 0.4 + (width - 0.8) * k / 7.0
+		_kbox(u - 0.04, u + 0.04, 1.5, 1.58, g - 0.1, g + 0.95, CP_FRAME)
+	for q: Array in [[1.0, Color("#2f6f8f")], [3.2, Color("#b8452f")]]:
+		var u: float = q[0]
+		for w: float in [0.0, 1.05]:
+			_disc_ring(u + w, g + 0.36, 0.34, 1.85)
+		var at := func(du: float, y: float) -> Vector3:
+			var p := _w(u + du, 1.85)
+			return Vector3(p.x, g + y, p.y)
+		for bar: Array in [[0.0, 0.36, 0.3, 0.86], [0.3, 0.86, 0.45, 0.36], [0.45, 0.36, 0.0, 0.36], [0.3, 0.8, 0.88, 0.86],
+				[0.45, 0.36, 0.88, 0.86], [0.84, 1.02, 1.05, 0.36], [0.28, 0.9, 0.26, 0.98]]:
+			_beam(at.call(bar[0], bar[1]), at.call(bar[2], bar[3]), 0.035, q[1])
+		_kbox(u + 0.14, u + 0.4, 1.79, 1.91, g + 0.96, g + 1.02, CP_FRAME)
+		_kbox(u + 0.8, u + 0.88, 1.6, 2.1, g + 1.0, g + 1.05, CP_FRAME)
+	for u: float in [5.4, 6.6]:
+		_kbox(u, u + 0.95, 1.8, 1.94, g + 0.1, g + 0.18, Color("#3fae7a"))
+		_kbox(u + 0.9, u + 0.96, 1.84, 1.9, g + 0.1, g + 1.12, CP_FRAME)
+		_kbox(u + 0.9, u + 0.96, 1.62, 2.12, g + 1.1, g + 1.15, CP_FRAME)
+		for w: float in [0.02, 0.98]:
+			_disc_front(u + w, g + 0.11, 0.11, 1.95, CP_FRAME, M_STONE)
+
+
+## A bike wheel: eight short dark bars round a hub at (u, y), `v` out of the front.
+func _disc_ring(u: float, y: float, r: float, v: float) -> void:
+	for k in 8:
+		var a := TAU * k / 8.0
+		var b := TAU * (k + 1) / 8.0
+		var p := _w(u + cos(a) * r, v)
+		var q := _w(u + cos(b) * r, v)
+		_beam(Vector3(p.x, y + sin(a) * r, p.y), Vector3(q.x, y + sin(b) * r, q.y), 0.035, CP_FRAME)
+
+
+# --- Świętokrzyska 14 (the brown house over the white arcade, north of the square) ---
+# Street View of April and May 2026 and the 3D view h000 to h270 of 2026-12-23: eleven bays over a
+# white arcade, a white storey behind a long balcony, five storeys of brown tiles with white ones
+# scattered between, small attic windows, masts and a lit board on the flat roof.
+
+const S14_BODY: Array[Vector2] = [Vector2(-785.4, -246.8), Vector2(-742.3, -260.4), Vector2(-742.9, -265.0),
+	Vector2(-744.6, -277.9), Vector2(-760.6, -273.3), Vector2(-758.5, -266.1), Vector2(-775.6, -260.8),
+	Vector2(-778.0, -268.0), Vector2(-790.8, -263.7), Vector2(-786.8, -251.3)]
+const S14_RUN := Vector2(-766.5, -264.3)   # its LoD2 building's middle, in the yard's notch
+const S14_BROWN := Color("#a85c45")
+const S14_FLECK := Color("#e3d6c6")
+const S14_WHITE := Color("#e9e4d8")
+const S14_CREAM := Color("#e2d2ab")
+const S14_FRAME := Color("#eeebe4")
+const S14_GLASS := Color("#4f5f6c")
+const S14_ROOF := Color("#4b4d50")
+const S14_ARCADE := 6.0   # under the arcade's ceiling
+const S14_FLOOR := 7.1    # the long balcony
+const S14_TILES := 10.7   # where the brown tiles start
+const S14_TOP := 28.0
+const S14_DEEP := 4.4     # the arcade's walk
+
+
+func _find_swietokrzyska14() -> void:
+	if _tallest_at(Vector2(-785.5, -259.0)).is_empty():
+		return
+	_add_site("swietokrzyska14", [PackedVector2Array(S14_BODY), _square(S14_RUN, 0.6)])
+	sites[-1]["quiet"] = true
+
+
+func _build_swietokrzyska14(_site: Dictionary) -> void:
+	var ring := kit_ccw(PackedVector2Array(S14_BODY))
+	_g = _ground_under(ring)
+	var g := _g
+	var top := g + S14_TOP
+	_mode = M_STONE
+	# The street lamps' light on the walls, brightest over the arcade.
+	kit_flood(FLOOD_SOFT)
+	# The body over the arcade, the white storey and the tiles; the ground floor set back behind the walk.
+	_prism(ring, g + S14_ARCADE, g + S14_TILES, S14_WHITE, Color(0, 0, 0, 0))
+	_prism(ring, g + S14_TILES, top, S14_BROWN, S14_ROOF)
+	_parapet(ring, top, 0.45, S14_WHITE)
+	var width := kit_front(S14_BODY[0], S14_BODY[1])
+	var foot := PackedVector2Array([_w(0.0, -S14_DEEP), _w(width, -S14_DEEP)])
+	for k in range(3, S14_BODY.size() - 1):
+		foot.append(S14_BODY[k])
+	_prism(kit_ccw(foot), g - 0.6, g + S14_ARCADE, S14_CREAM, Color(0, 0, 0, 0))
+	_collide(foot)
+	_s14_arcade(width)
+	_s14_tiles(width, 11, true)
+	# The end towards Mazowiecka: the same tiles, one column of windows to the arcade's depth and two behind.
+	var side := kit_front(S14_BODY[1], S14_BODY[2])
+	side = kit_front(S14_BODY[2], S14_BODY[3])
+	_s14_tiles(side, 4, false)
+	kit_shop_band(0.6, side - 0.6, g + 0.5, g + 4.6, 3.0, S14_GLASS, 0.6)
+	# The west end and the yard (3D view, looking east and south): the same tiles, three columns each.
+	for e: Array in [[8, 9, 3], [7, 8, 3], [5, 6, 4], [3, 4, 4]]:
+		var a := S14_BODY[e[0]]
+		var b := S14_BODY[e[1]]
+		_s14_tiles(kit_front_out(a, b, _out(PackedVector2Array(S14_BODY), a, b)), e[2], false)
+	_flood = false
+	_s14_roof(width)
+	_mode = M_STONE
+
+
+## The arcade along Świętokrzyska: twelve square white columns, lit shops deep in the walk, the two
+## doors under round windows, and the long balcony over it.
+func _s14_arcade(width: float) -> void:
+	var g := _g
+	kit_front(S14_BODY[0], S14_BODY[1])
+	var bay := (width - 1.0) / 11.0
+	for k in 12:
+		_kbox(bay * k + 0.05, bay * k + 0.95, -0.94, -0.04, g - 0.4, g + S14_ARCADE, S14_WHITE)
+	_kquad(0.0, width, g + S14_ARCADE - 0.55, g + S14_ARCADE, 0.01, S14_WHITE)
+	# The walk's back wall, washed by the lamps under the ceiling.
+	_kquad(0.2, width - 0.2, g + 0.05, g + S14_ARCADE, -S14_DEEP + 0.03, S14_CREAM, M_STONE_LIT)
+	for k in 11:
+		var u := 0.5 + bay * (k + 0.5)
+		if k in [2, 7]:
+			_kquad(u - 0.75, u + 0.75, g + 0.1, g + 2.7, -S14_DEEP + 0.08, Color("#4a3a2f"))
+			_disc_front(u, g + 4.3, 0.75, -S14_DEEP + 0.08, S14_GLASS, M_PAVILION + 0.875)
+		else:
+			_kquad(u - 1.65, u + 1.65, g + 0.2, g + 5.0, -S14_DEEP + 0.06, Color("#2f3133"))
+			_kquad(u - 1.55, u + 1.55, g + 0.35, g + 4.85, -S14_DEEP + 0.1, S14_GLASS,
+					M_PAVILION + (0.90625 if k % 3 != 1 else 0.9375))
+		_kquad(u - 0.35, u + 0.35, g + 5.45, g + 5.75, -1.6, Color("#ffe2b0"), M_LAMP)
+	# The balcony: a slab 0.9 m out along the whole front, a rail of slim bars.
+	_kbox(-0.1, width + 0.1, 0.0, 0.9, g + S14_FLOOR - 0.35, g + S14_FLOOR - 0.12, S14_WHITE)
+	for u0: float in [0.4, width * 0.5 + 0.3]:
+		var u1 := u0 + width * 0.5 - 0.7
+		_kbox(u0, u1, 0.82, 0.86, g + S14_FLOOR + 0.78, g + S14_FLOOR + 0.84, Color("#6d6f6c"))
+		var n := floori((u1 - u0) / 0.9)
+		for k in n + 1:
+			var u := lerpf(u0, u1, float(k) / n)
+			_kquad(u - 0.02, u + 0.02, g + S14_FLOOR - 0.12, g + S14_FLOOR + 0.8, 0.84, Color("#6d6f6c"))
+
+
+## A flat eight-sided disc on the current front, `v` out of its line.
+func _disc_front(u: float, y: float, r: float, v: float, col: Color, mode: float) -> void:
+	var keep := _mode
+	_mode = mode
+	var n := Vector3(_b.x, 0.0, _b.y)
+	var m := _w(u, v)
+	for k in 8:
+		var a := TAU * k / 8.0
+		var b := TAU * (k + 1) / 8.0
+		var p := _w(u + cos(a) * r, v)
+		var q := _w(u + cos(b) * r, v)
+		_tri(Vector3(m.x, y, m.y), Vector3(p.x, y + sin(a) * r, p.y), Vector3(q.x, y + sin(b) * r, q.y), n, col,
+				Vector2(0.5, 2.0), Vector2(0.5, 2.0), Vector2(0.5, 2.0), 4.0)
+	_mode = keep
+
+
+## The white storey's and the tiled storeys' windows, and the white tiles scattered between them.
+func _s14_tiles(width: float, bays: int, attic: bool) -> void:
+	var g := _g
+	var cols := _spread(0.5, width - 0.5, bays)
+	kit_night("flats_late")
+	kit_casements(cols, [g + S14_FLOOR + 0.5], 2.2, 1.05, S14_FRAME, S14_GLASS, Bars.MULLION, false)
+	kit_casements(cols, [g + 11.5], 2.5, 0.8, S14_FRAME, S14_GLASS, Bars.MULLION, false)
+	kit_casements(cols, [g + 15.75, g + 19.15, g + 22.35], 1.9, 0.8, S14_FRAME, S14_GLASS, Bars.MULLION)
+	if attic:
+		for k in range(1, bays, 2):
+			kit_casement((cols[k] + 0.0), g + 26.6, 0.75, 0.38, S14_FRAME, S14_GLASS, Bars.MULLION, false)
+	kit_ledge(0.0, width, g + S14_TILES - 0.25, 0.25, S14_WHITE, 0.1)
+	var step := 1.55
+	for r in 13:
+		var y := g + S14_TILES + 0.75 + 1.28 * r
+		for k in floori(width / step):
+			var u := (k + (0.25 if r % 2 == 0 else 0.75)) * step + 0.12 * sin(k * 5.1 + r * 3.7)
+			var clear := u > 0.3 and u < width - 0.3
+			for c: float in cols:
+				if absf(u - c) < 1.1:
+					for w: Vector2 in [Vector2(11.3, 14.2), Vector2(15.5, 17.8), Vector2(18.9, 21.2), Vector2(22.1, 24.4), Vector2(26.4, 27.5)]:
+						if y - g > w.x and y - g < w.y:
+							clear = false
+			if clear:
+				_kquad(u - 0.2, u + 0.2, y, y + 0.16, 0.03, S14_FLECK)
+
+
+## The roof: phone masts along the front edge and the advertising board over the east bays, lit.
+func _s14_roof(width: float) -> void:
+	var top := _g + S14_TOP + 0.45
+	kit_front(S14_BODY[0], S14_BODY[1])
+	for m: Vector3 in [Vector3(1.2, -1.0, 4.4), Vector3(9.6, -1.2, 4.6), Vector3(12.0, -2.4, 3.0), Vector3(15.6, -1.4, 3.6),
+			Vector3(22.8, -1.2, 4.2), Vector3(41.8, -1.6, 4.4)]:
+		var p := _w(m.x, m.y)
+		_beam(Vector3(p.x, top - 0.4, p.y), Vector3(p.x, top + m.z, p.y), 0.12, Color("#b9bcbd"))
+		_lbox(m.x, m.y + 0.16, 0.17, 0.1, top + m.z - 1.9, top + m.z, Color("#e4e6e6"))
+	var u0 := 29.2
+	var u1 := 39.4
+	var y0 := top + 0.5
+	var y1 := top + 3.6
+	_kbox(u0 - 0.12, u1 + 0.12, -1.75, -1.5, y0 - 0.12, y1 + 0.12, Color("#3a3d40"))
+	_kquad(u0, u1, y0, y1, -1.47, Color("#b9ad93"), M_LAMP)
+	for u: float in [u0 + 0.8, u1 - 0.8]:
+		_kbox(u - 0.08, u + 0.08, -2.2, -1.75, top - 0.4, y1, Color("#6d7072"))
+	var k := (u1 - u0) * 0.8 / Neon.length_of("KEBAB FM 87,3")
+	var at := _w((u0 + u1) * 0.5, -1.4)
+	signs.append(["KEBAB FM 87,3", Vector3(at.x, (y0 + y1) * 0.5, at.y), Vector3(_b.x, 0.0, _b.y), k, Color(0.62, 0.08, 0.3)])

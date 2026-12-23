@@ -157,8 +157,10 @@ from check_furniture import verify_map as verify_furniture_map
 # Plac Powstańców Warszawy as finished in September 2026 (2026-12-22, tools/powstancow_square.py): 54
 # young trees where the map had none (trees3d 309030 -> 309354, trees3d_crown 51505 -> 51559), the
 # maze's gravel, its granite walk and 4 paving stripes (surfaces 1634 -> 1641).
+# Plac Powstańców's street lamps (2026-12-23, road_objects.json powstancow_lamps): nine twin-head lamps along
+# both kerbs, where the map had two for the square (lamps 11578 -> 11596).
 EXPECTED = {"trees3d": 309390, "pois": 7552, "trees3d_crown": 51565, "parked": 22036,
-            "surfaces": 1641, "markings": 13306, "symbols": 3838, "lamps": 11578,
+            "surfaces": 1641, "markings": 13306, "symbols": 3838, "lamps": 11596,
             "tram_xings": 116, "tram_noses": 34, "kerbs": 9500}
 # Street furniture pilot (2026-12-21): 44 supports and heads, 36 mapped rows suppressed,
 # and six D-6 boards sharing one payload.

@@ -538,6 +538,8 @@ SITE_AREAS = [
     (-1616, -2176, -1579, -2127), # jana_bozego, the two unnamed Bonifraterska wings
     (-1511, -2040, -1504, -2033), # bonifraterska_10
     (-745.0, -190.0, -718.0, -146.0),   # powstancow_pergola: the car park's two unnamed pavilions
+    (-704.0, -80.0, -691.0, -68.0),   # powstancow_pavilion (powstancow.gd): the car park's unnamed glass stairs
+    (-792.0, -279.0, -741.0, -245.0),   # swietokrzyska14 (powstancow.gd): the brown house's unnamed parts
     (-668.0, -87.0, -616.0, -56.0),   # warecka_hotel (powstancow.gd _find_warecka_hotel): the unnamed hotel outline
     (-1642, -2082, -1634, -2075), # bonifraterska_13
     (-1710, -2144, -1665, -2137), # bonifraterska_15 and its Muranowska arm

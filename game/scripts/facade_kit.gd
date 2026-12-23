@@ -787,7 +787,8 @@ const PANE_RANKS := 32
 const PANE_PICKS := 64
 ## The profiles `kit_night` takes; each only says how the ranks are dealt.
 const NIGHT_PROFILES := ["flats_warm", "panel_estate", "office_rows", "hotel_grid", "public_dark",
-		"retail_podium", "glass_lantern", "industrial", "palace_warm", "office_late", "service", "retail", "lobby"]
+		"retail_podium", "glass_lantern", "industrial", "palace_warm", "office_late", "service", "retail", "lobby",
+		"hotel_late", "flats_late", "night_shift"]
 ## Storey height the profiles count floors by (metres).
 const NIGHT_STOREY := 3.5
 var _night := ""
@@ -833,7 +834,8 @@ static func unpack_pane(m: float) -> Vector3:
 
 ## Sets the pane pattern until the next profile or site: one of
 ## NIGHT_PROFILES (the spec's "Profile:" line). `top` is the front's top over the ground, for the
-## profiles that treat the top floors apart (panel_estate); 0 = not known. Costs nothing.
+## profiles that treat the top floors apart (panel_estate), or the height of the busy floor's windows
+## (night_shift); 0 = not known. Costs nothing.
 func kit_night(profile: String, top := 0.0) -> void:
 	assert(profile in NIGHT_PROFILES, "kit_night: no profile %s" % profile)
 	_night = profile
@@ -1062,6 +1064,18 @@ func _night_pane(u: float, y: float, h: float, bay_width: float, storey: float) 
 			return pack_pane(1, 0.0 if y - _g < 2.0 * NIGHT_STOREY else 0.99, 0.75)
 		"glass_lantern":
 			return pack_pane(0, 0.0, h2)
+		"hotel_late":
+			# a full hotel at two in the morning: about a third of the rooms still lit, whole rooms
+			# (Hotel Warszawa's night photo, 2026-12-23); the rest keep the hotel's own hours
+			var guest := _hash01(floorf(u / bay_width) + 3.7, floor_i * 1.9 + 0.4)
+			return pack_pane(PANE_HOTEL, 0.0 if guest < 0.3 else guest, 0.4 + 0.5 * h2)
+		"flats_late":
+			# a house over a lit square: about four windows in ten are up all night, the others go to bed
+			return pack_pane(PANE_HOME, 0.0 if h < 0.42 else h, 0.76 * h2)
+		"night_shift":
+			# a newsroom that never closes: one floor lit almost whole, a few windows on the others
+			var busy := absf(y - _g - _night_top) < NIGHT_STOREY * 0.5
+			return pack_pane(PANE_OFFICE, 0.0 if h < (0.85 if busy else 0.16) else 0.3 + 0.7 * h, 0.72 + 0.25 * h2)
 		"palace_warm":
 			# a floodlit museum or palace front: nearly every window lit, one warm pale tone
 			return pack_pane(0, h * 0.12, 0.66 + 0.08 * h2)

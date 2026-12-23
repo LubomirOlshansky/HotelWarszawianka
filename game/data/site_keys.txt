@@ -1240,6 +1240,8 @@ potocki
 powisle
 powisle_towers
 powstancow_blue
+powstancow_pavilion
+swietokrzyska14
 powstancow_pergola
 powstancow_ramp
 powszechny
