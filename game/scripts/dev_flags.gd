@@ -241,7 +241,8 @@ var first10_flag := false
 var opening_drive := false
 var end_card_flag := false
 var first_race_flag := false
-## First hour step 6: --hint=ID puts that hint up at once (hints.gd IDS: a shot of the spotlight),
+## First hour step 6: --hint=ID puts that hint up at once (hints.gd IDS: a shot of the spotlight;
+## steer_left / steer_right: the STEER cue, with --probe too),
 ## --no-hints keeps every hint down.
 var hint_flag := ""
 var no_hints := false
@@ -503,6 +504,10 @@ var start_weather := 0
 var weather_forced := false
 ## --wet-hold=AMOUNT,WET pins rain and road wetness independently for a reel take.
 var wet_hold := Vector2.INF
+## --film-rain[=AMOUNT[,PARTS]]: the filming rain (film_rain.gd) for reel takes at Max; "-" = off.
+var film_rain := "-"
+## --film-splash[=AMOUNT[,PARTS]]: the wheels' splashes and wet tracks (film_splash.gd) for reel takes; "-" = off.
+var film_splash := "-"
 ## --snow-road=X (0..1): the roads this snowy for the run (weather.gd `snow`: the car's grip and
 ## tail swing, the snow trail, the town's traffic; F 2026-12-11), until the snow look sets it itself.
 var snow_road := -1.0
@@ -1082,7 +1087,7 @@ func parse_with(args: PackedStringArray) -> void:
 		elif arg == "--no-ghost":
 			no_ghost = true
 		elif arg.begins_with("--camview="):
-			camera_view = clampi(int(arg.trim_prefix("--camview=")), 0, FollowCamera.VIEW_TOP_FOLLOW)
+			camera_view = clampi(int(arg.trim_prefix("--camview=")), 0, FollowCamera.VIEW_CABIN)
 		elif arg == "--topdown":
 			m.top_down = true
 		elif arg.begins_with("--tap="):
@@ -1091,6 +1096,10 @@ func parse_with(args: PackedStringArray) -> void:
 		elif arg.begins_with("--weather="):
 			start_weather = Weather.parse(arg.trim_prefix("--weather="))
 			weather_forced = true
+		elif arg == "--film-rain" or arg.begins_with("--film-rain="):
+			film_rain = arg.trim_prefix("--film-rain").trim_prefix("=")
+		elif arg == "--film-splash" or arg.begins_with("--film-splash="):
+			film_splash = arg.trim_prefix("--film-splash").trim_prefix("=")
 		elif arg.begins_with("--wet-hold="):
 			var pair := arg.trim_prefix("--wet-hold=").split(",")
 			if pair.size() == 2 and pair[0].is_valid_float() and pair[1].is_valid_float():
@@ -1477,6 +1486,8 @@ func parse_with(args: PackedStringArray) -> void:
 			free_roam = true
 		elif arg == "--garage-log":
 			garage_log = true
+		elif arg == "--film-car":
+			preload("res://scripts/models.gd").film_body = true  # videos only: film_car.gd's Bolonez
 		elif arg.begins_with("--upgrades="):
 			upgrades_flag = arg.trim_prefix("--upgrades=")  # G13: all | tt | nitro, for this run
 		elif arg.begins_with("--egg="):
@@ -1781,6 +1792,8 @@ func _police_flag(arg: String) -> void:
 		free_roam = true
 	elif arg == "--police-now":
 		m.police_opts["now"] = true
+	elif arg == "--police-old-way":
+		m.police_opts["old_way"] = true  # (police and town cars as before traffic.gd SIREN_WAY)
 	elif arg == "--police-log":
 		m.police_opts["log"] = true
 	elif arg.begins_with("--police-auto="):

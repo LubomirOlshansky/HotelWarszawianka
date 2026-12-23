@@ -81,6 +81,8 @@ var auto_drop := 0
 ## Build 20 T5: the loading bar's phase times (title.gd PHASES -> ms), kept half and half from the
 ## launches before, so the bar's shares match this phone (title.gd `phase`, `_keep_plan`).
 var load_bar: Dictionary = {}
+## The phone these values were kept on (load_file; a check gives another).
+var device := OS.get_model_name()
 var auto_calm := 0
 ## 0..1 each: everything, the radio (Music bus), the effects (SFX and Ambience buses).
 var master := 1.0
@@ -110,11 +112,12 @@ var chairs_3d := true
 ## F, 2026-11-17: the camera view (follow_camera.gd VIEW_*): 0 the game's (the default), 1 top-down
 ## (main.gd `top_down`: straight down, north up), 2 aerial (the website's high view). DEV →
 ## "Widok kamery · Camera view", key "camera_view". 2026-12-05: 3 the rising chase (Obraz →
-## Kamera "Wznosząca"), 4 DEV's top that turns with the car. A save without `[display]
-## camera_default` that kept Obraz's old 40° or 50° (players who wanted to see more ahead) starts on
-## the rising chase once, then keeps the choice. Build 20 (F 2026-12-08, B20-12): a new install
-## starts on the rising chase; a save keeps its view (one from before the views had a key is classic).
-var camera_view := FollowCamera.VIEW_RISING
+## Kamera "Wznosząca"), 4 DEV's top that turns with the car. F 2026-12-22: a new install starts on
+## Klasyczna again (the rising chase was the start in builds 20 and 21), and nothing but the player's
+## own choice turns the rising chase on; a save keeps its view (one from before the views had a key is
+## classic). Every save writes the view, so one from build 20 or 21 can't tell a chosen Wznosząca from
+## the old start: it stays.
+var camera_view := FollowCamera.VIEW_NORMAL
 ## F 2026-11-20: Promo Mode (promo_mode.gd), DEV → "Tryb promo · Promo mode", key "promo"; off by
 ## default. `promo_shots`: its saved frames, "x,y,z,yaw,pitch,size,hour,date" each.
 var promo := false
@@ -279,6 +282,18 @@ func load_file() -> void:
 		quality_guarded = true
 	if quality == HIGH and not cfg.has_section_key("world", "tiers"):
 		quality = AUTO
+	# Android safety (2026-12-22): a phone's backup brings this file to another phone. What was
+	# measured on, or picked for, the old one's graphics chip starts again there.
+	var was := str(cfg.get_value("device", "model", device))
+	if was != device:
+		print("settings: from another phone (%s, this is %s): quality back to Auto" % [was, device])
+		quality = AUTO
+		quality_guarded = false
+		quality_pending = false
+		image_full = false
+		auto_drop = 0
+		auto_calm = 0
+		load_bar = {}
 	master = clampf(float(cfg.get_value("sound", "master", master)), 0.0, 1.0)
 	music = clampf(float(cfg.get_value("sound", "music", music)), 0.0, 1.0)
 	effects = clampf(float(cfg.get_value("sound", "effects", effects)), 0.0, 1.0)
@@ -298,10 +313,7 @@ func load_file() -> void:
 	ghost_scale = float(cfg.get_value("display", "ghost_scale", ghost_scale))
 	if not ghost_scale in FollowCamera.GHOST_SCALES:
 		ghost_scale = 1.0
-	camera_view = clampi(int(cfg.get_value("display", "camera_view", FollowCamera.VIEW_NORMAL)), 0, FollowCamera.VIEW_TOP_FOLLOW)
-	if not cfg.has_section_key("display", "camera_default") and camera_view == FollowCamera.VIEW_NORMAL and pitch in [40.0, 50.0]:
-		camera_view = FollowCamera.VIEW_RISING
-		pitch = FollowCamera.DEFAULT_PITCH
+	camera_view = clampi(int(cfg.get_value("display", "camera_view", FollowCamera.VIEW_NORMAL)), 0, FollowCamera.VIEW_CABIN)
 	promo = bool(cfg.get_value("debug", "promo", promo))
 	test_device = bool(cfg.get_value("debug", "test_device", test_device))
 	tajny = bool(cfg.get_value("debug", "tajny_on", tajny))
@@ -371,6 +383,7 @@ func save() -> void:
 	for k: String in load_bar:
 		cfg.set_value("load_bar", k, int(load_bar[k]))
 	cfg.set_value("world", "tiers", 1)
+	cfg.set_value("device", "model", device)
 	cfg.set_value("sound", "master", snappedf(master, 0.01))
 	cfg.set_value("sound", "music", snappedf(music, 0.01))
 	cfg.set_value("sound", "effects", snappedf(effects, 0.01))
@@ -385,7 +398,6 @@ func save() -> void:
 	cfg.set_value("display", "pitch", pitch)
 	cfg.set_value("display", "ghost_scale", ghost_scale)
 	cfg.set_value("display", "camera_view", camera_view)
-	cfg.set_value("display", "camera_default", 1)
 	cfg.set_value("debug", "promo", promo)
 	cfg.set_value("debug", "test_device", test_device)
 	cfg.set_value("debug", "tajny_on", tajny)

@@ -84,13 +84,11 @@ const TOWERS := [
 			"crown_from": 168.8, "crown": "#1b1e22", "crown_sign": true, "sign_col": Color(0.96, 0.97, 1.0), "strips": "#20252c",
 			"taper": Vector3(27.0, 168.8, 0.9), "hall": 6.0, "podium": "#2c4264", "podium_style": S_MIRROR,
 			"scales": "#80878e", "shops": [["STARY BAKS", "#2fd18a", 0.35]]},
-	# Mennica Legacy Tower: dark blue glass with vertical silver fins, a flat top (no crown).
-	# RD-2 (2026-11-06): the 13 m ground storeys are an open arcade: the copper-tinted lobby
-	# set 5 m in under the shaft's soffit, the mapped posts as round stainless columns (`arcade`).
+	# Mennica Legacy Tower (Prosta 18, the bank's head office): two sloping glass blades with
+	# silver fins, built whole from photos (skyline.gd _build_mennica, docs/landmarks/specs/mennica.md).
 	# F's photos (2026-11-06): the bank's white name high on the faces, here the parody MBĄK.
-	{"key": "mennica", "use": "office", "osm": "Mennica Legacy Tower", "style": S_FINS, "glass": "#3a5474", "roof": "#b5c0c9",
-			"sign": "MBĄK", "sign_col": Color(0.95, 0.97, 1.0), "arcade": 13.0, "lobby": "#8a4a32", "columns": "#c9ced3",
-			"shops": [["BISTRO", "#ffd27a", 0.3, 5.0], ["LUNCH", "#7fe0ff", 0.7, 5.0]]},
+	{"key": "mennica", "use": "office", "osm": "Mennica Legacy Tower", "style": S_MIRROR, "glass": "#37547a", "roof": "#b5c0c9",
+			"sign": "MBĄK", "sign_col": Color(0.95, 0.97, 1.0), "lobby": "#8a4a32", "columns": "#c9ced3"},
 	# Generation Park Y: dark blue glass in a white grid (white piers every 3 m), a flat roof; 140 m.
 	# RD-3 (2026-11-06): black spandrel patches a bay or two wide every few storeys and the two
 	# dark top storeys (`patches`), and the decked roof terraces of the Z and X wings (`terraces`:
@@ -175,9 +173,9 @@ const TOWERS := [
 			"skins": {"#c1a48b": [S_PUNCHED, "#e4e0d6"], "#647887": [S_BANDS, "#8aa1ad"]}},
 	# The bank tower on Grzybowska (T37, 2026-11-08; OSM name kept for the lookup only): beige stone with punched windows over a green
 	# glass grid on the lower floors, the bank's name (the parody) on the crown, grey glass podium.
-	# The street block under it (blk_238169923) is the better body (the stone crown, the glass grid): `on_block`.
-	{"key": "pepeo_tower", "use": "office", "block": "238169923", "osm": "Pekao Tower", "style": S_PUNCHED, "glass": "#d9d2c2", "roof": "#a9a69c", "mapped": true,
-			"sign": "PEPEO ŻUBR", "on_block": 82.2,
+	# Built whole from photos (landmarks/pepeo_tower.gd): the row keeps the name and the card.
+	{"key": "pepeo_tower", "use": "office", "osm": "Pekao Tower", "style": S_PUNCHED, "glass": "#d9d2c2", "roof": "#a9a69c", "mapped": true,
+			"sign": "PEPEO ŻUBR",
 			"skins": {"#ffffff": [S_PUNCHED, "#d9d2c2"], "#2c4c50": [S_GRID, "#4f7a76"], "#545a56": [S_DARK, "#545a56"],
 					"": [S_GRID, "#6f7c80"]}},
 	# Widok Towers (F's photos, 2026-11-08, folder E4-widok): pale blue-grey glass in a white
@@ -257,6 +255,10 @@ const INFO := {
 		"Kamienny dom i pracownia architekta na skraju skarpy.",
 		"The architect’s stone home and studio on the escarpment."],
 	"targowa74": ["Dawna Dyrekcja Kolei", "Gmach dawnej Dyrekcji Okręgowej Kolei Państwowych (1928–30), z doryckim portykiem od Targowej.", "The former State Railways district directorate (1928–30), its Doric portico facing Targowa."],
+	"dobra55": ["Dobra 55 (UW)", "Gmach Wydziału Neofilologii i Lingwistyki Stosowanej Uniwersytetu Warszawskiego naprzeciwko BUW-u.", "The University of Warsaw’s Faculty of Modern Languages opposite the university library."],
+	"nowowiejska": ["XIV LO im. Staszica i Internat", "Gmach XIV Liceum im. Stanisława Staszica i internat przy Nowowiejskiej 37A na Ochocie.", "The XIV LO Stanisław Staszic high school and boarding house complex at Nowowiejska 37A in Ochota."],
+	"kaw": ["Zajezdnia Praga", "Zabytkowa hala postojowa tramwajów z 1925 roku przy ul. Kawęczyńskiej 16A.", "Historic 1925 Praga tram depot hall at Kawęczyńska 16A."],
+	"pwt": ["Pracownia Przewrotu Kopernikańskiego", "Szklano-stalowy budynek badawczy Centrum Nauki Kopernik przy Wybrzeżu Kościuszkowskim 18, z panelami słonecznymi na dachu.", "The Copernicus Science Centre’s glass-and-steel research lab at Wybrzeże Kościuszkowskie 18, with roof solar panels."],
 	"m11": ["Urząd Dzielnicy Praga-Północ", "Jasny gmach urzędu przy Kłopotowskiego 15.", "The pale district offices at Kłopotowskiego 15."],
 	"m12": ["Szkoła Poligraficzna", "Szkoła na Stawkach z zębatym dachem warsztatów.", "The printing school on Stawki, with a sawtooth workshop roof."],
 	"m13": ["Dobra 32", "Grafitowe apartamenty i sąsiedni biurowiec przy Zajęczej.", "Graphite apartments and their office neighbour on Zajęcza."],
@@ -1801,8 +1803,8 @@ const INFO := {
 			"Wstęgi okien nad wejściem z ulicy Smolnej.",
 			"Ribbon windows above the Smolna entrance."],
 	"smolna_10": ["Smolna 10",
-			"Wysokie skrzydło mieszkalne nad niskim pawilonem.",
-			"A tall residential wing above a low pavilion."],
+			"Blok z zabudowanymi balkonami, a pod nim siłownia z czerwoną dychą.",
+			"Flats with glazed-in balconies over a gym with a big red ten."],
 	"smolna23": ["Smolna 23",
 			"Dom z czarnymi balkonami i tarasem nad przystankiem w Alejach.",
 			"A pale apartment house with black balconies by the bus stop and lawn."],
@@ -1818,6 +1820,12 @@ const INFO := {
 	"neofilologii": ["Dom Kupców",
 			"Dawna Neofilologia UW pod rzędami lukarn przy Oboźnej.",
 			"Former modern languages faculty under the dormers on Oboźna."],
+	"karowa_20": ["Karowa 20",
+			"Kremowy sąsiad Bristolu: wysokie okna za kratami i półkola nad nimi.",
+			"The Bristol's cream neighbour: tall barred windows under half-round lights."],
+	"karowa_14_16": ["Karowa 14/16",
+			"Jasny kamienny dom z balkonikami nad zakrętem Karowej.",
+			"Pale stone flats with little balconies over Karowa's bend."],
 	"socjologii": ["Wydział Socjologii",
 			"Pięć osi okien od Karowej i dziedziniec między skrzydłami.",
 			"Five window bays on Karowa and a court between the wings."],
@@ -1885,8 +1893,8 @@ const INFO := {
 			"Luksusowa kamienica z 2005 roku tuż przy Ogrodzie Saskim: kremowy tynk na miodowym piaskowcu, okrągłe balkony na żelaznych wspornikach i pergola nad łukiem od strony ogrodu.",
 			"A luxury block of 2005 beside the Saxon Garden: cream plaster on honey sandstone, round balconies on iron brackets and a pergola over the arc on the garden side."],
 	"warsztat_mirka": ["Warsztat u Mirka",
-			"Tuning, lakier i kawa z fusami. Na dachu stoi auto, bo „zrobi się”, a na podwórku czekają dwa wyścigowe i jedno na kołkach. Wjedź pod niebieski neon.",
-			"Tuning, paint and coffee with grounds. There's a car on the roof because \"it'll get done\", and in the yard two racers and one on axle stands are waiting. Drive in under the blue neon."],
+			"Trzeci wieżowiec między dwoma prawdziwymi: osiem pięter aut, warsztat z podnośnikami i komis. Jedno auto stoi na dachu, bo „zrobi się”. Wjedź pod różowy neon.",
+			"The third high-rise between two real ones: eight floors of cars, a workshop with lifts and a car lot. One car stands on the roof because \"it'll get done\". Drive in under the pink neon."],
 	"rynek_swieta": ["Święta na Rynku Starego Miasta",
 			"Lodowisko dookoła Syrenki pod parasolem z tysięcy żarówek, krąg drewnianych budek z grzańcem, białe świetlne drzewa i kolorowe bramy. Do 14 lutego.",
 			"An ice rink round the Syrenka under an umbrella of thousands of bulbs, a ring of wooden stalls with mulled wine, white light trees and coloured arches. Until 14 February."],
@@ -2065,7 +2073,7 @@ const INFO := {
 ## sites whose model lifts a mapped outline that OpenStreetMap draws round real courts (bake_osm
 ## keeps only a multipolygon's outer ring), so their roofs came out solid. The courts are the
 ## LoD2 roofs' (tools/bake_courts.py, game/data/courts.json).
-const COURT_SITES := ["mf", "bristol"]  # the Palace has its own (P_COURTS)
+const COURT_SITES := ["mf"]  # the Palace (P_COURTS) and the Bristol (BRISTOL_COURT) have their own
 const COURTS_PATH := "res://data/courts.json"
 
 ## What the game shows when a landmark is tapped: [{key, name, pl, en, centre}], in id order.
@@ -2085,16 +2093,21 @@ const PARTS: Array[String] = [
 	"fronts",
 	"jarmark",
 	"karowa",
+	"kaw",
 	"kladka",
+	"mdm",
 	"mirek",
 	"muranow",
 	"niecala",
 	"nowe_miasto",
+	"nowowiejska",
 	"old_town",
 	"plac",
 	"powisle",
 	"powisle2",
 	"powisle3",
+	"dobra55",
+	"pwt",
 	"praga",
 	"praga2",
 	"praga3",
@@ -2118,6 +2131,8 @@ const PARTS: Array[String] = [
 	"old_town_xmas",
 	"wola",
 	"wola_offices",
+	"pepeo_tower",
+	"fuel",
 	"works",
 ]
 const PART_DIR := "res://scripts/landmarks/"
@@ -2252,12 +2267,33 @@ func block_eaves_at(p: Vector2) -> Dictionary:
 			continue
 		for z: PackedVector2Array in s["zone"]:
 			if Geometry2D.is_point_in_polygon(p, z):
-				var g := _ground_under(s["raw"])
-				var tops := PackedFloat32Array()
-				for e in s["eaves"]:
-					tops.append(g + float(e) if e != null else NAN)
-				return {"ring": s["raw"], "eaves": tops}
+				return _eaves_of(s)
 	return {}
+
+
+func _eaves_of(s: Dictionary) -> Dictionary:
+	if not s.has("eaves"):
+		return {}
+	var g := _ground_under(s["raw"])
+	var tops := PackedFloat32Array()
+	for e in s["eaves"]:
+		tops.append(g + float(e) if e != null else NAN)
+	return {"ring": s["raw"], "eaves": tops}
+
+
+## The modelled blocks keeping LoD2's roof whose box meets `box`: [{"zone", "area" (m2), "eaves"
+## (block_eaves_at's)}, ...]. map_builder.gd `_shared_lod2_run` asks it for a run no model replaces.
+func roof_blocks_near(box: Rect2) -> Array[Dictionary]:
+	var out: Array[Dictionary] = []
+	for s in sites:
+		if not s.has("lod2_roof") or not (s["box"] as Rect2).intersects(box):
+			continue
+		var ring: PackedVector2Array = s["raw"]
+		var area := 0.0
+		for i in ring.size():
+			area += ring[i].cross(ring[(i + 1) % ring.size()])
+		out.append({"zone": (s["zone"] as Array)[0], "area": absf(area) * 0.5, "eaves": _eaves_of(s)})
+	return out
 
 
 ## The skin of the kept skin (SKINS) `key`, the same Dictionary `skin_at` returns for its
@@ -2378,6 +2414,10 @@ static func tower_colour(key: String, fallback: Color) -> Color:
 		return CP_RED
 	if key == "karowa18a":
 		return KR_TAN
+	if key == "karowa_20":
+		return Color("#d8d0bd")
+	if key == "karowa_14_16":
+		return Color("#c3bcab")
 	if key == "florian":
 		return FL_BRICK
 	if key == "mpw":
@@ -2750,6 +2790,8 @@ func _find_sites() -> void:
 	_run(&"_find_kozia9", [])
 	_run(&"_find_karowa18a", [])
 	_run(&"_find_socjologii", [])
+	_run(&"_find_karowa20", [])
+	_run(&"_find_karowa14", [])
 	_run(&"_find_pth_higieniczne", [])
 	# Row 205: named outlines and court ranges from the whole map or the sector index.
 	_run(&"_find_opera_kameralna", [_landmark(INFO["opera_kameralna"][0])])
@@ -2962,7 +3004,7 @@ func _find_sites() -> void:
 		_add_site("solec_dom", [sld])
 		if not sites.is_empty() and sites[-1]["key"] == "solec_dom":
 			sites[-1]["skin"] = {"mode": M_MONUMENT, "wall": SLD_WALL, "roof": SLD_ROOF}
-	# F (2026-11-24): Mirek's tuning workshop on the empty plot on Grzybowska (garage.gd's place).
+	# F (2026-11-24): Mirek's tuning workshop, since 2026-12-22 on the empty plot on Emilii Plater (garage.gd's place).
 	# It has a card, so it comes before the first quiet site below (the cards skip quiet sites).
 	_run(&"_find_warsztat_mirka", [])
 	# Rezydencja Opera, Niecała 7 (F, 2026-11-26): a whole model over the mapped outline, with a card.
@@ -3068,6 +3110,10 @@ func _find_sites() -> void:
 	_run(&"_find_row_236", [])
 	_run(&"_find_row_237", [])
 	_run(&"_find_targowa74", [])
+	_run(&"_find_dobra55", [])
+	_run(&"_find_nowowiejska37", [])
+	_run(&"_find_kaw", [])
+	_run(&"_find_pwt", [])
 	_run(&"_find_frascati", [])
 	_run(&"_find_padel_blonia", [])
 	_run(&"_find_zoo_brama", [])
@@ -3140,6 +3186,8 @@ func _find_sites() -> void:
 	_run(&"_find_ratuszowa_targowa_west", [])
 	_run(&"_find_bankowy_east", [])
 	_run(&"_find_branicki_ns", [])
+	# Petrol stations (game/data/fuel_stations.json), quiet: after the existing picking IDs.
+	_run(&"_find_fuel", [])
 
 
 # --- building -------------------------------------------------------------------------
@@ -3223,6 +3271,8 @@ func build(surface, near := Rect2(), only := "") -> void:
 		_flood_frac = FLOOD_CREAM
 		built += 1
 		match key:
+			_ when s.has("fuel"):
+				_run(&"_build_fuel", [s])  # every petrol station: its layout is its row of fuel_stations.json
 			"zaglebie_row":
 				_run(&"_build_zaglebie_row", [s])
 			"nowolipie17b":
@@ -3608,6 +3658,14 @@ func build(surface, near := Rect2(), only := "") -> void:
 				_run(&"_build_m11", [s])
 			"targowa74":
 				_run(&"_build_targowa74", [s])
+			"dobra55":
+				_run(&"_build_dobra55", [s])
+			"nowowiejska":
+				_run(&"_build_nowowiejska", [s])
+			"kaw":
+				_run(&"_build_kaw", [s])
+			"pwt":
+				_run(&"_build_pwt", [s])
 			"m12":
 				_run(&"_build_m12", [s])
 			"m13":
@@ -3988,6 +4046,10 @@ func build(surface, near := Rect2(), only := "") -> void:
 				_run(&"_build_neofilologii", [s])
 			"socjologii":
 				_run(&"_build_socjologii", [s])
+			"karowa_20":
+				_run(&"_build_karowa20", [s])
+			"karowa_14_16":
+				_run(&"_build_karowa14", [s])
 			"centrum_informatyczne_uw":
 				_run(&"_build_centrum_informatyczne_uw", [s])
 			"uw_kampus":
@@ -4334,7 +4396,7 @@ func build(surface, near := Rect2(), only := "") -> void:
 				_id = 0  # quiet street frontage
 				_run(&"_build_n16_street", [s])
 			"jagiellonska_lyceum", "jagiellonska_tenements_west", "jagiellonska_tenements_east", \
-			"jagiellonska_plebania", "jagiellonska_praga_i", "bialostocka_west", "bialostocka_school":
+			"jagiellonska_plebania", "jagiellonska_praga_i", "cyryla_metodego_4", "bialostocka_west", "bialostocka_school":
 				_id = 0
 				_run(&"_build_jagiellonska", [s])
 			"stalowa_north", "stalowa_south_west", "stalowa_south_east", "listopada_east", \
@@ -4580,6 +4642,8 @@ func build(surface, near := Rect2(), only := "") -> void:
 				_run(&"_build_gigantami", [s])
 			"bez_kantow":
 				_run(&"_build_bez_kantow", [s])  # the whole block, Królewska 2 included (it replaces LoD2's wings)
+			"pepeo_tower":
+				_run(&"_build_pepeo_tower", [s])  # found by the tower table, its body in its own part
 			"grzybowska63":
 				_run(&"_build_grzybowska63", [s])
 			"platinum_a", "platinum_b":

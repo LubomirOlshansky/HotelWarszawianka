@@ -175,8 +175,13 @@ Rules that hold in every state:
   traffic; through a junction on red and round roundabouts they slow to 30 km/h with the siren
   (always a moment to gain). They stay on the lane graph: pavements, parks and the pedestrian
   zones are always a way out.
-- **Traffic gives way** to a car with its lights on: cars within 30 m ahead in the same direction
-  shift to the kerb lane and slow to 5 m/s for 3 s.
+- **Traffic gives way** to a car with its lights on (2026-12-22, `siren_way.gd`): cars 30 to 60 m
+  ahead (by its speed) slow down and pull over inside their own lane, the inmost lane of several
+  to the middle and the others to the kerb, so a way opens between them; on a road of one lane each
+  way the oncoming cars pull over too. The chaser drives through where its body fits.
+- **Chasers turn round** (2026-12-22, `police/turn_round.gd`) when the player went back or crossed
+  over and the way back is at least 80 m shorter: in the street, or over the strip of an avenue
+  where nothing stands in the way. They let the player past first.
 - **Hiding spots:** under a bridge deck (`decks`), in a tunnel (the tunnel edges from loops 3b/3e),
   inside a multi-storey car park (bake POI `hide`, from OSM `parking=multi-storey`).
 - **Helicopter:** taking off during a chase is allowed (the user's choice: the helicopter is

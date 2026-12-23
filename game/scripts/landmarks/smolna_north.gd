@@ -68,12 +68,6 @@ const SN_RANGES := {
 		[Rect2(186.1, -61.1, 5.0, 13.2), 12.5, 0.0],
 		[Rect2(185.45, -68.5, 5.3, 7.4), 14.0, 0.0],
 	],
-	"smolna_10": [
-		[Rect2(194.9, -17.75, 9.8, 16.55), 27.8, 0.0],
-		[Rect2(193.7, -35.8, 10.0, 18.05), 27.8, 0.0, 0],
-		[Rect2(192.3, -45.7, 10.0, 9.9), 27.8, 0.0, 0],
-		[Rect2(204.7, -17.85, 10.0, 15.0), 4.4, 0.0],
-	],
 }
 
 const SN_LOOK := {
@@ -86,8 +80,42 @@ const SN_LOOK := {
 	"smolna_16": [Color("#c6bba5"), Color("#e2d7c2"), Color("#606267"), "flats_warm"],
 	"smolna_14": [Color("#e0d6c4"), Color("#f4ead4"), Color("#6c6a66"), "hotel_grid"],
 	"smolna_12": [Color("#aba79c"), Color("#6a675f"), Color("#54595b"), "office_rows"],
-	"smolna_10": [Color("#b2aca1"), Color("#d9d1c3"), Color("#6b605b"), "flats_warm"],
 }
+
+## Smolna 10 (the reel's second building): one straight slab, not three stepped ones. Rings run
+## south-west, south-east, north-east, north-west, so an edge's index is its `Side`.
+const S10_SLAB: PackedVector2Array = [Vector2(43.5, 85.0), Vector2(52.3, 81.1), Vector2(35.3, 40.4), Vector2(26.0, 44.2)]
+## The one-storey shop in front of the slab's southern 16 m.
+const S10_SHOP: PackedVector2Array = [Vector2(52.12, 80.6), Vector2(61.9, 76.7), Vector2(55.9, 62.3), Vector2(46.1, 66.2)]
+## The east front's grid, for the windows here and for the reel's lights: window centres in metres
+## north of the south-east corner, the first flat's sill and the storey height over the slab's
+## lowest ground. Column 0 of the reel is the corner balcony stack, eight storeys high.
+const S10_COLS: Array[float] = [6.62, 12.0, 18.2, 23.75, 29.9, 35.5, 41.6]
+const S10_STACKS: Array[float] = [14.75, 26.5, 38.25]
+const S10_SILL := 5.85
+const S10_STOREY := 2.66
+const S10_FLOORS := 8
+const S10_TOP := 27.8
+## The corner balconies glazed in by their owners, counted from the lowest.
+const S10_GLAZED: Array[int] = [0, 2, 4, 6, 7]
+const S10_WALL := Color("#bfbeb7")
+const S10_COPING := Color("#e4e1d7")
+const S10_ROOF := Color("#5d5250")
+const S10_FASCIA := Color("#45454a")
+const S10_RED := Color("#d5333c")
+## The stair and lift room on the roof, in the east front's frame (north of the corner, back from the face).
+const S10_ROOM := Rect2(13.5, -9.22, 9.6, 8.0)
+const S10_ROOM_H := 2.3
+const S10_VENTS: Array[Vector2] = [Vector2(7.5, -6.6), Vector2(28.0, -6.4), Vector2(36.5, -6.4)]
+const S10_FLAT := 5.9
+const S10_RAIL := Color("#8fa0a2")
+const S10_SHOP_GLASS := Color("#4b5a63")
+const S10_FILM := Color("#8c7440")
+const S10_LETTER := Color("#f3f1ea")
+const S10_STEP := Color("#a9a7a1")
+const S10_EAVES := 0.9
+const S10_FASCIA_LOW := 3.55
+const S10_FASCIA_TOP := 4.9
 
 ## Surveyed map outlines used as ownership zones, including the centres LoD2 tests for its runs.
 ## The zones cover court centres as well as buildings; the emitted volumes leave the courts open.
@@ -119,8 +147,12 @@ func _find_smolna_parcel(key: String, anchors: Array, photo_front := "", runs: A
 		zones.append(_square(at, 0.35))
 	_add_site(key, zones)
 	var pick_rings: Array[PackedVector2Array] = []
-	for range_data: Array in SN_RANGES[key]:
+	for range_data: Array in SN_RANGES.get(key, []):
 		pick_rings.append(_sn_footprint(range_data[0]))
+	if key == "smolna_10":
+		pick_rings.assign([S10_SLAB, S10_SHOP])
+		# The canopy, the steps and the sign stand past the mapped outline.
+		sites[-1]["box"] = sites[-1]["box"].grow(1.5)
 	sites[-1]["pick_rings"] = pick_rings
 	if not photo_front.is_empty():
 		sites[-1]["replaces_photo_front"] = photo_front
@@ -541,52 +573,275 @@ func _build_smolna_14(site: Dictionary) -> void:
 		_sn_chimneys(ranges[i][0], levels[i].y, ranges[i][2], 4 if i == 0 else 1, trim.darkened(0.22))
 
 
-func _build_smolna_10(site: Dictionary) -> void:
-	var key: String = site["key"]
-	var ranges: Array = SN_RANGES[key]
-	var look: Array = SN_LOOK[key]
-	var levels := _sn_masses(key)
-	var rows := [2.33, 5.53, 8.73, 11.93, 15.13, 18.33, 21.53, 24.73]
-	var street: Rect2 = ranges[0][0]
-	var width := _sn_face(street, Side.SOUTH, levels[0].x, look)
-	var cols := kit_rhythm(0.40, width - 0.30, [1, -6])
-	kit_casements(cols, _sn_rows(rows.slice(1), _g), 0.84, 0.39, SN_FRAME, SN_GLASS, Bars.MULLION)
-	var shop_frame := Color("#37383b")
-	var shop_glass := Color("#344047")
-	kit_night("retail_podium")
-	kit_curtain(0.11, width - 0.03, _g + 0.07, _g + 3.31, 2.30, 4.0, shop_glass, shop_frame, shop_frame)
-	kit_ledge(0.02, width, _g + 3.29, 0.61, shop_frame, 0.24)
-	var rhythms := [[1.16, 1, 1.12], [1, 1.19, 1, 1.19], [1, 1]]
-	for i in 3:
-		width = _sn_face(ranges[i][0], Side.EAST, levels[i].x, look)
-		cols = kit_rhythm(0.21, width - 0.18, rhythms[i])
-		var sills := _sn_rows(rows, levels[0].x)
-		for bay in cols.size():
-			var u := cols[bay]
-			var end_run := i == 0 and bay == 0
-			var narrow_run := (i == 0 and bay == 2) or (i == 1 and bay in [1, 3])
-			var bay_rows := sills.slice(1) if i == 0 else sills
-			kit_casements([u], bay_rows, 1.40, 1.73 if narrow_run else 1.78,
-					SN_FRAME, SN_GLASS, Bars.THIRDS, false)
-			if end_run or narrow_run:
-				var hw := 1.74 if end_run else 0.62
-				var shift := 0.60 if narrow_run else 0.0
-				for y: float in sills.slice(1):
-					kit_balcony_run(u - hw + shift, u + hw + shift, y - 0.48, Rail.SOLID,
-							Color("#7b7670"), look[1].darkened(0.17), 0.93 if end_run else 0.72, look[0])
-		kit_ledge(0.04, width - 0.04, levels[i].y - 0.20, 0.22, look[1], 0.08)
-	for side in [Side.SOUTH, Side.EAST]:
-		width = _sn_face(ranges[3][0], side, levels[3].x, look)
-		kit_night("retail_podium")
-		kit_curtain(0.04, width - 0.04, _g + 0.07, _g + 3.31, 2.15, 4.0, shop_glass, shop_frame, shop_frame)
-		kit_ledge(0.01, width - 0.01, _g + 3.29, 0.61, shop_frame, 0.26)
-	_sn_coping(Rect2(194.9, -17.75, 9.8, 16.55), levels[0].y, look[1])
-	_sn_coping(Rect2(193.7, -35.8, 10.0, 18.05), levels[1].y, look[1])
-	_sn_coping(Rect2(192.3, -45.7, 10.0, 9.9), levels[2].y, look[1])
-	_sn_coping(ranges[3][0], levels[3].y, look[1])
-	kit_front(SN_ORIGIN, SN_ORIGIN + SN_ALONG)
-	_lbox(198.7, -26.7, 4.30, 4.11, levels[0].y - 0.04, levels[0].y + 1.22,
-			look[1], M_STONE, look[2])
+## Smolna 10: a plain 1960s slab with its flats facing the car park and a gym in the low shop that
+## wraps its corner. The long back is a real windowless party wall. Every window, balcony and sign
+## stands on the S10_* grid so that the reel's lights can address it by column and storey.
+func _build_smolna_10(_site: Dictionary) -> void:
+	var look: Array = [S10_WALL, S10_COPING, S10_ROOF, "flats_warm"]
+	kit_reel_site("smolna_10")
+	_g = _ground_under(S10_SLAB)
+	var base := _g
+	var top := base + S10_TOP
+	_prism(S10_SLAB, base - 0.8, top - 0.45, S10_WALL, S10_ROOF, M_STONE, M_STONE)
+	_collide(S10_SLAB)
+	_s10_parapet(top)
+	var sills: Array[float] = []
+	for storey in S10_FLOORS:
+		sills.append(base + S10_SILL + S10_STOREY * storey)
+	_s10_front(Side.EAST, base, look)
+	for storey in S10_FLOORS:
+		var sill := sills[storey]
+		for bay in S10_COLS.size():
+			var u := S10_COLS[bay]
+			kit_reel_tag("east", storey + 1, bay + 1)
+			kit_home_window(u, sill, 1.27, 1.60, [1, 1, 1, 1], SN_FRAME, SN_GLASS, -1.0, HomeLight.AUTO, true)
+	# The six upper flats of each middle pair have a small balcony and its door beside the window.
+	for u: float in S10_STACKS:
+		for storey in range(2, S10_FLOORS):
+			var deck := sills[storey] - 0.86
+			kit_reel_tag("east_door", storey + 1, 2 * S10_STACKS.find(u) + 2)
+			kit_home_window(u - 0.35, deck + 0.10, 1.86, 0.40, [1], SN_FRAME, SN_GLASS)
+			kit_balcony_run(u - 0.80, u + 0.80, deck, Rail.GLASS, S10_RAIL, S10_WALL.darkened(0.22), 0.95, S10_WALL)
+	_s10_corner_stack(sills, look)
+	_s10_street_side(base, sills, look)
+	_s10_yard_sides(base, sills, look)
+	_s10_shop(base)
+	kit_reel_site("")
+
+
+## One of the slab's fronts with its night profile, heights on the slab's own datum.
+func _s10_front(side: int, base: float, look: Array) -> float:
+	_g = base
+	var width := kit_front(S10_SLAB[side], S10_SLAB[(side + 1) % 4])
+	kit_night(look[3])
+	kit_flat(S10_FLAT)
+	return width
+
+
+## A raised kerb round the roof, the stair and lift room and the vents.
+func _s10_parapet(top: float) -> void:
+	var inner := PackedVector2Array(_ring_out(S10_SLAB, -0.32))
+	for side in 4:
+		var next := (side + 1) % 4
+		_wall(S10_SLAB[side], S10_SLAB[next], top - 0.45, top, _out(S10_SLAB, S10_SLAB[side], S10_SLAB[next]), S10_WALL)
+		_wall(inner[next], inner[side], top - 0.45, top, -_out(S10_SLAB, S10_SLAB[side], S10_SLAB[next]), S10_WALL.darkened(0.12))
+	_strip(inner, S10_SLAB, top, S10_COPING)
+	kit_front(S10_SLAB[Side.EAST], S10_SLAB[Side.NORTH])
+	var room := _lrect(S10_ROOM)
+	_prism(room, top - 0.45, top + S10_ROOM_H, S10_WALL, S10_ROOF, M_STONE, M_STONE)
+	kit_ledge_ring(room, top + S10_ROOM_H - 0.18, 0.22, S10_COPING, 0.07)
+	for vent: Vector2 in S10_VENTS:
+		_kbox(vent.x - 2.1, vent.x + 2.1, vent.y - 0.32, vent.y + 0.32, top - 0.45, top + 0.62, S10_WALL.darkened(0.08))
+
+
+## The corner flats' deep balconies: plaster parapets, most of them glazed in later.
+func _s10_corner_stack(sills: Array[float], look: Array) -> void:
+	var from := 0.06
+	var to := 3.42
+	var depth := 1.10
+	var base := _g
+	for storey in S10_FLOORS:
+		var deck := sills[storey] - 0.86
+		_s10_front(Side.EAST, base, look)
+		_kquad(from, to, deck, deck + 2.42, 0.03, S10_WALL.darkened(0.45))
+		kit_reel_tag("east", storey + 1, 0)
+		if storey not in S10_GLAZED:
+			kit_face(0.03)
+			kit_home_window((from + to) * 0.5, deck + 0.95, 1.35, 1.42, [1, 1, 1, 1], SN_FRAME, SN_GLASS)
+			kit_face(0.0)
+		kit_balcony_run(from, to, deck, Rail.SOLID, S10_WALL.darkened(0.05), S10_WALL.darkened(0.16), depth)
+		if storey not in S10_GLAZED:
+			continue
+		var low := deck + 1.09
+		var high := deck + S10_STOREY - 0.24
+		var rank := _hash01(float(storey) * 3.3, 7.1)
+		var light: HomeLight = [HomeLight.OPEN, HomeLight.SIDES, HomeLight.OPEN, HomeLight.DRAWN, HomeLight.SIDES][S10_GLAZED.find(storey)]
+		kit_face(depth - 0.06)
+		kit_home_window((from + to) * 0.5, low, high - low, (to - from) * 0.5 - 0.09, [1, 1, 1, 1, 1], SN_FRAME, SN_GLASS, rank, light, false, rank)
+		# The enclosure's ends, seen along the street and from the car park.
+		var out := _b
+		var south_end := _w(from + 0.05, 0.0)
+		var north_end := _w(to - 0.05, 0.0)
+		kit_reel_tag("east_ends", storey + 1, 0)
+		for end: Array in [[south_end, south_end + out * (depth - 0.03)], [north_end + out * (depth - 0.03), north_end]]:
+			kit_front(end[0], end[1])
+			kit_home_window((depth - 0.03) * 0.5, low, high - low, depth * 0.5 - 0.14, [1], SN_FRAME, SN_GLASS, rank, light, false, rank)
+		if storey == S10_FLOORS - 1:
+			_s10_front(Side.EAST, base, look)
+			_kbox(from, to, 0.01, depth + 0.02, high + 0.07, high + 0.19, S10_WALL.darkened(0.12))
+	_s10_front(Side.EAST, base, look)
+
+
+## The narrow end on Smolna: one column of small stair windows over a dark shop with grey steps.
+func _s10_street_side(base: float, sills: Array[float], look: Array) -> void:
+	var width := _s10_front(Side.SOUTH, base, look)
+	for storey in S10_FLOORS:
+		kit_reel_tag("south", storey + 1, 0)
+		kit_home_window(1.95, sills[storey], 0.82, 0.36, [1], SN_FRAME, SN_GLASS)
+	var low := base + 0.75
+	var high := base + S10_FASCIA_LOW
+	kit_ledge(0.04, width, base - 0.6, 1.2, Color("#a5a199"), 0.10)
+	_kquad(0.04, width, base + 0.6, high, 0.03, S10_FASCIA.lightened(0.06))
+	kit_face(0.03)
+	kit_reel_tag("shop_street", 0, 0)
+	kit_curtain_grid(2.75, 5.55, [low + 0.12, low + 1.95, high - 0.12], 2, S10_SHOP_GLASS, S10_FASCIA.darkened(0.25),
+			[Vector2i(0, 0), Vector2i(1, 0)], pack_pane(0, 0.0, HOME_PALE), 0.09, 0.10, false, pack_pane(0, 0.0, HOME_AMBER))
+	kit_curtain_grid(7.05, 8.35, [low + 0.05, low + 1.95, high - 0.12], 1, S10_FILM, S10_FASCIA.darkened(0.25),
+			[], pack_pane(0, 0.0, HOME_PALE), 0.09, 0.10, false, pack_pane(0, 0.0, HOME_AMBER))
+	_kquad(7.12, 8.28, low + 0.12, low + 1.88, 0.12, S10_FILM, M_LAMP)
+	kit_face(0.0)
+	kit_ledge(0.02, width, base + S10_FASCIA_LOW, S10_FASCIA_TOP - S10_FASCIA_LOW, S10_FASCIA, 0.24)
+	kit_face(0.24)
+	kit_reel_tag("sign_street", 0, 0)
+	kit_letters("FRYZJER  SAUNA", width * 0.5, base + S10_FASCIA_LOW + 0.42, 0.54, S10_LETTER, M_LAMP, true)
+
+
+## The north end's two columns of windows, and the dark ground floor behind the shop.
+func _s10_yard_sides(base: float, sills: Array[float], look: Array) -> void:
+	_s10_front(Side.NORTH, base, look)
+	for storey in S10_FLOORS:
+		kit_reel_tag("north", storey + 1, 0)
+		kit_home_window(1.75, sills[storey], 1.27, 0.72, [1, 1], SN_FRAME, SN_GLASS)
+		kit_reel_tag("north", storey + 1, 1)
+		kit_home_window(6.7, sills[storey], 1.27, 0.55, [1], SN_FRAME, SN_GLASS)
+	var width := _s10_front(Side.EAST, base, look)
+	_kquad(16.6, width, base - 0.1, base + 4.3, 0.03, S10_FASCIA.lightened(0.2))
+	for bay in range(2, S10_COLS.size()):
+		kit_reel_tag("east", 0, bay + 1)
+		kit_face(0.03)
+		kit_home_window(S10_COLS[bay], base + 2.2, 1.35, 1.60, [1, 1, 1, 1], SN_FRAME, SN_GLASS)
+	kit_face(0.0)
+
+
+## The corner shop: a pale plinth, dark-framed display glass, a deep recessed entrance beside the
+## slab, and a heavy sign band that overhangs the pavement on both streets. The glass is lit all
+## night in the homes' two warm tones: the pavilion glass burns out to plain white.
+func _s10_shop(base: float) -> void:
+	_g = base
+	var low := base + 0.52
+	var high := base + S10_FASCIA_LOW
+	var frame := S10_FASCIA.darkened(0.22)
+	var door_end := 3.55
+	# The body, with the entrance cut back into its south side.
+	var south := (S10_SHOP[1] - S10_SHOP[0]).normalized()
+	var inward := (S10_SHOP[2] - S10_SHOP[1]).normalized()
+	var body := PackedVector2Array([S10_SHOP[0] + inward * 2.1, S10_SHOP[0] + inward * 2.1 + south * door_end,
+			S10_SHOP[0] + south * door_end, S10_SHOP[1], S10_SHOP[2], S10_SHOP[3]])
+	_prism(body, _ground_under(S10_SHOP) - 0.8, high + 0.05, S10_WALL.darkened(0.08), SN_CLEAR, M_STONE)
+	_collide(S10_SHOP)  # The whole block: the entrance recess is for people, not cars.
+	# South: the entrance, three display bays, the lit steps.
+	var width := kit_front(S10_SHOP[0], S10_SHOP[1])
+	kit_reel_tag("shop_entrance", 0, 0)
+	_kquad(0.0, door_end, base + 0.75, high, -2.06, S10_FASCIA)
+	_kquad(door_end, door_end + 0.45, base + 0.5, high, 0.035, S10_FASCIA)
+	kit_front(_w(door_end, -2.1), _w(door_end, 0.0))
+	_kquad(0.0, 2.1, base + 0.75, high, 0.035, S10_FASCIA)
+	kit_front(S10_SHOP[0], S10_SHOP[1])
+	kit_face(-2.03)
+	kit_curtain_grid(0.35, door_end - 0.2, [base + 0.78, base + 2.95, high - 0.06], 3, S10_SHOP_GLASS, frame,
+			[], pack_pane(0, 0.0, HOME_PALE), 0.10, 0.12, false, pack_pane(0, 0.0, HOME_AMBER))
+	kit_face(0.0)
+	kit_reel_tag("shop_south", 0, 0)
+	kit_curtain_grid(door_end + 0.45, width - 0.06, [low, base + 2.42, high], 3, S10_SHOP_GLASS, frame,
+			[Vector2i(2, 0), Vector2i(4, 0), Vector2i(5, 0), Vector2i(1, 1), Vector2i(4, 1)], pack_pane(0, 0.0, HOME_PALE), 0.12, 0.13, false, pack_pane(0, 0.0, HOME_AMBER))
+	_s10_posters(door_end + 0.45, width - 0.06, 3, base, [Color("#2f8f9c"), Color("#b5486b"), SN_CLEAR])
+	_kbox(0.0, door_end, -2.1, 0.02, base - 0.9, base + 0.75, S10_STEP)
+	kit_stair_flight(_w(door_end * 0.5, 1.72), _w(door_end * 0.5, 0.02), _s10_ground(_w(door_end * 0.5, 1.72)), base + 0.75,
+			door_end - 0.2, 5, S10_STEP, StairSide.CLOSED, StairSide.CLOSED)
+	_s10_rails(base, door_end)
+	# East: five display bays facing the car park, the far three behind ochre film. North: a plain service wall with one window.
+	width = kit_front(S10_SHOP[1], S10_SHOP[2])
+	kit_reel_tag("shop_east", 0, 0)
+	kit_curtain_grid(0.06, width - 0.25, [low, base + 2.42, high], 5, S10_SHOP_GLASS, frame,
+			[Vector2i(1, 1), Vector2i(4, 1)], pack_pane(0, 0.0, HOME_PALE), 0.12, 0.13, false, pack_pane(0, 0.0, HOME_AMBER))
+	_s10_posters(0.06, width - 0.25, 5, base, [Color("#8f86c4"), Color("#b5486b"), SN_CLEAR, SN_CLEAR, SN_CLEAR])
+	kit_reel_tag("posters", 0, 2)
+	for k in range(2, 5):
+		var bay := (width - 0.31) / 5.0
+		_kquad(0.06 + bay * k + 0.09, 0.06 + bay * (k + 1) - 0.09, base + 0.61, base + 2.34, 0.09, S10_FILM, M_LAMP)
+	_s10_sign(base)
+
+
+## The gym's window posters, backlit after dark: a plain colour with a pale band and a figure's bar
+## bell, no brand. One per bay from u0 to u1; a clear colour leaves the bay's glass open.
+func _s10_posters(u0: float, u1: float, bays: int, base: float, colours: Array[Color]) -> void:
+	var bay := (u1 - u0) / bays
+	for k in bays:
+		if colours[k].a == 0.0:
+			continue
+		var c := u0 + bay * (k + 0.5)
+		var hw := bay * 0.5 - 0.17
+		kit_reel_tag("posters", 0, k)
+		_kquad(c - hw, c + hw, base + 0.68, base + 2.28, 0.09, colours[k].darkened(0.25), M_LAMP)
+		_kquad(c - hw * 0.62, c + hw * 0.62, base + 1.50, base + 1.60, 0.12, S10_LETTER.darkened(0.15), M_LAMP)
+		for end: float in [-0.62, 0.62]:
+			_kquad(c + hw * end - 0.13, c + hw * end + 0.13, base + 1.27, base + 1.83, 0.145, S10_LETTER.darkened(0.15), M_LAMP)
+
+
+## Steel handrails either side of the entrance steps, on posts at the foot and on the landing.
+func _s10_rails(base: float, door_end: float) -> void:
+	for u: float in [0.30, door_end - 0.30]:
+		var foot := _w(u, 1.55)
+		var head := _w(u, 0.12)
+		var low := _s10_ground(foot) + 0.15
+		var high := base + 0.75
+		_beam(Vector3(foot.x, low, foot.y), Vector3(foot.x, low + 0.90, foot.y), 0.05, PAL_IRON, false)
+		_beam(Vector3(head.x, high, head.y), Vector3(head.x, high + 0.90, head.y), 0.05, PAL_IRON, false)
+		_beam(Vector3(foot.x, low + 0.95, foot.y), Vector3(head.x, high + 0.95, head.y), 0.10, PAL_ALUMINIUM, false)
+
+
+## The overhanging sign band and its letters: a gym called Dycha, "the tenner", after its number.
+func _s10_sign(base: float) -> void:
+	var low := base + S10_FASCIA_LOW
+	var top := base + S10_FASCIA_TOP
+	var east := (S10_SHOP[2] - S10_SHOP[1]).normalized()
+	var out := Vector2(-east.y, east.x)
+	var south := (S10_SHOP[1] - S10_SHOP[0]).normalized()
+	var front := Vector2(-south.y, south.x)
+	var band := PackedVector2Array([S10_SHOP[0] + front * S10_EAVES, S10_SHOP[1] + front * S10_EAVES + out * S10_EAVES,
+			S10_SHOP[2] + out * S10_EAVES, S10_SHOP[3]])
+	_prism(band, low, top, S10_FASCIA, Color("#5a5c5e"), M_STONE, M_STONE)
+	_soffit(band, low, S10_FASCIA.darkened(0.3))
+	kit_ledge_ring(band, top - 0.08, 0.13, S10_COPING.darkened(0.12), 0.05)
+	var width := kit_front(band[1], band[2])
+	kit_reel_tag("sign_east", 0, 0)
+	kit_letters("DYCHA  FITNESS", width * 0.5, low + 0.21, 0.92, S10_LETTER, M_LAMP, true)
+	width = kit_front(band[0], band[1])
+	kit_reel_tag("sign_south", 0, 0)
+	kit_letters("SIŁOWNIA", 2.1, low + 0.40, 0.56, S10_LETTER, M_LAMP, true)
+	kit_reel_tag("sign_ten", 0, 0)
+	_s10_ten(width - 2.2, low - 0.32, 2.8)
+	kit_reel_tag("sign_name", 0, 0)
+	kit_letters("DYCHA", width - 5.25, low + 0.36, 0.66, S10_LETTER, M_LAMP, true)
+
+
+## The big red 10 that rises through the sign band: a bar and an oval ring, glowing after dark.
+func _s10_ten(u: float, y: float, h: float) -> void:
+	var v := 0.13
+	_kquad(u - h * 0.42, u - h * 0.27, y, y + h, v, S10_RED, M_LAMP)
+	var centre := Vector2(u + h * 0.16, y + h * 0.5)
+	var outer := Vector2(h * 0.32, h * 0.5)
+	var inner := outer - Vector2.ONE * h * 0.135
+	var steps := 16
+	var keep := _mode
+	# The reel lists the ring as one pane, its bounding box, with the stroke's width.
+	var left := _w(centre.x - outer.x, v)
+	var right := _w(centre.x + outer.x, v)
+	_mode = _reel_pane(Vector3(left.x, y, left.y), Vector3(right.x, y, right.y), Vector3(left.x, y + h, left.y), M_LAMP)
+	if _reel != null:
+		(_reel as Array)[-1]["ring"] = h * 0.135
+	for k in steps:
+		var ring: Array[Vector3] = []
+		for p: Vector2 in [inner * Vector2.from_angle(TAU * k / steps), outer * Vector2.from_angle(TAU * k / steps),
+				outer * Vector2.from_angle(TAU * (k + 1) / steps), inner * Vector2.from_angle(TAU * (k + 1) / steps)]:
+			var at := _w(centre.x + p.x, v)
+			ring.append(Vector3(at.x, centre.y + p.y, at.y))
+		_quad(ring[0], ring[1], ring[2], ring[3], Vector3(_b.x, 0.0, _b.y), S10_RED)
+	_mode = keep
+
+
+func _s10_ground(at: Vector2) -> float:
+	return map.terrain_height(at.x, at.y)
 
 
 func _build_smolna_16(site: Dictionary) -> void:
