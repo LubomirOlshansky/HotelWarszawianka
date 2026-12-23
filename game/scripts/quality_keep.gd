@@ -242,8 +242,8 @@ func frame(m: Object, dt: float) -> void:
 	print("quality: %s is heavy here (%.0f%% of refreshes missed, %d fps) · kept, the player was told once" % [
 			level, float(m.governor.late_share) * 100.0, fps])
 	if m.hud != null:
-		m.hud.toast("Jakość %s jest ciężka dla tego urządzenia (%d kl./s)" % [level, fps],
-				"%s is heavy on this device (%d fps) · Settings → Obraz" % [level, fps])
+		m.hud.toast("Jakość %s zwalnia grę: %d kl./s" % [level, fps],
+				"%s quality slows the game: %d fps" % [level, fps])
 
 
 ## One frame of Auto's live steps: the second's fps is taken when a second has passed.
