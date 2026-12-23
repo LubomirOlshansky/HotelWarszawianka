@@ -1210,7 +1210,7 @@ func phone_story(reason: Array, missed: Array) -> Dictionary:
 		text = []
 	elif not reason.is_empty():
 		action = "blocked"
-	elif flying:
+	elif flying and (act == null or not act.flown):
 		action = "blocked"
 		reason_key = "story_land"
 	elif not _resolve(id, false, null, true).is_valid():

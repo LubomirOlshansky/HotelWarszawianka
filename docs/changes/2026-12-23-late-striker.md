@@ -6,5 +6,7 @@
 - decision: The camera tilts down to 52 degrees over the stadium and the club on this mission only (activity.gd `tilt`): at the usual 30 degrees the near roof hides the middle of the pitch.
 - decision: The match exists only on a run, from 900 m of the stadium on; nothing of it is built or drawn otherwise.
 
+- found: QUESTS, CALL for a driving chapter while flying is refused with "finish what's on first" (main.gd, the "story" action); the phone says "Land to call" for the same thing.
+
 ## Roadmap
 - added: "Helicopter jobs: the late striker (THE WJU to Stadion Leguminy)"

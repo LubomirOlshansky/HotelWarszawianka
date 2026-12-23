@@ -514,7 +514,6 @@ func _set_down() -> void:
 	var secs := sling.secs
 	sling.release()
 	heli.sling = 0.0
-	heli.alt_target = maxf(heli.alt_target, Heli.CRUISE)  # up and off him: a low helicopter hides the goal
 	clear_target()
 	hide_status()
 	if match_scene == null:
@@ -536,6 +535,8 @@ func _set_down() -> void:
 ## Up from the sofa (swaying if the flight was wild), a run to the ball, a shot, a goal, and everyone on him.
 func _show(dt: float) -> void:
 	_show_t += dt
+	if not heli.landing:  # up and off him, whatever ▼ says: a low helicopter hides the goal
+		heli.alt_target = maxf(heli.alt_target, Heli.CRUISE)
 	_rig["root"].global_transform = Transform3D(Basis(Vector3.UP, _yaw), _at)
 	_rig["ball"].visible = false
 	var field := match_scene.global_transform
