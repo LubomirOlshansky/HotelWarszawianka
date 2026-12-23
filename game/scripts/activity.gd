@@ -1498,6 +1498,16 @@ func grounded() -> Array:
 	return []
 
 
+## Why the helicopter may not land now (a load hangs under it): [Polish, English], or [] when it may.
+func load_words() -> Array:
+	return []
+
+
+## A run that waits for the helicopter while the player is on the ground (the HELI button's hint).
+func needs_heli() -> bool:
+	return false
+
+
 ## The M key (the pad's A): this activity takes it now (a card of its own is up: its first
 ## button, or what the subclass says the key does). False: not this one's, and the director asks
 ## the next (activities.gd `primary`; after the last, the rescue line's own card).

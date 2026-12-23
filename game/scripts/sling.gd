@@ -7,8 +7,9 @@ extends MeshInstance3D
 ##     colour-blind setting too), one lit box, one draw call;
 ##   - the churn: how much the load was shaken over the whole flight (`churn`), what the care star reads;
 ##   - the winch: hovering over the mission's own drop ring pays the rope out until the load stands on
-##     the ground. The helicopter keeps its height and its controls (F, build 21: "it keeps wanting to
-##     land"); flying off winds the rope back in. Never outside a ring the mission passes in.
+##     the ground, guided to the ring's middle. The helicopter keeps its height and its controls (F,
+##     build 21: "it keeps wanting to land"); flying off winds the rope back in. Never outside a ring
+##     the mission passes in.
 ## The node is the rope's mesh. Cost: idle nothing (no _process: the activity calls `step`).
 
 const Models := preload("res://scripts/models.gd")
@@ -17,6 +18,7 @@ const Access := preload("res://scripts/access.gd")
 const ROPE := 10.0
 const HOOK_R := 7.0
 const HOOK_SPEED := 8.0       ## m/s, the helicopter no faster than this over the pickup
+const HOOK_HOLD := 0.8        ## s over the pickup before it hooks on
 ## The swing (1/s): the air's drag on the load, and the damping towards the helicopter's own motion.
 ## Together they keep the rope short of SWING_WILD on a smooth flight, past it after a hard stop.
 const AIR_DRAG := 0.15
@@ -25,19 +27,33 @@ const SWING_DAMP := 0.9
 const SWING_CALM := 0.45
 const SWING_WILD := 0.6
 const SWING_BACK := 0.03      ## it must fall this far under a line to change back (no flicker)
-## Seconds after the hook that never count: the first yank is the rope's, not the pilot's.
+## Seconds that never count from the first moment the helicopter moves off (MOVES m/s) with the load:
+## the first yank is the rope's, not the pilot's. As long after the helicopter braked by itself.
 const CHURN_GRACE := 4.0
+const EXCUSED := 3.0
+const MOVES := 2.0
 ## The most one second of wild swinging adds to `churn` (1.0 at SWING_WILD).
 const CHURN_MOST := 2.0
-## A flight under this much churn is a careful one (the care star). Measured on the real helicopter over
-## the cow's 3.4 km (check_sling.gd): full speed eased off over 5 s = 2, a dead stop = 6, weaving 20+.
-const CAREFUL := 5.0
-## The winch: m/s of rope, the longest it pays out, and how slow the helicopter must be over the ring.
-const WINCH := 6.0
-const ROPE_MOST := 45.0
+## A flight under this much churn is a careful one (the care star): one full-stick start and one let-go
+## stop pass, weaving and zigzags do not (check_sling.gd flies the real helicopter both ways).
+const CAREFUL := 9.0
+## The winch: the fastest it pays out and winds in (m/s; it eases off over the ground), and the longest
+## rope: enough from the cruise height and over a tenement's roof.
+const WINCH := 10.0
+const WINCH_IN := 24.0
+const WINCH_TOUCH := 2.0
+const ROPE_MOST := 70.0
+## It opens with the helicopter inside the ring and slower than WINCH_SPEED, and shuts only past
+## WINCH_KEEP times the ring or WINCH_GONE m/s (a thumb's twitch does not wind it back).
 const WINCH_SPEED := 5.0
-## The load may only be lowered onto the ring's own surface: a roof edge inside the ring is not it.
-const WINCH_STEP := 1.5
+const WINCH_KEEP := 1.4
+const WINCH_GONE := 9.0
+## The load stands on the ring's own surface when its foot is this near it: a roof inside the ring is not it.
+const RING_STEP := 1.5
+## A surface this far over the load's foot is a wall: it goes up the face at CLIMB m/s when the rope
+## pulls, never in one jump onto the roof.
+const WALL := 0.6
+const CLIMB := 15.0
 
 enum Swing { CALM, SWINGS, WILD }
 const COLOURS: Array[Color] = [Access.GREEN, Color("#ffc23a"), Access.RED]
@@ -53,12 +69,13 @@ var resting := false
 ## The rope's length now (ROPE, longer while the winch pays out).
 var length := ROPE
 var lowering := false
-## The angle now, the worst so far (rad), the seconds since the hook, and the shaking so far.
+## The angle now (rad), the seconds since the hook, and the shaking so far.
 var angle := 0.0
-var worst := 0.0
 var secs := 0.0
 var churn := 0.0
 var swing := Swing.CALM
+## Nothing counts while this runs down (s); INF until the helicopter first moves off.
+var _grace := INF
 
 static var _meshes: Array[ArrayMesh] = []
 
@@ -116,11 +133,9 @@ static func can_hook(flat: float, above: float, speed: float) -> bool:
 	return flat <= HOOK_R and above >= 0.5 and above <= ROPE + 2.0 and speed <= HOOK_SPEED
 
 
-## A surface `top` high is a wall for a load `tall` m high hanging from a hook at `anchor_y` on a rope
-## `out` m longer than ROPE, not a floor: the load on it would stand level with the ordinary rope's
-## hook, or above it.
-static func is_wall(top: float, anchor_y: float, tall: float, out := 0.0) -> bool:
-	return top + tall > anchor_y - 0.5 - maxf(out, 0.0)
+## A surface `top` high is a wall for a load whose foot is at `foot`, not a floor it can slide onto.
+static func is_wall(top: float, foot: float) -> bool:
+	return top > foot + WALL
 
 
 ## The colour band of an angle, coming from band `was`: a line is crossed back only SWING_BACK under it.
@@ -156,7 +171,7 @@ func hook(at: Vector3, height: float) -> void:
 	v = Vector3.ZERO
 	length = ROPE
 	angle = 0.0
-	worst = 0.0
+	_grace = INF
 	secs = 0.0
 	churn = 0.0
 	swing = Swing.CALM
@@ -173,30 +188,51 @@ func release() -> void:
 	visible = false
 
 
-## Every frame of a carry. `anchor` and `anchor_v`: the hook under the helicopter and its velocity;
-## `ring` the drop ring's centre on the ground (INF: none, the winch stays shut) and `ring_r` its radius.
-func step(dt: float, anchor: Vector3, anchor_v: Vector3, ring := Vector3.INF, ring_r := 0.0) -> void:
+## The hook under `heli`'s belly, drawn where the helicopter is drawn.
+static func anchor_of(heli: Node3D) -> Vector3:
+	var t := heli.get_global_transform_interpolated() if heli.is_inside_tree() else heli.global_transform
+	return t.origin + Vector3(0, 0.2, 0)
+
+
+## Every frame of a carry under `heli`: the pendulum, the winch over the `ring` (its middle on the ground;
+## INF: none, the winch stays shut) of radius `ring_r`, and the churn.
+func fly(dt: float, heli: Node3D, ring := Vector3.INF, ring_r := 0.0) -> void:
+	var hv: Vector3 = heli.vel
+	step(dt, anchor_of(heli), Vector3(hv.x, heli.vy, hv.z), ring, ring_r, heli.blocked or heli.held_back)
+
+
+## `fly` without a helicopter: `anchor` and its velocity, and `excused` true while the machine itself
+## brakes for a tower (that swing is not the pilot's).
+func step(dt: float, anchor: Vector3, anchor_v: Vector3, ring := Vector3.INF, ring_r := 0.0, excused := false) -> void:
 	if not attached:
 		return
 	dt = minf(dt, 0.05)
 	secs += dt
 	_winch(dt, anchor, anchor_v, ring, ring_r)
+	var from := anchor
+	if lowering:
+		# A guide line: the more rope is out, the nearer the ring's middle the load hangs.
+		var k := clampf((length - ROPE) / ROPE, 0.0, 1.0)
+		from.x = lerpf(anchor.x, ring.x, k)
+		from.z = lerpf(anchor.z, ring.z, k)
 	var before := p
-	var r := swing_step(p, v, anchor, anchor_v, length, dt, _floor(anchor), tall)
+	var foot := p.y - tall
+	var top := _top(before)
+	var r := swing_step(p, v, from, anchor_v, length, dt, top if not is_wall(top, foot) else -INF, tall)
 	p = r[0]
 	v = r[1]
 	resting = r[2]
-	# A roof the load can't stand on under the hook is a wall (Autopilot run, 2026-11-06): the load
-	# stays where it was across, losing its sideways speed.
-	if map != null and is_wall(map.top_height(p.x, p.z, 1.2), anchor.y, tall, length - ROPE):
+	if is_wall(_top(p), foot):
+		# Against a wall: it stays where it was across, and a taut rope pulls it up the face.
 		p.x = before.x
 		p.z = before.z
-		v.x = 0.0
-		v.z = 0.0
-	angle = 0.0 if resting else swing_angle(p, anchor)
-	if secs > CHURN_GRACE and not lowering:
-		worst = maxf(worst, angle)
-		churn += shake(angle, dt)
+		p.y = before.y
+		v = Vector3.ZERO
+		resting = false
+		if p.distance_to(from) > length and p.y < from.y - 1.0:
+			p.y += CLIMB * dt
+	angle = 0.0 if resting else swing_angle(p, from)
+	_count(dt, Vector2(anchor_v.x, anchor_v.z).length(), excused)
 	var now := band(angle, swing)
 	if now != swing:
 		swing = now
@@ -204,31 +240,45 @@ func step(dt: float, anchor: Vector3, anchor_v: Vector3, ring := Vector3.INF, ri
 	_draw(anchor)
 
 
+## The churn of this frame: swinging, or being dragged along the ground.
+func _count(dt: float, speed: float, excused: bool) -> void:
+	if _grace == INF:
+		if speed <= MOVES:
+			return
+		_grace = CHURN_GRACE
+	_grace = maxf(_grace - dt, EXCUSED if excused else 0.0)
+	if _grace > 0.0 or lowering or length > ROPE:
+		return
+	churn += dt if resting and Vector2(v.x, v.z).length() > MOVES else shake(angle, dt)
+
+
 ## Pays the rope out over the ring, winds it in anywhere else.
 func _winch(dt: float, anchor: Vector3, anchor_v: Vector3, ring: Vector3, ring_r: float) -> void:
-	lowering = false
-	if ring != Vector3.INF and Vector2(p.x - ring.x, p.z - ring.z).length() <= ring_r \
-			and Vector2(anchor_v.x, anchor_v.z).length() <= WINCH_SPEED \
-			and (map == null or map.top_height(p.x, p.z, 1.2) <= ring.y + WINCH_STEP):
-		lowering = true
-		if not resting:
-			length = minf(length + WINCH * dt, ROPE_MOST)
-		return
-	length = maxf(ROPE, length - WINCH * dt)
+	var speed := Vector2(anchor_v.x, anchor_v.z).length()
+	var off := Vector2(anchor.x - ring.x, anchor.z - ring.z).length() if ring != Vector3.INF else INF
+	lowering = off <= ring_r * (WINCH_KEEP if lowering else 1.0) and speed <= (WINCH_GONE if lowering else WINCH_SPEED)
+	if not lowering:
+		length = maxf(ROPE, length - WINCH_IN * dt)
+	elif not resting:
+		# Never more rope than the load pulls: a slack rope would drop it straight down, past the guide line.
+		var more := length + clampf((p.y - tall - ring.y) * 1.5, WINCH_TOUCH, WINCH) * dt
+		length = clampf(p.distance_to(anchor) + 0.2, length, minf(more, ROPE_MOST))
 
 
-## Over the ring, and even the whole rope does not reach the ground: the player must come down.
+## The load stands in the ring, on the ring's own surface: what a set-down asks.
+func stands_on(ring: Vector3, ring_r: float) -> bool:
+	return attached and resting and Vector2(p.x - ring.x, p.z - ring.z).length() <= ring_r \
+			and absf(p.y - tall - ring.y) <= RING_STEP
+
+
+## Lowering, but even the whole rope does not reach the ring: the player must come down.
 func too_high(anchor: Vector3, ring: Vector3) -> bool:
-	return anchor.y - ring.y - tall > ROPE_MOST
+	return lowering and anchor.y - ring.y - tall > ROPE_MOST
 
 
-## The floor under the hanging load: the top of whatever is there (ground, deck, roof), or the ground
-## where that top is a wall (`is_wall`).
-func _floor(anchor: Vector3) -> float:
-	if map == null:
-		return 0.0
-	var top: float = map.top_height(p.x, p.z, 1.2)
-	return map.ground_height(p.x, p.z) if is_wall(top, anchor.y, tall, length - ROPE) else top
+## The top of whatever is under the load at `at`.
+func _top(at: Vector3) -> float:
+	return map.top_height(at.x, at.z, 1.2) if map != null else 0.0
 
 
 ## Where the load's foot is, turned to `yaw` and tilted `lean` (0..1) of the way to the rope.

@@ -464,6 +464,18 @@ func grounded() -> Array:
 	return []
 
 
+## Why the helicopter may not land: [Polish, English] from the run whose load hangs under it, [] with none.
+func load_words() -> Array:
+	var a := current()
+	return a.load_words() if a != null else []
+
+
+## The run on now waits for the player to take the helicopter.
+func needs_heli() -> bool:
+	var a := current()
+	return a != null and a.needs_heli()
+
+
 ## One of the side jobs is on (an activity with `is_job`: from its order or request taken to the
 ## close of its result card). A job's request card that leaves the player free is not "on".
 func job_on() -> bool:
