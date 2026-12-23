@@ -5393,326 +5393,6 @@ func _orly_tower(c: Vector2, side: float, g: float, ring: PackedVector2Array) ->
 				Vector3(root.x, y + 1.55, root.y), n, ORLY_BRONZE)
 
 
-# --- Hotel Warszawa (the 1933 Prudential) -------------------------------------------------------
-
-## City inventory item 4 (2026-11-02; spec docs/landmarks/specs/hotel_warszawa.md, from the Mac's
-## photos and orthophoto in refs/hotel_warszawa). Marcin Weinfeld's stone tower on Plac
-## Powstańców: a wide shaft of eight full-height pilasters and seven columns of small deep
-## windows, a heavy cornice, a set-back two-storey crown with masts, a low two-storey base with a
-## three-opening portal under the word WARSZAWA, and two six-storey wings flush with the front.
-## Behind it a U of 25 m wings round a low glass-roofed hall. Local frame: u along the front
-## (north, towards Świętokrzyska), v out of the front (east, onto the square); the shaft's front
-## is v = 0, the outline's parts (centrum.json) give every rectangle below.
-const HW_O := Vector2(-770.5, -190.0)
-const HW_A := Vector2(-0.33035, -0.94386)   # along the front, south to north
-const HW_SHAFT := Rect2(-10.5, -15.6, 21.7, 15.6)   # u0, v0, width, depth (part 3482)
-const HW_CROWN := Rect2(-8.0, -14.4, 17.2, 13.0)    # the set-back crown box (part 3483)
-const HW_WING_N := Rect2(11.2, -5.5, 6.1, 6.4)      # the front wings (parts 11860, 11865)
-const HW_WING_S := Rect2(-16.5, -5.0, 6.0, 5.6)
-const HW_COURT := Rect2(-8.6, -47.4, 11.8, 31.8)    # the low hall in the middle (part 11857)
-const HW_BASE_TOP := 8.6     # the ground floor (5 m) and the low base storey
-const HW_STOREY := 3.8
-const HW_ROWS := 12          # the shaft's storeys over the base
-const HW_CORNICE := 54.2     # HW_BASE_TOP + 12 storeys
-const HW_CROWN_TOP := 66.2
-const HW_BACK := 25.0
-const HW_STONE := Color("#dccaa6")
-const HW_PIER := Color("#ebdfc4")
-const HW_SHADE := Color("#cdbd9e")
-const HW_GLASS := Color("#5f7079")
-const HW_DARK := Color("#3c3733")
-const HW_COPPER := Color("#a5583f")
-const HW_ROOF := Color("#55504a")
-const HW_MEMBRANE := Color("#cfcbc4")
-const HW_HALL_GLASS := Color("#7f9faf")
-const HW_GLOW := Color("#dcc59a")    # the pilasters' and cornices' floodlight strips (M_LAMP)
-const HW_LETTERS := Color(0.45, 0.43, 0.4)
-
-
-func _find_hotel_warszawa() -> void:
-	var q := _landmark("Hotel Warszawa")
-	if q.size() < 3:
-		return
-	_add_site("hotel_warszawa", [_largest(Geometry2D.offset_polygon(q, 1.5, Geometry2D.JOIN_MITER))])
-	if not sites.is_empty() and sites[-1]["key"] == "hotel_warszawa":
-		sites[-1]["ring"] = _simplify(q, 0.3)
-
-
-## Punched windows on one local face: the face runs along u (dir 1) at v = `v` facing +v (or −v
-## with out = −1), or along v at u = `v` facing ±u when `side`; `cols` centres, `rows` sill
-## heights over the ground, each pane w × h, 7 cm proud.
-func _hw_panes(side: bool, at: float, out: float, cols: Array, rows: Array, w: float, h: float, col: Color) -> void:
-	var keep := _mode
-	_mode = M_GLASS
-	var n := _b * out if not side else _a * out
-	for c: float in cols:
-		for y0: float in rows:
-			var p0: Vector2
-			var p1: Vector2
-			if side:
-				p0 = _w(at + out * 0.07, c - w * 0.5)
-				p1 = _w(at + out * 0.07, c + w * 0.5)
-			else:
-				p0 = _w(c - w * 0.5, at + out * 0.07)
-				p1 = _w(c + w * 0.5, at + out * 0.07)
-			_wall(p0, p1, _g + y0, _g + y0 + h, n, col, c * 3.0)
-	_mode = keep
-
-
-func _build_hotel_warszawa(site: Dictionary) -> void:
-	var ring: PackedVector2Array = site["ring"]
-	_o = HW_O
-	_a = HW_A
-	_b = Vector2(-_a.y, _a.x)   # east, onto the square
-	_g = _ground_under(ring)
-	var g := _g
-	var none := Color(0, 0, 0, 0)
-	var s := HW_SHAFT
-	var u0 := s.position.x
-	var u1 := s.position.x + s.size.x
-	var vb := s.position.y
-	# Windows first (7 cm proud), so the walls behind them stay whole.
-	var rows := []
-	for r in HW_ROWS:
-		rows.append(HW_BASE_TOP + 0.9 + HW_STOREY * r)
-	var high := []   # the rows over the back wings' roofs (the side and back faces)
-	for y: float in rows:
-		if y > HW_BACK + 0.3:
-			high.append(y)
-	var front_cols := _spread(u0, u1, 7)
-	_hw_panes(false, 0.0, 1.0, front_cols, rows, 1.4, 1.8, HW_GLASS)
-	_hw_panes(false, 0.0, 1.0, front_cols, [5.7], 1.3, 1.6, HW_GLASS)   # the base storey's small row
-	_hw_panes(false, vb, -1.0, front_cols, high, 1.4, 1.8, HW_GLASS)
-	_hw_panes(true, u1, 1.0, _spread(vb, 0.0, 6), high, 1.4, 1.8, HW_GLASS)
-	_hw_panes(true, u0, -1.0, _spread(vb, 0.0, 6), high, 1.4, 1.8, HW_GLASS)
-	# The shaft.
-	_prism(_lrect(s), g - 0.6, g + HW_CORNICE, HW_STONE, none, M_STONE)
-	# The eight front pilasters (0.6 m wide, 0.3 m proud), base to cornice, each with a floodlight
-	# strip down its face; the doubled strips at the corners on the sides.
-	var pitch := s.size.x / 7.0
-	for k in 8:
-		var u := u0 + pitch * k
-		_lbox(u, 0.2, 0.45, 0.2, g + HW_BASE_TOP - 3.6, g + HW_CORNICE, HW_PIER, M_STONE, HW_PIER)
-		_hw_glow_strip(Vector2(u, 0.42), Vector2(0.0, 1.0), g + HW_BASE_TOP, g + HW_CORNICE - 0.4)
-	for side: float in [-1.0, 1.0]:
-		var uf := u1 if side > 0.0 else u0
-		for k in 7:
-			var v := vb + s.size.y * k / 6.0
-			_lbox(uf + side * 0.15, v, 0.15, 0.3, g + HW_BACK, g + HW_CORNICE, HW_PIER, M_STONE, HW_PIER)
-	# The string course over the base, the heavy cornice and its lit edge. F's look check
-	# (2026-11-03): the cornice projects clearly, so it steps out twice (a fascia, then the slab
-	# 1.5 m proud) over a dark shadow line under the slab.
-	_prism(_lrect(s, 0.32), g + HW_BASE_TOP - 0.25, g + HW_BASE_TOP + 0.2, HW_SHADE, HW_SHADE, M_STONE, M_STONE)
-	_hw_cornice(s, g + HW_CORNICE, 1.5, 1.6)
-	_mode = M_LAMP
-	_prism(_lrect(s, 1.58), g + HW_CORNICE + 1.35, g + HW_CORNICE + 1.55, HW_GLOW, none, M_LAMP)
-	_mode = M_STONE
-	# The crown: two storeys of five bays between six pilasters, an attic, the top cornice.
-	var c := HW_CROWN
-	var cy := HW_CORNICE + 1.6
-	var crows := [cy + 1.0, cy + 4.8]
-	var cc := _spread(c.position.x, c.position.x + c.size.x, 5)
-	var cv := _spread(c.position.y, c.position.y + c.size.y, 4)
-	_hw_panes(false, c.position.y + c.size.y, 1.0, cc, crows, 1.4, 1.9, HW_GLASS)
-	_hw_panes(false, c.position.y, -1.0, cc, crows, 1.4, 1.9, HW_GLASS)
-	_hw_panes(true, c.position.x + c.size.x, 1.0, cv, crows, 1.4, 1.9, HW_GLASS)
-	_hw_panes(true, c.position.x, -1.0, cv, crows, 1.4, 1.9, HW_GLASS)
-	_prism(_lrect(c), g + cy, g + HW_CROWN_TOP, HW_STONE, none, M_STONE)
-	var cf := c.position.y + c.size.y
-	for k in 6:
-		var u := c.position.x + c.size.x * k / 5.0
-		_lbox(u, cf + 0.12, 0.28, 0.12, g + cy, g + HW_CROWN_TOP, HW_PIER, M_STONE, HW_PIER)
-		_hw_glow_strip(Vector2(u, cf + 0.31), Vector2(0.0, 1.0), g + cy + 0.3, g + HW_CROWN_TOP - 0.3)
-	_hw_cornice(c, g + HW_CROWN_TOP, 1.1, 1.2)
-	_prism(_lrect(c, 1.18), g + HW_CROWN_TOP + 0.95, g + HW_CROWN_TOP + 1.15, HW_GLOW, none, M_LAMP)
-	_mode = M_STONE
-	# The roof: the lift head, two white masts and the flagpole with the white-and-red flag.
-	var top := g + HW_CROWN_TOP + 1.2
-	_lbox(2.5, -9.0, 2.2, 1.8, top, top + 2.6, HW_SHADE, M_STONE, HW_ROOF)
-	for m: Vector2 in [Vector2(-5.5, -4.0), Vector2(6.5, -12.0)]:
-		var p := _w(m.x, m.y)
-		_beam(Vector3(p.x, top, p.y), Vector3(p.x, top + 8.0, p.y), 0.22, Color("#e6e6e2"))
-	var fp := _w(0.6, -2.6)
-	_beam(Vector3(fp.x, top, fp.y), Vector3(fp.x, top + 6.5, fp.y), 0.12, Color("#e6e6e2"))
-	_hw_flag(fp, top + 5.0, 2.4)
-	# The two front wings, six storeys, one column of tall narrow windows by their outer edges.
-	# F's look check (2026-11-03): the wings and the shaft stand on one stone base. The wings rise
-	# to the back wings' height (one mass with them, no step), and a granite plinth, the ground
-	# floor's stone band and its string course run unbroken across the whole front, wings and
-	# shaft; each wing's top cornice turns the corner onto its side.
-	var fu0 := HW_WING_S.position.x
-	var fu1 := HW_WING_N.position.x + HW_WING_N.size.x
-	var fv := 1.0
-	_lbox((fu0 + fu1) * 0.5, fv * 0.5 - 0.05, (fu1 - fu0) * 0.5 + 0.15, fv * 0.5 + 0.05, g - 0.6, g + 0.9,
-			Color("#b9b09f"), M_STONE, Color("#c4bba9"))
-	for side: Array in [[fu0, -10.5], [11.2, fu1]]:
-		# The ground floor's stone face over each wing up to the string course, flush with the
-		# portal's frame, and the course itself, both carried across the joint into the shaft.
-		var su0: float = side[0]
-		var su1: float = side[1]
-		_lbox((su0 + su1) * 0.5, fv * 0.5, (su1 - su0) * 0.5 + 0.6, fv * 0.5, g + 0.9, g + 5.2, HW_PIER, M_STONE, HW_SHADE)
-	_lbox((fu0 + fu1) * 0.5, fv * 0.5 + 0.1, (fu1 - fu0) * 0.5 + 0.2, fv * 0.5 + 0.1, g + 5.2, g + 5.65, HW_SHADE,
-			M_STONE, HW_SHADE.darkened(0.05))
-	for w: Rect2 in [HW_WING_N, HW_WING_S]:
-		var outer := w.position.x + w.size.x - 1.6 if w.position.x > 0.0 else w.position.x + 1.6
-		var wf := w.position.y + w.size.y
-		var tall := []
-		for k in 4:
-			tall.append(HW_BASE_TOP + 0.6 + HW_STOREY * k)
-		_hw_panes(false, wf, 1.0, [outer], tall, 1.1, 2.6, HW_GLASS)
-		_hw_panes(false, 1.0, 1.0, [outer], [1.4], 1.6, 3.0, HW_GLASS)   # on the base's stone face
-		_prism(_lrect(w), g - 0.6, g + HW_BACK, HW_STONE, HW_MEMBRANE, M_STONE, M_STONE)
-		_prism(_lrect(w, 0.35), g + HW_BACK - 0.7, g + HW_BACK, HW_PIER, none, M_STONE)
-		_parapet(_lrect(w, 0.35), g + HW_BACK, 0.45, HW_SHADE)
-	# The portal: a stone frame proud of the base with three openings, each in a darker reveal,
-	# under a projecting cornice slab with its shadow line, WARSZAWA cut over it, a copper door
-	# either side, the shop-tall ground-floor windows beyond (F's look check: refine the portal).
-	var pf := 1.3
-	_mode = M_STONE
-	for op: Vector3 in [Vector3(0.4, 1.6, 4.2), Vector3(-3.0, 0.8, 3.5), Vector3(3.8, 0.8, 3.5)]:
-		_wall(_w(op.x - op.y - 0.25, pf + 0.03), _w(op.x + op.y + 0.25, pf + 0.03), g, g + op.z + 0.25, _b, HW_SHADE.darkened(0.25))
-		_wall(_w(op.x - op.y, pf + 0.07), _w(op.x + op.y, pf + 0.07), g, g + op.z, _b, HW_DARK)
-	_lbox(0.4, pf * 0.5, 4.7, pf * 0.5, g - 0.6, g + 5.0, HW_PIER, M_STONE, HW_SHADE)
-	_lbox(0.4, pf * 0.5 + 0.25, 5.1, pf * 0.5 + 0.25, g + 5.0, g + 5.5, HW_PIER, M_STONE, HW_SHADE)
-	_wall(_w(-4.7, pf + 0.52), _w(5.5, pf + 0.52), g + 4.86, g + 5.0, _b, HW_DARK.lightened(0.15))
-	# F's photos (2026-11-08): the end doors are tall copper-framed panels (about 2.3 m wide and 5 m
-	# high, the 2018 restoration) around a dark glass door with a bronze handle, and the centre
-	# opening holds a slim copper door with a lit slit.
-	for d: float in [-6.6, 7.6]:
-		_wall(_w(d - 1.15, 0.08), _w(d + 1.15, 0.08), g, g + 5.0, _b, HW_COPPER)
-		_wall(_w(d - 0.7, 0.14), _w(d + 0.7, 0.14), g, g + 3.4, _b, HW_DARK)
-		_wall(_w(d - 0.05, 0.17), _w(d + 0.05, 0.17), g + 0.9, g + 2.1, _b, HW_COPPER.lightened(0.3))
-	_wall(_w(-0.2, pf + 0.1), _w(1.0, pf + 0.1), g, g + 3.9, _b, HW_COPPER)
-	_mode = M_LAMP
-	_wall(_w(0.3, pf + 0.13), _w(0.5, pf + 0.13), g + 0.6, g + 3.4, _b, HW_GLOW)
-	_mode = M_STONE
-	_hw_panes(false, 0.0, 1.0, [-8.9, 9.7], [0.9], 1.8, 3.4, HW_GLASS)
-	var scale := 0.42 / (Neon.ROW_H * Neon.PIXEL)
-	var mid := _w(0.4, pf + 0.1)
-	signs.append(["WARSZAWA", Vector3(mid.x, g + 4.55, mid.y), Vector3(_b.x, 0.0, _b.y), scale, HW_LETTERS])
-	# A granite step before the portal and three flagpoles on the square, north of it.
-	_lbox(0.4, pf + 1.2, 6.0, 1.2, g - 0.3, g + 0.14, Color("#bdb6a8"), M_STONE, Color("#c9c2b3"))
-	for k in 3:
-		var p := _w(12.5 + 1.6 * k, 4.0)
-		_beam(Vector3(p.x, g, p.y), Vector3(p.x, g + 9.0, p.y), 0.12, Color("#e6e6e2"))
-		_hw_flag(p, g + 7.6, 1.25)
-	# Behind: the U of 25 m wings (Świętokrzyska's, the west end, the south one) round the low hall.
-	var back := PackedVector2Array()
-	for q: Vector2 in [Vector2(-16.1, -5.0), Vector2(-10.5, -5.0), Vector2(-10.5, -15.6), Vector2(-8.6, -15.6),
-			Vector2(-8.6, -47.4), Vector2(3.2, -47.4), Vector2(3.2, -15.6), Vector2(11.2, -15.6), Vector2(11.2, -5.5),
-			Vector2(17.4, -5.5), Vector2(18.8, -54.4), Vector2(-16.1, -54.5)]:
-		back.append(_w(q.x, q.y))
-	var back_rows := []
-	for k in 6:
-		back_rows.append(3.6 + 3.6 * k)
-	_hw_back_panes(back, back_rows)
-	_prism(back, g - 0.6, g + HW_BACK, HW_STONE, HW_MEMBRANE, M_STONE, M_STONE)
-	_parapet(back, g + HW_BACK, 0.5, HW_SHADE)
-	for h: Vector2 in [Vector2(14.5, -20.0), Vector2(14.5, -32.0), Vector2(-12.5, -26.0), Vector2(-3.0, -51.0)]:
-		var hp := _w(h.x, h.y)
-		_prism(_circle(hp, 0.9, 8), g + HW_BACK, g + HW_BACK + 1.3, Color("#9a9a96"), Color("#7d7d79"), M_STONE, M_STONE)
-	# The hall: low stone walls under a glass ridge roof.
-	var ct := HW_COURT
-	_prism(_lrect(ct), g - 0.6, g + 7.5, HW_SHADE, none, M_STONE)
-	var cu0 := ct.position.x
-	var cu1 := ct.position.x + ct.size.x
-	var cm := (cu0 + cu1) * 0.5
-	var v0 := ct.position.y
-	var v1 := ct.position.y + ct.size.y
-	for half: Array in [[cu0, cm], [cu1, cm]]:
-		var ea: Vector2 = _w(half[0], v0)
-		var eb: Vector2 = _w(half[0], v1)
-		var ra: Vector2 = _w(half[1], v0)
-		var rb: Vector2 = _w(half[1], v1)
-		# The slope rises towards the ridge: its normal leans back the other way.
-		var lean := -1.0 if half[0] < cm else 1.0
-		var up := Vector3(_a.x * lean * 0.3, 1.0, _a.y * lean * 0.3).normalized()
-		_mode = M_GLASS_ROOF
-		_quad(Vector3(ea.x, g + 7.5, ea.y), Vector3(eb.x, g + 7.5, eb.y), Vector3(rb.x, g + 9.3, rb.y),
-				Vector3(ra.x, g + 9.3, ra.y), up, HW_HALL_GLASS)
-	# The hall roof's two gable ends.
-	_mode = M_STONE
-	for v: float in [v0, v1]:
-		var l := _w(cu0, v)
-		var r := _w(cu1, v)
-		var m := _w(cm, v)
-		var nv := -_b if v == v0 else _b
-		_tri(Vector3(l.x, g + 7.5, l.y), Vector3(r.x, g + 7.5, r.y), Vector3(m.x, g + 9.3, m.y), Vector3(nv.x, 0.0, nv.y), HW_SHADE,
-				Vector2(-1, -1), Vector2(-1, -1), Vector2(-1, -1), -1.0)
-	_mode = M_STONE
-	_collide(ring)
-
-
-## A projecting stone cornice round a local rectangle at y: a fascia half out, then the slab
-## `out` m proud and `h` tall, a dark shadow line under the slab's lip so it reads from the street.
-func _hw_cornice(r: Rect2, y: float, out: float, h: float) -> void:
-	var none := Color(0, 0, 0, 0)
-	_prism(_lrect(r, out * 0.45), y, y + h * 0.4, HW_SHADE, none, M_STONE)
-	_prism(_lrect(r, out), y + h * 0.4, y + h, HW_PIER, HW_SHADE, M_STONE, M_STONE)
-	_prism(_lrect(r, out - 0.05), y + h * 0.4 - 0.18, y + h * 0.4, HW_DARK.lightened(0.2), none, M_STONE)
-	_mode = M_STONE
-
-
-## A floodlight strip (M_LAMP) down a pilaster's face: 0.3 m wide at local `at`, facing `out`.
-func _hw_glow_strip(at: Vector2, out: Vector2, y0: float, y1: float) -> void:
-	var keep := _mode
-	_mode = M_LAMP
-	var n := _a * out.x + _b * out.y
-	var t := Vector2(-n.y, n.x)
-	var c := _w(at.x, at.y)
-	_wall(c - t * 0.15, c + t * 0.15, y0, y1, n, HW_GLOW)
-	_mode = keep
-
-
-## A small white-over-red flag off a pole at `p`, its top at `y`.
-func _hw_flag(p: Vector2, y: float, flen: float) -> void:
-	var keep := _mode
-	_mode = M_STONE
-	var d := _a
-	var n := Vector3(_b.x, 0.0, _b.y)
-	var q := p + d * flen
-	var h := flen * 0.32
-	_quad(Vector3(p.x, y, p.y), Vector3(q.x, y, q.y), Vector3(q.x, y - h, q.y), Vector3(p.x, y - h, p.y), n, Color("#f2f2ee"))
-	_quad(Vector3(p.x, y - h, p.y), Vector3(q.x, y - h, q.y), Vector3(q.x, y - 2.0 * h, q.y), Vector3(p.x, y - 2.0 * h, p.y), n,
-			Color("#c8203a"))
-	_mode = keep
-
-
-## Rows of small windows round the back wings' ring, on every edge that faces the street or the
-## hall (an edge against the shaft or a front wing is skipped; over the hall, from its roof up).
-func _hw_back_panes(back: PackedVector2Array, rows: Array) -> void:
-	var keep := _mode
-	_mode = M_GLASS
-	var hidden := [_lrect(HW_SHAFT, 0.5), _lrect(HW_WING_N, 0.5), _lrect(HW_WING_S, 0.5)]
-	var hall := _lrect(HW_COURT, 0.5)
-	var along := 0.0
-	for i in back.size():
-		var a := back[i]
-		var b := back[(i + 1) % back.size()]
-		var length := a.distance_to(b)
-		var e := (b - a) / length
-		var out := _out(back, a, b)
-		var probe := (a + b) * 0.5 + out * 1.0
-		var skip := false
-		for r: PackedVector2Array in hidden:
-			if Geometry2D.is_point_in_polygon(probe, r):
-				skip = true
-		var n := floori((length - 1.0) / 3.2)
-		if skip or n < 1:
-			along += length
-			continue
-		var over_hall := Geometry2D.is_point_in_polygon(probe, hall)
-		var t0 := (length - n * 3.2) * 0.5 + 1.6
-		for k in n:
-			var p := a + e * (t0 + k * 3.2) + out * 0.07
-			for y0: float in rows:
-				if over_hall and y0 < 8.2:
-					continue
-				_wall(p - e * 0.65, p + e * 0.65, _g + y0, _g + y0 + 1.8, out, HW_GLASS, along + t0 + k * 3.2)
-		along += length
-	_mode = keep
-
-
 # --- Cedet (the 1951 Central Department Store) --------------------------------------------------
 
 ## City inventory item 4 (2026-11-02; spec docs/landmarks/specs/cedet.md, from the Mac's photos and
@@ -12079,6 +11759,11 @@ func _nbp_centrala_roof(offices: PackedVector2Array) -> void:
 		Vector4(19.4, 17.0, 7.8, 10.0), Vector4(18.0, 111.0, 4.5, 14.4),
 		Vector4(74.9, 47.0, 6.5, 18.4),
 		Vector4(74.3, 113.9, 7.1, 12.0),
+		# The west range's plant, packed end to end on a pale deck (3D view top, the reel's frame).
+		Vector4(17.0, 123.6, 3.4, 3.0), Vector4(22.6, 122.8, 3.0, 4.2), Vector4(22.8, 101.0, 4.6, 6.0),
+		Vector4(16.6, 97.5, 3.6, 8.4), Vector4(20.0, 88.0, 7.4, 5.2), Vector4(17.2, 79.0, 4.0, 6.6),
+		Vector4(23.0, 76.5, 3.6, 9.0), Vector4(19.6, 65.0, 6.8, 7.6), Vector4(17.0, 54.0, 3.8, 6.4),
+		Vector4(22.8, 50.0, 4.0, 10.0), Vector4(18.6, 39.0, 5.6, 8.0), Vector4(22.6, 29.0, 3.8, 6.0),
 	]:
 		_lbox(plant.x, plant.y, plant.z * 0.5, plant.w * 0.5, deck, deck + 1.25,
 				NBP_CENTRALA_COPING, M_STONE, NBP_CENTRALA_ROOF.lightened(0.18))
@@ -12278,8 +11963,17 @@ func _nbp_centrala_courts() -> void:
 		var start: Vector2 = face[0]
 		var end: Vector2 = face[1]
 		var width := kit_front(_nbp_centrala_at(start.x, start.y), _nbp_centrala_at(end.x, end.y))
+		# Every court window is a pair of tall leaves in a pale frame (3D view h315 and the reel's frame).
+		var cols: Array = []
 		for run: Array in face[2]:
-			_nbp_centrala_punched_band(run[0], run[1], 1.05, 34.49, run[2], 8)
+			for k: int in run[2]:
+				var u := lerpf(run[0], run[1], (k + 0.5) / float(run[2]))
+				cols.append_array([u - 0.46, u + 0.46])
+		kit_panes(cols, NBP_CENTRALA_OFFICE_ROWS.map(func(sill: float) -> float: return _g + sill), 0.74, 2.3,
+				NBP_CENTRALA_GLASS, 0.06)
+		for sill: float in NBP_CENTRALA_OFFICE_ROWS:
+			for k in range(0, cols.size(), 2):
+				_kquad(cols[k] - 0.55, cols[k] + 1.47, _g + sill - 0.22, _g + sill - 0.06, 0.09, NBP_CENTRALA_COPING.lightened(0.25))
 		_nbp_centrala_punched_band(0.65, width - 0.65, 34.8, 36.06, 66, 1)
 		kit_shade(0.12, width - 0.12, _g + 34.8, 0.18, NBP_CENTRALA_WALL)
 		var divider: float = 51.0 if start.x == 26.5 else 61.5

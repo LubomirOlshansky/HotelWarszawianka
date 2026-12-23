@@ -1076,6 +1076,10 @@ func _find_street_fronts() -> void:
 				for c: Vector2 in [_centre(outline), box.get_center()]:
 					if not Geometry2D.is_point_in_polygon(c, outline):
 						probes.append(_circle(c, 0.65, 4))
+			# Houses that share one LoD2 building: the point the map asks about lies in neither outline
+			# (the ministry block on Jasna with its Moniuszki wing), so the set names it.
+			for at: Array in house.get("probes", []):
+				probes.append(_circle(Vector2(at[0], at[1]), 0.65, 4))
 			zone.append_array(probes)
 			_add_site(key, zone)
 			if not sites.is_empty() and sites[-1]["key"] == key:
@@ -1113,6 +1117,9 @@ func _sf_look(j: Dictionary) -> Dictionary:
 		look["roof_shape"] = str(j["roof_shape"])
 	if j.has("panel"):
 		look["panel"] = [Color(j["panel"][0]), int(j["panel"][1]), int(j["panel"][2])]
+	look["plant"] = bool(j.get("plant", true))
+	if j.has("skylight"):
+		look["skylight"] = [Vector2(j["skylight"][0], j["skylight"][1]), float(j["skylight"][2])]
 	if j.has("cuts"):
 		look["cuts"] = []
 		for c: Array in j["cuts"]:

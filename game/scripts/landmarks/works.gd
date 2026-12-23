@@ -860,7 +860,13 @@ const NBP_LEN := 133.24
 const NBP_RING := [Vector2(-703.2, -225.0), Vector2(-675.5, -234.3), Vector2(-671.1, -223.9), Vector2(-644.5, -151.7),
 		Vector2(-633.5, -115.6), Vector2(-630.9, -109.4), Vector2(-659.3, -99.2)]
 const NBP_TOP := 14.0
-const NBP_PANEL := Color("#4d4446")
+const NBP_PANEL := Color("#5a5250")
+const NBP_RUST := Color("#96603f")     # the vertical fins on the bands (the 2024 to 2027 rebuild)
+## the saw-tooth roof: along the front from, to, how many teeth; across it from, to (v)
+const NBP_SAW := Vector3(8.5, 121.5, 26)
+const NBP_SAW_V := Vector2(-21.0, -3.2)
+const NBP_SAW_SHEET := Color("#a4abb1")
+const NBP_SAW_GLASS := Color("#46566c")
 const NBP_JOINT := Color("#625a5c")
 const NBP_SHADOW := Color("#2f2a2b")
 const NBP_ROOF := Color("#6f7173")
@@ -911,12 +917,72 @@ func _build_nbp(_site: Dictionary) -> void:
 		for h: float in [5.6, 8.5, 11.3]:
 			_buw_face(p + out * 0.03, q + out * 0.03, gf + h - 0.14, gf + h, out, NBP_SHADOW)
 	_cap(ring, top, NBP_ROOF)
-	_ubox(2.0, 11.0, -22.0, -6.0, top, top + 2.2, NBP_ROOF.lightened(0.15))
-	_ubox(121.0, 130.0, -22.0, -6.0, top, top + 2.2, NBP_ROOF.lightened(0.15))
+	_nbp_saw_roof(top)
+	# Warecka's end (street photos): two glass storeys in light frames over a stone foot with slits
+	var e0: Vector2 = ring[n - 2]
+	var e1: Vector2 = ring[n - 1]
+	var eo := _out(ring, e0, e1)
+	_mode = M_GLASS
+	_buw_face(e0.lerp(e1, 0.05) + eo * 0.06, e0.lerp(e1, 0.95) + eo * 0.06, gf + 5.4, gf + 12.9, eo, NBP_GLASS)
+	_mode = M_STONE
+	_buw_face(e0 + eo * 0.06, e1 + eo * 0.06, lo, gf + 5.2, eo, NBP_STONE.darkened(0.12))
+	for h: float in [7.8, 10.3]:
+		_buw_face(e0.lerp(e1, 0.05) + eo * 0.09, e0.lerp(e1, 0.95) + eo * 0.09, gf + h - 0.05, gf + h + 0.05, eo, NBP_FRAME)
+	for k in 12:
+		var c := e0.lerp(e1, 0.09 + 0.82 * float(k) / 11.0) + eo * 0.09
+		var t := (e1 - e0).normalized() * 0.35
+		_buw_face(c - t, c + t, gf + 1.6, gf + 4.0, eo, NBP_SHADOW)
+	for k in 13:
+		var c := e0.lerp(e1, 0.05 + 0.9 * float(k) / 12.0) + eo * 0.09
+		var t := (e1 - e0).normalized() * 0.07
+		_buw_face(c - t, c + t, gf + 5.4, gf + 12.9, eo, NBP_FRAME)
 	_nbp_front(gf, lo)
 	_collide(ring)
 	_collide(_urect(0.0, NBP_LEN, -1.0, 0.5))
 	_collide(_urect(NBP_TERRACE.x, NBP_TERRACE.y, -1.0, 3.9))
+
+
+## The roof's rooflights (3D views h045 to h315): a row of teeth across the hall, each a ribbed
+## white sheet facing south and dark glass facing north, hipped at the back; behind them the low
+## service roof with its plant.
+func _nbp_saw_roof(top: float) -> void:
+	var pitch := (NBP_SAW.y - NBP_SAW.x) / NBP_SAW.z
+	var v0 := NBP_SAW_V.x
+	var v1 := NBP_SAW_V.y
+	var rise := 2.1
+	var at3 := func(u: float, v: float, y: float) -> Vector3:
+		var p := _w(u, v)
+		return Vector3(p.x, y, p.y)
+	var along := Vector3(_a.x, 0.0, _a.y)
+	var out := Vector3(_b.x, 0.0, _b.y)
+	var none := Vector2(-1, -1)
+	for k in int(NBP_SAW.z):
+		var u0 := NBP_SAW.x + pitch * k
+		var u1 := u0 + pitch
+		var ur := u0 + pitch * 0.5
+		var r0: Vector3 = at3.call(ur, v0 + 1.6, top + rise)
+		var r1: Vector3 = at3.call(ur, v1, top + rise)
+		var south := (along * rise + Vector3.UP * pitch * 0.5).normalized()
+		var north := (-along * rise + Vector3.UP * pitch * 0.5).normalized()
+		_mode = M_STONE
+		_quad(at3.call(u1, v0, top), at3.call(u1, v1, top), r1, r0, south, NBP_SAW_SHEET)
+		for j in 6:   # the sheet's darker ribs
+			var v := lerpf(v0 + 2.8, v1 - 1.2, j / 5.0)
+			var lift := south * 0.04
+			_quad(at3.call(u1, v - 0.11, top) + lift, at3.call(u1, v + 0.11, top) + lift, at3.call(ur, v + 0.11, top + rise) + lift,
+					at3.call(ur, v - 0.11, top + rise) + lift, south, NBP_SAW_GLASS.lightened(0.18))
+		_tri(at3.call(u0, v1, top), at3.call(u1, v1, top), r1, out, NBP_FRAME, none, none, none, -1.0)
+		_tri(at3.call(u0, v0, top), at3.call(u1, v0, top), r0, (-out * rise + Vector3.UP * 1.6).normalized(), NBP_SAW_SHEET,
+				none, none, none, -1.0)
+		_mode = M_GLASS
+		_quad(at3.call(u0, v0, top), at3.call(u0, v1, top), r1, r0, north, NBP_SAW_GLASS)
+	_mode = M_STONE
+	_ubox(NBP_SAW.x, NBP_SAW.y, v0 - 0.7, v0 - 0.2, top, top + 0.5, NBP_FRAME)
+	_ubox(66.0, 82.0, -29.0, v0 - 0.9, top, top + 1.7, NBP_WHITE.darkened(0.08))
+	for q: Vector3 in [Vector3(14.0, 7.0, 1.4), Vector3(26.0, 5.0, 1.0), Vector3(44.0, 8.0, 1.5), Vector3(92.0, 4.0, 1.1), Vector3(107.0, 6.0, 1.3)]:
+		_ubox(q.x, q.x + q.y, -26.4, -23.6, top, top + q.z, NBP_ROOF.lightened(0.3))
+	for k in 6:   # the small vents by the end on Warecka
+		_ubox(124.4 + 0.2 * k, 125.9 + 0.2 * k, -21.0 + 3.0 * k, -19.4 + 3.0 * k, top, top + 1.0, NBP_WHITE.darkened(0.15))
 
 
 ## The front on the square: the bands either side of the stair slot, the slot, the glass ground
@@ -1008,7 +1074,7 @@ func _nbp_front(gf: float, lo: float) -> void:
 
 
 ## One stretch of the panel bands (NBP_PROFILE) from u0 to u1, each band a shade lighter than the
-## one below (they catch more sky, T13-01), with a lighter seam every ~4 m.
+## one below (they catch more sky, T13-01), with a rust-coloured fin every ~2.8 m.
 func _nbp_bands(u0: float, u1: float, gf: float) -> void:
 	for k in NBP_PROFILE.size() - 1:
 		var p: Vector2 = NBP_PROFILE[k]
@@ -1024,7 +1090,7 @@ func _nbp_bands(u0: float, u1: float, gf: float) -> void:
 				Vector3(b0.x, gf + q.x, b0.y), n, NBP_PANEL.lightened(0.012 * (p.x - 5.6)) if tall > 0.01 else NBP_JOINT)
 		if tall < 1.0:
 			continue
-		var m := maxi(1, roundi((u1 - u0) / 4.2))
+		var m := maxi(1, roundi((u1 - u0) / 2.8))
 		for j in range(1, m):
 			var u := u0 + (u1 - u0) * float(j) / float(m)
 			var c0 := _w(u - 0.05, p.y + 0.03 * nl.x)
@@ -1033,7 +1099,7 @@ func _nbp_bands(u0: float, u1: float, gf: float) -> void:
 			var d1 := _w(u + 0.05, q.y + 0.03 * nl.x)
 			var h0 := gf + p.x + 0.03 * nl.y
 			var h1 := gf + q.x + 0.03 * nl.y
-			_quad(Vector3(c0.x, h0, c0.y), Vector3(c1.x, h0, c1.y), Vector3(d1.x, h1, d1.y), Vector3(d0.x, h1, d0.y), n, NBP_JOINT)
+			_quad(Vector3(c0.x, h0, c0.y), Vector3(c1.x, h0, c1.y), Vector3(d1.x, h1, d1.y), Vector3(d0.x, h1, d0.y), n, NBP_RUST)
 
 
 ## The bands' side at u, facing n (plan direction as a Vector3), from v `back` out to the profile.

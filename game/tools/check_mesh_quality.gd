@@ -358,8 +358,8 @@ const BUDGET := {
 	"ibis_styles": 1900,
 	"ibis_budget": 2200,
 	"sad_okregowy": 7000,
-	"nbp": 1000,  # 2026-11-16 from photos, the whole branch: the folded panel bands, the glass ground floor, the steps, the white wall with the eagle and NBP, the stair slot, planters
-	"nbp_centrala": 3000,  # 2026-11-29 from 3D Tiles, the whole head office (high U and crosswing, two courts, stone north front, glazed hall, Warecka link): 2984 tris; L2 plan in docs/landmarks/specs/nbp_centrala.md
+	"nbp": 1900,  # 2026-12-22 the saw-tooth roof (26 ribbed rooflights) and the glass end on Warecka added; 2026-11-16 from photos, the whole branch: the folded panel bands, the glass ground floor, the steps, the white wall with the eagle and NBP, the stair slot, planters
+	"nbp_centrala": 6200,  # 2026-12-22 480 court windows as pairs of leaves with sills in place of black skin squares, the west roof's plant: 5972 tris; 2026-11-29 from 3D Tiles, the whole head office (high U and crosswing, two courts, stone north front, glazed hall, Warecka link): 2984 tris; L2 plan in docs/landmarks/specs/nbp_centrala.md
 	"mostowski": 7000,  # the palace, portico and three open courts
 	"radisson_coll": 2800,  # Row 43 facade plan, Grzybowska 24.
 	"atelier": 2950,  # Row 43 facade plan, Bagno 2/6.
@@ -574,7 +574,8 @@ const BUDGET := {
 	"zamkowy_swieta": 13000,  # 2026-12-11 Plac Zamkowy's legends 2026: WARSZAWA letters, maze + golden fish, Golden Duck, Wars i Sawa frame, book, swan sleigh; 12 Dec the maze rebuilt from F's photo (~80 framed panels, lattice egg); ~11,300 tris
 	"wiecha_swieta": 27000,  # 2026-11-22 Pasaż Wiecha at Christmas (F's photos): 22 shooting stars on the masts, the gingerbread tunnel, the neon fir, bauble benches, two photo frames, LED curtains, 26,230 tris; +0 draw calls (one mesh)
 	"orly": 1600,
-	"hotel_warszawa": 2300,
+	"hotel_warszawa": 3300,  # 2026-12-22 stepped fins and sorted slabs on the stone sides, the glass court and the barrel roof behind: 3018 tris
+	"warecka_hotel": 700, "powstancow_pergola": 1700,
 	"cedet": 2300,
 	"polin": 450,
 	# Krakowskie Przedmieście and Plac Piłsudskiego from photos (2026-11-02)

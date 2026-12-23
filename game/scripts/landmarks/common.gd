@@ -1016,6 +1016,9 @@ func _serif_word(word: String, at: Vector3, right: Vector3, h: float, col: Color
 ##       "full" dressed windows with loggias or the balcony band, "windows" dressed windows only,
 ##       "stacks" the loggia stacks (or bands) alone on the tower skin. Every other face is the
 ##       punched-window tower skin with no parts (recipe: triangles go where the eye lands)
+##       "blank" a plain party wall with no window at all
+##   plant (optional): false leaves the flat roof without its long plant room
+##   skylight (optional): [x, z, half size]: a square glass pyramid on the flat roof (Warecka 11)
 ##   skin_over (optional): parts this tall or taller are all skin (a tower shaft)
 ##   panel (optional): [colour, first floor, last floor]: a field of another material (brick)
 ##       across the "full" fronts on those floors, behind the windows
@@ -1106,12 +1109,12 @@ func _mf_part(poly: PackedVector2Array, g: float, y0: float, top: float, look: D
 				style = f[1]
 		if top - g >= float(look.get("skin_over", INF)) or top - g < float(look.get("skin_under", 0.0)):
 			style = ""   # a tower shaft stays all skin, and so does a low podium
-		slope[i] = style != ""
+		slope[i] = style not in ["", "blank"]
 		var field := Vector2.ZERO   # the panel's band on this face (y from, y to)
-		if style != "" and width >= 2.6:
+		if style not in ["", "blank"] and width >= 2.6:
 			field = _mf_face(width, g, y0, top, look, style, bridged)
 		# Faces off the street carry no parts: the punched-window tower skin draws their floors.
-		_mode = M_STONE if style in ["full", "windows"] else M_SKIN + float(S_PUNCHED) / 16.0
+		_mode = M_STONE if style in ["full", "windows", "blank"] else M_SKIN + float(S_PUNCHED) / 16.0
 		var base := y0 - (0.0 if bridged else 0.4)
 		if field.y > field.x:
 			_wall(_w(0.0, 0.0), _w(width, 0.0), base, field.x, _b, wall)
@@ -1136,9 +1139,47 @@ func _mf_part(poly: PackedVector2Array, g: float, y0: float, top: float, look: D
 	if pitched:
 		return
 	_parapet(poly, top, 0.7, wall)
+	if look.has("skylight") and Geometry2D.is_point_in_polygon(look["skylight"][0], poly):
+		_mf_skylight(poly, look["skylight"][0], look["skylight"][1], top)
+	if not look.get("plant", true):
+		return
 	var plant := Geometry2D.offset_polygon(poly, -3.2)
 	if plant.size() == 1 and _area(plant[0]) > 30.0 and top - g >= 12.0:   # no plant room on a podium
 		_prism(_simplify(plant[0], 0.8), top, top + 2.6, wall.darkened(0.14), (look["roof"] as Color).darkened(0.1), M_STONE, M_STONE)
+
+
+## A square glass pyramid on a flat roof at `top`, set square to the part's longest wall: a pale
+## kerb, four panes a fifth as high as they are wide, pale ribs on the hips and across each pane.
+func _mf_skylight(poly: PackedVector2Array, at: Vector2, half: float, top: float) -> void:
+	var along := Vector2.RIGHT
+	var best := 0.0
+	for i in poly.size():
+		var d := poly[(i + 1) % poly.size()] - poly[i]
+		if d.length() > best:
+			best = d.length()
+			along = d.normalized()
+	var side := Vector2(-along.y, along.x)
+	var ring := PackedVector2Array()
+	for c: Vector2 in [Vector2(-1, -1), Vector2(1, -1), Vector2(1, 1), Vector2(-1, 1)]:
+		ring.append(at + (along * c.x + side * c.y) * half)
+	var pale := Color("#d9dcdb")
+	_mode = M_STONE
+	_prism(Geometry2D.offset_polygon(ring, 0.5, Geometry2D.JOIN_MITER)[0], top, top + 0.5, pale, pale, M_STONE, M_STONE)
+	var y := top + 0.55
+	var tip := Vector3(at.x, y + half * 0.4, at.y)
+	for i in 4:
+		var p := Vector3(ring[i].x, y, ring[i].y)
+		var q := Vector3(ring[(i + 1) % 4].x, y, ring[(i + 1) % 4].y)
+		var n := (q - p).cross(tip - p).normalized()
+		if n.y < 0.0:
+			n = -n
+		_mode = M_GLASS
+		_tri(p, q, tip, n, Color("#4f7597"), Vector2(-1, -1), Vector2(-1, -1), Vector2(-1, -1), -1.0)
+		_mode = M_STONE
+		_beam(p + Vector3.UP * 0.05, tip + Vector3.UP * 0.05, 0.14, pale)
+		for t: float in [0.33, 0.66]:
+			_beam(p.lerp(tip, t) + n * 0.05, q.lerp(tip, t) + n * 0.05, 0.09, pale)
+			_beam(p.lerp(q, t) + n * 0.05, tip.lerp(p.lerp(q, 0.5), 0.05) + n * 0.05, 0.09, pale)
 
 
 ## Sloped roof faces over `poly` from the eaves at `top` up `rise` m: every edge flagged in `slope`

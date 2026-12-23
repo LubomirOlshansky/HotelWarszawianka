@@ -69,7 +69,6 @@ gmach_chemii.md
 gwardii.md
 harczyk.md
 hortus.md
-hotel_warszawa.md
 instytut_techniki_cieplnej.md
 intraco.md
 jablkowscy.md
@@ -123,8 +122,6 @@ msn.md
 muzeum_etnograficzne.md
 muzeum_niepodleglosci.md
 narodzenia.md
-nbp.md
-nbp_centrala.md
 niecala7.md
 niepokalanego.md
 nik.md

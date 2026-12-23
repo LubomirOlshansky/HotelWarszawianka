@@ -36,7 +36,10 @@ The look's keys are `_mf_site`'s (game/scripts/landmarks/common.gd): wall, frame
 ground, unit, unit_w, bands, fronts [[dx, dz], "full" | "windows" | "stacks"], and optionally
 skin_over, skin_under, panel, cuts, rest, win [half width, height, sill], balc [bays of unit],
 balc_from, balc_to, balc_d, roof_shape ("flat" | "mansard"), roof_rise, roof_in, gate [half width,
-height to the springing] (an arched gateway in the middle of the street face). Standard library only.
+height to the springing] (an arched gateway in the middle of the street face), plant (false: no plant room),
+skylight [x, z, half size] (a glass pyramid on the flat roof). A front may also be "blank" (a party wall).
+A house may carry `probes` [[x, z]]: the middle of a LoD2 building it shares with nobody else's outline
+(two mapped houses, one LoD2 model), so that LoD2 building goes. Standard library only.
 """
 import json
 import math
@@ -184,7 +187,7 @@ def cmd_brief(args: dict) -> int:
 
 LOOK_KEYS = {"wall", "frame", "accent", "roof", "rail", "bars", "floor", "ground", "unit", "unit_w", "bands",
              "fronts", "skin_over", "skin_under", "panel", "cuts", "rest", "win", "balc", "balc_from", "balc_to",
-             "balc_d", "roof_shape", "roof_rise", "roof_in", "gate"}
+             "balc_d", "roof_shape", "roof_rise", "roof_in", "gate", "plant", "skylight"}
 
 
 def cmd_read(args: dict) -> int:

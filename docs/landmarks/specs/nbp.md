@@ -26,12 +26,25 @@ site does not touch it.
 
 ## 2. Massing (heights over the square in front of the steps)
 
-LoD2's footprint (GUGiK), simplified to seven corners: 133 m along the square, 29 to 31 m deep.
-The roof 14.0 m over the square (LoD2's roofs 24 to 28 m, the square at 11.3 m; OSM says 14),
-flat, with two plant rooms 2.2 m tall near the ends. The ground falls inside the block; the
-walls go down to the lowest ground under it.
+3D check: refs/nbp_hall/3dtiles/nbp_hall_top.png 2026-12-22
+
+The hall is being rebuilt (2024 to 2027): Google's view and the street photos show it before the
+works. The game shows it finished: the old form, which the project keeps, with its new skin.
+
+| volume | map | 3D view | verdict |
+| --- | --- | --- | --- |
+| Hall (footprint from LoD2, seven corners) | 14 m tag, 133 x 29 to 31 m | One low block along the square, the headquarters behind it | match: 14 m over the square, walls down to the lowest ground |
+| Roof | flat, LoD2 24 to 28 m | A saw-tooth of about 26 ribbed sheds across the hall, glass to the north, flat edges round it | fixed: 26 rooflights, u 8.5..121.5 (was a flat roof with two plant rooms) |
+| South end on Warecka | one straight wall | Two glass storeys in light frames over a stone foot with slits | fixed: was a blank dark wall |
 
 ## 3. Facade, base to top
+
+| side | faces | view | photo | hero | shows |
+| --- | --- | --- | --- | --- | --- |
+| West | Plac Powstańców Warszawy | 90 | refs/nbp_hall/street/map_304018611214571.jpg | yes | the steps, the stone plinth, the leaning bands |
+| South | Warecka | 0 | refs/warecka/street/map_4313572318674788.jpg | yes | two glass storeys over a stone foot with slits |
+| North | Świętokrzyska | 180 | refs/nbp_hall/street/map_603809444354659.jpg | no | the dark bands running on to the corner |
+| East | the headquarters' service slot | 270 | none (no street sees it; 3D view h270) | no | plain dark panels |
 
 - **Plinth** (u 0 to 26 and 84 to 133): rough stone 0.5 m proud of the wall line, to 3.0 m; over
   it the panels' dark foot to 5.6 m.
@@ -46,28 +59,41 @@ walls go down to the lowest ground under it.
   ~4 m; the band ends closed at both corners.
 - **Stair slot** (u 57 to 60.5): glass 1 m back from the wall line from 5.6 m to the roof, two
   mullions and two transoms; the bands' cheeks close it.
-- **Back and ends**: plain dark panels to the roof, a dark seam where each band would meet.
+- **South end**: two glass storeys in light frames over a stone foot with slits.
+- **Back and north end**: plain dark panels to the roof, a dark seam where each band would meet.
 
 ## 4. Roof
 
-Flat, grey gravel #6f7173; the two plant rooms a lighter grey; the bands' top rim lighter.
+Grey gravel #6f7173 round 26 saw-tooth rooflights: a ribbed sheet #a4abb1 sloping up to the south, dark
+glass #46566c in the steep side; the bands' top rim lighter.
 
 ## 5. Colour and material
 
-Panels #4d4446, seams and lips #625a5c, soffit and seams #2f2a2b, plinth stone #b9b2a5, granite
+Panels #5a5250 with rust-brown fins #96603f every ~2.8 m, seams and lips #625a5c, soffit and seams #2f2a2b, plinth stone #b9b2a5, granite
 #a9a7a1, glass #5d6f78 (M_GLASS), frames #c9cbc8, white wall #eeeeea, letters and eagle #8a8d90,
 planters #b08a5e with #6f8f4a trees. Everything M_STONE except the glass. No new material, no
 shader change (building.gdshader stays 501 of 505), no neon row.
 
-## 6. Ground and night
+## 6. Ground
 
-The car is stopped by the footprint, the plinth's strip and the steps with the terrace. At night
-the glass ground floor and the stair slot light as glass does; the panels stay dark.
+The car is stopped by the footprint, the plinth's strip and the steps with the terrace.
+
+## Night and hours
+
+Night check: no night photo (none found on Commons or Mapillary), family default
+Family: screens and shop glass
+Profile: skin
+
+| element | where | colour | hours | kit call |
+| --- | --- | --- | --- | --- |
+| lobby | the glass ground floor and the stair slot | warm white | all night | M_GLASS night glow |
+
+By day and in rain: the ribbed sheds flash in low sun; in rain the dark panels shine and the granite steps darken.
 
 ## 7. Detail level and budget
 
 L2 (a big public building on the square, seen from above at an angle). Its own triangles are
-823 triangles of its own, budget 1000 (check_mesh_quality BUDGET "nbp"); no draw call added.
+1653 triangles, budget 1900 (check_mesh_quality BUDGET "nbp"); no draw call added.
 
 ## 8. Parts table
 

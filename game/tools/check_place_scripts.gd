@@ -56,6 +56,9 @@ const KNOWN := {
 	"street_details": {"zfight": 7091, "float": 7},
 	"ratusz_hub": {"zfight": 271, "degenerate": 8, "float": 382},
 	"park_details": {"zfight": 2357, "float": 3602},
+	# 2026-12-23: the undersides of the sitting people (inside the chess stools and the lawn), the cafe sets'
+	# and bike stands' feet; the cradle hangs under the hotel's cornice, a landmark's, by design.
+	"plac_powstancow": {"zfight": 77, "float": 34},
 	"tamka": {"zfight": 364, "float": 20},
 	"towarowa22_life": {"zfight": 1206, "float": 1510},  # 2026-11-16: props.gd's cafe sets, benches and people (shared pieces: boxes that meet and stand on their feet) on the flat stub
 	"bulwar_food": {"zfight": 9},  # 2026-12-19 remodel: 9 coplanar triangle pairs left where the truck's hidden chassis, floor and wheel-arch boxes meet (under the body, not visible); 12 before

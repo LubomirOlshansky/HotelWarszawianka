@@ -11,7 +11,7 @@ long service slot. The separate dark regional branch occupies the square frontag
 
 ## 2. Massing
 
-3D check: refs/nbp_centrala/3dtiles/nbp_centrala_top.png 2026-11-29
+3D check: refs/nbp_hq/3dtiles/nbp_hq_top.png 2026-12-22
 
 Map survey: `python3 -I tools/massing_parts.py -720,-290,-485,-65 --heights`.
 The 41-vertex named office polygon has vertex mean (-602.8, -176.9), axis-aligned
@@ -35,6 +35,13 @@ south-southeast. Heights below are above the north frontage grade.
 | Parts at -530, -197, -542, -286 and -698, -74 | 4.3 m outbuilding or service tags | Small garden and street structures outside the bank fabric | not ours: separate outbuildings and service structures |
 
 ## 3. Facade, base to top
+
+| side | faces | view | photo | hero | shows |
+| --- | --- | --- | --- | --- | --- |
+| North | Świętokrzyska | 180 | refs/nbp_hq/street/map_1334207991718152.jpg | yes | the low grey stone base with its arch, the pale offices set back |
+| South | Warecka | 0 | refs/nbp_hq/street/map_735617414800926.jpg | yes | the tall stone-slab end and the low glazed link |
+| East | the garden | 270 | none (no street sees it; 3D view h270) | no | the low annex |
+| West | the regional branch's slot | 90 | none (no street sees it; 3D view h090) | no | the long office range over the branch's roof |
 
 The Świętokrzyska stone base has seven groups of three bays. Four arches
 occupy the centres of alternating groups, with small side doors. The two
@@ -64,8 +71,8 @@ office end walls themselves have five stair lights each.
 ## 4. Roof
 
 The light grey flat decks and narrow darker coping follow the north-up view.
-Four grouped plant boxes on the two high ranges and two low service runs
-simplify the roof detail. The compact south-court hall retains three round
+Rows of plant boxes stand on the two high ranges (twelve added on 2026-12-22,
+the reel camera looks straight down on the west one) with two low service runs. The compact south-court hall retains three round
 grey-glass roof lights. The shallow links sit below the parapets.
 
 ## 5. Colour and material
@@ -79,18 +86,29 @@ grey glass `#52636b` on the south-court roof lights. The shared material uses
 M_STONE, M_PANE and M_PAVILION. Repeating strips use the shared punched-window
 skin in the courts, in the east service slot and at the attic.
 
-## 6. Ground and night
+## 6. Ground
 
-Use terrain grade at the north doorway and extend the solid ranges below
-the local grade. Collision follows the individual solid blocks and the
-elevated links at their actual heights. Leave the courts and side slots open.
-Light the two centre entrances and group the main office face by floor.
-There are no residential balcony stacks.
+Use terrain grade at the north doorway and extend the solid ranges below the local grade. Collision
+follows the individual solid blocks and the elevated links at their actual heights. Leave the courts
+and side slots open.
+
+## Night and hours
+
+Night check: no night photo (none found on Commons or Mapillary), family default
+Family: floodlit stone
+Profile: skin
+
+| element | where | colour | hours | kit call |
+| --- | --- | --- | --- | --- |
+| lobby | the two centre arches on Świętokrzyska | warm white | all night | M_PAVILION |
+
+By day and in rain: the pale ends on Warecka catch the noon sun; in rain the grey base darkens.
 
 ## 7. Detail level and budget
 
-L2. Triangle budget 3000, set before the build. The mesh check measures
-2,984 triangles. The Świętokrzyska portals and upper stone sashes use the
+L2. Triangle budget 6200 (exception, 2026-12-22, one of the largest buildings of the start area: the courts' windows are now pairs of leaves with
+sills, and the roof has its plant; 3000 before). The mesh check measures 5,972 triangles; the
+table is the first build's. The Świętokrzyska portals and upper stone sashes use the
 dressed kit parts. Closely spaced office bays use flat panes on the main
 ranges and shared punched-window strips on the more repetitive court and
 attic runs. Simplified roof plant helps pay for the new lower rows, and

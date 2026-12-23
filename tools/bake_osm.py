@@ -679,6 +679,9 @@ def main(src, trees_src, dst, extras_src=None, more_src=None, corner_rules=None)
     # bollards are its road_objects.json `mlotek_carpark` rows, placed just below.
     import mlotek_carpark
     print("mlotek_carpark: " + mlotek_carpark.apply(out))
+    # Plac Powstańców Warszawy as finished in 2026: the maze's gravel and walks, its young trees.
+    import powstancow_square
+    print(powstancow_square.apply(out))
     # The river up to the quay wall at Bella Wiślana and the Patton steps (F 2026-12-11): OSM's bank
     # 3 m off the wall, a natural shore and a footway in between (map_builder SUNKEN `quay_water_*`).
     import quay_water

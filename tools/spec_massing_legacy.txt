@@ -59,7 +59,6 @@ generation_park_xz.md
 gwardii.md
 harczyk.md
 hortus.md
-hotel_warszawa.md
 jablkowscy.md
 jacek.md
 jarmark.md
@@ -105,7 +104,6 @@ moderna.md
 mpw.md
 msn.md
 narodzenia.md
-nbp.md
 niecala7.md
 niepokalanego.md
 nikidw.md
