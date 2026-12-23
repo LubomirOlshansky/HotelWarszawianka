@@ -16,4 +16,4 @@ Headless drives on the prebuilt city, High quality, Low traffic, 2 minutes each,
 
 At 11:00 Hoża stays at 0.50: the avalanche comes first and the scooter's fall that used to follow then waits for the beat.
 
-Script time of the road's owners on a Hoża drive with an avalanche (desktop CPU): mean 10 -> 16 µs, 95th percentile 44 -> 61 µs a frame. The search for a place: up to 1.7 ms for three positions per spot, now split over three ticks. One draw call while boxes lie in the street, none otherwise. The A56 number is owed with step 1's before build 23 is uploaded.
+Script time of the road's owners on a Hoża drive with an avalanche (desktop CPU): mean 10 -> 16 µs, 95th percentile 44 -> 61 µs a frame. The search for a place runs in single scheduler ticks half a second apart; the worst one on three Hoża drives (seeds 17, 43, 71 at 11:00) took 1.97 ms, the next 1.73 and 1.69. The boxes themselves (`loose_boxes.gd`): 0.4 µs a frame without a pile, 7 µs lying still, 39 µs falling, 50 µs while the car goes through (one frame reached 0.7 ms). One draw call while boxes lie in the street, none otherwise. The A56 number is owed with step 1's before build 23 is uploaded.
