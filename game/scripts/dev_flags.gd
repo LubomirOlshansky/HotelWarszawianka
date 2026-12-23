@@ -527,6 +527,8 @@ var film_rain := "-"
 var film_splash := "-"
 ## --film-riders: the close-up runners, cyclists, bikes and motorbikes (film_riders.gd) for reel takes.
 var film_riders := false
+## --film-cast: police, a taxi driver and a night crowd placed for reel takes (film_cast.gd, data/film_cast.json).
+var film_cast := false
 ## --snow-road=X (0..1): the roads this snowy for the run (weather.gd `snow`: the car's grip and
 ## tail swing, the snow trail, the town's traffic; F 2026-12-11), until the snow look sets it itself.
 var snow_road := -1.0
@@ -1155,6 +1157,8 @@ func parse_with(args: PackedStringArray) -> void:
 			film_splash = arg.trim_prefix("--film-splash").trim_prefix("=")
 		elif arg == "--film-riders":
 			film_riders = true
+		elif arg == "--film-cast":
+			film_cast = true
 		elif arg.begins_with("--wet-hold="):
 			var pair := arg.trim_prefix("--wet-hold=").split(",")
 			if pair.size() == 2 and pair[0].is_valid_float() and pair[1].is_valid_float():
