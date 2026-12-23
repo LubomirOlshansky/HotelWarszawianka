@@ -1,8 +1,8 @@
 diff --git a/game/shaders/post.gdshader b/game/shaders/post.gdshader
-index 212fff85..ecfb864c 100644
+index b9d40dd..1f102b0 100644
 --- a/game/shaders/post.gdshader
 +++ b/game/shaders/post.gdshader
-@@ -118,6 +118,41 @@ vec3 sky(vec2 uv, vec2 frag) {
+@@ -119,6 +119,53 @@ vec3 sky(vec2 uv, vec2 frag) {
  	return col;
  }
  
@@ -41,21 +41,35 @@ index 212fff85..ecfb864c 100644
 +	return col * (1.0 + (hash(frag) - 0.5) * 0.10);  // no bands in the dark
 +}
 +
++// What stands behind the city in a film: the clouds at night, the game's own sky by day. Both places
++// that draw the sky use it (the open sky and the lens's far haze), or the stars come back in the haze.
++vec3 film_sky(vec2 uv, vec2 frag, mat4 inv_projection, mat4 inv_view) {
++	vec3 plain = sky(uv, frag);
++	if (film_clouds <= 0.0 || lights_on <= 0.0) {
++		return plain;
++	}
++	vec4 far = inv_projection * vec4(uv * 2.0 - 1.0, 0.5, 1.0);
++	vec3 ray = normalize((inv_view * vec4(normalize(far.xyz / far.w), 0.0)).xyz);
++	return mix(plain, cloud_sky(ray, frag), film_clouds * lights_on);
++}
++
  vec3 view_pos(vec2 uv, mat4 inv_projection) {
  	vec4 v = inv_projection * vec4(uv * 2.0 - 1.0, texture(depth_tex, uv).r, 1.0);
  	return v.xyz / v.w;
-@@ -271,7 +306,13 @@ void fragment() {
+@@ -301,14 +348,14 @@ void fragment() {
  	}
  	if (sky_amount > 0.0 && texture(depth_tex, SCREEN_UV).r <= 0.0) {
  		// Nothing drawn here (reversed depth: the far plane is 0): the sky.
 -		col = mix(col, sky(SCREEN_UV, FRAGCOORD.xy), sky_amount);
-+		vec3 plain = sky(SCREEN_UV, FRAGCOORD.xy);
-+		if (film_clouds > 0.0 && lights_on > 0.0) {
-+			vec4 far = INV_PROJECTION_MATRIX * vec4(SCREEN_UV * 2.0 - 1.0, 0.5, 1.0);
-+			vec3 ray = normalize((INV_VIEW_MATRIX * vec4(normalize(far.xyz / far.w), 0.0)).xyz);
-+			plain = mix(plain, cloud_sky(ray, FRAGCOORD.xy), film_clouds * lights_on);
-+		}
-+		col = mix(col, plain, sky_amount);
++		col = mix(col, film_sky(SCREEN_UV, FRAGCOORD.xy, INV_PROJECTION_MATRIX, INV_VIEW_MATRIX), sky_amount);
  	}
  	col = mix(col, col * 0.32, edge * outline_strength);
+ 	if (lens) {
+ 		// The far half of what the lens sees fades into the sky, outlines and all.
+ 		vec4 end = INV_PROJECTION_MATRIX * vec4(0.0, 0.0, 0.0, 1.0);
+ 		float haze = smoothstep(0.45, 0.97, c * -end.w / end.z);
+-		col = mix(col, mix(edge_haze, sky(SCREEN_UV, FRAGCOORD.xy), sky_amount), haze);
++		col = mix(col, mix(edge_haze, film_sky(SCREEN_UV, FRAGCOORD.xy, INV_PROJECTION_MATRIX, INV_VIEW_MATRIX), sky_amount), haze);
+ 	}
  
+ 	if (g_rod > 0.0) {

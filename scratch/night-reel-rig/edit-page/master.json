@@ -116,16 +116,16 @@
   {
    "n": 17,
    "file": "Zbawiciela-laps-from-the-middle",
-   "place": "Plac Zbawiciela, PLAN C",
+   "place": "Plac Zbawiciela, PLAN C, turned round",
    "look": "new",
-   "cloud": "t204"
+   "cloud": "t204r"
   },
   {
    "n": 18,
    "file": "x08-Zbawiciela-ring-above",
-   "place": "Plac Zbawiciela from above",
+   "place": "Plac Zbawiciela from above, turned round",
    "look": "new",
-   "cloud": "e08"
+   "cloud": "e08r"
   },
   {
    "n": 19,
@@ -1174,7 +1174,7 @@
   {
    "at": 17.54,
    "n": 17,
-   "in": 4.55
+   "in": 3.9
   },
   {
    "at": 19.04,
@@ -1266,6 +1266,11 @@
    "i": 3,
    "n": 4,
    "in": 2.7
+  },
+  {
+   "i": 16,
+   "n": 17,
+   "in": 4.55
   }
  ],
  "palace": {
@@ -1273,7 +1278,7 @@
    {
     "at": 0,
     "n": 13,
-    "in": 2.2,
+    "in": 2.1,
     "sung": "sung line 1 starts here"
    },
    {
@@ -1351,7 +1356,7 @@
    {
     "at": 17.54,
     "n": 17,
-    "in": 4.55
+    "in": 3.9
    },
    {
     "at": 19.04,

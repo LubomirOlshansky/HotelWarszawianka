@@ -1258,5 +1258,52 @@
    }
   },
   "why": "perfect circle, camera turns against the car | turned round: counter-clockwise, in the inner lane (F 23 Dec: the old lap ran against the traffic)"
+ },
+ {
+  "name": "t072r",
+  "place": "Pod Gigantami, Ujazdowskie 24",
+  "angle": "F",
+  "wt": "v2",
+  "line": [
+   [
+    -14.65,
+    961.33
+   ],
+   [
+    -32.66,
+    845.3
+   ],
+   [
+    -40.68,
+    799.15
+   ],
+   [
+    -47.67,
+    769.2
+   ],
+   [
+    -53.64,
+    729.4
+   ],
+   [
+    -58.63,
+    689.52
+   ],
+   [
+    -62.63,
+    648.57
+   ]
+  ],
+  "speed": 10,
+  "start": 158,
+  "len": 4.5,
+  "cam": {
+   "mode": "chase",
+   "yaw": 152,
+   "pitch": -30,
+   "size": 48,
+   "lead": 2
+  },
+  "why": "1.2 m to the right: the old line ran on the middle line"
  }
 ]
