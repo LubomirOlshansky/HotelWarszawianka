@@ -160,6 +160,7 @@ func _physics_process(_delta: float) -> bool:
 		jumps += _entries()
 		print("check_drive: entries in %d ms" % (Time.get_ticks_msec() - t))
 		jumps += _roof_drive()
+		jumps += _kiosk_solid()
 		if not dump_path.is_empty():
 			var f := FileAccess.open(dump_path, FileAccess.WRITE)
 			f.store_string("\n".join(_dump) + "\n")
@@ -652,4 +653,22 @@ func _roof_drive() -> int:
 			bad += 1
 			print("  FINDING roof at (%.1f, %.1f) d %.0f: a car box meets a collider on Pawilon 512's roof  [--at=%.0f,%.0f]" % [x, z, d, x, z])
 	print("check_drive: roof: %d car boxes on and across Pawilon 512's roof, %d in collision" % [tests.size(), bad])
+	return bad
+
+
+# --- 5. the pavilion by Park Odkrywców (PR 1799 audit) -------------------------------------------
+
+## The kiosk at 441,-729 (OSM 10290, drawn from the outline since PR 1799) is solid: a car box centred
+## on the middle of each of its four walls meets a collider. A free box there is a finding (the car
+## would drive through the pavilion).
+func _kiosk_solid() -> int:
+	var bad := 0
+	var spots: Array = [Vector2(443.5, -725.4), Vector2(438.85, -727.1), Vector2(438.2, -732.0), Vector2(442.85, -730.3)]
+	for p: Vector2 in spots:
+		var q := _query_car
+		q.transform = Transform3D(Basis.IDENTITY, Vector3(p.x, map.terrain_height(p.x, p.y) + LIFT + CAR.y * 0.5, p.y))
+		if space.intersect_shape(q, 1).is_empty():
+			bad += 1
+			print("  FINDING kiosk at (%.1f, %.1f): a car box meets no collider on the pavilion's wall  [--at=%.0f,%.0f]" % [p.x, p.y, p.x, p.y])
+	print("check_drive: kiosk: %d car boxes on the pavilion's four walls, %d free" % [spots.size(), bad])
 	return bad

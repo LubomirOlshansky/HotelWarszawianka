@@ -143,6 +143,10 @@ const VIEW_AERIAL := 2
 ## the car (the north-up top kept losing where the car points: 0 of 7 players who tried it kept it).
 const VIEW_RISING := 3
 const VIEW_TOP_FOLLOW := 4
+## DEV → "Widok z ulicy (test)" (F 2026-12-22): the low chase behind the car and the driver's own view,
+## perspective lenses that eye_view.gd puts on after this camera's step (which goes on as VIEW_NORMAL).
+const VIEW_CHASE := 5
+const VIEW_CABIN := 6
 ## RISE_LOW 30 (F 2026-12-10: "standing we had 30, why 35?"): the classic angle at a crawl; was 35.
 const RISE_LOW := 30.0
 const RISE_HIGH := 50.0
@@ -247,6 +251,11 @@ func set_mode(view: int) -> bool:
 ## Whether the speed zoom follows the sight rule (the rising chase and DEV's top that follows).
 func sighted() -> bool:
 	return mode == VIEW_RISING or mode == VIEW_TOP_FOLLOW
+
+
+## Whether the view is one of eye_view.gd's street-level ones.
+func eyed() -> bool:
+	return mode == VIEW_CHASE or mode == VIEW_CABIN
 
 
 ## The camera's pitch this frame (main.gd's sign: minus degrees over the ground): the rising

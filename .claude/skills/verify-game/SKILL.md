@@ -10,8 +10,7 @@ argument-hint: "[--quick | --ios | --only=step,step]"
 
 - `pgrep -lx Godot`: if another Godot is running, someone may be measuring frame times.
   The script says so and goes on; don't start the full set beside a bench you were told about.
-- Know your scope: list the files you changed (no git yet: `find game tools docs -newer <marker>
-  -type f`; once the repo exists: `git status --short`). Unexpected files: stop and report.
+- Know your scope: list the files you changed (`git status --short`). Unexpected files: stop and report.
 
 ## 2. Run
 

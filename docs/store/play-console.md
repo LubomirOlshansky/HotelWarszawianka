@@ -135,6 +135,7 @@ Data types to tick, each **Collected** (not shared), **Processed ephemerally: no
 | --- | --- |
 | App activity → App interactions | sessions, jobs and races, districts and secrets found, setting changes |
 | App info and performance → Diagnostics | the frame-rate sample |
+| App info and performance → Crash logs | a launch or a session that ended without its end line: the loading stage, the seconds, left or lost, Android's own one-word reason (since `launch_lost`, build 23; no stack trace) |
 | Device or other IDs → Device or other IDs | the random install ID the SDK makes (no advertising ID) |
 
 Summary Play will show: "Data collected: App activity, App info and performance, Device or other
