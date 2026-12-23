@@ -1423,6 +1423,20 @@ func _roadblock() -> void:
 	_case("R01 direct L3", p._engaged.size() == 3 and gap >= 4.0,
 			"the direct chase gets just the two-car V, opening %.2f m" % gap)
 
+	# The V breaks up on screen: its two cars share one station, so the second waits for the first.
+	_fresh(true, _block_road(3, 3.25))
+	_block_approach(0)
+	p._place_roadblock()
+	traffic.screen = true
+	var arms: Array = p._engaged.duplicate()
+	for arm in arms:
+		p.dismiss(arm)
+	var one_out: bool = arms.size() == 2 and not arms[0].driver.parked and arms[1].driver.parked
+	arms[0].driver.s += Police.PULL_CLEAR + 1.0
+	p._pull_waiting()
+	_case("V pulls out one at a time", one_out and not arms[1].driver.parked,
+			"first out %s, second parked %s" % [not arms[0].driver.parked, arms[1].driver.parked])
+
 	_fresh(true, _block_road(3, 3.25))
 	_block_approach(0)
 	traffic.adds_before_failure = 1

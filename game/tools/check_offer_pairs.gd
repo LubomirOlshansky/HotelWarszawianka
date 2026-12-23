@@ -640,6 +640,17 @@ func _moment(row: String, m: Dictionary) -> void:
 		if c.has("def"):
 			c["def"]["at"] = c["at"]
 		await _clear()
+	if row == "a police chase":
+		# The dispatch key itself (main.gd `_primary`): not a button on a screen, so not in `buttons`.
+		await _begin_moment(m)
+		var before := _on()
+		cells += 1
+		for i in 2:
+			g._primary()
+			await _frames(2)
+		if _on() != before:
+			_fail("%s, M twice" % row, "%s became %s" % [before, _on()])
+		await _clear()
 	for name: String in buttons:
 		await _begin_moment(m)
 		if not m.has("enter") or StoryArc.number(columns[m["enter"]]["next"]) == 0:
