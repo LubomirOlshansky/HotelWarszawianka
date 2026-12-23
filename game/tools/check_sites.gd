@@ -219,7 +219,7 @@ const BUDGET := {
 		"hotel_kasztel": 400, "hotel_canaletto": 400, "hotel_starowka": 400, "polonia": 1450, "ujazdowski": 1650, "sobieski": 1500,
 		"palac_pod_blacha": 3650, "biblioteka_krolewska": 1150,
 		"zamek": 24500, "arkady": 2400, "kino_muranow": 16000, "intraco": 3000, "dekalog_estate": 18000, "inflancka_pools": 1000, "zamkowy": 8300,
-		"gpxz": 12000, "centrum_praha": 4000, "targowa33a": 3000, "rainbow_center": 2500, "pod_sowami": 3500,
+		"gpxz": 12000, "centrum_praha": 2300, "targowa33a": 3000, "rainbow_center": 2500, "pod_sowami": 3500,
 		"manufaktura_praska": 5000, "na_okrzei": 3500, "polskie_radio": 3000,
 		"dom_poselski": 5000, "stary_dom_poselski": 7000,
 		"rembielinskiego": 2800, "willa_raua": 2000, "dziewulskich": 1600, "pod_karczochem": 2800,
@@ -605,7 +605,7 @@ func _check_zones(marks, data: Dictionary) -> void:
 				or name in ["Metropoint Office", "Pauza Ochota", "Polityka"] \
 				or name in ["Ministerstwo Aktywów Państwowych", "Ministerstwo Cyfryzacji", "Ethos", "Nautilus"] \
 				or name == "Ministerstwo Funduszy i Polityki Regionalnej" \
-				or name in ["Zachęta", "Pałac Prezydencki", "DOSIR \"Prawy Brzeg\"", "Budynek A", "Torwar II"] \
+				or name in ["Zachęta", "Szpitalny Oddział Ratunkowy", "Pałac Prezydencki", "DOSIR \"Prawy Brzeg\"", "Budynek A", "Torwar II"] \
 				or name in ["Gmach Architektury", "Gmach Inżynierii Środowiska"] or architecture_garden \
 				or name in ["Gmach Mechaniki", "Gmach Lotniczy", "Gmach Nowy Lotniczy", "Gmach Aerodynamiki"] \
 				or name in ["Narodowe Centrum Sportu", "Warszawa Wschodnia (podmiejski)"] \
@@ -629,7 +629,7 @@ func _check_zones(marks, data: Dictionary) -> void:
 						or c.distance_to(Vector2(1955.45, -1874.95)) < 0.25)) \
 				or (name == "Kościół Świętej Trójcy" and Rect2(-880, -535, 50, 55).has_point(c))
 		var want_keep: bool = (name == "Krzyż Papieski") or (str(bld.get("kind", "")) == "garage" and Rect2(80, 260, 40, 25).has_point(c)) \
-				or name in ["Pałac Potockich", "Teatr Narodowy", "Szpitalny Oddział Ratunkowy", "Przychodnia przyszpitalna"] \
+				or name in ["Pałac Potockich", "Teatr Narodowy", "Przychodnia przyszpitalna"] \
 				or name in ["Budynek Starej Kotłowni", "Muzeum Politechniki Warszawskiej", "Biuro Legia Sekcja Strzelecka"] \
 				or c.distance_to(Vector2(986.0, 135.89)) < 0.25 \
 				or c.distance_to(Vector2(983.32, 118.45)) < 0.25 \
@@ -721,10 +721,10 @@ func _check_zones(marks, data: Dictionary) -> void:
 	if not aviation_cut:
 		problems.append("row 94: missing below-grade aviation cut")
 	# LoD2 uses each run's bounds centre, including the one across the hospital's curved street wall.
-	for at: Vector2 in [Vector2(803.17, -1771.39), Vector2(347.58, -1947.60)]:
+	for at: Vector2 in [Vector2(803.17, -1771.39), Vector2(347.58, -1947.60), Vector2(260.32, -1907.82)]:
 		if not marks.replaces(at):
 			problems.append("Praga: the LoD2 run at %s would stay" % at)
-	for at: Vector2 in [Vector2(858.58, -1752.24), Vector2(260.32, -1907.82),
+	for at: Vector2 in [Vector2(858.58, -1752.24),
 			Vector2(365.94, -1915.01), Vector2(376.35, -1903.09)]:
 		if marks.replaces(at):
 			problems.append("Praga: the neighbouring LoD2 run at %s would be dropped" % at)

@@ -1,118 +1,101 @@
 # Katedra św. Michała Archanioła i św. Floriana (Praga): spec
 
-Site key `florian` in `game/scripts/landmarks.gd` (`_build_florian`, `_fl_*`). Written 2026-11-02
-in a cloud thread from the Mac's photo report `docs/landmarks/photo-reports/st_florian.md` (three
-Commons photos: the west front by day, by night, the nave from afar; the GUGiK orthophoto) and the
-OpenStreetMap outline "Bazylika Katedralna Świętego Michała Archanioła i Świętego Floriana
-Męczennika" (towers mapped 75 m, the body 35 m). No LoD2 here (the GUGiK survey stops short of
-Praga). Values not in the report are marked *(photo check)*.
+Site key `florian` (`game/scripts/landmarks/florian.gd`, `_build_florian`, `_fl_*`). Rebuilt whole on
+2026-12-23 (F: the cathedral as a reel place); the first version of 2026-11-02 was read from three
+photos and had square towers with white corners, a big rose window and a bright orange-red brick that
+the real church does not have. Sources: Google 3D Tiles through eight orbits, four faces, the top and
+the game's own camera (`refs/florian/3dtiles/`), Mapillary (`refs/ml_cath/street/`), the Mac's photo
+report (`refs/st_florian/`). All local reference, never shipped.
 
 ## 1. Identity
 
-Praga's neo-Gothic cathedral (Józef Pius Dziekoński, 1888-1904; blown up in 1944, rebuilt
-1947-72). What makes a passer-by say its name: the **two square red-brick towers with tall green
-copper spires** (75 m to the gilt crosses, seen across the river from the Old Town), the white
-stone trim on red brick, the **gable between the towers with a rose window over a pointed
-portal**, and the long slate nave with a flèche over the crossing.
+Praga's neo-Gothic cathedral (Józef Pius Dziekoński, 1888-1904; blown up in 1944, rebuilt 1947-72).
+What makes a passer-by say its name, in order:
+1. Two dark red-brick towers that turn **octagonal** half way up, with tall white-backed niches, under
+   slim ribbed green copper spires (75 m) with a black gallery round the foot.
+2. The west front between them: a stepped brick gable, a row of three round-headed windows, a clock
+   gable over the deep pointed main door with its turquoise and gold tympanum.
+3. Dark, even brick: the white is only in the backs of the niches, never a trim on the corners.
+4. **Flying buttresses** over green aisle roofs, and stepped transept gables with pinnacles.
+5. The long dark sheet-metal nave roof with two dark turrets over the choir.
 
 ## 2. Massing
 
-Frame: origin (434.89, -1980.8), the front's middle between the towers' outlines; u across the
-front (axis (-0.523, 0.852)), +v out of it. The outline puts the front to the **west-north-west**
-(Plac Weteranów 1863 roku, Al. Solidarności beyond); the report says south-west *(photo check:
-read off the ortho with north up; the outline wins)*.
-- Towers: u ±10.95, v 0, 6.8 x 8.6 m (OSM outlines). Brick shaft to 33 m, belfry to 42 m, spire
-  to 71 m, cross to 75 m.
-- Nave (clerestory): u ±7.4, v +4.0..-60.6, eave 24 m, ridge 35 m (OSM).
-- Aisles: u ±7.4..14.1 (v -4.3..-31) and ±7.4..18.6 (choir, v -43..-60.6), eave 13 m, lean-to
-  roofs to 18 m.
-- Transept: u ±19.2, v -31..-43, eave 24 m, ridge 35 m.
-- Apse: a half octagon u ±7.4, v -60.6..-68.6 (from the outline), eave 24 m.
-Heights other than the OSM 35/75 m are proportions from photos 4 and 6 *(photo check)*.
+3D check: refs/florian/3dtiles/florian_top.png 2026-12-23, with the orbits `florian_h000.png`..`florian_h315.png` and the faces `florian_face000.png`..`florian_face270.png`.
+
+Frame: origin (434.89, -1980.8), the front's middle between the towers' outlines; u across the front
+(axis (-0.523, 0.852)), +v out of it to the west-north-west.
+
+| volume | map | 3D view | verdict |
+| --- | --- | --- | --- |
+| nave and choir | 35 m, one outline of 1,336 m2 | gabled dark roof, eave about 21 m, ridge 33 m | match: ridge and eave from the faces, outline from the map |
+| two west towers | 75 m, 58 and 55 m2 | square to about 26 m, octagon to 43 m, spire to 75 m | fixed: were square all the way up |
+| transept | part of the outline | gables with steps and pinnacles, about 34 m | fixed: were plain triangles |
+| aisles | part of the outline | low green lean-to roofs under flying buttresses | fixed: were dark lean-tos without buttresses |
+| choir turrets | not mapped | two slim dark turrets, about 45 m | fixed: were one copper fleche |
+| chapel (Kaplica, 27 m2) | 3 m | octagonal kiosk by the fence | not ours: site church_kaplica_florianska |
+| presbytery (Plebania) | 14.2 m | brick house behind the choir | not ours: site church_plebania_florian |
 
 ## 3. Facade, base to top
 
-Front between the towers (photo 4): a stone plinth (to 1.2 m) and three steps; a brick porch
-(6.4 x 1.2 m, to 9.5 m) with the pointed main portal (3.6 m wide, 7.4 m to the point) in a white
-stone surround under a white wimperg (gable, 4.2 m) with two pinnacles; a white string course at
-12.4 m; the rose window (r 3.4 m stone ring, r 2.9 m glass, 17.5 m up); five lancets in the gable
-rising to the middle; pinnacles at the gable's feet, a stone cross on its apex. Three portals in
-all: the main one and one in each tower's front (2.4 m wide). Towers: corner buttresses with
-white pinnacles (to 29 m), white bands at 12.4, 24 and 33 m, a tall lancet on the front and the
-outer face (14.5-22 m). Belfry: on each face a white pointed frame with twin dark lancets. Long
-walls: M_GOTHIC brick (lancets and buttress strips in the shader), plus modelled buttresses
-every 5.4 m on the aisles with white pinnacles.
+| side | faces | view | photo | hero | shows |
+| --- | --- | --- | --- | --- | --- |
+| west | Plac Weteranów 1863 roku and al. Solidarności | 270 | refs/st_florian/4.jpg, refs/ml_cath/street/map_1208207636776386.jpg, refs/ml_cath/street/map_546621457485983.jpg | yes | two towers, stepped gable, three round-headed windows, clock gable, three pointed doors, stone plinth and steps |
+| south | ul. Sierakowskiego and the crescent block | 180 | refs/ml_cath/street/map_491928828816761.jpg, refs/ml_cath/street/map_1208207636776386.jpg | yes | aisle bays with pointed windows between buttresses, flying buttresses, transept gable with a tall three-light window |
+| north | ul. Floriańska | 0 | refs/ml_fl12/street/map_829248314359833.jpg, refs/ml_fl12/street/map_1368001063584084.jpg | yes | the same bays, trees in front; the tower's niches |
+| east | the presbytery garden | 90 | none (seen only from the garden; built from the 3D view) | no | five-sided choir end, low sacristies |
+
+Walls: brick `FL_BRICK`, darker string courses, corbel friezes of small pale teeth under the galleries.
+Every opening is a pointed or round-headed window with dark glass and brick tracery; the white is the
+plastered back of blind niches. Doors: dark leaves under a turquoise tympanum with a gold figure.
 
 ## 4. Roof
 
-- **Nave**: steep gable, 11 m rise over a 15.2 m span, dark slate.
-- **Transept**: cross gable to the same ridge, brick gable ends.
-- **Apse**: a half cone of seven slate faces to the ridge's end.
-- **Aisles**: slate lean-tos.
-- **Towers**: four brick gables round the spire's foot (4.2 m), four white corner pinnacles
-  (6.4 m), the octagonal copper spire (r 3.2 m at 42.8 m to the tip at 71 m) with four lucarnes
-  at 50.8 m, a gilt ball and a gilt cross to 75 m.
-- **Flèche** over the crossing: a copper drum and spire to 49 m, a gilt cross.
-- **Turrets**: four small round brick turrets with slate cones at the transept's corners (to 31 m).
+Nave, choir and transept: steep dark brown-grey sheet roofs with a ridge and a small gable at each
+end. Aisles: green copper lean-tos with the flying buttresses springing over them. Towers: eight green
+copper gables, a black iron gallery, the ribbed octagonal spire, a gilt ball and cross. Two dark
+turrets over the choir.
 
 ## 5. Colour and material
 
-| Part | Colour | Material code |
-| --- | --- | --- |
-| Brick | #a4472e (buttresses #8e3c28) | M_GOTHIC (walls, shafts), M_STONE |
-| Stone trim, pinnacles, bands, wimperg | #e9e3d3 | M_STONE |
-| Plinth, steps | #a8a08e | M_STONE |
-| Nave, apse, aisle roofs | #4a524f | M_STONE |
-| Spires, flèche, lucarnes | #5e8e76 | M_STONE |
-| Portals, lancets, rose glass | #2e3236 | M_GLASS |
-| Ball and crosses | #c9a24a | M_STONE |
-| St Michael | #eceae4 | M_STONE |
+Brick `#7a493d` (sampled from the 3D view, darker than the first version's `#a4472e`), stone plinth
+`#8f8a80`, niche backs near white, roofs dark brown-grey, copper `#7fb39a`, tympana turquoise and gold.
+All in the city's own surface (M_STONE, M_GLASS); no new material or draw call.
 
-No new material or draw call.
+## 6. Ground
 
-## 6. Ground and night
+Plinth and steps meet the forecourt; the diamond paving, the fence, Father Skorupka's statue and the
+lawns are the square's (florianska_houses.md "Ground"). Collision follows the outline and both towers.
 
-Forecourt: St Michael, white, on a stone pedestal on the axis 12 m before the front (photo 5;
-the spot *(photo check)*). Night (photo 5): eight warm floodlamps in the paving (M_LAMP), the
-rose's stained glass lit, four cool cyan lamps on each belfry's parapet for the spires.
-Car collision along the outline, each tower and the statue. Card: "Katedra św. Floriana", PL
-"Neogotycka katedra na Pradze, 1888–1904. Dwie wieże po 75 m widać z drugiego brzegu Wisły.",
-EN "Praga's neo-Gothic cathedral, 1888–1904. Its two 75 m spires are seen from across the
-Vistula." Open *(photo check)*: the front's compass direction, the belfry's opening count, the
-statue's spot, how far the white trim goes on the long walls.
+## 7. Night and hours
 
-## 7. Detail level and budget
+Night check: refs/st_florian/5.jpg 2026-11-02
+Family: floodlit stone
+Profile: public_dark
 
-L3 (skyline landmark), triangle budget 2480 (2059 measured; `check_mesh_quality.gd`, `florian`).
-Shots: `--at=415,-1992 --yaw=235 --pitch=-28 --size=120 --lift=25 --time=day --no-ghost` (the
-front), `--at=470,-1960 --yaw=60 --pitch=-35 --size=130 --lift=20` (the nave and apse).
+| element | where | colour | hours | kit call |
+| --- | --- | --- | --- | --- |
+| flood | west front, towers and long walls from the paving | warm FLOOD_WARM | dusk to midnight | kit_flood(FLOOD_WARM) |
+| crown | both spires from the galleries | cool FLOOD_COOL | dusk to midnight | kit_flood(FLOOD_COOL) |
 
-## 8. Parts table
+By day and in rain: the low western sun lights the front and the niches' white backs while the north side stays dark red; wet paving mirrors the warm front at night.
+
+## 8. Detail level and budget
+
+L3, triangle budget 14000 (exception: Praga's skyline landmark and the subject of a reel frame, 66 m
+long with two 75 m towers; 12,552 measured, one site mesh, no draw call of its own).
+Shots: `tools/turntable.sh florian`, `tools/closeups.sh florian`.
+
+## 9. Parts table
 
 | id | shape | size | position | material | feature |
 | --- | --- | --- | --- | --- | --- |
-| plinth | outline grown 0.3 m | to 1.2 m | outline | M_STONE | 3 facade |
-| nave | box | 14.8 x 64.6 m, to 24 m | u 0, v -28.3 | M_GOTHIC | 2 massing |
-| aisles | 4 boxes | 6.7 x 26.7 m, 11.2 x 17.6 m, to 13 m | u ±10.75 / ±13 | M_GOTHIC | 2 massing |
-| transept | box | 38.4 x 12 m, to 24 m | v -37 | M_GOTHIC | 2 massing |
-| apse | half octagon | 14.8 x 8 m, to 24 m | v -60.6..-68.6 | M_GOTHIC | 2 massing |
-| cornices | 2 boxes | 0.7 m | at 24 m | M_STONE | 3 facade |
-| nave roof | gable | 15.2 m span, rise 11 m | 24..35 m | M_STONE | 4 roof |
-| transept roof | gable | 12 m span, rise 11 m | 24..35 m | M_STONE | 4 roof |
-| apse roof | 6 triangles | to the ridge's end | v -60.6 | M_STONE | 4 roof |
-| lean-tos | 4 quads | rise 5 m | 13..18 m | M_STONE | 4 roof |
-| buttresses | 14 boxes + pinnacles | 0.7 x 0.9 m, to 11.5 m | aisle walls | M_STONE | 3 facade |
-| turrets | 4 octagons + cones | r 1 m, to 31 m | transept corners | M_STONE | 4 roof |
-| fleche | octagon + spire | r 1.5 m, to 49 m | v -37 | M_STONE | 4 roof |
-| porch | box, lancet, wimperg | 6.4 x 1.2 m, to 13.7 m | u 0, v 4.6 | M_STONE, M_GLASS | 1 portal |
-| rose | 2 discs | r 3.4 / 2.9 m | 17.5 m up | M_STONE, M_GLASS | 1 rose |
-| gable lancets | 5 lancets | 1.1 m wide | 24.6..29 m | M_GLASS | 3 facade |
-| towers | box shafts | 6.8 x 8.6 m, to 33 m | u ±10.95 | M_GOTHIC | 1 towers |
-| belfry | box, 4 frames, 8 lancets | to 42 m | towers | M_STONE, M_GLASS | 1 towers |
-| tower gables | 4 gables | 4.2 m | 42.8 m | M_STONE | 1 spires |
-| spires | octagonal cones | r 3.2 m, 42.8..71 m | towers | M_STONE | 1 spires |
-| lucarnes | 4 boxes + pyramids | 0.84 m | 50.8 m | M_STONE | 1 spires |
-| crosses | ball, bars | to 75 m | towers | M_STONE | 1 spires |
-| michael | pedestal, figure, wings, spear | 1.9 m base, to 5.9 m | u 0, v 12 | M_STONE | 6 ground |
-| floods | 8 boxes | 0.6 m | the paving | M_LAMP | 6 night |
-| spire lamps | 8 boxes | 0.32 m | belfry parapets | M_LAMP | 6 night |
+| towers | square shaft, octagon with niches, eight gables | 8 m, to 43 m | front corners | M_STONE brick | 1 |
+| spires | ribbed octagonal cones, galleries, crosses | 43 to 75 m | towers | M_STONE copper | 1 |
+| west_front | stepped gable, three windows, clock gable, doors | 15 m wide, to 30 m | v 0 | M_STONE, M_GLASS | 2 |
+| nave | walls with pointed windows and a gabled roof | 62 m, ridge 33 m | u 0 | M_STONE, M_GLASS | 5 |
+| aisles | lean-to bays between buttresses | to 13 m | both sides | M_STONE copper | 4 |
+| flyers | sloped arches with pinnacled piers | 6 m span | over the aisles | M_STONE | 4 |
+| transept | stepped gables with pinnacles, tall windows | to 34 m | v -37 | M_STONE, M_GLASS | 4 |
+| choir | five-sided end, low sacristies, two turrets | turrets to 45 m | east end | M_STONE | 5 |
+| plinth | outline grown, steps at the doors | 1.2 m | outline | M_STONE stone | 3 |

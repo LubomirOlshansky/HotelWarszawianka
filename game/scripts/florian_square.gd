@@ -25,8 +25,8 @@ const PAVED: Array = [
 	[Vector2(437.0, -2010.6), Vector2(414.6, -2013.6), Vector2(406.0, -1998.6), Vector2(416.0, -1984.4),
 			Vector2(427.4, -1974.6), Vector2(432.6, -1983.4), Vector2(436.4, -1996.0)],
 ]
-const BRICK := Color("#8c5a4d")
-const CREAM := Color("#c2b294")
+const BRICK := Color("#a5786a")
+const CREAM := Color("#cdbfa4")
 const CELL := 2.3
 
 const GRANITE := Color("#8d8b87")
@@ -35,10 +35,10 @@ const STATUE := Vector2(414.41, -2006.28)
 
 ## [centre, half length along the walk, half width, flower colours]
 const BEDS: Array = [
-	[Vector2(396.0, -2020.6), 6.6, 1.5, ["#e9c23a", "#f0d77a", "#7a52a0"]],
-	[Vector2(405.4, -2017.6), 3.6, 1.7, ["#7a52a0", "#e9c23a", "#c8485a"]],
-	[Vector2(389.4, -2007.6), 4.6, 1.1, ["#c8485a", "#f4efe2", "#e9c23a"]],
-	[Vector2(400.6, -2000.6), 4.2, 1.1, ["#f4efe2", "#7a52a0", "#e58fb0"]],
+	[Vector2(396.0, -2020.6), 6.6, 1.5, ["#6b3f58", "#c9a63c"]],
+	[Vector2(405.4, -2017.6), 3.6, 1.7, ["#c9a63c", "#6b3f58"]],
+	[Vector2(389.4, -2007.6), 4.6, 1.1, ["#6b3f58", "#d9c9a8"]],
+	[Vector2(400.6, -2000.6), 4.2, 1.1, ["#d9c9a8", "#8a5a78"]],
 ]
 ## Round shrubs: [centre, radius, colour]
 const SHRUBS: Array = [
@@ -62,11 +62,11 @@ const PEOPLE: Array = [
 	[Vector2(404.0, -2009.6), Vector2(-0.85, -0.52), "#c8282a", "#23262c"],
 	[Vector2(411.0, -2009.4), Vector2(0.8, 0.6), "#3a7d44", "#6b5a48"],
 	[Vector2(384.6, -2017.8), Vector2(-0.85, -0.52), "#f4f2ec", "#4a5568"],
-	[Vector2(383.4, -2016.4), Vector2(-0.85, -0.52), "#e8762a", "#2d3442"],
+	[Vector2(383.0, -2015.8), Vector2(-0.85, -0.52), "#e8762a", "#2d3442"],
 	[Vector2(431.0, -2016.6), Vector2(0.98, 0.17), "#7a52b8", "#3b3f48"],
 	[Vector2(446.0, -2010.6), Vector2(0.98, 0.17), "#4fb3c9", "#2d3442"],
 	[Vector2(478.0, -2004.0), Vector2(-0.98, -0.17), "#e8a6b8", "#23262c"],
-	[Vector2(502.0, -2016.4), Vector2(0.98, 0.17), "#d9d2c0", "#4a5568"],
+	[Vector2(503.0, -2016.0), Vector2(0.98, 0.17), "#d9d2c0", "#4a5568"],
 	[Vector2(536.0, -2010.6), Vector2(-0.98, -0.17), "#c8282a", "#2d3442"],
 	[Vector2(600.0, -1998.6), Vector2(-0.98, -0.17), "#2a62d1", "#6b5a48"],
 	[Vector2(664.0, -1984.6), Vector2(0.7, 0.7), "#f2c12e", "#3b3f48"],
@@ -87,8 +87,10 @@ const SHADES: Array = ["#c8553d", "#f1e6cc", "#3f6f5a", "#f1e6cc"]
 func build() -> void:
 	var st := SurfaceTool.new()
 	st.begin(Mesh.PRIMITIVE_TRIANGLES)
-	for poly: Array in PAVED:
-		_diamonds(st, PackedVector2Array(poly))
+	var forecourt := PackedVector2Array(PAVED[1])
+	_diamonds(st, forecourt, 0.62)
+	for part in Geometry2D.clip_polygons(PackedVector2Array(PAVED[0]), forecourt):
+		_diamonds(st, part, 0.3)
 	for bed: Array in BEDS:
 		_bed(st, bed[0], bed[1], bed[2], bed[3])
 	for s: Array in SHRUBS:
@@ -128,8 +130,9 @@ func _on(at: Vector2, up: float) -> Vector3:
 	return Vector3(at.x, float(map.ground_height(at.x, at.y)) + up, at.y)
 
 
-## Square slabs set on their corners along the walk: a cream bed with a brick-red slab in each cell.
-func _diamonds(st: SurfaceTool, poly: PackedVector2Array) -> void:
+## Square slabs set on their corners along the walk: a cream bed with a brick-red slab in each
+## cell, `inset` metres in from its edges (small on the pale forecourt, larger on the walk).
+func _diamonds(st: SurfaceTool, poly: PackedVector2Array, inset: float) -> void:
 	var a := WALK_DIR.rotated(PI / 4.0).normalized()
 	var b := Vector2(-a.y, a.x)
 	var lo := Vector2(INF, INF)
@@ -141,7 +144,7 @@ func _diamonds(st: SurfaceTool, poly: PackedVector2Array) -> void:
 	for i in range(floori(lo.x), ceili(hi.x)):
 		for j in range(floori(lo.y), ceili(hi.y)):
 			var c := (a * (i + 0.5) + b * (j + 0.5)) * CELL
-			for layer: Array in [[CELL * 0.5, 0.09, CREAM], [CELL * 0.5 - 0.24, 0.12, BRICK]]:
+			for layer: Array in [[CELL * 0.5, 0.09, CREAM], [CELL * 0.5 - inset, 0.12, BRICK]]:
 				var h: float = layer[0]
 				var cell := PackedVector2Array([c + (a + b) * h, c + (b - a) * h, c - (a + b) * h, c + (a - b) * h])
 				for part: PackedVector2Array in Geometry2D.intersect_polygons(cell, poly):
@@ -243,7 +246,8 @@ func _wedding(st: SurfaceTool) -> void:
 
 
 func _person(st: SurfaceTool, at: Vector2, face: Vector2, shirt: Color, trousers: Color) -> void:
-	var xf := _xf(at, face, 0.1)
+	var paved := PAVED.any(func(p: Array) -> bool: return Geometry2D.is_point_in_polygon(at, PackedVector2Array(p)))
+	var xf := _xf(at, face, 0.12 if paved else 0.0)
 	xf.basis = xf.basis.scaled_local(Vector3.ONE * PERSON)
 	Props.add_person(st, xf, shirt, trousers)
 	count += 1

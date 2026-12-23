@@ -657,9 +657,21 @@ const BUDGET := {
 	"teatr_polski": 760,
 	"teresy": 900,  # 2026-11-13 photo rebuild (cream plaster, round-headed windows, porch, spire)
 	"flisac": 4200,  # 2026-11-13: the grid of panes, loggias and shop glass, 3,552 triangles
-	"florian": 2480,
+	"florian": 14000,  # L3 exception: rebuilt whole 2026-12-23 (measured 12552)
 	"bazar": 2210,
-	"centrum_praha": 4000,
+	"centrum_praha": 2300,  # rebuilt 2026-12-23 (measured 1832)
+	"florianska_6": 9000,  # 2026-12-23, florianska_houses.md (measured 7562)
+	"florianska_8": 3700,  # 2026-12-23, florianska_houses.md (measured 3109)
+	"florianska_10": 3700,  # 2026-12-23, florianska_houses.md (measured 3071)
+	"florianska_3a": 3500,  # 2026-12-23, florianska_houses.md (measured 2846)
+	"florianska_2a": 2700,  # 2026-12-23, florianska_houses.md (measured 2229)
+	"weteranow_1": 2100,  # 2026-12-23, florianska_houses.md (measured 1685)
+	"weteranow_tyl": 8800,  # 2026-12-23, florianska_houses.md (measured 7408)
+	"klopotowskiego_36": 6900,  # 2026-12-23, florianska_houses.md (measured 5758)
+	"klopotowskiego_school": 5200,  # 2026-12-23, florianska_houses.md (measured 4356)
+	"klopotowskiego_manor": 1300,  # 2026-12-23, florianska_houses.md (measured 1059)
+	"hotel_hit": 2100,  # 2026-12-23, florianska_houses.md (measured 1716)
+	"sor_praski": 4100,  # 2026-12-23, florianska_houses.md (measured 3384)
 	"dosir": 1200,
 	"szpital_praski": 3000,
 	"targowa33a": 3000,

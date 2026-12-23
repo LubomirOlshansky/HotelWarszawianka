@@ -15,7 +15,7 @@ const FL_BRICK_DARK := Color("#61362b")
 const FL_WHITE := Color("#ece7da")      # the plastered niches and the dentil friezes
 const FL_BASE := Color("#8f887b")       # the granite plinth and steps
 const FL_LEDGE := Color("#4b4744")      # slate ledges and the buttresses' caps
-const FL_ROOF := Color("#69645e")       # the nave's seamed roof
+const FL_ROOF := Color("#5a616b")       # the nave's seamed roof
 const FL_COPPER := Color("#74a38e")     # the spires
 const FL_COPPER_DARK := Color("#567f6d")
 const FL_COPPER_PALE := Color("#93b8a3")  # the aisles' flat green roofs, seen from above
@@ -135,10 +135,10 @@ func _fl_tracery(u: float, hw: float, y0: float, spring: float, peak: float, lig
 	_fl_lancet(u, hw, spring - hw * 0.55, spring, peak, v + 0.07, FL_WHITE, M_STONE, true)
 	var rose := hw * 0.62
 	var ry := spring + peak * 0.24
-	_fl_round(u, ry, rose, v + 0.1, FL_BRICK_DARK, 10)
+	_fl_round(u, ry, rose, v + 0.13, FL_BRICK_DARK, 10)
 	for k in 5:
 		var a := TAU * (k + 0.25) / 5.0
-		_fl_round(u + cos(a) * rose * 0.56, ry + sin(a) * rose * 0.56, rose * 0.31, v + 0.12, FL_GLASS, 6)
+		_fl_round(u + cos(a) * rose * 0.56, ry + sin(a) * rose * 0.56, rose * 0.31, v + 0.16, FL_GLASS, 6)
 	var w := 2.0 * hw / lights
 	for k in lights:
 		_fl_lancet(u - hw + w * (k + 0.5), w * 0.5 - 0.09, y0, ry - rose - w * 0.45, w * 0.5, v + 0.1, FL_GLASS)
@@ -173,7 +173,7 @@ func _fl_pier(cu: float, cv: float, hu: float, hv: float, y0: float, y1: float, 
 func _fl_stepped_gable(u0: float, u1: float, y: float, h: float, steps: int, deep: float) -> void:
 	var mid := (u0 + u1) * 0.5
 	var hw := (u1 - u0) * 0.5
-	_ktri(u0, _g + y, u1, _g + y, mid, _g + y + h, 0.0, FL_BRICK)
+	_ktri(u0, _g + y, u1, _g + y, mid, _g + y + h, -0.03, FL_BRICK)
 	_ktri(u0, _g + y, u1, _g + y, mid, _g + y + h, -deep, FL_BRICK, M_STONE, false)
 	for sd: float in [-1.0, 1.0]:
 		# the coping's top, from the front of the wall to its back
@@ -184,7 +184,7 @@ func _fl_stepped_gable(u0: float, u1: float, y: float, h: float, steps: int, dee
 		var side := _a * sd
 		_quad(Vector3(a.x, _g + y + 0.12, a.y), Vector3(b.x, _g + y + h + 0.12, b.y), Vector3(c.x, _g + y + h + 0.12, c.y),
 				Vector3(d.x, _g + y + 0.12, d.y), Vector3(side.x * h, hw, side.y * h).normalized(), FL_LEDGE)
-		_kdiag(mid + sd * hw, _g + y, mid, _g + y + h, 0.12, 0.1, FL_LEDGE)
+		_kdiag(mid + sd * hw, _g + y, mid, _g + y + h, 0.12, 0.115 + 0.015 * sd, FL_LEDGE)
 		for k in steps:
 			var t := (k + 0.5) / steps
 			var u := mid + sd * hw * (1.0 - t)
@@ -197,18 +197,19 @@ func _fl_stepped_gable(u0: float, u1: float, y: float, h: float, steps: int, dee
 				var nu := mid + sd * hw * (1.0 - nt)
 				var ny := y + h * nt - 1.35
 				if absf(nu - mid) > 0.5 and ny - 0.5 > y - 1.5:
-					_kquad(nu - 0.2, nu + 0.2, _g + ny - 0.5, _g + ny + 0.35, 0.05, FL_WHITE)
+					_kquad(nu - 0.2, nu + 0.2, _g + ny - 0.5, _g + ny + 0.35, 0.115, FL_WHITE)
 
 
-## A sloped roof face between an eave and a ridge line (local [u, v, height] corners).
-func _fl_slope(pts: Array, col: Color) -> void:
+## A sloped roof face between an eave and a ridge line (local [u, v, height] corners), turned to the side
+## `look` points to.
+func _fl_slope(pts: Array, col: Color, look := Vector3.UP) -> void:
 	_fl_frame()
 	var q: Array[Vector3] = []
 	for p: Array in pts:
 		var w := _w(p[0], p[1])
 		q.append(Vector3(w.x, _g + p[2], w.y))
 	var n := (q[1] - q[0]).cross(q[2] - q[0]).normalized()
-	if n.y < 0.0:
+	if n.dot(look) < 0.0:
 		n = -n
 	_mode = M_STONE
 	if q.size() == 3:
@@ -227,11 +228,22 @@ func _fl_flyer(sd: float, v: float, outer: float) -> void:
 	var w := _fl_side(sd * (FL_NAVE + 0.35), v, 0.5, 0.42, 1 if sd > 0.0 else 3)
 	_fl_lancet(w * 0.5, 0.26, _g + 21.6, _g + 25.0, 0.45, 0.04, FL_WHITE)
 	_fl_frame()
-	var a := _w(sd * (outer - 1.2), v)
-	var b := _w(sd * (FL_NAVE + 0.8), v)
-	_beam(Vector3(a.x, _g + 15.0, a.y), Vector3(b.x, _g + 20.4, b.y), 0.62, FL_BRICK_DARK, false)
-	_fl_slope([[sd * (outer - 1.2), v - 0.42, 15.5], [sd * (outer - 1.2), v + 0.42, 15.5],
-			[sd * (FL_NAVE + 0.8), v + 0.42, 20.9], [sd * (FL_NAVE + 0.8), v - 0.42, 20.9]], FL_COPPER_PALE)
+	# the arm: a quarter arch in three straights, brick a metre deep under its copper back
+	var pts: Array = []
+	for k in 4:
+		var t := k / 3.0
+		pts.append(Vector2(lerpf(outer - 1.2, FL_NAVE + 0.7, t), 14.4 + 6.4 * lerpf(t, sin(t * PI * 0.5), 0.75)))
+	for k in 3:
+		var p: Vector2 = pts[k]
+		var q: Vector2 = pts[k + 1]
+		for sv: float in [-0.45, 0.45]:
+			var side := (_w(0.0, sv) - _w(0.0, 0.0)).normalized()
+			_fl_slope([[sd * p.x, v + sv, p.y - 1.1], [sd * p.x, v + sv, p.y], [sd * q.x, v + sv, q.y], [sd * q.x, v + sv, q.y - 1.1]],
+					FL_BRICK_DARK, Vector3(side.x, 0.0, side.y))
+		_fl_slope([[sd * p.x, v - 0.45, p.y - 1.1], [sd * p.x, v + 0.45, p.y - 1.1], [sd * q.x, v + 0.45, q.y - 1.1],
+				[sd * q.x, v - 0.45, q.y - 1.1]], FL_BRICK_DARK, Vector3.DOWN)
+		_fl_slope([[sd * p.x, v - 0.62, p.y + 0.06], [sd * p.x, v + 0.62, p.y + 0.06], [sd * q.x, v + 0.62, q.y + 0.06],
+				[sd * q.x, v - 0.62, q.y + 0.06]], FL_COPPER_PALE)
 
 
 # --- the body ---
@@ -379,7 +391,7 @@ func _fl_choir() -> void:
 			_fl_lancet(w * 0.5, 1.9, _g + 14.0, _g + 20.4, 2.5, 0.05, FL_BRICK_DARK, M_STONE, true)
 			_fl_lancet(w * 0.5, 1.6, _g + 14.6, _g + 20.4, 2.2, 0.08, FL_WHITE, M_STONE, true)
 			_kquad(w * 0.5 - 0.14, w * 0.5 + 0.14, _g + 15.8, _g + 21.4, 0.11, FL_IRON)
-			_kquad(w * 0.5 - 0.85, w * 0.5 + 0.85, _g + 19.4, _g + 19.7, 0.11, FL_IRON)
+			_kquad(w * 0.5 - 0.85, w * 0.5 + 0.85, _g + 19.4, _g + 19.7, 0.13, FL_IRON)
 			_fl_stepped_gable(0.2, w - 0.2, FL_EAVE, 6.4, 3, 0.7)
 		elif w > 3.0:
 			_fl_tracery(w * 0.5, 1.2, _g + 14.6, _g + 20.2, 1.7, 2)
@@ -419,7 +431,7 @@ func _fl_fleche() -> void:
 	_mode = M_STONE
 	_frustum(_fl_oct(0.0, cv, 3.6), _g + FL_RIDGE - 2.4, _fl_oct(0.0, cv, 1.9), _g + FL_RIDGE + 0.8, FL_ROOF.darkened(0.12))
 	_ring_slab(_fl_oct(0.0, cv, 1.9), _g + FL_RIDGE + 0.8, _g + FL_RIDGE + 2.2, 0.4, slate)
-	_cap(_fl_oct(0.0, cv, 2.3), _g + FL_RIDGE + 2.2, slate)
+	_cap(_fl_oct(0.0, cv, 2.3), _g + FL_RIDGE + 2.23, slate)
 	_prism(_fl_oct(0.0, cv, 1.1), _g + FL_RIDGE + 2.2, _g + FL_RIDGE + 7.0, slate.darkened(0.25), slate, M_STONE)
 	for p: PackedVector2Array in [_fl_oct(0.0, cv, 1.75)]:
 		for k in 8:
@@ -508,7 +520,7 @@ func _fl_portal(cu: float, hu: float, eave: float, apex: float, rw: float, sprin
 	_fl_stepped_gable(0.0, w, eave, apex - eave, 1, 0.9)
 	for k in 3:
 		var q := 1.0 - 0.13 * k
-		_fl_lancet(m, rw * q, _g + 0.6, _g + spring, peak * q, 0.05 + 0.04 * k, [FL_BRICK_DARK, FL_BRICK, FL_BRICK_DARK][k],
+		_fl_lancet(m, rw * q, _g + 1.12, _g + spring, peak * q, 0.05 + 0.04 * k, [FL_BRICK_DARK, FL_BRICK, FL_BRICK_DARK][k],
 				M_STONE, true)
 	_fl_lancet(m, rw * 0.64, _g + dt, _g + spring, peak * 0.64, 0.17, FL_MOSAIC, M_STONE, true)
 	_fl_lancet(m, rw * 0.2, _g + dt + 0.2, _g + spring + 0.1, peak * 0.3, 0.2, FL_GOLD)
@@ -601,7 +613,7 @@ func _fl_belfry(cu: float, cv: float) -> void:
 		var apex := _g + 52.0
 		_ktri(0.0, _g + FL_CONE - 0.6, w, _g + FL_CONE - 0.6, m, apex, 0.08, FL_BRICK)
 		_kdiag(0.0, _g + FL_CONE - 0.4, m, apex, 0.09, 0.12, FL_COPPER_DARK)
-		_kdiag(w, _g + FL_CONE - 0.4, m, apex, 0.09, 0.12, FL_COPPER_DARK)
+		_kdiag(w, _g + FL_CONE - 0.4, m, apex, 0.09, 0.175, FL_COPPER_DARK)
 		var tip := _w(m, 0.1)
 		var back := _w(m, -0.75)
 		for e: float in [0.0, w]:

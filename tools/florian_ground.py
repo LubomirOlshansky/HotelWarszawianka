@@ -30,7 +30,7 @@ import sys
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 MAP = os.path.join(ROOT, "game", "map", "centrum.json")
 STAMP = "florian_ground"
-VERSION = 1
+VERSION = 4
 TAG = "florian"
 TREES_KEY = "florian_trees"
 CARS_KEY = "florian_cars"
@@ -71,6 +71,8 @@ TREES = [
     [474.0, -1999.5, 12.5, 3.8, 3.8, 0], [486.0, -2000.0, 13.5, 4.0, 4.0, 0],
 ]
 FIR = (428.5, -2001.4)
+# The scan's one crown of 15 m by the transept is several trees grown together: it hid the church's east side.
+GIANT = (448.9, -1935.3)
 FENCE_AT = (429.9, -2010.3)
 
 # building mean point -> (walls, roof)
@@ -190,8 +192,12 @@ def apply(out):
     for i in range(0, len(t), 6):
         if math.dist(t[i:i + 2], FIR) < 0.5:
             t[i + 2:i + 6] = [15.0, 3.0, 0.8, 1]
+        elif math.dist(t[i:i + 2], GIANT) < 0.5:
+            t[i + 2:i + 6] = [19.0, 5.2, 6.4, 0]
     # deska_ground (the pass before) takes its own trees out and puts them back last, and its cars first:
-    # this pass's go before the one and after the other, so both passes stay fixed points.
+    # this pass's trees go before those. Its cars go to the END, before only the ones varso_lot puts last:
+    # lots.json names the parked rows it drops and moves by their index, so a car put in earlier shifts
+    # every one of those edits by a row (this pass's 43 were dropped so once; check_lots.py guards it).
     last = {(round(x, 2), round(z, 2)) for x, z in out.get("deska_trees", [])}
     at = next((i // 6 for i in range(0, len(t), 6) if (round(t[i], 2), round(t[i + 1], 2)) in last), len(crowns))
     out["trees3d"] = t[:at * 6] + [v for row in TREES for v in row] + t[at * 6:]
@@ -200,7 +206,11 @@ def apply(out):
 
     parked, _gone = _remove_points(out.get("parked", []), 4, out.get(CARS_KEY, []))
     rows = car_rows()
-    at = len(out.get("deska_cars", [])) * 4
+    from bake_osm import point_in_poly
+    from varso_lot import LOTS
+    at = len(parked)
+    while at and any(point_in_poly(parked[at - 4], parked[at - 3], poly) for poly in LOTS.values()):
+        at -= 4
     out["parked"] = parked[:at] + [v for r in rows for v in r] + parked[at:]
     out[CARS_KEY] = [[r[0], r[1]] for r in rows]
 

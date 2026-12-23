@@ -218,7 +218,6 @@ SITE_AREAS = [
     (815.0, -1986.4, 818.0, -1983.4),   # klopotowskiego_36
     (734.1, -2063.7, 737.1, -2060.7),   # klopotowskiego_school
     (713.1, -2052.1, 716.1, -2049.1),   # klopotowskiego_school
-    (705.2, -2048.2, 708.2, -2045.2),   # klopotowskiego_school
     (722.5, -2037.9, 725.5, -2034.9),   # klopotowskiego_school
     (716.4, -2033.8, 719.4, -2030.8),   # klopotowskiego_school
     (710.2, -2036.6, 713.2, -2033.6),   # klopotowskiego_school

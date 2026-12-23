@@ -30,7 +30,6 @@ bulwary.md
 bulwary_basen.md
 cedet.md
 centralna.md
-centrum_praha.md
 cerkiew.md
 chrystusa_krola.md
 churches.md
@@ -59,7 +58,6 @@ faustyna_klasztor.md
 feniks.md
 filharmonia.md
 flisac.md
-florian.md
 foksal.md
 forest.md
 franciszkanki_piwna.md
