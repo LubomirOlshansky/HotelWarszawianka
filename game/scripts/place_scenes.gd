@@ -36,6 +36,8 @@ const HORN_NEAR := 22.0
 const HORN_GAP := 5.0
 ## This many people off their feet and the scene goes off by itself.
 const SPOILED := 3
+## Over the whole group, balloons and all: at head height the box hid the people it belongs to.
+const BUBBLE_UP := 5.0
 const BUBBLE := Color("#ffc21a")
 ## The seconds between lines, and before the same surprise may come again (a game day).
 static var TALK_GAP: Vector2 = Pacer.span("place_scenes", "talk_gap")
@@ -339,7 +341,7 @@ func _say(show: Show, member: String, tag: String) -> void:
 	if not show.mouths.has(member):
 		var cast := show.cast
 		show.mouths[member] = func() -> Vector3: return cast.at(member) if is_instance_valid(cast) else Vector3.ZERO
-	var l: Array = dialogue.say_ambient(show.mouths[member], "", show.cast.spec["lines"], tag, 3.2, BUBBLE, 2.1, true)
+	var l: Array = dialogue.say_ambient(show.mouths[member], "", show.cast.spec["lines"], tag, 3.2, BUBBLE, BUBBLE_UP, true)
 	if not l.is_empty():
 		_log("%s: %s" % [member, l[0]])
 

@@ -14,6 +14,7 @@ const ARMS_UP := {"arm_l": Vector3(-8, 0, 158), "arm_r": Vector3(-8, 0, -158)}
 const WHITE := "#f8f8f4"
 const SKIN := "#e2b48c"
 const DARK := "#26282e"
+const DUST := "#e2d6bd"
 const STEEL := "#5b616b"
 const YELLOW := "#f2c230"
 ## The photographer's jacket: apart from the wedding's guests and from the street's walkers.
@@ -23,7 +24,7 @@ const IVORY := "#f6f3ea"
 ## Each scene's things: [name, boxes of centre, size, colour], four at most.
 const SETS := {
 	"wedding": ["bride", "photographer", "balloons", "balloon"],
-	"piano": ["piano", "hoist", "winch", "sheet"],
+	"piano": ["piano", "hoist", "sheet", "puff"],
 }
 const BALLOONS := [[Vector3(0, 3.7, 0), "#2fb5c4"], [Vector3(0.62, 3.3, 0.1), "#ff7fa8"], [Vector3(-0.56, 3.35, 0.28), "#ffd23f"],
 		[Vector3(0.1, 3.15, -0.62), "#ff7fa8"], [Vector3(-0.15, 2.95, 0.66), "#2fb5c4"], [Vector3(0.45, 2.7, -0.3), "#ffd23f"]]
@@ -99,11 +100,15 @@ static func boxes(id: String) -> Array:
 			var list := [[Vector3(-0.5, 8.5, 0), Vector3(0.16, 17.0, 0.2), YELLOW], [Vector3(0.5, 8.5, 0), Vector3(0.16, 17.0, 0.2), YELLOW]]
 			for i in 17:
 				list.append([Vector3(0, i + 0.5, 0), Vector3(1.0, 0.1, 0.1), "#c79a1c"])
+			# The winch at its foot, towards the road.
+			list.append_array([[Vector3(0, 0.56, -0.55), Vector3(1.5, 0.5, 1.0), YELLOW], [Vector3(0, 0.99, -0.45), Vector3(0.7, 0.4, 0.6), DARK],
+				[Vector3(-0.78, 0.24, -0.55), Vector3(0.16, 0.6, 0.6), DARK], [Vector3(0.78, 0.24, -0.55), Vector3(0.16, 0.6, 0.6), DARK],
+				[Vector3(0, 0.56, -1.07), Vector3(1.5, 0.16, 0.05), "#2fb5c4"], [Vector3(0.6, 0.94, -0.85), Vector3(0.14, 0.26, 0.14), "#ff8a1c"]])
 			return list
-		"winch":
-			return [[Vector3(0, 0.62, 0), Vector3(1.5, 0.5, 1.0), YELLOW], [Vector3(0, 1.05, 0.1), Vector3(0.7, 0.4, 0.6), DARK],
-				[Vector3(-0.78, 0.3, 0), Vector3(0.16, 0.6, 0.6), DARK], [Vector3(0.78, 0.3, 0), Vector3(0.16, 0.6, 0.6), DARK],
-				[Vector3(0, 0.62, -0.52), Vector3(1.5, 0.16, 0.05), "#2fb5c4"], [Vector3(0.6, 1.0, -0.3), Vector3(0.14, 0.26, 0.14), "#ff8a1c"]]
+		"puff":
+			# The dust under what falls: the driver sees a landing by it, more than by the thing itself.
+			return [[Vector3(0, 0.4, 0), Vector3(1.0, 0.7, 0.7), DUST], [Vector3(0, 0.4, 0), Vector3(0.7, 0.7, 1.0), DUST],
+				[Vector3(0, 0.45, 0), Vector3(0.7, 1.0, 0.7), "#f2ead8"]]
 		"sheet":
 			# A page of music, twice life size to be seen from the car.
 			return [[Vector3.ZERO, Vector3(0.62, 0.03, 0.86), "#fff0b0"], [Vector3(0, 0.02, -0.16), Vector3(0.44, 0.03, 0.08), DARK],
