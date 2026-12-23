@@ -1996,7 +1996,10 @@ func _paint() -> void:
 		if view.has_point(at):
 			var small := bool((stories["extra"][i] as Dictionary).get("small", false))
 			var sc := Color(Access.tint((stories["colour"] as PackedColorArray)[i]), story_k)
-			_pin_disc(at, PIN_R * (STORY_PIN_SMALL if small else STORY_PIN_K) * pt, sc, Color(Color.WHITE, story_k), "!")
+			var pin_r := PIN_R * (STORY_PIN_SMALL if small else STORY_PIN_K) * pt
+			_pin_disc(at, pin_r, sc, Color(Color.WHITE, story_k), "!")
+			var id := str((stories["extra"][i] as Dictionary).get("id", ""))
+			MapIcons.paint_mode(hud, QuestBook.mode(id), at + Vector2.ONE * pin_r * 0.78, pin_r * 0.62, story_k)
 			if _story_sel != "" and str((stories["extra"][i] as Dictionary).get("id", "")) == _story_sel:
 				hud._tri_ring(at, (PIN_R + 3.0) * pt, (PIN_R + 7.0) * pt, 0.0, TAU, GOLD)  # the chosen one
 	var service := markers.shown(MapMarkers.Layer.SERVICE, MapMarkers.View.FULL_MAP, ctx)

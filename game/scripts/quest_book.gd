@@ -93,6 +93,22 @@ const ICONS := {"kebab": "kebab", "ride": "ride", "call": "rescue", "rescue": "r
 		"heli": "heli", "police": "police", "districts": "collection", "syrenki": "collection", "tapes": "cassette",
 		"places": "collection", "collection": "collection"}
 const GOLD := Color("#ffd23f")
+## How a mission is played (F 2026-12-23: "mark whether it is a helicopter or a car mission, and the
+## mini-games"): the small mark on its QUESTS icon and on its pin on the full map (MapIcons MODE_*).
+## By questline id or job row id; anything not here is driven. A new helicopter mission, boat or
+## mini-game adds its id here.
+const MODES := {"cow": "heli", "striker": "heli", "tesla": "heli", "job_call": "heli", "job_peacock": "heli",
+		"job_cassette": "heli", "boat": "boat", "chairs": "game", "job_chairs": "game", "padel": "game", "palety": "game"}
+## Tabs whose rows are not missions, and rows that are a shop, so they carry no mark.
+const UNMARKED_TABS := ["collection", "steps"]
+const UNMARKED := ["job_garage"]
+
+
+## The mode of the row or questline `id` ("story_", "heli_" and "race_" rows are their questline's).
+static func mode(id: String) -> String:
+	for prefix: String in ["story_", "heli_", "race_"]:
+		id = id.trim_prefix(prefix)
+	return str(MODES.get(id, "car"))
 const RIVAL_COLOUR := Color("#ff4f6d")
 const COLLECTION_COLOUR := Color("#ffd23f")
 
@@ -452,7 +468,8 @@ static func finds(f: Dictionary, syrenki: Node, cassettes: Node, notes: Node) ->
 static func _item(id: String, tab: String, title: Array, colour: Color, icon_key := "") -> Dictionary:
 	return {"id": id, "tab": tab, "title": title, "sub": ["", ""], "colour": colour, "who": "", "about": ["", ""],
 			"facts": [], "done": false, "new": false, "at": Vector2.INF, "buttons": [], "icon": icon_key,
-			"future": false}
+			"future": false,
+			"mode": "" if tab in UNMARKED_TABS or id in UNMARKED else mode(id)}
 
 
 ## SHOW ON MAP for a place (STOP TRACKING when it is the pin already), a request's own button, or none.

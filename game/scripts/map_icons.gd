@@ -66,6 +66,20 @@ const _PORTICO := [["t", -0.72, -0.28, 0.72, -0.28, 0.0, -0.66], ["r", -0.66, -0
 		["r", 0.4, -0.14, 0.56, 0.44], ["r", -0.72, 0.44, 0.72, 0.6]]
 
 const SHAPES := {
+	# How a mission is played (quest_book.gd MODES; F 2026-12-23): a car, a helicopter, a boat, a gamepad.
+	"mode_car": [["q", -0.46, -0.52, 0.3, -0.52, 0.64, -0.02, -0.68, -0.02], ["r", -0.92, -0.04, 0.92, 0.36],
+		["c", -0.5, 0.38, 0.27], ["c", 0.5, 0.38, 0.27], ["c", -0.5, 0.38, 0.1, "badge"], ["c", 0.5, 0.38, 0.1, "badge"],
+		["q", -0.34, -0.36, -0.08, -0.36, -0.08, -0.12, -0.48, -0.12, "badge"],
+		["q", 0.06, -0.36, 0.24, -0.36, 0.4, -0.12, 0.06, -0.12, "badge"]],
+	"mode_heli": [["r", -0.94, -0.7, 0.62, -0.52], ["r", -0.25, -0.55, -0.07, -0.28], ["c", -0.22, 0.04, 0.42],
+		["q", 0.0, -0.16, 0.92, -0.08, 0.92, 0.1, 0.0, 0.3], ["r", 0.76, -0.42, 0.94, 0.1],
+		["r", -0.44, 0.4, -0.3, 0.66], ["r", 0.0, 0.4, 0.14, 0.66], ["r", -0.74, 0.62, 0.42, 0.76],
+		["q", -0.52, -0.2, -0.24, -0.24, -0.24, 0.02, -0.56, 0.02, "badge"]],
+	"mode_boat": [["q", -0.94, 0.08, 0.96, 0.08, 0.56, 0.52, -0.72, 0.52], ["q", -0.48, -0.3, 0.06, -0.3, 0.4, 0.08, -0.48, 0.08],
+		["r", -0.3, -0.62, -0.18, -0.3], ["r", -0.82, 0.62, -0.3, 0.74], ["r", -0.04, 0.62, 0.48, 0.74]],
+	"mode_game": [["r", -0.5, -0.42, 0.5, 0.3], ["c", -0.5, 0.0, 0.42], ["c", 0.5, 0.0, 0.42],
+		["c", -0.6, 0.3, 0.3], ["c", 0.6, 0.3, 0.3], ["r", -0.62, -0.1, -0.22, 0.04, "badge"],
+		["r", -0.49, -0.23, -0.35, 0.17, "badge"], ["c", 0.34, 0.06, 0.11, "badge"], ["c", 0.56, -0.14, 0.11, "badge"]],
 	"palace": [["r", -0.62, 0.56, 0.62, 0.7], ["r", -0.62, 0.22, -0.34, 0.56], ["r", 0.34, 0.22, 0.62, 0.56],
 		["r", -0.34, -0.06, 0.34, 0.56], ["r", -0.22, -0.34, 0.22, -0.06], ["r", -0.13, -0.52, 0.13, -0.34],
 		["t", -0.07, -0.52, 0.07, -0.52, 0.0, -0.9]],
@@ -223,6 +237,36 @@ static func paint_quiet(hud: CanvasLayer, shape: String, colour: Color, at: Vect
 	_disc(hud, at, r * 0.95, Color(DARK, 0.82 * alpha) if night else Color(halo, halo.a * 0.6))
 	var hole := Color(DARK if night else halo, 0.85 * alpha)
 	_shape(hud, shape, at, r * 0.78, {"ink": ink, "dark": ink, "red": Color(RED, alpha), "green": Color(GREEN, alpha), "badge": hole})
+
+
+## A mission's mode mark (quest_book.gd `mode`): a dark disc of radius `r` with a cream rim and the
+## mode's silhouette. `hud` is hud.gd's triangle batch or a CanvasTris. "" draws nothing.
+static func paint_mode(hud, mode: String, at: Vector2, r: float, alpha := 1.0) -> void:
+	if not SHAPES.has("mode_" + mode):
+		return
+	var ink := Color(INK, alpha)
+	var dark := Color(DARK, alpha)
+	_disc(hud, at, r, ink)
+	_disc(hud, at, r * 0.86, dark)
+	_shape(hud, "mode_" + mode, at, r * 0.68, {"ink": ink, "badge": dark})
+
+
+## hud.gd's triangle calls on a CanvasItem, for a mode mark on a screen's icon (inside `draw`).
+class CanvasTris:
+	var on: CanvasItem
+
+	func _init(canvas: CanvasItem) -> void:
+		on = canvas
+
+	func _tri(a: Vector2, b: Vector2, c: Vector2, ca: Color, _cb: Color, _cc: Color) -> void:
+		on.draw_primitive(PackedVector2Array([a, b, c]), PackedColorArray([ca, ca, ca]), PackedVector2Array())
+
+	func _tri_quad(a: Vector2, b: Vector2, c: Vector2, d: Vector2, cols: Array) -> void:
+		_tri(a, b, c, cols[0], cols[1], cols[2])
+		_tri(a, c, d, cols[0], cols[2], cols[3])
+
+	func _tri_rect(r: Rect2, col: Color) -> void:
+		on.draw_rect(r, col)
 
 
 ## A shape's primitives (SHAPES[shape]) round `c` at scale `k` (px per unit), each in `cols`'s

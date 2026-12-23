@@ -25,6 +25,7 @@ extends SceneTree
 ##   godot --headless --path game --script res://tools/check_quest_book.gd
 
 const QuestBook := preload("res://scripts/quest_book.gd")
+const MapIcons := preload("res://scripts/map_icons.gd")
 const StoryQuests := preload("res://scripts/story_quests.gd")
 const Trend := preload("res://scripts/trend_job.gd")
 const Rules := preload("res://scripts/ride_rules.gd")
@@ -118,6 +119,7 @@ func _initialize() -> void:
 	_rivals(f)
 	_heli(f)
 	_icons(f)
+	_modes(f)
 	_invites()
 	_arc(f)
 	_chairs(f)
@@ -128,6 +130,19 @@ func _initialize() -> void:
 	else:
 		print("check_quest_book: %d problems" % _problems)
 		quit(1)
+
+
+## The mode marks (F 2026-12-23): every mode has a shape, every HELIKOPTER mission is marked as flown,
+## and no mission row is left without a mark.
+func _modes(f: Dictionary) -> void:
+	for mode: String in QuestBook.MODES.values() + ["car"]:
+		_expect(MapIcons.SHAPES.has("mode_" + mode), "no shape for the mode '%s'" % mode)
+	for id: String in QuestBook.HELI_LINES:
+		_expect(QuestBook.mode("heli_" + id) == "heli", "the helicopter mission '%s' is not marked 'heli' in MODES" % id)
+	for t: Dictionary in QuestBook.tabs(f):
+		for it: Dictionary in t["items"]:
+			var want: bool = not (str(t["key"]) in QuestBook.UNMARKED_TABS or str(it["id"]) in QuestBook.UNMARKED)
+			_expect((str(it["mode"]) != "") == want, "row '%s' in %s: mode '%s'" % [it["id"], t["key"], it["mode"]])
 
 
 ## Layout B (F, 22 Dec): QUESTS opens on the game's next step, a row says its distance once, and an activity
