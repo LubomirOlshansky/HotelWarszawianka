@@ -453,7 +453,10 @@ func _carry(dt: float) -> void:
 		hint = _w("hint_ring")
 	var left := KICKOFF - sling.secs
 	var word := _w("until" if now == Entry.STARTS else "entry_%d" % now)
-	status("%s · %s" % [_oskar().to_upper(), Lang.pick(word[0], word[1])], clock_text(sling.secs), _metres(d), hint,
+	var title := "%s · %s" % [_oskar().to_upper(), Lang.pick(word[0], word[1])]
+	if sling.lowering and sling.too_high(Sling.anchor_of(heli), pitch_at):  # the hint goes after a while, this stays
+		title = Lang.pick(_w("lower")[0], _w("lower")[1])
+	status(title, clock_text(sling.secs), _metres(d), hint,
 			clampf(left / KICKOFF, 0.0, 1.0) if left > 0.0 else clampf(1.0 + left / BENCH, 0.0, 1.0), TINTS[now])
 	_chat(dt)
 
@@ -511,6 +514,7 @@ func _set_down() -> void:
 	var secs := sling.secs
 	sling.release()
 	heli.sling = 0.0
+	heli.alt_target = maxf(heli.alt_target, Heli.CRUISE)  # up and off him: a low helicopter hides the goal
 	clear_target()
 	hide_status()
 	if match_scene == null:

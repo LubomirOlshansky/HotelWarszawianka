@@ -9297,7 +9297,8 @@
     ["Muu. Gdzie trawa?", "Moo. Where's the grass?", {"only": "bar"}]
   ],
   "striker_lift": [
-    ["SPÓŹNIONY NAPASTNIK", "THE LATE STRIKER", {"only": "title"}],
+    ["THE WJU, na dach", "THE WJU, the roof", {"only": "title"}],
+    ["NIŻEJ ▼", "LOWER ▼", {"only": "lower"}],
     ["Spóźniony napastnik", "The late striker", {"only": "name"}],
     ["Oskar", "Oskar", {"only": "oskar"}],
     ["Kierowniczka Leguminy. Ma gwizdek i mało czasu.", "Runs the Legumina team. Has a whistle and no time.", {"only": "call"}],

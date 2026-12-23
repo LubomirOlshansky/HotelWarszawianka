@@ -945,9 +945,10 @@ func _resolve(id: String, playing: bool, closing: Activity = null, offer := fals
 		if ready.is_valid() and not bool(ready.call()):
 			return Callable()
 	var flying := vehicle.is_valid() and bool(vehicle.call()[2])
+	var act := call.get_object() as Activity if call.is_valid() else null
+	air_ok = air_ok or (act != null and act.flown)  # a mission that is flown is asked for from the air too
 	if not call.is_valid() or talking() or (not air_ok and flying):
 		return Callable()
-	var act := call.get_object() as Activity
 	if act != null and not act.idle():
 		return Callable()
 	if (closing == null or not play_block.is_valid()) and str(start_block.call()) != "":

@@ -279,6 +279,7 @@ func _late_run() -> void:
 	_ok(_lift.match_scene != null and _lift.match_scene.act == StadiumMatch.Act.PLAY, "after the kick-off they do not play")
 	_ok(_fly(goal, 60.0, 0.0, func() -> bool: return _lift.stage == StrikerLift.Stage.RESULT), "the late flight never lands")
 	print("check_striker_lift: a late, wild flight: %s" % _lift.last)
+	_ok(_heli.alt_target >= Heli.CRUISE, "the helicopter stays low over Oskar and hides the goal")
 	_ok(_lift.last.get("entry") != StrikerLift.Entry.STARTS and int(_lift.last.get("pay", 0)) >= 200 and _lift.result == Activity.Result.SILVER,
 			"a late flight is not paid off the bench: %s" % _lift.last)
 	_ok(_dialogue.count("striker_lift_oskar", "swing") > 0 and _dialogue.count("striker_lift_halina", "late") == 1, "nobody says a word about the swing or the whistle")
