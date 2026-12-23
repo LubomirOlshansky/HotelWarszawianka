@@ -11,6 +11,7 @@ html{scroll-padding-top:12px}
 body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.5 system-ui,-apple-system,"Segoe UI",sans-serif;overflow-x:clip}
 main{max-width:1240px;margin:auto;padding:20px 16px 90px}
 h1{font:400 clamp(32px,5vw,46px)/1.05 Pixelify,sans-serif;margin:0 0 6px}
+*{font-variant-ligatures:none!important}
 h2{font:400 26px/1.1 Pixelify,sans-serif;margin:44px 0 6px}
 p{margin:0 0 12px;max-width:68ch;color:var(--dim)}
 button,input,textarea{font:inherit;color:inherit}
@@ -157,10 +158,10 @@ function open(i){$('dt').textContent=`Clip for ${T(S.cuts[i].at)} to ${T(end(i))
 $('find').oninput=()=>$('pick').innerHTML=grid($('find').value.trim().toLowerCase(),true);$('dx').onclick=()=>$('dlg').close();
 $('pick').onclick=e=>{const u=e.target.closest('[data-use]');if(!u)return watch(e);const n=u.dataset.use,k=clip[n]||clip[+n],d=end(sel)-S.cuts[sel].at;$('dlg').close();change(()=>{const c=S.cuts[sel];c.n=k.n;c.in=Math.round(Math.max(0,Math.min(k.seconds-d,(k.best??k.seconds/2)-d/2))*10)/10});lib()};
 $('lib').onclick=watch;const lib=()=>$('lib').innerHTML=grid('',false);
-// The choices of the evening: D.decide = [{title, text, wide, items: [{pic, name, text, n, in}]}]; an item with a clip number can go straight into the 4th shot.
-const four=()=>S.cuts.findIndex(c=>Math.abs(c.at-4.04)<.3);
-const choices=()=>{const a=D.decide||[];$('decide').hidden=!a.length;$('decide').innerHTML='<h2>To decide</h2>'+a.map(g=>`<h3>${E(g.title)}</h3><p>${E(g.text)}</p><div class="opts${g.wide?' wide':''}">${(g.items||[]).map(o=>{const on=o.n&&S.cuts[four()]?.n===o.n;return `<div>${o.pic?`<img loading="lazy" src="pics/${o.pic}" alt="${E(o.name)}">`:''}<b>${E(o.name)}</b><span>${E(o.text)}</span>${o.n?`<button data-four="${o.n}" data-in="${o.in||0}" ${on?'disabled':''}>${on?'In the reel now':'Put in the 4th shot'}</button>`:''}</div>`}).join('')}</div>`).join('')};
-$('decide').onclick=e=>{const b=e.target.closest('[data-four]'),i=four();if(!b||i<0)return;halt();change(()=>{S.cuts[i].n=+b.dataset.four;S.cuts[i].in=+b.dataset.in});sel=i;pos=S.cuts[i].at;draw();$('ver').scrollIntoView({behavior:'smooth'})};
+// The choices of the evening: D.decide = [{title, text, wide, items: [{pic, name, text, n, in}]}]; an item with a clip number can go straight into the 4th shot, and with `late` also into the one at 0:22.
+const slot=t=>S.cuts.findIndex(c=>Math.abs(c.at-t)<.3);
+const choices=()=>{const a=D.decide||[];$('decide').hidden=!a.length;$('decide').innerHTML='<h2>To decide</h2>'+a.map(g=>`<h3>${E(g.title)}</h3><p>${E(g.text)}</p><div class="opts${g.wide?' wide':''}">${(g.items||[]).map(o=>{return `<div>${o.pic?`<img loading="lazy" src="pics/${o.pic}" alt="${E(o.name)}">`:''}<b>${E(o.name)}</b><span>${E(o.text)}</span>${o.n?[4.04,...(o.late?[22.04]:[])].map(t=>{const on=S.cuts[slot(t)]?.n===o.n;return `<button data-four="${o.n}" data-in="${o.in||0}" data-at="${t}" ${on?'disabled':''}>${on?'In the reel at ':'Put at '}${Math.floor(t/60)}:${String(Math.floor(t%60)).padStart(2,'0')}</button>`}).join(''):''}</div>`}).join('')}</div>`).join('')};
+$('decide').onclick=e=>{const b=e.target.closest('[data-four]'),i=b?slot(+b.dataset.at):-1;if(i<0)return;halt();change(()=>{S.cuts[i].n=+b.dataset.four;S.cuts[i].in=+b.dataset.in});sel=i;pos=S.cuts[i].at;draw();$('ver').scrollIntoView({behavior:'smooth'})};
 $('open').innerHTML=D.open.map(x=>`<li>${E(x)}</li>`).join('');
 $('copy').onclick=async()=>{$('out').select();try{await navigator.clipboard.writeText($('out').value);$('copied').textContent='Copied'}catch(e){try{document.execCommand('copy');$('copied').textContent='Copied'}catch(_){$('copied').textContent='Select the text above and copy it'}}};
 lib();if(window.claude?.hot?.ready)window.claude.hot.ready(start);else start(window.claude?.hot?.data);

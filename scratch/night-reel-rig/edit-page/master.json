@@ -331,6 +331,34 @@
    "cloud": "y10"
   },
   {
+   "n": 48,
+   "file": "tamka",
+   "place": "Tamka, Most Świętokrzyski behind",
+   "look": "idea",
+   "cloud": "tk1"
+  },
+  {
+   "n": 49,
+   "file": "elektrownia",
+   "place": "Elektrownia Powiśle, from the side",
+   "look": "idea",
+   "cloud": "el1"
+  },
+  {
+   "n": 50,
+   "file": "gigantami-side",
+   "place": "Pod Gigantami, from the side",
+   "look": "idea",
+   "cloud": "gg2"
+  },
+  {
+   "n": 51,
+   "file": "gigantami-behind",
+   "place": "Pod Gigantami, from behind",
+   "look": "idea",
+   "cloud": "gg1"
+  },
+  {
    "n": "T1",
    "file": "t001",
    "place": "Praga, onto Most Świętokrzyski, chase",
@@ -1443,5 +1471,90 @@
     "en": "home? in a minute."
    }
   ]
- }
+ },
+ "decide": [
+  {
+   "title": "1. How it opens",
+   "text": "Switch between the two with the buttons below and press Play. My pick is the Palace: it says Warsaw at once, and it no longer sits beside Dworzec Centralny.",
+   "items": [
+    {
+     "pic": "opener-palace.jpg",
+     "name": "Palace first",
+     "text": "Then the two bridge shots, and Powiśle as the 4th shot."
+    },
+    {
+     "pic": "opener-bridge.jpg",
+     "name": "Bridge first",
+     "text": "The order you know, with the new bridge."
+    }
+   ]
+  },
+  {
+   "title": "2. The 4th shot, and Pod Gigantami",
+   "text": "It lasts 0.75 seconds, at 0:04. Press a button to put a shot into the version you are watching. My pick is Tamka at 0:04, because the bridge stands behind the car, and Pod Gigantami at 0:22. There it follows Plac Trzech Krzyży, as on the real road, and replaces the pharmacy, where a roof hides half the street.",
+   "items": [
+    {
+     "pic": "four-tamka.jpg",
+     "name": "Tamka",
+     "text": "From the bridge up into the city.",
+     "n": 48,
+     "in": 1.6
+    },
+    {
+     "pic": "giants-side.jpg",
+     "name": "Pod Gigantami, side",
+     "text": "New front and new giants, still being finished. A still picture for now.",
+     "n": 50,
+     "in": 1.6,
+     "late": true
+    },
+    {
+     "pic": "giants-behind.jpg",
+     "name": "Pod Gigantami, behind",
+     "text": "The same house from behind the car. A still picture for now.",
+     "n": 51,
+     "in": 1.6,
+     "late": true
+    },
+    {
+     "pic": "four-power.jpg",
+     "name": "Elektrownia Powiśle",
+     "text": "Past the old power station by the river.",
+     "n": 49,
+     "in": 1.5
+    },
+    {
+     "pic": "four-karowa.jpg",
+     "name": "Karowa",
+     "text": "From above, now with only a few people. It is on the Taco map.",
+     "n": 42,
+     "in": 2.0
+    },
+    {
+     "pic": "four-powisle.jpg",
+     "name": "Powiśle station",
+     "text": "What the Palace version plays now.",
+     "n": 3,
+     "in": 1.2
+    }
+   ]
+  },
+  {
+   "title": "3. Repairs under way",
+   "text": "Nothing to choose here. If something looks wrong, write a note on that shot below.",
+   "wide": false,
+   "items": [
+    {
+     "pic": "lap-side.jpg",
+     "name": "Plac Zbawiciela, side",
+     "text": "You were right, the car went against the traffic. It now goes the right way round."
+    },
+    {
+     "pic": "lap-above.jpg",
+     "name": "Plac Zbawiciela, above",
+     "text": "Turned round too. I checked the lane in every other shot."
+    }
+   ]
+  }
+ ]
 }
