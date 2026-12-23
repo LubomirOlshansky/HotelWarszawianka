@@ -5770,7 +5770,7 @@ collider holds them and the openings keep their width), and not on the stadium's
 gates) or a line drawn by a placed style. Classic ignores both keys: its per-sector hashes are main's.
 
 **Fence hazards trial (2026-12-20)**. Gate stamp v3 covers crossing ways as well as line
-eligibility and geometry. The shipping map held 854 gated lines, 372 gaps over 951.3 m and 611
+eligibility and geometry. The shipping map held 854 gated lines, 372 gaps over 951.3 m (2026-12-22, Karowa convent garden private: 853 lines, 371 gaps over 948.7 m) and 611
 decorated ends after a fresh replan. The terrain-backed `barrier_tiers` pass records trial answers
 under `fv2` (704 lines and 371 gaps with the tier rules; `barrier_tiers.py --check` prints today's counts).
 It also stores separate structural heights for the protective rails and parapets whose source
