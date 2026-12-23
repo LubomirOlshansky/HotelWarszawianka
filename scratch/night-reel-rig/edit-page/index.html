@@ -82,7 +82,7 @@ ul{padding-left:20px;max-width:72ch}
 <dialog id="dlg"><div class="row" style="justify-content:space-between"><strong id="dt"></strong><button id="dx">Close</button></div><input id="find" placeholder="Find a place or a number" aria-label="Find a clip" style="margin-top:10px"><div id="pick"></div></dialog>
 </main>
 <script src="data.js"></script>
-<!-- takes.js: pictures of clips 42 and up, only in the online copy --><script src="takes.js" onerror="void 0"></script>
+<!-- takes.js: the online copy keeps every picture in this one file --><script src="takes.js" onerror="void 0"></script>
 <script>
 {
 const D=window.REEL,$=i=>document.getElementById(i),E=s=>String(s??'').replace(/[&<>"']/g,c=>'&#'+c.charCodeAt()+';');
@@ -116,7 +116,7 @@ $('one').onclick=()=>{halt();go(S.cuts[sel].at,end(sel))};
 const seek=e=>{const r=$('bar').getBoundingClientRect();halt();show((e.clientX-r.left)/r.width*L,true)};
 $('bar').onpointerdown=e=>{$('bar').setPointerCapture(e.pointerId);seek(e);sel=cur;draw()};$('bar').onpointermove=e=>{if(e.buttons)seek(e)};
 $('bar').onkeydown=e=>{const d={ArrowLeft:-.25,ArrowRight:.25}[e.key];if(d){e.preventDefault();halt();show(pos+d,true)}};
-const thumb=c=>D.thumbAt?.[c.n+'@'+c.in]?'thumbs/'+D.thumbAt[c.n+'@'+c.in]:img(c.n);
+const thumb=c=>{const f=D.thumbAt?.[c.n+'@'+c.in];return f?window.THUMBS?.[f.slice(0,-4)]||'thumbs/'+f:img(c.n)};
 const badge=c=>c.look==='new'?'New':c.look==='soon'?'Not filmed yet':'Old look, would be filmed again';
 function draw(){
  [...$('bar').querySelectorAll('span')].forEach(e=>e.remove());
