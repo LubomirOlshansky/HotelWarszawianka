@@ -95,10 +95,15 @@ Gemini may model when F has said so for the reel: a short test run first, one ho
 
 Ledger: `/mnt/project-files/<reel>/shots.md` (place, x, z, cells, status, owner, sha, F's words the same hour).
 
-**What F is shown: always three pictures side by side, before, after and the real place from the same camera**
-(F, 2026-12-23: "so that I see how it looks in life"), also when a fix is shown again:
+**What F is shown: always these two pictures of a place** (F, 2026-12-23), also when a fix is shown again.
+
+1. *What is what*: F's own screenshot, the same frame with a number on every building we named, and the names, so F can say
+   "number 9". Positions come from `frame.json` (`px`), names from the ledger; check each tag sits on its house. About 15 to 20 rows.
+2. *Before, after, real*: before, after and the real place from the same camera ("so that I see how it looks in life").
 
 ```zsh
+python3 -I tools/reel_frame.py --numbered=/mnt/project-files/place-reels/numbered/NAME.jpg --shot=F_SHOT.png --frame=NEW.png \
+  --key=/mnt/project-files/place-reels/numbered/NAME.txt --title="Plac Trzech Krzyży"      # rows: 0.52 0.24 Nowy Świat 2
 python3 -I tools/reel_frame.py --triple=/mnt/project-files/place-reels/real-view/NAME.jpg --before=OLD.png --after=NEW.png \
   --real=refs/NAME/3dtiles/NAME_frame.png --title="Plac Trzech Krzyży" --note="the ground is OUT OF DATE, before the rebuild"
 ```
@@ -108,7 +113,7 @@ credit line: it goes to F in this private project and to nobody else, never into
 
 One joined picture, never one branch's. Each job's branch lacks the others' work, and F
 spent an evening pinning houses that were already rebuilt. Merge the ready branches into a local build (never
-pushed), bake, shoot F's frame, and list under the picture what is still old in it. When F pins something: say what
+pushed), bake (a scratch copy of `bake_city.gd` with only the sectors round the frame: 4 minutes, not 20), shoot F's frame, and list under the picture what is still old in it. When F pins something: say what
 the house is, whether it is fixed, and show that; a new fault goes to its owner with F's words the same minute.
 
 ## 4. Still, rough, final

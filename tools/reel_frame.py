@@ -5,6 +5,7 @@ Usage:
     python3 -I tools/reel_frame.py --flags="--cam=55.30,4.75,28.13 --yaw=61.25 --pitch=-14.75 --size=154.23"
     python3 -I tools/reel_frame.py --flags="..." --game=STILL.png --real=refs/NAME/3dtiles/NAME_frame.png --out=refs/NAME/pairs
     python3 -I tools/reel_frame.py --triple=OUT.jpg --before=OLD.png --after=NEW.png --real=refs/NAME/3dtiles/NAME_frame.png [--title="..."] [--note="..."]
+    python3 -I tools/reel_frame.py --numbered=OUT.jpg --shot=SHOT.png --frame=NEW.png --key=KEY.txt [--title="..."]
     python3 -I tools/reel_frame.py --selftest
 
 The first step of a still-shot reel (skill `still-reel`). SHOT is a Promo Mode screenshot (its stamp
@@ -33,6 +34,10 @@ behind a roof, trees. --game takes the picture to judge (a scout still) when it 
 --triple makes the one picture F is shown of a place: before, after and the real view from the same
 camera, side by side. --note says what is out of date in the real view (3D Tiles can be years old).
 It holds Google imagery with its credit line: F's private project only, never the repo or a public place.
+
+--numbered makes the other picture F is shown of a place: F's own screenshot, the same frame with a number
+on every building we named, and the names. KEY.txt has one line a building, "U V name", U and V the
+label's place as shares of the frame (frame.json's `px`), numbered from the top of the file.
 
 Status is a proposal, checked by eye on the scout still:
     READY   a model of its own with a 3D Tiles spec and a night check
@@ -550,6 +555,47 @@ def triple(path, before, after, real, title="", note="", ratio=0.5625):
     im.save(path, quality=92)
 
 
+def read_key(text):
+    """The rows of a key file: (u, v, name)."""
+    rows = []
+    for line in text.splitlines():
+        if line.strip() and not line.startswith("#"):
+            u, v, name = line.split(None, 2)
+            rows.append((float(u), float(v), name.strip()))
+    return rows
+
+
+def numbered(path, shot, frame, rows, title="", ratio=0.5625):
+    """F's screenshot, the same frame with a number on each named building, and the names."""
+    from PIL import Image, ImageDraw, ImageFont
+    w, gap, top = 1080, 24, 130
+    h = round(w / ratio)
+    im = Image.new("RGB", (3 * w + 2 * gap, top + h), (16, 20, 26))
+    d = ImageDraw.Draw(im)
+
+    def font(size):
+        return ImageFont.truetype(os.path.join(ROOT, "game", "fonts", "ui", "IBMPlexSans-SemiBold.ttf"), size)
+
+    def tag(x, y, n):
+        d.ellipse((x - 31, y - 31, x + 31, y + 31), fill=(20, 60, 170), outline="white", width=4)
+        d.text((x, y), str(n), fill="white", font=font(38), anchor="mm")
+    for i, (words, src) in enumerate((("YOUR SCREENSHOT", shot), ("WHAT IS WHAT", frame))):
+        im.paste(fitted(src, ratio, w), (i * (w + gap), top))
+        d.text((i * (w + gap) + w / 2, top / 2), words, fill="white", font=font(60), anchor="mm")
+    x0 = 2 * (w + gap)
+    d.text((x0 + 20, top / 2), title, fill=(255, 214, 120), font=font(56), anchor="lm")
+    step = min(96, h / max(1, len(rows)))
+    for n, (u, v, name) in enumerate(rows, 1):
+        tag(w + gap + min(w - 36, max(36, u * w)), top + min(h - 36, max(36, v * h)), n)
+        y = top + step * (n - 0.5)
+        tag(x0 + 50, y, n)
+        size = 44
+        while d.textlength(name, font=font(size)) > w - 130 and size > 24:
+            size -= 2
+        d.text((x0 + 105, y), name, fill="white", font=font(size), anchor="lm")
+    im.save(path, quality=92)
+
+
 def labels(path, f, depth, shot):
     """The frame with the ledger's numbers: green READY, amber CHECK, red MODEL, blue letters ground."""
     try:
@@ -621,6 +667,7 @@ def selftest():
     want(compare_sheet(f, "x").count("| OPEN |") == CELLS[0] * CELLS[1], "every cell waits for a verdict")
     want(not may_hold_google(os.path.join(ROOT, "docs", "x.jpg")), "Google imagery is refused in the repository")
     want(may_hold_google(os.path.join(ROOT, "refs", "a", "x.jpg")), "refs/ may hold Google imagery")
+    want(read_key("# x\n0.5 0.25 Hotel Bristol\n") == [(0.5, 0.25, "Hotel Bristol")], "a key row is a place and a name")
     import promo_shot
     stamp = {"x": 1, "y": 2, "z": 3, "yaw": 4, "tilt": 20, "frame_m": 100, "hour": None, "date": None, "rain": False}
     want("--camview=0" in promo_shot.flags(stamp).split(), "a shot's flags hold the pitch against other driving views")
@@ -636,6 +683,14 @@ def main(argv):
         return selftest()
     opt = dict(a[2:].split("=", 1) for a in argv if a.startswith("--") and "=" in a)
     shots = [a for a in argv if not a.startswith("--")]
+    if "numbered" in opt:
+        if not all(k in opt for k in ("shot", "frame", "key")):
+            sys.exit("reel_frame: --numbered needs --shot=, --frame= and --key=")
+        with open(opt["key"], encoding="utf-8") as fh:
+            rows = read_key(fh.read())
+        numbered(opt["numbered"], opt["shot"], opt["frame"], rows, opt.get("title", ""))
+        print("reel_frame: %d named buildings -> %s" % (len(rows), opt["numbered"]))
+        return 0
     if "triple" in opt:
         if not all(k in opt for k in ("before", "after", "real")):
             sys.exit("reel_frame: --triple needs --before=, --after= and --real=")
