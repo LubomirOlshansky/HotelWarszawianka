@@ -183,7 +183,7 @@ Usage:
 
 Prints `check_sector_weight: OK` or `check_sector_weight: FAIL ...`, and a `counts:` line.
 
-2026-12-23: recorded s_-3_-4 at 2781168 bytes (up from 2381658, +17 %). Plac Krasińskich: the rebuilt
+2026-12-23: recorded s_-3_-4 at 2784096 bytes (up from 2395643, +16 %). Plac Krasińskich: the rebuilt
 Uprising monument and the houses of Długa, Miodowa and Świętojerska join the sector's landmark mesh.
 
 2026-12-23, Fabryka Norblina rebuilt whole (PR #1941): s_-5_0 2917603 bytes (up from 2566762, +14 %),
