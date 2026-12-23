@@ -46,7 +46,7 @@ Frame: origin (434.89, -1980.8), the front's middle between the towers' outlines
 | east | the presbytery garden | 90 | none (seen only from the garden; built from the 3D view) | no | five-sided choir end, low sacristies |
 
 Walls: brick `FL_BRICK`, darker string courses, corbel friezes of small pale teeth under the galleries.
-Every opening is a pointed or round-headed window with dark glass and brick tracery; the white is the
+Every opening is a pointed or round-headed window with dark glass and white tracery; the other white is the
 plastered back of blind niches. Doors: dark leaves under a turquoise tympanum with a gold figure.
 
 ## 4. Roof

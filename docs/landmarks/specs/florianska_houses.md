@@ -12,7 +12,7 @@ reference, never shipped. The cathedral is florian.md, the department store cent
 | site | address | what makes it itself |
 | --- | --- | --- |
 | `florianska_6` | Floriańska 6 | a white block under a barrel roof with a red gable, the orange clinker block with cream balcony bands and a round corner, a curved white wing round the court |
-| `florianska_8` | Floriańska 8 | a tall cream tenement alone on its corner, green sheet mansard with little dormers, dark iron balconies, blank grey west wall |
+| `florianska_8` | Floriańska 8 | a tall cream tenement alone on its corner, one long green sheet slope from the street eave up to a high rear edge, little dormers, thin iron balconies, blank grey west wall that climbs with it |
 | `florianska_10` | Floriańska 10 and 12 | pale olive houses under grey sheet roofs, balconies over the shops, a near-blank end wall to the square |
 | `florianska_3a` | Floriańska 3A | a big cream square block with an open court, tall windows over an ochre ground floor, dark plant round its flat roof |
 | `florianska_2a` | Floriańska 2A | a long two-storey cream palace on a wedge, pale sheet roofs, brick chimneys |
@@ -33,7 +33,7 @@ Every house keeps its OpenStreetMap outline; heights are the map's, corrected wh
 | volume | map | 3D view | verdict |
 | --- | --- | --- | --- |
 | Floriańska 6 | one outline, 30.7 m | four volumes: barrel-roofed bar, white corner, clinker block, curved wing | fixed: was one 30.7 m box |
-| Floriańska 8 | 24.1 m | five storeys and a green mansard, blank west wall | match |
+| Floriańska 8 | 21.0 m at the street, 27.4 m at the back | five storeys and a one-sided green roof (its back was never built), blank west wall | fixed: was a hipped mansard, 3 m short at the back |
 | Floriańska 10 and 12 | 14.2 and 17.5 m | two houses with grey hipped sheet roofs | match |
 | Floriańska 3A | 20.8 m | square block round an open court | fixed: the map's outline has no court |
 | Floriańska 2A | three parts, 7.6 m | one wedge round a small court, pale sheet roofs | match |
@@ -68,7 +68,7 @@ Windows, balconies and shop bands are the facade kit's (`kit_casement`, `kit_rib
 ## 4. Roof
 
 Seen straight from the reel's camera, so each has its own: a standing-seam barrel (Floriańska 6), a
-green mansard (8), grey hips (10, 12), a flat roof ringed by dark plant (3A), pale sheet with brick
+one-sided green slope with a slate strip behind (8), grey hips (10, 12), a flat roof ringed by dark plant (3A), pale sheet with brick
 chimneys (2A), mansards with dormers (Kłopotowskiego), curled gables (school), a light well (hotel).
 
 ## 5. Colour and material
@@ -129,7 +129,7 @@ Shots: `tools/turntable.sh KEY` and `tools/closeups.sh KEY` for each.
 | masses | prisms with a plinth storey and windows by side | 4 to 37 m | each outline | M_STONE, M_GLASS | all |
 | barrel | half-ellipse sheet roof, glazed red gable | 57 m long | Floriańska 6 | M_STONE | florianska_6 |
 | clinker | rounded block with balcony bands | 23 m high | Floriańska 6 | M_STONE | florianska_6 |
-| mansards | leaning sheet storeys with dormers | 3 to 5 m | Floriańska 8, Kłopotowskiego row | M_STONE | florianska_8, klopotowskiego_36 |
+| mansards | leaning sheet storeys with dormers | 3 to 6.4 m | Floriańska 8, Kłopotowskiego row | M_STONE | florianska_8, klopotowskiego_36 |
 | school_gables | curled parapet gables with an oculus | 5 to 7 m | the old school | M_STONE | klopotowskiego_school |
 | columns | open ground floor | 3.7 m | the tower | M_STONE | weteranow_1 |
 | paving | diamond slabs | 2.3 m | the square | Models.material | square |
