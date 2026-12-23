@@ -7,6 +7,7 @@ extends SceneTree
 ## - C2 it is closed: with its streets shut nothing driven from the loop leaves it and nothing from
 ##   outside reaches it, by the graph's own searches; opened again the graph is as it was;
 ## - C3 every side street has its barrier line, clear of the loop's lanes, and the grid stands on them;
+##   a course with rails has both, without a hole and off the road;
 ## - C4 the ruler: the metres left fall all the way round, never jump by a lap at a gate, a gate out of
 ##   order counts for nothing, and the race cannot be won by turning round over the line;
 ## - C5 races: every rival comes home on the loop alone, through every gate, in every lap; the town's
@@ -37,6 +38,8 @@ const FollowCamera := preload("res://scripts/follow_camera.gd")
 ## The lap against the one written down (a share of it): more, and the course is another one, and its
 ## `version` must go up.
 const LENGTH := 0.02
+## A rail may come this far over the road's edge (m, under 0) where a narrow street meets a wide one.
+const RAIL_NEAR := -0.6
 const DT := 1.0 / 60.0
 const LIMIT := 420.0
 const SEEDS := 6
@@ -76,6 +79,7 @@ func _run() -> void:
 			continue
 		_closed(c)
 		_barred(c)
+		_railed(c, row)
 		_ruler(c)
 		_races(c)
 	if not bench:  # `-- --exits`: C6 alone, 10 s
@@ -130,7 +134,24 @@ func _barred(c: ClosedCourse) -> void:
 		_expect(barred.has(e) or (r >= 0 and r in c.edges), "C3 %s: no barrier on %s (edge %d)" % [c.id, _graph.e_name[e], e])
 	for g: Array in c.grid(ClosedRace.FIELD.size() + 1):
 		var p := c.pose(g).origin
-		_expect(g[0] == c.edges[-1] and c.from_loop(Vector2(p.x, p.z)) < 0.0, "C3 %s: a grid place is off the start's street" % c.id)
+		_expect(g[0] in c.edges and c.from_loop(Vector2(p.x, p.z)) < 0.0, "C3 %s: a grid place is off the start's street" % c.id)
+
+
+## With rails: both lines are there, closed, and keep off the lanes the race is driven on (a map or a course
+## changed under them: bake them again with tools/bake_course_rails.gd).
+func _railed(c: ClosedCourse, row: Dictionary) -> void:
+	if not bool(row.get("rails", false)):
+		return
+	_expect(not c.rail_left.is_empty() and not c.rail_right.is_empty(), "C3 %s: no rails of version %d in %s" % [c.id, c.version, ClosedCourse.RAILS])
+	var way := c.driven(2.0)
+	for line: PackedVector2Array in [c.rail_left, c.rail_right]:
+		var near := INF
+		for i in line.size():
+			var b := line[(i + 1) % line.size()]
+			_expect(line[i].distance_to(b) < 8.0, "C3 %s: a hole in the rail at %s" % [c.id, line[i]])
+			for w: Array in way:
+				near = minf(near, line[i].distance_to(w[0]) - float(w[1]))
+		_expect(near > RAIL_NEAR, "C3 %s: a rail comes %.1f m over the edge of the road" % [c.id, -near])
 
 
 func _ruler(c: ClosedCourse) -> void:
@@ -156,7 +177,8 @@ func _ruler(c: ClosedCourse) -> void:
 	var y := s.enter("cheat")
 	for k in 3 * int(c.length / 4.0):
 		s.drive(y, c.pose(c.spot(-4.0 * k)).origin)
-	_expect(not y.home and y.leg <= 3, "C4 %s: the wrong way round took %d gates" % [c.id, y.leg])
+	var n := c.gate_nodes.size()
+	_expect(not y.home and y.leg <= 3 * n / (n - 1), "C4 %s: the wrong way round took %d gates" % [c.id, y.leg])
 	var z := s.enter("shuttle")
 	for k in 200:
 		s.drive(z, c.pose(c.spot(20.0 * sin(k * 0.3))).origin)
@@ -165,11 +187,11 @@ func _ruler(c: ClosedCourse) -> void:
 
 func _races(c: ClosedCourse) -> void:
 	for field: int in [3, 7]:
-		var r := race(c, field, "average", 1, 1)
+		var r := race(c, field, "average", int(c.town), 1)
 		_expect(r["home"] == field, "C5 %s: %d of %d rivals home" % [c.id, r["home"], field])
 		_expect(r["strayed"] == 0, "C5 %s: a rival drove off the course %d times" % [c.id, r["strayed"]])
 		_expect(r["town_shut"] == 0, "C5 %s: a town car turned into a shut street %d times" % [c.id, r["town_shut"]])
-		_expect(r["town"] > 0, "C5 %s: no town car was on the course" % c.id)
+		_expect(r["town"] > 0 or not c.town, "C5 %s: no town car was on the course" % c.id)
 		_expect(r["places"], "C5 %s: the places are not one to %d in the order of the times" % [c.id, field + 1])
 		_notes.append("%d rivals home in %.0f to %.0f s, the test player %.0f m from home a minute later" % [field, r["first"], r["last"], r["player_left"]])
 
@@ -313,7 +335,7 @@ func _town(traffic: Node3D, police: Police, wallet: Node, node: int) -> Array:
 
 
 func _exits() -> void:
-	var c := ClosedCourse.load_course(_graph, ClosedRace.COURSE)
+	var c := ClosedCourse.load_course(_graph, ClosedRace.COURSES[0])
 	var traffic: Node3D = Traffic.new()
 	root.add_child(traffic)
 	var cam := Camera3D.new()

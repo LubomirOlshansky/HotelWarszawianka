@@ -9,6 +9,11 @@ extends Node3D
 ## next gate's lights are one more, a MultiMesh of one, because only an instance's custom data makes
 ## the shader's lens glow by day as well as by night (see `_highlight`). No lights, no per-frame code.
 ##
+## A course with rails (closed_course.gd `rail_left`, `rail_right`) is a corridor instead: barrier blocks
+## with a panel along both sides of the road, chevrons on the outside of the bends; no line across the
+## side streets, no boards. They are drawn in lengths of RAIL_RUN m, so that a length out of sight costs
+## nothing.
+##
 ## Built hidden and without collision: `show_course(true)` puts the course on the street.
 
 const Props := preload("res://scripts/props.gd")
@@ -41,6 +46,20 @@ const CLEARANCE := 5.6
 const POST_OUT := 0.8
 const POST_OFF := 0.5
 const GATE_H := 3.4
+
+## A rail: its height, how thick, a block's length, how high its solid stands (over any car's bonnet) and
+## the metres of it in one mesh.
+const RAIL_H := 1.05
+const RAIL_T := 0.42
+const RAIL_BLOCK := 2.0
+const RAIL_SOLID := 2.2
+const RAIL_RUN := 80.0
+## A rail turning more than this (radians) within RAIL_LOOK m to each side, away from the road, is the outside of
+## a bend: chevrons over it.
+const RAIL_BEND := 0.4
+const RAIL_LOOK := 9.0
+## With rails the posts stand past them.
+const RAIL_POST_OUT := 2.4
 
 const RED := Color("#d8262b")
 const WHITE := Color("#f6f3ec")
@@ -76,15 +95,21 @@ func build(course: RefCounted, map: Node3D, material: Material, solids: Node3D) 
 	_body.set_meta(&"solid", SOLID)
 	solids.add_child(_body)
 	var st := _begin()
-	for b: Dictionary in course.barriers:
-		_barrier_line(st, b)
+	var railed: bool = not course.rail_left.is_empty()
+	if railed:
+		_rail(course.rail_left, -1.0, material)
+		_rail(course.rail_right, 1.0, material)
+	else:
+		for b: Dictionary in course.barriers:
+			_barrier_line(st, b)
 	var frames: Array[Dictionary] = course.frames()
 	for i in frames.size():
 		var lit := _begin()
 		if i == 0:
 			_start_line(st, lit, frames[0])
 		else:
-			_boards(st, frames[i])
+			if not railed:
+				_boards(st, frames[i])
 			_gate(st, lit, frames[i])
 		_gate_meshes.append(lit.commit())
 	_static = MeshInstance3D.new()
@@ -203,6 +228,65 @@ func _way_past(at: Vector2, out: Vector2) -> Vector2:
 				return on
 	var spot: Array = _course.spot(_course.along(at))
 	return _course.graph.direction(spot[0], spot[2])
+
+
+# --- rails -----------------------------------------------------------------------------------
+
+## One side's rail along `line` (closed); `side` 1: to the right of the way driven. Its road face lies on the
+## line, its back away from the road.
+func _rail(line: PackedVector2Array, side: float, material: Material) -> void:
+	var n := line.size()
+	var total := 0.0
+	var at := PackedFloat32Array([0.0])
+	for i in n:
+		total += line[i].distance_to(line[(i + 1) % n])
+		at.append(total)
+	var blocks := roundi(total / RAIL_BLOCK / 2.0) * 2  # even, so red and white meet right at the join
+	var step := total / blocks
+	var points := PackedVector2Array()
+	var i := 0
+	for k in blocks:
+		while at[i + 1] < k * step:
+			i += 1
+		points.append(line[i].lerp(line[(i + 1) % n], (k * step - at[i]) / maxf(at[i + 1] - at[i], 0.001)))
+	var look := int(RAIL_LOOK / step)
+	var run := int(RAIL_RUN / step)
+	var fall := 0.0
+	var st := _begin()
+	for k in blocks:
+		var a := points[k]
+		var b := points[(k + 1) % blocks]
+		var d := (b - a).normalized()
+		var out := Vector2(-d.y, d.x) * side
+		if k % 8 == 0:  # the road's own height, for where the map has none to give
+			fall = _course.pose(_course.spot(_course.along(a))).origin.y
+		var from := Vector3(a.x, _height(a, fall), a.y)
+		var to := Vector3(b.x, _height(b, fall), b.y)
+		var back := Vector3(out.x, 0, out.y)
+		# x along the rail, z off the road: a right-handed basis on either side.
+		var x := (to - from).normalized() * side
+		var up := back.cross(x).normalized()
+		var xf := Transform3D(Basis(x, up, back), (from + to) * 0.5 + back * RAIL_T * 0.5)
+		var long := from.distance_to(to)
+		var colour := RED if k % 2 == 0 else WHITE
+		_box(st, xf, Vector3(0, 0.2, 0), Vector3(long + 0.04, 0.4, RAIL_T), colour)
+		_box(st, xf, Vector3(0, 0.4 + (RAIL_H - 0.4) * 0.5, 0), Vector3(long + 0.04, RAIL_H - 0.4, RAIL_T * 0.55), colour)
+		_box(st, xf, Vector3(0, 0.72, -RAIL_T * 0.29), Vector3(long - 0.3, 0.14, 0.02), colour, Models.LIT_SIGN)
+		_collider(Vector3(long + 0.1, RAIL_SOLID, RAIL_T), Transform3D(xf.basis, xf * Vector3(0, RAIL_SOLID * 0.5, 0)))
+		var in_dir := a - points[posmod(k - look, blocks)]
+		var on := points[(k + 1 + look) % blocks] - b
+		if in_dir.angle_to(on) * side < -RAIL_BEND and k % 2 == 0:
+			var mid := RAIL_H + 0.6
+			_box(st, xf, Vector3(0, mid, 0), Vector3(1.8, 1.2, 0.08), NAVY)
+			_box(st, xf, Vector3(0, mid + 0.62, 0), Vector3(1.86, 0.08, 0.12), PINK, Models.LIT_SIGN)
+			_chevron(st, xf, Vector3(0, mid, -0.06), side, 0.9, 0.96, 0.46, LIME, Models.LIT_SIGN)
+		if (k + 1) % run == 0 or k == blocks - 1:
+			var mi := MeshInstance3D.new()
+			mi.name = "Rail"
+			mi.mesh = st.commit()
+			mi.material_override = material
+			add_child(mi)
+			st = _begin()
 
 
 # --- corners ---------------------------------------------------------------------------------
@@ -349,7 +433,7 @@ func _across(f: Dictionary) -> Dictionary:
 		var hi: float = graph.lane_offset(r, graph.e_lanes[r] - 1) + graph.e_lw[r] * 0.5
 		span = Vector2(minf(span.x, -hi), maxf(span.y, -lo))
 	# `from_loop` counts a street as wide on both sides of its centreline as on its wider one.
-	var reach := maxf(absf(span.x), absf(span.y))
+	var reach := maxf(absf(span.x), absf(span.y)) + (0.0 if _course.rail_left.is_empty() else RAIL_POST_OUT - POST_OUT)
 	var out := {}
 	var back := 0.0
 	while true:

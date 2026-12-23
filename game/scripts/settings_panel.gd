@@ -951,6 +951,13 @@ func _dev_page(body: Control) -> Control:
 		close()
 		changed.emit("closed_race", 1))
 	perf_row.add_child(track)
+	# ... and its pilot from behind the car: three laps past Hala Koszyki between barriers (F 2026-12-23).
+	var koszyki := _word_button("KOSZYKI", "KOSZYKI")
+	koszyki.name = "closed_race_koszyki"
+	koszyki.pressed.connect(func():
+		close()
+		changed.emit("closed_race", 2))
+	perf_row.add_child(koszyki)
 	_heading(tests[1], "Gadatliwość miasta", "City chattiness")
 	_segments(tests[1], "chatter", CHATTER)
 	# Circle Back (chair_race.gd, scripts/chair3d/): the Spire's lift offers floor 38, the 3D race, beside 45.

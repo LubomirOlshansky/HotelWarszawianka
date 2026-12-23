@@ -72,6 +72,10 @@ var ground_mat: Material
 var vehicle: Callable
 ## place_car(at, yaw): the player's car stands there at once, the camera cut with it (a grid, a reset).
 var place_car: Callable
+## follow_camera.gd, and lend_view(mode): the camera view VIEW_* for as long as an activity needs its own
+## (closed_race.gd's race from behind the car), nothing saved; -1 gives the player's own back.
+var fcam: RefCounted
+var lend_view: Callable
 ## The hour of the local clock (time_of_day.gd), 0 to 24.
 var hour: Callable
 ## The hour of the city's life (city_life.gd `hour_now`; 12.0 when there is none, as with

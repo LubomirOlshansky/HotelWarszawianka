@@ -17,7 +17,8 @@ extends "res://scripts/activity.gd"
 ## status, the order and the dots at TICK_HZ. Nothing when idle.
 ##
 ## Flags (dev_flags.gd): --closed-race=go (straight to the grid) or =bot (the same, the player's car
-## driven by a driver like the rivals', the result read and left), with `:rivals:N`; --closed-race=0 (none).
+## driven by a driver like the rivals', the result read and left), with `:rivals:N` and `:course:ID`;
+## --closed-race=0 (none).
 
 const Lang := preload("res://scripts/lang.gd")
 const Models := preload("res://scripts/models.gd")
@@ -34,7 +35,15 @@ const CourseScene := preload("res://scripts/closed_course_scene.gd")
 const Session := preload("res://scripts/closed_race_session.gd")
 
 const WORDS := "closed_race"
-const COURSE := "palace_loop"
+## The courses by the DEV page's number, from 1 (`--closed-race=go:course:ID` by name).
+const COURSES: Array[String] = ["palace_loop", "koszyki_loop"]
+## A race from behind the car (closed_course.gd `view`): the camera looks at the road this far ahead (s of
+## driving, at least and at most so many m), LOOK_SHARE of the way from where the car points to there, so
+## that it turns into a corner before the car does.
+const LOOK_S := 0.9
+const LOOK_M := Vector2(9.0, 24.0)
+const LOOK_SHARE := 0.65
+const LOOK_MOST := 50.0
 const PILL := "closed_race"
 const GOLD := Color("#d4ff1f")
 const LOST := Color("#ff2fa0")
@@ -89,6 +98,9 @@ var rivals := RIVALS
 var bot := false
 var resets := 0
 
+var _course_id := COURSES[0]
+var _fcam: RefCounted
+var _lend_view: Callable
 var _flag := ""
 var _place_car: Callable
 var _scene: CourseScene
@@ -132,6 +144,8 @@ func install(ctx: GameCtx) -> bool:
 	car = ctx.car
 	vehicle = ctx.vehicle
 	_place_car = ctx.place_car
+	_fcam = ctx.fcam
+	_lend_view = ctx.lend_view
 	log_on = _flag != ""
 	var parts := _flag.split(":")
 	bot = parts[0] == "bot"
@@ -139,6 +153,8 @@ func install(ctx: GameCtx) -> bool:
 	for i in range(1, parts.size() - 1):
 		if parts[i] == "rivals":
 			rivals = clampi(int(parts[i + 1]), 1, FIELD.size())
+		elif parts[i] == "course" and parts[i + 1] in COURSES:
+			_course_id = parts[i + 1]
 	return true
 
 
@@ -160,8 +176,10 @@ func setup(world: Node3D) -> void:
 			_reset())
 	var panel: Variant = hud.get("settings_panel")
 	if panel is Control and (panel as Control).has_signal("changed"):
-		(panel as Control).connect("changed", func(key: String, _v: Variant) -> void:
+		(panel as Control).connect("changed", func(key: String, v: Variant) -> void:
 			if key == "closed_race":
+				if phase == Phase.IDLE:
+					_course_id = COURSES[clampi(int(v) - 1, 0, COURSES.size() - 1)]
 				ask_in.call_deferred())
 
 
@@ -224,6 +242,8 @@ func _tick(dt: float) -> void:
 		_veil.modulate.a = move_toward(_veil.modulate.a, _veil_to, dt / FADE)
 		if _veil.modulate.a <= 0.0 and _veil_to <= 0.0:
 			_veil.visible = false
+	if _closed and course.view >= 0 and _fcam != null:
+		_fcam.look_to = _look()
 	if stage in [Stage.FADE_OUT, Stage.SET, Stage.COUNT, Stage.RESULT] and car != null:
 		car.target_dir = Vector3.ZERO
 		car.steer = 0.0
@@ -231,6 +251,20 @@ func _tick(dt: float) -> void:
 		car.nitro_on = false
 		car.braking = true
 		car.parked = true
+
+
+## Where the camera behind the car looks (degrees): between where the car points and the road ahead. The
+## car turned round or off the road is looked after as it stands.
+func _look() -> float:
+	var at := Vector2(car.global_position.x, car.global_position.z)
+	var heading := rad_to_deg(car.rotation.y)
+	var along := course.along(at)
+	var ahead := course.pose(course.spot(along + clampf(Vector2(car.vel.x, car.vel.z).length() * LOOK_S, LOOK_M.x, LOOK_M.y))).origin
+	var to := Vector2(ahead.x, ahead.z) - at
+	var turn := wrapf(rad_to_deg(atan2(-to.x, -to.y)) - heading, -180.0, 180.0)
+	if absf(turn) > 110.0:
+		return heading
+	return heading + clampf(turn * LOOK_SHARE, -LOOK_MOST, LOOK_MOST)
 
 
 func _run_tick(dt: float) -> void:
@@ -259,8 +293,11 @@ func _run_tick(dt: float) -> void:
 ## The streets shut, the town's cars put down anew on what is open, the field on the grid. False:
 ## the course does not lie on this map.
 func _set_grid() -> bool:
-	if course == null:
-		course = ClosedCourse.load_course(graph, COURSE)
+	if course == null or course.id != _course_id:
+		if _scene != null:
+			_scene.queue_free()
+			_scene = null
+		course = ClosedCourse.load_course(graph, _course_id)
 		if course.error != "":
 			push_error("closed_race: %s" % course.error)
 			course = null
@@ -320,10 +357,13 @@ func _close_town() -> void:
 		_beacon.get_parent().add_child(_scene)
 		_scene.build(course, map, Models.material(), _beacon.get_parent())
 	_scene.show_course(true)
+	if course.view >= 0 and _lend_view.is_valid():
+		_lend_view.call(course.view)
 	graph.close_streets(course.shut)
 	_was.merge({"density": traffic.density, "most": traffic.density_most, "crazy": traffic.crazy_target}, true)
-	traffic.density_most = TRAFFIC_MOST
-	traffic.density = minf(traffic.density, TRAFFIC_MOST)
+	var most := TRAFFIC_MOST if course.town else 0.0
+	traffic.density_most = most
+	traffic.density = minf(traffic.density, most)
 	traffic.crazy_target = 0
 	if police != null and "gentle" in police:
 		_was["gentle"] = police.gentle
@@ -338,6 +378,10 @@ func _open_town() -> void:
 		return
 	_closed = false
 	_scene.show_course(false)
+	if course.view >= 0 and _lend_view.is_valid():
+		_lend_view.call(-1)
+	if _fcam != null:
+		_fcam.look_to = INF
 	graph.open_streets()
 	traffic.density_most = _was["most"]
 	traffic.density = _was["density"]

@@ -3605,7 +3605,7 @@ func _build_ctx() -> GameCtx:
 	_ctx.missions = missions
 	_ctx.graph = graph
 	_ctx.traffic = traffic
-	_ctx.place_car = _place_car
+	_ctx.place_car = _place_car; _ctx.fcam = fcam; _ctx.lend_view = func(v: int) -> void: _set_view(v if v >= 0 else settings.camera_view, false, false)
 	_ctx.jobs = jobs
 	_ctx.rides = rides
 	_ctx.police = police
@@ -4601,10 +4601,10 @@ func _rotate_camera(direction: int) -> void:
 ## C (and Settings → Kamera za autem): the camera follows the car or stays put. Loop 2e: a toast
 ## says which, so it never switches off unnoticed (it did with the old CAM button).
 ## F 2026-11-17: DEV's camera view (FollowCamera.VIEW_*; T toggles top-down), saved; Normal takes the saved zoom, not --size.
-func _set_view(mode: int, save_now := true) -> void:
+func _set_view(mode: int, save_now := true, keep := true) -> void:
 	top_down = fcam.set_mode(mode)  # follow_camera.gd keeps the rising chase
 	base_size = FollowCamera.AERIAL_VIEW if mode == FollowCamera.VIEW_AERIAL else settings.view
-	settings.camera_view = mode
+	settings.camera_view = mode if keep else settings.camera_view
 	if save_now:
 		settings.save()
 	hud.settings_panel.sync(_settings_state())

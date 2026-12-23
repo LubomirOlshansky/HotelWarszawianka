@@ -202,6 +202,10 @@ const AERIAL_VIEW := 260.0
 ## Turn caps in degrees per second. The flight camera can catch up to an 80°/s heading turn.
 const MAX_TURN := 64.0
 const HELI_MAX_TURN := 100.0
+## A race seen from behind the car (`look_to`): the camera knows the way and turns quicker, or it is still
+## looking down the last street when the car is out of a hairpin.
+const RACE_MAX_TURN := 120.0
+const RACE_GAIN := 4.0
 ## Classic: the turn rate per degree of error (1/s), at FULL_SPEED and over (loop 2a's 2.2).
 const TURN_GAIN := 2.2
 ## Point: the turn rate per degree of error (1/s).
@@ -382,6 +386,8 @@ func shadow_depth(height: float, widest_height: float, aspect: float, pitch: flo
 func follow_yaw(yaw: float, heading: float, speed: float, waits: bool, held: bool, since_release: float,
 		full: float, dt: float, gain := TURN_GAIN) -> float:
 	var share := 1.0 if full <= 0.0 else clampf(speed / full, 0.0, 1.0)
+	if look_to != INF and eyed():
+		return turn_towards(yaw, look_to, RACE_GAIN, 1.0, dt, 0.0, RACE_MAX_TURN)
 	if waits:
 		if held or since_release < HOLD_DELAY:
 			turn = 0.0
@@ -389,6 +395,11 @@ func follow_yaw(yaw: float, heading: float, speed: float, waits: bool, held: boo
 		var ease := smoothstep(HOLD_DELAY, HOLD_DELAY + RETURN_EASE, since_release)
 		return turn_towards(yaw, heading, RETURN_GAIN, ease * share, dt)
 	return turn_towards(yaw, heading, gain, share, dt)
+
+
+## Where a race's camera behind the car looks (degrees, as a heading), set by the race each frame; INF:
+## the follow camera's own rule.
+var look_to := INF
 
 
 ## Follow the helicopter even at a hover. Its yaw rate (degrees/s) keeps the camera with a long turn.
