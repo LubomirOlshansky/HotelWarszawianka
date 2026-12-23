@@ -36,7 +36,9 @@ extends Node3D
 
 const Models := preload("res://scripts/models.gd")
 const CityLife := preload("res://scripts/city_life.gd")
-const BikeRiders := preload("res://scripts/bike_riders.gd")
+const RiderModels := preload("res://scripts/rider_models.gd")
+const PeopleModels := preload("res://scripts/people_models.gd")
+const MotoModels := preload("res://scripts/moto_models.gd")
 const MapBuilder := preload("res://scripts/map_builder.gd")
 const Boar := preload("res://scripts/boar.gd")
 const InstanceBuffers := preload("res://scripts/instance_buffers.gd")
@@ -45,6 +47,8 @@ const DIR := "res://data/still_reels/"
 const STEP := 0.5
 const EASE := 3.0
 ## Half the wheelbase each kind is pitched and turned on (m), and half its length and width for `overlaps`.
+## Coats, knitted hats and scarves: the reels so far are summer ones; a winter figure asks for its `look`.
+const WINTER := 1 << Models.LOOK_COAT | 1 << Models.LOOK_BEANIE | 1 << Models.LOOK_SCARF
 const REACH := {"car": 1.3, "bike": 0.5, "person": 0.2, "thing": 0.2, "bus": 3.0}
 const HALF := {"car": Vector2(2.3, 0.95), "bike": Vector2(0.9, 0.3), "person": Vector2(0.25, 0.3), "thing": Vector2(0.4, 0.3), "bus": Vector2(6.1, 1.3)}
 
@@ -232,11 +236,11 @@ func _at(road: Dictionary, s: float) -> Vector3:
 # --- movers ----------------------------------------------------------------------------------
 
 static func _kind(mesh: String) -> String:
-	if mesh in ["person", "bride", "photographer"]:
+	if mesh in ["person", "walker", "runner", "bride", "photographer"]:
 		return "person"
-	if mesh in ["bike", "moto", "scooter", "bus"]:
+	if mesh in ["bike", "roadie", "moto", "scooter", "bus"]:
 		return "bus" if mesh == "bus" else "bike"
-	return "car" if mesh in ["car", "taxi", "van", "police"] or mesh.begins_with("player_") else "thing"
+	return "car" if mesh in ["car", "taxi", "van", "police"] or mesh.begins_with("player_") or mesh.begins_with("show_") else "thing"
 
 
 ## A mover with its timetable: the second it passes each STEP of its way, from the speeds eased between
@@ -333,8 +337,35 @@ func figures(t: float) -> Array:
 
 static func _paint(d: Dictionary) -> Color:
 	var c := Color(str(d.get("paint", "#e9e9e6")))
-	c.a = float(d.get("shape", 0.0))
+	c.a = _looks(str(d["mesh"]), float(d.get("shape", 0.0)), hash(str(d["id"])), int(d.get("look", -1)))
 	return c
+
+
+## What a figure wears, as the number its shader reads: from its own name, so every copy of it is the same
+## person, or `look` (the bits of rider_models.gd Run and Ride and of models.gd LOOK_*) for a uniform. The
+## part of `shape` after the point is still the trousers.
+static func _looks(mesh: String, shape: float, key: int, look: int) -> float:
+	match mesh:
+		"runner": return RiderModels.alpha(look if look >= 0 else RiderModels.runner_look(key)) + fposmod(shape, 1.0)
+		"roadie": return RiderModels.alpha(look if look >= 0 else RiderModels.roadie_look(key, false))
+		"person", "walker": return 16.0 * (look if look >= 0 else Models.person_look(key) & ~WINTER) + fposmod(shape, 1.0)
+		"bike": return RiderModels.city_alpha(int(shape), key, false)
+		"scooter": return RiderModels.roller_alpha(int(shape), key)
+		"moto": return float(int(shape) | MotoModels.rider_bits(key))
+	return shape
+
+
+## The stride and the pedals. Everyone's own moment comes from what he wears, not from his place in the list
+## (rider_models.gd's material): the list closes up when somebody leaves it, and all legs would jump.
+static func _gait() -> ShaderMaterial:
+	var m := RiderModels.material().duplicate() as ShaderMaterial
+	var mine := "float at = float(INSTANCE_ID) * 1.7"
+	if m.shader.code.count(mine) != 1:
+		push_error("still_reel: actor.gdshader's gait has changed; legs will jump when somebody leaves")
+	var shader := Shader.new()
+	shader.code = m.shader.code.replace(mine, "float at = floor(INSTANCE_CUSTOM.a / 16.0) * 1.7")
+	m.shader = shader
+	return m
 
 
 ## Upright people, cars and bikes pitched to the slope.
@@ -379,8 +410,13 @@ func _keyed(c: Dictionary, t: float) -> Variant:
 
 ## The traffic, bike and people meshes the city uses, and the few a reel needs of its own.
 static func _mesh(id: String) -> ArrayMesh:
+	if id.begins_with("show_"):  # the colourful cars made for the reels (show_cars.gd)
+		return (load("res://scripts/show_cars.gd") as GDScript).call("mesh", id.trim_prefix("show_"))
 	match id:
-		"moto": return BikeRiders.bike_mesh()
+		"moto": return MotoModels.bike_mesh()
+		"walker": return PeopleModels.walker_mesh()
+		"runner": return RiderModels.runner_mesh()
+		"roadie": return RiderModels.roadie_mesh()
 		"police": return Models.police_mesh()
 		"car": return Models.traffic_mesh(0)
 		"taxi": return Models.traffic_mesh(1)
@@ -393,8 +429,8 @@ static func _mesh(id: String) -> ArrayMesh:
 		"ladder": return _boxes([[Vector3(0.3, 1.35, 0.0), Vector3(0.06, 0.06, 2.6), "#c9a26a"], [Vector3(0.3, 1.6, 0.0), Vector3(0.06, 0.06, 2.6), "#c9a26a"],
 				[Vector3(0.3, 1.47, -0.8), Vector3(0.05, 0.3, 0.05), "#c9a26a"], [Vector3(0.3, 1.47, 0.0), Vector3(0.05, 0.3, 0.05), "#c9a26a"],
 				[Vector3(0.3, 1.47, 0.8), Vector3(0.05, 0.3, 0.05), "#c9a26a"]])
-		"bike": return CityLife.bike_mesh()
-		"scooter": return CityLife.scooter_mesh()
+		"bike": return RiderModels.city_mesh()
+		"scooter": return RiderModels.roller_mesh()
 		"dog": return CityLife.dog_mesh()
 		"umbrella": return Models.umbrella_mesh()
 		"bride": return _bride()
@@ -402,12 +438,12 @@ static func _mesh(id: String) -> ArrayMesh:
 		"piano": return _piano()
 		"hoist": return _hoist()
 		"kite": return _kite()
-		"sheet": return _boxes([[Vector3(0.0, -1.0, 0.0), Vector3(2.1, 2.0, 0.06), ""], [Vector3.ZERO, Vector3(2.4, 0.06, 0.06), "#8a8d91"]])
+		"laundry": return _laundry()
 		"kayak": return _boxes([[Vector3.ZERO, Vector3(0.62, 0.3, 2.6), "#f8f8f4"], [Vector3(0.0, 0.03, 0.0), Vector3(0.34, 0.24, 4.4), "#f8f8f4"],
 				[Vector3(0.0, 0.14, 0.2), Vector3(0.36, 0.06, 0.9), "#26282e"]])
 		"line": return _boxes([[Vector3.ZERO, Vector3(0.05, 0.05, 1.0), "#f4f4f0"]])
 		"photographer": return _photographer()
-	return Models.person_mesh()
+	return PeopleModels.poses_mesh()
 
 
 ## A bride seen from high above: a white dress wide at the hem, a veil down her back, a bunch of flowers.
@@ -445,6 +481,18 @@ static func _balloons() -> ArrayMesh:
 		list.append([at[i], Vector3(0.5, 0.62, 0.5), tint[i]])
 		list.append([at[i], Vector3(0.62, 0.4, 0.4), tint[i]])
 		list.append([at[i], Vector3(0.4, 0.4, 0.62), tint[i]])
+	return _boxes(list)
+
+
+## A washing line between two poles on a balcony: small things of different shape and colour, so that it
+## reads as washing from a reel's height (big white sheets read as stickers, F 2026-12-23).
+static func _laundry() -> ArrayMesh:
+	var list := [[Vector3(-1.55, -0.55, 0.0), Vector3(0.06, 1.2, 0.06), "#8a8d91"], [Vector3(1.55, -0.55, 0.0), Vector3(0.06, 1.2, 0.06), "#8a8d91"],
+			[Vector3.ZERO, Vector3(3.1, 0.05, 0.05), "#e9e9e6"]]
+	for k: Array in [[-1.2, 0.5, 0.8, "#f8f8f4"], [0.05, 0.42, 0.6, "#e8b23a"], [0.55, 0.3, 0.9, "#3f6fb0"], [1.05, 0.5, 0.65, ""]]:
+		list.append([Vector3(k[0], -0.03 - k[2] * 0.5, 0.0), Vector3(k[1], k[2], 0.05), k[3]])
+	list.append([Vector3(-0.5, -0.2, 0.0), Vector3(0.72, 0.24, 0.05), ""])  # a shirt: the sleeves, then the body
+	list.append([Vector3(-0.5, -0.4, 0.0), Vector3(0.42, 0.72, 0.06), ""])
 	return _boxes(list)
 
 
@@ -528,6 +576,7 @@ static func _hide_car(root: Node, cars: PackedFloat64Array, o: int) -> bool:
 
 ## One MultiMesh per mesh (a player's car is nodes: its paint is in its mesh), as many as can be on their way at once.
 func _build_pools() -> void:
+	var gait: ShaderMaterial = null
 	var most := {}
 	for m in movers:
 		most[m["mesh"]] = int(most.get(m["mesh"], 0)) + int(m["copies"])
@@ -552,9 +601,10 @@ func _build_pools() -> void:
 		var mmi := MultiMeshInstance3D.new()
 		mmi.multimesh = mm
 		var mat := Models.material()
-		if _kind(id) == "person":
-			mat = mat.duplicate() as ShaderMaterial
-			mat.set_shader_parameter("walk", 0.16)
+		if id in ["walker", "runner", "roadie", "bike", "scooter"]:
+			if gait == null:
+				gait = _gait()
+			mat = gait
 		mmi.material_override = mat
 		mmi.physics_interpolation_mode = Node.PHYSICS_INTERPOLATION_MODE_OFF
 		add_child(mmi)
@@ -596,8 +646,11 @@ func _boars(piglet: bool, n: int) -> Dictionary:
 
 func _place(t: float) -> void:
 	var used := {}
+	var cam := get_viewport().get_camera_3d()
 	for f: Array in figures(t):
 		var pool: Dictionary = _pools[f[2]]
+		if str(f[2]).begins_with("show_") and cam != null:
+			(f[3] as Transform3D).origin += cam.global_basis.z * 0.45  # towards the camera, or the drawn road covers its tyres
 		var i := int(used.get(f[2], 0))
 		used[f[2]] = i + 1
 		if pool.has("nodes"):
