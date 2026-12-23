@@ -3259,7 +3259,8 @@ func _check_garage(vp: SubViewport, hud: CanvasLayer, tag: String) -> int:
 	g.card.show_tab("parts")
 	w.zl = 12345
 	w.cars["tt"] = 20261201
-	for pick in ["mjata", "nitro", "tyres", "engine", "hatch", "mjata", "tyres", "bolonez", "paszat", "tt", "kadilak", "gr86", "porsza", "bawarka", "mruczelago", "bag", "seat"]:
+	for pick in ["mjata", "nitro", "tyres", "engine", "hatch", "mjata", "tyres", "bolonez", "paszat", "tt", "kadilak", "gr86", "porsza", "bawarka", "mruczelago", "bag", "seat",
+			"wing", "neon", "roof_taxi", "roof_tree", "roof_kebab", "roof_sofa"]:
 		if pick == "mjata" and states == 9:
 			w.zl = 100  # short
 		if pick == "tyres" and states == 10:
@@ -3267,6 +3268,11 @@ func _check_garage(vp: SubViewport, hud: CanvasLayer, tag: String) -> int:
 			w.nitro = true
 		if pick == "paszat":
 			g.save_for(pick)  # its button takes the pin off, the others put it on
+		if pick == "roof_taxi":
+			w.zl = 100  # the sign and the tree to buy, the kebab too dear
+		if pick == "roof_sofa":
+			w.tune = {"roof_sofa": 1}  # worn: its button takes it off
+			w.keep["roof_on"] = pick
 		g.card.pick_item(pick)
 		await process_frame
 		await process_frame
