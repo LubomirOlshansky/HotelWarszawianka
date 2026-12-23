@@ -1116,10 +1116,6 @@ static func line_px(line: String) -> int:
 
 # --- the neon atlas ---------------------------------------------------------------------------
 
-## The glow's green, 0 to 4 pixels from a tube (steps across plus steps down).
-const GLOW: Array[int] = [255, 191, 127, 63, 0]
-
-
 ## Append venues and chain fascias after neon_signs.gd's rows. Baked signs keep their row numbers.
 func _build_atlas() -> void:  # a coroutine: a frame between two lines' glows under the title (LoadYield)
 	var lines: Array[String] = []
@@ -1151,25 +1147,14 @@ func _build_atlas() -> void:  # a coroutine: a frame between two lines' glows un
 	_atlas = ImageTexture.create_from_image(img)
 
 
-## A word's tubes (red and green full) in the atlas's bytes `px`, its row starting at pixel row `top`;
-## with `glow`, light falls off around them in the green, two pixels far, inside the row. Solid
-## backlit letters (chain fascias) have none and stay sharp.
+## A word's tubes in the atlas's bytes `px`, its row starting at pixel row `top`. Solid backlit letters
+## (chain fascias) have no `glow` and stay sharp.
 static func _draw_line(px: PackedByteArray, word: String, top: int, glow: bool) -> void:
 	var tube: Array[Vector2i] = []
 	PixelFont.each_pixel(word, Neon.PAD, func(x: int, row: int) -> void:
 		if x < Neon.ATLAS_W:
 			tube.append(Vector2i(x, top + row)))
-	if glow:
-		for p in tube:
-			for y in range(maxi(p.y - 2, top), mini(p.y + 3, top + Neon.ROW_H)):
-				var dy := absi(y - p.y)
-				for x in range(maxi(p.x - 2, 0), mini(p.x + 3, Neon.ATLAS_W)):
-					var at := (y * Neon.ATLAS_W + x) * 4 + 1
-					px[at] = maxi(px[at], GLOW[absi(x - p.x) + dy])
-	for p in tube:
-		var at := (p.y * Neon.ATLAS_W + p.x) * 4
-		px[at] = 255
-		px[at + 1] = 255
+	Neon.light(px, tube, top, glow)
 
 
 ## A neon material (a sector's, the landmarks') reads the bigger atlas from now on.

@@ -985,6 +985,7 @@ const HEIGHTS_VERSION := 3
 ## The prebuilt city: the cut's and the yard's objects from their saved state (RailCut and RailYard
 ## are not resources; `_rail_state` holds all they know). Nothing is sampled or made again here.
 func hydrate_heights() -> void:
+	_index_sunk()  # the one lookup not saved: here, before the streamer's thread reads heights
 	if heights_version != HEIGHTS_VERSION or _rail_state.is_empty():
 		# WORKAROUND(arch): a stale index (baked before TD-31's saved stores) is made again, loudly; see TD-31.
 		push_error("map: the prebuilt index's heights are version %d, not %d (baked before TD-31 PR 2): run tools/setup_map.sh" % [
@@ -3645,6 +3646,7 @@ const SINK_WALL_REACH := 0.6
 
 func _load_sunken() -> void:
 	_sunk.clear()
+	_index_sunk()
 	_sunk_box = Rect2()
 	_raise_box = Rect2()
 	if _t_h.is_empty():
@@ -3656,6 +3658,7 @@ func _load_sunken() -> void:
 		_sunk_box = sk["box"] if not _sunk_box.has_area() else _sunk_box.merge(sk["box"])
 		if sk["raise"]:
 			_raise_box = sk["box"] if not _raise_box.has_area() else _raise_box.merge(sk["box"])
+	_index_sunk()
 
 
 ## SUNKEN's plan entry `key` (ring, a, b, drop; no heights), or {}: for crowds.gd's seat plans.
@@ -3699,12 +3702,41 @@ static func sunk_entry(e: Dictionary, ha: float, step: float) -> Dictionary:
 			"coping": bool(e.get("coping", true)), "raise": bool(e.get("raise", false)), "water": bool(e.get("water", false))}
 
 
+## The sunken places by SUNK_CELL m cell, for `sunk_floor`: every ground height inside their common
+## box (most of the centre) walked all of them, a second of the launch (2026-12-22). Made on the main
+## thread wherever `_sunk` is filled (`_load_sunken`, `hydrate_heights`, plac.gd `install_dig_cut`), all
+## before the streamer's thread starts, so the threads only read it: two of them giving a Dictionary to
+## one variable at once can crash. `sunk_floor` makes it again only for a check that drops places.
+const SUNK_CELL := 32.0
+var _sunk_cells := {}
+var _sunk_cells_of := -1
+
+
+## Whoever changes `_sunk` calls this, before any other thread reads heights.
+func _index_sunk() -> void:
+	var cells := {}
+	for sk: Dictionary in _sunk:
+		if not sk.has("box"):
+			continue  # a check's bare ring (check_barrier_rules.gd): no floor to give
+		var box: Rect2 = sk["box"]
+		for i in range(floori(box.position.x / SUNK_CELL), floori(box.end.x / SUNK_CELL) + 1):
+			for j in range(floori(box.position.y / SUNK_CELL), floori(box.end.y / SUNK_CELL) + 1):
+				var cell := Vector2i(i, j)
+				if not cells.has(cell):
+					cells[cell] = []
+				(cells[cell] as Array).append(sk)
+	_sunk_cells = cells
+	_sunk_cells_of = _sunk.size()
+
+
 ## A sunken ring's floor at a point (its ring, or `grown` its ring grown for the drawn ground),
 ## the lowest of those holding it; INF where none does.
 func sunk_floor(x: float, z: float, grown := false) -> float:
 	var p := Vector2(x, z)
 	var best := INF
-	for sk: Dictionary in _sunk:
+	if _sunk_cells_of != _sunk.size():
+		_index_sunk()
+	for sk: Dictionary in _sunk_cells.get(Vector2i(floori(x / SUNK_CELL), floori(z / SUNK_CELL)), []):
 		if not (sk["box"] as Rect2).has_point(p):
 			continue
 		if not Geometry2D.is_point_in_polygon(p, sk["grown"] if grown else sk["ring"]):
