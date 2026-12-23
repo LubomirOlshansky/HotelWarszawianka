@@ -1,19 +1,37 @@
 ---
 name: pixel-scene
-description: Makes a short pixel-art scene for a quest of Around Warsaw out of the game's own 3D city, characters and props - story and words, camera on a recognisable place, posed figures, the conversion to pixels, packing and the call from the activity (pixel_scene.gd, tools/pixel_scenes/). Use when asked for a cut-scene, pixel scene, intro or ending of a quest, or to change one of the cow's scenes.
+description: Makes a short pixel-art scene for a quest of Around Warsaw in the style F picked (drawn big pixels, like Oskar's goal; the cow's film is made from our 3D) - story, shots, a recognisable place, drawing, packing and the call from the activity (pixel_scene.gd, tools/pixel_scenes/). Use when asked for a cut-scene, pixel scene, intro or ending of a quest, or to change one of the cow's scenes.
 ---
 
-# Pixel scene: a quest's short film from our own models
+# Pixel scene: a quest's short film
 
-F, 2026-12-23: quests get short pixel scenes; they must look good, not crooked, and the place must be recognisable. The
-cow's three (`cow_roof`, `cow_beach`, `cow_clip`) are the pattern: `tools/pixel_scenes/scenes/`, `cow.py`.
+F, 2026-12-23: quests get short pixel scenes; they must look good, not crooked, and the place must be recognisable.
+
+## The style
+
+**New scenes are drawn, in big pixels, like Oskar's goal film.** F on it (2026-12-24): "much better, and we can write it down, to make
+scenes in more or less this style". His first Oskar scenes, made from our 3D figures the way the cow's are, F called cringe and turned down.
+The cow's film (`cow_roof`, `cow_beach`, `cow_clip`) is the exception: F likes it as it is, so it stays; steps 3b and 4 are for changing it.
+
+What makes the goal film work:
+
+- **Real pixels.** Canvas 192 x 88, each pixel 8 x 8 on a 1536-wide screen, everything on that one grid: nothing rotated or scaled
+  after drawing, except a close-up that is drawn big from the start. Flat colours, one shade darker for shadow, a dark outline.
+- **Something happens in every shot.** Seven short shots in 11.7 s: he comes down on the sofa, runs, jumps a tackle, the boot hits the ball,
+  the keeper dives too late, the stand goes wild, he slides on his knees. The action is shown, not talked about.
+- **Shots change size.** Wide, wide, a boot that fills the screen, the goal, the crowd with GOOOL! across it, wide again.
+- **It moves all the time.** About 11 new pictures a second: speed lines, grass kicked up, fans that jump, confetti, a ball that spins.
+- **The place in a few shapes.** The Palace as a dark outline on a sunset in bands, the stadium's white wavy roof, green stands, parody
+  boards round the pitch (BIEDRONIX, KEBAB FM, FROGS). The same place stays behind every wide shot.
+- **Hardly any words.** The scoreboard and one shout tell it. The joke is in the picture (a striker delivered on his sofa).
+- **Faces of 6-8 pixels:** hair, skin, one mark that names the person (Oskar's orange hair and yellow glasses).
 
 ## 1. The story, before any picture
 
-- One joke per quest, told in 5-6 s scenes: the problem before the mission, the punchline after it. Someone wants something, and
+- One joke per quest, told in 5-12 s: the problem before the mission, the punchline after it. Someone wants something, and
   the player's job is why it happens. "What is this scene for?" was F's first question about a draft without words.
 - City lore, not a type. A milk inspector was "too generic"; a rapper from Praga filming a cow on a roof was "so cringe I like it".
-- One short line per beat (under 40 letters), who says it in colour; the picture carries the rest, with an icon in a bubble where it helps.
+- The picture tells it. Words only where it can't: one short line per beat (under 40 letters), who says it in colour, or an icon in a bubble.
   Words follow skill `warsaw-tone`: Polish and English, parody only, no real person's likeness.
 - Write the beats as a table (second, who, what is seen, the line) before building.
 
@@ -21,10 +39,17 @@ cow's three (`cow_roof`, `cow_beach`, `cow_clip`) are the pattern: `tools/pixel_
 
 - Pick a real spot whose silhouette names it (the Palace, the Mermaid, a bridge), and check the camera's line: from the roof of
   Chałubińskiego 8 a tower's mast stands in front of the Palace unless the camera is on the west side.
-- Low camera, long lens (15-26°), figures over half the picture's height, the landmark clear between them. Keep the bottom fifth free of
+- From our 3D: low camera, long lens (15-26°), figures over half the picture's height, the landmark clear between them. Keep the bottom fifth free of
   faces: the words stand there. Keep faces out of the top and bottom 6 % as well, a wide phone crops them.
 
-## 3. Draw
+## 3a. Draw it by hand (new scenes)
+
+- The place first: take a game shot or a photo from the real spot, and keep only the 3-5 shapes that name it.
+- Then each figure as a set of small drawings (stand, 4-6 for a run, the jump, the fall), tried alone at 8x before the film is put together.
+- Look at a sheet with a picture from every shot, then at the moving film. A shot where nothing moves for half a second gets something.
+- Write the pictures as one numpy array per scene, (pictures, 88, 192, 3), and go on with `pack.py` in step 4 (`--fps=` when it isn't 10).
+
+## 3b. Draw it from our 3D (the cow's film)
 
 ```zsh
 W=/tmp/pixel; P=tools/pixel_scenes
@@ -52,7 +77,7 @@ python3 $P/pack.py $W/frames.npz NAME $W/pack/NAME
 godot --headless --path game --script $PWD/$P/pack.gd -- --nosave --in=$W/pack/NAME --out=res://art/scenes/NAME.res
 ```
 
-- The look is fixed: 768 x 352 ("finer pixels", F's pick over 384 x 176), about 130 colours, ink line round figures, painted sky in bands.
+- Made from our 3D, the look is fixed: 768 x 352 ("finer pixels", F's pick over 384 x 176), about 130 colours, ink line round figures, painted sky in bands.
   Titles in IBM Plex, not Pixelify Sans: its Z reads as an 8.
 - Then a row in `game/data/pixel_scenes.json` (when each line starts; `side` moves the words off what lies in the middle), the words in `dialogue.json` group `pixel_scenes` (a new speaker
   also needs `who_NAME` there and a colour in `pixel_scene.gd` TINTS), and `play_scenes(["NAME"], then)` in the activity.
