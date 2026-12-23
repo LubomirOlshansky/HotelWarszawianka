@@ -143,7 +143,7 @@ CODE = [
 # 28-34 min, `meshq` 8 of them). A shard now has a part count: its steps go to that many jobs,
 # longest first, each to the job with the fewest seconds so far (STEP_SECONDS, measured on main's
 # run 46497669304 on 2026-11-30; a step not listed counts DEFAULT_STEP_SECONDS). Each extra job
-# costs about 1-2 runner minutes of setup and the checks' longest job is about 16 min.
+# costs about 1-2 runner minutes of setup and the checks' longest job was about 16 min.
 # 2026-12-23 (queue audit, with Korpo Kart): a job used about one of its machine's four cores, and a full
 # run took 20 jobs while 100 to 190 waited in the account's queue. A map job now runs two steps side by
 # side and a quick job three (tools/ci_lanes.py), so half the jobs do the same checks in about the same time.

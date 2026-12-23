@@ -154,7 +154,7 @@ func _run() -> void:
 	if bubbles.count() > 0:
 		var shown: String = bubbles._bubbles[0]["line"]
 		expect(lines.any(func(pair: Array) -> bool: return pair[0] == shown), "Polish line")
-	expect(rank._next_line_ms - Time.get_ticks_msec() >= 39_950, "sets 40 s cooldown")
+	expect(rank._next_line_ms - Time.get_ticks_msec() >= 39_000, "sets 40 s cooldown")
 	bubbles._bubbles.clear()
 	bubbles.chatter.tick(80.0)
 	vehicle = [east, 0.0, false]

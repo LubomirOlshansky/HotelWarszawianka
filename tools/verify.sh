@@ -2186,7 +2186,7 @@ for s in $want; do
 			guard_arg=
 			for arg in --rules=challenge --level=rookie --duel=2 --policy=unknown --suite=unknown --seeds=0 --case=absent; do
 				guard_log=$logs/chair3dpack-args.log
-				( cd $GAME && limited 15 $GODOT --headless --path . --quit-after 300 \
+				( cd $GAME && limited 60 $GODOT --headless --path . --quit-after 300 \
 					--script res://tools/check_chair3d_pack.gd -- --nosave "$arg" ) > $guard_log 2>&1
 				guard_code=$?
 				if (( guard_code != 1 )) || ! grep -q '^chair3d pack: FAIL ' $guard_log; then

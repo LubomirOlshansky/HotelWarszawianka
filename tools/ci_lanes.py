@@ -18,6 +18,7 @@ them. Exit 0 when every step passed, 1 when one failed, 2 on wrong use.
 from __future__ import annotations
 
 import os
+import re
 import subprocess
 import sys
 import tempfile
@@ -48,7 +49,12 @@ def run(name: str, logs: Path) -> tuple[bool, float, str]:
         start = time.monotonic()
         done = subprocess.run(["zsh", str(ROOT / "tools" / "verify.sh"), "--only=" + name, "--logs=%s" % logs],
                               cwd=ROOT, env=env, stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True, errors="replace")
-        return done.returncode == 0 and "\nRESULT: PASS" in done.stdout, time.monotonic() - start, done.stdout
+        return passed(done.returncode, done.stdout), time.monotonic() - start, done.stdout
+
+
+def passed(code: int, output: str) -> bool:
+    """A step passes when verify.sh says so and at least one row stands behind it."""
+    return code == 0 and "\nRESULT: PASS" in output and " of 0)" not in output
 
 
 def rows(output: str) -> str:
@@ -70,18 +76,24 @@ def main(argv: list[str]) -> int:
     logs.mkdir(parents=True, exist_ok=True)
     start = time.monotonic()
     failed: list[str] = []
+    warned: list[str] = []
     work = 0.0
     together, alone = order(names)
     for group, width in ((together, int(lanes)), (alone, 1)):
         with ThreadPoolExecutor(width) as pool:
             running = {pool.submit(run, name, logs): name for name in group}
             for done in as_completed(running):
-                passed, took, output = done.result()
+                good, took, output = done.result()
                 work += took
-                print(rows(output), flush=True)
-                if not passed:
+                text = rows(output)
+                print(text or output.strip(), flush=True)
+                if re.search(r"^\S.* WARN  *\d", text, re.M):
+                    warned.append(running[done])
+                if not good:
                     failed.append(running[done])
     print("\n%d steps, %.0f min of checks in %.0f min" % (len(names), work / 60, (time.monotonic() - start) / 60))
+    if warned:
+        print("WARN: %s" % ", ".join(sorted(warned)))
     print("RESULT: FAIL (%s)" % ", ".join(sorted(failed)) if failed else "RESULT: PASS")
     return 1 if failed else 0
 
@@ -91,6 +103,8 @@ def selftest() -> int:
     stale = [n for n in ALONE if n not in known]
     together, alone = order(["boot", "meshq2", "meshq1"] + ALONE)
     ok = not stale and together == ["meshq2", "meshq1", "boot"] and sorted(alone) == sorted(ALONE)
+    ok = ok and passed(0, "x\nRESULT: PASS (1 passed, 0 warned of 1)") and not passed(1, "x\nRESULT: PASS (1 passed, 0 warned of 1)")
+    ok = ok and not passed(0, "x\nRESULT: PASS (0 passed, 0 warned of 0)") and not passed(0, "x")
     print("ci_lanes: selftest OK" if ok else "ci_lanes: FAIL: ALONE names steps CI does not run: %s; order %s" % (stale, together))
     return 0 if ok else 1
 
