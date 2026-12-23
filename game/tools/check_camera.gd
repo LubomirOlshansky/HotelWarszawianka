@@ -14,6 +14,9 @@ const Main := preload("res://scripts/main.gd")
 const SectorStreamer := preload("res://scripts/sector_streamer.gd")
 const MapBuilder := preload("res://scripts/map_builder.gd")
 const Hud := preload("res://scripts/hud.gd")
+const EyeView := preload("res://scripts/eye_view.gd")
+const Car := preload("res://scripts/car.gd")
+const Models := preload("res://scripts/models.gd")
 
 
 class LookGame extends Main:
@@ -229,8 +232,9 @@ func _lead_trial() -> void:
 
 func _finish(size: float) -> void:
 	await _cancel_look()
+	await _street_views()
 	if _problems == 0:
-		print("check_camera: OK (30-50 degrees, %.0f m wide at 100 km/h, sight rule, rates, Obraz row, saves)" % size)
+		print("check_camera: OK (30-50 degrees, %.0f m wide at 100 km/h, sight rule, rates, Obraz row, saves, street views)" % size)
 	quit(0 if _problems == 0 else 1)
 
 
@@ -307,6 +311,77 @@ func _cancel_look() -> void:
 	game.free()
 
 
+## DEV's street-level views (eye_view.gd): the lens goes on and comes off whole (the next picture is the
+## orthographic one again), the car stands in the chase view and not in a wall's inside, the driver sits
+## inside every car, what lies behind the lens points off the picture, and off gives the old view back.
+func _street_views() -> void:
+	var world := SubViewport.new()
+	world.size = Vector2i(1266, 585)
+	world.own_world_3d = true
+	root.add_child(world)
+	var cam := Camera3D.new()
+	var sun := DirectionalLight3D.new()
+	var car := Car.new()
+	for n: Node in [cam, sun, car]:
+		world.add_child(n)
+	car.set_physics_process(false)
+	cam.physics_interpolation_mode = Node.PHYSICS_INTERPOLATION_MODE_OFF  # as main.gd's
+	cam.projection = Camera3D.PROJECTION_ORTHOGONAL
+	cam.near = 1.0
+	sun.directional_shadow_max_distance = 900.0
+	var eyes := EyeView.new()
+	var size := Vector2(world.size)
+
+	eyes.place(cam, sun, car, FollowCamera.VIEW_CHASE, 0.0, 2, 1.0)
+	_expect(eyes.on and cam.projection == Camera3D.PROJECTION_PERSPECTIVE, "the chase view is a lens")
+	var at := cam.unproject_position(car.global_position + Vector3.UP * 0.7) / size
+	_expect(absf(at.x - 0.5) < 0.02 and at.y > 0.5 and at.y < 0.8, "the car stands low in the middle of the chase view (%s)" % at)
+	var ahead := cam.unproject_position(Vector3(0.0, 0.0, -80.0)) / size
+	_expect(ahead.y > 0.15 and ahead.y < 0.5, "80 m of road ahead stand in the chase view (%s)" % ahead)
+	var open := cam.global_position.distance_to(car.global_position)
+	var right := eyes.spot(cam, Vector3(40.0, 0.0, 60.0))
+	_expect(right.x > size.x, "a target behind on the right points off the right edge (%s)" % right)
+	eyes.release(cam, sun)
+	_expect(not eyes.on and cam.projection == Camera3D.PROJECTION_ORTHOGONAL and is_equal_approx(cam.near, 1.0)
+			and is_equal_approx(sun.directional_shadow_max_distance, 900.0), "the orthographic camera comes back whole")
+
+	# Between the car and the camera: a fence only passes by, a house pushes the camera in.
+	for c: Array in [["fence", false], ["building", true]]:
+		var body := StaticBody3D.new()
+		body.set_meta("solid", StringName(c[0]))
+		var shape := CollisionShape3D.new()
+		var box := BoxShape3D.new()
+		box.size = Vector3(20.0, 10.0, 1.0)
+		shape.shape = box
+		body.add_child(shape)
+		body.position = Vector3(0.0, 0.0, 5.0)
+		world.add_child(body)
+		await physics_frame
+		await physics_frame
+		eyes.place(cam, sun, car, FollowCamera.VIEW_CHASE, 0.0, 2, 1.0)
+		var near := cam.global_position.distance_to(car.global_position)
+		_expect((near < open - 1.0 and cam.global_position.z < 4.5) if c[1] else is_equal_approx(near, open),
+				"a %s behind the car %s (%.1f m, %.1f in the open)" % [c[0], "pushes the camera in" if c[1] else "leaves the camera", near, open])
+		eyes.release(cam, sun)
+		body.free()
+
+	for id: String in Models.PLAYER_BODIES:
+		car.set_model(id)
+		eyes.place(cam, sun, car, FollowCamera.VIEW_CABIN, 0.0, 2, 1.0)
+		var p := Models.spec(str(Models.PLAYER_BODIES[id]))
+		var eye := car.to_local(cam.global_position)
+		_expect(eye.x < 0.0 and eye.y > float(p["cowl_y"]) + 0.08 and eye.y < float(p["roof_y"]) - 0.1
+				and eye.z > float(p["roof_z0"]) and eye.z < float(p["belt_z"]), "%s: the driver sits inside (%s)" % [id, eye])
+		_expect(cam.unproject_position(Vector3(eye.x, 0.0, -30.0)).y < size.y * 0.75, "%s: the road 30 m ahead shows over the dashboard" % id)
+		eyes.release(cam, sun)
+	_expect(is_equal_approx(eyes.yaw_now(FollowCamera.VIEW_CHASE, 10.0, 80.0), 80.0) and is_equal_approx(eyes.yaw_now(FollowCamera.VIEW_CHASE, 10.0, 80.0), 10.0)
+			and is_equal_approx(eyes.yaw_now(FollowCamera.VIEW_CABIN, 10.0, 80.0), 80.0), "the chase view starts behind the car and then follows it, the driver's is locked to its heading")
+	_expect(EyeView.new().pick(0, FollowCamera.VIEW_CHASE) == FollowCamera.VIEW_NORMAL, "a street-level view kept from the last launch goes off to the fixed view, not the rising one")
+	_expect(eyes.pick(1, FollowCamera.VIEW_NORMAL) == FollowCamera.VIEW_CHASE and eyes.pick(2, FollowCamera.VIEW_CHASE) == FollowCamera.VIEW_CABIN
+			and eyes.pick(0, FollowCamera.VIEW_CABIN) == FollowCamera.VIEW_NORMAL, "the DEV row switches, and off gives the old view back")
+	world.free()
+
+
 ## Saves (F 2026-12-22, the rising chase is no longer the start): a new install and every older save
 ## without a chosen view stay on the fixed view, at the angle they had; a saved Wznosząca stays.
 func _saves() -> void:
@@ -355,4 +430,6 @@ func _wiring() -> void:
 	_expect(main.contains("fcam.widest(base_size, top_down)"), "main.gd _camera_far knows the rising chase's widest view")
 	_expect(main.contains("fcam.fly_step(dt)"), "main.gd flies the rising chase's own angle")
 	_expect(main.contains("top_down = fcam.set_mode(FollowCamera.VIEW_NORMAL)"), "the phone bench measures the classic view")
+	_expect(main.contains("func _update_camera(dt: float) -> void:\n\teyes.release(cam, sun)") and main.contains("if driving and fcam.eyed():"),
+			"main.gd takes the street view's lens off before anything else places the camera, and puts it on only while driving")
 	_expect(not main.contains("top_down = mode == FollowCamera.VIEW_TOP_DOWN"), "_set_view goes through fcam.set_mode")
