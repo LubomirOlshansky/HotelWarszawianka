@@ -59,6 +59,7 @@ func _run() -> void:
 ## The rope takes at least a whole pixel at the widest usual zoom and the governor's half 3D scale: thinner,
 ## it vanished in every few frames.
 func _seen() -> void:
+	root.size = Vector2i(1266, 585)
 	var cam := Camera3D.new()
 	cam.projection = Camera3D.PROJECTION_ORTHOGONAL
 	cam.size = 110.0
