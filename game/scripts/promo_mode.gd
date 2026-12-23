@@ -1111,6 +1111,8 @@ static func make_video_rigs(flags: Object, map: Node3D, world: Node3D, m: Node,
 	if "film_rain" in flags and str(flags.get("film_rain")) != "-":
 		# load, not preload: a player's start never reads the script or its shaders.
 		(load("res://scripts/film_rain.gd") as GDScript).call("make", m, world, str(flags.get("film_rain")))
+	if "film_splash" in flags and str(flags.get("film_splash")) != "-":
+		(load("res://scripts/film_splash.gd") as GDScript).call("make", m, world, str(flags.get("film_splash")))
 	var reel: PackedStringArray = flags.reel
 	if reel.size() >= 1 and reel[0] == "saski":
 		preload("res://scripts/promo_reel.gd").make(reel, map, world, m)
