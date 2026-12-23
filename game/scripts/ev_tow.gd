@@ -141,6 +141,9 @@ const SEAM := Color("#4b5258")
 const TRIM := Color("#24272b")         ## the bumpers, sills and arches, raw plastic
 const COVER := Color("#3a4046")        ## the bed's roller cover
 const GLASS := Color("#151b22")
+## The bay's paint over the road's own height: the asphalt is drawn some 7 cm above that height, and
+## paint under it is not seen.
+const PAINT_UP := 0.12
 const STATION_GREEN := Color("#1fa85a")  ## the charging station's paint
 const TYRE := Color("#141416")
 const RIM := Color("#5c636b")
@@ -474,8 +477,8 @@ static func charger_mesh(bay := Vector3(0.0, -0.12, 2.5)) -> ArrayMesh:
 	var dark := Models.fin(TRIM)
 	var lit := Models.fin(Color("#f4fff6"), Models.LIT_SIGN)
 	var lit_green := Models.fin(COLOUR, Models.LIT_SIGN)
-	# The bay: a white frame, green inside, the bolt along it. Just over the road.
-	var y := bay.y + 0.05
+	# The bay: a white frame, green inside, the bolt along it, just over the asphalt as it is drawn.
+	var y := bay.y + PAINT_UP
 	_flat(s, Vector3(0, y, bay.z), Vector2(6.6, 2.5), white)
 	_flat(s, Vector3(0, y + 0.015, bay.z), Vector2(6.3, 2.2), green)
 	_bolt(s, Vector3(0, y + 0.03, bay.z), Vector3.BACK * 0.9, Vector3.RIGHT * 2.2, white, Vector3.UP)
