@@ -6,6 +6,7 @@ Usage:
     python3 -I tools/reel_frame.py --flags="..." --game=STILL.png --real=refs/NAME/3dtiles/NAME_frame.png --out=refs/NAME/pairs
     python3 -I tools/reel_frame.py --triple=OUT.jpg --before=OLD.png --after=NEW.png --real=refs/NAME/3dtiles/NAME_frame.png [--title="..."] [--note="..."]
     python3 -I tools/reel_frame.py --numbered=OUT.jpg --shot=SHOT.png --frame=NEW.png --key=KEY.txt [--title="..."]
+    python3 -I tools/reel_frame.py --match=DIR --key=KEY.txt --frame=NEW.png --real=refs/NAME/3dtiles/NAME_frame.png
     python3 -I tools/reel_frame.py --selftest
 
 The first step of a still-shot reel (skill `still-reel`). SHOT is a Promo Mode screenshot (its stamp
@@ -39,6 +40,11 @@ It holds Google imagery with its credit line: F's private project only, never th
 same number on every building we named, and the names. KEY.txt has one line a building, "U V name", U and V
 the label's place as shares of the frame (frame.json's `px`), numbered from the top of the file. End a line
 with " @ U V" when the building sits elsewhere on the screenshot, or " @ -" when it wasn't there yet.
+
+--match is the second look, after the building (skill `place-match`): every named thing of KEY.txt is cut out of the
+new frame and of the real view at the same spot, magnified and side by side, four to a sheet (match_1.jpg ..), and
+match.md gets a row for each with marks to fill in: shape, front, roof, colour, what stands by it. A match.md that is
+there already is kept: later rounds add their marks to it. DIR holds Google imagery, so refs/ or outside the repository.
 
 Status is a proposal, checked by eye on the scout still:
     READY   a model of its own with a 3D Tiles spec and a night check
@@ -601,6 +607,40 @@ def numbered(path, shot, frame, rows, title="", ratio=0.5625):
     im.save(path, quality=92)
 
 
+def match_box(u, v, share, w, h):
+    """The square cut round a point of the frame, pushed back inside the picture's edges."""
+    side = round(share * w)
+    x, y = (min(size - side, max(0, round(at * size) - side // 2)) for at, size in ((u, w), (v, h)))
+    return x, y, x + side, y + side
+
+
+def match(out, frame, real, rows, ratio=0.5625, share=0.3):
+    """Each named thing twice at the same spot: the real place left, the game right, four things to a sheet."""
+    from PIL import Image, ImageDraw, ImageFont
+    a, b = fitted(real, ratio), fitted(frame, ratio)
+    big, bar, gap = 720, 54, 12
+    font = ImageFont.truetype(os.path.join(ROOT, "game", "fonts", "ui", "IBMPlexSans-SemiBold.ttf"), 34)
+    for first in range(0, len(rows), 4):
+        im = Image.new("RGB", (4 * big + 3 * gap, 2 * (big + bar)), (16, 20, 26))
+        d = ImageDraw.Draw(im)
+        for k, (u, v, name, _) in enumerate(rows[first:first + 4]):
+            x, y = k % 2 * 2 * (big + gap), k // 2 * (big + bar)
+            box = match_box(u, v, share, *a.size)
+            for i, src in enumerate((a, b)):
+                im.paste(src.crop(box).resize((big, big)), (x + i * (big + gap), y + bar))
+            d.text((x + 12, y + bar / 2), "%d %s: real, game" % (first + k + 1, name), fill="white", font=font, anchor="lm")
+        im.save(os.path.join(out, "match_%d.jpg" % (first // 4 + 1)), quality=90)
+
+
+def match_table(rows):
+    """The marks to fill in, one row a thing."""
+    out = ["# Second look: every thing against the real place", "",
+           "Marks 0 wrong, 1 differs, 2 right, - not to be seen. Evidence: the photo or view that settles it, with its date.", "",
+           "| No. | What | Shape | Front | Roof | Colour | Beside it | Evidence | What to fix | Round |", "| --- |" + " --- |" * 9]
+    out += ["| %d | %s | OPEN | | | | | | | 1 |" % (n, row[2]) for n, row in enumerate(rows, 1)]
+    return "\n".join(out) + "\n"
+
+
 def labels(path, f, depth, shot):
     """The frame with the ledger's numbers: green READY, amber CHECK, red MODEL, blue letters ground."""
     try:
@@ -675,6 +715,8 @@ def selftest():
     want(read_key("# x\n0.5 0.25 Hotel Bristol\n") == [(0.5, 0.25, "Hotel Bristol", (0.5, 0.25))], "a key row is a place and a name")
     want([row[3] for row in read_key("0.5 0.25 A @ 0.4 0.3\n0.5 0.25 B @ -\n")] == [(0.4, 0.3), None],
          "a key row can sit elsewhere on the old screenshot, or not be there")
+    want(match_box(0.0, 1.0, 0.3, 1000, 2000) == (0, 1700, 300, 2000), "a thing at the edge is cut out whole")
+    want(match_table(read_key("0.5 0.25 A\n0.1 0.2 B\n")).count("| OPEN |") == 2, "every thing waits for its marks")
     import promo_shot
     stamp = {"x": 1, "y": 2, "z": 3, "yaw": 4, "tilt": 20, "frame_m": 100, "hour": None, "date": None, "rain": False}
     want("--camview=0" in promo_shot.flags(stamp).split(), "a shot's flags hold the pitch against other driving views")
@@ -697,6 +739,22 @@ def main(argv):
             rows = read_key(fh.read())
         numbered(opt["numbered"], opt["shot"], opt["frame"], rows, opt.get("title", ""))
         print("reel_frame: %d named buildings -> %s" % (len(rows), opt["numbered"]))
+        return 0
+    if "match" in opt:
+        if not all(k in opt for k in ("key", "frame", "real")):
+            sys.exit("reel_frame: --match needs --key=, --frame= and --real=")
+        out = opt["match"]
+        if not may_hold_google(out):
+            sys.exit("reel_frame: --match writes Google imagery, so its folder must be under refs/ or outside the repository")
+        with open(opt["key"], encoding="utf-8") as fh:
+            rows = read_key(fh.read())
+        os.makedirs(out, exist_ok=True)
+        match(out, opt["frame"], opt["real"], rows)
+        table = os.path.join(out, "match.md")
+        if not os.path.exists(table):       # marks already given are kept
+            with open(table, "w", encoding="utf-8") as fh:
+                fh.write(match_table(rows))
+        print("reel_frame: %d things to mark -> %s" % (len(rows), table))
         return 0
     if "triple" in opt:
         if not all(k in opt for k in ("before", "after", "real")):

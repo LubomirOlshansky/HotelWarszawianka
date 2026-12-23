@@ -1,6 +1,6 @@
 ---
 name: still-reel
-description: Turns a Promo Mode screenshot into a "still-shot" reel of Around Warsaw (one fixed camera, the city lives inside it) - lists every house and yard in the frame, writes the one-page script with life, loop, season and winter version, splits the modelling into jobs, and hands over to shoot-video. Use when F sends screenshots for city reels, asks to analyse a frame, or asks for "one more reel like that".
+description: Turns a Promo Mode screenshot into a "still-shot" reel of Around Warsaw (one fixed camera, the city lives inside it) - lists every house and yard in the frame, writes the one-page script with life, loop, season and winter version, splits the modelling into jobs, runs the repeated passes (place-match, reel-life), and hands over to shoot-video. Use when F sends screenshots for city reels, asks to analyse a frame, or asks for "one more reel like that".
 ---
 
 # Still-shot reel, from a screenshot to a finished video
@@ -8,6 +8,24 @@ description: Turns a Promo Mode screenshot into a "still-shot" reel of Around Wa
 The frame is F's and never changes: same camera, same height, same tilt, to the pixel. We change
 what is in it. One place per thread. Filming itself is skill `shoot-video`; models are skills
 `model-from-photos` and `street-fronts`; the order "place first, then shoot" is docs/WORKFLOW.md.
+
+## The passes (F, 2026-12-23: step by step, look again after each)
+
+A place is not built once. Each pass ends with a new picture or video, a look at it, and fixes. **Two rounds a pass at most.**
+
+| Pass | What | Skill | Ends when |
+| --- | --- | --- | --- |
+| 1. Remodel | read the frame, decide, build and join everything | this one, steps 1 to 3 | one joined picture, no generic house in the near half |
+| 2. Houses again | every house beside the real one, marked | `place-match` A | no 0, no 1 near the action |
+| 3. Roads and small things | road, lines, stops, lamps, benches, trees, parked cars | `place-match` B | every row of its list answered |
+| 4. Life | plan, first rough video, what is boring, second video | `reel-life` | its "good enough" line |
+| 5. Film | F's yes, Max on the Mac, winter version | `shoot-video` | |
+
+- Passes 2 and 3 run on the joined picture, before F sees it. F is shown the place after pass 3, and moving after pass 4.
+- Pass 4's plan and first rough video start during pass 1 (step 2's grey-box loop). It must not wait for merges.
+- A model that a later pass finds missing is built without asking.
+- Each pass is a fresh thread when the place is big; the ledger folder holds `shots.md`, `passes.md` and `life.md`, so the next one starts from files.
+- F's pins come on top: they are fixed first, and what he pinned is looked for in the other places too.
 
 ## 1. Read the frame (cloud, minutes)
 
@@ -118,8 +136,8 @@ the house is, whether it is fixed, and show that; a new fault goes to its owner 
 
 ## 4. Still, rough, final
 
-1. One still on merged code: F's exact flags, `--camview=0`, `--prebuilt` (the runtime city can leave holes at the frame's edge), clock frozen, weather clear. Run 1b again on it (`--game=STILL.png`); every cell right, or F knows which is not.
-2. Rough video at low quality. It may come earlier, from the joined local build: don't wait for the last merge to show motion. Check every frame for overlaps, for sun, for things that vanish.
+1. One still on merged code: F's exact flags, `--camview=0`, `--prebuilt` (the runtime city can leave holes at the frame's edge), clock frozen, weather clear. Passes 2 and 3 are done on it, or F knows what is not right.
+2. Rough video at low quality, at least twice (pass 4, skill `reel-life`). It may come earlier, from the joined local build: don't wait for the last merge to show motion. Check every frame for overlaps, for sun, for things that vanish.
 3. F's one before/after, F's pins fixed; F says yes to the rough video, then Max on the Mac (skill `shoot-video`). Only the takes F named.
 4. The winter version: still first, then video.
 
@@ -132,6 +150,8 @@ the house is, whether it is fixed, and show that; a new fault goes to its owner 
 | F pinned houses that were already fixed | step 3: one joined picture |
 | F could not tell from before and after what is true | step 3: the real place as the third panel |
 | No motion for hours while models queue | step 2's grey-box loop, few map jobs |
+| Place built once, never looked at again | passes 2 and 3 before F sees it |
+| Lively on paper, empty on video | pass 4: the first video is for finding what is boring |
 | Film-only models | step 3, merged first |
 | Shadows creeping, clouds | frozen clock, locked weather, sun checked on the still |
 | Cars through each other, buses and trams too | set paths; also buses, trams, couriers |
