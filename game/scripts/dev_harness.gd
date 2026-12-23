@@ -178,6 +178,11 @@ var m: Main:
 ## The result is out (on iOS the app doesn't stop at once after quit()).
 var _bench_done := false
 var _game_loop_usec := PackedFloat32Array()
+## --hud-load: when the next lines are due (ms), and the measured frames that had each of them up.
+var _hud_load_at := 0
+var _hud_load_toast_at := 0
+var _hud_load_text := "Zamówienie jedzie, sos w prawo"
+var _hud_load_frames := {"message": 0, "one bubble": 0, "two bubbles": 0}
 var _spot_i := 0
 var _furniture_halo_material: ShaderMaterial
 ## --push-parked: the shot's push was made (once); --smash-fence: the smashes made so far.
@@ -1578,6 +1583,8 @@ func _inject_clicks() -> void:
 func _bench_frame() -> void:
 	if _bench_done:
 		return
+	if m.flags.hud_load:
+		_hud_load_frame()
 	if m._measure_t0 == 0:
 		if m.frame < m._bench_settle and Time.get_ticks_msec() - m._bench_t0 < Main.SETTLE_SECONDS * 1000.0:
 			return
@@ -1622,11 +1629,36 @@ func _bench_frame() -> void:
 			print("probe barrier cull: %.0f µs median, %.0f µs p95 over %d tests (%d frames)" % [
 					c[c.size() / 2], c[ceili(c.size() * 0.95) - 1], c.size(), n])
 		print("probe view: %s" % _view_census())
+	if m.flags.hud_load:
+		print("%s hud load: of %d frames, message up in %d, one bubble or more in %d, two in %d" % [what, int(n),
+				_hud_load_frames["message"], _hud_load_frames["one bubble"], _hud_load_frames["two bubbles"]])
 	m._write_bench_result(text)
 	print("bench audio peaks, mean / loudest dBFS (-200 = silent or no audio device): Master %.1f / %.1f · Music (radio) %.1f / %.1f · SFX %.1f / %.1f · Ambience %.1f / %.1f" % [
 			_meters["Master"] / n, _meter_top["Master"], _meters["Music"] / n, _meter_top["Music"],
 			_meters["SFX"] / n, _meter_top["SFX"], _meters["Ambience"] / n, _meter_top["Ambience"]])
 	m.get_tree().quit()
+
+
+## --hud-load: the driving screen at its fullest, the same on every run, so that two builds can be
+## compared. The lines go through the game's own requests (hud.toast, bubbles.say), so each build
+## places them its own way; the result line says how many measured frames really had them.
+func _hud_load_frame() -> void:
+	var now := Time.get_ticks_msec()
+	m.hud.show_status("Pawilon Świętokrzyska", "%d%%" % (99 - now / 1000 % 60), "%d m" % (900 - now / 100 % 600),
+			"", 0.5, Color.GOLD)
+	if not m.hud.toast_is(_hud_load_text) and now >= _hud_load_toast_at:
+		_hud_load_toast_at = now + 500
+		m.hud.toast(_hud_load_text, "Order on its way, sauce goes right")
+	if now >= _hud_load_at:
+		_hud_load_at = now + 4000
+		var at := m.car.global_position
+		m.bubbles.say(at + Vector3(5.0, 2.6, 0.0), "", "Kompot. Był.", "Compote. Was.", 5.0)
+		m.bubbles.say(at + Vector3(-5.0, 2.6, -4.0), "", "Gołąb patrzy na kebaba.", "The pigeon is eyeing the kebab.", 5.0)
+	if m._measure_t0 == 0:
+		return
+	_hud_load_frames["message"] += int(m.hud.toast_is(_hud_load_text))
+	_hud_load_frames["one bubble"] += int(m.bubbles.count() >= 1)
+	_hud_load_frames["two bubbles"] += int(m.bubbles.count() >= 2)
 
 
 ## Loop 2b, --probe: what stands in the camera's view: nodes and instances, shadow casters,

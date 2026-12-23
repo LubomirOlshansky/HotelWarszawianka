@@ -545,6 +545,8 @@ var _stress_kind := ""
 var _stress_n := 0
 var _stress_from := 0.0
 var _stress_to := INF
+## --hud-load: a --probe or --bench keeps a job row, a message and two street bubbles on the screen.
+var hud_load := false
 ## -2: no --quality= (Tiers.AUTO is -1).
 var _flag_quality := -2
 var _flag_controls := -1
@@ -979,6 +981,8 @@ func parse_with(args: PackedStringArray) -> void:
 		elif arg == "--probe":
 			probe = true
 			free_roam = true
+		elif arg == "--hud-load":
+			hud_load = true
 		elif arg == "--no-map-edge":
 			_flag_no_map_edge = true
 		elif arg == "--no-edge-roadworks":
