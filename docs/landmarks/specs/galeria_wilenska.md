@@ -57,6 +57,13 @@ Survey: `python3 -I tools/massing_parts.py 760,-2500,1135,-2195 --heights`. Axes
 
 ## 3. Facade
 
+| side | faces | view | photo | hero | shows |
+| --- | --- | --- | --- | --- | --- |
+| Targowa | SW, the square and ul. Targowa | 315 | refs/wil_street/street/map_1470110194430161.jpg | yes | white nose of four storeys with ribbons round the bend, limestone wall with the mall's name, canopy over the doors |
+| Solidarności | NW, al. Solidarności | 225 | refs/wil_sol/street/map_137054561730038.jpg, refs/wil_sol/street/map_1170228206783194.jpg | yes | glass wing over piers, limestone clock tower with the station's name and a dark glass slot, the long mall beyond |
+| Białostocka | SE, ul. Białostocka | 45 | none (the street-photo search was not run on this side; unchanged from the first build) | no | blind walls with two rows of window strips, the parking floors |
+| track end | NE, the platforms | 135 | none (rail land with no public street) | no | the platform roof on its rows of posts |
+
 Count the large divisions from the street photos and face renders. Negative weights mark solid wall or service gaps. Narrow mullions subdivide the glass fields inside each group.
 
 | Front | `kit_rhythm` weights and floor pattern | Kit |

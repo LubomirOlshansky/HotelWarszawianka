@@ -21,6 +21,13 @@ Survey with `python3 -I tools/massing_parts.py 520,-2310,592,-2257 --heights`.
 
 ## 3. Facade
 
+| side | faces | view | photo | hero | shows |
+| --- | --- | --- | --- | --- | --- |
+| Jagiellońska | SW, ul. Jagiellońska | 315 | refs/wil_house4/street/map_1033680066440634.jpg | yes | seven window columns on two tall floors, a moulded base |
+| Cyryla i Metodego | NW, the side street | 225 | refs/wil_house4/street/map_1758455951497726.jpg | yes | three hooded bays at the corner, four over the entrance, the lower tiled extension |
+| garden | NE, the cerkiew's yard | 135 | none (a closed church yard, seen only in the 3D view) | no | two red-roofed arms with plain windows |
+| yard | SE, the garden towards the park | 45 | refs/wil_house4/street/map_1742596453424536.jpg | no | nothing but the garden trees from the street; plain yard windows taken from the 3D view |
+
 On Jagiellońska use `[1.1, 1, 1, 1.25, 1, 1, 1.1]` with two tall rows and a moulded base. On Cyryla i Metodego the rose stone surrounds mark three hooded bays `[1.12, 1, 1.10]` at the corner, then four bays `[1, 1.2, 1, 1.2]` over the entrance and a smaller group `[1, 1.1, 1]` in the tiled extension. Use `kit_tenement_window` with `Bars.TEE`. The protected yard faces use simple panes.
 
 ## 4. Roof
