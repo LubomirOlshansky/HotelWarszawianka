@@ -40,6 +40,8 @@ what no list names (yard houses, a tower behind a roof, a high wall drawn as law
 - **Ground and trees are judged like houses**: height steps, walls, what the ground is made of, how much of it crowns hide.
 - 3D views can be years old: Fabryka Norblina is still a ruin in them and Forest does not exist. A house newer than the view,
   or anything that looks like building work, is judged on dated photos only.
+- Ground comes from street photos of the last two years (Mapillary works in the cloud), never from the 3D view alone:
+  Plac Trzech Krzyzy still had its old car park there.
 - Then the pack for each cell that is not right, in `refs/<slug>/`: 3D Tiles from four sides and the top,
   street photos (`tools/street_photos.py`), measured widths, what the place really is and who uses it
   (Karowa's "private garden with laundry" was a convent's). Note each photo's camera point and heading.
@@ -100,7 +102,7 @@ the house is, whether it is fixed, and show that; a new fault goes to its owner 
 
 ## 4. Still, rough, final
 
-1. One still on merged code: F's exact flags, clock frozen, weather clear. Run 1b again on it (`--game=STILL.png`); every cell right, or F knows which is not.
+1. One still on merged code: F's exact flags, `--camview=0`, `--prebuilt` (the runtime city can leave holes at the frame's edge), clock frozen, weather clear. Run 1b again on it (`--game=STILL.png`); every cell right, or F knows which is not.
 2. Rough video at low quality. It may come earlier, from the joined local build: don't wait for the last merge to show motion. Check every frame for overlaps, for sun, for things that vanish.
 3. F's one before/after, F's pins fixed; F says yes to the rough video, then Max on the Mac (skill `shoot-video`). Only the takes F named.
 4. The winter version: still first, then video.
