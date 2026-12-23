@@ -19,6 +19,9 @@ render_mode unshaded, fog_disabled, depth_test_disabled, depth_draw_never, cull_
 // on Low and Medium, three above. The dots drift down and sideways and catch the light. Off (one
 // branch) unless it is winter; never together with the rain streaks.
 
+// POST_LITE (gpu_quirks.gd `post_shader`, old Adrenos only): the copy without what those phones' levels
+// don't use: the DEV page's film and night looks, the mirror's refinement and its lens variant.
+
 #include "res://shaders/common.gdshaderinc"
 #include "res://shaders/ghost.gdshaderinc"
 
@@ -225,12 +228,14 @@ void fragment() {
 			vec3 r_view = (VIEW_MATRIX * vec4(r, 0.0)).xyz;
 			vec2 duv = (PROJECTION_MATRIX * vec4(r_view, 0.0)).xy * 0.5;
 			float span = 30.0;
+#ifndef POST_LITE
 			if (lens) {
 				// Through a lens every pixel looks its own way and the ray bends on the screen: each
 				// step below is put through the projection, longer steps further out.
 				r_view = reflect(normalize(vc), (VIEW_MATRIX * vec4(0.0, 1.0, 0.0, 0.0)).xyz);
 				span = 90.0;
 			}
+#endif
 			float step_t = span / float(reflect_steps);
 			float thickness = step_t * 0.6 + 2.0;
 			ivec2 bp = ivec2(FRAGCOORD.xy) % 4;
@@ -243,6 +248,7 @@ void fragment() {
 				}
 				float t = step_t * (float(k) + jitter);
 				vec2 uv = SCREEN_UV + duv * t + vec2(wobble, 0.0);
+#ifndef POST_LITE
 				if (lens) {
 					float before = t;
 					t *= t / span;
@@ -251,12 +257,14 @@ void fragment() {
 					duv = (on.xy / on.w * 0.5 + 0.5 - SCREEN_UV) / max(t, 0.001);
 					uv = SCREEN_UV + duv * t + vec2(wobble, 0.0);
 				}
+#endif
 				if (uv.y < 0.0 || uv.y > 1.0 || uv.x < 0.0 || uv.x > 1.0) {
 					break;
 				}
 				float ray = c - r_view.z * t;
 				float scene = linear_depth(uv, INV_PROJECTION_MATRIX);
 				if (scene < ray - 0.2 && ray - scene < thickness) {
+#ifndef POST_LITE
 					// High and above halve the last step three times to find where
 					// the ray really meets the surface (F's heli video, 2026-12-10). Without it the
 					// mirrored bridge's edge lands on whole steps (3 m at 10 steps), a saw-toothed
@@ -278,6 +286,7 @@ void fragment() {
 						}
 					}
 					t = hi;
+#endif
 					uv = SCREEN_UV + duv * t + vec2(wobble, 0.0);
 					vec2 smear = lens ? vec2(0.0, 5.0 * px.y) : duv * step_t * 0.35;
 					// A hit: smear it a little along the ray (rough water, wet asphalt).
@@ -311,12 +320,14 @@ void fragment() {
 		col = mix(col, mix(edge_haze, sky(SCREEN_UV, FRAGCOORD.xy), sky_amount), haze);
 	}
 
+#ifndef POST_LITE
 	if (g_rod > 0.0) {
 		float l0 = dot(col, vec3(0.2126, 0.7152, 0.0722));
 		float kd = (1.0 - smoothstep(0.008, 0.06, l0)) * lights_on;
 		col = mix(col, vec3(l0) * vec3(0.8, 0.95, 1.25), g_rod * kd);
 		col *= 1.0 + g_rod_lift * kd;
 	}
+#endif
 
 	float luma = dot(col, vec3(0.299, 0.587, 0.114));
 	col = max(mix(vec3(luma), col, mix(1.0, saturation, saturation_share)), vec3(0.0)) * grade;
@@ -340,6 +351,7 @@ void fragment() {
 		// Rolls the highlights off and leaves the pivot where it was.
 		col = col * (1.0 + g_shoulder * g_pivot) / (1.0 + g_shoulder * col);
 	}
+#ifndef POST_LITE
 	if (g_sat != 1.0) {
 		float ls = dot(col, vec3(0.2126, 0.7152, 0.0722));
 		float warm = smoothstep(0.05, 0.3, col.r - col.b) * smoothstep(0.15, 0.6, ls);
@@ -361,12 +373,15 @@ void fragment() {
 		col = mix(col, max(col, bl), g_mist);
 		col += vec3(1.0, 0.55, 0.3) * (hl / 16.0) * g_halation * 2.0;
 	}
+#endif
 	float edge_dist = length((SCREEN_UV - 0.5) * vec2(1.0, 0.8));
 	col *= 1.0 - (vignette + g_vignette) * smoothstep(0.3, 0.75, edge_dist);
+#ifndef POST_LITE
 	if (g_grain > 0.0) {
 		float n = hash(FRAGCOORD.xy + fract(TIME * 7.13) * vec2(91.3, 37.7)) - 0.5;
 		col = max(col * (1.0 + n * g_grain * 4.0) + n * g_grain * 0.02, vec3(0.0));
 	}
+#endif
 
 	if (rain > 0.0) {
 		// Rain: a grey veil by day, and three layers of falling streaks (far: short,

@@ -16,10 +16,13 @@ const BUILDING := "res://shaders/building.gdshader"
 ## The line the lite copy changes (building.gdshader's first render_mode); the check asserts it.
 const BUILDING_MODE := "render_mode cull_disabled;"
 const BUILDING_LITE_MODE := "render_mode cull_disabled, specular_disabled;"
+const POST := "res://shaders/post.gdshader"
+const POST_TYPE := "shader_type spatial;"
 
 static var forced := false   ## --lite-shaders: the lite copies on any GPU (Mac shots of the look)
 static var _lite := -1
 static var _building: Shader
+static var _post: Shader
 
 
 ## Whether this GPU needs the lite shaders: an Adreno numbered below 700 (5xx and 6xx share the
@@ -66,6 +69,22 @@ static func building_shader() -> Shader:
 		_building = Shader.new()
 		_building.code = lite_code(full.code)
 	return _building
+
+
+## The full-screen pass for this GPU: post.gdshader, or on an old Adreno its copy compiled with POST_LITE
+## (the DEV looks, the mirror's refinement and lens variant left out), a smaller pipeline for the driver.
+static func post_shader() -> Shader:
+	var full := load(POST) as Shader
+	if not lite():
+		return full
+	if _post == null:
+		_post = Shader.new()
+		_post.code = post_lite_code(full.code)
+	return _post
+
+
+static func post_lite_code(code: String) -> String:
+	return code.replace(POST_TYPE, POST_TYPE + "\n#define POST_LITE")
 
 
 ## Keep the lite render mode and strip the full-only glass blocks before shader compilation.

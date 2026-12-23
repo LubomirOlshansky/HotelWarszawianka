@@ -4555,7 +4555,7 @@ func _add_post_pass() -> void:
 	quad.extra_cull_margin = 16384.0
 	quad.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	post_mat = ShaderMaterial.new()
-	post_mat.shader = load("res://shaders/post.gdshader")
+	post_mat.shader = GpuQuirks.post_shader()  # old Adrenos: its lite copy
 	quad.material_override = post_mat
 	cam.add_child(quad)
 	quad.position = Vector3(0, 0, -2)
