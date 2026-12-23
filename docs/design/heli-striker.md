@@ -1,0 +1,35 @@
+# The late striker
+
+F, 2026-12-23: "take a footballer from some club, The View maybe, and land him at the stadium where the match
+is about to start", with a time limit, short words and a clear place in the menus. Built on the shared rope
+(docs/design/heli-carry.md). As built:
+
+## The player's side
+
+1. **Where it lives.** QUESTS, the HELIKOPTER group, first row (quest_book.gd HELI_LINES), once the helicopter is
+   open. Halina, LEGUMINA's manager, phones the first time; later it is started from the row.
+2. **The ask**, two lines: the match is about to start and Oskar Spalony (an invented name: "offside") is on a sofa
+   at THE WJU, the club on Spektrum Tower's roof, the game's parody of The View.
+3. **Pickup.** Hover over the deck. The helicopter already stays 8 m over a roof by itself, inside the rope's
+   reach, so nothing but the stick is needed. The sofa hooks on with Oskar on it.
+4. **The clock** starts at the hook: 2:30 to the kick-off. A straight flight takes about 2:06, so one mistake is
+   allowed. Past zero the match has begun without him and the clock shows its minute.
+5. **The stadium.** From 900 m the stands of Stadion Leguminy fill (about a thousand fans doing the wave), the two teams
+   warm up (or play, if he is late), and near it the camera tilts to 52° so the pitch is not behind the roof.
+6. **The end.** The rope lets the sofa down in the middle; Oskar gets up (swaying after a wild flight), runs to the
+   ball and scores. In the starting eleven 320 zł, off the bench (up to a minute late) 270, in the last minutes
+   220; +60 for a smooth flight; 30 respect. Three stars: delivered, by the kick-off, smooth. Nothing fails.
+
+## The words
+
+One line at the lift, one over the Palace, one at the stadium, one on a wild swing, the whistle and the last minutes
+from Halina. No small talk (F: "too much text"). check_striker_lift.gd holds the lengths.
+
+## Where it plugs in
+
+- `striker_lift.gd`, an activity of the kit; `striker.gd`, Oskar and the sofa; `stadium_match.gd`, the match.
+- `activity.gd tilt()`, asked through `activities.gd` by main.gd `_view_pitch`: a mission may ask the camera to look
+  further down over a place that hides its own ground. It never looks up from the player's angle.
+- `pacing.json` "striker_lift", `dialogue.json` "striker_lift", "striker_lift_halina", "striker_lift_oskar", wallet job
+  `striker_lift`, flags `--striker=call|fly|carry|pitch|late|0`, `--striker-log`.
+- Everybody is drawn 1.8 times life: at life size a footballer is a dot from the helicopter.
