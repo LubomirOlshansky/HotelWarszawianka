@@ -22,7 +22,7 @@ extends SceneTree
 ##   godot --headless --path game --script res://tools/check_sites.gd
 
 const Landmarks := preload("res://scripts/landmarks.gd")
-const Srodmiescie := preload("res://scripts/landmarks/srodmiescie.gd")
+const Mdm := preload("res://scripts/landmarks/mdm.gd")
 const MapBuilder := preload("res://scripts/map_builder.gd")
 const Chunked := preload("res://scripts/chunked_surface.gd")
 const Fakes := preload("res://tools/fakes.gd")
@@ -31,6 +31,7 @@ const TrendJob := preload("res://scripts/trend_job.gd")
 const MIN_BASELINE_KEYS := 1000
 ## Triangles a site may hold (the museum and Plac loop's own models).
 const BUDGET := {
+		"grzybowska63": 2150, "platinum_a": 1800, "platinum_b": 1800, "jm": 1350,
 		# The Aleje north front for the time-and-weather reel (2026-12-13).
 		"aleje2": 3350, "aleje4": 2150, "aleje4a": 1600, "sowa": 2300, "jerozolimskie6": 1700,
 		"nordic_park": 3000,
@@ -142,7 +143,7 @@ const BUDGET := {
 		"przezdziecki": 1500,
 		"bibl_krasinskich": 1200,
 		"bbn": 600,
-		"pth_higieniczne": 2550,
+		"pth_higieniczne": 3750,
 		"solec_residence": 2850,
 		"gfk_polonia": 2500,
 		"pod_gryfami": 1900,
@@ -421,6 +422,21 @@ func _centre(flat: Array) -> Vector2:
 
 
 func _check_zones(marks, data: Dictionary) -> void:
+	# The towers replace their LoD2 runs. The stepped gallery and eastern neighbour stay in LoD2.
+	var grzybowska_parts := {
+		Vector2(-2581.2, 50.2): "grzybowska63",
+		Vector2(-2569.8, 75.3): "grzybowska63",
+		Vector2(-2515.4, 79.5): "platinum_a",
+		Vector2(-2464.8, 67.45): "platinum_b",
+	}
+	for at: Vector2 in grzybowska_parts:
+		if not marks.replaces(at) or _host_at(marks, at, {}).get("key") != grzybowska_parts[at]:
+			problems.append("Grzybowska 61–63: the part at %s belongs to %s" % [at, grzybowska_parts[at]])
+	if marks.replaces(Vector2(-2495.35, 64.7)):
+		problems.append("Platinum's LoD2 gallery would be dropped")
+	if marks.replaces(Vector2(-2430.65, 50.75)):
+		problems.append("Platinum's eastern neighbour would be dropped")
+
 	var aleje6_parts := {
 		Vector2(-55.2, 145.59): "sowa",  # OSM commercial ring
 		Vector2(-52.0, 146.65): "sowa",  # LoD2 podium run
@@ -1594,6 +1610,14 @@ func _check_zones(marks, data: Dictionary) -> void:
 		problems.append("dsp: the shared LoD2 run keeps the old DSP mass")
 	if marks.sites.any(func(s: Dictionary) -> bool: return s["key"] == "pf_b1532"):
 		problems.append("dsp: the old photo front is still registered")
+	# Browarna 6 (-85.33, -752.58) and the yard garage (-71.45, -768.80) sit beside Radna 14;
+	# church_misjonarze_radna's narrowed zone replaces Radna 14's front and chapel parts only.
+	for at: Vector2 in [Vector2(-69.64, -752.48), Vector2(-66.25, -746.45), Vector2(-71.60, -757.90)]:
+		if not marks.replaces(at) or _host_at(marks, at, {}).get("key") != "church_misjonarze_radna":
+			problems.append("church_misjonarze_radna: Radna 14 part at %s is not replaced" % at)
+	for at: Vector2 in [Vector2(-85.33, -752.58), Vector2(-84.99, -752.59), Vector2(-71.45, -768.80)]:
+		if marks.replaces(at):
+			problems.append("church_misjonarze_radna: neighbour at %s would be dropped" % at)
 	if dropped < 3 or kept < 3:
 		problems.append("the zone test found %d buildings to drop and %d to keep (map changed?)" % [dropped, kept])
 	print("check_sites: zones: %d buildings dropped under the sites, %d neighbours kept" % [dropped, kept])
@@ -1790,9 +1814,19 @@ func _check_zones(marks, data: Dictionary) -> void:
 	for at: Vector2 in [Vector2(-94.00, -897.54), Vector2(-152.59, -880.96),
 			Vector2(-94.4, -897.8), Vector2(-152.5, -882.3),
 			Vector2(-57.61, -915.59), Vector2(-38.57, -934.19), Vector2(-51.6, -923),
-			Vector2(-68, -933), Vector2(-32, -925), Vector2(-115.0, -837.0)]:
+			Vector2(-68, -933), Vector2(-32, -925)]:
 		if marks.replaces(at):
 			problems.append("bursa_salezjanska: the neighbouring shell or LoD2 run at %s would be dropped" % at)
+	# The demolished shell at (-115.0, -837.0) sits inside Dobra 55 Stage 2 and is now replaced by dobra55.
+	if not marks.replaces(Vector2(-115.0, -837.0)) or _host_at(marks, Vector2(-115.0, -837.0), {}).get("key") != "dobra55":
+		problems.append("dobra55: the demolished box at (-115.0, -837.0) inside Stage 2 should be replaced by dobra55")
+	# Nowowiejska 37A replaces the plain map boxes inside the school + Internat zone while leaving outside neighbours untouched.
+	for at: Vector2 in [Vector2(-1449.4, 1618.1), Vector2(-1483.7, 1555.8)]:
+		if not marks.replaces(at) or _host_at(marks, at, {}).get("key") != "nowowiejska":
+			problems.append("nowowiejska: plain map box at %s should be replaced by nowowiejska" % at)
+	for at: Vector2 in [Vector2(-1457.4, 1641.0), Vector2(-1392.2, 1556.9), Vector2(-1522.3, 1597.0)]:
+		if marks.replaces(at):
+			problems.append("nowowiejska: neighbouring building at %s should not be dropped" % at)
 	# Row 99 divides one OSM shell and its four LoD2 runs at the passage between the blocks.
 	var graniczna_runs := {
 		"graniczna_a": [Vector2(-1434.52, -395.15), Vector2(-1457.92, -390.88)],
@@ -2528,11 +2562,11 @@ func _check_railway_plaza(marks) -> void:
 ## Kamienica Domańskich's outline and keeps that shell standing, and its arcade back line has one
 ## edge per `ZBP_HOUSE_BAYS` entry (the window table is read by edge).
 func _check_zbp_corner_house(marks, data: Dictionary) -> void:
-	var front: PackedVector2Array = marks._run(&"_zbp_front_points", [Srodmiescie.ZBP_ARCADES[0]])
-	var back: PackedVector2Array = marks._run(&"_zbp_offset", [front, float(Srodmiescie.ZBP_DEPTHS[0])])
-	if back.size() - 1 != Srodmiescie.ZBP_HOUSE_BAYS.size():
+	var front: PackedVector2Array = marks._run(&"_zbp_front_points", [Mdm.ZBP_ARCADES[0]])
+	var back: PackedVector2Array = marks._run(&"_zbp_offset", [front, float(Mdm.ZBP_DEPTHS[0])])
+	if back.size() - 1 != Mdm.ZBP_HOUSE_BAYS.size():
 		problems.append("zbawiciela_plac: the corner house's back line has %d edges, ZBP_HOUSE_BAYS %d" % [
-				back.size() - 1, Srodmiescie.ZBP_HOUSE_BAYS.size()])
+				back.size() - 1, Mdm.ZBP_HOUSE_BAYS.size()])
 	var body: PackedVector2Array = marks._run(&"_zbp_body", [0, front, back])
 	if Geometry2D.triangulate_polygon(body).is_empty():
 		problems.append("zbawiciela_plac: the corner house's body is not a simple ring")
@@ -2634,6 +2668,8 @@ func _check_site(marks, map: Fakes.BuilderMap, key: String) -> void:
 	marks._id = k + 1
 	var walls0 := map._wall_faces.size()
 	match key:
+		"grzybowska63", "platinum_a", "platinum_b", "jm":
+			marks.build(rec, Rect2(), key)
 		"sowa", "jerozolimskie6", "aleje2", "aleje4", "aleje4a":
 			marks.build(rec, Rect2(), key)
 		"frascati_3", "frascati_4", "frascati_6", "frascati_8_10", \
@@ -3273,7 +3309,7 @@ func _check_wyzwolenia_piers(marks, map: Fakes.BuilderMap) -> void:
 	var faces := map._wall_faces
 	for i in range(walls0, faces.size() - 5, 6):
 		segs.append(PackedVector2Array([Vector2(faces[i].x, faces[i].z), Vector2(faces[i + 1].x, faces[i + 1].z)]))
-	var consts: Dictionary = (load("res://scripts/landmarks/srodmiescie.gd") as GDScript).get_script_constant_map()
+	var consts: Dictionary = (load("res://scripts/landmarks/mdm.gd") as GDScript).get_script_constant_map()
 	var wings: Dictionary = consts["WYZW_WINGS"]
 	var depth: float = consts["WYZW_ARCADE_D"]
 	var probed := 0

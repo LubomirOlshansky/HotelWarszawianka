@@ -484,7 +484,8 @@ func _build_unique(_site: Dictionary) -> void:
 	_unique_plant()
 	_unique_crown(tower)
 	_unique_podium(podium)
-	_unique_blocks(shoulder, UNIQUE_PODIUM_TOP, UNIQUE_SHOULDER_TOP, 12, UNIQUE_NORTH_BAYS, true)
+	# Royal Tulip operates the lower floors of the main tower through level 16.
+	_unique_blocks(shoulder, UNIQUE_PODIUM_TOP, UNIQUE_SHOULDER_TOP, 12, UNIQUE_NORTH_BAYS, true, Use.HOTEL)
 	_unique_blocks(tower, UNIQUE_SHOULDER_TOP, UNIQUE_TOWER_TOP, 11, UNIQUE_TOWER_BAYS, true)
 	_unique_blocks(south, UNIQUE_PODIUM_TOP, UNIQUE_SOUTH_TOP, 12, UNIQUE_SOUTH_BAYS, false)
 	_collide(podium)
@@ -492,6 +493,7 @@ func _build_unique(_site: Dictionary) -> void:
 
 ## Set tall lobby glazing between stone piers, under the four levels tying the blocks together.
 func _unique_podium(ring: PackedVector2Array) -> void:
+	kit_use(Use.RETAIL)
 	var lobby_top := _g + 5.0
 	_prism(ring, _g - 0.65, lobby_top, PAL_WARM_GRANITE, Color.TRANSPARENT, M_STONE)
 	_prism(ring, lobby_top, _g + UNIQUE_PODIUM_TOP, UNIQUE_BODY, UNIQUE_ROOF, M_STONE, M_STONE)
@@ -510,7 +512,7 @@ func _unique_podium(ring: PackedVector2Array) -> void:
 			skip.append(Vector2i(door, 0))
 			var u := places[door]
 			kit_door(u, _g - 0.05, 3.4, minf(1.05, half), UNIQUE_BRONZE, UNIQUE_BODY)
-			_kquad(u - 0.68, u + 0.68, _g + 0.34, _g + 3.05, 0.10, UNIQUE_GLASS, M_PAVILION)
+			_kquad(u - 0.68, u + 0.68, _g + 0.34, _g + 3.05, 0.10, UNIQUE_GLASS, pack_pane(PANE_LOBBY, 0.25, 0.75))
 		if i in [5, 8, 14, 18]:
 			kit_casements(places, [_g + 0.53], 3.75, half, UNIQUE_FRAME, UNIQUE_GLASS, Bars.MULLION,
 					false, Color.TRANSPARENT, skip)
@@ -523,10 +525,11 @@ func _unique_podium(ring: PackedVector2Array) -> void:
 
 
 ## Layer a glazed residential block over the roof supporting it.
-func _unique_blocks(ring: PackedVector2Array, bottom: float, top: float, floors: int, rhythms: Array, rounded: bool) -> void:
+func _unique_blocks(ring: PackedVector2Array, bottom: float, top: float, floors: int, rhythms: Array, rounded: bool, use := Use.FLAT) -> void:
 	_prism(ring, _g + bottom, _g + top, UNIQUE_BODY, UNIQUE_ROOF, M_STONE, M_STONE)
 	var step := (top - bottom) / floors
 	_unique_bands(ring, bottom, step, floors, rounded)
+	kit_use(use)
 	_unique_glazing(ring, bottom, step, floors, rhythms)
 
 
@@ -552,7 +555,7 @@ func _unique_bands(ring: PackedVector2Array, bottom: float, step: float, floors:
 				_kquad(0.0, width, y + 0.025, y + UNIQUE_BAND, 0.055, UNIQUE_WHITE)
 			if residential and out.dot(UNIQUE_AXIS) < 0.48:
 				var width := kit_front_out(guard[i], guard[j], out)
-				_kquad(0.0, width, y + UNIQUE_BAND, y + UNIQUE_BAND + 0.83, 0.0, UNIQUE_GUARD, M_GLASS)
+				_kquad(0.0, width, y + UNIQUE_BAND, y + UNIQUE_BAND + 0.83, 0.0, UNIQUE_GUARD, M_PAVILION + 0.96875)
 			if rounded and i < UNIQUE_BEND_EDGES and floor_index % 2 == 0:
 				var width := kit_front_out(trim[i], trim[j], out)
 				_kquad(0.0, width, y + 0.13, y + 0.50, 0.0, UNIQUE_BRONZE)
@@ -568,7 +571,6 @@ func _unique_glazing(ring: PackedVector2Array, bottom: float, step: float, floor
 		var rhythm: Array = rhythms[i]
 		if rhythm.is_empty():
 			continue
-		kit_night("office_rows")
 		var places := kit_rhythm(0.0, width, rhythm)
 		var half := minf(1.18, width / rhythm.size() * 0.30)
 		var dressed := (bottom == 5.0 and i in [5, 8, 14, 18]) \
@@ -2698,7 +2700,7 @@ func _asbud_tower(raw: PackedVector2Array, g: float, y1: float) -> void:
 	var none := Color(0, 0, 0, 0)
 	_prism(ring, g - 0.3, g + 5.4, D19_SHOP, none, M_GLASS)
 	_prism(ring, g + 5.4, g + 7.6, ASBUD_ORANGE, none, M_STONE)
-	_prism(ring, g + 7.6, y1, ASBUD_GLASS, Color("#4a4d52"), M_SKIN + float(S_DARK) / 16.0, M_STONE)
+	_prism(ring, g + 7.6, y1, ASBUD_GLASS, Color("#4a4d52"), skin_use(S_DARK, Use.FLAT), M_STONE)
 	var longest := 0
 	for i in ring.size():
 		if ring[i].distance_to(ring[(i + 1) % ring.size()]) > ring[longest].distance_to(ring[(longest + 1) % ring.size()]):
@@ -4013,18 +4015,18 @@ func _gpxz_word(word: String, u_mid: float, y_base: float, h: float, col: Color,
 	_mode = keep
 
 
-## Draws a glazed shop bay using kit_shop_bay plus an M_PAVILION glass face 3 cm proud so the
-## ground floor and lobby glow warmly at night while staying on the facade kit.
+## Draws a shop bay and its scheduled glass face 3 cm in front.
 func _gpxz_shop(u: float, y0: float, y1: float, hw: float, trim: Color, glass: Color) -> void:
 	kit_shop_bay(u, y0, y1, hw, trim, glass)
 	var keep := _mode
-	_mode = M_PAVILION
+	_mode = _retail_glass(u, y0)
 	_wall(_w(u - hw + 0.04, _face + 0.08), _w(u + hw - 0.04, _face + 0.08), y0 + 0.04, y1 - 0.02, _b, glass)
 	_mode = keep
 
 
 ## Main builder for Generation Park X and Z (`gpxz`).
 func _build_gpxz(site: Dictionary) -> void:
+	kit_use(Use.OFFICE)
 	var x_raw: PackedVector2Array = site.get("x_raw", PackedVector2Array())
 	var z_raw: PackedVector2Array = site.get("z_raw", PackedVector2Array())
 	var z_top_raw: PackedVector2Array = site.get("z_top_raw", PackedVector2Array())
@@ -4863,6 +4865,7 @@ const CROWN_POINT_WEST := [[-34.3, 12.1], [-34.3, 7.3], [-37.5, 7.3], [-37.5, -1
 
 ## Crown Square steps back over the lane wings while retaining the tall Przyokopowa frontage.
 func _build_crown_square(site: Dictionary) -> void:
+	kit_use(Use.OFFICE)
 	var outline: PackedVector2Array = site["zone"][0]
 	_g = _ground_under(outline)
 	_mode = M_STONE
@@ -4948,6 +4951,7 @@ func _crown_square_roof(high: PackedVector2Array) -> void:
 
 ## Crown Tower rises from a low court platform, a curved wing and the stepped stone shoulder.
 func _build_crown_tower(site: Dictionary) -> void:
+	kit_use(Use.OFFICE)
 	var outline: PackedVector2Array = site["zone"][0]
 	_g = _ground_under(outline)
 	_mode = M_STONE
@@ -5032,6 +5036,7 @@ func _crown_tower_roof(top: PackedVector2Array) -> void:
 
 ## Crown Point wraps a long recessed north side and a rounded, glazed prow at Prosta.
 func _build_crown_point(site: Dictionary) -> void:
+	kit_use(Use.OFFICE)
 	var outline: PackedVector2Array = site["zone"][0]
 	_g = _ground_under(outline)
 	_mode = M_STONE
@@ -5415,7 +5420,7 @@ func _build_v_tower(site: Dictionary) -> void:
 	_prism(north_link, _g - 0.7, _g + 19.8, V_TOWER_FRAME, V_TOWER_GLASS)
 	_prism(south_link, _g - 0.7, _g + 12.4, V_TOWER_FRAME, V_TOWER_ROOF)
 	_prism(shaft, _g - 0.7, _g + V_TOWER_SKIN_START, V_TOWER_FRAME, Color.TRANSPARENT)
-	var mirror := M_SKIN + float(S_MIRROR) / 16.0
+	var mirror := skin_use(S_MIRROR, Use.OFFICE)
 	_prism(shaft, _g + V_TOWER_SKIN_START, _g + V_TOWER_SHOULDER, V_TOWER_GLASS, V_TOWER_ROOF, mirror, M_STONE)
 	_v_tower_roofs()
 	_v_tower_podium_fronts(podium)
@@ -5426,13 +5431,14 @@ func _build_v_tower(site: Dictionary) -> void:
 
 ## Model the stepped mechanical enclosure and the four smaller podium plant banks.
 func _v_tower_roofs() -> void:
+	kit_use(Use.SERVICE)
 	var shoulder := _g + V_TOWER_SHOULDER
 	var crown := _g + V_TOWER_CROWN
 	var top := _g + V_TOWER_TOP
 	var deck := _rect(-0.65, -0.35, 15.0, 12.95)
 	var screen := _rect(-0.7, -0.55, 12.35, 9.85)
 	_prism(deck, shoulder, crown, V_TOWER_GLASS, V_TOWER_ROOF,
-			M_SKIN + float(S_DARK) / 16.0, M_STONE)
+			skin_use(S_DARK, Use.SERVICE), M_STONE)
 	_prism(screen, crown, top - 1.05, V_TOWER_FRAME, V_TOWER_ROOF)
 	_parapet(screen, top - 1.05, 1.05, V_TOWER_FRAME)
 	_lbox(-3.4, -0.5, 4.3, 4.6, top - 1.05, top - 0.17, V_TOWER_ROOF)
@@ -5451,12 +5457,12 @@ func _v_tower_roofs() -> void:
 
 ## Carry the closely spaced tall slots around the stone ring and simplify the inner returns.
 func _v_tower_podium_fronts(podium: PackedVector2Array) -> void:
+	kit_use(Use.OFFICE)
 	var pitch := (V_TOWER_DECK - 5.1) / 5.0
 	for i in podium.size():
 		var a := podium[i]
 		var b := podium[(i + 1) % podium.size()]
 		var width := kit_front_out(a, b, _out(podium, a, b))
-		kit_flat(width + 1.0)
 		if i in [23, 24, 25, 26, 27]:
 			var fields := 2 if i in [24, 25, 26] else 1
 			var field := width / fields
@@ -5498,6 +5504,7 @@ func _v_tower_podium_fronts(podium: PackedVector2Array) -> void:
 
 ## Dress the first four levels in the courts, where the shaft is visible below its mirror skin.
 func _v_tower_lower_glass(shaft: PackedVector2Array) -> void:
+	kit_use(Use.OFFICE)
 	for i in shaft.size():
 		var a := shaft[i]
 		var b := shaft[(i + 1) % shaft.size()]
@@ -5505,7 +5512,6 @@ func _v_tower_lower_glass(shaft: PackedVector2Array) -> void:
 		if width < 3.0:
 			continue
 		var count := 12 if width > 25.0 else 3
-		kit_flat(width + 1.0)
 		for row in 4:
 			kit_ribbon(0.20, width - 0.20, _g + 0.70 + row * 3.85, 3.02,
 					(width - 0.40) / count, V_TOWER_FRAME, V_TOWER_GLASS.lightened(0.21))
@@ -5513,6 +5519,7 @@ func _v_tower_lower_glass(shaft: PackedVector2Array) -> void:
 
 ## Frame the public approaches on their own walls and light the central door glass.
 func _v_tower_lobbies(north: PackedVector2Array, south: PackedVector2Array, podium: PackedVector2Array) -> void:
+	kit_use(Use.LOBBY)
 	var width := kit_front_out(north[0], north[1], _out(north, north[0], north[1]))
 	kit_curtain(0.28, width - 0.28, _g + 5.5, _g + 19.55, 1.47, 3.5,
 			V_TOWER_GLASS.lightened(0.36), V_TOWER_FRAME, V_TOWER_ACCENT)
@@ -6051,6 +6058,7 @@ func _prosta_office_vertex(u: float, v: float, y: float) -> Vector3:
 
 ## Wrap the high slab with office bands and darker glazing in the vertical joints.
 func _prosta_office_elevations(slab: PackedVector2Array) -> void:
+	kit_use(Use.OFFICE)
 	var step := 3.46
 	for side in 2:
 		if side == 1:
@@ -6067,7 +6075,6 @@ func _prosta_office_elevations(slab: PackedVector2Array) -> void:
 				u1 = PROSTA_OFFICE_SLAB[i * 4 + 1][0] - PROSTA_OFFICE_SLAB[0][0]
 				modules = PROSTA_OFFICE_SOUTH_MODULES[i]
 				first_row = 4
-			kit_flat(6.0)
 			for row in range(first_row, 8):
 				kit_ribbon(u0 + 0.24, u1 - 0.24, _g + 10.02 + row * step, 2.72,
 						(u1 - u0 - 0.48) / modules, PROSTA_OFFICE_FRAME, PROSTA_OFFICE_GLASS)
@@ -6115,6 +6122,7 @@ func _prosta_office_elevations(slab: PackedVector2Array) -> void:
 
 ## Stone piers frame the Prosta lobby and glazed tall bays at pavement level.
 func _prosta_office_ground(base: PackedVector2Array) -> void:
+	kit_use(Use.LOBBY)
 	var north_glass := PROSTA_OFFICE_GLASS.darkened(0.08)
 	for edge in [0, 4]:
 		var width := kit_front(base[edge + 1], base[edge])
@@ -10133,6 +10141,418 @@ func _build_katakumby(site: Dictionary) -> void:
 			_kquad(u - 3.71, u + 3.71, y, y + 0.68, backing, Color("#8a775d"))
 
 
+# --- Grzybowska 45: JM Tower ---------------------------------------------------------------
+
+# The four main corners of the mapped shaft, without the survey notches at the bases of the ribs.
+const JM_SHAFT := [Vector2(-2315.4, -35.3), Vector2(-2289.5, -45.1),
+		Vector2(-2281.0, -22.6), Vector2(-2306.9, -12.8)]
+const JM_LINK := [Vector2(-2288.3, -39.5), Vector2(-2284.5, -40.5),
+		Vector2(-2280.2, -28.7), Vector2(-2283.9, -27.5)]
+const JM_GLASS := Color("#263d57")  # The cool navy between the ribs in the southwest street view.
+const JM_RIB := Color("#bfbfc4")  # The mapped grey alloy ribs.
+const JM_FLOOR := 3.3
+const JM_DATUM := 7.0
+const JM_HOTEL_ROW := 16  # The datum is level 2. Hotel floors are 18–27.
+const JM_ROOM_ROWS := 26
+const JM_DECK := 96.7
+
+
+func _build_jm(site: Dictionary) -> void:
+	var zone: PackedVector2Array = site["zone"][0]
+	_g = _ground_under(zone)
+	var g := _g
+	var shaft := PackedVector2Array(JM_SHAFT)
+	var base := Geometry2D.offset_polygon(shaft, -0.46)[0]
+	var office := kit_glass_mode(GlassProfiles.JM_OFFICES)
+	var hotel := kit_glass_mode(GlassProfiles.JM_HOTEL)
+	var run := 0.0
+	# kit_front_out directs each front with the street on its left. Walk in that
+	# direction too, so the glazing run advances through neighbouring corners.
+	for side in range(shaft.size() - 1, -1, -1):
+		var a := shaft[side]
+		var b := shaft[(side + 1) % shaft.size()]
+		var out := _out(shaft, a, b)
+		var width := kit_front_out(a, b, out)
+		for floor in JM_ROOM_ROWS:
+			var y := g + JM_DATUM + floor * JM_FLOOR
+			# The slab is physical. Its upper edge meets the pane on the same plane.
+			kit_shade(0.0, width, y + 0.55, 0.55, PAL_DARK_STEEL, 0.0)
+			_mode = office if floor < JM_HOTEL_ROW else hotel
+			_wall(_o, _w(width, 0.0), y + 0.55, g + JM_DATUM + (floor + 1) * JM_FLOOR,
+					out, JM_GLASS, run)
+			_mode = M_STONE
+		run += width
+		_wall(a, b, g + JM_DATUM + JM_ROOM_ROWS * JM_FLOOR, g + JM_DECK, out, PAL_DARK_STEEL)
+
+	# The shaft projects over a glazed two-storey plinth. The east return is opaque
+	# at the link to the low Żelazna wing.
+	_prism(base, g - 0.45, g + JM_DATUM, PAL_DARK_STEEL, Color.TRANSPARENT, M_STONE)
+	_soffit(shaft, g + JM_DATUM, PAL_DARK_STEEL)
+	for side in base.size():
+		var a := base[side]
+		var b := base[(side + 1) % base.size()]
+		var out := _out(base, a, b)
+		if out.x > 0.8:
+			continue
+		var width := kit_front_out(a, b, out)
+		kit_use(Use.LOBBY)
+		var spans := [Vector2(0.6, width - 0.6)]
+		if out.y > 0.8:
+			var left := width * 0.38
+			var right := width * 0.62
+			spans = [Vector2(0.6, left), Vector2(right, width - 0.6)]
+			kit_lobby(left, right, 3.65, Color("#aa9077"), true)
+			kit_canopy(width * 0.5, g + 3.86, width * 0.112, 1.6, PAL_DARK_STEEL, PAL_ALUMINIUM)
+			kit_curtain(left + 0.09, right - 0.09, g + 4.2, g + 6.3, 2.4, 3.1,
+					JM_GLASS.darkened(0.28), PAL_DARK_STEEL, PAL_ALUMINIUM.darkened(0.4))
+		for span: Vector2 in spans:
+			kit_curtain(span.x, span.y, g + 0.12, g + 6.3, 2.4, 3.1,
+					JM_GLASS.darkened(0.28), PAL_DARK_STEEL, PAL_ALUMINIUM.darkened(0.4))
+		kit_ledge(0.6, width - 0.6, g + 6.35, 0.38, PAL_DARK_STEEL, 0.16)
+
+	_cap(shaft, g + JM_DECK, PAL_ROOF_DARK)
+	var plant := Geometry2D.offset_polygon(shaft, -3.8)[0]
+	_prism(plant, g + JM_DECK, g + 98.0, PAL_DARK_STEEL, PAL_ROOF_GREY, M_STONE, M_STONE)
+	_collide(base)
+	for part: Dictionary in _parts_in(zone, func(b: Dictionary) -> bool: return b["c"] == "#bfbfc4" and b["h"] == 98.0):
+		var ring := kit_ccw(_pts(part["p"]))
+		var foot := g + float(part["mh"])
+		_prism(ring, foot if foot > g else g - 0.45, g + 98.0, JM_RIB, JM_RIB, M_STONE, M_STONE)
+
+	var link := kit_ccw(PackedVector2Array(JM_LINK))
+	_prism(link, g - 0.45, g + 4.9, PAL_DARK_STEEL, PAL_ROOF_DARK, M_STONE, M_STONE)
+	_collide(link)
+
+
+# --- Grzybowska 61–63: Chilton and Platinum Towers -------------------------------------------
+
+# The hotel finish comes from the supplier's white enamel specification and the Łucka photos.
+const HILTON_GLASS := Color("#7596a7")
+const HILTON_ENAMEL := Color("#d6e0e2")
+const HILTON_END_GLASS := Color("#c6d6da")
+const HILTON_HALL_TILE := Color("#39434b")
+const HILTON_FRAME := Color("#465357")
+const HILTON_HALL_ROOF := Color("#a6a8a8")
+const HILTON_ROOMS := 10.0
+const HILTON_FLOOR := 3.3
+const HILTON_DECK := 92.5
+
+# The long mapped shaft edges have survey points along them. Use their end corners for the
+# uninterrupted curtain runs and keep the mapped podium parts underneath.
+const HILTON_SHAFT := [Vector2(-2578.1, 24.9), Vector2(-2567.0, 67.7),
+		Vector2(-2585.4, 72.4), Vector2(-2596.5, 29.5)]
+const HILTON_HALL := [Vector2(-2580.1, 71.8), Vector2(-2553.0, 64.8),
+		Vector2(-2541.9, 107.3), Vector2(-2569.0, 114.3)]
+const HILTON_LINK := [Vector2(-2548.0, 68.9), Vector2(-2540.3, 66.8),
+		Vector2(-2536.5, 81.2), Vector2(-2544.3, 83.3)]
+
+
+func _build_grzybowska63(site: Dictionary) -> void:
+	var zone: PackedVector2Array = site["zone"][0]
+	_g = _ground_under(zone)
+	var g := _g
+	var shaft := PackedVector2Array(HILTON_SHAFT)
+	var profile := kit_glass_mode(GlassProfiles.HILTON)
+	var run := 0.0
+	for side in shaft.size():
+		var a := shaft[side]
+		var b := shaft[(side + 1) % shaft.size()]
+		var out := _out(shaft, a, b)
+		var width := kit_front_out(a, b, out)
+		if side in [0, 2]:
+			_mode = profile
+			_wall(a, b, g + HILTON_ROOMS, g + HILTON_DECK, out, HILTON_GLASS, run)
+			_mode = M_STONE
+			for floor in 25:
+				var y := g + HILTON_ROOMS + floor * HILTON_FLOOR
+				_kquad(0.05, width - 0.05, y + 0.04, y + 0.51, 0.06, HILTON_ENAMEL)
+		else:
+			# The end slabs show a narrow vertical bank of windows in a pale field.
+			var slot := width * (0.39 if side == 1 else 0.58)
+			_kquad(0.0, slot, g + HILTON_ROOMS, g + HILTON_DECK, 0.0, HILTON_END_GLASS)
+			_kquad(slot + 2.7, width, g + HILTON_ROOMS, g + HILTON_DECK, 0.0, HILTON_END_GLASS)
+			_mode = profile
+			_wall(_w(slot, 0.0), _w(slot + 2.7, 0.0), g + HILTON_ROOMS, g + HILTON_DECK,
+					out, HILTON_FRAME, run + slot)
+			_mode = M_STONE
+			kit_ledge(slot - 0.13, slot, g + HILTON_ROOMS, HILTON_DECK - HILTON_ROOMS, HILTON_FRAME)
+			kit_ledge(slot + 2.7, slot + 2.83, g + HILTON_ROOMS, HILTON_DECK - HILTON_ROOMS, HILTON_FRAME)
+			for floor in 25:
+				var sill := g + HILTON_ROOMS + floor * HILTON_FLOOR
+				_kquad(0.04, width - 0.04, sill + 0.04, sill + 0.64, 0.06, HILTON_ENAMEL)
+			for u in range(1, floori(width / 1.6)):
+				var x := u * 1.6
+				if x < slot - 0.1 or x > slot + 2.8:
+					_kquad(x - 0.024, x + 0.024, g + HILTON_ROOMS, g + HILTON_DECK, 0.03, HILTON_END_GLASS.darkened(0.11))
+		run += width
+	var roof_width := kit_front_out(shaft[3], shaft[0], _out(shaft, shaft[3], shaft[0]))
+	var roof_depth := absf((shaft[1] - _o).dot(_b))
+	var deck := Rect2(0.0, -roof_depth, roof_width, roof_depth)
+	kit_roof_parapet(deck, g + HILTON_DECK, g + HILTON_DECK, g + 94.0, HILTON_ENAMEL, PAL_ALUMINIUM)
+	_cap(_lrect(deck, -0.55), g + HILTON_DECK, PAL_ROOF_DARK)
+	_prism(_lrect(Rect2(3.5, -32.0, 9.8, 21.0)), g + HILTON_DECK, g + 93.85,
+			HILTON_FRAME, PAL_ROOF_GREY, M_STONE, M_STONE)
+	_prism(_lrect(Rect2(5.0, -36.0, 7.4, 3.1)), g + HILTON_DECK, g + 93.4,
+			HILTON_FRAME, PAL_ROOF_DARK, M_STONE, M_STONE)
+	for v in [-8.5, -5.9, -3.3]:
+		_prism(_lrect(Rect2(4.0, v, 9.2, 1.55)), g + HILTON_DECK, g + 93.1,
+				HILTON_FRAME, PAL_ALUMINIUM, M_STONE, M_STONE)
+
+	# The original sign atlas uses the mapped crown edges to pick the south and east faces.
+	for part in _parts_in(zone, func(b: Dictionary) -> bool: return b["h"] >= 90.0):
+		_crown_signs(_pts(part["p"]), g + 94.0, site["tower"]["sign"], Color(1.0, 0.95, 0.86))
+
+	# The opaque 8/10 m volumes and the 16 m conference and side wings are mapped separately.
+	for part: Dictionary in _parts_in(zone, func(b: Dictionary) -> bool:
+			return b["mh"] == 0.0 and b["h"] in [8.0, 10.0, 16.0] and _pts(b["p"]).size() in [4, 7, 8]):
+		var ring := kit_ccw(_pts(part["p"]))
+		var top: float = part["h"]
+		if ring.size() == 8:
+			_build_hilton_hall_walls(ring, g, top, zone)
+			continue
+		_prism(ring, g - 0.45, g + top, HILTON_FRAME, PAL_ROOF_GREY, M_STONE, M_STONE)
+		_collide(ring)
+		for side in ring.size():
+			var a := ring[side]
+			var b := ring[(side + 1) % ring.size()]
+			var out := _out(ring, a, b)
+			var w := kit_front_out(a, b, out)
+			if w < 7.0 or Geometry2D.is_point_in_polygon((a + b) * 0.5 + out * 0.65, zone):
+				continue
+			kit_use(Use.SERVICE)
+			var bays := roundi(w / 3.5)
+			kit_curtain(0.42, w - 0.42, g + 5.4, g + top - 0.55, w / bays, 3.5,
+					HILTON_GLASS, HILTON_FRAME, PAL_ALUMINIUM)
+			kit_ledge(0.12, w - 0.12, g + top - 0.45, 0.45, PAL_ALUMINIUM, 0.18)
+			kit_use(Use.LOBBY)
+			for u in kit_rhythm(0.45, w - 0.45, [1, 1, 2, 1, 1]):
+				kit_shopfront(u, g + 0.14, g + 3.9, minf(0.85, (w - 0.9) / 12.0 - 0.12),
+						HILTON_FRAME, PAL_GLASS_NAVY, HILTON_FRAME)
+
+	# The north canopy projects from the shaft podium. The light columns share its outer beam.
+	var north_width := kit_front_out(shaft[3], shaft[0], _out(shaft, shaft[3], shaft[0]))
+	var entrance_base := kit_ccw(_lrect(Rect2(0.05, -8.3, north_width - 0.1, 8.3)))
+	_prism(entrance_base, g - 0.45, g + 10.0, HILTON_FRAME, Color.TRANSPARENT, M_STONE)
+	kit_use(Use.LOBBY)
+	kit_lobby(1.3, north_width - 1.3, 5.1, Color("#aa9077"))
+	kit_canopy(north_width * 0.5, g + 5.38, north_width * 0.47, 3.7, PAL_ALUMINIUM, HILTON_FRAME)
+	kit_face(3.05)
+	kit_pier_slots(kit_rhythm(0.75, north_width - 0.75, [1, 1, 1, 1]), g - 0.43, g + 5.45,
+			0.62, 0.32, HILTON_ENAMEL, false)
+	for u in kit_rhythm(0.75, north_width - 0.75, [1, 1, 1, 1]):
+		_collide(kit_ccw(_rect(u, 3.2, 0.31, 0.18)))
+	kit_face(0.0)
+	_collide(entrance_base)
+
+	# The glazed link leads into the hall. The arch's survey outline belongs to the hotel.
+	var link := PackedVector2Array(HILTON_LINK)
+	_prism(kit_ccw(link), g - 0.45, g + 3.0, HILTON_FRAME, PAL_ROOF_DARK, M_STONE, M_STONE)
+	_collide(link)
+	var entry := kit_front_out(link[1], link[2], _out(link, link[1], link[2]))
+	kit_use(Use.LOBBY)
+	kit_lobby(0.55, entry - 0.55, 2.68, Color("#98816a"), true)
+	_build_hilton_hall(g)
+
+	# The small oval beside the barrel is a separate stair enclosure on the hall's east edge.
+	for part in _parts_in(zone, func(b: Dictionary) -> bool:
+			return b["h"] == 19.5 and b["mh"] == 0.0 and _pts(b["p"]).size() == 28):
+		var outline := _pts(part["p"])
+		var oval := PackedVector2Array()
+		for i in range(0, outline.size(), 2):
+			oval.append(outline[i])
+		oval = kit_ccw(oval)
+		var centre := _centre(oval)
+		var inside := PackedVector2Array()
+		for at in oval:
+			inside.append(at.lerp(centre, 0.17))
+		_prism(oval, g - 0.45, g + 19.5, HILTON_HALL_ROOF, Color.TRANSPARENT, M_STONE)
+		for i in inside.size():
+			var a := inside[i]
+			var b := inside[(i + 1) % inside.size()]
+			_wall(a, b, g + 18.72, g + 19.5, -_out(inside, a, b), HILTON_FRAME)
+		_cap(inside, g + 18.72, PAL_ROOF_DARK)
+		_strip(inside, oval, g + 19.5, PAL_ALUMINIUM)
+		_collide(oval)
+
+
+# The Łucka service entry is cut into the dark hall walls. The curb and three ribbon
+# levels carry around the exposed faces of the conference box.
+func _build_hilton_hall_walls(ring: PackedVector2Array, g: float, top: float, zone: PackedVector2Array) -> void:
+	_cap(ring, g + top, PAL_ROOF_GREY)
+	for side in ring.size():
+		var a := ring[side]
+		var b := ring[(side + 1) % ring.size()]
+		var out := _out(ring, a, b)
+		var w := kit_front_out(a, b, out)
+		var exposed := w > 10.0 and not Geometry2D.is_point_in_polygon((a + b) * 0.5 + out * 0.65, zone)
+		if exposed and out.y > 0.85:
+			var left := w * 0.55 - 4.0
+			var right := left + 8.0
+			var head := g + 5.0
+			_wall(_w(0.0, 0.0), _w(left, 0.0), g - 0.45, g + top, out, HILTON_HALL_TILE)
+			_wall(_w(right, 0.0), _w(w, 0.0), g - 0.45, g + top, out, HILTON_HALL_TILE)
+			_wall(_w(left, 0.0), _w(right, 0.0), head, g + top, out, HILTON_HALL_TILE)
+			var bay := _lrect(Rect2(left, -3.0, right - left, 3.0))
+			_soffit(bay, head, HILTON_HALL_TILE)
+			_wall(_w(left, 0.0), _w(left, -3.0), g - 0.45, head, _a, PAL_DARK_STEEL)
+			_wall(_w(right, -3.0), _w(right, 0.0), g - 0.45, head, -_a, PAL_DARK_STEEL)
+			_kquad(left, right, g - 0.45, head, -3.0, PAL_IRON)
+			_collide(PackedVector2Array([_w(0.0, 0.0), _w(left, 0.0), _w(left, -3.0),
+					_w(right, -3.0), _w(right, 0.0), _w(w, 0.0)]), false)
+			kit_ledge(left - 0.12, right + 0.12, head + 0.09, 0.38, PAL_DARK_STEEL, 0.45)
+		else:
+			_wall(a, b, g - 0.45, g + top, out, HILTON_HALL_TILE)
+			_collide(PackedVector2Array([a, b]), false)
+		if exposed:
+			kit_use(Use.SERVICE)
+			for i in range(7, int(top)):
+				_kquad(0.15, w - 0.15, g + i, g + i + 0.035, 0.025, HILTON_HALL_TILE.darkened(0.18))
+			kit_face(0.052)
+			kit_ribbon(1.2, w - 1.2, g + 7.2, 0.66, 3.2, HILTON_FRAME, HILTON_GLASS)
+			kit_ribbon(1.2, w - 1.2, g + 10.1, 0.58, 3.2, HILTON_FRAME, HILTON_GLASS)
+			kit_ribbon(1.2, w - 1.2, g + 12.75, 1.92, 3.2, HILTON_FRAME, HILTON_GLASS)
+			kit_face(0.0)
+			kit_ledge(0.2, w - 0.2, g + top - 0.28, 0.28, PAL_DARK_STEEL, 0.12)
+
+
+# A shallow barrel over the conference hall. The full-width standing seams read on the high orbit.
+func _build_hilton_hall(g: float) -> void:
+	var ring := PackedVector2Array(HILTON_HALL)
+	var w := kit_front_out(ring[0], ring[1], _out(ring, ring[0], ring[1]))
+	var depth := absf((ring[2] - _o).dot(_b))
+	var spring := g + 16.0
+	var rise := 3.5
+	var arc := PackedFloat32Array([0.0, 0.48, 0.82, 1.0, 0.82, 0.48, 0.0])
+	_mode = M_STONE
+	for j in arc.size() - 1:
+		var u0 := w * j / (arc.size() - 1)
+		var u1 := w * (j + 1) / (arc.size() - 1)
+		var y0 := spring + rise * arc[j]
+		var y1 := spring + rise * arc[j + 1]
+		var a := _w(u0, 0.0)
+		var b := _w(u1, 0.0)
+		var c := _w(u1, -depth)
+		var d := _w(u0, -depth)
+		var p := Vector3(a.x, y0, a.y)
+		var q := Vector3(b.x, y1, b.y)
+		var r := Vector3(c.x, y1, c.y)
+		var s := Vector3(d.x, y0, d.y)
+		var normal := (q - p).cross(s - p).normalized()
+		if normal.y < 0.0:
+			normal = -normal
+		_quad(p, q, r, s, normal, HILTON_HALL_ROOF)
+		for rib in range(1, 6):
+			var along := rib / 6.0
+			var low := p.lerp(s, along) + normal * 0.04
+			var high := q.lerp(r, along) + normal * 0.04
+			var strip := Vector3(_b.x, 0.0, _b.y) * 0.33
+			_quad(low - strip, high - strip, high + strip, low + strip, normal, PAL_ROOF_GREY)
+		for end: float in [0.0, 1.0]:
+			var e0 := p.lerp(s, end)
+			var e1 := q.lerp(r, end)
+			var up := Vector3(_b.x, 0.0, _b.y) * (1.0 - 2.0 * end)
+			var foot0 := Vector3(e0.x, spring - 0.12, e0.z)
+			var foot1 := Vector3(e1.x, spring - 0.12, e1.z)
+			_quad(foot0, foot1, e1, e0, up, HILTON_HALL_ROOF)
+
+
+const PLATINUM_STONE := Color("#e4e0d6")
+const PLATINUM_RAIL := Color("#8aa1ad")
+const PLATINUM_RECESS := Color("#485b66")
+const PLATINUM_DATUM := 5.0
+const PLATINUM_FLOOR := 3.5
+const PLATINUM_FLOORS := 21
+const PLATINUM_DEPTH := 1.08
+
+# From the four mapped balcony strips, in clockwise order starting on the east face.
+# Each pair is the stone shoulder either side of the recess, measured in metres.
+const PLATINUM_A_REVEALS := [Vector2(8.8, 5.5), Vector2(5.7, 8.7), Vector2(8.1, 5.3), Vector2(5.0, 8.7)]
+const PLATINUM_B_REVEALS := [Vector2(9.1, 4.7), Vector2(4.2, 9.2), Vector2(8.2, 4.9), Vector2(4.1, 8.9)]
+
+
+func _build_platinum(site: Dictionary, tower_a: bool) -> void:
+	var zone: PackedVector2Array = site["zone"][0]
+	_g = _ground_under(zone)
+	var g := _g
+	# Ignore the nearly collinear survey point on each tower's podium for its four main fronts.
+	var shaft := PackedVector2Array([zone[0], zone[1 if tower_a else 2], zone[2 if tower_a else 3],
+			zone[4]])
+	var reveals := PLATINUM_A_REVEALS if tower_a else PLATINUM_B_REVEALS
+	var profile := GlassProfiles.PLATINUM_A_RECESS if tower_a else GlassProfiles.PLATINUM_B_RECESS
+	var punched := skin_use(S_PUNCHED, Use.FLAT)
+	var low := g + PLATINUM_DATUM
+	var high := low + PLATINUM_FLOOR * PLATINUM_FLOORS
+	var base := Geometry2D.offset_polygon(shaft, -1.25)[0]
+	var soffit := low - 0.44
+	_prism(base, g - 0.45, soffit, PLATINUM_STONE, Color.TRANSPARENT, M_STONE)
+	_prism(shaft, soffit, low, PLATINUM_STONE, Color.TRANSPARENT, M_STONE)
+	_soffit(shaft, soffit, PAL_GREY_GRANITE)
+	_collide(base)
+	var run := 0.0
+	for side in shaft.size():
+		var a := shaft[side]
+		var b := shaft[(side + 1) % shaft.size()]
+		var out := _out(shaft, a, b)
+		var w := kit_front_out(a, b, out)
+		var shoulders: Vector2 = reveals[side]
+		var l := shoulders.x
+		var r := w - shoulders.y
+		# S_PUNCHED expects 2.95 m rows. Map one skin row to each 3.5 m balcony floor.
+		var skin_top := PLATINUM_FLOORS * 2.95
+		var normal := Vector3(out.x, 0.0, out.y)
+		_mode = punched
+		for span: Vector2 in [Vector2(0.0, l), Vector2(r, w)]:
+			var left := _w(span.x, 0.0)
+			var right := _w(span.y, 0.0)
+			_quad(Vector3(left.x, low, left.y), Vector3(right.x, low, right.y),
+					Vector3(right.x, high, right.y), Vector3(left.x, high, left.y), normal, PLATINUM_STONE,
+					Vector2(span.x, 0.0), Vector2(span.y, 0.0), Vector2(span.y, skin_top), Vector2(span.x, skin_top), high - g)
+		_mode = M_STONE
+
+		# The returns turn into an actual recess. Only the back wall is curtain glass.
+		_wall(_w(l, 0.0), _w(l, -PLATINUM_DEPTH), low, high, _a, PLATINUM_STONE.darkened(0.14))
+		_wall(_w(r, -PLATINUM_DEPTH), _w(r, 0.0), low, high, -_a, PLATINUM_STONE.darkened(0.14))
+		_mode = kit_glass_mode(profile)
+		_wall(_w(r, -PLATINUM_DEPTH), _w(l, -PLATINUM_DEPTH), low, high, out, PLATINUM_RECESS, run + w - r)
+		run += w
+		_mode = M_STONE
+		kit_face(-PLATINUM_DEPTH)
+		var full_stack := side != (0 if tower_a else 2)
+		for floor in range(0, PLATINUM_FLOORS, 1 if full_stack else 2):
+			var y := low + PLATINUM_FLOOR * floor
+			kit_balcony_run(l + 0.035, r - 0.035, y, Rail.GLASS, PLATINUM_RAIL, PLATINUM_STONE,
+					PLATINUM_DEPTH - 0.04, PLATINUM_RECESS)
+		kit_face(-1.23)
+		kit_use(Use.LOBBY)
+		var public_entry := side == 1 or side == (2 if tower_a else 0)
+		var axes := kit_rhythm(1.0, w - 1.0, [1, 1, 1, 1, 1, 1])
+		if public_entry:
+			kit_lobby(0.95, w - 0.95, soffit - g, Color("#788185"), true)
+		else:
+			kit_ribbon(1.0, w - 1.0, g + 2.75, 1.35, 5.0, PAL_DARK_STEEL, PAL_GLASS_STEEL)
+		kit_face(-1.28)
+		kit_pier_slots(axes, g - 0.45, soffit, 1.12, 1.30, PLATINUM_STONE, false)
+		for u in axes:
+			_collide(kit_ccw(_rect(u, -0.59, 0.56, 0.58)))
+
+	var width := kit_front_out(shaft[0], shaft[1], _out(shaft, shaft[0], shaft[1]))
+	var depth := absf((shaft[2] - _o).dot(_b))
+	var deck := Rect2(0.0, -depth, width, depth)
+	kit_roof_parapet(deck, high, high + 0.08, high + 1.05, PLATINUM_STONE, PAL_ALUMINIUM)
+	_cap(_lrect(deck, -0.55), high + 0.08, PAL_ROOF_GRAVEL)
+	var penthouse := Rect2(4.2, -depth + 4.4, width - 8.4, depth - 8.8)
+	_prism(_lrect(penthouse), high + 0.08, g + 81.15, PLATINUM_STONE, PAL_ROOF_DARK, M_STONE, M_STONE)
+	for end in [-1, 1]:
+		var face := _lrect(penthouse)
+		var edge := 0 if end == -1 else 2
+		var a := face[edge]
+		var b := face[(edge + 1) % face.size()]
+		_mode = kit_glass_mode(profile)
+		_wall(a.lerp(b, 0.16) + _out(face, a, b) * 0.055, a.lerp(b, 0.84) + _out(face, a, b) * 0.055,
+				high + 0.25, g + 81.0, _out(face, a, b), PLATINUM_RECESS)
+		_mode = M_STONE
+	var plant := Rect2(7.2, -depth + 7.1, 9.1, 7.2) if tower_a else Rect2(10.5, -15.0, 8.8, 8.6)
+	_prism(_lrect(plant), g + 81.15, g + 83.0, PAL_DARK_STEEL, PAL_ROOF_GREY, M_STONE, M_STONE)
 # --- The Form, Pańska 97 (docs/landmarks/specs/the-form.md) --------------------------------------
 
 ## Colours measured from the daylight & dusk photos (Street View 2026-05, jll11..16.jpg, ortho.jpg).

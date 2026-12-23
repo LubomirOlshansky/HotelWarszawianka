@@ -82,8 +82,10 @@ func _run() -> void:
 	await _check_owner_exposure(map)
 	await _check_traffic(map, digest)
 	await _check_bypass_drivers(map, digest, true)
+	await _check_bypass_drivers(map, digest, true, false)
 	await _check_bypass_drivers(map, digest, false)
 	await _check_timer(map, digest)
+	await _check_beat(map, digest)
 	if problems.is_empty():
 		print("check_crash_scenes: OK (%s)" % " · ".join(digest))
 		quit(0)
@@ -391,17 +393,21 @@ func _check_curated_moments() -> void:
 	if exposure.moving <= exposure.pacing_moving:
 		problems.append("the S2a and pacing clocks should distinguish 5 km/h")
 	var state := RoadRules.Recency.new()
-	state.observe(false, 1.0, 4.0, Vector2.ZERO, true)
-	if state.last_major_moment != -INF or state.last_visible_moment != -INF:
+	state.advance(60.0, true)
+	state.observe(false, 1.0, &"tow", Vector2.ZERO, true)
+	if not state.rested(&"tow") or state.status(false)["major_age"] < INF:
 		problems.append("cancelling an unseen action must leave recency available")
 	var a := RoadRules.prepare_site("a", 7, Vector2.ZERO, 2.0)
 	var b := RoadRules.prepare_site("b", 8, Vector2.ZERO, 2.0)
-	if not RoadRules.may_activate(a, state.status(false, b), 3.0, 60.0, true) \
-			or RoadRules.may_activate(b, state.status(false, a), 3.0, 60.0, true) \
-			or RoadRules.may_activate(a, state.status(true, {}), 3.0, 60.0, true):
+	var peer := RoadRules.Recency.new()
+	if not RoadRules.may_activate(a, state, [peer.status(false, false, b)]) \
+			or RoadRules.may_activate(b, state, [peer.status(false, false, a)]) \
+			or RoadRules.may_activate(a, state, [peer.status(true)]):
 		problems.append("peer activation must respect stable tie-breaking and the occupied slot")
-	state.observe(true, 1.0, 4.0, Vector2.ZERO, true)
-	if RoadRules.may_activate(a, state.status(false, {}), 5.0, 60.0, true):
+	peer.observe(true, 1.0, &"tow", Vector2.ZERO, true)
+	peer.advance(RoadRules.Recency.MAJOR_GAP.y + 1.0, true)
+	state.advance(RoadRules.Recency.MAJOR_GAP.y + 1.0, true)
+	if RoadRules.may_activate(a, state, [peer.status(false)]):
 		problems.append("a neighbouring readable moment must spend site recency with reporting off")
 
 
@@ -663,6 +669,11 @@ func _check_startup(map: Node3D) -> void:
 	var guide_at := build.find("\n\t_build_first10()")
 	if guide_at < 0 or build.find("\n\t_build_crash_scenes()") <= guide_at:
 		problems.append("N01a city startup must initialise the guide before forcing crash placement")
+	# The beat (road_rules.gd `introduce`): the clubs and the scooters exist when the owners meet.
+	for made_first: String in ["\n\t_build_packs(", "await _build_life("]:
+		var first_at := build.find(made_first)
+		if first_at < 0 or build.find("\n\t_build_crash_scenes()") <= first_at:
+			problems.append("beat: city startup introduces the street's owners before %s)" % made_first.strip_edges())
 	var made := _road(map)
 	var traffic: Traffic = made[1]
 	await process_frame
@@ -743,6 +754,12 @@ func _check_startup(map: Node3D) -> void:
 	if not game.first10.guide or not game.crash_scenes.scene.is_empty():
 		problems.append("N01a a pending first10 guide did not prevent forced startup placement")
 	game.first10.begin()
+	if game.road_life == null or game.road_life.peers != ([game.crash_scenes.moment_status] as Array[Callable]) \
+			or game.crash_scenes.peers != ([game.road_life.moment_status] as Array[Callable]):
+		problems.append("beat: main did not introduce crash scenes and road life to each other")
+	var markers: Variant = game.hud.markers if game.hud != null else null
+	if markers != null and not game.crash_scenes.entrance_near.is_valid():
+		problems.append("beat: main left crash scenes without the entrances")
 	if not game.first10.guide_on() or not game.crash_scenes.hushed.call() \
 			or game.road_life == null or not game.road_life.hushed.call():
 		problems.append("N01a the active guide did not hush crash scenes and road life")
@@ -831,11 +848,14 @@ func _check_traffic(map: Node3D, digest: PackedStringArray) -> void:
 
 ## Exercise actual NODE drivers and the production town profiles on the same wrecks
 ## as the original add_car regression, with the same deadline and blocked corridor.
-func _check_bypass_drivers(map: Node3D, digest: PackedStringArray, town: bool) -> void:
+## `living`: with the living town on (traffic.gd TOWN_MANNERS); off, as the game ships, every town
+## car still gets past, by the plain lane change.
+func _check_bypass_drivers(map: Node3D, digest: PackedStringArray, town: bool, living := true) -> void:
 	var made := _road(map)
 	var graph: LaneGraph = made[0]
 	var traffic: Traffic = made[1]
 	var cam: Camera3D = made[2]
+	traffic.town_manners = living
 	await process_frame
 	var focus := Vector3(500.0, 0.0, 0.0)
 	cam.size = 120.0
@@ -880,13 +900,13 @@ func _check_bypass_drivers(map: Node3D, digest: PackedStringArray, town: bool) -
 		elapsed = (i + 1) / 60.0
 		if passed.size() == cars.size():
 			break
-	var label := "profiled town" if town else "NODE"
-	if passed.size() != cars.size() or inside > 0 or (town and signal_leads.size() != cars.size()):
+	var label := ("profiled town" if living else "shipped town") if town else "NODE"
+	if passed.size() != cars.size() or inside > 0 or (town and living and signal_leads.size() != cars.size()):
 		problems.append("%s bypass: %d/6 past in %.1f s, %d signalled, %d incursions" %
 				[label, passed.size(), elapsed, signal_leads.size(), inside])
 	var summary := "%s bypass: %d/6 in %.1f s, %d signalled, %d incursions" % \
 			[label, passed.size(), elapsed, signal_leads.size(), inside]
-	if town and signal_leads.size() == cars.size():
+	if town and living and signal_leads.size() == cars.size():
 		signal_leads.sort()
 		var median := (signal_leads[2] + signal_leads[3]) * 0.5
 		if median < 1.2 or median > 1.5:
@@ -964,7 +984,9 @@ func _check_minor(map: Node3D, digest: PackedStringArray) -> void:
 		if cs.place(Vector2(450.0, 1.6), Vector2.RIGHT, true, Vector2(630.0, 3.2), "tow") or cs.placed != 1:
 			problems.append("minor crash: another scene replaced a live occurrence")
 		traffic.remove(witness_car)
+		traffic.town_manners = true
 		_check_minor_pass(traffic, cars, digest)
+		traffic.town_manners = false
 		_check_racer_squeeze(traffic)
 		cs.step(CrashScenes.TICK)
 		cs.step(CrashScenes.TICK)
@@ -1191,6 +1213,82 @@ func _check_timer(map: Node3D, digest: PackedStringArray) -> void:
 	await process_frame
 
 
+## The beat (docs/design/eventful-drives.md, step 1): a race, a chase, the lesson or a story scene
+## takes an unseen scene away, nothing stands at an entrance, a seen kind rests, a missed one returns.
+func _check_beat(map: Node3D, digest: PackedStringArray) -> void:
+	var made := _road(map)
+	var traffic: Traffic = made[1]
+	await process_frame
+	var cs := _scenes(made[0], traffic, map)
+	var pos := [Vector3(60.0, 0.0, 1.6)]
+	var hush := [false]
+	cs.vehicle = func() -> Array: return [pos[0], 40.0, false]
+	cs.hushed = func() -> bool: return hush[0]
+	cs.setup(11)
+	var spot := Vector2(500.0, 1.6)
+	var from := Vector2(400.0, 1.6)
+
+	cs.place(from, Vector2.RIGHT, true, spot, "crash")
+	hush[0] = true
+	_scene_view(traffic, Vector3(spot.x, 0.0, spot.y))
+	cs.step(CrashScenes.TICK)
+	if cs.scene.is_empty():
+		problems.append("beat: a scene vanished before the player's eyes when a race began")
+	_scene_view(traffic, Vector3(9000.0, 0.0, 0.0))
+	cs.step(CrashScenes.TICK)
+	if not cs.scene.is_empty():
+		problems.append("beat: an unseen scene stayed on the road when a race began")
+	cs.clear()
+	hush[0] = false
+
+	# Entrances: every spot refused, then every spot free.
+	for blocked: bool in [true, false]:
+		cs.entrance_near = func(_at: Vector2, reach: float) -> bool: return blocked and reach >= CrashScenes.ENTRANCE_CLEAR
+		cs._recency = RoadRules.Recency.new()
+		cs.setup(11)
+		pos[0].x = 60.0
+		var ticks := 0
+		while cs.scene.is_empty() and ticks < int((CrashScenes.FIRST.y + 10.0) / CrashScenes.TICK):
+			ticks += 1
+			pos[0].x = 60.0 + fmod(ticks * 2.5 * CrashScenes.TICK, 600.0)
+			cs.step(CrashScenes.TICK)
+		if cs.scene.is_empty() != blocked:
+			problems.append("beat: %s" % ("a scene stands at an entrance" if blocked else "no scene with the entrances far away"))
+		cs.clear()
+
+	# The memory: what was seen is not drawn again, what was missed is.
+	cs.taxi_share = 0.3
+	cs.tow_share = 0.3
+	cs.minor_share = 0.2
+	cs.delivery_share = 0.1
+	cs._recency = RoadRules.Recency.new()
+	cs.setup(11)
+	cs._recency.observe(true, 1.0, cs._exposure_family("taxi"), spot, true)
+	var drawn := {}
+	for i in 300:
+		cs._next_kind = {true: "", false: ""}
+		drawn[cs._due_kind(true)] = true
+		drawn[cs._due_kind(false)] = true
+	if drawn.has("taxi") or not drawn.has_all(["tow", "crash", "delivery", "minor_crash"]):
+		problems.append("beat: after a seen taxi check the draws are %s" % [drawn.keys()])
+	for kind: String in ["crash", "crash_tow", "tow"]:
+		cs._recency.reset_action()
+		cs._recency.observe(true, 1.0, cs._exposure_family(kind), spot, true)
+	cs._next_kind = {true: "", false: ""}
+	cs.sober_share = 0.0
+	if cs._due_kind(true) != "" or cs._due_kind(false) == "":
+		problems.append("beat: with every big kind seen a big one came, or no small one did")
+	cs._recency.advance(RoadRules.Recency.KIND_GAP, false)
+	if cs._due_kind(true) == "":
+		problems.append("beat: the big kinds never came back")
+	digest.append("beat: quiet, entrances and the memory of kinds")
+	cs.clear()
+	cs.queue_free()
+	traffic.queue_free()
+	(made[2] as Node).queue_free()
+	await process_frame
+
+
 ## Run the real route guide and scene clocks, with random delivery scenes disabled.
 func _check_van_countdown(cs: CrashScenes, pos: Array, digest: PackedStringArray) -> void:
 	var hud := Fakes.Hud.new()
@@ -1298,7 +1396,7 @@ func _check_van_countdown(cs: CrashScenes, pos: Array, digest: PackedStringArray
 	if guide.searches <= searches or guide.leg().get("id") != id or not cs.scene.is_empty():
 		problems.append("R07: a moving target must re-search without starting another van leg")
 		cs.clear()
-	cs._clock += RoadRules.SITE_GAP
+	cs._recency.advance(RoadRules.Recency.KIND_GAP, true)
 	hud.markers.set_target(goal, Color.WHITE, "track:2", true)
 	_van_steps(cs, guide, hud, pos, delay_ticks + 2)
 	if guide.leg().get("id") == id:
@@ -1342,11 +1440,12 @@ func _check_van_countdown(cs: CrashScenes, pos: Array, digest: PackedStringArray
 
 	_van_start(cs, guide, hud, goal, start, "jobs", pos)
 	var peer := RoadRules.Recency.new()
-	cs.other_moment = func() -> Dictionary: return peer.status(true, {})
+	peer.reset_action()
+	cs.peers = [func() -> Dictionary: return peer.status(false, true)] as Array[Callable]
 	_van_steps(cs, guide, hud, pos, delay_ticks + 4)
 	if not cs.scene.is_empty() or not cs._pending.is_empty():
-		problems.append("a live peer should keep a due van out of the road with reporting disabled")
-	cs.other_moment = Callable()
+		problems.append("a peer's small moment nobody has seen yet should keep a due van out of the road with reporting disabled")
+	cs.peers = []
 	_van_steps(cs, guide, hud, pos, ceili(CrashScenes.UNSEEN_RETRY.y / CrashScenes.TICK) + 2)
 	_expect_van(cs, "a due van can use the slot after its peer clears")
 

@@ -81,6 +81,8 @@ var auto_drop := 0
 ## Build 20 T5: the loading bar's phase times (title.gd PHASES -> ms), kept half and half from the
 ## launches before, so the bar's shares match this phone (title.gd `phase`, `_keep_plan`).
 var load_bar: Dictionary = {}
+## The phone these values were kept on (load_file; a check gives another).
+var device := OS.get_model_name()
 var auto_calm := 0
 ## 0..1 each: everything, the radio (Music bus), the effects (SFX and Ambience buses).
 var master := 1.0
@@ -279,6 +281,18 @@ func load_file() -> void:
 		quality_guarded = true
 	if quality == HIGH and not cfg.has_section_key("world", "tiers"):
 		quality = AUTO
+	# Android safety (2026-12-22): a phone's backup brings this file to another phone. What was
+	# measured on, or picked for, the old one's graphics chip starts again there.
+	var was := str(cfg.get_value("device", "model", device))
+	if was != device:
+		print("settings: from another phone (%s, this is %s): quality back to Auto" % [was, device])
+		quality = AUTO
+		quality_guarded = false
+		quality_pending = false
+		image_full = false
+		auto_drop = 0
+		auto_calm = 0
+		load_bar = {}
 	master = clampf(float(cfg.get_value("sound", "master", master)), 0.0, 1.0)
 	music = clampf(float(cfg.get_value("sound", "music", music)), 0.0, 1.0)
 	effects = clampf(float(cfg.get_value("sound", "effects", effects)), 0.0, 1.0)
@@ -298,7 +312,7 @@ func load_file() -> void:
 	ghost_scale = float(cfg.get_value("display", "ghost_scale", ghost_scale))
 	if not ghost_scale in FollowCamera.GHOST_SCALES:
 		ghost_scale = 1.0
-	camera_view = clampi(int(cfg.get_value("display", "camera_view", FollowCamera.VIEW_NORMAL)), 0, FollowCamera.VIEW_TOP_FOLLOW)
+	camera_view = clampi(int(cfg.get_value("display", "camera_view", FollowCamera.VIEW_NORMAL)), 0, FollowCamera.VIEW_CABIN)
 	if not cfg.has_section_key("display", "camera_default") and camera_view == FollowCamera.VIEW_NORMAL and pitch in [40.0, 50.0]:
 		camera_view = FollowCamera.VIEW_RISING
 		pitch = FollowCamera.DEFAULT_PITCH
@@ -371,6 +385,7 @@ func save() -> void:
 	for k: String in load_bar:
 		cfg.set_value("load_bar", k, int(load_bar[k]))
 	cfg.set_value("world", "tiers", 1)
+	cfg.set_value("device", "model", device)
 	cfg.set_value("sound", "master", snappedf(master, 0.01))
 	cfg.set_value("sound", "music", snappedf(music, 0.01))
 	cfg.set_value("sound", "effects", snappedf(effects, 0.01))

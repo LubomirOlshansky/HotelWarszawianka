@@ -20,6 +20,8 @@ traffic.gd      every AI car: one Driver per car on the graph, drawn as one Mult
      ├─ police.gd        patrol cars (POLICE kind) + perception + the chase state machine
      │    └─ police/     beehave trees that only move a unit's car (5 Hz, ticked by hand)
      ├─ buses.gd         buses on traffic's BUS pool, sent to stops (send_to_stop / let_go)
+     ├─ bike_riders.gd   mopeds and motorbikes (traffic's BIKE kind): their meshes, and the thrown
+     │                   rider and sliding bike when the player's car hits one (a pool of 4 crashes)
      ├─ crazy_drivers.gd voices for traffic's crazy racer-mode cars
      │    └─ crazy_route.gd  their fares: a RaceSession each, the racers' driver to a junction 0.6-1.5 km off
      ├─ crash_scenes.gd  two parked cars and a police car on a main road ahead, a taxi check, or a
@@ -30,7 +32,8 @@ traffic.gd      every AI car: one Driver per car on the graph, drawn as one Mult
      │    │              to a hospital) or the fire engine (BUS pool shape 2, to a fire), the honk
      │    │              at a green, the Elka's lines, the wedding convoy (traffic.gd add_car,
      │    │              DRESS_*: CAR pool) (docs/design/road-life.md)
-     │    └─ road_rules.gd  its pure rules: respect for giving way, blocking, a hit at fault
+     │    └─ road_rules.gd  its pure rules: respect for giving way, blocking, a hit at fault; the
+     │                   beat of street moments for all four owners that stage them (section 6)
      └─ loud_cars.gd     a supercar meet parked by the road
 trams.gd, tram_fleet.gd, old_tram.gd   trams on the baked rails, same lights as cars
 trains.gd                               trains on the baked railway tracks
@@ -40,6 +43,7 @@ pedestrians.gd  walkers on footways in one MultiMesh, plus fixed "slots" other s
      ├─ city_life.gd     dog walkers, cyclists, runners, Hyrax, the Wiralek trend cycle,
      │                   the Kukuryźnik e-scooter riders (docs/design/kukuryznik.md)
      │   ├─ boulevard_life.gd  the Vistula steps' life: police/Straż patrol with a dog, walkers, queues, scooters (closed-form poses)
+     │   ├─ norblin_life.gd    Fabryka Norblina's strollers (closed-form poses) and the plan its gardens' guests sit by (crowds.gd kind `bar`)
      │   ├─ kladka_life.gd     the footbridge's walkers, cyclists, scooters (closed-form poses on the bridge's line)
      │   └─ dziki.gd           wild boar families on the parks' footpaths (dusk, night), drawn in city_life's dog MultiMesh (`set_wild`); rules in dziki_rules.gd
      ├─ packs.gd         running clubs, cycling packs and coffee raves
@@ -61,6 +65,12 @@ plac_zamkowy_life.gd   tourists and a pigeon flock on Plac Zamkowy (own MultiMes
   the road's speed, picks a random way at junctions (`next_lane`), keeps its gap with a simple
   intelligent-driver model (`ACCEL`, `DECEL`, `HEADWAY`, `MIN_GAP`), stops at red lights
   (`light`) and for the player's car.
+- **Bikes are a traffic kind** (`Kind.BIKE`, F 2026-12-20): a share of town-car spawns (`BIKE_SHARE`,
+  own generator) become a moped or motorbike of models.gd TRAFFIC[BIKE], each with its top speed,
+  pace and pull; they lean into turns and give way to sirens like the band (`gives_way`). They get
+  no physics body: `_bike_hits` sweeps the car's own box against theirs each physics step and hands
+  a hit to `bike_riders.gd` (the fly-off) and `bike_hit` (the car's light answer, collide_rules.gd
+  `bike_keep`, through car.gd `apply_soft_cost` in main.gd). Check: `check_bike_riders`.
 - **It exists only near the view.** Cars appear and vanish out of sight, so the count stays near a
   target from how much road is on screen (`MAX_CARS` 140 pool). The governor and the Traffic
   setting scale that share. Cars out of sight update every other frame.
@@ -319,6 +329,14 @@ traffic Driver because the campus paths are not in the lane graph.
   The camera, moving-time and distance locks limit reappearances. All three performances use
   the existing runner and cyclist MultiMeshes. `tools/street_sample.sh --clubs` reports readable
   occurrences on the five-minute street rigs.
+- **The beat of street moments** (`road_rules.gd`, docs/design/eventful-drives.md, ADR-0050).
+  `crash_scenes.gd`, `road_life.gd`, `packs.gd` and `city_life.gd` each keep their own timers and one
+  `Recency`, and ask the others' `moment_status` before staging anything. Big moments share a slot
+  and `major_gap`, small ones have `small_gap`, `apart` keeps the sizes from landing together, and
+  a kind the player saw rests `kind_gap` (`pacing.json` `street_moments`). main.gd introduces the
+  owners (`Rules.introduce`) and gives them one quiet test (`_build_crash_scenes`: a race, a chase, the
+  first lesson, a story scene). `tools/street_beat.py` prints the rate, the quiet, the repeats and the
+  misses from `tools/street_sample.sh` reports.
 - Traffic owns `walker_index.gd` for the live shortcut check. Pavement walkers, active crowds
   and city-life dog walkers and runners publish their positions on their existing updates.
   Reusable eight-metre buckets and sweep storage hold one second of predicted movement. Owners

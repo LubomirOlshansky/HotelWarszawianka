@@ -25,6 +25,7 @@ extends SceneTree
 ## Prints "check_kukuryznik: OK (...)" or the problems (exit 1).
 ##   godot --headless --path game --script res://tools/check_kukuryznik.gd [-- --verbose]
 
+const Models := preload("res://scripts/models.gd")
 const CityLife := preload("res://scripts/city_life.gd")
 const Notebook := preload("res://scripts/notebook.gd")
 const LaneGraph := preload("res://scripts/lane_graph.gd")
@@ -137,8 +138,56 @@ func _check_rules() -> void:
 	_expect(absf(top - CityLife.BUMP_ROLL) < 0.01 and wob > 0.1 and wob < 0.3, "the bump's roll: top %.2f, wobble %.2f" % [top, wob])
 	_expect(CityLife.bump_roll(0.0) == 0.0 and CityLife.bump_roll(CityLife.BUMP_T) == 0.0, "the bump doesn't start and end upright")
 	_expect(CityLife.bump_down(CityLife.WOBBLE_T + CityLife.FALL_T + 0.1) and not CityLife.bump_down(0.1), "the bump's time down")
-	_expect(Pedestrians.dive_pitch(0.0) == 0.0 and Pedestrians.dive_pitch(Pedestrians.DIVE_T + 0.1) == Pedestrians.DIVE_PITCH
-			and Pedestrians.dive_pitch(Pedestrians.DIVE_ALL) == 0.0, "the dive's pitch: up, down, up")
+	# A bumped rider tips his head away from the car, whichever side it comes from and whichever way he rides.
+	for yaw: float in [0.0, 1.1, -2.4]:
+		var fwd := Vector2(-sin(yaw), -cos(yaw))
+		for car_side: float in [1.0, -1.0]:
+			var right := Vector2(-fwd.y, fwd.x)
+			var car2 := right * car_side * 1.2
+			var roll := CityLife.bump_roll(CityLife.WOBBLE_T + CityLife.FALL_T + 0.05) * CityLife.roll_away(Vector2.ZERO, car2, fwd)
+			var head := (Basis(Vector3.UP, yaw) * Basis(Vector3.BACK, roll)) * Vector3.UP
+			_expect(Vector2(head.x, head.z).dot(car2) < -0.1, "a bumped rider (yaw %.1f) tips towards the car on his %s" % [yaw, "right" if car_side > 0.0 else "left"])
+	# The dive (F 20 Dec "they just lie down"): each kind leaves and ends on its feet; the theatrical
+	# one leaps (hips and head at least 0.40 m over standing), lands on its seat, springs up; no
+	# point of the figure ever under the ground; the alpha shows the right shape, keeps the trousers.
+	for kind in 4:
+		_expect(Pedestrians.dive_sample(0.0, kind)[0] == Pedestrians.POSE_STILL and Pedestrians.dive_sample(Pedestrians.DIVE_ALL - 0.01, kind)[0] == Pedestrians.POSE_STILL,
+				"dive kind %d does not start and end standing" % kind)
+		var peak := -INF
+		var stand := -INF
+		for q: Vector3 in Models.person_shape().pos:
+			stand = maxf(stand, q.y)
+		var shapes := [Models.person_shape().pos, Models.person_shape().pos, Models.person_shape(Models.PERSON_LEAP).pos, Models.person_shape(Models.PERSON_CATCH).pos]
+		var at_e := 0.0
+		while at_e < Pedestrians.DIVE_ALL:
+			var look: Array = Pedestrians.dive_sample(at_e, kind)
+			var x := Pedestrians.dive_place(look, 0.7)
+			var low := INF
+			for q: Vector3 in shapes[look[0]]:
+				var w := x * q
+				low = minf(low, w.y)
+				peak = maxf(peak, w.y - stand)
+			_expect(low >= -0.001, "dive kind %d at %.2f s: the figure %.2f m into the ground" % [kind, at_e, -low])
+			at_e += 1.0 / 60.0
+		if kind == Pedestrians.DiveKind.THEATRICAL:
+			_expect(peak >= 0.4, "the theatrical dive's head rises only %.2f m over standing (want 0.40)" % peak)
+	_expect(Pedestrians.dive_sample(0.3, Pedestrians.DiveKind.THEATRICAL)[0] == Pedestrians.POSE_LEAP
+			and Pedestrians.dive_sample(0.7, Pedestrians.DiveKind.THEATRICAL)[0] == Pedestrians.POSE_CATCH, "the theatrical dive: leap, then catch")
+	_expect(Pedestrians.dive_kind(3, 9, true) == Pedestrians.DiveKind.CAREFUL, "a walker with an umbrella sits down in a dive")
+	var kinds := {}
+	for slot in 40:
+		kinds[Pedestrians.dive_kind(slot, slot % 7, false)] = true
+	_expect(kinds.size() == 4, "only %d dive kinds among 40 walkers" % kinds.size())
+	for tr: float in [0.0, 0.2, 0.49, 0.5, 0.7, 0.99]:
+		for shape in 4:
+			var a := Pedestrians.pose_alpha(tr, shape)
+			var picked := int(a - floorf((a + 0.5) / 4.0) * 4.0 + 0.5)  # actor.gdshader's family pick
+			_expect(picked == shape and a >= 2.0 and absf(fposmod(a, 1.0) - tr) < 0.0001 and absf(Pedestrians.walk_alpha(a) - tr) < 0.0001,
+					"pose_alpha(%.2f, %d) = %.3f: shape %d, trousers %.3f" % [tr, shape, a, picked, fposmod(a, 1.0)])
+		var own := int(tr - floorf((tr + 0.5) / 4.0) * 4.0 + 0.5)
+		_expect(own <= 1, "a walking walker (alpha %.2f) shows dive shape %d" % [tr, own])
+	# The walkers' family is the pedestrian figure (one builder): its walking shape is person_mesh's box.
+	_expect(Models.walker_family().get_aabb().is_equal_approx(Models.person_mesh().get_aabb()), "walker_family's walking figure differs from person_mesh")
 	CityLife.put_scoot(buf, 0, Vector3(3, 1, 4), 0.7, Color.WHITE, CityLife.SC_DUO, false)
 	_expect(absf(buf[7] - 1.0) < 0.001 and absf(buf[15] - CityLife.SC_DUO) < 0.001, "an upright one's height and shape")
 
@@ -292,6 +341,21 @@ func _check_city(nb: Notebook, data: Dictionary) -> void:
 	var enc_ok := false
 	for m in life.get("_scoots"):
 		m.vis = true
+	# The beat (road_rules.gd): none in a race or a chase, none while a peer's small moment waits.
+	var rules := preload("res://scripts/road_rules.gd")
+	var other := rules.Recency.new()
+	other.reset_action()
+	for case: String in ["quiet", "peer"]:
+		life.hushed = func() -> bool: return case == "quiet"
+		var peers: Array[Callable] = []
+		if case == "peer":
+			peers.append(func() -> Dictionary: return other.status(false, true))
+		life.peers = peers
+		life.set("_enc_t", 0.0)
+		life.tick(0.5)
+		_expect(life.scoot_glebas + life.scoot_mamas == 0, "an encounter against the beat (%s)" % case)
+	life.hushed = Callable()
+	life.peers.clear()
 	life.set("_enc_t", 0.0)
 	life.tick(0.5)
 	var stopped: Variant = null
@@ -312,6 +376,13 @@ func _check_city(nb: Notebook, data: Dictionary) -> void:
 			life.call("_move", CityLife.MOVE_TICK)
 		_expect(float(stopped.stun) <= 0.0 and int(stopped.shape) == int(stopped.base), "the rider never got up (stun %.1f)" % stopped.stun)
 		enc_ok = true
+		var kind: StringName = CityLife.WIPEOUT if sh == CityLife.SC_GLEBA else CityLife.PHONE_STOP
+		life.tick(1.0)
+		_expect(life._moment.is_empty() and life.moment_status()["small_waiting"] == false, "an encounter that is over still holds the street")
+		life._recency = rules.Recency.new()
+		life._recency.observe(true, 1.0, kind, Vector2.ZERO, false)
+		life._recency.advance(rules.Recency.KIND_GAP - 1.0, true)
+		_expect(not life._room_for(kind) and life._room_for(CityLife.MOB), "a scooter moment the player has just seen may repeat")
 		enc_note = "a %s" % ("wipeout" if sh == CityLife.SC_GLEBA else "call to mum")
 	_expect(enc_ok, "no rider for an encounter in %d riders" % (life.get("_scoots") as Array).size())
 	_summary["city"] = "stand %d at 17:00: %d riders (%d on kerbs), %d leap asks, %d shouts in 60 s, %s" % [si, scoots.size(), kerb,
@@ -561,17 +632,22 @@ func _check_dives() -> void:
 		var dives0 := people.dives
 		var worst := INF
 		var dt := 1.0 / 60.0
+		var alpha0: float = people._buf[n * 16 + 15]
+		var swung := false
 		for f in 600:
 			car.x += vel.x * dt
 			if f % 4 == 0:
 				people.dive(car, vel, CityLife.CAR_HALF.x)
 			people._walk(n, dt)
+			swung = swung or (people._dive[n] > 0.0 and people._buf[n * 16 + 15] < 2.0)
 			var q := Vector2(people._pos[n].x, people._pos[n].z) - Vector2(car.x, car.z)
 			if absf(q.x) < half.y:
 				worst = minf(worst, absf(q.y) - half.x)
 		_expect(people.dives - dives0 == 1, "walker %d: %d dives (want 1)" % [c, people.dives - dives0])
 		_expect(worst > 0.0, "walker %d: inside the car's footprint by %.2f m" % [c, -worst])
 		_expect(people._dive[n] == 0.0 and absf(people._buf[n * 16 + 5] - 1.0) < 0.01, "walker %d never got up" % c)
+		_expect(not swung, "walker %d: legs swung (walk alpha) mid-dive" % c)
+		_expect(absf(people._buf[n * 16 + 15] - alpha0) < 0.0001, "walker %d: alpha %.3f after the dive (was %.3f): walk or trousers lost" % [c, people._buf[n * 16 + 15], alpha0])
 		_expect(c == 1 or absf(people._off[n]) <= 3.0 * 0.45 + 0.05, "walker %d still %.2f m off his footway's middle" % [c, people._off[n]])
 		notes.append("%s %.1f m clear" % ["along" if c == 0 else "across", worst])
 	# A slow car, and a car on a bridge 5 m over him: nobody dives.

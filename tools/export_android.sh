@@ -119,6 +119,23 @@ else
 		exit 1
 	fi
 	echo "vulkan: android.hardware.vulkan.level and .version ($merged_vk) required"
+	# The save backup (ADR-0052): allowed, and only by our two include lists. Backup on without them
+	# would copy the statistics' random ID and the photos too, so such an AAB is refused.
+	for want in 'android:allowBackup="true"' 'android:fullBackupContent="@xml/nw_backup_rules"' 'android:dataExtractionRules="@xml/nw_data_extraction_rules"'; do
+		if ! grep -qF "$want" $merged; then
+			rm -f $out
+			echo "export failed: $merged lacks $want (game/addons/nw_android_export/plugin.gd)"
+			exit 1
+		fi
+	done
+	for rules in nw_backup_rules nw_data_extraction_rules; do
+		if ! grep -q 'path="save.cfg"' android/build/src/standardRelease/res/xml/$rules.xml; then
+			rm -f $out
+			echo "export failed: no save.cfg in $rules.xml (game/addons/nw_android_export/plugin.gd)"
+			exit 1
+		fi
+	done
+	echo "backup: only the save and the settings (allowBackup with both rule files)"
 fi
 
 [[ -f $out ]] || { echo "export failed: no $out"; exit 1; }

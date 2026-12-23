@@ -19,6 +19,7 @@ const Lang := preload("res://scripts/lang.gd")
 const Settings := preload("res://scripts/settings.gd")
 const Title := preload("res://scripts/title.gd")
 const ErrorTrap := preload("res://scripts/error_trap.gd")
+const LaunchMark := preload("res://scripts/launch_mark.gd")
 
 const GAME := "res://main.tscn"
 ## With no display (a headless run with --boot) nothing paces the frames, and thousands would go
@@ -72,6 +73,10 @@ func _ready() -> void:
 	_settings.path = settings_path
 	_settings.persistent = not "--nosave" in args
 	_settings.load_file()
+	if _settings.persistent and not _settings.stats:
+		LaunchMark.stop()  # statistics off: nothing is kept, and what an earlier launch kept goes
+	else:
+		LaunchMark.begin(_settings.persistent)
 	Lang.set_code(Lang.resolve(_settings.lang, Lang.launch_locale(args)))
 	title = Title.new()
 	title.process_mode = Node.PROCESS_MODE_ALWAYS  # main.gd pauses the tree while the city builds
