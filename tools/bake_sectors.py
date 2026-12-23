@@ -198,6 +198,37 @@ SITE_AREAS = [
     (-2285.0, -2049.0, -2280.0, -2044.0),  # Row 231 M10: Stawki 5/7.
     (510, -1910, 605, -1838),      # m11: Praga-Północ district offices
     (806.0, -2402.0, 811.0, -2398.0),  # targowa74: Targowa 74, the former railway directorate (praga2.gd)
+    # The houses round St Florian's cathedral (landmarks/florianska.gd FK_SITES), boxes round their centroids
+    (651.2, -2010.3, 654.2, -2007.3),   # florianska_6
+    (550.5, -2015.4, 553.5, -2012.4),   # florianska_8
+    (511.9, -2024.7, 514.9, -2021.7),   # florianska_10
+    (486.6, -2030.0, 489.6, -2027.0),   # florianska_10
+    (575.8, -1967.8, 578.8, -1964.8),   # florianska_3a
+    (701.9, -1989.9, 704.9, -1986.9),   # florianska_2a
+    (687.6, -2011.1, 690.6, -2008.1),   # florianska_2a
+    (674.1, -1993.3, 677.1, -1990.3),   # florianska_2a
+    (447.3, -2050.7, 450.3, -2047.7),   # weteranow_1
+    (450.0, -2036.1, 453.0, -2033.1),   # weteranow_1
+    (476.0, -2057.4, 479.0, -2054.4),   # weteranow_tyl
+    (493.1, -2047.5, 496.1, -2044.5),   # weteranow_tyl
+    (511.0, -2046.5, 514.0, -2043.5),   # weteranow_tyl
+    (484.5, -2070.0, 487.5, -2067.0),   # weteranow_tyl
+    (834.4, -2000.5, 837.4, -1997.5),   # klopotowskiego_36
+    (841.4, -1980.7, 844.4, -1977.7),   # klopotowskiego_36
+    (815.0, -1986.4, 818.0, -1983.4),   # klopotowskiego_36
+    (734.1, -2063.7, 737.1, -2060.7),   # klopotowskiego_school
+    (713.1, -2052.1, 716.1, -2049.1),   # klopotowskiego_school
+    (705.2, -2048.2, 708.2, -2045.2),   # klopotowskiego_school
+    (722.5, -2037.9, 725.5, -2034.9),   # klopotowskiego_school
+    (716.4, -2033.8, 719.4, -2030.8),   # klopotowskiego_school
+    (710.2, -2036.6, 713.2, -2033.6),   # klopotowskiego_school
+    (701.5, -2063.7, 704.5, -2060.7),   # klopotowskiego_school
+    (797.3, -2018.1, 800.3, -2015.1),   # klopotowskiego_manor
+    (790.1, -2034.3, 793.1, -2031.3),   # klopotowskiego_manor
+    (782.0, -2026.8, 785.0, -2023.8),   # klopotowskiego_manor
+    (779.5, -2032.6, 782.5, -2029.6),   # klopotowskiego_manor
+    (806.9, -2036.1, 809.9, -2033.1),   # hotel_hit
+    (241.6, -1901.7, 244.6, -1898.7),   # sor_praski
     (-149.0, -920.0, 27.0, -805.0),    # dobra55: UW Faculty of Modern Languages, Dobra 55 (dobra55.gd)
     (-1493.0, 1550.0, -1402.0, 1637.0),  # nowowiejska: XIV LO Staszic & Internat, Nowowiejska 37A (nowowiejska.gd)
     (2010.0, -2502.0, 2190.0, -2364.0),  # kaw: Zajezdnia Tramwajowa Praga, Kaweczynska 16A (kaw.gd)

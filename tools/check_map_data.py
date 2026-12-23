@@ -152,8 +152,11 @@ from check_furniture import verify_map as verify_furniture_map
 # The car park beside Młotek (2026-12-22, tools/mlotek_carpark.py + road_objects.json mlotek_carpark):
 # 73 parked cars where the map had none (parked 21744 -> 22036), 10 surfaces (1624 -> 1634), 79 lines
 # (row mouths' dashes, blue bays, kerbs: markings 13227 -> 13306), 5 lamps for 2 (lamps 11572 -> 11578).
-EXPECTED = {"trees3d": 309030, "pois": 7552, "trees3d_crown": 51505, "parked": 22036,
-            "surfaces": 1634, "markings": 13306, "symbols": 3838, "lamps": 11578,
+# St Florian's Cathedral (2026-12-23, tools/florian_ground.py): 24 trees in the park, on the lawns and in
+# the church garden (trees3d 309030 -> 309174, trees3d_crown 51505 -> 51529), 43 parked cars on Floriańska
+# (parked 22036 -> 22208), the red patch, two walks and 6 rows of setts (surfaces 1634 -> 1643).
+EXPECTED = {"trees3d": 309174, "pois": 7552, "trees3d_crown": 51529, "parked": 22208,
+            "surfaces": 1643, "markings": 13306, "symbols": 3838, "lamps": 11578,
             "tram_xings": 116, "tram_noses": 34, "kerbs": 9500}
 # Street furniture pilot (2026-12-21): 44 supports and heads, 36 mapped rows suppressed,
 # and six D-6 boards sharing one payload.
@@ -313,6 +316,7 @@ def main() -> int:
     bridge_light_pools(data, report)
     roof_parts_check(data, report)
     deska_check(data, report)
+    florian_check(data, report)
     carpark = mlotek_carpark.check(data)
     report("FAIL" if carpark else "OK", "mlotek car park",
            carpark or "cars, lamps, posts and ground as laid out, no car in an aisle or another car")
@@ -615,6 +619,14 @@ def deska_check(data, report):
     import deska_ground
     problem = deska_ground.check(data)
     report("FAIL" if problem else "OK", "deska garden", problem or "lawn, yard, walk, hedges, thujas and cars in place")
+
+
+def florian_check(data, report):
+    """St Florian's Cathedral's surroundings (tools/florian_ground.py): applied once, its layout invariants hold."""
+    sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+    import florian_ground
+    problem = florian_ground.check(data)
+    report("FAIL" if problem else "OK", "st florian", problem or "park, trees, bays and cars in place")
 
 
 def roof_parts_check(data, report):

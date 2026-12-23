@@ -656,6 +656,10 @@ def main(src, trees_src, dst, extras_src=None, more_src=None, corner_rules=None)
     # its parked cars (tools/deska_ground.py); before barrier_gates, which reads the hedges.
     import deska_ground
     print(deska_ground.apply(out))
+    # St Florian's Cathedral (F 2026-12-22): the park, trees, bays, fence type and house colours round it
+    # (tools/florian_ground.py); before barrier_gates too, which reads the fence.
+    import florian_ground
+    print(florian_ground.apply(out))
     if corner_rules is not None:
         # The ordinary road fixes can extend zebras to the kerbs or copy them across a median.
         paths = []

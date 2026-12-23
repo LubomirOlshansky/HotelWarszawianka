@@ -685,7 +685,7 @@ const ANNA_IRON := Color("#2a2b2c")
 const TERESY_BRICK := Color("#e4dbb8")      # the plaster (the name is from the first model)
 
 
-const FL_BRICK := Color("#a4472e")
+const FL_BRICK := Color("#7a493d")
 
 # --- from landmarks/fronts.gd -----------------------------------------------------------------------
 

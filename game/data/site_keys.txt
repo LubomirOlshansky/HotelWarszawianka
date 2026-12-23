@@ -514,6 +514,11 @@ filtry
 flaga
 flisac
 florian
+florianska_10
+florianska_2a
+florianska_3a
+florianska_6
+florianska_8
 foksal
 forest
 fort_legionow
@@ -551,6 +556,7 @@ holiday_inn
 hortus
 hoserow
 hotel_canaletto
+hotel_hit
 hotel_kasztel
 hotel_mazowiecki
 hotel_saski
@@ -632,6 +638,9 @@ kino_muranow
 kladka
 klif
 klinika_dermatologiczna
+klopotowskiego_36
+klopotowskiego_manor
+klopotowskiego_school
 kolejowa
 kolmex_prime
 komuna_warszawa
@@ -1360,6 +1369,7 @@ sobor_magdaleny
 socjologii
 solec_dom
 solec_residence
+sor_praski
 sowa
 sp_210
 spektrum
@@ -1456,6 +1466,8 @@ warsztat_mirka
 wcc
 wcf
 wedel
+weteranow_1
+weteranow_tyl
 wiadukt_markiewicza
 widok
 wiecha
