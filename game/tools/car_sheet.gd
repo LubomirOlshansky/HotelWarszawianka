@@ -3,7 +3,8 @@ extends SceneTree
 ## alone on a grey floor, so a builder and F can check the garage's cars without a city run.
 ##
 ##   godot --path game --resolution 640x360 --script res://tools/car_sheet.gd -- [--out=PATH]
-##       [--paint=#d8432f] [--stripe=#f4efe4] [--cars=hatch,tt,...] [--wing] [--mix]
+##       [--paint=#d8432f] [--stripe=#f4efe4] [--cars=hatch,tt,...] [--wing] [--roof=ID] [--mix]
+## --roof: a load of upgrades.gd ROOFS on every car's roof, or `all` for one row a load.
 ## --mix: each car in a different paint of the garage's (MIX), to see them as a line-up.
 ##
 ## Rows: one car each (upgrades.gd ORDER's cars); columns: front three-quarter, side, rear
@@ -28,6 +29,7 @@ func _init() -> void:
 	var stripe := Color("#f4efe4")
 	var wing := false
 	var mix := false
+	var roof := ""
 	var cars: Array = []
 	for c: Dictionary in Upgrades.CARS:
 		cars.append(str(c["id"]))
@@ -42,12 +44,22 @@ func _init() -> void:
 			cars = Array(a.substr(7).split(","))
 		elif a == "--wing":
 			wing = true
+		elif a.begins_with("--roof="):
+			roof = a.substr(7)
 		elif a == "--mix":
 			mix = true
-	_run.call_deferred(cars, paint, stripe, wing, out, mix)
+	_run.call_deferred(cars, paint, stripe, wing, out, mix, roof)
 
 
-func _run(cars: Array, paint: Color, stripe: Color, wing: bool, out: String, mix: bool) -> void:
+func _run(cars: Array, paint: Color, stripe: Color, wing: bool, out: String, mix: bool, roof: String) -> void:
+	var loads: Array = [roof]
+	if roof == "all":
+		loads = Upgrades.ROOFS.map(func(r: Dictionary) -> String: return str(r["id"]))
+		var rows: Array = []
+		for id: String in cars:
+			for l in loads:
+				rows.append(id)
+		cars = rows
 	var vp := SubViewport.new()
 	vp.size = TILE
 	vp.render_target_update_mode = SubViewport.UPDATE_ALWAYS
@@ -104,7 +116,7 @@ func _run(cars: Array, paint: Color, stripe: Color, wing: bool, out: String, mix
 		if mix and MIX.has(id):
 			pc = Color(str(MIX[id][0]))
 			sc = Color(str(MIX[id][1]))
-		var meshes := Models.player_meshes(Models.fin(pc, Models.HERO, 1.0), Models.fin(sc, Models.HERO, 0.3), kind, wing, true)
+		var meshes := Models.player_meshes(Models.fin(pc, Models.HERO, 1.0), Models.fin(sc, Models.HERO, 0.3), kind, wing, true, str(loads[row % loads.size()]))
 		var holder := Node3D.new()
 		vp.add_child(holder)
 		var mats: Array[Material] = [body_mat, head_mat, tail_mat]

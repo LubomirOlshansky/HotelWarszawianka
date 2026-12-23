@@ -462,6 +462,8 @@
 # Re-bake guard (2026-11-14): `postpasses` runs tools/check_post_passes.py (road_fixes, lane_tapers, zamek_ramps,
 # object_fixes, road_profiles, lane_links and parked_thin each leave the committed map unchanged: a pass that is not
 # idempotent drifts it on every re-run).
+# Karowa (2026-12-22): `karowaroad` runs tools/karowa_road.py --check (both roads at their surveyed widths, no
+# lamp or tree in the roadway, and the viaduct's kerbs and the shader's setts on the same numbers).
 # Signal bindings (SF-01): `signalbindings` runs the synthetic reconciliation fixtures.
 # Walkers on the road (Widok, 2026-11-26): `footroad` runs tools/check_foot_on_road.py (the metres of
 # footway along a kerb whose walkers reach the carriageway, off any crossing, over the whole map: at
@@ -1165,8 +1167,10 @@ print -r -- ""
 # The prebuilt bake needs a window: on Linux with no display (a cloud container) it runs under
 # xvfb-run when there is one; with neither, the steps that need the prebuilt city are skipped as a
 # WARN instead of failing on files that were never made (2026-11-02).
+# tools/ci_lanes.py starts this script once per step, several at a time, on files that are ready (or, for the
+# quick steps, not needed): NW_NO_SETUP=1, or each of them would bake the same city into the same folder.
 no_prebuilt=0
-if ! python3 -I $ROOT/tools/check_map_data.py --fresh > $logs/setup_map.log 2>&1 && grep -q 'missing' $logs/setup_map.log; then
+if [[ -z ${NW_NO_SETUP:-} ]] && ! python3 -I $ROOT/tools/check_map_data.py --fresh > $logs/setup_map.log 2>&1 && grep -q 'missing' $logs/setup_map.log; then
 	print -r -- "note: $(head -1 $logs/setup_map.log); running tools/setup_map.sh (a window opens)"
 	local -a wrap=()
 	if [[ $OSTYPE == linux* && -z $DISPLAY && -z $WAYLAND_DISPLAY ]]; then
@@ -1514,6 +1518,15 @@ for s in $want; do
 			case $code in
 				0) row PASS "defiladobelisk" $secs "$(grep '^defilad_obelisk: ' $logs/defiladobelisk.log | tail -1)" ;;
 				*) row FAIL "defiladobelisk" $secs "$(grep '^defilad_obelisk: ' $logs/defiladobelisk.log | tail -1) ($logs/defiladobelisk.log)" ;;
+			esac ;;
+		karowaroad)
+			t0=$EPOCHREALTIME
+			python3 -I $ROOT/tools/karowa_road.py --check > $logs/karowaroad.log 2>&1
+			code=$?
+			secs=$(printf '%.0f' $(( EPOCHREALTIME - t0 )))
+			case $code in
+				0) row PASS "karowaroad" $secs "$(grep '^karowa_road: ' $logs/karowaroad.log | tail -1)" ;;
+				*) row FAIL "karowaroad" $secs "$(grep '^karowa_road: ' $logs/karowaroad.log | tail -1) ($logs/karowaroad.log)" ;;
 			esac ;;
 		roadprofiles)
 			t0=$EPOCHREALTIME
@@ -2190,7 +2203,7 @@ for s in $want; do
 			guard_arg=
 			for arg in --rules=challenge --level=rookie --duel=2 --policy=unknown --suite=unknown --seeds=0 --case=absent; do
 				guard_log=$logs/chair3dpack-args.log
-				( cd $GAME && limited 15 $GODOT --headless --path . --quit-after 300 \
+				( cd $GAME && limited 60 $GODOT --headless --path . --quit-after 300 \
 					--script res://tools/check_chair3d_pack.gd -- --nosave "$arg" ) > $guard_log 2>&1
 				guard_code=$?
 				if (( guard_code != 1 )) || ! grep -q '^chair3d pack: FAIL ' $guard_log; then

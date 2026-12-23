@@ -68,6 +68,7 @@ extends Node
 ## pavement_scenes.gd, so a one-lane street can have one. "parcels" (PARCELS_SHARE of the small ones, in the
 ## couriers' hours): a courier's stack goes over and its boxes roll into the gutter for the cars to scatter.
 ## "scooter_stop": two officers stop a Kukuryźnik on the pavement. "clamp": a city guard clamps a car left on it.
+## "dog": a dog runs off with a courier's bag. "tills": a queue splits when a second stall opens.
 
 const RouteAhead := preload("res://scripts/route_ahead.gd")
 const TargetRoute := preload("res://scripts/target_route.gd")
@@ -198,6 +199,8 @@ const MINOR_SHARE := 0.25
 const PARCELS_SHARE := 0.25
 const SCOOTER_STOP_SHARE := 0.25
 const CLAMP_SHARE := 0.25
+const DOG_SHARE := 0.25
+const TILLS_SHARE := 0.25
 const MINOR_SPAN := 15.0
 const MINOR_ROOM := 22.0
 const MINOR_LANE_WIDTH := 2.6
@@ -279,6 +282,8 @@ var minor_share := MINOR_SHARE
 var parcels_share := PARCELS_SHARE
 var scooter_stop_share := SCOOTER_STOP_SHARE
 var clamp_share := CLAMP_SHARE
+var dog_share := DOG_SHARE
+var tills_share := TILLS_SHARE
 ## The kinds beside the kerb (pavement_scenes.gd); main.gd gives it the soft things and the crowds.
 var pavement := Pavement.new()
 ## The kinds beside the kerb still to be tried where the street has no room for another one.
@@ -322,9 +327,11 @@ var spent_usec := 0
 
 
 ## The kinds a test flag may ask for (--crash=KIND, --crash=KIND,X,Z).
-const KINDS := ["taxi", "tow", "delivery", "sober", "minor_crash", "parcels", "scooter_stop", "clamp"]
+const KINDS := ["taxi", "tow", "delivery", "sober", "minor_crash", "parcels", "scooter_stop", "clamp",
+		"dog", "tills"]
 const IMPORTANT_ROLES := {"crash": ["hitter", "hit"], "crash_tow": ["hitter", "hit"],
-		"minor_crash": ["hitter", "hit"], "taxi": ["police", "taxi"], "tow": ["car", "tow"], "delivery": ["van"], "sober": ["checked", "police"], "parcels": [], "scooter_stop": [], "clamp": []}
+		"minor_crash": ["hitter", "hit"], "taxi": ["police", "taxi"], "tow": ["car", "tow"], "delivery": ["van"], "sober": ["checked", "police"], "parcels": [], "scooter_stop": [], "clamp": [],
+		"dog": [], "tills": []}
 
 
 ## Copies what it needs from the ctx (game_ctx.gd), as road_life.gd does: the traffic and its
@@ -356,6 +363,11 @@ func install(ctx) -> void:
 	if f != null:
 		_sample_seed = f.street_seed
 		log_on = f.crash_log
+		if f.parcels_flag >= 0.0:
+			# A bench of the avalanche: no other scene beside the kerb takes its place.
+			parcels_share = f.parcels_flag
+			scooter_stop_share = 0.0
+			clamp_share = 0.0
 		enabled = f.crash_flag != "0" and (f._crash_auto or f.crash_flag != "")
 
 
@@ -991,7 +1003,7 @@ static func people_of(kind: String) -> Array:
 			return MINOR_PEOPLE
 		"sober":
 			return SOBER_PEOPLE
-		"parcels", "scooter_stop", "clamp":
+		"parcels", "scooter_stop", "clamp", "dog", "tills":
 			return Pavement.CAST[kind]["people"]
 		"crash_tow":
 			var out := PEOPLE.duplicate()
@@ -1066,7 +1078,8 @@ func _kind_without_a_lane(tried: String) -> String:
 func _small_shares() -> Dictionary:
 	var now := float(hour.call()) if hour.is_valid() else 12.0
 	var shares := {"delivery": delivery_share, "minor_crash": minor_share, "parcels": parcels_share,
-			"scooter_stop": scooter_stop_share, "clamp": clamp_share}
+			"scooter_stop": scooter_stop_share, "clamp": clamp_share,
+			"dog": dog_share, "tills": tills_share}
 	for kind: String in Pavement.KINDS:
 		if not Pavement.open(kind, now) or not pavement.usable():
 			shares[kind] = 0.0
@@ -1393,7 +1406,8 @@ func _spot_at(p: Vector2, kind: String) -> Dictionary:
 static func _exposure_family(kind: String) -> StringName:
 	return StringName({"taxi": "taxi_check", "delivery": "van", "sober": "sober_stop",
 			"crash_tow": "crash", "parcels": "parcel_spill",
-			"scooter_stop": "scooter_ticket", "clamp": "wheel_clamp"}.get(kind, kind))
+			"scooter_stop": "scooter_ticket", "clamp": "wheel_clamp",
+			"dog": "dog_bag", "tills": "second_till"}.get(kind, kind))
 
 
 ## Keep the taxi's hail, a van's horn reply, and the wreck's tow on their parent occurrence.
@@ -1670,7 +1684,8 @@ func _hail_step(v: Array) -> void:
 ## The bubble colour of a scene of `kind`.
 static func _bubble(kind: String) -> Color:
 	return {"taxi": TAXI_BUBBLE, "tow": TOW_BUBBLE, "delivery": DELIVERY_BUBBLE, "sober": TAXI_BUBBLE,
-			"parcels": DELIVERY_BUBBLE, "scooter_stop": TAXI_BUBBLE, "clamp": TOW_BUBBLE}.get(kind, BUBBLE)
+			"parcels": DELIVERY_BUBBLE, "scooter_stop": TAXI_BUBBLE, "clamp": TOW_BUBBLE,
+			"dog": DELIVERY_BUBBLE, "tills": DELIVERY_BUBBLE}.get(kind, BUBBLE)
 
 
 ## A line of `tag` from the scene's person i (its own group and bubble).
