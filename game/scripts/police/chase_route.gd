@@ -39,6 +39,8 @@ const SNAP_MOVING := 1.0
 const TARGET_SAMPLE := 0.2
 
 var graph: LaneGraph
+## police.gd: the place of `perceive` is where the player's car is now (false: where it was last seen).
+var live := true
 ## The traffic the chasers drive in (traffic.gd; untyped: check_police.gd chases on a stand-in).
 var traffic
 ## The chase's race: its racers are the chasers on the racers' driver.
@@ -97,10 +99,11 @@ func ask(key) -> void:
 		_asked.append(key)
 
 
-## Every perception tick of a chase: the player's car at `p` on street `street` (-1: off the roads).
+## Every perception tick of a chase: the player's car at `p` on street `street` (-1: off the roads),
+## or the place it was last seen at (`live`).
 func perceive(street: int, p: Vector2) -> void:
 	if goal >= 0 and traffic is Traffic and traffic.siren_way:
-		turns.tick(session.racers, street, p, graph.clock)
+		turns.tick(session.racers, street, p, graph.clock, live)
 
 
 ## `key` is gone (its car released).
@@ -196,7 +199,7 @@ func send(d, node: int) -> void:
 ## Every frame: a chaser still to be sent to a new goal sent, or else a slice of one chaser's plan
 ## (`round_robin`); neither in a frame that remade a goal.
 func frame() -> void:
-	if goal >= 0 and traffic is Traffic and traffic.commit_preview and graph.clock >= _target_sample_at:
+	if live and goal >= 0 and traffic is Traffic and traffic.commit_preview and graph.clock >= _target_sample_at:
 		_target_sample_at = graph.clock + TARGET_SAMPLE
 		var speed := Vector2(traffic.player_vel.x, traffic.player_vel.z)
 		observe_target(speed.normalized() if traffic.player_on_road and speed.length_squared() > 9.0 else Vector2.ZERO)

@@ -55,9 +55,10 @@ const CHASE_GAP := 10.0
 ## every other mode.
 const CHASE_RACE_ACCEL := 6.0
 const CHASE_LAT := 6.5
-## Searching: to the last-seen point, then round it within SEARCH_REACH at 30 km/h.
-const SEARCH_SPEED := 8.3
-const SEARCH_REACH := 150.0
+## Searching: on to the last-seen place as in the chase, then round it at SEARCH_SPEED (45 km/h; it was
+## 30 all the way, and the search was over before they came). SPOT_LONGEST s for one junction at most.
+const SEARCH_SPEED := 12.5
+const SPOT_LONGEST := 8.0
 ## A blocker or the roadblock the chase has gone past (or away from) leaves after this.
 const HOLD_LEAVE := 10.0
 
@@ -71,6 +72,13 @@ var tree: Node
 ## police.gd's perception (5 Hz): metres to the player and whether it sees the player now.
 var dist := INF
 var sees := false
+## ... and whether it would notice it while searching: ahead of it, or close by.
+var spots := false
+## The search (police.gd `search_n`) in which it has come to the last-seen place, the junction it looks
+## at now (-1: it wants one) and for how long.
+var looks := -1
+var spot := -1
+var spot_t := 0.0
 ## It has come near the player (police.gd paces the patrol cars by it).
 var met := false
 ## Seconds before its megaphone may speak again, and before it warns again.
@@ -155,6 +163,9 @@ func bind(d, r: String) -> void:
 	_mode = ""
 	dist = INF
 	sees = false
+	spots = false
+	looks = -1
+	spot = -1
 	met = false
 	line_wait = 0.0
 	warn_wait = 0.0
@@ -216,23 +227,36 @@ func pursue() -> int:
 	return BeehaveNode.RUNNING
 
 
-## Searching: to where it last saw the player, then round there at 30 km/h (police.gd picks the
-## spots; lights stay on, no siren).
+## Has it come to the place they lost the car, in the search that is on now?
+func looking() -> bool:
+	return police.phase == police.Phase.SEARCH and looks == police.search_n
+
+
+## Searching: on to where they last saw the car, as in the chase (`pursue`: the same driver, so a
+## fresh sighting changes nothing), then from junction to junction round there (police.gd
+## `_replan_one` picks them; lights on, through reds, no siren).
 func search_area() -> int:
 	var d = driver
+	if not looking():
+		if d.parked or not police.at_last_seen(self):
+			return pursue()
+		looks = police.search_n
+		spot = -1
 	if _mode != "search":
 		_mode = "search"
 		_racer(false)
-		if d.parked:
-			police.pull_out(self)
 		traffic.set_lights(d, true)
-		d.chase = false
+		d.chase = true
 		d.held = false
 		d.persistent = true
 		d.v_cap = SEARCH_SPEED
 		d.keep_gap = CHASE_GAP
-		police.request_replan(self)
-	elif d.arrived or d.route.is_empty():
+	if spot >= 0:
+		spot_t += police.TICK
+		if spot_t >= SPOT_LONGEST or Vector2(d.pos.x, d.pos.z).distance_to(d.goal) < police.SearchArea.LOOKED:
+			police.search_area.looked(self)
+			spot = -1
+	if spot < 0:
 		police.request_replan(self)
 	return BeehaveNode.RUNNING
 

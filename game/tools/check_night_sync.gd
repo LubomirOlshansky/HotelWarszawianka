@@ -42,6 +42,9 @@ extends SceneTree
 ##   godot --headless --path game --script res://tools/check_night_sync.gd
 
 const TOD := preload("res://scripts/time_of_day.gd")
+const Models := preload("res://scripts/models.gd")
+const Traffic := preload("res://scripts/traffic.gd")
+const Access := preload("res://scripts/access.gd")
 const LANDMARKS := preload("res://scripts/landmarks.gd")
 const SKYLINE := preload("res://scripts/landmarks/skyline.gd")
 const SELF := "res://tools/check_night_sync.gd"
@@ -123,6 +126,8 @@ func _init() -> void:
 	_fails.append_array(predicate_problems(game_scripts, PREDICATES))
 	_check_glass_roof(shaders[BUILDING.get_file()])
 	_check_cloud_shade(shaders, incs)
+	_check_beacon(scripts, shaders["actor.gdshader"])
+	_check_fire_lights()
 	_check_room_colour(shaders[BUILDING.get_file()])
 	_check_glass_sky(shaders[BUILDING.get_file()], incs[NIGHT_INC])
 	for n in _notes:
@@ -135,6 +140,106 @@ func _init() -> void:
 			print("  " + f)
 		print("check_night_sync: %d failed" % _fails.size())
 		quit(1)
+
+func _check_beacon(scripts: Dictionary, actor: String) -> void:
+	var writer := RegEx.create_from_string('global_shader_parameter_set\\s*\\(\\s*&?"emergency_lights"')
+	var owners: Array[String] = []
+	for f: String in scripts:
+		for write in writer.search_all(_gd_code(scripts[f])):
+			owners.append(f.get_file())
+	if owners != ["models.gd"] or _project_global("emergency_lights", TYPE_VECTOR4) != Vector4.ZERO:
+		_fails.append("emergency_lights needs one writer and a dark vec4 default")
+	if not actor.contains("global uniform vec4 emergency_lights") or not actor.contains("emergency_lights.x : emergency_lights.y") \
+			or not scripts["res://scripts/police.gd"].contains("Models.emergency_lights"):
+		_fails.append("lenses and pools must consume the same sampled beacon channels")
+	for pattern: int in Models.Beacon.values():
+		_check_beacon_pattern(pattern)
+		Models.set_emergency_pattern(pattern)
+		for fps in [30, 40, 60]:
+			var clock := Models.new()
+			var dt := 1.0 / float(fps)
+			for frame in range(1, fps * 8 + 1):
+				clock.advance_beacon(dt)
+				var sample := Models.emergency_sample(float(frame) / fps, pattern, false)
+				if not Models.emergency_lights.is_equal_approx(sample):
+					_fails.append("beacon %d differs at %d FPS, frame %d" % [pattern, fps, frame])
+					break
+	var paused_clock := Models.new()
+	paused_clock.advance_beacon(Models.BEACON_WRAP - 0.01)
+	paused_clock.advance_beacon(0.02)
+	var wrapped := Models.emergency_lights
+	paused_clock.advance_beacon(0.0)
+	if not is_equal_approx(paused_clock._beacon_time, 0.01) or not wrapped.is_equal_approx(Models.emergency_lights):
+		_fails.append("beacon clock drifted at wrap or during a zero-delta frame")
+	Access.calm = true
+	Access.push_lights()
+	if not paused_clock.refresh_beacon_access() or not Models.emergency_lights.is_equal_approx(Vector4(0.5, 0.5, 0.5, 0.65)) \
+			or paused_clock.refresh_beacon_access():
+		_fails.append("paused beacon needs one refresh when Calm changes")
+	Access.calm = false
+	Access.push_lights()
+	if not paused_clock.refresh_beacon_access() or not wrapped.is_equal_approx(Models.emergency_lights) \
+			or not is_equal_approx(paused_clock._beacon_time, 0.01):
+		_fails.append("paused beacon must resume the same flash phase after Calm")
+	Models.set_emergency_pattern(Models.PRODUCTION_BEACON)
+
+
+func _check_fire_lights() -> void:
+	var expected := {0.0: 10, 0.5: 10, 2.0: 4, 2.5: 4, 4.0: 6, 4.5: 6, 6.0: 2, 6.5: 2}
+	for rich in [false, true]:
+		var fire := Traffic._night_bus_shape(Models.BUS_FIRE, rich)
+		var phases := {}
+		for i in range(0, fire.pos.size(), 3):
+			if fire.pos[i] == fire.pos[i + 1]:
+				continue
+			var uv := fire.uv[i]
+			if uv.x == Models.LIT_SIGN:
+				_fails.append("fire engine submitted a destination sign")
+			if uv.x == Models.BLINK:
+				if uv.y < 6.0 and fire.col[i] != Models.BEACON_BLUE:
+					_fails.append("fire engine's emergency lenses must stay blue")
+				phases[uv.y] = int(phases.get(uv.y, 0)) + 1
+		if phases != expected or Traffic.body_alpha(Traffic.Kind.BUS, Models.BUS_FIRE, true) != Models.BUS_FIRE + 8:
+			_fails.append("fire engine lost a roof, auxiliary or reflective light channel")
+
+
+func _check_beacon_pattern(pattern: int) -> void:
+	var starts := Vector3i.ZERO
+	var was := Models.emergency_sample(-1.0 / 240.0, pattern, false)
+	var energy := 0.0
+	for frame in 8 * 240:
+		var t := float(frame) / 240.0
+		var sample := Models.emergency_sample(t, pattern, false)
+		var calm := Models.emergency_sample(t, pattern, true)
+		if not sample.is_finite() or sample.x < 0.0 or sample.y < 0.0 or sample.z < 0.0 or sample.w < 0.0 \
+				or sample.x + sample.y > 1.00001 or sample.z > 1.0 or sample.w > 0.65 \
+				or not calm.is_equal_approx(Vector4(0.5, 0.5, 0.5, 0.65)) \
+				or not sample.is_equal_approx(Models.emergency_sample(t + Models.BEACON_WRAP, pattern, false)):
+			_fails.append("beacon %d violates the gain, Calm or wrap invariant at %.4f s" % [pattern, t])
+			return
+		if pattern == Models.Beacon.BLUE and not is_equal_approx(sample.x + sample.y, 1.0):
+			_fails.append("Blue's combined roof gain dips during the crossfade at %.4f s" % t)
+			return
+		for channel in 3:
+			if sample[channel] > 0.00001 and was[channel] <= 0.00001:
+				starts[channel] += 1
+		energy += sample.x + sample.y
+		was = sample
+	var cycles := [20, 16, 10][pattern] as int
+	if starts != Vector3i(cycles, cycles, 12) or energy / (8 * 240) < 0.55:
+		_fails.append("beacon %d has the wrong group cadence or too little roof illumination" % pattern)
+	if pattern == Models.Beacon.BLUE:
+		var handoff := Models.emergency_sample(0.25, pattern, false)
+		var wrap := Models.emergency_sample(0.0, pattern, false)
+		if not is_equal_approx(handoff.x, 0.5) or not is_equal_approx(wrap.x, 0.5) \
+				or not is_equal_approx(Models.emergency_sample(0.23, pattern, false).x, 1.0) \
+				or not is_zero_approx(Models.emergency_sample(0.27, pattern, false).x):
+			_fails.append("Blue must crossfade over 40 ms at each handoff")
+	if pattern == Models.Beacon.GROUP:
+		var early := Models.emergency_sample(0.10, pattern, false)
+		var late := Models.emergency_sample(0.22, pattern, false)
+		if late.x <= 0.0 or late.x >= early.x or late.w * late.x <= early.w * early.x:
+			_fails.append("Group must shift weight from a continuously lit roof to the auxiliary modules")
 
 
 ## Both roof albedo paths must blend with the live clock, or the glass jumps at sunset.
