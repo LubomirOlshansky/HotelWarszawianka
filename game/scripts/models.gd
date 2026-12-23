@@ -455,6 +455,7 @@ static func material() -> ShaderMaterial:
 	if _material == null:
 		_material = ShaderMaterial.new()
 		_material.shader = load("res://shaders/actor.gdshader")
+		FleetLooks.dress_material(_material)
 	return _material
 
 
@@ -1717,7 +1718,36 @@ static func _van_delivery(s: Shape, which: int, p: Dictionary, rich: bool) -> vo
 		for x: float in [0.11, 0.89]:
 			for v: float in [0.10, 0.78]:
 				s.pane(rear, x - 0.032, x + 0.032, v, v + 0.035, hinge, 0.018)
+	_van_livery(s, boxed, p, rich)
 	s.show()
+
+
+## Courier liveries (fleet_looks.gd LIVERIES): two bands on the roof, which the camera sees most,
+## one along each sill, and with `rich` a name plate on each flank (the shader writes the brand on
+## it). One mesh for all of them; the shader keeps the instance's own (+0 draw calls).
+static func _van_livery(s: Shape, boxed: bool, p: Dictionary, rich: bool) -> void:
+	var roof: float = p["roof_y"] if not boxed else 2.76
+	var half := 1.0 if boxed else 0.88
+	var end: float = p["L"] * 0.5
+	var band := fin(Color.WHITE, FIXED, -32.0)
+	for span: Vector2 in [Vector2(0.15, 1.05), Vector2(1.3, 1.55)]:
+		s.quad(Vector3(-half, roof + 0.016, span.x), Vector3(half, roof + 0.016, span.x),
+				Vector3(half, roof + 0.016, span.y), Vector3(-half, roof + 0.016, span.y), band, Vector3.UP)
+	for side: float in [-1.0, 1.0]:
+		s.side_rect(side * 1.05 if boxed else side * 1.012, side, 0.74, 1.08, -1.2, end - 0.16, band)
+	if not rich:
+		return
+	var mid := Vector2(1.18, 2.02) if boxed else Vector2(1.15, 1.7)
+	var y0 := mid.y - 0.242
+	var y1 := mid.y + 0.242
+	var z0 := mid.x - 1.408
+	var z1 := mid.x + 1.37
+	for side: float in [-1.0, 1.0]:
+		# The panel van's flank leans in from the belt to the roof.
+		var x0 := 1.062 if boxed else lerpf(0.97, 0.92, inverse_lerp(1.12, 2.42, y0)) + 0.025
+		var x1 := 1.062 if boxed else lerpf(0.97, 0.92, inverse_lerp(1.12, 2.42, y1)) + 0.025
+		s.quad(Vector3(side * x0, y0, z0), Vector3(side * x0, y0, z1), Vector3(side * x1, y1, z1),
+				Vector3(side * x1, y1, z0), fin(Color.WHITE, FIXED, -33.0), Vector3(side, 0, 0))
 
 
 ## The hitched car keeps the hatch's wheelbase, roof height and footprint at the end

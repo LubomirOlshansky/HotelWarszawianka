@@ -57,6 +57,13 @@ varying flat vec3 siren;
 varying float fixed_part;
 varying vec3 world_n;
 
+// Courier vans (models.gd _van_livery; fleet_looks.gd dress_material() sets these): the bands'
+// and names' colours per livery, and the names drawn in the pixel font, one row each.
+uniform vec4 courier_accent[5] : source_color;
+uniform vec4 courier_ink[5] : source_color;
+uniform sampler2D courier_names : hint_default_black, filter_linear_mipmap, repeat_disable;
+// A flank's name plate: xy its place in the text, z the livery (0: not a plate).
+varying vec3 name_at;
 const vec3 TROUSERS[4] = vec3[](vec3(0.18, 0.22, 0.33), vec3(0.12, 0.12, 0.13), vec3(0.42, 0.40, 0.37), vec3(0.55, 0.45, 0.32));
 
 void vertex() {
@@ -88,6 +95,24 @@ void vertex() {
 	vec3 c = srgb_to_linear(parked ? parked_paint : COLOR.rgb);
 	int part = int(code + 0.5);
 	vec3 paint = INSTANCE_CUSTOM.rgb;
+	// A courier van's livery is packed in blue. Its FIXED parts tagged -32 (bands) and -33 (the
+	// name plates, painted like the body) fold away on every other instance.
+	int livery = int(floor(paint.b * 0.5));
+	paint.b -= float(2 * livery);
+	name_at = vec3(0.0);
+	if (UV.x > 15.5 && part == 1 && UV.y <= -32.0 && UV.y >= -33.0) {
+		if (livery == 0) {
+			VERTEX = vec3(0.0);
+		} else if (UV.y > -32.5) {
+			c = courier_accent[livery - 1].rgb;
+		} else {
+			c = srgb_to_linear(paint);
+			// The box van's plate sits higher (shape 1). 64 x 11 pixels of 4.4 cm, read from outside.
+			vec2 mid = shape == 1 ? vec2(1.18, 2.02) : vec2(1.15, 1.7);
+			name_at = vec3(0.5 - sign(VERTEX.x) * (VERTEX.z - mid.x) / 2.816,
+					0.5 - (VERTEX.y - mid.y) / 0.484, float(livery));
+		}
+	}
 	// Only CAR PAINT/FIXED faces use these negative tags: four roles per cabin group.
 	if (UV.x > 15.5 && part <= 1 && UV.y <= -16.0 && UV.y >= -31.0) {
 		vec2 look = floor(paint.rg * 0.5);
@@ -228,6 +253,13 @@ void vertex() {
 
 void fragment() {
 	vec3 col = tint;
+	vec2 name_dx = dFdx(name_at.xy) * vec2(1.0, 0.2);
+	vec2 name_dy = dFdy(name_at.xy) * vec2(1.0, 0.2);
+	if (name_at.z > 0.5) {
+		float row = (floor(name_at.z + 0.5) - 1.0 + clamp(name_at.y, 0.0, 1.0)) * 0.2;
+		float ink = textureGrad(courier_names, vec2(name_at.x, row), name_dx, name_dy).r;
+		col = mix(col, courier_ink[int(name_at.z + 0.5) - 1].rgb, smoothstep(0.2, 0.6, ink));
+	}
 	// Winter (F 2026-12-17, shrubs staying summer green in Zima): poured dressing's shrubs (a green fixed part) go dull frosted green with a
 	// dusting on top, as building.gdshader does for hedges; other colours keep a light top dusting.
 	if (snow_cover > 0.001 && fixed_part > 0.5) {
