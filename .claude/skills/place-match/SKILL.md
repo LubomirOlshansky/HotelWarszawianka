@@ -22,6 +22,15 @@ KEY.txt is the file behind F's numbered picture (still-reel step 3), so the numb
 add what it leaves out**: every house over 0.5 % of the frame, yard houses, walls, towers behind roofs. The sheets show each
 thing twice at the same spot, magnified: real left, game right.
 
+**The real view costs, so reuse it.** Each run of `tools/tiles3d/render.mjs` opens a 3D Tiles session, and the free Cesium plan has 1,000 a month
+for the whole project; above that we can be billed. In December 2026 it ran out: **no new 3D Tiles renders before 1 January 2027**.
+
+- First look for a saved view: `refs/NAME/3dtiles/NAME_frame.png`, then the third panel of `/mnt/project-files/place-reels/real-view/NAME.jpg`
+  (full size, 1080 x 1920). `--match`, `--real` and `--triple` only read a picture, they open no session. To cut the panel out:
+  `ffmpeg -i real-view/NAME.jpg -vf crop=1080:1920:2208:130 refs/NAME/3dtiles/NAME_frame.png`
+- F's camera never moves, so one session per place is enough for all passes and rounds. A second one only when the frame itself changes.
+- No saved view and no sessions left: work from dated street photos and the city's aerial photo, and say so under "Evidence".
+
 1. Open every sheet. Fill in every row of `match.md`: shape, front (count windows a floor and floors), roof, colour, what stands
    beside it. 0 wrong, 1 differs, 2 right. A row without a mark is not looked at. "Right by eye" from an earlier day is no mark.
 2. Judge light apart from colour: the 3D view has its own sun and its own season. A colour is settled by a dated street photo in dull light.

@@ -48,7 +48,8 @@ node tools/tiles3d/render.mjs --slug=NAME --frame="FLAGS OF THE SHOT"      # ~1 
 python3 -I tools/reel_frame.py SHOT.png --real=refs/NAME/3dtiles/NAME_frame.png --out=refs/NAME/pairs
 ```
 
-The first line renders the real place with the game's own camera; it lies over the shot house by house.
+**Reuse a saved view first; one 3D Tiles session per place** (1,000 a month for the whole project, none left before 1 January 2027; skill `place-match`
+says where saved views are). The first line renders the real place with the game's own camera; it lies over the shot house by house.
 The second cuts both into 15 cells, side by side, and writes `compare.md`. **Look at all five sheets and fill
 in every verdict**: right, or what differs and whose job it is. Cells, not houses: what a frame misses is
 what no list names (yard houses, a tower behind a roof, a high wall drawn as lawn, a wood drawn as four trees).
