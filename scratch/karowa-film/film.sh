@@ -9,12 +9,12 @@ setopt err_exit pipe_fail
 ROOT=$PWD; OUT=$ROOT/build/clips; F=$OUT/karowa.frames; GODOT=${GODOT:-godot}
 [[ -f $ROOT/game/data/still_reels/karowa.json ]] || { print "run me from the film checkout"; exit 2; }
 [[ ! -e $ROOT/game/override.cfg ]] || { print "game/override.cfg exists, move it away first"; exit 2; }
-LOOP=733 FADE=15 HEAD=${HEAD:-120}        # frames: the loop, the seam's crossfade, the lead-in that is dropped
+LOOP=${LOOP:-733} FADE=${FADE:-15} HEAD=${HEAD:-120}        # frames: the loop, the seam's crossfade, the lead-in that is dropped
 mkdir -p $OUT
 if [[ $1 == bake ]]; then
 	[[ -f game/map/lod2.bin && -f game/map/terrain.json ]] || python3 -I tools/map_pack.py fetch
 	$GODOT --headless --path game --import > $OUT/karowa-import.log 2>&1 || true
-	python3 -I tools/bake_sectors.py | head -3
+	python3 -I tools/bake_sectors.py > $OUT/karowa-sectors.log
 	cp ${0:A:h}/bake_near.gd game/tools/bake_near.gd
 	$GODOT --path game --resolution 320x180 --script res://tools/bake_near.gd --quit-after 36000 -- --nosave > $OUT/karowa-bake.log 2>&1
 	grep -E 'LOCAL keys|bake_city: (OK|FAIL)' $OUT/karowa-bake.log
@@ -50,12 +50,12 @@ if [[ $1 == still ]]; then
 	print $OUT/karowa-still.png; exit 0
 fi
 (( n >= HEAD + LOOP + FADE )) || { print "frames missing"; exit 1; }
-first=$(ls $F | grep '\.png$' | head -1); digits=$(( ${#first} - 5 ))
+first=$(ls $F | grep '\.png$' | sed -n 1p); digits=$(( ${#first} - 5 ))
 same=$(cd $F && ls | grep '\.png$' | tail -n +$((HEAD + 1)) | xargs md5 -q | sort | uniq -d | wc -l)
 print "repeated pictures: $same (should be 0)"
 # The seam: the frames after the loop's end (trees and flags a little further on) melt into its first half second.
 ffmpeg -v error -y -framerate 30 -start_number $HEAD -i "$F/f%0${digits}d.png" -filter_complex \
-	"[0]format=gbrp,split[a][b];[a]trim=start_frame=0:end_frame=$LOOP,setpts=PTS-STARTPTS[body];[b]trim=start_frame=$LOOP:end_frame=$((LOOP + FADE)),setpts=PTS-STARTPTS,tpad=stop=-1:stop_mode=clone[tail];[tail][body]blend=all_expr='if(lt(N,$FADE),A*(1-(N+0.5)/$FADE)+B*(N+0.5)/$FADE,B)':shortest=1" \
+	"[0]format=gbrp,split[a][b];[a]trim=start_frame=0:end_frame=$LOOP,setpts=PTS-STARTPTS[body];[b]trim=start_frame=${LOOP}:end_frame=$((LOOP + FADE)),setpts=PTS-STARTPTS,tpad=stop=-1:stop_mode=clone[tail];[tail][body]blend=all_expr='if(lt(N,$FADE),A*(1-(N+0.5)/$FADE)+B*(N+0.5)/$FADE,B)':shortest=1" \
 	-frames:v $LOOP -c:v libx264rgb -qp 0 -preset fast $OUT/karowa-master.mkv
 ffmpeg -v error -y -i $OUT/karowa-master.mkv -vf "scale=out_color_matrix=bt709:out_range=tv,format=yuv420p" -c:v libx264 -preset veryslow -crf 14 \
 	-maxrate 23M -bufsize 46M -colorspace bt709 -color_primaries bt709 -color_trc bt709 -movflags +faststart -an $OUT/karowa-loop.mp4
