@@ -18,6 +18,8 @@ extends Node3D
 ##   roads          name -> {"y": "top" | "ground", "pts": [x, z, metres to the right, ...]}: a way in the
 ##                  direction of travel; "y" is the level it starts on (a bridge or what is under it), and
 ##                  from there it stays on its own level, over the bridge and under it
+##   clear          [[x, z], ...]: parked cars of the map taken out of the picture (centrum.json "parked"), so that a mover
+##                  can use their bays
 ##   movers         [{"id", "mesh", "road", "at" (metres along the road at the loop's start) or "start" (the second it
 ##                  sets off), "speed": [[metres, m/s], ...], "wait": [seconds before it moves, after it stops],
 ##                  "stay": second of the loop it stands at the end until (where the next way takes the same car over),
@@ -27,10 +29,15 @@ extends Node3D
 ##                  keys; the last flows into the first. Heading in degrees, 0 north (-z), clockwise. "hide": [from, to]
 ##                  seconds out of the picture (from later than to: across the loop's end); "y" may be a map height; "link": [id, id] stretches a line between two others; "linear": no
 ##                  stop at each key
+##                  "flock": n draws it n times, scattered in the air round its own place; "flap": wingbeats and "spin":
+##                  turns a loop, in whole numbers
+## A mover that rides on another says "on": its id. "y" is also "roof": the roof under the first key.
 ## Both take "paint", "shape" (the mesh family's shape; for people 0..1 picks trousers, +2 stands still), "scale", "up".
 
 const Models := preload("res://scripts/models.gd")
 const CityLife := preload("res://scripts/city_life.gd")
+const BikeRiders := preload("res://scripts/bike_riders.gd")
+const MapBuilder := preload("res://scripts/map_builder.gd")
 const Boar := preload("res://scripts/boar.gd")
 const InstanceBuffers := preload("res://scripts/instance_buffers.gd")
 const DIR := "res://data/still_reels/"
@@ -38,8 +45,8 @@ const DIR := "res://data/still_reels/"
 const STEP := 0.5
 const EASE := 3.0
 ## Half the wheelbase each kind is pitched and turned on (m), and half its length and width for `overlaps`.
-const REACH := {"car": 1.3, "bike": 0.5, "person": 0.2, "thing": 0.2}
-const HALF := {"car": Vector2(2.3, 0.95), "bike": Vector2(0.9, 0.3), "person": Vector2(0.25, 0.3), "thing": Vector2(0.4, 0.3)}
+const REACH := {"car": 1.3, "bike": 0.5, "person": 0.2, "thing": 0.2, "bus": 3.0}
+const HALF := {"car": Vector2(2.3, 0.95), "bike": Vector2(0.9, 0.3), "person": Vector2(0.25, 0.3), "thing": Vector2(0.4, 0.3), "bus": Vector2(6.1, 1.3)}
 
 var frames := 0
 var fps := 30.0
@@ -50,6 +57,7 @@ var movers: Array[Dictionary] = []
 var cast: Array[Dictionary] = []
 var _map: Node = null
 var _main: Node = null
+var _clear: Array = []  ## the parked cars still to be taken away: [x, z]
 var _t := 0.0
 var _rolling := false  ## the first frame of the take has been told
 var _pools := {}  ## mesh name -> {"mm": MultiMesh, "n": int, "at": int} or {"nodes": Array}
@@ -83,6 +91,7 @@ func setup(spec: Dictionary, map: Node) -> void:
 	fps = float(spec.get("fps", 30.0))
 	span = frames / fps
 	view = PackedFloat32Array(spec.get("view", []))
+	_clear = (spec.get("clear", []) as Array).duplicate()
 	for id: String in spec["roads"]:
 		roads[id] = _road(spec["roads"][id])
 	for d: Dictionary in spec["movers"]:
@@ -92,7 +101,7 @@ func setup(spec: Dictionary, map: Node) -> void:
 		c["kind"] = _kind(d["mesh"])
 		if d.has("keys"):
 			var level: Variant = d.get("y", "ground")
-			c["fixed"] = level is float
+			c["fixed"] = level is float or str(level) == "roof"
 			c["level"] = level if level is float else _level(Vector2(d["keys"][0][1], d["keys"][0][2]), str(level))
 		cast.append(c)
 	_build_pools()
@@ -101,6 +110,7 @@ func setup(spec: Dictionary, map: Node) -> void:
 
 func _process(dt: float) -> void:
 	_hold_clock()
+	_clear_bays()
 	if _main != null and "_started" in _main and not bool(_main.get("_started")):
 		return
 	if not _rolling:
@@ -193,6 +203,8 @@ func _road(d: Dictionary) -> Dictionary:
 func _level(p: Vector2, which: String) -> float:
 	if _map == null:
 		return 0.0
+	if which == "roof":
+		return float(_map.call("roof_height", p.x, p.y))
 	return float(_map.call("ground_height" if which == "top" else "terrain_height", p.x, p.y))
 
 
@@ -222,9 +234,9 @@ func _at(road: Dictionary, s: float) -> Vector3:
 static func _kind(mesh: String) -> String:
 	if mesh in ["person", "bride", "photographer"]:
 		return "person"
-	if mesh in ["bike", "scooter"]:
-		return "bike"
-	return "car" if mesh in ["car", "taxi", "van"] or mesh.begins_with("player_") else "thing"
+	if mesh in ["bike", "moto", "scooter", "bus"]:
+		return "bus" if mesh == "bus" else "bike"
+	return "car" if mesh in ["car", "taxi", "van", "police"] or mesh.begins_with("player_") else "thing"
 
 
 ## A mover with its timetable: the second it passes each STEP of its way, from the speeds eased between
@@ -309,8 +321,13 @@ func figures(t: float) -> Array:
 				out.append([c["id"], "line", c["mesh"], Transform3D(Basis.looking_at(d) * Basis.from_scale(Vector3(1.0, 1.0, d.length())), (ends[0] + ends[1]) * 0.5), _paint(c)])
 			continue
 		var f: Variant = _keyed(c, fposmod(t, span))
-		if f != null:
-			out.append([c["id"], c["kind"], c["mesh"], f, _paint(c)])
+		for i in int(c.get("flock", 1)) if f != null else 0:
+			var one: Transform3D = f
+			if i > 0:  # a spiral, each a little higher or lower than the last
+				one.origin += Vector3(cos(i * 2.4), 0.45 * sin(i * 1.7), sin(i * 2.4)) * 2.1 * sqrt(i)
+			if c.has("flap"):
+				one.basis *= Basis.from_scale(Vector3(1.0, 1.1 + sin(TAU * (float(c["flap"]) * t / span + i * 0.37)), 1.0))
+			out.append([c["id"], c["kind"], c["mesh"], one, _paint(c)])
 	return out
 
 
@@ -354,6 +371,7 @@ func _keyed(c: Dictionary, t: float) -> Variant:
 	var yaw := lerp_angle(deg_to_rad(a[3]), deg_to_rad(b[3]), u)
 	var y: float = c["level"] if c["fixed"] else _height(p, float(c["level"]))
 	y += lerpf(a[5] if a.size() > 5 else 0.0, b[5] if b.size() > 5 else 0.0, u)
+	yaw += TAU * float(c.get("spin", 0.0)) * t / span
 	return _stand(Vector3(p.x, y, p.y), Vector3(sin(yaw), 0.0, -cos(yaw)), lerpf(a[4], b[4], u), c)
 
 
@@ -362,9 +380,19 @@ func _keyed(c: Dictionary, t: float) -> Variant:
 ## The traffic, bike and people meshes the city uses, and the few a reel needs of its own.
 static func _mesh(id: String) -> ArrayMesh:
 	match id:
+		"moto": return BikeRiders.bike_mesh()
+		"police": return Models.police_mesh()
 		"car": return Models.traffic_mesh(0)
 		"taxi": return Models.traffic_mesh(1)
 		"van": return Models.traffic_mesh(2)
+		"bus": return Models.bus_mesh()
+		"bird": return _boxes([[Vector3(0.0, 0.0, 0.0), Vector3(0.24, 0.18, 0.7), ""], [Vector3(0.3, 0.08, 0.0), Vector3(0.4, 0.05, 0.36), ""],
+				[Vector3(-0.3, 0.08, 0.0), Vector3(0.4, 0.05, 0.36), ""], [Vector3(0.66, 0.2, 0.06), Vector3(0.36, 0.05, 0.26), ""],
+				[Vector3(-0.66, 0.2, 0.06), Vector3(0.36, 0.05, 0.26), ""]])
+		"sprinkler": return _sprinkler()
+		"ladder": return _boxes([[Vector3(0.3, 1.35, 0.0), Vector3(0.06, 0.06, 2.6), "#c9a26a"], [Vector3(0.3, 1.6, 0.0), Vector3(0.06, 0.06, 2.6), "#c9a26a"],
+				[Vector3(0.3, 1.47, -0.8), Vector3(0.05, 0.3, 0.05), "#c9a26a"], [Vector3(0.3, 1.47, 0.0), Vector3(0.05, 0.3, 0.05), "#c9a26a"],
+				[Vector3(0.3, 1.47, 0.8), Vector3(0.05, 0.3, 0.05), "#c9a26a"]])
 		"bike": return CityLife.bike_mesh()
 		"scooter": return CityLife.scooter_mesh()
 		"dog": return CityLife.dog_mesh()
@@ -420,12 +448,24 @@ static func _balloons() -> ArrayMesh:
 	return _boxes(list)
 
 
-## A black grand piano on the hoist's white platform, its lid up, facing the street.
+## A lawn sprinkler: three arcs of drops that turn with it.
+static func _sprinkler() -> ArrayMesh:
+	var list := [[Vector3(0.0, 0.2, 0.0), Vector3(0.12, 0.4, 0.12), "#3a4048"]]
+	for arm in 3:
+		var way := Vector3.FORWARD.rotated(Vector3.UP, TAU * arm / 3.0)
+		for i in range(1, 12):
+			var u := i / 11.0
+			var at := way.rotated(Vector3.UP, -0.5 * u) * 4.6 * u + Vector3.UP * (0.4 + 5.6 * u * (1.0 - u))
+			list.append([at, Vector3.ONE * lerpf(0.14, 0.3, u), "#e4f4ff"])
+	return _boxes(list)
+
+
+## A white grand piano (a black one is lost before a shaded wall) on the hoist's yellow platform, its lid up, facing the street.
 static func _piano() -> ArrayMesh:
-	return _boxes([[Vector3(0.0, -0.08, 0.0), Vector3(2.3, 0.14, 1.7), "#f2f2ee"], [Vector3(-0.8, 0.4, -0.5), Vector3(0.14, 0.8, 0.14), "#141416"],
-			[Vector3(0.8, 0.4, -0.5), Vector3(0.14, 0.8, 0.14), "#141416"], [Vector3(0.0, 0.4, 0.6), Vector3(0.14, 0.8, 0.14), "#141416"],
-			[Vector3(0.0, 0.95, -0.2), Vector3(1.9, 0.36, 1.0), "#141416"], [Vector3(-0.3, 0.95, 0.5), Vector3(1.2, 0.36, 0.6), "#141416"],
-			[Vector3(0.0, 0.9, -0.78), Vector3(1.5, 0.1, 0.2), "#f8f8f4"], [Vector3(-0.9, 1.55, 0.1), Vector3(0.1, 0.95, 1.3), "#1d1d20"]])
+	return _boxes([[Vector3(0.0, -0.08, 0.0), Vector3(2.3, 0.14, 1.7), "#e8a020"], [Vector3(-0.8, 0.4, -0.5), Vector3(0.14, 0.8, 0.14), "#f6f3ea"],
+			[Vector3(0.8, 0.4, -0.5), Vector3(0.14, 0.8, 0.14), "#f6f3ea"], [Vector3(0.0, 0.4, 0.6), Vector3(0.14, 0.8, 0.14), "#f6f3ea"],
+			[Vector3(0.0, 0.95, -0.2), Vector3(1.9, 0.36, 1.0), "#f6f3ea"], [Vector3(-0.3, 0.95, 0.5), Vector3(1.2, 0.36, 0.6), "#f6f3ea"],
+			[Vector3(0.0, 0.9, -0.78), Vector3(1.5, 0.1, 0.2), "#1a1a1c"], [Vector3(-0.9, 1.55, 0.1), Vector3(0.1, 0.95, 1.3), "#ffffff"]])
 
 
 ## The mover's ladder: two yellow rails with rungs, 17 m, leaned by its keys.
@@ -462,13 +502,37 @@ static func _photographer() -> ArrayMesh:
 	return s.mesh()
 
 
+## Takes the map's parked cars at "clear" away once their part of the city is in.
+func _clear_bays() -> void:
+	if _clear.is_empty() or _map == null:
+		return
+	for root in _map.find_children("*", "Node3D", true, false):
+		var lists: Dictionary = root.get_meta(&"soft_cars", {})
+		var cars: PackedFloat64Array = lists.get("cars", PackedFloat64Array()) + lists.get("guard", PackedFloat64Array())
+		for o in range(0, cars.size(), MapBuilder.CAR_STRIDE):
+			for at: Array in _clear.duplicate():
+				if cars[o + 4] > 0.5 and Vector2(cars[o], cars[o + 1]).distance_to(Vector2(at[0], at[1])) < 0.5 and _hide_car(root, cars, o):
+					_clear.erase(at)
+					print("still reel: the bay at %.1f, %.1f is free" % at)
+
+
+## Sinks one parked car of a sector (`o`: its place in the sector's list, map_builder.gd "soft_cars").
+static func _hide_car(root: Node, cars: PackedFloat64Array, o: int) -> bool:
+	for c in root.get_children():
+		var mmi := c as MultiMeshInstance3D
+		if mmi != null and mmi.get_meta(MapBuilder.PARKED_TILE, Vector2i(1 << 30, 0)) == Vector2i(int(cars[o + 5]), int(cars[o + 6])):
+			mmi.multimesh.set_instance_transform(int(cars[o + 7]), Transform3D(Basis.from_scale(Vector3.ONE * 0.001), Vector3(cars[o], cars[o + 3] - 20.0, cars[o + 1])))
+			return true
+	return false
+
+
 ## One MultiMesh per mesh (a player's car is nodes: its paint is in its mesh), as many as can be on their way at once.
 func _build_pools() -> void:
 	var most := {}
 	for m in movers:
 		most[m["mesh"]] = int(most.get(m["mesh"], 0)) + int(m["copies"])
 	for c in cast:
-		most[c["mesh"]] = int(most.get(c["mesh"], 0)) + 1
+		most[c["mesh"]] = int(most.get(c["mesh"], 0)) + int(c.get("flock", 1))
 	for id: String in most:
 		if id.begins_with("player_"):
 			_pools[id] = {"nodes": _hero_nodes(id, most[id])}
@@ -558,6 +622,10 @@ func _place(t: float) -> void:
 func faults() -> PackedStringArray:
 	var out := PackedStringArray()
 	var seen := {}
+	for m in movers:
+		if m.has("on"):
+			seen["%s and %s" % [m["on"], m["id"]]] = true
+			seen["%s and %s" % [m["id"], m["on"]]] = true
 	for n in range(0, frames, 3):
 		var figs := figures(n / fps)
 		for i in figs.size():
@@ -567,9 +635,73 @@ func faults() -> PackedStringArray:
 					seen[pair] = true
 					var at: Vector3 = (figs[i][3] as Transform3D).origin
 					out.append("%s touch at %.1f s (%.1f, %.1f)" % [pair, n / fps, at.x, at.z])
+	for c in cast:
+		if float(c.get("level", 0.0)) < -100.0:
+			out.append("%s has no roof under its first key" % c["id"])
 	out.append_array(jumps())
 	out.append_array(pops())
+	out.append_array(crossings())
 	return out
+
+
+## Who walks, runs or drives through a fence, a wall or a house (F 2026-12-23, the dogs of the first draft). What is on
+## another level (the bridge over its tunnel walls) or in the air is not at the fence.
+func crossings() -> PackedStringArray:
+	var out := PackedStringArray()
+	if _map == null or view.size() != 6:
+		return out
+	# The fences as they are drawn, with the gaps cut for the paths. The prebuilt city's own data leaves the walls and
+	# houses out: the baked map file has them (videos run from the project).
+	var city: Dictionary = _map.get("data")
+	var drawn: Array = city.get("cut_walls", city.get("lines", []))
+	if not city.has("walls"):
+		var whole: Variant = JSON.parse_string(FileAccess.get_file_as_string("res://map/centrum.json"))
+		city = whole if whole is Dictionary else {}
+	var fences := []  # [a, b, bottom, top]; NAN: from the ground
+	for l: Dictionary in drawn:
+		_fence(fences, l["p"], [], [])
+	for l: Dictionary in city.get("walls", []):
+		_fence(fences, l["p"], l.get("b", []), l.get("t", []))
+	for l: Dictionary in city.get("buildings", []):
+		if l.get("p") is Array and l["p"].size() > 5 and l["p"][0] is float:
+			_fence(fences, l["p"] + l["p"].slice(0, 2), [], [])
+	if fences.is_empty():
+		return PackedStringArray(["no fences in the map to check against"])
+	var seen := {}
+	var was := {}
+	for n in range(0, frames + 1, 3):
+		var count := {}
+		for f: Array in figures(n / fps):
+			if f[1] in ["line", "thing"] and not f[2] in ["dog", "boar", "piglet"]:
+				continue
+			count[f[0]] = int(count.get(f[0], 0)) + 1
+			var key := "%s %d" % [f[0], count[f[0]]]
+			var at: Vector3 = (f[3] as Transform3D).origin
+			var from: Vector3 = was.get(key, at)
+			was[key] = at
+			if seen.has(f[0]) or from == at or from.distance_squared_to(at) > 9.0:
+				continue
+			for w: Array in fences:
+				var hit: Variant = Geometry2D.segment_intersects_segment(Vector2(from.x, from.z), Vector2(at.x, at.z), w[0], w[1])
+				if hit == null:
+					continue
+				var low: float = float(_map.call("terrain_height", hit.x, hit.y)) if is_nan(w[2]) else w[2]
+				if at.y > low - 1.0 and at.y < (low + 2.0 if is_nan(w[3]) else w[3]) - 0.3:
+					seen[f[0]] = true
+					out.append("%s goes through a fence, wall or house at %.1f s (%.1f, %.1f)" % [f[0], n / fps, at.x, at.z])
+					break
+	return out
+
+
+## Files the pieces of a map line near the frame's middle as fences.
+func _fence(to: Array, p: Array, low: Array, top: Array) -> void:
+	var mid := Vector2(view[0], view[2])
+	for i in range(0, p.size() - 3, 2):
+		var a := Vector2(p[i], p[i + 1])
+		var b := Vector2(p[i + 2], p[i + 3])
+		if Geometry2D.get_closest_point_to_segment(mid, a, b).distance_to(mid) < 260.0:
+			var j := i / 2
+			to.append([a, b, minf(low[j], low[j + 1]) if low.size() > j + 1 else NAN, maxf(top[j], top[j + 1]) if top.size() > j + 1 else NAN])
 
 
 ## What is not where it was when the loop closes.
@@ -628,7 +760,7 @@ func _picture(p: Vector3) -> Vector2:
 
 static func _touch(a: Array, b: Array) -> bool:
 	# People stand close; what must not meet is a car or a bike and anything else.
-	if not (a[1] in ["car", "bike"] or b[1] in ["car", "bike"]) or "line" in [a[1], b[1]]:
+	if not (a[1] in ["car", "bus", "bike"] or b[1] in ["car", "bus", "bike"]) or "line" in [a[1], b[1]]:
 		return false
 	var ta: Transform3D = a[3]
 	var tb: Transform3D = b[3]

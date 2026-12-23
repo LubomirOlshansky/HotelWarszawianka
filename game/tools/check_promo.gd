@@ -130,9 +130,17 @@ func _video_rigs() -> void:
 	m.free()
 
 
+## Flat ground with one fence along z = 0.
+class FencedCity extends Node:
+	var data := {"lines": [{"p": [-20.0, 0.0, 20.0, 0.0]}], "walls": [], "buildings": []}
+
+	func terrain_height(_x: float, _z: float) -> float:
+		return 0.0
+
+
 ## Every still-shot reel (data/still_reels/*.json): the loop closes, every figure has a place, and no store
 ## build carries it. What touches or pops up needs the real map (heights, a way over a bridge
-## and one under it): a take prints it; here a made-up car shows that the look-out for pops works.
+## and one under it): a take prints it; here a made-up car and dog show that the look-outs work.
 func _still_reels() -> void:
 	var dir := "res://data/still_reels/"
 	var files := DirAccess.get_files_at(dir)
@@ -158,6 +166,18 @@ func _still_reels() -> void:
 		var pops: PackedStringArray = rig.call("pops")
 		_expect(pops.is_empty() == (stay == 6.0), "a parked car that stays until %.0f s and drives off at 6 s: %s" % [stay, pops])
 		rig.free()
+	# A dog that runs through a fence is caught, one that stays on its side is not.
+	for z: float in [0.0, 8.0]:
+		var rig: Node3D = (load("res://scripts/still_reel.gd") as GDScript).new()
+		var city := FencedCity.new()
+		root.add_child(rig)
+		rig.call("setup", {"frames": 300, "fps": 30, "view": [0, 0, 0, 0, -30, 100], "cast": [],
+				"roads": {"run": {"pts": [0, z - 5.0, 0, 0, z + 5.0, 0]}},
+				"movers": [{"id": "dog", "mesh": "dog", "road": "run", "start": 0, "speed": [[0, 4]]}]}, city)
+		var through: PackedStringArray = rig.call("crossings")
+		_expect(through.is_empty() == (z == 8.0), "a dog's run round z %.0f past a fence at z 0: %s" % [z, through])
+		rig.free()
+		city.free()
 	var presets := FileAccess.get_file_as_string("res://export_presets.cfg")
 	for line in presets.split("\n"):
 		if line.begins_with("exclude_filter="):
