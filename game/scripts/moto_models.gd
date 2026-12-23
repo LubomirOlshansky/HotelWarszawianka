@@ -46,13 +46,13 @@ const SPIN := """	if (UV.y > 59.5) {
 """
 
 ## A rider's looks, UV.y marks for the bits traffic.gd's lamps leave free in a bike's alpha (`rider_bits`).
-const RED := RiderModels.CORAL
+const GOLD := RiderModels.MUSTARD
 const DARK_HELMET := Models.LOOK + 6.0
-const RED_HELMET := Models.LOOK + 7.0
+const GOLD_HELMET := Models.LOOK + 7.0
 const OTHER_COAT := Models.LOOK + 8.0
 const OWN_COAT := Models.NOT_LOOK + 8.0
-## The second jacket: a red one on whichever bike.
-const COAT := Color("#a83a34")
+## The second jacket: burgundy, on whichever bike (a clear red is the player's car).
+const COAT := Color("#7d3140")
 const COAT_BIT := 16 << 8
 
 static var _cache := {}
@@ -92,8 +92,8 @@ static func bike_shapes(rider: bool) -> Array:
 	return _paired(shapes)
 
 
-## A rider's looks from `key`, his own number, as bits of his bike's alpha: a white, dark or red helmet
-## (a third each) and the bike's own jacket or a red one.
+## A rider's looks from `key`, his own number, as bits of his bike's alpha: a white, dark or mustard helmet
+## (a third each) and the bike's own jacket or a burgundy one.
 static func rider_bits(key: int) -> int:
 	var h := hash(key * 7919 + 13)
 	return ([0, 16 << 6, 16 << 7][h % 3] as int) | (COAT_BIT if (h / 100) % 100 < 45 else 0)
@@ -223,7 +223,7 @@ static func _sport(b: Body) -> void:
 	_hull(b, Vector3(0, 0.88, 0.22), [[0.0, 0.0, 0.0], [0.0, 0.12, 0.08, -0.01], [0.34, 0.2, 0.15, 0.01], [0.58, 0.12, 0.08, -0.03], [0.58, 0.0, 0.0]], paint, 0.3)
 	b.block(Transform3D(Basis(Vector3.RIGHT, -0.14), Vector3(0, 0.87, 0.34)), Vector3.ZERO, Vector3(0.26, 0.1, 0.32), dark)
 	_hull(b, Vector3(0, 1.06, 0.95), [[0.0, 0.0, 0.0], [0.0, 0.05, 0.03], [0.4, 0.15, 0.1], [0.6, 0.13, 0.1], [0.6, 0.0, 0.0]], paint, 0.0, -14.0)
-	b.tube(Vector3(0.18, 0.44, 0.34), Vector3(0.22, 0.7, 0.86), 0.07, Models.fin(CHROME))
+	b.prism(Body.along(Vector3(0.2, 0.46, 0.36), Vector3(0.23, 0.66, 0.84)), [[0.0, 0.0, 0.0], [0.0, 0.05, 0.05], [0.12, 0.068, 0.068], [0.5, 0.068, 0.068], [0.5, 0.0, 0.0]], Models.fin(CHROME))
 	_bars(b, 0.27, Vector3(0, 0.93, -0.44), 0.13)
 	_lamp(b, Vector3(0, 0.76, -0.9), Vector2(0.09, 0.035), Models.fin(Models.HEADLIGHT, Models.HEAD_LAMP))
 	_lamp(b, Vector3(0, 1.0, 0.92), Vector2(0.08, 0.03), Models.fin(Models.TAIL, Models.TAIL_LAMP), true)
@@ -263,7 +263,7 @@ static func _cruiser(b: Body) -> void:
 static func _rider(b: Body, kind: int) -> void:
 	var hips: Vector3 = [Vector3(0, 0.89, 0.12), Vector3(0, 0.89, 0.13), Vector3(0, 0.98, 0.27), Vector3(0, 0.83, 0.12)][kind]
 	var lean: float = [-14.0, -17.0, -58.0, 3.0][kind]
-	var foot: Vector3 = [Vector3(0.12, 0.41, -0.2), Vector3(0.12, 0.41, -0.16), Vector3(0.2, 0.47, 0.36), Vector3(0.24, 0.47, -0.52)][kind]
+	var foot: Vector3 = [Vector3(0.12, 0.41, -0.2), Vector3(0.12, 0.41, -0.16), Vector3(0.24, 0.47, 0.36), Vector3(0.24, 0.47, -0.52)][kind]
 	var hand: Vector3 = [Vector3(0.28, 1.06, -0.45), Vector3(0.28, 1.06, -0.45), Vector3(0.225, 0.95, -0.4), Vector3(0.39, 1.37, -0.3)][kind]
 	var coat: Array = [Models.fin(Color("#c9b48f")), Models.fin(TEAL), Models.fin(Color.WHITE, Models.PAINT), Models.fin(LEATHER)][kind]
 	var trousers := Models.fin(LEATHER if kind == SCIGACZ else JEANS)
@@ -272,13 +272,13 @@ static func _rider(b: Body, kind: int) -> void:
 	var skin := Models.fin(RiderModels.SKIN)
 	var pelvis := Transform3D(Basis(Vector3.RIGHT, deg_to_rad(lean * 0.4)), hips)
 	var chest := Transform3D(Basis(Vector3.RIGHT, deg_to_rad(lean)), hips)
-	# Two jackets, the bike's own and the look's red one. A delivery rider keeps his firm's.
+	# Two jackets, the bike's own and the look's burgundy one. A delivery rider keeps his firm's.
 	var coats := [coat] if kind == DOSTAWA else [[coat[0], Vector2(coat[1].x, OWN_COAT)], Models.fin(COAT, Models.FIXED, OTHER_COAT)]
 	for s: float in [-1.0, 1.0]:
 		var mirror := Vector3(s, 1, 1)
 		var hip := pelvis * Vector3(s * 0.09, 0, 0)
 		var ankle := foot * mirror
-		var knee := RiderModels._joint(hip, ankle, RiderModels.THIGH, RiderModels.SHIN, Vector3(s * 0.12, 0.6, -1.0))
+		var knee := RiderModels._joint(hip, ankle, RiderModels.THIGH, RiderModels.SHIN, Vector3(s * (0.75 if kind == SCIGACZ else 0.12), 0.6, -1.0))
 		RiderModels._leg(b, hip, knee, ankle, trousers, trousers, 1.14)
 		RiderModels._shoe(b, ankle, 0.0 if kind != SCIGACZ else 0.35, boots)
 		var sh := chest * Vector3(s * 0.24, 0.43, 0.0)
@@ -299,7 +299,7 @@ static func _rider(b: Body, kind: int) -> void:
 	if kind == SCIGACZ:
 		_full_face(b, top, Models.fin(HELMET), Models.fin(Models.GLASS))
 		_full_face(b, RiderModels.over(top, 0.0), Models.fin(INK, Models.FIXED, DARK_HELMET), [])
-		_full_face(b, RiderModels.over(top, 0.0), Models.fin(RED, Models.FIXED, RED_HELMET), [])
+		_full_face(b, RiderModels.over(top, 0.0), Models.fin(GOLD, Models.FIXED, GOLD_HELMET), [])
 	else:
 		_open_helmets(b, top, kind != CHOPPER)
 	if kind == CHOPPER:
@@ -312,14 +312,14 @@ static func _rider(b: Body, kind: int) -> void:
 static func _open_helmet(b: Body, top: Transform3D, f: Array, peak: bool) -> void:
 	RiderModels._dome(b, top * Transform3D(Basis.from_scale(Vector3.ONE * 1.08), Vector3(0, 0.2, 0.006)), f)
 	if peak:
-		b.block(top, Vector3(0, 0.215, -0.16), Vector3(0.18, 0.025, 0.1), Models.fin(INK))
+		b.block(top, Vector3(0, 0.205, -0.155), Vector3(0.18, 0.03, 0.13), Models.fin(INK))
 
 
-## White, or the look's dark or red one over it.
+## White, or the look's dark or mustard one over it.
 static func _open_helmets(b: Body, top: Transform3D, peak: bool) -> void:
 	_open_helmet(b, top, Models.fin(HELMET), peak)
 	_open_helmet(b, RiderModels.over(top, 0.0), Models.fin(INK, Models.FIXED, DARK_HELMET), false)
-	_open_helmet(b, RiderModels.over(top, 0.0), Models.fin(RED, Models.FIXED, RED_HELMET), false)
+	_open_helmet(b, RiderModels.over(top, 0.0), Models.fin(GOLD, Models.FIXED, GOLD_HELMET), false)
 
 
 static func _full_face(b: Body, top: Transform3D, f: Array, glass: Array) -> void:

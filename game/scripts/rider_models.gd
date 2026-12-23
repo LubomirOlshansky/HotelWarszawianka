@@ -243,6 +243,32 @@ class Body:
 				if float(rings[i + 1][1]) >= 0.0005:
 					_tri(xf, [pos[i][j], pos[i + 1][j], pos[i + 1][k]], up, f, true)
 
+	## A limb from `a` over its joint `j` to `c`: two square blocks that share one mitred ring at the joint,
+	## so a bent knee or elbow neither gapes nor crosses itself. `from` and `to` are [how far on along the
+	## bone, half x, half z], `mid` the joint's halves; `cap` closes the start.
+	func limb(a: Vector3, j: Vector3, c: Vector3, from: Array, mid: Array, to: Array, upper: Array, lower: Array, cap := false) -> void:
+		var d1 := (j - a).normalized()
+		var d2 := (c - j).normalized()
+		var frame := along(a, j).basis
+		var bend := Basis(Quaternion(d1, d2)) * frame
+		var m := (d1 + d2).normalized()
+		var rows: Array = [[], [], []]
+		for q: Vector2 in [Vector2(1, 1), Vector2(-1, 1), Vector2(-1, -1), Vector2(1, -1)]:
+			rows[0].append(a + d1 * float(from[0]) + frame.x * q.x * float(from[1]) + frame.z * q.y * float(from[2]))
+			var off := frame.x * q.x * float(mid[0]) + frame.z * q.y * float(mid[1])
+			rows[1].append(j + off - d1 * (off.dot(m) / maxf(d1.dot(m), 0.66)))
+			rows[2].append(c + d2 * float(to[0]) + bend.x * q.x * float(to[1]) + bend.z * q.y * float(to[2]))
+		var up: Array[Vector3] = [Vector3.UP, Vector3.UP, Vector3.UP]
+		if cap:
+			_tri(Transform3D.IDENTITY, [rows[0][1], rows[0][0], rows[0][3]], up, upper, true)
+			_tri(Transform3D.IDENTITY, [rows[0][1], rows[0][3], rows[0][2]], up, upper, true)
+		for i in 2:
+			for k in 4:
+				var n := (k + 1) % 4
+				var f := upper if i == 0 else lower
+				_tri(Transform3D.IDENTITY, [rows[i][k], rows[i][n], rows[i + 1][k]], up, f, true)
+				_tri(Transform3D.IDENTITY, [rows[i][n], rows[i + 1][n], rows[i + 1][k]], up, f, true)
+
 	func ball(xf: Transform3D, r: Vector3, n: int, f: Array, from := -90.0, to := 90.0) -> void:
 		var m := maxi(n / 2, 3)
 		var rings: Array = []
@@ -328,13 +354,10 @@ static func _look(colour: Color, bit: int, with := true, part := Models.FIXED) -
 	return Models.fin(colour, part, (Models.LOOK if with else Models.NOT_LOOK) + bit)
 
 
-## A leg by its joints: a block for the thigh, one for the calf.
+## A leg by its joints: a block for the thigh, one for the calf, one knee between them.
 static func _leg(b: Body, hip: Vector3, knee: Vector3, ankle: Vector3, thigh: Array, calf: Array, fat := 1.0) -> void:
 	fat *= BOLD
-	var l := hip.distance_to(knee)
-	b.prism(Body.along(hip, knee), [[0.02, 0.074 * fat, 0.086 * fat], [l + 0.03, 0.058 * fat, 0.066 * fat]], thigh)
-	l = knee.distance_to(ankle)
-	b.prism(Body.along(knee, ankle), [[-0.03, 0.057 * fat, 0.065 * fat], [l + 0.03, 0.044 * fat, 0.05 * fat]], calf)
+	b.limb(hip, knee, ankle, [0.02, 0.074 * fat, 0.086 * fat], [0.058 * fat, 0.066 * fat], [0.03, 0.044 * fat, 0.05 * fat], thigh, calf)
 
 
 ## A big shoe at the ankle, its toe pitched `pitch` down (radians).
@@ -346,26 +369,20 @@ static func _shoe(b: Body, ankle: Vector3, pitch: float, colour: Array) -> void:
 ## An arm by its joints: a sleeve down to `share` of the upper arm (over 0.9: to the wrist), and a hand.
 static func _arm(b: Body, sh: Vector3, el: Vector3, wr: Vector3, sleeve: Array, share: float, skin: Array, glove: Array, fat := 1.0) -> void:
 	fat *= BOLD
-	var l := sh.distance_to(el)
-	var xf := Body.along(sh, el)
 	var long := share > 0.9
-	b.prism(xf, [[-0.06, 0.0, 0.0], [-0.06, 0.056 * fat, 0.06 * fat], [l + 0.02 if long else l * share, 0.054 * fat, 0.058 * fat]], sleeve)
-	if not long:
-		b.prism(xf, [[0.0, 0.042 * fat, 0.045 * fat], [l + 0.02, 0.042 * fat, 0.045 * fat]], skin)
-	l = el.distance_to(wr)
-	xf = Body.along(el, wr)
-	var w := (0.05 if long else 0.042) * fat
-	b.prism(xf, [[-0.03, w, w * 1.05], [l, w * 0.84, w * 0.9]], sleeve if long else skin)
+	if long:
+		b.limb(sh, el, wr, [-0.04, 0.056 * fat, 0.06 * fat], [0.053 * fat, 0.057 * fat], [0.0, 0.042 * fat, 0.046 * fat], sleeve, sleeve, true)
+	else:
+		b.prism(Body.along(sh, el), [[-0.04, 0.0, 0.0], [-0.04, 0.056 * fat, 0.06 * fat], [sh.distance_to(el) * share, 0.054 * fat, 0.058 * fat]], sleeve)
+		b.limb(sh, el, wr, [0.0, 0.042 * fat, 0.045 * fat], [0.042 * fat, 0.045 * fat], [0.0, 0.036 * fat, 0.039 * fat], skin, skin)
 	if not glove.is_empty():
-		b.prism(xf, [[l - 0.02, 0.036, 0.048], [l + 0.09, 0.034, 0.044], [l + 0.09, 0.0, 0.0]], glove)
+		var l := el.distance_to(wr)
+		b.prism(Body.along(el, wr), [[l - 0.02, 0.036, 0.048], [l + 0.09, 0.034, 0.044], [l + 0.09, 0.0, 0.0]], glove)
 
 
-## A long sleeve over a bare arm, elbow to wrist and shoulder to elbow.
+## A long sleeve over a bare arm.
 static func _sleeve(b: Body, sh: Vector3, el: Vector3, wr: Vector3, f: Array) -> void:
-	var l := sh.distance_to(el)
-	b.prism(Body.along(sh, el), [[l * 0.4, 0.06, 0.064], [l + 0.03, 0.057, 0.061]], f)
-	l = el.distance_to(wr)
-	b.prism(Body.along(el, wr), [[-0.035, 0.057, 0.06], [l * 0.95, 0.05, 0.053]], f)
+	b.limb(sh, el, wr, [sh.distance_to(el) * 0.4, 0.06, 0.064], [0.058, 0.062], [-0.01, 0.05, 0.053], f, f)
 
 
 ## The head sits a little down into the neck and is drawn a quarter larger than life, as the game's
@@ -382,7 +399,7 @@ static func _head(b: Body, xf: Transform3D, skin: Array) -> void:
 
 ## A block of hair over the skull, lower behind.
 static func _hair(b: Body, xf: Transform3D, f: Array) -> void:
-	b.prism(xf * Transform3D(Basis(Vector3.RIGHT, 0.3), Vector3(0, 0.205, 0.008)), [[-0.03, 0.0, 0.0], [-0.03, 0.1, 0.116], [0.055, 0.1, 0.114], [0.105, 0.074, 0.088], [0.105, 0.0, 0.0]], f, 0.3)
+	b.prism(xf * Transform3D(Basis(Vector3.RIGHT, 0.32), Vector3(0, 0.206, 0.009)), [[-0.03, 0.0, 0.0], [-0.03, 0.1, 0.116], [0.055, 0.1, 0.114], [0.105, 0.074, 0.088], [0.105, 0.0, 0.0]], f, 0.3)
 
 
 ## A knitted hat, a rolled edge round it.
@@ -447,7 +464,7 @@ static func _runner(b: Body, k: int) -> void:
 		_leg(b, hip, knee, ankle, skin, _look(SKIN, Run.TIGHTS, false))
 		# Tights to the ankle, or loose shorts to the middle of the thigh.
 		_leg(b, hip, knee, ankle, _look(INK, Run.TIGHTS), _look(INK, Run.TIGHTS), 1.06)
-		b.prism(Body.along(hip, knee), [[0.03, 0.092, 0.11], [0.24, 0.112, 0.13]], Models.fin(Color.WHITE, Models.TROUSERS))
+		b.prism(Body.along(hip, knee), [[0.03, 0.09, 0.075, 0.02], [0.12, 0.1, 0.115, 0.0], [0.24, 0.112, 0.13]], Models.fin(Color.WHITE, Models.TROUSERS))
 		_shoe(b, ankle, deg_to_rad(q[2]) - kn * 0.75, _look(Color("#ff5a3c"), Run.TEAL, false))
 		_shoe(b, ankle, deg_to_rad(q[2]) - kn * 0.75, _look(Color("#2fa8a0"), Run.TEAL))
 		# The arm swings against its own leg, the elbow bent square.
@@ -459,10 +476,10 @@ static func _runner(b: Body, k: int) -> void:
 		_arm(b, sh, el, wr, _look(Color.WHITE, Run.VEST, false, Models.PAINT), 0.52, skin, skin)
 		_sleeve(b, sh, el, wr, _look(Color.WHITE, Run.LONG, true, Models.PAINT))
 	b.prism(pelvis, [[-0.1, 0.0, 0.0], [-0.1, 0.15, 0.11], [0.03, 0.16, 0.118]], Models.fin(Color.WHITE, Models.TROUSERS))
-	b.prism(chest, _trunk(0.5), Models.fin(Color.WHITE, Models.PAINT), 0.3)
-	b.prism(chest, [[0.22, 0.186, 0.135], [0.34, 0.212, 0.142]], _look(WHITE, Run.BAND), 0.3)
+	b.prism(chest, _trunk(0.5, 1.22), Models.fin(Color.WHITE, Models.PAINT), 0.3)
+	b.prism(chest, [[0.22, 0.186, 0.163], [0.34, 0.212, 0.17]], _look(WHITE, Run.BAND), 0.3)
 	# A race number on the chest.
-	b.block(chest, Vector3(0, 0.27, -0.136), Vector3(0.22, 0.16, 0.02), _look(WHITE, Run.BIB))
+	b.block(chest, Vector3(0, 0.27, -0.162), Vector3(0.22, 0.16, 0.02), _look(WHITE, Run.BIB))
 	var head := Transform3D(Basis(Vector3.RIGHT, deg_to_rad(-3.0)), chest * Vector3(0, 0.5, 0.0))
 	_head(b, head, skin)
 	var top := skull(head)
@@ -635,6 +652,10 @@ static func _city(b: Body, k: int) -> void:
 	b.prism(Transform3D(Basis.IDENTITY, Vector3(0, 0.98, -0.6)), [[-0.12, 0.0, 0.0], [-0.12, 0.13, 0.09], [0.12, 0.19, 0.14], [0.12, 0.17, 0.12], [-0.06, 0.0, 0.0]], _look(Color("#8a7a5c"), City.STEP))
 	_drive(b, bb, k)
 	_saddle(b, seat + Vector3(0, 0.025, 0), dark, 1.35)
+	# The carrier's stays down to the hub.
+	b.block(Transform3D.IDENTITY, rear, Vector3(0.13, 0.07, 0.07), dark)
+	for x: float in [-1.0, 1.0]:
+		b.tube(Vector3(x * 0.065, 0.74, 0.72), rear + Vector3(x * 0.065, 0, 0), 0.018, dark, 3)
 	_cargo(b, bb, low, turn)
 	# The rider sits up, elbows soft.
 	var hips := Transform3D(Basis(Vector3.RIGHT, deg_to_rad(-4.0)), Vector3(0, 0.985, 0.25))

@@ -154,7 +154,7 @@ static func _person(b: Body, pose: int, k: int, extras := true) -> void:
 	RiderModels._pack(b, chest, Models.fin(Color("#3f5f6b"), Models.FIXED, Models.LOOK + Models.LOOK_PACK))
 	# Long hair down the back.
 	var hair := Models.fin(RiderModels.BROWN, Models.FIXED, Models.LOOK + Models.LOOK_LONG_HAIR)
-	b.prism(top * Transform3D(Basis(Vector3.RIGHT, 0.12), Vector3(0, -0.05, 0.08)), [[0.0, 0.0, 0.0], [0.0, 0.075, 0.035], [0.27, 0.1, 0.055]], hair)
+	b.prism(top * Transform3D(Basis(Vector3.RIGHT, 0.12), Vector3(0, -0.05, 0.08)), [[0.0, 0.0, 0.0], [0.0, 0.075, 0.035], [0.31, 0.098, 0.06]], hair)
 	if extras:
 		_extras(b, chest, top)
 	# A coat's skirt to the knees; over the lap it is only a hem.
@@ -168,7 +168,7 @@ static func _person(b: Body, pose: int, k: int, extras := true) -> void:
 ## What only walkers wear: fair hair, a cap or a beanie, a scarf (models.gd person_look; a crowd has no looks).
 static func _extras(b: Body, chest: Transform3D, top: Transform3D) -> void:
 	var blond := Models.fin(RiderModels.BLOND, Models.FIXED, Models.LOOK + Models.LOOK_FAIR_LONG)
-	b.prism(top * Transform3D(Basis(Vector3.RIGHT, 0.12), Vector3(0, -0.055, 0.082)), [[0.0, 0.0, 0.0], [0.0, 0.082, 0.042], [0.27, 0.107, 0.062]], blond)
+	b.prism(top * Transform3D(Basis(Vector3.RIGHT, 0.12), Vector3(0, -0.055, 0.082)), [[0.0, 0.0, 0.0], [0.0, 0.082, 0.042], [0.32, 0.105, 0.067]], blond)
 	RiderModels._hair(b, RiderModels.over(top, 0.0), blond)
 	RiderModels._hair(b, RiderModels.over(top, 0.0), Models.fin(RiderModels.BLOND, Models.FIXED, Models.LOOK + Models.LOOK_FAIR))
 	RiderModels._cap(b, RiderModels.over(top, 0.0), Models.fin(RiderModels.DENIM, Models.FIXED, Models.LOOK + Models.LOOK_CAP))
@@ -233,7 +233,7 @@ static func _courier(pose: int, k: int) -> Models.Shape:
 	RiderModels._hair(b, top, Models.fin(RiderModels.BROWN))
 	RiderModels._dome(b, top * Transform3D(Basis.IDENTITY, Vector3(0, 0.215, 0.004)), Models.fin(CREAM))
 	# The big food box on his back: magenta, a cream band and a dark lid.
-	var box := chest * Transform3D(Basis(Vector3.RIGHT, 0.1), Vector3(0, 0.34, 0.36))
+	var box := chest * Transform3D(Basis(Vector3.RIGHT, 0.1), Vector3(0, 0.22, 0.375))
 	b.block(box, Vector3.ZERO, Vector3(0.5, 0.48, 0.44), jacket)
 	b.block(box, Vector3(0, 0.255, 0), Vector3(0.53, 0.05, 0.47), Models.fin(Color("#8f2a5d")))
 	b.block(box, Vector3(0, -0.02, 0), Vector3(0.52, 0.13, 0.46), Models.fin(CREAM))
