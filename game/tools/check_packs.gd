@@ -18,6 +18,7 @@ extends SceneTree
 ## Prints "check_packs: OK (...)" or the problems (exit 1).
 ##   godot --headless --path game --quit-after 20000 --script res://tools/check_packs.gd -- --nosave [--verbose]
 
+const RiderModels := preload("res://scripts/film_rider_models.gd")
 const Packs := preload("res://scripts/packs.gd")
 const CityLife := preload("res://scripts/city_life.gd")
 const Storefronts := preload("res://scripts/storefronts.gd")
@@ -347,6 +348,7 @@ func _check_node(data: Dictionary, digest: PackedStringArray) -> void:
 				near += int(o["n"])
 		_expect(bool(c["near"]) and mm.visible_instance_count == near, "%s at the view: %d drawn (want %d)" % [c["id"], mm.visible_instance_count, near])
 		_expect(int(c["n"]) == int(c["max"]), "%s has %d out with --packs-now (want %d)" % [c["id"], c["n"], c["max"]])
+	await _check_film(p)
 	# At a rave: its booth shown, the DJ and the dancers drawn; the others' booths hidden if far.
 	var r0: Dictionary = p.raves[0]
 	eye = r0["at"]
@@ -377,6 +379,39 @@ func _check_node(data: Dictionary, digest: PackedStringArray) -> void:
 	map.queue_free()
 	dlg.queue_free()
 	await process_frame
+
+
+class FilmHost extends Node3D:
+	var packs: Packs
+
+
+## --film-riders (videos only): off without the flag, and on it draws every member near the view at his
+## own place in place of the box figures, with a shader that still has the lines it builds on.
+func _check_film(p: Packs) -> void:
+	_expect(p._run_mmi.layers == 1 and p._ride_mmi.layers == 1, "the clubs are hidden without --film-riders")
+	var shader := (preload("res://shaders/actor.gdshader") as Shader).code
+	_expect(shader.count(RiderModels.SHADER_UNIFORM) == 1 and shader.count(RiderModels.SHADER_BRANCH) == 1,
+			"actor.gdshader no longer has the lines film_rider_models.gd adds its gait to")
+	_expect(RiderModels.material().shader.code.contains("gait > 0.0"), "the film figures' shader has no gait")
+	var host := FilmHost.new()
+	host.packs = p
+	root.add_child(host)
+	var film := preload("res://scripts/film_riders.gd").make(host, host)
+	await process_frame
+	await process_frame
+	for q: Array in [["runner", "run"], ["roadie", "ride"]]:
+		var want := 0
+		for c: Dictionary in p.clubs:
+			if bool(c["near"]) and str(c["kind"]) == q[1] and not (c["route"] as Dictionary).is_empty():
+				want += int(c["n"])
+		var got: int = film._sets[q[0]][3]
+		_expect(got == want, "--film-riders draws %d of the %d in the %s clubs" % [got, want, q[1]])
+		var mesh: ArrayMesh = (film._sets[q[0]][0] as MultiMesh).mesh
+		_expect(mesh.get_surface_count() == 1 and mesh.surface_get_format(0) & Mesh.ARRAY_FORMAT_CUSTOM2 != 0, "the film %s lacks its four key poses" % q[0])
+	_expect(p._run_mmi.layers == 0 and p._ride_mmi.layers == 0, "--film-riders draws the box figures too")
+	host.free()
+	p._run_mmi.layers = 1
+	p._ride_mmi.layers = 1
 
 
 ## Real scheduling on a straight road with a parallel footpath.

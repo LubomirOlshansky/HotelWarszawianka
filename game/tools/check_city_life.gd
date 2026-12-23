@@ -59,9 +59,10 @@ var _summary := {}
 ## Stands in for pedestrians.gd where the guests are handed over.
 class FakeWalkers extends Node3D:
 	var guests := PackedFloat32Array()
+	var guest_filter := Callable()
 
 	func take_guests(buf: PackedFloat32Array) -> void:
-		guests = buf
+		guests = guest_filter.call(buf) if guest_filter.is_valid() else buf
 
 	func guest_transform(slot: int) -> Transform3D:
 		var i := slot * 16
@@ -1043,6 +1044,7 @@ func _check_city(nb: Notebook, data: Dictionary) -> void:
 		_expect(int(life.get("_shown")) & CityLife.ARM_BIT != 0, "the armchair man isn't among the shown guests")
 		_expect(int(life.met_armchair) > met0, "the car beside the armchair man wasn't counted")
 		_check_armchair_guest_slots(life, fake)
+		_check_film(life, fake)
 		# Not his day, not forced: gone.
 		life.armchair_flag = false
 		var off_day := 0
@@ -1119,6 +1121,36 @@ func _check_armchair_guest_slots(life: CityLife, fake: FakeWalkers) -> void:
 	var arm_pose := life.armchair_pose()
 	var arm_transform := Transform3D(Basis(Vector3.UP, arm_pose[1]), arm_pose[0])
 	_expect(fake.guest_transform(life._arm_slot).is_equal_approx(arm_transform), "the armchair man keeps his own guest transform")
+
+
+class FilmHost extends Node3D:
+	var life: Node
+
+
+## --film-riders (videos only): the lone runners leave the walkers' guests for the film's own, where they
+## are; everyone else stays a guest; the bikes are drawn once, each where it was.
+func _check_film(life: CityLife, fake: FakeWalkers) -> void:
+	var host := FilmHost.new()
+	host.life = life
+	root.add_child(host)
+	var film := preload("res://scripts/film_riders.gd").make(host, host)
+	film._process(CityLife.MOVE_TICK)  # sets the filter
+	film._process(CityLife.MOVE_TICK)
+	var dogs := life._dogs.size()
+	_expect(film._sets["runner"][3] >= life._runners.size(), "--film-riders draws %d of %d lone runners" % [film._sets["runner"][3], life._runners.size()])
+	for i in life._runners.size():
+		_expect(fake.guest_transform(dogs + i).basis.x == Vector3.ZERO, "lone runner %d is drawn twice" % i)
+		var buf: PackedFloat32Array = film._sets["runner"][2]
+		_expect(Vector3(buf[i * 16 + 3], buf[i * 16 + 7], buf[i * 16 + 11]).distance_to(life._runners[i].p3) < 0.5, "film runner %d is not where he runs" % i)
+	for i in dogs:
+		_expect(fake.guest_transform(i).basis.x != Vector3.ZERO, "--film-riders took dog walker %d" % i)
+	_expect(film._sets["city"][3] == (life._bike_mm.visible_instance_count if life._bike_mmi.visible else 0), "--film-riders lost a bike")
+	_expect(life._bike_mmi.layers == 0, "--film-riders draws the box bikes too")
+	host.free()
+	fake.guest_filter = Callable()
+	life._bike_mmi.layers = 1
+	life._scoot_mmi.layers = 1
+	life._full = true
 
 
 ## Pace the club on its route, with the same ratio between game hours and real seconds as play.
