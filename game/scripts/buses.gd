@@ -186,6 +186,7 @@ func setup(data: Dictionary) -> void:
 	if p.size() >= 2:
 		_palm = Vector2(float(p[0]), float(p[1]))
 	bays = hub_bays(graph)
+	graph.streets_changed.connect(func() -> void: _dist_cache.clear())
 	if data.has("shelters"):
 		add_shelters(data["shelters"])
 	if map != null and map.get("_shared") is Dictionary:

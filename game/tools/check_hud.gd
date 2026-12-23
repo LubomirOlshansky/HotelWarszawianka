@@ -1730,7 +1730,10 @@ func _check_screen(screen: Vector2i) -> int:
 					hud.show_card("URATOWANI", "Cali i zdrowi: Szpital Praski.\nCzas 2:10 z 3:40 · punkty +1210 (razem 1210) · +97 zł",
 							PackedStringArray(["NEXT CALL", "FREE ROAM"]), Color("#56d68a"), false, "Rescued",
 							"Safe and sound at the hospital: time, score and pay above.")
+					# The widest thing saved for (garage.gd `goal_text`) in the money's place.
+					hud.goal_text = func() -> String: return "Mruczek 3999/4000"
 					hud.set_wallet(12442, 1274, 97)
+					hud.goal_text = Callable()
 				"rescue, host, egg":
 					hud.show_status("DO SZPITALA · Samodzielny Szpital Kliniczny im. prof. Witolda Orłowskiego", "2:31", "640 m",
 							"Pacjent na pokładzie: do zielonego światła", 0.3, Color("#ffc23a"), "", {}, "Patient on board: head for the green beacon")
@@ -3146,6 +3149,8 @@ func _check_garage(vp: SubViewport, hud: CanvasLayer, tag: String) -> int:
 		if pick == "tyres" and states == 10:
 			w.tune = {"tyres": 3, "engine": 1}  # maxed
 			w.nitro = true
+		if pick == "paszat":
+			g.save_for(pick)  # its button takes the pin off, the others put it on
 		g.card.pick_item(pick)
 		await process_frame
 		await process_frame
@@ -3154,6 +3159,10 @@ func _check_garage(vp: SubViewport, hud: CanvasLayer, tag: String) -> int:
 		var card2: Rect2 = rects2["card"]
 		if not safe.grow(0.5).encloses(card2):
 			problems.append("%s: the card %s sticks out of the safe area %s" % [where2, _pts(card2, pt), _pts(safe, pt)])
+		# A dear car's "what is missing" once pushed the panel wider, away from under the finger.
+		var row_w: float = g.card._action.custom_minimum_size.x + g.card._leave.custom_minimum_size.x + 8.0 * pt
+		if g.item_rule_now(pick) == "short" and row_w > g.card._inner * pt + 1.0:
+			problems.append("%s: the two buttons are wider than the panel (%.0f pt)" % [where2, row_w / pt])
 		var names2 := rects2.keys()
 		names2.erase("card")
 		for a in names2.size():
