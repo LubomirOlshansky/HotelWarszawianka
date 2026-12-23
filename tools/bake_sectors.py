@@ -361,7 +361,8 @@ SITE_AREAS = [
     (-2215.0, -2592.0, -2020.0, -2468.0),   # Słomińskiego 5 and 7 (unnamed in OSM; muranow.gd S7_BOX, S5_BOX)
     (-1250.0, -2490.0, -1047.0, -2355.0),   # PWPW's unnamed ranges and reception (old_town.gd _find_pwpw)
     (-1360.0, -262.0, -1275.0, -225.0),     # Próżna's two south tenements (landmarks.gd _find_prozna, F's photos 2026-11-08)
-    (-1345.0, -1790.0, -1200.0, -1690.0),   # Sąd Najwyższy's colonnade (landmarks.gd SN_BOX: unnamed OSM columns)
+    (-1345.0, -1812.0, -1200.0, -1690.0),   # Sąd Najwyższy: its wings, columns and beams (unnamed in OSM; sad_najwyzszy.gd)
+    (-1400.0, -1785.0, -1335.0, -1728.0),   # and the IPN wing with the bridge over the street
     (-270.0, -1510.0, -20.0, -1260.0),      # the boulevards' bar pavilions (landmarks.gd BULWAR_PAW_BOX)
     (1015.0, -1845.0, 1152.0, -1714.0),     # Pasaż Targowa 33A's podium and the flats it keeps (unnamed in OSM; praga.gd TG_PODIUM_AT)
     (300.0, 995.0, 335.0, 1025.0),          # Stary Dom Poselski's east drum (unnamed in OSM; ujazdow.gd _find_stary_dom_poselski reads it by height)
@@ -427,6 +428,7 @@ SITE_AREAS = [
     (-2316.0, 234.0, -2278.0, 270.0),       # and its food hall (unnamed in OSM)
     (-2410.0, 160.0, -2345.0, 265.0),       # Prosta 28's tower, annex and wings (unnamed in OSM; landmarks.gd P28_BOX)
     (430.0, -580.0, 470.0, -540.0),         # Wybrzeże Kościuszkowskie 41, the power company's L-block (unnamed in OSM; landmarks.gd _find_eon41)
+    (385.0, -660.0, 435.0, -590.0),         # Flisac's two parts and Wybrzeże Kościuszkowskie 43 (unnamed in OSM; landmarks.gd _find_flisac, _find_wk43)
     (470.0, -515.0, 520.0, -455.0),         # the Academy of Fine Arts' school and new wing (unnamed in OSM; landmarks.gd _find_asp37)
     # behind the Eastern Wall (landmarks.gd _find_behind): the 75 m tower and the four 1960s
     # slabs, unnamed in OSM, found by the outline under TOWER75_AT and SLAB_AT (their bboxes)

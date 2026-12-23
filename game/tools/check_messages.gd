@@ -591,6 +591,23 @@ func _check_notes(hud: Hud, b: Bubbles) -> void:
 	hud.clear_all()
 
 
+## The search's bar empties by about 0.002 a frame: it must be drawn again as it adds up (it stood full
+## for the whole search until 2026-12-23).
+func _check_slow_bar(hud: Hud) -> void:
+	var draws := [0]
+	var count := func() -> void: draws[0] += 1
+	hud.police_pill("SZUKAJĄ CIĘ", "SEARCHING", 1.0, 2)
+	await process_frame
+	await process_frame
+	hud._police_gap.draw.connect(count)
+	for k in 12:
+		hud.police_pill("SZUKAJĄ CIĘ", "SEARCHING", 1.0 - 0.002 * k, 2)
+		await process_frame
+	hud._police_gap.draw.disconnect(count)
+	_expect(draws[0] >= 3, "the police search's bar was drawn %d times while it emptied by 0.022" % draws[0])
+	hud.police_pill("", "")
+
+
 func _check_hud() -> void:
 	var vp := SubViewport.new()
 	vp.size = Vector2i(2532, 1170)
@@ -604,6 +621,7 @@ func _check_hud() -> void:
 	hud.add_speech(b)
 	hud.chatter = b.chatter
 	await process_frame
+	await _check_slow_bar(hud)
 	hud.process_mode = Node.PROCESS_MODE_DISABLED  # the check moves the clocks itself
 	b.process_mode = Node.PROCESS_MODE_DISABLED
 	var pt: float = hud.pt

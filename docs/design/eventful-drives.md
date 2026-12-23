@@ -8,7 +8,7 @@ Research and measurements: [docs/research/2026-12-22-eventful-drives.md](../rese
 This plan picks and orders work from [chases-and-living-street.md](chases-and-living-street.md)
 (phases 2, 4, 6) and [street-encounters.md](street-encounters.md), and adds the police pursuit, the
 motorcade and the tram trouble. A Codex Sol review checked it against the code on 22 Dec (section 8).
-**Status: F approved pack 1 in this order on 22 Dec. Steps 1 and 2 are built** (measured in section 5). Packs 2 and 3 wait for F.
+**Status: F approved pack 1 in this order on 22 Dec. Steps 1, 2 and 3 are built** (measured in section 5). Packs 2 and 3 wait for F.
 
 ## 1. F's list against the game today
 
@@ -98,6 +98,12 @@ Hoża, Wilcza and Poznańska is free). A kind rests five minutes, so one kind ad
 short drive: the way to 1 a minute on Hoża is a second and third kind beside the kerb (steps 3 and 4).
 Two things later scenes should copy: they wait until the driver has them in sight past the roofs
 (`follow_camera.gd` `shows`), and a kind that finds no second lane hands its turn to one that needs none.
+
+**After step 3** (the police stop a scooter rider, the city guard clamps a car; the same 11 Hoża drives):
+Hoża 0.64 -> 1.00 moments a minute at every hour of the day, longest quiet 90 -> 59 s, no kind twice in a
+drive; Marszałkowska 1.00 -> 1.20 on one drive of five minutes; Powiśle stays at 1.00. Only one kind is
+searched for in a tick, so the worst search did not grow (1.31 ms). Hoża has no mapped parked cars, so
+the clamp brings its own from the traffic pool, parked wholly on the pavement and in no lane.
 
 The arithmetic: one moment a minute with a five-minute memory needs at least five kinds a side street can
 host. Pack 1 gives Hoża seven (parcels, scooter stop, clamp, dog, queue, dig, Elka); if a third fail to

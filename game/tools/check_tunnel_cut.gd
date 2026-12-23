@@ -10,6 +10,7 @@ extends SceneTree
 ## 2. The car up on the street over the same points: no chords (the ground stays whole).
 ## 3. Open streets: no chords.
 ## 4. The ground FAR m to the side of a tunnel never opens (the cut keeps to the corridor).
+## 5. The game's tunnel update sets the parked material's cut uniforms on entry and closes it on exit.
 ##
 ## Prints `check_tunnel_cut: OK` or the failures and exit 1. ~10 s.
 ##   godot --headless --path game --script res://tools/check_tunnel_cut.gd [-- --verbose]
@@ -36,6 +37,7 @@ const OPEN := [
 
 
 func _initialize() -> void:
+	await process_frame
 	var verbose := "--verbose" in OS.get_cmdline_user_args()
 	var map: Node3D = MapBuilder.new()
 	root.add_child(map)
@@ -50,6 +52,7 @@ func _initialize() -> void:
 
 	var samples := 0
 	var pieces := 0
+	var cut_sample := Vector3.INF
 	for d: Dictionary in map._tunnels:
 		var pts: PackedVector2Array = d["pts"]
 		var hs: PackedFloat32Array = d["h"]
@@ -68,6 +71,9 @@ func _initialize() -> void:
 				if chords.is_empty():
 					fails.append("%s: the car in the tunnel gets no cut" % where)
 					continue
+				if cut_sample == Vector3.INF and map.tunnel_cut_chords(
+						p.x, p.y, map.terrain_height(p.x, p.y), REACH + PAST, CHORDS).is_empty():
+					cut_sample = Vector3(p.x, floor_y, p.y)
 				if _across(chords, p) >= 0.0:
 					fails.append("%s: the car stands outside its cut's corridor" % where)
 				for v in views:
@@ -98,6 +104,10 @@ func _initialize() -> void:
 	print("  %d samples in %d tunnel pieces under the ground (min %d)" % [samples, pieces, PIECE_MIN])
 	if samples < PIECE_MIN:
 		fails.append("only %d tunnel samples (min %d)" % [samples, PIECE_MIN])
+	if cut_sample == Vector3.INF:
+		fails.append("parked material: no sample with a tunnel below an open street")
+	else:
+		_parked_cut(map, cut_sample, fails)
 
 	for s: Array in OPEN:
 		var x := float(s[0])
@@ -119,6 +129,30 @@ func _initialize() -> void:
 	if fails.is_empty():
 		print("check_tunnel_cut: OK")
 	quit(0 if fails.is_empty() else 1)
+
+
+func _parked_cut(map: Node3D, pos: Vector3, fails: Array[String]) -> void:
+	var game: Node = load("res://scripts/main.gd").new()
+	map._make_shared()
+	var paint: ShaderMaterial = map._shared["car_paint"]
+	game.map = map
+	game.building_mat = map.building_material
+	var camera := Camera3D.new()
+	camera.size = REACH / game.TUNNEL_CUT_SIZE
+	camera.rotation_degrees = Vector3(-PITCH, 35.0, 0.0)
+	root.add_child(camera)
+	game.cam = camera
+	var chords: Array = map.tunnel_cut_chords(pos.x, pos.z, pos.y, REACH + PAST, CHORDS)
+	if not game._update_tunnel_cut(pos) or paint.get_shader_parameter("tunnel_cut") != Vector4(pos.x, pos.z, REACH, chords[2]) \
+			or paint.get_shader_parameter("tunnel_view") != -camera.global_transform.basis.z \
+			or paint.get_shader_parameter("tunnel_seg") != chords[0] \
+			or paint.get_shader_parameter("tunnel_reach") != chords[1]:
+		fails.append("parked material: cut uniforms did not follow tunnel entry")
+	pos.y = map.terrain_height(pos.x, pos.z)
+	if game._update_tunnel_cut(pos) or paint.get_shader_parameter("tunnel_cut") != Vector4(0.0, 0.0, 0.0, -10000.0):
+		fails.append("parked material: cut stayed open on tunnel exit")
+	game.free()
+	camera.free()
 
 
 ## The shader's tunnel_across: how far `p` lies outside the chords' corridor (< 0 inside).
