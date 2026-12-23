@@ -2932,7 +2932,7 @@ func _build_play_stats() -> void:
 	play_stats.watch({"wallet": wallet, "car": car, "is_flying": func() -> bool: return flying, "activities": activities, "stories": stories,
 			"boot_ms": Boot.title_ms, "title": title, "hud": hud, "hints": hints, "pinned": func() -> bool: return not quest_pin.is_empty(),
 			"police": police, "first10": first10, "tajny": tajny, "districts": districts, "egg_book": egg_book, "napkin": napkin, "garage": garage,
-			"heli": heli, "radio": radio, "boat_race": boat_race, "venues": venues, "streamer": streamer, "panel": hud.settings_panel, "settings": settings, "governor": governor, "save_note": wallet.load_note, "look": func() -> Array: return [Tiers.NAMES[quality], view.stretch_shrink, _cap]})
+			"heli": heli, "radio": radio, "boat_race": boat_race, "venues": venues, "streamer": streamer, "panel": hud.settings_panel, "settings": settings, "fcam": fcam, "governor": governor, "save_note": wallet.load_note, "look": func() -> Array: return [Tiers.NAMES[quality], view.stretch_shrink, _cap]})
 
 
 func _build_first10() -> void:
@@ -6831,7 +6831,7 @@ func _zoom_view(steps: int) -> void:
 	if flying:
 		fcam.heli_view = FollowCamera.heli_step(fcam.heli_view, steps)  # the helicopter's own, this session
 		return
-	base_size = FollowCamera.view_step(base_size, steps)
+	base_size = fcam.ask_zoom(base_size, steps)
 	settings.view = base_size
 	settings.save()
 
@@ -7082,9 +7082,7 @@ func _update_camera(dt: float) -> void:
 		# by zoom_step like the speed zoom, and back out when the car returns.
 		var bike: bool = car.model == "bike"
 		var boating: bool = boat_race != null and boat_race.boating()
-		var from := maxf(base_size, FollowCamera.SHARED_LEAST) if bike or boating or shot.w < 1.0 else base_size
-		var view := from * (CoffeeRun.BIKE_VIEW if bike else 1.0) * shot.w
-		fcam.widens = boating or _phone_bench or flags.bench or flags.probe
+		var view := fcam.start_from(base_size, bike or boating or shot.w < 1.0, boating or _phone_bench or flags.bench or flags.probe) * (CoffeeRun.BIKE_VIEW if bike else 1.0) * shot.w
 		var zoom := fcam.speed_zoom(view, speed, car.top_speed() if bike else car.max_speed * car.top_mult, top_down, dt) if not boat_view else boat_race.v2_zoom(fcam, view, speed, top_down, dt)
 		if boating:
 			var share := boat_race.view_share(speed)  # boat_race.gd: the rings stay readable, flat out it opens up

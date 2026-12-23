@@ -283,6 +283,13 @@ func pitch_now(classic: float) -> float:
 	return classic
 
 
+## The size (m) this frame's car view counts from: the player's zoom `size`, at least SHARED_LEAST when it is
+## `shared` with the bike, a boat or a close shot; `wide` says whether the fixed view widens with speed.
+func start_from(size: float, shared: bool, wide: bool) -> float:
+	widens = wide
+	return maxf(size, SHARED_LEAST) if shared else size
+
+
 ## The see-through window's radius (m) for a view `size` m tall.
 static func window(size: float) -> float:
 	return clampf(size * WINDOW_SHARE, minf(WINDOW_MIN, size * WINDOW_MOST), WINDOW_MAX)
@@ -522,6 +529,17 @@ static func camera_row(view: int, pitch: float) -> int:
 
 ## The view's next height: `size` towards `base` (the zoom: at ZOOM_OUT_RATE both ways) plus
 ## `extra` (the speed zoom, in metres: out at ZOOM_OUT_RATE, in at ZOOM_IN_RATE).
+## The player asked for the car's zoom `steps` away from `size` (`_zoom_view`): the size it is now. A press
+## that found no closer step left is said too, for play_stats.gd (F 2026-12-23: do players want closer still?).
+signal zoomed(from: float, to: float, steps: int)
+
+
+func ask_zoom(size: float, steps: int) -> float:
+	var to := view_step(size, steps)
+	zoomed.emit(size, to, steps)
+	return to
+
+
 ## The follow-camera loop: the zoom step `steps` away from `size` (+1 wider, -1 closer), from the
 ## VIEWS step nearest to `size`; it stays at either end.
 static func view_step(size: float, steps: int) -> float:
