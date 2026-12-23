@@ -452,7 +452,7 @@ func _build_warecka_hotel(site: Dictionary) -> void:
 	# The two long blocks, the lower west end by the square, the green decks.
 	_ubox(0.0, WH_LEN, 0.0, 8.2, foot, top, WH_PINK, M_STONE, WH_GREEN)
 	_ubox(3.0, WH_LEN + 0.2, 8.2, WH_DEEP, foot, top - 0.4, WH_CREAM, M_STONE, WH_GREEN)
-	_ubox(-8.0, 0.0, 2.6, 13.6, foot, g + 26.6, WH_PINK, M_STONE, Color("#8b938f"))
+	_ubox(-6.0, 0.0, 2.6, 13.6, foot, g + 26.6, WH_PINK, M_STONE, Color("#8b938f"))
 	_ubox(0.0, 3.0, 8.2, 15.0, foot, g + 21.0, WH_PINK.darkened(0.08), M_STONE, WH_GREEN)
 	# The dark glass storey over the north block and the strip between the blocks at the east end.
 	_ubox(0.3, WH_LEN - 0.3, 0.3, 6.4, top, g + WH_GLASS_TOP, WH_DARK, M_STONE, WH_GREEN.darkened(0.12))
@@ -514,7 +514,7 @@ func _warecka_hotel_fronts(g: float) -> void:
 	for r in 6:
 		_lbox(1.6, 0.45, 1.3, 0.45, g + 6.0 + 3.1 * r, g + 6.2 + 3.1 * r, WH_PINK)
 	# West end, onto the square: narrow slots and a glass foot.
-	width = kit_front(at.call(-8.0, 2.6), at.call(-8.0, 13.6))
+	width = kit_front(at.call(-6.0, 2.6), at.call(-6.0, 13.6))
 	kit_panes([width * 0.3, width * 0.7], rows, 0.8, 2.0, WH_GLASS)
 	kit_shop_band(0.5, width - 0.5, g + 0.3, g + 4.4, 3.3, WH_GLASS)
 	_mode = M_STONE
@@ -591,10 +591,12 @@ func _build_powstancow_pergola(site: Dictionary) -> void:
 				var foot := _w(u + side * 0.13, v)
 				var head := _w(u + side * 0.8, v)
 				_beam(Vector3(foot.x, g, foot.y), Vector3(head.x, g + PP_CLEAR + 0.1, head.y), 0.17, PP_WHITE)
+			_collide(_lrect(Rect2(u - 0.4, v - 0.12, 0.8, 0.24)))
 	# The row of upright fins along the car park's drive, and the green climbing them.
 	for k in 31:
 		var u := 29.2 + k
 		_ubox(u - 0.07, u + 0.07, 38.2, 38.75, g - 0.3, g + 2.7, PP_WHITE)
+	_collide(_lrect(Rect2(29.1, 38.2, 30.2, 0.55)))   # no car gets between them
 	for k in 7:
 		var u := 31.0 + 4.3 * k
 		_ubox(u, u + 1.3, 38.3, 38.65, g, g + 1.5 + 0.35 * (k % 3), Color("#5f8a47") if k % 2 == 0 else Color("#7b9a4e"))

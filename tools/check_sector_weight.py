@@ -165,6 +165,10 @@ fresh bake of main d9c77f9) and s_4_-5 525050 (Kawęczyńska 16A tram depot, +17
 only; nodes and pieces equal main's bake in every sector, so no new draw calls. The two sites' walls,
 windows and roofs join the sector's existing landmark meshes.
 
+2026-12-23, Plac Powstańców Warszawy (PR #1939): s_-2_-1 3974057 (up from 3379554, +18 %) recorded in
+bytes only; nodes and pieces equal main's bake. Fifteen houses with real fronts, the hotel, the bank,
+the pergola and 54 trees join the sector's existing meshes: no new draw calls.
+
 Usage:
   python3 -I tools/check_sector_weight.py              compare (exit 0 OK, 1 heavier/new, 2 no bake)
   python3 -I tools/check_sector_weight.py --record     write the bake's numbers as the new record
