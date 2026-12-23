@@ -31,7 +31,8 @@ sys.path.insert(0, str(ROOT / "tools"))
 import ci_tier  # noqa: E402
 
 # Steps that fail when another one takes the processor from them.
-ALONE: list[str] = []
+# delivery: a scored pick must take under 25 ms, and needs about 20 on a free core.
+ALONE: list[str] = ["delivery"]
 
 
 def order(names: list[str]) -> tuple[list[str], list[str]]:

@@ -23,6 +23,8 @@ signal home_tick
 ## A ticket's action and the exact activity and chapter for a missed call.
 signal next_pressed(kind: String, id: String)
 signal missed_pressed(tag: String, chapter: String)
+## The row of lines nobody could read while driving (hud.gd `_open_history`).
+signal messages_pressed
 
 const Feedback := preload("res://scripts/feedback.gd")
 const Gamepad := preload("res://scripts/gamepad.gd")
@@ -52,6 +54,9 @@ var pt := 1.0
 var safe := Rect2()
 ## The game's clock for the status line (main.gd: {"hour": float}); the device's when unset.
 var local_clock: Callable
+## How many such lines there are, and a panel over the phone that Back closes first (true: it did).
+var unread: Callable
+var over: Callable
 
 var _frame: PanelContainer
 var _body: VBoxContainer
@@ -129,6 +134,12 @@ func resize_safe(area: Rect2) -> void:
 		_place()
 
 
+## The home again with the same facts (its count of unread lines changed).
+func refresh_home() -> void:
+	if visible and _app == "":
+		show_home(_home_model)
+
+
 func close() -> void:
 	if not visible:
 		return
@@ -145,6 +156,8 @@ func back() -> void:
 		return
 	if _feedback_open():
 		_feedback.close()
+	elif over.is_valid() and bool(over.call()):
+		pass
 	elif _app == "":
 		close()
 	else:
@@ -285,6 +298,13 @@ func show_home(model: Dictionary) -> void:
 		var b := _missed_row("missed_" + tag, e)
 		b.pressed.connect(func() -> void: missed_pressed.emit(tag, str(e.get("story", ""))))
 		rows += 1
+	var lines := int(unread.call()) if unread.is_valid() else 0
+	if lines > 0:
+		var words := Rules.words("messages_missed")
+		var b := _button("unread", ["%s · %d" % [words[0], lines], "%s · %d" % [words[1], lines]], UiKit.Kind.SECONDARY)
+		b.pressed.connect(func() -> void: messages_pressed.emit())
+		_body.add_child(b)
+		rows += 1
 	_tile_h = TILE_H_ROWS if rows > 0 else TILE_H
 	var tiles := GridContainer.new()
 	tiles.name = "tiles"
@@ -326,7 +346,8 @@ func _over() -> float:
 ## room, in this order: the app tiles get lower (never under 44 pt; Codex review of the one offer PR 5),
 ## the story SMS keeps two lines, the home bar goes (a tap outside, the phone button or Back puts
 ## the phone away as well), another friend's missed call folds into a named callback in the status
-## row (in the title's place), the SMS keeps one line, and last the next suggestion goes (ZADANIA
+## row (in the title's place), the SMS keeps one line, the unread messages fold into the title's place
+## if it is still free, and last the next suggestion goes (ZADANIA
 ## stays on its tile; work under way never gives way). Recheck the SMS and bar before growing tiles
 ## into the room freed by a later step.
 func _fit_home(tiles: GridContainer, apps: Array, misses: Array) -> void:
@@ -347,10 +368,16 @@ func _fit_home(tiles: GridContainer, apps: Array, misses: Array) -> void:
 		_missed_chip(missed[0] as Button, misses[0])
 	if _over() > 0.0 and sms != null:
 		sms.max_lines_visible = 1
+	var unread_row := _body.get_node_or_null("unread") as Button
+	if _over() > 0.0 and unread_row != null and _body.get_node("status").has_node("title"):
+		unread_row = _unread_chip(unread_row)
 	var nx := _body.get_node_or_null("next_ticket")
 	if _over() > 0.0 and nx != null:
 		_body.remove_child(nx)
 		nx.queue_free()
+	if _over() > 0.0 and unread_row != null:
+		unread_row.get_parent().remove_child(unread_row)
+		unread_row.queue_free()
 	_restore_sms_lines(sms, 2)
 	if bar != null:
 		_body.add_child(bar)
@@ -892,6 +919,23 @@ func _missed_chip(row: Button, entry: Dictionary) -> void:
 	head.queue_free()
 	_body.remove_child(row)
 	row.queue_free()
+
+
+## The crowded home puts the unread messages in the status strip, so a missed radio joke never pushes
+## the next suggestion out of the phone.
+func _unread_chip(row: Button) -> Button:
+	var strip := _body.get_node("status") as HBoxContainer
+	var head := strip.get_node("title")
+	(strip.get_child(0) as Control).size_flags_horizontal = Control.SIZE_SHRINK_BEGIN
+	_body.remove_child(row)
+	row.add_theme_font_size_override("font_size", UiKit.px(UiKit.T_META * Access.text_scale, pt))
+	row.clip_text = true
+	row.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	strip.add_child(row)
+	strip.move_child(row, head.get_index())
+	strip.remove_child(head)
+	head.queue_free()
+	return row
 
 
 ## Screens v3: a missed call: the caller's face, "Nieodebrane: Mati" in red, ODDZWOŃ › on the right.
