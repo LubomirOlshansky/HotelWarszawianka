@@ -642,7 +642,6 @@ func _check_zones(marks, data: Dictionary) -> void:
 				or name in ["Koleje Mazowieckie", "Stacja elektroenergetyczna 110/15 kV „RPZ Warszawa Stadion”"] \
 				or c.distance_to(Vector2(-362.27, -1099.72)) < 0.25 \
 				or c.distance_to(Vector2(-392.17, -1049.55)) < 0.25 \
-				or c.distance_to(Vector2(-417.50, -992.78)) < 0.25 \
 				or c.distance_to(Vector2(-427.88, -923.75)) < 0.25 \
 				or name == "Zarząd Dróg Miejskich" \
 				or (str(bld.get("kind", "")) == "outbuilding" and Rect2(-735, -610, 25, 15).has_point(c))
@@ -1466,12 +1465,14 @@ func _check_zones(marks, data: Dictionary) -> void:
 		Vector2(-407.46, -939.71): "pth_higieniczne",
 		Vector2(-380.54, -928.13): "pth_higieniczne",
 	}
+	# Karowa 20 and 14/16 have their own models (F's Karowa pilot, 2026-12-22).
+	karowa_sources[Vector2(-415.75, -992.10)] = "karowa_14_16"
 	for at: Vector2 in karowa_sources:
 		var key: String = karowa_sources[at]
 		if not marks.replaces(at) or marks.keeps_lod2_roof(at) or _host_at(marks, at, {}).get("key") != key:
 			problems.append("%s: the run or shell at %s is not replaced by its model" % [key, at])
 	for at: Vector2 in [Vector2(-359.72, -1101.39), Vector2(-392.28, -1049.48),
-			Vector2(-415.75, -992.10), Vector2(-426.47, -898.74)]:
+			Vector2(-426.47, -898.74)]:
 		if marks.replaces(at):
 			problems.append("Karowa: the neighbouring LoD2 run at %s would be dropped" % at)
 	if marks.sites.any(func(s: Dictionary) -> bool: return s["key"] == "pf_b764"):
