@@ -10205,6 +10205,13 @@ func _build_surfaces(st) -> void:
 		elif a["k"] == "ballast":
 			# Where a carriageway crosses the tracks they lie in the road's own paving, not on
 			# stones (F, 2026-11-20, the tracks across Rondo de Gaulle'a): cut those out too.
+			var ring := _pts(a["p"])
+			var middle := Vector2.ZERO
+			for p in ring:
+				middle += p / ring.size()
+			if green_track(middle):
+				_layer = L_GREEN
+				style = [COL["grass"], style[1]]
 			for part in _cut_out(_pts(a["p"]), platforms + _carriage_polys(a["p"])):
 				_fill_on_grid(st, part, y, Color(style[0]))
 		else:
@@ -10684,6 +10691,11 @@ const TRAM_RAIL_W := 0.16
 const TRAM_SLEEPER_W := 2.4
 const TRAM_GRAVEL := Color("#958e83")
 const TRAM_XING := Color("#a9a69f")
+## Tram tracks laid in grass: a line along the tracks and how far to each side the bed is green, flush
+## with the rails. Prosta from Żelazna to Rondo Daszyńskiego (aerial photos, 2026-12-23).
+const GREEN_TRACKS := [[[Vector2(-2169.7, 237.3), Vector2(-2254.6, 267.2), Vector2(-2308.7, 285.2), Vector2(-2362.2, 299.3),
+		Vector2(-2430.0, 317.6), Vector2(-2520.3, 347.5), Vector2(-2658.7, 394.2)], 9.0]]
+const TRACK_GRASS := Color("#7d9150")  # a strip along the rails, drier than the bed's grass
 
 
 ## Most Świętokrzyski's median (F's photo SW-1, 2026-11-07): the strip between its carriageways,
@@ -10691,6 +10703,20 @@ const TRAM_XING := Color("#a9a69f")
 ## SW_A; its group's grass medians are drawn as that concrete.
 const SW_A := Vector2(876.0, -1002.7)
 const SW_MEDIAN := Color("#a29e96")
+
+
+## Whether a point of a tram bed lies on a stretch laid in grass (GREEN_TRACKS).
+static func green_track(p: Vector2) -> bool:
+	for g: Array in GREEN_TRACKS:
+		var line: Array = g[0]
+		for i in line.size() - 1:
+			if p.distance_to(Geometry2D.get_closest_point_to_segment(p, line[i], line[i + 1])) < float(g[1]):
+				# Past an end the closest point is the end itself: the green stops square there.
+				var along: Vector2 = line[i + 1] - line[i]
+				var t: float = (p - line[i]).dot(along) / along.length_squared()
+				if (i > 0 or t >= 0.0) and (i < line.size() - 2 or t <= 1.0):
+					return true
+	return false
 
 
 ## Dual-carriageway medians: raised grass, or the tram bed at road level where trams run.
@@ -12371,11 +12397,36 @@ func _build_tram_sleepers(st) -> void:
 		var poly := _pts(t["p"])
 		_dk = int(t.get("dk", -1))
 		for b in t["bed"]:
-			var run := _sub_poly(poly, float(b[0]), float(b[1]))
-			if run.size() >= 2:
-				_strip(st, run, TRAM_SLEEPER_W, Y_ROAD + 0.008, TRAM_GRAVEL, false)
+			# A stretch laid in grass has no sleepers to show: a strip of drier grass instead.
+			for piece: Array in _track_pieces(_sub_poly(poly, float(b[0]), float(b[1]))):
+				_layer = L_GREEN if piece[1] else L_SLEEPERS
+				_strip(st, piece[0], TRAM_SLEEPER_W, Y_ROAD + 0.008, TRACK_GRASS if piece[1] else TRAM_GRAVEL, false)
 	_dk = -1
 	_layer = L_GROUND
+
+
+## A run of track cut where it goes into grass and out of it: [points, green] each, to about a metre.
+func _track_pieces(run: PackedVector2Array) -> Array:
+	var out: Array = []
+	if run.size() < 2:
+		return out
+	var piece := PackedVector2Array([run[0]])
+	var was := green_track(run[0])
+	for i in run.size() - 1:
+		var steps := maxi(1, ceili(run[i].distance_to(run[i + 1])))
+		for k in range(1, steps + 1):
+			var p := run[i].lerp(run[i + 1], float(k) / steps)
+			var now := green_track(p)
+			if now != was:
+				piece.append(p)
+				out.append([piece, was])
+				piece = PackedVector2Array([p])
+				was = now
+			elif k == steps:
+				piece.append(p)
+	if piece.size() >= 2:
+		out.append([piece, was])
+	return out
 
 
 ## Smooth roads loop 7: a road or a footway across a tram bed (`tram_xings`,
