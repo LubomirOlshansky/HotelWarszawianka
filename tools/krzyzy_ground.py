@@ -42,9 +42,11 @@ GREY_PATHS = [(-59.5, 603.9), (-49.9, 676.2)]   # cycle paths by their first poi
 SLAB_SURFACES = [(-120.5, 482.1), (-144.8, 530.2), (-51.3, 676.3), (-56.4, 616.5)]
 RAIL = "low_lawn"
 RAIL_H = 0.4
+RAIL_CLEAR = 0.9     # metres a rail keeps off any lane edge: a bus swings out on the bend
 TRIANGLE_FENCES = [(-182.22, 524.58), (-163.6, 496.3), (-181.77, 510.18)]
-# The monument island's rail, just inside its lawn's edge.
-ISLAND_RAIL = [(-95.5, 651.0), (-97.1, 645.7), (-98.3, 639.2), (-99.7, 630.9), (-100.0, 627.7), (-99.3, 624.6),
+# The monument island's rail, inside the kerb. OSM's lawn edge can't be followed on the west: it lies
+# half a metre over the drawn carriageway, and a rail there stands in the lane (check_drive).
+ISLAND_RAIL = [(-94.5, 650.6), (-95.5, 645.9), (-96.7, 639.4), (-98.1, 631.2), (-98.7, 627.7), (-98.6, 624.6),
                (-97.0, 621.0), (-93.5, 618.4), (-89.0, 617.2), (-84.8, 617.9), (-81.5, 619.7),
                (-78.0, 624.2), (-77.5, 626.4), (-76.6, 634.3), (-75.5, 643.0)]
 LIME = (8.2, 2.25, 2.6)   # top, crown radius, crown base of a lime three summers after planting
@@ -185,6 +187,15 @@ def check(out):
     for line in out.get("lines", []):
         if (line.get(TAG) or (line.get("k") == "fence" and _near(line, TRIANGLE_FENCES))) and line.get("ty") != RAIL:
             return "a knee rail turned back into a tall fence"
+        if line.get(TAG):
+            q = line["p"]
+            for i in range(0, len(q) - 3, 2):
+                steps = max(1, math.ceil(math.dist(q[i:i + 2], q[i + 2:i + 4])))
+                for k in range(steps + 1):
+                    spot = tuple(q[i + a] + (q[i + 2 + a] - q[i + a]) * k / steps for a in (0, 1))
+                    gap, _road = world.lane_gap(spot)
+                    if gap < RAIL_CLEAR:
+                        return f"the island's rail at ({spot[0]:.1f}, {spot[1]:.1f}) is {gap:.1f} m from a lane"
     return None
 
 
