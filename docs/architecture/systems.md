@@ -107,6 +107,7 @@ fails if a script is in neither page, so add a row when you add a file.
 | `landmarks/plac3krzyzy.gd` | St Alexander’s Church and the south island’s gilded columns and Nepomuk statue, built through the shared landmark mesh and night materials. |
 | `landmarks/frascati.gd` | Whole-building landmarks on Frascati and its approach from Wiejska, with the Nullo and Konopnickiej returns and Willa Pniewskiego. |
 | `landmarks/fronts.gd` | Landmark area: the kept skins (SKINS), the street blocks with modelled fronts, the photo fronts and the single houses' fronts. Uses only itself, `shared.gd`, `common.gd` and the kit. |
+| `film_car.gd` | The close-up Bolonez for videos only (`--film-car`, or `make()` in a reel's rig), with its own shader `film_car.gdshader`; no player builds it. Its close-up sheet: `game/tools/film_car_sheet.gd`. |
 | `models.gd` | Meshes of everything that moves (cars, buses, trams, people) and shared materials. |
 | `props.gd`, `park_props_life.gd`, `park_props_play.gd`, `park_props_water.gd` | Box-built props in the actors' material, one surface. |
 | `places.gd` | The owner of the place scripts (2026-11-13): `Places.TABLE` (one row per place: key, script, node, triangle budget, own draw items, optional `--solo` sites), built by main.gd's one `_build_places`, which merges every poured mesh into one MeshInstance3D per 512 m sector (`places_<cx>_<cz>`). No distance range (decisions.md). Checked by `check_place_scripts.gd`. |

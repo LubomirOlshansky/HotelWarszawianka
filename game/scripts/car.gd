@@ -519,6 +519,7 @@ var _pin_at := Vector2.ZERO
 var _last_unstick := -100.0
 var _clock := 0.0
 var _body: Node3D
+var _film: Node3D = null
 ## F 2026-11-27: the TT's active spoiler (models.gd tt_spoiler), up above SPOILER_UP m/s, down
 ## below SPOILER_DOWN (the real one's two speeds, scaled to the game's), sliding in between.
 var _spoiler: MeshInstance3D
@@ -623,6 +624,8 @@ func _apply_brake_lights() -> void:
 	for m in _tails:
 		m.emission_energy_multiplier = energy
 	_night_beams.set_instance_shader_parameter(&"braking", float(brakes_on))
+	if _film != null:
+		_film.set_brake(float(brakes_on))
 
 
 ## Fit the streaks to the current model's rear lamps on the same surface as the fan.
@@ -1811,8 +1814,28 @@ func set_model(id: String) -> void:
 		(_body.get_child(2) as MeshInstance3D).mesh = m[2]
 		_fit_night_beams(m[2])
 		_fit_spoiler(_body)
+		_fit_film()
 	if _neon_pad != null:
 		_neon_pad.visible = neon and model != "bike"  # no underglow under the ROWERILO bike
+
+
+## Videos only (--film-car): film_car.gd's close-up Bolonez over the game's own body, which stays
+## hidden under it and keeps lending the beams and lamps their shapes.
+func _fit_film() -> void:
+	if not Models.film_body and _film == null:
+		return
+	# An exported game leaves film_car.gd out (export_presets.cfg): it films from the project only.
+	var want := Models.film_body and model == "bolonez" and ResourceLoader.exists("res://scripts/film_car.gd")
+	if want and _film == null:
+		_film = (load("res://scripts/film_car.gd") as GDScript).make(paint, paint_glow)
+		_body.add_child(_film)
+	elif not want and _film != null:
+		_film.queue_free()
+		_film = null
+	elif want:
+		_film.set_paint(paint, paint_glow)
+	for i in 3:
+		(_body.get_child(i) as MeshInstance3D).visible = not want
 
 
 func _kind() -> String:
@@ -2278,6 +2301,7 @@ func set_paint(body: Color, stripes: Color, body_glow := HERO_PAINT, stripes_glo
 				Models.fin(stripe, Models.HERO, stripe_glow), _kind(), wing)[0]
 		if _body != null:
 			_fit_spoiler(_body)
+			_fit_film()
 
 
 ## G13b: two flames out of the tail, orange fading to a transparent blue-white tip, drawn like the
