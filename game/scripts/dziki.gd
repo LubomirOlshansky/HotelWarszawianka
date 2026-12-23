@@ -11,14 +11,18 @@ extends Node
 ## squeal. Nobody is hurt and nothing is paid (the tone rule). Walkers near them turn away or hop
 ## aside through pedestrians.gd's `startle` and `leap` (the people's owner keeps how).
 ##
-## Drawn as instances of the city's dog MultiMesh (city_life.gd `set_wild`, the squat dog shape
-## scaled and coloured): no node, material or draw item of its own. The rules are dziki_rules.gd
+## Drawn by one MultiMesh of boar_models.gd's low-poly family (F 2026-12-23), whose shader walks them by
+## the metres each one covers: one draw call while a family is out, none else. The rules are dziki_rules.gd
 ## (checked by check_dziki.gd); this script keeps the state and talks to the owners.
 
 const Rules := preload("res://scripts/dziki_rules.gd")
 const Buses := preload("res://scripts/buses.gd")
 const Tiers := preload("res://scripts/tiers.gd")
+const BoarModels := preload("res://scripts/boar_models.gd")
+const InstanceBuffers := preload("res://scripts/instance_buffers.gd")
+const MapBuilder := preload("res://scripts/map_builder.gd")
 const Weather := preload("res://scripts/weather.gd")
+const CityLife := preload("res://scripts/city_life.gd")
 
 ## OFF none; AUTO by the hour and place; FORCE one at once out of view, whatever the hour; SHOW
 ## (shots) one at once on the path nearest the view, in sight.
@@ -53,6 +57,8 @@ const LAG_T := Vector2(1.6, 2.8)
 const LAG_EVERY := 14.0
 ## The tier's cap on animals when tiers.gd has none.
 const BOARS := 5
+## The most animals the drawing holds (tiers.gd `boars` stays under it).
+const DRAW_MAX := 8
 const BUBBLE := Color("#c9a26b")
 
 ## Set by main.gd before setup().
@@ -72,8 +78,6 @@ var rain: Callable
 var hold: Callable
 ## (p: Vector3, height: float) -> bool: on screen (traffic.gd on_screen).
 var on_screen: Callable
-## (list: Array) -> void: city_life.gd set_wild.
-var draw: Callable
 ## (at: Vector2, r: float) -> int and (at: Vector2, dir: Vector2, r: float) -> int: pedestrians.gd's.
 var startle: Callable
 var leap: Callable
@@ -118,9 +122,10 @@ var _unseen := 0.0
 var _trail := PackedVector3Array()
 var _trail_last := Vector2.INF
 var _pos := PackedVector2Array()
-## The rows handed to `draw` ([at, yaw, scale, coat] per animal), made once per family and
-## updated in place, so drawing allocates nothing per frame.
-var _rows: Array = []
+## The family's MultiMesh and its buffer, written in place: drawing allocates nothing per frame.
+var _mm: MultiMesh
+var _mmi: MultiMeshInstance3D
+var _buf := PackedFloat32Array()
 var _size := PackedFloat32Array()
 var _hop := PackedVector2Array()
 var _hop_t := PackedFloat32Array()
@@ -131,8 +136,8 @@ var _last_focus := Vector3.INF
 var _heard := Vector3.INF
 
 
-## Made and wired by main.gd right after city life (`m` is main): none without city life (it draws
-## the boars) or with --boars=off. It takes city life's load yield first (main.gd's `_build_*`
+## Made and wired by main.gd right after city life (`m` is main): none without city life (its
+## `vehicle`) or with --boars=off. It takes city life's load yield first (main.gd's `_build_*`
 ## lines are a ratchet, so main calls this in the yield's place) and its own at the end.
 static func build(m: Node, data: Dictionary, world: Node3D) -> Node:
 	await LoadYield.tick("_build_city_life")
@@ -154,7 +159,6 @@ static func build(m: Node, data: Dictionary, world: Node3D) -> Node:
 	d.hold = m._guide_on
 	if m.traffic != null:
 		d.on_screen = m.traffic.on_screen
-	d.draw = m.life.set_wild
 	if m.walkers != null:
 		d.startle = m.walkers.startle
 		d.leap = m.walkers.leap
@@ -169,6 +173,7 @@ func setup(data: Dictionary, sites: Array) -> void:
 	_rng.seed = seed_value
 	_cap = clampi(int(Tiers.value(Tiers.level, "boars", BOARS)), 3, 8)
 	add_to_group(Buses.HORN_GROUP)
+	_build_drawing()
 	# Each line's points and box once: every site made them again for the whole city's footways.
 	var parks: Array = []
 	for a: Dictionary in data.get("areas", []):
@@ -335,10 +340,8 @@ func _process(dt: float) -> void:
 			_decide_t = 0.0
 		if out():
 			_move(dt)
-			# Drawn every other frame (at 1-5 m/s a step of a few centimetres, a few pixels at
-			# most), and not at all while the whole family has been out of view for a moment.
-			_draw_flip = not _draw_flip
-			if _draw_flip and _unseen < 0.5:
+			# Not sent while the whole family has been out of view for a moment.
+			if _unseen < 0.5:
 				_draw()
 	spent_usec += Time.get_ticks_usec() - t0
 
@@ -443,12 +446,10 @@ func _start(si: int, f: Vector2, f3: Vector3) -> void:
 		_size = PackedFloat32Array()
 		_hop = PackedVector2Array()
 		_hop_t = PackedFloat32Array()
-		_rows = []
 		for m: Dictionary in _fam:
-			_rows.append([Vector3.ZERO, 0.0, m["scale"], m["coat"]])
 			var tp := Rules.on_trail(_trail, float(m["gap"]))
 			_pos.append(Vector2(tp.x, tp.z) + _side_of(m, 0.0))
-			_size.append((m["scale"] as Vector3).z)
+			_size.append(Rules.bulk(m))
 			_hop.append(Vector2.ZERO)
 			_hop_t.append(0.0)
 		families += 1
@@ -463,16 +464,15 @@ func _retire(why: String) -> void:
 	if _site >= 0:
 		_site_rest[_sites[_site]["id"]] = _age_clock() + SITE_REST
 	_fam = []
-	_rows = []
 	_site = -1
 	_rest = REST
-	if draw.is_valid():
-		draw.call([])
+	if _mmi != null:
+		_mm.visible_instance_count = 0
+		_mmi.visible = false
 
 
 var _clock := 0.0
 var _log_t := 0.0
-var _draw_flip := false
 ## The route's heading at the sow, this frame.
 var _head := Vector2.ZERO
 var _log_us := 0
@@ -687,9 +687,8 @@ func _move(dt: float) -> void:
 		var mv := _pos[i] - last
 		if mv.length() > 0.004:
 			m["yaw"] = lerp_angle(float(m.get("yaw", Rules.yaw_of(mv))), Rules.yaw_of(mv), clampf(dt * 8.0, 0.0, 1.0))
-			m["moving"] = mv.length() / dt
-		else:
-			m["moving"] = 0.0
+		m["moving"] = lerpf(float(m.get("moving", 0.0)), mv.length() / dt, clampf(dt * 10.0, 0.0, 1.0))
+		_stride(m, mv.length(), dt)
 		m["last"] = _pos[i]
 
 
@@ -736,18 +735,59 @@ func _y_at(i: int) -> float:
 	return Rules.on_trail(_trail, float(_fam[i]["gap"])).y
 
 
-## The instances for city_life.gd's dog MultiMesh: [at, yaw, scale, coat, shape]; a trot's bob.
+## One animal's legs and nose: the stride goes on by the metres it moved, so a hoof on the ground stays
+## there; the nose goes down while the family feeds.
+func _stride(m: Dictionary, metres: float, dt: float) -> void:
+	var kind: int = BoarModels.SOW if bool(m["sow"]) else BoarModels.PIGLET
+	var size: float = m["scale"]
+	var pace: float = m["moving"]
+	var still := pace < 0.06
+	var phase: float = m.get("phase", m["tone"])
+	m["phase"] = BoarModels.idle(phase, dt) if still else BoarModels.step(phase, metres, pace, size, kind)
+	var ease_in := clampf(dt * 8.0, 0.0, 1.0)
+	m["gait"] = lerpf(float(m.get("gait", 0.0)), 0.0 if still else BoarModels.gait(pace, size, kind), ease_in)
+	m["nose"] = move_toward(float(m.get("nose", 0.0)), 1.0 if _state == Rules.GRAZE and pace < 0.8 else 0.0, dt * 1.6)
+
+
+func _build_drawing() -> void:
+	_mm = MultiMesh.new()
+	_mm.transform_format = MultiMesh.TRANSFORM_3D
+	_mm.use_custom_data = true
+	InstanceBuffers.prepare(_mm)
+	_mm.mesh = BoarModels.mesh()
+	_mm.instance_count = DRAW_MAX
+	_mm.visible_instance_count = 0
+	_buf.resize(DRAW_MAX * 16)
+	_mmi = MultiMeshInstance3D.new()
+	_mmi.name = "Boars"
+	_mmi.multimesh = _mm
+	_mmi.material_override = BoarModels.material()
+	_mmi.physics_interpolation_mode = Node.PHYSICS_INTERPOLATION_MODE_OFF
+	_mmi.visible = false
+	# Their shadows follow the quality level with the lamps' and signs' (main.gd _apply_extras).
+	_mmi.add_to_group(MapBuilder.SMALL_CASTERS)
+	_mmi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_ON if bool(Tiers.value(Tiers.level, "small_shadows", false)) \
+			else GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	add_child(_mmi)
+
+
 func _draw() -> void:
-	if not draw.is_valid():
+	if _mm == null:
 		return
-	for i in _fam.size():
+	var n := mini(_fam.size(), DRAW_MAX)
+	var box := AABB()
+	for i in n:
 		var m := _fam[i]
-		var mv := float(m.get("moving", 0.0))
-		var bob := absf(sin(_age * (7.0 + mv * 2.0) + float(i) * 1.3)) * minf(mv, 3.0) * 0.025
-		var row: Array = _rows[i]
-		row[0] = Vector3(_pos[i].x, _y_at(i) + bob, _pos[i].y)
-		row[1] = float(m.get("yaw", 0.0))
-	draw.call(_rows)
+		var at := Vector3(_pos[i].x, _y_at(i), _pos[i].y)
+		var sow: bool = m["sow"]
+		var c := BoarModels.custom(BoarModels.SOW if sow else BoarModels.PIGLET, float(m.get("phase", 0.0)), float(m.get("gait", 0.0)),
+				smoothstep(0.0, 1.0, float(m.get("nose", 0.0))), bool(m["extra"]), float(m["tone"]))
+		CityLife.put(_buf, i, at, float(m.get("yaw", 0.0)), Vector3.ONE * float(m["scale"]), c, c.a)
+		box = AABB(at, Vector3.ZERO) if i == 0 else box.expand(at)
+	_mm.visible_instance_count = n
+	InstanceBuffers.send(_mm.get_rid(), _buf)
+	_mm.custom_aabb = box.grow(2.0)
+	_mmi.visible = n > 0
 
 
 # --- tests -----------------------------------------------------------------------------------------

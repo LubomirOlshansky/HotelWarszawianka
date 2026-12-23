@@ -12,7 +12,7 @@ extends SceneTree
 ##      away from the horn; a car driven through it touches one, which hops aside (no animal stays
 ##      inside the car), and nothing breaks; the walkers' calls are made while it is seen; a jump of
 ##      the view takes the family away and clears the drawing;
-##   3. city_life.gd `set_wild`: the boars come on top of the dogs' slots and go with an empty list;
+##   3. boar_models.gd's mesh and walk: light, the shader's numbers the script's, no hoof that slides;
 ##   4. the data: dziki.json's sites have unique ids, weights over 0, reach 50-300 m; the lines
 ##      group `dziki` has Polish and English lines for "see", "horn" and "hit", under 70 characters.
 ## Prints "check_dziki: OK (...)" or the problems (exit 1).
@@ -20,7 +20,7 @@ extends SceneTree
 
 const Rules := preload("res://scripts/dziki_rules.gd")
 const Dziki := preload("res://scripts/dziki.gd")
-const CityLife := preload("res://scripts/city_life.gd")
+const BoarModels := preload("res://scripts/boar_models.gd")
 const Fakes := preload("res://tools/fakes.gd")
 
 var problems: Array[String] = []
@@ -37,10 +37,10 @@ class FlatMap extends Fakes.FlatMap:
 func _initialize() -> void:
 	_rules()
 	await _owner()
-	_wild()
+	_model()
 	_data()
 	if problems.is_empty():
-		print("check_dziki: OK (rules, owner on a fake park: %s, set_wild, data)" % _summary)
+		print("check_dziki: OK (rules, owner on a fake park: %s, the model's walk, data)" % _summary)
 		quit(0)
 	else:
 		for p in problems:
@@ -68,7 +68,7 @@ func _rules() -> void:
 			for i in range(2, fam.size()):
 				_expect(float(fam[i]["gap"]) > float(fam[i - 1]["gap"]), "young %d is not behind the one before" % i)
 			for i in range(1, fam.size()):
-				_expect((fam[i]["scale"] as Vector3).z < (fam[0]["scale"] as Vector3).z, "a young one as long as the sow")
+				_expect(Rules.bulk(fam[i]) < Rules.bulk(fam[0]), "a young one as long as the sow")
 	# The car.
 	_expect(Rules.threat(Vector2(10, 0), Vector2.ZERO, Vector2(6, 0)) == 2, "a car closing at 6 m/s from 10 m does not scare")
 	_expect(Rules.threat(Vector2(4, 0), Vector2.ZERO, Vector2(0, 4)) == 2, "a car passing 4 m away at 14 km/h does not scare")
@@ -114,7 +114,6 @@ func _owner() -> void:
 	var car := [Vector3(0, 0, 120), Vector3.ZERO]
 	var fly := [false]
 	var held := [false]
-	var drawn := [[]]
 	var walker_calls := [0]
 	d.map = FlatMap.new()
 	d.mode = Dziki.FORCE
@@ -123,7 +122,6 @@ func _owner() -> void:
 	d.hold = func() -> bool: return held[0]
 	d.look = func() -> int: return 3
 	d.on_screen = func(p: Vector3, _h: float) -> bool: return Vector2(p.x, p.z).distance_to(Vector2(focus[0].x, focus[0].z)) < 40.0
-	d.draw = func(list: Array) -> void: drawn[0] = list
 	d.startle = func(_at: Vector2, _r: float) -> int:
 		walker_calls[0] += 1
 		return 0
@@ -161,12 +159,9 @@ func _owner() -> void:
 	_expect(worst < 3.5, "an animal left the paths by %.1f m" % worst)
 	_expect(spread < Rules.TRAIL_N * Rules.TRAIL_STEP + 3.0, "the family split by %.1f m" % spread)
 	_expect(d.out(), "the family went while the view was on it")
-	_expect(drawn[0].size() == d.animals().size(), "%d drawn for %d animals" % [drawn[0].size(), d.animals().size()])
+	_expect(d._mm.visible_instance_count == d.animals().size(), "%d drawn for %d animals" % [d._mm.visible_instance_count, d.animals().size()])
+	_expect(d._mm.custom_aabb.has_point(d.animals()[0] + Vector3(0, 0.5, 0)), "the family is outside the box it is drawn in")
 	_expect(walker_calls[0] > 0, "the walkers were never asked")
-	# Drawing reuses one list (no per-frame allocation): the same Array from draw to draw.
-	var first: Array = drawn[0]
-	_step(d, 0.2)
-	_expect(d.out() and is_same(first, drawn[0]), "drawing made a new list")
 	if not d.out():
 		d.queue_free()
 		return
@@ -210,7 +205,7 @@ func _owner() -> void:
 	focus[0] = Vector3(900, 0, 900)
 	_step(d, 0.2)
 	_expect(not d.out(), "a view jump kept the family")
-	_expect(drawn[0].is_empty(), "the drawing was not cleared")
+	_expect(not d._mmi.visible, "the drawing was not cleared")
 	# Quiet (not forced): taking off or the guide holding the city sends an unseen family away,
 	# and none starts meanwhile.
 	focus[0] = Vector3(0, 0, 120)
@@ -221,7 +216,7 @@ func _owner() -> void:
 	d.mode = Dziki.AUTO
 	fly[0] = true
 	_step(d, 0.5)
-	_expect(not d.out() and drawn[0].is_empty(), "flying kept an unseen family")
+	_expect(not d.out() and not d._mmi.visible, "flying kept an unseen family")
 	d._rest = 0.0
 	_step(d, 3.0)
 	_expect(not d.out(), "a family started while flying")
@@ -243,54 +238,38 @@ func _step(d: Node, seconds: float) -> void:
 		t += 0.05
 
 
-func _wild() -> void:
-	var life := CityLife.new()
-	life._build_drawing()
-	var mm: MultiMesh = life._dog_mm
-	_expect(mm.instance_count == CityLife.DOG_CAP + CityLife.WILD_MAX, "the dog MultiMesh has no wild slots")
-	var list: Array = []
-	for k in 5:
-		list.append([Vector3(k, 0, 0), 0.0, Rules.SOW_SCALE, Rules.SOW_COAT])
-	life.set_wild(list)
-	_expect(mm.visible_instance_count == 5, "set_wild drew %d, not 5" % mm.visible_instance_count)
-	var many: Array = []
-	for k in 20:
-		many.append([Vector3(k, 0, 0), 0.0, Rules.PIGLET_SCALE, Rules.PIGLET_COATS[0]])
-	life.set_wild(many)
-	_expect(mm.visible_instance_count == CityLife.WILD_MAX, "set_wild went over WILD_MAX")
-	life.set_wild([])
-	_expect(mm.visible_instance_count == 0, "an empty set_wild left %d" % mm.visible_instance_count)
-	_expect(not life._dog_mmi.visible, "an empty set_wild with no dogs left the Dogs node on")
-	# A boar-only view: the box is the boars' own, not the (empty) dogs' box at the origin.
-	var far: Array = [[Vector3(500, 2, 300), 0.0, Rules.SOW_SCALE, Rules.SOW_COAT],
-		[Vector3(504, 2, 303), 0.0, Rules.PIGLET_SCALE, Rules.PIGLET_COATS[0]]]
-	life.set_wild(far)
-	var box: AABB = mm.custom_aabb
-	_expect(box.has_point(Vector3(500, 2.5, 300)) and box.has_point(Vector3(504, 2.5, 303)),
-		"a boar-only view's box %s misses the boars" % str(box))
-	_expect(not box.has_point(Vector3(0, 0.5, 0)), "a boar-only view's box %s still holds the origin" % str(box))
-	_expect(life._dog_mmi.visible, "boars alone did not show the Dogs node")
-	# With dogs: the boars go after the dogs' rows, never over them, and the box holds both.
-	life.set_wild([])
-	for k in 2:
-		CityLife.put(life._dog_buf, k, Vector3(-200 + k, 0, -100), 0.0, Vector3.ONE, Color.WHITE, CityLife.LONG)
-	var dogs := life._dog_buf.slice(0, 32)
-	life._wild0 = 2
-	life._dbox = AABB(Vector3(-200, 0, -100), Vector3(1, 0, 0))
-	life.set_wild(far)
-	_expect(mm.visible_instance_count == 4, "dogs + boars drew %d, not 4" % mm.visible_instance_count)
-	_expect(life._dog_buf.slice(0, 32) == dogs, "set_wild wrote over the dogs' rows")
-	box = mm.custom_aabb
-	_expect(box.has_point(Vector3(-200, 0.5, -100)) and box.has_point(Vector3(504, 2.5, 303)),
-		"the dogs + boars box %s misses one of them" % str(box))
-	# The dogs' own step write after the boars (as _step_dogs does) leaves the boars' rows.
-	var boars := life._dog_buf.slice(32, 64)
-	CityLife.put(life._dog_buf, 1, Vector3(-190, 0, -100), 1.0, Vector3.ONE, Color.RED, CityLife.LONG)
-	_expect(life._dog_buf.slice(32, 64) == boars, "a dog's step write touched the boars' rows")
-	# The family leaves: the dogs stay, the boars go.
-	life.set_wild([])
-	_expect(mm.visible_instance_count == 2 and life._dog_mmi.visible, "the boars leaving took the dogs too")
-	life.free()
+## The model and its walk: one light mesh, the numbers the shader and boar_models.gd both keep, and a stride as
+## long as the ground a hoof covers while it is down (else the hooves slide).
+func _model() -> void:
+	var mesh := BoarModels.mesh()
+	var tris := mesh.surface_get_array_index_len(0) / 3
+	_expect(tris > 300 and tris <= 900, "the boar mesh has %d triangles" % tris)
+	var arrays := mesh.surface_get_arrays(0)
+	for uv: Vector2 in arrays[Mesh.ARRAY_TEX_UV]:
+		_expect(uv.y >= 0.0 and uv.y <= float(BoarModels.TUSK), "a vertex on no bone (%.1f)" % uv.y)
+	var code := FileAccess.get_file_as_string("res://shaders/boar.gdshader")
+	var number := RegEx.create_from_string("-?\\d+\\.\\d+")
+	var told: Array[float] = []
+	for line in ["LEG[2]", "HIP_Z[2]", "JOINT[2]", "REACH"]:
+		var from := code.find("const", code.find(" " + line) - 12)
+		for hit in number.search_all(code.substr(from, code.find(";", from) - from)):
+			told.append(float(hit.get_string()))
+	var a: Array = BoarModels.RIG[0]
+	var b: Array = BoarModels.RIG[1]
+	var want := [a[0], a[1], a[2], b[0], b[1], b[2], a[3], a[4], b[3], b[4], a[5], a[6], a[7], a[8], b[5], b[6], b[7], b[8], BoarModels.REACH]
+	_expect(told.size() == want.size(), "boar.gdshader keeps %d rig numbers, not %d" % [told.size(), want.size()])
+	for k in mini(told.size(), want.size()):
+		_expect(is_equal_approx(told[k], want[k]), "rig number %d is %f in the shader and %f in boar_models.gd" % [k, told[k], want[k]])
+	_expect(code.contains("mix(mix(0.66, 0.46, trot), 0.32, run)"), "the shader's time on the ground is not boar_models.gd stride's")
+	for g: Array in [[1.0, 0.66], [2.0, 0.46], [3.0, 0.32]]:
+		var slide := BoarModels.stride(g[0], 1.5, 0) * float(g[1]) - BoarModels.REACH * float(a[0]) * 1.5
+		_expect(absf(slide) < 0.001, "a hoof slides %.3f m a step at gait %.0f" % [slide, g[0]])
+	# A stand, a walk, a trot and a run in that order as it goes faster.
+	var last := -1.0
+	for v: float in [0.0, 1.0, 2.6, 5.2]:
+		var g := BoarModels.gait(v, Rules.SOW_SCALE, 0)
+		_expect(g > last, "a sow at %.1f m/s has the gait %.2f" % [v, g])
+		last = g
 
 
 func _data() -> void:

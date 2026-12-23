@@ -51,17 +51,15 @@ const RATE := [0.06, 0.4, 0.5, 0.45]
 const WINTER_RATE := 0.7
 const RAIN_RATE := 0.65
 
-## The family's looks: a dark bristly sow, striped light-brown piglets (warchlaki) in summer, browner
-## half-grown young in winter. The scale is on the city's squat dog shape (city_life.gd dog_mesh):
-## 0.30 x 0.50 x 0.64 m, so the sow is ~0.7 m wide, 1.1 m high, 1.9 m long: half again a real
-## boar, so she reads at the driving zoom on a phone (the first shots at life size were a few
-## pixels, the size of a walker's head; the city's dogs are drawn 1.35x too).
-const SOW_COAT := Color("#4a3426")
-const SOW_SCALE := Vector3(2.4, 2.2, 2.9)
-const PIGLET_COATS := [Color("#b07f52"), Color("#a7774f"), Color("#bd8a5a")]
-const YOUNG_WINTER_COATS := [Color("#6b4a33"), Color("#74503a"), Color("#5f412d")]
-const PIGLET_SCALE := Vector3(1.25, 1.15, 1.5)
-const YOUNG_WINTER_SCALE := Vector3(1.6, 1.5, 2.0)
+## The family's looks (boar_models.gd): a dark sow, striped light-brown piglets (warchlaki) in summer, plain
+## browner half-grown young in winter. Half again a real boar (the sow 1.1 m tall, 1.9 m long), so she reads
+## at the driving zoom on a phone: at life size they were a few pixels (the city's dogs are drawn 1.35x too).
+const SOW_SCALE := 1.25
+const PIGLET_SCALE := 1.35
+const YOUNG_WINTER_SCALE := 1.8
+## How long the models are at scale 1 (m), the sow and a young one, and the length KEEP_APART is for.
+const LONG := [1.5, 0.66]
+const LENGTH_UNIT := 0.64
 
 ## The fewest young; the most is the tier's cap less the sow.
 const MIN_YOUNG := 2
@@ -76,21 +74,25 @@ static func rate(look: int, winter: bool, rain: float) -> float:
 
 
 ## A new family for the tier's cap (animals in all): the sow first, then the young. Each member is
-## {sow, scale, coat, gap (m along the trail behind the sow), side (m), speed (its own spread)}.
+## {sow, scale, extra (stripes), tone (0..1 of the coat), gap (m along the trail behind the sow), side (m), speed (its own spread)}.
 static func family(rng: RandomNumberGenerator, cap: int, winter: bool) -> Array[Dictionary]:
 	var out: Array[Dictionary] = []
-	out.append({"sow": true, "scale": SOW_SCALE, "coat": SOW_COAT, "gap": 0.0, "side": 0.0, "speed": 1.0})
+	out.append({"sow": true, "scale": SOW_SCALE, "extra": false, "tone": rng.randf(), "gap": 0.0, "side": 0.0, "speed": 1.0})
 	var most := maxi(MIN_YOUNG, cap - 1)
 	var n := rng.randi_range(MIN_YOUNG, most)
-	var coats: Array = YOUNG_WINTER_COATS if winter else PIGLET_COATS
-	var sc: Vector3 = YOUNG_WINTER_SCALE if winter else PIGLET_SCALE
+	var sc: float = YOUNG_WINTER_SCALE if winter else PIGLET_SCALE
 	var gap := GAP * 1.5  # the sow is long: the first one keeps more
 	for k in n:
 		var size := rng.randf_range(0.92, 1.08)
-		out.append({"sow": false, "scale": sc * size, "coat": coats[k % coats.size()], "gap": gap,
+		out.append({"sow": false, "scale": sc * size, "extra": not winter, "tone": rng.randf(), "gap": gap,
 				"side": rng.randf_range(-SIDE, SIDE), "speed": rng.randf_range(0.92, 1.1)})
 		gap += GAP * rng.randf_range(0.85, 1.2)
 	return out
+
+
+## An animal's size for `apart`: its length over LENGTH_UNIT.
+static func bulk(m: Dictionary) -> float:
+	return float(m["scale"]) * float(LONG[0 if bool(m["sow"]) else 1]) / LENGTH_UNIT
 
 
 ## How scared the family should be of the car at `car` (ground plane) moving `vel` (m/s): 0 calm,
@@ -146,7 +148,7 @@ static func arrive(pos: Vector2, target: Vector2, top: float, dt: float) -> Vect
 	return pos + d / dist * step
 
 
-## A push that keeps animal i at least KEEP_APART from the others (`pos` all, the scale's z as size).
+## A push that keeps animal i at least KEEP_APART from the others (`pos` all, `bulk` as size).
 static func apart(pos: PackedVector2Array, i: int, size: PackedFloat32Array) -> Vector2:
 	var push := Vector2.ZERO
 	for j in pos.size():

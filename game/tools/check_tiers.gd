@@ -643,11 +643,11 @@ func _gd_files(dir: String, out: Array[String]) -> void:
 
 
 ## Wild boars (dziki.gd, 2026-12-20): the family's cap by level (Low 3, Medium 4, High the
-## owner's default 5, Ultra and Max 7), all inside the Dogs MultiMesh's 8 wild slots.
+## owner's default 5, Ultra and Max 7), all inside dziki.gd's DRAW_MAX of 8.
 func _check_boars() -> void:
 	var want := {Tiers.LOW: 3, Tiers.MEDIUM: 4, Tiers.HIGH: 5, Tiers.ULTRA: 7, Tiers.EXPERIMENTAL: 7}
 	for q: int in want:
 		var got := int(Tiers.value(q, "boars", 5))
 		if got != want[q] or got > 8:
-			problems.append("%s: boars %d, wanted %d (at most 8, city_life WILD_MAX)" % [Tiers.NAMES[q], got, want[q]])
+			problems.append("%s: boars %d, wanted %d (at most 8, dziki.gd DRAW_MAX)" % [Tiers.NAMES[q], got, want[q]])
 	print("boars: family caps by level checked")

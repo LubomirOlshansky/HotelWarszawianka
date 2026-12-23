@@ -49,7 +49,7 @@ pedestrians.gd  walkers on footways in one MultiMesh, plus fixed "slots" other s
      │   ├─ boulevard_life.gd  the Vistula steps' life: police/Straż patrol with a dog, walkers, queues, scooters (closed-form poses)
      │   ├─ norblin_life.gd    Fabryka Norblina's strollers (closed-form poses) and the plan its gardens' guests sit by (crowds.gd kind `bar`)
      │   ├─ kladka_life.gd     the footbridge's walkers, cyclists, scooters (closed-form poses on the bridge's line)
-     │   └─ dziki.gd           wild boar families on the parks' footpaths (dusk, night), drawn in city_life's dog MultiMesh (`set_wild`); rules in dziki_rules.gd
+     │   └─ dziki.gd           wild boar families on the parks' footpaths (dusk, night), drawn and walked by boar_models.gd and boar.gdshader; rules in dziki_rules.gd
      ├─ packs.gd         running clubs, cycling packs and coffee raves
      ├─ fans.gd          football fans on match evenings
      └─ wellness.gd      sound healing, yoga and other park circles
@@ -379,8 +379,10 @@ traffic Driver because the campus paths are not in the lane graph.
   sow and her young, tiers.gd `boars` 3-7) on the park footpaths round the sites of
   `game/data/dziki.json` (found at load inside the map's park areas, cut under decks and by the
   water); the young follow the sow's trail; the car closing in or the horn (HORN_GROUP) sends them
-  off, a touch makes one hop aside (no damage, no reward). Instances at the end of city_life.gd's
-  dog MultiMesh (`set_wild`, WILD_MAX on top of DOG_CAP): +0 draw items of its own. Walkers react
+  off, a touch makes one hop aside (no damage, no reward). One MultiMesh of `boar_models.gd`'s
+  low-poly family (sow, tusked boar, piglet in one 786-triangle mesh); `boar.gdshader` moves the legs from
+  the metres walked in the custom data, so no hoof slides: +1 draw call while a family is out (and one in
+  the shadow pass from High up), none else. The still-shot reels draw the same mesh. Walkers react
   through pedestrians.gd `startle` and `leap`; lines `dziki` (`say_ambient`); sounds `boar_grunt`,
   `boar_squeal`. Checked by `check_dziki` (verify step `dziki`).
 - **Reactions** go through bubbles and the chatter budget (`say_reaction`, `say_ambient`), never a
