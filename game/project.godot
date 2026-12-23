@@ -45,6 +45,10 @@ pointing/emulate_touch_from_mouse=true
 
 common/physics_interpolation=true
 
+[threading]
+
+worker_pool/max_threads=1
+
 [rendering]
 
 renderer/rendering_method="mobile"
