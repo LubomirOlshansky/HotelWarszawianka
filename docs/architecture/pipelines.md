@@ -66,6 +66,11 @@ sectors/weights.json                   (each sector's nodes, pieces, bytes)
   stale until `python3 -I tools/race_cuts.py --classify` is re-run on top (intended: a cut must
   never be trusted against footways it was not checked on). Map-bake PRs add that step.
 
+- Turn gaps (2026-12-22): `game/data/turn_gaps.json` lists where a police chaser may cross the
+  strip between an avenue's carriageways without touching anything that stands there. Run
+  `python3 -I tools/bake_turn_gaps.py` after any change of centrum.json (~4 s); verify step
+  `turngaps` fails while it is stale, and the game leaves out a place that no longer fits.
+
 ### 1b. A landmark from Blender (trial, 2026-11-13: the Palace only)
 
 `tools/blender/pkin.py` builds the Palace in Blender from the same plan as `_build_palace` and

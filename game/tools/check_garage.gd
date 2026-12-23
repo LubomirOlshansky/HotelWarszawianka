@@ -36,7 +36,7 @@ const Upgrades := preload("res://scripts/upgrades.gd")
 const Dialogue := preload("res://scripts/dialogue.gd")
 const SCRATCH := "user://check_garage.cfg"
 const TAGS := ["hello", "buy", "black", "green", "gold", "switch", "short", "locked", "parts", "tt", "nitro", "part", "max",
-		"mine", "ask", "ask_yes", "ask_no", "cars", "style", "wing", "neon", "wing_buy", "neon_buy", "call", "go"]
+		"mine", "ask", "ask_yes", "ask_no", "cars", "style", "wing", "neon", "wing_buy", "neon_buy", "call", "go", "bag", "bag_buy", "seat", "seat_buy", "seat_saved"]
 const GarageCard := preload("res://scripts/garage_card.gd")
 ## F 2026-11-24: the workshop's building (the forecourt the game stops the car on is its frame's).
 const Mirek := preload("res://scripts/landmarks/mirek.gd")
@@ -756,7 +756,7 @@ func _check_shop_rules() -> void:
 				problems.append("shop: %s level %d is not dearer than the last" % [p["id"], i + 1])
 	for id: String in Upgrades.ORDER:
 		var row := Upgrades.find(id)
-		var said: bool = Upgrades.kind(id) == "look" or (row.get("blurb", []) as Array).size() == 2
+		var said: bool = Upgrades.kind(id) in ["look", "gear"] or (row.get("blurb", []) as Array).size() == 2
 		if row.is_empty() or (row["name"] as Array).size() != 2 or not said:
 			problems.append("shop: %s without names or blurbs in both languages" % id)
 		# The card's tile shows the short name whole (F 2026-11-24: everything reads).
@@ -896,6 +896,23 @@ func _check_shop_buying() -> void:
 	_expect("the Mjata, owned, free", g.choose_item("mjata"), "switch")
 	_expect("zł after switching", int(w.zl), 10)
 	_expect("paid in all", total - int(w.zl), 100 + 180 + 280 + 120 + 220 + 320 + 350 + 800)
+	# Everything the shop lists and sells hands something over for its price: a kind `choose_item` does not
+	# know would take the money and give nothing.
+	for id: String in Upgrades.ORDER:
+		var wb := _wallet(99999)
+		wb.respect = 99999
+		wb.keep[Upgrades.OPEN_KEY + "bawarka"] = true
+		var gb := _garage(wb)
+		if gb.item_rule_now(id) == "buy":
+			var was := str(gb.shop_state())
+			var cost := Upgrades.price(id, wb.tune)
+			_expect("buys %s" % id, gb.choose_item(id), "buy")
+			_expect("%s costs its price" % id, int(wb.zl), 99999 - cost)
+			_expect("%s is handed over" % id, str(gb.shop_state()) != was, true)
+			if Upgrades.kind(id) in ["gear", "look", "nitro"]:
+				_expect("%s once" % id, gb.choose_item(id), "owned")
+		gb.free()
+		wb.free()
 	# A save that bought the TT before it went off sale keeps it, free to switch to.
 	w.cars["tt"] = 20261201
 	_expect("an owned TT, off sale, free", g.choose_item("tt"), "switch")
@@ -909,7 +926,7 @@ func _check_shop_save() -> void:
 	w.persistent = true
 	w.path = SCRATCH
 	var g := _garage(w)
-	for id: String in ["mjata", "nitro", "tyres", "tyres", "engine"]:
+	for id: String in ["mjata", "nitro", "tyres", "tyres", "engine", "bag"]:
 		var before: int = w.write_count()
 		_expect("buy %s" % id, g.choose_item(id), "buy")
 		_expect("%s purchase writes once" % id, w.write_count() - before, 1)
@@ -922,7 +939,8 @@ func _check_shop_save() -> void:
 	_expect("saved nitro", bool(back.nitro), true)
 	_expect("saved tyres", Upgrades.level(back.tune, "tyres"), 2)
 	_expect("saved engine", Upgrades.level(back.tune, "engine"), 1)
-	_expect("saved zł", int(back.zl), 5000 - 800 - 350 - 100 - 180 - 120)
+	_expect("saved warm bag", Upgrades.has_look(back.tune, "bag"), true)
+	_expect("saved zł", int(back.zl), 5000 - 800 - 350 - 100 - 180 - 120 - 80)
 	_expect("has progress", back.has_progress(), true)
 	# A save from before G13 (a [garage] section with paints only): the hatch, untuned, no nitro.
 	var old := ConfigFile.new()
@@ -1189,6 +1207,17 @@ func _check_looks() -> void:
 			_expect("Mruczelago keeps the factory paint", hero >= 0 and colours[hero].is_equal_approx(factory.paint), true)
 	Tiers.level = tier
 	Models.rich_road = Tiers.level >= Tiers.HIGH
+	# The filming body (--film-car, F 22 Dec 2026: videos only) never reaches a player: off, no car
+	# makes it; on, only the Bolonez wears it, over the game's own body, and gives it back.
+	_expect("no filming body without --film-car", Models.film_body, false)
+	car.set_model("bolonez")
+	_expect("the player's Bolonez has no filming body", car.get("_film") == null, true)
+	Models.film_body = true
+	car.set_model("bolonez")
+	_expect("--film-car: the filming body on", car.get("_film") != null and not (car.get("_body_mesh") as Node3D).visible, true)
+	car.set_model("hatch")
+	_expect("--film-car: only on the Bolonez", car.get("_film") == null and (car.get("_body_mesh") as Node3D).visible, true)
+	Models.film_body = false
 	car.set_model("tt")
 	_expect("the wing kept on the TT", bool(car.get("wing")), true)
 	car.set_model("bike")

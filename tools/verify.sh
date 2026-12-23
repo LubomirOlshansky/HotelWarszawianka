@@ -141,6 +141,7 @@
 # lanes, no real brand, the lines and the font, the wall ray on a synthetic facade, the stamps,
 # the knock and the two Frogs/Leżak eggs once, the cost; centrum.json only (CI too).
 # `chainfronts` checks the chain fronts' data, names, and clearance from the city's existing sites.
+# `fuelstations` checks the petrol stations' layouts (game/data/fuel_stations.json) and drives a car box past what they build.
 # `chainstores` (chain-shops PR 1) runs tools/chain_stores.py check on the store table; `chainbuild` runs
 # game/tools/check_chain_stores.gd: every placed store's front is in its prebuilt sector's one ChainFronts
 # mesh (no shadow, shared material, within the triangle cap), and the runtime path builds the same.
@@ -372,6 +373,10 @@
 # final lines, the save (round trip, a v2/v1 file without [ladder], --nosave writes nothing,
 # --ladder=N) and, from the committed centrum.json's lane graph, the final "Trzy mosty"'s three
 # bridges (east, west, east), its legs and its start and finish (CI too). Human rivals (2026-11-05):
+# Smarter police (2026-12-22): `sirenway` runs game/tools/check_siren_way.gd: with real traffic a chaser with
+# its lights on gets past the town's cars on narrow streets and avenues, touches none, and turns round after a
+# player who went back on the other side; `turngaps` holds game/data/turn_gaps.json (tools/bake_turn_gaps.py)
+# against the committed centrum.json.
 # `racecuts` runs game/tools/check_race_cuts.gd: the racers' shortcuts (game/data/race_cuts.json from
 # tools/race_cuts.py) snap to the lane graph, knowledge per rival, the routing with them never longer,
 # 60 races driven with traffic.gd's own cut choice all arrive and some take a cut, the rivals' human
@@ -2067,6 +2072,8 @@ for s in $want; do
 		# Loop MW-2: the storefronts and parodies (Frogs, venues, Leżaks, metro, stamps, eggs).
 		parodies) check parodies '^check_parodies:' --script res://tools/check_parodies.gd ;;
 		chainfronts) check chainfronts '^check_chain_fronts:' --script res://tools/check_chain_fronts.gd ;;
+		# Petrol stations (2026-12-22): every modelled station's layout, its built colliders and its car routes.
+		fuelstations) check fuelstations '^check_fuel_stations:' --script res://tools/check_fuel_stations.gd ;;
 		# Loop jobs-2: the courier race, the Leżak round-up, the payphone and E40.
 		jobs2) check jobs2 '^check_side_jobs:' --script res://tools/check_side_jobs.gd ;;
 		# Trend job (2026-11-13): the trend courier's job on the activity kit, played.
@@ -2226,6 +2233,18 @@ for s in $want; do
 		citynow) check citynow '^check_city_now:' --script res://tools/check_city_now.gd ;;
 		# Wild boar families (dziki.gd, 2026-12-20): the rules, the owner on a fake park, the dog slots, the data.
 		dziki) check dziki '^check_dziki:' --script res://tools/check_dziki.gd ;;
+		# Smarter police (2026-12-22): the town's cars let a chaser past, and it turns round after a player who does.
+		sirenway) check sirenway '^check_siren_way:' --script res://tools/check_siren_way.gd ;;
+		# The places it may cross the middle of an avenue at fit the committed map (~4 s, no Godot).
+		turngaps)
+			t0=$EPOCHREALTIME
+			python3 -I $ROOT/tools/bake_turn_gaps.py --check > $logs/turngaps.log 2>&1
+			code=$?
+			secs=$(printf '%.0f' $(( EPOCHREALTIME - t0 )))
+			case $code in
+				0) row PASS "turngaps" $secs "$(grep -m1 '^bake_turn_gaps: OK' $logs/turngaps.log)" ;;
+				*) row FAIL "turngaps" $secs "$(tail -1 $logs/turngaps.log | cut -c1-200) ($logs/turngaps.log)" ;;
+			esac ;;
 		# PT-55: the collision bodies go to the cars nearest the player, and stay with them.
 		trafficbodies) check trafficbodies '^check_traffic_bodies:' --script res://tools/check_traffic_bodies.gd ;;
 		# PR #1555: the same check with the sector split, so its ramp, bridge and tram-deck level cases run (smoke).
