@@ -46,7 +46,7 @@ const REFUSED := ["Nie teraz: najpierw skończ to, co trwa", "Not now: finish wh
 const COUNTDOWNS := ["_next_call", "call_in", "_call_in", "_offer_in", "tease_in"]
 ## The activities with no call of their own: they start from a place in the street, by the owed call
 ## or by a rival's approach, all columns of their own.
-const NO_CLOCK := ["rival race", "jobs", "shisha", "chairs", "tapczan"]
+const NO_CLOCK := ["rival race", "jobs", "shisha", "chairs", "tapczan", "closed_race"]
 ## Frames a caller or a place is given in the first row; the other rows wait as long as it took there.
 const PATIENCE := 240
 const MARGIN := 10
@@ -332,6 +332,8 @@ func _places() -> Dictionary:
 	out["chairs door"] = {"is": ChairRace.PILL, "at": ChairRace.RING}
 	out["shisha spot"] = {"is": "shisha", "at": _flat(g.shisha.spot), "due": func() -> void: g.shisha._spot_armed = true}
 	out["rival ahead"] = {"is": "rival prompt", "due": _rival_near}
+	# A button the player presses, so a food order on its way does not hold it (main.gd `_free_block`).
+	out["TRACK on the DEV page"] = {"is": "closed_race", "pressed": true, "due": hud.settings_panel.changed.emit.bind("closed_race", 1)}
 	return out
 
 
@@ -626,7 +628,7 @@ func _moment(row: String, m: Dictionary) -> void:
 			_put_at(c["at"])
 		if c.has("owed"):
 			g.stories._queue_owed(c["next"])
-		var by_itself: bool = not c.has("at")
+		var by_itself: bool = not c.has("at") and not c.has("pressed")
 		for i in int(took[name]) + MARGIN:
 			_pacing_open()
 			_make_due(c)
