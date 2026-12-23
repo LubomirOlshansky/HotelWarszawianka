@@ -3,5 +3,6 @@
 
 ## Backlog
 - fixed: a ground pass run twice could take out a scanned tree standing on the same spot as its own, which shifted every later tree edit (mdm_square_ground.py takes only its own; deska_ground.py keeps its rows in place)
+- fixed: the old photo front of Piękna 44 would have stood inside its new model (photo_fronts.json, site_retired.json)
 - found: Mokotowska 14, Koszykowa 30, 33 and 47, Aleja Wyzwolenia 14A and 16 near Plac Konstytucji are still plain houses
 - found: Willa Struvego has no street photo, so its windows are a guess (docs/landmarks/willa_struvego.md)
