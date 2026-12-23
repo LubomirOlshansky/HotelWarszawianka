@@ -827,14 +827,25 @@ void fragment() {
 var _minimap: Control
 var _mini_content: Node2D
 var _mini_mesh: ArrayMesh
-## --exp=localminimap only. Index the same finished triangles so long rivers, tunnel dashes
-## and the edge keep their original coverage and paint order. One mesh lasts at least 120 m.
+## The minimap draws only the ground round the car (2026-12-22): the whole city was 230,000
+## triangles a frame, all but about 12,000 of them outside the little circle. The same finished
+## triangles are indexed by cell, so long rivers, tunnel dashes and the edge keep their coverage
+## and paint order. One cut lasts at least MINI_MARGIN m; the next is made on a worker from
+## MINI_AHEAD m on (about 4 ms on a desktop core: a hitch on a phone's main thread), and only a
+## jump makes it at once. Until the index is ready the whole city's mesh draws, as before.
+## --exp=wholeminimap keeps that mesh, for a before/after.
 const MINI_CELL := 160.0
 const MINI_MARGIN := 120.0
+const MINI_AHEAD := 60.0
 var _mini_cells: Dictionary[Vector2i, PackedInt32Array] = {}
 var _mini_vertices := PackedVector2Array()
 var _mini_colours := PackedColorArray()
+## The middle of the cut drawn now (INF: the whole city's mesh).
 var _mini_origin := Vector2.INF
+## The worker's task (-1: none): first the index, then a cut round `_mini_next`.
+var _mini_task := -1
+var _mini_next := Vector2.INF
+var _mini_cut: Array = []
 var _mini_clip: ShaderMaterial
 var _mini_overlay: Control
 var _mini_radius := 48.0
@@ -4406,8 +4417,9 @@ func _gui_at(parent: Node, at: Vector2) -> bool:
 
 # --- the minimap -----------------------------------------------------------------------------
 
-## `outline` and `outside`: the map's shape (map north; empty: the bounds' rectangle).
-func setup_minimap(data: Dictionary, outline := PackedVector2Array(), outside: Array[Rect2] = [], local := false) -> void:
+## `outline` and `outside`: the map's shape (map north; empty: the bounds' rectangle). `local`
+## false keeps the whole city's mesh (see MINI_CELL).
+func setup_minimap(data: Dictionary, outline := PackedVector2Array(), outside: Array[Rect2] = [], local := true) -> void:
 	_map_data = data
 	_map_outline = outline
 	_map_outside = outside
@@ -4460,9 +4472,7 @@ func update_minimap(car_xz: Vector2, car_yaw: float, view_yaw: float, speed := -
 		_mini_reach = lerpf(_mini_reach, want, 1.0 - exp(-get_process_delta_time() / MINI_ZOOM_S))
 		_mini_scale = _mini_radius / _mini_reach
 	var s := _mini_scale
-	if not _mini_cells.is_empty() and car_xz.distance_squared_to(_mini_origin) >= MINI_MARGIN * MINI_MARGIN:
-		_mini_mesh = _local_minimap(car_xz)
-		_mini_content.queue_redraw()
+	_follow_minimap(car_xz)
 	_mini_car = car_xz
 	_mini_yaw = view_yaw
 	_mini_content.rotation = view_yaw
@@ -4592,9 +4602,43 @@ func _minimap_mesh(data: Dictionary, local: bool) -> ArrayMesh:
 				tri.call(centre, centre + Vector2.from_angle(TAU * k / 24.0) * 2.8 * pt,
 						centre + Vector2.from_angle(TAU * (k + 1) / 24.0) * 2.8 * pt, Color("#c9a24a"))
 	if local:
-		_index_minimap(verts, cols)
-		return null  # the first position arrives in update_minimap
+		_mini_task = WorkerThreadPool.add_task(_index_minimap.bind(verts, cols), false, "minimap index")
 	return _mini_surface(verts, cols)
+
+
+## Keeps the cut of the map round the car. Everything the worker writes is read here only after
+## its task is done.
+func _follow_minimap(car_xz: Vector2) -> void:
+	if _mini_task >= 0:
+		if not WorkerThreadPool.is_task_completed(_mini_task):
+			if not _mini_origin.is_finite() or car_xz.distance_to(_mini_origin) < MINI_MARGIN:
+				return  # the mesh drawn now still covers the circle
+		_wait_minimap()
+		if _mini_next.is_finite():
+			_show_minimap_cut(_mini_next, _mini_cut)
+	if _mini_cells.is_empty():
+		return
+	var gone := car_xz.distance_to(_mini_origin) if _mini_origin.is_finite() else INF
+	if gone >= MINI_MARGIN and _mini_origin.is_finite():
+		_show_minimap_cut(car_xz, _cut_minimap(car_xz))  # a jump: at once
+	elif gone >= MINI_AHEAD:
+		_mini_next = car_xz
+		_mini_task = WorkerThreadPool.add_task(func() -> void:
+			_mini_cut = _cut_minimap(car_xz), false, "minimap cut")
+
+
+func _wait_minimap() -> void:
+	if _mini_task >= 0:
+		WorkerThreadPool.wait_for_task_completion(_mini_task)
+		_mini_task = -1
+
+
+func _show_minimap_cut(at: Vector2, cut: Array) -> void:
+	_mini_origin = at
+	_mini_next = Vector2.INF
+	_mini_cut = []
+	_mini_mesh = _mini_surface(cut[0], cut[1]) if not cut.is_empty() else null
+	_mini_content.queue_redraw()
 
 
 ## Index in mesh coordinates. Each tile keeps offsets into the one vertex pool, including
@@ -4614,10 +4658,10 @@ func _index_minimap(verts: PackedVector2Array, cols: PackedColorArray) -> void:
 				_mini_cells[cell].append(i)
 
 
-## A square enclosing the fastest zoom at any rotation, plus travel before the next refresh.
-## Sort and deduplicate the offsets to draw each triangle exactly once in its original order.
-func _local_minimap(at: Vector2) -> ArrayMesh:
-	_mini_origin = at
+## The triangles (vertices, colours; empty: none) in a square enclosing the fastest zoom at any
+## rotation, plus travel before the next cut. Sort and deduplicate the offsets to draw each
+## triangle exactly once in its original order. Reads only what the index task left: safe on a worker.
+func _cut_minimap(at: Vector2) -> Array:
 	var reach := Vector2.ONE * (MINI_REACH_FAST + MINI_MARGIN)
 	var lo := Vector2i(((at - reach) / MINI_CELL).floor())
 	var hi := Vector2i(((at + reach) / MINI_CELL).floor())
@@ -4628,7 +4672,7 @@ func _local_minimap(at: Vector2) -> ArrayMesh:
 			if _mini_cells.has(cell):
 				ids.append_array(_mini_cells[cell])
 	if ids.is_empty():
-		return null
+		return []
 	ids.sort()
 	var verts := PackedVector2Array()
 	var cols := PackedColorArray()
@@ -4647,7 +4691,7 @@ func _local_minimap(at: Vector2) -> ArrayMesh:
 			n += 1
 	verts.resize(n)
 	cols.resize(n)
-	return _mini_surface(verts, cols)
+	return [verts, cols]
 
 
 ## Both minimaps submit a single canvas draw under the same circular night shader.
@@ -6162,6 +6206,7 @@ func _wait_map_art() -> void:
 
 func _exit_tree() -> void:
 	_wait_map_art()
+	_wait_minimap()
 
 
 func full_map_open() -> bool:

@@ -17,6 +17,11 @@ pieces (meshes, multimeshes, collider shapes in map/sectors/s_<i>_<j>/), and its
 
 SLACK keeps a nearly empty sector from failing on one extra node (nodes 2, pieces 2, 64 KiB).
 
+2026-12-23, ADR-0053: every sector re-recorded (6234 -> 8319 nodes, 4367 -> 6451 pieces, 242.1 ->
+241.3 MB). Heavy house and ground blocks are cut in 128 m tiles and heavy tree, lamp and parked-car
+batches in 256 m cells, so there are more and smaller pieces (the 95th centile 272 -> 156 KB); the
+streamer loads two a frame. What a frame draws goes down: the numbers are in the record.
+
 2026-12-03: recorded s_-7_-4 at 27 nodes, 18 pieces and 163400 bytes (up from 23, 16
 and 149594). Vizja Park's perimeter adds a landmark body and shape, and its INFO card
 activates the landmark guard for the nearby fence, adding a hard fence body and shape.
@@ -159,11 +164,6 @@ grew 0.65 -> 0.98 MB: the site's 13 floor rings (map_builder.gd SUNKEN km_*) dra
 both flights' feet and the fountain in the ground's 2 m (1 m at the fountain and the south pavilion) sub-cells
 instead of the 10 m grid, which is what removes the 1.4 m mound over the doors. Loaded once with the sector;
 one mesh in the existing ground piece, nothing is duplicated or baked twice.
-
-2026-12-22, Karowa's viaduct and roads (PR #1904): s_-1_-2 recorded in bytes only, 3656881 (up from
-3272482, +12 %; nodes and pieces go down by 2 and 1 against main, so no new draw calls). On one machine the
-change itself is +312 KB: the ground's 1 m cells under the wider roads (+243 KB) and the bridge's
-gallery, balustrades and vaults (+68 KB). Measured by CI's prebuilt bake.
 
 2026-12-22, missing real buildings (PR #1900): s_-3_3 1047620 (Nowowiejska 37A, +10.6 % against a
 fresh bake of main d9c77f9) and s_4_-5 525050 (Kawęczyńska 16A tram depot, +17.7 %) recorded in bytes
