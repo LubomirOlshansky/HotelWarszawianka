@@ -72,6 +72,10 @@ TREE_PATH_PRIORITY = {"zebra": 0, "traced walk": 1}
 SIDEWALK_TREE_INSET = 0.9
 SIDEWALK_TREE_SPACING = 4.0
 TREE_PIT_HALF = 0.6
+# Rows set by hand from photos on a wide square (map keys written by their ground passes), not scanned
+# street trees: one at least SQUARE_TREE_KERB from every kerb keeps its place instead of moving to the kerb.
+SQUARE_TREE_KEYS = ("mdm_square_trees",)
+SQUARE_TREE_KERB = 2.0
 
 
 def lot_surface(tag):
@@ -464,6 +468,7 @@ class Sidewalks:
         index = BoxIndex([segment.box for _, _, segment in self.kerbs])
         self.near_paving = [sorted(index.meeting(grow(bounds(poly), SIDEWALK_TREE_INSET)))
                             for poly in self.paving]
+        self.square_trees = {tuple(p) for key in SQUARE_TREE_KEYS for p in city.get(key, [])}
 
     def matches(self, p):
         for paving in self.paving_index.meeting(bounds([p])):
@@ -486,7 +491,10 @@ class Sidewalks:
                     yield lateral, run, station + along, i, q, paving
 
     def hit(self, p):
-        return min(self.matches(p), default=None)
+        found = min(self.matches(p), default=None)
+        if found is not None and tuple(p) in self.square_trees and found[0] >= SQUARE_TREE_KERB:
+            return None
+        return found
 
 
 class LotShape:

@@ -142,6 +142,10 @@ def selftest():
     assert counts["sidewalk"] == {"moved": 3, "dropped": 1}
     assert check(sidewalk, dict(bake, tree_pits=[]), [])[1]
     assert check(sidewalk, dict(bake, tree_pits=[[6, 1.1, 0], *bake["tree_pits"][1:]]), [])[1]
+    # A hand-set row on a square stays off the kerb, but not one that stands by it.
+    square = dict(sidewalk, trees3d=[12, 3, *tree[2:], 6, 1.5, *tree[2:]], mdm_square_trees=[[12, 3], [6, 1.5]])
+    bake, _ = bake_case(square)
+    assert bake["tree_edits"] == [[1, 6, 0.9]] and bake["tree_pits"] == [[6, 0.9, 0]]
     raised = dict(sidewalk, kerbs=[dict(kerb, dk=0)])
     _, counts = bake_case(raised)
     assert "sidewalk" not in counts
