@@ -141,7 +141,6 @@ polin.md
 politechnika.md
 polonia.md
 polskie_radio.md
-pomnik_powstania.md
 pomnik_witosa.md
 poniatowski.md
 port_praski.md

@@ -409,7 +409,6 @@ pomnik_dmowskiego.md
 pomnik_korfantego.md
 pomnik_kosciuszki.md
 pomnik_paderewskiego.md
-pomnik_powstania.md
 pomnik_reagana.md
 pomnik_roweckiego.md
 pomnik_solidarnosci.md

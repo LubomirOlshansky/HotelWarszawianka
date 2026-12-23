@@ -5,7 +5,7 @@ what the real place is, layer by layer, what the game drew, and what each pull r
 The record is written before the build (step 4) and its "Done" section is filled at the end.
 
 Records: [centralna.md](centralna.md) (pilot), [plac_pilsudskiego.md](plac_pilsudskiego.md), [deska.md](deska.md), [norblin.md](norblin.md),
-[mlotek_carpark.md](mlotek_carpark.md).
+[mlotek_carpark.md](mlotek_carpark.md), [plac_krasinskich.md](plac_krasinskich.md).
 
 ## Template
 
