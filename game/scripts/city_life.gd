@@ -4920,6 +4920,12 @@ func scoot_summary() -> String:
 ## two on one deck (the second holds the speaker up), the wipeout (on its side, the rider sitting
 ## by it filming), the stop (upright, the rider beside it, phone at his ear). ≤ 204 triangles.
 static func kukuryznik_mesh() -> ArrayMesh:
+	var family := kukuryznik_family()
+	return family_mesh(family[0], family[1])
+
+
+## Its boxes for `family_mesh`, [parts, the four shapes]: stage_props.gd draws a stopped one with them.
+static func kukuryznik_family() -> Array:
 	var deck := [Color("#2a2c30"), Models.FIXED]
 	var tyre := [Models.TYRE, Models.FIXED]
 	var metal := [Color("#3a3b3f"), Models.FIXED]
@@ -4961,7 +4967,7 @@ static func kukuryznik_mesh() -> ArrayMesh:
 			[Vector3(0.6, 1.22, 0.1), Vector3(0.42, 0.56, 0.28)], [Vector3(0.84, 1.45, 0.08), Vector3(0.1, 0.42, 0.1)],
 			[Vector3(0.6, 1.62, 0.08), Vector3(0.24, 0.24, 0.24)], [Vector3(0.6, 1.68, 0.13), Vector3(0.3, 0.22, 0.28)]]
 	var phone := up + standing + [Z, Z, Z, [Vector3(0.75, 1.64, 0.02), Vector3(0.04, 0.15, 0.08)]]
-	return family_mesh(parts, [solo, duo, gleba, phone])
+	return [parts, [solo, duo, gleba, phone]]
 
 
 func _exit_tree() -> void:
