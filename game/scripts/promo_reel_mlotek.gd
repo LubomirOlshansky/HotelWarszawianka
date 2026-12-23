@@ -1,5 +1,5 @@
 extends Node3D
-## The Młotek light reel's rig (F 2026-12-22), --reel=mlotek[,START[,bare][,mistN][,fromN][,deep|,cold][,two_step|,two_step_drop|,two_step_breath|,dance_NAME[+NAME...]]] (bare: the trees without
+## The Młotek light reel's rig (F 2026-12-22), --reel=mlotek[,START[,bare][,mistN][,ssN][,fromN][,deep|,cold][,two_step|,two_step_drop|,two_step_breath|,dance_NAME[+NAME...]]] (bare: the trees without
 ## leaves; mistN: N % of the mist): a 10 s loop at F's frame (7 s was too quick to follow, F), a mood and not a joke (F), but a play of
 ## light and not a switch (F, after v7). Sound and light are one score (F: an audio-visual performance):
 ## slow post-punk, sixteen beats at 96 BPM, counted here in eighths (STEP). Who plays what:
@@ -218,6 +218,8 @@ static func make(reel: PackedStringArray, map: Node3D, world: Node3D, m: Node) -
 	for word: String in reel:
 		if word.begins_with("mist"):   # mist0 none, mist150 half as much again
 			r._mist_amount = float(word.trim_prefix("mist")) / 100.0
+		elif word.begins_with("ss"):   # ss2: the city drawn at twice the picture's size, then scaled down
+			(m.get("sv") as SubViewport).scaling_3d_scale = float(word.trim_prefix("ss"))
 		elif SCORES.has(word):
 			r._score = SCORES[word]
 			r._length = r._score["length"]
