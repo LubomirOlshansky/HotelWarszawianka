@@ -113,7 +113,7 @@ func _shipped_in(f: String) -> PackedStringArray:
 
 func _glass_variant_problems(full: String, lite: String) -> PackedStringArray:
 	var problems: PackedStringArray = []
-	for name in ["glass_mode", "glass_reflection", "glass_lines", "GLASS_OPTICS"]:
+	for name in ["glass_mode", "glass_reflection", "glass_lines", "GLASS_OPTICS", "lived_in_room", "office_rank ="]:
 		if not full.contains(name) or lite.contains(name):
 			problems.append("building.gdshader: %s must be present only in the full source" % name)
 	var pilot_gate := "if (all(bvec2(profile > 0, glass_mode > 0)))"

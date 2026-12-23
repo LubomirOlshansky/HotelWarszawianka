@@ -128,6 +128,12 @@ const vec2 OFFICE_FLOOR_RUN = vec2(0.4, 0.6);
 const float ROOM_GAIN = 0.52;
 
 vec3 occupied_room(vec2 grid, float seed, float p, float office, float hotel) {
+#ifdef BUILDING_LITE
+	// The old Adrenos: each window rolls on its own, no runs or pairs.
+	vec2 window = floor(grid) + seed * 53.0;
+	return vec3(float(hash12(window + 7.7) < p), hash12(window + 3.3), hash12(window + 17.9));
+#endif
+#ifndef BUILDING_LITE
 	float level = floor(grid.y);
 	float bay = floor(grid.x);
 	vec2 floor_key = vec2(level, seed * 71.0);
@@ -142,6 +148,7 @@ vec3 occupied_room(vec2 grid, float seed, float p, float office, float hotel) {
 	vec2 room_key = mix(vec2(room, level) + seed * 53.0, run_key, office);
 	float rank = mix(hash12(room_key + 7.7), office_rank, office);
 	return vec3(float(rank < p), hash12(room_key + 3.3), hash12(room_key + 17.9));
+#endif
 }
 
 vec3 occupied_colour(float pick, float intensity, float y, float office, float hotel) {
@@ -298,6 +305,7 @@ vec3 typed_pane(vec3 col, float p, float room_y, out vec3 glow) {
 	return mix(mix(col * 0.45, glass_col, 0.7), mix(col * 0.5, glass_col, 0.66) * 0.35, on);
 }
 
+#ifndef BUILDING_LITE
 const vec3 HOME_MEAN = vec3(0.62, 0.57, 0.51);  // lived_in_room's average over its kinds, of the lamp's colour
 // The room behind a home's window (facade_kit.gd kit_home_window; the look F chose from the Młotek
 // reel, 2026-12-22): on top of typed_pane's day colour and lit or dark state, the lamp's pool, a
@@ -332,6 +340,7 @@ vec3 lived_in_room(vec3 pane, vec2 q, float code, float pixels, inout vec3 glow)
 	vec3 veil = mix(vec3(0.50, 0.44, 0.35), vec3(0.62, 0.60, 0.55), r.y) * folds * mix(0.35, 1.0, daylight);
 	return mix(pane, veil, mix(dot(is_kind, vec3(0.5, 0.9, 0.5)), cloth, shown) * 0.72 * (1.0 - lit.r));
 }
+#endif
 
 // The Old Town and New Town (map_builder.gd _tenement_facades; the seed's upper half marks a
 // front on the market square).
@@ -2074,12 +2083,15 @@ vec3 landmark(int mode, float param, int profile, vec3 col, vec2 uv, float top, 
 		// place across the whole window; uv.y the sill's metres up, as every wall's, whose fraction
 		// 0.25 to 0.75 is the place up the pane (facade_kit.gd kit_home_window).
 		vec3 pane = typed_pane(col, param, 1.0 - clamp((top - uv.y) / 2.8, 0.0, 1.0), glow);
+#ifndef BUILDING_LITE
 		vec3 bare = glow;
 		// (The branch is flat over a pane, so its pixels can compare neighbours here.)
 		vec3 room = lived_in_room(pane, vec2(uv.x, fract(uv.y) * 2.0 - 0.5), top, 1.0 / max(fwidth(uv.x), 1e-4), glow);
 		float home = step(top, -99.0);
 		glow = mix(bare, glow, home);
-		return mix(pane, room, home);
+		pane = mix(pane, room, home);
+#endif
+		return pane;
 	} else if (mode == M_ICE) {
 		// A rink's ice (boar reel, F 12 Dec "the ice must shine where people skate"): the sky
 		// mirrored in it, the skates' scratches as long pale streaks that wander round, a darker
