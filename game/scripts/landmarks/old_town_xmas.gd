@@ -25,9 +25,9 @@ const XM_RIM_H := 0.5
 const XM_ICE_IN := 5.1
 const XM_RINK_R := 15.0
 const XM_BOARD_H := 1.1
-const XM_ICE := Color("#b9cad6")
+const XM_ICE := Color("#f6f4ee")  # 2026-12-23: cream white, as the drone photos show it, was a blue pond by day
 const XM_BOARD := Color("#f2f3f4")
-const XM_PANEL := Color("#2d63b0")
+const XM_GLASS := Color("#a9bcc4")  # the boards are clear panels between white posts, a white banner on some
 ## The canopy (F's night photo of 6 Dec 2026 and the city's drone shot): no mast in the pond, the
 ## Syrenka stands clear. Two slim dark poles stand just outside the boards, one each side of the
 ## rink along the square's long axis (the photo: back-left by the white cabins, front-right); each
@@ -49,15 +49,18 @@ const XM_ANCHORS_PER_GROUP := 8
 ## the ice are fewer than round the peaks).
 const XM_FAR_EVERY := 2
 ## Bulbs along a string every XM_BULB_STEP metres, XM_BULB half-size (a lit tetrahedron, so a dot
-## of 4-5 px at the reel's 80 m view; the kit's 1.25 m diamonds read as a dotted line, not a net).
-const XM_BULB_STEP := 0.95
-const XM_BULB := 0.17
+## of 3-4 px at the reel's 80 m view, under a skater's size (2026-12-23); the kit's 1.25 m diamonds read as a dotted line, not a net).
+const XM_BULB_STEP := 1.1
+const XM_BULB := 0.11
 ## The strings' cord: lit, warm and thin (a line of light at night, a pale cord by day).
-const XM_CORD := 0.05
-const XM_CORD_COL := Color("#a8804c")  # 12 Dec: a dim warm cord by day, glowing at night
+const XM_CORD := 0.028
+const XM_CORD_COL := Color("#7d6242")  # 12 Dec: a dim warm cord by day, glowing at night; 23 Dec: dimmer, the skaters come first
 const XM_WARM2 := Color("#ffe4a8")
 ## The stalls: groups of three on a ring, gaps at the eight ways in.
 const XM_STALL_R := 22.5
+## The stalls' planks (the 2026 set: brown wooden chalets, not white ones).
+const XM_STALL_ROOF := Color("#4a4440")
+const XM_WOOD := [Color("#9a6b43"), Color("#8a5c39"), Color("#a87a4e")]
 const XM_GROUPS := 8
 const XM_PER_GROUP := 3
 ## The tree in the north corner (the drone photos: by the Dekert side, near the corner): tall and
@@ -76,6 +79,16 @@ var _xm_top := 0.0
 
 
 func _find_rynek_swieta() -> void:
+	# The laser scan's four "trees" inside the market are its parasols of 2018: no trees stand here.
+	for t: Vector2 in [Vector2(-835.9, -1769.9), Vector2(-827.8, -1777.7), Vector2(-772.7, -1745.3), Vector2(-772.8, -1739.4)]:
+		tree_free.append([t, 2.5])  # the bake moves a tree up to 2 m off a road
+	# The yard's three big trees behind the Zakrzewski side: chestnuts, bare first of all kinds.
+	for t: Array in [[Vector2(-763.6, -1679.5), 15.0], [Vector2(-762.4, -1679.5), 13.5], [Vector2(-757.7, -1672.4), 15.5]]:
+		tree_set.append([t[0], 0.6, t[1], 3.4, 2])  # map_builder TreeKind.CHESTNUT
+	# Behind the Barss side: roofs stand where the scan's biggest crown was; the other one smaller.
+	for t: Vector2 in [Vector2(-781.7, -1820.2), Vector2(-781.6, -1821.2)]:
+		tree_free.append([t, 2.0])
+	tree_set.append([Vector2(-791.4, -1827.4), 0.6, 13.0, 3.0, 2])
 	_add_site("rynek_swieta", [_circle(RYNEK_FOUNTAIN, XM_STALL_R + 2.0, 24)])
 
 
@@ -130,7 +143,7 @@ func _xm_keep_guest(key: String) -> void:
 		return
 
 
-## The rink: ice from the fountain's railing to the boards, white boards with blue panels, a gap
+## The rink: ice from the fountain's railing to the boards, clear boards between white posts, a gap
 ## for the skaters' way in on the east side, the fountain's rim ringed in blue LEDs.
 func _xm_rink(c: XmKit.Ctx) -> void:
 	var o := RYNEK_FOUNTAIN
@@ -150,14 +163,20 @@ func _xm_rink(c: XmKit.Ctx) -> void:
 		var q0 := o + c.dir(a0) * (XM_RINK_R + 0.12)
 		var q1 := o + c.dir(a1) * (XM_RINK_R + 0.12)
 		var out := ((p0 + p1) * 0.5 - o).normalized()
-		_wall(q0, q1, g, g + XM_BOARD_H, out, XM_BOARD)
-		_wall(p1, p0, g + 0.08, g + XM_BOARD_H, -out, XM_BOARD.darkened(0.04))
+		var banner := k % 5 == 2
+		_wall(q0, q1, g, g + XM_BOARD_H, out, XM_BOARD if banner else XM_GLASS)
+		_wall(p1, p0, g + 0.08, g + XM_BOARD_H, -out, XM_BOARD.darkened(0.04) if banner else XM_GLASS.lightened(0.12))
 		_cap(PackedVector2Array([p0, p1, q1, q0]) if not Geometry2D.is_polygon_clockwise(PackedVector2Array([p0, p1, q1, q0])) else PackedVector2Array([q0, q1, p1, p0]), g + XM_BOARD_H, XM_BOARD)
-		if k % 2 == 0:
-			# A blue panel on the outside every other board (the photos: the city's blue boards).
-			var m0 := o + c.dir(a0 + 0.012) * (XM_RINK_R + 0.14)
-			var m1 := o + c.dir(a1 - 0.012) * (XM_RINK_R + 0.14)
-			_wall(m0, m1, g + 0.25, g + 0.95, out, XM_PANEL)
+		# The white post between two panels and the kick board under them.
+		var post := o + c.dir(a0) * (XM_RINK_R + 0.06)
+		_beam(Vector3(post.x, g, post.y), Vector3(post.x, g + XM_BOARD_H + 0.04, post.y), 0.2, XM_BOARD, false)
+		if not banner:
+			var m0 := o + c.dir(a0) * (XM_RINK_R + 0.15)
+			var m1 := o + c.dir(a1) * (XM_RINK_R + 0.15)
+			_wall(m0, m1, g, g + 0.32, out, XM_BOARD)
+			var i0 := o + c.dir(a0) * (XM_RINK_R - 0.03)
+			var i1 := o + c.dir(a1) * (XM_RINK_R - 0.03)
+			_wall(i1, i0, g + 0.08, g + 0.36, -out, XM_BOARD)
 	# The boards' top: a dark fir garland swag on the outside of every board and warm bulbs all
 	# along the top rail (F 12 Dec night photo: the rink ringed in light).
 	for k in n:
@@ -173,14 +192,16 @@ func _xm_rink(c: XmKit.Ctx) -> void:
 		for q in 3:
 			var b: Vector2 = o + c.dir(a0 + (a1 - a0) * (float(q) + 0.5) / 3.0) * (XM_RINK_R + 0.06)
 			c.bulb(Vector3(b.x, g + XM_BOARD_H + 0.07, b.y), 0.07, Color("#ffd9a0"))
-	# The fountain's railing inside the rink and the blue lights round the pond.
+	# The second ring of boards, round the fountain, and the blue lights round the pond.
 	c.bulb_ring(0, 0, XM_RIM_OUT - 0.2, XM_RIM_H + 0.12 - (g - map.terrain_height(o.x, o.y)), 28, 0.09, [Color("#3a6dff"), Color("#7fb0ff")])
 	for k in 20:
 		var a := TAU * float(k) / 20.0
 		var p: Vector2 = o + c.dir(a) * XM_ICE_IN
 		var q: Vector2 = o + c.dir(a + TAU / 20.0) * XM_ICE_IN
-		_beam(Vector3(p.x, g + 1.0, p.y), Vector3(q.x, g + 1.0, q.y), 0.06, Color("#c9ccd0"), false)
-		_beam(Vector3(p.x, g, p.y), Vector3(p.x, g + 1.0, p.y), 0.06, Color("#c9ccd0"), false)
+		_wall(p, q, g + 0.08, g + 0.95, (p + q) * 0.5 - o, XM_GLASS.lightened(0.1))
+		_wall(q, p, g + 0.08, g + 0.95, o - (p + q) * 0.5, XM_GLASS)
+		_beam(Vector3(p.x, g + 0.98, p.y), Vector3(q.x, g + 0.98, q.y), 0.14, XM_BOARD, false)
+		_beam(Vector3(p.x, g, p.y), Vector3(p.x, g + 0.95, p.y), 0.14, XM_BOARD, false)
 	# The skate hire: a white cabin between the rink and the stalls, by the way in.
 	# (12 Dec: on the -u side by the pole, both drone photos; its window faces the rink's way in.)
 	var hire: XmKit.Ctx = XmKit.Ctx.new(self, c.w(-17.2, 3.4), XM_YAW - PI * 0.5, g)
@@ -349,13 +370,32 @@ func _xm_stalls(c: XmKit.Ctx) -> void:
 			# The hut's -v faces the rink: its v points out.
 			var hu := Vector2(out.y, -out.x)
 			var yaw := atan2(hu.y, hu.x)
-			XmKit.hut(self, at, yaw, g, XmKit.HUT_ROOF_DARK, false, seed, seed % 3 == 0)
+			XmKit.hut(self, at, yaw, g, XM_STALL_ROOF, false, seed, seed % 3 == 0, XM_WOOD[seed % XM_WOOD.size()])
+			_xm_stall_back(XmKit.Ctx.new(self, at, yaw, g), seed)
 			var h: XmKit.Ctx = XmKit.Ctx.new(self, at, yaw, g)
 			_collide(PackedVector2Array([h.w(-1.7, -1.3), h.w(1.7, -1.3), h.w(1.7, 1.3), h.w(-1.7, 1.3)]))
 			if k == 1 and grp % 2 == 0:
 				for sd: float in [-1.0, 1.0]:
 					_xm_candy_pole(h, sd * 1.75, -1.55)
 			seed += 1
+
+
+## What stands behind a stall, on the side the houses (and the reel's camera) see: a plank door,
+## stacked crates or firewood, a lit strip of fairy light under the eave.
+func _xm_stall_back(h: XmKit.Ctx, seed: int) -> void:
+	var wood: Color = XM_WOOD[seed % XM_WOOD.size()]
+	h.rect_panel(-0.75, 1.19, PI * 0.5, 0.85, 1.9, 1.98, wood.darkened(0.32))
+	h.lbeam(Vector3(-1.75, 1.56, 2.24), Vector3(1.75, 1.56, 2.24), 0.09, XM_WARM, M_LAMP)
+	var crate := Color("#a97c4a")
+	match seed % 3:
+		0:
+			h.box(0.35, 1.05, 1.3, 1.85, 0.0, 0.5, crate, crate.darkened(0.35))
+			h.box(0.45, 1.0, 1.35, 1.8, 0.5, 0.95, crate.lightened(0.12), Color("#b8402f"))
+		1:
+			h.box(0.1, 1.4, 1.3, 1.75, 0.0, 0.85, Color("#7a5638"), Color("#c99f6b"))
+		2:
+			h.prism(0.5, 1.65, 0.34, 8, 0.0, 0.95, Color("#6e4a30"), Color("#3a3028"))
+			h.prism(1.25, 1.65, 0.34, 8, 0.0, 0.95, Color("#7b5436"), Color("#3a3028"))
 
 
 ## A red-and-white candy pole, 3 m, at local (lu, lv) of the frame `h`.

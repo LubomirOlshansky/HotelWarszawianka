@@ -1774,7 +1774,7 @@ const HUT_BULB_WARM := Color("#ffd9a0")
 ## grooves on each side and the back wall, warm-white bulbs (#FFD9A0; `multicolour` brings back the map's red, yellow, green, white) along both
 ## eaves and up the rakes, a thick fir garland with warm bulbs up both front rakes, red velvet drapes under the eave and a red bow at the apex, and (`snow`) a white patch on the roof. Costs about 320 triangles.
 static func hut_extras(b, at: Vector2, yaw := 0.0, g := NAN, hu := 1.6, hv := 1.15, eave := 2.3, rise := 0.95,
-		snow := false, grooves := true, bulbs := true, seed := 0, multicolour := false) -> void:
+		snow := false, grooves := true, bulbs := true, seed := 0, multicolour := false, wall := JM_WHITE_KIT) -> void:
 	var cols: Array = MULTI if multicolour else [HUT_BULB_WARM]
 	var c := Ctx.new(b, at, yaw, g)
 	# The upper flap, up as an awning, and the lower flap, down as a counter.
@@ -1811,7 +1811,7 @@ static func hut_extras(b, at: Vector2, yaw := 0.0, g := NAN, hu := 1.6, hv := 1.
 	c.quad(c.p(0.02, -0.1, bz - 0.05), c.p(0.1, -0.1, bz - 0.05), c.p(0.17, -0.4, bz - 0.42), c.p(0.05, -0.4, bz - 0.42), bow, M_STONE, Vector3.ZERO, true)
 	c.noroof(false)
 	if grooves:
-		var groove := Color("#8a8680")
+		var groove := Color("#8a8680") if wall == JM_WHITE_KIT else wall.darkened(0.35)
 		for k in 3:
 			var cv := -hv * 0.5 + hv * 0.5 * float(k)
 			c.pbox(hu + 0.012, cv, PI * 0.5, 0.02, 0.012, 0.15, eave - 0.2, groove)
@@ -1851,19 +1851,19 @@ static func hut_extras(b, at: Vector2, yaw := 0.0, g := NAN, hu := 1.6, hv := 1.
 
 ## A full chalet with the upgrade (for sites that don't use `_jm_hut`): white box 3.2 x 2.3 m, a lit
 ## counter opening, a gable roof along the front in `roof` (default dark `HUT_ROOF_DARK`; pass
-## `HUT_ROOF_ORANGE` for the official orange) and everything `hut_extras` adds.
-static func hut(b, at: Vector2, yaw := 0.0, g := NAN, roof := HUT_ROOF_DARK, snow := false, seed := 0, multicolour := false) -> void:
+## `HUT_ROOF_ORANGE` for the official orange), `wall` for wooden ones, and everything `hut_extras` adds.
+static func hut(b, at: Vector2, yaw := 0.0, g := NAN, roof := HUT_ROOF_DARK, snow := false, seed := 0, multicolour := false, wall := JM_WHITE_KIT) -> void:
 	var c := Ctx.new(b, at, yaw, g)
 	var hu := 1.6
 	var hv := 1.15
 	var eave := 2.3
 	var rise := 0.95
-	c.box(-hu, hu, -hv, hv, 0.0, eave, JM_WHITE_KIT, Color(0, 0, 0, 0))
+	c.box(-hu, hu, -hv, hv, 0.0, eave, wall, Color(0, 0, 0, 0))
 	c.rect_panel(0.0, -hv - 0.035, -PI * 0.5, 2.6, 1.05, eave - 0.3, Color("#cf8d4c"), M_LAMP)  # 3.5 cm proud: at 2 cm it z-fought the wall
 	c.box(-hu, hu, -hv - 0.4, -hv, 0.93, 1.03, Color("#6b4a2e"))
-	c.gable(hu, hv, eave, rise, JM_WHITE_KIT, roof, roof.darkened(0.2), 0.15, 0.4)
+	c.gable(hu, hv, eave, rise, wall, roof, roof.darkened(0.2), 0.15, 0.4)
 	c.done()
-	hut_extras(b, at, yaw, c.g, hu, hv, eave, rise, snow, true, true, seed, multicolour)
+	hut_extras(b, at, yaw, c.g, hu, hv, eave, rise, snow, true, true, seed, multicolour, wall)
 
 
 const JM_WHITE_KIT := Color("#f2f0ea")

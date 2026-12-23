@@ -14912,6 +14912,15 @@ const SQUARE_FRONT_R := 48.0
 ## by hand (a stand-in until the Mac photo check).
 const RYNEK_PALETTE_R := 75.0
 const RYNEK_PASTELS := ["#e3b560", "#dd9a85", "#a9c2a0", "#9bbdd0", "#ecc5c0", "#f0e5c8", "#cf7d59", "#bfaed0", "#dfc78c"]
+## The unnamed houses behind the square that the reel frame shows, by the middle of their box, in the
+## colours of the 3D view (2026-12-23). They win over the hash and over OpenStreetMap's colour.
+const RYNEK_ROUND := [
+	[Vector2(-813.8, -1828.5), "#d3c8a8"], [Vector2(-822.2, -1836.5), "#b7a59c"], [Vector2(-782.7, -1833.7), "#cfc4aa"],
+	[Vector2(-826.8, -1668.8), "#d98a70"], [Vector2(-779.0, -1671.8), "#d8bd90"], [Vector2(-767.8, -1660.9), "#cdb48c"],
+	[Vector2(-804.6, -1652.5), "#e4ddce"], [Vector2(-793.1, -1654.7), "#e0d6c0"], [Vector2(-783.1, -1648.2), "#d9cdb4"],
+]
+## Their tiles, weathered towards the square's own roofs (rynek_houses.gd RH_OLD_TILE).
+const RYNEK_OLD_TILE := Color("#96584a")
 const RYNEK_NAMED := {
 	"Kamienica Fukierowska": "#e8c6a3",
 	"Kamienica pod św. Anną": "#d99b7c",
@@ -15434,9 +15443,14 @@ func _tenement_facades(pos: PackedVector3Array, nrm: PackedVector3Array, col: Pa
 			look = Color(PLAC_PASTELS[hsh % PLAC_PASTELS.size()]).lerp(look, 0.25)
 		if box.get_center().distance_to(OldTownRoofs.RYNEK) < RYNEK_PALETTE_R:
 			look = _rynek_look(str(bld.get("name", "")), str(bld["c"]), hsh, look)
+		var tiles := _tile_colour(hsh)
+		for r: Array in RYNEK_ROUND:
+			if box.get_center().distance_to(r[0]) < 1.5:
+				look = Color(str(r[1]))
+				tiles = tiles.lerp(RYNEK_OLD_TILE, 0.45)
 		looks.append(look)
 		seeds.append(fposmod(hsh * 0.6180339887, 1.0))
-		roofs.append(_tile_colour(hsh))
+		roofs.append(tiles)
 		for gx in range(floori(box.position.x / cell), floori(box.end.x / cell) + 1):
 			for gz in range(floori(box.position.y / cell), floori(box.end.y / cell) + 1):
 				var key := Vector2i(gx, gz)

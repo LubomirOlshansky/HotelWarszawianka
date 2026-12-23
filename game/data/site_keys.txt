@@ -1292,7 +1292,11 @@ rotunda
 rotunda_dynasy
 rpo
 rynek
+rynek_barssa
+rynek_dekerta
+rynek_kollataj
 rynek_swieta
+rynek_zakrzewski
 sad_najwyzszy
 sad_okregowy
 sad_rejonowy_ogrodowa

@@ -8,6 +8,11 @@ the monument; every value marked *(photo check)* waits for the Mac's `refs/`. Th
 the square are not touched here (the historic tenement dress and stepped gables are
 `map_builder._tenement_facades` and `OldTownRoofs`).
 
+**Changed 2026-12-23** (docs/areas/rynek.md): the parasols are gone (the Christmas market stands all
+year until the seasons plan takes it down); the setts have the real pale bands and half circles; the
+Syrenka is dark bronze on a square plinth in a basin with an ochre floor. The houses have their own
+spec, rynek_houses.md. Where the lines below speak of umbrellas or green bronze, they are history.
+
 ## 1. Identity
 
 The Old Town Market Square (Rynek Starego Miasta): a closed cobbled square about 90 x 73 m,

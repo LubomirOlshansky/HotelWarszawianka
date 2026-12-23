@@ -307,8 +307,8 @@ const BLVD_SIG_SHIFT := 31
 ## lie 600 m apart, so one of them is near at a time).
 ## The scooters' and rollerbladers' own MultiMesh: instances (the riders in boulevard_life.gd are 6,
 ## on the footbridge 7, the skaters at Pomnik Kościuszkowców SKATERS.size(): the footbridge's
-## Praga end is 100 m from their plaza, so both can be up at once: 11).
-const SCOOT_CAP := 24
+## Praga end is 100 m from their plaza, so both can be up at once: 11; the Rynek's rink has 36).
+const SCOOT_CAP := 56
 ## A scooter (0), a rollerblader (1), a cyclist (2, the footbridge's) or a skateboarder (3, Pomnik
 ## Kościuszkowców) as a family mesh shape (the family's four are all taken now).
 enum { SCOOTER, BLADER, CYCLIST, SKATER }
@@ -340,12 +340,24 @@ const RINK_R := 220.0
 const RINK_ICE := 0.14
 const RINK_QUAD := [Vector2(-854.2, -1756.1), Vector2(-811.2, -1796.6), Vector2(-758.2, -1735.9), Vector2(-799.7, -1695.4)]
 const RINK_SKATERS := [
-	[12.8, 3.6, 0.00, 0.6, "#c8202a"], [12.6, 3.5, 0.03, 0.5, "#1f2a44"],
-	[11.5, 3.0, 0.21, 0.8, "#f4f1ea"], [13.4, 4.2, 0.33, 0.4, "#2f6b4f"],
-	[10.2, 2.6, 0.45, 1.0, "#d9a531"], [12.0, 3.2, 0.58, 0.7, "#e07aa0"],
-	[11.9, 3.2, 0.61, 0.7, "#3a5f9e"], [9.0, 2.2, 0.72, 0.9, "#7a3b2e"],
-	[13.0, 3.9, 0.84, 0.5, "#5a5a62"], [8.2, 1.8, 0.92, 0.6, "#8fc3e0"],
-	[10.8, 2.8, 0.12, 1.1, "#b5462f"], [7.4, 1.6, 0.40, 0.5, "#f0d44a"],
+	[13.1, 3.9, 0.01, 0.6, "#c8202a"], [12.9, 3.9, 0.14, 0.4, "#1f2a44"],
+	[12.9, 3.9, 0.25, 0.3, "#f4f1ea"], [13.2, 3.9, 0.34, 0.3, "#2f6b4f"],
+	[13.2, 3.9, 0.49, 0.3, "#d9a531"], [13.0, 3.9, 0.59, 0.7, "#e07aa0"],
+	[13.2, 3.9, 0.69, 0.7, "#3a5f9e"], [12.9, 3.9, 0.83, 0.4, "#7a3b2e"],
+	[13.0, 3.9, 0.90, 0.4, "#5a5a62"], [12.0, 3.2, 0.01, 0.5, "#8fc3e0"],
+	[11.9, 3.2, 0.13, 0.5, "#b5462f"], [11.5, 3.2, 0.23, 0.4, "#f0d44a"],
+	[11.9, 3.2, 0.36, 0.4, "#6a3f7a"], [11.9, 3.2, 0.47, 0.4, "#2b2c2f"],
+	[12.0, 3.2, 0.60, 0.4, "#c8202a"], [11.8, 3.2, 0.70, 0.7, "#1f2a44"],
+	[11.9, 3.2, 0.80, 0.7, "#f4f1ea"], [11.6, 3.2, 0.91, 0.6, "#2f6b4f"],
+	[10.0, 2.6, 0.03, 0.3, "#d9a531"], [10.3, 2.6, 0.18, 0.5, "#e07aa0"],
+	[10.4, 2.6, 0.27, 0.6, "#3a5f9e"], [10.3, 2.6, 0.41, 0.5, "#7a3b2e"],
+	[10.4, 2.6, 0.56, 0.5, "#5a5a62"], [10.3, 2.6, 0.63, 0.6, "#8fc3e0"],
+	[10.3, 2.6, 0.82, 0.6, "#b5462f"], [10.1, 2.6, 0.90, 0.6, "#f0d44a"],
+	[8.3, 2.1, 0.04, 0.4, "#6a3f7a"], [8.4, 2.1, 0.17, 0.6, "#2b2c2f"],
+	[8.4, 2.1, 0.36, 0.5, "#c8202a"], [8.8, 2.1, 0.51, 0.5, "#1f2a44"],
+	[8.6, 2.1, 0.75, 0.6, "#f4f1ea"], [8.8, 2.1, 0.86, 0.5, "#2f6b4f"],
+	[7.1, 1.6, 0.12, 0.7, "#d9a531"], [7.0, 1.6, 0.27, 0.4, "#e07aa0"],
+	[7.0, 1.6, 0.57, 0.5, "#3a5f9e"], [7.1, 1.6, 0.75, 0.5, "#7a3b2e"],
 ]
 const ARM_SHIRT := Color("#c96b2c")
 ## Pale yellow, mint, white (never the jobs' orange).

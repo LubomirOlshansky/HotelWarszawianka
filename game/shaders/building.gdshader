@@ -2064,7 +2064,7 @@ vec3 landmark(int mode, float param, int profile, vec3 col, vec2 uv, float top, 
 		float scratch = smoothstep(0.62, 0.9, value_noise(vec2(q.x * 0.35, q.y * 9.0)));
 		float wet = value_noise(wp.xz * 0.6 + 4.2);
 		vec3 sky = srgb_to_linear(sky_colour);
-		vec3 ice = mix(col * vec3(0.72, 0.84, 1.0), sky, 0.22 + 0.16 * wet) * 0.8;
+		vec3 ice = mix(col * vec3(0.93, 0.97, 1.0), sky, 0.08 + 0.10 * wet) * 0.88;  // white under the skates' dust, not a pond (2026-12-23)
 		ice = mix(ice, vec3(0.9, 0.94, 1.0), scratch * 0.5);
 		// at night the rink's floodlights throw slow coloured pools on it (F 12 Dec photo:
 		// violet, blue, green, pink)

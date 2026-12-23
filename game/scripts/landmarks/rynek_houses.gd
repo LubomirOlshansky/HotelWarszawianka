@@ -1,0 +1,961 @@
+extends "res://scripts/landmarks/shared.gd"
+## The houses round Rynek Starego Miasta (2026-12-23, the reel frame of the square): 38 fronts on
+## the square's four sides, each with its own colour, windows and roof line, in the place of the
+## map's painted walls and even roofs. One site per side, named as Varsovians name it (Strona
+## Dekerta, Barssa, Zakrzewskiego, Kołłątaja). Plans are OpenStreetMap's outlines, roof heights the
+## 2018 laser model's, eaves, window rows and roof parts read from the 3D view, colours from street
+## photos of 2018-2025 (docs/landmarks/specs/rynek_houses.md, docs/areas/rynek.md).
+##
+## Every house is one row of RH_SIDES, drawn by the same few functions:
+## "q" the plan [front left, front right, back right, back left] as seen from the square; "col" the
+## front, "base" the ground floor, "trim" the window surrounds, "frame" the sashes, "back" the yard
+## wall; "eave" the front wall's top; "rows" [[sill, height], ...] and "x" the bays as shares of the
+## width, "hw" half a window; "ground" the openings of the ground floor [kind, share, half width,
+## height]; "roof" the cross-section from the front eave to the yard, [metres behind the front, height, kind]:
+## a kind names what leads UP TO that point: tile (default), "z" zinc, "c" green copper, "f" felt, or
+## "w" the wall of the lantern storey with a fourth value, its windows. Heights are absolute metres,
+## as the laser model's, so the numbers can be read straight off the measured roofs.
+const RH_WHITE := Color("#efebe0")
+const RH_CREAM := Color("#e4d9c0")
+const RH_WALL := Color("#d9d0bd")  # fire walls and their copings
+const RH_GLASS := Color("#46525d")
+const RH_ZINC := Color("#7d8588")
+const RH_PLUM := Color("#75636a")  # the painted sheet of the Zakrzewski yard side
+const RH_COPPER := Color("#6d877b")
+const RH_FELT := Color("#6d6c70")
+const RH_TILE := Color("#b4513a")
+const RH_DUST := Color("#b9ab98")
+const RH_OLD_TILE := Color("#96584a")
+const RH_SIDE := Color("#b3a894")  # a bare side wall, greyer than its coping
+const RH_PIPE := Color("#4b4a48")
+const RH_OAK := Color("#4a3428")
+const RH_ROOF_MODE := 0.3  # below 1: the shader's roof surfaces (ceramic courses on red, seams on the rest)
+
+const RH_SIDES := {
+	"rynek_dekerta": [
+		{"no": 42, "q": [-859.9, -1760.1, -853.4, -1765.6, -867.8, -1782.7, -874.3, -1777.3], "col": "#626774", "base": "#565a66",
+			"trim": "#e8e2d2", "back": "#a7a39a", "eave": 17.4, "rows": [[8.4, 1.8], [12.0, 1.5], [15.1, 1.5]], "x": [0.22, 0.49, 0.77], "hw": 0.5,
+			"ground": [["s", 0.42, 1.1, 2.6], ["a", 0.8, 0.6, 2.1]], "quoin": true, "tile": "#bd5a3d",
+			"hip": {"side": "l", "a": 0.0, "b": 11.5, "out": 17.4, "in": 24.0, "dormers": [3.5, 7.0, 10.5, 14.0, 17.5], "bays": 6},
+			"chimneys": [[0.93, 9.0, 26.0, 0.8], [0.93, 14.0, 25.4, 0.7]]},
+		{"no": 40, "q": [-853.4, -1765.6, -848.1, -1770.9, -862.5, -1787.1, -867.8, -1782.7], "col": "#e6d9b9", "base": "#c9bfae",
+			"trim": "#f1ead6", "back": "#ddd3bd", "eave": 18.6, "rows": [[8.4, 2.1], [12.2, 2.1], [15.9, 1.9]], "x": [0.21, 0.5, 0.79], "hw": 0.78,
+			"ground": [["a", 0.14, 0.45, 2.2], ["d", 0.42, 0.5, 2.1], ["w", 0.8, 0.5, 1.4]], "studs": [11.2, 14.9],
+			"roof": [[0, 18.6], [10.3, 26.7], [20.6, 19.3]], "dormers": [[0.2, 1.6], [0.78, 1.6]], "tile": "#c05c3f",
+			"lights": [[0.7, 14.0, 1.8, 2.6]], "chimneys": [[0.04, 12.0, 28.2, 0.7], [0.96, 8.0, 27.2, 0.7]]},
+		{"no": 38, "q": [-848.1, -1770.9, -841.7, -1776.7, -857.3, -1794.0, -863.2, -1788.0], "col": "#a9a7b2", "base": "#b3aeae",
+			"trim": "#e6e0d3", "back": "#c9c1b0", "eave": 19.2, "rows": [[8.8, 1.9], [12.5, 1.9], [16.3, 1.6]], "x": [0.18, 0.41, 0.64, 0.87], "hw": 0.52,
+			"ground": [["p", 0.24, 0.85, 2.0], ["w", 0.52, 0.32, 0.7], ["a", 0.8, 0.75, 1.7]], "ledges": [11.4, 15.1], "sign": "MUZEUM",
+			"roof": [[0, 19.2], [11.5, 25.9], [21.6, 20.2]], "dormers": [[0.36, 1.8], [0.78, 1.8]], "tile": "#c4603f",
+			"lights": [[0.4, 15.0, 1.6, 2.2]], "chimneys": [[0.04, 9.0, 27.2, 0.8], [0.95, 14.0, 26.6, 0.8]]},
+		{"no": 36, "q": [-841.7, -1776.7, -836.8, -1781.2, -853.8, -1801.7, -859.2, -1797.2], "col": "#cdb283", "base": "#454852",
+			"trim": "#eadbb2", "back": "#cbb58d", "eave": 20.4, "rows": [[8.7, 1.6], [11.9, 1.8], [15.2, 1.5], [18.0, 1.7]], "x": [0.2, 0.51, 0.83], "hw": 0.5,
+			"ground": [["p", 0.2, 0.6, 1.9], ["s", 0.68, 1.2, 2.6]], "base_top": 6.9, "panels": [7.6, 10.75, 14.2, 17.0], "panel_col": "#a5854f", "top_floor": [17.7, "#c79a4c"],
+			"roof": [[0, 20.4], [8.5, 25.0], [8.5, 28.9, "w", 3], [13.2, 32.2], [18.0, 28.9], [18.0, 25.3, "w", 3], [25.8, 21.2]],
+			"lantern": "#ecc877", "tile": "#c05a3e", "chimneys": [[0.06, 10.5, 33.0, 0.8], [0.94, 15.0, 32.6, 0.8]]},
+		{"no": 34, "q": [-836.8, -1781.2, -832.2, -1785.7, -848.4, -1803.8, -852.5, -1800.2], "col": "#ab6c60", "base": "#b98476",
+			"trim": "#dcc3a2", "back": "#c4a89c", "eave": 17.3, "rows": [[8.5, 1.8], [12.0, 1.5], [15.0, 1.5]], "x": [0.21, 0.5, 0.79], "hw": 0.52,
+			"ground": [["s", 0.24, 0.85, 2.4], ["w", 0.5, 0.45, 1.0], ["a", 0.76, 0.45, 1.9]], "ledges": [11.0, 14.3], "quoin": true, "niche": 20.4,
+			"roof": [[0, 20.4], [12.3, 25.0], [23.6, 18.7]], "tile": "#c65f3c", "lights": [[0.36, 9.0, 2.0, 3.4]],
+			"chimneys": [[0.05, 14.0, 26.6, 0.8]]},
+		{"no": 32, "q": [-832.2, -1785.7, -825.9, -1791.7, -843.9, -1813.2, -850.4, -1806.6], "col": "#7b8070", "base": "#8a8b7b",
+			"trim": "#e9e4d4", "back": "#a9a898", "eave": 21.0, "rows": [[9.4, 1.9], [13.7, 1.7], [17.3, 1.3]], "x": [0.17, 0.39, 0.61, 0.83], "hw": 0.5,
+			"ground": [["s", 0.24, 1.2, 2.5], ["d", 0.55, 0.5, 2.0], ["p", 0.8, 0.95, 2.1]], "ledges": [11.7, 15.9], "rounds": 19.9, "scroll": 1.5,
+			"roof": [[0, 21.0], [1.0, 20.6, "f"], [27.8, 20.9, "f"]], "flat": true, "chimneys": [[0.4, 11.0, 24.0, 0.9], [0.6, 6.5, 23.0, 0.8]]},
+		{"no": 30, "q": [-825.9, -1791.7, -820.7, -1796.5, -838.0, -1816.7, -843.2, -1812.4], "col": "#c9644e", "base": "#cf7259",
+			"trim": "#f0d9c6", "back": "#c9927c", "eave": 19.2, "rows": [[8.5, 1.8], [12.3, 1.9], [16.6, 1.4]], "x": [0.21, 0.52, 0.84], "hw": 0.55,
+			"ground": [["s", 0.36, 1.2, 1.5], ["d", 0.7, 0.4, 2.2], ["a", 0.9, 0.32, 2.2]], "ledges": [11.2],
+			"roof": [[0, 19.2], [2.4, 20.6], [6.0, 22.7, "z"], [10.2, 25.0], [10.2, 28.7, "w", 4], [13.9, 31.8], [18.0, 28.7], [18.0, 25.4, "w", 3], [26.4, 21.0, "z"]],
+			"dormers": [[0.2, 2.6, 1.5], [0.5, 2.6, 1.5], [0.8, 2.6, 1.5]], "lantern": "#ecc98c", "tile": "#c55b3f",
+			"chimneys": [[0.05, 13.9, 33.2, 0.7]]},
+		{"no": 28, "q": [-820.7, -1796.5, -815.0, -1801.8, -831.4, -1822.2, -838.0, -1816.7], "col": "#bcc1b4", "base": "#c0c4b8",
+			"trim": "#efece3", "back": "#bdb9af", "eave": 17.0, "rows": [[9.2, 1.7], [13.2, 1.8]], "x": [0.17, 0.45, 0.75], "hw": 0.5,
+			"ground": [["a", 0.18, 0.5, 1.7], ["d", 0.42, 0.45, 2.1], ["s", 0.75, 1.0, 1.0]], "obelisks": true, "tile": "#8f4a40",
+			"hip": {"side": "r", "a": 6.0, "b": 26.2, "out": 17.4, "in": 25.6, "dormers": [7.0, 11.0, 15.0, 19.0], "bays": 7},
+			"chimneys": [[0.08, 16.0, 27.5, 0.9]]},
+	],
+	"rynek_barssa": [
+		{"no": 26, "q": [-814.0, -1811.5, -807.5, -1802.9, -791.4, -1817.4, -799.2, -1825.1], "col": "#e9c3b0", "base": "#dcb3a2",
+			"trim": "#f2e8dc", "back": "#d6bfae", "eave": 18.9, "rows": [[8.9, 2.0], [12.4, 1.8], [16.0, 1.5]], "x": [0.12, 0.31, 0.5, 0.69, 0.88], "hw": 0.52,
+			"ground": [["s", 0.24, 1.6, 2.4], ["a", 0.5, 0.55, 2.0], ["s", 0.78, 1.6, 2.4]], "ledges": [11.6, 15.3], "tile": "#b1503d",
+			"hip": {"side": "l", "a": 7.0, "b": 15.0, "out": 18.9, "in": 25.2, "dormers": [6.0, 11.0, 16.0], "bays": 5},
+			"chimneys": [[0.95, 11.0, 27.0, 0.8]]},
+		{"no": 24, "q": [-807.5, -1802.9, -803.4, -1797.7, -786.6, -1812.1, -791.4, -1817.4], "col": "#dcb67f", "base": "#d3a873",
+			"trim": "#f0e6d2", "back": "#cdb693", "eave": 20.4, "rows": [[8.8, 2.1], [13.3, 1.9], [17.5, 1.5]], "x": [0.22, 0.5, 0.79], "hw": 0.55,
+			"ground": [["a", 0.22, 0.4, 1.9], ["w", 0.72, 0.8, 1.3]], "ledges": [8.2, 12.2, 16.6],
+			"roof": [[0, 20.4], [3.2, 22.6, "z"], [7.6, 26.0], [7.6, 29.4, "w", 3], [10.8, 32.0], [14.3, 29.4], [14.3, 26.0, "w", 3], [22.0, 21.2]],
+			"dormers": [[0.28, 0.5, 1.4], [0.72, 0.5, 1.4]], "lantern": "#f0ece2", "chimneys": [[0.05, 9.0, 33.4, 0.8], [0.05, 13.0, 32.6, 0.8]]},
+		{"no": 22, "q": [-803.4, -1797.7, -799.4, -1792.6, -782.1, -1807.2, -786.6, -1812.1], "col": "#d9a766", "base": "#cf9a63",
+			"trim": "#efe2c8", "back": "#c9a87e", "eave": 19.3, "rows": [[9.1, 1.9], [12.6, 1.8], [16.2, 1.6]], "x": [0.19, 0.49, 0.8], "hw": 0.52,
+			"ground": [["w", 0.3, 0.75, 1.3], ["a", 0.76, 0.85, 1.9]], "ledges": [8.4, 11.7, 14.8, 18.2],
+			"roof": [[0, 19.3], [3.4, 21.7, "z"], [7.4, 24.6], [7.4, 27.4, "w", 3], [10.8, 29.8], [14.0, 27.6], [14.0, 24.6, "w", 3], [22.0, 20.0]],
+			"dormers": [[0.27, 0.6, 1.4], [0.7, 0.6, 1.4]], "lantern": "#ead9bd", "chimneys": [[0.95, 9.0, 31.0, 0.8]]},
+		{"no": 20, "q": [-799.4, -1792.6, -793.9, -1785.8, -776.3, -1800.8, -782.1, -1807.2], "col": "#d87b5c", "base": "#d98a68",
+			"trim": "#edcbb2", "frame": "#5d4436", "back": "#c98f77", "eave": 18.8, "rows": [[8.8, 1.9], [12.6, 2.0], [16.2, 1.6]], "x": [0.18, 0.47, 0.76], "hw": 0.62,
+			"ground": [["p", 0.21, 0.9, 2.0], ["p", 0.77, 0.8, 1.7]], "ledges": [8.0, 11.5, 15.3],
+			"roof": [[0, 18.8], [3.0, 21.0, "z"], [7.0, 24.4], [7.0, 26.4, "w", 3], [10.4, 28.9], [14.6, 26.0], [14.6, 24.3, "w", 3], [22.8, 19.9]],
+			"dormers": [[0.24, 0.5, 1.6], [0.5, 0.5, 1.6], [0.76, 0.5, 1.6]], "lantern": "#e9e0d2", "chimneys": [[0.05, 8.5, 30.2, 0.9], [0.95, 12.0, 29.8, 0.8]]},
+		{"no": 18, "q": [-793.9, -1785.8, -788.2, -1778.9, -770.7, -1793.3, -776.3, -1800.8], "col": "#eee3c8", "base": "#e4d6ba",
+			"trim": "#f6f0e0", "back": "#d8ccb4", "eave": 17.9, "rows": [[8.6, 2.1], [12.4, 1.9], [15.7, 1.5]], "x": [0.12, 0.37, 0.63, 0.88], "hw": 0.52,
+			"ground": [["a", 0.26, 0.85, 1.8], ["w", 0.6, 0.6, 1.6], ["a", 0.84, 0.6, 1.9]], "ledges": [7.8], "gable": 3.5,
+			"roof": [[0, 18.0], [1.2, 19.0, "c"], [7.6, 24.0], [7.6, 27.3, "w", 2], [11.0, 30.0], [14.8, 27.4], [14.8, 24.0, "w", 3], [22.8, 17.9]],
+			"lantern": "#f1ede2", "chimneys": [[0.95, 9.5, 31.4, 0.9]], "lights": [[0.2, 5.4, 0.8, 1.1], [0.8, 5.4, 0.8, 1.1]]},
+		{"no": 16, "q": [-788.2, -1778.9, -784.4, -1774.4, -766.9, -1788.2, -770.7, -1793.3], "col": "#d59f86", "base": "#cf9880",
+			"trim": "#eed9c6", "back": "#caa690", "eave": 17.7, "rows": [[8.1, 1.7], [11.8, 1.7], [15.0, 1.4]], "x": [0.19, 0.5, 0.81], "hw": 0.46,
+			"ground": [["s", 0.36, 1.0, 2.0], ["a", 0.85, 0.42, 1.5]], "ledges": [7.4, 10.9, 14.2],
+			"roof": [[0, 17.7], [3.4, 20.3, "z"], [8.6, 24.7], [8.6, 26.7, "w", 2], [10.6, 27.9], [13.6, 26.4], [13.6, 23.9, "w", 2], [22.0, 17.9]],
+			"dormers": [[0.32, 0.6, 1.4], [0.68, 0.6, 1.4]], "lantern": "#d9d3c8", "chimneys": [[0.06, 10.5, 29.2, 0.8]]},
+		{"no": 14, "q": [-784.4, -1774.4, -780.7, -1770.1, -763.3, -1784.0, -766.9, -1788.2], "col": "#cf9f98", "base": "#c4958c",
+			"trim": "#eadfd6", "back": "#c7a9a0", "eave": 18.2, "rows": [[8.5, 2.1], [12.2, 2.1], [15.9, 1.6]], "x": [0.25, 0.75], "hw": 0.7,
+			"ground": [["s", 0.36, 1.2, 2.2], ["a", 0.84, 0.42, 1.8]], "panels": [11.0, 14.7], "panel_col": "#a8736f",
+			"roof": [[0, 18.2], [1.4, 19.2], [3.6, 20.9, "z"], [8.2, 23.9], [8.2, 27.0, "w", 2], [10.7, 28.1], [13.6, 26.6], [13.6, 23.5, "w", 2], [22.4, 18.4]],
+			"dormers": [[0.27, 1.4, 1.5], [0.73, 1.4, 1.5]], "lantern": "#efe7da", "chimneys": [[0.94, 9.6, 29.6, 0.8]]},
+		{"no": 12, "q": [-780.7, -1770.1, -775.3, -1763.9, -758.5, -1778.3, -763.3, -1784.0], "col": "#e0a56a", "base": "#dfb887",
+			"trim": "#f0e2cc", "back": "#d1a77b", "eave": 18.0, "rows": [[8.6, 1.9], [12.0, 1.7], [15.2, 1.6]], "x": [0.2, 0.49, 0.79], "hw": 0.55,
+			"ground": [["s", 0.22, 0.95, 2.1], ["s", 0.52, 0.95, 2.1], ["a", 0.88, 0.55, 1.6]], "ledges": [7.3],
+			"roof": [[0, 18.0], [1.4, 18.9], [3.6, 20.6, "z"], [8.0, 23.3], [8.0, 26.0, "w", 3], [10.5, 27.2], [13.4, 25.6], [13.4, 23.0, "w", 3], [21.6, 18.4]],
+			"dormers": [[0.2, 1.4, 1.5], [0.5, 1.4, 1.5], [0.8, 1.4, 1.5]], "lantern": "#e4dccb", "chimneys": [[0.05, 9.0, 29.0, 0.8]]},
+		{"no": 10, "q": [-775.3, -1763.9, -769.2, -1757.9, -752.9, -1771.7, -758.5, -1778.3], "col": "#cbd0c0", "base": "#bfc4b4",
+			"trim": "#f1eee2", "back": "#bfc0b2", "eave": 19.4, "rows": [[9.0, 2.1], [12.9, 2.0], [16.7, 1.8]], "x": [0.16, 0.46, 0.77], "hw": 0.62,
+			"ground": [["s", 0.2, 1.1, 2.4], ["d", 0.47, 0.8, 2.4], ["s", 0.78, 1.1, 2.4]], "ledges": [8.2], "hood": true, "balcony": 8.6,
+			"roof": [[0, 19.4], [0.9, 20.5, "c"], [9.6, 28.7], [13.4, 27.3], [13.4, 24.6, "w", 3], [21.0, 20.4]],
+			"dormers": [[0.5, 2.2, 2.0]], "lantern": "#ddd9cb", "tile": "#b24f3a", "chimneys": [[0.03, 8.5, 30.6, 0.9], [0.97, 8.5, 30.4, 0.9]]},
+		{"no": 8, "q": [-769.2, -1757.9, -764.3, -1752.3, -748.2, -1766.0, -752.9, -1771.7], "col": "#dcae6c", "base": "#d79f5f",
+			"trim": "#f0e4cc", "back": "#c9a26c", "eave": 18.6, "rows": [[9.0, 2.0], [12.6, 1.6], [16.0, 1.2]], "x": [0.15, 0.49, 0.83], "hw": 0.55,
+			"ground": [["a", 0.16, 0.5, 1.9], ["w", 0.5, 0.35, 0.9], ["a", 0.83, 0.5, 1.8]], "ledges": [8.4, 11.6, 15.0], "panels": [14.5], "panel_col": "#a97b45",
+			"roof": [[0, 18.6], [0.8, 19.4, "z"], [9.4, 27.4], [13.0, 25.5], [13.0, 22.6, "w", 3], [21.2, 18.4]],
+			"dormers": [[0.3, 1.2, 1.7], [0.64, 1.2, 1.7]], "lantern": "#e6dcc6", "chimneys": [[0.96, 10.5, 29.4, 0.8]]},
+		{"no": 6, "q": [-764.3, -1752.3, -760.4, -1748.1, -744.4, -1762.2, -748.2, -1766.0], "col": "#a7a9b8", "base": "#a39ba3",
+			"trim": "#e9e4da", "back": "#b4b1ae", "eave": 20.4, "rows": [[8.7, 2.0], [12.3, 1.7], [15.4, 1.6], [18.3, 1.3]], "x": [0.3, 0.72], "hw": 0.55,
+			"ground": [["s", 0.3, 0.9, 1.9], ["a", 0.72, 0.55, 1.9]], "ledges": [11.9, 17.7], "quoin": true, "top_floor": [17.9, "#eee0c6"],
+			"roof": [[0, 20.4], [11.0, 28.1], [16.4, 25.6], [16.4, 23.9, "w", 2], [21.4, 22.6]],
+			"dormers": [[0.5, 3.0, 1.4]], "lantern": "#dcd6c8", "chimneys": [[0.05, 9.5, 29.6, 0.7]]},
+		{"no": 4, "q": [-760.4, -1748.1, -756.3, -1743.6, -740.6, -1758.4, -744.4, -1762.2], "col": "#c3897b", "base": "#a98379",
+			"trim": "#ecdcce", "back": "#b89385", "eave": 20.4, "rows": [[8.7, 2.0], [12.3, 1.7], [15.4, 1.6], [18.3, 1.3]], "x": [0.24, 0.7], "hw": 0.55,
+			"ground": [["w", 0.24, 0.5, 1.2], ["a", 0.76, 0.6, 1.9]], "ledges": [11.9, 17.7], "top_floor": [17.9, "#c9bdb0"],
+			"roof": [[0, 20.4], [6.6, 24.6], [6.6, 27.4, "w", 2], [10.8, 29.6], [13.6, 27.2], [13.6, 24.4, "w", 2], [21.4, 20.5]],
+			"dormers": [[0.28, 1.4, 1.2], [0.72, 1.4, 1.2]], "lantern": "#efe8dc", "chimneys": [[0.95, 9.0, 31.0, 0.7]]},
+		{"no": 2, "q": [-756.3, -1743.6, -750.8, -1737.7, -734.8, -1752.0, -740.6, -1758.4], "col": "#dcb76a", "base": "#cfab67",
+			"trim": "#ead7a8", "frame": "#8c4a34", "back": "#cbb07a", "eave": 18.6, "rows": [[8.9, 1.7], [12.7, 1.7], [16.2, 1.7]], "x": [0.18, 0.47, 0.76], "hw": 0.64,
+			"ground": [["w", 0.22, 0.6, 1.3], ["a", 0.55, 0.6, 1.8]], "tile": "#cb6440",
+			"hip": {"side": "r", "a": 7.6, "b": 14.6, "out": 18.8, "in": 24.5, "dormers": [8.0, 13.0], "bays": 5}, "front_dormers": [0.2, 0.5],
+			"chimneys": [[0.05, 11.0, 26.4, 0.8]]},
+	],
+	"rynek_zakrzewski": [
+		{"no": 1, "q": [-758.7, -1725.4, -765.0, -1719.7, -750.7, -1703.0, -744.4, -1708.4], "col": "#c8b46a", "base": "#cf8a5c",
+			"trim": "#c9603c", "back": "#d19a3e", "eave": 21.2, "rows": [[8.4, 2.3], [12.5, 2.0], [16.1, 1.7], [19.2, 1.3]], "x": [0.2, 0.5, 0.78], "hw": 0.58,
+			"ground": [["a", 0.32, 0.85, 1.5], ["a", 0.68, 0.6, 1.5]], "ledges": [7.4, 11.3, 15.2], "panels": [18.3], "panel_col": "#8c6a33",
+			"roof": [[0, 21.2], [5.6, 27.0], [5.6, 30.3, "w", 2], [8.6, 32.0], [11.6, 30.4], [11.6, 27.3, "w", 2], [21.8, 21.6]],
+			"lantern": "#eee9dc", "chimneys": [[0.05, 7.6, 33.4, 1.5], [0.95, 10.0, 33.2, 1.5]], "lights": [[0.5, 16.5, 1.2, 2.4]]},
+		{"no": 3, "q": [-765.0, -1719.7, -770.2, -1715.1, -754.9, -1697.4, -749.7, -1701.9], "col": "#b9b7b0", "base": "#8f9698",
+			"trim": "#e4dfd2", "back": "#b8487e", "eave": 17.7, "rows": [[8.0, 2.1], [11.7, 2.1], [15.0, 2.0]], "x": [0.18, 0.49, 0.8], "hw": 0.72,
+			"ground": [["p", 0.38, 0.85, 1.5], ["p", 0.8, 0.6, 1.5]], "studs": [11.0, 14.2],
+			"roof": [[0, 17.7], [10.4, 27.3], [18.6, 21.6], [23.4, 18.8, "z"]], "sheet": "#75636a", "dormers": [[0.5, 3.5, 1.8]],
+			"yard_dormers": [[0.2, 20.2], [0.5, 20.2], [0.8, 20.2]], "lights": [[0.5, 12.4, 3.6, 2.4], [0.3, 16.0, 0.7, 1.0], [0.7, 16.0, 0.7, 1.0]],
+			"chimneys": [[0.04, 11.0, 29.4, 1.7], [0.96, 9.0, 28.8, 1.4]]},
+		{"no": 5, "q": [-770.2, -1715.1, -775.9, -1709.9, -760.2, -1691.8, -754.9, -1697.4], "col": "#b98a4d", "base": "#7a5b3c",
+			"trim": "#e2cf9f", "back": "#d99a55", "eave": 18.0, "rows": [[8.6, 1.9], [12.2, 1.9], [15.7, 1.6]], "x": [0.19, 0.5, 0.81], "hw": 0.6,
+			"ground": [["a", 0.2, 0.6, 1.6], ["s", 0.64, 1.6, 2.4]], "ledges": [7.6, 11.4],
+			"roof": [[0, 18.0], [3.4, 21.0, "z"], [10.0, 27.0], [18.8, 21.3], [23.4, 18.6, "z"]], "dormers": [[0.2, 0.7, 1.6], [0.5, 0.7, 1.6], [0.8, 0.7, 1.6]],
+			"yard_dormers": [[0.32, 20.2], [0.7, 20.2]], "chimneys": [[0.04, 11.4, 30.6, 1.9], [0.96, 12.5, 29.0, 1.7], [0.04, 15.5, 27.0, 1.4]]},
+		{"no": 7, "q": [-775.9, -1709.9, -780.8, -1705.0, -766.0, -1687.1, -760.2, -1691.8], "col": "#7c4236", "base": "#5b3a32",
+			"trim": "#d9cbb2", "back": "#dcd0ba", "eave": 17.8, "rows": [[8.1, 1.9], [11.7, 1.9], [15.0, 1.7]], "x": [0.15, 0.48, 0.82], "hw": 0.55,
+			"ground": [["a", 0.26, 0.7, 1.2], ["p", 0.72, 0.9, 1.4]], "ledges": [10.6, 14.4],
+			"roof": [[0, 17.8], [3.4, 20.8, "z"], [9.6, 26.7], [18.4, 21.4], [22.8, 19.0, "z"]], "dormers": [[0.32, 0.7, 1.6], [0.7, 0.7, 1.6]],
+			"yard_dormers": [[0.3, 19.8], [0.72, 19.8]], "lights": [[0.46, 11.4, 3.4, 2.2], [0.3, 15.6, 0.7, 1.0], [0.6, 15.6, 0.7, 1.0]],
+			"chimneys": [[0.04, 11.0, 29.0, 1.9]]},
+		{"no": 9, "q": [-780.8, -1705.0, -785.6, -1700.2, -771.9, -1682.6, -766.0, -1687.1], "col": "#b98b96", "base": "#b08a90",
+			"trim": "#e6d3cc", "back": "#e3d8bf", "eave": 17.7, "rows": [[8.4, 1.9], [12.1, 2.0], [15.4, 1.7]], "x": [0.17, 0.5, 0.84], "hw": 0.55,
+			"ground": [["s", 0.3, 1.2, 1.7], ["a", 0.8, 0.5, 1.4]], "ledges": [10.9, 14.4],
+			"roof": [[0, 17.7], [10.2, 28.0], [22.6, 19.3]], "dormers": [[0.3, 1.4, 1.6], [0.7, 1.4, 1.6]],
+			"yard_dormers": [[0.26, 19.4], [0.66, 19.4]], "chimneys": [[0.05, 11.5, 30.6, 1.7], [0.2, 12.0, 29.4, 1.4]], "lights": [[0.72, 11.8, 2.0, 1.0]]},
+		{"no": 11, "q": [-785.6, -1700.2, -791.7, -1693.9, -777.7, -1677.8, -771.9, -1682.6], "col": "#c9c5bf", "base": "#bdb8b2",
+			"trim": "#eae6dc", "back": "#e8dcc0", "eave": 18.0, "rows": [[8.9, 1.5], [12.2, 1.7], [15.6, 1.4]], "x": [0.17, 0.48, 0.79], "hw": 0.6,
+			"ground": [["w", 0.18, 0.75, 1.9], ["d", 0.48, 0.45, 2.0], ["w", 0.78, 0.75, 1.9]], "ledges": [8.4, 11.3, 14.8],
+			"roof": [[0, 18.0], [10.0, 28.7], [18.2, 22.4], [22.6, 19.2, "z"]], "sheet": "#75636a", "dormers": [[0.5, 1.6, 1.7]],
+			"yard_dormers": [[0.2, 19.6], [0.5, 19.6], [0.8, 19.6]], "lights": [[0.45, 11.6, 4.6, 2.4], [0.3, 15.4, 0.7, 1.1], [0.5, 15.4, 0.7, 1.1], [0.7, 15.4, 0.7, 1.1]],
+			"fire": [0.96, 5.5, 14.5, 31.6, 4], "chimneys": [[0.04, 11.0, 31.0, 1.9]]},
+		{"no": 13, "q": [-791.7, -1693.9, -797.5, -1689.0, -785.0, -1672.8, -777.7, -1677.8], "col": "#c9a27e", "base": "#b98f63",
+			"trim": "#e6d3b2", "back": "#dccaa6", "eave": 16.2, "rows": [[7.9, 1.6], [11.6, 1.6]], "x": [0.18, 0.62], "hw": 0.6,
+			"ground": [["a", 0.16, 0.55, 1.5], ["s", 0.62, 1.3, 1.7]], "ledges": [7.0], "tile": "#c05a3f", "side_col": "#e2bf86",
+			"hip": {"side": "r", "a": 0.0, "b": 14.0, "out": 16.6, "in": 24.6, "dormers": [2.8, 5.4, 8.0, 10.6, 13.2], "bays": 7},
+			"chimneys": [[0.2, 8.0, 27.0, 1.7]]},
+	],
+	"rynek_kollataj": [
+		{"no": 15, "q": [-803.8, -1684.1, -806.6, -1693.4, -823.6, -1678.6, -817.4, -1671.2], "col": "#8f2f36", "base": "#6f2830",
+			"trim": "#efe8dc", "back": "#a9484a", "eave": 18.8, "rows": [[9.3, 2.2], [13.2, 2.0], [16.5, 1.7]], "x": [0.2, 0.5, 0.8], "hw": 0.62,
+			"ground": [["s", 0.3, 1.1, 2.0], ["a", 0.76, 0.8, 1.8]], "ledges": [8.5], "tile": "#b14c3b", "side_col": "#8f2f36",
+			"hip": {"side": "l", "a": 7.5, "b": 15.5, "out": 18.9, "in": 26.8, "dormers": [4.6, 6.8, 9.0, 13.6], "row": 0.3, "bays": 6, "cellar": true},
+			"chimneys": [[0.88, 13.0, 28.6, 1.0]]},
+		{"no": 17, "q": [-806.6, -1693.4, -812.5, -1699.8, -829.6, -1685.0, -823.6, -1678.6], "col": "#cf9f56", "base": "#8f6a4c",
+			"trim": "#ecd9ae", "back": "#e6d2a0", "eave": 18.9, "rows": [[9.0, 2.6], [13.2, 2.2], [16.5, 2.0]], "x": [0.22, 0.5, 0.79], "hw": 0.74,
+			"ground": [["a", 0.2, 0.7, 1.8], ["s", 0.64, 1.7, 2.6]], "ledges": [12.0, 12.9], "band": [7.8, 8.5],
+			"roof": [[0, 18.9], [2.0, 20.4], [5.0, 23.0, "z"], [9.4, 27.0], [13.0, 24.9, "c"], [17.4, 22.4], [21.6, 20.2, "c"], [22.8, 19.6]],
+			"dormers": [[0.24, 2.2, 1.7], [0.52, 2.2, 1.7], [0.8, 2.2, 1.7]], "yard_dormers": [[0.3, 20.4], [0.55, 20.4], [0.8, 20.4]],
+			"tile": "#cd6640", "chimneys": [[0.04, 10.5, 29.4, 1.0], [0.96, 9.0, 29.0, 0.9]]},
+		{"no": 19, "q": [-812.5, -1699.8, -819.8, -1707.7, -836.6, -1692.4, -829.6, -1685.0], "col": "#cc7f78", "base": "#bd7872",
+			"trim": "#ecd2c6", "back": "#d3cab6", "eave": 18.9, "rows": [[9.5, 2.0], [13.1, 2.2], [16.6, 1.7]], "x": [0.18, 0.5, 0.84], "hw": 0.62,
+			"ground": [["s", 0.2, 1.1, 2.2], ["d", 0.5, 0.7, 2.6], ["s", 0.82, 1.1, 2.2]], "ledges": [8.6], "medals": true, "balcony": 8.8,
+			"roof": [[0, 18.9], [2.4, 20.8], [4.6, 22.4, "z"], [10.6, 27.8], [12.6, 26.4], [16.0, 24.2, "c"], [22.8, 20.0]],
+			"dormers": [[0.16, 2.6, 1.6], [0.5, 2.6, 1.6], [0.82, 2.6, 1.6]], "yard_dormers": [[0.24, 19.6], [0.38, 19.6]], "tile": "#cd6640",
+			"chimneys": [[0.04, 11.0, 29.8, 1.1], [0.55, 17.0, 27.0, 0.8]]},
+		{"no": 21, "q": [-819.8, -1707.7, -825.0, -1713.6, -843.5, -1699.0, -836.6, -1692.4], "col": "#a68f9a", "base": "#a08a92",
+			"trim": "#ddcfcb", "back": "#e6bf9e", "eave": 18.0, "rows": [[9.0, 1.6], [12.5, 1.7], [15.6, 1.7]], "x": [0.2, 0.51, 0.84], "hw": 0.52,
+			"ground": [["w", 0.22, 0.55, 1.2], ["a", 0.5, 0.6, 1.6], ["w", 0.8, 0.55, 1.2]], "ledges": [8.2],
+			"roof": [[0, 18.0], [5.0, 21.4], [8.6, 24.0, "z"], [12.4, 26.5], [23.6, 19.2]], "yard_dormers": [[0.3, 20.0], [0.72, 20.0]],
+			"lights": [[0.2, 13.6, 0.8, 1.2], [0.5, 13.6, 0.8, 1.2], [0.8, 13.6, 0.8, 1.2], [0.28, 17.0, 0.9, 1.5], [0.76, 17.0, 0.9, 1.5]], "tile": "#cb6340",
+			"chimneys": [[0.96, 12.0, 29.4, 1.1]]},
+		{"no": "21A", "q": [-825.0, -1713.6, -830.3, -1719.8, -848.8, -1704.3, -843.5, -1699.0], "col": "#e0bfa4", "base": "#cda18a",
+			"trim": "#efdfcc", "back": "#eceae4", "eave": 18.3, "rows": [[8.9, 2.3], [12.6, 2.1], [15.8, 1.7]], "x": [0.18, 0.5, 0.83], "hw": 0.72,
+			"ground": [["s", 0.2, 0.9, 1.8], ["a", 0.46, 0.65, 1.6], ["s", 0.8, 1.1, 1.8]], "ledges": [8.3, 11.6, 14.9], "panels": [14.945], "panel_col": "#b98e76",
+			"roof": [[0, 18.3], [1.6, 19.4], [3.8, 21.0, "z"], [8.8, 24.0], [8.8, 27.0, "w", 3], [12.4, 29.8], [15.8, 27.6], [15.8, 24.4, "w", 3], [24.0, 19.0]],
+			"dormers": [[0.22, 1.8, 1.5], [0.5, 1.8, 1.5], [0.8, 1.8, 1.5]], "yard_dormers": [[0.16, 20.2], [0.5, 20.2], [0.84, 20.2]], "lantern": "#f0eee8",
+			"lights": [[0.22, 18.0, 0.8, 1.2], [0.5, 18.0, 1.3, 1.2], [0.78, 18.0, 0.8, 1.2]], "tile": "#cd6841", "chimneys": [[0.96, 12.0, 31.8, 1.0]]},
+		{"no": 23, "q": [-830.3, -1719.8, -835.6, -1725.9, -854.5, -1710.6, -849.8, -1705.4], "col": "#d9826a", "base": "#a8705f",
+			"trim": "#ecc9b4", "back": "#e2d8c2", "eave": 22.0, "rows": [[9.1, 1.9], [12.9, 1.9], [16.4, 1.8], [19.8, 1.5]], "x": [0.17, 0.52, 0.8], "hw": 0.62,
+			"ground": [["w", 0.18, 0.7, 1.3], ["a", 0.54, 0.65, 1.7], ["w", 0.84, 0.6, 1.3]], "ledges": [8.3, 12.2],
+			"roof": [[0, 22.0], [8.8, 27.7], [8.8, 31.2, "w", 2], [12.0, 33.2], [15.2, 31.4], [15.2, 28.1, "w", 2], [24.6, 22.6]],
+			"dormers": [[0.2, 3.0, 1.0]], "yard_dormers": [[0.3, 20.2], [0.7, 20.2]], "lantern": "#f1efea", "tile": "#cf6a42",
+			"lights": [[0.3, 17.2, 1.1, 1.6], [0.7, 17.2, 1.1, 1.6]], "chimneys": [[0.06, 10.4, 35.4, 1.3], [0.94, 10.4, 35.6, 1.3], [0.5, 13.6, 34.0, 0.8]]},
+		{"no": 25, "q": [-835.6, -1725.9, -840.8, -1731.3, -859.8, -1716.2, -854.5, -1710.6], "col": "#b98a68", "base": "#a37a5c",
+			"trim": "#dcc4a4", "back": "#ddd5c4", "eave": 21.4, "rows": [[8.6, 2.4], [12.9, 2.1], [16.3, 2.0], [19.3, 1.3]], "x": [0.22, 0.52, 0.82], "hw": 0.76,
+			"ground": [["s", 0.2, 0.9, 1.9], ["a", 0.52, 0.7, 1.8], ["s", 0.84, 0.9, 1.9]], "ledges": [8.2, 11.8, 15.6], "arched_top": true,
+			"roof": [[0, 21.4], [9.2, 26.2], [9.2, 28.5, "w", 3], [13.2, 30.7], [16.6, 29.2], [16.6, 26.6, "w", 3], [24.4, 22.2]],
+			"dormers": [[0.5, 3.2, 1.3]], "lantern": "#efece4", "tile": "#cc6640", "chimneys": [[0.95, 12.0, 32.6, 1.0]],
+			"lights": [[0.3, 21.0, 0.6, 1.0], [0.75, 21.0, 0.6, 1.0]]},
+		{"no": 27, "q": [-840.8, -1731.3, -847.1, -1738.6, -866.2, -1723.6, -859.8, -1716.2], "col": "#e2c08a", "base": "#a98d73",
+			"trim": "#efe0c0", "back": "#e4d9c2", "eave": 18.4, "rows": [[9.0, 2.2], [12.7, 2.0], [16.0, 1.8]], "x": [0.25, 0.55, 0.86], "hw": 0.6, "head": "seg",
+			"ground": [["s", 0.24, 1.2, 2.6], ["d", 0.55, 0.7, 2.6], ["s", 0.84, 0.9, 2.6]], "band": [7.6, 8.2], "stone_dormer": true,
+			"roof": [[0, 18.4], [3.0, 20.2], [6.0, 22.2, "z"], [13.4, 26.6], [20.4, 22.0], [24.6, 19.4, "z"]],
+			"dormers": [[0.24, 3.2, 1.6], [0.84, 3.2, 1.6]], "yard_dormers": [[0.3, 21.2], [0.52, 21.2], [0.74, 21.2]], "tile": "#cb6440",
+			"cabin": [0.05, 0.42, 9.8, 15.6, 28.2, 29.8], "lantern": "#eae4d6", "chimneys": [[0.04, 13.0, 30.8, 1.0], [0.96, 12.0, 28.6, 0.9]]},
+		{"no": 29, "q": [-847.1, -1738.6, -852.8, -1745.3, -872.2, -1730.7, -866.2, -1723.6], "col": "#c4bcd0", "base": "#c3bccb",
+			"trim": "#ebe6ea", "back": "#eae7e0", "eave": 17.0, "rows": [[8.4, 2.1], [11.7, 1.7], [14.5, 1.6]], "x": [0.2, 0.5, 0.79], "hw": 0.6,
+			"ground": [["w", 0.21, 0.85, 1.7], ["d", 0.5, 0.5, 2.2], ["w", 0.78, 0.85, 1.7]], "ledges": [8.0],
+			"roof": [[0, 17.0], [9.0, 22.8], [9.0, 26.1, "w", 3], [12.6, 28.9], [16.2, 26.2], [16.2, 22.7, "w", 3], [25.0, 17.8]],
+			"lantern": "#f1efea", "tile": "#cd6641", "lights": [[0.24, 20.6, 1.2, 0.9], [0.5, 20.6, 1.2, 0.9], [0.76, 20.6, 1.2, 0.9]],
+			"chimneys": [[0.04, 11.4, 31.0, 1.0], [0.96, 11.4, 30.6, 1.0]]},
+		{"no": 31, "q": [-852.8, -1745.3, -859.3, -1753.0, -877.7, -1739.2, -872.2, -1730.7], "col": "#d3d0d0", "base": "#c3bfbd",
+			"trim": "#a5a1a2", "back": "#d9d5cc", "eave": 17.8, "rows": [[8.6, 2.0], [11.9, 1.8], [15.0, 1.8]], "x": [0.24, 0.52, 0.8], "hw": 0.55,
+			"ground": [["p", 0.2, 0.65, 1.9], ["s", 0.72, 1.1, 1.7]], "ledges": [10.9, 14.2], "attic": 1.8, "tile": "#a9493c",
+			"hip": {"side": "r", "a": 6.5, "b": 23.0, "out": 18.6, "in": 26.2, "dormers": [6.0, 10.0, 14.0, 18.0], "bays": 6},
+			"chimneys": [[0.08, 12.0, 28.0, 0.9]]},
+	],
+}
+
+
+func _find_rynek_houses() -> void:
+	for key: String in RH_SIDES:
+		var zones: Array = []
+		var rings: Array[PackedVector2Array] = []
+		for h: Dictionary in RH_SIDES[key]:
+			var ring := _rh_ring(h)
+			rings.append(ring)
+			zones.append(ring)
+		_add_site(key, zones)
+		sites[-1]["box"] = (sites[-1]["box"] as Rect2).grow(1.2)
+		sites[-1]["pick_rings"] = rings
+
+
+func _rh_ring(h: Dictionary) -> PackedVector2Array:
+	return _pts(h["q"])
+
+
+func _build_rynek_houses(site: Dictionary) -> void:
+	_no_roof = false
+	for h: Dictionary in RH_SIDES[site["key"]]:
+		_rh_house(h)
+	_no_roof = false
+
+
+## One house: the front, the yard side, the roof with all that stands on it, the open side of a corner.
+func _rh_house(h: Dictionary) -> void:
+	var q := _rh_ring(h)
+	_g = _ground_under(q)
+	_mode = M_STONE
+	_collide(q)
+	_rh_front(h, q)
+	if h.has("hip"):
+		_rh_corner(h, q)
+	else:
+		_rh_roof(h, q)
+	_rh_yard(h, q)
+	_rh_frame(q)
+	for c: Array in h.get("chimneys", []):
+		_rh_chimney(q, c)
+
+
+# --- the house's own frame: s across the front (0 left, 1 right), v metres behind the front -------
+
+func _rh_frame(q: PackedVector2Array) -> float:
+	var w := kit_front(q[0], q[1])
+	kit_night("flats_warm")
+	return w
+
+
+func _rh_depth(q: PackedVector2Array) -> float:
+	return (q[0].distance_to(q[3]) + q[1].distance_to(q[2])) * 0.5
+
+
+## A plan point of the parcel: its two side walls are seldom square to the front.
+func _rh_at(q: PackedVector2Array, s: float, v: float) -> Vector2:
+	var t := v / _rh_depth(q)
+	return q[0].lerp(q[3], t).lerp(q[1].lerp(q[2], t), s)
+
+
+func _rh_p(q: PackedVector2Array, s: float, v: float, y: float) -> Vector3:
+	var at := _rh_at(q, s, v)
+	return Vector3(at.x, y, at.y)
+
+
+## The roof's height at v on a cross-section, and its rise per metre there.
+func _rh_height(roof: Array, v: float) -> Vector2:
+	for i in range(1, roof.size()):
+		var a: Array = roof[i - 1]
+		var b: Array = roof[i]
+		if float(b[0]) - float(a[0]) > 0.01 and v <= float(b[0]):
+			var rise := (float(b[1]) - float(a[1])) / (float(b[0]) - float(a[0]))
+			return Vector2(float(a[1]) + rise * (v - float(a[0])), rise)
+	return Vector2(float(roof[-1][1]), 0.0)
+
+
+## A roof plane in the shader's roof materials, its normal turned up.
+func _rh_plane(a: Vector3, b: Vector3, c: Vector3, d: Vector3, col: Color) -> void:
+	var keep := _mode
+	_mode = RH_ROOF_MODE
+	var n := (b - a).cross(d - a)
+	if n.length() < 0.001:
+		n = (c - b).cross(d - b)
+	n = n.normalized()
+	if n.y < 0.0:
+		n = -n
+	if a.distance_to(d) < 0.02:
+		var none := Vector2(-1.0, -1.0)
+		_tri(a, b, c, n, col, none, none, none, -1.0)
+	elif a.distance_to(b) < 0.02 or c.distance_to(d) < 0.02:
+		var none := Vector2(-1.0, -1.0)
+		_tri(a, b if a.distance_to(b) > 0.02 else c, d if a.distance_to(b) < 0.02 else c, n, col, none, none, none, -1.0)
+	else:
+		_quad(a, b, c, d, n, col)
+	_mode = keep
+
+
+## The house's own plaster, dusted: the photos' colours stand a step purer in the game's light.
+func _rh_plaster(hex: String) -> Color:
+	return Color(hex).lerp(RH_DUST, 0.2)
+
+
+## The house's own tile: the row's colour, weathered towards the old brown-red the roofs share.
+func _rh_tile(h: Dictionary) -> Color:
+	return Color(h.get("tile", "#b4513a")).lerp(RH_OLD_TILE, 0.32)
+
+
+# --- the front ------------------------------------------------------------------------------------
+
+func _rh_front(h: Dictionary, q: PackedVector2Array) -> void:
+	var w := _rh_frame(q)
+	var g := _g
+	var col := _rh_plaster(h["col"])
+	var trim := Color(h["trim"])
+	var frame := Color(h.get("frame", "#f0ece2"))
+	var eave: float = h["eave"]
+	_wall(q[0], q[1], g - 0.6, eave, _b, col)
+	var base_top: float = h.get("base_top", 7.2)
+	_kquad(0.0, w, g - 0.3, base_top, 0.03, _rh_plaster(h["base"]))
+	_rh_plinth(h["ground"], w, _rh_plaster(h["base"]).darkened(0.28))
+	if h.has("top_floor"):
+		_kquad(0.0, w, float(h["top_floor"][0]), eave, 0.03, Color(h["top_floor"][1]))
+	for y: float in h.get("ledges", [base_top]):
+		kit_ledge(0.02, w - 0.02, y, 0.16, trim.lerp(col, 0.35), 0.12)
+	if h.has("band"):
+		kit_ledge(0.05, w - 0.05, float(h["band"][0]), float(h["band"][1]) - float(h["band"][0]), RH_WHITE, 0.16)
+	# The gutter board and the pipe between two houses.
+	kit_ledge(0.0, w, eave - 0.32, 0.32, trim.lerp(col, 0.25), 0.3)
+	_kbox(w - 0.1, w + 0.02, 0.0, 0.14, g, eave - 0.32, RH_PIPE)
+	_rh_windows(h, w, trim, frame)
+	kit_face(0.03)
+	for o: Array in h["ground"]:
+		_rh_opening(o, w, trim, frame)
+	kit_face(0.0)
+	_rh_dress(h, w, col, trim)
+
+
+## The dark foot of the front, left out where a gate or a door stands.
+func _rh_plinth(ground: Array, w: float, col: Color) -> void:
+	var from := 0.0
+	var gaps: Array = []
+	for o: Array in ground:
+		if str(o[0]) in ["a", "p", "d"]:
+			var half := float(o[2]) + (0.7 if str(o[0]) == "p" else 0.3)
+			gaps.append([w * float(o[1]) - half, w * float(o[1]) + half])
+	gaps.sort_custom(func(a: Array, b: Array) -> bool: return a[0] < b[0])
+	gaps.append([w, w])
+	for gap: Array in gaps:
+		if float(gap[0]) - from > 0.05:
+			_kquad(from, gap[0], _g - 0.3, _g + 0.55, 0.055, col)
+		from = maxf(from, gap[1])
+
+
+func _rh_windows(h: Dictionary, w: float, trim: Color, frame: Color) -> void:
+	var hw: float = h["hw"]
+	var rows: Array = h["rows"]
+	for r in rows.size():
+		var top_row: bool = r == rows.size() - 1
+		kit_face(0.03 if h.has("top_floor") and top_row else 0.0)
+		for x: float in h["x"]:
+			var head := Head.LINTEL if r == 0 else Head.NONE
+			if h.get("head", "") == "seg" and not top_row:
+				head = Head.SEGMENTAL
+			if h.get("arched_top", false) and top_row:
+				head = Head.ARCH
+			kit_tenement_window(x * w, float(rows[r][0]), float(rows[r][1]), hw, frame, trim, head, RH_GLASS,
+					Bars.CROSS if hw > 0.6 else Bars.TEE)
+	kit_face(0.0)
+
+
+## A ground-floor opening: "a" an arched gate, "p" the same in a carved stone portal, "d" a door,
+## "s" a shop or café window, "w" a window.
+func _rh_opening(o: Array, w: float, trim: Color, frame: Color) -> void:
+	var u: float = w * float(o[1])
+	var hw: float = o[2]
+	var tall: float = o[3]
+	match str(o[0]):
+		"a", "p":
+			if str(o[0]) == "p":
+				_kbox(u - hw - 0.55, u + hw + 0.55, 0.0, 0.12, _g, _g + tall + hw + 0.45, RH_CREAM)
+				_kbox(u - hw - 0.75, u + hw + 0.75, 0.0, 0.3, _g + tall + hw + 0.45, _g + tall + hw + 0.68, RH_WHITE)
+				kit_face(0.12)
+			kit_gateway(u, _g + 0.02, tall, hw, trim)
+			_kquad(u - hw + 0.08, u - 0.03, _g + 0.1, _g + tall, _face + 0.08, RH_OAK)
+			_kquad(u + 0.03, u + hw - 0.08, _g + 0.1, _g + tall, _face + 0.08, RH_OAK)
+			kit_face(0.03)
+		"d":
+			kit_door(u, _g, tall, hw, trim, RH_OAK)
+		"s":
+			kit_shop_pane(u, _g + 0.7, _g + 0.7 + tall, hw, RH_OAK, Color("#4c4f50"), Color("#ffd49a"))
+		"w":
+			kit_casement(u, _g + 1.1, tall, hw, frame, RH_GLASS, Bars.CROSS, true, trim)
+
+
+## What makes each front its own: quoins, painted panels, medallions, attics, gables.
+func _rh_dress(h: Dictionary, w: float, col: Color, trim: Color) -> void:
+	var g := _g
+	var eave: float = h["eave"]
+	if h.get("quoin", false):
+		var n := floori((eave - g - 0.6) / 0.72)
+		for k in n:
+			var long := 0.62 if k % 2 == 0 else 0.4
+			for u0: float in [0.0, w - 0.12 - long]:
+				_kquad(u0, u0 + long, g + 0.6 + k * 0.72, g + 1.22 + k * 0.72, 0.075, trim)
+	for y: float in h.get("studs", []):
+		for x: float in h["x"]:
+			for d: float in [-0.55, 0.0, 0.55]:
+				_kdiamond(x * w + d, y + 0.35, 0.17 if d == 0.0 else 0.11, 0.03, Color("#a9793f"))
+	for y: float in h.get("panels", []):
+		var ink := Color(h["panel_col"])
+		var cells := maxi(4, roundi(w / 0.9))
+		_kquad(0.25, w - 0.25, y, y + 0.62, 0.03, col.lerp(ink, 0.3))
+		for k in cells:
+			_kdiamond(0.25 + (w - 0.5) * (k + 0.5) / cells, y + 0.31, 0.24, 0.055, ink if k % 2 == 0 else trim)
+	if h.get("medals", false):
+		for x: float in [0.34, 0.66]:
+			for r: Array in [[0.5, trim, 0.03], [0.36, col.darkened(0.2), 0.055]]:
+				_kdiamond(x * w, 14.4, float(r[0]), float(r[2]), r[1])
+	if h.has("sign"):
+		kit_letters(h["sign"], w * 0.5, 11.75, 0.42, Color("#4a4650"))
+	if h.has("balcony"):
+		kit_balcony(w * 0.5, float(h["balcony"]) + 0.1, 0.95, Balcony.IRON, RH_PIPE, trim, 0.7)
+	if h.get("hood", false):
+		kit_pediment(w * 0.46, 1.3, 11.6, 0.8, trim, trim.darkened(0.1), 0.35)
+	if h.has("rounds"):
+		for x: float in [0.22, 0.5, 0.78]:
+			var o3 := Vector3(_b.x, 0.0, _b.y)
+			for r: Array in [[0.42, trim, 0.04], [0.28, RH_GLASS, 0.07]]:
+				var at := _w(x * w, float(r[2]))
+				_disc(Vector3(at.x, float(h["rounds"]), at.y), o3, float(r[0]), 10, r[1])
+	if h.has("niche"):
+		_rh_niche(w, eave, float(h["niche"]), col, trim)
+	if h.has("gable"):
+		kit_pediment(w * 0.5, w * 0.48, eave, float(h["gable"]), Color(h["col"]).lightened(0.2), RH_COPPER, 0.28, col.darkened(0.12), 0.34)
+		_rh_gable_back(w, eave, float(h["gable"]))
+	if h.has("scroll"):
+		_rh_scroll_attic(w, eave, float(h["scroll"]))
+	if h.has("obelisks"):
+		_rh_obelisk_attic(w, eave)
+	if h.has("attic"):
+		_kbox(0.0, w, -0.5, 0.02, eave, eave + float(h["attic"]), RH_WHITE)
+		kit_ledge(0.0, w, eave + float(h["attic"]) - 0.02, 0.2, Color("#8f8c8c"), 0.2)
+		for k in 7:
+			_kquad(w * (k + 0.28) / 7.0, w * (k + 0.72) / 7.0, eave + 0.35, eave + float(h["attic"]) - 0.35, 0.05, Color("#b3b0b2"))
+	if h.has("stone_dormer"):
+		var y := eave + 0.15
+		_kbox(w * 0.52 - 1.0, w * 0.52 + 1.0, -1.6, 0.05, y - 0.2, y + 1.9, RH_CREAM)
+		kit_face(0.05)
+		kit_casement(w * 0.52, y + 0.3, 1.2, 0.42, RH_WHITE, RH_GLASS, Bars.TEE)
+		kit_pediment(w * 0.52, 1.2, y + 1.9, 0.9, RH_CREAM, RH_CREAM.darkened(0.12), 0.06)
+		kit_face(0.0)
+
+
+## A small lozenge on the front, for painted patterns: two triangles.
+func _kdiamond(u: float, y: float, r: float, v: float, col: Color) -> void:
+	_ktri(u - r, y, u, y - r, u + r, y, v, col)
+	_ktri(u - r, y, u + r, y, u, y + r, v, col)
+
+
+## No. 34's top: a wide shallow arch under a pent strip of tiles, a tiled half dome in its shade.
+func _rh_niche(w: float, eave: float, top: float, col: Color, trim: Color) -> void:
+	_kbox(0.0, w, -0.5, 0.0, eave, top, col.lightened(0.04))
+	kit_ledge(0.0, w, top, 0.24, trim, 0.32)
+	var hw := w * 0.42
+	var rise := 1.7
+	var u := w * 0.5
+	for r: Array in [[1.06, trim, 0.03], [1.0, Color("#9c5342"), 0.055]]:
+		for k in 8:
+			var a0 := PI * k / 8.0
+			var a1 := PI * (k + 1) / 8.0
+			_ktri(u, eave + 0.05, u + cos(a0) * hw * float(r[0]), eave + 0.05 + sin(a0) * rise * float(r[0]),
+					u + cos(a1) * hw * float(r[0]), eave + 0.05 + sin(a1) * rise * float(r[0]), float(r[2]), r[1])
+
+
+## The back of no. 18's gable: the triangle's own thickness, so it stands from above.
+func _rh_gable_back(w: float, eave: float, rise: float) -> void:
+	var l := _w(w * 0.02, -0.02)
+	var r := _w(w * 0.98, -0.02)
+	var m := _w(w * 0.5, -0.02)
+	var back := _w(w * 0.5, -5.6)
+	var pl := Vector3(l.x, eave, l.y)
+	var pr := Vector3(r.x, eave, r.y)
+	var pm := Vector3(m.x, eave + rise, m.y)
+	var pb := Vector3(back.x, eave + rise, back.y)
+	_rh_plane(pl, pm, pb, pl, RH_COPPER)
+	_rh_plane(pr, pm, pb, pr, RH_COPPER)
+
+
+## No. 32's attic: a white parapet of scrolls that rises in three waves, a finial on each.
+func _rh_scroll_attic(w: float, eave: float, tall: float) -> void:
+	_kbox(0.0, w, -0.42, 0.02, eave, eave + 0.55, RH_WHITE)
+	for k in 5:
+		var u := w * (k + 0.5) / 5.0
+		var hw := w * 0.078
+		var up := tall * (1.0 if k == 2 else 0.8)
+		_kbox(u - hw, u + hw, -0.36, -0.02, eave + 0.5, eave + up - 0.3, RH_WHITE)
+		_kbox(u - hw * 0.55, u + hw * 0.55, -0.34, -0.04, eave + up - 0.3, eave + up + 0.1, RH_WHITE)
+		_pinnacle(u, -0.19, 0.22, eave + up + 0.05, 0.6, RH_WHITE)
+	for u: float in [0.2, w - 0.2]:
+		_pinnacle(u, -0.2, 0.34, eave + 0.5, 1.5, RH_WHITE)
+
+
+## No. 28's white attic storey over a strip of tiles, statues and obelisks along its edge.
+func _rh_obelisk_attic(w: float, eave: float) -> void:
+	var a := _w(-0.1, 0.55)
+	var b := _w(w + 0.1, 0.55)
+	var c := _w(w + 0.1, -0.35)
+	var d := _w(-0.1, -0.35)
+	_rh_plane(Vector3(a.x, eave - 0.05, a.y), Vector3(b.x, eave - 0.05, b.y), Vector3(c.x, eave + 0.75, c.y), Vector3(d.x, eave + 0.75, d.y), RH_TILE.lightened(0.05))
+	_kbox(0.0, w, -1.2, -0.3, eave, 20.3, RH_WHITE)
+	kit_ledge(0.0, w, 20.3, 0.22, RH_WHITE.darkened(0.06), -0.1)
+	kit_face(-0.3)
+	kit_casements([w * 0.17, w * 0.45, w * 0.75], [17.55], 1.2, 0.42, RH_WHITE, RH_GLASS, Bars.TEE, true, Color("#c9c6bb"))
+	kit_face(0.0)
+	# The parapet dips between its ends and the middle, where four statues stand; an obelisk at each end.
+	for step: Array in [[0.0, 0.14, 0.75], [0.14, 0.24, 0.4], [0.24, 0.76, 0.62], [0.76, 0.86, 0.4], [0.86, 1.0, 0.75]]:
+		_kbox(w * float(step[0]), w * float(step[1]), -0.85, -0.45, 20.5, 20.5 + float(step[2]), RH_WHITE)
+	for u: float in [0.35, w - 0.35]:
+		_pinnacle(u, -0.65, 0.34, 21.25, 1.7, RH_WHITE)
+	for k in 4:
+		var u := w * (0.32 + 0.12 * k)
+		_kbox(u - 0.15, u + 0.15, -0.78, -0.52, 21.12, 21.85, RH_CREAM)
+		_kbox(u - 0.09, u + 0.09, -0.74, -0.56, 21.85, 22.1, RH_CREAM)
+
+
+# --- the roof ------------------------------------------------------------------------------------
+
+func _rh_roof(h: Dictionary, q: PackedVector2Array) -> void:
+	var w := _rh_frame(q)
+	var roof: Array = h["roof"]
+	var tile := _rh_tile(h)
+	var sheet := Color(h.get("sheet", "#7d8588"))
+	var cloth := {"t": tile, "z": sheet, "c": RH_COPPER, "f": RH_FELT}
+	var wall := Color(h.get("lantern", "#ece6d8"))
+	for i in range(1, roof.size()):
+		var a: Array = roof[i - 1]
+		var b: Array = roof[i]
+		var kind: String = b[2] if b.size() > 2 else "t"
+		var v0: float = a[0]
+		var v1: float = b[0]
+		var y0: float = a[1]
+		var y1: float = b[1]
+		if kind == "w":
+			_rh_lantern(q, v0, y0, y1, wall, int(b[3]))
+			continue
+		if not h.has("flat"):
+			# The eaves reach past the walls.
+			var rise := (y1 - y0) / maxf(v1 - v0, 0.01)
+			if i == 1:
+				v0 -= 0.38
+				y0 -= 0.38 * rise
+			if i == roof.size() - 1:
+				v1 += 0.38
+				y1 += 0.38 * rise
+			elif roof[i + 1].size() > 2 and str(roof[i + 1][2]) == "w" and float(roof[i + 1][1]) < y1:
+				v1 += 0.3  # over the lantern's back wall
+				y1 += 0.3 * rise
+		if i > 1 and roof[i - 1].size() > 2 and str(roof[i - 1][2]) == "w" and y1 > y0:
+			var lip := (y1 - y0) / maxf(v1 - v0, 0.01)
+			v0 -= 0.3
+			y0 -= 0.3 * lip
+		_rh_plane(_rh_p(q, 0.0, v0, y0), _rh_p(q, 1.0, v0, y0), _rh_p(q, 1.0, v1, y1), _rh_p(q, 0.0, v1, y1), cloth[kind])
+	for s: float in [0.0, 1.0]:
+		_rh_party(q, roof, s, h.has("flat"), wall)
+	_rh_frame(q)
+	for d: Array in h.get("dormers", []):
+		var v: float = d[1]
+		var at := _rh_height(roof, v)
+		_rh_dormer(_rh_at(q, float(d[0]), v), _b, at.x, minf(w * 0.24, 1.5) if d.size() < 3 or w > 6.0 else 1.05,
+				float(d[2]) if d.size() > 2 else 1.7, at.y, sheet)
+	for d: Array in h.get("yard_dormers", []):
+		var at := _rh_height(roof, float(d[1]))
+		_rh_dormer(_rh_at(q, float(d[0]), float(d[1])), -_b, at.x, minf(w * 0.24, 1.35), 1.6, -at.y, sheet)
+	for l: Array in h.get("lights", []):
+		_rh_skylight(q, roof, float(l[0]), float(l[1]), float(l[2]) / w, float(l[3]))
+	if h.has("flat"):
+		_rh_flat_plant(q, w)
+	if h.has("fire"):
+		_rh_fire_wall(q, h["fire"])
+	if h.has("cabin"):
+		_rh_cabin(q, h["cabin"], wall, tile)
+
+
+## The set-back lantern storey's wall across the roof at v, from y0 to y1: up faces the square, down
+## the yard. `n` windows in it.
+func _rh_lantern(q: PackedVector2Array, v: float, y0: float, y1: float, wall: Color, n: int) -> void:
+	var front := y1 > y0
+	var a := _rh_at(q, 0.0, v)
+	var b := _rh_at(q, 1.0, v)
+	var w := kit_front(a, b) if front else kit_front(b, a)
+	kit_night("flats_warm")
+	var low := minf(y0, y1)
+	var high := maxf(y0, y1)
+	_wall(_w(0.0, 0.0), _w(w, 0.0), low - 0.3, high, _b, wall)
+	var tall := minf(high - low - 1.0, 1.5)
+	if tall < 0.5:
+		return
+	for k in n:
+		kit_casement(w * (0.16 + 0.68 * (k + 0.5) / n), low + 0.55, tall, minf(0.5, w * 0.07), RH_WHITE, RH_GLASS, Bars.TEE, true)
+
+
+## A side wall between two houses: the wall itself up to the roof line, and the plastered fire
+## coping that stands over the tiles.
+func _rh_party(q: PackedVector2Array, roof: Array, s: float, flat: bool, wall := Color(0, 0, 0, 0)) -> void:
+	var lantern := Vector3(INF, -INF, INF)  # the storey's front and back wall, its lowest foot
+	for i in range(1, roof.size()):
+		if roof[i].size() > 2 and str(roof[i][2]) == "w":
+			lantern.x = minf(lantern.x, float(roof[i][0]))
+			lantern.y = maxf(lantern.y, float(roof[i][0]))
+			lantern.z = minf(lantern.z, minf(float(roof[i][1]), float(roof[i - 1][1])))
+	var side := (q[1] - q[0]).normalized() * (1.0 if s > 0.5 else -1.0)
+	var out := Vector3(side.x, 0.0, side.y)
+	var keep := _mode
+	_mode = M_STONE
+	var foot := 12.0
+	var thick := 0.3 / q[0].distance_to(q[1])
+	var s1 := s + (thick if s < 0.5 else -thick)
+	for i in range(1, roof.size()):
+		var v0: float = roof[i - 1][0]
+		var v1: float = roof[i][0]
+		if v1 - v0 < 0.01:
+			continue
+		var y0: float = roof[i - 1][1]
+		var y1: float = roof[i][1]
+		var up := 0.55 if flat else 0.32
+		var a := _rh_p(q, s, v0, y0 + up)
+		var b := _rh_p(q, s, v1, y1 + up)
+		_quad(_rh_p(q, s, v0, foot), _rh_p(q, s, v1, foot), b, a, out, RH_SIDE)
+		if wall.a > 0.0 and v0 >= lantern.x - 0.01 and v1 <= lantern.y + 0.01:
+			# Beside the lantern storey: its own plaster, 3 cm proud of the bare wall.
+			var proud := out * 0.03
+			_quad(_rh_p(q, s, v0, lantern.z) + proud, _rh_p(q, s, v1, lantern.z) + proud, b + proud, a + proud, out, wall)
+		var c := _rh_p(q, s1, v1, y1 + up)
+		var d := _rh_p(q, s1, v0, y0 + up)
+		var n := (b - a).cross(d - a).normalized()
+		_quad(a, b, c, d, n if n.y > 0.0 else -n, RH_WALL.lightened(0.16))
+		var sink := Vector3(0.0, -up - 0.12, 0.0)
+		_quad(d + sink, c + sink, c, d, -out, RH_WALL.darkened(0.04))
+		# Its ends, at the eaves and where it steps up or down past the lantern storey.
+		var ahead := Vector3(_b.x, 0.0, _b.y)
+		var rim := Vector3(0.0, -up, 0.0)
+		if i == 1 or float(roof[i - 1][1]) >= float(roof[i - 2][1]) or roof[i - 1].size() < 4:
+			_quad(a + rim, d + rim, d, a, ahead, RH_WALL)
+		if i == roof.size() - 1 or float(roof[i + 1][1]) <= y1 or roof[i + 1].size() < 4:
+			_quad(b + rim, c + rim, c, b, -ahead, RH_WALL)
+	_mode = keep
+
+
+## A gabled roof window with sheet cheeks: front `w` wide and `tall` high on the slope at `at`, the
+## slope `y` high there and rising `pitch` per metre away from `out`.
+func _rh_dormer(at: Vector2, out: Vector2, y: float, w: float, tall: float, pitch: float, sheet: Color) -> void:
+	var keep_o := _o
+	var keep_a := _a
+	var keep_b := _b
+	var keep_mode := _mode
+	_mode = M_STONE
+	_o = at
+	_b = out.normalized()
+	_a = Vector2(_b.y, -_b.x)
+	var r := maxf(pitch, 0.3)
+	var hw := w * 0.5
+	var ridge := tall + hw * 0.75
+	var cheek := tall / r
+	var spine := ridge / r
+	var p := func(u: float, v: float, yy: float) -> Vector3:
+		var g2 := _w(u, v)
+		return Vector3(g2.x, yy, g2.y)
+	var face := Vector3(_b.x, 0.0, _b.y)
+	var cream := RH_WHITE
+	var none := Vector2(-1.0, -1.0)
+	var l0: Vector3 = p.call(-hw, 0.0, y - 0.1)
+	var r0: Vector3 = p.call(hw, 0.0, y - 0.1)
+	var l1: Vector3 = p.call(-hw, 0.0, y + tall)
+	var r1: Vector3 = p.call(hw, 0.0, y + tall)
+	var apex: Vector3 = p.call(0.0, 0.0, y + ridge)
+	_quad(l0, r0, r1, l1, face, cream)
+	_tri(l1, r1, apex, face, cream.darkened(0.1), none, none, none, -1.0)
+	_tri(l0, l1, p.call(-hw, -cheek, y + tall), Vector3(-_a.x, 0.0, -_a.y), sheet.darkened(0.12), none, none, none, -1.0)
+	_tri(r0, r1, p.call(hw, -cheek, y + tall), Vector3(_a.x, 0.0, _a.y), sheet.darkened(0.12), none, none, none, -1.0)
+	var top: Vector3 = p.call(0.0, 0.16, y + ridge + 0.03)
+	var back: Vector3 = p.call(0.0, -spine, y + ridge + 0.03)
+	_rh_plane(p.call(-hw - 0.12, 0.16, y + tall - 0.09), top, back, p.call(-hw - 0.12, -cheek, y + tall - 0.09), sheet)
+	_rh_plane(p.call(hw + 0.12, 0.16, y + tall - 0.09), top, back, p.call(hw + 0.12, -cheek, y + tall - 0.09), sheet)
+	_mode = M_STONE
+	kit_casement(0.0, y + 0.42, tall - 0.55, hw - 0.24, RH_WHITE, RH_GLASS, Bars.CROSS, false)
+	_o = keep_o
+	_a = keep_a
+	_b = keep_b
+	_mode = keep_mode
+
+
+## Roof glass lying on the slope: a grey frame and blue panes, `ds` wide (a share of the front) and
+## `dv` long down the slope.
+func _rh_skylight(q: PackedVector2Array, roof: Array, s: float, v: float, ds: float, dv: float) -> void:
+	var keep := _mode
+	_mode = M_STONE
+	for layer: Array in [[1.0, 0.07, Color("#5e666b")], [0.86, 0.11, Color("#8fa3b1")]]:
+		var hs := ds * 0.5 * float(layer[0])
+		var hv := dv * 0.5 * float(layer[0])
+		var y0 := _rh_height(roof, v - hv).x + float(layer[1])
+		var y1 := _rh_height(roof, v + hv).x + float(layer[1])
+		var a := _rh_p(q, s - hs, v - hv, y0)
+		var b := _rh_p(q, s + hs, v - hv, y0)
+		var c := _rh_p(q, s + hs, v + hv, y1)
+		var d := _rh_p(q, s - hs, v + hv, y1)
+		var n := (b - a).cross(d - a).normalized()
+		_quad(a, b, c, d, n if n.y > 0.0 else -n, layer[2])
+	# Bars across a wide one: a studio's glazing, not one sheet.
+	var bars := floori(ds * q[0].distance_to(q[1]) / 0.8)
+	for k in range(1, bars):
+		var sk := s - ds * 0.43 + ds * 0.86 * k / bars
+		var half := 0.035 / q[0].distance_to(q[1])
+		var ya := _rh_height(roof, v - dv * 0.43).x + 0.145
+		var yb := _rh_height(roof, v + dv * 0.43).x + 0.145
+		var a := _rh_p(q, sk - half, v - dv * 0.43, ya)
+		var b := _rh_p(q, sk + half, v - dv * 0.43, ya)
+		var c := _rh_p(q, sk + half, v + dv * 0.43, yb)
+		var d := _rh_p(q, sk - half, v + dv * 0.43, yb)
+		var n := (b - a).cross(d - a).normalized()
+		_quad(a, b, c, d, n if n.y > 0.0 else -n, Color("#dfe3e4"))
+	_mode = keep
+
+
+## A tall white fire wall that stands over the lower neighbour, a row of small windows in it:
+## [share, v from, v to, top, windows].
+func _rh_fire_wall(q: PackedVector2Array, f: Array) -> void:
+	var s: float = f[0]
+	var side := 1.0 if s > 0.5 else -1.0
+	var thick := 0.5 / q[0].distance_to(q[1])
+	var s1 := s + thick * side
+	var ring := PackedVector2Array([_rh_at(q, s, f[1]), _rh_at(q, s1, f[1]), _rh_at(q, s1, f[2]), _rh_at(q, s, f[2])])
+	_prism(ring, 18.0, f[3], RH_WHITE, RH_WALL, M_STONE, M_STONE)
+	for face: Array in [[ring[1], ring[2]], [ring[3], ring[0]]]:
+		var w := kit_front(face[0], face[1])
+		if _b.dot(((face[0] as Vector2) + (face[1] as Vector2)) * 0.5 - _centre(ring)) < 0.0:
+			w = kit_front(face[1], face[0])
+		kit_night("flats_warm")
+		for k in int(f[4]):
+			kit_casement(w * (k + 0.75) / (float(f[4]) + 0.5), float(f[3]) - 3.0, 1.0, 0.36, RH_WALL, RH_GLASS, Bars.TEE)
+	_rh_frame(q)
+
+
+func _rh_chimney(q: PackedVector2Array, c: Array) -> void:
+	var at := _local(_rh_at(q, float(c[0]), float(c[1])))
+	var wide: float = c[3]
+	var top: float = c[2]
+	var hu := 0.34
+	var hv := wide
+	_kbox(at.x - hu, at.x + hu, at.y - hv, at.y + hv, top - 5.5, top - 0.2, RH_WALL.lightened(0.1))
+	_kbox(at.x - hu - 0.07, at.x + hu + 0.07, at.y - hv - 0.07, at.y + hv + 0.07, top - 0.2, top, RH_WALL.darkened(0.14))
+	for k in 2:
+		var v := at.y + (float(k) - 0.5) * hv
+		_kbox(at.x - 0.13, at.x + 0.13, v - 0.13, v + 0.13, top, top + 0.35, Color("#9c5a45"))
+
+
+## No. 32's flat dark roof: the long dark glass over the museum's stair, vents and a hatch.
+func _rh_flat_plant(q: PackedVector2Array, w: float) -> void:
+	_rh_frame(q)
+	var y := 20.75
+	var glass := Color("#39424c")
+	_kbox(w * 0.6, w * 0.94, -15.0, -5.0, y, y + 0.6, RH_ZINC)
+	for k in 6:
+		_kbox(w * 0.62, w * 0.92, -14.8 + k * 1.65, -13.4 + k * 1.65, y + 0.6, y + 0.72, glass)
+	for box: Array in [[0.18, 4.0, 0.6, 0.7, 1.1], [0.3, 9.0, 0.9, 0.5, 0.8], [0.2, 17.0, 1.1, 1.2, 1.4], [0.7, 20.0, 0.8, 0.6, 1.0], [0.42, 23.0, 0.5, 0.5, 0.9]]:
+		_kbox(w * float(box[0]) - float(box[2]), w * float(box[0]) + float(box[2]), -float(box[1]) - float(box[3]),
+				-float(box[1]) + float(box[3]), y, y + float(box[4]), RH_ZINC.lightened(0.1))
+
+
+## No. 27's lantern takes only a part of the roof's width: [s0, s1, v0, v1, eaves, ridge].
+func _rh_cabin(q: PackedVector2Array, c: Array, wall: Color, tile: Color) -> void:
+	var s0: float = c[0]
+	var s1: float = c[1]
+	var v0: float = c[2]
+	var v1: float = c[3]
+	var mid := (v0 + v1) * 0.5
+	var ring := PackedVector2Array([_rh_at(q, s0, v0), _rh_at(q, s1, v0), _rh_at(q, s1, v1), _rh_at(q, s0, v1)])
+	_prism(ring, 22.5, float(c[4]), wall, Color(0, 0, 0, 0), M_STONE)
+	for s: float in [s0, s1]:
+		var side := (q[1] - q[0]).normalized() * (1.0 if s == s1 else -1.0)
+		var none := Vector2(-1.0, -1.0)
+		_tri(_rh_p(q, s, v0, c[4]), _rh_p(q, s, v1, c[4]), _rh_p(q, s, mid, c[5]), Vector3(side.x, 0.0, side.y), wall, none, none, none, -1.0)
+	for end: float in [v0 - 0.3, v1 + 0.3]:
+		_rh_plane(_rh_p(q, s0, end, float(c[4]) - 0.2), _rh_p(q, s1, end, float(c[4]) - 0.2), _rh_p(q, s1, mid, c[5]), _rh_p(q, s0, mid, c[5]), tile)
+	var w := kit_front(ring[2], ring[3])
+	kit_casements([w * 0.3, w * 0.7], [float(c[4]) - 1.9], 1.2, 0.4, RH_WHITE, RH_GLASS, Bars.TEE)
+	w = kit_front(ring[0], ring[1])
+	kit_casements([w * 0.3, w * 0.7], [float(c[4]) - 1.9], 1.2, 0.4, RH_WHITE, RH_GLASS, Bars.TEE)
+
+
+# --- a corner house: one slope falls to the side street --------------------------------------------
+
+func _rh_corner(h: Dictionary, q: PackedVector2Array) -> void:
+	var hip: Dictionary = h["hip"]
+	var left: bool = hip["side"] == "l"
+	var so := 0.0 if left else 1.0
+	var si := 1.0 - so
+	var tile := _rh_tile(h)
+	var col := _rh_plaster(h.get("side_col", h["col"]))
+	var low: float = hip["out"]
+	var high: float = hip["in"]
+	var va: float = hip["a"]
+	var vb: float = hip["b"]
+	var depth := _rh_depth(q)
+	var w := q[0].distance_to(q[1])
+	var over := 0.35 / w * (-1.0 if left else 1.0)
+	var fall := 0.35 * (high - low) / w
+	var o0 := _rh_p(q, so + over, -0.3, low - fall)
+	var o1 := _rh_p(q, so + over, depth + 0.3, low - fall)
+	var ia := _rh_p(q, si, va, high)
+	var ib := _rh_p(q, si, minf(vb, depth), high)
+	_rh_plane(o0, o1, ib, ia, tile)
+	var fronts := _rh_p(q, si, -0.3, low - fall)
+	if va > 0.5:
+		_rh_plane(o0, fronts, ia, o0, tile)
+	else:
+		_rh_gable_wall(h, q, low, high, left)
+	if vb < depth - 0.5:
+		_rh_plane(o1, _rh_p(q, si, depth + 0.3, low - fall), ib, o1, tile)
+	var section: Array = [[0.0, low], [va, high], [minf(vb, depth), high], [depth, low]]
+	if va < 0.5:
+		section.remove_at(0)
+	if vb > depth - 0.5:
+		section[-1] = [depth, high]
+	_rh_party(q, section, si, false)
+	# The street side: its own wall, windows and base.
+	var a := q[3] if left else q[1]
+	var b := q[0] if left else q[2]
+	var length := kit_front(a, b)
+	kit_night("flats_warm")
+	var trim := Color(h["trim"])
+	var frame := Color(h.get("frame", "#f0ece2"))
+	_wall(a, b, _g - 0.6, low, _b, col)
+	_kquad(0.0, length, _g - 0.3, 7.2, 0.03, _rh_plaster(h["base"]))
+	kit_ledge(0.0, length, low - 0.32, 0.32, trim.lerp(col, 0.25), 0.3)
+	kit_ledge(0.0, length, 7.4, 0.18, trim.lerp(col, 0.3), 0.12)
+	var bays: int = hip["bays"]
+	for r: Array in h["rows"]:
+		if float(r[0]) + float(r[1]) > low - 0.3:
+			continue
+		for k in bays:
+			kit_tenement_window(length * (k + 0.5) / bays, float(r[0]), float(r[1]), h["hw"], frame, trim, Head.NONE, RH_GLASS, Bars.CROSS)
+	kit_face(0.03)
+	for k in bays:
+		var kind := "a" if k % 2 == 1 else "s"
+		if hip.get("cellar", false) and k != 2:
+			_rh_low_arch(length * (k + 0.5) / bays)
+			continue
+		_rh_opening([kind, (k + 0.5) / bays, 0.7, 1.6], length, trim, frame)
+	kit_face(0.0)
+	# Dormers up the street slope, two rows on the long ones.
+	var out := _b
+	var pitch := (high - low) / w
+	var n := 0
+	for v: float in hip["dormers"]:
+		var up: float = hip.get("row", 0.3 if n % 2 == 0 else 0.42)
+		var s := lerpf(so, si, up)
+		_rh_dormer(_rh_at(q, s, v), out, lerpf(low, high, up), 1.25, 1.35, pitch, Color(h.get("sheet", "#7d8588")))
+		n += 1
+	if h.has("front_dormers"):
+		_rh_frame(q)
+		for s: float in h["front_dormers"]:
+			var v := 2.6
+			_rh_dormer(_rh_at(q, s, v), _b, low + (high - low) * v / va, 1.2, 1.4, (high - low) / va, Color("#7d8588"))
+
+
+## A wide low arched window of a wine cellar's ground floor (no. 15 on Świętojańska).
+func _rh_low_arch(u: float) -> void:
+	for r: Array in [[1.16, RH_CREAM.darkened(0.12), 0.03], [1.0, RH_GLASS.darkened(0.15), 0.06]]:
+		var hw := 1.05 * float(r[0])
+		var y := _g + 1.0
+		_kquad(u - hw, u + hw, y - 0.1 * float(r[0]), y + 0.75, _face + float(r[2]), r[1])
+		for k in 6:
+			_ktri(u, y + 0.75, u + cos(PI * k / 6.0) * hw, y + 0.75 + sin(PI * k / 6.0) * 0.62 * float(r[0]),
+					u + cos(PI * (k + 1) / 6.0) * hw, y + 0.75 + sin(PI * (k + 1) / 6.0) * 0.62 * float(r[0]), _face + float(r[2]), r[1])
+
+
+## A corner house whose slope runs through to the front: the wedge of wall under it, a low parapet
+## and two attic windows in it.
+func _rh_gable_wall(h: Dictionary, q: PackedVector2Array, low: float, high: float, left: bool) -> void:
+	var w := _rh_frame(q)
+	var col := _rh_plaster(h["col"])
+	var ui := w if left else 0.0
+	var uo := 0.0 if left else w
+	_ktri(uo, low, ui, low, ui, high, 0.0, col)
+	kit_ledge(0.0, w, low - 0.1, 0.2, _rh_tile(h), 0.25)
+	# The coping up the slope.
+	var a := _w(uo, 0.0)
+	var b := _w(ui, 0.0)
+	_beam(Vector3(a.x, low + 0.12, a.y), Vector3(b.x, high + 0.12, b.y), 0.34, RH_WALL.lightened(0.12))
+	for x: float in [0.52, 0.8]:
+		var u := w * (x if left else 1.0 - x)
+		kit_casement(u, low + 0.9, 1.2, 0.42, RH_WHITE, RH_GLASS, Bars.TEE, true, Color(h["trim"]))
+
+
+# --- the yard side ---------------------------------------------------------------------------------
+
+func _rh_yard(h: Dictionary, q: PackedVector2Array) -> void:
+	var w := kit_front(q[2], q[3])
+	kit_night("flats_warm")
+	var col := Color(h["back"])
+	var top: float = float(h["roof"][-1][1]) if h.has("roof") else float(h["hip"]["out"])
+	if h.has("hip") and float(h["hip"]["b"]) > _rh_depth(q) - 0.5:
+		var left: bool = h["hip"]["side"] == "l"
+		_ktri(w if left else 0.0, top, 0.0 if left else w, top, 0.0 if left else w, float(h["hip"]["in"]), 0.0, col)
+	_wall(q[2], q[3], _g - 0.6, top, _b, col)
+	kit_ledge(0.0, w, top - 0.3, 0.3, col.lightened(0.12), 0.25)
+	var bays := 2 if w < 6.6 else 3
+	var rows: Array[float] = []
+	var y := top - 2.6
+	while y > _g + 1.0:
+		rows.append(y)
+		y -= 3.3
+	var cols: Array[float] = []
+	for k in bays:
+		cols.append(w * (k + 0.5) / bays)
+	kit_casements(cols, rows, 1.6, 0.5, RH_WHITE, RH_GLASS, Bars.TEE, true)
