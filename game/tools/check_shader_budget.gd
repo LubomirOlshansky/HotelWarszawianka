@@ -28,7 +28,7 @@ const BUILDING_SINGLE_CALLS := ["ghost_fade", "glass_wall"]
 ## Świętokrzyski's profile uses the branch freed by the membrane gain. Keep the 418 baseline.
 ## Shaders for filming from the project, which no exported game carries: each must be in the
 ## exclude_filter of every export preset, and then no phone ever links it.
-const FILM_ONLY := ["film_car.gdshader", "film_fleet.gdshader"]
+const FILM_ONLY := ["film_car.gdshader"]
 const CAPS := {"building.gdshader": 419, "panel.gdshader": 200}
 
 var _func := RegEx.create_from_string("(?m)^[a-z][A-Za-z0-9_]*\\s+([A-Za-z_][A-Za-z0-9_]*)\\s*\\([^;{]*\\)\\s*\\{")
