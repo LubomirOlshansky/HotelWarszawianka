@@ -163,7 +163,8 @@ A path no rule knows is `full`.
 - **Before the push**, `tools/prepush.py` (a hook in `.claude/settings.json`) runs the `tier` job's text
   checks and compiles the changed scripts. `NW_PREPUSH=off git push` skips it, for a branch that is red on purpose.
 - Group `local` runs only in the nightly (`.github/workflows/nightly.yml`) and in the build gate.
-- When a job grows past about 20 min, re-measure from a main run and add a part (`QUICK_PARTS`, `FULL_SHARDS` in `tools/ci_tier.py`).
+- A CI job runs two map steps or three quick steps side by side (`tools/ci_lanes.py`). A step that judges real time and fails beside others goes in its `ALONE` list.
+- When a job grows past about 30 min, re-measure from a main run and add a part (`QUICK_PARTS`, `FULL_SHARDS` in `tools/ci_tier.py`).
 
 ## Milestone gates
 

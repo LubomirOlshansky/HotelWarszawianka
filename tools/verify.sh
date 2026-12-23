@@ -1156,8 +1156,10 @@ print -r -- ""
 # The prebuilt bake needs a window: on Linux with no display (a cloud container) it runs under
 # xvfb-run when there is one; with neither, the steps that need the prebuilt city are skipped as a
 # WARN instead of failing on files that were never made (2026-11-02).
+# tools/ci_lanes.py starts this script once per step, several at a time, on files that are ready (or, for the
+# quick steps, not needed): NW_NO_SETUP=1, or each of them would bake the same city into the same folder.
 no_prebuilt=0
-if ! python3 -I $ROOT/tools/check_map_data.py --fresh > $logs/setup_map.log 2>&1 && grep -q 'missing' $logs/setup_map.log; then
+if [[ -z ${NW_NO_SETUP:-} ]] && ! python3 -I $ROOT/tools/check_map_data.py --fresh > $logs/setup_map.log 2>&1 && grep -q 'missing' $logs/setup_map.log; then
 	print -r -- "note: $(head -1 $logs/setup_map.log); running tools/setup_map.sh (a window opens)"
 	local -a wrap=()
 	if [[ $OSTYPE == linux* && -z $DISPLAY && -z $WAYLAND_DISPLAY ]]; then

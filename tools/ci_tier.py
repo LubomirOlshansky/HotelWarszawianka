@@ -144,20 +144,21 @@ CODE = [
 # longest first, each to the job with the fewest seconds so far (STEP_SECONDS, measured on main's
 # run 46497669304 on 2026-11-30; a step not listed counts DEFAULT_STEP_SECONDS). Each extra job
 # costs about 1-2 runner minutes of setup and the checks' longest job is about 16 min.
+# 2026-12-23 (queue audit, with Korpo Kart): a job used about one of its machine's four cores, and a full
+# run took 20 jobs while 100 to 190 waited in the account's queue. A map job now runs two steps side by
+# side and a quick job three (tools/ci_lanes.py), so half the jobs do the same checks in about the same time.
 SMOKE_SHARDS = [
-    ("smoke", ["smoke"], 2),
-    ("smoke long", ["smokelong"], 2),
+    ("smoke", ["smoke", "smokelong"], 2),
 ]
 FULL_SHARDS = SMOKE_SHARDS + [
-    ("landmarks", ["landmarks"], 2),
-    ("roads and drive", ["roads"], 2),
-    ("water", ["water"], 1),
-    ("drape and ground", ["ground"], 2),
-    ("runs", ["runs"], 3),
+    ("landmarks and water", ["landmarks", "water"], 1),
+    ("roads and drive", ["roads"], 1),
+    ("drape and ground", ["ground"], 1),
+    ("runs", ["runs"], 1),
 ]
-LANDMARK_SHARDS = SMOKE_SHARDS + [("landmarks", ["landmarks"], 2)]
+LANDMARK_SHARDS = SMOKE_SHARDS + [("landmarks", ["landmarks"], 1)]
 # The quick group's jobs.
-QUICK_PARTS = 3
+QUICK_PARTS = 2
 DEFAULT_STEP_SECONDS = 5
 # A quick step runs under verify.sh's 900 s step limit; one that reaches two thirds of it (600 s) must
 # be split by `check()` below. `meshq` ran 471 s in November, 890 s on 2026-12-18 (788 sites, one
@@ -167,19 +168,25 @@ STEP_LIMIT = 900
 STEP_BUDGET_SHARE = 2 / 3
 STEP_SECONDS: dict[str, int] = {
     # quick (15 s and over)
-    "architecture": 24, "barrierlook": 51, "boatrace": 30, "callcards": 49, "chairrace": 150, "devflags": 25,
-    "drift": 77, "drift-event": 22, "edge": 16, "fans": 15, "hud": 27, "jobplay": 54, "meshq1": 372, "meshq2": 459, "meshq3": 359,
-    "opening-drive": 60, "packs": 17, "padel": 83, "placescripts": 108, "postpasses": 19, "racebench": 88, "raceline": 24,
-    "raceplanner": 18, "rivals": 25, "sites": 39, "tapczan": 15, "turntable": 15,
+    "architecture": 46, "barrierlook": 76, "boatrace": 86, "callcards": 54, "chairrace": 156, "devflags": 30,
+    "drift": 62, "drift-event": 25, "edge": 16, "fans": 8, "hud": 52, "jobplay": 62, "meshq1": 299, "meshq2": 326, "meshq3": 244,
+    "opening-drive": 40, "packs": 15, "padel": 77, "placescripts": 114, "postpasses": 41, "racebench": 94, "raceline": 24,
+    "raceplanner": 57, "rivals": 42, "sites": 110, "tapczan": 20, "turntable": 45,
     # the map groups split in parts
-    "finite": 929, "lanedrive": 528, "drift-quest": 436,
-    "landmarks": 940, "aviation": 514,
-    "drive": 750, "stuckspots": 467, "courts": 56, "lod2": 40, "roads": 19, "centralnataxis": 20,
-    "chairs-run": 454, "drift-run": 426, "ram": 421, "teleport": 417, "plain": 417, "firstlife": 394,
+    "finite": 192, "lanedrive": 444, "drift-quest": 268,
+    "landmarks": 858, "aviation": 418,
+    "drive": 1056, "stuckspots": 609, "courts": 53, "lod2": 40, "roads": 18, "centralnataxis": 8,
+    "chairs-run": 454, "drift-run": 426, "ram": 457, "teleport": 402, "plain": 452, "firstlife": 420,
     # smoke (split since #1257's run: 27 min on a slow runner) and the groups in one job
-    "water": 668, "drape": 447, "ground": 520, "barrierpaths": 86, "colliders": 100, "drivelog": 78,
-    "panelstates": 104, "softthings": 112, "solids": 160, "water-prebuilt": 74,
-    "offerpairs-runs": 420, "offerpairs-moments": 300, "oldtowndrive": 40, "streamquit": 35, "walk": 200, "cityzfight": 110, "railnet": 75,
+    "water": 764, "drape": 872, "ground": 1025, "barrierpaths": 198, "colliders": 496, "drivelog": 146,
+    "panelstates": 230, "softthings": 254, "solids": 320, "water-prebuilt": 103,
+    "offerpairs-runs": 169, "offerpairs-moments": 122, "oldtowndrive": 102, "streamquit": 82, "walk": 192, "cityzfight": 174, "railnet": 356,
+    # added 2026-12-23 from two full runs: 30 s and over
+    "blockeaves": 43, "chainbuild": 90, "chair3dclock": 34, "chair3dflow": 52, "chair3dpack": 114, "chair3dpackv2": 269,
+    "chairs-door": 66, "chairs-invite": 463, "chairs-night": 449, "delivery": 42, "drive-prebuilt": 32,
+    "frontbodies": 50, "fronts": 70, "heightthreads": 44, "kebabulorace": 86, "lots": 76, "nightkit": 63,
+    "padel3dsim": 292, "quaywalls": 30, "realcarbench": 62, "siteground": 44, "trafficbodies": 40, "trafficlevels": 44,
+    "workerbuild": 57,
 }
 
 
