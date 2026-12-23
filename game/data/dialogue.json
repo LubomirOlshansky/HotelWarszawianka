@@ -3764,6 +3764,83 @@
       }
     ],
     [
+      "NA DACH",
+      "Put it on",
+      {
+        "only": "put_on"
+      }
+    ],
+    [
+      "ZDEJMIJ",
+      "Take it off",
+      {
+        "only": "take_off"
+      }
+    ],
+    [
+      "Dach czysty. Graty czekają u mnie w kanciapie.",
+      "Roof's clear. Your stuff waits in my back room.",
+      {
+        "only": "bare"
+      }
+    ],
+    [
+      "Kogut na magnes. Kursów nie łapie, spojrzenia tak.",
+      "On a magnet. It catches looks, not fares.",
+      {
+        "only": "roof_taxi"
+      }
+    ],
+    [
+      "Siedzi. Jak ktoś macha, to mu odmachaj.",
+      "It sticks. If someone waves, wave back.",
+      {
+        "only": "roof_taxi_buy"
+      }
+    ],
+    [
+      "Choinka z bombkami. W lipcu też robi święta.",
+      "Baubles and all. It's Christmas even in July.",
+      {
+        "only": "roof_tree"
+      }
+    ],
+    [
+      "Przywiązana. Igły w nawiewie dorzucam gratis.",
+      "Tied down. The needles in the vents are free.",
+      {
+        "only": "roof_tree_buy"
+      }
+    ],
+    [
+      "Kebab dwumetrowy. Plastik, sprawdzałem zębem.",
+      "A two-metre kebab. Plastic, I checked with a tooth.",
+      {
+        "only": "roof_kebab"
+      }
+    ],
+    [
+      "Na dachu. Gołębie już stoją w kolejce.",
+      "It's up. The pigeons are already queuing.",
+      {
+        "only": "roof_kebab_buy"
+      }
+    ],
+    [
+      "Kanapa po cioci. Trzy miejsca, zero pasów.",
+      "My aunt's sofa. Seats three, belts none.",
+      {
+        "only": "roof_sofa"
+      }
+    ],
+    [
+      "Przypięta pasem. W czasie jazdy nie siadać.",
+      "Strapped down. No sitting while it moves.",
+      {
+        "only": "roof_sofa_buy"
+      }
+    ],
+    [
       "ODKŁADAM",
       "Save for it",
       {
