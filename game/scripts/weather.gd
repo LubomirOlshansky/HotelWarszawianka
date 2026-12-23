@@ -104,6 +104,8 @@ var _streak_phase := 0.0
 var _away_at := -1
 ## Reel takes hold both values even if the player changes the weather.
 var _wet_held := false
+## The filming rain (film_rain.gd, --film-rain) draws the drops itself: no streaks on the picture.
+var film := false
 ## The season (Settings → GRA „Pora roku", F 2026-12-14, for testing; the seasons plan,
 ## docs/design/seasons-switch-plan.md, makes it follow the date later): Lato is today's city; Zima
 ## puts snow on roofs, pavements, parks and trees (shader global `snow_cover`), bares the trees
@@ -432,7 +434,7 @@ func _apply(force := false) -> void:
 		# In winter a shower falls as snow: no streaks, the flakes thicken with it.
 		var winter := season == SEASON_WINTER
 		post.set_shader_parameter("rain", 0.0 if winter else pow(amount, 0.6))
-		post.set_shader_parameter("rain_density", density)
+		post.set_shader_parameter("rain_density", 0.0 if film else density)
 		post.set_shader_parameter("snowfall", maxf(WINTER_FALL, amount) * density if winter else 0.0)
 	if rain_changed and tod != null:
 		tod.set_weather(amount)
