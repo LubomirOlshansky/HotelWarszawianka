@@ -945,9 +945,15 @@ police_runs() {
 	a=$(frame_of '^police: pull-over trap' $f); b=$(frame_of '^police: caution n=1' $f)
 	(( a > 0 && b > a && b - a <= 600 )) && P_NOTE+=("P2 caution $(printf '%.1f' $(( (b - a) / 60.0 )))s") || P_FAIL+=("P2: pull-over at frame $a, caution at $b ($f)")
 	grep -qE '^police: L1' $f && P_FAIL+=("P2: a chase started ($f)")
-	# P3: an escape ≤ 30 s after the start, +15 respect.
-	police_run p3 2400 --police=1 --police-auto=escape; f=$RUN_LOG
-	expect P3 '^police: escaped after ([0-9]|[12][0-9]|30)\.[0-9] s' $f "escaped"
+	# P3: an escape, +15 respect: ≤ 30 s after the start from one car, ≤ 45 s when a passing patrol saw the
+	# player and joined (2026-12-23: a car that sees you ends the search; design/chases-and-living-street.md's
+	# escape times for one police light and for two).
+	police_run p3 3000 --police=1 --police-auto=escape; f=$RUN_LOG
+	if grep -qE '^police: (unit [0-9]+ joins the search|L2 \(second unit)' $f; then
+		expect P3 '^police: escaped after ([0-9]|[123][0-9]|4[0-4])\.[0-9] s' $f "escaped (two cars)"
+	else
+		expect P3 '^police: escaped after ([0-9]|[12][0-9]|30)\.[0-9] s' $f "escaped"
+	fi
 	expect P3 '^wallet: \+15 respect' $f "+15"
 	# P4: stopped by the chaser: the pull-over ≤ 2.5 s later, the caution ≤ 10 s after it. The
 	# patterns are read by check_police.gd's "P4 lines" case too, against the lines police.gd logs
@@ -1012,7 +1018,7 @@ police_runs2() {
 	police_run k1 900 --kebab=1 --pullover=kebab --police-auto=stop; f=$RUN_LOG
 	expect K1 '^police: kebab heat frozen' $f "frozen"
 	expect K1 '^police: kebab heat runs again' $f "runs again"
-	police_run r1 2400 --race=1 --police=1 --police-auto=escape; f=$RUN_LOG
+	police_run r1 3000 --race=1 --police=1 --police-auto=escape; f=$RUN_LOG
 	expect R1 '^police: race marked \+20 %' $f "+20%"
 	local secs=$(printf '%.0f' $(( EPOCHREALTIME - t0 )))
 	if (( ${#P_FAIL} == 0 )); then

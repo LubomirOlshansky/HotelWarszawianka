@@ -8364,9 +8364,10 @@ func police_pill(pl: String, en: String, gap := 0.0, mode := 0) -> void:
 		_police_pill.reset_size()
 	gap = clampf(gap, 0.0, 1.0)
 	if bar and (mode != _gap_mode or absf(gap - _gap_share) > 0.004):
+		# Only a drawn share is kept: a slow bar (the search, 0.002 a frame) adds up to its next step.
+		_gap_share = gap
+		_gap_mode = mode
 		_police_gap.queue_redraw()
-	_gap_share = gap
-	_gap_mode = mode
 	_show(_police_pill, true)
 
 
