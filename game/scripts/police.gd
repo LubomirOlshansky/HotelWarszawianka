@@ -132,9 +132,11 @@ const PULL_SPEED := 1.0
 const PULL_HOLD := 1.5
 const PULL_LEVEL_GAP := 3.0
 ## The being-caught bar (F 2026-12-22, "smarter police" item 4): it stands empty as soon as the car is
-## under CATCH_SPEED m/s with a chaser within PULL_DIST, so the player knows before the PULL_HOLD s run, and
-## CATCH_KEEP s after that (one push of the gas must not flicker it). It fills only while they really run.
-const CATCH_SPEED := 5.0
+## under CATCH_SPEED m/s with a chaser within PULL_DIST, so the player knows before the PULL_HOLD s run. It
+## stays until the car is over CATCH_OFF m/s or away, and CATCH_KEEP s more: a bump that only slows the car
+## must not blink it. It fills only while the PULL_HOLD s really run.
+const CATCH_SPEED := 2.5
+const CATCH_OFF := 6.0
 const CATCH_KEEP := 0.6
 const ESCAPE_RESPECT := 15
 ## Hiding spots on the minimap during a chase (first-hour step 2): the road edges in a tunnel or
@@ -1277,7 +1279,7 @@ func _chase_frame(dt: float) -> void:
 			if _still > 0.0:
 				_log("drove off after %.1f s still: the chase goes on" % _still)
 			_still = 0.0
-		_catch_keep = CATCH_KEEP if can_stop and speed < CATCH_SPEED else maxf(0.0, _catch_keep - dt)
+		_catch_keep = CATCH_KEEP if can_stop and speed < (CATCH_OFF if _catch_keep > 0.0 else CATCH_SPEED) else maxf(0.0, _catch_keep - dt)
 		catch_share = _still / PULL_HOLD if _catch_keep > 0.0 else -1.0
 		if _chase_line <= 0.0 and nearest != null:
 			_chase_line = randf_range(CHASE_LINES.x, CHASE_LINES.y)

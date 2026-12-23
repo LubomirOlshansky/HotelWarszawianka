@@ -1823,7 +1823,7 @@ func _searched(at: float) -> Unit:
 
 
 ## The being-caught bar tells the truth about the stop: none at speed or with the chaser far, empty
-## while the car rolls slowly by one, the share of PULL_HOLD once it stands, gone as it drives off.
+## while the car rolls slowly by one (a bump that leaves it faster than that shows none), the share of PULL_HOLD once it stands, gone as it drives off.
 func _caught_bar() -> void:
 	var bars := {}
 	var u := _chased(12.0)
@@ -1833,7 +1833,9 @@ func _caught_bar() -> void:
 		p._hud_frame()
 		bars[key] = [int(hud.pill[3]), snappedf(hud.pill[2], 0.01)]
 	bar.call("fast", 12.0, DT)
+	bar.call("bumped", Police.CATCH_SPEED + 0.5, DT)
 	bar.call("slow", Police.CATCH_SPEED - 1.0, DT)
+	bar.call("picks up", Police.CATCH_OFF - 0.5, Police.CATCH_KEEP + DT)
 	bar.call("half", 0.0, Police.PULL_HOLD * 0.5)
 	bar.call("rolls on", Police.CATCH_SPEED - 1.0, DT)
 	bar.call("stands again", 0.0, Police.PULL_HOLD * 0.8)
@@ -1842,7 +1844,7 @@ func _caught_bar() -> void:
 	u.driver.pos = car.global_position - Vector3(60.0, 0.0, 0.0)
 	p._perceive()
 	bar.call("far", 0.0, 1.0)
-	_case("the being-caught bar", held and bars["fast"][0] == 1 and bars["slow"] == [3, 0.0] and bars["half"] == [3, 0.5]
+	_case("the being-caught bar", held and bars["fast"][0] == 1 and bars["bumped"][0] == 1 and bars["slow"] == [3, 0.0] and bars["picks up"] == [3, 0.0] and bars["half"] == [3, 0.5]
 			and bars["rolls on"] == [3, 0.0] and bars["stands again"] == [3, 0.8] and bars["off"][0] == 1 and bars["far"][0] == 1,
 			"[mode, share]: %s" % [bars])
 
