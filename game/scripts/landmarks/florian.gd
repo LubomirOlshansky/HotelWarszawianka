@@ -79,6 +79,10 @@ func _build_florian(site: Dictionary) -> void:
 		_lbox(f[0], f[1], 0.3, 0.3, _g - 0.1, _g + 0.3, FL_LAMP, M_LAMP, FL_LAMP)
 	_mode = M_STONE
 	_collide(outline)
+	# the mapped outline runs behind the porches and the choir's outer piers: walls where they are drawn
+	_fl_frame()
+	_collide(_rect(0.0, 0.8, FL_WEST + 0.2, 4.8))
+	_collide(_rect(0.0, (FL_TRANSEPT.x + FL_BACK) * 0.5, 19.6, (FL_TRANSEPT.x - FL_BACK) * 0.5))
 
 
 # --- the cathedral's own small parts ---

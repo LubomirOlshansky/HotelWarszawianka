@@ -4,5 +4,6 @@
 ## Backlog
 - fixed: the park at Jagiellońska and Kłopotowskiego was 1,800 m2 of coloured playground rubber
 - fixed: Centrum Praha had one invented pattern on all four sides; the real one has a glass corner, a stone grid and a relief front
+- fixed: the church porches, the choir piers, the hospital wing and Floriańska 3A stop a car where their walls are drawn
 - fixed: a map pass that puts parked cars in early in the list shifts every row number the car park bake edits; they now go last
 - found: OpenStreetMap carries no colour for most Praga houses, so the city paints cream streets bright red and orange away from the modelled places

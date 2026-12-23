@@ -494,6 +494,7 @@ func _build_florianska_3a(site: Dictionary) -> void:
 	var ring := _fk_ring([558.0, -1976.2, 591.2, -1970.6, 584.5, -1939.6, 552.5, -1945.4])
 	var court := _fk_ring([565.4, -1966.0, 579.4, -1963.6, 576.6, -1950.6, 562.8, -1953.2])
 	_fk_mass(ring, 19.8, "flor3a", "ssse", 0.0, Color(0, 0, 0, 0))
+	_collide(ring)
 	_mode = M_STONE
 	_cap_holes(ring, [court], _g + 19.8, Color("#67645f"))
 	_fk_court(court, 4.0, 19.8, FK_LOOKS["flor3a"])
@@ -689,6 +690,7 @@ func _build_sor_praski(site: Dictionary) -> void:
 	var ring := _fk_ring([280.5, -1947.8, 295.4, -1928.9, 245.0, -1890.6, 226.4, -1905.6])
 	var q: Array = FK_LOOKS["sor"]
 	_fk_mass(ring, 17.4, "sor", "bbbb")
+	_collide(ring)   # the walls stand clear of the mapped outline's jogs
 	for i in 4:
 		var w := kit_front_out(ring[i], ring[(i + 1) % 4], _out(ring, ring[i], ring[(i + 1) % 4]))
 		kit_night("office_rows", 17.4)
@@ -707,6 +709,7 @@ func _build_sor_praski(site: Dictionary) -> void:
 				Color("#c9cccd"), Color("#8fa3ae"))
 	var tail := _fk_ring([229.0, -1905.0, 245.0, -1891.8, 255.3, -1875.5, 242.4, -1867.4, 228.0, -1876.6, 219.0, -1886.8])
 	_fk_mass(tail, 14.0, "sor", "w")
+	_collide(tail)
 	_fk_flat(tail, 14.0, FK_WHITE, 0.6)
 
 
