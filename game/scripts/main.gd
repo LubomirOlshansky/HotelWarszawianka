@@ -1527,7 +1527,7 @@ func _build_world() -> void:
 		building_mat.shader = load("res://shaders/solo.gdshader")
 		building_mat.set_shader_parameter("look", 1 if flags.solo_look == "sil" else 0)
 	var flat_mat := ShaderMaterial.new()
-	flat_mat.shader = load("res://shaders/ground.gdshader")
+	flat_mat.shader = GpuQuirks.ground_shader()
 	flat_mat.set_shader_parameter("debug_ao", flags.debug_ao)
 	_ground_mat = flat_mat
 	flat_mat.set_shader_parameter("ao_strength", 0.0 if flags.no_ao else 1.0)
@@ -7300,7 +7300,7 @@ func _open_streamed_city(world: Node3D, flat_mat: ShaderMaterial) -> Dictionary:
 	var data := streamer.open(world, use_prebuilt, building_mat, flat_mat, start_at, start_position, street_geometry)
 	map = streamer.map
 	building_mat = map.building_material
-	GpuQuirks.apply_prebuilt_building_shader(building_mat)
+	GpuQuirks.apply_prebuilt_shaders(building_mat, map.flat_material)
 	# The ground's AO flags (--debug-ao, --no-ao) on either path's material.
 	map.flat_material.set_shader_parameter("debug_ao", flags.debug_ao)
 	map.flat_material.set_shader_parameter("ao_strength", 0.0 if flags.no_ao else 1.0)

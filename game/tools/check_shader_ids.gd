@@ -100,7 +100,7 @@ func _check_glass_transport() -> PackedStringArray:
 	var baked_mat := loaded.mesh.surface_get_material(0) as ShaderMaterial
 	var forced := GpuQuirks.forced
 	GpuQuirks.forced = true
-	GpuQuirks.apply_prebuilt_building_shader(baked_mat)
+	GpuQuirks.apply_prebuilt_shaders(baked_mat)
 	GpuQuirks.forced = forced
 	var baked := loaded.mesh.surface_get_arrays(0)
 	var swapped := baked_mat.shader.code.contains(GpuQuirks.BUILDING_LITE_MODE)

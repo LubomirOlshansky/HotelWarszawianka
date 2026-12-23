@@ -15,11 +15,15 @@ class_name GpuQuirks
 const BUILDING := "res://shaders/building.gdshader"
 ## The line the lite copy changes (building.gdshader's first render_mode); the check asserts it.
 const BUILDING_MODE := "render_mode cull_disabled;"
+## What an old Adreno draws the city with: copies of the last versions its driver links (2026-12-23: after
+## #1904 the ground and after #1966 the lite building failed on the Nothing Phone 1, each by itself).
+const OLD_GROUND := "res://shaders/old_adreno/ground.gdshader"
+const OLD_BUILDING := "res://shaders/old_adreno/building.gdshader"
+const GROUND := "res://shaders/ground.gdshader"
 const BUILDING_LITE_MODE := "render_mode cull_disabled, specular_disabled;"
 
 static var forced := false   ## --lite-shaders: the lite copies on any GPU (Mac shots of the look)
 static var _lite := -1
-static var _building: Shader
 
 
 ## Whether this GPU needs the lite shaders: an Adreno numbered below 700 (5xx and 6xx share the
@@ -53,19 +57,20 @@ static func is_old_adreno(adapter: String) -> bool:
 ## same code, so the two never drift apart).
 ## The prebuilt city's baked material keeps its surfaces; only its shader follows the adapter
 ## (the lite copy on the GPUs that need it). main.gd calls this when it opens the streamed city.
-static func apply_prebuilt_building_shader(material: ShaderMaterial) -> void:
-	if lite() and material.shader != null and material.shader.resource_path == BUILDING:
-		material.shader = building_shader()
+static func apply_prebuilt_shaders(building: ShaderMaterial, ground: ShaderMaterial = null) -> void:
+	if lite() and building.shader != null and building.shader.resource_path == BUILDING:
+		building.shader = building_shader()
+	if lite() and ground != null and ground.shader != null and ground.shader.resource_path == GROUND:
+		ground.shader = ground_shader()
+
+
+## The ground's shader for this GPU.
+static func ground_shader() -> Shader:
+	return load(OLD_GROUND if lite() else GROUND) as Shader
 
 
 static func building_shader() -> Shader:
-	var full := load(BUILDING) as Shader
-	if not lite():
-		return full
-	if _building == null:
-		_building = Shader.new()
-		_building.code = lite_code(full.code)
-	return _building
+	return load(OLD_BUILDING if lite() else BUILDING) as Shader
 
 
 ## Keep the lite render mode and strip the full-only blocks before shader compilation.
