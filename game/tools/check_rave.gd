@@ -681,7 +681,7 @@ func _play(g: LaneGraph, origin: Array, digest: PackedStringArray) -> void:
 	var missed := _director.inbox()
 	_ok(c.idle() and _hud.card == "" and missed.size() == 1 and missed[0].story == "smola",
 			"an unanswered Smoła call creates a chapter miss")
-	_ok(StoryArc.presented(_wallet.intro, "smola") and not c.automatic_story("smola") and not _toast("Nieodebrane połączenie: Mati"),
+	_ok(StoryArc.presented(_wallet.intro, "smola") and not c.automatic_story("smola") and not _toast("Nieodebrane: Mati"),
 			"Smoła keeps the SMS and does not use the optional rave toast or ring again")
 	_ok(c.tease_in >= Rave.NEXT_TEASE.x and c.tease_in <= Rave.NEXT_TEASE.y and c.kind == "" and c.password == "" and c.quest_spot == -1, "and LEKTI is 15 to 25 minutes away again, the night forgotten (%.0f s)" % c.tease_in)
 
@@ -734,7 +734,7 @@ func _play(g: LaneGraph, origin: Array, digest: PackedStringArray) -> void:
 	_ok(not _calls._held() and not _director.may_start(_other), "the rescue calls are not held yet; the director refuses a second activity")
 	_hud.toasts.clear()
 	_hud.press(1)
-	_ok(c.idle() and _toast("nie płacz") and not _toast("Odrzucono") and _hud.card == "" and c.pickup.is_empty(), "the offer declined: idle, with his words")
+	_ok(c.idle() and _toast("w poniedziałek") and not _toast("Odrzucono") and _hud.card == "" and c.pickup.is_empty(), "the offer declined: idle, with his words")
 	c.ring()
 	_hud.press(0)
 	_hud.toasts.clear()
@@ -744,7 +744,7 @@ func _play(g: LaneGraph, origin: Array, digest: PackedStringArray) -> void:
 	c.ring()
 	_frames(Rave.RING_LIFE + 0.5)
 	var both := _director.inbox()
-	_ok(_toast("Nieodebrane połączenie: Mati") and both.size() == 2 and both[0].story == "smola" and both[1].story == "rave",
+	_ok(_toast("Nieodebrane: Mati") and both.size() == 2 and both[0].story == "smola" and both[1].story == "rave",
 			"an unanswered rave ring has its own miss alongside Smoła")
 	_ok(_director.take_from_inbox(c.tag, "smola") and c.kind == "smola", "calling back Smoła selects its invitation")
 	_hud.press(1)

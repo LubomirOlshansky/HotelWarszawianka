@@ -32,7 +32,7 @@ import ci_tier  # noqa: E402
 
 # Steps that fail when another one takes the processor from them.
 # chair3dclock (2026-12-23): run 51350663591 measured 1.677 ms against its 1.5 ms beside two others on a slow machine.
-# delivery: its order pick takes 9 to 18 ms beside others against 25 ms, and failed in run 51375681617.
+# delivery: a scored pick must take under 25 ms, and needs about 20 on a free core. It failed in run 51375681617.
 # The other quick steps that judge real time have at least three times their measured value.
 ALONE: list[str] = ["chair3dclock", "delivery"]
 
