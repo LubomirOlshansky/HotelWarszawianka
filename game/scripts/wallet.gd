@@ -329,6 +329,7 @@ func load_save() -> void:
 			var raw: Variant = cfg.get_value("intro", key, 1)
 			if typeof(raw) in [TYPE_INT, TYPE_FLOAT, TYPE_BOOL]:
 				intro[key] = int(raw)
+	LessonSteps.migrate(intro)
 	for key in (cfg.get_section_keys("cassettes") if cfg.has_section("cassettes") else PackedStringArray()):
 		cassettes[key] = _num(cfg.get_value("cassettes", key, 1), 1)
 	for key in (cfg.get_section_keys("napkin") if cfg.has_section("napkin") else PackedStringArray()):
