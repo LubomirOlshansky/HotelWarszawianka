@@ -41,6 +41,7 @@ COST = {
     "shade": (2, 0, ""),
     "shop_band": (2, 2, "bays"),
     "shopfront": (10, 0, ""),
+    "u_window": (22, 0, ""),
     "display_window": (8, 0, ""),    # shop glass split at the transom, with a door mullion
     "letters": (0, 2, "merged pixel rectangles"),
     "canopy": (14, 0, ""),

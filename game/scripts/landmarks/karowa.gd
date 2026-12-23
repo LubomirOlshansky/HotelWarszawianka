@@ -1404,7 +1404,7 @@ func _socjologii_facades(walls: PackedVector2Array) -> void:
 	kit_lobby(door - 0.95, door + 0.95, 3.0, SOCJOLOGII_DARK, true)
 	_kquad(door - 0.05, door + 0.05, _g + 0.12, _g + 3.12, _face + 0.15, SOCJOLOGII_ACCENT)
 	for i in range(1, street.size()):
-		_socjologii_window(street[i], _g + 0.3, _g + 3.95, 1.22, i != 3)
+		kit_u_window(street[i], _g + 0.3, _g + 3.95, 1.22, SOCJOLOGII_FRAME, SOCJOLOGII_DARK, i != 3)
 	_g = entry_datum
 
 	var court := [
@@ -1439,31 +1439,6 @@ func _socjologii_facades(walls: PackedVector2Array) -> void:
 			kit_night("office_rows")
 			var columns := _spread(1.15, width - 1.15, maxi(2, roundi(width / 3.3)))
 			kit_panes(columns, rows, 1.25, 1.3, SOCJOLOGII_GLASS)
-
-
-## One tall ground-floor window: dark glass, thin white bars, and on most a U of two white strips.
-func _socjologii_window(u: float, y0: float, y1: float, hw: float, motif: bool) -> void:
-	var f := _face
-	_kquad(u - hw - 0.09, u + hw + 0.09, y0 - 0.09, y1 + 0.09, f + 0.03, SOCJOLOGII_FRAME)
-	_kquad(u - hw, u + hw, y0, y1, f + 0.055, SOCJOLOGII_DARK, _lit(u, y0))
-	for x: float in [-hw / 3.0, hw / 3.0]:
-		_kquad(u + x - 0.035, u + x + 0.035, y0, y1, f + 0.08, SOCJOLOGII_FRAME)
-	_kquad(u - hw, u + hw, y0 + 1.05, y0 + 1.13, f + 0.08, SOCJOLOGII_FRAME)
-	if not motif:
-		return
-	var r := hw * 0.66
-	var mid := y0 + 2.3
-	for x: float in [-r, r]:
-		_kquad(u + x - 0.09, u + x + 0.09, mid, y1 - 0.2, f + 0.11, SOCJOLOGII_FRAME)
-	for k in 4:
-		var a0 := PI + PI * k / 4.0
-		var a1 := PI + PI * (k + 1) / 4.0
-		var p := Vector2(u + cos(a0) * (r + 0.09), mid + sin(a0) * (r + 0.09))
-		var q := Vector2(u + cos(a1) * (r + 0.09), mid + sin(a1) * (r + 0.09))
-		var pi := Vector2(u + cos(a0) * (r - 0.09), mid + sin(a0) * (r - 0.09))
-		var qi := Vector2(u + cos(a1) * (r - 0.09), mid + sin(a1) * (r - 0.09))
-		_ktri(p.x, p.y, q.x, q.y, qi.x, qi.y, f + 0.11, SOCJOLOGII_FRAME)
-		_ktri(p.x, p.y, qi.x, qi.y, pi.x, pi.y, f + 0.11, SOCJOLOGII_FRAME)
 
 
 # --- Karowa 20, the Bristol's cream neighbour ------------------------------------------------

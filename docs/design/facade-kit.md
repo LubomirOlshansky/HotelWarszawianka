@@ -187,6 +187,7 @@ layers 2.5 cm apart, never through `_wall`, no new material, no draw call.
 | `kit_solar_rack(u0, u1, v0, v1, y, rows, panel_col, frame_col, height := 2.25, tilt := 0.45)` | a raised open steel roof gantry carrying `rows` parallel tilted photovoltaic (solar) panels sloping down toward +v (Pracownia Przewrotu Kopernikańskiego, 2026-12-20) | 88 + 12 a panel |
 | `kit_display_window(u, y0, y1, hw, frame, glass, display, door)` | Tall framed shop pane with a high transom and optional door mullion. Selected lower displays take the shared golden pavilion tone from dusk to dawn. | 6–8 |
 | `kit_shopfront(u, y0, y1, hw, frame, glass, fascia, awning := none)` | one shop: frame, window and door leaf lit together, a fascia band for the sign, a sloped awning when `awning` is opaque | 8 (10 with the awning) |
+| `kit_u_window(u, y0, y1, hw, frame, glass, motif := true)` | a tall dark ground-floor window with two thin upright bars and a transom; with `motif`, a U of two strips joined by a half round (Karowa 18) | 10, 22 with the U |
 | `kit_letters(text, u, y, h, colour, mode := M_STONE, heavy := false)` | Centred sign lettering in the shared pixel font. Heavy strokes are 50% wider. The M_LAMP mode glows at night. | 2 per merged pixel rectangle |
 | `kit_canopy(u, y, hw, depth, col, wall)` | an entrance canopy: one slab and its shade on the wall | 14 |
 | `kit_balcony_cells(u0, u1, y, n, kind, rail, slab, depth, wall)` | a `kit_balcony_run` split into `n` flats' balconies by partition screens (the panel block's gallery) | 20 + 4 a partition |
