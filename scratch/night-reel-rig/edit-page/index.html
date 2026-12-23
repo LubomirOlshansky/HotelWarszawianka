@@ -1,0 +1,149 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Night reel edit sheet</title>
+<meta name="claude:search" content="An edit sheet for a short vertical night-drive video. It plays the cut with its words on screen, lists which clip runs from which second to which, and shows every other clip with a number and a picture. A person swaps clips, moves the moment inside a clip, changes the words and copies the list of changes. Dark asphalt look with a red accent; a small video editor or storyboard.">
+<style>
+@font-face{font-family:Pixelify;src:url(fonts/pixelify-latin-ext.woff2);unicode-range:U+0100-02FF,U+1E00-1EFF}
+@font-face{font-family:Pixelify;src:url(fonts/pixelify-latin.woff2);unicode-range:U+0000-00FF,U+2000-206F}
+:root{color-scheme:dark;--bg:#1b1c1f;--up:#26282c;--line:#3b3e44;--ink:#f3f1ea;--dim:#b3b2ac;--red:#e5391f;--plate:#f3f1ea}
+*{box-sizing:border-box;min-width:0}
+html{scroll-padding-top:12px}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.5 system-ui,-apple-system,"Segoe UI",sans-serif;overflow-x:clip}
+main{max-width:1240px;margin:auto;padding:20px 16px 90px}
+h1{font:400 clamp(32px,5vw,46px)/1.05 Pixelify,sans-serif;margin:0 0 6px}
+h2{font:400 26px/1.1 Pixelify,sans-serif;margin:44px 0 6px}
+p{margin:0 0 12px;max-width:68ch;color:var(--dim)}
+button,input,textarea{font:inherit;color:inherit}
+button{min-height:44px;padding:0 16px;border:1px solid var(--line);border-radius:6px;background:var(--up);cursor:pointer}
+button:hover{border-color:var(--dim)}button:disabled{opacity:.4;cursor:default}
+button.go{background:var(--red);border-color:var(--red);color:#fff;font-weight:600}
+:focus-visible{outline:3px solid #fff;outline-offset:2px}
+input,textarea{width:100%;min-height:44px;font-size:16px;padding:8px 10px;background:#141517;border:1px solid var(--line);border-radius:6px}
+input[type=range]{padding:0;accent-color:var(--red);border:0;background:none}
+label{display:block;font-size:14px;color:var(--dim)}
+#top{display:grid;grid-template-columns:minmax(0,340px) minmax(0,1fr);gap:28px;margin-top:20px;align-items:start}
+#left{position:sticky;top:12px}
+#screen{position:relative;aspect-ratio:9/16;background:#000;overflow:hidden;border-radius:4px;container-type:inline-size}
+#screen video{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;opacity:0}
+#screen video.on{opacity:1}
+#say{position:absolute;left:8%;right:8%;text-align:center;font-family:Pixelify,sans-serif;text-shadow:0 1px 3px #000,0 0 10px #000;pointer-events:none;line-height:1.15}
+#say b{display:block;font-weight:400;font-size:6.3cqw}#say i{font-style:normal;font-size:3.7cqw;opacity:.86}
+[hidden]{display:none!important}
+.row{display:flex;flex-wrap:wrap;gap:8px;align-items:center}
+#bar{display:flex;height:52px;margin:10px 0;gap:2px;position:relative;touch-action:none;cursor:pointer}
+#bar span{background-size:cover;background-position:50% 60%;opacity:.55;border-top:3px solid transparent}
+#bar span.sel{opacity:1;border-color:var(--red)}
+#head{position:absolute;top:-3px;bottom:-3px;width:2px;background:#fff;pointer-events:none}
+#time{font:600 20px/1 system-ui,sans-serif;font-variant-numeric:tabular-nums;margin-left:auto}
+ol{list-style:none;margin:0;padding:0}
+#cuts li{display:grid;grid-template-columns:92px 54px minmax(0,1fr) auto;gap:12px;align-items:center;padding:8px;border-bottom:1px solid var(--line);cursor:pointer}
+#cuts li.now{background:var(--up)}
+#cuts li.sel{background:var(--up);box-shadow:inset 0 0 0 2px var(--red)}
+#cuts img{width:54px;height:96px;object-fit:cover;display:block}
+#cuts .t{font:600 16px/1.3 system-ui,sans-serif;font-variant-numeric:tabular-nums}
+#cuts .t small{display:block;font:14px/1.3 system-ui,sans-serif;color:var(--dim)}
+.n{display:inline-block;min-width:30px;padding:0 6px;background:var(--plate);color:#15161a;border-radius:3px;font-weight:700;text-align:center;margin-right:6px}
+.w{color:var(--dim);font-size:15px;display:block}
+.chg{color:#ff8d78;font-size:14px;display:block}
+.more{grid-column:1/-1;display:grid;grid-template-columns:repeat(auto-fit,minmax(210px,1fr));gap:12px;padding:6px 0 8px;cursor:default}
+.grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(138px,1fr));gap:18px 12px;margin-top:14px}
+.card button.pic{display:block;padding:0;border:0;width:100%;aspect-ratio:9/16;background:#000 center/cover;overflow:hidden;border-radius:4px;position:relative}
+.card video{position:absolute;inset:0;width:100%;height:100%;object-fit:cover}
+.card div{font-size:14px;line-height:1.35;margin:7px 0}.card small{color:var(--dim);display:block;font-size:13px}
+.card .use{width:100%;padding:0 6px}
+#words li{display:grid;grid-template-columns:84px 84px minmax(0,1fr) minmax(0,1fr) auto;gap:8px;align-items:end;margin-bottom:10px}
+dialog{width:min(980px,96vw);max-height:92vh;background:var(--bg);color:var(--ink);border:1px solid var(--line);border-radius:8px;padding:16px}
+dialog::backdrop{background:#000b}
+#out{min-height:150px;margin:10px 0}
+details{margin-top:26px}summary{min-height:44px;cursor:pointer;font:400 20px/44px Pixelify,sans-serif}
+ul{padding-left:20px;max-width:72ch}
+@media(max-width:760px){#top{grid-template-columns:minmax(0,1fr)}#left{position:static}#screen{max-width:270px;margin:auto}
+#cuts li{grid-template-columns:54px minmax(0,1fr) auto}#cuts .t{grid-column:2;grid-row:1}#cuts img{grid-row:1/3}#cuts .d{grid-column:2}#cuts li>button{grid-column:3;grid-row:1/3}
+#words li{grid-template-columns:1fr 1fr;border-bottom:1px solid var(--line);padding-bottom:12px}#words li label:nth-of-type(n+3){grid-column:1/-1}}
+</style></head><body><main>
+<h1>Night reel edit sheet</h1>
+<p id="intro">Press play. To change a shot, press Swap beside it and pick another clip. When you're done, copy the changes at the bottom and send them to Claude in the reel thread.</p>
+<div id="top"><div id="left">
+<div id="screen"><video id="va" muted playsinline preload="auto"></video><video id="vb" muted playsinline preload="auto"></video><div id="say"></div></div>
+<div id="bar" role="slider" aria-label="Position in the reel" tabindex="0"><div id="head"></div></div>
+<div class="row"><button class="go" id="play">Play</button><button id="one">Play this shot</button><span id="time">0:00.0</span></div>
+<p id="snd" style="font-size:14px;margin-top:10px" role="status"></p><label id="songl">Add the song from your device to hear it under the cut. It is not uploaded.<input id="songf" type="file" accept="audio/*,video/mp4"></label></div>
+<div><div class="row" style="margin-bottom:8px"><button id="undo" disabled>Undo</button><button id="reset">Back to version 3</button></div><ol id="cuts"></ol></div></div>
+<h2>Words on screen</h2>
+<p>These are my own lines from the first version, in the same style. They are not the song's lyrics. To use the song's words, stop the reel where a line starts, press Add a line, and type or paste it. The English line can stay empty.</p>
+<ol id="words"></ol><button id="addw">Add a line</button>
+<h2>All clips</h2>
+<p>Press a picture to watch it. New: filmed last night, ready to use. The others get filmed again in the new look if you pick them.</p>
+<div id="lib"></div>
+<h2>Still open</h2><ul id="open"></ul>
+<h2>Your changes</h2>
+<textarea id="out" readonly aria-label="Your changes as text"></textarea>
+<div class="row"><button class="go" id="copy">Copy changes</button><span id="copied" role="status"></span></div>
+<dialog id="dlg"><div class="row" style="justify-content:space-between"><strong id="dt"></strong><button id="dx">Close</button></div><input id="find" placeholder="Find a place or a number" aria-label="Find a clip" style="margin-top:10px"><div id="pick"></div></dialog>
+</main>
+<script src="data.js"></script>
+<script>
+{
+const D=window.REEL,$=i=>document.getElementById(i),E=s=>String(s??'').replace(/[&<>"']/g,c=>'&#'+c.charCodeAt()+';');
+const KEY='night-reel-v3-edit',clip=Object.fromEntries(D.clips.map(c=>[c.n,c])),L=D.seconds,cl=x=>JSON.parse(JSON.stringify(x));
+const T=s=>{s=Math.round(s*100)/100;const q=(s%60).toFixed(2);return Math.floor(s/60)+':'+(q<10?'0':'')+q};
+const base={cuts:D.cuts,words:D.words};let S=cl(base),hist=[],sel=0,pos=0,on=false,stop=L,cur=-1,A=$('va'),B=$('vb'),t0=0,p0=0;
+try{const o=JSON.parse(localStorage.getItem(KEY));if(o&&o.cuts.every(c=>clip[c.n]))S=o}catch(e){}
+const start=o=>{if(o?.cuts?.every(c=>clip[c.n]))S=o;draw()};
+const end=i=>S.cuts[i+1]?.at??L,at=t=>{let i=S.cuts.length-1;while(i&&S.cuts[i].at>t+1e-4)i--;return i},wordAt=t=>S.words.find(w=>t>=w.from&&t<w.to&&(w.pl||w.en));
+const save=()=>{try{localStorage.setItem(KEY,JSON.stringify(S))}catch(e){}window.claude?.hot?.snapshot(()=>S)};
+const change=f=>{hist.push(cl(S));f();save();draw()};
+let snd=null,off=0;const useSong=(u,t)=>{snd=new Audio(u);snd.preload='auto';snd.onloadedmetadata=()=>off=snd.duration>60?6.5:0;$('snd').textContent=t};
+if(D.song){useSong(D.song,'Plays with the song. This page stays on this computer.');$('songl').hidden=true}
+$('songf').onchange=e=>{const f=e.target.files[0];if(f){halt();useSong(URL.createObjectURL(f),'Plays with '+f.name+'. The file stays on your device.')}};
+const src=n=>'previews/'+clip[n].f+'.mp4',img=n=>'thumbs/'+clip[n].f+'.jpg';
+// Clips are fetched whole, so that jumping inside them works on any server; a page opened from disk reads them directly.
+const got={},disk=location.protocol==='file:',fetchClip=n=>got[n]??=disk?Promise.resolve(got['u'+n]=src(n)):fetch(src(n)).then(r=>{if(!r.ok)throw 0;return r.blob()}).then(b=>got['u'+n]=URL.createObjectURL(b)).catch(()=>got['u'+n]=src(n));
+async function ready(){const need=[...new Set(S.cuts.map(c=>c.n))].filter(n=>!got['u'+n]);if(!need.length)return;const b=$('play');halt();b.disabled=$('one').disabled=true;let k=0;b.textContent=`Loading clips, ${k} of ${need.length}`;await Promise.all(need.map(n=>fetchClip(n).then(()=>{b.textContent=`Loading clips, ${++k} of ${need.length}`})));b.disabled=$('one').disabled=false;b.textContent='Play';cur=-1;show(pos,true)}
+function prep(v,i,t){const c=S.cuts[i];if(!c)return;if(!got['u'+c.n])return;if(v.dataset.f!==String(c.n)){v.dataset.f=c.n;v.src=got['u'+c.n]}v.dataset.c=i+'/'+c.n;const w=c.in+Math.max(0,t-c.at);if(Math.abs(v.currentTime-w)>.04)v.currentTime=w}
+function show(t,hard){pos=Math.max(0,Math.min(L-.01,t));const i=at(pos);
+ if(i!==cur||hard){if(i!==cur&&B.dataset.c===i+'/'+S.cuts[i].n){[A,B]=[B,A]}else prep(A,i,pos);A.className='on';B.className='';B.pause();if(on)A.play().catch(()=>{});else A.pause();cur=i;prep(B,i+1,0);
+  document.querySelectorAll('#cuts li').forEach((e,k)=>e.classList.toggle('now',k===i))}
+ else if(!on)prep(A,i,pos);else{const w=S.cuts[i].in+pos-S.cuts[i].at;if(Math.abs(A.currentTime-w)>.18)A.currentTime=w;if(A.paused)A.play().catch(()=>{})}
+ $('head').style.left=pos/L*100+'%';$('time').textContent=T(pos);$('bar').setAttribute('aria-valuenow',pos.toFixed(1));
+ const w=wordAt(pos),s=$('say');s.innerHTML=w?`<b>${E(w.pl)}</b><i>${E(w.en)}</i>`:'';s.style.top=((w?.y??1310)+40)/19.2+'%'}
+function run(){if(!on)return;const t=snd?snd.currentTime-off:p0+(performance.now()-t0)/1000;if(t>=stop-.01){halt();show(stop>=L?0:stop-.02,true);return}show(t);requestAnimationFrame(run)}
+function go(a,b){stop=b;on=true;$('play').textContent='Stop';p0=a;t0=performance.now();show(a,true);if(snd){snd.currentTime=a+off;snd.play().then(()=>requestAnimationFrame(run)).catch(()=>{snd=null;$('snd').textContent='This song file does not play here. The cut plays without sound.';t0=performance.now();run()})}else run()}
+function halt(){on=false;snd?.pause();A.pause();B.pause();$('play').textContent='Play'}
+$('play').onclick=()=>on?halt():go(pos>L-.1?0:pos,L);
+$('one').onclick=()=>{halt();go(S.cuts[sel].at,end(sel))};
+const seek=e=>{const r=$('bar').getBoundingClientRect();halt();show((e.clientX-r.left)/r.width*L,true)};
+$('bar').onpointerdown=e=>{$('bar').setPointerCapture(e.pointerId);seek(e);sel=cur;draw()};$('bar').onpointermove=e=>{if(e.buttons)seek(e)};
+$('bar').onkeydown=e=>{const d={ArrowLeft:-.25,ArrowRight:.25}[e.key];if(d){e.preventDefault();halt();show(pos+d,true)}};
+const thumb=c=>D.thumbAt?.[c.n+'@'+c.in]?'thumbs/'+D.thumbAt[c.n+'@'+c.in]:img(c.n);
+const badge=c=>c.look==='new'?'New':c.look==='soon'?'Not filmed yet':'Old look, would be filmed again';
+function draw(){
+ [...$('bar').querySelectorAll('span')].forEach(e=>e.remove());
+ S.cuts.forEach((c,i)=>{const s=document.createElement('span');s.style.flex=(end(i)-c.at)+' 1 0';s.style.backgroundImage=`url("${thumb(c)}")`;s.className=i===sel?'sel':'';$('bar').insertBefore(s,$('head'))});
+ $('cuts').innerHTML=S.cuts.map((c,i)=>{const k=clip[c.n],b=base.cuts[i],w=S.words.filter(w=>w.from<end(i)-.05&&w.to>c.at+.05).map(w=>w.pl).filter(Boolean).join(' / '),d=end(i)-c.at,mx=Math.max(0,k.seconds-d);
+  return `<li data-i="${i}" class="${i===sel?'sel':''}"><div class="t">${T(c.at)}<small>to ${T(end(i))}</small></div><img alt="" loading="lazy" src="${thumb(c)}"><div class="d"><span class="n">${c.n}</span>${E(k.place)}<span class="w">${E(w)||'no words'}</span>${c.n!==b.n?`<span class="chg">was clip ${b.n}, ${E(clip[b.n].place)}</span>`:''}${k.look!=='new'?`<span class="chg">${badge(k)}</span>`:''}${b.sung?`<span class="w">Song: ${E(b.sung)}</span>`:''}</div><button data-swap="${i}">Swap</button>${i===sel?`<div class="more"><label>Moment in the clip: from <span id="inv">${c.in.toFixed(1)}</span> s of ${k.seconds.toFixed(1)}<input id="ins" type="range" min="0" max="${mx.toFixed(2)}" step="0.1" value="${Math.min(c.in,mx)}" ${mx?'':'disabled'}></label>${i?`<label>Shot starts at second<input id="ats" type="number" step="0.25" min="${S.cuts[i-1].at+.25}" max="${end(i)-.25}" value="${c.at}"></label>`:''}<label>Note for Claude<input id="nts" value="${E(c.note)}" placeholder="What should change here?"></label></div>`:''}</li>`}).join('');
+ $('words').innerHTML=S.words.map((w,i)=>`<li data-w="${i}"><label>From<input id="wf${i}" type="number" step="0.1" value="${w.from}"></label><label>To<input id="wt${i}" type="number" step="0.1" value="${w.to}"></label><label>Words<input id="wp${i}" value="${E(w.pl)}"></label><label>English<input id="we${i}" value="${E(w.en)}"></label><button data-del="${i}">Remove</button></li>`).join('');
+ $('undo').disabled=!hist.length;text();cur=-1;if(!on)show(pos,true);ready()}
+function text(){const o=[];S.cuts.forEach((c,i)=>{const b=base.cuts[i],p=[];if(c.n!==b.n)p.push(`put clip ${c.n} (${clip[c.n].place}) in place of clip ${b.n}, from ${c.in.toFixed(1)} s of the clip`);else if(c.in!==b.in)p.push(`start clip ${c.n} at ${c.in.toFixed(1)} s of the clip (was ${b.in.toFixed(1)})`);if(c.at!==b.at)p.push(`start this shot at ${T(c.at)} (was ${T(b.at)})`);if(c.note)p.push('note: '+c.note);if(p.length)o.push(`At ${T(b.at)}: ${p.join('; ')}`)});
+ if(JSON.stringify(S.words)!==JSON.stringify(base.words)){o.push('Words:');S.words.forEach(w=>(w.pl||w.en)&&o.push(`${T(w.from)} to ${T(w.to)}: ${w.pl}${w.en?' | '+w.en:''}`))}
+ $('out').value=o.length?'Night reel, changes to version 3\n'+o.join('\n'):'No changes yet.';$('copy').disabled=!o.length}
+$('cuts').onclick=e=>{const s=e.target.closest('[data-swap]'),l=e.target.closest('li');if(e.target.closest('.more')||!l)return;sel=+l.dataset.i;halt();pos=S.cuts[sel].at;draw();if(s)open(sel)};
+$('cuts').oninput=e=>{if(e.target.id==='ins'){const v=+e.target.value;$('inv').textContent=v.toFixed(1);A.currentTime=v}};
+$('cuts').onchange=e=>{const v=e.target.value,i=sel;if(e.target.id==='ins')change(()=>S.cuts[i].in=+v);if(e.target.id==='nts')change(()=>S.cuts[i].note=v);if(e.target.id==='ats'){const x=Math.max(S.cuts[i-1].at+.25,Math.min(end(i)-.25,+v||S.cuts[i].at));change(()=>S.cuts[i].at=Math.round(x*100)/100)}};
+$('words').onchange=e=>{const i=+e.target.closest('li').dataset.w,k={f:'from',t:'to',p:'pl',e:'en'}[e.target.id[1]],v=e.target.value;change(()=>S.words[i][k]=k==='from'||k==='to'?+v||0:v)};
+$('words').onclick=e=>{const b=e.target.closest('[data-del]');if(b)change(()=>S.words.splice(+b.dataset.del,1))};
+$('addw').onclick=()=>change(()=>S.words.push({from:Math.round(pos*10)/10,to:Math.min(L,Math.round(pos*10)/10+1.5),pl:'',en:'',y:1310}));
+$('undo').onclick=()=>{S=hist.pop();save();draw()};$('reset').onclick=()=>change(()=>S=cl(base));
+const groups=[['new','New, ready to use'],['soon','Waiting to be filmed'],['old','Filmed before, in the old look'],['idea','Rough previews'],['take','The old numbered takes']];
+const card=(c,use)=>{const u=S.cuts.map((x,i)=>x.n===c.n?T(x.at):0).filter(Boolean);return `<div class="card"><button class="pic" data-v="${c.n}" aria-label="Watch clip ${c.n}" style="background-image:url('${img(c.n)}')"></button><div><span class="n">${c.n}</span>${E(c.place)}<small>${c.seconds.toFixed(1)} s${u.length?', in the reel at '+u.join(', '):''}</small></div>${use?`<button class="use" data-use="${c.n}">Use this clip</button>`:''}</div>`};
+const grid=(q,use)=>groups.map(([g,t])=>{const a=D.clips.filter(c=>c.look===g&&(!q||(c.n+' '+c.place+' '+(c.file||'')).toLowerCase().includes(q)));if(!a.length)return'';const h=`<div class="grid">${a.map(c=>card(c,use)).join('')}</div>`;return g==='take'&&!q?`<details><summary>${t} (${a.length})</summary>${h}</details>`:`<h3 style="font:400 20px Pixelify,sans-serif;margin:24px 0 0">${t}</h3>${h}`}).join('');
+const watch=e=>{const b=e.target.closest('[data-v]');if(!b)return;if(b.firstChild){b.replaceChildren();return}document.querySelectorAll('.card video').forEach(v=>v.remove());const v=document.createElement('video');Object.assign(v,{muted:true,loop:true,playsInline:true,src:src(b.dataset.v)});b.append(v);v.play().catch(()=>{})};
+function open(i){$('dt').textContent=`Clip for ${T(S.cuts[i].at)} to ${T(end(i))}`;$('find').value='';$('pick').innerHTML=grid('',true);$('dlg').showModal()}
+$('find').oninput=()=>$('pick').innerHTML=grid($('find').value.trim().toLowerCase(),true);$('dx').onclick=()=>$('dlg').close();
+$('pick').onclick=e=>{const u=e.target.closest('[data-use]');if(!u)return watch(e);const n=u.dataset.use,k=clip[n]||clip[+n],d=end(sel)-S.cuts[sel].at;$('dlg').close();change(()=>{const c=S.cuts[sel];c.n=k.n;c.in=Math.round(Math.max(0,Math.min(k.seconds-d,(k.best??k.seconds/2)-d/2))*10)/10});lib()};
+$('lib').onclick=watch;const lib=()=>$('lib').innerHTML=grid('',false);
+$('open').innerHTML=D.open.map(x=>`<li>${E(x)}</li>`).join('');
+$('copy').onclick=async()=>{$('out').select();try{await navigator.clipboard.writeText($('out').value);$('copied').textContent='Copied'}catch(e){try{document.execCommand('copy');$('copied').textContent='Copied'}catch(_){$('copied').textContent='Select the text above and copy it'}}};
+lib();if(window.claude?.hot?.ready)window.claude.hot.ready(start);else start(window.claude?.hot?.data);
+}
+</script></body></html>

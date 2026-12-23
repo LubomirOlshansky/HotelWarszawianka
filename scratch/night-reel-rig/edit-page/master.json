@@ -1,0 +1,1264 @@
+{
+"seconds": 24.47,
+"clips": [
+{
+"n": 1,
+"file": "00-opener-bridge-Narodowy",
+"place": "Most Świętokrzyski, Narodowy behind",
+"look": "new",
+"cloud": "t201"
+},
+{
+"n": 2,
+"file": "x02-bridge-low-pylon",
+"place": "Most Świętokrzyski, low from the front",
+"look": "new",
+"cloud": "e02"
+},
+{
+"n": 3,
+"file": "14-Powisle",
+"place": "Powiśle station",
+"look": "new",
+"cloud": "t014"
+},
+{
+"n": 4,
+"file": "x03-boulevards-long-lens",
+"place": "Bulwary, long lens",
+"look": "new",
+"cloud": "e03"
+},
+{
+"n": 5,
+"file": "107-police-LUSTERKO",
+"place": "LUSTERKO, police check",
+"look": "new",
+"cloud": "t107"
+},
+{
+"n": 6,
+"file": "x04-LUSTERKO-low-front",
+"place": "LUSTERKO, low from the front",
+"look": "new",
+"cloud": "e04"
+},
+{
+"n": 7,
+"file": "27-palm-ambulance",
+"place": "The palm, ambulance passes",
+"look": "new",
+"cloud": "pf"
+},
+{
+"n": 8,
+"file": "31-Nowy-Swiat",
+"place": "Nowy Świat, Pijalnia",
+"look": "new",
+"cloud": "t031"
+},
+{
+"n": 9,
+"file": "n05-Cedet",
+"place": "Cedet",
+"look": "new",
+"cloud": "t200"
+},
+{
+"n": 10,
+"file": "y04-Hotel-Warszawa",
+"place": "Hotel Warszawa",
+"look": "new",
+"cloud": "y04"
+},
+{
+"n": 11,
+"file": "n07-Rotunda",
+"place": "Rotunda",
+"look": "new",
+"cloud": "t175"
+},
+{
+"n": 12,
+"file": "y02-Centralna",
+"place": "Dworzec Centralny",
+"look": "new",
+"cloud": "y02"
+},
+{
+"n": 13,
+"file": "y03-Palac-Kultury",
+"place": "Pałac Kultury",
+"look": "new",
+"cloud": "y03"
+},
+{
+"n": 14,
+"file": "46-MDM",
+"place": "MDM, Plac Konstytucji",
+"look": "new",
+"cloud": "t046"
+},
+{
+"n": 15,
+"file": "x07-Mokotowska-dolly-zoom",
+"place": "Mokotowska, church grows behind",
+"look": "new",
+"cloud": "e07"
+},
+{
+"n": 16,
+"file": "n17-Zbawiciela-church",
+"place": "Plac Zbawiciela, church",
+"look": "new",
+"cloud": "t170"
+},
+{
+"n": 17,
+"file": "Zbawiciela-laps-from-the-middle",
+"place": "Plac Zbawiciela, PLAN C",
+"look": "new",
+"cloud": "t204"
+},
+{
+"n": 18,
+"file": "x08-Zbawiciela-ring-above",
+"place": "Plac Zbawiciela from above",
+"look": "new",
+"cloud": "e08"
+},
+{
+"n": 19,
+"file": "y08-Trasa-Lazienkowska",
+"place": "Trasa Łazienkowska",
+"look": "new",
+"cloud": "y08"
+},
+{
+"n": 20,
+"file": "V1-19-Pl3K",
+"place": "Plac Trzech Krzyży",
+"look": "new",
+"cloud": "t146"
+},
+{
+"n": 21,
+"file": "72-pharmacy",
+"place": "Pharmacy, Aleje Ujazdowskie",
+"look": "new",
+"cloud": "t072"
+},
+{
+"n": 22,
+"file": "x10-goodbye-Jerozolimskie",
+"place": "Aleje Jerozolimskie, last shot",
+"look": "new",
+"cloud": "e10"
+},
+{
+"n": 23,
+"file": "07-bridge",
+"place": "Most Świętokrzyski, side",
+"look": "old",
+"cloud": "t007"
+},
+{
+"n": 24,
+"file": "089-Krakowskie",
+"place": "Krakowskie Przedmieście",
+"look": "old",
+"cloud": "t157"
+},
+{
+"n": 25,
+"file": "15-LUSTERKO-SOWA",
+"place": "LUSTERKO and SOWA, side",
+"look": "old",
+"cloud": "t015"
+},
+{
+"n": 26,
+"file": "27-palm",
+"place": "The palm, no ambulance",
+"look": "old",
+"cloud": "t027"
+},
+{
+"n": 27,
+"file": "43-Marszalkowska",
+"place": "Marszałkowska",
+"look": "old",
+"cloud": "t043"
+},
+{
+"n": 28,
+"file": "45-Marszalkowska",
+"place": "Marszałkowska, second view",
+"look": "old",
+"cloud": "t045"
+},
+{
+"n": 29,
+"file": "70-Pod-Gigantami",
+"place": "Pod Gigantami",
+"look": "old",
+"cloud": "t156"
+},
+{
+"n": 30,
+"file": "Pl3K-police-stops-taxi",
+"place": "Plac Trzech Krzyży, police stop a taxi",
+"look": "old",
+"cloud": "t168"
+},
+{
+"n": 31,
+"file": "Zbawiciela-laps-behind-car",
+"place": "Plac Zbawiciela laps, behind the car",
+"look": "old",
+"cloud": "t203"
+},
+{
+"n": 32,
+"file": "Zbawiciela-laps-chase",
+"place": "Plac Zbawiciela laps, chase",
+"look": "old",
+"cloud": "t166"
+},
+{
+"n": 33,
+"file": "Zbawiciela-laps-close",
+"place": "Plac Zbawiciela laps, close",
+"look": "old",
+"cloud": "t167"
+},
+{
+"n": 34,
+"file": "Zbawiciela-laps-high",
+"place": "Plac Zbawiciela laps, high",
+"look": "old",
+"cloud": "t164"
+},
+{
+"n": 35,
+"file": "Zbawiciela-laps-mid",
+"place": "Plac Zbawiciela laps, middle height",
+"look": "old",
+"cloud": "t165"
+},
+{
+"n": 36,
+"file": "n21-Pl3K-high",
+"place": "Plac Trzech Krzyży, high",
+"look": "old",
+"cloud": "t152"
+},
+{
+"n": 37,
+"file": "n31-Stadium",
+"place": "Stadium from the bridge",
+"look": "old",
+"cloud": "t181"
+},
+{
+"n": 38,
+"file": "x01-bridge-from-above",
+"place": "Most Świętokrzyski from above",
+"look": "old",
+"cloud": "e01"
+},
+{
+"n": 39,
+"file": "x05-Nowy-Swiat-crane-down",
+"place": "Nowy Świat, camera comes down",
+"look": "old",
+"cloud": "e05"
+},
+{
+"n": 40,
+"file": "x06-park-side-tracking",
+"place": "Park Ujazdowski, side",
+"look": "old",
+"cloud": "e06"
+},
+{
+"n": 41,
+"file": "x09-Zbawiciela-pan",
+"place": "Plac Zbawiciela, camera turns with the car",
+"look": "old",
+"cloud": "e09"
+},
+{
+"n": 42,
+"file": "y07-Karowa",
+"place": "Karowa from above",
+"look": "soon",
+"cloud": "y07"
+},
+{
+"n": 43,
+"file": "y01",
+"place": "Most Poniatowskiego",
+"look": "idea",
+"cloud": "y01"
+},
+{
+"n": 44,
+"file": "y05",
+"place": "Krakowskie Przedmieście, lanterns",
+"look": "idea",
+"cloud": "y05"
+},
+{
+"n": 45,
+"file": "y06",
+"place": "Mazowiecka",
+"look": "idea",
+"cloud": "y06"
+},
+{
+"n": 46,
+"file": "y09",
+"place": "Plac Politechniki",
+"look": "idea",
+"cloud": "y09"
+},
+{
+"n": 47,
+"file": "y10",
+"place": "Krucza, camera by the wheel",
+"look": "idea",
+"cloud": "y10"
+},
+{
+"n": "T1",
+"file": "t001",
+"place": "Praga, onto Most Świętokrzyski, chase",
+"look": "take",
+"cloud": "t001"
+},
+{
+"n": "T2",
+"file": "t002",
+"place": "Praga, onto Most Świętokrzyski, high chase",
+"look": "take",
+"cloud": "t002"
+},
+{
+"n": "T3",
+"file": "t003",
+"place": "Praga, onto Most Świętokrzyski, front 3/4",
+"look": "take",
+"cloud": "t003"
+},
+{
+"n": "T4",
+"file": "t004",
+"place": "Praga, onto Most Świętokrzyski, wide",
+"look": "take",
+"cloud": "t004"
+},
+{
+"n": "T5",
+"file": "t005",
+"place": "Most Świętokrzyski, wide",
+"look": "take",
+"cloud": "t005"
+},
+{
+"n": "T6",
+"file": "t006",
+"place": "Most Świętokrzyski, chase",
+"look": "take",
+"cloud": "t006"
+},
+{
+"n": "T7",
+"file": "t007",
+"place": "Most Świętokrzyski, side",
+"look": "take",
+"cloud": "t007"
+},
+{
+"n": "T8",
+"file": "t008",
+"place": "Most Świętokrzyski, front 3/4",
+"look": "take",
+"cloud": "t008"
+},
+{
+"n": "T9",
+"file": "t009",
+"place": "Most Świętokrzyski, high chase",
+"look": "take",
+"cloud": "t009"
+},
+{
+"n": "T10",
+"file": "t010",
+"place": "Powiśle station, side",
+"look": "take",
+"cloud": "t010"
+},
+{
+"n": "T11",
+"file": "t011",
+"place": "Powiśle station, chase",
+"look": "take",
+"cloud": "t011"
+},
+{
+"n": "T12",
+"file": "t012",
+"place": "Powiśle station, front 3/4",
+"look": "take",
+"cloud": "t012"
+},
+{
+"n": "T13",
+"file": "t013",
+"place": "Powiśle station, high chase",
+"look": "take",
+"cloud": "t013"
+},
+{
+"n": "T14",
+"file": "t014",
+"place": "Powiśle station, wide",
+"look": "take",
+"cloud": "t014"
+},
+{
+"n": "T15",
+"file": "t015",
+"place": "Jerozolimskie: LUSTERKO, SOWA, side",
+"look": "take",
+"cloud": "t015"
+},
+{
+"n": "T16",
+"file": "t016",
+"place": "Jerozolimskie: LUSTERKO, SOWA, front 3/4",
+"look": "take",
+"cloud": "t016"
+},
+{
+"n": "T17",
+"file": "t017",
+"place": "Jerozolimskie: LUSTERKO, SOWA, chase",
+"look": "take",
+"cloud": "t017"
+},
+{
+"n": "T18",
+"file": "t018",
+"place": "Jerozolimskie: LUSTERKO, SOWA, high chase",
+"look": "take",
+"cloud": "t018"
+},
+{
+"n": "T19",
+"file": "t019",
+"place": "Jerozolimskie: LUSTERKO, SOWA, wide",
+"look": "take",
+"cloud": "t019"
+},
+{
+"n": "T20",
+"file": "t020",
+"place": "Muzeum Narodowe, side",
+"look": "take",
+"cloud": "t020"
+},
+{
+"n": "T21",
+"file": "t021",
+"place": "Muzeum Narodowe, chase",
+"look": "take",
+"cloud": "t021"
+},
+{
+"n": "T22",
+"file": "t022",
+"place": "Muzeum Narodowe, front 3/4",
+"look": "take",
+"cloud": "t022"
+},
+{
+"n": "T23",
+"file": "t023",
+"place": "Palm, Rondo de Gaulle'a, side",
+"look": "take",
+"cloud": "t023"
+},
+{
+"n": "T24",
+"file": "t024",
+"place": "Palm, Rondo de Gaulle'a, chase",
+"look": "take",
+"cloud": "t024"
+},
+{
+"n": "T25",
+"file": "t025",
+"place": "Palm, Rondo de Gaulle'a, front 3/4",
+"look": "take",
+"cloud": "t025"
+},
+{
+"n": "T26",
+"file": "t026",
+"place": "Palm, Rondo de Gaulle'a, high chase",
+"look": "take",
+"cloud": "t026"
+},
+{
+"n": "T27",
+"file": "t027",
+"place": "Palm, Rondo de Gaulle'a, wide",
+"look": "take",
+"cloud": "t027"
+},
+{
+"n": "T28",
+"file": "t028",
+"place": "Nowy Świat bars, chase",
+"look": "take",
+"cloud": "t028"
+},
+{
+"n": "T29",
+"file": "t029",
+"place": "Nowy Świat bars, high chase",
+"look": "take",
+"cloud": "t029"
+},
+{
+"n": "T30",
+"file": "t030",
+"place": "Nowy Świat bars, front 3/4",
+"look": "take",
+"cloud": "t030"
+},
+{
+"n": "T31",
+"file": "t031",
+"place": "Nowy Świat bars, side",
+"look": "take",
+"cloud": "t031"
+},
+{
+"n": "T32",
+"file": "t032",
+"place": "Nowy Świat bars, other side",
+"look": "take",
+"cloud": "t032"
+},
+{
+"n": "T33",
+"file": "t033",
+"place": "Nowy Świat, Pijalnia, front 3/4",
+"look": "take",
+"cloud": "t033"
+},
+{
+"n": "T34",
+"file": "t034",
+"place": "Nowy Świat, Pijalnia, chase",
+"look": "take",
+"cloud": "t034"
+},
+{
+"n": "T35",
+"file": "t035",
+"place": "Nowy Świat, Pijalnia, high chase",
+"look": "take",
+"cloud": "t035"
+},
+{
+"n": "T36",
+"file": "t036",
+"place": "Centrum metro, Patelnia, side",
+"look": "take",
+"cloud": "t036"
+},
+{
+"n": "T37",
+"file": "t037",
+"place": "Centrum metro, Patelnia, chase",
+"look": "take",
+"cloud": "t037"
+},
+{
+"n": "T38",
+"file": "t038",
+"place": "Centrum metro, Patelnia, front 3/4",
+"look": "take",
+"cloud": "t038"
+},
+{
+"n": "T39",
+"file": "t039",
+"place": "Centrum metro, Patelnia, high chase",
+"look": "take",
+"cloud": "t039"
+},
+{
+"n": "T40",
+"file": "t040",
+"place": "Centrum metro, Patelnia, wide",
+"look": "take",
+"cloud": "t040"
+},
+{
+"n": "T41",
+"file": "t041",
+"place": "Marszałkowska, chase",
+"look": "take",
+"cloud": "t041"
+},
+{
+"n": "T42",
+"file": "t042",
+"place": "Marszałkowska, high chase",
+"look": "take",
+"cloud": "t042"
+},
+{
+"n": "T43",
+"file": "t043",
+"place": "Marszałkowska, front 3/4",
+"look": "take",
+"cloud": "t043"
+},
+{
+"n": "T44",
+"file": "t044",
+"place": "Marszałkowska, side",
+"look": "take",
+"cloud": "t044"
+},
+{
+"n": "T45",
+"file": "t045",
+"place": "Marszałkowska, wide",
+"look": "take",
+"cloud": "t045"
+},
+{
+"n": "T46",
+"file": "t046",
+"place": "Plac Konstytucji, MDM, wide",
+"look": "take",
+"cloud": "t046"
+},
+{
+"n": "T47",
+"file": "t047",
+"place": "Plac Konstytucji, MDM, chase",
+"look": "take",
+"cloud": "t047"
+},
+{
+"n": "T48",
+"file": "t048",
+"place": "Plac Konstytucji, MDM, front 3/4",
+"look": "take",
+"cloud": "t048"
+},
+{
+"n": "T49",
+"file": "t049",
+"place": "Plac Konstytucji, MDM, high chase",
+"look": "take",
+"cloud": "t049"
+},
+{
+"n": "T50",
+"file": "t050",
+"place": "Plac Konstytucji, MDM, side",
+"look": "take",
+"cloud": "t050"
+},
+{
+"n": "T51",
+"file": "t051",
+"place": "Plac Zbawiciela, PLAN C, side",
+"look": "take",
+"cloud": "t051"
+},
+{
+"n": "T52",
+"file": "t052",
+"place": "Plac Zbawiciela, PLAN C, chase",
+"look": "take",
+"cloud": "t052"
+},
+{
+"n": "T53",
+"file": "t053",
+"place": "Plac Zbawiciela, PLAN C, front 3/4",
+"look": "take",
+"cloud": "t053"
+},
+{
+"n": "T54",
+"file": "t054",
+"place": "Plac Zbawiciela, PLAN C, high chase",
+"look": "take",
+"cloud": "t054"
+},
+{
+"n": "T55",
+"file": "t055",
+"place": "Plac Zbawiciela, PLAN C, wide",
+"look": "take",
+"cloud": "t055"
+},
+{
+"n": "T56",
+"file": "t056",
+"place": "Plac Zbawiciela church, side",
+"look": "take",
+"cloud": "t056"
+},
+{
+"n": "T57",
+"file": "t057",
+"place": "Plac Zbawiciela church, chase",
+"look": "take",
+"cloud": "t057"
+},
+{
+"n": "T58",
+"file": "t058",
+"place": "Plac Zbawiciela church, front 3/4",
+"look": "take",
+"cloud": "t058"
+},
+{
+"n": "T59",
+"file": "t059",
+"place": "Plac Zbawiciela church, high chase",
+"look": "take",
+"cloud": "t059"
+},
+{
+"n": "T60",
+"file": "t060",
+"place": "Al. Ujazdowskie park, chase",
+"look": "take",
+"cloud": "t060"
+},
+{
+"n": "T61",
+"file": "t061",
+"place": "Al. Ujazdowskie park, high chase",
+"look": "take",
+"cloud": "t061"
+},
+{
+"n": "T62",
+"file": "t062",
+"place": "Al. Ujazdowskie park, front 3/4",
+"look": "take",
+"cloud": "t062"
+},
+{
+"n": "T63",
+"file": "t063",
+"place": "Al. Ujazdowskie park, side",
+"look": "take",
+"cloud": "t063"
+},
+{
+"n": "T64",
+"file": "t064",
+"place": "Al. Ujazdowskie park, other side",
+"look": "take",
+"cloud": "t064"
+},
+{
+"n": "T65",
+"file": "t065",
+"place": "Ujazdowskie 47 pharmacy, side",
+"look": "take",
+"cloud": "t065"
+},
+{
+"n": "T66",
+"file": "t066",
+"place": "Ujazdowskie 47 pharmacy, front 3/4",
+"look": "take",
+"cloud": "t066"
+},
+{
+"n": "T67",
+"file": "t067",
+"place": "Ujazdowskie 47 pharmacy, chase",
+"look": "take",
+"cloud": "t067"
+},
+{
+"n": "T68",
+"file": "t068",
+"place": "Ujazdowskie 47 pharmacy, high chase",
+"look": "take",
+"cloud": "t068"
+},
+{
+"n": "T69",
+"file": "t069",
+"place": "Ujazdowskie 47 pharmacy, wide",
+"look": "take",
+"cloud": "t069"
+},
+{
+"n": "T70",
+"file": "t070",
+"place": "Pod Gigantami, Ujazdowskie 24, side",
+"look": "take",
+"cloud": "t070"
+},
+{
+"n": "T71",
+"file": "t071",
+"place": "Pod Gigantami, Ujazdowskie 24, chase",
+"look": "take",
+"cloud": "t071"
+},
+{
+"n": "T72",
+"file": "t072",
+"place": "Pod Gigantami, Ujazdowskie 24, front 3/4",
+"look": "take",
+"cloud": "t072"
+},
+{
+"n": "T73",
+"file": "t073",
+"place": "Pod Gigantami, Ujazdowskie 24, high chase",
+"look": "take",
+"cloud": "t073"
+},
+{
+"n": "T74",
+"file": "t074",
+"place": "Pod Gigantami, Ujazdowskie 24, wide",
+"look": "take",
+"cloud": "t074"
+},
+{
+"n": "T75",
+"file": "t075",
+"place": "Frascati, chase",
+"look": "take",
+"cloud": "t075"
+},
+{
+"n": "T76",
+"file": "t076",
+"place": "Frascati, high chase",
+"look": "take",
+"cloud": "t076"
+},
+{
+"n": "T77",
+"file": "t077",
+"place": "Frascati, front 3/4",
+"look": "take",
+"cloud": "t077"
+},
+{
+"n": "T78",
+"file": "t078",
+"place": "Frascati, side",
+"look": "take",
+"cloud": "t078"
+},
+{
+"n": "T79",
+"file": "t079",
+"place": "Frascati, wide",
+"look": "take",
+"cloud": "t079"
+},
+{
+"n": "T80",
+"file": "t080",
+"place": "Plac Trzech Krzyży, St Alexander's, side",
+"look": "take",
+"cloud": "t080"
+},
+{
+"n": "T81",
+"file": "t081",
+"place": "Plac Trzech Krzyży, St Alexander's, chase",
+"look": "take",
+"cloud": "t081"
+},
+{
+"n": "T82",
+"file": "t082",
+"place": "Plac Trzech Krzyży, St Alexander's, front 3/4",
+"look": "take",
+"cloud": "t082"
+},
+{
+"n": "T83",
+"file": "t083",
+"place": "Plac Trzech Krzyży, St Alexander's, high chase",
+"look": "take",
+"cloud": "t083"
+},
+{
+"n": "T84",
+"file": "t084",
+"place": "Plac Trzech Krzyży, St Alexander's, wide",
+"look": "take",
+"cloud": "t084"
+},
+{
+"n": "T85",
+"file": "t085",
+"place": "Al. Wyzwolenia taxis, chase",
+"look": "take",
+"cloud": "t085"
+},
+{
+"n": "T86",
+"file": "t086",
+"place": "Al. Wyzwolenia taxis, front (high)",
+"look": "take",
+"cloud": "t086"
+},
+{
+"n": "T87",
+"file": "t087",
+"place": "Al. Wyzwolenia taxis, high chase",
+"look": "take",
+"cloud": "t087"
+},
+{
+"n": "T88",
+"file": "t088",
+"place": "Al. Wyzwolenia taxis, wide",
+"look": "take",
+"cloud": "t088"
+},
+{
+"n": "T89",
+"file": "t089",
+"place": "Plac Na Rozdrożu, chase",
+"look": "take",
+"cloud": "t089"
+},
+{
+"n": "T90",
+"file": "t090",
+"place": "Plac Na Rozdrożu, front (high)",
+"look": "take",
+"cloud": "t090"
+},
+{
+"n": "T91",
+"file": "t091",
+"place": "Plac Na Rozdrożu, high chase",
+"look": "take",
+"cloud": "t091"
+},
+{
+"n": "T92",
+"file": "t092",
+"place": "Mokotowska, chase",
+"look": "take",
+"cloud": "t092"
+},
+{
+"n": "T93",
+"file": "t093",
+"place": "Mokotowska, high chase",
+"look": "take",
+"cloud": "t093"
+},
+{
+"n": "T94",
+"file": "t094",
+"place": "Mokotowska, front (high)",
+"look": "take",
+"cloud": "t094"
+},
+{
+"n": "T95",
+"file": "t095",
+"place": "Mokotowska, chase, side-on",
+"look": "take",
+"cloud": "t095"
+},
+{
+"n": "T96",
+"file": "t096",
+"place": "Bulwary, Wybrzeże Kościuszkowskie, side",
+"look": "take",
+"cloud": "t096"
+},
+{
+"n": "T97",
+"file": "t097",
+"place": "Bulwary, Wybrzeże Kościuszkowskie, chase",
+"look": "take",
+"cloud": "t097"
+},
+{
+"n": "T98",
+"file": "t098",
+"place": "Bulwary, Wybrzeże Kościuszkowskie, front (high)",
+"look": "take",
+"cloud": "t098"
+},
+{
+"n": "T99",
+"file": "t099",
+"place": "Plac Bankowy, chase",
+"look": "take",
+"cloud": "t099"
+},
+{
+"n": "T100",
+"file": "t100",
+"place": "Plac Bankowy, wide",
+"look": "take",
+"cloud": "t100"
+},
+{
+"n": "T101",
+"file": "t101",
+"place": "Police + ambulance at a crash, Marszałkowska, chase",
+"look": "take",
+"cloud": "t101"
+},
+{
+"n": "T102",
+"file": "t102",
+"place": "Police + ambulance at a crash, Marszałkowska, side",
+"look": "take",
+"cloud": "t102"
+},
+{
+"n": "T103",
+"file": "t103",
+"place": "Police + ambulance at a crash, Marszałkowska, front (high)",
+"look": "take",
+"cloud": "t103"
+},
+{
+"n": "T104",
+"file": "t104",
+"place": "Sobriety check, Al. Ujazdowskie, chase",
+"look": "take",
+"cloud": "t104"
+},
+{
+"n": "T105",
+"file": "t105",
+"place": "Sobriety check, Al. Ujazdowskie, front (high)",
+"look": "take",
+"cloud": "t105"
+},
+{
+"n": "T106",
+"file": "t106",
+"place": "Police lights by LUSTERKO, Jerozolimskie, side",
+"look": "take",
+"cloud": "t106"
+},
+{
+"n": "T107",
+"file": "t107",
+"place": "Police lights by LUSTERKO, Jerozolimskie, front 3/4",
+"look": "take",
+"cloud": "t107"
+},
+{
+"n": "T108",
+"file": "t108",
+"place": "Police lights by LUSTERKO, Jerozolimskie, chase",
+"look": "take",
+"cloud": "t108"
+}
+],
+"cuts": [
+{
+"at": 0,
+"n": 1,
+"in": 3.3,
+"sung": "sung line 1 starts here"
+},
+{
+"at": 1.25,
+"n": 2,
+"in": 1.0,
+"sung": "sung line 2 starts here"
+},
+{
+"at": 2.54,
+"n": 3,
+"in": 1.2,
+"sung": "sung line 3 starts here"
+},
+{
+"at": 4.04,
+"n": 4,
+"in": 2.7
+},
+{
+"at": 4.79,
+"n": 5,
+"in": 1.0
+},
+{
+"at": 5.54,
+"n": 6,
+"in": 2.4
+},
+{
+"at": 7.04,
+"n": 7,
+"in": 1.75
+},
+{
+"at": 8.54,
+"n": 8,
+"in": 0.0
+},
+{
+"at": 10.04,
+"n": 9,
+"in": 1.8
+},
+{
+"at": 10.79,
+"n": 10,
+"in": 0.6
+},
+{
+"at": 11.54,
+"n": 11,
+"in": 1.2
+},
+{
+"at": 12.29,
+"n": 12,
+"in": 0.1
+},
+{
+"at": 13.04,
+"n": 13,
+"in": 0.2
+},
+{
+"at": 14.54,
+"n": 14,
+"in": 2.4
+},
+{
+"at": 15.29,
+"n": 15,
+"in": 2.9
+},
+{
+"at": 16.79,
+"n": 16,
+"in": 1.45
+},
+{
+"at": 17.54,
+"n": 17,
+"in": 4.55
+},
+{
+"at": 19.04,
+"n": 18,
+"in": 1.4,
+"sung": "the shout lands here"
+},
+{
+"at": 20.54,
+"n": 19,
+"in": 2.5
+},
+{
+"at": 21.29,
+"n": 20,
+"in": 1.2
+},
+{
+"at": 22.04,
+"n": 21,
+"in": 3.2
+},
+{
+"at": 22.79,
+"n": 22,
+"in": 3.8
+}
+],
+"words": [
+{
+"from": 0.14,
+"to": 2.54,
+"y": 1040,
+"pl": "Warszawa, druga w nocy",
+"en": "Warsaw, two in the morning"
+},
+{
+"from": 2.54,
+"to": 5.54,
+"y": 1310,
+"pl": "wszyscy śpią. prawie.",
+"en": "everyone's asleep. almost."
+},
+{
+"from": 5.54,
+"to": 7.04,
+"y": 1345,
+"pl": "do domu było w lewo",
+"en": "home was a left turn"
+},
+{
+"from": 7.04,
+"to": 8.54,
+"y": 1310,
+"pl": "ktoś ma gorszą noc",
+"en": "someone's having a worse night"
+},
+{
+"from": 8.54,
+"to": 10.04,
+"y": 1310,
+"pl": "Nowy Świat, stary deszcz",
+"en": "New World street, same old rain"
+},
+{
+"from": 10.04,
+"to": 13.04,
+"y": 1310,
+"pl": "neon nie pyta, dokąd",
+"en": "neon never asks where to"
+},
+{
+"from": 17.54,
+"to": 19.04,
+"y": 1385,
+"pl": "jeszcze jedno kółko",
+"en": "one more lap"
+},
+{
+"from": 22.79,
+"to": 24.47,
+"y": 1340,
+"pl": "do domu? zaraz.",
+"en": "home? in a minute."
+}
+]
+}

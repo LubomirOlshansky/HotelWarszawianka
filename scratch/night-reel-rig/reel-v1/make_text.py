@@ -1,8 +1,8 @@
 """Draws the reel's text as 1080x200 transparent strips (text/NN.png) and text/index.json
-([file, first frame, end frame, y]). usage: python3 -I make_text.py PixelifySans.ttf"""
+([file, first frame, end frame, y]). usage: python3 -I make_text.py PixelifySans.ttf [edit.json]"""
 import json, os, sys
 from PIL import Image, ImageDraw, ImageFont, ImageFilter
-H = os.path.dirname(os.path.abspath(__file__)); E = json.load(open(H + "/edit.json"))
+H = os.path.dirname(os.path.abspath(__file__)); E = json.load(open(H + "/" + (sys.argv[2] if len(sys.argv) > 2 else "edit.json")))
 font = lambda s: ImageFont.truetype(sys.argv[1], s)
 out = []
 def strip(pl, en, full):
