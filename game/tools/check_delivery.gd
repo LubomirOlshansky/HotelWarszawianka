@@ -825,9 +825,10 @@ func _check_fresh(jobs: Jobs, graph: LaneGraph) -> String:
 		for i in stands.size():
 			if jobs.stand_open(i):
 				open.append(i)
-		# Chains from every few open stands (14 Dec: three starts were a sample one added stand could
-		# swing by 10 points; the measure is the visited map's gain over the whole stand set).
-		for start in range(0, open.size(), maxi(1, open.size() / 8)):
+		# A chain from every open stand: the measure is the visited map's gain over the whole stand set. A
+		# sample of the starts swings with what is built (14 Dec: three starts, 10 points by one added stand;
+		# 23 Dec: eight starts, +6 where all 32 give +11, by nine new houses).
+		for start in open.size():
 			w.cells.clear()
 			var i: int = open[start]
 			for n in CHAIN:
