@@ -160,6 +160,11 @@ both flights' feet and the fountain in the ground's 2 m (1 m at the fountain and
 instead of the 10 m grid, which is what removes the 1.4 m mound over the doors. Loaded once with the sector;
 one mesh in the existing ground piece, nothing is duplicated or baked twice.
 
+2026-12-22, Karowa's viaduct and roads (PR #1904): s_-1_-2 recorded in bytes only, 3656881 (up from
+3272482, +12 %; nodes and pieces go down by 2 and 1 against main, so no new draw calls). On one machine the
+change itself is +312 KB: the ground's 1 m cells under the wider roads (+243 KB) and the bridge's
+gallery, balustrades and vaults (+68 KB). Measured by CI's prebuilt bake.
+
 Usage:
   python3 -I tools/check_sector_weight.py              compare (exit 0 OK, 1 heavier/new, 2 no bake)
   python3 -I tools/check_sector_weight.py --record     write the bake's numbers as the new record
