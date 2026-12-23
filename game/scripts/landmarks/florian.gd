@@ -159,7 +159,7 @@ func _fl_wheel(u: float, y: float, r: float, v: float, spokes := 8) -> void:
 ## tracery. `kind` is the pattern: "rose" three panes under the big rose, "wheel" two panes under a
 ## wheel, "three" three panes under three roundels. Its measures are shares of the half width `hw`,
 ## counted down from the point.
-func _fl_window(u: float, hw: float, y0: float, top: float, kind: String) -> void:
+func _fl_tracery(u: float, hw: float, y0: float, top: float, kind: String) -> void:
 	var peak := hw * 1.6
 	var white: float = {"rose": 2.15, "wheel": 1.95, "three": 2.5}[kind]
 	_fl_lancet(u, hw + 0.24, y0 - 0.2, top - peak, peak + 0.4, 0.04, FL_BRICK_DARK, M_STONE, true)
@@ -374,13 +374,13 @@ func _fl_body() -> void:
 			if k == 4:
 				at = -28.5
 			var u := (-3.0 - at) if sd > 0.0 else (at - v0)
-			_fl_window(u, 1.5, _g + 15.8, _g + 22.7, "three")
+			_fl_tracery(u, 1.5, _g + 15.8, _g + 22.7, "three")
 		w = _fl_side(sd * (FL_NAVE + FL_AISLE) * 0.5, (v0 - 4.0) * 0.5, (FL_AISLE - FL_NAVE) * 0.5, (-4.0 - v0) * 0.5, side)
 		_kbox(0.0, w, 0.0, 0.3, _g + FL_LOW - 0.3, _g + FL_LOW, FL_LEDGE)
 		_fl_dentils(0.3, w - 0.3, _g + FL_LOW - 0.85, 0.05, 0.6)
 		for v: float in [-11.0, -17.0, -23.0, -28.6]:
 			var u := (-4.0 - v) if sd > 0.0 else (v - v0)
-			_fl_window(u, 1.1, _g + 3.4, _g + 8.9, "wheel")
+			_fl_tracery(u, 1.1, _g + 3.4, _g + 8.9, "wheel")
 		_fl_slope([[sd * (FL_NAVE + 0.3), FL_TRANSEPT.x, FL_EAVE], [sd * (FL_NAVE + 0.3), -2.0, FL_EAVE],
 				[0.0, -2.0, FL_RIDGE], [0.0, FL_TRANSEPT.x, FL_RIDGE]], FL_ROOF)
 		# two rows of small roof hatches
@@ -413,7 +413,7 @@ func _fl_transept() -> void:
 	for sd: float in [-1.0, 1.0]:
 		var w := _fl_side(0.0, tc, reach, th, 1 if sd > 0.0 else 3)
 		for u: float in [w * 0.5 - 2.35, w * 0.5 + 2.35]:
-			_fl_window(u, 1.6, _g + 9.2, _g + 21.6, "three")
+			_fl_tracery(u, 1.6, _g + 9.2, _g + 21.6, "three")
 		_fl_dentils(0.8, w - 0.8, _g + FL_EAVE - 0.75)
 		_kbox(0.0, w, 0.0, 0.3, _g + FL_EAVE - 0.2, _g + FL_EAVE + 0.1, FL_LEDGE)
 		_kbox(0.0, w, 0.0, 0.3, _g + 7.6, _g + 8.0, FL_LEDGE)
@@ -435,7 +435,7 @@ func _fl_transept() -> void:
 		for s: int in [0, 2]:
 			w = _fl_side(0.0, tc, reach, th, s)
 			var u := w * 0.5 + (sd if s == 0 else -sd) * 13.0
-			_fl_window(u, 1.5, _g + 16.0, _g + 22.7, "three")
+			_fl_tracery(u, 1.5, _g + 16.0, _g + 22.7, "three")
 			_fl_dentils(u - 5.0, u + 5.0, _g + FL_EAVE - 0.75)
 
 
@@ -460,7 +460,7 @@ func _fl_choir() -> void:
 		var eu := end * 0.5 - sd * (FL_NAVE + out) * 0.5
 		_ktri(end * 0.5 - sd * out, _g + FL_LOW, end * 0.5 - sd * FL_NAVE, _g + FL_LOW, end * 0.5 - sd * FL_NAVE,
 				_g + FL_LEAN + 1.0, 0.0, FL_BRICK)
-		_fl_window(eu, 1.2, _g + 3.4, _g + 8.8, "wheel")
+		_fl_tracery(eu, 1.2, _g + 3.4, _g + 8.8, "wheel")
 		for v: float in FL_CHOIR_FLYERS:
 			_fl_flyer(sd, v, out)
 		var side := 1 if sd > 0.0 else 3
@@ -468,12 +468,12 @@ func _fl_choir() -> void:
 		_fl_dentils(0.2, w - 0.2, _g + FL_EAVE - 0.75)
 		_kbox(0.0, w, 0.0, 0.3, _g + FL_EAVE - 0.2, _g + FL_EAVE + 0.05, FL_LEDGE)
 		for v: float in [-49.3, -55.0]:
-			_fl_window((v1 - v) if sd > 0.0 else (v - v0), 1.5, _g + 16.8, _g + 22.7, "three")
+			_fl_tracery((v1 - v) if sd > 0.0 else (v - v0), 1.5, _g + 16.8, _g + 22.7, "three")
 		w = _fl_side(sd * (FL_NAVE + out) * 0.5, cv, (out - FL_NAVE) * 0.5, hv, side)
 		_kbox(0.0, w, 0.0, 0.3, _g + FL_LOW - 0.3, _g + FL_LOW, FL_LEDGE)
 		_fl_dentils(0.3, w - 0.3, _g + FL_LOW - 0.85, 0.05, 0.6)
 		for v: float in [-49.3, -55.0]:
-			_fl_window((v1 - v) if sd > 0.0 else (v - v0), 1.1, _g + 3.4, _g + 8.9, "wheel")
+			_fl_tracery((v1 - v) if sd > 0.0 else (v - v0), 1.1, _g + 3.4, _g + 8.9, "wheel")
 		_fl_slope([[sd * (FL_NAVE + 0.3), v0, FL_EAVE], [sd * (FL_NAVE + 0.3), v1, FL_EAVE], [0.0, v1, FL_RIDGE],
 				[0.0, v0 + 3.0, FL_RIDGE]], FL_ROOF)
 		_fl_turret(sd * 7.4, v0)
@@ -496,7 +496,7 @@ func _fl_choir() -> void:
 			_kquad(w * 0.5 - 0.85, w * 0.5 + 0.85, _g + 19.4, _g + 19.7, 0.13, FL_IRON)
 			_fl_stepped_gable(0.2, w - 0.2, FL_EAVE, 6.4, 3, 0.7)
 		elif w > 3.0:
-			_fl_window(w * 0.5, 1.15, _g + 14.6, _g + 21.9, "wheel")
+			_fl_tracery(w * 0.5, 1.15, _g + 14.6, _g + 21.9, "wheel")
 	for p: Array in [[3.4, -68.4], [-3.4, -68.4]]:
 		_fl_pier(p[0], p[1], 0.6, 0.7, 1.1, 26.4, 28.4)
 
@@ -575,7 +575,7 @@ func _fl_west() -> void:
 		var side := 1 if sd > 0.0 else 3
 		var sw := _fl_side(sd * 13.0, -0.5, 1.3, 3.5, side)
 		_fl_dentils(0.9, sw - 0.9, _g + 21.9)
-		_fl_window(sw * 0.5, 1.35, _g + 12.4, _g + 21.3, "rose")
+		_fl_tracery(sw * 0.5, 1.35, _g + 12.4, _g + 21.3, "rose")
 		# the tower's side door with its roundel
 		_fl_lancet(sw * 0.5, 1.35, _g + 1.12, _g + 4.6, 1.9, 0.05, FL_BRICK_DARK, M_STONE, true)
 		_fl_lancet(sw * 0.5, 0.95, _g + 1.12, _g + 4.6, 1.4, 0.08, FL_IRON, M_STONE, true)
@@ -585,7 +585,7 @@ func _fl_west() -> void:
 	var w := _fl_side(0.0, 0.0, 4.6, 3.6, 0)
 	var m := w * 0.5
 	for u: float in [m - 2.4, m, m + 2.4]:
-		_fl_window(u, 0.84, _g + 18.95, _g + 22.5, "wheel")
+		_fl_tracery(u, 0.84, _g + 18.95, _g + 22.5, "wheel")
 		_kbox(u - 1.0, u + 1.0, 0.0, 0.16, _g + 18.45, _g + 18.7, FL_LEDGE)
 		for k in 4:
 			_fl_lancet(u + (k - 1.5) * 0.5, 0.14, _g + 17.2, _g + 18.15, 0.22, 0.05, FL_WHITE)
@@ -672,7 +672,7 @@ func _fl_tower(cu: float, sd: float) -> void:
 	_fl_pier(cu + sd * h, cv - h + 0.3, 0.75, 0.62, 1.1, 27.9, 29.6, [[23.6, 27.7]], sd)
 	# the front: the side portal, the big window, the frieze
 	var w := _fl_side(cu, cv, h, h, 0)
-	_fl_window(w * 0.5, 1.65, _g + 12.2, _g + 22.6, "rose")
+	_fl_tracery(w * 0.5, 1.65, _g + 12.2, _g + 22.6, "rose")
 	_fl_dentils(0.7, w - 0.7, _g + 23.9)
 	_kbox(0.0, w, 0.0, 0.45, _g + 11.1, _g + 11.8, FL_LEDGE)
 	_fl_portal(cu, 2.3, 7.8, 12.6, 1.5, 3.9, 2.3, 0.95, 3.7)
@@ -696,7 +696,7 @@ func _fl_tower(cu: float, sd: float) -> void:
 	for s: int in [0, 2, 1 if sd > 0.0 else 3]:  # the fourth side is behind the middle bay
 		w = _fl_side(cu, cv, h2, h2, s)
 		var m := w * 0.5
-		_fl_window(m, 1.0, _g + 25.7, _g + 29.8, "wheel")
+		_fl_tracery(m, 1.0, _g + 25.7, _g + 29.8, "wheel")
 		for q: float in [-2.2, 2.2]:
 			_fl_lancet(m + q, 0.3, _g + 25.8, _g + 27.4, 0.4, 0.05, FL_WHITE)
 		_fl_gablet(m - 1.6, m + 1.6, 29.3, 3.0, 0.4, 0, 30.9)

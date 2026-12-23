@@ -47,7 +47,7 @@ Frame: origin (434.89, -1980.8), the front's middle between the towers' outlines
 
 Walls: brick `FL_BRICK`, darker string courses, corbel friezes of small pale teeth under the galleries.
 Every opening is a pointed window with dark glass between brick mullions; white fills only its arch, round the
-tracery (F, 2026-12-23, with three photos: "the windows look odd"). Patterns, all from `_fl_window`: the
+tracery (F, 2026-12-23, with three photos: "the windows look odd"). Patterns, all from `_fl_tracery`: the
 towers' front and side windows have three panes under a six-petal rose with a small roundel each side; the
 twin windows (middle bay, second stage, aisles) two panes under an eight-spoke wheel; the clerestory,
 transept and choir three panes under three roundels in a triangle. The round window half behind the main
