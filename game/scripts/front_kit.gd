@@ -629,6 +629,19 @@ const KEBAB_SIGN_H := 1.25
 const KEBAB_WORD := "KEBAB"
 ## The sign out over the pavement: how far out and how tall (m).
 const KEBAB_BLADE := Vector2(2.9, 2.1)
+## The serving window's ledge, the front's deepest part at a car's height: how far off the wall it ends (m).
+const KEBAB_LEDGE := 0.5
+## Two stand-up tables this far apart (m): each small furniture a car brushes aside, not one 3 m wall of it.
+const KEBAB_TABLES := 2.9
+## No part of a kebab shop's body is further than this from its wall's first point (m).
+const KEBAB_REACH := 12.0
+
+
+## What stops a car at a kebab shop `w` wide (m, in the front's wall frame, +z to the street): the whole
+## width from the unit's back (or just behind the wall) to the ledge's edge, up to the sign.
+static func kebab_body(w: float, fit: Dictionary) -> AABB:
+	var back := maxf(float(fit.get("unit", 0.0)), 0.3)
+	return AABB(Vector3(-w * 0.5, -0.5, -back), Vector3(w, 0.5 + float(fit.get("top", GLASS_TOP)), back + KEBAB_LEDGE))
 
 
 ## One kebab shop's front, `w` wide, on the wall frame `xf`. `fit`: look (a KEBAB_LOOKS key), name, top (where the
@@ -681,7 +694,7 @@ static func add_kebab_front(st: SurfaceTool, xf: Transform3D, w: float, fit: Dic
 			match str(s["side"]):
 				"table", "tables":
 					for k in (2 if str(s["side"]) == "tables" and w >= 5.0 else 1):
-						var u := hatch_u - k * 1.7
+						var u := hatch_u - k * KEBAB_TABLES
 						_b(st, xf, Vector3(u, 0.55, 1.45), Vector3(0.08, 1.1, 0.08), steel)
 						_b(st, xf, Vector3(u, 1.12, 1.45), Vector3(0.65, 0.05, 0.65), Color("#e3ded2"))
 						_b(st, xf, Vector3(u - 0.12, 1.23, 1.4), Vector3(0.09, 0.18, 0.09), Color("#c8282a"))

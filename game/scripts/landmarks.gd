@@ -1844,6 +1844,12 @@ const INFO := {
 	"neofilologii": ["Dom Kupców",
 			"Dawna Neofilologia UW pod rzędami lukarn przy Oboźnej.",
 			"Former modern languages faculty under the dormers on Oboźna."],
+	"karowa_20": ["Karowa 20",
+			"Kremowy sąsiad Bristolu: wysokie okna za kratami i półkola nad nimi.",
+			"The Bristol's cream neighbour: tall barred windows under half-round lights."],
+	"karowa_14_16": ["Karowa 14/16",
+			"Jasny kamienny dom z balkonikami nad zakrętem Karowej.",
+			"Pale stone flats with little balconies over Karowa's bend."],
 	"socjologii": ["Wydział Socjologii",
 			"Pięć osi okien od Karowej i dziedziniec między skrzydłami.",
 			"Five window bays on Karowa and a court between the wings."],
@@ -2091,7 +2097,7 @@ const INFO := {
 ## sites whose model lifts a mapped outline that OpenStreetMap draws round real courts (bake_osm
 ## keeps only a multipolygon's outer ring), so their roofs came out solid. The courts are the
 ## LoD2 roofs' (tools/bake_courts.py, game/data/courts.json).
-const COURT_SITES := ["mf", "bristol"]  # the Palace has its own (P_COURTS)
+const COURT_SITES := ["mf"]  # the Palace (P_COURTS) and the Bristol (BRISTOL_COURT) have their own
 const COURTS_PATH := "res://data/courts.json"
 
 ## What the game shows when a landmark is tapped: [{key, name, pl, en, centre}], in id order.
@@ -2151,6 +2157,7 @@ const PARTS: Array[String] = [
 	"wola_offices",
 	"pepeo_tower",
 	"plac_krasinskich",
+	"fuel",
 	"works",
 ]
 const PART_DIR := "res://scripts/landmarks/"
@@ -2285,12 +2292,33 @@ func block_eaves_at(p: Vector2) -> Dictionary:
 			continue
 		for z: PackedVector2Array in s["zone"]:
 			if Geometry2D.is_point_in_polygon(p, z):
-				var g := _ground_under(s["raw"])
-				var tops := PackedFloat32Array()
-				for e in s["eaves"]:
-					tops.append(g + float(e) if e != null else NAN)
-				return {"ring": s["raw"], "eaves": tops}
+				return _eaves_of(s)
 	return {}
+
+
+func _eaves_of(s: Dictionary) -> Dictionary:
+	if not s.has("eaves"):
+		return {}
+	var g := _ground_under(s["raw"])
+	var tops := PackedFloat32Array()
+	for e in s["eaves"]:
+		tops.append(g + float(e) if e != null else NAN)
+	return {"ring": s["raw"], "eaves": tops}
+
+
+## The modelled blocks keeping LoD2's roof whose box meets `box`: [{"zone", "area" (m2), "eaves"
+## (block_eaves_at's)}, ...]. map_builder.gd `_shared_lod2_run` asks it for a run no model replaces.
+func roof_blocks_near(box: Rect2) -> Array[Dictionary]:
+	var out: Array[Dictionary] = []
+	for s in sites:
+		if not s.has("lod2_roof") or not (s["box"] as Rect2).intersects(box):
+			continue
+		var ring: PackedVector2Array = s["raw"]
+		var area := 0.0
+		for i in ring.size():
+			area += ring[i].cross(ring[(i + 1) % ring.size()])
+		out.append({"zone": (s["zone"] as Array)[0], "area": absf(area) * 0.5, "eaves": _eaves_of(s)})
+	return out
 
 
 ## The skin of the kept skin (SKINS) `key`, the same Dictionary `skin_at` returns for its
@@ -2411,6 +2439,10 @@ static func tower_colour(key: String, fallback: Color) -> Color:
 		return CP_RED
 	if key == "karowa18a":
 		return KR_TAN
+	if key == "karowa_20":
+		return Color("#d8d0bd")
+	if key == "karowa_14_16":
+		return Color("#c3bcab")
 	if key == "florian":
 		return FL_BRICK
 	if key == "mpw":
@@ -2783,6 +2815,8 @@ func _find_sites() -> void:
 	_run(&"_find_kozia9", [])
 	_run(&"_find_karowa18a", [])
 	_run(&"_find_socjologii", [])
+	_run(&"_find_karowa20", [])
+	_run(&"_find_karowa14", [])
 	_run(&"_find_pth_higieniczne", [])
 	# Row 205: named outlines and court ranges from the whole map or the sector index.
 	_run(&"_find_opera_kameralna", [_landmark(INFO["opera_kameralna"][0])])
@@ -3177,6 +3211,8 @@ func _find_sites() -> void:
 	_run(&"_find_ratuszowa_targowa_west", [])
 	_run(&"_find_bankowy_east", [])
 	_run(&"_find_branicki_ns", [])
+	# Petrol stations (game/data/fuel_stations.json), quiet: after the existing picking IDs.
+	_run(&"_find_fuel", [])
 
 
 # --- building -------------------------------------------------------------------------
@@ -3260,6 +3296,8 @@ func build(surface, near := Rect2(), only := "") -> void:
 		_flood_frac = FLOOD_CREAM
 		built += 1
 		match key:
+			_ when s.has("fuel"):
+				_run(&"_build_fuel", [s])  # every petrol station: its layout is its row of fuel_stations.json
 			"zaglebie_row":
 				_run(&"_build_zaglebie_row", [s])
 			"nowolipie17b":
@@ -4049,6 +4087,10 @@ func build(surface, near := Rect2(), only := "") -> void:
 				_run(&"_build_neofilologii", [s])
 			"socjologii":
 				_run(&"_build_socjologii", [s])
+			"karowa_20":
+				_run(&"_build_karowa20", [s])
+			"karowa_14_16":
+				_run(&"_build_karowa14", [s])
 			"centrum_informatyczne_uw":
 				_run(&"_build_centrum_informatyczne_uw", [s])
 			"uw_kampus":
@@ -4395,7 +4437,7 @@ func build(surface, near := Rect2(), only := "") -> void:
 				_id = 0  # quiet street frontage
 				_run(&"_build_n16_street", [s])
 			"jagiellonska_lyceum", "jagiellonska_tenements_west", "jagiellonska_tenements_east", \
-			"jagiellonska_plebania", "jagiellonska_praga_i", "bialostocka_west", "bialostocka_school":
+			"jagiellonska_plebania", "jagiellonska_praga_i", "cyryla_metodego_4", "bialostocka_west", "bialostocka_school":
 				_id = 0
 				_run(&"_build_jagiellonska", [s])
 			"stalowa_north", "stalowa_south_west", "stalowa_south_east", "listopada_east", \

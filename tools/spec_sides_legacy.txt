@@ -135,7 +135,6 @@ foksal.md
 forest.md
 fort_legionow.md
 franciszkanki_piwna.md
-galeria_wilenska.md
 gbc.md
 generation_park_xz.md
 gfk_polonia.md
@@ -175,7 +174,6 @@ itb.md
 jablkowscy.md
 jacek.md
 jagiellonska_lyceum.md
-jagiellonska_plebania.md
 jagiellonska_praga_i.md
 jagiellonska_tenements_east.md
 jagiellonska_tenements_west.md

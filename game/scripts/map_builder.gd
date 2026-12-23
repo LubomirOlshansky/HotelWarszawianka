@@ -985,6 +985,7 @@ const HEIGHTS_VERSION := 3
 ## The prebuilt city: the cut's and the yard's objects from their saved state (RailCut and RailYard
 ## are not resources; `_rail_state` holds all they know). Nothing is sampled or made again here.
 func hydrate_heights() -> void:
+	_index_sunk()  # the one lookup not saved: here, before the streamer's thread reads heights
 	if heights_version != HEIGHTS_VERSION or _rail_state.is_empty():
 		# WORKAROUND(arch): a stale index (baked before TD-31's saved stores) is made again, loudly; see TD-31.
 		push_error("map: the prebuilt index's heights are version %d, not %d (baked before TD-31 PR 2): run tools/setup_map.sh" % [
@@ -1368,6 +1369,7 @@ func _build_parts(marks, roofs_only: bool) -> void:
 
 	var walls := _new_surface()
 	walls.none = roofs_only
+	marks.block_fit = BlockFit.new()  # this build's measured roofs over modelled blocks (block_fit.gd)
 	var keep := _build_lod2(walls, marks)
 	if _cancelled():
 		return
@@ -3644,6 +3646,7 @@ const SINK_WALL_REACH := 0.6
 
 func _load_sunken() -> void:
 	_sunk.clear()
+	_index_sunk()
 	_sunk_box = Rect2()
 	_raise_box = Rect2()
 	if _t_h.is_empty():
@@ -3655,6 +3658,7 @@ func _load_sunken() -> void:
 		_sunk_box = sk["box"] if not _sunk_box.has_area() else _sunk_box.merge(sk["box"])
 		if sk["raise"]:
 			_raise_box = sk["box"] if not _raise_box.has_area() else _raise_box.merge(sk["box"])
+	_index_sunk()
 
 
 ## SUNKEN's plan entry `key` (ring, a, b, drop; no heights), or {}: for crowds.gd's seat plans.
@@ -3698,12 +3702,41 @@ static func sunk_entry(e: Dictionary, ha: float, step: float) -> Dictionary:
 			"coping": bool(e.get("coping", true)), "raise": bool(e.get("raise", false)), "water": bool(e.get("water", false))}
 
 
+## The sunken places by SUNK_CELL m cell, for `sunk_floor`: every ground height inside their common
+## box (most of the centre) walked all of them, a second of the launch (2026-12-22). Made on the main
+## thread wherever `_sunk` is filled (`_load_sunken`, `hydrate_heights`, plac.gd `install_dig_cut`), all
+## before the streamer's thread starts, so the threads only read it: two of them giving a Dictionary to
+## one variable at once can crash. `sunk_floor` makes it again only for a check that drops places.
+const SUNK_CELL := 32.0
+var _sunk_cells := {}
+var _sunk_cells_of := -1
+
+
+## Whoever changes `_sunk` calls this, before any other thread reads heights.
+func _index_sunk() -> void:
+	var cells := {}
+	for sk: Dictionary in _sunk:
+		if not sk.has("box"):
+			continue  # a check's bare ring (check_barrier_rules.gd): no floor to give
+		var box: Rect2 = sk["box"]
+		for i in range(floori(box.position.x / SUNK_CELL), floori(box.end.x / SUNK_CELL) + 1):
+			for j in range(floori(box.position.y / SUNK_CELL), floori(box.end.y / SUNK_CELL) + 1):
+				var cell := Vector2i(i, j)
+				if not cells.has(cell):
+					cells[cell] = []
+				(cells[cell] as Array).append(sk)
+	_sunk_cells = cells
+	_sunk_cells_of = _sunk.size()
+
+
 ## A sunken ring's floor at a point (its ring, or `grown` its ring grown for the drawn ground),
 ## the lowest of those holding it; INF where none does.
 func sunk_floor(x: float, z: float, grown := false) -> float:
 	var p := Vector2(x, z)
 	var best := INF
-	for sk: Dictionary in _sunk:
+	if _sunk_cells_of != _sunk.size():
+		_index_sunk()
+	for sk: Dictionary in _sunk_cells.get(Vector2i(floori(x / SUNK_CELL), floori(z / SUNK_CELL)), []):
 		if not (sk["box"] as Rect2).has_point(p):
 			continue
 		if not Geometry2D.is_point_in_polygon(p, sk["grown"] if grown else sk["ring"]):
@@ -9755,6 +9788,33 @@ func _paved_over(r: Dictionary) -> bool:
 	return false
 
 
+## The stretches of a service lane under a landmark's own paving (landmarks.gd `lane_free`), as `hide`
+## runs. A cut end is drawn half a lane's width on (below), so each stretch starts and ends that much
+## inside the plan's edge.
+func _lane_hide(pts: PackedVector2Array, w: float) -> Array:
+	var out := []
+	for f: Array in _marks.lane_free:
+		if not (f[1] as Rect2).intersects(_marks._box_of([pts]).grow(0.1)):
+			continue
+		var from := -1.0
+		var s := 0.0
+		for i in pts.size() - 1:
+			var length := pts[i].distance_to(pts[i + 1])
+			var n := maxi(1, ceili(length / 0.5))
+			for k in n + (1 if i == pts.size() - 2 else 0):
+				var at := s + length * k / n
+				var inside := Geometry2D.is_point_in_polygon(pts[i].lerp(pts[i + 1], float(k) / n), f[0])
+				if inside and from < 0.0:
+					from = at
+				elif not inside and from >= 0.0:
+					out.append([from + (w * 0.5 if from > 0.0 else 0.0), at - w * 0.5])
+					from = -1.0
+			s += length
+		if from >= 0.0:
+			out.append([from + (w * 0.5 if from > 0.0 else 0.0), s])
+	return out.filter(func(h: Array) -> bool: return h[1] > h[0])
+
+
 func _build_roads(st) -> void:
 	_layer = L_ROAD
 	var keep := _drape_bias
@@ -9775,7 +9835,10 @@ func _build_roads(st) -> void:
 		_dk = int(r.get("dk", -1))
 		var full := _pts(r["p"])
 		var tapered: bool = r.has("wv")
-		for run in _visible_runs(full, r.get("hide", [])):
+		var hide: Array = r.get("hide", [])
+		if r["k"] == "service" and not _marks.lane_free.is_empty():
+			hide = hide + _lane_hide(full, w)
+		for run in _visible_runs(full, hide):
 			if tapered:
 				# Smooth roads (tools/road_smooth.py): a join's width step tapered over 20-30 m,
 				# one mitred band whose ends are as wide as the next way's, so the round patches
@@ -13057,11 +13120,8 @@ static func _grid_add(grid: Dictionary, box: Rect2, index: int) -> void:
 		grid[key].append(index)
 
 
-## A kept roof plane this close to a block's outline edge (m) meets that edge's wall.
-const EAVE_NEAR := 2.0
-## How far under its walls' top a lifted roof ends (m): flush, a lid on the walls, so no rim of
-## wall shows round it from above (F's comment on the first fix, 2026-11-19).
-const EAVE_LIP := 0.0
+## The step (m) along a block's outline at which its walls' tops are held against its roof.
+const EAVE_STEP := 2.0
 ## A roof sitting less than this under its walls' tops stays (a parapet, m); more than LIFT_MAX
 ## is another building's roof (a podium under a tower, a LoD2 outline that is not the block's).
 const EAVE_GAP := 0.6
@@ -13085,24 +13145,69 @@ func _replaced_lod2_run(marks, pos: PackedVector3Array, nrm: PackedVector3Array,
 	# its walls went with the run and the photo front stood alone over a dark gap, under
 	# a floating roof.
 	var near: Array = marks.skins_near(box)
-	var kept: Array[int] = []
+	var own_tris: Array[int] = []
 	for t in range(t0, t1, 3):
 		if not near.is_empty():
 			var mid := _lod2_inside(pos, nrm, t)
 			var own: Dictionary = Landmarks.skin_in(near, mid)
 			if not own.is_empty() and not marks.replaces(mid):
-				kept.append(t)
 				_skin_run(own, pos, nrm, col, uv2, t, t + 3, dropped)
 				continue
-		if not roofs or absf(nrm[t].y) < 0.3:
+		if roofs:
+			own_tris.append(t)
+		else:
 			dropped[t / 3] = 1
 	if roofs:
 		# the block's eaves lift only its own roof, not the kept house's
-		for t in kept:
+		pos = _give_block(marks, pos, nrm, own_tris, marks.block_eaves_at(box.get_center()), dropped)
+	return pos
+
+
+## A modelled block that keeps LoD2's measured roof takes a run's triangles `tris`: the roof is
+## lifted to the block's lowest walls and stays, LoD2's walls go; both are handed to the block's
+## model (block_fit.gd), whose walls come down to that roof or are closed up to it. Returns pos.
+func _give_block(marks, pos: PackedVector3Array, nrm: PackedVector3Array, tris: Array[int],
+		eaves: Dictionary, dropped: PackedByteArray) -> PackedVector3Array:
+	pos = _lift_block_roof(pos, nrm, tris, eaves)
+	for t in tris:
+		if absf(nrm[t].y) < 0.3:
+			marks.block_fit.add_wall(pos[t], pos[t + 1], pos[t + 2], nrm[t])
 			dropped[t / 3] = 1
-		pos = _lift_block_roof(pos, dropped, t0, t1, marks.block_eaves_at(box.get_center()))
-		for t in kept:
-			dropped[t / 3] = 0
+		else:
+			marks.block_fit.add_roof(pos[t], pos[t + 1], pos[t + 2], nrm[t])
+	return pos
+
+
+## The share of a block's outline a run's roof covers before the run counts as that block's house
+## (less is a neighbour's edge over the line).
+const BLOCK_SHARE := 0.25
+
+
+## F 2026-12-22 (Emilii Plater by Wilcza, seen from the helicopter): a run no model replaces by its
+## centre can still BE a modelled block's house: a U or an L round a yard has its centre in the yard,
+## and one run can hold several houses. Then the whole LoD2 house stayed under the model, its roof
+## never lifted, and the model's taller walls stood round it. The run's triangles that stand in such
+## a block go to the block; the rest of the run stays as it is. Returns pos.
+func _shared_lod2_run(marks, pos: PackedVector3Array, nrm: PackedVector3Array, t0: int, t1: int,
+		box: Rect2, dropped: PackedByteArray) -> PackedVector3Array:
+	# Neighbours' grown zones overlap at their shared wall: a triangle goes to one block only, the
+	# first that takes it, or its roof would be lifted twice.
+	var given := {}
+	for b: Dictionary in marks.roof_blocks_near(box):
+		var zone: PackedVector2Array = b["zone"]
+		var tris: Array[int] = []
+		var cover := 0.0
+		for t in range(t0, t1, 3):
+			if dropped[t / 3] or given.has(t) or not Geometry2D.is_point_in_polygon(_lod2_inside(pos, nrm, t), zone):
+				continue
+			tris.append(t)
+			if absf(nrm[t].y) >= 0.3:
+				cover += absf(Vector2(pos[t + 1].x - pos[t].x, pos[t + 1].z - pos[t].z).cross(
+						Vector2(pos[t + 2].x - pos[t].x, pos[t + 2].z - pos[t].z))) * 0.5
+		if cover > BLOCK_SHARE * float(b["area"]):
+			pos = _give_block(marks, pos, nrm, tris, b["eaves"], dropped)
+			for t in tris:
+				given[t] = true
 	return pos
 
 
@@ -13119,51 +13224,45 @@ static func _lod2_inside(pos: PackedVector3Array, nrm: PackedVector3Array, t: in
 ## F's shot (2026-11-19, Al. Jerozolimskie by Nowy Świat): a modelled street block that keeps
 ## LoD2's measured roof (marks.keeps_lod2_roof) has its own walls, from its model, and those
 ## stood up to a storey over the measured roof in 78 blocks, so the roof sat inside them like
-## the floor of an open box. Each kept roof vertex of the run [t0, t1) under its walls' top is
-## raised to it (EAVE_LIP): the walls are the lowest wall top among the outline edges within
-## EAVE_NEAR (`eaves`, landmarks.block_eaves_at; the lowest, so a corner pavilion's walls don't
-## twist a roof's eave up), the block's median wall top for a vertex away from the outline. Vertex by
-## vertex, so a lifted roof keeps no seam: two planes' shared corner moves the same; a gable's
-## ridge over the walls stays where it is and its eaves come up. Never lowered; left as it is
-## past LIFT_MAX (another building's roof). Returns pos. Before the tiles, the colliders and
-## the roof grid, so the helicopter lands on the roof that is drawn, on both city paths (no new
-## triangle or draw call: the measured roof only moves up).
-func _lift_block_roof(pos: PackedVector3Array, dropped: PackedByteArray, t0: int, t1: int,
+## the floor of an open box. The block's roof (the triangles `tris`) goes up in one piece, by the
+## median of how far its walls stand over it along the outline (`eaves`, landmarks.block_eaves_at),
+## so a roof keeps its measured shape: lifted vertex by vertex to the lowest wall near each
+## (until 2026-12-22) it twisted wherever the walls stepped, and every wall over that lowest one
+## still stood out past it (F, Emilii Plater by Wilcza). What the walls are over or under the
+## roof after that, block_fit.gd closes. Never lowered; left as it is under EAVE_GAP or past
+## LIFT_MAX (another building's roof). Returns pos. Before the tiles, the colliders and the roof
+## grid, so the helicopter lands on the roof that is drawn, on both city paths (no new triangle
+## or draw call: the measured roof only moves up).
+func _lift_block_roof(pos: PackedVector3Array, nrm: PackedVector3Array, tris: Array[int],
 		eaves: Dictionary) -> PackedVector3Array:
 	if eaves.is_empty():
 		return pos
+	var roof := BlockFit.Block.new()
+	for t in tris:
+		if absf(nrm[t].y) >= 0.3:
+			roof.add(pos[t], pos[t + 1], pos[t + 2], false)
 	var ring: PackedVector2Array = eaves["ring"]
 	var tops: PackedFloat32Array = eaves["eaves"]
-	var known: Array[float] = []
-	for h in tops:
-		if not is_nan(h):
-			known.append(h)
-	if known.is_empty():
-		return pos
-	known.sort()
-	var middle: float = known[known.size() / 2]
-	var lifted := false
-	for t in range(t0, t1, 3):
-		if dropped[t / 3]:
+	var over: Array[float] = []
+	for i in ring.size():
+		if is_nan(tops[i]):
 			continue
+		var b := ring[(i + 1) % ring.size()]
+		var n := maxi(1, roundi(ring[i].distance_to(b) / EAVE_STEP))
+		for k in n:
+			var y := roof.roof_at(ring[i].lerp(b, (k + 0.5) / n)).x
+			if not is_nan(y):
+				over.append(tops[i] - y)
+	if over.is_empty():
+		return pos
+	over.sort()
+	var lift: float = over[over.size() / 2]
+	if lift <= EAVE_GAP or lift > LIFT_MAX:
+		return pos
+	for t in tris:
 		for k in 3:
-			var v := pos[t + k]
-			var q := Vector2(v.x, v.z)
-			# The lowest wall among the edges it is near, so a corner pavilion's taller walls
-			# don't twist the main roof's eave up with them.
-			var top := NAN
-			for i in ring.size():
-				if not is_nan(tops[i]) and (is_nan(top) or tops[i] < top) and Geometry2D.get_closest_point_to_segment(q,
-						ring[i], ring[(i + 1) % ring.size()]).distance_to(q) < EAVE_NEAR:
-					top = tops[i]
-			if is_nan(top):
-				top = middle
-			if top - v.y > EAVE_GAP and top - v.y <= LIFT_MAX:
-				v.y = top - EAVE_LIP
-				pos[t + k] = v
-				lifted = true
-	if lifted:
-		_roof_lifts += 1
+			pos[t + k].y += lift
+	_roof_lifts += 1
 	return pos
 
 
@@ -13290,6 +13389,7 @@ func _build_lod2(walls, marks) -> Array:
 			if not skin.is_empty():
 				_skin_run(skin, pos, nrm, col, uv2, t0, t1, dropped)
 			else:
+				pos = _shared_lod2_run(marks, pos, nrm, t0, t1, Rect2(lo, hi - lo), dropped)
 				building_runs.append(Vector3i(t0, t1, 0))
 		t0 = t1
 	var facades := _tenement_facades(pos, nrm, col, uv2, dropped)
@@ -15119,7 +15219,11 @@ func _osm_house_type(bld: Dictionary, poly: PackedVector2Array, h: float, centre
 	var kind := str(bld["kind"])
 	var old := _building_type(kind, poly, h)
 	if old == 0:
-		return 0
+		var here := HouseTypes.zone_at(centre)
+		var low := HouseTypes.low_type(here, kind, h)
+		if low > 0 and HouseTypes.replaces_osm(here, bld.get("c", "")):
+			_osm_house_colour = HouseTypes.low_wall(here, kind, fposmod(hsh * 0.618, 1.0))
+		return low
 	if HouseTypes.keeps_look(poly) or _nowy_swiat(centre) or _powisle_distance(centre) <= POWISLE_REACH \
 			or not _tamka_look(bld, poly, centre, hsh).is_empty():
 		# A kept look (house_types.json keep_look) or a street list's house: its own colour and
@@ -15151,7 +15255,11 @@ func _typed_lod2(pos: PackedVector3Array, nrm: PackedVector3Array, col: PackedCo
 	var blds: Array[Dictionary] = []
 	for bld in data.get("buildings", []):
 		var p: Array = bld["p"]
-		if p.size() < 6 or not (TYPED_HOMES.has(str(bld["kind"])) or TYPED_OFFICES.has(str(bld["kind"]))):
+		if p.size() < 6:
+			continue
+		var kind_b := str(bld["kind"])
+		if not (TYPED_HOMES.has(kind_b) or TYPED_OFFICES.has(kind_b)) \
+				and HouseTypes.low_type(HouseTypes.zone_at(Vector2(p[0], p[1])), kind_b, 0.0) == 0:
 			continue
 		var poly := _pts(p)
 		var box := Rect2(poly[0], Vector2.ZERO)
@@ -15193,9 +15301,18 @@ func _typed_lod2(pos: PackedVector3Array, nrm: PackedVector3Array, col: PackedCo
 		var bld := blds[found]
 		var kind_s := str(bld["kind"])
 		var old := _building_type(kind_s, polys[found], hi.y - lo.y)
-		if old == 0:
-			continue
 		var hsh := absi(int(polys[found][0].x * 73.0 + polys[found][0].y * 31.0))
+		if old == 0:
+			var here := HouseTypes.zone_at(mid)
+			var low := HouseTypes.low_type(here, kind_s, hi.y - lo.y)
+			if low > 0:
+				for t in range(run.x, run.y):
+					if uv2[t].x < 1.0 and col[t].a >= 0.9:
+						uv2[t].x = HouseTypes.encode(low, uv2[t].x)
+				if HouseTypes.replaces_osm(here, bld.get("c", "")):
+					_paint_run(pos, nrm, col, uv2, painted, run, HouseTypes.low_wall(here, kind_s, fposmod(hsh * 0.618, 1.0)))
+				census["low_house"] = int(census.get("low_house", 0)) + 1
+			continue
 		if HouseTypes.keeps_look(polys[found]):
 			# A look F kept (house_types.json keep_look): the bake's wall colour, today's R4 type.
 			for t in range(run.x, run.y):
@@ -15250,28 +15367,35 @@ func _typed_lod2(pos: PackedVector3Array, nrm: PackedVector3Array, col: PackedCo
 		var palette_seed := fposmod(seed * 3.7 + hsh * 0.618, 1.0)
 		var paint := HouseTypes.wall(type, palette_seed)
 		var glass_paint := HouseTypes.wall(HouseTypes.MODERN_GLASS_OFFICE, palette_seed) if modern else paint
-		if paint.a > 0.0 and HouseTypes.replaces_osm(zone, bld.get("c", "")):
-			# Keep the bake's shading (the darker foot of the walls) as each vertex's brightness
-			# against the run's brightest wall vertex, and the alpha (the glass flag).
-			var ref := 0.0
-			for t in range(run.x, run.y, 3):
-				if absf(nrm[t].y) < 0.3 and col[t].a >= 0.9:
-					for v in 3:
-						ref = maxf(ref, col[t + v].get_luminance())
-			if ref > 0.001:
-				for t in range(run.x, run.y, 3):
-					if absf(nrm[t].y) < 0.3 and col[t].a >= 0.9 and uv2[t].x < 2.0 and not painted[t / 3]:
-						var tint := paint
-						if modern and HouseTypes.decode(uv2[t].x) == HouseTypes.MODERN_GLASS_OFFICE:
-							tint = glass_paint
-						for v in 3:
-							var k := clampf(col[t + v].get_luminance() / ref, 0.5, 1.0)
-							col[t + v] = Color(tint.r * k, tint.g * k, tint.b * k, col[t + v].a)
+		if HouseTypes.replaces_osm(zone, bld.get("c", "")):
+			_paint_run(pos, nrm, col, uv2, painted, run, paint, glass_paint)
 	if not _in_sector:
 		var keys := census.keys()
 		keys.sort()
 		print("house types: %s" % ", ".join(keys.map(func(k): return "%s %d" % [k, census[k]])))
 	return [col, uv2]
+
+
+## Paints one LoD2 run's walls `paint` (alpha 0: leaves them), a modern office's glass walls `glass`. Keeps the bake's shading (the darker
+## foot of the walls) as each vertex's brightness against the run's brightest wall vertex, and the
+## alpha (the glass flag).
+static func _paint_run(pos: PackedVector3Array, nrm: PackedVector3Array, col: PackedColorArray, uv2: PackedVector2Array,
+		painted: PackedByteArray, run: Vector3i, paint: Color, glass := Color(0, 0, 0, 0)) -> void:
+	if paint.a <= 0.0:
+		return
+	var ref := 0.0
+	for t in range(run.x, run.y, 3):
+		if absf(nrm[t].y) < 0.3 and col[t].a >= 0.9:
+			for v in 3:
+				ref = maxf(ref, col[t + v].get_luminance())
+	if ref <= 0.001:
+		return
+	for t in range(run.x, run.y, 3):
+		if absf(nrm[t].y) < 0.3 and col[t].a >= 0.9 and uv2[t].x < 2.0 and not painted[t / 3]:
+			var tint := glass if glass.a > 0.0 and HouseTypes.decode(uv2[t].x) == HouseTypes.MODERN_GLASS_OFFICE else paint
+			for v in 3:
+				var k := clampf(col[t + v].get_luminance() / ref, 0.5, 1.0)
+				col[t + v] = Color(tint.r * k, tint.g * k, tint.b * k, col[t + v].a)
 
 
 ## The index of the house (in `polys`) a point stands in, or -1.
@@ -16460,7 +16584,8 @@ func _build_props() -> void:
 ## whole city), built by front_kit.gd on the wall the table measured (tools/chain_stores.py + front_walls.gd:
 ## `proud` m off the outline, the sign at the host's glass top or on an arcade's outer face) into one
 ## mesh, no sun shadow: +1 draw item in a sector with a store. Both city paths run this; the prebuilt
-## sectors save it. Nothing solid: the fronts stand on their host's wall.
+## sectors save it. A kebab shop has a body of its own (`_kebab_solid`); the other chains' fronts are
+## a hand's breadth proud of their host's wall and leave the car to that wall's collider.
 func _build_chain_fronts() -> void:
 	if _chain_stores.is_empty():
 		return
@@ -16469,9 +16594,12 @@ func _build_chain_fronts() -> void:
 	var count := 0
 	for r: Dictionary in _chain_stores:
 		var sec: Array = r["sector"]
-		if _in_sector and (int(sec[0]) != _sector.x or int(sec[1]) != _sector.y):
-			continue
+		var mine := not _in_sector or (int(sec[0]) == _sector.x and int(sec[1]) == _sector.y)
+		var body: bool = str(r["chain"]) == "kebab" and not bool((r["fit"] as Dictionary).get("arcade", false))
 		var a := Vector2(r["a"][0], r["a"][1])
+		# A body over the sector's edge is filed by both sectors: each keeps the faces whose centre is in it.
+		if not mine and not (body and _sector_rect.grow(FrontKit.KEBAB_REACH).has_point(a)):
+			continue
 		var b := Vector2(r["b"][0], r["b"][1])
 		var n2 := Vector2(r["n"][0], r["n"][1]).normalized()
 		var base := (a + b) * 0.5 + n2 * float(r["proud"])
@@ -16484,6 +16612,10 @@ func _build_chain_fronts() -> void:
 			y = y_street   # a house set in a slope or under a viaduct: its wall line is on the upper ground
 		var xf := Transform3D(Basis(x, Vector3.UP, n), Vector3(base.x, y, base.y) + n * 0.02)
 		var fit: Dictionary = r["fit"]
+		if body:
+			_kebab_solid(xf, FrontKit.kebab_body(a.distance_to(b), fit))
+		if not mine:
+			continue
 		FrontKit.add_chain_front(st, xf, str(r["chain"]), a.distance_to(b), fit)
 		count += 1
 	if count == 0:
@@ -16494,6 +16626,21 @@ func _build_chain_fronts() -> void:
 	mi.material_override = _shared["chain_front"]
 	mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	_out.add_child(mi)
+
+
+## A kebab shop's body, `box` in its wall frame `xf`: four walls, so the car stops at the serving window's
+## ledge also where the host's own collider stands further in than its drawn wall (a recessed ground floor,
+## a shop unit built under an overhang). check_colliders.gd kind T found three the car drove into.
+func _kebab_solid(xf: Transform3D, box: AABB) -> void:
+	var lo := box.position
+	var hi := box.end
+	var c: Array[Vector3] = [xf * Vector3(lo.x, lo.y, lo.z), xf * Vector3(hi.x, lo.y, lo.z),
+			xf * Vector3(hi.x, lo.y, hi.z), xf * Vector3(lo.x, lo.y, hi.z)]
+	var up := Vector3(0, box.size.y, 0)
+	for k in 4:
+		var a := c[k]
+		var b := c[(k + 1) % 4]
+		_solid(&"building", [a, b, b + up, a, b + up, a + up], {"h": hi.y})
 
 
 ## The store table, on the main thread at setup (the catalogue too: chain_catalogue.gd reads

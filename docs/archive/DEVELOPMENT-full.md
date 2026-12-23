@@ -5864,6 +5864,9 @@ still hold, with the paths above.
    is idempotent.
    K3 (2026-11-02, `planted_trees.py` PLACE `varso`): +6 young trees in Chmielna's bare beds by
    Varso Place (`trees3d` → 269,886, `trees3d_crown` → 44,981).
+   Dworzec Wileński (2026-12-22, PLACE `wilenski_church`): +6 full-grown trees between the cerkiew
+   and the tram stop that the scan missed, each with its own place and height (`trees3d` 309,030 →
+   309,066, `trees3d_crown` 51,505 → 51,511).
    K2 (2026-11-02, `planted_trees.py` PLACE `chmielna`): one young tree per mapped tree pit on
    ul. Chmielna, +65 to the 20 scanned in its band, 85 in all (`trees3d` → 270,276,
    `trees3d_crown` → 45,046), and its two pedestrian areas re-tagged `granite`. One K5 plaza
@@ -6280,6 +6283,7 @@ Command-line options (after `--`). They are parsed in `game/scripts/dev_flags.gd
 | `--night-phase=NAME` | the same pin by the phase's name from `NightLook.NAMES` (`dusk`, `evening`, `late`, `dead`, `dawn`), that row of `NightLook.PHASES`; an unknown name is an error and pins nothing. `tools/closeups.sh` passes `dusk` on its dusk row and `dead` on its dead row (night audit PR 4) |
 | `--wet-hold=AMOUNT,WET` | the weather pinned for a reel take: rain AMOUNT and road wetness WET (0..1) for the whole run, no showers and no ramp (`0.2,0.8` = the rain easing on a soaked road; F's night reel, 2026-12-08) |
 | `--film-rain[=AMOUNT[,PARTS]]` | the filming rain (film_rain.gd) for reel takes at Max: drops in the city's space instead of the flat streaks; AMOUNT 0..1 (0.45 when left out), PARTS any of `s` air, `l` lamps, `h` headlights, `p` splashes, `r` rings (all when left out). Use with `--wet-hold=0.45,1`; never on a phone (F 2026-12-22) |
+| `--film-splash[=AMOUNT[,PARTS]]` | the wheels' water on a wet street (film_splash.gd) for reel takes at Max: a light spray, a stronger one in puddles, wet tracks; AMOUNT 0..1.5 (1 when left out), PARTS any of `d` drops, `m` mist, `t` tracks, `o` the other cars (all when left out). Needs a wet road (`--wet-hold=0.45,1`); never on a phone (F 2026-12-22) |
 | `--snow-road=X` | the roads this snowy (0..1) for the run: weather.gd `snow` (the car's grip, brakes, wheelspin and tail swing, the snow trail, the town's traffic slower and sliding, crash scenes sooner); the DEV row "Śnieg na drodze" sets 1 for the session (F 2026-12-11) |
 | `--winter-cover=X` | Zima's snow cover (0..1, default 0.8) for the run: weather.gd `cover_override`; a thin 0.35 shows what the snow leaves bare (dull lawn, frosted hedges, wet roof tile; F 2026-12-17) |
 | `--game-clock` | F 2026-11-19: run the game clock in a test run (a normal launch always does): 30x (pacing.json time.speed), the sun by the date (`--date=`, else this week's Friday), the long golden hour; `--time=` / `--clock=` set where it starts |
@@ -6483,6 +6487,7 @@ Command-line options (after `--`). They are parsed in `game/scripts/dev_flags.gd
 | `--first-life` | first scene items 6-7 (2026-11-02): with `--at=` and `--heading=` on the start, after 15 s of play prints `first life: OK (...)` or its problems: walkers on Marszałkowska's busy pavements (6+, the boost on), people at the start's furniture (8+), a tram bell as one passes the car, the square's bed (`tools/verify.sh` step `firstlife`) |
 | `--traffic-overlaps` | the traffic loop: the traffic counts the pairs of its cars whose boxes overlap each frame and prints `traffic overlaps:` at the end (car-pair frames, how many on a junction curve, the spots and the worst one, knots given up), then `traffic tram overlaps:` (tram-car frames, with the tram moving, spots, the tram frames standing); use with `--traffic=busy --no-police` and an engine `--quit-after` |
 | `--tram-watch=N` | the traffic loop: the car (no collisions, standing still) is kept 30 m ahead of tram N and 20 m to its side, moved on as the tram draws level, so the view and the traffic go with that tram; with `--traffic-overlaps` |
+| `--police-old-way` | smarter police item 1 (2026-12-22): town cars and police as before it (traffic.gd `SIREN_WAY` off), for an A/B bench in one build |
 | `--no-police` | loop 3g-1: no police, traps or patrol cars |
 | `--police=1\|2\|3` | loop 3g-1: a chase at that level at frame 60, the chaser 40 m behind on your lane (and the blocker / the roadblock for 2 / 3) |
 | `--trap=N` | loop 3g-1: start 150 m before speed trap N (1-4 in today's map), heading into it, and make it one of the day's; with `--pedal=gas` the car drives flat out along the road into the radar (through the traffic) |
