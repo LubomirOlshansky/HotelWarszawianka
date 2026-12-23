@@ -492,6 +492,20 @@ var _wallet_respect := 0
 var _wallet_gain := 0
 var _wallet_flash := 0.0
 const WALLET_FLASH := 2.2
+## The quiet driving screen (UX critique step 5, F's go 2026-12-22): the wallet shows for this long after
+## the money or the stars change (Pause always has them), and RADIO is one round button that opens into
+## the station and NEXT for this long after a tap or a new station.
+const WALLET_SHOW := 4.0
+const RADIO_SHOW := 4.0
+const QUIET_FADE := 0.3
+var _wallet_left := WALLET_SHOW
+var _radio_left := RADIO_SHOW
+var _radio_art: TextureRect
+## The − and + go from the driving screen once the player zooms with two fingers (main.gd `_on_pinch`);
+## in the air they stay (F 2026-12-20).
+var _zoom_known := false
+const PINCH_KNOWN := 3
+var _pinch_steps := 0
 ## Mirek's shop, "saving for": after the payment the money's place shows the goal for GOAL_TIME s, then
 ## the total again. `goal_text` is garage.gd's (unset or "": no goal).
 const GOAL_TIME := 4.0
@@ -813,14 +827,25 @@ void fragment() {
 var _minimap: Control
 var _mini_content: Node2D
 var _mini_mesh: ArrayMesh
-## --exp=localminimap only. Index the same finished triangles so long rivers, tunnel dashes
-## and the edge keep their original coverage and paint order. One mesh lasts at least 120 m.
+## The minimap draws only the ground round the car (2026-12-22): the whole city was 230,000
+## triangles a frame, all but about 12,000 of them outside the little circle. The same finished
+## triangles are indexed by cell, so long rivers, tunnel dashes and the edge keep their coverage
+## and paint order. One cut lasts at least MINI_MARGIN m; the next is made on a worker from
+## MINI_AHEAD m on (about 4 ms on a desktop core: a hitch on a phone's main thread), and only a
+## jump makes it at once. Until the index is ready the whole city's mesh draws, as before.
+## --exp=wholeminimap keeps that mesh, for a before/after.
 const MINI_CELL := 160.0
 const MINI_MARGIN := 120.0
+const MINI_AHEAD := 60.0
 var _mini_cells: Dictionary[Vector2i, PackedInt32Array] = {}
 var _mini_vertices := PackedVector2Array()
 var _mini_colours := PackedColorArray()
+## The middle of the cut drawn now (INF: the whole city's mesh).
 var _mini_origin := Vector2.INF
+## The worker's task (-1: none): first the index, then a cut round `_mini_next`.
+var _mini_task := -1
+var _mini_next := Vector2.INF
+var _mini_cut: Array = []
 var _mini_clip: ShaderMaterial
 var _mini_overlay: Control
 var _mini_radius := 48.0
@@ -933,6 +958,13 @@ func _ready() -> void:
 	for state: String in ["normal", "hover", "pressed", "hover_pressed"]:
 		var plate := _radio_button.get_theme_stylebox(state) as StyleBoxFlat
 		plate.expand_margin_right = _px(TOUCH)
+	_radio_art = TextureRect.new()
+	_radio_art.name = "art"
+	_radio_art.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_radio_art.texture = UiKit.mark("radio", _px(UiKit.ICON))
+	_radio_art.position = Vector2.ONE * (TOUCH - UiKit.ICON) * 0.5 * pt
+	_radio_art.visible = false
+	_radio_button.add_child(_radio_art)
 	_station = UiKit.line(_radio_button, Rect2(0, 0, radio_w - TOUCH, TOUCH), pt,
 			UiKit.T_SUB * Access.text_scale, 600, INK, HORIZONTAL_ALIGNMENT_CENTER, UiKit.TRACKING)
 	_station.uppercase = true
@@ -953,7 +985,10 @@ func _ready() -> void:
 	_radio_button.button_up.connect(func(): _radio_down_ms = -1)
 	_radio_button.pressed.connect(func():
 		if not _radio_skipped:
-			radio_pressed.emit()
+			if radio_open():
+				radio_pressed.emit()
+			else:
+				open_radio()  # the first tap shows the station and NEXT, the next one changes it
 		_radio_skipped = false)
 	# Beta radio (F, 2026-11-02): a retro player's "next" key joined to the RADIO chip, one
 	# segmented plate: [KEBAB FM | ▶▶|]. Drawn (two triangles and a bar), no font glyph.
@@ -1065,16 +1100,75 @@ func apply_text_scale() -> void:
 	_scaled_labels = alive
 	for l in _scaled_labels:
 		l.add_theme_font_size_override("font_size", _px(float(l.get_meta("base_pt")) * Access.text_scale))
-	var large := int(Access.text_scale > 1.0)
-	var w := UiKit.RADIO_LARGE_W if large else UiKit.RADIO_W
-	_radio_button.custom_minimum_size.x = _px(w) - _px(TOUCH)
-	_station.size.x = _radio_button.custom_minimum_size.x
+	_fit_radio()
 	_station.add_theme_font_size_override("font_size", _px(UiKit.T_SUB * Access.text_scale))
 	_size_status()
 	_refresh_nav_distance(true)
 	if _welcome != null:
 		compact_welcome()
 	_mark()
+
+
+## RADIO shows its station and NEXT (or is one round button).
+func radio_open() -> bool:
+	return _radio_left > 0.0
+
+
+func open_radio() -> void:
+	var was := radio_open()
+	_radio_left = RADIO_SHOW
+	if not was:
+		_fit_radio()
+
+
+func _fit_radio() -> void:
+	var on := radio_open()
+	var w := UiKit.RADIO_LARGE_W if Access.text_scale > 1.0 else UiKit.RADIO_W
+	_radio_button.custom_minimum_size.x = _px(w) - _px(TOUCH) if on else _px(TOUCH)
+	for state: String in ["normal", "hover", "pressed", "hover_pressed"]:
+		(_radio_button.get_theme_stylebox(state) as StyleBoxFlat).expand_margin_right = _px(TOUCH) if on else 0
+	_station.size.x = _px(w) - _px(TOUCH)
+	_station.visible = on
+	_radio_art.visible = not on
+	_radio_art.modulate.a = UiKit.DISABLED_ART if _radio_name == "OFF" else 1.0
+	_skip_button.visible = on
+	_mark()
+
+
+## Counts the wallet's and RADIO's time on screen down; a call only when one of them goes.
+func _quiet_tick(dt: float) -> void:
+	if _wallet_left > 0.0:
+		_wallet_left -= dt
+		_wallet.modulate.a = clampf(_wallet_left / QUIET_FADE, 0.0, 1.0)
+		if _wallet_left <= 0.0:
+			_mark()
+	if _radio_left > 0.0 and _radio_down_ms < 0:
+		_radio_left -= dt
+		if _radio_left <= 0.0:
+			_fit_radio()
+
+
+## The save's own state on the driving screen: its money, and whether the player already pinches.
+func open_wallet(wallet: Node) -> void:
+	set_wallet(wallet.zl, wallet.respect)
+	set_zoom_known(wallet.intro.has("pinched"))
+
+
+## One zoom step made with two fingers (main.gd `_on_pinch`; two fingers that only brush the glass make
+## none). At PINCH_KNOWN of them the player knows it, and the save keeps that.
+func count_pinch(wallet: Node) -> void:
+	_pinch_steps += 1
+	if _pinch_steps == PINCH_KNOWN:
+		if wallet != null:
+			wallet.mark_intro("pinched")
+		set_zoom_known(true)
+
+
+## The player zooms with two fingers: the driving screen drops − and +.
+func set_zoom_known(on: bool) -> void:
+	if _zoom_known != on:
+		_zoom_known = on
+		_mark()
 
 
 ## A font size in pixels for a size in points.
@@ -1264,18 +1358,21 @@ func _layout_fixed() -> void:
 		var zy := _minimap.position.y
 		var zx := _minimap.position.x + _minimap.size.x + ceili(GAP * pt)
 		# F 2026-12-20 playtest: they stay up in flight too (were hidden: a pinch was the only zoom).
+		# Once the player pinches they leave the driving screen (`set_zoom_known`).
 		for zb: Button in [_zoom_in_button, _zoom_out_button]:
+			zb.visible = flying or not _zoom_known
 			zb.size = zb.custom_minimum_size
 			zb.position = Vector2(zx, zy)
 			zy += zb.size.y + ceili(GAP * pt)
 		below = _minimap.position.y + _minimap.size.y + ceili(GAP * pt)
+	_wallet.visible = _wallet_left > 0.0
 	_wallet.position = Vector2(x0, below)
 	_wallet.size = Vector2(_wallet_width(), 30.0 * pt)
 	_top_y = y + _px(TOUCH) + ceili(GAP * pt)
 	_col_y = _wallet.position.y + _wallet.size.y + GAP * pt
-	_col_right = maxf(_wallet.position.x + _wallet.size.x, x0 if _minimap == null else _minimap.position.x + _minimap.size.x + ceili(GAP * pt) + _zoom_in_button.size.x) + GAP * pt
+	_col_right = maxf(_wallet.position.x + _wallet.size.x, x0 if _minimap == null else _minimap.position.x + _minimap.size.x + (ceili(GAP * pt) + _zoom_in_button.size.x if _zoom_in_button.visible else 0.0)) + GAP * pt
 	# Loop 3g-1: the koguty beside the wallet, on its row.
-	_koguty.position = Vector2(_wallet.position.x + _wallet.size.x + 6.0 * pt, _wallet.position.y)
+	_koguty.position = Vector2(_wallet.position.x + (_wallet.size.x + 6.0 * pt if _wallet.visible else 0.0), _wallet.position.y)
 	_koguty.size = Vector2(KOGUTY_W * pt, _wallet.size.y)
 	# The credit line left the screen (the credits page in Settings has it): the bottom is the safe edge.
 	_bottom_y = _safe.end.y - 9.0 * pt - 14.0 * pt
@@ -1897,6 +1994,8 @@ func _draw_vehicle() -> void:
 
 ## Keep the radio data API independent of the fixed station label.
 func set_radio_name(station_name: String, _freq := "") -> void:
+	if station_name != _radio_name:
+		open_radio()
 	_radio_name = station_name
 	_station.text = _station_label()
 	set_radio_skip(_can_skip)
@@ -4006,6 +4105,7 @@ func _frame(dt: float) -> void:
 			shown.call()
 		if _ticker_left <= 0.0:
 			messages.complete(_ticker_item)
+	_quiet_tick(dt)
 	if _wallet_flash > 0.0:
 		_wallet_flash -= dt
 		if _wallet_flash <= 0.0:
@@ -4317,8 +4417,9 @@ func _gui_at(parent: Node, at: Vector2) -> bool:
 
 # --- the minimap -----------------------------------------------------------------------------
 
-## `outline` and `outside`: the map's shape (map north; empty: the bounds' rectangle).
-func setup_minimap(data: Dictionary, outline := PackedVector2Array(), outside: Array[Rect2] = [], local := false) -> void:
+## `outline` and `outside`: the map's shape (map north; empty: the bounds' rectangle). `local`
+## false keeps the whole city's mesh (see MINI_CELL).
+func setup_minimap(data: Dictionary, outline := PackedVector2Array(), outside: Array[Rect2] = [], local := true) -> void:
 	_map_data = data
 	_map_outline = outline
 	_map_outside = outside
@@ -4371,9 +4472,7 @@ func update_minimap(car_xz: Vector2, car_yaw: float, view_yaw: float, speed := -
 		_mini_reach = lerpf(_mini_reach, want, 1.0 - exp(-get_process_delta_time() / MINI_ZOOM_S))
 		_mini_scale = _mini_radius / _mini_reach
 	var s := _mini_scale
-	if not _mini_cells.is_empty() and car_xz.distance_squared_to(_mini_origin) >= MINI_MARGIN * MINI_MARGIN:
-		_mini_mesh = _local_minimap(car_xz)
-		_mini_content.queue_redraw()
+	_follow_minimap(car_xz)
 	_mini_car = car_xz
 	_mini_yaw = view_yaw
 	_mini_content.rotation = view_yaw
@@ -4503,9 +4602,43 @@ func _minimap_mesh(data: Dictionary, local: bool) -> ArrayMesh:
 				tri.call(centre, centre + Vector2.from_angle(TAU * k / 24.0) * 2.8 * pt,
 						centre + Vector2.from_angle(TAU * (k + 1) / 24.0) * 2.8 * pt, Color("#c9a24a"))
 	if local:
-		_index_minimap(verts, cols)
-		return null  # the first position arrives in update_minimap
+		_mini_task = WorkerThreadPool.add_task(_index_minimap.bind(verts, cols), false, "minimap index")
 	return _mini_surface(verts, cols)
+
+
+## Keeps the cut of the map round the car. Everything the worker writes is read here only after
+## its task is done.
+func _follow_minimap(car_xz: Vector2) -> void:
+	if _mini_task >= 0:
+		if not WorkerThreadPool.is_task_completed(_mini_task):
+			if not _mini_origin.is_finite() or car_xz.distance_to(_mini_origin) < MINI_MARGIN:
+				return  # the mesh drawn now still covers the circle
+		_wait_minimap()
+		if _mini_next.is_finite():
+			_show_minimap_cut(_mini_next, _mini_cut)
+	if _mini_cells.is_empty():
+		return
+	var gone := car_xz.distance_to(_mini_origin) if _mini_origin.is_finite() else INF
+	if gone >= MINI_MARGIN and _mini_origin.is_finite():
+		_show_minimap_cut(car_xz, _cut_minimap(car_xz))  # a jump: at once
+	elif gone >= MINI_AHEAD:
+		_mini_next = car_xz
+		_mini_task = WorkerThreadPool.add_task(func() -> void:
+			_mini_cut = _cut_minimap(car_xz), false, "minimap cut")
+
+
+func _wait_minimap() -> void:
+	if _mini_task >= 0:
+		WorkerThreadPool.wait_for_task_completion(_mini_task)
+		_mini_task = -1
+
+
+func _show_minimap_cut(at: Vector2, cut: Array) -> void:
+	_mini_origin = at
+	_mini_next = Vector2.INF
+	_mini_cut = []
+	_mini_mesh = _mini_surface(cut[0], cut[1]) if not cut.is_empty() else null
+	_mini_content.queue_redraw()
 
 
 ## Index in mesh coordinates. Each tile keeps offsets into the one vertex pool, including
@@ -4525,10 +4658,10 @@ func _index_minimap(verts: PackedVector2Array, cols: PackedColorArray) -> void:
 				_mini_cells[cell].append(i)
 
 
-## A square enclosing the fastest zoom at any rotation, plus travel before the next refresh.
-## Sort and deduplicate the offsets to draw each triangle exactly once in its original order.
-func _local_minimap(at: Vector2) -> ArrayMesh:
-	_mini_origin = at
+## The triangles (vertices, colours; empty: none) in a square enclosing the fastest zoom at any
+## rotation, plus travel before the next cut. Sort and deduplicate the offsets to draw each
+## triangle exactly once in its original order. Reads only what the index task left: safe on a worker.
+func _cut_minimap(at: Vector2) -> Array:
 	var reach := Vector2.ONE * (MINI_REACH_FAST + MINI_MARGIN)
 	var lo := Vector2i(((at - reach) / MINI_CELL).floor())
 	var hi := Vector2i(((at + reach) / MINI_CELL).floor())
@@ -4539,7 +4672,7 @@ func _local_minimap(at: Vector2) -> ArrayMesh:
 			if _mini_cells.has(cell):
 				ids.append_array(_mini_cells[cell])
 	if ids.is_empty():
-		return null
+		return []
 	ids.sort()
 	var verts := PackedVector2Array()
 	var cols := PackedColorArray()
@@ -4558,7 +4691,7 @@ func _local_minimap(at: Vector2) -> ArrayMesh:
 			n += 1
 	verts.resize(n)
 	cols.resize(n)
-	return _mini_surface(verts, cols)
+	return [verts, cols]
 
 
 ## Both minimaps submit a single canvas draw under the same circular night shader.
@@ -5580,6 +5713,9 @@ func _build_wallet() -> void:
 
 
 func set_wallet(zl: int, respect: int, gained := 0) -> void:
+	if zl != _wallet_zl or respect != _wallet_respect or gained != 0:
+		_wallet_left = WALLET_SHOW
+		_wallet.modulate.a = 1.0
 	_wallet_zl = zl
 	_wallet_respect = respect
 	if gained != 0:
@@ -5587,6 +5723,8 @@ func set_wallet(zl: int, respect: int, gained := 0) -> void:
 		_wallet_flash = WALLET_FLASH
 		_goal_words = str(goal_text.call()) if gained > 0 and goal_text.is_valid() else ""
 		_goal_left = PAID_TIME + GOAL_TIME if _goal_words != "" else 0.0
+		if _goal_left > 0.0:  # the wallet stays up until the goal has been read and the total is back
+			_wallet_left = maxf(_wallet_left, _goal_left + PAID_TIME)
 	_wallet.queue_redraw()
 	_mark()
 
@@ -6068,6 +6206,7 @@ func _wait_map_art() -> void:
 
 func _exit_tree() -> void:
 	_wait_map_art()
+	_wait_minimap()
 
 
 func full_map_open() -> bool:
@@ -8364,9 +8503,10 @@ func police_pill(pl: String, en: String, gap := 0.0, mode := 0) -> void:
 		_police_pill.reset_size()
 	gap = clampf(gap, 0.0, 1.0)
 	if bar and (mode != _gap_mode or absf(gap - _gap_share) > 0.004):
+		# Only a drawn share is kept: a slow bar (the search, 0.002 a frame) adds up to its next step.
+		_gap_share = gap
+		_gap_mode = mode
 		_police_gap.queue_redraw()
-	_gap_share = gap
-	_gap_mode = mode
 	_show(_police_pill, true)
 
 

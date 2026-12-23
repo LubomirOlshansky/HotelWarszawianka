@@ -290,8 +290,9 @@ const BUDGET := {
 	"aleje28": 3000,  # L2 footprint, stepped roof and two dressed public fronts, spec budget.
 	"ns4a": 1200,  # 2026-11-26 Nowy Świat 4A from F's night photo: lobby, copper fascia, glass with lit fins, flag band, top storey, roof box, flag: 1097 tris, +0 draw calls
 	"dom_partii": 14300,  # 2026-11-21 teaser 4 (F): café guests and dogs at the tables, then the courtyard by the bar (deckchairs, a stage, crowds): 13593 tris; earlier: 2026-11-12 rebuilt whole from F's photos: 5202 tris; 2026-11-19 the arcade, terrace, cafés and tables: 7225 tris, +0 draw calls
-	"eon41": 1300,  # 2026-11-13 photo rebuild (F): the power company's L-block, curve, medallions, glass tower, lantern
-	"asp37": 1600,  # 2026-11-13 the Academy of Fine Arts: the 1914 school and JEMS's wing
+	"eon41": 2600,  # 2026-12-22 remeasured: real windows in rows, the corner block, curve, stair tower
+	"asp37": 2600,  # 2026-12-22 rebuilt from the 3D view: street bar, zinc box, studio range, columned head
+	"wk43": 1050,  # 2026-12-22 the stone cube at Tamka
 	"deski": 3100,
 	"plaza_przystan": 1850,
 	"rynek": 3100,
@@ -606,7 +607,7 @@ const BUDGET := {
 	"powisle": 8732,   # 7276 measured with the platform bank retaining edge +20 %
 	"kruczk_towers": 6600,   # the viaduct's gate over Kruczkowskiego: 4 white houses with ball parapets, arched kit windows, the café terrace, bollards (2026-12-11, 6072; one surface, no new draw call)
 	"nordic_park": 3000,
-	"powisle_towers": 1900,   # the viaduct's Powiśle gate towers, arcade, wing and kiosk (2026-11-13, 1608)
+	"powisle_towers": 8000,   # the viaduct's Powiśle gate towers, arcade, open gallery, end pavilion and kiosk (2026-12-22, spec powisle_towers.md, 7963)
 	"barka_wieczor": 1820,
 	"barka_biala": 1400,
 	# "barka_marina": 2240: BARGE_GONE since 2026-12-11 (not in F's 2026 aerial); its budget comes back with it.
@@ -644,11 +645,11 @@ const BUDGET := {
 	"wkd_srodmiescie": 460,
 	"wkd_ochota": 650,  # the stair has up to 40 steps on the real ground (6 on the flat stub)
 	"stadium": 9300,  # 2026-11-21 the Arka's level cut (SUNKEN arka_cut: cheek walls, parapets): 9052 tris; teaser 5, the stadium thread (lit stairs, rails, path lamps, the Arka): 8638 tris; F's drone photo: a lit line on every step, lit stair edges, the east gate portal: 7622 tris; F's night photos: mast-tip lamps, the rim's light line, promenade lamps, stair light lines: 5886 tris
-	"swieto": 240,
+	"swieto": 1050,  # 2026-12-22 the real pylon astride the road and 48 stays in two planes, two footway shelters (measured 912)
 	"ateneum": 5200,  # 2026-11-21 the whole Ateneum block from F's photos: L of two wings, rounded colonnaded corner, bays, attic, ATENEUM sign (measured 4973: up from 800 for the first single-wing version on purpose, the whole block is two wings and a corner)
 	"lipowa1a": 900,  # 2026-11-21 copper storeys, loggias on Lipowa, solid copper end, roof terrace (from the BUW thread's version, F: "i like")
 	"kladka": 8000,  # 2026-11-20 Kładka Abakanowicz from F's photos: 451 m deck, seating bays, rails, 7 supports (measured 5944)
-	"wiadukt_markiewicza": 8000,  # 2026-11-20 Wiadukt Markiewicza from F's photos: the ring, two vaults, balustrades, 8 obelisks, Syrena, the group
+	"wiadukt_markiewicza": 10000,  # 2026-12-22 from F's ask, the survey and 12 more photos: the gallery opening, carved balustrade, blocks, rusticated feet, cones, a taller group (measured 9693; bench in the PR). 2026-11-20 Wiadukt Markiewicza from F's photos: the ring, two vaults, balustrades, 8 obelisks, Syrena, the group
 	"szaja": 60,  # 2026-11-20 the memorial to Krzysztof "Szaya" Szaykowski (a default until F's photo)
 	"teatr": 820,  # 2026-11-08 photo pass (top-50 T06): ten columns, pediment, quadriga: 705 tris
 	# Plac Bankowy west complex (2026-12-15, L3 full models, docs/landmarks/specs/bankowy.md).
@@ -658,7 +659,7 @@ const BUDGET := {
 	"bankowy_east": 4500,
 	"filharmonia": 6400,  # 2026-11-24: the Jasna front from the photos (arcade, doors, inscription, balustrade); was 1450
 	"teatr_polski": 760,
-	"teresy": 900,  # 2026-11-13 photo rebuild (cream plaster, round-headed windows, porch, spire)
+	"teresy": 1100,  # 2026-12-22 basilica with aisles and the chapel, from the 3D view
 	"flisac": 4200,  # 2026-11-13: the grid of panes, loggias and shop glass, 3,552 triangles
 	"florian": 2480,
 	"bazar": 2210,
@@ -853,6 +854,8 @@ func _initialize() -> void:
 		var one := MeshProbe.Recorder.new()
 		var nf: int = marks.kit_flights.size()
 		marks.build(one, Rect2(), only)
+		if LIGHT_LISTS.has(only):
+			_judge_lights(only, marks.site_lights, one)
 		_check_profile(only, one)
 		_check_mapped_roof(marks, only, one)
 		var one_found := _probe.examine(only, one)
@@ -877,6 +880,8 @@ func _initialize() -> void:
 		var rec := MeshProbe.Recorder.new()
 		var nf: int = marks.kit_flights.size()
 		marks.build(rec, Rect2(), key)
+		if LIGHT_LISTS.has(key):
+			_judge_lights(key, marks.site_lights, rec)
 		_judge_flights(key, marks.kit_flights.slice(nf))
 		_check_profile(key, rec)
 		_check_mapped_roof(marks, key, rec)
@@ -970,6 +975,47 @@ func _initialize() -> void:
 		for p in problems:
 			print("  " + p)
 		quit(1)
+
+
+## Sites that list their lights one by one (facade_kit.gd `site_lights`), with what each list must
+## hold: a light of every one of these stems, or a reel that plays the list has a dark hole.
+const LIGHT_LISTS := {
+	"powisle_towers": ["N/belfry/N", "N/belfry/E", "N/belfry/S", "N/belfry/W", "S/belfry/N", "S/belfry/E", "S/belfry/S", "S/belfry/W",
+			"N/portal/S", "N/portal/W", "S/portal/N", "N/flood/S", "S/flood/N", "N/lantern/SW", "N/lantern/SE", "S/lantern/NW", "S/lantern/NE",
+			"arcade/window/N", "arcade/lunette/W", "gallery/pendant/in"],
+}
+
+
+## A site's light list: ids once each, every light inside the built site, facing a plan direction,
+## with a size, no two in one place, and every stem of LIGHT_LISTS there.
+func _judge_lights(key: String, lights: Array[Dictionary], rec: MeshProbe.Recorder) -> void:
+	var lo := Vector3.INF
+	var hi := -Vector3.INF
+	for p: Vector3 in rec.pos:
+		lo = lo.min(p)
+		hi = hi.max(p)
+	var box := AABB(lo, hi - lo).grow(0.2)
+	var seen := {}
+	var spots := {}
+	var bad: Array[String] = []
+	for l: Dictionary in lights:
+		var id: String = l["id"]
+		if not id.begins_with(key + "/"):
+			continue
+		var at: Vector3 = l["at"]
+		var spot := "%s %s" % [at.snappedf(0.05), (l["out"] as Vector3).snappedf(0.1)]
+		if seen.has(id) or spots.has(spot):
+			bad.append(id + " twice")
+		if not box.has_point(at) or float(l["w"]) < 0.1 or float(l["h"]) < 0.1 or absf((l["out"] as Vector3).length() - 1.0) > 0.01:
+			bad.append(id + " misplaced")
+		seen[id] = true
+		spots[spot] = true
+	for stem: String in LIGHT_LISTS[key]:
+		if not seen.has("%s/%s/0" % [key, stem]):
+			bad.append(stem + " missing")
+	print("check_mesh_quality: %s lists %d lights" % [key, seen.size()])
+	if not bad.is_empty():
+		problems.append("%s: lights %s" % [key, ", ".join(bad)])
 
 
 func _judge(key: String, f: Dictionary) -> void:

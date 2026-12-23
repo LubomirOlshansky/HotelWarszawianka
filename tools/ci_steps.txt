@@ -150,6 +150,7 @@ hud                  quick
 jobplay              quick
 jobs2                quick
 juice                quick
+karowaroad           quick
 kebab                local     slow
 kebabstand           quick
 kebabulorace         quick

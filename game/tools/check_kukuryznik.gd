@@ -187,6 +187,31 @@ func _check_rules() -> void:
 					"pose_alpha(%.2f, %d) = %.3f: shape %d, trousers %.3f" % [tr, shape, a, picked, fposmod(a, 1.0)])
 		var own := int(tr - floorf((tr + 0.5) / 4.0) * 4.0 + 0.5)
 		_expect(own <= 1, "a walking walker (alpha %.2f) shows dive shape %d" % [tr, own])
+	# A walker's look (F 2026-12-22, the alpha's 16s) survives his dive and his walk back, and the
+	# shader's family pick and leg-swing test (alpha mod 16 < 2) still see his own alpha under it.
+	for look: int in [0, 1, 18, 31]:
+		for tr: float in [0.0, 0.49, 0.5, 0.99]:
+			var walking: float = tr + 16.0 * look
+			var dived := Pedestrians.pose_alpha(walking, 2)
+			var picked := int(dived + 0.5) & 3
+			_expect(int(dived / 16.0) == look and picked == 2 and fposmod(dived, 16.0) >= 2.0
+					and absf(Pedestrians.walk_alpha(dived) - walking) < 0.0001 and fposmod(walking, 16.0) < 2.0,
+					"look %d trousers %.2f: dive alpha %.3f, back %.3f" % [look, tr, dived, Pedestrians.walk_alpha(dived)])
+	# Looks: every bit drawn by some people and not all, from the key alone.
+	var seen := [0, 0, 0, 0, 0]
+	for key in 1000:
+		var lk := Models.person_look(key)
+		_expect(Models.person_look(key) == lk and lk < 32, "person_look(%d) is not one 5-bit look" % key)
+		for bit in 5:
+			seen[bit] += (lk >> bit) & 1
+	for bit in 5:
+		_expect(seen[bit] > 30 and seen[bit] < 700, "look bit %d on %d of 1000 people" % [bit, seen[bit]])
+	# The figure's look rows are marked for the shader (20 + bit, the hanging forearm 40 + phone).
+	var marks := {}
+	for u: Vector2 in Models.person_shape().uv:
+		if u.y > 19.5:
+			marks[int(u.y + 0.5)] = true
+	_expect(marks.size() == 6 and marks.has(int(Models.NOT_LOOK) + Models.LOOK_PHONE), "look marks on the figure: %s" % [marks.keys()])
 	# The walkers' family is the pedestrian figure (one builder): its walking shape is person_mesh's box.
 	_expect(Models.walker_family().get_aabb().is_equal_approx(Models.person_mesh().get_aabb()), "walker_family's walking figure differs from person_mesh")
 	CityLife.put_scoot(buf, 0, Vector3(3, 1, 4), 0.7, Color.WHITE, CityLife.SC_DUO, false)

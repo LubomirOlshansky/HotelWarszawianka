@@ -293,7 +293,12 @@ const TOTAL := 43589
 ## dropped with their shared runs, all class lod2: (-2, 0) 4704 → 4604, (-2, 1) 8771 → 8563; those past the
 ## block's outline come back as class landmark, +8 and +12 (fronts.gd `_collide_out`). Nothing else moves (per
 ## class, against main 1788344d): 43555 - 308 + 20 = 43267, `--record`. Merged after #1867's -16: 43251.
-const TOTAL_TYPED := 43251
+## 2026-12-23 the banks at Most Świętokrzyski (#1935): in (1, -1) the Academy of Fine Arts' new rings replace the
+## old ones and its two column bases are solid (+16): 43251 → 43227, `--record`; CI's fresh bake compares the paths.
+## 2026-12-22 the viaduct's gate towers by Powiśle (#1869), in (0, 0): the gallery and the pavilion each on
+## its own plan in place of one box, and the kiosk a round-ended drum: 18 more collider walls, 36 faces, 43227 → 43263,
+## `--record`; CI's fresh bake compares the paths.
+const TOTAL_TYPED := 43263
 
 ## The kebab shops' bodies (map_builder.gd `_kebab_solid`, 8 faces each) are counted from the store table and taken
 ## off before the recorded totals, so a shop moved by its table needs no new record here (2026-12-22: 9 in SECTORS).

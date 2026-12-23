@@ -1,123 +1,74 @@
 ---
 name: still-reel
-description: Turns a Promo Mode screenshot into a "still-shot" reel of Around Warsaw (one fixed camera, the city lives inside it) - lists every house and yard in the frame, writes the one-page script with life, loop, season and winter version, splits the modelling into jobs, and hands over to shoot-video. Use when F sends screenshots for city reels, asks to analyse a frame, or asks for "one more reel like that".
+description: Turns a Promo Mode screenshot into a "still-shot" reel of Around Warsaw (one fixed camera, the city lives inside it) - lists every house and yard in the frame, decides what to build, and leads the repeated passes (place-match, reel-life) up to the film (shoot-video). Use when F sends screenshots for city reels, asks to analyse a frame, or asks for "one more reel like that".
 ---
 
-# Still-shot reel, from a screenshot to a finished video
+# Still-shot reel: from a screenshot to a finished video
 
-The frame is F's and never changes: same camera, same height, same tilt, to the pixel. We change
-what is in it. One place per thread. Filming itself is skill `shoot-video`; models are skills
-`model-from-photos` and `street-fronts`; the order "place first, then shoot" is docs/WORKFLOW.md.
+The frame is F's and never changes, to the pixel. We change what is in it. One place per thread.
 
-## 1. Read the frame (cloud, minutes)
+## The passes (F, 2026-12-23: step by step, look again after each)
+
+| Pass | What | Where | Ends when |
+| --- | --- | --- | --- |
+| 1. Remodel | read the frame, decide, build, join | steps 1 to 4 here | one joined picture, no generic house in the near half |
+| 2. Houses again | every house beside the real one, marked | `place-match` A | `--marked` passes |
+| 3. Roads and small things | road, lines, stops, lamps, benches, trees, parked cars | `place-match` B | every row answered |
+| 4. Life | plan, rough video, what is boring, again | `reel-life` | its "good enough" line |
+| 5. Film | Max on the Mac, then the winter version | `shoot-video` | F's yes |
+
+- Two rounds a pass at most. F sees the place after pass 3 and the moving draft after pass 4, not before.
+- Load a pass's skill when that pass starts, not all at once. A pass that starts after a long build gets a fresh thread; the ledger folder is its brief.
+- Pass 4's plan and rough video start during pass 1, on today's map. They don't wait for merges.
+- Ledger folder `/mnt/project-files/place-reels/<slug>/`: `shots.md` (place, x, z, owner, sha, F's words the same hour), `passes.md`, `life.md`.
+- Ask F only about money, a real person or another frame. What is missing gets built without asking.
+
+## 1. Read the frame
 
 ```zsh
 python3 -I tools/reel_frame.py SHOT.png --sites=build/models/sites.json --zones=build/models/zones.json --out=DIR
 ```
 
-It reads the code strip in the shot and writes `frame.md` (houses by share with READY / CHECK /
-MODEL, open ground A, B, C.., streets and tracks in sight, stops, doors) and `labels.png`. Known gaps: Old Town houses
-show as MODEL (they have their own painter), new blocks inside one site (Towarowa 22) are not
-listed, trees and river bridges are not in the depth picture. So **look at the picture**: name what
-is behind every number and letter, and list what looks wrong (cut signs, black windows, blank
-walls and roofs, fences that enclose nothing, crowns that hide the hero).
-Check the reel map and earlier reels: has this place been shown, and what happened there?
+`frame.md` lists houses by share (READY / CHECK / MODEL), ground, streets, stops; `labels.png` has the numbers. It misses Old Town houses, new
+blocks inside one site, trees and river bridges, so name what is behind every number yourself and list what looks wrong. Add `--camview=0` to every
+game run. Has the place been in a reel already? Is there an open pull request on its houses?
 
-## 1b. The real place through F's camera, before any idea
+## 2. The real place through F's camera
 
 ```zsh
-node tools/tiles3d/render.mjs --slug=NAME --frame="FLAGS OF THE SHOT"      # ~1 min, refs/NAME/3dtiles/NAME_frame.png
+node tools/tiles3d/render.mjs --slug=NAME --frame="FLAGS"      # only if no saved view exists: skill place-match, "The real view costs"
 python3 -I tools/reel_frame.py SHOT.png --real=refs/NAME/3dtiles/NAME_frame.png --out=refs/NAME/pairs
 ```
 
-The first line renders the real place with the game's own camera; it lies over the shot house by house.
-The second cuts both into 15 cells, side by side, and writes `compare.md`. **Look at all five sheets and fill
-in every verdict**: right, or what differs and whose job it is. Cells, not houses: what a frame misses is
-what no list names (yard houses, a tower behind a roof, a high wall drawn as lawn, a wood drawn as four trees).
+Look at all five sheets, cell by cell (cells, because what is missing is on no list: yard houses, a tower behind a roof, a high wall drawn as lawn).
+Write every cell that is not right into `shots.md` with its job; "READY" and "looks right" are not proof.
+The view can be years old: ground, building sites and new houses are judged on street photos of the last two years. Google pictures stay in `refs/`.
+For each thing to build, make the pack of `model-from-photos` and note what the place really is and who uses it.
 
-- **READY, a photo-built site or "looks right" is not proof; only a filled-in cell is.** On Karowa the
-  viaduct's road was half its width, and the Bristol passed by eye without its tall rear block.
-- **Ground and trees are judged like houses**: height steps, walls, what the ground is made of, how much of it crowns hide.
-- 3D views can be years old: Fabryka Norblina is still a ruin in them and Forest does not exist. A house newer than the view,
-  or anything that looks like building work, is judged on dated photos only.
-- Ground comes from street photos of the last two years (Mapillary works in the cloud), never from the 3D view alone:
-  Plac Trzech Krzyzy still had its old car park there.
-- Then the pack for each cell that is not right, in `refs/<slug>/`: 3D Tiles from four sides and the top,
-  street photos (`tools/street_photos.py`), measured widths, what the place really is and who uses it
-  (Karowa's "private garden with laundry" was a convent's). Note each photo's camera point and heading.
-- A detail F asks for "as in reality" (tyre marks) is searched for first. Not in the photos: say so, call it a design choice.
-- Look for an open pull request on the frame's houses before writing a job.
-- Google pictures and the pair sheets stay in `refs/`; Mapillary photos go to `/mnt/project-files/refs/` with their SOURCES.md.
-- F's season comes from the shot's date; green trees need `--season=summer`.
+## 3. Decide, one page
 
-## 2. Decide, and write it on one page (no stop for F here)
+- **Hero**: one thing, readable at phone size in a second. What hides it?
+- **Houses**: 2 % of the frame or next to the action = full model; 0.5 to 2 % = real shape and photo fronts; less = right height, roof, colour.
+  In the near half nothing generic stays, whatever its share.
+- **Yards**: what is it, who uses it, what stands there. Every wall starts and ends at something.
+- **Event**: a big shape (vehicle, group, light). Pixels per metre = 1920 / frame height; a person is 6 to 21 px, so a gesture is invisible.
+- **Loop**: spacing = speed x loop length, and the last frame flows into the first. Test it in grey boxes before modelling.
+- **Season**: the shot's time; green trees need `--season=summer`; the winter script lists what leaves the frame (parasols) and what comes.
+- Tone: skill `warsaw-tone`; nothing funny at a memorial or about a church.
 
-**F's order of work (2026-12-22):** you identify every building, decide yourself what to model and what to add
-so the place lives, build and join it all, then show F ONE before/after of the frame. F pins the exact fixes on it.
-No approvals and no partial pictures before that. Only money, a real person or a changed frame is asked first.
+## 4. Build, join, show
 
-The picture: a low-quality scout still of the event's key moment in the base season and in winter,
-side by side, with the Instagram buttons drawn over it. It is for you: does the event read?
-With it goes a grey-box loop: 7 to 12 s at low quality on today's map, unfinished houses and all. It shows
-whether the event reads and the loop closes, which no still can, and it costs minutes, not modelling days.
+- One job = one owner = one PR into the game, never film-only. Opus: hero and hard shapes. Sonnet: the rest, with coordinates and a photo per side.
+- All road, path, ground and tree changes of the frame go into **one** map job: each centrum.json job waits for the one before. Widths first, trees after.
+- **Join before judging**: merge the ready branches into a local build, bake only the sectors round the frame (4 minutes, not 20), shoot with `--prebuilt`.
+  Never show F one branch: he spent an evening pinning houses that were already rebuilt.
+- F gets exactly two pictures, made again after every fix:
 
-- **Hero**: one thing, readable at phone size in one second. What hides it?
-- **Houses**: first the hero, its outline and the action's ground, then what looks wrong; the rest by
-  size: 2 % of the frame or next to the action = full model from the 3D Tiles with a night
-  check; 0.5 to 2 % = real shape and photo fronts; less = right height, roof, colour, no black windows.
-  The share is no excuse in the near half of the frame: no generic block, garage door or bare lawn stays there (F pinned each one).
-- **Yards**: every patch gets an answer to "what is this, who uses it, what stands here".
-  Every wall and fence starts and ends at something.
-- **Life**: trams, buses, cyclists on the bike path, walkers not on it, dogs, groups who sit.
-  Something is already moving inside the frame at 0.0.
-- **One main event, and it is a big shape**: a vehicle, a group moving together, a light, something
-  large. Pixels per metre = 1920 / frame height; people are 6 to 21 px, so a gesture or a dropped
-  thing is invisible. A small joke is a bonus, never the story. Can the camera see it (roofs, trees)?
-- **Loop**: spacing = speed x loop length (50 km/h, 7 s = 97 m), so the last frame flows
-  into the first; the followers look identical, a unique thing leaves or returns. Sample time from the
-  frame number and compare frame N with frame 0 (not exported twice). Test it before modelling.
-- **Season and time**: the shot's time; summer or autumn as F chose; a winter version of the same
-  script (bare trees, snow on roofs, coats, no parasols, what the place really does in winter).
-- **Sound**: one track per source, no fades.
-- Tone: affectionate, original brands, nothing funny at a memorial or about a church.
+```zsh
+python3 -I tools/reel_frame.py --numbered=/mnt/project-files/place-reels/numbered/NAME.jpg --shot=F_SHOT.png --frame=NEW.png --key=KEY.txt --title="..."
+python3 -I tools/reel_frame.py --triple=/mnt/project-files/place-reels/real-view/NAME.jpg --before=OLD.png --after=NEW.png --real=VIEW.png --title="..." --note="..."
+```
 
-## 3. Split the work
-
-One job = one owner thread = one PR into the game, never a film-only model. Hero and hard shapes: Opus.
-Ordinary houses, yards, dressing: Sonnet from a written task with coordinates and a photo per side.
-Gemini may model when F has said so for the reel: a short test run first, one house per run, the same pack and brief.
-
-- Jobs come from the filled-in `compare.md`, all at once. A job names its cells, the site ids it may touch, and "done when".
-- **Few map jobs.** Each job that edits centrum.json waits for the one before it (Karowa: three in a row, hours of
-  queue). Put roads, paths and tree changes of one frame into one job where one owner can do it; new house sites need no queue.
-- Road widths go first; trees and parked cars follow, because kerbs move.
-- An owner's before/after is taken with F's flags and compared with `NAME_frame.png` again, not only with the old model.
-
-Ledger: `/mnt/project-files/<reel>/shots.md` (place, x, z, cells, status, owner, sha, F's words the same hour).
-
-**What F is shown.** One joined picture, never one branch's. Each job's branch lacks the others' work, and F
-spent an evening pinning houses that were already rebuilt. Merge the ready branches into a local build (never
-pushed), bake, shoot F's frame, and list under the picture what is still old in it. When F pins something: say what
-the house is, whether it is fixed, and show that; a new fault goes to its owner with F's words the same minute.
-
-## 4. Still, rough, final
-
-1. One still on merged code: F's exact flags, `--camview=0`, `--prebuilt` (the runtime city can leave holes at the frame's edge), clock frozen, weather clear. Run 1b again on it (`--game=STILL.png`); every cell right, or F knows which is not.
-2. The cast is data: one `game/data/still_reels/NAME.json` played by `--reel=still,NAME` (format in `still_reel.gd`; Karowa is the example), main story and small scenes on one loop. It prints `layout OK`, or what touches, crosses a fence, wall or house, or appears or vanishes in F's frame (`view`; `behind` names what hides an entrance). Cars park only in real bays (`clear` takes the map's parked car out), and no two vehicles alike follow each other; `--fixed-fps 1 --shots=10,12,..` gives a still a second in one minute.
-   Rough video at low quality. It may come earlier, from the joined local build: don't wait for the last merge to show motion. Check every frame for overlaps, for sun, for things that vanish.
-3. F's one before/after, F's pins fixed; F says yes to the rough video, then Max on the Mac (skill `shoot-video`). Only the takes F named.
-4. The winter version: still first, then video.
-
-## What went wrong before
-
-| Problem | Guard |
-| --- | --- |
-| Missing models found by filming | step 1 before any render |
-| Wrong houses passed as "ready", F found them | 1b: same camera, every cell judged |
-| F pinned houses that were already fixed | step 3: one joined picture |
-| No motion for hours while models queue | step 2's grey-box loop, few map jobs |
-| Film-only models | step 3, merged first |
-| Shadows creeping, clouds | frozen clock, locked weather, sun checked on the still |
-| Cars through each other, buses and trams too | set paths; also buses, trams, couriers |
-| Tables and parasols in snow | the winter script lists what leaves the frame |
-| Unasked clips | only F's frame |
+  The first has the same numbers on his screenshot and on the new frame (`KEY.txt`: `0.52 0.24 Name`, ` @ U V` when it sits elsewhere on the old one,
+  ` @ -` when it wasn't there). The second is before, after, real; `--note` says what is out of date in the real view. It holds Google imagery: for F only.
+- F pins something: say what it is and whether it is fixed, give it to its owner the same minute, and look for the same fault in the other places.
