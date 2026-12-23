@@ -157,6 +157,14 @@ var e_portals: Array[PackedInt32Array] = []
 ## portal by them, so no car drives through the barriers.
 var e_shut := PackedFloat32Array()
 var e_open := PackedFloat32Array()
+## Some streets were shut or opened again (`close_streets`, `open_streets`): road distances kept from
+## before are another town's, and every keeper of a cache of them clears it (check_closed_race C6).
+signal streets_changed
+## The streets a closed course (closed_course.gd) has shut for now, edge -> its own `e_shut` from
+## before. `close_streets` sets `e_shut` to 0 on them, so every reader of the edge roadworks
+## already keeps off (the racers' plans, the spawns); the town's cars never turn into one and
+## every search of the road distances leaves them out. Empty: the whole town is open.
+var closed: Dictionary[int, float] = {}
 ## Per node: flat [other node, cost, ...] links in and out, for the shortest paths.
 var _portal_in: Array[PackedInt32Array] = []
 var _portal_out: Array[PackedFloat32Array] = []
@@ -470,6 +478,26 @@ static func _dead_end(edges: PackedInt32Array, rev: int) -> bool:
 ## Whether s on edge e lies past its barrier line (the closed stretch at the map's edge).
 func closed_at(e: int, s: float) -> bool:
 	return s > e_shut[e] or s < e_open[e]
+
+
+## Shuts `edges` until `open_streets` (one course at a time: an earlier one is opened first).
+## Whoever keeps distances from one search to the next forgets them on `streets_changed`.
+func close_streets(edges: PackedInt32Array) -> void:
+	open_streets()
+	for e in edges:
+		if not closed.has(e):
+			closed[e] = e_shut[e]
+			e_shut[e] = 0.0
+	streets_changed.emit()
+
+
+func open_streets() -> void:
+	if closed.is_empty():
+		return
+	for e in closed:
+		e_shut[e] = closed[e]
+	closed.clear()
+	streets_changed.emit()
 
 
 static func _class_of(kind: String) -> int:
@@ -1378,6 +1406,8 @@ func distance_search(target: int, max_cost: float, portals: bool, extra_in: Dict
 	search.portals = portals
 	search.extra_in = extra_in
 	search.shut = shut.duplicate()
+	for e in closed:
+		search.shut[e] = true
 	return search
 
 

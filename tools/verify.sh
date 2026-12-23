@@ -141,6 +141,7 @@
 # lanes, no real brand, the lines and the font, the wall ray on a synthetic facade, the stamps,
 # the knock and the two Frogs/Leżak eggs once, the cost; centrum.json only (CI too).
 # `chainfronts` checks the chain fronts' data, names, and clearance from the city's existing sites.
+# `fuelstations` checks the petrol stations' layouts (game/data/fuel_stations.json) and drives a car box past what they build.
 # `chainstores` (chain-shops PR 1) runs tools/chain_stores.py check on the store table; `chainbuild` runs
 # game/tools/check_chain_stores.gd: every placed store's front is in its prebuilt sector's one ChainFronts
 # mesh (no shadow, shared material, within the triangle cap), and the runtime path builds the same.
@@ -394,6 +395,9 @@
 # pass that fails is a FAIL, one recorded as a fail that passes is a WARN until it is recorded
 # (tools/race_bench.sh --write; the full matrix, ~4 min: tools/race_bench.sh), one recorded as
 # unsteady (it turns with the draw of the traffic) is shown and not held (CI too). Step 3 of the rebuild:
+# `closedrace` runs game/tools/check_closed_race.gd (2026-12-22): the closed courses on the lane graph
+# (the lap's length, no street that leads in or out left open, a barrier on each, the graph as it was
+# afterwards), the ruler of laps and gates, and races of 3 and 7 rivals in Low traffic, all home. Then
 # `raceplanner` runs game/tools/check_race_planner.gd: the route planner (race_planner.gd) and
 # traffic.gd's part of it on the same lane graph and bench: the traffic's delay by street (none without
 # traffic, in proportion to it, most where there is no way past), a plan by arrival time (Mike's quicker
@@ -2066,6 +2070,8 @@ for s in $want; do
 		# Loop MW-2: the storefronts and parodies (Frogs, venues, Leżaks, metro, stamps, eggs).
 		parodies) check parodies '^check_parodies:' --script res://tools/check_parodies.gd ;;
 		chainfronts) check chainfronts '^check_chain_fronts:' --script res://tools/check_chain_fronts.gd ;;
+		# Petrol stations (2026-12-22): every modelled station's layout, its built colliders and its car routes.
+		fuelstations) check fuelstations '^check_fuel_stations:' --script res://tools/check_fuel_stations.gd ;;
 		# Loop jobs-2: the courier race, the Leżak round-up, the payphone and E40.
 		jobs2) check jobs2 '^check_side_jobs:' --script res://tools/check_side_jobs.gd ;;
 		# Trend job (2026-11-13): the trend courier's job on the activity kit, played.
@@ -2287,6 +2293,7 @@ for s in $want; do
 		realcarbench) check realcarbench '^check_race_bench:' --fixed-fps 60 --quit-after 140000 --script res://tools/check_race_bench.gd -- --nosave --real-car --guard ;;
 		# Kebabulo's race back to Kemal's (F 2026-12-03): a racer's profile, home from either carriageway, no U-turn, no long stand.
 		kebabulorace) check kebabulorace '^check_kebabulo_race:' --script res://tools/check_kebabulo_race.gd ;;
+		closedrace) check closedrace '^check_closed_race:' --script res://tools/check_closed_race.gd ;;
 		raceplanner) check raceplanner '^check_race_planner:' --script res://tools/check_race_planner.gd ;;
 		# The street races on the activity kit (2026-11-14): the real rivals.gd played headless on the real lane graph.
 		rivals) check rivals '^check_rivals:' --quit-after 200000 --script res://tools/check_rivals.gd -- --nosave ;;

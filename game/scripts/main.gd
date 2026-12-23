@@ -1880,11 +1880,8 @@ func _build_world() -> void:
 					club.go_patio())
 	await LoadYield.tick("rave")
 	# Darek's calls, the meets, the raids and the drag (street_meet.gd wires itself); none with
-	# --no-traffic or --meet=0. START DRAG and the test jumps put the car with main.gd's own hook
-	# (`_place_car` also cuts the camera), set after the join.
+	# --no-traffic or --meet=0.
 	meet = _join(StreetMeet.new(), world) as StreetMeet
-	if meet != null:
-		meet.place_car = _place_car
 	await LoadYield.tick("meet")
 	# Szymek's call, the start pontoon and the race down the river (boat_race.gd wires itself); none
 	# with --boat-race=0. A stop at the pontoon hands the race the controls and leaving hands them back:
@@ -1922,7 +1919,7 @@ func _build_world() -> void:
 	await LoadYield.tick("ev_tow")
 	drift = venues.join("stadium", _join(DriftEvent.new(), world, func() -> bool: return _free_block(true, true) == ""), "car") as DriftStadium  # Darek's call; DEV asks in
 	chairs = venues.join("chairs", _join(preload("res://scripts/chair_race.gd").new(), world), "foot")  # the office-chair race's grey box (DEV, --chairs=gp)
-	for v: Script in [preload("res://scripts/vipkac_shop.gd"), preload("res://scripts/vipkac_drop.gd")]: _join(v.new(), world)  # Vipkac's two questlines on Bracka
+	for v: Script in [preload("res://scripts/vipkac_shop.gd"), preload("res://scripts/vipkac_drop.gd"), preload("res://scripts/closed_race.gd")]: _join(v.new(), world)  # Vipkac's two questlines on Bracka; the closed-city race (DEV, --closed-race=go)
 	_build_stories(world)
 	_join(MirekCall.new(garage), world)  # A restored invitation needs the garage's story gate.
 	await LoadYield.tick("_build_stories")
@@ -2295,7 +2292,7 @@ func _apply_traffic() -> void:
 	governor.cars_active = traffic != null and not flags.traffic_none
 	governor.walker_share = float(Settings.PEOPLE[traffic_level]) if walkers != null and flags.people <= 0 else 0.0
 	if traffic != null:
-		var density := 0.0 if flags.traffic_none else float(Settings.TRAFFIC[traffic_level]) * float(Tiers.value(quality, "traffic")) * float(Governor.TRAFFIC[governor.cpu])
+		var density := 0.0 if flags.traffic_none else minf(traffic.density_most, float(Settings.TRAFFIC[traffic_level]) * float(Tiers.value(quality, "traffic")) * float(Governor.TRAFFIC[governor.cpu]))
 		if not is_equal_approx(traffic.density, density):
 			traffic.density = density
 	if walkers != null:
@@ -3084,6 +3081,7 @@ func _build_crash_scenes() -> void:
 	crash_scenes.install(_build_ctx())
 	crash_scenes.guide = target_route
 	crash_scenes.walkers = walkers
+	crash_scenes.pavement.join(walkers, soft_things, crowds, traffic, wet_streaks, func(at: Vector3, from: Vector3) -> bool: return fcam.shows(map, cam.global_transform.basis, cam.size, from, at, settings.ghost_scale))
 	# Road life stage 3, "Pan wolny?!": a taxi check's passenger asks Łuber for the ride.
 	crash_scenes.stranded = func(at: Vector2) -> bool: return rides != null and rides.offer_stranded(at)
 	crash_scenes.stranded_on = func() -> bool: return rides != null and rides.stranded_on()
@@ -3591,7 +3589,7 @@ func _free_block(ringing_ok := false, guide_ok := false, player := false, closin
 func _place_car(at: Vector3, yaw: float) -> void:
 	car.relocate(Transform3D(Basis(Vector3.UP, yaw), at + Vector3(0, 0.05, 0)))
 	_cut_camera()
-	print("teleport: the car to %.0f, %.0f for the meet" % [at.x, at.z])
+	print("teleport: the car to %.0f, %.0f" % [at.x, at.z])
 
 
 # --- the activities' wiring (TD-4 b, docs/design/wiring-out-of-main.md) ------------------------
@@ -3612,6 +3610,7 @@ func _build_ctx() -> GameCtx:
 	_ctx.missions = missions
 	_ctx.graph = graph
 	_ctx.traffic = traffic
+	_ctx.place_car = _place_car
 	_ctx.jobs = jobs
 	_ctx.rides = rides
 	_ctx.police = police
@@ -5283,8 +5282,8 @@ func _on_setting(key: String, value: Variant, batch := false) -> void:
 		"unstuck":
 			_unstuck.call_deferred()
 			return
-		"drift", "chairs":
-			return  # DEV → BOKIEM / KRZESŁA: drift_stadium.gd's and chair_race.gd's own (`_ask_in`), nothing to save
+		"drift", "chairs", "closed_race":
+			return  # DEV → BOKIEM / KRZESŁA / TOR: drift_stadium.gd's, chair_race.gd's and closed_race.gd's own (`_ask_in`), nothing to save
 		"chairs_3d":
 			settings.chairs_3d = int(value) == 1  # Circle Back's floor 38 (chair_race.gd makes its view when on)
 		"new_game", "previous_game":
@@ -5394,6 +5393,7 @@ func _unstuck() -> void:
 ## (hints.gd `use_flags`).
 func _hints_frame(dt: float) -> void:
 	_hints_t += dt
+	if hints != null and title == null and Hints.STEER_CUES.has(hints.force): first10.hold_steer_cue(int(Hints.STEER_CUES[hints.force])); return
 	if hints == null or hints.off or _hints_t < 0.2 or title != null or _bench_ghost != null or hud.settings_open():
 		return
 	if first10 != null and first10.guided():
@@ -5561,6 +5561,7 @@ func _tow_to_lane(why: String) -> void:
 	if hud.pill_shown("unstuck"):
 		hud.hide_pill()
 	hud.toast("Pomoc drogowa: wyciągnięci!", "Towed free")
+	car.towed.emit()
 	_cut_camera()
 	print("%s: moved to %.1f, %.1f" % [why, spot.x, spot.z])
 
@@ -5684,6 +5685,7 @@ func _tow_out_of_water() -> void:
 		_contacts.mark("tow")
 	var where: Vector3 = spot[0]
 	car.relocate(Transform3D(Basis(Vector3.UP, spot[1]), where))
+	car.towed.emit()
 	cam_focus = where
 	_cut_camera()
 	var l: Array = dialogue.line("water_tow", _water_kind(at)) if dialogue != null else []
@@ -6015,7 +6017,7 @@ func _update_ghost(pos: Vector3, car_view: Vector3, peek: Vector3) -> void:
 	var occ := Vector4(pos.x, pos.z, ahead_xz.x, ahead_xz.y)
 	var pv := cam.global_transform.affine_inverse() * (peek + Vector3(0, 3.5 if flying else 1.0, 0))
 	var peek_view := Vector4(pv.x, pv.y, peek.x, peek.z)
-	var ghost_r := clampf(cam.size * 0.22, 14.0, 50.0) * (0.6 if flying else 1.0) * settings.ghost_scale * fcam.gate_shown()
+	var ghost_r := clampf(cam.size * FollowCamera.WINDOW_SHARE, FollowCamera.WINDOW_MIN, FollowCamera.WINDOW_MAX) * (0.6 if flying else 1.0) * settings.ghost_scale * fcam.gate_shown()
 	if flags.no_ghost or top_down or eyes.on:
 		ghost_r = 0.0
 	for m: ShaderMaterial in [building_mat, map.flat_material, post_mat] + _neon_materials() + _wall_marks_material() + map.ghost_extras():  # sweep 2: + neon; W9: + the words on walls

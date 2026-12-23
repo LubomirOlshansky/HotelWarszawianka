@@ -1207,6 +1207,17 @@ func _check_looks() -> void:
 			_expect("Mruczelago keeps the factory paint", hero >= 0 and colours[hero].is_equal_approx(factory.paint), true)
 	Tiers.level = tier
 	Models.rich_road = Tiers.level >= Tiers.HIGH
+	# The filming body (--film-car, F 22 Dec 2026: videos only) never reaches a player: off, no car
+	# makes it; on, only the Bolonez wears it, over the game's own body, and gives it back.
+	_expect("no filming body without --film-car", Models.film_body, false)
+	car.set_model("bolonez")
+	_expect("the player's Bolonez has no filming body", car.get("_film") == null, true)
+	Models.film_body = true
+	car.set_model("bolonez")
+	_expect("--film-car: the filming body on", car.get("_film") != null and not (car.get("_body_mesh") as Node3D).visible, true)
+	car.set_model("hatch")
+	_expect("--film-car: only on the Bolonez", car.get("_film") == null and (car.get("_body_mesh") as Node3D).visible, true)
+	Models.film_body = false
 	car.set_model("tt")
 	_expect("the wing kept on the TT", bool(car.get("wing")), true)
 	car.set_model("bike")

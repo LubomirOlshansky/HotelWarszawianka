@@ -9788,6 +9788,33 @@ func _paved_over(r: Dictionary) -> bool:
 	return false
 
 
+## The stretches of a service lane under a landmark's own paving (landmarks.gd `lane_free`), as `hide`
+## runs. A cut end is drawn half a lane's width on (below), so each stretch starts and ends that much
+## inside the plan's edge.
+func _lane_hide(pts: PackedVector2Array, w: float) -> Array:
+	var out := []
+	for f: Array in _marks.lane_free:
+		if not (f[1] as Rect2).intersects(_marks._box_of([pts]).grow(0.1)):
+			continue
+		var from := -1.0
+		var s := 0.0
+		for i in pts.size() - 1:
+			var length := pts[i].distance_to(pts[i + 1])
+			var n := maxi(1, ceili(length / 0.5))
+			for k in n + (1 if i == pts.size() - 2 else 0):
+				var at := s + length * k / n
+				var inside := Geometry2D.is_point_in_polygon(pts[i].lerp(pts[i + 1], float(k) / n), f[0])
+				if inside and from < 0.0:
+					from = at
+				elif not inside and from >= 0.0:
+					out.append([from + (w * 0.5 if from > 0.0 else 0.0), at - w * 0.5])
+					from = -1.0
+			s += length
+		if from >= 0.0:
+			out.append([from + (w * 0.5 if from > 0.0 else 0.0), s])
+	return out.filter(func(h: Array) -> bool: return h[1] > h[0])
+
+
 func _build_roads(st) -> void:
 	_layer = L_ROAD
 	var keep := _drape_bias
@@ -9808,7 +9835,10 @@ func _build_roads(st) -> void:
 		_dk = int(r.get("dk", -1))
 		var full := _pts(r["p"])
 		var tapered: bool = r.has("wv")
-		for run in _visible_runs(full, r.get("hide", [])):
+		var hide: Array = r.get("hide", [])
+		if r["k"] == "service" and not _marks.lane_free.is_empty():
+			hide = hide + _lane_hide(full, w)
+		for run in _visible_runs(full, hide):
 			if tapered:
 				# Smooth roads (tools/road_smooth.py): a join's width step tapered over 20-30 m,
 				# one mitred band whose ends are as wide as the next way's, so the round patches
@@ -13989,6 +14019,15 @@ func _mark_crowns() -> void:
 				var was_lo := _crown[at]
 				_crown[at] = lo if was_lo == 0 else mini(was_lo, lo)
 				_crown[at + 1] = maxi(_crown[at + 1], hi)
+
+
+## Whether a tree crown hangs over the ground point (x, z), so its trunk may stand there: the prebuilt city
+## keeps no list of the trees, only this grid (pavement_scenes.gd keeps its stage off it).
+func crown_over(x: float, z: float) -> bool:
+	var i := floori((x - _roof_x0) / ROOF_CELL)
+	var j := floori((z - _roof_z0) / ROOF_CELL)
+	return i >= 0 and j >= 0 and i < _roof_nx and j < _roof_nz and not _crown.is_empty() \
+			and _crown[(j * _roof_nx + i) * 2] != 0
 
 
 ## Whether a tree crown fills the point (x, y, z) (the crown grid, `_mark_crowns`): its cell lies under
