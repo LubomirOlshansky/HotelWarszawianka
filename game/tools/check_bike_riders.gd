@@ -534,17 +534,17 @@ func _check_wreck_racers(traffic: Traffic) -> void:
 		d.v = 10.0
 		var past := -1.0
 		var gave := -1.0
-		var met := -1.0
+		var met := 0.0
 		var t0 := t
-		var racing := Traffic.racing_mode(d) or d.chase
 		while c.on and c.b_down and t - t0 < 10.0:
-			# When the racer is in the wreck's lane, behind it and within WRECK_GIVE m (the rule's
-			# trigger; a racer may also overtake in the next lane, which needs no give-way).
-			if met < 0.0 and w.reg >= 0 and traffic._lane_cars[w.reg].has(d) and d.ls < w.ls and w.ls - d.ls < Traffic.WRECK_GIVE:
-				met = t - t0
 			traffic.call("_process", 1.0 / 60.0)
 			bikes.step(1.0 / 60.0)
 			t += 1.0 / 60.0
+			# After the frame: still in the wreck's lane, behind it within WRECK_GIVE m, and the wreck
+			# still holds the lane (a racer may also have pulled into the next lane to overtake, CI
+			# 22 Dec, which needs no give-way).
+			if w.reg >= 0 and traffic._lane_cars[w.reg].has(d) and d.ls < w.ls and w.ls - d.ls < Traffic.WRECK_GIVE:
+				met += 1.0 / 60.0
 			if gave < 0.0 and w.reg < 0:
 				gave = t - t0
 			if d.edge != e or (not d.in_conn and d.ls > ws + 2.0):
@@ -553,8 +553,7 @@ func _check_wreck_racers(traffic: Traffic) -> void:
 		d.persistent = false
 		traffic.remove(d)
 		# The rule: the wreck leaves the lane as soon as the racer or chaser is within WRECK_GIVE m.
-		_expect(met >= 0.0, "7b: the %s never came up behind the wreck in its lane (lane %d, wreck lane %d, racing %s)" % [who, d.lane, w.lane, racing])
-		_expect(met < 0.0 or (gave >= 0.0 and gave - met < 0.5), "7b: the wreck kept its lane from a %s in it (met %.1f s, gave %.1f s, %.0f m)" % [who, met, gave, ws - (d.ls if d.edge == e else 0.0)])
+		_expect(met < 0.5, "7b: the wreck held its lane for %.1f s with a %s behind it in it (%.0f m)" % [met, who, ws - (d.ls if d.edge == e else 0.0)])
 		# A rival in racer mode drives on by itself; a chaser goes where the chase takes it (the
 		# player), so only its lane matters there and how long it took is noted, not asserted.
 		if who == "rival":
