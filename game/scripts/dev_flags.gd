@@ -62,7 +62,7 @@ var grade_sweep: Array = []
 ## --pitch= was given: the saved camera angle (Settings → Obraz) doesn't override it.
 var _flag_pitch := false
 ## --camview=N: the camera view for this run (follow_camera.gd VIEW_*: 0 classic, 1 top-down, 2 aerial,
-## 3 the rising chase, 4 the top that follows), over the saved one; -1 the saved one.
+## 3 the rising chase, 4 the top that follows, 5 behind, 6 inside, 7 high), over the saved one; -1 the saved one.
 var camera_view := -1
 var zone_cap_flag := -1
 ## --train=X,Z: a train put on the track nearest that point at the start (shots).
@@ -304,6 +304,14 @@ var crawl_group := ""
 var crawl_log := false
 ## THE TAPCZAN (tapczan.gd): --tapczan=0|in|taps|pong|drunk, --tapczan-log.
 var tapczan_flag := ""
+## The flying cow (cow_lift.gd): --cow=call (Sylwia rings), --cow=fly (taken, near the beach), --cow=carry (hooked on),
+## --cow=bar (over the bar), --cow=0 (none); --cow-log.
+var cow_flag := ""
+var cow_log := false
+## The late striker (striker_lift.gd): --striker=call (Halina rings), --striker=fly (taken, near the club), --striker=carry
+## (hooked on), --striker=pitch (over the stadium), --striker=late (the same after the kick-off), --striker=hold / dark (over it for a bench, with and without lamps), --striker=0 (none); --striker-log.
+var striker_flag := ""
+var striker_log := false
 ## Vipkac's questlines (vipkac_shop.gd, vipkac_drop.gd): --vipkac=shop|drop (met a second in),
 ## --vipkac=call (Klaudia rings at once), --vipkac=client (picked up, Pani Bożena rings at once), --vipkac=0
 ## (neither); --vipkac-log (the `vipkac_shop:` and `vipkac_drop:` lines).
@@ -1133,7 +1141,7 @@ func parse_with(args: PackedStringArray) -> void:
 		elif arg == "--no-ghost":
 			no_ghost = true
 		elif arg.begins_with("--camview="):
-			camera_view = clampi(int(arg.trim_prefix("--camview=")), 0, FollowCamera.VIEW_CABIN)
+			camera_view = clampi(int(arg.trim_prefix("--camview=")), 0, FollowCamera.VIEW_HIGH)
 		elif arg == "--topdown":
 			m.top_down = true
 		elif arg.begins_with("--tap="):
@@ -1289,6 +1297,14 @@ func parse_with(args: PackedStringArray) -> void:
 			crawl_log = true
 		elif arg.begins_with("--tapczan="):
 			tapczan_flag = arg.trim_prefix("--tapczan=")
+		elif arg.begins_with("--cow="):
+			cow_flag = arg.trim_prefix("--cow=")
+		elif arg == "--cow-log":
+			cow_log = true
+		elif arg.begins_with("--striker="):
+			striker_flag = arg.trim_prefix("--striker=")
+		elif arg == "--striker-log":
+			striker_log = true
 		elif arg.begins_with("--vipkac="):
 			vipkac_flag = arg.trim_prefix("--vipkac=")
 		elif arg == "--vipkac-log":

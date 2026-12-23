@@ -73,6 +73,7 @@ cornerrules          quick
 cost                 smoke
 couriers             quick
 courts               roads     slow
+cowlift              quick
 crashes              quick
 crawl                quick
 crawl-run            local     slow
@@ -177,6 +178,7 @@ mainline             quick
 map                  smoke
 maptrack             quick
 markers              quick
+mdmground            quick
 meet                 quick
 meshq1               quick
 meshq2               quick
@@ -297,6 +299,7 @@ signalbindings       quick
 sirenway             quick
 siteground           smoke
 sites                quick
+sling                quick
 smooth               quick
 softthings           smoke
 solids               smoke
@@ -320,6 +323,7 @@ streetdetails        quick
 streetmesh           roads
 streetpass           quick
 streets              roads
+strikerlift          quick
 stuckoffer           quick
 stuckspots           roads
 stuckspots-prebuilt  smoke     slow
