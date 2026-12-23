@@ -30,13 +30,15 @@ static var warm_view: SubViewport
 ## build goes on, seldom enough that the city is not drawn hundreds of times unseen.
 const WARM_EVERY_MS := 500
 static var _warm_at_ms := 0
-## A first launch only (`_first`): until main.gd calls `warm_look`, the warm-up draws through this
+## A first launch only (`_first`): until the build's last steps (`warm_look`), the warm-up draws through this
 ## camera, which stands AWAY m off the map and sees nothing. The engine asks its worker threads for the
 ## pipelines of every new surface when a view is about to be drawn, seen or not, but a surface that IS
 ## seen makes the frame wait for them: the first one stood still for 10 s on the Samsung A56's first
 ## launch while the build could have gone on beside the workers (4.6 s this way, 2026-12-23).
 const AWAY := 1.0e5
 static var _away: Camera3D
+## The step whose own frame is the first to draw the city itself: the last but one.
+const LOOK_AFTER := "build7"
 ## Nothing is compiled yet on this phone (`first_launch`, read as the build begins). With the pipelines
 ## kept, the empty view cost the same phone 5.5 s a launch, so later launches draw the city itself.
 static var _first := false
@@ -75,19 +77,57 @@ static var frames := 0
 static var waited_ms := 0
 
 
-## The engine's saved pipelines (Vulkan only; none on Metal, where the system keeps them), in bytes.
+## The engine's saved pipelines (Vulkan only; none on Metal, where the system keeps them), in bytes: what
+## the engine can load, so a file it turns away (`left_over`) counts as none.
 ## The engine writes them when they have grown by the project's `save_chunk_size_mb`, else only when the
 ## game quits, and a phone's app never quits, it is killed: at the engine's 3 MB the Samsung A56 built
 ## the same 68 in an 8.5 s frame on every launch (2026-12-22). project.godot sets 0.25 MB.
-static func kept_bytes() -> int:
+const PIPES_DIR := "user://vulkan"
+static func kept_bytes(dir: String = PIPES_DIR) -> int:
 	var total := 0
-	if not DirAccess.dir_exists_absolute("user://vulkan"):
-		return 0
-	for f in DirAccess.get_files_at("user://vulkan"):
-		var file := FileAccess.open("user://vulkan/" + f, FileAccess.READ)
-		if file != null:
+	for path: String in _pipe_files(dir):
+		var file := FileAccess.open(path, FileAccess.READ)
+		if file != null and left_over(file) == 0:
 			total += file.get_length()
 	return total
+
+
+static func _pipe_files(dir: String) -> PackedStringArray:
+	var out := PackedStringArray()
+	if DirAccess.dir_exists_absolute(dir):
+		for f: String in DirAccess.get_files_at(dir):
+			out.append(dir.path_join(f))
+	return out
+
+
+## The engine's own header in that file (4.7.2, rendering_device_driver_vulkan.h `PipelineCacheHeader`):
+## its size, and the mark it starts with; the length of the data follows the mark.
+const PIPES_HEADER := 48
+const PIPES_MAGIC := 869
+
+
+## Bytes at the end of a saved pipelines file that its header doesn't count. The engine asks the driver
+## for the size, then for the data; when a worker adds a pipeline in between, the data comes out shorter
+## than the file made for it, and the next launch turns the whole file away for that ("data_size" is not
+## the file's) and compiles everything again (the A56's second launch, 9.8 s in one frame, 2026-12-23).
+static func left_over(file: FileAccess) -> int:
+	if file.get_length() <= PIPES_HEADER:
+		return 0
+	file.seek(0)
+	if file.get_32() != PIPES_MAGIC:
+		return 0
+	return maxi(int(file.get_length()) - PIPES_HEADER - int(file.get_32()), 0)
+
+
+## Cut that end off, so the next launch can load the file: the header's length and hash are of the data
+## alone. A file the engine is just writing is shorter than its header says and is left as it is.
+static func mend_pipelines(dir: String = PIPES_DIR) -> void:
+	for path: String in _pipe_files(dir):
+		var file := FileAccess.open(path, FileAccess.READ_WRITE)
+		var extra := left_over(file) if file != null else 0
+		if extra > 0:
+			var err := file.resize(file.get_length() - extra)
+			print("pipelines: %d bytes too many in the saved file, cut off (%s)" % [extra, error_string(err)])
 
 
 ## Start the clock of a build under the title.
@@ -127,6 +167,8 @@ static func tick(what: String = "") -> void:
 ## A frame at the end of one of main.gd's own steps: always shown, and the hidden city is drawn in
 ## it, so each step ends with its parts seen.
 static func step(what: String) -> void:
+	if what == LOOK_AFTER:
+		warm_look()
 	await _frame(Engine.get_main_loop() as SceneTree, what, true)
 
 
@@ -158,6 +200,9 @@ static func gap_after(frame_ms: int) -> int:
 ## When the city was first shown (ticks; main.gd sets it as the title's view opens), until the next
 ## frame prints how long that frame took (moved from main.gd for its line band, #1434).
 static var launch_mark := -1
+## When the saved pipelines are looked over: once the title's last ones are written, and again once the
+## streets around the start have added theirs.
+const MEND_AFTER_S: Array[float] = [4.0, 60.0]
 static var _launch_frame_at := -1
 
 
@@ -176,6 +221,8 @@ static func launch_frame() -> void:
 			int(Performance.get_monitor(Performance.PIPELINE_COMPILATIONS_DRAW))])
 	print(pipelines_line("first city frame", _warm_pipes))
 	launch_mark = -1
+	for s: float in MEND_AFTER_S:
+		(Engine.get_main_loop() as SceneTree).create_timer(s).timeout.connect(mend_pipelines.bind(PIPES_DIR))
 
 
 ## Launch time PR 1 (2026-12-20, docs/changes/2026-12-20-keep-warmed-pipelines.md): the engine's

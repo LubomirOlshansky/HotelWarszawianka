@@ -980,8 +980,6 @@ var _load_ms: Array[int] = []
 func _load_mark(share: float) -> void:
 	var now := Time.get_ticks_msec()
 	_load_ms.append(now - _load_ms[0] - _load_ms.slice(1).reduce(func(a: int, b: int) -> int: return a + b, 0))
-	if share >= 0.99:
-		LoadYield.warm_look()  # nearly done: the hidden city is drawn for real from here
 	await _load_step(share)
 	_load_ms[0] += Time.get_ticks_msec() - now  # the frames shown don't count in the next step
 
@@ -997,13 +995,11 @@ func _load_step(share: float) -> void:
 	await LoadYield.step("build%d" % (i + 1))
 
 
-## The first-launch freeze (2026-12-07): the view was hidden under the title until the build was
-## done, so nothing of the city reached the GPU before it, and the first frame that drew it built
-## every shader pipeline at once (111 on a cold cache). On a fresh install of the iPhone 11 that was
-## one frame of 18.9 s, which TITLE_WAIT_MS can't cut short: no frame runs to check it. The second
-## launch took 2.4 s, from the pipeline cache the first one wrote. Now the hidden view draws
-## twice a second during the build (LoadYield asks for each draw), at WARM_SCALE of its size, so the
-## engine compiles each part's pipelines as the part is added, on its worker threads (ADR-0028); a test run (no title) builds in one go and draws nothing early, as before.
+## The first-launch freeze (2026-12-07, ADR-0028): the view was hidden under the title until the build
+## was done, so its first frame built every shader pipeline at once (18.9 s on a fresh iPhone 11). Now
+## the hidden view draws twice a second during the build (LoadYield asks for each draw), at WARM_SCALE
+## of its size, and the engine's workers compile each part's pipelines as the part is added. A test run
+## (no title) builds in one go and draws nothing early.
 const WARM_SCALE := 0.25
 
 

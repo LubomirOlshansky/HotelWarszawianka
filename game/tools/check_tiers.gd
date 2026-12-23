@@ -627,6 +627,8 @@ func _check_render_extras() -> void:
 	if light < 0 or hand < light or hand > build.find("_load_mark(0.26)"):
 		problems.append("render extras: main.gd _build_world does not set the launch's light before it hands the view to the warm-up")
 	_check_first_launch()
+	if not main_src.contains('LoadYield.step("build%d" % (i + 1))') or LoadYield.LOOK_AFTER != "build%d" % (Main.LOAD_MARKS.size() - 1):
+		problems.append("loading bar: the city is not drawn for real from the build's last but one step on (%s)" % LoadYield.LOOK_AFTER)
 	for ms: int in [0, 5, 17, 40, 200, 5000]:
 		var gap := LoadYield.gap_after(ms)
 		if gap < LoadYield.GAP_MS or gap > LoadYield.GAP_MAX_MS or (ms * LoadYield.WORK_SHARE < LoadYield.GAP_MAX_MS and gap < ms * LoadYield.WORK_SHARE):
@@ -652,6 +654,30 @@ func _check_first_launch() -> void:
 		LoadYield.warm_view = null
 		hidden.free()
 	LoadYield._first = false
+	# A saved pipelines file with bytes its header doesn't count is no file to the engine: it counts as
+	# none, and mending cuts it to what the engine takes. A whole, a half-written and a strange one stay.
+	var dir := "user://check_tiers_pipes"
+	DirAccess.make_dir_recursive_absolute(dir)
+	var path := dir.path_join("pipelines.cache")
+	for row: Array in [[869, 100, 0, 148, 148], [869, 100, 37, 0, 148], [869, 100, -60, 88, 88], [7, 100, 37, 185, 185]]:
+		var file := FileAccess.open(path, FileAccess.WRITE)
+		file.store_32(row[0])
+		file.store_32(row[1])
+		file.store_buffer(_zeros(LoadYield.PIPES_HEADER - 8 + int(row[1]) + int(row[2])))
+		file.close()
+		var before := LoadYield.kept_bytes(dir)
+		LoadYield.mend_pipelines(dir)
+		var after := LoadYield.kept_bytes(dir)
+		if before != row[3] or after != row[4]:
+			problems.append("loading bar: a saved pipelines file %s counts %d bytes, %d once mended" % [row, before, after])
+	DirAccess.remove_absolute(path)
+	DirAccess.remove_absolute(dir)
+
+
+func _zeros(n: int) -> PackedByteArray:
+	var out := PackedByteArray()
+	out.resize(n)
+	return out
 
 
 func _gd_files(dir: String, out: Array[String]) -> void:

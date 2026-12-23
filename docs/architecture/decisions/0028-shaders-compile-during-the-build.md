@@ -74,3 +74,6 @@ Chosen against:
   the same, and no frame waits for them. Dropped in the cloud on 12-21 (lavapipe compiles at the draw),
   measured on the A56: longest frame 10.3 s to 4.7 s, city built 4.5 s sooner; on every launch it cost
   5.5 s with the pipelines kept, so later launches and Metal draw the city as before.
+- 2026-12-23: compiling beside the build made the engine save its pipelines while workers added more, and
+  such a file has bytes its header doesn't count, so the next start turned it away (A56: the 9.8 s frame
+  came back on launch 2). `mend_pipelines` cuts them off 4 and 60 s after the city is first shown.
