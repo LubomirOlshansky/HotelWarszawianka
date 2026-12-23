@@ -289,7 +289,9 @@ const TOTAL := 43589
 ## else moves (per class against main b05e2c1): 42971 → 43555, `--record`; CI's fresh bake compares the paths.
 ## 2026-12-22 Smolna 10 rebuilt (#1867): four overlapping rectangles (16 edges) became one slab and its shop
 ## (4 + 4 edges), two faces an edge: 43555 → 43539, `--record`, the runtime and the baked sectors the same.
-const TOTAL_TYPED := 43539
+## 2026-12-23 the kebab shop room under Dom Towarowy Centrum's overhang (map_builder.gd `_solid_front_unit`) in
+## (-2, 0): four walls of two faces: 43539 → 43547, `--record`; CI's fresh bake compares the paths.
+const TOTAL_TYPED := 43547
 
 var problems: Array[String] = []
 var verbose := false

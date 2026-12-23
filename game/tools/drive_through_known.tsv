@@ -166,6 +166,7 @@
 -6,2	-2747	1107	-2750	1104	-2746	1110	7	14	13	54	city	todo
 -6,2	-2745	1387	-2748	1386	-2743	1389	5	9	0	14	blk_28510785	todo
 -6,2	-2744	1092	-2816	1065	-2674	1120	152	159	159	68	city	todo
+-6,2	-2712	1523	-2714	1521	-2712	1525	4	5	2	15	blk_28511290	a kebab shop's window ledge, food photos and stand-up table: small furniture, the wall behind stops the car
 -6,2	-2561	1303	-2563	1301	-2560	1306	5	6	6	6	city	todo
 -5,-6	-2502	-2596	-2503	-2614	-2498	-2580	34	38	38	13	city	todo
 -5,-6	-2159	-2754	-2165	-2760	-2155	-2754	11	20	0	194	city	todo
@@ -403,6 +404,7 @@
 -4,0	-1979	328	-1988	314	-1975	342	30	40	40	90	zelazna	todo
 -4,0	-1966	370	-1968	368	-1966	371	3	3	0	7	zelazna	todo
 -4,0	-1963	295	-1971	293	-1956	304	18	26	26	46	zelazna	todo
+-4,0	-1733	22	-1735	20	-1733	24	4	7	4	20	pf_b4477	a kebab shop's window ledge, food photos and stand-up table: small furniture, the wall behind stops the car
 -4,0	-1664	460	-1665	455	-1662	465	10	12	0	48	city	todo
 -4,0	-1641	426	-1645	422	-1639	430	10	11	11	17	city	todo
 -4,0	-1602	330	-1604	329	-1601	331	3	3	0	41	mercure_centrum	todo
@@ -510,6 +512,7 @@
 -3,-2	-1214	-514	-1218	-517	-1212	-512	7	8	8	4	city	todo
 -3,-2	-1092	-518	-1097	-521	-1088	-517	9	20	0	5	cyfryzacja	todo
 -3,-2	-1060	-1012	-1067	-1015	-1055	-1009	13	12	0	54	pf_b814	todo
+-3,-1	-1417	-40	-1419	-41	-1416	-40	3	3	1	27	pf_b8233	a kebab shop's window ledge, food photos and stand-up table: small furniture, the wall behind stops the car
 -3,-1	-1415	-176	-1436	-177	-1396	-170	40	58	1	0	plac_grzybowski	todo
 -3,-1	-1404	-510	-1405	-512	-1402	-510	3	4	0	22	city	todo
 -3,-1	-1349	-244	-1356	-248	-1345	-242	12	21	0	2	prozna	todo
@@ -536,6 +539,7 @@
 -3,-1	-1069	-273	-1073	-275	-1067	-272	6	6	6	9	pf_b11592	todo
 -3,-1	-1061	-276	-1063	-278	-1059	-276	4	4	4	10	pf_b11592	todo
 -3,0	-1495	52	-1497	51	-1495	54	3	4	4	24	wcf	todo
+-3,0	-1481	360	-1483	359	-1480	361	3	4	2	7	tarasy	a kebab shop's window ledge, food photos and stand-up table: small furniture, the wall behind stops the car
 -3,0	-1469	354	-1476	352	-1464	357	13	17	17	0	tarasy	todo
 -3,0	-1453	230	-1456	225	-1451	235	11	16	16	2	blk_30611696	todo
 -3,0	-1448	241	-1451	236	-1447	246	10	10	10	4	blk_30611696	todo
@@ -922,6 +926,7 @@
 -2,1	-782	808	-789	806	-777	819	17	36	36	23	pf_30241272	todo
 -2,1	-749	713	-756	696	-742	731	37	39	39	5	city	todo
 -2,1	-726	869	-735	863	-718	873	19	31	31	8	pf_b1567	todo
+-2,1	-692	928	-694	927	-692	930	3	5	2	18	pf_b5508	a kebab shop's window ledge, food photos and stand-up table: small furniture, the wall behind stops the car
 -2,1	-678	562	-681	557	-677	567	10	13	1	8	cparking	todo
 -2,1	-550	767	-551	766	-549	769	3	3	3	12	pf_b448	todo
 -2,1	-519	587	-522	586	-518	589	5	7	7	7	city	todo
@@ -984,10 +989,10 @@
 -1,-3	-79	-1082	-82	-1085	-78	-1080	6	10	10	56	artes_liberales	todo
 -1,-3	-69	-1086	-73	-1089	-66	-1085	8	14	7	72	artes_liberales	todo
 -1,-3	-61	-1090	-63	-1093	-61	-1088	5	6	6	84	artes_liberales	todo
--1,-2	-491	-1015	-495	-1024	-487	-1007	18	17	17	163	prezydencki	todo
 -1,-2	-480	-669	-490	-689	-472	-651	42	49	0	16	uruski	todo
 -1,-2	-459	-547	-461	-550	-459	-545	5	6	6	8	sw_krzyz	todo
 -1,-2	-449	-514	-451	-517	-449	-513	4	6	1	10	bulwary_pomosty	todo
+-1,-2	-428	-532	-430	-536	-427	-529	7	7	4	16	pf_b7023	a kebab shop's window ledge, food photos and stand-up table: small furniture, the wall behind stops the car
 -1,-2	-365	-974	-367	-976	-365	-973	3	3	0	11	bulwary_pomosty	todo
 -1,-2	-363	-813	-365	-815	-362	-812	4	6	6	127	auditorium_maximum	todo
 -1,-2	-358	-614	-360	-618	-357	-612	6	6	6	129	uw_pomuzealny	todo
@@ -1039,6 +1044,7 @@
 -1,-1	-17	-283	-20	-286	-16	-282	5	7	3	26	city	todo
 -1,0	-465	327	-493	318	-438	337	58	60	44	5	cedet	todo
 -1,0	-296	280	-312	276	-282	286	31	37	21	4	bgk	todo
+-1,0	-280	175	-282	174	-280	177	3	3	0	10	kossakowski	a kebab shop's window ledge, food photos and stand-up table: small furniture, the wall behind stops the car
 -1,0	-275	413	-277	412	-274	415	4	3	3	18	pf_b481	todo
 -1,0	-273	398	-275	398	-272	399	3	3	0	11	pf_b481	todo
 -1,0	-271	272	-279	269	-262	275	18	17	17	5	city	todo
@@ -1442,6 +1448,7 @@
 1,-6	574	-2563	571	-2568	577	-2560	10	10	10	4	m16	todo
 1,-6	707	-2698	705	-2701	709	-2697	5	4	4	21	city	todo
 1,-6	712	-2627	693	-2656	733	-2600	68	76	76	3	city	todo
+1,-6	785	-2623	785	-2625	787	-2622	3	3	3	14	inzynierska_west_listopada	a kebab shop's window ledge, food photos and stand-up table: small furniture, the wall behind stops the car
 1,-5	580	-2554	577	-2560	584	-2550	12	13	13	5	targowa_west_83	todo
 1,-5	615	-2300	614	-2303	617	-2299	5	7	6	82	sobor_magdaleny	todo
 1,-5	615	-2290	612	-2296	618	-2286	11	14	0	62	sobor_magdaleny	todo
@@ -1859,7 +1866,6 @@
 3,-5	2010	-2464	1998	-2471	2024	-2457	29	33	33	64	kaweczynska_depot_front	todo
 3,-5	2012	-2061	2009	-2063	2016	-2059	8	7	0	108	city	todo
 3,-5	2020	-2064	2017	-2067	2024	-2063	8	7	0	103	city	todo
-3,-5	2036	-2405	2014	-2431	2048	-2377	63	132	132	147	kaweczynska_depot_front	todo
 3,-4	1539	-1704	1538	-1706	1541	-1704	3	3	0	183	city	todo
 3,-4	1570	-1732	1568	-1734	1573	-1731	5	5	0	512	city	todo
 3,-4	1672	-1772	1670	-1773	1675	-1771	5	5	0	371	city	todo

@@ -16460,7 +16460,8 @@ func _build_props() -> void:
 ## whole city), built by front_kit.gd on the wall the table measured (tools/chain_stores.py + front_walls.gd:
 ## `proud` m off the outline, the sign at the host's glass top or on an arcade's outer face) into one
 ## mesh, no sun shadow: +1 draw item in a sector with a store. Both city paths run this; the prebuilt
-## sectors save it. Nothing solid: the fronts stand on their host's wall.
+## sectors save it. The fronts stand on their host's wall and need no collider; a `unit` (a shop room
+## built out under the host's overhang) is a mass of its own and gets one.
 func _build_chain_fronts() -> void:
 	if _chain_stores.is_empty():
 		return
@@ -16485,6 +16486,8 @@ func _build_chain_fronts() -> void:
 		var xf := Transform3D(Basis(x, Vector3.UP, n), Vector3(base.x, y, base.y) + n * 0.02)
 		var fit: Dictionary = r["fit"]
 		FrontKit.add_chain_front(st, xf, str(r["chain"]), a.distance_to(b), fit)
+		if float(fit.get("unit", 0.0)) > 0.0:
+			_solid_front_unit(xf, a.distance_to(b), float(fit["unit"]))
 		count += 1
 	if count == 0:
 		return
@@ -16494,6 +16497,18 @@ func _build_chain_fronts() -> void:
 	mi.material_override = _shared["chain_front"]
 	mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	_out.add_child(mi)
+
+
+## The four walls of a front's shop room (front_kit.gd `unit`), `w` wide and `deep` back from the glass.
+func _solid_front_unit(xf: Transform3D, w: float, deep: float) -> void:
+	var foot := [Vector3(-w * 0.5, 0.0, 0.0), Vector3(w * 0.5, 0.0, 0.0), Vector3(w * 0.5, 0.0, -deep), Vector3(-w * 0.5, 0.0, -deep)]
+	var tall := 4.0
+	for i in 4:
+		var p: Vector3 = xf * (foot[i] as Vector3)
+		var q: Vector3 = xf * (foot[(i + 1) % 4] as Vector3)
+		var low := Vector3.DOWN
+		var high := Vector3.UP * tall
+		_solid(&"building", [p + low, q + low, q + high, p + low, q + high, p + high], {"h": tall})
 
 
 ## The store table, on the main thread at setup (the catalogue too: chain_catalogue.gd reads
