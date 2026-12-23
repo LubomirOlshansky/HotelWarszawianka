@@ -100,12 +100,23 @@ func _check_glass_transport() -> PackedStringArray:
 	var baked_mat := loaded.mesh.surface_get_material(0) as ShaderMaterial
 	var forced := GpuQuirks.forced
 	GpuQuirks.forced = true
-	GpuQuirks.apply_prebuilt_building_shader(baked_mat)
+	GpuQuirks.apply_building_shader(baked_mat)
 	GpuQuirks.forced = forced
 	var baked := loaded.mesh.surface_get_arrays(0)
 	var swapped := baked_mat.shader.code.contains(GpuQuirks.BUILDING_LITE_MODE)
 	var lite_uniforms := baked_mat.shader.get_shader_uniform_list()
+	# Low's plain copy compiles too, with every input but the switches it turns into constants, and a
+	# level change brings the full shader back.
+	GpuQuirks.apply_building_shader(material, true)
+	var plain_names := material.shader.get_shader_uniform_list().map(func(u: Dictionary) -> String: return u.name)
+	var want_names := full_uniforms.map(func(u: Dictionary) -> String: return u.name).filter(
+			func(n: String) -> bool: return n not in ["lived_in", "clutter"])
+	GpuQuirks.apply_building_shader(material, false)
 	loaded.free()
+	if plain_names != want_names:
+		return ["plain building shader did not compile with the full shader's other material inputs"]
+	if material.shader != GpuQuirks.building_shader():
+		return ["the full building shader did not come back after the plain one"]
 	if lite_uniforms != full_uniforms:
 		return ["lite building shader did not compile with the full shader's material inputs"]
 	if not swapped or baked != arrays or not _glass_ids_match(baked):

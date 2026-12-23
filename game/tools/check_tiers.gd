@@ -474,6 +474,15 @@ func _check_glass_mode() -> void:
 		var want: int = 0 if GpuQuirks.lite() else expected[quality]
 		if Tiers.glass_mode(quality) != want:
 			problems.append("wrong glass_mode at %s" % Tiers.NAMES[quality])
+	# Low takes the walls' plain shader, and only a level with nothing extra on them may.
+	for quality in expected.size():
+		if Tiers.plain_walls(quality) != (quality == Tiers.LOW):
+			problems.append("wrong plain_walls at %s" % Tiers.NAMES[quality])
+	Tiers.overrides = {"lived_in": true}
+	if Tiers.plain_walls(Tiers.LOW):
+		problems.append("the plain walls' shader was picked with the rooms switched on")
+	if main_src.count("Tiers.plain_walls(quality)") < 3:
+		problems.append("main.gd must pick the walls' shader by level at launch, on the prebuilt city and in _set_quality")
 	Tiers.overrides = {"glass_mode": 2}
 	if Tiers.glass_mode(Tiers.LOW) != 0:
 		problems.append("an override enabled profile glass at Low")

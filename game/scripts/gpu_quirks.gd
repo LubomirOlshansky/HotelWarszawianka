@@ -16,10 +16,18 @@ const BUILDING := "res://shaders/building.gdshader"
 ## The line the lite copy changes (building.gdshader's first render_mode); the check asserts it.
 const BUILDING_MODE := "render_mode cull_disabled;"
 const BUILDING_LITE_MODE := "render_mode cull_disabled, specular_disabled;"
+## The plain copy (A56 at Low, 2026-12-23: the rooms' code cost about 0.7 ms of GPU with the rooms
+## switched off): on a level that has none of these (tiers.gd plain_walls, Low) each switch is the
+## constant it would have been set to, so the driver drops the code behind it. Same picture.
+const BUILDING_PLAIN := {
+	"global uniform int glass_mode;": "const int glass_mode = 0;",
+	"uniform float lived_in = 0.0;": "const float lived_in = 0.0;",
+	"uniform float clutter = 1.0;": "const float clutter = 0.0;",
+}
 
 static var forced := false   ## --lite-shaders: the lite copies on any GPU (Mac shots of the look)
 static var _lite := -1
-static var _building: Shader
+static var _buildings := {}   ## the made copies: Vector2i(lite, plain) -> Shader
 
 
 ## Whether this GPU needs the lite shaders: an Adreno numbered below 700 (5xx and 6xx share the
@@ -49,23 +57,38 @@ static func is_old_adreno(adapter: String) -> bool:
 	return m != null and int(m.get_string(1)) < 7
 
 
-## The buildings' shader for this GPU: building.gdshader, or its lite copy (made once from the
-## same code, so the two never drift apart).
-## The prebuilt city's baked material keeps its surfaces; only its shader follows the adapter
-## (the lite copy on the GPUs that need it). main.gd calls this when it opens the streamed city.
-static func apply_prebuilt_building_shader(material: ShaderMaterial) -> void:
-	if lite() and material.shader != null and material.shader.resource_path == BUILDING:
-		material.shader = building_shader()
-
-
-static func building_shader() -> Shader:
+## The buildings' shader for this GPU and level: building.gdshader, or a copy made once from the same
+## code, so they never drift apart: lite (old Adreno), plain (see BUILDING_PLAIN), or both.
+static func building_shader(plain := false) -> Shader:
 	var full := load(BUILDING) as Shader
-	if not lite():
+	if not lite() and not plain:
 		return full
-	if _building == null:
-		_building = Shader.new()
-		_building.code = lite_code(full.code)
-	return _building
+	var key := Vector2i(int(lite()), int(plain))
+	if not _buildings.has(key):
+		var code := lite_code(full.code) if lite() else full.code
+		var made := Shader.new()
+		made.code = plain_code(code) if plain else code
+		_buildings[key] = made
+	return _buildings[key]
+
+
+## Give the city's walls their shader for the level, at launch, on the prebuilt city's baked material
+## and when the level changes (main.gd). A material with another shader (the solo looks) is left alone.
+static func apply_building_shader(material: ShaderMaterial, plain := false) -> void:
+	if material == null or material.shader == null:
+		return
+	if material.shader.resource_path != BUILDING and not _buildings.values().has(material.shader):
+		return
+	var want := building_shader(plain)
+	if material.shader != want:
+		material.shader = want
+
+
+## The switches of BUILDING_PLAIN as constants. The lite copy has no glass_mode left to replace.
+static func plain_code(code: String) -> String:
+	for line: String in BUILDING_PLAIN:
+		code = code.replace(line, BUILDING_PLAIN[line])
+	return code
 
 
 ## Keep the lite render mode and strip the full-only glass blocks before shader compilation.

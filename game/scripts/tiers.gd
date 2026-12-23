@@ -217,6 +217,12 @@ static func glass_mode(quality: int) -> int:
 	return clampi(int(value(quality, "glass_mode")), 0, 2)
 
 
+## Whether a level draws its walls with nothing extra (no profile glass, rooms or clutter): then the
+## buildings take the plain copy of their shader (gpu_quirks.gd BUILDING_PLAIN).
+static func plain_walls(quality: int) -> bool:
+	return glass_mode(quality) == 0 and not value(quality, "lived_in", false) and not value(quality, "house_clutter", true)
+
+
 ## The --gfx= flag's text, "key=value,key=value", as overrides: true/false/on/off as bools,
 ## numbers as int or float, msaa as 0/2/4/8 (Viewport.MSAA_*), soft as 0 (hard) to 5
 ## (RenderingServer.SHADOW_QUALITY_*), aniso as 0/2/4/8/16. --gfx=pcf=on trials
