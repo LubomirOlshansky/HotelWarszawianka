@@ -6394,6 +6394,7 @@ Command-line options (after `--`). They are parsed in `game/scripts/dev_flags.gd
 | `--crash=delivery` / `--crash=sober` (also `KIND,X,Z`) | crash scenes: a courier's van on its hazards / a sobriety check ahead now (the check at any hour) |
 | `--crash=minor_crash` (also `minor_crash,X,Z`) | Requests a small collision with two hatchbacks and three pavement figures at a permitted spot. |
 | `--crash=parcels` (also `parcels,X,Z`) | crash scenes: the parcel avalanche (`pavement_scenes.gd`) on the nearest free pavement within 30 m of X,Z, or of a point 45 m ahead, on any class of street. |
+| `--crash=scooter_stop` / `--crash=clamp` (also `KIND,X,Z`) | crash scenes: two officers stop a scooter rider / a city guard clamps a car, beside the kerb, placed as `parcels` is. |
 | `--ambulance=now` / `--ambulance=fire` / `--ambulance=on` / `--ambulance=0` | road life (`road_life.gd`): an ambulance on a call starts 2 s in, 40-60 m behind the car (it may be in view); `fire`: the same with every run a fire engine; `on`: the 2.5-5 minute timer in a test run too (it runs in a normal launch only); `0`: none |
 | `--road-log` | road life: print `road:` lines: each ambulance (lane, hospital, distance), in its way, blocking, thanks, hits, its end; each "Zielone!" honk |
 | `--boat-race`, `--boat-race=call` | boat race (`boat_race.gd`): Szymek rings now, whatever the time |

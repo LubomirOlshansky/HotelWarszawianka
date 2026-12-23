@@ -67,6 +67,7 @@ extends Node
 ## **Beside the kerb** (docs/design/eventful-drives.md, pack 1 step 2): kinds that need no lane, played by
 ## pavement_scenes.gd, so a one-lane street can have one. "parcels" (PARCELS_SHARE of the small ones, in the
 ## couriers' hours): a courier's stack goes over and its boxes roll into the gutter for the cars to scatter.
+## "scooter_stop": two officers stop a Kukuryźnik on the pavement. "clamp": a city guard clamps a car left on it.
 
 const RouteAhead := preload("res://scripts/route_ahead.gd")
 const TargetRoute := preload("res://scripts/target_route.gd")
@@ -195,6 +196,8 @@ const PASSED_DISTANCE := 65.0
 const UNSEEN_RETRY := Vector2(3.0, 6.0)
 const MINOR_SHARE := 0.25
 const PARCELS_SHARE := 0.25
+const SCOOTER_STOP_SHARE := 0.25
+const CLAMP_SHARE := 0.25
 const MINOR_SPAN := 15.0
 const MINOR_ROOM := 22.0
 const MINOR_LANE_WIDTH := 2.6
@@ -274,14 +277,23 @@ var _hail_rng := RandomNumberGenerator.new()
 var delivery_share := DELIVERY_SHARE
 var minor_share := MINOR_SHARE
 var parcels_share := PARCELS_SHARE
+var scooter_stop_share := SCOOTER_STOP_SHARE
+var clamp_share := CLAMP_SHARE
 ## The kinds beside the kerb (pavement_scenes.gd); main.gd gives it the soft things and the crowds.
 var pavement := Pavement.new()
+## The kinds beside the kerb still to be tried where the street has no room for another one.
+var _beside: Array[String] = []
 ## Which of Pavement.SLIDES the search for a place beside the kerb tries this tick.
 var _slide := 0
 ## Whether the driver sees the courier, asked every LOOK_EVERY s (it walks the roof grid to the camera).
 const LOOK_EVERY := 0.1
 var _look_t := 0.0
 var _in_sight := false
+## The scene beside the kerb is in the picture or about to be (within VIEW_ROOM m of height), and the time
+## since it was last posed.
+const VIEW_ROOM := 6.0
+var _near_view := true
+var _unplayed := 0.0
 var sober_share := SOBER_SHARE
 var wallet: Node
 var hour: Callable
@@ -310,9 +322,9 @@ var spent_usec := 0
 
 
 ## The kinds a test flag may ask for (--crash=KIND, --crash=KIND,X,Z).
-const KINDS := ["taxi", "tow", "delivery", "sober", "minor_crash", "parcels"]
+const KINDS := ["taxi", "tow", "delivery", "sober", "minor_crash", "parcels", "scooter_stop", "clamp"]
 const IMPORTANT_ROLES := {"crash": ["hitter", "hit"], "crash_tow": ["hitter", "hit"],
-		"minor_crash": ["hitter", "hit"], "taxi": ["police", "taxi"], "tow": ["car", "tow"], "delivery": ["van"], "sober": ["checked", "police"], "parcels": []}
+		"minor_crash": ["hitter", "hit"], "taxi": ["police", "taxi"], "tow": ["car", "tow"], "delivery": ["van"], "sober": ["checked", "police"], "parcels": [], "scooter_stop": [], "clamp": []}
 
 
 ## Copies what it needs from the ctx (game_ctx.gd), as road_life.gd does: the traffic and its
@@ -338,6 +350,8 @@ func install(ctx) -> void:
 	vehicle = ctx.vehicle
 	pavement.graph = graph
 	pavement.map = map
+	if sfx != null:
+		pavement.cue = func(n: String, at: Vector3) -> void: sfx.play_at(n, at)
 	var f = ctx.flags
 	if f != null:
 		_sample_seed = f.street_seed
@@ -921,20 +935,28 @@ static func sober_layout(g: LaneGraph, spot: Dictionary) -> Dictionary:
 	return {"cars": cars, "people": people, "mid": g.point_at(e, s0 + AT_SOBER_CAR, lo), "wave": w}
 
 
-## The scene beside the kerb, every frame. Its first words after the stack goes come at once.
+## The scene beside the kerb, every frame. Its first words after the turn come at once.
 func _pavement_step(dt: float) -> void:
 	var v: Array = vehicle.call() if vehicle.is_valid() else [Vector3.INF, 0.0, false]
 	var player: Vector3 = v[0]
 	var before := pavement.beat
+	_unplayed += dt
+	if _unplayed < LOOK_EVERY and not _near_view:
+		return  # nobody can see it: a few poses a second will do
+	dt = _unplayed
+	_unplayed = 0.0
 	_look_t -= dt
 	if _look_t <= 0.0:
 		_look_t = LOOK_EVERY
-		_in_sight = not bool(v[2]) and _courier_visible(player)
+		_near_view = traffic.on_screen(pavement.lead(), VIEW_ROOM)
+		_in_sight = _near_view and not bool(v[2]) and _lead_visible(player)
 	pavement.animate(dt, player, float(v[1]) / 3.6, _in_sight)
-	scene["people"][0][0] = pavement.courier()
-	if pavement.beat != before and pavement.beat == Pavement.Beat.SPILT:
+	for i in scene["people"].size():
+		scene["people"][i][0] = pavement.figure(i)
+	if pavement.beat != before and pavement.beat == Pavement.Beat.AFTER:
 		scene["talk"] = 0.0
-		_log("the parcels go over")
+		scene["turn"] = 0
+		_log("%s: the turn" % scene["kind"])
 
 
 ## Where the abandoned car is on its way onto the laweta at `tow` (its position and yaw), `f`
@@ -969,8 +991,8 @@ static func people_of(kind: String) -> Array:
 			return MINOR_PEOPLE
 		"sober":
 			return SOBER_PEOPLE
-		"parcels":
-			return Pavement.PEOPLE
+		"parcels", "scooter_stop", "clamp":
+			return Pavement.CAST[kind]["people"]
 		"crash_tow":
 			var out := PEOPLE.duplicate()
 			out[3] = TOW_PEOPLE[0]
@@ -1022,19 +1044,33 @@ func _due_kind(major: bool) -> String:
 	return picked
 
 
-## The street had no room for the small kind `tried`. After one that needs a second lane, a kind beside the
-## kerb is next, so a side street doesn't wait for the draw; after that one, "": draw again.
+## The street had no room for the small kind `tried`. After one that needs a second lane the kinds beside the
+## kerb are next, in a drawn order, so a side street doesn't wait for the draw; after the last, "": draw again.
 func _kind_without_a_lane(tried: String) -> String:
 	var shares := _small_shares()
-	for kind: String in Pavement.KINDS:
-		if tried not in Pavement.KINDS and shares[kind] > 0.0 and _recency.rested(_exposure_family(kind)):
+	if tried not in Pavement.KINDS:
+		_beside.assign(Pavement.KINDS)
+		for i in range(_beside.size() - 1, 0, -1):
+			var j := _rng.randi() % (i + 1)
+			var held := _beside[i]
+			_beside[i] = _beside[j]
+			_beside[j] = held
+	_beside.erase(tried)
+	while not _beside.is_empty():
+		var kind: String = _beside.pop_back()
+		if shares[kind] > 0.0 and _recency.rested(_exposure_family(kind)):
 			return kind
 	return ""
 
 
 func _small_shares() -> Dictionary:
-	var by_day := Pavement.open(float(hour.call()) if hour.is_valid() else 12.0)
-	return {"delivery": delivery_share, "minor_crash": minor_share, "parcels": parcels_share if by_day and pavement.usable() else 0.0}
+	var now := float(hour.call()) if hour.is_valid() else 12.0
+	var shares := {"delivery": delivery_share, "minor_crash": minor_share, "parcels": parcels_share,
+			"scooter_stop": scooter_stop_share, "clamp": clamp_share}
+	for kind: String in Pavement.KINDS:
+		if not Pavement.open(kind, now) or not pavement.usable():
+			shares[kind] = 0.0
+	return shares
 
 
 func _start_exposure(kind: String) -> void:
@@ -1070,7 +1106,7 @@ func place(from: Vector2, heading: Vector2, near: bool, at := Vector2.INF, kind 
 func _select_spot(from: Vector2, heading: Vector2, near: bool, at: Vector2, kind: String,
 		candidates: Array, use_ahead: bool) -> Dictionary:
 	if kind in Pavement.KINDS:
-		return _pavement_spot(from, near, at, candidates, use_ahead)
+		return _pavement_spot(kind, from, near, at, candidates, use_ahead)
 	var span := scene_span(kind)
 	for i in (candidates.size() if use_ahead else 1):
 		var spot := {}
@@ -1103,7 +1139,7 @@ func _select_spot(from: Vector2, heading: Vector2, near: bool, at: Vector2, kind
 
 
 ## A place beside the kerb: on the way ahead, or for a test by `at` (or the first one 30-90 m from `from`).
-func _pavement_spot(from: Vector2, near: bool, at: Vector2, candidates: Array, use_ahead: bool) -> Dictionary:
+func _pavement_spot(kind: String, from: Vector2, near: bool, at: Vector2, candidates: Array, use_ahead: bool) -> Dictionary:
 	var tries: Array = candidates
 	if not use_ahead:
 		tries = []
@@ -1125,7 +1161,7 @@ func _pavement_spot(from: Vector2, near: bool, at: Vector2, candidates: Array, u
 		var s := float(candidate["s"]) + (Pavement.SLIDES[_slide] if use_ahead else 0.0)
 		if s > graph.e_s1[e] - Pavement.END_ROOM:
 			continue
-		var lay := pavement.find(e, s)
+		var lay := pavement.find(e, s, kind)
 		if lay.is_empty() or not (near or _hidden(lay)) or (use_ahead and not _off_entrances(lay["people"][0][0])):
 			continue
 		return {"e": e, "lane": graph.e_lanes[e] - 1, "s0": s - Pavement.ALONG, "span": Pavement.ALONG * 2.0, "lay": lay,
@@ -1192,11 +1228,9 @@ func _place_prepared(spot: Dictionary, from: Vector2, kind: String) -> bool:
 	var important: Array = []
 	var roles: Array = IMPORTANT_ROLES[kind]
 	var paints: Array = Models.TRAFFIC[0][0]["paint"]
-	if kind in Pavement.KINDS:
-		pavement.place(lay, _rng.randi())
-		_in_sight = false
 	var at_s: Dictionary = {"police": AT_TAXI_POLICE, "taxi": AT_TAXI, "car": AT_TOW_CAR, "tow": AT_TOW,
-			"hitter": AT_HITTER, "hit": AT_HIT, "ambulance": AT_AMBULANCE, "van": AT_VAN, "checked": AT_SOBER_CAR}
+			"hitter": AT_HITTER, "hit": AT_HIT, "ambulance": AT_AMBULANCE, "van": AT_VAN, "checked": AT_SOBER_CAR,
+			"clamped": Pavement.ALONG}
 	at_s["police"] = AT_TAXI_POLICE if kind == "taxi" else AT_SOBER_POLICE if kind == "sober" else AT_POLICE
 	if kind == "crash_tow":
 		at_s["tow"] = AT_WRECK_TOW
@@ -1224,6 +1258,11 @@ func _place_prepared(spot: Dictionary, from: Vector2, kind: String) -> bool:
 			d = traffic.add_parked_car(e, s, c[1], c[2], lane, shape, Color(vp[_rng.randi() % vp.size()]), 2)
 			if d != null:
 				d.hazard = true
+		elif c[0] == "clamped":
+			# On the pavement: out of every lane again, so the street drives past it.
+			d = traffic.add_parked_car(e, s, c[1], c[2], lane, Pavement.CAR_SHAPE, Color(paints[_rng.randi() % paints.size()]))
+			if d != null:
+				traffic.park(d, e, s, c[1], c[2])
 		elif c[0] == "checked":
 			d = traffic.add_parked_car(e, s, c[1], c[2], lane, _rng.randi() % WRECK_SHAPES, Color(paints[_rng.randi() % paints.size()]))
 		elif c[0] == "hit" and kind == "crash_tow":
@@ -1252,12 +1291,18 @@ func _place_prepared(spot: Dictionary, from: Vector2, kind: String) -> bool:
 		if d != null:
 			drivers.append(d)
 	var who := people_of(kind)
+	if kind in Pavement.KINDS:
+		var back: Vector3 = traffic.cam.global_basis.z
+		pavement.place(lay, _rng.randi(), Vector2(back.x, back.z))
+		_in_sight = false
+		for i in who.size():
+			lay["people"][i][0] = pavement.figure(i)
 	var load_car = null
 	var tow_truck = null
 	if kind in ["tow", "crash_tow"]:
 		load_car = drivers[0] if kind == "tow" else drivers[drivers.size() - 2]
 		tow_truck = drivers[drivers.size() - 1]
-	if walkers != null:
+	if walkers != null and kind not in Pavement.KINDS:
 		for i in who.size():
 			var p: Vector3 = lay["people"][i][0]
 			p.y = map.ground_height(p.x, p.z) if map != null else 0.0
@@ -1345,7 +1390,8 @@ func _spot_at(p: Vector2, kind: String) -> Dictionary:
 
 static func _exposure_family(kind: String) -> StringName:
 	return StringName({"taxi": "taxi_check", "delivery": "van", "sober": "sober_stop",
-			"crash_tow": "crash", "parcels": "parcel_spill"}.get(kind, kind))
+			"crash_tow": "crash", "parcels": "parcel_spill",
+			"scooter_stop": "scooter_ticket", "clamp": "wheel_clamp"}.get(kind, kind))
 
 
 ## Keep the taxi's hail, a van's horn reply, and the wreck's tow on their parent occurrence.
@@ -1357,7 +1403,7 @@ func _exposure(stage: Exposure.Stage, cue := "") -> void:
 	var witness: Vector3 = scene["people"][2][0] if scene["kind"] == "minor_crash" else Vector3.INF
 	if scene["kind"] in Pavement.KINDS:
 		Exposure.report(&"crash_scenes", _exposure_family(scene["kind"]), _exposure_id, stage,
-				pavement.courier if stage == Exposure.Stage.ACTION else null, false, cue)
+				pavement.lead if stage == Exposure.Stage.ACTION else null, false, cue)
 		return
 	if stage == Exposure.Stage.ACTION:
 		var actors := important.duplicate()
@@ -1380,17 +1426,17 @@ func _exposure(stage: Exposure.Stage, cue := "") -> void:
 
 
 ## A pavement scene is small and a side street's roofs hide most of it from above: it counts as seen, and its
-## stack goes, only once the driver really has the courier in sight.
-func _courier_visible(player: Vector3) -> bool:
-	return traffic.moment_visible(pavement.courier(), player.y) \
-			and (not pavement.sees.is_valid() or bool(pavement.sees.call(pavement.courier(), player)))
+## turn comes, only once the driver really has its first figure in sight.
+func _lead_visible(player: Vector3) -> bool:
+	return traffic.moment_visible(pavement.lead(), player.y) \
+			and (not pavement.sees.is_valid() or bool(pavement.sees.call(pavement.lead(), player)))
 
 
 func _action_visible(player: Vector3, flying: bool) -> bool:
 	if flying or (scene["kind"] == "delivery" and scene.get("van") == null):
 		return false
 	if scene["kind"] in Pavement.KINDS:
-		return _courier_visible(player)
+		return _lead_visible(player)
 	for d: Traffic.Driver in scene["important"]:
 		if d == null or not d.active or not scene["drivers"].has(d) \
 				or not traffic.on_screen(d.pos, d.size.y) or not traffic.moment_visible(d.pos, player.y):
@@ -1449,7 +1495,7 @@ func clear() -> void:
 		for i in who.size():
 			walkers.clear_scene(i)
 	if dialogue != null and dialogue.bubbles != null:
-		for i in who.size():
+		for i in who.size() + int(scene["kind"] == "scooter_stop"):  # and the rider, who is no figure
 			dialogue.bubbles.hush(_anchor(i))
 	if bool(scene.get("promised", false)) and int(scene["leg"]) == _van_leg:
 		if _van_stage == VanStage.EXPOSED:
@@ -1557,8 +1603,13 @@ func _talk() -> void:
 	var turn: int = scene["turn"]
 	scene["turn"] = turn + 1
 	var kind: String = scene.get("kind", "crash")
-	var turns: Array = {"taxi": TAXI_TURNS, "tow": TOW_TURNS, "delivery": DELIVERY_TURNS, "sober": SOBER_TURNS,
-			"parcels": [0]}.get(kind, TURNS)
+	var turns: Array = {"taxi": TAXI_TURNS, "tow": TOW_TURNS, "delivery": DELIVERY_TURNS, "sober": SOBER_TURNS}.get(kind, TURNS)
+	if kind in Pavement.KINDS:
+		var who := pavement.speaker(turn)
+		var said: Array = dialogue.say_ambient(_anchor(who[0]), "", Pavement.CAST[kind]["lines"], who[1], 3.4, _bubble(kind), 1.9, true)
+		if not said.is_empty():
+			_log("%s: %s" % [who[1], said[0]])
+		return
 	var i: int = turns[turn % turns.size()]
 	if i == PASSENGER and kind == "taxi" and bool(scene.get("gone", false)):
 		return  # the passenger left in the player's car
@@ -1571,9 +1622,6 @@ func _talk() -> void:
 		return
 	var group: String = {"taxi": TAXI_LINES, "tow": TOW_LINES, "delivery": DELIVERY_LINES, "sober": SOBER_LINES}.get(kind,
 			TOW_LINES if tag == "operator" else LINES)
-	if kind in Pavement.KINDS:
-		group = Pavement.LINES
-		tag = pavement.tag()
 	if kind == "delivery" and i == 0:
 		group = HAZARD_LINES  # the courier on his hazards (lane D's `hazard_driver`)
 		tag = hazard_tag(turn, is_night(float(hour.call()) if hour.is_valid() else 12.0))
@@ -1619,7 +1667,7 @@ func _hail_step(v: Array) -> void:
 ## The bubble colour of a scene of `kind`.
 static func _bubble(kind: String) -> Color:
 	return {"taxi": TAXI_BUBBLE, "tow": TOW_BUBBLE, "delivery": DELIVERY_BUBBLE, "sober": TAXI_BUBBLE,
-			"parcels": DELIVERY_BUBBLE}.get(kind, BUBBLE)
+			"parcels": DELIVERY_BUBBLE, "scooter_stop": TAXI_BUBBLE, "clamp": TOW_BUBBLE}.get(kind, BUBBLE)
 
 
 ## A line of `tag` from the scene's person i (its own group and bubble).
@@ -1767,6 +1815,8 @@ func _toast(what: String, n: int, zl := 0, promil := 0.0) -> void:
 ## Person i's anchor: a callable giving their head (one per person, so a new line replaces theirs).
 func _anchor(i: int) -> Callable:
 	var key := "anchor_%d" % i
+	if not scene.has(key) and scene["kind"] in Pavement.KINDS:
+		scene[key] = pavement.figure.bind(i)
 	if not scene.has(key):
 		var p: Vector3 = scene["people"][i][0]
 		var y: float = map.ground_height(p.x, p.z) if map != null else 0.0
