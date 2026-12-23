@@ -198,6 +198,10 @@ SITE_AREAS = [
     (-2285.0, -2049.0, -2280.0, -2044.0),  # Row 231 M10: Stawki 5/7.
     (510, -1910, 605, -1838),      # m11: Praga-Północ district offices
     (806.0, -2402.0, 811.0, -2398.0),  # targowa74: Targowa 74, the former railway directorate (praga2.gd)
+    (-149.0, -920.0, 27.0, -805.0),    # dobra55: UW Faculty of Modern Languages, Dobra 55 (dobra55.gd)
+    (-1493.0, 1550.0, -1402.0, 1637.0),  # nowowiejska: XIV LO Staszic & Internat, Nowowiejska 37A (nowowiejska.gd)
+    (2010.0, -2502.0, 2190.0, -2364.0),  # kaw: Zajezdnia Tramwajowa Praga, Kaweczynska 16A (kaw.gd)
+    (375.0, -774.0, 442.0, -712.0),    # pwt: Pracownia Przewrotu Kopernikańskiego, Wybrzeże Kościuszkowskie 18 (pwt.gd)
     (-2610, -2025, -2505, -1945),   # m12: printing school
     (252, -631, 281, -581),        # m13: Dobra apartments and Zajęcza office
     (-2923, -521, -2915, -513),    # m14: Leszno 12; Leszno 14 has its own outline
