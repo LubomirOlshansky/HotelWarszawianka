@@ -80,7 +80,6 @@ const RADIUS := 0.295
 ## Half the track, to the middle of a tyre.
 const TRACK_F := 0.687
 const TRACK_R := 0.676
-const WHEELBASE := AXLE_R - AXLE_F
 ## The part of a frame the shutter is open (180 degrees).
 const SHUTTER := 0.5
 ## Where no drawn road is found under a wheel: the asphalt's nominal height over the ground (map_builder.gd).
@@ -112,6 +111,11 @@ const TOP: Array[Vector2] = [Vector2(-2.07, 0.796), Vector2(-1.91, 0.836), Vecto
 		Vector2(-1.04, 0.905), Vector2(-0.945, 0.911), Vector2(-0.900, 0.935), Vector2(-0.42, 1.314), Vector2(-0.36, 1.350),
 		Vector2(-0.26, 1.376), Vector2(0.08, 1.390), Vector2(0.72, 1.381), Vector2(1.00, 1.360), Vector2(1.10, 1.330),
 		Vector2(1.18, 1.289), Vector2(1.77, 0.991), Vector2(1.84, 0.957), Vector2(1.95, 0.918), Vector2(2.07, 0.868)]
+
+## Where the wheels stand, as the driving code below reads it: the other filmed cars (film_fleet.gd) set their own.
+var axles := Vector2(AXLE_F, AXLE_R)  ## front, rear (z)
+var tracks := Vector2(TRACK_F, TRACK_R)
+var radii := Vector2(RADIUS, RADIUS)
 
 var _mat: ShaderMaterial
 ## Everything the car is made of, lifted onto the drawn road and leaning with its slope.
@@ -269,9 +273,9 @@ func _process(dt: float) -> void:
 	_was_yaw = global_rotation.y
 	# At 45 km/h five spokes pass faster than a film's frames can follow: they smear, stand still or
 	# run backwards. The eye gets the most turn a frame can still show going forwards.
-	var step := clampf(way / RADIUS, -MOST_SPIN * dt, MOST_SPIN * dt)
+	var step := clampf(way / radii.y, -MOST_SPIN * dt, MOST_SPIN * dt)
 	_turn = wrapf(_turn + step, 0.0, TAU)
-	var want := clampf(atan2(bend * WHEELBASE, maxf(absf(way), 0.02)), -0.5, 0.5) if absf(way) > 0.01 else _steer
+	var want := clampf(atan2(bend * (axles.y - axles.x), maxf(absf(way), 0.02)), -0.5, 0.5) if absf(way) > 0.01 else _steer
 	_steer = lerpf(_steer, want, 1.0 - exp(-dt * 8.0))
 	_show_wheels(step * SHUTTER, _steer)
 	_stand(dt)
@@ -290,17 +294,17 @@ func _stand(dt: float) -> void:
 		_read_road(city)
 	var soft := 1.0 - exp(-dt / 0.015) if _settled else 1.0
 	for i in 4:
-		var x := (TRACK_F if i < 2 else TRACK_R) * (-1.0 if i % 2 == 0 else 1.0)
+		var x := (tracks.x if i < 2 else tracks.y) * (-1.0 if i % 2 == 0 else 1.0)
 		# The highest of the tread's two edges and its middle, so no edge cuts in on a cambered street.
 		var over := -INF
 		for edge: float in [-0.08, 0.0, 0.08]:
-			over = maxf(over, _road_over(global_transform * Vector3(x + edge, 0.0, AXLE_F if i < 2 else AXLE_R)))
+			over = maxf(over, _road_over(global_transform * Vector3(x + edge, 0.0, axles.x if i < 2 else axles.y)))
 		_down[i] = lerpf(_down[i], over, soft)
 	var nose := (_down[0] + _down[1]) * 0.5
 	var tail := (_down[2] + _down[3]) * 0.5
-	var pitch := (nose - tail) / (AXLE_R - AXLE_F)
-	var roll := (_down[1] + _down[3] - _down[0] - _down[2]) / (2.0 * (TRACK_F + TRACK_R))
-	var want := Vector3((nose + tail) * 0.5 + pitch * (AXLE_F + AXLE_R) * 0.5, pitch, roll)
+	var pitch := (nose - tail) / (axles.y - axles.x)
+	var roll := (_down[1] + _down[3] - _down[0] - _down[2]) / (2.0 * (tracks.x + tracks.y))
+	var want := Vector3((nose + tail) * 0.5 + pitch * (axles.x + axles.y) * 0.5, pitch, roll)
 	_plane = _plane.lerp(want, 1.0 - exp(-dt / 0.15) if _settled else 1.0)
 	_settled = true
 	_ride.position.y = _plane.x
@@ -308,7 +312,7 @@ func _stand(dt: float) -> void:
 	# The body rides the average, the springs take the rest.
 	for i in 4:
 		var h := _hubs[i]
-		h.position.y = RADIUS - SQUASH + _down[i] - (_plane.x - _plane.y * h.position.z + _plane.z * h.position.x)
+		h.position.y = (radii.x if i < 2 else radii.y) - SQUASH + _down[i] - (_plane.x - _plane.y * h.position.z + _plane.z * h.position.x)
 
 
 ## How far the drawn road lies over this point.

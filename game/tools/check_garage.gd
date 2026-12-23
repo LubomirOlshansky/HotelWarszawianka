@@ -1372,6 +1372,16 @@ func _check_looks() -> void:
 	car.set_model("hatch")
 	_expect("--film-car: only on the Bolonez", car.get("_film") == null and (car.get("_body_mesh") as Node3D).visible, true)
 	Models.film_body = false
+	# The reels' other cars (film_fleet.gd, data/film_cars): every file and paint job builds a whole
+	# car on four wheels, so a typing slip shows here and not in the middle of a take.
+	var fleet: GDScript = load("res://scripts/film_fleet.gd")
+	for id: String in fleet.call("ids"):
+		for paint: String in fleet.call("paints", id):
+			var filmed: Node3D = fleet.call("create", id, paint)
+			var hubs: Array = filmed.get("_hubs") if filmed != null else []
+			_expect("filmed car %s:%s has four wheels" % [id, paint], hubs.size(), 4)
+			if filmed != null:
+				filmed.free()
 	car.set_model("tt")
 	_expect("the wing kept on the TT", bool(car.get("wing")), true)
 	car.set_model("bike")
