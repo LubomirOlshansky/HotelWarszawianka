@@ -19,9 +19,13 @@ extends SceneTree
 ##   godot --headless --path game --quit-after 20000 --script res://tools/check_packs.gd -- --nosave [--verbose]
 
 const Models := preload("res://scripts/models.gd")
-const RiderModels := preload("res://scripts/film_rider_models.gd")
-const PeopleModels := preload("res://scripts/film_people_models.gd")
-const MotoModels := preload("res://scripts/film_moto_models.gd")
+const Props := preload("res://scripts/props.gd")
+const BikeRiders := preload("res://scripts/bike_riders.gd")
+const FigureDetail := preload("res://scripts/figure_detail.gd")
+const Tiers := preload("res://scripts/tiers.gd")
+const RiderModels := preload("res://scripts/rider_models.gd")
+const PeopleModels := preload("res://scripts/people_models.gd")
+const MotoModels := preload("res://scripts/moto_models.gd")
 const Packs := preload("res://scripts/packs.gd")
 const CityLife := preload("res://scripts/city_life.gd")
 const Storefronts := preload("res://scripts/storefronts.gd")
@@ -375,6 +379,7 @@ func _check_node(data: Dictionary, digest: PackedStringArray) -> void:
 		_expect(int(c["n"]) == int(c["max"]), "%s has %d out with --packs-now (want %d)" % [c["id"], c["n"], c["max"]])
 	await _check_film(p)
 	_check_film_street()
+	await _check_figures(p)
 	# At a rave: its booth shown, the DJ and the dancers drawn; the others' booths hidden if far.
 	var r0: Dictionary = p.raves[0]
 	eye = r0["at"]
@@ -480,20 +485,16 @@ func _check_film_street() -> void:
 	_expect([poses[5], poses[21], poses[37], poses[53]] == [0.0, 1.0, 1.0, 0.0], "the film's poses go to the wrong walkers")
 	_expect(poses[47] == walkers._buf[47], "the film changed the leaping man's pose")
 	_expect(walkers._mmi.layers == 0 and boxes.layers == 0, "the film draws the box walkers or bikes too")
-	_expect(not film._is_box_person(crowd.multimesh.mesh) and crowd.material_override != Models.material(), "the film left a crowd its boxes")
+	_expect(crowd.multimesh.mesh == PeopleModels.person_mesh() and crowd.material_override != Models.material(), "the film left a crowd its boxes")
 	_expect(is_equal_approx(film._moto_turn[0], fposmod(29 * 0.05 / (TAU * 0.3), 1.0)), "29 steps of 5 cm turned the wheel %.3f" % film._moto_turn[0])
 	walkers._mmi.free()
 	host.free()
 
 
 ## --film-riders (videos only): off without the flag, and on it draws every member near the view at his
-## own place in place of the box figures, with a shader that still has the lines it builds on.
+## own place in place of the game's figures.
 func _check_film(p: Packs) -> void:
 	_expect(p._run_mmi.layers == 1 and p._ride_mmi.layers == 1, "the clubs are hidden without --film-riders")
-	var shader := (preload("res://shaders/actor.gdshader") as Shader).code
-	_expect(shader.count(RiderModels.SHADER_UNIFORM) == 1 and shader.count(RiderModels.SHADER_BRANCH) == 1,
-			"actor.gdshader no longer has the lines film_rider_models.gd adds its gait to")
-	_expect(RiderModels.material().shader.code.contains("gait > 0.0"), "the film figures' shader has no gait")
 	var host := FilmHost.new()
 	host.packs = p
 	root.add_child(host)
@@ -513,6 +514,49 @@ func _check_film(p: Packs) -> void:
 	host.free()
 	p._run_mmi.layers = 1
 	p._ride_mmi.layers = 1
+
+
+## figure_detail.gd: at High every light figure's MultiMesh draws the detailed one of its name with no
+## node added, and below High it gets back the very mesh and material it had. Each has a mesh to go to.
+func _check_figures(p: Packs) -> void:
+	var was := Tiers.level
+	var lights := {"walker": Models.walker_family(), "person": Models.person_mesh(), "courier": Props.pedzik_rider(), "corn": CityLife.kukuryznik_mesh(),
+			"city": CityLife.bike_mesh(), "roller": CityLife.scooter_mesh(), "moto": BikeRiders.bike_mesh(), "bare_moto": BikeRiders.bike_mesh(false),
+			"thrown": BikeRiders.rider_mesh(), "runner": p._run_mm.mesh, "roadie": Packs.roadie_mesh()}
+	var all := FigureDetail.figures()
+	_expect(lights.size() == all.size(), "%d light figures, %d detailed" % [lights.size(), all.size()])
+	var host := Node3D.new()
+	root.add_child(host)
+	var drawn := {}
+	for what: String in lights:
+		_expect(all.has(what) and str(lights[what].get_meta("figure", "")) == what, "the light %s has no detailed figure" % what)
+		var mmi := MultiMeshInstance3D.new()
+		mmi.multimesh = MultiMesh.new()
+		mmi.multimesh.mesh = lights[what]
+		mmi.material_override = Models.material()
+		host.add_child(mmi)
+		drawn[what] = mmi
+	var detail := FigureDetail.new()
+	Tiers.level = Tiers.HIGH
+	host.add_child(detail)
+	for i in 600:
+		await process_frame
+		if FigureDetail.is_fine(drawn["walker"].multimesh):
+			break
+	for what: String in drawn:
+		var mmi: MultiMeshInstance3D = drawn[what]
+		_expect(FigureDetail.is_fine(mmi.multimesh) and mmi.multimesh.mesh.get_meta("figure") == what, "High leaves the %s its boxes" % what)
+		_expect((mmi.material_override == RiderModels.material()) == (what in FigureDetail.MOVING), "the detailed %s has the wrong material" % what)
+		var light: AABB = lights[what].get_aabb()
+		var fine: AABB = mmi.multimesh.mesh.get_aabb()
+		_expect(absf(fine.position.y - light.position.y) < 0.12 and absf(fine.end.y - light.end.y) < 0.3, "the detailed %s stands %.2f to %.2f m, the light one %.2f to %.2f" % [what, fine.position.y, fine.end.y, light.position.y, light.end.y])
+	Tiers.level = Tiers.LOW
+	await process_frame
+	await process_frame
+	for what: String in drawn:
+		_expect(drawn[what].multimesh.mesh == lights[what] and drawn[what].material_override == Models.material(), "Low keeps the detailed %s" % what)
+	host.free()
+	Tiers.level = was
 
 
 ## Real scheduling on a straight road with a parallel footpath.

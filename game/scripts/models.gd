@@ -731,6 +731,13 @@ static func _glow_vertex(st: SurfaceTool, p: Vector3, c: Color) -> void:
 ## own; the others go in CUSTOM0..2 as position and packed normal, see actor.gdshader). A
 ## shape's triangles keep the winding of the first shape in which they have an area.
 static func family(shapes: Array, part_offset := MORPH) -> ArrayMesh:
+	var st := family_tool(shapes, part_offset)
+	return st.commit() if st != null else (shapes[0] as Shape).mesh()
+
+
+## family()'s triangles before they reach the renderer (figure_detail.gd builds them on a worker);
+## null when the shapes differ.
+static func family_tool(shapes: Array, part_offset := MORPH) -> SurfaceTool:
 	var base: Shape = shapes[0]
 	var count := base.pos.size()
 	var chans: Array[Shape] = []
@@ -739,7 +746,7 @@ static func family(shapes: Array, part_offset := MORPH) -> ArrayMesh:
 	for s: Shape in shapes:
 		if s.pos.size() != count:
 			push_error("models: a family's shapes differ (%d vs %d vertices)" % [s.pos.size(), count])
-			return base.mesh()
+			return null
 	var st := SurfaceTool.new()
 	st.begin(Mesh.PRIMITIVE_TRIANGLES)
 	for ch in 3:
@@ -765,7 +772,7 @@ static func family(shapes: Array, part_offset := MORPH) -> ArrayMesh:
 			st.set_uv(Vector2(base.uv[o0].x + part_offset, base.uv[o0].y))
 			st.add_vertex(base.pos[o0])
 	st.index()
-	return st.commit()
+	return st
 
 
 ## A unit normal as one float: octahedral, 12 bits a coordinate (exact in a 32-bit float);
@@ -3156,13 +3163,20 @@ static func person_look(key: int, winter := false) -> int:
 ## own alpha 0..1 rounds to either), leaping and catching his fall (shapes 2, 3; pedestrians.gd
 ## pose_alpha picks them during a dive). The same look as person_mesh by construction.
 static func walker_family() -> ArrayMesh:
-	return family([person_shape(), person_shape(), person_shape(PERSON_LEAP), person_shape(PERSON_CATCH)])
+	return figure(family([person_shape(), person_shape(), person_shape(PERSON_LEAP), person_shape(PERSON_CATCH)]), "walker")
 
 
 ## Everyone else's figure (crowds, stops, trains, clubs...): the same figure standing; its looks
 ## follow the instance's alpha like the walkers' (none below 16).
 static func person_mesh() -> ArrayMesh:
-	return person_shape().mesh()
+	return figure(person_shape().mesh(), "person")
+
+
+## Names a light figure's mesh for figure_detail.gd, which draws the detailed one of that name in its
+## place from High up.
+static func figure(mesh: ArrayMesh, what: String) -> ArrayMesh:
+	mesh.set_meta("figure", what)
+	return mesh
 
 
 ## The A1 sheet's figure: simple or rich in a PILOT_POSES pose (looks folded as the pose says).

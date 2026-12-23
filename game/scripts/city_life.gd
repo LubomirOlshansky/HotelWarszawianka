@@ -39,6 +39,8 @@ extends Node3D
 const Exposure := preload("res://scripts/street_exposure.gd")
 const Rules := preload("res://scripts/road_rules.gd")
 const Models := preload("res://scripts/models.gd")
+const RiderModels := preload("res://scripts/rider_models.gd")
+const FigureDetail := preload("res://scripts/figure_detail.gd")
 const InstanceBuffers := preload("res://scripts/instance_buffers.gd")
 const PixelFont := preload("res://scripts/pixel_font.gd")
 const Crowds := preload("res://scripts/crowds.gd")
@@ -1543,6 +1545,11 @@ static func family_mesh(parts: Array, shapes: Array) -> ArrayMesh:
 	return st.commit()
 
 
+## A bike's alpha: its shape, and its rider's look for the detailed mesh (the light one passes it by).
+static func _bike_alpha(m: Mover) -> float:
+	return RiderModels.city_alpha(m.shape, m.shirt.to_rgba32() + int(m.v * 1000.0), m.wait > 0.0)
+
+
 ## The dogs (long and low, squat and flat-faced, big and fluffy; ≤ 120 triangles each) and the
 ## cordon's barrier, facing -z.
 static func dog_mesh() -> ArrayMesh:
@@ -1607,7 +1614,7 @@ static func bike_mesh() -> ArrayMesh:
 			Z, Z, [Vector3(0, 0.62, -0.62), Vector3(0.62, 0.42, 0.62)], [Vector3(0, 0.98, -0.62), Vector3(0.2, 0.2, 0.2)],
 			bar, seat] + rider
 	var parked := [wf, wr, Z, frame, basket, Z, Z, bar, seat, Z, Z, Z, Z, Z, Z]
-	return family_mesh(parts, [commuter, rowerilo, cargo, parked])
+	return Models.figure(family_mesh(parts, [commuter, rowerilo, cargo, parked]), "city")
 
 
 ## The boulevard's scooter riders (Schodki Phase B), facing -z, a family of three: an e-scooter (a thin
@@ -1659,7 +1666,7 @@ static func scooter_mesh() -> ArrayMesh:
 			[Vector3(0.04, 1.12, 0.0), Vector3(0.26, 0.58, 0.42)], [Vector3(0.06, 1.55, 0.0), Vector3(0.24, 0.24, 0.24)],
 			[Vector3(0.06, 1.69, 0.0), Vector3(0.26, 0.07, 0.27)], Z, Z,
 			[Vector3(0.0, 1.22, -0.48), Vector3(0.1, 0.1, 0.5)], [Vector3(0.0, 1.3, 0.48), Vector3(0.1, 0.1, 0.5)]]
-	return family_mesh(parts, [scooter, blader, cyclist, skater])
+	return Models.figure(family_mesh(parts, [scooter, blader, cyclist, skater]), "roller")
 
 
 ## The skaters at Pomnik Kościuszkowców at clock `t` and `hour`, as the riders' instances
@@ -1759,6 +1766,7 @@ func _sign_mesh(lines: Array, px: float, ink: Color, board: Color, posts := 0) -
 
 
 func _build_drawing() -> void:
+	add_child(FigureDetail.new())  # the whole city's people, bikes and riders by the quality level
 	_dog_mm = _new_mm(dog_mesh(), DOG_CAP + WILD_MAX)
 	_dog_buf.resize((DOG_CAP + WILD_MAX) * 16)
 	_dog_buf.fill(0.0)
@@ -3075,7 +3083,7 @@ func _step_list(list: Array[Mover], kd: int, dt: float, eye: Vector2, car2: Vect
 				if slot0 + idx < PEDZIK_CAP:
 					_ped_box = _ped_box.expand(_put_rider(_ped_buf, slot0 + idx, m, false))
 			elif rider:
-				put(_bike_buf, slot0 + idx, m.p3, m.yaw, Vector3.ONE, m.shirt, m.shape)
+				put(_bike_buf, slot0 + idx, m.p3, m.yaw, Vector3.ONE, m.shirt, _bike_alpha(m))
 				_bbox = _bbox.expand(m.p3)
 			else:
 				put(_gbuf, slot0 + idx, m.p3, m.yaw, Vector3.ONE, m.shirt, m.tr)
@@ -3340,7 +3348,7 @@ func _write_all(eye: Vector2, car2: Vector2) -> void:
 		n = _dock_n
 		bbox = _dock_box
 		for r in _riders:
-			put(_bike_buf, n, r.p3, r.yaw, Vector3.ONE, r.shirt, r.shape)
+			put(_bike_buf, n, r.p3, r.yaw, Vector3.ONE, r.shirt, _bike_alpha(r))
 			bbox = AABB(r.p3, Vector3.ZERO) if n == 0 else bbox.expand(r.p3)
 			n += 1
 	else:
@@ -3350,7 +3358,7 @@ func _write_all(eye: Vector2, car2: Vector2) -> void:
 		for r in _riders:
 			if n >= BIKE_CAP:
 				break
-			put(_bike_buf, n, r.p3, r.yaw, Vector3.ONE, r.shirt, r.shape)
+			put(_bike_buf, n, r.p3, r.yaw, Vector3.ONE, r.shirt, _bike_alpha(r))
 			bbox = AABB(r.p3, Vector3.ZERO) if n == 0 else bbox.expand(r.p3)
 			n += 1
 		var first := n
@@ -3406,7 +3414,7 @@ func _put_docks(from: int, mask: int) -> int:
 				break
 			var q: Vector2 = (dock["at"] as Vector2) + dir * (k - int(dock["n"]) * 0.5) * 0.75
 			var at := Vector3(q.x, _ground(q), q.y)
-			put(_bike_buf, n, at, atan2(dir.y, -dir.x), Vector3.ONE, Color.WHITE, PARKED)
+			put(_bike_buf, n, at, atan2(dir.y, -dir.x), Vector3.ONE, Color.WHITE, RiderModels.city_alpha(PARKED, 0, true))
 			_bike_box = AABB(at, Vector3.ZERO) if n == from else _bike_box.expand(at)
 			n += 1
 	return n
@@ -3694,7 +3702,7 @@ func _write_scooters() -> void:
 		var q := f[0] as Vector2
 		# a skater carries his board's lift off the plaza's paving (never on the footbridge's deck)
 		var at := Vector3(q.x, _ground(q) + float(f[4]) if f.size() > 4 else _life_y(q), q.y)
-		put(_scoot_buf, i, at, float(f[1]), Vector3.ONE, f[3] as Color, float(f[2]))
+		put(_scoot_buf, i, at, float(f[1]), Vector3.ONE, f[3] as Color, RiderModels.roller_alpha(int(f[2])))
 		box = AABB(at, Vector3.ZERO) if i == 0 else box.expand(at)
 	_scoot_mm.visible_instance_count = n
 	if n > 0:
@@ -4909,7 +4917,7 @@ func scoot_summary() -> String:
 ## by it filming), the stop (upright, the rider beside it, phone at his ear). ≤ 204 triangles.
 static func kukuryznik_mesh() -> ArrayMesh:
 	var family := kukuryznik_family()
-	return family_mesh(family[0], family[1])
+	return Models.figure(family_mesh(family[0], family[1]), "corn")
 
 
 ## Its boxes for `family_mesh`, [parts, the four shapes]: stage_props.gd draws a stopped one with them.

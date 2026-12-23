@@ -1,17 +1,17 @@
 extends Node3D
 ## --film-riders, videos only (F 2026-12-23): the close-up runners, cyclists, bikes, scooters, mopeds,
-## motorbikes, walkers, crowds, Pędzik couriers and Kukuryźnik scooters (film_rider_models.gd,
-## film_moto_models.gd, film_people_models.gd) over the city's own box figures. The game
+## motorbikes, walkers, crowds, Pędzik couriers and Kukuryźnik scooters (rider_models.gd,
+## moto_models.gd, people_models.gd) over the city's own box figures. The game
 ## runs as ever; after its scripts have placed everyone this node hides their MultiMeshes and draws the
 ## same people at the same places in its own, with a shadow, and moves the clubs and the riders every
 ## frame instead of at 15 Hz. Crowds, corn scooters and crashed bikes only change their mesh: the game
 ## keeps writing them. Nothing makes this node without the flag and no export carries it.
 
 const Models := preload("res://scripts/models.gd")
-const RiderModels := preload("res://scripts/film_rider_models.gd")
-const MotoModels := preload("res://scripts/film_moto_models.gd")
-const PeopleModels := preload("res://scripts/film_people_models.gd")
-const BikeRiders := preload("res://scripts/bike_riders.gd")
+const RiderModels := preload("res://scripts/rider_models.gd")
+const MotoModels := preload("res://scripts/moto_models.gd")
+const PeopleModels := preload("res://scripts/people_models.gd")
+const FigureDetail := preload("res://scripts/figure_detail.gd")
 const Traffic := preload("res://scripts/traffic.gd")
 const CityLife := preload("res://scripts/city_life.gd")
 const Pedestrians := preload("res://scripts/pedestrians.gd")
@@ -23,7 +23,7 @@ const STANDS := 0.4
 const CAP := 128
 ## A walker who has not moved for this long (s) stands (pedestrians.gd moves some of them at 15 Hz).
 const HALT := 0.25
-## A bike's wheel radius (m) by shape (film_moto_models.gd SPIN has the axles).
+## A bike's wheel radius (m) by shape (moto_models.gd SPIN has the axles).
 const WHEEL_R := [0.22, 0.22, 0.3, 0.3]
 
 var _main: Node
@@ -45,8 +45,6 @@ var _moto_turn := PackedFloat32Array()
 ## copy of each of their materials.
 var _drawn: Array[MultiMeshInstance3D] = []
 var _seated := {}
-var _box: ArrayMesh
-var _known := {}
 ## The courier race's rider a frame ago, and how long he has stood.
 var _racer_was := Vector3.INF
 var _racer_still := 0.0
@@ -149,16 +147,13 @@ func _clubs() -> void:
 		if not bool(c["near"]) or (c["route"] as Dictionary).is_empty():
 			continue
 		var run: bool = c["kind"] == "run"
-		var key := str(c["id"]).hash()
+		var bounces := run and not FigureDetail.is_fine(packs._run_mm)
 		for j in int(c["n"]):
 			var at: Vector3 = c["pos"][j]
-			var look := RiderModels.runner_look(key + j)
-			if run:
-				# The box runner's bounce (packs.gd _place_club): this one's stride has its own.
+			if bounces:
+				# The light runner's bounce (packs.gd _place_club): this one's stride has its own.
 				at.y -= absf(sin(packs.t * 9.0 + j * 1.7)) * 0.06
-			else:
-				look = RiderModels.roadie_look(key + j, c["tr"][j] > 0.5)
-			_put("runner" if run else "roadie", at, c["yaw"][j], c["shirt"][j], RiderModels.alpha(look) + (float(c["tr"][j]) if run else 0.0))
+			_put("runner" if run else "roadie", at, c["yaw"][j], c["shirt"][j], float(c["looks"][j]) + float(c["tr"][j]))
 
 
 ## The bikes, scooters and lone runners of city_life.gd.
@@ -184,10 +179,10 @@ func _life(dt: float) -> void:
 			var paint := Color(buf[o + 12], buf[o + 13], buf[o + 14])
 			var stands := at.distance_to(_was[i]) < STANDS * dt
 			_was[i] = at
-			_copy("city", buf, o, RiderModels.city_alpha(int(buf[o + 15]), paint.to_rgba32(), stands))
+			_copy("city", buf, o, RiderModels.city_alpha(int(buf[o + 15]) % 4, paint.to_rgba32(), stands))
 	if life._scoot_mmi.visible:
 		for i: int in life._scoot_mm.visible_instance_count:
-			_copy("roller", life._scoot_buf, i * 16, RiderModels.alpha(1 << int(life._scoot_buf[i * 16 + 15])))
+			_copy("roller", life._scoot_buf, i * 16, life._scoot_buf[i * 16 + 15])
 	life._ped_mmi.layers = 0
 	if life._ped_mmi.visible:
 		_figures("courier", life._ped_buf, life._ped_mm.visible_instance_count, dt, 0.5)
@@ -291,27 +286,17 @@ func _crowds() -> void:
 			_drawn.remove_at(i)
 			continue
 		var mmi := _drawn[i]
-		if mmi.multimesh == null or not _is_box_person(mmi.multimesh.mesh as ArrayMesh):
+		if mmi.multimesh == null or mmi.multimesh.mesh == null or str(mmi.multimesh.mesh.get_meta("figure", "")) != "person":
 			continue
 		mmi.multimesh.mesh = PeopleModels.person_mesh()
 		mmi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_ON
 		var mat := mmi.material_override as ShaderMaterial
 		if mat != null and mat.shader == RiderModels.SHADER:
+			if _seated.values().has(mat):
+				continue
 			if not _seated.has(mat):
 				_seated[mat] = PeopleModels.person_material(mat)
 			mmi.material_override = _seated[mat]
-
-
-## Each owner builds its own copy of person_mesh(): known by its size and its vertices.
-func _is_box_person(mesh: ArrayMesh) -> bool:
-	if mesh == null:
-		return false
-	if _box == null:
-		_box = Models.person_mesh()
-	var id := mesh.get_instance_id()
-	if not _known.has(id):
-		_known[id] = mesh.get_surface_count() == 1 and mesh.surface_get_array_len(0) == _box.surface_get_array_len(0) and mesh.get_aabb().is_equal_approx(_box.get_aabb())
-	return _known[id]
 
 
 ## The mopeds and motorbikes in the traffic, their wheels turned by the way they made, and a crash's bike and rider.
@@ -356,7 +341,7 @@ func _motos() -> void:
 		_moto_mm.custom_aabb = _bounds(_moto_buf, n, 20)
 	if traffic.bikes != null and traffic.bikes._bike_mm != null:
 		traffic.bikes._bike_mm.mesh = MotoModels.bike_mesh(false)
-		traffic.bikes._rider_mm.mesh = MotoModels.rider_mesh(BikeRiders.POSES)
+		traffic.bikes._rider_mm.mesh = MotoModels.rider_mesh()
 
 
 func _put(what: String, at: Vector3, yaw: float, paint: Color, alpha: float) -> void:

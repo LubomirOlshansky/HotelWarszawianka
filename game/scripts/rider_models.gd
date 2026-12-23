@@ -1,16 +1,16 @@
 extends RefCounted
-## The close-up runners, cyclists, bikes, e-scooters, skaters for filming only (F 2026-12-23: the box
-## figures look too square in a reel; "in the reels let them be", but the game keeps its light ones):
-## round limbs on a jointed body, real bicycle frames, a stride and a pedal stroke that move.
-## film_riders.gd (--film-riders) puts them over the city's own; a reel's rig may also draw them itself:
-## `runner_mesh()` and the others with `material()`, INSTANCE_CUSTOM = paint and `alpha(look, still)`.
+## The low-poly runners, cyclists, bikes, e-scooters and skaters (F 2026-12-23: not boxes, but "detailed
+## at the level of low poly"): big flat facets and blocks of colour that read from the driving camera,
+## knees and elbows, round wheels, a stride and a pedal stroke. figure_detail.gd puts them into the
+## city from High up; film_riders.gd and a reel's rig draw them too: `runner_mesh()` and the others with
+## `material()`, INSTANCE_CUSTOM = paint and `alpha(look, still)`.
 ##
 ## One mesh is one figure in four key poses, a quarter of a cycle apart, in the slots of a models.gd
 ## family. `material()` runs through them (two sine waves through the four keys: a point that goes
 ## round a circle, a pedal or a spoke, stays exactly on it). What differs between people (a cap, a pony
 ## tail, tights, the kind of bike) is a "look" bit in the instance's alpha, as models.gd PERSON's looks.
 ##
-## Everything faces -z with the ground at y 0. No export carries this file (export_presets.cfg).
+## Everything faces -z with the ground at y 0.
 
 const Models := preload("res://scripts/models.gd")
 const SHADER := preload("res://shaders/actor.gdshader")
@@ -18,8 +18,9 @@ const SHADER := preload("res://shaders/actor.gdshader")
 ## Radians a second of the stride and the pedals, the walkers' own beat (172 steps and 86 turns a
 ## minute), so a filmed loop closes on the same frames for all of them.
 const BEAT := 9.0
-## Alpha 2 (as for models.gd people): the figure holds one pose.
-const STILL := 2.0
+## Added to the alpha: the figure holds one pose. Under it are the light mesh's own shapes (0 to 3), so
+## one alpha serves both meshes.
+const STILL := 4.0
 
 ## Look bits (actor.gdshader: UV.y 20 + bit is drawn with it, 40 + bit without).
 enum Run { CAP, PONY, TIGHTS, FAIR, BIB, SHADES, VEST, LONG, BAND, TEAL }
@@ -41,70 +42,61 @@ const FORE := 0.27
 ## How much wider than life limbs, shoes and trunks are: big blocks of colour read from a reel's distance.
 const BOLD := 1.15
 
-## actor.gdshader's lines that `material()` builds on.
-const SHADER_UNIFORM := "uniform float walk = 0.0;"
-const SHADER_BRANCH := "		if (shape > 0) {"
-const GAIT := """		if (gait > 0.0) {
-			// The one curve of two harmonics through the four keys. An alpha of 2 or more below its
-			// look's 16s holds the pose.
-			float at = float(INSTANCE_ID) * 1.7 + (mod(INSTANCE_CUSTOM.a, 16.0) < 2.0 ? TIME * gait : 0.0);
-			float c1 = 0.5 * cos(at);
-			float s1 = 0.5 * sin(at);
-			float c2 = 0.25 * cos(2.0 * at);
-			vec4 w = vec4(0.25 + c2 + c1, 0.25 - c2 + s1, 0.25 + c2 - c1, 0.25 - c2 - s1);
-			VERTEX = VERTEX * w.x + CUSTOM0.xyz * w.y + CUSTOM1.xyz * w.z + CUSTOM2.xyz * w.w;
-			NORMAL = normalize(NORMAL * w.x + unpack_normal(CUSTOM0.w) * w.y + unpack_normal(CUSTOM1.w) * w.z
-					+ unpack_normal(CUSTOM2.w) * w.w);
-			shape = 0;
-		} else if (shape > 0) {"""
-
 static var _cache := {}
 
 
-## The moving material of these meshes: the game's own (Models.material(), so the lamps, snow and rain
-## stay one thing) with the gait added to a copy of its shader.
+## The moving material of these meshes: the game's own with actor.gdshader's `gait` on.
 static func material() -> ShaderMaterial:
 	if not _cache.has("material"):
-		var code := SHADER.code
-		if code.count(SHADER_UNIFORM) != 1 or code.count(SHADER_BRANCH) != 1:
-			push_error("film_rider_models: actor.gdshader's lines have changed; the figures will not move")
-		var shader := Shader.new()
-		shader.code = code.replace(SHADER_UNIFORM, SHADER_UNIFORM + "\nuniform float gait = 0.0;").replace(SHADER_BRANCH, GAIT)
 		var m := Models.material().duplicate() as ShaderMaterial
-		m.shader = shader
 		m.set_shader_parameter("gait", BEAT)
 		_cache["material"] = m
 	return _cache["material"]
 
 
 static func runner_mesh() -> ArrayMesh:
-	return _built(_runner)
+	return mesh("runner", keys.bind(_runner))
 
 
 static func roadie_mesh() -> ArrayMesh:
-	return _built(_roadie)
+	return mesh("roadie", keys.bind(_roadie))
 
 
 static func city_mesh() -> ArrayMesh:
-	return _built(_city)
+	return mesh("city", keys.bind(_city))
 
 
 ## The e-scooter rider, the rollerblader, the footbridge's cyclist and the skateboarder in one mesh
-## (city_life.gd `scooter_mesh`'s four): an instance's look is 1 << its Roll.
+## (city_life.gd `scooter_mesh`'s four): `roller_alpha` picks one.
 static func roller_mesh() -> ArrayMesh:
-	return _built(_roller)
+	return mesh("roller", keys.bind(_roller))
 
 
-static func _built(build: Callable) -> ArrayMesh:
-	var key := build.get_method()
-	if not _cache.has(key):
-		var shapes: Array = []
-		for k in 4:
-			var b := Body.new()
-			build.call(b, k)
-			shapes.append(b.s)
-		_cache[key] = boxed(Models.family(shapes))
-	return _cache[key]
+## The mesh called `what` (the same for everyone), built from `shapes`' figures the first time.
+static func mesh(what: String, shapes: Callable, offset := Models.MORPH) -> ArrayMesh:
+	if not _cache.has(what):
+		keep(what, Models.family_tool(shapes.call(), offset))
+	return _cache[what]
+
+
+static func has(what: String) -> bool:
+	return _cache.has(what)
+
+
+## A mesh whose triangles are ready (figure_detail.gd): on the main thread.
+static func keep(what: String, triangles: SurfaceTool) -> ArrayMesh:
+	_cache[what] = Models.figure(boxed(triangles.commit()), what)
+	return _cache[what]
+
+
+## A figure's four key poses. Touches nothing shared: safe on a worker.
+static func keys(build: Callable) -> Array:
+	var shapes: Array = []
+	for k in 4:
+		var b := Body.new()
+		build.call(b, k)
+		shapes.append(b.s)
+	return shapes
 
 
 ## Every pose and swing is inside this box (a mesh's own holds only the first pose).
@@ -149,14 +141,19 @@ static func runner_look(key: int) -> int:
 ## rider's own number, `still` while he waits.
 static func city_alpha(shape: int, key: int, still: bool) -> float:
 	if shape == 3:
-		return alpha(1 << City.PARKED | 1 << City.STEP, true)
+		return alpha(1 << City.PARKED | 1 << City.STEP, true) + shape
 	var h := hash(key * 7919 + 5)
 	var look := [0, 1 << City.STEP, 1 << City.CARGO][shape] as int
 	if h % 100 < 45:
 		look |= 1 << City.PONY
 	if (h / 100) % 100 < 35:
 		look |= 1 << City.HELMET
-	return alpha(look, still)
+	return alpha(look, still) + shape
+
+
+## A roller's alpha, `shape` city_life.gd `scooter_mesh`'s (a Roll).
+static func roller_alpha(shape: int) -> float:
+	return alpha(1 << shape) + shape
 
 
 ## A road rider's look: `aero` the time-trial bike and helmet.
@@ -166,7 +163,7 @@ static func roadie_look(key: int, aero: bool) -> int:
 			| int((h / 10000) % 100 < 45) << Ride.BAND | int((h / 1000000) % 100 < 40) << Ride.LONG
 
 
-## Round solids into a models.gd Shape, smooth-shaded.
+## Solids into a models.gd Shape, flat-shaded.
 class Body:
 	extends RefCounted
 	var s := Models.Shape.new()

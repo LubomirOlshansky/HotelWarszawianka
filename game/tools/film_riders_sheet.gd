@@ -1,16 +1,16 @@
 extends SceneTree
 
 ## The runners' and cyclists' sheet: the box figures the game keeps (left, "before") beside
-## film_rider_models.gd's (right, "after"), so their shapes can be judged without the city. Needs a renderer
+## rider_models.gd's (right, "after"), so their shapes can be judged without the city. Needs a renderer
 ## (xvfb), not --headless:
 ##   godot --path game --resolution 2400x1200 --script res://tools/film_riders_sheet.gd -- --out=DIR
 ## Writes NAME_before.png and NAME_after.png for each figure close up (three views in one row), the
 ## game's driving view of all of them (drive_before.png, drive_after.png) and the strides (gait.png).
 
 const Models := preload("res://scripts/models.gd")
-const RiderModels := preload("res://scripts/film_rider_models.gd")
-const MotoModels := preload("res://scripts/film_moto_models.gd")
-const PeopleModels := preload("res://scripts/film_people_models.gd")
+const RiderModels := preload("res://scripts/rider_models.gd")
+const MotoModels := preload("res://scripts/moto_models.gd")
+const PeopleModels := preload("res://scripts/people_models.gd")
 const Props := preload("res://scripts/props.gd")
 const BikeRiders := preload("res://scripts/bike_riders.gd")
 const Packs := preload("res://scripts/packs.gd")
@@ -89,7 +89,7 @@ static func _mesh(name: String) -> ArrayMesh:
 		"courier": return PeopleModels.courier_poses_mesh()
 		"corn": return PeopleModels.corn_scooter_mesh()
 		"moto": return MotoModels.bike_mesh()
-		"thrown": return MotoModels.rider_mesh(BikeRiders.POSES)
+		"thrown": return MotoModels.rider_mesh()
 	return RiderModels.roller_mesh()
 
 

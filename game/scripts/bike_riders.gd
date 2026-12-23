@@ -832,7 +832,7 @@ static func bike_mesh(rider := true) -> ArrayMesh:
 			else:
 				s.box(Vector3(0, 0.5, 0), Vector3.ZERO, fin, not rider)
 		out.append(s)
-	return Models.family(out)
+	return Models.figure(Models.family(out), "moto" if rider else "bare_moto")
 
 
 ## A thrown rider (his clothes the instance colour), the four POSES about his pelvis, facing -z:
@@ -848,4 +848,4 @@ static func rider_mesh() -> ArrayMesh:
 		for k in parts.size():
 			s.box(pose[k][0], pose[k][1], Models.fin(parts[k][0], parts[k][1]), true)
 		out.append(s)
-	return Models.family(out)
+	return Models.figure(Models.family(out), "thrown")

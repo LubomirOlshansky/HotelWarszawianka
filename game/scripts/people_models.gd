@@ -1,14 +1,13 @@
 extends RefCounted
-## The close-up walkers, crowds, Pędzik couriers and Kukuryźnik scooters for filming only (F
-## 2026-12-23), beside film_rider_models.gd, whose limbs they are made of. film_riders.gd puts them over
-## the city's own box figures; no export carries this file.
+## The low-poly walkers, crowds, Pędzik couriers and Kukuryźnik scooters (F 2026-12-23), made of
+## rider_models.gd's limbs. figure_detail.gd puts them into the city from High up.
 ##
 ## People keep models.gd PERSON's paint, trousers and looks (person_look's bag, pack, long hair, coat
-## and phone) and its codes, so whatever the game writes for a box person dresses the round one.
+## and phone) and its codes, so whatever the game writes for a box person dresses this one.
 
 const Models := preload("res://scripts/models.gd")
-const RiderModels := preload("res://scripts/film_rider_models.gd")
-const MotoModels := preload("res://scripts/film_moto_models.gd")
+const RiderModels := preload("res://scripts/rider_models.gd")
+const MotoModels := preload("res://scripts/moto_models.gd")
 const Body := RiderModels.Body
 
 const MAGENTA := Color("#c23a7e")
@@ -31,33 +30,32 @@ enum Pose { STAND, WALK, LEAP, CATCH, CHAIR }
 ## The walk at 0, 1/4, 1/2, 3/4 of a cycle: thigh forward, knee bent, foot pitched down (degrees).
 const STEP := [[19.0, 4.0, -12.0], [-1.0, 7.0, 0.0], [-19.0, 20.0, 24.0], [14.0, 52.0, 6.0]]
 
-static var _cache := {}
 static var _shader: Shader
 
 
-## The walkers' stride (RiderModels.material()).
+## The walkers' stride (RiderModels.material()): reels only.
 static func walker_mesh() -> ArrayMesh:
-	if not _cache.has("walker"):
-		var shapes: Array = []
-		for k in 4:
-			shapes.append(_shape(Pose.WALK, k))
-		_cache["walker"] = RiderModels.boxed(Models.family(shapes))
-	return _cache["walker"]
+	return RiderModels.mesh("walker_stride", func() -> Array: return [0, 1, 2, 3].map(func(k: int) -> Models.Shape: return _shape(Pose.WALK, k)))
 
 
-## The same people standing, leaping and catching a fall: models.gd walker_family's four shapes.
+## models.gd walker_family's four shapes: standing (the walkers' material swings the legs) twice,
+## leaping and catching a fall.
 static func poses_mesh() -> ArrayMesh:
-	if not _cache.has("poses"):
-		_cache["poses"] = RiderModels.boxed(Models.family([_shape(Pose.STAND), _shape(Pose.STAND), _shape(Pose.LEAP), _shape(Pose.CATCH)]))
-	return _cache["poses"]
+	return RiderModels.mesh("walker", walker_shapes)
+
+
+static func walker_shapes() -> Array:
+	return [_shape(Pose.STAND), _shape(Pose.STAND), _shape(Pose.LEAP), _shape(Pose.CATCH)]
 
 
 ## In place of models.gd person_mesh() (crowds, clubs, stations): standing, with the seats that
 ## `person_material()` knows.
 static func person_mesh() -> ArrayMesh:
-	if not _cache.has("person"):
-		_cache["person"] = RiderModels.boxed(Models.family([_shape(Pose.STAND), _shape(Pose.CHAIR)], 0))
-	return _cache["person"]
+	return RiderModels.mesh("person", person_shapes, 0)
+
+
+static func person_shapes() -> Array:
+	return [_shape(Pose.STAND), _shape(Pose.CHAIR)]
 
 
 ## A copy of `from` (one of the game's materials on actor.gdshader) that seats the sitters.
@@ -65,7 +63,7 @@ static func person_material(from: ShaderMaterial) -> ShaderMaterial:
 	if _shader == null:
 		var code := RiderModels.SHADER.code
 		if code.count(SHADER_START) != 1:
-			push_error("film_people_models: actor.gdshader's lines have changed; the sitters stay squashed")
+			push_error("people_models: actor.gdshader's lines have changed; the sitters stay squashed")
 		_shader = Shader.new()
 		_shader.code = code.replace(SHADER_START, SEAT + SHADER_START)
 	var m := from.duplicate() as ShaderMaterial
@@ -168,21 +166,18 @@ static func _person(b: Body, pose: int, k: int) -> void:
 
 # --- the Pędzik courier ------------------------------------------------------------------------
 
-## The courier pedalling (RiderModels.material()).
+## The courier pedalling (RiderModels.material()): reels only.
 static func courier_mesh() -> ArrayMesh:
-	if not _cache.has("courier"):
-		var shapes: Array = []
-		for k in 4:
-			shapes.append(_courier(0, k))
-		_cache["courier"] = RiderModels.boxed(Models.family(shapes))
-	return _cache["courier"]
+	return RiderModels.mesh("courier_ride", func() -> Array: return [0, 1, 2, 3].map(func(k: int) -> Models.Shape: return _courier(0, k)))
 
 
 ## props.gd pedzik_rider's four shapes: riding, waiting by the bike, stepping off it, crouched by it.
 static func courier_poses_mesh() -> ArrayMesh:
-	if not _cache.has("courier_poses"):
-		_cache["courier_poses"] = RiderModels.boxed(Models.family(MotoModels._paired([_courier(0, 1), _courier(1, 1), _courier(2, 1), _courier(3, 1)])))
-	return _cache["courier_poses"]
+	return RiderModels.mesh("courier", courier_shapes)
+
+
+static func courier_shapes() -> Array:
+	return MotoModels._paired([_courier(0, 1), _courier(1, 1), _courier(2, 1), _courier(3, 1)])
 
 
 static func _courier(pose: int, k: int) -> Models.Shape:
@@ -234,12 +229,11 @@ static func _courier(pose: int, k: int) -> Models.Shape:
 
 ## city_life.gd kukuryznik_mesh's four shapes: alone, two on a deck, the wipeout, the stop.
 static func corn_scooter_mesh() -> ArrayMesh:
-	if not _cache.has("corn"):
-		var shapes: Array = []
-		for n in 4:
-			shapes.append(_corn(n))
-		_cache["corn"] = RiderModels.boxed(Models.family(MotoModels._paired(shapes)))
-	return _cache["corn"]
+	return RiderModels.mesh("corn", corn_shapes)
+
+
+static func corn_shapes() -> Array:
+	return MotoModels._paired([0, 1, 2, 3].map(func(n: int) -> Models.Shape: return _corn(n)))
 
 
 static func _corn(shape: int) -> Models.Shape:
