@@ -726,7 +726,7 @@ def check(out):
 def setts_glsl(out):
     """The chains' points as [x, z, half width, metres along the list], for one flat loop in the shader.
     A chain's last point has its metres negative: no piece starts there. No parts with boxes of their
-    own: a loop in a loop is what the Nothing Phone's driver could not link (2026-12-23)."""
+    own: the ground has no branches to spare on an Adreno 6xx (check_shader_budget.gd)."""
     points, run = [], 0.0
     for c in setts(out):
         c = [(round(x, 1), round(z, 1), round(h, 2)) for x, z, h in c]

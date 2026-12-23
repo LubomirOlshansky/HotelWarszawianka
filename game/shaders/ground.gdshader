@@ -353,8 +353,8 @@ float kr_skid(vec2 wp) {
 	return max(mark.x, max(mark.y, mark.z));
 }
 
-// Karowa's frame at wp (as wz_frame), asked only inside KR_BOX. One flat loop of plain maths: with a
-// loop in a loop and a `continue` the Adreno 6xx could not link the ground at all (2026-12-23).
+// Karowa's frame at wp (as wz_frame), asked only inside KR_BOX. One flat loop of plain maths:
+// the Adreno 6xx has no branches to spare (gpu_quirks.gd; check_shader_budget.gd keeps it flat).
 vec3 kr_frame(vec2 wp) {
 	vec3 best = vec3(0.0, 0.0, -1e4);
 	for (int i = 0; i < KR_N - 1; i++) {

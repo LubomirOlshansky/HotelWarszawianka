@@ -181,7 +181,8 @@ static func aniso_repeat(code: String) -> String:
 
 ## A lit shader's loops are flat runs of plain maths: no loop in a loop, `continue`, `break` or `return`
 ## inside one. The driver unrolls a loop of a fixed length, so each of those costs once per turn, which
-## the count below doesn't see (2026-12-23: Karowa's 20 boxes, a `continue` and a loop in each, counted as 5).
+## the count below doesn't see (2026-12-23: Karowa's 20 boxes, a `continue` and a loop in each, counted as 5;
+## that build drew no ground, roads or buildings on the Nothing Phone 1).
 func _loop_problems(label: String, code: String) -> PackedStringArray:
 	var problems: PackedStringArray = []
 	for m in _loop.search_all(code):
