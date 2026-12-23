@@ -2204,6 +2204,16 @@ func _forward() -> Vector3:
 	return f.normalized()
 
 
+## The body's node (it leans and dips on its springs): eye_view.gd seats the driver's view in it.
+func inside() -> Node3D:
+	return _body
+
+
+## The driver's view draws its own cabin and bonnet (cabin.gd): the body then only throws its shadow.
+func hide_body(on: bool) -> void:
+	_body_mesh.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_SHADOWS_ONLY if on else GeometryInstance3D.SHADOW_CASTING_SETTING_ON
+
+
 func _make_body() -> Node3D:
 	# A small retro hatchback with twin racing stripes. The front is -Z. Loop 2b: one mesh
 	# with vertex colours (one draw call; it was 14 boxes, 14 materials) and each lamp pair
