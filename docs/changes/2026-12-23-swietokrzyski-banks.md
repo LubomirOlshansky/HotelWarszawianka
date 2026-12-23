@@ -6,6 +6,7 @@
 - fixed: Wybrzeże Kościuszkowskie 41 was 25 m tall with a roof lantern; the city's height data says 18 m
 - fixed: St Teresa's had a spire that the real church does not have
 - fixed: the Praga bank under Most Świętokrzyski had no mapped ground, so the bare grey base ran to the water
+- fixed: nine places where a car drove through St Teresa's and number 41's drawn walls (drive_through_known.tsv), and the pylon's tie beam under the bridge, the Flisac terrace and its hedges are solid
 
 ## Decisions
 - none: five landmarks and one river bank rebuilt to photos and the city's height data; the bank is a map pass like tools/deska_ground.py

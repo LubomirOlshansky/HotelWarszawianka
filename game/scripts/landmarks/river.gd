@@ -428,7 +428,9 @@ func _build_swieto(_site: Dictionary) -> void:
 			var t1 := _swieto_leg_t(deck + slice.y)
 			_collide_span(_rect(0.0, side * (t0 + t1) * 0.5, 2.3, 1.0 + (t0 - t1) * 0.5), deck + slice.x, deck + slice.y)
 	# The tie beam between the feet, low over the bank.
-	_lbox(0.0, 0.0, 1.2, SWIETO_FOOT_T + (deck - ground) * 0.215 - 0.6, ground - 0.5, ground + 1.6, SWIETO_GREY.darkened(0.08))
+	var tie := SWIETO_FOOT_T + (deck - ground) * 0.215 - 0.6
+	_lbox(0.0, 0.0, 1.2, tie, ground - 0.5, ground + 1.6, SWIETO_GREY.darkened(0.08))
+	_collide_span(_rect(0.0, 0.0, 1.2, tie), ground - 0.5, ground + 1.6)
 	# The concrete web where the legs meet, a dark gantry under it, and the steel core over it.
 	_lbox(0.0, 0.0, 1.3, 1.6, SWIETO_BEND - 2.4, 43.6, SWIETO_GREY.darkened(0.06))
 	_lbox(0.0, 0.0, 1.75, 1.35, SWIETO_BEND - 2.95, SWIETO_BEND - 2.5, SWIETO_CORE)

@@ -862,6 +862,9 @@ func _flisac_corner(ring: PackedVector2Array, g: float) -> void:
 	# the terrace's low glass screen and the tables' dark tops under the canopy
 	_prism(PackedVector2Array([a + d * (mid - span) + n * 4.0, a + d * (mid + span) + n * 4.0,
 			a + d * (mid + span) + n * 4.06, a + d * (mid - span) + n * 4.06]), g + 0.1, g + 1.2, FLISAC_PALE, none, M_STONE, M_STONE)
+	# solid up to the screen's top: a car stops at the terrace, not among the tables
+	_collide_span(PackedVector2Array([a + d * (mid - span) + n * 0.4, a + d * (mid + span) + n * 0.4,
+			a + d * (mid + span) + n * 4.06, a + d * (mid - span) + n * 4.06]), g, g + 1.2)
 	for k in 4:
 		var c := a + d * (mid - span + 1.6 + k * 2.5) + n * 2.3
 		_prism(PackedVector2Array([c + Vector2(-0.4, -0.4), c + Vector2(0.4, -0.4), c + Vector2(0.4, 0.4), c + Vector2(-0.4, 0.4)]),
@@ -877,8 +880,9 @@ func _flisac_corner(ring: PackedVector2Array, g: float) -> void:
 		var u := 3.0 + 6.0 * k
 		if u + 4.0 > tl:
 			break
-		_prism(PackedVector2Array([ta + td * u + tn * 0.5, ta + td * (u + 4.0) + tn * 0.5, ta + td * (u + 4.0) + tn * 1.5, ta + td * u + tn * 1.5]),
-				g, g + 0.9, Color("#5d8344"), Color("#6f9a4f"), M_STONE, M_STONE)
+		var hedge := PackedVector2Array([ta + td * u + tn * 0.5, ta + td * (u + 4.0) + tn * 0.5, ta + td * (u + 4.0) + tn * 1.5, ta + td * u + tn * 1.5])
+		_prism(hedge, g, g + 0.9, Color("#5d8344"), Color("#6f9a4f"), M_STONE, M_STONE)
+		_collide_span(hedge, g, g + 0.9)
 	# the shops' names: a coffee place on Tamka, a grocer's by the church, a wine shop at the back
 	var tn3 := Vector3(tn.x, 0.0, tn.y)
 	var at := ta + td * (tl * 0.5) + tn * 0.05
