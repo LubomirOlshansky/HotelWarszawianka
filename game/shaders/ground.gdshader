@@ -353,13 +353,10 @@ float kr_skid(vec2 wp) {
 	return max(mark.x, max(mark.y, mark.z));
 }
 
-// Karowa's frame at wp (as wz_frame; -1e4 in z outside the box). One flat loop of plain maths: with a
+// Karowa's frame at wp (as wz_frame), asked only inside KR_BOX. One flat loop of plain maths: with a
 // loop in a loop and a `continue` the Adreno 6xx could not link the ground at all (2026-12-23).
 vec3 kr_frame(vec2 wp) {
 	vec3 best = vec3(0.0, 0.0, -1e4);
-	if (any(bvec4(wp.x < KR_BOX.x, wp.x > KR_BOX.y, wp.y < KR_BOX.z, wp.y > KR_BOX.w))) {
-		return best;
-	}
 	for (int i = 0; i < KR_N - 1; i++) {
 		vec4 a = KR_LINE[i];
 		vec4 b = KR_LINE[i + 1];
@@ -529,8 +526,8 @@ void fragment() {
 		// cobbles carry no paint.)
 		// Asphalt: fine grain, a little lighter wear, darker repair patches.
 		shade = asphalt_shade(wp, n1);
-		bool karowa = wz.z <= 0.0;
-		if (karowa) {
+		float karowa = step(wz.z, 0.0);
+		if (all(bvec3(karowa > 0.5, all(greaterThan(wp, KR_BOX.xz)), all(lessThan(wp, KR_BOX.yw))))) {
 			wz = kr_frame(wp);  // Karowa's serpentine: the same setts (its paint stays: id 6 only)
 		}
 		if (wz.z > 0.0) {
@@ -557,12 +554,10 @@ void fragment() {
 			stone = mix(stone, vec3(0.44, 0.45, 0.47), gut);
 			base = srgb_to_linear(mix(stone, vec3(0.42, 0.4, 0.37), joint * 0.7));
 			shade = 0.9 + mix(0.09, 0.18 * hash12(floor(q) + 5.7), fine) - 0.1 * joint;
-			if (karowa) {
-				// Worn wheel tracks (each lane's two, 1.5 m apart) and the rally's rubber.
-				float half_lane = (wz.z + abs(wz.y)) * 0.5;
-				float track = abs(abs(abs(wz.y) - half_lane) - 0.75);
-				shade *= (1.0 - 0.1 * (1.0 - smoothstep(0.1, 0.45, track))) * (1.0 - 0.6 * kr_skid(wp));
-			}
+			// Karowa's worn wheel tracks (each lane's two, 1.5 m apart) and the rally's rubber.
+			float half_lane = (wz.z + abs(wz.y)) * 0.5;
+			float track = abs(abs(abs(wz.y) - half_lane) - 0.75);
+			shade *= mix(1.0, (1.0 - 0.1 * (1.0 - smoothstep(0.1, 0.45, track))) * (1.0 - 0.6 * kr_skid(wp)), karowa);
 		} else if (any(bvec2(kp_setts_at(wp) > 0.5, pz_dist(wp) < PZ_HALF + 0.35))) {
 			// Granite setts, 0.12 x 0.1 m in rows broken like bricks; each stone its own grey
 			// or warm pink; dark joints.

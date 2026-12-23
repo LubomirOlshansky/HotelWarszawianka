@@ -1073,7 +1073,7 @@ const int GLASS_PILOT_SKIN[64] = int[64](
 #endif
 #ifdef NO_GLASS_TABLES
 int glass_lite_skin(int id) {
-	return (id == 28 ? S_RIBBON : (any(bvec3(id == 8, id == 9, id == 20)) ? S_MIRROR : (id == 31 ? S_GRID : (id == 33 ? S_BANDS : (any(bvec2(any(bvec2(any(bvec4(id == 1, id == 2, id == 3, id == 4)), any(bvec4(id == 5, id == 36, id == 37, id == 38)))), any(bvec3(id == 46, id == 54, id == 57)))) ? -2 : -1)))));
+	return -1 - int(any(bvec2(any(bvec2(any(bvec4(id == 1, id == 2, id == 3, id == 4)), any(bvec4(id == 5, id == 36, id == 37, id == 38)))), any(bvec3(id == 46, id == 54, id == 57))))) + (S_BANDS + 1) * int(id == 33) + (S_GRID + 1) * int(id == 31) + (S_MIRROR + 1) * int(any(bvec3(id == 8, id == 9, id == 20))) + (S_RIBBON + 1) * int(id == 28);
 }
 #endif
 // GLASS_PROFILES_END
@@ -2409,23 +2409,20 @@ void fragment() {
 			if (all(bvec3(id > 0, id < GLASS_PROFILE_COUNT, scaled == float(id)))) {
 #ifndef NO_GLASS_TABLES
 				int pilot_skin = GLASS_PILOT_SKIN[id];
-				int use = GLASS_USE[id];
-				int tag = id;
-#endif
-#ifdef NO_GLASS_TABLES
-				// The old Adrenos draw build 21's towers: no ledger rows, the legacy schedule.
-				int pilot_skin = glass_lite_skin(id);
-				int use = 0;
-				int tag = 0;
-				param = pilot_skin == -2 ? 0.0 : param;
-#endif
 				if (pilot_skin >= 0) {
 					mode = M_SKIN;
-					param = float(pilot_skin * 8 + use) / 128.0;
-					profile = tag;
+					param = float(pilot_skin * 8 + GLASS_USE[id]) / 128.0;
+					profile = id;
 				} else {
-					profile = tag * int(pilot_skin == -2);
+					profile = id * int(pilot_skin == -2);
 				}
+#endif
+#ifdef NO_GLASS_TABLES
+				// Build 21's towers: no ledger rows, the legacy schedule. (Sums, not branches.)
+				int pilot_skin = glass_lite_skin(id);
+				mode += (M_SKIN - M_GLASS) * int(pilot_skin >= 0);
+				param = param * float(pilot_skin == -1) + float(max(pilot_skin, 0) * 8) / 128.0;
+#endif
 			}
 		}
 		bool cut;

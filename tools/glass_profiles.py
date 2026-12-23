@@ -120,7 +120,8 @@ def shader_rows(rows):
 
 def lite_rows(rows):
     """The only use of the ledger without the tables: which tags keep a skin (>= 0), which are a plain
-    curtain (-2) and which are no tag at all (-1)."""
+    curtain (-2) and which are no tag at all (-1). A sum, not nested ternaries: each of those compiles
+    to a branch, and the Adreno 6xx has none to spare (check_shader_budget.gd)."""
     def test(ids):
         parts = [f"id == {i}" for i in ids]
         groups = [parts[k:k + 4] for k in range(0, len(parts), 4)]
@@ -129,15 +130,14 @@ def lite_rows(rows):
             calls = [calls[k] if k + 1 == len(calls) else f"any(bvec2({calls[k]}, {calls[k + 1]}))"
                      for k in range(0, len(calls), 2)]
         return calls[0]
-    value = "-1"
     curtains = [r["id"] for r in rows if r["name"] in CURTAINS]
-    value = f"({test(curtains)} ? -2 : {value})"
+    terms = [f"-1 - int({test(curtains)})"]
     for skin in sorted(set(PILOTS.values())):
         ids = [i for i, s in PILOTS.items() if s == skin]
-        value = f"({test(ids)} ? {skin} : {value})"
+        terms.append(f"({skin} + 1) * int({test(ids)})")
     yield "#ifdef NO_GLASS_TABLES"
     yield "int glass_lite_skin(int id) {"
-    yield f"\treturn {value};"
+    yield f"\treturn {' + '.join(terms)};"
     yield "}"
     yield "#endif"
 

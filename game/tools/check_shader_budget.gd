@@ -128,7 +128,7 @@ func _glass_variant_problems(code: String, full: String, lite: String) -> Packed
 			problems.append("building.gdshader: %s must be compiled out" % name)
 	if not glass.contains("if (all(bvec2(profile > 0, glass_mode > 0)))"):
 		problems.append("building.gdshader: A2 optics must require both a pilot tag and glass_mode > 0")
-	if not glass.contains("profile = tag;") or not glass.contains("GLASS_MODULE[profile]"):
+	if not glass.contains("profile = id;") or not glass.contains("GLASS_MODULE[profile]"):
 		problems.append("building.gdshader: the tower night pattern needs the measured pilot profile")
 	# A const table indexed per pixel costs GPU time, on any phone, whoever adds it.
 	var table := RegEx.create_from_string("(?m)^const\\s+\\w+\\s+(\\w+)\\s*\\[(\\w+)\\]")
