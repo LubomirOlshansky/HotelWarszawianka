@@ -93,7 +93,22 @@ static func make(v: PackedStringArray, m: Node) -> Node:
 	return r
 
 
+## A long take is drawn only in the seconds the cut uses (environment AW_ONLY="14.7-18,38.7-42", movie
+## seconds); the rest is black and quick. Unset, everything is drawn.
+func _only_drawn() -> void:
+	var only := OS.get_environment("AW_ONLY")
+	if only == "":
+		return
+	var now := Engine.get_process_frames() / 30.0
+	var on := false
+	for part in only.split(","):
+		on = on or (now >= float(part.get_slice("-", 0)) and now < float(part.get_slice("-", 1)))
+	_m.view.visible = on
+	_m.sv.render_target_update_mode = SubViewport.UPDATE_ALWAYS if on else SubViewport.UPDATE_DISABLED
+
+
 func _process(dt: float) -> void:
+	_only_drawn()
 	if not bool(_m.get("_started")) or _m.get("hud") == null:
 		return
 	if _t == 0.0:
@@ -252,7 +267,7 @@ func _heli(dt: float) -> void:
 		_strand(tow)
 		# Small scenes under the flight, the still reels' cast (F 2026-12-23): one file per take.
 		if FileAccess.file_exists("res://data/still_reels/heli_%s.json" % kind):
-			(load("res://scripts/still_reel.gd") as GDScript).call("make", PackedStringArray(["still", "heli_" + kind]), _m.map, _m.heli.get_parent(), _m)
+			(load("res://scripts/still_reel.gd") as GDScript).call("make", PackedStringArray(["play", "heli_" + kind]), _m.map, _m.heli.get_parent(), _m)
 		if not tow.strand.is_empty():
 			var c: Vector3 = tow.strand["at"]
 			h.place(c + Vector3(0, 14, 0), deg_to_rad(_take()[1]), 14.0)
