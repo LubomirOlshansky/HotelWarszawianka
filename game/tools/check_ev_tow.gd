@@ -101,6 +101,8 @@ var _flying := false
 var _free := true
 var _took_off := 0
 var _checks := 0
+var _turn_most := 0.0   ## rad/s, the towed car's fastest turn
+var _slide_most := 0.0  ## m/s, its fastest slide onto the bay
 
 
 func _initialize() -> void:
@@ -148,6 +150,8 @@ func _check_meshes(digest: PackedStringArray) -> void:
 			want_parts.append_array([Models.HEAD_LAMP, Models.TAIL_LAMP])  # the light bars, front and back
 		elif row[0] == "hazards":
 			want_parts = [Models.LIT_SIGN]
+		elif row[0] == "charger":
+			want_parts.append(Models.LIT_SIGN)  # its sign and screens glow at night
 		if parts.size() != want_parts.size() or not parts.has_all(want_parts):
 			problems.append("%s: tow mesh lost its fixed colours or authored lamp roles" % row[0])
 	var box := EvTow.car_mesh().get_aabb()
@@ -377,7 +381,7 @@ func _ok(good: bool, what: String) -> void:
 
 func _frames(seconds: float) -> void:
 	for i in roundi(seconds / DT):
-		_tow._process(DT)
+		_step()
 
 
 func _is(stage: int) -> bool:
@@ -424,9 +428,24 @@ func _fly_to(dest: Vector3, speed: float) -> void:
 		_heli.v = _heli.vel.length()
 		if _heli.v > 0.5:
 			_heli.rotation.y = atan2(-dir.x, -dir.z)
-		_tow._process(DT)
+		_step()
 	_hover(dest)
+	_step()
+
+
+## One frame of the tow. The car it carries never jumps or spins round in it, hung or set down (F
+## 2026-12-23: on landing it changed its direction in one frame).
+func _step() -> void:
+	var was := _tow._car.global_transform
+	var seen := _tow._car.visible and _tow.stage == EvTow.Stage.CARRY
+	seen = seen or (_tow._car.visible and _tow.stage == EvTow.Stage.RESULT)
 	_tow._process(DT)
+	if not seen or not _tow._car.visible:
+		return
+	var now := _tow._car.global_transform
+	_turn_most = maxf(_turn_most, absf(angle_difference(was.basis.get_euler().y, now.basis.get_euler().y)) / DT)
+	if _tow.stage == EvTow.Stage.RESULT:
+		_slide_most = maxf(_slide_most, was.origin.distance_to(now.origin) / DT)
 
 
 ## Bartek rings, the call is answered, LECĘ! pressed.
@@ -879,6 +898,8 @@ func _check_play(g: LaneGraph, map: Node3D, spawn: Vector3, digest: PackedString
 	t.chargers = none
 	_ok(not t.ring() and t.idle(), "no chargers on the map: Bartek does not ring")
 	t.chargers = kept
+	_ok(_turn_most > 0.0 and _turn_most < 5.0, "the towed car never snaps to another direction (fastest turn %.1f rad/s)" % _turn_most)
+	_ok(_slide_most < 30.0, "it eases onto the bay's middle, no jump (fastest %.1f m/s)" % _slide_most)
 	digest.append("the play: %d tows, %d checks" % [t.carried, _checks])
 
 
