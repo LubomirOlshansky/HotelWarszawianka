@@ -47,6 +47,8 @@ const PAINT_ID := "bokiem"
 ## wallet.gd `keep`: the practice's best on Ósemka, and "qualified once" (a rematch starts at the final).
 const BEST_KEY := "bokiem_best_osemka"
 const FINAL_KEY := "bokiem_final"
+## wallet.gd `keep`: the finals lost in a row, for the easier rematch (drift_bot.gd `hrabia_needle`).
+const FINAL_LOST_KEY := "bokiem_final_lost"
 ## The warm-up ends early after a drift held this long (s) and one flick.
 const WARM_HOLD := 3.0
 ## Lena's tips come at most this often (s) and show this long.
@@ -404,7 +406,7 @@ func _new_run() -> void:
 		_him_car.visible = stage == Stage.FINAL
 	if stage == Stage.FINAL:
 		var him_seed := final_try * 10 + pair * 2 + final_run
-		duel = DriftTandem.make(final_run, him_seed, final_try % 4 == 0, line, params, st)
+		duel = DriftTandem.make(final_run, him_seed, final_try % 4 == 0, line, params, st, finals_lost())
 		_make_him_car()
 		_him_car.state = duel.him
 		_him_car.visible = true
@@ -626,6 +628,8 @@ func final_result(you: int, him: int) -> void:
 		hud.cue("win")
 	else:
 		var paid := 0
+		if wallet != null:
+			wallet.keep_set(FINAL_LOST_KEY, finals_lost() + 1)
 		if not _lost_paid and wallet != null and int(wallet.keep.get(LOST_PAID_KEY, 0)) == 0:
 			wallet.keep[LOST_PAID_KEY] = 1  # once ever, not a tap to drain
 			paid = LOST_ZL
@@ -637,6 +641,11 @@ func final_result(you: int, him: int) -> void:
 		_queue_say("hrabia_won")
 		hud.cue("fail")
 	_log("final: %s %d to %d" % [how, you, him])
+
+
+## Finals lost to Hrabia in a row (a win clears it).
+func finals_lost() -> int:
+	return int(wallet.keep.get(FINAL_LOST_KEY, 0)) if wallet != null else 0
 
 
 ## A final's totals: "draw" within DRAW_SHARE of the larger, else "won" or "lost" (T8 counts with it).
@@ -660,8 +669,8 @@ func _award() -> void:
 	if run_story != "" and story_finished.is_valid():
 		story_finished.call(run_story)
 	run_story = ""
-	if wallet != null and wallet.has_method("save"):
-		wallet.save()  # the paint and the done mark with the money, at once
+	if wallet != null:
+		wallet.keep_set(FINAL_LOST_KEY, null)  # saves the paint and the done mark with the money, at once
 
 
 func _prize_words() -> String:

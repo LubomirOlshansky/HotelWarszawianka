@@ -144,7 +144,7 @@ func build() -> void:
 		_butterfly(Vector3(p.x, y + float(b[2]) + 0.02, p.y), float(b[3]), int(b[4]), 0.9)
 	_pylons()
 	_photo_frame()
-	pour(_st.commit(), true, "LightGardenProps")
+	pour(_st, true, "LightGardenProps")
 	_projection()
 
 

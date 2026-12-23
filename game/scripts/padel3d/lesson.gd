@@ -8,13 +8,19 @@ const Stroke := preload("res://scripts/padel3d/stroke.gd")
 
 ## key: the words' key (lesson_<key>_touch, _keys, _pad); need: how many times it must be done.
 const STEPS: Array[Dictionary] = [
-	{"key": "move", "need": 1},
-	{"key": "hit", "need": 2},
 	{"key": "aim", "need": 2},
+	{"key": "hit", "need": 2},
 	{"key": "power", "need": 1},
+	{"key": "move", "need": 1},
 	{"key": "lob", "need": 1},
 	{"key": "drop", "need": 1},
 ]
+## The short lessons before a match, the swipe first: it is what F missed on the phone (2026-12-21), and
+## the players run by themselves anyway. The full one is under How to play.
+const COURSES: Dictionary = {&"full": ["aim", "hit", "power", "move", "lob", "drop"],
+	&"first": ["aim", "hit", "power"], &"swipe": ["aim"]}
+## A short lesson lets the player go after this many seconds, done or not.
+const LONGEST: Dictionary = {&"full": INF, &"first": 20.0, &"swipe": 10.0}
 ## Metres walked with the stick before the first step counts.
 const WALK := 2.5
 ## A shot aimed this far to a side counts for the aim step, and this much power for the power step.
@@ -30,14 +36,36 @@ var finished := false
 var _walked := 0.0
 var _tries := 0
 var _sides := {}
+var _course: StringName
+var _steps: Array[Dictionary] = []
+var _time := 0.0
+
+
+func _init(course: StringName = &"full") -> void:
+	_course = course
+	for st: Dictionary in STEPS:
+		if st["key"] in COURSES[course]:
+			_steps.append(st)
 
 
 func key() -> String:
-	return "" if finished else str(STEPS[step]["key"])
+	return "" if finished else str(_steps[step]["key"])
 
 
 func total() -> int:
-	return STEPS.size()
+	return _steps.size()
+
+
+## Time went by. True when that ended a short lesson.
+func waited(seconds: float) -> bool:
+	if finished:
+		return false
+	_time += seconds
+	if _time < float(LONGEST[_course]):
+		return false
+	step = _steps.size()
+	finished = true
+	return true
 
 
 ## The player moved `metres` with the stick held. True when that finished a step.
@@ -58,7 +86,7 @@ func struck(stroke: StringName, timing: float, shot: Dictionary) -> bool:
 		"hit":
 			if Stroke.is_clean(timing):
 				count += 1
-			if count >= int(STEPS[step]["need"]) or _tries >= ENOUGH:
+			if count >= int(_steps[step]["need"]) or _tries >= ENOUGH:
 				return _next()
 		"aim":
 			var aim := float(shot.get("aim_x", 0.0))
@@ -84,7 +112,7 @@ func _next() -> bool:
 	count = 0
 	_tries = 0
 	_sides.clear()
-	finished = step >= STEPS.size()
+	finished = step >= _steps.size()
 	return true
 
 

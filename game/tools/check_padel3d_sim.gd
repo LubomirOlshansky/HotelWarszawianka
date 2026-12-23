@@ -32,6 +32,7 @@ func _initialize() -> void:
 	_service_drop()
 	_point_breaks()
 	_serve_returns()
+	_missed_serves()
 	_presentation_predictions()
 	_forecast_and_cost()
 	_replay()
@@ -311,7 +312,7 @@ func _timing_boundaries() -> void:
 			tally.take({"type": &"hit", "player": 0, "stroke": &"drive", "velocity": Vector3.ONE, "timing": timing}, false, 1)
 			_expect((tally.clean.x == 1) == test[2], "clean tally at " + tag)
 			var lesson := Lesson.new()
-			lesson.walked(Lesson.WALK)
+			lesson.step = 1
 			lesson.struck(&"drive", timing, {})
 			_expect((lesson.count == 1) == test[2], "timing lesson at " + tag)
 
@@ -569,6 +570,14 @@ func _movement_and_rules() -> void:
 		scoring.award(1)
 	scoring.award(1)
 	_expect(scoring.games.y == 1, "Story golden point")
+	_expect(scoring.points == Vector2i.ONE, "A story game did not open at 15:15")
+	for n: int in range(3):
+		scoring.award(1)
+	_expect(scoring.finished and scoring.winner == 1, "Three points from 15:15 did not win the story match")
+	var story := Match.new(&"story")
+	_expect(story.score.points == Vector2i.ONE and story.score.service_box() == 1, "The story match did not open at 15:15 from the right")
+	story.resume(Vector2i(1, 0))
+	_expect(story.score.points == Vector2i.ONE, "A resumed story game did not open at 15:15")
 	scoring = Score.new()
 	scoring.mode = &"full"
 	scoring.games = Vector2i(6, 6)
@@ -664,7 +673,7 @@ func _gameplay_correctness() -> void:
 	sim.start_rally(2)
 	sim.players[0].input({"seq": 1, "aim_x": -0.6, "power": 0.5}, sim.tick - 13)
 	var lesson := Lesson.new()
-	lesson.step = 3
+	lesson.step = 2
 	var contact: Dictionary = {}
 	for event: Dictionary in sim.step({0: {"seq": 2, "aim_x": 0.8, "power": 1.0}}):
 		if event.type == &"hit" and event.player == 0:
@@ -750,7 +759,7 @@ func _service_drop() -> void:
 	_expect(ai.phase == &"serve" and _has(events, &"toss"), "AI did not start its own service drop")
 	_fixture(sim, Vector3(2.0, 0.04, -3.0), Vector3(0, -3, -2))
 	sim.step()
-	for elapsed: int in range(1, 120):
+	for elapsed: int in range(1, Match.RETRY_TICKS):
 		_expect(not _has(sim.step(), &"toss") and sim.phase == &"point",
 			"Second service started before the fault interval elapsed")
 	events = sim.step({0: {"seq": 2}})
@@ -783,7 +792,7 @@ func _point_breaks() -> void:
 	var smooth: bool = true
 	var bounced: bool = false
 	var duration: int = 0
-	for elapsed: int in range(2, 245):
+	for elapsed: int in range(2, Match.POINT_TICKS + 1):
 		at = sim.players[0].position
 		events = sim.step()
 		same = same and events == branch.step() and sim.ball.position == branch.ball.position \
@@ -792,11 +801,11 @@ func _point_breaks() -> void:
 		if sim.phase == &"point":
 			smooth = smooth and sim.players[0].position.distance_to(at) < (0.05 if elapsed < 60 else 0.00001)
 		bounced = bounced or _has(events, &"floor")
-		if elapsed < 244 and sim.phase == &"point" and not _has(events, &"point"):
+		if elapsed < Match.POINT_TICKS and sim.phase == &"point" and not _has(events, &"point"):
 			duration = elapsed
-	_expect(duration == 243 and sim.phase == &"serve" and _has(events, &"toss")
+	_expect(duration == Match.POINT_TICKS - 1 and sim.phase == &"serve" and _has(events, &"toss")
 		and sim.players[0].position.is_equal_approx(Vector2(-2.52, -8.15)) and smooth and same and bounced,
-		"244-tick end change did not brake, stand and open in the new service formation, or copy cleanly")
+		"End change did not brake, stand and open in the new service formation, or copy cleanly")
 
 	for reason: StringName in [&"let", &"Double fault"]:
 		sim = Match.new(&"quick", 7, 1, [false, false, false, false])
@@ -811,13 +820,26 @@ func _point_breaks() -> void:
 			and sim.score.points == (Vector2i.ZERO if is_let else Vector2i(0, 1)),
 			"Incorrect score or attempt at the start of the %s break" % reason)
 		var waiting: bool = true
-		for elapsed: int in range(1, 121):
+		for elapsed: int in range(1, Match.RETRY_TICKS + 1):
 			events = sim.step()
-			if elapsed < 120:
+			if elapsed < Match.RETRY_TICKS:
 				waiting = waiting and sim.phase == &"point" and not _has(events, &"toss")
 		_expect(waiting and sim.phase == &"serve" and _has(events, &"toss"),
-			"Incorrect 120-tick %s break" % reason)
-	print("Point breaks: 244 ticks for a point, 120 for a fault or let")
+			"Incorrect %s break" % reason)
+	_expect(Match.POINT_TICKS <= 120 and Match.RETRY_TICKS <= 72, "The wait between points grew past a second")
+	# A tap ends a break early, but never before the player has seen the point, nor the last one.
+	sim = Match.new(&"quick", 7, 1, [false, false, false, false])
+	sim._point(0, &"Out of court", Vector3.ZERO)
+	_expect(not sim.skip_break(), "A break could be skipped before it was seen")
+	for elapsed: int in range(Match.SKIP_AFTER_TICKS):
+		sim.step()
+	_expect(sim.skip_break() and _has(sim.step(), &"toss"), "A tap did not open the next point")
+	sim._point(0, &"Out of court", Vector3.ZERO)
+	sim.score.finished = true
+	for elapsed: int in range(Match.SKIP_AFTER_TICKS):
+		sim.step()
+	_expect(not sim.skip_break(), "The last point of a match could be skipped")
+	print("Point breaks: %d ticks for a point, %d for a fault or let" % [Match.POINT_TICKS, Match.RETRY_TICKS])
 
 
 ## Replay the recorded power, aim and depth grid through the human release path.
@@ -877,6 +899,44 @@ func _serve_returns() -> void:
 			"Level %d serve returns %.1f%% are outside 10 points of %.0f%%" % [level, rate, TARGET[level]])
 		_expect(rate > prior_rate, "Serve return rate did not increase at level %d" % level)
 		prior_rate = rate
+
+
+## Rivals miss a serve now and then, in both ways a person does, less often at a higher level and
+## less often on the second try. The court's own rules call the fault.
+func _missed_serves() -> void:
+	const AIProfile := preload("res://scripts/padel3d/ai_profile.gd")
+	var prior: float = 1.0
+	for level: int in range(3):
+		var rates: Array[float] = []
+		var reasons: Dictionary = {}
+		for attempt: int in [1, 2]:
+			var faults: int = 0
+			for trial: int in range(300):
+				var sim := Match.new(&"quick", 7919 * trial + 17 * level + attempt, level)
+				sim.score.service_game = 1
+				sim.score.points.x = trial % 2
+				sim.serve_attempt = attempt
+				sim._setup_positions()
+				sim.ball.position.y = 0.60
+				sim._launch_point({})
+				for wait: int in range(200):
+					var events: Array[Dictionary] = sim.step()
+					if sim.phase == &"point":
+						for event: Dictionary in events:
+							if event.type == &"fault":
+								faults += 1
+								reasons[event.reason] = int(reasons.get(event.reason, 0)) + 1
+						break
+					if sim.bounces > 0:
+						break
+			rates.append(faults / 300.0)
+		var profile: Dictionary = AIProfile.RIVALS[level]
+		print("Missed serves, level %d: first %.1f%%, second %.1f%%, %s" % [level, 100.0 * rates[0], 100.0 * rates[1], reasons])
+		_expect(absf(rates[0] - float(profile.first_fault)) <= 0.06 and absf(rates[1] - float(profile.second_fault)) <= 0.04,
+			"Level %d serves are not missed as often as the profile says" % level)
+		_expect(rates[0] < prior and rates[1] < rates[0], "Level %d misses more serves than the one below, or more on the second try" % level)
+		_expect(reasons.has(&"Net") and reasons.has(&"Service box"), "Level %d misses its serves in one way only: %s" % [level, reasons])
+		prior = rates[0]
 
 
 func _presentation_predictions() -> void:

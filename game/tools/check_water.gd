@@ -448,6 +448,7 @@ func _check_walkers() -> void:
 	# out), checked again every quarter metre.
 	var people := Pedestrians.new()
 	people.setup(map, null, null, map.data)
+	_check_dry_ways(people)
 	var walk := 0
 	var wet_ways := 0
 	var cut_ways := 0
@@ -476,6 +477,57 @@ func _check_walkers() -> void:
 		for i in walk_where:
 			print("   footway %d at %s" % [i, walk_where[i]])
 	_failures += lanes + trams + walk_where.size()
+
+
+## Every mapped footway whose middle is on dry ground is in the people's list, and none whose middle
+## is in the water: counted here by the plain crossing rule (2026-12-22: the engine's own test put a
+## path 2.5 km away inside a pond, and nobody walked it).
+func _check_dry_ways(people: Pedestrians) -> void:
+	var listed := {}
+	for i in people._first.size():
+		listed[people._pts[people._first[i] + people._count[i] / 2]] = true
+	var rings: Array[PackedVector2Array] = []
+	var boxes: Array[Rect2] = []
+	for a in map.data.get("areas", []):
+		if a["k"] == "water":
+			rings.append(_pts(a["p"]))
+			boxes.append(MapBuilder._poly_box(rings[-1]).grow(0.01))
+	var wrong := 0
+	for p in map.data.get("paths", []):
+		var line := _pts(p["p"])
+		if p["k"] != "foot" or line.size() < 2 or int(p.get("dk", -1)) >= 0:
+			continue
+		var mid := line[line.size() / 2]
+		var wet := false
+		var edge := false  # on the water's very edge either answer is right
+		for k in rings.size():
+			if boxes[k].has_point(mid):
+				wet = wet or _inside(mid, rings[k])
+				edge = edge or _on_edge(mid, rings[k])
+		if wet == listed.has(mid) and not edge:
+			wrong += 1
+			print("   footway with its middle at %s is %s but %s" % [mid.round(), "in the water" if wet else "dry",
+					"people walk it" if wet else "nobody walks it"])
+	_failures += wrong
+
+
+func _on_edge(p: Vector2, ring: PackedVector2Array) -> bool:
+	var a := ring[ring.size() - 1]
+	for b in ring:
+		if Geometry2D.get_closest_point_to_segment(p, a, b).distance_to(p) < 0.05:
+			return true
+		a = b
+	return false
+
+
+func _inside(p: Vector2, ring: PackedVector2Array) -> bool:
+	var odd := false
+	var a := ring[ring.size() - 1]
+	for b in ring:
+		if (a.y > p.y) != (b.y > p.y) and p.x < a.x + (b.x - a.x) * (p.y - a.y) / (b.y - a.y):
+			odd = not odd
+		a = b
+	return odd
 
 
 ## A tunnel's own lanes run under the ground, and where the tunnel passes under the river's edge
@@ -640,6 +692,8 @@ func _check_game() -> int:
 				for o in [0.0, 3.0, -3.0]:
 					var q: Vector2 = p + n * o
 					var at: Vector3 = game._free_car_spot(Vector3(q.x, map.terrain_height(q.x, q.y), q.y), 0.0)
+					if at == Vector3.INF:
+						continue
 					spots += 1
 					if map.in_water(at.x, at.z, at.y):
 						wet_spots += 1
@@ -670,8 +724,13 @@ func _check_game() -> int:
 				continue
 			for from in [Vector3.INF, _bank(Vector2(x, z))]:
 				var spot: Array = game._water_tow_spot(Vector3(x, g, z), from, 0.0)
-				var at: Vector3 = spot[0]
 				tows += 1
+				if spot.is_empty():
+					bad_tows += 1
+					if bad_tows <= 10:
+						print("   water tow at %s: no clear spot" % Vector2(x, z))
+					continue
+				var at: Vector3 = spot[0]
 				# On a lane, or beside one when the lane point itself was taken (a parked car, a wall:
 				# the free spot moves it up to a few metres), on the car's level.
 				var off := _lane_distance(game, at)

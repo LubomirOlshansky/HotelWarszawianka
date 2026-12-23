@@ -22,6 +22,12 @@ const DEPTH_UP_PER_PX: float = 0.00361
 const DEPTH_DOWN_PER_PX: float = 0.00711
 const DEPTH_LOW_KEY: float = 0.14
 const DROP_MIN_PX: float = 25.0
+## A swipe's speed is that of its last tenth of a second; the trail behind the finger is a little longer.
+const FLICK_USEC: int = 100_000
+const TRAIL_USEC: int = 260_000
+## A finger that rested this long before it swiped was winding up: the swipe keeps that power.
+const WIND_UP: float = 0.12
+const REST_PX: float = 4.0
 const STICK_FULL_PX: float = 49.0
 const STICK_DEAD: float = 0.12
 const STICK_STEP: float = 1.0 / 24.0
@@ -52,6 +58,11 @@ var _hold_pos: Vector2 = Vector2.ZERO
 var _hold_t0: float = 0.0
 var _pointer_pressed_usec: int = 0
 var _hold_swipe: bool = false
+## Power earned by resting before the swipe (0 for a plain flick).
+var _wound: float = 0.0
+var _left_usec: int = 0
+## [usec, position] of the held finger, newest last.
+var _samples: Array[Array] = []
 var _hold_kind: StringName = &"drive"
 var _keys: Dictionary = {}
 var _pad_move: Vector2 = Vector2.ZERO
@@ -103,20 +114,30 @@ func command(dt: float) -> Dictionary:
 	return _cmd
 
 
-## Power ring value 0.62..1 while a tap or key is held, 0 when nothing is held or a swipe is under way.
+## Power ring value while a finger or a key is held, through the swipe too; 0 when nothing is held.
 func charge() -> float:
-	if _hold_src == null or _hold_swipe:
+	if _hold_src == null:
 		return 0.0
-	return _hold_power(_pointer_seconds() if _hold_button != &"" else _clock - _hold_t0)
+	return float(_pointer_shot(_hold_pos).power) if _hold_button != &"" else _hold_power(_clock - _hold_t0)
+
+
+## Whether a swing is being held (a finger, a key or a button), not counting the stick.
+func holding() -> bool:
+	return _hold_src != null
+
+
+## Forgets the swing being held, so letting go plays nothing. The stick stays with its thumb.
+func drop_hold() -> void:
+	_hold_src = null
+	_hold_swipe = false
+	_hold_button = &""
+	pressed.clear()
 
 
 ## Drops every held control without a release (pause, lost focus, a new match). The sequence
 ## number is kept: the player ignores a sequence that goes backwards.
 func cancel() -> void:
-	_hold_src = null
-	_hold_swipe = false
-	_hold_button = &""
-	pressed.clear()
+	drop_hold()
 	_stick_touch = -2
 	_stick_vec = Vector2.ZERO
 	stick_active = false
@@ -188,6 +209,10 @@ func _begin_hold(index: int, button: StringName, pos: Vector2) -> bool:
 	_hold_pos = pos
 	_pointer_pressed_usec = int(pointer_clock.call())
 	_hold_swipe = false
+	_wound = 0.0
+	_left_usec = 0
+	_samples.clear()
+	_sample(pos)
 	if button != &"court":
 		pressed[button] = true
 	return true
@@ -208,8 +233,15 @@ func _pointer_move(index: int, pos: Vector2) -> bool:
 		return true
 	if _hold_button != &"" and int(_hold_src) == index:
 		_hold_pos = pos
-		if pos.distance_to(_hold_start) > SWIPE_MIN_PX * _scale:
+		# A resting finger sends nothing and trembles a little: it leaves its spot at the first real step.
+		if _left_usec == 0 and pos.distance_to(_hold_start) > REST_PX * _scale:
+			_left_usec = int(pointer_clock.call())
+		if not _hold_swipe and pos.distance_to(_hold_start) > SWIPE_MIN_PX * _scale:
 			_hold_swipe = true
+			var rested: float = (_left_usec - _pointer_pressed_usec) / 1000000.0
+			if rested >= WIND_UP:
+				_wound = _hold_power(rested)
+		_sample(pos)
 		return true
 	return false
 
@@ -219,17 +251,47 @@ func _pointer_seconds() -> float:
 
 
 func _release_pointer(pos: Vector2) -> void:
-	var button: StringName = _hold_button
+	_sample(pos)
+	var shot: Dictionary = _pointer_shot(pos)
+	pressed.erase(_hold_button)
+	drop_hold()
+	_fire(shot.shot, shot.aim, shot.depth, shot.power)
+
+
+## Where the finger was, for its speed at the end of the swipe and the trail behind it.
+func _sample(pos: Vector2) -> void:
+	var now: int = int(pointer_clock.call())
+	_samples.append([now, pos])
+	# One older sample stays: it says where a finger that stopped has been standing.
+	while _samples.size() > 1 and now - int(_samples[1][0]) > TRAIL_USEC:
+		_samples.pop_front()
+
+
+## Pixels per millisecond (at scale 1) over the last FLICK_USEC: the flick itself, not the wait before it.
+func _flick_speed(pos: Vector2, now: int) -> float:
+	var from: Vector2 = _hold_start
+	var since: int = _pointer_pressed_usec
+	for index: int in range(_samples.size() - 1, -1, -1):
+		if now - int(_samples[index][0]) > FLICK_USEC:
+			# The finger was still here when the last FLICK_USEC began, or on its way from here.
+			var before: Array = _samples[index]
+			var after: Array = _samples[index + 1] if index + 1 < _samples.size() else [now, pos]
+			var edge: int = now - FLICK_USEC
+			var k: float = float(edge - int(before[0])) / maxf(1.0, float(int(after[0]) - int(before[0])))
+			from = (before[1] as Vector2).lerp(after[1], clampf(k, 0.0, 1.0))
+			since = edge
+			break
 	# A press and release can arrive together. Keep the existing minimum swipe duration.
-	var held: float = maxf(1.0 / 60.0, _pointer_seconds())
+	return pos.distance_to(from) / _scale / maxf(1000.0 / 60.0, float(now - since) / 1000.0)
+
+
+## What letting go here and now would play. The release and the picture under the finger both ask this,
+## so the player is never shown one shot and given another.
+func _pointer_shot(pos: Vector2) -> Dictionary:
 	var swiped: bool = _hold_swipe or pos.distance_to(_hold_start) > SWIPE_MIN_PX * _scale
 	var delta: Vector2 = (pos - _hold_start) / _scale
-	pressed.erase(button)
-	_hold_src = null
-	_hold_swipe = false
-	_hold_button = &""
 	var shot: StringName = &"drive"
-	match button:
+	match _hold_button:
 		&"lob":
 			shot = &"lob"
 		&"special":
@@ -237,19 +299,39 @@ func _release_pointer(pos: Vector2) -> void:
 		_:
 			shot = &"smash" if high_ball else &"drive"
 	if not swiped:
-		_fire(shot, 0.0, DEPTH_BASE, _hold_power(held))
-		return
+		return {"shot": shot, "aim": 0.0, "depth": DEPTH_BASE, "power": _hold_power(_pointer_seconds()), "swiped": false}
 	var down: float = maxf(0.0, delta.y)
 	var up: float = maxf(0.0, -delta.y)
 	var depth: float = clampf(DEPTH_BASE + DEPTH_UP_PER_PX * up - DEPTH_DOWN_PER_PX * down, 0.0, 1.0)
-	if button == &"special":
+	if _hold_button == &"special":
 		if down > DROP_MIN_PX:
 			shot = &"drop"
 		elif high_ball and absf(delta.x) > DROP_MIN_PX and absf(delta.x) > absf(delta.y):
 			shot = &"vibora"
-	var speed: float = delta.length() / (held * 1000.0)
-	var power: float = clampf(0.43 + 0.0029 * delta.length() + 0.124 * speed, 0.35, 1.0)
-	_fire(shot, clampf(delta.x / AIM_FULL_PX, -1.0, 1.0), depth, power)
+	var speed: float = _flick_speed(pos, int(pointer_clock.call()))
+	var power: float = maxf(_wound, clampf(0.43 + 0.0029 * delta.length() + 0.124 * speed, 0.35, 1.0))
+	return {"shot": shot, "aim": clampf(delta.x / AIM_FULL_PX, -1.0, 1.0), "depth": depth, "power": power, "swiped": true}
+
+
+## The shot under the finger while a swipe or a long hold is on, for the HUD and the spot on the court:
+## {shot, aim, depth, power, swiped}, or {} when there is nothing to show.
+func preview() -> Dictionary:
+	if _hold_src == null or _hold_button == &"":
+		return {}
+	return _pointer_shot(_hold_pos)
+
+
+## Where the swipe began and the finger's last moments, oldest first; empty unless it is swiping.
+func trail() -> PackedVector2Array:
+	var points := PackedVector2Array()
+	if _hold_src != null and _hold_swipe:
+		points.append(_hold_start)
+		var now: int = int(pointer_clock.call())
+		for sample: Array in _samples:
+			if now - int(sample[0]) <= TRAIL_USEC:
+				points.append(sample[1])
+		points.append(_hold_pos)
+	return points
 
 
 func _fire(shot: StringName, aim: float, depth: float, power: float) -> void:

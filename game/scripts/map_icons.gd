@@ -30,6 +30,17 @@ const POI_CHAIR := 7
 const POI_WRENCH := 8
 ## The SERVICE marks drawn as their own icon (`poi_mark`) rather than a plain diamond.
 const SERVICE_ICONS := [POI_MUG, POI_CHAIR, POI_WRENCH]
+## A SERVICE mark's `poi_mark` half size (pt) on the minimap and the full map. Mirek's spanner is the
+## bigger one (F 2026-12-21: "Mirek's workshop is not prominent on the map"): about a questline's badge,
+## well under the main mission's gold spot (hud.gd MAIN_SPOT_R).
+const SERVICE_HALF := {POI_WRENCH: [4.6, 9.5]}
+const SERVICE_HALF_PLAIN := [3.6, 6.0]
+
+
+## The half size (pt) of SERVICE mark `shape` on the minimap, or on the full map with `full`.
+static func service_half(shape: int, full := false) -> float:
+	return float((SERVICE_HALF.get(shape, SERVICE_HALF_PLAIN) as Array)[1 if full else 0])
+
 
 const INK := Color("#fff8e8")
 const DARK := Color("#1d1a24")

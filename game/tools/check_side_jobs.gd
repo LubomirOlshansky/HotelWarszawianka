@@ -67,7 +67,7 @@ class FakeJobs extends Node:
 	func own_busy() -> bool:
 		return false
 	func _marker(_c: Color, _r: float) -> Node3D:
-		return Node3D.new()
+		return RoundupJob.Beacon.Circle.new()
 	func depots_shown(_on: bool) -> void:
 		pass
 	func places_dirty() -> void:
@@ -640,7 +640,7 @@ class PlayJobs extends Node:
 
 	func _marker(c: Color, r: float) -> Node3D:
 		markers.append([c, r])
-		return Node3D.new()
+		return RoundupJob.Beacon.Circle.new()
 
 	func depots_shown(on: bool) -> void:
 		shown.append(on)
@@ -1171,7 +1171,7 @@ func _p_round() -> void:
 	_ok(_ps.collected.size() == n_col and _ru.boot == 5, "a full boot picks nothing")
 	_ok(_ru.target_position() == A and _ru.target_colour() == RoundupJob.COLOUR and _ru.stop_spot() == A, "full boot: the depot is the target and the stop")
 	var b: Node3D = _ru._beacon
-	_ok(b.visible and b.global_position == A and b._ring_radius == RoundupJob.DEPOT_R - 0.5 and b._column.visible and not b._person.visible,
+	_ok(b.visible and b.global_position == A and b._ring_radius == RoundupJob.DEPOT_R - 0.5 and b._ring.visible and not b._person.visible,
 			"full boot: the ring stands at the depot")
 	_ok(_hud.status == "Bagażnik pełny: wracaj do strefy" and _hud.hint_en == "The boot is full: back to the zone", "full boot hint")
 	_ok(_hud.distance == "%d m" % roundi(_dist(_lez(2), A)), "full boot distance %s" % _hud.distance)

@@ -23,7 +23,8 @@ city until F has seen the sheets and the map freeze (if any) is lifted.
   mind"), but never the real logo shape. Never an animal/mark another real chain uses (an ant is
   the DIY chain Mrówka). Name, mark and colours live in `game/data/chains.json` (warsaw-tone).
 - No striped awnings ("Spanish, not Warsaw"); plain one-colour ones only. Think day AND night: at
-  night the sign face keeps its colour, only the word and the mark glow (a lit face washes white).
+  night the sign face, badge and cube are lit just enough to keep their colour (front_kit.gd
+  SIGN_FACE; a full glow washes white, no glow goes mud brown), the word and the mark glow over them.
 
 ## Steps
 

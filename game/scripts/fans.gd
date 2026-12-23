@@ -876,7 +876,7 @@ func _build_drawing() -> void:
 			items.append([_to_local(tip, o, right, face), "smoke"])
 		kit_mesh(one, float(g["back"]), float(g["half"]), g["text"], items)
 		var basis := Basis(Vector3.UP, float(g["yaw"]))
-		st.append_from(one.commit(), 0, Transform3D(basis, o))
+		Models.append_arrays(st, one.commit_to_arrays(), Transform3D(basis, o))
 		any = true
 	_kit = MeshInstance3D.new()
 	_kit.name = "FanKit"
@@ -1043,7 +1043,7 @@ func _match_day() -> void:
 	if phase == "leave" and near and not _full_time_toast and hud != null and hud.has_method("ambient_toast"):
 		_full_time_toast = true
 		if result == "win":
-			hud.ambient_toast("Koniec meczu: wygrana! Kibice wracają do domu", "Full time: a win! The fans head home")
+			hud.ambient_toast("Wygrana! Kibice wracają do domu", "Full time: a win! The fans head home")
 		else:
 			hud.ambient_toast("Koniec meczu: remis. Następnym razem!", "Full time: a draw. Next time!")
 

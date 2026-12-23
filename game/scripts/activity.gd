@@ -286,8 +286,10 @@ var cards_low := false
 var offer_busy := true
 ## The director's `automatic_offers_held` (a taken food order holds offers): a request card that
 ## leaves the player free (`offer_busy` off) goes when it turns true, so the order and a roadside
-## request are never both takeable (phone review 2026-12-20, PH-01).
+## request are never both takeable (phone review 2026-12-20, PH-01). A card that opened over an order
+## the player already had stays (`_over_order`): Kuba's padel, picked in QUESTS, was gone a frame later.
 var order_holds_offers: Callable = func() -> bool: return false
+var _over_order := false
 ## A card of the run stops the run until it is pressed (or its life runs out). False for a job
 ## whose cards sit beside the road while the drive goes on: `_run_tick` keeps running under them
 ## and the ✕ still drops the run (a passenger's question, a result that goes once the car is off).
@@ -372,6 +374,11 @@ func joined(_ctx: GameCtx) -> void:
 ## the run); a ringing phone is not busy.
 func busy() -> bool:
 	return phase == Phase.RUN or (phase == Phase.OFFER and offer_busy)
+
+
+## A card of its own holds the player now: a scene, not a drive (activities.gd `hush_street`).
+func scene_on() -> bool:
+	return busy() and _card_up and cards_hold
 
 
 ## Not ringing, not on (a questline may start it now: story_quests.gd).
@@ -543,7 +550,7 @@ func _process(dt: float) -> void:
 					set_aside()
 				else:
 					withdraw()
-			elif phase == Phase.OFFER and not offer_busy and bool(order_holds_offers.call()):
+			elif phase == Phase.OFFER and not offer_busy and not _over_order and bool(order_holds_offers.call()):
 				withdraw()
 			elif phase == Phase.RING and not ring_visible:
 				return
@@ -855,7 +862,7 @@ func handoff_id() -> String:
 func handoff_offer(nid: String) -> Dictionary:
 	if handoff_ready.is_valid() and not bool(handoff_ready.call(nid, self)):
 		handoff_step(nid, "blocked")
-		return {"id": "", "line": handoff_unavailable(nid), "buttons": PackedStringArray(["OK"])}
+		return {"id": "", "line": handoff_unavailable(nid, bool(vehicle.call()[2]) if vehicle.is_valid() else false), "buttons": PackedStringArray(["OK"])}
 	QuestBook.StoryArc.present(wallet, nid)
 	_handoff_pending = nid
 	_handoff_card = nid
@@ -867,9 +874,10 @@ func handoff_offer(nid: String) -> Dictionary:
 
 ## The blocked handoff's line: the next friend calls as soon as the player is free ("Aga z IT
 ## zadzwoni, jak wylądujesz..."), with the chapter's number, so the player knows what comes next.
-static func handoff_unavailable(nid: String) -> Array:
+## `flying`: nobody's phone rings in the air, so the line asks the player to land.
+static func handoff_unavailable(nid: String, flying := false) -> Array:
 	var c := QuestBook.StoryArc.chapter(nid)
-	return QuestBook.fmt("handoff_unavailable", [QuestBook.StoryArc.number(nid), QuestBook.StoryArc.ids().size(),
+	return QuestBook.fmt("handoff_land" if flying else "handoff_unavailable", [QuestBook.StoryArc.number(nid), QuestBook.StoryArc.ids().size(),
 			c.get("title", ["", ""]), c.get("friend", ["", ""])])
 
 
@@ -942,7 +950,7 @@ func _show_ring() -> void:
 		pl = "%s\n%s" % [back[0], pl]
 		en = "%s\n%s" % [back[1], en]
 	hud.show_call(str(c.get("who", "")), pl, colour, en, str(c.get("face", "")),
-			PackedStringArray(CALL_BUTTONS), call_origin)
+			PackedStringArray(c.get("buttons", CALL_BUTTONS)), call_origin)
 	_own_card()
 	hud.ticker_out()
 	Access.buzz(60, 0.6)
@@ -963,6 +971,7 @@ func _offer() -> void:
 		return
 	phase = Phase.OFFER
 	_t = 0.0
+	_over_order = bool(order_holds_offers.call())
 	var title: Array = c.get("title", ["", ""])
 	var body: Array = c.get("body", ["", ""])
 	hud.show_side_card(str(title[0]), str(body[0]), PackedStringArray(c.get("buttons", OFFER_BUTTONS)), colour,
@@ -1489,6 +1498,16 @@ func grounded() -> Array:
 	return []
 
 
+## Why the helicopter may not land now (a load hangs under it): [Polish, English], or [] when it may.
+func load_words() -> Array:
+	return []
+
+
+## A run that waits for the helicopter while the player is on the ground (the HELI button's hint).
+func needs_heli() -> bool:
+	return false
+
+
 ## The M key (the pad's A): this activity takes it now (a card of its own is up: its first
 ## button, or what the subclass says the key does). False: not this one's, and the director asks
 ## the next (activities.gd `primary`; after the last, the rescue line's own card).
@@ -1520,9 +1539,15 @@ func drive_player() -> bool:
 ## A close shot of the follow camera this frame (main.gd `_update_camera` asks the director,
 ## `activities.close_shot`): xyz the point the view centres on in place of the car's `focus`, w
 ## its height as a share of the player's view (1.0: the usual view; the camera's own ease takes
-## it there and back). The race back's grid by the Palm: both cars close, side by side.
+## it there and back; the helicopter keeps its own height and takes only the point). The race back's grid by the Palm: both cars close, side by side.
 func close_shot(focus: Vector3) -> Vector4:
 	return Vector4(focus.x, focus.y, focus.z, 1.0)
+
+
+## The camera's own tilt for a place that hides its ground at the player's angle (a stadium's pitch from the air):
+## (degrees over the ground, share 0..1 of the way there). It only ever looks further down than the player chose.
+func tilt() -> Vector2:
+	return Vector2.ZERO
 
 
 ## Back to idle: a subclass clears its own run here.

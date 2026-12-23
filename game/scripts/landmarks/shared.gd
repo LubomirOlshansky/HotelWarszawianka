@@ -1691,10 +1691,10 @@ const METRO_COURT := Vector2(-800.3, -932.0)   # the courtyard's centre (the blo
 
 # --- from landmarks/powisle.gd ----------------------------------------------------------------------
 
-const EON_STONE := Color("#b3a78f")
+const EON_STONE := Color("#c4b9a5")
 
 
-const ASP_PLASTER := Color("#e2cbae")
+const ASP_PLASTER := Color("#ecd3b0")
 
 
 const FLISAC_STONE := Color("#e9e6df")
@@ -3240,7 +3240,7 @@ const KZ_WALL := Color("#b8b1a0")
 const S38_CREAM := Color("#d6c6a6")
 
 
-const KR_TAN := Color("#c4a07e")
+const KR_TAN := Color("#d3b19b")
 
 
 const CP_RED := Color("#b64a3e")
@@ -3443,3 +3443,34 @@ static func elektrownia_garden_plan() -> Dictionary:
 	for c: Vector2 in ELEK_LEZAK:
 		seats.append([at.call(c.x, c.y), atan2(-b.x, -b.y)])
 	return {"seats": seats, "centre": at.call(40.0, -10.0)}
+
+
+## A flat top over `poly` draped on the terrain `lift` m over it: cut into DRAPE_CELL m cells,
+## each piece triangulated with its corners at the ground's height there (a square or a long
+## island falls 0.5-1 m across, so one flat cap would sink at one end and float at the other).
+const DRAPE_CELL := 3.0
+func _drape_cap(poly: PackedVector2Array, lift: float, col: Color) -> void:
+	var box := _box_of([poly])
+	var x := floorf(box.position.x / DRAPE_CELL) * DRAPE_CELL
+	while x < box.end.x:
+		var z := floorf(box.position.y / DRAPE_CELL) * DRAPE_CELL
+		while z < box.end.y:
+			var cell := PackedVector2Array([Vector2(x, z), Vector2(x + DRAPE_CELL, z), Vector2(x + DRAPE_CELL, z + DRAPE_CELL), Vector2(x, z + DRAPE_CELL)])
+			for piece in Geometry2D.intersect_polygons(poly, cell):
+				if piece.size() < 3 or Geometry2D.is_polygon_clockwise(piece):
+					continue
+				var idx := Geometry2D.triangulate_polygon(piece)
+				for i in range(0, idx.size(), 3):
+					var a := piece[idx[i]]
+					var b := piece[idx[i + 1]]
+					var c := piece[idx[i + 2]]
+					if absf((b - a).cross(c - a)) < 0.001:
+						continue
+					_tri(_dv(a, lift), _dv(b, lift), _dv(c, lift), Vector3.UP, col, Vector2(-1, -1), Vector2(-1, -1), Vector2(-1, -1), -1.0)
+			z += DRAPE_CELL
+		x += DRAPE_CELL
+
+
+## A point on the terrain `lift` m up.
+func _dv(p: Vector2, lift: float) -> Vector3:
+	return Vector3(p.x, map.terrain_height(p.x, p.y) + lift, p.y)

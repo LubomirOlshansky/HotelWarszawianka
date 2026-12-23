@@ -34,9 +34,13 @@ func build() -> void:
 	var parked: Callable = ctx.get("parked", Callable())
 	if parked.is_valid():
 		parked.call(taxis, _Models.parked_taxi_mesh(), _Models.material())
-		parked.call([patrol] as Array[Transform3D], _Models.police_mesh(), _Models.material())
+		var silver := Color(_Models.POLICE_SILVER, 8.0) # Patrol shape 0, active bar mode 2.
+		parked.call([patrol] as Array[Transform3D], _Models.police_mesh(false), _Models.material(),
+				[silver] as Array[Color])
 	count = RANK_LEN + 1
 
+	if ctx.get("film_cast", false):
+		return  # a reel puts its own people here (film_cast.gd)
 	var st := SurfaceTool.new()
 	st.begin(Mesh.PRIMITIVE_TRIANGLES)
 	# Two drivers at the head car's kerb side, one smoking; two officers by the patrol car's door.
@@ -44,11 +48,11 @@ func build() -> void:
 	_person(st, taxis[0], Vector2(-1.5, 0.5), -2.6, Color("#8a6a3f"))
 	_person(st, patrol, Vector2(1.5, -0.4), -PI / 2.0, POLICE_BLUE)
 	_person(st, patrol, Vector2(1.7, 0.6), -2.2, POLICE_BLUE)
-	pour(st.commit(), true, "ZbawicielaNightPeople")
+	pour(st, true, "ZbawicielaNightPeople")
 
 
 ## One standing figure `offset` (x across, z along) from a parked car, turned `yaw` from it.
 func _person(st: SurfaceTool, car: Transform3D, offset: Vector2, yaw: float, shirt: Color, smoking := false) -> void:
 	var foot := car * Vector3(offset.x, 0.0, offset.y)
 	foot.y = map.terrain_height(foot.x, foot.z) + 0.02
-	st.append_from(Props.person(shirt, TROUSERS, false, smoking), 0, Transform3D(car.basis * Basis(Vector3.UP, yaw), foot))
+	Props.add_person(st, Transform3D(car.basis * Basis(Vector3.UP, yaw), foot), shirt, TROUSERS, false, smoking)

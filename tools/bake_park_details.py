@@ -15,7 +15,8 @@ Same shape as street_details.json; game/scripts/park_details.gd builds it. `yaw`
 about Y (Basis(UP, yaw)); its front faces -Z, so a bench person copies the bench's yaw. The
 anchors (ANCHORS) are spots chosen on the map's own plaza circles, lawns and ponds; each is moved
 the shortest way to a free place (bake_street_pois.Solids: roads, buildings, water, trees, lamps,
-benches). Łazienki Królewskie itself (the Palace on the Isle, the Chopin monument, the peacocks)
+benches). Footbridge anchors can span water. Łazienki Królewskie itself (the Palace on the Isle,
+the Chopin monument, the peacocks)
 lies south of the map's edge and waits for the map extension (docs/QUESTIONS.md). Deterministic:
 hashes of positions. Re-run after every centrum.json re-bake; game/tools/check_park_details.gd and
 tools/check_park_details.py fail when `src` no longer matches. Standard library only.
@@ -57,12 +58,13 @@ PARKS = {
 # [kind, x, z, yaw, colour, park]: where the one-off pieces stand (before the snap to a free spot).
 ANCHORS = [
     ("sundial", -1010.0, -735.0, 0.3, "#c9b99a", "saski"),
-    ("fountain", -1406.0, -1666.0, 0.0, "#c8c2b4", "krasinski"),
+    # Krasińskich fountain: the mapped ring supplies the basin and the formal garden its flower ring.
     ("carousel", -1610.0, -1455.0, 0.0, "#c8282a", "krasinski"),
     ("playground", -1640.0, -1520.0, 0.5, "#e0a82e", "krasinski"),
     ("gazebo", 81.0, 1309.0, 0.0, "#6b8f71", "ujazdowski"),
     ("pergola", 70.0, 1330.0, 1.5708, "#8a6a45", "ujazdowski"),
-    ("footbridge", 167.0, 1479.0, 0.0, "#5a4632", "ujazdowski"),
+    # Midpoint and bearing of the surveyed footway from (152.0, 1466.3) to (161.9, 1462.4).
+    ("footbridge", 156.95, 1464.35, 1.946, "#5a4632", "ujazdowski"),
     ("pergola", -1355.0, -1560.0, 0.0, "#8a6a45", "krasinski"),
     ("ropecourse", -2880.0, -2640.0, 1.5708, "#e8503a", "arkadia"),
 ]
@@ -134,11 +136,12 @@ class Baker:
     def snap(self, kind, x, z, park):
         """The nearest free spot to (x, z) inside the park, searched in growing rings."""
         poly = self.parks[park]["poly"]
+        skip = ("water",) if kind == "footbridge" else ()
         for r in [0.0] + [1.5 * k for k in range(1, 30)]:
             for k in range(1 if r == 0 else 16):
                 a = k * math.tau / 16 + r
                 px, pz = x + math.cos(a) * r, z + math.sin(a) * r
-                if P.point_in_poly(px, pz, poly) and self.free(kind, px, pz):
+                if P.point_in_poly(px, pz, poly) and self.free(kind, px, pz, skip=skip):
                     return px, pz
         return None
 

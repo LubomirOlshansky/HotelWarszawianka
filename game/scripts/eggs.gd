@@ -17,6 +17,7 @@ extends Node3D
 ## them; driving past one shows its text with the English underneath. Loop 1: one
 ## advertising column in six wears a joke poster (`column_posters`), read the same way.
 
+const Chatter := preload("res://scripts/chatter.gd")
 const Lang := preload("res://scripts/lang.gd")
 const Messages := preload("res://scripts/messages.gd")
 const Access := preload("res://scripts/access.gd")
@@ -390,8 +391,10 @@ func _build_gaulle_lawn() -> void:
 	var mm := MultiMesh.new()
 	mm.transform_format = MultiMesh.TRANSFORM_3D
 	mm.use_custom_data = true
-	mm.mesh = Models.traffic_mesh(1)
+	Models.InstanceBuffers.prepare(mm)
+	mm.mesh = Models.traffic_mesh(1, false)
 	mm.instance_count = INNER_TAXIS
+	Models.InstanceBuffers.whiten(mm)
 	var paints := [Color("#f2f2ee"), Color("#1c1d20"), Color("#24324a")]
 	for i in INNER_TAXIS:
 		var paint: Color = paints[i % paints.size()]
@@ -938,6 +941,7 @@ func _build_mermaid(at: Vector3, yaw: float) -> void:
 	# The statue itself is the "syrenka_powisle" landmark (landmarks.gd), on a plinth at this
 	# spot; the egg keeps only the trigger and the night floodlight.
 	var body := StaticBody3D.new()
+	body.set_meta(&"solid", &"landmark")
 	var shape := CollisionShape3D.new()
 	var box := BoxShape3D.new()
 	box.size = Vector3(2.2, 2.0, 2.2)
@@ -969,7 +973,7 @@ func _build_billboards(data: Dictionary, palm: Vector3) -> void:
 	var places: Array = []
 	if spots.has("pigeons"):
 		places.append([by_start.get("UWAGA:"), spots["pigeons"], Color("#f2c12e"), Color("#1d1b19"), 14.0])
-	if palm != Vector3.INF:
+	if palm != Vector3.INF and OS.get_environment("AW_NO_PALM_SIGN") == "":  # reel-local: F 17 Dec palm without the sign
 		# Off the roundabout, looking at it.
 		places.append([by_start.get("PALMA"), palm, Color("#ff4fd8"), Color("#fbf7ee"), 34.0])
 	# The kebab stand nearest the Patelnia (loop MW-2: the one at -782,418 left the map's data, so
@@ -1083,6 +1087,7 @@ const POSTER_W := 96          # pixels round the column (two copies of 48)
 const POSTER_H := 53          # pixels high: 0.62-2.74 m
 const POSTER_SHARE := 6       # one column in six
 const POSTER_PAPER := ["#ffd23f", "#f4f1ea", "#5ad1e6", "#ff8fd8", "#ff7a2f", "#9be36b", "#2a1f3a"]
+const TURNING_POSTER_COLUMN := Vector2(-882.3, 419.9)
 
 
 ## One column in POSTER_SHARE, picked by a hash of where it stands (the same every day),
@@ -1129,6 +1134,11 @@ func _build_column_posters(data: Dictionary) -> void:
 		node.mesh = meshes[k]
 		node.material_override = mat
 		node.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		if spot.is_equal_approx(TURNING_POSTER_COLUMN):
+			# Reuse the position hash as a phase. The row limits pin the edge samples inside the atlas row.
+			var first_texel_v := (k * POSTER_H + 0.5) / atlas.get_height()
+			var last_texel_v := ((k + 1) * POSTER_H - 0.5) / atlas.get_height()
+			node.set_instance_shader_parameter(&"poster_band_motion", Vector4(1.0, picks[n][0], first_texel_v, last_texel_v))
 		add_child(node)
 		node.global_position = _on_ground(spot)
 		var hit := graph.snap(spot, 60.0)
@@ -1166,7 +1176,8 @@ func _poster_image(img: Image, y0: int, rows: Array, paper: Color, ink: Color) -
 
 ## The poster band: a 16-sided strip round the column a hair outside its band, its UVs
 ## taking rows v0..v1 of the atlas; u runs to the right as seen from outside, and the
-## middle of the first copy (u = 0.25) faces -Z.
+## middle of the first copy (u = 0.25) faces -Z. Keep U unwrapped on each face so the
+## shader can interpolate it before wrapping at the moving seam.
 func _poster_band(v0: float, v1: float) -> ArrayMesh:
 	var st := SurfaceTool.new()
 	st.begin(Mesh.PRIMITIVE_TRIANGLES)
@@ -1218,17 +1229,23 @@ func _process(dt: float) -> void:
 			e["inside"] = true
 		elif not inside:
 			e["inside"] = false
+	_read_signs()
+	last_usec = Time.get_ticks_usec() - t0
+
+
+## A billboard or a joke poster beside the player is read out once per visit.
+func _read_signs() -> void:
 	for s in _signs:
 		var at: Vector3 = s["at"]
 		var inside := Vector2(player.x - at.x, player.z - at.z).length() < float(s.get("near", 26.0))
-		if inside and not s["inside"] and _quiet <= 0.0 and bubbles.count() == 0:
+		if inside and not s["inside"] and _quiet <= 0.0 and bubbles.count() == 0 and not bubbles.muted():
 			_quiet = 4.0
 			var l: Array = s["line"]
-			bubbles.say(s["node"], "", l[0], l[1], 3.5, s["colour"], s["height"])
+			# A billboard's words are street talk: read only at walking pace, never in a quest (F 2026-12-22).
+			bubbles.say(s["node"], "", l[0], l[1], 3.5, s["colour"], s["height"], Chatter.AMBIENT)
 			s["inside"] = true
 		elif not inside:
 			s["inside"] = false
-	last_usec = Time.get_ticks_usec() - t0
 
 
 ## Loop 2e: the eggs' names in Polish, for the note card (wallet.gd EGGS has the English).

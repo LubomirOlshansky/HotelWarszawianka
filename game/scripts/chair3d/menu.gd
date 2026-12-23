@@ -79,10 +79,10 @@ func _draw_file(g: Dictionary[String, Rect2]) -> void:
 	if pose.y > 0.0:
 		layout.panel(self, bg, Color(UiKit.CARD, UiKit.CARD.a * pose.y), UiKit.R_SHEET, Color(UiKit.EDGE, pose.y), pose.y == 1.0)
 	layout.label(self, Rect2(x, y + 6 * pt, w, 16 * pt),
-		Words.w("lobby_memo"), UiKit.T_LABEL, Color(UiKit.SUB, pose.y))
+		Words.w("lobby_memo"), UiKit.T_FINE, Color(UiKit.SUB, pose.y))
 	var title := Words.w("wordmark_circle") + " " + Words.w("wordmark_back")
 	var role := UiKit.T_WORDMARK
-	while role > UiKit.T_LABEL:
+	while role > UiKit.T_FINE:
 		var measured := layout.text(title, role, w, 1, 700, true)
 		var ink: Vector2 = measured["actual"]
 		if not measured["shortened"] and ink.y - ink.x <= 30 * pt:
@@ -123,7 +123,7 @@ func _draw_difficulty(g: Dictionary[String, Rect2], enabled: bool, alpha: float)
 	var role := UiKit.T_META
 	var label_w := layout.inset(g[choices[0]], 2).size.x
 	for choice: String in choices:
-		while role > UiKit.T_LABEL and layout.text(Words.cup_level(choice), role, label_w, 1)["shortened"]:
+		while role > UiKit.T_FINE and layout.text(Words.cup_level(choice), role, label_w, 1)["shortened"]:
 			role -= 1.0
 	for choice: String in choices:
 		var r := g[choice]
@@ -172,7 +172,7 @@ func _draw_picker(g: Dictionary[String, Rect2]) -> void:
 	draw_rect(Layout.snap(Rect2(tag.get_center().x - 10 * pt, tag.end.y, 20 * pt, 3 * pt)), Color(employee["colour"]))
 	var role := Words.list("roles")[clampi(rider_id, 0, 9)]
 	layout.label(self, Rect2(tag.position.x, tag.end.y + 3 * pt, tag.size.x, 20 * pt), role,
-		UiKit.T_LABEL, UiKit.SUB, HORIZONTAL_ALIGNMENT_CENTER, 1, 600, false, 0, true)
+		UiKit.T_FINE, UiKit.SUB, HORIZONTAL_ALIGNMENT_CENTER, 1, 600, false, 0, true)
 	for key: String in ["prev", "next"]:
 		layout.button(self, g[key], "", false, true, focused == key,
 			motion.inset(key, view.motion_reduced()), "‹" if key == "prev" else "›")

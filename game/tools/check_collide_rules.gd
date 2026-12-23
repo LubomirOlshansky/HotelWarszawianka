@@ -149,6 +149,9 @@ func _physics_process(dt: float) -> bool:
 	_frames += 1
 	if _car.get_slide_collision_count() > 0:
 		_judge(dt)
+		var c := _cases[_i]
+		if c["preset"] == CollideRules.MID and c["angle"] == 30.0 and c["speed"] == 22.0:
+			_contact_reset(dt)
 		if not _next():
 			return _finish()
 		return false
@@ -159,6 +162,33 @@ func _physics_process(dt: float) -> bool:
 		return false
 	_prev = _car.vel
 	return false
+
+
+## A Medium graze must not lend speed to a reset, a relocation or a later soft cost.
+func _contact_reset(dt: float) -> void:
+	var floor_speed := _car._slide_floor
+	if floor_speed <= 0.0 or _car._n_hist.is_empty() or _car._bump_episodes.is_empty():
+		_problems.append("C03 graze fixture did not set the floor, history and bump episode")
+		return
+	_car.apply_soft_cost(0.5, Vector3.ZERO)
+	var reduced := _car.vel.length()
+	_car.position.z += 10.0
+	_car._step(dt)
+	if _car.vel.length() > reduced + 0.01:
+		_problems.append("C03 the graze floor restored speed after a soft cost")
+	for move in [false, true]:
+		_car._slide_floor = floor_speed
+		_car._n_hist.append(Vector3.BACK)
+		_car._contact = CollideRules.BUMP_EPISODE_GAP
+		_car._kicked = true
+		_car._bump_episodes[_world.get_instance_id()] = _car._clock + CollideRules.BUMP_EPISODE_GAP
+		if move:
+			_car.relocate(Transform3D(Basis.IDENTITY, Vector3(0.0, 0.0, 100.0)))
+		else:
+			_car.reset_motion()
+		if _car._slide_floor != 0.0 or not _car._n_hist.is_empty() or not _car._bump_episodes.is_empty() \
+				or _car._contact != 0.0 or _car._kicked:
+			_problems.append("C03 %s left old contact state" % ("relocate" if move else "reset_motion"))
 
 
 func _next() -> bool:

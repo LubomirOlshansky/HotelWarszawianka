@@ -62,6 +62,10 @@ const Gamepad := preload("res://scripts/gamepad.gd")  # the gamepad loop
 const Hints := preload("res://scripts/hints.gd")  # 2026-11-16: the map's coach marks
 const MapTrack := preload("res://scripts/map_track.gd")  # 2026-11-16: track and "?" marks
 const QuestBook := preload("res://scripts/quest_book.gd")  # 2026-11-17: the QUESTS screen's contents
+## A filter chip's room (pt) at its round ends, and on the left where its mark stands.
+const CHIP_END := 13.0
+const CHIP_MARK := 27.0
+const ScreenPoints := preload("res://scripts/screen_points.gd")
 const QuestsScreen := preload("res://scripts/quests_screen.gd")
 const ClockDial := preload("res://scripts/clock_dial.gd")  # F 2026-11-19: the watch
 ## The hold to teleport: this long, the finger within HOLD_SLOP points of where it went down.
@@ -143,6 +147,8 @@ var car := Vector2.ZERO
 var car_yaw := 0.0
 ## A crash scene (hud.set_scene_mark), Vector2.INF for none.
 var scene_mark := Vector2.INF
+## Where the police look for the car (hud.set_search_area), Vector3.INF for no search.
+var search_area := Vector3.INF
 var found := PackedVector2Array()
 ## The map marker registry (map_markers.gd, TD-13; hud.gd hands its own over on open): the street
 ## jobs' places (JOB), the garage (SERVICE), the questlines' starts (STORY: each with its name in
@@ -407,8 +413,7 @@ func _build() -> void:
 	_quests_btn = _hub_button(Lang.pick(str(qw[0]), str(qw[1])), 1)
 	_quests_btn.name = "quests"
 	_quests_btn.pressed.connect(func() -> void:
-		# Never back on KOLEKCJA (that tab has its own button; review 13).
-		open_screen(QuestBook.TABS[0] if _screen != null and _screen.tab == "collection" else ""))
+		open_screen())
 	row.add_child(_quests_btn)
 	var cw: Array = QuestBook.words("tab_collection")
 	_coll_btn = _hub_button(Lang.pick(str(cw[0]), str(cw[1])), 2)
@@ -431,14 +436,14 @@ func _build() -> void:
 		chip.set_meta("filter", str(pick[0]))
 		_chip_fill(chip, str(pick[0]) == filter)
 		chip.custom_minimum_size.y = CHIP_H * pt
+		_chip_room(chip, str(pick[0]) != "")
+		chip.custom_minimum_size.x = 0.0
 		if str(pick[0]) != "":
-			_chip_room(chip)
 			var mark := Control.new()
 			mark.mouse_filter = Control.MOUSE_FILTER_IGNORE
 			mark.set_meta("kind", str(pick[0]))
 			mark.draw.connect(_chip_mark.bind(mark))
 			chip.add_child(mark)
-			chip.custom_minimum_size.x = 0.0
 		chip.pressed.connect(set_filter.bind(str(pick[0])))
 		_chip_bar.get_child(0).add_child(chip)
 		_chips.append(chip)
@@ -450,8 +455,14 @@ func _build() -> void:
 	_hold_hint.text = Lang.pick(str(hw[0]), str(hw[1]))
 	_hold_hint.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	UiKit.style_label(_hold_hint, "sub", pt)
-	_hold_hint.add_theme_color_override("font_outline_color", UiKit.CARD_SOLID)
-	_hold_hint.add_theme_constant_override("outline_size", _px(4))
+	# On its own dark plate: as outlined text it was lost over streets and names (F 2026-12-22, "and map").
+	_hold_hint.add_theme_color_override("font_color", UiKit.INK)
+	var plate := UiKit.box(UiKit.CARD, UiKit.CARD, pt, UiKit.R_PILL, 0.0, 0.0)
+	plate.content_margin_left = CHIP_END * pt
+	plate.content_margin_right = CHIP_END * pt
+	plate.content_margin_top = 3.0 * pt
+	plate.content_margin_bottom = 3.0 * pt
+	_hold_hint.add_theme_stylebox_override("normal", plate)
 	add_child(_hold_hint)
 	_look_btn = UiKit.pill_bar(pt)
 	_look_btn.name = "map_look"
@@ -926,8 +937,7 @@ func set_filter(kind: String) -> void:
 		UiKit.style_button(c, UiKit.Kind.SELECTED if chosen else UiKit.Kind.SECONDARY, pt, UiKit.T_META, UiKit.R_PILL)
 		_chip_fill(c, chosen)
 		c.add_theme_font_override("font", UiKit.font_for(600))
-		if str(c.get_meta("filter")) != "":
-			_chip_room(c)
+		_chip_room(c, str(c.get_meta("filter")) != "")
 		c.reset_size()
 	# The row and its pill take the chips' new sizes now, not at the next pan (A56 phone check
 	# 14 Dec: the tapped chip kept its pressed width, overlapped its neighbour and spilled out).
@@ -938,16 +948,17 @@ func set_filter(kind: String) -> void:
 		_overlay.queue_redraw()
 
 
-## Room on a chip's left for its mark, added once to each of its boxes. The kit shares one box
+## Room at a chip's round ends (CHIP_END) and on the left for its mark if it has one, added once to each of its boxes. The kit shares one box
 ## between "pressed" and "hover_pressed", so a loop over the states gave the pressed look the room
 ## twice and the tapped chip grew by it (A56 phone check 14 Dec, "WĄTK").
-func _chip_room(c: Button) -> void:
+func _chip_room(c: Button, marked: bool) -> void:
 	var done: Array[StyleBox] = []
 	for st in ["normal", "hover", "pressed", "hover_pressed", "disabled", "focus"]:
 		var sb := c.get_theme_stylebox(st)
 		if sb != null and not done.has(sb):
 			done.append(sb)
-			sb.content_margin_left += 22.0 * pt
+			sb.content_margin_left = (CHIP_MARK if marked else CHIP_END) * pt
+			sb.content_margin_right = CHIP_END * pt
 
 
 ## Opens on the car, START_M across the screen's height.
@@ -1083,19 +1094,21 @@ func _fit() -> void:
 	_chip_bar.reset_size()
 	_chip_bar.size = _chip_bar.get_combined_minimum_size()
 	_chip_bar.position = Vector2(s.position.x, s.end.y - 6.0 * pt - _chip_bar.size.y)
-	# Map ink with the map's halo, like the pins' names (mock 1-mapa), on either look.
-	_hold_hint.add_theme_color_override("font_color", _place_ink())
-	_hold_hint.add_theme_color_override("font_outline_color", _place_outline())
 	_hold_hint.size = _hold_hint.get_combined_minimum_size()
-	_hold_hint.position = Vector2(s.position.x + m + 6.0 * pt, _chip_bar.position.y - 4.0 * pt - _hold_hint.size.y)
+	_hold_hint.position = Vector2(s.position.x, _chip_bar.position.y - 6.0 * pt - _hold_hint.size.y)
 	_next.visible = not next_info.is_empty() and not sheet and not _picker.visible and on_map
 	if _next.visible:
 		# v3: no banner on top; the tracked (or next) goal is a pill bottom right, left of MY CAR.
 		var right := _car_btn.position.x - m if _car_btn.visible else s.end.x
 		var room := right - (_chips_right() + m)
 		# Its words' width (the button clips them, so its own minimum is none), at least a touch target.
-		var want := _next.get_theme_font("font").get_string_size(_next.text, HORIZONTAL_ALIGNMENT_LEFT, -1,
-				_next.get_theme_font_size("font_size")).x + _next.get_theme_stylebox("normal").get_minimum_size().x + 4.0
+		var want := 0.0
+		for key: String in ["words", "short"]:  # no room for the street: the metres matter more
+			if key == "short" and (not next_info.has("short") or want <= minf(NEXT_W * pt, room)):
+				break
+			_next.text = Lang.pick(str(next_info[key][0]), str(next_info[key][1]))
+			want = _next.get_theme_font("font").get_string_size(_next.text, HORIZONTAL_ALIGNMENT_LEFT, -1,
+					_next.get_theme_font_size("font_size")).x + _next.get_theme_stylebox("normal").get_minimum_size().x + 4.0
 		_next.size = Vector2(clampf(want, NEXT_H * pt, maxf(NEXT_H * pt, minf(NEXT_W * pt, room))), 44.0 * pt)
 		_next.position = Vector2(right - _next.size.x, _car_btn.position.y)
 	for c: Control in [_sheet_disc, _sheet_kicker, _sheet_title, _sheet_sub, _close_face]:
@@ -1145,7 +1158,7 @@ func _fit() -> void:
 				b.position = Vector2(bx, _note.position.y + _note.size.y - m - b.size.y)
 				bx += b.size.x + m
 	_screen.pt = pt
-	_screen.safe = s
+	_screen.safe = ScreenPoints.above_foot(s, _view(), pt)
 	_screen.hub_top = _close.position.y + _close.size.y + 10.0 * pt
 	_screen._fit()
 	_place_coach()
@@ -1495,9 +1508,15 @@ func _rebuild() -> void:
 		_style_next(Access.tint(next_info["colour"]), bool(next_info.get("tracked", false)))
 	_screen.quit_what = quit_what
 	_screen.now_entry = book.get("now", {})
+	_screen.next_step = next_step
+	_screen.car = book.get("car", Vector2.INF)
 	if _screen.visible:
 		_screen.show_book(tabs)
 	_fit()
+
+
+## The one next step (phone.gd `next_step`), the same as Pause and the driving screen show. Set before `set_book`.
+var next_step: Dictionary = {}
 
 
 ## A phone-only chapter still has a destination in STORY.
@@ -1525,6 +1544,14 @@ func _next_of() -> Dictionary:
 		var dist := "%d m" % (int(round(d / 10.0)) * 10) if d < 995.0 else "%.1f km" % (d / 1000.0)
 		return {"words": ["◆ %s · %s" % [tr["pl"], dist.replace(".", ",")], "◆ %s · %s" % [tr["en"], dist]],
 				"colour": GOLD, "at": tr["at"], "entry": {}, "id": "", "tracked": true}
+	if not next_step.is_empty():
+		var story: bool = next_step.kind == "story"
+		var short: Array = next_step.get("short", next_step.line)
+		return {"words": ["%s · %s" % [nx[0], next_step.line[0]], "%s · %s" % [nx[1], next_step.line[1]]],
+				"short": ["%s · %s" % [nx[0], short[0]], "%s · %s" % [nx[1], short[1]]],
+				"colour": MainLine.COLOUR if story else next_step.colour, "entry": next_step.entry,
+				"at": next_step.entry.get("at", next_at if next_chapter == next_step.id else Vector2.INF),
+				"id": ("arc_" if story else "") + str(next_step.id)}
 	if next_chapter != "":
 		return {"words": ["%s · %s" % [nx[0], next_words[0]], "%s · %s" % [nx[1], next_words[1]]],
 				"colour": MainLine.COLOUR, "at": next_at, "entry": {}, "id": "arc_" + next_chapter}
@@ -1659,14 +1686,20 @@ func _pin(e: Dictionary) -> void:
 
 ## The QUESTS screen looked at a NEW item: no longer new here (main.gd forgets it in the save).
 func _on_seen(id: String) -> void:
+	var marked := false  # an invite's mark (counted), not only the story's next chapter
 	for s: Dictionary in book.get("stories", []):
-		if "story_" + str(s["id"]) == id:
+		if str(s["id"]) == QuestBook.line_id(id) and bool(s.get("new", false)):
 			s["new"] = false
+			marked = true
+	var chairs: Dictionary = book.get("chairs", {})
+	if id == "job_chairs" and bool(chairs.get("new", false)):
+		chairs["new"] = false
+		marked = true
 	for t: Dictionary in tabs:  # in place: the screen's order and pick stay
 		for it: Dictionary in t["items"]:
 			if str(it["id"]) == id and bool(it["new"]):
 				it["new"] = false
-				t["new"] = maxi(0, int(t["new"]) - 1)
+				t["new"] = maxi(0, int(t["new"]) - (1 if marked else 0))
 	var n := QuestBook.new_count(book)
 	_badge.text = str(n)
 	if _badge.visible != (n > 0):
@@ -1906,6 +1939,8 @@ func _paint() -> void:
 	for tris in _fog_soft:
 		for i in range(0, tris.size() - 2, 3):
 			hud._tri(to_screen(tris[i]), to_screen(tris[i + 1]), to_screen(tris[i + 2]), fog_step, fog_step, fog_step)
+	if search_area != Vector3.INF:
+		hud.search_mark(to_screen(Vector2(search_area.x, search_area.y)), search_area.z * ppm)
 	# The landmarks, printed small on the map (no pins since 2026-11-07): the most important first;
 	# one that would touch one already drawn is left out (they come back as it zooms in).
 	var r := ICON_R * pt
@@ -1979,7 +2014,7 @@ func _paint() -> void:
 		if view.has_point(g):
 			var sshape := (service["shape"] as PackedInt32Array)[i]
 			if sshape in MapIcons.SERVICE_ICONS:
-				hud.poi_mark(g, 6.0 * pt, (service["colour"] as PackedColorArray)[i], sshape)
+				hud.poi_mark(g, MapIcons.service_half(sshape, true) * pt, (service["colour"] as PackedColorArray)[i], sshape)
 			else:
 				hud._tri_diamond(g, 6.5 * pt, (service["colour"] as PackedColorArray)[i])
 	# Loop 3h slice 3's diamond at the final's start is the main line's star now.
@@ -2168,7 +2203,7 @@ func _paint() -> void:
 		if text == "":
 			continue
 		var w := font.get_string_size(text, HORIZONTAL_ALIGNMENT_LEFT, -1, ns).x
-		var p := to_screen((svc["at"] as PackedVector2Array)[i]) + Vector2(-w * 0.5, 10.0 * pt + ns)
+		var p := to_screen((svc["at"] as PackedVector2Array)[i]) + Vector2(-w * 0.5, (4.0 + MapIcons.service_half((svc["shape"] as PackedInt32Array)[i], true)) * pt + ns)
 		var box := Rect2(p - Vector2(0.0, ns), Vector2(w, ns * 1.3)).grow(2.0 * pt)
 		if not view.has_point(p):
 			continue

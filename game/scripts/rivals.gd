@@ -468,6 +468,7 @@ func install(ctx: GameCtx) -> bool:
 	tod = ctx.tod  # loop 3h slice 3: the final waits for the night
 	night_now = ctx.night_now  # first hour step 5: the sixth win's NOC
 	graph = ctx.graph as LaneGraph
+	graph.streets_changed.connect(func() -> void: _dist_to.clear())
 	traffic = ctx.traffic as Traffic
 	bubbles = ctx.bubbles
 	car = ctx.car
@@ -529,7 +530,8 @@ func setup(world: Node3D, data := {}) -> void:
 		body.name = "body"
 		node.add_child(body)
 		var mi := MeshInstance3D.new()
-		mi.mesh = Models.rival_mesh(r["style"])
+		var style: int = r["style"]
+		traffic.bind_body_detail(mi, func(rich: bool) -> ArrayMesh: return Models.rival_mesh(style, rich))
 		mi.material_override = Models.material()
 		body.add_child(mi)
 		if r["style"] == 0:
@@ -563,7 +565,7 @@ func setup(world: Node3D, data := {}) -> void:
 		beams.add_to_group("night_lights")
 		body.add_child(beams)
 		# Step 6a: its brake lights, indicators and headlight flash (hidden until one is lit).
-		var lamps := RaceSignals.build(r["size"])
+		var lamps := RaceSignals.build(r["size"], Models.rival_signal_anchors(r["style"]))
 		body.add_child(lamps)
 		_bodies.append(body)
 		_signals.append(lamps)
@@ -1049,6 +1051,8 @@ func _speeds(d) -> void:
 ## that loops round a dual carriageway made an 11 m gap read "by 47.1 s"). A player's win reads
 ## the rival's own plan (its seconds to the finish from where it is) when it has one.
 func _finish_margin(won: bool) -> float:
+	if won and _racer.home and RaceSession.recovery_failed(_racer):
+		return 0.0
 	if final_on:
 		if won and _racer.leg == final_route.legs.size() - 1 and _race_session.arrived(_racer):
 			return 0.0  # Seba also arrived on the player's finish frame.
@@ -1152,13 +1156,12 @@ func _run_tick(dt: float) -> void:
 			_track(dt)
 			if state == State.RACE:
 				_route_tick(dt)
-				if final_on or (_racer != null and not _racer.no_cut.is_empty()):
-					_plan_tick()
+				_plan_tick()
 
 
 ## The ordinary challenge yields as soon as a higher offer waits or takes the slot.
 func _prompt_blocked() -> bool:
-	return not bool(free_now.call()) or bool(request_up.call()) or bool(outranked.call(-1)) \
+	return not bool(free_now.call()) or bool(chase_on.call()) or bool(request_up.call()) or bool(outranked.call(-1)) \
 			or (hud != null and hud.cards_up())
 
 
@@ -1343,7 +1346,7 @@ func _track(dt: float) -> void:
 		_finish_race(true, "")
 		return
 	_race_session.advance(_race_time)
-	if _racer.home:
+	if _race_session.beat_player(_racer):
 		_finish_race(false, "")
 		return
 	_rank_timer -= dt
@@ -1591,6 +1594,8 @@ func rematch() -> bool:
 
 ## The kit's end of a run (its card is already down): cruising again, the rescue calls free.
 func _ended() -> void:
+	if _race_session != null:
+		traffic.use_race_traffic(_race_session, false)
 	state = State.CRUISE
 	_rest_t = PROMPT_REST
 
@@ -2363,6 +2368,7 @@ func _marker(on: bool) -> void:
 	_marker_on = on
 	if on:
 		_beacon.recolour(FINAL_COLOUR)
+		_beacon.tall = true  # the main line's own
 		_beacon.place(final_route.start_pos, START_RADIUS - 2.0)
 		# Its mark in the registry's rivals' layer (map_markers.gd, TD-13), as before not drawn: the
 		# main line's star stands at the start.
@@ -2370,6 +2376,7 @@ func _marker(on: bool) -> void:
 				FINAL_COLOUR, 0, "final")
 	else:
 		_beacon.visible = false
+		_beacon.tall = false
 		hud.markers.remove("rivals:final")
 
 
@@ -2393,6 +2400,7 @@ func start_final() -> void:
 	_cp = _start_leg >> 1
 	_ghost_leg = _start_leg
 	_beacon.recolour(FINAL_COLOUR)
+	_beacon.tall = true
 	var d = _drivers[_seba]
 	d.held = true
 	_races += 1
@@ -2462,7 +2470,7 @@ func _track_final(dt: float) -> void:
 	# Seba (the session) and the ghost move on to their next leg on reaching each target.
 	var was := _racer.leg
 	_race_session.advance(_race_time)
-	if _racer.home:
+	if _race_session.beat_player(_racer):
 		_finish_race(false, "")
 		return
 	if _racer.leg != was and _racer.leg % 2 == 0:
@@ -2515,6 +2523,7 @@ func _finish_final(won: bool, why: String) -> void:
 	hide_status()
 	_beacon.visible = false
 	_beacon.recolour(RACE_COLOUR)
+	_beacon.tall = false
 	var d = _drivers[_seba]
 	_race_log(d, won)
 	var told: Array = _report_told(d, _seba, won, margin) if why == "" else ["", ""]

@@ -9,7 +9,8 @@ extends SceneTree
 ##      the red tail glow hangs on its last car;
 ##   3. the vintage swap on a pair: the old set (2 cars of CAR m) and back to the pair's own look
 ##      (PAIR_CAR m cars, its meshes, its glow on car 2);
-##   4. a minute of running: every tram moves, its posed cars stay on its length.
+##   4. a minute of running: every tram moves, its posed cars stay on its length;
+##   5. the stops: every platform and road stop line by a track is a stop on it.
 ## Prints "check_tram_fleet: OK (...)" or the problems (exit 1).
 ##   godot --headless --path game --script res://tools/check_tram_fleet.gd
 
@@ -39,6 +40,7 @@ func _run() -> void:
 	root.add_child(trams)
 	trams.setup(g, map, data)
 	trams.player_on_road = false
+	_check_halts(trams, g, data, digest)
 	_check_fleet(trams, digest)
 	_check_vintage(trams, digest)
 	_check_running(trams, digest)
@@ -78,6 +80,46 @@ func _check_meshes(digest: PackedStringArray) -> void:
 				problems.append("%s: %d vertices (the cap 2400)" % [Fleet.label(kind), v])
 		vs.append("%s %d×%d" % [Fleet.label(kind), meshes.size(), most])
 	digest.append("cars of 1 surface (%s vertices)" % ", ".join(vs))
+
+
+## 5. the stops (2026-12-22, when `_find_halts` began to skip far pieces by their boxes): every platform
+## and every fifth road stop line within reach of a track, found by the plain walk over all of them,
+## is a stop on that track.
+func _check_halts(trams: Trams, g: LaneGraph, data: Dictionary, digest: PackedStringArray) -> void:
+	var found := 0
+	var missing := 0
+	for plat in data.get("platforms", []):
+		var flat: Array = plat["p"]
+		var centre := Vector2.ZERO
+		for k in range(0, flat.size() - 1, 2):
+			centre += Vector2(flat[k], flat[k + 1])
+		centre /= flat.size() / 2.0
+		for i in trams._pts.size():
+			var near := trams._project(i, centre)
+			if near.y < 7.5 and trams._len[i] > 20.0:
+				found += 1
+				var at := clampf(near.x + Trams.LENGTH * 0.5, minf(Trams.LENGTH, trams._len[i] - 1.0), trams._len[i] - 1.0)
+				missing += int(not _has_halt(trams, i, at, 20.0, 0.0))
+	for e in range(0, g.e_a.size(), 5):
+		var stops := g.e_stops[e]
+		for k in range(0, stops.size(), 3):
+			var p := g.point_at(e, stops[k])
+			var d := g.direction(e, stops[k])
+			for i in trams._pts.size():
+				var near := trams._project(i, p)
+				if near.y < Trams.ROAD_REACH and trams._dir(i, near.x).dot(d) > 0.85 and near.x > 1.0 and near.x < trams._len[i] - 0.5:
+					found += 1
+					missing += int(not _has_halt(trams, i, near.x, 0.1, 1.0))
+	if found < 50 or missing > 0:
+		problems.append("halts: %d of the %d stops the tracks pass are missing" % [missing, found])
+	digest.append("%d stops on their tracks" % found)
+
+
+func _has_halt(trams: Trams, i: int, at: float, slack: float, kind: float) -> bool:
+	for k in range(0, trams._halts[i].size(), 5):
+		if trams._halts[i][k + 1] == kind and absf(trams._halts[i][k] - at) < slack:
+			return true
+	return false
 
 
 func _check_fleet(trams: Trams, digest: PackedStringArray) -> void:

@@ -129,7 +129,7 @@ func _words() -> void:
 
 ## Free driving, nothing going on.
 func _free(more := {}) -> Dictionary:
-	var f := {"context": Messages.FREE, "card": false, "flying": false, "speed": 10.0, "stalled": 0.0, "in_ring": false,
+	var f := {"context": Messages.FREE, "card": false, "flying": false, "flew": false, "speed": 10.0, "stalled": 0.0, "in_ring": false,
 			"heli_call": false, "heli_shown": true, "climbed": false, "land_near": false, "earned": false, "map_open": false}
 	f.merge(more, true)
 	return f
@@ -242,7 +242,7 @@ func _decide() -> void:
 	h = Hints.new()
 	_expect(h.tick(0.2, _free({"heli_call": true, "heli_shown": false}), null) == "", "no HELI hint while the chip is hidden")
 	_expect(h.tick(0.2, _free({"heli_call": true}), null) == "heli", "HELI on a roof call by car")
-	h.tick(0.2, _free({"heli_call": true, "flying": true, "climbed": true}), null)
+	h.tick(0.2, _free({"heli_call": true, "flying": true, "flew": true, "climbed": true}), null)
 	_expect(h.current == "", "the HELI hint goes at the take-off")
 	_expect(h.did.has("flown"), "the flight is noted")
 	# Bartek's TESŁO (story chapter 3): HELI before his call to a player who never flew, once;
@@ -254,7 +254,7 @@ func _decide() -> void:
 	_expect(Hints.TARGETS.get("tesla", "") == "heli", "the TESŁO hint rings the HELI chip")
 	h.tick(0.2, _free({"tesla_next": true, "flying": true}), null)
 	_expect(h.current != "tesla", "the TESŁO hint goes at the take-off (the climb pad may follow)")
-	h.tick(0.2, _free({"tesla_next": true, "flying": true, "climbed": true}), null)
+	h.tick(0.2, _free({"tesla_next": true, "flying": true, "flew": true, "climbed": true}), null)
 	_expect(h.tick(0.2, _free({"tow_call": true}), null) == "", "the TESŁO hint shows once")
 	h = Hints.new()
 	h.did["flown"] = 1
@@ -269,11 +269,12 @@ func _decide() -> void:
 	_expect(EvTow.story_next(arc, {}) and not EvTow.story_next({}, {}), "his chapter is next once the two before it are done")
 	# The first flight: the climb pad until it is used; then "land" near the person.
 	h = Hints.new()
-	_expect(h.tick(0.2, _free({"flying": true}), null) == "climb", "the climb pad on the first flight")
-	h.tick(0.2, _free({"flying": true, "climbed": true}), null)
+	_expect(h.tick(0.2, _free({"flying": true}), null) == "fly", "hanging still on the first flight: how to fly on")
+	_expect(h.tick(0.2, _free({"flying": true, "flew": true}), null) == "climb", "then the climb pad, once it moves")
+	h.tick(0.2, _free({"flying": true, "flew": true, "climbed": true}), null)
 	_expect(h.current == "", "the climb hint goes once the pad is used")
 	_expect(h.tick(0.2, _free({"flying": true}), null) == "", "the climb hint shows once")
-	_expect(h.tick(0.2, _free({"flying": true, "land_near": true}), null) == "land", "land by the person, near")
+	_expect(h.tick(0.2, _free({"flying": true, "flew": true, "land_near": true}), null) == "land", "land by the person, near")
 	h.tick(0.2, _free({"flying": true, "land_near": false}), null)
 	_expect(h.current == "", "the land hint goes at the pick-up")
 	# Build 20 (Astra B-10): a roof pick-up is a low hover, not a landing (a roof refuses CAR), so the

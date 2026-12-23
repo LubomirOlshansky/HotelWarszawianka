@@ -1227,6 +1227,13 @@ func _remember_cup() -> void:
 	menu.queue_redraw()
 
 
+## No Cup finished on this save yet: no lap on any board. The race explains DRIFT then (hud.gd `_drift_tip`).
+var new_to_cups: bool:
+	get:
+		return mode == "cup" and not after_hours and (prefs.get("chair3d_laps_v2", {}) as Dictionary).values().all(
+				func(board: Variant) -> bool: return (board as Array).is_empty())
+
+
 static func cup_board_key(level: String, with_duel: bool) -> String:
 	return "%s_%d" % [level, int(with_duel)]
 

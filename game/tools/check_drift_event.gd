@@ -51,6 +51,8 @@ const DEEP_CLOSE := 0.6
 const DECENT_WINS := Vector2i(2, 6)
 const CLUMSY_WINS := 2
 const DEEP_WINS := 3
+## Finals the clumsy player wins of SEEDS once losses eased Hrabia to his floor.
+const EASED_WINS := 2
 const Q_SEEDS := 32
 const Q_TOL := 0.03
 ## The tags drift_event.gd asks dialogue.json "bokiem" for.
@@ -272,6 +274,18 @@ func _tandem_bots() -> void:
 	_expect(int(wins["clumsy"]) <= CLUMSY_WINS, "T8: the clumsy player wins %d of %d (want ≤ %d)" % [wins["clumsy"], SEEDS, CLUMSY_WINS])
 	_expect(int(wins["shallow"]) <= CLUMSY_WINS, "T8: the shallow (fast, close, touching) player wins %d of %d (want ≤ %d)" % [wins["shallow"], SEEDS, CLUMSY_WINS])
 	_expect(int(wins["deep"]) >= DEEP_WINS, "T8: the deep (slow, safe) player wins %d of %d (want ≥ %d)" % [wins["deep"], SEEDS, DEEP_WINS])
+	# T8b: the rematch. Each final lost in a row eases his needle down to the floor, and a clumsy player
+	# who loses at first gets a real chance there.
+	_expect(is_equal_approx(DriftBot.hrabia(1, false).needle, DriftBot.HRABIA_NEEDLE) and is_equal_approx(DriftBot.hrabia(1, false, 1).needle, DriftBot.HRABIA_NEEDLE - DriftBot.EASE_NEEDLE)
+			and is_equal_approx(DriftBot.hrabia(1, false, 99).needle, DriftBot.EASE_FLOOR), "T8b: his needle after 0, 1 and 99 lost finals")
+	var eased := 0
+	for sd in range(1, SEEDS + 1):
+		var a := T.run(1, DriftBot.make("clumsy", 100 + sd), sd * 10 + 1, false, line, p, false, 99)
+		var b := T.run(2, DriftBot.make("clumsy", 200 + sd), sd * 10 + 2, false, line, p, false, 99)
+		if DriftEvent.final_outcome(roundi(float(a["you"]) + float(b["you"])), roundi(float(a["him"]) + float(b["him"]))) == "won":
+			eased += 1
+	print("check_drift_event: T8b the clumsy player wins %d of %d at the kindest rematch, %d at first" % [eased, SEEDS, wins["clumsy"]])
+	_expect(eased >= EASED_WINS and eased > int(wins["clumsy"]), "T8b: the clumsy player wins %d of %d after losses (want ≥ %d, and more than %d)" % [eased, SEEDS, EASED_WINS, wins["clumsy"]])
 	# T9: Hrabia seeded, no spin in the first final, his wobble only in a fourth try.
 	var r1 := T.run(1, DriftBot.make("decent", 7), 11, false, line, p)
 	var r1b := T.run(1, DriftBot.make("decent", 7), 11, false, line, p)
@@ -493,7 +507,9 @@ func _e4_final() -> void:
 	ev._frame_visuals(DT)
 	_expect(ev._ui.bar_on and not ev._ui.show_total, "PT-105: the final uses the battle totals instead of the qualifying score")
 	var saves := (ev.wallet as EventWallet).saves
+	ev.wallet.keep[DriftEvent.FINAL_LOST_KEY] = 3
 	ev.final_result(30000, 20000)
+	_expect(ev.finals_lost() == 0, "E4: a win clears the finals lost in a row (%d)" % ev.finals_lost())
 	var w := ev.wallet as EventWallet
 	_expect("take" in ev._ui.card_ids(), "E4: a win's card has ODBIERZ (%s)" % ev._ui.card_ids())
 	_expect(w.money == DriftEvent.PRIZE_ZL and w.respect == DriftEvent.PRIZE_RESPECT and w.paints.has(DriftEvent.PAINT_ID) and ev.won() and w.saves > saves,
@@ -519,6 +535,9 @@ func _e4_final() -> void:
 	w = ev.wallet as EventWallet
 	_expect(w.money == DriftEvent.LOST_ZL and "rematch" in ev._ui.card_ids(), "E4: a loss pays %d zł (want 250) and offers REWANŻ (%s)" % [w.money, ev._ui.card_ids()])
 	ev._card_button("rematch")
+	_expect(ev.finals_lost() == 1, "E4: a lost final counts once for the easier rematch (%d)" % ev.finals_lost())
+	ev._card_button("start")
+	_expect(is_equal_approx(ev.duel.bot.needle, DriftBot.hrabia_needle(1)), "E4: the rematch's Hrabia is eased (needle %.1f)" % ev.duel.bot.needle)
 	_expect(ev.stage == DriftEvent.Stage.FINAL and ev.final_try == 2, "E4: REWANŻ starts the final again (try %d)" % ev.final_try)
 	ev.final_result(20000, 20020)
 	_expect("again" in ev._ui.card_ids(), "E4: a draw offers JESZCZE RAZ (%s)" % ev._ui.card_ids())

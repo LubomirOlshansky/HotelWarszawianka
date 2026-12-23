@@ -78,7 +78,7 @@ func build() -> void:
 	_gates(st)
 	_defilad_sign(st)
 	_powstancow_sign(st)
-	pour(st.commit(), true, "CentralnyRampProps")
+	pour(st, true, "CentralnyRampProps")
 
 
 ## The direction board over the mouth (its -z face looks out of the tunnel) and the height sign.

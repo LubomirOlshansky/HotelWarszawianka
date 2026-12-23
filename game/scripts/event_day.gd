@@ -454,6 +454,7 @@ func _build_barriers() -> void:
 	st.begin(Mesh.PRIMITIVE_TRIANGLES)
 	_bodies = StaticBody3D.new()
 	_bodies.name = "EventBarriers"
+	_bodies.set_meta(&"solid", &"fence")
 	add_child(_bodies)
 	for c: Dictionary in cordon():
 		var at: Vector2 = c["at"]

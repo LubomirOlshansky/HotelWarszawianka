@@ -25,6 +25,7 @@ signal changed(state: int)
 signal season_changed(season: int)
 
 const Tiers := preload("res://scripts/tiers.gd")
+const Dialogue := preload("res://scripts/dialogue.gd")
 
 enum { CLEAR, RAIN }
 const NAMES := ["Clear", "Rain"]
@@ -103,6 +104,8 @@ var _streak_phase := 0.0
 var _away_at := -1
 ## Reel takes hold both values even if the player changes the weather.
 var _wet_held := false
+## The filming rain (film_rain.gd, --film-rain) draws the drops itself: no streaks on the picture.
+var film := false
 ## The season (Settings → GRA „Pora roku", F 2026-12-14, for testing; the seasons plan,
 ## docs/design/seasons-switch-plan.md, makes it follow the date later): Lato is today's city; Zima
 ## puts snow on roofs, pavements, parks and trees (shader global `snow_cover`), bares the trees
@@ -208,9 +211,21 @@ func set_mode(m: int) -> void:
 
 ## The settings row (main.gd `_on_setting`): 0 Lato, 1 Zima; kept in the settings.
 func set_season(v: int) -> void:
+	_ice_due = clampi(v, 0, 1) == SEASON_WINTER and season != SEASON_WINTER
 	_set_season(clampi(v, 0, 1))
 	if _settings != null:
 		_settings.set("season", season)
+
+
+## The player switched to Zima (the full map's snowflake, Settings), which takes about a third of the grip
+## (car.gd): the first slide needs a word. Said once the map or the panel is closed (main.gd).
+var _ice_due := false
+
+func ice_note(hud: Object, flying: bool) -> void:
+	if _ice_due and not flying:
+		var w: Array = Dialogue.words("settings", "ice_note")
+		hud.toast(str(w[0]), str(w[1]))
+	_ice_due = false
 
 
 func _set_season(v: int) -> void:
@@ -419,7 +434,7 @@ func _apply(force := false) -> void:
 		# In winter a shower falls as snow: no streaks, the flakes thicken with it.
 		var winter := season == SEASON_WINTER
 		post.set_shader_parameter("rain", 0.0 if winter else pow(amount, 0.6))
-		post.set_shader_parameter("rain_density", density)
+		post.set_shader_parameter("rain_density", 0.0 if film else density)
 		post.set_shader_parameter("snowfall", maxf(WINTER_FALL, amount) * density if winter else 0.0)
 	if rain_changed and tod != null:
 		tod.set_weather(amount)

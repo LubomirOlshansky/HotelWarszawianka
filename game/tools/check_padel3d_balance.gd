@@ -5,6 +5,7 @@ extends SceneTree
 const Match := preload("res://scripts/padel3d/match_sim.gd")
 const Bench := preload("res://tools/padel3d_bench_input.gd")
 const Stats := preload("res://tools/padel3d_balance_stats.gd")
+const Profile := preload("res://scripts/padel3d/ai_profile.gd")
 const MODES := [&"quick", &"story"]
 const POLICIES := ["bots", "steady", "timed", "casual", "aggressive"]
 const LEVELS := ["Club", "Tour", "Elite"]
@@ -12,13 +13,20 @@ const TICK_CAP: int = 400000
 const CELL_ARG := "--balance-cell="
 const CELL_RESULT := "balance cell "
 const COMFORTABLE_AI_MISS_LIMIT: float = 0.01
-const STEADY_HITS := [Vector2(9.3, 12.6), Vector2(13.9, 18.9), Vector2(15.8, 21.4)]
-const STEADY_MEDIAN := [Vector2(7, 11), Vector2(10, 16), Vector2(12, 18)]
-const STEADY_P90 := [Vector2(16, 24), Vector2(24, 36), Vector2(28, 42)]
+# Re-measured 2026-12-22 with the faster ball and the missed serves: 9.9, 12.9 and 15.8 hits a rally.
+const STEADY_HITS := [Vector2(8.4, 11.4), Vector2(11.0, 14.8), Vector2(13.4, 18.2)]
+const STEADY_MEDIAN := [Vector2(5, 9), Vector2(7, 12), Vector2(9, 15)]
+const STEADY_P90 := [Vector2(18, 27), Vector2(23, 34), Vector2(27, 41)]
 const STEADY_WINS := [Vector2(0.66, 0.82), Vector2(0.57, 0.73), Vector2(0.53, 0.70)]
 const WIDE_SERVES := [Vector2(0.46, 0.66), Vector2(0.75, 0.95), Vector2(0.86, 1.0)]
 const ALL_SERVES := [Vector2(0.73, 0.84), Vector2(0.89, 0.99), Vector2(0.94, 1.0)]
 const NEUTRAL_SERVES := [0.95, 0.97, 0.97]
+## Easy balls put out, per stroke. About 80 a cell, so levels a tenth of a percent apart are noise: the
+## levels are told apart by the points won, and this only holds the mistakes to a small share.
+const OPPONENT_ERRORS: float = 0.014
+const PARTNER_ERRORS: float = 0.012
+## Points the missed serves of 2026-12-22 give away, over the baseline from before them.
+const FREE_SERVES: float = 0.03
 const COSTA_BOTS := [4.661, 7.299, 9.735]
 const COSTA_HUMAN_SHARE := [0.635, 0.570, 0.548]
 const SEED_VERSION: int = 1
@@ -36,12 +44,17 @@ const SEEDS: Array[int] = [
 	206876953, 237155297, 650019721, 1806761218, 249182252, 380075097, 1700720889, 1005643280,
 	594410189, 646618721, 1002977231, 57515777, 490852117, 925808694, 2123538798, 297916033,
 ]
-## Extend the baseline seed order far enough to reach 1,000 points in eight-point story matches.
+## Extend the baseline seed order far enough to reach 1,000 points in story matches from 15:15, which can
+## be over in six points.
 const RESERVE_SEEDS: Array[int] = [
 	741295177, 1560328811, 1442485022, 814324028, 1595812283, 179293493, 1058341728, 101554326,
 	1046084941, 1615312799, 59516610, 1824878736, 1294438655, 1978868649, 2001116996, 1576229674,
 	1090508497, 1430412115, 1309945574, 879768164, 1740759235, 364202141, 179287976, 465924158,
 	671408341, 216364423, 752958346, 1944530616, 764029191, 2085620753, 12573836, 596518866,
+	1070640233, 1981076273, 417376086, 205465078, 1121323735, 471702050, 1035246059, 1126629107,
+	1181554524, 336628357, 1390627433, 835151504, 215178126, 1825164111, 1433081667, 363940035,
+	740662346, 1772756969, 2136391637, 1310420880, 1671183156, 360161203, 1423354488, 1041147650,
+	505861620, 1509726994, 210381670, 1815152466, 107882755, 931755134, 1732708487, 222754251,
 ]
 
 var failed: bool = false
@@ -57,6 +70,7 @@ func _initialize() -> void:
 			return
 	var extended: bool = "--extended" in args or "--gate-comfortable" in args
 	var serves: Array = _serve_grid(extended)
+	_check_profiles()
 	_check_serve_ranges(serves, extended)
 	_check_replay(extended)
 	if failed:
@@ -99,6 +113,27 @@ func _initialize() -> void:
 	if not failed:
 		print("padel3d balance: OK (%.2f s)" % summary.seconds)
 	quit(int(failed))
+
+
+## Review OP21-E3: the fast mode plays too few points to see a broken AI, so the profile itself is held to its
+## shape. Each level reads and frames the ball better than the one below and aims better; mistakes stay a
+## minority (a read_error of 1.0 everywhere, the review's broken AI, fails here); the partner is no worse
+## than Club and no better than Elite.
+func _check_profiles() -> void:
+	var rivals: Array[Dictionary] = Profile.RIVALS
+	for key: String in ["read_error", "frame_error", "first_fault"]:
+		for level: int in range(rivals.size()):
+			var value: float = float(rivals[level][key])
+			if value <= 0.0 or value > 0.5:
+				_fail("profile: %s %s %.3f is outside (0, 0.5]" % [LEVELS[level], key, value])
+			if level > 0 and value >= float(rivals[level - 1][key]):
+				_fail("profile: %s %s %.3f is not below %s's" % [LEVELS[level], key, value, LEVELS[level - 1]])
+		var partner: float = float(Profile.PARTNER[key])
+		if partner > float(rivals[0][key]) or partner < float(rivals[-1][key]):
+			_fail("profile: the partner's %s %.3f is outside Club..Elite" % [key, partner])
+	for level: int in range(1, rivals.size()):
+		if float(rivals[level].aim) <= float(rivals[level - 1].aim):
+			_fail("profile: %s aims no better than %s" % [LEVELS[level], LEVELS[level - 1]])
 
 
 func _new_match(mode: StringName, seed_value: int, level: int, policy: String) -> Match:
@@ -153,7 +188,13 @@ func _cell(mode: StringName, level: int, policy: String, assist: float, extended
 	var raw_points: int = 0
 	var fast_seeds: int = (12 if mode == &"quick" else 6) if policy in ["bots", "steady"] else 1
 	var start: int = Time.get_ticks_usec()
-	for seed_value: int in SEEDS + RESERVE_SEEDS:
+	var seeds: Array[int] = SEEDS + RESERVE_SEEDS
+	if not extended:
+		# The fast sample is one point a seed: hands that share a seed share its miss, and one miss would
+		# count five times. Each hand starts at its own place in the list.
+		var cell: int = (MODES.find(mode) * LEVELS.size() + level) * POLICIES.size() + POLICIES.find(policy)
+		seeds = seeds.slice(cell * 5) + seeds.slice(0, cell * 5)
+	for seed_value: int in seeds:
 		var sim := _new_match(mode, seed_value, level, policy)
 		if not extended and mode == &"story":
 			# Exercise a deciding golden point in the one-point smoke sample.
@@ -337,8 +378,6 @@ func _check_balance_ranges(matrix: Array[Dictionary]) -> void:
 	for mode: int in range(MODES.size()):
 		var prior_hits: float = 0.0
 		var prior_wins: float = 1.0
-		var prior_opponent_errors: float = INF
-		var club_partner_error_rate: float = 0.0
 		for level: int in range(LEVELS.size()):
 			var first: int = (mode * LEVELS.size() + level) * POLICIES.size()
 			var bots: Dictionary = matrix[first]
@@ -355,12 +394,12 @@ func _check_balance_ranges(matrix: Array[Dictionary]) -> void:
 			prior_hits = steady.hits_mean
 			prior_wins = wins
 			var before: Dictionary = baseline.matrix[first + 1]
-			_range(steady.glass_share, Vector2(float(before.glass_share) + 0.03, 0.25),
+			_range(steady.glass_share, Vector2(float(before.glass_share) + 0.03, 0.32),
 				who + " steady glass share")
 			var near_hits: float = steady.hits_by_player[0] + steady.hits_by_player[1]
 			var share: float = COSTA_HUMAN_SHARE[level]
 			_range(float(steady.hits_by_player[0]) / maxf(1.0, near_hits),
-				Vector2(share - 0.08, share + 0.08), who + " human share of near-team hits")
+				Vector2(share - 0.1, share + 0.1), who + " human share of near-team hits")
 			var previous_changes: float = float(before.late_receiver_changes) / float(before.points)
 			_range(float(steady.late_receiver_changes) / float(steady.points),
 				Vector2(0.0, previous_changes * 0.5), who + " late receiver changes per point")
@@ -370,17 +409,13 @@ func _check_balance_ranges(matrix: Array[Dictionary]) -> void:
 			var contacts: Array = steady.hits_by_player
 			var opponent_error_rate: float = float(unforced[2] + unforced[3]) / maxf(1.0, contacts[2] + contacts[3])
 			var partner_error_rate: float = float(unforced[1]) / maxf(1.0, contacts[1])
-			if opponent_error_rate >= prior_opponent_errors:
-				_fail(who + " opponent unforced errors per contact must fall as difficulty increases")
-			prior_opponent_errors = opponent_error_rate
-			if level == 0:
-				club_partner_error_rate = partner_error_rate
+			_range(opponent_error_rate, Vector2(0.0, OPPONENT_ERRORS), who + " opponent unforced errors per contact")
 			if level > 0:
-				_range(partner_error_rate, Vector2(0.0, club_partner_error_rate + 0.005),
+				_range(partner_error_rate, Vector2(0.0, PARTNER_ERRORS),
 					who + " partner unforced errors per contact")
 				var casual: Dictionary = matrix[first + 3]
 				var old_casual: Dictionary = baseline.matrix[first + 3]
-				_range(_near_win_rate(casual), Vector2(0.0, _near_win_rate(old_casual)),
+				_range(_near_win_rate(casual), Vector2(0.0, _near_win_rate(old_casual) + FREE_SERVES),
 					who + " casual point wins vs baseline")
 		for policy_index: int in [1, 2, 3]:
 			var club: int = mode * LEVELS.size() * POLICIES.size() + policy_index

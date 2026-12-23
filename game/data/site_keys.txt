@@ -22,6 +22,7 @@ asp37
 astoria
 atelier
 ateneum
+atlas_tower
 atrium2
 atrium_centrum
 atrium_plaza
@@ -471,6 +472,7 @@ crowne
 cst
 cube_house
 cyfryzacja
+cyryla_metodego_4
 czapski
 d19
 defilad_ramp
@@ -480,6 +482,7 @@ departament
 departament_mecenatu
 desa_unicum
 deski
+dobra55
 dom_chlopa
 dom_dziennikarza
 dom_katolicki_roma
@@ -487,6 +490,7 @@ dom_oficerski
 dom_parafialny_barbara
 dom_partii
 dom_pod_krolami
+dom_polonii
 dom_poselski
 dom_studencki_4
 dom_technika
@@ -513,6 +517,8 @@ flaga
 flisac
 florian
 foksal
+foksal_10
+foksal_city
 forest
 fort_legionow
 frascati_12
@@ -524,6 +530,7 @@ frascati_8_10
 frascati_8_10a
 frascati_gate_north
 frascati_gate_south
+fuel_solidarnosci100
 galeria_wilenska
 gaulle
 gbc
@@ -611,8 +618,11 @@ kancelaria_senatu
 kancelaria_wum
 karmelici
 karowa18a
+karowa_14_16
+karowa_20
 karskich
 katakumby
+kaw
 kaweczynska_12
 kaweczynska_depot_front
 kaweczynska_east_north
@@ -641,6 +651,8 @@ konwiktorska_4
 konwiktorska_7
 konwiktorska_9
 kopernik
+kopernika_6
+kopernika_8
 kordegarda
 kosciuszkowcy
 kossakowski
@@ -710,7 +722,9 @@ mariensztat
 marina
 marszalkowska94
 marszalkowska99
+mbpr
 mdm
+mdm_wyzwolenia
 medyczna
 memorial_wolnego_slowa
 mennica
@@ -782,6 +796,7 @@ nowa_dziekanka
 nowa_kreslarnia
 nowogrodzka31
 nowolipie17b
+nowowiejska
 nowy_swiat15
 nozyce
 ns4a
@@ -789,6 +804,8 @@ nsa
 nullo_13
 obeliski
 ochota
+okolnik_9
+okolnik_9a
 opera_kameralna
 orly
 ostrogski
@@ -1256,6 +1273,7 @@ pw_lotniczy
 pw_mechaniki
 pw_nowy_lotniczy
 pwpw
+pwt
 pzu
 q22
 radisson_coll
@@ -1340,6 +1358,7 @@ smolensk
 smolna23
 smolna38
 smolna_10
+smolna_10a
 smolna_12
 smolna_14
 smolna_16
@@ -1387,6 +1406,8 @@ szaja
 szaniawski
 szarytki
 szarytki_zaulek
+szczygla_8
+szczygla_slab
 szelechowa
 szkola_biznesu
 szpital_praski
@@ -1404,6 +1425,7 @@ teatr_narodowy
 teatr_polski
 teppera_duckerta
 teresy
+the_form
 tides
 torwar
 torwar2
@@ -1473,6 +1495,7 @@ wise_point
 wiselka
 witos
 wizytki
+wk43
 wk_back_a
 wk_back_b
 wk_back_c

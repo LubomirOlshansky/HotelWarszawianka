@@ -17,6 +17,8 @@ extends SceneTree
 ##   9. the street name plates (plate_spots): 25 or more, each clear of every carriageway and house,
 ##      12 m apart, two different names, none a duplicate of its own street;
 ##  10. Teatr Ateneum's portico stands on a mapped wall and points out of the house.
+##  11. the bollards' clear test: the grid of strips (`_strip`, `_on_strip`) answers as a plain distance
+##      test against every strip does (2026-12-21: the plain test was 1.2 s of the launch).
 ## Prints "check_tamka: OK (...)" or the problems (exit 1).
 ##   godot --headless --path game --script res://tools/check_tamka.gd
 
@@ -38,6 +40,7 @@ func _init() -> void:
 	_park(data)
 	var plates := _plates(data)
 	_ateneum(data)
+	_strips()
 	if problems.is_empty():
 		print("check_tamka: OK (%d Tamka + %d Powiśle photo houses, walk %.0f m, walker %d triangles, %d lines, %d plates)" % [
 				Tamka.HOUSES.size(), PowisleHouses.HOUSES.size(), walk, tris, lines, plates])
@@ -46,6 +49,33 @@ func _init() -> void:
 		for p in problems:
 			print("check_tamka: " + p)
 		quit(1)
+
+
+func _strips() -> void:
+	var rng := RandomNumberGenerator.new()
+	rng.seed = 7
+	var segs: Array = []
+	var grid := {}
+	for i in 400:
+		var a := Vector2(rng.randf_range(-150.0, 150.0), rng.randf_range(-150.0, 150.0))
+		var b := a + Vector2.from_angle(rng.randf() * TAU) * rng.randf_range(0.0, 60.0)
+		var reach := rng.randf_range(0.5, 9.0)
+		segs.append([a, b, reach])
+		Tamka._strip(grid, a, b, reach)
+	var on := 0
+	for i in 4000:
+		var at := Vector2(rng.randf_range(-160.0, 160.0), rng.randf_range(-160.0, 160.0))
+		var plain := false
+		for s: Array in segs:
+			if Geometry2D.get_closest_point_to_segment(at, s[0], s[1]).distance_to(at) < float(s[2]):
+				plain = true
+				break
+		on += int(plain)
+		if Tamka._on_strip(at, grid) != plain:
+			problems.append("strips: the grid says %s at %s, the plain test %s" % [not plain, at, plain])
+			return
+	if on < 100 or on > 3900:
+		problems.append("strips: the samples test one answer only (%d of 4000 on a strip)" % on)
 
 
 func _square(at: Vector2, r: float) -> PackedVector2Array:

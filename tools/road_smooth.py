@@ -59,6 +59,8 @@ import json
 import math
 import os
 import sys
+
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 from collections import defaultdict
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
@@ -1103,8 +1105,9 @@ def jogs(marks):
     ends = []
     for i, m in enumerate(marks):
         # A car park's bay separators (tools/varso_lot.py, tagged `lot`) end back to back across a
-        # double row by design: not a lane line broken by a node.
-        if _kind(m) not in LINE_KINDS or len(m["p"]) < 4 or m.get("lot"):
+        # double row by design: not a lane line broken by a node. Nor are a hatched wedge's bars, side by
+        # side (tools/karowa_road.py, tagged `hatch`).
+        if _kind(m) not in LINE_KINDS or len(m["p"]) < 4 or m.get("lot") or m.get("hatch"):
             continue
         for last in (False, True):
             p, d = _line_end(m, last)
@@ -2903,6 +2906,8 @@ def main():
     if "--dry" not in sys.argv:
         print("road_smooth: " + apply(d))
         signal_bindings.apply(d)
+        import bake_furniture
+        bake_furniture.apply(d, os.path.dirname(path))
         with open(path, "w", encoding="utf-8") as fh:
             json.dump(d, fh, ensure_ascii=False, separators=(",", ":"))
     return 0

@@ -91,6 +91,9 @@ func _initialize() -> void:
 	_nosave()
 	_missing()
 	_damaged()
+	_mended()
+	_previous_game()
+	_android_backup()
 	_settlement()
 	_skip_round_trip()
 	_settings()
@@ -305,9 +308,27 @@ func _malformed_intro_value() -> void:
 	w.path = _scratch_dir.path_join("intro_value.cfg")
 	_expect(cfg.save(w.path) == OK, "malformed intro fixture writes")
 	w.load_save()
-	_expect(not w.intro.has("lesson_step") and w.cassettes.has("check_save_tape") and w.napkin.has("check_save_note"),
+	_expect(not w.intro.has("lesson_step") and not w.intro.has(LessonSteps.STEP_KEY) and w.cassettes.has("check_save_tape") and w.napkin.has("check_save_note"),
 			"a non-numeric intro value is skipped and later sections still load")
 	w.free()
+	_old_lesson_steps()
+
+
+## The lesson's order changed on 2026-12-22 (GAS, STEER, BRAKE, REVERSE to GAS, BRAKE, STEER): an older
+## save goes on without skipping a control it still owed, and the old key never counts as progress.
+func _old_lesson_steps() -> void:
+	for row: Array in [[0, LessonSteps.LessonStep.GAS], [1, LessonSteps.LessonStep.BRAKE], [2, LessonSteps.LessonStep.BRAKE], [3, -1]]:
+		var cfg := ConfigFile.new()
+		cfg.set_value("save", "version", Wallet.VERSION)
+		cfg.set_value("wallet", "zl", 0)
+		cfg.set_value("intro", "lesson_step", row[0])
+		var w := Wallet.new()
+		w.path = _scratch_dir.path_join("lesson_%d.cfg" % row[0])
+		_expect(cfg.save(w.path) == OK, "old lesson fixture writes")
+		w.load_save()
+		_expect(w.intro.get(LessonSteps.STEP_KEY, -1) == row[1] and w.intro.has(LessonSteps.DONE_KEY) == (row[1] == -1)
+				and not w.intro.has("lesson_step") and not w.has_progress(), "old lesson step %d goes on at %d: %s" % [row[0], row[1], w.intro])
+		w.free()
 
 
 ## One damaged (array) value per numeric section: the load never aborts, the damaged key falls back to
@@ -898,12 +919,12 @@ func _resume() -> void:
 	w.intro[LessonSteps.DONE_KEY] = 1
 	_expect(not w.has_progress(), "the control lesson alone counted as progress: %s" % w.summary())
 	w.intro.erase(LessonSteps.DONE_KEY)
-	w.intro[LessonSteps.STEP_KEY] = LessonSteps.LessonStep.REVERSE
+	w.intro[LessonSteps.STEP_KEY] = LessonSteps.LessonStep.STEER
 	w.save()
 	var lesson := Wallet.new()
 	lesson.path = _scratch
 	lesson.load_save()
-	_expect(lesson.intro.get(LessonSteps.STEP_KEY) == LessonSteps.LessonStep.REVERSE and not lesson.has_progress(),
+	_expect(lesson.intro.get(LessonSteps.STEP_KEY) == LessonSteps.LessonStep.STEER and not lesson.has_progress(),
 			"the next lesson step round-trips without counting as career progress")
 	lesson.free()
 	_expect(w.remember_spot(Vector3(-696.0, 31.2, -1279.0), 1.25, false, 1793000000), "the first spot not written")
@@ -948,7 +969,7 @@ func _resume() -> void:
 			and repaired.resume_spot()[0] == next, "A23 a legacy session with x but no z cannot be repaired")
 	repaired.free()
 	b.pay(40, 2, "kebab")
-	b.intro[LessonSteps.STEP_KEY] = LessonSteps.LessonStep.REVERSE
+	b.intro[LessonSteps.STEP_KEY] = LessonSteps.LessonStep.STEER
 	b.save()
 	# Exercise the spawn-height choice before it is handed to the lane snap.
 	var main: Node = load("res://scripts/main.gd").new()
@@ -1154,6 +1175,7 @@ func _clean_flush() -> void:
 func _launch() -> Node:
 	var w := Wallet.new()
 	w.path = _scratch_bad
+	w._finish_restore()
 	w.load_save()
 	w.keep_copy()
 	return w
@@ -1215,9 +1237,6 @@ func _damaged() -> void:
 	# Every kind of damage, with a good copy beside it: the copy is loaded and written back, the
 	# damaged file is kept byte for byte.
 	var line := text.rfind("\n", int(text.length() * 0.6)) + 1
-	var bad_rematch := ConfigFile.new()
-	bad_rematch.parse(text)
-	bad_rematch.set_value("keep", Wallet.MEET_REMATCH_KEY, {"stake": "50", "earned": true})
 	var kinds := {
 		"empty": [PackedByteArray(), "empty"],
 		"cut at a line": [good.slice(0, text.left(line).to_utf8_buffer().size()), "cut short"],
@@ -1227,14 +1246,6 @@ func _damaged() -> void:
 		"sealed without respect": [text.replace("respect=30\n", "").to_utf8_buffer(), "invalid wallet"],
 		"sealed with fractional zl": [text.replace("zl=900\n", "zl=900.5\n").to_utf8_buffer(), "invalid wallet"],
 		"sealed with text respect": [text.replace("respect=30\n", "respect=\"30\"\n").to_utf8_buffer(), "invalid wallet"],
-		"sealed with an array job count": [text.replace("kebab=1\n", "kebab=[]\n").to_utf8_buffer(), "invalid jobs"],
-		"sealed with a fractional job count": [text.replace("kebab=1\n", "kebab=1.5\n").to_utf8_buffer(), "invalid jobs"],
-		"sealed with a text district job count": [text.replace("wola=1\n", "wola=\"1\"\n").to_utf8_buffer(), "invalid district_jobs"],
-		"sealed with a negative job count": [text.replace("kebab=1\n", "kebab=-1\n").to_utf8_buffer(), "invalid jobs"],
-		"sealed with a negative district job count": [text.replace("wola=1\n", "wola=-1\n").to_utf8_buffer(), "invalid district_jobs"],
-		"unsealed with a fractional job count": [text.replace("sealed=true\n", "").replace("kebab=1\n", "kebab=1.5\n").to_utf8_buffer(), "invalid jobs"],
-		"unsealed with a text district job count": [text.replace("sealed=true\n", "").replace("wola=1\n", "wola=\"1\"\n").to_utf8_buffer(), "invalid district_jobs"],
-		"malformed rematch checkpoint": [bad_rematch.encode_to_text().to_utf8_buffer(), "invalid meet_rematch"],
 		"plain text": ["this is not a save\nzl=5\n".to_utf8_buffer(), "not a save"],
 		"not text": [PackedByteArray([91, 115, 0, 255, 13, 7, 200, 1, 2, 3]), "not text"],
 	}
@@ -1345,6 +1356,154 @@ func _damaged() -> void:
 	_expect(kept.size() == Wallet.BAD_KEPT and last == "plain 2, plain 3, plain 4, ", "damaged files kept: %d (%s)" % [kept.size(), last])
 	probe.free()
 	_clean_bad()
+
+
+## Android safety (2026-12-22): one bad job count or meet checkpoint is mended and the rest of the record
+## stays, with a good copy beside it, a stale one and none; the file as it was is kept aside.
+func _mended() -> void:
+	_clean_bad()
+	var copy := _scratch_bad.get_basename() + ".bak.cfg"
+	var w := Wallet.new()
+	w.path = _scratch_bad
+	w.district = "wola"
+	w.set_meet_rematch(50, true)
+	w.pay(100, 1, "kebab")
+	var stale := _bytes(_scratch_bad)  # the last launch's copy: less money, one kebab
+	w.pay(800, 29, "kebab")
+	w.free()
+	var text := _bytes(_scratch_bad).get_string_from_utf8()
+	var bad_meet := ConfigFile.new()
+	bad_meet.parse(text)
+	bad_meet.set_value("keep", Wallet.MEET_REMATCH_KEY, {"stake": "50", "earned": true})
+	bad_meet.set_value("keep", Wallet.MEET_NIGHT_KEY, {"tier": 9})
+	var unsealed := text.replace("sealed=true\n", "")
+	# kind -> [the file, the kebabs with the copy, without it, the wola jobs with it, without it]
+	var kinds := {
+		"an array job count": [text.replace("kebab=2\n", "kebab=[]\n"), 1, 0, 2, 2],
+		"a fractional job count": [text.replace("kebab=2\n", "kebab=1.5\n"), 1, 0, 2, 2],
+		"a negative job count": [text.replace("kebab=2\n", "kebab=-1\n"), 1, 0, 2, 2],
+		"a text district count": [text.replace("wola=2\n", "wola=\"1\"\n"), 2, 2, 1, 0],
+		"an unsealed fractional job count": [unsealed.replace("kebab=2\n", "kebab=1.5\n"), 1, 0, 2, 2],
+		"two bad meet checkpoints": [bad_meet.encode_to_text(), 2, 2, 2, 2],
+	}
+	for kind: String in kinds:
+		for with_copy: bool in [true, false]:
+			var row: Array = kinds[kind]
+			var broken: PackedByteArray = str(row[0]).to_utf8_buffer()
+			_put(_scratch_bad, broken)
+			if with_copy:
+				_put(copy, stale)
+			else:
+				_drop(copy)
+			w = _launch()
+			_expect(w.load_note == "repaired" and w.zl == 900 and w.respect == 30 and not w.blocked, "%s (copy %s): note '%s', %s" % [kind, with_copy, w.load_note, w.summary()])
+			_expect(int(w.jobs.get("kebab", 0)) == row[1 if with_copy else 2] and int(w.district_jobs.get("wola", 0)) == row[3 if with_copy else 4],
+					"%s (copy %s): jobs %s, districts %s" % [kind, with_copy, w.jobs, w.district_jobs])
+			_expect(w.meet_night().is_empty() and w.meet_rematch().is_empty() == (kind == "two bad meet checkpoints"), "%s: the meet's checkpoints %s %s" % [kind, w.meet_night(), w.meet_rematch()])
+			_expect(_bytes(w.bad_path) == broken, "%s: the file as it was is not kept" % kind)
+			_drop(w.bad_path)
+			w.free()
+			w = _launch()
+			_expect(w.load_note == "" and w.zl == 900, "%s: the mended record is not on the disk (note '%s')" % [kind, w.load_note])
+			w.free()
+	_clean_bad()
+
+
+## Android safety: NEW GAME keeps the career, a second one does not replace it with an untouched one, the
+## previous game comes back and can be swapped back, and no failure or crash on the way loses either.
+func _previous_game() -> void:
+	_clean_bad()
+	var w := _launch()
+	_expect(not w.previous_ready() and not w.restore_previous(), "a previous game out of nothing")
+	var prev: String = w.previous_path()
+	var parked: String = w._parked_path()
+	w.pay(900, 30, "kebab")
+	_expect(w.start_over() and w.start_over() and w.zl == 0 and w.previous_ready(), "NEW GAME twice: the career is not kept")
+	# An untouched new game: the old one simply comes back.
+	_expect(w.restore_previous() and w.blocked and not FileAccess.file_exists(prev), "the previous game over an untouched one")
+	w.pay(5, 0)  # the scene still running must not write over it
+	w.flush()
+	w.free()
+	w = _launch()
+	_expect(w.zl == 900 and w.jobs.get("kebab") == 1 and not w.previous_ready(), "the previous game after the reload: %s" % w.summary())
+	# Both careers have progress: they change places, and back.
+	w.start_over()
+	w.pay(70, 0, "kebab")
+	_expect(w.restore_previous(), "the swap was refused")
+	w.free()
+	w = _launch()
+	_expect(w.zl == 900 and w.previous_ready() and not FileAccess.file_exists(parked), "the swap: %s" % w.summary())
+	_expect(w.restore_previous(), "the swap back was refused")
+	w.free()
+	w = _launch()
+	_expect(w.zl == 70 and w.previous_ready(), "the swap back: %s" % w.summary())
+	w.free()
+	# A crash inside the swap: after the parking (nothing changed yet), and after the save's replacement.
+	var now := _bytes(_scratch_bad)
+	var before := _bytes(prev)
+	_put(parked, now)
+	w = _launch()
+	_expect(w.zl == 70 and _bytes(prev) == before and not FileAccess.file_exists(parked), "a crash after the parking")
+	w.free()
+	_put(parked, now)
+	_put(_scratch_bad, before)
+	w = _launch()
+	_expect(w.zl == 900 and _bytes(prev) == now and not FileAccess.file_exists(parked), "a crash before the swap's last step loses the newer career")
+	w.free()
+	# A write that fails: both files as they were.
+	now = _bytes(_scratch_bad)
+	before = _bytes(prev)
+	w = _launch()
+	DirAccess.make_dir_absolute(ProjectSettings.globalize_path(parked + ".tmp"))
+	var print_errors := Engine.print_error_messages
+	Engine.print_error_messages = false
+	_expect(not w.restore_previous() and not w.blocked and _bytes(prev) == before and Wallet.read_whole(_scratch_bad, ConfigFile.new()) == "", "a failed swap changed a file")
+	Engine.print_error_messages = print_errors
+	DirAccess.remove_absolute(ProjectSettings.globalize_path(parked + ".tmp"))
+	w.free()
+	# A cut, or a newer build's, previous game is not offered; neither is any with --nosave.
+	for bad: PackedByteArray in [before.slice(0, before.size() / 2), before.get_string_from_utf8().replace("version=%d" % Wallet.VERSION, "version=%d" % (Wallet.VERSION + 1)).to_utf8_buffer()]:
+		_put(prev, bad)
+		w = _launch()
+		_expect(not w.previous_ready() and not w.restore_previous() and _bytes(prev) == bad, "a previous game that cannot be read is offered")
+		w.free()
+	_put(prev, before)
+	w = Wallet.new()
+	w.path = _scratch_bad
+	w.persistent = false
+	_expect(not w.previous_ready() and not w.restore_previous() and _bytes(prev) == before, "--nosave restores a game")
+	w.free()
+	_drop(prev)
+	_clean_bad()
+
+
+## Android safety (ADR-0052): the files Android may back up are the save, the previous game and the
+## settings under the names the game uses, and nothing else. The plugin is an editor script: read as text.
+func _android_backup() -> void:
+	var w := Wallet.new()
+	var want := [w.path.get_file(), w.previous_path().get_file(), Settings.PATH.get_file()]
+	w.free()
+	var plugin := FileAccess.get_file_as_string("res://addons/nw_android_export/plugin.gd")
+	_expect(plugin.contains("const KEPT := %s" % JSON.stringify(want).replace(",", ", ")), "the Android backup's files are not exactly %s" % [want])
+	_expect(FileAccess.get_file_as_string("res://export_presets.cfg").contains("user_data_backup/allow=true"), "the Android preset has the backup off")
+	# A settings file that came with a backup from another phone: the graphics start again, the rest stays.
+	for same: bool in [true, false]:
+		var s := Settings.new()
+		s.path = _scratch_set
+		s.device = "old phone"
+		s.quality = Settings.ULTRA
+		s.image_full = true
+		s.auto_drop = 2
+		s.load_bar = {"scripts": 900}
+		s.stats = false
+		s.save()
+		var t := Settings.new()
+		t.path = _scratch_set
+		t.device = "old phone" if same else "new phone"
+		t.load_file()
+		_expect(not t.stats and (t.quality == Settings.ULTRA) == same and t.image_full == same and (t.auto_drop == 2) == same and t.load_bar.is_empty() != same,
+				"settings on the %s phone: quality %d, full %s, drop %d, bar %s, stats %s" % ["same" if same else "new", t.quality, t.image_full, t.auto_drop, t.load_bar, t.stats])
+	_drop(_scratch_set)
 
 
 ## A settlement keeps the old record on disk until all its changes are ready to write.

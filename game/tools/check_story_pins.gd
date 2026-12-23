@@ -38,7 +38,7 @@ const KNOWN_OFF_GRAPH: Array[String] = [
 	"hospital / Szpital Praski at 346.9,-1880.5", # 72.4 m
 	"kebab anchor / -702.5,214.8 at -702.5,214.8", # 72.8 m
 	"kebab anchor / -355.5,1667.2 at -355.5,1667.2", # 86.5 m
-	"kebab ring / Kebab · Kebab 24h at -369.4,1672.3 at -369.4,1672.3", # 84.5 m
+	"kebab ring / Kebab · Na Cienkim at -369.4,1672.3", # 84.5 m
 ]
 ## Both tours must generate every stop used by their authored itinerary.
 const TOUR_STOPS := {
@@ -206,7 +206,7 @@ func _story_pins(graph: LaneGraph, map: Node3D, origin: Array, places: Dictionar
 		var label := String(row["id"])
 		var meet: Dictionary = meets.get(label, {})
 		_kerb(label + " access road", meet.get("door", {}))
-		if label == "narodowy":
+		if meet.has("finish"):
 			var finish: Dictionary = meet.get("finish", {})
 			_pin("Chapter 4 / meet2 race finish", _xz(finish.get("at", Vector3.INF)), false, true)
 			_pin("meet2 start / exit", _xz(meet.get("gap", Vector3.INF)), false, true)
@@ -214,7 +214,7 @@ func _story_pins(graph: LaneGraph, map: Node3D, origin: Array, places: Dictionar
 			_pin(label + " ring gap", _xz(meet.get("gap", Vector3.INF)))
 	var strip := StreetMeet.find_strip(graph, map, origin)
 	var strip_ok := bool(strip.get("ok", false))
-	_pin("Zieleniecka drag line", strip.get("start", Vector2.INF) if strip_ok else Vector2.INF)
+	_pin("Chałubińskiego drag line", strip.get("start", Vector2.INF) if strip_ok else Vector2.INF)
 	_pin("Kuba / Deska gate", TrendJob.DESKI_GATE)
 	_pin("Zuzia / coffee dock", CoffeeRun.DOCK)
 	for i in CoffeeRun.STOPS.size():

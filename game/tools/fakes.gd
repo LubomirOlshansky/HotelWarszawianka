@@ -225,9 +225,22 @@ class Hud extends CanvasLayer:
 		return vehicle_locked
 
 	# 2 is Messages.INFO, hud.gd's default.
-	func toast(a: String, b := "", _priority := 2, _objective_id := "", _resume_reading := false) -> void:
+	func toast(a: String, b := "", priority := 2, objective_id := "", _resume_reading := false) -> void:
+		toast_priority = priority
+		toast_objective = objective_id
 		toasts.append(a)
 		toasts_en.append(b)
+
+	## As hud.gd: the toast asked for last is the one on the screen, unless a check hides it (`toast_waits`).
+	var toast_waits := false
+	var goal_text: Callable
+	func toast_is(a: String) -> bool:
+		return not toast_waits and not toasts.is_empty() and toasts.back() == a
+
+	## The last toast's rank (messages.gd): below QUEST_LINE it may expire unread in a job.
+	var toast_priority := -1
+	## The last toast's objective id. At QUEST_LINE one makes it a standing instruction, up until withdrawn.
+	var toast_objective := ""
 
 	## The requests to retire a toast, kept apart from the history of what was sent.
 	var dismissed_toasts: Array[String] = []
@@ -250,6 +263,19 @@ class Hud extends CanvasLayer:
 		ambient.append(a)
 		ambient_en.append(b)
 
+	var nitro_held := false
+	var capture_nitro_taps := false
+	var nitro_taps := 0
+	var nitro_display: Array = []
+
+	func consume_nitro_taps() -> int:
+		var taps := nitro_taps
+		nitro_taps = 0
+		return taps
+
+	func set_nitro(owned: bool, charge: float, bottles := 2, burning := false) -> void:
+		nitro_display = [owned, charge, bottles, burning]
+
 	func set_minimap_dots(points: PackedVector2Array, _colours: PackedColorArray) -> void:
 		mini_dots = points.size()
 
@@ -260,9 +286,11 @@ class Hud extends CanvasLayer:
 	var status_chase := false
 	var status_goal := Vector3.INF
 	var status_source := ""
+	var status_owner := 0
 
 	func show_status(t: String, c: String, d: String, h: String, p: float, a: Color, b := "", i := {}, he := "", chase := false, facts := {}) -> void:
 		icons = i
+		status_owner = facts.get("owner", 0)
 		status_goal = facts.get("nav_goal", Vector3.INF)
 		status_source = facts.get("nav_source", "")
 		status_chase = chase
@@ -276,8 +304,16 @@ class Hud extends CanvasLayer:
 		tint = a
 		badge = b
 
+	func update_boat_status(owner: int, clock: String, fill: float) -> bool:
+		if status_owner != owner:
+			return false
+		count = clock
+		progress = fill
+		return true
+
 	func hide_status() -> void:
 		icons = {}
+		status_owner = 0
 		status = ""
 		count = ""
 		distance = ""
@@ -478,7 +514,7 @@ class Hud extends CanvasLayer:
 	## re-rings' gate); a check sets it to false.
 	var rings_ok := true
 
-	func ring_ok() -> bool:
+	func ring_ok(_over_order := false) -> bool:
 		return rings_ok
 
 	## hud.gd `press_card`: a key's press of the showing card's button `i` (false with no card up).
@@ -641,6 +677,10 @@ class Bubbles extends Control:
 
 	func muted() -> bool:
 		return mute
+
+	## How many bubbles are up: none, the stand-in only records.
+	func count() -> int:
+		return 0
 
 	## The colour of each of those bubbles, in step with `said`.
 	var colours: Array[Color] = []
@@ -817,6 +857,12 @@ class FlatMap extends Node3D:
 	func in_tunnel(_x: float, _z: float, _y: float) -> bool:
 		return false
 
+	## map_builder.gd's crown grid, for the stages that keep off the trees.
+	var under_crown := false
+
+	func crown_over(_x: float, _z: float) -> bool:
+		return under_crown
+
 
 class Car extends Node3D:
 	signal bumped(collider: Object, speed: float)
@@ -963,6 +1009,41 @@ class FixedFpsProbe extends Node:
 		queue_free()
 
 
+## The driver's local box is centred on X and Z and rests on the road.
+static func body_fits_driver(mesh: Mesh, size: Vector3) -> bool:
+	var bounds := AABB(Vector3(-size.x * 0.5, 0, -size.z * 0.5), size)
+	return bounds.grow(0.0001).encloses(mesh.get_aabb())
+
+
+## At each hub, intersect the side panel, rich well, tyre and cap independently.
+static func sporting_wheel_order(mesh: ArrayMesh, profile: Dictionary, rich: bool) -> bool:
+	const Models := preload("res://scripts/models.gd")
+	var arrays := mesh.surface_get_arrays(0)
+	var positions: PackedVector3Array = arrays[Mesh.ARRAY_VERTEX]
+	var colours: PackedColorArray = arrays[Mesh.ARRAY_COLOR]
+	var indices: PackedInt32Array = arrays[Mesh.ARRAY_INDEX]
+	var r: float = profile["r"]
+	var y := maxf(float(profile["sill"]) + 0.025, r * cos(PI / (8 if rich else 6)) + r * 0.28)
+	var finishes := [Models.WELL.to_rgba32(), Models.TYRE.to_rgba32(), Models.HUB.to_rgba32()]
+	for side: float in [-1, 1]:
+		for z: float in [profile["axle_f"], profile["axle_r"]]:
+			var layers := PackedFloat32Array([-INF, -INF, -INF, -INF])
+			var outside := Vector3(side * (float(profile["W"]) + 0.04), y, z)
+			var inside := Vector3(side * (float(profile["W"]) - 0.09), y, z)
+			for i in range(0, indices.size(), 3):
+				var a := indices[i]
+				var hit: Variant = Geometry3D.segment_intersects_triangle(outside, inside,
+						positions[a], positions[indices[i + 1]], positions[indices[i + 2]])
+				if hit != null:
+					var layer := finishes.find(colours[a].to_rgba32()) + 1
+					layers[layer] = maxf(layers[layer], side * hit.x)
+			if not is_finite(layers[0]) or layers[0] >= layers[2] or layers[2] >= layers[3]:
+				return false
+			if rich and (layers[0] >= layers[1] or layers[1] >= layers[2]):
+				return false
+	return true
+
+
 ## tools/bake_sectors.py's SECTOR_ONLY, read from the script itself (one list: the bake's), or [] when the
 ## script or the set is not found.
 static func sector_only_keys() -> Array[String]:
@@ -1056,12 +1137,19 @@ class Sfx extends Node3D:
 
 	## sfx.gd's `horn` and road life's `ambulance_siren`: the horns' places, the siren's last place.
 	var horns: Array = []
+	var horn_reasons: Array[int] = []
 	var siren := Vector3.INF
 	## True while the last siren asked for was the fire engine's.
 	var siren_fire := false
 
-	func horn(at: Vector3) -> void:
+	func horn(at: Vector3, reason: int) -> void:
 		horns.append(at)
+		horn_reasons.append(reason)
+
+	func try_traffic_horn(at: Vector3, two_tone: bool, gain_db: float, reason: int) -> bool:
+		horn(at, reason)
+		play_at("horn_double" if two_tone else "horn", at, gain_db)
+		return true
 
 	func ambulance_siren(at: Vector3, fire := false) -> void:
 		siren = at
@@ -1079,6 +1167,7 @@ class CitySounds extends Node3D:
 ## pedestrians.gd for a check with no walkers (TD-11 group 3): the figures standing at a bus stop and at a
 ## crash scene (each by its index, with where it stands), and how often people were startled.
 class Walkers extends Node3D:
+	var footway := true
 	var stops := {}
 	var scenes := {}
 	var startled := 0
@@ -1094,6 +1183,9 @@ class Walkers extends Node3D:
 
 	func clear_scene(i: int) -> void:
 		scenes.erase(i)
+
+	func on_footway(_p: Vector2, _margin := 1.0) -> bool:
+		return footway
 
 	## How many walkers it startled: none here.
 	func startle(_at: Vector2, _r: float) -> int:

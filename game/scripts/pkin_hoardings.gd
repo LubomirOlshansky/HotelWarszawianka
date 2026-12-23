@@ -84,7 +84,7 @@ func build() -> void:
 	# The last post.
 	Props.obox(_st, _at(RUN_U0 + RUN.length() * PANEL, RUN_V) + Vector3.UP * (PANEL_H * 0.5), _basis, Vector3(0.1, PANEL_H + 0.1, 0.14), POST)
 	_bollards()
-	pour(_st.commit(), true, "PkinHoardings")
+	pour(_st, true, "PkinHoardings")
 
 
 ## The ground at a point of the Palace's frame (flat 0 without a map).

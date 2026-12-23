@@ -66,7 +66,7 @@ func build() -> void:
 		_boulder(bd[0], bd[1], bd[2], bd[3])
 	for u: float in PLANTERS:
 		_planter(u, PLANTER_V)
-	pour(_st.commit(), true, "SyrenkaPlaza")
+	pour(_st, true, "SyrenkaPlaza")
 
 
 ## The world point of a frame (u, v) on the ground, `up` m over it.

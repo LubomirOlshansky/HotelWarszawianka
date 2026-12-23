@@ -70,6 +70,8 @@ var ground_mat: Material
 ## [position, km/h, flying, forward speed] of what the player drives now: the helicopter in the
 ## air, the car on the ground.
 var vehicle: Callable
+## place_car(at, yaw): the player's car stands there at once, the camera cut with it (a grid, a reset).
+var place_car: Callable
 ## The hour of the local clock (time_of_day.gd), 0 to 24.
 var hour: Callable
 ## The hour of the city's life (city_life.gd `hour_now`; 12.0 when there is none, as with

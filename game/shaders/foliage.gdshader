@@ -7,13 +7,12 @@ shader_type spatial;
 // crown is pushed out and in by a few lumps of its own (seeded by where it stands), with
 // its facets' normals taken from the pixels so the light follows the new shape; a
 // two-tone pixel dapple of darker leaves; autumn crowns towards rust and olive (pure
-// orange is the jobs' colour). Parked cars (sway 0) keep their paint as it is: loop 3b-2
-// re-baked city.scn with models.gd PARKED_PAINT (no red: red is the player's), so the
-// look loop's repaint of the old red parked cars here is gone.
+// orange is the jobs' colour). Parked cars use dedicated mesh tags for their outlines and finishes.
 
 #include "res://shaders/common.gdshaderinc"
 #include "res://shaders/night.gdshaderinc"
 #include "res://shaders/tunnel_cut.gdshaderinc"
+#include "res://shaders/parked.gdshaderinc"
 
 global uniform float rain;
 uniform float clouds = 0.18;
@@ -154,6 +153,12 @@ vec3 autumn(vec3 c) {
 }
 
 void vertex() {
+	paint = COLOR.rgb * tint;
+	if (parked_part(UV.x)) {
+		int preset = int(clamp(round((1.0 - COLOR.a) * 255.0), 0.0, 15.0));
+		parked_shape(VERTEX, NORMAL, preset, CUSTOM0, CUSTOM1, CUSTOM2);
+		paint = parked_color(UV.x, VERTEX.y, preset, paint);
+	}
 	world_pos = (MODEL_MATRIX * vec4(VERTEX, 1.0)).xyz;
 	lift_h = VERTEX.y;
 	fairy = 0.0;
@@ -172,7 +177,6 @@ void vertex() {
 		}
 		fairy = fairy_lights * (1.0 - smoothstep(KP_REACH - 3.0, KP_REACH, dmin));
 	}
-	paint = COLOR.rgb * tint;
 	leaves = 1.0;
 	bark = 0.0;
 	holes = 0.0;

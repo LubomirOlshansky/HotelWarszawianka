@@ -30,6 +30,12 @@ const ChainCatalogue := preload("res://scripts/chain_catalogue.gd")
 const FIXED := Models.FIXED
 const LIT_WINDOW := Models.LIT_WINDOW
 const LIT_SIGN := Models.LIT_SIGN
+## A chain sign's face, badge or cube: its own colour, lit from within at night just enough to keep it
+## (chain_front.gdshader SIGN_FACE). FIXED went mud brown and navy at night, LIT_WINDOW washed to white.
+const SIGN_FACE := 8
+## What a cube sign takes from the word's room at the sign box's right end: the cube stands out in front
+## of it and covered the end of HEJ BEJBE on n3662130424 (out-V.md V-4).
+const CUBE_ROOM := 1.2
 
 ## The ground-floor band every front uses (m): glazing to GLASS_TOP, the fascia over it.
 const GLASS_TOP := 3.0
@@ -330,6 +336,8 @@ static func _terrace(st: SurfaceTool, xf: Transform3D, w: float, depth: float, f
 ## entrance canopy, the sign band along the parapet, and, when `parking` m lie between the wall and
 ## the road, a row of painted bays and a trolley shelter. `foil`: a colour band of window foil.
 static func add_chain_front(st: SurfaceTool, xf: Transform3D, chain: String, w: float, fit: Dictionary) -> Array[String]:
+	if chain == "kebab":
+		return add_kebab_front(st, xf, w, fit)
 	var word: String = ChainCatalogue.sign(chain)
 	var col: Color = ChainCatalogue.fascia(chain)
 	col.a = 1.0
@@ -377,7 +385,7 @@ static func add_chain_front(st: SurfaceTool, xf: Transform3D, chain: String, w: 
 		# entrance canopy over the door: a flat slab on two posts, its edge in the chain colour
 		var cw := minf(5.0, w * 0.5)
 		_b(st, xf, Vector3(door_u - cw * 0.5 + 0.9, top + 0.1, 1.6), Vector3(cw, 0.25, 3.2), Color("#d9dbdc"))
-		_b(st, xf, Vector3(door_u - cw * 0.5 + 0.9, top + 0.1, 3.21), Vector3(cw, 0.27, 0.04), col, LIT_WINDOW)
+		_b(st, xf, Vector3(door_u - cw * 0.5 + 0.9, top + 0.1, 3.21), Vector3(cw, 0.27, 0.04), col, SIGN_FACE)
 		for e in [-cw * 0.5 + 0.15, cw * 0.5 - 0.15]:
 			_b(st, xf, Vector3(door_u - cw * 0.5 + 0.9 + e, top * 0.5, 3.0), Vector3(0.14, top, 0.14), Color("#c9cbcd"))
 		built.append("entrance canopy")
@@ -404,9 +412,10 @@ static func add_chain_front(st: SurfaceTool, xf: Transform3D, chain: String, w: 
 		return built
 	# built-in: the big sign box at the host's glass top, the bug mark at its left end
 	var sh := 1.2 if top <= 4.6 else 1.4
-	_sign_box(st, xf, Vector3(0, top + sh * 0.5 + 0.05, 0.0), w, sh, col, ink, word, w >= 5.0, chain)
-	built.append("sign box %.1f m" % sh)
 	var corner := float(fit.get("corner_end", 0.0))
+	var cube := room >= BLADE_OUT and corner == 0.0 and w >= 8.0   # on a narrow front it would cover the word
+	_sign_box(st, xf, Vector3(0, top + sh * 0.5 + 0.05, 0.0), w, sh, col, ink, word, w >= 5.0, chain, CUBE_ROOM if cube else 0.0)
+	built.append("sign box %.1f m" % sh)
 	if corner != 0.0:
 		# a corner shop: the sign turns the corner, a short return box on the side street's wall
 		# (fit corner_end -1/+1 the a/b end, corner_turn the wall's turn there in radians)
@@ -417,14 +426,14 @@ static func add_chain_front(st: SurfaceTool, xf: Transform3D, chain: String, w: 
 		if corner > 0.0:   # the main box's badge already stands at its left (-x) end
 			_chain_mark(st, cxf, Vector3(corner * (rw * 0.5 + 0.05), top + sh * 0.5 + 0.05, 0.3), sh * 0.9, chain, col, ink)
 		built.append("corner return %.1f m" % rw)
-	if room >= BLADE_OUT and corner == 0.0 and w >= 8.0:   # on a narrow front it would cover the word
+	if cube:
 		# the lit cube sign out from the wall at the end away from the box's badge (the badge stands
 		# at its -x end), seen down the street; a corner shop's return box does its job
 		var cu := w * 0.5 - 0.6
 		var cy := top + sh + 0.2
 		_b(st, xf, Vector3(cu, cy + 0.45, 0.35), Vector3(0.08, 0.08, 0.7), frame)
 		var c := Vector3(cu, cy, 0.95)
-		_b(st, xf, c, Vector3(0.9, 0.9, 0.9), col)
+		_b(st, xf, c, Vector3(0.9, 0.9, 0.9), col, SIGN_FACE)
 		_chain_mark(st, xf, c + Vector3(0, 0, 0.46), 0.75, chain, col, ink)
 		for side in [-1.0, 1.0]:   # and on the two faces that look along the street
 			var sxf := xf * Transform3D(Basis(Vector3.UP, side * PI * 0.5), Vector3(cu, 0.0, 0.95))
@@ -436,23 +445,27 @@ static func add_chain_front(st: SurfaceTool, xf: Transform3D, chain: String, w: 
 ## A lit sign box centred at c (frame of xf), w wide and h high, with the word as big as fits and,
 ## when `mark`, the chain's badge at its left end: a round plate taller than the box (it stands out
 ## above and below it, F 2026-12-13: the logo must stand out and stick in the memory) with the bug.
+## `keep` metres at the right end stay free of the word (a cube sign stands in front of them).
 static func _sign_box(st: SurfaceTool, xf: Transform3D, c: Vector3, w: float, h: float, col: Color, ink: Color,
-		word: String, mark: bool, chain := "biedronix") -> void:
+		word: String, mark: bool, chain := "biedronix", keep := 0.0) -> void:
 	# the catalogue's own colours (BIEDRONIX: yellow box, red word, F 2026-12-13) on a white badge
 	var face := col
-	var letters := ink.lightened(0.15)   # a red word glows weakly at night: a lighter red holds up
+	# a word lighter than its face glows; a darker one (BIEDRONIX red on yellow) keeps its colour and
+	# reads against the lit face
+	var dark_word := ink.get_luminance() < col.get_luminance()
+	var letters := ink if dark_word else ink.lightened(0.15)
 	var badge := Color("#f7f5f0")
 	var bug_body := ink
 	_b(st, xf, c + Vector3(0, 0, 0.12), Vector3(w, h, 0.24), col.darkened(0.55))
-	# the face keeps its colour at night (a lit face washes to white in the night grade), the letters and the mark glow
-	_b(st, xf, c + Vector3(0, 0, 0.245), Vector3(w - 0.12, h - 0.12, 0.02), face)
+	# the face is lit just enough to keep its colour at night, the letters and the mark glow over it
+	_b(st, xf, c + Vector3(0, 0, 0.245), Vector3(w - 0.12, h - 0.12, 0.02), face, SIGN_FACE)
 	if word == "" and not mark:
 		return   # a bare box (a corner return carries only the mark)
 	var bd := h * 1.45 if mark else 0.0
-	var room := w - 0.6 - bd
+	var room := w - 0.6 - bd - keep
 	var px := minf(h * 0.72 / 7.0, room / float(PixelFont.width(word)))
 	var tw := PixelFont.width(word) * px
-	var x0 := -tw * 0.5 + bd * 0.5
+	var x0 := -tw * 0.5 + bd * 0.5 - keep * 0.5
 	if mark:
 		var bc := c + Vector3(-w * 0.5 + bd * 0.5 + 0.1, 0, 0.3)
 		if ChainCatalogue.mark(chain) == "lily_pad_24":
@@ -462,11 +475,11 @@ static func _sign_box(st: SurfaceTool, xf: Transform3D, c: Vector3, w: float, h:
 			# a round plate (three boxes make an octagon), rimmed in the dark frame colour
 			for sz in [Vector2(bd, bd * 0.42), Vector2(bd * 0.42, bd), Vector2(bd * 0.84, bd * 0.84)]:
 				_b(st, xf, bc + Vector3(0, 0, -0.03), Vector3(sz.x + 0.1, sz.y + 0.1, 0.04), col.darkened(0.55))
-				_b(st, xf, bc, Vector3(sz.x, sz.y, 0.04), badge)
+				_b(st, xf, bc, Vector3(sz.x, sz.y, 0.04), badge, SIGN_FACE)
 			_chain_mark(st, xf, bc + Vector3(0, 0, 0.03), bd * 0.74, chain, col, bug_body)
-		x0 = -w * 0.5 + bd + 0.3 + (w - bd - 0.4 - tw) * 0.5
+		x0 = -w * 0.5 + bd + 0.3 + (w - bd - 0.4 - keep - tw) * 0.5
 	var org := xf * Vector3(x0 + c.x, c.y + 3.5 * px + PixelFont.BODY * px, c.z + 0.265)
-	PixelFont.add_quads(st, word, org, xf.basis.x.normalized(), -xf.basis.y.normalized(), px, letters, LIT_SIGN)
+	PixelFont.add_quads(st, word, org, xf.basis.x.normalized(), -xf.basis.y.normalized(), px, letters, SIGN_FACE if dark_word else LIT_SIGN)
 
 
 ## Niemcewicza 26 from street photos (F 2026-12-13: "the standalone Biedronkas can be modelled to
@@ -542,10 +555,10 @@ static func _chain_mark(st: SurfaceTool, xf: Transform3D, c: Vector3, d: float, 
 static func _lily_pad(st: SurfaceTool, xf: Transform3D, c: Vector3, d: float, green: Color, cream: Color) -> void:
 	var pad := green.darkened(0.5)
 	for sz in [Vector2(d, d * 0.42), Vector2(d * 0.42, d), Vector2(d * 0.84, d * 0.84)]:
-		_b(st, xf, c + Vector3(0, 0, -0.01), Vector3(sz.x + 0.08, sz.y + 0.08, 0.03), cream)
-		_b(st, xf, c, Vector3(sz.x, sz.y, 0.04), pad)
+		_b(st, xf, c + Vector3(0, 0, -0.01), Vector3(sz.x + 0.08, sz.y + 0.08, 0.03), cream, SIGN_FACE)
+		_b(st, xf, c, Vector3(sz.x, sz.y, 0.04), pad, SIGN_FACE)
 	# the notch: a wedge out of the pad's top right, in the cream of the rim
-	_b(st, xf, c + Vector3(d * 0.33, d * 0.33, 0.025), Vector3(d * 0.2, d * 0.2, 0.02), cream)
+	_b(st, xf, c + Vector3(d * 0.33, d * 0.33, 0.025), Vector3(d * 0.2, d * 0.2, 0.02), cream, SIGN_FACE)
 	var px := d * 0.06
 	var tw := PixelFont.width("24") * px
 	var org := xf * Vector3(c.x - tw * 0.5 - d * 0.04, c.y + 3.5 * px + PixelFont.BODY * px - d * 0.06, c.z + 0.035)
@@ -597,3 +610,174 @@ static func _butterfly(st: SurfaceTool, xf: Transform3D, c: Vector3, d: float, w
 		_b(st, xf, c + Vector3(side * d * 0.2, -d * 0.22, 0.012), Vector3(d * 0.07, d * 0.07, 0.01), dark)
 		_b(st, xf, c + Vector3(side * d * 0.08, d * 0.42, 0.01), Vector3(d * 0.03, d * 0.16, 0.01), dark)
 	_b(st, xf, c + Vector3(0, 0.0, 0.014), Vector3(d * 0.08, d * 0.62, 0.012), dark)
+
+
+## The kebab shops' looks (F 2026-12-22: "generically scattered booths ... integrate them with some
+## building"; from street photos of the real ones: a lit sign box over the glass, food photos under it, a
+## serving window with the spit, a stand-up table). `face` the box, `ink` KEBAB, `name` the
+## shop's own name under it, `frame` the joinery, `side` what stands on the pavement ("table",
+## "tables", "board", "" nothing).
+const KEBAB_LOOKS := {
+	"red": {"face": "#b3202a", "ink": "#ffe9b8", "name": "#ffffff", "frame": "#3a1d1c", "side": "table"},
+	"green": {"face": "#14613a", "ink": "#ffd23f", "name": "#fff4d6", "frame": "#e8e4da", "side": "board"},
+	"flame": {"face": "#1d3f86", "ink": "#ff9a2e", "name": "#ffe27a", "frame": "#26282d", "side": "tables"},
+	"turquoise": {"face": "#12838a", "ink": "#ffffff", "name": "#ffe08a", "frame": "#d9dcdc", "side": "table"},
+	"neon": {"face": "#1c1a20", "ink": "#ff4fb8", "name": "#ffd23f", "frame": "#1c1a20", "side": ""},
+	"craft": {"face": "#26302b", "ink": "#f3e6c8", "name": "#e0a458", "frame": "#26302b", "side": "board"},
+}
+const KEBAB_SIGN_H := 1.25
+const KEBAB_WORD := "KEBAB"
+## The sign out over the pavement: how far out and how tall (m).
+const KEBAB_BLADE := Vector2(2.9, 2.1)
+## The serving window's ledge, the front's deepest part at a car's height: how far off the wall it ends (m).
+const KEBAB_LEDGE := 0.5
+## Two stand-up tables this far apart (m): each small furniture a car brushes aside, not one 3 m wall of it.
+const KEBAB_TABLES := 2.9
+## No part of a kebab shop's body is further than this from its wall's first point (m).
+const KEBAB_REACH := 12.0
+
+
+## What stops a car at a kebab shop `w` wide (m, in the front's wall frame, +z to the street): the whole
+## width from the unit's back (or just behind the wall) to the ledge's edge, up to the sign.
+static func kebab_body(w: float, fit: Dictionary) -> AABB:
+	var back := maxf(float(fit.get("unit", 0.0)), 0.3)
+	return AABB(Vector3(-w * 0.5, -0.5, -back), Vector3(w, 0.5 + float(fit.get("top", GLASS_TOP)), back + KEBAB_LEDGE))
+
+
+## One kebab shop's front, `w` wide, on the wall frame `xf`. `fit`: look (a KEBAB_LOOKS key), name, top (where the
+## sign starts), dress (the host draws its own shop glass: only the serving window, the photos and the sign),
+## unit (a shop unit this deep, built under the house's overhang), sign_out (the floor above juts out by this: the
+## signs hang on its face).
+static func add_kebab_front(st: SurfaceTool, xf: Transform3D, w: float, fit: Dictionary) -> Array[String]:
+	var s: Dictionary = KEBAB_LOOKS.get(str(fit.get("look", "red")), KEBAB_LOOKS["red"])
+	var frame := Color(str(s["frame"]))
+	var glass := Color("#f0d9a8")
+	var top := float(fit.get("top", GLASS_TOP))
+	var gh := minf(top, 3.2)
+	var built: Array[String] = []
+	var arcade := bool(fit.get("arcade", false))   # the sign alone, on the colonnade's outer face
+	var hatch_w := minf(1.9, w * 0.45)
+	var hatch_u := w * 0.5 - hatch_w * 0.5 - 0.3
+	var unit := float(fit.get("unit", 0.0))
+	if unit > 0.0:
+		_b(st, xf, Vector3(0, (top + KEBAB_SIGN_H) * 0.5, -unit * 0.5), Vector3(w, top + KEBAB_SIGN_H, unit), frame.lightened(0.15))
+		built.append("unit")
+	if not arcade:
+		if not bool(fit.get("dress", false)):
+			for u in [-w * 0.5 + 0.1, w * 0.5 - 0.1]:
+				_b(st, xf, Vector3(u, gh * 0.5, 0.08), Vector3(0.2, gh, 0.16), frame)
+			_b(st, xf, Vector3(0, 0.3, 0.06), Vector3(w, 0.6, 0.12), frame.darkened(0.15))
+			_b(st, xf, Vector3(0, gh * 0.5 + 0.3, 0.02), Vector3(w - 0.3, gh - 0.6, 0.04), glass, LIT_WINDOW)
+			_b(st, xf, Vector3(0, gh, 0.08), Vector3(w, 0.12, 0.16), frame)
+			_door(st, xf, -w * 0.5 + 0.95, frame, glass)
+			built.append("glazing and door")
+		# the serving window: warm light, the spit turning in it, a steel ledge to lean on
+		var hy := 1.0
+		var hh := minf(1.3, gh - 1.25)
+		_b(st, xf, Vector3(hatch_u, hy + hh * 0.5, 0.05), Vector3(hatch_w + 0.16, hh + 0.16, 0.08), frame)
+		_b(st, xf, Vector3(hatch_u, hy + hh * 0.5, 0.1), Vector3(hatch_w, hh, 0.02), Color("#ffdc96"), LIT_WINDOW)
+		_doner(st, xf, Vector3(hatch_u + hatch_w * 0.24, hy + hh * 0.5, 0.15), hh * 0.92)
+		_b(st, xf, Vector3(hatch_u, hy - 0.06, 0.28), Vector3(hatch_w + 0.3, 0.07, 0.45), Color("#b4b9bd"))
+		# the food photos every kebab shop has: a lit strip between the door and the window
+		var pw := hatch_u - hatch_w * 0.5 - (-w * 0.5 + 1.75)
+		if pw > 0.7:
+			var n := clampi(floori(pw / 0.62), 1, 3)
+			for k in n:
+				var u := -w * 0.5 + 1.75 + pw * (k + 0.5) / n
+				_b(st, xf, Vector3(u, 1.72, 0.07), Vector3(0.54, 0.8, 0.05), Color("#f6efe0"), LIT_WINDOW)
+				_b(st, xf, Vector3(u, 1.66, 0.105), Vector3(0.38, 0.2, 0.02), [Color("#c98b4a"), Color("#e0b36a"), Color("#d9a24e")][k])
+				_b(st, xf, Vector3(u, 1.8, 0.105), Vector3(0.34, 0.1, 0.02), [Color("#6fa03a"), Color("#c8402e"), Color("#8a4a24")][k])
+				_b(st, xf, Vector3(u, 2.02, 0.105), Vector3(0.42, 0.1, 0.02), Color(str(s["face"])))
+		built.append("serving window with the spit")
+		if float(fit.get("room", 0.0)) >= 1.8:
+			var steel := Color("#5d5a57")
+			match str(s["side"]):
+				"table", "tables":
+					for k in (2 if str(s["side"]) == "tables" and w >= 5.0 else 1):
+						var u := hatch_u - k * KEBAB_TABLES
+						_b(st, xf, Vector3(u, 0.55, 1.45), Vector3(0.08, 1.1, 0.08), steel)
+						_b(st, xf, Vector3(u, 1.12, 1.45), Vector3(0.65, 0.05, 0.65), Color("#e3ded2"))
+						_b(st, xf, Vector3(u - 0.12, 1.23, 1.4), Vector3(0.09, 0.18, 0.09), Color("#c8282a"))
+				"board":
+					_b(st, xf, Vector3(-w * 0.5 + 2.1, 0.5, 1.1), Vector3(0.62, 1.0, 0.12), frame.darkened(0.3))
+					_b(st, xf, Vector3(-w * 0.5 + 2.1, 0.55, 1.17), Vector3(0.5, 0.74, 0.02), Color("#2a2d2b"))
+					for k in 3:
+						_b(st, xf, Vector3(-w * 0.5 + 2.1, 0.76 - k * 0.2, 1.185), Vector3(0.36 - k * 0.06, 0.05, 0.01), Color(str(s["name"])))
+			built.append("pavement: %s" % str(s["side"]))
+	xf = xf * Transform3D(Basis.IDENTITY, Vector3(0, 0, float(fit.get("sign_out", 0.0))))
+	_kebab_sign(st, xf, Vector3(0, top + KEBAB_SIGN_H * 0.5 + 0.06, 0.0), w, s, str(fit.get("name", "")))
+	# The sign out over the pavement, the spit and KEBAB on both faces. The driving camera looks along the
+	# street, so the wall is seen edge-on and this is what tells the driver which house it is
+	# (play-test 2026-12-22: a 1 m sign was a red dot).
+	var out := KEBAB_BLADE.x
+	var tall := KEBAB_BLADE.y
+	var bx := xf * Transform3D(Basis.IDENTITY, Vector3(w * 0.5 + 0.1, maxf(top + 0.1, 2.7) + tall * 0.5, 0.3 + out * 0.5))
+	_b(st, bx, Vector3(0, 0, -out * 0.5 - 0.12), Vector3(0.06, tall * 0.7, 0.36), Color("#3a3b3f"))
+	_b(st, bx, Vector3.ZERO, Vector3(0.14, tall, out), Color(str(s["ink"])).darkened(0.1), SIGN_FACE)
+	_b(st, bx, Vector3.ZERO, Vector3(0.18, tall - 0.14, out - 0.14), Color(str(s["face"])), SIGN_FACE)
+	var px := (out - 0.34) / PixelFont.width(KEBAB_WORD)
+	for side in [-1.0, 1.0]:
+		var face := bx * Transform3D(Basis(Vector3.UP, side * PI * 0.5), Vector3.ZERO)
+		_doner(st, face, Vector3(0, tall * 0.5 - 0.72, 0.11), 1.05, LIT_SIGN)
+		_word(st, face, KEBAB_WORD, Vector3(0, -tall * 0.5 + 0.16 + 7.0 * px, 0.105), px, Color(str(s["ink"])))
+	built.append_array(["sign box", "blade sign"])
+	return built
+
+
+## The sign box centred at c: the spit at its left end, KEBAB as big as fits, the shop's name under it.
+static func _kebab_sign(st: SurfaceTool, xf: Transform3D, c: Vector3, w: float, s: Dictionary, name: String) -> void:
+	var h := KEBAB_SIGN_H
+	var face := Color(str(s["face"]))
+	var ink := Color(str(s["ink"]))
+	_b(st, xf, c + Vector3(0, 0, 0.12), Vector3(w, h, 0.24), face.darkened(0.55))
+	_b(st, xf, c + Vector3(0, 0, 0.245), Vector3(w - 0.12, h - 0.12, 0.02), face, SIGN_FACE)
+	for side in [-1.0, 1.0]:   # a lit line along the top and the bottom edge
+		_b(st, xf, c + Vector3(0, side * (h * 0.5 - 0.03), 0.25), Vector3(w, 0.05, 0.03), ink, LIT_SIGN)
+	var mark := w >= 4.6
+	var left := -w * 0.5 + (1.35 if mark else 0.2)
+	if mark:
+		_doner(st, xf, c + Vector3(-w * 0.5 + 0.72, 0, 0.3), h * 1.12, LIT_SIGN)
+	var room := w * 0.5 - 0.2 - left
+	var mid := (left + w * 0.5 - 0.2) * 0.5
+	var px := minf(0.098, room / PixelFont.width(KEBAB_WORD)) if name != "" else minf(0.13, room / PixelFont.width(KEBAB_WORD))
+	var y := c.y + (h * 0.5 - 0.13 if name != "" else 3.5 * px)
+	_word(st, xf, KEBAB_WORD, Vector3(mid, y, c.z + 0.265), px, ink)
+	if name != "":
+		var pn := minf(0.045, room / PixelFont.width(name))
+		_word(st, xf, name, Vector3(mid, c.y - h * 0.5 + 0.12 + 7.0 * pn, c.z + 0.265), pn, Color(str(s["name"])))
+
+
+## A lit word centred on at.x whose letters' top is at.y (an accent goes above it).
+static func _word(st: SurfaceTool, xf: Transform3D, word: String, at: Vector3, px: float, ink: Color) -> void:
+	var org := xf * Vector3(at.x - PixelFont.width(word) * px * 0.5, at.y + PixelFont.BODY * px, at.z)
+	PixelFont.add_quads(st, word, org, xf.basis.x.normalized(), -xf.basis.y.normalized(), px, ink, LIT_SIGN)
+
+
+## The spit, h tall, centred at c, facing +z: the meat cone, wide at the top, on its rod.
+static func _doner(st: SurfaceTool, xf: Transform3D, c: Vector3, h: float, part := FIXED) -> void:
+	_b(st, xf, c, Vector3(h * 0.05, h, 0.03), Color("#d9d4c8"), part)
+	var browns := [Color("#8a4522"), Color("#a65a2a"), Color("#8f4a24"), Color("#b5682f"), Color("#99502a")]
+	for k in 5:
+		_b(st, xf, c + Vector3(0, h * (-0.3 + k * 0.155), 0.02), Vector3(h * (0.24 + k * 0.075), h * 0.15, 0.06), browns[k], part)
+
+
+## A booth of its own, for the few places where the real one stands free (a station's stairs, a tram
+## roundabout): a glazed sales cabin 4.4 m long and 2 m deep under a flat roof, its sign box on the roof's
+## front edge, facing -z (jobs.gd's kiosks do). ~900 triangles.
+static func kebab_booth(name := "", look := "red") -> ArrayMesh:
+	var st := SurfaceTool.new()
+	st.begin(Mesh.PRIMITIVE_TRIANGLES)
+	var s: Dictionary = KEBAB_LOOKS.get(look, KEBAB_LOOKS["red"])
+	var steel := Color("#c9ccc9")
+	var id := Transform3D.IDENTITY
+	_b(st, id, Vector3(0, 1.3, 0), Vector3(BOOTH.x, 2.6, BOOTH.z), Color("#ece8de"))
+	_b(st, id, Vector3(0, 0.12, 0), Vector3(BOOTH.x + 0.06, 0.24, BOOTH.z + 0.06), Color("#6a6865"))
+	_b(st, id, Vector3(0, 2.68, -0.2), Vector3(BOOTH.x + 0.3, 0.16, BOOTH.z + 0.7), steel)
+	_b(st, id, Vector3(1.2, 2.95, 0.5), Vector3(0.35, 0.5, 0.35), steel.darkened(0.2))   # the grill's flue
+	var front := Transform3D(Basis(Vector3.UP, PI), Vector3(0, 0, -BOOTH.z * 0.5))
+	add_kebab_front(st, front, BOOTH.x, {"look": look, "name": name, "top": 2.6, "room": 2.0})
+	return st.commit()
+
+
+## The booth's body (m), jobs.gd's collision box too.
+const BOOTH := Vector3(4.4, 2.7, 2.0)

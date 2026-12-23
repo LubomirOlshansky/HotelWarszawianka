@@ -591,6 +591,10 @@ def main(src, trees_src, dst, extras_src=None, more_src=None, corner_rules=None)
     # runs on a baked map). After lane_tapers: the corridors take the roads' final widths.
     import road_profiles
     print("road_profiles: " + road_profiles.apply(out, map_dir))
+    # Karowa's bridge and both its roads at their surveyed widths, with the kerbs, paint, forecourt and
+    # pit (F, 2026-12-22, tools/karowa_road.py; the same code runs on a baked map). Before lane_links.
+    import karowa_road
+    print("karowa_road: " + karowa_road.apply(out, map_dir))
     # Where streets cross the Ochota cutting (F, 2026-11-16): Plac Zawiszy's narrow decks made one slab
     # over the line, Żelazna's deck over the tunnel's roof made a ground street again
     # (tools/rail_covers.py; the same code runs on a baked map).
@@ -652,16 +656,18 @@ def main(src, trees_src, dst, extras_src=None, more_src=None, corner_rules=None)
     # code runs on a baked map).
     import varso_lot
     print("varso_lot: " + varso_lot.apply(out))
+    # The Praga bank at Most Świętokrzyski (reel frame, 2026-12-22): its beach and closed woods, which
+    # neither OSM nor the tree scan has (tools/praga_beach.py).
+    import praga_beach
+    print(praga_beach.apply(out))
     # WTS DESKA's garden (F 2026-12-18): the striped lawn, walk, hedges, the pale car park, thujas and
     # its parked cars (tools/deska_ground.py); before barrier_gates, which reads the hedges.
     import deska_ground
     print(deska_ground.apply(out))
-    # Walls look W8 (2026-11-20): gates and gaps. Where a path or a service drive crosses a fence, wall
-    # or hedge, a gap (`g`) on the line; where the bake already cut one (clear_carriageways, object_fixes
-    # L4), gate posts and a drive's open leaves at the line ends facing it (`ge`); last, on the lines'
-    # final classes, as on main's map (tools/barrier_gates.py; drawn only under typed and panels).
-    import barrier_gates
-    print("barrier_gates: " + barrier_gates.apply(out, map_dir))
+    # The Plac Konstytucji (MDM) car park (F 2026-12-14): the island's asphalt, angled bays and lot
+    # kerbs (tools/mdm_ground.py; its cars are road_objects.json point fixes, placed below).
+    import mdm_ground
+    print("mdm_ground: " + mdm_ground.apply(out))
     if corner_rules is not None:
         # The ordinary road fixes can extend zebras to the kerbs or copy them across a median.
         paths = []
@@ -681,6 +687,13 @@ def main(src, trees_src, dst, extras_src=None, more_src=None, corner_rules=None)
     # Powiśle station's ground (F 2026-12-11): the paving under the viaduct, the grey cycle path.
     import powisle_ground
     print("powisle_ground: " + powisle_ground.apply(out))
+    # Aleje Ujazdowskie before Pod Gigantami (F 2026-12-23): grey cycle path, dry strips, the gate's setts.
+    import ujazdowskie_ground
+    print("ujazdowskie_ground: " + ujazdowskie_ground.apply(out))
+    # The car park beside Młotek (F 2026-12-22): its blocks, setts, dashes and slabs; the cars, lamps and
+    # bollards are its road_objects.json `mlotek_carpark` rows, placed just below.
+    import mlotek_carpark
+    print("mlotek_carpark: " + mlotek_carpark.apply(out))
     # The river up to the quay wall at Bella Wiślana and the Patton steps (F 2026-12-11): OSM's bank
     # 3 m off the wall, a natural shore and a footway in between (map_builder SUNKEN `quay_water_*`).
     import quay_water
@@ -690,7 +703,15 @@ def main(src, trees_src, dst, extras_src=None, more_src=None, corner_rules=None)
     authored = object_fixes.apply_point_fixes(out)
     if authored:
         print("object_fixes: " + authored)
+    # Audit the finished lines, terrain and shore. Candidate answers stay under fv2.
+    import barrier_tiers
+    print("barrier_tiers: " + barrier_tiers.apply(out, map_dir))
+    # Plan shipping gaps and posts after the final path and line edits, as on main's map.
+    import barrier_gates
+    print("barrier_gates: " + barrier_gates.apply(out, map_dir))
     signal_bindings.apply(out)
+    import bake_furniture
+    bake_furniture.apply(out, map_dir)
     with open(dst, "w", encoding="utf-8") as f:
         json.dump(out, f, ensure_ascii=False, separators=(",", ":"))
     print(f"tunnels: {len(tunnel_roads)} tunnel roads, {len(out['tunnels']['pieces'])} pieces, "
@@ -2474,6 +2495,9 @@ def bake_graph(els, nodes, ways, rect, signal_src, source_rows, bed=None, levels
     for i, e in enumerate(edges):
         if i in stops:
             e["st"] = sorted(stops[i])
+        mask = sum(1 << lane for lane in e["_bus"] if 0 <= lane < min(e["n"], 32))
+        if mask:
+            e["bm"] = mask
         del e["_len"]
     print(f"graph: {len(node_xz)} nodes ({len(biggest)} connected), {len(edges)} directed edges, "
           f"{len(portals)} off-map links, {len(controllers)} signal controllers "

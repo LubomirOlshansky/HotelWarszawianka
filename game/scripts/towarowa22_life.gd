@@ -150,7 +150,7 @@ func build() -> void:
 				_person(st, xf, int(item[4]), 1.0)
 		count += 1
 	_park_ring(st)
-	pour(st.commit(), true, "Towarowa22Life")
+	pour(st, true, "Towarowa22Life")
 
 
 ## A raised bed (a stone kerb, a clipped hedge and a row of flowers, 3 m long): the quarter's planters.
@@ -164,9 +164,8 @@ func _bed(st: SurfaceTool, xf: Transform3D, flower: Color) -> void:
 
 ## One person (props.gd's, 84 triangles) at `xf`, shirt `k`, scaled `h` tall (1.0 standing).
 func _person(st: SurfaceTool, xf: Transform3D, k: int, h: float) -> void:
-	var m := Props.person(Color(SHIRTS[k % SHIRTS.size()]), Color(TROUSERS[k % TROUSERS.size()]))
 	var b := xf.basis * Basis.from_scale(Vector3(PERSON, PERSON * h, PERSON))
-	st.append_from(m, 0, Transform3D(b, xf.origin))
+	Props.add_person(st, Transform3D(b, xf.origin), Color(SHIRTS[k % SHIRTS.size()]), Color(TROUSERS[k % TROUSERS.size()]))
 
 
 ## A person sitting at a chair or on a bench: the standing figure squashed to 0.64 and set so the

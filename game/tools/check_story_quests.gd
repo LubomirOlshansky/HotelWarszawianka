@@ -38,6 +38,12 @@ class FakeAct extends "res://scripts/activity.gd":
 	func _begin() -> void:
 		begun += 1
 
+## A chapter that starts with a call and says where its gold spot stands.
+class SpotAct extends FakeAct:
+	func gold_spot() -> Vector2:
+		return Vector2(500, 0)
+
+
 ## Exercise the opening's real checkpoint, advance and call. Only the kerb needs the city.
 class Opening extends "res://scripts/tajny_klient.gd":
 	var visits := 0
@@ -140,8 +146,18 @@ func _initialize() -> void:
 	s.defs[0]["air_ok"] = true
 	var flies_ok := s.playable("boat") and not s.start("boat")
 	s.defs[0].erase("air_ok")
+	# A mission that is flown (the late striker, the cow) is called from QUESTS in the air as well.
+	var plain: Callable = s.defs[0]["call"]
+	var flown := Activity.new()
+	s.defs[0]["call"] = flown.idle
+	var grounded := s.start("boat")
+	flown.flown = true
+	var in_air := s.start("boat")
+	s.defs[0]["call"] = plain
+	flown.free()
 	car[2] = false
 	_expect("airborne: only PLAY for an air_ok chapter resolves (%s, %s)" % [flies, flies_ok], not flies and flies_ok)
+	_expect("airborne: QUESTS calls for a flown mission and for no other (%s, %s)" % [grounded, in_air], not grounded and in_air)
 	s.step()
 	_expect("no greeting far away", not s.talking())
 	car[0] = Vector3(12, 0, 0)
@@ -296,6 +312,7 @@ func _initialize() -> void:
 	_expect("star: then padel (chapter 3) at its start: %s" % [f], f["story_next"] == "padel" and f["story_at"] == Vector2(40, 60) \
 			and f["story_n"] == 3 and str(f["story_line"][0]).contains("Kuba") and str(f["story_line"][1]).contains("Kuba"))
 	await _rearm_after_run(world, hud)
+	_gold_spot_rings(world, hud)
 	_owed()
 	_owed_pacing()
 	_retry_admission()
@@ -416,6 +433,11 @@ func _owed_pacing() -> void:
 	hud.calls_ok = false
 	s.mark_result("smola", false)
 	_expect("pacing: Smoła done, Darek is owed", s.owes() and s.owed == "meet")
+	# Review 2026-12-21, OP21-B1: he can't ring in the air, so he does not keep the rescue calls away there.
+	s.owed_tick(0.25, false, true)
+	_expect("pacing: in the air the owed friend holds nobody back, and stays owed", not s.owes() and s.owed == "meet")
+	s.owed_tick(0.0, false, false)
+	_expect("pacing: back on the ground his call goes first again", s.owes() and darek.idle())
 	hud.rings_ok = false
 	s.owed_tick(Story.OWED_CALL + 0.1, false, false)
 	_expect("pacing: no ring while a ringing card may not come up", darek.phase == Activity.Phase.IDLE and s.owed == "meet")
@@ -434,6 +456,11 @@ func _owed_pacing() -> void:
 	_expect("blocked handoff: OK only, the next friend named, nothing presented: %s" % [card],
 			str(card.id) == "" and str(card.line[0]).contains("6/7") and str(card.line[1]).contains("call")
 			and not Story.StoryArc.presented(w.intro, "meet"))
+	darek.vehicle = func() -> Array: return [Vector3.ZERO, 0.0, true, 0.0]
+	card = darek.handoff_offer("meet")
+	_expect("blocked handoff in the air: the card asks to land: %s" % [card],
+			str(card.line[0]).contains("Wyląduj") and str(card.line[1]).contains("Land"))
+	darek.vehicle = Callable()
 	ready[0] = true
 	card = darek.handoff_offer("meet")
 	_expect("handoff that can start: GRAJ, presented", str(card.id) == "meet" and Story.StoryArc.presented(w.intro, "meet"))
@@ -449,6 +476,54 @@ func _owed_pacing() -> void:
 ## OWED_CALL s of free ground time later, and until then `owes` holds every other caller; for every
 ## chapter, at any hour, while free and grounded. A call that has never reached the player may wait
 ## for the slot until its cap. A presented invitation remains manual across restarts.
+## Review 2026-12-22: a chapter that starts with a call has a gold spot too, and it answers: the friend
+## rings when the player stops there, once per arrival, never in the air or during a run.
+func _gold_spot_rings(world: Node3D, hud: Node) -> void:
+	var s := Story.new()
+	world.add_child(s)
+	s.set_process(false)
+	var w := Wallet.new()
+	w.persistent = false
+	w.intro = {"tajny": 3}
+	root.add_child(w)
+	s.wallet = w
+	s.hud = hud
+	var now := [Vector3(500, 0, 0), 0.0, false]
+	s.vehicle = func() -> Array: return now
+	var act := SpotAct.new()
+	act.hud = hud
+	act.wallet = w
+	world.add_child(act)
+	act.set_process(false)
+	s.add({"id": "tesla", "call": act.ring, "busy": act.busy, "idle": act.idle})
+	_expect("gold spot: a call chapter shows its friend's place", s.star_facts(false).story_at == Vector2(500, 0) and s.next_guidance().at == Vector2.INF)
+	s.step()
+	_expect("gold spot: no call to a player who was already there", act.idle())
+	now[0] = Vector3(0, 0, 0)
+	s.step()
+	now[0] = Vector3(495, 0, 0)
+	now[2] = true
+	s.step()
+	_expect("gold spot: no call in the air", act.idle())
+	now[2] = false
+	now[1] = 60.0
+	s.step()
+	_expect("gold spot: no call to a car passing by", act.idle())
+	now[1] = 0.0
+	s.focus = true
+	s.step()
+	_expect("gold spot: no call during a run", act.idle())
+	s.focus = false
+	s.step()
+	_expect("gold spot: the friend rings when the player stops there", act.phase == act.Phase.RING and act.call_origin == act.CallOrigin.PLAYER)
+	hud.press(1)
+	s.step()
+	_expect("gold spot: once per arrival", act.idle())
+	s.queue_free()
+	act.queue_free()
+	w.free()
+
+
 func _owed() -> void:
 	var s := Story.new()
 	var hud := Fakes.Hud.new()
@@ -509,6 +584,15 @@ func _owed() -> void:
 	opening.free()
 	s.owed_tick(0.25, false, false)
 	_expect("owed: nothing owed at a session's start", not s.owes())
+	# Nightly first10-run, 22 Dec 2026: on a save without the opening the first paid kebab makes chapter 1
+	# count as done, and Bartek's owed call rang 9 s later, over the guide's choice card.
+	w.jobs["kebab"] = 1
+	s.owed_tick(0.25, false, false)
+	s.owed_tick(Story.OWED_CALL + 1.0, false, false)
+	_expect("owed: a side job on a save without the opening finishes no chapter: nobody is owed or rings: %s" % [rang],
+			Story.StoryArc.next_id(w.intro, w.jobs) == "tesla" and not s.owes() and s.owed == "" and rang.is_empty())
+	w.jobs.clear()
+	s.owed_tick(0.25, false, false)
 	w.intro["tajny"] = 3  # chapter 1 just finished
 	s.owed_tick(0.25, false, false)
 	_expect("owed: after Tajny klient, chapter 2's friend phones first", s.owes() and s.owed == "tesla")

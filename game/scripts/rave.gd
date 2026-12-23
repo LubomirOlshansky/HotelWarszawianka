@@ -34,7 +34,7 @@ extends "res://scripts/activity.gd"
 ## the run's stages (Stage: PICKUP, MEET, DRIVE, DOOR, RESULT), the door's questions, the pay and
 ## the club's hand-over. The first activity whose cards can run out unanswered (`_card_expired`:
 ## the door's question, the result card) and whose arrow says "???" (`target_label`). The hooded
-## man at the meeting point is a figure of his own (`_hood`, a Beacon without ring or column).
+## man at the meeting point is a figure of his own (`_hood`, a Beacon without its circle).
 ##
 ## Cost: idle, a 0.25 s timer; while a spot is active and near, four draw calls (the lights'
 ## MultiMesh, the dancers' MultiMesh, the booth, the DJ's strip is in the booth), the lights
@@ -263,7 +263,7 @@ var _rig: Node3D
 var _lights: MultiMeshInstance3D
 var _dancers: MultiMeshInstance3D
 var _booth: MeshInstance3D
-## The hooded man at the meeting point: a Beacon used only for his figure (no ring, no column).
+## The hooded man at the meeting point: a Beacon used only for his figure (no circle).
 var _hood: Node3D
 var _floor: Array[Vector3] = []
 var spent_usec := 0
@@ -944,7 +944,7 @@ func _rig_tick(dt: float) -> void:
 			dialogue.say_ambient(spot, "", "rave_crowd", active_mode, 3.6, BUBBLE, 2.3)
 	if not _noticed and active_mode == "night" and phase == Phase.IDLE and not waiting and near < NOTICE_R and hud != null:
 		_noticed = true
-		hud.toast("Ktoś tu robi imprezę… Słuchaj MORDOR FM", "Someone's throwing a party here… Listen to MORDOR FM")
+		hud.toast("Ktoś tu robi imprezę… Słuchaj MORDOR FM", "A party here… Listen to MORDOR FM")
 
 
 ## The dancers bob on the beat (a hop on every beat, a sway), the DJ behind the table nods.
@@ -1138,11 +1138,11 @@ func _refused(timed_out: bool) -> void:
 		return
 	if timed_out:
 		if phase == Phase.RING:
-			hud.toast("Nieodebrane połączenie: %s" % FRIEND, "Missed call: %s" % FRIEND)
+			hud.toast("Nieodebrane: %s" % FRIEND, "Missed call: %s" % FRIEND)
 	elif phase == Phase.RING:
 		hud.toast("Odrzucono. Mati pójdzie sam. Na czarno.", "Declined. Mati will go alone. In black.")
 	else:
-		hud.toast("„Dobra. Ale jak będą o tym mówić w poniedziałek, to nie płacz.”", "\"Fine. But when they're talking about it on Monday, don't cry.\"")
+		hud.toast("„Dobra. Tylko w poniedziałek nie płacz.”", "\"Fine. Just don't cry on Monday.\"")
 
 
 ## JADĘ! (Mati waiting at his block: the dashed ring, waving) or met in person (already in the car).
@@ -1379,7 +1379,7 @@ func _card_pressed(i: int) -> void:
 			finish()
 			if go_in and wallet != null and not wallet.spend(ENTRY):
 				go_in = false
-				hud.toast("Brakuje na bilet. Bramkarz kiwa głową: następnym razem.", "Not enough for the ticket. The bouncer nods: next time.")
+				hud.toast("Brakuje na bilet. Następnym razem.", "Not enough for the ticket. Next time.")
 				_log("door: not enough for the %d zł ticket" % ENTRY)
 			if go_in:
 				_log("door: paid %d zł" % ENTRY)

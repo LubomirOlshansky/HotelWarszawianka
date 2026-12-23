@@ -41,9 +41,9 @@ func _initialize() -> void:
 	fresh.load_file()
 	var defaults := fresh.controls == 1 and fresh.traffic == Settings.DEFAULT_TRAFFIC and fresh.quality == Settings.AUTO \
 			and fresh.master == 1.0 and fresh.music == 1.0 and fresh.effects == 1.0 and not fresh.perf and fresh.classic_follow \
-			and fresh.fps == 60 and fresh.style == 0 and not fresh.zone_cap and fresh.handling == 0 and is_equal_approx(fresh.character, Settings.CHARACTER_DEFAULT) \
+			and fresh.fps == 60 and fresh.style == 0 and not fresh.zone_cap and fresh.handling == 1 and is_equal_approx(fresh.character, Settings.CHARACTER_DEFAULT) \
 			and not fresh.text_large and not fresh.calm and not fresh.color_safe and fresh.vibration and fresh.stop_assist \
-			and not fresh.left_handed and not fresh.auto_pour and not fresh.lane_assist and fresh.pads == Settings.PADS_SLIDER and fresh.view == Main.FollowCamera.START_VIEW and fresh.pitch == 30.0 and fresh.camera_view == Main.FollowCamera.VIEW_RISING \
+			and not fresh.left_handed and not fresh.auto_pour and not fresh.lane_assist and fresh.pads == Settings.PADS_SLIDER and fresh.view == Main.FollowCamera.START_VIEW and fresh.pitch == 30.0 and fresh.camera_view == Main.FollowCamera.VIEW_NORMAL \
 			and fresh.collide == Settings.DEFAULT_COLLIDE and fresh.soft_fences == Settings.DEFAULT_SOFT and fresh.arrow == 0 \
 			and fresh.rivals == 1 and int(fresh.player_defaults()["rivals"]) == 1 \
 			and fresh.nav_hints == Access.Hints.BALANCED
@@ -116,7 +116,7 @@ func _initialize() -> void:
 	a.style = 3
 	a.grade = 1  # Neon by choice (Warsaw is the default, F 2026-11-15)
 	a.zone_cap = true
-	a.handling = 1
+	a.handling = 0  # arcade by choice (Realnie is the default since 2026-12-21) survives
 	a.collide = 3  # firm and hard fences by choice (mid and breakable are the defaults since 2026-11-16) survive
 	a.soft_fences = false
 	a.character = 0.8
@@ -155,7 +155,7 @@ func _initialize() -> void:
 		same = false
 	# H1: saves from before the „Charakter jazdy" slider: Sport is its right end, Cruise the new
 	# default, Grounded Realnie, and a moved sensitivity shifts it by half its offset.
-	for row: Array in [[1, 0.5, 1.0, 0], [0, 0.5, Settings.CHARACTER_DEFAULT, 0], [2, 0.5, Settings.CHARACTER_DEFAULT, 1], [0, 0.9, Settings.CHARACTER_DEFAULT + 0.2, 0]]:
+	for row: Array in [[1, 0.5, 1.0, 1], [0, 0.5, Settings.CHARACTER_DEFAULT, 1], [2, 0.5, Settings.CHARACTER_DEFAULT, 1], [0, 0.9, Settings.CHARACTER_DEFAULT + 0.2, 1]]:
 		var old := ConfigFile.new()
 		old.set_value("game", "handling", row[0])
 		old.set_value("game", "sensitivity", row[1])
@@ -341,6 +341,45 @@ func _check_tint() -> bool:
 func _check_emergency_lenses() -> bool:
 	var A := preload("res://scripts/access.gd")
 	var was := [A.calm, A.color_safe]
+	const Models := preload("res://scripts/models.gd")
+	var clock := Models.new()
+	var previous_pattern := Models.emergency_pattern
+	Models.set_emergency_pattern(Models.PRODUCTION_BEACON)
+	var good := Models.PRODUCTION_BEACON == Models.Beacon.LEGACY
+	var phase := 0.49
+	clock.advance_beacon(phase)
+	for mode in [0, 1, 3, 2, 0]:
+		var settings := Settings.new()
+		settings.calm = bool(mode & 1)
+		settings.color_safe = bool(mode & 2)
+		A.apply(settings)
+		clock.refresh_beacon_access()
+		good = good and A.lights_pushed == Vector2(float(settings.calm), float(settings.color_safe)) \
+				and is_equal_approx(clock._beacon_time, phase) \
+				and Models.emergency_lights.is_equal_approx(Models.emergency_sample(phase, Models.Beacon.LEGACY, settings.calm))
+	Models.set_emergency_pattern(previous_pattern)
+	Models.set_emergency_sample(Vector4.ZERO)
+	# The dummy renderer cannot shade a frame. Check that both sources of emission use the
+	# resolved lens and that the exact ivory branch bypasses the normal contrast reduction.
+	var src := FileAccess.get_file_as_string("res://shaders/actor.gdshader")
+	var fragment := src.get_slice("void fragment()", 1)
+	var ivory := fragment.find("if (red_lens && access_lights.y > 0.5 && (!blue_bar || siren.z > 1.75))")
+	var blue := fragment.find("lens = srgb_to_linear(vec3(0.2392, 0.4824, 1.0));")
+	var street := fragment.find("lens * lamp_light(world_pos.xz)")
+	var exact := RegEx.create_from_string("lens = vec3\\(1\\.0, 0\\.97, 0\\.88\\);\\s*\\} else \\{")
+	var gated := src.contains("global uniform vec2 access_lights") and fragment.contains("access_lights.x > 0.5") \
+			and ivory >= 0 and blue > ivory and street > blue and exact.search(fragment, ivory) != null \
+			and fragment.contains("lens * lit * (1.2 + 2.8 * lights_on)") \
+			and not fragment.contains("tint * lamp_light")
+	A.calm = was[0]
+	A.color_safe = was[1]
+	A.push_lights()
+	print("emergency lenses: four live settings %s, street-light shader paths %s" % [
+			"OK" if good else "WRONG", "OK" if gated else "WRONG"])
+	return good and gated and _check_live_light_settings(A, was, src)
+
+
+func _check_live_light_settings(A: GDScript, was: Array, src: String) -> bool:
 	var good := true
 	var on := Settings.new()
 	on.calm = true
@@ -352,10 +391,20 @@ func _check_emergency_lenses() -> bool:
 	A.apply(off)
 	var got: Vector2 = A.lights_pushed
 	good = good and got == Vector2(0, 0)
-	var src := FileAccess.get_file_as_string("res://shaders/actor.gdshader")
 	var gated := src.contains("global uniform vec2 access_lights") and src.contains("access_lights.x > 0.5") \
 			and src.contains("access_lights.y > 0.5")
 	good = good and gated
+	# Review 2026-12-22: Calm holds the HUD's police lights and the challenge's headlight flash too.
+	var car: Node = load("res://scripts/car.gd").new()
+	for calm: bool in [true, false]:
+		A.calm = calm
+		var turns := {}
+		for k in 7:
+			turns[Main.Hud.lights_flip(100)] = true
+			OS.delay_msec(37)
+		car.flash_lights()
+		good = good and turns.size() == (1 if calm else 2) and (float(car._flash) > 0.0) != calm
+	car.free()
 	A.calm = was[0]
 	A.color_safe = was[1]
 	A.push_lights()
@@ -363,7 +412,7 @@ func _check_emergency_lenses() -> bool:
 	return good
 
 
-## Colour-safe's 3D markers (beacon.gd): off, every ring is a full ring in its own colour; on, the
+## Colour-safe's 3D markers (beacon.gd): off, every circle is whole and in its own colour; on, the
 ## drop-off's green turns blue, the rescue pickup's ring is dashed and the race ring chequered
 ## (white blocks between coloured ones), so the race and rescue rings differ by more than hue;
 ## switching the setting mid-call re-draws a placed beacon without a restart.
@@ -397,9 +446,9 @@ func _check_beacons() -> bool:
 			var fine: bool = b.shown_colour() == want_col and st["coloured"] > 0
 			match shape:
 				B.Pattern.SOLID:
-					fine = fine and st["quads"] == 32 and st["white"] == 0
+					fine = fine and st["blocks"] == B.SEGMENTS and st["white"] == 0
 				B.Pattern.DASHED:
-					fine = fine and st["quads"] == B.DASHES and st["white"] == 0
+					fine = fine and st["blocks"] == B.DASHES and st["white"] == 0
 				B.Pattern.CHEQUER:
 					fine = fine and st["white"] > 0 and st["white"] == st["coloured"]
 			if not fine:
@@ -414,17 +463,22 @@ func _check_beacons() -> bool:
 	return good
 
 
-## Quads in a ring mesh, and how many are white (the chequer's) or coloured.
+## Blocks of wall in a circle's mesh (UV.x is 1 on the wall, two triangles a block), and how many are
+## white (the chequer's) or coloured.
 func _ring_stats(mesh: ArrayMesh) -> Dictionary:
 	var arrays := mesh.surface_get_arrays(0)
 	var cols: PackedColorArray = arrays[Mesh.ARRAY_COLOR]
-	var out := {"quads": cols.size() / 6, "white": 0, "coloured": 0}
-	for q in cols.size() / 6:
-		var c: Color = cols[q * 6]
-		if c.r > 0.9 and c.g > 0.9 and c.b > 0.9:
-			out["white"] += 1
-		else:
-			out["coloured"] += 1
+	var uvs: PackedVector2Array = arrays[Mesh.ARRAY_TEX_UV]
+	var out := {"blocks": 0, "white": 0, "coloured": 0}
+	var i := 0
+	while i < cols.size():
+		if uvs[i].x < 0.5:
+			i += 3
+			continue
+		var c: Color = cols[i]
+		out["blocks"] += 1
+		out["white" if c.r > 0.9 and c.g > 0.9 and c.b > 0.9 else "coloured"] += 1
+		i += 6
 	return out
 
 
@@ -513,6 +567,12 @@ func _check_retap() -> bool:
 	good = good and asked == [["quality", 2]] and panel._chosen("quality") == 2
 	tap.call("weather", 0)
 	good = good and asked == [["quality", 2]] and panel._chosen("weather") == 0
+	var third: Button = panel._groups["weather"][2]
+	tap.call("season", 1)
+	good = good and SettingsPanel.UiKit.pill_text(third) == Lang.pick("Śnieg", "Snow").to_upper()
+	tap.call("season", 0)
+	good = good and SettingsPanel.UiKit.pill_text(third) == Lang.pick("Deszcz", "Rain").to_upper()
+	asked.clear()
 	var stats: Node = load("res://scripts/play_stats.gd").new()
 	stats.mode = 1  # PlayStats.Mode.LOG: tracked, not sent
 	stats._on_setting("quality", 2)
@@ -596,6 +656,31 @@ func _check_howto() -> bool:
 			scroll.scroll_vertical = 100
 	Lang.code = old_lang
 	Gamepad.last_pad = old_pad
+	# PICTURE and ACCESS fit the smallest phone whole, in both languages: FOTKA and Left-handed were cut
+	# at the foot with nothing to say the page scrolls (UI critique 2026-12-21).
+	var small := SubViewport.new()
+	small.size = Vector2i(1334, 750)
+	small.disable_3d = true
+	root.add_child(small)
+	var small_hud := Main.Hud.new()
+	small.add_child(small_hud)
+	var little: Control = small_hud.settings_panel
+	little.open({"controls": 1, "pads": 1})
+	for code: String in [Lang.PL, Lang.EN]:
+		Lang.code = code
+		await process_frame
+		little.rebuild({"controls": 1, "pads": 1})
+		for page: String in ["picture", "access"]:
+			little.set_page(page)
+			await process_frame
+			await process_frame
+			var body := little._pages[SettingsPanel.page_of(page)] as ScrollContainer
+			var tall: float = (body.get_child(0) as Control).get_combined_minimum_size().y
+			if tall > body.size.y + 0.5:
+				good = false
+				print("settings %s %s: %.0f px of rows in %.0f px" % [page, code, tall, body.size.y])
+	small.queue_free()
+	Lang.code = old_lang
 	print("how to play: %s (page %s, asked %s)" % ["OK" if good else "WRONG", panel.page(), asked])
 	vp.queue_free()
 	await process_frame
@@ -650,6 +735,25 @@ func _check_confirms() -> bool:
 	panel.new_game_failed()  # main.gd calls this when the save could not be wiped
 	if not asked.has("new_game") or not panel.visible or panel._new_game_armed:
 		problems.append("a failed new game: asked %s, panel visible %s, armed %s" % [asked, panel.visible, panel._new_game_armed])
+	# Android safety (2026-12-22): BRING BACK THE PREVIOUS GAME shows only when one is kept, and asks twice.
+	if panel._previous_button.visible:
+		problems.append("the previous game is offered when none is kept")
+	panel.sync(state.merged({"previous": true}))
+	panel._previous_button.pressed.emit()
+	if not panel._previous_button.visible or asked.has("previous_game"):
+		problems.append("the previous game: hidden, or taken on the first tap")
+	panel._previous_button.pressed.emit()
+	if not asked.has("previous_game"):
+		problems.append("the previous game: the second tap did nothing")
+	# Arming one confirm takes the others back: their timer is stale by then and would never do it.
+	for pair: Array in [["_on_new_game_pressed", "_on_previous_pressed", "_new_game_armed"],
+			["_on_previous_pressed", "_on_defaults_pressed", "_previous_armed"],
+			["_on_defaults_pressed", "_on_new_game_pressed", "_defaults_armed"]]:
+		panel._disarm_confirms()
+		panel.call(pair[0])
+		panel.call(pair[1])
+		if panel.get(pair[2]):
+			problems.append("%s stays armed after another confirm was armed" % pair[2])
 	print("settings confirms: %s%s" % ["OK" if problems.is_empty() else "WRONG", "" if problems.is_empty() else " " + str(problems)])
 	vp.queue_free()
 	await process_frame

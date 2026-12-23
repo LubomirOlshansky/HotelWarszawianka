@@ -145,3 +145,173 @@ static func promil(amount: float) -> float:
 	if amount < SOBER_TRACE:
 		return 0.0
 	return maxf(snappedf(amount * SOBER_PER_AMOUNT, 0.01), SOBER_MIN_PROMIL)
+
+
+# --- Street moments --------------------------------------------------------------------------
+#
+# The beat (docs/design/eventful-drives.md, pack 1 step 1; ADR-0021: no director). Four owners stage
+# moments: crash_scenes.gd, road_life.gd, packs.gd and city_life.gd. Each keeps its own timers and one
+# Recency, and asks the others' `moment_status` right before it stages something:
+#   - big ones (the scenes with police, the ambulance, the wedding) share one slot and MAJOR_GAP;
+#   - small ones (a van, a bump, a club, a scooter's wipeout) have SMALL_GAP of their own, so a big one
+#     that is still on no longer silences the street. APART keeps the two sizes from landing together;
+#   - a kind the player saw rests KIND_GAP. A missed one may come back.
+# Gaps count moving seconds (a red light is no quiet road), the memories count game seconds. Statuses
+# carry ages, so owners set up at different moments of the load need no shared clock.
+
+const Pacer := preload("res://scripts/pacer.gd")
+static var LOOKAHEAD: Vector2 = Pacer.span("street_moments", "lookahead")
+static var APART: float = Pacer.num("street_moments", "apart")
+static var SITE_METRES: float = Pacer.num("street_moments", "site_metres")
+const PACING_SPEED := 2.0
+const VISIBLE_SECONDS := 0.6
+## A small moment staged but not seen yet holds the others back this long (s), then they may go.
+const WAITING_SECONDS := 20.0
+
+
+## One owner's memory. Only the first readable action of each occurrence counts. The owner calls
+## `observe` with its own view and level test, whether or not a diagnostic report is enabled.
+class Recency:
+	# Here because an inner class cannot read the script's own static variables.
+	static var MAJOR_GAP: Vector2 = Pacer.span("street_moments", "major_gap")
+	static var SMALL_GAP: Vector2 = Pacer.span("street_moments", "small_gap")
+	static var KIND_GAP: float = Pacer.num("street_moments", "kind_gap")
+	static var SITE_GAP: float = Pacer.num("street_moments", "site_gap")
+
+	var clock := 0.0
+	var moving := 0.0
+	var small_gap: float = SMALL_GAP.x
+	var major_gap: float = MAJOR_GAP.x
+	## Kind -> the clock when the player last saw one.
+	var seen := {}
+	var _small_at := -INF
+	var _major_at := -INF
+	## The last seen place of each size (major: true): [place, clock].
+	var _sites := {}
+	var _visible_for := 0.0
+	var _credited := false
+	var _staged_at := -INF
+
+	func advance(dt: float, is_moving: bool) -> void:
+		clock += dt
+		if is_moving:
+			moving += dt
+
+	## This owner's gaps inside the configured spans, `f` 0..1.
+	func vary(f: float) -> void:
+		small_gap = lerpf(SMALL_GAP.x, SMALL_GAP.y, f)
+		major_gap = lerpf(MAJOR_GAP.x, MAJOR_GAP.y, f)
+
+	## A new occurrence is staged.
+	func reset_action() -> void:
+		_visible_for = 0.0
+		_credited = false
+		_staged_at = clock
+
+	func needs_observation() -> bool:
+		return not _credited
+
+	func observe(visible: bool, dt: float, kind: StringName, site: Vector2, major: bool) -> void:
+		if _credited:
+			return
+		_visible_for = _visible_for + dt if visible else 0.0
+		if _visible_for + 0.000001 < VISIBLE_SECONDS:
+			return
+		_credited = true
+		seen[kind] = clock
+		_sites[major] = [site, clock]
+		if major:
+			_major_at = moving
+		else:
+			_small_at = moving
+
+	## The player has not seen this kind for KIND_GAP s.
+	func rested(kind: StringName) -> bool:
+		return clock - float(seen.get(kind, -INF)) >= KIND_GAP
+
+	## What the other owners read. `major_active`: a big one is on. `small_staged`: a small one is on
+	## the street; it holds the others back only until it is seen (then the gap does) or WAITING_SECONDS.
+	func status(major_active: bool, small_staged := false, prepared := {}) -> Dictionary:
+		var out := {"major_active": major_active, "prepared_near": prepared,
+				"small_waiting": small_staged and not _credited and clock - _staged_at < WAITING_SECONDS,
+				"small_age": moving - _small_at, "major_age": moving - _major_at,
+				"small_site": _site(false), "major_site": _site(true)}
+		out.make_read_only()
+		return out
+
+	## The last seen place of a size while it still counts, else INF.
+	func _site(major: bool) -> Vector2:
+		var row: Array = _sites.get(major, [Vector2.INF, -INF])
+		return row[0] if clock - float(row[1]) < SITE_GAP else Vector2.INF
+
+
+## Every owner asks every other one, and all share one `quiet` test. Null owners (a system switched
+## off) are left out.
+static func introduce(owners: Array, quiet: Callable) -> void:
+	for owner: Variant in owners:
+		if owner == null:
+			continue
+		var peers: Array[Callable] = []
+		for other: Variant in owners:
+			if other != null and other != owner:
+				peers.append(Callable(other, "moment_status"))
+		owner.peers = peers
+		owner.hushed = quiet
+
+
+static func ask(peers: Array[Callable]) -> Array:
+	return peers.map(func(peer: Callable) -> Dictionary: return peer.call())
+
+
+## Room in the beat for a moment of this size now. `mine` is the asker's own status, `others` the
+## peers'. A peer's preparation of the same size goes first.
+static func room_for(major: bool, mine: Recency, others: Array) -> bool:
+	for other: Dictionary in others:
+		var prepared: Dictionary = other["prepared_near"]
+		if not prepared.is_empty() and bool(prepared["major"]) == major:
+			return false
+	return _spaced(major, mine, others)
+
+
+static func _spaced(major: bool, mine: Recency, others: Array) -> bool:
+	for other: Dictionary in others:
+		if bool(other["major_active" if major else "small_waiting"]):
+			return false
+	for row: Dictionary in [mine.status(false)] + others:
+		if float(row["major_age"]) < (mine.major_gap if major else APART) \
+				or float(row["small_age"]) < (APART if major else mine.small_gap):
+			return false
+	return true
+
+
+## `at` is away from the last place where one of this size was seen, for SITE_GAP s.
+static func site_free(at: Vector2, major: bool, mine: Recency, others: Array) -> bool:
+	for row: Dictionary in [mine.status(false)] + others:
+		if at.distance_to(row["major_site" if major else "small_site"]) < SITE_METRES:
+			return false
+	return true
+
+
+## One owner may turn its preparation into a moment. Two peers' preparations of the same size never
+## both do: the earlier wins by game time, then by a stable site key containing its owner.
+## Preparations get one owner tick to publish intent.
+static func may_activate(prepared: Dictionary, mine: Recency, others: Array) -> bool:
+	var major: bool = prepared["major"]
+	if not _spaced(major, mine, others) or not site_free(prepared["point"], major, mine, others):
+		return false
+	for other: Dictionary in others:
+		var peer: Dictionary = other["prepared_near"]
+		if peer.is_empty() or bool(peer["major"]) != major:
+			continue
+		if is_equal_approx(float(prepared["time"]), float(peer["time"])):
+			if String(prepared["site"]) > String(peer["site"]):
+				return false
+		elif float(prepared["time"]) > float(peer["time"]):
+			return false
+	return true
+
+
+static func prepare_site(owner: String, edge: int, point: Vector2, time: float, major := true) -> Dictionary:
+	var prepared := {"site": "%s/%d" % [owner, edge], "point": point, "time": time, "major": major}
+	prepared.make_read_only()
+	return prepared

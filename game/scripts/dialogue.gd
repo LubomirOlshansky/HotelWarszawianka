@@ -57,7 +57,8 @@ const CITY_GAP := Vector2(240.0, 300.0)
 ## new title's caption (it holds 4.5 s) he does.
 const HOST_BETWEEN := 0.5
 const HOST_AFTER_TITLE := 5.0
-const DRIVERS := ["Kierowca", "Taksówkarz", "Dostawca", "Kierowca autobusu"]
+## By traffic.gd Kind (CAR, TAXI, VAN, BUS, POLICE, BIKE).
+const DRIVERS := ["Kierowca", "Taksówkarz", "Dostawca", "Kierowca autobusu", "Policjant", "Motocyklista"]
 
 var lines := {}
 var bubbles: Control

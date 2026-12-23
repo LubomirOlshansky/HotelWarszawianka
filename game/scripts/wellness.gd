@@ -280,7 +280,7 @@ static func _tbox(st: SurfaceTool, xf: Transform3D, size: Vector3, colour: Color
 	var one := SurfaceTool.new()
 	one.begin(Mesh.PRIMITIVE_TRIANGLES)
 	Models.box(one, Vector3.ZERO, size, colour, part)
-	st.append_from(one.commit(), 0, xf)
+	Models.append_arrays(st, one.commit_to_arrays(), xf)
 
 
 static func _at(x: float, y: float, z: float, yaw := 0.0) -> Transform3D:

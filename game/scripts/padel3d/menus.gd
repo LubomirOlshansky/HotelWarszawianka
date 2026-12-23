@@ -1218,6 +1218,16 @@ func _build_result() -> void:
 		[_w("winners"), _pair(win_pair)],
 		[_w("faults"), _pair(fl_pair)],
 	]
+	# What the match was worth and who waits next come right under the score; the numbers a player may
+	# want later are in the analysis below.
+	if _data.has("reward"):
+		var pay: Dictionary = _data["reward"]
+		rows = [rows[0], [_w("pay"), _w("pay_friendly") if pay.is_empty() else _w("pay_sum", {"zl": pay["zl"], "respect": pay["respect"]})]]
+		if _data.has("next"):
+			rows.append([_w("next_up"), str(_data["next"])])
+		rows.append([_w("longest"), _shots(int(_data.get("longest", 0)))])
+		if not analysis.is_empty():
+			analysis = analysis + [["winners", win_pair[0], win_pair[1]], ["errors", fl_pair[0], fl_pair[1]]]
 	var rpitch: float = 32.0
 	var reason: String = str(_data.get("reason", ""))
 	if not reason.is_empty():
@@ -1234,7 +1244,13 @@ func _build_result() -> void:
 		bottom.append([&"rematch", "rematch", &"arrow", &"primary"])
 		if won and lvl < 2 and not _data.has("rows"):
 			bottom.append([&"harder", "harder", &"", &"secondary"])
-	bottom.append([&"to_title", "to_title", &"", &"primary" if story else &"secondary"])
+	# The city is one tap away after any match; the club is behind the house in the corner.
+	if story:
+		bottom.append([&"to_title", "leave", &"", &"primary"])
+	elif _data.has("reward"):
+		bottom.append([&"leave", "leave", &"", &"secondary"])
+	else:
+		bottom.append([&"to_title", "to_title", &"", &"secondary"])
 	var foot_h: float = 12.0 + (UiKit.BUTTON_H + 8.0 if not top.is_empty() else 0.0) + UiKit.PRIMARY_H + 12.0
 	var y: float = HEAD_H
 	var reason_y: float = y

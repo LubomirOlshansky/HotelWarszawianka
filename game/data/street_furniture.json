@@ -190,6 +190,24 @@
       "tier": "all",
       "triangles": [128, 176],
       "interaction": "existing"
+    },
+    {
+      "id": "sign.d6",
+      "family": "sign",
+      "factory": "add_road_sign",
+      "batch": "places",
+      "front": "-Z",
+      "height_m": 2.81,
+      "footprint_m": [0.72, 0.185],
+      "heads": [],
+      "classes": ["arterial"],
+      "zones": ["office", "mdm"],
+      "source": ["mapped"],
+      "owner": "furniture_dressing",
+      "shadow": "off",
+      "tier": "all",
+      "triangles": [61, 61],
+      "interaction": "existing"
     }
   ]
 }

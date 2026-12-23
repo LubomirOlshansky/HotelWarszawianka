@@ -877,6 +877,8 @@ def main(argv):
     if sh:
         return show(out, map_dir, sh[0])
     print("road_profiles: " + apply(out, map_dir, force="--force" in sys.argv))
+    import bake_furniture
+    bake_furniture.apply(out, map_dir)
     with open(path, "w", encoding="utf-8") as fh:
         json.dump(out, fh, separators=(",", ":"), ensure_ascii=False)
     return 0
