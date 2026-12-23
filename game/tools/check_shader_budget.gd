@@ -29,11 +29,12 @@ const BUILDING_SINGLE_CALLS := ["ghost_fade", "glass_wall"]
 ## Shaders for filming from the project, which no exported game carries: each must be in the
 ## exclude_filter of every export preset, and then no phone ever links it.
 const FILM_ONLY := ["film_car.gdshader"]
-## The largest const table the old Adrenos' building shader may hold (build 21 shipped 16-row ones).
-const LITE_TABLE_ROWS := 16
+## The largest const table either building shader may hold (build 21 shipped 16-row ones). The 64-row
+## glass tables cost 0.88 ms of GPU on the Galaxy A56 (2026-12-23).
+const TABLE_ROWS := 16
+const NO_GLASS := "#define NO_GLASS_TABLES\n"
 const CAPS := {"building.gdshader": 419, "panel.gdshader": 200}
 
-var _lite_only := RegEx.create_from_string("(?ms)^#ifdef BUILDING_LITE\\n.*?^#endif\\n")
 var _func := RegEx.create_from_string("(?m)^[a-z][A-Za-z0-9_]*\\s+([A-Za-z_][A-Za-z0-9_]*)\\s*\\([^;{]*\\)\\s*\\{")
 var _flow := RegEx.create_from_string("\\bif\\s*\\(|\\bfor\\s*\\(|\\bwhile\\s*\\(|\\breturn\\b|\\?|&&|\\|\\|")
 var _call := RegEx.create_from_string("\\b([A-Za-z_][A-Za-z0-9_]*)\\s*\\(")
@@ -49,8 +50,8 @@ func _init() -> void:
 		if not f.ends_with(".gdshader"):
 			continue
 		var code := _strip(_resolve(DIR + f, {}))
-		# The full source as the compiler sees it: its lite-only blocks are not in it.
-		var variants := {f: _lite_only.sub(code, "", true)}
+		# The source as the compiler sees it: blocks its defines switch off are not in it.
+		var variants := {f: preprocess(code)}
 		if f == building_file:
 			if code.count(GPU_QUIRKS.BUILDING_MODE) != 1:
 				over.append("%s must have exactly one lite anchor \"%s\"" % [f, GPU_QUIRKS.BUILDING_MODE])
@@ -58,8 +59,8 @@ func _init() -> void:
 				var lite := GPU_QUIRKS.lite_code(code)
 				if lite == code or not lite.contains(GPU_QUIRKS.BUILDING_LITE_MODE):
 					over.append("gpu_quirks.gd did not apply the lite render mode to %s" % f)
-				over.append_array(_glass_variant_problems(code, lite))
-				variants[f + " (lite)"] = lite
+				variants[f + " (lite)"] = preprocess(lite)
+				over.append_array(_glass_variant_problems(code, variants[f], variants[f + " (lite)"]))
 		for label: String in variants:
 			var source: String = variants[label]
 			# Check the A13 sampler rule on both source variants.
@@ -111,22 +112,52 @@ func _shipped_in(f: String) -> PackedStringArray:
 	return out
 
 
-func _glass_variant_problems(full: String, lite: String) -> PackedStringArray:
+func _glass_variant_problems(code: String, full: String, lite: String) -> PackedStringArray:
 	var problems: PackedStringArray = []
-	for name in ["glass_mode", "glass_reflection", "glass_lines", "GLASS_OPTICS", "lived_in_room", "office_rank ="]:
+	for name in ["lived_in_room", "office_rank ="]:
 		if not full.contains(name) or lite.contains(name):
 			problems.append("building.gdshader: %s must be present only in the full source" % name)
-	var pilot_gate := "if (all(bvec2(profile > 0, glass_mode > 0)))"
-	if not full.contains(pilot_gate):
+	# The tower glass is switched off by one define, and stays whole behind it.
+	if code.count(NO_GLASS) != 1:
+		problems.append("building.gdshader must have exactly one \"%s\"" % NO_GLASS.strip_edges())
+	var glass := preprocess(code.replace(NO_GLASS, ""))
+	for name in ["glass_mode", "glass_reflection", "glass_lines", "GLASS_OPTICS", "GLASS_MODULE"]:
+		if not glass.contains(name):
+			problems.append("building.gdshader: %s is gone from behind NO_GLASS_TABLES" % name)
+		if full.contains(name) or lite.contains(name):
+			problems.append("building.gdshader: %s must be compiled out" % name)
+	if not glass.contains("if (all(bvec2(profile > 0, glass_mode > 0)))"):
 		problems.append("building.gdshader: A2 optics must require both a pilot tag and glass_mode > 0")
-	if not full.contains("profile = tag;") or not full.contains("GLASS_MODULE[profile]"):
-		problems.append("building.gdshader: the full night pattern needs the measured pilot profile")
-	# A const table indexed per pixel is what the old Adrenos may not take (the Nothing Phone 1 at
-	# 3 fps, 2026-12-23): no table over LITE_TABLE_ROWS reaches their copy, whoever adds it.
-	for m in RegEx.create_from_string("(?m)^const\\s+\\w+\\s+(\\w+)\\s*\\[(\\w+)\\]").search_all(lite):
-		if not m.get_string(2).is_valid_int() or int(m.get_string(2)) > LITE_TABLE_ROWS:
-			problems.append("building.gdshader (lite): const table %s[%s] is over %d rows" % [m.get_string(1), m.get_string(2), LITE_TABLE_ROWS])
+	if not glass.contains("profile = tag;") or not glass.contains("GLASS_MODULE[profile]"):
+		problems.append("building.gdshader: the tower night pattern needs the measured pilot profile")
+	# A const table indexed per pixel costs GPU time, on any phone, whoever adds it.
+	var table := RegEx.create_from_string("(?m)^const\\s+\\w+\\s+(\\w+)\\s*\\[(\\w+)\\]")
+	for variant: Array in [["full", full], ["lite", lite]]:
+		for m in table.search_all(variant[1]):
+			if not m.get_string(2).is_valid_int() or int(m.get_string(2)) > TABLE_ROWS:
+				problems.append("building.gdshader (%s): const table %s[%s] is over %d rows" % [variant[0], m.get_string(1), m.get_string(2), TABLE_ROWS])
 	return problems
+
+
+## The text with its #ifdef / #ifndef blocks resolved by its own #defines.
+static func preprocess(code: String) -> String:
+	var defined := {}
+	var live: Array[bool] = []  # one per open block
+	var out: PackedStringArray = []
+	for line in code.split("\n"):
+		var words := line.strip_edges().split(" ", false)
+		var head := words[0] if words.size() > 0 else ""
+		if head == "#ifdef" or head == "#ifndef":
+			live.append(defined.has(words[1]) == (head == "#ifdef"))
+		elif head == "#else":
+			live[-1] = not live[-1]
+		elif head == "#endif":
+			live.pop_back()
+		elif not live.has(false):
+			if head == "#define":
+				defined[words[1].get_slice("(", 0)] = true
+			out.append(line)
+	return "\n".join(out)
 
 
 ## The iPhone 11's GPU (A13, Metal without argument buffers) has 16 sampler slots in a stage, and

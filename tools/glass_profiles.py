@@ -106,9 +106,9 @@ def shader_rows(rows):
         ]),
     ):
         if label == "MODULE":
-            # The tables stay out of the old Adrenos' copy (gpu_quirks.gd): indexed per pixel there,
-            # they are the Nothing Phone 1's suspected 3 fps (2026-12-23).
-            yield "#ifndef BUILDING_LITE"
+            # Indexed per pixel, the tables cost GPU time (A56, 2026-12-23): the shader's
+            # NO_GLASS_TABLES define leaves them out.
+            yield "#ifndef NO_GLASS_TABLES"
         yield f"const {kind} GLASS_{label}[{n}] = {kind}[{n}]("
         for r, value in zip(rows, values):
             yield f"\t{value}{',' if r['id'] < n - 1 else ''} // {r['id']} {r['name']}"
@@ -119,7 +119,7 @@ def shader_rows(rows):
 
 
 def lite_rows(rows):
-    """The lite copy's only use of the ledger: which tags keep a skin (>= 0), which are a plain
+    """The only use of the ledger without the tables: which tags keep a skin (>= 0), which are a plain
     curtain (-2) and which are no tag at all (-1)."""
     def test(ids):
         parts = [f"id == {i}" for i in ids]
@@ -135,7 +135,7 @@ def lite_rows(rows):
     for skin in sorted(set(PILOTS.values())):
         ids = [i for i, s in PILOTS.items() if s == skin]
         value = f"({test(ids)} ? {skin} : {value})"
-    yield "#ifdef BUILDING_LITE"
+    yield "#ifdef NO_GLASS_TABLES"
     yield "int glass_lite_skin(int id) {"
     yield f"\treturn {value};"
     yield "}"

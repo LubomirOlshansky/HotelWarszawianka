@@ -1,6 +1,10 @@
 shader_type spatial;
 // Double-sided: a few LoD2 walls are wound inside out, and Godot flips the normal for back faces.
 render_mode cull_disabled;
+// The tower glass (#1804: the profile tables and everything that reads them) is compiled out on every
+// quality level: +0.88 ms of GPU on the Galaxy A56 (High, Rondo Daszyńskiego, day), compiled in even
+// with glass_mode 0 (2026-12-23). Removing this define brings it back; check_shader_budget then says so.
+#define NO_GLASS_TABLES
 // Buildings. Walls carry UV = (metres along the wall, metres above the ground)
 // and UV2 = (per-building style seed 0..1, wall top above the ground); roofs
 // have UV.x < 0. From those the shader draws each building's own window rhythm,
@@ -35,7 +39,7 @@ global uniform vec4 tree_light;
 global uniform float snow_cover;
 global uniform float simple_snow;
 global uniform float rain;
-#ifndef BUILDING_LITE
+#ifndef NO_GLASS_TABLES
 global uniform int glass_mode;
 #endif
 uniform float clouds = 0.18;
@@ -603,7 +607,7 @@ const int GLASS_USE_LOBBY = 6;
 const int GLASS_USE_MIXED = 7;
 const int GLASS_LIM_OFFICES = 36;
 const int GLASS_LIM_HOTEL = 37;
-#ifndef BUILDING_LITE
+#ifndef NO_GLASS_TABLES
 const vec4 GLASS_MODULE[64] = vec4[64](
 	vec4(1.0, 1.0, 0.0, 0.0), // 0 LEGACY
 	vec4(1.6, 3.3, 10.0, 0.16), // 1 HILTON
@@ -1067,14 +1071,14 @@ const int GLASS_PILOT_SKIN[64] = int[64](
 	-1 // 63 ELEKTROWNIA_OFFICES
 );
 #endif
-#ifdef BUILDING_LITE
+#ifdef NO_GLASS_TABLES
 int glass_lite_skin(int id) {
 	return (id == 28 ? S_RIBBON : (any(bvec3(id == 8, id == 9, id == 20)) ? S_MIRROR : (id == 31 ? S_GRID : (id == 33 ? S_BANDS : (any(bvec2(any(bvec2(any(bvec4(id == 1, id == 2, id == 3, id == 4)), any(bvec4(id == 5, id == 36, id == 37, id == 38)))), any(bvec3(id == 46, id == 54, id == 57)))) ? -2 : -1)))));
 }
 #endif
 // GLASS_PROFILES_END
 
-#ifndef BUILDING_LITE
+#ifndef NO_GLASS_TABLES
 // Facing weight, grazing weight, skyline darkening, and the emission share (linear).
 const vec4 GLASS_OPTICS[4] = vec4[4](
 	vec4(0.055, 0.20, 0.45, 0.25), // navy
@@ -1527,7 +1531,7 @@ vec3 skin(int s, int use, int profile, vec3 col, float u, float h, float top,
 	float jm_floor = floor((h - 7.0) / 3.3) + 2.0;
 	float jm_hotel = step(18.0, jm_floor) * (1.0 - step(28.0, jm_floor));
 	bool profiled = false;
-#ifndef BUILDING_LITE
+#ifndef NO_GLASS_TABLES
 	// Keep the A1a pane and frame colours, using the profile's measured spacing and datum.
 	if (all(bvec2(profile > 0, glass_mode > 0))) {
 		profiled = true;
@@ -1585,7 +1589,7 @@ vec3 skin(int s, int use, int profile, vec3 col, float u, float h, float top,
 		c += reflected_albedo;
 	}
 #endif
-#ifndef BUILDING_LITE
+#ifndef NO_GLASS_TABLES
 	if (all(bvec3(profile > 0, !profiled, lights_on > 0.001))) {
 		vec4 module = GLASS_MODULE[profile];
 		vec2 bars = GLASS_FRAME[profile];
@@ -1617,7 +1621,7 @@ vec3 skin(int s, int use, int profile, vec3 col, float u, float h, float top,
 			float p = dot(night_share.xyz, vec3(home, office, retail)) * lights_on;
 			float seed_from_wall = mix(hash12(face_key), hash12(vec2(top, dot(col, LUMA) * 53.0)), office);
 			float room_seed = seed_from_wall;
-#ifndef BUILDING_LITE
+#ifndef NO_GLASS_TABLES
 			room_seed = mix(seed_from_wall, fract(GLASS_SITE[profile].w * 0.618034), float(profile > 0));
 #endif
 			vec2 grid = vec2(pane_x, mix(floor_y, (h - 7.0) / 3.3, mixed));
@@ -1736,7 +1740,7 @@ vec3 glass_wall(vec3 col, float u, float h, float top, vec4 module, vec2 bars,
 	bool frame = any(bvec2(mullion > sp * 0.5 - bars.x, transom));
 	if (all(bvec2(lights_on > 0.001, h > 0.6))) {
 		bool plain = !frame;
-#ifndef BUILDING_LITE
+#ifndef NO_GLASS_TABLES
 		plain = all(bvec2(plain, profile <= 0));
 		if (profile > 0) {
 			int use = GLASS_USE[profile];
@@ -2054,7 +2058,7 @@ vec3 landmark(int mode, float param, int profile, vec3 col, vec2 uv, float top, 
 		vec2 bars = vec2(0.12, storey * 0.05);
 		int room_id = profile;
 		float occupied_mask = 1.0;
-#ifndef BUILDING_LITE
+#ifndef NO_GLASS_TABLES
 		if (profile > 0) {
 			// At LIM the owner's listed level +20 is about 70 m. Keep the grid in
 			// phase across that floor, and darken the service belt at the top.
@@ -2403,12 +2407,12 @@ void fragment() {
 			float scaled = fract(style_x) * 128.0;
 			int id = int(round(scaled));
 			if (all(bvec3(id > 0, id < GLASS_PROFILE_COUNT, scaled == float(id)))) {
-#ifndef BUILDING_LITE
+#ifndef NO_GLASS_TABLES
 				int pilot_skin = GLASS_PILOT_SKIN[id];
 				int use = GLASS_USE[id];
 				int tag = id;
 #endif
-#ifdef BUILDING_LITE
+#ifdef NO_GLASS_TABLES
 				// The old Adrenos draw build 21's towers: no ledger rows, the legacy schedule.
 				int pilot_skin = glass_lite_skin(id);
 				int use = 0;
