@@ -72,7 +72,7 @@ const BUDGET := {
 	"swedecenter": 1800, "collegium_anatomicum": 3000, "park_avenue": 2200,  # Row 206
 	"astoria": 3000, "centrum_jasna": 2000, "hotel_mazowiecki": 1325,  # Row 207
 	"motel_one": 2500, "holiday_inn": 2450, "wise_point": 2200, "life_building": 2300,  # Row 208
-	"wk_blocks_a": 4100, "wk_blocks_b": 4300, "wk_back_a": 1160, "wk_back_b": 3480, "wk_back_c": 880, "wk_back_d": 780, "wk_back_e": 1470,  # Wybrzeże blocks: blocks_a re-measured 3416 with the roof plant (2026-12-11), +20 %
+	"wk_blocks_a": 15200, "wk_blocks_b": 15300, "bulwar_plac": 8500, "wk_back_a": 1160, "wk_back_b": 3480, "wk_back_c": 880, "wk_back_d": 780, "wk_back_e": 1470,  # Wybrzeże blocks: blocks_a re-measured 3416 with the roof plant (2026-12-11), +20 %
 	"lilpopow_warecka": 2075, "rezydencja_warecka": 1800, "arkada": 1480,  # Row 209 spec budgets
 	"biurowiec_sklepienie": 1450, "prokuratura_praga": 1250, "kamienica_rozyckiego": 1250,
 	"helvetia": 2650, "zus_senatorska": 2650, "mbpr": 3000,  # Row 210, Phase 1 spec budgets.
@@ -533,7 +533,7 @@ const BUDGET := {
 	"batalion_kilinski": 1100,  # 2026-11-16 from photos: the tilted granite slab, the white step and four stelae, the white blocks, five flower bowls
 	"powstancow_ramp": 1500,  # 2026-11-16: Plac Powstańców Warszawy's car park ramp: the concrete walls, 22 strips of setts
 	"zyletkowiec": 2300,  # 2026-11-16 from photos (T15), over its street block: a white fin and a granite-grey pier on every bay of the street fronts, the dark overhanging roof lid
-	"elektrownia": 7600,  # 2026-11-13: the whole complex (hall, halls, passage, office, old wing, gardens): 1634 -> ~6850
+	"elektrownia": 9700,  # 2026-11-13: the whole complex (hall, halls, passage, office, old wing, gardens): 1634 -> ~6850
 	"rotunda_dynasy": 1400,
 	"mpw": 3200,
 	"metropolitan": 3100,

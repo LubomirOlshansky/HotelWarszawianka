@@ -93,12 +93,12 @@ const STROLLERS := [
 ]
 
 ## People on the balconies of the white blocks behind (F 2026-12-11: "someone standing on the balconies of the
-## houses behind"): powisle3.gd wk_blocks_a's three blocks, their front (WK_A_FROM to WK_A_TO, u along it, v out
-## to the street), each floor's slab top at ground + 3.8 + 3.3 k, its balcony run WK_RUNS (the second block mirrored).
+## houses behind"): leszczynska.gd wk_blocks_a's three pavilions, their front (WK_A_FROM to WK_A_TO, u along it, v out
+## to the street), each floor's slab top at ground + K45_FIRST + K45_STOREY k; the balconies run the whole front, 2 m deep.
 const BAL_FROM := Vector2(255.3, -822.6)
 const BAL_TO := Vector2(176.1, -925.3)
-const BAL_BLOCKS := [[0.0, 34.8], [51.6, 82.1], [98.9, 129.7]]
-const BAL_RUNS := [[0.0, 1.0, 1.7], [0.0, 0.72, 2.0], [0.24, 1.0, 2.0], [0.0, 0.8, 1.9]]
+const BAL_BLOCKS := [[0.1, 34.7], [51.9, 82.0], [99.1, 129.7]]
+const BAL_RUNS := [[0.0, 1.0, 2.0], [0.0, 1.0, 2.0], [0.0, 1.0, 2.0], [0.0, 1.0, 2.0]]
 ## [block, floor 0..3, place in its balcony run 0..1, pose 0 standing at the rail / 1 leaning on it / 2 looking at a
 ## phone, shirt, trousers 0..1]; the pairs stand a stride apart.
 const BAL_PEOPLE := [
@@ -447,7 +447,7 @@ func _build_balconies() -> void:
 		var u := lerpf(ua, ub, float(pp[2]))
 		var v := float(run[2]) - BAL_REACH + (0.15 if int(pp[3]) == 1 else 0.0)
 		var q := BAL_FROM + a * u + b * v
-		_bal_at.append(Vector3(q.x, g + 3.8 + 3.3 * float(k), q.y))
+		_bal_at.append(Vector3(q.x, g + 4.4 + 3.65 * float(k), q.y))
 	_bal = MultiMesh.new()
 	_bal.transform_format = MultiMesh.TRANSFORM_3D
 	_bal.use_custom_data = true

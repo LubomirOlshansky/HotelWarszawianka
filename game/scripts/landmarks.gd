@@ -309,12 +309,15 @@ const INFO := {
 	"motel_one": ["Motel One Warsaw-Chopin",
 			"Hotel przy Tamce naprzeciwko muzeum Chopina.",
 			"A hotel on Tamka opposite the Chopin Museum."],
-	"wk_blocks_a": ["Bloki przy Wybrzeżu Kościuszkowskim",
-			"Trzy białe bloki z balkonami naprzeciw Skweru Cubryny.",
-			"Three white balconied blocks facing Skwer Cubryny."],
-	"wk_blocks_b": ["Zabudowa za blokami przy Wybrzeżu",
-			"Siedmiopiętrowy blok z dziedzińcem za nabrzeżnymi blokami.",
-			"A seven-storey courtyard block behind the riverside blocks."],
+	"bulwar_plac": ["Wodny plac zabaw na bulwarach",
+			"Kamienny sum i fontanny z chodnika. Ławica obok pływa w piasku.",
+			"A stone catfish and pavement jets. The shoal next door swims in sand."],
+	"wk_blocks_a": ["Wybrzeże Kościuszkowskie 45",
+			"Trzy pawilony mieszkań nad Wisłą, z ogrodami na dachu.",
+			"Three blocks of flats by the river, with gardens on the roof."],
+	"wk_blocks_b": ["Leszczyńska 4",
+			"Szklane balkony, każdy o krok obok sąsiada, i brama na dziedziniec.",
+			"Glass balconies out of step and a gateway to the court."],
 	"wk_back_a": ["Nowy blok przy Elektrowni Powiśle",
 			"Długi jasny blok obok dawnej elektrowni.",
 			"A long pale block beside the old power station."],
@@ -2115,6 +2118,7 @@ var info: Array[Dictionary] = []
 ## another part, landmarks.gd or the game reads in shared.gd (tools/check_architecture.py checks
 ## all three).
 const PARTS: Array[String] = [
+	"bulwar_plac",
 	"centre",
 	"churches",
 	"fronts",
@@ -2122,6 +2126,7 @@ const PARTS: Array[String] = [
 	"karowa",
 	"kaw",
 	"kladka",
+	"leszczynska",
 	"mdm",
 	"mirek",
 	"muranow",
@@ -2895,6 +2900,7 @@ func _find_sites() -> void:
 	_add_site("motel_one", [_landmark("Motel One Warsaw-Chopin")])
 	# Wybrzeże Kościuszkowskie's blocks across Skwer Cubryny (2026-12-10, the Pawilon reel).
 	_run(&"_find_wk_blocks", [])
+	_run(&"_find_bulwar_plac", [])
 	_run(&"_find_wk_back", [])
 	_run(&"_find_foksal_palace_and_library", [])
 	# The Powiśle parish church (2026-11-01): a model instead of the mapped box.
@@ -4395,6 +4401,8 @@ func build(surface, near := Rect2(), only := "") -> void:
 				_run(&"_build_ostrogski", [s])
 			"motel_one":
 				_run(&"_build_motel_one", [s])
+			"bulwar_plac":
+				_run(&"_build_bulwar_plac", [s])
 			"wk_blocks_a":
 				_run(&"_build_wk_blocks_a", [s])
 			"wk_blocks_b":

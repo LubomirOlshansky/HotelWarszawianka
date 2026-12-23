@@ -51,6 +51,7 @@ from bake_lights import BRIDGE_MIN_LENGTH, BRIDGE_SPACING, SCALE
 from bake_sectors import apply_lot_edits, road_rule_marks
 from bake_water import DRY_FOUNTAINS, inside, ring
 from check_roads import Pieces, cum_of, pairs
+import heli_reel_ground
 import mlotek_carpark
 import signal_bindings
 from bake_furniture import FIELDS
@@ -161,8 +162,11 @@ from check_furniture import verify_map as verify_furniture_map
 # Plac Konstytucji car park (2026-12-22, tools/mdm_ground.py + road_objects.json mdm_carpark): 65 cars
 # in the angled bays for the lot bake's 9 (parked 22060 -> 22284), 88 bay lines and 1 lot kerb
 # (markings 13338 -> 13427), the island's asphalt (surfaces 1634 -> 1635).
-EXPECTED = {"trees3d": 310398, "pois": 7552, "trees3d_crown": 51733, "parked": 22284,
-            "surfaces": 1635, "markings": 13427, "symbols": 3838, "lamps": 11578,
+# The helicopter reel's two places (2026-12-23, tools/heli_reel_ground.py + road_objects.json leszczynska,
+# skwer_church_road): 11 parked cars (parked 22284 -> 22328); the bank's five surfaces for its two
+# playgrounds and a stone basin (surfaces 1635 -> 1637); two garden trees out, two in.
+EXPECTED = {"trees3d": 310398, "pois": 7552, "trees3d_crown": 51733, "parked": 22328,
+            "surfaces": 1637, "markings": 13427, "symbols": 3838, "lamps": 11578,
             "tram_xings": 116, "tram_noses": 34, "kerbs": 9497}
 # Street furniture pilot (2026-12-21): 44 supports and heads, 36 mapped rows suppressed,
 # and six D-6 boards sharing one payload.
@@ -327,6 +331,8 @@ def main() -> int:
     carpark = mlotek_carpark.check(data)
     report("FAIL" if carpark else "OK", "mlotek car park",
            carpark or "cars, lamps, posts and ground as laid out, no car in an aisle or another car")
+    bank = heli_reel_ground.check(data)
+    report("FAIL" if bank else "OK", "helicopter reel's ground", bank or "the bank's surfaces, the river steps' walkways and the garden lane as laid out")
     bankowy_routes(data, report)
     dry_fountains(data, report)
 

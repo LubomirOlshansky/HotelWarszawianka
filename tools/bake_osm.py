@@ -687,6 +687,9 @@ def main(src, trees_src, dst, extras_src=None, more_src=None, corner_rules=None)
     # Powiśle station's ground (F 2026-12-11): the paving under the viaduct, the grey cycle path.
     import powisle_ground
     print("powisle_ground: " + powisle_ground.apply(out))
+    # The helicopter reel's bank and garden lane (F 2026-12-23): the splash floor, the beach, the red strip.
+    import heli_reel_ground
+    print("heli_reel_ground: " + heli_reel_ground.apply(out))
     # The car park beside Młotek (F 2026-12-22): its blocks, setts, dashes and slabs; the cars, lamps and
     # bollards are its road_objects.json `mlotek_carpark` rows, placed just below.
     import mlotek_carpark

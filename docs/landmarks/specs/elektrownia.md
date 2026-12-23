@@ -21,6 +21,16 @@ Dobra gable (u = -40.8) to the cross wing (u = 22.3), v across it, + towards Zaj
 5. **The new blocks**: a dark glass office on a black-columned arcade of shops, brick fins.
 
 ## 2. Massing
+3D check: refs/heli_houses/3dtiles/heli_houses_top.png 2026-12-23 (it covers the cross wing and the old wing; that view is older than the rebuild of the complex: a building site, and a flat annex where the glass gable stands today)
+
+| volume | map | 3D view | verdict |
+| --- | --- | --- | --- |
+| turbine hall | stem of the T, 63 x 31 m | long gabled hall | match |
+| cross wing | bar of the T, 102 x 21 m | long gable with a raised ridge, 16 m walls | match |
+| cross wing's Leszczyńska end | same ring | an older flat annex, gone since | differs: the glass gable is built from street photos of 2019 to 2026 |
+| old wing 43C | own ring | low brick wing along the river street | match |
+| office Zajęcza 2B, passage block | own rings | not there yet in the view | differs: built from street photos, newer than the view |
+
 - The T of the mapped outline: brick halls 13 m (two rows of arches).
 - The turbine hall over the stem: u -40.8..22.3, v ±15.4, eaves 16 m, ridge 25 m.
 - The cross wing (u 22..44, v -41..65) under a zinc gable 13 to 17.6 m with a glass lantern.
@@ -30,6 +40,15 @@ Dobra gable (u = -40.8) to the cross wing (u = 22.3), v across it, + towards Zaj
   9.8 m pavilion. Wybrzeże Kościuszkowskie 43B is left to the city (no photo of it after 2020).
 
 ## 3. Facade, base to top
+| side | faces | view | photo | hero | shows |
+| --- | --- | --- | --- | --- | --- |
+| Leszczyńska gable | S | 0 | refs/elektrownia_leszczynska/street/map_1050070842187681.jpg | yes | a gable of glass in a dark steel grid from the pavement to the ridge, the roof's metal folded down both sides, doors under a thin canopy |
+| Dobra gable | W | 270 | refs/elektrownia_dobra/street/map_506450687469384.jpg | yes | two steel-grid windows over lit shops, X braces, the glass lift |
+| river side | E | 90 | refs/elektrownia_leszczynska/street/map_757164021588308.jpg | no | the low brick wing with arched windows, the cross wing's roof over it |
+| Zajęcza side | N | 180 | none (no street photo of Zajęcza found) | no | the office's arcade and fins, the cross wing's brick end |
+
+- The Leszczyńska gable (2026-12-23, `_elek_glass_gable`): eight bays of glass over a lit food hall (counters,
+  back walls and pendant lamps behind the panes), scattered lit panes above.
 - Halls: plinth 0.6 m; ground arches (half-width 1.65 m, sill 0.4, spring 3.6) as shop windows,
   lit warm at night (M_PAVILION) where the face looks onto a yard, passage or plaza; cream string
   course at 5.0-5.45 m; upper arches (half-width 1.4, 6.4 to 9.6 m spring) dark glass in cream
@@ -43,7 +62,7 @@ Dobra gable (u = -40.8) to the cross wing (u = 22.3), v across it, + towards Zaj
 
 ## 4. Roof
 Turbine hall: zinc gable with a glazed ridge (lit cool at night). Cross wing: zinc gable with a
-glass lantern 94 m long. Halls round the T: flat zinc behind the cornice. Passage block: glass on
+glass lantern 94 m long, standing seams every 2.4 m, barrel ventilators and rooflights (2026-12-23). Halls round the T: flat zinc behind the cornice. Passage block: glass on
 steel ribs every 3 m. Office: flat grey with a plant box. Old wing and pavilion: flat zinc.
 
 ## 5. Colour and material
@@ -78,11 +97,27 @@ landmark neon words (`neon_signs.gd` LANDMARK_WORDS).
   PIEROGARNIA, ZARAZA on the passage; SPOŻYWCZAK and WATOWNIA on the office.
 - The car is stopped by the T, the passage block, the office, the old wing and the lift.
 
-## 7. Detail level and budget
-L3, triangle budget 7600 (6843 built). Shots: `--solo=elektrownia --solo-look=lit`, then in the
+## 7. Night and hours
+Night check: refs/elektrownia_dobra/street/map_141540841376067.jpg 2026-11-09
+
+Family: floodlit stone, screens and shop glass
+
+Profile: industrial
+
+| element | where | colour | hours | kit call |
+| --- | --- | --- | --- | --- |
+| edges | bulbs along the Dobra gable, festoons over the yards | warm | dusk to late | `_elek_festoon` |
+| crown | the four stacks | blue | all night | M_LAMP + 0.5 |
+| lobby | shop arches and the food hall behind the glass gable | amber | shop hours | M_PAVILION, M_LAMP |
+| letters | the bars' and shops' names | neon | dusk to late | LANDMARK_WORDS |
+
+By day and in rain: the low sun runs along the zinc roof and leaves the Leszczyńska gable in shade, where the food hall glows; the wet setts mirror the bulbs.
+
+## 8. Detail level and budget
+L3, triangle budget 9700 (9242 built; exception: a whole block of eight buildings). Shots: `--solo=elektrownia --solo-look=lit`, then in the
 city day and night (the stacks' blue, the bulbs, the lit shop arches).
 
-## 8. Parts table
+## 9. Parts table
 
 | id | shape | size | position | material | feature |
 | --- | --- | --- | --- | --- | --- |
@@ -98,6 +133,8 @@ city day and night (the stacks' blue, the bulbs, the lit shop arches).
 | atrium | brick prism, glass cap, ribs | 11.5 m | passage block | M_PAVILION | 4 roof |
 | office | arcade, glass prism, fins | 18.9 m | Zajęcza 2B | M_GLASS | 5 new blocks |
 | wing | brick, arches, pavilion | 6.8 / 9.8 m | WK 43C | M_STONE | 2 massing |
+| glass_gable | glass bays, steel grid, folded metal, food hall | 21 x 24 m | Leszczyńska end | M_GLASS / M_LAMP | 3 facade |
+| food_garden | round tables, umbrellas, 2 kiosks, pergola | 10 tables | river corner | M_STONE | 4 life |
 | festoons | wire + bulb cards | 7-26 bulbs | passage, yard, plaza, gable | M_LAMP | 4 life |
 | garden | tables, umbrellas, deck chairs, bar | 50 seats | passage, yard, plaza | M_STONE | 4 life |
 | sphere | stacked frustums | r 1.3 m | lawn by the yard | M_STONE | 4 life |

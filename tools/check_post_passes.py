@@ -29,7 +29,7 @@ def canon(d):
 
 
 def passes(map_dir):
-    import road_fixes, lane_tapers, zamek_ramps, defilad_obelisk, kladka, lim_bridge, object_fixes, road_profiles, rail_covers, lane_links, parked_thin, object_types, varso_lot, barrier_gates, barrier_tiers, powisle_ground, quay_water, roof_parts, bankowy_ground, deska_ground, mlotek_carpark, praga_beach, karowa_road, mdm_ground
+    import road_fixes, lane_tapers, zamek_ramps, defilad_obelisk, kladka, lim_bridge, object_fixes, road_profiles, rail_covers, lane_links, parked_thin, object_types, varso_lot, barrier_gates, barrier_tiers, powisle_ground, heli_reel_ground, quay_water, roof_parts, bankowy_ground, deska_ground, mlotek_carpark, praga_beach, karowa_road, mdm_ground
     import signal_bindings
     import bake_furniture
     return [
@@ -59,6 +59,8 @@ def passes(map_dir):
         # The Plac Konstytucji (MDM) car park's surface, bays and lot kerbs (2026-12-22)
         ("mdm_ground", lambda d: mdm_ground.apply(d)),
         ("powisle_ground", lambda d: powisle_ground.apply(d)),
+        # The helicopter reel's bank and garden lane (2026-12-23), stamped, replaces its own tag
+        ("heli_reel_ground", lambda d: heli_reel_ground.apply(d)),
         # The car park beside Młotek (2026-12-22), stamped, replaces its own src
         ("mlotek_carpark", lambda d: mlotek_carpark.apply(d)),
         # The river up to the Bella Wiślana quay wall and the Patton steps (2026-12-11)

@@ -121,7 +121,6 @@ dzieciatka.md
 dziekanka.md
 dzielnica19.md
 dziennikarstwa.md
-elektrownia.md
 elzbietanki.md
 faustyna_klasztor.md
 feniks.md

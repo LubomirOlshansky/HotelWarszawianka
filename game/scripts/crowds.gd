@@ -542,7 +542,7 @@ const COATS := ["#1f1f22", "#1c2230", "#2b2c2f", "#3a3b3f", "#c9a23a", "#e8e4d8"
 const ZAKWAS_TAG := "zag_rozen"
 const ZAKWAS_ID := "trend_zakwas"
 const ZAKWAS_MAX := 18
-## SYRENKA, the ice-cream café in the Wybrzeże block (F, 2026-12-11, v4 pin 4; powisle3.gd
+## SYRENKA, the ice-cream café in the Wybrzeże block (F, 2026-12-11, v4 pin 4; leszczynska.gd
 ## `_wk_a_lodziarnia`): a trend-style queue along the block's front from its hatch (shared.gd
 ## WK_LODY_GATE), under the awning (WK_LODY_OUT_M out from the wall). Open 11:00-22:00; a summer evening
 ## is its busiest (WK_LODY_MAX at 17-21), a winter one 2 and nobody in the rain.
