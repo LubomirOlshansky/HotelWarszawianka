@@ -81,6 +81,33 @@ const P16_ROOF := Color("#667984")
 const P16_EAVE := 13.8
 const P16_RIDGE := 17.4
 
+const TK_SILVER := Color("#a3adb2")
+const TK_RUST := Color("#735a4e")
+const N2: PackedVector2Array = [Vector2(-122.9, 430.9), Vector2(-114.3, 445.8), Vector2(-112.5, 448.4), Vector2(-110.3, 449.9),
+		Vector2(-107.7, 450.45), Vector2(-101.8, 450.5), Vector2(-101.4, 439.6), Vector2(-104.5, 437.5), Vector2(-107.4, 432.3),
+		Vector2(-111.3, 426.8)]
+const N2_WING: PackedVector2Array = [Vector2(-107.4, 432.3), Vector2(-90.5, 429.5), Vector2(-91.4, 423.4), Vector2(-111.3, 426.8)]
+const N2_WALL := Color("#d9c6a0")
+const N2_TRIM := Color("#e6d8ba")
+const N2_STAIN := Color("#b3a384")
+const N2_COURT := Color("#d6c0a4")
+const N2_EAVE := 22.7
+const N2_TOP := 26.6
+const K6: PackedVector2Array = [Vector2(-101.8, 450.5), Vector2(-70.2, 450.2), Vector2(-71.4, 438.3), Vector2(-78.6, 438.7),
+		Vector2(-83.1, 438.8), Vector2(-83.5, 437.2), Vector2(-97.0, 437.7), Vector2(-101.4, 439.6)]
+const K6_WING: PackedVector2Array = [Vector2(-90.5, 429.5), Vector2(-80.1, 428.0), Vector2(-78.7, 429.1), Vector2(-78.6, 438.7),
+		Vector2(-71.4, 438.3), Vector2(-72.8, 420.2), Vector2(-91.4, 423.4)]
+const K6_WALL := Color("#e6d29b")
+const K6_TRIM := Color("#f0e4c0")
+const K6_EAVE := 22.9
+const K6_TOP := 27.5
+const N4: PackedVector2Array = [Vector2(-136.6, 406.2), Vector2(-122.9, 430.9), Vector2(-112.8, 427.3), Vector2(-124.6, 402.2)]
+const N4_NORTH: PackedVector2Array = [Vector2(-120.9, 410.0), Vector2(-60.8, 395.6), Vector2(-62.4, 387.7), Vector2(-124.6, 402.2)]
+const N4_MID: PackedVector2Array = [Vector2(-98.5, 424.6), Vector2(-86.0, 422.5), Vector2(-88.4, 399.5), Vector2(-101.2, 402.5)]
+const N4_SOUTH: PackedVector2Array = [Vector2(-112.8, 427.3), Vector2(-56.2, 417.5), Vector2(-57.4, 410.9), Vector2(-115.6, 420.9)]
+const N4_WALL := Color("#d5d1ca")
+const N4_STAIN := Color("#91887b")
+
 
 ## Each house takes its mapped outline(s); every point lies inside one.
 func _find_krzyzy_houses() -> void:
@@ -91,6 +118,9 @@ func _find_krzyzy_houses() -> void:
 	_find_tk("mokotowska_69", [M69_AT], [_circle(M69_AT, M69_R, 16)])
 	_find_tk("mokotowska_64", [Vector2(-92.0, 735.0), Vector2(-90.0, 703.0), Vector2(-74.0, 722.0)], [M64_LOW, M64_TALL], ["b9130", "b9129"])
 	_find_tk("plac3krzyzy_16", [Vector2(-141.0, 455.0), Vector2(-169.0, 464.0)], [P16, P16A], ["b6926"])
+	_find_tk("nowy_swiat_2", [Vector2(-112.0, 442.0)], [N2, N2_WING], ["b9156"])
+	_find_tk("ksiazeca_6", [Vector2(-86.0, 444.0)], [K6, K6_WING])
+	_find_tk("nowy_swiat_4", [Vector2(-122.0, 415.0)], [N4, N4_NORTH, N4_MID, N4_SOUTH])
 
 
 func _find_tk(key: String, anchors: Array, rings: Array, photo_fronts: Array = []) -> void:
@@ -100,10 +130,14 @@ func _find_tk(key: String, anchors: Array, rings: Array, photo_fronts: Array = [
 		if ring.size() < 3:
 			return
 		zones.append(ring)
-		# The map's own house is dropped by its vertex mean, which can fall outside a bent outline.
-		var centre := _centre(ring)
-		if not Geometry2D.is_point_in_polygon(centre, ring):
-			zones.append(_square(centre, 0.35))
+		# The map's own house is dropped by its vertex mean and its measured roof by the middle of
+		# its box, and either can fall outside a bent outline.
+		var box := Rect2(ring[0], Vector2.ZERO)
+		for p in ring:
+			box = box.expand(p)
+		for middle: Vector2 in [_centre(ring), box.get_center()]:
+			if not Geometry2D.is_point_in_polygon(middle, ring):
+				zones.append(_square(middle, 0.6))
 	_add_site(key, zones)
 	# Balconies, awnings and eaves stand past the mapped outline.
 	sites[-1]["box"] = sites[-1]["box"].grow(1.8)
@@ -930,3 +964,373 @@ func _p16a() -> void:
 		_tk_gable(Vector3(p.x, 15.2, p.y), Vector3(q.x, 15.2, q.y), Vector3(top.x, 17.9, top.y), _out(P16A, p, q), P16_WALL)
 	_tk_front(P16A, 2)
 	kit_casements([2.2, 6.6], [g + 1.6, g + 5.2, g + 8.8, g + 12.2], 1.7, 0.7, TK_WHITE, TK_GLASS, Bars.MULLION)
+
+
+# --- the corner of Nowy Świat and Książęca: three houses under silver and rusty roofs ---
+
+## An arched gable over a front's middle: the wall up to a flat curve, its moulding and its top.
+func _tk_arch_gable(u: float, hw: float, y: float, rise: float, colour: Color, trim: Color) -> void:
+	var steps := 8
+	var keep := _mode
+	for k in steps:
+		var t0 := -1.0 + 2.0 * k / steps
+		var t1 := -1.0 + 2.0 * (k + 1) / steps
+		var a := Vector2(u + hw * t0, _g + y + rise * (1.0 - t0 * t0))
+		var b := Vector2(u + hw * t1, _g + y + rise * (1.0 - t1 * t1))
+		if k < steps - 1:
+			_ktri(a.x, _g + y, b.x, _g + y, b.x, b.y, 0.25, colour)
+		if k > 0:
+			_ktri(a.x, _g + y, b.x, b.y, a.x, a.y, 0.25, colour)
+		_kdiag(a.x, a.y - 0.14, b.x, b.y - 0.14, 0.14, 0.29, trim)
+		_mode = M_STONE
+		var p := _w(a.x, 0.38)
+		var q := _w(b.x, 0.38)
+		var r := _w(b.x, -1.5)
+		var s := _w(a.x, -1.5)
+		_quad(Vector3(p.x, a.y, p.y), Vector3(q.x, b.y, q.y), Vector3(r.x, b.y, r.y), Vector3(s.x, a.y, s.y),
+				Vector3(0.0, 1.0, 0.0), TK_SILVER.darkened(0.06))
+		_mode = keep
+
+
+## A small mansard block or cap over a front: four seamed slopes and a flat top, in the front's frame.
+func _tk_hood(u0: float, u1: float, back: float, low: float, high: float, inset: float, colour: Color) -> void:
+	var a := _w(u0, 0.1)
+	var b := _w(u1, 0.1)
+	var c := _w(u1, -back)
+	var d := _w(u0, -back)
+	var e := _w(u0 + inset, -inset)
+	var f := _w(u1 - inset, -inset)
+	var h := _w(u1 - inset, -back + inset)
+	var i := _w(u0 + inset, -back + inset)
+	for row: Array in [[a, b, f, e], [b, c, h, f], [c, d, i, h], [d, a, e, i]]:
+		_tk_slope(row[0], row[1], row[2], row[3], low, high, colour, 0.8)
+	_cap_at(PackedVector2Array([e, f, h, i]), high, colour.lightened(0.08))
+
+
+## Nowy Świat 2: shops, tall arched windows, a balcony along the middle, an arched gable with an
+## oval window before a tall mansard block, and the corner turned in three facets.
+func _build_nowy_swiat_2(_site: Dictionary) -> void:
+	_g = _ground_under(N2)
+	var g := _g
+	_prism(N2, g - 0.8, g + N2_EAVE, N2_WALL, TK_CLEAR, M_STONE, M_STONE)
+	_prism(N2_WING, g - 0.8, g + 24.2, N2_COURT, TK_SILVER, M_STONE, M_STONE)
+	_collide(N2)
+	_collide(N2_WING)
+	_n2_roof()
+	_n2_street()
+	for edge: int in [1, 2, 3, 4]:
+		_n2_corner(edge)
+	_n2_court()
+
+
+func _n2_roof() -> void:
+	var g := _g
+	var top: PackedVector2Array = [Vector2(-121.2, 430.3), Vector2(-112.9, 444.9), Vector2(-111.4, 447.1), Vector2(-109.6, 448.3),
+			Vector2(-107.4, 448.75), Vector2(-101.75, 448.8), N2[6], N2[7], N2[8], N2[9]]
+	for i in 5:
+		_tk_slope(N2[i], N2[i + 1], top[i + 1], top[i], N2_EAVE, N2_TOP, TK_SILVER, 0.9)
+	# The walls of the court and the neighbours close the roof's back.
+	for i in range(5, N2.size()):
+		var j := (i + 1) % N2.size()
+		var from := top[5] if i == 5 else N2[i]
+		var to := top[0] if j == 0 else N2[j]
+		_wall(from, to, g + N2_EAVE, g + N2_TOP, _out(N2, N2[i], N2[j]), N2_COURT)
+	_tk_gable(Vector3(N2[5].x, N2_EAVE, N2[5].y), Vector3(top[5].x, N2_EAVE, top[5].y), Vector3(top[5].x, N2_TOP, top[5].y), Vector2.RIGHT, N2_COURT)
+	_tk_gable(Vector3(N2[0].x, N2_EAVE, N2[0].y), Vector3(top[0].x, N2_EAVE, top[0].y), Vector3(top[0].x, N2_TOP, top[0].y), Vector2(-0.33, -0.94), N2_COURT)
+	_cap_at(top, N2_TOP, TK_SILVER.lightened(0.05))
+	var width := _tk_front(N2, 0)
+	_tk_hood(width * 0.31, width * 0.69, 5.6, N2_EAVE + 0.9, 28.9, 0.75, TK_SILVER.darkened(0.12))
+	_tk_front(N2, 0)
+	for stack: Array in [[2.4, -5.2, 1.5], [6.6, -8.2, 2.1], [12.8, -7.4, 1.6], [15.8, -10.4, 1.9]]:
+		kit_chimney(stack[0], stack[1], g + N2_TOP - 0.1, 1.7, N2_COURT, stack[2], TK_SILVER.darkened(0.3))
+	# Rust runs down the flat part from the old seams; three roof windows light the studio.
+	for patch: Array in [[2.0, -7.6, 1.6, 0.5], [9.8, -9.4, 0.5, 1.7], [13.6, -11.0, 1.8, 0.4]]:
+		_kbox(patch[0] - patch[2], patch[0] + patch[2], patch[1] - patch[3], patch[1] + patch[3], g + N2_TOP, g + N2_TOP + 0.05, TK_RUST.lerp(TK_SILVER, 0.35))
+	_tk_front(N2, 4)
+	for k in 3:
+		_kbox(0.6 + 1.7 * k, 1.7 + 1.7 * k, -5.6, -3.4, g + N2_TOP - 0.05, g + N2_TOP + 0.16, TK_GLASS)
+
+
+## The street front: two bays, three under the arched gable, two bays.
+func _n2_street() -> void:
+	var g := _g
+	var width := _tk_front(N2, 0)
+	var cols: Array[float] = [1.25, 3.65, 6.2, 8.6, 11.0, 13.55, 15.95]
+	_n2_bands(width)
+	var u0 := width * 0.285
+	var u1 := width * 0.715
+	_kbox(u0, u1, 0.0, 0.2, g + 9.1, g + N2_EAVE, N2_WALL.lightened(0.04))
+	kit_ledge(u0 - 0.1, u1 + 0.1, g + N2_EAVE - 0.35, 0.35, N2_TRIM, 0.42)
+	_tk_arch_gable(width * 0.5, 3.6, N2_EAVE, 2.1, N2_WALL.lightened(0.04), N2_TRIM)
+	_tk_front(N2, 0)
+	kit_face(0.25)
+	kit_window(width * 0.5, g + N2_EAVE + 0.5, 0.75, Win.FRAMED, N2_TRIM, TK_GLASS, 0.6)
+	for k in 5:
+		if k != 2:
+			kit_shop_pane(1.8 + 3.4 * k, g + 0.35, g + 4.1, 1.35, TK_SHOP.darkened(0.4), TK_SHOP, Color("#ffd89a") if k in [0, 3] else TK_CLEAR)
+	kit_face(0.03)
+	kit_door(8.6, g + 0.1, 3.3, 0.85, N2_WALL.darkened(0.15), PAL_OAK.darkened(0.35), true)
+	for i in cols.size():
+		var middle := i in [2, 3, 4]
+		kit_face(0.2 if middle else 0.0)
+		var y := g + 9.8
+		if middle:
+			kit_face(0.06)
+			kit_tenement_window(cols[i], g + 5.3, 2.35, 0.85, TK_WHITE, N2_STAIN.lightened(0.1), Head.ARCH, TK_GLASS, Bars.GRID)
+			kit_face(0.2)
+		else:
+			kit_face(0.06)
+			kit_tenement_window(cols[i], g + 5.4, 2.6, 0.55, TK_WHITE, N2_STAIN.lightened(0.1), Head.SEGMENTAL, TK_GLASS)
+			kit_face(0.0)
+		_n2_column(cols[i], y, middle)
+		if not middle:
+			kit_tenement_window(cols[i], g + 20.3, 1.75, 0.5, TK_WHITE, N2_TRIM, Head.SEGMENTAL, TK_GLASS)
+	kit_face(0.0)
+	kit_balcony_run(u0 + 0.05, u1 - 0.05, g + 9.35, Rail.IRON, PAL_IRON, N2_STAIN, 1.25)
+	for side: Vector2 in [Vector2(0.3, u0 - 0.15), Vector2(u1 + 0.15, width - 0.2)]:
+		for y: float in [16.2, 19.9]:
+			kit_balcony_run(side.x, side.y, g + y, Rail.IRON, PAL_IRON, N2_TRIM.darkened(0.1), 0.6)
+
+
+## Three upper windows of one bay: round-headed, tall with an iron grille, segment-headed.
+func _n2_column(u: float, y: float, middle := false) -> void:
+	kit_tenement_window(u, y, 1.9, 0.52, TK_WHITE, N2_TRIM, Head.ARCH, TK_GLASS)
+	kit_french_balcony(u, y + 3.3, 2.5, 0.52, TK_WHITE, PAL_IRON)
+	kit_tenement_window(u, y + 7.0, 1.95, 0.52, TK_WHITE, N2_TRIM, Head.LINTEL if middle else Head.SEGMENTAL, TK_GLASS)
+
+
+## The lines every front of the house shares: the stained lower floors, the ledges, the eave.
+func _n2_bands(width: float) -> void:
+	var g := _g
+	_kquad(0.0, width, g - 0.3, g + 9.0, 0.03, N2_STAIN)
+	for y: float in [5.2, 6.1, 7.0, 7.9]:
+		_kquad(0.0, width, g + y, g + y + 0.07, 0.055, N2_STAIN.darkened(0.12))
+	kit_ledge(0.0, width, g + 4.5, 0.25, N2_STAIN.lightened(0.12), 0.45)
+	kit_ledge(0.0, width, g + 9.0, 0.24, N2_TRIM, 0.2)
+	kit_ledge(0.0, width, g + 15.9, 0.24, N2_TRIM, 0.22)
+	kit_ledge(0.0, width, g + 19.6, 0.24, N2_TRIM, 0.22)
+	kit_ledge(0.0, width, g + N2_EAVE - 0.3, 0.3, TK_SILVER.darkened(0.1), 0.35)
+
+
+## The three facets of the corner and the short front on Książęca, with its green roof letters.
+func _n2_corner(edge: int) -> void:
+	var g := _g
+	var width := _tk_front(N2, edge)
+	_n2_bands(width)
+	var cols: Array[float] = [width * 0.5]
+	if edge == 4:
+		cols = [1.35, 4.25]
+	elif edge == 1:
+		cols.clear()  # the drainpipe's facet is plain
+		_kbox(width * 0.5 - 0.07, width * 0.5 + 0.07, 0.0, 0.14, g, g + N2_EAVE, TK_SILVER.darkened(0.25))
+	for u in cols:
+		kit_shop_pane(u, g + 0.35, g + 4.1, 1.05, TK_SHOP.darkened(0.4), TK_SHOP, Color("#ffd89a"))
+		kit_face(0.06)
+		kit_tenement_window(u, g + 5.4, 2.6, 0.62, TK_WHITE, N2_STAIN.lightened(0.1), Head.ARCH, TK_GLASS)
+		kit_face(0.0)
+		_n2_column(u, g + 9.8)
+		kit_tenement_window(u, g + 20.3, 1.75, 0.5, TK_WHITE, N2_TRIM, Head.SEGMENTAL, TK_GLASS)
+	if edge != 4:
+		return
+	for y: float in [16.2, 19.9]:
+		kit_balcony_run(0.2, width - 0.3, g + y, Rail.IRON, PAL_IRON, N2_TRIM.darkened(0.1), 0.6)
+	# The watchmaker's letters on their frame at the roof's edge.
+	_kbox(-1.8, width - 0.4, -0.62, -0.56, g + N2_EAVE + 0.55, g + N2_EAVE + 0.63, PAL_DARK_STEEL)
+	kit_face(-0.45)
+	kit_letters("SIKOREX", width * 0.5 - 0.9, g + N2_EAVE + 0.7, 1.15, Color("#1f7a4c"), M_LAMP)
+	kit_face(0.0)
+
+
+## The yard side and the wing along the neighbour: plain plaster and small windows.
+func _n2_court() -> void:
+	for edge: int in [6, 7, 8]:
+		var width := _tk_front(N2, edge)
+		if width > 2.4:
+			kit_casements([width * 0.5], _tk_floors(3.0, 3.5, 6), 1.7, 0.55, TK_WHITE, TK_GLASS, Bars.TEE)
+	var span := _tk_front(N2_WING, 0)
+	var cols: Array[float] = []
+	for k in 5:
+		cols.append(span * (float(k) + 0.5) / 5.0)
+	kit_casements(cols, _tk_floors(3.0, 3.5, 6), 1.7, 0.55, TK_WHITE, TK_GLASS, Bars.TEE)
+
+
+## Window sills one storey apart, absolute heights.
+func _tk_floors(first: float, storey: float, count: int) -> Array[float]:
+	var out: Array[float] = []
+	for k in count:
+		out.append(_g + first + storey * k)
+	return out
+
+
+## Książęca 6: a long yellow front between two bays that rise into curved silver caps, oval windows
+## in the mansard and iron balconies in the middle.
+func _build_ksiazeca_6(_site: Dictionary) -> void:
+	_g = _ground_under(PackedVector2Array([K6[0], K6[1], Vector2(-70.5, 446.0), Vector2(-101.7, 446.0)]))
+	var g := _g
+	_prism(K6, g - 3.0, g + K6_EAVE, K6_WALL, TK_CLEAR, M_STONE, M_STONE)
+	_prism(K6_WING, g - 3.0, g + 24.6, N2_COURT, TK_SILVER.darkened(0.04), M_STONE, M_STONE)
+	_collide(K6)
+	_collide(K6_WING)
+	var front_l := Vector2(-101.8, 447.6)
+	var front_r := Vector2(-70.45, 447.3)
+	_tk_slope(K6[0], K6[1], front_r, front_l, K6_EAVE, K6_TOP, TK_SILVER, 0.9)
+	var back := PackedVector2Array([front_l, front_r, K6[2], K6[3], K6[4], K6[5], K6[6], K6[7]])
+	_cap_at(back, K6_TOP, TK_SILVER.lightened(0.05))
+	for i in range(1, back.size()):
+		var j := (i + 1) % back.size()
+		_wall(back[i], back[j], g + K6_EAVE, g + K6_TOP, _out(back, back[i], back[j]), N2_COURT)
+	_tk_gable(Vector3(K6[1].x, K6_EAVE, K6[1].y), Vector3(front_r.x, K6_EAVE, front_r.y), Vector3(front_r.x, K6_TOP, front_r.y), Vector2.RIGHT, N2_COURT)
+	_k6_front()
+	for edge: Array in [[5, 5], [2, 2]]:
+		var width := _tk_front(K6, edge[0])
+		var cols: Array[float] = []
+		for k in int(edge[1]):
+			cols.append(width * (float(k) + 0.5) / edge[1])
+		kit_casements(cols, _tk_floors(2.0, 3.5, 6), 1.7, 0.55, TK_WHITE, TK_GLASS, Bars.TEE)
+	var side := _tk_front(K6_WING, 3)
+	kit_casements([side * 0.2, side * 0.5, side * 0.8], _tk_floors(2.0, 3.5, 6), 1.7, 0.55, TK_WHITE, TK_GLASS, Bars.TEE)
+
+
+func _k6_front() -> void:
+	var g := _g
+	var width := _tk_front(K6, 0)
+	_kquad(0.0, width, g - 0.3, g + 4.3, 0.03, N2_STAIN)
+	kit_ledge(0.0, width, g + 4.3, 0.25, K6_TRIM, 0.3)
+	kit_ledge(0.0, width, g + 19.2, 0.22, K6_TRIM, 0.18)
+	kit_ledge(0.0, width, g + K6_EAVE - 0.35, 0.35, TK_SILVER.darkened(0.08), 0.45)
+	# The two bays: half a metre proud, three narrow windows a floor, a curved gable and a cap.
+	for bay: Vector2 in [Vector2(0.7, 6.3), Vector2(25.2, 30.8)]:
+		_kbox(bay.x, bay.y, 0.0, 0.5, g + 4.55, g + K6_EAVE, K6_WALL.lightened(0.05))
+		_tk_front(K6, 0)
+		kit_face(0.5)
+		var mid := (bay.x + bay.y) * 0.5
+		for floor in 5:
+			var y := g + 5.4 + 3.55 * floor
+			for s: float in [-1.85, 0.0, 1.85]:
+				var wide := 0.6 if s == 0.0 else 0.42
+				kit_tenement_window(mid + s, y, 1.95, wide, TK_WHITE, K6_TRIM, Head.SEGMENTAL if s == 0.0 and floor in [0, 4] else Head.NONE, TK_GLASS)
+			if floor in [1, 2, 3]:
+				kit_balcony_run(mid - 1.15, mid + 1.15, y - 0.35, Rail.IRON, PAL_IRON, K6_TRIM.darkened(0.12), 0.8)
+		kit_face(0.0)
+		_kbox(bay.x + 0.2, bay.y - 0.2, -2.6, 0.45, g + K6_EAVE, g + K6_EAVE + 2.3, K6_WALL.lightened(0.05))
+		kit_face(0.45)
+		for s: float in [-1.3, 0.0, 1.3]:
+			kit_tenement_window(mid + s, g + K6_EAVE + 0.4, 1.35, 0.36, TK_WHITE, K6_TRIM, Head.NONE, TK_GLASS)
+		kit_ledge(bay.x + 0.1, bay.y - 0.1, g + K6_EAVE + 2.3, 0.22, K6_TRIM, 0.5)
+		_k6_cap(bay.x, bay.y)
+		_tk_front(K6, 0)
+	# Six bays between them, the middle pair behind balconies on two floors.
+	for i in 6:
+		var u := 8.0 + 3.1 * i
+		kit_shop_pane(u, g + 0.35, g + 3.7, 1.15, TK_SHOP.darkened(0.4), TK_SHOP, Color("#ffd89a") if i % 2 == 0 else TK_CLEAR)
+		for floor in 5:
+			var y := g + 5.4 + 3.55 * floor
+			var open := i in [2, 3] and floor in [2, 3]
+			kit_tenement_window(u, y - (0.35 if open else 0.0), 2.3 if open else 1.9, 0.55, TK_WHITE, K6_TRIM,
+					Head.HOOD if floor == 1 else Head.NONE, TK_GLASS)
+	for floor in [2, 3]:
+		kit_balcony_run(13.1, 18.4, g + 5.0 + 3.55 * floor, Rail.IRON, PAL_IRON, K6_TRIM.darkened(0.12), 1.0)
+	kit_balcony_run(6.6, 24.9, g + 19.35, Rail.IRON, PAL_IRON, K6_TRIM.darkened(0.1), 0.6)
+	for bay: float in [3.5, 28.0]:
+		kit_shop_pane(bay, g + 0.35, g + 3.7, 1.9, TK_SHOP.darkened(0.4), TK_SHOP, Color("#ffd89a"))
+	# Five oval windows in the mansard.
+	for k in 5:
+		var at := _w(9.0 + 3.35 * k, -0.95)
+		kit_dormer(at, _b, g + K6_EAVE + 1.2, TK_SILVER.darkened(0.1), TK_SILVER.lightened(0.15))
+	_tk_front(K6, 0)
+	for stack: Array in [[8.4, -5.8, 1.7], [15.8, -6.4, 2.2], [22.6, -5.6, 1.6], [29.2, -7.2, 1.5]]:
+		kit_chimney(stack[0], stack[1], g + K6_TOP - 0.1, 1.8, N2_COURT, stack[2], TK_SILVER.darkened(0.3))
+
+
+## The curved cap over a bay: three rows of slopes that close like a bell.
+func _k6_cap(u0: float, u1: float) -> void:
+	var steps := [[0.0, 25.3], [0.55, 27.1], [1.25, 28.4], [2.1, 29.0]]
+	for k in steps.size() - 1:
+		var i0: float = steps[k][0]
+		var i1: float = steps[k + 1][0]
+		var low := [Vector2(u0 + i0, 0.55 - i0), Vector2(u1 - i0, 0.55 - i0), Vector2(u1 - i0, -4.6 + i0), Vector2(u0 + i0, -4.6 + i0)]
+		var high := [Vector2(u0 + i1, 0.55 - i1), Vector2(u1 - i1, 0.55 - i1), Vector2(u1 - i1, -4.6 + i1), Vector2(u0 + i1, -4.6 + i1)]
+		for s in 4:
+			_tk_front(K6, 0)
+			var a := _w(low[s].x, low[s].y)
+			var b := _w(low[(s + 1) % 4].x, low[(s + 1) % 4].y)
+			var c := _w(high[(s + 1) % 4].x, high[(s + 1) % 4].y)
+			var d := _w(high[s].x, high[s].y)
+			_tk_slope(a, b, c, d, steps[k][1], steps[k + 1][1], TK_SILVER.lightened(0.04), 0.9)
+	_tk_front(K6, 0)
+	var ring := PackedVector2Array([_w(u0 + 2.1, -1.55), _w(u1 - 2.1, -1.55), _w(u1 - 2.1, -2.5), _w(u0 + 2.1, -2.5)])
+	_cap_at(ring, 29.0, TK_SILVER.lightened(0.1))
+
+
+## Nowy Świat 4: a pale classical front over two stained floors with an arched gate, and wings with
+## rusty and silver roofs round two courts.
+func _build_nowy_swiat_4(_site: Dictionary) -> void:
+	_g = _ground_under(N4)
+	var g := _g
+	for row: Array in [[N4, 22.4, N4_WALL], [N4_NORTH, 21.4, N2_COURT.lightened(0.05)], [N4_MID, 20.8, N2_COURT], [N4_SOUTH, 20.2, N2_COURT.darkened(0.06)]]:
+		_prism(row[0], g - 0.8, g + row[1], row[2], TK_CLEAR, M_STONE, M_STONE)
+		_collide(row[0])
+	_n4_ridge(N4, 22.4, 25.2, TK_RUST)
+	_n4_ridge(N4_NORTH, 21.4, 24.6, TK_RUST.lightened(0.08))
+	_n4_ridge(N4_MID, 20.8, 24.9, TK_RUST)
+	_n4_ridge(N4_SOUTH, 20.2, 22.8, TK_SILVER.darkened(0.12))
+	_n4_front()
+	for row: Array in [[N4, 2, 5], [N4_NORTH, 0, 8], [N4_MID, 1, 4], [N4_MID, 3, 4], [N4_SOUTH, 2, 12]]:
+		var width := _tk_front(row[0], row[1])
+		var cols: Array[float] = []
+		for k in int(row[2]):
+			cols.append(width * (float(k) + 0.5) / row[2])
+		kit_casements(cols, _tk_floors(1.4, 3.7, 5), 1.7, 0.55, TK_WHITE, TK_GLASS, Bars.TEE)
+
+
+## A two-sided roof over a four-cornered wing, its ridge along the first edge.
+func _n4_ridge(ring: PackedVector2Array, eave: float, top: float, colour: Color) -> void:
+	var a := ring[0]
+	var b := ring[1]
+	var c := ring[2]
+	var d := ring[3]
+	var left := a.lerp(d, 0.5)
+	var right := b.lerp(c, 0.5)
+	_tk_slope(a, b, right, left, eave, top, colour, 1.0)
+	_tk_slope(c, d, left, right, eave, top, colour.darkened(0.08), 1.0)
+	_tk_gable(Vector3(b.x, eave, b.y), Vector3(c.x, eave, c.y), Vector3(right.x, top, right.y), _out(ring, b, c), N2_COURT)
+	_tk_gable(Vector3(d.x, eave, d.y), Vector3(a.x, eave, a.y), Vector3(left.x, top, left.y), _out(ring, d, a), N2_COURT)
+	_tk_front(ring, 0)
+	var width := a.distance_to(b)
+	var depth := a.distance_to(d) * 0.5
+	for k in maxi(2, int(width / 9.0)):
+		kit_chimney(width * (float(k) + 0.6) / maxi(2, int(width / 9.0)), -depth - 0.7, _g + top - 1.0, 2.2, N2_COURT.darkened(0.05), 1.3, colour.darkened(0.3))
+
+
+func _n4_front() -> void:
+	var g := _g
+	var width := _tk_front(N4, 0)
+	_kquad(0.0, width, g - 0.3, g + 9.1, 0.03, N4_STAIN)
+	_kquad(0.0, width, g - 0.3, g + 3.4, 0.055, N4_WALL)
+	for y: float in [4.7, 5.5, 6.3, 7.1, 7.9]:
+		_kquad(0.0, width, g + y, g + y + 0.08, 0.055, N4_STAIN.darkened(0.16))
+	kit_ledge(0.0, width, g + 9.1, 0.3, N4_STAIN.lightened(0.1), 0.3)
+	kit_cornice(0.0, width, g + 21.7, N4_WALL.lightened(0.1), 0.6, 0.9)
+	var bays := 11
+	for bay in bays:
+		var u := width * (float(bay) + 0.5) / bays
+		var gate := bay == 5
+		kit_face(0.055)
+		if gate:
+			kit_gateway(u, g, 3.0, 1.35, N4_STAIN.lightened(0.12))
+			kit_face(0.06)
+			kit_tenement_window(u, g + 5.0, 1.5, 1.05, TK_WHITE, N4_STAIN.lightened(0.12), Head.ARCH, TK_GLASS, Bars.GRID)
+		else:
+			kit_shop_pane(u, g + 0.35, g + 3.1, 0.8, TK_WHITE.darkened(0.2), TK_SHOP, Color("#ffd89a") if bay in [1, 8] else TK_CLEAR)
+			kit_face(0.06)
+			kit_tenement_window(u, g + 5.0, 2.2, 0.6, TK_WHITE, N4_STAIN.lightened(0.12), Head.LINTEL, TK_GLASS)
+		kit_face(0.0)
+		kit_tenement_window(u, g + 10.2, 2.1, 0.56, TK_WHITE, N4_WALL.lightened(0.12), Head.GABLE if bay in [1, 4, 6, 9] else Head.LINTEL, TK_GLASS)
+		kit_tenement_window(u, g + 14.1, 1.9, 0.56, TK_WHITE, N4_WALL.lightened(0.12), Head.NONE, TK_GLASS)
+		kit_tenement_window(u, g + 17.9, 1.8, 0.56, TK_WHITE, N4_WALL.lightened(0.12), Head.NONE, TK_GLASS)
+	for k in 6:
+		var u := width * (3.0 + float(k)) / bays
+		kit_pilaster(u, g + 9.4, g + 21.6, N4_WALL.lightened(0.06), 0.55, 0.14)
+	for bay: int in [1, 9]:
+		var u := width * (float(bay) + 0.5) / bays
+		kit_balcony_run(u - 1.4, u + 1.4, g + 9.45, Rail.IRON, PAL_IRON, N4_STAIN.darkened(0.2), 1.1)

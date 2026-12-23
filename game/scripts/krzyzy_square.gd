@@ -19,9 +19,9 @@ const Models := preload("res://scripts/models.gd")
 const PLANTS := {
 	"lavender": {"leaf": Color("#6f8a5a"), "flowers": [Color("#8e7fb8"), Color("#a394c6"), Color("#7d8f5e")],
 			"h": 0.75, "r": 0.62, "step": 1.15},
-	"feather": {"leaf": Color("#7f8f58"), "flowers": [Color("#cdb98d"), Color("#bfa47a"), Color("#9a86b8"), Color("#8f9a5c")],
+	"feather": {"leaf": Color("#7f8f58"), "flowers": [Color("#c6bf9c"), Color("#a9ad7c"), Color("#9385b0"), Color("#8c9a62")],
 			"h": 0.85, "r": 0.66, "step": 1.25},
-	"meadow": {"leaf": Color("#5f8045"), "flowers": [Color("#7d9a4e"), Color("#cdb98d"), Color("#8e7fb8"), Color("#6f9048"), Color("#d8b84a")],
+	"meadow": {"leaf": Color("#5f8045"), "flowers": [Color("#7d9a4e"), Color("#c3bd98"), Color("#8e7fb8"), Color("#6f9048"), Color("#cdb457")],
 			"h": 0.95, "r": 0.72, "step": 1.4},
 	"juniper": {"leaf": Color("#35543a"), "flowers": [Color("#456a45"), Color("#3d5f40")],
 			"h": 0.7, "r": 1.15, "step": 1.6},

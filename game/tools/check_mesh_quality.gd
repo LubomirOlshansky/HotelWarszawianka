@@ -727,6 +727,9 @@ const BUDGET := {
 	"mokotowska_69": 900,  # 2026-12-22 (docs/landmarks/specs/mokotowska_69.md)
 	"mokotowska_64": 5200,  # 2026-12-22 (docs/landmarks/specs/mokotowska_64.md)
 	"plac3krzyzy_16": 4200,  # 2026-12-22 (docs/landmarks/specs/plac3krzyzy_16.md)
+	"ksiazeca_6": 9000,  # 2026-12-23 (docs/landmarks/specs/ksiazeca_6.md)
+	"nowy_swiat_2": 9000,  # 2026-12-23 (docs/landmarks/specs/nowy_swiat_2.md)
+	"nowy_swiat_4": 9000,  # 2026-12-23 (docs/landmarks/specs/nowy_swiat_4.md)
 	"pepeo_tower": 3000,  # 2026-12-22 whole building from photos (spec pepeo_tower.md): the L2 ceiling, set before the build
 	"atlas_tower": 2100,  # 2026-12-20 photo rebuild (spec atlas-tower.md, measured 1727 tris)
 	"zacheta": 720,

@@ -555,6 +555,15 @@ const INFO := {
 	"plac3krzyzy_16": ["Plac Trzech Krzyży 16",
 			"Biała kamienica na rogu Nowego Światu.",
 			"The white house on the corner of Nowy Świat."],
+	"ksiazeca_6": ["Książęca 6",
+			"Dwa srebrne hełmy i pięć okien jak bulaje. Morza brak.",
+			"Two silver caps and five round windows like portholes. No sea."],
+	"nowy_swiat_2": ["Nowy Świat 2",
+			"Kamienica na zakręcie. Zegar na dachu śpieszy się bardziej niż Ty.",
+			"The house on the bend. The watchmaker on its roof is in a bigger hurry than you."],
+	"nowy_swiat_4": ["Nowy Świat 4",
+			"Góra odświętna, parter po przejściach.",
+			"Sunday best upstairs, a hard life downstairs."],
 	"pepeo_tower": ["Wieża PEPEO ŻUBR", "Beżowy kamień nad zielonym szkłem, na Grzybowskiej.", "Beige stone over green glass, on Grzybowska."],
 	"lucka": ["Łucka City", "Biały wieżowiec mieszkalny przy Łuckiej 15, 100 m, schodkami w dół do Łuckiej i do Prostej. Na dachu INTERBRUK.",
 			"A white residential tower at Łucka 15, 100 m, stepping down to Łucka and to Prosta. INTERBRUK on the roof."],
@@ -4637,6 +4646,12 @@ func build(surface, near := Rect2(), only := "") -> void:
 				_run(&"_build_mokotowska_64", [s])
 			"plac3krzyzy_16":
 				_run(&"_build_plac3krzyzy_16", [s])
+			"ksiazeca_6":
+				_run(&"_build_ksiazeca_6", [s])
+			"nowy_swiat_2":
+				_run(&"_build_nowy_swiat_2", [s])
+			"nowy_swiat_4":
+				_run(&"_build_nowy_swiat_4", [s])
 			"pepeo_tower":
 				_run(&"_build_pepeo_tower", [s])  # found by the tower table, its body in its own part
 			"grzybowska63":

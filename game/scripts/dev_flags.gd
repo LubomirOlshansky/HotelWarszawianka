@@ -7,6 +7,7 @@
 extends RefCounted
 
 const Release := preload("res://scripts/release.gd")
+const Beacon := preload("res://scripts/beacon.gd")
 const MapBuilder := preload("res://scripts/map_builder.gd")
 const Car := preload("res://scripts/car.gd")
 const Heli := preload("res://scripts/heli.gd")
@@ -859,6 +860,8 @@ func parse_with(args: PackedStringArray) -> void:
 			GpuQuirks.forced = true  # the Adreno 6xx shaders on any GPU (gpu_quirks.gd)
 		elif arg == "--nohud":
 			hide_hud = true
+		elif arg == "--no-circles":
+			Beacon.Circle.off = true  # beacon.gd: a still of the plain street
 		elif arg == "--no-touch":
 			no_touch = true  # desktop: --no-touch
 		elif arg == "--mac" or arg == "--mac=on":

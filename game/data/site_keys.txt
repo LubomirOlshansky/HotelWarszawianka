@@ -655,6 +655,7 @@ krasinski
 krasinski_ogrod
 krongold
 kruczk_towers
+ksiazeca_6
 landau
 lawrynowicz
 legia
@@ -794,6 +795,8 @@ nowogrodzka31
 nowolipie17b
 nowowiejska
 nowy_swiat15
+nowy_swiat_2
+nowy_swiat_4
 nozyce
 ns4a
 nsa

@@ -35,7 +35,7 @@ TREES_KEY = "krzyzy_trees"
 VERSION = 1
 
 BOX = (-192.0, 476.0, -44.0, 677.0)   # x0, z0, x1, z1: the square's own walks
-SLAB = "#c3bcaf"      # grey-beige concrete slabs
+SLAB = "#c6c4be"      # grey-beige concrete slabs
 ASPHALT = "#73767b"   # the grey cycle path
 MATCH = 0.6
 GREY_PATHS = [(-59.5, 603.9), (-49.9, 676.2)]   # cycle paths by their first point
@@ -44,9 +44,9 @@ RAIL = "low_lawn"
 RAIL_H = 0.4
 TRIANGLE_FENCES = [(-182.22, 524.58), (-163.6, 496.3), (-181.77, 510.18)]
 # The monument island's rail, just inside its lawn's edge.
-ISLAND_RAIL = [(-96.8, 650.6), (-98.2, 646.0), (-99.8, 638.5), (-101.0, 630.6), (-101.2, 627.0),
-               (-100.2, 623.6), (-97.6, 620.2), (-94.0, 617.6), (-89.6, 616.4), (-85.0, 617.0),
-               (-81.4, 618.9), (-78.6, 621.6), (-77.2, 624.6), (-76.4, 630.4), (-75.5, 638.0), (-74.9, 646.2)]
+ISLAND_RAIL = [(-95.5, 651.0), (-97.1, 645.7), (-98.3, 639.2), (-99.7, 630.9), (-100.0, 627.7), (-99.3, 624.6),
+               (-97.0, 621.0), (-93.5, 618.4), (-89.0, 617.2), (-84.8, 617.9), (-81.5, 619.7),
+               (-78.0, 624.2), (-77.5, 626.4), (-76.6, 634.3), (-75.5, 643.0)]
 LIME = (8.2, 2.25, 2.6)   # top, crown radius, crown base of a lime three summers after planting
 TREES = {
     "triangle": [(-178.0, 505.0), (-160.0, 505.0), (-141.5, 491.5), (-141.5, 501.0), (-151.0, 502.5),
@@ -133,8 +133,11 @@ def apply(out):
     if railed != len(TRIANGLE_FENCES):
         raise ValueError(f"krzyzy_ground: {railed} of the triangle's {len(TRIANGLE_FENCES)} fences found")
     # A rail already in place keeps what later passes added to it (barrier_gates' gaps).
-    if not any(line.get(TAG) for line in lines):
-        lines.append({"k": "fence", "p": [v for p in ISLAND_RAIL for v in p], "ty": RAIL, "tc": "context",
+    rail = [v for p in ISLAND_RAIL for v in p]
+    mine = [line for line in lines if line.get(TAG)]
+    if [line["p"] for line in mine] != [rail]:
+        lines[:] = [line for line in lines if not line.get(TAG)]
+        lines.append({"k": "fence", "p": rail, "ty": RAIL, "tc": "context",
                       "sc": "S", "hs": RAIL_H, TAG: 1})
     grey = walks = 0
     for path in out.get("paths", []):
