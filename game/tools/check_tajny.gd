@@ -1498,6 +1498,7 @@ func _stops() -> void:
 	t._run_tick(Tajny.HOLD)
 	_expect(t.stands == 0 and t.stage == Tajny.Stage.TO_SHOP, "hovering over Kemal does not count as a stop")
 	# The long drive to Kemal's has two words from Kebabulo, each once; a short one has none.
+	var standing := []  # his words that were posted as a standing instruction: they would never leave
 	var said := func(from: float) -> Array:
 		var got := []
 		t._shop_from = from
@@ -1507,8 +1508,11 @@ func _stops() -> void:
 			t._shop_lines(left)
 			if t._shop_said != before:
 				got.append(roundf(left / from * 100.0))
+				if hud.toast_objective != "":
+					standing.append(hud.toasts.back())
 		return got
 	_expect(said.call(1800.0) == [67.0, 33.0] and said.call(400.0).is_empty(), "Kebabulo's words a third and two thirds of the way (%s, short %s)" % [said.call(1800.0), said.call(400.0)])
+	_expect(standing.is_empty(), "his words on the way are said and gone, never a standing instruction: %s" % [standing])
 	vehicle.assign([Vector3.ZERO, 0.0, false])
 	t._run_tick(Tajny.HOLD)
 	t._counter()
