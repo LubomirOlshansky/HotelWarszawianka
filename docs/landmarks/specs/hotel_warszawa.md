@@ -85,7 +85,7 @@ Profile: skin
 
 | element | where | colour | hours | kit call |
 | --- | --- | --- | --- | --- |
-| flood | every pilaster and side fin, shaft and crown | warm gold | all night | M_LAMP strips, 0.3 m, 0.46 m on the sides, near white at the foot, amber above |
+| flood | every pilaster and side fin, shaft and crown | warm gold | all night | M_LAMP strips, 0.3 m, 0.46 m on the sides, near white at the foot, amber above, drawn only at night |
 | flood | the shaft's and crown's stone | warm gold | all night | kit_flood(FLOOD_WARM) |
 | crown | both cornices' lit edges | warm white | all night | M_LAMP strips |
 | lobby | the portal's three openings and the two copper doors | warm white | all night | M_PAVILION lit glass |

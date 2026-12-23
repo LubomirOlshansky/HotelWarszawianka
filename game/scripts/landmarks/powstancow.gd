@@ -366,7 +366,7 @@ func _hw_cornice(r: Rect2, y: float, out: float, h: float) -> void:
 ## A floodlight strip (M_LAMP) down a pilaster's face: 0.3 m wide at local `at`, facing `out`.
 func _hw_glow_strip(at: Vector2, out: Vector2, y0: float, y1: float, w := 0.3) -> void:
 	var keep := _mode
-	_mode = M_LAMP
+	_mode = M_LAMP + 0.125   # drawn at night only: by day the ribs are bare stone
 	var n := _a * out.x + _b * out.y
 	var t := Vector2(-n.y, n.x) * w * 0.5
 	var c := _w(at.x, at.y)
