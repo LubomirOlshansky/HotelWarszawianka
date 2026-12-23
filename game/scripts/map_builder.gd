@@ -9803,6 +9803,8 @@ func _build_paths(st) -> void:
 	for p in data["paths"]:
 		if p["k"] in ["cyclecross", "zebra"]:
 			continue  # these lie on the road; the crossing builder paints them
+		if int(p.get("hide", 0)) == 1:
+			continue  # a walk over a plaza's own slabs, for the people only (bulwar_syrenka_ground.py)
 		if p["k"] == "foot" and _in_pkin_forecourt(p["p"]):
 			continue  # Teatr Studio's forecourt is one granite square, its bands drawn with it
 		if p["k"] == "foot" and _mostly_in(p["p"], FOOT_PAVED_OVER):

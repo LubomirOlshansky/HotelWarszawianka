@@ -5164,7 +5164,7 @@ func _pw_dress(floor_y: float) -> void:
 ## are older than the 2019 rebuild). The ground is map_builder.gd's SUNKEN `bs_*`, the paving, lawns and the
 ## river's edge tools/bulwar_syrenka_ground.py's. This site draws what stands on them, in the city's one surface:
 ## the seat rows, the river wall with its railing, the terrace by the water station with its stair and ramp, the
-## plaza's masts, bench and black basin, the skate spot with the neon under the bridge, and two moored barges.
+## plaza's masts, bench and light slits, the skate spot with the neon under the bridge, and two moored barges.
 ## The four bar cabins on the lawn are their own site (`bulwar_syrenka_bary`), on OSM's outlines.
 const BS_BOX := [Vector2(536.9, -767.0), Vector2(640.0, -640.0), Vector2(716.0, -536.0), Vector2(780.6, -446.0), Vector2(790.6, -451.6),
 	Vector2(516.0, -731.0), Vector2(706.0, -608.0)]
@@ -5179,10 +5179,9 @@ const BS_S_N := Vector2(0.8075, -0.5899)
 const BS_LIFT := 0.16                     # floors over the ground layers and the footways (as PW_PAVE_LIFT)
 const BS_LOW := -20.3                     # the walkway and the terrace (SUNKEN `bs_w_walk`, `bs_m_terrace`)
 const BS_TOP := -16.86                    # the walls' coping, a kerb over the plaza
-const BS_WALL := Color("#a9a69e")
+const BS_WALL := Color("#cdc9bf")
 const BS_FLOOR := Color("#bdbab2")
-const BS_RAIL := Color("#4a4e53")
-const BS_BASIN := Color("#1b2127")
+const BS_RAIL := Color("#7b8086")
 const BS_SLIT := Color("#ffe6b8")
 const BS_BENCH := Color("#4b4d52")
 ## The walls, each point [x, z, the coping's height]: the river wall down to the terrace stair, the terrace's back
@@ -5258,9 +5257,10 @@ func _build_bulwar_syrenka(_site: Dictionary) -> void:
 			_schodki_slab(piece, -23.3 if key == "bs_m_terrace" else BS_LOW - 0.3, BS_LOW + BS_LIFT, BS_WALL, BS_FLOOR)
 	_pw_stair(own["bs_m_stair"])
 	_bs_ramp((own["bs_m_ramp"] as Dictionary)["ring"])
-	for line: Array in BS_WALLS:
-		_bs_wall(line)
+	for w in BS_WALLS.size():
+		_bs_wall(BS_WALLS[w], 0.023 * w)
 	_bs_plaza()
+	_bs_stones()
 	_bs_underpass()
 	_bs_boats()
 	_mode = M_STONE
@@ -5280,12 +5280,13 @@ func _bs_ramp(ring: PackedVector2Array) -> void:
 
 ## A concrete wall along `line` ([x, z, top] points) from under the lower floor up to its coping, 0.34 m thick,
 ## with a dark steel railing on it; the car is stopped at the drop.
-func _bs_wall(line: Array) -> void:
+func _bs_wall(line: Array, lift: float) -> void:
 	for i in line.size() - 1:
 		var a := Vector2(line[i][0], line[i][1])
 		var b := Vector2(line[i + 1][0], line[i + 1][1])
-		var ya := float(line[i][2])
-		var yb := float(line[i + 1][2])
+		# Each piece a hair over the one before: their copings overlap at the corners.
+		var ya := float(line[i][2]) + lift + 0.035 * (i % 2)
+		var yb := float(line[i + 1][2]) + lift + 0.035 * (i % 2)
 		var d := (b - a).normalized()
 		var o := Vector2(-d.y, d.x) * 0.17
 		var y0 := BS_LOW - 0.4
@@ -5307,15 +5308,15 @@ func _bs_wall(line: Array) -> void:
 			var t := float(k) / posts
 			var q := a.lerp(b, t)
 			var y := lerpf(ya, yb, t)
-			_beam(Vector3(q.x, y, q.y), Vector3(q.x, y + 0.95, q.y), 0.06, BS_RAIL, false)
+			_beam(Vector3(q.x, y - 0.06, q.y), Vector3(q.x, y + 0.95, q.y), 0.06, BS_RAIL, false)
 		for h: float in [0.5, 0.95]:
 			_beam(Vector3(a.x, ya + h, a.y), Vector3(b.x, yb + h, b.y), 0.06, BS_RAIL, false)
 		map._solid(&"landmark", [Vector3(a.x, y0, a.y), Vector3(b.x, y0, b.y), Vector3(b.x, yb + 1.0, b.y),
 				Vector3(a.x, y0, a.y), Vector3(b.x, yb + 1.0, b.y), Vector3(a.x, ya + 1.0, a.y)], _r2)
 
 
-## The plaza's dressing: the masts with their floods and hammocks, the dark U-shaped bench, the black basin under
-## the Syrenka's wall with its slanted light bars.
+## The plaza's dressing: the masts with their floods and hammocks, the dark U-shaped bench, the slanted light bars
+## set in the grey slab before the Syrenka's wall.
 func _bs_plaza() -> void:
 	var feet: Array[Vector3] = []
 	for m: Array in BS_MASTS:
@@ -5326,10 +5327,15 @@ func _bs_plaza() -> void:
 		_beam(foot, top, 0.26, BS_MAST)
 		var arm := top + Vector3(BS_W_N.x, 0.0, BS_W_N.y) * 0.9
 		_beam(top, arm, 0.12, BS_RAIL, false)
-		_prism(_square(Vector2(arm.x, arm.z), 0.3), arm.y - 0.2, arm.y + 0.05, Color("#fff0c8"), BS_RAIL, M_LAMP, M_STONE)
-	for i in feet.size():
+		_prism(_square(Vector2(arm.x, arm.z), 0.3), arm.y - 0.2, arm.y + 0.09, Color("#fff0c8") if feet.size() % 2 == 0 else Color("#b9f7c4"), BS_RAIL, M_LAMP, M_STONE)
+	# Two separate frames (masts 0-1 and 2-3), and a short arm off each of two masts another way.
+	for arm: Array in [[1, Vector2(2.6, 1.5), 3.4], [2, Vector2(-0.8, -3.2), 3.0]]:
+		var from: Vector3 = feet[arm[0]] + Vector3.UP * float(arm[2])
+		var out: Vector2 = arm[1]
+		_beam(from, from + Vector3(out.x, -0.5, out.y), 0.12, BS_MAST, false)
+	for i: int in [0, 2]:
 		var a := feet[i] + Vector3.UP * 2.3
-		var b := feet[(i + 1) % feet.size()] + Vector3.UP * 2.3
+		var b := feet[i + 1] + Vector3.UP * 2.3
 		_beam(a, b, 0.12, BS_MAST, false)
 		# Two hammocks a side: a sagging cloth on its ropes.
 		for t: float in [0.27, 0.68]:
@@ -5353,9 +5359,8 @@ func _bs_plaza() -> void:
 	_bs_stair()
 	var fwd := POWISLE_SYRENKA_FWD
 	var side := Vector2(-fwd.y, fwd.x)
-	var c := POWISLE_SYRENKA + fwd * 13.2
-	var y: float = map.terrain_height(c.x, c.y) + 0.24  # over the living street's surface
-	_cap_piece(PackedVector2Array([c - fwd * 6.6 - side * 6.4, c + fwd * 6.6 - side * 6.4, c + fwd * 6.6 + side * 6.4, c - fwd * 6.6 + side * 6.4]), y, BS_BASIN)
+	var c := POWISLE_SYRENKA + fwd * 11.5
+	var y: float = map.terrain_height(c.x, c.y) + 0.13
 	_mode = M_LAMP
 	for k in 10:
 		var q := c + fwd * (-4.8 + 3.2 * (k % 4)) + side * (-4.9 + 3.3 * float(k / 4) + 1.1 * (k % 4))
@@ -5363,6 +5368,16 @@ func _bs_plaza() -> void:
 		var w := Vector2(-e.y, e.x) * 0.14
 		_cap_piece(PackedVector2Array([q - e - w, q + e - w, q + e + w, q - e + w]), y + 0.03, BS_SLIT)
 	_mode = M_STONE
+
+
+## Pale stones along the green bank's foot, sizes and gaps from a fixed series.
+func _bs_stones() -> void:
+	for i in 78:
+		var t := (i + 0.5 * sin(i * 2.4)) / 78.0
+		var c := Vector2(664.6, -640.4).lerp(Vector2(796.0, -454.6), t) + BS_S_N * (0.45 * sin(i * 5.1) - 1.7)
+		var r := 0.45 + 0.3 * absf(sin(i * 1.7))
+		var g: float = map.terrain_height(c.x, c.y)
+		_prism(_circle(c, r, 5), g - 0.3, g + 0.22 + 0.25 * r, Color("#a8a294").darkened(0.12 * absf(sin(i * 3.3))), Color("#c4beb0"))
 
 
 ## The wide stone stair from the upper level down to the plaza, between the bridge and OSM's narrow flight 556
@@ -5447,7 +5462,7 @@ func _bs_gangway(a: Vector2, ya: float, b: Vector2, yb: float) -> void:
 	var q := Vector3(b.x, yb, b.y)
 	var o := Vector3(p.z - q.z, 0.0, q.x - p.x).normalized() * 0.7
 	_beam(p, q, 0.14, BS_RAIL, false)
-	_quad(p - o + Vector3.UP * 0.08, q - o + Vector3.UP * 0.08, q + o + Vector3.UP * 0.08, p + o + Vector3.UP * 0.08, Vector3.UP, Color("#8d9396"))
+	_quad(p - o + Vector3.UP * 0.12, q - o + Vector3.UP * 0.12, q + o + Vector3.UP * 0.12, p + o + Vector3.UP * 0.12, Vector3.UP, Color("#8d9396"))
 	for sd: float in [-1.0, 1.0]:
 		_beam(p + o * sd + Vector3.UP, q + o * sd + Vector3.UP, 0.07, Color("#d8dad8"), false)
 		for k in 4:
@@ -5466,7 +5481,7 @@ func _bs_boats() -> void:
 	_lbox(-1.4, 0.0, 7.6, 4.2, -22.0, -20.0, Color("#ffd9a0"), M_PAVILION, Color(0, 0, 0, 0))
 	for i in 3:
 		for j in 2:
-			_bs_tent(_w(-6.6 + 5.2 * i, -2.3 + 4.6 * j), BS_S_U, 2.75, -20.1, 2.6 if i == 1 else 2.0, white)
+			_bs_tent(_w(-6.2 + 5.1 * i, -2.55 + 5.1 * j), BS_S_U, 2.5, -20.1, 2.6 if i == 1 else 2.0, white)
 	_bs_gangway(Vector2(679.9, -598.3), BS_LOW + 0.1, _bs_s(29.0, 19.6), -21.9)
 	_bs_gangway(Vector2(688.4, -586.8), BS_LOW + 0.1, _bs_s(41.6, 19.6), -21.9)
 	_bs_gangway(Vector2(604.8, -698.4), -21.9, _bs_w(97.0, 11.0), -22.1)
@@ -5540,18 +5555,19 @@ func _build_bulwar_syrenka_bary(site: Dictionary) -> void:
 	for deck: Array in BS_DECKS:
 		for i in deck.size():
 			_bs_bulbs(deck[i], deck[(i + 1) % deck.size()])
-		_bs_bulbs(deck[0], deck[deck.size() / 2])
-		_bs_bulbs(deck[1], deck[deck.size() - 2])
+		_bs_bulbs(deck[0], deck[deck.size() / 2], false)
+		_bs_bulbs(deck[1], deck[deck.size() - 2], false)
 	_mode = M_STONE
 	_no_roof = false
 
 
-## A post at `a` and a sagging line of warm bulbs to `b`, 4 m up.
-func _bs_bulbs(a: Vector2, b: Vector2) -> void:
+## A post at `a` (not `post`: one stands there already) and a sagging line of warm bulbs to `b`, 4 m up.
+func _bs_bulbs(a: Vector2, b: Vector2, post := true) -> void:
 	var ga: float = map.terrain_height(a.x, a.y)
 	var gb: float = map.terrain_height(b.x, b.y)
-	_beam(Vector3(a.x, ga, a.y), Vector3(a.x, ga + 4.2, a.y), 0.1, Color("#d8d4c8"), false)
-	var n := maxi(2, roundi(a.distance_to(b) / 1.1))
+	if post:
+		_beam(Vector3(a.x, ga, a.y), Vector3(a.x, ga + 4.2, a.y), 0.1, Color("#d8d4c8"), false)
+	var n := maxi(2, roundi(a.distance_to(b) / 1.3))
 	for i in range(1, n):
 		var t := float(i) / n
 		var q := a.lerp(b, t)

@@ -5522,6 +5522,13 @@ the deck. Counts unchanged. Under it map_builder.gd SUNKEN `quay_water_0..8` (`w
 the lower quay `bella_quay_low_0..5`. water.bin, ao.bin and lights.bin re-baked (the last two were
 behind the committed map before: they change outside this place too, ao.bin by the Powiśle pass's grown trees). Guard: `check_quay_walls.gd` part 2.
 
+**The boulevard by the Syrenka (2026-12-23)**. `tools/bulwar_syrenka_ground.py` (a stamped post-pass after
+quay_water) moves the river's edge south of the water station out to the green bank's foot (orthophoto), splits
+that `shore` run into a natural and a quay (`q`) run (356 -> 357), adds 32 `areas` (plaza bands, garden paving,
+lawns; 13833 -> 13865), hides the living street and four walks over the plaza (`hide`) and one `sand` strip of stones (366 -> 367). The counts in check_map_data.py are unchanged.
+The levels are map_builder.gd SUNKEN `bs_*` and `quay_water_bs_*`. Guards: `check_map_data` "syrenka boulevard",
+`check_post_passes`, `check_quay_walls.gd`.
+
 **Powiśle ground and cycle-path piers (2026-12-11, F's reel pins)**. `tools/powisle_ground.py`
 (a stamped post-pass, `check_post_passes`) paves the ground under Most Poniatowskiego between
 the car-park lane and Kruczkowskiego with grey slabs, tones the cycle path past the saucer grey
