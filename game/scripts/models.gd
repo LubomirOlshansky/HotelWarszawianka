@@ -2015,39 +2015,105 @@ static func rain_sync(twin: MultiMeshInstance3D, src: MultiMeshInstance3D, raini
 		twin.visible = on
 
 
-## The pedestrian figure as one table (person_mesh's boxes): name, centre, size, colour, part, leg mark
-## (actor.gdshader swings marked legs), the joint it turns about, and whether the upper body carries it.
-## person_shape() poses it; walker_family() makes the walkers' dive poses from it, so a change of the
-## figure here changes every pose with it (shared with the livelier-places thread's people pilot).
+## The pedestrian figure (F 2026-12-22, livelier-places A2; the A1 pilot sheet in PR #1895) as one
+## table: name, centre, size, colour, part, UV.y mark, parent row (-1: the body), joint (in the
+## figure's rest frame), and whether only the rich figure has it. Faces -z, feet at y 0. Knees and
+## elbows (thigh/shin, upper/fore) so it can sit on a bench and hold a phone. A pose turns a row about
+## its joint and carries its children with it (person_shape), so every pose keeps every row and the
+## walkers' poses share one family mesh (walker_family, shared with the bike-riders thread).
+## UV.y marks: +1 / -1 the left / right leg (actor.gdshader swings them); LOOK + bit a row drawn only
+## for a figure whose look has that bit, NOT_LOOK + bit a row drawn only without it (person_look).
+const SKIN := Color("#d9a47b")
+const HAIR := Color("#3b2a20")
+const SHOE := Color("#24211f")
+const LOOK := 20.0
+const NOT_LOOK := 40.0
+## The looks (bits of person_look's number, actor.gdshader reads them from INSTANCE_CUSTOM.a / 16).
+const LOOK_BAG := 0
+const LOOK_PACK := 1
+const LOOK_LONG_HAIR := 2
+const LOOK_COAT := 3
+const LOOK_PHONE := 4
 const PERSON := [
-	["leg_l", Vector3(-0.11, 0.43, 0), Vector3(0.17, 0.86, 0.22), Color.WHITE, TROUSERS, -1.0, Vector3(-0.11, 0.86, 0), false],
-	["leg_r", Vector3(0.11, 0.43, 0), Vector3(0.17, 0.86, 0.22), Color.WHITE, TROUSERS, 1.0, Vector3(0.11, 0.86, 0), false],
-	["torso", Vector3(0, 1.15, 0), Vector3(0.46, 0.62, 0.28), Color.WHITE, PAINT, 0.0, Vector3(0, 0.86, 0), true],
-	["arm_l", Vector3(-0.29, 1.12, 0), Vector3(0.12, 0.56, 0.16), Color.WHITE, PAINT, 0.0, Vector3(-0.29, 1.4, 0), true],
-	["arm_r", Vector3(0.29, 1.12, 0), Vector3(0.12, 0.56, 0.16), Color.WHITE, PAINT, 0.0, Vector3(0.29, 1.4, 0), true],
-	["head", Vector3(0, 1.58, 0), Vector3(0.26, 0.26, 0.26), Color("#e2b48c"), FIXED, 0.0, Vector3(0, 1.46, 0), true],
-	["hair", Vector3(0, 1.72, 0.02), Vector3(0.28, 0.08, 0.3), Color("#4a3426"), FIXED, 0.0, Vector3(0, 1.46, 0), true],
+	["thigh_l", Vector3(-0.1, 0.655, 0), Vector3(0.17, 0.41, 0.2), Color.WHITE, TROUSERS, -1.0, -1, Vector3(-0.1, 0.86, 0), false],
+	["shin_l", Vector3(-0.1, 0.235, 0.01), Vector3(0.15, 0.43, 0.18), Color.WHITE, TROUSERS, -1.0, 0, Vector3(-0.1, 0.45, 0), false],
+	["thigh_r", Vector3(0.1, 0.655, 0), Vector3(0.17, 0.41, 0.2), Color.WHITE, TROUSERS, 1.0, -1, Vector3(0.1, 0.86, 0), false],
+	["shin_r", Vector3(0.1, 0.235, 0.01), Vector3(0.15, 0.43, 0.18), Color.WHITE, TROUSERS, 1.0, 2, Vector3(0.1, 0.45, 0), false],
+	["torso", Vector3(0, 1.14, 0), Vector3(0.46, 0.62, 0.27), Color.WHITE, PAINT, 0.0, -1, Vector3(0, 0.86, 0), false],
+	["upper_l", Vector3(-0.29, 1.27, 0), Vector3(0.12, 0.3, 0.15), Color.WHITE, PAINT, 0.0, 4, Vector3(-0.29, 1.4, 0), false],
+	["fore_l", Vector3(-0.29, 0.98, 0), Vector3(0.11, 0.3, 0.13), Color.WHITE, PAINT, 0.0, 5, Vector3(-0.29, 1.12, 0), false],
+	["upper_r", Vector3(0.29, 1.27, 0), Vector3(0.12, 0.3, 0.15), Color.WHITE, PAINT, 0.0, 4, Vector3(0.29, 1.4, 0), false],
+	["fore_r", Vector3(0.29, 0.98, 0), Vector3(0.11, 0.3, 0.13), Color.WHITE, PAINT, NOT_LOOK + LOOK_PHONE, 7, Vector3(0.29, 1.12, 0), false],
+	["head", Vector3(0, 1.6, -0.01), Vector3(0.24, 0.26, 0.25), SKIN, FIXED, 0.0, 4, Vector3(0, 1.46, 0), false],
+	["hair", Vector3(0, 1.72, 0.025), Vector3(0.27, 0.1, 0.28), HAIR, FIXED, 0.0, 9, Vector3(0, 1.46, 0), false],
+	# The looks: a tote from the right hand, a flat pack between the shoulder blades, the right
+	# forearm up at the ear (a phone; the hanging forearm folds away), long hair, a coat's skirt.
+	["bag", Vector3(0.3, 0.7, 0), Vector3(0.1, 0.34, 0.32), Color("#b8563a"), FIXED, LOOK + LOOK_BAG, 8, Vector3(0.29, 1.12, 0), false],
+	["pack", Vector3(0, 1.16, 0.2), Vector3(0.32, 0.42, 0.16), Color("#3f5f6b"), FIXED, LOOK + LOOK_PACK, 4, Vector3(0, 0.86, 0), false],
+	["phone_fore", Vector3(0.22, 1.32, -0.08), Vector3(0.11, 0.3, 0.13), Color.WHITE, PAINT, LOOK + LOOK_PHONE, 7, Vector3(0.29, 1.12, 0), false],
+	["long_hair", Vector3(0, 1.5, 0.12), Vector3(0.28, 0.36, 0.08), HAIR, FIXED, LOOK + LOOK_LONG_HAIR, 9, Vector3(0, 1.46, 0), true],
+	["coat", Vector3(0, 0.7, 0.0), Vector3(0.44, 0.34, 0.28), Color.WHITE, PAINT, LOOK + LOOK_COAT, 4, Vector3(0, 0.86, 0), true],
+	# Shoes: a dark sole and toe (rich only).
+	["shoe_l", Vector3(-0.1, 0.035, -0.04), Vector3(0.16, 0.07, 0.28), SHOE, FIXED, -1.0, 1, Vector3(-0.1, 0.45, 0), true],
+	["shoe_r", Vector3(0.1, 0.035, -0.04), Vector3(0.16, 0.07, 0.28), SHOE, FIXED, 1.0, 3, Vector3(0.1, 0.45, 0), true],
 ]
 ## Hip height (the upper body turns about it).
 const PERSON_HIP := Vector3(0, 0.86, 0)
 ## The walkers' dive poses (Astra 6.3 reactions plan 2.2, Opus review: discrete poses, no shader
-## blend): per part [x, y, z] degrees about its joint; "upper" leans the whole upper body about the
-## hip, "drop" lowers the whole figure (m). Feet stay the origin for an upright figure.
-const PERSON_LEAP := {"leg_r": Vector3(80, 0, 0), "leg_l": Vector3(-40, 0, 0), "arm_l": Vector3(40, 0, -115),
-		"arm_r": Vector3(55, 0, 100), "upper": Vector3(-25, 0, 0)}
-const PERSON_CATCH := {"leg_l": Vector3(84, 0, 6), "leg_r": Vector3(70, 0, -8), "arm_l": Vector3(-55, 0, -12),
-		"arm_r": Vector3(105, 0, 25), "upper": Vector3(8, 0, 0), "drop": 0.68}
+## blend): per row [x, y, z] degrees about its joint (children follow); "upper" leans the whole upper
+## body about the hip, "drop" lowers the whole figure (m). Feet stay the origin for an upright figure.
+const PERSON_LEAP := {"thigh_r": Vector3(80, 0, 0), "thigh_l": Vector3(-40, 0, 0), "upper_l": Vector3(40, 0, -115),
+		"upper_r": Vector3(55, 0, 100), "upper": Vector3(-25, 0, 0)}
+const PERSON_CATCH := {"thigh_l": Vector3(84, 0, 6), "thigh_r": Vector3(70, 0, -8), "upper_l": Vector3(-55, 0, -12),
+		"upper_r": Vector3(105, 0, 25), "upper": Vector3(8, 0, 0), "drop": 0.68}
+## Sitting on a seat at 0.45 m: thighs forward, shins down, hands on the knees.
+const PERSON_SIT := {"thigh_l": Vector3(90, 0, -3), "thigh_r": Vector3(90, 0, 3), "shin_l": Vector3(-90, 0, 0), "shin_r": Vector3(-90, 0, 0),
+		"upper_l": Vector3(20, 0, 0), "upper_r": Vector3(20, 0, 0), "fore_l": Vector3(50, 0, 0), "fore_r": Vector3(50, 0, 0), "drop": 0.41}
+## The A1 sheet's poses (game/tools/people_sheet.gd); looks go in the same dictionary as names.
+const PILOT_POSES := {
+	"walk": {},
+	"wait": {"upper_l": Vector3(0, 0, -5), "upper_r": Vector3(0, 0, 5), "fore_l": Vector3(25, 0, 0), "fore_r": Vector3(25, 0, 0),
+		"thigh_l": Vector3(0, 0, -4), "thigh_r": Vector3(0, 0, 4)},
+	"phone": {"phone": true, "head": Vector3(-15, 0, 0)},
+	"shopper": {"bag": true, "upper_r": Vector3(0, 0, 8)},
+	"backpack": {"pack": true, "upper_l": Vector3(-8, 0, 0), "upper_r": Vector3(-8, 0, 0), "fore_l": Vector3(35, 0, 0), "fore_r": Vector3(35, 0, 0)},
+	"sit": PERSON_SIT,
+}
+## A look row's name in a sheet pose dictionary, by bit.
+const LOOK_NAMES := ["bag", "pack", "long_hair", "coat", "phone"]
 
 
-## The figure (PERSON) in `pose` (see PERSON_LEAP) as a Shape.
-static func person_shape(pose := {}) -> Shape:
+## The figure in `pose` as a Shape. `rich` false leaves out the rich-only rows (shoes, long hair, the
+## coat). A look row is always built and marked for the shader (the game picks the look per person)
+## unless `pose` names looks (the sheet), which then folds away the rows the figure doesn't have.
+static func person_shape(pose := {}, rich := true) -> Shape:
 	var s := Shape.new()
-	var drop := Transform3D(Basis.IDENTITY, Vector3(0, -float(pose.get("drop", 0.0)), 0))
+	var root := Transform3D(Basis.IDENTITY, Vector3(0, -float(pose.get("drop", 0.0)), 0))
 	var upper := _about(PERSON_HIP, pose.get("upper", Vector3.ZERO))
+	var sheet := false
+	for n: String in LOOK_NAMES:
+		sheet = sheet or pose.has(n)
+	var xf: Array[Transform3D] = []
 	for p: Array in PERSON:
-		var x := drop * (upper if p[7] else Transform3D.IDENTITY) * _about(p[6], pose.get(p[0], Vector3.ZERO))
+		var parent: Transform3D = root if int(p[6]) < 0 else xf[int(p[6])]
+		if p[0] == "torso":
+			parent = root * upper
+		var turn: Variant = pose.get(p[0], Vector3.ZERO)
+		var x := parent * _about(p[7], turn if turn is Vector3 else Vector3.ZERO)
+		xf.append(x)
+		if p[8] and not rich:
+			continue
+		var mark: float = p[5]
+		var shown := true
+		if sheet and mark > LOOK - 0.5:
+			var bit := int(roundf(mark - (NOT_LOOK if mark > NOT_LOOK - 0.5 else LOOK)))
+			shown = bool(pose.get(LOOK_NAMES[bit], false)) == (mark < NOT_LOOK - 0.5)
+			mark = 0.0
 		s.xform = x
-		s.box(p[1], p[2], fin(p[3], p[4], p[5]), true)
+		if not shown:
+			s.hide(p[1])
+		s.box(p[1], p[2], fin(p[3], p[4], mark))
+		s.show()
 	s.xform = Transform3D.IDENTITY
 	return s
 
@@ -2060,6 +2126,27 @@ static func _about(at: Vector3, deg: Vector3) -> Transform3D:
 	return Transform3D(Basis.IDENTITY, at) * Transform3D(b, Vector3.ZERO) * Transform3D(Basis.IDENTITY, -at)
 
 
+## A person's look as the number actor.gdshader reads (INSTANCE_CUSTOM.a's 16s): one per person,
+## from `key` alone (no shared RNG drawn), so a person keeps his look and the walkers' draws stay
+## as they were. About 15 % carry a tote, 12 % a pack, 10 % are on the phone, 35 % have long hair,
+## 30 % (55 % in winter) wear a coat.
+static func person_look(key: int, winter := false) -> int:
+	var h := hash(key * 2654435761 + 97)
+	var bag := h % 100
+	var look := 0
+	if bag < 15:
+		look |= 1 << LOOK_BAG
+	elif bag < 27:
+		look |= 1 << LOOK_PACK
+	if (h / 100) % 100 < 10:
+		look |= 1 << LOOK_PHONE
+	if (h / 10000) % 100 < 35:
+		look |= 1 << LOOK_LONG_HAIR
+	if (h / 1000000) % 100 < (55 if winter else 30):
+		look |= 1 << LOOK_COAT
+	return look
+
+
 ## The walkers' mesh (pedestrians.gd): a family of the figure walking (shapes 0 and 1: a walker's
 ## own alpha 0..1 rounds to either), leaping and catching his fall (shapes 2, 3; pedestrians.gd
 ## pose_alpha picks them during a dive). The same look as person_mesh by construction.
@@ -2067,16 +2154,19 @@ static func walker_family() -> ArrayMesh:
 	return family([person_shape(), person_shape(), person_shape(PERSON_LEAP), person_shape(PERSON_CATCH)])
 
 
+## Everyone else's figure (crowds, stops, trains, clubs...): the same figure standing; its looks
+## follow the instance's alpha like the walkers' (none below 16).
 static func person_mesh() -> ArrayMesh:
-	var st := _begin()
-	for side in [-1.0, 1.0]:
-		box(st, Vector3(0.11 * side, 0.43, 0), Vector3(0.17, 0.86, 0.22), Color.WHITE, TROUSERS, side)
-	box(st, Vector3(0, 1.15, 0), Vector3(0.46, 0.62, 0.28), Color.WHITE, PAINT)
-	for side in [-1.0, 1.0]:
-		box(st, Vector3(0.29 * side, 1.12, 0), Vector3(0.12, 0.56, 0.16), Color.WHITE, PAINT)
-	box(st, Vector3(0, 1.58, 0), Vector3(0.26, 0.26, 0.26), Color("#e2b48c"))
-	box(st, Vector3(0, 1.72, 0.02), Vector3(0.28, 0.08, 0.3), Color("#4a3426"))
-	return st.commit()
+	return person_shape().mesh()
+
+
+## The A1 sheet's figure: simple or rich in a PILOT_POSES pose (looks folded as the pose says).
+static func person_v2(rich: bool, pose := {}) -> ArrayMesh:
+	var p := pose.duplicate()
+	for n: String in LOOK_NAMES:
+		if not p.has(n):
+			p[n] = false
+	return person_shape(p, rich).mesh()
 
 
 # --- C1b v2: the sculpted shop cars (F 2026-11-27: "boring; model them like the real cars, the way
