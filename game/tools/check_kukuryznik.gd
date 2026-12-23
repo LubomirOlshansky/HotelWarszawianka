@@ -189,7 +189,7 @@ func _check_rules() -> void:
 		_expect(own <= 1, "a walking walker (alpha %.2f) shows dive shape %d" % [tr, own])
 	# A walker's look (F 2026-12-22, the alpha's 16s) survives his dive and his walk back, and the
 	# shader's family pick and leg-swing test (alpha mod 16 < 2) still see his own alpha under it.
-	for look: int in [0, 1, 18, 31]:
+	for look: int in [0, 1, 18, 31, 1023]:
 		for tr: float in [0.0, 0.49, 0.5, 0.99]:
 			var walking: float = tr + 16.0 * look
 			var dived := Pedestrians.pose_alpha(walking, 2)
@@ -198,13 +198,14 @@ func _check_rules() -> void:
 					and absf(Pedestrians.walk_alpha(dived) - walking) < 0.0001 and fposmod(walking, 16.0) < 2.0,
 					"look %d trousers %.2f: dive alpha %.3f, back %.3f" % [look, tr, dived, Pedestrians.walk_alpha(dived)])
 	# Looks: every bit drawn by some people and not all, from the key alone.
-	var seen := [0, 0, 0, 0, 0]
+	var seen: Array[int] = []
+	seen.resize(Models.LOOKS)
 	for key in 1000:
 		var lk := Models.person_look(key)
-		_expect(Models.person_look(key) == lk and lk < 32, "person_look(%d) is not one 5-bit look" % key)
-		for bit in 5:
+		_expect(Models.person_look(key) == lk and lk < 1 << Models.LOOKS, "person_look(%d) is over its bits" % key)
+		for bit in Models.LOOKS:
 			seen[bit] += (lk >> bit) & 1
-	for bit in 5:
+	for bit in Models.LOOKS:
 		_expect(seen[bit] > 30 and seen[bit] < 700, "look bit %d on %d of 1000 people" % [bit, seen[bit]])
 	# The figure's look rows are marked for the shader (20 + bit, the hanging forearm 40 + phone).
 	var marks := {}

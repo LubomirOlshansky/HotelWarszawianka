@@ -114,7 +114,7 @@ func _figure(name: String, after: bool, p: Vector3, yaw: float, k := 0) -> void:
 		var colour: Color = [CORAL, BLUE, GOLD, Color("#6f7f5a")][k]
 		var a := float(k)
 		if name == "walker":
-			a = [0.1, 1.0, 0.6, 0.3][k] + 16.0 * ([8, 1, 2 | 4, 16 | 4][k] as int) + (RiderModels.STILL if after else 0.0)
+			a = [0.1, 1.0, 0.6, 0.3][k] + 16.0 * ([8 | 512, 1 | 64, 2 | 4 | 256, 16 | 32][k] as int) + (RiderModels.STILL if after else 0.0)
 		var box: ArrayMesh = Models.walker_family() if name in ["walker", "poses"] else Props.pedzik_rider() if name == "courier" else CityLife.kukuryznik_mesh()
 		_add(_mesh(name) if after else box, RiderModels.material() if after and name == "walker" else Models.material(), p, yaw, Color.WHITE if name == "courier" else colour, a)
 		return
@@ -124,12 +124,12 @@ func _figure(name: String, after: bool, p: Vector3, yaw: float, k := 0) -> void:
 		if name == "thrown":
 			p.y += 0.95
 			paints = BikeRiders.SUIT
-		_add(_mesh(name) if after else lean, Models.material(), p, yaw, paints[k], float(k))
+		_add(_mesh(name) if after else lean, Models.material(), p, yaw, paints[k], float(k | [0, 16 << 6, 16 << 7, MotoModels.COAT_BIT | 16 << 6][k] if after else k))
 		return
 	var paint: Color = {"runner": CORAL, "roadie": GOLD, "city": BLUE, "roller": BLUE}[name]
 	if after:
 		var looks: Array = {"runner": [BIB, RiderModels.runner_look(3), RiderModels.runner_look(8), 6], "roadie": [2, 1, 6, 0],
-				"city": [2 | 16, 4, 1 | 2, 2 | 8], "roller": [1, 2, 4, 8]}[name]
+				"city": [2 | 16 | 64, 4 | 32, 512 | 256 | 128, 2 | 8], "roller": [1 | 16 | 32, 2 | 64 | 128, 4, 8 | 256]}[name]
 		var mesh: ArrayMesh = _mesh(name)
 		_add(mesh, RiderModels.material(), p, yaw, paint, RiderModels.alpha(looks[k % 4], true))
 	else:

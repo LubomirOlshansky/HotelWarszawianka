@@ -55,7 +55,7 @@ static func person_mesh() -> ArrayMesh:
 
 
 static func person_shapes() -> Array:
-	return [_shape(Pose.STAND), _shape(Pose.CHAIR)]
+	return [_shape(Pose.STAND, 0, false), _shape(Pose.CHAIR, 0, false)]
 
 
 ## A copy of `from` (one of the game's materials on actor.gdshader) that seats the sitters.
@@ -71,14 +71,14 @@ static func person_material(from: ShaderMaterial) -> ShaderMaterial:
 	return m
 
 
-static func _shape(pose: int, k := 0) -> Models.Shape:
+static func _shape(pose: int, k := 0, extras := true) -> Models.Shape:
 	var b := Body.new()
-	_person(b, pose, k)
+	_person(b, pose, k, extras)
 	return b.s
 
 
 ## A person in `pose` (key `k` of the walk).
-static func _person(b: Body, pose: int, k: int) -> void:
+static func _person(b: Body, pose: int, k: int, extras := true) -> void:
 	var paint := Models.fin(Color.WHITE, Models.PAINT)
 	var phase := TAU * k / 4.0
 	var hips := Vector3(0, 0.975, 0)
@@ -151,17 +151,32 @@ static func _person(b: Body, pose: int, k: int) -> void:
 	var tote := Models.fin(Color("#b8563a"), Models.FIXED, Models.LOOK + Models.LOOK_BAG)
 	var grip: Vector3 = hands[0] + Vector3(0.0, -0.06, 0.0)
 	b.prism(Transform3D(Basis.IDENTITY, grip + Vector3(0.015, -0.36, 0)), [[0.0, 0.0, 0.0], [0.0, 0.06, 0.15], [0.32, 0.045, 0.17], [0.34, 0.0, 0.0]], tote)
-	var pack := Models.fin(Color("#3f5f6b"), Models.FIXED, Models.LOOK + Models.LOOK_PACK)
-	b.prism(chest * Transform3D(Basis.IDENTITY, Vector3(0, 0.05, 0.2)), [[0.0, 0.0, 0.0], [0.0, 0.17, 0.09, 0.01], [0.3, 0.16, 0.085], [0.42, 0.1, 0.05, -0.02], [0.42, 0.0, 0.0, -0.02]], pack)
+	RiderModels._pack(b, chest, Models.fin(Color("#3f5f6b"), Models.FIXED, Models.LOOK + Models.LOOK_PACK))
 	# Long hair down the back.
 	var hair := Models.fin(RiderModels.BROWN, Models.FIXED, Models.LOOK + Models.LOOK_LONG_HAIR)
 	b.prism(top * Transform3D(Basis(Vector3.RIGHT, 0.12), Vector3(0, -0.05, 0.08)), [[0.0, 0.0, 0.0], [0.0, 0.075, 0.035], [0.27, 0.1, 0.055]], hair)
+	if extras:
+		_extras(b, chest, top)
 	# A coat's skirt to the knees; over the lap it is only a hem.
 	var coat := Models.fin(Color.WHITE, Models.PAINT, Models.LOOK + Models.LOOK_COAT)
 	var low := pose == Pose.STAND or pose == Pose.WALK
 	var drop := 0.4 if low else 0.1
 	var swing: float = [0.1, 0.03, 0.1, 0.03][k] if pose == Pose.WALK else 0.0
 	b.prism(Transform3D(Basis.IDENTITY, hips), [[-drop, 0.0, 0.0], [-drop, 0.24, 0.18 + swing], [0.06, 0.216, 0.17]], coat, 0.3)
+
+
+## What only walkers wear: fair hair, a cap or a beanie, a scarf (models.gd person_look; a crowd has no looks).
+static func _extras(b: Body, chest: Transform3D, top: Transform3D) -> void:
+	var blond := Models.fin(RiderModels.BLOND, Models.FIXED, Models.LOOK + Models.LOOK_FAIR_LONG)
+	b.prism(top * Transform3D(Basis(Vector3.RIGHT, 0.12), Vector3(0, -0.055, 0.082)), [[0.0, 0.0, 0.0], [0.0, 0.082, 0.042], [0.27, 0.107, 0.062]], blond)
+	RiderModels._hair(b, RiderModels.over(top, 0.0), blond)
+	RiderModels._hair(b, RiderModels.over(top, 0.0), Models.fin(RiderModels.BLOND, Models.FIXED, Models.LOOK + Models.LOOK_FAIR))
+	RiderModels._cap(b, RiderModels.over(top, 0.0), Models.fin(RiderModels.DENIM, Models.FIXED, Models.LOOK + Models.LOOK_CAP))
+	RiderModels._beanie(b, RiderModels.over(top, 0.0), Models.fin(RiderModels.MUSTARD, Models.FIXED, Models.LOOK + Models.LOOK_BEANIE))
+	# A scarf, one end down the front.
+	var scarf := Models.fin(RiderModels.CORAL, Models.FIXED, Models.LOOK + Models.LOOK_SCARF)
+	b.prism(chest, [[0.45, 0.0, 0.0], [0.45, 0.15, 0.13], [0.56, 0.11, 0.105], [0.56, 0.0, 0.0]], scarf, 0.3)
+	b.block(chest, Vector3(0.07, 0.34, -0.15), Vector3(0.08, 0.26, 0.03), scarf)
 
 
 # --- the Pędzik courier ------------------------------------------------------------------------

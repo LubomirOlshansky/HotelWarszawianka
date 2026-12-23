@@ -13,6 +13,8 @@ extends Node3D
 ## No reward for it (the fun-drives tone rule): the bump is the joke.
 
 const Models := preload("res://scripts/models.gd")
+const MotoModels := preload("res://scripts/moto_models.gd")
+const FigureDetail := preload("res://scripts/figure_detail.gd")
 const InstanceBuffers := preload("res://scripts/instance_buffers.gd")
 const Access := preload("res://scripts/access.gd")
 
@@ -138,6 +140,8 @@ signal bike_cleared(id: int)
 
 class Crash:
 	var on := false
+	## The rider's helmet and jacket (moto_models.gd rider_bits).
+	var looks := 0
 	var shape := 0
 	var paint := Color.WHITE
 	var t := 0.0
@@ -301,8 +305,8 @@ func busy() -> bool:
 
 ## The player's car (going `car_v`) hit bike `shape` in `paint` at ground point `at`, facing `yaw`,
 ## going `bike_v`; `closing` is the speed they met at (m/s). The rider is thrown away from the car's
-## centre `car_at`.
-func throw(shape: int, paint: Color, at: Vector3, yaw: float, bike_v: Vector3, car_v: Vector3, car_at: Vector3, closing: float) -> void:
+## centre `car_at`. `looks`: his helmet and jacket (moto_models.gd rider_bits).
+func throw(shape: int, paint: Color, at: Vector3, yaw: float, bike_v: Vector3, car_v: Vector3, car_at: Vector3, closing: float, looks := 0) -> void:
 	var c := _free_crash()
 	if c.on and c.b_down:
 		bike_cleared.emit(crashes.find(c))  # the oldest crash taken over: its wreck leaves the lane
@@ -310,6 +314,7 @@ func throw(shape: int, paint: Color, at: Vector3, yaw: float, bike_v: Vector3, c
 	c.on = true
 	c.shape = shape
 	c.paint = paint
+	c.looks = looks
 	c.t = 0.0
 	c.ground = at.y
 	c.b_ground = at.y
@@ -677,7 +682,10 @@ func _put_bike(c: Crash, i: int) -> void:
 
 
 func _put_rider(c: Crash, i: int) -> void:
-	put(_rider_buf, i, c.r_basis, c.rp, c.paint if c.shape == SCIGACZ else SUIT[c.shape], c.pose)
+	var suit: Color = c.paint if c.shape == SCIGACZ else SUIT[c.shape]
+	if c.looks & MotoModels.COAT_BIT and c.shape != DOSTAWA and FigureDetail.is_fine(_rider_mm):
+		suit = MotoModels.COAT
+	put(_rider_buf, i, c.r_basis, c.rp, suit, c.pose | c.looks)
 
 
 ## One instance into `buf` at `i`: the basis's columns in the rows, its paint, its shape.

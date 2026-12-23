@@ -3702,7 +3702,7 @@ func _write_scooters() -> void:
 		var q := f[0] as Vector2
 		# a skater carries his board's lift off the plaza's paving (never on the footbridge's deck)
 		var at := Vector3(q.x, _ground(q) + float(f[4]) if f.size() > 4 else _life_y(q), q.y)
-		put(_scoot_buf, i, at, float(f[1]), Vector3.ONE, f[3] as Color, RiderModels.roller_alpha(int(f[2])))
+		put(_scoot_buf, i, at, float(f[1]), Vector3.ONE, f[3] as Color, RiderModels.roller_alpha(int(f[2]), (f[3] as Color).to_rgba32()))
 		box = AABB(at, Vector3.ZERO) if i == 0 else box.expand(at)
 	_scoot_mm.visible_instance_count = n
 	if n > 0:

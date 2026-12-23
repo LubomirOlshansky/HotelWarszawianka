@@ -24,15 +24,20 @@ const STILL := 4.0
 
 ## Look bits (actor.gdshader: UV.y 20 + bit is drawn with it, 40 + bit without).
 enum Run { CAP, PONY, TIGHTS, FAIR, BIB, SHADES, VEST, LONG, BAND, TEAL }
-enum Ride { AERO, SHADES, FAIR, BAND, LONG }
-enum City { PARKED, STEP, CARGO, PONY, HELMET }
+enum Ride { AERO, SHADES, FAIR, BAND, LONG, DARK }
+enum City { PARKED, STEP, CARGO, PONY, HELMET, BEANIE, COAT, PACK, RED, FAIR }
 enum Roll { SCOOTER, BLADER, CYCLIST, SKATER }
+## A roller's extras, over those four bits: each belongs to one of them (`roller_alpha`).
+enum Extra { SCOOTER_RED = 4, SCOOTER_PACK, BLADER_RED, BLADER_PONY, SKATER_BEANIE }
 
 const SKIN := Color("#d9a47b")
 const BROWN := Color("#3b2a20")
 const BLOND := Color("#b98a4e")
 const INK := Color("#17181c")
 const WHITE := Color("#f2efe8")
+const CORAL := Color("#e2553d")
+const MUSTARD := Color("#d9a52e")
+const DENIM := Color("#3f5f8a")
 const STEEL := Color("#aeb3b9")
 const TYRE := Color("#1b1b1e")
 const THIGH := 0.43
@@ -144,23 +149,31 @@ static func city_alpha(shape: int, key: int, still: bool) -> float:
 		return alpha(1 << City.PARKED | 1 << City.STEP, true) + shape
 	var h := hash(key * 7919 + 5)
 	var look := [0, 1 << City.STEP, 1 << City.CARGO][shape] as int
-	if h % 100 < 45:
-		look |= 1 << City.PONY
-	if (h / 100) % 100 < 35:
-		look |= 1 << City.HELMET
+	# A helmet, a beanie or a bare head; brown or fair; a coat or a pack; a commuter's bike red or green.
+	look |= [1 << City.HELMET, 1 << City.HELMET, 1 << City.BEANIE, 0, 0, 0][h % 6] as int
+	look |= [1 << City.PONY, 1 << City.PONY, 1 << City.FAIR, 0][(h / 100) % 4] as int
+	look |= [1 << City.COAT, 1 << City.PACK, 0][(h / 10000) % 3] as int
+	if shape == 0 and (h / 1000000) % 2 == 0:
+		look |= 1 << City.RED
 	return alpha(look, still) + shape
 
 
-## A roller's alpha, `shape` city_life.gd `scooter_mesh`'s (a Roll).
-static func roller_alpha(shape: int) -> float:
-	return alpha(1 << shape) + shape
+## A roller's alpha, `shape` city_life.gd `scooter_mesh`'s (a Roll), `key` his own number.
+static func roller_alpha(shape: int, key: int) -> float:
+	var h := hash(key * 7919 + 23)
+	var look := 1 << shape
+	match shape:
+		Roll.SCOOTER: look |= int(h % 2 == 0) << Extra.SCOOTER_RED | int((h / 100) % 2 == 0) << Extra.SCOOTER_PACK
+		Roll.BLADER: look |= int(h % 2 == 0) << Extra.BLADER_RED | int((h / 100) % 2 == 0) << Extra.BLADER_PONY
+		Roll.SKATER: look |= int(h % 2 == 0) << Extra.SKATER_BEANIE
+	return alpha(look) + shape
 
 
 ## A road rider's look: `aero` the time-trial bike and helmet.
 static func roadie_look(key: int, aero: bool) -> int:
 	var h := hash(key * 7919 + 11)
 	return int(aero) << Ride.AERO | int(h % 100 < 60) << Ride.SHADES | int((h / 100) % 100 < 35) << Ride.FAIR \
-			| int((h / 10000) % 100 < 45) << Ride.BAND | int((h / 1000000) % 100 < 40) << Ride.LONG
+			| int((h / 10000) % 100 < 45) << Ride.BAND | int((h / 1000000) % 100 < 40) << Ride.LONG | int((h / 1000) % 100 < 45) << Ride.DARK
 
 
 ## Solids into a models.gd Shape, flat-shaded.
@@ -343,7 +356,8 @@ static func _arm(b: Body, sh: Vector3, el: Vector3, wr: Vector3, sleeve: Array, 
 	xf = Body.along(el, wr)
 	var w := (0.05 if long else 0.042) * fat
 	b.prism(xf, [[-0.03, w, w * 1.05], [l, w * 0.84, w * 0.9]], sleeve if long else skin)
-	b.prism(xf, [[l - 0.02, 0.036, 0.048], [l + 0.09, 0.034, 0.044], [l + 0.09, 0.0, 0.0]], glove)
+	if not glove.is_empty():
+		b.prism(xf, [[l - 0.02, 0.036, 0.048], [l + 0.09, 0.034, 0.044], [l + 0.09, 0.0, 0.0]], glove)
 
 
 ## A long sleeve over a bare arm, elbow to wrist and shoulder to elbow.
@@ -369,6 +383,27 @@ static func _head(b: Body, xf: Transform3D, skin: Array) -> void:
 ## A block of hair over the skull, lower behind.
 static func _hair(b: Body, xf: Transform3D, f: Array) -> void:
 	b.prism(xf * Transform3D(Basis(Vector3.RIGHT, 0.3), Vector3(0, 0.205, 0.008)), [[-0.03, 0.0, 0.0], [-0.03, 0.1, 0.116], [0.055, 0.1, 0.114], [0.105, 0.074, 0.088], [0.105, 0.0, 0.0]], f, 0.3)
+
+
+## A knitted hat, a rolled edge round it.
+static func _beanie(b: Body, xf: Transform3D, f: Array) -> void:
+	b.prism(xf * Transform3D(Basis(Vector3.RIGHT, 0.12), Vector3(0, 0.2, 0.006)), [[-0.02, 0.0, 0.0], [-0.02, 0.108, 0.124], [0.04, 0.11, 0.126], [0.12, 0.094, 0.108], [0.175, 0.045, 0.055], [0.175, 0.0, 0.0]], f, 0.3)
+
+
+## A cap, its peak forward.
+static func _cap(b: Body, xf: Transform3D, f: Array) -> void:
+	_dome(b, xf * Transform3D(Basis(Vector3.RIGHT, 0.1), Vector3(0, 0.215, 0.004)), f)
+	b.block(xf * Transform3D(Basis(Vector3.RIGHT, -0.12), Vector3(0, 0.22, -0.16)), Vector3.ZERO, Vector3(0.15, 0.02, 0.12), f)
+
+
+## A pack on the back of the chest.
+static func _pack(b: Body, chest: Transform3D, f: Array) -> void:
+	b.prism(chest * Transform3D(Basis.IDENTITY, Vector3(0, 0.05, 0.2)), [[0.0, 0.0, 0.0], [0.0, 0.17, 0.09, 0.01], [0.3, 0.16, 0.085], [0.42, 0.1, 0.05, -0.02], [0.42, 0.0, 0.0, -0.02]], f)
+
+
+## A place on the skull `y` up, a little larger: a second colour drawn over the first.
+static func over(xf: Transform3D, y: float) -> Transform3D:
+	return xf * Transform3D(Basis.from_scale(Vector3.ONE * 1.05), Vector3(0, y - 0.004, 0.004))
 
 
 static func _pony(b: Body, xf: Transform3D, f: Array, swing: float) -> void:
@@ -435,9 +470,7 @@ static func _runner(b: Body, k: int) -> void:
 	_hair(b, top * Transform3D(Basis.from_scale(Vector3.ONE * 1.004), Vector3.ZERO), _look(BLOND, Run.FAIR))
 	_pony(b, top, _look(BROWN, Run.PONY), sin(phase))
 	_shades(b, top, _look(INK, Run.SHADES))
-	# The cap, its peak forward.
-	_dome(b, top * Transform3D(Basis(Vector3.RIGHT, 0.1), Vector3(0, 0.215, 0.004)), _look(WHITE, Run.CAP))
-	b.block(top * Transform3D(Basis(Vector3.RIGHT, -0.12), Vector3(0, 0.22, -0.16)), Vector3.ZERO, Vector3(0.15, 0.02, 0.12), _look(WHITE, Run.CAP))
+	_cap(b, top, _look(WHITE, Run.CAP))
 
 
 # --- the bicycles ------------------------------------------------------------------------------
@@ -547,6 +580,7 @@ static func _roadie(b: Body, k: int) -> void:
 	_hair(b, top, _look(BLOND, Ride.FAIR))
 	_shades(b, top, _look(INK, Ride.SHADES))
 	_helmet(b, top, Ride.AERO)
+	_dome(b, over(top, 0.215), _look(INK, Ride.DARK))
 
 
 ## A helmet's shell on the skull.
@@ -585,6 +619,9 @@ static func _city(b: Body, k: int) -> void:
 	b.pipe([Vector3(0, 0.78, -0.4), Vector3(0, 0.42, -0.16), bb], 0.052, cream)
 	b.tube(Vector3(0, 0.81, -0.385), lug + Vector3(0, 0.03, 0.01), 0.032, green)
 	b.tube(Vector3(0, 0.74, -0.41), bb, 0.04, green)
+	var red := _look(Color("#c23b2e"), City.RED)
+	b.tube(Vector3(0, 0.81, -0.385), lug + Vector3(0, 0.03, 0.01), 0.037, red)
+	b.tube(Vector3(0, 0.74, -0.41), bb, 0.045, red)
 	b.tube(low, Vector3(0, 1.04, -0.4), 0.034, dark)
 	b.tube(bb, seat, 0.032, dark)
 	for x: float in [-1.0, 1.0]:
@@ -615,7 +652,12 @@ static func _city(b: Body, k: int) -> void:
 	var top := skull(head)
 	_hair(b, top, _look(BROWN, City.PARKED, false))
 	_pony(b, top, _look(BROWN, City.PONY), sin(turn) * 0.4)
+	_hair(b, over(top, 0.0), _look(BLOND, City.FAIR))
 	_dome(b, top * Transform3D(Basis.IDENTITY, Vector3(0, 0.215, 0.004)), _look(Color("#e8c33a"), City.HELMET))
+	_beanie(b, top, _look(CORAL, City.BEANIE))
+	_pack(b, chest, _look(Color("#2f7f78"), City.PACK))
+	# A coat's skirt over the saddle.
+	b.prism(chest, [[-0.26, 0.0, 0.0], [-0.26, 0.235, 0.21, 0.04], [0.0, 0.2, 0.155]], _look(Color.WHITE, City.COAT, true, Models.PAINT), 0.3)
 
 
 ## The cargo bike's front: a small wheel far ahead, the long beam to it, a wooden box and the child in it.
@@ -664,7 +706,7 @@ static func _roller(b: Body, k: int) -> void:
 	b.block(id, Vector3(0, 0.96, -0.465), Vector3(0.05, 0.05, 0.03), Models.fin(WHITE))
 	var dip := 0.012 * cos(a)
 	_upright(b, Vector3(0, 1.075 + dip, 0.06), Vector3.ZERO, -7.0, [Vector3(0.055, 0.285, -0.06), Vector3(-0.055, 0.285, 0.26)],
-			[Vector3(0.21, 1.14, -0.37), Vector3(-0.21, 1.14, -0.37)], Vector3(0, 0, -1), Color("#2d3442"), Color("#f2efe8"), true)
+			[Vector3(0.21, 1.14, -0.37), Vector3(-0.21, 1.14, -0.37)], Vector3(0, 0, -1), Color("#2d3442"), Color("#f2efe8"), true, 0.0, Extra.SCOOTER_RED, Extra.SCOOTER_PACK)
 	# The rollerblader: a long push out to the side and back, the arms across it.
 	b.only = Models.LOOK + Roll.BLADER
 	var feet: Array = []
@@ -675,7 +717,7 @@ static func _roller(b: Body, k: int) -> void:
 		var push := 0.5 + 0.5 * cos(q)
 		feet.append(Vector3(side * (0.07 + 0.2 * push), 0.185 + 0.05 * maxf(-sin(q), 0.0), -0.12 + 0.42 * push))
 		hands.append(Vector3(side * 0.3 - 0.12 * cos(q) * side, 0.96, -0.12 + 0.34 * -cos(q)))
-	_upright(b, Vector3(-0.05 * cos(a), 0.9, 0.12), Vector3(0, 0.12 * cos(a), 0), -30.0, feet, hands, Vector3(0, 0, -1), INK, Color("#e8e4da"), false)
+	_upright(b, Vector3(-0.05 * cos(a), 0.9, 0.12), Vector3(0, 0.12 * cos(a), 0), -30.0, feet, hands, Vector3(0, 0, -1), INK, Color("#e8e4da"), false, 0.0, Extra.BLADER_RED, -1, Extra.BLADER_PONY)
 	for f: Vector3 in feet:
 		b.block(Transform3D(Basis.IDENTITY, f), Vector3(0, -0.125, -0.03), Vector3(0.022, 0.035, 0.24), steel)
 		for z: float in [-0.12, 0.06]:
@@ -693,7 +735,7 @@ static func _roller(b: Body, k: int) -> void:
 	b.root = Transform3D(Basis(Vector3.UP, -PI * 0.5), Vector3.ZERO)
 	var pump := 0.03 * cos(a)
 	_upright(b, Vector3(0, 0.89 + pump, 0.08), Vector3(0, 0.25, 0), -16.0, [Vector3(0.2, 0.215, 0.05), Vector3(-0.22, 0.215, 0.05)],
-			[Vector3(0.52, 1.12 - pump, -0.12), Vector3(-0.5, 1.2 + pump, -0.05)], Vector3(0, 0, -1), Color("#5b5a4a"), Color("#c43a32"), false, 65.0)
+			[Vector3(0.52, 1.12 - pump, -0.12), Vector3(-0.5, 1.2 + pump, -0.05)], Vector3(0, 0, -1), Color("#5b5a4a"), Color("#c43a32"), false, 65.0, -1, -1, -1, Extra.SKATER_BEANIE)
 	b.root = Transform3D.IDENTITY
 	b.only = -1.0
 
@@ -701,12 +743,21 @@ static func _roller(b: Body, k: int) -> void:
 ## A standing figure by its hips, its feet and its hands (right, then left): `turn` and `lean` (degrees)
 ## of the upper body, `knees` the way the knees bend, `look` how far the head turns to its left (degrees).
 static func _upright(b: Body, hips: Vector3, turn: Vector3, lean: float, feet: Array, hands: Array, knees: Vector3, trousers: Color, shoes: Color,
-		helmet: bool, look := 0.0) -> void:
+		helmet: bool, look := 0.0, red := -1, pack := -1, pony := -1, beanie := -1) -> void:
 	_legs(b, hips, turn, feet, knees, Models.fin(trousers), Models.fin(shoes))
-	var top := _torso(b, hips, turn, lean, hands, Models.fin(Color.WHITE, Models.PAINT), look)[1] as Transform3D
+	var body := _torso(b, hips, turn, lean, hands, Models.fin(Color.WHITE, Models.PAINT), look)
+	var top: Transform3D = body[1]
 	_hair(b, top, Models.fin(BROWN))
 	if helmet:
 		_dome(b, top * Transform3D(Basis.IDENTITY, Vector3(0, 0.215, 0.004)), Models.fin(WHITE))
+	# The extras some of them have: a coral helmet, a pack, a pony tail, a beanie.
+	var whose := b.only
+	for q: Array in [[red, _dome.bind(Models.fin(CORAL)), over(top, 0.215)], [pack, _pack.bind(Models.fin(MUSTARD)), body[0]],
+			[pony, _pony.bind(Models.fin(BROWN), 0.0), top], [beanie, _beanie.bind(Models.fin(MUSTARD)), top]]:
+		if int(q[0]) >= 0:
+			b.only = Models.LOOK + int(q[0])
+			(q[1] as Callable).call(b, q[2])
+	b.only = whose
 
 
 static func _pelvis(b: Body, at: Transform3D, f: Array) -> void:

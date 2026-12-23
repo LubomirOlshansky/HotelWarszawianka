@@ -3046,6 +3046,13 @@ const LOOK_PACK := 1
 const LOOK_LONG_HAIR := 2
 const LOOK_COAT := 3
 const LOOK_PHONE := 4
+## These only people_models.gd's figure has (High up); the box one passes them by.
+const LOOK_CAP := 5
+const LOOK_BEANIE := 6
+const LOOK_FAIR := 7
+const LOOK_FAIR_LONG := 8
+const LOOK_SCARF := 9
+const LOOKS := 10
 const PERSON := [
 	["thigh_l", Vector3(-0.1, 0.655, 0), Vector3(0.17, 0.41, 0.2), Color.WHITE, TROUSERS, -1.0, -1, Vector3(-0.1, 0.86, 0), false],
 	["shin_l", Vector3(-0.1, 0.235, 0.01), Vector3(0.15, 0.43, 0.18), Color.WHITE, TROUSERS, -1.0, 0, Vector3(-0.1, 0.45, 0), false],
@@ -3141,7 +3148,7 @@ static func _about(at: Vector3, deg: Vector3) -> Transform3D:
 ## A person's look as the number actor.gdshader reads (INSTANCE_CUSTOM.a's 16s): one per person,
 ## from `key` alone (no shared RNG drawn), so a person keeps his look and the walkers' draws stay
 ## as they were. About 15 % carry a tote, 12 % a pack, 10 % are on the phone, 35 % have long hair,
-## 30 % (55 % in winter) wear a coat.
+## 30 % (55 % in winter) wear a coat; caps, beanies, fair hair and scarves come on top.
 static func person_look(key: int, winter := false) -> int:
 	var h := hash(key * 2654435761 + 97)
 	var bag := h % 100
@@ -3156,6 +3163,16 @@ static func person_look(key: int, winter := false) -> int:
 		look |= 1 << LOOK_LONG_HAIR
 	if (h / 1000000) % 100 < (55 if winter else 30):
 		look |= 1 << LOOK_COAT
+	# On the head, the hair's colour and round the neck: a second number, so the five above stay as they were.
+	h = hash(key * 104729 + 41)
+	if h % 100 < 14:
+		look |= 1 << LOOK_CAP
+	elif h % 100 < (45 if winter else 26):
+		look |= 1 << LOOK_BEANIE
+	if (h / 100) % 100 < 35:
+		look |= 1 << (LOOK_FAIR_LONG if look & 1 << LOOK_LONG_HAIR else LOOK_FAIR)
+	if (h / 10000) % 100 < (45 if winter else 18):
+		look |= 1 << LOOK_SCARF
 	return look
 
 
