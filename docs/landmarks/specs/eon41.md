@@ -62,6 +62,7 @@ Profile: office_rows
 | element | where | colour | hours | kit call |
 | --- | --- | --- | --- | --- |
 | letters | corner block's roof | red | dusk to dawn | signs, ELEKTRON |
+| stairwells | the glass-block stair tower on Tamka | warm white | dusk to dawn | M_PAVILION (a guess: stairs stay lit) |
 
 By day and in rain: the tower mirrors the sky; the plinth goes nearly black in rain.
 

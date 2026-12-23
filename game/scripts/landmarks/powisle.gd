@@ -173,9 +173,9 @@ func _build_eon41(_site: Dictionary) -> void:
 		var c := Vector3(at.x, g + float(m[2]), at.y)
 		_disc(c, n3, float(m[3]), 10, EON_BRONZE)
 		_disc(c + n3 * 0.03, n3, float(m[3]) * 0.6, 6, EON_BRONZE_LIGHT)
-	# the glass-block stair tower: a round front, a dark ledge at every storey, a dark cap
+	# the glass-block stair tower, its stair light on all night: a dark ledge at every storey, a dark cap
 	var tower := kit_ccw(_circle(EON_TOWER_AT, EON_TOWER_R, 12))
-	_prism(tower, g - 0.3, g + EON_LOW + 0.9, EON_GLASS, EON_ROOF, M_GLASS, M_STONE)
+	_prism(tower, g - 0.3, g + EON_LOW + 0.9, EON_GLASS, EON_ROOF, M_PAVILION, M_STONE)
 	_band(tower, 0.12, g - 0.3, g + 2.4, EON_BASE)
 	for y: float in [5.8, 9.2, 12.6, 16.0]:
 		_band(tower, 0.1, g + y - 0.12, g + y + 0.12, EON_STEEL)
@@ -320,7 +320,7 @@ func _build_wk43(_site: Dictionary) -> void:
 	var g := _g
 	var none := Color(0, 0, 0, 0)
 	var mid := _centre(ring)
-	kit_night("office_rows")
+	kit_night("hotel_grid")  # no. 43 is a hotel
 	_prism(ring, g - 0.6, g + WK43_H, WK43_STONE, PAL_ROOF_DARK, M_STONE, M_STONE)
 	_band(ring, 0.12, g - 0.6, g + 1.0, WK43_BASE)
 	_prism(_ring_out(ring, 0.6), g + WK43_H, g + WK43_H + 0.35, WK43_STONE.lightened(0.1), PAL_ROOF_DARK, M_STONE, M_STONE)
