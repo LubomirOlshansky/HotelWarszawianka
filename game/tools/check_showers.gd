@@ -16,7 +16,7 @@ extends SceneTree
 ##   7. the filming rain (film_rain.gd, `film`) takes the flat streaks off the picture, stays off
 ##      through a quality change, and does so only when asked (F 2026-12-22);
 ##   8. the filming splash (film_splash.gd): the same water at 30 and 240 frames a second, none
-##      while the car stands or on a dry street, and puddles where the ground's shader has them.
+##      while the car stands or on a dry street.
 ## Prints "check_showers: OK (...)" or the problems (exit 1).
 ##   godot --headless --path game --script res://tools/check_showers.gd
 
