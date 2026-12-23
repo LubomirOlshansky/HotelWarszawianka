@@ -36,6 +36,7 @@ extends "res://scripts/activity.gd"
 
 const Models := preload("res://scripts/models.gd")
 const LaneGraph := preload("res://scripts/lane_graph.gd")
+const MapBuilder := preload("res://scripts/map_builder.gd")
 const CrashScenes := preload("res://scripts/crash_scenes.gd")
 const StoryArc := preload("res://scripts/story_arc.gd")
 const Messages := preload("res://scripts/messages.gd")
@@ -141,9 +142,10 @@ const SEAM := Color("#4b5258")
 const TRIM := Color("#24272b")         ## the bumpers, sills and arches, raw plastic
 const COVER := Color("#3a4046")        ## the bed's roller cover
 const GLASS := Color("#151b22")
-## The bay's paint over the road's own height: the asphalt is drawn some 7 cm above that height, and
-## paint under it is not seen.
-const PAINT_UP := 0.12
+## The bay's paint: this far over the road (m), and drawn as if this much nearer (m), as the road's own
+## lines are (map_builder.gd `_drape_bias`: 0.38). Paint without it lies under the asphalt from above.
+const PAINT_UP := 0.05
+const PAINT_BIAS := 0.55
 const STATION_GREEN := Color("#1fa85a")  ## the charging station's paint
 const TYRE := Color("#141416")
 const RIM := Color("#5c636b")
@@ -214,6 +216,7 @@ var _hazards: MeshInstance3D
 var _body: StaticBody3D
 var _rope: MeshInstance3D
 var _totem: MeshInstance3D
+var _bay_paint: MeshInstance3D
 ## The set-down car on its way to the bay's middle: {from, to: Transform3D, t, secs}; {} none.
 var _settle := {}
 var _strand_car: MeshInstance3D
@@ -249,6 +252,10 @@ func setup(world: Node3D, seed_value := -1) -> void:
 	_strand_body = _collider(_strand_car)
 	_rope = _node(world, rope_mesh())
 	_totem = _node(world, charger_mesh())
+	_bay_paint = _node(_totem, bay_mesh())
+	if map.get("flat_material") != null:
+		_bay_paint.material_override = map.flat_material  # the road's own lines and paint
+	_bay_paint.visible = true
 	if graph != null:
 		chargers = find_chargers(graph, map)
 		_story_spot = story_spot(graph)
@@ -470,18 +477,13 @@ static func rope_mesh() -> ArrayMesh:
 ## that this is a charger"): a kerb bay painted green with a white bolt, two charging posts under a
 ## green roof with the same bolt on top, and a tall lit sign at its end. Local frame: +Z towards the
 ## bay, whose middle on the road is `bay`. One mesh, no canopy over the bay (the car comes from above).
-static func charger_mesh(bay := Vector3(0.0, -0.12, 2.5)) -> ArrayMesh:
+static func charger_mesh() -> ArrayMesh:
 	var s := Models.Shape.new()
 	var white := Models.fin(Color("#f4f4f2"))
 	var green := Models.fin(STATION_GREEN)
 	var dark := Models.fin(TRIM)
 	var lit := Models.fin(Color("#f4fff6"), Models.LIT_SIGN)
 	var lit_green := Models.fin(COLOUR, Models.LIT_SIGN)
-	# The bay: a white frame, green inside, the bolt along it, just over the asphalt as it is drawn.
-	var y := bay.y + PAINT_UP
-	_flat(s, Vector3(0, y, bay.z), Vector2(6.6, 2.5), white)
-	_flat(s, Vector3(0, y + 0.015, bay.z), Vector2(6.3, 2.2), green)
-	_bolt(s, Vector3(0, y + 0.03, bay.z), Vector3.BACK * 0.9, Vector3.RIGHT * 2.2, white, Vector3.UP)
 	# The roof on two posts behind the kerb, a lit edge towards the road, the bolt on top.
 	for x: float in [-2.3, 2.9]:
 		s.box(Vector3(x, 1.6, -0.75), Vector3(0.16, 3.2, 0.16), white)
@@ -504,11 +506,39 @@ static func charger_mesh(bay := Vector3(0.0, -0.12, 2.5)) -> ArrayMesh:
 	return s.mesh()
 
 
-## A flat rectangle `size` (x along the kerb, z across) round `at`, seen from above.
-static func _flat(s: Models.Shape, at: Vector3, size: Vector2, f: Array) -> void:
-	var u := Vector3(size.x * 0.5, 0, 0)
-	var v := Vector3(0, 0, size.y * 0.5)
-	s.quad_flat(at - u - v, at + u - v, at + u + v, at - u + v, f, Vector3.UP)
+## The painted bay round `bay` (from the station, +z the road): a white frame, green inside, the bolt along
+## it. In the ground's own terms (ground.gdshader: UV = depth bias and layer), so it lies on the
+## asphalt; `slope` is the street's rise per metre along x and z.
+static func bay_mesh(bay := Vector3(0.0, -0.12, 2.5), slope := Vector2.ZERO) -> ArrayMesh:
+	var st := SurfaceTool.new()
+	st.begin(Mesh.PRIMITIVE_TRIANGLES)
+	st.set_normal(Vector3.UP)
+	var at := bay + Vector3(0.0, PAINT_UP, 0.0)
+	var white := Color("#f4f4f2")
+	var bolt := PackedVector2Array([Vector2(0.3, 1.0), Vector2(-0.75, -0.12), Vector2(-0.05, -0.12), Vector2(0.05, 0.12)])
+	var layers := [[white, _rect(8.6, 3.5)], [STATION_GREEN, _rect(8.2, 3.1)]]
+	for k: float in [1.0, -1.0]:
+		var half := PackedVector2Array()
+		for q in bolt:
+			half.append(Vector2(q.y * 2.2, q.x * 0.9) * k)
+		layers.append([white, half])
+	for i in layers.size():
+		var p: PackedVector2Array = layers[i][1]
+		var up := 0.01 * mini(i, 2)
+		st.set_color(layers[i][0])
+		st.set_uv(Vector2(PAINT_BIAS + up, MapBuilder.L_MARK))
+		st.set_uv2(Vector2.ZERO)
+		for t: Vector3i in [Vector3i(0, 1, 2), Vector3i(0, 2, 3)]:
+			var a := p[t.x]
+			var b := p[t.y]
+			var c := p[t.z]
+			for q: Vector2 in ([a, b, c] if (b - a).cross(c - a) > 0.0 else [a, c, b]):
+				st.add_vertex(at + Vector3(q.x, up + q.dot(slope), q.y))
+	return st.commit()
+
+
+static func _rect(x: float, z: float) -> PackedVector2Array:
+	return PackedVector2Array([Vector2(-x, -z) * 0.5, Vector2(x, -z) * 0.5, Vector2(x, z) * 0.5, Vector2(-x, z) * 0.5])
 
 
 ## A lightning bolt round `at`: `across` its half width, `up` its half height, facing `out`.
@@ -981,8 +1011,14 @@ func _hook() -> void:
 	var c: Dictionary = chargers[target]
 	var side: Vector3 = c["side"]
 	var on_road: Vector3 = c["at"]
-	_totem.mesh = charger_mesh(Vector3(0.0, on_road.y - side.y, Vector2(on_road.x - side.x, on_road.z - side.z).length()))
-	_totem.global_transform = Transform3D(Basis(Vector3.UP, float(c["face"])), side)
+	var on := Basis(Vector3.UP, float(c["face"]))
+	var rise := func(way: Vector3, reach: float) -> float:
+		var a := on_road + on * way * reach
+		var b := on_road - on * way * reach
+		return (map.ground_height(a.x, a.z) - map.ground_height(b.x, b.z)) / (2.0 * reach)
+	_bay_paint.mesh = bay_mesh(Vector3(0.0, on_road.y - side.y, Vector2(on_road.x - side.x, on_road.z - side.z).length()),
+			Vector2(rise.call(Vector3.RIGHT, 4.0), rise.call(Vector3.BACK, 1.2)))
+	_totem.global_transform = Transform3D(on, side)
 	_totem.visible = true
 	var bay: Vector3 = c["at"]
 	_beacon.pattern = Beacon.Pattern.SOLID

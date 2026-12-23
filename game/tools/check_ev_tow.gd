@@ -135,6 +135,12 @@ func _run() -> void:
 
 
 func _check_meshes(digest: PackedStringArray) -> void:
+	# The bay's paint lies on the asphalt: over the road's lines (depth bias 0.38), facing up.
+	var bay := EvTow.bay_mesh().surface_get_arrays(0)
+	for uv: Vector2 in bay[Mesh.ARRAY_TEX_UV]:
+		if uv.x <= 0.38:
+			problems.append("the charging bay's paint is under the road (bias %.2f)" % uv.x)
+			break
 	var tris := 0
 	for row: Array in [["car", EvTow.car_mesh()], ["hazards", EvTow.hazard_mesh()], ["rope", EvTow.rope_mesh()], ["charger", EvTow.charger_mesh()]]:
 		var m: ArrayMesh = row[1]
