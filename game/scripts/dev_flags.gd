@@ -307,6 +307,10 @@ var tapczan_flag := ""
 ## --cow=bar (over the bar), --cow=0 (none); --cow-log.
 var cow_flag := ""
 var cow_log := false
+## The late striker (striker_lift.gd): --striker=call (Halina rings), --striker=fly (taken, near the club), --striker=carry
+## (hooked on), --striker=pitch (over the stadium), --striker=late (the same after the kick-off), --striker=hold / dark (over it for a bench, with and without lamps), --striker=0 (none); --striker-log.
+var striker_flag := ""
+var striker_log := false
 ## Vipkac's questlines (vipkac_shop.gd, vipkac_drop.gd): --vipkac=shop|drop (met a second in),
 ## --vipkac=call (Klaudia rings at once), --vipkac=client (picked up, Pani Bożena rings at once), --vipkac=0
 ## (neither); --vipkac-log (the `vipkac_shop:` and `vipkac_drop:` lines).
@@ -1294,6 +1298,10 @@ func parse_with(args: PackedStringArray) -> void:
 			cow_flag = arg.trim_prefix("--cow=")
 		elif arg == "--cow-log":
 			cow_log = true
+		elif arg.begins_with("--striker="):
+			striker_flag = arg.trim_prefix("--striker=")
+		elif arg == "--striker-log":
+			striker_log = true
 		elif arg.begins_with("--vipkac="):
 			vipkac_flag = arg.trim_prefix("--vipkac=")
 		elif arg == "--vipkac-log":

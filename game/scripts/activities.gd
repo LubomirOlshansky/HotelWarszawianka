@@ -450,6 +450,16 @@ func close_shot(focus: Vector3) -> Vector4:
 	return Vector4(focus.x, focus.y, focus.z, 1.0)
 
 
+## The camera's `pitch` (main.gd's sign: minus degrees over the ground) with what a mission asks for (activity.gd
+## `tilt`: a stadium is looked down into): never less steep than it came.
+func tilted(pitch: float) -> float:
+	for a in list:
+		var down := a.tilt()
+		if down.y > 0.0:
+			return minf(pitch, lerpf(pitch, -down.x, down.y))
+	return pitch
+
+
 ## Why the helicopter is refused now: [Polish, English] from the activity that is on or ringing.
 func grounded() -> Array:
 	var a := current()
