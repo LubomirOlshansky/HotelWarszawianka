@@ -72,7 +72,6 @@ kaplica_lucka.md
 kapucyni.md
 kapucyni_klasztor.md
 karol.md
-karowa18a.md
 kaskada.md
 katedra_polowa.md
 kazimierzowski.md
@@ -148,7 +147,6 @@ port_praski.md
 potocki.md
 powstancow_ramp.md
 powszechny.md
-prezydencki.md
 prosta28.md
 prosta32.md
 przystan.md

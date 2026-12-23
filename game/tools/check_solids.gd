@@ -285,14 +285,11 @@ const TOTAL := 43589
 ## faces each: 42971 → 42987 (the CI's fresh bake confirms it on the PR).
 ## 2026-12-19 empty ground PR 2 (car-park aisles, #1590): turn-in mouths cut the kerbs where a lot meets the
 ## street, so those kerb colliders split or go: 42987 → 42971, `--record` on a fresh bake of the head merged with main.
-## 2026-12-22 Smolna 10 rebuilt (#1867): four overlapping rectangles (16 edges) became one slab and its shop
-## (4 + 6 edges), two faces an edge: 42971 → 42959, `--record`, the runtime and the baked sectors the same.
 ## 2026-12-22 the car park by Młotek (tools/mlotek_carpark.py): 73 parked cars of 8 faces in (0, 0), nothing
 ## else moves (per class against main b05e2c1): 42971 → 43555, `--record`; CI's fresh bake compares the paths.
-## 2026-12-22 Młotek and its yard (#1884), with #1867 under it, per class against main 64f7504, all in (0, 0): walls
-## 648 → 474 (nine wall lines gone, three now low rails: city_barriers.gd SITE_WALLS), landmarks 640 → 636 (Smolna 10
-## -12, Młotek's outline and white wall +8): 43555 → 43377, `--record`, the runtime and the baked sectors the same.
-const TOTAL_TYPED := 43377
+## 2026-12-22 Smolna 10 rebuilt (#1867): four overlapping rectangles (16 edges) became one slab and its shop
+## (4 + 4 edges), two faces an edge: 43555 → 43539, `--record`, the runtime and the baked sectors the same.
+const TOTAL_TYPED := 43539
 
 var problems: Array[String] = []
 var verbose := false
@@ -357,6 +354,18 @@ func _initialize() -> void:
 	var name := "TOTAL_TYPED" if Solidity.barrier_look() != &"classic" else "TOTAL"
 	if not CityBarriers.fence_v2 and total != want:
 		problems.append("S1 the sectors' faces: %d, recorded %d (a re-bake or a collider change: record it in %s)" % [total, want, name])
+	# S6 (PR 1799 audit): the small uses LoD2 covers that map_builder.gd draws from OSM instead
+	# (SMALL_OVER_USES, 8 to 60 m2): in the kiosk's sector each override drops exactly one LoD2 run
+	# (0 leaves the box beside the pavilion, 2 would drop a neighbour), and today there is 1.
+	var kiosk_sector := MapBuilder.sector_of(441.0, -729.0)
+	var kiosk_built: Node3D = runtime.build_sector(kiosk_sector)
+	kiosk_built.free()
+	var runs: Dictionary = runtime.small_runs_dropped
+	if runs.size() != 1:
+		problems.append("S6 %d small LoD2 overrides in sector %s, today 1 (the kiosk by Park Odkrywców, OSM 10290)" % [runs.size(), kiosk_sector])
+	for k in runs:
+		if int(runs[k]) != 1:
+			problems.append("S6 override %s drops %d LoD2 runs, must be exactly 1" % [k, int(runs[k])])
 	# S5: every metro well's open mouth keeps the car out (PT-78).
 	var mouths := _mouths(runtime)
 	# S3: the map's own bodies.

@@ -204,7 +204,6 @@ kaplica_lucka.md
 kapucyni.md
 kapucyni_klasztor.md
 karol.md
-karowa18a.md
 kaskada.md
 katakumby.md
 katedra_polowa.md
@@ -427,7 +426,6 @@ powstancow_ramp.md
 powszechny.md
 pracownia_sztuk.md
 praga_okrzei_row.md
-prezydencki.md
 prima_court.md
 prokuratura_praga.md
 prosta28.md
@@ -435,7 +433,6 @@ prosta32.md
 prosta_office.md
 przezdziecki.md
 przystan.md
-pth_higieniczne.md
 puro_hotel.md
 pw_aerodynamiki.md
 pw_elektroniki.md

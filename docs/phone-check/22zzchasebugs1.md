@@ -1,2 +1,0 @@
-part: 3
-| 22zzchasebugs1 | With a pad: answer a police stop and a guard clamp with A and M; try to take off during a Darek meet; start a drag near a speed trap; lose a meet replay, press REWANŻ and kill the app during the countdown, then reopen | A answers the stop, the clamp's Sorry button works, take-off is refused, police don't take the pedals mid-drag, the reopened game resumes the rematch with the pot owed once | #1561 |
