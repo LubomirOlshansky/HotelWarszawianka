@@ -7,7 +7,7 @@ extends Node
 ## drives fast: the speed comes from the bend ahead, and it steers round the car in front.
 ##
 ## NAME: heli (a stranger's dead TESŁO from Krakowskie Przedmieście over Plac Zamkowy to its
-## charger; with --heli --at=-497,-668), land (only its last 150 m; --heli --at=102,-901), kebab (the order of --kebab=N), police (away from --police=N by the
+## charger; with --heli --at=-440,-540, the own car out of the picture), land (only its last 150 m; --heli --at=67.7,-838.1), kebab (the order of --kebab=N), police (away from --police=N by the
 ## points after TOP: --reel=play,police,58,X,Z,X,Z...). TOP is the most km/h it drives. Every second and every change prints one "play:" line with the reel's clock, so the
 ## cut finds its moments. Videos only: built by promo_mode.gd when the flag is given.
 
@@ -31,6 +31,8 @@ const HELI_LINE := [Vector2(-560, -800), Vector2(-592, -905), Vector2(-657, -106
 		Vector2(-812, -1750), Vector2(-790, -1880)]
 ## Where "land" hooks on instead: 150 m short of the charger by the old power station, so the last shot is a short take.
 const LAND_CAR := Vector2(102, -901)
+## The dead car stands across the lane this much, so that its side is seen from behind the helicopter.
+const STAND_DEG := 50.0
 const HELI_UP := 27.0
 ## The view's height (m) while it hooks on and sets down, and on the way: close enough to know the car.
 const VIEW_CLOSE := 44.0
@@ -261,7 +263,7 @@ func _heli(dt: float) -> void:
 func _strand(tow: Node) -> void:
 	var spot := HELI_CAR if kind == "heli" else LAND_CAR
 	var y: float = _m.map.ground_height(spot.x, spot.y)
-	tow.strand = {"at": Vector3(spot.x, y, spot.y), "yaw": deg_to_rad(180.0 + 17.5), "e": -1, "lane": 0, "s": 0.0,
+	tow.strand = {"at": Vector3(spot.x, y, spot.y), "yaw": deg_to_rad(180.0 + 17.5 + STAND_DEG), "e": -1, "lane": 0, "s": 0.0,
 			"street": "Krakowskie", "stranger": true, "driver": null, "age": 0.0, "life": 600.0, "talk": 0.5}
 	tow._show_car(tow._strand_car, tow._strand_hazards, tow._strand_body, tow.strand)
 
