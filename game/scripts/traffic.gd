@@ -41,6 +41,7 @@ const Recovery := preload("res://scripts/race_recovery.gd")
 const RaceLine := preload("res://scripts/race_line.gd")
 const WalkerIndex := preload("res://scripts/walker_index.gd")
 const PullCurve := preload("res://scripts/pull_curve.gd")
+const FleetLooks := preload("res://scripts/fleet_looks.gd")
 const Models := preload("res://scripts/models.gd")
 const InstanceBuffers := preload("res://scripts/instance_buffers.gd")
 const BikeRiders := preload("res://scripts/bike_riders.gd")
@@ -628,7 +629,11 @@ class Driver:
 	var ghost := false
 	var length := 4.2
 	var size := Vector3(1.8, 1.5, 4.2)
-	var paint := Color.WHITE
+	var upload_paint := Color.WHITE
+	var paint := Color.WHITE:
+		set(value):
+			paint = value
+			upload_paint = value
 	## Loop 2c: which of its kind's shapes it is (models.gd TRAFFIC; the instance's custom alpha).
 	var shape := 0
 	var edge := -1
@@ -978,6 +983,8 @@ class Driver:
 	## `keep_gap` metres it keeps behind the player's car, and `goal`: where it heads at a
 	## junction its route doesn't reach (distances_to's max_cost).
 	var lights := false
+	## The light mode in the submitted body. Police behaviours run after traffic writes it.
+	var lights_drawn := false
 	var patrol := false
 	var parked := false
 	var park_yaw := 0.0
@@ -1015,6 +1022,8 @@ class Driver:
 	## Elka, a wedding car), and a VAN standing on its hazard lights (the dostawczak, crash_scenes.gd).
 	var dress := 0
 	var hazard := false
+	## The car going onto a laweta keeps its lenses but switches off its road lights.
+	var road_lights_off := false
 	## Rendering requests only. The indicator starts lit each time its direction changes.
 	## Town manners remember an occurrence across temporary relocations.
 	var scene_glance := 0
@@ -1146,9 +1155,7 @@ var night_sign := false:
 		night_sign = value
 		if _ready_done:
 			_apply_bus_sign()
-## The day bus (kept while the night one is on).
-var _bus_day: Mesh
-static var _bus_night: ArrayMesh
+static var _bus_night: Dictionary[bool, ArrayMesh] = {}
 ## Police cars with their lights on this frame (traffic ahead gives way to them).
 var _sirens: Array[Driver] = []
 
@@ -1158,6 +1165,10 @@ var _lane_cars: Array = []
 var _lane_moves := Manners.LaneMoves.new()
 var scene_hint := Manners.SceneHint.new()
 var _mm: Array[MultiMesh] = []
+var _rich_bodies := false
+var _want_rich_bodies := false
+var _fixed_body_builders: Dictionary[int, Callable] = {}
+var body_upgrade_pending := false
 ## Headlight pools for each kind, drawn from the same instance buffer (night only).
 var _beam_mm: Array[MultiMesh] = []
 var _beam_mmi: Array[MultiMeshInstance3D] = []
@@ -1399,19 +1410,25 @@ func setup(lane_graph: LaneGraph, map_node: Node3D, camera: Camera3D, data: Dict
 	for i in MAX_CARS + 8:
 		_free.append(Driver.new())
 	cars_box = lanes_box(graph)
+	_rich_bodies = Models.rich_road
+	_want_rich_bodies = _rich_bodies
 	for k in POOL.size():
 		await LoadYield.tick("traffic kind %d" % k)  # the loading bar: a frame between the kinds' meshes
 		var mm := MultiMesh.new()
 		mm.transform_format = MultiMesh.TRANSFORM_3D
 		mm.use_custom_data = true
 		InstanceBuffers.prepare(mm)
-		# Loop 3g-1: POLICE draws the patrol estate and the guards' car (shapes 0 and 1).
-		if k == Kind.POLICE:
-			mm.mesh = Models.police_mesh()
-		elif k == Kind.BIKE:
-			mm.mesh = BikeRiders.bike_mesh()
-		else:
-			mm.mesh = Models.traffic_mesh(k)
+		# Prewarm the lean fallback during rich loading, so an Auto drop can swap at once.
+		mm.mesh = _pilot_mesh(k, false)
+		if k == Kind.BUS:
+			await LoadYield.tick("traffic lean night bus")
+			night_bus_mesh(false)
+		if _rich_bodies:
+			await LoadYield.tick("traffic rich body %d" % k)
+			mm.mesh = _pilot_mesh(k, true)
+			if k == Kind.BUS:
+				await LoadYield.tick("traffic rich night bus")
+				night_bus_mesh(true)
 		mm.instance_count = POOL[k]
 		mm.visible_instance_count = 0
 		# Instances move all over the map; never cull the whole set. The box is the lane graph's
@@ -1454,6 +1471,8 @@ func setup(lane_graph: LaneGraph, map_node: Node3D, camera: Camera3D, data: Dict
 		bmi.material_override = Models.glow_material()
 		# Traffic's fans get the two near lobes and the wet smoothing too (F, 2026-12-08: "all cars").
 		bmi.set_instance_shader_parameter(&"soft_fan", true)
+		bmi.set_instance_shader_parameter(&"fleet_half", beam_half_lengths(k))
+		bmi.set_instance_shader_parameter(&"fleet_template_half", LENGTH[k] * 0.5)
 		bmi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 		bmi.physics_interpolation_mode = Node.PHYSICS_INTERPOLATION_MODE_OFF
 		bmi.visible = false
@@ -1475,12 +1494,66 @@ func setup(lane_graph: LaneGraph, map_node: Node3D, camera: Camera3D, data: Dict
 	bikes = BikeRiders.new()
 	bikes.cam = cam
 	bikes.map = map
+	bikes.bike_down.connect(_on_bike_down)
+	bikes.way_clear = bike_way_clear
+	bikes.bike_cleared.connect(_on_bike_cleared)
 	add_child(bikes)
 	await LoadYield.tick("traffic bodies")
 	_build_lamps(data.get("signals", []))
 	if night_sign:
 		_apply_bus_sign()
 	_ready_done = true
+	refresh_body_detail(true)
+
+
+static func _pilot_mesh(kind: int, rich: bool) -> ArrayMesh:
+	match kind:
+		Kind.POLICE: return Models.police_mesh(rich)
+		Kind.BIKE: return BikeRiders.bike_mesh()
+	return Models.traffic_mesh(kind, rich)
+
+
+static func beam_half_lengths(kind: int) -> Vector4:
+	var lengths := Vector4.ONE * (float(LENGTH[kind]) * 0.5)
+	for shape in Models.TRAFFIC[kind].size():
+		var size: Vector3 = Models.TRAFFIC[kind][shape]["size"]
+		lengths[shape] = size.z * 0.5
+	return lengths
+
+
+## Prewarm the fallback and attach a fixed-colour body to the moving pools' swap.
+func bind_body_detail(body: MeshInstance3D, build: Callable) -> void:
+	var lean: ArrayMesh = build.call(false)
+	body.mesh = build.call(true) if _rich_bodies else lean
+	_fixed_body_builders[body.get_instance_id()] = build
+
+
+func request_body_detail(rich: bool) -> void:
+	_want_rich_bodies = rich
+	body_upgrade_pending = rich and not _rich_bodies
+	refresh_body_detail(false)
+
+
+## Drops use the prewarmed fallback. Coalesce upgrades until stopped, preserving each MultiMesh
+## and its live buffer, bounds, visibility and render settings.
+func refresh_body_detail(stopped: bool) -> void:
+	if not _ready_done or _want_rich_bodies == _rich_bodies or (_want_rich_bodies and not stopped):
+		return
+	_rich_bodies = _want_rich_bodies
+	for k in POOL.size():
+		if k == Kind.BUS:
+			# Warm both signs on a stopped upgrade, even if the clock currently wants day.
+			night_bus_mesh(_rich_bodies)
+			_apply_bus_sign()
+		else:
+			_mm[k].mesh = _pilot_mesh(k, _rich_bodies)
+	for id: int in _fixed_body_builders.keys():
+		var body := instance_from_id(id) as MeshInstance3D
+		if body == null:
+			_fixed_body_builders.erase(id)
+		else:
+			body.mesh = _fixed_body_builders[id].call(_want_rich_bodies)
+	body_upgrade_pending = false
 
 
 # --- the frame ------------------------------------------------------------------
@@ -1559,6 +1632,8 @@ func _process(dt: float) -> void:
 			visible_count += 1
 		i += 1
 	_frame_dt = dt
+	if not _wrecks.is_empty():
+		_wrecks_give_way()
 	_write(dt)
 	if count_overlaps:
 		_count_overlaps()
@@ -2026,11 +2101,7 @@ func _try_spawn(anywhere: bool) -> bool:
 			return false
 	var y := graph.height(e, s)
 	var shapes: Array = Models.TRAFFIC[kind]
-	var shape := 0
-	var pick := _looks.randf()
-	while shape < shapes.size() - 1 and pick >= float(shapes[shape]["share"]):
-		pick -= float(shapes[shape]["share"])
-		shape += 1
+	var shape := FleetLooks.body_shape(shapes, _looks.randf())
 	# City-life satire #1: now and then a car is a loud supercar (a taxi's slot, its shape).
 	var loud := false
 	if kind == Kind.CAR and cls <= 1 and loud_count < loud_target and not _free_slots[Kind.TAXI].is_empty() \
@@ -2116,7 +2187,14 @@ func _try_spawn(anywhere: bool) -> bool:
 	d.length = size.z
 	d.shape = shape
 	var paints: Array = look["paint"]
-	d.paint = Color(paints[_rng.randi() % paints.size()])
+	var paint_roll := _rng.randi()
+	if kind == Kind.CAR or (kind == Kind.VAN and crazy == 0 and shape < Models.VAN_TOW):
+		var appearance := FleetLooks.sample(shape, paint_roll, kind == Kind.VAN)
+		d.paint = FleetLooks.SWATCHES[appearance & 31]
+		if kind == Kind.CAR:
+			d.upload_paint = FleetLooks.pack(d.paint, appearance >> 7, (appearance >> 5) & 3)
+	else:
+		d.paint = Color(paints[paint_roll % paints.size()])
 	d.speed_factor = _rng.randf_range(0.85, 1.08) * (0.85 if kind == Kind.BUS else 1.0)
 	d.accel_factor = 0.7 if kind == Kind.BUS else _rng.randf_range(0.85, 1.15)
 	d.loud = loud
@@ -2354,6 +2432,7 @@ func _start(d: Driver, e: int, lane: int, s: float, keep_cut_memory := false, re
 	if not relocating or not d.manner_profile:
 		d.dress = DRESS_NONE
 	d.hazard = false
+	d.road_lights_off = false
 	d.parked = false
 	d.line = null
 	d.line_was = null
@@ -2394,6 +2473,7 @@ func _release(d: Driver) -> void:
 		elka_count -= 1
 	d.dress = DRESS_NONE
 	d.hazard = false
+	d.road_lights_off = false
 	d.indicator = Indicator.OFF
 	d.brake_lamp = false
 	d.flash = false
@@ -2407,6 +2487,7 @@ func _release(d: Driver) -> void:
 		var base := d.slot * 16
 		for k in 12:
 			_buf[d.kind][base + k] = 0.0
+		d.upload_paint = d.paint
 		if d != _scene_police_driver:
 			_free_slots[d.kind].append(d.slot)
 		_counts[d.kind] -= 1
@@ -2686,8 +2767,7 @@ func _take_police(shape: int, reserved_scene := false) -> Driver:
 			Vector3(1.98, 2.56, 5.2)][clampi(shape, 0, 3)]
 	d.length = d.size.z
 	d.shape = shape
-	d.paint = [Models.POLICE_SILVER, Models.GUARD_MUSTARD, Models.AMBULANCE_YELLOW,
-			Models.POLICE_SILVER][clampi(shape, 0, 3)]
+	d.paint = police_paint(shape)
 	d.speed_factor = 0.95
 	d.accel_factor = 1.0
 	d.ghost = false
@@ -2697,9 +2777,15 @@ func _take_police(shape: int, reserved_scene := false) -> Driver:
 	return d
 
 
+static func police_paint(shape: int) -> Color:
+	return [Models.POLICE_SILVER, Models.GUARD_MUSTARD, Models.AMBULANCE_YELLOW,
+			Models.POLICE_SILVER][clampi(shape, 0, 3)]
+
+
 ## Clears a police car's state (on taking it and on releasing it).
 func _police_reset(d: Driver) -> void:
 	d.lights = false
+	d.lights_drawn = false
 	d.patrol = false
 	d.parked = false
 	d.chase = false
@@ -2791,6 +2877,97 @@ func add_parked_car(e: int, s: float, at: Vector3, yaw: float, block_lane: int, 
 	_start(d, e, block_lane, s)
 	park(d, e, s, at, yaw, block_lane)
 	return d
+
+
+## Phase B of the reactions plan (Opus review, 20 Dec): a thrown rider's bike at rest on the road
+## stands in its lane as a parked BIKE driver with no slot (never drawn: the crash pool draws the
+## bike; no body: bikes have none) until its crash is over, so the cars behind stop or go round it
+## like any parked wreck instead of driving through it. Off the road (no lane within WRECK_SNAP m on
+## its level) it blocks nothing.
+const WRECK_SNAP := 1.6
+const WRECK_SIZE := Vector3(0.9, 0.7, 2.0)
+## Crash id (bike_riders.gd crashes index) -> its blocking driver. Only `_on_bike_cleared` ever
+## drops one (persistent: the band's remove() and the bike-hit sweep leave it alone), so the map
+## never holds a driver the pool has handed to another car.
+var _wrecks := {}
+
+
+func _on_bike_down(id: int, at: Vector3, yaw: float) -> void:
+	_on_bike_cleared(id)
+	if not _ready_done or _free.is_empty() or graph == null:
+		return
+	var hit := graph.snap(Vector2(at.x, at.z), WRECK_SNAP, Vector2.ZERO, false, false, false, false, at.y)
+	if hit.is_empty():
+		return
+	var d: Driver = _free.pop_back()
+	d.kind = Kind.BIKE
+	d.slot = -1
+	d.shape = 0
+	d.size = WRECK_SIZE
+	d.length = WRECK_SIZE.z
+	d.speed_factor = 1.0
+	d.accel_factor = 1.0
+	d.persistent = true
+	d.ghost = false
+	d.node = null
+	d.core_only = false
+	_start(d, hit[0], hit[1], hit[2])
+	park(d, hit[0], hit[2], at, yaw, hit[1])
+	_wrecks[id] = d
+
+
+func _on_bike_cleared(id: int) -> void:
+	var d: Driver = _wrecks.get(id)
+	if d != null:
+		_wrecks.erase(id)
+		drop_parked(d)
+
+
+## A thrown rider's run back to his bike (bike_riders.gd `_run_step`, Opus review: never through
+## traffic): no moving car and not the player within WAY_ROOM m (plus its half length) of the line
+## `from`-`to` now or over the next WAY_AHEAD s, sampled at WAY_STEPS points.
+const WAY_ROOM := 1.2
+const WAY_AHEAD := 1.5
+const WAY_STEPS := 4
+func bike_way_clear(from: Vector3, to: Vector3) -> bool:
+	var a := Vector2(from.x, from.z)
+	var b := Vector2(to.x, to.z)
+	for k in WAY_STEPS:
+		var t := WAY_AHEAD * k / float(WAY_STEPS - 1)
+		var p := Vector2(player_pos.x + player_vel.x * t, player_pos.z + player_vel.z * t)
+		if p.distance_to(Geometry2D.get_closest_point_to_segment(p, a, b)) < WAY_ROOM + 2.3:
+			return false
+	for d in _active:
+		if d.parked or d.v < 0.5 or absf(d.pos.y - from.y) > 3.0:
+			continue
+		var f := Vector2(-sin(d.yaw), -cos(d.yaw)) * d.v
+		for k in WAY_STEPS:
+			var t := WAY_AHEAD * k / float(WAY_STEPS - 1)
+			var p := Vector2(d.pos.x, d.pos.z) + f * t
+			if p.distance_to(Geometry2D.get_closest_point_to_segment(p, a, b)) < WAY_ROOM + d.length * 0.5:
+				return false
+	return true
+
+
+## A lying bike stops the town's cars, not a race or a chase (audit 22 Dec: a rival or a police car
+## queued behind it for the crash's 14 s changed how a race played): once a racer or a chaser is
+## within WRECK_GIVE m behind it in its lane, the wreck leaves the lane (it stays drawn; they squeeze
+## past it) until its crash ends.
+const WRECK_GIVE := 40.0
+func _wrecks_give_way() -> void:
+	for w: Driver in _wrecks.values():
+		if w.reg < 0:
+			continue
+		for o: Driver in _lane_cars[w.reg]:
+			if o != w and o.ls < w.ls and w.ls - o.ls < WRECK_GIVE and (o.chase or racing_mode(o)):
+				_lane_cars[w.reg].erase(w)
+				w.reg = -1
+				break
+
+
+## Wrecks lying in lanes now (the checks).
+func wreck_count() -> int:
+	return _wrecks.size()
 
 
 ## A persistent pool car (a wreck from add_parked_car(), the fire engine, a wedding car) leaves, its
@@ -7151,18 +7328,17 @@ func _write(dt := 0.0) -> void:
 		buf[b + 9] = 0.0
 		buf[b + 10] = c * z
 		buf[b + 11] = o.z
-		buf[b + 12] = d.paint.r
-		buf[b + 13] = d.paint.g
-		buf[b + 14] = d.paint.b
-		# Loop 3g-1: a police car's custom alpha also says its light bar's state (actor.gdshader
-		# SIREN: + 4 lights off, + 8 flashing).
-		# (Road life stage 3: so does the fire engine's, models.gd BUS_FIRE.)
+		buf[b + 12] = d.upload_paint.r
+		buf[b + 13] = d.upload_paint.g
+		buf[b + 14] = d.upload_paint.b
+		# Keep the live submission inline. body_alpha() packs the same modes for DEV fixtures.
 		var bar := d.kind == Kind.POLICE or (d.kind == Kind.BUS and d.shape == Models.BUS_FIRE)
 		# Road life (2026-11-26): a dressed car's mode shows its dressing (+ 12 the Elka, + 16 the
 		# wedding), a van's + 8 flashes its hazard lamps.
 		var mode := 0
 		if bar:
-			mode = 8 if d.lights else 4
+			d.lights_drawn = d.lights
+			mode = 8 if d.lights_drawn else 4
 		elif d.kind == Kind.CAR and d.dress != DRESS_NONE:
 			mode = (d.dress + 2) << 2
 		elif d.kind == Kind.VAN and d.hazard:
@@ -7173,7 +7349,7 @@ func _write(dt := 0.0) -> void:
 			if d._indicator_age >= INDICATOR_PERIOD * 0.5:
 				packed &= ~INDICATOR_MASK
 			d._indicator_age = fposmod(d._indicator_age + dt, INDICATOR_PERIOD)
-		buf[b + 15] = float(packed)
+		buf[b + 15] = -1.0 - float(packed) if d.road_lights_off else float(packed)
 		if d.kind == Kind.BIKE:
 			_lean(d, buf, b, dt)
 		_top[d.kind] = maxi(_top[d.kind], d.slot + 1)
@@ -7190,7 +7366,10 @@ func _write(dt := 0.0) -> void:
 			pitched = pitched or d.brake_pitch > 0.0
 			if now < d.hazard_lamp_until and Manners.in_brake_view(self, d):
 				var b := d.slot * 16 + 15
-				var packed := int(_buf[d.kind][b]) & ~INDICATOR_MASK
+				var alpha := _buf[d.kind][b]
+				if alpha < 0.0:
+					continue
+				var packed := int(alpha) & ~INDICATOR_MASK
 				var elapsed := maxf(0.0, now - d.hazard_lamp_until + Manners.BUMP_HAZARDS)
 				if fposmod(elapsed, INDICATOR_PERIOD) < INDICATOR_PERIOD * 0.5:
 					packed |= INDICATOR_MASK
@@ -7207,7 +7386,7 @@ func _write(dt := 0.0) -> void:
 		if not pitched and ((k != Kind.POLICE and k != Kind.BIKE) or _drawn[k] > 0):
 			InstanceBuffers.send(_mm[k].get_rid(), _buf[k])  # loop 3g-1: no police car (or bike) out, nothing to send
 		if k < TRAFFIC_KINDS and _beam_mmi[k].visible:
-			# The pool material reads the flat transform and ignores custom alpha.
+			# The pool material reads the flat transform, shape and lifted-car flag.
 			InstanceBuffers.send(_beam_mm[k].get_rid(), _buf[k])
 	if not pitched:
 		return
@@ -7255,45 +7434,55 @@ func _lean(d: Driver, buf: PackedFloat32Array, b: int, dt: float) -> void:
 		buf[b + r * 4 + 2] = bas.z[r]
 
 
+## actor.gdshader reads shape and mode from the same float. The DEV lineup uses this packing too.
+static func body_alpha(kind: int, shape: int, lights := false, dress := DRESS_NONE, hazard := false) -> float:
+	if kind == Kind.POLICE or (kind == Kind.BUS and shape == Models.BUS_FIRE):
+		return float(shape) + (8.0 if lights else 4.0)
+	if kind == Kind.CAR and dress != DRESS_NONE:
+		return float(shape + 4 * (dress + 2))
+	if kind == Kind.VAN and hazard:
+		return float(shape + 8)
+	return float(shape)
+
+
 # --- the night-buses loop: the N sign, stops, extra buses ------------------------------------
 
 ## Apply the requested sign once the bus mesh exists, including requests made during setup.
 func _apply_bus_sign() -> void:
-	if _bus_day == null:
-		_bus_day = _mm[Kind.BUS].mesh
-	_mm[Kind.BUS].mesh = night_bus_mesh() if night_sign else _bus_day
+	var day := Models.bus_mesh(_rich_bodies)
+	_mm[Kind.BUS].mesh = night_bus_mesh(_rich_bodies) if night_sign else day
 
 
-## The N, four by five (the route sign's letter; no operator's name or number).
-const N_GLYPH := ["#..#", "##.#", "#.##", "#..#", "#..#"]
+## The four-by-five N, with contiguous pixels merged into two vertical bars.
+const N_GLYPH := [Rect2i(0, 0, 1, 5), Rect2i(3, 0, 1, 5), Rect2i(1, 1, 1, 1), Rect2i(2, 2, 1, 1)]
 
 
 ## The bus with its night route sign: models.gd's bus plus a dark display with an amber N
 ## (LIT_SIGN: it glows with the city's lights) on both sides by the front door, the back and
 ## over the windscreen, merged into the bus's one surface (one mesh, made once).
-static func night_bus_mesh() -> ArrayMesh:
-	if _bus_night != null:
-		return _bus_night
+static func night_bus_mesh(rich: bool = Models.rich_road) -> ArrayMesh:
+	if _bus_night.has(rich):
+		return _bus_night[rich]
+	_bus_night[rich] = Models.family([_night_bus_shape(Models.BUS_ARTIC, rich),
+			_night_bus_shape(Models.BUS_SOLO, rich), _night_bus_shape(Models.BUS_FIRE, rich)])
+	return _bus_night[rich]
+
+
+static func _night_bus_shape(which: int, rich: bool) -> Models.Shape:
+	var s := Models.bus_shape(which, rich)
+	if which == Models.BUS_FIRE:
+		s.xform = Models.gone(Vector3(0.0, 1.5, 0.0))
 	var plate := Models.fin(Color("#16171b"))
 	var lit := Models.fin(Color("#ffb21e"), Models.LIT_SIGN)
-	# One shape per bus (models.gd bus_mesh: the articulated and the solo bus; the fire engine gets none), the signs placed
-	# by its front (-9 or -6) and back (9 or 6).
-	var shapes: Array = []
-	for which in [Models.BUS_ARTIC, Models.BUS_SOLO, Models.BUS_FIRE]:
-		var solo: bool = which == Models.BUS_SOLO
-		var s := Models.bus_shape(which)
-		if which == Models.BUS_FIRE:
-			s.xform = Models.gone(Vector3(0.0, 1.5, 0.0))  # no N signs on the fire engine
-		var front := -6.0 if solo else -9.0
-		var back := 6.0 if solo else 9.0
-		# A side's "right" as seen from outside it: -z on the +x side, +z on the -x side.
-		for sgn: float in [-1.0, 1.0]:
-			_n_sign(s, Vector3(sgn * 1.262, 2.12, front + 2.45), Vector3(0, 0, -sgn), Vector3(sgn, 0, 0), Vector2(1.2, 1.0), 0.19, plate, lit)
-		_n_sign(s, Vector3(0.0, 2.44, back - 0.005), Vector3.RIGHT, Vector3.BACK, Vector2(1.0, 0.8), 0.15, plate, lit)
-		_n_sign(s, Vector3(0.0, 2.56, front + 0.1), Vector3.LEFT, Vector3.FORWARD, Vector2(0.9, 0.72), 0.13, plate, lit)
-		shapes.append(s)
-	_bus_night = Models.family(shapes)
-	return _bus_night
+	var back := 6.0 if which == Models.BUS_SOLO else 9.0
+	var front := -back
+	# A side's right as seen from outside it: -z on the +x side, +z on the -x side.
+	for sgn: float in [-1.0, 1.0]:
+		_n_sign(s, Vector3(sgn * 1.262, 2.12, front + 2.45), Vector3(0, 0, -sgn), Vector3(sgn, 0, 0),
+				Vector2(1.2, 1.0), 0.19, plate, lit)
+	_n_sign(s, Vector3(0.0, 2.44, back + 0.016), Vector3.RIGHT, Vector3.BACK, Vector2(1.0, 0.8), 0.15, plate, lit)
+	_n_sign(s, Vector3(0.0, 2.56, front + 0.1), Vector3.LEFT, Vector3.FORWARD, Vector2(0.9, 0.72), 0.13, plate, lit)
+	return s
 
 
 ## A dark plate `size` (w, h) at `centre` facing `out`, with N_GLYPH on it in `px` m pixels.
@@ -7304,13 +7493,11 @@ static func _n_sign(s: Models.Shape, centre: Vector3, right: Vector3, out: Vecto
 	var hh := up * size.y * 0.5
 	s.quad(centre - hw - hh, centre + hw - hh, centre + hw + hh, centre - hw + hh, plate, out)
 	var o := centre - right * px * 2.0 + up * px * 2.5 + out * 0.006
-	for r in N_GLYPH.size():
-		var row: String = N_GLYPH[r]
-		for c in row.length():
-			if row[c] != "#":
-				continue
-			var a := o + right * px * c - up * px * r
-			s.quad(a, a + right * px, a + right * px - up * px, a - up * px, lit, out)
+	for rect: Rect2i in N_GLYPH:
+		var a := o + right * px * rect.position.x - up * px * rect.position.y
+		var width := right * px * rect.size.x
+		var height := up * px * rect.size.y
+		s.quad(a, a + width, a + width - height, a - height, lit, out)
 
 
 ## The buses out now (traffic and buses.gd's).

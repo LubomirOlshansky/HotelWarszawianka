@@ -623,6 +623,11 @@ var tram_watch := -1
 ## Loop 2c, --lineup (testing aid): every vehicle model standing round the car, no traffic, for
 ## close-up screenshots (with --size=25 or so).
 var lineup := false
+const BAR_TESTS := ["legacy", "blue", "group"]
+var fleet := ""
+var bar_test := 0
+var fleet_access := ""
+var fleet_motion := "pass"
 ## Five parked cars in the live traffic pool, cycling their lamps or holding them lit for a shot.
 var traffic_lamps := ""
 var cam_log := false
@@ -677,7 +682,8 @@ static func _is_wednesday(ymd: int) -> bool:
 
 
 ## The test flags whose runs call the test harness (TD-4 a2, dev_harness.gd), by the value each sets:
-## --bench, --probe, --cam-log, --cam-test=, --lineup, --teleport-test, --quest-quit=, --contacts=,
+## --bench, --probe, --cam-log, --cam-test=, --lineup, --fleet=, --bar-test=, --fleet-access=,
+## --fleet-motion=, --teleport-test, --quest-quit=, --contacts=,
 ## --tram-watch=, --drive-into-water=, --clicks=, --drag=, --stops=, --spots=, --stream-pass=,
 ## --stream-soak=, --shots=, --furniture=, --ram-test, --egg=, --push-parked=, --smash-fence=, --traffic-lamps
 ## and --opening-drive.
@@ -957,6 +963,23 @@ func parse_with(args: PackedStringArray) -> void:
 			lineup = true
 			no_traffic = true
 			free_roam = true
+		elif arg == "--fleet=emergency":
+			fleet = "emergency"
+		elif arg.begins_with("--bar-test="):
+			var candidate := BAR_TESTS.find(arg.trim_prefix("--bar-test="))
+			if candidate >= 0:
+				bar_test = candidate
+				fleet = "emergency"
+		elif arg.begins_with("--fleet-access="):
+			var preset := arg.trim_prefix("--fleet-access=")
+			if preset in ["normal", "calm", "safe", "both"]:
+				fleet_access = preset
+				fleet = "emergency"
+		elif arg.begins_with("--fleet-motion="):
+			var motion := arg.trim_prefix("--fleet-motion=")
+			if motion in ["pass", "hold", "swap"]:
+				fleet_motion = motion
+				fleet = "emergency"
 		elif arg in ["--traffic-lamps", "--traffic-lamps=steady"]:
 			traffic_lamps = "steady" if arg.ends_with("=steady") else "cycle"
 			show_title = false
@@ -1613,6 +1636,11 @@ func parse_with(args: PackedStringArray) -> void:
 			print("powisle reel: building the city at runtime (the saved sectors hold the everyday terrace)")
 		prebuilt = false
 	# Test runs go straight to the city (--title brings the title screen back).
+	if fleet != "":
+		lineup = true
+		no_traffic = true
+		free_roam = true
+		show_title = false
 	if demo or not m.shots.is_empty() or autopilot or start_race > 0 or start_mission > 0 or start_rival > 0 or bench or probe \
 			or start_kebab >= 0 or start_sloik >= 0 or sound_check or open_settings_at_start or open_map_at_start or hold_stick != Vector2.INF or bench_button \
 			or _water_test_at != Vector2.INF or m.cam_test != "" or m.ram_test > 0 or tram_watch >= 0 or old_tram_flag != "" or m.first_life:
