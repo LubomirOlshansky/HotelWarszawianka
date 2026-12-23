@@ -41,7 +41,7 @@ const CITY_INPUTS := ["map/lod2.bin", "map/terrain.json", "map/ao.bin", "map/gro
 		"scripts/map_builder.gd", "scripts/furniture_models.gd", "data/street_furniture.json", "scripts/furniture_dressing.gd", "scripts/chunked_surface.gd", "scripts/neon_signs.gd", "scripts/landmarks.gd",
 		"scripts/sector_proxies.gd", "scripts/models.gd", "scripts/fleet_looks.gd", "scripts/pixel_font.gd", "scripts/index_pack.gd",
 		"scripts/city_maps.gd", "tools/bake_city.gd", "data/courts.json", "scripts/solidity.gd", "data/object_palette.json",
-		"scripts/city_barriers.gd", "scripts/barrier_rules.gd", "scripts/facade_kit.gd", "scripts/panel_rule.gd", "scripts/barrier_cull.gd", "scripts/house_types.gd",
+		"scripts/city_barriers.gd", "scripts/barrier_rules.gd", "scripts/facade_kit.gd", "scripts/panel_rule.gd", "scripts/barrier_cull.gd", "scripts/house_types.gd", "scripts/block_fit.gd",
 		"data/house_types.json", "scripts/glass_profiles.gd", "data/glass_profiles.json",
 		# 2026-12-01: the scripts the bake reaches that the list missed, and the data files they
 		# read (tools/check_map_data.py --inputs fails when another one is missing).

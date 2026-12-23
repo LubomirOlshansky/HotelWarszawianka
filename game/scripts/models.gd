@@ -522,6 +522,8 @@ static func set_emergency_sample(sample: Vector4) -> void:
 ## An axis-aligned box with outward faces. `leg` marks pedestrian legs (+1 / -1).
 static func box(st: SurfaceTool, centre: Vector3, size: Vector3, colour: Color, part := FIXED, leg := 0.0) -> void:
 	var h := size * 0.5
+	st.set_color(colour)
+	st.set_uv(Vector2(part, leg))
 	for axis in 3:
 		for sgn in [-1.0, 1.0]:
 			var n := Vector3.ZERO
@@ -530,16 +532,29 @@ static func box(st: SurfaceTool, centre: Vector3, size: Vector3, colour: Color, 
 			u[(axis + 1) % 3] = h[(axis + 1) % 3]
 			var v := Vector3.ZERO
 			v[(axis + 2) % 3] = h[(axis + 2) % 3]
-			var c := centre + n * h[axis]
-			var q := [c - u - v, c + u - v, c + u + v, c - u + v]
-			# Godot's front faces are clockwise: (b - a) x (c - a) points away from the viewer.
-			if (q[1] - q[0]).cross(q[2] - q[0]).dot(n) > 0.0:
-				q = [q[0], q[3], q[2], q[1]]
-			for k in [0, 1, 2, 0, 2, 3]:
-				st.set_color(colour)
-				st.set_normal(n)
-				st.set_uv(Vector2(part, leg))
-				st.add_vertex(q[k])
+			box_face(st, centre + n * h[axis], u, v, n)
+
+
+## A box's side: the rectangle of half axes `u` and `v` round `c`, seen from where `n` points. The
+## colour and UV are what the tool holds: tens of thousands of boxes are poured at a launch, so
+## they are set once a box and not once a corner (2026-12-22).
+static func box_face(st: SurfaceTool, c: Vector3, u: Vector3, v: Vector3, n: Vector3) -> void:
+	var q0 := c - u - v
+	var q1 := c + u - v
+	var q2 := c + u + v
+	var q3 := c - u + v
+	st.set_normal(n)
+	# Godot's front faces are clockwise: (b - a) x (c - a) points away from the viewer.
+	if (q1 - q0).cross(q2 - q0).dot(n) > 0.0:
+		var t := q1
+		q1 = q3
+		q3 = t
+	st.add_vertex(q0)
+	st.add_vertex(q1)
+	st.add_vertex(q2)
+	st.add_vertex(q0)
+	st.add_vertex(q2)
+	st.add_vertex(q3)
 
 
 ## The triangles of one surface's arrays (indexed or not).

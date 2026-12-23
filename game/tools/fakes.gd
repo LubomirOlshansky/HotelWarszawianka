@@ -225,9 +225,13 @@ class Hud extends CanvasLayer:
 		return vehicle_locked
 
 	# 2 is Messages.INFO, hud.gd's default.
-	func toast(a: String, b := "", _priority := 2, _objective_id := "", _resume_reading := false) -> void:
+	func toast(a: String, b := "", priority := 2, _objective_id := "", _resume_reading := false) -> void:
+		toast_priority = priority
 		toasts.append(a)
 		toasts_en.append(b)
+
+	## The last toast's rank (messages.gd): below QUEST_LINE it may expire unread in a job.
+	var toast_priority := -1
 
 	## The requests to retire a toast, kept apart from the history of what was sent.
 	var dismissed_toasts: Array[String] = []

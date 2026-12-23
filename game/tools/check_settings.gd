@@ -43,7 +43,7 @@ func _initialize() -> void:
 			and fresh.master == 1.0 and fresh.music == 1.0 and fresh.effects == 1.0 and not fresh.perf and fresh.classic_follow \
 			and fresh.fps == 60 and fresh.style == 0 and not fresh.zone_cap and fresh.handling == 1 and is_equal_approx(fresh.character, Settings.CHARACTER_DEFAULT) \
 			and not fresh.text_large and not fresh.calm and not fresh.color_safe and fresh.vibration and fresh.stop_assist \
-			and not fresh.left_handed and not fresh.auto_pour and not fresh.lane_assist and fresh.pads == Settings.PADS_SLIDER and fresh.view == Main.FollowCamera.START_VIEW and fresh.pitch == 30.0 and fresh.camera_view == Main.FollowCamera.VIEW_RISING \
+			and not fresh.left_handed and not fresh.auto_pour and not fresh.lane_assist and fresh.pads == Settings.PADS_SLIDER and fresh.view == Main.FollowCamera.START_VIEW and fresh.pitch == 30.0 and fresh.camera_view == Main.FollowCamera.VIEW_NORMAL \
 			and fresh.collide == Settings.DEFAULT_COLLIDE and fresh.soft_fences == Settings.DEFAULT_SOFT and fresh.arrow == 0 \
 			and fresh.rivals == 1 and int(fresh.player_defaults()["rivals"]) == 1 \
 			and fresh.nav_hints == Access.Hints.BALANCED
@@ -412,7 +412,7 @@ func _check_live_light_settings(A: GDScript, was: Array, src: String) -> bool:
 	return good
 
 
-## Colour-safe's 3D markers (beacon.gd): off, every ring is a full ring in its own colour; on, the
+## Colour-safe's 3D markers (beacon.gd): off, every circle is whole and in its own colour; on, the
 ## drop-off's green turns blue, the rescue pickup's ring is dashed and the race ring chequered
 ## (white blocks between coloured ones), so the race and rescue rings differ by more than hue;
 ## switching the setting mid-call re-draws a placed beacon without a restart.
@@ -446,9 +446,9 @@ func _check_beacons() -> bool:
 			var fine: bool = b.shown_colour() == want_col and st["coloured"] > 0
 			match shape:
 				B.Pattern.SOLID:
-					fine = fine and st["quads"] == 32 and st["white"] == 0
+					fine = fine and st["blocks"] == B.SEGMENTS and st["white"] == 0
 				B.Pattern.DASHED:
-					fine = fine and st["quads"] == B.DASHES and st["white"] == 0
+					fine = fine and st["blocks"] == B.DASHES and st["white"] == 0
 				B.Pattern.CHEQUER:
 					fine = fine and st["white"] > 0 and st["white"] == st["coloured"]
 			if not fine:
@@ -463,17 +463,22 @@ func _check_beacons() -> bool:
 	return good
 
 
-## Quads in a ring mesh, and how many are white (the chequer's) or coloured.
+## Blocks of wall in a circle's mesh (UV.x is 1 on the wall, two triangles a block), and how many are
+## white (the chequer's) or coloured.
 func _ring_stats(mesh: ArrayMesh) -> Dictionary:
 	var arrays := mesh.surface_get_arrays(0)
 	var cols: PackedColorArray = arrays[Mesh.ARRAY_COLOR]
-	var out := {"quads": cols.size() / 6, "white": 0, "coloured": 0}
-	for q in cols.size() / 6:
-		var c: Color = cols[q * 6]
-		if c.r > 0.9 and c.g > 0.9 and c.b > 0.9:
-			out["white"] += 1
-		else:
-			out["coloured"] += 1
+	var uvs: PackedVector2Array = arrays[Mesh.ARRAY_TEX_UV]
+	var out := {"blocks": 0, "white": 0, "coloured": 0}
+	var i := 0
+	while i < cols.size():
+		if uvs[i].x < 0.5:
+			i += 3
+			continue
+		var c: Color = cols[i]
+		out["blocks"] += 1
+		out["white" if c.r > 0.9 and c.g > 0.9 and c.b > 0.9 else "coloured"] += 1
+		i += 6
 	return out
 
 
@@ -730,6 +735,16 @@ func _check_confirms() -> bool:
 	panel.new_game_failed()  # main.gd calls this when the save could not be wiped
 	if not asked.has("new_game") or not panel.visible or panel._new_game_armed:
 		problems.append("a failed new game: asked %s, panel visible %s, armed %s" % [asked, panel.visible, panel._new_game_armed])
+	# Android safety (2026-12-22): BRING BACK THE PREVIOUS GAME shows only when one is kept, and asks twice.
+	if panel._previous_button.visible:
+		problems.append("the previous game is offered when none is kept")
+	panel.sync(state.merged({"previous": true}))
+	panel._previous_button.pressed.emit()
+	if not panel._previous_button.visible or asked.has("previous_game"):
+		problems.append("the previous game: hidden, or taken on the first tap")
+	panel._previous_button.pressed.emit()
+	if not asked.has("previous_game"):
+		problems.append("the previous game: the second tap did nothing")
 	print("settings confirms: %s%s" % ["OK" if problems.is_empty() else "WRONG", "" if problems.is_empty() else " " + str(problems)])
 	vp.queue_free()
 	await process_frame

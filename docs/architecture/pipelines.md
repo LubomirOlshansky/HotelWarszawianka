@@ -62,6 +62,11 @@ sectors/weights.json                   (each sector's nodes, pieces, bytes)
   stale until `python3 -I tools/race_cuts.py --classify` is re-run on top (intended: a cut must
   never be trusted against footways it was not checked on). Map-bake PRs add that step.
 
+- Turn gaps (2026-12-22): `game/data/turn_gaps.json` lists where a police chaser may cross the
+  strip between an avenue's carriageways without touching anything that stands there. Run
+  `python3 -I tools/bake_turn_gaps.py` after any change of centrum.json (~4 s); verify step
+  `turngaps` fails while it is stale, and the game leaves out a place that no longer fits.
+
 ### 1b. A landmark from Blender (trial, 2026-11-13: the Palace only)
 
 `tools/blender/pkin.py` builds the Palace in Blender from the same plan as `_build_palace` and
@@ -129,6 +134,7 @@ preloads is loaded before the title can show (`check_boot` holds the list).
 | Map data | invariants and counts | `python3 -I tools/check_map_data.py`, `check_roads.py`, `check_streets.py`, `road_truth.py` (lanes, turns, roundabouts) ...; `pocket_finder.py` lists the dead-end traps off the road |
 | Warszawa Centralna ground | asphalt, granite, parking paint and lamps | `python3 -I tools/centralna_ground.py [MAP_DIR] [--check]` runs as the final `bake_osm.py` pass and can also run on the finished map |
 | Plac Bankowy ground | the car park's bay paint, hatched borders, edge lines and 11 turn arrows | `python3 -I tools/bankowy_ground.py [MAP_DIR] [--check]` runs in `bake_osm.py` before lane_links (which reads the arrows as turn codes) and in `check_post_passes` |
+| Car park beside Młotek | the two double rows, setts, dashed mouths, blue bays and the slabs to the Aleje; its cars, lamps and bollards by address (A01, L1) | `python3 -I tools/mlotek_carpark.py [MAP] [--check]` runs in `bake_osm.py` after powisle_ground and in `check_post_passes`; `--write-objects` writes `road_objects.json` `point_fixes.mlotek_carpark`, `--addresses` prints every car's and lamp's name and light points |
 | Quay water | the river up to the Bella Wiślana quay wall and the Patton steps | `python3 -I tools/quay_water.py [MAP] [--check]` runs in `bake_osm.py` after powisle_ground and on the finished map (`check_post_passes`); SUNKEN `quay_water_*` hold the ground under it |
 | Rules | pure scripts, no map | `game/tools/check_*.gd` (about 200), each prints `<name>: OK` |
 | Headless runs | the game for N seconds with flags; `boot-run` starts it as a player's launch does (the title first, the game loaded behind it) | `tools/verify.sh` steps `plain`, `prebuilt`, `boot-run`, `police-runs` ... |

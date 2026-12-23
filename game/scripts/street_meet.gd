@@ -14,7 +14,8 @@ extends "res://scripts/activity.gd"
 ## **Raid 1.** Sirens: police.gd `raid` sends RAID_CARS patrol cars in from the roads round the
 ## plaza with a chase at koguty 2 on the player. The crowd runs, every car scatters (a glide off the
 ## plaza to the road, then racer mode away). Escape it (or let it end: the end of the shift, a
-## caution: the night goes on either way).
+## caution: the night goes on either way). A car that stands through the raid is not pulled over
+## (police.gd RAID_LEFT): the race starts with its pedals free.
 ##
 ## **The pin and the race.** A COTAM message: the next meet, by Śródmieście station
 ## (MEETS[1]). The way goes through a gate on Plac Bankowy (GATE), down Marszałkowska to Aleje

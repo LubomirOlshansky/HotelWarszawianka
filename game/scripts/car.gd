@@ -220,6 +220,9 @@ const TUNE_NITRO_BURN := 2.0
 const TUNE_NITRO_KICK := 2.8
 const TUNE_NITRO_TOP := 1.08
 var grip_mult := 1.0
+## Mirek's tyres on the turn itself (upgrades.gd PARTS `turn`): grip alone only ends a slide sooner, so three
+## levels left the turning circle as it was. On `turn_pull` in every handling; slow turns keep `turn_cap`.
+var turn_mult := 1.0
 ## C1a (F 2026-11-27: "a few different cars at Mirek's, each drives its own way"): the car's own
 ## feel on top of the slider and the tuning (upgrades.gd CARS `feel`, all 1.0 for the hatch):
 ## `turn` the turning (turn limit, sideways pull, pivot), `steer` the steering's lag (more is
@@ -1664,7 +1667,7 @@ func _apply_handling() -> void:
 	# as the slider lets it slide at all (b.y), so the calm half stays planted in every car.
 	var tf := float(feel.get("turn", 1.0))
 	turn_cap *= tf
-	turn_pull *= tf
+	turn_pull *= tf * turn_mult
 	pivot *= tf
 	steer_time *= float(feel.get("steer", 1.0))
 	onset = clampf(onset * float(feel.get("onset", 1.0)), 0.05, 1.0)
@@ -1774,12 +1777,19 @@ func set_feel(f: Dictionary) -> void:
 
 ## G13: the shop's tuning (upgrades.gd `stats`): multipliers on top speed, pull and grip. Grip goes
 ## on the handling profile's numbers (Cruise or Sport still decides how the car steers).
-func set_tuning(top: float, pull: float, grip_x: float, high := 1.0) -> void:
+func set_tuning(top: float, pull: float, grip_x: float, high := 1.0, turn_x := 1.0) -> void:
 	top_mult = top
 	accel_mult = pull
 	_high_tune = high
 	grip_mult = grip_x
+	turn_mult = turn_x
 	_apply_handling()
+
+
+## How much harder than the plain hatch this car corners (its own `feel.turn` and the tyres). The jobs that
+## mind a fast corner (rides.gd, jobs.gd) divide by it, or a better car would cost stars and jars.
+func corner_share() -> float:
+	return maxf(float(feel.get("turn", 1.0)) * turn_mult, 1.0)
 
 
 ## The DEV „Strojenie jazdy" tuning (see `tune`; feel_tune.gd): {} puts today's car back.
@@ -2192,6 +2202,16 @@ func _forward() -> Vector3:
 	var f := -global_transform.basis.z
 	f.y = 0.0
 	return f.normalized()
+
+
+## The body's node (it leans and dips on its springs): eye_view.gd seats the driver's view in it.
+func inside() -> Node3D:
+	return _body
+
+
+## The driver's view draws its own cabin and bonnet (cabin.gd): the body then only throws its shadow.
+func hide_body(on: bool) -> void:
+	_body_mesh.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_SHADOWS_ONLY if on else GeometryInstance3D.SHADOW_CASTING_SETTING_ON
 
 
 func _make_body() -> Node3D:

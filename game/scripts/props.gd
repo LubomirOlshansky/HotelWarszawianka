@@ -33,20 +33,14 @@ static func box(st: SurfaceTool, centre: Vector3, size: Vector3, colour: Color, 
 ## A box turned by `basis` (unit axes) about its centre.
 static func obox(st: SurfaceTool, centre: Vector3, basis: Basis, size: Vector3, colour: Color, part := FIXED) -> void:
 	var h := size * 0.5
+	st.set_color(colour)
+	st.set_uv(Vector2(part, 0.0))
 	for axis in 3:
 		for sgn in [-1.0, 1.0]:
 			var n: Vector3 = basis[axis] * sgn
 			var u: Vector3 = basis[(axis + 1) % 3] * h[(axis + 1) % 3]
 			var v: Vector3 = basis[(axis + 2) % 3] * h[(axis + 2) % 3]
-			var c: Vector3 = centre + n * h[axis]
-			var q := [c - u - v, c + u - v, c + u + v, c - u + v]
-			if ((q[1] as Vector3) - q[0]).cross((q[2] as Vector3) - q[0]).dot(n) > 0.0:
-				q = [q[0], q[3], q[2], q[1]]
-			for k in [0, 1, 2, 0, 2, 3]:
-				st.set_color(colour)
-				st.set_normal(n)
-				st.set_uv(Vector2(part, 0.0))
-				st.add_vertex(q[k])
+			Models.box_face(st, centre + n * h[axis], u, v, n)
 
 
 ## A box from a to b (its long axis), `w` wide and `t` thick; `side` sets which
@@ -59,57 +53,6 @@ static func beam(st: SurfaceTool, a: Vector3, b: Vector3, w: float, t: float, co
 		x = Vector3.RIGHT
 	var y := z.cross(x).normalized()
 	obox(st, (a + b) * 0.5, Basis(x, y, z), Vector3(w, t, along.length()), colour, part)
-
-
-# --- the kebab stand ----------------------------------------------------------------
-
-## A kiosk about 3 m wide: cream walls with a red band, a lit serving hatch with a
-## striped awning, and a dark board on the roof with KEBAB in pixel letters (front
-## and back), framed by a neon tube. A tall table stands in front.
-static func kebab_stand() -> ArrayMesh:
-	var st := _begin()
-	var cream := Color("#efe4cc")
-	var red := Color("#c8282a")
-	var dark := Color("#2b2730")
-	box(st, Vector3(0, 1.2, 0), Vector3(3.0, 2.4, 2.0), cream)
-	box(st, Vector3(0, 0.18, 0), Vector3(3.04, 0.36, 2.04), red)
-	box(st, Vector3(0, 2.32, 0), Vector3(3.08, 0.2, 2.08), red)
-	box(st, Vector3(0, 2.48, 0), Vector3(3.2, 0.12, 2.2), Color("#5d5a57"))
-	# The hatch: warm light from inside at night, a counter under it.
-	box(st, Vector3(0, 1.45, -1.0), Vector3(2.1, 0.9, 0.06), Color("#f3cf8a"), LIT_WINDOW)
-	box(st, Vector3(-0.55, 1.4, -1.02), Vector3(0.22, 0.75, 0.04), Color("#8a4a24"))  # the spit inside
-	box(st, Vector3(0, 0.98, -1.18), Vector3(2.5, 0.08, 0.38), Color("#9aa0a6"))
-	# Awning: red and white stripes.
-	for k in 8:
-		var x := -1.4 + k * 0.4
-		box(st, Vector3(x, 2.08, -1.42), Vector3(0.4, 0.07, 0.9), red if k % 2 == 0 else Color("#f7f2e8"))
-	box(st, Vector3(0, 1.98, -1.86), Vector3(3.2, 0.16, 0.04), red)
-	# Roof board on two posts, KEBAB on both faces, a pink neon frame.
-	for x in [-1.1, 1.1]:
-		box(st, Vector3(x, 2.85, 0), Vector3(0.1, 0.6, 0.1), dark)
-	var w := 5.2
-	var h := 1.55
-	var y0 := 3.15
-	box(st, Vector3(0, y0 + h * 0.5, 0), Vector3(w, h, 0.2), dark)
-	var pink := Color("#ff4fb8")
-	for z in [-0.12, 0.12]:
-		box(st, Vector3(0, y0 + 0.04, z), Vector3(w, 0.07, 0.03), pink, LIT_SIGN)
-		box(st, Vector3(0, y0 + h - 0.04, z), Vector3(w, 0.07, 0.03), pink, LIT_SIGN)
-		for x in [-w * 0.5 + 0.04, w * 0.5 - 0.04]:
-			box(st, Vector3(x, y0 + h * 0.5, z), Vector3(0.07, h, 0.03), pink, LIT_SIGN)
-	var px := 0.15
-	var word := "KEBAB"
-	var tw := PixelFont.width(word) * px
-	var top := y0 + h * 0.5 + (PixelFont.BODY + 3.5) * px
-	var gold := Color("#ffd23f")
-	# Seen from the front (-Z) the text runs towards -X; from the back, towards +X.
-	PixelFont.add_quads(st, word, Vector3(tw * 0.5, top, -0.11), Vector3.LEFT, Vector3.DOWN, px, gold, LIT_SIGN)
-	PixelFont.add_quads(st, word, Vector3(-tw * 0.5, top, 0.11), Vector3.RIGHT, Vector3.DOWN, px, gold, LIT_SIGN)
-	# A tall table out front.
-	box(st, Vector3(1.0, 0.55, -2.5), Vector3(0.1, 1.1, 0.1), Color("#5d5a57"))
-	box(st, Vector3(1.0, 1.12, -2.5), Vector3(0.7, 0.06, 0.7), Color("#d9d4c8"))
-	box(st, Vector3(1.0, 0.03, -2.5), Vector3(0.5, 0.06, 0.5), Color("#5d5a57"))
-	return st.commit()
 
 
 # --- the palm -------------------------------------------------------------------------
@@ -1461,24 +1404,6 @@ static func _shape_face(sh: Models.Shape, c: Vector3, u: Vector3, v: Vector3, n:
 	sh.quad(c - u - v, c + u - v, c + u + v, c - u + v, f, n)
 
 
-## A kebab stand with its name on a smaller board under KEBAB (parodies.md 6.1: U ZDZICHA at
-## Hala Mirowska, NA CIENKIM on Plac Zbawiciela), facing -z like kebab_stand().
-static func named_kebab_stand(name: String) -> ArrayMesh:
-	var st := _begin()
-	var base := kebab_stand()
-	st.append_from(base, 0, Transform3D.IDENTITY)
-	var px := 0.045
-	var w := PixelFont.width(name) * px
-	var bw := w + 0.3
-	var y := 2.85
-	box(st, Vector3(0, y, 0), Vector3(bw, 0.56, 0.14), Color("#2b2730"))
-	var gold := Color("#ffd23f")
-	var top := y + (PixelFont.BODY + 3.5) * px
-	PixelFont.add_quads(st, name, Vector3(w * 0.5, top, -0.075), Vector3.LEFT, Vector3.DOWN, px, gold, LIT_SIGN)
-	PixelFont.add_quads(st, name, Vector3(-w * 0.5, top, 0.075), Vector3.RIGHT, Vector3.DOWN, px, gold, LIT_SIGN)
-	return st.commit()
-
-
 # --- the first scene's street (first-scene.md items 4 and 5) -------------------------------------
 
 ## A newspaper kiosk, 2.6 m wide and 1.9 m deep, its front (the hatch) towards -z: a green steel
@@ -1800,6 +1725,25 @@ static func add_ticket_machine(st: SurfaceTool, xf: Transform3D) -> void:
 	var tw := PixelFont.width(word) * px
 	PixelFont.add_quads(st, word, xf * Vector3(tw * 0.5, 1.62 + (PixelFont.BODY + 3.5) * px * 0.5, -0.26),
 			xf.basis.orthonormalized() * Vector3.LEFT, Vector3.DOWN, px, Color("#2b2f36"), LIT_SIGN)
+
+
+## A car park's sign (D-18): a blue square with a white P on a 2.4 m grey pole, the plate towards -z.
+## ~60 triangles.
+static func add_parking_sign(st: SurfaceTool, xf: Transform3D) -> void:
+	_xbox(st, xf, Vector3(0, 1.2, 0), Vector3(0.07, 2.4, 0.07), Color("#7c8087"))
+	_xbox(st, xf, Vector3(0, 2.3, -0.05), Vector3(0.72, 0.72, 0.03), Color("#f2f2ee"))
+	_xbox(st, xf, Vector3(0, 2.3, -0.075), Vector3(0.64, 0.64, 0.03), Color("#1f5fae"))
+	var px := 0.07
+	PixelFont.add_quads(st, "P", xf * Vector3(PixelFont.width("P") * px * 0.5, 2.3 + (PixelFont.BODY + 3.5) * px * 0.5, -0.1),
+			xf.basis.orthonormalized() * Vector3.LEFT, Vector3.DOWN, px, Color("#f2f2ee"), FIXED)
+
+
+## A parking meter (parkomat): a dark 1.5 m post box with a lit screen and a blue P band, front to
+## -z. ~50 triangles.
+static func add_parking_meter(st: SurfaceTool, xf: Transform3D) -> void:
+	_xbox(st, xf, Vector3(0, 0.75, 0), Vector3(0.34, 1.5, 0.26), Color("#3a3e44"))
+	_xbox(st, xf, Vector3(0, 1.2, -0.14), Vector3(0.22, 0.22, 0.03), Color("#8fd6ff"), LIT_WINDOW)
+	_xbox(st, xf, Vector3(0, 1.6, 0), Vector3(0.38, 0.22, 0.3), Color("#1f5fae"))
 
 
 ## An ice-cream cart (LODY, ice cream): a white box on two wheels with a striped awning on two
