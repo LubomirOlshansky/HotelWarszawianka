@@ -1,6 +1,6 @@
 {
 "_about": "The long limousine that waits outside with the engine running: black, chrome, curtains of dark glass. 5.4 m long.",
-"inks": {"paint": "#121418", "alloy": "#a9aeb3", "seam": "#2c3036", "white": "#fff6ee", "black": "#17181b", "glass": "#11161d", "amber": "#c9701c", "red": "#8e1512", "lamp": "#f3ead0", "chrome": "#d4d8dc"},
+"inks": {"paint": "#1a1d22", "glass": "#36424f", "alloy": "#a9aeb3", "seam": "#2c3036", "white": "#fff6ee", "black": "#17181b", "amber": "#c9701c", "red": "#8e1512", "lamp": "#f3ead0", "chrome": "#d4d8dc"},
 "body": [
  [-2.68, 0.78, 0.18, 0.4, 0.72, 0.74],
  [-2.56, 0.87, 0.12, 0.44, 0.78, 0.8],
@@ -20,6 +20,7 @@
 "marks": [
  {"on": "side", "p": [[-2.8, 0.455], [2.8, 0.455], [2.8, 0.495], [-2.8, 0.495]], "ink": "chrome", "up": 2},
  {"on": "side", "p": [[-0.84, 0.925], [1.6, 0.925], [1.6, 0.955], [-0.84, 0.955]], "ink": "chrome", "up": 2},
+ {"on": "side", "p": [[-0.28, 1.34], [1.24, 1.34], [1.24, 1.365], [-0.26, 1.365]], "ink": "chrome", "up": 2},
  {"on": "side", "p": [[-0.8, 0.965], [-0.26, 1.33], [0.24, 1.33], [0.24, 0.965]], "ink": "glass", "up": 2},
  {"on": "side", "p": [[0.32, 0.965], [1.02, 0.965], [1.02, 1.33], [0.32, 1.33]], "ink": "glass", "up": 2},
  {"on": "side", "p": [[1.09, 0.965], [1.09, 1.33], [1.22, 1.33], [1.52, 0.965]], "ink": "glass", "up": 2},

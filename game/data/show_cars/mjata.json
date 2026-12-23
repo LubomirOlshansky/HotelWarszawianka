@@ -1,6 +1,6 @@
 {
 "_about": "The green roadster with tan leather and the roof down, one lamp half asleep. 3.95 m long.",
-"inks": {"paint": "#123a29", "tan": "#9a6236", "alloy": "#b0b4b8", "seam": "#081d14", "white": "#fff6ee", "black": "#17181b", "glass": "#11161d", "amber": "#c9701c", "red": "#8e1512", "lamp": "#f3ead0", "chrome": "#d4d8dc", "glow": "#eceae4"},
+"inks": {"paint": "#123a29", "tan": "#9a6236", "hood": "#241d19", "alloy": "#b0b4b8", "seam": "#081d14", "white": "#fff6ee", "black": "#17181b", "glass": "#11161d", "amber": "#c9701c", "red": "#8e1512", "lamp": "#f3ead0", "chrome": "#d4d8dc", "glow": "#eceae4"},
 "body": [
  [-1.97, 0.66, 0.15, 0.3, 0.44, 0.46],
  [-1.8, 0.78, 0.1, 0.36, 0.56, 0.58],
@@ -33,7 +33,7 @@
  {"k": "box", "at": [0.3, 0.8, 0.42], "size": [0.44, 0.34, 0.14], "ink": "tan", "mx": true, "turn": [-10, 0, 0]},
  {"k": "box", "at": [0.3, 0.71, 0.16], "size": [0.44, 0.1, 0.42], "ink": "tan", "mx": true},
  {"k": "box", "at": [0.3, 1.0, 0.46], "size": [0.22, 0.1, 0.09], "ink": "tan", "mx": true},
- {"k": "box", "at": [0, 0.82, 0.98], "size": [1.22, 0.11, 0.3], "ink": "tan"},
+ {"k": "box", "at": [0, 0.8, 0.99], "size": [1.04, 0.08, 0.34], "ink": "hood"},
  {"k": "box", "at": [-0.5, 0.745, -1.44], "size": [0.29, 0.19, 0.18], "ink": "paint"},
  {"k": "box", "at": [-0.5, 0.745, -1.54], "size": [0.23, 0.14, 0.03], "ink": "glow", "lamp": "head"},
  {"k": "box", "at": [0.5, 0.685, -1.44], "size": [0.29, 0.09, 0.18], "ink": "paint"},
