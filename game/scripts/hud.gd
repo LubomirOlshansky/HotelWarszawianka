@@ -492,6 +492,12 @@ var _wallet_respect := 0
 var _wallet_gain := 0
 var _wallet_flash := 0.0
 const WALLET_FLASH := 2.2
+## Mirek's shop, "saving for": after the payment the money's place shows the goal for GOAL_TIME s, then
+## the total again. `goal_text` is garage.gd's (unset or "": no goal).
+const GOAL_TIME := 4.0
+var goal_text: Callable
+var _goal_words := ""
+var _goal_left := 0.0
 var _wallet_plate: StyleBoxFlat
 var _cash: Label
 var _respect: Label
@@ -1770,6 +1776,7 @@ func clear_all() -> void:
 	_note_left = 0.0
 	_info_left = 0.0
 	_wallet_flash = 0.0
+	_goal_left = 0.0
 	hide_pill()
 	hide_bench_card()
 	set_koguty(0, 0)
@@ -1995,7 +2002,7 @@ func pill_free() -> bool:
 ## START KURS, PRZYSTAŃ, the Tapczan door, the chair race's staff door) lowest, the tow, a rescue call, and the drag race's own
 ## controls (START DRAG, ⬆ BIEG) on top, since a race must never lose its start or its gear button.
 const PILL_RANK := {"tape": 1, "ride_start": 1, "boat": 1, "tapczan": 1, "chairs": 1, "unstuck": 2, "call": 3,
-		"drag": 4, "drag_shift": 4}
+		"drag": 4, "drag_shift": 4, "closed_race": 4}
 
 
 ## True when `owner` outranks `held` (an owner not in PILL_RANK ranks with a call).
@@ -2465,6 +2472,11 @@ func toast(text: String, gloss := "", priority := Messages.INFO, objective_id :=
 ## Activities retire the instruction and the dialogue of a completed stage together.
 func withdraw(id: String) -> void:
 	messages.withdraw(id)
+
+
+## Is the toast with this Polish text on the screen now (not only asked for)?
+func toast_is(text: String) -> bool:
+	return _toast_left > 0.0 and str(_toast_item.get("text_pl", "")) == text
 
 
 func dismiss_toast(text: String, gloss := "") -> void:
@@ -3999,6 +4011,11 @@ func _frame(dt: float) -> void:
 		if _wallet_flash <= 0.0:
 			_mark()  # back to the total: the wallet's width may change
 		_wallet.queue_redraw()
+	if _goal_left > 0.0:
+		_goal_left -= dt
+		if _goal_left <= 0.0:
+			_mark()
+			_wallet.queue_redraw()
 	if reading_dt > 0.0 and _note_left > 0.0 and _note.visible:
 		if _note_item.get("persistent", false):
 			_note.modulate.a = 1.0
@@ -5568,14 +5585,22 @@ func set_wallet(zl: int, respect: int, gained := 0) -> void:
 	if gained != 0:
 		_wallet_gain = gained
 		_wallet_flash = WALLET_FLASH
+		_goal_words = str(goal_text.call()) if gained > 0 and goal_text.is_valid() else ""
+		_goal_left = PAID_TIME + GOAL_TIME if _goal_words != "" else 0.0
 	_wallet.queue_redraw()
 	_mark()
 
 
-## The text in the money's place: the payment for its first 1.6 s, then the total.
+## Seconds the payment itself stands in the money's place.
+const PAID_TIME := 1.6
+
+
+## The text in the money's place: the payment for its first PAID_TIME s, the goal saved for, the total.
 func _money_text() -> String:
-	if _wallet_flash > WALLET_FLASH - 1.6:
+	if _wallet_flash > WALLET_FLASH - PAID_TIME:
 		return ("+" if _wallet_gain > 0 else "") + _money(_wallet_gain)
+	if _goal_left > 0.0:
+		return _goal_words
 	return _money(_wallet_zl)
 
 
@@ -5583,6 +5608,8 @@ func _money_text() -> String:
 func _wallet_width() -> float:
 	var money := maxf(UiKit.measure_text(_money(_wallet_zl), T_SUB, pt, UiKit.font_for(600)).x,
 			UiKit.measure_text(_money_text(), T_SUB, pt, UiKit.font_for(600)).x)
+	if _goal_left > 0.0:  # from the payment on, so the plate changes size once
+		money = maxf(money, UiKit.measure_text(_goal_words, T_SUB, pt, UiKit.font_for(600)).x)
 	_cash.size.x = maxf(UiKit.WALLET_CASH.size.x * pt, money)
 	_respect.position.x = (UiKit.WALLET_STARS.position.x - UiKit.WALLET_CASH.size.x) * pt + _cash.size.x
 	_respect.size.x = maxf(UiKit.WALLET_STARS.size.x * pt, UiKit.measure_text(str(_wallet_respect), T_SUB, pt, UiKit.font_for(600)).x)
@@ -5595,7 +5622,7 @@ func _draw_wallet() -> void:
 	_wallet.draw_circle(coin, UiKit.COIN_R * pt, UiKit.COIN_EDGE, true, -1, true)
 	_wallet.draw_circle(coin - Vector2.DOWN * pt, (UiKit.COIN_R - 1.0) * pt, ACCENT, true, -1, true)
 	var colour := INK
-	if _wallet_flash > WALLET_FLASH - 1.6:
+	if _wallet_flash > WALLET_FLASH - PAID_TIME:
 		colour = UiKit.GO.lerp(ACCENT, 0.5 + 0.5 * sin(_wallet_flash * 12.0))
 	_cash.add_theme_color_override("font_color", colour)
 	_cash.text = _money_text()
