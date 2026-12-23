@@ -1393,12 +1393,12 @@ class BandWalkers extends Fakes.Walkers:
 		return footway and absf(p.y - (from + 3.2)) < 1.0 + margin
 
 
-## Step 3: the scooter stop and the clamp, on the right kerb and (one-way) on the left: whole figures inside the
+## Steps 3 and 4: the scooter stop, the clamp, the dog and the two stalls, on the right kerb and (one-way) on the left: whole figures inside the
 ## stage, the turn only once somebody watches, the clamp on the car's wheel, the car in no lane, nothing left.
 func _check_city_guard(cs: CrashScenes, g: LaneGraph, traffic: Traffic, walkers: Node3D, left: bool,
 		digest: PackedStringArray) -> void:
 	var stage := cs.pavement
-	for kind: String in ["scooter_stop", "clamp"]:
+	for kind: String in ["scooter_stop", "clamp", "dog", "tills"]:
 		var name := "%s (%s kerb)" % [kind, "left" if left else "right"]
 		var lay := Pavement.layout(g, 0, 500.0, left, kind)
 		var spot := {"e": 0, "lane": 0, "s0": 500.0 - Pavement.ALONG, "span": Pavement.ALONG * 2.0, "lay": lay,
@@ -1434,6 +1434,10 @@ func _check_city_guard(cs: CrashScenes, g: LaneGraph, traffic: Traffic, walkers:
 			problems.append("%s: nothing happened in front of the player" % name)
 		if not stage.props.visible:
 			problems.append("%s: no prop to see" % name)
+		if kind == "tills":
+			_check_tills(stage, lay, name)
+		elif kind == "dog":
+			_check_dog(stage, lay, name)
 		if kind == "clamp":
 			var d: Traffic.Driver = cs.scene["drivers"][0]
 			var held := Vector3(stage.props._buf[3], 0.0, stage.props._buf[11])
@@ -1453,6 +1457,48 @@ func _check_city_guard(cs: CrashScenes, g: LaneGraph, traffic: Traffic, walkers:
 		if stage.props.visible or not walkers.scenes.is_empty() or traffic._free_slots[Traffic.Kind.CAR].size() != free:
 			problems.append("%s: a cleared scene left its props, people or car" % name)
 	digest.append("stop and clamp %s" % ("left" if left else "right"))
+
+
+## Through two of her rounds the lady is first at the second stall and then back in the first one's line, and
+## whoever stands has room: no two of the seven in one place.
+func _check_tills(stage: Pavement, lay: Dictionary, name: String) -> void:
+	var first := false
+	var back := false
+	var tight := INF
+	for i in 60 * 18:
+		stage.animate(1.0 / 60.0, Vector3(486.0, 0.0, 1.6), 8.0, true)
+		var x := func(k: int) -> float:
+			var p := stage.figure(k)
+			return (Vector2(p.x, p.z) - (lay["kerb"] as Vector2)).dot(lay["way"])
+		first = first or (x.call(0) > x.call(4) + 0.4 and x.call(0) < Pavement.STALL.x)
+		back = back or (first and x.call(0) < 0.0)
+		for a in 7:
+			for b in range(a + 1, 7):
+				if a > 0:  # she squeezes past them
+					tight = minf(tight, stage.figure(a).distance_to(stage.figure(b)))
+	if not first or not back:
+		problems.append("%s: the lady was %s" % [name, "never first at the second stall" if not first else "never back for seconds"])
+	if tight < 0.4:
+		problems.append("%s: two people stand %.2f m apart" % [name, tight])
+
+
+## The bag is in the dog's mouth and not under a wheel or a wall, the courier never catches him.
+func _check_dog(stage: Pavement, lay: Dictionary, name: String) -> void:
+	var near := INF
+	var lost := false
+	var out_of := 0.0
+	for i in 60 * 20:
+		stage.animate(1.0 / 60.0, Vector3(486.0, 0.0, 1.6), 8.0, true)
+		var buf := stage.props._buf
+		var dog := Vector2(buf[3], buf[11])
+		var bag := Vector2(buf[19], buf[27])
+		near = minf(near, dog.distance_to(Vector2(stage.figure(0).x, stage.figure(0).z)))
+		lost = lost or absf(dog.distance_to(bag) - Pavement.DOG_MOUTH.x) > 0.05
+		var v := (bag - (lay["kerb"] as Vector2)).dot(lay["out"])
+		out_of = maxf(out_of, maxf(-v, v - Pavement.STRIP))
+	if lost or near < 0.65 or out_of > 0.35:
+		problems.append("%s: bag %s, courier %.2f m from the dog, bag %.2f m off the stage" % [name,
+				"dropped" if lost else "held", near, out_of])
 
 
 ## Where a street has no room for a van, every kind beside the kerb gets its try once, then the draw again.
