@@ -3629,7 +3629,7 @@ func _build_ctx() -> GameCtx:
 	_ctx.focus = func() -> Vector3: return cam_focus
 	_ctx.focus_at = func(p: Vector3) -> void: cam_focus = p
 	_ctx.night_now = func() -> void: _story_skip_to(22.0)
-	_ctx.city_drawn = set_city_drawn
+	_ctx.pause = _pause
 	_ctx.quality = func() -> int: return quality
 	return _ctx
 
