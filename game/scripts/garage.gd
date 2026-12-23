@@ -1,19 +1,21 @@
 extends Node3D
 ## The garage loop (2026-10-31; docs/DEMO.md 6.2's 10:00 beat and 6.3 "Progression", checklist
-## F4): "Warsztat u Mirka", a tuning workshop on Grzybowska in Wola (an invented business on a
+## F4): "Warsztat u Mirka", a tuning workshop on Emilii Plater in Śródmieście (an invented business on a
 ## real street; Mirek is an invented type). It moved from Brzeska in Praga, 3 km from the start, to
 ## Twarda on 2026-11-22 (F: "капец далеко"), and on 2026-11-24 off the street into a building of
 ## its own on the empty plot on Grzybowska's south side by Q22 (F: "a real garage, lit up, supercars
 ## and stripped cars beside it; drive up, press a button, buy upgrades; always on the map"). The
-## building is the landmark site `warsztat_mirka` (landmarks/mirek.gd). The złoty buy paint jobs,
+## building is the landmark site `warsztat_mirka` (landmarks/mirek.gd). On 2026-12-22 it moved to the empty
+## plot on Emilii Plater between InterContinental and the Warsaw Financial Center (F: "it stands among the
+## houses, hard to find; there is an empty lot in the centre"), with a bay to drive into. The złoty buy paint jobs,
 ## cars and parts; the eggs found open a gold paint.
-##  - **The place**: the forecourt in front of the open door (SPOT, off the carriageway, so waiting
-##    there never blocks traffic), a diamond on the minimap and the full map from the very start
+##  - **The place**: the lift platform in the drive-in bay (SPOT, 36 m off the carriageway), a diamond on the minimap and the full map from the very start
 ##    (F: "always on the map"). The first earnings still bring the toast that says where
 ##    (`open_rule`, the guide's garage beat: `is_shown`).
 ##  - **The way in** (F 2026-11-24): roll onto the forecourt (within RING of SPOT, under STOP_SPEED
 ##    m/s, no job, race, rescue or chase on, not flying) and a side card asks: WJEŻDŻAM / NIE TERAZ
-##    (Enter on a keyboard is the first). WJEŻDŻAM opens the card (garage_card.gd): the game pauses
+##    (Enter on a keyboard is the first). When the card closes the platform has turned the car round, nose
+##    to the street (`turn_out`). WJEŻDŻAM opens the card (garage_card.gd): the game pauses
 ##    under it like the settings card. The paints, their prices, Mirek's line; buy one (the wallet
 ##    pays), or switch to one owned (free). NIE TERAZ: the question waits until the car has left.
 ##  - **The paints** (PAINTS): factory red (free, the default), six more for 50-150 zł (beta prices,
@@ -22,6 +24,9 @@ extends Node3D
 ##    egg cards are found. Owned paints are kept (wallet.gd `paints`, the day each was bought) and
 ##    the one on the car (`paint`): the save's [garage] section. car.gd `set_paint` rebuilds the
 ##    body's one mesh once (the same material: no new draw call).
+##  - **Saving for** (Mirek's shop part 1, step 2): one thing the wallet can't pay for yet can be pinned as
+##    the goal (`save_for`; a paint or a shop item, wallet `keep` SAVING). The HUD's money shows it for a
+##    moment after each payment (`goal_text`), one toast says when it is reached, and buying it clears it.
 ## Nothing runs per frame but a 4 Hz look at the forecourt (`spent_usec`: the bench's "garage" line).
 
 signal opened
@@ -42,32 +47,34 @@ const GarageCard := preload("res://scripts/garage_card.gd")
 const Upgrades := preload("res://scripts/upgrades.gd")
 const Lines := preload("res://scripts/quest_lines.gd")
 
-## The workshop's forecourt (map metres): the middle of the apron in front of the open door, in
-## mirek.gd's frame (WM_O, WM_A) at u -6, v 14 (checked by check_garage.gd), ~14 m off Grzybowska's
-## eastbound carriageway: ~820 m from the guided start, ~230 m north-west of the old ring on Twarda.
-const SPOT := Vector2(-1730.0, -238.3)
-## Which way the door looks into the workshop from the forecourt (mirek.gd's v axis): the car
+## The lift platform in the drive-in bay (map metres), mirek.gd's WM_PAD in its frame (WM_O, WM_A), checked
+## by check_garage.gd: 41 m off the middle of Emilii Plater's southbound carriageway, ~590 m from the guided start.
+const SPOT := Vector2(-1484.1, 127.1)
+## The way in from the street (mirek.gd's v axis): the car
 ## --garage puts there faces it.
-const FACE := Vector2(0.5018, 0.8650)
+const FACE := Vector2(-0.9459, 0.3245)
 const NAME := ["Warsztat u Mirka", "Mirek's garage"]
-const STREET := "Grzybowska"
-## The district on the card under the name (garage_card.gd).
-const DISTRICT := "Wola"
+const STREET := "Emilii Plater"
 const GARAGE_COLOUR := Color("#5aa0ff")
 ## Roll onto the forecourt (within RING m of SPOT) under this speed (m/s) and the card asks; leave
 ## COOL m for it to ask again.
-const RING := 8.0
+const RING := 5.0
 const STOP_SPEED := 2.5
 const COOL := 20.0
 const CHECK_EVERY := 0.25
 ## F 2026-12-21 ("Mirek's workshop is not prominent in the game"): a slab block hides the hall from half
-## the camera's sides, so within MARK_NEAR m a blue ring and a light column (beacon.gd, over the roofs)
-## stand on the forecourt while nothing else is on; MARK_R is the ring's radius.
+## the camera's sides, so within MARK_NEAR m a blue circle with a low wall of light (beacon.gd)
+## stand on the forecourt while nothing else is on; MARK_R is the circle's radius.
 const MARK_NEAR := 260.0
-const MARK_R := 5.0
+const MARK_R := 3.5
 ## Egg cards found that open the gold paint (DEMO 6.3: collectibles unlock a gold paint).
 const GOLD_EGGS := 5
 const DEFAULT := "red"
+## The goal's id in wallet.gd `keep`, and whether its toast has been on the screen.
+const SAVING := "saving_for"
+const SAVING_TOLD := "saving_told"
+## Seconds the toast has to stand to count as read (under messages.gd `moving_time`'s least, 2.5 s).
+const TOLD_AFTER := 2.0
 ## id, name [pl, en], the body's colour and glow (car.gd HERO_PAINT is 1.4), the stripes' colour
 ## and glow (HERO_STRIPE 0.3), the price (zł), `eggs`: egg cards needed instead of money (loop 3h
 ## slice 2: `syrenki`: Syrenki found needed, the same way: "scale" at 5, "silver" at 20). Black
@@ -120,6 +127,8 @@ var force := false
 var held := false
 ## Automatic workshop invitations yield to the story, even during a temporary start block.
 var story_pending: Callable
+## A friend's story call is owed (story_quests.gd `owes`): the goal's toast waits for it.
+var story_owed: Callable
 ## --garage=parts: the card opens on the parts tab (G13).
 var start_tab := "paint"
 ## --garage-log: the card, the buys and the paints.
@@ -131,11 +140,13 @@ var at := Vector3.INF
 ## The card (built at the first open).
 var card: Control
 var _shown := false
-## The ring and light column on the forecourt (MARK_NEAR).
+## The circle of light on the forecourt (MARK_NEAR).
 var _beacon: Node3D
 ## The side card's question (WJEŻDŻAM / NIE TERAZ) is up and this garage's.
 var _asking := false
 var _cool := false
+## How long the goal's toast has stood so far.
+var _telling := 0.0
 var _t := 0.0
 var _open := false
 
@@ -190,9 +201,9 @@ func setup(_world: Node3D) -> void:
 		# F 2026-12-21: his name stands under the spanner on the full map (the same word in both languages).
 		hud.markers.put_all("garage", [{"key": "workshop", "layer": MapMarkers.Layer.SERVICE, "at": SPOT, "colour": GARAGE_COLOUR,
 				"shape": MapIcons.POI_WRENCH, "group": "garage", "extra": {"name": "MIREK"}}])
+		hud.goal_text = goal_text
 	_beacon = Beacon.new()
 	_beacon.name = "GarageMark"
-	_beacon.joined = true
 	add_child(_beacon)
 	_beacon.setup(GARAGE_COLOUR, GARAGE_COLOUR)
 	apply_saved()
@@ -242,6 +253,7 @@ func choose(id: String) -> String:
 				if not wallet.spend(price):
 					return false
 				wallet.paints[id] = today()
+				_goal_bought(id)
 				_put_on(id)
 				return true
 			)
@@ -385,10 +397,11 @@ func choose_item(id: String) -> String:
 					wallet.car = id
 				"nitro":
 					wallet.nitro = true
-				"look":
+				"look", "gear":
 					wallet.tune[id] = 1
 				"part":
 					wallet.tune[id] = Upgrades.level(wallet.tune, id) + 1
+			_goal_bought(id)
 			wallet.save()
 			return true
 		)
@@ -414,7 +427,7 @@ func apply_car() -> void:
 	var st := Upgrades.stats(str(wallet.car), wallet.tune, bool(wallet.nitro))
 	if car.has_method("set_feel"):
 		car.feel = car.FEEL_PLAIN.merged(Upgrades.feel(str(wallet.car)), true)
-	car.set_tuning(float(st["top_mult"]), float(st["pull"]), float(st["grip"]), float(st["high"]))
+	car.set_tuning(float(st["top_mult"]), float(st["pull"]), float(st["grip"]), float(st["high"]), float(st["turn"]))
 	car.nitro_owned = bool(wallet.nitro)
 	if str(wallet.car) != car.model:
 		car.set_model(str(wallet.car))
@@ -438,10 +451,93 @@ func preset_upgrades(what: String) -> void:
 		wallet.car = what
 	if what in ["all", "nitro"]:
 		wallet.nitro = true
-	if what == "all":
-		wallet.tune = {"tyres": 3, "engine": 3}
+	if what == "all" or Upgrades.kind(what) in ["look", "gear"]:  # --upgrades=seat|bag|wing|neon
+		wallet.tune = {"tyres": 3, "engine": 3} if what == "all" else {what: 1}
 	apply_car()
 	print("garage: --upgrades=%s" % what)
+
+
+# --- saving for one thing ------------------------------------------------------------------------
+
+## What a tap on `id` would do, a paint or a shop item (no id is both: check_garage.gd).
+func any_rule_now(id: String) -> String:
+	return item_rule_now(id) if Upgrades.kind(id) != "" else rule_now(id)
+
+
+func _any_price(id: String) -> int:
+	return Upgrades.price(id, wallet.tune) if Upgrades.kind(id) != "" else int(find(id).get("price", 0))
+
+
+## The id saved for, or "". A goal that can't be bought any more (owned another way, off sale, unknown to
+## this build) is dropped, and the next save writes that; a locked one only waits.
+func goal() -> String:
+	if wallet == null or not wallet.keep.has(SAVING):
+		return ""
+	var id := str(wallet.keep[SAVING])
+	var r := any_rule_now(id)
+	if r in ["buy", "short"]:
+		return id
+	if r != "locked":
+		_drop_goal()
+	return ""
+
+
+## Pins `id` as the goal in place of any other, or takes the pin off when it is the goal already. Only a
+## thing short of money can be pinned. Returns "on", "off" or "" (nothing changed).
+func save_for(id: String) -> String:
+	if wallet == null or any_rule_now(id) != "short":
+		return ""
+	var off := goal() == id
+	_drop_goal()
+	wallet.keep_set(SAVING, null if off else id)
+	shop_action.emit("goal_off" if off else "goal", id, _any_price(id))
+	return "off" if off else "on"
+
+
+func _drop_goal() -> void:
+	wallet.keep_unset(SAVING)
+	wallet.keep_unset(SAVING_TOLD)
+
+
+## The purchase's own save writes it. A part's next level is a new goal, to be pinned again.
+func _goal_bought(id: String) -> void:
+	if str(wallet.keep.get(SAVING, "")) == id:
+		_drop_goal()
+
+
+## The HUD's money after a payment (hud.gd `goal_text`): "Bolonez 180/300", "" without a goal.
+func goal_text() -> String:
+	var id := goal()
+	if id == "":
+		return ""
+	var word := GarageCard.short_name(id) if Upgrades.kind(id) != "" else GarageCard.paint_word(find(id))
+	var need := _any_price(id)
+	return "%s %d/%d" % [word, mini(int(wallet.zl), need), need]
+
+
+## The goal is reached: one toast, once, when nothing else is on and no friend is about to call. It counts
+## as told only once it has stood TOLD_AFTER s: a queued toast can expire unread, and a First Steps reward
+## for the same payment can push it off after a second or two (seen in play, 2026-12-23).
+func _tell_goal() -> void:
+	if hud == null or wallet == null or not wallet.keep.has(SAVING) or bool(wallet.keep.get(SAVING_TOLD, false)):
+		return
+	var id := goal()
+	if id == "" or any_rule_now(id) != "buy":
+		return
+	if (busy.is_valid() and bool(busy.call())) or (story_owed.is_valid() and bool(story_owed.call())):
+		return
+	var row: Dictionary = Upgrades.find(id) if Upgrades.kind(id) != "" else find(id)
+	var say := line("save_reached")
+	var pl := str(say[0]).replace("{what}", str(row["name"][0]))
+	var en := str(say[1]).replace("{what}", str(row["name"][1]))
+	if hud.toast_is(pl):
+		_telling += CHECK_EVERY
+		if _telling >= TOLD_AFTER:
+			_telling = 0.0
+			wallet.keep_set(SAVING_TOLD, true)
+	else:
+		_telling = 0.0
+		hud.toast(pl, en)
 
 
 # --- the forecourt -----------------------------------------------------------------------------
@@ -468,8 +564,8 @@ func _refresh(quiet := false) -> void:
 	if on and not quiet and not force and not call_tells and hud != null and can_buy() and not bool(wallet.keep.get("garage_told", false)):
 		wallet.keep["garage_told"] = true
 		wallet.save()
-		hud.toast("Warsztat u Mirka otwarty: Grzybowska, ten z neonem. Lakier i tuning za złotówki.",
-				"Mirek's garage is open: on Grzybowska, the one with the neon. Paint and tuning for złoty.")
+		hud.toast("Warsztat u Mirka otwarty: Emilii Plater, wieża pełna aut. Lakier i tuning za złotówki.",
+				"Mirek's garage is open: on Emilii Plater, the tower full of cars. Paint and tuning for złoty.")
 		if log_on:
 			print("garage: shown (the first earnings)")
 
@@ -490,6 +586,7 @@ func tick() -> void:
 	_refresh()
 	if _open or car == null or at == Vector3.INF:
 		return
+	_tell_goal()
 	var p := car.global_position
 	var d := Vector2(p.x - at.x, p.z - at.z).length()
 	_mark(d)
@@ -514,7 +611,7 @@ func tick() -> void:
 	_ask()
 
 
-## The forecourt's ring and light column: near it, with nothing else on (`busy`: the main mission's
+## The forecourt's circle of light: near it, with nothing else on (`busy`: the main mission's
 ## own marks stand alone while it runs), and not once the car stands there.
 func _mark(d: float) -> void:
 	if _beacon == null:
@@ -611,12 +708,25 @@ func open_card(start_tab := "paint", how := "garage") -> void:
 	opened.emit()
 
 
+## The platform turns the car round while Mirek's screen is up, so the player drives straight out (the bay
+## has one way in). Only a car standing on it: a run may open the card elsewhere (--garage, checks).
+func turn_out() -> void:
+	if car == null or not car.has_method("relocate") or at == Vector3.INF:
+		return
+	var p: Vector3 = car.global_position
+	if Vector2(p.x - at.x, p.z - at.z).length() > RING + 1.0:
+		return
+	# The car's front is -Z.
+	car.relocate(Transform3D(Basis(Vector3.UP, atan2(FACE.x, FACE.y)), Vector3(at.x, p.y, at.z)))
+
+
 func close_card() -> void:
 	if not _open:
 		return
 	_open = false
 	if mode == "garage":
 		_cool = true
+		turn_out()
 	if card != null and card.is_open():
 		card.close()
 	if log_on:

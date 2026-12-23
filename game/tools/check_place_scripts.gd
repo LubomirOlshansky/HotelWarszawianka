@@ -43,6 +43,7 @@ const TILE_AT := 4000
 const KNOWN := {
 	"first_scene": {"zfight": 951, "float": 15},  # 2026-11-19: Widok 26's terrace (3 cafe sets, 3 planters) adds 114, the same coplanar faces as the other cafe sets
 	"skwer_zlota": {"zfight": 168},
+	"wilenski_square": {"zfight": 40},  # 2026-12-23: its four cafe sets, the same coplanar faces as first_scene's
 	"centralny_ramp": {"zfight": 68, "float": 133},
 	# The flat stub omits the raised slabs, and the night faces are tested without their fixtures.
 	# The shared stop bench has four near-coplanar pairs at the backrest and seat joints.
@@ -59,6 +60,7 @@ const KNOWN := {
 	"tamka": {"zfight": 364, "float": 20},
 	"towarowa22_life": {"zfight": 1206, "float": 1510},  # 2026-11-16: props.gd's cafe sets, benches and people (shared pieces: boxes that meet and stand on their feet) on the flat stub
 	"bulwar_food": {"zfight": 9},  # 2026-12-19 remodel: 9 coplanar triangle pairs left where the truck's hidden chassis, floor and wheel-arch boxes meet (under the body, not visible); 12 before
+	"norblin_lane": {"zfight": 56, "float": 284},  # 2026-12-22: the bulb strings and the bars' boards hang on the halls' eaves and fronts (landmarks/works.gd), which the flat stub has not; the coplanar ones are inside the stools' and machines' own joints
 	"light_garden": {"float": 3},  # the dandelion clocks' bulb tips on their spikes (2026-11-15; 7 before the flower rebuild)
 	"jarmark_rides": {"float": 274},  # 2026-11-22 (the official-map layout moved the rides; 270 before), 2026-11-21: the turning parts hang on the market's static mast and bases (landmarks/jarmark.gd): the tower's carrier and chairs 20-26 m up, the canopies and sleighs on their poles
 	"trasa_wz": {"zfight": 249, "float": 128},  # 2026-11-15: the walls, rails and stairs keep set heights (walls and steps are sector-only data) and the kiosk front hangs on the map's kiosk, so on the flat stub the pilaster feet meet and the rails and the front stand off the ground

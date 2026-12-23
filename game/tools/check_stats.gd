@@ -29,6 +29,8 @@ extends SceneTree
 ##   godot --headless --path game --script res://tools/check_stats.gd
 
 const PlayStats := preload("res://scripts/play_stats.gd")
+const LaunchMark := preload("res://scripts/launch_mark.gd")
+const ExitReason := preload("res://scripts/exit_reason.gd")
 const Main := preload("res://scripts/main.gd")
 const Settings := preload("res://scripts/settings.gd")
 const Activities := preload("res://scripts/activities.gd")
@@ -56,6 +58,7 @@ func _initialize() -> void:
 	_enable_while_playing()
 	_launch_state()
 	_log()
+	_driving()
 	_device()
 	_signals()
 	_garage_actions()
@@ -65,6 +68,7 @@ func _initialize() -> void:
 	_opening()
 	for path: String in ["none", "skip", "full"]:
 		_handoff(path)
+	_launches_lost()
 	_documented()
 	if _problems.is_empty():
 		print("check_stats: OK")
@@ -361,6 +365,8 @@ func _log() -> void:
 	var starts := t.tracked.filter(func(e: Dictionary) -> bool: return e.event == "session_start")
 	_expect(starts.size() == 1 and starts[0].props.crashed_before, "session_start did not carry crashed_before")
 	_expect(lost.size() == 1 and not lost[0].props.has("launch"), "legacy checkpoint acquired the new launch ordinal")
+	_expect(lost.size() == 1 and PlayStats.DRIVING.keys().all(func(k: String) -> bool: return not lost[0].props.has(k)),
+			"a checkpoint from before the driving fields must not report this launch's: %s" % [lost])
 	t.pause()
 	t.queue_free()
 	# The story funnel: the three new events pass the white list, with their props.
@@ -818,6 +824,81 @@ func _documented() -> void:
 	s.free()
 
 
+class FakeCar extends Node3D:
+	signal bumped(collider: Object, speed: float)
+	signal towed
+
+
+class FakeWheel extends RefCounted:
+	signal first_drive_input
+	var scheme := 1
+	var arrows_layout := false
+	var pad_mode := false
+	var touch_off := false
+	var await_drive_input := false
+
+	func call_showing() -> bool:
+		return false
+
+
+## How the stretch was driven, on session_end (F 2026-12-22): a scrape is one crash, a light knock none,
+## a tow is no turn, the first real turn is kept once a launch, and a killed session says it all too.
+func _driving() -> void:
+	var s := PlayStats.new()
+	s.state_path = ""
+	s.setup(true, false, true, "log", {})
+	var car := FakeCar.new()
+	root.add_child(car)
+	var wheel := FakeWheel.new()
+	s.watch({"car": car, "hud": wheel})
+	s.begin()
+	car.bumped.emit(null, PlayStats.CRASH_MS - 1.0)
+	for i in 5:
+		s._play = i * 0.5
+		car.bumped.emit(null, PlayStats.CRASH_MS + 3.0)
+	s._play = 20.0
+	car.bumped.emit(null, PlayStats.CRASH_MS)
+	car.towed.emit()
+	for i in 8:  # straight on, then a tow that turns the car round
+		s._play += 1.0
+		car.position.z -= 8.0
+		s._second()
+	car.position.x += 300.0
+	car.rotation.y = PI * 0.5
+	for i in 8:
+		s._play += 1.0
+		s._second()
+	_expect(s._first_turn_s == -1, "a tow or a car standing still is not the first turn (%d)" % s._first_turn_s)
+	for i in 6:
+		s._play += 1.0
+		car.rotation.y += deg_to_rad(20.0)
+		car.position.x += 5.0
+		s._second()
+	var turned: int = s._first_turn_s
+	_expect(turned > 35 and turned <= int(s._play), "the first turn's second: %d" % turned)
+	wheel.arrows_layout = true
+	s._write_checkpoint()
+	var t := PlayStats.new()
+	t.state_path = ""
+	t.setup(true, false, true, "log", {})
+	t.begin()
+	s.pause()
+	for e: Dictionary in [_events(t, "session_end").front(), _events(s, "session_end").front()]:
+		var p: Dictionary = e.get("props", e)
+		_expect(p.get("crashes") == 2 and p.get("tows") == 1 and p.get("steer") == "arrows" and p.get("first_turn_s") == turned
+				and p.has("handling"), "session_end's driving: %s" % p)
+	s.resume()
+	s.pause()
+	var again: Dictionary = _events(s, "session_end").back()
+	again = again.get("props", again)
+	_expect(again.get("crashes") == 0 and again.get("tows") == 0 and again.get("first_turn_s") == turned,
+			"a new stretch counts its own crashes and keeps the launch's first turn: %s" % again)
+	t.pause()
+	s.free()
+	t.free()
+	car.free()
+
+
 ## Run the real toggle in a debug check with a release eligibility check and an offline SDK stand-in.
 func _enable_while_playing() -> void:
 	var source := FileAccess.get_file_as_string("res://scripts/play_stats.gd")
@@ -1129,3 +1210,103 @@ func _opening() -> void:
 	_expect(s._supers.get("opening") == "first_win", "a resume keeps the launch's opening: %s" % s._supers.get("opening"))
 	s.pause()
 	s.free()
+
+
+## Android safety (2026-12-22): a launch that ends while it loads is told at the next one.
+func _launches_lost() -> void:
+	var real := LaunchMark.path
+	LaunchMark.path = "user://check_stats_launch.json"
+	var file := ProjectSettings.globalize_path(LaunchMark.path)
+	DirAccess.remove_absolute(file)
+	# A whole launch: begun, loaded, played. Nothing is left.
+	LaunchMark.begin(true)
+	LaunchMark.stage("scripts")
+	_expect(FileAccess.file_exists(LaunchMark.path), "launch mark: nothing on the disk while loading")
+	LaunchMark.stage("ready")
+	LaunchMark.done()
+	_expect(not FileAccess.file_exists(LaunchMark.path), "launch mark: left behind by a launch that got to the game")
+	# One dies on screen in build3, the next is swiped away from the title, and one comes back from the background first.
+	LaunchMark.begin(true)
+	LaunchMark.stage("build3")
+	LaunchMark.begin(true)
+	LaunchMark.stage("ready")
+	LaunchMark.away(true)
+	LaunchMark.begin(true)
+	LaunchMark.away(true)
+	LaunchMark.away(false)
+	LaunchMark.stage("files")
+	LaunchMark.begin(true)
+	var got := LaunchMark.owed.map(func(d: Dictionary) -> Array: return [d["stage"], d["how"]])
+	_expect(got == [["build3", "lost"], ["ready", "left"], ["files", "lost"]], "launch mark: owed %s" % [got])
+	var s: PlayStats = PlayStats.new()
+	root.add_child(s)
+	s.setup(true, false, true, "log", {})
+	s.watch({})
+	var told := s.tracked.filter(func(e: Dictionary) -> bool: return e["event"] == "launch_lost")
+	_expect(told.size() == 3 and told[1]["props"].get("how") == "left" and told[0]["props"].get("stage") == "build3" and not told[2]["props"].has("exit"),
+			"launch_lost: %s" % [told])
+	_expect(LaunchMark.owed.is_empty() and FileAccess.file_exists(LaunchMark.path), "launch mark: sent twice, or this launch's own mark gone")
+	s.free()
+	# NEW GAME builds the city again after `done`: that load is marked too. Then the statistics go off.
+	LaunchMark.done()
+	LaunchMark.stage("build1")
+	_expect(FileAccess.file_exists(LaunchMark.path), "launch mark: a new game's load is not marked")
+	LaunchMark.stop()
+	LaunchMark.stage("build2")
+	_expect(not FileAccess.file_exists(LaunchMark.path), "launch mark: kept with the statistics off")
+	# Many losses keep the newest; a cut or foreign file is nothing; --nosave writes nothing.
+	for n in LaunchMark.OWED_MAX + 3:
+		LaunchMark.begin(true)
+	_expect(LaunchMark.owed.size() == LaunchMark.OWED_MAX, "launch mark: %d kept" % LaunchMark.owed.size())
+	for text: String in ["{\"now\": {\"sta", "[1]", "{\"now\": 4, \"owed\": \"x\"}", "{\"now\": {\"stage\": [], \"seconds\": \"x\"}, \"owed\": [3]}"]:
+		var f := FileAccess.open(LaunchMark.path, FileAccess.WRITE)
+		f.store_string(text)
+		f.close()
+		LaunchMark.begin(true)
+		_expect(LaunchMark.owed.size() <= 1, "launch mark: %s read as %s" % [text, LaunchMark.owed])
+	LaunchMark.stop()
+	LaunchMark.begin(false)
+	LaunchMark.stage("scripts")
+	LaunchMark.away(true)
+	LaunchMark.done()
+	_expect(not FileAccess.file_exists(LaunchMark.path), "launch mark: written with --nosave")
+	DirAccess.remove_absolute(file)
+	LaunchMark.path = real
+	# Android's reason, from a stand-in: named, never an older process's, never made up.
+	for row: Array in [[4, 100, 100, "crash"], [6, 105, 100, "anr"], [10, 99, 100, ""], [77, 100, 0, "other"], [-1, 0, 0, ""]]:
+		var manager := FakeManager.new()
+		manager.list.reason = row[0]
+		manager.list.at = row[1]
+		_expect(ExitReason.read(manager, "a.b", row[2]) == row[3], "exit reason %s: %s" % [row, ExitReason.read(manager, "a.b", row[2])])
+	_expect(ExitReason.read(null, "a.b", 0) == "" and ExitReason.last() == "", "an exit reason without Android")
+
+
+## Stands in for Android's ActivityManager, its list and the list's one entry.
+class FakeManager extends RefCounted:
+	var list := FakeExits.new()
+
+	func getHistoricalProcessExitReasons(_package: String, _pid: int, _most: int) -> Object:
+		return list
+
+
+class FakeExits extends RefCounted:
+	var reason := 0
+	var at := 0
+
+	func toArray() -> Array:
+		return [] if reason < 0 else [FakeExit.new(reason, at)]
+
+
+class FakeExit extends RefCounted:
+	var reason: int
+	var at: int
+
+	func _init(r: int, seconds: int) -> void:
+		reason = r
+		at = seconds
+
+	func getTimestamp() -> int:
+		return at * 1000
+
+	func getReason() -> int:
+		return reason

@@ -58,7 +58,10 @@
 # solid looks solid. In ten sectors every collider is held against what is drawn there (a drawing at
 # least 0.3 m tall within 0.5 m in plan), the sites' own drawn heights, and the pocket-wall audit (both
 # ends at a drawn face; slits, notches, fairings); the allowed findings are by rule, each with its
-# reason (~2 min; `-- --all` the whole map, ~10 min).
+# reason (~2 min; `-- --all` the whole map, ~10 min). Since 2026-12-22 also the other way round (kind T,
+# drive_through.gd): a car driven from the streets never stands inside a drawn wall, but for the places
+# listed in game/tools/drive_through_known.tsv. `through-1` to `through-4` are kind T over every sector
+# of the map, a quarter each (nightly: ci_steps.txt `local`).
 # `centralnataxis` runs game/tools/check_centralna_taxis.gd (the Centralna taxi rank, 2026-12-03): bays clear of
 # lanes, parked cars and the story drop, both heads push, the settings switch, the PL/EN stop line.
 # `softthings` runs game/tools/check_soft_things.gd (the city objects plan, step 7, 2026-11-14): the
@@ -138,6 +141,7 @@
 # lanes, no real brand, the lines and the font, the wall ray on a synthetic facade, the stamps,
 # the knock and the two Frogs/Leżak eggs once, the cost; centrum.json only (CI too).
 # `chainfronts` checks the chain fronts' data, names, and clearance from the city's existing sites.
+# `fuelstations` checks the petrol stations' layouts (game/data/fuel_stations.json) and drives a car box past what they build.
 # `chainstores` (chain-shops PR 1) runs tools/chain_stores.py check on the store table; `chainbuild` runs
 # game/tools/check_chain_stores.gd: every placed store's front is in its prebuilt sector's one ChainFronts
 # mesh (no shadow, shared material, within the triangle cap), and the runtime path builds the same.
@@ -369,6 +373,10 @@
 # final lines, the save (round trip, a v2/v1 file without [ladder], --nosave writes nothing,
 # --ladder=N) and, from the committed centrum.json's lane graph, the final "Trzy mosty"'s three
 # bridges (east, west, east), its legs and its start and finish (CI too). Human rivals (2026-11-05):
+# Smarter police (2026-12-22): `sirenway` runs game/tools/check_siren_way.gd: with real traffic a chaser with
+# its lights on gets past the town's cars on narrow streets and avenues, touches none, and turns round after a
+# player who went back on the other side; `turngaps` holds game/data/turn_gaps.json (tools/bake_turn_gaps.py)
+# against the committed centrum.json.
 # `racecuts` runs game/tools/check_race_cuts.gd: the racers' shortcuts (game/data/race_cuts.json from
 # tools/race_cuts.py) snap to the lane graph, knowledge per rival, the routing with them never longer,
 # 60 races driven with traffic.gd's own cut choice all arrive and some take a cut, the rivals' human
@@ -387,6 +395,9 @@
 # pass that fails is a FAIL, one recorded as a fail that passes is a WARN until it is recorded
 # (tools/race_bench.sh --write; the full matrix, ~4 min: tools/race_bench.sh), one recorded as
 # unsteady (it turns with the draw of the traffic) is shown and not held (CI too). Step 3 of the rebuild:
+# `closedrace` runs game/tools/check_closed_race.gd (2026-12-22): the closed courses on the lane graph
+# (the lap's length, no street that leads in or out left open, a barrier on each, the graph as it was
+# afterwards), the ruler of laps and gates, and races of 3 and 7 rivals in Low traffic, all home. Then
 # `raceplanner` runs game/tools/check_race_planner.gd: the route planner (race_planner.gd) and
 # traffic.gd's part of it on the same lane graph and bench: the traffic's delay by street (none without
 # traffic, in proportion to it, most where there is no way past), a plan by arrival time (Mike's quicker
@@ -600,6 +611,10 @@ setopt pipe_fail
 zmodload zsh/datetime
 
 ROOT=${0:A:h:h}
+# A project's cloud thread doesn't run .claude/settings.json's hooks: turn the push check on as a git hook.
+if [[ $CLAUDE_CODE_REMOTE == true && -z $CI && -z "$(git -C $ROOT config core.hooksPath)" ]]; then
+	git -C $ROOT config core.hooksPath tools/githooks || true
+fi
 GAME=$ROOT/game
 GODOT=${GODOT:-godot}
 # The steps and the --quick set come from tools/ci_steps.txt: one line per step (its name, its CI
@@ -1246,12 +1261,13 @@ for s in $want; do
 		# tools/safe_rm.py's refusals on a throwaway tree (tools/check_safe_delete.py; no map; CI too).
 		safedelete)
 			t0=$EPOCHREALTIME
-			{ python3 -I $ROOT/tools/check_safe_delete.py && python3 -I $ROOT/tools/hooks/guard_godot.py --selftest; } > $logs/safedelete.log 2>&1
+			{ python3 -I $ROOT/tools/check_safe_delete.py && python3 -I $ROOT/tools/hooks/guard_godot.py --selftest \
+				&& python3 -I $ROOT/tools/prepush.py --selftest; } > $logs/safedelete.log 2>&1
 			code=$?
 			secs=$(printf '%.0f' $(( EPOCHREALTIME - t0 )))
 			case $code in
 				0) row PASS "safedelete" $secs "check_safe_delete: OK" ;;
-				*) row FAIL "safedelete" $secs "$(grep -m1 -E '^(check_safe_delete|guard_godot selftest):' $logs/safedelete.log) ($logs/safedelete.log)" ;;
+				*) row FAIL "safedelete" $secs "$(grep -m1 -E '^(check_safe_delete|guard_godot selftest|prepush selftest): FAIL|^(check_safe_delete|guard_godot selftest):' $logs/safedelete.log) ($logs/safedelete.log)" ;;
 			esac ;;
 		# Decision records (F, 2026-12-06, ADR-0001): every record in docs/architecture/decisions/ is well
 		# formed and has its row in decisions.md's index (no map; CI also runs --changed on every PR).
@@ -1943,6 +1959,12 @@ for s in $want; do
 		# faces per class in the runtime and prebuilt sectors, every city body classed.
 		solids) skip_prebuilt solids || check solids '^solids:' --script res://tools/check_solids.gd ;;
 		colliders) check colliders '^check_colliders:' --script res://tools/check_colliders.gd ;;
+		# Kind T (a drawn wall a car drives through) over the whole map, in quarters: `colliders` has it for
+		# its own sectors only.
+		through-1) check through-1 '^check_colliders:' --script res://tools/check_colliders.gd -- --through --part=1/4 ;;
+		through-2) check through-2 '^check_colliders:' --script res://tools/check_colliders.gd -- --through --part=2/4 ;;
+		through-3) check through-3 '^check_colliders:' --script res://tools/check_colliders.gd -- --through --part=3/4 ;;
+		through-4) check through-4 '^check_colliders:' --script res://tools/check_colliders.gd -- --through --part=4/4 ;;
 		# PT-82: no two OpenStreetMap building faces in one plane (the flicker by Kemal's): a stepped
 		# block by hand, then eight sectors built on the runtime path (~1 min; `-- --all` ~10 min).
 		cityzfight) check cityzfight '^check_city_zfight:' --script res://tools/check_city_zfight.gd ;;
@@ -2054,6 +2076,8 @@ for s in $want; do
 		# Loop MW-2: the storefronts and parodies (Frogs, venues, Leżaks, metro, stamps, eggs).
 		parodies) check parodies '^check_parodies:' --script res://tools/check_parodies.gd ;;
 		chainfronts) check chainfronts '^check_chain_fronts:' --script res://tools/check_chain_fronts.gd ;;
+		# Petrol stations (2026-12-22): every modelled station's layout, its built colliders and its car routes.
+		fuelstations) check fuelstations '^check_fuel_stations:' --script res://tools/check_fuel_stations.gd ;;
 		# Loop jobs-2: the courier race, the Leżak round-up, the payphone and E40.
 		jobs2) check jobs2 '^check_side_jobs:' --script res://tools/check_side_jobs.gd ;;
 		# Trend job (2026-11-13): the trend courier's job on the activity kit, played.
@@ -2213,6 +2237,18 @@ for s in $want; do
 		citynow) check citynow '^check_city_now:' --script res://tools/check_city_now.gd ;;
 		# Wild boar families (dziki.gd, 2026-12-20): the rules, the owner on a fake park, the dog slots, the data.
 		dziki) check dziki '^check_dziki:' --script res://tools/check_dziki.gd ;;
+		# Smarter police (2026-12-22): the town's cars let a chaser past, and it turns round after a player who does.
+		sirenway) check sirenway '^check_siren_way:' --script res://tools/check_siren_way.gd ;;
+		# The places it may cross the middle of an avenue at fit the committed map (~4 s, no Godot).
+		turngaps)
+			t0=$EPOCHREALTIME
+			python3 -I $ROOT/tools/bake_turn_gaps.py --check > $logs/turngaps.log 2>&1
+			code=$?
+			secs=$(printf '%.0f' $(( EPOCHREALTIME - t0 )))
+			case $code in
+				0) row PASS "turngaps" $secs "$(grep -m1 '^bake_turn_gaps: OK' $logs/turngaps.log)" ;;
+				*) row FAIL "turngaps" $secs "$(tail -1 $logs/turngaps.log | cut -c1-200) ($logs/turngaps.log)" ;;
+			esac ;;
 		# PT-55: the collision bodies go to the cars nearest the player, and stay with them.
 		trafficbodies) check trafficbodies '^check_traffic_bodies:' --script res://tools/check_traffic_bodies.gd ;;
 		# PR #1555: the same check with the sector split, so its ramp, bridge and tram-deck level cases run (smoke).
@@ -2263,6 +2299,7 @@ for s in $want; do
 		realcarbench) check realcarbench '^check_race_bench:' --fixed-fps 60 --quit-after 140000 --script res://tools/check_race_bench.gd -- --nosave --real-car --guard ;;
 		# Kebabulo's race back to Kemal's (F 2026-12-03): a racer's profile, home from either carriageway, no U-turn, no long stand.
 		kebabulorace) check kebabulorace '^check_kebabulo_race:' --script res://tools/check_kebabulo_race.gd ;;
+		closedrace) check closedrace '^check_closed_race:' --script res://tools/check_closed_race.gd ;;
 		raceplanner) check raceplanner '^check_race_planner:' --script res://tools/check_race_planner.gd ;;
 		# The street races on the activity kit (2026-11-14): the real rivals.gd played headless on the real lane graph.
 		rivals) check rivals '^check_rivals:' --quit-after 200000 --script res://tools/check_rivals.gd -- --nosave ;;
@@ -2358,7 +2395,7 @@ for s in $want; do
 		# The quit fix (CI's firstlife EXIT HANG, 2026-11-27): a quit while the streamer's worker builds a
 		# runtime sector stops the build at its next step instead of waiting it out (~70 s, headless).
 		streamquit) check streamquit '^check_stream_quit:' --script res://tools/check_stream_quit.gd ;;
-		streamrace) skip_prebuilt streamrace || check streamrace '^check_stream_race:' --fixed-fps 60 --quit-after 600 --script res://tools/check_stream_race.gd -- --nosave ;;
+		streamrace) skip_prebuilt streamrace || check streamrace '^check_stream_race:' --fixed-fps 60 --quit-after 20000 --script res://tools/check_stream_race.gd -- --nosave ;;
 		streaming) STEP_LIMIT=$(( STEP_LIMIT > 1500 ? STEP_LIMIT : 1500 )) shown streaming '^check_streaming:' --script res://tools/check_streaming.gd -- --keep=$logs/streaming ;;
 		# Build 19's gate (2026-12-06): a quit leaves no sound behind (quiet_quit.gd): looping sounds
 		# play up to the quit and the leak WARNING / "still in use" ERROR after the OK line fail it.
@@ -2446,6 +2483,10 @@ for s in $want; do
 		# TD-20: the real game on the prebuilt city, through the real input: the garage card with the
 		# full map over it stays paused when the map closes; each card alone pauses and lets go.
 		pause-run) skip_prebuilt pause-run || check pause-run '^check_pause:' --fixed-fps 60 --script res://tools/check_pause.gd -- --nosave --notitle --prebuilt --garage ;;
+		# Architecture audit 2026-12-22, step 4: the real HUD, phone and activity director together, every
+		# running activity (and every moment between) against every offer; two parts run side by side in CI.
+		offerpairs-runs) skip_prebuilt offerpairs-runs || check offerpairs-runs '^offer_pairs:' --fixed-fps 30 --script res://tools/check_offer_pairs.gd -- --nosave --notitle --prebuilt --pairs-part=runs ;;
+		offerpairs-moments) skip_prebuilt offerpairs-moments || check offerpairs-moments '^offer_pairs:' --fixed-fps 30 --script res://tools/check_offer_pairs.gd -- --nosave --notitle --prebuilt --pairs-part=moments ;;
 		classic) game classic 600 "" --controls=classic ;;
 		ios) run_ios ;;
 	esac

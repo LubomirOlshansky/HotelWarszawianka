@@ -890,6 +890,9 @@ func _build_tower(site: Dictionary) -> void:
 	if spec["key"] == "plater49":
 		_build_interkonti(zone, spec)
 		return
+	if spec["key"] == "mennica":
+		_build_mennica(zone, spec)
+		return
 	if spec["key"] == "wcf":
 		_build_wcf(zone, spec)
 		return
@@ -1001,11 +1004,6 @@ func _build_tower(site: Dictionary) -> void:
 					mh = 0.0
 		var small := boxes[k].size.length() < 9.0
 		var base := g + mh - (0.4 if mh < 0.5 else 0.0)
-		if small and spec.has("arcade") and h <= float(spec["arcade"]) + 0.5:
-			# RD-2 Mennica's arcade: a mapped post is a round stainless column, 0.9 m across.
-			var cc := Color(spec["columns"])
-			_prism(_circle(_centre(poly), 0.45, 10), g - 0.4, g + h, cc, cc, M_STONE, M_STONE)
-			continue
 		if small and spec.has("hall"):
 			base = g - 0.4  # Unit's gate posts stand on the ground
 		if small and spec["key"] == "wtt" and h > 200.0:
@@ -1081,15 +1079,6 @@ func _build_tower(site: Dictionary) -> void:
 			var proud := Geometry2D.offset_polygon(poly, 0.06)
 			if proud.size() == 1:
 				poly = proud[0]
-		if spec.has("arcade") and absf(h - float(spec["arcade"])) < 0.5 and mh < 0.5:
-			# RD-2 the arcade's lobby: copper-tinted glass 5 m in from the column line, lit warm.
-			var lobby := Geometry2D.offset_polygon(poly, -5.0)
-			if lobby.size() == 1:
-				_prism(lobby[0], g - 0.4, g + h, Color(spec["lobby"]), Color(0, 0, 0, 0), M_PAVILION, M_STONE)
-			_collide(poly)
-			continue
-		if spec.has("arcade") and absf(mh - float(spec["arcade"])) < 0.5:
-			_soffit(poly, g + mh, roof.darkened(0.25))  # the shaft's underside over the arcade
 		if tp.z > 0.0 and mh >= tp.x - 0.5:
 			var s0: float = shrink.call(g + mh)
 			var s1: float = shrink.call(g + h)
@@ -1183,6 +1172,383 @@ func _build_tower(site: Dictionary) -> void:
 		_babka_block(site["zone"][1], top_poly)
 		_g = g
 	_dusk_details(spec, top_poly, g, top_h)
+
+
+# --- Mennica Legacy Tower (docs/landmarks/specs/mennica.md, 2026-12-22) ------------------------
+
+## The bank's tower at Prosta 18, rebuilt from photos (Google's 3D view still shows the pit). Two
+## L-shaped glass blades wrap a stepped body: the south-west one turns a round corner from the
+## passage to Prosta and is the taller, the north-east one turns a round corner from the lane to
+## the low wing. Where they pass each other, at the south-east and north-west corners, a recess of
+## green glass runs up the whole height. Both blades' tops slope: 140 m at the south-east tip,
+## 110 m at the north-west. Every bay of the wall is turned a little, so its edge stands out as a
+## silver fin (the saw-tooth facade), and the south face steps out over every third floor towards
+## its tip. A blade is (x, z, top over the ground), its plan the mapped outline.
+const MN_SW := [Vector3(-2134.5, 101.5, 110.0), Vector3(-2128.5, 123.5, 120.0), Vector3(-2123.6, 141.5, 129.5),
+		Vector3(-2121.9, 147.3, 131.0), Vector3(-2119.9, 150.3, 131.7), Vector3(-2117.0, 153.0, 132.2),
+		Vector3(-2113.7, 154.8, 133.0), Vector3(-2109.2, 156.0, 134.0), Vector3(-2104.8, 156.6, 135.2),
+		Vector3(-2100.3, 155.8, 136.8), Vector3(-2091.2, 152.8, 140.0)]
+const MN_NE := [Vector3(-2088.9, 145.6, 133.0), Vector3(-2099.8, 104.6, 120.0), Vector3(-2101.4, 101.3, 118.6),
+		Vector3(-2103.5, 98.6, 117.6), Vector3(-2107.1, 96.2, 116.3), Vector3(-2111.3, 94.6, 114.8),
+		Vector3(-2117.0, 93.6, 112.8), Vector3(-2126.7, 92.2, 109.3), Vector3(-2134.3, 91.8, 106.5)]
+const MN_SE_RECESS := [Vector2(-2093.9, 152.6), Vector2(-2095.2, 147.4)]
+const MN_NW_RECESS := [Vector2(-2130.3, 100.4)]
+## The glazed lobby under the shaft: its passage side is the copper-red stone wall, set in behind
+## the columns; its lane side stands under the shaft's face.
+const MN_LOBBY := [Vector2(-2129.3, 92.1), Vector2(-2128.0, 97.6), Vector2(-2126.1, 104.8), Vector2(-2126.6, 106.2),
+		Vector2(-2116.3, 143.0), Vector2(-2113.9, 145.6), Vector2(-2111.5, 147.7), Vector2(-2108.0, 149.4),
+		Vector2(-2104.7, 149.7), Vector2(-2102.0, 149.4), Vector2(-2092.8, 146.9), Vector2(-2089.3, 145.7),
+		Vector2(-2100.1, 105.0), Vector2(-2103.5, 98.6), Vector2(-2107.1, 96.2), Vector2(-2111.3, 94.6),
+		Vector2(-2117.0, 93.6), Vector2(-2126.7, 92.2)]
+## The low north wing's free sides, from the shaft's north-west tip round to its north-east curve.
+const MN_WING := [Vector2(-2129.3, 92.1), Vector2(-2129.8, 87.9), Vector2(-2130.2, 82.4), Vector2(-2130.1, 75.9),
+		Vector2(-2129.5, 69.4), Vector2(-2111.5, 64.6), Vector2(-2099.8, 104.6)]
+const MN_FLOOR := 3.72
+const MN_BASE := 13.0       ## the shaft's underside
+const MN_TIER := 11.16      ## three floors: the south face's step
+const MN_TIERS := 10        ## under the crown
+const MN_WING_TOP := 20.4
+const MN_BAY := 2.7
+const MN_TOOTH := 0.42      ## how far a bay's edge stands out
+const MN_TOOTH_SOUTH := 0.2 ## the south face's shallower turn
+const MN_STRIP := 0.5       ## a fin's width on the flat faces
+const MN_STEP := 0.45       ## how far each tier's tip steps out over the one below
+const MN_FIN := Color("#c6ced4")
+const MN_CROWN := Color("#55718c")      ## the screens over the last floor: the glass with sky behind it
+const MN_RECESS := Color("#2f6664")
+const MN_SCREEN := Color("#8b949b")     ## the crown screens' backs
+const MN_DECK := Color("#b9bdbd")
+const MN_DRUM := Color("#7c858d")
+
+
+func _build_mennica(zone: PackedVector2Array, spec: Dictionary) -> void:
+	_g = _ground_under(zone)
+	var glass := Color(spec["glass"])
+	var skin := skin_use(int(spec["style"]), Use.OFFICE)
+	var keep := _mode
+	var plan := PackedVector2Array()
+	for row: Vector3 in MN_SW:
+		plan.append(Vector2(row.x, row.y))
+	for q: Vector2 in MN_SE_RECESS:
+		plan.append(q)
+	for row: Vector3 in MN_NE:
+		plan.append(Vector2(row.x, row.y))
+	for q: Vector2 in MN_NW_RECESS:
+		plan.append(q)
+	_mn_blade(MN_SW, true, glass, skin)
+	_mn_blade(MN_NE, false, glass, skin)
+	_mn_recess([_mn_at(MN_SW, 10), MN_SE_RECESS[0], MN_SE_RECESS[1], _mn_at(MN_NE, 0)], 130.0, skin)
+	_mn_recess([_mn_at(MN_NE, 8), MN_NW_RECESS[0], _mn_at(MN_SW, 0)], 106.5, skin)
+	_mode = M_STONE
+	_soffit(plan, _g + MN_BASE, Color("#8d9296"))
+	_mn_decks(plan)
+	_mn_base(spec)
+	_mn_wing(glass, skin)
+	_mn_signs(str(spec["sign"]), spec["sign_col"])
+	for lamp: Vector3 in [Vector3(-2092.6, 152.6, 139.6), Vector3(-2090.4, 144.0, 132.2), Vector3(-2132.8, 93.0, 106.0)]:
+		_red_lamp(_square(Vector2(lamp.x, lamp.y), 0.35), _g + lamp.z, _g + lamp.z + 1.0)
+	_mode = keep
+
+
+func _mn_at(blade: Array, i: int) -> Vector2:
+	return Vector2(blade[i].x, blade[i].y)
+
+
+## The blade cut into even bays: [plan point, top], `n + 1` of them.
+func _mn_bays(blade: Array) -> Array[Vector3]:
+	var total := 0.0
+	for i in blade.size() - 1:
+		total += _mn_at(blade, i).distance_to(_mn_at(blade, i + 1))
+	var n := roundi(total / MN_BAY)
+	var out: Array[Vector3] = []
+	var seg := 0
+	var done := 0.0
+	for k in n + 1:
+		var want := total * k / n
+		var l := _mn_at(blade, seg).distance_to(_mn_at(blade, seg + 1))
+		while seg < blade.size() - 2 and done + l < want - 0.001:
+			done += l
+			seg += 1
+			l = _mn_at(blade, seg).distance_to(_mn_at(blade, seg + 1))
+		out.append((blade[seg] as Vector3).lerp(blade[seg + 1], clampf((want - done) / l, 0.0, 1.0)))
+	return out
+
+
+## One glass blade, bay by bay. A bay is one flat pane whose one edge stands MN_TOOTH out and a
+## silver return at that edge; the round corner's bays lie flush. On the south face (`steps`) the
+## bays are cut at every third floor and each tier leans further out towards the tip.
+func _mn_blade(blade: Array, steps: bool, glass: Color, skin: float) -> void:
+	var bays := _mn_bays(blade)
+	var n := bays.size() - 1
+	for k in n:
+		var a := Vector2(bays[k].x, bays[k].y)
+		var b := Vector2(bays[k + 1].x, bays[k + 1].y)
+		var top := (bays[k].z + bays[k + 1].z) * 0.5
+		var along := (b - a).normalized()
+		var out := Vector2(-along.y, along.x)
+		# The south face: how far along it towards the tip (0 to 1); the west face's fins look south.
+		var south := clampf(inverse_lerp(-2113.7, -2091.2, a.x), 0.0, 1.0) if steps else 0.0
+		var south_b := clampf(inverse_lerp(-2113.7, -2091.2, b.x), 0.0, 1.0) if steps else 0.0
+		var on_curve := (steps and a.y > 140.5 and a.x < -2111.0) or (not steps and a.y < 104.0 and a.x > -2108.0)
+		var tooth := 0.0 if on_curve else (MN_TOOTH_SOUTH if south_b > 0.0 else MN_TOOTH)
+		var fin_ahead := steps and a.y < 141.5
+		var u := k * MN_BAY
+		var cuts: Array[float] = [MN_BASE]
+		if south_b > 0.0:
+			for t in range(1, MN_TIERS + 1):
+				cuts.append(MN_BASE + MN_TIER * t)
+		cuts.append(top)
+		# Over the last whole floor the blade is an open screen: no rooms, so no lit windows.
+		var screen := minf(MN_BASE + MN_FLOOR * floorf((top - 3.2 - MN_BASE) / MN_FLOOR), MN_BASE + MN_TIER * MN_TIERS)
+		for t in cuts.size() - 1:
+			var pa := a + out * (MN_STEP * t * south + (0.0 if fin_ahead else tooth))
+			var pb := b + out * (MN_STEP * t * south_b + (tooth if fin_ahead else 0.0))
+			if cuts[t] < screen - 0.1:
+				_mn_skin_face(pa, pb, cuts[t], minf(cuts[t + 1], screen), out, glass, skin, u, top)
+			if cuts[t + 1] > screen + 0.1:
+				_mode = M_STONE
+				_mn_plain(pa, pb, maxf(cuts[t], screen), cuts[t + 1], out, MN_CROWN)
+			var e := pb if fin_ahead else pa
+			var foot := e - out * tooth
+			# The fin's own face, a silver strip on the pane's outer edge up to the blade's top.
+			var strip := MN_STRIP * (0.45 if on_curve or south_b > 0.0 else 1.0)
+			var inward := (pa - pb).normalized() * strip if fin_ahead else (pb - pa).normalized() * strip
+			_mode = M_STONE
+			_mn_plain(e + out * 0.04, e + inward + out * 0.04, cuts[t], cuts[t + 1], out, MN_FIN)
+			if tooth > 0.0:
+				_mode = M_STONE
+				_mn_plain(foot, e, cuts[t], cuts[t + 1], along if fin_ahead else -along, MN_FIN)
+			if t > 0:
+				# The tier's underside where it overhangs the one below: a silver lip.
+				_mode = M_STONE
+				var lip := MN_STEP + 0.12
+				_mn_plain(pa + out * 0.1, pb + out * 0.1, cuts[t], cuts[t] + 0.45, out, MN_FIN)
+				var inner := _v3(pb - out * lip * south_b, cuts[t])
+				if south > 0.0:
+					_quad(_v3(pa, cuts[t]), _v3(pb, cuts[t]), inner, _v3(pa - out * lip * south, cuts[t]), Vector3.DOWN, MN_FIN)
+				else:
+					_tri(_v3(pa, cuts[t]), _v3(pb, cuts[t]), inner, Vector3.DOWN, MN_FIN,
+							Vector2(-1, -1), Vector2(-1, -1), Vector2(-1, -1), -1.0)
+		# The screen's back, seen from above over the roof decks.
+		var tier := MN_STEP * float(cuts.size() - 2)
+		_mode = M_STONE
+		_mn_plain(a + out * (tier * south - 0.15), b + out * (tier * south_b - 0.15), _mn_deck_at((a + b) * 0.5), top, -out, MN_SCREEN)
+		if south_b > 0.99:
+			# The tip's own edge: the blade is a thin screen past the recess.
+			for t in cuts.size() - 1:
+				var edge := b + out * MN_STEP * t
+				_mn_plain(edge, edge - out * (MN_STEP * t + 0.6), cuts[t], cuts[t + 1], along, MN_FIN)
+
+
+func _v3(p: Vector2, h: float) -> Vector3:
+	return Vector3(p.x, _g + h, p.y)
+
+
+## One flat face of the shaft in the tower skin, which draws the floors and mullions itself. The skin's
+## floors are 3.8 m, so the face's height is scaled from the shaft's foot to this tower's 3.72 m, and
+## the skin's hairline mullion falls twice in a bay.
+func _mn_skin_face(a: Vector2, b: Vector2, y0: float, y1: float, out: Vector2, col: Color, mode: float, u: float, top: float) -> void:
+	var u0 := u * 2.4 / 1.35
+	var bays := a.distance_to(b) / MN_BAY
+	var u1 := u0 + 4.79 * (1.0 if absf(bays - 1.0) < 0.1 else bays)  # a whole bay ends before its neighbour's line
+	var s := 3.8 / MN_FLOOR
+	var v0 := (y0 - MN_BASE) * s + 11.4
+	var v1 := (y1 - MN_BASE) * s + 11.4
+	_mode = mode
+	_quad(_v3(a, y0), _v3(b, y0), _v3(b, y1), _v3(a, y1), Vector3(out.x, 0.0, out.y), col,
+			Vector2(u0, v0), Vector2(u1, v0), Vector2(u1, v1), Vector2(u0, v1), top)
+
+
+func _mn_plain(a: Vector2, b: Vector2, y0: float, y1: float, out: Vector2, col: Color) -> void:
+	_quad(_v3(a, y0), _v3(b, y0), _v3(b, y1), _v3(a, y1), Vector3(out.x, 0.0, out.y).normalized(), col)
+
+
+## A corner recess: green glass from the shaft's foot to `top`, `pts` running with the plan ring.
+func _mn_recess(pts: Array, top: float, skin: float) -> void:
+	var u := 0.0
+	for i in pts.size() - 1:
+		var a: Vector2 = pts[i]
+		var b: Vector2 = pts[i + 1]
+		var along := (b - a).normalized()
+		_mn_skin_face(a, b, MN_BASE, top, Vector2(-along.y, along.x), MN_RECESS, skin, u, top)
+		u += a.distance_to(b)
+
+
+## How far south of the north-west corner a point lies, along the shaft's long side.
+func _mn_south(p: Vector2) -> float:
+	return (p - Vector2(-2134.5, 101.5)).dot(Vector2(0.263, 0.965))
+
+
+const MN_DECKS := [[-20.0, 102.3], [-1.5, 106.0], [10.0, 109.7], [18.5, 113.4], [41.0, 126.0]]
+
+
+func _mn_deck_at(p: Vector2) -> float:
+	var h: float = MN_DECKS[0][1]
+	for d: Array in MN_DECKS:
+		if _mn_south(p) > float(d[0]) - 2.0:
+			h = d[1]
+	return h - 4.0
+
+
+## The roof: the floors step up to the south behind the sloping screens, and the plant stands in
+## two nested ovals with sloping rims.
+func _mn_decks(plan: PackedVector2Array) -> void:
+	_mode = M_STONE
+	var u := Vector2(0.263, 0.965)
+	var w := Vector2(0.965, -0.263)
+	var o := Vector2(-2134.5, 101.5)
+	for i in MN_DECKS.size():
+		var s0: float = MN_DECKS[i][0]
+		var s1: float = MN_DECKS[i + 1][0] if i + 1 < MN_DECKS.size() else 90.0
+		var h: float = MN_DECKS[i][1]
+		# Each step's edge bends south towards the round north-east corner.
+		var band := PackedVector2Array([o + u * s0 - w * 20.0, o + u * s0 + w * 19.0, o + u * (s0 + 3.0) + w * 26.0,
+				o + u * (s0 + 9.0) + w * 32.0, o + u * (s0 + 9.0) + w * 60.0, o + u * (s1 + 9.0) + w * 60.0,
+				o + u * (s1 + 9.0) + w * 32.0, o + u * (s1 + 3.0) + w * 26.0, o + u * s1 + w * 19.0, o + u * s1 - w * 20.0])
+		for piece in Geometry2D.intersect_polygons(plan, band):
+			_cap(piece, _g + h, MN_DECK)
+		if i == 0:
+			continue
+		var edge := Geometry2D.intersect_polyline_with_polygon(band.slice(0, 5), plan)
+		for line in edge:
+			for k in line.size() - 1:
+				var d := (line[k + 1] - line[k]).normalized()
+				var n := Vector2(d.y, -d.x)
+				_mn_plain(line[k], line[k + 1], float(MN_DECKS[i - 1][1]), h, n if n.dot(u) < 0.0 else -n, MN_SCREEN)
+	var rim := func(p: Vector2, lift: float) -> float:
+		return minf(116.0 + (_mn_south(p) - 14.5) * 0.36 + ((p - o).dot(w) - 3.0) * 0.2, 131.5) + lift
+	var outer := _mn_oval(o + u * 33.5 + w * 16.2, u, w, 19.0, 13.0, 11.0)
+	var inner := _mn_oval(o + u * 34.0 + w * 15.6, u, w, 13.0, 7.6, 7.0)
+	var c := _centre(inner)
+	for i in outer.size():
+		var a := outer[i]
+		var b := outer[(i + 1) % outer.size()]
+		var ia := inner[i]
+		var ib := inner[(i + 1) % inner.size()]
+		var out := _out(outer, a, b)
+		var n := Vector3(out.x, 0.0, out.y)
+		_quad(_v3(a, 105.0), _v3(b, 105.0), _v3(b, rim.call(b, 0.0)), _v3(a, rim.call(a, 0.0)), n, MN_DRUM)
+		_quad(_v3(a, rim.call(a, 0.0)), _v3(b, rim.call(b, 0.0)), _v3(ib, rim.call(ib, 0.0)), _v3(ia, rim.call(ia, 0.0)),
+				Vector3.UP, MN_DRUM.lightened(0.28))
+		_quad(_v3(ia, rim.call(ia, 0.0)), _v3(ib, rim.call(ib, 0.0)), _v3(ib, rim.call(ib, 3.4)), _v3(ia, rim.call(ia, 3.4)), n, MN_DRUM)
+		_quad(_v3(ia, rim.call(ia, 0.4)), _v3(ib, rim.call(ib, 0.4)), _v3(ib, rim.call(ib, 3.4)), _v3(ia, rim.call(ia, 3.4)), -n, MN_SCREEN)
+		_tri(_v3(ia, rim.call(ia, 0.4)), _v3(ib, rim.call(ib, 0.4)), _v3(c, rim.call(c, 0.4)), Vector3.UP, MN_DRUM.darkened(0.2),
+				Vector2(-1, -1), Vector2(-1, -1), Vector2(-1, -1), -1.0)
+	# The plant between the rims: coolers and air units in rows across the oval.
+	for unit: Vector3 in [Vector3(-8.0, 0.0, 1.6), Vector3(-3.0, 0.5, 1.2), Vector3(2.0, 0.0, 1.4), Vector3(7.0, 0.0, 1.0)]:
+		var p := c + u * unit.x + w * unit.y
+		var box := PackedVector2Array([p - w * 4.6 - u * 1.3, p + w * 4.6 - u * 1.3, p + w * 4.6 + u * 1.3, p - w * 4.6 + u * 1.3])
+		var y: float = rim.call(p, 0.0)
+		_prism(box, _g + y - 0.8, _g + y + 0.4 + unit.z, MN_FIN.darkened(0.15), MN_FIN, M_STONE, M_STONE)
+
+
+## A rounded rectangle, long side along `u`, three points to a corner.
+func _mn_oval(c: Vector2, u: Vector2, w: Vector2, half_u: float, half_w: float, r: float) -> PackedVector2Array:
+	var out := PackedVector2Array()
+	for q in 4:
+		var su := 1.0 if q < 2 else -1.0
+		var sw := 1.0 if q == 0 or q == 3 else -1.0
+		for k in 4:
+			var ang := PI * 0.5 * (q + k / 3.0)
+			out.append(c + u * (su * (half_u - r)) + w * (sw * (half_w - r)) + (w * cos(ang) + u * sin(ang)) * r)
+	return out
+
+
+## The ground: the lobby under the shaft, the round steel columns along the passage and Prosta.
+func _mn_base(spec: Dictionary) -> void:
+	var lobby := _ic_ring(MN_LOBBY)
+	var copper := Color(spec["lobby"])
+	var run := 0.0
+	for i in lobby.size():
+		var a := lobby[i]
+		var b := lobby[(i + 1) % lobby.size()]
+		var out := _out(lobby, a, b)
+		if i < 12:  # the north side stands against the low wing
+			var stone := out.x < -0.5
+			_mode = M_STONE if stone else M_PAVILION
+			if stone:
+				kit_flood(FLOOD_WARM)
+			_wall(a, b, _g - 0.4, _g + MN_BASE, out, copper if stone else Color("#5b7383"), run)
+			_flood = false
+		run += a.distance_to(b)
+	_collide(lobby)
+	_mode = M_LAMP
+	# The line of light where the copper wall meets the soffit.
+	_wall(MN_LOBBY[3] + Vector2(-0.1, 0.03), MN_LOBBY[4] + Vector2(-0.1, 0.03), _g + 12.3, _g + 12.6,
+			_out(lobby, MN_LOBBY[3], MN_LOBBY[4]), Color("#ffd9a0"))
+	var steel := Color(spec["columns"])
+	for b: Dictionary in _parts_in(_mn_zone(), func(q: Dictionary) -> bool: return absf(float(q["h"]) - MN_BASE) < 0.5):
+		var poly := _pts(b["p"])
+		if _box_of([poly]).size.length() < 9.0:
+			var post := _circle(_centre(poly), 0.6, 8)
+			_prism(post, _g - 0.4, _g + MN_BASE, steel, Color(0, 0, 0, 0), M_STONE, M_STONE)
+			_collide(post)
+
+
+func _mn_zone() -> PackedVector2Array:
+	return PackedVector2Array([Vector2(-2136.0, 90.0), Vector2(-2086.0, 90.0), Vector2(-2086.0, 160.0), Vector2(-2136.0, 160.0)])
+
+
+## The five-storey wing towards Pereca: glass to the ground, the lane and Pereca sides saw-toothed
+## like the shaft, a garden on its roof with a small white pavilion.
+func _mn_wing(glass: Color, skin: float) -> void:
+	var run := 0.0
+	for i in MN_WING.size() - 1:
+		var a: Vector2 = MN_WING[i]
+		var b: Vector2 = MN_WING[i + 1]
+		var l := a.distance_to(b)
+		var along := (b - a) / l
+		var out := Vector2(along.y, -along.x)
+		var n := maxi(1, roundi(l / MN_BAY)) if i >= 4 else 1
+		var tooth := MN_TOOTH if i >= 4 else 0.0
+		for k in n:
+			var p := a.lerp(b, float(k) / n)
+			var q := a.lerp(b, float(k + 1) / n)
+			# The fins look south on the lane side and west on Pereca's.
+			var ahead := i == 5
+			var pa := p + out * (0.0 if ahead else tooth)
+			var pb := q + out * (tooth if ahead else 0.0)
+			_mn_skin_face(pa, pb, -0.4, MN_WING_TOP + 1.0, out, glass, skin, run, MN_WING_TOP + 1.0)
+			_mode = M_STONE
+			if tooth > 0.0:
+				var e := pb if ahead else pa
+				_mn_plain(e - out * tooth, e, -0.4, MN_WING_TOP + 1.0, along if ahead else -along, MN_FIN)
+			run += MN_BAY
+		_mode = M_STONE
+		_mn_plain(a - out * 0.15, b - out * 0.15, MN_WING_TOP, MN_WING_TOP + 1.0, -out, MN_SCREEN)
+	var roof := _ic_ring(MN_WING)
+	for k in range(1, 7):
+		roof.append(_mn_at(MN_NE, k))
+	_mode = M_STONE
+	_cap(roof, _g + MN_WING_TOP, MN_DECK.lightened(0.15))
+	_collide(roof)
+	# The roof garden's beds and pavilion (orthophoto), as [centre, half length, half depth].
+	var u := Vector2(-0.966, 0.258)
+	var w := Vector2(0.281, 0.960)
+	for bed: Array in [[Vector2(-2126.6, 74.5), 1.9, 4.0], [Vector2(-2120.5, 80.5), 3.4, 2.0], [Vector2(-2111.6, 83.4), 3.6, 2.6],
+			[Vector2(-2126.8, 87.6), 1.8, 2.2], [Vector2(-2110.3, 71.4), 1.4, 3.0], [Vector2(-2105.4, 91.0), 1.3, 3.6]]:
+		var at: Vector2 = bed[0]
+		var hu: float = bed[1]
+		var hw: float = bed[2]
+		var box := PackedVector2Array([at - u * hu - w * hw, at + u * hu - w * hw, at + u * hu + w * hw, at - u * hu + w * hw])
+		_prism(box, _g + MN_WING_TOP, _g + MN_WING_TOP + 0.7, Color("#6d7462"), Color("#5f7a43"), M_STONE, M_STONE)
+	var pav := Vector2(-2117.4, 70.6)
+	_prism(PackedVector2Array([pav - u * 4.0 - w * 1.8, pav + u * 4.0 - w * 1.8, pav + u * 4.0 + w * 1.8, pav - u * 4.0 + w * 1.8]),
+			_g + MN_WING_TOP, _g + MN_WING_TOP + 3.0, Color("#c9cdca"), Color("#e4e6e4"), M_STONE, M_STONE)
+
+
+## The bank's white name on both blades' crowns by the south-east corner: [left end, right end,
+## how far each end's glass stands out over the plan, the letters' foot].
+func _mn_signs(word: String, col: Color) -> void:
+	for row: Array in [[Vector2(-2106.4, 156.5), Vector2(-2093.4, 153.5), 2.5, 5.2, 128.4], [Vector2(-2090.0, 141.6), Vector2(-2092.7, 131.3), 0.0, 0.0, 122.6]]:
+		var d := ((row[1] as Vector2) - (row[0] as Vector2)).normalized()
+		var out := Vector2(-d.y, d.x)
+		var a: Vector2 = (row[0] as Vector2) + out * (float(row[2]) + MN_TOOTH)
+		var b: Vector2 = (row[1] as Vector2) + out * (float(row[3]) + MN_TOOTH)
+		d = (b - a).normalized()
+		out = Vector2(-d.y, d.x)
+		var p := (a + b) * 0.5
+		signs.append([word, Vector3(p.x, _g + float(row[4]), p.y), Vector3(out.x, 0.0, out.y), a.distance_to(b) / Neon.length_of(word), col])
 
 
 # --- InterContinental and the Warsaw Financial Centre (F's photos, 2026-11-08) ---------------
@@ -5895,6 +6261,22 @@ const LUCKA_ROOF := Color("#c4c6c6")
 const LUCKA_BLUE := Color("#1d4b96")
 const LUCKA_TOWER_H := 100.0   # the tower's roof (LoD2 97.6 m, OSM 103.3 with the sign)
 const LUCKA_GREY_FROM := 83.0  # the dark top storeys (photos: about the top sixth)
+## The low east part of the complex (Łucka 15; docs/landmarks/specs/lucka_hall.md): a garden podium, a
+## stone annexe with a bowed south front, a south terrace. Frame: u north along the lane wall from
+## LUH_O to LUH_N, +v out to the lane (the building lies at v 0 to -14.6).
+const LUH_AT := Vector2(-2446.0, 232.0)   # a point only this outline holds
+const LUH_O := Vector2(-2431.8, 264.8)
+const LUH_N := Vector2(-2449.2, 205.0)
+const LUH_STONE := Color("#bdb1a3")   # pale beige-grey rock-faced stone (garden photo)
+const LUH_RENDER := Color("#a4a69e")  # podium walls, inferred from the 3D views
+const LUH_TRIM := Color("#dedbd3")    # strips, copings, piers (photo)
+const LUH_RED := Color("#94625c")     # the bowed front, inferred from the 3D views only
+const LUH_PANEL := Color("#4b5058")   # the dark panels of the lane wall, inferred
+const LUH_FRAME := Color("#45291f")   # garden window frames (photo)
+const LUH_ROOF := Color("#7d7274")    # annexe roof felt
+const LUH_LAWN := Color("#5f7a45")
+const LUH_PATH := Color("#b2a798")    # path and gravel (photo)
+const LUH_SHRUB := Color("#44583c")
 
 
 func _find_lucka() -> void:
@@ -5906,6 +6288,7 @@ func _find_lucka() -> void:
 	if not sites.is_empty() and sites[-1]["key"] == "lucka":
 		sites[-1]["parts"] = parts
 		sites[-1]["ring"] = outline
+		sites[-1]["hall"] = _outline_at(LUH_AT)
 
 
 func _build_lucka(site: Dictionary) -> void:
@@ -5925,6 +6308,131 @@ func _build_lucka(site: Dictionary) -> void:
 			_parapet(q, g + h, 1.0, LUCKA_WHITE)
 		_collide(q)
 		pocket_rings.append(q)
+	var hall: PackedVector2Array = site.get("hall", PackedVector2Array())
+	if hall.size() >= 3:
+		_build_lucka_hall(hall)
+
+
+## The low east part of Łucka City (spec lucka_hall.md): the garden podium (deck 7.9 m, lawn, path,
+## shrubs), the 19 m stone annexe with its bowed south front and the hero garden wall, the south
+## terrace. Heights are over the outline's ground. One frame (`kit_front(LUH_O, LUH_N)`) holds every plan
+## ring; the other fronts' end points are taken with `_w` before a front changes the frame.
+func _build_lucka_hall(ring: PackedVector2Array) -> void:
+	var keep_g := _g
+	_g = _ground_under(ring)
+	var g := _g
+	var none := Color(0, 0, 0, 0)
+	kit_front(LUH_O, LUH_N)
+	var fa := _a
+	var deck := g + 7.9
+	var podium := kit_ccw(_lpoly([[23.9, 0.0], [62.3, 0.0], [62.3, -11.2], [62.4, -14.6], [47.4, -14.6], [23.9, -14.5]]))
+	var bow: Array = [[8.9, -13.2], [8.1, -11.0], [7.6, -8.8], [7.4, -6.6], [7.6, -4.4], [8.1, -2.2], [9.0, 0.0]]
+	var annexe_pts: Array = [[9.0, 0.0], [23.9, 0.0], [23.9, -14.5], [22.8, -14.5], [22.8, -13.2]]
+	annexe_pts.append_array(bow.slice(0, 6))
+	var annexe := kit_ccw(_lpoly(annexe_pts))
+	var terrace := kit_ccw(_lpoly([[0.0, 0.0], [9.0, 0.0], [8.9, -13.2], [2.0, -13.2], [2.0, -14.5], [0.1, -14.6]]))
+	_prism(podium, g - 1.0, deck, LUH_RENDER, LUH_LAWN, M_STONE, M_STONE)
+	_prism(annexe, g - 1.0, g + 19.0, LUH_STONE, LUH_ROOF, M_STONE, M_STONE)
+	_prism(terrace, g - 1.0, deck, LUH_RENDER, PAL_ROOF_DARK, M_STONE, M_STONE)
+	# the bow's facets, as world end points, before the frame changes
+	var facets: Array = []
+	for i in 6:
+		facets.append([_w(bow[i][0], bow[i][1]), _w(bow[i + 1][0], bow[i + 1][1])])
+	var south := -_a
+	var porch_at := _w(23.9, -14.5)
+	var north_to := _w(23.9, 0.0)
+	# --- the lane wall: the podium's strips and dark panels, the annexe's east wall (main frame)
+	kit_night("flats_warm")  # Profile: flats_warm (spec lucka_hall.md section 7; no light element rows)
+	for c: float in [31.5, 36.4, 43.1, 50.5, 57.6, 62.0]:
+		kit_lesenes(c - 0.2, c + 0.2, g, deck, 1, LUH_TRIM, 0.4)
+	for bay: Array in [[24.3, 31.1], [36.8, 42.7], [43.5, 50.1], [50.9, 57.2]]:
+		kit_panes([(bay[0] + bay[1]) * 0.5], [g + 1.2], bay[1] - bay[0], 6.0, LUH_PANEL, 0.05, false)
+	for st: Array in [[0.4, 0.8], [3.0, 0.5], [9.1, 0.5], [14.5, 0.8]]:
+		var c: float = 9.0 + st[0]
+		kit_lesenes(c - st[1] * 0.5, c + st[1] * 0.5, g, g + 18.6, 1, LUH_TRIM, st[1])
+	kit_joints(12.3, 17.8, deck, g + 18.6, 1.1, 0.9, LUH_STONE)
+	kit_joints(18.4, 23.1, deck, g + 18.6, 1.1, 0.9, LUH_STONE)
+	kit_panes([15.0, 21.0], [g + 11.4], 0.8, 0.9, PAL_GLASS_DARK)
+	kit_ledge(12.3, 17.8, g + 14.0, 0.25, LUH_STONE.darkened(0.35), 0.08)  # 0.08, not 0.04: at 0.04 it is coplanar with a joint line
+	# --- the main-frame boxes: the garden parapets, the porch, the bow's white pier
+	for pr: Array in [[23.9, 62.3, -0.3, 0.0], [0.0, 9.0, -0.3, 0.0], [62.0, 62.3, -14.5, 0.0], [0.0, 0.3, -14.5, 0.0]]:
+		_ubox(pr[0], pr[1], pr[2], pr[3], deck, g + 8.7, LUH_TRIM)
+	_ubox(23.9, 26.1, -14.5, -12.3, deck, g + 10.3, PAL_GLASS_DARK)
+	_ubox(8.7, 9.5, -0.8, 0.12, deck, g + 18.6, LUH_TRIM)
+	# the roof: the pale edge and two vents
+	kit_ledge_ring(annexe, g + 18.6, 0.45, LUH_TRIM, 0.1)
+	for vc: float in [22.2, 19.9]:
+		_ubox(vc - 0.45, vc + 0.45, -1.45, -0.55, g + 19.0, g + 20.3, LUH_TRIM)
+	# --- the garden: path, gravel, four shrub beds
+	_lucka_path([[55.0, -14.5], [54.6, -11.6], [53.8, -9.6], [51.9, -8.1], [48.8, -5.8], [46.1, -3.8], [42.4, -2.0]], 1.4, deck, LUH_PATH)
+	_prism(kit_ccw(_lpoly([[54.8, -7.8], [55.9, -5.8], [57.3, -3.3], [55.9, -0.9], [53.3, -1.7], [53.8, -4.4]])),
+			deck, deck + 0.05, LUH_PATH, LUH_PATH, M_STONE, M_STONE)
+	for bed: Array in [
+		[[59.7, -10.8], [59.2, -4.9], [55.9, -6.9], [56.2, -11.0]],
+		[[60.2, -2.5], [59.7, -0.5], [57.9, -0.5], [57.8, -2.9]],
+		[[52.9, -5.9], [52.3, -3.2], [45.5, -0.7], [47.6, -2.9]],
+		[[52.2, -11.1], [50.6, -9.0], [46.6, -6.4], [45.9, -9.5]]]:
+		var r0 := kit_ccw(_lpoly(bed))
+		var c0 := _centre(r0)
+		var r1 := PackedVector2Array()
+		for p: Vector2 in r0:
+			r1.append(p + (c0 - p).normalized() * 0.4)
+		_frustum(r0, deck, r1, deck + 0.8, LUH_SHRUB, LUH_SHRUB)
+	# --- the tower's garden door canopy (faces +v)
+	kit_front(_w(54.7, -14.6), _w(59.9, -14.6))
+	kit_night("flats_warm")
+	kit_face(0.03)  # the tower's wall stands on this line: its shade stands 3 cm out, or it z-fights
+	kit_canopy(2.6, g + 10.2, 2.6, 2.6, LUH_TRIM, LUCKA_WHITE)
+	# --- the annexe's garden wall (hero), facing north
+	kit_front(north_to, porch_at)
+	kit_night("flats_warm")
+	var top := g + 18.6
+	kit_lesenes(0.0, 0.8, deck, top, 1, LUH_TRIM, 0.8)
+	kit_lesenes(6.3, 7.3, deck, top, 1, LUH_TRIM, 1.0)
+	kit_joints(0.9, 6.2, deck, top, 1.1, 0.9, LUH_STONE)
+	kit_joints(7.4, 14.4, deck, top, 1.1, 0.9, LUH_STONE)
+	for wu: float in [2.4, 4.5, 8.8, 10.9]:
+		for sill: float in [8.3, 11.0]:
+			kit_casement(wu, g + sill, 1.1, 0.6, LUH_FRAME, PAL_GLASS_DARK, Bars.MULLION, false)
+	kit_panes([10.9], [g + 13.2], 1.2, 0.4, LUH_PANEL, 0.05, false)
+	kit_canopy(13.3, g + 10.3, 1.2, 2.4, LUH_TRIM, LUH_STONE)
+	# --- the bowed south front: six facets
+	for f: Array in facets:
+		var a: Vector2 = f[0]
+		var b: Vector2 = f[1]
+		var w := kit_front_out(a, b, south)
+		kit_night("flats_warm")
+		kit_panes([w * 0.5], [g + 8.0], w, 4.7, PAL_GLASS_DARK)
+		kit_ledge(0.0, w, g + 12.8, 5.7, LUH_RED, 0.1)
+		kit_face(0.1)
+		kit_ribbon(0.0, w, g + 14.6, 1.8, 1.1, PAL_DARK_STEEL)
+		kit_face(0.0)
+	_collide(ring)
+	pocket_rings.append(ring)
+	_g = keep_g
+
+
+## A strip `width` wide along a polyline of local (u, v) points, a thin slab on the deck: the garden path.
+func _lucka_path(pts: Array, width: float, y: float, col: Color) -> void:
+	var left := PackedVector2Array()
+	var right := PackedVector2Array()
+	for i in pts.size():
+		var p := Vector2(pts[i][0], pts[i][1])
+		var d := Vector2.ZERO
+		if i > 0:
+			d += (p - Vector2(pts[i - 1][0], pts[i - 1][1])).normalized()
+		if i < pts.size() - 1:
+			d += (Vector2(pts[i + 1][0], pts[i + 1][1]) - p).normalized()
+		d = d.normalized()
+		var n := Vector2(-d.y, d.x) * (width * 0.5)
+		left.append(p + n)
+		right.append(p - n)
+	right.reverse()
+	left.append_array(right)
+	var q := PackedVector2Array()
+	for p: Vector2 in left:
+		q.append(_w(p.x, p.y))
+	_prism(kit_ccw(q), y, y + 0.06, col, col, M_STONE, M_STONE)
 
 
 ## The roof sign: the tower's long axis by its outline's spread; the board stands across it on
@@ -5984,6 +6492,11 @@ const P28_HIGH := 89.0       # the main glass top (OSM 80.2)
 const P28_TOP := 93.5        # the stone crown
 const P28_STACK := [76.0, 72.0]  # the stone stack's inner and outer steps
 const P28_ANNEX_H := 40.6
+## The low glass block joined to the tower's west side (spec docs/landmarks/specs/prosta28_piece.md): OSM
+## part 12127 (199 m2, under the wings' 300 m2 rule), its centre, and the glass front's end points.
+const P28_GATE_AT := Vector2(-2382.9, 258.0)
+const P28_GATE_W := Vector2(-2389.8, 266.5)
+const P28_GATE_E := Vector2(-2373.7, 261.9)
 
 
 func _find_prosta28() -> void:
@@ -6011,11 +6524,14 @@ func _build_prosta28(site: Dictionary) -> void:
 	var upper := PackedVector2Array()
 	var annex := PackedVector2Array()
 	var wings: Array[PackedVector2Array] = []
+	var gate := PackedVector2Array()
 	for bld: Dictionary in site["parts"]:
 		var q := _pts(bld["p"])
 		var h := float(bld["h"])
 		var area := _p28_area(q)
-		if h >= 70.0 and h < 76.0 and area > 800.0:
+		if _centre(q).distance_to(P28_GATE_AT) < 1.5 and h >= 20.0 and h < 30.0 and area > 150.0:
+			gate = q
+		elif h >= 70.0 and h < 76.0 and area > 800.0:
 			tower = q
 		elif h >= 78.0 and float(bld["mh"]) < 75.0 and area > 400.0:
 			upper = q
@@ -6132,6 +6648,70 @@ func _build_prosta28(site: Dictionary) -> void:
 		pocket_rings.append(rest)
 	_collide(tower)
 	pocket_rings.append(tower)
+	if gate.size() >= 3:
+		_p28_gate_block(gate)
+
+
+## The low glass block on Prosta, west of the tower (spec prosta28_piece.md): five office floors of
+## glass over an open car gate (west half) and a glazed lobby (east half), a grey fin on its west
+## edge. Heights are over the block's own ground (about 1.2 m above the site's `g`). The gate is a
+## mapped service road: the fin, lobby and pier are collided one by one, never the whole outline,
+## and the ring is not added to `pocket_rings`.
+func _p28_gate_block(ring: PackedVector2Array) -> void:
+	var keep_g := _g
+	_g = _ground_under(ring)
+	var gh := _g
+	var none := Color(0, 0, 0, 0)
+	kit_front(P28_GATE_W, P28_GATE_E)
+	kit_night("office_rows")  # Profile: office_rows (spec prosta28_piece.md section 7)
+	var upper := kit_ccw(_lpoly([[0.0, 0.0], [16.74, 0.0], [16.74, -10.19], [12.38, -10.19], [12.38, -12.5], [0.0, -12.5]]))
+	var fin := kit_ccw(_lpoly([[-0.65, 0.75], [0.0, 0.75], [0.0, -12.5], [-0.65, -12.5]]))
+	var lobby := kit_ccw(_lpoly([[8.35, -0.3], [16.74, -0.3], [16.74, -10.19], [12.38, -10.19], [12.38, -12.5], [8.35, -12.5]]))
+	var pier := _urect(5.8, 6.6, -2.0, -1.2)
+	_prism(upper, gh + 6.8, gh + 26.0, P28_STONE, P28_ROOF, M_STONE, M_STONE)
+	_parapet(upper, gh + 26.0, 0.3, PAL_ALUMINIUM)
+	_prism(fin, gh - 0.5, gh + 26.8, P28_STONE, P28_ROOF, M_STONE, M_STONE)
+	_prism(lobby, gh - 0.5, gh + 6.8, P28_STONE, none, M_STONE, M_STONE)
+	_prism(pier, gh - 0.5, gh + 6.8, P28_STONE, none, M_STONE, M_STONE)
+	# The gate: a dark ceiling, and a back wall on the east half only (the west half stays open to the lane).
+	var y := gh + 6.8
+	_quad(_p28_at(0.0, 0.0, y), _p28_at(0.0, -12.5, y), _p28_at(8.35, -12.5, y), _p28_at(8.35, 0.0, y), Vector3.DOWN,
+			P28_STONE.darkened(0.45))
+	_wall(_w(4.5, -12.3), _w(8.35, -12.3), gh, y, _b, P28_STONE.darkened(0.7))
+	# The glass front: a dark field for the mullions and floor lines, twelve panes a floor.
+	kit_face(0.0)
+	kit_lesenes(0.35, 16.4, gh + 7.15, gh + 25.95, 1, P28_STEEL, 16.05)
+	var cols: Array = []
+	for k in 12:
+		cols.append(1.019 + 1.3375 * k)
+	kit_panes(cols, [gh + 7.2], 1.25, 0.65, P28_GLASS, 0.07, false)
+	for row: Array in [[7.95, 3.35], [11.5, 3.5], [15.2, 3.45], [18.8, 3.5], [22.5, 3.4]]:
+		kit_panes(cols, [gh + float(row[0])], 1.25, float(row[1]), P28_GLASS, 0.07)
+	# The lobby front, set 0.3 m back between two grey cheeks.
+	for c: Array in [[8.35, 8.7], [16.04, 16.74]]:
+		_prism(_urect(c[0], c[1], -0.3, 0.0), gh - 0.5, gh + 6.8, P28_STONE, none, M_STONE, M_STONE)
+	kit_face(-0.3)
+	kit_lesenes(8.7, 16.04, gh + 0.1, gh + 6.7, 1, P28_STEEL, 7.34)
+	var lcols: Array = []
+	for k in 6:
+		lcols.append(9.312 + 1.223 * k)
+	kit_panes(lcols, [gh + 3.4], 1.13, 3.25, P28_LOBBY, 0.07)
+	var low: Array = lcols.duplicate()
+	low.remove_at(4)
+	kit_panes(low, [gh + 0.2], 1.13, 3.1, P28_LOBBY, 0.07)
+	kit_casement(14.205, gh + 0.1, 2.45, 0.45, P28_STONE, P28_LOBBY, Bars.NONE, false)
+	kit_panes([14.205], [gh + 2.75], 1.13, 0.55, P28_LOBBY, 0.07)
+	kit_face(0.0)
+	_collide(fin)
+	_collide(lobby)
+	_collide(pier)
+	_g = keep_g
+
+
+## The frame's local (u, v) at height y as a world point.
+func _p28_at(u: float, v: float, y: float) -> Vector3:
+	var p := _w(u, v)
+	return Vector3(p.x, y, p.y)
 
 
 ## The base's frame on the glass shaft's line: dark steel columns about every 4.8 m on the faces

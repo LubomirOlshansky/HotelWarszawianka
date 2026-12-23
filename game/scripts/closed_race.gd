@@ -1,0 +1,666 @@
+extends "res://scripts/activity.gd"
+## Closed-city racing, the test version (F 2026-12-22, "let's try it, and make a test version"; the
+## overall plan's phase 0). A few streets round the Palace are shut with barriers and boards, and four
+## cars race two laps through what is left of the town's traffic. DEV page: TOR / TRACK, or --closed-race=go.
+##
+## This script is the run: the fade, the grid, 3-2-1, the status line, RESET, the result and the
+## rematch. The course is closed_course.gd, its look closed_course_scene.gd, the race itself (laps,
+## gates, clock, order, who is home) closed_race_session.gd, which knows no HUD.
+##
+## While it is on the streets are shut in the lane graph itself (LaneGraph.close_streets), so the
+## racers' plans, the town's cars and the spawns all read one closed town; `_open_town` puts back
+## everything it changed, however the run ends.
+##
+## Nothing is paid and nothing kept: a test. No rung of the ladder, no record, no police.
+##
+## Per frame only while a race is on: the session's slice of one plan, four looks at the course. The
+## status, the order and the dots at TICK_HZ. Nothing when idle.
+##
+## Flags (dev_flags.gd): --closed-race=go (straight to the grid) or =bot (the same, the player's car
+## driven by a driver like the rivals', the result read and left), with `:rivals:N`; --closed-race=0 (none).
+
+const Lang := preload("res://scripts/lang.gd")
+const Models := preload("res://scripts/models.gd")
+const DialogueTable := preload("res://scripts/dialogue.gd")
+const LaneGraph := preload("res://scripts/lane_graph.gd")
+const Traffic := preload("res://scripts/traffic.gd")
+const Settings := preload("res://scripts/settings.gd")
+const Ladder := preload("res://scripts/ladder.gd")
+const RacePlanner := preload("res://scripts/race_planner.gd")
+const RaceCuts := preload("res://scripts/race_cuts.gd")
+const RaceSignals := preload("res://scripts/race_signals.gd")
+const ClosedCourse := preload("res://scripts/closed_course.gd")
+const CourseScene := preload("res://scripts/closed_course_scene.gd")
+const Session := preload("res://scripts/closed_race_session.gd")
+
+const WORDS := "closed_race"
+const COURSE := "palace_loop"
+const PILL := "closed_race"
+const GOLD := Color("#d4ff1f")
+const LOST := Color("#ff2fa0")
+## The rivals on the grid, best place first: the club's cars by number (ladder.gd CLUB; the words
+## night_meet `rival_k`), near one another in pace so that they race each other too. Each its paint,
+## which is its map dot.
+const FIELD := [
+	{"club": 3, "paint": Color("#ffb03a"), "shape": 1},
+	{"club": 1, "paint": Color("#38f6ff"), "shape": 0},
+	{"club": 4, "paint": Color("#b44cff"), "shape": 2},
+	{"club": 5, "paint": Color("#7cff3a"), "shape": 3},
+	{"club": 2, "paint": Color("#f2f2f2"), "shape": 1},
+	{"club": 0, "paint": Color("#ff3d6e"), "shape": 0},
+	{"club": 6, "paint": Color("#fff04a"), "shape": 2},
+]
+const RIVALS := 3
+## The town's traffic on the course: never more than Settings' Low (the plan's first guess to try).
+const TRAFFIC_MOST: float = Settings.TRAFFIC[1]
+## The screen goes dark in FADE s, stays so HOLD s while the grid is set and the city streams in.
+const FADE := 0.35
+const HOLD := 1.3
+## The target stands this far past the gate (m): beyond the junction of the widest corner.
+const AIM_PAST := 22.0
+const COUNT_FROM := 3
+const COUNT_STEP := 0.9
+const GO_SHOWN := 0.8
+const TICK := 0.1
+## RESET: offered after STUCK s under STUCK_V m/s; made by itself after LOST_T s further than LOST_M m
+## off the course. The car comes back where it was last on it, standing.
+const STUCK := 2.5
+const STUCK_V := 1.5
+const LOST_M := 22.0
+const LOST_T := 3.0
+const WRONG_T := 1.2
+## The player's race is stopped this long after the last rival is home.
+const LATE := 60.0
+
+enum Stage { NONE, FADE_OUT, SET, COUNT, RACE, RESULT }
+
+var graph: LaneGraph
+var traffic: Node3D
+var police: Node
+var settings: Variant
+var sfx: Node
+var course: ClosedCourse
+var session: Session
+var me: Session.Entrant
+var stage := Stage.NONE
+var race_t := 0.0
+var rivals := RIVALS
+## Driven by the test's driver (--closed-race=bot).
+var bot := false
+var resets := 0
+
+var _flag := ""
+var _place_car: Callable
+var _scene: CourseScene
+var _planner: RacePlanner
+var _cuts: RaceCuts
+var _stage_t := 0.0
+var _tick_t := 0.0
+var _count := -1
+var _place := 1
+var _lamps: Array[Node3D] = []
+var _ghost: Traffic.Driver
+var _ghost_racer: Session.Racer
+var _closed := false
+var _was := {}
+var _veil: ColorRect
+var _veil_to := 0.0
+var _good_at := 0.0
+var _still_t := 0.0
+var _off_t := 0.0
+var _wrong_t := 0.0
+var _wrong_shown := false
+var _last_home_t := INF
+
+
+func install(ctx: GameCtx) -> bool:
+	_flag = ctx.flags.closed_race_flag
+	if ctx.traffic == null or ctx.graph == null or _flag == "0":
+		return false
+	super(ctx)
+	name = "ClosedRace"
+	tag = "closed_race"
+	colour = GOLD
+	rescue_calls = RescueCalls.HOLD
+	default_result = Result.NONE
+	call_cool = 0.0
+	graph = ctx.graph as LaneGraph
+	traffic = ctx.traffic
+	police = ctx.police
+	settings = ctx.settings
+	sfx = ctx.sfx
+	car = ctx.car
+	vehicle = ctx.vehicle
+	_place_car = ctx.place_car
+	log_on = _flag != ""
+	var parts := _flag.split(":")
+	bot = parts[0] == "bot"
+	autopilot = ctx.flags.autopilot
+	for i in range(1, parts.size() - 1):
+		if parts[i] == "rivals":
+			rivals = clampi(int(parts[i + 1]), 1, FIELD.size())
+	return true
+
+
+func setup(world: Node3D) -> void:
+	super(world)
+	var layer := CanvasLayer.new()
+	layer.layer = 25
+	add_child(layer)
+	_veil = ColorRect.new()
+	_veil.color = Color.BLACK
+	_veil.modulate.a = 0.0
+	_veil.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_veil.set_anchors_preset(Control.PRESET_FULL_RECT)
+	_veil.visible = false
+	layer.add_child(_veil)
+	hud.context_pressed.connect(func(who: String) -> void:
+		if who == PILL and stage == Stage.RACE:
+			hud.hide_pill()
+			_reset())
+	var panel: Variant = hud.get("settings_panel")
+	if panel is Control and (panel as Control).has_signal("changed"):
+		(panel as Control).connect("changed", func(key: String, _v: Variant) -> void:
+			if key == "closed_race":
+				ask_in.call_deferred())
+
+
+func joined(_ctx: GameCtx) -> void:
+	if _flag.begins_with("go") or bot:
+		get_tree().create_timer(1.5).timeout.connect(ask_in)
+
+
+## The DEV page's button and the flag: the race starts unless the player is busy.
+func ask_in() -> void:
+	if phase != Phase.IDLE:
+		return
+	if vehicle.is_valid() and bool(vehicle.call()[2]):
+		_toast("land_first")
+		return
+	var why: String = start_blocker.call()
+	if why != "":
+		_log("refused: %s" % why)
+		_toast("busy")
+		if _flag != "":
+			get_tree().create_timer(1.0).timeout.connect(ask_in)
+		return
+	start()
+
+
+## No call: it starts from the DEV page and the flag.
+func _idle_tick(_dt: float) -> void:
+	pass
+
+
+func _say(key: String) -> Array:
+	return DialogueTable.words(WORDS, key)
+
+
+func _toast(key: String) -> void:
+	var w := _say(key)
+	hud.toast(str(w[0]), str(w[1]))
+
+
+# --- the run -----------------------------------------------------------------------------------
+
+func _begin() -> void:
+	_go_to(Stage.FADE_OUT)
+	_veil_on(1.0)
+
+
+func _go_to(next: Stage) -> void:
+	stage = next
+	_stage_t = 0.0
+
+
+func _veil_on(to: float) -> void:
+	_veil_to = to
+	_veil.visible = true
+
+
+## The veil and the hold on the grid: every frame, after main.gd has set the car's inputs.
+func _tick(dt: float) -> void:
+	if _veil != null and _veil.visible:
+		_veil.modulate.a = move_toward(_veil.modulate.a, _veil_to, dt / FADE)
+		if _veil.modulate.a <= 0.0 and _veil_to <= 0.0:
+			_veil.visible = false
+	if stage in [Stage.FADE_OUT, Stage.SET, Stage.COUNT, Stage.RESULT] and car != null:
+		car.target_dir = Vector3.ZERO
+		car.steer = 0.0
+		car.throttle = 0.0
+		car.nitro_on = false
+		car.braking = true
+		car.parked = true
+
+
+func _run_tick(dt: float) -> void:
+	_stage_t += dt
+	match stage:
+		Stage.FADE_OUT:
+			if _veil.modulate.a >= 1.0:
+				if not _set_grid():
+					_toast("no_course")
+					finish("failed")
+					return
+				_go_to(Stage.SET)
+		Stage.SET:
+			session.plan_tick(true)
+			if _stage_t >= HOLD:
+				_veil_on(0.0)
+				_count = -1
+				_go_to(Stage.COUNT)
+		Stage.COUNT:
+			session.plan_tick(true)
+			_count_down()
+		Stage.RACE:
+			_race_frame(dt)
+
+
+## The streets shut, the town's cars put down anew on what is open, the field on the grid. False:
+## the course does not lie on this map.
+func _set_grid() -> bool:
+	if course == null:
+		course = ClosedCourse.load_course(graph, COURSE)
+		if course.error != "":
+			push_error("closed_race: %s" % course.error)
+			course = null
+			return false
+	if _planner == null:
+		_planner = RacePlanner.new(graph)
+		_cuts = RaceCuts.new()
+	_drop_field()
+	_close_town()
+	session = Session.new()
+	session.lay(course, traffic, _planner, _cuts)
+	resets = 0
+	race_t = 0.0
+	_last_home_t = INF
+	var spots := course.grid(rivals + 1)
+	var mine: Array = spots[rivals]
+	var pc := Ladder.car_class(float(car.top_mult), float(car.accel_mult)) if "top_mult" in car else 0
+	var level := Ladder.level_of(settings)
+	for k in rivals:
+		var row: Dictionary = FIELD[k]
+		var at: Array = spots[k]
+		var d = traffic.add_car(at[0], at[1], at[2], int(row["shape"]), row["paint"])
+		if d == null:
+			_log("no car in the pool for rival %d" % k)
+			continue
+		d.held = true
+		var who: int = row["club"]
+		session.enter_racer(d, str(who), Ladder.at_level(Ladder.club(who), level), Ladder.CLUB_PACE,
+				{"top": Ladder.class_top(0, pc), "dice": hash("closed/%d/%d" % [who, randi()]), "from": at[0]})
+		var lamps := RaceSignals.build(d.size)
+		lamps.physics_interpolation_mode = Node.PHYSICS_INTERPOLATION_MODE_OFF
+		lamps.visible = false
+		_beacon.get_parent().add_child(lamps)
+		_lamps.append(lamps)
+	me = session.enter("")
+	var pose := course.pose(mine)
+	_put_car(pose)
+	_good_at = course.along_on(mine[0], mine[2], Vector2.ZERO)
+	if bot:
+		_ghost = traffic.add_ghost(mine[0], mine[1], mine[2])
+		_ghost.held = true
+		_ghost_racer = session.add(_ghost, "bot", Ladder.club(3), Ladder.CLUB_PACE, {"top": Ladder.class_top(0, pc), "cuts": false, "from": mine[0]})
+	session.prepare()
+	_scene.set_gate(1)
+	_log("grid: %d rivals, lap %.0f m, %d streets shut" % [session.entrants.size() - 1, course.length, course.shut.size()])
+	return true
+
+
+## What the race changes in the town, each with its way back (`_open_town`).
+func _close_town() -> void:
+	if _closed:
+		return
+	_closed = true
+	if _scene == null:
+		_scene = CourseScene.new()
+		_scene.name = "ClosedCourse"
+		_beacon.get_parent().add_child(_scene)
+		_scene.build(course, map, Models.material(), _beacon.get_parent())
+	_scene.show_course(true)
+	graph.close_streets(course.shut)
+	_was.merge({"density": traffic.density, "most": traffic.density_most, "crazy": traffic.crazy_target}, true)
+	traffic.density_most = TRAFFIC_MOST
+	traffic.density = minf(traffic.density, TRAFFIC_MOST)
+	traffic.crazy_target = 0
+	if police != null and "gentle" in police:
+		_was["gentle"] = police.gentle
+		police.gentle = true
+	traffic.refill()
+	traffic.turned_back.connect(_on_turned_back)
+	traffic.hop_refused.connect(_on_hop_refused)
+
+
+func _open_town() -> void:
+	if not _closed:
+		return
+	_closed = false
+	_scene.show_course(false)
+	graph.open_streets()
+	traffic.density_most = _was["most"]
+	traffic.density = _was["density"]
+	traffic.crazy_target = _was["crazy"]
+	if _was.has("gentle"):
+		police.gentle = _was["gentle"]
+	traffic.refill()
+	traffic.turned_back.disconnect(_on_turned_back)
+	traffic.hop_refused.disconnect(_on_hop_refused)
+
+
+func _on_turned_back(d) -> void:
+	if session != null:
+		session.turned_back(d)
+
+
+func _on_hop_refused(d) -> void:
+	if session != null:
+		session.hop_refused(d)
+
+
+## The field off the road: the cars back to the pool.
+func _drop_field() -> void:
+	if session == null:
+		return
+	session.end()
+	for r in session.racers:
+		r.d.held = false
+		r.d.persistent = false
+		traffic.remove(r.d)
+	for l in _lamps:
+		l.queue_free()
+	_lamps.clear()
+	if _ghost != null:
+		car.collision_mask = _was.get("mask", car.collision_mask)
+	_ghost = null
+	_ghost_racer = null
+	session = null
+	me = null
+	hud.set_quest_dots(PackedVector2Array(), PackedColorArray())
+
+
+func _count_down() -> void:
+	var n := int((_stage_t - FADE) / COUNT_STEP)
+	if _stage_t < FADE or n == _count:
+		return
+	_count = n
+	if n < COUNT_FROM:
+		hud.show_banner(str(COUNT_FROM - n), GOLD)
+		hud.cue("count")
+		return
+	var go := _say("go")
+	hud.show_banner(Lang.pick(go[0], go[1]), GOLD)
+	hud.cue("go")
+	Access.buzz(80, 0.7)
+	for r in session.racers:
+		r.d.held = false
+		session.start(r)
+	race_committed.emit()
+	_go_to(Stage.RACE)
+	_tick_t = 0.0
+	_still_t = 0.0
+	_off_t = 0.0
+	_wrong_t = 0.0
+	_aim()
+
+
+## The arrow, the ring and the lit gate on the end of the leg the player drives: on the way out of the
+## corner, not in the middle of the crossroads, where the road guide took whichever street was nearest
+## for the goal and sent the player left into a shut one.
+func _aim() -> void:
+	var at := course.pose(course.spot(course.leg_end(me.leg) + AIM_PAST)).origin
+	set_target(Vector2(at.x, at.z), false, Vector3.INF, 8.0)
+	_scene.set_gate(me.leg % course.gate_nodes.size() + 1 if me.leg < course.legs() - 1 else 0)
+
+
+func _race_frame(dt: float) -> void:
+	race_t += dt
+	session.plan_tick(false)
+	session.advance(race_t)
+	match session.drive(me, car.global_position):
+		"gate":
+			hud.cue("checkpoint")
+			_aim()
+		"lap":
+			_lap_said()
+		"home":
+			_result(false)
+			return
+	if hud.has_method("hide_banner") and _stage_t > GO_SHOWN and _count >= 0:
+		_count = -1
+		hud.hide_banner()
+	session.signals(dt, true)
+	for k in _lamps.size():
+		var r := session.entrants[k].racer
+		var lit: bool = not r.home and r.d.visible
+		_lamps[k].visible = lit
+		if lit:
+			_lamps[k].global_transform = Transform3D(Basis(Vector3.UP, r.d.yaw), r.d.pos)
+			RaceSignals.show(_lamps[k], r.sig)
+	_care(dt)
+	_tick_t -= dt
+	if _tick_t > 0.0:
+		return
+	_tick_t = TICK
+	# The effort is worked out five times a second (race_session.gd), the words ten.
+	if int(race_t / TICK) % 2 == 0:
+		session.rank(me.left)
+	_place = session.place_now(me)
+	_show_status()
+	_dots()
+	if _last_home_t == INF and session.entrants.all(func(x: Session.Entrant) -> bool: return x == me or x.home):
+		_last_home_t = race_t
+	if race_t - _last_home_t > LATE:
+		_result(true)
+
+
+func _lap_said() -> void:
+	var t := me.laps[-1] - (me.laps[-2] if me.laps.size() > 1 else 0.0)
+	var w := _say("last_lap" if course.lap_of(me.leg) == course.laps else "lap")
+	hud.toast("%s · %s" % [w[0], clock_words(t)], "%s · %s" % [w[1], clock_words(t)])
+	_log("lap in %.1f s" % t)
+
+
+## Stuck, off the course, the wrong way: what helps the player back.
+func _care(dt: float) -> void:
+	if bot:
+		return
+	var p := Vector2(car.global_position.x, car.global_position.z)
+	var off := course.from_loop(p)
+	var v := Vector2(car.vel.x, car.vel.z)
+	if off < 0.0:
+		_good_at = me.at
+	_still_t = _still_t + dt if v.length() < STUCK_V else 0.0
+	if _still_t > STUCK:
+		var w := _say("reset")
+		hud.show_pill(str(w[0]), str(w[1]), PILL)
+	elif _still_t == 0.0 and hud.pill_shown(PILL):
+		hud.hide_pill()
+	_off_t = _off_t + dt if off > LOST_M else 0.0
+	if _off_t > LOST_T:
+		_reset()
+		return
+	var here := course.spot(me.at)
+	var against := v.length() > 4.0 and v.normalized().dot(graph.direction(here[0], here[2])) < -0.5
+	_wrong_t = _wrong_t + dt if against else 0.0
+	if (_wrong_t > WRONG_T) != _wrong_shown:
+		_wrong_shown = not _wrong_shown
+		if _wrong_shown:
+			var w := _say("wrong_way")
+			hud.show_banner(Lang.pick(w[0], w[1]), LOST)
+		else:
+			hud.hide_banner()
+
+
+## The car back on the course where it last was, or the first free lane behind that.
+func _reset() -> void:
+	resets += 1
+	_still_t = 0.0
+	_off_t = 0.0
+	_wrong_t = 0.0
+	_veil.modulate.a = 1.0
+	_veil_on(0.0)
+	var to := course.spot(_good_at)
+	for back in range(0, 60, 6):
+		var found := false
+		for lane in graph.e_lanes[course.spot(_good_at - back)[0]]:
+			var s := course.spot(_good_at - back, lane)
+			if traffic.lane_free(s[0], s[1], s[2] - 3.0, s[2] + 3.0, 4.0):
+				to = s
+				found = true
+				break
+		if found:
+			break
+	var pose := course.pose(to)
+	_put_car(pose)
+	_log("reset %d at %.0f m" % [resets, _good_at])
+
+
+func _put_car(pose: Transform3D) -> void:
+	var p := pose.origin
+	_place_car.call(Vector3(p.x, _ground(Vector2(p.x, p.z)), p.z), pose.basis.get_euler().y)
+
+
+func _show_status() -> void:
+	var list := session.order()
+	var i := list.find(me)
+	var v := maxf(float(car.forward_speed) if "forward_speed" in car else 0.0, 12.0)
+	var hint := _say("alone")
+	if i > 0:
+		hint = _gap_words("ahead", list[i - 1], session.gap(me, list[i - 1], v))
+	elif list.size() > 1:
+		hint = _gap_words("behind", list[1], -session.gap(me, list[1], v))
+	var goal := target_position()
+	status("%s · %d/%d" % [Lang.pick(str(course.name[0]), str(course.name[1])).to_upper(), course.lap_of(me.leg), course.laps],
+			clock_words(race_t), "%d m" % roundi(Vector2(goal.x - car.global_position.x, goal.z - car.global_position.z).length()),
+			hint, 0.0, GOLD, Lang.place_badge(_place, list.size()), {}, true)
+
+
+func _gap_words(key: String, o: Session.Entrant, s: float) -> Array:
+	var w := _say(key)
+	var who := racer_name(o)
+	return [str(w[0]) % [who[0], ("%.1f" % absf(s)).replace(".", ",")], str(w[1]) % [who[1], "%.1f" % absf(s)]]
+
+
+func racer_name(x: Session.Entrant) -> Array:
+	return _say("you") if x == me else DialogueTable.words("night_meet", "rival_%s" % x.name)
+
+
+func _dots() -> void:
+	var pts := PackedVector2Array()
+	var cols := PackedColorArray()
+	for k in session.entrants.size() - 1:
+		var x := session.entrants[k]
+		if not x.home:
+			pts.append(Vector2(x.racer.d.pos.x, x.racer.d.pos.z))
+			cols.append(x.racer.d.paint)
+	hud.set_quest_dots(pts, cols)
+
+
+## 1:23.4
+static func clock_words(t: float) -> String:
+	var tenths := roundi(t * 10.0)
+	return "%d:%02d.%d" % [tenths / 600, tenths / 10 % 60, tenths % 10]
+
+
+func _result(late: bool) -> void:
+	_go_to(Stage.RESULT)
+	hud.hide_banner()
+	hud.hide_pill()
+	hide_status()
+	clear_target()
+	_wrong_shown = false
+	var list := session.order()
+	var at := list.find(me)
+	var rows: Array[String] = []
+	for i in list.size():
+		var x := list[i]
+		var who := racer_name(x)
+		var t := session.estimate(x)
+		var time := "—" if x == me and late else ("%s%s" % ["" if x.home else "~", clock_words(t)])
+		rows.append("%d. %s  %s" % [i + 1, Lang.pick(who[0], who[1]), time])
+	var best := INF
+	for i in me.laps.size():
+		best = minf(best, me.laps[i] - (me.laps[i - 1] if i > 0 else 0.0))
+	var foot := _say("best_lap")
+	var table := "\n".join(rows)
+	var body: Array[String] = [table, table]
+	if best < INF:
+		for i in 2:
+			body[i] += "\n%s %s" % [foot[i], clock_words(best)]
+	var title := _say("won" if at == 0 and not late else ("late" if late else "placed"))
+	var pl := str(title[0])
+	var en := str(title[1])
+	if at > 0 and not late:
+		pl = pl % (at + 1)
+		en = en % (at + 1)
+	var again := _say("again")
+	show_card([pl, en], body, PackedStringArray(["%s|%s" % [again[0], again[1]], "OK"]), 0.0, false,
+			GOLD if at == 0 and not late else LOST)
+	hud.cue("win" if at == 0 and not late else "fail")
+	print("closed race: %s, place %d of %d in %.1f s, laps %s, %d resets, field %s" % ["late" if late else "home", at + 1, list.size(), race_t,
+			str(me.laps.map(func(t: float) -> float: return snappedf(t, 0.1))), resets,
+			", ".join(list.map(func(x: Session.Entrant) -> String: return "%s %.1f" % [racer_name(x)[1], session.estimate(x)]))])
+
+
+func _card_pressed(index: int) -> void:
+	if index == 0:
+		_begin()
+	else:
+		finish()
+
+
+## The test's driver leaves after one race.
+func _auto_button() -> int:
+	return 1
+
+
+func grounded() -> Array:
+	return _say("land_first")
+
+
+func _can_abort() -> bool:
+	return stage == Stage.RACE
+
+
+func _quit_words() -> Array:
+	return _say("quit")
+
+
+## However it ends: the town open again, under a blink of the veil.
+func _ended() -> void:
+	stage = Stage.NONE
+	hud.hide_banner()
+	if hud.pill_shown(PILL):
+		hud.hide_pill()
+	_wrong_shown = false
+	_drop_field()
+	if _closed:
+		_veil.modulate.a = 1.0
+		_veil_on(0.0)
+		_open_town()
+	else:
+		_veil_on(0.0)
+
+
+func _exit_tree() -> void:
+	if graph != null and _closed:
+		graph.open_streets()
+
+
+## --closed-race=bot: the car goes where its driver is.
+func drive_player() -> bool:
+	if _ghost == null:
+		return false
+	if not _was.has("mask"):
+		_was["mask"] = car.collision_mask
+	car.collision_mask = 0
+	car.global_position = _ghost.pos
+	car.rotation.y = _ghost.yaw
+	car.vel = Vector3(-sin(_ghost.yaw), 0.0, -cos(_ghost.yaw)) * _ghost.v
+	car.throttle = 0.0
+	car.braking = false
+	car.target_dir = Vector3.ZERO
+	car.reset_physics_interpolation()
+	return true

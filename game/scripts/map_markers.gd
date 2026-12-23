@@ -257,6 +257,17 @@ func marks_of(l: int) -> Dictionary:
 	return v
 
 
+## Something the player may be sent to stands within `reach` m of `at`: the target, the main star, a
+## story's or a rival's start, a job's ring. Nothing that blocks a lane is staged there.
+const ENTRANCES := [Layer.TARGET, Layer.MAIN, Layer.STORY, Layer.JOB, Layer.RIVAL]
+func entrance_near(at: Vector2, reach: float) -> bool:
+	for l: int in ENTRANCES:
+		for mark: Vector2 in marks_of(l)["at"]:
+			if at.distance_squared_to(mark) < reach * reach:
+				return true
+	return false
+
+
 ## The marks of `l` that `view` shows in `context` (empty when the rule table hides the layer: one
 ## shared empty view, nothing made per frame; never write into it).
 func shown(l: int, view: int, context: int) -> Dictionary:

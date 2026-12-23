@@ -21,8 +21,10 @@ tier any of its paths asks for, and a path no rule knows is `full`, so a new fol
 under-checked. Pushes to main always run the full set: that run is the net under the tiers.
 
     docs       text, the site, the wiki, agent files: the Python checks in the tier job only
-    content    game data, dialogue, audio and art that the city build doesn't read: quick
-    code       gameplay scripts and check scripts: quick + the prebuilt city (smoke, smokelong)
+    content    game data, dialogue, audio and art that the city build doesn't read, and the helper
+               tools no map step uses: quick, plus opening-drive when game data or dialogue changed
+    code       gameplay scripts, their rules data and check scripts: quick + the prebuilt city
+               (smoke, smokelong)
     landmarks  landmark, model, sign and prop code and their data: code + the landmark check
     full       map data, bakes, the map builder, streaming, shaders, CI itself, anything unknown
 
@@ -51,16 +53,43 @@ DOCS = [
     # The page builders: the site and wiki workflows run them.
     "tools/site_build.py", "tools/wiki_build.py",
     "tools/status_page.py", "tools/changelog.py", "tools/pr_lists.py", "tools/shot_sheet.py",
+    # The tier job's own checks and their lists: that job runs them, so nothing else has to.
+    "tools/check_architecture.py", "tools/check_decisions.py", "tools/check_spec.py", "tools/spec_*_legacy.txt",
 ]
+# Helper scripts and lists under tools/ that only the quick checks run, or no check at all (the Mac's
+# benches, Codex, photo and sheet helpers). Workflow audit, 2026-12-22: `tools/*` was `full`, so a new
+# line in check_ui_kit.py cost ~300 runner minutes. A bake, the runner and a new file stay `full`;
+# the selftest fails when a map step or the map setup reaches one of these.
+QUICK_TOOLS = ["tools/%s" % name for name in [
+    "add_sfx.py", "area_pass.py", "autopilot/*", "beta_shots.py", "block_eaves.py", "chain_stores.py",
+    "chair3d/*", "chair_art_sheets.py", "check_alignment.py", "check_codex_review.py", "check_facade_kit.py",
+    "check_fixed_fps.py", "check_monuments.py", "check_phone_bench.py", "check_ui_kit.py",
+    "ci_health.py", "city_inventory.py", "clip.sh", "closeups.sh", "codex_auth.py", "codex_review.py",
+    "codex_run.py", "decks_art_sheets.py", "device_run.sh", "facade_budget.py", "fixtures/chair3d/*",
+    "front_chain_cards.py", "front_needs.py", "front_set.py", "front_slots.py", "house_zones.py",
+    "make_*.py", "model_tracker.py", "night_readability.py", "overlay_landmarks.py", "phone_bench.json",
+    "phones_status.sh", "place_exposure.py", "prepush.py", "promo_shot.py", "race_ai.sh", "race_bench.sh", "race_cuts.py",
+    "race_traffic.*", "reel/*", "refs_compare.py", "shots.sh", "site_parity.py", "street_sample.sh",
+    "turntable.sh",
+]]
 # game/data files no city-building script reads (checked 2026-11-12 with grep over game/scripts).
 CONTENT_DATA = [
     "bar_crawl", "boat_race", "brand_denylist", "cassettes", "dialogue", "districts", "eggs", "kadr",
     "palace_lights", "places", "police_guards", "police_traps", "race_bench", "race_cuts", "radio",
     "shisha", "syrenki", "taxi_stories", "then_cards",
+    # 2026-12-22: read by gameplay and interface scripts only; the selftest holds them against the
+    # bake's own input list (bake_city.gd CITY_INPUTS).
+    "chair3d_garage", "chair3d_lines", "chair3d_ui", "chair_art", "decks_art", "feedback", "lang_uk",
+    "napkin", "site_retired", "tips",
+]
+# Rules and numbers of the gameplay: the same size of run as the script that reads them.
+CODE_DATA = [
+    "chair_race", "decks", "decks_tracks", "drift_tracks", "kebab_stand", "kebab_stands", "pacing",
+    "padel3d_motion", "story_arc", "tapczan", "turn_gaps",
 ]
 CONTENT = ["game/dialogue/*", "game/audio/*", "game/art/*", "game/icon.png"] + [
     "game/data/%s.json" % name for name in CONTENT_DATA
-]
+] + ["game/data/site_keys.txt", "game/data/chain_cards/*"] + QUICK_TOOLS
 # Objects built in code and the data they read: they change the city's meshes and colliders,
 # not the roads or the ground.
 LANDMARK_SCRIPTS = [
@@ -89,8 +118,8 @@ FULL = ["game/scripts/%s.gd" % name for name in MAP_SCRIPTS] + [
 ]
 CODE = [
     "game/scripts/*", "game/tools/*", "game/addons/*", "game/project.godot", "game/main.tscn",
-    "game/export_presets.cfg",
-]
+    "game/export_presets.cfg", "game/fonts/*",
+] + ["game/data/%s.json" % name for name in CODE_DATA]
 
 # The shards of the full set: (name, groups from tools/ci_steps.txt). Each pays the map setup
 # (6-12 min on a cache miss, seconds on a hit). Measured on the first run (2026-11-12, #665):
@@ -138,7 +167,7 @@ STEP_LIMIT = 900
 STEP_BUDGET_SHARE = 2 / 3
 STEP_SECONDS: dict[str, int] = {
     # quick (15 s and over)
-    "architecture": 24, "barrierlook": 51, "boatrace": 30, "callcards": 49, "chairrace": 150, "devflags": 25,
+    "architecture": 24, "barrierlook": 51, "boatrace": 30, "callcards": 49, "chairrace": 150, "closedrace": 75, "devflags": 25,
     "drift": 77, "drift-event": 22, "edge": 16, "fans": 15, "hud": 27, "jobplay": 54, "meshq1": 372, "meshq2": 459, "meshq3": 359,
     "opening-drive": 60, "packs": 17, "padel": 83, "placescripts": 108, "postpasses": 19, "racebench": 88, "raceline": 24,
     "raceplanner": 18, "rivals": 25, "sites": 39, "tapczan": 15, "turntable": 15,
@@ -150,7 +179,7 @@ STEP_SECONDS: dict[str, int] = {
     # smoke (split since #1257's run: 27 min on a slow runner) and the groups in one job
     "water": 668, "drape": 447, "ground": 520, "barrierpaths": 86, "colliders": 100, "drivelog": 78,
     "panelstates": 104, "softthings": 112, "solids": 160, "water-prebuilt": 74,
-    "oldtowndrive": 40, "streamquit": 35, "walk": 200, "cityzfight": 110, "railnet": 75,
+    "offerpairs-runs": 420, "offerpairs-moments": 300, "oldtowndrive": 40, "streamquit": 35, "walk": 200, "cityzfight": 110, "railnet": 75,
 }
 
 
@@ -331,11 +360,83 @@ def group_script_gaps(group: str) -> list[str]:
     return sorted(gaps)
 
 
-def plan(tier: str, extra: list[str] | None = None) -> dict:
-    """What the verify workflow runs for a tier (plus `extra`: new map steps, one shard of their own)."""
+def bake_input_gaps() -> list[str]:
+    """Files the city bake reads (bake_city.gd CITY_INPUTS, CITY_INPUT_DIRS) that a tier below
+    `code` covers: such a change would never see the city it changes."""
+    text = (ROOT / "game" / "tools" / "bake_city.gd").read_text(encoding="utf-8")
+    out = []
+    for name in ("CITY_INPUTS", "CITY_INPUT_DIRS"):
+        block = re.search(r"^const %s := \[(.*?)\]" % name, text, re.M | re.S)
+        listed = re.findall(r'"([\w/.]+)"', re.sub(r"#.*", "", block.group(1))) if block else []
+        if not listed:
+            return ["bake_city.gd's %s could not be read" % name]
+        out += ["game/" + p + ("/x.json" if name == "CITY_INPUT_DIRS" else "") for p in listed]
+    return sorted(p for p in out if TIERS.index(tier_of(p)) < TIERS.index("code"))
+
+
+def gate_faults(workflow: str) -> list[str]:
+    """What is wrong with verify.yml's `gate` job, the one check main requires."""
+    jobs = dict(re.findall(r"^  ([\w-]+):\n((?:(?:    .*)?\n)+)", workflow.split("\njobs:\n", 1)[-1] + "\n", re.M))
+    gate = jobs.pop("gate", "")
+    cond = re.search(r"^    if: (.*)$", gate, re.M)
+    needs = re.search(r"^    needs: \[(.*)\]$", gate, re.M)
+    faults = []
+    if not cond or not cond.group(1).startswith("${{ !cancelled() && ") or "always()" in cond.group(1):
+        faults.append("its `if` must start with !cancelled(): always() holds a newer push's run back, and no status function skips the gate after a failure (GitHub counts skipped as passed)")
+    missing = set(jobs) - {n.strip() for n in needs.group(1).split(",")} if needs else set(jobs)
+    if missing:
+        faults.append("it does not wait for %s" % ", ".join(sorted(missing)))
+    return faults
+
+
+def map_tool_gaps() -> list[str]:
+    """Tools the map setup or a map step runs or imports whose own change would run no map step."""
+    def code(path: Path) -> str:
+        return "\n".join(l for l in path.read_text(encoding="utf-8").splitlines() if not l.lstrip().startswith("#"))
+    tools = ROOT / "tools"
+    rest, arms = _without_cases((tools / "verify.sh").read_text(encoding="utf-8"))
+    funcs = dict(re.findall(r"^(\w+)\(\) \{\n(.*?)^\}", rest, re.M | re.S))
+    text = code(tools / "setup_map.sh")
+    for group, names in steps().items():
+        if group != "quick":
+            text += "\n".join(arms[n] for n in names)
+    used: set[str] = set()
+    while True:  # the helper functions those arms call, and the ones these call
+        more = {f for f in funcs if f not in used and re.search(r"\b%s\b" % f, text)}
+        if not more:
+            break
+        used |= more
+        text += "\n".join(funcs[f] for f in sorted(more))
+    seen: set[str] = set()
+    todo = re.findall(r"tools/([\w/]+\.(?:py|sh))", text)
+    while todo:
+        rel = todo.pop()
+        path = tools / rel
+        if rel in seen or not path.is_file():
+            continue
+        seen.add(rel)
+        body = code(path)
+        todo += ["%s.py" % m for m in re.findall(r"^\s*(?:import|from)\s+(\w+)", body, re.M)]
+        todo += re.findall(r"tools/([\w/]+\.(?:py|sh))", body) if rel.endswith(".sh") else []
+    return sorted("tools/" + r for r in seen if TIERS.index(tier_of("tools/" + r)) < TIERS.index("code"))
+
+
+def drives_opening(paths: list[str]) -> bool:
+    """False when a content change touches only helper tools (QUICK_TOOLS): they cannot change the opening."""
+    import fnmatch
+    changed = [p.strip().removeprefix("./") for p in paths if p.strip()]
+    return not changed or any(not any(fnmatch.fnmatch(p, g) for g in QUICK_TOOLS) for p in changed)
+
+
+def plan(tier: str, extra: list[str] | None = None, drive: bool = True) -> dict:
+    """What the verify workflow runs for a tier (plus `extra`: new map steps, one shard of their own).
+
+    `drive` False leaves the opening-drive shard off a content change that only touches helper tools."""
     groups = steps()
     shards: list[tuple[str, list[str]]] = []
-    if tier == "code":
+    if tier == "content" and drive:
+        shards = [("opening-drive", ["opening-drive"])]
+    elif tier == "code":
         shards = expand(SMOKE_SHARDS, groups)
     elif tier == "landmarks":
         shards = expand(LANDMARK_SHARDS, groups)
@@ -370,6 +471,8 @@ NIGHTLY_MINUTES: dict[str, float] = {
     "heli": 9, "kebab": 7, "lanedrive-grounded": 6, "life-soak": 7, "padel3dbalancefull": 27, "police-runs": 8, "police-soak": 10,
     "race": 9, "rain": 5, "ride": 8, "ride-police": 1, "sectororder": 17, "shisha-run": 14, "splash": 9,
     "tajny-run": 7, "tapczan-run": 6, "tour-run": 8, "trzy-mosty": 7,
+    # The whole map for drawn walls a car drives through (2026-12-22), measured in the cloud, not a runner.
+    "through-1": 7, "through-2": 9, "through-3": 9, "through-4": 9,
 }
 # Rows of the nightly known to be red on main, each with the fix thread that owns it: the summary
 # marks them "known red" and they still fail the night. Remove the line with the fix.
@@ -503,6 +606,12 @@ def selftest() -> int:
         (["game/shaders/building.gdshader"], "full"),
         (["game/map/centrum.json"], "full"),
         (["tools/verify.sh"], "full"),
+        (["tools/bake_roads.py"], "full"),
+        (["tools/a_new_tool.py"], "full"),
+        (["tools/check_ui_kit.py", "game/data/tips.json"], "content"),
+        (["tools/spec_night_legacy.txt"], "docs"),
+        (["game/data/pacing.json"], "code"),
+        (["game/data/chain_stores.json"], "full"),
         ([".claude/agents/scout.md"], "docs"),
         (["./docs/BACKLOG.md"], "docs"),
         ([".github/workflows/verify.yml"], "full"),
@@ -517,9 +626,18 @@ def selftest() -> int:
             failed += 1
     for tier in TIERS:
         p = plan(tier)
-        if p["map"] != (tier in ("code", "landmarks", "full")) or p["quick"] != (tier != "docs"):
-            print("ci_tier selftest: FAIL: plan(%s) = %s" % (tier, p))
+        if p["map"] != (tier != "docs") or p["quick"] != (tier != "docs"):
+            print("ci_tier selftest: FAIL: %s tier has map=%s, quick=%s" % (tier, p["map"], p["quick"]))
             failed += 1
+    content = plan(tier_for(["game/data/dialogue.json"]))
+    if content["matrix"]["include"] != [{"part": "opening-drive", "steps": "opening-drive"}]:
+        print("ci_tier selftest: FAIL: a content change must get an opening-drive map shard")
+        failed += 1
+    quiet = plan("content", None, drives_opening(["tools/add_sfx.py"]))
+    if quiet["matrix"]["include"] != [{"part": "none", "steps": ""}] or quiet["map"] or \
+            not drives_opening(["game/data/dialogue.json", "tools/add_sfx.py"]):
+        print("ci_tier selftest: FAIL: helper-tool-only changes skip opening-drive, mixed ones keep it")
+        failed += 1
     full = [s for row in plan("full")["matrix"]["include"] for s in row["steps"].split(",")]
     listed = [s for g, names in steps().items() if g != "quick" for s in names]
     if sorted(full) != sorted(listed):
@@ -537,6 +655,20 @@ def selftest() -> int:
     for gap in group_script_gaps("landmarks"):
         print("ci_tier selftest: FAIL: %s: its change must run the landmark check (add it to LANDMARK_SCRIPTS)" % gap)
         failed += 1
+    for gap in bake_input_gaps():
+        print("ci_tier selftest: FAIL: the city bake reads %s but its change bakes no city" % gap)
+        failed += 1
+    for gap in map_tool_gaps():
+        print("ci_tier selftest: FAIL: a map step reaches %s but its change runs no map step (take it out of QUICK_TOOLS)" % gap)
+        failed += 1
+    workflow = (ROOT / ".github" / "workflows" / "verify.yml").read_text(encoding="utf-8")
+    for fault in gate_faults(workflow):
+        print("ci_tier selftest: FAIL: verify.yml's gate: %s" % fault)
+        failed += 1
+    for old, new in (("if: ${{ !cancelled() && ", "if: ${{ always() && "), ("if: ${{ !cancelled() && ", "if: ${{ "), ("needs: [tier, quick, ", "needs: [tier, ")):
+        if not gate_faults(workflow.replace(old, new)):
+            print("ci_tier selftest: FAIL: a gate with `%s` passes" % new)
+            failed += 1
     # Registering checks: adding is cheap, anything else is full.
     sh = "x\n\tcase $s in\n\t\ta)\n\t\t\trun a ;;\n\t\tb)\n\t\t\trun b ;;\n\tesac\ny\n"
     sh_new = sh.replace("\tesac", "\t\tc)\n\t\t\trun c ;;\n\tesac")
@@ -600,9 +732,9 @@ def main() -> int:
         result = plan("full")
     elif base:
         tier, extra = registry_plan(paths, base)
-        result = plan(tier, extra)
+        result = plan(tier, extra, drives_opening(paths))
     else:
-        result = plan(tier_for(paths))
+        result = plan(tier_for(paths), None, drives_opening(paths))
     print("tier: %s" % result["tier"])
     print("quick: %s" % ("yes" if result["quick"] else "no"))
     for row in result["quick_matrix"]["include"]:

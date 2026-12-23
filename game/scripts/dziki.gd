@@ -169,14 +169,17 @@ func setup(data: Dictionary, sites: Array) -> void:
 	_rng.seed = seed_value
 	_cap = clampi(int(Tiers.value(Tiers.level, "boars", BOARS)), 3, 8)
 	add_to_group(Buses.HORN_GROUP)
+	# Each line's points and box once: every site made them again for the whole city's footways.
 	var parks: Array = []
 	for a: Dictionary in data.get("areas", []):
 		if str(a.get("k", "")) == "park":
-			parks.append(a)
+			var poly := _poly(a["p"])
+			parks.append([poly, _rect(poly)])
 	var foot: Array = []
 	for p: Dictionary in data.get("paths", []):
 		if str(p.get("k", "")) == "foot":
-			foot.append(p)
+			var pts := _poly(p["p"])
+			foot.append([pts, _rect(pts)])
 	for s: Dictionary in sites:
 		if site_only != "" and str(s["id"]) != site_only:
 			continue
@@ -191,17 +194,15 @@ func setup(data: Dictionary, sites: Array) -> void:
 
 
 ## The park paths round one site: the foot paths' stretches inside a park area within the site's
-## reach, cut where the ground is under a deck or by the water.
+## reach, cut where the ground is under a deck or by the water. `parks` and `foot` are [points, box].
 func _find_routes(s: Dictionary, parks: Array, foot: Array) -> Dictionary:
 	var at := Vector2(float(s["x"]), float(s["z"]))
 	var r := float(s.get("r", 150.0))
 	var box := Rect2(at - Vector2(r, r), Vector2(r, r) * 2.0)
 	var near: Array[PackedVector2Array] = []
-	for a: Dictionary in parks:
-		var poly := _poly(a["p"])
-		var b := _rect(poly)
-		if b.intersects(box):
-			near.append(poly)
+	for a: Array in parks:
+		if (a[1] as Rect2).intersects(box):
+			near.append(a[0])
 	var ok := func(p: Vector2) -> bool:
 		if p.distance_to(at) > r:
 			return false
@@ -214,12 +215,9 @@ func _find_routes(s: Dictionary, parks: Array, foot: Array) -> Dictionary:
 			return false
 		return _ground_ok(p)
 	var routes: Array[PackedVector2Array] = []
-	for f: Dictionary in foot:
-		var flat: Array = f["p"]
-		var pts := _poly(flat)
-		if not _rect(pts).intersects(box):
-			continue
-		routes.append_array(Rules.pieces(pts, ok))
+	for f: Array in foot:
+		if (f[1] as Rect2).intersects(box):
+			routes.append_array(Rules.pieces(f[0], ok))
 	var cums: Array[PackedFloat32Array] = []
 	var heights: Array[PackedFloat32Array] = []
 	for pts in routes:

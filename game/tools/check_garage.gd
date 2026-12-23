@@ -4,7 +4,7 @@ extends SceneTree
 ##   - the paints: 8, ids unique, the factory red free and the default, black and green there
 ##     (the eggs need them), the gold one behind GOLD_EGGS egg cards, prices 50-150 zł (beta, F 2026-11-17) (ten paints since loop 3h slice 2: the Syrenki ones are free, opened by 5 and 20 Syrenki);
 ##   - the rule: on / switch / buy / short / locked for each case; when it shows (`open_rule`);
-##   - the place (F 2026-11-24): SPOT is mirek.gd's forecourt, FACE its door, off the street;
+##   - the place (F 2026-11-24): SPOT is mirek.gd's platform, FACE its door, off the street;
 ##     MOJE AUTO (`mine_shows`) lists only the cars and paints owned;
 ##   - buying with enough money pays the price once and owns the paint; too little pays nothing;
 ##     switching to an owned paint (or the factory red) is free; the gold one opens at 5 eggs;
@@ -19,6 +19,8 @@ extends SceneTree
 ##   - E01 (crowds.gd `door_egg` at Lusterko, egg_book.gd `fire` with its conditions: black, a
 ##     Friday or Saturday night, 23-06) and E21 (stop 2 s at Glon, green) fire on synthetic inputs,
 ##     not without their paint or time, and reward once (+50, +15).
+##   - saving for one thing: pin, pay, reach (one toast, only once it is on the screen), buy, reload, a goal
+##     that no longer exists; the card's button and the HUD's money after a payment;
 ## Prints `check_garage: OK` (exit 0) or the problems (exit 1).
 ##   godot --headless --path game --script res://tools/check_garage.gd
 
@@ -36,7 +38,8 @@ const Upgrades := preload("res://scripts/upgrades.gd")
 const Dialogue := preload("res://scripts/dialogue.gd")
 const SCRATCH := "user://check_garage.cfg"
 const TAGS := ["hello", "buy", "black", "green", "gold", "switch", "short", "locked", "parts", "tt", "nitro", "part", "max",
-		"mine", "ask", "ask_yes", "ask_no", "cars", "style", "wing", "neon", "wing_buy", "neon_buy", "call", "go"]
+		"mine", "ask", "ask_yes", "ask_no", "cars", "style", "wing", "neon", "wing_buy", "neon_buy", "call", "go", "bag", "bag_buy", "seat", "seat_buy", "seat_saved",
+		"save_on", "save_off", "save_short", "save", "unsave", "save_reached"]
 const GarageCard := preload("res://scripts/garage_card.gd")
 ## F 2026-11-24: the workshop's building (the forecourt the game stops the car on is its frame's).
 const Mirek := preload("res://scripts/landmarks/mirek.gd")
@@ -58,6 +61,12 @@ const STOCK_TRIANGLES := {
 	"hatch": 292, "tt": 540, "bolonez": 564, "paszat": 564, "mjata": 548,
 	"kadilak": 610, "gr86": 496, "porsza": 530, "bawarka": 790, "mruczelago": 566,
 }
+
+
+## A car that only stands and is put somewhere (garage.gd `turn_out`).
+class TurnCar extends CharacterBody3D:
+	func relocate(to: Transform3D) -> void:
+		global_transform = to
 
 
 ## A fixed wall clock lets a fresh session load a missed call on either side of its deadline.
@@ -95,6 +104,8 @@ func _run() -> void:
 	_check_shop_rules()
 	_check_shop_buying()
 	_check_shop_save()
+	_check_saving()
+	await _check_saving_screen()
 	await _check_shop_car()
 	await _check_looks()
 	if FileAccess.file_exists(SCRATCH):
@@ -178,18 +189,36 @@ func _check_rules() -> void:
 	_expect("shown, a paint bought, spent out", Garage.open_rule({}, 0, {"black": 1}), true)
 
 
-## F 2026-11-24: the forecourt (SPOT) is the building's (mirek.gd WM_FORECOURT), the door faces the
+## F 2026-11-24, 2026-12-22: the lift platform (SPOT) is the building's (mirek.gd WM_PAD), the door faces the
 ## way the car is put there (FACE), the place is off the street (RING clear of the carriageway's
 ## middle, WM_O), and MOJE AUTO shows only what is owned (garage_card.gd `mine_shows`).
 func _check_place() -> void:
-	var f: Vector2 = Mirek.mr_world(Mirek.WM_FORECOURT.x, Mirek.WM_FORECOURT.y)
+	var f: Vector2 = Mirek.mr_world(Mirek.WM_PAD.x, Mirek.WM_PAD.y)
 	if f.distance_to(Garage.SPOT) > 0.3:
-		problems.append("place: SPOT %s is %.2f m from mirek.gd's forecourt %s" % [Garage.SPOT, f.distance_to(Garage.SPOT), f])
+		problems.append("place: SPOT %s is %.2f m from mirek.gd's platform %s" % [Garage.SPOT, f.distance_to(Garage.SPOT), f])
 	var v: Vector2 = Mirek.mr_world(0.0, 1.0) - Mirek.mr_world(0.0, 0.0)
 	if v.dot(Garage.FACE) < 0.999:
 		problems.append("place: FACE %s is not the hall's way in %s" % [Garage.FACE, v])
-	if Mirek.WM_FORECOURT.y - Garage.RING < 5.0:
-		problems.append("place: the forecourt's ring reaches the carriageway (v %.1f)" % (Mirek.WM_FORECOURT.y - Garage.RING))
+	if Mirek.WM_PAD.y - Garage.RING < 5.0:
+		problems.append("place: the platform's ring reaches the carriageway (v %.1f)" % (Mirek.WM_PAD.y - Garage.RING))
+	# The bay is there to drive in: the ring stays inside it, clear of the portal and of the tool wall.
+	if Mirek.WM_PAD.y - Garage.RING < float(Mirek.WM_BAY[2]) or Mirek.WM_PAD.y + 3.0 > float(Mirek.WM_BAY[3]):
+		problems.append("place: the platform's ring is not inside the drive-in bay")
+	# Closing Mirek's screen leaves the car on the platform with its nose to the street; a car elsewhere stays.
+	var turner := Garage.new()
+	var stand := TurnCar.new()
+	root.add_child(stand)
+	turner.car = stand
+	turner.at = Vector3(Garage.SPOT.x, 0.0, Garage.SPOT.y)
+	stand.global_position = turner.at + Vector3(1.0, 0.0, 0.0)
+	turner.turn_out()
+	var nose := -stand.global_transform.basis.z
+	_expect("turn out: nose to the street", Vector2(nose.x, nose.z).dot(-Garage.FACE) > 0.999, true)
+	stand.global_transform = Transform3D(Basis(), turner.at + Vector3(40.0, 0.0, 0.0))
+	turner.turn_out()
+	_expect("turn out: not a car elsewhere", stand.global_position.distance_to(turner.at) > 39.0, true)
+	stand.queue_free()
+	turner.free()
 	_expect("mine: a car owned", GarageCard.mine_shows("car", "switch"), true)
 	_expect("mine: the car driven", GarageCard.mine_shows("car", "on"), true)
 	_expect("mine: a car not bought", GarageCard.mine_shows("car", "buy"), false)
@@ -274,7 +303,7 @@ func _check_call() -> void:
 	at[0] = Vector3(Garage.SPOT.x + Garage.RING + 1.0, 0.0, Garage.SPOT.y)
 	m._run_tick(0.1)
 	_expect("call: the drive goes on outside the garage's own ring (where WJEŻDŻAM asks)", m.has_target(), true)
-	at[0] = Vector3(Garage.SPOT.x + 5.0, 0.0, Garage.SPOT.y)
+	at[0] = Vector3(Garage.SPOT.x + Garage.RING - 1.0, 0.0, Garage.SPOT.y)
 	m.vehicle = func() -> Array: return [at[0], 0.0, true, 0.0]
 	m._run_tick(0.1)
 	_expect("call: flying over the forecourt does not end the drive", m.has_target(), true)
@@ -732,7 +761,7 @@ func _check_shop_rules() -> void:
 				problems.append("shop: %s level %d is not dearer than the last" % [p["id"], i + 1])
 	for id: String in Upgrades.ORDER:
 		var row := Upgrades.find(id)
-		var said: bool = Upgrades.kind(id) == "look" or (row.get("blurb", []) as Array).size() == 2
+		var said: bool = Upgrades.kind(id) in ["look", "gear"] or (row.get("blurb", []) as Array).size() == 2
 		if row.is_empty() or (row["name"] as Array).size() != 2 or not said:
 			problems.append("shop: %s without names or blurbs in both languages" % id)
 		# The card's tile shows the short name whole (F 2026-11-24: everything reads).
@@ -872,6 +901,23 @@ func _check_shop_buying() -> void:
 	_expect("the Mjata, owned, free", g.choose_item("mjata"), "switch")
 	_expect("zł after switching", int(w.zl), 10)
 	_expect("paid in all", total - int(w.zl), 100 + 180 + 280 + 120 + 220 + 320 + 350 + 800)
+	# Everything the shop lists and sells hands something over for its price: a kind `choose_item` does not
+	# know would take the money and give nothing.
+	for id: String in Upgrades.ORDER:
+		var wb := _wallet(99999)
+		wb.respect = 99999
+		wb.keep[Upgrades.OPEN_KEY + "bawarka"] = true
+		var gb := _garage(wb)
+		if gb.item_rule_now(id) == "buy":
+			var was := str(gb.shop_state())
+			var cost := Upgrades.price(id, wb.tune)
+			_expect("buys %s" % id, gb.choose_item(id), "buy")
+			_expect("%s costs its price" % id, int(wb.zl), 99999 - cost)
+			_expect("%s is handed over" % id, str(gb.shop_state()) != was, true)
+			if Upgrades.kind(id) in ["gear", "look", "nitro"]:
+				_expect("%s once" % id, gb.choose_item(id), "owned")
+		gb.free()
+		wb.free()
 	# A save that bought the TT before it went off sale keeps it, free to switch to.
 	w.cars["tt"] = 20261201
 	_expect("an owned TT, off sale, free", g.choose_item("tt"), "switch")
@@ -885,7 +931,7 @@ func _check_shop_save() -> void:
 	w.persistent = true
 	w.path = SCRATCH
 	var g := _garage(w)
-	for id: String in ["mjata", "nitro", "tyres", "tyres", "engine"]:
+	for id: String in ["mjata", "nitro", "tyres", "tyres", "engine", "bag"]:
 		var before: int = w.write_count()
 		_expect("buy %s" % id, g.choose_item(id), "buy")
 		_expect("%s purchase writes once" % id, w.write_count() - before, 1)
@@ -898,7 +944,8 @@ func _check_shop_save() -> void:
 	_expect("saved nitro", bool(back.nitro), true)
 	_expect("saved tyres", Upgrades.level(back.tune, "tyres"), 2)
 	_expect("saved engine", Upgrades.level(back.tune, "engine"), 1)
-	_expect("saved zł", int(back.zl), 5000 - 800 - 350 - 100 - 180 - 120)
+	_expect("saved warm bag", Upgrades.has_look(back.tune, "bag"), true)
+	_expect("saved zł", int(back.zl), 5000 - 800 - 350 - 100 - 180 - 120 - 80)
 	_expect("has progress", back.has_progress(), true)
 	# A save from before G13 (a [garage] section with paints only): the hatch, untuned, no nitro.
 	var old := ConfigFile.new()
@@ -946,6 +993,155 @@ func _check_shop_save() -> void:
 	g.free()
 	for n in [w, back, w2, w3]:
 		n.free()
+
+
+## Saving for one thing (garage.gd `goal`): pin, pay, reach, buy, reload, and goals that stop being any.
+func _check_saving() -> void:
+	for p: Dictionary in Garage.PAINTS:
+		_expect("no shop item shares the paint's id %s" % p["id"], Upgrades.kind(str(p["id"])), "")
+	var w := _wallet(180)
+	w.persistent = true
+	w.path = SCRATCH
+	var g := _garage(w)
+	var hud := Fakes.Hud.new()
+	g.hud = hud
+	g.dialogue = Dialogue.new()
+	root.add_child(g.dialogue)
+	var asked: Array = []
+	g.shop_action.connect(func(action: String, id: String, price: int) -> void: asked.append([action, id, price]))
+	_expect("no goal at first", g.goal(), "")
+	_expect("no goal's words", g.goal_text(), "")
+	_expect("a thing you can pay for is not saved for", g.save_for("tyres"), "")
+	_expect("a locked car is not saved for", g.save_for("mruczelago"), "")
+	_expect("an unknown thing is not saved for", g.save_for("rocket"), "")
+	_expect("pins the nitro", g.save_for("nitro"), "on")
+	_expect("one goal at a time", g.save_for("bolonez"), "on")
+	_expect("the goal is the last one pinned", g.goal(), "bolonez")
+	_expect("what the stats hear", asked, [["goal", "nitro", 350], ["goal", "bolonez", 300]])
+	_expect("pinning costs nothing", int(w.zl), 180)
+	_expect("the goal's words", g.goal_text(), "Bolonez 180/300")
+	g._tell_goal()
+	_expect("no toast before the goal", hud.toasts.size(), 0)
+	# Reload: the goal is in the save.
+	var back := _wallet(0)
+	back.persistent = true
+	back.path = SCRATCH
+	back.load_save()
+	var g2 := _garage(back)
+	_expect("the goal after a reload", g2.goal(), "bolonez")
+	# Reached: silent under a job and under an owed story call, asked again until it is on the screen, then never.
+	w.pay(150)
+	_expect("the words never pass the price", g.goal_text(), "Bolonez 300/300")
+	var on := [true, true]
+	g.busy = func() -> bool: return on[0]
+	g.story_owed = func() -> bool: return on[1]
+	g._tell_goal()
+	on[0] = false
+	g._tell_goal()
+	_expect("no toast over a job or an owed call", hud.toasts.size(), 0)
+	on[1] = false
+	hud.toast_waits = true
+	g._tell_goal()
+	g._tell_goal()
+	_expect("a toast not on the screen is asked for again", hud.toasts.size(), 2)
+	_expect("and says what is ready", "Bolonez" in str(hud.toasts.back()), true)
+	hud.toast_waits = false
+	g._tell_goal()
+	g._tell_goal()
+	hud.toast_waits = true
+	g._tell_goal()
+	_expect("a toast pushed off after half a second is asked for again", hud.toasts.size(), 3)
+	hud.toast_waits = false
+	for i in ceili(Garage.TOLD_AFTER / Garage.CHECK_EVERY):
+		g._tell_goal()
+	hud.toast_waits = true
+	g._tell_goal()
+	_expect("a toast read is not repeated", hud.toasts.size(), 3)
+	_expect("buys the goal", g.choose_item("bolonez"), "buy")
+	_expect("buying clears the goal", w.keep.has(Garage.SAVING) or w.keep.has(Garage.SAVING_TOLD), false)
+	back.load_save()
+	# A part: its level is the goal, the next one is not.
+	w.zl = 0
+	_expect("pins the tyres", g.save_for("tyres"), "on")
+	w.zl = 100
+	_expect("buys the tyres", g.choose_item("tyres"), "buy")
+	_expect("the next level is not a goal by itself", g.goal(), "")
+	# A paint, unpinned and pinned again.
+	_expect("pins a paint", g.save_for("black"), "on")
+	_expect("the paint's words", g.goal_text(), "Czarny 0/120")
+	_expect("the second tap takes the pin off", g.save_for("black"), "off")
+	_expect("no goal after it", g.goal(), "")
+	g.save_for("black")
+	w.zl = 120
+	_expect("buys the paint", g.choose("black"), "buy")
+	_expect("buying the paint clears the goal", w.keep.has(Garage.SAVING), false)
+	# Goals that stop being any: got another way, off sale, from another build, a broken file.
+	w.zl = 0
+	g.save_for("mjata")
+	w.cars["mjata"] = 20261223
+	_expect("a goal got another way", g.goal(), "")
+	for bad: Variant in ["rocket", "porsza", "hatch", "gold", 7, ["bolonez"]]:
+		w.keep[Garage.SAVING] = bad
+		_expect("the goal %s is none" % [bad], g.goal(), "")
+		_expect("the goal %s has no words" % [bad], g.goal_text(), "")
+	g.dialogue.free()
+	for n: Node in [g, g2, w, back]:
+		n.free()
+	hud.free()
+
+
+## The same on the real screen: the card's button pins, the tile shows it, the HUD's money tells after a payment.
+func _check_saving_screen() -> void:
+	var lang: GDScript = load("res://scripts/lang.gd")
+	var before: String = lang.code
+	lang.set_code("pl")
+	var hud: CanvasLayer = Hud.new()
+	root.add_child(hud)
+	await process_frame
+	var w := _wallet(180)
+	var g := _garage(w)
+	g.hud = hud
+	g.dialogue = Dialogue.new()
+	root.add_child(g.dialogue)
+	hud.goal_text = g.goal_text
+	w.changed.connect(hud.set_wallet)
+	hud.set_wallet(180, 0)
+	w.pay(5)
+	_expect("without a goal the money goes back to the total", _money_after(hud, 1.7), "185 zł")
+	g.open_card("cars")
+	g.card.pick_item("bolonez")
+	var action: Button = g.card._action
+	_expect("the button of a thing you can't afford is live", action.disabled, false)
+	_expect("and says what is missing", (action.get_child(0).get_child(1) as Label).text, "brakuje 115 zł")
+	action.pressed.emit()
+	_expect("the button pins it", g.goal(), "bolonez")
+	_expect("its tile has the pin", (g.card._items["bolonez"].get_node("pin") as Control).visible, true)
+	_expect("no money was taken", int(w.zl), 185)
+	action.pressed.emit()
+	_expect("the button takes the pin off", g.goal(), "")
+	_expect("its tile has no pin", (g.card._items["bolonez"].get_node("pin") as Control).visible, false)
+	action.pressed.emit()
+	g.close_card()
+	w.pay(15)
+	_expect("the payment first", hud._money_text(), "+15 zł")
+	_expect("then the goal", _money_after(hud, 1.7), "Bolonez 200/300")
+	_expect("its words fit the plate", hud._wallet_width() >= hud._cash.size.x and hud._cash.size.x >= UiKit.measure_text("Bolonez 200/300", UiKit.T_SUB, hud.pt, UiKit.font_for(600)).x, true)
+	_expect("for four seconds", _money_after(hud, 3.7), "Bolonez 200/300")
+	_expect("then the total", _money_after(hud, 0.5), "200 zł")
+	w.spend(20)
+	_expect("spending does not show the goal", _money_after(hud, 1.7), "180 zł")
+	lang.set_code(before)
+	g.dialogue.free()
+	g.free()
+	w.free()
+	hud.free()
+
+
+## What the wallet's plate says `seconds` later.
+func _money_after(hud: CanvasLayer, seconds: float) -> String:
+	for i in roundi(seconds / 0.05):
+		hud._frame(0.05)
+	return hud._money_text()
 
 
 ## The car: the model swap (the same nodes), the tuning's multipliers, the nitro tank, and a real
@@ -1165,6 +1361,17 @@ func _check_looks() -> void:
 			_expect("Mruczelago keeps the factory paint", hero >= 0 and colours[hero].is_equal_approx(factory.paint), true)
 	Tiers.level = tier
 	Models.rich_road = Tiers.level >= Tiers.HIGH
+	# The filming body (--film-car, F 22 Dec 2026: videos only) never reaches a player: off, no car
+	# makes it; on, only the Bolonez wears it, over the game's own body, and gives it back.
+	_expect("no filming body without --film-car", Models.film_body, false)
+	car.set_model("bolonez")
+	_expect("the player's Bolonez has no filming body", car.get("_film") == null, true)
+	Models.film_body = true
+	car.set_model("bolonez")
+	_expect("--film-car: the filming body on", car.get("_film") != null and not (car.get("_body_mesh") as Node3D).visible, true)
+	car.set_model("hatch")
+	_expect("--film-car: only on the Bolonez", car.get("_film") == null and (car.get("_body_mesh") as Node3D).visible, true)
+	Models.film_body = false
 	car.set_model("tt")
 	_expect("the wing kept on the TT", bool(car.get("wing")), true)
 	car.set_model("bike")

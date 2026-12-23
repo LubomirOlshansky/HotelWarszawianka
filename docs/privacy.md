@@ -1,6 +1,6 @@
 # Around Warsaw: privacy policy
 
-Last updated: 13 December 2026
+Last updated: 22 December 2026
 
 Around Warsaw is a game. It collects no personal data unless you choose to send it
 yourself (the beta signup on the website or the feedback card in the game, below). During the
@@ -27,24 +27,28 @@ beta it sends anonymous play statistics, which you can turn off in Settings.
   first steer or accelerate. We also record time spent moving and whether a map pin or offer
   was active. We record offers shown, choices, runs started or resumed, results and in-game
   rewards. At the first stand we count approaches, speed and distance ranges, whether the
-  guide appeared and why an order was dropped. In the first minutes we also count which on-screen buttons you press (map, phone, menu, helicopter), whether you first drive by touch, keyboard or controller, and which tips appeared and whether you followed them. Other events include session starts and ends (with minutes played and kilometres
-  driven), job and race starts and finishes, time between jobs, districts and secrets found,
-  settings changes, the frame rate and its longest stalls, whether the phone reports being hot (Android only, a level from none to severe), a helicopter flight starting and ending (the district only), how long the game took to load, the graphics level in use, and whether the last session ended unexpectedly (a crash or the system closing the game). Each copy
+  guide appeared and why an order was dropped. In the first minutes we also count which on-screen buttons you press (map, phone, menu, helicopter), whether you first drive by touch, keyboard or controller, and which tips appeared and whether you followed them. Other events include session starts and ends (with minutes played, kilometres
+  driven, the number of crashes and tows, the steering control used and when you made your first turn), job and race starts and finishes, time between jobs, districts and secrets found,
+  settings changes, the frame rate and its longest stalls, whether the phone reports being hot (Android only, a level from none to severe), a helicopter flight starting and ending (the district only), how long the game took to load, the graphics level in use, and whether the last session, or an earlier start that never got past loading, ended unexpectedly: how far it got, and on Android the reason the system gives (a crash, a full memory, or closed by you). Each copy
   of the game has a random ID made on your phone, not linked to you or to your device's own
   identifiers. Your IP address is discarded on arrival and the phone's model and system version (for example "iPhone 16 Pro", "iOS 27"), its graphics chip and its memory size are sent so we know which phones the game must run on, and so a Mac running the iPhone app is told apart from a phone, but no language list. The events go to PostHog (EU Cloud, servers in Frankfurt), are used only to improve the
   game, are never sold or used for advertising, and are kept for at most one year.
 - **Turn it off.** Settings → Dźwięk (Sound) → "Anonimowa statystyka · Anonymous stats" → Off.
   From then on nothing is sent, and the events waiting on the phone are dropped.
-- **Saves stay on your device.** Your settings and progress (złoty, respect, finished jobs)
-  are kept in the game's own storage on your phone. They are never sent anywhere. Uninstalling
-  the game deletes them, and the random ID with them.
+- **Your save is yours.** Your settings and progress (złoty, respect, finished jobs)
+  are kept in the game's own storage on your phone. We never receive them. If backup is on in
+  your phone's settings, your phone may keep a copy in your own account: on Android in your Google account (only
+  the save and the settings, not the random ID or your in-game photos), on iPhone in your iCloud backup, with the game's other files. It is there so
+  that your progress comes back on a new phone or after you reinstall the game. You can turn
+  this backup off, or delete it, in your phone's settings. Uninstalling the game deletes the files on the
+  phone, the random ID included.
 - **Permissions.** On Android the game asks for vibration (haptics) and internet access (the
   statistics). It doesn't use your location, camera, microphone, contacts or files.
 - **Children.** The game is not aimed at children under 13 and knowingly collects nothing
   personal from anyone.
 - **Third parties.** The anonymous statistics are processed by PostHog on our behalf. Signup and
   feedback messages are handled by Cloudflare (database and email delivery) on our behalf.
-  Nothing else leaves your device.
+  Apart from your own phone's backup, nothing else leaves your device.
 
 The map comes from open data: OpenStreetMap contributors (ODbL) and GUGiK (Poland's surveying
 office). That data is built into the game; nothing about you is used with it.
@@ -81,23 +85,27 @@ można wyłączyć w Ustawieniach.
   propozycja. Zapisujemy wyświetlone propozycje, wybory, rozpoczęte i wznowione zadania,
   wyniki i nagrody w grze. Przy pierwszej budce liczymy podjazdy, zapisujemy przedziały
   prędkości i odległości, wyświetlenie wskazówki oraz powód rezygnacji z zamówienia. W pierwszych minutach liczymy też, które przyciski na ekranie naciskasz (mapa, telefon, menu, helikopter), czy pierwszy raz jedziesz dotykiem, klawiaturą czy padem oraz które wskazówki się pojawiły i czy z nich skorzystałeś. Gra wysyła też informacje o grze, między innymi początek i koniec
-  sesji (z minutami gry i przejechanymi kilometrami), początek i koniec zlecenia lub wyścigu,
-  czas przejazdu między dwoma zleceniami, odkrytą dzielnicę lub sekret, zmianę ustawienia, liczbę klatek i najdłuższe przycięcia, to, czy telefon zgłasza przegrzanie (tylko Android, poziom od braku do poważnego), początek i koniec lotu helikopterem (tylko dzielnica), czas wczytywania, używany poziom grafiki oraz to, czy poprzednia sesja skończyła się nagle (awaria albo zamknięcie gry przez system). Każda kopia gry ma losowy
+  sesji (z minutami gry, przejechanymi kilometrami, liczbą stłuczek i holowań, używanym sterowaniem i chwilą pierwszego skrętu), początek i koniec zlecenia lub wyścigu,
+  czas przejazdu między dwoma zleceniami, odkrytą dzielnicę lub sekret, zmianę ustawienia, liczbę klatek i najdłuższe przycięcia, to, czy telefon zgłasza przegrzanie (tylko Android, poziom od braku do poważnego), początek i koniec lotu helikopterem (tylko dzielnica), czas wczytywania, używany poziom grafiki oraz to, czy poprzednia sesja albo wcześniejsze uruchomienie przerwane w trakcie wczytywania skończyły się nagle: jak daleko doszły, a na Androidzie także powód podany przez system (awaria, brak pamięci albo zamknięcie przez Ciebie). Każda kopia gry ma losowy
   identyfikator utworzony na telefonie, niepowiązany z Tobą ani z identyfikatorami urządzenia.
   Adres IP jest odrzucany po dotarciu, wysyłamy model telefonu i wersję systemu (np. „iPhone 16 Pro”, „iOS 27”), jego układ graficzny i ilość pamięci, także po to, by odróżnić Maca z aplikacją iPhone od telefonu, żeby wiedzieć, na jakich telefonach gra ma działać, ale nie listę języków. Zdarzenia
   trafiają do PostHog (EU Cloud, serwery we Frankfurcie), służą tylko do ulepszania gry, nigdy nie
   są sprzedawane ani używane do reklam i są przechowywane najwyżej rok.
 - **Wyłączanie.** Ustawienia → Dźwięk → „Anonimowa statystyka · Anonymous stats” → Wył. Od tej
   chwili nic nie jest wysyłane, a zdarzenia czekające w telefonie są usuwane.
-- **Zapis zostaje w telefonie.** Ustawienia i postęp (złotówki, respekt, wykonane zlecenia)
-  są zapisane w pamięci gry na Twoim telefonie i nigdzie nie są wysyłane. Odinstalowanie gry
-  je usuwa, razem z losowym identyfikatorem.
+- **Twój zapis należy do Ciebie.** Ustawienia i postęp (złotówki, respekt, wykonane zlecenia)
+  są zapisane w pamięci gry na Twoim telefonie. My ich nie dostajemy. Jeśli w ustawieniach
+  telefonu kopia zapasowa jest włączona, telefon może trzymać kopię na Twoim własnym koncie: na Androidzie na
+  koncie Google (tylko zapis gry i ustawienia, bez losowego identyfikatora i zdjęć z gry), na iPhonie w kopii iCloud, razem z innymi plikami gry.
+  Dzięki temu postęp wraca na nowym telefonie albo po ponownej instalacji. Kopię możesz wyłączyć
+  lub usunąć w ustawieniach telefonu. Odinstalowanie gry usuwa pliki z telefonu,
+  także losowy identyfikator.
 - **Uprawnienia.** Na Androidzie gra prosi o wibracje (haptyka) i dostęp do internetu
   (statystyki). Nie korzysta z lokalizacji, aparatu, mikrofonu, kontaktów ani plików.
 - **Dzieci.** Gra nie jest przeznaczona dla dzieci poniżej 13 lat i od nikogo nie zbiera danych
   osobowych.
 - **Podmioty trzecie.** Anonimowe statystyki przetwarza w naszym imieniu PostHog. Zapisy do bety
-  i opinie obsługuje w naszym imieniu Cloudflare (baza danych i dostarczanie poczty). Nic innego
-  nie opuszcza telefonu.
+  i opinie obsługuje w naszym imieniu Cloudflare (baza danych i dostarczanie poczty). Poza kopią
+  zapasową Twojego telefonu nic innego go nie opuszcza.
 
 Pytania: napisz do nas przez stronę Wsparcie (https://aroundwarsaw.app/support/).
