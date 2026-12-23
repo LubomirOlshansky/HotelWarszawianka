@@ -52,9 +52,8 @@ Profile: flats_warm
 | --- | --- | --- | --- | --- |
 | flood | the gate, the two giants and the small balcony, a small lamp at each plinth foot | warm cream | all night | `kit_flood(FLOOD_WARM)`, `_lbox` in M_LAMP |
 | stairwells | the window columns on the nine bays | warm, a few lit | by the hour | `_lit` panes |
-| windows beside the gate | the four next to the giants | never lit | always | a bright pane behind a giant swallows him |
 
-By day and in rain: grey patterned stone, the giants a step paler; the wet avenue mirrors the warm gate.
+By day and in rain: grey patterned stone, the giants a step paler; the wet avenue mirrors the warm gate. The four windows beside the gate never light: a bright pane swallows the giant before it.
 
 ## Detail level and budget
 L2 (no real night photo found, so not L3), triangle budget 8200 (exception, 2026-12-23: 7,975 measured; two different atlantes, the vermiculated blocks with their worm marks, three iron balconies, the stone balusters and the pavement before the gate). Shots: the street front from Aleje Ujazdowskie.
