@@ -394,6 +394,8 @@ var old_tram_flag := ""
 var tram_log := false
 ## --lorries=N: at most N long-haul lorries (lorries.gd) at once; -1: the game's own number.
 var lorries_flag := -1
+## --lorry-here: one lorry always in the view (dev_harness.gd), for phone tests and pictures.
+var lorry_here := false
 var loud_flag := 3
 var loud_log := false
 ## --town-manners: the living town's drivers (traffic.gd TOWN_MANNERS), off in the shipped game.
@@ -710,7 +712,7 @@ static func _is_wednesday(ymd: int) -> bool:
 ## as a release build always does (its list is empty, release.gd). `check_dev_flags` checks this
 ## list against every harness call's tests in main.gd.
 func wants_harness() -> bool:
-	return opening_drive or street_report or place_pass != "" or traffic_census or bench or probe or cam_log or lineup or traffic_lamps != "" or teleport_test or quest_quit_flag >= 0.0 \
+	return opening_drive or street_report or place_pass != "" or traffic_census or lorry_here or bench or probe or cam_log or lineup or traffic_lamps != "" or teleport_test or quest_quit_flag >= 0.0 \
 			or contacts_to != "" or tram_watch >= 0 or _water_test_at != Vector2.INF \
 			or not clicks.is_empty() or not drags.is_empty() or not stops.is_empty() or not _spots.is_empty() \
 			or _pass_kind != "" or m._soak_minutes > 0.0 or not m.shots.is_empty() or m.cam_test != "" \
@@ -1423,6 +1425,8 @@ func parse_with(args: PackedStringArray) -> void:
 			bike_flag = clampf(float(arg.trim_prefix("--bikes=")), 0.0, 1.0)
 		elif arg == "--road-log":
 			road_log = true
+		elif arg == "--lorry-here":
+			lorry_here = true
 		elif arg.begins_with("--lorries="):
 			lorries_flag = clampi(int(arg.trim_prefix("--lorries=")), 0, Lorries.MOST)
 		elif arg.begins_with("--loud="):

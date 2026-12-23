@@ -150,6 +150,14 @@ var _street_pack_usec := PackedInt32Array()
 var _street_pack_last := 0
 var _street_draws := PackedInt32Array()
 var _traffic_census: TrafficCensus
+## --lorry-here: how near (m) the lorry is put, and its watch.
+const LORRY_NEAR := Vector2(12.0, 26.0)
+var _lorry_spots: Array = []
+var _lorry_time := 0.0
+var _lorry_seen := 0.0
+var _lorry_next := 1.0
+var _lorry_log := 10.0
+var _lorry_count := 0
 var _lamp_cars: Array[Traffic.Driver] = []
 var _lamp_time := 0.0
 
@@ -448,6 +456,54 @@ func _frame(dt: float) -> void:
 			_street_frame(dt)
 	if m.flags.traffic_lamps != "" and _lamp_cars.size() == 5:
 		_traffic_lamps_frame(dt)
+	if m.flags.lorry_here and m.traffic != null:
+		_lorry_here_frame(dt)
+
+
+## --lorry-here: a lorry on the nearest lorry road, LORRY_NEAR m from the player's car, driving on with the
+## traffic; the next one when it has left. The log says how long one was in the view, so a speed test shows
+## that it had one ("lorry here: in view 57 of 60 s").
+func _lorry_here_frame(dt: float) -> void:
+	var traffic: Traffic = m.traffic
+	var at := Vector2(m.car.global_position.x, m.car.global_position.z)
+	var seen := false
+	for d in traffic.drivers():
+		if d.lorry and d.visible and Vector2(d.pos.x, d.pos.z).distance_to(at) < LORRY_NEAR.y:
+			seen = true
+	_lorry_time += dt
+	if seen:
+		_lorry_seen += dt
+	elif _lorry_time >= _lorry_next:
+		_lorry_next = _lorry_time + 0.5
+		_put_lorry(traffic, at)
+	if _lorry_time >= _lorry_log:
+		_lorry_log += 10.0
+		print("lorry here: in view %.0f of %.0f s, %d out" % [_lorry_seen, _lorry_time, traffic.lorries.out])
+
+
+func _put_lorry(traffic: Traffic, at: Vector2) -> void:
+	var g: LaneGraph = m.graph
+	if _lorry_spots.is_empty():
+		for e in g.e_a.size():
+			var s: float = g.e_s0[e] + Traffic.Lorries.LENGTH * 0.5
+			while traffic.lorries.roads[e] != 0 and s < g.e_s1[e] - Traffic.Lorries.LENGTH * 0.5:
+				for lane in g.e_lanes[e]:
+					var away := g.point_at(e, s, g.lane_offset(e, lane)).distance_to(at)
+					if away > LORRY_NEAR.x and away < LORRY_NEAR.y and g.lane_available_for(e, lane, 0):
+						_lorry_spots.append([away, e, lane, s])
+				s += 4.0
+		_lorry_spots.sort_custom(func(a: Array, b: Array) -> bool: return a[0] < b[0])
+		if _lorry_spots.is_empty():
+			push_error("lorry here: no lorry road within %.0f m" % LORRY_NEAR.y)
+			m.flags.lorry_here = false
+			return
+	var spot: Array = _lorry_spots[0]
+	var p := g.point_at(spot[1], spot[3], g.lane_offset(spot[1], spot[2]))
+	for d in traffic.drivers():
+		if not d.persistent and Vector2(d.pos.x, d.pos.z).distance_to(p) < Traffic.Lorries.LENGTH:
+			traffic._release(d)
+	traffic.add_lorry(spot[1], spot[2], spot[3], _lorry_count % 7, 11 + 29 * _lorry_count)
+	_lorry_count += 1
 
 
 func _traffic_census_row(row: Dictionary) -> void:
