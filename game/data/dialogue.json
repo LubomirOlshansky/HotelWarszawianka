@@ -8460,6 +8460,7 @@
     ["ZOBACZ ROZDZIAŁ", "VIEW CHAPTER", {"only": "b_view_chapter"}],
     ["POKAŻ", "VIEW", {"only": "b_view_pickup"}],
     ["ODDZWOŃ ›", "CALL BACK ›", {"only": "b_callback"}],
+    ["NIEPRZECZYTANE", "UNREAD MESSAGES", {"only": "messages_missed"}],
     ["★ HISTORIA · %d/%d", "★ STORY · %d/%d", {"only": "story_label"}],
     ["Ekipa w komplecie", "The whole crew", {"only": "story_complete"}],
     ["Wyląduj, żeby zadzwonić.", "Land to call.", {"only": "story_land"}],
@@ -8991,7 +8992,7 @@
     ["GOŚĆ WESELNY! +{n} RESPEKTU", "WEDDING GUEST! +{n} RESPECT", {"only": "wed_guest"}]
   ],
   "story_hooks": [
-    ["Na skrzyżowaniu w lewo na Pawilon. Sos w prawo.", "Left at the junction for Pawilon. Sauce goes right.", {"only": "first_turn"}],
+    ["Na skrzyżowaniu w lewo na Pawilon. Sos w prawo.", "Left at the junction. Sauce goes right.", {"only": "first_turn"}],
     ["Zapisuję cię jako „Dowozi”. Kebabulo już pyta o numer.", "Saved you as “Delivers”. Kebabulo wants your number.", {"only": "first_done"}],
     ["„Dowozi”? Tu Kebabulo. Testujemy Kemala. Po cichu.", "“Delivers”? Kebabulo here. Let’s try Kemal’s. Undercover.", {"only": "open_tajny"}],
     ["Bartek pyta na czacie, do ilu kilo dowozisz.", "Bartek in chat wants to know your weight limit.", {"only": "close_tajny"}],
