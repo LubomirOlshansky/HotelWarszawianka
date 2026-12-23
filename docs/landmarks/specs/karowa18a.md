@@ -11,7 +11,7 @@ Dąbrowski, Kuźmienko, Nowak and Sembrat's block of 1978. Judged first:
 1. Nine columns of separate roughcast boxes, two storeys tall, hanging out of the wall.
 2. Each column a storey off the next, like a brick bond.
 3. A real, dark, open gap with a balcony between a box and the one below it.
-4. White windows across the whole wall between the columns, turning the corner onto each box's downhill side.
+4. White windows across the whole wall between the columns, set back in the roughcast, turning the corner onto each box's downhill side round one shared white post.
 5. Three tall open-topped boxes in the wall's colour on a dark roof that drops a storey once and again at the end.
 
 ## 2. Massing
@@ -41,13 +41,13 @@ Heights are map heights, since the floors run level while the street falls from 
 
 Base: dark glazed tiles to 7.0 over a grey stone plinth to 4.4, nine wood-framed openings uphill (the seventh the door), five downhill, the passage at u 19.1 to 22.6, gates at 1.1 to 4.8, 32.0 to 36.0 (brown) and 36.6 to 40.1, grey concrete to the low end.
 
-Middle: columns every 4.51 m from u 1.25, boxes 2.4 m wide. A gap is as tall as a window (1.45 m, less a 0.1 m sill) and lies in the window row: even rows in the odd columns counted from one, odd rows in the others. So a box runs from one row's head to the sill two rows down. Its top is a parapet with a dark metal edge, the balcony floor 0.9 m under it, a door and window at the back. Windows are pairs in 0.1 m white frames, wall to wall between the columns. On a box's closed storey the window turns onto the downhill side, 1 m wide; the uphill side is blank (photos 1 and 2).
+Middle: columns every 4.51 m from u 1.25, boxes 2.4 m wide. A gap is as tall as a window (1.45 m, less a 0.1 m sill) and lies in the window row: even rows in the odd columns counted from one, odd rows in the others. So a box runs from one row's head to the sill two rows down. Its top is a parapet with a dark metal edge, the balcony floor 0.9 m under it, a door and window at the back. Windows are pairs in white frames, wall to wall between the columns, 0.12 m deep in the wall over a thin dark metal sill (photos 4 and 6). On a box's closed storey the window turns onto the downhill side: one light 1.2 m wide of the side's 1.55, so only a narrow pier of plaster stays at the box's edge, with one white post in the inner corner and one sill running round both halves (photos 2 and 3). The uphill side is blank. Beside a balcony the wall's window ends in a free white post. Half the corner lights have a pale blind part way down. One flat, the fifth storey at the low end, kept brown wooden frames (photo 1). Never a white bottom rail in the wall: from the reel's camera only the foot of those windows shows between the boxes, and the rail drew a dashed white line down the front.
 
 Top: the parapet follows the boxes in and out at one height. No cornice.
 
 ## 4. Roof
 
-From karowa18a_top.png: dark grey decks 0.5 m under the parapet, the step at u 18.6, the boxes at u 5.7 to 11.9, 19.4 to 25.7 and 32.2 to 38.3 from v -6.5 to the rear, each an open tray 1 m deep with a small window to the street, the terrace at u 41 to 43.9.
+From karowa18a_top.png: dark grey decks 0.5 m under the parapet, the step at u 18.6, the boxes at u 5.7 to 11.9, 19.4 to 25.7 and 32.2 to 38.3 from v -6.5 to the rear, each an open tray 1 m deep with a small window to the street, the terrace at u 41 to 43.9. The decks are mid grey, the lips of the street parapet and the balconies dark metal, the roof boxes' tops pale. On the decks (ortho.jpg): a satellite dish 1.9 m wide behind the parapet at u 35 and one of 1.1 m at u 12, both turned south, an aerial by the step and one at u 30 (photos 2 and 3), seven low vents at the back.
 
 ## 5. Colour and material
 
@@ -61,12 +61,17 @@ A pinkish tan, sampled lighter and less orange than the 2026-11 build (sunlit bo
 | Balcony holes | #3d302b | M_STONE |
 | Undersides | #8d6f5e | M_STONE |
 | Frames | #f4f2ec | M_STONE |
-| Glass | #2e3640 | M_PANE |
+| Glass | #6b6f70 | M_PANE |
+| Brown frames | #86553a | M_STONE |
+| Blinds | #cfc7b8 | M_STONE |
+| Dishes | #e6e4de | M_STONE |
 | Shop glass | #8fa3ad | M_PAVILION |
 | Tiles | #3f4448 | M_STONE |
 | Base stone | #8c8a86 | M_STONE |
 | Shop frames | #7a5534 | M_STONE |
-| Roofs, parapet edges | #4b4d51 | M_STONE |
+| Roofs | #73747a | M_STONE |
+| Parapet lips, sills | #4b4d51 | M_STONE |
+| Roof boxes' tops, vents | #b9b3a8 | M_STONE |
 
 No new material or draw call. The shop names in the photos (real) are left out.
 
@@ -90,7 +95,7 @@ By day and in rain: the front takes the morning and noon sun, with the boxes' sh
 
 ## 8. Detail level and budget
 
-L3, triangle budget 3500 (`check_mesh_quality.gd`), 2895 used; the model of 2026-11 used 1214.
+L3, triangle budget 3900 (`check_mesh_quality.gd`), 3809 used. It was 3500 with 2895 used until 2026-12-23: the set-back windows (a sill, a head and a stile each) nine flower boxes and the things on the roof are the difference, still under half of the L3 limit and no new draw call.
 
 Shots: F's frame (`--cam=-401.43,2.14,-938.58 --yaw=79.82 --pitch=-25.50 --size=167.50`), then `tools/turntable.sh karowa18a` and `tools/closeups.sh karowa18a`.
 
@@ -100,9 +105,11 @@ Shots: F's frame (`--cam=-401.43,2.14,-938.58 --yaw=79.82 --pitch=-25.50 --size=
 | --- | --- | --- | --- | --- | --- |
 | balcony_boxes | separate hanging boxes | 2.4 m wide, 1.55 m out, two storeys less a window | nine columns, neighbours a storey apart | M_STONE | 1 boxes, 2 bond |
 | balconies | `kit_deep_loggia` over a sunk floor | 2.4 x 1.35 m, 2.95 m deep | between a box and the next one down | M_STONE, M_PANE | 3 gaps |
-| windows | framed pairs, corner windows | 2.1 x 1.45 m, 1 x 1.45 m | between the columns on every row; the boxes' downhill sides | M_STONE, M_PANE | 4 windows |
+| windows | framed pairs set back 0.12 m, corner windows round one post | 2.1 x 1.45 m, 1.2 x 1.45 m | between the columns on every row; the boxes' downhill sides | M_STONE, M_PANE | 4 windows |
 | slab | walls to three heights | 43.9 x 12 m, tops 31.1, 28.4, 24.7 | v -0.6 to -12.6 | M_STONE | 5 roofline |
 | roof_boxes | open-topped boxes over stair bays | 6.2 x 6.1 m, 3.5 m high | u 5.7, 19.4, 32.2, at the rear | M_STONE | 5 roofline |
+| flower_boxes | `_kbox` hung on a balcony's parapet | 1.25 x 0.3 x 0.32 m | nine balconies, by hash | M_STONE, evergreens and heather | life |
+| roof_things | two dishes, two aerials, seven vents | 1.9 and 1.1 m, 3.4 and 2.8 m, 0.84 x 0.64 m | on the decks | M_STONE | roof |
 | terrace | sunk deck | 2.9 x 7.4 m | on the last bay | M_STONE | 5 roofline |
 | garage_base | tiled box, plinth, gates | 43.6 m long, to 7.0 | under it all, 0.2 m back | M_STONE | base |
 | shop_windows | wood-framed openings | 0.84 x 1.9 m, fourteen | the ground floor | M_STONE, M_PAVILION | base |
