@@ -478,6 +478,9 @@ func _check_glass_mode() -> void:
 	for quality in expected.size():
 		if Tiers.plain_walls(quality) != (quality == Tiers.LOW):
 			problems.append("wrong plain_walls at %s" % Tiers.NAMES[quality])
+		# The rooms behind the windows are for High and up (measured on the A56, 2026-12-23).
+		if bool(Tiers.value(quality, "lived_in", false)) != (quality >= Tiers.HIGH):
+			problems.append("wrong lived_in at %s" % Tiers.NAMES[quality])
 	Tiers.overrides = {"lived_in": true}
 	if Tiers.plain_walls(Tiers.LOW):
 		problems.append("the plain walls' shader was picked with the rooms switched on")

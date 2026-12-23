@@ -54,6 +54,7 @@ Everything below the clock is a layer with numbers of its own. Checked against t
 | Layer | Code | Its own numbers | Reads |
 | --- | --- | --- | --- |
 | Ordinary house windows | `building.gdshader` `facade`, `house_facade`, `old_town_facade` | `HOUSE_N` rows from `house_types.json`, per-house spread `0.35 + 1.3 * fract(...)` | `night_share`, `lights_on` |
+| Rooms behind the windows (High and up, `tiers.gd` `lived_in`) | `building.gdshader`: each wall path only fills `behind` (the place in the pane, a home's or office's code, the pane's width); `fragment()` paints it once with `lived_in_room` or `office_room` | `HOME_FLAT`, `HOME_MEAN`: a room averages to its flat pane, so the city's light does not change with distance; homes melt at 3 to 6 pixels, offices at 4 to 8 | the pane's own `glow`: never which windows are lit |
 | Tower skins (16 slots) | `building.gdshader` `skin` | a literal share per skin (`0.10`, `0.15`, `0.42` ...) times `HOUR_SHARE` | `night_hours` through `HOUR_SHARE`, `lights_on` |
 | Kit panes on landmarks | `facade_kit.gd` `kit_night`, `pack_pane` | 8 `NIGHT_PROFILES`, 32 ranks (`PANE_RANKS`) baked into the mesh | `night_share` |
 | Floodlit stone | `facade_kit.gd` `FLOODLIT_SITES`, `FLOOD_SOFT/CREAM/WARM/COOL`. The shader uses `palace_flood` and `floodlight` | four presets packed into material codes | `lights_on` |
