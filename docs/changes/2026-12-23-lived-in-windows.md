@@ -1,7 +1,7 @@
 - At night the windows of ordinary homes, offices and towers show real rooms: lamps, curtains, furniture, TVs, office ceilings and desks (graphics High and up).
 
 ## Backlog
-- fixed: at Low the building walls cost about 0.7 ms more GPU on the Samsung A56 than in build 22; Low now uses a plain copy of the shader without the glass, room and clutter code (guards: check_shader_budget, check_shader_ids, check_tiers)
+- fixed: at Low the building walls cost about 0.7 ms more GPU on the Samsung A56 than in build 22; Low and Medium now use copies of the shader without the code they never draw (guards: check_shader_budget, check_shader_ids, check_tiers)
 - found: shop fronts, LED walls and signs are too bright beside the lived-in windows; needs its own small change judged by eye
 
 ## Evidence

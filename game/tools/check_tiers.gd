@@ -474,17 +474,18 @@ func _check_glass_mode() -> void:
 		var want: int = 0 if GpuQuirks.lite() else expected[quality]
 		if Tiers.glass_mode(quality) != want:
 			problems.append("wrong glass_mode at %s" % Tiers.NAMES[quality])
-	# Low takes the walls' plain shader, and only a level with nothing extra on them may.
+	# Low takes the walls' plain shader, Medium the one without rooms, High and up the full one.
 	for quality in expected.size():
-		if Tiers.plain_walls(quality) != (quality == Tiers.LOW):
-			problems.append("wrong plain_walls at %s" % Tiers.NAMES[quality])
+		var want := GpuQuirks.Walls.PLAIN if quality == Tiers.LOW else GpuQuirks.Walls.NO_ROOMS if quality == Tiers.MEDIUM else GpuQuirks.Walls.FULL
+		if Tiers.walls(quality) != want:
+			problems.append("wrong walls shader at %s" % Tiers.NAMES[quality])
 		# The rooms behind the windows are for High and up (measured on the A56, 2026-12-23).
 		if bool(Tiers.value(quality, "lived_in", false)) != (quality >= Tiers.HIGH):
 			problems.append("wrong lived_in at %s" % Tiers.NAMES[quality])
 	Tiers.overrides = {"lived_in": true}
-	if Tiers.plain_walls(Tiers.LOW):
-		problems.append("the plain walls' shader was picked with the rooms switched on")
-	if main_src.count("Tiers.plain_walls(quality)") < 3:
+	if Tiers.walls(Tiers.LOW) != GpuQuirks.Walls.FULL:
+		problems.append("a walls' shader without rooms was picked with the rooms switched on")
+	if main_src.count("Tiers.walls(quality)") < 3:
 		problems.append("main.gd must pick the walls' shader by level at launch, on the prebuilt city and in _set_quality")
 	Tiers.overrides = {"glass_mode": 2}
 	if Tiers.glass_mode(Tiers.LOW) != 0:

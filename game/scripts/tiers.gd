@@ -217,10 +217,14 @@ static func glass_mode(quality: int) -> int:
 	return clampi(int(value(quality, "glass_mode")), 0, 2)
 
 
-## Whether a level draws its walls with nothing extra (no profile glass, rooms or clutter): then the
-## buildings take the plain copy of their shader (gpu_quirks.gd BUILDING_PLAIN).
-static func plain_walls(quality: int) -> bool:
-	return glass_mode(quality) == 0 and not value(quality, "lived_in", false) and not value(quality, "house_clutter", true)
+## Which copy of the buildings' shader a level takes (gpu_quirks.gd Walls): full with the rooms, without
+## their code (Medium), or plain, with no profile glass, rooms or clutter (Low).
+static func walls(quality: int) -> GpuQuirks.Walls:
+	if value(quality, "lived_in", false):
+		return GpuQuirks.Walls.FULL
+	if glass_mode(quality) == 0 and not value(quality, "house_clutter", true):
+		return GpuQuirks.Walls.PLAIN
+	return GpuQuirks.Walls.NO_ROOMS
 
 
 ## The --gfx= flag's text, "key=value,key=value", as overrides: true/false/on/off as bools,
