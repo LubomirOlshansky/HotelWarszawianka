@@ -31,7 +31,8 @@ sys.path.insert(0, str(ROOT / "tools"))
 import ci_tier  # noqa: E402
 
 # Steps that fail when another one takes the processor from them.
-ALONE: list[str] = []
+# chair3dclock (2026-12-23): run 51350663591 measured 1.677 ms against its 1.5 ms beside two others on a slow machine.
+ALONE: list[str] = ["chair3dclock"]
 
 
 def order(names: list[str]) -> tuple[list[str], list[str]]:
