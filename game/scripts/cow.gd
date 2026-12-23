@@ -12,7 +12,7 @@ extends RefCounted
 const Models := preload("res://scripts/models.gd")
 
 ## How much bigger than life she is.
-const SIZE := 1.6
+const SIZE := 2.0
 ## Hooves to the harness ring, as modelled and as drawn.
 const TIE := 2.75
 const TALL := TIE * SIZE
@@ -32,12 +32,16 @@ const TAG := Color("#ffd23f")
 const SHADES := Color("#15161c")
 const GLINT := Color("#8fd6ff")
 
+## The harness's two bands along her (z): narrow, and the back one clear of the udder.
+const BAND_BACK := -0.25
+const BAND_FRONT := 0.55
+
 enum Mood { LIE, HANG, STAND }
 
 ## The patches: [centre, radius] on the torso (z along her, x to her left).
-const PATCHES: Array[Array] = [[Vector3(0.62, 1.75, 0.75), 0.46], [Vector3(-0.6, 1.55, 0.15), 0.5],
-		[Vector3(0.5, 1.6, -0.55), 0.48], [Vector3(-0.35, 2.0, -1.05), 0.5], [Vector3(-0.5, 1.7, 1.1), 0.34],
-		[Vector3(0.1, 1.2, -0.1), 0.25]]
+## Few and big, one over the spine: from the helicopter small ones break into specks.
+const PATCHES: Array[Array] = [[Vector3(0.6, 1.7, 0.92), 0.5], [Vector3(-0.6, 1.5, 0.3), 0.52],
+		[Vector3(0.15, 2.1, 0.0), 0.48], [Vector3(-0.3, 1.95, -1.1), 0.56], [Vector3(0.62, 1.45, -0.75), 0.42]]
 
 static var _parts := {}
 
@@ -145,21 +149,21 @@ static func _body() -> ArrayMesh:
 	# The neck, up to the head's joint.
 	_tube(s, [[1.2, 1.76, 0.33, 0.36], [1.45, 1.9, 0.27, 0.3], [1.7, 2.02, 0.22, 0.25]], 10, func(_p: Vector3) -> Color: return WHITE)
 	# The udder: what the whole flight is about.
-	_tube(s, [[-0.95, 0.98, 0.18, 0.12], [-0.85, 0.92, 0.3, 0.22], [-0.6, 0.9, 0.33, 0.24], [-0.4, 0.98, 0.2, 0.14]], 10,
+	_tube(s, [[-1.0, 0.88, 0.2, 0.14], [-0.88, 0.81, 0.35, 0.27], [-0.6, 0.79, 0.39, 0.3], [-0.38, 0.88, 0.24, 0.17]], 10,
 			func(_p: Vector3) -> Color: return PINK)
 	for x: float in [-0.14, 0.14]:
 		for z: float in [-0.8, -0.55]:
-			s.box(Vector3(x, 0.66, z), Vector3(0.07, 0.16, 0.07), Models.fin(PINK_DARK), true)
+			s.box(Vector3(x, 0.47, z), Vector3(0.09, 0.18, 0.09), Models.fin(PINK_DARK), true)
 	# The harness: two padded bands and the belly pad between them, straps up to the ring.
-	for z: float in [-0.52, 0.55]:
+	for z: float in [BAND_BACK, BAND_FRONT]:
 		var y := 1.5 + 0.02 * signf(z)
-		_tube(s, [[z - 0.17, y, 0.69, 0.65], [z - 0.13, y, 0.75, 0.71], [z + 0.13, y, 0.75, 0.71], [z + 0.17, y, 0.69, 0.65]], 18,
+		_tube(s, [[z - 0.1, y, 0.69, 0.65], [z - 0.07, y, 0.75, 0.71], [z + 0.07, y, 0.75, 0.71], [z + 0.1, y, 0.69, 0.65]], 18,
 				func(_p: Vector3) -> Color: return HARNESS, false)
-		_tube(s, [[z - 0.04, y, 0.77, 0.73], [z + 0.04, y, 0.77, 0.73]], 18, func(_p: Vector3) -> Color: return HARNESS_DARK, false)
-	s.box(Vector3(0, 0.83, 0.02), Vector3(0.7, 0.1, 1.0), Models.fin(HARNESS), true)
-	for z: float in [-0.52, 0.55]:
+		_tube(s, [[z - 0.025, y, 0.77, 0.73], [z + 0.025, y, 0.77, 0.73]], 18, func(_p: Vector3) -> Color: return HARNESS_DARK, false)
+	s.box(Vector3(0, 0.83, 0.15), Vector3(0.5, 0.1, 0.8), Models.fin(HARNESS), true)
+	for z: float in [BAND_BACK, BAND_FRONT]:
 		for x: float in [-0.5, 0.5]:
-			_strap(s, Vector3(x, 2.05, z), Vector3(0, TIE - 0.14, 0), 0.09, HARNESS_DARK)
+			_strap(s, Vector3(x, 2.05, z), Vector3(0, TIE - 0.14, 0), 0.07, HARNESS_DARK)
 	s.box(Vector3(0, TIE - 0.08, 0), Vector3(0.24, 0.24, 0.1), Models.fin(STEEL), true)
 	return s.mesh()
 
@@ -177,9 +181,9 @@ static func _strap(s: Models.Shape, a: Vector3, b: Vector3, w: float, c: Color) 
 ## Origin at the neck's joint, the muzzle towards +z.
 static func _head() -> ArrayMesh:
 	var s := Models.Shape.new()
-	# A white face, so the sunglasses read from above; black only behind the eyes.
+	# A white face, so the sunglasses read from above, with one black cheek (her portrait has it too).
 	_tube(s, [[-0.2, 0.1, 0.24, 0.24], [-0.1, 0.13, 0.33, 0.34], [0.15, 0.1, 0.34, 0.34], [0.4, 0.03, 0.28, 0.27], [0.58, -0.02, 0.25, 0.21]],
-			12, func(p: Vector3) -> Color: return BLACK if p.z < 0.05 and absf(p.x) > 0.12 else WHITE)
+			12, func(p: Vector3) -> Color: return BLACK if p.z < 0.3 and p.x > 0.12 else WHITE)
 	_tube(s, [[0.55, -0.03, 0.27, 0.2], [0.62, -0.04, 0.32, 0.23], [0.82, -0.05, 0.31, 0.21], [0.9, -0.05, 0.22, 0.14]], 12,
 			func(_p: Vector3) -> Color: return PINK)
 	for x: float in [-0.12, 0.12]:
@@ -190,7 +194,7 @@ static func _head() -> ArrayMesh:
 		_strap(s, Vector3(0.35 * sgn, 0.54, 0.02), Vector3(0.35 * sgn, 0.72, 0.05), 0.08, HORN)
 		s.xform = Transform3D(Basis(Vector3.BACK, -0.25 * sgn), Vector3(0.52 * sgn, 0.24, -0.04))
 		s.box(Vector3.ZERO, Vector3(0.42, 0.2, 0.08), Models.fin(BLACK), true)
-		s.box(Vector3(0, -0.01, 0.045), Vector3(0.3, 0.11, 0.02), Models.fin(PINK), true)
+		s.box(Vector3(0, -0.01, 0.045), Vector3(0.34, 0.15, 0.02), Models.fin(PINK), true)
 		s.box(Vector3(0.1 * sgn, -0.13, 0.04), Vector3(0.14, 0.16, 0.05), Models.fin(TAG), true)
 		s.xform = Transform3D.IDENTITY
 	for x: float in [-0.12, 0.0, 0.12]:
@@ -210,7 +214,7 @@ static func _head() -> ArrayMesh:
 
 static func _jaw() -> ArrayMesh:
 	var s := Models.Shape.new()
-	_tube(s, [[0.0, 0.0, 0.2, 0.08], [0.3, -0.02, 0.22, 0.1], [0.6, -0.03, 0.2, 0.08]], 8, func(_p: Vector3) -> Color: return PINK)
+	_tube(s, [[0.0, 0.0, 0.2, 0.08], [0.3, -0.02, 0.22, 0.1], [0.6, -0.03, 0.2, 0.08]], 8, func(p: Vector3) -> Color: return PINK if p.z > 0.35 else WHITE)
 	# A stalk of grass she never puts down.
 	_strap(s, Vector3(0.12, 0.02, 0.52), Vector3(0.46, 0.0, 0.72), 0.035, Color("#7fbf4d"))
 	_strap(s, Vector3(0.46, 0.0, 0.72), Vector3(0.62, 0.12, 0.74), 0.06, Color("#e6d36a"))
