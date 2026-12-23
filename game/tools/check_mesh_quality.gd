@@ -119,6 +119,7 @@ const BUDGET := {
 	"jagiellonska_tenements_west": 3750,
 	"jagiellonska_tenements_east": 3800,
 	"jagiellonska_plebania": 1800,
+	"cyryla_metodego_4": 2000,
 	"jagiellonska_praga_i": 4150,
 	"bialostocka_west": 3250,
 	"bialostocka_school": 2100,
@@ -437,11 +438,11 @@ const BUDGET := {
 	"nawiedzenia_nmp": 1050,  # L2 cap in docs/landmarks/specs/nawiedzenia_nmp.md.
 	"sobor_magdaleny": 6000,  # L3 cap in docs/landmarks/specs/sobor_magdaleny.md (gold refit 2026-12-19, fix round 1: 5857 measured).
 	"targowa74": 10400,  # L2 exception (four bars, a spine, a portico, the garden railing): 9946 measured 2026-12-19 fix round 1, docs/landmarks/specs/targowa74.md
+	"galeria_wilenska": 7500,  # L3: 319 m station and mall, its west end full detail (docs/landmarks/specs/galeria_wilenska.md)
 	"dobra55": 8000,  # L2 exception (170 x 49 m university complex, 4 courtyards, docs/landmarks/specs/dobra55.md)
 	"nowowiejska": 5500,  # L2 exception (86 x 83 m XIV LO Staszic school & 2021-23 Internat complex, docs/landmarks/specs/nowowiejska.md)
 	"kaw": 6000,  # L2 exception (161 x 75 m tram depot hall, 4 mansard pavilions, 28 portals, 33 skylights, docs/landmarks/specs/kaw.md)
 	"pwt": 2600,  # L2 cap in docs/landmarks/specs/pwt.md (Pracownia Przewrotu Kopernikańskiego, Wybrzeże Kościuszkowskie 18)
-	"galeria_wilenska": 2750,
 	# bazylika_nsj (1,950 tris when built) has no budget here yet: its church stands east of the
 	# map edge (x 2426 > 2182), so the site finds nothing until the map grows east (2026-12-05).
 	"zoo_brama": 560,
