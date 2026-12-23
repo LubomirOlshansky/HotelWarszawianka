@@ -88,7 +88,7 @@ static func _person(b: Body, pose: int, k: int) -> void:
 	var lean := 0.0
 	var feet := [Vector3(0.1, 0.105, 0.03), Vector3(-0.1, 0.105, 0.03)]
 	var pitch := [0.0, 0.0]
-	var hands := [Vector3(0.26, 0.89, -0.05), Vector3(-0.26, 0.89, -0.05)]
+	var hands := [Vector3(0.275, 0.89, -0.05), Vector3(-0.275, 0.89, -0.05)]
 	var knees := Vector3(0, 0, -1)
 	match pose:
 		Pose.WALK:
@@ -102,7 +102,7 @@ static func _person(b: Body, pose: int, k: int) -> void:
 				var kn := th - deg_to_rad(q[1])
 				feet[i] = hips + Vector3(side * 0.085, -0.02 - cos(th) * RiderModels.THIGH - cos(kn) * RiderModels.SHIN, -sin(th) * RiderModels.THIGH - sin(kn) * RiderModels.SHIN)
 				pitch[i] = deg_to_rad(q[2])
-				hands[i] = Vector3(side * 0.265, 0.9, -0.05 + 0.2 * side * cos(phase))
+				hands[i] = Vector3(side * 0.28, 0.9, -0.05 + 0.2 * side * cos(phase))
 		Pose.LEAP:
 			lean = -18.0
 			feet = [Vector3(0.12, 0.72, -0.72), Vector3(-0.12, 0.42, 0.6)]
@@ -129,11 +129,11 @@ static func _person(b: Body, pose: int, k: int) -> void:
 		var out := Vector3(side * 0.08, 0, 0)
 		var knee := RiderModels._joint(hip, feet[i], RiderModels.THIGH, RiderModels.SHIN, knees + out)
 		RiderModels._leg(b, hip, knee, feet[i], cloth, cloth, 1.12)
-		RiderModels._shoe(b, feet[i], pitch[i], Models.fin(Models.SHOE, Models.FIXED, side), Models.fin(Color("#d8d2c4"), Models.FIXED, side), cloth)
-	b.turned(pelvis, [[-0.11, 0.06, 0.06], [-0.07, 0.15, 0.12], [0.0, 0.162, 0.122], [0.05, 0.12, 0.09]], 12, Models.fin(Color.WHITE, Models.TROUSERS))
+		RiderModels._shoe(b, feet[i], pitch[i], Models.fin(Models.SHOE, Models.FIXED, side))
+	RiderModels._pelvis(b, pelvis, Models.fin(Color.WHITE, Models.TROUSERS))
 	var skin := Models.fin(RiderModels.SKIN)
 	var chest := Transform3D(Basis.from_euler(turn) * Basis(Vector3.RIGHT, deg_to_rad(lean)), hips)
-	b.turned(chest, RiderModels._trunk(0.52, 1.08, -0.05), 14, paint)
+	b.prism(chest, RiderModels._trunk(0.52, 1.08, -0.08), paint, 0.3)
 	var head := Transform3D(Basis(Vector3.RIGHT, deg_to_rad(lean * 0.3)), chest * Vector3(0, 0.52, 0.0))
 	var top := RiderModels.skull(head)
 	RiderModels._head(b, head, skin)
@@ -141,34 +141,29 @@ static func _person(b: Body, pose: int, k: int) -> void:
 	# The arms; the right one also up at the ear with a phone, the look's choice.
 	for i in 3:
 		var side := -1.0 if i == 1 else 1.0
-		var hand: Vector3 = hands[i] if i < 2 else top * Vector3(0.115, 0.17, -0.02)
+		var hand: Vector3 = hands[i] if i < 2 else chest * Vector3(0.15, 0.56, -0.17)
 		var y := 0.0 if i == 1 else (Models.NOT_LOOK if i == 0 else Models.LOOK) + Models.LOOK_PHONE
-		var sh := chest * Vector3(side * 0.176, 0.44, 0.0)
-		var bend := Vector3(side * 0.5, -0.8, 0.5) if i < 2 else Vector3(0.6, -1.0, -0.3)
+		var sh := chest * Vector3(side * 0.24, 0.42, 0.0)
+		var bend := Vector3(side * 0.12, -0.8, 0.5) if i < 2 else Vector3(0.5, -1.0, -0.3)
 		var el := RiderModels._joint(sh, hand, RiderModels.UPPER, RiderModels.FORE, bend)
 		var sleeve := Models.fin(Color.WHITE, Models.PAINT, y)
-		RiderModels._arm(b, sh, el, hand, sleeve, 0.98, sleeve, Models.fin(RiderModels.SKIN, Models.FIXED, y), 1.1)
-	b.block(top, Vector3(0.105, 0.19, -0.02), Vector3(0.014, 0.13, 0.065), Models.fin(INK, Models.FIXED, Models.LOOK + Models.LOOK_PHONE))
+		RiderModels._arm(b, sh, el, hand, sleeve, 0.98, sleeve, Models.fin(RiderModels.SKIN, Models.FIXED, y))
+	b.block(top, Vector3(0.115, 0.17, -0.03), Vector3(0.03, 0.15, 0.08), Models.fin(INK, Models.FIXED, Models.LOOK + Models.LOOK_PHONE))
 	# A tote in the right hand, a rounded pack on the back.
 	var tote := Models.fin(Color("#b8563a"), Models.FIXED, Models.LOOK + Models.LOOK_BAG)
 	var grip: Vector3 = hands[0] + Vector3(0.0, -0.06, 0.0)
-	b.turned(Transform3D(Basis.IDENTITY, grip + Vector3(0.015, -0.42, 0)), [[0.0, 0.0, 0.0], [0.01, 0.05, 0.13], [0.2, 0.05, 0.15], [0.3, 0.025, 0.155], [0.302, 0.0, 0.0]], 10, tote)
-	for z: float in [-0.07, 0.07]:
-		b.tube(grip + Vector3(0.015, -0.13, z), grip, 0.008, tote, 4)
+	b.prism(Transform3D(Basis.IDENTITY, grip + Vector3(0.015, -0.36, 0)), [[0.0, 0.0, 0.0], [0.0, 0.06, 0.15], [0.32, 0.045, 0.17], [0.34, 0.0, 0.0]], tote)
 	var pack := Models.fin(Color("#3f5f6b"), Models.FIXED, Models.LOOK + Models.LOOK_PACK)
-	b.turned(chest * Transform3D(Basis.IDENTITY, Vector3(0, 0.06, 0.185)), [[0.0, 0.0, 0.0], [0.02, 0.13, 0.075], [0.16, 0.155, 0.1], [0.34, 0.14, 0.08, -0.012], [0.42, 0.09, 0.05, -0.02], [0.44, 0.0, 0.0, -0.02]], 12, pack)
-	b.turned(chest * Transform3D(Basis.IDENTITY, Vector3(0, 0.1, 0.275)), [[0.0, 0.0, 0.0], [0.01, 0.1, 0.03], [0.14, 0.1, 0.034], [0.15, 0.0, 0.0]], 9, pack)
-	for x: float in [-0.1, 0.1]:
-		b.pipe([chest * Vector3(x, 0.47, 0.09), chest * Vector3(x, 0.5, 0.0), chest * Vector3(x * 1.05, 0.36, -0.13), chest * Vector3(x * 1.2, 0.14, -0.11)], 0.018, pack, 5)
+	b.prism(chest * Transform3D(Basis.IDENTITY, Vector3(0, 0.05, 0.2)), [[0.0, 0.0, 0.0], [0.0, 0.17, 0.09, 0.01], [0.3, 0.16, 0.085], [0.42, 0.1, 0.05, -0.02], [0.42, 0.0, 0.0, -0.02]], pack)
 	# Long hair down the back.
 	var hair := Models.fin(RiderModels.BROWN, Models.FIXED, Models.LOOK + Models.LOOK_LONG_HAIR)
-	b.turned(top * Transform3D(Basis(Vector3.RIGHT, 0.12), Vector3(0, -0.06, 0.055)), [[0.0, 0.0, 0.0], [0.02, 0.07, 0.03], [0.14, 0.092, 0.05], [0.28, 0.092, 0.066], [0.36, 0.05, 0.04], [0.37, 0.0, 0.0]], 12, hair)
+	b.prism(top * Transform3D(Basis(Vector3.RIGHT, 0.12), Vector3(0, -0.05, 0.08)), [[0.0, 0.0, 0.0], [0.0, 0.075, 0.035], [0.27, 0.1, 0.055]], hair)
 	# A coat's skirt to the knees; over the lap it is only a hem.
 	var coat := Models.fin(Color.WHITE, Models.PAINT, Models.LOOK + Models.LOOK_COAT)
 	var low := pose == Pose.STAND or pose == Pose.WALK
-	var drop := 0.42 if low else 0.1
-	var swing: float = [0.085, 0.01, 0.085, 0.01][k] if pose == Pose.WALK else 0.0
-	b.turned(Transform3D(Basis.IDENTITY, hips), [[-drop, 0.15, 0.12], [-drop + 0.004, 0.225, 0.2 + swing], [-drop * 0.5, 0.215, 0.18 + swing * 0.6], [0.04, 0.178, 0.138], [0.1, 0.12, 0.09]], 16, coat)
+	var drop := 0.4 if low else 0.1
+	var swing: float = [0.1, 0.03, 0.1, 0.03][k] if pose == Pose.WALK else 0.0
+	b.prism(Transform3D(Basis.IDENTITY, hips), [[-drop, 0.0, 0.0], [-drop, 0.24, 0.18 + swing], [0.06, 0.216, 0.17]], coat, 0.3)
 
 
 # --- the Pędzik courier ------------------------------------------------------------------------
@@ -208,13 +203,13 @@ static func _courier(pose: int, k: int) -> Models.Shape:
 	match pose:
 		0:
 			var hips := Transform3D(Basis(Vector3.RIGHT, deg_to_rad(-12.0)), Vector3(0, 1.0, 0.25))
-			RiderModels._pedalling(b, hips, RiderModels.ROAD_BB, k, legs, legs, 1.08, shoe, shoe, legs, [])
-			b.turned(hips, [[-0.08, 0.05, 0.06], [-0.055, 0.14, 0.12], [0.0, 0.16, 0.122], [0.05, 0.12, 0.09]], 12, legs)
+			RiderModels._pedalling(b, hips, RiderModels.ROAD_BB, k, legs, legs, 1.08, shoe, [])
+			RiderModels._pelvis(b, hips, legs)
 			q = RiderModels._torso(b, hips.origin, Vector3.ZERO, -38.0, [Vector3(0.2, 0.93, -0.46), Vector3(-0.2, 0.93, -0.46)], jacket)
 		1:
-			var at := Vector3(0.62, 0.975, 0.12)
+			var at := Vector3(0.5, 0.975, -0.2)
 			RiderModels._legs(b, at, Vector3.ZERO, [at + Vector3(0.11, -0.87, 0.03), at + Vector3(-0.11, -0.87, 0.0)], Vector3.FORWARD, legs, shoe)
-			q = RiderModels._torso(b, at, Vector3.ZERO, 0.0, [at + Vector3(0.27, -0.08, -0.08), at + Vector3(-0.24, 0.1, -0.24)], jacket)
+			q = RiderModels._torso(b, at, Vector3.ZERO, 0.0, [at + Vector3(0.26, -0.08, -0.05), Vector3(0.22, 0.95, -0.47)], jacket)
 		2:
 			var at := Vector3(0.38, 0.93, 0.05)
 			RiderModels._legs(b, at, Vector3(0, 0, -0.1), [at + Vector3(0.14, -0.83, 0.0), at + Vector3(-0.2, -0.5, -0.12)], Vector3.FORWARD, legs, shoe)
@@ -226,27 +221,13 @@ static func _courier(pose: int, k: int) -> Models.Shape:
 	chest = q[0]
 	top = q[1]
 	RiderModels._hair(b, top, Models.fin(RiderModels.BROWN))
-	b.ball(top * Transform3D(Basis(Vector3.RIGHT, 0.04), Vector3(0, 0.226, 0.004)), Vector3(0.104, 0.122, 0.126), 12, Models.fin(CREAM), 0.0, 90.0)
-	# The food box on his back: its band, its straps and Pędzik's mark (a wheel, three speed lines).
-	var box := chest * Transform3D(Basis(Vector3.RIGHT, 0.1), Vector3(0, 0.33, 0.33))
-	b.block(box, Vector3.ZERO, Vector3(0.43, 0.43, 0.4), jacket)
-	b.block(box, Vector3(0, 0.225, 0), Vector3(0.45, 0.03, 0.42), Models.fin(Color("#8f2a5d")))
-	b.block(box, Vector3(0, -0.1, 0), Vector3(0.442, 0.06, 0.412), Models.fin(CREAM))
-	var cream := Models.fin(CREAM)
-	for side: float in [-1.0, 1.0]:
-		b.pipe([chest * Vector3(side * 0.1, 0.47, 0.1), chest * Vector3(side * 0.1, 0.5, 0.0), chest * Vector3(side * 0.11, 0.34, -0.135), chest * Vector3(side * 0.13, 0.12, -0.12)], 0.017, Models.fin(INK), 5)
-		_mark(b, box * Transform3D(Basis(Vector3.UP, side * PI * 0.5), Vector3(side * 0.217, 0.06, 0)), cream)
-	_mark(b, box * Transform3D(Basis.IDENTITY, Vector3(0, 0.06, 0.202)), cream)
+	RiderModels._dome(b, top * Transform3D(Basis.IDENTITY, Vector3(0, 0.215, 0.004)), Models.fin(CREAM))
+	# The big food box on his back: magenta, a cream band and a dark lid.
+	var box := chest * Transform3D(Basis(Vector3.RIGHT, 0.1), Vector3(0, 0.34, 0.36))
+	b.block(box, Vector3.ZERO, Vector3(0.5, 0.48, 0.44), jacket)
+	b.block(box, Vector3(0, 0.255, 0), Vector3(0.53, 0.05, 0.47), Models.fin(Color("#8f2a5d")))
+	b.block(box, Vector3(0, -0.02, 0), Vector3(0.52, 0.13, 0.46), Models.fin(CREAM))
 	return b.s
-
-
-## The mark on a face looking along local +z.
-static func _mark(b: Body, xf: Transform3D, f: Array) -> void:
-	for i in 10:
-		var a := TAU * i / 10.0
-		b.block(xf * Transform3D(Basis(Vector3.BACK, a), Vector3(0.05, 0, 0)), Vector3(0.06, 0, 0), Vector3(0.014, 0.042, 0.006), f)
-	for i in 3:
-		b.block(xf, Vector3(-0.1 - 0.012 * i, 0.045 - i * 0.045, 0), Vector3(0.1, 0.016, 0.006), f)
 
 
 # --- the Kukuryźnik ----------------------------------------------------------------------------
@@ -284,22 +265,22 @@ static func _corn(shape: int) -> Models.Shape:
 				var tee := Models.fin(Color("#e8e4d8"))
 				var back := Vector3(0, 1.21, 0.42)
 				RiderModels._legs(b, back, Vector3.ZERO, [Vector3(0.09, 0.395, 0.42), Vector3(-0.06, 0.395, 0.46)], Vector3.FORWARD, legs, shoe)
-				q = RiderModels._torso(b, back, Vector3.ZERO, -2.0, [Vector3(0.33, 1.98, 0.36), Vector3(-0.17, 1.42, 0.12)], tee)
+				q = RiderModels._torso(b, back, Vector3.ZERO, -2.0, [Vector3(0.52, 1.86, 0.36), Vector3(-0.17, 1.42, 0.12)], tee)
 				RiderModels._hair(b, q[1], Models.fin(RiderModels.BROWN))
-				_speaker(b, Vector3(0.35, 2.1, 0.34), speaker)
+				_speaker(b, Vector3(0.54, 2.0, 0.36), speaker)
 		2:
 			# Sitting on the kerb by it, filming.
-			var hips := Vector3(-0.45, 0.17, 0.26)
-			RiderModels._legs(b, hips, Vector3.ZERO, [Vector3(-0.32, 0.11, -0.36), Vector3(-0.58, 0.11, -0.46)], Vector3(0, 1, -0.3), legs, shoe, -0.3)
-			q = RiderModels._torso(b, hips, Vector3.ZERO, -6.0, [Vector3(-0.36, 0.72, -0.18), Vector3(-0.54, 0.7, -0.18)], hoodie)
+			var hips := Vector3(-0.45, 0.17, 0.5)
+			RiderModels._legs(b, hips, Vector3.ZERO, [Vector3(-0.32, 0.11, -0.12), Vector3(-0.58, 0.11, -0.22)], Vector3(0, 1, -0.3), legs, shoe, -0.3)
+			q = RiderModels._torso(b, hips, Vector3.ZERO, -6.0, [Vector3(-0.36, 0.72, 0.06), Vector3(-0.54, 0.7, 0.06)], hoodie)
 			_hood(b, q, hoodie)
-			b.block(Transform3D.IDENTITY, Vector3(-0.45, 0.78, -0.24), Vector3(0.08, 0.16, 0.014), speaker)
+			b.block(Transform3D.IDENTITY, Vector3(-0.45, 0.78, 0.0), Vector3(0.11, 0.19, 0.03), speaker)
 		_:
-			var hips := Vector3(0.6, 0.975, 0.1)
-			RiderModels._legs(b, hips, Vector3.ZERO, [Vector3(0.71, 0.105, 0.13), Vector3(0.49, 0.105, 0.1)], Vector3.FORWARD, legs, shoe)
-			q = RiderModels._torso(b, hips, Vector3.ZERO, 0.0, [Vector3(0.735, 1.585, 0.05), Vector3(0.34, 0.95, -0.12)], hoodie)
+			var hips := Vector3(0.55, 0.975, -0.1)
+			RiderModels._legs(b, hips, Vector3.ZERO, [Vector3(0.66, 0.105, -0.07), Vector3(0.44, 0.105, -0.1)], Vector3.FORWARD, legs, shoe)
+			q = RiderModels._torso(b, hips, Vector3.ZERO, 0.0, [Vector3(0.7, 1.52, -0.27), Vector3(0.27, 1.2, -0.42)], hoodie)
 			_hood(b, q, hoodie)
-			b.block(Transform3D.IDENTITY, Vector3(0.745, 1.63, 0.06), Vector3(0.016, 0.14, 0.07), speaker)
+			b.block(Transform3D.IDENTITY, Vector3(0.71, 1.64, -0.17), Vector3(0.035, 0.17, 0.09), speaker)
 	return b.s
 
 
@@ -307,31 +288,25 @@ static func _corn(shape: int) -> Models.Shape:
 static func _hood(b: Body, q: Array, f: Array) -> void:
 	var top: Transform3D = q[1]
 	RiderModels._hair(b, top, Models.fin(RiderModels.BROWN))
-	b.ball(top * Transform3D(Basis(Vector3.RIGHT, 0.5), Vector3(0, 0.205, 0.036)), Vector3(0.116, 0.142, 0.13), 14, f, -50.0, 90.0)
-	b.turned((q[0] as Transform3D) * Transform3D(Basis.IDENTITY, Vector3(0, 0.43, 0.015)), [[0.0, 0.1, 0.09], [0.03, 0.135, 0.12], [0.09, 0.105, 0.1], [0.12, 0.07, 0.07]], 12, f)
+	b.prism(top * Transform3D(Basis(Vector3.RIGHT, 0.22), Vector3(0, 0.18, 0.04)), [[-0.16, 0.0, 0.0], [-0.16, 0.09, 0.08, 0.01], [0.0, 0.112, 0.11], [0.1, 0.105, 0.115], [0.16, 0.055, 0.07], [0.16, 0.0, 0.0]], f, 0.3)
 
 
 static func _speaker(b: Body, at: Vector3, f: Array) -> void:
-	b.turned(Transform3D(Basis(Vector3.BACK, -PI * 0.5), at + Vector3(-0.09, 0, 0)), [[0.0, 0.0, 0.0], [0.004, 0.045, 0.045], [0.02, 0.055, 0.055], [0.16, 0.055, 0.055], [0.176, 0.045, 0.045], [0.18, 0.0, 0.0]], 12, f)
+	b.turned(Transform3D(Basis(Vector3.BACK, -PI * 0.5), at), [[-0.13, 0.0, 0.0], [-0.13, 0.075, 0.075], [0.13, 0.075, 0.075], [0.13, 0.0, 0.0]], 6, f)
 
 
 ## The scooter: a wide deck on fat tyres, the glowing strip under it, the lamp on the stem.
 static func _fat_scooter(b: Body) -> void:
 	var metal := Models.fin(METAL)
 	var id := Transform3D.IDENTITY
-	MotoModels._wheel(b, Vector3(0, 0.19, -0.52), 0.19, 0.15, METAL, 5)
-	MotoModels._wheel(b, Vector3(0, 0.19, 0.56), 0.19, 0.15, METAL, 5)
-	b.block(id, Vector3(0, 0.25, 0.03), Vector3(0.24, 0.07, 0.72), Models.fin(Color("#2a2c30")))
-	b.block(id, Vector3(0, 0.288, 0.03), Vector3(0.2, 0.008, 0.66), Models.fin(INK))
-	b.block(id, Vector3(0, 0.2, 0.03), Vector3(0.25, 0.028, 0.7), Models.fin(Color("#3df0ff"), Models.LIT_SIGN))
-	for x: float in [-0.095, 0.095]:
-		b.tube(Vector3(x, 0.24, 0.34), Vector3(x, 0.19, 0.56), 0.02, metal, 6)
-		b.pipe([Vector3(x, 0.19, -0.52), Vector3(x, 0.38, -0.5), Vector3(0, 0.44, -0.49)], 0.018, metal, 6)
-	b.tube(Vector3(0, 0.25, -0.3), Vector3(0, 0.46, -0.48), 0.032, metal, 8)
-	b.tube(Vector3(0, 0.42, -0.5), Vector3(0, 1.2, -0.44), 0.026, metal, 8)
-	b.tube(Vector3(-0.3, 1.21, -0.44), Vector3(0.3, 1.21, -0.44), 0.015, metal, 7)
-	for x: float in [-0.25, 0.25]:
-		b.tube(Vector3(x - 0.055, 1.21, -0.44), Vector3(x + 0.055, 1.21, -0.44), 0.021, Models.fin(INK), 7)
-	b.ball(Transform3D(Basis.IDENTITY, Vector3(0, 1.03, -0.49)), Vector3(0.05, 0.05, 0.05), 10, metal)
-	b.ball(Transform3D(Basis.IDENTITY, Vector3(0, 1.03, -0.515)), Vector3(0.04, 0.04, 0.035), 10, Models.fin(Color("#fff4d6"), Models.LIT_SIGN))
-	b.ball(Transform3D(Basis(Vector3.RIGHT, -0.3), Vector3(0, 0.2, 0.56)), Vector3(0.09, 0.215, 0.23), 12, Models.fin(Color("#2a2c30")), 45.0, 90.0)
+	for z: float in [-0.52, 0.56]:
+		RiderModels._drum(b, Vector3(0, 0.19, z), 0.19, 0.075, Models.fin(Models.TYRE))
+		RiderModels._drum(b, Vector3(0, 0.19, z), 0.09, 0.085, Models.fin(Color("#8c939c")))
+	b.block(id, Vector3(0, 0.27, 0.03), Vector3(0.26, 0.08, 0.74), Models.fin(Color("#2a2c30")))
+	b.block(id, Vector3(0, 0.2, 0.03), Vector3(0.28, 0.05, 0.7), Models.fin(Color("#3df0ff"), Models.LIT_SIGN))
+	b.tube(Vector3(0, 0.27, -0.3), Vector3(0, 0.46, -0.48), 0.045, metal)
+	b.tube(Vector3(0, 0.36, -0.5), Vector3(0, 1.2, -0.44), 0.036, metal)
+	b.tube(Vector3(-0.3, 1.21, -0.44), Vector3(0.3, 1.21, -0.44), 0.026, metal)
+	for x: float in [-0.09, 0.09]:
+		b.tube(Vector3(x, 0.19, -0.52), Vector3(x * 0.4, 0.46, -0.5), 0.026, metal)
+	b.block(id, Vector3(0, 1.02, -0.5), Vector3(0.1, 0.1, 0.06), Models.fin(Color("#fff4d6"), Models.LIT_SIGN))

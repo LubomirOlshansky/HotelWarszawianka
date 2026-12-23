@@ -338,12 +338,12 @@ static func _rider(b: Body, kind: int) -> void:
 		var ankle := foot * mirror
 		var knee := RiderModels._joint(hip, ankle, RiderModels.THIGH, RiderModels.SHIN, Vector3(s * 0.12, 0.6, -1.0))
 		RiderModels._leg(b, hip, knee, ankle, trousers, trousers, 1.14)
-		RiderModels._shoe(b, ankle, 0.0 if kind != SCIGACZ else 0.35, boots, boots, boots)
-		var sh := chest * Vector3(s * 0.18, 0.45, 0.0)
+		RiderModels._shoe(b, ankle, 0.0 if kind != SCIGACZ else 0.35, boots)
+		var sh := chest * Vector3(s * 0.24, 0.43, 0.0)
 		var el := RiderModels._joint(sh, hand * mirror, RiderModels.UPPER, RiderModels.FORE, Vector3(s * 0.7, -0.7, 0.3))
 		RiderModels._arm(b, sh, el, hand * mirror, coat, 0.98, coat, gloves, 1.18)
-	b.turned(pelvis, [[-0.09, 0.05, 0.06], [-0.06, 0.145, 0.125], [0.0, 0.165, 0.126], [0.05, 0.12, 0.09]], 12, trousers)
-	b.turned(chest, RiderModels._trunk(0.53, 1.14, -0.07), 14, coat)
+	RiderModels._pelvis(b, pelvis, trousers)
+	b.prism(chest, RiderModels._trunk(0.53, 1.14, -0.07), coat, 0.3)
 	if kind == SKUTER:
 		# The coat's skirts over the thighs.
 		b.turned(chest, [[-0.17, 0.17, 0.16, -0.05], [-0.168, 0.2, 0.18, -0.05], [0.0, 0.178, 0.14, -0.01], [0.04, 0.1, 0.08]], 14, coat)
@@ -399,8 +399,8 @@ static func rider_mesh(poses: Array) -> ArrayMesh:
 			var bend := (pose[i][0] as Vector3) - hip.lerp(ankle, 0.25)
 			var knee := RiderModels._joint(hip, ankle, RiderModels.THIGH, RiderModels.SHIN, bend + Vector3(s * 0.02, 0.0, -0.06))
 			RiderModels._leg(b, hip, knee, ankle, jeans, jeans, 1.14)
-			RiderModels._shoe(b, ankle, -1.3 if flat else 0.0, boots, boots, boots)
-			var sh := torso + Vector3(s * 0.19, 0.19, 0.0)
+			RiderModels._shoe(b, ankle, -1.3 if flat else 0.0, boots)
+			var sh := torso + Vector3(s * 0.24, 0.17, 0.0)
 			var upper: Vector3 = pose[9 + i * 2][0]
 			var fore: Vector3 = pose[10 + i * 2][0]
 			# The elbow is where the two boxes meet, the hand as far past the forearm's middle.
@@ -409,10 +409,10 @@ static func rider_mesh(poses: Array) -> ArrayMesh:
 			var wr := el + (mid + (fore - mid) * 2.0 - el).normalized() * RiderModels.FORE
 			RiderModels._arm(b, sh, el, wr, clothes, 0.98, clothes, boots, 1.18)
 		var hips := Transform3D(Basis.IDENTITY, Vector3.ZERO)
-		b.turned(hips, [[-0.1, 0.05, 0.06], [-0.07, 0.145, 0.125], [0.0, 0.165, 0.126], [0.05, 0.12, 0.09]], 12, jeans)
+		RiderModels._pelvis(b, hips, jeans)
 		var neck := torso + Vector3(0, 0.27, (face.z - torso.z) * 0.6)
 		var spine := Body.along(Vector3.ZERO, neck)
-		b.turned(spine, RiderModels._trunk(neck.length(), 1.14, -0.05), 14, clothes)
+		b.prism(spine, RiderModels._trunk(neck.length(), 1.14, -0.05), clothes, 0.3)
 		var head := Transform3D(Basis.IDENTITY, neck)
 		RiderModels._head(b, head, Models.fin(RiderModels.SKIN))
 		_open_helmet(b, RiderModels.skull(head), Models.fin(HELMET), true)
