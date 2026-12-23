@@ -137,7 +137,7 @@ func _check_meshes(digest: PackedStringArray) -> void:
 		var m: ArrayMesh = row[1]
 		if m.get_surface_count() != 1:
 			problems.append("%s: %d surfaces (want 1)" % [row[0], m.get_surface_count()])
-		tris += (m.surface_get_arrays(0)[Mesh.ARRAY_VERTEX] as PackedVector3Array).size() / 3
+		tris += EvTow.Models.arrays_triangles(m.surface_get_arrays(0))
 	var box := EvTow.car_mesh().get_aabb()
 	var want := EvTow.SIZE
 	if box.size.x > want.x + 0.05 or box.size.z > want.z + 0.1 or box.size.y > want.y + 0.05 or box.position.y < -0.01:
