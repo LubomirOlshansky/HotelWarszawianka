@@ -1,19 +1,21 @@
 extends Node3D
 ## The garage loop (2026-10-31; docs/DEMO.md 6.2's 10:00 beat and 6.3 "Progression", checklist
-## F4): "Warsztat u Mirka", a tuning workshop on Grzybowska in Wola (an invented business on a
+## F4): "Warsztat u Mirka", a tuning workshop on Emilii Plater in Śródmieście (an invented business on a
 ## real street; Mirek is an invented type). It moved from Brzeska in Praga, 3 km from the start, to
 ## Twarda on 2026-11-22 (F: "капец далеко"), and on 2026-11-24 off the street into a building of
 ## its own on the empty plot on Grzybowska's south side by Q22 (F: "a real garage, lit up, supercars
 ## and stripped cars beside it; drive up, press a button, buy upgrades; always on the map"). The
-## building is the landmark site `warsztat_mirka` (landmarks/mirek.gd). The złoty buy paint jobs,
+## building is the landmark site `warsztat_mirka` (landmarks/mirek.gd). On 2026-12-22 it moved to the empty
+## plot on Emilii Plater between InterContinental and the Warsaw Financial Center (F: "it stands among the
+## houses, hard to find; there is an empty lot in the centre"), with a bay to drive into. The złoty buy paint jobs,
 ## cars and parts; the eggs found open a gold paint.
-##  - **The place**: the forecourt in front of the open door (SPOT, off the carriageway, so waiting
-##    there never blocks traffic), a diamond on the minimap and the full map from the very start
+##  - **The place**: the lift platform in the drive-in bay (SPOT, 36 m off the carriageway), a diamond on the minimap and the full map from the very start
 ##    (F: "always on the map"). The first earnings still bring the toast that says where
 ##    (`open_rule`, the guide's garage beat: `is_shown`).
 ##  - **The way in** (F 2026-11-24): roll onto the forecourt (within RING of SPOT, under STOP_SPEED
 ##    m/s, no job, race, rescue or chase on, not flying) and a side card asks: WJEŻDŻAM / NIE TERAZ
-##    (Enter on a keyboard is the first). WJEŻDŻAM opens the card (garage_card.gd): the game pauses
+##    (Enter on a keyboard is the first). When the card closes the platform has turned the car round, nose
+##    to the street (`turn_out`). WJEŻDŻAM opens the card (garage_card.gd): the game pauses
 ##    under it like the settings card. The paints, their prices, Mirek's line; buy one (the wallet
 ##    pays), or switch to one owned (free). NIE TERAZ: the question waits until the car has left.
 ##  - **The paints** (PAINTS): factory red (free, the default), six more for 50-150 zł (beta prices,
@@ -42,21 +44,18 @@ const GarageCard := preload("res://scripts/garage_card.gd")
 const Upgrades := preload("res://scripts/upgrades.gd")
 const Lines := preload("res://scripts/quest_lines.gd")
 
-## The workshop's forecourt (map metres): the middle of the apron in front of the open door, in
-## mirek.gd's frame (WM_O, WM_A) at u -6, v 14 (checked by check_garage.gd), ~14 m off Grzybowska's
-## eastbound carriageway: ~820 m from the guided start, ~230 m north-west of the old ring on Twarda.
-const SPOT := Vector2(-1730.0, -238.3)
-## Which way the door looks into the workshop from the forecourt (mirek.gd's v axis): the car
+## The lift platform in the drive-in bay (map metres), mirek.gd's WM_PAD in its frame (WM_O, WM_A), checked
+## by check_garage.gd: 41 m off the middle of Emilii Plater's southbound carriageway, ~590 m from the guided start.
+const SPOT := Vector2(-1484.1, 127.1)
+## The way in from the street (mirek.gd's v axis): the car
 ## --garage puts there faces it.
-const FACE := Vector2(0.5018, 0.8650)
+const FACE := Vector2(-0.9459, 0.3245)
 const NAME := ["Warsztat u Mirka", "Mirek's garage"]
-const STREET := "Grzybowska"
-## The district on the card under the name (garage_card.gd).
-const DISTRICT := "Wola"
+const STREET := "Emilii Plater"
 const GARAGE_COLOUR := Color("#5aa0ff")
 ## Roll onto the forecourt (within RING m of SPOT) under this speed (m/s) and the card asks; leave
 ## COOL m for it to ask again.
-const RING := 8.0
+const RING := 5.0
 const STOP_SPEED := 2.5
 const COOL := 20.0
 const CHECK_EVERY := 0.25
@@ -64,7 +63,7 @@ const CHECK_EVERY := 0.25
 ## the camera's sides, so within MARK_NEAR m a blue circle with a low wall of light (beacon.gd)
 ## stand on the forecourt while nothing else is on; MARK_R is the circle's radius.
 const MARK_NEAR := 260.0
-const MARK_R := 5.0
+const MARK_R := 3.5
 ## Egg cards found that open the gold paint (DEMO 6.3: collectibles unlock a gold paint).
 const GOLD_EGGS := 5
 const DEFAULT := "red"
@@ -384,7 +383,7 @@ func choose_item(id: String) -> String:
 					wallet.car = id
 				"nitro":
 					wallet.nitro = true
-				"look":
+				"look", "gear":
 					wallet.tune[id] = 1
 				"part":
 					wallet.tune[id] = Upgrades.level(wallet.tune, id) + 1
@@ -413,7 +412,7 @@ func apply_car() -> void:
 	var st := Upgrades.stats(str(wallet.car), wallet.tune, bool(wallet.nitro))
 	if car.has_method("set_feel"):
 		car.feel = car.FEEL_PLAIN.merged(Upgrades.feel(str(wallet.car)), true)
-	car.set_tuning(float(st["top_mult"]), float(st["pull"]), float(st["grip"]), float(st["high"]))
+	car.set_tuning(float(st["top_mult"]), float(st["pull"]), float(st["grip"]), float(st["high"]), float(st["turn"]))
 	car.nitro_owned = bool(wallet.nitro)
 	if str(wallet.car) != car.model:
 		car.set_model(str(wallet.car))
@@ -437,8 +436,8 @@ func preset_upgrades(what: String) -> void:
 		wallet.car = what
 	if what in ["all", "nitro"]:
 		wallet.nitro = true
-	if what == "all":
-		wallet.tune = {"tyres": 3, "engine": 3}
+	if what == "all" or Upgrades.kind(what) in ["look", "gear"]:  # --upgrades=seat|bag|wing|neon
+		wallet.tune = {"tyres": 3, "engine": 3} if what == "all" else {what: 1}
 	apply_car()
 	print("garage: --upgrades=%s" % what)
 
@@ -467,8 +466,8 @@ func _refresh(quiet := false) -> void:
 	if on and not quiet and not force and not call_tells and hud != null and can_buy() and not bool(wallet.keep.get("garage_told", false)):
 		wallet.keep["garage_told"] = true
 		wallet.save()
-		hud.toast("Warsztat u Mirka otwarty: Grzybowska, ten z neonem. Lakier i tuning za złotówki.",
-				"Mirek's garage is open: on Grzybowska, the one with the neon. Paint and tuning for złoty.")
+		hud.toast("Warsztat u Mirka otwarty: Emilii Plater, wieża pełna aut. Lakier i tuning za złotówki.",
+				"Mirek's garage is open: on Emilii Plater, the tower full of cars. Paint and tuning for złoty.")
 		if log_on:
 			print("garage: shown (the first earnings)")
 
@@ -610,12 +609,25 @@ func open_card(start_tab := "paint", how := "garage") -> void:
 	opened.emit()
 
 
+## The platform turns the car round while Mirek's screen is up, so the player drives straight out (the bay
+## has one way in). Only a car standing on it: a run may open the card elsewhere (--garage, checks).
+func turn_out() -> void:
+	if car == null or not car.has_method("relocate") or at == Vector3.INF:
+		return
+	var p: Vector3 = car.global_position
+	if Vector2(p.x - at.x, p.z - at.z).length() > RING + 1.0:
+		return
+	# The car's front is -Z.
+	car.relocate(Transform3D(Basis(Vector3.UP, atan2(FACE.x, FACE.y)), Vector3(at.x, p.y, at.z)))
+
+
 func close_card() -> void:
 	if not _open:
 		return
 	_open = false
 	if mode == "garage":
 		_cool = true
+		turn_out()
 	if card != null and card.is_open():
 		card.close()
 	if log_on:

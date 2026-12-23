@@ -66,6 +66,8 @@ shot needs something it can't do, add it to clip.sh instead of writing a render 
   "governor: view back in (65 m)" and the take showed a dark sky instead of the stadium.
 - **Judge the written PNG or MP4, never the live window.** The first seconds on screen are the skip
   (loading), and actors placed at launch (the promo heli, trams) may not be in frame yet.
+- **Rain in a shot**: add `--film-rain` to `--weather=rain --wet-hold=0.45,1` (Max only). The game's
+  own rain is flat streaks on the picture, the same from every angle; the filming rain has real drops.
 - **Look at a middle frame before encoding** (clip.sh's sheet does this): rain keeps every frame
   different, so a wrong view passes the md5 freeze guard.
 - **Re-bake before a `--prebuilt` shot after any map change** (bake_sectors.py, then bake_city.gd),

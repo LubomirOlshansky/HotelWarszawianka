@@ -15,7 +15,7 @@ extends Control
 ## -> after buying the item picked) in place of the paints; the same action button buys it.
 ## F 2026-11-24: MOJE AUTO (mode "mine", from the full map) is the player's own garage: only what is
 ## owned shows (the cars bought and the paints owned, `mine_shows`), and nothing is sold there; the
-## parts, the nitro and the cars not yet bought are at Mirek's on Grzybowska.
+## parts, the nitro and the cars not yet bought are at Mirek's on Emilii Plater.
 ## F 2026-11-24 ("redo the workshop's interface by our design system, stylish, everything reads
 ## well and it is clear what to press"): four tabs, AUTA (the cars), TUNING (engine, tyres, nitro),
 ## LAKIER (the paints) and STYL (the GT wing and the underglow: upgrades.gd LOOKS), the chosen tab
@@ -51,7 +51,7 @@ const PAD := 16.0
 ## The tabs: id, words [pl, en], the shop ids on it (the paints on "paint"), tiles across.
 const TABS := [
 	{"id": "cars", "words": ["AUTA", "CARS"], "across": 5, "tile_h": 50.0},
-	{"id": "tune", "words": ["TUNING", "TUNING"], "across": 3},
+	{"id": "tune", "words": ["TUNING", "TUNING"], "across": 3, "tile_h": 50.0},
 	{"id": "paint", "words": ["LAKIER", "PAINT"], "across": 5},
 	{"id": "style", "words": ["STYL", "STYLE"], "across": 2},
 ]
@@ -161,7 +161,7 @@ func _build() -> void:
 	_car_name.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
 	names.add_child(_car_name)
 	_title_en = hud._label(UiKit.T_FINE, hud.SUB)
-	_title_en.text = "%s, %s" % [garage.STREET, garage.DISTRICT]
+	_title_en.text = garage.STREET
 	names.add_child(_title_en)
 	_title_en.visible = false  # G1: the stage's back wall says where; the panel keeps its height
 	_badge = hud._label(hud.T_TITLE, CLASS_COLOURS[0])
@@ -468,11 +468,17 @@ func _item(id: String, width: float) -> Button:
 	pips.name = "pips"
 	pips.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	pips.visible = Upgrades.kind(id) == "part"
-	box.add_child(pips)
+	# The level and the price share a line: three lines touch the edge of TUNING's low tile.
+	var under := HBoxContainer.new()
+	under.alignment = BoxContainer.ALIGNMENT_CENTER
+	under.add_theme_constant_override("separation", roundi(6.0 * pt))
+	under.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	box.add_child(under)
+	under.add_child(pips)
 	var state: Label = hud._label(UiKit.T_FINE, hud.SUB)
 	state.name = "price"
 	state.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	box.add_child(state)
+	under.add_child(state)
 	b.pressed.connect(func() -> void: pick_item(id))
 	(_pages[t] as GridContainer).add_child(b)
 	return b
@@ -516,7 +522,7 @@ func pick_item(id: String) -> void:
 	tab = tab_of(id)
 	if stage != null:
 		stage.focus("engine" if id == "engine" else ("tyres" if id == "tyres" else ("nitro" if id == "nitro" else "")))
-	if Upgrades.kind(id) == "look":
+	if Upgrades.kind(id) in ["look", "gear"]:
 		_say(id)
 	elif garage.item_rule_now(id) == "locked":
 		_say(id + "_locked")
@@ -581,7 +587,7 @@ func _on_action() -> void:
 		if r == "buy":
 			var maxed: bool = Upgrades.kind(picked_item) == "part" \
 					and Upgrades.level(garage.wallet.tune, picked_item) >= Upgrades.MAX_LEVEL
-			if Upgrades.kind(picked_item) == "look":
+			if Upgrades.kind(picked_item) in ["look", "gear"]:
 				_say(picked_item + "_buy")
 			else:
 				_say(picked_item if picked_item == "nitro" or Upgrades.kind(picked_item) == "car" else ("max" if maxed else "part"))
@@ -728,7 +734,7 @@ static func mine_shows(kind: String, rule: String) -> bool:
 ## (only reached by a paint picked before the card filtered them, kept as the guard).
 func _mine_gate(rule: String) -> void:
 	if garage.mode == "mine" and rule in ["buy", "short"]:
-		_set_action("KUP U MIRKA · GRZYBOWSKA", "Buy it at Mirek's on Grzybowska", false)
+		_set_action("KUP U MIRKA · EMILII PLATER", "Buy it at Mirek's on Emilii Plater", false)
 
 
 ## G1: the stage wears the paint picked (or the car picked on AUTA) and the looks owned (and the
@@ -814,6 +820,8 @@ func _refresh_parts() -> void:
 		"owned":
 			if Upgrades.kind(picked_item) == "look":
 				_set_action("NA AUCIE", "%s is on the car" % name_en, false)
+			elif Upgrades.kind(picked_item) == "gear":
+				_set_action("MASZ: %s" % name_pl.to_upper(), "Owned: %s" % name_en, false)
 			else:
 				_set_action("MASZ: NITRO", "Owned: the NITRO disc is by the pedals", false)
 		"max":
