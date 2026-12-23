@@ -391,8 +391,10 @@ func _build_gaulle_lawn() -> void:
 	var mm := MultiMesh.new()
 	mm.transform_format = MultiMesh.TRANSFORM_3D
 	mm.use_custom_data = true
-	mm.mesh = Models.traffic_mesh(1)
+	Models.InstanceBuffers.prepare(mm)
+	mm.mesh = Models.traffic_mesh(1, false)
 	mm.instance_count = INNER_TAXIS
+	Models.InstanceBuffers.whiten(mm)
 	var paints := [Color("#f2f2ee"), Color("#1c1d20"), Color("#24324a")]
 	for i in INNER_TAXIS:
 		var paint: Color = paints[i % paints.size()]

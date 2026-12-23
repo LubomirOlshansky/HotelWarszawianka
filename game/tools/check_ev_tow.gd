@@ -41,6 +41,7 @@ const QuestBook := preload("res://scripts/quest_book.gd")
 const Main := preload("res://scripts/main.gd")
 const Beacon := preload("res://scripts/beacon.gd")
 const Fakes := preload("res://tools/fakes.gd")
+const Models := preload("res://scripts/models.gd")
 const BUBBLE := 90
 ## The story chapter's card words (dialogue.json ev_tow tags story_*): a card, not a bubble.
 const CARD_LINE := 320
@@ -137,7 +138,18 @@ func _check_meshes(digest: PackedStringArray) -> void:
 		var m: ArrayMesh = row[1]
 		if m.get_surface_count() != 1:
 			problems.append("%s: %d surfaces (want 1)" % [row[0], m.get_surface_count()])
-		tris += (m.surface_get_arrays(0)[Mesh.ARRAY_VERTEX] as PackedVector3Array).size() / 3
+		var arrays := m.surface_get_arrays(0)
+		tris += (arrays[Mesh.ARRAY_VERTEX] as PackedVector3Array).size() / 3
+		var parts := {}
+		for uv: Vector2 in arrays[Mesh.ARRAY_TEX_UV]:
+			parts[uv.x] = true
+		var want_parts := [Models.FIXED]
+		if row[0] == "car":
+			want_parts.append(Models.TAIL_LAMP)
+		elif row[0] == "hazards":
+			want_parts = [Models.LIT_SIGN]
+		if parts.size() != want_parts.size() or not parts.has_all(want_parts):
+			problems.append("%s: tow mesh lost its fixed colours or authored lamp roles" % row[0])
 	var box := EvTow.car_mesh().get_aabb()
 	var want := EvTow.SIZE
 	if box.size.x > want.x + 0.05 or box.size.z > want.z + 0.1 or box.size.y > want.y + 0.05 or box.position.y < -0.01:
