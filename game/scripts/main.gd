@@ -5241,7 +5241,7 @@ func _on_setting(key: String, value: Variant, batch := false) -> void:
 			var night: String = Grades.DEV_NIGHT[clampi(int(value), 0, Grades.DEV_NIGHT.size() - 1)]
 			tod.set_grade(night if night != "" else Grades.SETTING[settings.grade])
 		"snow_road": weather.snow = 1.0 if int(value) == 1 else 0.0  # DEV „Śnieg na drodze" (F 2026-12-11), session only
-		"feel_speed", "feel_turn", "feel_nitro", "feel_trial":  # DEV „Strojenie jazdy" (the driving feel rethink PR 1) and „Czucie jazdy" (13 Dec), session only
+		"feel_speed", "feel_turn", "feel_nitro", "feel_trial", "feel_snow":  # DEV „Strojenie jazdy" (the driving feel rethink PR 1), „Czucie jazdy" (13 Dec) and „Zima: poślizg" (22 Dec), session only
 			if not FeelTune.pick(car, key, int(value), activities):
 				hud.settings_panel.sync(_settings_state())
 		"angle", "dev_pitch":  # F 2026-11-07 (Obraz) and 2026-12-03 (DEV's test slider): the angle; past the last step, top-down
