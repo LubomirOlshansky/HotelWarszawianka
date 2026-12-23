@@ -1119,6 +1119,8 @@ static func make_video_rigs(flags: Object, map: Node3D, world: Node3D, m: Node,
 	var reel: PackedStringArray = flags.reel
 	if reel.size() >= 1 and reel[0] == "saski":
 		preload("res://scripts/promo_reel.gd").make(reel, map, world, m)
+	elif reel.size() >= 1 and reel[0] == "night":
+		preload("res://scripts/promo_reel_night.gd").make(reel, map, world, m)
 	elif reel.size() >= 1 and reel[0] == "pawilon":
 		preload("res://scripts/promo_reel_pawilon.gd").make(reel, map, world, m)
 	elif reel.size() >= 1 and reel[0] == "play":

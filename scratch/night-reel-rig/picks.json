@@ -1,0 +1,164 @@
+[
+ {
+  "file": "00-opener-bridge-Narodowy",
+  "take": "t201",
+  "path": "prebuilt",
+  "note": "F 22 Dec: car on the bridge, stadium behind; real lens (cam.fov/back/up)"
+ },
+ {
+  "file": "07-bridge",
+  "take": "t007",
+  "path": "prebuilt",
+  "note": "exact"
+ },
+ {
+  "file": "14-Powisle",
+  "take": "t014",
+  "path": "prebuilt",
+  "note": "exact"
+ },
+ {
+  "file": "15-LUSTERKO-SOWA",
+  "take": "t015",
+  "path": "prebuilt",
+  "note": "exact"
+ },
+ {
+  "file": "27-palm",
+  "take": "t027",
+  "path": "prebuilt",
+  "note": "exact"
+ },
+ {
+  "file": "31-Nowy-Swiat",
+  "take": "t031",
+  "path": "prebuilt",
+  "note": "exact"
+ },
+ {
+  "file": "43-Marszalkowska",
+  "take": "t043",
+  "path": "prebuilt",
+  "note": "exact"
+ },
+ {
+  "file": "45-Marszalkowska",
+  "take": "t045",
+  "path": "prebuilt",
+  "note": "exact"
+ },
+ {
+  "file": "46-MDM",
+  "take": "t046",
+  "path": "runtime + AW_MDM_ONLY=1",
+  "note": "exact; the same camera as rough V1 slots 10-11, so one clip; no BYDLO/XIAOMY"
+ },
+ {
+  "file": "70-Pod-Gigantami",
+  "take": "t156",
+  "path": "prebuilt",
+  "note": "F: other angles, the car must be visible"
+ },
+ {
+  "file": "72-pharmacy",
+  "take": "t072",
+  "path": "prebuilt",
+  "note": "exact"
+ },
+ {
+  "file": "107-police-LUSTERKO",
+  "take": "t107",
+  "path": "prebuilt",
+  "note": "exact"
+ },
+ {
+  "file": "V1-19-Pl3K",
+  "take": "t146",
+  "path": "prebuilt",
+  "note": "exact; rough V1 slot 19"
+ },
+ {
+  "file": "Pl3K-police-stops-taxi",
+  "take": "t168",
+  "path": "prebuilt",
+  "note": "needs crash_scenes patch, AW_SCENE_ANY=1"
+ },
+ {
+  "file": "Zbawiciela-laps-high",
+  "take": "t164",
+  "path": "prebuilt, PR 1650",
+  "note": "2 laps"
+ },
+ {
+  "file": "Zbawiciela-laps-mid",
+  "take": "t165",
+  "path": "prebuilt, PR 1650",
+  "note": "2 laps"
+ },
+ {
+  "file": "Zbawiciela-laps-chase",
+  "take": "t166",
+  "path": "prebuilt, PR 1650",
+  "note": "2 laps"
+ },
+ {
+  "file": "Zbawiciela-laps-close",
+  "take": "t167",
+  "path": "prebuilt, PR 1650",
+  "note": "2 laps"
+ },
+ {
+  "file": "n07-Rotunda",
+  "take": "MAC V1 spec",
+  "path": "",
+  "note": "exact V1 camera, no collision"
+ },
+ {
+  "file": "n17-Zbawiciela-church",
+  "take": "MAC V1 spec",
+  "path": "",
+  "note": "exact V1 camera"
+ },
+ {
+  "file": "n21-Pl3K-high",
+  "take": "MAC V1 spec",
+  "path": "",
+  "note": "exact V1 camera"
+ },
+ {
+  "file": "n31-Stadium",
+  "take": "MAC V1 spec",
+  "path": "",
+  "note": "exact V1 camera"
+ },
+ {
+  "file": "089-Krakowskie",
+  "take": "t157",
+  "path": "prebuilt",
+  "note": "same view as #089, checked"
+ },
+ {
+  "file": "n05-Cedet",
+  "take": "t200",
+  "path": "fresh bake (new neon)",
+  "note": "F 22 Dec: building in front, car visible; cam.free_pitch"
+ },
+ {
+  "file": "27-palm-ambulance",
+  "take": "t202",
+  "path": "prebuilt",
+  "note": "replaces t163 (its ambulance was never visible); camera of 27-palm, own ambulance (`pass`), --no-traffic"
+ },
+ {
+  "file": "Zbawiciela-laps-behind-car",
+  "take": "t203",
+  "path": "as the other laps",
+  "note": "car never hidden"
+ },
+ {
+  "file": "Zbawiciela-laps-from-the-middle",
+  "take": "t204",
+  "path": "as the other laps",
+  "note": "car never hidden"
+ }
+]

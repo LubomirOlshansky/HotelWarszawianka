@@ -1,0 +1,109 @@
+diff --git a/game/scripts/crash_scenes.gd b/game/scripts/crash_scenes.gd
+index 26fde17e..ee491c22 100644
+--- a/game/scripts/crash_scenes.gd
++++ b/game/scripts/crash_scenes.gd
+@@ -873,9 +873,14 @@ func _spot_at(p: Vector2) -> Dictionary:
+ 	for dx in [-1, 0, 1]:
+ 		for dz in [-1, 0, 1]:
+ 			for e in graph.grid.get(LaneGraph.cell_key(p + Vector2(dx, dz) * LaneGraph.CELL), PackedInt32Array()):
+-				if not fits(graph, e):
++				# REEL-LOCAL (F 21 Dec, the Pl. 3 Krzyży taxi stop): AW_SCENE_ANY lets a shot's scene sit on
++				# any short, single-lane street edge too.
++				var any := OS.get_environment("AW_SCENE_ANY") != "" and graph.e_tn[e] < 0 and graph.e_bridge[e] == 0 \
++						and graph.e_s1[e] - graph.e_s0[e] >= SPAN + 6.0
++				if not fits(graph, e) and not any:
+ 					continue
+-				var s := clampf(graph.project(e, p) - SPAN * 0.5, graph.e_s0[e] + END_ROOM, graph.e_s1[e] - END_ROOM - SPAN)
++				var room := 3.0 if any else END_ROOM
++				var s := clampf(graph.project(e, p) - SPAN * 0.5, graph.e_s0[e] + room, graph.e_s1[e] - room - SPAN)
+ 				var dd := graph.point_at(e, s + SPAN * 0.5, graph.lane_offset(e, graph.e_lanes[e] - 1)).distance_to(p)
+ 				if dd < best_d:
+ 					best_d = dd
+diff --git a/game/scripts/eggs.gd b/game/scripts/eggs.gd
+index 0fb16ce5..22112dfb 100644
+--- a/game/scripts/eggs.gd
++++ b/game/scripts/eggs.gd
+@@ -969,7 +969,7 @@ func _build_billboards(data: Dictionary, palm: Vector3) -> void:
+ 	var places: Array = []
+ 	if spots.has("pigeons"):
+ 		places.append([by_start.get("UWAGA:"), spots["pigeons"], Color("#f2c12e"), Color("#1d1b19"), 14.0])
+-	if palm != Vector3.INF:
++	if palm != Vector3.INF and OS.get_environment("AW_NO_PALM_SIGN") == "":  # reel-local: F 17 Dec palm without the sign
+ 		# Off the roundabout, looking at it.
+ 		places.append([by_start.get("PALMA"), palm, Color("#ff4fd8"), Color("#fbf7ee"), 34.0])
+ 	# The kebab stand nearest the Patelnia (loop MW-2: the one at -782,418 left the map's data, so
+diff --git a/game/scripts/landmarks/srodmiescie.gd b/game/scripts/landmarks/srodmiescie.gd
+index 60388ccd..79608e73 100644
+--- a/game/scripts/landmarks/srodmiescie.gd
++++ b/game/scripts/landmarks/srodmiescie.gd
+@@ -262,6 +262,8 @@ func _build_mdm(site: Dictionary) -> void:
+ 	if blocks.has(Vector2(-515.9, 1169.6)):
+ 		_mdm_block("piekna_north", PackedVector2Array(MDM_PIEKNA_NORTH), 29.4, MDM_SLATE)
+ 	for s: Array in MDM_SIGNS:
++		if OS.get_environment("AW_MDM_ONLY") != "" and String(s[0]) in ["BYDŁO", "XIAOMY"]:  # reel-local: F 20 Dec, only MDM
++			continue
+ 		var at: Vector2 = s[1]
+ 		var d: Vector2 = s[2]
+ 		var k: float = float(s[4]) / Neon.length_of(s[0])
+diff --git a/game/scripts/models.gd b/game/scripts/models.gd
+index f5de9bc4..5b6a4200 100644
+--- a/game/scripts/models.gd
++++ b/game/scripts/models.gd
+@@ -388,6 +388,8 @@ static func material() -> ShaderMaterial:
+ 	if _material == null:
+ 		_material = ShaderMaterial.new()
+ 		_material.shader = load("res://shaders/actor.gdshader")
++		if OS.get_environment("AW_MUTE_PEOPLE") != "":  # REEL-LOCAL (F 21 Dec)
++			_material.set_shader_parameter("people_mute", float(OS.get_environment("AW_MUTE_PEOPLE")))
+ 	return _material
+ 
+ 
+diff --git a/game/scripts/promo_mode.gd b/game/scripts/promo_mode.gd
+index 722564ef..1d4f8900 100644
+--- a/game/scripts/promo_mode.gd
++++ b/game/scripts/promo_mode.gd
+@@ -977,6 +977,8 @@ static func make_video_rigs(flags: Object, map: Node3D, world: Node3D, m: Node,
+ 	var reel: PackedStringArray = flags.reel
+ 	if reel.size() >= 1 and reel[0] == "saski":
+ 		preload("res://scripts/promo_reel.gd").make(reel, map, world, m)
++	elif reel.size() >= 1 and reel[0] == "night":
++		preload("res://scripts/promo_reel_night.gd").make(reel, map, world, m)
+ 	elif reel.size() >= 1 and reel[0] == "pawilon":
+ 		preload("res://scripts/promo_reel_pawilon.gd").make(reel, map, world, m)
+ 	elif graph != null and flags.has_method("is_powisle_reel") and flags.is_powisle_reel():
+diff --git a/game/shaders/actor.gdshader b/game/shaders/actor.gdshader
+index 06c8f83b..d55ed002 100644
+--- a/game/shaders/actor.gdshader
++++ b/game/shaders/actor.gdshader
+@@ -48,6 +48,7 @@ varying float blink;
+ varying vec3 siren;
+ varying float fixed_part;
+ varying vec3 world_n;
++uniform float people_mute = 0.0;  // REEL-LOCAL (F 21 Dec): muted clothes/umbrellas on non-family paint
+ 
+ const vec3 TROUSERS[4] = vec3[](vec3(0.18, 0.22, 0.33), vec3(0.12, 0.12, 0.13), vec3(0.42, 0.40, 0.37), vec3(0.55, 0.45, 0.32));
+ 
+@@ -92,6 +93,10 @@ void vertex() {
+ 	siren = vec3(0.0);
+ 	if (part == 0) {
+ 		c *= srgb_to_linear(INSTANCE_CUSTOM.rgb);
++		if (UV.x < 15.5 && people_mute > 0.0) {
++			float pl = dot(c, vec3(0.2126, 0.7152, 0.0722));
++			c = mix(c, vec3(pl), people_mute) * (1.0 - 0.3 * people_mute);
++		}
+ 	} else if (part == 2) {
+ 		c = srgb_to_linear(TROUSERS[int(clamp(fract(INSTANCE_CUSTOM.a) * 4.0, 0.0, 3.0))]);
+ 	} else if (part == 3) {
+diff --git a/game/shaders/post.gdshader b/game/shaders/post.gdshader
+index 212fff85..2c257bc7 100644
+--- a/game/shaders/post.gdshader
++++ b/game/shaders/post.gdshader
+@@ -336,7 +336,7 @@ void fragment() {
+ 		// Rain: a grey veil by day, and three layers of falling streaks (far: short,
+ 		// slow, many; near: long, fast, few), drifting with the view.
+ 		col = mix(col, vec3(luma) * 0.92 + 0.02, 0.18 * rain * daylight);
+-		vec2 f = FRAGCOORD.xy;
++		vec2 f = FRAGCOORD.xy * 0.5;  // REEL-LOCAL: 2x streaks
+ 		float s = rain_layer(f + rain_shift * 0.35, vec2(5.0, 34.0), 220.0, 5.0, 0.18, 0.55 * rain * rain_density, 1.0) * 0.45
+ 				+ rain_layer(f + rain_shift * 0.6, vec2(7.0, 48.0), 320.0, 8.0, 0.2, 0.5 * rain * rain_density, 7.0) * 0.7
+ 				+ rain_layer(f + rain_shift, vec2(11.0, 70.0), 460.0, 13.0, 0.22, 0.4 * rain * rain_density, 13.0);

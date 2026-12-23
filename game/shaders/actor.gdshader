@@ -59,6 +59,7 @@ varying float blink;
 varying flat vec3 siren;
 varying float fixed_part;
 varying vec3 world_n;
+uniform float people_mute = 0.0;  // REEL-LOCAL (F 21 Dec): muted clothes/umbrellas on non-family paint
 
 // Courier vans (models.gd _van_livery; fleet_looks.gd dress_material() sets these): the bands'
 // and names' colours per livery, and the names drawn in the pixel font, one row each.
@@ -164,6 +165,10 @@ void vertex() {
 	siren = vec3(0.0);
 	if (part == 0) {
 		c *= srgb_to_linear(paint);
+		if (UV.x < 15.5 && people_mute > 0.0) {
+			float pl = dot(c, vec3(0.2126, 0.7152, 0.0722));
+			c = mix(c, vec3(pl), people_mute) * (1.0 - 0.3 * people_mute);
+		}
 	} else if (part == 2) {
 		c = srgb_to_linear(TROUSERS[int(clamp(fract(INSTANCE_CUSTOM.a) * 4.0, 0.0, 3.0))]);
 	} else if (part == 3 && !road_lights_off) {

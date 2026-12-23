@@ -244,7 +244,7 @@ func _throw(part: String, last: Dictionary, now: Dictionary, vel: Vector3, size:
 			var p := at + right * side * float(size["track"]) + face * (float(size["front"]) if front > 0.5 else -float(size["rear"]))
 			var pool := pool_at(p.x, p.z, wet)
 			# The film on a wet road is never even: the spray comes and goes along the street.
-			var film := 0.12 + 0.22 * (0.5 + 0.5 * sin(p.x * 0.61 + p.z * 0.37) * sin(p.z * 0.83 - p.x * 0.29 + 1.0))
+			var film := 0.34 + 0.30 * (0.5 + 0.5 * sin(p.x * 0.61 + p.z * 0.37) * sin(p.z * 0.83 - p.x * 0.29 + 1.0))
 			var strong := share * lerpf(film * wet, 1.0, pool)
 			if part == "m" and front > 0.5:
 				strong = share * pool * 0.8  # only the sheet a puddle gives

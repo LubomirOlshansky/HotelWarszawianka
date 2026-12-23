@@ -456,6 +456,8 @@ static func material() -> ShaderMaterial:
 	if _material == null:
 		_material = ShaderMaterial.new()
 		_material.shader = load("res://shaders/actor.gdshader")
+		if OS.get_environment("AW_MUTE_PEOPLE") != "":  # REEL-LOCAL (F 21 Dec)
+			_material.set_shader_parameter("people_mute", float(OS.get_environment("AW_MUTE_PEOPLE")))
 		FleetLooks.dress_material(_material)
 	return _material
 

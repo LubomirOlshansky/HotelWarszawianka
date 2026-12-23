@@ -973,7 +973,7 @@ func _build_billboards(data: Dictionary, palm: Vector3) -> void:
 	var places: Array = []
 	if spots.has("pigeons"):
 		places.append([by_start.get("UWAGA:"), spots["pigeons"], Color("#f2c12e"), Color("#1d1b19"), 14.0])
-	if palm != Vector3.INF:
+	if palm != Vector3.INF and OS.get_environment("AW_NO_PALM_SIGN") == "":  # reel-local: F 17 Dec palm without the sign
 		# Off the roundabout, looking at it.
 		places.append([by_start.get("PALMA"), palm, Color("#ff4fd8"), Color("#fbf7ee"), 34.0])
 	# The kebab stand nearest the Patelnia (loop MW-2: the one at -782,418 left the map's data, so
