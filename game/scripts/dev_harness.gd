@@ -495,7 +495,7 @@ func _put_lorry(traffic: Traffic, at: Vector2) -> void:
 		_lorry_spots.sort_custom(func(a: Array, b: Array) -> bool: return a[0] < b[0])
 		if _lorry_spots.is_empty():
 			push_error("lorry here: no lorry road within %.0f m" % LORRY_NEAR.y)
-			m.flags.lorry_here = false
+			_lorry_next = INF
 			return
 	var spot: Array = _lorry_spots[0]
 	var p := g.point_at(spot[1], spot[3], g.lane_offset(spot[1], spot[2]))
