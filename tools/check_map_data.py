@@ -152,7 +152,9 @@ from check_furniture import verify_map as verify_furniture_map
 # The car park beside Młotek (2026-12-22, tools/mlotek_carpark.py + road_objects.json mlotek_carpark):
 # 73 parked cars where the map had none (parked 21744 -> 22036), 10 surfaces (1624 -> 1634), 79 lines
 # (row mouths' dashes, blue bays, kerbs: markings 13227 -> 13306), 5 lamps for 2 (lamps 11572 -> 11578).
-EXPECTED = {"trees3d": 309030, "pois": 7552, "trees3d_crown": 51505, "parked": 22036,
+# The Praga bank at Most Świętokrzyski (2026-12-22, tools/praga_beach.py): 126 trees and 96 bushes between
+# the scan's crowns (trees3d 309030 -> 310362, trees3d_crown 51505 -> 51727).
+EXPECTED = {"trees3d": 310362, "pois": 7552, "trees3d_crown": 51727, "parked": 22036,
             "surfaces": 1634, "markings": 13306, "symbols": 3838, "lamps": 11578,
             "tram_xings": 116, "tram_noses": 34, "kerbs": 9500}
 # Street furniture pilot (2026-12-21): 44 supports and heads, 36 mapped rows suppressed,
@@ -313,6 +315,7 @@ def main() -> int:
     bridge_light_pools(data, report)
     roof_parts_check(data, report)
     deska_check(data, report)
+    praga_beach_check(data, report)
     carpark = mlotek_carpark.check(data)
     report("FAIL" if carpark else "OK", "mlotek car park",
            carpark or "cars, lamps, posts and ground as laid out, no car in an aisle or another car")
@@ -615,6 +618,14 @@ def deska_check(data, report):
     import deska_ground
     problem = deska_ground.check(data)
     report("FAIL" if problem else "OK", "deska garden", problem or "lawn, yard, walk, hedges, thujas and cars in place")
+
+
+def praga_beach_check(data, report):
+    """The Praga bank at Most Świętokrzyski (tools/praga_beach.py): applied once, no tree on a way."""
+    sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+    import praga_beach
+    problem = praga_beach.check(data)
+    report("FAIL" if problem else "OK", "praga beach", problem or "beach, wood floors, trees and bushes in place")
 
 
 def roof_parts_check(data, report):
