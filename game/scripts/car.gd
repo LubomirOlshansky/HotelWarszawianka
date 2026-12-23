@@ -183,6 +183,8 @@ var model := "hatch"
 ## drawn only when owned: +1 draw call then, none otherwise).
 var wing := false
 var neon := false
+## The load on the roof (upgrades.gd ROOFS id, "" none): in the body's one mesh too (roof_loads.gd).
+var roof := ""
 const NEON_COLOUR := Color("#5fd4ff")  # ui_kit.gd NEON_CYAN, the brand's
 var _neon_pad: MeshInstance3D
 ## The coffee run (coffee_run.gd): the player swaps the car for a ROWERILO bike at a dock. On the
@@ -1965,7 +1967,7 @@ func set_model(id: String) -> void:
 		_apply_lights()
 	if _body != null and _body.get_child_count() >= 3:
 		var m := Models.player_meshes(Models.fin(paint, Models.HERO, paint_glow),
-				Models.fin(stripe, Models.HERO, stripe_glow), _kind(), wing)
+				Models.fin(stripe, Models.HERO, stripe_glow), _kind(), wing, Models.rich_road, roof)
 		(_body.get_child(0) as MeshInstance3D).mesh = m[0]
 		(_body.get_child(1) as MeshInstance3D).mesh = m[1]
 		(_body.get_child(2) as MeshInstance3D).mesh = m[2]
@@ -2001,9 +2003,10 @@ func _kind() -> String:
 
 
 ## F 2026-11-24: the looks bought at Mirek's: the GT wing (the body made again once) and the underglow.
-func set_looks(has_wing: bool, has_neon: bool) -> void:
-	if has_wing != wing:
+func set_looks(has_wing: bool, has_neon: bool, on_roof := "") -> void:
+	if has_wing != wing or on_roof != roof:
 		wing = has_wing
+		roof = on_roof
 		set_model(model)
 	neon = has_neon
 	if neon and _neon_pad == null:
@@ -2409,7 +2412,7 @@ func _make_body() -> Node3D:
 	# The garage loop: the paint and the stripes are the car's (`set_paint`).
 	var root := Node3D.new()
 	var meshes := Models.player_meshes(Models.fin(paint, Models.HERO, paint_glow),
-			Models.fin(stripe, Models.HERO, stripe_glow), _kind(), wing)
+			Models.fin(stripe, Models.HERO, stripe_glow), _kind(), wing, Models.rich_road, roof)
 	_part(root, meshes[0], Models.material(), true)
 	_body_mesh = root.get_child(0) as MeshInstance3D
 	var lamp := StandardMaterial3D.new()
@@ -2455,7 +2458,7 @@ func set_paint(body: Color, stripes: Color, body_glow := HERO_PAINT, stripes_glo
 	stripe_glow = stripes_glow
 	if _body_mesh != null:
 		_body_mesh.mesh = Models.player_meshes(Models.fin(paint, Models.HERO, paint_glow),
-				Models.fin(stripe, Models.HERO, stripe_glow), _kind(), wing)[0]
+				Models.fin(stripe, Models.HERO, stripe_glow), _kind(), wing, Models.rich_road, roof)[0]
 		if _body != null:
 			_fit_spoiler(_body)
 			_fit_film()

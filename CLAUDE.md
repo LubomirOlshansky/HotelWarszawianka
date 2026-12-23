@@ -79,9 +79,9 @@ itself. Say which model each delegation used.
   When you do need the CI result, use one foreground wait of up to ~9.5 min and post only on a change.
 - **Merge your own PR** once `gate` is green on the PR's head sha (the run for that exact commit,
   not an older one). Merge main into the PR only for a real conflict.
-- **Releases** (F, 2026-12-21; docs/build-train.md): no fixed times and no automatic releases. F says
-  when; then the build is cut from main's newest reviewed commit, and what is not merged goes into
-  the next one. After the cut only S1 fixes, cherry-picked onto the release branch. `tools/release.sh` needs CI
+- **Releases** (F, 2026-12-21 and 23; skill `release`, docs/build-train.md): no fixed times and no automatic
+  releases. F says when; then a release branch is cut from main and tested, main never freezes, and what
+  is not merged goes into the next build. After the cut only S1 fixes, merged to main and cherry-picked. `tools/release.sh` needs CI
   evidence on the exact commit (`tools/release_evidence.py`). Something red on main gets an owner
   within a day (the daily red check, `tools/ci_health.py`).
 - **Audit GO** (the audit thread) is needed only when the PR touches map data or bakes, shaders,

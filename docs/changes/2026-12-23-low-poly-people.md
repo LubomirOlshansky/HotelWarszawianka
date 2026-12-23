@@ -17,7 +17,7 @@ draw them, from High up (`tiers.gd` `fine_people`). Same place, High, day, 39 wa
 | scripts | 12.2 ms | 13.1 ms (noise: 12.9 and 12.7 in the run before) |
 | game loop, median | 2.69 ms | 2.82 ms |
 
-Only a phone can show the triangles' cost: an A56 reading of the two runs is owed before the build; over
+Only a phone can show the triangles' cost: an A56 reading against main decides whether it goes into build 23; over
 +0.25 ms `fine_people` moves up to Ultra. The figures are worked out on a worker thread (240 ms of work in
 the cloud) and reach the renderer one a frame (under 0.8 ms each).
 Close-ups: `xvfb-run -a godot --path game --resolution 2400x1000 --script res://tools/film_riders_sheet.gd -- --out=DIR`
