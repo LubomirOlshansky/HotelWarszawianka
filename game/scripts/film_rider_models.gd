@@ -321,7 +321,7 @@ static func _look(colour: Color, bit: int, with := true, part := Models.FIXED) -
 static func _leg(b: Body, hip: Vector3, knee: Vector3, ankle: Vector3, thigh: Array, calf: Array, fat := 1.0) -> void:
 	fat *= 1.12
 	var l := hip.distance_to(knee)
-	b.turned(Body.along(hip, knee), [[-0.06, 0.05 * fat, 0.055 * fat], [0.02, 0.082 * fat, 0.09 * fat], [l * 0.45, 0.075 * fat, 0.082 * fat],
+	b.turned(Body.along(hip, knee), [[-0.03, 0.05 * fat, 0.055 * fat], [0.05, 0.08 * fat, 0.086 * fat], [l * 0.45, 0.075 * fat, 0.082 * fat],
 			[l * 0.85, 0.054 * fat, 0.06 * fat], [l + 0.015, 0.05 * fat, 0.055 * fat], [l + 0.05, 0.0, 0.0]], 9, thigh)
 	l = knee.distance_to(ankle)
 	b.turned(Body.along(knee, ankle), [[-0.04, 0.0, 0.0], [-0.01, 0.045 * fat, 0.05 * fat], [l * 0.3, 0.054 * fat, 0.062 * fat, 0.014],
@@ -343,7 +343,12 @@ static func _arm(b: Body, sh: Vector3, el: Vector3, wr: Vector3, sleeve: Array, 
 	fat *= 1.12
 	var l := sh.distance_to(el)
 	var xf := Body.along(sh, el)
-	b.turned(xf, [[-0.055, 0.0, 0.0], [-0.03, 0.045 * fat, 0.045 * fat], [0.02, 0.06 * fat, 0.06 * fat], [l * share, 0.056 * fat, 0.056 * fat], [l * share + 0.003, 0.03, 0.03]], 8, sleeve)
+	var cuff := 0.056 if share < 0.9 else 0.047
+	b.turned(xf, [[-0.055, 0.0, 0.0], [-0.03, 0.045 * fat, 0.045 * fat], [0.02, 0.06 * fat, 0.06 * fat], [l * share, cuff * fat, cuff * fat], [l * share + 0.003, 0.03, 0.03]], 8, sleeve)
+	if share > 0.9:
+		# A long sleeve goes on to the wrist.
+		var fl := el.distance_to(wr)
+		b.turned(Body.along(el, wr), [[-0.055, 0.0, 0.0], [-0.03, 0.042 * fat, 0.042 * fat], [0.02, 0.05 * fat, 0.05 * fat], [fl * 0.92, 0.037 * fat, 0.037 * fat], [fl * 0.92 + 0.003, 0.02, 0.02]], 8, sleeve)
 	b.turned(xf, [[l * share * 0.8, 0.043 * fat, 0.045 * fat], [l * 0.6, 0.043 * fat, 0.045 * fat], [l, 0.036 * fat, 0.037 * fat], [l + 0.034, 0.0, 0.0]], 8, skin)
 	l = el.distance_to(wr)
 	xf = Body.along(el, wr)
@@ -387,7 +392,7 @@ static func _shades(b: Body, xf: Transform3D, f: Array) -> void:
 
 ## Trunk rings from the hips (y 0) to the neck (y `l`), `fat` times as deep.
 static func _trunk(l: float, fat := 1.0, hem := -0.04) -> Array:
-	return [[hem, 0.13, 0.09], [hem + 0.004, 0.196, 0.15 * fat], [0.08, 0.158, 0.117 * fat], [l * 0.38, 0.14, 0.1 * fat], [l * 0.65, 0.172, 0.118 * fat, -0.006],
+	return [[hem - 0.02, 0.15, 0.12], [hem - 0.016, 0.204, 0.162 * fat], [0.08, 0.158, 0.117 * fat], [l * 0.38, 0.14, 0.1 * fat], [l * 0.65, 0.172, 0.118 * fat, -0.006],
 			[l * 0.85, 0.188, 0.11 * fat, 0.0], [l * 0.94, 0.158, 0.09, 0.002], [l, 0.078, 0.07, 0.0], [l + 0.004, 0.04, 0.04]]
 
 
@@ -396,7 +401,7 @@ static func _trunk(l: float, fat := 1.0, hem := -0.04) -> Array:
 ## The leg through the stride at 0, 1/4, 1/2, 3/4: thigh forward, knee bent, foot pitched down (degrees).
 const STRIDE := [[33.0, 16.0, -8.0], [-10.0, 22.0, 14.0], [-20.0, 82.0, 38.0], [36.0, 92.0, 12.0]]
 ## The hips' height at those moments: low as a foot lands, up in the air between.
-const HIPS := [0.885, 0.925, 0.885, 0.925]
+const HIPS := [0.96, 1.0, 0.96, 1.0]
 
 
 static func _runner(b: Body, k: int) -> void:
@@ -417,7 +422,7 @@ static func _runner(b: Body, k: int) -> void:
 		_leg(b, hip, knee, ankle, skin, _look(SKIN, Run.TIGHTS, false))
 		# Tights to the ankle, or loose shorts to the middle of the thigh.
 		_leg(b, hip, knee, ankle, _look(INK, Run.TIGHTS), _look(INK, Run.TIGHTS), 1.06)
-		b.turned(Body.along(hip, knee), [[-0.06, 0.05, 0.07], [-0.02, 0.098, 0.115], [0.1, 0.108, 0.12], [0.2, 0.112, 0.124], [0.202, 0.07, 0.08]], 9, Models.fin(INK))
+		b.turned(Body.along(hip, knee), [[-0.03, 0.05, 0.06], [0.03, 0.096, 0.104], [0.1, 0.108, 0.12], [0.2, 0.112, 0.124], [0.202, 0.07, 0.08]], 9, Models.fin(INK))
 		_shoe(b, ankle, deg_to_rad(q[2]) - kn * 0.75, Models.fin(Color("#ff5a3c")), Models.fin(WHITE), Models.fin(WHITE))
 		# The arm swings against its own leg, the elbow bent square.
 		var sw := deg_to_rad(-14.0 - 38.0 * cos(phase + (0.0 if side > 0.0 else PI)))
@@ -488,7 +493,7 @@ static func _pedalling(b: Body, hips: Transform3D, bb: Vector3, k: int, thigh: A
 		var knee := _joint(hip, ankle, THIGH, SHIN, Vector3(side * 0.06, 0.2, -1.0))
 		_leg(b, hip, knee, ankle, thigh, calf, fat)
 		if not cuff.is_empty():
-			b.turned(Body.along(hip, knee), [[-0.07, 0.06, 0.08], [-0.02, 0.1, 0.112], [0.15, 0.096, 0.104], [0.29, 0.078, 0.084], [0.292, 0.05, 0.05]], 9, cuff)
+			b.turned(Body.along(hip, knee), [[-0.03, 0.05, 0.06], [0.04, 0.094, 0.1], [0.15, 0.096, 0.104], [0.29, 0.078, 0.084], [0.292, 0.05, 0.05]], 9, cuff)
 		_shoe(b, ankle, pitch, shoe, sole, sock)
 
 
@@ -535,9 +540,9 @@ static func _roadie(b: Body, k: int) -> void:
 	var chest := Transform3D(Basis(Vector3.RIGHT, deg_to_rad(-50.0)), Vector3(0, 1.015, 0.235))
 	_pedalling(b, hips, bb, k, skin, skin, 1.0, Models.fin(WHITE), carbon, Models.fin(WHITE), carbon)
 	b.turned(hips, [[-0.09, 0.05, 0.06], [-0.06, 0.125, 0.105], [0.03, 0.155, 0.12], [0.1, 0.13, 0.09]], 12, carbon)
-	b.turned(chest, _trunk(0.52, 1.0, -0.02), 14, paint)
+	b.turned(chest, _trunk(0.52, 0.94, -0.01), 14, paint)
 	# The jersey's pale band and the three pockets low on the back.
-	b.turned(chest, [[0.295, 0.13, 0.09], [0.3, 0.163, 0.116], [0.35, 0.177, 0.124, -0.006], [0.355, 0.14, 0.1]], 14, Models.fin(WHITE))
+	b.turned(chest, [[0.295, 0.13, 0.09], [0.3, 0.172, 0.126], [0.35, 0.187, 0.134, -0.006], [0.355, 0.14, 0.1]], 14, Models.fin(WHITE))
 	b.turned(chest * Transform3D(Basis.IDENTITY, Vector3(0, 0.03, 0.094)), [[0.0, 0.08, 0.02], [0.01, 0.11, 0.036], [0.1, 0.108, 0.036], [0.105, 0.09, 0.02]], 9, paint)
 	for side: float in [-1.0, 1.0]:
 		var sh := chest * Vector3(side * 0.17, 0.455, -0.01)
@@ -616,8 +621,10 @@ static func _city(b: Body, k: int) -> void:
 	b.tube(bb + Vector3(-0.03, 0, 0.06), Vector3(-0.17, 0.0, 0.2), 0.011, _look(STEEL, City.PARKED), 5)
 	_saddle(b, seat + Vector3(0, 0.025, 0), dark, 1.35)
 	b.ball(Transform3D(Basis.IDENTITY, Vector3(0, 0.86, -0.46)), Vector3(0.035, 0.035, 0.04), 8, steel)
-	b.block(Transform3D(Basis.IDENTITY, Vector3(0, 0.7, 0.87)), Vector3.ZERO, Vector3(0.08, 0.04, 0.025), Models.fin(Color("#c43228")))
+	b.block(Transform3D(Basis.IDENTITY, Vector3(0, 0.71, 0.835)), Vector3.ZERO, Vector3(0.08, 0.04, 0.025), Models.fin(Color("#c43228")))
 	_basket(b, Vector3(0, 0.98, -0.6), _look(Color("#777c82"), City.STEP))
+	for x: float in [-0.08, 0.08]:
+		b.tube(Vector3(x, 0.94, -0.48), Vector3(x * 0.4, 0.88, -0.37), 0.009, _look(STEEL, City.STEP), 5)
 	_cargo(b, bb, low, turn)
 	# The rider sits up, elbows soft.
 	var hips := Transform3D(Basis(Vector3.RIGHT, deg_to_rad(-4.0)), Vector3(0, 0.985, 0.25))
@@ -712,6 +719,7 @@ static func _roller(b: Body, k: int) -> void:
 	b.tube(Vector3(0, 0.12, -0.53), Vector3(0, 1.12, -0.42), 0.022, Models.fin(Color("#3f454c")))
 	b.tube(Vector3(-0.24, 1.12, -0.42), Vector3(0.24, 1.12, -0.42), 0.014, dark)
 	b.block(id, Vector3(0, 0.24, 0.5), Vector3(0.06, 0.012, 0.2), dark)
+	b.tube(Vector3(0, 0.16, 0.36), Vector3(0, 0.24, 0.42), 0.014, dark, 5)
 	b.block(id, Vector3(0, 0.96, -0.465), Vector3(0.05, 0.05, 0.03), Models.fin(WHITE))
 	var dip := 0.012 * cos(a)
 	_upright(b, Vector3(0, 1.075 + dip, 0.06), Vector3.ZERO, -7.0, [Vector3(0.055, 0.285, -0.06), Vector3(-0.055, 0.285, 0.26)],
@@ -724,7 +732,7 @@ static func _roller(b: Body, k: int) -> void:
 		var side := 1.0 if i == 0 else -1.0
 		var q := a + (0.0 if i == 0 else PI)
 		var push := 0.5 + 0.5 * cos(q)
-		feet.append(Vector3(side * (0.07 + 0.2 * push), 0.185 + 0.05 * (0.5 - 0.5 * sin(q)), -0.12 + 0.42 * push))
+		feet.append(Vector3(side * (0.07 + 0.2 * push), 0.185 + 0.05 * maxf(-sin(q), 0.0), -0.12 + 0.42 * push))
 		hands.append(Vector3(side * 0.3 - 0.12 * cos(q) * side, 0.96, -0.12 + 0.34 * -cos(q)))
 	_upright(b, Vector3(-0.05 * cos(a), 0.9, 0.12), Vector3(0, 0.12 * cos(a), 0), -30.0, feet, hands, Vector3(0, 0, -1), INK, Color("#e8e4da"), false)
 	for f: Vector3 in feet:
@@ -741,6 +749,7 @@ static func _roller(b: Body, k: int) -> void:
 	b.block(id, Vector3(0, 0.105, 0), Vector3(0.21, 0.016, 0.6), Models.fin(Color("#b5793c")))
 	for sgn: float in [-1.0, 1.0]:
 		b.block(Transform3D(Basis(Vector3.RIGHT, sgn * -0.35), Vector3(0, 0.128, sgn * 0.355)), Vector3.ZERO, Vector3(0.2, 0.016, 0.14), Models.fin(Color("#b5793c")))
+		b.block(id, Vector3(0, 0.075, sgn * 0.21), Vector3(0.06, 0.055, 0.07), steel)
 		b.tube(Vector3(-0.09, 0.05, sgn * 0.21), Vector3(0.09, 0.05, sgn * 0.21), 0.012, steel)
 		for x: float in [-0.09, 0.09]:
 			b.tube(Vector3(x - 0.018, 0.03, sgn * 0.21), Vector3(x + 0.018, 0.03, sgn * 0.21), 0.03, Models.fin(WHITE), 8)
