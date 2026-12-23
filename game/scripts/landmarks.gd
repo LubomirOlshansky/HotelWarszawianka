@@ -255,6 +255,10 @@ const INFO := {
 		"Kamienny dom i pracownia architekta na skraju skarpy.",
 		"The architect’s stone home and studio on the escarpment."],
 	"targowa74": ["Dawna Dyrekcja Kolei", "Gmach dawnej Dyrekcji Okręgowej Kolei Państwowych (1928–30), z doryckim portykiem od Targowej.", "The former State Railways district directorate (1928–30), its Doric portico facing Targowa."],
+	"dobra55": ["Dobra 55 (UW)", "Gmach Wydziału Neofilologii i Lingwistyki Stosowanej Uniwersytetu Warszawskiego naprzeciwko BUW-u.", "The University of Warsaw’s Faculty of Modern Languages opposite the university library."],
+	"nowowiejska": ["XIV LO im. Staszica i Internat", "Gmach XIV Liceum im. Stanisława Staszica i internat przy Nowowiejskiej 37A na Ochocie.", "The XIV LO Stanisław Staszic high school and boarding house complex at Nowowiejska 37A in Ochota."],
+	"kaw": ["Zajezdnia Praga", "Zabytkowa hala postojowa tramwajów z 1925 roku przy ul. Kawęczyńskiej 16A.", "Historic 1925 Praga tram depot hall at Kawęczyńska 16A."],
+	"pwt": ["Pracownia Przewrotu Kopernikańskiego", "Szklano-stalowy budynek badawczy Centrum Nauki Kopernik przy Wybrzeżu Kościuszkowskim 18, z panelami słonecznymi na dachu.", "The Copernicus Science Centre’s glass-and-steel research lab at Wybrzeże Kościuszkowskie 18, with roof solar panels."],
 	"m11": ["Urząd Dzielnicy Praga-Północ", "Jasny gmach urzędu przy Kłopotowskiego 15.", "The pale district offices at Kłopotowskiego 15."],
 	"m12": ["Szkoła Poligraficzna", "Szkoła na Stawkach z zębatym dachem warsztatów.", "The printing school on Stawki, with a sawtooth workshop roof."],
 	"m13": ["Dobra 32", "Grafitowe apartamenty i sąsiedni biurowiec przy Zajęczej.", "Graphite apartments and their office neighbour on Zajęcza."],
@@ -1433,8 +1437,8 @@ const INFO := {
 			"Głos Kryterium Asów na Karowej przez lata. To on nazwał tę ulicę Panią Karową.",
 			"The voice of the Kryterium Asów on Karowa for years. He was the one who named this street Lady Karowa."],
 	"swieto": ["Most Świętokrzyski",
-			"Most wantowy z 2000 roku: jeden pylon, wanty w jednej płaszczyźnie.",
-			"A cable-stayed bridge of 2000: one pylon, its stays in one plane."],
+			"Most wantowy z 2000 roku. Pylon stoi okrakiem nad jezdnią i trzyma 48 want.",
+			"A cable-stayed bridge of 2000. Its pylon stands astride the road and holds 48 stays."],
 	"nowy_swiat15": ["Nowy Świat 15/17",
 			"Kamienica przy rondzie de Gaulle’a. Zielony dach z miedzi i szerokie schody od Alej.",
 			"A corner house by the de Gaulle roundabout, with a green copper roof and wide steps on Aleje Jerozolimskie."],
@@ -2083,16 +2087,21 @@ const PARTS: Array[String] = [
 	"fronts",
 	"jarmark",
 	"karowa",
+	"kaw",
 	"kladka",
+	"mdm",
 	"mirek",
 	"muranow",
 	"niecala",
 	"nowe_miasto",
+	"nowowiejska",
 	"old_town",
 	"plac",
 	"powisle",
 	"powisle2",
 	"powisle3",
+	"dobra55",
+	"pwt",
 	"praga",
 	"praga2",
 	"praga3",
@@ -3068,6 +3077,10 @@ func _find_sites() -> void:
 	_run(&"_find_row_236", [])
 	_run(&"_find_row_237", [])
 	_run(&"_find_targowa74", [])
+	_run(&"_find_dobra55", [])
+	_run(&"_find_nowowiejska37", [])
+	_run(&"_find_kaw", [])
+	_run(&"_find_pwt", [])
 	_run(&"_find_frascati", [])
 	_run(&"_find_padel_blonia", [])
 	_run(&"_find_zoo_brama", [])
@@ -3610,6 +3623,14 @@ func build(surface, near := Rect2(), only := "") -> void:
 				_run(&"_build_m11", [s])
 			"targowa74":
 				_run(&"_build_targowa74", [s])
+			"dobra55":
+				_run(&"_build_dobra55", [s])
+			"nowowiejska":
+				_run(&"_build_nowowiejska", [s])
+			"kaw":
+				_run(&"_build_kaw", [s])
+			"pwt":
+				_run(&"_build_pwt", [s])
 			"m12":
 				_run(&"_build_m12", [s])
 			"m13":
