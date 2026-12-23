@@ -2132,6 +2132,7 @@ const PARTS: Array[String] = [
 	"wola",
 	"wola_offices",
 	"pepeo_tower",
+	"fuel",
 	"works",
 ]
 const PART_DIR := "res://scripts/landmarks/"
@@ -3185,6 +3186,8 @@ func _find_sites() -> void:
 	_run(&"_find_ratuszowa_targowa_west", [])
 	_run(&"_find_bankowy_east", [])
 	_run(&"_find_branicki_ns", [])
+	# Petrol stations (game/data/fuel_stations.json), quiet: after the existing picking IDs.
+	_run(&"_find_fuel", [])
 
 
 # --- building -------------------------------------------------------------------------
@@ -3268,6 +3271,8 @@ func build(surface, near := Rect2(), only := "") -> void:
 		_flood_frac = FLOOD_CREAM
 		built += 1
 		match key:
+			_ when s.has("fuel"):
+				_run(&"_build_fuel", [s])  # every petrol station: its layout is its row of fuel_stations.json
 			"zaglebie_row":
 				_run(&"_build_zaglebie_row", [s])
 			"nowolipie17b":
