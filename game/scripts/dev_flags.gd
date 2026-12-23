@@ -147,6 +147,7 @@ var promo_heli := PackedFloat32Array()
 ## car and camera of promo_reel.gd, START s (6) after the city is up.
 ## --reel=powisle[,START]: Powiśle's 12 s cast and full jazz terrace, START s (0) after the city
 ## is up. Uses F's portrait framing and Fri 13:25 on 2026-12-04 unless the shot flags override them.
+## --reel=still,NAME[,START]: a still-shot reel's cast (still_reel.gd, data/still_reels/NAME.json).
 ## --reel=play,NAME[,TOP]: a mission played on the HUD's own stick and pedals for a gameplay reel
 ## (promo_play.gd: heli, kebab, police).
 ## Empty: none.

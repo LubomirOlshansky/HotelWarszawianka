@@ -26,7 +26,9 @@ One table in the ledger folder, `life.md`. Every cell of the frame (A1 to C5) ge
 
 The posed rig: one file `game/data/still_reels/NAME.json`, format in the header of `game/scripts/still_reel.gd`, Karowa is the example.
 Rough means rough: low quality, 540x960, 6 pictures a second (`--fixed-fps 6`) in the cloud. The log must say `layout OK`: nothing
-overlaps, jumps or pops up in sight. Don't wait for the last house to merge; use the joined local build.
+overlaps, jumps or pops up in sight, and nobody crosses a fence, wall or house (`view` is F's frame; `behind` names what hides an entrance).
+Cars park only in real bays: `clear` takes the map's parked car out, and the log says the bay is free. `--fixed-fps 1 --shots=10,12,..` gives a still a second in a minute.
+Don't wait for the last house to merge; use the joined local build.
 F never gets a rough cloud video as the reel: what he is sent is filmed on the Mac at Max (skill `shoot-video`).
 
 ## 3. Find what is boring
