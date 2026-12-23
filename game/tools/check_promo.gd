@@ -80,6 +80,7 @@ func _run() -> void:
 	_clock()
 	_promo()
 	_video_rigs()
+	_still_reels()
 	_riders_back()
 	await _touches_reach_the_panel()
 	if _fails.is_empty():
@@ -127,6 +128,27 @@ func _video_rigs() -> void:
 	world.free()
 	map.free()
 	m.free()
+
+
+## Every still-shot reel (data/still_reels/*.json): the loop closes, every figure has a place, and no store
+## build carries it. What touches needs the real map (a way over a bridge and one under it): a take prints it.
+func _still_reels() -> void:
+	var dir := "res://data/still_reels/"
+	var files := DirAccess.get_files_at(dir)
+	_expect(not files.is_empty(), "no still reels found in %s" % dir)
+	for file in files:
+		var rig: Node3D = (load("res://scripts/still_reel.gd") as GDScript).new()
+		root.add_child(rig)
+		rig.call("setup", JSON.parse_string(FileAccess.get_file_as_string(dir + file)), null)
+		_expect((rig.call("jumps") as PackedStringArray).is_empty(), "%s: %s" % [file, "; ".join(rig.call("jumps"))])
+		for t: float in [0.0, 5.0, 11.0]:
+			for f: Array in rig.call("figures", t):
+				_expect((f[3] as Transform3D).is_finite(), "%s: %s has no place at %.0f s" % [file, f[0], t])
+		rig.free()
+	var presets := FileAccess.get_file_as_string("res://export_presets.cfg")
+	for line in presets.split("\n"):
+		if line.begins_with("exclude_filter="):
+			_expect("scripts/still_reel.gd" in line and "data/still_reels/*" in line, "an export preset carries the still reels")
 
 
 ## The guide's frame, COPY's --size and the stamp a screenshot carries, read back by promo_shot.py.
