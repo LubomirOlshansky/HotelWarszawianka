@@ -418,7 +418,9 @@ def apply(out):
         c = lot_cars(poly)
         keep += c
         cars += len(c) // 4
-    out["parked"] = keep
+    # Already in place: keep their order, a later pass's cars may stand after them in the list.
+    if sorted(zip(*[iter(keep)] * 4)) != sorted(zip(*[iter(parked)] * 4)):
+        out["parked"] = keep
     lines = 0
     for wid, poly in LOTS.items():
         new_s.append({"k": "parking", "p": [round(c, 2) for q in poly for c in q], "lot": wid})

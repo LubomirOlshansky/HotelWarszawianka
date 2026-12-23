@@ -527,7 +527,7 @@ func _pk_fighter(at: Vector2, fwd: Vector2, y: float, h: float, pose: int) -> vo
 	var head := sh + Vector3.UP * 0.2 * k + (sh - hip).normalized() * 0.05 * k
 	var hp := Vector2(head.x, head.z)
 	_mode = M_STONE
-	_prism(_circle(hp, 0.11 * k, 6), head.y - 0.08 * k, head.y + 0.12 * k, bz.lightened(0.08), none, M_STONE)
+	_prism(_circle(hp, 0.11 * k, 6), head.y - 0.27 * k, head.y + 0.12 * k, bz.lightened(0.08), none, M_STONE)
 	_prism(_circle(hp, 0.16 * k, 6), head.y + 0.08 * k, head.y + 0.2 * k, PK_BRONZE_DARK, PK_BRONZE_DARK, M_STONE, M_STONE)
 	# the arms and what they hold
 	var sl := sh + Vector3(_b.x, 0.0, _b.y) * 0.24 * k

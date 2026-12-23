@@ -122,6 +122,11 @@ def _strip(items):
     return kept, min(at, len(kept))
 
 
+def _rows(flat_list, step):
+    """The rows of a flat list, in an order that does not depend on theirs."""
+    return sorted(tuple(flat_list[i:i + step]) for i in range(0, len(flat_list), step))
+
+
 def _remove_points(flat_list, stride, keys):
     """flat_list without the rows whose first two values match `keys` (rounded to 0.01 m)."""
     want = {(round(k[0], 2), round(k[1], 2)) for k in keys}
@@ -171,6 +176,7 @@ def apply(out):
     crowns = out.get("trees3d_crown", [])
     if len(crowns) * 6 != len(t):
         raise ValueError("deska_ground: trees3d and trees3d_crown are out of step")
+    before, before_crowns = list(t), list(crowns)
     t, gone = _remove_points(t, 6, out.get(TREES_KEY, []))
     for i in reversed(gone):
         del crowns[i]
@@ -181,6 +187,8 @@ def apply(out):
         t.extend([x, z, round(h, 2), 1.35, 0.6, 1])
         crowns.append(100)
         record.append([x, z])
+    if _rows(t, 6) == _rows(before, 6):
+        t, crowns = before, before_crowns   # already planted: a later pass may stand after them in the list
     out["trees3d"] = t
     out["trees3d_crown"] = crowns
     out[TREES_KEY] = record
