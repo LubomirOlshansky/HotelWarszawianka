@@ -1,5 +1,5 @@
 extends Node3D
-## The Młotek light reel's rig (F 2026-12-22), --reel=mlotek[,START[,bare][,mistN][,fromN][,deep|,cold][,two_step|,two_step_drop|,two_step_breath|,dance_NAME]] (bare: the trees without
+## The Młotek light reel's rig (F 2026-12-22), --reel=mlotek[,START[,bare][,mistN][,fromN][,deep|,cold][,two_step|,two_step_drop|,two_step_breath|,dance_NAME[+NAME...]]] (bare: the trees without
 ## leaves; mistN: N % of the mist): a 10 s loop at F's frame (7 s was too quick to follow, F), a mood and not a joke (F), but a play of
 ## light and not a switch (F, after v7). Sound and light are one score (F: an audio-visual performance):
 ## slow post-punk, sixteen beats at 96 BPM, counted here in eighths (STEP). Who plays what:
@@ -18,6 +18,7 @@ extends Node3D
 const Models := preload("res://scripts/models.gd")
 const TramFleet := preload("res://scripts/tram_fleet.gd")
 const MlotekLights := preload("res://scripts/mlotek_lights.gd")
+const Trains := preload("res://scripts/trains.gd")
 const FacadeKit := preload("res://scripts/facade_kit.gd")
 const GLOW_SHADER := preload("res://shaders/promo_glow.gdshader")
 const PromoMist := preload("res://scripts/promo_mist.gd")
@@ -66,7 +67,7 @@ const SCORES := {
 		"cars": [2.0 * BAR, BAR]},
 	# And with one quiet second before it, in which the hill goes out (F's other idea): then every bar's
 	# bass drum brings a part of it back.
-	"two_step_breath": {"length": 8.0, "dark": 0.03, "dark_run": 0.5,
+	"two_step_breath": {"length": 8.0, "train": BREATH + 0.44, "station": BREATH + BAR + 1.345, "dark": 0.03, "dark_run": 0.5,
 		"melody": [[BREATH + 1.345, 0.3], [BREATH + BAR + 1.345, 0.65], [BREATH + 2.0 * BAR + 1.345, 0.9]],
 		"knocks": {Vector2i(12, 5): BREATH + 0.44, Vector2i(14, 3): BREATH + 0.67, Vector2i(16, 10): BREATH + 1.03, Vector2i(15, 14): BREATH + BAR + 0.67},
 		"knocks_smolna": [BREATH + 0.22, BREATH + 0.67, BREATH + 1.25],
@@ -123,8 +124,7 @@ const OFFICE_LIGHT := Color(1.0, 0.80, 0.56, 1.0)
 const SHOP_LIGHT := Color(1.0, 0.86, 0.68, 0.0)
 const SIGN_RED := Color(1.0, 0.04, 0.05, 0.0)
 const SIGN_WHITE := Color(1.0, 0.95, 0.88, 0.0)
-## The tram enters with the light and leaves in the next round's dark: longer than the loop is allowed.
-const TRAM_SPEED := 14.0
+const TRAM_SPEED := 12.0
 ## The bridge towers: one belfry, then the other as the tram comes by, then every light from the foot up.
 ## In two rows of the car park a few cars have their headlights on: when, and each car's x, z and yaw
 ## (rows B and D of tools/mlotek_carpark.py).
@@ -153,7 +153,19 @@ const HEAD := Vector3(100.0, 59.3, 27.0)
 ## The track along Aleje and out on the viaduct (centrum.json trams), with the deck of each leg, and how
 ## far along it the picture's left edge is.
 const TRAM_WAY := [[-51.9, 192.5, 189.1, 111.5, -1], [189.1, 111.5, 472.5, 17.0, 3]]
-const TRAM_EDGE := 222.5
+const TRAM_EDGE := 180.0
+## Two trams a round apart, so that none is ever seen to start or stop being there (F): where one leaves
+## the seam, the one behind it is.
+const TRAMS := 2
+const TRAM_CAR := 14.6
+## The suburban train into Powiśle's tunnel mouth: the far track (centrum.json rails) from the east, its
+## place where it comes into the picture, its speed, and how far on a car is all inside the tunnel.
+const TRAIN_WAY := [Vector2(330.0, -14.0), Vector2(312.0, -4.0), Vector2(295.0, 6.0), Vector2(270.0, 19.0), Vector2(183.0, 67.0), Vector2(171.0, 73.0), Vector2(120.0, 98.5)]
+const TRAIN_EDGE := 146.0
+const TRAIN_SPEED := 15.0
+const TRAIN_IN := 191.0
+const TRAIN_LIGHT := Color(1.0, 0.86, 0.66, 0.0)
+const STATION_LIGHT := Color(1.0, 0.74, 0.34, 0.0)
 
 var _map: Node3D
 var _score: Dictionary = SCORES["post_punk"]
@@ -174,6 +186,10 @@ var _bare := false
 var _mist: ShaderMaterial
 var _mist_amount := MIST
 var _tram: Node3D
+var _train: Node3D
+var _train_panes: MultiMesh
+var _train_way := Curve3D.new()
+var _train_at := INF
 var _length := 10.0
 var _tram_panes: MultiMesh
 var _tram_way := Curve3D.new()
@@ -183,6 +199,8 @@ var _moon := 0.0
 var _night := {}
 ## A dance from a file (promo_dance.gd) instead of a score: its lights, and each one's moves.
 var _dance := {}
+var _dances: Array[Dictionary] = []
+var _dance_plans: Array[Array] = []
 var _dance_items: Array[Dictionary] = []
 var _dance_plan: Array[Array] = []
 ## Where the city, the two rows of cars and the whole head stand in `_dance_items`, after the panes.
@@ -203,13 +221,19 @@ static func make(reel: PackedStringArray, map: Node3D, world: Node3D, m: Node) -
 		elif SCORES.has(word):
 			r._score = SCORES[word]
 			r._length = r._score["length"]
+			r._train_at = r._score.get("train", INF)
 		elif word.begins_with("dance_"):
-			r._dance = PromoDance.read(word.trim_prefix("dance_"))
+			var knocks := {}
+			for dance: String in word.trim_prefix("dance_").split("+"):   # a+b: one round each, to film several in one run
+				r._dances.append(PromoDance.read(dance))
+				knocks.merge(PromoDance.windows(r._dances.back()))
+			r._dance = r._dances[0]
 			r._score = (SCORES["two_step_drop"] as Dictionary).duplicate()
 			r._length = r._dance["length"]
-			r._score["knocks"] = PromoDance.windows(r._dance)
+			r._train_at = r._dance.get("train", INF)
+			r._score["knocks"] = knocks
 			r._score["knocks_smolna"] = []
-			r._score["tram"] = r._dance.get("tram", 0.0)
+			r._score["tram"] = r._dance.get("tram", INF)   # none unless the dance asks for it
 		elif NIGHTS.has(word):
 			r._night = NIGHTS[word]
 		elif word.begins_with("from"):   # from50: begin 5.0 s into the loop, to render it in parts
@@ -233,6 +257,8 @@ func _build() -> void:
 	_table_windows("smolna_10a", list)
 	_table_windows("foksal_city", list)
 	_bridge_towers(list)
+	if not _dance.is_empty() or _score.has("station"):
+		_station(list)
 	var head := Vector3(HEAD.x, g + HEAD.y, HEAD.z)
 	for row: Dictionary in list:
 		var rag := _hash(float(row["flat"]) if row["flat"] < 0 else float(_flats[row["flat"]]["seed"]) * 57.0, 4.0)
@@ -240,6 +266,8 @@ func _build() -> void:
 	_panes = _pane_mesh(self, list)
 	_build_headlights()
 	_build_tram()
+	if _dances.any(func(d: Dictionary) -> bool: return d.has("train")) or is_finite(_train_at):
+		_build_train()
 	_build_mist(g)
 	_head_lamp = OmniLight3D.new()
 	_head_lamp.omni_range = 26.0
@@ -413,6 +441,26 @@ func _bridge_towers(list: Array[Dictionary]) -> void:
 	print("reel: bridge towers %d lights" % rows.size())
 
 
+## Powiśle station's glass hall and the lamps under its eaves (railway.gd `powisle_lights`).
+func _station(list: Array[Dictionary]) -> void:
+	var marks: Object = _map.get("_marks")
+	for site: Dictionary in marks.get("sites"):
+		if site["key"] != "powisle":
+			continue
+		var lights: Dictionary = marks.call("_run", &"powisle_lights", [site])
+		for row: Dictionary in lights["panes"]:
+			if row["face"] == "E":
+				continue
+			var q: PackedVector3Array = row["quad"]
+			var out: Vector3 = row["normal"]
+			var high := minf(q[2].y, q[3].y) - q[0].y
+			if high < 0.2:
+				continue
+			list.append({"who": "station", "at": (q[0] + q[1]) * 0.5 + Vector3.UP * high * 0.5 + out * 0.16, "right": Vector3.UP.cross(out),
+					"w": q[0].distance_to(q[1]) * 0.94, "h": high * 0.96, "flat": -4, "u": 0.0, "du": 1.0, "gain": 1.15, "lamp": STATION_LIGHT, "on": float(_score.get("station", 0.0))})
+		return
+
+
 ## The two rows' headlights: a spot at each lamp and a pool on the asphalt in front.
 func _build_headlights() -> void:
 	for row: Array in CARS:
@@ -496,21 +544,60 @@ func _build_tram() -> void:
 			_tram_way.add_point(Vector3(p.x, _map.deck_height(leg[4], p.x, p.y) + 0.1, p.y))
 	_tram = Node3D.new()
 	add_child(_tram)
+	var pair := TramFleet.meshes(TramFleet.Kind.PAIR_NEW)
+	var cars: Array[Mesh] = []
+	for k in TRAMS * pair.size():
+		cars.append(pair[k % pair.size()])
+	_tram_panes = _cars(_tram, cars, 7, 1.7, Vector2(1.45, 0.95), Vector2(1.27, 2.05), Color(1.0, 0.80, 0.52, 0.0))
+
+
+## A train of the city line (trains.gd), lit by the rig: into Powiśle's tunnel mouth.
+func _build_train() -> void:
+	for p: Vector2 in TRAIN_WAY:
+		_train_way.add_point(Vector3(p.x, _map.deck_height(-1, clampf(p.x, 180.0, 330.0), p.y if p.x > 180.0 else 68.5) + 0.15, p.y))
+	_train = Node3D.new()
+	add_child(_train)
+	var kind: Dictionary = Trains.KINDS[1]
+	var cars: Array[Mesh] = [Trains.car_mesh(kind, 0), Trains.car_mesh(kind, 1), Trains.car_mesh(kind, 0, true)]
+	_train_panes = _cars(_train, cars, 8, 2.0, Vector2(1.7, 0.95), Vector2(1.50, 2.35), TRAIN_LIGHT)
+
+
+## Cars and their lit windows: `n` a side, `step` apart, each `size`, at `at` (from the middle, over the rail).
+func _cars(parent: Node3D, meshes: Array[Mesh], n: int, step: float, size: Vector2, at: Vector2, light: Color) -> MultiMesh:
 	var list: Array[Dictionary] = []
-	var meshes := TramFleet.meshes(TramFleet.Kind.PAIR_NEW)
 	for k in meshes.size():
 		var car := MeshInstance3D.new()
 		car.mesh = meshes[k]
 		car.material_override = Models.material()
-		_tram.add_child(car)
-	for k in meshes.size():
+		parent.add_child(car)
 		for side: float in [-1.0, 1.0]:
-			for i in 7:
-				list.append({"at": Vector3(side * 1.27, 2.05, (i - 3) * 1.7), "right": Vector3(0.0, 0.0, -side),
-						"w": 1.45, "h": 0.95, "flat": -1, "u": i / 7.0, "du": 1.0 / 7.0, "car": k})
-	_tram_panes = _pane_mesh(_tram, list)
+			for i in n:
+				list.append({"at": Vector3.ZERO, "spot": Vector3(side * at.x, at.y, (i - (n - 1) * 0.5) * step), "right": Vector3(0.0, 0.0, -side),
+						"w": size.x, "h": size.y, "flat": -1, "u": float(i) / n, "du": 1.0 / n, "car": k})
+	var panes := _pane_mesh(parent, list)
 	for i in list.size():
-		_tram_panes.set_instance_color(i, Color(1.0, 0.80, 0.52, 0.0))
+		panes.set_instance_color(i, light)
+	return panes
+
+
+## Puts the cars of `node` on `way`, each one's middle `mids[k]` along it; under 0 it is out of sight.
+func _ride(node: Node3D, panes: MultiMesh, way: Curve3D, mids: PackedFloat32Array, turned := -1) -> void:
+	var cars: Array[Transform3D] = []
+	for k in mids.size():
+		var mid := clampf(mids[k], 3.0, way.get_baked_length() - 3.0)
+		var front := way.sample_baked(mid + 3.0)
+		var back := way.sample_baked(mid - 3.0)
+		cars.append(Transform3D(Basis.looking_at((front - back).normalized()), (front + back) * 0.5))
+		var car := node.get_child(k) as Node3D
+		car.transform = cars[k] * Transform3D(Basis(Vector3.UP, PI), Vector3.ZERO) if k == turned else cars[k]
+		car.visible = mids[k] >= 0.0
+	var list: Array = panes.get_meta(&"panes")
+	for i in list.size():
+		var p: Dictionary = list[i]
+		var right: Vector3 = p["right"]
+		panes.set_instance_transform(i, cars[p["car"]] * Transform3D(Basis(right * float(p["w"]),
+				Vector3.UP * float(p["h"]), right.cross(Vector3.UP)), p["spot"]))
+		panes.set_instance_custom_data(i, Color(1.15 if mids[p["car"]] >= 0.0 else 0.0, 0.2, p["u"], p["du"]))
 
 
 ## A lamp that is up in the first picture, goes out at `off` and comes back at `on`, brightest as the
@@ -577,7 +664,10 @@ func _learn_dance(list: Array) -> void:
 	for k in CARS.size():
 		_dance_items.append({"who": "cars_front" if k == 1 else "cars_back", "x": 0.3, "y": 0.65, "rand": 0.5})
 	_dance_items.append({"who": "head", "u": 0.8, "x": 0.8, "y": 0.2, "rand": 0.5})
-	_dance_plan = PromoDance.compile(_dance, _dance_items)
+	_dance_items.append({"who": "station", "x": 0.4, "y": 0.7, "rand": 0.5})
+	for dance: Dictionary in _dances:
+		_dance_plans.append(PromoDance.compile(dance, _dance_items))
+	_dance_plan = _dance_plans[0]
 	var boxes := {}
 	for item: Dictionary in _dance_items:
 		var b: Array = boxes.get_or_add(item["who"], [0, 9.0, -9.0, 9.0, -9.0, 99, -9])
@@ -635,7 +725,7 @@ func _pose(t: float) -> void:
 		_mist.set_shader_parameter(&"phase", t / _length)
 		_mist.set_shader_parameter(&"city", _city_level(t))
 	for sign: Node3D in _signs:
-		sign.visible = _city_level(t) > 0.35
+		sign.visible = (_danced(_dance_extra + 4, t) if not _dance.is_empty() else _breath(t, float(_score["dark"]) + 0.3, _score["station"]) if _score.has("station") else _city_level(t)) > 0.35
 	# The moonlit ground goes down with the city, or the lawn and the crowns outshine the one window.
 	var tod: Object = _main.get("tod")
 	if tod != null:
@@ -653,6 +743,8 @@ func _pose(t: float) -> void:
 		if not _night.is_empty():
 			_grade(env, sun, tod.get("post"))
 	_pose_tram(t)
+	if _train != null:
+		_pose_train(t)
 
 
 ## The reel's own night over the game's: moon and sky light, the picture's tones, the mist.
@@ -674,24 +766,30 @@ func _grade(env: Environment, sun: DirectionalLight3D, post: ShaderMaterial) -> 
 
 
 func _pose_tram(t: float) -> void:
-	# The one that came in at the end of a round is still on its way in the next one's dark.
-	var s := TRAM_EDGE - 6.0 + TRAM_SPEED * fposmod(t - float(_score["tram"]), _length)
-	var list: Array = _tram_panes.get_meta(&"panes")
-	var cars: Array[Transform3D] = []
-	for k in 2:
-		var mid := clampf(s - k * 14.6, 3.0, _tram_way.get_baked_length() - 3.0)
-		var front := _tram_way.sample_baked(mid + 3.0)
-		var back := _tram_way.sample_baked(mid - 3.0)
-		cars.append(Transform3D(Basis.looking_at((front - back).normalized()), (front + back) * 0.5))
-		(_tram.get_child(k) as Node3D).transform = cars[k]
-	for i in list.size():
-		var p: Dictionary = list[i]
-		var right: Vector3 = p["right"]
-		var side := -right.z
-		var at := Vector3(side * 1.27, 2.05, (i % 7 - 3) * 1.7)
-		_tram_panes.set_instance_transform(i, cars[p["car"]] * Transform3D(Basis(right * float(p["w"]),
-				Vector3.UP * float(p["h"]), right.cross(Vector3.UP)), at))
-		_tram_panes.set_instance_custom_data(i, Color(1.15, 0.2, p["u"], p["du"]))
+	_tram.visible = is_finite(float(_score["tram"]))
+	if not _tram.visible:
+		return
+	var s := TRAM_EDGE + TRAM_SPEED * fposmod(t - float(_score["tram"]), _length)
+	var mids := PackedFloat32Array()
+	for k in _tram_way_cars():
+		mids.append(s - (k % 2) * TRAM_CAR + floorf(k / 2.0) * TRAM_SPEED * _length)
+	_ride(_tram, _tram_panes, _tram_way, mids)
+
+
+func _tram_way_cars() -> int:
+	return _tram.get_child_count() - 1   # the last child is the windows
+
+
+func _pose_train(t: float) -> void:
+	_train.visible = is_finite(_train_at)
+	if not _train.visible:
+		return
+	var nose := TRAIN_EDGE + TRAIN_SPEED * fposmod(t - _train_at, _length)
+	var mids := PackedFloat32Array()
+	for k in 3:
+		var mid := nose - 10.0 - k * 20.8
+		mids.append(mid if mid < TRAIN_IN else -1.0)
+	_ride(_train, _train_panes, _train_way, mids, 2)
 
 
 func _process(dt: float) -> void:
@@ -709,4 +807,9 @@ func _process(dt: float) -> void:
 				RenderingServer.global_shader_parameter_set("tree_season", Vector4(1.0, 1.0, 0.0, 0.0))
 			print("reel: mlotek t 0 at game frame %d" % int(_main.get("frame")))
 		_elapsed += dt
+	if _dance_plans.size() > 1 and t >= 0.0:
+		var now := int((t + 0.0005) / _length) % _dance_plans.size()
+		_dance_plan = _dance_plans[now]
+		_score["tram"] = _dances[now].get("tram", INF)
+		_train_at = _dances[now].get("train", INF)
 	_pose(fposmod(t + 0.0005, _length) if t >= 0.0 else 0.0)   # the hair keeps a frame on the seam from landing before it

@@ -1,4 +1,7 @@
-{"length": 7.08333, "tram": 3.542, "cues": [
+{"length": 7.08333, "tram": 0, "train": 1.35,
+  "cues": [
+    {"t": 3.116, "who": "station", "do": "set", "to": 1, "in": 0.08},
+    {"t": 3.116, "who": "station", "do": "hit", "to": 1.7, "in": 0.04, "hold": 0.1, "out": 0.25},
 {"t": 0.02, "who": ["all"], "do": "set", "to": 0, "in": 0.10, "order": {"by": "in", "from": [0.57, 0.36], "span": 0.62, "ease": 0.8}},
 {"t": 0.02, "who": "city", "do": "set", "to": 0, "in": 0.30},
 {"t": 0.80, "who": "awake", "do": "set", "to": 0.55, "in": 0.4},

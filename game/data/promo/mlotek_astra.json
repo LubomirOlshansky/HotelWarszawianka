@@ -1,7 +1,9 @@
 {
   "length": 7.083333333333333,
-  "tram": 6.34375,
+  "tram": 0, "train": 1.35,
   "cues": [
+    {"t": 3.116, "who": "station", "do": "set", "to": 1, "in": 0.08},
+    {"t": 3.116, "who": "station", "do": "hit", "to": 1.7, "in": 0.04, "hold": 0.1, "out": 0.25},
     {"t":0,"who":"head","do":"set","to":0,"in":0.064,"order":{"by":"left","span":0.118}},
     {"t":0,"who":"tower","do":"set","to":0,"in":0.078,"order":{"by":"in","span":0.36,"ease":0.79,"from":[0.55,0.367]}},
     {"t":0.182,"who":"cars_front","do":"hit","to":0.63,"in":0.026,"hold":0.03,"out":0.065},
