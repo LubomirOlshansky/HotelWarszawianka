@@ -6,7 +6,8 @@ extends RefCounted
 ##   body    stations nose to tail: [z, half width, sill y, crease y, wing-top y, middle y (, dip between the wings)]
 ##   cabin   stations: [z, half foot, foot y, half roof, roof y]
 ##   wheels  per axle [front, rear]: axle z, r, wide, flare (how far the arch stands out); rim and flare_ink,
-##           spokes (0: a plain steel wheel), spoke (its half width)
+##           spokes (0: a plain steel wheel), spoke (its half width), or holes: an alloy with that many
+##           dark windows and a polished lip; sides, rim_r (of the tyre's), gap (tyre to arch), sill, steps
 ##   marks   colour laid on the shell, seen from `on` (side, left, right, top, front, back): a convex polygon in metres
 ##           ((z, y), (x, z) or (x, y)), "mx" for both halves, "lamp": "head" or "tail"
 ##   text    big block digits laid the same way: t, on, at, h, ink
@@ -242,7 +243,8 @@ static func _width_at(body: Array, z: float) -> float:
 
 
 static func _wheels(s: Models.Shape, w: Dictionary, body: Array, inks: Dictionary) -> void:
-	const SIDES := 8
+	# Rounder, bigger rims in tight arches make a car look tuned and not like a toy.
+	var sides := int(w.get("sides", 8))
 	var tyre := Models.fin(Models.TYRE)
 	var well := Models.fin(Models.WELL)
 	var rim := _fin(inks, str(w.get("rim", "#d5d8dc")))
@@ -253,28 +255,43 @@ static func _wheels(s: Models.Shape, w: Dictionary, body: Array, inks: Dictionar
 		var wide: float = w["wide"][i]
 		var skin := _width_at(body, z)
 		var reach: float = float(w["flare"][i])
-		var out := skin + reach - 0.015
+		var out := skin + reach - (0.015 if not w.has("holes") else 0.0)
 		for side: float in [-1.0, 1.0]:
 			var ring: Array[Vector2] = []
-			for k in SIDES:
-				var a := TAU * (k + 0.5) / SIDES - PI * 0.5
+			for k in sides:
+				var a := TAU * (k + 0.5) / sides - PI * 0.5
 				ring.append(Vector2(cos(a), sin(a)))
-			var hub := r * cos(PI / SIDES)
+			var hub := r * cos(PI / sides)
 			var at := func(x: float, k: int, scale: float) -> Vector3:
-				return Vector3(x * side, hub + ring[k % SIDES].y * scale, z + ring[k % SIDES].x * scale)
+				return Vector3(x * side, hub + ring[k % sides].y * scale, z + ring[k % sides].x * scale)
 			var face := Vector3(side, 0, 0)
-			var rr := r * 0.70
-			for k in SIDES:
-				var mid := (ring[k] + ring[(k + 1) % SIDES]) * 0.5
+			var rr := r * float(w.get("rim_r", 0.70))
+			for k in sides:
+				var mid := (ring[k] + ring[(k + 1) % sides]) * 0.5
 				if mid.y < 0.6:  # the top of the tread is up in the arch
 					s.quad(at.call(out - wide, k, r), at.call(out, k, r), at.call(out, k + 1, r), at.call(out - wide, k + 1, r), tyre, Vector3(0, mid.y, mid.x))
 				s.quad(at.call(out, k, r), at.call(out, k + 1, r), at.call(out - 0.004, k + 1, rr), at.call(out - 0.004, k, rr), tyre, face)
-			for k in range(1, SIDES - 1):
-				s.tri(at.call(out - 0.05, 0, rr), at.call(out - 0.05, k, rr), at.call(out - 0.05, k + 1, rr), well, face)
+			if not w.has("holes"):
+				for k in range(1, sides - 1):
+					s.tri(at.call(out - 0.05, 0, rr), at.call(out - 0.05, k, rr), at.call(out - 0.05, k + 1, rr), well, face)
 			# A few broad spokes: a wheel from far away, not a pattern.
 			var spokes := int(w.get("spokes", 5))
-			if spokes == 0:  # a plain steel wheel
-				for k in range(1, SIDES - 1):
+			var holes := int(w.get("holes", 0))
+			if holes > 0:  # a polished lip round a dished alloy with dark windows
+				spokes = 0
+				var lip_ink := _fin(inks, str(w.get("lip_ink", "chrome")))
+				for k in sides:
+					s.quad(at.call(out + 0.004, k, rr), at.call(out + 0.004, k + 1, rr), at.call(out - 0.012, k + 1, rr * 0.86), at.call(out - 0.012, k, rr * 0.86), lip_ink, face)
+				for k in range(1, sides - 1):
+					s.tri(at.call(out - 0.012, 0, rr * 0.86), at.call(out - 0.012, k, rr * 0.86), at.call(out - 0.012, k + 1, rr * 0.86), rim, face)
+				var c := Vector3((out - 0.005) * side, hub, z)
+				for k in holes:
+					var a := TAU * k / holes + PI * 0.5
+					var dir := Vector3(0, sin(a), cos(a)) * rr
+					var across := Vector3(0, cos(a), -sin(a)) * rr * float(w.get("hole", 0.17))
+					s.quad(c + dir * 0.36 - across * 0.35, c + dir * 0.36 + across * 0.35, c + dir * 0.76 + across, c + dir * 0.76 - across, well, face)
+			elif spokes == 0:  # a plain steel wheel
+				for k in range(1, sides - 1):
 					s.tri(at.call(out - 0.02, 0, rr * 0.92), at.call(out - 0.02, k, rr * 0.92), at.call(out - 0.02, k + 1, rr * 0.92), rim, face)
 				s.quad(at.call(out - 0.012, 0, rr * 0.38), at.call(out - 0.012, 2, rr * 0.38), at.call(out - 0.012, 4, rr * 0.38), at.call(out - 0.012, 6, rr * 0.38), well, face)
 			for k in spokes:
@@ -284,10 +301,10 @@ static func _wheels(s: Models.Shape, w: Dictionary, body: Array, inks: Dictionar
 				var c := Vector3(out * side, hub, z)
 				s.quad(c - across - face * 0.02, c + across - face * 0.02, c + dir * rr + across * 1.25 - face * 0.008, c + dir * rr - across * 1.25 - face * 0.008, rim, face)
 			# The dark opening, and the arch standing out over it.
-			var ar := r + 0.055
-			var sill := 0.225
+			var ar := r + float(w.get("gap", 0.055))
+			var sill: float = w.get("sill", 0.225)
 			var a0 := asin(clampf((sill - hub) / ar, -1.0, 1.0))
-			var steps := 5
+			var steps := int(w.get("steps", 5))
 			var arc: Array[Vector2] = []
 			for k in steps + 1:
 				var a := lerpf(a0, PI - a0, float(k) / steps)
