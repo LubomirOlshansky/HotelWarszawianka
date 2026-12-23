@@ -235,6 +235,8 @@ var map: Node3D
 var graph: LaneGraph
 var traffic: Node3D
 var soft_things: SoftThings
+## How far the first car of a broken-up roadblock is before the second pulls out after it.
+const PULL_CLEAR := 8.0
 ## The city's parked bays are available even before the sector at a junction loads.
 var _parked_bays := PackedFloat32Array()
 ## The bays filed by BAY_CELL m cell (Vector2i -> Array of offsets into _parked_bays), so a
@@ -314,6 +316,8 @@ var _in_chase := false
 
 var _units: Array = []
 var _free: Array = []
+## Dismissed units still parked because another car holds their way out (`dismiss`).
+var _waiting_out: Array = []
 ## The stadium car gets one unit of its own, even when the dispatch pool is full.
 var _scene_reserve: Unit
 var _unit_of := {}
@@ -581,6 +585,7 @@ func _step(dt: float) -> void:
 	if _tick_t >= TICK:
 		_tick_t -= TICK
 		_perceive()
+		_pull_waiting()
 		_escort_tick()
 		guards.zone = zone
 		guards.zone_cap = zone_cap
@@ -664,10 +669,35 @@ func dismiss(u) -> void:
 	_engaged.erase(u)
 	if traffic.on_screen(u.driver.pos, 2.0):
 		if u.driver.parked:
-			pull_out(u)
+			if _way_out_clear(u):
+				pull_out(u)
+			elif not u in _waiting_out:
+				_waiting_out.append(u)
 		u.set_role("patrol")
 	else:
 		traffic.remove(u.driver)
+
+
+## The roadblock's two cars share one station and one outer lane, so the second stays parked until
+## the first is PULL_CLEAR m away.
+func _way_out_clear(u) -> bool:
+	var d = u.driver
+	var lane: int = graph.e_lanes[d.edge] - 1
+	for other in _units:
+		var o = other.driver
+		if other != u and o != null and o.active and not o.parked and o.edge == d.edge and o.lane == lane \
+				and absf(o.s - d.s) < PULL_CLEAR:
+			return false
+	return true
+
+
+func _pull_waiting() -> void:
+	for u in _waiting_out.duplicate():
+		if u.driver == null or not u.driver.parked or u.role() != "patrol":
+			_waiting_out.erase(u)  # gone, taken by a chase or given another job
+		elif _way_out_clear(u):
+			_waiting_out.erase(u)
+			pull_out(u)
 
 
 ## A parked unit (a trap's car, a blocker) pulls out onto its road's outer lane.
