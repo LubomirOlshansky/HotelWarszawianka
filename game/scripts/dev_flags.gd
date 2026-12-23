@@ -278,8 +278,8 @@ var bus_log := false
 var honk_frames: Array[int] = []
 var crash_flag := ""
 var crash_log := false
-## --parcels=SHARE: how often a small street scene is the parcel avalanche; 0 turns it off (a bench of one
-## build with and without it). Under 0: the game's own share.
+## --parcels=SHARE: how often a small street scene is the parcel avalanche, with no other scene beside the
+## kerb; 0 is none at all (a bench of one build with and without it). Under 0: the game's own shares.
 var parcels_flag := -1.0
 ## Road life (road_life.gd): --ambulance=now (one comes up behind in 2 s, 40-60 m back), =0 (none;
 ## the honk at a green stays), =on (on in a test run too); --road-log prints its log.
