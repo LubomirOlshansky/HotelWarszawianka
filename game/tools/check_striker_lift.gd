@@ -13,8 +13,7 @@ extends SceneTree
 ##     leaves nothing behind, and ✕ does nothing once he is paid;
 ##  6. nothing of it is left drawn after a run, once the player has gone.
 ##  7. the life round it: the party is on the club's real deck, big, and nobody stands on the sofa's rug or in the
-##     furniture; the police stand off every road and out of every wall; the pixel film on the card: the ball starts
-##     at his feet and ends in the net.
+##     furniture; the police stand off every road and out of every wall.
 ##   godot --headless --path game --script res://tools/check_striker_lift.gd -- --nosave
 const Fakes := preload("res://tools/fakes.gd")
 const Activity := preload("res://scripts/activity.gd")
@@ -31,7 +30,6 @@ const StrikerLift := preload("res://scripts/striker_lift.gd")
 
 const ClubParty := preload("res://scripts/club_party.gd")
 const MatchPolice := preload("res://scripts/match_police.gd")
-const GoalReplay := preload("res://scripts/goal_replay.gd")
 
 const DT := 1.0 / 60.0
 const SCRATCH := "user://check_striker_lift.cfg"
@@ -207,9 +205,6 @@ func _life(data: Dictionary) -> void:
 				var b := Vector2(pts[i + 2], pts[i + 3])
 				if Geometry2D.get_closest_point_to_segment(at, a, b).distance_to(at) < float(r.get("w", 6.0)) * 0.5 and str(r.get("k", "")) not in ["footway", "path", "steps", "pedestrian"]:
 					_ok(false, "the police stand on a road at %s (%s, %s wide)" % [s, r.get("k"), r.get("w")])
-	_ok(GoalReplay.ball(0.0).distance_to(Vector2(GoalReplay.BALL_X, GoalReplay.TURF)) < 3.0, "the film's ball does not wait at his feet")
-	var net := GoalReplay.ball(GoalReplay.GOAL)
-	_ok(net.x > GoalReplay.GOAL_X and net.x < GoalReplay.GOAL_BACK and net.y > GoalReplay.BAR and net.y < GoalReplay.TURF, "the film's ball misses the goal: %s" % net)
 
 
 func _make() -> void:
@@ -304,7 +299,6 @@ func _whole_run() -> void:
 	_ok(_heli.sling == 0.0 and not _lift.sling.visible, "set down: the rope is still there or the helicopter still heavy")
 	_ok(not _lift.takes_abort(), "he is paid, and the ✕ can still give the run up")
 	_ok(_fly(goal, 10.0, 0.0, func() -> bool: return _lift.stage == StrikerLift.Stage.RESULT), "no result card after the goal")
-	_ok(_hud.art is GoalReplay, "no pixel film on the result card")
 	_ok(_lift._scored and _lift.match_scene.act == StadiumMatch.Act.GOAL, "he does not score")
 	_ok(_lift.last.get("stars") == 3 and _lift.result == Activity.Result.GOLD, "a smooth straight flight is not three stars: %s" % _lift.last)
 	_hud.press(0)

@@ -21,7 +21,6 @@ const Striker := preload("res://scripts/striker.gd")
 const StadiumMatch := preload("res://scripts/stadium_match.gd")
 const ClubParty := preload("res://scripts/club_party.gd")
 const MatchPolice := preload("res://scripts/match_police.gd")
-const GoalReplay := preload("res://scripts/goal_replay.gd")
 const Sling := preload("res://scripts/sling.gd")
 const Models := preload("res://scripts/models.gd")
 const First10 := preload("res://scripts/first10.gd")
@@ -612,18 +611,6 @@ func _card() -> void:
 	var stars := Sling.star_text(last["stars"])
 	show_card(["%s %s" % [title[0], stars], "%s %s" % [title[1], stars]],
 			["%s\n%s\n%s" % [body[0], tally[0], paid[0]], "%s\n%s\n%s" % [body[1], tally[1], paid[1]]], PackedStringArray(["GOOOL!|GOAL!"]))
-
-
-## The goal once more as a pixel film beside the words, each time the card is put up.
-func _put_card() -> void:
-	super()
-	if stage != Stage.RESULT or phase != Phase.RUN:
-		return
-	var film := GoalReplay.new()
-	film.night = _lit()
-	film.minute = "1'" if last["entry"] == Entry.STARTS else clock_text(last["secs"])
-	film.fit(hud.pt)
-	hud.set_card_art(film)
 
 
 func _card_pressed(_index: int) -> void:

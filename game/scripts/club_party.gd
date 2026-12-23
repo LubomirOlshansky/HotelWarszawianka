@@ -43,7 +43,6 @@ var _t := 0.0
 
 static var _dancer: ArrayMesh
 static var _guest: ArrayMesh
-static var _strings: ArrayMesh
 
 
 func _init() -> void:
@@ -57,7 +56,6 @@ func build(keep: Vector2, keep_r: float, lit: bool) -> void:
 	if _dancer == null:
 		_dancer = _person(true)
 		_guest = _person(false)
-		_strings = _strings_mesh()
 	var plan := places(keep, keep_r)
 	var rng := RandomNumberGenerator.new()
 	rng.seed = 7
@@ -67,14 +65,14 @@ func build(keep: Vector2, keep_r: float, lit: bool) -> void:
 			some.append(plan["dancers"][i])
 		_halves.append(_crowd(_dancer, some, rng))
 	_crowd(_guest, plan["guests"], rng)
-	_add(_strings, Models.material())
+	_add(_strings_mesh(keep), Models.material())
 	if lit:
 		_floor = _add(_floor_mesh(), _glow(true))
 		_beams = _add(_beams_mesh(), _glow(false))
 		_beams.position = Vector3(0, 2.6, -RADIUS * 0.45)
 		# One lamp with no shadow over the deck, or the guests are black shapes on the coloured floor.
 		var lamp := OmniLight3D.new()
-		lamp.position = Vector3(0, 7.0, 2.0)
+		lamp.position = Vector3(keep.x * 0.6, 6.0, keep.y * 0.6)
 		lamp.omni_range = 17.0
 		lamp.light_energy = 3.0
 		lamp.light_color = Color("#ffc9e6")
@@ -215,8 +213,9 @@ static func _person(dancing: bool) -> ArrayMesh:
 	return s.mesh()
 
 
-## Masts round the deck, and strings of coloured lamps from each to the next and to the bar's roof.
-static func _strings_mesh() -> ArrayMesh:
+## Masts round the deck, and strings of coloured lamps from each to the next and to the bar's roof,
+## with none over the free place: the sofa has to stand out there.
+static func _strings_mesh(keep: Vector2) -> ArrayMesh:
 	var s := Models.Shape.new()
 	var top := Vector3(0, MAST_H + 1.6, 0)
 	for i in MASTS:
@@ -224,9 +223,9 @@ static func _strings_mesh() -> ArrayMesh:
 		var b := _mast(i + 1)
 		s.box(Vector3(a.x, MAST_H * 0.5, a.z), Vector3(0.16, MAST_H, 0.16), Models.fin(Color("#f4f1ea")))
 		for k in BULBS:
-			_bulb(s, a, b, (k + 0.5) / BULBS, i * BULBS + k)
+			_bulb(s, a, b, (k + 0.5) / BULBS, i * BULBS + k, keep)
 			if i % 2 == 0 and k > 0:
-				_bulb(s, a, top, float(k) / BULBS, i + k)
+				_bulb(s, a, top, float(k) / BULBS, i + k, keep)
 	return s.mesh()
 
 
@@ -236,8 +235,11 @@ static func _mast(i: int) -> Vector3:
 
 
 ## Lamp number `i` at `k` of the way from `a` to `b`, on a string that sags.
-static func _bulb(s: Models.Shape, a: Vector3, b: Vector3, k: float, i: int) -> void:
-	s.box(a.lerp(b, k) - Vector3(0, 3.6 * k * (1.0 - k), 0), Vector3(0.3, 0.3, 0.3), Models.fin(LAMPS[i % LAMPS.size()], Models.LIT_SIGN))
+static func _bulb(s: Models.Shape, a: Vector3, b: Vector3, k: float, i: int, keep: Vector2) -> void:
+	var at := a.lerp(b, k) - Vector3(0, 3.6 * k * (1.0 - k), 0)
+	if Vector2(at.x, at.z).distance_to(keep) < 5.0:
+		return
+	s.box(at, Vector3(0.3, 0.3, 0.3), Models.fin(LAMPS[i % LAMPS.size()], Models.LIT_SIGN))
 
 
 ## Pools of coloured light that turn round the deck.

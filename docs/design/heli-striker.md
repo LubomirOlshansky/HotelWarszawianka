@@ -22,8 +22,6 @@ is about to start", with a time limit, short words and a clear place in the menu
 6. **The end.** The rope lets the sofa down in the middle; Oskar gets up (swaying after a wild flight), runs to the
    ball and scores. In the starting eleven 320 zł, off the bench (up to a minute late) 270, in the last minutes
    220; +60 for a smooth flight; 30 respect. Three stars: delivered, by the kick-off, smooth. Nothing fails.
-   The result card plays the goal once more as a little pixel film: the sofa on the rope, the run, the top corner, the
-   stands going up; day or night, with the minute he came on.
 
 ## The words
 
@@ -32,7 +30,7 @@ from Halina. No small talk (F: "too much text"). check_striker_lift.gd holds the
 
 ## Where it plugs in
 
-- `club_party.gd`, `match_police.gd` and `goal_replay.gd`: the party, the police and the pixel film, each only on a run.
+- `club_party.gd` and `match_police.gd`: the party and the police, each only on a run.
 - `striker_lift.gd`, an activity of the kit; `striker.gd`, Oskar and the sofa; `stadium_match.gd`, the match.
 - `activity.gd tilt()`, asked through `activities.gd tilted()` by main.gd `_view_pitch`: a mission may ask the camera to look
   further down over a place that hides its own ground. It never looks up from the player's angle.
