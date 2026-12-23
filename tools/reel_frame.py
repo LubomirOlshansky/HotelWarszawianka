@@ -584,6 +584,9 @@ def selftest():
     want(status_of("model", {"spec": "s", "spec_kind": "photo", "next": ""})[0] == "CHECK", "photo-only shape is CHECK")
     want((cell(0.0, 0.0), cell(0.5, 0.5), cell(1.0, 1.0)) == ("A1", "B3", "C5"), "the cells cover the frame")
     want(compare_sheet(f, "x").count("| OPEN |") == CELLS[0] * CELLS[1], "every cell waits for a verdict")
+    import promo_shot
+    stamp = {"x": 1, "y": 2, "z": 3, "yaw": 4, "tilt": 20, "frame_m": 100, "hour": None, "date": None, "rain": False}
+    want("--camview=0" in promo_shot.flags(stamp).split(), "a shot's flags hold the pitch against other driving views")
     want("| 1 |" in markdown(f, "x"), "the ledger has a first row")
     for b in bad:
         print("reel_frame selftest: FAIL " + b)
