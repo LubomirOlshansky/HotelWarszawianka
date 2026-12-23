@@ -1,0 +1,8 @@
+- Płynniej: telefon nie rysuje tego, czego nie widać.
+- Od drugiego startu gra ładuje się dużo szybciej.
+- Pewniejszy suwak. Pierwsze minuty uczą sterowania wtedy, gdy trzeba.
+- Nowy garaż Mirka w centrum: wjazd, części, odkładanie na auto.
+- Policja przebija się przez korki i zawraca za Tobą. Widać ją na minimapie.
+- Kebaby w prawdziwych budynkach. Scenki na ulicach, skutery, dziki.
+- Szybszy padel, uczciwszy nocny wyścig.
+- Wiele budynków odtworzonych ze zdjęć.

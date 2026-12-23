@@ -1,0 +1,8 @@
+- Smoother: many phones draw far less they can't see.
+- Loads much faster from the second start.
+- Steadier slider steering. First minutes teach each control when you need it.
+- Mirek's new garage in the centre: drive in, new parts, save up for a car.
+- Police get through traffic and turn round after you. You see them on the minimap.
+- Kebab shops in real buildings. More street scenes, mopeds, wild boars.
+- Faster padel, fairer night race.
+- Many real buildings rebuilt from photos.
