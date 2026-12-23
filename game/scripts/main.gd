@@ -5395,7 +5395,6 @@ func _unstuck() -> void:
 ## (hints.gd `use_flags`).
 func _hints_frame(dt: float) -> void:
 	_hints_t += dt
-	if hints != null and title == null and Hints.STEER_CUES.has(hints.force): first10.hold_steer_cue(int(Hints.STEER_CUES[hints.force])); return
 	if hints == null or hints.off or _hints_t < 0.2 or title != null or _bench_ghost != null or hud.settings_open():
 		return
 	if first10 != null and first10.guided():
