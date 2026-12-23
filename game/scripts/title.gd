@@ -23,6 +23,7 @@ signal new_game
 const UiKit := preload("res://scripts/ui_kit.gd")  # the one look (docs/design/ui-kit.md)
 const Lang := preload("res://scripts/lang.gd")
 const SIDE_MARGIN := 16.0
+const LaunchMark := preload("res://scripts/launch_mark.gd")
 ## The sound engine, loaded when the title goes and not preloaded: this script is one of the few
 ## the boot scene waits for before the first frame (check_boot's BOOT_SCRIPTS), and sfx.gd there
 ## put 23 ms more in front of the title (debug engine, 2026-11-12). The title can only go once
@@ -602,6 +603,7 @@ func phase(name: String) -> void:
 		push_warning("title: no load phase %s" % name)
 		return
 	phase_name = name
+	LaunchMark.stage(name)
 	_ph_from = span[0]
 	_ph_to = span[1]
 	_ph_ms = maxf(float(_plan.get(name, 1)), 1.0)
@@ -699,6 +701,7 @@ func set_ready(cap_hit := false) -> void:
 	if phase_name != "":
 		took[phase_name] = now - _ph_t0
 		phase_name = ""
+	LaunchMark.stage("ready")
 	prompt_ready.emit(now, cap_hit)
 	_keep_plan()
 	progress = 1.0
@@ -876,6 +879,16 @@ func new_game_failed() -> void:
 	choose("no")
 
 
+## Whether a launch that ends before the game began was in the background then (launch_mark.gd): the
+## title is the one node that lives through the whole loading.
+func _notification(what: int) -> void:
+	match what:
+		NOTIFICATION_APPLICATION_PAUSED, NOTIFICATION_WM_CLOSE_REQUEST:
+			LaunchMark.away(true)
+		NOTIFICATION_APPLICATION_RESUMED:
+			LaunchMark.away(false)
+
+
 func dismiss() -> void:
 	if _gone:
 		return
@@ -887,6 +900,7 @@ func dismiss() -> void:
 	sfx.world_hold(false)  # the world's sounds come on with the tap (main.gd holds them till here)
 	sfx.ui("start")
 	dismissed.emit()
+	LaunchMark.done()  # after main.gd began the session: its own file is there now
 	var tween := create_tween()
 	tween.tween_property(_root, "modulate:a", 0.0, 0.6).set_trans(Tween.TRANS_SINE)
 	tween.tween_callback(queue_free).set_delay(0.6)

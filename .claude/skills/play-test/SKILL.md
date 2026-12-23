@@ -56,6 +56,9 @@ python3 -I tools/playtest.py quit
   tell you that a card is covered, cut off or ugly, and it leaves out what is drawn in the world and
   on the minimap (the arrow with "KEBAB 38 m", rings, marks): look at a shot before you say
   "nothing is offered".
+- Kemal's counter, the tasting at the Palm and other full-screen scenes are **drawn**: the list is
+  empty there and `drive` ends with "the pedals are gone". Take a shot, tap the button's middle by its
+  x,y (`tap 425 531`), hold with `hold 640 300 1.2`.
 - Places for `--to=X,Z` and `--at=`: +x is east, +z is south. `game:` gives where the car and the goal
   are; the start's log line `jobs: ... kebab stands` and `game/data/` give the rest.
 - `drive` with no `--to` goes into the ring and takes what is there. To pass a place by, drive to a
