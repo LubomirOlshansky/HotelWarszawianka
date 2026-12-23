@@ -5961,7 +5961,7 @@ func _process(dt: float) -> void:
 	var leaf_hole := hole_size * fcam.crown_shown()
 	if flags.no_ghost or top_down or eyes.on:
 		hole = 0.0  # --no-ghost: the see-through hole is off too
-		leaf_hole = 0.0
+		leaf_hole = eyes.crown_hole()
 	building_mat.set_shader_parameter("fade_radius", hole)
 	for m: ShaderMaterial in _wall_marks_material():  # W9: the words on walls go with their wall
 		m.set_shader_parameter("fade_radius", hole)
@@ -7114,7 +7114,7 @@ func _update_camera(dt: float) -> void:
 	var driving := not cinematic and not flying and not top_down and (boat_race == null or not boat_race.boating())
 	cam.far = _camera_far(maxf(CAMERA_DISTANCE, cam.size * 1.6), size, driving)
 	if driving and fcam.eyed():
-		eyes.place(cam, sun, car, fcam.mode, cam_yaw, quality, dt, _deck_hid)
+		eyes.place(cam, sun, car, fcam.mode, cam_yaw, quality, dt, map)
 
 
 ## --cams: camera `i` of the list becomes the free camera (what it leaves out stays the run's).

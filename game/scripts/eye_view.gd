@@ -25,13 +25,21 @@ const DOWN := 12.0
 const CHASE_FOV := Vector2(50.0, 62.0)
 ## The high camera, measured on a #DRIVE frame: the car 1/6 of the picture's height wide, two thirds of
 ## the way down, the horizon near the top. Its lens never widens: nothing pulls away from the car.
-const HIGH_BACK := 10.2
-const HIGH_UP := 5.8
+const HIGH_BACK := 11.5
+const HIGH_UP := 6.5
 const HIGH_DOWN := 17.0
 const HIGH_FOV := 50.0
-## Under a deck it comes down to the low camera's place, at this rate (1/s): the decks are not solid, so
-## the walls' ray can't tell it.
+## Under a deck too low for it (its slab DECK_SLAB m thick, DECK_ROOM m clear over the camera) it comes
+## down to the low camera's place, at DUCK_RATE (1/s): the decks are not solid, so the walls' ray can't
+## tell it. A deck under DECK_LEAST m over the car is the road it drives on. Asked every DECK_EVERY frames.
 const DUCK_RATE := 5.0
+const DECK_SLAB := 1.6
+const DECK_ROOM := 0.8
+const DECK_LEAST := 2.5
+const DECK_EVERY := 4
+## Tree crowns between the high camera and the car open round the car's sight line over this radius (m,
+## foliage.gdshader's own hole): the camera stands as high as the crowns beside a street.
+const CROWN_HOLE := 18.0
 ## The driver's lens and how far it looks down.
 const CABIN_FOV := Vector2(56.0, 64.0)
 const CABIN_DOWN := 4.0
@@ -56,6 +64,8 @@ const HEIGHT_RATE := 9.0
 var on := false
 var _mode := -1
 var _back := 1.0  ## the share of the way back to its place the camera stands at
+var _low := false  ## a deck too low for the high camera stands over it or the car
+var _asked := 0
 var _duck := 0.0  ## 0 the high camera at its height, 1 down at the low one's place
 var _y := INF
 var _far_shadow := 900.0
@@ -107,21 +117,41 @@ func release(cam: Camera3D, sun: DirectionalLight3D) -> void:
 
 
 ## The lens for this frame. `yaw`: the follow camera's (degrees). `quality`: the tier's index.
-## `under`: a deck stands over the car.
-func place(cam: Camera3D, sun: DirectionalLight3D, car: Node3D, mode: int, yaw: float, quality: int, dt: float, under := false) -> void:
+## `map`: map_builder.gd, for the decks overhead (null: none).
+func place(cam: Camera3D, sun: DirectionalLight3D, car: Node3D, mode: int, yaw: float, quality: int, dt: float, map: Object = null) -> void:
 	on = true
 	_far_shadow = sun.directional_shadow_max_distance
 	sun.directional_shadow_max_distance = SHADOW_FAR
 	cam.projection = Camera3D.PROJECTION_PERSPECTIVE
 	var high := mode == FollowCamera.VIEW_HIGH
 	cam.far = (HIGH_SIGHT if high else SIGHT)[clampi(quality, 0, SIGHT.size() - 1)]
-	_duck = lerpf(_duck, float(under), 1.0 - exp(-DUCK_RATE * dt)) if high else 1.0
+	if high and map != null:
+		if _asked % DECK_EVERY == 0:
+			_low = _low_deck(map, car.global_position, yaw)
+		_asked += 1
+	_duck = lerpf(_duck, float(_low), 1.0 - exp(-DUCK_RATE * dt)) if high else 1.0
 	var fast := clampf(absf(car.forward_speed) / maxf(car.max_speed * car.top_mult, 1.0), 0.0, 1.0)
 	# The ROWERILO bike has no cabin: the rider is seen from behind.
 	if mode == FollowCamera.VIEW_CABIN and car.model != "bike":
 		_place_inside(cam, car, fast)
 	else:
 		_place_behind(cam, car, yaw, fast, high, dt)
+
+
+## The radius of the hole in the tree crowns in front of the car (0: none).
+func crown_hole() -> float:
+	return CROWN_HOLE if on and _mode == FollowCamera.VIEW_HIGH else 0.0
+
+
+## Whether a deck over the car, over the high camera or between them is too low for the camera.
+func _low_deck(map: Object, at: Vector3, yaw: float) -> bool:
+	var away := Vector3(sin(deg_to_rad(yaw)), 0.0, cos(deg_to_rad(yaw))) * HIGH_BACK
+	for k in 3:
+		var p := at + away * (k * 0.5)
+		for top: float in map._decks_at(p.x, p.z):
+			if top > at.y + DECK_LEAST and top - DECK_SLAB < at.y + HIGH_UP + DECK_ROOM:
+				return true
+	return false
 
 
 func _place_behind(cam: Camera3D, car: Node3D, yaw: float, fast: float, high: bool, dt: float) -> void:
