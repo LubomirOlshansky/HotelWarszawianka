@@ -190,7 +190,7 @@ func _test_start(focus_at: Callable) -> void:
 		super.ring()
 		return
 	if _flag == "film":
-		play_scenes(["oskar_club", "oskar_goal"], func() -> void: _log("the film is over"))
+		play_scenes(["oskar_goal"], func() -> void: _log("the film is over"))
 		return
 	start()
 	var at := club_at + Vector3(0, Sling.ROPE + Striker.TALL - 0.5, 0)
@@ -355,13 +355,8 @@ func _begin() -> void:
 	if not bool(vehicle.call()[2]) and take_off.is_valid():
 		take_off.call()
 	_log("to the club")
-	var go := func() -> void:
-		var t := _w("go")
-		hud.toast(str(t[0]), str(t[1]))
-	if _flag in ["", "call"]:
-		play_scenes(["oskar_club"], go)
-	else:  # a test starts at its spot, not at the party
-		go.call()
+	var t := _w("go")
+	hud.toast(str(t[0]), str(t[1]))
 
 
 ## Every frame, whatever the phase: Oskar's pose, the rope, the show, and the last minute on the pitch.
@@ -574,7 +569,7 @@ func _set_down() -> void:
 	match_scene.act = StadiumMatch.Act.WARM_UP
 	_sound("whistle", 6.0)
 	_log("set down: %s, churn %.1f, %.0f s, %d stars, pay %d" % [Entry.keys()[last["entry"]], churn, secs, p[2], p[0]])
-	# The goal as a pixel scene; where it isn't played (the autopilot, a replay), Oskar shows it on the pitch (`_show`).
+	# The goal as a pixel film; where it isn't played (the autopilot, a replay), Oskar shows it on the pitch (`_show`).
 	play_scenes(["oskar_goal"], func() -> void:
 		if _filmed:
 			_show_t = UP + DIZZY * _dizzy + DASH + SHOT)

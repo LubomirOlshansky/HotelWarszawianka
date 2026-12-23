@@ -1,4 +1,4 @@
-- The late striker now has two pixel-art scenes: Oskar on the club's sofa before you take off, and his goal, with the linesman's flag, when you set him down.
+- When the late striker lands, his goal plays as a little pixel-art film: off the sofa, past two players, into the top corner. A tap skips it.
 
 ## Backlog
 - found: the pixel scenes have no sound yet, the stands' roar at the goal included
