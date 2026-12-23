@@ -1495,9 +1495,9 @@ const INFO := {
 	"krasinski": ["Pałac Krasińskich",
 			"Barok Tylmana z Gameren, 1677–1683. Dziś zbiory specjalne Biblioteki Narodowej.",
 			"Tylman van Gameren's baroque palace, 1677–1683. Today the National Library's special collections."],
-	"sad_najwyzszy": ["Sąd Najwyższy",
-			"Marek Budzyński i Zbigniew Badowski, 1999. Zielone kolumny przed gmachem niosą łacińskie sentencje prawa.",
-			"Marek Budzyński and Zbigniew Badowski, 1999. The green columns in front carry Latin maxims of the law."],
+	"sad_najwyzszy": ["Sąd Najwyższy i IPN",
+			"Marek Budzyński i Zbigniew Badowski, 1999. Na zielonych kolumnach łacińskie sentencje prawa, na dachu ogród, a IPN mieszka częściowo nad ulicą.",
+			"The Supreme Court and the Institute of National Remembrance, 1999. Latin maxims on green columns, a garden on the roof, and the Institute partly lives over the street."],
 	"moderna": ["Modernka Powiśle",
 			"Od frontu odnowiona przedwojenna kamienica, z tyłu nowe szkło i penthouse'y. Wisła trzysta kroków stąd.",
 			"A restored pre-war tenement at the front, new glass and penthouses behind. The Vistula is three hundred steps away."],
@@ -2117,6 +2117,7 @@ const PARTS: Array[String] = [
 	"wola",
 	"wola_offices",
 	"pepeo_tower",
+	"sad_najwyzszy",
 	"works",
 ]
 const PART_DIR := "res://scripts/landmarks/"
@@ -2706,7 +2707,7 @@ func _find_sites() -> void:
 	# Al. Jerozolimskie 57-63 (F's photos, 2026-11-15): Nowa Jerozolima's red tenement and the row beside it.
 	_run(&"_find_jerozolimskie57", [])
 	# Plac Krasińskich (CITY_INVENTORY 22 and 79, 2026-11-02): the Uprising Monument and the palace.
-	# Sąd Najwyższy's colonnade (2026-11-02): green ribbed columns instead of OSM's white boxes.
+	# Sąd Najwyższy and the IPN, the whole complex (sad_najwyzszy.gd, 2026-12-23).
 	# Found (and built) before the monument: its beams' cells would cover the monument's tap.
 	_run(&"_find_sad_najwyzszy", [])
 	_run(&"_find_pomnik_powstania", [])
