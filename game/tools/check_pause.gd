@@ -171,6 +171,9 @@ func _scripts() -> void:
 		var lets := main.count("_pause.release(PauseReasons.%s)" % reason)
 		_ok(holds == 1 and lets == 1, "main.gd holds %s %d times and lets it go %d times (one each)" % [reason, holds, lets])
 	_ok(main.count("_pause = PauseReasons.new(get_tree())") == 1, "main.gd does not make its one `_pause` on its tree")
+	# The tree's own signal reaches main.gd once more after a reload took it out of the tree (played 2026-12-22).
+	_ok(main.get_slice("\nfunc _paused_frame()", 1).get_slice("\nfunc ", 0).contains("if not is_inside_tree() or not get_tree()"),
+			"main.gd _paused_frame asks its tree before it knows it is in one: NEW GAME's reload ends in a script error")
 	# The loading bar: held before the city is built, let go after.
 	var ready := _body(main, "func _ready() -> void:")
 	var hold_at := ready.find("_pause.hold(PauseReasons.LOAD)")

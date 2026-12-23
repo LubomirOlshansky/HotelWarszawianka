@@ -15,7 +15,7 @@ extends Control
 ## -> after buying the item picked) in place of the paints; the same action button buys it.
 ## F 2026-11-24: MOJE AUTO (mode "mine", from the full map) is the player's own garage: only what is
 ## owned shows (the cars bought and the paints owned, `mine_shows`), and nothing is sold there; the
-## parts, the nitro and the cars not yet bought are at Mirek's on Grzybowska.
+## parts, the nitro and the cars not yet bought are at Mirek's on Emilii Plater.
 ## F 2026-11-24 ("redo the workshop's interface by our design system, stylish, everything reads
 ## well and it is clear what to press"): four tabs, AUTA (the cars), TUNING (engine, tyres, nitro),
 ## LAKIER (the paints) and STYL (the GT wing and the underglow: upgrades.gd LOOKS), the chosen tab
@@ -161,7 +161,7 @@ func _build() -> void:
 	_car_name.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
 	names.add_child(_car_name)
 	_title_en = hud._label(UiKit.T_FINE, hud.SUB)
-	_title_en.text = "%s, %s" % [garage.STREET, garage.DISTRICT]
+	_title_en.text = garage.STREET
 	names.add_child(_title_en)
 	_title_en.visible = false  # G1: the stage's back wall says where; the panel keeps its height
 	_badge = hud._label(hud.T_TITLE, CLASS_COLOURS[0])
@@ -728,7 +728,7 @@ static func mine_shows(kind: String, rule: String) -> bool:
 ## (only reached by a paint picked before the card filtered them, kept as the guard).
 func _mine_gate(rule: String) -> void:
 	if garage.mode == "mine" and rule in ["buy", "short"]:
-		_set_action("KUP U MIRKA · GRZYBOWSKA", "Buy it at Mirek's on Grzybowska", false)
+		_set_action("KUP U MIRKA · EMILII PLATER", "Buy it at Mirek's on Emilii Plater", false)
 
 
 ## G1: the stage wears the paint picked (or the car picked on AUTA) and the looks owned (and the

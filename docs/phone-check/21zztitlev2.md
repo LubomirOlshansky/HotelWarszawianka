@@ -1,2 +1,0 @@
-part: 1
-| 21zztitlev2 | Cold-start the game on the A56 and the iPhone 11 (time from the icon to the first title frame); let a few tips pass, switch to English and back | the first title frame comes about as fast as build 20's (three Plex font files load before the city); neon tips fade in and out with no flicker; Polish letters (ąęłńóśźż) and Ukrainian (їєґі) draw in the tip text, no boxes; the neon line fills, then the outlined DOTKNIJ, BY JECHAĆ ticket shows | #1569 |

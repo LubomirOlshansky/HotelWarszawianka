@@ -187,14 +187,15 @@ func _check_rules(digest: PackedStringArray) -> void:
 		var b := Rules.prepare_site("road_life", rng.randi_range(0, 9), Vector2(i, 200.0), t + float(rng.randi_range(0, 1)))
 		var ra := Rules.Recency.new()
 		var rb := Rules.Recency.new()
-		var a_ok := Rules.may_activate(a, rb.status(false, b), 100.0, 30.0, false)
-		var b_ok := Rules.may_activate(b, ra.status(false, a), 100.0, 30.0, false)
+		var a_ok := Rules.may_activate(a, ra, [rb.status(false, false, b)])
+		var b_ok := Rules.may_activate(b, rb, [ra.status(false, false, a)])
 		both += int(a_ok and b_ok)
 		neither += int(not a_ok and not b_ok)
 	_want(both == 0 and neither == 0, "prepared peers: %d pairs both activated, %d neither (want exactly one each)" % [both, neither])
 	var quiet := Rules.Recency.new()
-	_want(not Rules.may_activate(Rules.prepare_site("crash_scenes", 1, Vector2.ZERO, 0.0), quiet.status(true, {}), 100.0, 30.0, false),
-			"a moment activated while the peer's consequential moment is active")
+	_want(not Rules.may_activate(Rules.prepare_site("crash_scenes", 1, Vector2.ZERO, 0.0), Rules.Recency.new(), [quiet.status(true)]),
+			"a big moment activated while a peer's big one is on")
+	_beat_rules()
 	_want(Rules.honk_at_green(3.0, 4.0, 7.0), "no honk 3 s into a green, 4 m from the line, a car 7 m behind")
 	_want(not Rules.honk_at_green(1.0, 4.0, 7.0) and not Rules.honk_at_green(3.0, 30.0, 7.0) and not Rules.honk_at_green(3.0, 4.0, 20.0),
 			"a honk too soon, too far from the line or with nobody behind")
@@ -208,6 +209,56 @@ func _check_rules(digest: PackedStringArray) -> void:
 			"promil: 0 sober, a trace 0, half tipsy 0.7 (got %.2f)" % Rules.promil(0.5))
 	_want(CrashScenes.is_night(22.0) and CrashScenes.is_night(3.0) and not CrashScenes.is_night(12.0) and not CrashScenes.is_night(20.5), "is_night's hours")
 	digest.append("rules ok (floor %d at %d)" % [Rules.respect_floor(t1 + 5), t1 + 5])
+
+
+## The beat (docs/design/eventful-drives.md, step 1): sizes space themselves, a seen kind rests, a
+## missed one may come back, and a red light is no quiet road.
+func _beat_rules() -> void:
+	var me := Rules.Recency.new()
+	var peer := Rules.Recency.new()
+	_want(Rules.room_for(false, me, [peer.status(true)]), "a peer's big moment that is still on silences the small ones")
+	peer.observe(true, 1.0, &"crash", Vector2.ZERO, true)
+	_want(not Rules.room_for(false, me, [peer.status(true)]), "a small moment lands together with a big one")
+	peer.advance(Rules.APART + 1.0, true)
+	_want(Rules.room_for(false, me, [peer.status(true)]), "a small moment waits longer than APART for a big one")
+	_want(not Rules.room_for(true, me, [peer.status(false)]), "two big moments inside MAJOR_GAP")
+	peer.advance(Rules.Recency.MAJOR_GAP.y, false)
+	_want(not Rules.room_for(true, me, [peer.status(false)]), "standing still counted towards MAJOR_GAP")
+	peer.advance(Rules.Recency.MAJOR_GAP.y, true)
+	_want(Rules.room_for(true, me, [peer.status(false)]), "no big moment after MAJOR_GAP moving seconds")
+
+	# One small moment staged and unseen holds the others, but not for ever.
+	peer = Rules.Recency.new()
+	peer.reset_action()
+	_want(not Rules.room_for(false, me, [peer.status(false, true)]), "two unseen small moments at once")
+	peer.advance(Rules.WAITING_SECONDS + 1.0, true)
+	_want(Rules.room_for(false, me, [peer.status(false, true)]), "an unseen small moment blocks the street for good")
+
+	# The memory of kinds.
+	peer.observe(true, Rules.VISIBLE_SECONDS * 0.5, &"van", Vector2.ZERO, false)
+	peer.observe(false, 1.0, &"van", Vector2.ZERO, false)
+	_want(peer.rested(&"van"), "a glimpse counted as seen, so a missed moment can not come back")
+	peer.observe(true, 1.0, &"van", Vector2.ZERO, false)
+	peer.advance(Rules.Recency.KIND_GAP - 1.0, true)
+	_want(not peer.rested(&"van") and peer.rested(&"tow"), "a seen kind may repeat inside KIND_GAP, or another kind rests with it")
+	peer.advance(2.0, false)
+	_want(peer.rested(&"van"), "a seen kind never comes back")
+
+	# Everyone asks everyone else, never themselves; a switched-off owner is no peer.
+	var owners: Array = [PeerFake.new(), null, PeerFake.new(), PeerFake.new()]
+	var quiet_test := func() -> bool: return true
+	Rules.introduce(owners, quiet_test)
+	for owner: PeerFake in owners.filter(func(o: Variant) -> bool: return o != null):
+		_want(owner.peers.size() == 2 and not owner.peers.has(Callable(owner, "moment_status")) and owner.hushed == quiet_test,
+				"introduce() left an owner alone, asking itself or without the quiet test")
+
+
+class PeerFake:
+	var hushed: Callable
+	var peers: Array[Callable] = []
+
+	func moment_status() -> Dictionary:
+		return {}
 
 
 func _want(ok: bool, problem: String) -> void:

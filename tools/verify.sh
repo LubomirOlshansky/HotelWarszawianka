@@ -58,7 +58,10 @@
 # solid looks solid. In ten sectors every collider is held against what is drawn there (a drawing at
 # least 0.3 m tall within 0.5 m in plan), the sites' own drawn heights, and the pocket-wall audit (both
 # ends at a drawn face; slits, notches, fairings); the allowed findings are by rule, each with its
-# reason (~2 min; `-- --all` the whole map, ~10 min).
+# reason (~2 min; `-- --all` the whole map, ~10 min). Since 2026-12-22 also the other way round (kind T,
+# drive_through.gd): a car driven from the streets never stands inside a drawn wall, but for the places
+# listed in game/tools/drive_through_known.tsv. `through-1` to `through-4` are kind T over every sector
+# of the map, a quarter each (nightly: ci_steps.txt `local`).
 # `centralnataxis` runs game/tools/check_centralna_taxis.gd (the Centralna taxi rank, 2026-12-03): bays clear of
 # lanes, parked cars and the story drop, both heads push, the settings switch, the PL/EN stop line.
 # `softthings` runs game/tools/check_soft_things.gd (the city objects plan, step 7, 2026-11-14): the
@@ -597,6 +600,10 @@ setopt pipe_fail
 zmodload zsh/datetime
 
 ROOT=${0:A:h:h}
+# A project's cloud thread doesn't run .claude/settings.json's hooks: turn the push check on as a git hook.
+if [[ $CLAUDE_CODE_REMOTE == true && -z $CI && -z "$(git -C $ROOT config core.hooksPath)" ]]; then
+	git -C $ROOT config core.hooksPath tools/githooks || true
+fi
 GAME=$ROOT/game
 GODOT=${GODOT:-godot}
 # The steps and the --quick set come from tools/ci_steps.txt: one line per step (its name, its CI
@@ -1932,6 +1939,12 @@ for s in $want; do
 		# faces per class in the runtime and prebuilt sectors, every city body classed.
 		solids) skip_prebuilt solids || check solids '^solids:' --script res://tools/check_solids.gd ;;
 		colliders) check colliders '^check_colliders:' --script res://tools/check_colliders.gd ;;
+		# Kind T (a drawn wall a car drives through) over the whole map, in quarters: `colliders` has it for
+		# its own sectors only.
+		through-1) check through-1 '^check_colliders:' --script res://tools/check_colliders.gd -- --through --part=1/4 ;;
+		through-2) check through-2 '^check_colliders:' --script res://tools/check_colliders.gd -- --through --part=2/4 ;;
+		through-3) check through-3 '^check_colliders:' --script res://tools/check_colliders.gd -- --through --part=3/4 ;;
+		through-4) check through-4 '^check_colliders:' --script res://tools/check_colliders.gd -- --through --part=4/4 ;;
 		# PT-82: no two OpenStreetMap building faces in one plane (the flicker by Kemal's): a stepped
 		# block by hand, then eight sectors built on the runtime path (~1 min; `-- --all` ~10 min).
 		cityzfight) check cityzfight '^check_city_zfight:' --script res://tools/check_city_zfight.gd ;;
@@ -2435,6 +2448,10 @@ for s in $want; do
 		# TD-20: the real game on the prebuilt city, through the real input: the garage card with the
 		# full map over it stays paused when the map closes; each card alone pauses and lets go.
 		pause-run) skip_prebuilt pause-run || check pause-run '^check_pause:' --fixed-fps 60 --script res://tools/check_pause.gd -- --nosave --notitle --prebuilt --garage ;;
+		# Architecture audit 2026-12-22, step 4: the real HUD, phone and activity director together, every
+		# running activity (and every moment between) against every offer; two parts run side by side in CI.
+		offerpairs-runs) skip_prebuilt offerpairs-runs || check offerpairs-runs '^offer_pairs:' --fixed-fps 30 --script res://tools/check_offer_pairs.gd -- --nosave --notitle --prebuilt --pairs-part=runs ;;
+		offerpairs-moments) skip_prebuilt offerpairs-moments || check offerpairs-moments '^offer_pairs:' --fixed-fps 30 --script res://tools/check_offer_pairs.gd -- --nosave --notitle --prebuilt --pairs-part=moments ;;
 		classic) game classic 600 "" --controls=classic ;;
 		ios) run_ios ;;
 	esac
