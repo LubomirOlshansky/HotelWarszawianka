@@ -158,8 +158,9 @@ from check_furniture import verify_map as verify_furniture_map
 # six full-grown trees the scan missed (trees3d 309030 -> 309066, trees3d_crown 51505 -> 51511).
 # The Praga bank at Most Świętokrzyski (2026-12-22, tools/praga_beach.py): 126 trees and 96 bushes between
 # the scan's crowns (trees3d 309066 -> 310398, trees3d_crown 51511 -> 51733).
-EXPECTED = {"trees3d": 310398, "pois": 7552, "trees3d_crown": 51733, "parked": 22060,
-            "surfaces": 1634, "markings": 13338, "symbols": 3838, "lamps": 11578,
+# Karowa's park and upper street (tools/karowa_park.py): 127 trees, 26 parked cars, 5 surfaces, 4 markings.
+EXPECTED = {"trees3d": 311160, "pois": 7552, "trees3d_crown": 51860, "parked": 22164,
+            "surfaces": 1639, "markings": 13342, "symbols": 3838, "lamps": 11578,
             "tram_xings": 116, "tram_noses": 34, "kerbs": 9497}
 # Street furniture pilot (2026-12-21): 44 supports and heads, 36 mapped rows suppressed,
 # and six D-6 boards sharing one payload.
