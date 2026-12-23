@@ -61,6 +61,11 @@ func _check_glass_transport() -> PackedStringArray:
 			or not code.contains("float scaled = fract(style_x) * 128.0;") or not code.contains("int id = int(round(scaled));") \
 			or not code.contains("id > 0, id < GLASS_PROFILE_COUNT, scaled == float(id)"):
 		return ["building.gdshader: glass tags must decode from flat UV2.x in the valid ID range"]
+	# The modelled homes' rooms (M_PANE, Smolna 10) show on every level: the copies without the city's
+	# rooms (gpu_quirks.gd Walls) must not take them away.
+	if not code.get_slice("mode == M_PANE) {", 1).get_slice("mode == M_ICE", 0).contains("behind = PACK_BEHIND(") \
+			or not code.contains("if (behind_zw.y > 0.0) {"):
+		return ["building.gdshader: a modelled home's room must not depend on lived_in"]
 	var surface := ChunkedSurface.new()
 	var kit := Kit.new()
 	kit.st = surface

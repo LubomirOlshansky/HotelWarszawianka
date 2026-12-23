@@ -76,7 +76,7 @@ const QUALITY := [
 	{"name": "Medium", "glass_mode": 1, "step": 1, "budget": 0.5, "shadows": true, "shadow_size": 1024, "glow": true, "rain": 0.7,
 		"reflect": 6, "reflect_refine": 0, "streaks": 160, "traffic": 0.8, "people": 40, "small_shadows": false, "panel_holes": true,
 		"simple_snow": true, "drift_smoke": 40, "drift_crowd": 900, "drift_flames": 8, "boars": 4},
-	{"name": "High", "glass_mode": 2, "lived_in": true, "step": 0, "budget": 0.96, "shadows": true, "shadow_size": 2048, "glow": true, "rain": 1.0,
+	{"name": "High", "glass_mode": 2, "step": 0, "budget": 0.96, "shadows": true, "shadow_size": 2048, "glow": true, "rain": 1.0,
 		"reflect": 10, "reflect_refine": 3, "traffic": 1.0, "people": 60, "small_shadows": true},
 	{"name": "Ultra", "glass_mode": 2, "lived_in": true, "step": 0, "budget": 0.96, "shadows": true, "shadow_size": 4096, "glow": true, "rain": 1.0,
 		"reflect": 16, "reflect_refine": 3, "traffic": 1.0, "people": 60, "small_shadows": true,
@@ -217,8 +217,9 @@ static func glass_mode(quality: int) -> int:
 	return clampi(int(value(quality, "glass_mode")), 0, 2)
 
 
-## Which copy of the buildings' shader a level takes (gpu_quirks.gd Walls): full with the rooms, without
-## their code (Medium), or plain, with no profile glass, rooms or clutter (Low).
+## Which copy of the buildings' shader a level takes (gpu_quirks.gd Walls): full with the rooms
+## (Ultra, Max), without their code (Medium, High: on the A56 it costs 0.7 to 2 ms at High even where no
+## room is drawn), or plain, with no profile glass, rooms or clutter (Low).
 static func walls(quality: int) -> GpuQuirks.Walls:
 	if value(quality, "lived_in", false):
 		return GpuQuirks.Walls.FULL

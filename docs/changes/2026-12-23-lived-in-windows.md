@@ -1,17 +1,19 @@
-- At night the windows of ordinary homes, offices and towers show real rooms: lamps, curtains, furniture, TVs, office ceilings and desks (graphics High and up).
+- At night the windows of ordinary homes, offices and towers show real rooms: lamps, curtains, furniture, TVs, office ceilings and desks (graphics Ultra and Max).
 
 ## Backlog
+- found: the rooms cost 0.7 to 2 ms of GPU at High on the Samsung A56 even where none is drawn, so High keeps plain windows; the next thing to try is packed data with homes only
 - found: shop fronts, LED walls and signs are too bright beside the lived-in windows; needs its own small change judged by eye
 
 ## Evidence
-Samsung A56, 9f76a46, night, clear, prebuilt, rooms off to on, GPU ms, 2 runs a side:
+Samsung A56, High, night, view of an old street, GPU ms against main's shader (18.68), two rounds:
 
-| View | High | Medium |
-| --- | --- | --- |
-| Old street | 20.66 to 20.60 | 11.82 to 12.07 |
-| Offices | 16.10 to 16.38 | 9.84 to 9.94 |
-| Shops by the LED wall | 15.35 to 15.36 | 10.86 to 10.85 |
-| Helicopter, still | 14.46 to 14.54 | 9.38 to 9.48 |
+| Wall shader | Difference |
+| --- | --- |
+| Room code compiled out (High here) | +0.08 |
+| Rooms, first version | +1.98 |
+| Only the extra maths, no room drawn | +1.11 |
+| Rooms only in lit windows | +1.71 |
+| Lit home windows only | +0.71 |
+| Rooms, data packed (Ultra and Max here) | +0.95 |
 
-Draws the same within 1. Low with the plain copy: 0 pixels differ from the full shader in three views;
-the A56 number is still to come.
+Low (main 10.08, here 9.90) and Medium (11.18, here 11.20) are no slower.
