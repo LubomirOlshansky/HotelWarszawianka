@@ -3131,7 +3131,7 @@ func _build_stories(world: Node3D) -> void:
 	stories.wallet = wallet
 	if jobs != null: jobs.story_line = stories.receipt_line.bind(jobs)
 	if rides != null: rides.story_line = stories.receipt_line.bind(rides)
-	if garage != null: garage.story_pending = stories.has_guidance
+	if garage != null: garage.story_pending = stories.has_guidance; garage.story_owed = stories.owes
 	activities.story_owed = stories.owes
 	stories.automatic_call = activities.automatic_admitted
 	stories.start_block = func() -> String: return " / ".join(_teleport_refusal(true))

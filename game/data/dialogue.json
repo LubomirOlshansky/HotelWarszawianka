@@ -3764,6 +3764,48 @@
       }
     ],
     [
+      "ODKŁADAM",
+      "Save for it",
+      {
+        "only": "save_on"
+      }
+    ],
+    [
+      "ODEPNIJ",
+      "Unpin",
+      {
+        "only": "save_off"
+      }
+    ],
+    [
+      "brakuje {zl}",
+      "{zl} short",
+      {
+        "only": "save_short"
+      }
+    ],
+    [
+      "Karteczka wisi nad ladą. Kasa sama się nie odłoży.",
+      "Noted, over the counter. Now go and earn.",
+      {
+        "only": "save"
+      }
+    ],
+    [
+      "Zdejmuję karteczkę. Nowe marzenie, nowa cena.",
+      "Taking the note down. New dream, new price.",
+      {
+        "only": "unsave"
+      }
+    ],
+    [
+      "Uzbierane: {what}. Mirek czeka.",
+      "Saved up: {what}. Mirek's waiting.",
+      {
+        "only": "save_reached"
+      }
+    ],
+    [
       "Dokręcone. Pierwsza śruba gratis, reszta za złotówki.",
       "Tightened. First bolt free, the rest for złoty.",
       {
