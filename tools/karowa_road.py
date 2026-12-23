@@ -49,7 +49,6 @@ STREET_W = 7.0                  # Karowa above the viaduct, west of this pass's 
 LOWER = (10.2, 1.9)             # the lower road: width, centre to the right of its line (towards the viaduct)
 PASS_W = 6.0
 ARM_W = 6.4                     # the one-way lane round the forecourt
-PART = 4                        # pieces of a line of setts the shader measures behind one box test
 DOUBLE = 0.17                   # the double line's halves this far off the centre
 # The ways by their first and last points: name -> (start, end, ((width, offset) at the start, at the end)).
 WAYS = {
@@ -725,27 +724,18 @@ def check(out):
 
 
 def setts_glsl(out):
-    """The chains' points, and the chains cut into parts of at most PART pieces: each part's box (with
-    its widest half round it) and [first point, last point, metres along the list where it starts], so a
-    pixel measures only the few pieces near it and not the whole street."""
-    points, boxes, parts, run = [], [], [], 0.0
+    """The chains' points as [x, z, half width, metres along the list], for one flat loop in the shader.
+    A chain's last point has its metres negative: no piece starts there. No parts with boxes of their
+    own: a loop in a loop is what the Nothing Phone's driver could not link (2026-12-23)."""
+    points, run = [], 0.0
     for c in setts(out):
         c = [(round(x, 1), round(z, 1), round(h, 2)) for x, z, h in c]
-        n = len(c) - 1
-        m = math.ceil(n / PART)
         run += math.dist(points[-1][:2], c[0][:2]) if points else 0.0
-        for j in range(m):
-            i0, i1 = n * j // m, n * (j + 1) // m
-            q = c[i0:i1 + 1]
-            h = max(v[2] for v in q) + 0.1
-            boxes.append((min(v[0] for v in q) - h, max(v[0] for v in q) + h, min(v[1] for v in q) - h, max(v[1] for v in q) + h))
-            parts.append((len(points) + i0, len(points) + i1, run))
-            run += sum(math.dist(u[:2], v[:2]) for u, v in zip(q, q[1:]))
-        points += c
-    return "\n".join(("const int KR_PARTS = %d;" % len(parts),
-                      _glsl_array("KR_LINE", "vec3(%.1f, %.1f, %.2f)", points),
-                      _glsl_array("KR_PART_BOX", "vec4(%.1f, %.1f, %.1f, %.1f)", boxes),
-                      _glsl_array("KR_PART", "vec3(%d.0, %d.0, %.2f)", parts)))
+        for i, q in enumerate(c):
+            run += math.dist(c[i - 1][:2], q[:2]) if i else 0.0
+            points.append(q + (run if i < len(c) - 1 else -run,))
+    return "\n".join(("const int KR_N = %d;" % len(points),
+                      _glsl_array("KR_LINE", "vec4(%.1f, %.1f, %.2f, %.2f)", points)))
 
 
 def _glsl_array(name, form, rows):
