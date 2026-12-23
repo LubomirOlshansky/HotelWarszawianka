@@ -243,26 +243,24 @@ func _step(d: Node, seconds: float) -> void:
 func _model() -> void:
 	var mesh := BoarModels.mesh()
 	var tris := mesh.surface_get_array_index_len(0) / 3
-	_expect(tris > 300 and tris <= 900, "the boar mesh has %d triangles" % tris)
+	_expect(tris > 300 and tris <= 2500, "the boar mesh has %d triangles" % tris)
 	var arrays := mesh.surface_get_arrays(0)
 	for uv: Vector2 in arrays[Mesh.ARRAY_TEX_UV]:
-		_expect(uv.y >= 0.0 and uv.y <= float(BoarModels.TUSK), "a vertex on no bone (%.1f)" % uv.y)
+		_expect(uv.y >= 0.0 and uv.y <= float(BoarModels.LEG + 3), "a vertex on no bone (%.1f)" % uv.y)
 	var code := FileAccess.get_file_as_string("res://shaders/boar.gdshader")
 	var number := RegEx.create_from_string("-?\\d+\\.\\d+")
 	var told: Array[float] = []
-	for line in ["LEG[2]", "HIP_Z[2]", "JOINT[2]", "REACH"]:
+	for line in ["HIP[2] =", "REACH ="]:
 		var from := code.find("const", code.find(" " + line) - 12)
-		for hit in number.search_all(code.substr(from, code.find(";", from) - from)):
+		for hit in number.search_all(code.substr(code.find("=", from), code.find(";", from) - code.find("=", from))):
 			told.append(float(hit.get_string()))
-	var a: Array = BoarModels.RIG[0]
-	var b: Array = BoarModels.RIG[1]
-	var want := [a[0], a[1], a[2], b[0], b[1], b[2], a[3], a[4], b[3], b[4], a[5], a[6], a[7], a[8], b[5], b[6], b[7], b[8], BoarModels.REACH]
-	_expect(told.size() == want.size(), "boar.gdshader keeps %d rig numbers, not %d" % [told.size(), want.size()])
+	var want := [BoarModels.HIP[0], BoarModels.HIP[1], BoarModels.REACH]
+	_expect(told.size() == want.size(), "boar.gdshader keeps %d leg numbers, not %d" % [told.size(), want.size()])
 	for k in mini(told.size(), want.size()):
-		_expect(is_equal_approx(told[k], want[k]), "rig number %d is %f in the shader and %f in boar_models.gd" % [k, told[k], want[k]])
-	_expect(code.contains("mix(mix(0.66, 0.46, trot), 0.32, run)"), "the shader's time on the ground is not boar_models.gd stride's")
-	for g: Array in [[1.0, 0.66], [2.0, 0.46], [3.0, 0.32]]:
-		var slide := BoarModels.stride(g[0], 1.5, 0) * float(g[1]) - BoarModels.REACH * float(a[0]) * 1.5
+		_expect(is_equal_approx(told[k], want[k]), "leg number %d is %f in the shader and %f in boar_models.gd" % [k, told[k], want[k]])
+	_expect(code.contains("mix(mix(0.62, 0.46, trot), 0.32, run)"), "the shader's time on the ground is not boar_models.gd stride's")
+	for g: Array in [[1.0, 0.62], [2.0, 0.46], [3.0, 0.32]]:
+		var slide := BoarModels.stride(g[0], 1.5, 0) * float(g[1]) - BoarModels.REACH * float(BoarModels.HIP[0]) * 1.5
 		_expect(absf(slide) < 0.001, "a hoof slides %.3f m a step at gait %.0f" % [slide, g[0]])
 	# A stand, a walk, a trot and a run in that order as it goes faster.
 	var last := -1.0

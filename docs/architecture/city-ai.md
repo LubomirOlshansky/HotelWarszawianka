@@ -380,7 +380,7 @@ traffic Driver because the campus paths are not in the lane graph.
   `game/data/dziki.json` (found at load inside the map's park areas, cut under decks and by the
   water); the young follow the sow's trail; the car closing in or the horn (HORN_GROUP) sends them
   off, a touch makes one hop aside (no damage, no reward). One MultiMesh of `boar_models.gd`'s
-  low-poly family (sow, tusked boar, piglet in one 786-triangle mesh); `boar.gdshader` moves the legs from
+  toy boar (sow, tusked boar and piglet from one 2,280-triangle mesh); `boar.gdshader` moves the legs from
   the metres walked in the custom data, so no hoof slides: +1 draw call while a family is out (and one in
   the shadow pass from High up), none else. The still-shot reels draw the same mesh. Walkers react
   through pedestrians.gd `startle` and `leap`; lines `dziki` (`say_ambient`); sounds `boar_grunt`,

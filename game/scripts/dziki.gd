@@ -11,7 +11,7 @@ extends Node
 ## squeal. Nobody is hurt and nothing is paid (the tone rule). Walkers near them turn away or hop
 ## aside through pedestrians.gd's `startle` and `leap` (the people's owner keeps how).
 ##
-## Drawn by one MultiMesh of boar_models.gd's low-poly family (F 2026-12-23), whose shader walks them by
+## Drawn by one MultiMesh of boar_models.gd's toy boars (F 2026-12-23), whose shader walks them by
 ## the metres each one covers: one draw call while a family is out, none else. The rules are dziki_rules.gd
 ## (checked by check_dziki.gd); this script keeps the state and talks to the owners.
 

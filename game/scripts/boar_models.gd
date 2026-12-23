@@ -98,81 +98,85 @@ static func custom(kind: int, phase: float, g: float, graze := 0.0, extra := fal
 
 # --- the shape -------------------------------------------------------------------------------------
 
-## In boar.gd's measures: +z forward, the body LIFT higher; the builder turns it to face -z.
+## In boar.gd's measures: +z forward, the body LIFT higher; the builder turns it to face -z. Few long joined
+## forms, each with rounded edges, not a pile of blocks (F 2026-12-23).
 static func _boar(b: Builder) -> void:
 	b.up = LIFT
-	# The wedge: a small low rump, a deep belly, a high broad shoulder.
-	b.block(Vector3(0, 0.51, -0.22), Vector2(0.44, 0.40), Vector2(0.56, 0.54), 0.42, COAT, 0.08)
-	b.block(Vector3(0, 0.58, 0.14), Vector2(0.6, 0.6), Vector2(0.68, 0.66), 0.42, COAT, 0.1)
-	b.block(Vector3(0, 0.87, 0.1), Vector2(0.34, 0.12), Vector2(0.46, 0.24), 0.44, COAT_LIGHT, 0.05)
-	b.block(Vector3(0, 0.33, -0.02), Vector2(0.4, 0.14), Vector2(0.5, 0.14), 0.56, BELLY, 0.04)
-	for s: float in [-1.0, 1.0]:
-		# The ham and the shoulder blade stand proud of the side: the light breaks on them.
-		b.block(Vector3(0.235 * s, 0.45, -0.27), Vector2(0.14, 0.3), Vector2(0.14, 0.36), 0.26, COAT_LIGHT, 0.045)
-		b.block(Vector3(0.315 * s, 0.5, 0.17), Vector2(0.12, 0.38), Vector2(0.12, 0.44), 0.26, COAT_LIGHT, 0.045)
-	b.kind = STRIPE
-	# Two broad stripes a side, laid on the ham and on the shoulder: more of them flicker from far away.
-	for s: float in [-1.0, 1.0]:
-		b.box(Vector3(0.297 * s, 0.49, -0.27), Vector3(0.04, 0.075, 0.27), CREAM)
-		b.box(Vector3(0.363 * s, 0.51, 0.17), Vector3(0.04, 0.075, 0.27), CREAM)
-		b.box(Vector3(0.25 * s, 0.67, -0.22), Vector3(0.06, 0.075, 0.38), CREAM, Basis(Vector3.UP, 0.1 * s))
-		b.box(Vector3(0.335 * s, 0.7, 0.15), Vector3(0.04, 0.075, 0.33), CREAM)
-	b.kind = FUR
-	# The mohawk: tallest at the hump, blond tips, leaning back.
-	var crest := [[0.34, 0.27], [0.21, 0.33], [0.08, 0.3], [-0.05, 0.23], [-0.18, 0.17], [-0.31, 0.11]]
-	for i in crest.size():
-		var z: float = crest[i][0]
-		var h: float = crest[i][1]
-		var top := 0.98 - maxf(0.0, 0.1 - z) * 0.6
-		var lean := Basis(Vector3.RIGHT, -0.32)
-		b.kind = ALL
-		b.box(Vector3(0, top + h * 0.42, z), Vector3(0.13, h, 0.145), MANE, lean)
-		b.box(Vector3(0, top + h * 0.92, z - 0.13 * h), Vector3(0.12, 0.07, 0.13), MANE_TIP, lean)
+	# [z, bottom, top, half width, edge]: from the small rump over the belly to the high shoulder; the head
+	# starts inside it at the same width, so the two are one shape.
+	b.loft([[-0.47, 0.42, 0.66, 0.12, 0.08], [-0.40, 0.33, 0.755, 0.215, 0.12], [-0.17, 0.27, 0.85, 0.275, 0.14],
+			[0.1, 0.25, 0.97, 0.325, 0.16], [0.3, 0.29, 1.0, 0.33, 0.17], [0.42, 0.36, 0.95, 0.28, 0.16]], [COAT, COAT, COAT, COAT, COAT], BELLY, true)
+	b.kind = ALL
+	_mohawk(b)
 
 	b.bone = HEAD
 	b.kind = FUR
-	var at := Vector3(0, 0.64, 0.33)
-	b.block(at + Vector3(0, 0.06, 0.17), Vector2(0.6, 0.58), Vector2(0.5, 0.44), 0.38, COAT, 0.075, Basis(), -0.05)
-	b.block(at + Vector3(0, 0.0, 0.355), Vector2(0.45, 0.37), Vector2(0.38, 0.31), 0.07, FACE, 0.05)
-	b.block(at + Vector3(0, -0.1, 0.55), Vector2(0.34, 0.29), Vector2(0.28, 0.25), 0.36, SNOUT, 0.05)
+	b.loft([[0.22, 0.36, 0.95, 0.29, 0.16], [0.36, 0.345, 0.985, 0.322, 0.16], [0.54, 0.375, 0.945, 0.3, 0.13], [0.67, 0.4, 0.86, 0.262, 0.1],
+			[0.75, 0.425, 0.71, 0.18, 0.07], [0.98, 0.44, 0.655, 0.148, 0.055], [1.06, 0.445, 0.65, 0.145, 0.055]], [COAT, COAT, COAT, FACE, SNOUT, SNOUT])
 	b.kind = ALL
-	b.block(at + Vector3(0, -0.095, 0.745), Vector2(0.27, 0.24), Vector2(0.24, 0.21), 0.05, NOSE, 0.03)
-	b.box(at + Vector3(0, -0.238, 0.6), Vector3(0.2, 0.03, 0.2), NOSTRIL)  # the grin
+	b.loft([[1.05, 0.425, 0.67, 0.155, 0.06], [1.09, 0.425, 0.67, 0.155, 0.06], [1.105, 0.445, 0.65, 0.135, 0.05]], [NOSE, NOSE])
 	for s: float in [-1.0, 1.0]:
-		b.box(at + Vector3(0.055 * s, -0.09, 0.772), Vector3(0.055, 0.08, 0.012), NOSTRIL)
-		# The eye sits on the corner: a white block, its pupil round the same corner, a heavy brow.
-		b.box(at + Vector3(0.185 * s, 0.1, 0.35), Vector3(0.15, 0.13, 0.12), Color.WHITE)
-		b.box(at + Vector3(0.198 * s, 0.09, 0.372), Vector3(0.14, 0.08, 0.09), EYE)
-		b.box(at + Vector3(0.19 * s, 0.195, 0.345), Vector3(0.2, 0.055, 0.17), MANE, Basis(Vector3.BACK, 0.2 * s))
-		b.box(at + Vector3(0.19 * s, -0.05, 0.375), Vector3(0.09, 0.055, 0.04), BLUSH)
-		b.kind = GROWN
-		b.block(at + Vector3(0.235 * s, -0.16, 0.3), Vector2(0.16, 0.2), Vector2(0.12, 0.16), 0.2, CHEEK, 0.03)
+		b.box(Vector3(0.058 * s, 0.55, 1.105), Vector3(0.05, 0.09, 0.012), NOSTRIL)
+		# The eye wraps round the corner of the head, under one heavy brow.
+		b.block(Vector3(0.215 * s, 0.735, 0.655), Vector2(0.17, 0.15), Vector2(0.14, 0.15), 0.15, Color.WHITE, 0.025)
+		b.block(Vector3(0.232 * s, 0.725, 0.683), Vector2(0.155, 0.09), Vector2(0.125, 0.09), 0.115, EYE, 0.02)
+		b.block(Vector3(0.21 * s, 0.835, 0.64), Vector2(0.22, 0.075), Vector2(0.2, 0.06), 0.21, MANE, 0.022, Basis(Vector3.BACK, 0.22 * s))
 		b.kind = TUSK
-		b.box(at + Vector3(0.18 * s, -0.19, 0.62), Vector3(0.1, 0.1, 0.13), IVORY)
-		b.box(at + Vector3(0.215 * s, -0.07, 0.65), Vector3(0.095, 0.22, 0.095), IVORY, Basis(Vector3.BACK, -0.3 * s))
-		b.box(at + Vector3(0.265 * s, 0.05, 0.64), Vector3(0.07, 0.11, 0.07), IVORY, Basis(Vector3.BACK, -0.6 * s))
+		# One curved tusk, from the lip out and up to a point.
+		b.tube([Vector3(0.12 * s, 0.47, 0.93), Vector3(0.205 * s, 0.485, 0.955), Vector3(0.245 * s, 0.60, 0.965), Vector3(0.235 * s, 0.76, 0.94)],
+				[0.05, 0.058, 0.05, 0.016], IVORY)
 		b.kind = ALL
 		b.bone = EAR
-		var e := Basis(Vector3.BACK, -0.35 * s)
-		var ear := at + Vector3(0.2 * s, 0.3, 0.1)
-		b.block(ear + e * Vector3(0, 0.06, 0), Vector2(0.15, 0.17), Vector2(0.14, 0.16), 0.08, MANE, 0.03, e)
-		b.box(ear + e * Vector3(0, 0.17, 0), Vector3(0.09, 0.1, 0.065), MANE, e)
-		b.box(ear + e * Vector3(0, 0.08, 0.042), Vector3(0.075, 0.1, 0.012), EAR_IN, e)
+		var e := Basis(Vector3.BACK, -0.38 * s) * Basis(Vector3.RIGHT, -PI * 0.5)
+		var ear := Vector3(0.2 * s, 0.9, 0.42)
+		# [up along the ear, back, front, half width, edge]
+		b.loft([[0.0, -0.05, 0.04, 0.085, 0.03], [0.1, -0.045, 0.04, 0.1, 0.03], [0.2, -0.03, 0.03, 0.07, 0.025], [0.27, -0.012, 0.012, 0.02, 0.01]],
+				[MANE, MANE, MANE], Color.TRANSPARENT, false, ear, e)
+		b.box(ear + Basis(Vector3.BACK, -0.38 * s) * Vector3(0, 0.12, 0.04), Vector3(0.09, 0.12, 0.012), EAR_IN, Basis(Vector3.BACK, -0.38 * s))
 		b.bone = HEAD
 
 	b.bone = TAIL
-	b.box(Vector3(0, 0.53, -0.45), Vector3(0.05, 0.22, 0.05), COAT_DARK, Basis(Vector3.RIGHT, -0.2))
-	b.box(Vector3(0, 0.40, -0.475), Vector3(0.095, 0.11, 0.085), MANE)
+	b.tube([Vector3(0, 0.63, -0.42), Vector3(0, 0.52, -0.48), Vector3(0, 0.43, -0.49)], [0.032, 0.026, 0.026], COAT_DARK)
+	b.tube([Vector3(0, 0.45, -0.49), Vector3(0, 0.39, -0.495), Vector3(0, 0.29, -0.49)], [0.03, 0.05, 0.012], MANE)
 
 	b.up = 0.0
+	var down := Basis(Vector3.RIGHT, PI * 0.5)
 	for limb in 4:
 		b.bone = LEG + limb
-		var x := 0.185 * (1.0 if limb < 2 else -1.0)
-		var z := 0.2 if limb % 2 == 1 else -0.28
 		b.kind = FUR
-		b.block(Vector3(x, 0.24, z), Vector2(0.17, 0.32), Vector2(0.17, 0.32), 0.18, COAT_DARK, 0.03)
+		var side := 1.0 if limb < 2 else -1.0
+		# A leg grows out of the ham or the shoulder and narrows to the hoof: [down from its top, front, back, half width, edge].
+		if limb % 2 == 1:
+			b.loft([[0.0, -0.09, 0.09, 0.1, 0.06], [0.1, -0.145, 0.145, 0.155, 0.08], [0.24, -0.135, 0.135, 0.155, 0.075], [0.4, -0.095, 0.095, 0.105, 0.05], [0.56, -0.085, 0.085, 0.09, 0.04]],
+					[COAT, COAT, COAT, COAT_DARK], Color.TRANSPARENT, false, Vector3(0.19 * side, 0.64, 0.17), down)
+		else:
+			b.loft([[0.0, -0.1, 0.1, 0.09, 0.06], [0.1, -0.16, 0.15, 0.14, 0.08], [0.24, -0.15, 0.135, 0.145, 0.075], [0.4, -0.1, 0.09, 0.1, 0.05], [0.56, -0.085, 0.085, 0.09, 0.04]],
+					[COAT, COAT, COAT, COAT_DARK], Color.TRANSPARENT, false, Vector3(0.165 * side, 0.64, -0.26), down)
 		b.kind = ALL
-		b.block(Vector3(x, 0.05, z + 0.012), Vector2(0.185, 0.1), Vector2(0.185, 0.1), 0.21, HOOF, 0.025)
+		b.loft([[0.0, -0.09, 0.09, 0.095, 0.04], [0.09, -0.095, 0.115, 0.105, 0.045]], [HOOF], Color.TRANSPARENT, false,
+				Vector3(0.19 * side, 0.09, 0.17) if limb % 2 == 1 else Vector3(0.165 * side, 0.09, -0.26), down)
+
+
+## The mohawk: one comb from the brow to the rump, notched along the top, its edge blond.
+static func _mohawk(b: Builder) -> void:
+	# [z, where it stands on the back, how tall]
+	var line := [[0.42, 0.9, 0.1], [0.37, 0.93, 0.26], [0.25, 0.94, 0.22], [0.19, 0.93, 0.35], [0.07, 0.9, 0.25], [0.01, 0.88, 0.33],
+			[-0.11, 0.83, 0.19], [-0.17, 0.8, 0.25], [-0.29, 0.75, 0.1], [-0.4, 0.68, 0.05]]
+	var low: Array = []
+	var top: Array = []
+	for p: Array in line:
+		var y: float = p[1] + p[2]
+		low.append([p[0] - 0.2 * float(p[2]), p[1], y - 0.05, 0.07, 0.02])
+		top.append([p[0] - 0.2 * float(p[2]), y - 0.06, y + 0.015, 0.062, 0.025])
+	low.reverse()
+	top.reverse()
+	var dark: Array = []
+	dark.resize(line.size() - 1)
+	dark.fill(MANE)
+	var blond := dark.duplicate()
+	blond.fill(MANE_TIP)
+	b.loft(low, dark)
+	b.loft(top, blond)
 
 
 class Builder:
@@ -211,6 +215,70 @@ class Builder:
 				st.set_normal(Vector3(-n.x, n.y, -n.z))
 				st.set_uv(Vector2(float(kind), float(bone)))
 				st.add_vertex(Vector3(-v.x, v.y + up, -v.z))
+
+	## One form along z through `rows` [z, bottom, top, half width, edge]: a rounded square in section, a colour
+	## for each stretch, its underside `under`; `striped` marks two bands along the sides as a piglet's.
+	func loft(rows: Array, cols: Array, under := Color.TRANSPARENT, striped := false, at := Vector3.ZERO, b := Basis()) -> void:
+		var own := kind
+		var rings: Array = []
+		var mids: Array[Vector3] = []
+		for r: Array in rows:
+			var ring := _round(float(r[1]), float(r[2]), float(r[3]), float(r[4]), float(r[0]), striped)
+			for i in ring.size():
+				ring[i] = at + b * (ring[i] as Vector3)
+			rings.append(ring)
+			mids.append(at + b * Vector3(0, (float(r[1]) + float(r[2])) * 0.5, r[0]))
+		var n: int = rings[0].size()
+		var half := n / 2
+		for i in rings.size() - 1:
+			for k in n:
+				var j := (k + 1) % n
+				# Down one side k runs 0.. half - 1, up the other the same places come in reverse.
+				var place := k if k < half else n - 2 - k
+				var c: Color = under if under.a > 0.0 and (place == half - 1 or k == half - 1) else cols[i]
+				kind = STRIPE if striped and place in [3, 5] else own
+				var q := [rings[i][k], rings[i][j], rings[i + 1][j], rings[i + 1][k]]
+				var mid := (mids[i] + mids[i + 1]) * 0.5
+				facet([q[0], q[1], q[2]], mid, c)
+				facet([q[0], q[2], q[3]], mid, c)
+		kind = own
+		facet(rings[0], (mids[0] + mids[1]) * 0.5, cols[0])
+		facet(rings[rings.size() - 1], (mids[mids.size() - 1] + mids[mids.size() - 2]) * 0.5, cols[cols.size() - 1])
+
+	## Down the +x side from the top, then up the -x side: two points a corner, and one between, for a soft edge.
+	func _round(lo: float, hi: float, w: float, cut: float, z: float, striped: bool) -> Array:
+		var c := minf(cut, minf(w, (hi - lo) * 0.5) * 0.95)
+		var m := c * 0.3
+		var side: Array[Vector2] = [Vector2(w - c, hi), Vector2(w - m, hi - m), Vector2(w, hi - c)]
+		if striped:
+			for f: float in [0.17, 0.36, 0.56]:
+				side.append(Vector2(w, lerpf(hi - c, lo + c, f)))
+		side.append_array([Vector2(w, lo + c), Vector2(w - m, lo + m), Vector2(w - c, lo)])
+		var out: Array = []
+		for p in side:
+			out.append(Vector3(p.x, p.y, z))
+		side.reverse()
+		for p in side:
+			out.append(Vector3(-p.x, p.y, z))
+		return out
+
+	## A six-sided horn along `path`, `r` thick at each point.
+	func tube(path: Array, r: Array, col: Color) -> void:
+		var rings: Array = []
+		for i in path.size():
+			var dir: Vector3 = ((path[mini(i + 1, path.size() - 1)] as Vector3) - (path[maxi(i - 1, 0)] as Vector3)).normalized()
+			var u := dir.cross(Vector3.BACK if absf(dir.z) < 0.8 else Vector3.UP).normalized()
+			var v := dir.cross(u)
+			var ring: Array = []
+			for k in 6:
+				ring.append((path[i] as Vector3) + (u * cos(TAU * k / 6.0) + v * sin(TAU * k / 6.0)) * float(r[i]))
+			rings.append(ring)
+		for i in path.size() - 1:
+			var mid: Vector3 = ((path[i] as Vector3) + (path[i + 1] as Vector3)) * 0.5
+			for k in 6:
+				facet([rings[i][k], rings[i][(k + 1) % 6], rings[i + 1][(k + 1) % 6], rings[i + 1][k]], mid, col)
+		facet(rings[0], path[1], col)
+		facet(rings[path.size() - 1], path[path.size() - 2], col)
 
 	func box(c: Vector3, s: Vector3, col: Color, b := Basis()) -> void:
 		block(c, Vector2(s.x, s.y), Vector2(s.x, s.y), s.z, col, 0.0, b)

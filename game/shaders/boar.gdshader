@@ -3,7 +3,7 @@ shader_type spatial;
 // distance walked, so a hoof on the ground stays where it was put: scripts give the phase, not a clock (one
 // that stands runs on it too, for its tail and nose).
 //
-// UV.x: whose the facet is (0 everybody's, 1 coat, 2 a grown one's, 3 a tusk, 4 a piglet's stripe).
+// UV.x: whose the facet is (0 everybody's, 1 coat, 2 a grown one's, 3 a tusk, 4 coat that is a stripe on a striped piglet).
 // UV.y: the bone (body 0, head 1, ear 2, tail 3; legs 4-7: hind left, front left, hind right, front right).
 // INSTANCE_CUSTOM: r the stride's phase (0..1), g the gait (0 stands, 1 walks, 2 trots, 3 runs), b the
 // head (0 carried, 1 nose on the ground), a the look (1 piglet + 2 tusks or stripes, + 0..0.99 tone).
@@ -38,7 +38,9 @@ void vertex() {
 	int part = int(UV.x + 0.5);
 	int bone = int(UV.y + 0.5);
 	vec3 c = COLOR.rgb;
-	if (piglet && part == 1) {
+	if (piglet && extra && part == 4) {
+		c = vec3(0.886, 0.765, 0.58);
+	} else if (piglet && (part == 1 || part == 4)) {
 		// The same shades in the young one's ginger.
 		c = min(c * vec3(1.42, 1.38, 1.22), vec3(1.0));
 	}
@@ -105,12 +107,12 @@ void vertex() {
 		float low = clamp((hip - v.y) / (hip - 0.1), 0.0, 1.0);
 		v.z += reach * low;
 		n = normalize(vec3(n.x, n.y + n.z * reach / hip * step(0.11, v.y), n.z));
-		v.y += lift * going * mix(0.09, 0.15, trot) * low;
+		v.y += lift * going * mix(0.09, 0.15, trot) * low + bob * (1.0 - low);
 	}
 	VERTEX = v * (HIP[piglet ? 1 : 0] / hip);
 	NORMAL = n;
 	// What this one doesn't have folds away.
-	if ((part == 2 && piglet) || (part == 3 && (piglet || !extra)) || (part == 4 && !(piglet && extra))) {
+	if ((part == 2 && piglet) || (part == 3 && (piglet || !extra))) {
 		VERTEX = vec3(0.0);
 	}
 	world_pos = (MODEL_MATRIX * vec4(VERTEX, 1.0)).xyz;

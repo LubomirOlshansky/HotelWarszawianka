@@ -1,5 +1,5 @@
 extends SceneTree
-## The low-poly boar family (boar_models.gd) on a plain floor. Needs a renderer (xvfb), not --headless:
+## The toy boar family (boar_models.gd) on a plain floor. Needs a renderer (xvfb), not --headless:
 ##   godot --path game --resolution 1280x720 --script res://tools/boar_family_sheet.gd -- --out=DIR
 ##   [--view=side|front|back|top|city] [--speed=1.0] [--frames=N] [--graze=0..1] [--old] [--lone]
 ## Saves DIR/VIEW_000.png and on, 30 frames a second of a sow, a tusked boar, piglets and an older young one

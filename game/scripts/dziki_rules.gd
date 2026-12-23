@@ -51,14 +51,14 @@ const RATE := [0.06, 0.4, 0.5, 0.45]
 const WINTER_RATE := 0.7
 const RAIN_RATE := 0.65
 
-## The family's looks (boar_models.gd): a dark sow, striped light-brown piglets (warchlaki) in summer, plain
-## browner half-grown young in winter. Half again a real boar (the sow 1.25 m tall, 2.1 m long), so she reads
-## at the driving zoom on a phone: at life size they were a few pixels (the city's dogs are drawn 1.35x too).
-const SOW_SCALE := 1.4
-const PIGLET_SCALE := 1.35
-const YOUNG_WINTER_SCALE := 1.8
+## The family's looks (boar_models.gd's toy boar): a brown sow, striped ginger piglets (warchlaki) in summer,
+## plain bigger half-grown young in winter. Bigger than real ones (the sow 1.9 m long), so she reads at the
+## driving zoom on a phone: at life size they were a few pixels (the city's dogs are drawn 1.35x too).
+const SOW_SCALE := 1.2
+const PIGLET_SCALE := 1.2
+const YOUNG_WINTER_SCALE := 1.6
 ## How long the models are at scale 1 (m), the sow and a young one, and the length KEEP_APART is for.
-const LONG := [1.5, 0.66]
+const LONG := [1.55, 0.85]
 const LENGTH_UNIT := 0.64
 
 ## The fewest young; the most is the tier's cap less the sow.
