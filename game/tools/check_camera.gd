@@ -69,12 +69,19 @@ func _init() -> void:
 	cam.set_mode(FollowCamera.VIEW_NORMAL)
 	_expect(is_equal_approx(cam.pitch_now(-40.0), -40.0), "classic keeps the player's angle")
 
-	# Classic's speed zoom is the old one: a quarter of the view at top speed, the share of it below.
+	# Classic never pulls away from the car (F 2026-12-23), at any zoom, speed or nitro; the boats and the
+	# benches (`widens`) keep the old zoom: a quarter of the view at top speed, the share of it below.
 	cam.set_mode(FollowCamera.VIEW_NORMAL)
+	for kmh: float in [0.0, 54.0, 108.0, 200.0]:
+		_expect(_drive(cam, kmh, 1.0) == 0.0, "classic keeps its size at %.0f km/h" % kmh)
+	_expect(is_equal_approx(cam.widest(65.0, false), 65.0), "classic's shadow needs no spare for a wider view")
+	cam.widens = true
 	_expect(is_equal_approx(_drive(cam, 108.0, 0.1), 65.0 * FollowCamera.SPEED_ZOOM), "classic: +25 % at top speed")
 	_expect(is_equal_approx(_drive(cam, 54.0, 0.1), 65.0 * FollowCamera.SPEED_ZOOM * 0.5), "classic: +12.5 % at half speed")
 	_expect(is_equal_approx(_drive(cam, 108.0, 0.1, true), 65.0 * FollowCamera.TOP_DOWN_ZOOM), "top-down: +50 % at top speed")
 	_expect(is_equal_approx(cam.widest(65.0, false), 65.0 * (1.0 + FollowCamera.SPEED_ZOOM)), "classic's widest view for the shadow")
+
+	cam.widens = false
 
 	# The rising chase at speed: steep, wide, ~2.8 s of road ahead, within the cap.
 	cam.set_mode(FollowCamera.VIEW_RISING)
@@ -90,7 +97,8 @@ func _init() -> void:
 	_expect(is_equal_approx(cam.widest(65.0, false), 65.0 * (1.0 + FollowCamera.SIGHT_CAP_FAST)), "the shadow's widest view knows the cap")
 	# Build 20 (B20-13; F 2026-12-10 chose the small zoom-out): a close start widens by SIGHT_CAP at
 	# most, and still shows more road flat out than standing still.
-	for start: float in [FollowCamera.VIEWS[0], FollowCamera.START_VIEW]:
+	# (The steps under SHARED_LEAST are a big car's, chosen knowingly: they show less road.)
+	for start: float in [FollowCamera.SHARED_LEAST, FollowCamera.START_VIEW]:
 		cam.set_mode(FollowCamera.VIEW_RISING)
 		var zs := 0.0
 		for i in 600:
@@ -99,8 +107,11 @@ func _init() -> void:
 		_expect(seen >= 1.4, "a %.0f m start shows %.2f s of road at 108 km/h (want 1.4)" % [start, seen])
 		_expect(start + zs <= start * (1.0 + FollowCamera.SIGHT_CAP) + 0.001, "a %.0f m start widens to %.0f m at most" % [start, start + zs])
 		_expect(is_equal_approx(cam.widest(start, false), start * (1.0 + FollowCamera.SIGHT_CAP_FAST)), "the shadow knows a %.0f m start's widest" % start)
-	_expect(FollowCamera.VIEWS.has(FollowCamera.START_VIEW) and FollowCamera.VIEWS.find(FollowCamera.START_VIEW) == 1,
-			"the start view has one closer step and the rest wider")
+	_expect(FollowCamera.VIEWS.has(FollowCamera.START_VIEW) and FollowCamera.VIEWS[0] <= FollowCamera.START_VIEW * 0.5,
+			"the closest step shows the car at least twice as big as the start view")
+	for v in FollowCamera.VIEWS:
+		_expect(FollowCamera.window(v) <= v * FollowCamera.WINDOW_MOST + 0.001, "the see-through window stays a window at %.0f m (%.0f m)" % [v, FollowCamera.window(v)])
+	_expect(is_equal_approx(FollowCamera.window(35.0), FollowCamera.WINDOW_MIN), "the window is as it was from 35 m up")
 	_expect(FollowCamera.VIEWS[-1] <= FollowCamera.DEFAULT_SIZE, "no zoom wider than the bench's 80 m view")
 	# The helicopter flies its own angle (Astra B-11): the same in the air after a standstill and after
 	# a fast straight.

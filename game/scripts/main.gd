@@ -5955,7 +5955,7 @@ func _process(dt: float) -> void:
 	# F 2026-12-07: the window opens under a deck too, and reaches ahead to the street the car drives
 	# into (follow_camera.gd PEEK_*: the forward peek).
 	var peek := fcam.peek_point(pos, Vector3.ZERO if flying else car.vel, flying, dt)
-	var hole_size := clampf(cam.size * 0.11, 7.0, 20.0) * (0.55 if flying else 1.0)
+	var hole_size := clampf(cam.size * 0.11, minf(7.0, cam.size * 0.2), 20.0) * (0.55 if flying else 1.0)
 	var hole := hole_size * fcam.ghost_gate(map, cam.global_transform.basis, pos, flying, flags.ghost_debug > 0, dt, _deck_hid, peek)
 	# F 2026-12-19: a tree crown over the car opens the leaves' hole alone (follow_camera.gd `crowned`).
 	var leaf_hole := hole_size * fcam.crown_shown()
@@ -6014,7 +6014,7 @@ func _update_ghost(pos: Vector3, car_view: Vector3, peek: Vector3) -> void:
 	var occ := Vector4(pos.x, pos.z, ahead_xz.x, ahead_xz.y)
 	var pv := cam.global_transform.affine_inverse() * (peek + Vector3(0, 3.5 if flying else 1.0, 0))
 	var peek_view := Vector4(pv.x, pv.y, peek.x, peek.z)
-	var ghost_r := clampf(cam.size * FollowCamera.WINDOW_SHARE, FollowCamera.WINDOW_MIN, FollowCamera.WINDOW_MAX) * (0.6 if flying else 1.0) * settings.ghost_scale * fcam.gate_shown()
+	var ghost_r := FollowCamera.window(cam.size) * (0.6 if flying else 1.0) * settings.ghost_scale * fcam.gate_shown()
 	if flags.no_ghost or top_down or eyes.on:
 		ghost_r = 0.0
 	for m: ShaderMaterial in [building_mat, map.flat_material, post_mat] + _neon_materials() + _wall_marks_material() + map.ghost_extras():  # sweep 2: + neon; W9: + the words on walls
@@ -7081,9 +7081,12 @@ func _update_camera(dt: float) -> void:
 		# it could not be told from a car): the view closes in to BIKE_VIEW of the player's, eased
 		# by zoom_step like the speed zoom, and back out when the car returns.
 		var bike: bool = car.model == "bike"
-		var view := base_size * (CoffeeRun.BIKE_VIEW if bike else 1.0) * shot.w
+		var boating: bool = boat_race != null and boat_race.boating()
+		var from := maxf(base_size, FollowCamera.SHARED_LEAST) if bike or boating or shot.w < 1.0 else base_size
+		var view := from * (CoffeeRun.BIKE_VIEW if bike else 1.0) * shot.w
+		fcam.widens = boating or _phone_bench or flags.bench or flags.probe
 		var zoom := fcam.speed_zoom(view, speed, car.top_speed() if bike else car.max_speed * car.top_mult, top_down, dt) if not boat_view else boat_race.v2_zoom(fcam, view, speed, top_down, dt)
-		if boat_race != null and boat_race.boating():
+		if boating:
 			var share := boat_race.view_share(speed)  # boat_race.gd: the rings stay readable, flat out it opens up
 			view *= share.x
 			zoom *= share.y
