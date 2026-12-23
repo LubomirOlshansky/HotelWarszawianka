@@ -181,7 +181,6 @@ rodziny_maryi_pawilon.md
 rondo-dmowskiego.md
 rondo1.md
 rynek.md
-sad_najwyzszy.md
 sad_okregowy.md
 sala_faustyny.md
 saski.md

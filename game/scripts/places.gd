@@ -5,8 +5,8 @@ extends Node3D
 ##
 ## What it does that the hand wiring did not:
 ##  - a place's static dressing (`Place.pour`) is merged here into ONE MeshInstance3D per map
-##    sector and shadow setting (`places_<cx>_<cz>`), in the actors' material, so dressing costs
-##    one draw call per sector however many places stand in it (before: one per place and, for
+##    CELL and shadow setting (`places_<cx>_<cz>`), in the actors' material, so dressing costs
+##    one draw call per cell however many places stand in it (before: one per place and, for
 ##    street_details, park_details and Tamka, one per 256 m cell of their own);
 ##  - every row has a triangle budget and a count of the draw items of its own it may add
 ##    (`own`: a mesh with its own material, a mover), which check_places.gd holds it to.
@@ -21,9 +21,10 @@ const Models := preload("res://scripts/models.gd")
 const Place := preload("res://scripts/place.gd")
 const Weather := preload("res://scripts/weather.gd")
 
-## The merge cell: a map sector (512 m). Both city paths use the same cells, so the merged
-## meshes are the same on the runtime build and the prebuilt sectors.
-const CELL := MapBuilderRef.SECTOR
+## The merge cell: a quarter of a map sector (2026-12-22, graphics.md "Tiles"; a whole one before
+## sent some 40,000 triangles off the screen in the main pass and again in the shadows). Both city paths use
+## the same cells, so the merged meshes are the same on the runtime build and the prebuilt sectors.
+const CELL := MapBuilderRef.INSTANCE_CELL
 
 ## One row per place, in the order the places were built by hand (Tamka last):
 ##   key    short id (the log line, the check's facts)
@@ -164,7 +165,7 @@ func take_summer(arrays: Array, shadows: bool, sector_anchor: Vector2) -> void:
 	_poured.append([arrays, shadows, sector_anchor, true])
 
 
-## One MeshInstance3D per (sector, shadows): the poured arrays concatenated as they are (positions,
+## One MeshInstance3D per (cell, shadows): the poured arrays concatenated as they are (positions,
 ## normals, colours and both UV sets are copied value for value, so the actors' material reads
 ## exactly what it read before). Nothing is read back from the graphics chip.
 func _merge() -> void:
