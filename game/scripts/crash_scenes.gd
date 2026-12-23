@@ -342,6 +342,8 @@ func install(ctx) -> void:
 	if f != null:
 		_sample_seed = f.street_seed
 		log_on = f.crash_log
+		if f.parcels_flag >= 0.0:
+			parcels_share = f.parcels_flag
 		enabled = f.crash_flag != "0" and (f._crash_auto or f.crash_flag != "")
 
 
