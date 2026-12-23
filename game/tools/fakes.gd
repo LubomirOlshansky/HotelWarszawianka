@@ -230,6 +230,12 @@ class Hud extends CanvasLayer:
 		toasts.append(a)
 		toasts_en.append(b)
 
+	## As hud.gd: the toast asked for last is the one on the screen, unless a check hides it (`toast_waits`).
+	var toast_waits := false
+	var goal_text: Callable
+	func toast_is(a: String) -> bool:
+		return not toast_waits and not toasts.is_empty() and toasts.back() == a
+
 	## The last toast's rank (messages.gd): below QUEST_LINE it may expire unread in a job.
 	var toast_priority := -1
 
