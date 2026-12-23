@@ -26,6 +26,7 @@ extends RefCounted
 ##   taxi        ŁUBER: the taxi app's driver account (F 2026-11-20): earned ever, the average fare,
 ##               the rating, rides, best ride and streaks (ride_rules.gd `account`); only when main.gd
 ##               hands over the `taxi` fact;
+##   heli        HELIKOPTER: the missions flown with a load (HELI_LINES), once one is open;
 ##   rivals      RIVALS: the Six (ladder.gd) and the final;
 ##   collection  COLLECTION: districts, Syrenki, tapes, places found.
 ##
@@ -49,10 +50,14 @@ const GROUP := "quest_book"
 ## First 10 minutes plan row 7 (F's go 2026-12-10): one directory in the order a new player meets
 ## things: the story, friends, jobs (ŁUBER's account on the rides row, no tab of its own), races
 ## (the Six, plus the boat, chair and drift races), the collection, and the First steps last.
-const TABS := ["story", "stories", "jobs", "rivals", "collection", "steps"]
+const TABS := ["story", "stories", "jobs", "heli", "rivals", "collection", "steps"]
 ## The friends' questlines that are races: their rows show under RACES too (`_race_lines`), a gated
 ## one (the drift questline before the first night meet) as a locked row that says how to open it.
 const RACE_LINES := ["meet", "boat", "bokiem"]
+## The friends' questlines flown with something on the rope: their rows stand under HELIKOPTER, not ZNAJOMI
+## (`_heli_lines`), so the tab comes with the first of them open. A new one joins with its id here (F 2026-12-23:
+## every new mission has its category and its place in the menu).
+const HELI_LINES := ["striker", "cow"]
 ## The tabs that show even when empty.
 const ALWAYS := ["stories", "jobs", "rivals"]
 ## The side jobs' kinds, in the tab's order, and the wallet.gd `jobs` key that counts each ("" none).
@@ -63,7 +68,7 @@ const JOB_COUNT := {"kebab": "kebab", "ride": "podwozka", "call": "rescue", "slo
 ## A questline's wallet.gd `jobs` key, where its runs are counted on their own ("" none: the coffee
 ## run and padel are paid as "trend", with the other trend jobs).
 const STORY_COUNT := {"boat": "boat_race", "rave": "rave", "dekalog": "dekalog_tour", "kino": "kino_tour", "meet": "meet_race",
-		"tesla": "ev_tow", "bokiem": "bokiem", "cow": "cow_lift"}
+		"tesla": "ev_tow", "bokiem": "bokiem", "cow": "cow_lift", "striker": "striker_lift"}
 ## Each item's icon (game/art/quest_icons/<name>.png, made with Codex on 2026-11-17 for F's ask "an
 ## icon for each quest"): by questline id, job group, First step id or tab. A missing file draws the
 ## item's colour dot instead (`icon`).
@@ -273,6 +278,9 @@ static func tabs(f: Dictionary) -> Array[Dictionary]:
 				t["items"] = _stories(f.get("stories", []), car, str(f.get("tracked", "")), f.get("jobs", {}))
 				t["head"] = words("stories_head") if bool(f.get("friends", true)) else words("friends_wait")
 				for it: Dictionary in t["items"]:
+					if str(it["id"]).trim_prefix("story_") in HELI_LINES:
+						it["new"] = false  # NEW stands on its row under HELIKOPTER
+				for it: Dictionary in t["items"]:
 					t["new"] = int(t["new"]) + (1 if bool(it["new"]) else 0)
 			"jobs":
 				t["items"] = _jobs(f.get("entries", []), car, str(f.get("tracked", "")), f.get("jobs", {}), f.get("chairs", {}))
@@ -282,6 +290,11 @@ static func tabs(f: Dictionary) -> Array[Dictionary]:
 					t["new"] = int(t["new"]) + (1 if bool(it["new"]) else 0)
 				if (t["items"] as Array).is_empty():
 					t["head"] = words("busy") if not (f.get("now", {}) as Dictionary).is_empty() else words("empty")
+			"heli":
+				t["items"] = _heli_lines(f.get("stories", []), car, str(f.get("tracked", "")), f.get("jobs", {}))
+				t["head"] = words("heli_head")
+				for it: Dictionary in t["items"]:
+					t["new"] = int(t["new"]) + (1 if bool(it["new"]) else 0)
 			"rivals":
 				t["items"] = _rivals(f.get("rivals", []), f.get("final", []), bool(f.get("night", false)), f.get("entries", []), car)
 				var tracked := str(f.get("tracked", ""))
@@ -352,7 +365,7 @@ static func groups(tabs_list: Array) -> Array:
 
 
 ## The rows the hub's list shows of tab `t`, as indices into its items: an activity stands in one group
-## only (a friend's questline that is a story chapter or a race is shown there, not under ZNAJOMI too).
+## only (a friend's questline that is a chapter, a race or a helicopter mission is shown there, not under ZNAJOMI too).
 static func shown(tabs_list: Array, t: Dictionary) -> Array[int]:
 	var out: Array[int] = []
 	var items: Array = t["items"]
@@ -364,12 +377,12 @@ static func shown(tabs_list: Array, t: Dictionary) -> Array[int]:
 	return out
 
 
-## The one row that stands for item `id`: a friend's questline ("story_<id>") that is also a chapter or
-## a race is that row, everything else is itself.
+## The one row that stands for item `id`: a friend's questline ("story_<id>") that is also a chapter,
+## a race or a helicopter mission is that row, everything else is itself.
 static func twin(tabs_list: Array, id: String) -> String:
 	if not id.begins_with("story_"):
 		return id
-	for prefix: String in ["arc_", "race_"]:
+	for prefix: String in ["arc_", "race_", "heli_"]:
 		var other := prefix + id.trim_prefix("story_")
 		if str(find(tabs_list, other)[0]) != "":
 			return other
@@ -704,6 +717,20 @@ static func _race_lines(stories: Array, car: Vector2, tracked: String, jobs: Dic
 			it["new"] = false  # NEW is counted once, on the friend's row
 			open.append(it)
 	return open + locked
+
+
+## The helicopter missions (HELI_LINES order) as HELIKOPTER rows: the questline's own row (ids "heli_<id>").
+static func _heli_lines(stories: Array, car: Vector2, tracked: String, jobs: Dictionary) -> Array:
+	var out: Array = []
+	for id: String in HELI_LINES:
+		for s: Dictionary in stories:
+			if str(s["id"]) != id:
+				continue
+			for it: Dictionary in _stories([s], car, tracked, jobs):  # none while it is locked
+				it["id"] = "heli_" + id
+				it["tab"] = "heli"
+				out.append(it)
+	return out
 
 
 ## ŁUBER's driver account on the rides row (plan row 7: no tab of its own); its own row when the

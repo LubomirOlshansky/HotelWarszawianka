@@ -1684,8 +1684,9 @@ func _pin(e: Dictionary) -> void:
 
 ## The QUESTS screen looked at a NEW item: no longer new here (main.gd forgets it in the save).
 func _on_seen(id: String) -> void:
+	var quest := "story_" + id.trim_prefix("heli_") if id.begins_with("heli_") else id  # the row under HELIKOPTER
 	for s: Dictionary in book.get("stories", []):
-		if "story_" + str(s["id"]) == id:
+		if "story_" + str(s["id"]) == quest:
 			s["new"] = false
 	for t: Dictionary in tabs:  # in place: the screen's order and pick stay
 		for it: Dictionary in t["items"]:
@@ -1697,7 +1698,7 @@ func _on_seen(id: String) -> void:
 	if _badge.visible != (n > 0):
 		_hub_tab = ""  # ZADANIA's room for the badge comes and goes with it
 	_badge.visible = n > 0
-	seen.emit(id)
+	seen.emit(quest)
 
 
 ## QUIT on the screen's NOW line, tapped twice: the map closes and main.gd gives the run up.

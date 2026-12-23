@@ -116,6 +116,7 @@ func _initialize() -> void:
 	_palety()
 	_jobs(f)
 	_rivals(f)
+	_heli(f)
 	_icons(f)
 	_invites()
 	_arc(f)
@@ -430,6 +431,24 @@ func _rivals(f: Dictionary) -> void:
 				and it["about"] == QuestBook.fmt("unlock_bokiem", [QuestBook.StoryArc.number("meet")])
 				and str(it["about"][1]).contains("night meet"),
 				"locked: no button, says how it opens: %s" % [it["about"]])
+
+
+## F 2026-12-23: the missions flown with a load have a group of their own, once one is open.
+func _heli(f: Dictionary) -> void:
+	_expect((_tab(QuestBook.tabs(f), "heli")["items"] as Array).is_empty(), "no HELIKOPTER before a mission of it is open")
+	var g := f.duplicate(true)
+	var def := {"id": "cow", "pl": "Krowa", "en": "Cow", "who": ["Sylwia", "Sylwia"], "call": func() -> bool: return true}
+	var shut := def.duplicate()
+	shut["shown"] = func() -> bool: return false
+	g["stories"] = (f["stories"] as Array) + QuestBook.story_facts([shut], [12.0, 3], {})
+	_expect((_tab(QuestBook.tabs(g), "heli")["items"] as Array).is_empty(), "nor while its only mission is locked")
+	g["stories"] = (f["stories"] as Array) + QuestBook.story_facts([def], [12.0, 3], {QuestBook.NEW_KEY + "cow": true})
+	var tabs := QuestBook.tabs(g)
+	var t := _tab(tabs, "heli")
+	_expect((t["items"] as Array).size() == 1 and int(t["new"]) == 1 and str(t["items"][0]["buttons"][0]["key"]) == "start",
+			"its row: the friend's call, NEW on the group: %s" % [t])
+	_expect(QuestBook.twin(tabs, "story_cow") == "heli_cow", "the mission stands under HELIKOPTER, not under ZNAJOMI too")
+	_expect(int(_tab(tabs, "stories")["new"]) == int(_tab(QuestBook.tabs(f), "stories")["new"]), "NEW is not counted on ZNAJOMI as well")
 
 
 func _icons(f: Dictionary) -> void:

@@ -56,13 +56,13 @@ const BUTTER := 25.0
 ## talk at the bottom of the screen.
 const LOOK_DOWN := 15.0
 const LOOK_NEAR := 60.0
-## The first seconds on the rope say how the milk works; within QUIET_R of the bar nobody chats over the hints.
+## She speaks this long after the lift; within QUIET_R of the bar nobody chats over the hints.
 const HOOKED_HINT := 5.0
 const QUIET_R := 220.0
 
 const TICK := 0.25
-const TALK := Vector2(9.0, 14.0)
-const SWING_GAP := 10.0
+const TALK_GAP := 9.0
+const SWING_GAP := 25.0
 ## She stands at the bar for this long after the card, or until the player is gone.
 const LINGER := 40.0
 const LINGER_R := 230.0
@@ -254,8 +254,6 @@ func _begin() -> void:
 	set_target(BEACH, false, Vector3.INF, Sling.HOOK_R)
 	if not bool(vehicle.call()[2]) and take_off.is_valid():
 		take_off.call()
-	var t := _w("go")
-	hud.toast(str(t[0]), str(t[1]))
 	_log("to the beach")
 
 
@@ -313,9 +311,6 @@ func _fly(dt: float) -> void:
 			return
 	else:
 		_hook_t = maxf(0.0, _hook_t - dt)
-		if d < 70.0 and not _seen.has("hello"):
-			_seen["hello"] = true
-			_say(_mucka(), "hello")
 	status(Lang.pick(_w("title")[0], _w("title")[1]), "", _metres(d), hint, _hook_t / Sling.HOOK_HOLD, PICK_COLOUR)
 
 
@@ -348,10 +343,9 @@ func _carry(dt: float) -> void:
 	if now != _product:
 		_product = now
 		hud.cue("ping")
-		_say(SYLWIA, "cream" if now == Product.CREAM else "butter")
 		_log("the milk is %s now (churn %.1f)" % [Product.keys()[now], sling.churn])
 	# What the flight is about comes first, alone on the screen: she speaks after it.
-	var hint := _w("hooked" if sling.secs < HOOKED_HINT else "hint_bar")
+	var hint := _w("hint_bar")
 	if sling.lowering:
 		hint = _w("hint_lower" if sling.too_high(Sling.anchor_of(heli), bar_at) else "hint_hold")
 	elif sling.swing == Sling.Swing.WILD:
@@ -368,38 +362,33 @@ static func _metres(d: float) -> String:
 	return "%d m" % roundi(d) if d < 1000.0 else "%.1f km" % (d / 1000.0)
 
 
-## A wild swing first, then the sights, then small talk.
+## A few short lines a run (F 2026-12-23: too much text): the lift, two sights, a wild swing.
 func _chat(dt: float) -> void:
 	_swing_t -= dt
 	_talk_t -= dt
 	if sling.swing == Sling.Swing.WILD and _swing_t <= 0.0:
 		_swing_t = SWING_GAP
-		_say(_mucka(), "swing")
+		_say("swing")
 		return
 	if sling.lowering or _flat(_cow_at, bar_at) < QUIET_R:
 		return
 	for s: Array in SIGHTS:
 		if not _seen.has(s[2]) and Vector2(_cow_at.x, _cow_at.z).distance_to(s[0]) < float(s[1]):
 			_seen[s[2]] = true
-			_talk_t = TALK.x
-			_say(_mucka(), s[2])
+			_talk_t = TALK_GAP
+			_say(s[2])
 			return
 	if _talk_t <= 0.0 and not _seen.has("hook"):
 		_seen["hook"] = true
-		_talk_t = TALK.x
-		_say(_mucka(), "hook")
-	elif _talk_t <= 0.0:
-		_talk_t = randf_range(TALK.x, TALK.y)
-		_say(SYLWIA if randf() < 0.45 else _mucka(), "")
+		_talk_t = TALK_GAP
+		_say("hook")
 
 
 ## Every line hangs on Mućka herself: when she goes, what is still waiting to be said goes with her (after ✕ she
 ## talked on), and a new line takes the place of the old one instead of queueing over the hints.
-func _say(who: String, t: String) -> void:
-	if dialogue == null or _rig.is_empty():
-		return
-	var mucka := who == _mucka()
-	dialogue.say(_rig["root"], who, "cow_lift_mucka" if mucka else "cow_lift_sylwia", t, 4.6, colour, 6.0, t != "")
+func _say(t: String) -> void:
+	if dialogue != null and not _rig.is_empty():
+		dialogue.say(_rig["root"], _mucka(), "cow_lift_mucka", t, 3.2, colour, 6.0, true)
 
 
 func _set_down() -> void:
@@ -423,7 +412,7 @@ func _set_down() -> void:
 	var stars := Sling.star_text(p[2])
 	show_card(["%s %s" % [title[0], stars], "%s %s" % [title[1], stars]],
 			["%s\n%s\n%s" % [body[0], tally[0], paid[0]], "%s\n%s\n%s" % [body[1], tally[1], paid[1]]], PackedStringArray(["MUU!|MOO!"]))
-	_say(_mucka(), "bar")
+	_say("bar")
 	_log("set down: %s, churn %.1f, %.0f s, %d stars, pay %d" % [Product.keys()[made], churn, secs, p[2], p[0]])
 
 
