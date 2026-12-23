@@ -114,8 +114,11 @@ void vertex() {
 	// Projected marks and spill sit close to the ground. Give their shared mesh
 	// the same camera-space bias as the footway it draws over (ground.gdshader).
 	vec4 view = MODELVIEW_MATRIX * vec4(VERTEX, 1.0);
-	view.z += float(all(bvec2(style_x > 10.135, style_x < 10.20))) * 0.155;
+	float bias = float(all(bvec2(style_x > 10.135, style_x < 10.20))) * 0.155;
+	float lens = 1.0 - PROJECTION_MATRIX[3].w;
+	view.z += bias * (1.0 - lens);
 	POSITION = PROJECTION_MATRIX * view;
+	POSITION.z *= 1.0 + 0.18 * bias * lens;
 }
 
 // Stable floor and run ranks. Taking the lower threshold gives the union

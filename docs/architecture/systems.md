@@ -152,6 +152,8 @@ fails if a script is in neither page, so add a row when you add a file.
 | `boat_spray.gd`, `boat_streaks.gd` | The boat race shares one MultiMesh spray pool across all boats. Its HUD overlay draws speed streaks, the rank tag and the v2 next-gate chevron or edge arrow with distance. |
 | `gamepad.gd` | Controllers. |
 | `follow_camera.gd` | The follow camera's rules (shared with tests), and the test-only free camera's flag text and view (`--cam=X,Y,Z`, main.gd `_update_free_camera`; check `check_free_cam`, verify step `freecam`). |
+| `eye_view.gd` | DEV's street-level views (follow_camera.gd VIEW_CHASE, VIEW_CABIN): a perspective lens put on the game's one camera after the follow camera's step while the player drives, and taken off at the start of the next frame, so every other picture keeps the orthographic camera. Check `check_camera`. |
+| `cabin.gd` | What the driver sees round them in VIEW_CABIN: dashboard, steering wheel, pillars, roof, mirror, fitted to each car's shape. |
 | `camera_shots.gd` | Cinematic moments on Phantom Camera. |
 | `tunnel_xray.gd` | The car seen through the ground in tunnels. |
 | `skids.gd`, `crash_fx.gd`, `splash.gd`, `money_pop.gd`, `haptics.gd` | Juice: tyre marks, sparks, splash, "+54 zł", vibration (every buzz goes through `haptics.gd`). |
