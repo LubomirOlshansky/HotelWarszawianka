@@ -1170,6 +1170,7 @@ func _build_tower(site: Dictionary) -> void:
 		_blekitny_roof(top_poly, g + top_h)
 	if spec.get("babka", false) and (site["zone"] as Array).size() > 1:
 		_babka_block(site["zone"][1], top_poly)
+		_babka_gallery()
 		_g = g
 	_dusk_details(spec, top_poly, g, top_h)
 
@@ -3047,7 +3048,7 @@ func _lim_mast(c: Vector2, along: Vector2, side: Vector2, foot: float, head: flo
 ## flats on the east and south. Courtyard faces keep the skin.
 const BABKA_LOGGIA := Color("#a9b8c4")
 const BABKA_STONE := Color("#d9d8d3")
-const BABKA_ROOF := Color("#8f918f")
+const BABKA_ROOF := Color("#a9a59e")     # pale gravel (3D Tiles, 2026-12-23)
 const BABKA_GREEN := Color("#5f7f45")
 const BABKA_RED := Color("#c8322b")
 const BABKA_OFFICE := Color("#b3b6b5")   # the office block's grey stone (3D Tiles face 073)
@@ -3100,11 +3101,17 @@ func _babka(poly: PackedVector2Array, g: float, h: float) -> void:
 	for q: Vector2 in [poly[3], poly[4], poly[11], poly[12]] if n == 15 else []:
 		var at := q + (c - q).normalized() * 5.0
 		_prism(_square(at, 1.6), roof, roof + 1.5, PAL_ALUMINIUM.darkened(0.15), PAL_DARK_STEEL, M_STONE, M_STONE)
+	# White walls between the plant's wells, tanks in them.
+	if plant.size() == 1:
+		_parapet(plant[0], roof + 3.0, 0.9, BABKA_WHITE)
+		for k in 5:
+			var well := c + Vector2.from_angle(k * TAU / 5.0 + 0.4) * 4.2
+			_prism(_square(well, 1.25), roof + 3.0, roof + 4.0, PAL_DARK_STEEL.lightened(0.25 * (k % 2)), PAL_DARK_STEEL.lightened(0.1), M_STONE, M_STONE)
 	# The red lattice mast on the plant room, a lamp on top.
 	var m := c + (poly[0] - c).normalized() * 3.0
-	_prism(_square(m, 0.7), roof + 3.0, roof + 15.0, BABKA_RED, BABKA_RED, M_STONE, M_STONE)
-	_prism(_square(m, 0.75), roof + 7.0, roof + 8.0, BABKA_STONE, BABKA_STONE, M_STONE, M_STONE)
-	_prism(_square(m, 0.75), roof + 11.5, roof + 12.5, BABKA_STONE, BABKA_STONE, M_STONE, M_STONE)
+	_prism(_square(m, 0.32), roof + 3.0, roof + 15.0, BABKA_RED, BABKA_RED, M_STONE, M_STONE)
+	_prism(_square(m, 0.36), roof + 7.0, roof + 8.0, BABKA_STONE, BABKA_STONE, M_STONE, M_STONE)
+	_prism(_square(m, 0.36), roof + 11.5, roof + 12.5, BABKA_STONE, BABKA_STONE, M_STONE, M_STONE)
 	_red_lamp(_square(m, 0.2), roof + 15.0, roof + 15.4)
 	_mode = keep
 
@@ -3164,6 +3171,57 @@ func _babka_block(block: PackedVector2Array, tower: PackedVector2Array) -> void:
 		var at := q + (q - tc).normalized() * 3.0
 		if Geometry2D.is_point_in_polygon(at, block) and not Geometry2D.is_point_in_polygon(at, tower):
 			_prism(_square(at, 0.9), top, top + 1.4, BABKA_GREEN.darkened(0.2), BABKA_GREEN, M_STONE, M_STONE)
+
+
+## What stands on the flats' roofs and the row of balconies on the avenue (3D Tiles, 2026-12-23): the
+## balcony row is mapped as a house of its own, 27 m tall on a two-storey colonnade; the office corner
+## carries a lawn behind its parapet, the flats a long grey sheet roof and scattered plant.
+func _babka_gallery() -> void:
+	var g := _g
+	_mode = M_STONE
+	var row: PackedVector2Array = [Vector2(-2726.2, -2173.7), Vector2(-2729.4, -2172.7), Vector2(-2746.2, -2226.3), Vector2(-2743.0, -2227.3)]
+	_prism(row, g + 7.4, g + 27.4, BABKA_CREAM, BABKA_ROOF, M_STONE, M_STONE)
+	_soffit(row, g + 7.4, BABKA_CREAM.darkened(0.3))
+	_parapet(row, g + 27.4, 1.0, BABKA_WHITE)
+	var width := kit_front_out(row[1], row[2], Vector2(-1.0, 0.31))
+	var bays := 9
+	var bay := width / bays
+	for k in bays + 1:
+		var u := clampf(bay * k, 0.4, width - 0.4)
+		_kbox(u - 0.4, u + 0.4, -0.9, 0.0, g - 0.5, g + 7.4, BABKA_CREAM.darkened(0.06))
+	kit_flat(bay)
+	for f in 6:
+		var y := g + 7.7 + BABKA_FLOOR * f
+		for k in bays:
+			var u := bay * (k + 0.5)
+			if k % 3 == 1:
+				kit_casements([u - 1.4, u + 1.4], [y + 0.9], 1.5, 0.65, BABKA_WHITE, PAL_GLASS_DARK, Bars.MULLION, false)
+			else:
+				kit_loggia(u, y, 2.75, 2.35, Rail.SOLID, BABKA_WHITE, BABKA_CREAM)
+		kit_ledge(0.0, width, y - 0.25, 0.2, BABKA_WHITE, 0.12)
+	var top := g + BABKA_BLOCK_TOP
+	var lawn: PackedVector2Array = [Vector2(-2743.3, -2245.6), Vector2(-2741.2, -2264.4), Vector2(-2736.6, -2266.0), Vector2(-2729.0, -2242.6),
+			Vector2(-2733.4, -2241.2), Vector2(-2734.4, -2237.4), Vector2(-2737.4, -2236.6), Vector2(-2740.0, -2245.6)]
+	_cap(lawn, top + 0.08, BABKA_GREEN)
+	# The sheet roof: a shallow vault in four slopes, 9 m wide, down the middle of the west wing.
+	var from := Vector2(-2727.6, -2189.0)
+	var to := Vector2(-2737.6, -2221.0)
+	var length := kit_front(from, to)
+	var shape: Array = [Vector2(-4.2, 0.0), Vector2(-4.2, 2.0), Vector2(-1.6, 3.1), Vector2(1.6, 3.1), Vector2(4.2, 2.0), Vector2(4.2, 0.0)]
+	var metal := Color("#9aa6af")
+	for i in shape.size() - 1:
+		var p: Vector2 = shape[i]
+		var q: Vector2 = shape[i + 1]
+		kit_seamed_pitch(Vector3(0.0, top + p.y, p.x), Vector3(length, top + p.y, p.x), Vector3(0.0, top + q.y, q.x),
+				Vector3(length, top + q.y, q.x), metal, 2.2)
+	for end: float in [0.0, length]:
+		_kbox(end - 0.1, end + 0.1, -4.2, 4.2, top, top + 2.1, metal.darkened(0.12))
+	_mode = M_STONE
+	for at: Vector2 in [Vector2(-2736.0, -2229.0), Vector2(-2732.4, -2227.6), Vector2(-2738.6, -2231.2), Vector2(-2722.0, -2181.0), Vector2(-2716.0, -2181.6),
+			Vector2(-2706.5, -2184.4), Vector2(-2699.0, -2188.0), Vector2(-2692.0, -2190.6), Vector2(-2684.0, -2189.0), Vector2(-2676.0, -2191.6),
+			Vector2(-2668.0, -2193.6), Vector2(-2672.0, -2203.0), Vector2(-2676.4, -2216.0), Vector2(-2680.6, -2229.0)]:
+		var h := _hash01(at.x, at.y)
+		_prism(_square(at, 0.8 + 0.9 * h), top, top + 1.1 + 1.4 * h, BABKA_WHITE.darkened(0.08), BABKA_ROOF.lightened(0.15), M_STONE, M_STONE)
 
 
 ## How far a plan point is from the nearest edge of `ring`.
@@ -5713,6 +5771,7 @@ func _build_arkadia(site: Dictionary) -> void:
 	_arkadia_cars(deck, g, c, axis, across)
 	# Four stair and lift cores at the deck's corners and a mast of floodlights every 45 m.
 	_arkadia_cores(deck, g, c)
+	_arkadia_hall_roof(g, main)
 	_arkadia_entrance(g)
 	_arkadia_tower(g)
 	_arkadia_rotunda(g)
@@ -5833,7 +5892,41 @@ func _arkadia_entrance(g: float) -> void:
 	# The glass gables over the entrance hall, radial like a fan.
 	for k in 6:
 		var d := Vector2.from_angle(deg_to_rad(d0 + 10.0 + k * (d1 - d0 - 20.0) / 5.0))
-		_arkadia_gable(ARKADIA_FOUNTAIN + d * (r + 3.0), ARKADIA_FOUNTAIN + d * (r + 34.0), Vector2(-d.y, d.x), 3.0, g + ARKADIA_TOP, 4.2)
+		_arkadia_gable(ARKADIA_FOUNTAIN + d * (r + 5.0), ARKADIA_FOUNTAIN + d * (r + 45.0), Vector2(-d.y, d.x), 2.3, g + ARKADIA_TOP + 0.1, 2.4)
+
+
+## The entrance hall's roof (3D Tiles, 2026-12-23): a pale ribbed fan under the glass gables, and
+## behind the sign tower a round glass dome with the plant that stands about it.
+func _arkadia_hall_roof(g: float, main: Array) -> void:
+	var y := g + ARKADIA_TOP
+	var pale := Color("#b4b2aa")
+	for p: PackedVector2Array in main:
+		for piece: PackedVector2Array in Geometry2D.intersect_polygons(p, _arkadia_sector(ARKADIA_R + 2.2, 78.0, ARKADIA_ARC.x, ARKADIA_ARC.y)):
+			_mode = M_STONE
+			_cap(piece, y + 0.05, pale)
+	for k in 17:
+		var d := Vector2.from_angle(deg_to_rad(lerpf(ARKADIA_ARC.x + 2.0, ARKADIA_ARC.y - 2.0, k / 16.0)))
+		var a := ARKADIA_FOUNTAIN + d * 33.0
+		var b := ARKADIA_FOUNTAIN + d * 77.0
+		_beam(Vector3(a.x, y + 0.12, a.y), Vector3(b.x, y + 0.12, b.y), 0.22, pale.darkened(0.16))
+	var dome := Vector2(-2770.0, -2514.0)
+	_prism(_circle(dome, 12.2, 20), y, y + 3.4, Color("#c9ccc9"), Color("#c9ccc9"), M_STONE, M_STONE)
+	_frustum(_circle(dome, 11.4, 20), y + 3.4, _circle(dome, 7.4, 20), y + 5.8, Color("#3d6886"))
+	_mode = M_STONE
+	_cap(_circle(dome, 7.4, 20), y + 5.8, Color("#c4c5c0"))
+	_prism(_circle(dome, 1.2, 10), y + 5.8, y + 7.0, Color("#8d9297"), Color("#9ba0a4"), M_STONE, M_STONE)
+	for i in 90:
+		var at := Vector2(-2808.0 + 130.0 * _hash01(i, 1.7), -2570.0 + 82.0 * _hash01(i, 5.3))
+		var far := at.distance_to(ARKADIA_FOUNTAIN)
+		if at.distance_to(dome) < 15.5 or at.distance_to(ARKADIA_TOWER) < 11.0 or far < 80.0 and at.x > -2774.0 or far < 36.0:
+			continue
+		if not main.any(func(q: PackedVector2Array) -> bool: return Geometry2D.is_point_in_polygon(at, q)):
+			continue
+		_o = at
+		_a = Vector2.RIGHT
+		_b = Vector2.DOWN
+		_lbox(0.0, 0.0, 1.1 + 2.2 * _hash01(i, 2.1), 0.9 + 1.2 * _hash01(i, 3.9), y, y + 1.2 + 1.6 * _hash01(i, 8.2),
+				Color("#c2c5c4").darkened(0.15 * _hash01(i, 6.6)), M_STONE)
 
 
 ## A pitched glass roof: ridge from p0 to p1 at y + h, eaves `hw` out each side along `side`.
@@ -5842,12 +5935,18 @@ func _arkadia_gable(p0: Vector2, p1: Vector2, side: Vector2, hw: float, y: float
 	var r0 := p0 + side * hw
 	var l1 := p1 - side * hw
 	var r1 := p1 + side * hw
-	var glass := Color("#a7c8d6")
-	_mode = M_GLASS_ROOF
+	# Dark blue panes, painted: M_GLASS_ROOF ignores the colour and reads as pale lattice from above.
+	var glass := Color("#35607f")
+	_mode = M_STONE
 	var nl := Vector3(-side.x, 1.4, -side.y).normalized()
 	var nr := Vector3(side.x, 1.4, side.y).normalized()
 	_quad(Vector3(l0.x, y, l0.y), Vector3(l1.x, y, l1.y), Vector3(p1.x, y + h, p1.y), Vector3(p0.x, y + h, p0.y), nl, glass)
 	_quad(Vector3(r0.x, y, r0.y), Vector3(p0.x, y + h, p0.y), Vector3(p1.x, y + h, p1.y), Vector3(r1.x, y, r1.y), nr, glass.darkened(0.08))
+	for k in range(1, 12):
+		var m := p0.lerp(p1, k / 12.0)
+		for s: float in [-1.0, 1.0]:
+			var e := m + side * hw * s
+			_beam(Vector3(e.x, y + 0.05, e.y), Vector3(m.x, y + h + 0.05, m.y), 0.14, Color("#8fa6b3"))
 	_mode = M_STONE
 	var f := (p0 - p1).normalized()
 	_tri(Vector3(l0.x, y, l0.y), Vector3(r0.x, y, r0.y), Vector3(p0.x, y + h, p0.y), Vector3(f.x, 0.0, f.y), Color("#ece9e1"),
@@ -6041,7 +6140,7 @@ func _arkadia_cars(poly: PackedVector2Array, g: float, c: Vector2, axis: Vector2
 						near_strip = true
 				var p := c + axis * s + across * v
 				if not near_strip and rng.randf() < 0.55 and Geometry2D.is_point_in_polygon(p, deck) \
-						and p.distance_to(ARKADIA_TOWER) > 16.0 and made < ARKADIA_CARS_MAX:
+						and p.distance_to(ARKADIA_TOWER) > 16.0 and p.distance_to(ARKADIA_FOUNTAIN) > 128.0 and made < ARKADIA_CARS_MAX:
 					_car(p, axis, across, y, paints[rng.randi() % paints.size()])
 					made += 1
 			blk += 15.5
@@ -7632,32 +7731,54 @@ func _gbc_stone_faces(ring: PackedVector2Array, others: Array, rows: Array, h: f
 
 
 ## Rondo Radosława's flag (not in OpenStreetMap; the surface model's 57.8 m column in the
-## island's west part): a steel mast and a big white-and-red flag in a light wind.
+## island's west part): a braced white mast and a white-and-red flag in a light wind.
 const FLAG_MAST := Vector2(-2850.0, -2295.0)
 const FLAG_HEIGHT := 57.8
-const FLAG_W := 16.0
-const FLAG_H := 10.0
+const FLAG_W := 11.0
+const FLAG_H := 6.9
+const FLAG_ARMS: Array[Vector2] = [Vector2(-11.5, -17.2), Vector2(-20.0, 4.7)]
+const FLAG_STEEL := Color("#eef0f0")
+const FLAG_STONE := Color("#dedcd6")
+
+
 func _find_flag() -> void:
 	_add_site("flaga", [_circle(FLAG_MAST, 2.5, 8)])
+	sites[-1]["box"] = sites[-1]["box"].grow(24.0)
 
 
 func _build_flag(_site: Dictionary) -> void:
 	var c := FLAG_MAST
 	_g = _ground_under(_circle(c, 1.5, 6))
 	var g := _g
-	var steel := Color("#c9cdd0")
-	_prism(_circle(c, 1.6, 8), g - 0.3, g + 0.6, Color("#8d8a86"), Color("#8d8a86"), M_STONE, M_STONE)
+	# The monument itself: a white mast at the point of a white V on the grass, with a braced strut
+	# from each arm (the 3D view and 2026 street photos).
 	_mode = M_STONE
-	_frustum(_circle(c, 0.42, 10), g + 0.6, _circle(c, 0.2, 10), g + FLAG_HEIGHT, steel, steel)
-	_prism(_circle(c, 0.32, 8), g + FLAG_HEIGHT, g + FLAG_HEIGHT + 0.5, Color("#d9b24a"), Color("#d9b24a"), M_STONE, M_STONE)
+	_frustum(_circle(c, 0.75, 10), g - 0.3, _circle(c, 0.24, 10), g + FLAG_HEIGHT, FLAG_STEEL, FLAG_STEEL)
+	_prism(_circle(c, 1.7, 8), g - 0.3, g + 0.9, FLAG_STONE, FLAG_STONE, M_STONE, M_STONE)
+	for arm: Vector2 in FLAG_ARMS:
+		var along := arm.normalized()
+		var side := along.orthogonal()
+		var foot: PackedVector2Array = [c - side * 1.5, c + side * 1.5, c + arm + side * 0.9, c + arm - side * 0.9]
+		_prism(foot, g - 0.5, g + 0.9, FLAG_STONE, FLAG_STONE.lightened(0.05), M_STONE, M_STONE)
+		_collide(foot)
+		var toe := c + arm * 0.93
+		var low := Vector3(toe.x, g + 0.8, toe.y)
+		for lean: float in [-0.7, 0.7]:
+			var from := low + Vector3(side.x, 0.0, side.y) * lean
+			_beam(from, Vector3(c.x, g + 20.5, c.y), 0.42, FLAG_STEEL)
+		_beam(low, Vector3(c.x, g + 8.5, c.y), 0.34, FLAG_STEEL)
+		for t: float in [0.3, 0.52, 0.74]:
+			var up := low.lerp(Vector3(c.x, g + 20.5, c.y), t)
+			_beam(up, low.lerp(Vector3(c.x, g + 8.5, c.y), t), 0.24, FLAG_STEEL)
+			_beam(low.lerp(Vector3(c.x, g + 8.5, c.y), t), Vector3(up.x, g + 0.8, up.z), 0.2, FLAG_STEEL)
 	# The flag flies east from the mast in folds: strips across, each turned a little.
 	var top := g + FLAG_HEIGHT - 0.6
 	var strips := 8
 	for k in strips:
 		var x0 := 0.25 + FLAG_W * k / strips
 		var x1 := 0.25 + FLAG_W * (k + 1) / strips
-		var z0 := sin(k * 1.1) * 0.9 * k / strips
-		var z1 := sin((k + 1) * 1.1) * 0.9 * (k + 1) / strips
+		var z0 := sin(k * 1.1) * 0.7 * k / strips
+		var z1 := sin((k + 1) * 1.1) * 0.7 * (k + 1) / strips
 		var a := Vector2(c.x + x0, c.y + z0)
 		var b := Vector2(c.x + x1, c.y + z1)
 		var droop0 := 0.35 * k / strips
@@ -7668,7 +7789,7 @@ func _build_flag(_site: Dictionary) -> void:
 					Vector3(b.x, top - droop1, b.y), Vector3(a.x, top - droop0, a.y), side, Color("#f4f4f2"))
 			_quad(Vector3(a.x, top - FLAG_H - droop0, a.y), Vector3(b.x, top - FLAG_H - droop1, b.y),
 					Vector3(b.x, top - FLAG_H * 0.5 - droop1, b.y), Vector3(a.x, top - FLAG_H * 0.5 - droop0, a.y), side, Color("#d4213d"))
-	_collide(_circle(c, 1.6, 8))
+	_collide(_circle(c, 1.7, 8))
 
 
 # --- Novotel Warszawa Centrum (the 1974 Forum hotel) --------------------------------------------

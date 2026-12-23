@@ -5502,6 +5502,13 @@ System Trace: the iPhone 11 at ×2 holds 60 at its lowest GPU clock, Loop G1 abo
 
 ## Map data
 
+**Rondo Radosława (2026-12-23, a reel place)**. `tools/radoslawa_ground.py` (a stamped post-pass,
+`check_post_passes`, before varso_lot) plants the tree belts round the roundabout that the laser scan
+lacks (231 trees: `trees3d` 309,030 → 310,416 values, `trees3d_crown` 51,505 → 51,736), parks 43 cars
+(`parked` 22,036 → 22,208), narrows the garage drive under Babka to 5 m, gives the service way over
+Arkadia's plaza the plaza's tone and drops a hoarding round nothing. ao.bin and lights.bin re-baked.
+[The area record](../areas/radoslawa.md).
+
 **Marszałkowska street furniture pilot (2026-12-21).** The furniture post-pass writes 44 lamp
 supports and six verified D-6 signs into `centrum.json`. The flat arrays hold 308 furniture values,
 264 head values, 72 suppression values, 42 sign values and one payload. The citywide light bake

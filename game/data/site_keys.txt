@@ -392,6 +392,8 @@ bulwary_bary
 bulwary_basen
 bulwary_pawilony
 bulwary_pomosty
+burakowska_16
+burakowska_yard
 burger
 burke
 bursa_6
@@ -632,6 +634,7 @@ kino_muranow
 kladka
 klif
 klinika_dermatologiczna
+klopot_hotel
 kolejowa
 kolmex_prime
 komuna_warszawa
@@ -946,7 +949,6 @@ pf_b2101
 pf_b2103
 pf_b2104
 pf_b2105
-pf_b2145
 pf_b236
 pf_b237
 pf_b238
@@ -1265,6 +1267,7 @@ pwt
 pzu
 q22
 radisson_coll
+radoslawa_osiedle
 radziwillowa
 radzyminska_corner
 radzyminska_east_folwarczna

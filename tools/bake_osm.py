@@ -647,6 +647,11 @@ def main(src, trees_src, dst, extras_src=None, more_src=None, corner_rules=None)
     # as they finally stand, as on main's map (tools/parked_thin.py; the same code runs on a baked map).
     import parked_thin
     print("parked_thin: " + parked_thin.apply(out, map_dir))
+    # Rondo Radosława and Arkadia: trees the scan lacks, parked cars, the garage drive
+    # (tools/radoslawa_ground.py); before the passes that append
+    # their own trees and cars behind (varso_lot, deska_ground), and barrier_gates, which reads the fences.
+    import radoslawa_ground
+    print(radoslawa_ground.apply(out))
     # The car park south of Varso (F, 2026-12-03): the railway land there paving, its lots and the
     # nose-in strips by the WKD slot asphalt with the bake's bays painted (tools/varso_lot.py; the same
     # code runs on a baked map).
