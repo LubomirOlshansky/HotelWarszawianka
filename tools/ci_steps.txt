@@ -228,6 +228,7 @@ phonebench           quick
 phonehub             quick
 photofronts          quick
 places               quick
+placescenes          quick
 placescripts         quick
 placzamkowy          quick
 plain                runs

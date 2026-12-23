@@ -1,0 +1,112 @@
+extends RefCounted
+## The meshes of the place scenes (place_scenes.gd): the people's poses and each scene's own things. A scene
+## draws two MultiMeshes, one of people and one of things; each mesh is a family of four shapes
+## (models.gd `family`), so a bride, a photographer and a bunch of balloons are one draw call.
+## The figures are the street's own simple ones: the detailed people are for reels only (F, 23 Dec).
+
+const Models := preload("res://scripts/models.gd")
+
+## What a person of a scene does (the family's shape). "walk" swings the legs.
+const POSES := {"walk": 0, "stand": 0, "up": 1, "leap": 2, "down": 3}
+## Both arms up: a wave, a cheer, pointing at the sky.
+const ARMS_UP := {"arm_l": Vector3(-8, 0, 158), "arm_r": Vector3(-8, 0, -158)}
+
+const WHITE := "#f8f8f4"
+const SKIN := "#e2b48c"
+const DARK := "#26282e"
+const STEEL := "#5b616b"
+const YELLOW := "#f2c230"
+## The photographer's jacket: apart from the wedding's guests and from the street's walkers.
+const GREEN := "#3fae5a"
+const IVORY := "#f6f3ea"
+
+## Each scene's things: [name, boxes of centre, size, colour], four at most.
+const SETS := {
+	"wedding": ["bride", "photographer", "balloons", "balloon"],
+	"piano": ["piano", "hoist", "winch", "sheet"],
+}
+const BALLOONS := [[Vector3(0, 3.7, 0), "#2fb5c4"], [Vector3(0.62, 3.3, 0.1), "#ff7fa8"], [Vector3(-0.56, 3.35, 0.28), "#ffd23f"],
+		[Vector3(0.1, 3.15, -0.62), "#ff7fa8"], [Vector3(-0.15, 2.95, 0.66), "#2fb5c4"], [Vector3(0.45, 2.7, -0.3), "#ffd23f"]]
+
+static var _people: ArrayMesh
+static var _sets := {}
+
+
+static func people() -> ArrayMesh:
+	if _people == null:
+		_people = Models.family([Models.person_shape(), Models.person_shape(ARMS_UP),
+				Models.person_shape(Models.PERSON_LEAP), Models.person_shape(Models.PERSON_CATCH)])
+	return _people
+
+
+## The family mesh of SETS[`id`]. A family's shapes share their colours (models.gd `family`), so each thing has
+## boxes of its own, and they shrink to a point in the other three.
+static func things(id: String) -> ArrayMesh:
+	if not _sets.has(id):
+		var names: Array = SETS[id]
+		var shapes: Array = []
+		for one: String in names:
+			var s := Models.Shape.new()
+			for other: String in names:
+				s.keep_if(one == other, Vector3(0, 0.5, 0))
+				for row: Array in boxes(other):
+					s.box(row[0], row[1], Models.fin(Color.WHITE, Models.PAINT) if row[2] == "" else Models.fin(Color(str(row[2]))), true)
+			shapes.append(s)
+		_sets[id] = Models.family(shapes)
+	return _sets[id]
+
+
+## A thing's boxes; a colour of "" takes the instance's paint. Everything faces -Z.
+static func boxes(id: String) -> Array:
+	match id:
+		"bride":
+			return [
+				[Vector3(0, 0.12, 0.06), Vector3(1.02, 0.24, 1.02), WHITE], [Vector3(0, 0.36, 0.05), Vector3(0.84, 0.24, 0.84), WHITE],
+				[Vector3(0, 0.6, 0.03), Vector3(0.64, 0.24, 0.64), WHITE], [Vector3(0, 0.84, 0), Vector3(0.44, 0.24, 0.42), WHITE],
+				[Vector3(0, 1.2, 0), Vector3(0.38, 0.5, 0.25), WHITE], [Vector3(0, 1.58, 0), Vector3(0.25, 0.26, 0.25), SKIN],
+				[Vector3(0, 1.73, 0.02), Vector3(0.28, 0.1, 0.3), "#5a3a22"], [Vector3(0, 1.3, 0.21), Vector3(0.46, 0.9, 0.06), "#ffffff"],
+				[Vector3(-0.23, 1.18, -0.12), Vector3(0.09, 0.1, 0.36), SKIN], [Vector3(0.23, 1.18, -0.12), Vector3(0.09, 0.1, 0.36), SKIN],
+				[Vector3(0, 1.18, -0.36), Vector3(0.3, 0.24, 0.24), "#e8476a"],
+				[Vector3(0, 0.07, 0.86), Vector3(0.8, 0.12, 0.8), "#ffffff"]]
+		"photographer":
+			return [
+				[Vector3(-0.11, 0.43, -0.12), Vector3(0.17, 0.86, 0.22), "#3d4b5c"], [Vector3(0.11, 0.43, 0.12), Vector3(0.17, 0.86, 0.22), "#3d4b5c"],
+				[Vector3(0, 1.15, 0), Vector3(0.46, 0.62, 0.28), GREEN], [Vector3(-0.25, 1.42, -0.2), Vector3(0.12, 0.13, 0.46), GREEN],
+				[Vector3(0.25, 1.42, -0.2), Vector3(0.12, 0.13, 0.46), GREEN], [Vector3(0, 1.58, 0), Vector3(0.26, 0.26, 0.26), SKIN],
+				[Vector3(0, 1.72, 0.02), Vector3(0.28, 0.08, 0.3), "#2a211b"], [Vector3(0, 1.56, -0.3), Vector3(0.26, 0.18, 0.2), "#121214"],
+				[Vector3(0, 1.56, -0.46), Vector3(0.14, 0.14, 0.16), "#e8e4d8"], [Vector3(0.3, 0.86, 0.08), Vector3(0.16, 0.26, 0.34), "#c96b2c"]]
+		"balloons":
+			var list := [[Vector3(0, 1.95, 0), Vector3(0.03, 1.7, 0.03), WHITE]]
+			for row: Array in BALLOONS:
+				list.append([row[0], Vector3(0.5, 0.64, 0.5), row[1]])
+				list.append([row[0], Vector3(0.64, 0.42, 0.42), row[1]])
+				list.append([row[0], Vector3(0.42, 0.42, 0.64), row[1]])
+			return list
+		"balloon":
+			return [[Vector3(0, 1.75, 0), Vector3(0.03, 1.2, 0.03), WHITE], [Vector3(0, 2.55, 0), Vector3(0.44, 0.58, 0.44), ""],
+				[Vector3(0, 2.55, 0), Vector3(0.56, 0.38, 0.38), ""], [Vector3(0, 2.55, 0), Vector3(0.38, 0.38, 0.56), ""]]
+		"piano":
+			# Ivory: a black one is lost before a shaded wall (the reel's finding). Open, no lid: from a car it is
+			# seen from above, where the lid was a white crate's side. The hoist's platform is under it.
+			return [
+				[Vector3(0, -0.08, 0), Vector3(2.3, 0.14, 1.9), STEEL], [Vector3(0, 0.35, 0.98), Vector3(2.3, 0.8, 0.08), STEEL],
+				[Vector3(-0.8, 0.4, -0.5), Vector3(0.14, 0.8, 0.14), IVORY], [Vector3(0.8, 0.4, -0.5), Vector3(0.14, 0.8, 0.14), IVORY],
+				[Vector3(0, 0.4, 0.6), Vector3(0.14, 0.8, 0.14), IVORY], [Vector3(0, 0.95, -0.2), Vector3(1.9, 0.36, 1.0), IVORY],
+				[Vector3(-0.3, 0.95, 0.55), Vector3(1.2, 0.36, 0.7), IVORY], [Vector3(0, 1.14, -0.15), Vector3(1.6, 0.04, 0.7), "#3a1f14"],
+				[Vector3(-0.3, 1.14, 0.5), Vector3(0.9, 0.04, 0.6), "#3a1f14"], [Vector3(0, 0.88, -0.92), Vector3(1.8, 0.14, 0.5), "#1a1a1c"],
+				[Vector3(0, 0.98, -1.02), Vector3(1.6, 0.06, 0.24), "#ffffff"]]
+		"hoist":
+			var list := [[Vector3(-0.5, 8.5, 0), Vector3(0.16, 17.0, 0.2), YELLOW], [Vector3(0.5, 8.5, 0), Vector3(0.16, 17.0, 0.2), YELLOW]]
+			for i in 17:
+				list.append([Vector3(0, i + 0.5, 0), Vector3(1.0, 0.1, 0.1), "#c79a1c"])
+			return list
+		"winch":
+			return [[Vector3(0, 0.62, 0), Vector3(1.5, 0.5, 1.0), YELLOW], [Vector3(0, 1.05, 0.1), Vector3(0.7, 0.4, 0.6), DARK],
+				[Vector3(-0.78, 0.3, 0), Vector3(0.16, 0.6, 0.6), DARK], [Vector3(0.78, 0.3, 0), Vector3(0.16, 0.6, 0.6), DARK],
+				[Vector3(0, 0.62, -0.52), Vector3(1.5, 0.16, 0.05), "#2fb5c4"], [Vector3(0.6, 1.0, -0.3), Vector3(0.14, 0.26, 0.14), "#ff8a1c"]]
+		"sheet":
+			# A page of music, twice life size to be seen from the car.
+			return [[Vector3.ZERO, Vector3(0.62, 0.03, 0.86), "#fff0b0"], [Vector3(0, 0.02, -0.16), Vector3(0.44, 0.03, 0.08), DARK],
+				[Vector3(0, 0.02, 0.14), Vector3(0.44, 0.03, 0.08), DARK]]
+	push_error("scene props: no thing called %s" % id)
+	return []

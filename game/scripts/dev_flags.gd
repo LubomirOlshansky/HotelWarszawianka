@@ -281,6 +281,9 @@ var crash_log := false
 ## --parcels=SHARE: how often a small street scene is the parcel avalanche, with no other scene beside the
 ## kerb; 0 is none at all (a bench of one build with and without it). Under 0: the game's own shares.
 var parcels_flag := -1.0
+## The place scenes (place_scenes.gd): --place-scenes=0 none, =1 on in a test run too, =log with its log, =all
+## every scene awake wherever the player is.
+var place_scenes_flag := ""
 ## Road life (road_life.gd): --ambulance=now (one comes up behind in 2 s, 40-60 m back), =0 (none;
 ## the honk at a green stays), =on (on in a test run too); --road-log prints its log.
 var ambulance_flag := ""
@@ -1256,6 +1259,8 @@ func parse_with(args: PackedStringArray) -> void:
 			night_hub_flag = true
 		elif arg == "--bus-log":
 			bus_log = true
+		elif arg.begins_with("--place-scenes="):
+			place_scenes_flag = arg.trim_prefix("--place-scenes=")
 		elif arg.begins_with("--crash="):
 			crash_flag = arg.trim_prefix("--crash=")
 		elif arg == "--secret-rave":

@@ -342,7 +342,7 @@ traffic Driver because the campus paths are not in the lane graph.
   the existing runner and cyclist MultiMeshes. `tools/street_sample.sh --clubs` reports readable
   occurrences on the five-minute street rigs.
 - **The beat of street moments** (`road_rules.gd`, docs/design/eventful-drives.md, ADR-0050).
-  `crash_scenes.gd`, `road_life.gd`, `packs.gd` and `city_life.gd` each keep their own timers and one
+  `crash_scenes.gd`, `road_life.gd`, `packs.gd`, `city_life.gd` and `place_scenes.gd` each keep their own timers and one
   `Recency`, and ask the others' `moment_status` before staging anything. Big moments share a slot
   and `major_gap`, small ones have `small_gap`, `apart` keeps the sizes from landing together, and
   a kind the player saw rests `kind_gap` (`pacing.json` `street_moments`). main.gd introduces the
