@@ -199,7 +199,7 @@ func _build_fuel(site: Dictionary) -> void:
 	for i: Dictionary in _fu["islands"]:
 		_fu_island(i)
 	for c: Dictionary in _fu["columns"]:
-		_fu_column(c)
+		_fu_canopy_post(c)
 	for p: Dictionary in _fu["pylons"]:
 		_fu_pylon(p)
 	if _fu.has("shop"):
@@ -413,7 +413,7 @@ func _fu_pump(d: float, y: float) -> void:
 		_beam(Vector3(p.x, y + 1.5, p.y), Vector3(q.x, y + 0.5, q.y), 0.07, FU_DARK, false)
 
 
-func _fu_column(c: Dictionary) -> void:
+func _fu_canopy_post(c: Dictionary) -> void:
 	_fu_frame()
 	var at := _fu_v(c["at"])
 	var g := _fu_y(at)
