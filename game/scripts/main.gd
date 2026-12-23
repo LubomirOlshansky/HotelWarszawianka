@@ -497,7 +497,7 @@ var club: Club
 var boat_race: BoatRace
 ## The activity kit's director (activities.gd): which activity of the kit is on, who may start,
 ## where it sends the player. The tours below are the first to join it.
-var activities := Activities.new(func() -> bool: return tracking.order_on(quest_pin), _drop_food_pickup)
+var activities := Activities.new(func() -> bool: return tracking.order_on(quest_pin), _drop_food_pickup, _drop_food_pickup.bind(false, true))
 ## What an activity of the kit may use from the game (game_ctx.gd): the world and the city's data
 ## once the map is built, the services filled again before each activity installs itself
 ## (`_build_ctx`).
@@ -6308,8 +6308,8 @@ func _main_line_tick(dt: float) -> void:
 
 
 ## A pickup holds offers without occupying the activity slot needed at the counter.
-func _drop_food_pickup(expired := false) -> bool:
-	if not quest_pin.get("order", false) or (not expired and activities.focus(_quest_running(), missions)):
+func _drop_food_pickup(expired := false, run := false) -> bool:  # `run`: a run took the road (activities.gd)
+	if not quest_pin.get("order", false) or (not expired and not run and activities.focus(_quest_running(), missions)):
 		return false
 	if jobs != null and not flying:
 		jobs.leave_pickup(quest_pin)

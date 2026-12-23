@@ -163,6 +163,21 @@ func _food_order() -> void:
 			and main.tracking._order_ms == since, "reading NOW does not renew a pickup")
 	main._quit_quest()
 	_expect(main.quest_pin.is_empty() and not main.tracking.order_on(order), "QUIT clears the pickup and its offer hold")
+	# Another run taking the road lets the order go out loud; the kebab counter's own run keeps it.
+	var said := Fakes.Hud.new()
+	var run := Main.Activity.new()
+	var counter := Main.Jobs.new()
+	var director := Main.Activities.new(Callable(), Callable(), main._drop_food_pickup.bind(false, true))
+	main.hud = said
+	main.quest_pin = order
+	director._started(counter)
+	_expect(main.quest_pin == order and said.toasts.is_empty(), "the order's own kebab run leaves the pickup alone")
+	director._started(run)
+	_expect(main.quest_pin.is_empty() and said.toasts.size() == 1, "another run cancels the pickup and says so (%s)" % [said.toasts])
+	main.hud = null
+	run.free()
+	counter.free()
+	said.free()
 	main.quest_pin = order
 	main.tracking._order_ms -= int(Lines.ORDER_HOLD * 1000)
 	_expect(main._quest_now().is_empty() and main._quest_quit_name().is_empty(), "expired orders have no QUIT")

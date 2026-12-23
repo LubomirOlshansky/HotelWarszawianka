@@ -3102,12 +3102,29 @@ func line_w() -> float:
 
 ## Where the scoreboard stands: the middle, or left of his bubble when the middle would meet it.
 func scoreboard_rect(bubble: Dictionary, left: float) -> Rect2:
-	var r := Rect2(roundf(W * 0.5 - 60.0), 30.0, 120.0, 46.0)
+	var r := Rect2(roundf(W * 0.5 - 60.0), 30.0, 120.0, BOARD_H)
 	if not bubble.is_empty():
 		var b: Rect2 = bubble["rect"]
 		if r.grow(4.0).intersects(b.grow_individual(0, 8, 0, 0)):
 			r.position.x = roundf(maxf(left, b.position.x - 8.0 - r.size.x))
 	return r
+
+
+## The board's label has its own row above the digits: beside them it was drawn over the number
+## (build 22 play-test). Offsets from the card's top; a font pixel row is 7 px, 2 px down its cell.
+const BOARD_H := 56.0
+const BOARD_LABEL_Y := 3.0
+const BOARD_DIGITS_Y := 14.0
+const BOARD_DIGITS_SCALE := 4
+
+
+## Where the label's and the digits' letters land on the board `at` (check_palm_tasting.gd).
+func board_parts(at: Rect2) -> Dictionary:
+	var label := float(Kit.text_w(_w("board_label")))
+	var digits := float(Kit.text_w(tasting.board_text(), BOARD_DIGITS_SCALE))
+	return {"label": Rect2(at.position.x + roundf((at.size.x - label) * 0.5), at.position.y + BOARD_LABEL_Y + 2.0, label, 7.0),
+			"digits": Rect2(roundf(at.position.x + at.size.x * 0.42 - digits * 0.5), at.position.y + BOARD_DIGITS_Y + 2.0 * BOARD_DIGITS_SCALE,
+					digits, 7.0 * BOARD_DIGITS_SCALE)}
 
 
 ## The pixel scoreboard: the digits rolling, then the grade; 11 cracks it and a digit falls.
@@ -3120,14 +3137,12 @@ func _scoreboard(p: Kit, at: Rect2) -> void:
 	p.rect(x + 2, y + 2, bw, bh, Color(Kit.VOID, 0.5))
 	p.card(x, y, bw, bh, Color(Kit.INK, 0.96), Kit.GOLD)
 	var txt := tasting.board_text()
-	p.text(txt, x + bw * 0.42, y + 6, Kit.GOLD, 4, true)
+	p.text(_w("board_label"), x + bw * 0.5, y + BOARD_LABEL_Y, Kit.CHALK_D, 1, true)
+	p.text(txt, x + bw * 0.42, y + BOARD_DIGITS_Y, Kit.GOLD, BOARD_DIGITS_SCALE, true)
 	p.text("/ 10", x + bw - 26, y + bh - 16, Kit.LINE)
-	var lab := Kit.wrap(_w("board_label"), int(bw * 0.38))
-	for i in mini(lab.size(), 3):
-		p.text(lab[i], x + 6, y + 6 + i * 10, Kit.CHALK_D)
 	if tasting.perfect and tasting.phase == Tasting.Phase.GRADE:
 		for i in 8:
-			p.rect(x + 30 + i * 4, y + 4 + (i % 3) * 5 + i * 2, 3, 2, Kit.LINE)
+			p.rect(x + 30 + i * 4, y + 14 + (i % 3) * 5 + i * 2, 3, 2, Kit.LINE)
 		var fall := minf(tasting.t * 90.0, 140.0)
 		p.text("0", x + bw - 18, y + bh - 16 + fall, Kit.LINE)
 		var cw := Kit.text_w(_w("cracked")) + 8.0

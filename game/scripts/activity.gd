@@ -1545,6 +1545,12 @@ func other_started(_a: Node) -> void:
 	pass
 
 
+## True when this run is what a taken GŁODNO order leads to (jobs.gd: the counter's own run), so the
+## order is not cancelled as it starts (activities.gd `_started`).
+func keeps_pickup() -> bool:
+	return false
+
+
 ## Another activity's run has just ended (`a`, after its `_ended`).
 func other_ended(_a: Node) -> void:
 	pass
