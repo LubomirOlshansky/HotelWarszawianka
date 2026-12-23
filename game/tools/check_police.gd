@@ -72,6 +72,7 @@ const FRESH_SEED := 1955
 
 ## Every [group, tag, prefer] police.gd and the conversation ask for (police.md section 6).
 const USED := [
+	["police_pill", "caught", true],
 	["police_warn", "speed", true], ["police_warn", "red", true], ["police_warn", "bump", true],
 	["police_chase", "start", true], ["police_chase", "backup", true], ["police_chase", "roadblock", true],
 	["police_chase", "", false],
@@ -318,6 +319,9 @@ class FakeHud extends CanvasLayer:
 		patrols = patrol
 		radars = radar
 		blocks = block
+	var search := Vector3.INF
+	func set_search_area(area: Vector3) -> void:
+		search = area
 	func set_road_limit(kmh: int, over := false) -> void:
 		limit = [kmh, over]
 	func set_pedals_hidden(_on: bool) -> void:
@@ -1818,6 +1822,31 @@ func _searched(at: float) -> Unit:
 	return u
 
 
+## The being-caught bar tells the truth about the stop: none at speed or with the chaser far, empty
+## while the car rolls slowly by one, the share of PULL_HOLD once it stands, gone as it drives off.
+func _caught_bar() -> void:
+	var bars := {}
+	var u := _chased(12.0)
+	var bar := func(key: String, v: float, dt: float) -> void:
+		car.vel = Vector3(v, 0.0, 0.0)
+		p._chase_frame(dt)
+		p._hud_frame()
+		bars[key] = [int(hud.pill[3]), snappedf(hud.pill[2], 0.01)]
+	bar.call("fast", 12.0, DT)
+	bar.call("slow", Police.CATCH_SPEED - 1.0, DT)
+	bar.call("half", 0.0, Police.PULL_HOLD * 0.5)
+	bar.call("rolls on", Police.CATCH_SPEED - 1.0, DT)
+	bar.call("stands again", 0.0, Police.PULL_HOLD * 0.8)
+	bar.call("off", 12.0, Police.CATCH_KEEP + DT)
+	var held: bool = p.phase == Police.Phase.CHASE
+	u.driver.pos = car.global_position - Vector3(60.0, 0.0, 0.0)
+	p._perceive()
+	bar.call("far", 0.0, 1.0)
+	_case("the being-caught bar", held and bars["fast"][0] == 1 and bars["slow"] == [3, 0.0] and bars["half"] == [3, 0.5]
+			and bars["rolls on"] == [3, 0.0] and bars["stands again"] == [3, 0.8] and bars["off"][0] == 1 and bars["far"][0] == 1,
+			"[mode, share]: %s" % [bars])
+
+
 ## No escape while they still see the car, however far behind they are.
 func _no_escape_in_sight() -> void:
 	var u := _chased(130.0)
@@ -1855,7 +1884,12 @@ func _last_seen_only() -> void:
 			and p.search_area.place == Vector2(there.x, there.z) and p.chase_route.goal == 0,  # (the junction nearest that place; the car is by the other)
 			"%s, last seen %s (was %s), the car at %s, live %s, goal %d" % [Police.PHASES[p.phase], p._last_seen, there, car.global_position, p.chase_route.live, p.chase_route.goal])
 	var circle: Vector3 = p.search_circle()
-	_case("the search circle", Vector2(circle.x, circle.y) == Vector2(there.x, there.z) and circle.z >= 40.0, "%s" % circle)
+	p._hud_frame()
+	_case("the search circle", Vector2(circle.x, circle.y) == Vector2(there.x, there.z) and circle.z >= 40.0 and hud.search == circle,
+			"%s, on the map %s" % [circle, hud.search])
+	p._resume_chase()
+	p._hud_frame()
+	_case("no circle once they see it", hud.search == Vector3.INF, "%s" % hud.search)
 	map.wall_x = INF
 
 
@@ -1989,6 +2023,7 @@ func _chase_regressions() -> void:
 	_scripted_ram()
 	_search_distance_log()
 	_autopilot_objective()
+	_caught_bar()
 	_no_escape_in_sight()
 	_last_seen_only()
 	_glimpses()

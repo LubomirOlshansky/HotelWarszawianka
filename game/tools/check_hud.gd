@@ -1427,7 +1427,44 @@ func _check_minimap_route() -> void:
 	if Hud.mini_rim_pick([] as Array[Vector2]).size() != 0:
 		problems.append("minimap: rim dots drawn with no start beyond the rim")
 	_check_police_marks(hud)
+	_check_search_area(hud)
 	vp.queue_free()
+
+
+## The police search's circle (police.gd `search_circle`) wherever the car is to it: every corner is on
+## the minimap's disc and in the circle, the area drawn is the part they share (counted on a grid), and
+## its edge follows the circle, never the rim. Into the batch: no node, no draw call of its own.
+func _check_search_area(hud: CanvasLayer) -> void:
+	for r: float in [40.0, 90.0, 250.0]:
+		for d: float in [0.0, 30.0, 62.0, 95.0, 160.0, 240.0, 345.0, 351.0]:
+			var c := Vector2.from_angle(d * 0.7) * d
+			var shape: Array = Hud.search_shape(c, r, 100.0)
+			var pts: PackedVector2Array = shape[0]
+			var area := 0.0
+			for k in range(1, pts.size() - 1):
+				area += (pts[k] - pts[0]).cross(pts[k + 1] - pts[0]) * 0.5
+			var want := 0.0
+			for x in range(-98, 100, 4):
+				for y in range(-98, 100, 4):
+					if Vector2(x, y).length() < 100.0 and Vector2(x, y).distance_to(c) < r:
+						want += 16.0
+			if absf(area - want) > 500.0:
+				problems.append("minimap: the search circle (%.0f m, %.0f m away) washes %.0f, the shared part is %.0f" % [r, d, area, want])
+			for k in pts.size():
+				if pts[k].length() > 100.01 or pts[k].distance_to(c) > r + 0.01 or (k < int(shape[1]) and absf(pts[k].distance_to(c) - r) > 0.01):
+					problems.append("minimap: the search circle (%.0f m, %.0f m away) has a corner at %s" % [r, d, pts[k]])
+					break
+	hud.set_search_area(Vector3(hud._mini_car.x + 60.0, hud._mini_car.y, 80.0))
+	var centre: Vector2 = Vector2.ONE * float(hud.get("_mini_radius"))
+	hud.call("_tri_begin")
+	hud._search_area_on(centre, hud.get("_mini_scale"))
+	var washed := (hud.get("_tri_pts") as PackedVector2Array).size()
+	hud.set_search_area(Vector3.INF)
+	hud.call("_tri_begin")
+	hud._search_area_on(centre, hud.get("_mini_scale"))
+	var after := (hud.get("_tri_pts") as PackedVector2Array).size()
+	if washed == 0 or after != 0:
+		problems.append("minimap: the search circle draws %d corners in a search, %d after it (want some, none)" % [washed, after])
 
 
 ## Police on the minimap (F 2026-12-22): every mark stays on the disc at both zooms and any distance, a
@@ -1762,7 +1799,7 @@ func _check_screen(screen: Vector2i) -> int:
 		var perf: bool = mode == "perf"
 		for state in ["car, Point", "car, Classic", "car, Classic slider", "helicopter", "call came in", "call card", "rescued, paid",
 				"rescue, host, egg", "kebab offer", "kebab delivery", "race", "rival ahead", "landmark card", "note card", "tow toast",
-				"police chase", "lizak", "pull-over",
+				"police chase", "almost caught", "lizak", "pull-over",
 				"ride offer", "ride", "ride result", "ride result, police", "phone call", "quest offer", "drag shift", "choice card"]:
 			if perf and not state in ["car, Point", "call card", "rescue, host, egg", "kebab offer", "kebab delivery", "landmark card"]:
 				continue
@@ -1878,6 +1915,10 @@ func _check_screen(screen: Vector2i) -> int:
 							"Please stop! Or at least slow down, that would be nice.")
 					hud.radio_touched()  # the player's own station: it shows in a quest or a chase
 					hud.track_caption("87,3 KEBAB FM  ·  Palma de Gaulle'a", Color("#ff5fc8"))
+				"almost caught":
+					hud.set_koguty(1, 1)
+					hud.police_pill("ŁAPIĄ CIĘ · JEDŹ!", "ALMOST CAUGHT · DRIVE!", 0.7, 3)
+					hud.toast("UCIECZKA!  +15", "ESCAPED!  +15 RESPECT")
 				"lizak":
 					hud.set_koguty(0, 3)
 					hud.police_pill("ZATRZYMAJ SIĘ PRZY POLICJANCIE", "PULL OVER BY THE OFFICER")
