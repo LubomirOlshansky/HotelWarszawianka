@@ -66,21 +66,24 @@ const NAME_W := 64.0
 ## Step 3: six tabs, GRA (the rescue, the controls, the lane assist, weather and traffic), OBRAZ,
 ## DŹWIĘK, DOSTĘP, OGÓLNE (language, stats, credits, tips) and DEV (our A/B switches plus the time
 ## of day, the frame rate and Piksel/Pełny).
-const TABS := [["GRA", "game"], ["OBRAZ", "picture"], ["DŹWIĘK", "sound"], ["DOSTĘP", "access"], ["OGÓLNE", "general"], ["DEV", "dev"]]
+## UX critique step 6 (F's go 2026-12-22): the controls have the first tab, the volumes share OBRAZ's,
+## NOWA GRA went to the foot of OGÓLNE and the tow truck to the pause menu.
+const TABS := [["JAZDA", "controls", "CONTROLS"], ["GRA", "game", "GAME"], ["OBRAZ · DŹWIĘK", "picture", "PICTURE · SOUND"],
+		["DOSTĘP", "access", "ACCESS"], ["OGÓLNE", "general", "GENERAL"], ["DEV", "dev", "DEV"]]
 ## Settings redesign step 1 (F 2026-11-23): the pages by name, in the order `_build` makes them.
 ## Everything outside this script (`set_page`, --settings-tab=NAME, the checks) names a page; the
 ## numbers below follow from this list, so the redesign can reorder tabs in one place. The tabs are
 ## the TABS keys, first; the notebook (QUESTS → Kolekcja), credits (OGÓLNE → LICENCJE) and tips
 ## (OGÓLNE → PORADY, game/data/tips.json) have no tab of their own. DEV (the Fable critique, F
 ## 2026-11-15) has its tab since step 3; DEV_TAPS taps on the version still open it.
-const PAGES := ["game", "picture", "sound", "access", "general", "dev", "notebook", "credits", "tips", "advanced", "howto"]
+const PAGES := ["controls", "game", "picture", "access", "general", "dev", "notebook", "credits", "tips", "advanced", "howto"]
 ## The tab that stays lit on a page without a tab of its own (credits and tips under OGÓLNE,
 ## OBRAZ → ZAAWANSOWANE under OBRAZ).
 const PAGE_TAB := {"credits": "general", "tips": "general", "advanced": "picture", "howto": "general"}
 ## Between ACCESS rows (pt): its five fit a 375 pt tall phone whole.
 const ACCESS_GAP := 3.0
-## The names before step 3 (old --settings-tab values, saved shot lists): JAZDA and ŚWIAT are GRA now.
-const PAGE_ALIAS := {"driving": "game", "world": "game"}
+## Names from before (old --settings-tab values, saved shot lists).
+const PAGE_ALIAS := {"driving": "controls", "world": "game", "sound": "picture"}
 static var NOTEBOOK_TAB: int = PAGES.find("notebook")
 static var ACCESS_TAB: int = PAGES.find("access")
 static var CREDITS_PAGE: int = PAGES.find("credits")
@@ -298,7 +301,7 @@ func _build() -> void:
 	tabrow.add_theme_constant_override("separation", 0)
 	tabbar.add_child(tabrow)
 	for i in TABS.size():
-		var b := _pill_button(Lang.pick(TABS[i][0], String(TABS[i][1]).to_upper()), TAB_PT, UiKit.TAB_TRACKING)
+		var b := _pill_button(Lang.pick(TABS[i][0], TABS[i][2]), TAB_PT, UiKit.TAB_TRACKING)
 		if _wide():
 			b.custom_minimum_size.x = UiKit.GAME_WIDTHS.tabs[i] * pt
 		b.name = "tab_%s" % TABS[i][1]
@@ -348,43 +351,17 @@ func _build() -> void:
 			dev_tap())
 	_foot.add_child(build_tap)
 
-	# GRA · Game (settings redesign step 3, F 2026-11-23: was JAZDA and ŚWIAT).
+	# STEROWANIE · Controls, the first tab (UX critique step 6, F's go 2026-12-22: changing the steering
+	# is what players open Settings for): the steering, the handling, the lane assist and the hands.
 	var drive := _page(body, 2)
-	# G14 (F, 2026-11-01): the two rescue buttons at the top of the first tab, where they are found:
-	# the tow onto the nearest road, and a new game (two taps: the second wipes the progress).
-	# F 2026-11-22: the feedback button moved from Dźwięk to the very top of the first tab, gold and
-	# full width with its own words, so a tester finds it without looking (feedback.gd).
+	# F 2026-11-22: the feedback button stands at the very top of the first tab, gold and full width
+	# with its own words, so a tester finds it without looking (feedback.gd).
 	var feedback := _say_words("feedback_action")
 	var feedback_button := _word_button(feedback[0], feedback[1])
 	feedback_button.name = "feedback"
 	_game_action(feedback_button, true)
 	feedback_button.pressed.connect(_open_feedback)
 	drive[0].add_child(feedback_button)
-	var rescue := HBoxContainer.new()
-	rescue.add_theme_constant_override("separation", ceili(UiKit.GAP * pt))
-	drive[0].add_child(rescue)
-	var tow := _word_button("POMOC DROGOWA", "TOW TRUCK")
-	tow.name = "unstuck"
-	_game_action(tow)
-	tow.pressed.connect(func():
-		close()
-		changed.emit("unstuck", 1))
-	rescue.add_child(tow)
-	_new_game_button = _word_button("NOWA GRA", "NEW GAME")
-	_new_game_button.name = "new_game"
-	_game_action(_new_game_button)
-	_new_game_button.pressed.connect(_on_new_game_pressed)
-	rescue.add_child(_new_game_button)
-	# Android safety (2026-12-22): a NEW GAME taken by mistake can be undone (wallet.gd `restore_previous`);
-	# the row shows only while a previous game is kept.
-	var previous := _say_words("previous_game")
-	_previous_button = _word_button(previous[0], previous[1])
-	_previous_button.name = "previous_game"
-	_game_action(_previous_button)
-	_previous_button.pressed.connect(_on_previous_pressed)
-	_previous_button.visible = false
-	drive[0].add_child(_previous_button)
-
 	_heading(drive[0], "Sterowanie", "Controls")
 	_segments(drive[0], "pads", PADS)
 	_say_pl = _text("", T_SUB, SUB)
@@ -399,65 +376,55 @@ func _build() -> void:
 	# slides only open on its last third (car.gd set_character).
 	# The ends' words sit under the name inside the row (the column is full since the feedback button).
 	_level(drive[0], "character", "Charakter jazdy", "Handling", 70.0, ["spokojnie → ostro", "calm → sharp"])
-	# First hour step 6 (the Fable critique's beta settings, F 2026-11-15): our own A/B switches live
-	# on DEV, so every tester drives the same car; the player's own preferences stay on the tabs.
-	# F 2026-11-22: the lane assist is a player setting, not a DEV one (key "lane_assist", settings.gd),
-	# at the top of the second column (the first is full on a 375 pt phone).
-	# F 2026-12-14 (for testing, Lato stays the default): „Pora roku", Zima puts snow on the city and
-	# on the road (weather.gd set_season, key "season"). Screens v3: a row of its own under the lane
-	# assist (a heading with its pill at the right, like every row).
-	for row: Array in [["Asysta pasa", "Lane assist", "lane_assist", ON_OFF], ["Pora roku", "Season", "season", SEASON]]:
-		_heading(drive[1], row[0], row[1])
-		_segments(drive[1], row[2], row[3])
-	# The weather and the traffic (was ŚWIAT; the time of day went to DEV in step 3: the game runs
-	# its own clock, F 2026-11-19).
-	_heading(drive[1], "Pogoda", "Weather")
-	_segments(drive[1], "weather", WEATHER)
-	# The traffic and the race rivals (ROADMAP "Race difficulty option") side by side, two narrow steps
-	# rows: one more row under the weather would make GRA the tallest page and shrink the panel.
-	var pair := HBoxContainer.new()
-	pair.add_theme_constant_override("separation", _px(UiKit.GAME_COL_GAP))
-	var sliders := MarginContainer.new()
-	sliders.add_theme_constant_override("margin_top", _px(UiKit.INSET))
-	drive[1].add_child(sliders)
-	sliders.add_child(pair)
+	# F 2026-11-22: the lane assist is a player setting, not a DEV one (key "lane_assist", settings.gd).
+	_heading(drive[1], "Asysta pasa", "Lane assist")
+	_segments(drive[1], "lane_assist", ON_OFF)
+	_heading(drive[1], "Dla leworęcznych", "Left-handed: pedals on the left")
+	_segments(drive[1], "left_handed", ON_OFF)
+	_heading(drive[1], "Wibracje", "Vibration")
+	_segments(drive[1], "vibration", ON_OFF)
+	# GRA · Game: the city itself. F 2026-12-14: „Pora roku", Zima puts snow on the city and on the road
+	# (weather.gd set_season, key "season"); the time of day is on DEV (the game runs its own clock).
+	var world := _page(body, 2)
+	_heading(world[0], "Pora roku", "Season")
+	_segments(world[0], "season", SEASON)
+	_heading(world[0], "Pogoda", "Weather")
+	_segments(world[0], "weather", WEATHER)
 	for row: Array in [["Ruch uliczny", "Traffic", "traffic", TRAFFIC], ["Rywale", "Race rivals", "rivals", RIVALS]]:
-		var half := VBoxContainer.new()
-		half.add_theme_constant_override("separation", 0)
-		half.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-		pair.add_child(half)
-		var name_label := _text(Lang.pick(row[0], row[1]), T_BODY, INK)
-		UiKit.leading(name_label, T_BODY, pt, UiKit.GAME_HINT_H, 600)
+		var name_label := _text(Lang.pick(row[0], row[1]), ROW_PT, INK)
+		UiKit.leading(name_label, ROW_PT, pt, UiKit.GAME_HINT_H, 600)
 		name_label.custom_minimum_size.y = UiKit.GAME_HINT_H * pt
-		half.add_child(name_label)
-		_steps(half, row[2], row[3], 100.0)
+		world[1].add_child(name_label)
+		_steps(world[1], row[2], row[3], 100.0)
 	# Obraz · Picture: the camera angle and colours; Quality; the photo mode. (Frame rate and
 	# Piksel/Pełny went to DEV in step 3.) 2026-11-01 (F): the Style picker is gone; 2026-11-22 (F):
 	# the Retro filter too. Camera: Klasyczna or Wznosząca (follow_camera.gd angle_of), key "angle".
 	# Screens v3: one setting a row (a name, its pill on the right); two in a row overflowed a 667 pt phone.
-	var picture := _rows(body, [1, 1, 1, 2])  # the two buttons share the last row: a fifth ran off the foot of a small phone
+	# Each button stands by the row it belongs to and the three volumes share the last: a fifth row ran off
+	# the foot of a small phone.
+	var picture := _rows(body, [2, 1, 2, 3])
 	_heading(picture[0], "Kamera", "Camera")
 	_segments(picture[0], "angle", ANGLE)
 	# F (2026-11-15): the colour look (grades.gd SETTING, key "grade"), under it.
-	_heading(picture[1], "Kolory", "Colours")
-	_segments(picture[1], "grade", GRADE)
+	_heading(picture[2], "Kolory", "Colours")
+	_segments(picture[2], "grade", GRADE)
 	# Two pickers in one row: narrower buttons (still over 44 pt) keep the card's width.
-	# Step 4: the preset (Auto, Battery, Best, or Custom) and ZAAWANSOWANE for the level, the frame
+	# Step 4: the preset (Auto, Battery, Best, or Custom) and WIĘCEJ for the level, the frame
 	# rate and Piksel/Pełny (the advanced page, built below).
-	_heading(picture[2], "Jakość obrazu", "Quality")
+	_heading(picture[3], "Obraz", "Quality")
 	var preset := PRESET.duplicate(true)
 	preset[0] = _auto_words()
-	_segments(picture[2], "preset", preset)
+	_segments(picture[3], "preset", preset)
 	for i in _groups["preset"].size():
 		var pb: Button = _groups["preset"][i]
 		for c in pb.pressed.get_connections():
 			pb.pressed.disconnect(c["callable"])
 		pb.pressed.connect(_pick_preset.bind(i))
-	var advanced := _word_button("ZAAWANSOWANE", "ADVANCED")
+	var advanced := _word_button("WIĘCEJ", "MORE")
 	advanced.name = "advanced"
 	advanced.size_flags_horizontal = Control.SIZE_SHRINK_BEGIN
 	advanced.pressed.connect(show_advanced)
-	picture[3].add_child(advanced)
+	picture[4].add_child(advanced)
 	# Loop MW-6: the photo mode (fotka.gd), from the pause card. (The overlay and TEST are on DEV.)
 	var photo := _word_button("FOTKA", "PHOTO")
 	photo.name = "fotka"
@@ -465,12 +432,12 @@ func _build() -> void:
 	photo.pressed.connect(func():
 		close()
 		changed.emit("fotka", 1))
-	picture[4].add_child(photo)
-	# Dźwięk · Sound: the volumes.
-	var sound := _page(body, 1)
-	for l in LEVELS:
-		_level(sound[0], l[0], l[1], l[2])
-
+	picture[1].add_child(photo)
+	# The volumes: a bar each, tapped or dragged (the pad steps it), no − and + (three share the row).
+	for i in LEVELS.size():
+		var cell := picture[5 + i]
+		cell.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		_level(cell, LEVELS[i][0], LEVELS[i][1], LEVELS[i][2], 90.0, [], false)
 	# DOSTĘP · Access (access.gd).
 	# A third column for the stand's auto-pour (kebab_stand.gd): a fourth row would make the page too tall.
 	# Screens v3: two columns of rows (a name, its switch on the right), as OGÓLNE.
@@ -483,12 +450,8 @@ func _build() -> void:
 	_segments(access[0], "calm", ON_OFF)
 	_heading(access[0], "Kolory dla daltonistów", "Colour-safe markers")
 	_segments(access[0], "color_safe", ON_OFF)
-	_heading(access[0], "Wibracje", "Vibration")
-	_segments(access[0], "vibration", ON_OFF)
-	_heading(access[0], "Dla leworęcznych", "Left-handed: pedals on the left")
-	_segments(access[0], "left_handed", ON_OFF)
-	_heading(access[1], "Pomoc przy zatrzymaniu", "Stop assist at pick-ups")
-	_segments(access[1], "stop_assist", ON_OFF)
+	_heading(access[0], "Pomoc przy zatrzymaniu", "Stop assist at pick-ups")
+	_segments(access[0], "stop_assist", ON_OFF)
 	var auto_pour: Array = KebabStand.say("setting_auto_pour")
 	_heading(access[1], str(auto_pour[0]), str(auto_pour[1]))
 	_segments(access[1], "auto_pour", ON_OFF)
@@ -528,7 +491,25 @@ func _build() -> void:
 			changed.emit("report", 1))
 	_link(general[1], "credits", ["Licencje", "Credits"], _say_words("d_credits"), _say_words("b_show"), show_credits)
 	_link(general[1], "tips", ["Porady", "Tips"], _say_words("d_tips_page"), _say_words("b_show"), show_tips)
-	general[1].add_child(_defaults_button)
+	# The two that wipe something stand together at the foot, in red words, each tapped twice.
+	var wipe := HBoxContainer.new()
+	wipe.add_theme_constant_override("separation", ceili(UiKit.GAP * pt))
+	general[0].add_child(wipe)
+	_new_game_button = _word_button("NOWA GRA", "NEW GAME")
+	_new_game_button.name = "new_game"
+	_link_look(_new_game_button, UiKit.ALERT_TEXT)
+	_new_game_button.pressed.connect(_on_new_game_pressed)
+	wipe.add_child(_new_game_button)
+	wipe.add_child(_defaults_button)
+	# Android safety (2026-12-22): a NEW GAME taken by mistake can be undone (wallet.gd `restore_previous`);
+	# the row shows only while a previous game is kept.
+	var previous := _say_words("previous_game")
+	_previous_button = _word_button(previous[0], previous[1])
+	_previous_button.name = "previous_game"
+	_game_action(_previous_button)
+	_previous_button.pressed.connect(_on_previous_pressed)
+	_previous_button.visible = false
+	general[0].add_child(_previous_button)
 
 	var dev := _dev_page(body)
 
@@ -1857,14 +1838,14 @@ func _say(pads: int) -> void:
 
 ## A volume: the words, −, a bar (tap or drag along it) and +.
 ## `sub` ([pl, en], optional): a small second line under the name, inside the row's height.
-func _level(parent: Node, key: String, pl: String, en: String, bar_width := 200.0, sub: Array = []) -> void:
+func _level(parent: Node, key: String, pl: String, en: String, bar_width := 200.0, sub: Array = [], keys := true) -> void:
 	var row := HBoxContainer.new()
 	row.add_theme_constant_override("separation", ceili(UiKit.GAP * pt))
 	parent.add_child(row)
 	var words := VBoxContainer.new()
 	words.alignment = BoxContainer.ALIGNMENT_CENTER
 	words.add_theme_constant_override("separation", 0)
-	words.custom_minimum_size.x = 76.0 * pt
+	words.custom_minimum_size.x = (76.0 if keys else 62.0) * pt
 	words.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	var heading := _text(Lang.pick(pl, en), T_BODY, INK)
 	heading.add_theme_font_override("font", UiKit.font_for(600))
@@ -1889,9 +1870,14 @@ func _level(parent: Node, key: String, pl: String, en: String, bar_width := 200.
 	minus.name = "%s_minus" % key
 	minus.custom_minimum_size = Vector2(touch, touch)
 	minus.pressed.connect(func(): _set_level(key, float(_values.get(key, 1.0)) - 0.1))
-	row.add_child(minus)
+	if keys:
+		row.add_child(minus)
+	else:
+		minus.free()
 	var bar := Control.new()
 	bar.custom_minimum_size = Vector2(bar_width * pt, touch)
+	if not keys:
+		bar.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	bar.mouse_filter = Control.MOUSE_FILTER_STOP
 	if key == "character":
 		var value := UiKit.line(bar, UiKit.SLIDER_VALUE, pt, T_SUB, 500, SUB)
@@ -1924,7 +1910,10 @@ func _level(parent: Node, key: String, pl: String, en: String, bar_width := 200.
 	plus.name = "%s_plus" % key
 	plus.custom_minimum_size = Vector2(touch, touch)
 	plus.pressed.connect(func(): _set_level(key, float(_values.get(key, 1.0)) + 0.1))
-	row.add_child(plus)
+	if keys:
+		row.add_child(plus)
+	else:
+		plus.free()
 
 
 func _set_level(key: String, v: float) -> void:
