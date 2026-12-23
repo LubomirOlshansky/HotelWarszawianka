@@ -63,6 +63,7 @@ cityinputs           quick
 citynow              quick
 cityzfight           smoke     slow
 classic              local     slow
+closedrace quick
 codexreview         quick
 coffee               local     slow
 coffeerun            quick
@@ -120,6 +121,7 @@ fountainshow         quick
 freecam              quick
 frontbodies          smoke     slow
 fronts               quick
+fuelstations         quick
 furniture            quick
 gamepad              quick
 gametime             quick
@@ -290,6 +292,7 @@ shisha               quick
 shisha-run           local     slow
 showers              quick
 signalbindings       quick
+sirenway             quick
 siteground           smoke
 sites                quick
 smooth               quick
@@ -349,6 +352,7 @@ trees                quick
 trendjob             quick
 trzy-mosty           local     slow
 tunnelcut            smoke
+turngaps             quick
 turntable           quick
 uikit                quick
 varsolot             quick

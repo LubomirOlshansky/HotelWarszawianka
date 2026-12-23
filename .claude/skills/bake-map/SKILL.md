@@ -37,7 +37,8 @@ It starts with `python3 tools/prepare_demo.py` (the raw downloads cut to `bake_o
 `data/work/demo/`; `data/raw` is read-only) and `python3 -I tools/bake_terrain.py` (the terrain,
 first: bake_osm reads it), runs bake_osm.py before and again after bake_gugik.py (the structures
 read the box's LoD2), and the inputs below are `data/work/demo/*` (trees, OSM, ortho, sheets).
-`tools/bake_traps.py` places police traps the graph gains. The steps below keep their order.
+`tools/bake_traps.py` places police traps the graph gains;
+`tools/bake_turn_gaps.py` (last, on the finished centrum.json) writes where police chasers turn round. The steps below keep their order.
 
 1. Trees (optional): `tools/bake_trees_gugik.py` → `data/raw/gugik/trees_area.json`.
 2. OpenStreetMap: `tools/bake_osm.py` (imports `tools/bake_roads.py`: carriageways, kerbs,
