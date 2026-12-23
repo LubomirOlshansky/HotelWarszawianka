@@ -1,5 +1,5 @@
 extends Node3D
-## The Młotek light reel's rig (F 2026-12-22), --reel=mlotek[,START[,bare][,mistN][,fromN][,deep|,cold][,two_step|,two_step_drop|,two_step_breath]] (bare: the trees without
+## The Młotek light reel's rig (F 2026-12-22), --reel=mlotek[,START[,bare][,mistN][,fromN][,deep|,cold][,two_step|,two_step_drop|,two_step_breath|,dance_NAME]] (bare: the trees without
 ## leaves; mistN: N % of the mist): a 10 s loop at F's frame (7 s was too quick to follow, F), a mood and not a joke (F), but a play of
 ## light and not a switch (F, after v7). Sound and light are one score (F: an audio-visual performance):
 ## slow post-punk, sixteen beats at 96 BPM, counted here in eighths (STEP). Who plays what:
@@ -21,6 +21,7 @@ const MlotekLights := preload("res://scripts/mlotek_lights.gd")
 const FacadeKit := preload("res://scripts/facade_kit.gd")
 const GLOW_SHADER := preload("res://shaders/promo_glow.gdshader")
 const PromoMist := preload("res://scripts/promo_mist.gd")
+const PromoDance := preload("res://scripts/promo_dance.gd")
 const PANE_SHADER := preload("res://shaders/promo_pane.gdshader")
 
 const STEP := 10.0 / 32.0   # an eighth of the post-punk loop
@@ -180,6 +181,12 @@ var _head_lamp: OmniLight3D
 var _ambient := -1.0
 var _moon := 0.0
 var _night := {}
+## A dance from a file (promo_dance.gd) instead of a score: its lights, and each one's moves.
+var _dance := {}
+var _dance_items: Array[Dictionary] = []
+var _dance_plan: Array[Array] = []
+## Where the city, the two rows of cars and the whole head stand in `_dance_items`, after the panes.
+var _dance_extra := 0
 
 
 static func make(reel: PackedStringArray, map: Node3D, world: Node3D, m: Node) -> Node3D:
@@ -196,6 +203,13 @@ static func make(reel: PackedStringArray, map: Node3D, world: Node3D, m: Node) -
 		elif SCORES.has(word):
 			r._score = SCORES[word]
 			r._length = r._score["length"]
+		elif word.begins_with("dance_"):
+			r._dance = PromoDance.read(word.trim_prefix("dance_"))
+			r._score = (SCORES["two_step_drop"] as Dictionary).duplicate()
+			r._length = r._dance["length"]
+			r._score["knocks"] = PromoDance.windows(r._dance)
+			r._score["knocks_smolna"] = []
+			r._score["tram"] = r._dance.get("tram", 0.0)
 		elif NIGHTS.has(word):
 			r._night = NIGHTS[word]
 		elif word.begins_with("from"):   # from50: begin 5.0 s into the loop, to render it in parts
@@ -251,7 +265,7 @@ func _flat(floor_no: int, row: int, flat: int) -> int:
 		var h := _hash(floor_no + 3.0, flat * 7.0 + 1.0)
 		_flats.append({"floor": floor_no, "seed": h, "wake": knocks[spot] if knocks.has(spot) else _wake_time(floor_no, h),
 				"lamp": TELEVISION if h > 0.95 else Color(LAMPS[int(h * 53.0) % 4], 1.0),
-				"gain": lerpf(0.5, 1.45, _hash(h * 90.0, 3.0)), "awake": spot == AWAKE, "whole": spot == AWAKE or knocks.has(spot)})
+				"gain": lerpf(0.5, 1.45, _hash(h * 90.0, 3.0)), "spot": spot, "awake": spot == AWAKE, "whole": spot == AWAKE or knocks.has(spot)})
 	return _flat_ids[id]
 
 
@@ -325,12 +339,14 @@ func _table_windows(site: String, list: Array[Dictionary]) -> void:
 		var span: Vector2 = spans[key]
 		var width := maxf(span.y - span.x, 0.01)
 		var pane := {"at": (row["centre"] as Vector3) + (row["out"] as Vector3) * 0.012, "right": row["right"],
+				"who": "offices" if office else "shop", "floor": row["floor"],
 				"w": row["w"], "h": row["h"], "flat": -2,
 				"u": ((row["centre"] as Vector3).dot(row["right"]) - float(row["w"]) * 0.5 - span.x) / width,
 				"du": float(row["w"]) / width, "on": float(_score["shop"]), "lamp": SHOP_LIGHT, "gain": 1.0}
 		match String(row["kind"]):
 			"sign":
 				pane["on"] = float(_score["sign"])
+				pane["who"] = "sign"
 				pane["lamp"] = SIGN_RED if row["face"] == "sign_ten" else SIGN_WHITE
 				pane["gain"] = 1.8
 				if row.has("ring"):
@@ -348,6 +364,7 @@ func _table_windows(site: String, list: Array[Dictionary]) -> void:
 							"lamp": OFFICE_LIGHT if office else TELEVISION if h > 0.94 else Color(LAMPS[int(h * 53.0) % 4], 1.0),
 							"gain": lerpf(0.5, 1.45, _hash(h * 90.0, 3.0))})
 				pane["flat"] = _flat_ids[id]
+				pane["who"] = "offices" if office else "smolna"
 				if row["kind"] == "blind":
 					pane["cloth"] = true
 		list.append(pane)
@@ -382,7 +399,7 @@ func _bridge_towers(list: Array[Dictionary]) -> void:
 		var belfry := id[2] == "belfry"
 		var lamp := id[2] == "lantern" or id[2] == "pendant"
 		var out: Vector3 = row["out"]
-		var pane := {"at": (row["at"] as Vector3) + out * (0.22 if lamp else (0.06 if belfry else 0.012)), "right": Vector3.UP.cross(out),
+		var pane := {"who": "belfry_" + id[1].to_lower() if belfry else "gates", "at": (row["at"] as Vector3) + out * (0.22 if lamp else (0.06 if belfry else 0.012)), "right": Vector3.UP.cross(out),
 				"w": row["w"], "h": row["h"], "flat": -3, "u": 0.0, "du": 0.0, "gain": 1.1 if belfry else 0.9,
 				"lamp": BELFRY_AMBER if belfry else TOWER_WARM,
 				"on": (_score["belfries"] as Dictionary).get(id[1], _score["towers"]) if belfry else float(_score["towers"]) + float(_score["towers_rise"]) * (row["at"].y - low) / maxf(high - low, 0.01)}
@@ -449,7 +466,8 @@ func _pane_mesh(parent: Node3D, list: Array[Dictionary]) -> MultiMesh:
 		if parent == self:
 			_flat_of.append(p["flat"])
 			_head_u.append(p["u"])
-		p.erase("at")
+		if _dance.is_empty():
+			p.erase("at")
 	mm.set_meta(&"panes", list)
 	var node := MultiMeshInstance3D.new()
 	node.multimesh = mm
@@ -510,6 +528,8 @@ func _head_colour(u: float) -> Color:
 ## The head at one point of its length: an ember while the tower sleeps, the melody's note walking along
 ## it, all of it from the last note on. u under 0 asks for the whole head's light.
 func _head_level(t: float, u := -1.0) -> float:
+	if not _dance_plan.is_empty():
+		return 1.5 * PromoDance.level(_dance_plan[_dance_extra + 3], t, _length)
 	var dark: float = _score["dark"]
 	var head_at: float = _score["head"]
 	var all := maxf(1.0 - smoothstep(dark - 0.1, dark + 1.3 * float(_score.get("dark_run", 1.0)), t), smoothstep(head_at, head_at + 0.12, t))
@@ -522,29 +542,79 @@ func _head_level(t: float, u := -1.0) -> float:
 	return lerpf(maxf(0.16, note * 1.5), 1.5, all)
 
 
+func _danced(i: int, t: float) -> float:
+	return PromoDance.level(_dance_plan[i], t, _length)
+
+
+## Every light as the dance knows it: its group, its place in the picture (a flat's rooms share one),
+## its floor and its own number. After the panes: the city, the two rows of cars, the head's lamp.
+func _learn_dance(list: Array) -> void:
+	var cam := get_viewport().get_camera_3d()
+	var size := get_viewport().get_visible_rect().size
+	var sums := {}
+	for i in list.size():
+		var p: Dictionary = list[i]
+		var at := cam.unproject_position(p["at"]) / size
+		var item := {"who": p.get("who", "head"), "floor": p.get("floor", 0), "x": at.x, "y": at.y, "u": p["u"], "rand": _hash(i, 8.0)}
+		if _flat_of[i] >= 0:
+			var f := _flats[_flat_of[i]]
+			if f.has("spot"):
+				item["who"] = "awake" if f["awake"] else "tower"
+				item["floor"] = f["floor"]
+				if f["whole"]:
+					item["window"] = f["spot"]
+			item["rand"] = _hash(float(f["seed"]) * 61.0, 7.0)
+			var sum: Vector3 = sums.get(_flat_of[i], Vector3.ZERO)
+			sums[_flat_of[i]] = sum + Vector3(at.x, at.y, 1.0)
+		_dance_items.append(item)
+	for i in list.size():
+		if sums.has(_flat_of[i]):
+			var sum: Vector3 = sums[_flat_of[i]]
+			_dance_items[i]["x"] = sum.x / sum.z
+			_dance_items[i]["y"] = sum.y / sum.z
+	_dance_extra = list.size()
+	_dance_items.append({"who": "city", "x": 0.5, "y": 0.1, "rand": 0.5})
+	for k in CARS.size():
+		_dance_items.append({"who": "cars_front" if k == 1 else "cars_back", "x": 0.3, "y": 0.65, "rand": 0.5})
+	_dance_items.append({"who": "head", "u": 0.8, "x": 0.8, "y": 0.2, "rand": 0.5})
+	_dance_plan = PromoDance.compile(_dance, _dance_items)
+	var boxes := {}
+	for item: Dictionary in _dance_items:
+		var b: Array = boxes.get_or_add(item["who"], [0, 9.0, -9.0, 9.0, -9.0, 99, -9])
+		boxes[item["who"]] = [b[0] + 1, minf(b[1], item["x"]), maxf(b[2], item["x"]), minf(b[3], item["y"]), maxf(b[4], item["y"]), mini(b[5], item.get("floor", 0)), maxi(b[6], item.get("floor", 0))]
+	for who: String in boxes:
+		print("dance: %s n %d x %.2f..%.2f y %.2f..%.2f floors %d..%d" % ([who] + boxes[who]))
+
+
 ## The city's own lamps and windows.
 func _city_level(t: float) -> float:
+	if not _dance_plan.is_empty():
+		return clampf(PromoDance.level(_dance_plan[_dance_extra], t, _length), DARK, 1.0)
 	var dark: float = _score["dark"]
 	return clampf(maxf(1.0 - smoothstep(dark, dark + 1.4 * float(_score.get("dark_run", 1.0)), t), smoothstep(_score["city"][0], _score["city"][1], t)), DARK, 1.0)
 
 
 func _pose(t: float) -> void:
 	var list: Array = _panes.get_meta(&"panes")
+	if not _dance.is_empty() and _dance_plan.is_empty():
+		_learn_dance(list)
 	var head := _head_level(t)
 	for i in list.size():
 		var p: Dictionary = list[i]
 		var level := head
 		var seed_ := 0.4
 		if _flat_of[i] <= -2:
-			level = _breath(t, p["off"], p["on"]) * float(p["gain"])
+			level = (_breath(t, p["off"], p["on"]) if _dance.is_empty() else _danced(i, t)) * float(p["gain"])
 			_panes.set_instance_color(i, p["lamp"])
 		elif _flat_of[i] < 0:
-			level = _head_level(t, _head_u[i])
+			level = _head_level(t, _head_u[i]) if _dance.is_empty() else 1.5 * _danced(i, t)
 			_panes.set_instance_color(i, _head_colour(_head_u[i]))
 		else:
 			var f := _flats[_flat_of[i]]
 			level = 1.25 if f.get("awake", false) else _breath(t, p["off"], f["wake"]) * float(f["gain"])
-			if is_inf(f["wake"]):
+			if not _dance.is_empty():
+				level = _danced(i, t) * (1.25 if f.get("whole", false) else float(f["gain"]))
+			if is_inf(f["wake"]) and not f.get("whole", false):
 				level = 0.0
 			seed_ = f["seed"]
 			# Nobody lights the whole flat.
@@ -559,7 +629,7 @@ func _pose(t: float) -> void:
 	_head_lamp.light_energy = head * 0.9
 	_head_lamp.visible = head > 0.01
 	for k in CARS.size():
-		_headlights[k].set_shader_parameter(&"level", _breath(t, float(_score["dark"]) + 0.7 * float(_score.get("dark_run", 1.0)), _score["cars"][k]))
+		_headlights[k].set_shader_parameter(&"level", _danced(_dance_extra + 1 + k, t) if not _dance.is_empty() else _breath(t, float(_score["dark"]) + 0.7 * float(_score.get("dark_run", 1.0)), _score["cars"][k]))
 	RenderingServer.global_shader_parameter_set("lights_on", _city_level(t))
 	if _mist != null:
 		_mist.set_shader_parameter(&"phase", t / _length)
