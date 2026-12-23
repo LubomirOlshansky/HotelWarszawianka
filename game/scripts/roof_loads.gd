@@ -44,6 +44,10 @@ const AT := {
 }
 ## The size of a long load lying across the boot lid.
 const ACROSS := 0.84
+## The kebab's girth (across, up) over its drawn size: giant on the roof, seen small from the driving
+## camera. Less on a boot lid, where a wing or the seats stand close.
+const GIRTH := Vector2(1.45, 1.15)
+const GIRTH_ACROSS := Vector2(1.1, 1.15)
 
 
 static func fits(kind: String) -> bool:
@@ -75,6 +79,8 @@ static func add(s: RefCounted, id: String, kind: String, wing: bool) -> void:
 			"roof_kebab":
 				# The driving camera is behind: on a roof the open end looks back at it.
 				s.xform = lie if across else lie * Transform3D(Basis(Vector3.UP, PI), Vector3(0.0, 0.0, -0.1))
+				var girth := GIRTH_ACROSS if across else GIRTH
+				s.xform = s.xform * Transform3D(Basis.from_scale(Vector3(girth.x, girth.y, 1.0)), Vector3.ZERO)
 				_kebab(s)
 			"roof_sofa":
 				s.xform = stand.translated(Vector3.UP * BAR) * Transform3D(Basis(Vector3.UP, PI), Vector3.ZERO)
