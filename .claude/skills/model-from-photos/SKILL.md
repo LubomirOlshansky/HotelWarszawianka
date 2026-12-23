@@ -23,7 +23,7 @@ Photos, then a spec from them, then the build, then a side-by-side check. Detail
 - **Close up before the scene.** The builder iterates on `turntable.sh` and `closeups.sh` tiles placed beside each side's photo (one sheet per building, `build/<KEY>/sheet_*.png`) until every face matches. A reel or city frame at 90 m cannot show windows and never stands in for that sheet. A code review (Codex or other) is not a look review.
 - Every side, a photo: fetch a street-level photo of every side a street or square sees before the brief. The spec's Facade section holds the sides table with the hero sides (`check_spec.py` rule S7). Briefs name sources and never describe a facade from memory. A reviewer who did not build it reads `tools/refs_compare.py KEY --sides` (sections 6c-6d).
 
-## The steps (full text of each: reference.md §8, same numbers)
+## The steps (full text of each: the same number in reference.md; read only that section)
 
 ## 1. Reference photos (before any spec)
 
