@@ -4318,6 +4318,11 @@ static func _pts(r: Rect2, pt: float) -> String:
 func _check_map_track(hud: CanvasLayer, fm: Control, where: String, pt: float, safe: Rect2) -> void:
 	where += " track"
 	var mk: MapMarkers = hud.markers
+	# Street moments keep off the places the player is sent to (crash_scenes.gd `entrance_near`).
+	mk.set_target(Vector2(900.0, 900.0), Color.WHITE)
+	if not mk.entrance_near(Vector2(920.0, 900.0), 35.0) or mk.entrance_near(Vector2(940.0, 900.0), 35.0):
+		problems.append(where + " entrance_near must cover the target within its reach only")
+	mk.set_target(Vector2.INF, Color.WHITE)
 	var arc := preload("res://scripts/story_arc.gd").rows({"tajny_owed": 1}, {"kebab": 1})
 	fm.set_next(arc[0].title, Vector2.INF, "tajny")
 	fm.set_book({"arc": arc, "steps": [{"id": "garage", "pl": "M", "en": "M", "done": false,

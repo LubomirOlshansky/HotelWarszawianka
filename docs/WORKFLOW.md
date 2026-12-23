@@ -43,6 +43,12 @@ One item per thread: F's ask, a bug, or a backlog line.
   line (tools/ci_tier.py NIGHTLY_KNOWN_RED with a KNOWN_RED_UNTIL date at most two weeks out) names
   that thread. Red is never "normal": from 5 to 20 Dec the nightly was red every night, and its calls
   soak showed the missing Kebabulo call a day before F found it on the phone.
+- **The weekly crash look** (2026-12-22): every Monday, with the red check, read Google Play Console →
+  Monitor and improve → Android vitals (crash rate, ANR rate, by version and phone) and Xcode →
+  Organizer → Crashes. They count the players who crash and never come back, whom our own
+  `launch_lost` and `session_end how=lost` (docs/STATS.md) can't. Google's bad-behaviour limits are 1.09 % for crashes and
+  0.47 % for ANRs. Compare with PostHog's `launch_lost` by `stage`, `exit` and `device_model`; a cause
+  seen on two phones or more gets a fix thread, ranked by players hit.
 - **Audit checklist first** (F, 2026-12-13): a PR that needs the audit's GO asks for the
   audit's checklist when it opens, or before the build for a big change, and brings that
   evidence (shots, timings, counts) in one go. A condition raised after that must be S1-level,
