@@ -53,9 +53,10 @@ keep zone preserves the low return at the back of the named hook.
 
 The street rhythm from west to east is `[1, 1, 1, 1, 1]` across about
 20 m. The ground-floor entrance occupies the uphill bay and four tall
-glazed units fill the rest. Above are four rows of light-painted
-divided sashes, each with a darker recess. Use `kit_casements`,
-`kit_shopfront`, `kit_gateway` and shallow `kit_shade` under the
+glazed units fill the rest. Above are four rows of narrow white
+sashes with a cross of bars, 1.5 by 2.15 m. The ground-floor units are
+dark, with thin white bars, and three of the four carry a white U
+(street photos, 2026-12-23). Use `kit_casements`, `kit_gateway` and shallow `kit_shade` under the
 cornice and sill bands. Leave a narrow blind margin by the party
 walls. Behind the street front, simplified panes face the light court
 and the exposed rear wall. A glazed stair strip sits at the uphill
@@ -72,7 +73,7 @@ the larger run of silver plant downhill belong to the neighbours.
 
 ## 5. Colour and material
 
-Use chalky ivory plaster `#e3e2da` in M_STONE, ash-grey stone bands
+Use white plaster `#eeefec` in M_STONE, ash-grey stone bands
 `#918b80` as the accent, and warm near-white sash `#fbfcf5` against
 cool grey M_PANE. The deck is `#666770`, with pale grey service walls
 and a muted blue-grey skylight cap.
@@ -80,9 +81,7 @@ and a muted blue-grey skylight cap.
 ## 6. Ground
 
 Keep the Karowa pavement against the front wall. The photographed
-wood-framed entrance is uphill at the junction with 18a. Four glazed
-bays carry muted notice panels without reproducing the photographed
-posters. Keep the rear open to light and preserve the grade behind
+wood-framed entrance is uphill at the junction with 18a, with a dark door. Keep the rear open to light and preserve the grade behind
 the wings.
 
 ## 7. Night and hours

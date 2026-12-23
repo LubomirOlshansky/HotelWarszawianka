@@ -6,7 +6,7 @@ Address Karowa 20, game x,z (-491, -945), north side of Karowa, street front fac
 between the Hotel Bristol (west) and Karowa 18a (east). A cream historic front, one family with the
 Bristol: (1) a grey stone plinth storey with small barred windows; (2) a row of very tall barred
 windows with half-round lights over them; (3) three floors of windows between flat pilasters; (4) a
-deep cornice with a low attic of small windows over it and a flat dark roof.
+deep cornice with a low attic of small windows over it and a flat mid-grey roof with small huts.
 
 ## 2. Massing
 
@@ -43,7 +43,7 @@ plant boxes set back from the street parapet; the rear part is lower and lighter
 ## 5. Colour and material
 
 Wall cream `#d8d0bd` (M_STONE), accent stone `#c2b9a3` for courses, hoods and archivolts, plinth
-`#918b80`, window frames `#eeeadf`, grilles `#35342f`, glass `#4d5a63`, roof `#4b4c50`.
+`#918b80`, window frames `#eeeadf`, grilles `#35342f`, glass `#4d5a63`, roof `#7b7d81` (mid grey against the 3D view, 2026-12-23).
 
 ## 6. Ground
 

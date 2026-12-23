@@ -2690,27 +2690,36 @@ static func _on_markiewicz(pts: PackedVector2Array) -> bool:
 	return true
 
 
-## Karowa's serpentine (F, 2026-11-20): its lamps are the cast-iron lanterns of the Royal Route, as
-## on Krakowskie Przedmieście (Mapillary 2019-2025), from the viaduct's west end down the loop and
-## the lower road to the bend at the escarpment's foot. Points [x, z] of the street's line.
+## Karowa's lamps are tall black posts with a curved hook and a hanging head (the single pendant;
+## Mapillary 2019-2026), from the viaduct's west end down the loop and the lower road to the bend
+## at the escarpment's foot (KAROWA_LANTERNS), and up the street past 14/16 and 18 (KAROWA_UPPER).
+## Points [x, z] of the street's line.
 const KAROWA_LANTERNS := [Vector2(-358.0, -918.0), Vector2(-345.0, -903.0), Vector2(-330.0, -899.0),
 		Vector2(-308.0, -910.0), Vector2(-298.0, -930.0), Vector2(-305.0, -960.0), Vector2(-330.0, -984.0),
 		Vector2(-352.0, -976.0), Vector2(-358.0, -962.0), Vector2(-348.0, -945.0), Vector2(-338.0, -935.0),
 		Vector2(-322.0, -905.0), Vector2(-316.0, -888.0), Vector2(-296.0, -886.0), Vector2(-283.0, -907.0),
 		Vector2(-276.0, -930.0), Vector2(-280.0, -950.0), Vector2(-293.0, -974.0)]
+const KAROWA_UPPER := [Vector2(-356.0, -916.0), Vector2(-384.0, -954.0), Vector2(-401.0, -962.0),
+		Vector2(-417.0, -960.0), Vector2(-489.0, -920.0)]
 const KAROWA_LANTERN_REACH := 9.0
 
 
-## Whether a lamp at `at` stands by Karowa's serpentine (KAROWA_LANTERNS).
-static func _on_karowa(at: Vector2) -> bool:
-	if at.x < -375.0 or at.x > -265.0 or at.y < -995.0 or at.y > -875.0:
-		return false
-	for i in KAROWA_LANTERNS.size() - 1:
-		var a: Vector2 = KAROWA_LANTERNS[i]
-		var b: Vector2 = KAROWA_LANTERNS[i + 1]
-		if Geometry2D.get_closest_point_to_segment(at, a, b).distance_to(at) < KAROWA_LANTERN_REACH:
-			return true
-	return false
+## The pendant fixture [yaw, kind] of a lamp at `at` on Karowa, its hook towards the street's
+## line; empty for a lamp that is not on Karowa.
+static func _karowa_fixture(at: Vector2) -> Array:
+	if at.x < -495.0 or at.x > -265.0 or at.y < -995.0 or at.y > -875.0:
+		return []
+	var best := KAROWA_LANTERN_REACH
+	var to := Vector2.ZERO
+	for line: Array in [KAROWA_LANTERNS, KAROWA_UPPER]:
+		for i in line.size() - 1:
+			var c := Geometry2D.get_closest_point_to_segment(at, line[i], line[i + 1])
+			if c.distance_to(at) < best:
+				best = c.distance_to(at)
+				to = c - at
+	if best >= KAROWA_LANTERN_REACH:
+		return []
+	return [atan2(-to.y, to.x), "single_pendant"]
 
 
 ## The height of deck group g at a point (its nearest piece, projected onto it), or the
@@ -14914,7 +14923,11 @@ func _build_street_furniture() -> void:
 			kp.append(Transform3D(Basis(Vector3.UP, atan2(-kp_dir.y, kp_dir.x)), t.origin))
 			kp_glows.append(LED_GLOW)  # white LED heads (the night photos), whatever the light map says
 			continue
-		if _on_royal_route(x, z, royal) or _on_karowa(Vector2(x, z)):
+		var karowa := _karowa_fixture(Vector2(x, z))
+		if not karowa.is_empty():
+			fixtures[Vector2(x, z)] = karowa  # _place_styled_lamps draws it, with its head and halo
+			continue
+		if _on_royal_route(x, z, royal):
 			lanterns.append(t)
 			lantern_glows.append(WARM_GLOW if _warm_at(x, z) else LED_GLOW)
 			continue
@@ -14930,6 +14943,10 @@ func _build_street_furniture() -> void:
 			continue  # Kładka Abakanowicz has no lamp posts: its light is the LED under the handrails
 		if Landmarks.mk_covers(Vector2(x, z), 1.0):
 			continue  # Wiadukt Markiewicza is lit by its own obelisk lamps
+		var karowa := _karowa_fixture(Vector2(x, z))
+		if not karowa.is_empty():
+			fixtures[Vector2(x, z)] = karowa
+			continue
 		var t := Transform3D(Basis(Vector3.UP, _extra_lamps[i + 2]), Vector3(x, ground_height(x, z), z))
 		spots.append(t)
 		var head := t * Vector3(1.2, 0.0, 0.0)

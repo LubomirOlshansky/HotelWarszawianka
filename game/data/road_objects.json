@@ -619,6 +619,11 @@
         ]
       ]
     },
+    "karowa_plaza": {
+      "source": "Karowa's viewpoint by the stairs: pale slabs from the street to the rail, no lawn triangle (street photos, 2026-12-23)",
+      "remove_areas": [["grass", -398.0, -972.7]],
+      "areas": [{"k": "plaza", "p": [-374.0, -963.0, -380.0, -957.0, -387.0, -961.0, -396.0, -965.0, -406.0, -966.5, -414.0, -966.0, -416.0, -975.5, -400.6, -986.0, -399.0, -987.0, -391.0, -975.4, -391.1, -974.4, -379.2, -968.0]}]
+    },
     "karowa_forecourt": {
       "source": "Karowa viaduct forecourt: six cars askew before the gallery (3D view, 2026-12-22)",
       "parked": [
