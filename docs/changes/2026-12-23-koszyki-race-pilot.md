@@ -5,3 +5,5 @@
 - found: tree trunks near the middle of the screen are drawn half see-through in every view, because their material never gets the car's place (map_builder.gd `trunk_mat`)
 - found: the Nobu Hotel's upper floors stand out over the pavement but are not solid in the city; in this race they are (street level data `overhangs`)
 - found: from above a street's fronts are seen edge-on or not at all, so street level work does nothing for the normal view
+- found: in the High view a pole or a lamp post right before the lens is not faded, and in the Wisłostrada tunnel the lens sits above the grass (`_low_deck` asks `map._decks_at`, which has no tunnel lids)
+- found: the race from behind the car keeps the zoom, helicopter and phone buttons on the screen; none of them helps in a race
