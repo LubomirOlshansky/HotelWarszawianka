@@ -3089,7 +3089,7 @@ const LOOK_PACK := 1
 const LOOK_LONG_HAIR := 2
 const LOOK_COAT := 3
 const LOOK_PHONE := 4
-## These only people_models.gd's figure has (High up); the box one passes them by.
+## These only people_models.gd's figure has (Ultra up); the box one passes them by.
 const LOOK_CAP := 5
 const LOOK_BEANIE := 6
 const LOOK_FAIR := 7

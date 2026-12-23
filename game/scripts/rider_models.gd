@@ -2,7 +2,7 @@ extends RefCounted
 ## The low-poly runners, cyclists, bikes, e-scooters and skaters (F 2026-12-23: not boxes, but "detailed
 ## at the level of low poly"): big flat facets and blocks of colour that read from the driving camera,
 ## knees and elbows, round wheels, a stride and a pedal stroke. figure_detail.gd puts them into the
-## city from High up; film_riders.gd and a reel's rig draw them too: `runner_mesh()` and the others with
+## city from Ultra up; film_riders.gd and a reel's rig draw them too: `runner_mesh()` and the others with
 ## `material()`, INSTANCE_CUSTOM = paint and `alpha(look, still)`.
 ##
 ## One mesh is one figure in four key poses, a quarter of a cycle apart, in the slots of a models.gd

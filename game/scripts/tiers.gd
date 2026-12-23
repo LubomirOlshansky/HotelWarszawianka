@@ -76,7 +76,7 @@ const QUALITY := [
 	{"name": "Medium", "glass_mode": 1, "step": 1, "budget": 0.5, "shadows": true, "shadow_size": 1024, "glow": true, "rain": 0.7,
 		"reflect": 6, "reflect_refine": 0, "streaks": 160, "traffic": 0.8, "people": 40, "small_shadows": false, "panel_holes": true,
 		"simple_snow": true, "drift_smoke": 40, "drift_crowd": 900, "drift_flames": 8, "boars": 4},
-	{"name": "High", "glass_mode": 2, "step": 0, "budget": 0.96, "shadows": true, "shadow_size": 2048, "glow": true, "rain": 1.0, "fine_people": true,
+	{"name": "High", "glass_mode": 2, "step": 0, "budget": 0.96, "shadows": true, "shadow_size": 2048, "glow": true, "rain": 1.0,
 		"reflect": 10, "reflect_refine": 3, "traffic": 1.0, "people": 60, "small_shadows": true},
 	{"name": "Ultra", "glass_mode": 2, "step": 0, "budget": 0.96, "shadows": true, "shadow_size": 4096, "glow": true, "rain": 1.0, "fine_people": true,
 		"reflect": 16, "reflect_refine": 3, "traffic": 1.0, "people": 60, "small_shadows": true,
@@ -100,7 +100,7 @@ const QUALITY := [
 ## keys take EXTRA_DEFAULTS.
 ## Perf thread (2026-11-19): `fine_trees` true (Max only; missing means false) draws the cut
 ## 80-face crowns (map_builder.gd set_tree_detail), the others the 20-face crown.
-## `fine_people` true (High up): figure_detail.gd draws the low-poly people, bikes and mopeds with joints
+## `fine_people` true (Ultra up: on High it cost the Galaxy A56 1.5 ms of GPU, 2026-12-23): figure_detail.gd draws the low-poly people, bikes and mopeds with joints
 ## and round wheels; missing means the box ones.
 ## THE TAPCZAN (2026-11-24, perf audit): `screen_fx` false (Low, so also Auto's Low on an old Adreno)
 ## skips the full-screen passes that read the screen back (tipsy.gdshader's hint_screen_texture: on

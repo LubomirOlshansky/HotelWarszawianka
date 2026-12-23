@@ -537,7 +537,7 @@ func _check_figures(p: Packs) -> void:
 		host.add_child(mmi)
 		drawn[what] = mmi
 	var detail := FigureDetail.new()
-	Tiers.level = Tiers.HIGH
+	Tiers.level = Tiers.ULTRA
 	host.add_child(detail)
 	for i in 600:
 		await process_frame
@@ -545,16 +545,17 @@ func _check_figures(p: Packs) -> void:
 			break
 	for what: String in drawn:
 		var mmi: MultiMeshInstance3D = drawn[what]
-		_expect(FigureDetail.is_fine(mmi.multimesh) and mmi.multimesh.mesh.get_meta("figure") == what, "High leaves the %s its boxes" % what)
+		_expect(FigureDetail.is_fine(mmi.multimesh) and mmi.multimesh.mesh.get_meta("figure") == what, "Ultra leaves the %s its boxes" % what)
 		_expect((mmi.material_override == RiderModels.material()) == (what in FigureDetail.MOVING), "the detailed %s has the wrong material" % what)
 		var light: AABB = lights[what].get_aabb()
 		var fine: AABB = mmi.multimesh.mesh.get_aabb()
 		_expect(absf(fine.position.y - light.position.y) < 0.12 and absf(fine.end.y - light.end.y) < 0.3, "the detailed %s stands %.2f to %.2f m, the light one %.2f to %.2f" % [what, fine.position.y, fine.end.y, light.position.y, light.end.y])
-	Tiers.level = Tiers.LOW
+	# High too: there the detailed ones cost the Galaxy A56 1.5 ms of GPU (2026-12-23).
+	Tiers.level = Tiers.HIGH
 	await process_frame
 	await process_frame
 	for what: String in drawn:
-		_expect(drawn[what].multimesh.mesh == lights[what] and drawn[what].material_override == Models.material(), "Low keeps the detailed %s" % what)
+		_expect(drawn[what].multimesh.mesh == lights[what] and drawn[what].material_override == Models.material(), "High keeps the detailed %s" % what)
 	host.free()
 	Tiers.level = was
 

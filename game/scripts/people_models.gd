@@ -1,6 +1,6 @@
 extends RefCounted
 ## The low-poly walkers, crowds, Pędzik couriers and Kukuryźnik scooters (F 2026-12-23), made of
-## rider_models.gd's limbs. figure_detail.gd puts them into the city from High up.
+## rider_models.gd's limbs. figure_detail.gd puts them into the city from Ultra up.
 ##
 ## People keep models.gd PERSON's paint, trousers and looks (person_look's bag, pack, long hair, coat
 ## and phone) and its codes, so whatever the game writes for a box person dresses this one.

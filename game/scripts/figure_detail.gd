@@ -1,8 +1,8 @@
 extends Node
 ## The people, bikes, scooters and mopeds by the quality level (F 2026-12-23: detailed, but low-poly and
-## the same in the reels as in the game): from High up (tiers.gd `fine_people`) every MultiMesh that
+## the same in the reels as in the game): from Ultra up (tiers.gd `fine_people`) every MultiMesh that
 ## draws one of models.gd `figure`'s light meshes draws the figure of that name from rider_models.gd,
-## people_models.gd or moto_models.gd instead; below High the light mesh comes back. Only the mesh and,
+## people_models.gd or moto_models.gd instead; below Ultra the light mesh comes back. Only the mesh and,
 ## for those who run or pedal, the material change: no draw call, node or per-instance work is added,
 ## and whoever fills the MultiMesh goes on as before.
 ##
