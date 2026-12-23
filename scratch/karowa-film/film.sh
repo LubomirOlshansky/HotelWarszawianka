@@ -37,13 +37,15 @@ window/size/window_height_override=960
 window/stretch/mode=\"viewport\"
 window/size/always_on_top=true" > $ROOT/game/override.cfg
 export AW_SS=2
+# --life=0: the city's own stray dogs don't loop, one crossed the square and vanished at the seam.
 caffeinate -dimsu perl -e 'alarm shift; exec @ARGV' 3000 $GODOT --path $ROOT/game --rendering-method forward_plus --fixed-fps 30 \
 	--quit-after $total --write-movie $F/f.png -- --nosave --notitle --nohud --no-touch --no-input --prebuilt --quality=${QUALITY:-max} --governor=off \
 	--cam=-401.43,2.14,-938.58 --yaw=79.82 --pitch=-25.50 --size=167.50 --camview=0 --lines=1920 \
 	--game-clock --clock=11:32 --date=20261218 --season=summer --weather=clear \
-	--no-traffic --people=0 --crowd=0 --bikes=0 --no-parodies --reel=still,karowa,$start > $OUT/karowa.log 2>&1
-grep -E 'still reel: (layout|second)|image [0-9]+x' $OUT/karowa.log
-grep -q 'still reel: layout OK' $OUT/karowa.log
+	--no-traffic --people=0 --crowd=0 --bikes=0 --life=0 --no-parodies --reel=still,karowa,$start > $OUT/karowa.log 2>&1
+grep -E 'still reel: (layout|second|the bay)|image [0-9]+x' $OUT/karowa.log
+grep -q 'still reel: layout OK' $OUT/karowa.log || { print "layout check failed, do not use this take"; exit 1; }
+(( $(grep -cE 'still reel: the bay at .* is free' $OUT/karowa.log) == 2 )) || { print "a parking bay is not free, do not use this take"; exit 1; }
 grep -qE 'image (1080x1920|1920x1080)' $OUT/karowa.log || { print "NOT full size, do not use this take"; exit 1; }
 n=$(ls $F | grep -c '\.png$'); print "$n frames"
 if [[ $1 == still ]]; then
