@@ -1512,10 +1512,12 @@ func _check_zones(marks, data: Dictionary) -> void:
 		var key: String = karowa_sources[at]
 		if not marks.replaces(at) or marks.keeps_lod2_roof(at) or _host_at(marks, at, {}).get("key") != key:
 			problems.append("%s: the run or shell at %s is not replaced by its model" % [key, at])
-	for at: Vector2 in [Vector2(-359.72, -1101.39), Vector2(-392.28, -1049.48),
-			Vector2(-426.47, -898.74)]:
+	for at: Vector2 in [Vector2(-359.72, -1101.39), Vector2(-392.28, -1049.48)]:
 		if marks.replaces(at):
 			problems.append("Karowa: the neighbouring LoD2 run at %s would be dropped" % at)
+	# The convent yard's long range replaces the LoD2 run centred inside it (karowa_yard.gd).
+	if not marks.replaces(Vector2(-426.47, -898.74)):
+		problems.append("karowa_yard: the LoD2 run at the long range would stay")
 	if marks.sites.any(func(s: Dictionary) -> bool: return s["key"] == "pf_b764"):
 		problems.append("bbn: the replaced photo front is still a site")
 	# Row 86: the Karowa 14/16 run and the PTH site are already covered by Row 74 above.
