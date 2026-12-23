@@ -6,7 +6,7 @@ ul. Nowy Świat 2 on the corner of Książęca, centre about (-110, 440), map bu
 
 1. The rounded corner of the street, in three facets.
 2. An arched gable with an oval window before a tall mansard block.
-3. Green letters on the roof (a parody).
+3. Green letters on the roof (SIKOR, a parody).
 
 ## 2. Massing
 
@@ -64,4 +64,4 @@ L3. Triangle budget 4000 (exception: a corner house on the hero side of the reel
 | mansard | _tk_slope | 3.9 m high | street sides | silver sheet | 1 |
 | gable | _tk_arch_gable | 7.2 m wide | Nowy Świat | plaster | 2 |
 | mansard block | _tk_hood | 6.5 x 5.6 m | behind the gable | dark sheet | 2 |
-| letters | kit_letters | 1.5 m high | roof edge | lamp | 3 |
+| letters | kit_letters | 1.9 m high | roof edge | lamp | 3 |

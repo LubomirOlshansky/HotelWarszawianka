@@ -1136,9 +1136,9 @@ func _n2_corner(edge: int) -> void:
 	for y: float in [16.2, 19.9]:
 		kit_balcony_run(0.2, width - 0.3, g + y, Rail.IRON, PAL_IRON, N2_TRIM.darkened(0.1), 0.6)
 	# The watchmaker's letters on their frame at the roof's edge.
-	_kbox(-2.6, width - 0.3, -0.62, -0.56, g + N2_EAVE + 0.55, g + N2_EAVE + 0.63, PAL_DARK_STEEL)
-	kit_face(-0.45)
-	kit_letters("SIKOREX", width * 0.5 - 1.1, g + N2_EAVE + 0.7, 1.5, Color("#0f6b3c"), M_LAMP, true)
+	_kbox(-1.6, width - 0.3, -0.16, -0.1, g + N2_EAVE + 0.55, g + N2_EAVE + 0.63, PAL_DARK_STEEL)
+	kit_face(-0.12)  # in front of the roof's slope, down to the letters' feet
+	kit_letters("SIKOR", width * 0.5 - 0.7, g + N2_EAVE + 0.7, 1.9, Color("#0f6b3c"), M_LAMP)
 	kit_face(0.0)
 
 
