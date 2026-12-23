@@ -2102,6 +2102,7 @@ const PARTS: Array[String] = [
 	"nowe_miasto",
 	"nowowiejska",
 	"old_town",
+	"sad_najwyzszy",
 	"plac",
 	"powisle",
 	"powisle2",
@@ -2132,7 +2133,6 @@ const PARTS: Array[String] = [
 	"wola",
 	"wola_offices",
 	"pepeo_tower",
-	"sad_najwyzszy",
 	"fuel",
 	"works",
 ]
