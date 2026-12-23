@@ -174,6 +174,11 @@ SITE_AREAS = [
     (-162.0, -60.0, -160.0, -58.0),  # szczygla_8 (landmarks/okolnik.gd)
     (-178.0, -52.0, -176.0, -50.0),  # kopernika_6 (landmarks/okolnik.gd)
     (-194.0, -155.0, -192.0, -153.0),  # kopernika_8 (landmarks/okolnik.gd)
+    (-384.0, 1451.0, -382.0, 1453.0),  # mokotowska_23 (landmarks/mokotowska.gd)
+    (-393.0, 1471.0, -391.0, 1473.0),  # mokotowska_21 (landmarks/mokotowska.gd)
+    (-412.0, 1496.0, -410.0, 1498.0),  # mokotowska_19 (landmarks/mokotowska.gd)
+    (-370.0, 1491.0, -368.0, 1493.0),  # mokotowska_14 (landmarks/mokotowska.gd)
+    (-377.0, 1514.0, -375.0, 1516.0),  # mokotowska_12 (landmarks/mokotowska.gd)
     (-496.0, -950.0, -486.0, -932.0),  # Karowa 20, unnamed office outline (landmarks/karowa.gd).
     (-420.0, -996.0, -412.0, -982.0),  # Karowa 14/16, unnamed apartments outline.
     (-1460.0, -775.0, -1400.0, -672.0),  # mbpr: the 86 m slab of the Mazowieckie Biuro Planowania Regionalnego (landmarks/muranow.gd)

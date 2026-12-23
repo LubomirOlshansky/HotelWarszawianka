@@ -1499,6 +1499,12 @@ func _check_zones(marks, data: Dictionary) -> void:
 		Vector2(-161.45, -59.46): "szczygla_8", Vector2(-177.0, -51.0): "kopernika_6",
 		Vector2(30.48, 29.48): "smolna_10a",
 	}
+	# Mokotowska by plac Zbawiciela (landmarks/mokotowska.gd, 2026-12-23): 19 and 12 used to wear the square's fronts.
+	okolnik.merge({
+		Vector2(-383.0, 1452.0): "mokotowska_23", Vector2(-392.5, 1472.0): "mokotowska_21",
+		Vector2(-411.0, 1497.0): "mokotowska_19", Vector2(-369.0, 1494.0): "mokotowska_14",
+		Vector2(-376.0, 1515.0): "mokotowska_12",
+	})
 	for at: Vector2 in okolnik:
 		var key: String = okolnik[at]
 		if not marks.replaces(at) or marks.keeps_lod2_roof(at) or _host_at(marks, at, {}).get("key") != key:

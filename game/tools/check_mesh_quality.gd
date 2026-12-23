@@ -147,6 +147,11 @@ const BUDGET := {
 	"okolnik_9a": 1500,  # 2026-12-22 (docs/landmarks/specs/okolnik_9a.md)
 	"szczygla_8": 1800,  # 2026-12-22 (docs/landmarks/specs/szczygla_8.md)
 	"kopernika_6": 2600,  # 2026-12-22 (docs/landmarks/specs/kopernika_6.md)
+	"mokotowska_12": 6000,  # 2026-12-23 (docs/landmarks/specs/mokotowska_12.md)
+	"mokotowska_14": 8000,  # 2026-12-23 (docs/landmarks/specs/mokotowska_14.md)
+	"mokotowska_19": 9800,  # 2026-12-23 (docs/landmarks/specs/mokotowska_19.md)
+	"mokotowska_21": 3500,  # 2026-12-23 (docs/landmarks/specs/mokotowska_21.md)
+	"mokotowska_23": 2500,  # 2026-12-23 (docs/landmarks/specs/mokotowska_23.md)
 	"kopernika_8": 4600,  # 2026-12-22 (docs/landmarks/specs/kopernika_8.md)
 	"smolna23": 4250,
 	"smolna38": 2700,

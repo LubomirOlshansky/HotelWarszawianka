@@ -1832,6 +1832,21 @@ const INFO := {
 	"kopernika_8": ["Kopernika 8/18",
 			"Sto dwadzieścia metrów balkonów, na zmianę czerwonych i kremowych.",
 			"A hundred and twenty metres of balconies, red and cream by turns."],
+	"mokotowska_23": ["Mokotowska 23",
+			"Jasna, spokojna kamienica. Balkoniki akurat na jedną pelargonię i jedną klimę.",
+			"A calm, pale house. Each balcony fits one geranium and one air conditioner."],
+	"mokotowska_21": ["Mokotowska 21",
+			"Cegła w paski, kamienne balkony i brama, która pamięta dorożki.",
+			"Striped brick, stone balconies and a gate that remembers the horse cabs."],
+	"mokotowska_19": ["Mokotowska 19",
+			"Beżowa elegancja na rogu placu Zbawiciela, ze szklanym piętrem na dachu.",
+			"Beige elegance on the corner of Plac Zbawiciela, with a glass floor on the roof."],
+	"mokotowska_14": ["Mokotowska 14",
+			"Osiem pięter pod dzikim winem. Jesienią cała ściana zmienia kolor.",
+			"Eight storeys under Virginia creeper. In autumn the whole wall turns."],
+	"mokotowska_12": ["Mokotowska 12",
+			"Szary olbrzym z wieżyczką i apteką na dole, tuż przy placu.",
+			"A grey giant with a turret, and a pharmacy downstairs, right by the square."],
 	"smolna23": ["Smolna 23",
 			"Dom z czarnymi balkonami i tarasem nad przystankiem w Alejach.",
 			"A pale apartment house with black balconies by the bus stop and lawn."],
@@ -2130,6 +2145,7 @@ const PARTS: Array[String] = [
 	"nowe_miasto",
 	"nowowiejska",
 	"okolnik",
+	"mokotowska",
 	"old_town",
 	"sad_najwyzszy",
 	"plac",
@@ -3151,6 +3167,7 @@ func _find_sites() -> void:
 	_run(&"_find_zoo_brama", [])
 	_run(&"_find_smolna_north", [])
 	_run(&"_find_okolnik", [])
+	_run(&"_find_mokotowska", [])
 	_run(&"_find_smolna23", [])
 	# The University campus's escarpment wall and furniture (2026-11-15): quiet, so here.
 	_run(&"_find_uw_kampus_quiet", [])
@@ -4606,6 +4623,16 @@ func build(surface, near := Rect2(), only := "") -> void:
 				_run(&"_build_kopernika_6", [s])
 			"kopernika_8":
 				_run(&"_build_kopernika_8", [s])
+			"mokotowska_23":
+				_run(&"_build_mokotowska_23", [s])
+			"mokotowska_21":
+				_run(&"_build_mokotowska_21", [s])
+			"mokotowska_19":
+				_run(&"_build_mokotowska_19", [s])
+			"mokotowska_14":
+				_run(&"_build_mokotowska_14", [s])
+			"mokotowska_12":
+				_run(&"_build_mokotowska_12", [s])
 			"smolna38":
 				_run(&"_build_smolna38", [s])
 			"smolna23":

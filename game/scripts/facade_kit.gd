@@ -2988,8 +2988,8 @@ func kit_oriel(u: float, y0: float, y1: float, hw: float, wall: Color, frame: Co
 
 ## A gateway (brama) at u from the pavement at y (absolute), `h` tall to its head or springing
 ## and 2 * `hw` wide: the dark passage, a surround band 0.3 wide in `trim`, and when `arched` a
-## round head on both. 4 triangles square, 12 arched.
-func kit_gateway(u: float, y: float, h: float, hw: float, trim: Color, arched := true) -> void:
+## round head on both, in `parts` straight pieces. 4 triangles square, 12 arched.
+func kit_gateway(u: float, y: float, h: float, hw: float, trim: Color, arched := true, parts := 4) -> void:
 	var f := _face
 	var dark := KIT_SHADE.lightened(0.04)
 	var w := hw + 0.3
@@ -2997,9 +2997,9 @@ func kit_gateway(u: float, y: float, h: float, hw: float, trim: Color, arched :=
 	_kquad(u - hw, u + hw, y, y + h, f + 0.055, dark)
 	if not arched:
 		return
-	for k in 4:
-		var a0 := PI * k / 4.0
-		var a1 := PI * (k + 1) / 4.0
+	for k in parts:
+		var a0 := PI * k / parts
+		var a1 := PI * (k + 1) / parts
 		_ktri(u, y + h, u + cos(a0) * w, y + h + sin(a0) * w, u + cos(a1) * w, y + h + sin(a1) * w, f + 0.03, trim)
 		_ktri(u, y + h, u + cos(a0) * hw, y + h + sin(a0) * hw, u + cos(a1) * hw, y + h + sin(a1) * hw, f + 0.055, dark)
 
