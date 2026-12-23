@@ -14,7 +14,8 @@ extends "res://scripts/activity.gd"
 ## **Raid 1.** Sirens: police.gd `raid` sends RAID_CARS patrol cars in from the roads round the
 ## plaza with a chase at koguty 2 on the player. The crowd runs, every car scatters (a glide off the
 ## plaza to the road, then racer mode away). Escape it (or let it end: the end of the shift, a
-## caution: the night goes on either way).
+## caution: the night goes on either way). A car that stands through the raid is not pulled over
+## (police.gd RAID_LEFT): the race starts with its pedals free.
 ##
 ## **The pin and the race.** A COTAM message: the next meet, by Śródmieście station
 ## (MEETS[1]). The way goes through a gate on Plac Bankowy (GATE), down Marszałkowska to Aleje
@@ -589,7 +590,7 @@ func _init() -> void:
 
 ## Wires the club from the game (activity.gd `install`; main.gd's `_build_meet` until TD-4 b3). None
 ## with --no-traffic or --meet=0. `autopilot` stays off: a test run does not answer Darek or the
-## result card (it never did). `place_car` is main.gd's hook, set after the join (it cuts the camera).
+## result card (it never did). `place_car` is main.gd's hook (it cuts the camera).
 func install(ctx: GameCtx) -> bool:
 	if ctx.traffic == null or ctx.graph == null or ctx.flags.meet_flag == "0":
 		return false
@@ -602,6 +603,7 @@ func install(ctx: GameCtx) -> bool:
 	police = ctx.police
 	sfx = ctx.sfx
 	car = ctx.car
+	place_car = ctx.place_car
 	settings = ctx.settings
 	flat_mat = ctx.ground_mat
 	origin = ctx.data.get("origin", [52.234, 21.024])

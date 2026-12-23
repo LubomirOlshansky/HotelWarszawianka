@@ -91,6 +91,7 @@ func _run() -> void:
 	var bare := {"landmarks": (data as Dictionary).get("landmarks", [])}
 	_expect(not Crowds.Landmarks.loretka_plan(bare).is_empty(), "LORETKA's terrace has no plan without the building parts (the prebuilt index)")
 	_check_bars(c, data)
+	_check_norblin(c)
 	_check_kladka(c, data)
 	_check_door(c, dlg)
 	var weather := Weather.new()
@@ -478,6 +479,20 @@ func _check_sites(c: Crowds) -> void:
 		_expect(ln.size() > 2 and ((ln[ln.size() - 1] - ln[0]).normalized().dot(-Landmarks.WK_LODY_ALONG) > 0.99), "SYRENKA: the line runs along the front")
 	for id in ["lusterko", "smola", "jasna_0", "lombard", "milosc_hipoteczna", "schodki_kopernik", "plan_c", "level_26", Crowds.ROOF_DOOR_ID]:
 		_expect(c.by_id.has(id), "no crowd at %s" % id)
+	# The footways by place (2026-12-22): what the plain walk over the whole city's finds within a
+	# group's reach of a site, `_foot_near` has too.
+	var near_all := 0
+	for k in range(0, c.sites.size(), 8):
+		var at: Vector2 = c.sites[k]["at"]
+		var near := c._foot_near(at, 36.0)
+		for i in c._foot.size():
+			var pts: PackedVector2Array = c._foot[i]["pts"]
+			for j in pts.size() - 1:
+				if Geometry2D.get_closest_point_to_segment(at, pts[j], pts[j + 1]).distance_to(at) < 36.0:
+					near_all += 1
+					_expect(near.has(i), "%s: footway %d in reach is not found by place" % [c.sites[k]["id"], i])
+					break
+	_expect(near_all > 100, "only %d footways near the sites" % near_all)
 	for s in c.sites:
 		if s["kind"] != "queue":
 			continue
@@ -502,6 +517,26 @@ func _check_sites(c: Crowds) -> void:
 # 5. -------------------------------------------------------------------------------------------
 
 # 11. -------------------------------------------------------------------------------------------
+
+## Fabryka Norblina's gardens (norblin_life.gd, F 2026-12-22): every one has guests on the plan's own
+## seats, staff who stand, and nobody shares a place with another.
+func _check_norblin(c: Crowds) -> void:
+	var total := 0
+	for id: String in Crowds.NorblinLife.VENUES:
+		_expect(c.by_id.has(id), "norblin: no site %s" % id)
+		if not c.by_id.has(id):
+			continue
+		var s: Dictionary = c.sites[c.by_id[id]]
+		var slots: Array = s["slots"]
+		_expect(int(s["max"]) >= 8 and int(s["max"]) <= slots.size(), "norblin %s: max %d of %d places" % [id, s["max"], slots.size()])
+		_expect(int(s["staff_n"]) >= 1 and int(s["staff_n"]) <= 2, "norblin %s: staff %d" % [id, s["staff_n"]])
+		for i in slots.size():
+			for j in i:
+				var gap := (slots[i]["p"] as Vector2).distance_to(slots[j]["p"])
+				_expect(gap > 0.4, "norblin %s: two guests %.2f m apart" % [id, gap])
+		total += int(s["max"])
+	_expect(total <= 200, "norblin: %d guests at the peak (want at most 200)" % total)
+
 
 ## Phase D (2026-11-19, F: "the terraces and barges are empty"): the boulevard bars' guests, kind `bar`
 ## (river.gd `bulwar_bar_plans`): twelve sites with plans on the full map and on the prebuilt index's data, the

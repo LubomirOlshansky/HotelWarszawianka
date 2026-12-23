@@ -18,6 +18,10 @@ const LIT_SIGN := Models.LIT_SIGN
 const BLINK := Models.BLINK
 ## Loop couriers: the waiting courier's shape in pedzik_rider's morph family (INSTANCE_CUSTOM.a).
 const PEDZIK_STANDING := 1.0
+## Bikes phase B: a bumped courier's shapes (city_life.gd `pedzik_bump_pose`): stepping down off his
+## tipping bike, then crouched by it lying on the road, both hands at his bag's straps.
+const PEDZIK_DISMOUNT := 2.0
+const PEDZIK_BAG := 3.0
 
 
 static func _begin() -> SurfaceTool:
@@ -33,20 +37,14 @@ static func box(st: SurfaceTool, centre: Vector3, size: Vector3, colour: Color, 
 ## A box turned by `basis` (unit axes) about its centre.
 static func obox(st: SurfaceTool, centre: Vector3, basis: Basis, size: Vector3, colour: Color, part := FIXED) -> void:
 	var h := size * 0.5
+	st.set_color(colour)
+	st.set_uv(Vector2(part, 0.0))
 	for axis in 3:
 		for sgn in [-1.0, 1.0]:
 			var n: Vector3 = basis[axis] * sgn
 			var u: Vector3 = basis[(axis + 1) % 3] * h[(axis + 1) % 3]
 			var v: Vector3 = basis[(axis + 2) % 3] * h[(axis + 2) % 3]
-			var c: Vector3 = centre + n * h[axis]
-			var q := [c - u - v, c + u - v, c + u + v, c - u + v]
-			if ((q[1] as Vector3) - q[0]).cross((q[2] as Vector3) - q[0]).dot(n) > 0.0:
-				q = [q[0], q[3], q[2], q[1]]
-			for k in [0, 1, 2, 0, 2, 3]:
-				st.set_color(colour)
-				st.set_normal(n)
-				st.set_uv(Vector2(part, 0.0))
-				st.add_vertex(q[k])
+			Models.box_face(st, centre + n * h[axis], u, v, n)
 
 
 ## A box from a to b (its long axis), `w` wide and `t` thick; `side` sets which
@@ -59,57 +57,6 @@ static func beam(st: SurfaceTool, a: Vector3, b: Vector3, w: float, t: float, co
 		x = Vector3.RIGHT
 	var y := z.cross(x).normalized()
 	obox(st, (a + b) * 0.5, Basis(x, y, z), Vector3(w, t, along.length()), colour, part)
-
-
-# --- the kebab stand ----------------------------------------------------------------
-
-## A kiosk about 3 m wide: cream walls with a red band, a lit serving hatch with a
-## striped awning, and a dark board on the roof with KEBAB in pixel letters (front
-## and back), framed by a neon tube. A tall table stands in front.
-static func kebab_stand() -> ArrayMesh:
-	var st := _begin()
-	var cream := Color("#efe4cc")
-	var red := Color("#c8282a")
-	var dark := Color("#2b2730")
-	box(st, Vector3(0, 1.2, 0), Vector3(3.0, 2.4, 2.0), cream)
-	box(st, Vector3(0, 0.18, 0), Vector3(3.04, 0.36, 2.04), red)
-	box(st, Vector3(0, 2.32, 0), Vector3(3.08, 0.2, 2.08), red)
-	box(st, Vector3(0, 2.48, 0), Vector3(3.2, 0.12, 2.2), Color("#5d5a57"))
-	# The hatch: warm light from inside at night, a counter under it.
-	box(st, Vector3(0, 1.45, -1.0), Vector3(2.1, 0.9, 0.06), Color("#f3cf8a"), LIT_WINDOW)
-	box(st, Vector3(-0.55, 1.4, -1.02), Vector3(0.22, 0.75, 0.04), Color("#8a4a24"))  # the spit inside
-	box(st, Vector3(0, 0.98, -1.18), Vector3(2.5, 0.08, 0.38), Color("#9aa0a6"))
-	# Awning: red and white stripes.
-	for k in 8:
-		var x := -1.4 + k * 0.4
-		box(st, Vector3(x, 2.08, -1.42), Vector3(0.4, 0.07, 0.9), red if k % 2 == 0 else Color("#f7f2e8"))
-	box(st, Vector3(0, 1.98, -1.86), Vector3(3.2, 0.16, 0.04), red)
-	# Roof board on two posts, KEBAB on both faces, a pink neon frame.
-	for x in [-1.1, 1.1]:
-		box(st, Vector3(x, 2.85, 0), Vector3(0.1, 0.6, 0.1), dark)
-	var w := 5.2
-	var h := 1.55
-	var y0 := 3.15
-	box(st, Vector3(0, y0 + h * 0.5, 0), Vector3(w, h, 0.2), dark)
-	var pink := Color("#ff4fb8")
-	for z in [-0.12, 0.12]:
-		box(st, Vector3(0, y0 + 0.04, z), Vector3(w, 0.07, 0.03), pink, LIT_SIGN)
-		box(st, Vector3(0, y0 + h - 0.04, z), Vector3(w, 0.07, 0.03), pink, LIT_SIGN)
-		for x in [-w * 0.5 + 0.04, w * 0.5 - 0.04]:
-			box(st, Vector3(x, y0 + h * 0.5, z), Vector3(0.07, h, 0.03), pink, LIT_SIGN)
-	var px := 0.15
-	var word := "KEBAB"
-	var tw := PixelFont.width(word) * px
-	var top := y0 + h * 0.5 + (PixelFont.BODY + 3.5) * px
-	var gold := Color("#ffd23f")
-	# Seen from the front (-Z) the text runs towards -X; from the back, towards +X.
-	PixelFont.add_quads(st, word, Vector3(tw * 0.5, top, -0.11), Vector3.LEFT, Vector3.DOWN, px, gold, LIT_SIGN)
-	PixelFont.add_quads(st, word, Vector3(-tw * 0.5, top, 0.11), Vector3.RIGHT, Vector3.DOWN, px, gold, LIT_SIGN)
-	# A tall table out front.
-	box(st, Vector3(1.0, 0.55, -2.5), Vector3(0.1, 1.1, 0.1), Color("#5d5a57"))
-	box(st, Vector3(1.0, 1.12, -2.5), Vector3(0.7, 0.06, 0.7), Color("#d9d4c8"))
-	box(st, Vector3(1.0, 0.03, -2.5), Vector3(0.5, 0.06, 0.5), Color("#5d5a57"))
-	return st.commit()
 
 
 # --- the palm -------------------------------------------------------------------------
@@ -853,6 +800,9 @@ static func add_metro_entrance(st: SurfaceTool, xf: Transform3D, form := "canopy
 	if form == "escalator_pit":
 		_metro_escalator_pit(st, xf)
 		return
+	if form.begins_with("shard"):
+		_metro_shard(st, xf, -1.0 if form == "shard_b" else 1.0, shard_half_width(form))
+		return
 	if form == "post":
 		# Only the red M post: the stair and the glass belong to a landmark site (Metro Centrum's big
 		# pavilion by the Palace's park, landmarks/centre.gd `_glass_pavilion`).
@@ -1357,6 +1307,75 @@ static func _metro_crystal(st: SurfaceTool, xf: Transform3D, form: String) -> vo
 	_xbeam(st, xf, tr, bl, 0.07, 0.07, frame)
 
 
+## Half the width of a `shard` entrance's glass; its plinth stands 0.18 m further out.
+static func shard_half_width(form: String) -> float:
+	return 1.4 if form == "shard_slim" else 2.45
+
+
+## Metro Dworzec Wilenski's entrances (3D Tiles view and Mapillary photos, 2026-12-22): a long folded
+## shard of deep blue glass over the stair. Two wings rise from a pale steel spine down the middle to
+## uneven points over the mouth, which leans out; the glass sinks towards the deep end and finishes in
+## a low glass box, all on a pale stone plinth. `hand` 1 or -1 says which wing is the taller one.
+## 10 m long, 5 m wide, 5.6 m at the tip. Local frame as add_metro_entrance's (open front -z).
+## ~150 triangles.
+static func _metro_shard(st: SurfaceTool, xf: Transform3D, hand: float, hw: float) -> void:
+	# The sides glow blue at night (LIT_SIGN keeps its colour; LIT_WINDOW would turn them cream).
+	var glass := Color("#12417e")
+	var light := Color("#1e5a98")
+	var deep := Color("#0f3666")
+	var steel := Color("#22303f")
+	var stone := Color("#cfc7b8")
+	var z0 := -4.6
+	var z1 := 2.7
+	var z2 := 5.0
+	var foot := 0.5
+	var lean := 1.0
+	var x_hi := hw * hand
+	# The dark way down with its first treads, and the plinth round it.
+	_xbox(st, xf, Vector3(0, 0.03, 0.0), Vector3(2.0 * hw, 0.03, z1 - z0), Color("#1d1f24"))
+	for i in 7:
+		_xbox(st, xf, Vector3(0, 0.05, z0 + 0.3 + i * 0.5), Vector3(2.0 * hw - 0.3, 0.02, 0.24),
+				Color("#a8a49b").lerp(Color("#2a2c31"), float(i) / 6.0))
+	for x: float in [-hw, hw]:
+		_xbox(st, xf, Vector3(x, foot * 0.5, (z0 + z2) * 0.5), Vector3(0.36, foot, z2 - z0), stone)
+	_xbox(st, xf, Vector3(0, foot * 0.5, z2), Vector3(2.0 * hw + 0.36, foot, 0.36), stone)
+	# The roof's edges: the taller wing, the spine and the lower wing, at the mouth and at the back.
+	var hi0 := Vector3(x_hi, 5.6, z0 - lean)
+	var lo0 := Vector3(-x_hi, 4.7, z0 - lean * 0.4)
+	var sp0 := Vector3(0.0, 3.7, z0 + 0.3)
+	var hi1 := Vector3(x_hi, 3.5, z1)
+	var lo1 := Vector3(-x_hi, 3.9, z1)
+	var sp1 := Vector3(0.0, 2.8, z1)
+	_xpane(st, xf, hi0, sp0, sp1, hi1, light)
+	_xpane(st, xf, lo0, sp0, sp1, lo1, glass, LIT_SIGN)
+	# The sides and the back wall behind the low box.
+	_xpane(st, xf, Vector3(x_hi, foot, z0), hi0, hi1, Vector3(x_hi, foot, z1), glass, LIT_SIGN)
+	_xpane(st, xf, Vector3(-x_hi, foot, z0), lo0, lo1, Vector3(-x_hi, foot, z1), deep)
+	_xpane(st, xf, Vector3(x_hi, foot, z1), hi1, sp1, Vector3(0, foot, z1), deep)
+	_xpane(st, xf, Vector3(-x_hi, foot, z1), lo1, sp1, Vector3(0, foot, z1), deep)
+	# The low box over the deep end.
+	var lid := 2.45
+	_xpane(st, xf, Vector3(-hw, lid, z1), Vector3(hw, lid, z1), Vector3(hw, lid - 0.25, z2), Vector3(-hw, lid - 0.25, z2), light)
+	_xpane(st, xf, Vector3(-hw, foot, z2), Vector3(hw, foot, z2), Vector3(hw, lid - 0.25, z2), Vector3(-hw, lid - 0.25, z2), glass, LIT_SIGN)
+	for x: float in [-hw, hw]:
+		_xpane(st, xf, Vector3(x, foot, z1), Vector3(x, lid, z1), Vector3(x, lid - 0.25, z2), Vector3(x, foot, z2), glass, LIT_SIGN)
+	# The steel: the pale spine, the dark edges and the ribs across each wing.
+	_xbeam(st, xf, sp0, sp1, 0.2, 0.16, Color("#d5dde4"))
+	_xbeam(st, xf, hi0, hi1, 0.12, 0.12, steel)
+	_xbeam(st, xf, lo0, lo1, 0.12, 0.12, steel)
+	_xbeam(st, xf, hi0, sp0, 0.14, 0.14, steel)
+	_xbeam(st, xf, lo0, sp0, 0.14, 0.14, steel)
+	_xbeam(st, xf, Vector3(x_hi, foot, z0), hi0, 0.14, 0.14, steel)
+	_xbeam(st, xf, Vector3(-x_hi, foot, z0), lo0, 0.14, 0.14, steel)
+	var up := Vector3(0, 0.05, 0)
+	for k: float in [0.33, 0.67]:
+		_xbeam(st, xf, sp0.lerp(sp1, k) + up, hi0.lerp(hi1, k) + up, 0.07, 0.07, steel)
+		_xbeam(st, xf, sp0.lerp(sp1, k) + up, lo0.lerp(lo1, k) + up, 0.07, 0.07, steel)
+	# The metro's round sign over the way in, lit at night.
+	_xbox(st, xf, Vector3(0, 3.15, z0 + 0.1), Vector3(0.9, 0.9, 0.1), Color("#f0c022"), LIT_SIGN)
+	_metro_m(st, xf, Vector3(0, 3.15, z0 + 0.03), 0.06, [-1.0], 0.04, Color("#c8202a"))
+
+
 ## Metro Nowy Swiat-Uniwersytet's entrances (street photos, Mapillary CC BY-SA, 2026-11-07): a
 ## plain glass box on the pavement, violet-blue glass between slim steel mullions under a flat
 ## roof with a deep fascia, open at the front over the stairs. 2.7 m high. Local frame as
@@ -1407,36 +1426,63 @@ static func _metro_m(st: SurfaceTool, xf: Transform3D, c: Vector3, px: float, si
 ## sides in vertex-coloured pixels. No sun shadow (small_casters' rule: its own MultiMesh).
 ## Loop couriers: a two-shape family (actor.gdshader's morph, INSTANCE_CUSTOM.a): shape 0 riding,
 ## shape 1 (`PEDZIK_STANDING`) the courier waiting at a kebab stand, standing on the bike's right
-## (+x) with his legs straight and his arms down, the bike parked beside him. A MeshInstance3D (the
-## courier race's rider) draws shape 0.
+## (+x) with his legs straight and his arms down, the bike parked beside him; shapes 2 and 3 his bump
+## (PEDZIK_DISMOUNT, PEDZIK_BAG). A MeshInstance3D (the courier race's rider) draws shape 0.
 static func pedzik_rider() -> ArrayMesh:
-	return Models.family([_pedzik_pose(false), _pedzik_pose(true)])
+	return Models.family([_pedzik_pose(0), _pedzik_pose(1), _pedzik_pose(2), _pedzik_pose(3)])
 
 
-## One of pedzik_rider's shapes: the same parts in the same order (the family's rule), riding or
-## standing beside the bike.
-static func _pedzik_pose(standing: bool) -> Models.Shape:
+## One of pedzik_rider's shapes: the same parts in the same order (the family's rule): 0 riding, 1
+## standing beside the bike, 2 stepping down off it as it tips 40 degrees away (his hips 0.38 m out,
+## one foot down, the other knee still up by the saddle), 3 crouched (hips at 0.65 m) by it lying
+## nearly flat, leaning in, both hands up at his bag's straps. The bike turns about its tyres' contact
+## line, the courier's upper body about his hips; backpack, band and marks go with the torso.
+static func _pedzik_pose(pose: int) -> Models.Shape:
+	var standing := pose == 1
 	var sh := Models.Shape.new()
 	var dark := Models.fin(Color("#3a3b3f"))
 	var magenta := Models.fin(Color("#c23a7e"))
 	var cream := Models.fin(Color("#fbf7ee"))
 	var legs := Models.fin(Color("#2d3442"))
+	# The bike tips away from him (to -x) about its tyres' contact line; lying, lifted off the road
+	# by the tyre's half width.
+	if pose == 2:
+		sh.xform = Transform3D(Basis(Vector3.BACK, 0.7), Vector3.ZERO)
+	elif pose == 3:
+		sh.xform = Transform3D(Basis(Vector3.BACK, 1.33), Vector3(0.0, 0.03, 0.0))
 	for z in [-0.52, 0.52]:
 		sh.box(Vector3(0, 0.33, z), Vector3(0.05, 0.64, 0.64), Models.fin(Models.TYRE))
 	sh.box(Vector3(0, 0.62, 0), Vector3(0.05, 0.06, 0.98), dark)
 	sh.box(Vector3(0, 1.0, -0.46), Vector3(0.5, 0.04, 0.04), dark)
 	sh.box(Vector3(0, 0.88, 0.25), Vector3(0.12, 0.05, 0.2), dark)
-	# The rider: on the saddle, or a step to the bike's right, standing.
+	# The rider: on the saddle, a step to the bike's right standing, stepping off, or crouched.
+	sh.xform = Transform3D.IDENTITY
 	if standing:
 		sh.xform = Transform3D(Basis.IDENTITY, Vector3(0.62, 0.0, 0.12))
+	elif pose == 2:
+		sh.xform = Transform3D(Basis.IDENTITY, Vector3(0.38, 0.0, 0.05))
+	elif pose == 3:
+		sh.xform = Transform3D(Basis.IDENTITY, Vector3(0.45, 0.0, 0.1))
 	for x in [-0.1, 0.1]:
-		if standing:
+		if standing or (pose == 2 and x > 0.0):
 			sh.box(Vector3(x, 0.47, 0.0), Vector3(0.14, 0.94, 0.16), legs, true)
+		elif pose == 2:
+			sh.box(Vector3(x, 0.82, -0.12), Vector3(0.14, 0.5, 0.16), legs, true)
+		elif pose == 3:
+			sh.box(Vector3(x, 0.3, -0.1), Vector3(0.14, 0.6, 0.32), legs, true)
 		else:
 			sh.box(Vector3(x, 0.62, 0.0), Vector3(0.14, 0.56, 0.16), legs, true)
+	# The upper body: as standing, lowered onto his hips and leant about them.
+	if pose >= 2:
+		var hip := Vector3(0.0, 0.94, 0.0)
+		var lean := Basis(Vector3.BACK, -0.14) if pose == 2 else Basis(Vector3.RIGHT, -0.3)
+		var drop := 0.0 if pose == 2 else 0.65 - 0.94
+		sh.xform = sh.xform * Transform3D(Basis.IDENTITY, hip + Vector3(0.0, drop, 0.0)) * Transform3D(lean, Vector3.ZERO) * Transform3D(Basis.IDENTITY, -hip)
 	sh.box(Vector3(0, 1.22, 0.1), Vector3(0.42, 0.55, 0.26), magenta)
 	if standing:
 		sh.box(Vector3(0, 1.12, 0.08), Vector3(0.52, 0.44, 0.12), magenta, true)
+	elif pose == 3:
+		sh.box(Vector3(0, 1.3, -0.08), Vector3(0.52, 0.3, 0.14), magenta, true)
 	else:
 		sh.box(Vector3(0, 1.1, -0.2), Vector3(0.52, 0.1, 0.42), magenta, true)
 	sh.box(Vector3(0, 1.62, 0.02), Vector3(0.24, 0.24, 0.24), Models.fin(Color("#e2b48c")))
@@ -1459,24 +1505,6 @@ static func _pedzik_pose(standing: bool) -> Models.Shape:
 ## A one-sided quad on a Shape, facing `n` (`u`, `v` its half sides).
 static func _shape_face(sh: Models.Shape, c: Vector3, u: Vector3, v: Vector3, n: Vector3, f: Array) -> void:
 	sh.quad(c - u - v, c + u - v, c + u + v, c - u + v, f, n)
-
-
-## A kebab stand with its name on a smaller board under KEBAB (parodies.md 6.1: U ZDZICHA at
-## Hala Mirowska, NA CIENKIM on Plac Zbawiciela), facing -z like kebab_stand().
-static func named_kebab_stand(name: String) -> ArrayMesh:
-	var st := _begin()
-	var base := kebab_stand()
-	st.append_from(base, 0, Transform3D.IDENTITY)
-	var px := 0.045
-	var w := PixelFont.width(name) * px
-	var bw := w + 0.3
-	var y := 2.85
-	box(st, Vector3(0, y, 0), Vector3(bw, 0.56, 0.14), Color("#2b2730"))
-	var gold := Color("#ffd23f")
-	var top := y + (PixelFont.BODY + 3.5) * px
-	PixelFont.add_quads(st, name, Vector3(w * 0.5, top, -0.075), Vector3.LEFT, Vector3.DOWN, px, gold, LIT_SIGN)
-	PixelFont.add_quads(st, name, Vector3(-w * 0.5, top, 0.075), Vector3.RIGHT, Vector3.DOWN, px, gold, LIT_SIGN)
-	return st.commit()
 
 
 # --- the first scene's street (first-scene.md items 4 and 5) -------------------------------------
@@ -1800,6 +1828,25 @@ static func add_ticket_machine(st: SurfaceTool, xf: Transform3D) -> void:
 	var tw := PixelFont.width(word) * px
 	PixelFont.add_quads(st, word, xf * Vector3(tw * 0.5, 1.62 + (PixelFont.BODY + 3.5) * px * 0.5, -0.26),
 			xf.basis.orthonormalized() * Vector3.LEFT, Vector3.DOWN, px, Color("#2b2f36"), LIT_SIGN)
+
+
+## A car park's sign (D-18): a blue square with a white P on a 2.4 m grey pole, the plate towards -z.
+## ~60 triangles.
+static func add_parking_sign(st: SurfaceTool, xf: Transform3D) -> void:
+	_xbox(st, xf, Vector3(0, 1.2, 0), Vector3(0.07, 2.4, 0.07), Color("#7c8087"))
+	_xbox(st, xf, Vector3(0, 2.3, -0.05), Vector3(0.72, 0.72, 0.03), Color("#f2f2ee"))
+	_xbox(st, xf, Vector3(0, 2.3, -0.075), Vector3(0.64, 0.64, 0.03), Color("#1f5fae"))
+	var px := 0.07
+	PixelFont.add_quads(st, "P", xf * Vector3(PixelFont.width("P") * px * 0.5, 2.3 + (PixelFont.BODY + 3.5) * px * 0.5, -0.1),
+			xf.basis.orthonormalized() * Vector3.LEFT, Vector3.DOWN, px, Color("#f2f2ee"), FIXED)
+
+
+## A parking meter (parkomat): a dark 1.5 m post box with a lit screen and a blue P band, front to
+## -z. ~50 triangles.
+static func add_parking_meter(st: SurfaceTool, xf: Transform3D) -> void:
+	_xbox(st, xf, Vector3(0, 0.75, 0), Vector3(0.34, 1.5, 0.26), Color("#3a3e44"))
+	_xbox(st, xf, Vector3(0, 1.2, -0.14), Vector3(0.22, 0.22, 0.03), Color("#8fd6ff"), LIT_WINDOW)
+	_xbox(st, xf, Vector3(0, 1.6, 0), Vector3(0.38, 0.22, 0.3), Color("#1f5fae"))
 
 
 ## An ice-cream cart (LODY, ice cream): a white box on two wheels with a striped awning on two

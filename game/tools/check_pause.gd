@@ -171,6 +171,9 @@ func _scripts() -> void:
 		var lets := main.count("_pause.release(PauseReasons.%s)" % reason)
 		_ok(holds == 1 and lets == 1, "main.gd holds %s %d times and lets it go %d times (one each)" % [reason, holds, lets])
 	_ok(main.count("_pause = PauseReasons.new(get_tree())") == 1, "main.gd does not make its one `_pause` on its tree")
+	# The tree's own signal reaches main.gd once more after a reload took it out of the tree (played 2026-12-22).
+	_ok(main.get_slice("\nfunc _paused_frame()", 1).get_slice("\nfunc ", 0).contains("if not is_inside_tree() or not get_tree()"),
+			"main.gd _paused_frame asks its tree before it knows it is in one: NEW GAME's reload ends in a script error")
 	# The loading bar: held before the city is built, let go after.
 	var ready := _body(main, "func _ready() -> void:")
 	var hold_at := ready.find("_pause.hold(PauseReasons.LOAD)")
@@ -178,7 +181,7 @@ func _scripts() -> void:
 	var free_at := ready.find("_pause.release(PauseReasons.LOAD)")
 	_ok(hold_at >= 0 and build_at > hold_at and free_at > build_at, "_ready: the loading bar's hold, the build and the release are not in that order (%d, %d, %d)" % [hold_at, build_at, free_at])
 	# A new game: everything let go, then the scene reloads.
-	var again := _body(main, "func _on_new_game() -> void:")
+	var again := _body(main, "func _on_new_game(back := false) -> void:")
 	var all_at := again.find("_pause.release_all()")
 	var reload_at := again.find("reload_current_scene")
 	_ok(all_at >= 0 and reload_at > all_at and main.count("_pause.release_all()") == 1, "_on_new_game does not let go of every reason before the scene reloads")
@@ -717,6 +720,21 @@ func _play() -> void:
 	var model: Variant = PauseMenu.model_of(_game)
 	_ok(model is Dictionary and (model as Dictionary).has("chapter") and int((model as Dictionary)["lines"][1]) > 0,
 			"B7c the pause screen's model is empty or lacks the chapter: %s" % [model])
+	# B7d: the map names the next step in the driving screen's words. Asked with the map already up, a call that
+	# works read "Unavailable to call right now" (play-test 2026-12-22).
+	var phone: RefCounted = _game.get("phone")
+	var intro: Dictionary = _game.get("wallet").intro
+	var kept := intro.duplicate(true)
+	intro["tajny"] = 3  # the first chapter done: a friend's call is next
+	var road: Dictionary = phone.next_step()
+	_game.call("_open_full_map")
+	var on_map: Dictionary = hud.full_map.next_step
+	_ok(road.get("kind") == "story" and road.get("ready") == true, "B7d setup: no call is ready on the road: %s" % [road])
+	_ok(on_map.get("line") == road.get("line") and on_map.get("ready") == road.get("ready"), "B7d the map says %s, the road %s" % [on_map.get("line"), road.get("line")])
+	hud.full_map.close()
+	await _frames(4)
+	intro.clear()
+	intro.merge(kept)
 	# B7: direct help must work before Settings has ever been opened. Tapped on a phone-sized window:
 	# the headless run's 64 px window has no room for the five 44 pt rows, so the tap would miss.
 	var small := root.size

@@ -123,6 +123,21 @@ const TRAFFIC := [
 		# never a random bus (share 0): road_life.gd sends one on a call (traffic.gd add_fire_engine).
 		{"name": "fire engine", "share": 0.0, "size": Vector3(2.5, 3.4, 8.4), "paint": ["#ffffff"]},
 	],
+	# POLICE draws police_mesh() (its own shapes, police.md section 9).
+	[],
+	# BIKE (F 2026-12-20, bike_riders.gd: the meshes and the crash): mopeds and motorbikes in the
+	# lanes, each with its character: `top` its top speed (km/h; 0: the road's), `pace` the range of
+	# its share of the road's speed, `pull` its pull away (traffic.gd accel_factor).
+	[
+		{"name": "skuter", "share": 0.35, "size": Vector3(0.75, 1.75, 1.85), "top": 45.0, "pace": Vector2(0.9, 1.0), "pull": 0.85,
+			"paint": ["#a8d8c8", "#efe6cf", "#1d1e21", "#7a2f3a", "#f2f2ee", "#c9c25a", "#8c9096"]},
+		{"name": "dostawa", "share": 0.3, "size": Vector3(0.75, 1.75, 1.95), "top": 55.0, "pace": Vector2(1.05, 1.15), "pull": 1.2,
+			"paint": ["#1d1e21", "#f2f2ee", "#6f7378"]},
+		{"name": "scigacz", "share": 0.2, "size": Vector3(0.8, 1.55, 2.1), "top": 0.0, "pace": Vector2(1.2, 1.35), "pull": 2.2,
+			"paint": ["#a6e22e", "#f2f2ee", "#1a1a1d", "#e8f03a", "#7b3fd1", "#16a39a"]},
+		{"name": "chopper", "share": 0.15, "size": Vector3(0.95, 1.7, 2.45), "top": 0.0, "pace": Vector2(0.95, 1.05), "pull": 1.3,
+			"paint": ["#1a1a1d", "#efe6cf", "#2f3d33", "#5b4f63", "#c3c8ce"]},
+	],
 ]
 ## Loop 2c: the parked cars' paints (map_builder.gd picks one by the bake's index): traffic's
 ## old palette, the red one already slate as in traffic (the look loop).
@@ -409,6 +424,8 @@ static func material() -> ShaderMaterial:
 ## An axis-aligned box with outward faces. `leg` marks pedestrian legs (+1 / -1).
 static func box(st: SurfaceTool, centre: Vector3, size: Vector3, colour: Color, part := FIXED, leg := 0.0) -> void:
 	var h := size * 0.5
+	st.set_color(colour)
+	st.set_uv(Vector2(part, leg))
 	for axis in 3:
 		for sgn in [-1.0, 1.0]:
 			var n := Vector3.ZERO
@@ -417,16 +434,29 @@ static func box(st: SurfaceTool, centre: Vector3, size: Vector3, colour: Color, 
 			u[(axis + 1) % 3] = h[(axis + 1) % 3]
 			var v := Vector3.ZERO
 			v[(axis + 2) % 3] = h[(axis + 2) % 3]
-			var c := centre + n * h[axis]
-			var q := [c - u - v, c + u - v, c + u + v, c - u + v]
-			# Godot's front faces are clockwise: (b - a) x (c - a) points away from the viewer.
-			if (q[1] - q[0]).cross(q[2] - q[0]).dot(n) > 0.0:
-				q = [q[0], q[3], q[2], q[1]]
-			for k in [0, 1, 2, 0, 2, 3]:
-				st.set_color(colour)
-				st.set_normal(n)
-				st.set_uv(Vector2(part, leg))
-				st.add_vertex(q[k])
+			box_face(st, centre + n * h[axis], u, v, n)
+
+
+## A box's side: the rectangle of half axes `u` and `v` round `c`, seen from where `n` points. The
+## colour and UV are what the tool holds: tens of thousands of boxes are poured at a launch, so
+## they are set once a box and not once a corner (2026-12-22).
+static func box_face(st: SurfaceTool, c: Vector3, u: Vector3, v: Vector3, n: Vector3) -> void:
+	var q0 := c - u - v
+	var q1 := c + u - v
+	var q2 := c + u + v
+	var q3 := c - u + v
+	st.set_normal(n)
+	# Godot's front faces are clockwise: (b - a) x (c - a) points away from the viewer.
+	if (q1 - q0).cross(q2 - q0).dot(n) > 0.0:
+		var t := q1
+		q1 = q3
+		q3 = t
+	st.add_vertex(q0)
+	st.add_vertex(q1)
+	st.add_vertex(q2)
+	st.add_vertex(q0)
+	st.add_vertex(q2)
+	st.add_vertex(q3)
 
 
 ## The triangles of one surface's arrays (indexed or not).
@@ -1493,6 +1523,9 @@ const RICH_BODIES := {"player_bolonez": Bolonez, "player": StripedHatch,
 ## Whether road cars take their rich body: main.gd `_set_quality` sets it from the quality (High and
 ## up). Kept here, not read from tiers.gd, so the city bake never depends on the quality tables.
 static var rich_road := true
+## --film-car (dev_flags.gd): the Bolonez wears film_car.gd's close-up body, for videos only. Nothing
+## in the game sets it.
+static var film_body := false
 ## Rich bodies already built (see player_meshes); a few paints and looks, cleared when full.
 static var _rich_cache: Dictionary = {}
 const RICH_CACHE_MAX := 8
@@ -1980,6 +2013,58 @@ static func rain_sync(twin: MultiMeshInstance3D, src: MultiMeshInstance3D, raini
 	twin.multimesh.custom_aabb = src.multimesh.custom_aabb
 	if twin.visible != on:
 		twin.visible = on
+
+
+## The pedestrian figure as one table (person_mesh's boxes): name, centre, size, colour, part, leg mark
+## (actor.gdshader swings marked legs), the joint it turns about, and whether the upper body carries it.
+## person_shape() poses it; walker_family() makes the walkers' dive poses from it, so a change of the
+## figure here changes every pose with it (shared with the livelier-places thread's people pilot).
+const PERSON := [
+	["leg_l", Vector3(-0.11, 0.43, 0), Vector3(0.17, 0.86, 0.22), Color.WHITE, TROUSERS, -1.0, Vector3(-0.11, 0.86, 0), false],
+	["leg_r", Vector3(0.11, 0.43, 0), Vector3(0.17, 0.86, 0.22), Color.WHITE, TROUSERS, 1.0, Vector3(0.11, 0.86, 0), false],
+	["torso", Vector3(0, 1.15, 0), Vector3(0.46, 0.62, 0.28), Color.WHITE, PAINT, 0.0, Vector3(0, 0.86, 0), true],
+	["arm_l", Vector3(-0.29, 1.12, 0), Vector3(0.12, 0.56, 0.16), Color.WHITE, PAINT, 0.0, Vector3(-0.29, 1.4, 0), true],
+	["arm_r", Vector3(0.29, 1.12, 0), Vector3(0.12, 0.56, 0.16), Color.WHITE, PAINT, 0.0, Vector3(0.29, 1.4, 0), true],
+	["head", Vector3(0, 1.58, 0), Vector3(0.26, 0.26, 0.26), Color("#e2b48c"), FIXED, 0.0, Vector3(0, 1.46, 0), true],
+	["hair", Vector3(0, 1.72, 0.02), Vector3(0.28, 0.08, 0.3), Color("#4a3426"), FIXED, 0.0, Vector3(0, 1.46, 0), true],
+]
+## Hip height (the upper body turns about it).
+const PERSON_HIP := Vector3(0, 0.86, 0)
+## The walkers' dive poses (Astra 6.3 reactions plan 2.2, Opus review: discrete poses, no shader
+## blend): per part [x, y, z] degrees about its joint; "upper" leans the whole upper body about the
+## hip, "drop" lowers the whole figure (m). Feet stay the origin for an upright figure.
+const PERSON_LEAP := {"leg_r": Vector3(80, 0, 0), "leg_l": Vector3(-40, 0, 0), "arm_l": Vector3(40, 0, -115),
+		"arm_r": Vector3(55, 0, 100), "upper": Vector3(-25, 0, 0)}
+const PERSON_CATCH := {"leg_l": Vector3(84, 0, 6), "leg_r": Vector3(70, 0, -8), "arm_l": Vector3(-55, 0, -12),
+		"arm_r": Vector3(105, 0, 25), "upper": Vector3(8, 0, 0), "drop": 0.68}
+
+
+## The figure (PERSON) in `pose` (see PERSON_LEAP) as a Shape.
+static func person_shape(pose := {}) -> Shape:
+	var s := Shape.new()
+	var drop := Transform3D(Basis.IDENTITY, Vector3(0, -float(pose.get("drop", 0.0)), 0))
+	var upper := _about(PERSON_HIP, pose.get("upper", Vector3.ZERO))
+	for p: Array in PERSON:
+		var x := drop * (upper if p[7] else Transform3D.IDENTITY) * _about(p[6], pose.get(p[0], Vector3.ZERO))
+		s.xform = x
+		s.box(p[1], p[2], fin(p[3], p[4], p[5]), true)
+	s.xform = Transform3D.IDENTITY
+	return s
+
+
+## A turn of `deg` (x, then y, then z degrees) about point `at`.
+static func _about(at: Vector3, deg: Vector3) -> Transform3D:
+	if deg == Vector3.ZERO:
+		return Transform3D.IDENTITY
+	var b := Basis.from_euler(Vector3(deg_to_rad(deg.x), deg_to_rad(deg.y), deg_to_rad(deg.z)), EULER_ORDER_XYZ)
+	return Transform3D(Basis.IDENTITY, at) * Transform3D(b, Vector3.ZERO) * Transform3D(Basis.IDENTITY, -at)
+
+
+## The walkers' mesh (pedestrians.gd): a family of the figure walking (shapes 0 and 1: a walker's
+## own alpha 0..1 rounds to either), leaping and catching his fall (shapes 2, 3; pedestrians.gd
+## pose_alpha picks them during a dive). The same look as person_mesh by construction.
+static func walker_family() -> ArrayMesh:
+	return family([person_shape(), person_shape(), person_shape(PERSON_LEAP), person_shape(PERSON_CATCH)])
 
 
 static func person_mesh() -> ArrayMesh:

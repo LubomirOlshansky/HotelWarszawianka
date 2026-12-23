@@ -135,7 +135,6 @@ foksal.md
 forest.md
 fort_legionow.md
 franciszkanki_piwna.md
-galeria_wilenska.md
 gbc.md
 generation_park_xz.md
 gfk_polonia.md
@@ -175,7 +174,6 @@ itb.md
 jablkowscy.md
 jacek.md
 jagiellonska_lyceum.md
-jagiellonska_plebania.md
 jagiellonska_praga_i.md
 jagiellonska_tenements_east.md
 jagiellonska_tenements_west.md
@@ -204,7 +202,6 @@ kaplica_lucka.md
 kapucyni.md
 kapucyni_klasztor.md
 karol.md
-karowa18a.md
 kaskada.md
 katakumby.md
 katedra_polowa.md
@@ -275,7 +272,6 @@ m29.md
 m3.md
 m30.md
 m31.md
-m32.md
 m33.md
 m34.md
 m35.md
@@ -429,7 +425,6 @@ powstancow_ramp.md
 powszechny.md
 pracownia_sztuk.md
 praga_okrzei_row.md
-prezydencki.md
 prima_court.md
 prokuratura_praga.md
 prosta28.md
@@ -437,7 +432,6 @@ prosta32.md
 prosta_office.md
 przezdziecki.md
 przystan.md
-pth_higieniczne.md
 puro_hotel.md
 pw_aerodynamiki.md
 pw_elektroniki.md

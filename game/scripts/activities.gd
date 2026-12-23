@@ -192,6 +192,13 @@ func _napkin_line(a: Activity) -> void:
 		a.hud.show_note(Lang.pick(head[0], head[1]), "%d. %s" % [StoryArc.number(id), Lang.pick(line[0], line[1])], NAPKIN_PAPER)
 
 
+## A race, or a story scene (a card that holds the player), is on: the street stages nothing (main.gd
+## `_build_crash_scenes`, road_rules.gd).
+func hush_street() -> bool:
+	var on := current()
+	return on != null and (on.target_source() == "race" or on.scene_on())
+
+
 ## The activity that is on, or null.
 func current() -> Activity:
 	for a in list:
@@ -732,6 +739,21 @@ func take_from_inbox(tag: String, chapter := "?") -> bool:
 	return callback_from_inbox(tag, chapter) == Callback.RINGING
 
 
+## `a`'s missed call can be called back now; a flown caller's from the air too.
+func callback_open(a: Activity) -> bool:
+	return start_blocker(a, null, false, a.flown) == ""
+
+
+## The tags whose missed call cannot be called back now: the phone hides their rows (`missed_off`).
+## One shown while a passenger's request card was up only answered "busy".
+func callbacks_off() -> Array:
+	var out := []
+	for a in list:
+		if not callback_open(a):
+			out.append(a.tag)
+	return out
+
+
 ## A live entry can still be blocked by the player's start gate or a changed chapter.
 func callback_from_inbox(tag: String, chapter := "?") -> Callback:
 	var result := Callback.EXPIRED
@@ -746,7 +768,7 @@ func callback_from_inbox(tag: String, chapter := "?") -> Callback:
 			if not a.rings_for(story):
 				_inbox = OfferSlot.inbox_drop(_inbox, tag, story)
 				return Callback.BLOCKED
-			if start_blocker(a, null, false, a.flown) == "":  # a flown caller is called back from the air too
+			if callback_open(a):
 				a.intent = "inbox"
 				if StoryArc.number(story) > 0:
 					a.call_origin = Activity.CallOrigin.PLAYER  # a callback from the inbox is placed by the player

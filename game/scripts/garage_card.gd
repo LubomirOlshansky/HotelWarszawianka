@@ -15,7 +15,7 @@ extends Control
 ## -> after buying the item picked) in place of the paints; the same action button buys it.
 ## F 2026-11-24: MOJE AUTO (mode "mine", from the full map) is the player's own garage: only what is
 ## owned shows (the cars bought and the paints owned, `mine_shows`), and nothing is sold there; the
-## parts, the nitro and the cars not yet bought are at Mirek's on Grzybowska.
+## parts, the nitro and the cars not yet bought are at Mirek's on Emilii Plater.
 ## F 2026-11-24 ("redo the workshop's interface by our design system, stylish, everything reads
 ## well and it is clear what to press"): four tabs, AUTA (the cars), TUNING (engine, tyres, nitro),
 ## LAKIER (the paints) and STYL (the GT wing and the underglow: upgrades.gd LOOKS), the chosen tab
@@ -51,12 +51,15 @@ const PAD := 16.0
 ## The tabs: id, words [pl, en], the shop ids on it (the paints on "paint"), tiles across.
 const TABS := [
 	{"id": "cars", "words": ["AUTA", "CARS"], "across": 5, "tile_h": 50.0},
-	{"id": "tune", "words": ["TUNING", "TUNING"], "across": 3},
+	{"id": "tune", "words": ["TUNING", "TUNING"], "across": 3, "tile_h": 50.0},
 	{"id": "paint", "words": ["LAKIER", "PAINT"], "across": 5},
 	{"id": "style", "words": ["STYL", "STYLE"], "across": 2},
 ]
 ## A tile's height (pt) and the pips of a part's level.
 const TILE_H := 58.0
+## The saving pin's size on a tile (pt).
+const PIN := 16.0
+const PIN_OUT := 6.0
 const PIP_ON := "●"
 const PIP_OFF := "○"
 ## Swatches per row (loop 3h slice 2: ten paints in two rows of five).
@@ -161,7 +164,7 @@ func _build() -> void:
 	_car_name.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
 	names.add_child(_car_name)
 	_title_en = hud._label(UiKit.T_FINE, hud.SUB)
-	_title_en.text = "%s, %s" % [garage.STREET, garage.DISTRICT]
+	_title_en.text = garage.STREET
 	names.add_child(_title_en)
 	_title_en.visible = false  # G1: the stage's back wall says where; the panel keeps its height
 	_badge = hud._label(hud.T_TITLE, CLASS_COLOURS[0])
@@ -397,7 +400,7 @@ func _swatch(p: Dictionary) -> Button:
 	box.add_child(chip)
 	var name_l: Label = hud._label(UiKit.T_FINE, hud.INK)
 	name_l.name = "name"
-	name_l.text = Lang.pick(str(p["name"][0]), str(p["name"][1])).get_slice(" ", 0)
+	name_l.text = paint_word(p)
 	name_l.add_theme_font_override("font", UiKit.font_for(600))
 	name_l.clip_text = true
 	name_l.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
@@ -468,11 +471,17 @@ func _item(id: String, width: float) -> Button:
 	pips.name = "pips"
 	pips.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	pips.visible = Upgrades.kind(id) == "part"
-	box.add_child(pips)
+	# The level and the price share a line: three lines touch the edge of TUNING's low tile.
+	var under := HBoxContainer.new()
+	under.alignment = BoxContainer.ALIGNMENT_CENTER
+	under.add_theme_constant_override("separation", roundi(6.0 * pt))
+	under.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	box.add_child(under)
+	under.add_child(pips)
 	var state: Label = hud._label(UiKit.T_FINE, hud.SUB)
 	state.name = "price"
 	state.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	box.add_child(state)
+	under.add_child(state)
 	b.pressed.connect(func() -> void: pick_item(id))
 	(_pages[t] as GridContainer).add_child(b)
 	return b
@@ -483,6 +492,56 @@ static func short_name(id: String) -> String:
 	var row: Dictionary = Upgrades.find(id)
 	var n: Array = row.get("short", row["name"])
 	return Lang.pick(str(n[0]), str(n[1]))
+
+
+## A paint's name on its tile: the first word.
+static func paint_word(p: Dictionary) -> String:
+	return Lang.pick(str(p["name"][0]), str(p["name"][1])).get_slice(" ", 0)
+
+
+## The pin on the tile of the thing saved for (garage.gd `goal`), over its top right corner: it hangs into
+## the gap between the tiles, off the name.
+func _pin_tile(b: Button, on: bool) -> void:
+	var pin := b.get_node_or_null("pin") as Control
+	if pin == null:
+		if not on:
+			return
+		pin = Control.new()
+		pin.name = "pin"
+		pin.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		pin.set_anchors_preset(Control.PRESET_TOP_RIGHT)
+		pin.offset_left = (PIN_OUT - PIN) * pt
+		pin.offset_right = PIN_OUT * pt
+		pin.offset_top = -PIN_OUT * pt
+		pin.offset_bottom = (PIN - PIN_OUT) * pt
+		pin.draw.connect(func() -> void:
+			pin.draw_circle(pin.size * 0.5, pin.size.x * 0.5, UiKit.GOLD, true, -1.0, true)
+			var art := pin.size * 0.7
+			pin.draw_texture_rect(UiKit.mark("pin", ceili(art.x)), Rect2((pin.size - art) * 0.5, art), false, UiKit.ON_GOLD))
+		b.add_child(pin)
+	pin.visible = on
+
+
+## The action for a thing `miss` zł short: pin it as the goal, or take its pin off. What is missing is the
+## chip's second line: on one line a dear car's button pushed the panel wider on a small phone.
+func _set_save_action(id: String, miss: int) -> void:
+	var l: Array = garage.line("save_off" if garage.goal() == id else "save_on")
+	_set_action(str(l[0]), str(l[1]), true)
+	var short: Array = garage.line("save_short")
+	var low := _action.get_child(0).get_child(1) as Label
+	low.text = Lang.pick(str(short[0]).replace("{zl}", garage.wallet.money(miss)), str(short[1]).replace("{zl}", _money_en(miss)))
+	low.visible = true
+	_fit_button(_action)
+
+
+## The action pressed on a thing short of money: the pin goes on or comes off, and Mirek says so.
+func _on_save(id: String) -> void:
+	match garage.save_for(id):
+		"on":
+			_say("save")
+		"off":
+			_say("unsave")
+	_refresh()
 
 
 ## The tab shown (a TABS id; the old "parts" is TUNING, or AUTA in MOJE AUTO).
@@ -516,7 +575,7 @@ func pick_item(id: String) -> void:
 	tab = tab_of(id)
 	if stage != null:
 		stage.focus("engine" if id == "engine" else ("tyres" if id == "tyres" else ("nitro" if id == "nitro" else "")))
-	if Upgrades.kind(id) == "look":
+	if Upgrades.kind(id) in ["look", "gear"]:
 		_say(id)
 	elif garage.item_rule_now(id) == "locked":
 		_say(id + "_locked")
@@ -576,12 +635,16 @@ func pick(id: String) -> void:
 
 ## The action button: buy or switch to the paint or the item picked.
 func _on_action() -> void:
+	var id := picked if tab == "paint" else picked_item
+	if garage.any_rule_now(id) == "short":
+		_on_save(id)
+		return
 	if tab != "paint":
 		var r: String = garage.choose_item(picked_item)
 		if r == "buy":
 			var maxed: bool = Upgrades.kind(picked_item) == "part" \
 					and Upgrades.level(garage.wallet.tune, picked_item) >= Upgrades.MAX_LEVEL
-			if Upgrades.kind(picked_item) == "look":
+			if Upgrades.kind(picked_item) in ["look", "gear"]:
 				_say(picked_item + "_buy")
 			else:
 				_say(picked_item if picked_item == "nitro" or Upgrades.kind(picked_item) == "car" else ("max" if maxed else "part"))
@@ -642,6 +705,7 @@ func _refresh() -> void:
 		_place()
 		return
 	var cur: String = garage.current()
+	var goal: String = garage.goal()
 	# PR 3 of the drift quest: a prize paint (garage.gd "prize") shows only once won, and the rows
 	# stay two (six across with it) so the card keeps inside the safe area (check_hud).
 	var shown := 0
@@ -686,6 +750,7 @@ func _refresh() -> void:
 		b.modulate.a = 0.6 if r == "locked" else 1.0
 		b.visible = _swatch_shows(id, r)
 		_tile_style(b, id == picked, id == cur)
+		_pin_tile(b, id == goal)
 	var p2: Dictionary = garage.find(picked)
 	var name_pl := str(p2["name"][0]) if not p2.is_empty() else ""
 	var name_en := str(p2["name"][1]) if not p2.is_empty() else ""
@@ -698,7 +763,7 @@ func _refresh() -> void:
 			_set_action("KUP · %s" % w.money(int(p2["price"])).to_upper(), "Buy %s" % name_en.to_lower(), true)
 		"short":
 			var miss := int(p2["price"]) - int(w.zl)
-			_set_action("BRAKUJE %s" % w.money(miss).to_upper(), "%s short" % _money_en(miss), false)
+			_set_save_action(picked, miss)
 		"locked":
 			if p2.has("prize"):
 				_set_action("ZA PUCHAR BOKIEM", "Win the Puchar Bokiem", false)
@@ -728,7 +793,7 @@ static func mine_shows(kind: String, rule: String) -> bool:
 ## (only reached by a paint picked before the card filtered them, kept as the guard).
 func _mine_gate(rule: String) -> void:
 	if garage.mode == "mine" and rule in ["buy", "short"]:
-		_set_action("KUP U MIRKA · GRZYBOWSKA", "Buy it at Mirek's on Grzybowska", false)
+		_set_action("KUP U MIRKA · EMILII PLATER", "Buy it at Mirek's on Emilii Plater", false)
 
 
 ## G1: the stage wears the paint picked (or the car picked on AUTA) and the looks owned (and the
@@ -767,6 +832,7 @@ func _refresh_look() -> void:
 func _refresh_parts() -> void:
 	var w: Node = garage.wallet
 	var st: Dictionary = garage.shop_state()
+	var goal: String = garage.goal()
 	for id: String in _items:
 		var b: Button = _items[id]
 		var r: String = garage.item_rule_now(id)
@@ -804,6 +870,7 @@ func _refresh_parts() -> void:
 			pips.text = PIP_ON.repeat(lv) + PIP_OFF.repeat(Upgrades.MAX_LEVEL - lv)
 		b.visible = r != Upgrades.RETIRED and (garage.mode != "mine" or mine_shows(Upgrades.kind(id), r))
 		_tile_style(b, id == picked_item, r in ["on", "owned", "max"])
+		_pin_tile(b, id == goal)
 	var rule: String = garage.item_rule_now(picked_item)
 	var row2: Dictionary = Upgrades.find(picked_item)
 	var name_pl := short_name(picked_item) if Lang.code != Lang.EN else str(row2["name"][0])
@@ -814,6 +881,8 @@ func _refresh_parts() -> void:
 		"owned":
 			if Upgrades.kind(picked_item) == "look":
 				_set_action("NA AUCIE", "%s is on the car" % name_en, false)
+			elif Upgrades.kind(picked_item) == "gear":
+				_set_action("MASZ: %s" % name_pl.to_upper(), "Owned: %s" % name_en, false)
 			else:
 				_set_action("MASZ: NITRO", "Owned: the NITRO disc is by the pedals", false)
 		"max":
@@ -837,7 +906,7 @@ func _refresh_parts() -> void:
 			_set_action("WYCOFANY Z OFERTY", "No longer for sale", false)
 		_:
 			var miss: int = Upgrades.price(picked_item, st["tune"]) - int(w.zl)
-			_set_action("BRAKUJE %s" % w.money(miss).to_upper(), "%s short" % _money_en(miss), false)
+			_set_save_action(picked_item, miss)
 	_mine_gate(rule)
 
 

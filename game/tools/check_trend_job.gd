@@ -687,7 +687,7 @@ func _status(title: String, hint: String, hint_en: String) -> bool:
 func _look() -> Dictionary:
 	var b: Node3D = tj._beacon
 	return {"vis": b.visible, "pos": b.global_position, "r": b._ring_radius, "col": b._colour, "ring": b._ring.visible,
-			"column": b._column.visible, "person": b._person.visible, "wave": b.waving}
+			"column": b._ring.visible, "person": b._person.visible, "wave": b.waving}
 
 
 ## The ring at `at`, in `col`, `waving` or not, with its column (a pickup/delivery ring: radius 12.5).

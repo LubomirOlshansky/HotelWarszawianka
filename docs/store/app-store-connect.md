@@ -64,13 +64,14 @@ the renderer are tested on iPhone only.
 | User Privacy Choices URL | leave empty |
 | Do you or your third-party partners collect data from this app? | **Yes, we collect data from this app** (the beta's anonymous play stats, play_stats.gd, docs/STATS.md, F 2026-11-15) |
 
-Declare three data types, each **Not linked to the user**, **Not used for tracking**, purpose
+Declare four data types, each **Not linked to the user**, **Not used for tracking**, purpose
 **Analytics** only:
 
 | Data type (App Store Connect) | What it is in the game |
 | --- | --- |
 | Usage Data → Product Interaction | sessions, minutes played, jobs and races started and finished, districts and secrets found, setting changes |
 | Diagnostics → Performance Data | the frame-rate sample (average and low FPS, draw calls) |
+| Diagnostics → Crash Data | a launch or a session that ended without its end line: the loading stage, the seconds, left or lost (since `launch_lost`, build 23; no stack trace, no crash SDK) |
 | Identifiers → Device ID | the random install ID the PostHog SDK makes on the phone (no IDFA, no IDFV, no account) |
 
 The label then reads **Data Not Linked to You** (Usage Data, Diagnostics, Identifiers). PostHog's
@@ -80,7 +81,7 @@ form is the website's, not the app's, and the privacy page describes it separate
 
 **Privacy manifest.** Godot's iOS export writes `PrivacyInfo.xcprivacy` from the preset's
 `privacy/` options. Since 2026-11-15 the iOS preset sets `privacy/collected_data/
-{product_interaction,performance_data,device_id}/collected=true`, `linked_to_user=false`,
+{product_interaction,performance_data,crash_data,device_id}/collected=true`, `linked_to_user=false`,
 `used_for_tracking=false`, `collection_purposes=1` (Analytics), which matches the answers above;
 `NSPrivacyTracking` stays false, no tracking domains. The required-reason APIs stay as checked in
 the export of 2026-10-30 (file timestamps DDA9.1, C617.1; system boot time 35F9.1; disk space

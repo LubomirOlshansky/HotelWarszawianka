@@ -132,7 +132,7 @@ func drive(car: Node, stick: Vector2, stick_on: bool, keys: Dictionary, gas: boo
 		car.target_dir = Vector3.ZERO
 		car.steer = s
 		if "quick_release" in car:
-			car.quick_release = FeelTune.trial.has("release")  # DEV „Czucie jazdy" (car.gd TRIAL_LET), Classic only
+			car.quick_release = true  # car.gd RELEASE_LET: Classic only, Point and Fixed keep their own
 		car.throttle = 1.0 if gas or up else 0.0
 		car.braking = brake or down or brake_key
 		held = false

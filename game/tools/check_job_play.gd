@@ -43,6 +43,7 @@ const Activities := preload("res://scripts/activities.gd")
 const Fakes := preload("res://tools/fakes.gd")
 const LaneGraph := preload("res://scripts/lane_graph.gd")
 const MapIcons := preload("res://scripts/map_icons.gd")
+const FrontKit := preload("res://scripts/front_kit.gd")
 const Zaglebie := preload("res://scripts/zaglebie.gd")
 const CourierRace := preload("res://scripts/courier_race.gd")
 const RouteLine := preload("res://scripts/route_line.gd")
@@ -689,7 +690,7 @@ func _close_result() -> void:
 func _look(b: Node3D) -> Array:
 	if b == null or not b.visible:
 		return [false]
-	return [true, b._ring_radius, b._colour, b._ring.visible, b._column.visible, b._person.visible, b.waving]
+	return [true, b._ring_radius, b._colour, b._ring.visible, b._ring.visible, b._person.visible, b.waving]
 
 
 func _count(arr: Array, what: String) -> int:
@@ -831,8 +832,8 @@ func _s_a_setup() -> void:
 		_near(person.global_position.y, _map.terrain_height(person.global_position.x, person.global_position.z), 0.01, "A: the newcomer stands on the terrain")
 		var ringp := Vector2(st["ring"].x, st["ring"].z)
 		_near(st["ring"].y, _graph.surface(int(st["edge"]), ringp), 0.01, "A: the station's ring at the road's height")
-		var mi := (st["marker"] as Node3D).get_child(0) as MeshInstance3D
-		_ok(mi != null and (mi.material_override as StandardMaterial3D).albedo_color == TEAL, "A: a station's marker is teal")
+		var circle: Node3D = st["marker"]
+		_ok(circle.colour == TEAL and circle.mesh != null, "A: a station's marker is teal")
 	# a second Gdański is not made where one stands; a far station poi makes a third
 	var extra := _data.duplicate()
 	var plist: Array = (_data["pois"] as Array).duplicate()
@@ -933,14 +934,12 @@ func _stand_facts(st: Dictionary, p: Dictionary, centre: Vector2) -> void:
 	var box_ok := false
 	if body != null and body.get_child_count() > 0:
 		var sh := (body.get_child(0) as CollisionShape3D)
-		box_ok = sh.shape is BoxShape3D and (sh.shape as BoxShape3D).size == Vector3(3.1, 2.6, 2.1) and absf(sh.position.y - 1.3) < 0.001
-	_ok(box_ok, "A: %s is solid (a 3.1 x 2.6 x 2.1 box at 1.3 m)" % nm)
+		box_ok = sh.shape is BoxShape3D and (sh.shape as BoxShape3D).size == FrontKit.BOOTH and absf(sh.position.y - FrontKit.BOOTH.y * 0.5) < 0.001
+	_ok(box_ok, "A: %s is solid (the booth's own box)" % nm)
 	_ok(halo != null and not halo.visible, "A: %s's halo is hidden in night_lights" % nm)
-	var mk := (st["marker"] as Node3D)
-	_ok(mk.global_position.distance_to(ring) < 0.01 and mk.get_child_count() > 0, "A: %s's marker at the ring" % nm)
-	if mk.get_child_count() > 0:
-		var mat := (mk.get_child(0) as MeshInstance3D).material_override as StandardMaterial3D
-		_ok(mat != null and mat.albedo_color == ORANGE and mat.shading_mode == BaseMaterial3D.SHADING_MODE_UNSHADED, "A: %s's marker is unshaded orange" % nm)
+	var mk: Node3D = st["marker"]
+	_ok(mk.global_position.distance_to(ring) < 0.01, "A: %s's marker at the ring" % nm)
+	_ok(mk.colour == ORANGE and mk.mesh != null and mk.pattern == Jobs.Beacon.Pattern.DASHED, "A: %s's circle is orange, dashed under colour-safe" % nm)
 	_ok(not bool(st["cool"]), "A: %s is not cool" % nm)
 	var near_d := INF
 	var near_praga := false
@@ -5148,7 +5147,8 @@ func _s_p_stands_file(data: Dictionary) -> void:
 	for i in q._stands.size():
 		(opened if q.stand_open(i) else closed).append(i)
 	var rules: Dictionary = Jobs.stand_rules(_data.get("origin", [52.234, 21.024]))
-	_ok(closed.size() >= 1 and closed.size() <= (rules["closed"] as PackedVector2Array).size(), "P: %d stands closed by %d lines" % [closed.size(), (rules["closed"] as PackedVector2Array).size()])
+	var lines: int = (rules["closed"] as PackedVector2Array).size() + (rules["gone"] as PackedVector2Array).size()
+	_ok(closed.size() >= 1 and closed.size() <= lines, "P: %d stands closed by %d lines" % [closed.size(), lines])
 	_ok(q.open_count() == opened.size() and opened.size() >= 20, "P: %d stands open" % opened.size())
 	var zag_open := true
 	for i in q._stands.size():

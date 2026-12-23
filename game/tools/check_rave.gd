@@ -803,7 +803,7 @@ func _play(g: LaneGraph, origin: Array, digest: PackedStringArray) -> void:
 	_ok(not m.is_empty() and c.target_position() == m["at"] and c.target_label(50) == "???", "the arrow leads to the meeting point and says ???")
 	_ok(b.visible and b.position == m["side"] and b.pattern == Beacon.Pattern.SOLID and not b._person.visible and b._colour == Rave.COLOUR and is_equal_approx(b._ring_radius, Rave.MEET_R),
 			"the kit's ring at the meeting point, in the night's violet, nobody in it")
-	_ok(c._hood.visible and c._hood._person.visible and not c._hood._ring.visible and not c._hood._column.visible and c._hood.position == m["side"], "the hooded man stands beside it, no ring, no column")
+	_ok(c._hood.visible and c._hood._person.visible and not c._hood._ring.visible and c._hood.position == m["side"], "the hooded man stands beside it, no circle")
 	_far_status()
 	_ok(_hud.status_title == "??? · punkt zborny" and _hud.tint == Rave.COLOUR, "the status says ??? too (%s)" % _hud.status_title)
 	_bubbles.said.clear()

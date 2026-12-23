@@ -54,14 +54,21 @@
 		"next_call": 90
 	},
 	"street_moments": {
-		"_note": "Placement lookahead in driving seconds. A consequential owner checks other owners' readable major and nearby site recency before activation.",
-		"major_gap": [60, 100],
+		"_note": "The street's beat (road_rules.gd; docs/design/eventful-drives.md). Moving seconds since the last moment the player saw: major_gap between two big ones (police scenes, the ambulance, the wedding), small_gap between two small ones (a van, a bump, a club, a scooter's wipeout), apart between a big and a small one. kind_gap: a kind that was seen rests this long. A placed moment is met lookahead driving seconds later, so what the player meets is that much further apart than the gap. site_gap and site_metres: not again at the same place.",
+		"major_gap": [80, 105],
+		"small_gap": [32, 46],
+		"apart": 12,
+		"kind_gap": 300,
 		"site_gap": 180,
 		"site_metres": 350,
 		"lookahead": [6, 12]
 	},
 	"crash_scenes": {
-		"_note": "A long driving leg starts a separate hazards van countdown. Placement waits while scenes are hushed.",
+		"_note": "Moving seconds to the first small scene (a van or a bump) and to the first big one, then from one that was seen to the next try of the same size. The beat above can hold a try longer. A long driving leg starts a separate hazards van countdown. Placement waits while scenes are hushed.",
+		"first_small": [15, 30],
+		"small_wait": [30, 45],
+		"first_major": [35, 65],
+		"major_wait": [80, 110],
 		"van_delay": 8
 	},
 	"activity": {

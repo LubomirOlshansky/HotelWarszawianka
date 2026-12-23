@@ -21,11 +21,14 @@ const GPU_QUIRKS := preload("res://scripts/gpu_quirks.gd")
 const LIT_BUDGET := 260
 const UNSHADED_BUDGET := 320
 ## building.gdshader runs as its lite copy on these GPUs (gpu_quirks.gd).
-const BUDGETS := {"building.gdshader": 505}
+const BUDGETS := {"building.gdshader": 386}
 const BUILDING_SINGLE_CALLS := ["ghost_fade", "glass_wall"]
 ## W4 of the walls look (docs/design/walls-true-to-life.md 6.4): panel.gdshader keeps well under the
 ## lit budget (the panels are the one light fence; a fence that fails to link draws nothing).
 ## Świętokrzyski's profile uses the branch freed by the membrane gain. Keep the 418 baseline.
+## Shaders for filming from the project, which no exported game carries: each must be in the
+## exclude_filter of every export preset, and then no phone ever links it.
+const FILM_ONLY := ["film_car.gdshader"]
 const CAPS := {"building.gdshader": 419, "panel.gdshader": 200}
 
 var _func := RegEx.create_from_string("(?m)^[a-z][A-Za-z0-9_]*\\s+([A-Za-z_][A-Za-z0-9_]*)\\s*\\([^;{]*\\)\\s*\\{")
@@ -51,6 +54,7 @@ func _init() -> void:
 				var lite := GPU_QUIRKS.lite_code(code)
 				if lite == code or not lite.contains(GPU_QUIRKS.BUILDING_LITE_MODE):
 					over.append("gpu_quirks.gd did not apply the lite render mode to %s" % f)
+				over.append_array(_glass_variant_problems(code, lite))
 				variants[f + " (lite)"] = lite
 		for label: String in variants:
 			var source: String = variants[label]
@@ -66,6 +70,10 @@ func _init() -> void:
 					if count != 1:
 						over.append("%s has %d call sites for %s, expected one" % [label, count, callee])
 			if not source.contains("shader_type spatial"):
+				continue
+			if f in FILM_ONLY:
+				over.append_array(_shipped_in(f))
+				print("%s: videos only, left out of every export" % label)
 				continue
 			var unshaded := RegEx.create_from_string("render_mode[^;]*\\bunshaded\\b").search(source) != null
 			var budget: int = BUDGETS.get(f, UNSHADED_BUDGET if unshaded else LIT_BUDGET)
@@ -84,6 +92,33 @@ func _init() -> void:
 	else:
 		print("check_shader_budget: %d over: %s" % [over.size(), "; ".join(over)])
 		quit(1)
+
+
+## The export presets that would carry a videos-only shader.
+func _shipped_in(f: String) -> PackedStringArray:
+	var out: PackedStringArray = []
+	var cfg := ConfigFile.new()
+	if cfg.load("res://export_presets.cfg") != OK:
+		return PackedStringArray(["export_presets.cfg does not load"])
+	for s in cfg.get_sections():
+		if cfg.has_section_key(s, "exclude_filter") \
+				and not String(cfg.get_value(s, "exclude_filter")).split(",").has("shaders/" + f):
+			out.append("%s is for videos only, but export \"%s\" carries it" % [f, cfg.get_value(s, "name", s)])
+	return out
+
+
+func _glass_variant_problems(full: String, lite: String) -> PackedStringArray:
+	var problems: PackedStringArray = []
+	for name in ["glass_mode", "glass_reflection", "glass_lines", "GLASS_OPTICS"]:
+		if not full.contains(name) or lite.contains(name):
+			problems.append("building.gdshader: %s must be present only in the full source" % name)
+	var pilot_gate := "if (all(bvec2(profile > 0, glass_mode > 0)))"
+	if not full.contains(pilot_gate):
+		problems.append("building.gdshader: A2 optics must require both a pilot tag and glass_mode > 0")
+	for variant in [full, lite]:
+		if not variant.contains("profile = id;") or not variant.contains("GLASS_MODULE[profile]"):
+			problems.append("building.gdshader: the full and lite night patterns both need the measured pilot profile")
+	return problems
 
 
 ## The iPhone 11's GPU (A13, Metal without argument buffers) has 16 sampler slots in a stage, and

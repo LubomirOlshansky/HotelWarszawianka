@@ -43,10 +43,17 @@ var parked_free: Array = []
 ## building-site dirt lies there (map_builder.gd `_build_surfaces`). Mirek's workshop stands on a plot
 ## OpenStreetMap maps as a fenced building site: its fence ran right across the forecourt (F, 2026-12-21).
 var site_free: Array = []
+## Plans ([ring, its box], world x, z) a landmark has paved over: map_builder.gd `_build_roads` draws no
+## service lane inside one. Asphalt is drawn nearer than it lies (its depth bias), so a lane under a
+## petrol station's forecourt crossed the paving as a dark strip (landmarks/fuel.gd).
+var lane_free: Array = []
 ## F's look check (2026-11-03): kept LoD2 parts a model replaces above a height, for map_builder
 ## `_top_lod2`: [ring (world x, z), metres over the ground at `at`, at]. Set while finding the
 ## sites, so the LoD2 pass (before `build`) sees them.
 var lod2_tops: Array = []
+## The measured roofs over modelled street blocks in this build (block_fit.gd), filled by
+## map_builder.gd's LoD2 pass before `build`, read by `_build_block`. Null: a site built alone.
+var block_fit: BlockFit = null
 
 
 func _pts(flat: Array) -> PackedVector2Array:
@@ -249,6 +256,15 @@ func _dist_to_ring(p: Vector2, ring: PackedVector2Array) -> float:
 
 
 const DUSK_RED := Color(1.0, 0.12, 0.1)
+
+
+## Every landmark head enters the same registry for halos and automatic roof-lamp exclusion.
+func _register_aviation(at: Vector3) -> bool:
+	for prior in aviation:
+		if prior.distance_to(at) < 1.0:
+			return false
+	aviation.append(at)
+	return true
 
 
 ## Night plan C1 (2026-11-29): a red aviation lamp, the box `poly` from y0 to y1 lit at night,

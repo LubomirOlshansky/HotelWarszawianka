@@ -4,6 +4,7 @@
 - Settings open on the controls, picture and sound share one tab, and the tow truck is on the pause screen.
 
 ## Backlog
+- fixed: the map's NEXT line said "Unavailable to call right now" for a call that works, since #1850: it was asked with the map already open (guard: `check_pause` B7d)
 - fixed: an activity that is both a friend's questline and a story chapter or race stood twice in QUESTS
 - found: the critique's "introduce one new activity after each delivery, on the receipt" is not built
 

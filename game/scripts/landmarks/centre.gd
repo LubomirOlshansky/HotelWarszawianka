@@ -1894,8 +1894,8 @@ const SKY_GLASS := Color("#548294")
 func _tarasy_skylight(poly: PackedVector2Array, y0: float, g: float) -> void:
 	var none := Color(0, 0, 0, 0)
 	var c := _centre(poly)
-	var clad := M_SKIN + float(S_PUNCHED) / 16.0
-	var belt := M_SKIN + float(S_RIBBON) / 16.0
+	var clad := skin_use(S_PUNCHED, Use.OFFICE)
+	var belt := skin_use(S_RIBBON, Use.OFFICE)
 	# Foot: dark lobby glass between the piers, a canopy slab at 5 m.
 	var foot := _largest(Geometry2D.offset_polygon(poly, -1.0, Geometry2D.JOIN_MITER))
 	if foot.size() < 3:
@@ -5021,6 +5021,21 @@ const TOWER75_WHITE := Color("#e4e4df")    # the sisters' white bands
 const TOWER75_STONE := Color("#8e9396")    # the shop floor's piers
 const TOWER75_LOGGIA := Color("#3d4348")   # a loggia's recess
 const TOWER_WHITE_AT := [Vector2(-897.7, 59.4), Vector2(-985.0, -128.0)]
+## The glass infill between the north white tower and Poczta Główna (Świętokrzyska 31/33A), spec
+## docs/landmarks/specs/sw27.md: its main block's mapped outline stands at TWG_AT; the passage shop,
+## the street café and its terrace are constant rings (the map's parts differ by a notch and a canopy).
+const TWG_AT := Vector2(-958.0, -126.0)
+const TWG_SHOP := [Vector2(-967.4, -125.2), Vector2(-964.0, -128.1), Vector2(-958.5, -113.3), Vector2(-962.5, -111.9)]
+const TWG_CAFE := [Vector2(-961.9, -146.4), Vector2(-959.2, -139.3), Vector2(-967.1, -136.5), Vector2(-969.2, -142.0),
+		Vector2(-969.9, -143.8)]
+const TWG_TERRACE := [Vector2(-973.2, -141.6), Vector2(-973.8, -142.5), Vector2(-969.9, -143.8), Vector2(-969.2, -142.0)]
+const TWG_GLASS := Color("#6f8a96")    # blue-grey curtain-wall panes
+const TWG_BAND := Color("#a3afa0")     # the pale green-grey floor bands
+const TWG_COPING := Color("#c4cfcb")   # coping and plant screen, pale glass-green
+const TWG_PANEL := Color("#8f9294")    # grey shop panels
+const TWG_FROGS := Color("#4fae3b")    # the passage shop's fascia (chain frogs, game/data/chains.json)
+const TWG_KOSZTA := Color("#7a1f2a")   # the street café's fascia (chain koszta)
+const TWG_LETTERS := Color("#fbf7ee")
 ## F's photos (2026-11-05): the appliance maker's red script on the tower's crown, beside the
 ## discount store's red box; ours a parody, PRALKA PLUS (KOKA-KOLKA moves to the Sezam corner, the
 ## Eastern Wall photo pass in BACKLOG).
@@ -5053,7 +5068,20 @@ func _find_behind() -> void:
 			for part in _parts_in(near, func(b: Dictionary) -> bool: return float(b["h"]) >= 60.0):
 				all.append_array(_pts(part["p"]))
 			var hull := Geometry2D.convex_hull(all)
-			_add_site("tower_white", [_largest(Geometry2D.offset_polygon(hull, 7.0, Geometry2D.JOIN_MITER))])
+			var zone := _largest(Geometry2D.offset_polygon(hull, 7.0, Geometry2D.JOIN_MITER))
+			var infill: Array = []
+			if at == TOWER_WHITE_AT[1]:
+				# The glass block beside it: LoD2 holds it in one run with the tower's side piece, so it is
+				# replaced with the zone and drawn here. zone[0] stays the zone `_build_wall_tower` reads.
+				var main := _outline_at(TWG_AT)
+				if main.size() >= 3:
+					infill = [main, PackedVector2Array(TWG_SHOP), PackedVector2Array(TWG_CAFE),
+							PackedVector2Array(TWG_TERRACE)]
+			if infill.is_empty():
+				_add_site("tower_white", [zone])
+			else:
+				_add_site("tower_white", [zone, infill[0], infill[1]])
+				sites[-1]["infill"] = infill
 			sites[-1]["outline"] = q
 	var slabs: Array[PackedVector2Array] = []
 	var outlines: Array[PackedVector2Array] = []
@@ -5106,6 +5134,112 @@ func _build_tower_white(site: Dictionary) -> void:
 	# F 2026-12-01 (the aerial): the three towers are one design; only Chmielna 35 has the masts
 	# and the letters.
 	_build_wall_tower(site, true, false)
+	if site.has("infill"):
+		_build_tower_infill(site["infill"])
+
+
+## The glass infill between the north white tower and Poczta Główna (Świętokrzyska 31/33A): a
+## 30 m office block with a blue-grey curtain wall on its west and north fronts, cream plaster
+## and a yard window grid on the east, a two-storey café with a terrace on Świętokrzyska and a
+## low shop on the passage, an open steel screen round the roof plant. From the Street View frames
+## of 2021 and 2026 (refs/sw27) and 3D Tiles; spec docs/landmarks/specs/sw27.md. `rings` is the main
+## block's mapped outline, the passage shop, the café and the terrace.
+## Profile: office_rows (offices behind the glass; whole floors go dark through the evening).
+func _build_tower_infill(rings: Array) -> void:
+	var keep_g := _g
+	var main: PackedVector2Array = rings[0]
+	_g = _ground_under(main)
+	var g := _g
+	var none := Color(0, 0, 0, 0)
+	var steel := PAL_DARK_STEEL
+	var snap := func(p: Vector2) -> Vector2:  # the mapped corner nearest a spec corner (0.5 m), else the spec's
+		var best := p
+		var d := 0.5
+		for q in main:
+			if q.distance_to(p) < d:
+				d = q.distance_to(p)
+				best = q
+		return best
+	# --- the solids: main block, passage shop, café, terrace
+	_prism(kit_ccw(main), g - 1.0, g + 30.2, PAL_CREAM_STONE, PAL_ROOF_DARK, M_STONE, M_STONE)
+	_prism(kit_ccw(rings[1]), g - 1.0, g + 5.0, PAL_WHITE_STONE, PAL_ROOF_DARK, M_STONE, M_STONE)
+	_prism(kit_ccw(rings[2]), g - 1.0, g + 8.3, PAL_WHITE_STONE, PAL_ROOF_DARK, M_STONE, M_STONE)
+	_prism(kit_ccw(rings[3]), g - 1.0, g + 4.3, PAL_WHITE_STONE, PAL_ROOF_DARK, M_STONE, M_STONE)
+	# --- W: the glass wall over the passage shop (the tower's shaft hides it below u 0.8)
+	var w0: Vector2 = snap.call(Vector2(-964.0, -128.1))
+	var w1: Vector2 = snap.call(Vector2(-958.5, -113.3))
+	var ww := kit_front(w0, w1)
+	kit_night("office_rows")
+	kit_curtain(0.8, ww, g + 4.4, g + 29.7, 1.25, 3.16, TWG_GLASS, TWG_BAND, steel)
+	kit_ledge(0.8, ww, g + 29.7, 0.5, TWG_COPING, 0.12)
+	# the plant screen on the roof: a plain box, then an open steel frame on its west and north edges
+	var wa := _a
+	var wb := _b
+	var wo := _o
+	_lbox(9.65, -4.3, 5.65, 3.2, g + 30.2, g + 31.6, TWG_COPING, M_STONE, TWG_COPING)
+	kit_face(-1.1)
+	kit_railing(4.0, 15.3, g + 31.6, g + 33.2, steel, 1.4, 0.12)
+	kit_face(0.0)
+	var n0 := wo + wa * 4.0 - wb * 1.1
+	var n1 := wo + wa * 4.0 - wb * 7.5
+	kit_front_out(n0, n1, -wa)
+	kit_night("office_rows")
+	kit_railing(0.0, n0.distance_to(n1), g + 31.6, g + 33.2, steel, 1.4, 0.12)
+	# --- N: the glass wall over the café
+	var a0: Vector2 = snap.call(Vector2(-959.2, -139.3))
+	var a1: Vector2 = snap.call(Vector2(-967.1, -136.5))
+	kit_front(a0, a1)
+	kit_night("office_rows")
+	kit_curtain(0.0, 7.6, g + 7.56, g + 29.7, 1.27, 3.16, TWG_GLASS, TWG_BAND, steel)
+	kit_ledge(0.0, 7.6, g + 29.7, 0.5, TWG_COPING, 0.12)
+	_lbox(4.7, -3.8, 2.7, 2.6, g + 30.2, g + 31.8, TWG_COPING, M_STONE, PAL_BROWN_RENDER)
+	# the low box LoD2 has on the roof's middle
+	_prism(kit_ccw(PackedVector2Array([Vector2(-960.0, -130.9), Vector2(-958.7, -127.2), Vector2(-960.8, -126.4),
+			Vector2(-962.1, -130.2)])), g + 30.2, g + 31.2, PAL_ROOF_PALE, PAL_ROOF_PALE, M_STONE, M_STONE)
+	# --- E: the yard wall, plain plaster with six rows of window groups
+	var e0: Vector2 = snap.call(Vector2(-951.1, -117.3))
+	var e1: Vector2 = snap.call(Vector2(-956.6, -132.1))
+	kit_front(e0, e1)
+	kit_night("office_rows")
+	for sill: float in [10.4, 13.5, 16.7, 19.9, 23.0, 26.2]:
+		for grp: Array in [[3.0, 4.6], [5.5, 8.7], [10.1, 13.1], [13.9, 15.6]]:
+			kit_ribbon(grp[0], grp[1], g + sill, 1.6, 1.0, PAL_ALUMINIUM)
+	# --- PW: the passage shop, grey panels over shop glass, a green fascia with its word
+	var dark := PAL_GLASS_DARK
+	kit_front(Vector2(-967.4, -125.2), Vector2(-962.5, -111.9))
+	kit_night("office_rows")
+	kit_ledge(0.0, 14.2, g + 3.3, 1.7, TWG_PANEL, 0.10)
+	kit_curtain_grid(2.5, 5.2, [g + 0.1, g + 3.2], 2, dark, steel)
+	kit_curtain_grid(6.8, 13.6, [g + 0.1, g + 3.2], 5, dark, steel, [] as Array[Vector2i], M_PAVILION,
+			0.084, 0.11, true)
+	kit_ledge(6.8, 13.6, g + 3.45, 0.75, TWG_FROGS, 0.22)
+	kit_face(0.22)
+	kit_letters("FROGS", 10.2, g + 3.6, 0.45, TWG_LETTERS, M_LAMP)
+	kit_face(0.0)
+	kit_railing(0.0, 14.2, g + 5.0, g + 6.0, steel, 1.0)
+	# --- PN: the street café and its terrace, one front along the street
+	kit_front(Vector2(-961.9, -146.4), Vector2(-969.9, -143.8))
+	kit_night("office_rows")
+	kit_ledge(0.0, 8.4, g, 0.9, PAL_GREY_GRANITE, 0.05)
+	kit_panes([2.5], [g + 0.9], 4.4, 2.9, TWG_PANEL, 0.05, false)
+	kit_curtain_grid(0.3, 4.7, [g + 3.8, g + 7.0], 3, dark, steel)
+	var closing := pack_pane(0, 0.25, 0.7)
+	kit_curtain_grid(4.7, 8.3, [g + 0.9, g + 3.7], 3, dark, steel, [] as Array[Vector2i], closing,
+			0.084, 0.11, true)
+	kit_ledge(4.7, 8.3, g + 3.7, 1.5, PAL_WHITE_STONE, 0.06)
+	kit_curtain_grid(4.7, 8.3, [g + 5.2, g + 7.0], 2, dark, steel)
+	kit_ledge(-0.1, 8.5, g + 7.0, 1.3, TWG_KOSZTA, 0.45)
+	kit_face(0.45)
+	kit_letters("KOSZTA", 4.2, g + 7.3, 0.7, TWG_LETTERS, M_LAMP)
+	kit_face(0.0)
+	kit_railing(0.0, 8.4, g + 8.3, g + 9.7, TWG_PANEL, 0.6, 0.12)
+	kit_curtain_grid(8.4, 12.5, [g + 0.9, g + 3.1], 4, dark, steel)
+	kit_ledge(8.4, 12.5, g + 3.1, 1.2, PAL_WHITE_STONE, 0.06)
+	kit_railing(8.4, 12.5, g + 4.3, g + 5.3, steel, 0.25)
+	for r: PackedVector2Array in [main, rings[1], rings[2], rings[3]]:
+		_collide(r)
+	_g = keep_g
+	kit_front(Vector2.ZERO, Vector2.RIGHT)
 
 
 ## The Eastern Wall's 1960s point blocks (75 m, 22 storeys over a two-storey shop floor that the
@@ -6745,7 +6879,7 @@ func _build_central_point(site: Dictionary) -> void:
 		var h: float = part["h"]
 		if h > 60.0:
 			_prism(ring, _g + CENTRAL_POINT_PODIUM, _g + CENTRAL_POINT_DECK, CENTRAL_POINT_BLUE, CENTRAL_POINT_ROOF,
-					M_SKIN + float(S_FINS) / 16.0)
+					skin_use(S_FINS, Use.OFFICE))
 			# The dark screen continues the shaft's exterior plane to the architectural top.
 			_parapet(ring, _g + CENTRAL_POINT_DECK, 86.0 - CENTRAL_POINT_DECK, CENTRAL_POINT_GRILLE)
 			_central_point_shaft(ring)
@@ -6927,13 +7061,13 @@ const CENTRAL_POINT_LIGHT := Color("#f5dfbd")
 
 
 func _central_point_shaft(ring: PackedVector2Array) -> void:
+	kit_use(Use.SERVICE)
 	for i in ring.size():
 		var b := ring[(i + 1) % ring.size()]
 		var width := ring[i].distance_to(b)
 		if width < 3.0:
 			continue
 		kit_front_out(ring[i], b, _out(ring, ring[i], b))
-		kit_night("office_rows")
 		kit_curtain(0.1, width - 0.1, _g + 81.62, _g + 85.86, 2.15, 2.2,
 				CENTRAL_POINT_BLUE.darkened(0.27), CENTRAL_POINT_GRILLE, CENTRAL_POINT_SILVER.darkened(0.46))
 		kit_face(0.13)
@@ -6971,6 +7105,7 @@ func _central_point_podium_face(a: Vector2, b: Vector2, ring: PackedVector2Array
 
 
 func _central_point_ground(ring: PackedVector2Array) -> void:
+	kit_use(Use.RETAIL)
 	for i in ring.size():
 		var a := ring[i]
 		var b := ring[(i + 1) % ring.size()]
@@ -6979,7 +7114,6 @@ func _central_point_ground(ring: PackedVector2Array) -> void:
 		if width < 2.9 or out.y < -0.6:
 			continue
 		kit_front_out(a, b, out)
-		kit_night("office_rows")
 		var count := maxi(1, roundi(width / 3.8))
 		var step := width / float(count)
 		for j in count:
