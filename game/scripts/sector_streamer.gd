@@ -980,6 +980,8 @@ func _start_adding(key: Vector2i, root: Node3D) -> void:
 	_worked = true
 	root.visible = false
 	sector_ready.emit(root)
+	if not HouseTest.modes.is_empty():
+		HouseTest.apply(root)
 	# Loop 3d-2b: its slices of the baked maps go into a map slot first, one map a step.
 	var slices: Array = root.get_meta("map_slices", [])
 	if root.has_meta("map_slices"):
