@@ -4,8 +4,8 @@ extends SceneTree
 ##     frame, its words are in both languages and fit one line on the narrowest phone, and it is small;
 ##  2. playing: the game is paused, the city not drawn and the HUD away while a scene is up; the scenes
 ##     follow each other to the end, then `then` comes once and all three are back, the HUD as it was;
-##  3. a tap: nothing in the first moment, then it ends them all; what goes up is never swallowed (a pedal
-##     held into a scene lets go), what goes down is;
+##  3. a tap: nothing in the first moment, then it ends them all; what goes up is never swallowed,
+##     what goes down is; a pedal held into a scene is let go;
 ##  4. `then` still comes when there is nothing to show or nobody to show it to.
 ##   godot --headless --path game --script res://tools/check_pixel_scenes.gd -- --nosave
 const Fakes := preload("res://tools/fakes.gd")
@@ -119,7 +119,9 @@ func _back_to_the_game(when: String) -> void:
 
 
 func _plays(ids: Array[String]) -> void:
+	_hud.held = true
 	var s := _show(ids)
+	_ok(not _hud.held, "a pedal held into a scene stays pressed: the HUD hears no finger go up under the pause")
 	_ok(s != null and paused and not _drawn and not _hud.visible, "a scene is up, but the game runs, the city is drawn or the HUD shows")
 	var seen: Array[String] = []
 	for i in 3000:
@@ -149,7 +151,7 @@ func _taps(ids: Array[String]) -> void:
 	_ok(_thens == 0, "a tap in the first moment lost the scenes")
 	s._process(0.1)
 	root.push_input(up)
-	_ok(pedals.ups == 1, "a finger going up is swallowed: the pedal it held stays down")
+	_ok(pedals.ups == 1, "a finger going up is swallowed")
 	for i in 10:
 		s._process(0.1)
 	root.push_input(down)

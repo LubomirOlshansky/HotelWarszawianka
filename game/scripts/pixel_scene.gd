@@ -4,8 +4,8 @@ extends CanvasLayer
 ## problem before, the punchline after. A scene is art/scenes/<id>.res (pixel_reel.gd) and its words
 ## (data/pixel_scenes.json, dialogue.json group `pixel_scenes`); how to make one: skill `pixel-scene`.
 ## An activity shows them with `play_scenes(ids, then)` (activity.gd), which holds the game's pause.
-## A tap, a key, a pad button or Back skips them all. Fingers already down on the pedals when a scene
-## starts let go as usual, and for GRACE s nothing skips, so driving into a scene doesn't lose it.
+## A tap, a key, a pad button or Back skips them all. What was held when a
+## scene starts is let go (activity.gd), and for GRACE s nothing skips, so driving into a scene doesn't lose it.
 ## Cost: the city is not drawn under it; one small texture sent again ten times a second.
 
 signal finished
@@ -203,7 +203,7 @@ func _process(dt: float) -> void:
 			_lay_out()
 
 
-## Everything that goes down is the scene's; what goes up passes, so a pedal held into the scene lets go.
+## Everything that goes down is the scene's; what goes up passes (the HUD let go of all it held, activity.gd).
 func _input(event: InputEvent) -> void:
 	var down := (event is InputEventScreenTouch or event is InputEventMouseButton or event is InputEventKey \
 			or event is InputEventJoypadButton) and event.is_pressed()
