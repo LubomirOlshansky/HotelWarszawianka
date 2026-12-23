@@ -19,6 +19,7 @@ Z = [
  ("srodmiescie_polnoc", "Śródmieście Północne: Świętokrzyska, Królewska, Grzybowski square", box(52.2305, 21.0000, 52.2400, 21.0200), {"7": 35, "11": 25, "1": 20, "13": 20}),
  ("solec_ludna", "Solec, Ludna, Czerniakowska estates", box(52.2225, 21.0300, 52.2300, 21.0460), {"7": 3, "9": 5, "13": 2}),
  ("powisle", "Powiśle: pre-war and interwar houses, post-war blocks, new builds", box(52.2300, 21.0230, 52.2420, 21.0420), {"3": 3, "1": 3, "7": 2, "13": 2}),
+ ("jazdow", "Osiedle Jazdów: the 1945 Finnish timber houses in the gardens behind Park Ujazdowski", box(52.22075, 21.02640, 52.22300, 21.03055), {"1": 5, "3": 3, "11": 2}),
  ("ujazdow", "Ujazdów and Frascati: villas, interwar houses, embassies", box(52.2150, 21.0230, 52.2290, 21.0360), {"1": 5, "3": 3, "11": 2}),
  ("srodmiescie_poludnie", "Śródmieście Południowe: Hoża, Wilcza, Poznańska, Koszyki (pre-war kamienice)", box(52.2160, 20.9980, 52.2305, 21.0270), {"1": 85, "3": 10, "13": 5}),
  ("ochota", "Ochota by Plac Narutowicza: interwar blocks", box(52.2150, 20.9780, 52.2280, 20.9980), {"3": 6, "1": 2, "9": 2}),
@@ -43,9 +44,10 @@ TYPES = {
  "13": {"name": "developer", "rhythm": 2, "family": "postwar", "walls": ["#eeeeec", "#e4e3df", "#d9d8d4", "#6a6c71", "#f0ebe0"]},
  "14": {"name": "modern_glass_office", "rhythm": 3, "family": "office", "walls": ["#425765", "#506975", "#485e61"]},
  "15": {"name": "factory", "rhythm": 0, "family": "prewar", "walls": ["#9a4f3c", "#8a4636", "#a5604a"]},
+ "16": {"name": "low_house", "rhythm": 0, "family": "low", "walls": []},
 }
 # PR 2a: each type's drawn facade, read by building.gdshader's house_facade() from the const
-# block this script writes there (HOUSE_A..HOUSE_D and HOUSE_N, row = type). Metres unless noted.
+# block this script writes there (HOUSE_A..HOUSE_D and HOUSE_N, row = type, 16 in row 0). Metres unless noted.
 #   A: ground floor height, upper floor height, window axis spacing, cornice depth (0 none)
 #   B: window half width, window height, window foot over the floor line, surround width (0 none)
 #   C: share of ground-floor axes with a shop window, ribbon (1 = one band of glass), panel joints
@@ -53,15 +55,23 @@ TYPES = {
 #   D: rusticated ground floor (0/1), mix towards pale panel concrete (0..1), share of lit rooms
 #      at night (before the night clock; B3 reads N instead), roof (0 by the photo's colour, 1 tar
 #      paper, 2 membrane)
-#   N: night class (0 homes, 1 work), share of the class's lit windows, 0, 0 (NIGHT below)
+#   N: night class (0 homes, 1 work), share of the class's lit windows (NIGHT below), white window
+#      frames on every floor (0/1, WHITE_FRAMES below), 0
+# Low houses (type 16, the tables' row 0, house_types.gd low_type): a zone's own wall colours by OpenStreetMap kind.
+# Jazdów from street photos (2026-12-22): board walls stained near black-brown, white windows, tar
+# roofs; the two-storey ward in the middle is red brick. A kind listed here is a low house in this
+# zone even where the city's rule cannot tell ("yes").
+TIMBER = ["#4a382b", "#40302a", "#54402e", "#4c3a33", "#5a4634"]
+LOW = {"jazdow": {**{k: TIMBER for k in ("detached", "house", "yes", "outbuilding", "garage", "ruins", "guardhouse")},
+                  "hospital": ["#ad5c46"]}}
+
 # The share of the bake's parked cars a zone keeps (map_builder.gd, seeded by place): the estates
 # and the pre-war streets stay full, the office belt (garages under the towers), MDM's wide paid
 # avenues, the embassies of Ujazdów and the Ściana Wschodnia's shopping street run thinner.
-PARKED = {"wola_offices": 0.55, "sciana_wschodnia": 0.6, "mdm": 0.75, "ujazdow": 0.65,
+PARKED = {"jazdow": 0.65, "wola_offices": 0.55, "sciana_wschodnia": 0.6, "mdm": 0.75, "ujazdow": 0.65,
           "srodmiescie_polnoc": 0.75, "port_praski": 0.8}
 
 FACADE = {
- "0":  [4.0, 3.4, 2.8, 0.7,  0.45, 1.8, 0.85, 0.0,   0.6, 0.0, 0.0, 0.0,   0.0, 0.0, 0.34, 0.0],
  "1":  [4.4, 3.7, 2.8, 0.9,  0.55, 2.1, 0.85, 0.18,  0.75, 0.0, 0.0, 0.0,  1.0, 0.0, 0.34, 0.0],
  "2":  [3.8, 3.4, 2.5, 0.6,  0.45, 1.9, 0.8, 0.12,   0.45, 0.0, 0.0, 0.0,  0.0, 0.0, 0.32, 0.0],
  "3":  [3.4, 3.2, 3.0, 0.0,  0.75, 1.5, 0.95, 0.0,   0.4, 0.0, 0.0, 0.15,  0.0, 0.0, 0.34, 0.0],
@@ -77,14 +87,16 @@ FACADE = {
  "13": [3.6, 3.0, 3.4, 0.0,  1.0, 1.9, 0.3, 0.0,     0.4, 0.0, 0.0, 0.5,   0.0, 0.0, 0.34, 2.0],
  "14": [4.5, 3.7, 1.5, 0.0,  0.70, 2.65, 0.65, 0.0,  0.65, 1.0, 0.0, 0.0,  0.0, 0.0, 0.42, 2.0],
  "15": [4.5, 4.5, 3.6, 0.5,  0.9, 2.6, 1.0, 0.15,    0.0, 0.0, 0.0, 0.0,   0.0, 0.0, 0.2, 1.0],
+ "16": [3.6, 3.0, 2.9, 0.0,  0.55, 1.15, 0.95, 0.12, 0.0, 0.0, 0.0, 0.0,   0.6, 0.0, 0.34, 0.0],
 }
 # Night build plan B3: each type's night, the fifth row HOUSE_N: (class: 0 homes, 1 work; the
 # share of the night clock's lit windows it takes; 0, 0). house_facade() and old_town_facade()
 # light a room while its rank < share x night_share's class column, so the offices empty by the
 # hour and at the weekend and the flats keep a few warm windows at 03:00.
 NIGHT = {"11": [1.0, 1.0], "12": [1.0, 1.0], "14": [1.0, 1.0], "15": [1.0, 0.5], "8": [0.0, 0.9], "4": [0.0, 0.8]}
+WHITE_FRAMES = {"16": 1.0}
 for k in FACADE:
-	FACADE[k] = FACADE[k][:16] + NIGHT.get(k, [0.0, 1.0]) + [0.0, 0.0]
+	FACADE[k] = FACADE[k][:16] + NIGHT.get(k, [0.0, 1.0]) + [WHITE_FRAMES.get(k, 0.0), 0.0]
 for k, t in TYPES.items():
 	t["facade"] = FACADE[k]
 
@@ -246,6 +258,7 @@ out = {
            "not yet photo-checked (phase 4). types: rhythm = the roof dress class (0 generic, 1 tenement chimneys, 2 slab, 3 office coping), "
            "facade = the drawn facade (tools/house_zones.py FACADE, copied into building.gdshader), "
            "4 old_town is drawn by its own street list (map_builder _tenement_facades), never picked by a zone; "
+           "16 low_house is never in a mix: HouseTypes.low_type gives it to low houses, sheds, garages and low schools, a zone's low = their wall colours by kind; "
            "family = what floor height and shape can tell (prewar, postwar, office), walls = sRGB palette.",
  "floor_prewar": 3.6, "floor_postwar": 3.05,
  "default_mix": {"1": 5, "9": 3, "13": 2},
@@ -255,7 +268,8 @@ out = {
  "modern_office_districts": MODERN_OFFICE_DISTRICTS,
  "modern_office_name": MODERN_OFFICE_NAME,
  "types": TYPES,
- "zones": [{"id": i, "about": a, "p": p, "mix": m, "grey_override": True, "parked": PARKED.get(i, 1.0)} for i, a, p, m in Z],
+ "zones": [{"id": i, "about": a, "p": p, "mix": m, "grey_override": True, "parked": PARKED.get(i, 1.0),
+            **({"low": LOW[i]} if i in LOW else {})} for i, a, p, m in Z],
 }
 open(os.path.join(os.path.dirname(os.path.abspath(__file__)), '..', 'game', 'data', 'house_types.json'), 'w').write(json.dumps(out, ensure_ascii=False, indent='\t') + "\n")
 
@@ -263,7 +277,7 @@ def shader_block():
 	"""building.gdshader's const rows, between the HOUSE_TYPES markers (check_house_types compares)."""
 	lines = ["// HOUSE_TYPES_BEGIN (written by tools/house_zones.py from FACADE; do not edit by hand)"]
 	for i, name in enumerate("ABCDN"):
-		rows = ", ".join("vec4(%s)" % ", ".join("%g" % v for v in FACADE[str(t)][i * 4:i * 4 + 4]) for t in range(16))
+		rows = ", ".join("vec4(%s)" % ", ".join("%g" % v for v in FACADE[str(t or 16)][i * 4:i * 4 + 4]) for t in range(16))
 		lines.append("const vec4 HOUSE_%s[16] = vec4[16](%s);" % (name, rows))
 	lines.append("// HOUSE_TYPES_END")
 	return "\n".join(lines)

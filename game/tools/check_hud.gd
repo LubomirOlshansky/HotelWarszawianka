@@ -926,7 +926,7 @@ func _check_drive_lesson_input() -> void:
 	hud._input(touch)
 	if not hud.gas or not taps.is_empty():
 		problems.append("drive lesson: GAS hit outside the plate did not drive through")
-	hud.lesson_coach(2, "brake", "BRAKE", "Press to slow down.")
+	hud.lesson_coach(First10.LessonSteps.LessonStep.BRAKE, "brake", "BRAKE", "Press to slow down.")
 	var steer := InputEventScreenTouch.new()
 	steer.index = 1
 	steer.position = hud._strip_hint_centre()
@@ -936,7 +936,7 @@ func _check_drive_lesson_input() -> void:
 	drag.index = steer.index
 	drag.position = steer.position + Vector2.RIGHT * 28.0 * hud.pt
 	hud._input(drag)
-	if not hud.gas or hud.stick.x <= DriveControls.STEER_DEAD or hud.lesson_step() != 2 or not taps.is_empty():
+	if not hud.gas or hud.stick.x <= DriveControls.STEER_DEAD or hud.lesson_step() != First10.LessonSteps.LessonStep.BRAKE or not taps.is_empty():
 		problems.append("drive lesson: dragging the Classic strip while holding GAS must steer under BRAKE")
 	steer.position = drag.position
 	steer.pressed = false
@@ -945,7 +945,7 @@ func _check_drive_lesson_input() -> void:
 		problems.append("drive lesson: lifting the steering thumb must leave GAS held and the step unchanged")
 	var off_hint := hud._strip_hint_centre() - Vector2.DOWN * 80.0 * hud.pt
 	for step in First10.LESSON_STEPS.size():
-		hud.lesson_coach(step, First10.LESSON_TARGETS[step], ["GAS", "STEER", "BRAKE", "REVERSE"][step], "Try the control.")
+		hud.lesson_coach(step, First10.LESSON_TARGETS[step], ["GAS", "BRAKE", "STEER"][step], "Try the control.")
 		_press(hud, 1, off_hint, true)
 		_slide(hud, 1, off_hint + Vector2.RIGHT * 30.0 * hud.pt)
 		if hud._on_strip_hint(off_hint) or not hud.gas or hud.stick.x <= DriveControls.STEER_DEAD:
@@ -954,7 +954,7 @@ func _check_drive_lesson_input() -> void:
 		if not hud.gas or hud.stick_active() or hud.lesson_step() != step or not taps.is_empty():
 			problems.append("drive lesson: an off-strip drag must leave GAS held and step %d unchanged" % step)
 	for done: bool in [false, true]:
-		hud.lesson_coach(1, "steer", "STEER", "Swipe left/right anywhere.", done)
+		hud.lesson_coach(First10.LessonSteps.LessonStep.STEER, "steer", "STEER", "Swipe left/right anywhere.", done)
 		# F 2026-12-20 playtest: the steering cue was 94 × 44 pt and hard to find; it is STEER_CUE now.
 		var cue: Rect2 = hud.spotlight_target_rect()
 		if cue.size.x < Hud.STEER_CUE.x * hud.pt * 0.95 or cue.size.y < Hud.STEER_CUE.y * hud.pt * 0.95 or Hud.STEER_CUE.x < 180.0:
@@ -977,7 +977,7 @@ func _check_drive_lesson_input() -> void:
 	hud._input(touch)
 	if hud.gas or not taps.is_empty():
 		problems.append("drive lesson: releasing GAS advanced or left it held")
-	if not hud.lesson_coach(2, "brake", "BRAKE", "Press to slow down.", true):
+	if not hud.lesson_coach(First10.LessonSteps.LessonStep.BRAKE, "brake", "BRAKE", "Press to slow down.", true):
 		problems.append("drive lesson: BRAKE was not placed")
 	touch.position = hud.spotlight_target_rect("brake").get_center()
 	touch.pressed = true
@@ -993,34 +993,34 @@ func _check_drive_lesson_input() -> void:
 		problems.append("drive lesson: an outside press advanced before release")
 	touch.pressed = false
 	hud._input(touch)
-	if hud.brake or taps != [2]:
+	if hud.brake or taps != [First10.LessonSteps.LessonStep.BRAKE]:
 		problems.append("drive lesson: an outside tap must advance exactly once")
 	touch.position = hud.skip_tips_rect().get_center()
 	touch.pressed = true
 	hud._input(touch)
 	touch.pressed = false
 	hud._input(touch)
-	if not hud.tips_off or hud.lesson_step() != -1 or hud._lesson_fx.visible or taps != [2]:
+	if not hud.tips_off or hud.lesson_step() != -1 or hud._lesson_fx.visible or taps != [First10.LessonSteps.LessonStep.BRAKE]:
 		problems.append("drive lesson: SKIP TIPS must close the overlay without advancing")
 	hud.tips_off = false
 	hud.set_arrows_layout(true)
 	for left_handed: bool in [false, true]:
 		hud.left_handed = left_handed
 		var words := Hints.words_of("lesson_steer_arrows")
-		if not hud.lesson_coach(1, "steer_arrows", "STEER", words):
+		if not hud.lesson_coach(First10.LessonSteps.LessonStep.STEER, "steer_arrows", "STEER", words):
 			problems.append("drive lesson: the Arrow layout must fit the STEER ticket")
 		var arrows := hud.spotlight_target_rect()
 		for side: int in [-1, 1]:
 			var at := hud._arrow_centre(side)
 			_press(hud, 0, at, true)
-			if not arrows.has_point(at) or hud.arrows() != -side or taps != [2]:
+			if not arrows.has_point(at) or hud.arrows() != -side or taps != [First10.LessonSteps.LessonStep.BRAKE]:
 				problems.append("drive lesson: both lit arrows must steer through the overlay")
 			_press(hud, 0, at, false)
 	hud.left_handed = false
 	hud.set_nav_car_screen(hud.safe_rect().get_center() + Vector2.RIGHT * hud.safe_rect().size.x * 0.2)
 	for scheme: int in [DriveControls.POINT, DriveControls.FIXED]:
 		hud.set_scheme(scheme)
-		if not hud.lesson_coach(2, "car", "BRAKE", "Press to slow down."):
+		if not hud.lesson_coach(First10.LessonSteps.LessonStep.BRAKE, "car", "BRAKE", "Press to slow down."):
 			problems.append("drive lesson: scheme %d did not get the car spotlight" % scheme)
 			continue
 		touch.position = hud.spotlight_target_rect().get_center()
@@ -1029,7 +1029,7 @@ func _check_drive_lesson_input() -> void:
 		drag.index = touch.index
 		drag.position = touch.position - Vector2.DOWN * 30.0 * hud.pt
 		hud._input(drag)
-		if not hud.stick_active() or hud.stick.length() <= DriveControls.DEAD or taps != [2]:
+		if not hud.stick_active() or hud.stick.length() <= DriveControls.DEAD or taps != [First10.LessonSteps.LessonStep.BRAKE]:
 			problems.append("drive lesson: scheme %d cannot drive through the car spotlight" % scheme)
 		touch.pressed = false
 		hud._input(touch)
@@ -1039,7 +1039,7 @@ func _check_drive_lesson_input() -> void:
 		if hud._cue_car_zone().has_point(outside) or not hud.stick_active() or hud.stick.length() <= DriveControls.DEAD:
 			problems.append("drive lesson: scheme %d must steer outside the car spotlight" % scheme)
 		_press(hud, 0, outside - Vector2.DOWN * 30.0 * hud.pt, false)
-		if hud.lesson_step() != 2 or taps != [2]:
+		if hud.lesson_step() != First10.LessonSteps.LessonStep.BRAKE or taps != [First10.LessonSteps.LessonStep.BRAKE]:
 			problems.append("drive lesson: scheme %d advanced on an outside drag" % scheme)
 	hud.free()
 
@@ -1169,28 +1169,44 @@ func _check_compact_drive_lesson() -> void:
 			hud.set_arrows_layout(true)
 			var arrows_drawn := hud.arrows_drawn
 			var swipes_drawn := hud.swipes_drawn
-			hud.lesson_coach(1, "steer_arrows", Hints.words_of("lesson_steer_title"), Hints.words_of("lesson_steer_arrows"))
+			hud.lesson_coach(First10.LessonSteps.LessonStep.STEER, "steer_arrows", Hints.words_of("lesson_steer_title"), Hints.words_of("lesson_steer_arrows"))
 			await process_frame
-			if hud.arrows_drawn == arrows_drawn or hud.swipes_drawn != swipes_drawn or hud.lesson_success_visible(1):
+			if hud.arrows_drawn == arrows_drawn or hud.swipes_drawn != swipes_drawn or hud.lesson_success_visible(First10.LessonSteps.LessonStep.STEER):
 				problems.append("drive lesson: Arrows must draw the steering cue on the buttons at %.2f text scale" % scale)
+			# STEER before a turn: both ways, with the turn's own arrow up, on the slider and the arrows.
+			hud.coach_off("drive_lesson")
+			hud.messages.set_nav_turn_busy(true)
+			for side: int in [-1, 1]:
+				for arrows: bool in [true, false]:
+					hud.set_arrows_layout(arrows)
+					var turn_words := Hints.words_of("lesson_%s_%s" % ["left" if side < 0 else "right", "arrows" if arrows else "gas"])
+					var up := hud.lesson_coach(First10.LessonSteps.LessonStep.STEER, "steer_arrows" if arrows else "steer",
+							Hints.words_of("lesson_steer_title"), turn_words, false, side)
+					hud._relayout()
+					var turn_box: Rect2 = hud._coach_ticket.get_global_rect()
+					if not up or not hud.safe_rect().encloses(turn_box) or not turn_box.encloses(hud._coach_words.get_global_rect()) \
+							or turn_box.intersects(hud.spotlight_target_rect()) or turn_box.intersects(hud.car_zone()):
+						problems.append("drive lesson: \"%s\" must fit before a turn at %.2f text scale, clear of the car and the control" % [turn_words, scale])
+			hud.messages.set_nav_turn_busy(false)
+			hud.coach_off("drive_lesson")
 			hud.set_arrows_layout(false)
 		# A viewport that has no room must give up its reading slot until the viewport changes.
 		hud.messages.opening_active = true
 		vp.size = Vector2i(360, 270)
 		await process_frame
-		var title := Hints.words_of("lesson_reverse_title")
-		var words := Hints.words_of("lesson_reverse_gas")
-		hud.lesson_coach(3, "brake", title, words)
+		var title := Hints.words_of("lesson_brake_title")
+		var words := Hints.words_of("lesson_brake_gas")
+		hud.lesson_coach(First10.LessonSteps.LessonStep.BRAKE, "brake", title, words)
 		hud._relayout()
 		var layouts := hud.layouts
 		for frame in 60:
 			hud._frame(1.0 / 60.0)
-			hud.lesson_coach(3, "brake", title, words)
+			hud.lesson_coach(First10.LessonSteps.LessonStep.BRAKE, "brake", title, words)
 			hud._relayout()
 		if hud.coach_up() != "" or hud.lesson_step() != -1 or not hud.ring_ok() or not hud.messages.attention_ok() or hud.layouts != layouts:
 			problems.append("drive lesson: a failed fit must release its slot and stop laying out")
 		vp.size = screen
-		if not hud.lesson_coach(3, "brake", title, words):
+		if not hud.lesson_coach(First10.LessonSteps.LessonStep.BRAKE, "brake", title, words):
 			problems.append("drive lesson: resize must retry a failed fit")
 		hud.obstacles = [hud.safe_rect(), hud.safe_rect().grow(-10.0 * hud.pt)]
 		hud._layout()
@@ -1200,14 +1216,14 @@ func _check_compact_drive_lesson() -> void:
 			problems.append("drive lesson: temporary obstacles must release the reading slot")
 		for frame in 60:
 			hud.obstacles.reverse()
-			hud.lesson_coach(3, "brake", title, words)
+			hud.lesson_coach(First10.LessonSteps.LessonStep.BRAKE, "brake", title, words)
 		if hud.layouts != blocked_layouts:
 			problems.append("drive lesson: reordering the same obstacles must not trigger layout")
 		hud.obstacles.clear()
-		if not hud.lesson_coach(3, "brake", title, words):
+		if not hud.lesson_coach(First10.LessonSteps.LessonStep.BRAKE, "brake", title, words):
 			problems.append("drive lesson: removing obstacles must restore the ticket without resizing")
-		hud.lesson_coach(3, "brake", title.repeat(100), words)
-		if hud.lesson_step() != -1 or not hud.lesson_coach(3, "brake", title, words):
+		hud.lesson_coach(First10.LessonSteps.LessonStep.BRAKE, "brake", title.repeat(100), words)
+		if hud.lesson_step() != -1 or not hud.lesson_coach(First10.LessonSteps.LessonStep.BRAKE, "brake", title, words):
 			problems.append("drive lesson: changed content must retry a failed fit without resizing")
 		vp.free()
 	Access.text_scale = old_scale
@@ -1736,7 +1752,10 @@ func _check_screen(screen: Vector2i) -> int:
 					hud.show_card("URATOWANI", "Cali i zdrowi: Szpital Praski.\nCzas 2:10 z 3:40 · punkty +1210 (razem 1210) · +97 zł",
 							PackedStringArray(["NEXT CALL", "FREE ROAM"]), Color("#56d68a"), false, "Rescued",
 							"Safe and sound at the hospital: time, score and pay above.")
+					# The widest thing saved for (garage.gd `goal_text`) in the money's place.
+					hud.goal_text = func() -> String: return "Mruczek 3999/4000"
 					hud.set_wallet(12442, 1274, 97)
+					hud.goal_text = Callable()
 				"rescue, host, egg":
 					hud.show_status("DO SZPITALA · Samodzielny Szpital Kliniczny im. prof. Witolda Orłowskiego", "2:31", "640 m",
 							"Pacjent na pokładzie: do zielonego światła", 0.3, Color("#ffc23a"), "", {}, "Patient on board: head for the green beacon")
@@ -3146,12 +3165,14 @@ func _check_garage(vp: SubViewport, hud: CanvasLayer, tag: String) -> int:
 	g.card.show_tab("parts")
 	w.zl = 12345
 	w.cars["tt"] = 20261201
-	for pick in ["mjata", "nitro", "tyres", "engine", "hatch", "mjata", "tyres", "bolonez", "paszat", "tt", "kadilak", "gr86", "porsza", "bawarka", "mruczelago"]:
+	for pick in ["mjata", "nitro", "tyres", "engine", "hatch", "mjata", "tyres", "bolonez", "paszat", "tt", "kadilak", "gr86", "porsza", "bawarka", "mruczelago", "bag", "seat"]:
 		if pick == "mjata" and states == 9:
 			w.zl = 100  # short
 		if pick == "tyres" and states == 10:
 			w.tune = {"tyres": 3, "engine": 1}  # maxed
 			w.nitro = true
+		if pick == "paszat":
+			g.save_for(pick)  # its button takes the pin off, the others put it on
 		g.card.pick_item(pick)
 		await process_frame
 		await process_frame
@@ -3160,6 +3181,10 @@ func _check_garage(vp: SubViewport, hud: CanvasLayer, tag: String) -> int:
 		var card2: Rect2 = rects2["card"]
 		if not safe.grow(0.5).encloses(card2):
 			problems.append("%s: the card %s sticks out of the safe area %s" % [where2, _pts(card2, pt), _pts(safe, pt)])
+		# A dear car's "what is missing" once pushed the panel wider, away from under the finger.
+		var row_w: float = g.card._action.custom_minimum_size.x + g.card._leave.custom_minimum_size.x + 8.0 * pt
+		if g.item_rule_now(pick) == "short" and row_w > g.card._inner * pt + 1.0:
+			problems.append("%s: the two buttons are wider than the panel (%.0f pt)" % [where2, row_w / pt])
 		var names2 := rects2.keys()
 		names2.erase("card")
 		for a in names2.size():
@@ -4039,62 +4064,61 @@ func _check_strip(hud: CanvasLayer, tag: String) -> void:
 	_check_strip_centre(hud, tag)
 
 
-## DEV „Czucie jazdy" centre (F 2026-12-13, feel_tune.gd TRIAL): Astra 6.3's case, centre → +60 pt →
-## centre → −60 pt → centre without lifting. Today a floating centre moves past 42 pt, so back at the
-## start the strip steers ~27 % the other way; with the trial a thumb landed on the strip steers zero
-## at its start, both hands, and a second finger beside it never takes it into a pinch; a floating thumb
-## gets STRIP_OVER pt before the centre moves. Step 0 keeps today's behaviour exactly.
+## The slider's centre never moves (F 2026-12-22): after a swipe of any length the thumb back where it
+## began steers straight, both ways and both hands, for a thumb on the hinted strip and a floating one.
+## Travel is full at the strip's end, a strip begun at the screen's edge still reaches full lock both
+## ways, and a second finger never takes a thumb on the hint into a pinch.
 func _check_strip_centre(hud: CanvasLayer, tag: String) -> void:
 	var pt: float = hud.pt
-	var FT: GDScript = load("res://scripts/feel_tune.gd")
-	for step in [0, 1]:
-		FT.call("set_trial", step)
-		for lefty in [false, true]:
-			hud.release_all()
-			hud.set_left_handed(lefty)
-			hud.set_scheme(1)
-			hud.set_arrows_layout(false)
-			var o: Vector2 = hud.call("_strip_hint_centre")
-			_press(hud, 0, o, true)
-			var worst := 0.0
-			for dx: float in [60.0, 0.0, -60.0, 0.0]:
-				_slide(hud, 0, o + Vector2(dx * pt, 0.0))
-				if dx == 0.0:
-					worst = maxf(worst, absf((hud.get("stick") as Vector2).x))
-			var side := "left-handed" if lefty else "right-handed"
-			if step == 1 and worst > 0.01:
-				problems.append("%s centre trial (%s): back at the strip's start it steers %.2f, not straight" % [tag, side, worst])
-			if step == 0 and worst < 0.2:
-				problems.append("%s centre trial step 0 (%s): the game's strip changed (back at the start %.2f; today ~0.4)" % [tag, side, worst])
-			_slide(hud, 0, o + Vector2(120.0 * pt, 0.0))
-			var full: float = (hud.get("stick") as Vector2).x
-			var knob: Vector2 = hud.get("_stick_point")
-			if step == 1 and (absf(full - 1.0) > 0.001 or absf(knob.x - o.x - float(hud.STICK_R) * pt) > 0.01):
-				problems.append("%s centre trial (%s): past the end the stick %.2f / knob %.1f pt, not full at the strip's end" % [tag, side, full, (knob.x - o.x) / pt])
-			if step == 1:
-				# A second finger near the anchored thumb, which today would wait to become a pinch.
-				_slide(hud, 0, o)
+	var r := float(hud.STICK_R) * pt
+	for lefty in [false, true]:
+		hud.release_all()
+		hud.set_left_handed(lefty)
+		hud.set_scheme(1)
+		hud.set_arrows_layout(false)
+		var side := "left-handed" if lefty else "right-handed"
+		var o: Vector2 = hud.call("_strip_hint_centre")
+		for from: Vector2 in [o, o + Vector2(0.0, -80.0 * pt)]:
+			var what := "on the hint" if from == o else "floating"
+			_press(hud, 0, from, true)
+			for swipe: float in [40.0, 60.0, -60.0, 80.0, -80.0, 120.0]:
+				_slide(hud, 0, from + Vector2(swipe * pt, 0.0))
+				var full: float = (hud.get("stick") as Vector2).x
+				var knob: float = (hud.get("_stick_point") as Vector2).x - from.x
+				if absf(swipe) >= float(hud.STICK_R) and (absf(full - signf(swipe)) > 0.001 or absf(knob - signf(swipe) * r) > 0.01):
+					problems.append("%s strip (%s, %s): a %.0f pt swipe gives %.2f with the knob at %.1f pt, not full at the strip's end" % [tag, side, what, swipe, full, knob / pt])
+				_slide(hud, 0, from)
+				var back: float = (hud.get("stick") as Vector2).x
+				if absf(back) > 0.001:
+					problems.append("%s strip (%s, %s): %.0f pt and back steers %.2f, not straight" % [tag, side, what, swipe, back])
+			if from == o:
 				_press(hud, 1, o + Vector2(0.0, -60.0 * pt), true)
 				_slide(hud, 1, o + Vector2(0.0, -160.0 * pt))
 				if int(hud.get("_stick_index")) != 0:
-					problems.append("%s centre trial (%s): a second finger took the strip thumb into a pinch" % [tag, side])
+					problems.append("%s strip (%s): a second finger took the strip thumb into a pinch" % [tag, side])
 				_press(hud, 1, o + Vector2(0.0, -160.0 * pt), false)
-			_press(hud, 0, o, false)
-			if step == 1:
-				# A floating thumb (off the hint): STRIP_OVER pt of overtravel before its centre follows.
-				var f := o + Vector2(0.0, -80.0 * pt)
-				_press(hud, 0, f, true)
-				var r := float(hud.STICK_R) * pt
-				_slide(hud, 0, f + Vector2(r + float(hud.STRIP_OVER) * pt, 0.0))
-				_slide(hud, 0, f)
-				var back: float = (hud.get("stick") as Vector2).x
-				_slide(hud, 0, f + Vector2(r + float(hud.STRIP_OVER) * pt + 20.0 * pt, 0.0))
-				_slide(hud, 0, f)
-				var moved: float = (hud.get("stick") as Vector2).x
-				if absf(back) > 0.01 or moved > -0.3 or moved < -0.7:
-					problems.append("%s centre trial (%s): floating thumb back %.2f (want 0) after the overtravel, %.2f (want ~-0.48) past it" % [tag, side, back, moved])
-				_press(hud, 0, f, false)
-	FT.call("set_trial", 0)
+			_press(hud, 0, from, false)
+		var wide: float = (hud.get("_screen") as Vector2).x
+		var edge := wide - 4.0 * pt if lefty else 4.0 * pt
+		_press(hud, 0, Vector2(edge, o.y - 80.0 * pt), true)
+		for at: float in [0.0 if not lefty else wide, edge + (90.0 if not lefty else -90.0) * pt]:
+			_slide(hud, 0, Vector2(at, o.y - 80.0 * pt))
+			if absf((hud.get("stick") as Vector2).x) < 0.999:
+				problems.append("%s strip (%s): begun at the screen's edge, one way stops at %.2f of full" % [tag, side, (hud.get("stick") as Vector2).x])
+		_press(hud, 0, Vector2(edge, o.y - 80.0 * pt), false)
+		for off: float in [14.0, 25.0, 40.0]:  # a thumb landing near the edge does not steer by itself
+			var land := Vector2(wide - off * pt if lefty else off * pt, o.y - 80.0 * pt)
+			_press(hud, 0, land, true)
+			var start: float = (hud.get("stick") as Vector2).x
+			_slide(hud, 0, Vector2(wide if lefty else 0.0, land.y))
+			var out: float = absf((hud.get("stick") as Vector2).x)
+			_slide(hud, 0, land + Vector2((-90.0 if lefty else 90.0) * pt, 0.0))
+			var inward: float = absf((hud.get("stick") as Vector2).x)
+			_slide(hud, 0, land)
+			var back: float = (hud.get("stick") as Vector2).x
+			if absf(start) > 0.001 or absf(back) > 0.001 or out < 0.999 or inward < 0.999:
+				problems.append("%s strip (%s): %.0f pt from the edge it lands at %.2f, reaches %.2f / %.2f and comes back to %.2f" % [tag, side, off, start, out, inward, back])
+			_press(hud, 0, land, false)
 	hud.set_left_handed(false)
 	hud.release_all()
 

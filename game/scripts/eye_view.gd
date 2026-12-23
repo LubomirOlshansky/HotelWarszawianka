@@ -49,7 +49,7 @@ var _far_shadow := 900.0
 var _cabin: Cabin
 var _inside: Node3D
 var _car: Node3D
-var _before := FollowCamera.VIEW_RISING
+var _before := FollowCamera.VIEW_NORMAL
 var _ray := PhysicsRayQueryParameters3D.new()
 
 
