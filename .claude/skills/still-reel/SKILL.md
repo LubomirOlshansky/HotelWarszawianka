@@ -47,7 +47,7 @@ what no list names (yard houses, a tower behind a roof, a high wall drawn as law
   (Karowa's "private garden with laundry" was a convent's). Note each photo's camera point and heading.
 - A detail F asks for "as in reality" (tyre marks) is searched for first. Not in the photos: say so, call it a design choice.
 - Look for an open pull request on the frame's houses before writing a job.
-- Google pictures and the pair sheets stay in `refs/`; Mapillary photos go to `/mnt/project-files/refs/` with their SOURCES.md.
+- Google pictures and the pair sheets stay in `refs/` (only step 3's three-panel picture for F leaves it); Mapillary photos go to `/mnt/project-files/refs/` with their SOURCES.md.
 - F's season comes from the shot's date; green trees need `--season=summer`.
 
 ## 2. Decide, and write it on one page (no stop for F here)
@@ -95,7 +95,18 @@ Gemini may model when F has said so for the reel: a short test run first, one ho
 
 Ledger: `/mnt/project-files/<reel>/shots.md` (place, x, z, cells, status, owner, sha, F's words the same hour).
 
-**What F is shown.** One joined picture, never one branch's. Each job's branch lacks the others' work, and F
+**What F is shown: always three pictures side by side, before, after and the real place from the same camera**
+(F, 2026-12-23: "so that I see how it looks in life"), also when a fix is shown again:
+
+```zsh
+python3 -I tools/reel_frame.py --triple=/mnt/project-files/place-reels/real-view/NAME.jpg --before=OLD.png --after=NEW.png \
+  --real=refs/NAME/3dtiles/NAME_frame.png --title="Plac Trzech Krzyży" --note="the ground is OUT OF DATE, before the rebuild"
+```
+
+`--note` says what in the real view is old or another season, checked on dated photos. The picture holds Google imagery with its
+credit line: it goes to F in this private project and to nobody else, never into the repo, a PR, the before/after gallery or a post.
+
+One joined picture, never one branch's. Each job's branch lacks the others' work, and F
 spent an evening pinning houses that were already rebuilt. Merge the ready branches into a local build (never
 pushed), bake, shoot F's frame, and list under the picture what is still old in it. When F pins something: say what
 the house is, whether it is fixed, and show that; a new fault goes to its owner with F's words the same minute.
@@ -114,6 +125,7 @@ the house is, whether it is fixed, and show that; a new fault goes to its owner 
 | Missing models found by filming | step 1 before any render |
 | Wrong houses passed as "ready", F found them | 1b: same camera, every cell judged |
 | F pinned houses that were already fixed | step 3: one joined picture |
+| F could not tell from before and after what is true | step 3: the real place as the third panel |
 | No motion for hours while models queue | step 2's grey-box loop, few map jobs |
 | Film-only models | step 3, merged first |
 | Shadows creeping, clouds | frozen clock, locked weather, sun checked on the still |

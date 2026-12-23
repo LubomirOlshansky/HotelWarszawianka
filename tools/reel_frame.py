@@ -4,6 +4,7 @@ Usage:
     python3 -I tools/reel_frame.py SHOT.png [--out=DIR] [--sites=sites.json --zones=zones.json]
     python3 -I tools/reel_frame.py --flags="--cam=55.30,4.75,28.13 --yaw=61.25 --pitch=-14.75 --size=154.23"
     python3 -I tools/reel_frame.py --flags="..." --game=STILL.png --real=refs/NAME/3dtiles/NAME_frame.png --out=refs/NAME/pairs
+    python3 -I tools/reel_frame.py --triple=OUT.jpg --before=OLD.png --after=NEW.png --real=refs/NAME/3dtiles/NAME_frame.png [--title="..."] [--note="..."]
     python3 -I tools/reel_frame.py --selftest
 
 The first step of a still-shot reel (skill `still-reel`). SHOT is a Promo Mode screenshot (its stamp
@@ -20,7 +21,7 @@ another drops out. It writes to DIR (default build/reel/):
     labels.png   the screenshot's frame (or the boxes) with the ledger's numbers on it (needs Pillow)
 
 --real is the same view of the real place (`node tools/tiles3d/render.mjs --slug=NAME --frame="FLAGS"`,
-Google 3D Tiles: keep the output under refs/, never in a PR, a post or the shared folder). The two
+Google 3D Tiles: keep the pair sheets under refs/, never in a PR, a post or the shared folder). The two
 pictures are cut into the same 3 x 5 cells, real left and game right, one sheet a row:
 
     pair_1.jpg .. pair_5.jpg   the rows from the top; cells A, B, C from the left
@@ -28,6 +29,10 @@ pictures are cut into the same 3 x 5 cells, real left and game right, one sheet 
 
 Cells, not houses, because what a frame misses is what the map does not list: yard houses, a tower
 behind a roof, trees. --game takes the picture to judge (a scout still) when it is not SHOT.
+
+--triple makes the one picture F is shown of a place: before, after and the real view from the same
+camera, side by side. --note says what is out of date in the real view (3D Tiles can be years old).
+It holds Google imagery with its credit line: F's private project only, never the repo or a public place.
 
 Status is a proposal, checked by eye on the scout still:
     READY   a model of its own with a 3D Tiles spec and a night check
@@ -515,6 +520,36 @@ def pairs(out, game, real, ratio):
         im.save(os.path.join(out, "pair_%d.jpg" % (r + 1)), quality=90)
 
 
+def may_hold_google(path):
+    """Google imagery may be written outside the repository or under its gitignored refs/, nowhere else."""
+    full = os.path.realpath(path) + os.sep
+    root = os.path.realpath(ROOT)
+    return not full.startswith(root + os.sep) or full.startswith(os.path.join(root, "refs") + os.sep)
+
+
+def triple(path, before, after, real, title="", note="", ratio=0.5625):
+    """What F is shown: before, after and the real place from the same camera, side by side."""
+    from PIL import Image, ImageDraw, ImageFont
+    w, gap, top, foot = 1080, 24, 130, 80
+    h = round(w / ratio)
+    im = Image.new("RGB", (3 * w + 2 * gap, top + h + foot), (16, 20, 26))
+    d = ImageDraw.Draw(im)
+
+    def text(x, y, words, size, room, fill="white"):
+        face = os.path.join(ROOT, "game", "fonts", "ui", "IBMPlexSans-SemiBold.ttf")   # has the Polish letters
+        font = ImageFont.truetype(face, size)
+        while d.textlength(words, font=font) > room and size > 20:
+            size -= 2
+            font = ImageFont.truetype(face, size)
+        d.text((x, y), words, fill=fill, font=font, anchor="mm")
+    for i, (words, src) in enumerate((("BEFORE", before), ("AFTER", after), ("REAL PLACE", real))):
+        im.paste(fitted(src, ratio, w), (i * (w + gap), top))
+        text(i * (w + gap) + w / 2, top / 2, words, 60, w)
+    line = " - ".join(t for t in (title, "Real view: " + (note or "Google 3D Tiles, same camera")) if t)
+    text(im.size[0] / 2, top + h + foot / 2, line, 44, im.size[0] - 40, (255, 214, 120) if note else "white")
+    im.save(path, quality=92)
+
+
 def labels(path, f, depth, shot):
     """The frame with the ledger's numbers: green READY, amber CHECK, red MODEL, blue letters ground."""
     try:
@@ -584,6 +619,8 @@ def selftest():
     want(status_of("model", {"spec": "s", "spec_kind": "photo", "next": ""})[0] == "CHECK", "photo-only shape is CHECK")
     want((cell(0.0, 0.0), cell(0.5, 0.5), cell(1.0, 1.0)) == ("A1", "B3", "C5"), "the cells cover the frame")
     want(compare_sheet(f, "x").count("| OPEN |") == CELLS[0] * CELLS[1], "every cell waits for a verdict")
+    want(not may_hold_google(os.path.join(ROOT, "docs", "x.jpg")), "Google imagery is refused in the repository")
+    want(may_hold_google(os.path.join(ROOT, "refs", "a", "x.jpg")), "refs/ may hold Google imagery")
     import promo_shot
     stamp = {"x": 1, "y": 2, "z": 3, "yaw": 4, "tilt": 20, "frame_m": 100, "hour": None, "date": None, "rain": False}
     want("--camview=0" in promo_shot.flags(stamp).split(), "a shot's flags hold the pitch against other driving views")
@@ -599,6 +636,14 @@ def main(argv):
         return selftest()
     opt = dict(a[2:].split("=", 1) for a in argv if a.startswith("--") and "=" in a)
     shots = [a for a in argv if not a.startswith("--")]
+    if "triple" in opt:
+        if not all(k in opt for k in ("before", "after", "real")):
+            sys.exit("reel_frame: --triple needs --before=, --after= and --real=")
+        if not may_hold_google(opt["triple"]):
+            sys.exit("reel_frame: --triple holds Google imagery: write it outside the repository or under refs/")
+        triple(opt["triple"], opt["before"], opt["after"], opt["real"], opt.get("title", ""), opt.get("note", ""))
+        print("reel_frame: before, after and the real place -> " + opt["triple"])
+        return 0
     if len(shots) + ("flags" in opt) != 1:
         sys.exit(__doc__)
     if shots:
@@ -634,9 +679,8 @@ def main(argv):
         game = opt.get("game") or (shots[0] if shots else "")
         if not game:
             sys.exit("reel_frame: --real needs the game's picture too (--game=STILL.png)")
-        real_out = os.path.abspath(out)
-        if os.path.join(ROOT, "refs") + os.sep not in real_out + os.sep:
-            sys.exit("reel_frame: --real writes Google imagery, so --out must be inside refs/ (gitignored)")
+        if not may_hold_google(out):
+            sys.exit("reel_frame: --real writes Google imagery, so --out must be under refs/ or outside the repository")
         pairs(out, game, opt["real"], ratio)
         sheet = os.path.join(out, "compare.md")
         if not os.path.exists(sheet):       # verdicts already filled in are kept
