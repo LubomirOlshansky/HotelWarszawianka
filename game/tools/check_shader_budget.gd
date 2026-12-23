@@ -36,7 +36,9 @@ const NO_GLASS := "#define NO_GLASS_TABLES\n"
 const CAPS := {"building.gdshader": 419, "panel.gdshader": 200}
 
 var _func := RegEx.create_from_string("(?m)^[a-z][A-Za-z0-9_]*\\s+([A-Za-z_][A-Za-z0-9_]*)\\s*\\([^;{]*\\)\\s*\\{")
-var _flow := RegEx.create_from_string("\\bif\\s*\\(|\\bfor\\s*\\(|\\bwhile\\s*\\(|\\breturn\\b|\\?|&&|\\|\\|")
+var _flow := RegEx.create_from_string("\\bif\\s*\\(|\\bfor\\s*\\(|\\bwhile\\s*\\(|\\breturn\\b|\\bcontinue\\b|\\bbreak\\b|\\?|&&|\\|\\|")
+var _loop := RegEx.create_from_string("\\b(?:for|while)\\s*\\([^{]*\\{")
+var _in_loop := RegEx.create_from_string("\\bfor\\s*\\(|\\bwhile\\s*\\(|\\bcontinue\\b|\\bbreak\\b|\\breturn\\b")
 var _call := RegEx.create_from_string("\\b([A-Za-z_][A-Za-z0-9_]*)\\s*\\(")
 
 
@@ -81,6 +83,8 @@ func _init() -> void:
 				print("%s: videos only, left out of every export" % label)
 				continue
 			var unshaded := RegEx.create_from_string("render_mode[^;]*\\bunshaded\\b").search(source) != null
+			if not unshaded:
+				over.append_array(_loop_problems(label, source))
 			var budget: int = BUDGETS.get(f, UNSHADED_BUDGET if unshaded else LIT_BUDGET)
 			var cost := fragment_cost(source)
 			print("%s: %d of %d%s" % [label, cost, budget, " (unshaded)" if unshaded else ""])
@@ -173,6 +177,23 @@ static func aniso_repeat(code: String) -> String:
 		if hints.contains("anisotropic") and hints.contains("repeat_enable"):
 			return m.get_string(1)
 	return ""
+
+
+## A lit shader's loops are flat runs of plain maths: no loop in a loop, `continue`, `break` or `return`
+## inside one. The driver unrolls a loop of a fixed length, so each of those costs once per turn, which
+## the count below doesn't see (2026-12-23: Karowa's 20 boxes, a `continue` and a loop in each, counted as 5).
+func _loop_problems(label: String, code: String) -> PackedStringArray:
+	var problems: PackedStringArray = []
+	for m in _loop.search_all(code):
+		var end := m.get_end()
+		var depth := 1
+		while depth > 0 and end < code.length():
+			depth += int(code[end] == "{") - int(code[end] == "}")
+			end += 1
+		var found := _in_loop.search(code.substr(m.get_end(), end - m.get_end()))
+		if found != null:
+			problems.append("%s: \"%s\" inside the loop \"%s\"" % [label, found.get_string(), m.get_string().trim_suffix("{").strip_edges()])
+	return problems
 
 
 ## The control-flow cost of fragment() with every call inlined.
