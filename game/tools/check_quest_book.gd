@@ -133,16 +133,16 @@ func _initialize() -> void:
 
 
 ## The mode marks (F 2026-12-23): every mode has a shape, every HELIKOPTER mission is marked as flown,
-## and no mission row is left without a mark.
+## and only the missions in MODES carry a mark.
 func _modes(f: Dictionary) -> void:
-	for mode: String in QuestBook.MODES.values() + ["car"]:
+	for mode: String in QuestBook.MODES.values():
 		_expect(MapIcons.SHAPES.has("mode_" + mode), "no shape for the mode '%s'" % mode)
 	for id: String in QuestBook.HELI_LINES:
 		_expect(QuestBook.mode("heli_" + id) == "heli", "the helicopter mission '%s' is not marked 'heli' in MODES" % id)
 	for t: Dictionary in QuestBook.tabs(f):
 		for it: Dictionary in t["items"]:
-			var want: bool = not (str(t["key"]) in QuestBook.UNMARKED_TABS or str(it["id"]) in QuestBook.UNMARKED)
-			_expect((str(it["mode"]) != "") == want, "row '%s' in %s: mode '%s'" % [it["id"], t["key"], it["mode"]])
+			var want := "" if str(t["key"]) in QuestBook.UNMARKED_TABS else QuestBook.mode(str(it["id"]))
+			_expect(str(it["mode"]) == want, "row '%s' in %s: mode '%s'" % [it["id"], t["key"], it["mode"]])
 
 
 ## Layout B (F, 22 Dec): QUESTS opens on the game's next step, a row says its distance once, and an activity

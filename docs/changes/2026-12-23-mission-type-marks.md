@@ -1,1 +1,1 @@
-- Missions now carry a small mark for how you play them: car, helicopter, boat or mini-game, in QUESTS and on the full map.
+- Missions now carry a small mark for how you play them when it is not by car: helicopter, boat or mini-game, in QUESTS and on the full map.
