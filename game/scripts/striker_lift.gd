@@ -574,7 +574,7 @@ func _set_down() -> void:
 	match_scene.act = StadiumMatch.Act.WARM_UP
 	_sound("whistle", 6.0)
 	_log("set down: %s, churn %.1f, %.0f s, %d stars, pay %d" % [Entry.keys()[last["entry"]], churn, secs, p[2], p[0]])
-	# The goal as a pixel scene; where it isn't played (a run flown again), Oskar shows it on the pitch (`_show`).
+	# The goal as a pixel scene; where it isn't played (the autopilot, a replay), Oskar shows it on the pitch (`_show`).
 	play_scenes(["oskar_goal"], func() -> void:
 		if _filmed:
 			_show_t = UP + DIZZY * _dizzy + DASH + SHOT)

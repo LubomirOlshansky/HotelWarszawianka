@@ -201,7 +201,7 @@ func _process(dt: float) -> void:
 			_lay_out()
 
 
-## Everything that goes down is the scene's; what goes up passes, so a pedal held into the scene lets go.
+## Everything that goes down is the scene's; what goes up passes (the HUD let go of all it held, activity.gd).
 func _input(event: InputEvent) -> void:
 	var down := (event is InputEventScreenTouch or event is InputEventMouseButton or event is InputEventKey \
 			or event is InputEventJoypadButton) and event.is_pressed()

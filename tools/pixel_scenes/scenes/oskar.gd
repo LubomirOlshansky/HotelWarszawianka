@@ -10,9 +10,6 @@ const GREEN := Color("#1f8a4c")
 const CREAM := Color("#f7f1e4")
 const INK := Color("#1b1a20")
 
-## The arm with the smoothie at his mouth.
-const SIP: Array[Vector3] = [Vector3(-0.8, 0, 0.35), Vector3(-1.45, 0, -0.5)]
-
 static var K: GDScript
 static var C: GDScript
 
@@ -112,10 +109,14 @@ static func upright(cup: Node3D) -> void:
 
 
 ## Somebody plain: a guest, the keeper, the linesman.
-static func plain(top: Color, legs: Color, hair: Color, long_hair := false, extra := {}) -> Dictionary:
+static func plain(top: Color, legs: Color, hair: Color, long_hair := false, extra := {}, happy := false) -> Dictionary:
 	var head_ := func(s) -> void:
 		C.eyes(s)
-		C.b(s, Vector3(0, 0.14, 0.245), Vector3(0.11, 0.03, 0.03), Color("#9c3a3f"))
+		if happy:
+			C.b(s, Vector3(0, 0.12, 0.24), Vector3(0.18, 0.08, 0.03), Color("#7a2a30"))
+			C.b(s, Vector3(0, 0.138, 0.25), Vector3(0.14, 0.035, 0.03), Color("#ffffff"))
+		else:
+			C.b(s, Vector3(0, 0.14, 0.245), Vector3(0.11, 0.03, 0.03), Color("#9c3a3f"))
 		C.ball(s, Vector3(0, 0.37, -0.04), Vector3(0.26, 0.2, 0.25), hair, 12)
 		if long_hair:
 			for sg: float in [1.0, -1.0]:
@@ -132,6 +133,12 @@ static func sofa(parent: Node3D) -> Node3D:
 	m.mesh = Striker._sofa()
 	m.material_override = Models.material()
 	n.add_child(m)
+	# A throw under his hips: cream shorts on a cream sofa vanish.
+	var s = Models.Shape.new()
+	C.b(s, Vector3(0.35, 0.545, 0.1), Vector3(1.05, 0.03, 0.98), Color("#2f7fb8"))
+	C.b(s, Vector3(0.35, 0.83, -0.25), Vector3(1.05, 0.62, 0.05), Color("#2f7fb8"))
+	C.b(s, Vector3(0.35, 0.44, 0.59), Vector3(1.05, 0.22, 0.03), Color("#25689a"))
+	K.mesh(s, n)
 	return n
 
 
@@ -156,8 +163,8 @@ static func lounge(p: Dictionary, t: float) -> void:
 	p.rl[1].rotation = Vector3.ZERO
 	p.r[0].rotation = Vector3(-0.2, 0, -0.95)
 	p.r[1].rotation = Vector3(-0.3, 0, -2.0)
-	p.l[0].rotation = SIP[0]
-	p.l[1].rotation = SIP[1]
+	p.l[0].rotation = Vector3(-0.5, 0, 0.9)
+	p.l[1].rotation = Vector3(-1.0, 0, 1.0)
 
 
 static func frame_at(eye: Vector3, dir: Vector3, ground: float, ahead: float) -> Transform3D:
@@ -171,9 +178,8 @@ static func _club(k: Dictionary, m) -> void:
 	var eye := Vector3(-1686.5, deck + 1.55, -96.5)
 	var pal := Vector3(-1230, 0, 245)
 	var dir := Vector3(pal.x - eye.x, 0, pal.z - eye.z).normalized().rotated(Vector3.UP, 0.13)
-	K.aim(k, eye, eye + dir * 40.0 + Vector3(0, -0.6, 0), 24.0, Vector3(0.35, -0.55, 0.75))
+	K.aim(k, eye, eye + dir * 40.0 + Vector3(0, 0.2, 0), 27.0, Vector3(0.35, -0.55, 0.75))
 	var F := frame_at(eye, dir, deck, 6.6)
-	print("PAL ", k.cb.unproject_position(Vector3(-1214, 200, 247)), " deck ", deck)
 	var act := Node3D.new()
 	k.ac.add_child(act)
 	act.transform = F
@@ -185,13 +191,14 @@ static func _club(k: Dictionary, m) -> void:
 	var cup := drink(O.l)
 	phone(O.r)
 	var guests: Array = []
-	for g: Array in [[-2.7, -3.2, "#ff4f8b", "#2f3550", "#2a1c18", true], [-1.5, -4.2, "#38d6c9", "#3b3f55", "#e0b060", true],
-			[0.4, -3.6, "#ffc23a", "#26242c", "#4a2a18", false], [1.3, -4.4, "#8f6bff", "#5a4a42", "#1f1a1c", false],
-			[2.7, -0.9, "#ff7a3d", "#2f3550", "#c04a2a", true]]:
-		var p := plain(Color(g[2]), Color(g[3]), Color(g[4]), g[5])
+	for g: Array in [[-2.9, -3.2, "#ff4f8b", "#2f3550", "#2a1c18", true], [0.35, -3.6, "#ffc23a", "#26242c", "#4a2a18", false],
+			[1.85, -0.9, "#8f6bff", "#5a4a42", "#1f1a1c", false], [2.75, -1.2, "#38d6c9", "#3b3f55", "#e0b060", true]]:
+		var p := plain(Color(g[2]), Color(g[3]), Color(g[4]), g[5], {}, true)
 		act.add_child(p.root)
 		p.root.position = Vector3(g[0], 0, g[1])
 		p.root.rotation.y = 0.4 * sin(float(g[0]) * 3.0)
+		if guests.size() % 2:
+			drink(p.r)
 		guests.append(p)
 	var hook := _hook(act)
 	for f in 60:
@@ -201,8 +208,8 @@ static func _club(k: Dictionary, m) -> void:
 		var ask: float = K.key(t, [[1.9, 0.0], [2.2, 1.0], [3.2, 1.0], [3.5, 0.0]])
 		O.head.rotation.x = -0.12 * ask
 		O.head.rotation.z = -0.5 - 0.22 * ask
-		O.l[0].rotation = SIP[0].lerp(Vector3(-0.5, 0, 0.9), ask)
-		O.l[1].rotation = SIP[1].lerp(Vector3(-1.0, 0, 1.0), ask)
+		O.l[0].rotation = Vector3(-0.5, 0, 0.9 + 0.1 * sin(t * 2.0) + 0.12 * ask)
+		O.l[1].rotation = Vector3(-1.0, 0, 1.0)
 		var up: float = K.key(t, [[3.9, 0.0], [4.3, 1.0]])
 		O.head.rotation.x -= 0.35 * up
 		upright(cup)
@@ -217,7 +224,7 @@ static func _club(k: Dictionary, m) -> void:
 			g.r[0].rotation = Vector3(0, 0, -2.5 + 0.35 * b) if i % 2 == 0 else Vector3(-0.8, 0, -0.3)
 			g.r[1].rotation = Vector3(0, 0, -0.3) if i % 2 == 0 else Vector3(-1.4, 0, 0)
 		var sw := sin(t * 2.6) * 0.06
-		hook.position = couch.position + Vector3(sw * 3.0, K.key(t, [[3.5, 5.0], [5.0, 2.55]]), 0)
+		hook.position = couch.position + Vector3(sw * 3.0, K.key(t, [[2.9, 5.0], [3.9, 2.55]]), 0)
 		hook.rotation.z = sw
 		if m.test and f % 10:
 			continue
@@ -300,9 +307,8 @@ static func _land(k: Dictionary, m) -> void:
 		couch.rotation = Vector3(0, 0.12, sw)
 		hook.position = couch.position + Vector3(-sw * 2.4, 2.55 + maxf(0.0, t - 1.5) * 3.0, 0)
 		lounge(O, t)
-		var hey: float = K.key(t, [[0.4, 0.0], [0.7, 1.0]])
-		O.l[0].rotation = SIP[0].lerp(Vector3(-0.3, 0, 1.9), hey)
-		O.l[1].rotation = SIP[1].lerp(Vector3(0, 0, 0.7 + 0.35 * sin(t * 12.0)), hey)
+		O.l[0].rotation = Vector3(-0.3, 0, 1.9)
+		O.l[1].rotation = Vector3(0, 0, 0.7 + 0.35 * sin(t * 12.0))
 		upright(cup)
 		# The keeper follows him down and scratches his head.
 		keeper.head.rotation = Vector3(-0.45 * clampf(y / 1.15, 0.0, 1.0), 0, 0)
@@ -337,7 +343,7 @@ static func _goal(parent: Node3D) -> MeshInstance3D:
 ## From behind him: the run-up, the shot into the top corner, the keeper too late, the stand on its feet.
 static func _shot(k: Dictionary, m) -> void:
 	var full := _stands(k, m)
-	var F := _on_pitch(k, full, Vector3(-1.2, 1.35, -37.5), Vector3(0.06, 0, -1), 27.0, 1.5, 5.0, Vector3(-0.45, -0.6, -0.5))
+	var F := _on_pitch(k, full, Vector3(-1.2, 1.35, -37.5), Vector3(0.06, 0, -1), 27.0, -0.2, 5.0, Vector3(-0.45, -0.6, -0.5))
 	var act := Node3D.new()
 	k.ac.add_child(act)
 	act.transform = F
@@ -426,21 +432,22 @@ static func _flag(k: Dictionary, m) -> void:
 	var flag: MeshInstance3D = C.part(ref.r[1], Vector3.ZERO, s)
 	for f in 30:
 		var t := f / 10.0
-		var up: float = K.key(t, [[0.1, 0.0], [0.4, 1.0]])
+		var up: float = K.key(t, [[0.1, 0.0], [0.4, 1.0], [2.0, 1.0], [2.3, 0.0]])
 		ref.r[0].rotation = Vector3(0, 0, -3.0 * up)
 		ref.r[1].rotation = Vector3(0, 0, -0.12 * up)
 		flag.rotation.y = 0.25 * sin(t * 16.0) * clampf(1.2 - t, 0.0, 1.0)
 		ref.l[0].rotation = Vector3(-1.4 * up, 0, 0.1)
 		ref.head.rotation.y = 0.5
 		# He hears his name, turns round, a hand on his heart.
-		O.root.rotation.y = K.key(t, [[0.7, 2.6], [1.3, -0.25]])
+		O.root.rotation.y = K.key(t, [[0.5, 3.7], [0.8, 5.1], [1.2, 5.1], [1.5, 5.75]])
 		O.head.rotation = Vector3(0, K.key(t, [[0.4, 0.0], [0.7, 0.6], [1.3, 0.0]]), K.key(t, [[1.4, 0.0], [1.7, -0.14]]))
 		var me: float = K.key(t, [[1.3, 0.0], [1.6, 1.0]])
 		O.hip.position.y = 0.82
-		O.r[0].rotation = Vector3(-0.75 * me, 0, -0.35)
-		O.r[1].rotation = Vector3(-0.9 * me, 0, 1.3 * me)
-		O.l[0].rotation = Vector3(-0.2 * me, 0, 0.3 + 0.9 * me)
-		O.l[1].rotation = Vector3(-0.5 * me, 0, 0.9 * me)
+		# A hand held out to the linesman, the other on his chest.
+		O.r[0].rotation = Vector3(0, 0, -0.35 - 0.95 * me - 0.1 * me * sin(t * 9.0))
+		O.r[1].rotation = Vector3(0, 0, -0.15 * me)
+		O.l[0].rotation = Vector3(-0.75 * me, 0, 0.35)
+		O.l[1].rotation = Vector3(-0.9 * me, 0, -1.3 * me)
 		if m.test and f % 10:
 			continue
 		await K.shoot(k, k.ac, m.out + "a_%02d.png" % f)

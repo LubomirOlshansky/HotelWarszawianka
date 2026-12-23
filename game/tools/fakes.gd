@@ -137,6 +137,12 @@ class Hud extends CanvasLayer:
 	var card_modal := false
 	var card_optional := false
 
+	## What the player holds (hud.gd `release_all`): a check sets it, whoever pauses the game lets go of it.
+	var held := false
+
+	func release_all() -> void:
+		held = false
+
 	func show_card(title: String, text: String, btn: PackedStringArray, a: Color, bottom := false, te := "", be := "", s := false) -> void:
 		_up(title, text, btn)
 		stacked = s

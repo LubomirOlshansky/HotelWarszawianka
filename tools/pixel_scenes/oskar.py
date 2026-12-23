@@ -39,12 +39,12 @@ def main():
     club = scene(work + "/club", DUSK, 170, CLOUD)
     for i, im in enumerate(club):
         if 3 <= i < 19:
-            pop(im, bubble(join(BALL, BANG), "right"), 92, 58, i - 3)
+            pop(im, bubble(join(BALL, BANG), "right"), 88, 122, i - 3)
     land = scene(work + "/land", DUSK, 200, [])
     shot = scene(work + "/shot", DUSK, 200, [])
     for i, im in enumerate(shot):
         if i >= 14:
-            text(im, (318 + (3 if i % 4 == 0 else 0), 14 - (6 if i == 14 else 0)), "GOOOL!", HUGE, "#ffc72e" if i % 4 else "#ffffff")
+            text(im, (318 + (3 if i % 4 == 0 else 0), 14 - (6 if i == 14 else 0)), "GOOOL!", HUGE, "#ffc72e")
     flag = scene(work + "/flag", DUSK, 200, [])
     np.savez(out, oskar_club=np.array(club), oskar_goal=np.array(land + shot + flag))
 

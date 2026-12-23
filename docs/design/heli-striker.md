@@ -23,8 +23,8 @@ is about to start", with a time limit, short words and a clear place in the menu
    ball and scores. In the starting eleven 320 zł, off the bench (up to a minute late) 270, in the last minutes
    220; +60 for a smooth flight; 30 respect. Three stars: delivered, by the kick-off, smooth. Nothing fails.
 7. **Two pixel scenes** (skill pixel-scene; a tap skips them): `oskar_club` before the take-off, `oskar_goal` at the
-   set-down. After the goal's scene the pitch starts at the cheering; a run flown again has no scenes, so there he scores
-   on the pitch.
+   set-down. After the goal's scene the pitch starts at the cheering; where no scene plays (the autopilot, a
+   replay) he scores on the pitch.
 
 ## The words
 

@@ -119,7 +119,9 @@ func _back_to_the_game(when: String) -> void:
 
 
 func _plays(ids: Array[String]) -> void:
+	_hud.held = true
 	var s := _show(ids)
+	_ok(not _hud.held, "a pedal held into a scene stays pressed: the HUD hears no finger go up under the pause")
 	_ok(s != null and paused and not _drawn and not _hud.visible, "a scene is up, but the game runs, the city is drawn or the HUD shows")
 	var seen: Array[String] = []
 	for i in 3000:
