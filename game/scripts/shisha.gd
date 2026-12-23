@@ -634,11 +634,11 @@ func _offer_card() -> Dictionary:
 
 func _refused(timed_out: bool) -> void:
 	if timed_out:
-		hud.toast("Nieodebrane połączenie: %s" % FRIEND, "Missed call: %s" % FRIEND)
+		hud.toast("Nieodebrane: %s" % FRIEND, "Missed call: %s" % FRIEND)
 	elif phase == Phase.RING:
-		hud.toast("Odrzucono. Stas napisze na grupie, że nie wierzysz w projekt.", "Declined. Stas will tell the group chat you don't believe in the project.")
+		hud.toast("Odrzucono. Stas napisze o tym na grupie.", "Declined. Stas will tell the group chat.")
 	else:
-		hud.toast("Stas: „Spoko, brat. Ty nie w holdzie, ty w strachu.”", "Stas: \"Fine, bro. You're not holding, you're scared.\"")
+		hud.toast("Stas: „Ty nie w holdzie, ty w strachu.”", "Stas: \"You're not holding, you're scared.\"")
 
 
 ## Met at his kerb (a test flag, the story start): he gets in at once. False unless idle with places.

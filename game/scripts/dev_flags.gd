@@ -286,9 +286,10 @@ var parcels_flag := -1.0
 var ambulance_flag := ""
 ## Road life (2026-11-26): --wedding=now (a wedding convoy just ahead in 2 s), =0 (none), =on (on in
 ## a test run too); --elka=X (that share of the band's cars are an Elka, 0..1; default ELKA_CHANCE
-## in a normal launch, none in a test run).
+## in a normal launch, none in a test run); --elka=stall (one stalls at the next light ahead).
 var wedding_flag := ""
 var elka_flag := -1.0
+var elka_stall := false
 ## F 2026-12-20 (bike_riders.gd): --bikes=X, that share of the band's town cars are mopeds and
 ## motorbikes, 0..1 (default traffic.gd BIKE_SHARE in a normal launch, none in a test run).
 var bike_flag := -1.0
@@ -548,6 +549,8 @@ var _stress_kind := ""
 var _stress_n := 0
 var _stress_from := 0.0
 var _stress_to := INF
+## --hud-load: a --probe or --bench keeps a job row, a message and two street bubbles on the screen.
+var hud_load := false
 ## -2: no --quality= (Tiers.AUTO is -1).
 var _flag_quality := -2
 var _flag_controls := -1
@@ -1008,6 +1011,8 @@ func parse_with(args: PackedStringArray) -> void:
 		elif arg == "--probe":
 			probe = true
 			free_roam = true
+		elif arg == "--hud-load":
+			hud_load = true
 		elif arg == "--no-map-edge":
 			_flag_no_map_edge = true
 		elif arg == "--no-edge-roadworks":
@@ -1389,6 +1394,8 @@ func parse_with(args: PackedStringArray) -> void:
 			ambulance_flag = arg.trim_prefix("--ambulance=")
 		elif arg.begins_with("--wedding="):
 			wedding_flag = arg.trim_prefix("--wedding=")
+		elif arg == "--elka=stall":
+			elka_stall = true
 		elif arg.begins_with("--elka="):
 			elka_flag = clampf(float(arg.trim_prefix("--elka=")), 0.0, 1.0)
 		elif arg == "--bike-throws":
