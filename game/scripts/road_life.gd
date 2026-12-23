@@ -35,6 +35,9 @@ extends Node
 ## Elka (ELKA_CHANCE, the L box on the roof: models.gd `_dress`, +0 draw calls), slow and careful.
 ## Tailing one for ELKA_TAIL s, its instructor or learner speaks up (`road_life` "elka_*"); the
 ## player's horn behind one (`honk`) gets the instructor's look.
+## **It stalls at a green** (docs/design/eventful-drives.md, step 4): on the beat of the small moments an Elka
+## is put, out of view, first at a red light on the player's way. When the light is green and the player sees
+## it, it hops STALL_HOPS times on its hazards and stalls again, then pulls away. The horn costs one more hop.
 ##
 ## **The wedding convoy (orszak weselny, 2026-11-26).** Now and then by day (WED_HOURS) WED_CARS
 ## cars with white ribbons and a bouquet on the bonnet (traffic.gd `add_car`, DRESS_WEDDING: the
@@ -103,6 +106,22 @@ const ELKA_SIDE := 1.8
 const ELKA_GAP := 35.0
 const ELKA_HONK := 25.0
 const ELKA_BUBBLE := Color("#5b9bf0")
+## The stall: seconds between two looks for a light, when the player gets there (s), the Elka's middle before
+## the stop line and the free lane it needs behind and before it (m), how near the player must be to see it
+## (m), its hops, the seconds from one to the next and of one hop, the hop's speed (m/s), and how long it may
+## wait for the player, or be out of his reach (m), before it is let go.
+const STALL := &"elka_stall"
+const STALL_LOOK := 3.0
+const STALL_ARRIVAL := Vector2(5.0, 14.0)
+const STALL_LINE := 3.4
+const STALL_ROOM := Vector2(14.0, 5.0)
+const STALL_NEAR := 50.0
+const STALL_HOPS := 3
+const STALL_BEAT := 1.5
+const STALL_HOP := 0.5
+const STALL_KICK := 2.4
+const STALL_LIFE := 70.0
+const STALL_FAR := 160.0
 ## The wedding convoy: seconds to the first and between them, its hours, its cars, their spacing (m),
 ## where it starts ahead of the player (m along their road), how far its church is (m, straight;
 ## reached by road within WED_ROUTE m), its pace (× the road's speed), its longest run (s), where
@@ -166,6 +185,12 @@ var _elka_wait := 0.0
 var _elka_turn := 0
 var _elka_honk_at := -INF
 var _elka_encounters := {}
+## The Elka that stalls: {d, generation, controller, group, age, t (-1: not yet), hops, left, honked}, {}: none.
+var stall := {}
+var stalls := 0
+var _stall_wait := 20.0
+## --elka=stall: one at the next light on the way, whatever its colour, in view or not.
+var _stall_now := false
 var _elka_encounter_serial := 0
 var _wed_now := false
 
@@ -245,7 +270,8 @@ func install(ctx) -> bool:
 		honk_on = f._crash_auto or f.ambulance_flag != ""
 		wedding_on = f.wedding_flag != "0" and (f._crash_auto or f.wedding_flag != "")
 		_wed_now = f.wedding_flag == "now"
-		elka_on = f._crash_auto or f.elka_flag > 0.0
+		elka_on = f._crash_auto or f.elka_flag > 0.0 or f.elka_stall
+		_stall_now = f.elka_stall
 	return true
 
 
@@ -307,16 +333,17 @@ func step(dt: float) -> void:
 			wed_wait -= dt
 		else:
 			_convoy_step(dt, v)
-	if run.is_empty() and convoy.is_empty():
+	if run.is_empty() and convoy.is_empty() and stall.is_empty():
 		_schedule(v)
 	if honk_on:
 		_green_step(dt, v)
 	if elka_on:
 		_elka_step(dt, v)
+		_stall_step(dt, v)
 
 
 func moment_status() -> Dictionary:
-	return _recency.status(not convoy.is_empty() or not (run.is_empty() or bool(run["done"])), false, _prepared_near)
+	return _recency.status(not convoy.is_empty() or not (run.is_empty() or bool(run["done"])), not stall.is_empty(), _prepared_near)
 
 
 func _peer_active() -> bool:
@@ -886,6 +913,130 @@ func _elka_step(dt: float, v: Array) -> void:
 	_log("tailing an Elka: a line")
 
 
+## The Elka that stalls at a green: looked for on the beat, or played.
+func _stall_step(dt: float, v: Array) -> void:
+	if not stall.is_empty():
+		_stall_play(dt, v)
+		return
+	_stall_wait -= dt
+	if _stall_wait > 0.0 or not run.is_empty() or not convoy.is_empty() or not _prepared_near.is_empty() \
+			or bool(v[2]) or car == null or _quiet():
+		return
+	_stall_wait = STALL_LOOK
+	if not _stall_now and (float(v[1]) / 3.6 < Rules.PACING_SPEED or not _recency.rested(STALL) \
+			or not Rules.room_for(false, _recency, Rules.ask(peers))):
+		return
+	_stall_place(v)
+
+
+## An Elka first at the line of a light on the player's way that is red now, out of view. False: no such light.
+func _stall_place(v: Array) -> bool:
+	var ask := RouteAhead.Request.new()
+	ask.arrival = STALL_ARRIVAL
+	ask.surfaces = RouteAhead.Surface.GROUND
+	var b := car.global_basis.z
+	var speed := maxf(float(v[1]) / 3.6, 8.0)
+	var others := Rules.ask(peers)
+	var tried := {}
+	for c: Dictionary in RouteAhead.candidates(graph, {}, car.global_position, -Vector2(b.x, b.z), speed, ask):
+		var e: int = c["edge"]
+		if tried.has(e):
+			continue
+		tried[e] = true
+		var stops := graph.e_stops[e]
+		for k in range(0, stops.size(), 3):
+			var s := stops[k] - STALL_LINE
+			var controller := int(stops[k + 1])
+			var group := int(stops[k + 2])
+			if s < float(c["s"]) or s - STALL_ROOM.x < graph.e_s0[e] or graph.closed_at(e, s):
+				continue
+			var lane: int = c["lane"]
+			var q := graph.point_at(e, s, graph.lane_offset(e, lane))
+			if not _stall_now and (graph.light(controller, group) != LaneGraph.RED \
+					or traffic.on_screen(Vector3(q.x, graph.height(e, s), q.y), 2.0) \
+					or not Rules.site_free(q, false, _recency, others)):
+				continue
+			if not traffic.lane_free(e, lane, s - STALL_ROOM.x, s + STALL_ROOM.y, 0.0):
+				continue
+			var d: Traffic.Driver = traffic.add_car(e, lane, s, 0, Color("#f2f2ee"), Traffic.DRESS_ELKA)
+			if d == null:
+				return false
+			traffic.elka_count += 1  # `remove` takes it off again
+			d.speed_factor = Traffic.ELKA_PACE
+			d.accel_factor = Traffic.ELKA_ACCEL
+			d.stun = TICK * 2.0
+			stalls += 1
+			_stall_now = false
+			stall = {"d": d, "generation": d.generation, "controller": controller, "group": group, "age": 0.0,
+					"t": -1.0, "hops": 0, "left": STALL_HOPS, "honked": false}
+			_recency.reset_action()
+			Exposure.report(&"road_life", STALL, stalls, Exposure.Stage.ELIGIBLE, null, false, "", Exposure.Moment.SMALL)
+			Exposure.report(&"road_life", STALL, stalls, Exposure.Stage.PREPARED)
+			_log("an Elka waits at the light at %d,%d" % [roundi(q.x), roundi(q.y)])
+			return true
+	return false
+
+
+func _stall_play(dt: float, v: Array) -> void:
+	var d: Traffic.Driver = stall["d"]
+	if not d.active or d.generation != int(stall["generation"]):
+		_stall_over("gone")
+		return
+	stall["age"] = float(stall["age"]) + dt
+	var me: Vector3 = v[0]
+	var away := d.pos.distance_to(me)
+	var seen: bool = not bool(v[2]) and away < STALL_NEAR and traffic.moment_visible(d.pos, me.y)
+	var on := float(stall["t"]) >= 0.0
+	if not on and (float(stall["age"]) > STALL_LIFE or away > STALL_FAR or _quiet()):
+		_stall_over("not met")
+		return
+	var green := graph.light(int(stall["controller"]), int(stall["group"])) == LaneGraph.GREEN
+	if not on:
+		d.stun = TICK * 2.0
+		if not green or not seen:
+			return
+		stall["t"] = 0.0
+		d.indicator = Traffic.Indicator.HAZARDS
+		_elka_wait = maxf(_elka_wait, ELKA_GAP)
+		var generation := d.generation
+		Exposure.report(&"road_life", STALL, stalls, Exposure.Stage.ACTION,
+				func() -> Variant: return d.pos if d.active and d.generation == generation else null)
+		_shout(d, "stall_learner", ELKA_BUBBLE)
+		_log("the Elka stalls at the green")
+	if _recency.needs_observation():
+		_recency.observe(seen, dt, STALL, Vector2(d.pos.x, d.pos.z), false)
+	var t := float(stall["t"]) + dt
+	stall["t"] = t
+	if not green or int(stall["left"]) <= 0:
+		_stall_over("away")
+		return
+	# A hop: the clutch bites, half a car's length, and it stands again.
+	if t < STALL_BEAT:
+		d.stun = TICK * 2.0
+		if t >= STALL_BEAT - STALL_HOP:
+			d.stun = 0.0
+			d.v = maxf(d.v, STALL_KICK)
+	else:
+		stall["t"] = 0.0
+		stall["hops"] = int(stall["hops"]) + 1
+		stall["left"] = int(stall["left"]) - 1
+		d.stun = TICK * 2.0
+		if int(stall["hops"]) == 2:
+			_shout(d, "stall_instructor", ELKA_BUBBLE)
+
+
+## It drives on as ordinary traffic.
+func _stall_over(why: String) -> void:
+	var d: Traffic.Driver = stall["d"]
+	if d.active and d.generation == int(stall["generation"]):
+		d.stun = 0.0
+		d.indicator = Traffic.Indicator.OFF
+		d.persistent = false
+	Exposure.report(&"road_life", STALL, stalls, Exposure.Stage.CLEARED)
+	_log("the Elka: %s after %.0f s, %d hops" % [why, stall["age"], stall["hops"]])
+	stall = {}
+
+
 ## The player's horn (main.gd `_honk`) at `at`: an Elka near ahead gets the instructor's word, a
 ## wedding convoy near makes the player a guest (once a convoy) and honks back.
 func honk(at: Vector3) -> void:
@@ -897,6 +1048,10 @@ func honk(at: Vector3) -> void:
 				elka_lines += 1
 				_shout(o, "elka_honked", ELKA_BUBBLE)
 				_log("honked at an Elka")
+				if not stall.is_empty() and o == stall["d"] and float(stall["t"]) >= 0.0 and not bool(stall["honked"]):
+					stall["honked"] = true
+					stall["left"] = int(stall["left"]) + 1
+					Exposure.report(&"road_life", STALL, stalls, Exposure.Stage.RESPONDED, null, false, "honk")
 				break
 	if convoy.is_empty() or bool(convoy["guest"]):
 		return
