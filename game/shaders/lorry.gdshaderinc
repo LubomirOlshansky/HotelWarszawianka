@@ -45,7 +45,7 @@ mat2 lorry_fold(float red) {
 
 // A name plate's place in the text, 64 x 11 pixels, read from outside.
 vec2 lorry_name_at(vec3 v, int trailer) {
-	float px = trailer == 3 ? 0.1 : 0.16;
+	float px = trailer == 3 ? 0.15 : 0.16;
 	float mid = trailer == 3 ? 2.4 : 2.72;
 	return vec2(0.5 - sign(v.x) * (v.z - 5.2) / (64.0 * px), 0.5 - (v.y - mid) / (11.0 * px));
 }

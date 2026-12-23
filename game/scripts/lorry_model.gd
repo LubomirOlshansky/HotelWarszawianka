@@ -1,7 +1,7 @@
 extends RefCounted
 ## The long-haul lorry's mesh (F, 2026-12-23), a shape of the BUS family (models.gd BUS_LORRY): a
 ## European cab-over tractor and a 13.6 m semi-trailer. One mesh holds three cabs (0 the tall sleeper
-## with its wind deflector, 1 the low cab with a beacon bar and horns, 2 the older square cab with a sun
+## with its wind deflector, 1 the low cab with a lamp bar and horns, 2 the older square cab with a sun
 ## visor and a row of roof lamps) and four trailers (0 curtain-sider, 1 fridge, 2 container on a
 ## skeleton, 3 tanker). A part that not every one has carries a tag, and lorry.gdshaderinc folds it away
 ## on the others. The origin is the hitch on the ground; the front is -z, and everything the shader's
@@ -78,7 +78,7 @@ static func _tractor(s: Models.Shape, rich: bool) -> void:
 		s.box(Vector3(sgn * 0.98, 0.68, -1.35), Vector3(0.5, 0.56, 1.5), steel)
 		s.box(Vector3(sgn * 0.98, 1.01, 0.5), Vector3(0.52, 0.05, 1.1), trim)
 	s.box(Vector3(0.0, 0.8, -0.45), Vector3(0.9, 0.26, 3.1), trim)
-	# The tall sleeper's roof runs up to the trailer's; the low cab has a beacon bar and two horns;
+	# The tall sleeper's roof runs up to the trailer's; the low cab has a lamp bar and two horns;
 	# the old one a visor and four lamps.
 	var tall := Models.fin(Color.WHITE, Models.FIXED, _tag(CAB_PAINT, TALL))
 	var hood := PackedVector2Array([Vector2(-4.24, 2.98), Vector2(-3.95, 3.35), Vector2(-3.1, 3.8), Vector2(-2.12, 3.84),
@@ -89,7 +89,7 @@ static func _tractor(s: Models.Shape, rich: bool) -> void:
 	var low := Models.fin(Models.TRIM, Models.FIXED, _tag(CAB_PART, LOW))
 	s.box(Vector3(0.0, 3.08, -3.75), Vector3(1.9, 0.1, 0.26), low)
 	for x: float in [-0.72, 0.72]:
-		s.box(Vector3(x, 3.17, -3.75), Vector3(0.34, 0.14, 0.2), Models.fin(Color("#d99a2b"), Models.FIXED, _tag(CAB_PART, LOW)))
+		s.box(Vector3(x, 3.17, -3.75), Vector3(0.3, 0.14, 0.14), Models.fin(Color("#efe3bd"), Models.FIXED, _tag(CAB_PART, LOW)))
 		s.box(Vector3(x * 0.5, 3.05, -2.9), Vector3(0.1, 0.1, 0.9), Models.fin(Color("#c3c7cb"), Models.FIXED, _tag(CAB_PART, LOW)))
 	var old := Models.fin(Models.GRILLE, Models.FIXED, _tag(CAB_PART, OLD))
 	s.box(Vector3(0.0, 2.86, -4.42), Vector3(2.3, 0.2, 0.26), old)
@@ -195,7 +195,9 @@ static func _tanker(s: Models.Shape, rich: bool) -> void:
 	for z: float in ([1.6, 5.2, 8.8] if rich else []):
 		s.box(Vector3(0.0, 3.7, z), Vector3(0.56, 0.16, 0.56), Models.fin(Color("#a9aeb2"), Models.FIXED, _tag(PART, TANKER)))
 	for sgn: float in [-1.0, 1.0]:
-		s.side_rect(sgn * 1.2, sgn, 2.4 - 0.55, 2.4 + 0.55, 2.0, 8.4, Models.fin(Color.WHITE, Models.FIXED, _tag(NAME, TANKER)))
+		# A sign board that stands off the barrel, its edge showing.
+		s.box(Vector3(sgn * 1.12, 2.4, 5.2), Vector3(0.14, 1.36, 6.1), grey)
+		s.side_rect(sgn * 1.2, sgn, 2.4 - 0.62, 2.4 + 0.62, 2.21, 8.19, Models.fin(Color.WHITE, Models.FIXED, _tag(NAME, TANKER)))
 
 
 ## A flat strip across the roof, `half` m to each side.

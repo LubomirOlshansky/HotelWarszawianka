@@ -3,7 +3,7 @@
  "keep_off": ["Marszałkowska", "Most Księcia Józefa Poniatowskiego", "Aleja Księcia Józefa Poniatowskiego", "Plac Konstytucji", "Ludwika Waryńskiego", "Most Śląsko-Dąbrowski", "Nowy Zjazd", "Grodzka", "Kapucyńska"],
  "hauliers": {
   "januszpol": {"name": "JANUSZPOL", "en": "Janusz & Co.", "about": "one lorry, one boss, one brother-in-law"},
-  "kraben": {"name": "KRABEN", "en": "The Crab", "about": "gets there, only a little sideways"},
+  "bokiem": {"name": "BOKIEM", "en": "Sideways", "about": "gets there, a little like a crab"},
   "juz_jade": {"name": "JUŻ JADĘ", "en": "On My Way", "about": "what every driver says before leaving"},
   "spioch": {"name": "ŚPIOCH", "en": "Sleepyhead", "about": "the mandatory rest is the best part of the job"},
   "pieropol": {"name": "PIEROPOL", "en": "Frozen pierogi", "about": "grandma's recipe at minus eighteen"},

@@ -263,8 +263,8 @@ func _check_road_meshes() -> void:
 		_check_family("TAXI " + level, Models.traffic_mesh(Traffic.Kind.TAXI, rich), 468 if rich else 384, 0x7fffffff)
 		_check_family("POLICE " + level, Models.police_mesh(rich), 780 if rich else 698, 2163 if rich else 1366)
 		_check_family("VAN " + level, Models.traffic_mesh(Traffic.Kind.VAN, rich), 560 if rich else 452, 1400 if rich else 1049, Traffic.Kind.VAN)
-		_check_family("BUS day " + level, Models.bus_mesh(rich), 1840 if rich else 1410, 3570 if rich else 2790, Traffic.Kind.BUS)
-		_check_family("BUS night " + level, Traffic.night_bus_mesh(rich), 1880 if rich else 1450, 3670 if rich else 2880, Traffic.Kind.BUS)
+		_check_family("BUS day " + level, Models.bus_mesh(rich), 1860 if rich else 1430, 3610 if rich else 2830, Traffic.Kind.BUS)
+		_check_family("BUS night " + level, Traffic.night_bus_mesh(rich), 1900 if rich else 1470, 3710 if rich else 2920, Traffic.Kind.BUS)
 		var vans: Array[Models.Shape] = []
 		var buses: Array[Models.Shape] = []
 		var night_buses: Array[Models.Shape] = []

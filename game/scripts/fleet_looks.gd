@@ -40,7 +40,7 @@ const LIVERIES := [
 ## livery ids follow the couriers' (LIVERIES).
 const LORRY_LIVERIES := [
 	{"id": "januszpol", "share": 22, "body": Color(0xd9d9d3ff), "accent": Color(0x2c3f5eff), "ink": Color(0x2c3f5eff), "cabs": [0, 0, 1], "trailers": [0]},
-	{"id": "kraben", "share": 16, "body": Color(0x2f5a5eff), "accent": Color(0xd8d2c0ff), "ink": Color(0xe9e6dbff), "cabs": [4, 4, 0], "trailers": [0]},
+	{"id": "bokiem", "share": 16, "body": Color(0x2f5a5eff), "accent": Color(0xd8d2c0ff), "ink": Color(0xe9e6dbff), "cabs": [4, 4, 0], "trailers": [0]},
 	{"id": "juz_jade", "share": 16, "body": Color(0x5a6068ff), "accent": Color(0xc9a24aff), "ink": Color(0xe8d9a8ff), "cabs": [2, 5, 3], "trailers": [0]},
 	{"id": "spioch", "share": 14, "body": Color(0x2e3c58ff), "accent": Color(0xb9c2ccff), "ink": Color(0xe6e4dbff), "cabs": [1, 5, 0], "trailers": [0, 1]},
 	{"id": "pieropol", "share": 12, "body": Color(0xe6e6e1ff), "accent": Color(0x55704bff), "ink": Color(0x48633fff), "cabs": [0, 7], "trailers": [1]},

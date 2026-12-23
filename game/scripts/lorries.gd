@@ -174,7 +174,10 @@ static func paint(d: Traffic.Driver, company: int, roll: int) -> void:
 	d.paint = livery["body"]
 	var colours: Array = livery["cabs"]
 	var trailers: Array = livery["trailers"]
-	var look: int = roll % CABS + CABS * int(trailers[(roll / 7) % trailers.size()]) \
+	# Most long-haul cabs are the tall sleeper; the older square one and the low one are rarer.
+	var turn := roll % 20
+	var cab := 0 if turn < 12 else (2 if turn < 17 else 1)
+	var look: int = cab + CABS * int(trailers[(roll / 7) % trailers.size()]) \
 			+ CABS * TRAILERS * int(colours[(roll / 31) % colours.size()])
 	d.upload_paint = Color(d.paint.r, d.paint.g + 2.0 * look, d.paint.b + 2.0 * (FleetLooks.LIVERIES.size() + company))
 

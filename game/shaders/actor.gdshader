@@ -303,7 +303,8 @@ void fragment() {
 	ROUGHNESS = 0.7;
 	SPECULAR = 0.3;
 	vec3 em = vec3(0.0);
-	vec3 lens = tint;
+	// A name plate takes the street lamps with its letters on it, or the light washes them out.
+	vec3 lens = name_at.z > 0.5 ? col : tint;
 	if (siren.x > 0.5) {
 		// Loop 3g-1 SIREN: a lit lens glows (by day too); an unlit one is dim but keeps its hue.
 		float lit = 0.0;
