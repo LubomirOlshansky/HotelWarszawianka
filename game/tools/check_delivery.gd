@@ -23,7 +23,8 @@ extends SceneTree
 ##   6. discover jobs PR 2 (job_places.gd): with the map's sites (built as the game builds them),
 ##      ORDERS_PER_STAND orders from every open stand and RIDES ŁUBER rides stay inside their bands,
 ##      the way there passes modelled sites for at least MIN_BUILT of its length (the median), more
-##      than the same picks with no scoring, and a pick costs under PICK_MS (the median);
+##      than the same picks with no scoring; the scoring costs under SCORED_MAX of the unscored pick
+##      and that one under UNSCORED_MAX of one road search (medians, timed next to each other);
 ##   7. discover jobs PR 4: a player who keeps taking orders (the visited map marked by each drive)
 ##      is sent over more new squares than when the pick ignores what was seen (by MIN_FRESH_GAIN),
 ##      the novelty fades to 0 once every well-built square is seen, and a notebook place near the
@@ -56,7 +57,12 @@ const STAND_ROAD_CLEAR := 0.6
 const ORDERS_PER_STAND := 10
 const RIDES := 60
 const MIN_BUILT := 0.7
-const PICK_MS := 25.0
+## What a pick may cost, as a multiple of plainer work timed right beside it. Until 2026-12-23 it was
+## 25 ms on the clock, and CI running three checks on one machine read 8 to 24 ms for the same work.
+## Measured: a scored pick is 1.4 to 1.5 unscored ones, an unscored one 1.5 to 1.6 road searches,
+## on a free machine and with four times more work than cores alike.
+const SCORED_MAX := 2.0
+const UNSCORED_MAX := 2.2
 const MIN_FRESH_GAIN := 0.08
 const CHAIN := 12
 
@@ -712,6 +718,8 @@ func _check_built(jobs: Jobs, graph: LaneGraph, data: Dictionary) -> String:
 	var plain: Array[float] = []
 	var times: Array[float] = []
 	var raw_times: Array[float] = []
+	var scored_cost: Array[float] = []
+	var unscored_cost: Array[float] = []
 	for i in stands.size():
 		if not jobs.stand_open(i):
 			continue
@@ -735,8 +743,11 @@ func _check_built(jobs: Jobs, graph: LaneGraph, data: Dictionary) -> String:
 			var raw := jobs._make_kebab_order(i, n)
 			raw_times.append(float(Time.get_ticks_usec() - t2) / 1000.0)
 			jobs.places.ready = true
+			scored_cost.append(times[-1] / maxf(raw_times[-1], 0.001))
+			var t3 := Time.get_ticks_usec()
+			var dist := graph.distances_from(graph.e_b[int(s["edge"])], false)
+			unscored_cost.append(raw_times[-1] / maxf(float(Time.get_ticks_usec() - t3) / 1000.0, 0.001))
 			if not raw.is_empty():
-				var dist := graph.distances_from(graph.e_b[int(s["edge"])], false)
 				plain.append(maxf(jobs.places.trip_share(graph, dist, int(s["edge"]), float(s["s"]), graph.e_a[int(raw["edge"])], int(raw["edge"]), float(raw["s"])), 0.0) \
 						if bool(raw["reached"]) else 0.0)
 	# Audit (#1497): one known trip scored straight through trip_share is above 0 and is what the
@@ -761,7 +772,8 @@ func _check_built(jobs: Jobs, graph: LaneGraph, data: Dictionary) -> String:
 	var med_plain := _median(plain)
 	_expect(med >= MIN_BUILT, "kebab orders: the way passes modelled sites for a median %d %% (want %d %%)" % [roundi(med * 100.0), roundi(MIN_BUILT * 100.0)])
 	_expect(med > med_plain, "kebab orders: scored %d %% is no better than unscored %d %%" % [roundi(med * 100.0), roundi(med_plain * 100.0)])
-	_expect(_median(times) < PICK_MS, "a scored pick takes a median %.1f ms (want under %.0f)" % [_median(times), PICK_MS])
+	_expect(_median(scored_cost) < SCORED_MAX, "a scored pick costs %.2f unscored ones (want under %.1f; %.1f ms)" % [_median(scored_cost), SCORED_MAX, _median(times)])
+	_expect(_median(unscored_cost) < UNSCORED_MAX, "an unscored pick costs %.2f road searches (want under %.1f; %.1f ms)" % [_median(unscored_cost), UNSCORED_MAX, _median(raw_times)])
 	# ŁUBER: rides from doors in the modelled centre, in the ride's band.
 	var ride_shares: Array[float] = []
 	var ride_out := 0
@@ -786,8 +798,8 @@ func _check_built(jobs: Jobs, graph: LaneGraph, data: Dictionary) -> String:
 		ride_shares.append(float(pick["built"]))
 	_expect(ride_out == 0, "%d rides outside %d-%d m" % [ride_out, Rides.RIDE_MIN, Rides.RIDE_MAX])
 	_expect(_median(ride_shares) >= MIN_BUILT, "rides: the way passes modelled sites for a median %d %%" % roundi(_median(ride_shares) * 100.0))
-	return "%d sites in %d ms; orders %d, built %d %% (unscored %d %%), pick %.1f ms (unscored %.1f); rides %d, built %d %%" % [marks.info.size(), build_ms,
-			shares.size(), roundi(med * 100.0), roundi(med_plain * 100.0), _median(times), _median(raw_times), ride_shares.size(), roundi(_median(ride_shares) * 100.0)]
+	return "%d sites in %d ms; orders %d, built %d %% (unscored %d %%), pick %.1f ms (unscored %.1f; cost x%.2f, x%.2f of a search); rides %d, built %d %%" % [marks.info.size(), build_ms,
+			shares.size(), roundi(med * 100.0), roundi(med_plain * 100.0), _median(times), _median(raw_times), _median(scored_cost), _median(unscored_cost), ride_shares.size(), roundi(_median(ride_shares) * 100.0)]
 
 
 static func _median(v: Array[float]) -> float:
