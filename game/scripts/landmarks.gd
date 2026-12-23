@@ -2083,6 +2083,7 @@ const PARTS: Array[String] = [
 	"fronts",
 	"jarmark",
 	"karowa",
+	"karowa_yard",
 	"kladka",
 	"mirek",
 	"muranow",
@@ -3074,6 +3075,7 @@ func _find_sites() -> void:
 	_run(&"_find_smolna23", [])
 	# The University campus's escarpment wall and furniture (2026-11-15): quiet, so here.
 	_run(&"_find_uw_kampus_quiet", [])
+	_run(&"_find_karowa_yard", [])
 	_run(&"_find_polonia_trybuna", [])
 	_run(&"_find_desa_unicum", [])
 	# The formal garden before Pałac Krasińskich (F's photos, 2026-11-06).
@@ -3978,6 +3980,10 @@ func build(surface, near := Rect2(), only := "") -> void:
 				_run(&"_build_stara_buw", [s])
 			"auditorium_maximum":
 				_run(&"_build_auditorium_maximum", [s])
+			"karowa_yard":
+				_id = 0  # quiet: no card
+				_mark_zone(s)
+				_run(&"_build_karowa_yard", [s])
 			"uw_skarpa":
 				_id = 0  # the escarpment wall: no card, not on the picking grid
 				_run(&"_build_uw_skarpa", [s])
