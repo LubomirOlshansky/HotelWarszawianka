@@ -632,7 +632,7 @@ const CP_FRAME := Color("#25282b")
 const CP_CONCRETE := Color("#8fa39d")
 const CP_JOINT := Color("#6d7370")
 const CP_ROOF := Color("#c3c4c2")
-const CP_GREEN := Color("#7f9b96")
+const CP_GREEN := Color("#5c7672")
 const CP_LIGHT := Color("#fff1d6")
 const CP_TOP := 3.7
 
@@ -887,7 +887,7 @@ func _s14_roof(width: float) -> void:
 	var y0 := top + 0.5
 	var y1 := top + 3.6
 	_kbox(u0 - 0.12, u1 + 0.12, -1.75, -1.5, y0 - 0.12, y1 + 0.12, Color("#3a3d40"))
-	_kquad(u0, u1, y0, y1, -1.47, Color("#b9ad93"), M_LAMP)
+	_kquad(u0, u1, y0, y1, -1.47, Color("#8f8470"), M_LAMP)
 	for u: float in [u0 + 0.8, u1 - 0.8]:
 		_kbox(u - 0.08, u + 0.08, -2.2, -1.75, top - 0.4, y1, Color("#6d7072"))
 	var k := (u1 - u0) * 0.8 / Neon.length_of("KEBAB FM 87,3")

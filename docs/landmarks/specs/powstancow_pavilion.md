@@ -34,12 +34,12 @@ A flat pale slab 0.3 m thick, 0.28 m out over the glass, the frosted box set bac
 
 ## 5. Colour and material
 
-Posts #25282b, concrete #8fa39d with joints #6d7370, slab #c3c4c2, frosted box #7f9b96. M_STONE, M_STONE_LIT.
+Posts #25282b, concrete #8fa39d with joints #6d7370, slab #c3c4c2, frosted box #5c7672. M_STONE, M_STONE_LIT.
 Clear glass is drawn as what stands behind it, so no see-through material is added.
 
 ## 6. Ground
 
-A 0.3 m granite plinth. Low black posts, two bikes and two scooters along the south side; nine twin-head street
+A 0.3 m granite plinth. Low black posts, two bikes and two scooters along the south side; nine slim street
 lamps along both kerbs up to the hotel (Street View, May 2026; the map had two for the square) come from the map
 (`point_fixes.powstancow_lamps` in `game/data/road_objects.json`).
 
@@ -66,5 +66,5 @@ L1, budget 1500 triangles.
 | core | prism | outline less 1 m, 3.4 m | inside the glass | M_STONE_LIT #8fa39d | 1 concrete behind glass |
 | posts | boxes | 0.09 m, 3.4 m tall, every 1.15 m | the four walls | M_STONE #25282b | 1 black posts |
 | slab | prism | outline plus 0.28 m, 0.3 m | 3.7 m | M_STONE_LIT #c3c4c2 | 2 thin slab |
-| roof_box | prism | outline less 0.75 m, 1.05 m | on the slab | M_STONE_LIT #7f9b96 | 3 frosted box |
+| roof_box | prism | outline less 0.75 m, 1.05 m | on the slab | M_STONE_LIT #5c7672 | 3 frosted box |
 | racks | posts, beams, discs | eight posts, two bikes, two scooters | 1.5 m south of the glass | M_STONE | ground |

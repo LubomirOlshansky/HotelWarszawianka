@@ -620,61 +620,61 @@
       ]
     },
     "powstancow_lamps": {
-      "source": "Plac Powstańców Warszawy: twin-head street lamps along both kerbs from the car park pavilion to the hotel (Street View 2026-05; the map had two lamps for the whole square)",
+      "source": "Plac Powstańców Warszawy: slim street lamps along both kerbs from the car park pavilion to the hotel (Street View 2026-05; the map had two lamps for the whole square)",
       "lamps": [
         [
           -688.9,
           -70.0,
           0.0,
-          "double_pendant"
+          "bent_arm"
         ],
         [
-          -690.6,
-          -92.0,
+          -690.0,
+          -89.6,
           0.31,
-          "double_pendant"
+          "bent_arm"
         ],
         [
           -698.0,
           -114.5,
           0.31,
-          "double_pendant"
+          "bent_arm"
         ],
         [
           -705.0,
           -137.0,
           0.31,
-          "double_pendant"
+          "bent_arm"
         ],
         [
           -712.6,
           -160.0,
           0.31,
-          "double_pendant"
+          "bent_arm"
         ],
         [
           -678.4,
           -58.0,
-          0.0,
-          "double_pendant"
+          3.14,
+          "bent_arm"
         ],
         [
           -683.0,
           -101.5,
-          0.31,
-          "double_pendant"
+          3.45,
+          "bent_arm"
         ],
         [
           -690.3,
           -124.5,
-          0.31,
-          "double_pendant"
+          3.45,
+          "bent_arm"
         ],
         [
           -699.6,
           -150.0,
-          0.31,
-          "double_pendant"
+          3.45,
+          "bent_arm"
         ]
       ]
     },
