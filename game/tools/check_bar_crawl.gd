@@ -310,7 +310,7 @@ func _play() -> void:
 	var missed_group: int = c.group
 	_run(BarCrawl.RING_LIFE + 0.5)
 	_expect("a call nobody answers goes", c.idle() and _hud.card == "", true)
-	_expect("with the missed call's words", _toast_has("Nieodebrane połączenie"), true)
+	_expect("with the missed call's words", _toast_has("Nieodebrane"), true)
 	_expect("and the next call 20 to 30 minutes of free play away", c.call_in >= BarCrawl.NEXT_CALL.x - 1.0 and c.call_in <= BarCrawl.NEXT_CALL.y, true)
 	c.force_group = c.groups[(missed_group + 1) % c.groups.size()].id
 	_expect("call back the missed crawl", _director.take_from_inbox(c.tag), true)

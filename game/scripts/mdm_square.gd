@@ -30,12 +30,6 @@ const BOLLARD_DARK := Color("#8d8779")
 const METER_BODY := Color("#3a3e44")
 const METER_SCREEN := Color("#8fd6ff")
 
-const CAR_PAINTS: Array[Color] = [
-	Color("#e6e4de"), Color("#c2c5c9"), Color("#70757c"), Color("#2c3036"),
-	Color("#213554"), Color("#8e2e2a"), Color("#b8ad96"), Color("#345040"),
-	Color("#4a5360"), Color("#d6d8dc"),
-]
-
 ## SW corner pavilion ("U SZWAGRA") wing specs: [origin, along_unit, outward_unit, length, depth].
 ## North wing faces Plac Konstytucji along Hotel MDM's front; west wing continues south along
 ## Waryńskiego without overlapping the north wing's footprint.
@@ -96,7 +90,6 @@ func build() -> void:
 	# 2. Central island, east pocket & Hotel MDM forecourt parking bays + parked cars.
 	var car_spots: Array[Transform3D] = []
 	var car_paints: Array[Color] = []
-	var paint_idx := 0
 	for row: Array in BAY_ROWS:
 		var p0: Vector2 = row[0]
 		var p1: Vector2 = row[1]
@@ -105,8 +98,7 @@ func build() -> void:
 		var n_bays: int = int(row[4])
 		var seed_k: int = int(row[5])
 		var draw_pad: bool = bool(row[6])
-		_build_bay_row(st, car_spots, car_paints, p0, p1, step, off_n, n_bays, seed_k, draw_pad, paint_idx)
-		paint_idx += n_bays
+		_build_bay_row(st, car_spots, car_paints, p0, p1, step, off_n, n_bays, seed_k, draw_pad)
 
 	# 3. Chunky low stone bollards & parking meters on the central island.
 	for span: Array in BOLLARD_SPANS:
@@ -125,7 +117,7 @@ func build() -> void:
 
 	var parked: Callable = ctx.get("parked", Callable())
 	if parked.is_valid() and not car_spots.is_empty():
-		parked.call(car_spots, Models.parked_painted_mesh(), Models.material(), car_paints)
+		parked.call(car_spots, Models.parked_mesh(), Models.material(), car_paints)
 
 
 func _build_pavilion_wing(st: SurfaceTool, col_faces: PackedVector3Array,
@@ -217,7 +209,7 @@ func _add_collider(faces: PackedVector3Array) -> void:
 
 func _build_bay_row(st: SurfaceTool, car_spots: Array[Transform3D], car_paints: Array[Color],
 		p0: Vector2, p1: Vector2, step: float, off_n: float, n_bays: int, seed_k: int,
-		draw_pad: bool, paint_offset: int) -> void:
+		draw_pad: bool) -> void:
 	var diff := p1 - p0
 	var length := diff.length()
 	if length < 0.5 or n_bays <= 0:
@@ -264,7 +256,7 @@ func _build_bay_row(st: SurfaceTool, car_spots: Array[Transform3D], car_paints: 
 		var cyaw := yaw + (PI if (seed_k + k * 3) % 4 == 0 else 0.0)
 		var gy: float = map.terrain_height(c.x, c.y)
 		car_spots.append(Transform3D(Basis(Vector3.UP, cyaw), Vector3(c.x, gy, c.y)))
-		car_paints.append(CAR_PAINTS[(paint_offset + k * 3 + seed_k) % CAR_PAINTS.size()])
+		car_paints.append(Models.parked_paint(c.x, c.y, seed_k))
 
 
 func _add_stone_bollard(st: SurfaceTool, at: Vector2) -> void:

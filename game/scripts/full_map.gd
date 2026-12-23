@@ -411,8 +411,7 @@ func _build() -> void:
 	_quests_btn = _hub_button(Lang.pick(str(qw[0]), str(qw[1])), 1)
 	_quests_btn.name = "quests"
 	_quests_btn.pressed.connect(func() -> void:
-		# Never back on KOLEKCJA (that tab has its own button; review 13).
-		open_screen(QuestBook.TABS[0] if _screen != null and _screen.tab == "collection" else ""))
+		open_screen())
 	row.add_child(_quests_btn)
 	var cw: Array = QuestBook.words("tab_collection")
 	_coll_btn = _hub_button(Lang.pick(str(cw[0]), str(cw[1])), 2)
@@ -1507,6 +1506,8 @@ func _rebuild() -> void:
 		_style_next(Access.tint(next_info["colour"]), bool(next_info.get("tracked", false)))
 	_screen.quit_what = quit_what
 	_screen.now_entry = book.get("now", {})
+	_screen.next_step = next_step
+	_screen.car = book.get("car", Vector2.INF)
 	if _screen.visible:
 		_screen.show_book(tabs)
 	_fit()
@@ -1683,14 +1684,20 @@ func _pin(e: Dictionary) -> void:
 
 ## The QUESTS screen looked at a NEW item: no longer new here (main.gd forgets it in the save).
 func _on_seen(id: String) -> void:
+	var marked := false  # an invite's mark (counted), not only the story's next chapter
 	for s: Dictionary in book.get("stories", []):
-		if "story_" + str(s["id"]) == id:
+		if str(s["id"]) == QuestBook.line_id(id) and bool(s.get("new", false)):
 			s["new"] = false
+			marked = true
+	var chairs: Dictionary = book.get("chairs", {})
+	if id == "job_chairs" and bool(chairs.get("new", false)):
+		chairs["new"] = false
+		marked = true
 	for t: Dictionary in tabs:  # in place: the screen's order and pick stay
 		for it: Dictionary in t["items"]:
 			if str(it["id"]) == id and bool(it["new"]):
 				it["new"] = false
-				t["new"] = maxi(0, int(t["new"]) - 1)
+				t["new"] = maxi(0, int(t["new"]) - (1 if marked else 0))
 	var n := QuestBook.new_count(book)
 	_badge.text = str(n)
 	if _badge.visible != (n > 0):

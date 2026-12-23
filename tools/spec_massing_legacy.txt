@@ -7,7 +7,6 @@ alberta.md
 anna.md
 archikatedra.md
 arkadia.md
-asp37.md
 ateneum.md
 augustyn.md
 baptysci.md
@@ -47,10 +46,8 @@ dzieciatka.md
 dzielnica19.md
 elektrownia.md
 elzbietanki.md
-eon41.md
 faustyna_klasztor.md
 filharmonia.md
-flisac.md
 florian.md
 foksal.md
 forest.md
@@ -159,7 +156,6 @@ rodziny_maryi_pawilon.md
 rondo-dmowskiego.md
 rondo1.md
 rynek.md
-sad_najwyzszy.md
 sala_faustyny.md
 saski.md
 scena_relax.md
@@ -185,7 +181,6 @@ tapczan.md
 targowa33a.md
 teatr.md
 teatr_polski.md
-teresy.md
 tides.md
 torwar.md
 towarowa22.md
@@ -203,7 +198,6 @@ varso_place.md
 vitkac.md
 wcf.md
 wedel.md
-wiadukt_markiewicza.md
 wiecha.md
 wiecha_swieta.md
 wiktoria.md

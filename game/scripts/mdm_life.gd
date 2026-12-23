@@ -107,10 +107,6 @@ const CARS := [
 	[-387.45, 1419.29, 1.93], [-386.5, 1421.81, 1.93], [-384.59, 1426.87, 1.93], [-383.64, 1429.39, 1.93],
 	[-382.68, 1431.92, 1.93],
 ]
-const CAR_PAINTS: Array[Color] = [
-	Color("#e6e4de"), Color("#2c3036"), Color("#c2c5c9"), Color("#8e2e2a"), Color("#70757c"),
-	Color("#213554"), Color("#d6d8dc"), Color("#4a5360"), Color("#b8ad96"), Color("#345040"),
-]
 
 
 func build() -> void:
@@ -146,8 +142,8 @@ func build() -> void:
 		for i in CARS.size():
 			var c: Array = CARS[i]
 			spots.append(_at(Vector2(c[0], c[1]), float(c[2]) + (PI if (i * 7) % 5 == 0 else 0.0)))
-			paints.append(CAR_PAINTS[(i * 7 + i / 3) % CAR_PAINTS.size()])
-		parked.call(spots, Models.parked_painted_mesh(), Models.material(), paints)
+			paints.append(Models.parked_paint(float(c[0]), float(c[1]), i))
+		parked.call(spots, Models.parked_mesh(), Models.material(), paints)
 
 
 func _tool() -> SurfaceTool:

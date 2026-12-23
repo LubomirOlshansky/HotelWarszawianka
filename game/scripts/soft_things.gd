@@ -90,6 +90,7 @@ const Solidity := preload("res://scripts/solidity.gd")
 const CityBarriers := preload("res://scripts/city_barriers.gd")
 const MapBuilder := preload("res://scripts/map_builder.gd")
 const LaneGraph := preload("res://scripts/lane_graph.gd")
+const InstanceBuffers := preload("res://scripts/instance_buffers.gd")
 const CollideRules := preload("res://scripts/collide_rules.gd")
 const LooseBoxes := preload("res://scripts/loose_boxes.gd")
 
@@ -303,6 +304,7 @@ func add_sector(root: Node3D) -> void:
 
 ## Install a place's parked cars after either city path opens. The same parked faces, metadata
 ## and MultiMesh slots drive the settings toggle, pushes and returns as for the map's parked rows.
+## Pass the full custom colour through, including the ordinary parked preset or the patrol's mode.
 func add_parked(spots: Array[Transform3D], mesh: Mesh, material: Material, paints: Array[Color] = []) -> void:
 	if spots.is_empty():
 		return
@@ -316,8 +318,12 @@ func add_parked(spots: Array[Transform3D], mesh: Mesh, material: Material, paint
 	var mm := MultiMesh.new()
 	mm.transform_format = MultiMesh.TRANSFORM_3D
 	mm.use_custom_data = not paints.is_empty()
+	if mm.use_custom_data:
+		InstanceBuffers.prepare(mm)
 	mm.mesh = mesh
 	mm.instance_count = spots.size()
+	if mm.use_custom_data:
+		InstanceBuffers.whiten(mm)
 	var rows := PackedFloat64Array()
 	for i in spots.size():
 		var at := spots[i]
@@ -1076,10 +1082,14 @@ func _show(p: Parked) -> void:
 	var mm := p.mm
 	if mm == null or p.slot >= mm.instance_count:
 		return
+	var xf := p.xf
 	if p.hidden:
-		mm.set_instance_transform(p.slot, Transform3D(Basis.from_scale(Vector3(0.001, 0.001, 0.001)), p.bay.origin - Vector3(0, 20.0, 0)))
-	else:
-		mm.set_instance_transform(p.slot, p.xf)
+		xf = Transform3D(Basis.from_scale(Vector3(0.001, 0.001, 0.001)), p.bay.origin - Vector3(0, 20.0, 0))
+	_set_parked_slot_transform(mm, p.slot, xf)
+
+
+func _set_parked_slot_transform(mm: MultiMesh, slot: int, xf: Transform3D) -> void:
+	mm.set_instance_transform(slot, xf)
 
 
 ## The MultiMesh drawing `p` (its tile's, under its sector root; null when there is none).

@@ -57,7 +57,7 @@ ALLOWED = {
     "_hw_cornice": "Hotel Warszawa: a three-step cornice with a shadow line (kit_cornice_ring has two steps)",
     "_hw_back_panes": "Hotel Warszawa: the back's panes, as _hw_panes",
     "_kras_pediment": "Pałac Krasińskich: a pediment with a relief field and three statues",
-    "_sn_column": "Sąd Najwyższy: a column that is a whole green pier from a mapped outline",
+    "_sad_column": "Sąd Najwyższy: a square pier of ribbed copper from a mapped outline, with a maxim and a relief capital",
     "_fk_window": "Foksal: a window with a red frame between stone and glass, glass in M_GLASS",
     "_fk_balcony": "Foksal: kit_balcony STONE with a rail height argument",
     "_sm_pediment": "Smolna 38: a window pediment 2.2 m wide on its own cornice (kit PEDIMENT is stepped blocks)",

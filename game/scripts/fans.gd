@@ -1043,7 +1043,7 @@ func _match_day() -> void:
 	if phase == "leave" and near and not _full_time_toast and hud != null and hud.has_method("ambient_toast"):
 		_full_time_toast = true
 		if result == "win":
-			hud.ambient_toast("Koniec meczu: wygrana! Kibice wracają do domu", "Full time: a win! The fans head home")
+			hud.ambient_toast("Wygrana! Kibice wracają do domu", "Full time: a win! The fans head home")
 		else:
 			hud.ambient_toast("Koniec meczu: remis. Następnym razem!", "Full time: a draw. Next time!")
 

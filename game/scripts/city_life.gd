@@ -1543,6 +1543,16 @@ static func family_mesh(parts: Array, shapes: Array) -> ArrayMesh:
 	return st.commit()
 
 
+## The big fluffy dog's boxes [centre, size], in dog_mesh's order of parts (stage_props.gd draws him too).
+static func fluffy_dog() -> Array:
+	return [[Vector3(0, 0.62, 0), Vector3(0.44, 0.42, 0.82)], [Vector3(0, 0.86, -0.5), Vector3(0.32, 0.3, 0.3)],
+			[Vector3(0, 0.8, -0.69), Vector3(0.14, 0.12, 0.12)],
+			[Vector3(-0.13, 0.21, -0.28), Vector3(0.12, 0.42, 0.12)], [Vector3(0.13, 0.21, -0.28), Vector3(0.12, 0.42, 0.12)],
+			[Vector3(-0.13, 0.21, 0.28), Vector3(0.12, 0.42, 0.12)], [Vector3(0.13, 0.21, 0.28), Vector3(0.12, 0.42, 0.12)],
+			[Vector3(0, 0.84, 0.5), Vector3(0.13, 0.13, 0.3)],
+			[Vector3(-0.13, 1.02, -0.48), Vector3(0.08, 0.12, 0.06)], [Vector3(0.13, 1.02, -0.48), Vector3(0.08, 0.12, 0.06)]]
+
+
 ## The dogs (long and low, squat and flat-faced, big and fluffy; ≤ 120 triangles each) and the
 ## cordon's barrier, facing -z.
 static func dog_mesh() -> ArrayMesh:
@@ -1562,12 +1572,7 @@ static func dog_mesh() -> ArrayMesh:
 			[Vector3(-0.1, 0.08, 0.14), Vector3(0.08, 0.16, 0.08)], [Vector3(0.1, 0.08, 0.14), Vector3(0.08, 0.16, 0.08)],
 			[Vector3(0, 0.34, 0.23), Vector3(0.06, 0.06, 0.06)],
 			[Vector3(-0.1, 0.5, -0.26), Vector3(0.06, 0.06, 0.03)], [Vector3(0.1, 0.5, -0.26), Vector3(0.06, 0.06, 0.03)]]
-	var fluffy := [[Vector3(0, 0.62, 0), Vector3(0.44, 0.42, 0.82)], [Vector3(0, 0.86, -0.5), Vector3(0.32, 0.3, 0.3)],
-			[Vector3(0, 0.8, -0.69), Vector3(0.14, 0.12, 0.12)],
-			[Vector3(-0.13, 0.21, -0.28), Vector3(0.12, 0.42, 0.12)], [Vector3(0.13, 0.21, -0.28), Vector3(0.12, 0.42, 0.12)],
-			[Vector3(-0.13, 0.21, 0.28), Vector3(0.12, 0.42, 0.12)], [Vector3(0.13, 0.21, 0.28), Vector3(0.12, 0.42, 0.12)],
-			[Vector3(0, 0.84, 0.5), Vector3(0.13, 0.13, 0.3)],
-			[Vector3(-0.13, 1.02, -0.48), Vector3(0.08, 0.12, 0.06)], [Vector3(0.13, 1.02, -0.48), Vector3(0.08, 0.12, 0.06)]]
+	var fluffy := fluffy_dog()
 	# The barrier: two boards across x, two legs, the rest folded away.
 	var barrier := [[Vector3(0, 0.85, 0), Vector3(1.9, 0.24, 0.04)], [Vector3(0, 0.45, 0), Vector3(1.9, 0.18, 0.04)],
 			[Z, Z], [Vector3(-0.88, 0.47, 0), Vector3(0.05, 0.94, 0.05)], [Vector3(0.88, 0.47, 0), Vector3(0.05, 0.94, 0.05)],
@@ -4908,6 +4913,12 @@ func scoot_summary() -> String:
 ## two on one deck (the second holds the speaker up), the wipeout (on its side, the rider sitting
 ## by it filming), the stop (upright, the rider beside it, phone at his ear). ≤ 204 triangles.
 static func kukuryznik_mesh() -> ArrayMesh:
+	var family := kukuryznik_family()
+	return family_mesh(family[0], family[1])
+
+
+## Its boxes for `family_mesh`, [parts, the four shapes]: stage_props.gd draws a stopped one with them.
+static func kukuryznik_family() -> Array:
 	var deck := [Color("#2a2c30"), Models.FIXED]
 	var tyre := [Models.TYRE, Models.FIXED]
 	var metal := [Color("#3a3b3f"), Models.FIXED]
@@ -4949,7 +4960,7 @@ static func kukuryznik_mesh() -> ArrayMesh:
 			[Vector3(0.6, 1.22, 0.1), Vector3(0.42, 0.56, 0.28)], [Vector3(0.84, 1.45, 0.08), Vector3(0.1, 0.42, 0.1)],
 			[Vector3(0.6, 1.62, 0.08), Vector3(0.24, 0.24, 0.24)], [Vector3(0.6, 1.68, 0.13), Vector3(0.3, 0.22, 0.28)]]
 	var phone := up + standing + [Z, Z, Z, [Vector3(0.75, 1.64, 0.02), Vector3(0.04, 0.15, 0.08)]]
-	return family_mesh(parts, [solo, duo, gleba, phone])
+	return [parts, [solo, duo, gleba, phone]]
 
 
 func _exit_tree() -> void:

@@ -663,7 +663,7 @@ func _play(digest: PackedStringArray) -> void:
 	_ok(c.phase == Activity.Phase.RING and "STAS" in _hud.card and _hud.card_is(c), "it rings when the clock is out: Stas's call (%s)" % _hud.card)
 	_ok(not c.busy() and not _director.busy(), "a ringing phone is not busy")
 	_step(Shisha.RING_LIFE + 0.5)
-	_ok(c.idle() and _hud.card == "" and _toast("Nieodebrane połączenie: Stas"), "a call nobody answers goes, with the missed call's words")
+	_ok(c.idle() and _hud.card == "" and _toast("Nieodebrane: Stas"), "a call nobody answers goes, with the missed call's words")
 	_ok(c.call_in >= Shisha.NEXT_CALL.x - 1.0 and c.call_in <= Shisha.NEXT_CALL.y, "and the next call drawn (%.0f s)" % c.call_in)
 	c.ring()
 	_hud.press(1)
@@ -680,7 +680,7 @@ func _play(digest: PackedStringArray) -> void:
 	_hud.press(0)
 	_hud.toasts.clear()
 	_step(Shisha.RING_LIFE + 0.5)
-	_ok(c.idle() and _hud.card == "" and _toast("Nieodebrane połączenie"), "an offer nobody answers goes too")
+	_ok(c.idle() and _hud.card == "" and _toast("Nieodebrane"), "an offer nobody answers goes too")
 	c.auto = false
 
 	# JADĘ!: Stas at his kerb by the meet.

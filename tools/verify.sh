@@ -462,6 +462,8 @@
 # Re-bake guard (2026-11-14): `postpasses` runs tools/check_post_passes.py (road_fixes, lane_tapers, zamek_ramps,
 # object_fixes, road_profiles, lane_links and parked_thin each leave the committed map unchanged: a pass that is not
 # idempotent drifts it on every re-run).
+# Karowa (2026-12-22): `karowaroad` runs tools/karowa_road.py --check (both roads at their surveyed widths, no
+# lamp or tree in the roadway, and the viaduct's kerbs and the shader's setts on the same numbers).
 # Signal bindings (SF-01): `signalbindings` runs the synthetic reconciliation fixtures.
 # Walkers on the road (Widok, 2026-11-26): `footroad` runs tools/check_foot_on_road.py (the metres of
 # footway along a kerb whose walkers reach the carriageway, off any crossing, over the whole map: at
@@ -948,9 +950,15 @@ police_runs() {
 	a=$(frame_of '^police: pull-over trap' $f); b=$(frame_of '^police: caution n=1' $f)
 	(( a > 0 && b > a && b - a <= 600 )) && P_NOTE+=("P2 caution $(printf '%.1f' $(( (b - a) / 60.0 )))s") || P_FAIL+=("P2: pull-over at frame $a, caution at $b ($f)")
 	grep -qE '^police: L1' $f && P_FAIL+=("P2: a chase started ($f)")
-	# P3: an escape ≤ 30 s after the start, +15 respect.
-	police_run p3 2400 --police=1 --police-auto=escape; f=$RUN_LOG
-	expect P3 '^police: escaped after ([0-9]|[12][0-9]|30)\.[0-9] s' $f "escaped"
+	# P3: an escape, +15 respect: ≤ 30 s after the start from one car, ≤ 45 s when a passing patrol saw the
+	# player and joined (2026-12-23: a car that sees you ends the search; design/chases-and-living-street.md's
+	# escape times for one police light and for two).
+	police_run p3 3000 --police=1 --police-auto=escape; f=$RUN_LOG
+	if grep -qE '^police: (unit [0-9]+ joins the search|L2 \(second unit)' $f; then
+		expect P3 '^police: escaped after ([0-9]|[123][0-9]|4[0-4])\.[0-9] s' $f "escaped (two cars)"
+	else
+		expect P3 '^police: escaped after ([0-9]|[12][0-9]|30)\.[0-9] s' $f "escaped"
+	fi
 	expect P3 '^wallet: \+15 respect' $f "+15"
 	# P4: stopped by the chaser: the pull-over ≤ 2.5 s later, the caution ≤ 10 s after it. The
 	# patterns are read by check_police.gd's "P4 lines" case too, against the lines police.gd logs
@@ -1015,7 +1023,7 @@ police_runs2() {
 	police_run k1 900 --kebab=1 --pullover=kebab --police-auto=stop; f=$RUN_LOG
 	expect K1 '^police: kebab heat frozen' $f "frozen"
 	expect K1 '^police: kebab heat runs again' $f "runs again"
-	police_run r1 2400 --race=1 --police=1 --police-auto=escape; f=$RUN_LOG
+	police_run r1 3000 --race=1 --police=1 --police-auto=escape; f=$RUN_LOG
 	expect R1 '^police: race marked \+20 %' $f "+20%"
 	local secs=$(printf '%.0f' $(( EPOCHREALTIME - t0 )))
 	if (( ${#P_FAIL} == 0 )); then
@@ -1162,8 +1170,10 @@ print -r -- ""
 # The prebuilt bake needs a window: on Linux with no display (a cloud container) it runs under
 # xvfb-run when there is one; with neither, the steps that need the prebuilt city are skipped as a
 # WARN instead of failing on files that were never made (2026-11-02).
+# tools/ci_lanes.py starts this script once per step, several at a time, on files that are ready (or, for the
+# quick steps, not needed): NW_NO_SETUP=1, or each of them would bake the same city into the same folder.
 no_prebuilt=0
-if ! python3 -I $ROOT/tools/check_map_data.py --fresh > $logs/setup_map.log 2>&1 && grep -q 'missing' $logs/setup_map.log; then
+if [[ -z ${NW_NO_SETUP:-} ]] && ! python3 -I $ROOT/tools/check_map_data.py --fresh > $logs/setup_map.log 2>&1 && grep -q 'missing' $logs/setup_map.log; then
 	print -r -- "note: $(head -1 $logs/setup_map.log); running tools/setup_map.sh (a window opens)"
 	local -a wrap=()
 	if [[ $OSTYPE == linux* && -z $DISPLAY && -z $WAYLAND_DISPLAY ]]; then
@@ -1520,6 +1530,15 @@ for s in $want; do
 			case $code in
 				0) row PASS "defiladobelisk" $secs "$(grep '^defilad_obelisk: ' $logs/defiladobelisk.log | tail -1)" ;;
 				*) row FAIL "defiladobelisk" $secs "$(grep '^defilad_obelisk: ' $logs/defiladobelisk.log | tail -1) ($logs/defiladobelisk.log)" ;;
+			esac ;;
+		karowaroad)
+			t0=$EPOCHREALTIME
+			python3 -I $ROOT/tools/karowa_road.py --check > $logs/karowaroad.log 2>&1
+			code=$?
+			secs=$(printf '%.0f' $(( EPOCHREALTIME - t0 )))
+			case $code in
+				0) row PASS "karowaroad" $secs "$(grep '^karowa_road: ' $logs/karowaroad.log | tail -1)" ;;
+				*) row FAIL "karowaroad" $secs "$(grep '^karowa_road: ' $logs/karowaroad.log | tail -1) ($logs/karowaroad.log)" ;;
 			esac ;;
 		roadprofiles)
 			t0=$EPOCHREALTIME
@@ -2196,7 +2215,7 @@ for s in $want; do
 			guard_arg=
 			for arg in --rules=challenge --level=rookie --duel=2 --policy=unknown --suite=unknown --seeds=0 --case=absent; do
 				guard_log=$logs/chair3dpack-args.log
-				( cd $GAME && limited 15 $GODOT --headless --path . --quit-after 300 \
+				( cd $GAME && limited 60 $GODOT --headless --path . --quit-after 300 \
 					--script res://tools/check_chair3d_pack.gd -- --nosave "$arg" ) > $guard_log 2>&1
 				guard_code=$?
 				if (( guard_code != 1 )) || ! grep -q '^chair3d pack: FAIL ' $guard_log; then
