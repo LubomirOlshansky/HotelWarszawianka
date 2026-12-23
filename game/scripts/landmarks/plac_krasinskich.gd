@@ -175,11 +175,23 @@ func _pk_world() -> void:
 	_face = 0.0
 
 
-## The house's plain walls from under the ground to `top`, and its street collision.
-func _pk_walls(ring: PackedVector2Array, top: float, wall: Color) -> void:
+## The house's plain walls from under the ground to `top`, and its street collision. On a slope the
+## ground dips between two corners: `deep` takes the wall down to it, and the collision follows it in
+## short pieces (straight between the corners it hung above a car's bonnet).
+func _pk_walls(ring: PackedVector2Array, top: float, wall: Color, deep := 0.8) -> void:
 	_mode = M_STONE
-	_prism(ring, _g - 0.8, _g + top, wall, PK_CLEAR, M_STONE, M_STONE)
-	_collide(ring)
+	_prism(ring, _g - deep, _g + top, wall, PK_CLEAR, M_STONE, M_STONE)
+	if deep <= 0.8:
+		_collide(ring)
+		return
+	var foot := PackedVector2Array()
+	for i in ring.size():
+		var a := ring[i]
+		var b := ring[(i + 1) % ring.size()]
+		var n := ceili(a.distance_to(b) / 10.0)
+		for k in n:
+			foot.append(a.lerp(b, float(k) / n))
+	_collide(foot)
 
 
 ## One seamed roof slope between four plan points: the eave a-b at `low`, the ridge d-c at `high`.
@@ -733,6 +745,8 @@ func _pk_block(ring: PackedVector2Array, wall: Color, panel: Color, end: Color) 
 				_kquad(at + u - 0.16, at + u + 0.16, g + BLOCK_FIRST - 0.5, g + eave - 0.3, 0.03, PK_WHITE)
 			_kbox(stack - 2.7, stack - 2.5, 0.0, 1.25, g + BLOCK_FIRST - 0.2, g + eave - 0.2, PK_WHITE)
 			_kbox(stack + 2.5, stack + 2.7, 0.0, 1.25, g + BLOCK_FIRST - 0.2, g + eave - 0.2, PK_WHITE)
+			# The lowest balcony hangs at a car's roof: it stops the car like the wall behind it.
+			_collide(PackedVector2Array([_w(stack - 2.7, 0.0), _w(stack - 2.7, 1.25), _w(stack + 2.7, 1.25), _w(stack + 2.7, 0.0)]), false)
 			_kquad(stack - 2.5, stack + 2.5, g + BLOCK_FIRST - 0.2, g + eave - 0.3, 0.03, wall.darkened(0.16))
 			for floor in 5:
 				var y := g + BLOCK_FIRST + BLOCK_STOREY * floor
@@ -996,14 +1010,14 @@ func _build_swietojerska_9(_site: Dictionary) -> void:
 	_g = _ground_under(SW9_WEST)
 	var g := _g
 	for ring: PackedVector2Array in [SW9_WEST, SW9_EAST]:
-		_pk_walls(ring, SW9_TOP - 0.35, SW9_WALL)
+		_pk_walls(ring, SW9_TOP - 0.35, SW9_WALL, 2.4)
 		_pk_flat_roof(ring, SW9_TOP, PK_WHITE, SW9_ROOF, PK_WHITE.darkened(0.05))
 		for side: int in [0, 2]:
 			var width := _pk_front(ring, side, "public_dark")
 			_sw9_bands(width)
 		for side: int in [1, 3]:
 			var width := _pk_front(ring, side)
-			_kquad(0.0, width, g - 0.4, g + SW9_TOP - 0.35, 0.03, SW9_END)
+			_kquad(0.0, width, g - 2.3, g + SW9_TOP - 0.35, 0.03, SW9_END)
 			# The stair's glazed slot in the pink end.
 			_kquad(width * 0.42, width * 0.58, g + 0.2, g + SW9_TOP - 0.6, 0.055, PK_WHITE)
 			_kquad(width * 0.44, width * 0.56, g + 3.0, g + SW9_TOP - 1.2, 0.08, PK_GLASS)
@@ -1014,7 +1028,7 @@ func _build_swietojerska_9(_site: Dictionary) -> void:
 		for k in 9:
 			var u := 4.0 + 4.7 * k
 			_kbox(u - 0.8, u + 0.8, -4.6 - 5.0 * float(k % 2), -4.1 - 5.0 * float(k % 2), deck - 0.1, deck + 0.7, SW9_ROOF.lightened(0.15))
-	_pk_walls(SW9_LINK, 6.25, SW9_WALL)
+	_pk_walls(SW9_LINK, 6.25, SW9_WALL, 2.4)
 	_pk_flat_roof(SW9_LINK, 6.6, SW9_WALL, SW9_ROOF.darkened(0.08), PK_WHITE)
 	for side: int in [1, 3]:
 		var width := _pk_front(SW9_LINK, side, "public_dark")
@@ -1027,7 +1041,7 @@ func _build_swietojerska_9(_site: Dictionary) -> void:
 func _sw9_bands(width: float) -> void:
 	var g := _g
 	var bays := int(width / 3.05)
-	_kquad(0.0, width, g - 0.4, g + 0.7, 0.03, Color("#a49d92"))
+	_kquad(0.0, width, g - 2.3, g + 0.7, 0.03, Color("#a49d92"))
 	for floor in 3:
 		var y := g + 1.5 + 3.55 * floor
 		_kquad(0.2, width - 0.2, y - 0.12, y + 2.02, 0.03, PK_WHITE)
