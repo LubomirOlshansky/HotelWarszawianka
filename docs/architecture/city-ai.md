@@ -300,6 +300,10 @@ The gentle police: warnings and jokes, never a fine. Read docs/design/police.md 
 - **Turning round** (`police/turn_round.gd`, 2026-12-22): ticked with the perception. A chaser whose
   way back is much shorter than its way on brakes and turns: anywhere on one road, across a strip
   only at a place of `data/turn_gaps.json`. `traffic.turn_round` drives the arc.
+- **The search** (`police/search_area.gd`, 2026-12-23): what the police know is `police.gd` `_learn` (the last
+  seen place, street and speed), and in a chase or a search every route, turn and heading uses only that. A
+  unit that has come to the place asks `spot_for` for the junctions to look at. The circle for the map is
+  `police.gd` `search_circle()`.
 - **Making way** (`siren_way.gd`, 2026-12-22, called by traffic.gd): what town cars do ahead of any
   car with its lights on (`ask`, `pull_over`) and how that car finds its way between them (`steer`).
 - **City guards** on foot (`police/guards.gd`, `guard_unit.gd`) are fixed pedestrians with a tree.

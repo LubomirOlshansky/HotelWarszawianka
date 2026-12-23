@@ -141,7 +141,7 @@ Megaphone lines: at most one every 8 s in the whole city, and 20 s per unit.
    │                          └─ trap: LIZAK ─ stop by officer ─► PULL-OVER         ▼
    │                                    └─ drive on ─────────────► KOGUTY 1      KOGUTY 2 ── same again ──► KOGUTY 3
    │                                                                   │               │                       │
-   │                 100 m from every chaser, or no chaser sees you 4 s│               │                       │
+   │                 no unit sees you: 4 s, or 2 s beyond 100 m│               │                       │
    │                                                                   ▼               ▼                       ▼
    │                                                    SEARCH (8 s; 4 s in a hiding spot) ── seen again within 50 m ──► back to the same level
    │                                                         │
@@ -159,7 +159,7 @@ Megaphone lines: at most one every 8 s in the whole city, and 20 s per unit.
 | KOGUTY 1 | see the diagram | escape, backstop, pull-over; +1 level on a trigger | 1 chaser |
 | KOGUTY 2 | in koguty 1: ram > 6 m/s, or a second unit sees the player within 60 m | as above | + 1 blocker |
 | KOGUTY 3 | in koguty 2: the same triggers | as above | + a two-car roadblock; at night the searchlight |
-| SEARCH | distance > 100 m from every chaser, or no chaser with sight for 4 s | 8 s pass (4 s if the player is in a hiding spot) → ESCAPED; any unit sees the player within 50 m → back to the level it was | chasers drive to the last-seen point, then wander within 150 m at 30 km/h |
+| SEARCH | no unit has seen the car for 4 s, or for 2 s when each is over 100 m away (2026-12-23; distance alone loses nobody who still sees you: they see 160 m, tired after 30 s 110 m, raids always 160) | 8 s in which nobody sees it (4 s if the player is in a hiding spot) → ESCAPED; seen within 50 m, or for 0.6 s from farther → back to the level it was | chasers drive on to the last-seen place at the pace of the chase, then look round there at 45 km/h (below) |
 | ESCAPED | search ran out; or the car stops in Mirek's garage ring while no unit sees it (in the search: none within 50 m) | — | +15 respect (once per chase); bubble "escaped" (the garage: "garage", toast *NOWY LAKIER, KTO PYTA? · NEW PAINT, WHO'S ASKING?*); a race in progress is marked for +20 % |
 | END OF SHIFT | the hidden backstop: 120 s from the chase's start, in any chase state | — | bubble "shift"; no respect bonus, nothing lost |
 | PULL-OVER | player speed < 1 m/s within 15 m of a chaser for 1.5 s; or the lizak stop | the conversation ends | ≤ 8 s (section 7); job clocks and the kebab's heat frozen during it |
@@ -168,8 +168,8 @@ Megaphone lines: at most one every 8 s in the whole city, and 20 s per unit.
 Rules that hold in every state:
 - **No level rises in the backstop's last 10 s.**
 - **The chasers tire** (first-hour step 2): after 30 s of a chase their top speed drops from 0.8
-  to 0.7 of the player's, so the gap opens for any player (police.gd `TIRE_AT`, police_unit.gd
-  `TIRED_SHARE`; first guesses for the phone).
+  to 0.7 of the player's and they see 110 m, not 160, so the gap opens for any player (police.gd
+  `TIRE_AT`, `SIGHT_TIRED`, police_unit.gd `TIRED_SHARE`; first guesses for the phone).
 - **Chasers never ram.** They brake to keep ≥ 10 m behind the player and stop if the player stops.
 - **Chaser speed:** the player's top speed × 0.8 (30 m/s × 0.8 = 24 m/s ≈ 86 km/h; 2026-11-02: at 0.92 the gap opened 2.4 m/s, so 120 m was out of reach inside the 30-45 s cap and only a lost line of sight ever escaped), acceleration × 1.2 of
   traffic; through a junction on red and round roundabouts they slow to 30 km/h with the siren
@@ -188,6 +188,13 @@ Rules that hold in every state:
   always there). The chase ends at once as END OF SHIFT with the "heli" line, no respect bonus.
   When the player lands and returns, nothing waits for them.
 - **One chase at a time.** A new offence during a chase only counts towards its level.
+
+**The search** (2026-12-23, `police/search_area.gd`). Out of sight the police know only where they last saw
+the car; they know its street for 1.5 s longer, because they saw it turn. All their routes go there. A unit that
+has come within 30 m of the place (or has tried for 10 s) drives from junction to junction round it: those the car
+can have reached by road in that time (`search_circle()`), first the ones it was heading for, each unit its own.
+A searching unit sees ahead of it only (all round within 15 m). While one sees the car the escape's clock stands
+still. A patrol that comes on the car within 50 m joins the chase; the level stays.
 
 **Pursuit on the lane graph.** A chaser races (`traffic.race_to`) to the player's nearest graph
 node, re-planned once a second (one unit per frame, round-robin). `distances_to` gets an optional
@@ -209,7 +216,7 @@ if the player turns off, they stay 10 s, then leave.
 | --- | --- | --- | --- | --- |
 | WARNED | the unit's bubble over its car | first rooster outline blinks 2 s | whoop + megaphone chirp | `police_warn` speed / red / bump, "Policja" (megaphone) |
 | LIZAK | the officer raises the paddle; a 2D lizak icon bobs over the officer | pill *ZATRZYMAJ SIĘ PRZY POLICJANCIE · PULL OVER BY THE OFFICER* | two whistle blasts | — |
-| KOGUTY 1 | the chaser's light bar flashes blue and red; halos on the road at night | 1 rooster lit; blue-red edge breath (≤ 10 % opacity, 1 Hz); pill *UCIEKAJ · GET AWAY* over a gold bar that fills with the escape made (the gap to the nearest unit against the 100 m, or the time out of sight against 4 s, the larger), no clock; off-screen chasers as a rooster at the screen edge; minimap: chasers blink blue/red with a white outline, and the 4 nearest hiding spots (tunnels, roads under a deck, within 600 m) as blinking green rings pinned to the rim | siren on the chaser (one positional voice) | `police_chase` start, then the generic ones every 10 to 12 s |
+| KOGUTY 1 | the chaser's light bar flashes blue and red; halos on the road at night | 1 rooster lit; blue-red edge breath (≤ 10 % opacity, 1 Hz); pill *UCIEKAJ · GET AWAY* over a gold bar that fills with the escape made (the gap to the nearest unit against the 160 m they see, or the time out of sight against 4 s, the larger), no clock; off-screen chasers as a rooster at the screen edge; minimap: chasers blink blue/red with a white outline, and the 4 nearest hiding spots (tunnels, roads under a deck, within 600 m) as blinking green rings pinned to the rim | siren on the chaser (one positional voice) | `police_chase` start, then the generic ones every 10 to 12 s |
 | KOGUTY 2 | the blocker's lights flash at its junction | 2 roosters | whoop when the blocker joins | `police_chase` backup |
 | KOGUTY 3 | the roadblock; at night the searchlight pool (9 m) sweeps round the player | 3 roosters | rotor overhead at night | `police_chase` roadblock |
 | SEARCH | chasers slow, lights stay on | roosters grey and blink; pill *SZUKAJĄ CIĘ · SEARCHING* over a grey-blue bar that empties as the search runs out | siren off, lights on | — |
@@ -639,7 +646,7 @@ BENCH card, as README "Performance budgets" rule 9 asks.
 | Patrol-car speeding threshold | limit + 25 km/h within 40 m | — |
 | Strikes to koguty 1 / fade | 2 within 45 s / one per 45 s | — |
 | Chaser speed | player top × 0.8; × 1.2 traffic acceleration; 30 km/h through reds and roundabouts | A straight escape at full speed should open 120 m in ≤ 15 s |
-| Escape | 100 m, or 4 s without sight; search 8 s (hiding 4 s) | Median chase ≤ 25 s in playtests |
+| Escape | 4 s out of sight (2 s beyond 100 m); search 8 s (hiding 4 s) | Median chase ≤ 25 s in playtests |
 | Backstop (hidden) / chasers tire | 120 s at any level / after 30 s, 0.8 → 0.7 of the player's top (first-hour step 2; before it the caps were 30 / 40 / 45 s by level) | the gap always opens; nobody waits a chase out |
 | Cooldown / start grace | 180 s / 180 s (warnings from 60 s) | ≤ 1 chase in 3 minutes |
 | Escape reward | +15 respect; race stake × 1.2 | — |

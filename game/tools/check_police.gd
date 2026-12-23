@@ -61,6 +61,8 @@ const BUBBLE := 70
 const REPLY := 28
 const DT := 1.0 / 60.0
 ## Each case's seed for the global random numbers (see _fresh).
+## A unit this far away is out of its own sight (police.gd SIGHT_REACH).
+const LOST := Police.SIGHT_REACH + 10.0
 const FRESH_SEED := 1955
 
 ## Every [group, tag, prefer] police.gd and the conversation ask for (police.md section 6).
@@ -705,7 +707,7 @@ func _machine() -> void:
 	p._offence("speed", u)
 	_case("two strikes", p.phase == Police.Phase.CHASE and p.level == 1, "two within 45 s: %s L%d" % [Police.PHASES[p.phase], p.level])
 	# First-hour step 2: the chaser stays 30 m behind, in sight, the car moving: the pill reads
-	# UCIEKAJ with no clock and its bar at the gap (30 of 100 m); the chasers tire at 30 s; the
+	# UCIEKAJ with no clock and its bar at the gap (30 of the 160 m they see); the chasers tire at 30 s; the
 	# hidden backstop ends the chase at 120 s, at any level.
 	for lvl in [1, 3]:
 		_fresh(true)
@@ -733,17 +735,17 @@ func _machine() -> void:
 		var digits := RegEx.create_from_string("[0-9]")
 		var no_clock: bool = pill.size() == 4 and digits.search(String(pill[0]) + String(pill[1])) == null
 		_case("gap bar L%d" % lvl, no_clock and pill[0] == "UCIEKAJ" and pill[1] == "GET AWAY" and int(pill[3]) == 1
-				and absf(float(pill[2]) - 30.0 / Police.ESCAPE_DIST) < 0.03, "the pill %s" % [pill])
+				and absf(float(pill[2]) - 30.0 / Police.SIGHT_REACH) < 0.03, "the pill %s" % [pill])
 		_case("tired chasers L%d" % lvl, absf(float(at["fresh"]) - 30.0 * Unit.CHASE_SHARE) < 0.01
 				and absf(float(at["tired"]) - 30.0 * Unit.TIRED_SHARE) < 0.01,
 				"top speed %.1f m/s before %.0f s, %.1f m/s after" % [at["fresh"], Police.TIRE_AT, at["tired"]])
-	# The search empties the bar: 130 m away, the pill SZUKAJĄ CIĘ in mode 2, about half left at 4 s.
+	# The search empties the bar: LOST m away, the pill SZUKAJĄ CIĘ in mode 2, half left after half of it.
 	_fresh(true)
 	u = _patrol(470.0)
 	p._start_chase(1, u, "check")
-	await _steps(4.25, func() -> void:
+	await _steps(Police.UNSEEN_FAR + Police.SEARCH * 0.5 + 0.2, func() -> void:
 		if u.driver != null:
-			u.driver.pos = car.global_position - Vector3(130.0, 0.0, 0.0))
+			u.driver.pos = car.global_position - Vector3(LOST, 0.0, 0.0))
 	var sp: Array = hud.pill.duplicate()
 	_case("search bar", p.phase == Police.Phase.SEARCH and sp[0] == "SZUKAJĄ CIĘ" and int(sp[3]) == 2 and absf(float(sp[2]) - 0.5) < 0.05,
 			"the pill %s in %s" % [sp, Police.PHASES[p.phase]])
@@ -758,7 +760,7 @@ func _machine() -> void:
 	var seen_on: bool = p.phase == Police.Phase.CHASE
 	await _steps(0.5, func() -> void:
 		if u.driver != null:
-			u.driver.pos = car.global_position - Vector3(130.0, 0.0, 0.0))
+			u.driver.pos = car.global_position - Vector3(LOST, 0.0, 0.0))
 	_case("garage ends it unseen", seen_on and p.phase == Police.Phase.CALM and wallet.respect == Police.ESCAPE_RESPECT
 			and hud.toasts.has(["NOWY LAKIER, KTO PYTA?  +%d" % Police.ESCAPE_RESPECT, "NEW PAINT, WHO'S ASKING?  +%d RESPECT" % Police.ESCAPE_RESPECT]),
 			"seen in the ring: chase %s; unseen: %s, respect %d, toasts %s" % [seen_on, Police.PHASES[p.phase], wallet.respect, hud.toasts])
@@ -823,22 +825,22 @@ func _machine() -> void:
 	await _steps(Police.BACKSTOP - Police.NO_RISE - 4.0, func() -> void: u.driver.pos = car.global_position - Vector3(30.0, 0.0, 0.0))
 	p._offence("ram", u)
 	_case("no rise in the last 10 s", p.level == 2, "a ram at %.0f s of the %.0f s backstop: L%d" % [p.chase_t, Police.BACKSTOP, p.level])
-	# Escape: 130 m from the chaser searches at once, escapes 8 s later (+15 respect, once).
+	# Escape: out of sight and far, the search after UNSEEN_FAR s, the escape SEARCH s later (+15 respect, once).
 	_fresh(true)
 	u = _patrol(470.0)
 	p._start_chase(1, u, "check")
-	u.driver.pos = car.global_position - Vector3(130.0, 0.0, 0.0)
-	await _steps(0.25)
+	u.driver.pos = car.global_position - Vector3(LOST, 0.0, 0.0)
+	await _steps(Police.UNSEEN_FAR + 0.25)
 	var searched: bool = p.phase == Police.Phase.SEARCH
 	var e1 := {"t": p.clock, "esc": -1.0}
 	await _steps(9.0, func() -> void:
 		if u.driver != null:
-			u.driver.pos = car.global_position - Vector3(130.0, 0.0, 0.0)
+			u.driver.pos = car.global_position - Vector3(LOST, 0.0, 0.0)
 		if e1["esc"] < 0.0 and p.phase == Police.Phase.CALM:
 			e1["esc"] = p.clock - e1["t"])
 	var esc: float = e1["esc"]
 	_case("escape", searched and absf(esc - Police.SEARCH) < 0.3 and wallet.respect == Police.ESCAPE_RESPECT,
-			"search at 130 m, escaped %.2f s later, respect %d" % [esc, wallet.respect])
+			"search at %.0f m, escaped %.2f s later, respect %d" % [LOST, esc, wallet.respect])
 	# Out of sight for 4 s searches too; a hiding spot (under a deck) escapes after 4 s.
 	_fresh(true)
 	u = _patrol(470.0)
@@ -857,11 +859,13 @@ func _machine() -> void:
 	_fresh(true)
 	u = _patrol(470.0)
 	p._start_chase(1, u, "check")
-	u.driver.pos = car.global_position - Vector3(130.0, 0.0, 0.0)
-	await _steps(2.0)
+	u.driver.pos = car.global_position - Vector3(LOST, 0.0, 0.0)
+	await _steps(Police.UNSEEN_FAR + 1.0)
+	var was: int = p.phase
+	u.driver.yaw = -PI * 0.5
 	u.driver.pos = car.global_position - Vector3(30.0, 0.0, 0.0)
 	await _steps(0.5)
-	_case("seen again", p.phase == Police.Phase.CHASE, "a unit 30 m away in the search: %s" % Police.PHASES[p.phase])
+	_case("seen again", was == Police.Phase.SEARCH and p.phase == Police.Phase.CHASE, "a unit 30 m away in the search: %s" % Police.PHASES[p.phase])
 	# Pulled over: stopped 12 m before a chaser for 1.5 s; the conversation ends in a caution
 	# in under 10 s, then the cooldown: warnings only, but a ram chases.
 	_fresh(true)
@@ -1023,7 +1027,7 @@ func _interrupted_pull_over() -> void:
 			p._perceive()
 		p._chase_frame(DT)
 		_case("CH-09 %s interrupted hold" % interruption, p._still == 0.0
-				and p.phase == (Police.Phase.SEARCH if interruption == "distance" else Police.Phase.CHASE),
+				and p.phase == Police.Phase.CHASE,
 				"the current stop must expire as soon as the chaser is too far or cannot see")
 		map.wall_x = INF
 		p._perceive()
@@ -1086,7 +1090,7 @@ func _raid_during_search() -> void:
 	p._start_chase(1, u, "check")
 	u.dist = Police.ESCAPE_DIST + 1.0
 	u.sees = false
-	p._chase_frame(DT)
+	p._chase_frame(Police.UNSEEN_FAR)
 	_case("R10a setup", p.phase == Police.Phase.SEARCH, "the existing chase entered SEARCH")
 	p._search_t = Police.SEARCH - DT * 0.25
 	p.chase_t = 27.0
@@ -1125,7 +1129,8 @@ func _check_joined_raid(origin: String) -> void:
 			"a reinforced chase must stay active at 110 m")
 	for u: Unit in p._engaged:
 		u.dist = Police.RAID_ESCAPE
-	p._chase_frame(DT)
+		u.sees = false
+	p._chase_frame(Police.UNSEEN_FAR)
 	_case("S4-4 raid search after " + origin, p.phase == Police.Phase.SEARCH,
 			"the raid must enter SEARCH at 160 m")
 
@@ -1601,9 +1606,158 @@ func _search_distance_log() -> void:
 		p.raid_chase = raid
 		var need := Police.RAID_ESCAPE if raid else Police.ESCAPE_DIST
 		u.dist = need + 1.0
-		p._chase_frame(DT)
-		var expected := "search (%.0f m away)" % need
+		u.sees = false
+		p._chase_frame(Police.UNSEEN_FAR)
+		var expected := "%.0f m away)" % (need + 1.0)
 		_case("CH-18 search distance", logs.any(func(line: String) -> bool: return expected in line), expected)
+
+
+## Smarter police item 2: a chase of one unit, `at` m behind the car.
+func _chased(at: float) -> Unit:
+	_fresh(true)
+	var u: Unit = _patrol(car.global_position.x - at)
+	u.driver.yaw = -PI * 0.5
+	car.vel = Vector3(12.0, 0.0, 0.0)
+	p._start_chase(1, u, "check")
+	p._perceive()
+	return u
+
+
+## ... and that chase lost: out of sight until the search is on.
+func _searched(at: float) -> Unit:
+	var u := _chased(at)
+	u.sees = false
+	p._chase_frame(Police.UNSEEN)
+	return u
+
+
+## No escape while they still see the car, however far behind they are.
+func _no_escape_in_sight() -> void:
+	var u := _chased(130.0)
+	for k in 40:
+		p._chase_frame(0.5)
+	p._perceive()
+	_case("sight in the chase", p.phase == Police.Phase.CHASE and p.sight_reach() == Police.SIGHT_REACH, "%.0f m after %.0f s" % [p.sight_reach(), p.chase_t])
+	p.chase_t = Police.TIRE_AT
+	p._perceive()
+	_case("tired chasers lose the car sooner", not u.sees and p.sight_reach() == Police.SIGHT_TIRED, "130 m away after %.0f s" % p.chase_t)
+	p.chase_t = 20.0
+	p._perceive()
+	_case("no escape in sight", u.sees and p.phase == Police.Phase.CHASE, "130 m away in plain sight for 20 s: %s" % Police.PHASES[p.phase])
+
+
+## Out of sight the police know which way the car went for KNOW s, then only where that was: the goal
+## stays there while the car drives off, in the chase and in the search.
+func _last_seen_only() -> void:
+	var u := _chased(60.0)
+	map.wall_x = 480.0
+	p._perceive()
+	car.global_position.x += 20.0
+	p._chase_frame(Police.KNOW * 0.5)
+	_case("they saw it turn", not u.sees and p.chase_route.live and p._last_seen.x == car.global_position.x, "last seen %s" % p._last_seen)
+	p._chase_frame(Police.KNOW)
+	var there: Vector3 = p._last_seen
+	car.global_position.x = 1700.0
+	u.sees = false
+	p._chase_frame(Police.UNSEEN)
+	p._perceive()
+	u.tick()
+	p.chase_route.ask(u)
+	p._replan_one()
+	_case("the last seen place stays", p.phase == Police.Phase.SEARCH and p._last_seen == there and not p.chase_route.live
+			and p.search_area.place == Vector2(there.x, there.z) and p.chase_route.goal == 0,  # (the junction nearest that place; the car is by the other)
+			"%s, last seen %s (was %s), the car at %s, live %s, goal %d" % [Police.PHASES[p.phase], p._last_seen, there, car.global_position, p.chase_route.live, p.chase_route.goal])
+	var circle: Vector3 = p.search_circle()
+	_case("the search circle", Vector2(circle.x, circle.y) == Vector2(there.x, there.z) and circle.z >= 40.0, "%s" % circle)
+	map.wall_x = INF
+
+
+## In the search the clock stands still while a unit ahead of the car sees it; a glimpse from afar is
+## no chase, GLIMPSE s of it are; behind its back it sees nothing; a patrol that comes on the car joins.
+func _glimpses() -> void:
+	var u := _searched(120.0)
+	_case("lost", p.phase == Police.Phase.SEARCH, Police.PHASES[p.phase])
+	p._perceive()
+	p._chase_frame(Police.GLIMPSE * 0.8)
+	var held: bool = p.phase == Police.Phase.SEARCH and p._search_t == 0.0
+	p._chase_frame(Police.GLIMPSE * 0.4)
+	_case("a far sighting", held and p.phase == Police.Phase.CHASE, "the clock held %s, then %s" % [held, Police.PHASES[p.phase]])
+	u = _searched(40.0)
+	u.driver.yaw = PI * 0.5
+	p._perceive()
+	p._chase_frame(1.0)
+	_case("behind its back", p.phase == Police.Phase.SEARCH and p._search_t == 1.0, "%s, clock %.1f" % [Police.PHASES[p.phase], p._search_t])
+	var other: Unit = _patrol(530.0)
+	p._perceive()
+	p._chase_frame(DT)
+	_case("a patrol joins", p.phase == Police.Phase.CHASE and other in p._engaged and p.level == 1,
+			"%s, joined %s, L%d" % [Police.PHASES[p.phase], other in p._engaged, p.level])
+
+
+## A searching unit drives on as in the chase until it is there, then looks round at its own pace; one
+## junction at a time, not a new one every second.
+func _look_round() -> void:
+	var u := _searched(120.0)
+	u.sees = false
+	p.search_age = 1.0
+	u.tree.blackboard.set_value("phase", "search")
+	u.tick()
+	var rush: bool = not u.looking() and is_equal_approx(u.driver.v_cap, p.chase_top()) and p.chase_route.session.racer_of(u.driver) != null
+	u.driver.pos = p._last_seen
+	u.tick()
+	p._replan_one()
+	var first: int = u.spot
+	p.chase_route.ask(u)
+	p._replan_one()
+	_case("looks round", rush and u.looking() and u.driver.v_cap == Unit.SEARCH_SPEED and first >= 0 and u.spot == first,
+			"rushed %s, looks %s at %.1f m/s, junction %d then %d" % [rush, u.looking(), u.driver.v_cap, first, u.spot])
+	u.spot_t = Unit.SPOT_LONGEST
+	u.tick()
+	p._replan_one()
+	_case("the next junction", u.spot >= 0 and u.spot_t == 0.0, "junction %d after %.0f s on the way to %d" % [u.spot, Unit.SPOT_LONGEST, first])
+
+
+## The junctions of a search on a grid of streets 80 m apart: in the circle, ahead first, two units
+## never the same, one-way streets kept to.
+func _search_spots() -> void:
+	var nodes: Array = []
+	var scc: Array = []
+	var edges: Array = []
+	for j in 7:
+		for i in 7:
+			nodes.append_array([i * 80.0, j * 80.0])
+			scc.append(1)
+	var street := func(a: int, b: int) -> void:
+		edges.append({"a": a, "b": b, "p": [nodes[a * 2], nodes[a * 2 + 1], nodes[b * 2], nodes[b * 2 + 1]], "k": "primary",
+				"n": 1, "lw": 3.25, "o": 1.6, "v": 13.9, "s0": 1.0, "s1": 79.0, "name": "Testowa"})
+	for j in 7:
+		for i in 6:
+			street.call(j * 7 + i, j * 7 + i + 1)  # east only
+	for i in 7:
+		for j in 6:
+			street.call(j * 7 + i, j * 7 + i + 7)
+			street.call(j * 7 + i + 7, j * 7 + i)
+	_fresh(true, {"nodes": nodes, "scc": scc, "ctrl": [], "poles": [], "portals": [], "edges": edges})
+	var g: LaneGraph = p.graph
+	var area := Police.SearchArea.new()
+	var at := Vector2(200.0, 240.0)
+	area.start(g, 3 * 6 + 2, 40.0, at, Vector2(12.0, 0.0))
+	var a := area.spot_for("a", at, 8.0)
+	var b := area.spot_for("b", at, 8.0)
+	var near_ok := g.node_pos[a].distance_to(at) <= area.radius(8.0) and g.node_pos[b].distance_to(at) <= area.radius(8.0)
+	_case("search spots", a != b and near_ok and g.node_pos[a].x > at.x and g.node_pos[b].x > at.x, "%s and %s" % [g.node_pos[a], g.node_pos[b]])
+	var west := 0
+	for n: int in area.spots:
+		west += int(g.node_pos[n].x < at.x)
+	_case("search one-way", west == 0 and area.spots.size() > 5, "%d junctions, %d against the one-way streets" % [area.spots.size(), west])
+	var seen_all := {a: true}
+	for k in 6:
+		area.looked("a")
+		a = area.spot_for("a", at, 20.0)
+		seen_all[a] = true
+	_case("search moves on", seen_all.size() == 7, "%d junctions in 7 looks" % seen_all.size())
+	area.start(g, 3 * 6 + 2, 40.0, at, Vector2.ZERO)
+	_case("search from a standstill", area.spot_for("a", at, 0.0) >= 0, "a car lost at a standstill still has a junction to look at")
 
 
 ## P7 injects a ram in the cooldown with zero ambient police available.
@@ -1648,6 +1802,11 @@ func _chase_regressions() -> void:
 	_scripted_ram()
 	_search_distance_log()
 	_autopilot_objective()
+	_no_escape_in_sight()
+	_last_seen_only()
+	_glimpses()
+	_look_round()
+	_search_spots()
 	_world.free()
 
 
@@ -1905,9 +2064,9 @@ func _part_two() -> void:
 	var ru = _patrol(530.0)
 	await _steps(0.5)
 	_case("race seen", p.phase == Police.Phase.CHASE and p.level == 1, "a patrol 30 m away: %s L%d" % [Police.PHASES[p.phase], p.level])
-	await _steps(9.0, func() -> void:
+	await _steps(Police.UNSEEN_FAR + Police.SEARCH + 1.0, func() -> void:
 		if ru.driver != null:
-			ru.driver.pos = car.global_position - Vector3(130.0, 0.0, 0.0))
+			ru.driver.pos = car.global_position - Vector3(LOST, 0.0, 0.0))
 	_case("race +20 %", rivals.escape_bonus and is_equal_approx(Rivals.ESCAPE_BONUS, 1.2) and roundi(50 * Rivals.ESCAPE_BONUS) == 60,
 			"escaped in the race: marked %s, a 50 zł stake pays %d" % [rivals.escape_bonus, roundi(50 * Rivals.ESCAPE_BONUS)])
 	# The kebab's heat stands still while the pull-over card is open.
