@@ -8044,6 +8044,17 @@
     ["Parkowanie równoległe za mnie? Dzięki, prawie wyszło.", "Parallel parking done for me? Thanks, nearly worked."],
     ["Bilet za szybą był! Na pchanie też trzeba?", "The ticket was on the dash! Do I need one for shoving too?"]
   ],
+  "norblin": [
+    ["Kiedyś walcowali tu blachę. Teraz walcują ciasto na pizzę.", "They used to roll sheet metal here. Now they roll pizza dough."],
+    ["Dziadek stał tu przy prasie. Ja stoję w kolejce po humus.", "My grandad stood at the press here. I stand in line for hummus."],
+    ["Ta maszyna ma sto lat i dalej wygląda na zajętą.", "That machine is a hundred years old and still looks busy."],
+    ["Fabryka znowu pracuje na trzy zmiany: lunch, kolacja, drink.", "The factory's back on three shifts: lunch, dinner, drinks."],
+    ["Szukam wyjścia od godziny. Wszędzie stoliki.", "I've been looking for the way out for an hour. It's all tables."],
+    ["Zespół gra na żywo. Sąsiedzi też słuchają, chcą czy nie.", "The band plays live. The neighbours listen too, like it or not."],
+    ["Kocie łby, szpilki i trzecia wiśniówka. Dam radę.", "Cobbles, heels and a third cherry liqueur. I'll manage."],
+    ["Stolik na zewnątrz? Jest wolny. W marcu.", "A table outside? There's one free. In March."],
+    ["Autem przez ogródek? Panie, tu się chodzi.", "Driving through the beer garden? Mister, people walk here."]
+  ],
   "port_praski": [
     ["Port budują od 1919. Śluza była w 2020. Statki? Cierpliwości.", "They've built this port since 1919. The lock came in 2020. Ships? Patience."],
     ["Sto lat portu bez śluzy. Bobry nie narzekały.", "A hundred years of port with no lock. The beavers didn't mind."],

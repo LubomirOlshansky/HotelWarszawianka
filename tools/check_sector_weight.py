@@ -165,6 +165,11 @@ one mesh in the existing ground piece, nothing is duplicated or baked twice.
 change itself is +312 KB: the ground's 1 m cells under the wider roads (+243 KB) and the bridge's
 gallery, balustrades and vaults (+68 KB). Measured by CI's prebuilt bake.
 
+2026-12-22, missing real buildings (PR #1900): s_-3_3 1047620 (Nowowiejska 37A, +10.6 % against a
+fresh bake of main d9c77f9) and s_4_-5 525050 (Kawęczyńska 16A tram depot, +17.7 %) recorded in bytes
+only; nodes and pieces equal main's bake in every sector, so no new draw calls. The two sites' walls,
+windows and roofs join the sector's existing landmark meshes.
+
 Usage:
   python3 -I tools/check_sector_weight.py              compare (exit 0 OK, 1 heavier/new, 2 no bake)
   python3 -I tools/check_sector_weight.py --record     write the bake's numbers as the new record
