@@ -46,8 +46,16 @@ Frame: origin (434.89, -1980.8), the front's middle between the towers' outlines
 | east | the presbytery garden | 90 | none (seen only from the garden; built from the 3D view) | no | five-sided choir end, low sacristies |
 
 Walls: brick `FL_BRICK`, darker string courses, corbel friezes of small pale teeth under the galleries.
-Every opening is a pointed or round-headed window with dark glass and white tracery; the other white is the
-plastered back of blind niches. Doors: dark leaves under a turquoise tympanum with a gold figure.
+Every opening is a pointed window with dark glass between brick mullions; white fills only its arch, round the
+tracery (F, 2026-12-23, with three photos: "the windows look odd"). Patterns, all from `_fl_window`: the
+towers' front and side windows have three panes under a six-petal rose with a small roundel each side; the
+twin windows (middle bay, second stage, aisles) two panes under an eight-spoke wheel; the clerestory,
+transept and choir three panes under three roundels in a triangle. The round window half behind the main
+portal has a brick ring and no white. The belfry openings are narrow, grey slats up into the point. The
+middle bay has a group of four small white niches under each window; the front gable three lancets and
+tight white niches up its slopes. Piers end in small brick gables with slate slopes. The flying buttresses
+are straight green backs over a quarter arch, white between. The other white is the plastered back of
+blind niches. Doors: dark leaves under a turquoise tympanum with a gold figure.
 
 ## 4. Roof
 
@@ -83,7 +91,7 @@ By day and in rain: the low western sun lights the front and the niches' white b
 ## 8. Detail level and budget
 
 L3, triangle budget 14000 (exception: Praga's skyline landmark and the subject of a reel frame, 66 m
-long with two 75 m towers; 12,552 measured, one site mesh, no draw call of its own).
+long with two 75 m towers; 13,732 measured, one site mesh, no draw call of its own).
 Shots: `tools/turntable.sh florian`, `tools/closeups.sh florian`.
 
 ## 9. Parts table

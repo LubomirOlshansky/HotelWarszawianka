@@ -660,7 +660,7 @@ const BUDGET := {
 	"teatr_polski": 760,
 	"teresy": 900,  # 2026-11-13 photo rebuild (cream plaster, round-headed windows, porch, spire)
 	"flisac": 4200,  # 2026-11-13: the grid of panes, loggias and shop glass, 3,552 triangles
-	"florian": 14000,  # L3 exception: rebuilt whole 2026-12-23 (measured 12552)
+	"florian": 14000,  # L3 exception: rebuilt whole 2026-12-23 (measured 13732)
 	"bazar": 2210,
 	"centrum_praha": 2300,  # rebuilt 2026-12-23 (measured 1832)
 	"florianska_6": 9000,  # 2026-12-23, florianska_houses.md (measured 7562)
