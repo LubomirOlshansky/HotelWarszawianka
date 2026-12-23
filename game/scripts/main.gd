@@ -1913,9 +1913,7 @@ func _build_world() -> void:
 				_enter_lounge({"flavour": "master", "strength": 5, "name": ["Hodl", "Hodl"]}, true)
 				lounge.auto_how = "terrace" if flags.shisha_flag == "terrace" else "smoke")
 	await LoadYield.tick("shisha")
-	# Bartek's call and the stranded TESŁO cars (ev_tow.gd wires itself), under main.gd; none with
-	# --no-traffic or --ev=0. The director says when Bartek may ring, with the tow's own test for
-	# everything outside the kit: it may start from the air (`world_free` refuses the helicopter).
+	# Bartek's call and the stranded TESŁO cars (none with --no-traffic or --ev=0); it may start from the air.
 	ev_tow = _join(EvTow.new(), self, _ev_free) as EvTow
 	_join(preload("res://scripts/cow_lift.gd").new(), self, _ev_free)  # Sylwia's flying cow, from the air too
 	await LoadYield.tick("ev_tow")
@@ -6666,9 +6664,7 @@ func _toggle_vehicle() -> void:
 	# Keyboard and pad input can still reach here when a venue hides the HUD.
 	if (club != null and club.inside) or (lounge != null and lounge.inside) or (padel != null and padel.inside) or (tapczan != null and tapczan.inside()) or venues.inside_name() != "":
 		return
-	var load_words := activities.load_words()  # a cow hangs under it (cow_lift.gd)
-	if flying and not load_words.is_empty():
-		hud.toast(str(load_words[0]), str(load_words[1]), Messages.ALERT)
+	if flying and activities.load_held(hud):  # a cow hangs under it
 		return
 	if flying and ev_tow != null and ev_tow.carrying():
 		hud.toast("Najpierw odstaw %s pod ładowarkę (albo ✕)" % EvTow.NAME, "Set the %s down at the charger first (or ✕)" % EvTow.NAME, Messages.ALERT)

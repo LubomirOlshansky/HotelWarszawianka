@@ -26,17 +26,21 @@ enum Product { MILK, CREAM, BUTTER }
 const STORY := "cow"
 const JOB := "cow_lift"
 const SYLWIA := "Sylwia"
-const MUCKA := "Mućka"
 const COLOUR := Color("#8fd6ff")        ## the bar's neon
 const PICK_COLOUR := Color("#ffc23a")   ## the pickup ring, as every flown pickup
 const TINTS: Array[Color] = [Color("#8fd6ff"), Color("#ffe3a3"), Color("#ffb62e")]
 
+static var HOURS: Vector2 = Pacer.span("cow_lift", "hours")
+static var FIRST_CALL: Vector2 = Pacer.span("cow_lift", "first_call")
+static var CALL_COOL: float = Pacer.num("cow_lift", "call_cool")
+
 ## Mućka's towel on the open sand of the Poniatówka beach, and the way she faces.
 const BEACH := Vector2(1204.0, -322.0)
 const BEACH_YAW := 0.7
-## The ring: the open paving across Żelazna from KROWA 2.0 (storefronts.gd `krowa_norblin`), 40 m from its
-## door. In front of the door itself the towers hide the ground from a helicopter coming from the river.
-const BAR := Vector2(-2142.0, 187.0)
+## The ring: the street corner by the zebra, 50 m from KROWA 2.0's door (storefronts.gd `krowa_norblin`):
+## the one spot of paving near it that neither the towers nor the square's trees hide from a helicopter
+## coming from the river.
+const BAR := Vector2(-2144.0, 208.0)
 const BAR_YAW := -1.2
 const DROP_R := 9.0
 const DROP_HOLD := 0.8
@@ -47,6 +51,11 @@ const QUICK_PAY := 60
 const RESPECT := 30
 ## The churn that ends the cream (the milk's end is Sling.CAREFUL).
 const BUTTER := 25.0
+
+## Near a ring the view looks this much lower, so the ring, and she in it, stand clear of the hint and the
+## talk at the bottom of the screen.
+const LOOK_DOWN := 15.0
+const LOOK_NEAR := 60.0
 
 const TICK := 0.25
 const TALK := Vector2(9.0, 14.0)
@@ -92,10 +101,9 @@ func install(ctx: GameCtx) -> bool:
 	tag = JOB
 	colour = COLOUR
 	dark = Color("#2b282d")
-	hours = Pacer.span(JOB, "hours")
-	var first := Pacer.span(JOB, "first_call")
-	first_call = randf_range(first.x, first.y)
-	call_cool = Pacer.num(JOB, "call_cool")
+	hours = HOURS
+	first_call = randf_range(FIRST_CALL.x, FIRST_CALL.y)
+	call_cool = CALL_COOL
 	rescue_calls = RescueCalls.HOLD
 	flown = true
 	log_on = bool(ctx.flags.cow_log)
@@ -143,7 +151,7 @@ func _test_start(focus_at: Callable) -> void:
 # --- the questline and the calls ------------------------------------------------------------------
 
 func story_def() -> Dictionary:
-	return {"id": STORY, "pl": "Latająca krowa", "en": "The flying cow", "who": [SYLWIA, SYLWIA],
+	return {"id": STORY, "pl": _w("name")[0], "en": _w("name")[1], "who": [SYLWIA, SYLWIA],
 			"hello": ["", ""], "closed": _w("closed"), "blurb": _w("blurb"), "at": Vector2.INF, "colour": colour, "hours": hours,
 			"days": [], "shown": open, "ready": open, "call": ring, "meet": func() -> bool: return false, "busy": busy, "idle": idle}
 
@@ -165,6 +173,10 @@ func _w(t: String, args: Array = []) -> Array:
 		_wc[t] = [str(l[0]), str(l[1])] if l.size() >= 2 else ["", ""]
 	var out: Array = _wc[t]
 	return out if args.is_empty() else [str(out[0]).format(args), str(out[1]).format(args)]
+
+
+func _mucka() -> String:
+	return _w("mucka")[0]
 
 
 func _call_card() -> Dictionary:
@@ -208,6 +220,12 @@ static func pay(churn: float, secs: float) -> Array:
 	return [PAY[product(churn)] + (QUICK_PAY if quick else 0), RESPECT, Sling.stars(product(churn) == Product.MILK, quick)]
 
 
+func close_shot(focus: Vector3) -> Vector4:
+	var ring := _cow_at if stage == Stage.FLY else bar_at
+	var near := stage in [Stage.FLY, Stage.CARRY] and bool(vehicle.call()[2]) and _flat(focus, ring) < LOOK_NEAR
+	return Vector4(focus.x, focus.y - (LOOK_DOWN if near else 0.0), focus.z, 1.0)
+
+
 # --- the run --------------------------------------------------------------------------------------
 
 func _begin() -> void:
@@ -220,7 +238,7 @@ func _begin() -> void:
 	_beacon.get_parent().add_child(_towel)
 	_cow_at = Vector3(BEACH.x, _ground(BEACH), BEACH.y)
 	_yaw = BEACH_YAW
-	_towel.global_transform = Transform3D(Basis(Vector3.UP, _yaw), _cow_at)
+	_towel.global_transform = Transform3D(Basis(Vector3.UP, _yaw).scaled(Vector3.ONE * Cow.SIZE), _cow_at)
 	stage = Stage.FLY
 	last = {}
 	_hook_t = 0.0
@@ -294,7 +312,7 @@ func _fly(dt: float) -> void:
 		_hook_t = maxf(0.0, _hook_t - dt)
 		if d < 70.0 and not _seen.has("hello"):
 			_seen["hello"] = true
-			_say(MUCKA, "hello")
+			_say(_mucka(), "hello")
 	status(Lang.pick(_w("title")[0], _w("title")[1]), "", _metres(d), hint, _hook_t / Sling.HOOK_HOLD, PICK_COLOUR)
 
 
@@ -310,7 +328,7 @@ func _hook() -> void:
 	_beacon.pattern = Beacon.Pattern.SOLID
 	_beacon.recolour(COLOUR)
 	set_target(BAR, false, bar_at, DROP_R)
-	_say(MUCKA, "hook")
+	_say(_mucka(), "hook")
 	var t := _w("hooked")
 	hud.toast(str(t[0]), str(t[1]))
 	Access.buzz(30, 0.4)
@@ -340,7 +358,7 @@ func _carry(dt: float) -> void:
 	elif d < 90.0:
 		hint = _w("hint_ring")
 	var secs := int(sling.secs)
-	status("%s · %s" % [MUCKA.to_upper(), Lang.pick(_w("product_%d" % _product)[0], _w("product_%d" % _product)[1])], "%d:%02d" % [secs / 60, secs % 60],
+	status("%s · %s" % [_mucka().to_upper(), Lang.pick(_w("product_%d" % _product)[0], _w("product_%d" % _product)[1])], "%d:%02d" % [secs / 60, secs % 60],
 			_metres(d), hint, clampf(sling.churn / BUTTER, 0.0, 1.0), TINTS[_product])
 	_chat(dt)
 
@@ -355,24 +373,24 @@ func _chat(dt: float) -> void:
 	_talk_t -= dt
 	if sling.swing == Sling.Swing.WILD and _swing_t <= 0.0:
 		_swing_t = SWING_GAP
-		_say(MUCKA, "swing")
+		_say(_mucka(), "swing")
 		return
 	for s: Array in SIGHTS:
 		if not _seen.has(s[2]) and Vector2(_cow_at.x, _cow_at.z).distance_to(s[0]) < float(s[1]):
 			_seen[s[2]] = true
 			_talk_t = TALK.x
-			_say(MUCKA, s[2])
+			_say(_mucka(), s[2])
 			return
 	if _talk_t <= 0.0:
 		_talk_t = randf_range(TALK.x, TALK.y)
-		_say(SYLWIA if randf() < 0.45 else MUCKA, "")
+		_say(SYLWIA if randf() < 0.45 else _mucka(), "")
 
 
 ## Mućka's lines come from Mućka, Sylwia's from the helicopter's phone.
 func _say(who: String, t: String) -> void:
 	if dialogue == null:
 		return
-	var mucka := who == MUCKA
+	var mucka := who == _mucka()
 	var at := (func() -> Vector3: return _cow_at) if mucka or stage == Stage.RESULT else (func() -> Vector3: return heli.global_position)
 	dialogue.say(at, who, "cow_lift_mucka" if mucka else "cow_lift_sylwia", t, 4.6, colour, 3.2 if mucka else 2.6, t != "")
 
@@ -398,8 +416,8 @@ func _set_down() -> void:
 	var stars := Sling.star_text(p[2])
 	show_card(["%s %s" % [title[0], stars], "%s %s" % [title[1], stars]],
 			["%s\n%s\n%s" % [body[0], tally[0], paid[0]], "%s\n%s\n%s" % [body[1], tally[1], paid[1]]], PackedStringArray(["MUU!|MOO!"]))
-	_say(MUCKA, "bar")
-	_log("set down: %s, churn %.1f, %.0f s, %d stars, %d zł" % [Product.keys()[made], churn, secs, p[2], p[0]])
+	_say(_mucka(), "bar")
+	_log("set down: %s, churn %.1f, %.0f s, %d stars, pay %d" % [Product.keys()[made], churn, secs, p[2], p[0]])
 
 
 func _card_pressed(_index: int) -> void:

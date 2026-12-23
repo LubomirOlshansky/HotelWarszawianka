@@ -39,9 +39,10 @@ const CHURN_MOST := 2.0
 const CAREFUL := 9.0
 ## The winch: the fastest it pays out and winds in (m/s; it eases off over the ground), and the longest
 ## rope: enough from the cruise height and over a tenement's roof.
-const WINCH := 10.0
+const WINCH := 12.0
 const WINCH_IN := 24.0
 const WINCH_TOUCH := 2.0
+const GUIDE := 0.6            ## 1/s, how fast the guide line takes the load to the ring's middle
 const ROPE_MOST := 70.0
 ## It opens with the helicopter inside the ring and slower than WINCH_SPEED, and shuts only past
 ## WINCH_KEEP times the ring or WINCH_GONE m/s (a thumb's twitch does not wind it back).
@@ -215,6 +216,9 @@ func step(dt: float, anchor: Vector3, anchor_v: Vector3, ring := Vector3.INF, ri
 		var k := clampf((length - ROPE) / ROPE, 0.0, 1.0)
 		from.x = lerpf(anchor.x, ring.x, k)
 		from.z = lerpf(anchor.z, ring.z, k)
+		var pull := 1.0 - exp(-GUIDE * k * dt)
+		p.x = lerpf(p.x, ring.x, pull)
+		p.z = lerpf(p.z, ring.z, pull)
 	var before := p
 	var foot := p.y - tall
 	var top := _top(before)
@@ -262,7 +266,7 @@ func _winch(dt: float, anchor: Vector3, anchor_v: Vector3, ring: Vector3, ring_r
 	elif not resting:
 		# Never more rope than the load pulls: a slack rope would drop it straight down, past the guide line.
 		var more := length + clampf((p.y - tall - ring.y) * 1.5, WINCH_TOUCH, WINCH) * dt
-		length = clampf(p.distance_to(anchor) + 0.2, length, minf(more, ROPE_MOST))
+		length = clampf(p.distance_to(anchor) + 0.6, length, minf(more, ROPE_MOST))
 
 
 ## The load stands in the ring, on the ring's own surface: what a set-down asks.
@@ -310,8 +314,8 @@ func _paint() -> void:
 	mesh = _meshes[swing]
 
 
-## A 16 cm lit box (thick enough to read from the follow camera) one metre long, from y 0 down to -1.
+## A 24 cm lit box (thick enough to read from the follow camera) one metre long, from y 0 down to -1.
 static func rope_mesh(c: Color) -> ArrayMesh:
 	var s := Models.Shape.new()
-	s.box(Vector3(0, -0.5, 0), Vector3(0.16, 1.0, 0.16), Models.fin(Access.tint(c), Models.LIT_SIGN), true)
+	s.box(Vector3(0, -0.5, 0), Vector3(0.24, 1.0, 0.24), Models.fin(Access.tint(c), Models.LIT_SIGN), true)
 	return s.mesh()

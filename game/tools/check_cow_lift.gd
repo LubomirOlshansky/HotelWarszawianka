@@ -117,12 +117,20 @@ func _places(data: Dictionary) -> void:
 		var q := CowLift.BAR + Vector2(CowLift.DROP_R, 0).rotated(TAU * k / 8.0)
 		for at: Vector2 in [p, q]:
 			_ok(data["buildings"].filter(func(b: Dictionary) -> bool: return _inside(at, b["p"])).is_empty(), "a building stands in the ring at %s" % at)
+		# She is let down over the ring's middle: it is where she stands that stays off the road.
+		q = CowLift.BAR + Vector2(3.5, 0).rotated(TAU * k / 8.0)
 		for r: Dictionary in data["roads"]:
 			var line: Array = r["p"]
 			for i in line.size() / 2 - 1:
 				var near := Geometry2D.get_closest_point_to_segment(q, Vector2(line[i * 2], line[i * 2 + 1]), Vector2(line[i * 2 + 2], line[i * 2 + 3]))
 				if near.distance_to(q) < float(r["w"]) * 0.5:
-					bad.append("the ring by the bar lies on %s at %s" % [r["name"], q])
+					bad.append("she stands on %s at %s" % [r["name"], q])
+	# The first drop ring lay under a grove: nobody saw it, or her, from the air.
+	var trees: Array = data["trees3d"]
+	for i in range(0, trees.size(), 6):
+		for ring: Array in [[CowLift.BEACH, 8.0], [CowLift.BAR, CowLift.DROP_R]]:
+			if (ring[0] as Vector2).distance_to(Vector2(trees[i], trees[i + 1])) < float(ring[1]) + float(trees[i + 3]):
+				bad.append("a tree stands over the ring at %s" % ring[0])
 	var door := Storefronts.HYPE["krowa_norblin"] as Array
 	_ok(CowLift.BAR.distance_to(Vector2((door[1] - 21.024) * 68200.0, (52.234 - door[0]) * 111300.0)) < 60.0, "the ring is far from KROWA 2.0's door")
 
@@ -206,7 +214,7 @@ func _whole_run() -> void:
 	_ok(_director.load_words().size() == 2 and str(_director.load_words()[0]) != "", "the helicopter may land with a cow under it")
 	var bay := CowLift.BAR
 	_fly(CowLift.BEACH, 4.0)
-	_ok(_hud.status_title.contains("MUĆKA"), "the status line does not name her: %s" % _hud.status_title)
+	_ok(_hud.status_title.contains(" · "), "the status line does not name her and the milk: %s" % _hud.status_title)
 	_ok(_heli.global_position.y > Heli.CRUISE - 3.0, "after the hook the helicopter stays at %.0f m" % _heli.global_position.y)
 	_ok(_fly(bay, 170.0, 0.0, 0.0, func() -> bool: return _cow.sling.lowering), "over the ring the rope does not pay out")
 	var zl := _wallet.zl

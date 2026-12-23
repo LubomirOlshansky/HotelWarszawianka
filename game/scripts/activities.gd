@@ -48,6 +48,7 @@ const OfferSlot := preload("res://scripts/offer_slot.gd")
 const QuestBook := preload("res://scripts/quest_book.gd")
 const StoryArc := preload("res://scripts/story_arc.gd")
 const Lang := preload("res://scripts/lang.gd")
+const Messages := preload("res://scripts/messages.gd")
 const Pacer := preload("res://scripts/pacer.gd")
 
 enum Callback { EXPIRED, BLOCKED, RINGING }
@@ -440,11 +441,11 @@ func targeted(flying := false) -> Activity:
 
 
 ## The follow camera's close shot now (activity.gd `close_shot`): the first activity that asks for
-## one, else the car's own `focus` at the usual view.
+## one (another height, or another point), else the vehicle's own `focus` at the usual view.
 func close_shot(focus: Vector3) -> Vector4:
 	for a in list:
 		var shot := a.close_shot(focus)
-		if shot.w != 1.0:
+		if shot != Vector4(focus.x, focus.y, focus.z, 1.0):
 			return shot
 	return Vector4(focus.x, focus.y, focus.z, 1.0)
 
@@ -468,6 +469,14 @@ func grounded() -> Array:
 func load_words() -> Array:
 	var a := current()
 	return a.load_words() if a != null else []
+
+
+## A load hangs under the helicopter: says so on `hud` and keeps it in the air.
+func load_held(hud: CanvasLayer) -> bool:
+	var words := load_words()
+	if not words.is_empty():
+		hud.toast(str(words[0]), str(words[1]), Messages.ALERT)
+	return not words.is_empty()
 
 
 ## The run on now waits for the player to take the helicopter.

@@ -9141,6 +9141,8 @@
   ],
   "cow_lift": [
     ["LATAJĄCA KROWA", "THE FLYING COW", {"only": "title"}],
+    ["Latająca krowa", "The flying cow", {"only": "name"}],
+    ["Mućka", "Mućka", {"only": "mucka"}],
     ["Szefowa baru KROWA 2.0. O twarogu mówi „skalujemy”.", "Runs the KROWA 2.0 milk bar. Says \"we're scaling\" about cottage cheese.", {"only": "call"}],
     ["📞 SYLWIA", "Sylwia", {"only": "offer_title"}],
     ["„Hej! Na szyldzie mamy „mleko prosto od krowy”. Dziś przychodzi inspektor zobaczyć krowę. No i jest problem: Mućka leży na plaży Poniatówka i nie odbiera. Przywieziesz ją helikopterem? Tylko płynnie. Jak zatrzęsiesz mlekiem, przywieziesz masło.”", "\"Hey! Our sign says 'milk straight from the cow'. Today an inspector is coming to see the cow. And that's the problem: Mućka is on the Poniatówka beach and she's not picking up. Can you fly her over? Smoothly, please. Shake the milk and you'll be delivering butter.\"", {"only": "offer_body"}],

@@ -1,6 +1,6 @@
 extends RefCounted
 ## Mućka, the cow of the flying cow mission (F 2026-12-23, docs/design/heli-carry.md): a toy Holstein in
-## the city's chunky style, a touch over life size so she reads from the helicopter: black patches,
+## the city's chunky style, drawn SIZE times over so she reads from the helicopter (as long as a car): black patches,
 ## pink muzzle and udder, big sunglasses, a yellow tag in each ear, and a padded orange harness whose
 ## straps meet in a ring over her back (the rope ties on there: TALL).
 ## A rig of rigid parts in the city's one actor material: body, head, jaw, four legs, tail = 8 draw calls,
@@ -11,9 +11,12 @@ extends RefCounted
 
 const Models := preload("res://scripts/models.gd")
 
-## Hooves to the harness ring.
-const TALL := 2.75
-## How far she sinks lying down.
+## How much bigger than life she is.
+const SIZE := 1.6
+## Hooves to the harness ring, as modelled and as drawn.
+const TIE := 2.75
+const TALL := TIE * SIZE
+## How far she sinks lying down (as modelled).
 const LIE := 0.78
 
 const WHITE := Color("#f3eee4")
@@ -46,6 +49,7 @@ static func build() -> Dictionary:
 	root.name = "Mucka"
 	root.physics_interpolation_mode = Node.PHYSICS_INTERPOLATION_MODE_OFF
 	var body := _add(root, "body", Vector3.ZERO)
+	body.scale = Vector3.ONE * SIZE
 	var head := _add(body, "head", Vector3(0, 2.02, 1.72))
 	var jaw := _add(head, "jaw", Vector3(0, -0.2, 0.2))
 	var legs: Array[MeshInstance3D] = []
@@ -74,7 +78,7 @@ static func pose(rig: Dictionary, t: float, mood: Mood, wild := 0.0) -> void:
 	var chew := maxf(0.0, sin(t * 7.0)) if fmod(t, 4.0) < 3.0 else 0.0
 	(rig["jaw"] as Node3D).rotation = Vector3(0.22 * chew, 0.18 * sin(t * 3.5), 0.0)
 	(rig["tail"] as Node3D).rotation = Vector3(0.12, 0.0, 0.5 * sin(t * 2.1))
-	body.position.y = -LIE if mood == Mood.LIE else 0.0
+	body.position.y = -LIE * SIZE if mood == Mood.LIE else 0.0
 	head.rotation = Vector3(-0.05 + 0.05 * sin(t * 0.9), 0.3 * sin(t * 0.5), 0.0)
 	for i in 4:
 		var front := i < 2
@@ -155,8 +159,8 @@ static func _body() -> ArrayMesh:
 	s.box(Vector3(0, 0.83, 0.02), Vector3(0.7, 0.1, 1.0), Models.fin(HARNESS), true)
 	for z: float in [-0.52, 0.55]:
 		for x: float in [-0.5, 0.5]:
-			_strap(s, Vector3(x, 2.05, z), Vector3(0, TALL - 0.14, 0), 0.09, HARNESS_DARK)
-	s.box(Vector3(0, TALL - 0.08, 0), Vector3(0.24, 0.24, 0.1), Models.fin(STEEL), true)
+			_strap(s, Vector3(x, 2.05, z), Vector3(0, TIE - 0.14, 0), 0.09, HARNESS_DARK)
+	s.box(Vector3(0, TIE - 0.08, 0), Vector3(0.24, 0.24, 0.1), Models.fin(STEEL), true)
 	return s.mesh()
 
 
@@ -231,7 +235,8 @@ static func _tail() -> ArrayMesh:
 	return s.mesh()
 
 
-## Her spot on the beach: a striped towel, a parasol behind her and a cool box. One mesh, origin on the sand.
+## Her spot on the beach: a striped towel, a parasol behind her and a cool box. One mesh, origin on the sand,
+## as modelled (the caller scales it by SIZE).
 static func beach_mesh() -> ArrayMesh:
 	var s := Models.Shape.new()
 	for i in 9:
