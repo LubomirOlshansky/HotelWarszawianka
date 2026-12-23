@@ -651,12 +651,6 @@ func _nb_gable(u0: float, u1: float, v0: float, v1: float, along_u: bool, e0: fl
 					at.call(end[0], half[0], half[1] + 0.03), n, edge)
 
 
-## A row of iron-framed windows on the current front.
-func _nb_windows(at: Array, y: float, h: float, hw: float, frame: Color, bars := Bars.GRID, sill := false) -> void:
-	for u: float in at:
-		kit_casement(u, _g + y, h, hw, frame, NB_GLASS_SMOKE, bars, sill)
-
-
 ## A door or shop window of the lane: dark steel, its glass lit warm in the evening.
 func _nb_door(u: float, hw: float, h: float, bars := 1) -> void:
 	_kquad(u - hw - 0.09, u + hw + 0.09, _g, _g + h + 0.09, _face + 0.07, NB_IRON)
@@ -688,7 +682,7 @@ func _nb_lane_houses() -> void:
 				_nb_door(u, 0.75, 2.9)
 			else:
 				_nb_door(u, 0.95, 2.6, 2) if not f[5] else kit_casement(u, _g + 1.0, 1.7, 0.55, NB_COPING, NB_GLASS_SMOKE, Bars.CROSS, true)
-		_nb_windows(ups, 5.35, 1.45, 0.56, NB_COPING if f[5] else NB_IRON, Bars.CROSS if f[5] else Bars.GRID, f[5])
+		kit_casements(ups, [_g + 5.35], 1.45, 0.56, NB_COPING if f[5] else NB_IRON, NB_GLASS_SMOKE, Bars.CROSS if f[5] else Bars.GRID, f[5])
 		_nb_band(0.0, w, 0.06, 4.42, 4.6, NB_WHITE.darkened(0.12))
 		_kquad(0.0, w, _g, _g + 0.35, 0.03, NB_PLINTH)
 		for u: float in [0.3, w - 0.3]:
@@ -698,17 +692,17 @@ func _nb_lane_houses() -> void:
 	var five: Array = []
 	for k in 5:
 		five.append(gw * (k + 0.5) / 5.0)
-	_nb_windows(five, 1.1, 1.8, 0.5, NB_COPING, Bars.CROSS, true)
-	_nb_windows(five, 5.0, 1.8, 0.5, NB_COPING, Bars.CROSS, true)
+	kit_casements(five, [_g + 1.1], 1.8, 0.5, NB_COPING, NB_GLASS_SMOKE, Bars.CROSS, true)
+	kit_casements(five, [_g + 5.0], 1.8, 0.5, NB_COPING, NB_GLASS_SMOKE, Bars.CROSS, true)
 	_nb_band(0.0, gw, 0.08, 3.9, 4.1, NB_WHITE.darkened(0.14))
 	_kquad(0.0, gw, _g, _g + 0.45, 0.03, NB_PLINTH)
 	for u in five:
 		_nb_band(u - 0.75, u + 0.75, 0.2, 4.78, 4.9, NB_IRON)
 		_nb_band(u - 0.75, u + 0.75, 0.2, 0.88, 1.0, NB_IRON)
 	gw = _nb_front(-9.1, -2.2, -0.6, -2.2, 0.0, 1.0)
-	_nb_windows([gw * 0.32, gw * 0.7], 1.1, 1.7, 0.5, NB_COPING, Bars.CROSS, true)
-	_nb_windows([gw * 0.32, gw * 0.7], 5.0, 1.7, 0.5, NB_COPING, Bars.CROSS, true)
-	_nb_windows([gw * 0.5], 7.9, 1.5, 0.45, NB_COPING, Bars.CROSS, true)
+	kit_casements([gw * 0.32, gw * 0.7], [_g + 1.1], 1.7, 0.5, NB_COPING, NB_GLASS_SMOKE, Bars.CROSS, true)
+	kit_casements([gw * 0.32, gw * 0.7], [_g + 5.0], 1.7, 0.5, NB_COPING, NB_GLASS_SMOKE, Bars.CROSS, true)
+	kit_casements([gw * 0.5], [_g + 7.9], 1.5, 0.45, NB_COPING, NB_GLASS_SMOKE, Bars.CROSS, true)
 	_nb_frame()
 	# Chimneys, roof hatches and vents, where the aerial shows them.
 	for c: Array in [[3.4, -15.2, 12.3], [-3.6, -12.6, 12.4], [-5.8, -10.4, 12.2], [21.0, -15.6, 12.0]]:
@@ -750,12 +744,12 @@ func _nb_machine_hall() -> void:
 	w = _nb_front(11.0, 3.4, 11.0, 22.0, -1.0, 0.0)
 	var flip := _w(0.0, 0.0).distance_to(_nb_p(11.0, 3.4)) > 1.0
 	var at := func(v: float) -> float: return w - (v - 3.4) if flip else v - 3.4
-	_nb_windows([at.call(6.4), at.call(11.6), at.call(14.4), at.call(19.4)], 1.3, 2.5, 0.75, NB_IRON)
+	kit_casements([at.call(6.4), at.call(11.6), at.call(14.4), at.call(19.4)], [_g + 1.3], 2.5, 0.75, NB_IRON, NB_GLASS_SMOKE, Bars.GRID, false)
 	var eye := _w(at.call(12.4), 0.07)
 	_mode = M_STONE
 	_disc(Vector3(eye.x, _g + 8.4, eye.y), Vector3(_b.x, 0.0, _b.y), 0.85, 14, NB_IRON)
 	w = _nb_front(42.3, 3.4, 42.3, 22.0, 1.0, 0.0)
-	_nb_windows([w * 0.2, w * 0.5, w * 0.8], 1.3, 2.7, 0.9, NB_IRON)
+	kit_casements([w * 0.2, w * 0.5, w * 0.8], [_g + 1.3], 2.7, 0.9, NB_IRON, NB_GLASS_SMOKE, Bars.GRID, false)
 	w = _nb_front(11.0, 3.4, 42.3, 3.4, 0.0, -1.0)
 	for k in 6:
 		_nb_door(w * (k + 0.5) / 6.0, 1.1, 3.4, 2)
