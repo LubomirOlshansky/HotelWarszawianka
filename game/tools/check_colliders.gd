@@ -64,6 +64,11 @@ const DriveThrough := preload("res://tools/drive_through.gd")
 ## viaduct and the river) and four more: the Old Town (-2,-3), Powiśle and Tamka (0,-1),
 ## Centralna's cutting and the tram stops on Aleje (-3,0), Praga by Most Śląsko-Dąbrowski (0,-2).
 ## The extra sectors cover the local landmark sweeps.
+## Stair flights that a site draws over the bank itself, not the map's `steps` (kind T: a car rides steps):
+## [one end, the other end, half the width].
+const SITE_FLIGHTS := [
+	[Vector2(2.1, -1255.4), Vector2(72.2, -1196.7), 7.4],  # bulwar_plac.gd BP_STEPS
+]
 const WKD_OCHOTA_SECTOR := Vector2i(-5, 1)
 const RESORT_SECTOR := Vector2i(-3, -3)
 const VARSO_SECTOR := Vector2i(-4, 1)
@@ -631,6 +636,8 @@ func _check_through(key: Vector2i) -> void:
 		var p: Array = f["p"]
 		for i in range(0, p.size() - 3, 2):
 			drive.rides.append([Vector2(p[i], p[i + 1]), Vector2(p[i + 2], p[i + 3]), clampf(float(f.get("w", 2.4)), 1.0, 30.0) * 0.5])
+	for flight: Array in SITE_FLIGHTS:
+		drive.rides.append(flight)
 	for g: Dictionary in drive.find(key, file.get("roads", [])):
 		var at: Vector2 = g["at"]
 		var box: Rect2 = g["box"]

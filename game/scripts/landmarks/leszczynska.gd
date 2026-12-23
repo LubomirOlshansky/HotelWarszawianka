@@ -147,6 +147,7 @@ func _lz_hedge(from: Vector2, to: Vector2, w: float, h: float, tone: int) -> voi
 	var y := _ground_under(ring)
 	var col := LZ_GREENS[tone % 4]
 	_prism(ring, y - 0.2, y + h, col, col.lightened(0.09), M_STONE, M_STONE)
+	_collide_low(ring, h)
 
 
 ## Plants in a trough along a terrace edge: from s0 to s1 at t, on the floor at y.
@@ -710,6 +711,7 @@ func _lz_garden() -> void:
 		var bed := PackedVector2Array(LZ_BEDS[i])
 		var y := _mean_ground(bed)
 		_prism(bed, y - 0.3, y + 0.22, Color("#b7b1a4"), LZ_GREENS[1], M_STONE, M_STONE)
+		_collide_low(bed, 1.0)
 		var c := _centre(bed)
 		for k in 7:
 			var at := c.lerp(bed[k % bed.size()], 0.25 + 0.4 * _hash01(k + i * 3.0, 1.7))
@@ -721,6 +723,7 @@ func _lz_garden() -> void:
 		var y: float = map.terrain_height(at.x, at.y)
 		_prism(_square(at, 0.12), y - 0.2, y + 1.5, LZ_MULCH, LZ_CLEAR, M_STONE, M_STONE)
 		_lz_shrub(Vector3(at.x, y + 1.3, at.y), ball[2], 2.0, 0)
+		_collide_low(_square(at, 0.5), 3.0)
 	_lz_roof_bed()
 	_lz_lawn()
 	# Hedges along the lane's west side, by the patios, and by the wall on Leszczyńska.
@@ -731,6 +734,7 @@ func _lz_garden() -> void:
 	for at: Vector2 in [Vector2(228.4, -797.8), Vector2(214.8, -796.6), Vector2(236.4, -808.8), Vector2(233.4, -806.6), Vector2(241.6, -812.4)]:
 		var y: float = map.terrain_height(at.x, at.y)
 		_prism(_circle(at, 0.55, 8), y - 0.1, y + 0.6, Color("#77746e"), LZ_MULCH, M_STONE, M_STONE)
+		_collide_low(_circle(at, 0.55, 6), 2.0)
 		_pyramid(_circle(at, 0.62, 6), y + 0.55, y + 2.1, LZ_GREENS[0])
 	# Dark clipped barberry blocks on the pavement.
 	for run: Array in [[229.6, -806.0, 233.0, -807.8], [217.2, -799.4, 221.0, -801.2], [213.4, -797.0, 216.0, -798.4]]:
@@ -739,10 +743,12 @@ func _lz_garden() -> void:
 	for at: Vector2 in [Vector2(213.6, -809.8), Vector2(203.2, -831.6)]:
 		var y: float = map.terrain_height(at.x, at.y)
 		_prism(_square(at, 0.75), y, y + 0.72, Color("#8d8880"), Color("#a9a49b"), M_STONE, M_STONE)
+		_collide_low(_square(at, 1.5), 0.8)
 		for d: Vector2 in [Vector2(1.4, 0.2), Vector2(-1.4, -0.2), Vector2(0.1, 1.4)]:
 			_prism(_square(at + d, 0.42), y, y + 0.45, Color("#8d8880"), Color("#d8cfbd"), M_STONE, M_STONE)
 	for at: Vector2 in [Vector2(218.6, -810.0), Vector2(203.6, -828.8), Vector2(188.0, -850.6)]:
 		var y: float = map.terrain_height(at.x, at.y)
+		_collide_low(_square(at, 0.12), 3.7)
 		_prism(_square(at, 0.09), y - 0.2, y + 3.4, Color("#26282b"), LZ_CLEAR, M_STONE, M_STONE)
 		_prism(_square(at, 0.26), y + 3.4, y + 3.75, Color("#ffd9a0"), Color("#26282b"), M_LAMP, M_STONE)
 
@@ -764,6 +770,7 @@ func _lz_lawn() -> void:
 		var y: float = map.terrain_height(bed.x, bed.y)
 		_prism(_circle(bed, 1.7, 10), y, y + 0.3, LZ_MULCH.lightened(0.1), Color("#7a5a40"), M_STONE, M_STONE)
 		_lz_shrub(Vector3(bed.x, y + 0.2, bed.y), 0.9, 1.5, 0)
+		_collide_low(_circle(bed, 1.7, 8), 1.7)
 		for k in 7:
 			var at := bed + Vector2.from_angle(TAU * k / 7.0) * 1.25
 			_lz_shrub(Vector3(at.x, y + 0.2, at.y), 0.4, 0.5, 4 if k % 2 == 0 else 2)
@@ -777,6 +784,7 @@ func _lz_roof_bed() -> void:
 	var ground := _ground_under(PackedVector2Array([_w(0.0, -2.0), _w(width, -2.0), _w(width, 2.4), _w(0.0, 2.4)]))
 	_kbox(-1.6, width + 1.6, -2.3, 2.3, ground - 0.3, ground + 0.32, LZ_GREENS[1])
 	_kbox(0.0, width, -2.3, 2.3, ground, ground + 0.95, Color("#c4bfb4"))
+	_collide_low(PackedVector2Array([_w(0.0, -2.3), _w(width, -2.3), _w(width, 2.3), _w(0.0, 2.3)]), 1.6)
 	_kbox(0.35, width - 0.35, -1.95, 1.95, ground + 0.9, ground + 1.0, Color("#8a6a4c"))
 	_kbox(width - 4.0, width - 2.2, -1.0, 0.6, ground + 1.0, ground + 1.25, Color("#9fb7bd"), M_PAVILION)
 	for k in 14:

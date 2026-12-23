@@ -43,7 +43,7 @@ const BP_ANIMALS := [
 const BP_BOULDERS := [[-25.0, 17.8, 0.5], [-22.0, 17.4, 0.55], [-20.5, 18.6, 0.7], [-18.7, 17.2, 0.45], [-1.6, 17.6, 0.6], [-0.4, 18.8, 0.7],
 		[-1.7, 20.4, 0.5], [-28.6, 19.6, 0.5], [-31.0, 19.4, 0.6], [-39.4, 18.6, 0.8], [-45.8, 18.4, 0.7], [-51.4, 18.2, 0.8]]
 ## Jets out of the floor: [u, v, height].
-const BP_JETS := [[-17.6, 20.0, 1.3], [-19.6, 21.6, 0.9], [-16.0, 18.6, 1.6], [-13.0, 19.4, 1.1], [-7.0, 22.6, 1.4], [-6.2, 24.4, 0.9], [-23.4, 19.8, 1.0], [-10.6, 18.0, 1.2]]
+const BP_JETS := [[-17.6, 20.0, 1.3], [-19.6, 21.6, 0.9], [-16.0, 18.6, 1.6], [-13.0, 19.4, 1.1], [-7.0, 22.6, 1.4], [-27.0, 20.2, 0.9], [-23.4, 19.8, 1.0], [-10.6, 18.0, 1.2]]
 ## The stone fish in the sand: a big one that bends and three small ones that leap, tail first.
 const BP_FISH := [
 	[[Vector3(10.8, 1.3, 1.1), Vector3(10.5, 2.6, 0.75), Vector3(11.2, 4.1, 0.65), Vector3(12.8, 5.1, 0.55), Vector3(14.6, 5.1, 0.25)], [0.12, 0.36, 0.72, 0.7, 0.28]],
@@ -115,6 +115,15 @@ func _build_bulwar_plac(_site: Dictionary) -> void:
 ## A smooth stone animal: a tube of nine sides along a curve through its spine points, closed at both
 ## ends; `fin` puts a forked tail on the first point.
 func _bp_animal(spine: Array, radii: Array, col: Color, fin := false) -> void:
+	for i in spine.size() - 1:
+		var from: Vector3 = spine[i]
+		var to: Vector3 = spine[i + 1]
+		var along := Vector2(to.x - from.x, to.y - from.y).normalized()
+		var side := Vector2(-along.y, along.x) * (maxf(radii[i], radii[i + 1]) * 0.8)
+		var ring := PackedVector2Array()
+		for p: Vector2 in [Vector2(from.x, from.y) - side, Vector2(to.x, to.y) - side, Vector2(to.x, to.y) + side, Vector2(from.x, from.y) + side]:
+			ring.append(_bp(p.x, p.y))
+		_collide_low(ring, maxf(from.z + float(radii[i]), to.z + float(radii[i + 1])))
 	var sides := 9
 	var points: Array[Vector3] = []
 	var sizes: Array[float] = []
@@ -261,10 +270,9 @@ func _bp_fountain() -> void:
 		_prism(_circle(c, 0.42, 7), y, y + 0.05, BP_WATER.darkened(0.25), BP_WATER.darkened(0.2), M_STONE, M_STONE)
 	for animal: Array in BP_ANIMALS:
 		_bp_animal(animal[0], animal[1], Color("#d3d2cb"))
-		var mid: Vector3 = animal[0][(animal[0] as Array).size() / 2]
-		_collide(_square(_bp(mid.x, mid.y), 0.8))
 	for b: Array in BP_BOULDERS:
 		_bp_boulder(b[0], b[1], b[2])
+		_collide_low(_square(_bp(b[0], b[1]), float(b[2]) * 0.8), 0.7)
 	for i in BP_HEDGE.size() - 1:
 		var from := _bp(BP_HEDGE[i].x, BP_HEDGE[i].y)
 		var to := _bp(BP_HEDGE[i + 1].x, BP_HEDGE[i + 1].y)
@@ -291,6 +299,7 @@ func _bp_pavilion() -> void:
 		var u := lerpf(u0 + 0.5, u1 - 0.5, float(k) / bays)
 		for v: float in [v0 + 0.5, v1 - 0.5]:
 			_lbox(u, v, 0.13, 0.13, y, top, BP_WOOD)
+			_collide_low(_lrect(Rect2(u - 0.13, v - 0.13, 0.26, 0.26)), BP_PAV_H)
 		_lbox(u, (v0 + v1) * 0.5, 0.1, (v1 - v0) * 0.5, top, top + 0.3, BP_WOOD, M_STONE, BP_WOOD_2)
 	# The slatted back wall towards the road, with a serving hatch, and the bench along it.
 	for k in 38:
@@ -304,6 +313,7 @@ func _bp_pavilion() -> void:
 	for t: Array in [[12.4, 20.0], [16.6, 19.6], [20.8, 20.0], [24.6, 19.7]]:
 		_lbox(t[0], t[1], 0.95, 0.38, y + 0.8, y + 0.88, BP_WOOD_2, M_STONE, Color("#b98a5a"))
 		_lbox(t[0], t[1], 0.08, 0.3, y + 0.1, y + 0.8, BP_STEEL)
+		_collide_low(_lrect(Rect2(float(t[0]) - 0.95, float(t[1]) - 0.9, 1.9, 1.8)), 0.9)
 		for side: float in [-0.75, 0.75]:
 			_lbox(t[0], float(t[1]) + side, 0.95, 0.15, y + 0.45, y + 0.52, BP_WOOD, M_STONE, BP_WOOD_2)
 			_lbox(t[0], float(t[1]) + side, 0.06, 0.12, y + 0.1, y + 0.45, BP_STEEL)
@@ -338,9 +348,11 @@ func _bp_beach() -> void:
 	var i := 0
 	for u: float in [2.6, 4.2, 5.8, 16.2, 17.8, 24.4]:
 		_bulwar_lezak(u, 7.9, _bp_ground(u, 7.9), stripes[i % 4], -1.0)
+		_collide_low(_lrect(Rect2(u - 0.35, 7.2, 0.7, 1.4)), 0.9)
 		i += 1
 	for basket: Vector2 in [Vector2(3.4, 3.4), Vector2(7.0, 5.2)]:
 		var by := _bp_ground(basket.x, basket.y)
+		_collide_low(_lrect(Rect2(basket.x - 0.7, basket.y - 0.5, 1.4, 1.0)), 1.7)
 		_lbox(basket.x, basket.y + 0.35, 0.65, 0.12, by, by + 1.6, Color("#6b4a34"), M_STONE, Color("#8a6446"))
 		_lbox(basket.x, basket.y - 0.1, 0.65, 0.42, by, by + 0.5, Color("#6b4a34"), M_STONE, Color("#d8cfbd"))
 		_lbox(basket.x, basket.y + 0.1, 0.68, 0.35, by + 1.55, by + 1.7, Color("#6b4a34"), M_STONE, Color("#8a6446"))
@@ -357,6 +369,7 @@ func _bp_beach() -> void:
 		_lbox(32.4, 1.8 + k * 0.95, 3.75, 0.02, hi + 0.13, hi + 0.155, BP_DECK.darkened(0.3), M_STONE, BP_DECK.darkened(0.3))
 	for t: Vector2 in [Vector2(30.4, 3.0), Vector2(33.8, 3.4), Vector2(30.8, 6.6), Vector2(34.0, 7.0)]:
 		_lbox(t.x, t.y, 0.75, 0.75, hi + 0.14, hi + 0.9, BP_STEEL, M_STONE, Color("#4d4a47"))
+		_collide_low(_lrect(Rect2(t.x - 1.4, t.y - 1.4, 2.8, 2.8)), 1.1)
 		for d: Vector2 in [Vector2(1.15, 0.0), Vector2(-1.15, 0.0), Vector2(0.0, 1.15), Vector2(0.0, -1.15)]:
 			_lbox(t.x + d.x, t.y + d.y, 0.25, 0.25, hi + 0.14, hi + 0.6, BP_STEEL, M_STONE, BP_WOOD_2)
 
@@ -391,6 +404,7 @@ func _bp_gardens() -> void:
 				_tri(tri[0], tri[1], c, n, BP_SAIL, Vector2.ZERO, Vector2.ZERO, Vector2.ZERO, 0.0, false)
 				_tri(tri[0], tri[1], c, -n, BP_SAIL.darkened(0.06), Vector2.ZERO, Vector2.ZERO, Vector2.ZERO, 0.0, false)
 		_lbox(s.x, s.y, 0.7, 0.45, y + 0.02, y + 0.62, BP_WOOD, M_STONE, BP_WOOD_2)
+		_collide_low(_lrect(Rect2(s.x - 1.3, s.y - 1.65, 2.6, 3.3)), 0.8)
 		for side: float in [-1.35, 1.35]:
 			_lbox(s.x, s.y + side, 1.3, 0.3, y + 0.02, y + 0.45, Color("#8d8a84"), M_STONE, BP_WOOD_2)
 		_lbox(s.x + 3.6, s.y - 1.4, 0.24, 0.24, y, y + 0.95, BP_BIN, M_STONE, BP_BIN.lightened(0.15))

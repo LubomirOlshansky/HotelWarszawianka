@@ -1240,7 +1240,7 @@ const ELEK_WING := [283.4, -796.2, 310.4, -762.0, 304.7, -757.2, 276.5, -792.0, 
 const ELEK_OFFICE_TOP := 18.9
 const ELEK_ATRIUM_TOP := 11.5
 const ELEK_BAR := Vector2(-1.5, -33.5)
-const ELEK_SPHERE := Vector2(58.4, -45.0)
+const ELEK_SPHERE := Vector2(61.2, -40.5)
 ## The food garden, in the map's own metres: its slabs, tables, kiosks [place, awning, name], pergola, planters,
 ## bike stands (first and last) and the lines of lamps over it.
 const ELEK_FOOD_FLOOR: Array[Vector2] = [Vector2(257.6, -806.0), Vector2(266.4, -809.6), Vector2(270.0, -805.6), Vector2(277.4, -797.0), Vector2(275.6, -793.0),
@@ -1802,6 +1802,7 @@ func _elek_life(g: float) -> void:
 		var y := pg + 0.1
 		_lbox(t.x, t.y, 0.38, 1.15, y + 0.68, y + 0.76, Color("#b98a5a"), M_STONE, Color("#c99a68"))
 		_lbox(t.x, t.y, 0.06, 0.85, y, y + 0.68, Color("#3b3d40"))
+		_collide_low(_rect(t.x, t.y, 0.94, 1.15), 0.9)
 		for side: float in [-1.0, 1.0]:
 			_lbox(t.x + side * 0.78, t.y, 0.16, 1.15, y + 0.4, y + 0.46, Color("#a87c50"), M_STONE, Color("#b98a5a"))
 			_lbox(t.x + side * 0.78, t.y, 0.05, 0.8, y, y + 0.4, Color("#3b3d40"))
@@ -1870,6 +1871,7 @@ func _elek_life(g: float) -> void:
 	var sp := _w(ELEK_SPHERE.x, ELEK_SPHERE.y)
 	var sy: float = map.terrain_height(sp.x, sp.y)
 	_prism(_circle(sp, 0.5, 8), sy - 0.1, sy + 0.55, Color("#8e8c88"), Color("#9b9994"), M_STONE, M_STONE)
+	_collide_low(_circle(sp, 1.0, 8), 3.0)
 	var r := 1.3
 	var cy: float = sy + 0.55 + r
 	var prev := _circle(sp, 0.25, 10)
@@ -1908,6 +1910,7 @@ func _elek_food_garden() -> void:
 		var y: float = map.terrain_height(p.x, p.y) + 0.09
 		_prism(_circle(p, 0.55, 8), y + 0.7, y + 0.78, Color("#4a4540"), Color("#6b5a48"), M_STONE, M_STONE)
 		_prism(_square(p, 0.06), y, y + 0.7, ELEK_STEEL, Color(0, 0, 0, 0), M_STONE, M_STONE)
+		_collide_low(_circle(p, 1.1, 8), 0.9)
 		for k in 4:
 			var q := p + Vector2.from_angle(PI * 0.5 * k + 0.6) * 1.0
 			_prism(_square(q, 0.2), y, y + 0.46, ELEK_STEEL, Color("#8a5a3a"), M_STONE, M_STONE)
@@ -1921,6 +1924,7 @@ func _elek_food_garden() -> void:
 		var y: float = map.terrain_height((kiosk[0] as Vector2).x, (kiosk[0] as Vector2).y)
 		var tone: Color = kiosk[1]
 		_lbox(c.x, c.y, 2.4, 1.2, y - 0.2, y + 2.7, Color("#8b5f3c"), M_STONE, Color("#6d4a30"))
+		_collide_low(_rect(c.x, c.y, 2.4, 1.2), 2.9)
 		_lbox(c.x, c.y + 1.24, 1.8, 0.04, y + 1.1, y + 2.2, ELEK_SHOP, M_PAVILION, ELEK_SHOP)
 		_lbox(c.x, c.y + 1.45, 2.0, 0.25, y + 0.95, y + 1.08, Color("#c99a68"))
 		for k in 6:
@@ -1938,6 +1942,7 @@ func _elek_food_garden() -> void:
 	for du: float in [-4.0, 0.0, 4.0]:
 		for dv: float in [-3.4, 3.4]:
 			_lbox(pc.x + du, pc.y + dv, 0.1, 0.1, py - 0.2, py + 3.0, Color("#6d4a30"))
+			_collide_low(_rect(pc.x + du, pc.y + dv, 0.12, 0.12), 3.0)
 	for dv: float in [-3.4, 3.4]:
 		_lbox(pc.x, pc.y + dv, 4.6, 0.09, py + 3.0, py + 3.2, Color("#7d5636"), M_STONE, Color("#8b5f3c"))
 	for k in 12:
@@ -1954,6 +1959,7 @@ func _elek_food_garden() -> void:
 		var box := PackedVector2Array([a - side, b - side, b + side, a + side])
 		var y := _ground_under(box)
 		_prism(box, y - 0.2, y + 0.65, Color("#6f6a64"), Color("#5a4636"), M_STONE, M_STONE)
+		_collide_low(box, 1.4)
 		var n := maxi(2, roundi(a.distance_to(b) / 0.9))
 		for k in n:
 			var q := a.lerp(b, (k + 0.5) / n)
@@ -1966,6 +1972,9 @@ func _elek_food_garden() -> void:
 		_beam(Vector3(q.x - d.x, y, q.y - d.y), Vector3(q.x - d.x, y + 0.8, q.y - d.y), 0.06, ELEK_ALU)
 		_beam(Vector3(q.x + d.x, y, q.y + d.y), Vector3(q.x + d.x, y + 0.8, q.y + d.y), 0.06, ELEK_ALU)
 		_beam(Vector3(q.x - d.x, y + 0.8, q.y - d.y), Vector3(q.x + d.x, y + 0.8, q.y + d.y), 0.06, ELEK_ALU)
+	var rack := (ELEK_BIKES[1] - ELEK_BIKES[0]).normalized() * 0.3
+	_collide_low(PackedVector2Array([ELEK_BIKES[0] - rack - _b * 0.45, ELEK_BIKES[1] + rack - _b * 0.45, ELEK_BIKES[1] + rack + _b * 0.45,
+			ELEK_BIKES[0] - rack + _b * 0.45]), 0.9)
 	# Festoons over the tables.
 	for run: Array in ELEK_FOOD_LIGHTS:
 		var a: Vector2 = run[0]
