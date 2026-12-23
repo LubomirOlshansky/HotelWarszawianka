@@ -61,7 +61,7 @@ static func person_shapes() -> Array:
 ## A copy of `from` (one of the game's materials on actor.gdshader) that seats the sitters.
 static func person_material(from: ShaderMaterial) -> ShaderMaterial:
 	if _shader == null:
-		var code := RiderModels.SHADER.code
+		var code := RiderModels.shader().code
 		if code.count(SHADER_START) != 1:
 			push_error("people_models: actor.gdshader's lines have changed; the sitters stay squashed")
 		_shader = Shader.new()

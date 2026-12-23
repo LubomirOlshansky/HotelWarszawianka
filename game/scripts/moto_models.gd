@@ -62,7 +62,7 @@ static var _cache := {}
 ## turns; film_riders.gd gives it). Without instance colours they stand still.
 static func material() -> ShaderMaterial:
 	if not _cache.has("material"):
-		var code := RiderModels.SHADER.code
+		var code := RiderModels.shader().code
 		if code.count(SHADER_AFTER) != 1:
 			push_error("moto_models: actor.gdshader's lines have changed; the wheels will not turn")
 		var shader := Shader.new()

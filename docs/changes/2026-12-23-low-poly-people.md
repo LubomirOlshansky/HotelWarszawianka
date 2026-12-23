@@ -3,6 +3,7 @@
 
 ## Backlog
 - fixed: the running and cycling clubs, city bikes, e-scooters, mopeds, motorbikes, couriers, corn scooters and walkers were plain boxes
+- found: `run: boot` also counts 24 leftover engine objects now and then on main itself (limit 23, tech-debt TD-22), so it can go red by chance
 - found: a Pędzik courier's and a moped rider's wheels turn only in reels (`--film-riders`), not in the game
 
 ## Evidence

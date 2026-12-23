@@ -291,7 +291,7 @@ func _crowds() -> void:
 		mmi.multimesh.mesh = PeopleModels.person_mesh()
 		mmi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_ON
 		var mat := mmi.material_override as ShaderMaterial
-		if mat != null and mat.shader == RiderModels.SHADER:
+		if mat != null and mat.shader == RiderModels.shader():
 			if _seated.values().has(mat):
 				continue
 			if not _seated.has(mat):

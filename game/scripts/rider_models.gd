@@ -13,7 +13,6 @@ extends RefCounted
 ## Everything faces -z with the ground at y 0.
 
 const Models := preload("res://scripts/models.gd")
-const SHADER := preload("res://shaders/actor.gdshader")
 
 ## Radians a second of the stride and the pedals, the walkers' own beat (172 steps and 86 turns a
 ## minute), so a filmed loop closes on the same frames for all of them.
@@ -48,6 +47,12 @@ const FORE := 0.27
 const BOLD := 1.15
 
 static var _cache := {}
+
+
+## The models' shader. Loaded where it is drawn: a preloaded one leaves objects behind at exit, because
+## the boot scene loads the game's scripts on a thread (tech-debt TD-22, verify step `boot-run`).
+static func shader() -> Shader:
+	return load("res://shaders/actor.gdshader")
 
 
 ## The moving material of these meshes: the game's own with actor.gdshader's `gait` on.
