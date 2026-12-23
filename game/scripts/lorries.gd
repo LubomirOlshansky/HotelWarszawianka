@@ -158,8 +158,12 @@ func box_gap(d: Traffic.Driver, traffic: Traffic) -> float:
 
 
 ## Whether a lorry is one of the two that wait for each other at a crossing: `d`, or the car in its way.
+## A racer or a crazy driver in the way (traffic.gd `racing_mode`) is not waited for: neither gives way as
+## town cars do. One stopped askew beside a lorry's nose behind Kebabulo, and the three stood 67 s.
 func between(d: Traffic.Driver) -> bool:
 	var other := instance_from_id(d.cross_traffic) as Traffic.Driver if d.cross_traffic != 0 else null
+	if other != null and Traffic.racing_mode(other):
+		return false
 	return d.lorry or (other != null and other.lorry)
 
 

@@ -69,6 +69,7 @@ func _run() -> void:
 		problems.append("no lorry folded in a bend (most %.2f rad)" % folded)
 	digest.append("%d lorries, folding up to %.2f rad" % [seen.size(), folded])
 	_check_bodies(traffic)
+	_check_waiting(traffic.lorries)
 	traffic.lorries.most = 0
 	traffic.refill()
 	for f in 60:
@@ -86,6 +87,22 @@ func _run() -> void:
 	for p in problems:
 		print("  ", p)
 	quit(1)
+
+
+## Who waits long at a crossing: a lorry and a town car for each other, never one of them for a racer or
+## a crazy driver (the three stood 67 s in one of Kebabulo's races).
+func _check_waiting(l: Lorries) -> void:
+	var lorry := Traffic.Driver.new()
+	var car := Traffic.Driver.new()
+	lorry.lorry = true
+	lorry.cross_traffic = car.get_instance_id()
+	car.cross_traffic = lorry.get_instance_id()
+	if not l.between(lorry) or not l.between(car):
+		problems.append("a lorry and a town car do not wait for each other")
+	car.race_accel = 5.0
+	car.crazy = 1
+	if l.between(lorry):
+		problems.append("a lorry waits its long wait for a crazy driver, who gives way to nobody")
 
 
 func _check_mesh() -> void:

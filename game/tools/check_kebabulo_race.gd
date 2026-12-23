@@ -220,6 +220,10 @@ func _race(b: RaceBench, grid: Array, legs: PackedInt32Array, at: Vector2, level
 	traffic.setup(g, b._map, cam, {})
 	if draw >= 0:
 		traffic._rng.seed = draw
+	# These races are fixed draws of the traffic, and a lorry in one (lorries.gd) makes it another draw. A
+	# queue at Rondo Dmowskiego's red holds him about 40 s in 3 of 61 Busy draws, with lorries or without
+	# (23 Dec 2026), so without them here; race_bench.gd's races have them.
+	traffic.lorries.most = 0
 	traffic.set_process(false)
 	traffic.set_physics_process(false)
 	traffic.spawning = level >= 0
