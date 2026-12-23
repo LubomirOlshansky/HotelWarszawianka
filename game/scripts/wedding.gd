@@ -133,7 +133,7 @@ func _run_tick(dt: float) -> void:
 		return
 	hud.set_quest_dots(PackedVector2Array([Vector2(convoy.lead.pos.x, convoy.lead.pos.z)]), PackedColorArray([Color.WHITE]))
 	var title := _words("title")
-	status(Lang.pick(str(title[0]), str(title[1])), "", "%d m" % roundi(maxf(convoy.gap, 0.0)), _words("hint"), convoy.ribbon, ROSE)
+	status(Lang.pick(str(title[0]), str(title[1])), "", "%d m" % roundi(at.distance_to(convoy.stop_at)), _words("hint"), convoy.ribbon, ROSE)
 	if convoy.state == Convoy.State.THERE and convoy.gap < PARKED_NEAR and absf(float(v[3])) < PARKED_V:
 		_over()
 
