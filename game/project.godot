@@ -24,6 +24,7 @@ enabled=PackedStringArray("res://addons/nw_android_export/plugin.cfg")
 
 [autoload]
 
+ShaderCycle="*res://scripts/shader_cycle.gd"
 PhantomCameraManager="*res://addons/phantom_camera/scripts/managers/phantom_camera_manager.gd"
 
 [display]
