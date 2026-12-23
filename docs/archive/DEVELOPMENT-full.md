@@ -5488,8 +5488,9 @@ System Trace: the iPhone 11 at ×2 holds 60 at its lowest GPU clock, Loop G1 abo
 7. No new full-screen passes at screen resolution; image effects go in the post pass at the
    pixel image's size.
 8. Don't push `cam.far` out (it sizes the sun's shadow: `_camera_far`), the shadow map back up
-   (Ultra's 4096 is loop G1's, measured on the Pro Max: 0 missed refreshes, +24 MB), or the
-   tiles (`chunked_surface.gd` 256 m, instances 512 m) back down.
+   (Ultra's 4096 is loop G1's, measured on the Pro Max: 0 missed refreshes, +24 MB). Tiles are
+   128 m for houses and ground and 256 m for heavy instances since ADR-0053 (2026-12-22; 256 and
+   512 m before): change them only with both numbers, draws and triangles, at the views above.
 9. Report before and after: the `draw calls` / `main pass` lines at the four views above, the
    bench medians, and a TEST · BENCH card from the phone: since loop G1 from **both phones at
    Auto** (the iPhone 11 at High, the Pro Max at Ultra), with its missed refreshes.
@@ -6220,6 +6221,10 @@ Command-line options (after `--`). They are parsed in `game/scripts/dev_flags.gd
 | `--race-debug` | testing aid (street races, 2026-11-04): once a second while a racing rival or a chaser stands still, traffic.gd prints what holds it (the car ahead, the player, a crossing car, a red, the lane); and (2026-11-09, docs/design/race-ai.md) once a second of a race rivals.gd prints `race trace:` (the rival's speed, its skill share and effort, the road's class, the metres both have left, the player's speed, the rival's lead in metres and seconds, whether she is seen) |
 | `--no-traffic` | no traffic, trams, pedestrians or rivals |
 | `--lineup` | loop 2c: every vehicle model standing round the car, all facing its way (beside it the taxi, Podwózka, the police and guard cars and the two vans; a row ahead the cars' four shapes; behind, the six rivals, then the bus and a tram cab car), no traffic, and each model's triangles printed (`lineup:` lines). Close-ups: `--at=-1113.2,-263.4 --heading=160 --size=14 --nohud` (Marszałkowska) |
+| `--fleet=emergency` | DEV lineup with active patrol, patrol van, ambulance, guard and fire engine. Uses the production halo writer at night and groups vehicles by family. Implies `--lineup` and starts without traffic or the title. |
+| `--bar-test=legacy\|blue\|group` | Opens the emergency lineup and selects its cadence. Legacy defaults to alternating blue and red. Blue eases between blue groups. Group moves emphasis from roof to auxiliary lamps within each blue group. |
+| `--fleet-access=normal\|calm\|safe\|both` | Opens the emergency lineup with both access options off, Calm on, colour-safe on, or both on. Omit to use the run's settings. |
+| `--fleet-motion=pass\|hold\|swap` | Opens the emergency lineup. Pass moves the patrol and patrol van slowly in opposite directions for 12 seconds. Hold parks both. Swap reverses the camera-facing angles and the pass. |
 | `--race=N` | race rival N (1–6) at once: they are put just ahead of you |
 | `--rival=N` | put rival N just ahead of you (with `--autopilot` you tail them, so the FLASH LIGHTS prompt shows) |
 | `--bench` | drive a route through the traffic and print the average frame time over 600 frames, the scripts' cost and the 3D view's GPU time; loop 2b: also the bench's lines (see Loop 2b), a 30 s cap, the result in `user://bench_result.txt` (removed when a bench starts, so a run that ends early leaves none). Since TD-4 a2 (#798) its per-frame work runs in `dev_harness.gd`, inside main's measured window, through a call on an Object: about +0.25 ms of script time in the cloud's headless A/B, the size of that machine's noise; compare `--bench` numbers across that commit with care. The phone's BENCH card (`--bench-button`) loads no harness |
@@ -6397,6 +6402,8 @@ Command-line options (after `--`). They are parsed in `game/scripts/dev_flags.gd
 | `--crash=delivery` / `--crash=sober` (also `KIND,X,Z`) | crash scenes: a courier's van on its hazards / a sobriety check ahead now (the check at any hour) |
 | `--crash=minor_crash` (also `minor_crash,X,Z`) | Requests a small collision with two hatchbacks and three pavement figures at a permitted spot. |
 | `--crash=parcels` (also `parcels,X,Z`) | crash scenes: the parcel avalanche (`pavement_scenes.gd`) on the nearest free pavement within 30 m of X,Z, or of a point 45 m ahead, on any class of street. |
+| `--parcels=SHARE` | crash scenes: the parcel avalanche's share of the small scenes, 0 = none; the other scenes beside the kerb stay out. For one build measured with and without it: `--street-sample --street-route=hoza --street-seed=17 --clock=11:00 --crash-log --probe --bench-frames=1000000 --bench-seconds=60` with `--parcels=1`, then `--parcels=0`; the first one's log says "crash: parcels: the turn". |
+| `--crash=scooter_stop` / `--crash=clamp` (also `KIND,X,Z`) | crash scenes: two officers stop a scooter rider / a city guard clamps a car, beside the kerb, placed as `parcels` is. |
 | `--ambulance=now` / `--ambulance=fire` / `--ambulance=on` / `--ambulance=0` | road life (`road_life.gd`): an ambulance on a call starts 2 s in, 40-60 m behind the car (it may be in view); `fire`: the same with every run a fire engine; `on`: the 2.5-5 minute timer in a test run too (it runs in a normal launch only); `0`: none |
 | `--road-log` | road life: print `road:` lines: each ambulance (lane, hospital, distance), in its way, blocking, thanks, hits, its end; each "Zielone!" honk |
 | `--boat-race`, `--boat-race=call` | boat race (`boat_race.gd`): Szymek rings now, whatever the time |
@@ -6478,7 +6485,7 @@ Command-line options (after `--`). They are parsed in `game/scripts/dev_flags.gd
 | `--bench-frames=N` / `--bench-seconds=S` | loop 2b: frames to measure for `--bench` / `--probe` (default 600) and a time cap (default 30 s; with `--bench-button`, the BENCH run's length, default 55 s) |
 | `--bench-button` | loop 2b: press TEST · BENCH at frame 60 (the phone's run, at the current settings and cap) |
 | `--fps=N` | loop 2b: cap the frame rate for this run (0: none; else the setting, 60 or 30). `--bench` and `--probe` run uncapped, headless runs too |
-| `--exp=localminimap` | A/B on the bench route. Draw nearby geography in a single cached mesh with a 120 m margin at maximum zoom. Default off. `--exp=nominimap` hides the whole minimap as a control. |
+| `--exp=wholeminimap` | A/B: the minimap draws the whole city's mesh every frame, as before 2026-12-22 (the default now is a cut of the map round the car, renewed on a worker every 60 to 120 m). `--exp=nominimap` hides the whole minimap as a control. |
 | `--exp=a,b` | loop 2b, for ranking costs: switch one off: `nohud`, `nominimap`, `nobubbles`, `noshadow`, `nopost`, `notrees`, `noprops`, `nosmallcasters` (no shadows from instanced things), `nocasters`, `shadowsize=N` |
 | `--debug-roads` | loop 3a: draw the bridge decks, approaches, tunnels, lane heights and piers round the car (Debug Draw add-on) |
 | `--cam-log` | camera loop: print the camera every 0.25 s (`cam:` lines: scheme, finger, speed, the car's and the camera's compass headings, the camera's fastest turn since the last line, the car's place on screen, the view's height) |

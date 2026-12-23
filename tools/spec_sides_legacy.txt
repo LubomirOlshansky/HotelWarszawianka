@@ -16,7 +16,6 @@ arkada.md
 arkadia.md
 arte_praga.md
 artes_liberales.md
-asp37.md
 astoria.md
 atelier.md
 atelier_residence.md
@@ -124,12 +123,10 @@ dzielnica19.md
 dziennikarstwa.md
 elektrownia.md
 elzbietanki.md
-eon41.md
 faustyna_klasztor.md
 feniks.md
 filharmonia.md
 filtry.md
-flisac.md
 florian.md
 foksal.md
 forest.md
@@ -467,7 +464,6 @@ rostkowski.md
 rotunda.md
 rpo.md
 rynek.md
-sad_najwyzszy.md
 sad_okregowy.md
 sad_rejonowy_ogrodowa.md
 sala_faustyny.md
@@ -524,7 +520,6 @@ targowa_west_83.md
 teatr.md
 teatr_polski.md
 teppera_duckerta.md
-teresy.md
 tides.md
 torwar.md
 torwar2.md

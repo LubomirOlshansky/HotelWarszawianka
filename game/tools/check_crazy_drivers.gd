@@ -22,6 +22,7 @@ extends SceneTree
 
 const CrazyDrivers := preload("res://scripts/crazy_drivers.gd")
 const Traffic := preload("res://scripts/traffic.gd")
+const FleetLooks := preload("res://scripts/fleet_looks.gd")
 const Models := preload("res://scripts/models.gd")
 const LaneGraph := preload("res://scripts/lane_graph.gd")
 const Dialogue := preload("res://scripts/dialogue.gd")
@@ -96,7 +97,7 @@ func _run() -> void:
 
 
 func _check_mesh(digest: PackedStringArray) -> void:
-	var m := Models.traffic_mesh(1)
+	var m := Models.traffic_mesh(1, false)
 	if m.get_surface_count() != 1:
 		problems.append("taxi family: %d surfaces (want 1)" % m.get_surface_count())
 	if m.surface_get_format(0) & Mesh.ARRAY_FORMAT_CUSTOM1 == 0:
@@ -104,6 +105,10 @@ func _check_mesh(digest: PackedStringArray) -> void:
 	var shapes: Array = Models.TRAFFIC[1]
 	if shapes.size() != 4:
 		problems.append("TRAFFIC[1]: %d shapes (want 4: city, Łuber, supercar, Pasatini)" % shapes.size())
+	if (FleetLooks.body_shape(shapes, 0.0) != Models.TAXI_CITY
+			or FleetLooks.body_shape(shapes, 0.5) != Models.TAXI_APP
+			or FleetLooks.body_shape(shapes, 1.0) != Models.TAXI_APP):
+		problems.append("taxi boundaries must keep both special shapes behind their gates")
 	var ps: Dictionary = shapes[Models.TAXI_PASAT]
 	if str(ps["name"]) != "pasatini" or float(ps["share"]) != 0.0:
 		problems.append("TRAFFIC[1][%d]: %s share %.2f (want pasatini, 0)" % [Models.TAXI_PASAT, ps["name"], ps["share"]])
