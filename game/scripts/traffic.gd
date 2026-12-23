@@ -2025,6 +2025,14 @@ func _manage() -> void:
 var density_most := INF
 
 
+## How many of the town's special cars this launch wants (dev_flags.gd): the loud ones, the long-haul
+## lorries and the driving schools' Elkas (those in a normal launch, or with --elka=X).
+func set_specials(flags: Object) -> void:
+	loud_target = flags.loud_flag
+	lorries.ask(flags.lorries_flag)
+	elka_share = flags.elka_flag if flags.elka_flag >= 0.0 else (ELKA_CHANCE if flags._crash_auto else 0.0)
+
+
 ## The town's cars taken away and put down anew by the streets as they are now: a closed course has
 ## just shut or opened some (closed_race.gd, behind its fade). Whoever is somebody's (`persistent`,
 ## ghosts, the police) stays. The next `_manage` fills the view at once, also in sight.
