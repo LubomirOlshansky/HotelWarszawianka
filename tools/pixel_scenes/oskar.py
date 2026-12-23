@@ -1,9 +1,7 @@
-"""The late striker's goal (striker_lift.gd): a film drawn pixel by pixel, no 3D in it (F 2026-12-23: Oskar as true
-pixel art, big pixels, the goal itself). 192 x 88 points, each 4 x 4 in the player's 768 x 352 picture.
+"""The late striker's two films (striker_lift.gd), drawn point by point with draw.py: `oskar_pickup`, off the club's roof
+on his sofa, and `oskar_goal`.
 
-usage: python3 oskar.py FRAMES.npz   (then pack.py FRAMES.npz oskar_goal DIR --fps=12, and pack.gd)
-The shots: the sofa comes down on its rope and he hops off; he runs past two of KISIEL's; the boot; the keeper too
-late; the stand; his knees and the pile.
+usage: python3 oskar.py FRAMES.npz   (then pack.py FRAMES.npz NAME DIR --fps=12, and pack.gd)
 """
 
 import math
@@ -12,243 +10,17 @@ import sys
 import numpy as np
 from PIL import Image, ImageDraw
 
-W, H, FPS = 192, 88, 12
-INK = (22, 24, 40)
-SKIN, SKIN2 = (238, 180, 134), (204, 138, 100)
-HAIR, HAIR2 = (196, 84, 40), (138, 52, 30)
-GREEN, GREEN2 = (44, 182, 98), (24, 124, 74)
-RED, RED2 = (222, 52, 84), (156, 30, 66)
-BLUE, BLUE2 = (92, 206, 240), (52, 142, 196)
-WHITE, GREY, GREY2 = (250, 246, 236), (188, 190, 206), (128, 132, 160)
-GOLD, ORANGE, PINK = (255, 206, 72), (255, 116, 38), (255, 108, 168)
+from draw import *
+
 GRASS = [(66, 164, 76), (54, 146, 68)]
 SKY = [(48, 44, 104), (92, 62, 138), (166, 84, 142), (236, 124, 116), (255, 180, 108)]
 STAND, STAND2 = (24, 56, 58), (17, 40, 46)
-CLEAR = (0, 0, 0, 0)
-
-FONT = {
-    "A": "010101111101101", "B": "110101110101110", "C": "011100100100011", "D": "110101101101110",
-    "E": "111100110100111", "F": "111100110100100", "G": "011100101101011", "I": "111010010010111",
-    "K": "101110100110101", "L": "100100100100111", "M": "101111111101101", "N": "110101101101101",
-    "O": "010101101101010", "R": "110101110101101", "S": "011100010001110", "T": "111010010010010",
-    "U": "101101101101111", "X": "101101010101101", "0": "111101101101111", "1": "010110010010111",
-    "'": "010010000000000", " ": "000000000000000",
-}  # fmt: skip
-BIG = {
-    "G": ["01111", "11000", "11000", "11011", "11001", "11001", "01111"],
-    "O": ["01110", "11011", "11011", "11011", "11011", "11011", "01110"],
-    "L": ["11000", "11000", "11000", "11000", "11000", "11011", "11111"],
-    "!": ["011", "011", "011", "011", "000", "011", "011"],
-}
-
-
-def small(d, x, y, word, c):
-    for ch in word:
-        for i, b in enumerate(FONT[ch]):
-            if b == "1":
-                d.point((x + i % 3, y + i // 3), c)
-        x += 4
-    return x
-
-
-def shade(c, k):
-    return tuple(int(v * k) for v in c)
-
-
-def dither(d, x0, x1, y, a, b):
-    for x in range(x0, x1):
-        d.point((x, y), a if (x + y) % 2 else b)
-
-
-class Sprite:
-    """Something drawn on its own layer, then put on the picture with a dark line round it."""
-
-    def __init__(self):
-        self.im = Image.new("RGBA", (W + 40, H + 40), CLEAR)
-        self.d = ImageDraw.Draw(self.im)
-
-    def limb(self, a, b, w, c):
-        """A limb `w` points thick: squares stepped along the line, so it has clean corners at any angle."""
-        n = max(1, int(max(abs(b[0] - a[0]), abs(b[1] - a[1])) * 2))
-        for i in range(n + 1):
-            x = a[0] + (b[0] - a[0]) * i / n - (w - 1) / 2
-            y = a[1] + (b[1] - a[1]) * i / n - (w - 1) / 2
-            x, y = round(x) + 20, round(y) + 20
-            self.d.rectangle((x, y, x + w - 1, y + w - 1), c)
-
-    def box(self, x, y, w, h, c):
-        x, y = round(x) + 20, round(y) + 20
-        self.d.rectangle((x, y, x + w - 1, y + h - 1), c)
-
-    def poly(self, pts, c):
-        self.d.polygon([(round(x) + 20, round(y) + 20) for x, y in pts], c)
-
-    def put(self, im, line=True):
-        a = np.array(self.im)
-        m = a[..., 3] > 0
-        if line:
-            r = m.copy()
-            r[1:] |= m[:-1]
-            r[:-1] |= m[1:]
-            r[:, 1:] |= m[:, :-1]
-            r[:, :-1] |= m[:, 1:]
-            a[r & ~m] = (*INK, 255)
-        im.alpha_composite(Image.fromarray(a[20:-20, 20:-20]))
-
-
-def turn(p, deg, n):
-    """From `p`, `n` points along `deg`: 0 is straight down, 90 forward (to the right)."""
-    r = math.radians(deg)
-    return (p[0] + n * math.sin(r), p[1] + n * math.cos(r))
-
 
 OSKAR = {"top": GREEN, "top2": GREEN2, "shorts": WHITE, "sock": GREEN, "boot": ORANGE, "hair": HAIR, "hair2": HAIR2}
 MATE = {"top": GREEN, "top2": GREEN2, "shorts": WHITE, "sock": GREEN, "boot": INK, "hair": (70, 46, 38), "hair2": (46, 30, 28)}
 BALD = MATE | {"hair": (232, 190, 96), "hair2": (188, 140, 62)}
 FOE = {"top": RED, "top2": RED2, "shorts": INK, "sock": RED, "boot": WHITE, "hair": (52, 40, 44), "hair2": (34, 28, 34)}
 KEEPER = {"top": BLUE, "top2": BLUE2, "shorts": (44, 52, 92), "sock": BLUE, "boot": GOLD, "hair": (232, 190, 96), "hair2": (188, 140, 62)}
-
-
-def man(im, hip, kit, lean, near, far, arm, arm2, grin=False, flip=False, band=False, nod=0):
-    """A player seen from the side, facing right, on a hip at `hip`. `near` / `far`: thigh and shin; `arm`: upper, fore."""
-    s = Sprite()
-    layers = []
-    neck = turn(hip, 180 - lean, 10)
-    for a, b in ((far, True), (near, False)):
-        knee = turn(hip, a[0], 6)
-        foot = turn(knee, a[1], 6)
-        layers.append((b, knee, foot, a))
-    sh = turn(hip, 180 - lean, 8.5)
-
-    def leg(l):
-        far_, knee, foot, a = l
-        k = 0.74 if far_ else 1.0
-        s.limb(hip, knee, 3, shade(SKIN, k))
-        s.limb(turn(knee, a[1], 1.5), foot, 3, shade(kit["sock"], k))
-        toe = turn(foot, a[1] + 90, 3)
-        s.limb(foot, toe, 2, shade(kit["boot"], k))
-        s.limb(hip, turn(hip, a[0], 3.4), 5, shade(kit["shorts"], k if kit["shorts"] != INK else 1.6))
-
-    def hand(a, k):
-        el = turn(sh, a[0], 5)
-        wr = turn(el, a[1], 5)
-        s.limb(el, wr, 2, shade(SKIN, k))
-        s.limb(sh, turn(sh, a[0], 4), 3, shade(kit["top2"] if k == 1.0 else kit["top"], 1.0 if k == 1.0 else 0.55))
-
-    hand(arm2, 0.78)
-    leg(layers[0])
-    leg(layers[1])
-    s.limb(turn(hip, 180 - lean, 1.5), turn(hip, 180 - lean, 8), 6, kit["top"])
-    s.limb(turn((hip[0] - 2, hip[1]), 180 - lean, 2), turn((hip[0] - 2, hip[1]), 180 - lean, 8), 2, kit["top2"])
-    hx, hy = round(neck[0]) - 3 + nod, round(neck[1]) - 7
-    s.box(hx, hy, 8, 8, SKIN)
-    s.box(hx, hy + 5, 2, 3, SKIN2)
-    s.box(hx - 1, hy - 2, 9, 3, kit["hair"])
-    s.box(hx - 1, hy, 3, 6, kit["hair"])
-    s.box(hx - 1, hy + 3, 1, 3, kit["hair2"])
-    s.box(hx + 1, hy - 3, 5, 1, kit["hair"])
-    if band:  # Oskar: curls, a white band, orange glasses
-        for i, (x, y) in enumerate(((-2, -2), (-2, 1), (-2, 4), (0, -4), (3, -4), (6, -3), (8, -2))):
-            s.box(hx + x, hy + y, 2, 2, kit["hair"] if i % 2 else kit["hair2"])
-        s.box(hx + 1, hy, 7, 1, WHITE)
-        s.box(hx + 3, hy + 2, 6, 2, GOLD)
-        s.box(hx + 4, hy + 2, 1, 1, WHITE)
-    else:
-        s.box(hx + 5, hy + 2, 1, 2, INK)
-    s.box(hx + 8, hy + 3, 1, 2, SKIN)
-    if grin:
-        s.box(hx + 4, hy + 5, 4, 2, (122, 34, 52))
-        s.box(hx + 4, hy + 5, 4, 1, WHITE)
-    else:
-        s.box(hx + 6, hy + 6, 2, 1, (150, 74, 62))
-    hand(arm, 1.0)
-    if flip:
-        c = round(hip[0]) + 20
-        m = s.im.transpose(Image.FLIP_LEFT_RIGHT)
-        o = Image.new("RGBA", s.im.size, CLEAR)
-        o.paste(m, (2 * c - s.im.size[0] + 1, 0))
-        s.im = o
-    s.put(im)
-
-
-def facing(im, x, y, kit, arms, kneel=False, oskar=False, tuck=0.0):
-    """A player turned to us, his feet (or knees) at `y`, both arms up: `arms` degrees out from straight up."""
-    s = Sprite()
-    hip = y - (4 if kneel else 11)
-    for q in (-1, 1):
-        if kneel:
-            s.limb((x + q * 3, hip), (x + q * 5, y - 1), 4, SKIN)
-            s.box(x + q * 5 - 2, y - 3, 4, 3, kit["sock"]), s.box(x + q * 8 - 1, y - 2, 3, 2, kit["boot"])
-        else:
-            kn = (x + q * (3 + 2 * tuck), hip + 5 - tuck)
-            ft = (x + q * (3 + tuck), hip + 10 - 4 * tuck)
-            s.limb((x + q * 3, hip), kn, 3, SKIN), s.limb(kn, ft, 3, kit["sock"])
-            s.box(ft[0] - 2 + (q > 0), ft[1], 4, 2, kit["boot"])
-        sh = (x + q * 5, hip - 9)
-        a = math.radians(arms * q)
-        el = (sh[0] + 5 * math.sin(a), sh[1] - 5 * math.cos(a))
-        a = math.radians(arms * q * 0.5)
-        s.limb(el, (el[0] + 6 * math.sin(a), el[1] - 6 * math.cos(a)), 2, SKIN)
-        s.limb(sh, ((sh[0] + el[0]) / 2, (sh[1] + el[1]) / 2), 3, kit["top2"])
-    s.box(x - 5, hip - 2, 11, 5, kit["shorts"])
-    s.box(x - 5, hip - 10, 11, 9, kit["top"]), s.box(x + 4, hip - 10, 2, 9, kit["top2"])
-    s.box(x - 1, hip - 10, 3, 1, WHITE)
-    s.box(x - 4, hip - 19, 9, 9, SKIN), s.box(x - 5, hip - 21, 11, 4, kit["hair"])
-    s.box(x - 5, hip - 18, 1, 4, kit["hair"]), s.box(x + 5, hip - 18, 1, 4, kit["hair2"])
-    if oskar:
-        for i, (a, b) in enumerate(((-7, -20), (-7, -17), (-6, -14), (-5, -23), (-2, -23), (2, -23), (5, -22), (6, -19), (6, -16), (6, -13))):
-            s.box(x + a, hip + b, 2, 2, kit["hair"] if i % 2 else kit["hair2"])
-        s.box(x - 4, hip - 18, 9, 1, WHITE)
-        s.box(x - 4, hip - 16, 4, 2, GOLD), s.box(x + 1, hip - 16, 4, 2, GOLD), s.box(x - 1, hip - 16, 3, 1, ORANGE)
-        s.box(x - 3, hip - 16, 1, 1, WHITE), s.box(x + 2, hip - 16, 1, 1, WHITE)
-    else:
-        s.box(x - 2, hip - 16, 1, 2, INK), s.box(x + 2, hip - 16, 1, 2, INK)
-    s.box(x - 2, hip - 13, 5, 2, (122, 34, 52)), s.box(x - 2, hip - 13, 5, 1, WHITE)
-    s.put(im)
-
-
-def running(p):
-    """A stride at phase `p` (turns): both legs and both arms, the height of the hip."""
-    out = []
-    for q in (p, p + 0.5):
-        a = q * math.tau
-        th = 12 + 46 * math.sin(a)
-        out.append((th, th - 12 - 84 * max(0.0, math.cos(a + 0.35))))
-    arms = []
-    for q in (p + 0.5, p):
-        th = 52 * math.sin(q * math.tau)
-        arms.append((th, th + 84))
-    return out[0], out[1], arms[0], arms[1], 2.2 * abs(math.cos(p * math.tau))
-
-
-def ball(im, x, y, r, spin):
-    s = Sprite()
-    cx, cy = round(x) + 20, round(y) + 20
-    if 2 < r <= 4:
-        s.d.ellipse((cx - r, cy - r, cx + r, cy + r), WHITE)
-        s.box(x - 1 + spin % 2, y - 1, 2, 2, INK)
-        s.box(x - r + 1, y + 1, 1, 1, INK), s.box(x + r - 1, y - spin % 2, 1, 1, INK), s.box(x, y + r - 1, 2, 1, GREY)
-    elif r <= 2:
-        s.box(x - 1, y - 1, 3, 3, WHITE)
-        s.box(x - 1 + spin % 2, y - 1 + (spin // 2) % 2, 1, 1, INK)
-        s.box(x + 1, y + 1, 1, 1, GREY)
-    else:
-        s.d.ellipse((cx - r, cy - r, cx + r, cy + r), WHITE)
-        for i in range(6):
-            a = spin * 0.5 + i * math.tau / 5
-            q = 0.0 if i == 5 else r * 0.86
-            k = max(1, round(r * (0.34 if i == 5 else 0.24)))
-            px, py = cx + q * math.cos(a), cy + q * math.sin(a)
-            s.d.ellipse((px - k, py - k, px + k, py + k), INK)
-        a = np.array(s.im)
-        yy, xx = np.mgrid[0 : a.shape[0], 0 : a.shape[1]]
-        disc = (xx - cx) ** 2 + (yy - cy) ** 2 <= r * r + r * 0.6
-        a[~disc] = 0
-        low = disc & ((xx - cx) + (yy - cy) > r * 0.9) & (a[..., 0] > 200)
-        a[low] = (*GREY, 255)
-        s.im = Image.fromarray(a)
-    s.put(im)
-
 
 # --- Stadion Leguminy ---------------------------------------------------------------------------
 
@@ -317,12 +89,12 @@ def far_view(im, t, cam, score, joy):
     stands(d, 28, 49, cam * 0.8, t, joy, 3)
     # The scoreboard hangs from the roof.
     x = 138 - int(cam * 0.6)
-    d.rectangle((x - 1, 25, x + 47, 42), GREY2)
-    d.rectangle((x, 26, x + 46, 41), INK)
+    d.rectangle((x - 1, 25, x + 49, 42), GREY2)
+    d.rectangle((x, 26, x + 48, 41), INK)
     small(d, x + 3, 28, "LEGUMINA", (108, 240, 150))
-    small(d, x + 40, 28, str(score), GOLD if joy and int(t * 6) % 2 else WHITE)
+    small(d, x + 43, 28, str(score), GOLD if joy and int(t * 6) % 2 else WHITE)
     small(d, x + 3, 35, "KISIEL", (255, 132, 160))
-    small(d, x + 40, 35, "0", WHITE)
+    small(d, x + 43, 35, "0", WHITE)
     # The boards.
     d.rectangle((0, 48, W, 55), INK)
     x = -(int(cam) % 212)
@@ -338,12 +110,6 @@ def far_view(im, t, cam, score, joy):
     for i in range(60):  # tufts, so the run is seen to move
         x = (i * 53) % 260 - int(cam) % 260
         d.point((x if x >= 0 else x + 260, 61 + (i * 29) % 26), GRASS[(i + 1) % 2] if i % 3 else (92, 188, 92))
-
-
-def shadow(im, x, y, w):
-    d = ImageDraw.Draw(im)
-    d.rectangle((x - w, y, x + w, y + 1), (34, 104, 56))
-    d.rectangle((x - w + 2, y - 1, x + w - 2, y + 2), (34, 104, 56))
 
 
 def sofa(im, x, y, tilt, lying):
@@ -373,46 +139,9 @@ def sofa(im, x, y, tilt, lying):
     s.put(im)
 
 
-def word(im, x, y, text, k, c, up=None):
-    s = Sprite()
-    for n, ch in enumerate(text):
-        g = BIG[ch]
-        dy = up(n) if up else 0
-        for r, line in enumerate(g):
-            for i, b in enumerate(line):
-                if b == "1":
-                    s.box(x + i * k, y + dy + r * k, k, k, c)
-                    if r == 0 or g[r - 1][i] == "0":
-                        s.box(x + i * k, y + dy + r * k, k, 1, WHITE)
-        x += (len(g[0]) + 1) * k
-    # A thick dark back, so it stands off the crowd.
-    a = np.array(s.im)
-    m = a[..., 3] > 0
-    b = m.copy()
-    for dx in (-1, 0, 1):
-        for dy in (-1, 0, 1, 2, 3):
-            b |= np.roll(np.roll(m, dy, 0), dx, 1)
-    a[b & ~m] = (*INK, 255)
-    s.im = Image.fromarray(a)
-    s.put(im, False)
-
-
-def confetti(im, t, n=54):
-    d = ImageDraw.Draw(im)
-    for i in range(n):
-        y = (i * 23 + t * (22 + i % 5 * 6)) % (H + 6) - 4
-        x = (i * 37 + 4 * math.sin(t * 3 + i)) % W
-        c = [GOLD, GREEN, WHITE, PINK][i % 4]
-        d.rectangle((x, y, x + (int(t * 6 + i) % 2), y + 1), c)
-
-
 # --- the shots ----------------------------------------------------------------------------------
 
 TURF = 80
-
-
-def picture():
-    return Image.new("RGBA", (W, H), (*INK, 255))
 
 
 def arrives():
@@ -735,12 +464,386 @@ def cheers():
         yield im
 
 
-def main():
-    frames = []
-    for shot in (arrives, runs, boot, saves_nothing, crowd, cheers):
-        frames += [np.asarray(im.convert("RGB")).repeat(4, 0).repeat(4, 1) for im in shot()]
-        print(shot.__name__, len(frames))
-    np.savez(sys.argv[1], oskar_goal=np.array(frames))
+# --- THE WJU's roof -----------------------------------------------------------------------------
+
+NEAR, FAR = (58, 40, 92), (104, 66, 132)
+DECK = [(214, 196, 206), (190, 170, 190)]
+DANCERS = [
+    {"top": PINK, "top2": (196, 62, 122), "shorts": (62, 58, 104), "sock": SKIN, "boot": WHITE, "hair": (52, 40, 44), "hair2": (34, 28, 34)},
+    {"top": GOLD, "top2": (214, 146, 40), "shorts": (44, 52, 92), "sock": (44, 52, 92), "boot": WHITE, "hair": (120, 84, 50), "hair2": (90, 60, 40)},
+    {"top": BLUE, "top2": BLUE2, "shorts": WHITE, "sock": SKIN, "boot": RED, "hair": (232, 190, 96), "hair2": (188, 140, 62)},
+    {"top": (150, 104, 226), "top2": (104, 66, 176), "shorts": INK, "sock": (44, 46, 70), "boot": GOLD, "hair": (70, 46, 38), "hair2": (46, 30, 28)},
+]
 
 
-main()
+def windows(d, x0, y0, x1, y1, seed, c=GOLD):
+    for y in range(int(y0), int(y1), 3):
+        for x in range(int(x0), int(x1) + 1, 2):
+            if (x - int(x0) + y * 7 + seed * 5) * 2654435 % 11 < 4:
+                d.point((x, y), c)
+
+
+def palace(d, x, y, c, k=1.0):
+    """The Palace of Culture standing on row `y`: the foot with its corner towers, the steps, the clock, the spire."""
+
+    def b(w, top, low):
+        d.rectangle((x - w * k, y - top * k, x + w * k, y - low * k), c)
+
+    b(17, 10, -40), b(12, 14, 8), b(6, 32, 10), b(4, 38, 30), b(2, 43, 36), b(1, 47, 40)
+    d.line((x, y - 60 * k, x, y - 44 * k), c)
+    for q in (-16, -11, 11, 16):
+        d.rectangle((x + q * k - 1, y - 16 * k, x + q * k + 1, y - 8 * k), c)
+        d.point((x + q * k, y - 16 * k - 1), c)
+    for q in (-5, 5):
+        d.rectangle((x + q * k - 0.5, y - 35 * k, x + q * k + 0.5, y - 30 * k), c)
+    windows(d, x - 5 * k + 1, y - 27 * k, x + 5 * k - 1, y - 11 * k, 3)
+    windows(d, x - 15 * k, y - 8 * k, x + 15 * k, y, 5)
+    r = 2 * k
+    d.ellipse((x - r, y - 35 * k - r + 1, x + r, y - 35 * k + r + 1), (255, 240, 184))
+
+
+def skyline(im, cam, low):
+    """The centre at dusk, its streets on row `low`: Varso, the Palace, Złota 44, the Marriott, the Spire."""
+    d = ImageDraw.Draw(im)
+    step = max(4, low // 5)
+    for i in range(6):
+        c = SKY[min(i, 4)]
+        d.rectangle((0, i * step, W, H), c)
+        if i and i < 5:
+            dither(d, 0, W, i * step - 1, SKY[i - 1], c)
+    d.ellipse((150 - cam * 0.05 - 8, low - 25, 150 - cam * 0.05 + 8, low - 9), (255, 226, 150))
+    for i in range(4):  # clouds
+        x = (i * 71 + 20 - cam * 0.2) % 250 - 40
+        y = low - 44 + i * 23 % 34
+        for q, w in ((0, 14), (2, 26), (4, 18)):
+            d.rectangle((x + (26 - w) // 2, y + q, x + (26 + w) // 2, y + q + 1), (250, 176, 170) if q < 4 else (206, 112, 156))
+    for i in range(-1, 26):  # the far blocks
+        x = i * 11 - int(cam * 0.25) % 11
+        h = 5 + (i + int(cam * 0.25) // 11) * 7919 % 13
+        d.rectangle((x, low - h, x + 9, H), FAR)
+    x = 26 - cam * 0.5  # Warsaw Spire: two horns of glass
+    d.polygon([(x - 6, low), (x - 5, low - 30), (x - 6, low - 40), (x - 1, low - 36), (x + 4, low - 42), (x + 5, low - 28), (x + 6, low), (x + 6, H), (x - 6, H)], NEAR)
+    windows(d, x - 4, low - 32, x + 4, low, 1, BLUE)
+    x = 62 - cam * 0.5  # Varso: the slanted head and the mast
+    d.polygon([(x - 5, low - 42), (x + 5, low - 48), (x + 5, H), (x - 5, H)], NEAR)
+    d.line((x + 3, low - 62, x + 3, low - 46), NEAR)
+    windows(d, x - 4, low - 40, x + 4, low, 2)
+    palace(d, round(108 - cam * 0.5), low, NEAR, 0.95)
+    x = 146 - cam * 0.5  # Złota 44: the sail
+    d.polygon([(x - 7, H), (x - 7, low - 26), (x - 3, low - 37), (x + 3, low - 41), (x + 5, low - 30), (x + 6, H)], NEAR)
+    windows(d, x - 5, low - 30, x + 4, low, 4)
+    x = 178 - cam * 0.5  # the Marriott
+    d.rectangle((x - 7, low - 31, x + 7, H), NEAR)
+    d.rectangle((x - 5, low - 29, x + 5, low - 27), RED)
+    windows(d, x - 5, low - 25, x + 5, low, 6)
+    x = 222 - cam * 0.5
+    d.polygon([(x - 8, H), (x - 8, low - 24), (x + 8, low - 34), (x + 8, H)], NEAR)
+    windows(d, x - 6, low - 22, x + 6, low, 7, BLUE)
+    x = 262 - cam * 0.5
+    d.rectangle((x - 9, low - 20, x + 9, H), NEAR)
+    windows(d, x - 7, low - 18, x + 7, low, 8)
+
+
+def helicopter(im, x, y, f, tip=0.0):
+    """Ours: red, facing right; `tip` leans its nose down."""
+    x, y = round(x), round(y)
+    s = Sprite()
+
+    def b(dx, dy, w, h, c):
+        for i in range(w):
+            s.box(x + dx + i, y + dy + round(tip * (dx + i)), 1, h, c)
+
+    b(-32, -5, 22, 3, RED), b(-32, -3, 22, 1, RED2)
+    b(-35, -11, 4, 8, RED), b(-36, -12, 3, 3, WHITE)
+    b(-14, -8, 24, 12, RED), b(-12, -9, 20, 1, RED), b(10, -6, 4, 9, RED), b(14, -3, 2, 5, RED)
+    b(-14, 1, 28, 3, RED2)
+    b(2, -7, 10, 6, (150, 226, 244)), b(11, -5, 3, 4, (150, 226, 244)), b(3, -7, 3, 2, WHITE), b(6, -7, 1, 6, RED)
+    b(-9, -6, 7, 5, (62, 74, 110)), b(-13, 0, 24, 1, WHITE)
+    b(-9, 4, 1, 3, GREY2), b(6, 4, 1, 3, GREY2), b(-13, 7, 27, 1, GREY)
+    b(-3, -12, 3, 4, GREY2)
+    s.put(im)
+    r = Sprite()
+    w = [28, 12, 22, 6][f % 4]
+    for q in (-1, 1):
+        r.limb((x - 2, y - 13 - tip * 2), (x - 2 + q * w, y - 13 + tip * q * w), 1, WHITE if f % 2 else GREY)
+    r.put(im)
+    d = ImageDraw.Draw(im)
+    a = f * 1.3
+    d.line((x - 34 - 4 * math.cos(a), y - 11 - 4 * math.sin(a), x - 34 + 4 * math.cos(a), y - 11 + 4 * math.sin(a)), WHITE)
+    if f % 6 < 3:
+        d.rectangle((x - 35, y - 14, x - 34, y - 13), (255, 90, 90))
+
+
+def rope(im, top, hook):
+    s = Sprite()
+    s.limb(top, hook, 1, (150, 236, 150))
+    s.box(hook[0] - 1, hook[1] - 4, 3, 4, GOLD), s.box(hook[0], hook[1], 1, 2, WHITE)
+    s.put(im)
+
+
+def straps(im, x, y, ring, tilt=0.0):
+    s = Sprite()
+    for q in (-17, 17):
+        s.limb((x + q, y - 9 + tilt * q), ring, 1, ORANGE)
+    s.box(ring[0] - 1, ring[1] - 1, 3, 3, GREY)
+    s.put(im)
+
+
+def deck(im, y, t):
+    """The round terrace, its glass edge on row `y`: palms, lamps on a string, the DJ under the club's sign."""
+    d = ImageDraw.Draw(im)
+    d.rectangle((0, y, W, H + 60), DECK[0])
+    for i in range(4):
+        d.rectangle((0, y + 9 + i * i * 3 + i * 3, W, y + 10 + i * i * 3 + i * 3), DECK[1])
+    for i in range(-6, 14):
+        d.line((96 + (i * 24 - 84) * 0.8, y + 4, 96 + (i * 24 - 84) * 1.7, y + 40), DECK[1])
+    d.rectangle((0, y - 7, W, y + 3), (112, 158, 196))
+    for x in range(0, W, 16):
+        d.line((x, y - 7, x, y + 3), (178, 214, 232)), d.point([(x + 5, y - 4), (x + 6, y - 5), (x + 7, y - 6)], WHITE)
+    d.rectangle((0, y - 8, W, y - 8), WHITE), d.rectangle((0, y + 3, W, y + 4), (96, 78, 116))
+    for x in (13, 185):  # palms in pots
+        s = Sprite()
+        s.limb((x, y + 6), (x + 2, y - 15), 3, (138, 92, 62))
+        for q in range(7):
+            a = -2.9 + q * 0.45 + 0.09 * math.sin(t * 5 + q)
+            e = (x + 2 + 13 * math.cos(a), y - 17 + 8 * math.sin(a))
+            s.limb((x + 2, y - 17), e, 2, GREEN if q % 2 else GREEN2)
+            s.limb(e, (e[0] + 3 * math.cos(a), e[1] + 5), 2, GREEN2 if q % 2 else GREEN)
+        s.box(x - 5, y + 5, 11, 8, WHITE), s.box(x - 5, y + 11, 11, 2, GREY)
+        s.put(im)
+    for i in range(24):  # the lamps
+        x = i * 8 + 4
+        yy = y - 22 + round(5 * math.sin((x % 64) / 64 * math.pi))
+        d.point([(x + q, yy - 1) for q in range(-3, 5)], (70, 50, 96))
+        c = [GOLD, PINK, (120, 230, 240)][i % 3]
+        on = (int(t * 4) + i) % 3 > 0
+        d.rectangle((x, yy, x + 1, yy + 1), c if on else shade(c, 0.6))
+
+
+def dj(im, x, y, t):
+    kit = DANCERS[3] | {"hair": INK, "hair2": INK}
+    nod = round(1.4 * abs(math.sin(t * 7)))
+    facing(im, x, y + nod, kit, 70)
+    s = Sprite()
+    s.box(x - 19, y - 9, 39, 14, (38, 32, 62)), s.box(x - 19, y - 10, 39, 1, (120, 230, 240))
+    for q in (-12, 12):
+        s.box(x + q - 4, y - 12, 9, 2, INK), s.box(x + q - 2 + int(t * 8) % 3, y - 12, 2, 1, WHITE)
+    for q in (-29, 25):
+        s.box(x + q, y - 17, 7, 22, (38, 32, 62)), s.box(x + q + 1, y - 7 - nod // 2, 5, 5 + nod, GREY2), s.box(x + q + 2, y - 14, 3, 3, GREY2)
+    s.put(im)
+    small(ImageDraw.Draw(im), x - 13, y - 5, "THE WJU", PINK if int(t * 5) % 4 else WHITE)
+
+
+def party(im, y, t, wind=0.0, wild=False):
+    """The guests behind the sofa, dancing; `wind`: the helicopter is over them."""
+    for i, (x, dy) in enumerate(((33, 13), (100, 11), (111, 31), (177, 28))):
+        up = (7 if wild else 3) * abs(math.sin(t * 7 + i * 1.4))
+        sway = round(2 * math.sin(t * 7 + i) + wind)
+        shadow(im, x, round(y + dy), 7, DECK[1])
+        facing(im, x + sway, round(y + dy - up), DANCERS[i], (36 if wild else 54) + (14 if wild else 24) * math.sin(t * 7 + i * 2), tuck=up / 9)
+
+
+def comes():
+    """The party, and over it our helicopter with the hook."""
+    for f in range(30):
+        t = f / FPS
+        im = picture()
+        skyline(im, 0, 46)
+        deck(im, 48, t)
+        dj(im, 143, 62, t)
+        k = min(1.0, t / 1.7)
+        k = 1 - (1 - k) ** 2
+        blow = 3 * max(0.0, k - 0.6)
+        party(im, 48, t, blow)
+        shadow(im, 68, 81, 20, DECK[1])
+        ring = (68, 47)
+        straps(im, 68, 80, ring)
+        sofa(im, 68, 80, 0, True)
+        x, y = -50 + 122 * k, 2 + 13 * k + math.sin(t * 6)
+        helicopter(im, x, y, f, 0.16 * (1 - k))
+        sw = math.sin(t * 5) * 9 * (1 - 0.8 * k)
+        rope(im, (x - 2, y + 9), (x - 2 - 26 * (1 - k) + sw, 24 + 16 * k))
+        if k > 0.6:
+            confetti(im, t * 1.6, 26)
+        yield im
+
+
+def hooks():
+    """The hook and the ring, huge."""
+    for f in range(12):
+        im = picture()
+        d = ImageDraw.Draw(im)
+        for i, c in enumerate(SKY):
+            d.rectangle((0, i * 18, W, H), shade(c, 0.72))
+            if i:
+                dither(d, 0, W, i * 18 - 1, shade(SKY[i - 1], 0.72), shade(c, 0.72))
+        for i in range(14):  # the party's lamps, out of focus
+            x, y, r = (i * 47 + 9) % 200, 12 + (i * 29) % 70, 4 + i % 3
+            c = shade([GOLD, PINK, (120, 230, 240), GREEN][i % 4], 0.62)
+            d.ellipse((x - r, y - r, x + r, y + r), c)
+        hit = f >= 5
+        jolt = [0, 0, 0, 0, 0, 3, -2, 1, 0, 0, -3, -8][f]
+        cx, cy = 96, 58 + jolt
+        s = Sprite()
+        for q in (-1, 1):
+            s.limb((cx + q * 6, cy + 12), (cx + q * 74, cy + 62), 9, ORANGE)
+            s.limb((cx + q * 6, cy + 15), (cx + q * 74, cy + 65), 2, (196, 62, 26))
+        s.put(im)
+        s = Sprite()
+        s.d.ellipse((cx + 20 - 16, cy + 20 - 13, cx + 20 + 16, cy + 20 + 17), GREY)
+        s.d.ellipse((cx + 20 - 14, cy + 20 - 11, cx + 20 + 14, cy + 20 + 12), WHITE)
+        s.d.ellipse((cx + 20 - 10, cy + 20 - 8, cx + 20 + 10, cy + 20 + 10), CLEAR)
+        s.put(im)
+        go = [1.0, 0.74, 0.5, 0.28, 0.1, 0, 0, 0, 0, 0, 0, 0][f]
+        hx, hy = cx + 86 * go, cy - 14 - 34 * go
+        s = Sprite()
+        s.limb((hx, hy - 26), (hx + 20 * go, -20), 5, (150, 236, 150)), s.limb((hx - 1, hy - 26), (hx + 20 * go - 1, -20), 1, WHITE)
+        s.box(hx - 12, hy - 28, 24, 18, GOLD), s.box(hx - 12, hy - 14, 24, 4, (214, 146, 40)), s.box(hx - 9, hy - 25, 6, 3, WHITE)
+        for i in range(4):
+            s.box(hx - 8 + i * 5, hy - 20, 3, 4, INK)
+        pts = [(0, -10), (0, -2), (9, 3), (11, 11), (6, 19), (-3, 21), (-10, 16), (-11, 9)]
+        for a, b in zip(pts, pts[1:]):
+            s.limb((hx + a[0], hy + a[1]), (hx + b[0], hy + b[1]), 6, GREY)
+        for a, b in zip(pts, pts[1:]):
+            s.limb((hx + a[0] - 1, hy + a[1] - 1), (hx + b[0] - 1, hy + b[1] - 1), 2, WHITE)
+        s.put(im)
+        if hit:  # the ring's near side goes over the hook
+            s = Sprite()
+            s.d.arc((cx + 20 - 16, cy + 20 - 13, cx + 20 + 16, cy + 20 + 17), 20, 100, GREY, 5)
+            s.put(im)
+        if 5 <= f <= 8:
+            for i in range(10):
+                a = i * math.tau / 10 + 0.3
+                for q in range(20 + (f - 5) * 8, 30 + (f - 5) * 10):
+                    x, y = cx + q * math.cos(a), cy + 6 + q * math.sin(a) * 0.8
+                    d.rectangle((x, y, x + 1, y + 1), GOLD if i % 2 else WHITE)
+        yield im
+
+
+def sips():
+    """Oskar from close by: a long sip, a jerk, and his glasses and the smoothie go up without him."""
+    for f in range(22):
+        t = f / FPS
+        im = picture()
+        d = ImageDraw.Draw(im)
+        up = max(0, f - 12)
+        jolt = [0, 9, 5, -2, 1, 0, 0, 0, 0, 0][up] if f >= 12 else 0
+        d.rectangle((0, 0, W, H), WHITE)
+        for x in (24, 72, 120, 168):
+            d.rectangle((x, 0, x, H), GREY), d.rectangle((x - 25, 30 + jolt, x - 23, 32 + jolt), GOLD)
+        s = Sprite()
+        s.box(20, 14 + jolt, 74, 90, (134, 82, 196)), s.box(20, 14 + jolt, 5, 90, (104, 58, 160)), s.box(26, 18 + jolt, 60, 2, (166, 118, 220))
+        s.put(im)
+        y = 20 + jolt + (1 if f % 8 < 4 and f < 12 else 0)
+        s = Sprite()
+        s.box(48, y + 56, 72, 40, GREEN), s.box(48, y + 56, 14, 40, GREEN2), s.poly([(72, y + 56), (98, y + 56), (85, y + 66)], WHITE)
+        s.box(72, y + 46, 24, 14, SKIN2)
+        s.box(56, y, 54, 50, SKIN), s.box(56, y + 40, 54, 10, SKIN2), s.box(60, y + 38, 46, 6, SKIN)
+        s.box(50, y + 18, 7, 14, SKIN2), s.box(109, y + 18, 7, 14, SKIN2)
+        for i in range(34):  # the curls
+            a = math.pi * (1.02 + 0.96 * (i % 17) / 16)
+            q = 1.0 if i < 17 else 0.78
+            cx, cy = 83 + 32 * q * math.cos(a), y + 6 + 17 * q * math.sin(a)
+            s.box(cx - 5, cy - 5, 10, 10, HAIR if (i * 5) % 3 else HAIR2)
+        for q in range(4):
+            s.box(47, y + 2 + q * 7, 9, 8, HAIR2 if q % 2 else HAIR), s.box(110, y + 2 + q * 7, 9, 8, HAIR if q % 2 else HAIR2)
+        s.box(55, y + 5, 56, 6, WHITE), s.box(55, y + 9, 56, 2, GREY)
+        wide = f >= 13
+        g = y + 16 - ([0, 14, 22, 24, 20, 14, 12, 12, 12, 12][up] if f >= 12 else 0)
+        if wide:
+            for x in (66, 88):
+                s.box(x, y + 17, 12, 12, WHITE), s.box(x + 4, y + 20 + (2 if f > 17 else 0), 5, 6, INK), s.box(x + 1, y + 13, 11, 2, HAIR2)
+        for x in (62, 86):
+            s.box(x, g, 20, 13, ORANGE), s.box(x + 1, g + 1, 18, 11, GOLD)
+            q = (f * 2 + x) % 26
+            s.poly([(x + 2 + q % 12, g + 1), (x + 6 + q % 12, g + 1), (x + 2 + q % 12, g + 11), (x + 1, g + 11)], WHITE)
+        s.box(82, g + 3, 4, 3, ORANGE)
+        s.box(80, y + 28, 8, 6, SKIN2)
+        if wide:
+            s.box(78, y + 37, 13, 10, (122, 34, 52)), s.box(80, y + 37, 9, 2, WHITE)
+        else:
+            s.box(80, y + 40, 9, 4, (150, 74, 62)), s.box(83, y + 41, 3, 2, (96, 30, 44))
+            suck = 2 if f % 4 < 2 else 0
+            s.box(62, y + 34, 5 - suck, 6, SKIN2), s.box(100 + suck, y + 34, 5 - suck, 6, SKIN2)
+        s.put(im)
+        # The cup: at his lips, then flying.
+        cup = y + 44 - ([0, 6, 12, 14, 12, 8, 4, 2, 0, 0][up] if f >= 12 else 0)
+        s = Sprite()
+        cx = 98 if not wide else 122
+        s.limb((cx + 4, cup + 2), (86 if not wide else cx + 8, cup - 3 if not wide else cup - 16), 3, RED)
+        s.poly([(cx - 6, cup + 6), (cx + 18, cup + 6), (cx + 14, cup + 44), (cx - 2, cup + 44)], PINK)
+        s.poly([(cx - 6, cup + 6), (cx, cup + 6), (cx + 2, cup + 44), (cx - 2, cup + 44)], (255, 164, 204))
+        s.box(cx - 8, cup + 2, 28, 5, WHITE)
+        s.box(cx - 8, cup + 18, 12, 5, SKIN), s.box(cx - 8, cup + 25, 12, 5, SKIN), s.box(cx - 7, cup + 32, 11, 5, SKIN)
+        s.put(im)
+        if wide:
+            for i in range(12):
+                k = (f - 12) / FPS
+                x = cx + 6 + (i - 5) * 60 * k * 0.5
+                yy = cup - 4 - (120 + i % 4 * 30) * k + 260 * k * k
+                s = Sprite()
+                s.box(x, yy, 3 + i % 2, 3 + i % 3, PINK if i % 3 else (255, 164, 204))
+                s.put(im)
+        yield im
+
+
+def lifts():
+    """Up goes the sofa; the roof and everyone waving sink under it."""
+    for f in range(24):
+        t = f / FPS
+        im = picture()
+        k = max(0.0, t - 0.15)
+        rise = 34 * k * k
+        roof = 48 + round(min(60, 15 * k * k))
+        skyline(im, 6 * k, 46 + round(3 * k * k))
+        if roof < H + 30:
+            deck(im, roof, t + 3)
+            dj(im, 143, roof + 14, t + 3)
+            party(im, roof, t + 3, 1, True)
+            shadow(im, 68, roof + 33, round(max(8, 20 - 6 * k)), DECK[1])
+        sw = 0.07 * math.sin(t * 5)
+        x, y = 68 + 9 * k * k + 40 * sw, 80 - rise + (roof - 48)
+        ring = (x - 60 * sw, y - 33)
+        hx, hy = 70 + 10 * k * k, 15 - rise * 0.35
+        rope(im, (hx - 2, hy + 9), (ring[0], ring[1] - 2))
+        straps(im, x, y, ring, sw)
+        helicopter(im, hx, hy, f, 0.05 * k)
+        sofa(im, round(x), round(y), sw, True)
+        confetti(im, t * 1.7 + 4, 40)
+        yield im
+
+
+def flies():
+    """Over the centre, past the Palace, his smoothie in the air again."""
+    for f in range(34):
+        t = f / FPS
+        im = picture()
+        cam = 24 + 66 * t
+        low = 62
+        skyline(im, cam, low)
+        d = ImageDraw.Draw(im)
+        for i in range(-1, 16):  # the roofs just below, and the street lamps
+            n = i + int(cam * 1.4) // 16
+            x = i * 16 - int(cam * 1.4) % 16
+            h = 8 + n * 7919 % 9
+            d.rectangle((x, 84 - h, x + 14, H), (40, 28, 70)), d.rectangle((x, 84 - h, x + 14, 84 - h), (84, 58, 118))
+            windows(d, x + 2, 87 - h, x + 12, H, n)
+        bob = 1.5 * math.sin(t * 4)
+        hx, hy = 92 + 7 * t, 15 + bob
+        sw = -0.16 + 0.1 * math.sin(t * 3.4)
+        x, y = hx - 14 + 55 * sw, 74 + bob
+        ring = (hx - 9 + 26 * sw, y - 33)
+        rope(im, (hx - 2, hy + 9), (ring[0], ring[1] - 2))
+        straps(im, x, y, ring, -sw)
+        helicopter(im, hx, hy, f, 0.13)
+        sofa(im, round(x), round(y), -sw, True)
+        for i in range(5):  # the air rushing by
+            yy = 20 + i * 13
+            xx = 190 - (f * 13 + i * 71) % 230
+            d.line((xx, yy, xx + 9, yy), (255, 226, 200))
+        yield im
+
+
+if __name__ == "__main__":
+    pickup = [comes, hooks, sips, lifts, flies]
+    save(sys.argv[1], {"oskar_pickup": pickup, "oskar_goal": [arrives, runs, boot, saves_nothing, crowd, cheers]})

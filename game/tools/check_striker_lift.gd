@@ -14,7 +14,8 @@ extends SceneTree
 ##  6. nothing of it is left drawn after a run, once the player has gone.
 ##  7. the life round it: the party is on the club's real deck, big, and nobody stands on the sofa's rug or in the
 ##     furniture; the police stand off every road and out of every wall.
-##  8. with a screen to play them on, his goal is a pixel film at the set-down; it is not shown again on the pitch, only the cheering, and he is still paid once.
+##  8. with a screen to play them on, a pixel film comes when the sofa hooks on and one at the set-down; the goal is
+##     not shown again on the pitch, only the cheering, and he is still paid once.
 ##   godot --headless --path game --script res://tools/check_striker_lift.gd -- --nosave
 const Fakes := preload("res://tools/fakes.gd")
 const Activity := preload("res://scripts/activity.gd")
@@ -335,13 +336,17 @@ func _filmed_run() -> void:
 	_heli.place(Vector3(StrikerLift.CLUB.x - 60.0, 140.0, StrikerLift.CLUB.y), 0.0, 140.0)
 	_lift.start()
 	_hook()
+	_ok(_lift.pixel_scenes != null and _lift.pixel_scenes.id == "oskar_pickup", "the pick-up's film does not play when the sofa hooks on")
+	if _lift.pixel_scenes != null:
+		_lift.pixel_scenes._age = 1.0  # past the moment in which a tap doesn't count
+		_lift.pixel_scenes.skip()
 	var zl := _wallet.zl
 	_ok(_fly(StadiumMatch.CENTRE, 260.0, 0.0, func() -> bool: return _lift.stage == StrikerLift.Stage.SHOW), "the filmed flight never lands")
 	_ok(_lift.pixel_scenes != null and _lift.pixel_scenes.id == "oskar_goal", "the goal's scene does not play at the set-down")
 	if _lift.pixel_scenes != null:
 		_lift.pixel_scenes._age = 1.0  # past the moment in which a tap doesn't count
 		_lift.pixel_scenes.skip()
-	_ok(up == [true, false], "the game was not held and let go once for the film: %s" % [up])
+	_ok(up == [true, false, true, false], "the game was not held and let go once for each film: %s" % [up])
 	_fly(StadiumMatch.CENTRE, DT)
 	_ok(_lift._scored, "after the scene he runs and shoots again on the pitch")
 	_ok(_fly(StadiumMatch.CENTRE, 10.0, 0.0, func() -> bool: return _lift.stage == StrikerLift.Stage.RESULT), "no result card after the scene")

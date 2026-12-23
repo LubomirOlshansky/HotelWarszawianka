@@ -190,7 +190,7 @@ func _test_start(focus_at: Callable) -> void:
 		super.ring()
 		return
 	if _flag == "film":
-		play_scenes(["oskar_goal"], func() -> void: _log("the film is over"))
+		play_scenes(["oskar_pickup", "oskar_goal"], func() -> void: _log("the film is over"))
 		return
 	start()
 	var at := club_at + Vector3(0, Sling.ROPE + Striker.TALL - 0.5, 0)
@@ -420,6 +420,7 @@ func _fly(dt: float) -> void:
 		_hook_t += dt
 		if _hook_t >= Sling.HOOK_HOLD:
 			_hook()
+			play_scenes(["oskar_pickup"], func() -> void: pass)
 			return
 	else:
 		_hook_t = maxf(0.0, _hook_t - dt)
