@@ -13,16 +13,19 @@ extends Node3D
 ## A place's file is:
 ##   frames, fps    the loop, in whole frames (733 at 30 fps = 24.43 s: the walkers' shader swing, 9 rad/s,
 ##                  also ends where it began)
+##   view           [x, y, z, yaw, pitch, size]: F's frame as given to --cam, --yaw, --pitch and --size, 9:16. Nothing
+##                  may appear or vanish inside it, unless its line says "behind": what hides that place
 ##   roads          name -> {"y": "top" | "ground", "pts": [x, z, metres to the right, ...]}: a way in the
 ##                  direction of travel; "y" is the level it starts on (a bridge or what is under it), and
 ##                  from there it stays on its own level, over the bridge and under it
 ##   movers         [{"id", "mesh", "road", "at" (metres along the road at the loop's start) or "start" (the second it
 ##                  sets off), "speed": [[metres, m/s], ...], "wait": [seconds before it moves, after it stops],
+##                  "stay": second of the loop it stands at the end until (where the next way takes the same car over),
 ##                  "from", "to" (metres), "side" (metres more to the right), "back": true drives in reverse,
 ##                  "laps": n goes round a closed road n times a loop (its speed follows)}]
 ##   cast           [{"id", "mesh", "y", "keys": [[second, x, z, heading, lean, metres up], ...]}]: one of a kind, posed by
 ##                  keys; the last flows into the first. Heading in degrees, 0 north (-z), clockwise. "hide": [from, to]
-##                  seconds out of the picture; "y" may be a map height; "link": [id, id] stretches a line between two others; "linear": no
+##                  seconds out of the picture (from later than to: across the loop's end); "y" may be a map height; "link": [id, id] stretches a line between two others; "linear": no
 ##                  stop at each key
 ## Both take "paint", "shape" (the mesh family's shape; for people 0..1 picks trousers, +2 stands still), "scale", "up".
 
@@ -41,6 +44,7 @@ const HALF := {"car": Vector2(2.3, 0.95), "bike": Vector2(0.9, 0.3), "person": V
 var frames := 0
 var fps := 30.0
 var span := 0.0  ## the loop, s
+var view := PackedFloat32Array()  ## the frame `pops` looks at: x, y, z, yaw, pitch, size
 var roads := {}  ## name -> {"p": PackedVector2Array, "y": PackedFloat32Array}
 var movers: Array[Dictionary] = []
 var cast: Array[Dictionary] = []
@@ -78,6 +82,7 @@ func setup(spec: Dictionary, map: Node) -> void:
 	frames = int(spec["frames"])
 	fps = float(spec.get("fps", 30.0))
 	span = frames / fps
+	view = PackedFloat32Array(spec.get("view", []))
 	for id: String in spec["roads"]:
 		roads[id] = _road(spec["roads"][id])
 	for d: Dictionary in spec["movers"]:
@@ -130,36 +135,45 @@ func _road(d: Dictionary) -> Dictionary:
 		var at := 0.0 if offs.is_empty() else offs[-1].x + p.distance_to(line.get_point_position(line.point_count - 1))
 		line.add_point(p)
 		offs.append(Vector2(at, v[i + 2]))
+	var long := line.get_baked_length()
+	# A way that ends where it begins goes round and round: eased across its own seam too.
+	var closed: bool = v.size() > 6 and Vector2(v[0], v[1]).is_equal_approx(Vector2(v[-3], v[-2]))
 	var pts := PackedVector2Array()
-	var n := int(line.get_baked_length() / STEP)
+	var n := int(long / STEP)
 	var k := 0
 	for i in n + 1:
 		var s := i * STEP
 		while k < offs.size() - 2 and s > offs[k + 1].x:
 			k += 1
 		var t := clampf((s - offs[k].x) / maxf(offs[k + 1].x - offs[k].x, 0.01), 0.0, 1.0)
-		var a := line.sample_baked(maxf(s - EASE, 0.0))
-		var b := line.sample_baked(minf(s + EASE, line.get_baked_length()))
+		var a := line.sample_baked(fposmod(s - EASE, long) if closed else maxf(s - EASE, 0.0))
+		var b := line.sample_baked(fposmod(s + EASE, long) if closed else minf(s + EASE, long))
 		var fwd := (b - a).normalized()
 		pts.append(line.sample_baked(s) + Vector2(-fwd.y, fwd.x) * lerpf(offs[k].y, offs[k + 1].y, smoothstep(0.0, 1.0, t)))
+	if not closed:  # to the last point itself, where the next way may take over
+		var out := (line.sample_baked(long) - line.sample_baked(maxf(long - EASE, 0.0))).normalized()
+		pts.append(line.sample_baked(long) + Vector2(-out.y, out.x) * offs[-1].y)
 	var half := int(EASE / STEP)
 	for turn in 2:
 		var soft := pts.duplicate()
 		for i in pts.size():
-			var w := mini(half, mini(i, pts.size() - 1 - i))
+			var w := half if closed else mini(half, mini(i, pts.size() - 1 - i))
 			var sum := Vector2.ZERO
 			for j in range(i - w, i + w + 1):
-				sum += pts[j]
+				sum += pts[posmod(j, pts.size())]
 			soft[i] = sum / (2 * w + 1)
 		pts = soft
-	# The moved and eased line has its own length: laid out again every STEP m of itself.
+	# The moved and eased line has its own length: laid out again in equal steps of about STEP m, end to end.
 	var c := Curve2D.new()
 	c.bake_interval = STEP * 0.5
 	for p in pts:
 		c.add_point(p)
+	if closed:
+		c.add_point(pts[0])
 	pts.clear()
-	for i in int(c.get_baked_length() / STEP) + 1:
-		pts.append(c.sample_baked(i * STEP))
+	var steps := maxi(roundi(c.get_baked_length() / STEP), 1)
+	for i in steps + 1:
+		pts.append(c.sample_baked(c.get_baked_length() * i / steps))
 	var ys := PackedFloat32Array()
 	var y := _level(pts[0], str(d.get("y", "ground")))
 	for p in pts:
@@ -172,7 +186,7 @@ func _road(d: Dictionary) -> Dictionary:
 		for j in range(i - w, i + w + 1):
 			sum += ys[j]
 		eased[i] = sum / (2 * w + 1)
-	return {"p": pts, "y": eased}
+	return {"p": pts, "y": eased, "closed": closed}
 
 
 ## The level a way starts on: a bridge's deck ("top") or what lies under it ("ground").
@@ -196,8 +210,9 @@ func _height(p: Vector2, near: float) -> float:
 func _at(road: Dictionary, s: float) -> Vector3:
 	var p: PackedVector2Array = road["p"]
 	var y: PackedFloat32Array = road["y"]
-	var f := clampf(s / STEP, 0.0, p.size() - 1.001)
-	var i := int(f)
+	# Round again on a closed way; straight on past the ends of an open one, so a car stands on its last point.
+	var f := fposmod(s / STEP, p.size() - 1.0) if road["closed"] else s / STEP
+	var i := clampi(int(f), 0, p.size() - 2)
 	var q := p[i].lerp(p[i + 1], f - i)
 	return Vector3(q.x, lerpf(y[i], y[i + 1], f - i), q.y)
 
@@ -241,7 +256,9 @@ func _mover(d: Dictionary) -> Dictionary:
 		for i in times.size():
 			times[i] *= pace
 	m["times"] = times
-	var wait: Array = d.get("wait", [0.0, 0.0])
+	var wait: Array = (d.get("wait", [0.0, 0.0]) as Array).duplicate()
+	if d.has("stay"):
+		wait[1] = fposmod(float(d["stay"]) - float(d["start"]) - float(wait[0]) - times[-1], span)
 	m["wait"] = wait
 	m["t0"] = -float(d["start"]) if d.has("start") else float(wait[0]) + _when(m, float(d.get("at", m["from"])))
 	m["copies"] = 1 if d.has("laps") else ceili((times[-1] + float(wait[0]) + float(wait[1])) / span)
@@ -314,8 +331,11 @@ static func _stand(at: Vector3, fwd: Vector3, lean: float, d: Dictionary) -> Tra
 ## A posed figure at second `t` between its keys (the last flows into the first), or null while hidden.
 func _keyed(c: Dictionary, t: float) -> Variant:
 	var hide: Array = c.get("hide", [])
-	if hide.size() == 2 and t >= float(hide[0]) and t < float(hide[1]):
-		return null
+	if hide.size() == 2:
+		var gone := t >= float(hide[0])
+		var back := t >= float(hide[1])
+		if (gone and not back) if float(hide[0]) < float(hide[1]) else (gone or not back):
+			return null
 	var keys: Array = c["keys"]
 	var a: Array = keys[-1]
 	var b: Array = keys[0]
@@ -548,6 +568,7 @@ func faults() -> PackedStringArray:
 					var at: Vector3 = (figs[i][3] as Transform3D).origin
 					out.append("%s touch at %.1f s (%.1f, %.1f)" % [pair, n / fps, at.x, at.z])
 	out.append_array(jumps())
+	out.append_array(pops())
 	return out
 
 
@@ -565,6 +586,46 @@ func jumps() -> PackedStringArray:
 	return out
 
 
+## What appears, vanishes or flips in plain sight: a figure in the frame with nothing of its kind in its place a
+## frame before or after. A car handed from one way to the next must stand still where the next one takes it over.
+func pops() -> PackedStringArray:
+	var out := PackedStringArray()
+	if view.size() != 6:
+		return out
+	var behind := {}
+	for d: Dictionary in movers + cast:
+		if d.has("behind"):
+			behind[d["id"]] = true
+	var was := figures(0.0)
+	for n in range(1, frames + 1):
+		var now := figures(n / fps)
+		for way: Array in [[now, was, "appears"], [was, now, "vanishes"]]:
+			for f: Array in way[0]:
+				var at := _picture((f[3] as Transform3D).origin)
+				if not behind.has(f[0]) and f[1] != "line" and Rect2(0.0, 0.0, 1080.0, 1920.0).has_point(at) and not _stands(f, way[1]):
+					out.append("%s %s at %.1f s (picture %d, %d)" % [f[0], way[2], n / fps, at.x, at.y])
+		was = now
+	return out
+
+
+## Whether one of `figs` is figure `f` a frame away: the same mesh and paint, within 0.6 m (68 km/h), facing the same way.
+static func _stands(f: Array, figs: Array) -> bool:
+	var a: Transform3D = f[3]
+	for g: Array in figs:
+		if g[2] == f[2] and g[4] == f[4]:
+			var b: Transform3D = g[3]
+			if a.origin.distance_squared_to(b.origin) < 0.4 and a.basis.z.normalized().dot(b.basis.z.normalized()) > 0.95:
+				return true
+	return false
+
+
+## Where a place in the city lies in the 1080x1920 picture.
+func _picture(p: Vector3) -> Vector2:
+	var turn := Basis(Vector3.UP, deg_to_rad(view[3])) * Basis(Vector3.RIGHT, deg_to_rad(view[4]))
+	var q := turn.inverse() * (p - Vector3(view[0], view[1], view[2]))
+	return Vector2(540.0, 960.0) + Vector2(q.x, -q.y) * 1920.0 / view[5]
+
+
 static func _touch(a: Array, b: Array) -> bool:
 	# People stand close; what must not meet is a car or a bike and anything else.
 	if not (a[1] in ["car", "bike"] or b[1] in ["car", "bike"]) or "line" in [a[1], b[1]]:
@@ -572,7 +633,7 @@ static func _touch(a: Array, b: Array) -> bool:
 	var ta: Transform3D = a[3]
 	var tb: Transform3D = b[3]
 	# Standing in the very same place is one car handed from one way to the next.
-	if ta.is_equal_approx(tb) or absf(ta.origin.y - tb.origin.y) > 2.5 or ta.origin.distance_squared_to(tb.origin) > 36.0:
+	if (a[2] == b[2] and a[4] == b[4] and ta.origin.distance_squared_to(tb.origin) < 0.04) or absf(ta.origin.y - tb.origin.y) > 2.5 or ta.origin.distance_squared_to(tb.origin) > 36.0:
 		return false
 	return _covers(ta, HALF[a[1]], tb, HALF[b[1]]) and _covers(tb, HALF[b[1]], ta, HALF[a[1]])
 
