@@ -21,6 +21,8 @@ extends RefCounted
 
 const PixelFont := preload("res://scripts/pixel_font.gd")
 const InstanceBuffers := preload("res://scripts/instance_buffers.gd")
+const FleetLooks := preload("res://scripts/fleet_looks.gd")
+const Access := preload("res://scripts/access.gd")
 
 const PAINT := 0.0
 const FIXED := 1.0
@@ -48,6 +50,9 @@ const CAR_SIGNAL_SIZE := Vector3(0.30, 0.13, 0.18)
 const TAXI_SIGNAL_SIZE := Vector3(0.32, 0.14, 0.19)
 const VAN_SIGNAL_SIZE := Vector3(0.35, 0.16, 0.21)
 const BUS_SIGNAL_SIZE := Vector3(0.40, 0.18, 0.24)
+## The front-facing lens and its extra upper face both respond to traffic lamp bits.
+const ROAD_LAMP_FACE := 2.0
+const ROAD_LAMP_LIP := 1.0
 const HAZARD := Color("#ffa51e")
 ## The Polish L sign: a blue square, a white L.
 const L_BLUE := Color("#1f5fbf")
@@ -64,8 +69,7 @@ const WELL := Color("#121214")
 const HUB := Color("#8c8f94")
 const GRILLE := Color("#26282b")
 const PLATE := Color("#eceae2")
-## The parked cars' glass (map_builder.gd's old mesh; foliage.gdshader repaints red parked
-## cars of an old bake by it, so the parked mesh keeps exactly this colour).
+## Fixed glass used by both parked shaders (parked.gdshaderinc).
 const PARKED_GLASS := Color("#5b6573")
 
 ## Loop 2c: traffic.gd's kinds (CAR, TAXI, VAN, BUS: one MultiMesh each) and the shapes each
@@ -139,9 +143,6 @@ const TRAFFIC := [
 			"paint": ["#1a1a1d", "#efe6cf", "#2f3d33", "#5b4f63", "#c3c8ce"]},
 	],
 ]
-## Loop 2c: the parked cars' paints (map_builder.gd picks one by the bake's index): traffic's
-## old palette, the red one already slate as in traffic (the look loop).
-const PARKED_PAINT := ["#e9e9e6", "#b8bcc0", "#6f7378", "#2b2c2f", "#2f4566", "#6a7487", "#24324a", "#cdbb9a", "#4c6650", "#f2f2ee"]
 ## Loop 2c, for loop 3g: the police car's and the city guards' paint (police.md section 9).
 const POLICE_WHITE := Color("#f2f2ee")
 ## The patrol car's and van's silver paint (the real radiowozy are silver, not white).
@@ -150,10 +151,28 @@ const GUARD_MUSTARD := Color("#e3b33a")
 ## The crash scenes: the ambulance's paint and its red band and lettering.
 const AMBULANCE_YELLOW := Color("#f2cf1d")
 const AMBULANCE_RED := Color("#d9262c")
+const BEACON_BLUE := Color("#3d7bff")
+const BEACON_RED := Color("#ff3b3b")
+const BEACON_AMBER := Color("#ffb21e")
+
+enum Beacon { LEGACY, BLUE, GROUP }
+## Change this after the matched night clips have been reviewed.
+const PRODUCTION_BEACON := Beacon.LEGACY
+const BEACON_WRAP := 120.0
+static var emergency_pattern := PRODUCTION_BEACON
+static var emergency_lights := Vector4.ZERO
+var _beacon_time := 0.0
+## The light settings of the last sample; none yet, so the first paused frame samples too.
+var _beacon_access := Vector2(-1.0, -1.0)
 
 static var _material: ShaderMaterial
 static var _glow_material: ShaderMaterial
 static var _umbrella: ArrayMesh
+static var _car_bodies: Dictionary[bool, ArrayMesh] = {}
+static var _taxi_bodies: Dictionary[bool, ArrayMesh] = {}
+static var _van_bodies: Dictionary[bool, ArrayMesh] = {}
+static var _bus_bodies: Dictionary[bool, ArrayMesh] = {}
+static var _police_bodies: Dictionary[bool, ArrayMesh] = {}
 
 
 ## Loop 2c: the triangles of a model before they become a mesh, flat-shaded, with each
@@ -334,35 +353,46 @@ class Shape:
 		return [p.call(0), p.call(3), p.call(2), p.call(1), Vector3(sgn, 0, 0)]
 
 	## A pane laid on `face` (edge_face / side_face) over u0..u1, v0..v1, `lift` off it.
-	func pane(face: Array, u0: float, u1: float, v0: float, v1: float, f: Array, lift := 0.012,
-			lamp_lip := 0.0) -> void:
+	func pane(face: Array, u0: float, u1: float, v0: float, v1: float, f: Array, lift := 0.012, lamp_lip := 0.0) -> void:
+		pane_quad(face, Vector2(u0, v0), Vector2(u1, v0), Vector2(u1, v1), Vector2(u0, v1), f, lift, lamp_lip)
+
+	## Like pane(), with independent corners in face coordinates for tapered glass and lamps.
+	func pane_quad(face: Array, a: Vector2, b: Vector2, c: Vector2, d: Vector2, f: Array, lift := 0.012, lamp_lip := 0.0) -> void:
+		var normal := face_normal(face)
+		var offset := normal * lift
+		var p := face_point(face, a) + offset
+		var q := face_point(face, b) + offset
+		var r := face_point(face, c) + offset
+		var t := face_point(face, d) + offset
+		quad(p, q, r, t, f, face[4])
+		if lamp_lip > 0.0:
+			var reach := Vector3(0.0, -0.024, signf(normal.z) * lamp_lip)
+			var left := p if p.y > t.y else t
+			var right := q if q.y > r.y else r
+			quad(left, right, right + reach, left + reach, [f[0], Vector2(f[1].x, ROAD_LAMP_LIP)], Vector3.UP)
+
+	static func face_point(face: Array, at: Vector2, lift := 0.0) -> Vector3:
+		var bottom: Vector3 = face[0].lerp(face[1], at.x)
+		var top: Vector3 = face[3].lerp(face[2], at.x)
+		var point := bottom.lerp(top, at.y)
+		return point if lift == 0.0 else point + face_normal(face) * lift
+
+	static func face_normal(face: Array) -> Vector3:
 		var c0: Vector3 = face[0]
 		var c1: Vector3 = face[1]
 		var c2: Vector3 = face[2]
 		var c3: Vector3 = face[3]
 		var out: Vector3 = face[4]
-		var at := func(u: float, v: float) -> Vector3: return c0.lerp(c1, u).lerp(c3.lerp(c2, u), v)
 		var n := (c1 - c0).cross(c3 - c0)
 		if n.length_squared() < 1e-10:
 			n = (c2 - c3).cross(c3 - c0)
 		n = n.normalized() if n.length_squared() > 1e-10 else out.normalized()
-		if n.dot(out) < 0.0:
-			n = -n
-		var o := n * lift
-		var a: Vector3 = at.call(u0, v0) + o
-		var b: Vector3 = at.call(u1, v0) + o
-		var c: Vector3 = at.call(u1, v1) + o
-		var d: Vector3 = at.call(u0, v1) + o
-		quad(a, b, c, d, f, out)
-		if lamp_lip > 0.0:
-			var reach := Vector3(0.0, -0.024, signf(n.z) * lamp_lip)
-			var left := a if a.y > d.y else d
-			var right := b if b.y > c.y else c
-			quad(left, right, right + reach, left + reach, f, Vector3.UP)
+		return -n if n.dot(out) < 0.0 else n
 
 	## A wheel turning about x, its outer face towards sgn: a `sides`-gon tyre with a flat
 	## bottom on the ground and a hub cap. No inner face (nobody sees it).
-	func wheel(centre: Vector3, r: float, width: float, sides: int, sgn: float, tyre: Array, hub: Array) -> void:
+	func wheel(centre: Vector3, r: float, width: float, sides: int, sgn: float, tyre: Array, hub: Array,
+			slots := 0, open_bottom := false, hub_scale := 0.55) -> void:
 		var xo := centre.x + sgn * width * 0.5
 		var xi := centre.x - sgn * width * 0.5
 		var ring: Array[Vector2] = []
@@ -374,13 +404,20 @@ class Shape:
 			return Vector3(x, centre.y + q.y, centre.z + q.x)
 		for k in range(1, sides - 1):
 			tri(at.call(xo, 0, 1.0), at.call(xo, k, 1.0), at.call(xo, k + 1, 1.0), tyre, Vector3(sgn, 0, 0))
-		for k in sides:
+		for k in range(sides, slots):
+			tri(centre, centre, centre, tyre, Vector3(sgn, 0, 0))
+		# Segment zero lies flat on the road. Preserve all elevated tread on lean cars.
+		for k in range(1 if open_bottom else 0, sides):
 			var q: Vector2 = (ring[k] + ring[(k + 1) % sides]) * 0.5
 			quad(at.call(xi, k, 1.0), at.call(xo, k, 1.0), at.call(xo, k + 1, 1.0), at.call(xi, k + 1, 1.0), tyre,
 					Vector3(0, q.y, q.x))
+		for k in range(sides, slots):
+			quad(centre, centre, centre, centre, tyre, Vector3(sgn, 0, 0))
 		var xh := xo + sgn * 0.012
 		for k in range(1, sides - 1):
-			tri(at.call(xh, 0, 0.55), at.call(xh, k, 0.55), at.call(xh, k + 1, 0.55), hub, Vector3(sgn, 0, 0))
+			tri(at.call(xh, 0, hub_scale), at.call(xh, k, hub_scale), at.call(xh, k + 1, hub_scale), hub, Vector3(sgn, 0, 0))
+		for k in range(sides, slots):
+			tri(centre, centre, centre, hub, Vector3(sgn, 0, 0))
 
 	## The dark arch over a wheel on a side (x, facing sgn): the part of a circle round
 	## (zc, yc) above the sill line, in `steps` pieces.
@@ -419,6 +456,79 @@ static func material() -> ShaderMaterial:
 		_material = ShaderMaterial.new()
 		_material.shader = load("res://shaders/actor.gdshader")
 	return _material
+
+
+static func set_emergency_pattern(pattern: int) -> void:
+	emergency_pattern = pattern as Beacon
+	material().set_shader_parameter("blue_bar", pattern != Beacon.LEGACY)
+
+
+## The game's beacon clock, with the production light pattern set (a DEV --bar-test changes it later).
+static func production_clock() -> RefCounted:
+	set_emergency_pattern(PRODUCTION_BEACON)
+	return new()
+
+
+## One clock per game. Lenses and road halos use the same sample for the frame.
+func advance_beacon(dt: float) -> void:
+	_beacon_time = fposmod(_beacon_time + dt, BEACON_WRAP)
+	_beacon_access = Access.lights_pushed
+	set_emergency_sample(emergency_sample(_beacon_time, emergency_pattern, Access.calm))
+
+
+## While paused, resample at the same phase if the light settings change.
+func refresh_beacon_access() -> bool:
+	if _beacon_access == Access.lights_pushed:
+		return false
+	advance_beacon(0.0)
+	return true
+
+
+## A change that crosses the detail threshold (Settings or Auto's live steps) asks the car and the
+## traffic pools for their other bodies; each swaps when it next stands still (car.gd
+## `detail_pending`, traffic.gd `body_upgrade_pending`), so a rebuild never lands mid-drive
+## (audit 18 Dec, PR #1687, ADR-0042). A drop to lean swaps at once.
+static func _set_road_detail(rich: bool, traffic = null, car = null) -> void:
+	var changed := rich != rich_road
+	rich_road = rich
+	if changed and traffic != null:
+		traffic.request_body_detail(rich)
+	if changed and car != null and has_rich_body(str(PLAYER_BODIES.get(car.model, ""))):
+		car.detail_pending = true
+
+
+## Left and right roof gains, guard gain, and auxiliary strength relative to each side.
+## All periods fit exactly into the 120 s clock. The guard always keeps its amber beat.
+static func emergency_sample(t: float, pattern: int, calm: bool) -> Vector4:
+	if calm:
+		return Vector4(0.5, 0.5, 0.5, 0.65)
+	# Sample hard edges consistently when accumulated frame deltas land on the boundary.
+	var guard := float(fposmod(t * 1.5 + 1e-9, 1.0) >= 0.5)
+	match pattern:
+		Beacon.BLUE:
+			# Centre each 40 ms crossfade on the handoff, keeping the total gain at one.
+			var from_left_peak := absf(fposmod(t + 0.125, 0.5) - 0.25)
+			var right := smoothstep(0.125 - 0.02, 0.125 + 0.02, from_left_peak)
+			return Vector4(1.0 - right, right, guard, 0.50)
+		Beacon.GROUP:
+			var phase := fposmod(t * 1.25, 1.0) * 0.8
+			var side_time := phase if phase < 0.4 else phase - 0.4
+			var emphasis := smoothstep(0.14, 0.18, side_time) * (1.0 - smoothstep(0.32, 0.40, side_time))
+			var roof := lerpf(1.0, 0.88, emphasis)
+			return Vector4(roof * _beacon_envelope(phase, 0.32, 0.06),
+					roof * _beacon_envelope(phase - 0.4, 0.32, 0.06), guard,
+					lerpf(0.22, 0.65, emphasis))
+	var left := float(fposmod(t * 2.5 + 1e-9, 1.0) >= 0.5)
+	return Vector4(left, 1.0 - left, guard, 0.50)
+
+
+static func _beacon_envelope(t: float, duration: float, edge: float) -> float:
+	return smoothstep(0.0, edge, t) * (1.0 - smoothstep(duration - edge, duration, t))
+
+
+static func set_emergency_sample(sample: Vector4) -> void:
+	emergency_lights = sample
+	RenderingServer.global_shader_parameter_set("emergency_lights", sample)
 
 
 ## An axis-aligned box with outward faces. `leg` marks pedestrian legs (+1 / -1).
@@ -620,7 +730,7 @@ static func _glow_vertex(st: SurfaceTool, p: Vector3, c: Color) -> void:
 ## Loop 2c: one mesh holding up to four shapes with the same parts (the first is the mesh's
 ## own; the others go in CUSTOM0..2 as position and packed normal, see actor.gdshader). A
 ## shape's triangles keep the winding of the first shape in which they have an area.
-static func family(shapes: Array) -> ArrayMesh:
+static func family(shapes: Array, part_offset := MORPH) -> ArrayMesh:
 	var base: Shape = shapes[0]
 	var count := base.pos.size()
 	var chans: Array[Shape] = []
@@ -652,7 +762,7 @@ static func family(shapes: Array) -> ArrayMesh:
 			var o0 := t * 3 + (k if base.flip[t] == canon or k == 0 else 3 - k)
 			st.set_color(base.col[o0])
 			st.set_normal(base.nrm[o0])
-			st.set_uv(Vector2(base.uv[o0].x + MORPH, base.uv[o0].y))
+			st.set_uv(Vector2(base.uv[o0].x + part_offset, base.uv[o0].y))
 			st.add_vertex(base.pos[o0])
 	st.index()
 	return st.commit()
@@ -800,7 +910,7 @@ static func spec(name: String) -> Dictionary:
 ## grille, lamps (`lamps` false: the player's car has its own), wheels in arches and roof
 ## rails. `paint` colours the body, `roof` the roof, `glass` the panes.
 static func _vehicle(s: Shape, p: Dictionary, paint: Array, roof: Array = [], glass: Array = [],
-		lamps := true, traffic_lamps := false) -> void:
+		lamps := true, wheel_slots := 0, roof_rails := true, powered_lamps := true, traffic_lamps := false) -> void:
 	if roof.is_empty():
 		roof = paint
 	if glass.is_empty():
@@ -808,11 +918,21 @@ static func _vehicle(s: Shape, p: Dictionary, paint: Array, roof: Array = [], gl
 	var trim := fin(TRIM)
 	var L: float = p["L"]
 	var W: float = p["W"]
+	var pilot: bool = p.get("road_pilot", false)
 	var sill: float = p["sill"]
 	var hl := -L * 0.5
 	var lower := _lower(p)
-	var lw := _widths(lower, W)
-	s.loft(lower, lw, [paint, paint, paint, paint, paint, paint, paint, null], paint)
+	var lw := _body_widths(lower, p)
+	var lower_edges := [paint, paint, paint, paint, paint, paint, paint, null]
+	var integrated_bumpers: bool = p.get("integrated_bumpers", false)
+	if integrated_bumpers:
+		lower_edges[0] = trim
+		lower_edges[6] = trim
+	if wheel_slots > 0:
+		s.loft(lower, lw, lower_edges, [])
+		_road_lower_sides(s, lower, lw, paint, pilot)
+	else:
+		s.loft(lower, lw, lower_edges, paint)
 	var gw0: float = p["gw0"]
 	var gw1: float = p["gw1"]
 	var roof_y: float = p["roof_y"]
@@ -833,20 +953,50 @@ static func _vehicle(s: Shape, p: Dictionary, paint: Array, roof: Array = [], gl
 		var side := s.side_face(house, hw, sgn)
 		s.pane(side, 0.05, bp - 0.035, sp.x, sp.y, glass)
 		s.keep_if(p["rear_pane"], mid_house)
-		s.pane(side, bp + 0.035, 0.95, sp.x, sp.y, glass)
+		if pilot:
+			var rear: Vector2 = p["rear_side"]
+			s.pane_quad(side, Vector2(bp + 0.035, sp.x), Vector2(rear.x, sp.x),
+					Vector2(rear.y, sp.y), Vector2(bp + 0.035, sp.y), glass)
+		else:
+			s.pane(side, bp + 0.035, 0.95, sp.x, sp.y, glass)
 		s.show()
 	# Bumpers, plates, the grille.
-	var bump_h := 0.22
-	for e: float in [-1.0, 1.0]:
-		s.box(Vector3(0.0, sill + bump_h * 0.5 - 0.05, -e * (hl + 0.1)), Vector3(W * 2.0 + 0.04, bump_h, 0.34), trim)
-		var z := -e * (hl - 0.07 - 0.004)
-		s.quad(Vector3(-0.26, sill - 0.01, z), Vector3(0.26, sill - 0.01, z), Vector3(0.26, sill + 0.1, z),
-				Vector3(-0.26, sill + 0.1, z), fin(PLATE), Vector3(0, 0, e))
+	if integrated_bumpers:
+		_bumper_plates(s, lower, lw, false)
+	else:
+		var bump_h := 0.22
+		for e: float in [-1.0, 1.0]:
+			var bump_width := (lw[1] if e < 0.0 else lw[6]) * 2.0 + (0.0 if pilot else 0.04)
+			s.box(Vector3(0.0, sill + bump_h * 0.5 - 0.05, -e * (hl + 0.1)), Vector3(bump_width, bump_h, 0.34), trim)
+			var z := -e * (hl - 0.07 - 0.004)
+			s.quad(Vector3(-0.26, sill - 0.01, z), Vector3(0.26, sill - 0.01, z), Vector3(0.26, sill + 0.1, z),
+					Vector3(-0.26, sill + 0.1, z), fin(PLATE), Vector3(0, 0, e))
 	var nose := s.edge_face(lower, lw, 1)
-	s.pane(nose, 0.32, 0.68, 0.15, 0.75, fin(GRILLE))
+	var smooth_nose: bool = p.get("smooth_nose", false)
+	if smooth_nose:
+		s.hide(Vector3(0.0, sill, hl))
+	s.pane(nose, 0.32, 0.68, 0.26 if pilot else 0.15, 0.68 if pilot else 0.75, fin(GRILLE))
+	if smooth_nose:
+		s.show()
 	if lamps:
-		_lamp_pair(s, nose, Vector2(0.05, 0.27), Vector2(0.3, 0.9), true, traffic_lamps)
-		_lamp_pair(s, s.edge_face(lower, lw, 5), Vector2(0.04, 0.25), Vector2(0.08, 0.7), false, traffic_lamps)
+		var back := s.edge_face(lower, lw, 5)
+		var head_finish := fin(HEADLIGHT, HEAD_LAMP if powered_lamps else FIXED, ROAD_LAMP_FACE if traffic_lamps else 0.0)
+		var tail_finish := fin(TAIL, TAIL_LAMP if powered_lamps else FIXED, ROAD_LAMP_FACE if traffic_lamps else 0.0)
+		var lip := 0.14 if traffic_lamps else 0.0
+		if pilot:
+			# The outer tip rises towards the swept corner, with a darker slot between lamps.
+			_lamp_pair(s, nose, Vector2(0.045, 0.32), Vector2(0.27, 0.40),
+					Vector2(0.31, 0.68), Vector2(0.055, 0.91), head_finish, 0.012, lip)
+			var inner := 0.23 if p.has("quarter_glass") else 0.34
+			var low := 0.13 if p.has("quarter_glass") else 0.30
+			_lamp_pair(s, back, Vector2(0.045, 0.06), Vector2(inner, 0.13),
+					Vector2(inner - 0.025, low + 0.22), Vector2(0.065, 0.55), tail_finish, 0.012, lip)
+		else:
+			s.pane(nose, 0.05, 0.27, 0.3, 0.9, head_finish, 0.012, lip)
+			s.pane(nose, 0.73, 0.95, 0.3, 0.9, head_finish, 0.012, lip)
+			var thin: bool = p.get("thin_tails", false)
+			s.pane(back, 0.04, 0.34 if thin else 0.25, 0.35 if thin else 0.08, 0.50 if thin else 0.7, tail_finish, 0.012, lip)
+			s.pane(back, 0.66 if thin else 0.75, 0.96, 0.35 if thin else 0.08, 0.50 if thin else 0.7, tail_finish, 0.012, lip)
 	# Wheels in their arches.
 	var r: float = p["r"]
 	var sides: int = p["sides"]
@@ -855,7 +1005,10 @@ static func _vehicle(s: Shape, p: Dictionary, paint: Array, roof: Array = [], gl
 	for z: float in [p["axle_f"], p["axle_r"]]:
 		for sgn: float in [-1.0, 1.0]:
 			s.arch(sgn * (W + 0.006), sgn, z, wc, r + 0.07, sill, fin(WELL))
-			s.wheel(Vector3(sgn * (W + 0.02 - tyre_w * 0.5), wc, z), r, tyre_w, sides, sgn, fin(TYRE), fin(HUB))
+			s.wheel(Vector3(sgn * (W + 0.02 - tyre_w * 0.5), wc, z), r, tyre_w, sides, sgn,
+					fin(TYRE), fin(HUB), wheel_slots, false, p.get("hub_scale", 0.55))
+	if not roof_rails:
+		return
 	# Roof rails (estates and SUVs).
 	s.keep_if(p["rails"], mid_house)
 	var rail_len: float = p["roof_z1"] - p["roof_z0"] - 0.3
@@ -865,9 +1018,108 @@ static func _vehicle(s: Shape, p: Dictionary, paint: Array, roof: Array = [], gl
 	s.show()
 
 
+## Split the lower sides at nose and tail shoulders. The door and both arches sit on
+## the full-width middle section, while each end tapers in its own plane.
+static func _road_lower_sides(s: Shape, lower: PackedVector2Array, lw: PackedFloat32Array,
+		paint: Array, pilot: bool, bumper: Array = []) -> void:
+	for sgn: float in [-1.0, 1.0]:
+		var side := PackedVector3Array()
+		for i in lower.size():
+			side.append(Vector3(sgn * lw[i], lower[i].y, lower[i].x))
+		var out := Vector3(sgn, 0.0, 0.0)
+		if not pilot:
+			for i in range(1, side.size() - 1):
+				s.tri(side[0], side[i], side[i + 1], paint, out)
+			# Reserve the two section triangles while keeping the stock side outline.
+			s.quad(side[0], side[0], side[0], side[0], paint, out)
+			continue
+		var front_sill := Vector3(side[2].x, side[0].y, side[2].z)
+		var rear_sill := Vector3(side[5].x, side[7].y, side[5].z)
+		var corner := paint if bumper.is_empty() else bumper
+		s.tri(side[0], side[1], side[2], corner, out)
+		s.tri(side[0], side[2], front_sill, paint, out)
+		for i in range(2, 5):
+			s.tri(front_sill, side[i], side[i + 1], paint, out)
+		s.tri(front_sill, side[5], rear_sill, paint, out)
+		s.tri(rear_sill, side[5], side[6], paint, out)
+		s.tri(rear_sill, side[6], side[7], corner, out)
+
+
+static func _lamp_pair(s: Shape, face: Array, a: Vector2, b: Vector2, c: Vector2, d: Vector2,
+		finish: Array, lift := 0.012, lamp_lip := 0.0) -> void:
+	s.pane_quad(face, a, b, c, d, finish, lift, lamp_lip)
+	var flip := Vector2(-1.0, 1.0)
+	s.pane_quad(face, b * flip + Vector2.RIGHT, a * flip + Vector2.RIGHT,
+			d * flip + Vector2.RIGHT, c * flip + Vector2.RIGHT, finish, lift, lamp_lip)
+
+
+static func _bumper_plates(s: Shape, lower: PackedVector2Array, widths: PackedFloat32Array, strips: bool) -> void:
+	for edge: int in [0, 6]:
+		var face := s.edge_face(lower, widths, edge)
+		var base := lower[0].y + 0.035
+		var v0 := inverse_lerp(lower[edge].y, lower[edge + 1].y, base)
+		var v1 := inverse_lerp(lower[edge].y, lower[edge + 1].y, base + 0.10)
+		var width0 := 2.0 * lerpf(widths[edge], widths[edge + 1], v0)
+		var width1 := 2.0 * lerpf(widths[edge], widths[edge + 1], v1)
+		var left := Vector2(0.5 - 0.26 / width0, v0)
+		var right := Vector2(0.5 + 0.26 / width0, v0)
+		var top_right := Vector2(0.5 + 0.26 / width1, v1)
+		var top_left := Vector2(0.5 - 0.26 / width1, v1)
+		s.pane_quad(face, left, right, top_right, top_left, fin(PLATE), 0.006)
+		if strips:
+			var start := left if edge == 6 else right
+			var top := top_left if edge == 6 else top_right
+			var across := 0.075 if edge == 6 else -0.075
+			s.pane_quad(face, start, start + Vector2(across / width0, 0.0),
+					top + Vector2(across / width1, 0.0), top, fin(L_BLUE), 0.008)
+
+
+## Moving POLICE uses the stock shell builder. The additional parts collapse on
+## siblings, and all four bodies share the same wheel slots at each detail.
+static func _road_vehicle(s: Shape, p: Dictionary, rich: bool, roof_rails := true) -> void:
+	var pilot: bool = p.get("road_pilot", false)
+	if rich:
+		p["sides"] = 8
+	_traffic_vehicle(s, p, fin(Color.WHITE, PAINT), CAR_SIGNAL_SIZE, false, false, 8 if rich else 6, roof_rails)
+	var W: float = p["W"]
+	var sill: float = p["sill"]
+	var anchor := Vector3(0.0, sill, 0.0)
+	s.keep_if(pilot, anchor)
+	for e: float in [-1.0, 1.0]:
+		var x := -0.26 * e
+		var z: float = e * (p["L"] * 0.5 + 0.076)
+		s.quad(Vector3(x, sill - 0.01, z), Vector3(x + 0.075 * e, sill - 0.01, z),
+				Vector3(x + 0.075 * e, sill + 0.1, z), Vector3(x, sill + 0.1, z),
+				fin(L_BLUE), Vector3(0.0, 0.0, e))
+	if rich:
+		var lower := _lower(p)
+		var lw := _body_widths(lower, p)
+		# A cool upper DRL, about 8 cm high at the outboard end, set off the warm headlamp.
+		_lamp_pair(s, s.edge_face(lower, lw, 1), Vector2(0.035, 0.60), Vector2(0.29, 0.43),
+				Vector2(0.315, 0.70), Vector2(0.05, 0.98), fin(Color("#e0edff"), HEAD_LAMP), 0.017)
+		var tail_inner := 0.225 if p.has("quarter_glass") else 0.34
+		_lamp_pair(s, s.edge_face(lower, lw, 5), Vector2(0.06, 0.62), Vector2(tail_inner, 0.61),
+				Vector2(tail_inner - 0.035, 0.80), Vector2(0.085, 0.86), fin(Color("#e34c42"), TAIL_LAMP))
+		var r: float = p["r"]
+		for z: float in [p["axle_f"], p["axle_r"]]:
+			for sgn: float in [-1.0, 1.0]:
+				s.arch(sgn * (W + 0.004), sgn, z, r * cos(PI / 8.0), r + 0.105, sill, fin(Color("#262a30")))
+		for sgn: float in [-1.0, 1.0]:
+			var foot := Vector3(sgn * (W - 0.09), p["cowl_y"] + 0.015, p["cowl_z"] + 0.08)
+			var tip := foot + Vector3(sgn * 0.22, 0.055, 0.075)
+			var rear := foot + Vector3(sgn * 0.03, 0.055, 0.18)
+			var crown := foot + Vector3(sgn * 0.11, 0.13, 0.09)
+			s.tri(foot, tip, crown, fin(Color("#30343b")), Vector3.FORWARD)
+			s.tri(tip, rear, crown, fin(Color("#30343b")), Vector3.BACK)
+			s.tri(rear, foot, crown, fin(Color("#30343b")), Vector3.UP)
+		s.keep_if(pilot and not p.has("quarter_glass"), anchor)
+		s.pane(s.edge_face(lower, lw, 5), 0.35, 0.65, 0.015, 0.17, fin(Color("#aeb4bf"), PAINT))
+	s.show()
+
+
 ## Keep the existing lenses and give traffic an upper face for the orthographic camera.
-static func _lamp_pair(s: Shape, face: Array, u: Vector2, v: Vector2, head: bool, traffic_lamps: bool) -> void:
-	var lens := fin(HEADLIGHT if head else TAIL, HEAD_LAMP if head else TAIL_LAMP, float(traffic_lamps))
+static func _rect_lamp_pair(s: Shape, face: Array, u: Vector2, v: Vector2, head: bool, traffic_lamps: bool) -> void:
+	var lens := fin(HEADLIGHT if head else TAIL, HEAD_LAMP if head else TAIL_LAMP, ROAD_LAMP_FACE if traffic_lamps else 0.0)
 	var lip := 0.14 if traffic_lamps else 0.0
 	s.pane(face, u.x, u.y, v.x, v.y, lens, 0.012, lip)
 	s.pane(face, 1.0 - u.y, 1.0 - u.x, v.x, v.y, lens, 0.012, lip)
@@ -889,6 +1141,8 @@ static func _indicator_pair(s: Shape, half_width: float, y: float, z: float, siz
 		var down := Vector3.DOWN * size.y
 		s.quad(a, b, b + down, a + down, rim, Vector3(0.0, 0.0, end))
 		s.quad(a, a + down, a + back + down, a + back, rim, Vector3(side, 0.0, 0.0))
+		if van:
+			s.quad(a + down, b + down, b + back + down, a + back + down, rim, Vector3.DOWN)
 		var centre := (a + b + back) * 0.5
 		var corners := [a, a + back, b + back, b]
 		for i in 4:
@@ -896,75 +1150,254 @@ static func _indicator_pair(s: Shape, half_width: float, y: float, z: float, siz
 			s.col[s.col.size() - 3] = HAZARD  # tri() keeps its first vertex when it flips winding
 
 
+## Mount a signal to the outside edge of its own raked lamp face.
+static func _face_indicators(s: Shape, face: Array, size: Vector3, front: bool, van: bool) -> void:
+	var top: Vector3 = face[2] if face[2].y > face[1].y else face[1]
+	var bottom: Vector3 = face[1] if face[2].y > face[1].y else face[2]
+	var edge := top.lerp(bottom, minf(1.0, size.y / (top.y - bottom.y)))
+	var end := -1.0 if front else 1.0
+	_indicator_pair(s, maxf(top.x, edge.x) + 0.021, top.y + 0.02, edge.z + end * 0.024, size, front, van)
+
+
 static func _traffic_vehicle(s: Shape, p: Dictionary, paint: Array, size: Vector3,
-		van := false, tow := false) -> void:
-	_vehicle(s, p, paint, [], [], true, true)
-	var half_width: float = p["W"] + 0.021
-	var half_length: float = p["L"] * 0.5
-	var nose: float = p["nose"]
-	var tail: float = p["tail_y"]
-	# Follow the nose and tail rake so the end faces stay outside the shell.
-	var front_z: float = -half_length + p["nose_in"] * (1.0 - minf(1.0, size.y / (nose - p["bump_f"]))) - 0.024
-	_indicator_pair(s, half_width, nose + 0.02, front_z, size, true, van)
+		van := false, tow := false, wheel_slots := 0, roof_rails := true) -> void:
+	_vehicle(s, p, paint, [], [], true, wheel_slots, roof_rails, true, true)
+	var lower := _lower(p)
+	var lw := _body_widths(lower, p)
+	_face_indicators(s, s.edge_face(lower, lw, 1), size, true, van)
 	if tow:
-		_indicator_pair(s, 1.142, TOW_LOAD_AT.y + 0.09, half_length + 0.15, size, false, van)
+		_indicator_pair(s, 1.142, TOW_LOAD_AT.y + 0.09, p["L"] * 0.5 + 0.15, size, false, van)
 	else:
-		var rear_z: float = half_length - p["tail_in"] * (1.0 - minf(1.0, size.y / (tail - p["bump_r"]))) + 0.024
-		_indicator_pair(s, half_width, tail + 0.02, rear_z, size, false, van)
+		_face_indicators(s, s.edge_face(lower, lw, 5), size, false, van)
 
 
 ## Loop 2c: traffic.gd's mesh for a kind (0 cars, 1 taxis, 2 vans, 3 the bus): a family of the
 ## shapes in TRAFFIC[kind], in that order.
-static func traffic_mesh(kind: int) -> ArrayMesh:
-	var paint := fin(Color.WHITE, PAINT)
+static func traffic_mesh(kind: int, rich: bool = rich_road) -> ArrayMesh:
 	match kind:
 		0:
-			var shapes: Array = []
-			for n: String in ["hatch", "saloon", "estate", "suv"]:
-				var s := Shape.new()
-				var p := spec(n)
-				_traffic_vehicle(s, p, paint, CAR_SIGNAL_SIZE)
-				_dress(s, p)
-				shapes.append(s)
-			return family(shapes)
+			if _car_bodies.has(rich):
+				return _car_bodies[rich]
+			var mesh := family(_road_cars(rich))
+			_car_bodies[rich] = mesh
+			return mesh
 		1:
-			return family([_taxi(TAXI_CITY), _taxi(TAXI_APP), _taxi(TAXI_SUPERCAR), _taxi(TAXI_PASAT)])
+			if not _taxi_bodies.has(rich):
+				var shapes: Array = []
+				for shape in TRAFFIC[1].size():
+					shapes.append(_taxi(shape, false, rich))
+				_taxi_bodies[rich] = family(shapes)
+			return _taxi_bodies[rich]
 		2:
-			return family([_van(VAN_PANEL), _van(VAN_BOX), _van(VAN_TOW), _van(VAN_TOW_LOADED)])
-	return bus_mesh()
+			if not _van_bodies.has(rich):
+				_van_bodies[rich] = family([_van(VAN_PANEL, rich), _van(VAN_BOX, rich),
+						_van(VAN_TOW, rich), _van(VAN_TOW_LOADED, rich)])
+			return _van_bodies[rich]
+	return bus_mesh(rich)
+
+
+static func _road_cars(rich: bool) -> Array:
+	var shapes: Array = []
+	for chassis in TRAFFIC[0].size():
+		var s := Shape.new()
+		var p := spec(TRAFFIC[0][chassis]["name"])
+		if chassis == 1:
+			p.merge({"road_pilot": true, "nose": 0.74, "nose_in": 0.41,
+					"cowl_z": -0.99, "cowl_y": 0.95, "belt_z": 1.27, "belt_y": 0.95,
+					"tail_y": 0.95, "tail_in": 0.17, "roof_y": 1.39,
+					"roof_z0": -0.19, "roof_z1": 0.61, "gw1": 0.65,
+					"rw_v": Vector2(0.17, 0.90), "sp_v": Vector2(0.15, 0.89),
+					"rear_side": Vector2(0.87, 0.74)}, true)
+		elif chassis == 3:
+			p["gw1"] = 0.71
+		_road_car(s, p, chassis, rich)
+		shapes.append(s)
+	return shapes
+
+
+## Front foot, roof start/end and height, rear foot, front/rear roof half-width, pillar.
+const ROAD_CABINS := [
+	[[-1.36, -0.77, 1.27, 1.53, 1.53, 0.76, 0.77, 0.43],
+		[-1.02, -0.26, 0.99, 1.49, 1.78, 0.68, 0.48, 0.57]],
+	[[-1.05, -0.27, 0.89, 1.43, 2.11, 0.65, 0.58, 0.49],
+		[-0.66, -0.23, 1.04, 1.45, 1.19, 0.76, 0.76, 0.55]],
+	[[-1.15, -0.61, 2.08, 1.55, 2.22, 0.79, 0.80, 0.42],
+		[-1.06, -0.43, 0.42, 1.53, 0.50, 0.73, 0.73, 0.53]],
+	[[-1.01, -0.26, 0.58, 1.61, 2.10, 0.72, 0.54, 0.57],
+		[-1.34, -0.89, 1.99, 1.77, 2.13, 0.83, 0.83, 0.34]],
+]
+
+
+static func _car_finish(colour: Color, part: float, group: int, role := 0) -> Array:
+	return fin(colour, part, -float(16 + group * 4 + role))
+
+
+static func _road_car(s: Shape, p: Dictionary, chassis: int, rich: bool) -> void:
+	var paint := _car_finish(Color.WHITE, PAINT, 0)
+	var trim := _car_finish(TRIM, FIXED, 0, 2)
+	var lower := _lower(p)
+	var deck_y := lower[3].y
+	# The three cabins land on a common deck. Keep A's original front and rear feet.
+	lower[3].x = minf(lower[3].x, minf(ROAD_CABINS[chassis][0][0], ROAD_CABINS[chassis][1][0]))
+	lower[4].x = maxf(lower[4].x, maxf(ROAD_CABINS[chassis][0][4], ROAD_CABINS[chassis][1][4]))
+	lower[4].y = deck_y
+	lower[5].y = deck_y
+	lower[7].x = lower[6].x - 0.025
+	var lw := _body_widths(lower, p)
+	if chassis != 1:
+		lw[0] -= 0.13
+		lw[1] -= 0.15
+		lw[6] -= 0.09
+		lw[7] -= 0.08
+	s.loft(lower, lw, [trim, paint, paint, paint, paint, paint, trim, null], [])
+	_road_lower_sides(s, lower, lw, paint, true, trim)
+	_bumper_plates(s, lower, lw, rich)
+	var nose := s.edge_face(lower, lw, 1)
+	var tail := s.edge_face(lower, lw, 5)
+	s.pane(nose, 0.32, 0.68, 0.24, 0.71, fin(GRILLE))
+	_lamp_pair(s, nose, Vector2(0.045, 0.32), Vector2(0.27, 0.40),
+			Vector2(0.31, 0.68), Vector2(0.055, 0.91), fin(HEADLIGHT, HEAD_LAMP, ROAD_LAMP_FACE), 0.012, 0.14)
+	_lamp_pair(s, tail, Vector2(0.045, 0.13), Vector2(0.34, 0.25),
+			Vector2(0.315, 0.65), Vector2(0.065, 0.57), fin(TAIL, TAIL_LAMP, ROAD_LAMP_FACE), 0.012, 0.14)
+	_face_indicators(s, nose, CAR_SIGNAL_SIZE, true, false)
+	_face_indicators(s, tail, CAR_SIGNAL_SIZE, false, false)
+	if rich:
+		_lamp_pair(s, nose, Vector2(0.035, 0.60), Vector2(0.29, 0.43),
+				Vector2(0.315, 0.70), Vector2(0.05, 0.98), fin(Color("#e0edff"), HEAD_LAMP), 0.017)
+		_lamp_pair(s, tail, Vector2(0.06, 0.63), Vector2(0.34, 0.64),
+				Vector2(0.305, 0.83), Vector2(0.085, 0.90), fin(Color("#e34c42"), TAIL_LAMP))
+		s.keep_if(chassis == 1, Vector3(0.0, deck_y, lower[5].x))
+		s.pane(tail, 0.35, 0.65, 0.015, 0.17, _car_finish(Color("#aeb4bf"), PAINT, 1))
+		s.show()
+	var sides := 8 if rich else 6
+	var r: float = p["r"]
+	var W: float = p["W"]
+	var wc := r * cos(PI / sides)
+	var hub := _car_finish(HUB, FIXED, 0, 3)
+	for z: float in [p["axle_f"], p["axle_r"]]:
+		for side: float in [-1.0, 1.0]:
+			if rich:
+				s.arch(side * (W + 0.004), side, z, wc, r + 0.105, p["sill"], trim)
+			s.arch(side * (W + 0.006), side, z, wc, r + 0.07, p["sill"], fin(WELL), 4 if rich else 3)
+			s.wheel(Vector3(side * (W - 0.10), wc, z), r, 0.24, sides, side, fin(TYRE), hub, 0, not rich)
+	_road_cabin(s, p, [p["cowl_z"], p["roof_z0"], p["roof_z1"], p["roof_y"], p["belt_z"],
+			p["gw1"], p["gw1"], p["bp"]], 1, true)
+	for cabin in 2:
+		var broad_rear := cabin == 0 and chassis in [1, 3] or cabin == 1 and chassis == 0
+		_road_cabin(s, p, ROAD_CABINS[chassis][cabin], cabin + 2, rich, broad_rear)
+	var roof_y: float = p["roof_y"]
+	var deck := Vector3(0.0, deck_y, 0.0)
+	s.keep_if(p["rails"], deck)
+	for side: float in [-1.0, 1.0]:
+		var x: float = side * (p["gw1"] - 0.12)
+		var rails := _car_finish(TRIM, FIXED, 1, 2)
+		var front: float = p["roof_z0"] + 0.18
+		var rear: float = p["roof_z1"] - 0.12
+		s.quad(Vector3(x - side * 0.075, roof_y, front), Vector3(x + side * 0.075, roof_y + 0.065, front),
+				Vector3(x + side * 0.075, roof_y + 0.065, rear), Vector3(x - side * 0.075, roof_y, rear), rails, Vector3.UP)
+	s.keep_if(chassis == 2, deck)
+	s.quad(Vector3(-0.67, deck_y + 0.012, 0.5), Vector3(0.67, deck_y + 0.012, 0.5),
+			Vector3(0.63, deck_y + 0.012, 2.12), Vector3(-0.63, deck_y + 0.012, 2.12),
+			_car_finish(Color("#51545a"), FIXED, 3), Vector3.UP)
+	s.show()
+	if rich:
+		for side: float in [-1.0, 1.0]:
+			var foot := Vector3(side * (W - 0.09), deck_y + 0.015, p["cowl_z"] + 0.08)
+			var tip := foot + Vector3(side * 0.22, 0.055, 0.075)
+			var rear := foot + Vector3(side * 0.03, 0.055, 0.18)
+			var crown := foot + Vector3(side * 0.11, 0.13, 0.09)
+			var mirror := _car_finish(Color("#30343b"), FIXED, 1, 2)
+			s.tri(foot, tip, crown, mirror, Vector3.FORWARD)
+			s.tri(tip, rear, crown, mirror, Vector3.BACK)
+			s.tri(rear, foot, crown, mirror, Vector3.UP)
+	_dress(s, p, lower[2], lower[3])
+
+
+static func _road_cabin(s: Shape, p: Dictionary, profile: Array, group: int, framed: bool, broad_rear := false) -> void:
+	var y: float = p["cowl_y"]
+	var house := PackedVector2Array([Vector2(profile[0], y), Vector2(profile[1], profile[3]),
+			Vector2(profile[2], profile[3]), Vector2(profile[4], y)])
+	var hw := PackedFloat32Array([p["gw0"], profile[5], profile[6], p["gw0"]])
+	var paint := _car_finish(Color.WHITE, PAINT, group)
+	var roof := _car_finish(Color.WHITE, PAINT, group, 1)
+	var glass := _car_finish(GLASS, FIXED, group)
+	var shell := paint if framed else glass
+	s.loft(house, hw, [shell, roof, shell, null], shell)
+	var pillar: float = profile[7]
+	if framed:
+		var ws: Vector2 = p["ws_v"] if group == 1 else Vector2(0.1, 0.91)
+		var rw: Vector2 = p["rw_v"] if group == 1 else Vector2(0.1, 0.88)
+		var rear_margin := 0.035 if broad_rear else 0.08
+		if broad_rear:
+			rw.x = 0.025
+		s.pane(s.edge_face(house, hw, 0), 0.06, 0.94, ws.x, ws.y, glass)
+		s.pane(s.edge_face(house, hw, 2), rear_margin, 1.0 - rear_margin, 1.0 - rw.y, 1.0 - rw.x, glass)
+	for side: float in [-1.0, 1.0]:
+		var face := s.side_face(house, hw, side)
+		if framed:
+			var sp: Vector2 = p["sp_v"] if group == 1 else Vector2(0.11, 0.91)
+			var rear: Vector2 = p.get("rear_side", Vector2(0.92, 0.92)) if group == 1 else Vector2(0.93, 0.89)
+			s.pane(face, 0.06, pillar - 0.035, sp.x, sp.y, glass)
+			s.pane_quad(face, Vector2(pillar + 0.035, sp.x), Vector2(rear.x, sp.x),
+					Vector2(rear.y, sp.y), Vector2(pillar + 0.035, sp.y), glass)
+		else:
+			s.pane(face, pillar - 0.035, pillar + 0.035, 0.0, 1.0, paint)
 
 
 ## Road life (2026-11-26): a traffic car's two dressings, in every CAR shape (the family's parts
 ## match), shown by actor.gdshader only in their mode: the Elka's roof box (a blue box, a white L
 ## on its front and back) and a wedding car's white ribbons from the mirrors to the bonnet's nose,
 ## a bouquet on the nose and a bow on each mirror.
-static func _dress(s: Shape, p: Dictionary) -> void:
+static func _dress(s: Shape, p: Dictionary, bonnet: Vector2, deck: Vector2) -> void:
 	var L: float = p["L"]
 	var W: float = p["W"]
 	var roof_y: float = p["roof_y"]
 	var rz := (float(p["roof_z0"]) + float(p["roof_z1"])) * 0.5
 	var blue := fin(L_BLUE, DRESS_L)
 	var white := fin(Color("#f4f4f0"), DRESS_L)
-	s.box(Vector3(0.0, roof_y + 0.17, rz), Vector3(0.62, 0.32, 0.42), blue)
+	s.box(Vector3(0.0, roof_y + 0.16, rz), Vector3(0.62, 0.32, 0.42), blue)
 	for e: float in [-1.0, 1.0]:
 		var z := rz + e * 0.215
 		# Looking at that face, the viewer's right is +x * e: the stem on the left, the foot to the right.
-		s.box(Vector3(-e * 0.06, roof_y + 0.18, z), Vector3(0.07, 0.24, 0.012), white)
-		s.box(Vector3(e * 0.01, roof_y + 0.095, z), Vector3(0.21, 0.07, 0.012), white)
+		var out := Vector3(0.0, 0.0, e)
+		s.quad(Vector3(-e * 0.095, roof_y + 0.13, z), Vector3(-e * 0.025, roof_y + 0.13, z),
+				Vector3(-e * 0.025, roof_y + 0.3, z), Vector3(-e * 0.095, roof_y + 0.3, z), white, out)
+		s.quad(Vector3(-e * 0.095, roof_y + 0.06, z), Vector3(e * 0.115, roof_y + 0.06, z),
+				Vector3(e * 0.115, roof_y + 0.13, z), Vector3(-e * 0.095, roof_y + 0.13, z), white, out)
 	var rib := fin(Color("#f8f8f4"), DRESS_WEDDING)
-	var nose_y: float = p["nose"] + 0.03
-	var nose_z := -L * 0.5 + 0.32
+	var pilot: bool = p.get("road_pilot", false)
+	var nose_z := bonnet.x + 0.17 if pilot else -L * 0.5 + 0.32
 	var cowl_z: float = p["cowl_z"]
 	var cowl_y: float = p["cowl_y"] + 0.03
+	var bonnet_y := func(z: float) -> float:
+		return lerpf(bonnet.y, deck.y, clampf(inverse_lerp(bonnet.x, deck.x, z), 0.0, 1.0)) + 0.018
+	var nose_y: float = bonnet_y.call(nose_z)
 	for sgn: float in [-1.0, 1.0]:
-		var a := Vector3(sgn * (W - 0.06), cowl_y, cowl_z + 0.05)
+		var bow := Vector3(sgn * (W + 0.035), cowl_y + 0.045, cowl_z + 0.11)
+		var a := Vector3(sgn * (W - 0.02), cowl_y, maxf(cowl_z + 0.05, deck.x + 0.11))
 		var b := Vector3(sgn * 0.05, nose_y, nose_z)
 		var side := Vector3(0.0, 0.0, 0.09)
-		s.quad(a - side, a + side, b + side, b - side, rib, Vector3.UP)
-		s.box(Vector3(sgn * (W + 0.06), cowl_y + 0.03, cowl_z + 0.12), Vector3(0.14, 0.16, 0.1), rib)
+		var corners := PackedVector3Array([a - side, a + side, b + side, b - side])
+		for i in corners.size():
+			corners[i].y = bonnet_y.call(corners[i].z)
+		var split0 := corners[0].lerp(corners[3], inverse_lerp(corners[0].z, corners[3].z, deck.x))
+		var split1 := corners[1].lerp(corners[2], inverse_lerp(corners[1].z, corners[2].z, deck.x))
+		split0.y = deck.y + 0.018
+		split1.y = split0.y
+		s.quad(corners[0], corners[1], split1, split0, rib, Vector3.UP)
+		s.quad(split0, split1, corners[2], corners[3], rib, Vector3.UP)
+		var bow_white := fin(Color("#f0eee8"), DRESS_WEDDING)
+		var span := Vector3(0.09, 0.0, 0.0)
+		var rise := Vector3(0.0, 0.08, 0.03)
+		s.tri(bow, bow - span - rise, bow - span + rise, bow_white, Vector3.FORWARD)
+		s.tri(bow, bow + span + rise, bow + span - rise, bow_white, Vector3.FORWARD)
 	s.box(Vector3(0.0, nose_y + 0.07, nose_z), Vector3(0.38, 0.16, 0.28), fin(Color("#ffffff"), DRESS_WEDDING))
-	s.box(Vector3(-0.08, nose_y + 0.17, nose_z - 0.03), Vector3(0.12, 0.08, 0.12), fin(Color("#f29bb8"), DRESS_WEDDING))
-	s.box(Vector3(0.09, nose_y + 0.17, nose_z + 0.04), Vector3(0.12, 0.08, 0.12), fin(Color("#f29bb8"), DRESS_WEDDING))
+	for x: float in [-0.09, 0.09]:
+		var c := Vector3(x, nose_y + 0.16, nose_z + x * 0.33)
+		var u := Vector3(0.08, 0.0, 0.0)
+		var v := Vector3(0.0, 0.0, 0.075)
+		var pink := fin(Color("#f29bb8"), DRESS_WEDDING)
+		s.quad(c - u - v, c + u - v, c + u + v, c - u + v, pink, Vector3.UP)
 
 
 ## The city taxi (an invented livery: a white hybrid liftback with a yellow band of dark squares along
@@ -982,10 +1415,21 @@ const TAXI_CITY := 0
 const TAXI_APP := 1
 const TAXI_SUPERCAR := 2
 const TAXI_PASAT := 3
-static func _taxi(which: int, parked := false) -> Shape:
+static func _taxi(which: int, parked := false, rich := false) -> Shape:
 	var s := Shape.new()
 	var city := which == TAXI_CITY
 	var p := spec(["liftback", "crossover", "supercar", "estate"][which])
+	p["integrated_bumpers"] = not parked
+	if rich and not parked:
+		p["sides"] = 8
+	if which == TAXI_APP:
+		p["smooth_nose"] = true
+	elif which == TAXI_SUPERCAR:
+		p.merge({"gw1": 0.56, "belt_z": 1.19, "tail_y": 0.84, "thin_tails": true,
+				"front_inset": 0.18, "rear_inset": 0.10}, true)
+	elif which == TAXI_PASAT:
+		p.merge({"sill": 0.21, "gw1": 0.75, "hub_scale": 0.76, "r": 0.32,
+				"belt_z": 2.00, "tail_in": 0.11}, true)
 	var paint := fin(Color.WHITE, PAINT)
 	if parked:
 		_vehicle(s, p, paint)
@@ -998,7 +1442,6 @@ static func _taxi(which: int, parked := false) -> Shape:
 	var roof_y: float = p["roof_y"]
 	var mid := Vector3(0.0, roof_y - 0.2, (p["roof_z0"] + p["roof_z1"]) * 0.5)
 	var W: float = p["W"]
-	var L: float = p["L"]
 	var yellow := Color("#f3c72b")
 	s.keep_if(city, mid)
 	s.box(mid + Vector3(0.0, 0.31, -0.05), Vector3(0.72, 0.2, 0.3), fin(yellow, LIT_SIGN))
@@ -1027,36 +1470,130 @@ static func _taxi(which: int, parked := false) -> Shape:
 		for k in 5:
 			var zc := phone.z - 0.1 + k * 0.05
 			s.side_rect(x + sgn * 0.004, sgn, phone.y - 0.15, phone.y - 0.11, zc - 0.016, zc + 0.016, fin(Color("#1f1f22")))
-	# The supercar's kit (the rest of the body is spec("supercar")): carbon in TRIM's dark.
-	var tail := Vector3(0.0, float(p["tail_y"]), L * 0.5)
+	var tail := Vector3(0.0, p["tail_y"], p["L"] * 0.5)
 	s.keep_if(which == TAXI_SUPERCAR, tail)
-	var carbon := fin(Color("#1c1d20"))
-	var tail_y: float = p["tail_y"]
-	var sill: float = p["sill"]
-	for sgn: float in [-1.0, 1.0]:
-		s.box(Vector3(sgn * 0.52, tail_y + 0.12, L * 0.5 - 0.42), Vector3(0.05, 0.26, 0.14), carbon)
-	s.box(Vector3(0.0, tail_y + 0.27, L * 0.5 - 0.4), Vector3(W * 2.0 - 0.06, 0.05, 0.36), carbon)
-	for sgn: float in [-1.0, 1.0]:
-		s.box(Vector3(sgn * (W - 0.03), tail_y + 0.2, L * 0.5 - 0.4), Vector3(0.03, 0.2, 0.42), carbon)
-	for x: float in [-0.38, -0.22, 0.22, 0.38]:
-		s.box(Vector3(x, sill + 0.06, L * 0.5 + 0.02), Vector3(0.12, 0.1, 0.12), fin(Color("#7d8086")))
-		s.quad(Vector3(x - 0.04, sill + 0.025, L * 0.5 + 0.085), Vector3(x + 0.04, sill + 0.025, L * 0.5 + 0.085),
-				Vector3(x + 0.04, sill + 0.095, L * 0.5 + 0.085), Vector3(x - 0.04, sill + 0.095, L * 0.5 + 0.085),
-				fin(WELL), Vector3(0, 0, 1))
-	for sgn: float in [-1.0, 1.0]:
-		s.side_rect(sgn * (W + 0.012), sgn, sill + 0.24, sill + 0.5, 0.45, 0.95, fin(GRILLE))
-	s.box(Vector3(0.0, sill - 0.04, -L * 0.5 + 0.12), Vector3(W * 2.0 + 0.02, 0.04, 0.3), carbon)
-	# The Pasatini's kit: sun strip, boot-lip spoiler, twin chrome tips.
+	_taxi_wedge(s, p)
 	s.keep_if(which == TAXI_PASAT, tail)
-	var dark := fin(Color("#141518"))
-	var roof_z0: float = p["roof_z0"]
-	var roof_z1: float = p["roof_z1"]
-	s.box(Vector3(0.0, roof_y - 0.06, roof_z0 - 0.06), Vector3(float(p["gw1"]) * 2.0 - 0.04, 0.1, 0.16), dark)
-	s.box(Vector3(0.0, roof_y + 0.03, roof_z1 + 0.04), Vector3(float(p["gw1"]) * 2.0, 0.05, 0.22), dark)
-	for x: float in [-0.5, -0.36]:
-		s.box(Vector3(x, sill + 0.06, L * 0.5 + 0.03), Vector3(0.1, 0.09, 0.14), fin(Color("#c9ccd1")))
+	_taxi_wagon(s, p)
 	s.show()
+	if rich:
+		_taxi_rich(s, p)
 	return s
+
+
+static func _taxi_wedge(s: Shape, p: Dictionary) -> void:
+	var carbon := fin(Color("#1c1d20"))
+	var z: float = p["L"] * 0.5
+	var w: float = p["W"]
+	var sill: float = p["sill"]
+	var wing_z := z - 0.42
+	var wing_y: float = p["tail_y"] + 0.24
+	var lower := _lower(p)
+	var widths := _body_widths(lower, p)
+	var rear_bumper := s.edge_face(lower, widths, 6)
+	for side: float in [-1.0, 1.0]:
+		s.box(Vector3(side * 0.51, wing_y - 0.125, wing_z), Vector3(0.07, 0.25, 0.18), carbon)
+		for face: float in [-1.0, 1.0]:
+			s.side_rect(side * (w - 0.035) + face * 0.008, face, wing_y - 0.05, wing_y + 0.10,
+					wing_z - 0.23, wing_z + 0.24, carbon)
+	s.box(Vector3(0.0, wing_y + 0.025, wing_z), Vector3(w * 2.0 - 0.07, 0.05, 0.37), carbon)
+	s.quad(Vector3(-w + 0.04, wing_y + 0.053, wing_z - 0.18), Vector3(w - 0.04, wing_y + 0.053, wing_z - 0.18),
+			Vector3(w - 0.04, wing_y + 0.053, wing_z + 0.07), Vector3(-w + 0.04, wing_y + 0.053, wing_z + 0.07),
+			fin(Color("#bfc3c7")), Vector3.UP)
+	for x: float in [-0.60, -0.43, 0.43, 0.60]:
+		_taxi_exhaust(s, rear_bumper, x, 0.65, fin(Color("#7d8086")))
+	for side: float in [-1.0, 1.0]:
+		var inlet := Vector3(side * (w + 0.01), sill + 0.16, 0.27)
+		var top := Vector3(inlet.x, inlet.y + 0.36, 0.97)
+		var base := Vector3(inlet.x, inlet.y + 0.035, 1.02)
+		s.tri(inlet, top, base, fin(WELL), Vector3(side, 0, 0))
+		s.tri(inlet, base, base - Vector3.UP * 0.055, carbon, Vector3(side, 0, 0))
+		var point := Vector3(0.0, sill + 0.015, -z - 0.29)
+		var end := Vector3(side * (w - 0.08), point.y, -z - 0.11)
+		s.quad(point, end, end + Vector3.BACK * 0.24, point + Vector3.BACK * 0.40, carbon, Vector3.UP)
+		s.quad(point, end, end - Vector3.UP * 0.05, point - Vector3.UP * 0.05, carbon, Vector3.FORWARD)
+		var r: float = p["r"]
+		s.arch(side * (w + 0.004), side, p["axle_f"], r * cos(PI / p["sides"]), r + 0.11,
+				sill + 0.13, fin(Color("#363840")))
+	var l := Vector3(-w + 0.10, sill - 0.07, z + 0.13)
+	var right := Vector3(-l.x, l.y, l.z)
+	var join := Vector3(0.0, 0.095, -0.19)
+	s.quad(l, right, right + join, l + join, carbon, Vector3.BACK)
+	for x: float in [-0.58, 0.58]:
+		var foot := Vector3(x, l.y - 0.018, l.z)
+		for side: float in [-1.0, 1.0]:
+			s.tri(foot, foot + Vector3(0.0, 0.045, -0.04), foot + join, carbon, Vector3(side, 0, 0))
+	_lamp_pair(s, s.edge_face(lower, widths, 2), Vector2(0.055, 0.05), Vector2(0.23, 0.12),
+			Vector2(0.30, 0.87), Vector2(0.09, 0.62), carbon)
+	_lamp_pair(s, s.edge_face(lower, widths, 5), Vector2(0.07, 0.55), Vector2(0.35, 0.55),
+			Vector2(0.34, 0.65), Vector2(0.09, 0.65), fin(Color("#d33932"), TAIL_LAMP))
+
+
+static func _taxi_wagon(s: Shape, p: Dictionary) -> void:
+	var w: float = p["W"]
+	var roof_y: float = p["roof_y"]
+	var sill: float = p["sill"]
+	var dark := fin(Color("#141518"))
+	var house := PackedVector2Array([Vector2(p["cowl_z"], p["cowl_y"]),
+			Vector2(p["roof_z0"], roof_y), Vector2(p["roof_z1"], roof_y), Vector2(p["belt_z"], p["belt_y"])])
+	var hw := PackedFloat32Array([p["gw0"], p["gw1"], p["gw1"], p["gw0"]])
+	s.pane(s.edge_face(house, hw, 0), 0.045, 0.955, 0.46, 0.98, dark, 0.019)
+	s.box(Vector3(0.0, roof_y + 0.025, p["roof_z1"] + 0.17), Vector3(p["gw1"] * 2.04, 0.08, 0.53), fin(Color("#383c40")))
+	for side: float in [-1.0, 1.0]:
+		s.side_rect(side * (w + 0.018), side, sill, sill + 0.10, -0.99, 0.98, dark)
+	var lower := _lower(p)
+	var widths := _body_widths(lower, p)
+	var tail := s.edge_face(lower, widths, 5)
+	var lamp := fin(Color("#e35342"), TAIL_LAMP)
+	_lamp_pair(s, tail, Vector2(0.045, 0.01), Vector2(0.36, 0.01), Vector2(0.36, 0.21),
+			Vector2(0.045, 0.21), lamp, 0.020)
+	_lamp_pair(s, s.edge_face(lower, widths, 4), Vector2(0.045, 0.05), Vector2(0.36, 0.22), Vector2(0.36, 0.996),
+			Vector2(0.045, 0.996), lamp)
+	var bumper := s.edge_face(lower, widths, 6)
+	s.pane(bumper, 0.045, 0.34, 0.37, 0.96, dark, 0.007)
+	s.pane(bumper, 0.66, 0.955, 0.37, 0.96, dark, 0.007)
+	for x: float in [-0.56, -0.40]:
+		_taxi_exhaust(s, bumper, x, 0.68, fin(Color("#c9ccd1")))
+
+
+## Flat metal rim with a dark inset, four triangles per pipe.
+static func _taxi_exhaust(s: Shape, bumper: Array, x: float, v: float, rim: Array) -> void:
+	var width: float = bumper[1].x - bumper[0].x
+	var height: float = bumper[0].y - bumper[3].y
+	var u := 0.5 + x / width
+	s.pane(bumper, u - 0.071 / width, u + 0.071 / width, v - 0.051 / height, v + 0.051 / height, rim, 0.013)
+	s.pane(bumper, u - 0.049 / width, u + 0.049 / width, v - 0.030 / height, v + 0.030 / height, fin(WELL), 0.015)
+
+
+static func _taxi_rich(s: Shape, p: Dictionary) -> void:
+	var w: float = p["W"]
+	var sill: float = p["sill"]
+	var r: float = p["r"]
+	var lower := _lower(p)
+	var lw := _body_widths(lower, p)
+	var nose := s.edge_face(lower, lw, 1)
+	var tail := s.edge_face(lower, lw, 5)
+	var trim := fin(Color("#30343b"))
+	var paint := fin(Color("#aeb4bf"), PAINT)
+	_lamp_pair(s, nose, Vector2(0.035, 0.61), Vector2(0.28, 0.55),
+			Vector2(0.29, 0.77), Vector2(0.06, 0.96), fin(Color("#e0edff"), HEAD_LAMP), 0.022)
+	_lamp_pair(s, tail, Vector2(0.06, 0.07), Vector2(0.26, 0.07),
+			Vector2(0.23, 0.20), Vector2(0.08, 0.20), fin(Color("#e34c42"), TAIL_LAMP), 0.017)
+	_lamp_pair(s, nose, Vector2(0.04, 0.05), Vector2(0.25, 0.05),
+			Vector2(0.21, 0.23), Vector2(0.07, 0.28), trim)
+	_lamp_pair(s, tail, Vector2(0.04, 0.90), Vector2(0.19, 0.90),
+			Vector2(0.16, 0.99), Vector2(0.07, 0.99), trim, 0.018)
+	for side: float in [-1.0, 1.0]:
+		for axle: float in [p["axle_f"], p["axle_r"]]:
+			s.arch(side * (w + 0.005), side, axle, r * cos(PI / 8.0), r + 0.095, sill, trim)
+		s.side_rect(side * (w + 0.012), side, sill + 0.14, sill + 0.19, -0.99, 0.91, paint)
+		var foot := Vector3(side * (w - 0.10), p["cowl_y"] + 0.01, p["cowl_z"] + 0.08)
+		var tip := foot + Vector3(side * 0.21, 0.045, 0.07)
+		var rear := foot + Vector3(side * 0.035, 0.047, 0.19)
+		var crown := foot + Vector3(side * 0.10, 0.12, 0.09)
+		s.tri(foot, tip, crown, trim, Vector3.FORWARD)
+		s.tri(tip, rear, crown, trim, Vector3.BACK)
+		s.tri(rear, foot, crown, trim, Vector3.UP)
 
 
 ## The city taxi without the traffic family's hidden variants. Its roof sign uses the actor
@@ -1071,8 +1608,7 @@ static func parked_taxi_mesh() -> ArrayMesh:
 ## (lit at night), empty or with a car on the platform (a hatch in TOW_LOAD_PAINT, the paint of the
 ## car crash_scenes.gd's "Odholowanie" loads, so the loaded truck takes over from that car without
 ## a jump). Every shape adds the same parts in the same order (family()); the box van's box and the
-## tow's platform hide where they don't belong, and the car on the platform shrinks to a point
-## (Shape.xform scaled to zero: _vehicle() shows its own parts again on its way).
+## tow's platform hide where they don't belong. The fixed hatch folds into the deck when empty.
 const VAN_PANEL := 0
 const VAN_BOX := 1
 const VAN_TOW := 2
@@ -1082,18 +1618,22 @@ const TOW_LOAD_PAINT := Color("#5d6f8a")
 const TOW_LOAD_AT := Vector3(0.0, 1.27, 1.3)
 const TOW_PLATFORM := Color("#a3a8ae")
 const TOW_BEACON := Color("#ffc21a")
-static func _van(which: int) -> Shape:
+static func _van(which: int, rich := false) -> Shape:
 	var s := Shape.new()
 	var boxed := which == VAN_BOX
 	var tow := which >= VAN_TOW
 	var p := spec("tow truck" if tow else "box van" if boxed else "panel van")
 	var paint := fin(Color.WHITE, PAINT)
-	_traffic_vehicle(s, p, paint, VAN_SIGNAL_SIZE, true, tow)
+	if rich:
+		p["sides"] = 8
+	_traffic_vehicle(s, p, paint, VAN_SIGNAL_SIZE, true, tow, 0, false)
 	var L: float = p["L"]
-	s.keep_if(boxed, Vector3(0.0, 1.0, 0.0))
-	s.box(Vector3(0.0, 1.9, (-0.36 + L * 0.5) * 0.5), Vector3(2.08, 1.72, L * 0.5 + 0.36), paint, true)
-	s.box(Vector3(0.0, 2.43, -0.8), Vector3(2.04, 0.66, 0.9), paint, true)
-	s.box(Vector3(0.0, 1.03, (-0.36 + L * 0.5) * 0.5), Vector3(2.0, 0.06, L * 0.5 + 0.3), fin(TRIM))
+	var roof_y: float = p["roof_y"]
+	var trim := fin(TRIM)
+	# The mirrors replace the shell's unused roof-rail slots.
+	for side: float in [-1.0, 1.0]:
+		s.box(Vector3(side * 1.035, 1.21, float(p["cowl_z"]) + 0.17), Vector3(0.22, 0.15, 0.17), trim)
+	_van_delivery(s, which, p, rich)
 	# The laweta's kit (spec("tow truck") is 6.6 m: the cab ends at z -1.0, the platform runs to
 	# the tail and a little past it).
 	s.keep_if(tow, Vector3(0.0, 1.1, 1.0))
@@ -1114,7 +1654,7 @@ static func _van(which: int) -> Shape:
 		var tx := sgn * 0.5 - 0.16
 		s.quad(Vector3(tx, top + 0.012, z1 - 0.1), Vector3(tx + 0.32, top + 0.012, z1 - 0.1),
 				Vector3(tx + 0.32, top + 0.012, z1 + 0.045), Vector3(tx, top + 0.012, z1 + 0.045),
-				fin(TAIL, TAIL_LAMP, 1.0), Vector3.UP)
+				fin(TAIL, TAIL_LAMP, ROAD_LAMP_LIP), Vector3.UP)
 		# The yellow-and-black stripes on the platform's sides.
 		s.side_rect(sgn * 1.125, sgn, top - 0.13, top - 0.03, z0 + 0.2, z1 - 0.2, fin(TOW_BEACON))
 	# The headboard behind the cab: two posts and two bars.
@@ -1123,20 +1663,95 @@ static func _van(which: int) -> Shape:
 	s.box(Vector3(0.0, top + 0.97, z0 + 0.05), Vector3(2.08, 0.08, 0.09), dark)
 	s.box(Vector3(0.0, top + 0.55, z0 + 0.05), Vector3(2.08, 0.06, 0.06), dark)
 	# The beacon bar on the cab's roof.
-	var roof_y: float = p["roof_y"]
 	var roof_mid := (float(p["roof_z0"]) + float(p["roof_z1"])) * 0.5
 	s.box(Vector3(0.0, roof_y + 0.04, roof_mid), Vector3(1.3, 0.06, 0.24), dark)
 	s.box(Vector3(0.0, roof_y + 0.12, roof_mid), Vector3(1.16, 0.12, 0.2), fin(TOW_BEACON, LIT_SIGN))
 	s.show()
-	# The car on the platform (shrunk to a point unless loaded).
-	if which == VAN_TOW_LOADED:
-		s.xform = Transform3D(Basis.IDENTITY, TOW_LOAD_AT)
-	else:
-		s.xform = Transform3D(Basis.from_scale(Vector3.ZERO), Vector3(0.0, 1.1, 1.0))
-	_vehicle(s, spec("hatch"), fin(TOW_LOAD_PAINT))
+	s.keep_if(which == VAN_TOW_LOADED, TOW_LOAD_AT)
+	s.xform = Transform3D(Basis.IDENTITY, TOW_LOAD_AT)
+	_tow_cargo(s, rich)
 	s.xform = Transform3D.IDENTITY
 	s.show()
 	return s
+
+
+## The stepped box shares one roof and side shell across the overhang and main cargo bay.
+static func _van_delivery(s: Shape, which: int, p: Dictionary, rich: bool) -> void:
+	var boxed := which == VAN_BOX
+	var end: float = p["L"] * 0.5
+	var anchor := Vector3(0.0, 1.4, 0.4)
+	var paint := fin(Color.WHITE, PAINT)
+	s.keep_if(boxed, anchor)
+	var tail_y: float = p["tail_y"]
+	var base_z := -0.36
+	var base_y := lerpf(p["belt_y"], tail_y, inverse_lerp(p["belt_z"], end, base_z)) if boxed else tail_y
+	var box_profile := PackedVector2Array([Vector2(end, 2.76), Vector2(end, tail_y),
+			Vector2(base_z, base_y), Vector2(base_z, 2.10), Vector2(-1.25, 2.10), Vector2(-1.25, 2.76)])
+	s.loft(box_profile, PackedFloat32Array([1.04, 1.04, 1.04, 1.04, 1.04, 1.04]),
+			[paint, paint, paint, null, paint, paint], paint)
+	s.quad(Vector3(-1.04, 2.10, -1.25), Vector3(1.04, 2.10, -1.25),
+			Vector3(1.04, 2.10, -0.36), Vector3(-1.04, 2.10, -0.36), paint, Vector3.DOWN)
+	s.keep_if(which < VAN_TOW, anchor)
+	var seam := fin(Color("#353940"))
+	var diagonal := fin(Color("#b8c4ce"), PAINT)
+	var house := PackedVector2Array([Vector2(p["cowl_z"], p["cowl_y"]), Vector2(p["roof_z0"], p["roof_y"]),
+			Vector2(p["roof_z1"], p["roof_y"]), Vector2(p["belt_z"], p["belt_y"])])
+	var widths := PackedFloat32Array([p["gw0"], p["gw1"], p["gw1"], p["gw0"]])
+	var rear := s.edge_face(box_profile, _widths(box_profile, 1.04), 0) if boxed else s.edge_face(house, widths, 2)
+	s.pane(rear, 0.493, 0.507, 0.07, 0.93, seam, 0.018)
+	for side: float in [-1.0, 1.0]:
+		var flank := [Vector3(side * 1.04, base_y, base_z), Vector3(side * 1.04, tail_y, end),
+				Vector3(side * 1.04, 2.76, end), Vector3(side * 1.04, 2.76, base_z),
+				Vector3(side, 0, 0)] if boxed else s.side_face(house, widths, side)
+		s.pane(flank, 0.48, 0.94, 0.25, 0.276, seam)
+		s.pane(flank, 0.445, 0.454, 0.07, 0.91, seam)
+		s.pane_quad(flank, Vector2(0.57, 0.08), Vector2(0.69, 0.08),
+				Vector2(0.91, 0.87), Vector2(0.79, 0.87), diagonal, 0.008)
+		if rich:
+			s.pane(flank, 0.415, 0.46, 0.21, 0.245, seam, 0.016)
+			s.pane(flank, 0.46, 0.94, 0.056, 0.071, seam)
+	if rich:
+		for x: float in [0.44, 0.56]:
+			s.pane(rear, x - 0.018, x + 0.018, 0.53, 0.565, seam, 0.016)
+		var hinge := fin(Color("#6b7178"))
+		for x: float in [0.11, 0.89]:
+			for v: float in [0.10, 0.78]:
+				s.pane(rear, x - 0.032, x + 0.032, v, v + 0.035, hinge, 0.018)
+	s.show()
+
+
+## The hitched car keeps the hatch's wheelbase, roof height and footprint at the end
+## of the lift. Every lamp is a fixed lens because the truck supplies the lighting.
+static func _tow_cargo(s: Shape, rich: bool) -> void:
+	var p := spec("hatch")
+	var L: float = p["L"]
+	var W: float = p["W"]
+	var paint := fin(TOW_LOAD_PAINT)
+	var lo := PackedVector2Array([Vector2(-L * 0.5, 0.34), Vector2(-L * 0.5, 0.82),
+			Vector2(L * 0.5, 0.96), Vector2(L * 0.5, 0.34)])
+	var lw := PackedFloat32Array([W - 0.10, W - 0.10, W - 0.04, W - 0.04])
+	s.loft(lo, lw, [paint, paint, paint, null], paint)
+	var glass_front_y := lerpf(lo[1].y, lo[2].y, inverse_lerp(lo[1].x, lo[2].x, -0.8))
+	var glass_rear_y := lerpf(lo[1].y, lo[2].y, inverse_lerp(lo[1].x, lo[2].x, 1.7))
+	var house := PackedVector2Array([Vector2(-0.8, glass_front_y), Vector2(-0.15, p["roof_y"]),
+			Vector2(1.50, p["roof_y"]), Vector2(1.7, glass_rear_y)])
+	var hw := PackedFloat32Array([0.76, 0.70, 0.70, 0.76])
+	var glass := fin(GLASS)
+	s.loft(house, hw, [glass, paint, glass, null], glass)
+	for span: Vector2 in [Vector2(0.05, 0.22), Vector2(0.78, 0.95)]:
+		s.pane(s.edge_face(lo, lw, 0), span.x, span.y, 0.52, 0.78, fin(HEADLIGHT))
+		s.pane(s.edge_face(lo, lw, 2), span.x, span.y, 0.25, 0.52, fin(TAIL))
+	var sides := 7 if rich else 5
+	var r: float = p["r"]
+	for axle: float in [p["axle_f"], p["axle_r"]]:
+		for side: float in [-1.0, 1.0]:
+			s.wheel(Vector3(side * (W - 0.10), r * cos(PI / sides), axle), r, 0.22, sides, side,
+					fin(TYRE), fin(HUB), 0, true)
+	if rich:
+		for side: float in [-1.0, 1.0]:
+			var flank := s.side_face(house, hw, side)
+			s.pane(flank, 0.0, 1.0, 0.0, 0.17, paint)
+			s.pane(flank, 0.48, 0.54, 0.17, 1.0, paint)
 
 
 ## Warsaw's city buses, red below the windows and yellow above (the Rondo night photos,
@@ -1150,8 +1765,10 @@ static func _van(which: int) -> Shape:
 ## them, a third door behind the rear axle, its own tail lamps and back window; the rear section's
 ## and the bellows' parts collapse out of sight. Its length is TRAFFIC's size.z (traffic.gd's
 ## LENGTH keeps the longest).
-static func bus_mesh() -> ArrayMesh:
-	return family([bus_shape(BUS_ARTIC), bus_shape(BUS_SOLO), bus_shape(BUS_FIRE)])
+static func bus_mesh(rich: bool = rich_road) -> ArrayMesh:
+	if not _bus_bodies.has(rich):
+		_bus_bodies[rich] = family([bus_shape(BUS_ARTIC, rich), bus_shape(BUS_SOLO, rich), bus_shape(BUS_FIRE, rich)])
+	return _bus_bodies[rich]
 
 
 ## The BUS family's shapes: the articulated bus, the solo bus and (road life stage 3) the fire
@@ -1167,7 +1784,7 @@ static func gone(at: Vector3) -> Transform3D:
 
 
 ## One of the buses (bus_mesh) as a Shape, so traffic.gd's night signs can join it.
-static func bus_shape(which: int) -> Shape:
+static func bus_shape(which: int, rich := false) -> Shape:
 	var solo := which == BUS_SOLO
 	var fire := which == BUS_FIRE
 	# The fire engine has none of the bus: every bus part goes to one point.
@@ -1194,25 +1811,25 @@ static func bus_shape(which: int) -> Shape:
 			s.pane(side, b.x, b.y, 0.28, 0.82, glass)
 	# Doors on the right (+x): the front one ahead of the front axle and one mid-section.
 	for z: float in [-5.0, -0.6]:
-		s.side_rect(W + 0.014, 1.0, 0.42, 2.6, z - 0.6, z + 0.6, fin(Color("#2d3640")))
+		_bus_door(s, z, rich)
 	s.box(Vector3(0.0, 3.12, 1.0), Vector3(1.7, 0.28, 3.2), fin(Color("#d9d4c8")))
-	_lamp_pair(s, s.edge_face(lower, lw, 1), Vector2(0.05, 0.22), Vector2(0.25, 0.85), true, true)
+	_rect_lamp_pair(s, s.edge_face(lower, lw, 1), Vector2(0.05, 0.22), Vector2(0.25, 0.85), true, true)
 	s.box(Vector3(0.0, 0.3, -5.92), Vector3(2.54, 0.2, 0.2), fin(TRIM))
 	# The section's back end: tail lamps and a back window (the solo bus's own; on the
 	# articulated bus they sit inside the bellows).
-	_lamp_pair(s, s.edge_face(lower, lw, 5), Vector2(0.04, 0.18), Vector2(0.1, 0.9), false, true)
+	_rect_lamp_pair(s, s.edge_face(lower, lw, 5), Vector2(0.04, 0.18), Vector2(0.1, 0.9), false, true)
 	s.pane(s.edge_face(house, hw, 2), 0.1, 0.9, 0.12, 0.5, fin(GLASS))
 	var r := 0.48
-	var wc := r * cos(PI / 6.0)
+	var sides := 8 if rich else 6
+	var wc := r * cos(PI / sides)
 	# A 12 m bus's axles: 2.7 m behind its front, 3.4 m ahead of its back.
 	for z: float in ([-3.3, 2.6] if solo else [-3.9, 3.4]):
 		for sgn: float in [-1.0, 1.0]:
 			s.arch(sgn * (W + 0.006), sgn, z, wc, r + 0.08, 0.36, fin(WELL))
-			s.wheel(Vector3(sgn * (W + 0.02 - 0.15), wc, z), r, 0.3, 6, sgn, fin(TYRE), fin(HUB))
+			s.wheel(Vector3(sgn * (W + 0.02 - 0.15), wc, z), r, 0.3, sides, sgn, fin(TYRE), fin(HUB))
 	# The third door: behind the solo bus's rear axle, or behind the articulated bus's bellows.
 	s.xform = none
-	var d3 := 4.25 if solo else 4.8
-	s.side_rect(W + 0.014, 1.0, 0.42, 2.6, d3 - 0.6, d3 + 0.6, fin(Color("#2d3640")))
+	_bus_door(s, 4.25 if solo else 4.8, rich)
 	# The rear section: its own lower and upper bodies with square ends, an axle.
 	s.keep_if(not solo, Vector3(0.0, 1.5, 0.0))
 	var rl := PackedVector2Array([Vector2(3.7, 0.36), Vector2(3.7, 1.15), Vector2(8.97, 1.15), Vector2(9.0, 0.6),
@@ -1227,33 +1844,45 @@ static func bus_shape(which: int) -> Shape:
 		var rside := s.side_face(rh, rhw, sgn)
 		for b: Vector2 in rb:
 			s.pane(rside, b.x, b.y, 0.28, 0.82, glass)
-	_lamp_pair(s, s.edge_face(rl, rlw, 2), Vector2(0.04, 0.18), Vector2(0.1, 0.7), false, true)
+	_rect_lamp_pair(s, s.edge_face(rl, rlw, 2), Vector2(0.04, 0.18), Vector2(0.1, 0.7), false, true)
 	s.pane(s.edge_face(rh, rhw, 2), 0.1, 0.9, 0.12, 0.5, fin(GLASS))
 	s.box(Vector3(0.0, 0.3, 8.92), Vector3(2.54, 0.2, 0.2), fin(TRIM))
 	for sgn: float in [-1.0, 1.0]:
 		s.arch(sgn * (W + 0.006), sgn, 7.4, wc, r + 0.08, 0.36, fin(WELL))
-		s.wheel(Vector3(sgn * (W + 0.02 - 0.15), wc, 7.4), r, 0.3, 6, sgn, fin(TYRE), fin(HUB))
+		s.wheel(Vector3(sgn * (W + 0.02 - 0.15), wc, 7.4), r, 0.3, sides, sgn, fin(TYRE), fin(HUB))
 	# The articulation: black bellows, a turntable plate and a roof cover across the gap.
 	var bellows := fin(Color("#1c1d20"))
 	s.box(Vector3(0.0, 1.95, 3.35), Vector3(2.3, 2.1, 0.8), bellows)
 	s.box(Vector3(0.0, 0.62, 3.35), Vector3(2.3, 0.5, 0.8), fin(TRIM))
+	for side: float in [-1.0, 1.0]:
+		for z: float in [3.2, 3.5]:
+			s.side_rect(side * 1.152, side, 0.88, 2.99, z, z + 0.045, fin(Color("#34363b")))
 	s.show()
 	s.xform = Transform3D.IDENTITY if fire else gone(Vector3(0.0, 1.5, 0.0))
-	_fire_engine(s)
+	_fire_engine(s, rich)
 	s.xform = Transform3D.IDENTITY
 	s.show()
 	var half_length := 4.2 if fire else (6.0 if solo else 9.0)
-	_indicator_pair(s, W + 0.021, 1.06, -half_length - 0.16, BUS_SIGNAL_SIZE, true)
-	_indicator_pair(s, W + 0.021, 1.14, half_length + 0.16, BUS_SIGNAL_SIZE, false)
+	_indicator_pair(s, W + 0.021, 1.06, -half_length - 0.028, BUS_SIGNAL_SIZE, true)
+	_indicator_pair(s, W + 0.021, 1.14, half_length + 0.028, BUS_SIGNAL_SIZE, false)
 	return s
+
+
+static func _bus_door(s: Shape, z: float, rich: bool) -> void:
+	s.side_rect(1.264, 1.0, 0.42, 2.6, z - 0.6, z + 0.6, fin(Color("#2d3640")))
+	if rich:
+		for offset: float in [-0.27, 0.27]:
+			var pane_z := z + offset
+			s.side_rect(1.268, 1.0, 1.17, 2.51, pane_z - 0.24, pane_z + 0.24, fin(GLASS, LIT_WINDOW))
+		s.side_rect(1.268, 1.0, 0.44, 2.58, z - 0.022, z + 0.022, fin(Color("#677079")))
 
 
 ## The fire engine (straż pożarna; a Polish GBA-style truck, no badge): 8.4 m, a red cab with a big
 ## windscreen and a white band, a red body with grey roller-shutter lockers on both sides, a silver
-## ladder on the roof, a blue light bar on the cab and two blue beacons at the back (BLINK: with
+## ladder on the roof, a blue light bar on the cab and blue grille and rear strips (BLINK: with
 ## traffic.gd's lights on they flash as the police's do), headlamps, tail lamps, six wheels.
 ## Its front is -z.
-static func _fire_engine(s: Shape) -> void:
+static func _fire_engine(s: Shape, rich: bool) -> void:
 	var red := fin(FIRE_RED)
 	var white := fin(Color("#f2f2ee"))
 	var W := 1.25
@@ -1267,7 +1896,8 @@ static func _fire_engine(s: Shape) -> void:
 			Vector3(-1.08, 2.78, -4.206), fin(GLASS), Vector3(0, 0, -1))
 	for sgn: float in [-1.0, 1.0]:
 		s.side_rect(sgn * (W - 0.015), sgn, 1.72, 2.7, -4.05, -3.05, fin(GLASS))
-		s.side_rect(sgn * (W + 0.006), sgn, 1.18, 1.36, -4.18, 4.18, white)
+		var reflected := fin(white[0], BLINK, 6.0 if sgn < 0.0 else 6.5)
+		s.side_rect(sgn * (W + 0.006), sgn, 1.18, 1.36, -4.18, 4.18, reflected)
 	s.quad(Vector3(-1.25, 1.18, -4.21), Vector3(1.25, 1.18, -4.21), Vector3(1.25, 1.36, -4.21),
 			Vector3(-1.25, 1.36, -4.21), white, Vector3(0, 0, -1))
 	# The lockers: three roller shutters a side, darker lines across them.
@@ -1278,31 +1908,41 @@ static func _fire_engine(s: Shape) -> void:
 			s.side_rect(sgn * (W + 0.012), sgn, 1.48, 3.0, z.x, z.y, shutter)
 			for y: float in [1.9, 2.3, 2.7]:
 				s.side_rect(sgn * (W + 0.018), sgn, y, y + 0.04, z.x, z.y, line)
+			if rich:
+				var centre := (z.x + z.y) * 0.5
+				s.side_rect(sgn * (W + 0.022), sgn, 1.58, 1.65, centre - 0.19, centre + 0.19, fin(TRIM))
 	# The ladder: two rails and rungs on the roof, on two low stands.
 	var alu := fin(Color("#c9ccd1"))
 	for x: float in [-0.45, 0.45]:
 		s.box(Vector3(x, 3.36, 1.0), Vector3(0.08, 0.08, 5.8), alu)
 	for k in 9:
-		s.box(Vector3(0.0, 3.36, -1.8 + k * 0.7), Vector3(0.9, 0.05, 0.06), alu)
+		var z := -1.8 + k * 0.7
+		s.quad(Vector3(-0.45, 3.385, z - 0.03), Vector3(0.45, 3.385, z - 0.03),
+				Vector3(0.45, 3.385, z + 0.03), Vector3(-0.45, 3.385, z + 0.03), alu, Vector3.UP)
 	for z: float in [-1.4, 3.4]:
 		s.box(Vector3(0.0, 3.26, z), Vector3(1.1, 0.12, 0.14), fin(TRIM))
-	# The light bar on the cab's roof and the beacons at the back's top corners (blue, flashing).
-	var blue := Color("#3d7bff")
-	s.box(Vector3(0.0, 3.0, -3.6), Vector3(1.7, 0.08, 0.3), fin(TRIM))
-	s.box(Vector3(-0.45, 3.1, -3.6), Vector3(0.7, 0.12, 0.26), fin(blue, BLINK, 0.0))
-	s.box(Vector3(0.45, 3.1, -3.6), Vector3(0.7, 0.12, 0.26), fin(blue, BLINK, 0.5))
-	for sgn: float in [-1.0, 1.0]:
-		s.box(Vector3(sgn * 1.05, 3.28, 4.05), Vector3(0.2, 0.16, 0.2), fin(blue, BLINK, 0.0 if sgn < 0.0 else 0.5))
+	# The cab's roof bar and the grille and rear strips share the blue groups.
+	_beacon_housing(s, Vector3(0.0, 3.0, -3.6))
+	_beacon_lens(s, Vector3(-0.37, 3.095, -3.6), BEACON_BLUE, 0.0)
+	_beacon_lens(s, Vector3(0.37, 3.095, -3.6), BEACON_BLUE, 0.5)
 	# The front: grille, headlamps, bumper; the back: tail lamps and its bumper.
 	s.quad(Vector3(-0.62, 0.78, -4.208), Vector3(0.62, 0.78, -4.208), Vector3(0.62, 1.1, -4.208),
 			Vector3(-0.62, 1.1, -4.208), fin(GRILLE), Vector3(0, 0, -1))
+	for side: float in [-1.0, 1.0]:
+		var lamp := fin(BEACON_BLUE, BLINK, 2.0 if side < 0.0 else 2.5)
+		var x := side * 0.30
+		s.quad(Vector3(x - 0.13, 0.99, -4.212), Vector3(x + 0.13, 0.99, -4.212),
+				Vector3(x + 0.13, 1.07, -4.212), Vector3(x - 0.13, 1.07, -4.212), lamp, Vector3(0, 0, -1))
+		x = side * 1.02
+		s.quad(Vector3(x - 0.13, 2.89, 4.206), Vector3(x + 0.13, 2.89, 4.206),
+				Vector3(x + 0.13, 2.97, 4.206), Vector3(x - 0.13, 2.97, 4.206), lamp, Vector3(0, 0, 1))
 	for x: float in [-0.95, 0.95]:
 		var head := [Vector3(x - 0.2, 0.72, -4.209), Vector3(x + 0.2, 0.72, -4.209),
 				Vector3(x + 0.2, 0.95, -4.209), Vector3(x - 0.2, 0.95, -4.209), Vector3.FORWARD]
 		var tail := [Vector3(x - 0.18, 0.7, 4.205), Vector3(x + 0.18, 0.7, 4.205),
 				Vector3(x + 0.18, 1.0, 4.205), Vector3(x - 0.18, 1.0, 4.205), Vector3.BACK]
-		s.pane(head, 0.0, 1.0, 0.0, 1.0, fin(HEADLIGHT, HEAD_LAMP, 1.0), 0.0, 0.14)
-		s.pane(tail, 0.0, 1.0, 0.0, 1.0, fin(TAIL, TAIL_LAMP, 1.0), 0.0, 0.14)
+		s.pane(head, 0.0, 1.0, 0.0, 1.0, fin(HEADLIGHT, HEAD_LAMP, ROAD_LAMP_FACE), 0.0, 0.12)
+		s.pane(tail, 0.0, 1.0, 0.0, 1.0, fin(TAIL, TAIL_LAMP, ROAD_LAMP_FACE), 0.0, 0.12)
 	s.box(Vector3(0.0, 0.48, -4.28), Vector3(2.55, 0.26, 0.18), fin(TRIM))
 	s.box(Vector3(0.0, 0.48, 4.25), Vector3(2.5, 0.22, 0.14), fin(TRIM))
 	# The wheels: one axle under the cab, two at the back.
@@ -1315,36 +1955,49 @@ static func _fire_engine(s: Shape) -> void:
 
 
 ## Loop 2c, for loop 3g: the police estate and the city guards' car in one family (police.md
-## section 9): shape 0 the patrol car, a silver Toyota-Auris-style estate (its paint,
-## POLICE_SILVER) in the real Polish livery: a blue band on the doors with "POLICJA" in the pixel
-## font (readable only zoomed in), a blue-and-silver checker strip above and below it, a blue
+## section 9): shape 0 the patrol car, an original silver estate (its paint, POLICE_SILVER)
+## in Polish livery: a blue band on the doors with "POLICJA" in the pixel
+## font (readable only zoomed in), white checks, fluorescent accents, a blue
 ## bonnet panel and a light bar whose blue and red lamps blink in turns (BLINK); shape 1 the
-## guards' car, the same estate at 0.88 scale, mustard (GUARD_MUSTARD) with a dark red band and
+## guards' compact wagon at 0.88 scale, mustard (GUARD_MUSTARD) with a dark red band and
 ## two amber lamps; shape 3 the patrol van, a silver VW-Crafter-style panel van (the "suka") with
-## the same band over a dark skirt, a black mesh window behind the cab, a low front bar and two
-## rear beacons.
+## the same band over a dark skirt, a black mesh window behind the cab and grille and rear strips.
 ## The crash scenes (crash_scenes.gd, 2026-11-01): shape 2 the ambulance (karetka), the panel
 ## van in AMBULANCE_YELLOW with a red band, "AMBULANS" in red above it and two blue lamps, so the
 ## scene's ambulance rides in the POLICE MultiMesh with the patrol car (+0 draw calls).
-static func police_mesh() -> ArrayMesh:
-	return family([_police(0), _police(1), _police(2), _police(3)])
+static func police_mesh(rich: bool = rich_road) -> ArrayMesh:
+	if not _police_bodies.has(rich):
+		_police_bodies[rich] = family([_police(0, rich), _police(1, rich), _police(2, rich), _police(3, rich)])
+	return _police_bodies[rich]
 
 
 ## Shape `which` of the police family: 0 the patrol estate, 1 the guards' car, 2 the ambulance,
 ## 3 the patrol van. Every shape adds the same parts in the same order (family() morphs
 ## between them); a part another shape owns is hidden.
-static func _police(which: int) -> Shape:
+static func _police(which: int, rich: bool) -> Shape:
+	var patrol := which == 0
 	var guard := which == 1
 	var amb := which == 2
 	var van := which == 3
-	var liv := which == 0 or van
+	var liv := patrol or van
 	var s := Shape.new()
 	if guard:
 		s.xform = Transform3D(Basis.from_scale(Vector3.ONE * 0.88), Vector3.ZERO)
 	var p := spec("panel van" if (amb or van) else "estate")
 	if not (amb or van):
 		p.merge({"L": 4.7, "rails": false}, true)
-	_traffic_vehicle(s, p, fin(Color.WHITE, PAINT), CAR_SIGNAL_SIZE)
+	if patrol:
+		p.merge({"road_pilot": true, "nose_in": 0.29, "cowl_z": -1.06, "cowl_y": 0.96,
+				"roof_z0": -0.04, "roof_z1": 1.93, "gw1": 0.69, "roof_y": 1.46,
+				"belt_z": 2.18, "belt_y": 0.96, "tail_in": 0.10, "rw_v": Vector2(0.08, 0.94),
+				"rear_side": Vector2(0.73, 0.74), "quarter_glass": true}, true)
+	elif guard:
+		p.merge({"roof_y": 1.54, "roof_z0": -0.38, "roof_z1": 1.66, "gw1": 0.77,
+				"belt_z": 2.12, "bp": 0.47}, true)
+	elif amb:
+		p.merge({"roof_y": 2.48, "roof_z0": -0.76, "gw1": 0.96,
+				"bp": 0.20, "rw_v": Vector2(0.22, 0.72)}, true)
+	_road_vehicle(s, p, rich, false)
 	var W: float = p["W"]
 	var L: float = p["L"]
 	var roof_y: float = p["roof_y"]
@@ -1369,130 +2022,230 @@ static func _police(which: int) -> Shape:
 	s.keep_if(van, mid)
 	for sgn: float in [-1.0, 1.0]:
 		s.side_rect(sgn * (W + 0.008), sgn, 0.44, 0.8, z0 + 0.2, z1 - 0.1, fin(Color("#2a2d33")))
-		s.side_rect(sgn * (W + 0.008), sgn, 1.5, 2.08, -0.15, 1.75, fin(Color("#1d2025")))
-	# The checker strip (szachownica) above and below the band: every other square blue.
-	s.keep_if(liv, mid)
-	var squares := 16
 	for sgn: float in [-1.0, 1.0]:
 		for ys: Vector2 in [Vector2(y1 + 0.02, y1 + 0.08), Vector2(y0 - 0.08, y0 - 0.02)]:
-			for k in squares:
-				if k % 2 == 1:
-					continue
-				var za := lerpf(z0, z1, float(k) / squares)
-				var zb := lerpf(z0, z1, float(k + 1) / squares)
-				s.side_rect(sgn * (W + 0.012), sgn, ys.x, ys.y, za, zb, blue)
-	# The estate's blue bonnet panel (the real car's POLICJA bonnet).
+			for k in 3:
+				var z := lerpf(z0, z1, (float(k) + 0.5) / 3.0)
+				s.side_rect(sgn * (W + 0.012), sgn, ys.x, ys.y, z - 0.16, z + 0.16, fin(Color("#1a45bd")))
+	# The estate's blue bonnet field and white bonnet lettering.
 	var lower := _lower(p)
-	var lw := _widths(lower, W)
-	s.keep_if(which == 0, mid)
-	s.pane(s.edge_face(lower, lw, 2), 0.14, 0.86, 0.16, 0.86, blue)
+	var bonnet := s.edge_face(lower, _body_widths(lower, p), 2)
+	s.keep_if(patrol, mid)
+	s.pane(bonnet, 0.14, 0.86, 0.16, 0.86, fin(Color("#2254dd")))
+	var letters := _text_rects("POLICJA")
+	var wide := PixelFont.width("POLICJA") * 0.018
+	for r: Rect2i in letters:
+		var u := 0.5 + wide * 0.5 - r.position.x * 0.018
+		var v := 0.73 - (r.position.y - PixelFont.BODY) * 0.065
+		s.pane(bonnet, u - r.size.x * 0.018, u, v - r.size.y * 0.065, v, fin(Color("#f5f6ef")), 0.018)
+	var fluo := fin(Color("#d4e74a"))
+	for u: Vector2 in [Vector2(0.095, 0.133), Vector2(0.867, 0.905)]:
+		s.pane(bonnet, u.x, u.y, 0.16, 0.86, fluo)
+	var house := PackedVector2Array([Vector2(p["cowl_z"], p["cowl_y"]), Vector2(p["roof_z0"], roof_y),
+			Vector2(p["roof_z1"], roof_y), Vector2(p["belt_z"], p["belt_y"])])
+	var hw := PackedFloat32Array([p["gw0"], p["gw1"], p["gw1"], p["gw0"]])
+	s.keep_if(van, mid)
+	for sgn: float in [-1.0, 1.0]:
+		s.pane(s.side_face(house, hw, sgn), 0.42, 0.86, 0.29, 0.73, fin(Color("#1d2025")))
+	s.keep_if(patrol, mid)
+	for sgn: float in [-1.0, 1.0]:
+		var side := s.side_face(house, hw, sgn)
+		s.pane_quad(side, Vector2(0.78, 0.12), Vector2(0.95, 0.18),
+				Vector2(0.91, 0.83), Vector2(0.79, 0.9), fin(Color("#232e3c")))
+		# The shoulder stays on the full-width side, above the blue field.
+		s.side_rect(sgn * (W + 0.006), sgn, 0.899, 0.96, p["cowl_z"], p["belt_z"],
+				fin(Color("#aebac9")))
+		for k in [0, 2, 4, 6]:
+			var za := z0 + float(k) * (z1 - z0) / 8.0
+			s.side_rect(sgn * (W + 0.008), sgn, y0 - 0.075, y0 - 0.015,
+					za, za + 0.14, fin(Color("#e5ebf2")))
 	s.keep_if(guard, mid)
 	for sgn: float in [-1.0, 1.0]:
 		s.side_rect(sgn * (W + 0.01), sgn, y0 + 0.08, y1 - 0.08, z0, z1, fin(Color("#7a2430")))
 	# The ambulance's red band, low along the whole side between the arches.
 	s.keep_if(amb, mid)
 	for sgn: float in [-1.0, 1.0]:
-		s.side_rect(sgn * (W + 0.01), sgn, 0.46, 0.6, z0 - 0.3, z1 + 0.3, fin(AMBULANCE_RED))
-	# The light bar: a dark base, then the police's two lenses, the guards' one, the ambulance's.
-	s.show()
-	s.box(bar, Vector3(1.36, 0.07, 0.28), fin(GRILLE))
-	s.keep_if(liv, mid)
-	s.box(bar + Vector3(-0.35, 0.08, 0.0), Vector3(0.6, 0.1, 0.24), fin(Color("#3d7bff"), BLINK, 0.0))
-	s.box(bar + Vector3(0.35, 0.08, 0.0), Vector3(0.6, 0.1, 0.24), fin(Color("#ff3b3b"), BLINK, 0.5))
-	# The van's two rear beacons, blue, in turns.
-	s.keep_if(van, mid)
+		s.side_rect(sgn * (W + 0.01), sgn, 0.46, 0.6, z0 - 0.3, z1 + 0.3, fin(Color("#c52429")))
+	# The service bodies use the slots recovered from the checker strips.
 	for sgn: float in [-1.0, 1.0]:
-		s.box(Vector3(sgn * 0.8, roof_y + 0.1, 2.3), Vector3(0.14, 0.18, 0.14),
-				fin(Color("#3d7bff"), BLINK, 0.0 if sgn < 0.0 else 0.5))
-	# The guards' bar: two amber lamps, in one beat (a light bar, not a taxi's sign).
+		var side := s.side_face(house, hw, sgn)
+		s.keep_if(amb, mid)
+		s.pane(side, 0.48, 0.74, 0.35, 0.72, fin(Color("#3c4651")))
+		s.pane(side, 0.25, 0.96, 0.83, 0.90, fin(Color("#bd2529")))
+	var widths := _body_widths(lower, p)
 	s.keep_if(guard, mid)
-	s.box(bar + Vector3(-0.35, 0.08, 0.0), Vector3(0.6, 0.1, 0.24), fin(Color("#ffb21e"), BLINK, 0.0))
-	s.box(bar + Vector3(0.35, 0.08, 0.0), Vector3(0.6, 0.1, 0.24), fin(Color("#ffb21e"), BLINK, 0.0))
-	# The ambulance's bar: two blue lamps taking turns.
-	s.keep_if(amb, mid)
-	s.box(bar + Vector3(-0.35, 0.08, 0.0), Vector3(0.6, 0.1, 0.24), fin(Color("#3d7bff"), BLINK, 0.0))
-	s.box(bar + Vector3(0.35, 0.08, 0.0), Vector3(0.6, 0.1, 0.24), fin(Color("#3d7bff"), BLINK, 0.5))
-	# POLICJA on the band, both sides reading from the front of the letters (left side front
-	# to back, right side back to front), 5 cm pixels.
+	s.pane(s.edge_face(lower, widths, 5), 0.15, 0.85, 0.74, 0.94, fin(Color("#7a2430")))
+	s.keep_if(van, mid)
+	s.pane(s.edge_face(lower, widths, 1), 0.31, 0.69, 0.08, 0.27, fin(TRIM), 0.018)
+	# Each shade uses its own family slots; the blue left lens is shared across emergency roles.
+	s.show()
+	_beacon_housing(s, bar)
+	var left := bar + Vector3(-0.37, 0.095, 0.0)
+	var right := bar + Vector3(0.37, 0.095, 0.0)
+	s.keep_if(not guard, mid)
+	_beacon_lens(s, left, BEACON_BLUE, 0.0)
 	s.keep_if(liv, mid)
-	_side_text(s, "POLICJA", W, (z0 + z1) * 0.5, (y0 + y1) * 0.5, fin(POLICE_WHITE))
+	_beacon_lens(s, right, BEACON_RED, 0.5)
+	s.keep_if(amb, mid)
+	_beacon_lens(s, right, BEACON_BLUE, 0.5)
+	s.keep_if(guard, mid)
+	_beacon_lens(s, left, BEACON_AMBER, 0.0)
+	_beacon_lens(s, right, BEACON_AMBER, 0.0)
+	for face: Array in [s.edge_face(lower, widths, 1), s.edge_face(lower, widths, 5)]:
+		s.keep_if(not guard, mid)
+		s.pane(face, 0.35, 0.47, 0.45, 0.63, fin(BEACON_BLUE, BLINK, 2.0), 0.022)
+		s.keep_if(liv, mid)
+		s.pane(face, 0.53, 0.65, 0.45, 0.63, fin(BEACON_RED, BLINK, 2.5), 0.022)
+		s.keep_if(amb, mid)
+		s.pane(face, 0.53, 0.65, 0.45, 0.63, fin(BEACON_BLUE, BLINK, 2.5), 0.022)
+	# POLICJA on the band, both sides reading from the front of the letters (left side front
+	# to back, right side back to front). Condense the estate lettering to leave a blue margin.
+	s.keep_if(liv, mid)
+	_side_text(s, letters, PixelFont.width("POLICJA"), W, (z0 + z1) * 0.5, (y0 + y1) * 0.5,
+			fin(POLICE_WHITE), 0.044 if patrol else 0.05)
 	# AMBULANS in red above the ambulance's band, on the box behind the cab.
 	s.keep_if(amb, mid)
-	_side_text(s, "AMBULANS", W, (z0 + z1) * 0.5 + 0.3, 0.84, fin(AMBULANCE_RED))
+	_side_text(s, _text_rects("AMBULANS"), PixelFont.width("AMBULANS"), W,
+			(z0 + z1) * 0.5 + 0.3, 0.84, fin(AMBULANCE_RED))
 	s.show()
 	return s
 
 
-## `text` in the pixel font (5 cm pixels) on both sides of a body of half-width W, centred at
-## (zc, yc), reading from the front of the letters on each side.
-static func _side_text(s: Shape, text: String, W: float, zc: float, yc: float, f: Array) -> void:
-	var px := 0.05
-	var wide := PixelFont.width(text) * px
+static func _beacon_housing(s: Shape, at: Vector3) -> void:
+	s.box(at, Vector3(1.50, 0.07, 0.32), fin(GRILLE))
+	# The lenses close the divider's two sides.
+	var dark := fin(WELL)
+	var top := at.y + 0.135
+	for end: float in [-1.0, 1.0]:
+		var z := at.z + end * 0.13
+		s.quad(Vector3(at.x - 0.07, at.y + 0.035, z), Vector3(at.x + 0.07, at.y + 0.035, z),
+				Vector3(at.x + 0.07, top, z), Vector3(at.x - 0.07, top, z), dark, Vector3(0, 0, end))
+	s.quad(Vector3(at.x - 0.07, top, at.z - 0.13), Vector3(at.x + 0.07, top, at.z - 0.13),
+			Vector3(at.x + 0.07, top, at.z + 0.13), Vector3(at.x - 0.07, top, at.z + 0.13), dark, Vector3.UP)
+
+
+static func _beacon_lens(s: Shape, at: Vector3, colour: Color, phase: float) -> void:
+	s.box(at, Vector3(0.60, 0.12, 0.26), fin(colour, BLINK, phase))
+	var core := fin(colour, BLINK, 4.0 + phase)
+	var top := at.y + 0.06
+	for end: float in [-1.0, 1.0]:
+		var z := at.z + end * 0.131
+		s.quad(Vector3(at.x - 0.18, top - 0.04, z), Vector3(at.x + 0.18, top - 0.04, z),
+				Vector3(at.x + 0.18, top, z), Vector3(at.x - 0.18, top, z), core, Vector3(0, 0, end))
+	var y := top + 0.001
+	s.quad(Vector3(at.x - 0.18, y, at.z - 0.13), Vector3(at.x + 0.18, y, at.z - 0.13),
+			Vector3(at.x + 0.18, y, at.z + 0.13), Vector3(at.x - 0.18, y, at.z + 0.13), core, Vector3.UP)
+
+
+## Merge matching vertical runs across columns without changing the font's pixel mask.
+static func _text_rects(label: String) -> Array[Rect2i]:
+	var columns: Array[PackedInt32Array] = []
+	columns.resize(PixelFont.width(label))
+	PixelFont.each_pixel(label, 0, func(col: int, row: int) -> void: columns[col].append(row))
+	var rects: Array[Rect2i] = []
+	var previous := {}
+	for col in columns.size():
+		var rows := columns[col]
+		rows.sort()
+		var current := {}
+		var i := 0
+		while i < rows.size():
+			var first := rows[i]
+			var end := first + 1
+			i += 1
+			while i < rows.size() and rows[i] == end:
+				end += 1
+				i += 1
+			var run := Vector2i(first, end - first)
+			if previous.has(run):
+				var at: int = previous[run]
+				rects[at].size.x += 1
+				current[run] = at
+			else:
+				current[run] = rects.size()
+				rects.append(Rect2i(col, first, 1, run.y))
+		previous = current
+	return rects
+
+
+## Draw the pixel rectangles centred at (zc, yc), reading left to right on both sides.
+static func _side_text(s: Shape, rects: Array[Rect2i], width: int, W: float, zc: float, yc: float,
+		f: Array, px := 0.05) -> void:
+	const ROW_HEIGHT := 0.05
 	for sgn: float in [-1.0, 1.0]:
 		# Seen from +x the text runs towards -z, from -x towards +z.
 		var x := sgn * (W + 0.02)
-		var start := zc + sgn * wide * 0.5
-		var top := yc + 3.5 * px + PixelFont.BODY * px
-		PixelFont.each_pixel(text, 0, func(col: int, row: int) -> void:
-			var za := start - sgn * col * px
-			var zb := za - sgn * px
-			var yt := top - row * px
-			s.side_rect(x, sgn, yt - px, yt, minf(za, zb), maxf(za, zb), f))
+		var start := zc + sgn * width * px * 0.5
+		var top := yc + (3.5 + PixelFont.BODY) * ROW_HEIGHT
+		for r: Rect2i in rects:
+			var za := start - sgn * r.position.x * px
+			var zb := za - sgn * r.size.x * px
+			var yt := top - r.position.y * ROW_HEIGHT
+			s.side_rect(x, sgn, yt - r.size.y * ROW_HEIGHT, yt, minf(za, zb), maxf(za, zb), f)
 
 
-## Loop 2c: the parked cars' mesh (map_builder.gd, and main.gd for a city.scn baked before
-## it): a small saloon in the new shape with few triangles (hundreds are in view; ~40 each,
-## today's was 24). Plain vertex colours (foliage.gdshader multiplies them by the instance's
-## paint): a white body, PARKED_GLASS glass, dark wheels.
+## The ordinary parked car is one surface with four outlines inside the existing collider.
+## UV.x identifies the paint roles in parked.gdshaderinc. Older meshes have no parked tags.
+const PARKED_BODY := -32.0
+const PARKED_ROOF := -33.0
+const PARKED_WINDOW := -34.0
+const PARKED_WHEEL := -35.0
+const PARKED_BUMPER := -36.0
+# Roof front Z, roof rear Z, rear glass foot Z, shoulders Y, roof Y.
+const PARKED_OUTLINES := [
+	[-0.20, 1.30, 1.72, 0.91, 1.40],
+	[-0.18, 0.56, 1.18, 0.89, 1.37],
+	[-0.32, 1.72, 1.88, 0.92, 1.44],
+	[-0.44, 0.80, 1.75, 1.00, 1.50],
+]
+# Project each traffic chassis's three cabin banks to hatch, saloon, estate or crossover.
+const PARKED_PROJECTION := [[0, 0, 3], [1, 1, 1], [2, 2, 1], [3, 3, 2]]
+
+
+## RGB is the fleet swatch in sRGB. Alpha is 4 * outline + finish, as used by placed cars.
+## Use the original bay coordinates and seed, so reordering, streaming and shoves keep the look.
+static func parked_paint(x: float, z: float, seed: int) -> Color:
+	var mixed := (roundi(x * 100.0) * 73856093 ^ roundi(z * 100.0) * 19349663 ^ seed * 83492791 ^ 0x9e3779b9) & 0xffffffff
+	for _pass in 2:
+		mixed = ((mixed ^ (mixed >> 16)) * 0x45d9f3b) & 0xffffffff
+	mixed ^= mixed >> 16
+	var roll := mixed % (100 * FleetLooks.TABLE_SIZE)
+	var chassis := FleetLooks.body_shape(TRAFFIC[0], (float(roll) + 0.5) / (100.0 * FleetLooks.TABLE_SIZE))
+	var look := FleetLooks.sample(chassis, roll)
+	var outline: int = PARKED_PROJECTION[chassis][look >> 7]
+	return Color(FleetLooks.SWATCHES[look & 31], float(4 * outline + ((look >> 5) & 3)))
+
+
 static func parked_mesh() -> ArrayMesh:
-	return _parked_saloon(FIXED)
+	var shapes: Array[Shape] = []
+	for profile: Array in PARKED_OUTLINES:
+		shapes.append(_parked_saloon(profile))
+	var mesh := family(shapes, 0.0)
+	# The renderer culls using the base mesh, so cover the taller alternate outlines too.
+	mesh.custom_aabb = AABB(Vector3(-0.9, 0.0, -2.1), Vector3(1.8, 1.5, 4.2))
+	return mesh
 
 
-## Same parked saloon with PAINT on the body so `Models.material()` tints each instance from
-## `INSTANCE_CUSTOM.rgb` (used by place scripts via `SoftThings.add_parked`).
-static func parked_painted_mesh() -> ArrayMesh:
-	return _parked_saloon(PAINT)
-
-
-static func _parked_saloon(body_mode: float) -> ArrayMesh:
+static func _parked_saloon(profile: Array) -> Shape:
 	var s := Shape.new()
-	var body := fin(Color.WHITE, body_mode)
-	var glass := fin(PARKED_GLASS)
-	var lower := PackedVector2Array([Vector2(-2.08, 0.3), Vector2(-2.1, 0.6), Vector2(-1.94, 0.8),
-			Vector2(-0.82, 0.93), Vector2(1.42, 0.96), Vector2(2.04, 0.92), Vector2(2.1, 0.32)])
-	var lw := PackedFloat32Array([0.87, 0.87, 0.87, 0.87, 0.87, 0.87, 0.87])
-	s.loft(lower, lw, [body, body, body, body, body, body, null], body)
-	var house := PackedVector2Array([Vector2(-0.82, 0.93), Vector2(-0.12, 1.4), Vector2(1.18, 1.41), Vector2(1.42, 0.96)])
+	var body := fin(Color.WHITE, PARKED_BODY)
+	var bumper := fin(Color.WHITE, PARKED_BUMPER)
+	var glass := fin(PARKED_GLASS, PARKED_WINDOW)
+	var deck: float = profile[3]
+	var roof: float = profile[4]
+	# Four exposed bands and two three-triangle sides. The canopy sits on the level deck.
+	var lower := PackedVector2Array([Vector2(-2.1, 0.28), Vector2(-2.05, 0.70),
+			Vector2(-0.85, deck), Vector2(2.04, deck), Vector2(2.1, 0.28)])
+	var lw := PackedFloat32Array([0.84, 0.84, 0.87, 0.87, 0.84])
+	s.loft(lower, lw, [bumper, body, body, bumper, null], body)
+	var house := PackedVector2Array([Vector2(-0.85, deck), Vector2(profile[0], roof),
+			Vector2(profile[1], roof), Vector2(profile[2], deck)])
 	var hw := PackedFloat32Array([0.83, 0.68, 0.68, 0.83])
-	s.loft(house, hw, [glass, body, glass, null], glass)
+	s.loft(house, hw, [glass, fin(Color.WHITE, PARKED_ROOF), glass, null], glass)
 	for z: float in [-1.35, 1.3]:
 		for sgn: float in [-1.0, 1.0]:
-			s.side_rect(sgn * 0.885, sgn, 0.0, 0.42, z - 0.32, z + 0.32, fin(TYRE))
-	return s.mesh()
-
-
-## Loop 2c: gives a prebuilt city's parked cars (city.scn, baked before loop 2c) this mesh:
-## they all share one mesh resource, so its surface is replaced in place. Parked cars are
-## the MultiMeshes drawn with the foliage material at sway 0.
-static func renew_parked(nodes: Array[Node]) -> bool:
-	for n in nodes:
-		var mmi := n as MultiMeshInstance3D
-		if mmi == null or mmi.multimesh == null or not mmi.material_override is ShaderMaterial:
-			continue
-		var mat := mmi.material_override as ShaderMaterial
-		if mat.shader == null or not mat.shader.resource_path.ends_with("foliage.gdshader"):
-			continue
-		var sway: Variant = mat.get_shader_parameter("sway")
-		if sway == null or float(sway) != 0.0:
-			continue
-		var old := mmi.multimesh.mesh as ArrayMesh
-		if old == null:
-			continue
-		var fresh := parked_mesh()
-		old.clear_surfaces()
-		old.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, fresh.surface_get_arrays(0))
-		return true
-	return false
+			s.side_rect(sgn * 0.885, sgn, 0.0, 0.42, z - 0.32, z + 0.32, fin(TYRE, PARKED_WHEEL))
+	return s
 
 
 ## Loop 2c: the player's hatchback (car.gd): [body, head lamps, tail lamps] (three draw
@@ -1753,74 +2506,310 @@ static func player_bike_meshes(paint: Array, stripes: Array) -> Array[ArrayMesh]
 	return [body, heads.mesh(), tails.mesh()]
 
 
-## The rivals' cars, one look each (style 0..5), all colours fixed (loop 2c: built from the
-## same shapes as the traffic, none of them saturated red).
-static func rival_mesh(style: int) -> ArrayMesh:
-	var s := Shape.new()
-	match style:
-		0:  # Seba z Pragi: lowered purple coupe, a big wing, pink stripes
-			var purple := fin(Color("#7b2fbf"))
-			var p := spec("coupe")
-			_vehicle(s, p, purple)
-			var lower := _lower(p)
-			var lw := _widths(lower, p["W"])
-			var pink := fin(Color("#ff4fd8"))
-			for face: Array in [s.edge_face(lower, lw, 2)]:
-				for u: Vector2 in [Vector2(0.36, 0.45), Vector2(0.55, 0.64)]:
-					s.pane(face, u.x, u.y, 0.0, 1.0, pink, 0.01)
-			var tail_z: float = p["L"] * 0.5 - 0.3
-			for x: float in [-0.7, 0.7]:
-				s.box(Vector3(x, 1.02, tail_z), Vector3(0.08, 0.26, 0.1), fin(TYRE))
-			s.box(Vector3(0.0, 1.16, tail_z + 0.04), Vector3(1.96, 0.06, 0.46), fin(Color("#1c1c1e")))
-		1:  # Mordor Mike: grey company estate, dark glass, roof box
-			var grey := fin(Color("#6d7480"))
-			var p := spec("estate")
-			_vehicle(s, p, grey, [], fin(Color("#1e2530")))
-			s.box(Vector3(0.0, p["roof_y"] + 0.26, 0.55), Vector3(0.95, 0.36, 1.9), fin(Color("#202124")))
-		2:  # Janusz z Paszatem: lime-green lowered Paszat estate (ex-taxi), a sub in the boot
-			var p := spec("estate")
-			p.merge({"L": 3.4, "axle_f": -1.05, "axle_r": 1.05}, true)  # a short Paszat: the rival's box stays 3.4 m (rivals.gd; the race bench is sensitive to it)
-			_vehicle(s, p, fin(Color("#9ad84a")), [], fin(Color("#1e2530")))
-			var roof_y: float = p["roof_y"]
-			s.box(Vector3(0.0, roof_y + 0.07, -0.4), Vector3(0.1, 0.08, 1.7), fin(Color("#f4f4ee")))  # roof rails, the taxi light's old spot
-			s.box(Vector3(0.0, roof_y + 0.16, 0.2), Vector3(0.5, 0.1, 0.22), fin(Color("#f2c230")))  # the old taxi sign, kept for the style
-			var tail_z: float = p["L"] * 0.5 - 0.3
-			s.box(Vector3(0.0, 1.0, tail_z), Vector3(1.2, 0.34, 0.1), fin(Color("#1c1c1e")))  # the subwoofer box through the tailgate glass
+static var _rival_meshes: Dictionary[int, ArrayMesh] = {}
 
-		3:  # Słoik z Radomia: white van, a pickle-green stripe, mum's jars on the roof rack
-			var p := spec("panel van")
-			_vehicle(s, p, fin(Color("#f2f2ee")))
-			var W: float = p["W"]
-			for sgn: float in [-1.0, 1.0]:
-				s.side_rect(sgn * (W + 0.01), sgn, 0.8, 1.0, -1.0, 2.5, fin(Color("#5a8f3c")))
-			s.box(Vector3(0.0, 2.48, 0.6), Vector3(1.6, 0.06, 2.6), fin(TRIM))
+
+static func rival_mesh(style: int, rich: bool = rich_road) -> ArrayMesh:
+	var key := style * 2 + int(rich)
+	if not _rival_meshes.has(key):
+		_rival_meshes[key] = _build_rival(style, rich)
+	return _rival_meshes[key]
+
+
+const SPORT_SIDE_RECESS := 0.034
+const SPORT_WING_HALF_DEPTH := 0.20
+const SEBA_WING := Vector2(1.95, 1.15)  # z, underside y
+const BARTEK_WING := Vector2(1.53, 1.47)
+
+
+static func rival_profile(style: int) -> Dictionary:
+	var p: Dictionary
+	match style:
+		0:
+			p = spec("coupe")
+			p.merge({"W": 0.945, "front_inset": 0.045, "rear_inset": 0.025, "gw1": 0.63,
+					"roof_y": 1.19, "cowl_z": -0.62, "r": 0.34}, true)
+		1:
+			p = spec("estate")
+			p.merge({"L": 4.7, "W": 0.945, "gw0": 0.84, "gw1": 0.74, "roof_z1": 2.04}, true)
+		2:
+			p = spec("estate")
+			p.merge({"L": 3.4, "W": 0.785, "gw0": 0.745, "gw1": 0.64, "cowl_z": -0.68,
+					"roof_z0": -0.20, "roof_z1": 1.42, "belt_z": 1.60, "tail_y": 0.99,
+					"axle_f": -1.05, "axle_r": 1.05, "r": 0.29}, true)
+		3:
+			p = spec("panel van")
+			p.merge({"gw0": 0.95, "belt_z": 2.515, "roof_z1": 2.51, "tail_in": 0.07}, true)
+		4:
+			p = spec("saloon")
+			p.merge({"L": 4.8, "W": 0.945, "axle_f": -1.5, "axle_r": 1.48, "belt_z": 1.29,
+					"roof_z1": 0.76, "belt_y": 1.14, "tail_y": 1.22, "bump_r": 0.66, "roof_y": 1.51}, true)
+		_:
+			p = spec("hatch")
+			p.merge({"L": 3.9, "W": 0.895, "roof_z1": 1.38, "belt_z": 1.64,
+					"roof_y": 1.49, "gw1": 0.72}, true)
+	return p
+
+
+static func rival_signal_anchors(style: int) -> Dictionary:
+	var wing := Vector2.ZERO
+	if style == 0:
+		wing = SEBA_WING
+	elif style == 5:
+		wing = BARTEK_WING
+	var anchors := sport_signal_anchors(rival_profile(style))
+	if wing != Vector2.ZERO:
+		anchors["high"] = Vector3(0, wing.y + 0.0275, wing.x + SPORT_WING_HALF_DEPTH + 0.012)
+	return anchors
+
+
+static func _build_rival(style: int, rich: bool) -> ArrayMesh:
+	var s := Shape.new()
+	var p := rival_profile(style)
+	var lower := _lower(p)
+	var widths := sport_widths(lower, p)
+	var house := sport_house(p)
+	var hw := sport_house_widths(p)
+	var roof := s.edge_face(house, hw, 1)
+	match style:
+		0:  # Seba's flared coupé
+			var purple := fin(Color("#823fd0"))
+			sport_body(s, p, purple, fin(Color("#512a79")), fin(GLASS), rich)
+			var pink := fin(Color("#ff63dc"))
+			for face: Array in [s.edge_face(lower, widths, 2), s.edge_face(lower, widths, 4)]:
+				for u: Vector2 in [Vector2(0.28, 0.45), Vector2(0.55, 0.72)]:
+					s.pane(face, u.x, u.y, 0.02, 0.98, pink, 0.006)
+			for u: Vector2 in [Vector2(0.22, 0.43), Vector2(0.57, 0.78)]:
+				s.pane(roof, u.x, u.y, 0.02, 0.98, pink, 0.006)
+			sport_wing(s, SEBA_WING.x, 0.90, SEBA_WING.y, 1.9, fin(TRIM), 0.16, pink)
+		1:  # Mike's graphite estate and broad roof pod
+			var graphite := fin(Color("#535965"))
+			sport_body(s, p, graphite, graphite, fin(Color("#141922")), rich)
+			s.loft(PackedVector2Array([Vector2(-0.12, 1.465), Vector2(0.22, 1.77),
+					Vector2(1.55, 1.77), Vector2(1.96, 1.465)]),
+					PackedFloat32Array([0.56, 0.68, 0.63, 0.47]),
+					[fin(TRIM), fin(Color("#8a919a")), fin(Color("#3d434e")), null], fin(TRIM))
+		2:  # Janusz's short ex-taxi wagon
+			var lime := fin(Color("#a9df43"))
+			sport_body(s, p, lime, lime, fin(Color("#253328")), rich)
+			s.box(Vector3(0, 1.535, 0.10), Vector3(0.62, 0.13, 0.29), fin(TRIM))
+			s.quad(Vector3(-0.31, 1.601, -0.045), Vector3(0.31, 1.601, -0.045),
+					Vector3(0.31, 1.601, 0.245), Vector3(-0.31, 1.601, 0.245),
+					fin(Color("#ffd94a")), Vector3.UP)
+			var glass := s.edge_face(house, hw, 2)
+			var out := Shape.face_normal(glass)
+			var mount := Shape.face_point(glass, Vector2(0.5, 0.50))
+			sport_disc(s, mount + out * 0.035, out, 0.24, 0.025,
+					fin(Color("#85917f")), fin(TRIM), 0.72, 0.039)
+		3:  # Słoik's pickle van
+			var white := fin(Color("#f4f3e8"))
+			sport_body(s, p, white, white, fin(GLASS), rich)
+			var green := fin(Color("#6c9e2d"))
+			s.pane_quad(s.side_face(house, hw, 1), Vector2(0.19, 0.12), Vector2(0.90, 1.0),
+					Vector2(0.74, 1.0), Vector2(0.19, 0.38), green, 0.006)
+			s.pane_quad(s.side_face(house, hw, -1), Vector2(0.19, 0.10), Vector2(0.82, 0.58),
+					Vector2(0.82, 0.85), Vector2(0.19, 0.30), green)
+			s.pane_quad(roof, Vector2(0.80, 0.82), Vector2(1.0, 0.74),
+					Vector2(1.0, 0.90), Vector2(0.80, 0.99), green, 0.006)
+			s.box(Vector3(0, 2.456, 0.73), Vector3(1.65, 0.08, 1.90), fin(TRIM))
 			for k in 4:
-				var jar := Vector3(-0.55 + k * 0.37, 2.67, 0.2 + (k % 2) * 0.6)
-				s.box(jar, Vector3(0.24, 0.32, 0.24), fin(Color("#d9a441")))
-				s.box(jar + Vector3(0, 0.19, 0), Vector3(0.26, 0.06, 0.26), fin(Color("#f0f0ea")))
-		4:  # Taksiarz Zbyszek: long black saloon, yellow sign and chequer band
-			var p := spec("saloon")
-			p.merge({"L": 4.8, "axle_f": -1.5, "axle_r": 1.48}, true)
-			_vehicle(s, p, fin(Color("#232428")))
-			var W: float = p["W"]
-			s.box(Vector3(0.0, p["roof_y"] + 0.13, 0.2), Vector3(0.8, 0.24, 0.34), fin(Color("#f3c72b"), LIT_SIGN))
-			var y0: float = p["belt_y"] - 0.3
-			var z0: float = p["axle_f"] + 0.42
-			var z1: float = p["axle_r"] - 0.42
-			for sgn: float in [-1.0, 1.0]:
-				s.side_rect(sgn * (W + 0.01), sgn, y0, y0 + 0.17, z0, z1, fin(Color("#e8e4d8")))
-				for k in 10:
-					if k % 2 == 0:
-						s.side_rect(sgn * (W + 0.018), sgn, y0 + 0.02, y0 + 0.15, lerpf(z0, z1, k / 10.0),
-								lerpf(z0, z1, (k + 1) / 10.0), fin(Color("#f3c72b")))
-		_:  # Bulwar Bartek: neon-green hatch, magenta wing, a speaker on the roof
-			var p := spec("hatch")
-			_vehicle(s, p, fin(Color("#7cff3a")))
-			var roof_y: float = p["roof_y"]
-			s.box(Vector3(0.0, roof_y + 0.18, 0.4), Vector3(0.7, 0.36, 0.5), fin(Color("#1c1c1e")))
-			s.box(Vector3(0.0, roof_y + 0.18, 0.14), Vector3(0.36, 0.24, 0.02), fin(Color("#ff4fd8")))
-			s.box(Vector3(0.0, roof_y + 0.01, p["roof_z1"] + 0.12), Vector3(1.6, 0.06, 0.36), fin(Color("#ff4fd8")))
-	return s.mesh()
+				var x := -0.42 + (k % 2) * 0.84
+				var z := 0.27 + int(k >= 2) * 0.85
+				var pale := k in [0, 3]
+				var jar := fin(Color("#839e32") if pale else Color("#b8a34b"))
+				s.box(Vector3(x, 2.643, z), Vector3(0.38, 0.30, 0.38), jar)
+				s.box(Vector3(x, 2.813, z), Vector3(0.44, 0.045, 0.44),
+						fin(Color("#f1e8c8") if pale else Color("#99b440")))
+		4:  # Zbyszek's gold-checkered taxi
+			var black := fin(Color("#24252a"))
+			sport_body(s, p, black, black, fin(GLASS), rich)
+			var gold := fin(Color("#f6bf36"))
+			s.box(Vector3(0, float(p["roof_y"]) + 0.12, 0.20), Vector3(0.99, 0.24, 0.35),
+					fin(Color("#ffcd42"), LIT_SIGN))
+			var shoulder := s.edge_face(lower, widths, 4)
+			for side: float in [-1, 1]:
+				var x: float = side * (p["W"] - SPORT_SIDE_RECESS + 0.004)
+				s.side_rect(x, side, 0.53, 0.82, -1.03, 1.03, fin(Color("#8f6930")))
+				for k in 5:
+					var y := 0.53 + 0.145 * (k % 2)
+					s.side_rect(x + side * 0.003, side, y, y + 0.145, -1.03 + k * 0.412,
+							-1.03 + (k + 1) * 0.412, gold)
+				var u := Vector2(0.05, 0.19) if side < 0 else Vector2(0.81, 0.95)
+				s.pane(shoulder, u.x, u.y, 0.08, 0.48, gold, 0.008)
+		_:  # Bartek's bright hatch and roof speaker
+			var green := fin(Color("#69e747"))
+			var pink := fin(Color("#e738b9"))
+			sport_body(s, p, green, green, fin(GLASS), rich)
+			s.box(Vector3(0, 1.548, 0.59), Vector3(0.76, 0.12, 0.68), fin(TRIM))
+			sport_disc(s, Vector3(0, 1.65, 0.59), Vector3.UP, 0.32, 0.032,
+					pink, fin(Color("#523a64")), 0.80, 0.046)
+			sport_wing(s, BARTEK_WING.x, 1.03, BARTEK_WING.y, 1.76, pink)
+			sport_endplates(s, BARTEK_WING.x, BARTEK_WING.y, 1.76, fin(Color("#ff64cc")))
+	return s.mesh(true)
+
+
+## In a sporting profile W is the lateral limit at the hub. The painted side and
+## arch sit 34 mm and 29 mm inboard respectively, with the tyre 12 mm inboard.
+static func sport_widths(lower: PackedVector2Array, p: Dictionary) -> PackedFloat32Array:
+	var widths := _body_widths(lower, p)
+	for i in widths.size():
+		widths[i] -= SPORT_SIDE_RECESS
+	return widths
+
+
+static func sport_house(p: Dictionary) -> PackedVector2Array:
+	return PackedVector2Array([Vector2(p["cowl_z"], p["cowl_y"]), Vector2(p["roof_z0"], p["roof_y"]),
+			Vector2(p["roof_z1"], p["roof_y"]), Vector2(p["belt_z"], p["belt_y"])])
+
+
+static func sport_house_widths(p: Dictionary) -> PackedFloat32Array:
+	return PackedFloat32Array([p["gw0"], p["gw1"], p["gw1"], p["gw0"]])
+
+
+## Right-hand lamp mounts from the same exterior faces as the body. RaceSignals
+## mirrors the paired mounts and keeps the road pools based on the driver's size.
+static func sport_signal_anchors(p: Dictionary) -> Dictionary:
+	var shape := Shape.new()
+	var lower := _lower(p)
+	var widths := sport_widths(lower, p)
+	var nose := shape.edge_face(lower, widths, 1)
+	var back := shape.edge_face(lower, widths, 5)
+	var rear_glass := shape.edge_face(sport_house(p), sport_house_widths(p), 2)
+	return {
+		"head": Shape.face_point(nose, Vector2(0.82, 0.59), 0.022),
+		"tail": Shape.face_point(back, Vector2(0.82, 0.37), 0.022),
+		"high": Shape.face_point(rear_glass, Vector2(0.50, 0.76), 0.022),
+		"front_turn": Shape.face_point(nose, Vector2(0.90, 0.35), 0.022),
+		"rear_turn": Shape.face_point(back, Vector2(0.90, 0.23), 0.022),
+		"side_turn": Vector3(widths[2] + 0.022, float(p["nose"]) - 0.10,
+				lerpf(lower[2].x, lower[3].x, 0.65)),
+	}
+
+
+## A fixed-colour sporting shell. Keep the bumpers and arches inside the body surface
+## budget so the details that change the silhouette fit in the same draw.
+static func sport_body(s: Shape, p: Dictionary, paint: Array, roof: Array, glass: Array,
+		rich: bool, custom_heads := false, custom_tails := false) -> void:
+	var trim := fin(TRIM)
+	var lower := _lower(p)
+	var widths := sport_widths(lower, p)
+	s.loft(lower, widths, [trim, paint, paint, paint, paint, paint, trim, null], [])
+	_road_lower_sides(s, lower, widths, paint, true, trim)
+	var house := sport_house(p)
+	var hw := sport_house_widths(p)
+	s.loft(house, hw, [paint, roof, paint, null], paint)
+	var ws: Vector2 = p["ws_v"]
+	s.pane(s.edge_face(house, hw, 0), 0.045, 0.955, ws.x, ws.y, glass, 0.006)
+	if p["rear_pane"]:
+		s.pane(s.edge_face(house, hw, 2), 0.06, 0.94, 0.06, 0.94, glass, 0.006)
+	for side: float in [-1, 1]:
+		var face := s.side_face(house, hw, side)
+		var split: float = p["bp"]
+		var sill: Vector2 = p["sp_v"]
+		s.pane(face, 0.04, split - 0.025, sill.x, sill.y, glass, 0.006)
+		if p["rear_pane"]:
+			s.pane(face, split + 0.025, 0.95, sill.x, sill.y, glass, 0.006)
+		var sides := 8 if rich else 6
+		var r: float = p["r"]
+		var w: float = p["W"]
+		for z: float in [p["axle_f"], p["axle_r"]]:
+			var y := r * cos(PI / sides)
+			if rich:
+				s.arch(side * (w - SPORT_SIDE_RECESS + 0.005), side, z, y, r + 0.045, p["sill"], fin(WELL))
+			s.wheel(Vector3(side * (w - 0.127), y, z), r, 0.23, sides, side,
+					fin(TYRE), fin(HUB), 0, true, 0.62)
+	var nose := s.edge_face(lower, widths, 1)
+	var back := s.edge_face(lower, widths, 5)
+	if not p.get("split_grille", false):
+		s.pane(nose, 0.32, 0.68, 0.22, 0.73, fin(GRILLE))
+	if not custom_heads:
+		for u: Vector2 in [Vector2(0.04, 0.27), Vector2(0.73, 0.96)]:
+			s.pane(nose, u.x, u.y, 0.34, 0.84, fin(HEADLIGHT, HEAD_LAMP))
+	if not custom_tails:
+		for u: Vector2 in [Vector2(0.04, 0.28), Vector2(0.72, 0.96)]:
+			s.pane(back, u.x, u.y, 0.18, 0.56, fin(TAIL, TAIL_LAMP))
+	if rich:
+		s.pane(back, 0.38, 0.62, 0.56, 0.78, fin(PLATE))
+		for u: Vector2 in [Vector2(0.08, 0.26), Vector2(0.74, 0.92)]:
+			s.pane(nose, u.x, u.y, 0.21, 0.31, trim)
+
+
+## Two open-ended uprights meet the deck and blade. A raised middle makes an arched profile.
+static func sport_wing(s: Shape, z: float, foot: float, blade: float, span: float,
+		finish: Array, arch := 0.0, centre_top: Array = []) -> void:
+	var half := span * 0.5
+	var support := half * 0.58
+	for side: float in [-1, 1]:
+		var x := side * support
+		s.side_rect(x - 0.052, -1, foot, blade, z - 0.08, z + 0.08, finish)
+		s.side_rect(x + 0.052, 1, foot, blade, z - 0.08, z + 0.08, finish)
+		for end: float in [-1, 1]:
+			var edge := z + end * 0.08
+			s.quad(Vector3(x - 0.052, foot, edge), Vector3(x + 0.052, foot, edge),
+					Vector3(x + 0.052, blade, edge), Vector3(x - 0.052, blade, edge),
+					finish, Vector3(0, 0, end))
+	var stations := [-half, -support, support, half] if arch > 0.0 else [-half, half]
+	for i in stations.size() - 1:
+		var a := Vector3(stations[i], blade, z)
+		var b := Vector3(stations[i + 1], blade, z)
+		var front := Vector3.FORWARD * SPORT_WING_HALF_DEPTH
+		var rear := Vector3.BACK * SPORT_WING_HALF_DEPTH
+		var top := Vector3.UP * 0.055
+		if arch > 0.0 and i == 0:
+			a.y -= arch
+		elif i == 2:
+			b.y -= arch
+		if i == 1 and not centre_top.is_empty():
+			s.quad(a + front + top, b + front + top, b + rear + top, a + rear + top, centre_top, Vector3.UP)
+		else:
+			s.quad(a + front + top, b + front + top, b + rear + top, a + rear + top, finish, Vector3.UP)
+		s.quad(a + front, b + front, b + front + top, a + front + top, finish, Vector3.FORWARD)
+		s.quad(a + rear, b + rear, b + rear + top, a + rear + top, finish, Vector3.BACK)
+		s.quad(a + front, b + front, b + rear, a + rear, finish, Vector3.DOWN)
+		if i == 0:
+			s.quad(a + rear, a + front, a + front + top, a + rear + top, finish, Vector3.LEFT)
+		if i == stations.size() - 2:
+			s.quad(b + front, b + rear, b + rear + top, b + front + top, finish, Vector3.RIGHT)
+
+
+## The blade closes the bottom of each endplate.
+static func sport_endplates(s: Shape, z: float, blade: float, span: float, finish: Array) -> void:
+	for side: float in [-1, 1]:
+		var outer := side * (span * 0.5 - 0.003)
+		var inset := Vector3(-side * 0.048, 0, 0)
+		var front := Vector3(outer, blade + 0.025, z - SPORT_WING_HALF_DEPTH)
+		var rear := Vector3(outer, blade + 0.025, z + SPORT_WING_HALF_DEPTH)
+		var peak := Vector3(outer, blade + 0.17, z + 0.075)
+		s.tri(front, rear, peak, finish, Vector3.RIGHT * side)
+		s.tri(front + inset, rear + inset, peak + inset, finish, Vector3.LEFT * side)
+		s.quad(front, peak, peak + inset, front + inset, finish, Vector3.UP)
+		s.quad(peak, rear, rear + inset, peak + inset, finish, Vector3.UP)
+
+
+## An octagonal rim with an inset face, used for lamps and speaker cones. A skirt
+## extends back into the mounting surface and flares slightly at its base.
+static func sport_disc(s: Shape, centre: Vector3, out: Vector3, radius: float, recess: float,
+		rim: Array, inset: Array, inner := 0.62, skirt := 0.0) -> void:
+	var right := Vector3.RIGHT
+	var up := out.cross(right)
+	var ring: Array[Vector3] = []
+	for i in 8:
+		var a := TAU * i / 8.0
+		ring.append((right * cos(a) + up * sin(a)) * radius)
+	var back := centre - out * recess
+	if rim.is_empty():
+		inner = 1.0
+	else:
+		for i in 8:
+			var a := ring[i]
+			var b := ring[(i + 1) % 8]
+			s.quad(centre + a, centre + b, back + b * inner, back + a * inner, rim, out)
+			if skirt > 0.0:
+				var base := centre - out * skirt
+				s.quad(centre + b, centre + a, base + a * 1.05, base + b * 1.05,
+						rim, a + b)
+	for i in range(1, 7):
+		s.tri(back + ring[0] * inner, back + ring[i] * inner, back + ring[i + 1] * inner, inset, out)
 
 
 ## The lower-body profile _vehicle() lofts for spec p (for laying panes on it).
@@ -1837,6 +2826,22 @@ static func _widths(profile: PackedVector2Array, w: float) -> PackedFloat32Array
 	out.resize(profile.size())
 	out.fill(w)
 	return out
+
+
+static func _body_widths(profile: PackedVector2Array, p: Dictionary) -> PackedFloat32Array:
+	var w: float = p["W"]
+	if p.has("front_inset"):
+		var front: float = w - p["front_inset"]
+		var rear: float = w - p["rear_inset"]
+		return PackedFloat32Array([front, front, w, w, w, w, rear, rear])
+	if p.get("road_pilot", false):
+		var front_width := w - 0.25
+		var rear_width := w - 0.13
+		return PackedFloat32Array([
+				lerpf(front_width, w, inverse_lerp(profile[1].x, profile[2].x, profile[0].x)),
+				front_width, w, w, w, w, rear_width,
+				lerpf(rear_width, w, inverse_lerp(profile[6].x, profile[5].x, profile[7].x))])
+	return _widths(profile, w)
 
 
 ## F's ask (2026-11-07): people riding inside the trams and buses. Seated (and now and then
@@ -2015,39 +3020,105 @@ static func rain_sync(twin: MultiMeshInstance3D, src: MultiMeshInstance3D, raini
 		twin.visible = on
 
 
-## The pedestrian figure as one table (person_mesh's boxes): name, centre, size, colour, part, leg mark
-## (actor.gdshader swings marked legs), the joint it turns about, and whether the upper body carries it.
-## person_shape() poses it; walker_family() makes the walkers' dive poses from it, so a change of the
-## figure here changes every pose with it (shared with the livelier-places thread's people pilot).
+## The pedestrian figure (F 2026-12-22, livelier-places A2; the A1 pilot sheet in PR #1895) as one
+## table: name, centre, size, colour, part, UV.y mark, parent row (-1: the body), joint (in the
+## figure's rest frame), and whether only the rich figure has it. Faces -z, feet at y 0. Knees and
+## elbows (thigh/shin, upper/fore) so it can sit on a bench and hold a phone. A pose turns a row about
+## its joint and carries its children with it (person_shape), so every pose keeps every row and the
+## walkers' poses share one family mesh (walker_family, shared with the bike-riders thread).
+## UV.y marks: +1 / -1 the left / right leg (actor.gdshader swings them); LOOK + bit a row drawn only
+## for a figure whose look has that bit, NOT_LOOK + bit a row drawn only without it (person_look).
+const SKIN := Color("#d9a47b")
+const HAIR := Color("#3b2a20")
+const SHOE := Color("#24211f")
+const LOOK := 20.0
+const NOT_LOOK := 40.0
+## The looks (bits of person_look's number, actor.gdshader reads them from INSTANCE_CUSTOM.a / 16).
+const LOOK_BAG := 0
+const LOOK_PACK := 1
+const LOOK_LONG_HAIR := 2
+const LOOK_COAT := 3
+const LOOK_PHONE := 4
 const PERSON := [
-	["leg_l", Vector3(-0.11, 0.43, 0), Vector3(0.17, 0.86, 0.22), Color.WHITE, TROUSERS, -1.0, Vector3(-0.11, 0.86, 0), false],
-	["leg_r", Vector3(0.11, 0.43, 0), Vector3(0.17, 0.86, 0.22), Color.WHITE, TROUSERS, 1.0, Vector3(0.11, 0.86, 0), false],
-	["torso", Vector3(0, 1.15, 0), Vector3(0.46, 0.62, 0.28), Color.WHITE, PAINT, 0.0, Vector3(0, 0.86, 0), true],
-	["arm_l", Vector3(-0.29, 1.12, 0), Vector3(0.12, 0.56, 0.16), Color.WHITE, PAINT, 0.0, Vector3(-0.29, 1.4, 0), true],
-	["arm_r", Vector3(0.29, 1.12, 0), Vector3(0.12, 0.56, 0.16), Color.WHITE, PAINT, 0.0, Vector3(0.29, 1.4, 0), true],
-	["head", Vector3(0, 1.58, 0), Vector3(0.26, 0.26, 0.26), Color("#e2b48c"), FIXED, 0.0, Vector3(0, 1.46, 0), true],
-	["hair", Vector3(0, 1.72, 0.02), Vector3(0.28, 0.08, 0.3), Color("#4a3426"), FIXED, 0.0, Vector3(0, 1.46, 0), true],
+	["thigh_l", Vector3(-0.1, 0.655, 0), Vector3(0.17, 0.41, 0.2), Color.WHITE, TROUSERS, -1.0, -1, Vector3(-0.1, 0.86, 0), false],
+	["shin_l", Vector3(-0.1, 0.235, 0.01), Vector3(0.15, 0.43, 0.18), Color.WHITE, TROUSERS, -1.0, 0, Vector3(-0.1, 0.45, 0), false],
+	["thigh_r", Vector3(0.1, 0.655, 0), Vector3(0.17, 0.41, 0.2), Color.WHITE, TROUSERS, 1.0, -1, Vector3(0.1, 0.86, 0), false],
+	["shin_r", Vector3(0.1, 0.235, 0.01), Vector3(0.15, 0.43, 0.18), Color.WHITE, TROUSERS, 1.0, 2, Vector3(0.1, 0.45, 0), false],
+	["torso", Vector3(0, 1.14, 0), Vector3(0.46, 0.62, 0.27), Color.WHITE, PAINT, 0.0, -1, Vector3(0, 0.86, 0), false],
+	["upper_l", Vector3(-0.29, 1.27, 0), Vector3(0.12, 0.3, 0.15), Color.WHITE, PAINT, 0.0, 4, Vector3(-0.29, 1.4, 0), false],
+	["fore_l", Vector3(-0.29, 0.98, 0), Vector3(0.11, 0.3, 0.13), Color.WHITE, PAINT, 0.0, 5, Vector3(-0.29, 1.12, 0), false],
+	["upper_r", Vector3(0.29, 1.27, 0), Vector3(0.12, 0.3, 0.15), Color.WHITE, PAINT, 0.0, 4, Vector3(0.29, 1.4, 0), false],
+	["fore_r", Vector3(0.29, 0.98, 0), Vector3(0.11, 0.3, 0.13), Color.WHITE, PAINT, NOT_LOOK + LOOK_PHONE, 7, Vector3(0.29, 1.12, 0), false],
+	["head", Vector3(0, 1.6, -0.01), Vector3(0.24, 0.26, 0.25), SKIN, FIXED, 0.0, 4, Vector3(0, 1.46, 0), false],
+	["hair", Vector3(0, 1.72, 0.025), Vector3(0.27, 0.1, 0.28), HAIR, FIXED, 0.0, 9, Vector3(0, 1.46, 0), false],
+	# The looks: a tote from the right hand, a flat pack between the shoulder blades, the right
+	# forearm up at the ear (a phone; the hanging forearm folds away), long hair, a coat's skirt.
+	["bag", Vector3(0.3, 0.7, 0), Vector3(0.1, 0.34, 0.32), Color("#b8563a"), FIXED, LOOK + LOOK_BAG, 8, Vector3(0.29, 1.12, 0), false],
+	["pack", Vector3(0, 1.16, 0.2), Vector3(0.32, 0.42, 0.16), Color("#3f5f6b"), FIXED, LOOK + LOOK_PACK, 4, Vector3(0, 0.86, 0), false],
+	["phone_fore", Vector3(0.22, 1.32, -0.08), Vector3(0.11, 0.3, 0.13), Color.WHITE, PAINT, LOOK + LOOK_PHONE, 7, Vector3(0.29, 1.12, 0), false],
+	["long_hair", Vector3(0, 1.5, 0.12), Vector3(0.28, 0.36, 0.08), HAIR, FIXED, LOOK + LOOK_LONG_HAIR, 9, Vector3(0, 1.46, 0), true],
+	["coat", Vector3(0, 0.7, 0.0), Vector3(0.44, 0.34, 0.28), Color.WHITE, PAINT, LOOK + LOOK_COAT, 4, Vector3(0, 0.86, 0), true],
+	# Shoes: a dark sole and toe (rich only).
+	["shoe_l", Vector3(-0.1, 0.035, -0.04), Vector3(0.16, 0.07, 0.28), SHOE, FIXED, -1.0, 1, Vector3(-0.1, 0.45, 0), true],
+	["shoe_r", Vector3(0.1, 0.035, -0.04), Vector3(0.16, 0.07, 0.28), SHOE, FIXED, 1.0, 3, Vector3(0.1, 0.45, 0), true],
 ]
 ## Hip height (the upper body turns about it).
 const PERSON_HIP := Vector3(0, 0.86, 0)
 ## The walkers' dive poses (Astra 6.3 reactions plan 2.2, Opus review: discrete poses, no shader
-## blend): per part [x, y, z] degrees about its joint; "upper" leans the whole upper body about the
-## hip, "drop" lowers the whole figure (m). Feet stay the origin for an upright figure.
-const PERSON_LEAP := {"leg_r": Vector3(80, 0, 0), "leg_l": Vector3(-40, 0, 0), "arm_l": Vector3(40, 0, -115),
-		"arm_r": Vector3(55, 0, 100), "upper": Vector3(-25, 0, 0)}
-const PERSON_CATCH := {"leg_l": Vector3(84, 0, 6), "leg_r": Vector3(70, 0, -8), "arm_l": Vector3(-55, 0, -12),
-		"arm_r": Vector3(105, 0, 25), "upper": Vector3(8, 0, 0), "drop": 0.68}
+## blend): per row [x, y, z] degrees about its joint (children follow); "upper" leans the whole upper
+## body about the hip, "drop" lowers the whole figure (m). Feet stay the origin for an upright figure.
+const PERSON_LEAP := {"thigh_r": Vector3(80, 0, 0), "thigh_l": Vector3(-40, 0, 0), "upper_l": Vector3(40, 0, -115),
+		"upper_r": Vector3(55, 0, 100), "upper": Vector3(-25, 0, 0)}
+const PERSON_CATCH := {"thigh_l": Vector3(84, 0, 6), "thigh_r": Vector3(70, 0, -8), "upper_l": Vector3(-55, 0, -12),
+		"upper_r": Vector3(105, 0, 25), "upper": Vector3(8, 0, 0), "drop": 0.68}
+## Sitting on a seat at 0.45 m: thighs forward, shins down, hands on the knees.
+const PERSON_SIT := {"thigh_l": Vector3(90, 0, -3), "thigh_r": Vector3(90, 0, 3), "shin_l": Vector3(-90, 0, 0), "shin_r": Vector3(-90, 0, 0),
+		"upper_l": Vector3(20, 0, 0), "upper_r": Vector3(20, 0, 0), "fore_l": Vector3(50, 0, 0), "fore_r": Vector3(50, 0, 0), "drop": 0.41}
+## The A1 sheet's poses (game/tools/people_sheet.gd); looks go in the same dictionary as names.
+const PILOT_POSES := {
+	"walk": {},
+	"wait": {"upper_l": Vector3(0, 0, -5), "upper_r": Vector3(0, 0, 5), "fore_l": Vector3(25, 0, 0), "fore_r": Vector3(25, 0, 0),
+		"thigh_l": Vector3(0, 0, -4), "thigh_r": Vector3(0, 0, 4)},
+	"phone": {"phone": true, "head": Vector3(-15, 0, 0)},
+	"shopper": {"bag": true, "upper_r": Vector3(0, 0, 8)},
+	"backpack": {"pack": true, "upper_l": Vector3(-8, 0, 0), "upper_r": Vector3(-8, 0, 0), "fore_l": Vector3(35, 0, 0), "fore_r": Vector3(35, 0, 0)},
+	"sit": PERSON_SIT,
+}
+## A look row's name in a sheet pose dictionary, by bit.
+const LOOK_NAMES := ["bag", "pack", "long_hair", "coat", "phone"]
 
 
-## The figure (PERSON) in `pose` (see PERSON_LEAP) as a Shape.
-static func person_shape(pose := {}) -> Shape:
+## The figure in `pose` as a Shape. `rich` false leaves out the rich-only rows (shoes, long hair, the
+## coat). A look row is always built and marked for the shader (the game picks the look per person)
+## unless `pose` names looks (the sheet), which then folds away the rows the figure doesn't have.
+static func person_shape(pose := {}, rich := true) -> Shape:
 	var s := Shape.new()
-	var drop := Transform3D(Basis.IDENTITY, Vector3(0, -float(pose.get("drop", 0.0)), 0))
+	var root := Transform3D(Basis.IDENTITY, Vector3(0, -float(pose.get("drop", 0.0)), 0))
 	var upper := _about(PERSON_HIP, pose.get("upper", Vector3.ZERO))
+	var sheet := false
+	for n: String in LOOK_NAMES:
+		sheet = sheet or pose.has(n)
+	var xf: Array[Transform3D] = []
 	for p: Array in PERSON:
-		var x := drop * (upper if p[7] else Transform3D.IDENTITY) * _about(p[6], pose.get(p[0], Vector3.ZERO))
+		var parent: Transform3D = root if int(p[6]) < 0 else xf[int(p[6])]
+		if p[0] == "torso":
+			parent = root * upper
+		var turn: Variant = pose.get(p[0], Vector3.ZERO)
+		var x := parent * _about(p[7], turn if turn is Vector3 else Vector3.ZERO)
+		xf.append(x)
+		if p[8] and not rich:
+			continue
+		var mark: float = p[5]
+		var shown := true
+		if sheet and mark > LOOK - 0.5:
+			var bit := int(roundf(mark - (NOT_LOOK if mark > NOT_LOOK - 0.5 else LOOK)))
+			shown = bool(pose.get(LOOK_NAMES[bit], false)) == (mark < NOT_LOOK - 0.5)
+			mark = 0.0
 		s.xform = x
-		s.box(p[1], p[2], fin(p[3], p[4], p[5]), true)
+		if not shown:
+			s.hide(p[1])
+		s.box(p[1], p[2], fin(p[3], p[4], mark))
+		s.show()
 	s.xform = Transform3D.IDENTITY
 	return s
 
@@ -2060,6 +3131,27 @@ static func _about(at: Vector3, deg: Vector3) -> Transform3D:
 	return Transform3D(Basis.IDENTITY, at) * Transform3D(b, Vector3.ZERO) * Transform3D(Basis.IDENTITY, -at)
 
 
+## A person's look as the number actor.gdshader reads (INSTANCE_CUSTOM.a's 16s): one per person,
+## from `key` alone (no shared RNG drawn), so a person keeps his look and the walkers' draws stay
+## as they were. About 15 % carry a tote, 12 % a pack, 10 % are on the phone, 35 % have long hair,
+## 30 % (55 % in winter) wear a coat.
+static func person_look(key: int, winter := false) -> int:
+	var h := hash(key * 2654435761 + 97)
+	var bag := h % 100
+	var look := 0
+	if bag < 15:
+		look |= 1 << LOOK_BAG
+	elif bag < 27:
+		look |= 1 << LOOK_PACK
+	if (h / 100) % 100 < 10:
+		look |= 1 << LOOK_PHONE
+	if (h / 10000) % 100 < 35:
+		look |= 1 << LOOK_LONG_HAIR
+	if (h / 1000000) % 100 < (55 if winter else 30):
+		look |= 1 << LOOK_COAT
+	return look
+
+
 ## The walkers' mesh (pedestrians.gd): a family of the figure walking (shapes 0 and 1: a walker's
 ## own alpha 0..1 rounds to either), leaping and catching his fall (shapes 2, 3; pedestrians.gd
 ## pose_alpha picks them during a dive). The same look as person_mesh by construction.
@@ -2067,16 +3159,19 @@ static func walker_family() -> ArrayMesh:
 	return family([person_shape(), person_shape(), person_shape(PERSON_LEAP), person_shape(PERSON_CATCH)])
 
 
+## Everyone else's figure (crowds, stops, trains, clubs...): the same figure standing; its looks
+## follow the instance's alpha like the walkers' (none below 16).
 static func person_mesh() -> ArrayMesh:
-	var st := _begin()
-	for side in [-1.0, 1.0]:
-		box(st, Vector3(0.11 * side, 0.43, 0), Vector3(0.17, 0.86, 0.22), Color.WHITE, TROUSERS, side)
-	box(st, Vector3(0, 1.15, 0), Vector3(0.46, 0.62, 0.28), Color.WHITE, PAINT)
-	for side in [-1.0, 1.0]:
-		box(st, Vector3(0.29 * side, 1.12, 0), Vector3(0.12, 0.56, 0.16), Color.WHITE, PAINT)
-	box(st, Vector3(0, 1.58, 0), Vector3(0.26, 0.26, 0.26), Color("#e2b48c"))
-	box(st, Vector3(0, 1.72, 0.02), Vector3(0.28, 0.08, 0.3), Color("#4a3426"))
-	return st.commit()
+	return person_shape().mesh()
+
+
+## The A1 sheet's figure: simple or rich in a PILOT_POSES pose (looks folded as the pose says).
+static func person_v2(rich: bool, pose := {}) -> ArrayMesh:
+	var p := pose.duplicate()
+	for n: String in LOOK_NAMES:
+		if not p.has(n):
+			p[n] = false
+	return person_shape(p, rich).mesh()
 
 
 # --- C1b v2: the sculpted shop cars (F 2026-11-27: "boring; model them like the real cars, the way
