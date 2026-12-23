@@ -29,7 +29,8 @@ traffic.gd      every AI car: one Driver per car on the graph, drawn as one Mult
      │                   check's passenger hails the player (rides.gd offer_stranded), a courier's
      │                   van on its hazards, or a night sobriety check (road_rules.gd sober_*)
      │    └─ pavement_scenes.gd  its kinds that need no lane: finds the free room beside the kerb and
-     │                   plays the scene (a courier's stack goes over, boxes: loose_boxes.gd)
+     │                   plays the scene (a courier's stack goes over, boxes: loose_boxes.gd;
+     │                   a scooter stop and a wheel clamp, props: stage_props.gd)
      ├─ road_life.gd     the ambulance on a call behind the player (police pool shape 2, racer driver
      │    │              to a hospital) or the fire engine (BUS pool shape 2, to a fire), the honk
      │    │              at a green, the Elka's lines, the wedding convoy (traffic.gd add_car,
@@ -302,6 +303,10 @@ The gentle police: warnings and jokes, never a fine. Read docs/design/police.md 
 - **Turning round** (`police/turn_round.gd`, 2026-12-22): ticked with the perception. A chaser whose
   way back is much shorter than its way on brakes and turns: anywhere on one road, across a strip
   only at a place of `data/turn_gaps.json`. `traffic.turn_round` drives the arc.
+- **The search** (`police/search_area.gd`, 2026-12-23): what the police know is `police.gd` `_learn` (the last
+  seen place, street and speed), and in a chase or a search every route, turn and heading uses only that. A
+  unit that has come to the place asks `spot_for` for the junctions to look at. The circle for the map is
+  `police.gd` `search_circle()`.
 - **Making way** (`siren_way.gd`, 2026-12-22, called by traffic.gd): what town cars do ahead of any
   car with its lights on (`ask`, `pull_over`) and how that car finds its way between them (`steer`).
 - **City guards** on foot (`police/guards.gd`, `guard_unit.gd`) are fixed pedestrians with a tree.

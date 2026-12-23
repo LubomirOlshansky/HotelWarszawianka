@@ -1437,8 +1437,8 @@ const INFO := {
 			"Głos Kryterium Asów na Karowej przez lata. To on nazwał tę ulicę Panią Karową.",
 			"The voice of the Kryterium Asów on Karowa for years. He was the one who named this street Lady Karowa."],
 	"swieto": ["Most Świętokrzyski",
-			"Most wantowy z 2000 roku: jeden pylon, wanty w jednej płaszczyźnie.",
-			"A cable-stayed bridge of 2000: one pylon, its stays in one plane."],
+			"Most wantowy z 2000 roku. Pylon stoi okrakiem nad jezdnią i trzyma 48 want.",
+			"A cable-stayed bridge of 2000. Its pylon stands astride the road and holds 48 stays."],
 	"nowy_swiat15": ["Nowy Świat 15/17",
 			"Kamienica przy rondzie de Gaulle’a. Zielony dach z miedzi i szerokie schody od Alej.",
 			"A corner house by the de Gaulle roundabout, with a green copper roof and wide steps on Aleje Jerozolimskie."],
@@ -1499,9 +1499,9 @@ const INFO := {
 	"krasinski": ["Pałac Krasińskich",
 			"Barok Tylmana z Gameren, 1677–1683. Dziś zbiory specjalne Biblioteki Narodowej.",
 			"Tylman van Gameren's baroque palace, 1677–1683. Today the National Library's special collections."],
-	"sad_najwyzszy": ["Sąd Najwyższy",
-			"Marek Budzyński i Zbigniew Badowski, 1999. Zielone kolumny przed gmachem niosą łacińskie sentencje prawa.",
-			"Marek Budzyński and Zbigniew Badowski, 1999. The green columns in front carry Latin maxims of the law."],
+	"sad_najwyzszy": ["Sąd Najwyższy i IPN",
+			"Marek Budzyński i Zbigniew Badowski, 1999. Na zielonych kolumnach łacińskie sentencje prawa, na dachu ogród, a IPN mieszka częściowo nad ulicą.",
+			"The Supreme Court and the Institute of National Remembrance, 1999. Latin maxims on green columns, a garden on the roof, and the Institute partly lives over the street."],
 	"moderna": ["Modernka Powiśle",
 			"Od frontu odnowiona przedwojenna kamienica, z tyłu nowe szkło i penthouse'y. Wisła trzysta kroków stąd.",
 			"A restored pre-war tenement at the front, new glass and penthouses behind. The Vistula is three hundred steps away."],
@@ -2104,6 +2104,7 @@ const PARTS: Array[String] = [
 	"nowe_miasto",
 	"nowowiejska",
 	"old_town",
+	"sad_najwyzszy",
 	"plac",
 	"powisle",
 	"powisle2",
@@ -2574,6 +2575,7 @@ func _find_sites() -> void:
 	_run(&"_find_kossakowski", [])
 	_run(&"_find_aleje28", [])
 	_run(&"_find_eon41", [])
+	_run(&"_find_wk43", [])
 	_run(&"_find_asp37", [])
 	_run(&"_find_rynek", [])
 	# The city's Christmas 2026 on the Rynek (F, 2026-12-11): the rink, the canopy, the stalls.
@@ -2749,7 +2751,7 @@ func _find_sites() -> void:
 	# Al. Jerozolimskie 57-63 (F's photos, 2026-11-15): Nowa Jerozolima's red tenement and the row beside it.
 	_run(&"_find_jerozolimskie57", [])
 	# Plac Krasińskich (CITY_INVENTORY 22 and 79, 2026-11-02): the Uprising Monument and the palace.
-	# Sąd Najwyższy's colonnade (2026-11-02): green ribbed columns instead of OSM's white boxes.
+	# Sąd Najwyższy and the IPN, the whole complex (sad_najwyzszy.gd, 2026-12-23).
 	# Found (and built) before the monument: its beams' cells would cover the monument's tap.
 	_run(&"_find_sad_najwyzszy", [])
 	_run(&"_find_pomnik_powstania", [])
@@ -3328,6 +3330,8 @@ func build(surface, near := Rect2(), only := "") -> void:
 				_run(&"_build_aleje28", [s])
 			"ns4a":
 				_run(&"_build_ns4a", [s])
+			"wk43":
+				_run(&"_build_wk43", [s])
 			"eon41":
 				_run(&"_build_eon41", [s])
 			"asp37":

@@ -33,11 +33,15 @@ shader_type spatial;
 
 #include "res://shaders/common.gdshaderinc"
 #include "res://shaders/night.gdshaderinc"
+#include "res://shaders/parked.gdshaderinc"
 
 global uniform float rain;
 global uniform float snow_cover;
 // access.gd push_lights(): x calm (emergency lenses steady and softer), y color_safe (red lens white).
 global uniform vec2 access_lights;
+// Left roof, right roof, guard, and the auxiliary gain relative to its roof side.
+global uniform vec4 emergency_lights;
+uniform bool blue_bar = false;
 uniform float clouds = 0.18;
 // Pedestrians swing their legs; vehicles leave this at 0.
 uniform float walk = 0.0;
@@ -48,42 +52,64 @@ varying vec3 world_pos;
 varying vec3 tint;
 varying vec3 glow;
 varying float blink;
-// Loop 3g-1 SIREN: x 0 none, 1 off, 2 flashing; y the beat's shift; z flashes a second.
-varying vec3 siren;
+// x mode, y shared gain, z lens type (1.4 hazard, 1.5 lens, 1.75 auxiliary, 2 upper core).
+varying flat vec3 siren;
 varying float fixed_part;
 varying vec3 world_n;
 
 const vec3 TROUSERS[4] = vec3[](vec3(0.18, 0.22, 0.33), vec3(0.12, 0.12, 0.13), vec3(0.42, 0.40, 0.37), vec3(0.55, 0.45, 0.32));
-
-// A unit normal packed by models.gd _pack_normal(): octahedral, 12 bits a coordinate.
-vec3 unpack_normal(float f) {
-	float hi = floor(f / 4096.0);
-	vec2 e = vec2(hi, f - hi * 4096.0) / 4095.0 * 2.0 - 1.0;
-	vec3 n = vec3(e, 1.0 - abs(e.x) - abs(e.y));
-	if (n.z < 0.0) {
-		n.xy = (1.0 - abs(n.yx)) * vec2(n.x >= 0.0 ? 1.0 : -1.0, n.y >= 0.0 ? 1.0 : -1.0);
-	}
-	return normalize(n);
-}
 
 void vertex() {
 	float code = UV.x;
 	float siren_mode = 0.0;
 	int shape = 0;
 	int instance_bits = 0;
-	if (code > 15.5) {
+	bool road_lights_off = false;
+	bool parked = parked_part(code);
+	vec3 parked_paint = vec3(0.0);
+	if (parked) {
+		int preset = int(clamp(round(INSTANCE_CUSTOM.a), 0.0, 15.0));
+		parked_shape(VERTEX, NORMAL, preset, CUSTOM0, CUSTOM1, CUSTOM2);
+		parked_paint = parked_color(code, VERTEX.y, preset, INSTANCE_CUSTOM.rgb);
+		code = 1.0;
+	} else if (code > 15.5) {
 		code -= 16.0;
-		instance_bits = int(INSTANCE_CUSTOM.a + 0.5);
-		siren_mode = float((instance_bits >> 2) & 7);
-		shape = instance_bits & 3;
+		// A lifted car stores -1 minus the packed value (traffic.gd).
+		road_lights_off = INSTANCE_CUSTOM.a < 0.0;
+		instance_bits = int(abs(INSTANCE_CUSTOM.a + 0.5));
+		siren_mode = float((instance_bits & 31) >> 2);
+		shape = (instance_bits & 31) % 4;
 		if (shape > 0) {
 			vec4 m = shape == 1 ? CUSTOM0 : (shape == 2 ? CUSTOM1 : CUSTOM2);
 			VERTEX = m.xyz;
 			NORMAL = unpack_normal(m.w);
 		}
 	}
-	vec3 c = srgb_to_linear(COLOR.rgb);
+	vec3 c = srgb_to_linear(parked ? parked_paint : COLOR.rgb);
 	int part = int(code + 0.5);
+	vec3 paint = INSTANCE_CUSTOM.rgb;
+	// Only CAR PAINT/FIXED faces use these negative tags: four roles per cabin group.
+	if (UV.x > 15.5 && part <= 1 && UV.y <= -16.0 && UV.y >= -31.0) {
+		vec2 look = floor(paint.rg * 0.5);
+		paint.rg -= look * 2.0;
+		int tag = int(-UV.y) - 16;
+		int group = tag / 4;
+		int role = tag % 4;
+		int cabin = siren_mode >= 3.0 ? 0 : int(look.x);
+		if (group > 0 && group != cabin + 1) {
+			VERTEX = vec3(0.0);
+		}
+		int finish = int(look.y);
+		if (role == 1 && finish >= 2) {
+			paint = (finish == 2 ? vec3(36.0, 41.0, 52.0) : vec3(229.0, 226.0, 215.0)) / 255.0;
+		} else if (role == 2) {
+			c = srgb_to_linear((finish == 1 ? vec3(182.0, 190.0, 196.0) : vec3(52.0, 55.0, 60.0)) / 255.0);
+		} else if (role == 3) {
+			const vec3 hubs[4] = {vec3(146.0, 152.0, 158.0), vec3(83.0, 89.0, 97.0),
+					vec3(203.0, 208.0, 210.0), vec3(104.0, 101.0, 95.0)};
+			c = srgb_to_linear(hubs[finish] / 255.0);
+		}
+	}
 	if ((part == 9 && siren_mode < 2.5) || (part == 9 && siren_mode > 3.5) || (part == 10 && siren_mode < 3.5)) {
 		VERTEX = vec3(0.0);
 	}
@@ -97,15 +123,15 @@ void vertex() {
 	blink = 0.0;
 	siren = vec3(0.0);
 	if (part == 0) {
-		c *= srgb_to_linear(INSTANCE_CUSTOM.rgb);
+		c *= srgb_to_linear(paint);
 	} else if (part == 2) {
 		c = srgb_to_linear(TROUSERS[int(clamp(fract(INSTANCE_CUSTOM.a) * 4.0, 0.0, 3.0))]);
-	} else if (part == 3) {
+	} else if (part == 3 && !road_lights_off) {
 		glow = vec3(1.0, 0.9, 0.7) * 3.0;
 		if (UV.y > 0.5 && (instance_bits & 256) != 0) {
 			siren = vec3(2.0, 0.5, 0.0);
 		}
-	} else if (part == 4) {
+	} else if (part == 4 && !road_lights_off) {
 		glow = vec3(1.0, 0.06, 0.04) * 2.2;
 		if (UV.y > 0.5 && (instance_bits & 32) != 0) {
 			siren = vec3(2.0, 0.5, 0.0);
@@ -117,8 +143,20 @@ void vertex() {
 	} else if (part == 7 && UV.y > 9.5) {
 		// The hazard lamps: off (a dim lens) unless mode 2.
 		siren = vec3(max(siren_mode, 1.0), 0.0, 1.4);
+	} else if (part == 7 && UV.y >= 6.0) {
+		// The fire engine's existing white stripe catches a faint wash from its own bar.
+		float gain = UV.y < 6.25 ? emergency_lights.x : emergency_lights.y;
+		if (siren_mode > 1.5) {
+			glow = vec3(0.06, 0.22, 1.0) * gain * 0.25;
+		}
 	} else if (part == 7 && siren_mode > 0.5) {
-		siren = vec3(siren_mode, UV.y, shape == 1 ? 1.5 : 2.5);
+		bool right = fract(UV.y) > 0.25;
+		float gain = shape == 1 ? emergency_lights.z : (right ? emergency_lights.y : emergency_lights.x);
+		bool aux = UV.y >= 2.0 && UV.y < 3.0;
+		if (aux) {
+			gain *= emergency_lights.w;
+		}
+		siren = vec3(siren_mode, gain, UV.y >= 4.0 ? 2.0 : (aux ? 1.75 : 1.5));
 	} else if (part == 7) {
 		glow = c * 4.0;
 		blink = 1.0 + UV.y;
@@ -143,10 +181,10 @@ void vertex() {
 		// |UV.y| is 1/2 at the front (left/right), 3/4 at the rear. Negative marks a van.
 		int side = int(abs(UV.y)) & 1;
 		int indicator_bit = side == 1 ? 64 : 128;
-		if ((instance_bits & indicator_bit) != 0) {
+		if (!road_lights_off && (instance_bits & indicator_bit) != 0) {
 			// Reuse the siren's daytime emission with a fixed lit phase.
 			siren = vec3(2.0, 0.5, 0.0);
-		} else if (UV.y < 0.0 && siren_mode == 2.0) {
+		} else if (!road_lights_off && UV.y < 0.0 && siren_mode == 2.0) {
 			siren = vec3(2.0, 0.0, 1.4);
 		} else {
 			siren = vec3(1.0, 0.0, 0.0);
@@ -156,7 +194,7 @@ void vertex() {
 	fixed_part = 0.0;
 	if (snow_cover > 0.001) {
 		// winter only: summer pays no vertex work for the shrubs' dulling (audit 2026-12-17)
-		fixed_part = float(part == 1 && shape == 0);
+		fixed_part = float(part == 1 && shape == 0 && (!parked || UV.x == -34.0 || UV.x == -35.0));
 	}
 	// A person's look (models.gd PERSON, person_look; F 2026-12-22): a row marked 20 + bit is drawn
 	// only when the instance's look (its alpha's 16s) has that bit, one marked 40 + bit only without
@@ -205,31 +243,40 @@ void fragment() {
 	ROUGHNESS = 0.7;
 	SPECULAR = 0.3;
 	vec3 em = vec3(0.0);
+	vec3 lens = tint;
+	if (siren.x > 0.5) {
+		// Loop 3g-1 SIREN: a lit lens glows (by day too); an unlit one is dim but keeps its hue.
+		float lit = 0.0;
+		if (siren.z > 1.45) {
+			lit = siren.x > 1.5 ? siren.y : 0.0;
+			if (siren.x > 1.5 && access_lights.x > 0.5) {
+				lit = 0.5 * (siren.z == 1.75 ? emergency_lights.w : 1.0);
+			}
+			bool red_lens = tint.g < 0.4 * tint.r && tint.b < 0.4 * tint.r;
+			if (red_lens && access_lights.y > 0.5 && (!blue_bar || siren.z > 1.75)) {
+				lens = vec3(1.0, 0.97, 0.88);
+			} else {
+				if (red_lens && blue_bar) {
+					lens = srgb_to_linear(vec3(0.2392, 0.4824, 1.0));
+				}
+				// The core keeps the existing peak. Dim the surrounding lens for contrast.
+				if (siren.z <= 1.75 && access_lights.x <= 0.5) {
+					lens *= 0.8;
+				}
+			}
+		} else if (siren.x > 1.5) {
+			lit = siren.z > 0.0 ? step(0.5, fract(TIME * 1.4)) : 1.0;
+		}
+		ALBEDO = lens * mix(0.3, 1.0, lit);
+		em = lens * lit * (1.2 + 2.8 * lights_on);
+	}
 	if (lights_on > 0.001) {
 		vec3 g = glow;
 		if (blink > 0.5) {
 			// On a little over half the time, about once a second.
 			g *= step(0.42, fract(TIME * 1.15 + blink - 1.0));
 		}
-		em = (g + tint * lamp_light(world_pos.xz) * 1.4) * lights_on;
-	}
-	if (siren.x > 0.5) {
-		// Loop 3g-1 SIREN: a lit lens glows (by day too); an unlit one is dim but keeps its hue.
-		float lit = siren.x > 1.5 ? step(0.5, fract(TIME * siren.z + siren.y)) : 0.0;
-		// Beacons (police, guard, ambulance, fire: z 1.5 and up), not the van hazards (z 1.4),
-		// obey access.gd: Calm burns every lit lens steady at half strength (police.gd's halos
-		// do the same); colour-safe turns the red lens warm white (the halos' HALO_SAFE).
-		vec3 lens = tint;
-		if (siren.z > 1.45) {
-			if (siren.x > 1.5 && access_lights.x > 0.5) {
-				lit = 0.5;
-			}
-			if (access_lights.y > 0.5 && tint.g < 0.4 * tint.r && tint.b < 0.4 * tint.r) {
-				lens = vec3(1.0, 0.97, 0.88);
-			}
-		}
-		ALBEDO = lens * mix(0.3, 1.0, lit);
-		em += lens * lit * (1.2 + 2.8 * lights_on);
+		em += (g + lens * lamp_light(world_pos.xz) * 1.4) * lights_on;
 	}
 	EMISSION = em;
 }

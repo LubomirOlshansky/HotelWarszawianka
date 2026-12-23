@@ -293,10 +293,12 @@ const TOTAL := 43589
 ## dropped with their shared runs, all class lod2: (-2, 0) 4704 → 4604, (-2, 1) 8771 → 8563; those past the
 ## block's outline come back as class landmark, +8 and +12 (fronts.gd `_collide_out`). Nothing else moves (per
 ## class, against main 1788344d): 43555 - 308 + 20 = 43267, `--record`. Merged after #1867's -16: 43251.
-## 2026-12-23 Młotek and its yard (#1884), per class against main bdc1fa6, all in (0, 0): walls 648 → 474 (nine wall
+## 2026-12-23 the banks at Most Świętokrzyski (#1935): in (1, -1) the Academy of Fine Arts' new rings replace the
+## old ones and its two column bases are solid (+16): 43251 → 43227, `--record`; CI's fresh bake compares the paths.
+## 2026-12-23 Młotek and its yard (#1884), per class against main 87d55ff, all in (0, 0): walls 648 → 474 (nine wall
 ## lines gone, three now low rails: city_barriers.gd SITE_WALLS), landmarks +56 (its outline and the yard's white wall 8,
-## four hedge beds and two planters 48): 43251 → 43133, `--record`; CI's fresh bake compares the paths.
-const TOTAL_TYPED := 43133
+## four hedge beds and two planters 48): 43227 → 43109, `--record`; CI's fresh bake compares the paths.
+const TOTAL_TYPED := 43109
 
 ## The kebab shops' bodies (map_builder.gd `_kebab_solid`, 8 faces each) are counted from the store table and taken
 ## off before the recorded totals, so a shop moved by its table needs no new record here (2026-12-22: 9 in SECTORS).
