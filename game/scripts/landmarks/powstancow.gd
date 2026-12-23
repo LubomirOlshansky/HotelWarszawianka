@@ -30,7 +30,7 @@ const HW_CORNICE := 54.2     # HW_BASE_TOP + 12 storeys
 const HW_CROWN_TOP := 66.2
 const HW_BACK := 25.0
 const HW_STONE := Color("#ddcfb2")
-const HW_SANDSTONE := Color("#b39460")   # the tower's own walls, darker and yellower than its ribs (Street View, May 2026)
+const HW_SANDSTONE := Color("#b9a27b")   # the tower's own walls, darker and yellower than its ribs (Street View, May 2026)
 const HW_PIER := Color("#ece2cc")
 const HW_SHADE := Color("#cdbfa3")
 ## The restored cladding is sorted stone, some slabs ochre, some grey (photo of September 2026).

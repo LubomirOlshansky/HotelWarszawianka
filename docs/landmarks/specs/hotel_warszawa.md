@@ -67,7 +67,7 @@ roof, two rows of units with round fans along the fire wall and larger plant box
 
 ## 5. Colour and material
 
-Tower stone #b39460 (sandy in the Street View of May 2026), base and wings #dccaa6 (the photos' #e3d6bc sunlit, calmed), pilasters #ebdfc4, spandrel/course shade
+Tower stone #b9a27b (sandy in the Street View of May 2026), base and wings #dccaa6 (the photos' #e3d6bc sunlit, calmed), pilasters #ebdfc4, spandrel/course shade
 #cdbd9e, all M_STONE; windows #5f7079 (M_GLASS); portal dark #3c3733; copper #a5583f; roof #55504a;
 membrane #cfcbc4. Lettering WARSZAWA in warm grey (0.45, 0.43, 0.40), 0.42 m tall.
 
@@ -105,14 +105,14 @@ BUDGET "hotel_warszawa"). No new material, node or draw call. Shots: the front f
 
 | id | shape | size | position | material | feature |
 | --- | --- | --- | --- | --- | --- |
-| shaft | prism | 21.7 x 15.6 x 54.8 m | u -10.5..11.2, v -15.6..0 | M_STONE #b39460 | 1 stepped tower |
+| shaft | prism | 21.7 x 15.6 x 54.8 m | u -10.5..11.2, v -15.6..0 | M_STONE #b9a27b | 1 stepped tower |
 | pilasters | boxes | 0.6 x 0.3 x 49.2 m, 8 | front, pitch 3.1 m | M_STONE #ebdfc4 | 2 vertical stripes |
 | side_fins | boxes and quads | full height, close pitch | north and south faces | M_STONE, four creams | 2 vertical stripes |
 | windows | quads | 1.4 x 1.8 m | 7 x 12 front, one column north | M_GLASS #5f7079 | 2 small deep windows |
 | glow_strips | quads | 0.3 m wide, 0.46 m on the sides | every pilaster and side fin | M_LAMP #ffe6bd to #c9813a | night floodlight |
 | course | prism | shaft + 0.32 m, 0.45 m tall | 8.6 m | M_STONE #cdbd9e | 4 low base |
 | cornice | prism | shaft + 1 m, 1.6 m tall | 54.2 m | M_STONE #ebdfc4 | 1 heavy cornice |
-| crown | prism | 17.2 x 13 x 10.4 m | u -8..9.2, v -14.4..-1.4 | M_STONE #b39460 | 1 crown box |
+| crown | prism | 17.2 x 13 x 10.4 m | u -8..9.2, v -14.4..-1.4 | M_STONE #b9a27b | 1 crown box |
 | crown_cornice | prism | crown + 0.8 m, 1.2 m tall | 66.2 m | M_STONE #ebdfc4, top #55504a | 1 second cornice |
 | masts | beams | 0.22 m, 8 m; flagpole 0.12 m, 6.5 m | roof | M_STONE #e6e6e2 | 1 masts and flag |
 | lift_head | box | 4.4 x 3.6 x 2.6 m | u 2.5, v -9 | M_STONE #cdbd9e | roof |
