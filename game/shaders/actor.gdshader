@@ -52,6 +52,7 @@ varying float blink;
 varying vec3 siren;
 varying float fixed_part;
 varying vec3 world_n;
+uniform float people_mute = 0.0;  // REEL-LOCAL
 
 const vec3 TROUSERS[4] = vec3[](vec3(0.18, 0.22, 0.33), vec3(0.12, 0.12, 0.13), vec3(0.42, 0.40, 0.37), vec3(0.55, 0.45, 0.32));
 
@@ -98,6 +99,10 @@ void vertex() {
 	siren = vec3(0.0);
 	if (part == 0) {
 		c *= srgb_to_linear(INSTANCE_CUSTOM.rgb);
+		if (UV.x < 15.5 && people_mute > 0.0) {
+			float pl = dot(c, vec3(0.2126, 0.7152, 0.0722));
+			c = mix(c, vec3(pl), people_mute) * (1.0 - 0.3 * people_mute);
+		}
 	} else if (part == 2) {
 		c = srgb_to_linear(TROUSERS[int(clamp(fract(INSTANCE_CUSTOM.a) * 4.0, 0.0, 3.0))]);
 	} else if (part == 3) {

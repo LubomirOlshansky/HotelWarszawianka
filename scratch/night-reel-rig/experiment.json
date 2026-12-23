@@ -1,0 +1,62 @@
+[
+ {
+  "file": "x01-bridge-from-above",
+  "take": "e01",
+  "at": "668,-854",
+  "shot": "top-down, tiny car, river as empty space"
+ },
+ {
+  "file": "x02-bridge-low-pylon",
+  "take": "e02",
+  "at": "655,-845",
+  "shot": "low, camera pulls back ahead of the car, cables as a fan"
+ },
+ {
+  "file": "x03-boulevards-long-lens",
+  "take": "e03",
+  "at": "447,-616",
+  "shot": "long lens, headlights come at us, lights stacked"
+ },
+ {
+  "file": "x04-LUSTERKO-low-front",
+  "take": "e04",
+  "at": "-88,191",
+  "shot": "low front three-quarter, camera drifts round the car"
+ },
+ {
+  "file": "x05-Nowy-Swiat-crane-down",
+  "take": "e05",
+  "at": "-279,146",
+  "shot": "crane from the roofs down to the tail lights"
+ },
+ {
+  "file": "x06-park-side-tracking",
+  "take": "e06",
+  "at": "36,1293",
+  "shot": "pure profile, seen from Ujazdowski Park, fence, golden trees and lamps slide past"
+ },
+ {
+  "file": "x07-Mokotowska-dolly-zoom",
+  "take": "e07",
+  "at": "-355,1417",
+  "shot": "dolly zoom, the lit church grows behind a car that stays the same size"
+ },
+ {
+  "file": "x08-Zbawiciela-ring-above",
+  "take": "e08",
+  "at": "-403,1543",
+  "shot": "perfect circle, camera turns against the car"
+ },
+ {
+  "file": "x09-Zbawiciela-pan",
+  "take": "e09",
+  "at": "-400,1590",
+  "shot": "tripod in the middle, pans with the car past arcades and church"
+ },
+ {
+  "file": "x10-goodbye-Jerozolimskie",
+  "take": "e10",
+  "at": "-467,322",
+  "shot": "the car leaves us, camera rises, tail lights vanish"
+ }
+]

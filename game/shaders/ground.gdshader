@@ -86,7 +86,8 @@ void vertex() {
 	float lens = 1.0 - PROJECTION_MATRIX[3].w;
 	view.z += bias * (1.0 - lens);
 	POSITION = PROJECTION_MATRIX * view;
-	POSITION.z *= 1.0 + 0.18 * bias * lens;
+	// Film camera (local, not for merge): never more than `bias` metres, or a far, high lens drowns the cars.
+	POSITION.z *= 1.0 + min(0.18 * bias, bias / max(-view.z, 0.1)) * lens;
 }
 
 // The lamps on the river (F, 2026-11-15: "the lighting of the bridge and the water"): each lamp
