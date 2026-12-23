@@ -29,4 +29,4 @@ long lenses. `fov` is vertical. Previews (start | end) in experiment-previews/. 
 A perspective film camera that stands far and high draws the road over the cars (only roofs show) and puts a
 hard light edge on the road: ground.gdshader lifts road layers by a share of the distance. Apply
 `local-patches/film-lens-bias.patch` before filming. The bridge takes to film again: `bridge-refilm.json`
-(same cameras as t201 and e02). Preview: `sy1`, `sy2`, 23 Dec.
+(t201, e02 and Karowa y07, cameras unchanged; all three checked on main faae87c0 or 49c9daaf, 23 Dec).
