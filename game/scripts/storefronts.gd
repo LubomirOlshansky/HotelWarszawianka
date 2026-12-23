@@ -1718,10 +1718,19 @@ func _load_metros(pois: Array) -> void:
 	if map == null:
 		return
 	for p: Dictionary in pois:
-		if str(p.get("k", "")) != "subway_entrance" or int(p.get("u", 0)) == 1:
+		if not has_street_entrance(p):
 			continue
 		var x := float(p["x"])
 		var z := float(p["z"])
+		if str(p.get("st", "")) == WILENSKI:
+			# Its glass stands over the mapped flight, not over the point at the flight's lower end.
+			var over: Array = WILENSKI_FLIGHTS.get(str(p.get("ref", "")), [])
+			if not over.is_empty():
+				var c: Vector2 = over[0]
+				metros.append({"at": Vector3(c.x, map.ground_height(c.x, c.y), c.y), "yaw": float(over[1]),
+						"station": WILENSKI, "ref": str(p.get("ref", "")), "key": key_of(c),
+						"form": "shard" if int(str(p.get("ref", "0"))) % 2 == 1 else "shard_b", "lift": false})
+				continue
 		var form := metro_form(str(p.get("st", "")), str(p.get("f", "canopy")))
 		# On a sunken square (the Patelnia, map_builder SUNKEN) the landmark site's glass barrels are
 		# the entrances: no canopy of our own.
@@ -1766,6 +1775,38 @@ func _load_metros(pois: Array) -> void:
 		metros.append({"at": Vector3(x, map.ground_height(x, z), z), "yaw": float(p["yaw"]), "station": str(p.get("st", "")),
 				"ref": str(p.get("ref", "")), "key": key_of(Vector2(x, z)), "form": form,
 				"lift": not open_stairs and (int(absf(x * 7.0 + z * 13.0)) % 5) < 3})
+
+
+## The Dworzec Wileński station (OSM's name on its entrances).
+const WILENSKI := "Dworzec Wileński"
+
+
+## Whether the entrance poi `p` gets a street-level prop. The ones the bake marks `u` open off an
+## underground passage and have none, except Dworzec Wileński's: every one of its stairs comes up
+## under a folded blue glass roof (3D Tiles view and Mapillary photos, 2026-12-22).
+static func has_street_entrance(p: Dictionary) -> bool:
+	return str(p.get("k", "")) == "subway_entrance" \
+			and (int(p.get("u", 0)) == 0 or str(p.get("st", "")) == WILENSKI)
+
+
+## The mapped stairs under Dworzec Wileński's glass by the entrance's ref: the flight's middle and the
+## way down (radians, towards the entrance point at its lower end). Written out because the prebuilt
+## city's data has no `steps`; check_parodies.gd holds each row to centrum.json's flight.
+const WILENSKI_FLIGHTS := {
+	"1": [Vector2(744.4, -2232.7), -2.54],
+	"2": [Vector2(708.2, -2247.1), 2.13],
+	"3": [Vector2(694.6, -2276.2), 2.16],
+	"4": [Vector2(685.8, -2303.7), 1.23],
+	"5": [Vector2(724.2, -2328.6), 0.58],
+	"6": [Vector2(745.9, -2334.6), 0.61],
+	"7": [Vector2(847.6, -2340.4), -0.97],
+	"8": [Vector2(798.5, -2303.6), -0.99],
+	"9": [Vector2(791.8, -2266.4), -2.53],
+	"10": [Vector2(755.1, -2245.9), -2.46],
+	"11": [Vector2(834.7, -2172.7), -2.55],
+	"12": [Vector2(803.6, -2144.1), -2.51],
+	"13": [Vector2(795.4, -2184.1), 0.55],
+}
 
 
 ## Whether (x, z) lies in Rondo ONZ's well site box (landmarks/centre.gd METRO_WELLS_BOXES `mw_onz`),

@@ -25,11 +25,11 @@ On Jagiellońska use `[1.1, 1, 1, 1.25, 1, 1, 1.1]` with two tall rows and a mou
 
 ## 4. Roof
 
-Read the middle top and west-facing orbit. Warm ochre dominates the L at the street, with a red ridge cap and sharp hips. Tile behind it is muted red. Keep the two open recesses, roof junctions and the court-side bay.
+Read the middle top and west-facing orbit. Warm ochre dominates the L at the street, with a red ridge cap and sharp hips. Tile behind it is muted red. Keep the two open recesses, roof junctions and the court-side bay. Eight white rendered chimneys stand on the ridges and slopes.
 
 ## 5. Colour and material
 
-Wall warm sand `#d3be98`, accent rose brown `#aa7b55`, frame pale cream `#eee8dc`. Roof pitch warm ochre `#a78352` with red roof `#a35a52` behind. Use M_STONE and M_PANE.
+Wall pale yellow cream `#e3d3a4`, accent ochre `#b7833f`, frame pale cream `#eee8dc`. Roof pitch warm ochre `#a98650` with red roof `#a9504a` behind (taken again from the 3D view, 2026-12-22). Use M_STONE and M_PANE.
 
 ## 6. Ground
 

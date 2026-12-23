@@ -43,6 +43,7 @@ const TILE_AT := 4000
 const KNOWN := {
 	"first_scene": {"zfight": 951, "float": 15},  # 2026-11-19: Widok 26's terrace (3 cafe sets, 3 planters) adds 114, the same coplanar faces as the other cafe sets
 	"skwer_zlota": {"zfight": 168},
+	"wilenski_square": {"zfight": 40},  # 2026-12-23: its four cafe sets, the same coplanar faces as first_scene's
 	"centralny_ramp": {"zfight": 68, "float": 133},
 	# The flat stub omits the raised slabs, and the night faces are tested without their fixtures.
 	# The shared stop bench has four near-coplanar pairs at the backrest and seat joints.

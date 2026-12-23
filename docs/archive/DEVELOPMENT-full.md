@@ -5864,6 +5864,9 @@ still hold, with the paths above.
    is idempotent.
    K3 (2026-11-02, `planted_trees.py` PLACE `varso`): +6 young trees in Chmielna's bare beds by
    Varso Place (`trees3d` → 269,886, `trees3d_crown` → 44,981).
+   Dworzec Wileński (2026-12-22, PLACE `wilenski_church`): +6 full-grown trees between the cerkiew
+   and the tram stop that the scan missed, each with its own place and height (`trees3d` 309,030 →
+   309,066, `trees3d_crown` 51,505 → 51,511).
    K2 (2026-11-02, `planted_trees.py` PLACE `chmielna`): one young tree per mapped tree pit on
    ul. Chmielna, +65 to the 20 scanned in its band, 85 in all (`trees3d` → 270,276,
    `trees3d_crown` → 45,046), and its two pedestrian areas re-tagged `granite`. One K5 plaza

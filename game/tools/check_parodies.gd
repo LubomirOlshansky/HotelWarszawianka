@@ -53,6 +53,19 @@ var verbose := false
 var veh: Array = [Vector3.INF, 0.0, false]
 
 
+## Whether the metro entrance `m` stands on the middle of a flight of `steps`, along it.
+func _over_flight(steps: Array, m: Dictionary) -> bool:
+	var at := Vector2(m["at"].x, m["at"].z)
+	var down := Vector2(sin(m["yaw"]), cos(m["yaw"]))
+	for s: Dictionary in steps:
+		var f: Array = s["p"]
+		var a := Vector2(float(f[0]), float(f[1]))
+		var b := Vector2(float(f[-2]), float(f[-1]))
+		if at.distance_to((a + b) * 0.5) < 0.5 and absf((b - a).normalized().dot(down)) > 0.98:
+			return true
+	return false
+
+
 func _initialize() -> void:
 	verbose = "--verbose" in OS.get_cmdline_user_args()
 	_run()
@@ -300,7 +313,7 @@ func _check_picks(sf: Storefronts, data: Dictionary, book: Notebook, graph: Lane
 		var k := str(p.get("k", ""))
 		nz += int(k == "scooter_zone")
 		nl += int(k == "scooter")
-		nm += int(k == "subway_entrance" and int(p.get("u", 0)) != 1)
+		nm += int(Storefronts.has_street_entrance(p))
 	_expect(sf.scooters.size() == nl and sf.zones.size() == nz, "Leżaks: %d in %d zones (the data has %d and %d)" % [sf.scooters.size(), sf.zones.size(), nl, nz])
 	_expect(sf.metros.size() == nm and nm >= 60, "metro entrances: %d (the data has %d street ones)" % [sf.metros.size(), nm])
 	var nd := 0
@@ -321,6 +334,11 @@ func _check_picks(sf: Storefronts, data: Dictionary, book: Notebook, graph: Lane
 	_expect(roofs == 13, "Leżaks: %d on a shelter roof (want 13)" % roofs)
 	for m in sf.metros:
 		_expect(str(m["station"]) != "", "a metro entrance without a station")
+		# Dworzec Wileński's glass stands over a mapped stair (centrum.json `steps`), its deep end at the
+		# entrance point's end of the flight; "canopy" or "steps" is the fallback of a ref without a row.
+		if str(m["station"]) == Storefronts.WILENSKI:
+			_expect(str(m["form"]).begins_with("shard") and _over_flight(data["steps"], m),
+				"Dworzec Wileński ref %s: %s not over its stair" % [m["ref"], m["form"]])
 		# Rondo ONZ's entrances are the mw_onz site's wells and OSM lift boxes: no generic tent, wall or
 		# lift prop of Storefronts stands in the station's box (F 2026-12-20, "unclear blocks").
 		if str(m["station"]) == "Rondo ONZ":
