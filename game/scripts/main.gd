@@ -322,6 +322,7 @@ var cam_yaw_target := 45.0
 ## goes and a look at a new rescue or delivery target, on in a normal launch, off in test runs
 ## (show_title false: --notitle and every testing flag), forced on by --cinematic[=flyin|look].
 var fcam := FollowCamera.new()
+var eyes := preload("res://scripts/eye_view.gd").new()  ## the street-level lenses (DEV)
 var _view_size := FollowCamera.DEFAULT_SIZE
 var moments: CameraShots
 var _last_target_source := ""
@@ -1725,7 +1726,7 @@ func _build_world() -> void:
 	hud.local_clock = func() -> Dictionary: return tod.local_clock()
 	hud.quest_on = func() -> bool: return activities.focus(_quest_running() or tracking.order_on(quest_pin), missions)
 	hud.messages.decision_up = func() -> bool: return hud.cards_up() or hud.call_showing()
-	bubbles.project = func(p: Vector3) -> Vector2: return cam.unproject_position(p) * float(view.stretch_shrink)
+	bubbles.project = func(p: Vector3) -> Vector2: return eyes.spot(cam, p) * float(view.stretch_shrink)
 	hud.add_speech(bubbles)  # above the target pointer, below the panels (PT-10)
 	bubbles.process_mode = Node.PROCESS_MODE_PAUSABLE
 	dialogue = Dialogue.new()
@@ -2576,7 +2577,7 @@ func _end_phone_bench(done: bool) -> void:
 func _build_side_jobs(data: Dictionary, world: Node3D) -> void:
 	# Install deliveries first for the addresses. Join rides first for the director's input order.
 	jobs = _install(Jobs.new(), self) as Jobs
-	target_route = TargetRoute.new(hud, graph, _vehicle_position, func(p: Vector3) -> Vector2: return cam.unproject_position(p) * float(view.stretch_shrink), cam)
+	target_route = TargetRoute.new(hud, graph, _vehicle_position, func(p: Vector3) -> Vector2: return eyes.spot(cam, p) * float(view.stretch_shrink), cam)
 	add_child(target_route)
 	rides = _install(Rides.new(), self) as Rides
 	jobs.pickup_failed.connect(_on_quest_picked.bind({}))
@@ -3083,6 +3084,7 @@ func _build_crash_scenes() -> void:
 	crash_scenes.install(_build_ctx())
 	crash_scenes.guide = target_route
 	crash_scenes.walkers = walkers
+	crash_scenes.pavement.join(walkers, soft_things, crowds, traffic, wet_streaks, func(at: Vector3, from: Vector3) -> bool: return fcam.shows(map, cam.global_transform.basis, cam.size, from, at, settings.ghost_scale))
 	# Road life stage 3, "Pan wolny?!": a taxi check's passenger asks Łuber for the ride.
 	crash_scenes.stranded = func(at: Vector2) -> bool: return rides != null and rides.offer_stranded(at)
 	crash_scenes.stranded_on = func() -> bool: return rides != null and rides.stranded_on()
@@ -4462,7 +4464,7 @@ func _build_police(data: Dictionary, world: Node3D) -> void:
 			"rivals": rivals, "ped_zones": ped_zones, "soft_things": soft_things,
 			"garage_at": func() -> Vector3: return garage.at if garage != null and garage.is_shown() else Vector3.INF,
 			"level_now": func() -> int: return traffic_level,
-			"project": func(p: Vector3) -> Vector2: return cam.unproject_position(p) * float(view.stretch_shrink)}
+			"project": func(p: Vector3) -> Vector2: return eyes.spot(cam, p) * float(view.stretch_shrink)}
 	add_child(police)
 	police.chase_started.connect(func() -> void:
 		if activities != null:
@@ -5141,7 +5143,7 @@ func _settings_state() -> Dictionary:
 			"fps": maxi(0, Settings.FPS.find(settings.fps)), "style": style_index,
 			"grade": Grades.SETTING.find(tod.grade) if tod.grade in Grades.SETTING else settings.grade,
 			"night_look": maxi(0, Grades.DEV_NIGHT.find(tod.grade)),
-			"angle": FollowCamera.camera_row(FollowCamera.VIEW_TOP_DOWN if top_down else settings.camera_view, -camera_pitch), "dev_pitch": FollowCamera.TEST_PITCHES.size() if top_down else FollowCamera.test_pitch_step(-camera_pitch), "ghost": maxi(0, FollowCamera.GHOST_SCALES.find(settings.ghost_scale)), "camera_view": FollowCamera.VIEW_TOP_DOWN if top_down else settings.camera_view, "promo": int(promo != null and promo.on), "test_device": int(settings.test_device), "tajny": int(settings.tajny), "padel_3d": settings.padel_3d + 1,
+			"angle": FollowCamera.camera_row(FollowCamera.VIEW_TOP_DOWN if top_down else settings.camera_view, -camera_pitch), "dev_pitch": FollowCamera.TEST_PITCHES.size() if top_down else FollowCamera.test_pitch_step(-camera_pitch), "ghost": maxi(0, FollowCamera.GHOST_SCALES.find(settings.ghost_scale)), "camera_view": FollowCamera.VIEW_TOP_DOWN if top_down else settings.camera_view, "street_cam": maxi(0, settings.camera_view - FollowCamera.VIEW_TOP_FOLLOW), "promo": int(promo != null and promo.on), "test_device": int(settings.test_device), "tajny": int(settings.tajny), "padel_3d": settings.padel_3d + 1,
 			"weather": weather.mode, "season": weather.season, "time": tod.look_mode(), "zones": int(zone_cap_on), "handling": settings.handling, "chatter": settings.chatter, "rivals": settings.rivals,
 			"collide": maxi(0, Car.CollideRules.PRESETS.find(car.collide)) if car != null else settings.collide,
 			"soft_fences": int(not soft_things.no_soft) if soft_things != null else int(settings.soft_fences), "character": settings.character,
@@ -5260,6 +5262,7 @@ func _on_setting(key: String, value: Variant, batch := false) -> void:
 		"ghost": settings.ghost_scale = FollowCamera.GHOST_SCALES[clampi(int(value), 0, FollowCamera.GHOST_SCALES.size() - 1)]  # F 2026-12-03: DEV's see-through window (`_update_ghost`)
 		"camera_view":
 			_set_view(int(value))
+		"street_cam": _set_view(eyes.pick(int(value), settings.camera_view))
 		"promo":
 			settings.promo = int(value) == 1
 			promo.set_on(settings.promo)
@@ -5392,6 +5395,7 @@ func _unstuck() -> void:
 ## (hints.gd `use_flags`).
 func _hints_frame(dt: float) -> void:
 	_hints_t += dt
+	if hints != null and title == null and Hints.STEER_CUES.has(hints.force): first10.hold_steer_cue(int(Hints.STEER_CUES[hints.force])); return
 	if hints == null or hints.off or _hints_t < 0.2 or title != null or _bench_ghost != null or hud.settings_open():
 		return
 	if first10 != null and first10.guided():
@@ -5559,6 +5563,7 @@ func _tow_to_lane(why: String) -> void:
 	if hud.pill_shown("unstuck"):
 		hud.hide_pill()
 	hud.toast("Pomoc drogowa: wyciągnięci!", "Towed free")
+	car.towed.emit()
 	_cut_camera()
 	print("%s: moved to %.1f, %.1f" % [why, spot.x, spot.z])
 
@@ -5682,6 +5687,7 @@ func _tow_out_of_water() -> void:
 		_contacts.mark("tow")
 	var where: Vector3 = spot[0]
 	car.relocate(Transform3D(Basis(Vector3.UP, spot[1]), where))
+	car.towed.emit()
 	cam_focus = where
 	_cut_camera()
 	var l: Array = dialogue.line("water_tow", _water_kind(at)) if dialogue != null else []
@@ -5856,7 +5862,7 @@ func _process(dt: float) -> void:
 	# F (2026-11-08): in a tunnel the ground over it opens round the car (the tunnel cutaway), so
 	# the silhouette is only for --no-ghost, the top-down view and Fotka's photo.
 	var cut := _update_tunnel_cut(pos)
-	_xray.show_through(not flying and not cut and (map.in_tunnel(pos.x, pos.z, pos.y) or (_deck_hid and flags.no_ghost)))
+	_xray.show_through(not flying and not cut and not eyes.on and (map.in_tunnel(pos.x, pos.z, pos.y) or (_deck_hid and flags.no_ghost)))
 	# Loop 3d-1: the pedestrian zones cap the player's car (police.md 5.6); the log says when.
 	# F's asks (2026-10-30): only with the Settings switch on (off by default).
 	var zone: String = ped_zones.at(car.global_position.x, car.global_position.z) if ped_zones != null and not flying else ""
@@ -5920,7 +5926,7 @@ func _process(dt: float) -> void:
 		sfx.yaw = cam_yaw
 	if weather.amount > 0.0:
 		# The rain streaks drift with the view a little (parallax), in image pixels.
-		var px := float(maxi(sv.size.y, 1)) / cam.size
+		var px := 0.0 if eyes.on else float(maxi(sv.size.y, 1)) / cam.size
 		var b := cam.global_transform.basis
 		post_mat.set_shader_parameter("rain_shift", Vector2(cam_focus.dot(b.x), -cam_focus.dot(b.y)) * px)
 	var minute := int(tod.now_utc() / 60.0)
@@ -5958,7 +5964,7 @@ func _process(dt: float) -> void:
 	var hole := hole_size * fcam.ghost_gate(map, cam.global_transform.basis, pos, flying, flags.ghost_debug > 0, dt, _deck_hid, peek)
 	# F 2026-12-19: a tree crown over the car opens the leaves' hole alone (follow_camera.gd `crowned`).
 	var leaf_hole := hole_size * fcam.crown_shown()
-	if flags.no_ghost or top_down:
+	if flags.no_ghost or top_down or eyes.on:
 		hole = 0.0  # --no-ghost: the see-through hole is off too
 		leaf_hole = 0.0
 	building_mat.set_shader_parameter("fade_radius", hole)
@@ -5980,8 +5986,8 @@ func _process(dt: float) -> void:
 	_rotor_wash()
 	if map != null: map.update_fine(cam.size)
 	# A small marker over the vehicle once the view is wide enough to lose it.
-	var marker := cam.unproject_position(pos + Vector3(0, 4.5 if flying else 2.0, 0)) * float(view.stretch_shrink)
-	hud.set_car_marker(marker, cam.size > 55.0)
+	var marker := eyes.spot(cam, pos + Vector3(0, 4.5 if flying else 2.0, 0)) * float(view.stretch_shrink)
+	hud.set_car_marker(marker, cam.size > 55.0 and not eyes.on)
 
 	frame += 1
 	if harness != null: harness._stop_step()
@@ -6013,8 +6019,8 @@ func _update_ghost(pos: Vector3, car_view: Vector3, peek: Vector3) -> void:
 	var occ := Vector4(pos.x, pos.z, ahead_xz.x, ahead_xz.y)
 	var pv := cam.global_transform.affine_inverse() * (peek + Vector3(0, 3.5 if flying else 1.0, 0))
 	var peek_view := Vector4(pv.x, pv.y, peek.x, peek.z)
-	var ghost_r := clampf(cam.size * 0.22, 14.0, 50.0) * (0.6 if flying else 1.0) * settings.ghost_scale * fcam.gate_shown()
-	if flags.no_ghost or top_down:
+	var ghost_r := clampf(cam.size * FollowCamera.WINDOW_SHARE, FollowCamera.WINDOW_MIN, FollowCamera.WINDOW_MAX) * (0.6 if flying else 1.0) * settings.ghost_scale * fcam.gate_shown()
+	if flags.no_ghost or top_down or eyes.on:
 		ghost_r = 0.0
 	for m: ShaderMaterial in [building_mat, map.flat_material, post_mat] + _neon_materials() + _wall_marks_material() + map.ghost_extras():  # sweep 2: + neon; W9: + the words on walls
 		m.set_shader_parameter("car_view", car_view)
@@ -6037,7 +6043,7 @@ func _update_ghost(pos: Vector3, car_view: Vector3, peek: Vector3) -> void:
 	if flags.ghost_debug > 0:
 		building_mat.set_shader_parameter("ghost_debug", flags.ghost_debug)
 		var ppm := float(sv.size.y) / cam.size * float(view.stretch_shrink)
-		var c := cam.unproject_position(pos + Vector3(0, 3.5 if flying else 1.0, 0)) * float(view.stretch_shrink)
+		var c := eyes.spot(cam, pos + Vector3(0, 3.5 if flying else 1.0, 0)) * float(view.stretch_shrink)
 		_ghost_px = Vector4(c.x, c.y - 0.2 * ghost_r * ppm, ghost_r / 0.78 * ppm, ghost_r * ppm)
 
 
@@ -6059,7 +6065,7 @@ var _tunnel_cut_on := false
 
 func _update_tunnel_cut(pos: Vector3) -> bool:
 	var chords: Array = []
-	if not flying and not flags.no_ghost and (fotka == null or not fotka.is_open()):
+	if not flying and not flags.no_ghost and not eyes.on and (fotka == null or not fotka.is_open()):
 		var reach := clampf(cam.size * TUNNEL_CUT_SIZE, TUNNEL_CUT_MIN, TUNNEL_CUT_MAX)
 		chords = map.tunnel_cut_chords(pos.x, pos.z, pos.y, reach + TUNNEL_CUT_PAST, TUNNEL_CUT_CHORDS)
 		if not chords.is_empty():
@@ -6333,7 +6339,7 @@ func _show_target() -> void:
 		var ap: Vector3 = act.target_position()
 		var at_a := _vehicle_position()
 		var ma := roundi(Vector2(ap.x - at_a.x, ap.z - at_a.z).length())
-		var on_a := cam.unproject_position(ap + Vector3(0, 3.5, 0)) * float(view.stretch_shrink)
+		var on_a := eyes.spot(cam, ap + Vector3(0, 3.5, 0)) * float(view.stretch_shrink)
 		# A job's target is the main line's while the guide runs (the first job is its goal); a race's
 		# is too, and for the ladder's next rung (`main_target`), and a race's gets no camera look
 		# (`target_source`).
@@ -6352,7 +6358,7 @@ func _show_target() -> void:
 		var j: Vector3 = jobs.target_position()
 		var at_j := _vehicle_position()
 		var mj := roundi(Vector2(j.x - at_j.x, j.z - at_j.z).length())
-		var on_j := cam.unproject_position(j + Vector3(0, 3.5, 0)) * float(view.stretch_shrink)
+		var on_j := eyes.spot(cam, j + Vector3(0, 3.5, 0)) * float(view.stretch_shrink)
 		_put_target(Vector2(j.x, j.z), jobs.target_colour(), _guide_on(), jobs.nav_source(), false, j.y)
 		hud.set_target(on_j, "%d m" % mj, jobs.target_colour(), mj > 12, mj)
 		_new_target("job", j)
@@ -6375,7 +6381,7 @@ func _show_target() -> void:
 			var yq: float = map.ground_height(qp.x, qp.y) + 3.5
 			if cassette or rival_ring:
 				yq = (cassettes.at(cassettes.index_of(cid)).y if cassette else rivals.call_out_position().y) + 3.5
-			var on_q := cam.unproject_position(Vector3(qp.x, yq, qp.y)) * float(view.stretch_shrink)
+			var on_q := eyes.spot(cam, Vector3(qp.x, yq, qp.y)) * float(view.stretch_shrink)
 			var cq: Color = quest_pin["colour"]
 			var level: float = yq - 3.5 if cassette or rival_ring else map.terrain_height(qp.x, qp.y)
 			var source := "call-out:%d" % int(quest_pin["call_out"]) if rival_ring else "track:%d" % tracking.generation
@@ -6389,7 +6395,7 @@ func _show_target() -> void:
 		var fp: Vector3 = first10.hint_at
 		var at_f := _vehicle_position()
 		var mf := roundi(Vector2(fp.x - at_f.x, fp.z - at_f.z).length())
-		var on_f := cam.unproject_position(fp + Vector3(0, 3.5, 0)) * float(view.stretch_shrink)
+		var on_f := eyes.spot(cam, fp + Vector3(0, 3.5, 0)) * float(view.stretch_shrink)
 		_put_target(Vector2(fp.x, fp.z), First10.HINT_COLOUR, true, "guide:" + first10.hint_word, first10.hint_word == "JANUSZ", fp.y)
 		hud.set_target(on_f, "%s %d m" % [first10.hint_word, mf], First10.HINT_COLOUR, mf > 12, mf)
 		if mf > 12: first10.hint_presented()
@@ -6400,7 +6406,7 @@ func _show_target() -> void:
 	if _nudge_arrow and ma != Vector2.INF and Lines.shows(Lines.Line.CAR, flying):
 		var at_m := _vehicle_position()
 		var mm := roundi(Vector2(ma.x - at_m.x, ma.y - at_m.z).length())
-		var on_m := cam.unproject_position(Vector3(ma.x, map.ground_height(ma.x, ma.y) + 3.5, ma.y)) * float(view.stretch_shrink)
+		var on_m := eyes.spot(cam, Vector3(ma.x, map.ground_height(ma.x, ma.y) + 3.5, ma.y)) * float(view.stretch_shrink)
 		_put_target(Vector2.INF, Color.WHITE, false)
 		hud.set_target(on_m, "★ %d m" % mm, MainLine.COLOUR, mm > 12, mm)
 		_free_now = true
@@ -6425,7 +6431,7 @@ func _new_target(source: String, t: Vector3) -> void:
 	_last_target = t
 	if not fresh or not flags.cinematic_look or source == "race" or moments == null or moments.playing():
 		return
-	if title != null or _phone_bench or cam_test != "":
+	if title != null or _phone_bench or cam_test != "" or fcam.eyed():
 		return
 	var p := _vehicle_position()
 	var speed: float = heli.speed() if flying else absf(car.forward_speed)
@@ -7007,6 +7013,7 @@ func _screen_to_world(s: Vector2) -> Vector3:
 
 
 func _update_camera(dt: float) -> void:
+	eyes.release(cam, sun)
 	if venues.view(cam, camera_pitch, dt):
 		return  # a venue off the map placed it (venues.gd: the drift stadium)
 	if tapczan != null and tapczan.room_view(cam, camera_pitch):
@@ -7042,11 +7049,12 @@ func _update_camera(dt: float) -> void:
 	elif flying and follow:
 		cam_yaw = fcam.follow_heli(cam_yaw, rad_to_deg(heli.rotation.y), rad_to_deg(heli.yaw_rate), dt)
 		cam_yaw_target = cam_yaw
-	elif follow:
+	elif follow or fcam.eyed():
 		var classic := controls.scheme == Controls.CLASSIC
-		cam_yaw = fcam.follow_yaw(cam_yaw, rad_to_deg(car.rotation.y), speed, controls.camera_waits(), controls.held,
-				controls.since_release, FollowCamera.FULL_SPEED if classic else FollowCamera.FULL_SPEED_POINT, dt,
+		cam_yaw = fcam.follow_yaw(cam_yaw, rad_to_deg(car.rotation.y), speed, controls.camera_waits() and not fcam.eyed(), controls.held,
+				controls.since_release, 0.0 if fcam.eyed() else FollowCamera.FULL_SPEED if classic else FollowCamera.FULL_SPEED_POINT, dt,
 				FollowCamera.TURN_GAIN if classic else FollowCamera.RETURN_GAIN)
+		cam_yaw = eyes.yaw_now(fcam.mode, cam_yaw, rad_to_deg(car.rotation.y))
 		cam_yaw_target = cam_yaw
 	else:
 		fcam.stop_turning()
@@ -7107,6 +7115,8 @@ func _update_camera(dt: float) -> void:
 			boat_race.shake_cam(cam, vsize)
 	var driving := not cinematic and not flying and not top_down and (boat_race == null or not boat_race.boating())
 	cam.far = _camera_far(maxf(CAMERA_DISTANCE, cam.size * 1.6), size, driving)
+	if driving and fcam.eyed():
+		eyes.place(cam, sun, car, fcam.mode, cam_yaw, quality, dt)
 
 
 ## --cams: camera `i` of the list becomes the free camera (what it leaves out stays the run's).

@@ -209,7 +209,7 @@ jobs:
 
       - name: The derived map files' cache key
         id: key
-        run: echo "key=map-derived-${{ hashFiles('tools/map_pack.json', 'game/map/*.json', 'game/map/*.bin', 'tools/bake_sectors.py', 'tools/map_shape.py', 'game/tools/bake_city.gd', 'game/scripts/**', 'game/shaders/**', 'game/data/courts.json', 'game/data/ground_poc.json', 'game/data/ground_classes.json', 'game/data/object_palette.json', 'game/data/street_furniture.json', 'game/data/house_types.json', 'game/data/glass_profiles.json', 'game/data/eastern_wall_shops.json', 'game/data/photo_fronts.json', 'game/data/street_details.json', 'game/data/mdm_shop_lights.json', 'game/data/chains.json', 'game/data/chain_stores.json', 'game/data/pkin_grounds.json', 'game/data/road_objects.json', 'game/data/wall_marks.json', 'game/data/street_fronts/**', 'game/data/street_blocks/**') }}" >> "$GITHUB_OUTPUT"
+        run: echo "key=map-derived-${{ hashFiles('tools/map_pack.json', 'game/map/*.json', 'game/map/*.bin', 'tools/bake_sectors.py', 'tools/map_shape.py', 'game/tools/bake_city.gd', 'game/scripts/**', 'game/shaders/**', 'game/data/courts.json', 'game/data/ground_poc.json', 'game/data/ground_classes.json', 'game/data/object_palette.json', 'game/data/street_furniture.json', 'game/data/house_types.json', 'game/data/glass_profiles.json', 'game/data/eastern_wall_shops.json', 'game/data/photo_fronts.json', 'game/data/street_details.json', 'game/data/mdm_shop_lights.json', 'game/data/chains.json', 'game/data/chain_stores.json', 'game/data/fuel_stations.json', 'game/data/pkin_grounds.json', 'game/data/road_objects.json', 'game/data/wall_marks.json', 'game/data/street_fronts/**', 'game/data/street_blocks/**') }}" >> "$GITHUB_OUTPUT"
 
       # The split and the prebuilt sectors from the last run whose inputs were the same; a stale
       # or missing set (restore-keys: the newest other one) is rebuilt below (check_map_data.py
@@ -343,9 +343,12 @@ jobs:
 
   # The one check to wait for (and to require on main): it passes when every job the tier asked
   # for passed; a job the tier skipped counts as passed, a failed or cancelled one fails it.
+  # `!cancelled()`, not `always()` (2026-12-22): a newer push cancels this run, and an `always()` gate
+  # still waits for a runner, which holds the newer run back (#1887 lost an hour). It runs after a
+  # failed job just the same.
   gate:
     needs: [tier, quick, map-setup, map]
-    if: always() && (github.event_name != 'pull_request' || github.event.pull_request.draft != true)
+    if: ${{ !cancelled() && (github.event_name != 'pull_request' || github.event.pull_request.draft != true) }}
     runs-on: ubuntu-latest
     timeout-minutes: 5
     steps:

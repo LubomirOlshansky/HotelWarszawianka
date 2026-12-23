@@ -85,7 +85,7 @@ CONTENT_DATA = [
 # Rules and numbers of the gameplay: the same size of run as the script that reads them.
 CODE_DATA = [
     "chair_race", "decks", "decks_tracks", "drift_tracks", "kebab_stand", "kebab_stands", "pacing",
-    "padel3d_motion", "story_arc", "tapczan",
+    "padel3d_motion", "story_arc", "tapczan", "turn_gaps",
 ]
 CONTENT = ["game/dialogue/*", "game/audio/*", "game/art/*", "game/icon.png"] + [
     "game/data/%s.json" % name for name in CONTENT_DATA
@@ -374,6 +374,21 @@ def bake_input_gaps() -> list[str]:
     return sorted(p for p in out if TIERS.index(tier_of(p)) < TIERS.index("code"))
 
 
+def gate_faults(workflow: str) -> list[str]:
+    """What is wrong with verify.yml's `gate` job, the one check main requires."""
+    jobs = dict(re.findall(r"^  ([\w-]+):\n((?:(?:    .*)?\n)+)", workflow.split("\njobs:\n", 1)[-1] + "\n", re.M))
+    gate = jobs.pop("gate", "")
+    cond = re.search(r"^    if: (.*)$", gate, re.M)
+    needs = re.search(r"^    needs: \[(.*)\]$", gate, re.M)
+    faults = []
+    if not cond or not cond.group(1).startswith("${{ !cancelled() && ") or "always()" in cond.group(1):
+        faults.append("its `if` must start with !cancelled(): always() holds a newer push's run back, and no status function skips the gate after a failure (GitHub counts skipped as passed)")
+    missing = set(jobs) - {n.strip() for n in needs.group(1).split(",")} if needs else set(jobs)
+    if missing:
+        faults.append("it does not wait for %s" % ", ".join(sorted(missing)))
+    return faults
+
+
 def map_tool_gaps() -> list[str]:
     """Tools the map setup or a map step runs or imports whose own change would run no map step."""
     def code(path: Path) -> str:
@@ -646,6 +661,14 @@ def selftest() -> int:
     for gap in map_tool_gaps():
         print("ci_tier selftest: FAIL: a map step reaches %s but its change runs no map step (take it out of QUICK_TOOLS)" % gap)
         failed += 1
+    workflow = (ROOT / ".github" / "workflows" / "verify.yml").read_text(encoding="utf-8")
+    for fault in gate_faults(workflow):
+        print("ci_tier selftest: FAIL: verify.yml's gate: %s" % fault)
+        failed += 1
+    for old, new in (("if: ${{ !cancelled() && ", "if: ${{ always() && "), ("if: ${{ !cancelled() && ", "if: ${{ "), ("needs: [tier, quick, ", "needs: [tier, ")):
+        if not gate_faults(workflow.replace(old, new)):
+            print("ci_tier selftest: FAIL: a gate with `%s` passes" % new)
+            failed += 1
     # Registering checks: adding is cheap, anything else is full.
     sh = "x\n\tcase $s in\n\t\ta)\n\t\t\trun a ;;\n\t\tb)\n\t\t\trun b ;;\n\tesac\ny\n"
     sh_new = sh.replace("\tesac", "\t\tc)\n\t\t\trun c ;;\n\tesac")
