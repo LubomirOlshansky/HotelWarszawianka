@@ -8508,6 +8508,7 @@ func police_pill(pl: String, en: String, gap := 0.0, mode := 0) -> void:
 		_police_en.visible = en != ""
 		_police_gap.visible = bar
 		_police_pill.reset_size()
+		_mark()  # other words, another width: back to the middle
 	gap = clampf(gap, 0.0, 1.0)
 	if bar and (mode != _gap_mode or absf(gap - _gap_share) > 0.004):
 		# Only a drawn share is kept: a slow bar (the search, 0.002 a frame) adds up to its next step.
@@ -8791,7 +8792,7 @@ func search_mark(at: Vector2, r: float, centre := Vector2.ZERO, disc := INF) -> 
 	cols.fill(Color(POLICE_BLUE, SEARCH_WASH))
 	_tri_cols.append_array(cols)
 	cols.resize(_tri_pts.size() - wash)
-	cols.fill(Color(LENS_BLUE, 0.9 if Access.calm else 0.75 + 0.25 * sin(Time.get_ticks_msec() * 0.005)))
+	cols.fill(Color(LENS_BLUE, 0.9 if Access.calm else 0.85 + 0.15 * sin(Time.get_ticks_msec() * 0.005)))
 	_tri_cols.append_array(cols)
 
 

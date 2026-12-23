@@ -1428,7 +1428,24 @@ func _check_minimap_route() -> void:
 		problems.append("minimap: rim dots drawn with no start beyond the rim")
 	_check_police_marks(hud)
 	_check_search_area(hud)
+	await _check_pill_middle(hud)
 	vp.queue_free()
+
+
+## The police pill changes its words while it shows (the chase, the search, being caught): it stays in the
+## middle of the screen at every width (a frame with it off the middle flickers).
+func _check_pill_middle(hud: CanvasLayer) -> void:
+	hud.clear_all()
+	hud.set_process(false)  # its own look for a changed panel comes a frame too late
+	for words: String in ["GET AWAY", "ALMOST CAUGHT · DRIVE!", "SEARCHING"]:
+		hud.police_pill(words, words, 0.5, 1)
+		await process_frame
+		var pill: Control = hud.get("_police_pill")
+		var off: float = pill.get_rect().get_center().x - (hud.safe_rect() as Rect2).get_center().x
+		if not pill.visible or absf(off) > 2.0:
+			problems.append("the police pill \"%s\" stands %.0f px off the middle (visible %s)" % [words, off, pill.visible])
+	hud.set_process(true)
+	hud.police_pill("", "")
 
 
 ## The police search's circle (police.gd `search_circle`) wherever the car is to it: every corner is on

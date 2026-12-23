@@ -2,6 +2,7 @@
 - Stand still beside a police car in a chase and a red bar shows how close you are to being caught. Drive off and it empties.
 
 ## Backlog
+- fixed: the police box jumped sideways for one frame when its words changed
 - found: the full map shows no police cars during a chase, only the search circle
 
 ## Evidence
