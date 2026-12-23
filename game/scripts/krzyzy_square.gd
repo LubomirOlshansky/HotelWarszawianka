@@ -7,7 +7,7 @@ extends "res://scripts/place.gd"
 ##  2. black ball-top bollards along the kerbs (BOLLARD_LINES) and the church's stone flower tubs;
 ##  3. benches and waiting passengers at the bus stop on the Ethos side;
 ##  4. summer only: café tables in front of plac Trzech Krzyży 16 and a wedding coming out of
-##     St Alexander's, its car waiting in the forecourt's corner.
+##     St Alexander's, its car waiting by the flower bed.
 ## The trees, low rails, slabs, grey cycle path and lamps are map data (tools/krzyzy_ground.py).
 ## Beds, bollards and tubs are drive-through, like the map's benches and planters (street_details.gd).
 ## Everything static is poured, so the place adds no draw call of its own.
@@ -95,7 +95,7 @@ const GUESTS := [[-31.0, -2.3, true], [-29.8, -2.6, true], [-28.5, -2.2, true], 
 		[-31.2, 2.4, true], [-29.9, 2.2, true], [-28.6, 2.7, true], [-27.3, 2.3, true],
 		[-37.0, -3.0, false], [-37.2, 3.1, false], [-41.0, -2.4, false], [-41.4, 2.0, false], [-41.0, 3.4, false]]
 const COUPLE_U := -32.0
-const WEDDING_CAR := Vector2(-93.6, 581.6)
+const WEDDING_CAR := Vector2(-97.9, 590.9)
 const WEDDING_CAR_YAW := 1.35
 
 

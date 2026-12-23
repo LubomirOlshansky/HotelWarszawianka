@@ -353,6 +353,7 @@ func _ruin_net() -> void:
 	for y: float in [3.0, 9.5, 15.5]:
 		_kbox(0.0, width, 0.38, 0.455, g + y, g + y + 0.10, PAL_DARK_STEEL)
 	_kbox(0.2, width - 0.2, 0.6, 0.7, g - 0.4, g + 2.4, Color("#4b4a48"))
+	_collide_span(PackedVector2Array([_w(0.2, 0.0), _w(0.2, 0.7), _w(width - 0.2, 0.7), _w(width - 0.2, 0.0)]), g - 0.8, g + 2.4)
 	var inks: Array[Color] = [Color("#c94b3d"), Color("#e2b53b"), Color("#6d4a9a"), Color("#3f8a5b"), Color("#e8e2d4"), Color("#3a6ea8"), Color("#d77fa4")]
 	for k in 20:
 		var u := 0.9 + (width - 1.8) * k / 19.0
