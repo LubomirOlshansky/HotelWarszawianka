@@ -5580,6 +5580,9 @@ ground puts main's LoD2 triangles (lod2.bin, map pack 3) back away from the corn
 "deck refs" fails any element that lies away from its deck group's pieces. #1297's access lanes go on
 with `tools/graft_graph.py` (main as FRESH, the merged map as BASE). Walk keys: new or changed only in
 the corner and its seam band (280 new, 19 changed); check_solids TOTAL 46796 unchanged.
+**Plac Konstytucji ground (2026-12-23)**. `tools/mdm_square_ground.py` runs after the car park's pass: 92 young trees on
+the square and along the tram bed (appended after the scan part, whose order `lots.json` `tree_edits` counts on), the
+slab and tram-bed colours, and the green stretch of tram track. Counts: trees3d 309582, trees3d_crown 51597.
 **Warszawa Centralna ground (2026-12-03)**. `tools/centralna_ground.py` (pass stamp 3) runs
 after the final barrier and parked-row passes. It lays asphalt in both car parks and granite along
 the station fronts and at the south stair wells, paints bays along each lot's whole frontage in

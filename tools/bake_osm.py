@@ -660,6 +660,9 @@ def main(src, trees_src, dst, extras_src=None, more_src=None, corner_rules=None)
     # kerbs (tools/mdm_ground.py; its cars are road_objects.json point fixes, placed below).
     import mdm_ground
     print("mdm_ground: " + mdm_ground.apply(out))
+    # The square round it (F 2026-12-22): young trees, pale slabs, the paved tram bed.
+    import mdm_square_ground
+    print(mdm_square_ground.apply(out))
     if corner_rules is not None:
         # The ordinary road fixes can extend zebras to the kerbs or copy them across a median.
         paths = []

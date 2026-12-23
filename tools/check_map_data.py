@@ -51,6 +51,7 @@ from bake_lights import BRIDGE_MIN_LENGTH, BRIDGE_SPACING, SCALE
 from bake_sectors import apply_lot_edits, road_rule_marks
 from bake_water import DRY_FOUNTAINS, inside, ring
 from check_roads import Pieces, cum_of, pairs
+import mdm_square_ground
 import mlotek_carpark
 import signal_bindings
 from bake_furniture import FIELDS
@@ -155,7 +156,9 @@ from check_furniture import verify_map as verify_furniture_map
 # Plac Konstytucji car park (2026-12-22, tools/mdm_ground.py + road_objects.json mdm_carpark): 65 cars
 # in the angled bays for the lot bake's 9 (parked 22036 -> 22260), 88 bay lines and 1 lot kerb
 # (markings 13306 -> 13395), the island's asphalt (surfaces 1634 -> 1635).
-EXPECTED = {"trees3d": 309030, "pois": 7552, "trees3d_crown": 51505, "parked": 22260,
+# Plac Konstytucji round the car park (2026-12-23, tools/mdm_square_ground.py): 92 young and yard trees
+# the scan lacks (trees3d 309030 -> 309582, trees3d_crown 51505 -> 51597).
+EXPECTED = {"trees3d": 309582, "pois": 7552, "trees3d_crown": 51597, "parked": 22260,
             "surfaces": 1635, "markings": 13395, "symbols": 3838, "lamps": 11578,
             "tram_xings": 116, "tram_noses": 34, "kerbs": 9500}
 # Street furniture pilot (2026-12-21): 44 supports and heads, 36 mapped rows suppressed,
@@ -316,6 +319,8 @@ def main() -> int:
     bridge_light_pools(data, report)
     roof_parts_check(data, report)
     deska_check(data, report)
+    square = mdm_square_ground.check(data)
+    report("FAIL" if square else "OK", "plac Konstytucji", square or "young trees, slabs and the tram bed in place")
     carpark = mlotek_carpark.check(data)
     report("FAIL" if carpark else "OK", "mlotek car park",
            carpark or "cars, lamps, posts and ground as laid out, no car in an aisle or another car")

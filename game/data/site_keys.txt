@@ -648,6 +648,7 @@ kordegarda
 kosciuszkowcy
 kossakowski
 koszyki
+koszykowa_35
 kozia9
 krakowiacy
 krasinski
@@ -743,6 +744,9 @@ mlotek
 mlt_west
 mniszchow
 moderna
+mokotowska_14
+mokotowska_25
+mokotowska_29a
 mokotowska_square
 monkey_love
 mostowski
@@ -1178,6 +1182,8 @@ pf_lod5635
 pf_lod5813
 pge_hq
 piano_house
+piekna_44
+piekna_46
 pijana
 pilsudski
 pko_branch
@@ -1475,6 +1481,7 @@ wilenska_south_east
 wilenska_south_west
 willa_pniewskiego
 willa_raua
+willa_struvego
 wise_point
 wiselka
 witos
@@ -1515,6 +1522,7 @@ zamkowy
 zamkowy_swieta
 zamoyski
 zbawiciela
+zbawiciela_corner
 zbawiciela_plac
 zegar
 zelazna

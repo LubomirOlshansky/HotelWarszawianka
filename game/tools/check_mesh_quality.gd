@@ -263,7 +263,15 @@ const BUDGET := {
 	"hotel_starowka": 330,
 	"karmelici": 3000,
 	"kordegarda": 1750,  # 2026-11-27 v2 whole gallery (Codex): 1,350 measured, ~1.3x room
-	"mdm": 8000,  # Whole-zone massing and facade plan, docs/landmarks/specs/mdm.md.
+	"mdm": 19300,  # 2026-12-23 (spec mdm.md section 7): 16,073 measured. Twenty-two blocks seen from above in a reel: roof windows and flues, two standing arcades, yard walls (8000 before)
+	"piekna_44": 3080,  # 2026-12-23 (docs/landmarks/specs/piekna_44.md), measured 2562
+	"piekna_46": 1170,  # 2026-12-23 (docs/landmarks/specs/piekna_46.md), measured 970
+	"willa_struvego": 1280,  # 2026-12-23 (docs/landmarks/specs/willa_struvego.md), measured 1064
+	"mokotowska_25": 1150,  # 2026-12-23 (docs/landmarks/specs/mokotowska_25.md), measured 954
+	"zbawiciela_corner": 3460,  # 2026-12-23 (docs/landmarks/specs/zbawiciela_corner.md), measured 2881
+	"koszykowa_35": 320,  # 2026-12-23: only the flues and dormers on its measured roof (landmarks/mdm_houses.gd)
+	"mokotowska_29a": 240,  # the same
+	"mokotowska_14": 40,  # the same
 	"mdm_wyzwolenia": 3000,  # 2026-12-18 MDM Aleja Wyzwolenia (Osiedle Latawiec) pass B, docs/landmarks/specs/mdm_wyzwolenia.md.
 	"mickiewicz": 1150,
 	"potocki": 6500,
@@ -777,6 +785,8 @@ const BUDGET := {
 ## draw call of their own; any plain triangle more than that number still fails.
 ## dom_chlopa "plain": the one wall quad (works.gd _dch_fill_front) over its south-west front, the same way.
 const KNOWN := {
+	# flues and dormers that stand on the houses' own measured roofs, which are not in this mesh (2026-12-23)
+	"koszykowa_35": {"float": 16}, "mokotowska_29a": {"float": 13}, "mokotowska_14": {"float": 3},
 	"jarmark": {"zfight": 1235, "float": 777}, "lipowa1a": {"zfight": 2}, "port_praski": {"plain": 750}, "dom_chlopa": {"plain": 2}, "towarowa22": {"float": 8}, "szarytki": {"float": 16}, "adwentysci": {"float": 17}, "tr": {"zfight": 8}, "palace": {"zfight": 101}, "cepelia": {"float": 769}, "rondo": {"zfight": 90}, "tower75": {"zfight": 26, "float": 2}, "punkt_widokowy": {"zfight": 1}}  # lipowa1a: 2 coplanar triangles where two cornice slabs meet at the base corners (12 m up, never seen); jarmark: coplanar panels on the chalets' fronts about 1 m up (1235, sampled in rows R3 and R4; not yet traced) and the bulbs hung on strings over the aisles (777, they hang by design); tr: 8 coplanar triangles in crane 1's A-frame legs at 36 m, not found (hidden in a lattice, never seen); cepelia: 769 parts of the Empik square (its paving floor is lifted 0.26 m over the ground, above the check's 0.2 m ground line, so on the flat stub it counts as hanging; on the map it is draped on the terrain); rondo: 90 coplanar triangles left at the square's tree beds (lawn caps and kerb tops at 0.5 m, not traced; the kerb-strip overlaps are fixed, 502 before); tower75: 26 coplanar and 2 floating triangles at the crown, 78-92 m (new with the rebuild, not traced); punkt_widokowy: 1, the long seat flight's first row east of its walking stair, where the seat cap and the nosing (both at the row's top) meet edge to edge along 7 m: the probe's overlap of the two clipped slivers is float error, no surface lies over another; palace: 101 coplanar triangles at 17-18 m where the wings' walls and cornices meet the base cornice (inside the stone, not seen in the close-ups; the steps and colonnade ones, 186 before, are fixed)
 
 var _probe: MeshProbe

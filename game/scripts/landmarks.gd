@@ -2006,6 +2006,21 @@ const INFO := {
 	"bibl_krasinskich": ["Gmach Biblioteki Ordynacji Krasińskich",
 			"Dawna biblioteka przy Okólniku 9, z czterema kolumnami.",
 			"The former library at Okólnik 9, with four columns."],
+	"piekna_44": ["Piękna 44",
+			"Biała kamienica bez sąsiadów po bokach. Ma spokój od 1945.",
+			"A white tenement with no neighbours on either side. It has had peace since 1945."],
+	"piekna_46": ["Piękna 46",
+			"Szary biurowiec. W środku też szaro, ale jest ekspres do kawy.",
+			"A grey office block. Grey inside too, but there is a coffee machine."],
+	"willa_struvego": ["Willa Struvego",
+			"Mała willa w wielkich drzewach. Starsza od całego MDM.",
+			"A small villa under big trees. Older than the whole of MDM."],
+	"mokotowska_25": ["Mokotowska 25",
+			"Pół dachu czerwone, pół szare. Głosowali i był remis.",
+			"Half the roof is red, half is grey. They voted and it was a tie."],
+	"zbawiciela_corner": ["Róg przy Zbawiksie",
+			"Kamienne piętra, zielone szkło i wentylatory z widokiem na plac.",
+			"Stone floors, green glass and fans with a view of the square."],
 	"mdm": ["MDM",
 			"Marszałkowska Dzielnica Mieszkaniowa, socrealizm z lat 1950–1952.",
 			"The socialist-realist housing district of 1950–1952."],
@@ -2090,6 +2105,7 @@ const PARTS: Array[String] = [
 	"kaw",
 	"kladka",
 	"mdm",
+	"mdm_houses",
 	"mirek",
 	"muranow",
 	"niecala",
@@ -3130,6 +3146,7 @@ func _find_sites() -> void:
 	_run(&"_find_n16_streets", [])
 	_run(&"_find_jagiellonska", [])
 	_run(&"_find_n18_frontages", [])
+	_run(&"_find_mdm_houses", [])
 	# Houses with street fronts read from F's photos (2026-11-06): game/data/photo_fronts.json.
 	_run(&"_find_photo_fronts", [])
 	# Street blocks with modelled fronts (Nowy Świat, 2026-11-06).
@@ -4445,6 +4462,18 @@ func build(surface, near := Rect2(), only := "") -> void:
 				_run(&"_build_dworzec_wodny", [s])
 			"mdm":
 				_run(&"_build_mdm", [s])
+			"piekna_44":
+				_run(&"_build_piekna_44", [s])
+			"piekna_46":
+				_run(&"_build_piekna_46", [s])
+			"willa_struvego":
+				_run(&"_build_willa_struvego", [s])
+			"mokotowska_25":
+				_run(&"_build_mokotowska_25", [s])
+			"zbawiciela_corner":
+				_run(&"_build_zbawiciela_corner", [s])
+			"koszykowa_35", "mokotowska_29a", "mokotowska_14":
+				_run(&"_build_mh_kept", [s])  # laser shape kept (a skin); its flues and dormers
 			"mdm_wyzwolenia":
 				_run(&"_build_mdm_wyzwolenia", [s])
 			"vitkac":

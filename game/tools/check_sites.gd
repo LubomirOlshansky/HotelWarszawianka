@@ -1535,6 +1535,15 @@ func _check_zones(marks, data: Dictionary) -> void:
 		problems.append("brzozowski: the adjoining run no longer belongs to Bracka 18")
 	if not marks.sites.any(func(s: Dictionary) -> bool: return s["key"] == "pf_b6926"):
 		problems.append("row 76: neighbouring site pf_b6926 is missing")
+	# Behind the MDM blocks: each house owns its mapped block by the mean of its corners (the old white
+	# Piękna 44 stood through the new one: the mean of its U-shaped outline lies in the yard).
+	var behind_mdm := {"piekna_44": [Vector2(-666.48, 1174.26)], "piekna_46": [Vector2(-700.59, 1187.69), Vector2(-711.9, 1159.84)],
+			"willa_struvego": [Vector2(-671.29, 1142.65)], "mokotowska_25": [Vector2(-403.57, 1425.69)],
+			"zbawiciela_corner": [Vector2(-405.02, 1492.37)]}
+	for key: String in behind_mdm:
+		for at: Vector2 in behind_mdm[key]:
+			if _host_at(marks, at, {}).get("key") != key or marks.keeps_lod2_roof(at):
+				problems.append("%s: the old block or roof at %s would stay" % [key, at])
 	for at: Vector2 in [Vector2(-219.35, 165.64), Vector2(-246.72, 186.37), Vector2(-257.99, 155.35),
 			Vector2(-251.08, 149.28)]:
 		if _host_at(marks, at, {}).get("key") != "branicki_ns" or marks.keeps_lod2_roof(at):

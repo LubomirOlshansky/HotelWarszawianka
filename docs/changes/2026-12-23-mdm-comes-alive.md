@@ -1,0 +1,7 @@
+- Plac Konstytucji comes alive: young trees, white market tents, café tables, people and parked cars on its red-patterned pavements.
+- The MDM blocks get their real roofs, standing arcades and ochre yards, and five houses behind them get their real shapes, from Willa Struvego to the glass-topped corner of plac Zbawiciela.
+
+## Backlog
+- fixed: a ground pass run twice could take out a scanned tree standing on the same spot as its own, which shifted every later tree edit (mdm_square_ground.py takes only its own; deska_ground.py keeps its rows in place)
+- found: Mokotowska 14, Koszykowa 30, 33 and 47, Aleja Wyzwolenia 14A and 16 near Plac Konstytucji are still plain houses
+- found: Willa Struvego has no street photo, so its windows are a guess (docs/landmarks/willa_struvego.md)

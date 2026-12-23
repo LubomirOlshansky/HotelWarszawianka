@@ -166,21 +166,35 @@ def apply(out):
                  "sc": "S", "hs": HEDGE_H, TAG: 1} for h in HEDGES]
     out["lines"] = lines[:at] + new_lines + lines[at:]
 
-    # Trees: take this pass's own out (and their crown scales), then append the thujas.
+    # Trees: the thujas keep their places in the list when they are in it already (other passes append
+    # after them, and lots.json names trees by number), else they go in at the end.
     t = out.get("trees3d", [])
     crowns = out.get("trees3d_crown", [])
     if len(crowns) * 6 != len(t):
         raise ValueError("deska_ground: trees3d and trees3d_crown are out of step")
-    t, gone = _remove_points(t, 6, out.get(TREES_KEY, []))
-    for i in reversed(gone):
-        del crowns[i]
-    record = []
+    rows = []
     for k, u in enumerate(CONIFERS):
         x, z = w(u, CONIFER_V + (0.4 if k % 2 else -0.3))
-        h = 6.2 + (k % 3) * 0.6
-        t.extend([x, z, round(h, 2), 1.35, 0.6, 1])
-        crowns.append(100)
-        record.append([x, z])
+        rows.append([x, z, round(6.2 + (k % 3) * 0.6, 2), 1.35, 0.6, 1])
+    record = [row[:2] for row in rows]
+    mine = {(round(x, 2), round(z, 2)): k for k, (x, z) in enumerate(record)}
+    at = {}
+    if out.get(TREES_KEY) == record:
+        for i in range(0, len(t), 6):
+            k = mine.get((round(t[i], 2), round(t[i + 1], 2)))
+            if k is not None:
+                at[k] = i
+    if len(at) == len(rows):
+        for k, i in at.items():
+            t[i:i + 6] = rows[k]
+            crowns[i // 6] = 100
+    else:
+        t, gone = _remove_points(t, 6, out.get(TREES_KEY, []))
+        for i in reversed(gone):
+            del crowns[i]
+        for row in rows:
+            t.extend(row)
+            crowns.append(100)
     out["trees3d"] = t
     out["trees3d_crown"] = crowns
     out[TREES_KEY] = record

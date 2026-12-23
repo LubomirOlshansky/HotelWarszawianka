@@ -57,6 +57,8 @@ const KNOWN := {
 	"ratusz_hub": {"zfight": 271, "degenerate": 8, "float": 382},
 	"park_details": {"zfight": 2357, "float": 3602},
 	"tamka": {"zfight": 364, "float": 20},
+	# 2026-12-23: the shared café sets' own joints, and guests who lean over their table's edge on the flat stub
+	"mdm_life": {"zfight": 364, "float": 4},
 	"towarowa22_life": {"zfight": 1206, "float": 1510},  # 2026-11-16: props.gd's cafe sets, benches and people (shared pieces: boxes that meet and stand on their feet) on the flat stub
 	"bulwar_food": {"zfight": 9},  # 2026-12-19 remodel: 9 coplanar triangle pairs left where the truck's hidden chassis, floor and wheel-arch boxes meet (under the body, not visible); 12 before
 	"norblin_lane": {"zfight": 56, "float": 284},  # 2026-12-22: the bulb strings and the bars' boards hang on the halls' eaves and fronts (landmarks/works.gd), which the flat stub has not; the coplanar ones are inside the stools' and machines' own joints
@@ -473,7 +475,7 @@ func _mdm_square(map: Node3D, ctx: Dictionary) -> void:
 			x = float(edit[1])
 			z = float(edit[2])
 			yaw = float(edit[3])
-		if x < -600.0 or x > -400.0 or z < 1200.0 or z > 1450.0:
+		if x < -700.0 or x > -360.0 or z < 1080.0 or z > 1480.0:
 			continue
 		baked.append(_car_foot(x, z, yaw))
 		baked_at.append(Vector2(x, z))
@@ -482,10 +484,14 @@ func _mdm_square(map: Node3D, ctx: Dictionary) -> void:
 	grabbed.clear()
 	var place := (load("res://scripts/mdm_square.gd") as GDScript).new() as Node3D
 	var col := Collector.new()
-	place.set("map", map)
-	place.set("ctx", c2)
-	place.set("hub", col)
-	place.call("build")
+	# mdm_life.gd's cars (the colonnade's row, the yards) keep the same rules, and off each other
+	var life := (load("res://scripts/mdm_life.gd") as GDScript).new() as Node3D
+	for one: Node3D in [place, life]:
+		one.set("map", map)
+		one.set("ctx", c2)
+		one.set("hub", col)
+		one.call("build")
+	life.free()
 	if grabbed.is_empty():
 		problems.append("mdm_square: handed no parked cars to ctx[\"parked\"] (the check could not see its layout)")
 	var hits := 0
@@ -503,6 +509,15 @@ func _mdm_square(map: Node3D, ctx: Dictionary) -> void:
 				hits += 1
 				problems.append("mdm_square: a car at (%.2f, %.2f) overlaps the baked car at (%.2f, %.2f)" % [
 						here.x, here.y, baked_at[k].x, baked_at[k].y])
+	for i in grabbed.size():
+		var at := grabbed[i].origin
+		for j in i:
+			var other := grabbed[j].origin
+			if at.distance_to(other) < 6.0 and not Geometry2D.intersect_polygons(
+					_car_foot(at.x, at.z, grabbed[i].basis.get_euler().y),
+					_car_foot(other.x, other.z, grabbed[j].basis.get_euler().y)).is_empty():
+				hits += 1
+				problems.append("mdm_square: two place cars overlap at (%.2f, %.2f)" % [at.x, at.z])
 	# The pub: rays in from 2 m outside every wing wall must hit a face on the wall, and the shape
 	# must collide from both sides (the wings are wound opposite ways).
 	var body := place.get_node_or_null("MdmPavilionCollider") as StaticBody3D
