@@ -145,6 +145,16 @@ class Hud extends CanvasLayer:
 		card_en = te
 		body_en = be
 
+	## The picture beside the card's words, freed with the card (hud.gd `set_card_art`), and the pixels in a point.
+	var art: Control
+	var pt := 1.0
+
+	func set_card_art(a: Control, _left := false, _below := false) -> void:
+		if art != null:
+			art.queue_free()
+		art = a
+		add_child(a)
+
 	func show_side_card(title: String, text: String, btn: PackedStringArray, a: Color, te := "", be := "", s := false, f := "", optional := false) -> void:
 		_up(title, text, btn)
 		tickers_at_card = tickers

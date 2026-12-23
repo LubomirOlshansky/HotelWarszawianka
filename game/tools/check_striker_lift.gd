@@ -12,6 +12,9 @@ extends SceneTree
 ##  5. late and wild: still paid, SILVER, and the match has begun without him; ✕ with a load pays nothing and
 ##     leaves nothing behind, and ✕ does nothing once he is paid;
 ##  6. nothing of it is left drawn after a run, once the player has gone.
+##  7. the life round it: the party is on the club's real deck, big, and nobody stands on the sofa's rug or in the
+##     furniture; the police stand off every road and out of every wall; the pixel film on the card: the ball starts
+##     at his feet and ends in the net.
 ##   godot --headless --path game --script res://tools/check_striker_lift.gd -- --nosave
 const Fakes := preload("res://tools/fakes.gd")
 const Activity := preload("res://scripts/activity.gd")
@@ -25,6 +28,10 @@ const Landmarks := preload("res://scripts/landmarks.gd")
 const Striker := preload("res://scripts/striker.gd")
 const StadiumMatch := preload("res://scripts/stadium_match.gd")
 const StrikerLift := preload("res://scripts/striker_lift.gd")
+
+const ClubParty := preload("res://scripts/club_party.gd")
+const MatchPolice := preload("res://scripts/match_police.gd")
+const GoalReplay := preload("res://scripts/goal_replay.gd")
 
 const DT := 1.0 / 60.0
 const SCRATCH := "user://check_striker_lift.cfg"
@@ -66,6 +73,7 @@ func _run() -> void:
 	_words()
 	_rules()
 	_places(data)
+	_life(data)
 	_make()
 	_whole_run()
 	_late_run()
@@ -171,6 +179,39 @@ func _places(data: Dictionary) -> void:
 	_ok(absf(f.basis.determinant() - 1.0) < 0.001, "the match's frame is turned inside out")
 
 
+func _life(data: Dictionary) -> void:
+	var club := Landmarks.spektrum_plan(data)
+	if not club.is_empty():
+		_ok((club["centre"] as Vector2).distance_to(ClubParty.CENTRE) < 0.1 and absf(float(club["rc"]) - ClubParty.RADIUS) < 0.1, "the party is not on the club's deck")
+	var rug := StrikerLift.CLUB - ClubParty.CENTRE
+	var plan := ClubParty.places(rug, StrikerLift.PARTY_OFF)
+	_ok(plan["dancers"].size() >= 20 and plan["guests"].size() >= 15, "a thin party: %d dance, %d talk" % [plan["dancers"].size(), plan["guests"].size()])
+	for g: Array in plan["dancers"] + plan["guests"]:
+		var p: Vector2 = g[0]
+		_ok(p.length() < ClubParty.RADIUS - 1.0 and p.distance_to(rug) > StrikerLift.PARTY_OFF, "a guest on the railing or on Oskar's rug: %s" % p)
+	var f := StadiumMatch.frame(0.0)
+	var spots: Array[Vector2] = []
+	for c: Array in MatchPolice.CARS:
+		for k: float in [-2.6, 0.0, 2.6]:
+			spots.append(Vector2(c[0] + sin(c[2]) * k, c[1] + cos(c[2]) * k))
+	for o in MatchPolice.OFFICERS:
+		spots.append(Vector2(o.x, o.y))
+	for s in spots:
+		var q := f * Vector3(s.x, 0, s.y)
+		var at := Vector2(q.x, q.z)
+		_ok(not data["buildings"].any(func(b: Dictionary) -> bool: return _inside(at, b["p"])), "the police stand in a wall at %s" % s)
+		for r: Dictionary in data["roads"]:
+			var pts: Array = r["p"]
+			for i in range(0, pts.size() - 3, 2):
+				var a := Vector2(pts[i], pts[i + 1])
+				var b := Vector2(pts[i + 2], pts[i + 3])
+				if Geometry2D.get_closest_point_to_segment(at, a, b).distance_to(at) < float(r.get("w", 6.0)) * 0.5 and str(r.get("k", "")) not in ["footway", "path", "steps", "pedestrian"]:
+					_ok(false, "the police stand on a road at %s (%s, %s wide)" % [s, r.get("k"), r.get("w")])
+	_ok(GoalReplay.ball(0.0).distance_to(Vector2(GoalReplay.BALL_X, GoalReplay.TURF)) < 3.0, "the film's ball does not wait at his feet")
+	var net := GoalReplay.ball(GoalReplay.GOAL)
+	_ok(net.x > GoalReplay.GOAL_X and net.x < GoalReplay.GOAL_BACK and net.y > GoalReplay.BAR and net.y < GoalReplay.TURF, "the film's ball misses the goal: %s" % net)
+
+
 func _make() -> void:
 	var world := Node3D.new()
 	root.add_child(world)
@@ -240,6 +281,7 @@ func _whole_run() -> void:
 	_hud.press(0)
 	_hud.press(0)
 	_ok(_lift.phase == Activity.Phase.RUN and _flying and _lift.stage == StrikerLift.Stage.FLY, "taking the job does not take off")
+	_ok(_lift.party != null, "nobody parties on the roof")
 	_ok(_director.load_words().is_empty(), "before the pickup landing is not free")
 	_hook()
 	_ok(_director.load_words().size() == 2 and str(_director.load_words()[0]) != "", "the helicopter may land with a sofa under it")
@@ -249,6 +291,8 @@ func _whole_run() -> void:
 	_ok(_hud.status_title.contains(" · "), "the status line does not name him and the clock: %s" % _hud.status_title)
 	_ok(_fly(goal, 200.0, 0.0, func() -> bool: return _lift.sling.lowering), "over the pitch the rope does not pay out")
 	_ok(_lift.match_scene != null, "the stadium is empty")
+	_ok(_lift.match_scene != null and _lift.match_scene.has_node("MatchPolice"), "no police at the stadium")
+	_ok(_lift.party == null, "the party is still drawn from the stadium")
 	_ok(absf(_heli.global_position.y - Heli.CRUISE) < 4.0, "past the club the helicopter stays at %.0f m" % _heli.global_position.y)
 	_ok(_director.tilted(-30.0) < -48.0 and _director.tilted(-70.0) == -70.0, "over the stadium the camera does not look down into it: %.0f" % _director.tilted(-30.0))
 	var zl := _wallet.zl
@@ -260,6 +304,7 @@ func _whole_run() -> void:
 	_ok(_heli.sling == 0.0 and not _lift.sling.visible, "set down: the rope is still there or the helicopter still heavy")
 	_ok(not _lift.takes_abort(), "he is paid, and the ✕ can still give the run up")
 	_ok(_fly(goal, 10.0, 0.0, func() -> bool: return _lift.stage == StrikerLift.Stage.RESULT), "no result card after the goal")
+	_ok(_hud.art is GoalReplay, "no pixel film on the result card")
 	_ok(_lift._scored and _lift.match_scene.act == StadiumMatch.Act.GOAL, "he does not score")
 	_ok(_lift.last.get("stars") == 3 and _lift.result == Activity.Result.GOLD, "a smooth straight flight is not three stars: %s" % _lift.last)
 	_hud.press(0)
@@ -295,5 +340,5 @@ func _given_up() -> void:
 	var zl := _wallet.zl
 	_ok(_lift.takes_abort(), "the ✕ does not give the run up")
 	_lift.drop(true)
-	_ok(_wallet.zl == zl and _heli.sling == 0.0 and not _lift.sling.visible and _lift._rig.is_empty() and _lift.match_scene == null,
+	_ok(_wallet.zl == zl and _heli.sling == 0.0 and not _lift.sling.visible and _lift._rig.is_empty() and _lift.match_scene == null and _lift.party == null,
 			"given up with a load: something of it is left, or it was paid")

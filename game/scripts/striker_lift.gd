@@ -12,13 +12,16 @@ extends "res://scripts/activity.gd"
 ## Result: stars for arriving, for the kick-off and for a careful flight; all three are GOLD.
 ## Flags (dev_flags.gd): --striker=call (Halina rings), --striker=fly (taken, near the club), --striker=carry
 ## (hooked on), --striker=pitch (over the stadium), --striker=late (the same after the kick-off), --striker=hold (over the
-## stadium and never let down, to measure the frame), --striker=dark (the same without its two lamps), --striker=0;
-## --striker-log.
+## stadium and never let down, to measure the frame), --striker=dark (the same without its two lamps), --striker=gate (over the police at
+## the entrance), --striker=0; --striker-log.
 ## Cost: idle, the kit's call clock; on a run Oskar's 7 draw calls, the club's rug, the rope and one beacon, and the match's
-## (stadium_match.gd) from MATCH_R on.
+## (stadium_match.gd, match_police.gd) from MATCH_R on; the party on the roof (club_party.gd) until then.
 
 const Striker := preload("res://scripts/striker.gd")
 const StadiumMatch := preload("res://scripts/stadium_match.gd")
+const ClubParty := preload("res://scripts/club_party.gd")
+const MatchPolice := preload("res://scripts/match_police.gd")
+const GoalReplay := preload("res://scripts/goal_replay.gd")
 const Sling := preload("res://scripts/sling.gd")
 const Models := preload("res://scripts/models.gd")
 const First10 := preload("res://scripts/first10.gd")
@@ -47,6 +50,8 @@ const CLUB_DECK := 125.4
 const CLUB_YAW := 0.0
 ## The ring round it: the deck's free corner. The rope hooks on from Sling.HOOK_R all the same.
 const PICK_R := 4.6
+## No guest stands nearer to the sofa than this.
+const PARTY_OFF := 3.1
 ## From the hook until this far from the club the helicopter keeps over the roof.
 const CLUB_CLEAR := 60.0
 
@@ -109,6 +114,8 @@ var sling: Sling
 var club_at := Vector3.ZERO
 var pitch_at := Vector3.ZERO
 var match_scene: StadiumMatch
+## The guests on the club's roof, from the start of the run until it is well behind.
+var party: ClubParty
 ## The last run (a check reads it): entry, stars, pay, secs.
 var last := {}
 
@@ -172,7 +179,7 @@ func setup(world: Node3D) -> void:
 
 ## The test starts, a second into the drive.
 func joined(ctx: GameCtx) -> void:
-	if _flag in ["call", "fly", "carry", "pitch", "late", "hold", "dark"]:
+	if _flag in ["call", "fly", "carry", "pitch", "late", "hold", "dark", "gate"]:
 		var focus_at: Callable = ctx.focus_at
 		get_tree().create_timer(1.0).timeout.connect(func() -> void: _test_start(focus_at))
 
@@ -194,6 +201,10 @@ func _test_start(focus_at: Callable) -> void:
 		sling.p = over - Vector3(0, Sling.ROPE, 0)
 		if _flag == "late":
 			sling.secs = KICKOFF - 3.0
+	elif _flag == "gate":  # in from the city, over the police at the entrance
+		var over := StadiumMatch.frame(_grass()) * Vector3(-79.0, Heli.CRUISE, -112.0)
+		heli.place(over, -PI * 0.75, over.y - _ground(Vector2(over.x, over.z)))
+		sling.p = over - Vector3(0, Sling.ROPE, 0)
 	focus_at.call(heli.global_position)
 
 
@@ -319,6 +330,10 @@ func _begin() -> void:
 	_rug.material_override = Models.material()
 	_beacon.get_parent().add_child(_rug)
 	_rug.global_position = club_at
+	party = ClubParty.new()
+	_beacon.get_parent().add_child(party)
+	party.global_position = Vector3(ClubParty.CENTRE.x, club_at.y, ClubParty.CENTRE.y)
+	party.build(CLUB - ClubParty.CENTRE, PARTY_OFF, _lit())
 	_at = club_at
 	_yaw = CLUB_YAW
 	stage = Stage.FLY
@@ -432,6 +447,9 @@ func _carry(dt: float) -> void:
 	if not _seen.has("clear") and _flat(heli.global_position, club_at) > CLUB_CLEAR:
 		_seen["clear"] = true
 		heli.alt_target = Heli.CRUISE
+	if party != null and _flat(heli.global_position, club_at) > MATCH_R:
+		party.queue_free()
+		party = null
 	if match_scene == null and d < MATCH_R:
 		_kick_up()
 	if sling.stands_on(pitch_at, DROP_R) and not _flag in ["hold", "dark"]:
@@ -474,7 +492,17 @@ func _kick_up() -> void:
 	match_scene.ball_at = BALL_AT + Vector3(0, 0, 6.0)
 	_beacon.get_parent().add_child(match_scene)
 	match_scene.global_transform = StadiumMatch.frame(_grass())
-	match_scene.lamps(clock_node != null and clock_node.lit() and _flag != "dark")
+	match_scene.lamps(_lit() and _flag != "dark")
+	var police := MatchPolice.new()
+	match_scene.add_child(police)
+	var field := match_scene.global_transform
+	police.build(func(p: Vector2) -> float:
+		var at := field * Vector3(p.x, 0, p.y)
+		return map.ground_height(at.x, at.z) - at.y, _lit())
+
+
+func _lit() -> bool:
+	return clock_node != null and clock_node.lit()
 
 
 func _sound(n: String, louder := 0.0) -> void:
@@ -586,6 +614,18 @@ func _card() -> void:
 			["%s\n%s\n%s" % [body[0], tally[0], paid[0]], "%s\n%s\n%s" % [body[1], tally[1], paid[1]]], PackedStringArray(["GOOOL!|GOAL!"]))
 
 
+## The goal once more as a pixel film beside the words, each time the card is put up.
+func _put_card() -> void:
+	super()
+	if stage != Stage.RESULT or phase != Phase.RUN:
+		return
+	var film := GoalReplay.new()
+	film.night = _lit()
+	film.minute = "1'" if last["entry"] == Entry.STARTS else clock_text(last["secs"])
+	film.fit(hud.pt)
+	hud.set_card_art(film)
+
+
 func _card_pressed(_index: int) -> void:
 	if stage == Stage.RESULT:
 		finish()
@@ -609,6 +649,9 @@ func _put_away() -> void:
 	if _rug != null:
 		_rug.queue_free()
 		_rug = null
+	if party != null:
+		party.queue_free()
+		party = null
 	if match_scene != null:
 		match_scene.queue_free()
 		match_scene = null
