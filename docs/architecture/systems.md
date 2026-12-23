@@ -252,7 +252,7 @@ in one file, `data/pacing.json`, read by the offer pacer (`pacer.gd`, tech-debt 
 | `quest_lines.gd` | Car and helicopter quest lines, marker colours, the entries' shape (`entry`), distances (`far_text`). Its `sections` (the old one list) has no reader since the QUESTS screen (2026-11-17; quest_book.gd builds the tabs); tech-debt TD-29 removes it. |
 | `main_line.gd`, `main_nudge.gd` | The main story thread and its on-screen nudge. |
 | `first10.gd` | Owns the fresh-career obligation, lesson phases, separate phone and flight eligibility, First Steps rewards, and the guide’s offer holds. It wires receipt dismissal to Kebabulo and uses Activities and Messages for admission and reading. See [The first ten minutes](first-ten-minutes.md). |
-| `lesson_steps.gd` | Owns the shared first-drive lesson step indices and save keys used by First10, the HUD and Wallet. |
+| `lesson_steps.gd` | Owns the shared first-drive lesson step indices (GAS, BRAKE, STEER) and save keys used by First10, the HUD and Wallet. |
 | `first_steps.gd` | The First steps list (first hour, step 3): the seven steps, their rewards, the save's `fs_` keys, the rows for the map's list. Pure. |
 | `hints.gd` (first hour step 6) | **The hints in play**: six short hints that show only to a player who has not done the thing, once (the ring's twice), never in a race, a chase, a scripted moment or under a card (`decide`, pure; `tick`, five times a second from main.gd `_hints_frame`); the words in `data/tips.json`, what was shown in the save's [intro] (`hint_<id>`), the ring and words on screen hud.gd's `spotlight`. `done_tags` tells the title which loading tips to put last. |
 | `fotka.gd` | Photo mode. |
