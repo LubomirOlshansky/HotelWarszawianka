@@ -22,11 +22,12 @@ KOLKA (Wednesdays 19:00 on the boulevards, city_life.gd) stays the boulevards' o
 The fixed Day look (Friday 14:00) has two running clubs, both cycling packs and one rave out, so a
 plain run of the game meets them; the Night look has none of them (the night belongs to the clubs).
 
-- **Runners** run three abreast in rows 1.15 m apart, mostly in the club's colour, with a running
-  stride and a little bounce, ~3 m/s. **Riders** ride two abreast 2 m apart on our own carbon road
-  bike shapes (a drop-bar bike with a round helmet, a time-trial bike with a disc wheel and an aero
-  helmet), ~7 m/s, on the cycle paths (the footways cost 2.5× a metre, used only where the cycle
-  paths don't join up: 58 % and 92 % cycle path).
+- **Clubs move in loose bunches** (F 2026-12-23): a lead bunch of six runners or four riders, then
+  groups of different sizes, pairs and people alone, with gaps between them that slowly open and close;
+  about one in seven wears the club's colour, the rest their own. **Runners** ~3 m/s, with a running
+  stride. **Riders** ~7 m/s on our own carbon road bikes (a drop-bar bike with a round helmet, a
+  time-trial bike with a disc wheel and an aero helmet), on the cycle paths (the footways cost 2.5× a
+  metre, used only where the cycle paths don't join up: 58 % and 92 % cycle path).
 - **A rave**: a trestle table with two decks and a laptop, two speakers, a lit KAWOWY RAVE board on
   two posts and a string of party lights, on the pavement by the café's wall facing the street;
   DJ Espresso behind it, dancers round it bouncing on the beat (120 bpm) and swaying.

@@ -1429,7 +1429,7 @@ static func _metro_m(st: SurfaceTool, xf: Transform3D, c: Vector3, px: float, si
 ## (+x) with his legs straight and his arms down, the bike parked beside him; shapes 2 and 3 his bump
 ## (PEDZIK_DISMOUNT, PEDZIK_BAG). A MeshInstance3D (the courier race's rider) draws shape 0.
 static func pedzik_rider() -> ArrayMesh:
-	return Models.family([_pedzik_pose(0), _pedzik_pose(1), _pedzik_pose(2), _pedzik_pose(3)])
+	return Models.figure(Models.family([_pedzik_pose(0), _pedzik_pose(1), _pedzik_pose(2), _pedzik_pose(3)]), "courier")
 
 
 ## One of pedzik_rider's shapes: the same parts in the same order (the family's rule): 0 riding, 1
