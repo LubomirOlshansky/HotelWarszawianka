@@ -2,6 +2,7 @@
 
 ## Backlog
 - found: the detailed striped hatch with the GT wing is at 9,888 of its 10,000 triangles, so nothing more can go on its body itself.
+- found: the diamond badge on the detailed Bolonez grille sits close to a real maker's logo; parody rule, needs a look by the car models' owner.
 
 ## Evidence
-A load is part of the car's one body mesh: no new node, material or draw call, 192 to 480 triangles (cap 500, `check_garage`). Turntable of every load on any car: `res://tools/car_sheet.gd -- --cars=hatch --roof=all [--wing]`.
+A load is part of the car's one body mesh: no new node, material or draw call, at most 500 triangles (`check_garage` holds the cap). Turntable of every load on any car: `res://tools/car_sheet.gd -- --cars=hatch --roof=all [--wing]`.
