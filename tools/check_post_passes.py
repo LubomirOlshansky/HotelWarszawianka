@@ -29,7 +29,7 @@ def canon(d):
 
 
 def passes(map_dir):
-    import road_fixes, lane_tapers, zamek_ramps, defilad_obelisk, kladka, lim_bridge, object_fixes, road_profiles, rail_covers, lane_links, parked_thin, object_types, varso_lot, barrier_gates, barrier_tiers, powisle_ground, quay_water, roof_parts, bankowy_ground, deska_ground, mlotek_carpark, praga_beach, mdm_ground
+    import road_fixes, lane_tapers, zamek_ramps, defilad_obelisk, kladka, lim_bridge, object_fixes, road_profiles, rail_covers, lane_links, parked_thin, object_types, varso_lot, barrier_gates, barrier_tiers, powisle_ground, quay_water, roof_parts, bankowy_ground, deska_ground, mlotek_carpark, praga_beach, karowa_road, mdm_ground
     import signal_bindings
     import bake_furniture
     return [
@@ -41,6 +41,8 @@ def passes(map_dir):
         ("lim_bridge", lambda d: lim_bridge.apply(d, map_dir)),
         ("object_fixes", lambda d: object_fixes.apply(d)),
         ("road_profiles", lambda d: road_profiles.apply(d, map_dir)),
+        # Karowa's bridge and roads at their surveyed widths (2026-12-22), stamped, replaces its own
+        ("karowa_road", lambda d: karowa_road.apply(d, map_dir)),
         ("rail_covers", lambda d: rail_covers.apply(d, map_dir)),
         # Plac Bankowy's car park markings and arrows (2026-12-16), stamped, replaces its own src; before
         # lane_links, which reads the arrows as the approaches' turn codes

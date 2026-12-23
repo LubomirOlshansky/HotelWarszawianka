@@ -139,13 +139,13 @@ func _check_meshes(digest: PackedStringArray) -> void:
 		if m.get_surface_count() != 1:
 			problems.append("%s: %d surfaces (want 1)" % [row[0], m.get_surface_count()])
 		var arrays := m.surface_get_arrays(0)
-		tris += (arrays[Mesh.ARRAY_VERTEX] as PackedVector3Array).size() / 3
+		tris += Models.arrays_triangles(arrays)
 		var parts := {}
 		for uv: Vector2 in arrays[Mesh.ARRAY_TEX_UV]:
 			parts[uv.x] = true
 		var want_parts := [Models.FIXED]
 		if row[0] == "car":
-			want_parts.append(Models.TAIL_LAMP)
+			want_parts.append_array([Models.HEAD_LAMP, Models.TAIL_LAMP])  # the light bars, front and back
 		elif row[0] == "hazards":
 			want_parts = [Models.LIT_SIGN]
 		if parts.size() != want_parts.size() or not parts.has_all(want_parts):
