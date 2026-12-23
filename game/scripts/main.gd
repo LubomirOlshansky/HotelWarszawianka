@@ -4558,6 +4558,7 @@ func _add_post_pass() -> void:
 	post_mat.shader = load("res://shaders/post.gdshader")
 	quad.material_override = post_mat
 	cam.add_child(quad)
+	quad.visible = false  # TEST ONLY: is the full-screen pass what draws the noise?
 	quad.position = Vector3(0, 0, -2)
 
 
