@@ -14,9 +14,9 @@ extends Node3D
 ## side streets, no boards. They are drawn in lengths of RAIL_RUN m, so that a length out of sight costs
 ## nothing.
 ##
-## A course with street level data (street_level.gd) also gets its houses' ground floors, people behind the
-## rails, strings of bulbs (one mesh for each front and each lot of STREET_RUN m, so what is out of sight costs
-## nothing) and things to knock over (race_things.gd, `things`). `cheer` moves the people.
+## A course with street level data (street_level.gd) also gets its houses' ground floors, café tables,
+## strings of bulbs (one mesh for each front and each lot of STREET_RUN m, so what is out of sight costs
+## nothing) and things to knock over (race_things.gd, `things`). No people.
 ##
 ## Built hidden and without collision: `show_course(true)` puts the course on the street.
 
@@ -71,11 +71,14 @@ const WARN_AT: Array[float] = [75.0, 50.0, 25.0]
 ## With rails the posts stand past them.
 const RAIL_POST_OUT := 2.4
 
-## The street level's people and stands go in lots of this many metres of the lap; how high the people jump (m)
-## and how fast.
+## The street level's stands and lights go in lots of this many metres of the lap.
 const STREET_RUN := 60.0
-const CHEER_H := 0.16
-const CHEER_PACE := 7.0
+
+## The street level in three steps, for F to pick from (2026-12-23: low-poly stays, no models too fine for a
+## phone, no people about): none of it, big readable shapes, and the goods in the windows too.
+const LOOK_NONE := 0
+const LOOK_BIG := 1
+const LOOK_FINE := 2
 
 const RED := Color("#d8262b")
 const WHITE := Color("#f6f3ec")
@@ -97,11 +100,10 @@ var _static: MeshInstance3D
 var _high: MultiMeshInstance3D
 ## The street level, null and empty where the course has none.
 var things: RaceThings
-## Set before `build`: no street level.
-var bare := false
+## Set before `build`: how much of the street level is drawn (LOOK_*).
+var look := LOOK_BIG
 ## The metres of the lap whose street level is finished (from, to).
 var finished := Vector2.ZERO
-var _people: Array[Node3D] = [null, null]
 ## The next gate's lights, one mesh for each of `course.frames()`.
 var _gate_meshes: Array[ArrayMesh] = []
 
@@ -146,7 +148,7 @@ func build(course: RefCounted, map: Node3D, material: Material, solids: Node3D) 
 	var data := StreetLevel.read(course.id)
 	if data.has("finished"):
 		finished = Vector2(data["finished"][0], data["finished"][1])
-	if not bare:
+	if look != LOOK_NONE:
 		_street_level(data, material)
 	show_course(false)
 
@@ -160,14 +162,14 @@ func show_course(on: bool) -> void:
 		(cs as CollisionShape3D).disabled = not on
 
 
-## The street level of `data`: static meshes, the two halves of the crowd, the things to knock over.
+## The street level of `data`: static meshes, the things to knock over.
 func _street_level(data: Dictionary, material: Material) -> void:
 	if data.is_empty():
 		return
 	var ground := func(x: float, z: float) -> float: return _height(Vector2(x, z), _course.pose(_course.spot(_course.along(Vector2(x, z)))).origin.y)
 	for row: Dictionary in data["fronts"]:
 		var st := _begin()
-		StreetLevel.add_front(st, row, ground)
+		StreetLevel.add_front(st, row, ground, look == LOOK_FINE)
 		_piece(self, st, material, "Front")
 	var lots: Dictionary[int, SurfaceTool] = {}
 	for row: Array in data["stands"]:
@@ -176,17 +178,6 @@ func _street_level(data: Dictionary, material: Material) -> void:
 		StreetLevel.add_lights(_lot(lots, m), m, _course, ground)
 	for k: int in lots:
 		_piece(self, lots[k], material, "Street")
-	for half in 2:
-		_people[half] = Node3D.new()
-		_people[half].name = "Crowd%d" % half
-		_people[half].physics_interpolation_mode = Node.PHYSICS_INTERPOLATION_MODE_OFF
-		add_child(_people[half])
-	for row: Array in data["crowd"]:
-		var a := _begin()
-		var b := _begin()
-		StreetLevel.add_crowd(a, b, row, _course, ground)
-		_piece(_people[0], a, material, "Crowd").cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-		_piece(_people[1], b, material, "Crowd").cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	things = RaceThings.new()
 	things.name = "RaceThings"
 	add_child(things)
@@ -207,13 +198,6 @@ func _piece(under: Node3D, st: SurfaceTool, material: Material, what: String) ->
 	mi.material_override = material
 	under.add_child(mi)
 	return mi
-
-
-## The people jump, each half in its turn (`t`: the race's clock, s).
-func cheer(t: float) -> void:
-	for half in 2:
-		if _people[half] != null:
-			_people[half].position.y = CHEER_H * maxf(0.0, sin(t * CHEER_PACE + half * PI))
 
 
 ## Lights gate `i` of `course.frames()` (0: the start and finish line) as the next one; any other

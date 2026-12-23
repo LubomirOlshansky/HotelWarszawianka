@@ -3605,7 +3605,7 @@ func _build_ctx() -> GameCtx:
 	_ctx.missions = missions
 	_ctx.graph = graph
 	_ctx.traffic = traffic
-	_ctx.place_car = _place_car; _ctx.fcam = fcam; _ctx.lend_view = func(v: int) -> void: _set_view(v if v >= 0 else settings.camera_view, false, false)
+	_ctx.place_car = _place_car; _ctx.fcam = fcam; _ctx.walkers = walkers; _ctx.lend_view = func(v: int) -> void: _set_view(v if v >= 0 else settings.camera_view, false, false)
 	_ctx.jobs = jobs
 	_ctx.rides = rides
 	_ctx.police = police

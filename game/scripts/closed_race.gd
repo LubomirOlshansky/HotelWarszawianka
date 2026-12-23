@@ -17,7 +17,7 @@ extends "res://scripts/activity.gd"
 ## status, the order and the dots at TICK_HZ. Nothing when idle.
 ##
 ## Flags (dev_flags.gd): --closed-race=go (straight to the grid) or =bot (the same, the player's car
-## driven by a driver like the rivals', the result read and left), with `:rivals:N`, `:course:ID` and `:bare` (no street level);
+## driven by a driver like the rivals', the result read and left), with `:rivals:N`, `:course:ID` and `:look:N` (0: no street level);
 ## --closed-race=0 (none).
 
 const Lang := preload("res://scripts/lang.gd")
@@ -104,9 +104,11 @@ var _lend_view: Callable
 var _flag := ""
 var _place_car: Callable
 var _scene: CourseScene
-## The course without its street level (`:bare`, for before and after, and to measure what it costs).
-var _bare := false
-var _street_t := 0.0
+## The people on the footways: none are about while a railed course is on (F 2026-12-23).
+var _walkers: Node3D
+## How much of the street level is drawn (closed_course_scene.gd LOOK_*, `:look:N`: to compare, and to measure what
+## it costs).
+var _look_level := CourseScene.LOOK_BIG
 ## `_measure`: for the finished piece and for the rest, the frames' ms, draw calls, thousands of triangles, the GPU's ms.
 var _cost := [[[], [], [], []], [[], [], [], []]]
 var _planner: RacePlanner
@@ -147,13 +149,15 @@ func install(ctx: GameCtx) -> bool:
 	settings = ctx.settings
 	sfx = ctx.sfx
 	car = ctx.car
+	_walkers = ctx.walkers
 	vehicle = ctx.vehicle
 	_place_car = ctx.place_car
 	_fcam = ctx.fcam
 	_lend_view = ctx.lend_view
 	log_on = _flag != ""
 	var parts := _flag.split(":")
-	_bare = "bare" in parts
+	if "look" in parts:
+		_look_level = int(parts[parts.find("look") + 1])
 	bot = parts[0] == "bot"
 	autopilot = ctx.flags.autopilot
 	for i in range(1, parts.size() - 1):
@@ -275,12 +279,10 @@ func _look() -> float:
 	return heading + clampf(turn * LOOK_SHARE, -LOOK_MOST, LOOK_MOST)
 
 
-## The course's street level: the people jump, what the cars touch goes over.
+## The course's street level: what the cars touch goes over.
 func _street(dt: float) -> void:
 	if _scene == null or _scene.things == null or session == null:
 		return
-	_street_t += dt
-	_scene.cheer(_street_t)
 	var others := []
 	for r in session.racers:
 		if r.d != _ghost:
@@ -290,7 +292,7 @@ func _street(dt: float) -> void:
 
 ## What the frame costs on the finished piece of the street and on the rest of the lap, side by side in one
 ## run (a test run's log, `_measured` says it each lap). What the street level itself costs is the finished
-## piece here against the same metres with `:bare`, with --fps=0 and --bench or --probe for the GPU's time.
+## piece here against the same metres with `:look:0`, with --fps=0 and --bench or --probe for the GPU's time.
 func _measure(dt: float) -> void:
 	if _scene.finished == Vector2.ZERO:
 		return
@@ -311,7 +313,7 @@ func _measured() -> void:
 		for list: Array in row:
 			list.sort()
 		_log("cost, %s: %d frames, %.1f ms middle, %.1f ms slowest in a hundred, GPU %.2f ms, %d draw calls (most %d), %dk triangles (most %dk)" % [
-				"the finished piece" + (" (bare)" if _bare else "") if i == 0 else "the rest of the lap", n, row[0][n / 2], row[0][n * 99 / 100], row[3][n / 2],
+				"the finished piece at look %d" % _look_level if i == 0 else "the rest of the lap", n, row[0][n / 2], row[0][n * 99 / 100], row[3][n / 2],
 				row[1][n / 2], row[1][n - 1], row[2][n / 2], row[2][n - 1]])
 	_cost = [[[], [], [], []], [[], [], [], []]]
 
@@ -411,7 +413,7 @@ func _close_town() -> void:
 		_scene = CourseScene.new()
 		_scene.name = "ClosedCourse"
 		_beacon.get_parent().add_child(_scene)
-		_scene.bare = _bare
+		_scene.look = _look_level
 		_scene.build(course, map, Models.material(), _beacon.get_parent())
 		if _scene.things != null:
 			_scene.things.knocked.connect(_on_knocked)
@@ -420,6 +422,9 @@ func _close_town() -> void:
 		_scene.things.restore()
 	if course.view >= 0 and _lend_view.is_valid():
 		_lend_view.call(course.view)
+	if not course.rail_left.is_empty() and _walkers != null:
+		_was["walkers"] = _walkers.visible
+		_walkers.visible = false
 	if not course.rail_left.is_empty() and "kerb_feel" in car:
 		# Between rails the pavement is racing road; its kerbs would brake the player alone (the rivals keep to
 		# the lanes).
@@ -448,6 +453,9 @@ func _open_town() -> void:
 		_lend_view.call(-1)
 	if _fcam != null:
 		_fcam.look_to = INF
+	if _was.has("walkers"):
+		_walkers.visible = _was["walkers"]
+		_was.erase("walkers")
 	if _was.has("kerb"):
 		car.kerb_feel = _was["kerb"]
 		_was.erase("kerb")

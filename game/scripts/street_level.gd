@@ -49,8 +49,9 @@ static func read(id: String) -> Dictionary:
 	return got if got is Dictionary else {}
 
 
-## The front `row` of the data into `st`, its foot at `ground` (map x, z -> m).
-static func add_front(st: SurfaceTool, row: Dictionary, ground: Callable) -> void:
+## The front `row` of the data into `st`, its foot at `ground` (map x, z -> m). Not `fine`: big shapes only (door,
+## window, board, awning), without the goods, lamps and flowers.
+static func add_front(st: SurfaceTool, row: Dictionary, ground: Callable, fine: bool) -> void:
 	var from := Vector2(row["from"][0], row["from"][1])
 	var to := Vector2(row["to"][0], row["to"][1])
 	var right := (to - from).normalized()
@@ -79,20 +80,20 @@ static func add_front(st: SurfaceTool, row: Dictionary, ground: Callable) -> voi
 		_box(st, xf, Vector3(0, h * 0.5 - 0.3, SLAB * 0.5), Vector3(w + 0.02, h + 0.6, SLAB), wall)
 		match str(u["kind"]):
 			"shop":
-				_shop(st, xf, w, h, u, wall, i)
+				_shop(st, xf, w, h, u, wall, i, fine)
 			"door":
 				_door(st, xf, w, h, Color(str(u["paint"])), wall)
 			"gate":
 				_gate(st, xf, w, h, wall)
 			_:
-				_window(st, xf, w, h, wall)
+				_window(st, xf, w, h, wall, fine)
 	# A cornice over all of it closes the slab against the wall above.
 	var c := (from + to) * 0.5
 	var top := Transform3D(basis, Vector3(c.x, float(ground.call(c.x + out.x, c.y + out.y)) + float(row["h"]), c.y))
 	_box(st, top, Vector3(0, 0.06, 0.34), Vector3(from.distance_to(to) + 0.1, 0.24, 0.68), Color(str(row["wall"])).lightened(0.12))
 
 
-static func _shop(st: SurfaceTool, xf: Transform3D, w: float, h: float, u: Dictionary, wall: Color, seed_n: int) -> void:
+static func _shop(st: SurfaceTool, xf: Transform3D, w: float, h: float, u: Dictionary, wall: Color, seed_n: int, fine: bool) -> void:
 	var paint := Color(str(u["paint"]))
 	var ink := Color(str(u["ink"]))
 	var board := 0.85
@@ -110,12 +111,13 @@ static func _shop(st: SurfaceTool, xf: Transform3D, w: float, h: float, u: Dicti
 	# The room: a warm wall, darker to its foot, lamps under its ceiling.
 	_box(st, xf, Vector3(0, glass_top * 0.5, ROOM - 0.02), Vector3(clear, glass_top, 0.04), WARM.darkened(0.12), Models.LIT_WINDOW)
 	_box(st, xf, Vector3(0, 0.62, ROOM + 0.005), Vector3(clear, 1.24, 0.03), WARM.darkened(0.42), Models.LIT_WINDOW)
-	var lamps := maxi(2, roundi(clear / 1.6))
-	for i in lamps:
-		_box(st, xf, Vector3((i - (lamps - 1) * 0.5) * clear / lamps, glass_top - 0.3, GOODS), Vector3(0.34, 0.16, 0.08), Color("#fff6dc"), Models.LIT_SIGN)
-	_goods(st, xf, pane_x, pane, glass_top, str(u.get("goods", "")), seed_n)
+	if fine:
+		var lamps := maxi(2, roundi(clear / 1.6))
+		for i in lamps:
+			_box(st, xf, Vector3((i - (lamps - 1) * 0.5) * clear / lamps, glass_top - 0.3, GOODS), Vector3(0.34, 0.16, 0.08), Color("#fff6dc"), Models.LIT_SIGN)
+		_goods(st, xf, pane_x, pane, glass_top, str(u.get("goods", "")), seed_n)
 	# The frames: posts, a transom, the door's leaf and handle.
-	var posts := maxi(1, roundi(pane / 2.2))
+	var posts := maxi(1, roundi(pane / 2.2)) if fine else 1
 	for i in posts + 1:
 		_box(st, xf, Vector3(pane_x - pane * 0.5 + pane * i / posts, (PLINTH + glass_top) * 0.5, FRAME - 0.06), Vector3(0.11, glass_top - PLINTH, 0.12), paint)
 	_box(st, xf, Vector3(0, glass_top - 0.06, FRAME - 0.06), Vector3(clear, 0.14, 0.14), paint)
@@ -123,7 +125,8 @@ static func _shop(st: SurfaceTool, xf: Transform3D, w: float, h: float, u: Dicti
 		_box(st, xf, Vector3(x, glass_top * 0.5, FRAME - 0.14), Vector3(0.14, glass_top, 0.14), paint)
 	_box(st, xf, Vector3(door_x, 0.3, FRAME - 0.16), Vector3(door - 0.14, 0.6, 0.08), paint)
 	_box(st, xf, Vector3(door_x, 2.2, FRAME - 0.16), Vector3(door - 0.14, 0.14, 0.08), paint)
-	_box(st, xf, Vector3(door_x - flip * 0.4, 1.15, FRAME - 0.08), Vector3(0.07, 0.6, 0.07), Color("#e8e2d2"))
+	if fine:
+		_box(st, xf, Vector3(door_x - flip * 0.4, 1.15, FRAME - 0.08), Vector3(0.07, 0.6, 0.07), Color("#e8e2d2"))
 	_box(st, xf, Vector3(door_x, -0.06, FRAME + 0.1), Vector3(door + 0.2, 0.28, 0.6), STONE)
 	# The board and the name on it.
 	_box(st, xf, Vector3(0, h - board * 0.5 - 0.06, BOARD * 0.5), Vector3(w - 0.12, board, BOARD), paint)
@@ -224,7 +227,7 @@ static func _gate(st: SurfaceTool, xf: Transform3D, w: float, h: float, wall: Co
 	_box(st, xf, Vector3(0, gh + 0.16, 0.24), Vector3(gw + 0.72, 0.34, 0.48), stone)
 
 
-static func _window(st: SurfaceTool, xf: Transform3D, w: float, h: float, wall: Color) -> void:
+static func _window(st: SurfaceTool, xf: Transform3D, w: float, h: float, wall: Color, fine: bool) -> void:
 	var ww := minf(1.5, w - 0.9)
 	var frame := Color("#f1ece0")
 	_box(st, xf, Vector3(0, 0.3, 0.17), Vector3(w, 1.0, 0.34), wall.darkened(0.16))
@@ -232,6 +235,8 @@ static func _window(st: SurfaceTool, xf: Transform3D, w: float, h: float, wall: 
 	_box(st, xf, Vector3(0, 2.05, SLAB + 0.1), Vector3(ww, 1.8, 0.06), Color("#55697c"), Models.LIT_WINDOW)
 	_box(st, xf, Vector3(0, 2.05, SLAB + 0.14), Vector3(0.09, 1.8, 0.05), frame)
 	_box(st, xf, Vector3(0, 2.45, SLAB + 0.14), Vector3(ww, 0.09, 0.05), frame)
+	if not fine:
+		return
 	for side: float in [-1.0, 1.0]:
 		_box(st, xf, Vector3(side * ww * 0.36, 2.0, SLAB + 0.135), Vector3(ww * 0.2, 1.7, 0.02), Color("#efe2cc"))
 	_box(st, xf, Vector3(0, 0.98, 0.42), Vector3(ww + 0.3, 0.24, 0.36), Color("#8a5a34"))
@@ -255,9 +260,6 @@ static func _box(st: SurfaceTool, xf: Transform3D, centre: Vector3, size: Vector
 
 # --- what stands and hangs along a railed course ------------------------------------------------
 
-## Clothes of the people behind the rails.
-const SHIRTS := ["#d8262b", "#2d6fb3", "#ffd23f", "#2f6b45", "#f4efe2", "#d6457e", "#3a3b46", "#ff8a3c"]
-const TROUSERS := ["#2b3347", "#1f1f24", "#6b5a44", "#4a5a6b"]
 ## A string of bulbs: how high it hangs at its posts and in the middle (m; over the race's gantry and any
 ## lorry), a bulb every so many metres, and how far behind the rail its posts stand.
 const STRING_H := 7.2
@@ -304,44 +306,6 @@ static func add_stand(st: SurfaceTool, row: Array, course: RefCounted, ground: C
 			Props.add_flower_stall(st, xf)
 		"heater":
 			Props.add_patio_heater(st, xf)
-
-
-## People behind the rail from metre to metre: half of them into `a`, half into `b`, which the scene bobs in
-## turn. Some hold an arm up, some a flag.
-static func add_crowd(a: SurfaceTool, b: SurfaceTool, row: Array, course: RefCounted, ground: Callable) -> void:
-	var m := float(row[0])
-	var side := float(row[2])
-	var i := int(m)
-	while m < float(row[1]):
-		i += 1
-		var r := rail_at(course, m, side)
-		var out: Vector2 = r[1]
-		var at: Vector2 = r[0] + out * (0.85 + (0.75 if i % 3 == 0 else 0.0) + 0.12 * (i % 2))
-		var face := Basis(Vector3(-out.y, 0, out.x), Vector3.UP, Vector3(out.x, 0, out.y)) * Basis(Vector3.UP, 0.5 * sin(i * 2.1))
-		var tall := 0.92 + 0.035 * (i % 5)
-		var xf := Transform3D(face.orthonormalized().scaled(Vector3.ONE * tall), Vector3(at.x, float(ground.call(at.x, at.y)), at.y))
-		var st := a if i % 2 == 0 else b
-		var shirt := Color(SHIRTS[(i * 5) % SHIRTS.size()])
-		_fan(st, xf, shirt, Color(TROUSERS[i % TROUSERS.size()]), i)
-		m += 0.75 + 0.35 * (i % 3)
-
-
-## One of the crowd: seen over a rail from a moving car, so legs are one block.
-static func _fan(st: SurfaceTool, xf: Transform3D, shirt: Color, trousers: Color, i: int) -> void:
-	_box(st, xf, Vector3(0, 0.43, 0), Vector3(0.4, 0.86, 0.24), trousers)
-	_box(st, xf, Vector3(0, 1.15, 0), Vector3(0.48, 0.6, 0.28), shirt)
-	_box(st, xf, Vector3(0, 1.58, 0), Vector3(0.26, 0.28, 0.26), Color("#e2b48c") if i % 4 != 1 else Color("#a8744e"))
-	_box(st, xf, Vector3(0, 1.73, 0.02), Vector3(0.29, 0.1, 0.3), Color(["#4a3426", "#d8262b", "#1f1f24", "#c9a05a"][i % 4]))
-	for side: float in [-1.0, 1.0]:
-		if (i + int(side)) % 3 == 0:
-			_box(st, xf, Vector3(0.31 * side, 1.62, 0), Vector3(0.12, 0.66, 0.14), shirt)
-			_box(st, xf, Vector3(0.31 * side, 1.99, 0), Vector3(0.12, 0.12, 0.12), Color("#e2b48c"))
-			if i % 6 == 1:
-				_box(st, xf, Vector3(0.31 * side, 2.4, 0), Vector3(0.04, 0.9, 0.04), DARK)
-				_box(st, xf, Vector3(0.31 * side + 0.32, 2.7, 0), Vector3(0.6, 0.2, 0.03), Color("#f6f3ec"))
-				_box(st, xf, Vector3(0.31 * side + 0.32, 2.5, 0), Vector3(0.6, 0.2, 0.03), Color("#d8262b"))
-		else:
-			_box(st, xf, Vector3(0.3 * side, 1.14, 0), Vector3(0.12, 0.56, 0.16), shirt)
 
 
 ## A string of coloured bulbs across the road at metre `m`, on two posts behind the rails.

@@ -75,6 +75,8 @@ var place_car: Callable
 ## follow_camera.gd, and lend_view(mode): the camera view VIEW_* for as long as an activity needs its own
 ## (closed_race.gd's race from behind the car), nothing saved; -1 gives the player's own back.
 var fcam: RefCounted
+## The people on the footways (pedestrians.gd); null in some checks.
+var walkers: Node3D
 var lend_view: Callable
 ## The hour of the local clock (time_of_day.gd), 0 to 24.
 var hour: Callable
