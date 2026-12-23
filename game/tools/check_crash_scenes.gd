@@ -1548,6 +1548,23 @@ func _check_parcels(map: Node3D, digest: PackedStringArray) -> void:
 	var player := [Vector3(440.0, 0.0, 1.6), 0.0]
 	cs.vehicle = func() -> Array: return [player[0], player[1], false]
 	cs.setup(7)
+	# --parcels= compares a drive with and without the avalanche: no other kerb kind may fill its place.
+	var bench := _scenes(g, traffic, map)
+	var ctx := GameCtx.new()
+	ctx.traffic = traffic
+	ctx.graph = g
+	ctx.map = map
+	ctx.hour = func() -> float: return 12.0
+	ctx.flags = StartupMain.DevFlags.new()
+	ctx.flags.parcels_flag = 1.0
+	bench.pavement = cs.pavement
+	bench.install(ctx)
+	var shares := bench._small_shares()
+	for kind: String in CrashScenes.Pavement.KINDS:
+		if shares[kind] != (1.0 if kind == "parcels" else 0.0):
+			problems.append("--parcels=1: the share of %s is %.2f" % [kind, shares[kind]])
+	bench.queue_free()
+
 	var at := Vector2(500.0, kerb)
 	var from := Vector2(440.0, 1.6)
 

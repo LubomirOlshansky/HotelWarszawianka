@@ -280,6 +280,8 @@ var _hail_rng := RandomNumberGenerator.new()
 var delivery_share := DELIVERY_SHARE
 var minor_share := MINOR_SHARE
 var parcels_share := PARCELS_SHARE
+## --parcels=: every other kind of the pavement stage stays out, the ones added later too.
+var _parcels_alone := false
 var scooter_stop_share := SCOOTER_STOP_SHARE
 var clamp_share := CLAMP_SHARE
 var dog_share := DOG_SHARE
@@ -366,8 +368,7 @@ func install(ctx) -> void:
 		if f.parcels_flag >= 0.0:
 			# A bench of the avalanche: no other scene beside the kerb takes its place.
 			parcels_share = f.parcels_flag
-			scooter_stop_share = 0.0
-			clamp_share = 0.0
+			_parcels_alone = true
 		enabled = f.crash_flag != "0" and (f._crash_auto or f.crash_flag != "")
 
 
@@ -1081,7 +1082,7 @@ func _small_shares() -> Dictionary:
 			"scooter_stop": scooter_stop_share, "clamp": clamp_share,
 			"dog": dog_share, "tills": tills_share}
 	for kind: String in Pavement.KINDS:
-		if not Pavement.open(kind, now) or not pavement.usable():
+		if not Pavement.open(kind, now) or not pavement.usable() or (_parcels_alone and kind != "parcels"):
 			shares[kind] = 0.0
 	return shares
 
