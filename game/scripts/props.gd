@@ -18,6 +18,10 @@ const LIT_SIGN := Models.LIT_SIGN
 const BLINK := Models.BLINK
 ## Loop couriers: the waiting courier's shape in pedzik_rider's morph family (INSTANCE_CUSTOM.a).
 const PEDZIK_STANDING := 1.0
+## Bikes phase B: a bumped courier's shapes (city_life.gd `pedzik_bump_pose`): stepping down off his
+## tipping bike, then crouched by it lying on the road, both hands at his bag's straps.
+const PEDZIK_DISMOUNT := 2.0
+const PEDZIK_BAG := 3.0
 
 
 static func _begin() -> SurfaceTool:
@@ -1427,36 +1431,63 @@ static func _metro_m(st: SurfaceTool, xf: Transform3D, c: Vector3, px: float, si
 ## sides in vertex-coloured pixels. No sun shadow (small_casters' rule: its own MultiMesh).
 ## Loop couriers: a two-shape family (actor.gdshader's morph, INSTANCE_CUSTOM.a): shape 0 riding,
 ## shape 1 (`PEDZIK_STANDING`) the courier waiting at a kebab stand, standing on the bike's right
-## (+x) with his legs straight and his arms down, the bike parked beside him. A MeshInstance3D (the
-## courier race's rider) draws shape 0.
+## (+x) with his legs straight and his arms down, the bike parked beside him; shapes 2 and 3 his bump
+## (PEDZIK_DISMOUNT, PEDZIK_BAG). A MeshInstance3D (the courier race's rider) draws shape 0.
 static func pedzik_rider() -> ArrayMesh:
-	return Models.family([_pedzik_pose(false), _pedzik_pose(true)])
+	return Models.family([_pedzik_pose(0), _pedzik_pose(1), _pedzik_pose(2), _pedzik_pose(3)])
 
 
-## One of pedzik_rider's shapes: the same parts in the same order (the family's rule), riding or
-## standing beside the bike.
-static func _pedzik_pose(standing: bool) -> Models.Shape:
+## One of pedzik_rider's shapes: the same parts in the same order (the family's rule): 0 riding, 1
+## standing beside the bike, 2 stepping down off it as it tips 40 degrees away (his hips 0.38 m out,
+## one foot down, the other knee still up by the saddle), 3 crouched (hips at 0.65 m) by it lying
+## nearly flat, leaning in, both hands up at his bag's straps. The bike turns about its tyres' contact
+## line, the courier's upper body about his hips; backpack, band and marks go with the torso.
+static func _pedzik_pose(pose: int) -> Models.Shape:
+	var standing := pose == 1
 	var sh := Models.Shape.new()
 	var dark := Models.fin(Color("#3a3b3f"))
 	var magenta := Models.fin(Color("#c23a7e"))
 	var cream := Models.fin(Color("#fbf7ee"))
 	var legs := Models.fin(Color("#2d3442"))
+	# The bike tips away from him (to -x) about its tyres' contact line; lying, lifted off the road
+	# by the tyre's half width.
+	if pose == 2:
+		sh.xform = Transform3D(Basis(Vector3.BACK, 0.7), Vector3.ZERO)
+	elif pose == 3:
+		sh.xform = Transform3D(Basis(Vector3.BACK, 1.33), Vector3(0.0, 0.03, 0.0))
 	for z in [-0.52, 0.52]:
 		sh.box(Vector3(0, 0.33, z), Vector3(0.05, 0.64, 0.64), Models.fin(Models.TYRE))
 	sh.box(Vector3(0, 0.62, 0), Vector3(0.05, 0.06, 0.98), dark)
 	sh.box(Vector3(0, 1.0, -0.46), Vector3(0.5, 0.04, 0.04), dark)
 	sh.box(Vector3(0, 0.88, 0.25), Vector3(0.12, 0.05, 0.2), dark)
-	# The rider: on the saddle, or a step to the bike's right, standing.
+	# The rider: on the saddle, a step to the bike's right standing, stepping off, or crouched.
+	sh.xform = Transform3D.IDENTITY
 	if standing:
 		sh.xform = Transform3D(Basis.IDENTITY, Vector3(0.62, 0.0, 0.12))
+	elif pose == 2:
+		sh.xform = Transform3D(Basis.IDENTITY, Vector3(0.38, 0.0, 0.05))
+	elif pose == 3:
+		sh.xform = Transform3D(Basis.IDENTITY, Vector3(0.45, 0.0, 0.1))
 	for x in [-0.1, 0.1]:
-		if standing:
+		if standing or (pose == 2 and x > 0.0):
 			sh.box(Vector3(x, 0.47, 0.0), Vector3(0.14, 0.94, 0.16), legs, true)
+		elif pose == 2:
+			sh.box(Vector3(x, 0.82, -0.12), Vector3(0.14, 0.5, 0.16), legs, true)
+		elif pose == 3:
+			sh.box(Vector3(x, 0.3, -0.1), Vector3(0.14, 0.6, 0.32), legs, true)
 		else:
 			sh.box(Vector3(x, 0.62, 0.0), Vector3(0.14, 0.56, 0.16), legs, true)
+	# The upper body: as standing, lowered onto his hips and leant about them.
+	if pose >= 2:
+		var hip := Vector3(0.0, 0.94, 0.0)
+		var lean := Basis(Vector3.BACK, -0.14) if pose == 2 else Basis(Vector3.RIGHT, -0.3)
+		var drop := 0.0 if pose == 2 else 0.65 - 0.94
+		sh.xform = sh.xform * Transform3D(Basis.IDENTITY, hip + Vector3(0.0, drop, 0.0)) * Transform3D(lean, Vector3.ZERO) * Transform3D(Basis.IDENTITY, -hip)
 	sh.box(Vector3(0, 1.22, 0.1), Vector3(0.42, 0.55, 0.26), magenta)
 	if standing:
 		sh.box(Vector3(0, 1.12, 0.08), Vector3(0.52, 0.44, 0.12), magenta, true)
+	elif pose == 3:
+		sh.box(Vector3(0, 1.3, -0.08), Vector3(0.52, 0.3, 0.14), magenta, true)
 	else:
 		sh.box(Vector3(0, 1.1, -0.2), Vector3(0.52, 0.1, 0.42), magenta, true)
 	sh.box(Vector3(0, 1.62, 0.02), Vector3(0.24, 0.24, 0.24), Models.fin(Color("#e2b48c")))

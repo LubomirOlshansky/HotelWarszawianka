@@ -270,16 +270,16 @@ func _wedding_car() -> void:
 	if not parked.is_valid():
 		return
 	var st := _tool()
-	var shape := Models.parked_saloon_shape(Models.FIXED)
+	var shape := Models.parked_shape_plain(1)
 	for i in shape.pos.size():
 		st.set_color(shape.col[i])
 		st.set_normal(shape.nrm[i])
 		st.set_uv(shape.uv[i])
 		st.add_vertex(shape.pos[i])
 	for side: float in [-1.0, 1.0]:
-		Props.beam(st, Vector3(0.62 * side, 1.0, -0.95), Vector3(0.0, 0.86, -1.98), 0.09, 0.03, RIBBON)
+		Props.beam(st, Vector3(0.62 * side, 0.93, -0.95), Vector3(0.0, 0.76, -1.98), 0.09, 0.03, RIBBON)
 	for k in 3:
-		Props.box(st, Vector3((k - 1) * 0.24, 1.0, -1.3), Vector3(0.24, 0.18, 0.24), DRESS if k != 1 else RIBBON)
+		Props.box(st, Vector3((k - 1) * 0.24, 0.89, -1.3), Vector3(0.24, 0.18, 0.24), DRESS if k != 1 else RIBBON)
 	var spots: Array[Transform3D] = [_at(WEDDING_CAR, WEDDING_CAR_YAW)]
 	parked.call(spots, st.commit(), Models.material())
 

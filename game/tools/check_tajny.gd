@@ -939,7 +939,7 @@ func _first_call_with_unfinished_lesson() -> void:
 		var guide := First10.new()
 		var ctx := First10.GameCtx.new()
 		ctx.flags = {"first10_flag": false, "opening_drive": false, "autopilot": false, "show_title": true,
-				"end_card_flag": false, "first_race_flag": false, "no_hints": false}
+				"end_card_flag": false, "first_race_flag": false, "no_hints": false, "hint_flag": ""}
 		var car := Car.new()
 		var jobs := Jobs.new()
 		jobs.wallet = w

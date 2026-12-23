@@ -163,6 +163,20 @@ const UP_T := 0.45
 const BUMP_T := WOBBLE_T + FALL_T + DOWN_T + UP_T + 0.3
 const BUMP_ROLL := 1.35
 const BUMP_AGAIN := 8.0
+## Bikes phase B (Astra's reactions plan 3, Opus-reviewed): the bump carries the rider on along his
+## path, CARRY_SHARE of the car's speed (CARRY_MOST m/s at most) braking to a stop in CARRY_T s. A
+## Kukuryźnik duo stays up: a DUO_HOP m hop and two shrinking balance corrections over DUO_T s, the
+## line at DUO_SAY s. A Pędzik steps down off his bike and checks his bag (props.gd PEDZIK_DISMOUNT,
+## PEDZIK_BAG), his line PEDZIK_SAY s into the bag check.
+const CARRY_SHARE := 0.45
+const CARRY_MOST := 6.0
+const CARRY_T := 0.45
+const DUO_T := 1.6
+const DUO_HOP := 0.2
+const DUO_HOP_T := 0.4
+const DUO_ROLL := 0.22
+const DUO_SAY := 1.0
+const PEDZIK_SAY := 0.4
 ## The walkers' dives (pedestrians.gd `dive`): checked every MOVE_TICK, a line at most every DIVE_SAY_GAP s.
 const DIVE_SAY_GAP := 15.0
 ## Movers live within NEAR_R m of the view's focus; they start SPAWN_R m from it.
@@ -472,6 +486,9 @@ class Mover:
 	## shout said.
 	var bump := 0.0
 	var bump_t := -INF
+	## The bump's whole length (BUMP_T, a duo's DUO_T) and its carry speed at the start (m/s).
+	var bump_all := 0.0
+	var bump_v := 0.0
 	var roll_side := 1.0
 	var bump_said := false
 	var stop_exposure := ""
@@ -4715,7 +4732,9 @@ static func bump_down(e: float) -> bool:
 ## Fun drives lane C: rider m bumped by the car at `car2`: he stops where he is (out of a dodge, a
 ## hop, a wheelie or an overtake) and tips away from the car's side.
 func _bump(m: Mover, car2: Vector2) -> void:
-	m.bump = BUMP_T
+	m.bump_all = DUO_T if m.kd == SCOOT_K and m.shape == SC_DUO else BUMP_T
+	m.bump = m.bump_all
+	m.bump_v = minf(CARRY_SHARE * _car_kmh / 3.6, CARRY_MOST)
 	m.bump_t = t
 	m.bump_said = false
 	m.roll_side = roll_away(m.p2, car2, m.udir * m.dir)
@@ -4727,7 +4746,7 @@ func _bump(m: Mover, car2: Vector2) -> void:
 	bumps += 1
 	if m.kd == SCOOT_K:
 		_seen_sc = true
-		_scoot_exposure(m, &"scooter_bump", BUMP_T, true)
+		_scoot_exposure(m, &"scooter_bump", m.bump_all, true)
 	if life_log or pedzik_log:
 		print("life: the car bumps a %s at %.0f, %.0f (%.0f km/h)" % ["Kukuryznik" if m.kd == SCOOT_K else "Pedzik courier",
 				m.p2.x, m.p2.y, _car_kmh])
@@ -4740,14 +4759,21 @@ static func roll_away(p2: Vector2, car2: Vector2, dir: Vector2) -> float:
 	return -1.0 if (p2 - car2).dot(Vector2(-dir.y, dir.x)) >= 0.0 else 1.0
 
 
-## Fun drives lane C: a bumped rider's step: still but kept clear of the car, down and up; his shout
-## as he gets up, back on his way at the end.
+## Fun drives lane C: a bumped rider's step: carried on a little (`carry`), kept clear of the car,
+## down and up (a duo only wobbles); his shout, back on his way at the end.
 func _bump_step(m: Mover, mdt: float, kd: int, car2: Vector2, ahead: Vector2, has_car: bool) -> void:
 	m.bump = maxf(0.0, m.bump - mdt)
-	var e := BUMP_T - m.bump
+	var e := m.bump_all - m.bump
+	var moved := carry(e, m.bump_v) - carry(e - mdt, m.bump_v)
+	if moved > 0.0 and m.ke < 0:
+		var keep := m.v
+		m.v = moved
+		_advance(m, 1.0)
+		m.v = keep
+		_place_mover(m)
 	if has_car and m.p2.distance_squared_to(car2) < _reach2:
 		_clear_mover(m, kd, car2, ahead)
-	if not m.bump_said and e >= WOBBLE_T + FALL_T + DOWN_T:
+	if not m.bump_said and e >= bump_say_at(m.kd == SCOOT_K, m.shape == SC_DUO):
 		m.bump_said = true
 		_bump_say(m)
 	if m.bump <= 0.0:
@@ -4755,9 +4781,46 @@ func _bump_step(m: Mover, mdt: float, kd: int, car2: Vector2, ahead: Vector2, ha
 		_full = true
 
 
+## Metres a bumped rider has been carried `e` s into his bump that began at `v0` m/s.
+static func carry(e: float, v0: float) -> float:
+	var f := clampf(e, 0.0, CARRY_T)
+	return v0 * (f - f * f / (2.0 * CARRY_T))
+
+
+## When in his bump a rider shouts: a Kukuryźnik as he gets up (a duo once steady), a Pędzik over his bag.
+static func bump_say_at(scoot: bool, duo: bool) -> float:
+	if scoot:
+		return DUO_SAY if duo else WOBBLE_T + FALL_T + DOWN_T
+	return WOBBLE_T + FALL_T + PEDZIK_SAY
+
+
+## A bumped duo's roll and hop `e` s in: two balance corrections, each smaller, and a short hop.
+static func duo_roll(e: float) -> float:
+	if e <= 0.0 or e >= DUO_T:
+		return 0.0
+	var u := e / DUO_T
+	return sin(u * TAU * 2.0) * DUO_ROLL * (1.0 - u)
+
+
+static func duo_hop(e: float) -> float:
+	if e <= 0.0 or e >= DUO_HOP_T:
+		return 0.0
+	return DUO_HOP * sin(PI * e / DUO_HOP_T)
+
+
+## A bumped Pędzik's shape `e` s in (props.gd pedzik_rider): riding through the wobble, stepping down,
+## checking his bag while down, stepping back on, riding.
+static func pedzik_bump_pose(e: float) -> float:
+	if e < WOBBLE_T or e >= WOBBLE_T + FALL_T + DOWN_T + UP_T:
+		return 0.0
+	if e < WOBBLE_T + FALL_T or e >= WOBBLE_T + FALL_T + DOWN_T:
+		return Props.PEDZIK_DISMOUNT
+	return Props.PEDZIK_BAG
+
+
 func _bump_say(m: Mover) -> void:
 	if m.kd == SCOOT_K:
-		_scoot_say(m, "bump", true)
+		_scoot_say(m, "bump_duo" if m.shape == SC_DUO else "bump", true)
 		return
 	pedzik_lines += 1
 	if dialogue != null:
@@ -4766,16 +4829,25 @@ func _bump_say(m: Mover) -> void:
 
 
 ## A Kukuryźnik (`scoot`) or a Pędzik rider m into `buf` at `i`: his hop, his wheelie, and in a bump
-## his roll (a Kukuryźnik down lies in the wipeout shape). Returns where he was put.
+## his roll (a Kukuryźnik down lies in the wipeout shape, a duo only wobbles and hops, a Pędzik steps
+## down and checks his bag in his own poses). Returns where he was put.
 func _put_rider(buf: PackedFloat32Array, i: int, m: Mover, scoot: bool) -> Vector3:
 	var at := m.p3 + Vector3(0.0, hop_height(m.hop), 0.0) if m.hop > 0.0 else m.p3
-	var e := BUMP_T - m.bump if m.bump > 0.0 else -1.0
+	var e := m.bump_all - m.bump if m.bump > 0.0 else -1.0
 	var down := bump_down(e)
-	if scoot:
+	var duo := scoot and m.shape == SC_DUO
+	var roll := 0.0
+	if duo:
+		at.y += duo_hop(e)
+		put_scoot(buf, i, at, m.yaw, m.shirt, SC_DUO, m.wheelie)
+		roll = duo_roll(e) * m.roll_side
+	elif scoot:
 		put_scoot(buf, i, at, m.yaw, m.shirt, SC_GLEBA if down else m.shape, m.wheelie)
+		roll = 0.0 if down else bump_roll(e) * m.roll_side
 	else:
-		put(buf, i, at, m.yaw, Vector3.ONE, Color.WHITE, 0.0)
-	var roll := 0.0 if scoot and down else bump_roll(e) * m.roll_side
+		var pose := pedzik_bump_pose(e) if e >= 0.0 else 0.0
+		put(buf, i, at, m.yaw, Vector3.ONE, Color.WHITE, pose)
+		roll = bump_roll(e) * m.roll_side if pose == 0.0 else 0.0
 	if roll != 0.0:
 		var bas := Basis(Vector3.UP, m.yaw) * Basis(Vector3.BACK, roll)
 		var b := i * 16
@@ -4836,6 +4908,12 @@ func scoot_summary() -> String:
 ## two on one deck (the second holds the speaker up), the wipeout (on its side, the rider sitting
 ## by it filming), the stop (upright, the rider beside it, phone at his ear). ≤ 204 triangles.
 static func kukuryznik_mesh() -> ArrayMesh:
+	var family := kukuryznik_family()
+	return family_mesh(family[0], family[1])
+
+
+## Its boxes for `family_mesh`, [parts, the four shapes]: stage_props.gd draws a stopped one with them.
+static func kukuryznik_family() -> Array:
 	var deck := [Color("#2a2c30"), Models.FIXED]
 	var tyre := [Models.TYRE, Models.FIXED]
 	var metal := [Color("#3a3b3f"), Models.FIXED]
@@ -4877,7 +4955,7 @@ static func kukuryznik_mesh() -> ArrayMesh:
 			[Vector3(0.6, 1.22, 0.1), Vector3(0.42, 0.56, 0.28)], [Vector3(0.84, 1.45, 0.08), Vector3(0.1, 0.42, 0.1)],
 			[Vector3(0.6, 1.62, 0.08), Vector3(0.24, 0.24, 0.24)], [Vector3(0.6, 1.68, 0.13), Vector3(0.3, 0.22, 0.28)]]
 	var phone := up + standing + [Z, Z, Z, [Vector3(0.75, 1.64, 0.02), Vector3(0.04, 0.15, 0.08)]]
-	return family_mesh(parts, [solo, duo, gleba, phone])
+	return [parts, [solo, duo, gleba, phone]]
 
 
 func _exit_tree() -> void:

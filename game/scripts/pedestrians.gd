@@ -151,6 +151,8 @@ var _dive_yaw := PackedFloat32Array()
 var dives := 0
 var _phase := PackedFloat32Array()
 var _alive := PackedByteArray()
+## Walkers born so far (each one's look comes from it, Models.person_look).
+var _births := 0
 var _pos := PackedVector3Array()
 var _alive_count := 0
 var _filled := false
@@ -600,7 +602,9 @@ func set_stop(i: int, at: Vector3, yaw: float, shirt: Color, trousers: float) ->
 	var b := i * 16
 	var c := cos(yaw)
 	var s := sin(yaw)
-	var row := PackedFloat32Array([c, 0.0, s, at.x, 0.0, 1.0, 0.0, at.y, -s, 0.0, c, at.z, shirt.r, shirt.g, shirt.b, trousers])
+	# Waiting people show looks too (a bag, a phone...), the same one for a slot.
+	var a := trousers + 16.0 * Models.person_look(7001 + i)
+	var row := PackedFloat32Array([c, 0.0, s, at.x, 0.0, 1.0, 0.0, at.y, -s, 0.0, c, at.z, shirt.r, shirt.g, shirt.b, a])
 	for k in 16:
 		_stop_buf[b + k] = row[k]
 	_stops_new = true
@@ -776,17 +780,21 @@ static func pose_low(shape: int, bas: Basis) -> float:
 
 ## A walker's alpha that shows walker_family `shape` with his legs still and his trousers kept
 ## (actor.gdshader: shape = alpha - 4 rounded, no swing from 2 up, trousers from fract): 4 + shape + f,
-## f his trousers' 0..1 folded to -0.5..0.5. walk_alpha gets his own back.
+## f his trousers' 0..1 folded to -0.5..0.5. walk_alpha gets his own back. Both keep his look
+## (Models.person_look, the alpha's 16s) as it was.
 static func pose_alpha(a: float, shape: int) -> float:
-	var tr := walk_alpha(a)
-	return 4.0 + shape + (tr if tr < 0.5 else tr - 1.0)
+	var look := floorf(a / 16.0) * 16.0
+	var tr := walk_alpha(a - look)
+	return look + 4.0 + shape + (tr if tr < 0.5 else tr - 1.0)
 
 
 static func walk_alpha(a: float) -> float:
+	var look := floorf(a / 16.0) * 16.0
+	a -= look
 	if a < 3.5:
-		return a
+		return look + a
 	var f := a - roundf(a)
-	return f if f >= 0.0 else f + 1.0
+	return look + (f if f >= 0.0 else f + 1.0)
 
 
 ## Fun drives lane C: walker k `lat` m off the car's line (`side` its left) dives to DIVE_CLEAR past
@@ -1311,7 +1319,9 @@ func _place_walker(n: int, i: int, s: float, off: float, pos: Vector3, dir: floa
 	_buf[b + 12] = shirt.r
 	_buf[b + 13] = shirt.g
 	_buf[b + 14] = shirt.b
-	_buf[b + 15] = _rng.randf() * 0.99
+	# His look (a bag, a pack, a phone, long hair, a coat) from a count of births, not the RNG.
+	_births += 1
+	_buf[b + 15] = _rng.randf() * 0.99 + 16.0 * Models.person_look(_births * 131 + n)
 
 
 ## Someone coming up out of an underpass: at the hidden end of a way in whose mouth is in the view's

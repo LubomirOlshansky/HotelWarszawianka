@@ -88,12 +88,12 @@ const VENUES := {
 const NEAR_R := 190.0
 const MID_UV := Vector2(66.0, -1.0)
 ## The strollers' walks, polylines in (u, v): the lane both sides of its middle, the square's way to the
-## north court, the passage, the plaza, and in from the gate to the lounge.
+## glass doors at its back, the passage, the plaza, and in from the gate to the lounge.
 const PATHS := [
 	[Vector2(-13.0, -0.4), Vector2(9.0, -0.3), Vector2(33.0, 0.7), Vector2(74.0, 0.6), Vector2(84.0, 0.9), Vector2(104.0, 0.8), Vector2(109.6, -1.5), Vector2(113.0, -8.6),
 			Vector2(120.0, -9.25), Vector2(146.0, -9.25)],
 	[Vector2(-13.0, -0.7), Vector2(-6.0, -0.8), Vector2(10.0, -1.3), Vector2(44.0, -1.2), Vector2(72.5, -1.0), Vector2(73.0, -20.0)],
-	[Vector2(0.0, 0.0), Vector2(43.0, 0.2), Vector2(43.9, -2.5), Vector2(43.9, -12.0), Vector2(39.5, -20.0), Vector2(36.6, -34.0)],
+	[Vector2(0.0, 0.0), Vector2(43.0, 0.2), Vector2(43.9, -2.5), Vector2(43.9, -12.0), Vector2(43.6, -18.4)],
 	[Vector2(47.0, 1.8), Vector2(68.0, 1.8), Vector2(76.0, 1.0), Vector2(84.0, 1.4), Vector2(103.0, 1.9), Vector2(108.2, 4.6), Vector2(108.2, 20.0)],
 	[Vector2(73.2, -18.0), Vector2(73.4, -1.8), Vector2(79.0, 0.0), Vector2(84.0, 0.4), Vector2(90.0, -0.8), Vector2(106.0, -1.4), Vector2(109.8, -2.4), Vector2(115.0, -8.9), Vector2(120.0, -9.25), Vector2(147.0, -9.25)],
 ]

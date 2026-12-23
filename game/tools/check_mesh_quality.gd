@@ -290,8 +290,9 @@ const BUDGET := {
 	"aleje28": 3000,  # L2 footprint, stepped roof and two dressed public fronts, spec budget.
 	"ns4a": 1200,  # 2026-11-26 Nowy Świat 4A from F's night photo: lobby, copper fascia, glass with lit fins, flag band, top storey, roof box, flag: 1097 tris, +0 draw calls
 	"dom_partii": 14300,  # 2026-11-21 teaser 4 (F): café guests and dogs at the tables, then the courtyard by the bar (deckchairs, a stage, crowds): 13593 tris; earlier: 2026-11-12 rebuilt whole from F's photos: 5202 tris; 2026-11-19 the arcade, terrace, cafés and tables: 7225 tris, +0 draw calls
-	"eon41": 1300,  # 2026-11-13 photo rebuild (F): the power company's L-block, curve, medallions, glass tower, lantern
-	"asp37": 1600,  # 2026-11-13 the Academy of Fine Arts: the 1914 school and JEMS's wing
+	"eon41": 2600,  # 2026-12-22 remeasured: real windows in rows, the corner block, curve, stair tower
+	"asp37": 2600,  # 2026-12-22 rebuilt from the 3D view: street bar, zinc box, studio range, columned head
+	"wk43": 1050,  # 2026-12-22 the stone cube at Tamka
 	"deski": 3100,
 	"plaza_przystan": 1850,
 	"rynek": 3100,
@@ -348,11 +349,11 @@ const BUDGET := {
 	"itc": 5500,  # 2026-11-28 Instytut Techniki Cieplnej PW on Nowowiejska: 6-storey front, portal, canopies, flat back wings, courtyard industrial hall with parallel skylight strips (3D Tiles)
 	"pasta": 580,
 	"msn": 900,
-	# Norblin on its real block (2026-11-02, photo report): two blocks, Plater and Galwan, about
-	# three times the first footprint, arched windows round their courts, green roofs and terraces.
-	# 2026-11-03 look check: the copper base, finned storeys, set-back tops, the passage roof and
-	# the old white workshops under zinc (the Mac's spec).
-	"norblin": 5700,
+	# 2026-12-23 the whole works from F's photos, the 3D view and LoD2 heights (measured 19779): the two
+	# office blocks (finned floors, copper strips, terraces and crowns, ~12400), the row of old lane
+	# houses with their own roofs, the machine hall's lantern, the rolling hall, the food hall, the
+	# corner house and two pergolas. It is a whole street block, 150 x 120 m, that the lane runs through.
+	"norblin": 20300,
 	# Browary + the Central Garden's gravel path, café clearings and the sedum roofs (2026-11-02).
 	"browary": 3900,   # 2026-11-03: paved main path and clearing edges (look check)
 	"koszyki": 1900,
@@ -644,7 +645,7 @@ const BUDGET := {
 	"wkd_srodmiescie": 460,
 	"wkd_ochota": 650,  # the stair has up to 40 steps on the real ground (6 on the flat stub)
 	"stadium": 9300,  # 2026-11-21 the Arka's level cut (SUNKEN arka_cut: cheek walls, parapets): 9052 tris; teaser 5, the stadium thread (lit stairs, rails, path lamps, the Arka): 8638 tris; F's drone photo: a lit line on every step, lit stair edges, the east gate portal: 7622 tris; F's night photos: mast-tip lamps, the rim's light line, promenade lamps, stair light lines: 5886 tris
-	"swieto": 240,
+	"swieto": 1050,  # 2026-12-22 the real pylon astride the road and 48 stays in two planes, two footway shelters (measured 912)
 	"ateneum": 5200,  # 2026-11-21 the whole Ateneum block from F's photos: L of two wings, rounded colonnaded corner, bays, attic, ATENEUM sign (measured 4973: up from 800 for the first single-wing version on purpose, the whole block is two wings and a corner)
 	"lipowa1a": 900,  # 2026-11-21 copper storeys, loggias on Lipowa, solid copper end, roof terrace (from the BUW thread's version, F: "i like")
 	"kladka": 8000,  # 2026-11-20 Kładka Abakanowicz from F's photos: 451 m deck, seating bays, rails, 7 supports (measured 5944)
@@ -658,7 +659,7 @@ const BUDGET := {
 	"bankowy_east": 4500,
 	"filharmonia": 6400,  # 2026-11-24: the Jasna front from the photos (arcade, doors, inscription, balustrade); was 1450
 	"teatr_polski": 760,
-	"teresy": 900,  # 2026-11-13 photo rebuild (cream plaster, round-headed windows, porch, spire)
+	"teresy": 1100,  # 2026-12-22 basilica with aisles and the chapel, from the 3D view
 	"flisac": 4200,  # 2026-11-13: the grid of panes, loggias and shop glass, 3,552 triangles
 	"florian": 2480,
 	"bazar": 2210,

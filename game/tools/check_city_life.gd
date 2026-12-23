@@ -1555,6 +1555,14 @@ func _check_norblin_rules(data: Dictionary) -> void:
 		if q.size() >= 3 and q[0].distance_to(Norblin.centre()) < 250.0:
 			houses.append(q)
 	_expect(houses.size() >= 8, "norblin life: only %d houses round the lane" % houses.size())
+	# OpenStreetMap's two office blocks have courts that are roof gardens: the model closes them.
+	var works: GDScript = load("res://scripts/landmarks/norblin.gd")
+	var parts: Dictionary = works.get_script_constant_map()
+	for name: String in ["NB_PLATER_BASE", "NB_GALWAN_BASE"]:
+		var q := PackedVector2Array()
+		for p: Vector2 in parts[name]:
+			q.append(Norblin.at(p.x, p.y))
+		houses.append(q)
 	var trees := PackedVector2Array()
 	var flat3: Array = data["trees3d"]  # x, z, height, x, z, height ...
 	for i in range(0, flat3.size() - 2, 3):
