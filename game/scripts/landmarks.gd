@@ -1449,8 +1449,8 @@ const INFO := {
 			"Głos Kryterium Asów na Karowej przez lata. To on nazwał tę ulicę Panią Karową.",
 			"The voice of the Kryterium Asów on Karowa for years. He was the one who named this street Lady Karowa."],
 	"swieto": ["Most Świętokrzyski",
-			"Most wantowy z 2000 roku: jeden pylon, wanty w jednej płaszczyźnie.",
-			"A cable-stayed bridge of 2000: one pylon, its stays in one plane."],
+			"Most wantowy z 2000 roku. Pylon stoi okrakiem nad jezdnią i trzyma 48 want.",
+			"A cable-stayed bridge of 2000. Its pylon stands astride the road and holds 48 stays."],
 	"nowy_swiat15": ["Nowy Świat 15/17",
 			"Kamienica przy rondzie de Gaulle’a. Zielony dach z miedzi i szerokie schody od Alej.",
 			"A corner house by the de Gaulle roundabout, with a green copper roof and wide steps on Aleje Jerozolimskie."],
@@ -2586,6 +2586,7 @@ func _find_sites() -> void:
 	_run(&"_find_kossakowski", [])
 	_run(&"_find_aleje28", [])
 	_run(&"_find_eon41", [])
+	_run(&"_find_wk43", [])
 	_run(&"_find_asp37", [])
 	_run(&"_find_rynek", [])
 	# The city's Christmas 2026 on the Rynek (F, 2026-12-11): the rink, the canopy, the stalls.
@@ -3341,6 +3342,8 @@ func build(surface, near := Rect2(), only := "") -> void:
 				_run(&"_build_aleje28", [s])
 			"ns4a":
 				_run(&"_build_ns4a", [s])
+			"wk43":
+				_run(&"_build_wk43", [s])
 			"eon41":
 				_run(&"_build_eon41", [s])
 			"asp37":

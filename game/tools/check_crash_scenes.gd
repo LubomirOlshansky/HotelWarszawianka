@@ -82,6 +82,7 @@ func _run() -> void:
 	var g := LaneGraph.new(data["graph"], map)
 	_check_curated_moments()
 	_check_hazard_lines()
+	_check_hazard_geometry()
 	_check_spots(g, digest)
 	await _check_startup(map)
 	await _check_minor(map, digest)
@@ -265,10 +266,71 @@ func _check_bubble_exposure() -> void:
 
 
 func _check_mesh(digest: PackedStringArray) -> void:
-	for kind in [Traffic.Kind.CAR, Traffic.Kind.TAXI, Traffic.Kind.VAN, Traffic.Kind.BUS]:
-		_check_lamp_mesh(Models.traffic_mesh(kind), Models.TRAFFIC[kind].size(), kind)
-	_check_lamp_mesh(Models.police_mesh(), 4, Traffic.Kind.POLICE)
-	_check_lamp_mesh(Traffic.night_bus_mesh(), Models.TRAFFIC[Traffic.Kind.BUS].size(), Traffic.Kind.BUS)
+	var costs := PackedInt32Array()
+	for rich in [false, true]:
+		var m := Models.police_mesh(rich)
+		if m.get_surface_count() != 1:
+			problems.append("police family: %d surfaces (want 1)" % m.get_surface_count())
+			continue
+		var index_count := m.surface_get_array_index_len(0)
+		var count := index_count if index_count > 0 else m.surface_get_array_len(0)
+		var cap := 780 if rich else 698
+		var arrays := m.surface_get_arrays(0)
+		var uv: PackedVector2Array = arrays[Mesh.ARRAY_TEX_UV]
+		var indices: PackedInt32Array = arrays[Mesh.ARRAY_INDEX]
+		var lamp_triangles := 0
+		for i in range(0, indices.size(), 3):
+			var tag := uv[indices[i]]
+			if tag.x == Models.MORPH + Models.TRAFFIC_SIGNAL or (tag.x in [Models.MORPH + Models.HEAD_LAMP,
+					Models.MORPH + Models.TAIL_LAMP] and tag.y == Models.ROAD_LAMP_LIP):
+				lamp_triangles += 1
+		if count <= 0 or count % 3 != 0 or count / 3 - lamp_triangles > cap or lamp_triangles != 40:
+			problems.append("police family: %d body triangles (cap %d), %d added lamp triangles (want 40)" % [
+					count / 3 - lamp_triangles, cap, lamp_triangles])
+		var custom := Mesh.ARRAY_FORMAT_CUSTOM0 | Mesh.ARRAY_FORMAT_CUSTOM1 | Mesh.ARRAY_FORMAT_CUSTOM2
+		if m.surface_get_format(0) & custom != custom:
+			problems.append("police family: missing morph channels")
+		costs.append(count / 3)
+	for shape in 4:
+		if Traffic.body_alpha(Traffic.Kind.POLICE, shape, false) != shape + 4 \
+				or Traffic.body_alpha(Traffic.Kind.POLICE, shape, true) != shape + 8:
+			problems.append("police shape %d: packed light mode changed" % shape)
+		var model := Models._police(shape, false)
+		var lenses := {}
+		var aux_front := false
+		var aux_rear := false
+		for i in range(0, model.pos.size(), 3):
+			if model.uv[i].x != Models.BLINK or model.pos[i] == model.pos[i + 1]:
+				continue
+			var phase := model.uv[i].y
+			lenses[phase] = model.col[i]
+			if phase >= 2.0 and phase < 3.0:
+				aux_front = aux_front or model.pos[i].z < -1.0
+				aux_rear = aux_rear or model.pos[i].z > 1.0
+		if shape == 1:
+			if lenses.get(0.0) != Models.BEACON_AMBER or lenses.get(4.0) != Models.BEACON_AMBER or aux_front or aux_rear:
+				problems.append("guard: expected a single amber beat and no auxiliary strips")
+		else:
+			var right := Models.BEACON_BLUE if shape == 2 else Models.BEACON_RED
+			if lenses.get(0.0) != Models.BEACON_BLUE or lenses.get(0.5) != right or not lenses.has(4.0) \
+					or not lenses.has(4.5) or not (aux_front and aux_rear and lenses.has(2.0) and lenses.has(2.5)):
+				problems.append("police shape %d: missing roof core, grille or rear strip" % shape)
+	for label in ["POLICJA", "AMBULANS"]:
+		var mask := {}
+		Models.PixelFont.each_pixel(label, 0, func(x: int, y: int) -> void: mask[Vector2i(x, y)] = true)
+		for rect in Models._text_rects(label):
+			for x in range(rect.position.x, rect.end.x):
+				for y in range(rect.position.y, rect.end.y):
+					if not mask.erase(Vector2i(x, y)):
+						problems.append("%s lettering: extra or overlapping pixel at %s" % [label, Vector2i(x, y)])
+		if not mask.is_empty():
+			problems.append("%s lettering: %d missing pixels" % [label, mask.size()])
+	digest.append("police family 4 shapes, 1 surface, %s lean/rich triangles" % [costs])
+	for rich in [false, true]:
+		for kind in [Traffic.Kind.CAR, Traffic.Kind.TAXI, Traffic.Kind.VAN, Traffic.Kind.BUS]:
+			_check_lamp_mesh(Models.traffic_mesh(kind, rich), Models.TRAFFIC[kind].size(), kind)
+		_check_lamp_mesh(Models.police_mesh(rich), 4, Traffic.Kind.POLICE)
+		_check_lamp_mesh(Traffic.night_bus_mesh(rich), Models.TRAFFIC[Traffic.Kind.BUS].size(), Traffic.Kind.BUS)
 	digest.append("traffic lamp families: one morph surface, four wraparound corners and head/tail lenses on every shape")
 
 
@@ -437,6 +499,21 @@ func _check_hazard_lines() -> void:
 			var tag := CrashScenes.hazard_tag(turn, night)
 			if not have.has(tag):
 				problems.append("hazard_driver has no line for tag %s" % tag)
+
+
+func _check_hazard_geometry() -> void:
+	for rich in [false, true]:
+		for shape in 4:
+			var van := Models._van(shape, rich)
+			var corners := {}
+			for i in range(0, van.pos.size(), 3):
+				if van.uv[i].x != Models.TRAFFIC_SIGNAL or van.uv[i].y >= 0 or van.pos[i] == van.pos[i + 1]:
+					continue
+				var at := van.pos[i]
+				var corner := Vector2i(int(signf(at.x)), int(signf(at.z)))
+				corners[corner] = int(corners.get(corner, 0)) + 1
+			if corners.size() != 4 or corners.values().count(10) != 4:
+				problems.append("VAN shape %d: expected a tagged hazard lamp at each corner" % shape)
 
 
 func _check_spots(g: LaneGraph, digest: PackedStringArray) -> void:
@@ -1668,3 +1745,9 @@ func _van_steps(cs: CrashScenes, guide: TargetRoute, hud: Fakes.Hud, pos: Array,
 func _expect_van(cs: CrashScenes, detail: String) -> void:
 	if cs.scene.get("kind", "") != "delivery":
 		problems.append("%s, got %s" % [detail, cs.scene.get("kind", "no scene")])
+		return
+	var traffic := cs.traffic as Traffic
+	var van := cs.scene["drivers"][0] as Traffic.Driver
+	traffic._write()
+	if van.kind != Traffic.Kind.VAN or not van.hazard or not van.active 			or traffic._buf[Traffic.Kind.VAN][van.slot * 16 + 15] != van.shape + 8:
+		problems.append(detail + ": the live delivery van lost its hazard mode")
