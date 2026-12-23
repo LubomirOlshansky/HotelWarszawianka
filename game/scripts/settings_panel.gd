@@ -104,7 +104,7 @@ var keys_in_use: Callable
 ## Loop 2e: the camera choice, explicit (it was the CAM button, easy to switch off unnoticed):
 ## on, it follows the car (Point; Classic's default), off it stays put (Fixed camera; Classic
 ## with the camera fixed).
-const CAMERA := [["Wł.", "On"], ["Wył.", "Off"]]
+const CAMERA := [ON_OFF[1], ON_OFF[0]]
 ## Classic's touch steering (settings.gd `pads`): fixed arrows or the strip (the default since
 ## F 2026-11-14); the pedals are the same in both.
 const PADS := [["Strzałki", "Arrows"], ["Suwak", "Slider"]]
@@ -835,12 +835,12 @@ func _dev_page(body: Control) -> Control:
 		page.add_child(section)
 		_dev_sections.append(section)
 	# JAZDA
-	feel_lock_note = _text(Lang.pick("Strojenie i Czucie jazdy: zablokowane w trakcie misji, wracaja do Gry na jej starcie",
-			"Tuning and Driving feel: locked during a mission or race, back to Game when one starts"), T_SUB, ACCENT)
+	feel_lock_note = _text(Lang.pick("Strojenie, Czucie jazdy i Zima: zablokowane w trakcie misji, wracaja do Gry na jej starcie",
+			"Tuning, Driving feel and Winter: locked during a mission or race, back to Game when one starts"), T_SUB, ACCENT)
 	feel_lock_note.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	feel_lock_note.visible = false
 	_dev_sections[0].add_child(feel_lock_note)
-	var drive := _cells(_dev_sections[0], [1, 1, 1, 1, 1, 1, 1, 1, 1])  # screens v3: a row each (DEV scrolls)
+	var drive := _cells(_dev_sections[0], [1, 1, 1, 1, 1, 1, 1, 1, 1, 1])  # screens v3: a row each (DEV scrolls)
 	_heading(drive[0], "Prowadzenie", "Handling")
 	_segments(drive[0], "handling", HANDLING)
 	_heading(drive[1], "Zderzenia", "Collisions")
@@ -865,6 +865,9 @@ func _dev_page(body: Control) -> Control:
 	# trial of the Classic-driving changes, one by one and together (feel_tune.gd TRIAL; session only).
 	_heading(drive[8], "Czucie jazdy", "Driving feel")
 	_steps(drive[8], "feel_trial", FeelTune.options("feel_trial"), 420.0)
+	# The winter plan v2, part B (F 2026-12-22): how far Realnie's tail steps out on snow (feel_tune.gd SNOW).
+	_heading(drive[9], "Zima: poślizg (Realnie)", "Winter: slide (Realnie)")
+	_steps(drive[9], "feel_snow", FeelTune.options("feel_snow"), 420.0)
 	# KAMERA
 	var cam := _cells(_dev_sections[1], [1, 2, 2])
 	# F 2026-12-22: the low chase behind the car and the driver's own view, to try (eye_view.gd).
