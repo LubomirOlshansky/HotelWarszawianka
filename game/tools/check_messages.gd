@@ -47,6 +47,7 @@ func _run() -> void:
 	_check_rules()
 	_check_reading()
 	_check_opening_reading()
+	_check_one_voice()
 	_check_discovery_decision()
 	_check_objective_decision()
 	_check_history()
@@ -726,6 +727,9 @@ func _check_hud() -> void:
 	hud.ticker("Unrelated", Color.WHITE)
 	_expect(not hud._wants.get(hud._ticker, false), "a radio touch promoted an unrelated ticker")
 	hud.track_caption("87,3 KEBAB FM", Color("#ff5fc8"), "")
+	_expect(not hud._wants.get(hud._ticker, false) and hud.messages.queued("ticker") == 1, "a station pick cut the police's order short")
+	hud.speech.forget("Policja")
+	_tick(hud, b, 0.1)
 	_expect(hud._wants.get(hud._ticker, false), "the station the player picked didn't show its caption in the chase")
 	# The chase and the race end: the egg comes after the settle.
 	hud.set_koguty(0, 0)
@@ -734,7 +738,7 @@ func _check_hud() -> void:
 	_tick(hud, b, 1.0)
 	_expect(hud._note_title.text == "COTAM · WNRC" or not hud._note.visible, "the egg came before the settle")
 	_expect(not hud.call_ok(), "a call may ring right after the chase")
-	_tick(hud, b, Messages.SETTLE + 6.0)
+	_tick(hud, b, Messages.SETTLE + 10.0)  # the lines before it on the one message line finish first
 	_expect(hud._note_title.text == "SEKRET 2/5 · EASTER EGG", "the easter egg didn't come once the chase was over")
 	_tick(hud, b, Messages.CALL_SETTLE)
 	_expect(hud.call_ok(), "no call after the chase settled")
@@ -789,36 +793,36 @@ func _check_hud() -> void:
 	_check_toasts(hud, b)
 	_check_notes(hud, b)
 
-	# QUESTS can cover a reward just as it comes in, with another toast and a find waiting.
-	hud.clear_all()
-	hud.toast("Paused reward")
-	hud.toast("Waiting reward")
-	hud.show_note("Paused note", "Body", Color.WHITE)
-	hud.ticker("Paused track", Color.WHITE)
-	_tick(hud, b, 0.4)
-	_expect(hud._note.visible and hud._ticker.visible and hud._toast_box.visible, "paused test needs all three panels visible")
-	var note_time: float = hud._note_left
-	var ticker_time: float = hud._ticker_left
-	var reading: float = hud._toast_left
-	var age: float = hud._toast_age
+	# QUESTS can cover a reward just as it comes in, with another toast and a find waiting. One line at a
+	# time (F 2026-12-22): a note and the radio wait behind the reward, and nobody's clock runs under QUESTS.
 	hud.setup_minimap({"areas": [], "roads": [], "bounds": [-900.0, -600.0, 900.0, 600.0], "landmarks": []})
-	hud.open_full_map(Vector2.ZERO, 0.0, PackedVector2Array())
-	hud.full_map.open_screen()
-	paused = true
-	hud.messages.defer("find", Messages.INFO, ["Waiting find", ""])
-	_tick(hud, b, Messages.TTL + 1.0)
-	_expect(hud._toast.text == "Paused reward" and hud._toast_left == reading and hud._toast_age == age,
-			"C11: QUESTS consumes the reward toast's reading time")
-	_expect(hud._note_left == note_time and hud._ticker_left == ticker_time, "QUESTS consumed note or ticker reading time")
-	_expect(hud.messages.queued("toast") == 1 and hud.messages.queued("find") == 1,
-			"C11: QUESTS drains the waiting toast or the deferred find")
-	hud.full_map.close()
-	paused = false
-	_tick(hud, b, 0.3)
-	_expect(hud._note_left < note_time and hud._ticker_left < ticker_time and hud._toast_left < reading,
-			"reading clocks did not resume after QUESTS")
-	_tick(hud, b, reading + Messages.FLUSH_GAP + 3.0)
-	_expect(hud.messages.queued("toast") == 0 and hud.messages.queued() == 0, "C11: queued messages should resume after QUESTS")
+	for kind: String in ["toast", "note", "ticker"]:
+		hud.clear_all()
+		_tick(hud, b, 1.0)
+		match kind:
+			"toast": hud.toast("Paused reward")
+			"note": hud.show_note("Paused note", "Body", Color.WHITE)
+			"ticker": hud.ticker("Paused track", Color.WHITE)
+		hud.toast("Waiting reward")
+		_tick(hud, b, 0.4)
+		var box: Control = {"toast": hud._toast_box, "note": hud._note, "ticker": hud._ticker}[kind]
+		_expect(box.visible and hud.messages._active.size() == 1, "paused test needs the %s alone on the line" % kind)
+		var clocks := func() -> Array: return [hud._toast_left, hud._toast_age, hud._note_left, hud._ticker_left]
+		var before_pause: Array = clocks.call()
+		hud.open_full_map(Vector2.ZERO, 0.0, PackedVector2Array())
+		hud.full_map.open_screen()
+		paused = true
+		hud.messages.defer("find", Messages.INFO, ["Waiting find", ""])
+		_tick(hud, b, Messages.TTL + 1.0)
+		_expect(clocks.call() == before_pause, "C11: QUESTS consumes the %s's reading time" % kind)
+		_expect(hud.messages.queued("toast") == 1 and hud.messages.queued("find") == 1,
+				"C11: QUESTS drains the waiting toast or the deferred find")
+		hud.full_map.close()
+		paused = false
+		_tick(hud, b, 0.3)
+		_expect(clocks.call() != before_pause, "the %s's reading clock did not resume after QUESTS" % kind)
+		_tick(hud, b, 22.0)
+		_expect(hud.messages.queued() == 0, "C11: queued messages should resume after QUESTS")
 
 	# The compact quest card.
 	hud.clear_all()
@@ -987,6 +991,47 @@ func _check_delivery(hud: Hud, b: Bubbles) -> void:
 	hud.clear_all()
 
 
+## F 2026-12-22 (one place for messages): thousands of requests of every kind at random moments, driving,
+## stopping and flying. The message line never holds two, no second voice speaks while the player moves,
+## and an instruction that still holds is on the screen or waiting, never lost.
+func _check_one_voice() -> void:
+	var rng := RandomNumberGenerator.new()
+	rng.seed = 22
+	var m := Messages.new()
+	m.driven = Messages.NEW_PLAYER_S
+	m.arm_opening(Messages.OPENING_CONTROL_S)
+	var kinds := ["ticker", "toast", "note", "find", "info", "panel", "bubble"]
+	var shown := 0
+	m.request({"channel": "toast", "priority": Messages.QUEST_LINE, "objective_id": "leg", "text_en": "Go to the ring"})
+	for step in 6000:
+		if step % 40 == 0:
+			m.tick(0.0, [Messages.FREE, Messages.QUEST, Messages.CHASE][rng.randi() % 3], [0.0, 12.0, 30.0, 70.0][rng.randi() % 4])
+			m.set_airborne(rng.randf() < 0.2)
+		m.tick(0.25, m.context, m._kmh)
+		if rng.randf() < 0.07:
+			var kind: String = kinds[rng.randi() % kinds.size()]
+			var rank: int = Messages.ALERT if kind == "info" else rng.randi_range(Messages.AMBIENT, Messages.ALERT)
+			m.request({"channel": kind, "priority": rank, "text_en": "Line %d" % step, "speaker": "Mati"})
+		m.next_ready()
+		for q: Dictionary in m._active.duplicate():
+			m.displayed(q)
+			if not q.persistent and m.clock > q.visible_at + 3.0:
+				m.complete(q)
+				shown += 1
+		var voices: Array = m._active.map(func(q: Dictionary) -> String: return q.channel)
+		var on_line := voices.filter(func(c: String) -> bool: return c in Messages.LINE).size()
+		if on_line > 1 or (m.attention != Messages.STOPPED and m.context != Messages.CHASE and voices.size() > 1):
+			_expect(false, "two voices at once at step %d: %s" % [step, voices])
+			return
+		if not m._active.any(func(q: Dictionary) -> bool: return q.persistent) and not m._queue.any(func(q: Dictionary) -> bool: return q.persistent):
+			_expect(false, "the standing instruction was lost at step %d" % step)
+			return
+	_expect(shown > 100, "the message line went quiet (%d lines in 25 minutes)" % shown)
+	m.set_airborne(true)
+	m.tick(Messages.STOP_TIME + 1.0, Messages.FREE, 0.0)
+	_expect(m.attention != Messages.STOPPED, "a helicopter hanging still counts as parked")
+
+
 ## A real panel and toast must both leave, including the line behind the panel.
 func _withdraw_stage(hud: Hud, b: Bubbles) -> void:
 	hud.toast("First", "", Messages.QUEST_LINE, "run")
@@ -994,8 +1039,13 @@ func _withdraw_stage(hud: Hud, b: Bubbles) -> void:
 	for line: String in ["One", "Two"]:
 		b.say(Vector3.ZERO, "Mati", line, "", 4.0, Color.WHITE, 2.6, Chatter.QUEST, "", false, "run")
 	_tick(hud, b, 0.2)
-	_expect(hud._toast.text == "Updated" and hud._toast_box.visible and b.panel_line() == "One"
+	# One line: the person speaks over the standing instruction, which waits and comes back.
+	_expect(b.panel_line() == "One" and not hud._toast_box.visible and hud.messages.queued("toast") == 1
 			and hud.messages.queued("panel") == 1, "a stage's instruction or portrait line lost its identity")
+	_tick(hud, b, 14.0)
+	_expect(hud._toast.text == "Updated" and hud._toast_box.visible and not b.panel_busy(), "the instruction did not come back after the person")
+	b.say(Vector3.ZERO, "Mati", "Three", "", 4.0, Color.WHITE, 2.6, Chatter.QUEST, "", false, "run")
+	_tick(hud, b, 0.2)
 	hud.withdraw("run")
 	_expect(hud.messages.queued() == 0 and not b.panel_busy() and not hud._toast_box.visible, "withdraw left a stage on screen")
 

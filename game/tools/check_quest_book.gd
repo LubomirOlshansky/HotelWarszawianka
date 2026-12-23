@@ -164,6 +164,31 @@ func _menu(f: Dictionary) -> void:
 			var id := QuestBook.twin(tabs, str(t["items"][i]["id"]))
 			_expect(not seen.has(id), "%s stands in the list twice" % id)
 			seen[id] = true
+	# B23-Q1: an invite's NEW mark (a chapter's, a race's, any friend's) is counted on one row the menu shows, and
+	# that row leads back to its questline, so looking at it can clear the mark.
+	var ids: Array = QuestBook.RACE_LINES + (g["arc"] as Array).map(func(r: Dictionary) -> String: return str(r["id"])) + ["friend_x"]
+	for id: String in ids:
+		if id == QuestBook.StoryArc.TAJNY_KEY:
+			continue  # chapter 1 is no questline of story_quests.gd: nothing marks it
+		var h := g.duplicate(true)
+		h["chairs"] = {}
+		h["stories"] = [(f["stories"][0] as Dictionary).duplicate(true)]
+		h["stories"][0].merge({"id": id, "new": true}, true)
+		var marked := QuestBook.tabs(h)
+		var rows: Array = []
+		for t: Dictionary in QuestBook.groups(marked):
+			for i: int in QuestBook.shown(marked, t):
+				var it: Dictionary = t["items"][i]
+				if bool(it["new"]) and int(t["new"]) == 1 and QuestBook.line_id(str(it["id"])) == id:
+					rows.append(it["id"])
+		var dots := 0
+		for t: Dictionary in marked:
+			dots += int(t["new"])
+		_expect(rows.size() == 1 and dots == 1 and QuestBook.new_count(h) == 1, "the NEW mark of %s stands on one shown row (rows %s, groups' dots %d)" % [id, rows, dots])
+	# A group whose every row stands in another one is not offered empty.
+	var twins := g.duplicate(true)
+	twins["stories"] = (f["stories"] as Array).filter(func(s: Dictionary) -> bool: return str(s["id"]) in QuestBook.RACE_LINES).duplicate(true)
+	_expect(QuestBook.groups(QuestBook.tabs(twins)).all(func(t: Dictionary) -> bool: return str(t["key"]) != "stories"), "ZNAJOMI is offered with no row in it")
 
 
 func _words() -> void:

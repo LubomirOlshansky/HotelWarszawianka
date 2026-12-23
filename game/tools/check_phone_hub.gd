@@ -182,6 +182,7 @@ func _co_teraz_view() -> void:
 	hub.close()
 	hub.queue_free()
 	await _tiles_fit()
+	await _unread_gives_way()
 	await _one_page()
 
 
@@ -523,6 +524,42 @@ func _one_page() -> void:
 					hub.close()
 					hub.queue_free()
 					await process_frame
+	Lang.set_code(lang_was)
+
+
+## Unread messages never push the next suggestion out of the phone: a home that shows it with nothing
+## unread shows it with three unread as well, and the way to the list stays (F 2026-12-22).
+func _unread_gives_way() -> void:
+	var lang_was := Lang.code
+	var story := {"id": "tesla", "n": 2, "of": 7, "friend": ["Bartek", "Bartek"],
+			"title": ["Stanęło TESŁO", "The dead TESŁO"], "text": Phone.StoryArc.hook("tesla", "sms"), "missed": false}
+	var pin := Lines.entry("chosen", "places", Lines.Line.CAR, "Wybrany cel", "Chosen destination", Vector2.ONE, Color.RED)
+	var folded := 0
+	for code in [Lang.PL, Lang.EN]:
+		Lang.set_code(code)
+		for h_pt: float in [339.0, 354.0, 375.0, 390.0, 430.0]:
+			var seen := {}
+			for unread: int in [0, 3]:
+				var hub := PhoneHub.new()
+				hub.pt = 2.0
+				hub.safe = Rect2(0, 0, 667.0 * 2.0, h_pt * 2.0)
+				hub.unread = func() -> int: return unread
+				root.add_child(hub)
+				hub.open(Rules.model({"story": story, "pin": pin}))
+				await process_frame
+				await process_frame
+				seen[unread] = hub.find_child("next_ticket", true, false) != null
+				var b := hub.find_child("unread", true, false) as Button
+				if unread > 0:
+					var at := "%s, %d pt tall, 3 unread" % [code, int(h_pt)]
+					_expect(b != null and b.size.y >= 44.0 * hub.pt - 0.5, at + ": no way to the messages, or under 44 pt")
+					if b != null and b.get_parent().name == &"status":
+						folded += 1
+						var words := b.get_theme_font("font").get_string_size(b.text, HORIZONTAL_ALIGNMENT_LEFT, -1, b.get_theme_font_size("font_size")).x
+						_expect(words <= b.size.x, at + ": the folded row's words are cut off")
+				hub.free()
+			_expect(seen[3] or not seen[0], "%s, %d pt tall: unread messages pushed the next suggestion out" % [code, int(h_pt)])
+	_expect(folded > 0, "no home was tight enough to fold the unread row")
 	Lang.set_code(lang_was)
 
 
