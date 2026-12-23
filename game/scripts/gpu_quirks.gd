@@ -62,11 +62,6 @@ static func is_old_adreno(adapter: String) -> bool:
 ## The buildings' shader for this GPU and level: building.gdshader, or a copy made once from the same
 ## code, so they never drift apart: lite (old Adreno), without a level's unused switches (Walls), or both.
 static func building_shader(walls := Walls.FULL) -> Shader:
-	# TEST ONLY (A56 cost of the rooms, 23 Dec): --walls-test=N draws the city with shaders/walls_test/wN.
-	for arg: String in OS.get_cmdline_user_args():
-		if arg.begins_with("--walls-test="):
-			print("walls test: ", arg)
-			return load("res://shaders/walls_test/w%s.gdshader" % arg.get_slice("=", 1))
 	var full := load(BUILDING) as Shader
 	if not lite() and walls == Walls.FULL:
 		return full
@@ -84,7 +79,7 @@ static func building_shader(walls := Walls.FULL) -> Shader:
 static func apply_building_shader(material: ShaderMaterial, walls := Walls.FULL) -> void:
 	if material == null or material.shader == null:
 		return
-	if material.shader.resource_path != BUILDING and not material.shader.resource_path.contains("walls_test") and not _buildings.values().has(material.shader):
+	if material.shader.resource_path != BUILDING and not _buildings.values().has(material.shader):
 		return
 	var want := building_shader(walls)
 	if material.shader != want:
