@@ -74,4 +74,4 @@ static func lite_code(code: String) -> String:
 		push_error("gpu_quirks: no \"%s\" in %s" % [BUILDING_MODE, BUILDING])
 		return code
 	var full_glass := RegEx.create_from_string("(?ms)^#ifndef BUILDING_LITE\\n.*?^#endif\\n")
-	return full_glass.sub(code.replace(BUILDING_MODE, BUILDING_LITE_MODE), "", true)
+	return full_glass.sub(code.replace(BUILDING_MODE, BUILDING_LITE_MODE + "\n#define BUILDING_LITE"), "", true)
