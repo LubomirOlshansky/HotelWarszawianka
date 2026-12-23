@@ -170,7 +170,7 @@ fresh bake of main d9c77f9) and s_4_-5 525050 (Kawęczyńska 16A tram depot, +17
 only; nodes and pieces equal main's bake in every sector, so no new draw calls. The two sites' walls,
 windows and roofs join the sector's existing landmark meshes.
 
-2026-12-23, Plac Powstańców Warszawy (PR #1939): s_-2_-1 3974057 (up from 3379554, +18 %) recorded in
+2026-12-23, Plac Powstańców Warszawy (PR #1939): s_-2_-1 3984907 (up from 3381027, +18 %) recorded in
 bytes only; nodes and pieces equal main's bake. Fifteen houses with real fronts, the hotel, the bank,
 the pergola and 54 trees join the sector's existing meshes: no new draw calls.
 2026-12-23, Dworzec Wileński (PR #1938): s_1_-5 recorded in bytes only, 3169246 (up from 2832540, +12 %,
