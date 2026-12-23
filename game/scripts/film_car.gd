@@ -142,7 +142,7 @@ static func make(paint: Color, glow := 1.0) -> Node3D:
 	car.name = "FilmBolonez"
 	car._build(paint, glow)
 	# Read here, not in dev_flags.gd: only this file, which no build ships, knows the film.
-	for arg in OS.get_cmdline_user_args():
+	for arg: String in (preload("res://scripts/release.gd") as GDScript).game_args():
 		if arg.begins_with("--film-tint="):
 			car.set_tint(float(arg.trim_prefix("--film-tint=")))
 	return car
