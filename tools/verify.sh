@@ -443,6 +443,8 @@
 # width steps at the joins tapered, the lane lines stitched; its steps and jogs never grow).
 # Lane drops (2026-11-14): `tapers` runs tools/lane_tapers.py --check (two lanes become one along a
 # real-life taper, about 1:15; the lane drops steeper than 1:5 away from junctions never grow).
+# Road layers (2026-12-23): `roadlayers` runs tools/road_layers.py --check (no tram bed or grass strip over the
+# asphalt, no white line along a kerb, no lane line that jogs at a lane change, no kerb tail across the road).
 # Lane changes (RT-4, 2026-11-15): `lanechanges` runs tools/lane_changes.py --check (the continuation
 # links that move a lane over steeper than 1:6, where a street gains, loses or moves a lane between two
 # of its ways, never grow; the pass that stretches them is parked until traffic drives long links, TD-27).
@@ -1590,6 +1592,15 @@ for s in $want; do
 			case $code in
 				0) row PASS "tapers" $secs "$(grep '^lane_tapers: ' $logs/tapers.log | tail -1)" ;;
 				*) row FAIL "tapers" $secs "$(grep '^lane_tapers: ' $logs/tapers.log | tail -1) ($logs/tapers.log)" ;;
+			esac ;;
+		roadlayers)
+			t0=$EPOCHREALTIME
+			python3 -I $ROOT/tools/road_layers.py --check > $logs/roadlayers.log 2>&1
+			code=$?
+			secs=$(printf '%.0f' $(( EPOCHREALTIME - t0 )))
+			case $code in
+				0) row PASS "roadlayers" $secs "$(grep '^road_layers: ' $logs/roadlayers.log | tail -1)" ;;
+				*) row FAIL "roadlayers" $secs "$(grep '^road_layers: ' $logs/roadlayers.log | tail -1) ($logs/roadlayers.log)" ;;
 			esac ;;
 		heights)
 			t0=$EPOCHREALTIME

@@ -111,6 +111,10 @@ const L_SLEEPERS := 21.0
 ## Asphalt lots and their accepted bays share the ground mesh and asphalt shading.
 const L_LOT := 22.0
 const L_LOT_BAY := 23.0
+## A lane's worn wheel tracks and the dirt by the kerb (tools/road_layers.py): strips of the road's own
+## asphalt that the shader darkens by the distance from their middle (UV2.y).
+const L_TRACK := 24.0
+const L_GUTTER := 25.0
 const LOTS_FILE := "res://map/lots.json"
 const GROUND_POC_FILE := "res://data/ground_poc.json"
 const GROUND_CLASSES_FILE := "res://data/ground_classes.json"
@@ -8361,7 +8365,7 @@ func _strip(st, poly: PackedVector2Array, width: float, y: float, col: Color, ex
 		# The ballast's street.y is the offset from the track's centre line, so ground.gdshader
 		# draws the two rails along it at any zoom (railway step 3: 0.2 m rail strips under a
 		# pixel read as dashes); its street.x the distance run along the track (`_along0`).
-		_across0 = (-a.x * dir.y + a.y * dir.x) if _layer == L_BALLAST else 0.0
+		_across0 = (-a.x * dir.y + a.y * dir.x) if _layer == L_BALLAST or _layer == L_TRACK or _layer == L_GUTTER else 0.0
 		_along0 = (a.x * dir.x + a.y * dir.y - run) if _layer == L_BALLAST else 0.0
 		run += d.length()
 		if extend:
@@ -12133,6 +12137,11 @@ const MARK_STYLE := {
 	"bus": [0.0, 0.3], "cycle": [0.0, 0.18], "stripe": [0.0, 0.45],
 	"parking_bay": [0.0, 0.12],
 }
+## The strips the asphalt's wear is drawn on (F, 2026-12-23: the road looked flat), under the lines,
+## tram beds and kerbs: a lane's two wheel tracks, and the gutter, which runs partly under the kerb.
+const TRACK_W := 2.3
+const GUTTER_W := 1.0
+const WEAR_BIAS := 0.33
 ## The bus stops' paint (tools/bus_stops.py, 2026-11-07, from street photos at our stops): the
 ## white stop zigzag (P-17) in the kerb lane, a 0.22 m line (the real one is 0.12 m: too thin to read
 ## from the game's camera), and the yellow line on the kerb along
@@ -12215,6 +12224,12 @@ func _build_markings(st) -> void:
 			_layer = L_CYCLE
 			_drape_bias = keep_bias - 0.015
 			_strip(st, poly, float(m.get("w", 1.4)), Y_MARK - 0.005, COL["cycle"], false)
+			_drape_bias = keep_bias
+			continue
+		if kind == "track" or kind == "gutter":
+			_layer = L_TRACK if kind == "track" else L_GUTTER
+			_drape_bias = WEAR_BIAS if keep_bias >= 0.0 else keep_bias
+			_strip(st, poly, TRACK_W if kind == "track" else GUTTER_W, Y_ROAD + 0.003, COL["road"], false)
 			_drape_bias = keep_bias
 			continue
 		_layer = L_MARK

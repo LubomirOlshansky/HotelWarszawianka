@@ -72,9 +72,9 @@ VERSION = 2
 CHECK_STEPS = 10
 # North-east area first version (4 Dec 2026, PR #1319): jogs 23 -> 28, lines under zebras 1 -> 4 (the
 # corner's node zebras), edge lines across kerbs 400 -> 413; on purpose, ratchet down in its street pass.
-CHECK_JOGS = 28
+CHECK_JOGS = 26
 CHECK_ZLINES = 4        # lane or centre lines still under a zebra (Unslop L4; 215 before the final cut; ratchet down)
-CHECK_EDGEX = 413       # edge-line segments across a kerb (Unslop L3; 540 before seating; many are real corner mouths; ratchet down)
+CHECK_EDGEX = 89       # edge-line segments across a kerb (Unslop L3; 540 before seating, 413 before road_layers.py; many are real corner mouths; ratchet down)
 MINOR = {"service", "living_street"}
 CHAIN_COS = 0.85        # ways carry on: their directions at the join within ~32 degrees
 STEP_MIN = 0.3          # m: a smaller edge step is invisible

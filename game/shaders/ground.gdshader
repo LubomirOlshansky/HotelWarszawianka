@@ -458,6 +458,9 @@ vec4 grass_at(vec2 wp, vec3 base) {
 
 // The map builder's road colour, in sRGB.
 const vec3 ASPHALT_LOT = vec3(79.0, 83.0, 90.0) / 255.0;
+// How much darker the wheel tracks and the gutter are than the asphalt round them.
+const float TRACK_DARK = 0.13;
+const float GUTTER_DARK = 0.2;
 // The same grain and repairs on the streets and on the mapped asphalt lots.
 float asphalt_shade(vec2 wp, float n1) {
 	float grain = hash12(floor(wp * 6.0));
@@ -478,6 +481,18 @@ void fragment() {
 	vec2 pave_q = wp / 0.5;
 	float pave_aa = max(max(fwidth(pave_q.x), fwidth(pave_q.y)), 0.002);
 	vec2 lot_aa = max(fwidth(street), vec2(0.002));
+	// The road's wear (map_builder.gd L_TRACK, L_GUTTER): the road's own asphalt, darker along a
+	// lane's two wheel tracks (1.5 m apart) and by the kerb. street.y: metres off the strip's middle.
+	// Fades out where a pixel is wider than a track (the helicopter, the far streets): no shimmer.
+	float wear = 0.0;
+	float wear_near = 1.0 - smoothstep(0.35, 0.9, lot_aa.y);
+	if (id == 24) {
+		wear = wear_near * TRACK_DARK * (1.0 - smoothstep(0.08, 0.38, abs(abs(street.y) - 0.75)));
+		id = 6;
+	} else if (id == 25) {
+		wear = wear_near * GUTTER_DARK * (1.0 - smoothstep(0.05, 0.48, abs(street.y)));
+		id = 6;
+	}
 	// The track's sleepers (every 0.65 m) and ballast grains (7 a metre): filtered by the pixel's
 	// footprint (railway step 3, 2026-12-06: unfiltered they shimmered into moire at the game's
 	// zoom, F's "texture like artifacts"). Derivatives here, in uniform control flow.
@@ -550,7 +565,7 @@ void fragment() {
 		// (A lane or edge line painted on the W-Z's slip roads takes the setts too: the real
 		// cobbles carry no paint.)
 		// Asphalt: fine grain, a little lighter wear, darker repair patches.
-		shade = asphalt_shade(wp, n1);
+		shade = asphalt_shade(wp, n1) * (1.0 - wear);
 		bool karowa = wz.z <= 0.0;
 		if (karowa) {
 			wz = kr_frame(wp);  // Karowa's serpentine: the same setts (its paint stays: id 6 only)

@@ -1,14 +1,14 @@
 {
  "slug": "marszalkowska-centrum",
  "title": "Marszałkowska: Rondo Dmowskiego to Świętokrzyska",
- "updated": "2026-11-08",
+ "updated": "2026-12-23",
  "stage": "evidence",
- "score": 78,
+ "score": 79,
  "counts": {
   "F1": 7,
   "L1": 3,
   "L2": 19,
-  "O1": 16
+  "O1": 14
  },
  "blocks": [
   {
@@ -29,9 +29,9 @@
     "F1": 1,
     "L1": 1,
     "L2": 4,
-    "O1": 8
+    "O1": 6
    },
-   "score": 82
+   "score": 84
   },
   {
    "id": "C",
@@ -312,6 +312,21 @@
     "B": 82,
     "C": 85
    }
+  },
+  {
+   "date": "2026-12-23",
+   "score": 79,
+   "counts": {
+    "F1": 7,
+    "L1": 3,
+    "L2": 19,
+    "O1": 14
+   },
+   "blocks": {
+    "A": 68,
+    "B": 84,
+    "C": 85
+   }
   }
  ],
  "baseline": {
@@ -390,9 +405,8 @@
   }
  ],
  "verdicts": {
-  "KEEP": 14,
-  "REMOVE": 1,
-  "REPLACE": 7,
+  "KEEP": 13,
+  "REPLACE": 6,
   "RETEXTURE": 4
  },
  "findings": [
@@ -458,26 +472,6 @@
   },
   {
    "check": "L2",
-   "x": -866.0,
-   "z": 361.4,
-   "s": -166.6,
-   "t": 13.7,
-   "note": "lane line ends mid-block",
-   "block": "A",
-   "status": "open"
-  },
-  {
-   "check": "L2",
-   "x": -863.3,
-   "z": 359.3,
-   "s": -165.5,
-   "t": 17.0,
-   "note": "lane line ends mid-block",
-   "block": "A",
-   "status": "open"
-  },
-  {
-   "check": "L2",
    "x": -875.6,
    "z": 334.4,
    "s": -137.9,
@@ -492,6 +486,26 @@
    "z": 333.1,
    "s": -137.9,
    "t": 17.9,
+   "note": "lane line ends mid-block",
+   "block": "A",
+   "status": "open"
+  },
+  {
+   "check": "L2",
+   "x": -933.4,
+   "z": 216.5,
+   "s": -7.2,
+   "t": 1.2,
+   "note": "lane line ends mid-block",
+   "block": "A",
+   "status": "open"
+  },
+  {
+   "check": "L2",
+   "x": -941.0,
+   "z": 201.3,
+   "s": 9.6,
+   "t": -0.7,
    "note": "lane line ends mid-block",
    "block": "A",
    "status": "open"
@@ -658,16 +672,6 @@
   },
   {
    "check": "O1",
-   "x": -973.6,
-   "z": 125.7,
-   "s": 91.8,
-   "t": -4.8,
-   "note": "parked_car/car 0.4 m from a lane's edge",
-   "block": "B",
-   "status": "open"
-  },
-  {
-   "check": "O1",
    "x": -977.6,
    "z": 114.8,
    "s": 103.5,
@@ -718,16 +722,6 @@
   },
   {
    "check": "O1",
-   "x": -993.3,
-   "z": 72.2,
-   "s": 148.9,
-   "t": -4.6,
-   "note": "parked_car/car 0.4 m from a lane's edge",
-   "block": "B",
-   "status": "open"
-  },
-  {
-   "check": "O1",
    "x": -995.7,
    "z": 65.8,
    "s": 155.7,
@@ -768,10 +762,10 @@
   },
   {
    "check": "L2",
-   "x": -1008.7,
-   "z": 15.7,
-   "s": 207.3,
-   "t": 0.7,
+   "x": -991.1,
+   "z": 6.0,
+   "s": 210.1,
+   "t": 20.6,
    "note": "lane line ends mid-block",
    "block": "C",
    "status": "open"
@@ -842,7 +836,7 @@
    "z": -102.7,
    "s": 328.4,
    "t": 14.4,
-   "note": "barrier/fence 0.7 m from a lane's edge",
+   "note": "barrier/fence 0.5 m from a lane's edge",
    "block": "C",
    "status": "open"
   }
@@ -1049,26 +1043,6 @@
    "status": "open"
   },
   {
-   "id": "parked_car:car:-994:74",
-   "cls": "parked_car",
-   "kind": "car",
-   "gap": 0.4,
-   "len": 12.0,
-   "angle": 90,
-   "s": 149,
-   "t": -5,
-   "x": -993.3,
-   "z": 72.2,
-   "street": "Marszałkowska",
-   "jn": 0,
-   "rule": "B8",
-   "verdict": "KEEP",
-   "why": "parked row; corners SOFTEN with collision v2",
-   "model": "instanced:parked",
-   "style": "",
-   "status": "open"
-  },
-  {
    "id": "parked_car:car:-996:68",
    "cls": "parked_car",
    "kind": "car",
@@ -1092,7 +1066,7 @@
    "id": "shelter:shelter:-998:-24",
    "cls": "shelter",
    "kind": "shelter",
-   "gap": 2.81,
+   "gap": 1.47,
    "len": 10.0,
    "angle": 90,
    "s": 239,
@@ -1112,7 +1086,7 @@
    "id": "shelter:shelter:-1036:-92",
    "cls": "shelter",
    "kind": "shelter",
-   "gap": 1.66,
+   "gap": 1.44,
    "len": 10.0,
    "angle": 90,
    "s": 321,
@@ -1126,46 +1100,6 @@
    "why": "real tram/bus shelter; soften its corner with collision v2",
    "model": "instanced:shelter",
    "style": "",
-   "status": "open"
-  },
-  {
-   "id": "parked_car:car:-974:128",
-   "cls": "parked_car",
-   "kind": "car",
-   "gap": 0.37,
-   "len": 12.0,
-   "angle": 90,
-   "s": 92,
-   "t": -5,
-   "x": -973.6,
-   "z": 125.7,
-   "street": "Marszałkowska",
-   "jn": 1,
-   "rule": "B7",
-   "verdict": "REMOVE",
-   "why": "parked within 15 m of a junction",
-   "model": "instanced:parked",
-   "style": "",
-   "status": "open"
-  },
-  {
-   "id": "barrier:wall:-814:414",
-   "cls": "barrier",
-   "kind": "wall",
-   "gap": 2.39,
-   "len": 24.2,
-   "angle": 72,
-   "s": -234,
-   "t": 40,
-   "x": -817.4,
-   "z": 415.7,
-   "street": "Marszałkowska",
-   "jn": 1,
-   "rule": "B5",
-   "verdict": "REPLACE",
-   "why": "wall/fence round a stair or metro entrance: balustrade",
-   "model": "barrier:balustrade_rail",
-   "style": "balustrade_rail",
    "status": "open"
   },
   {
@@ -1352,7 +1286,7 @@
    "id": "barrier:fence:-1024:-64",
    "cls": "barrier",
    "kind": "fence",
-   "gap": 0.71,
+   "gap": 0.48,
    "len": 83.0,
    "angle": 0,
    "s": 328,

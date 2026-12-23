@@ -32,7 +32,7 @@ the source packs Claude reviewed.
 | Drawn zebra before Świętokrzyska, `paths[7497]` | 1 |
 
 The Centrum tram boarding assembly at `platforms[169]` and the bus boarding assembly at
-`markings[12824]` each have a flag in their existing shelter mesh. The First Scene stop retains
+the stop kerb at (-994, -11) each have a flag in their existing shelter mesh. The First Scene stop retains
 its flag at `platforms[83]`, alongside its shelters, ticket machine, park lamps, MSI assemblies and
 Pasaż masts. StreetDetails supplies a stop post at another bus assembly. The D-6 boards occupy
 three support sectors and pour into each sector's no-shadow dressing.

@@ -691,6 +691,10 @@ def main(src, trees_src, dst, extras_src=None, more_src=None, corner_rules=None)
     # 3 m off the wall, a natural shore and a footway in between (map_builder SUNKEN `quay_water_*`).
     import quay_water
     print("quay_water: " + quay_water.apply(out))
+    # The road's layers made to agree, last of the road passes (F 2026-12-23): tram beds and grass off
+    # the asphalt, the white line along kerbs a dark gutter, lane lines ended before a jog, wheel tracks.
+    import road_layers
+    print("road_layers: " + road_layers.apply(out))
     # Exact bays from the street survey replace generated parking after the generic thinning pass.
     # The object and lane checks still audit the final positions.
     authored = object_fixes.apply_point_fixes(out)

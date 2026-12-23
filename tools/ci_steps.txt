@@ -274,6 +274,7 @@ rideplay             quick
 rides                quick
 rivals               quick
 roadarrow            quick
+roadlayers           quick
 roadlife             quick
 roadprofiles         smoke
 roads                roads

@@ -5503,6 +5503,15 @@ System Trace: the iPhone 11 at ×2 holds 60 at its lowest GPU clock, Loop G1 abo
 
 ## Map data
 
+**Road layers made to agree (2026-12-23, F: "why is this road spoiled").** `tools/road_layers.py`, the
+last of the road post-passes (after quay_water), fits the layers that separate passes had moved apart:
+566 tram bed and grass cross-sections back to their kerb, 303.7 km of white line along kerbs turned
+into `gutter` strips (4487; edge lines 5605 -> 1618), 47 lane lines ended before a sideways jog, 8 kerb
+tails gone, 372 km of painted lanes given `track` strips (5526). Markings 13338 -> 19396. The game lays
+`track` and `gutter` as strips of the road's asphalt (map_builder.gd L_TRACK, L_GUTTER) that
+ground.gdshader darkens: same mesh and material, no draw call. road_smooth's ratchets went down with
+it (line jogs 28 -> 26, edge lines across kerbs 413 -> 89).
+
 **Marszałkowska street furniture pilot (2026-12-21).** The furniture post-pass writes 44 lamp
 supports and six verified D-6 signs into `centrum.json`. The flat arrays hold 308 furniture values,
 264 head values, 72 suppression values, 42 sign values and one payload. The citywide light bake
