@@ -1684,14 +1684,20 @@ func _pin(e: Dictionary) -> void:
 
 ## The QUESTS screen looked at a NEW item: no longer new here (main.gd forgets it in the save).
 func _on_seen(id: String) -> void:
+	var marked := false  # an invite's mark (counted), not only the story's next chapter
 	for s: Dictionary in book.get("stories", []):
-		if "story_" + str(s["id"]) == id:
+		if str(s["id"]) == QuestBook.line_id(id) and bool(s.get("new", false)):
 			s["new"] = false
+			marked = true
+	var chairs: Dictionary = book.get("chairs", {})
+	if id == "job_chairs" and bool(chairs.get("new", false)):
+		chairs["new"] = false
+		marked = true
 	for t: Dictionary in tabs:  # in place: the screen's order and pick stay
 		for it: Dictionary in t["items"]:
 			if str(it["id"]) == id and bool(it["new"]):
 				it["new"] = false
-				t["new"] = maxi(0, int(t["new"]) - 1)
+				t["new"] = maxi(0, int(t["new"]) - (1 if marked else 0))
 	var n := QuestBook.new_count(book)
 	_badge.text = str(n)
 	if _badge.visible != (n > 0):

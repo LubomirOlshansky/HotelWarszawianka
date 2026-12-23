@@ -4836,7 +4836,7 @@ func _wire_full_map() -> void:
 	hud.full_map.my_car.connect(_open_my_car)  # G2: MOJE AUTO
 	hud.full_map.my_car_block = func() -> Array: return ["Najpierw dokończ wyścig", "Finish the drag first"] if meet != null and meet.tuned() else []
 	hud.full_map.seen.connect(func(id: String) -> void:
-		if wallet != null and wallet.intro.erase(QuestBook.NEW_KEY + id.trim_prefix("story_")):
+		if wallet != null and wallet.intro.erase(QuestBook.NEW_KEY + QuestBook.line_id(id)):
 			wallet.save())  # a questline that invited the player was looked at in QUESTS
 	hud.full_map.can_teleport = _teleport_refusal
 
