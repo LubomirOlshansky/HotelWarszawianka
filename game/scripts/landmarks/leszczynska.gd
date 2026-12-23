@@ -683,8 +683,10 @@ func _l4_roof() -> void:
 
 # --- the garden lane between the two houses ---
 
-## Clipped trees, hedges, flower beds and planters round the lane, the long planted box over the
-## garage and the gate on Leszczyńska, from the aerial photo and Street View (June 2026).
+## Clipped trees, hedges, flower beds and planters round the lane, the long planted box over the garage and
+## the gate on Leszczyńska, from the aerial photo and Street View (June 2026). All of it is solid to the
+## car, so nothing stands within 2.9 m of the lane's middle line (centrum.json's living_street): at 2 m a
+## car wedged between a tree and a bed (play test, 2026-12-23).
 const LZ_SETT := Color("#a9a49a")
 const LZ_SLAB := Color("#c6c0b3")
 const LZ_MULCH := Color("#5a4636")
@@ -695,11 +697,11 @@ const LZ_LANE: Array[Vector2] = [Vector2(227.6, -799.2), Vector2(222.8, -804.0),
 const LZ_BEDS := [
 	[Vector2(234.6, -811.4), Vector2(229.4, -808.8), Vector2(226.0, -812.6), Vector2(224.0, -818.6), Vector2(226.6, -819.8)],
 	[Vector2(221.6, -808.2), Vector2(224.6, -809.6), Vector2(221.4, -814.6), Vector2(219.0, -812.2)],
-	[Vector2(214.8, -806.6), Vector2(217.2, -805.6), Vector2(208.0, -817.4), Vector2(206.0, -815.8)],
+	[Vector2(213.8, -805.8), Vector2(216.2, -804.8), Vector2(207.0, -816.6), Vector2(205.0, -815.0)],
 ]
 ## Round clipped trees on short stems: [x, z, crown radius].
-const LZ_BALLS := [[222.4, -813.8, 1.3], [215.6, -813.4, 1.35], [217.8, -811.0, 1.3], [225.2, -810.6, 1.3], [231.4, -813.4, 1.3],
-		[220.2, -806.4, 1.35], [238.6, -817.0, 1.5], [247.6, -822.0, 1.5]]
+const LZ_BALLS := [[222.4, -813.8, 1.3], [223.6, -807.0, 1.35], [219.5, -812.4, 1.3], [225.2, -810.6, 1.3], [231.4, -813.4, 1.3],
+		[225.8, -804.0, 1.35], [238.6, -817.0, 1.5], [247.6, -822.0, 1.5]]
 
 
 func _lz_garden() -> void:
@@ -731,22 +733,22 @@ func _lz_garden() -> void:
 			[196.0, -797.0, 206.0, -802.2, 2], [201.6, -846.0, 196.4, -852.2, 1], [181.4, -872.0, 175.4, -880.2, 0], [174.4, -881.6, 163.0, -896.4, 3]]:
 		_lz_hedge(Vector2(run[0], run[1]), Vector2(run[2], run[3]), 0.9, 1.15, run[4])
 	# Stone planters with small spruces along the pavement of Leszczyńska.
-	for at: Vector2 in [Vector2(228.4, -797.8), Vector2(214.8, -796.6), Vector2(236.4, -808.8), Vector2(233.4, -806.6), Vector2(241.6, -812.4)]:
+	for at: Vector2 in [Vector2(230.0, -798.8), Vector2(214.8, -796.6), Vector2(236.4, -808.8), Vector2(233.4, -806.6), Vector2(241.6, -812.4)]:
 		var y: float = map.terrain_height(at.x, at.y)
 		_prism(_circle(at, 0.55, 8), y - 0.1, y + 0.6, Color("#77746e"), LZ_MULCH, M_STONE, M_STONE)
 		_collide_low(_circle(at, 0.55, 6), 2.0)
 		_pyramid(_circle(at, 0.62, 6), y + 0.55, y + 2.1, LZ_GREENS[0])
 	# Dark clipped barberry blocks on the pavement.
-	for run: Array in [[229.6, -806.0, 233.0, -807.8], [217.2, -799.4, 221.0, -801.2], [213.4, -797.0, 216.0, -798.4]]:
+	for run: Array in [[229.6, -806.0, 233.0, -807.8], [213.4, -797.0, 216.0, -798.4]]:
 		_lz_hedge(Vector2(run[0], run[1]), Vector2(run[2], run[3]), 1.5, 0.8, 0)
 	# Garden seats and a table on the patio by the trees; two lanterns on the lane.
-	for at: Vector2 in [Vector2(213.6, -809.8), Vector2(203.2, -831.6)]:
+	for at: Vector2 in [Vector2(203.6, -831.9)]:
 		var y: float = map.terrain_height(at.x, at.y)
 		_prism(_square(at, 0.75), y, y + 0.72, Color("#8d8880"), Color("#a9a49b"), M_STONE, M_STONE)
 		_collide_low(_square(at, 1.5), 0.8)
 		for d: Vector2 in [Vector2(1.4, 0.2), Vector2(-1.4, -0.2), Vector2(0.1, 1.4)]:
 			_prism(_square(at + d, 0.42), y, y + 0.45, Color("#8d8880"), Color("#d8cfbd"), M_STONE, M_STONE)
-	for at: Vector2 in [Vector2(218.6, -810.0), Vector2(203.6, -828.8), Vector2(188.0, -850.6)]:
+	for at: Vector2 in [Vector2(220.6, -810.6), Vector2(205.2, -830.0), Vector2(188.0, -850.6)]:
 		var y: float = map.terrain_height(at.x, at.y)
 		_collide_low(_square(at, 0.12), 3.7)
 		_prism(_square(at, 0.09), y - 0.2, y + 3.4, Color("#26282b"), LZ_CLEAR, M_STONE, M_STONE)
