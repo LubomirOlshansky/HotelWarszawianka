@@ -97,7 +97,7 @@ const BUDGET := {
 		"centrum_informatyczne_uw": 1320,
 		"ethos": 3000,
 		"nautilus": 2500,
-		"nbp_centrala": 3000,
+		"nbp_centrala": 6200,  # 2026-12-22 exception, docs/landmarks/specs/nbp_centrala.md section 7
 		"min_aktywow": 3000,
 		"min_funduszy": 4400,
 		"cyfryzacja": 3000,  # Row 45, spec min_cyfryzacji: signed shell, facades and night kit.
@@ -1642,8 +1642,7 @@ func _check_zones(marks, data: Dictionary) -> void:
 			problems.append("row 71: fallback shell would stay at %s" % at)
 	if _host_at(marks, Vector2(-776.15, -186.07), {}).get("key") != "hotel_warszawa":
 		problems.append("tvp_powstancow: the Prudential no longer owns its run")
-	for at: Vector2 in [Vector2(-826.43, -151.53), Vector2(-791.13, -7.76),
-			Vector2(-746.24, 13.57), Vector2(-724.83, 56.71)]:
+	for at: Vector2 in [Vector2(-791.13, -7.76), Vector2(-746.24, 13.57), Vector2(-724.83, 56.71)]:
 		if marks.replaces(at):
 			problems.append("row 71: neighbouring LoD2 run would be dropped at %s" % at)
 	if marks.sites.any(func(s: Dictionary) -> bool: return s["key"] in ["pf_b6843", "pf_b361", "blk_263930393"]):
@@ -2049,7 +2048,7 @@ func _check_zones(marks, data: Dictionary) -> void:
 	}
 	var row207_neighbours := {
 		"astoria": [Vector2(-724.83, 56.71), Vector2(-678.08, 122.88), Vector2(-653.17, 114.66)],
-		"centrum_jasna": [Vector2(-826.43, -151.53), Vector2(-882.25, -111.92)],
+		"centrum_jasna": [Vector2(-882.25, -111.92)],
 		"hotel_mazowiecki": [Vector2(-734.66, -419.75), Vector2(-687.13, -394.98), Vector2(-727, -352)],
 	}
 	for key: String in row207_replacements:
@@ -2468,10 +2467,22 @@ func _check_zones(marks, data: Dictionary) -> void:
 					or _host_at(marks, at, {}).get("key") != key:
 				problems.append("%s: the mapped shell or LoD2 run survives at %s" % [key, at])
 	for at: Vector2 in [Vector2(-2811.63, -1920.58), Vector2(-2699.67, -1915.51),
-			Vector2(-958.13, -274.52), Vector2(-900.17, -234.05), Vector2(-924.96, -291.96),
-			Vector2(-913.25, -296.65), Vector2(-928.33, -226.96), Vector2(-255.33, 1033.56)]:
+			Vector2(-255.33, 1033.56)]:
 		if marks.replaces(at):
 			problems.append("row 235: the neighbouring city shell at %s would be dropped" % at)
+	# The runs beside Centrum Jasna, the TVP studio and row 235 that were neighbours to keep until the
+	# street set of Plac Powstańców modelled their houses (2026-12-23): each belongs to its own house.
+	var jasna_front_runs := {
+		"sf_powstancow_11882": [Vector2(-826.43, -151.53)],
+		"sf_powstancow_3199": [Vector2(-958.13, -274.52)],
+		"sf_powstancow_3205": [Vector2(-900.17, -234.05)],
+		"sf_powstancow_3212": [Vector2(-924.96, -291.96), Vector2(-913.25, -296.65)],
+		"sf_powstancow_4650": [Vector2(-928.33, -226.96)],
+	}
+	for key: String in jasna_front_runs:
+		for at: Vector2 in jasna_front_runs[key]:
+			if not marks.replaces(at) or _host_at(marks, at, {}).get("key") != key:
+				problems.append("%s: the run at %s is not replaced by its own house" % [key, at])
 	var krucza_north := Vector2(-307.18, 968.08)
 	var kept_north: bool = marks.sites.any(func(s: Dictionary) -> bool:
 		return (s["key"] == "blk_30861531" and s.has("block")
