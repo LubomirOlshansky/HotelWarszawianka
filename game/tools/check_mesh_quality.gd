@@ -607,7 +607,7 @@ const BUDGET := {
 	"powisle": 8732,   # 7276 measured with the platform bank retaining edge +20 %
 	"kruczk_towers": 6600,   # the viaduct's gate over Kruczkowskiego: 4 white houses with ball parapets, arched kit windows, the café terrace, bollards (2026-12-11, 6072; one surface, no new draw call)
 	"nordic_park": 3000,
-	"powisle_towers": 1900,   # the viaduct's Powiśle gate towers, arcade, wing and kiosk (2026-11-13, 1608)
+	"powisle_towers": 8000,   # the viaduct's Powiśle gate towers, arcade, open gallery, end pavilion and kiosk (2026-12-22, spec powisle_towers.md, 7963)
 	"barka_wieczor": 1820,
 	"barka_biala": 1400,
 	# "barka_marina": 2240: BARGE_GONE since 2026-12-11 (not in F's 2026 aerial); its budget comes back with it.
@@ -856,6 +856,8 @@ func _initialize() -> void:
 		var one := MeshProbe.Recorder.new()
 		var nf: int = marks.kit_flights.size()
 		marks.build(one, Rect2(), only)
+		if LIGHT_LISTS.has(only):
+			_judge_lights(only, marks.site_lights, one)
 		_check_profile(only, one)
 		_check_mapped_roof(marks, only, one)
 		var one_found := _probe.examine(only, one)
@@ -880,6 +882,8 @@ func _initialize() -> void:
 		var rec := MeshProbe.Recorder.new()
 		var nf: int = marks.kit_flights.size()
 		marks.build(rec, Rect2(), key)
+		if LIGHT_LISTS.has(key):
+			_judge_lights(key, marks.site_lights, rec)
 		_judge_flights(key, marks.kit_flights.slice(nf))
 		_check_profile(key, rec)
 		_check_mapped_roof(marks, key, rec)
@@ -973,6 +977,47 @@ func _initialize() -> void:
 		for p in problems:
 			print("  " + p)
 		quit(1)
+
+
+## Sites that list their lights one by one (facade_kit.gd `site_lights`), with what each list must
+## hold: a light of every one of these stems, or a reel that plays the list has a dark hole.
+const LIGHT_LISTS := {
+	"powisle_towers": ["N/belfry/N", "N/belfry/E", "N/belfry/S", "N/belfry/W", "S/belfry/N", "S/belfry/E", "S/belfry/S", "S/belfry/W",
+			"N/portal/S", "N/portal/W", "S/portal/N", "N/flood/S", "S/flood/N", "N/lantern/SW", "N/lantern/SE", "S/lantern/NW", "S/lantern/NE",
+			"arcade/window/N", "arcade/lunette/W", "gallery/pendant/in"],
+}
+
+
+## A site's light list: ids once each, every light inside the built site, facing a plan direction,
+## with a size, no two in one place, and every stem of LIGHT_LISTS there.
+func _judge_lights(key: String, lights: Array[Dictionary], rec: MeshProbe.Recorder) -> void:
+	var lo := Vector3.INF
+	var hi := -Vector3.INF
+	for p: Vector3 in rec.pos:
+		lo = lo.min(p)
+		hi = hi.max(p)
+	var box := AABB(lo, hi - lo).grow(0.2)
+	var seen := {}
+	var spots := {}
+	var bad: Array[String] = []
+	for l: Dictionary in lights:
+		var id: String = l["id"]
+		if not id.begins_with(key + "/"):
+			continue
+		var at: Vector3 = l["at"]
+		var spot := "%s %s" % [at.snappedf(0.05), (l["out"] as Vector3).snappedf(0.1)]
+		if seen.has(id) or spots.has(spot):
+			bad.append(id + " twice")
+		if not box.has_point(at) or float(l["w"]) < 0.1 or float(l["h"]) < 0.1 or absf((l["out"] as Vector3).length() - 1.0) > 0.01:
+			bad.append(id + " misplaced")
+		seen[id] = true
+		spots[spot] = true
+	for stem: String in LIGHT_LISTS[key]:
+		if not seen.has("%s/%s/0" % [key, stem]):
+			bad.append(stem + " missing")
+	print("check_mesh_quality: %s lists %d lights" % [key, seen.size()])
+	if not bad.is_empty():
+		problems.append("%s: lights %s" % [key, ", ".join(bad)])
 
 
 func _judge(key: String, f: Dictionary) -> void:
