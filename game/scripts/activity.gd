@@ -354,6 +354,7 @@ func install(ctx: GameCtx) -> bool:
 	wallet = ctx.wallet
 	map = ctx.map
 	clock_node = ctx.tod
+	_scene_up = ctx.scene_up
 	return true
 
 
@@ -1062,6 +1063,34 @@ func start() -> void:
 	_begin()
 	if hold_story:
 		wallet.release_save()
+
+
+# --- the pixel scenes ----------------------------------------------------------------------------
+
+## GameCtx.scene_up, and the scenes on the screen now.
+var _scene_up: Callable
+var pixel_scenes: PixelScene
+
+
+## Plays pixel-art scenes (pixel_scene.gd) full screen, the game still under them, then calls `then`; a tap
+## skips them. `then` comes at once when there is nothing to show them to or on: the autopilot, a run
+## played again, a check without a screen, a picture that is missing.
+func play_scenes(ids: Array[String], then: Callable) -> void:
+	var there := PixelScene.ready_of(ids)
+	if there.is_empty() or autopilot or replay_run or not _scene_up.is_valid() or pixel_scenes != null:
+		then.call()
+		return
+	var hud_was: bool = hud.visible
+	hud.visible = false
+	_scene_up.call(true)
+	pixel_scenes = PixelScene.new(there, dialogue)
+	pixel_scenes.finished.connect(func() -> void:
+		pixel_scenes = null
+		hud.visible = hud_was
+		_scene_up.call(false)
+		then.call())
+	add_child(pixel_scenes)
+	_log("scenes: %s" % ", ".join(there))
 
 
 # --- the cards (TD-16) ---------------------------------------------------------------------------

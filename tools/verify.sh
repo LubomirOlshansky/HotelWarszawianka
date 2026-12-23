@@ -2243,6 +2243,9 @@ for s in $want; do
 		# Dead electric cars: the TESŁO, the lines, the sling, the chargers on the real graph.
 		# The shared rope under the helicopter, and the flying cow that hangs on it.
 		sling) check sling '^check_sling:' --script res://tools/check_sling.gd ;;
+		# The quests' pixel-art scenes (pixel_scene.gd): the pictures unpack, the words are there in both languages, the
+		# game waits under them and comes back, a tap skips, a pedal held into one lets go.
+		pixelscenes) check pixelscenes '^check_pixel_scenes:' --script res://tools/check_pixel_scenes.gd -- --nosave ;;
 		cowlift) check cowlift '^check_cow_lift:' --script res://tools/check_cow_lift.gd -- --nosave ;;
 		strikerlift) check strikerlift '^check_striker_lift:' --script res://tools/check_striker_lift.gd -- --nosave ;;
 		evtow) check evtow '^check_ev_tow:' --script res://tools/check_ev_tow.gd ;;

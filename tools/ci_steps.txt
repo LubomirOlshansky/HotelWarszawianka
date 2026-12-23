@@ -229,6 +229,7 @@ pause-run            smoke
 phonebench           quick
 phonehub             quick
 photofronts          quick
+pixelscenes          quick
 places               quick
 placescripts         quick
 placzamkowy          quick

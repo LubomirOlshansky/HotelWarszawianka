@@ -37,7 +37,7 @@ has the first one: Sylwia of KROWA 2.0, an inspector, milk, cream and butter, a 
    2026-12-23): a friend's side mission, not a story chapter, in the HELIKOPTER group of QUESTS (`HELI_LINES`),
    between ZLECENIA and WYŚCIGI, where every mission flown with a load stands. The group comes with the first one open.
 2. **The ask.** Everything for his video "Krowa na dachu" is set up on a roof except the star: Mućka is on the
-   Poniatówka beach. She has the day off.
+   Poniatówka beach. She has the day off. Two pixel scenes tell it (`play_scenes`: `cow_roof`, `cow_beach`; a tap skips them).
 3. **Pickup.** The helicopter takes off, the ring is on the open sand (1204, -322), Mućka lies on a towel with
    sunglasses. The tow's own hook rule: low and slow over her for 0.8 s.
 4. **The flight**, 2.8 km over the river and the centre, about 2 minutes. She hangs in a padded harness, legs
@@ -45,7 +45,8 @@ has the first one: Sylwia of KROWA 2.0, an inspector, milk, cream and butter, a 
    She says a short line at the lift, over the river, over the centre and on a wild swing; no other talk (F: too much text). She is never hurt or scared.
 5. **Set-down** on the roof of Chałubińskiego 8 (-1358, 857), 140 m up: flat and bare for 28 m across, nothing taller
    within 125 m, the Palace behind it. The helicopter's own auto-lift takes it over the roof with the load. The crew
-   (`clip_crew.gd`: Pyza, Vika with the camera, the set) waves; the view comes in; for 3.5 s they film, then the card.
+   (`clip_crew.gd`: Pyza, Vika with the camera, the set) waves; the view comes in; for 2.5 s
+   they film, the finished video plays (`cow_clip`), then the card.
 6. **Result.** Chilled 320 zł, dizzy 270, wild 220, +60 under 140 s, 30 respect. Three stars = gold.
    Nothing new is saved (the later hard version can add it).
 

@@ -12,7 +12,8 @@ extends "res://scripts/activity.gd"
 ##     chilled best. Nothing fails: ✕ sends her back to the beach by water tram.
 ## Result: stars for arriving, for a chilled cow and for under QUICK s; all three are GOLD.
 ## Flags (dev_flags.gd): --cow=call (Pyza rings), --cow=fly (taken, over the beach), --cow=carry (hooked
-## on), --cow=roof (over the roof), --cow=0; --cow-log.
+## on), --cow=roof (over the roof), --cow=film (its pixel
+## scenes one after the other), --cow=0; --cow-log.
 ## Cost: idle, the kit's call clock; on a run Mućka's 8 draw calls, the rope, the towel, one beacon and the crew's 5 (6 with her chain).
 
 const Cow := preload("res://scripts/cow.gd")
@@ -59,12 +60,12 @@ const WILD_AT := 25.0
 const LOOK_DOWN := 15.0
 const LOOK_NEAR := 60.0
 ## Over the roof the view comes in this close (a share of the player's), looking this high over the roof, and closer
-## for the SHOW s the crew films her before the card: it would hide the star.
+## for the SHOW s the crew films her before the video plays (pixel_scenes.json `cow_clip`) and the card comes.
 const ROOF_NEAR := 0.5
 const ROOF_UP := 17.0
 const SHOW_NEAR := 0.32
 const SHOW_UP := 11.0
-const SHOW := 3.5
+const SHOW := 2.5
 ## Under the card the view looks this high, so she stands below it.
 const CARD_UP := 25.0
 ## She speaks this long after the lift; within QUIET_R of the roof nobody chats over the hints.
@@ -143,7 +144,7 @@ func setup(world: Node3D) -> void:
 
 ## The test starts, a second into the drive.
 func joined(ctx: GameCtx) -> void:
-	if _flag in ["call", "fly", "carry", "roof"]:
+	if _flag in ["call", "fly", "carry", "roof", "film"]:
 		var focus_at: Callable = ctx.focus_at
 		get_tree().create_timer(1.0).timeout.connect(func() -> void: _test_start(focus_at))
 
@@ -151,6 +152,9 @@ func joined(ctx: GameCtx) -> void:
 func _test_start(focus_at: Callable) -> void:
 	if _flag == "call":
 		super.ring()
+		return
+	if _flag == "film":
+		play_scenes(["cow_roof", "cow_beach", "cow_clip"], func() -> void: _log("the film is over"))
 		return
 	start()
 	var at := _cow_at + Vector3(0, Sling.ROPE + Cow.TALL - 0.5, 0)
@@ -279,6 +283,16 @@ func _begin() -> void:
 	_beacon.pattern = Beacon.Pattern.DASHED
 	_beacon.recolour(PICK_COLOUR)
 	set_target(BEACH, false, Vector3.INF, Sling.HOOK_R)
+	if _flag in ["fly", "carry", "roof"]:
+		_off()
+	else:
+		play_scenes(["cow_roof", "cow_beach"], _off)
+
+
+## Off to the beach, once the scenes have told why.
+func _off() -> void:
+	if phase != Phase.RUN or stage != Stage.FLY:
+		return
 	if not bool(vehicle.call()[2]) and take_off.is_valid():
 		take_off.call()
 	_log("to the beach")
@@ -305,7 +319,8 @@ func _tick(dt: float) -> void:
 		if stage == Stage.SHOW and phase == Phase.RUN:
 			_show_t += dt
 			if _show_t >= SHOW:
-				_card()
+				_show_t = -INF  # once: the video plays, then the card
+				play_scenes(["cow_clip"], _card)
 	var show := ClipCrew.Show.RAP
 	if stage in [Stage.FLY, Stage.CARRY]:
 		show = ClipCrew.Show.WAVE if stage == Stage.CARRY and _flat(_cow_at, roof_at) < WAVE_R else ClipCrew.Show.WAIT

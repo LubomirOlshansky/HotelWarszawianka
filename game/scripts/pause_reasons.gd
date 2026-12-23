@@ -18,8 +18,9 @@ const GARAGE := &"garage"      ## the garage card
 const PHONE := &"phone"        ## the phone (phone_hub.gd)
 const MENU := &"menu"          ## the pause screen (pause_menu.gd, screens v3)
 const TITLE := &"title"        ## the title waits for the tap: the world stands still until it
+const SCENE := &"scene"        ## a pixel-art scene of a quest (pixel_scene.gd; GameCtx.scene_up)
 
-## The map paper covers every hub tab. The garage's opaque full-screen car stage has
+## The map paper covers every hub tab, a quest's pixel scene the whole screen. The garage's opaque full-screen car stage has
 ## its own viewport. Pause, phone and settings scrims show the city, and the title and
 ## load deliberately warm its pipelines. Pixel games can cover it without pausing.
 signal city_drawn_changed(on: bool)
@@ -79,7 +80,7 @@ func set_pixel_cover(covered: bool) -> void:
 
 
 func _update_cover() -> void:
-	var covered := _pixel_cover or held(MAP) or held(GARAGE)
+	var covered := _pixel_cover or held(MAP) or held(GARAGE) or held(SCENE)
 	if covered != _covered:
 		_covered = covered
 		city_drawn_changed.emit(not covered)
