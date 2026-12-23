@@ -2278,6 +2278,12 @@ func _barge_gangway(u: float, s: float, hv: float, deck: float) -> void:
 	var p1 := Vector3(a1.x, deck + 0.05, a1.y)
 	var q0 := Vector3(b0.x, bank, b0.y)
 	var q1 := Vector3(b1.x, bank, b1.y)
+	# Solid from below and from the side: where the bank is low a car drove through the ramp (check_colliders.gd kind T).
+	if map.has_method("_solid"):
+		for e: Array in [[p0, q0], [p1, q1], [q0, q1]]:
+			var lo0 := Vector3(e[0].x, deck - 3.0, e[0].z)
+			var lo1 := Vector3(e[1].x, deck - 3.0, e[1].z)
+			map._solid(&"landmark", [lo0, lo1, e[1], lo0, e[1], e[0]], _r2)
 	var up := (q0 - p0).cross(p1 - p0).normalized()
 	if up.y < 0.0:
 		up = -up
@@ -3384,7 +3390,7 @@ const BULWAR_DECKS := [
 	[-315.1, -1596.7, -0.579, -0.815], [28.2, -1237.2, -0.772, -0.635],
 	[84.1, -1191.1, -0.762, -0.647], [127.1, -1154.6, -0.762, -0.647], [206.9, -1086.5, -0.749, -0.662],
 	[283.7, -1018.6, -0.742, -0.671], [339.4, -968.2, -0.742, -0.671], [388.0, -921.8, -0.680, -0.733],
-	[640.1, -645.1, -0.621, -0.784], [696.9, -572.0, -0.593, -0.805], [761.4, -483.3, -0.582, -0.814],
+	# None between the bridge and x 795: the rebuilt bank there (site `bulwar_syrenka`) has its own steps, rows and deck.
 	[808.8, -416.6, -0.575, -0.818], [840.4, -369.3, -0.583, -0.812], [880.5, -308.8, -0.573, -0.819],
 ]
 const BULWAR_DECK_HU := 5.0    # a strip's half length along the shore
@@ -5807,12 +5813,23 @@ func _build_bulwar_syrenka(_site: Dictionary) -> void:
 		for piece in _schodki_minus((own[key] as Dictionary)["ring"], [rows[1]] as Array[PackedVector2Array]):
 			_schodki_slab(piece, -23.3 if key == "bs_m_terrace" else BS_LOW - 0.3, BS_LOW + BS_LIFT, BS_WALL, BS_FLOOR)
 	_pw_stair(own["bs_m_stair"])
-	_bs_ramp((own["bs_m_ramp"] as Dictionary)["ring"])
+	_bs_ramp(own["bs_m_ramp"])
 	for w in BS_WALLS.size():
 		_bs_wall(BS_WALLS[w], 0.023 * w)
 	# Steps and a foot ramp, too narrow for a car, which could get down them and not back up (play test, 2026-12-23).
 	_bs_bollards(Vector2(599.3, -691.0), Vector2(601.6, -692.9))
 	_bs_bollards(Vector2(641.0, -639.0), Vector2(643.0, -633.6))
+	# The long steps' two ends are raised cheeks, and the terrace stands over the green bank: a car stops at both.
+	for e: Array in [[Vector2(643.44, -633.7), Vector2(652.88, -640.6), -1.0], [Vector2(782.0, -444.0), Vector2(791.45, -450.9), 1.0]]:
+		for off: float in [0.0, PW_CHEEK_OUT]:
+			_bs_face(e[0] + BS_S_U * off * float(e[2]), e[1] + BS_S_U * off * float(e[2]), BS_LOW - 1.0, -16.3, BS_LOW + 0.8)
+	_bs_face(Vector2(638.6, -654.2), Vector2(652.88, -640.6), -24.0, BS_LOW, BS_LOW)
+	_bs_face(Vector2(638.6, -654.2), Vector2(641.5, -656.6), -24.0, BS_LOW, BS_LOW)
+	# The rows' bridge end, over the lower quay there.
+	_bs_face(Vector2(537.67, -768.7), Vector2(544.7, -770.9), -24.0, BS_LOW, -21.5)
+	_bs_face(Vector2(537.67, -768.7) - BS_W_U * PW_CHEEK_OUT, Vector2(544.7, -770.9) - BS_W_U * PW_CHEEK_OUT, -24.0, BS_LOW + 0.1, -21.4)
+	# Nor up the steps' foot from the bank below them (down is open: the last row's lip is lower than the car's floor).
+	_bs_face(Vector2(652.88, -640.6), Vector2(791.45, -450.9), -24.0, BS_LOW + 0.2, BS_LOW + 0.2)
 	_bs_plaza()
 	_bs_stones()
 	_bs_underpass()
@@ -5822,14 +5839,16 @@ func _build_bulwar_syrenka(_site: Dictionary) -> void:
 
 
 ## The ramp's floor: from the terrace up to the plaza, over the sunken ring's slope.
-func _bs_ramp(ring: PackedVector2Array) -> void:
+func _bs_ramp(sk: Dictionary) -> void:
+	var ring: PackedVector2Array = sk["ring"]
 	var n := 8
 	for k in n:
-		var a := ring[0].lerp(ring[3], float(k) / n)
-		var b := ring[1].lerp(ring[2], float(k) / n)
-		var c := ring[1].lerp(ring[2], float(k + 1) / n)
-		var d := ring[0].lerp(ring[3], float(k + 1) / n)
-		_pw_cap_follow(PackedVector2Array([a, b, c, d]), BS_LIFT, BS_FLOOR if k % 2 == 0 else BS_FLOOR.darkened(0.05))
+		var q: Array[Vector3] = []
+		for e: Array in [[0, 3, k], [1, 2, k], [1, 2, k + 1], [0, 3, k + 1]]:
+			var p := ring[e[0]].lerp(ring[e[1]], float(e[2]) / n)
+			# The ramp's own height: the drawn ground beside it is already the terrace's, 3 m lower.
+			q.append(Vector3(p.x, map.sunk_level(sk, p) + BS_LIFT, p.y))
+		_quad(q[0], q[1], q[2], q[3], Vector3.UP, BS_FLOOR if k % 2 == 0 else BS_FLOOR.darkened(0.05))
 
 
 ## A concrete wall along `line` ([x, z, top] points) from under the lower floor up to its coping, 0.34 m thick,
@@ -5869,6 +5888,10 @@ func _bs_wall(line: Array, lift: float) -> void:
 				Vector3(a.x, y0, a.y), Vector3(b.x, yb + 1.0, b.y), Vector3(a.x, ya + 1.0, a.y)], _r2)
 
 
+static func _bs_xz(p: Vector3) -> Vector2:
+	return Vector2(p.x, p.z)
+
+
 ## A row of steel posts from `a` to `b` that people walk through and a car can't.
 func _bs_bollards(a: Vector2, b: Vector2) -> void:
 	var n := maxi(1, ceili(a.distance_to(b) / 1.4))
@@ -5886,6 +5909,23 @@ func _bs_stop(a: Vector2, b: Vector2, h: float) -> void:
 	var b0 := Vector3(b.x, y - 0.5, b.y)
 	var up := Vector3.UP * (h + 0.5)
 	map._solid(&"landmark", [a0, b0, b0 + up, a0, b0 + up, a0 + up], _r2)
+
+
+## Car collision round a drawn thing standing on plan ring `ring`, from y0 to y1 (absolute).
+func _bs_solid(ring: PackedVector2Array, y0: float, y1: float) -> void:
+	for i in ring.size():
+		var a := ring[i]
+		var b := ring[(i + 1) % ring.size()]
+		_bs_face(a, b, y0, y1, y1)
+
+
+## One upright collision face along `a`-`b` from y0 up to ya at `a` and yb at `b`.
+func _bs_face(a: Vector2, b: Vector2, y0: float, ya: float, yb: float) -> void:
+	var a0 := Vector3(a.x, y0, a.y)
+	var b0 := Vector3(b.x, y0, b.y)
+	var a1 := Vector3(a.x, ya, a.y)
+	var b1 := Vector3(b.x, yb, b.y)
+	map._solid(&"landmark", [a0, b0, b1, a0, b1, a1], _r2)
 
 
 ## The plaza's dressing: the masts with their floods and hammocks, the dark U-shaped bench, the slanted light bars
@@ -5910,6 +5950,7 @@ func _bs_plaza() -> void:
 		var a := feet[i] + Vector3.UP * 2.3
 		var b := feet[i + 1] + Vector3.UP * 2.3
 		_beam(a, b, 0.12, BS_MAST, false)
+		_bs_stop(_bs_xz(a), _bs_xz(b), 1.4)
 		# Two hammocks a side: a sagging cloth on its ropes.
 		for t: float in [0.27, 0.68]:
 			var span := 1.7 / a.distance_to(b)
@@ -5929,6 +5970,7 @@ func _bs_plaza() -> void:
 		var o := Vector2(-d.y, d.x)
 		var g: float = map.terrain_height(a.x, a.y)
 		_prism(PackedVector2Array([a - d - o, b + d - o, b + d + o, a - d + o]), g - 0.1, g + 0.5 + i * 0.01, BS_BENCH, BS_BENCH.lightened(0.12))
+		_bs_solid(PackedVector2Array([a - d - o, b + d - o, b + d + o, a - d + o]), g - 0.5, g + 0.5)
 	_bs_stair()
 	var fwd := POWISLE_SYRENKA_FWD
 	var side := Vector2(-fwd.y, fwd.x)
@@ -5950,7 +5992,8 @@ func _bs_stones() -> void:
 		var c := Vector2(664.6, -640.4).lerp(Vector2(796.0, -454.6), t) + BS_S_N * (0.45 * sin(i * 5.1) - 1.7)
 		var r := 0.45 + 0.3 * absf(sin(i * 1.7))
 		var g: float = map.terrain_height(c.x, c.y)
-		_prism(_circle(c, r, 5), g - 0.3, g + 0.22 + 0.25 * r, Color("#a8a294").darkened(0.12 * absf(sin(i * 3.3))), Color("#c4beb0"))
+		_bs_solid(_circle(c, r, 5), g - 0.6, g + 0.2 + 0.22 * r)
+		_prism(_circle(c, r, 5), g - 0.3, g + 0.2 + 0.22 * r, Color("#a8a294").darkened(0.12 * absf(sin(i * 3.3))), Color("#c4beb0"))
 
 
 ## The wide stone stair from the upper level down to the plaza, between the bridge and OSM's narrow flight 556
@@ -5971,6 +6014,11 @@ func _bs_stair() -> void:
 		var w := back * (depth / n)
 		var top := lerpf(y0, y1, float(k + 1) / n)
 		_schodki_slab(PackedVector2Array([p, q, q + w, p + w]), y0 - 0.4, top, SCHODKI_RISER.darkened(0.08), SCHODKI_SEAT)
+	# No car on it: its treads stand over the grid's slope. Posts along the top, its own foot and sides below.
+	_bs_bollards(t0 + back * 0.5, t1 + back * 0.5)
+	_bs_face(b0, b1, y0 - 0.5, y0 + 1.0, y0 + 1.0)
+	_bs_face(b0, t0 + back * 0.5, y0 - 0.5, y0 + 1.0, y1 + 0.9)
+	_bs_face(b1, t1 + back * 0.5, y0 - 0.5, y0 + 1.0, y1 + 0.9)
 
 
 ## Under the bridge: the mural wall at the skate spot's back, neon tubes along its top, concrete ledges, and the
@@ -5997,12 +6045,15 @@ func _bs_underpass() -> void:
 	for l: Array in [[3.0, 5.0, 8.0, 0.35], [6.5, 11.0, 6.0, 0.5], [10.0, 3.5, 5.0, 0.3]]:
 		var c := a + d * float(l[1]) + river * float(l[0])
 		var h: float = map.terrain_height(c.x, c.y)
-		_prism(PackedVector2Array([c, c + d * float(l[2]), c + d * float(l[2]) + river * 0.9, c + river * 0.9]), h - 0.3, h + float(l[3]),
-				BS_WALL, BS_FLOOR)
+		var ledge := PackedVector2Array([c, c + d * float(l[2]), c + d * float(l[2]) + river * 0.9, c + river * 0.9])
+		_prism(ledge, h - 0.3, h + float(l[3]), BS_WALL, BS_FLOOR)
+		_bs_solid(ledge, h - 0.5, h + float(l[3]))
 	for k in 8:
 		var c := a + d * (1.5 + 2.6 * k) + river * 13.0
 		var h: float = map.terrain_height(c.x, c.y)
-		_prism(PackedVector2Array([c, c + d * 1.9, c + d * 1.9 + river * 0.8, c + river * 0.8]), h - 0.2, h + 0.5, SCHODKI_COPING, SCHODKI_COPING.lightened(0.05))
+		var block := PackedVector2Array([c, c + d * 1.9, c + d * 1.9 + river * 0.8, c + river * 0.8])
+		_prism(block, h - 0.2, h + 0.5, SCHODKI_COPING, SCHODKI_COPING.lightened(0.05))
+		_bs_solid(block, h - 0.5, h + 0.5)
 
 
 ## A pointed parasol or tent roof: a square of half size r at y, its peak h higher (its top only: a second,
@@ -6025,6 +6076,7 @@ func _bs_hull(c: Vector2, along: Vector2, hu: float, hv: float, up: float, hull:
 	_a = along
 	_b = Vector2(-along.y, along.x)
 	_lbox(0.0, 0.0, hu, hv, -23.6, -23.1 + up, hull, M_STONE, deck)
+	_bs_solid(_rect(0.0, 0.0, hu, hv), -24.0, -22.2 + up)
 	for sd: float in [-1.0, 1.0]:
 		_lbox(0.0, sd * (hv - 0.08), hu, 0.05, -22.3 + up, -22.2 + up, Color("#e6e6e2"), M_STONE)
 		_lbox(sd * (hu - 0.08), 0.0, 0.05, hv, -22.3 + up, -22.2 + up, Color("#e6e6e2"), M_STONE)
@@ -6036,6 +6088,9 @@ func _bs_gangway(a: Vector2, ya: float, b: Vector2, yb: float) -> void:
 	var q := Vector3(b.x, yb, b.y)
 	var o := Vector3(p.z - q.z, 0.0, q.x - p.x).normalized() * 0.7
 	_beam(p, q, 0.14, BS_RAIL, false)
+	for sd: float in [-1.0, 1.0]:
+		_bs_face(a + _bs_xz(o) * sd, b + _bs_xz(o) * sd, -24.0, ya + 1.0, yb + 1.0)
+	_bs_face(a - _bs_xz(o), a + _bs_xz(o), -24.0, ya + 1.0, ya + 1.0)
 	_quad(p - o + Vector3.UP * 0.12, q - o + Vector3.UP * 0.12, q + o + Vector3.UP * 0.12, p + o + Vector3.UP * 0.12, Vector3.UP, Color("#8d9396"))
 	for sd: float in [-1.0, 1.0]:
 		_beam(p + o * sd + Vector3.UP, q + o * sd + Vector3.UP, 0.07, Color("#d8dad8"), false)
@@ -6071,6 +6126,7 @@ func _bs_boat(c: Vector2, along: Vector2, hu: float, col: Color) -> void:
 	_b = Vector2(-along.y, along.x)
 	var hv := hu * 0.34
 	_prism(_lpoly([[-hu, -hv * 0.8], [hu * 0.45, -hv], [hu, 0.0], [hu * 0.45, hv], [-hu, hv * 0.8]]), -23.5, -22.6, col, Color("#d9d2c2"))
+	_bs_solid(_rect(0.0, 0.0, hu, hv), -24.0, -22.0)
 	_lbox(-hu * 0.2, 0.0, hu * 0.36, hv * 0.62, -22.6, -21.9, Color("#e8e8e4"), M_STONE)
 
 
@@ -6085,6 +6141,12 @@ func _build_bulwar_syrenka_bary(site: Dictionary) -> void:
 		for q in poly:
 			g = maxf(g, map.terrain_height(q.x, q.y))
 		_schodki_slab(poly, g - 0.8, g + 0.2, BS_TIMBER.darkened(0.25), BS_TIMBER)
+		# The lawn falls away under a deck: its high edges stop a car, its low ones are a kerb to ride over.
+		for i in poly.size():
+			var p := poly[i]
+			var q := poly[(i + 1) % poly.size()]
+			if minf(map.terrain_height(p.x, p.y), map.terrain_height(q.x, q.y)) < g - 0.12:
+				_bs_face(p, q, g - 0.8, g + 0.2, g + 0.2)
 	var zone: Array = site["zone"]
 	for i in zone.size():
 		var f := _barge_frame(zone[i])
@@ -6124,6 +6186,7 @@ func _build_bulwar_syrenka_bary(site: Dictionary) -> void:
 		for sd: float in [-1.0, 1.0]:
 			_lbox(0.0, sd * 0.72, 0.75, 0.16, g, g + 0.42, BS_TIMBER.darkened(0.1), M_STONE)
 		_lbox(0.0, 0.0, 0.04, 0.04, g, g + 2.6, Color("#e8e6df"), M_STONE)
+		_bs_solid(_rect(0.0, 0.0, 0.75, 0.88), g - 0.7, g + 0.75)
 		_bs_tent(t, BS_S_U, 1.5, g + 2.2, 0.7, BS_PARASOLS[k % BS_PARASOLS.size()])
 		k += 1
 	for deck: Array in BS_DECKS:

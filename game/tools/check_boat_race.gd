@@ -49,8 +49,9 @@ const SITUATIONS := ["start", "pass", "passed", "miss", "out", "bump", "finish",
 const STEP := 1.0 / 60.0
 const V1_BASE_SEED := 1
 # From the "v1 baseline:" line of this probe run on origin/main e00aada (2026-12-20): v2 must not move v1.
-const V1_BASE_TIME := 83.810015
-const V1_BASE_ORDER: Array[int] = [14, 22, 30, 38, 46, 60, 80, 88, 96, 104, 112, 120, 128, 136, 144, 152, 160, 168, 176, 184, 199, 222, 230, 238, 246, 254, 270, 288, 296, 304, 315]
+# Recorded again 2026-12-23 with the same v1 code, on the course laid along the rebuilt bank by the Syrenka.
+const V1_BASE_TIME := 84.321716
+const V1_BASE_ORDER: Array[int] = [14, 22, 30, 38, 46, 60, 80, 88, 96, 104, 112, 120, 128, 136, 144, 152, 160, 168, 176, 184, 199, 222, 230, 238, 246, 254, 270, 288, 296, 304, 314]
 
 
 ## The map's water from water.bin's shore channel; flat ground.

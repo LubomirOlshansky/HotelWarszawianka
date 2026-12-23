@@ -375,6 +375,8 @@ func _fly_checks() -> int:
 			"dom_dziennikarza", "allegro", "katakumby":
 				dir = Vector2.UP  # Fly in from open ground inside the city edge.
 				start = c + dir * 22.0
+			"bulwar_syrenka":
+				start = c + dir * 150.0  # Over the open river: 274 m out is the railway bridge's deck.
 			"urzad_marszalkowski":
 				dir = Vector2.DOWN  # Approach from inside the map, south of the Brechta wing.
 				start = c + dir * 36.0

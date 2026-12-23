@@ -3567,7 +3567,7 @@ const SUNKEN := [
 	{"key": "bs_w_walk", "site": "bulwar_syrenka", "style": "floor", "sub": 10, "hb": -20.3,
 		"a": Vector2(569.84, -730.50), "b": Vector2(569.84, -730.50),
 		"ring": [Vector2(536.45, -767.64), Vector2(602.00, -692.30), Vector2(603.22, -693.36), Vector2(537.67, -768.70)]},
-	{"key": "bs_w_rows", "site": "bulwar_syrenka", "style": "seats", "sub": 10, "ha": -20.3, "hb": -21.9, "rows": 5, "coping": false,
+	{"key": "bs_w_rows", "site": "bulwar_syrenka", "style": "seats", "sub": 10, "ha": -20.3, "hb": -21.9, "ride": true, "rows": 5, "coping": false,
 		"a": Vector2(570.45, -731.03), "b": Vector2(574.52, -734.58),
 		"ring": [Vector2(537.67, -768.70), Vector2(603.22, -693.36), Vector2(608.00, -697.40), Vector2(564.35, -748.22), Vector2(555.93, -757.97),
 			Vector2(544.70, -770.90)]},
@@ -3579,32 +3579,32 @@ const SUNKEN := [
 		"ring": [Vector2(602.00, -692.30), Vector2(608.00, -697.40), Vector2(641.50, -656.60), Vector2(638.60, -654.20), Vector2(652.88, -640.60),
 			Vector2(646.20, -636.40), Vector2(642.90, -640.80), Vector2(618.60, -671.40), Vector2(618.50, -671.60), Vector2(614.40, -676.60),
 			Vector2(610.90, -680.90), Vector2(609.00, -679.40), Vector2(606.10, -683.00), Vector2(604.17, -685.60), Vector2(606.27, -687.40)]},
-	{"key": "bs_m_rows", "site": "bulwar_syrenka", "style": "seats", "sub": 10, "ha": -20.3, "hb": -21.9, "rows": 4, "coping": false,
+	{"key": "bs_m_rows", "site": "bulwar_syrenka", "style": "seats", "sub": 10, "ha": -20.3, "hb": -21.9, "ride": true, "rows": 4, "coping": false,
 		"a": Vector2(620.17, -673.75), "b": Vector2(623.03, -676.10),
 		"ring": [Vector2(609.38, -686.89), Vector2(630.96, -660.61), Vector2(635.29, -664.17), Vector2(613.71, -690.44)]},
 	{"key": "bs_m_ramp", "site": "bulwar_syrenka", "style": "floor", "sub": 10, "ha": -20.3, "hb": -17.1,
 		"a": Vector2(617.60, -670.80), "b": Vector2(642.20, -640.20),
 		"ring": [Vector2(616.60, -670.10), Vector2(618.60, -671.40), Vector2(642.90, -640.80), Vector2(641.50, -639.60)]},
-	{"key": "bs_s_rows", "site": "bulwar_syrenka", "style": "seats", "sub": 10, "ha": -17.1, "hb": -20.3, "rows": 6,
+	{"key": "bs_s_rows", "site": "bulwar_syrenka", "style": "seats", "sub": 10, "ha": -17.1, "hb": -20.3, "ride": true, "rows": 6,
 		"a": Vector2(712.62, -538.98), "b": Vector2(718.92, -543.58),
 		"ring": [Vector2(643.44, -633.70), Vector2(782.00, -444.00), Vector2(791.45, -450.90), Vector2(652.88, -640.60)]},
-	{"key": "bs_s_bank", "site": "bulwar_syrenka", "style": "floor", "sub": 5, "ha": -20.6, "hb": -23.13,
+	{"key": "bs_s_bank", "site": "bulwar_syrenka", "style": "floor", "sub": 5, "ha": -20.3, "hb": -23.13,
 		"a": Vector2(722.48, -546.17), "b": Vector2(727.16, -549.60),
 		"ring": [Vector2(638.60, -654.20), Vector2(652.88, -640.60), Vector2(791.45, -450.90), Vector2(801.38, -458.16), Vector2(662.82, -647.86),
 			Vector2(648.00, -662.00), Vector2(641.50, -656.60)]},
-	{"key": "quay_water_bs_0", "site": "bulwar_syrenka", "style": "floor", "sub": 5, "hb": -23.13, "water": true,
+	{"key": "quay_water_bs_0", "site": "bulwar_syrenka", "style": "floor", "sub": 5, "hb": -23.2, "water": true,
 		"a": Vector2(559.81, -764.15), "b": Vector2(559.81, -764.15),
 		"ring": [Vector2(544.70, -770.90), Vector2(564.35, -748.22), Vector2(574.91, -757.41), Vector2(555.26, -780.09)]},
-	{"key": "quay_water_bs_1", "site": "bulwar_syrenka", "style": "floor", "sub": 5, "hb": -23.13, "water": true,
+	{"key": "quay_water_bs_1", "site": "bulwar_syrenka", "style": "floor", "sub": 5, "hb": -23.2, "water": true,
 		"a": Vector2(580.56, -740.10), "b": Vector2(580.56, -740.10),
 		"ring": [Vector2(564.35, -748.22), Vector2(586.20, -722.80), Vector2(596.76, -731.99), Vector2(574.91, -757.41)]},
-	{"key": "quay_water_bs_2", "site": "bulwar_syrenka", "style": "floor", "sub": 5, "hb": -23.13, "water": true,
+	{"key": "quay_water_bs_2", "site": "bulwar_syrenka", "style": "floor", "sub": 5, "hb": -23.2, "water": true,
 		"a": Vector2(602.38, -714.69), "b": Vector2(602.38, -714.69),
-		"ring": [Vector2(586.20, -722.80), Vector2(608.00, -697.40), Vector2(618.56, -706.59), Vector2(596.76, -731.99)]},
-	{"key": "quay_water_bs_3", "site": "bulwar_syrenka", "style": "floor", "sub": 5, "hb": -23.13, "water": true,
+		"ring": [Vector2(586.20, -722.80), Vector2(607.60, -697.87), Vector2(618.56, -706.59), Vector2(596.76, -731.99)]},
+	{"key": "quay_water_bs_3", "site": "bulwar_syrenka", "style": "floor", "sub": 5, "hb": -23.2, "water": true,
 		"a": Vector2(621.66, -691.79), "b": Vector2(621.66, -691.79),
-		"ring": [Vector2(608.00, -697.40), Vector2(624.75, -677.00), Vector2(635.31, -686.19), Vector2(618.56, -706.59)]},
-	{"key": "quay_water_bs_4", "site": "bulwar_syrenka", "style": "floor", "sub": 5, "hb": -23.13, "water": true,
+		"ring": [Vector2(607.60, -697.87), Vector2(624.75, -677.00), Vector2(635.31, -686.19), Vector2(618.56, -706.59)]},
+	{"key": "quay_water_bs_4", "site": "bulwar_syrenka", "style": "floor", "sub": 5, "hb": -23.2, "water": true,
 		"a": Vector2(638.41, -671.39), "b": Vector2(638.41, -671.39),
 		"ring": [Vector2(624.75, -677.00), Vector2(641.50, -656.60), Vector2(652.06, -665.79), Vector2(635.31, -686.19)]},
 	{"key": "km_fountain", "site": "kino_muranow", "style": "floor", "sub": 10, "hb": 8.45,
@@ -3716,7 +3716,7 @@ const SINK_MARGIN := 0.5
 const SINK_WALL_REACH := 0.6
 ## The rings as built: {"key", "ring", "grown", "box", "a", "b", "ha", "hb", "sub", "site", "style", "walk", "coping"
 ## (a seat band's coping and lamps on its top edge, `_schodki_top`; false for a band whose top is another's walkway),
-## "raise", "water" (a river floor at a quay wall's foot, `in_quay_water`)}.
+## "raise", "water" (a river floor at a quay wall's foot, `in_quay_water`), "ride" (seating rows a car rides over, `sunk_ride`)}.
 @export_storage var _sunk: Array[Dictionary] = []
 @export_storage var _sunk_box := Rect2()
 ## The raised rings' (`raise`) boxes merged: `sunk_raised` asks nothing outside it (every ground fill's
@@ -3779,7 +3779,7 @@ static func sunk_entry(e: Dictionary, ha: float, step: float) -> Dictionary:
 			"rows": int(e.get("rows", 0)), "rim": float(e.get("rim", -INF)), "tile": e.get("tile", Color(0, 0, 0, 0)),
 			"floor": e.get("floor", Color(0, 0, 0, 0)), "rise": float(e.get("rise", -1.0)),
 			"bare": bool(e.get("bare", false)), "roof": e.get("roof", Color(0, 0, 0, 0)),
-			"coping": bool(e.get("coping", true)), "raise": bool(e.get("raise", false)), "water": bool(e.get("water", false))}
+			"coping": bool(e.get("coping", true)), "raise": bool(e.get("raise", false)), "water": bool(e.get("water", false)), "ride": bool(e.get("ride", false))}
 
 
 ## The sunken places by SUNK_CELL m cell, for `sunk_floor`: every ground height inside their common
@@ -3821,7 +3821,7 @@ func sunk_floor(x: float, z: float, grown := false) -> float:
 			continue
 		if not Geometry2D.is_point_in_polygon(p, sk["grown"] if grown else sk["ring"]):
 			continue
-		best = minf(best, sunk_level(sk, p))
+		best = minf(best, sunk_level(sk, p) if grown or not sk["ride"] else sunk_ride(sk, p))
 	return best
 
 
@@ -3883,6 +3883,16 @@ static func sunk_level(sk: Dictionary, p: Vector2) -> float:
 		return float(sk["hb"])
 	var t := clampf((p - a).dot(ab) / l2, 0.0, 1.0)
 	return lerpf(float(sk["ha"]), float(sk["hb"]), t)
+
+
+## Seating rows a car rides over (`ride`): half a tread behind `sunk_level`'s slope, so the wheels cut through
+## the middle of each row's drawn edge, not its foot (check_colliders.gd kind T: 0.5 m rows stood over the
+## bumper). The drawn ground keeps `sunk_level`, under the treads.
+static func sunk_ride(sk: Dictionary, p: Vector2) -> float:
+	var a: Vector2 = sk["a"]
+	var ab: Vector2 = (sk["b"] as Vector2) - a
+	var t := (p - a).dot(ab) / ab.length_squared() - 0.5 / float(sk["rows"])
+	return lerpf(float(sk["ha"]), float(sk["hb"]), clampf(t, 0.0, 1.0))
 
 
 ## The railway cutting west of Centralna (rail_cut.gd), from every rail of the map (the index's in
