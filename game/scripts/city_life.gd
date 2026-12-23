@@ -4277,6 +4277,11 @@ func _soak_frame(dt: float) -> void:
 	var to := _soak_target - cp
 	var d := to.length()
 	car.collision_mask = 0
+	# The rig is the car's only driver: with its own physics step on, car.gd also moved the car by
+	# `vel` (twice the rig's 25 km/h) and turned that `vel` its own way, so the movers' look ahead
+	# (the car's `vel`) pointed elsewhere than the car went and riders were cleared off the wrong
+	# line (the 23 Dec nightly's overlaps, after the winter handling's slide).
+	car.set_physics_process(false)
 	car.set("vel", Vector3.ZERO)
 	if d > 0.5:
 		var stepm := minf(d, 7.0 * dt)

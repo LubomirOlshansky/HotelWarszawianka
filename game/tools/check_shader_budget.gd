@@ -18,6 +18,7 @@ extends SceneTree
 
 const DIR := "res://shaders/"
 const GPU_QUIRKS := preload("res://scripts/gpu_quirks.gd")
+const OLD_COSTS := {GPU_QUIRKS.OLD_GROUND: 252, GPU_QUIRKS.OLD_BUILDING: 381}
 const LIT_BUDGET := 260
 const UNSHADED_BUDGET := 320
 ## building.gdshader runs as its lite copy on these GPUs (gpu_quirks.gd).
@@ -92,6 +93,13 @@ func _init() -> void:
 				over.append("%s %d, its cap is under %d" % [label, cost, CAPS[f]])
 	for f: String in FILM_SCRIPTS:
 		over.append_array(_shipped_in("scripts/" + f))
+	# The frozen copies old Adrenos draw: neither they nor the includes they share may grow (each links on
+	# the Nothing Phone 1 at exactly this cost).
+	for path: String in OLD_COSTS:
+		var old_cost := fragment_cost(preprocess(_strip(_resolve(path, {}))))
+		print("%s: %d of %d (old Adrenos)" % [path.trim_prefix(DIR), old_cost, OLD_COSTS[path]])
+		if old_cost > int(OLD_COSTS[path]):
+			over.append("%s %d > %d" % [path, old_cost, OLD_COSTS[path]])
 	if not GPU_QUIRKS.is_old_adreno("Adreno (TM) 642L") or not GPU_QUIRKS.is_old_adreno("adreno (tm) 642l") or GPU_QUIRKS.is_old_adreno("Adreno (TM) 740") \
 			or GPU_QUIRKS.is_old_adreno("Apple A13 GPU") or GPU_QUIRKS.is_old_adreno("Mali-G78"):
 		over.append("gpu_quirks.gd is_old_adreno picks the wrong GPUs")
