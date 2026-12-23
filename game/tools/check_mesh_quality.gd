@@ -220,7 +220,7 @@ const BUDGET := {
 	"uruski": 5000,  # 2026-11-15: Pałac Uruskich's street front and the risalit over the gate, from F's photos (4342 built)
 	"stara_buw": 5000,  # 2026-11-15: the Old Library's front and flanks from F's photos
 	"auditorium_maximum": 2750,  # 2026-11-29 from 3D Tiles, the whole building (white classical front, four-column portico, raised hall roof, wings): 2304 tris; L2 plan in docs/landmarks/specs/auditorium_maximum.md
-	"karowa_yard": 4500,  # 2026-12-22: the convent work yard, six white ranges, shed, wood piles
+	"karowa_yard": 4200,  # 2026-12-22: the convent work yard, six white ranges, shed, wood piles
 	"uw_skarpa": 7000,  # 2026-11-15: the escarpment's brick wall, piers, graffiti, railing
 	"uw_straz": 900,  # 2026-11-15: the guards' kiosk
 	"uw_kampus": 1500,  # 2026-11-15: bollards and chains, flagpoles
