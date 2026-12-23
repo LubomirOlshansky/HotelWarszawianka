@@ -66,6 +66,17 @@ func _over_flight(steps: Array, m: Dictionary) -> bool:
 	return false
 
 
+## How far `at` is from the nearest carriageway's edge, in metres.
+func _to_road(roads: Array, at: Vector2) -> float:
+	var best := INF
+	for r: Dictionary in roads:
+		var p: Array = r["p"]
+		for i in range(0, p.size() - 2, 2):
+			var on := Geometry2D.get_closest_point_to_segment(at, Vector2(p[i], p[i + 1]), Vector2(p[i + 2], p[i + 3]))
+			best = minf(best, at.distance_to(on) - float(r["w"]) * 0.5)
+	return best
+
+
 func _initialize() -> void:
 	verbose = "--verbose" in OS.get_cmdline_user_args()
 	_run()
@@ -339,6 +350,8 @@ func _check_picks(sf: Storefronts, data: Dictionary, book: Notebook, graph: Lane
 		if str(m["station"]) == Storefronts.WILENSKI:
 			_expect(str(m["form"]).begins_with("shard") and _over_flight(data["steps"], m),
 				"Dworzec Wileński ref %s: %s not over its stair" % [m["ref"], m["form"]])
+			var room := _to_road(data["roads"], Vector2(m["at"].x, m["at"].z)) - Props.shard_half_width(m["form"]) - 0.18
+			_expect(room > -0.15, "Dworzec Wileński ref %s: %s stands %.1f m into the road" % [m["ref"], m["form"], -room])
 		# Rondo ONZ's entrances are the mw_onz site's wells and OSM lift boxes: no generic tent, wall or
 		# lift prop of Storefronts stands in the station's box (F 2026-12-20, "unclear blocks").
 		if str(m["station"]) == "Rondo ONZ":

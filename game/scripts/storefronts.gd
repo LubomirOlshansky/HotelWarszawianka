@@ -1729,7 +1729,7 @@ func _load_metros(pois: Array) -> void:
 				var c: Vector2 = over[0]
 				metros.append({"at": Vector3(c.x, map.ground_height(c.x, c.y), c.y), "yaw": float(over[1]),
 						"station": WILENSKI, "ref": str(p.get("ref", "")), "key": key_of(c),
-						"form": "shard" if int(str(p.get("ref", "0"))) % 2 == 1 else "shard_b", "lift": false})
+						"form": wilenski_form(str(p.get("ref", "0"))), "lift": false})
 				continue
 		var form := metro_form(str(p.get("st", "")), str(p.get("f", "canopy")))
 		# On a sunken square (the Patelnia, map_builder SUNKEN) the landmark site's glass barrels are
@@ -1779,6 +1779,7 @@ func _load_metros(pois: Array) -> void:
 
 ## The Dworzec Wileński station (OSM's name on its entrances).
 const WILENSKI := "Dworzec Wileński"
+const WILENSKI_SLIM := "12"
 
 
 ## Whether the entrance poi `p` gets a street-level prop. The ones the bake marks `u` open off an
@@ -1787,6 +1788,14 @@ const WILENSKI := "Dworzec Wileński"
 static func has_street_entrance(p: Dictionary) -> bool:
 	return str(p.get("k", "")) == "subway_entrance" \
 			and (int(p.get("u", 0)) == 0 or str(p.get("st", "")) == WILENSKI)
+
+
+## The glass over the stair with this ref: odd and even ones lean opposite ways, and the one on
+## Targowa's narrow south pavement is slim, or its side would stand in the lane.
+static func wilenski_form(ref: String) -> String:
+	if ref == WILENSKI_SLIM:
+		return "shard_slim"
+	return "shard" if int(ref) % 2 == 1 else "shard_b"
 
 
 ## The mapped stairs under Dworzec Wileński's glass by the entrance's ref: the flight's middle and the
@@ -1804,7 +1813,7 @@ const WILENSKI_FLIGHTS := {
 	"9": [Vector2(791.8, -2266.4), -2.53],
 	"10": [Vector2(755.1, -2245.9), -2.46],
 	"11": [Vector2(834.7, -2172.7), -2.55],
-	"12": [Vector2(803.6, -2144.1), -2.51],
+	"12": [Vector2(803.24, -2143.83), -2.51],  # moved 0.45 m off the kerb, and slim (props.gd)
 	"13": [Vector2(795.4, -2184.1), 0.55],
 }
 

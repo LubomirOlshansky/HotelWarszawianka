@@ -803,7 +803,7 @@ static func add_metro_entrance(st: SurfaceTool, xf: Transform3D, form := "canopy
 		_metro_escalator_pit(st, xf)
 		return
 	if form.begins_with("shard"):
-		_metro_shard(st, xf, -1.0 if form == "shard_b" else 1.0)
+		_metro_shard(st, xf, -1.0 if form == "shard_b" else 1.0, shard_half_width(form))
 		return
 	if form == "post":
 		# Only the red M post: the stair and the glass belong to a landmark site (Metro Centrum's big
@@ -1309,20 +1309,24 @@ static func _metro_crystal(st: SurfaceTool, xf: Transform3D, form: String) -> vo
 	_xbeam(st, xf, tr, bl, 0.07, 0.07, frame)
 
 
+## Half the width of a `shard` entrance's glass; its plinth stands 0.18 m further out.
+static func shard_half_width(form: String) -> float:
+	return 1.4 if form == "shard_slim" else 2.45
+
+
 ## Metro Dworzec Wilenski's entrances (3D Tiles view and Mapillary photos, 2026-12-22): a long folded
 ## shard of deep blue glass over the stair. Two wings rise from a pale steel spine down the middle to
 ## uneven points over the mouth, which leans out; the glass sinks towards the deep end and finishes in
 ## a low glass box, all on a pale stone plinth. `hand` 1 or -1 says which wing is the taller one.
 ## 10 m long, 5 m wide, 5.6 m at the tip. Local frame as add_metro_entrance's (open front -z).
 ## ~150 triangles.
-static func _metro_shard(st: SurfaceTool, xf: Transform3D, hand: float) -> void:
+static func _metro_shard(st: SurfaceTool, xf: Transform3D, hand: float, hw: float) -> void:
 	# The sides glow blue at night (LIT_SIGN keeps its colour; LIT_WINDOW would turn them cream).
 	var glass := Color("#12417e")
 	var light := Color("#1e5a98")
 	var deep := Color("#0f3666")
 	var steel := Color("#22303f")
 	var stone := Color("#cfc7b8")
-	var hw := 2.45
 	var z0 := -4.6
 	var z1 := 2.7
 	var z2 := 5.0
