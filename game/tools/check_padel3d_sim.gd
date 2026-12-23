@@ -9,6 +9,7 @@ const Player := preload("res://scripts/padel3d/player.gd")
 const Tally := preload("res://scripts/padel3d/tally.gd")
 const Stroke := preload("res://scripts/padel3d/stroke.gd")
 const Ball := preload("res://scripts/padel3d/ball.gd")
+const Yardstick := preload("res://tools/yardstick.gd")
 ## The original's recorded shots, packed by tools/padel3d_fixtures.py; a missing one fails the check.
 const TRACES: String = "res://tools/fixtures/padel3d_traces/"
 const AI_ERROR_REASONS: Array[StringName] = [&"Net", &"Out of court", &"Long", &"Glass first", &"Fence first"]
@@ -17,6 +18,9 @@ const AI_ERROR_REASONS: Array[StringName] = [&"Net", &"Out of court", &"Long", &
 const PLAY: Array[Array] = [[0.270, 0.504, 0.97, 1.19], [0.262, 0.542, 0.97, 1.14], [0.265, 0.582, 0.97, 1.08]]
 ## From the same 600 points a level (a first sample of about 200 said 80.8, 84.5 and 87.0).
 const REFERENCE_DOUBLE_BOUNCE: Array[float] = [80.1, 84.0, 83.2]
+## What p99.9 of one step with its forecast may cost, in yardsticks (yardstick.gd); it was 4 ms on the
+## clock until 2026-12-23. Measured: 4.4 on every level after six passes.
+const COST_YARDS: float = 6.0
 var failures: PackedStringArray = []
 
 
@@ -992,6 +996,22 @@ func _presentation_predictions() -> void:
 		"Landing forecast did not follow a legal glass rebound")
 
 
+## The match `_forecast_and_cost` plays, afresh: the Callable plays one frame and returns its µs.
+func _cost_match(level: int) -> Callable:
+	var sim := Match.new(&"full", 7, level)
+	# A captured int would stay the closure's own copy; an array is shared.
+	var sequence: Array[int] = [0]
+	return func(frame: int) -> int:
+		if frame % 36 == 0 or (sim.phase == &"ready" and sim.score.server() == 0):
+			sequence[0] += 1
+		var command: Dictionary = {0: {"seq": sequence[0], "shot": &"drive", "power": 0.62, "depth": 0.69}}
+		var start: int = Time.get_ticks_usec()
+		sim.step(command)
+		sim.contact_eta(0)
+		sim.landing()
+		return Time.get_ticks_usec() - start
+
+
 ## Measure the step and HUD queries together and compare against an unqueried
 ## branch. Keep a release buffered independently of the ETA being validated.
 func _forecast_and_cost() -> void:
@@ -1001,8 +1021,6 @@ func _forecast_and_cost() -> void:
 	for level: int in range(3):
 		var sim := Match.new(&"full", 7, level)
 		var unqueried: Match = sim.copy()
-		var costs: Array[float] = []
-		var total: int = 0
 		var sequence: int = 0
 		var flight_start: int = 0
 		var offers: PackedInt32Array = []
@@ -1013,13 +1031,9 @@ func _forecast_and_cost() -> void:
 			if frame % 36 == 0 or (sim.phase == &"ready" and sim.score.server() == 0):
 				sequence += 1
 			var command: Dictionary = {0: {"seq": sequence, "shot": &"drive", "power": 0.62, "depth": 0.69}}
-			var start: int = Time.get_ticks_usec()
 			var events: Array[Dictionary] = sim.step(command)
 			var eta: int = sim.contact_eta(0)
 			var mark: Vector3 = sim.landing()
-			var cost: int = Time.get_ticks_usec() - start
-			costs.append(float(cost))
-			total += cost
 			# Vary the number of reads without giving the replay branch any reads.
 			if frame % 3 == 0:
 				same = same and sim.landing() == mark and sim.contact_eta(0) == eta
@@ -1050,11 +1064,10 @@ func _forecast_and_cost() -> void:
 				offers.append(eta)
 			if sim.phase == &"over":
 				break
-		var tail: float = _percentile(costs, 0.999)
-		print("Combined cost, level %d: n=%d mean %.3f ms p99.9 %.3f ms max %.3f ms" %
-			[level, costs.size(), total / float(costs.size()) / 1000.0, tail / 1000.0,
-			costs.max() / 1000.0])
-		_expect(tail <= 4000.0, "Level %d combined step, ETA and landing p99.9 exceeded 4 ms" % level)
+		var cost := Yardstick.new().measure("Level %d combined step, ETA and landing" % level,
+			_cost_match.bind(level), 16000, INF, COST_YARDS)
+		print("Combined cost: " + cost.text)
+		_expect(cost.fault == "", cost.fault)
 		_expect(same, "Level %d diverged when one replay branch queried the forecast" % level)
 	var worst: float = 0.0 if errors.is_empty() else errors.max()
 	print("Forecast: %d samples, %d from 60 ticks, %d missing, max error %.0f ticks" %
