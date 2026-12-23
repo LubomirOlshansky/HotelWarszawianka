@@ -286,8 +286,10 @@ var cards_low := false
 var offer_busy := true
 ## The director's `automatic_offers_held` (a taken food order holds offers): a request card that
 ## leaves the player free (`offer_busy` off) goes when it turns true, so the order and a roadside
-## request are never both takeable (phone review 2026-12-20, PH-01).
+## request are never both takeable (phone review 2026-12-20, PH-01). A card that opened over an order
+## the player already had stays (`_over_order`): Kuba's padel, picked in QUESTS, was gone a frame later.
 var order_holds_offers: Callable = func() -> bool: return false
+var _over_order := false
 ## A card of the run stops the run until it is pressed (or its life runs out). False for a job
 ## whose cards sit beside the road while the drive goes on: `_run_tick` keeps running under them
 ## and the ✕ still drops the run (a passenger's question, a result that goes once the car is off).
@@ -372,6 +374,11 @@ func joined(_ctx: GameCtx) -> void:
 ## the run); a ringing phone is not busy.
 func busy() -> bool:
 	return phase == Phase.RUN or (phase == Phase.OFFER and offer_busy)
+
+
+## A card of its own holds the player now: a scene, not a drive (activities.gd `hush_street`).
+func scene_on() -> bool:
+	return busy() and _card_up and cards_hold
 
 
 ## Not ringing, not on (a questline may start it now: story_quests.gd).
@@ -543,7 +550,7 @@ func _process(dt: float) -> void:
 					set_aside()
 				else:
 					withdraw()
-			elif phase == Phase.OFFER and not offer_busy and bool(order_holds_offers.call()):
+			elif phase == Phase.OFFER and not offer_busy and not _over_order and bool(order_holds_offers.call()):
 				withdraw()
 			elif phase == Phase.RING and not ring_visible:
 				return
@@ -964,6 +971,7 @@ func _offer() -> void:
 		return
 	phase = Phase.OFFER
 	_t = 0.0
+	_over_order = bool(order_holds_offers.call())
 	var title: Array = c.get("title", ["", ""])
 	var body: Array = c.get("body", ["", ""])
 	hud.show_side_card(str(title[0]), str(body[0]), PackedStringArray(c.get("buttons", OFFER_BUTTONS)), colour,

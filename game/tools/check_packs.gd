@@ -443,6 +443,7 @@ func _check_encounters(digest: PackedStringArray) -> void:
 	_expect(ahead.size() > 7 and ahead[0].z > 40.0 and nav.along == 0.0, "the road estimate must follow navigation read-only")
 	_check_no_route(p, c)
 	_check_camera_guards(p, c)
+	_check_beat(p, c)
 	p._end_action(c)
 	_check_performance_starts(p, route)
 	_check_visual_credit()
@@ -472,6 +473,42 @@ func _placement_blocked(p: Packs, c: Dictionary, head := 480.0) -> bool:
 	var phase: float = c["phase"]
 	p.tick(0.5)
 	return c["phase"] == phase and c["placed"] == 0 and (c["action"] as Dictionary).is_empty()
+
+
+## A club performs neither in a race or a chase, nor on top of a peer's small moment, nor twice.
+func _check_beat(p: Packs, c: Dictionary) -> void:
+	c["seen_t"] = -INF
+	var rules := preload("res://scripts/road_rules.gd")
+	var other := rules.Recency.new()
+	other.reset_action()
+	p._recency = rules.Recency.new()
+	p.hushed = func() -> bool: return true
+	_expect(_placement_blocked(p, c), "a club was planned while the street is quiet")
+	p.hushed = Callable()
+	p.peers = [func() -> Dictionary: return other.status(false, true)] as Array[Callable]
+	_expect(_placement_blocked(p, c), "a club was planned while a peer's small moment waits")
+	p.peers = [] as Array[Callable]
+	p._recency.observe(true, 1.0, p._visual_family(c), Vector2.ZERO, false)
+	p._recency.advance(rules.Recency.KIND_GAP - 1.0, true)
+	_expect(_placement_blocked(p, c), "a club's kind repeated inside KIND_GAP")
+	p._recency.advance(2.0, true)
+	_expect(not _placement_blocked(p, c), "a club never comes back")
+	_expect(p.moment_status()["small_waiting"], "a planned club does not tell its peers")
+	var planned: Dictionary = c["action"]
+	p.hushed = func() -> bool: return true
+	p.tick(0.5)
+	_expect((c["action"] as Dictionary).is_empty(), "a planned club stayed when a race began")
+	# The player is moved away before the performance: its time runs out all the same.
+	c["action"] = planned
+	var vehicle := p.vehicle
+	p.vehicle = func() -> Array: return [Vector3(9000.0, 0.0, 9000.0), 36.0, false]
+	p.focus = func() -> Vector3: return Vector3(9000.0, 0.0, 9000.0)
+	p.t = float(planned["at"]) + Packs.ACTION_SECONDS
+	p.tick(0.5)
+	_expect(not bool(c["near"]) and not p._performing(), "a performance left far behind holds every club back")
+	p.vehicle = vehicle
+	p.focus = Callable()
+	p.hushed = Callable()
 
 
 func _check_no_route(p: Packs, c: Dictionary) -> void:

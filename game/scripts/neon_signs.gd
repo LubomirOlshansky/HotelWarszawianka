@@ -204,8 +204,8 @@ const LANDMARK_WORDS := ["SAMSONG", "ARKADKA", "PREZYDENT", "NOWOTEL", "WESTYNKA
 		# Czech pub, Scena Relax's café and pizzeria, the café on Zgoda.
 		"STRYCH", "WEGE FUD", "AUREOLA TEA", "BLISKI ZACHÓD", "SŁOICZEK", "PIEROŻKARNIA", "KISIEL SUSHI",
 		"PO CZESKU", "KAWIARNIA RELAKS", "WŁOSKI ZASTÓJ", "KOSMOSIK",
-		# Warsztat u Mirka on Grzybowska (F, 2026-11-24): the fascia, the west wall, the roof's meme.
-		"WARSZTAT U MIRKA", "WARSZTAT", "U MIRKA", "CHIP TUNING", "OLEJ DO BAWARKI", "ZROBI SIĘ!",
+		# Warsztat u Mirka on Emilii Plater (F, 2026-12-22): the portal, the tower, the hall, the lot.
+		"WARSZTAT U MIRKA", "WARSZTAT", "U MIRKA", "CHIP TUNING", "OLEJ DO BAWARKI", "ZROBI SIĘ!", "KOMIS",
 		# Polskie Radio on Myśliwiecka: plain RADIO sign over the main entrance (no brand logo).
 		"RADIO",
 		# Wiejska 12A: one glass panel for each letter of the publisher parody.

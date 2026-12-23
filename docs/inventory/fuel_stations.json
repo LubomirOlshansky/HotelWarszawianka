@@ -1,0 +1,134 @@
+{
+ "_about": "Read-only ledger of petrol stations (plan: docs/design/petrol-stations.md). Keyed to the fuel POIs of game/map/centrum.json (12). Tier A = full model-from-photos gate (top drive-by exposure), tier B = shared kit with measured layout. Real brands live only in tools/chain_aliases.json; here only the parody chain id. Not read by the game.",
+ "stations": [
+  {
+   "id": "w143927971",
+   "address": "Stawki 42",
+   "x": -2854.1,
+   "z": -1838.2,
+   "chain": "muszla",
+   "tier": "A",
+   "status": "open (operator list, Dec 2026); photo check owed"
+  },
+  {
+   "id": "w320954798",
+   "address": "Al. Solidarności 100 / Leszno",
+   "x": -2817.8,
+   "z": -494.2,
+   "chain": "orlatko",
+   "tier": "A",
+   "status": "open (operator list, Dec 2026); photo check owed"
+  },
+  {
+   "id": "w380883790",
+   "address": "Sanguszki 2",
+   "x": -1142.0,
+   "z": -2515.4,
+   "chain": "orlatko",
+   "tier": "A",
+   "status": "open (operator list, Dec 2026); photo check owed"
+  },
+  {
+   "id": "w89173245",
+   "address": "Al. 3 Maja 1A",
+   "x": 833.1,
+   "z": -61.0,
+   "chain": "orlatko",
+   "tier": "A",
+   "status": "open (operator list, Dec 2026); photo check owed"
+  },
+  {
+   "id": "n207628405",
+   "address": "Grzybowska 74",
+   "x": -2662.1,
+   "z": 2.0,
+   "chain": "orlatko",
+   "tier": "B",
+   "status": "open (operator list, Dec 2026); photo check owed"
+  },
+  {
+   "id": "n9422129919",
+   "address": "Srebrna 9",
+   "x": -2355.3,
+   "z": 747.7,
+   "chain": "orlatko",
+   "tier": "B",
+   "status": "open (operator list, Dec 2026); photo check owed"
+  },
+  {
+   "id": "n9960396513",
+   "address": "Dzika 29",
+   "x": -2830.8,
+   "z": -2083.2,
+   "chain": "koleczko",
+   "tier": "B",
+   "status": "open (operator list, Dec 2026); photo check owed"
+  },
+  {
+   "id": "w1015693809",
+   "address": "Markowska 15A",
+   "x": 1255.6,
+   "z": -2284.2,
+   "chain": "orlatko",
+   "tier": "B",
+   "status": "open (operator list, Dec 2026); photo check owed"
+  },
+  {
+   "id": "w131641069",
+   "address": "Marcinkowskiego 6",
+   "x": 1169.8,
+   "z": -1683.9,
+   "chain": "orlatko",
+   "tier": "B",
+   "status": "open (operator list, Dec 2026); photo check owed"
+  },
+  {
+   "id": "w397122318",
+   "address": "Spokojna 1 / Okopowa",
+   "x": -2995.9,
+   "z": -1931.8,
+   "chain": "orlatko",
+   "tier": "B",
+   "status": "open (operator list, Dec 2026); photo check owed"
+  },
+  {
+   "id": "w759155490",
+   "address": "Al. Solidarności 13, Praga",
+   "x": 1309.0,
+   "z": -2644.7,
+   "chain": "bez_paliwa",
+   "tier": "B",
+   "status": "open (operator list, Dec 2026); photo check owed"
+  },
+  {
+   "id": "w900833581",
+   "address": "Daleka 5",
+   "x": -2441.2,
+   "z": 1326.6,
+   "chain": "orlatko",
+   "tier": "B",
+   "status": "open (operator list, Dec 2026); photo check owed"
+  }
+ ],
+ "candidates": [
+  {
+   "address": "Waszyngtona 10 / Saska",
+   "x": 2139.9,
+   "z": -501.8,
+   "note": "Orlen-labelled 54 m2 building, no fuel POI; model only if verified open in 2026 (L1)"
+  },
+  {
+   "address": "Towarowa 20",
+   "x": -2510,
+   "z": 670,
+   "note": "closed per operator; excluded"
+  },
+  {
+   "address": "Burakowska 33 (LPG)",
+   "x": -3191,
+   "z": -2576,
+   "note": "just beyond the west edge; check pump coordinates"
+  }
+ ],
+ "census_misses_to_log": "Mac run: log the rejection reason for every fuel-tagged OSM element (relations are never read by osm_commerce_cut.py; JOB_ROADS in bake_street_pois.py drops service/trunk frontage; no alias for Lotos/Moya/Amic)."
+}

@@ -1839,6 +1839,17 @@ func kit_shop_bay(u: float, y0: float, y1: float, hw: float, trim: Color, glass:
 	_kbox(u - hw - 0.12, u + hw + 0.12, _face - 0.03, _face + 0.15, y1, y1 + 0.2, trim)
 
 
+## One shop window or glass door from y0 to y1 (absolute), 2 * `hw` wide: flat `joinery` round one
+## pane that stays dark inside at night, unlike `kit_shopfront`'s. An opaque `room` is the colour a
+## bar's or shop's room glows behind the pane from dusk to dawn, whatever the street's hours say.
+func kit_shop_pane(u: float, y0: float, y1: float, hw: float, joinery: Color, glass: Color,
+		room := Color.TRANSPARENT) -> void:
+	_kquad(u - hw, u + hw, y0, y1, _face + 0.055, joinery)
+	_kquad(u - hw + 0.11, u + hw - 0.11, y0 + 0.09, y1 - 0.11, _face + 0.08, glass, M_PAVILION + 0.96875)
+	if room.a > 0.0:
+		_kquad(u - hw + 0.11, u + hw - 0.11, y0 + 0.09, y1 - 0.11, _face + 0.105, room, M_NIGHT_LAMP)
+
+
 ## A door leaf at u, foot at y (absolute), `h` tall and 2 * `hw` wide in `leaf`, in a surround of
 ## `trim`: a flat head, or when `arched` a round head with a keystone (`h` then counts the arch).
 func kit_door(u: float, y: float, h: float, hw: float, trim: Color, leaf: Color, arched := false) -> void:
@@ -2540,6 +2551,23 @@ func kit_loggia(u: float, y: float, h: float, hw: float, kind: Rail, rail: Color
 	_kquad(u - hw, u + hw, y + 0.94, y + 1.0, f + 0.13, PAL_ALUMINIUM if kind == Rail.GLASS else body.lightened(0.18))
 
 
+## A loggia that is a real hole: the cheeks and the back wall of a recess from u0 to u1 and y0 to
+## y1 (absolute), from the wall's plane at `front` in to `back` (both v), with a glazed door-window in
+## `frame` to the right on the back wall, its night light in `pane` (`_lit_flat`). The caller leaves
+## the opening in its wall and draws the floor and the ceiling (the boxes over and under it at
+## Karowa 18a). For a block whose dark gaps are its look from above; elsewhere `kit_loggia`. 10 triangles.
+func kit_deep_loggia(u0: float, u1: float, y0: float, y1: float, front: float, back: float, recess: Color,
+		frame: Color, glass: Color, pane: float) -> void:
+	var keep := _mode
+	_mode = M_STONE
+	_wall(_w(u0, back), _w(u1, back), y0, y1, _b, recess, u0)
+	_wall(_w(u0, back), _w(u0, front), y0, y1, _a, recess, u0)
+	_wall(_w(u1, front), _w(u1, back), y0, y1, -_a, recess, u1)
+	_kquad(u0 + 0.8, u1 - 0.1, y0 + 0.1, y1 - 0.05, back + 0.04, frame)
+	_kquad(u0 + 0.9, u1 - 0.2, y0 + 0.2, y1 - 0.15, back + 0.09, glass, pane)
+	_mode = keep
+
+
 # --- lean parts II (2026-11-28): Warsaw's building types in flat layers --------------------------
 # The tenement, the socialist-realist block, the PRL panel block, the curtain-wall office, the
 # shop floor and the roof each get the few parts that say which they are, by the rules of the
@@ -2695,6 +2723,42 @@ func kit_french_balcony(u: float, y: float, h: float, hw: float, frame: Color, r
 	_kquad(u - hw - 0.08, u + hw + 0.08, y + 0.08, y + 0.13, v, rail)
 	for s: float in [-0.66, 0.0, 0.66]:
 		_kquad(u + s * hw - 0.025, u + s * hw + 0.025, y + 0.13, y + 0.89, v, rail)
+
+
+## A contemporary projecting glass-and-steel French balcony at u, sill at y (absolute), window `h`
+## tall and 2 * `hw` wide (Nowowiejska 37A Internat, 2026-12-20): a 2-leaf casement in a reveal,
+## a slim steel shoe bar projecting 0.34 m from the face, a pale glass front guard with side glass
+## returns, four horizontal brushed-steel rails and three vertical posts. 38 triangles (40 with trim).
+func kit_french_balcony_glass(u: float, y: float, h: float, hw: float, frame: Color, rail: Color,
+		glass := PAL_GLASS_DARK, guard := PAL_GLASS_PALE, trim := Color(0, 0, 0, 0)) -> void:
+	kit_casement(u, y, h, hw, frame, glass, Bars.MULLION, false, trim)
+	var f := _face
+	var u0 := u - hw - 0.16
+	var u1 := u + hw + 0.16
+	# Slim projecting steel base shoe anchored into the wall face (0.34 m out).
+	_kbox(u0 - 0.02, u1 + 0.02, f, f + 0.34, y - 0.04, y + 0.05, rail)
+	# Glass guard front panel and both outward-facing glass side returns.
+	var v_glass := f + 0.31
+	_kquad(u0, u1, y + 0.07, y + 0.95, v_glass, guard)
+	var p_li := _w(u0, f + 0.02)
+	var p_lo := _w(u0, v_glass)
+	var p_ri := _w(u1, f + 0.02)
+	var p_ro := _w(u1, v_glass)
+	var n_l := Vector3(-_a.x, 0.0, -_a.y)
+	var n_r := Vector3(_a.x, 0.0, _a.y)
+	_quad(Vector3(p_li.x, y + 0.06, p_li.y), Vector3(p_lo.x, y + 0.06, p_lo.y),
+			Vector3(p_lo.x, y + 0.96, p_lo.y), Vector3(p_li.x, y + 0.96, p_li.y), n_l, guard)
+	_quad(Vector3(p_ro.x, y + 0.06, p_ro.y), Vector3(p_ri.x, y + 0.06, p_ri.y),
+			Vector3(p_ri.x, y + 0.96, p_ri.y), Vector3(p_ro.x, y + 0.96, p_ro.y), n_r, guard)
+	# Brushed-steel horizontal rails (v + 2.5 cm) and vertical posts (v + 5 cm) with zero overlap.
+	var v_rail := f + 0.335
+	_kquad(u0 - 0.02, u1 + 0.02, y + 0.94, y + 1.01, v_rail, rail)
+	_kquad(u0 - 0.02, u1 + 0.02, y + 0.66, y + 0.70, v_rail, rail)
+	_kquad(u0 - 0.02, u1 + 0.02, y + 0.38, y + 0.42, v_rail, rail)
+	_kquad(u0 - 0.02, u1 + 0.02, y + 0.06, y + 0.12, v_rail, rail)
+	var v_post := f + 0.36
+	for pu: float in [u0 + 0.03, u, u1 - 0.03]:
+		_kquad(pu - 0.03, pu + 0.03, y + 0.05, y + 1.01, v_post, rail)
 
 
 ## An oriel (wykusz) at u from y0 to y1 (absolute), 2 * `hw` wide and `depth` out of the face:
@@ -3101,6 +3165,147 @@ func kit_curtain(u0: float, u1: float, y0: float, y1: float, bay: float, floor: 
 		_kquad(c - 0.03, c + 0.03, y0, y1, f + 0.08, mullion)
 
 
+## A contemporary double-skin steel-exoskeleton curtain wall (Pracownia Przewrotu Kopernikańskiego,
+## 2026-12-20): a pale translucent spandrel backing (`spandrel`), vision glazing (`glass`) per bay
+## and floor cut in `cuts` (rows listed in `solid_rows` mix in paler translucent solid interior bays),
+## projecting 3D horizontal steel deck/fascia bands in `cage` at each floor cut, and slim 3D
+## projecting vertical steel fins at every bay edge. Layers stay >= 2.5 cm apart (no z-fighting).
+## 42 + 10 a bay triangles (for 2 storeys).
+func kit_double_skin(u0: float, u1: float, cuts: Array, bay: float, glass: Color, spandrel: Color,
+		cage: Color, solid_rows: Array = [], top_band := true) -> void:
+	if u1 - u0 < 1.0 or cuts.size() < 2:
+		return
+	var f := _face
+	var y_lo := float(cuts[0])
+	var y_hi := float(cuts[cuts.size() - 1])
+	var nb := maxi(1, roundi((u1 - u0) / maxf(bay, 0.8)))
+	var bw := (u1 - u0) / float(nb)
+	var keep := _mode
+	# Continuous pale backing/spandrel veil behind the vision panes.
+	_kquad(u0, u1, y_lo, y_hi, f + 0.03, spandrel)
+	# Vision glazing per floor row and bay (upper 74% of each storey, leaving a crisp pale spandrel
+	# strip at the foot of each floor; rows in solid_rows alternate opaque translucent panels).
+	for r in cuts.size() - 1:
+		var r0 := float(cuts[r])
+		var r1 := float(cuts[r + 1])
+		var fh := r1 - r0
+		var py0 := r0 + fh * 0.24
+		var py1 := r1 - 0.14
+		var has_solid := r in solid_rows
+		for k in nb:
+			var c0 := u0 + bw * float(k) + 0.05
+			var c1 := u0 + bw * float(k + 1) - 0.05
+			var cx := (c0 + c1) * 0.5
+			var hval := absf(sin(float(k) * 1.73 + float(r) * 3.17 + u0 * 0.41))
+			if has_solid and (k % 5 == 1 or k % 5 == 2 or hval > 0.72):
+				_kquad(c0, c1, py0, py1, f + 0.06, spandrel.lerp(glass, 0.34), M_STONE)
+			else:
+				_kquad(c0, c1, py0, py1, f + 0.06, glass, _lit(cx, r0))
+	# Projecting 3D vertical steel fins at every bay edge (front + left/right cheeks = 6 tris each).
+	var fin_y0 := y_lo + 0.125
+	var fin_y1 := y_hi - (0.125 if top_band else 0.02)
+	var v_in := f + 0.09
+	var v_out := f + 0.31
+	var n_front := Vector3(_b.x, 0.0, _b.y)
+	var n_right := Vector3(_a.x, 0.0, _a.y)
+	var fin_front := cage.lightened(0.06)
+	var fin_l := cage.darkened(0.14)
+	var fin_r := cage.darkened(0.24)
+	_mode = M_STONE
+	for k in nb + 1:
+		var cu := u0 + bw * float(k)
+		var fl := maxf(u0, cu - 0.04)
+		var fr := minf(u1, cu + 0.04)
+		var p_lo_l := _w(fl, v_out)
+		var p_lo_r := _w(fr, v_out)
+		var p_in_l := _w(fl, v_in)
+		var p_in_r := _w(fr, v_in)
+		_quad(Vector3(p_lo_l.x, fin_y0, p_lo_l.y), Vector3(p_lo_r.x, fin_y0, p_lo_r.y),
+				Vector3(p_lo_r.x, fin_y1, p_lo_r.y), Vector3(p_lo_l.x, fin_y1, p_lo_l.y),
+				n_front, fin_front)
+		_quad(Vector3(p_in_l.x, fin_y0, p_in_l.y), Vector3(p_lo_l.x, fin_y0, p_lo_l.y),
+				Vector3(p_lo_l.x, fin_y1, p_lo_l.y), Vector3(p_in_l.x, fin_y1, p_in_l.y),
+				-n_right, fin_l)
+		_quad(Vector3(p_lo_r.x, fin_y0, p_lo_r.y), Vector3(p_in_r.x, fin_y0, p_in_r.y),
+				Vector3(p_in_r.x, fin_y1, p_in_r.y), Vector3(p_lo_r.x, fin_y1, p_lo_r.y),
+				n_right, fin_r)
+	# Projecting 3D horizontal steel deck/catwalk fascia bands at every floor cut.
+	for r in cuts.size():
+		if r == cuts.size() - 1 and not top_band:
+			continue
+		var cy := float(cuts[r])
+		var band_v0 := f + (0.335 if r > 0 and r < cuts.size() - 1 else 0.09)
+		var band_col := cage.lightened(0.05) if r == cuts.size() - 1 else cage
+		_kbox(u0, u1, band_v0, f + 0.39, cy - 0.12, cy + 0.12, band_col)
+		if r > 0 and r < cuts.size() - 1:
+			_kquad(u0, u1, cy - 0.24, cy - 0.125, f + 0.085, KIT_SHADE)
+	_mode = keep
+
+
+## A raised open steel roof rack carrying `rows` parallel tilted photovoltaic (solar) panels in the
+## current local frame (`u0..u1` across the rows, `v0..v1` along each panel's depth, standing on `y`
+## up to `y + height`). Panels slope down toward +v (sunward) at `tilt` rise/run inside a slim steel
+## gantry of vertical posts and horizontal rails (Pracownia Przewrotu Kopernikańskiego, 2026-12-20).
+## 88 + 12 a panel triangles.
+func kit_solar_rack(u0: float, u1: float, v0: float, v1: float, y: float, rows: int,
+		panel_col: Color, frame_col: Color, height := 2.25, tilt := 0.45) -> void:
+	var n := maxi(1, rows)
+	var span_u := u1 - u0
+	var span_v := v1 - v0
+	if span_u < 1.0 or span_v < 1.0:
+		return
+	var keep := _mode
+	_mode = M_STONE
+	# Open steel gantry frame: 4 posts along the front (+v) and 4 along the back (-v), plus top and mid rails.
+	var post_n := 4
+	var pr := 0.11
+	var rail_hi := y + height
+	var rail_mid := y + height * 0.42
+	for side_v: float in [v0 + 0.16, v1 - 0.16]:
+		for i in post_n:
+			var pu := lerpf(u0 + 0.16, u1 - 0.16, float(i) / float(post_n - 1))
+			_kbox(pu - pr, pu + pr, side_v - pr, side_v + pr, y, rail_hi - 0.14, frame_col)
+		_kbox(u0 + 0.06, u1 - 0.06, side_v - 0.11, side_v + 0.11, rail_hi - 0.14, rail_hi, frame_col.lightened(0.08))
+		_kbox(u0 + 0.06, u1 - 0.06, side_v - 0.06, side_v + 0.06, rail_mid - 0.06, rail_mid + 0.06, frame_col.darkened(0.06))
+	# `n` parallel tilted dark-slate solar panels sloping down from (v0, y_hi) to (v1, y_lo).
+	var slot_w := span_u / float(n)
+	var pad := minf(slot_w * 0.15, 0.34)
+	var rise := clampf(span_v * tilt, 0.5, height * 0.64)
+	var y_lo := rail_mid + 0.08
+	var y_hi := y_lo + rise
+	var thick := 0.12
+	var n_u := Vector3(_a.x, 0.0, _a.y)
+	var pv_dir := Vector3(_b.x * span_v, y_lo - y_hi, _b.y * span_v).normalized()
+	var n_top := n_u.cross(pv_dir).normalized()
+	if n_top.y < 0.0:
+		n_top = -n_top
+	var rim_col := frame_col.lightened(0.08)
+	var back_col := panel_col.darkened(0.28)
+	for i in n:
+		var su0 := u0 + slot_w * float(i) + pad
+		var su1 := u0 + slot_w * float(i + 1) - pad
+		var p_bl := _w(su0, v0)
+		var p_br := _w(su1, v0)
+		var p_fl := _w(su0, v1)
+		var p_fr := _w(su1, v1)
+		var t_bl := Vector3(p_bl.x, y_hi, p_bl.y)
+		var t_br := Vector3(p_br.x, y_hi, p_br.y)
+		var t_fl := Vector3(p_fl.x, y_lo, p_fl.y)
+		var t_fr := Vector3(p_fr.x, y_lo, p_fr.y)
+		var b_bl := t_bl - Vector3(0.0, thick, 0.0)
+		var b_br := t_br - Vector3(0.0, thick, 0.0)
+		var b_fl := t_fl - Vector3(0.0, thick, 0.0)
+		var b_fr := t_fr - Vector3(0.0, thick, 0.0)
+		# Top photovoltaic face, shaded underside, and 4 thin aluminium rim edges.
+		_quad(t_bl, t_br, t_fr, t_fl, n_top, panel_col)
+		_quad(b_bl, b_fl, b_fr, b_br, -n_top, back_col)
+		_quad(b_fl, b_fr, t_fr, t_fl, Vector3(_b.x, 0.0, _b.y), rim_col)
+		_quad(b_br, b_bl, t_bl, t_br, Vector3(-_b.x, 0.0, -_b.y), rim_col)
+		_quad(b_bl, b_fl, t_fl, t_bl, -n_u, rim_col.darkened(0.12))
+		_quad(b_fr, b_br, t_br, t_fr, n_u, rim_col.darkened(0.12))
+	_mode = keep
+
+
 ## Glazing divided by straight mullions and transoms. Each pair of successive y cuts
 ## bounds a row, with panes indexed (column, row) from the bottom left. The frame is
 ## one backing plane, revealed between the panes. Selected cells can take lit glass.
@@ -3262,6 +3467,138 @@ func kit_ring_spandrels(arc: PackedVector2Array, centre: Vector2, y0: float, y1:
 		_quad(Vector3(outer_pts[n - 1].x, ry0, outer_pts[n - 1].y), Vector3(inner_pts[n - 1].x, ry0, inner_pts[n - 1].y),
 				Vector3(inner_pts[n - 1].x, ry1, inner_pts[n - 1].y), Vector3(outer_pts[n - 1].x, ry1, outer_pts[n - 1].y),
 				Vector3(t1.x, 0.0, t1.y), shade_end)
+## A multi-storey curtain wall with projecting horizontal louvre bands at each floor line and
+## optional coloured vertical accent glass strips (Dobra 55, 2026-12-20): panes at +0.03 (lit by
+## the current night profile), slim vertical mullions at +0.06, and a projecting 3D louvre band
+## with a shadow strip underneath at each interior cut (and at the top when `top_band`).
+## `cuts` holds the absolute Y heights of the floor lines from foot to crown.
+## 2 triangles a pane + 2 a mullion + 14 a louvre band.
+func kit_louvre_curtain(u0: float, u1: float, cuts: Array, bay: float, glass: Color, mullion: Color,
+		louvre: Color, accents: Array = [], accent_rate := 0.0, top_band := true) -> void:
+	if u1 - u0 < 0.8 or cuts.size() < 2:
+		return
+	var f := _face
+	var nb := maxi(1, roundi((u1 - u0) / maxf(bay, 0.8)))
+	var w := (u1 - u0) / float(nb)
+	var y_bot := float(cuts[0])
+	var y_top := float(cuts[cuts.size() - 1])
+	for r in cuts.size() - 1:
+		var yb := float(cuts[r])
+		var yt := float(cuts[r + 1])
+		for k in nb:
+			var c := u0 + w * (float(k) + 0.5)
+			var col_h := _hash01(float(k) * 1.73 + 0.41, u0 * 0.13 + 2.9)
+			var cell_h := _hash01(float(k) * 2.17 + 5.1, float(r) * 3.11 + u0 * 0.07)
+			var p_col := glass
+			var is_accent := not accents.is_empty() and accent_rate > 0.0 and col_h * 0.55 + cell_h * 0.45 < accent_rate
+			if is_accent:
+				var pick := clampi(int(floorf(_hash01(float(k) * 3.7 + float(r) * 1.3, 9.7) * float(accents.size()))), 0, accents.size() - 1)
+				p_col = accents[pick]
+			elif cell_h > 0.72:
+				p_col = glass.lightened(0.08)
+			elif cell_h < 0.22:
+				p_col = glass.darkened(0.08)
+			# Coloured double-skin accent panels use M_STONE so their vibrant hue holds in daylight;
+			# clear vision panes use M_PANE so they reflect sky by day and light up by night profile.
+			_kquad(c - w * 0.5, c + w * 0.5, yb, yt, f + 0.03, p_col, M_STONE if is_accent else _lit(c, yb))
+	for k in nb + 1:
+		var c := u0 + w * float(k)
+		_kquad(c - 0.024, c + 0.024, y_bot, y_top, f + 0.06, mullion)
+	for r in range(1, cuts.size() - 1):
+		var y := float(cuts[r])
+		_kbox(u0, u1, f + 0.07, f + 0.48, y - 0.16, y + 0.30, louvre)
+		_kquad(u0 + 0.04, u1 - 0.04, y + 0.02, y + 0.11, f + 0.505, louvre.darkened(0.32))
+		_kquad(u0, u1, y - 0.38, y - 0.16, f + 0.085, KIT_SHADE)
+	if top_band:
+		_kbox(u0, u1, f + 0.07, f + 0.40, y_top - 0.20, y_top + 0.16, louvre.lightened(0.06))
+		_kquad(u0 + 0.04, u1 - 0.04, y_top - 0.06, y_top + 0.02, f + 0.425, louvre.darkened(0.28))
+
+
+## Vertical standing-seam sheet cladding from u0 to u1, y0 to y1 (absolute), in random-width
+## strips averaging `strip_w` metres with subtle tone variation `vary` and dark vertical standing
+## seams between them (patinated copper on Dobra 55, 2026-12-20). Sits on layers +0.03 (seam
+## backing) and +0.055 (strips), so deep windows at +0.085 sit cleanly over it. 2 + 2 a strip.
+func kit_standing_seam(u0: float, u1: float, y0: float, y1: float, col: Color,
+		strip_w := 1.4, vary := 0.10) -> void:
+	if u1 - u0 < 0.3 or y1 - y0 < 0.3:
+		return
+	var f := _face
+	_kquad(u0, u1, y0, y1, f + 0.03, col.darkened(0.28))
+	var u := u0
+	var i := 0
+	var base_w := maxf(strip_w, 0.45)
+	while u < u1 - 0.05:
+		var sw := base_w * (0.65 + 0.70 * _hash01(float(i) * 2.31 + u0 * 0.17, y0 * 0.13 + 4.7))
+		var u_next := u + sw
+		if u1 - u_next < base_w * 0.45:
+			u_next = u1
+		var t := (_hash01(float(i) * 4.13 + 1.1, u0 * 0.29 + 7.3) - 0.5) * 2.0 * vary
+		var sc := col.lightened(t) if t >= 0.0 else col.darkened(-t)
+		var a := u + (0.03 if u > u0 + 0.01 else 0.0)
+		var b := u_next - (0.03 if u_next < u1 - 0.01 else 0.0)
+		if b - a > 0.05:
+			_kquad(a, b, y0, y1, f + 0.055, sc)
+		u = u_next
+		i += 1
+
+
+## A deep-reveal punched window at u, sill at y (absolute), opening `h` tall and 2 * `hw` wide,
+## with 3D reveal cheeks and optional coloured lining `accent` (e.g. bright yellow reveals on
+## Dobra 55's copper wall, 2026-12-20). Sits proud of standing-seam cladding (+0.085), with a
+## framed rim at +0.085 + `depth` and four angled reveal cheeks back to the recessed pane.
+## 26 triangles.
+func kit_deep_window(u: float, y: float, h: float, hw: float, reveal: Color,
+		glass := PAL_GLASS_DARK, frame := PAL_DARK_STEEL, depth := 0.24,
+		accent := Color(0, 0, 0, 0), lights := true) -> void:
+	var vb := _face + 0.085
+	var vf := vb + maxf(depth, 0.12)
+	var has_accent := accent.a > 0.0
+	var rim := 0.18 if has_accent else 0.06
+	var rim_r := 0.34 if has_accent else 0.06
+	var uo0 := u - hw - rim
+	var uo1 := u + hw + rim_r
+	var yo0 := y - rim
+	var yo1 := y + h + rim
+	var ui0 := u - hw
+	var ui1 := u + hw
+	var yi0 := y
+	var yi1 := y + h
+	var inset := minf(0.16, minf(hw * 0.32, h * 0.12))
+	var ug0 := ui0 + inset
+	var ug1 := ui1 - inset
+	var yg0 := yi0 + inset
+	var yg1 := yi1 - inset
+	var fcol := accent if has_accent else reveal
+	var pane := _lit_flat(u, y) if lights else pack_pane(1, 0.99, 0.5)
+	_kquad(ug0, ug1, yg0, yg1, vb, glass, pane)
+	_kquad(uo0, uo1, yo0, yi0, vf, fcol)
+	_kquad(uo0, uo1, yi1, yo1, vf, fcol)
+	_kquad(uo0, ui0, yi0, yi1, vf, fcol)
+	_kquad(ui1, uo1, yi0, yi1, vf, fcol)
+	var keep := _mode
+	_mode = M_STONE
+	var pt := func(uu: float, yy: float, vv: float) -> Vector3:
+		var q := _w(uu, vv)
+		return Vector3(q.x, yy, q.y)
+	var along := Vector3(_a.x, 0.0, _a.y)
+	var out := Vector3(_b.x, 0.0, _b.y)
+	_quad(pt.call(uo0, yo0, vb), pt.call(uo0, yo0, vf), pt.call(uo0, yo1, vf), pt.call(uo0, yo1, vb), -along, fcol.darkened(0.16))
+	_quad(pt.call(uo1, yo0, vf), pt.call(uo1, yo0, vb), pt.call(uo1, yo1, vb), pt.call(uo1, yo1, vf), along, fcol.darkened(0.12))
+	_quad(pt.call(uo0, yo1, vf), pt.call(uo1, yo1, vf), pt.call(uo1, yo1, vb), pt.call(uo0, yo1, vb), Vector3.UP, fcol.lightened(0.08))
+	_quad(pt.call(uo0, yo0, vb), pt.call(uo1, yo0, vb), pt.call(uo1, yo0, vf), pt.call(uo0, yo0, vf), Vector3.DOWN, fcol.darkened(0.28))
+	var emit_reveal := func(a: Vector3, b: Vector3, c: Vector3, d: Vector3, col: Color) -> void:
+		var n := (b - a).cross(d - a).normalized()
+		if n.dot(out) < 0.0:
+			n = -n
+		_quad(a, b, c, d, n, col)
+	var sill_col := fcol.lightened(0.12) if has_accent else frame.lightened(0.22)
+	var head_col := fcol.darkened(0.28) if has_accent else reveal.darkened(0.50)
+	var left_col := fcol.darkened(0.18) if has_accent else reveal.darkened(0.45)
+	var right_col := fcol if has_accent else reveal.darkened(0.26)
+	emit_reveal.call(pt.call(ui0, yi0, vf), pt.call(ui1, yi0, vf), pt.call(ug1, yg0, vb), pt.call(ug0, yg0, vb), sill_col)
+	emit_reveal.call(pt.call(ui1, yi1, vf), pt.call(ui0, yi1, vf), pt.call(ug0, yg1, vb), pt.call(ug1, yg1, vb), head_col)
+	emit_reveal.call(pt.call(ui0, yi1, vf), pt.call(ui0, yi0, vf), pt.call(ug0, yg0, vb), pt.call(ug0, yg1, vb), left_col)
+	emit_reveal.call(pt.call(ui1, yi0, vf), pt.call(ui1, yi1, vf), pt.call(ug1, yg1, vb), pt.call(ug1, yg0, vb), right_col)
 	_mode = keep
 
 
@@ -3466,6 +3803,157 @@ func kit_chimney(u: float, v: float, y: float, h: float, col: Color, w := 0.9, c
 		_kbox(u - w * 0.5 - 0.04, u + w * 0.5 + 0.04, v - 0.34, v + 0.34, y + h - 0.35, y + h, cap)
 		return
 	_kbox(u - w * 0.5, u + w * 0.5, v - 0.3, v + 0.3, y, y + h, col)
+
+
+## A row of `n` tall rectangular depot portals (tram depot, fire station, railway shed) from u0
+## to u1, y0 to y1 (absolute), with dark interior recess (warm M_PAVILION night glow for bay
+## indices listed in `open_bays`), folding double door leaves in `door`, piers in `pier`, a
+## projecting lintel cornice at `y1`, optional white track-number plaques in `plaque`, and when
+## `attic_top > y1 + 0.5` an articulated panelled attic parapet up to `attic_top`.
+## About 14 + 16 * n triangles (14 + 22 * n with attic parapet).
+func kit_depot_bays(u0: float, u1: float, y0: float, y1: float, n: int, pier: Color,
+		door: Color, dark: Color, attic_top := 0.0, plaque := Color(0, 0, 0, 0),
+		open_bays: Array = []) -> void:
+	if n < 1 or u1 - u0 < 2.0 or y1 - y0 < 2.0:
+		return
+	var f := _face
+	var pw := clampf((u1 - u0) / (float(n) * 6.0), 0.48, 0.72)
+	var bay := (u1 - u0 - pw) / float(n)
+	var head := y1 - 0.62
+	var lintel_bot := y1 - 0.20
+	for k in n:
+		var a := u0 + bay * float(k) + pw
+		var b := u0 + bay * float(k + 1)
+		var mid := (a + b) * 0.5
+		var is_open := open_bays.has(k)
+		_kquad(a - 0.02, b + 0.02, y0, head, f + 0.03, dark, M_STONE)
+		if is_open:
+			var leaf_w := minf(0.46, (b - a) * 0.16)
+			_kquad(a, a + leaf_w, y0, head, f + 0.055, door)
+			_kquad(b - leaf_w, b, y0, head, f + 0.055, door)
+			var gx0 := a + leaf_w + 0.20
+			var gx1 := b - leaf_w - 0.20
+			if gx1 - gx0 > 0.4:
+				_kquad(gx0, gx1, y0 + 0.30, head - 0.85, f + 0.055, dark.darkened(0.25), M_PAVILION + 0.75)
+		else:
+			_kquad(a + 0.02, mid - 0.04, y0, head, f + 0.055, door)
+			_kquad(mid + 0.04, b - 0.02, y0, head, f + 0.055, door)
+		_kquad(a, b, head - 0.18, head, f + 0.08, KIT_SHADE)
+		if plaque.a > 0.0:
+			_kquad(mid - 0.22, mid + 0.22, head + 0.06, lintel_bot - 0.04, f + 0.105, plaque)
+	for k in n + 1:
+		var p := u0 + bay * float(k)
+		_kquad(p, p + pw, y0, head, f + 0.08, pier)
+	_kquad(u0, u1, head, lintel_bot, f + 0.08, pier.lightened(0.03))
+	_kbox(u0 - 0.05, u1 + 0.05, f + 0.01, f + 0.22, lintel_bot, y1, pier.lightened(0.05))
+	if attic_top > y1 + 0.5:
+		var cop_bot := attic_top - 0.22
+		for k in n:
+			var a := u0 + bay * float(k) + pw
+			var b := u0 + bay * float(k + 1)
+			_kquad(a + 0.14, b - 0.14, y1 + 0.34, cop_bot - 0.22, f + 0.03, pier.darkened(0.09))
+			_kquad(a + 0.14, b - 0.14, cop_bot - 0.36, cop_bot - 0.22, f + 0.055, KIT_SHADE)
+		for k in n + 1:
+			var p := u0 + bay * float(k)
+			_kquad(p + 0.06, p + pw - 0.06, y1, cop_bot, f + 0.055, pier)
+		_kbox(u0 - 0.05, u1 + 0.05, f + 0.01, f + 0.20, cop_bot, attic_top, pier.lightened(0.05))
+
+
+## A pitched hipped industrial roof skylight lantern standing on a flat or sloped roof in the
+## current local frame (`_o`, `_a`, `_b`): centred at `(cu, cv)` with half-sizes `(hu, hv)`,
+## sitting on `y_base + (u - cu) * slope_u + (v - cv) * slope_v`, rising `rise` m above the deck.
+## Ridge runs along the longer axis; metal curb sinks 0.18 m into the slope so nothing floats.
+## 22 triangles per lantern.
+func kit_shed_lantern(cu: float, cv: float, hu: float, hv: float, y_base: float, rise: float,
+		slope_u: float, slope_v: float, glass: Color, metal: Color) -> void:
+	if hu < 0.2 or hv < 0.2 or rise < 0.2:
+		return
+	var keep := _mode
+	var curb_h := minf(0.26, rise * 0.28)
+	var sink := 0.18
+	var c_uv: Array[Vector2] = [
+		Vector2(cu - hu, cv - hv), Vector2(cu + hu, cv - hv),
+		Vector2(cu + hu, cv + hv), Vector2(cu - hu, cv + hv),
+	]
+	var bot: Array[Vector3] = []
+	var top: Array[Vector3] = []
+	for p: Vector2 in c_uv:
+		var wp := _w(p.x, p.y)
+		var yr := y_base + (p.x - cu) * slope_u + (p.y - cv) * slope_v
+		bot.append(Vector3(wp.x, yr - sink, wp.y))
+		top.append(Vector3(wp.x, yr + curb_h, wp.y))
+	var centre_w := _w(cu, cv)
+	var centre_v := Vector3(centre_w.x, y_base, centre_w.y)
+	_mode = M_STONE
+	for i in 4:
+		var a := bot[i]
+		var b := bot[(i + 1) % 4]
+		var c := top[(i + 1) % 4]
+		var d := top[i]
+		var mid := (a + b) * 0.5 - centre_v
+		var out := Vector3(mid.x, 0.0, mid.z).normalized()
+		var n := (b - a).cross(d - a).normalized()
+		if n.dot(out) < 0.0:
+			_quad(b, a, d, c, -n, metal)
+		else:
+			_quad(a, b, c, d, n, metal)
+	var ridge_along_v := hv >= hu
+	var ins := minf(hu * 0.80, hv * 0.38) if ridge_along_v else minf(hv * 0.80, hu * 0.38)
+	var r0_uv := Vector2(cu, cv - hv + ins) if ridge_along_v else Vector2(cu - hu + ins, cv)
+	var r1_uv := Vector2(cu, cv + hv - ins) if ridge_along_v else Vector2(cu + hu - ins, cv)
+	var r0_w := _w(r0_uv.x, r0_uv.y)
+	var r1_w := _w(r1_uv.x, r1_uv.y)
+	var r0 := Vector3(r0_w.x, y_base + (r0_uv.x - cu) * slope_u + (r0_uv.y - cv) * slope_v + rise, r0_w.y)
+	var r1 := Vector3(r1_w.x, y_base + (r1_uv.x - cu) * slope_u + (r1_uv.y - cv) * slope_v + rise, r1_w.y)
+	var slopes: Array = [
+		[top[0], top[3], r1, r0], [top[1], top[2], r1, r0],
+	] if ridge_along_v else [
+		[top[0], top[1], r1, r0], [top[3], top[2], r1, r0],
+	]
+	var hips: Array = [
+		[top[0], top[1], r0], [top[2], top[3], r1],
+	] if ridge_along_v else [
+		[top[0], top[3], r0], [top[1], top[2], r1],
+	]
+	var uv := Vector2(-1.0, -1.0)
+	for s: Array in slopes:
+		var e0: Vector3 = s[0]
+		var e1: Vector3 = s[1]
+		var rr1: Vector3 = s[2]
+		var rr0: Vector3 = s[3]
+		var n := (e1 - e0).cross(rr0 - e0).normalized()
+		if n.y < 0.0:
+			n = -n
+		_mode = M_GLASS_ROOF + 0.75
+		if (e1 - e0).cross(rr0 - e0).dot(n) >= 0.0:
+			_quad(e0, e1, rr1, rr0, n, glass)
+		else:
+			_quad(e1, e0, rr0, rr1, n, glass)
+		_mode = M_STONE
+		var along := (e1 - e0).normalized() * 0.055
+		var lift := n * 0.04
+		for frac: float in [0.33, 0.67]:
+			var lo := e0.lerp(e1, frac) + lift
+			var hi := rr0.lerp(rr1, frac) + lift
+			var q0 := lo - along
+			var q1 := lo + along
+			var q2 := hi + along
+			var q3 := hi - along
+			if (q1 - q0).cross(q3 - q0).dot(n) >= 0.0:
+				_quad(q0, q1, q2, q3, n, metal)
+			else:
+				_quad(q1, q0, q3, q2, n, metal)
+	_mode = M_GLASS_ROOF + 0.75
+	for hp: Array in hips:
+		var a: Vector3 = hp[0]
+		var b: Vector3 = hp[1]
+		var c: Vector3 = hp[2]
+		var n := (b - a).cross(c - a).normalized()
+		if n.y < 0.0:
+			_tri(b, a, c, -n, glass, uv, uv, uv, -1.0)
+		else:
+			_tri(a, b, c, n, glass, uv, uv, uv, -1.0)
+	_mode = keep
 
 
 # --- the sampler ---
@@ -3687,3 +4175,27 @@ func kit_sampler() -> void:
 		arc.append(arc_c + Vector2(cos(ang), sin(ang)) * 2.2)
 	_prism(_circle(arc_c, 2.2, 8), g, g + 6.5, PAL_GLASS_NAVY, PAL_ROOF_GREY, M_SKIN + float(S_MIRROR) / 16.0, M_STONE)
 	kit_ring_spandrels(arc, arc_c, g + 6.5, g + 9.8, 2, 0.9, PAL_WHITE_STONE, 0.35, PAL_GLASS_NAVY)
+	# Contemporary university front (170 to 180 m): louvred curtain wall on the front, standing-seam
+	# copper cladding with deep-reveal windows (plain and yellow-lined) on the back (Dobra 55, 2026-12-20).
+	kit_front(Vector2(x0 + 170.0, z0), Vector2(x0 + 180.0, z0))
+	_kbox(0.0, 10.0, -6.0, 0.0, g, g + 10.0, PAL_DARK_STEEL)
+	kit_louvre_curtain(0.4, 9.6, [g + 0.2, g + 3.5, g + 6.7, g + 9.9], 2.0, PAL_GLASS_PALE, PAL_ALUMINIUM,
+			PAL_ROOF_PALE, [Color("#a9c93a"), Color("#5fae5a")], 0.30)
+	kit_front(Vector2(x0 + 180.0, z0 - 6.0), Vector2(x0 + 170.0, z0 - 6.0))
+	kit_standing_seam(0.0, 10.0, g, g + 10.0, PAL_PATINA_COPPER, 1.5, 0.09)
+	kit_deep_window(3.0, g + 4.5, 2.0, 0.65, PAL_PATINA_COPPER, PAL_GLASS_DARK, PAL_DARK_STEEL)
+	kit_deep_window(7.0, g + 4.5, 2.0, 0.65, PAL_PATINA_COPPER, PAL_GLASS_DARK, PAL_DARK_STEEL, 0.24, Color("#e8c514"))
+	# Contemporary glass-and-steel French balcony on the university block's west return (Nowowiejska 37A).
+	kit_front(Vector2(x0 + 170.0, z0 - 6.0), Vector2(x0 + 170.0, z0))
+	kit_french_balcony_glass(3.0, g + 4.2, 2.2, 0.8, PAL_WHITE_STONE, PAL_ALUMINIUM, glass, PAL_GLASS_PALE)
+	# Industrial depot bay sample and pitched shed skylight sample (Kaweczynska 16A, 2026-12-20).
+	kit_front(Vector2(x0 + 186.0, z0), Vector2(x0 + 198.0, z0))
+	_kbox(0.0, 12.0, -6.0, 0.0, g, g + 8.4, PAL_CREAM_STONE)
+	kit_depot_bays(0.0, 12.0, g, g + 5.8, 3, PAL_CREAM_STONE, PAL_OAK, PAL_IRON, g + 8.4, PAL_WHITE_STONE, [1])
+	kit_shed_lantern(6.0, -3.0, 1.5, 2.2, g + 8.4, 1.1, 0.0, 0.0, PAL_GLASS_PALE, PAL_DARK_STEEL)
+	# Contemporary double-skin research front (204 to 214 m) with a rooftop solar array (pwt, 2026-12-20).
+	kit_front(Vector2(x0 + 204.0, z0), Vector2(x0 + 214.0, z0))
+	_kbox(0.0, 10.0, -6.0, 0.0, g, g + 10.0, PAL_DARK_STEEL)
+	kit_double_skin(0.4, 9.6, [g + 3.0, g + 6.5, g + 10.0], 1.5, PAL_GLASS_STEEL, PAL_ROOF_PALE,
+			PAL_ALUMINIUM, [1])
+	kit_solar_rack(1.0, 9.0, -5.0, -1.0, g + 10.0, 4, PAL_GLASS_DARK, PAL_ALUMINIUM, 1.8, 0.4)

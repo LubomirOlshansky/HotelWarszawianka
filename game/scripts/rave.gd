@@ -34,7 +34,7 @@ extends "res://scripts/activity.gd"
 ## the run's stages (Stage: PICKUP, MEET, DRIVE, DOOR, RESULT), the door's questions, the pay and
 ## the club's hand-over. The first activity whose cards can run out unanswered (`_card_expired`:
 ## the door's question, the result card) and whose arrow says "???" (`target_label`). The hooded
-## man at the meeting point is a figure of his own (`_hood`, a Beacon without ring or column).
+## man at the meeting point is a figure of his own (`_hood`, a Beacon without its circle).
 ##
 ## Cost: idle, a 0.25 s timer; while a spot is active and near, four draw calls (the lights'
 ## MultiMesh, the dancers' MultiMesh, the booth, the DJ's strip is in the booth), the lights
@@ -263,7 +263,7 @@ var _rig: Node3D
 var _lights: MultiMeshInstance3D
 var _dancers: MultiMeshInstance3D
 var _booth: MeshInstance3D
-## The hooded man at the meeting point: a Beacon used only for his figure (no ring, no column).
+## The hooded man at the meeting point: a Beacon used only for his figure (no circle).
 var _hood: Node3D
 var _floor: Array[Vector3] = []
 var spent_usec := 0

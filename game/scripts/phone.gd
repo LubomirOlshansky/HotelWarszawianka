@@ -68,6 +68,8 @@ func facts(remember := true, search := true) -> Dictionary:
 	var flying := bool(m.get("flying"))
 	var f := {"can_ride": rides != null and rides.can_request() and not flying, "flying": flying,
 			"busy": busy(), "jobs_done": jobs_done, "missed": _callable(_missed(), flying) if remember else []}
+	var acts := m.get("activities") as Activities
+	f["missed_off"] = acts.callbacks_off() if acts != null and not f.missed.is_empty() else []
 	f["story"] = _story_next(wallet, f.missed)
 	var status: Dictionary = hud.status_now() if hud.has_method("status_now") else {}
 	if not status.is_empty():

@@ -4,7 +4,7 @@ extends SceneTree
 ##   - the paints: 8, ids unique, the factory red free and the default, black and green there
 ##     (the eggs need them), the gold one behind GOLD_EGGS egg cards, prices 50-150 zł (beta, F 2026-11-17) (ten paints since loop 3h slice 2: the Syrenki ones are free, opened by 5 and 20 Syrenki);
 ##   - the rule: on / switch / buy / short / locked for each case; when it shows (`open_rule`);
-##   - the place (F 2026-11-24): SPOT is mirek.gd's forecourt, FACE its door, off the street;
+##   - the place (F 2026-11-24): SPOT is mirek.gd's platform, FACE its door, off the street;
 ##     MOJE AUTO (`mine_shows`) lists only the cars and paints owned;
 ##   - buying with enough money pays the price once and owns the paint; too little pays nothing;
 ##     switching to an owned paint (or the factory red) is free; the gold one opens at 5 eggs;
@@ -36,7 +36,7 @@ const Upgrades := preload("res://scripts/upgrades.gd")
 const Dialogue := preload("res://scripts/dialogue.gd")
 const SCRATCH := "user://check_garage.cfg"
 const TAGS := ["hello", "buy", "black", "green", "gold", "switch", "short", "locked", "parts", "tt", "nitro", "part", "max",
-		"mine", "ask", "ask_yes", "ask_no", "cars", "style", "wing", "neon", "wing_buy", "neon_buy", "call", "go"]
+		"mine", "ask", "ask_yes", "ask_no", "cars", "style", "wing", "neon", "wing_buy", "neon_buy", "call", "go", "bag", "bag_buy", "seat", "seat_buy", "seat_saved"]
 const GarageCard := preload("res://scripts/garage_card.gd")
 ## F 2026-11-24: the workshop's building (the forecourt the game stops the car on is its frame's).
 const Mirek := preload("res://scripts/landmarks/mirek.gd")
@@ -58,6 +58,12 @@ const STOCK_TRIANGLES := {
 	"hatch": 292, "tt": 540, "bolonez": 564, "paszat": 564, "mjata": 548,
 	"kadilak": 610, "gr86": 496, "porsza": 530, "bawarka": 790, "mruczelago": 566,
 }
+
+
+## A car that only stands and is put somewhere (garage.gd `turn_out`).
+class TurnCar extends CharacterBody3D:
+	func relocate(to: Transform3D) -> void:
+		global_transform = to
 
 
 ## A fixed wall clock lets a fresh session load a missed call on either side of its deadline.
@@ -178,18 +184,36 @@ func _check_rules() -> void:
 	_expect("shown, a paint bought, spent out", Garage.open_rule({}, 0, {"black": 1}), true)
 
 
-## F 2026-11-24: the forecourt (SPOT) is the building's (mirek.gd WM_FORECOURT), the door faces the
+## F 2026-11-24, 2026-12-22: the lift platform (SPOT) is the building's (mirek.gd WM_PAD), the door faces the
 ## way the car is put there (FACE), the place is off the street (RING clear of the carriageway's
 ## middle, WM_O), and MOJE AUTO shows only what is owned (garage_card.gd `mine_shows`).
 func _check_place() -> void:
-	var f: Vector2 = Mirek.mr_world(Mirek.WM_FORECOURT.x, Mirek.WM_FORECOURT.y)
+	var f: Vector2 = Mirek.mr_world(Mirek.WM_PAD.x, Mirek.WM_PAD.y)
 	if f.distance_to(Garage.SPOT) > 0.3:
-		problems.append("place: SPOT %s is %.2f m from mirek.gd's forecourt %s" % [Garage.SPOT, f.distance_to(Garage.SPOT), f])
+		problems.append("place: SPOT %s is %.2f m from mirek.gd's platform %s" % [Garage.SPOT, f.distance_to(Garage.SPOT), f])
 	var v: Vector2 = Mirek.mr_world(0.0, 1.0) - Mirek.mr_world(0.0, 0.0)
 	if v.dot(Garage.FACE) < 0.999:
 		problems.append("place: FACE %s is not the hall's way in %s" % [Garage.FACE, v])
-	if Mirek.WM_FORECOURT.y - Garage.RING < 5.0:
-		problems.append("place: the forecourt's ring reaches the carriageway (v %.1f)" % (Mirek.WM_FORECOURT.y - Garage.RING))
+	if Mirek.WM_PAD.y - Garage.RING < 5.0:
+		problems.append("place: the platform's ring reaches the carriageway (v %.1f)" % (Mirek.WM_PAD.y - Garage.RING))
+	# The bay is there to drive in: the ring stays inside it, clear of the portal and of the tool wall.
+	if Mirek.WM_PAD.y - Garage.RING < float(Mirek.WM_BAY[2]) or Mirek.WM_PAD.y + 3.0 > float(Mirek.WM_BAY[3]):
+		problems.append("place: the platform's ring is not inside the drive-in bay")
+	# Closing Mirek's screen leaves the car on the platform with its nose to the street; a car elsewhere stays.
+	var turner := Garage.new()
+	var stand := TurnCar.new()
+	root.add_child(stand)
+	turner.car = stand
+	turner.at = Vector3(Garage.SPOT.x, 0.0, Garage.SPOT.y)
+	stand.global_position = turner.at + Vector3(1.0, 0.0, 0.0)
+	turner.turn_out()
+	var nose := -stand.global_transform.basis.z
+	_expect("turn out: nose to the street", Vector2(nose.x, nose.z).dot(-Garage.FACE) > 0.999, true)
+	stand.global_transform = Transform3D(Basis(), turner.at + Vector3(40.0, 0.0, 0.0))
+	turner.turn_out()
+	_expect("turn out: not a car elsewhere", stand.global_position.distance_to(turner.at) > 39.0, true)
+	stand.queue_free()
+	turner.free()
 	_expect("mine: a car owned", GarageCard.mine_shows("car", "switch"), true)
 	_expect("mine: the car driven", GarageCard.mine_shows("car", "on"), true)
 	_expect("mine: a car not bought", GarageCard.mine_shows("car", "buy"), false)
@@ -274,7 +298,7 @@ func _check_call() -> void:
 	at[0] = Vector3(Garage.SPOT.x + Garage.RING + 1.0, 0.0, Garage.SPOT.y)
 	m._run_tick(0.1)
 	_expect("call: the drive goes on outside the garage's own ring (where WJEŻDŻAM asks)", m.has_target(), true)
-	at[0] = Vector3(Garage.SPOT.x + 5.0, 0.0, Garage.SPOT.y)
+	at[0] = Vector3(Garage.SPOT.x + Garage.RING - 1.0, 0.0, Garage.SPOT.y)
 	m.vehicle = func() -> Array: return [at[0], 0.0, true, 0.0]
 	m._run_tick(0.1)
 	_expect("call: flying over the forecourt does not end the drive", m.has_target(), true)
@@ -732,7 +756,7 @@ func _check_shop_rules() -> void:
 				problems.append("shop: %s level %d is not dearer than the last" % [p["id"], i + 1])
 	for id: String in Upgrades.ORDER:
 		var row := Upgrades.find(id)
-		var said: bool = Upgrades.kind(id) == "look" or (row.get("blurb", []) as Array).size() == 2
+		var said: bool = Upgrades.kind(id) in ["look", "gear"] or (row.get("blurb", []) as Array).size() == 2
 		if row.is_empty() or (row["name"] as Array).size() != 2 or not said:
 			problems.append("shop: %s without names or blurbs in both languages" % id)
 		# The card's tile shows the short name whole (F 2026-11-24: everything reads).
@@ -872,6 +896,23 @@ func _check_shop_buying() -> void:
 	_expect("the Mjata, owned, free", g.choose_item("mjata"), "switch")
 	_expect("zł after switching", int(w.zl), 10)
 	_expect("paid in all", total - int(w.zl), 100 + 180 + 280 + 120 + 220 + 320 + 350 + 800)
+	# Everything the shop lists and sells hands something over for its price: a kind `choose_item` does not
+	# know would take the money and give nothing.
+	for id: String in Upgrades.ORDER:
+		var wb := _wallet(99999)
+		wb.respect = 99999
+		wb.keep[Upgrades.OPEN_KEY + "bawarka"] = true
+		var gb := _garage(wb)
+		if gb.item_rule_now(id) == "buy":
+			var was := str(gb.shop_state())
+			var cost := Upgrades.price(id, wb.tune)
+			_expect("buys %s" % id, gb.choose_item(id), "buy")
+			_expect("%s costs its price" % id, int(wb.zl), 99999 - cost)
+			_expect("%s is handed over" % id, str(gb.shop_state()) != was, true)
+			if Upgrades.kind(id) in ["gear", "look", "nitro"]:
+				_expect("%s once" % id, gb.choose_item(id), "owned")
+		gb.free()
+		wb.free()
 	# A save that bought the TT before it went off sale keeps it, free to switch to.
 	w.cars["tt"] = 20261201
 	_expect("an owned TT, off sale, free", g.choose_item("tt"), "switch")
@@ -885,7 +926,7 @@ func _check_shop_save() -> void:
 	w.persistent = true
 	w.path = SCRATCH
 	var g := _garage(w)
-	for id: String in ["mjata", "nitro", "tyres", "tyres", "engine"]:
+	for id: String in ["mjata", "nitro", "tyres", "tyres", "engine", "bag"]:
 		var before: int = w.write_count()
 		_expect("buy %s" % id, g.choose_item(id), "buy")
 		_expect("%s purchase writes once" % id, w.write_count() - before, 1)
@@ -898,7 +939,8 @@ func _check_shop_save() -> void:
 	_expect("saved nitro", bool(back.nitro), true)
 	_expect("saved tyres", Upgrades.level(back.tune, "tyres"), 2)
 	_expect("saved engine", Upgrades.level(back.tune, "engine"), 1)
-	_expect("saved zł", int(back.zl), 5000 - 800 - 350 - 100 - 180 - 120)
+	_expect("saved warm bag", Upgrades.has_look(back.tune, "bag"), true)
+	_expect("saved zł", int(back.zl), 5000 - 800 - 350 - 100 - 180 - 120 - 80)
 	_expect("has progress", back.has_progress(), true)
 	# A save from before G13 (a [garage] section with paints only): the hatch, untuned, no nitro.
 	var old := ConfigFile.new()
