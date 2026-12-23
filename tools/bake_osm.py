@@ -656,6 +656,10 @@ def main(src, trees_src, dst, extras_src=None, more_src=None, corner_rules=None)
     # code runs on a baked map).
     import varso_lot
     print("varso_lot: " + varso_lot.apply(out))
+    # The Praga bank at Most Świętokrzyski (reel frame, 2026-12-22): its beach and closed woods, which
+    # neither OSM nor the tree scan has (tools/praga_beach.py).
+    import praga_beach
+    print(praga_beach.apply(out))
     # WTS DESKA's garden (F 2026-12-18): the striped lawn, walk, hedges, the pale car park, thujas and
     # its parked cars (tools/deska_ground.py); before barrier_gates, which reads the hedges.
     import deska_ground

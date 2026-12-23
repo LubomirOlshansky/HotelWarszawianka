@@ -362,6 +362,7 @@ const GHOST_SUN_HIGH := 40.0
 const GHOST_SUN_SCALE := 1.9
 var _ghost_px := Vector4.ZERO
 var _started := false
+var _models: Models = Models.production_clock()
 ## Time of day (N / TIME / --time=), the radio (R / RADIO / --radio=), the VHS
 ## tape overlay (KASETA pulses it, no setting) and the title screen (skipped by the testing flags).
 var tod: TimeOfDay
@@ -1738,7 +1739,7 @@ func _build_world() -> void:
 	radio.station_changed.connect(dialogue.on_station_changed)
 	missions.dialogue = dialogue
 	missions.heli_open = func() -> bool: return First10.heli_available(wallet, hud.vehicle_shown)
-	hud.set_wallet(wallet.zl, wallet.respect)
+	hud.open_wallet(wallet)
 	wallet.changed.connect(hud.set_wallet)
 	wallet.changed.connect(func(_zl: int, _respect: int, gained: int) -> void:
 		if gained > 0:
@@ -2216,14 +2217,8 @@ func _set_quality(choice: int, save_now := true) -> void:
 	quality_choice = clampi(choice, Tiers.AUTO, Tiers.EXPERIMENTAL)
 	if quality_choice == Tiers.AUTO and settings.quality != Tiers.AUTO and _started: _keep.rejoin(self)  # code review 13 Dec: back to Auto starts from the saved level
 	quality = auto_quality if quality_choice == Tiers.AUTO else quality_choice
-	# A change that crosses the detail threshold (Settings or Auto's live steps) asks the car for
-	# its other body; the car swaps it when it next stands still (car.gd `detail_pending`), so a
-	# rebuild never lands mid-drive (audit 18 Dec, PR #1687).
-	var detail_changed := (Tiers.level >= Tiers.HIGH) != (quality >= Tiers.HIGH)
 	Tiers.level = quality
-	Models.rich_road = quality >= Tiers.HIGH
-	if detail_changed and car != null and Models.has_rich_body(str(Models.PLAYER_BODIES.get(car.model, ""))):
-		car.detail_pending = true
+	Models._set_road_detail(quality >= Tiers.HIGH, traffic, car)  # bodies swap only at a stop (ADR-0042)
 	RenderingServer.global_shader_parameter_set("glass_mode", Tiers.glass_mode(quality))
 	if settings.quality != quality_choice and _started: _keep.chosen(self, save_now)  # perf thread: saved, Experimental too (quality_keep.gd)
 	tod.apply_level(quality)
@@ -4509,6 +4504,7 @@ func _load_settings() -> void:
 	auto_quality = _keep.auto_level(self, Tiers.for_device(model_name, RenderingServer.get_video_adapter_name() if flags._flag_model == "" else "", OS.get_name(), Tiers.ram_gib()))
 	quality_choice = flags._flag_quality if flags._flag_quality != -2 else settings.quality
 	quality = auto_quality if quality_choice == Tiers.AUTO else quality_choice
+	Models._set_road_detail(quality >= Tiers.HIGH)
 	_keep.launch(self)
 	Tiers.full_image = settings.image_full
 	print("quality: %s · Auto picks %s for %s" % [Tiers.describe(quality_choice, quality, model_name),
@@ -4686,6 +4682,8 @@ func _open_full_map() -> void:
 	_story_tick()  # the questlines' starts and quest focus as they are now (the same)
 	print("full map: open (paused), %d places found on it" % found.size())
 	_blip_sound()
+	# The next step as it is on the road: asked with the map up, every call would read "unavailable" (a card is up).
+	var step := phone.next_step() if phone != null else {}
 	hud.open_full_map(Vector2(pos.x, pos.z), yaw, found)
 	if not hud.full_map_open():
 		push_warning("main.gd: map did not open, keeping the city active")
@@ -4706,6 +4704,7 @@ func _open_full_map() -> void:
 				syrenki.entries.size() if syrenki != null else 0)  # loop 3h slice 1 (+ slice 2: the Syrenki line)
 	hud.full_map.quit_what = _quest_quit_name()  # F 2026-11-08: QUIT on the QUESTS screen's NOW line
 	hud.full_map.hints = hints  # 2026-11-16: the map's coach marks (hints.gd)
+	hud.full_map.next_step = step
 	_fill_map_list(_quest_entries())  # 2026-11-17: the QUESTS screen's facts (quest_book.gd)
 	_wire_full_map()
 	if quest_tab_flag >= 0:
@@ -4760,19 +4759,13 @@ func _fill_map_list(entries: Array) -> void:
 	if districts != null and districts.ready_ok:
 		f["districts"] = districts.view()
 		f["total"] = districts.percent_total()
-	if syrenki != null:
-		f["syrenki"] = [syrenki.found_count(), syrenki.entries.size()]
-	if cassettes != null and cassettes.ready_ok:
-		f["tapes"] = [cassettes.entries.filter(func(x: Dictionary) -> bool: return cassettes.is_taken(str(x["id"]))).size(), cassettes.entries.size()]
-	if notes != null:
-		f["places"] = [notes.places.filter(func(x: Dictionary) -> bool: return notes.is_found(str(x["id"]))).size(), notes.places.size()]
+	QuestBook.finds(f, syrenki, cassettes, notes)
 	# The "?" of the First steps not done whose place nothing else shows (map_track.gd).
 	hud.markers.put_all(MapTrack.OWNER, MapTrack.unknown_marks(intro, _unknown_places(),
 			{"garage": hud.markers.has("garage:workshop")}) if wallet != null else [])
 	var step_id := str(main_step.get("id", ""))
 	hud.full_map.set_next([main_step.get("pl", ""), main_step.get("en", "")], main_step.get("at", Vector2.INF),
 			step_id.trim_prefix("story_") if step_id.begins_with("story_") else "")
-	hud.full_map.next_step = phone.next_step() if phone != null else {}
 	var route := jobs.stand_entry(jobs.next_stand) if quest_pin.is_empty() and jobs != null and jobs.pointing() else quest_pin
 	hud.full_map.set_book(f, route)
 
@@ -5393,7 +5386,6 @@ func _unstuck() -> void:
 ## (hints.gd `use_flags`).
 func _hints_frame(dt: float) -> void:
 	_hints_t += dt
-	if hints != null and title == null and Hints.STEER_CUES.has(hints.force): first10.hold_steer_cue(int(Hints.STEER_CUES[hints.force])); return
 	if hints == null or hints.off or _hints_t < 0.2 or title != null or _bench_ghost != null or hud.settings_open():
 		return
 	if first10 != null and first10.guided():
@@ -5788,6 +5780,10 @@ static func _compass_yaw(yaw: float) -> float:
 func _paused_frame() -> void:
 	if not is_inside_tree() or not get_tree().paused or not _started:  # a reload (NEW GAME) takes the scene out while the tree still signals it
 		return
+	if _models.refresh_beacon_access():  # the light settings changed while paused
+		if police != null: police._halos_frame()
+		if flags.lineup:
+			if harness != null: harness._fleet_frame(0.0)
 	if barrier_cull != null:
 		barrier_cull.update(cam)
 	governor.interrupted = true
@@ -5824,6 +5820,7 @@ func _process(dt: float) -> void:
 	if not _started:
 		return
 	var t_main := Time.get_ticks_usec()
+	_models.advance_beacon(dt)  # Before the police child submits its halos.
 	if flags.bench or flags.probe:
 		if harness != null: harness._bench_frame()
 	_read_input(dt)
@@ -6143,6 +6140,8 @@ func _set_palace_lights(local: Dictionary) -> void:
 func _feed_life(pos: Vector3) -> void:
 	if traffic == null:
 		return
+	if traffic.body_upgrade_pending and absf(car.forward_speed) < Car.DETAIL_SWAP_SPEED:
+		traffic.refresh_body_detail(true)
 	var ground: Vector3 = car.global_position if not flying else Vector3(pos.x, map.ground_height(pos.x, pos.z), pos.z)
 	traffic.player_pos = ground
 	traffic.player_vel = car.vel if not flying else Vector3.ZERO
@@ -6845,9 +6844,11 @@ func _on_pinch(ratio: float) -> void:
 	if _pinch_run >= FollowCamera.PINCH_STEP:
 		_pinch_run = 1.0
 		_zoom_view(-1)
+		hud.count_pinch(wallet)
 	elif _pinch_run <= 1.0 / FollowCamera.PINCH_STEP:
 		_pinch_run = 1.0
 		_zoom_view(1)
+		hud.count_pinch(wallet)
 
 
 ## Foreground screens get their own input. The venue owner includes the floor 38 visit.

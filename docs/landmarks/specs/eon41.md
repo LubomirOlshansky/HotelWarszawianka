@@ -1,73 +1,82 @@
 # Wybrzeże Kościuszkowskie 41 (the power company's building): spec
 
-Site key `eon41` in `game/scripts/landmarks.gd` (`_find_eon41`, `_build_eon41`). Written 2026-11-13
-from F's three photos and sixteen Commons photos of Nos. 37 and 41 (gathered on the Mac, refs/asp37/) (the corner from the street, the whole front with the red roof sign, the
-stair tower and the medallion wall close up) and the building's history (1937-39, Czesław
-Jabłoński and Józef Korszyński; the sandstone façade renovated 2023-24). The photos are reference
-only and are not in the repository. The real roof sign is the company's red logo: here it is the
-parody ELEKTRON, never the real name.
+Site key `eon41` in `game/scripts/landmarks/powisle.gd` (`_find_eon41`, `_build_eon41`). Written
+2026-11-13 from F's three photos and Commons photos (`refs/asp37`); remeasured and rebuilt
+2026-12-22 for the still reel (F's frame 9818): it was 25 m high where the roof is at 18 m, its glass
+tower stood on the wrong side of the curve, and the Flisac flats stood inside its walls. The history: 1937-39, Czesław
+Jabłoński and Józef Korszyński. The real roof sign is the company's; here it is the parody ELEKTRON.
 
 ## 1. Identity
 
-The 1930s functionalist power-company building at the corner of Tamka and Wybrzeże Kościuszkowskie:
-two flat sandstone wings meeting in a rounded corner, a tall glass-block stair tower with a round
-lantern on top, and twelve bronze medallions on the curved wall. What makes a passer-by say it: the
-curve with its medallions, the glass tower with the lantern, the red letters on the roof.
+1. **A long, plain five-storey L in pale stone**, rows of white-framed windows.
+2. **The corner**: a slightly higher block with pilasters, a windowless curve with bronze medallions, and beside it on Tamka a round stair tower of glass blocks.
+3. The red sign on the corner block's roof.
 
 ## 2. Massing
 
-An L of two wings round a courtyard, 14 m deep: the Tamka wing about 55 m and the Wybrzeże wing
-about 50 m, the mapped outline (centrum.json) with its zigzag corner replaced by a true quarter
-arc of radius 9 m. Five storeys (photo report) to 21.5 m; the corner block (the Tamka end and the first 40 m of the
-Wybrzeże wing) a storey higher, 25.5 m; the stair tower 30 m with the lantern to 35 m.
+3D check: refs/bank/3dtiles/bank_top.png 2026-12-22
+
+Heights are over the lowest ground under the building; the roofs are GUGiK's 2018 laser model
+(`tools/massing_parts.py 330,-660,560,-440 --heights`) where it covers the building.
+
+| volume | map | 3D view | verdict |
+| --- | --- | --- | --- |
+| Wings | an L, h 14.2 | flat, 18 m all round (GUGiK) | fixed: 17.8 m (was 21.5) |
+| Corner block | in the outline | one low storey over the wings | fixed: 19.4 m (was 25.5) |
+| Stair tower | a round bump west of the curve | round, a little over the wings | fixed: 18.9 m, on Tamka (was 30 m, on the river side) |
+| Roof lantern | none | a stump in the 3D view, gone in the 2024-25 photos | fixed: removed |
+| Roof plant | none | a long line on the Tamka wing | fixed |
+| Court wing | a low block, h 7.6 | 11 m (GUGiK) | match: LoD2 draws it again |
 
 ## 3. Facade, base to top
 
-Plinth in dark stone 1.3 m; the sandstone wall with rows of tall punched windows (the building
-shader's punched skin); a pale cornice 0.7 m and a parapet of 0.6 m at each eave. The Tamka face has
-two doors (3.6 m dark panels under pale lintels); by the tower a dark plaque. The curved wall carries
-twelve bronze medallions (rim, pale star, boss), 1.3 to 2.6 m across, from 7.8 to 19.8 m up. The
-stair tower is a rounded glass front 5.5 m wide with a pale ledge at every storey.
+| side | faces | view | photo | hero | shows |
+| --- | --- | --- | --- | --- | --- |
+| River front | north-east | 225 | refs/asp37/EON_Polska_SA_headquarter_Warsaw_Wybrze_e_Ko_ciuszkowskie_41.jpg | yes | 15 bays, the corner block's 4, two doors |
+| Corner | north | 180 | refs/wk43/street/map_1346020126897753.jpg | yes | curve, medallions, glass tower |
+| Tamka | north-west | 135 | refs/asp37/41_Wybrze_e_Ko_ciuszkowskie_Street_01.jpg | yes | 17 bays, attic windows, dark plinth |
+| Court | south | 0 | refs/flis/street/map_184504610662065.jpg | no | not seen from any street: plain window rows after the 3D view |
+
+Rows at 2.2, 5.9, 9.3 and 12.7 m, windows 2 x 1.9 m, small attic windows at 15.9 m.
 
 ## 4. Roof
 
-Flat, grey, with the parapet. On the tower a lantern: a white band 1.3 m, an open drum of twelve
-steel posts with diagonals 2.9 m high, a white rim, 3.6 m radius. Two red roof signs: ELEKTRON on
-the corner block facing Tamka and on its Wybrzeże wing facing the river.
+Flat, grey, a low parapet, plant boxes.
 
 ## 5. Colour and material
 
-Sandstone #b3a78f (renovated, lighter), cornice #c4b9a2, plinth #625d55, glass #56646c, steel
-#3b4044, lantern white #e9e6de, medallions #5f5f52 with #8a8b78, the sign red. All in the city's
-building surface: no new draw call.
+Stone #c4b9a5, trim #d8cfbd, plinth #5b5852, frames #ece9e1, glass #56646c, bronze #8b8674.
 
-## 6. Ground and night
+## 6. Ground
 
-The wings and the tower collide. The windows follow the building shader's night rule; the roof sign
-glows as neon.
+The wings, the block and the tower collide.
 
-## 7. Detail level and budget
+## 7. Night and hours
 
-L2, budget 1300 triangles (measured 971). One surface with the city.
+Night check: no night photo (none found with an open licence), family default
 
-## 8. Parts table
+Family: neon and letters
+
+Profile: office_rows
+
+| element | where | colour | hours | kit call |
+| --- | --- | --- | --- | --- |
+| letters | corner block's roof | red | dusk to dawn | signs, ELEKTRON |
+| stairwells | the glass-block stair tower on Tamka | warm white | dusk to dawn | M_PAVILION (a guess: stairs stay lit) |
+
+By day and in rain: the tower mirrors the sky; the plinth goes nearly black in rain.
+
+## 8. Detail level and budget
+
+L2, triangle budget 2600
+
+## 9. Parts table
 
 | id | shape | size | position | material | feature |
 | --- | --- | --- | --- | --- | --- |
-| wings | prism of the mapped L | 14 m deep, 21.5 m | Tamka and Wybrzeże faces | sandstone, punched skin | identity |
-| corner_arc | quarter arc, 8 segments | radius 9 m | the corner | sandstone | rounded corner |
-| block | prism, one storey over | 4 m on the corner block | Tamka end and the first 40 m of the river wing | sandstone | the higher corner block |
-| tower | five-sided glass prism with ledges | 5.5 m wide, 30 m | Wybrzeże face beside the arc | glass, pale ledges | glass stair tower |
-| lantern | drum, 12 posts, white band and rim | 3.6 m radius, 5 m | over the tower | white, steel | round lantern |
-| medallions | three stacked discs, twelve | 1.3 to 2.6 m | on the arc, 4.6 to 19.8 m up | bronze | metal ornaments |
-| doors | dark panels with lintels | 3.8 × 3.6 m | Tamka face | dark stone | entrances |
-| signs | neon letters | 2.2 m tall | roof of the corner block, two faces | red neon | ELEKTRON |
-
-## 9. Driving
-
-The wings and the tower collide; the courtyard side is as mapped.
-
-## Open
-
-- Phone look check by day and night.
-- Photos of the courtyard side and the Tamka face's ground floor (doors, plaque) are still missing.
+| wings | prism | 14 m deep, 17.8 m | the mapped L | M_STONE | 1 |
+| windows | casements | 2 x 1.9 m | both street fronts | M_PANE | 1 |
+| block | prism, 5 pilasters | 12 x 12 x 19.4 m | the corner | M_STONE | 2 |
+| medallions | 6 discs | r 0.6 to 0.75 m | the curve | M_STONE | 2 |
+| tower | 12-sided prism with ledges | r 2.5 m, 18.9 m | Tamka side of the curve | M_GLASS | 2 |
+| sign | neon | 2.2 m | block's roof | neon | 3 |
