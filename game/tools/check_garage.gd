@@ -1375,7 +1375,9 @@ func _check_looks() -> void:
 	# The show cars (show_cars.gd, data/show_cars): every file builds a car that stands on the road and stays
 	# light enough for a street.
 	var show_cars: GDScript = load("res://scripts/show_cars.gd")
-	for id: String in show_cars.call("ids"):
+	var shown_ids: PackedStringArray = show_cars.call("ids")
+	_expect("the show cars' files are found", shown_ids.is_empty(), false)
+	for id: String in Array(shown_ids) + Array(shown_ids).map(func(i: String) -> String: return i + ":calm"):
 		var shown: ArrayMesh = show_cars.call("mesh", id)
 		var triangles := Models.arrays_triangles(shown.surface_get_arrays(0)) if shown != null and shown.get_surface_count() == 1 else 0
 		_expect("show car %s: one surface, 200 to 1,000 triangles (%d)" % [id, triangles], triangles >= 200 and triangles <= 1000, true)

@@ -10,8 +10,9 @@ extends RefCounted
 ##   marks   colour laid on the shell, seen from `on` (side, left, right, top, front, back): a convex polygon in metres
 ##           ((z, y), (x, z) or (x, y)), "mx" for both halves, "lamp": "head" or "tail"
 ##   text    big block digits laid the same way: t, on, at, h, ink
-##   add     solid extras: box (at, size, turn), disc (at, out, r, deep, ring, inner), wing (z, y, half, chord, foot, end)
-##   inks    names for colours
+##   add     solid extras: box (at, size, turn), disc (at, out, r, deep, ring, inner), cone (at, out, r, long),
+##           wing (z, y, half, chord, foot, end)
+##   inks    names for colours; paints: other sets of them, "calm" for a street that is loud already
 ##
 ## Fit it to a car 40 pixels long: one strong shape, two or three colours, parts no thinner than 15 cm.
 
@@ -36,13 +37,17 @@ static func ids() -> PackedStringArray:
 	return out
 
 
-## The car's mesh, nose at -z, standing on y = 0, for Models.material(). Built once.
+## The car's mesh, nose at -z, standing on y = 0, for Models.material(). "rauta:calm" is the same car in
+## another of its paints. Built once.
 static func mesh(id: String) -> ArrayMesh:
 	if not _meshes.has(id):
-		var spec: Variant = JSON.parse_string(FileAccess.get_file_as_string(DIR + id + ".json"))
-		if not spec is Dictionary:
+		var spec: Variant = JSON.parse_string(FileAccess.get_file_as_string(DIR + id.get_slice(":", 0) + ".json"))
+		var paint := id.get_slice(":", 1) if ":" in id else ""
+		if not spec is Dictionary or (paint != "" and not spec.get("paints", {}).has(paint)):
 			push_error("show_cars: no car %s" % id)
 			return null
+		if paint != "":
+			(spec["inks"] as Dictionary).merge(spec["paints"][paint], true)
 		_meshes[id] = _build(spec)
 	return _meshes[id]
 
@@ -312,6 +317,9 @@ static func _add(s: Models.Shape, d: Dictionary, flip: float, inks: Dictionary) 
 		"disc":
 			var out := Vector3(d["out"][0] * flip, d["out"][1], d["out"][2]).normalized()
 			_disc(s, Vector3(d["at"][0] * flip, d["at"][1], d["at"][2]), out, d["r"], float(d.get("deep", 0.05)), _fin(inks, str(d.get("ring", d["ink"]))), f, float(d.get("inner", 0.8)))
+		"cone":
+			var axis := Vector3(d["out"][0] * flip, d["out"][1], d["out"][2]).normalized()
+			_cone(s, Vector3(d["at"][0] * flip, d["at"][1], d["at"][2]), axis, d["r"], d["long"], f)
 		"wing":
 			_wing(s, d, inks)
 		_:
@@ -329,6 +337,17 @@ static func _disc(s: Models.Shape, at: Vector3, out: Vector3, r: float, deep: fl
 		if inner < 1.0:
 			s.quad(at + a * r, at + b * r, at + b * r * inner, at + a * r * inner, ring, out)
 		s.tri(at, at + a * r * inner, at + b * r * inner, face, out)
+
+
+## Six sides to a point, open at the foot's inside: a fir tree on a roof.
+static func _cone(s: Models.Shape, at: Vector3, axis: Vector3, r: float, long: float, f: Array) -> void:
+	var u := axis.cross(Vector3.UP if absf(axis.y) < 0.9 else Vector3.RIGHT).normalized()
+	var v := axis.cross(u)
+	for k in 6:
+		var a := u * cos(TAU * k / 6.0) + v * sin(TAU * k / 6.0)
+		var b := u * cos(TAU * (k + 1) / 6.0) + v * sin(TAU * (k + 1) / 6.0)
+		s.tri(at + a * r, at + b * r, at + axis * long, f, a + b + axis * r / long)
+		s.tri(at, at + a * r, at + b * r, f, -axis)
 
 
 static func _wing(s: Models.Shape, d: Dictionary, inks: Dictionary) -> void:

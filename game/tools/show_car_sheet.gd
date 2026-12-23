@@ -4,7 +4,7 @@ extends SceneTree
 ##   godot --path game --resolution 320x180 --script res://tools/show_car_sheet.gd -- [--cars=rauta,maluch]
 ##       [--views=far,nose,tail,side,front,back,top] [--size=640x420] [--out=PATH]
 ## "far" is Karowa's camera and scale (1920 lines for 167.5 m), blown up four times without smoothing.
-## Writes PATH.png, a row a car, and prints each car's triangles. "game:N" is a rival, to compare.
+## Writes PATH.png, a row a car, and prints each car's triangles. "game:N" is a rival, to compare; "rauta:calm" is another paint.
 
 const Models := preload("res://scripts/models.gd")
 const ShowCars := preload("res://scripts/show_cars.gd")
@@ -67,6 +67,9 @@ func _run() -> void:
 	for row in cars.size():
 		var car := MeshInstance3D.new()
 		car.mesh = Models.rival_mesh(int(cars[row].get_slice(":", 1)), true) if cars[row].begins_with("game:") else ShowCars.mesh(cars[row])
+		if car.mesh == null:
+			quit(1)
+			return
 		car.material_override = Models.material()
 		vp.add_child(car)
 		print("%s: %d triangles" % [cars[row], Models.arrays_triangles(car.mesh.surface_get_arrays(0))])
