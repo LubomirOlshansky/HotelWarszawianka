@@ -147,6 +147,8 @@ var promo_heli := PackedFloat32Array()
 ## car and camera of promo_reel.gd, START s (6) after the city is up.
 ## --reel=powisle[,START]: Powiśle's 12 s cast and full jazz terrace, START s (0) after the city
 ## is up. Uses F's portrait framing and Fri 13:25 on 2026-12-04 unless the shot flags override them.
+## --reel=play,NAME[,TOP]: a mission played on the HUD's own stick and pedals for a gameplay reel
+## (promo_play.gd: heli, kebab, police).
 ## Empty: none.
 var reel := PackedStringArray()
 var out_dir := "user://"
@@ -888,6 +890,10 @@ func parse_with(args: PackedStringArray) -> void:
 			stats_flag = arg.trim_prefix("--stats=")
 		elif arg == "--heli":
 			start_flying = true
+		elif arg.begins_with("--hud-safe="):  # videos: the HUD off Instagram's own buttons (screen_points.gd)
+			var hs_safe := arg.trim_prefix("--hud-safe=").split(",")
+			if hs_safe.size() == 2:
+				preload("res://scripts/screen_points.gd").film_safe = Vector2(float(hs_safe[0]), float(hs_safe[1]))
 		elif arg.begins_with("--reel="):
 			reel = arg.trim_prefix("--reel=").split(",")
 		elif arg.begins_with("--promo-heli="):
