@@ -287,8 +287,9 @@ const BUDGET := {
 	"aleje28": 3000,  # L2 footprint, stepped roof and two dressed public fronts, spec budget.
 	"ns4a": 1200,  # 2026-11-26 Nowy Świat 4A from F's night photo: lobby, copper fascia, glass with lit fins, flag band, top storey, roof box, flag: 1097 tris, +0 draw calls
 	"dom_partii": 14300,  # 2026-11-21 teaser 4 (F): café guests and dogs at the tables, then the courtyard by the bar (deckchairs, a stage, crowds): 13593 tris; earlier: 2026-11-12 rebuilt whole from F's photos: 5202 tris; 2026-11-19 the arcade, terrace, cafés and tables: 7225 tris, +0 draw calls
-	"eon41": 1300,  # 2026-11-13 photo rebuild (F): the power company's L-block, curve, medallions, glass tower, lantern
-	"asp37": 1600,  # 2026-11-13 the Academy of Fine Arts: the 1914 school and JEMS's wing
+	"eon41": 2600,  # 2026-12-22 remeasured: real windows in rows, the corner block, curve, stair tower
+	"asp37": 2600,  # 2026-12-22 rebuilt from the 3D view: street bar, zinc box, studio range, columned head
+	"wk43": 1050,  # 2026-12-22 the stone cube at Tamka
 	"deski": 3100,
 	"plaza_przystan": 1850,
 	"rynek": 3100,
@@ -651,7 +652,7 @@ const BUDGET := {
 	"bankowy_east": 4500,
 	"filharmonia": 6400,  # 2026-11-24: the Jasna front from the photos (arcade, doors, inscription, balustrade); was 1450
 	"teatr_polski": 760,
-	"teresy": 900,  # 2026-11-13 photo rebuild (cream plaster, round-headed windows, porch, spire)
+	"teresy": 1100,  # 2026-12-22 basilica with aisles and the chapel, from the 3D view
 	"flisac": 4200,  # 2026-11-13: the grid of panes, loggias and shop glass, 3,552 triangles
 	"florian": 2480,
 	"bazar": 2210,

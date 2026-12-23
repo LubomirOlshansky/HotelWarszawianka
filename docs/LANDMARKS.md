@@ -77,7 +77,7 @@ and Marii Magdaleny are not in the game.
 | --- | --- | --- | --- | --- | --- |
 | Kościół Najświętszego Zbawiciela | Plac Zbawiciela 1 | `zbawiciela`, rebuilt 2026-11-13 from F's ten photos and Mapillary (spec sections 9-10): white plaster, columned portal, tall arched window, stepped attic, towers to about 70 m with dark green bell caps and needle spires, gabled verdigris roofs, crossing lantern, domed chapel; the square's colonnades as columns (`zbawiciela_plac`) | A | 41 / 11 + F's 10 | tower height unconfirmed; north transept back and apse unseen |
 | Kościół św. Aleksandra | Plac Trzech Krzyży | `aleksander`, rebuilt 2026-11-13 from nine Mapillary photos, F's T23 photos and LoD2 heights (spec): stepped podium, a blank white drum, an upper drum of arched windows and niches, a low green copper dome with a small cross (no lantern, no towers since the post-war rebuild), a six-column Corinthian portico on each end, 2340 tris. December night refit gives the porticoes a stronger warm wash and leaves the drum softer | A | 77 / 12 + F's 3 | the north portico's east flight, dome ribs and modern night photo match |
-| Kościół św. Teresy | Tamka 4A | `teresy` | in rebuild | 33 / 1 | own thread, not touched here |
+| Kościół św. Teresy | Tamka 4A | `teresy`, remeasured 2026-12-22 on the 3D view and GUGiK roofs (spec): basilica with aisles, octagonal chapel | B | F's photos, `refs/bank` | side door look check |
 
 ### Church kit (outline plus guessed style, front end by nearest road)
 
