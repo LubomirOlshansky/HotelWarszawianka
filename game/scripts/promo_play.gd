@@ -6,11 +6,13 @@ extends Node
 ## Unlike the testing autopilots it doesn't pass through walls, and unlike play_as_player.gd it
 ## drives fast: the speed comes from the bend ahead, and it steers round the car in front.
 ##
-## NAME: heli (a stranger's dead TESŁO from Krakowskie Przedmieście over Plac Zamkowy to its
-## charger; with --heli --at=-440,-540, the own car out of the picture), land (only its last 150 m; --heli --at=67.7,-838.1), kebab (the order of --kebab=N), police (away from --police=N by the
+## NAME: heli (a stranger's dead TESŁO along Krakowskie Przedmieście, round Plac Zamkowy and to its
+## charger; with --heli --at=-440,-540, the own car out of the picture), pick (the hook, --heli
+## --at=260,-950), land (the last 150 m; --heli --at=67.7,-838.1), kebab (the order of --kebab=N), police (away from --police=N by the
 ## points after TOP: --reel=play,police,58,X,Z,X,Z...). TOP is the most km/h it drives. Every second and every change prints one "play:" line with the reel's clock, so the
 ## cut finds its moments. Videos only: built by promo_mode.gd when the flag is given.
 
+const LaneGraph := preload("res://scripts/lane_graph.gd")
 const PlaytestRoute := preload("res://scripts/playtest_route.gd")
 
 ## Sideways grip the driver counts on (m/s²): higher = later braking and more skids.
@@ -24,19 +26,27 @@ const PASS_SIDE := 3.2
 const STUCK_S := 1.6
 const BACK_S := 1.1
 
-## Over Krakowskie Przedmieście: the hook at the south end, along the street past the Bristol to the
-## castle, then over the Old Town and its market square.
-const HELI_CAR := Vector2(-497, -668)
-const HELI_LINE := [Vector2(-560, -800), Vector2(-592, -905), Vector2(-657, -1064), Vector2(-717, -1333), Vector2(-752, -1500),
-		Vector2(-812, -1750), Vector2(-790, -1880)]
-## Where "land" hooks on instead: 150 m short of the charger by the old power station, so the last shot is a short take.
-const LAND_CAR := Vector2(102, -901)
+## Over Krakowskie Przedmieście: from the university past the Bristol to the castle and round its
+## square (F 2026-12-23: the turn is there, not over the Old Town's market).
+const HELI_LINE := [Vector2(-560, -800), Vector2(-592, -905), Vector2(-657, -1064), Vector2(-717, -1333), Vector2(-725, -1470)]
+## The three takes of the tow, one shot each: where the dead car stands and the way the helicopter
+## looks (degrees). heli = the flight (its hook is not shown), pick = the hook on a wide road, land =
+## the last 150 m to the charger by the old power station. pick,X,Z,DEG tries another place.
+const TAKES := {
+	"heli": [Vector2(-497, -668), 17.5],
+	"pick": [Vector2(90, -1122), 20.0],
+	"land": [Vector2(102, -901), 17.5],
+}
 ## The dead car stands across the lane this much, so that its side is seen from behind the helicopter.
 const STAND_DEG := 50.0
 const HELI_UP := 27.0
-## The view's height (m) while it hooks on and sets down, and on the way: close enough to know the car.
-const VIEW_CLOSE := 44.0
-const VIEW_WAY := 74.0
+## The queue behind it: the first cars this far back (m), then one every JAM_GAP m.
+const JAM_FROM := 9.5
+const JAM_GAP := 7.6
+## The view's height (m): far, as in the game, so that the city shows (F 2026-12-23, "from afar, so the
+## details are seen"); a little closer only where the car comes down by the charger.
+const VIEW_FAR := 96.0
+const VIEW_LAND := 64.0
 ## It hangs over the car this long (s), so that the camera is still when the shot begins.
 const SETTLE_S := 4.0
 
@@ -50,8 +60,6 @@ var _leg := 0
 var _still := 0.0
 var _back := 0.0
 var _side := 1.0
-var _was_carrying := false
-var _hooked_at := -1.0
 
 
 static func make(v: PackedStringArray, m: Node) -> Node:
@@ -76,7 +84,7 @@ func _process(dt: float) -> void:
 			_m.tod.speed = 0.0  # one light for every shot
 	_t += dt
 	match kind:
-		"heli", "land":
+		"heli", "pick", "land":
 			_heli(dt)
 		_:
 			_car(dt)
@@ -220,8 +228,8 @@ func _heli(dt: float) -> void:
 		_strand(tow)
 		if not tow.strand.is_empty():
 			var c: Vector3 = tow.strand["at"]
-			h.place(c + Vector3(0, 14, 0), deg_to_rad(17.5), 14.0)
-		_m.fcam.heli_view = VIEW_CLOSE
+			h.place(c + Vector3(0, 14, 0), deg_to_rad(_take()[1]), 14.0)
+		_m.fcam.heli_view = VIEW_LAND if kind == "land" else VIEW_FAR
 		if _m.flags.hide_hud:
 			_m.money_pop.visible = false  # the picture is clean of the pay too
 	var at := Vector2(h.global_position.x, h.global_position.z)
@@ -230,15 +238,20 @@ func _heli(dt: float) -> void:
 		var c: Vector3 = tow.strand["at"]
 		_fly_to(Vector2(c.x, c.z), at, 0.0 if _t < SETTLE_S else (1.0 if over < 7.0 else -0.6), 10.0)
 		return
+	if int(tow.stage) == 3:  # set down: up and back, so that the car by the charger is seen
+		hud.stick = Vector2(0.0, 0.45)
+		hud.climb = 0.5
+		return
 	var carrying: bool = tow.job.has("resting")
-	if carrying and not _was_carrying:
-		_hooked_at = _t
-	_was_carrying = carrying
+	if kind == "pick":  # up and away over the road it stood on
+		var ahead := Vector2.UP.rotated(-deg_to_rad(_take()[1])) * 60.0
+		_fly_to(at + ahead, at, clampf((HELI_UP - over) * 0.3, -1.0, 1.0), 1.0)
+		return
 	var bay_near := false
 	if tow.target >= 0:
 		var b: Vector3 = tow.chargers[tow.target]["at"]
 		bay_near = at.distance_to(Vector2(b.x, b.z)) < 70.0
-	var view := VIEW_CLOSE if bay_near or _t - _hooked_at < 2.0 else VIEW_WAY
+	var view := VIEW_LAND if bay_near else VIEW_FAR
 	_m.fcam.heli_view = lerpf(_m.fcam.heli_view, view, 1.0 - exp(-dt / 1.2))
 	if _leg <= HELI_LINE.size():
 		var to: Vector2 = HELI_LINE[_leg - 1]
@@ -258,14 +271,40 @@ func _heli(dt: float) -> void:
 	_fly_to(goal, at, climb, 45.0)
 
 
-## The dead car on HELI_CAR: Krakowskie is for buses and taxis, so ev_tow.gd `place_stranded` (which
+## [where the car stands, the way the helicopter looks] in this take.
+func _take() -> Array:
+	var v: Array = _m.flags.reel.slice(2)
+	return [Vector2(float(v[0]), float(v[1])), float(v[2])] if v.size() > 2 else TAKES[kind]
+
+
+## The dead car on its spot: Krakowskie is for buses and taxis, so ev_tow.gd `place_stranded` (which
 ## asks for a town lane) never stands one there; the hook, the rope and the pay are the game's own.
 func _strand(tow: Node) -> void:
-	var spot := HELI_CAR if kind == "heli" else LAND_CAR
+	var spot: Vector2 = _take()[0]
 	var y: float = _m.map.ground_height(spot.x, spot.y)
-	tow.strand = {"at": Vector3(spot.x, y, spot.y), "yaw": deg_to_rad(180.0 + 17.5 + STAND_DEG), "e": -1, "lane": 0, "s": 0.0,
+	tow.strand = {"at": Vector3(spot.x, y, spot.y), "yaw": deg_to_rad(180.0 + _take()[1] + STAND_DEG), "e": -1, "lane": 0, "s": 0.0,
 			"street": "Krakowskie", "stranger": true, "driver": null, "age": 0.0, "life": 600.0, "talk": 0.5}
 	tow._show_car(tow._strand_car, tow._strand_hazards, tow._strand_body, tow.strand)
+	if kind == "pick":
+		_jam(spot)
+
+
+## The cars stuck behind it, all lanes full: why it has to go (F's title: "save the TESŁO").
+func _jam(spot: Vector2) -> void:
+	var g: LaneGraph = _m.graph
+	var hit: Array = g.snap(spot, 40.0, Vector2.ZERO, false, true, true)
+	if hit.is_empty():
+		return
+	var e: int = hit[0]
+	var paints: Array[Color] = [Color("#c8402f"), Color("#e8e4da"), Color("#2f5f9e"), Color("#d9a62e"), Color("#3a3f46"), Color("#7fa07a")]
+	for lane in g.e_lanes[e]:
+		for k in 6:
+			var s := float(hit[2]) - JAM_FROM - JAM_GAP * k - 1.3 * ((lane * 2 + k) % 3)
+			if s < g.e_s0[e] + 3.0:
+				continue
+			var p := g.point_at(e, s, g.lane_offset(e, lane))
+			var d := g.direction(e, s)
+			_m.traffic.add_parked_car(e, s, Vector3(p.x, g.height(e, s), p.y), atan2(d.x, d.y) + PI, lane, lane + k, paints[(lane * 4 + k) % paints.size()])
 
 
 ## The stick as a player holds it: sideways turns the nose to `to`, forward flies; easing within
@@ -288,7 +327,7 @@ func _fly_to(to: Vector2, at: Vector2, climb: float, ease: float) -> void:
 func _tell() -> void:
 	var state := ""
 	match kind:
-		"heli", "land":
+		"heli", "pick", "land":
 			state = "stage %d leg %d" % [int(_m.ev_tow.stage), _leg]
 			if _m.ev_tow.target >= 0 and int(_t) != _second:
 				var bay: Vector3 = _m.ev_tow.chargers[_m.ev_tow.target]["at"]
