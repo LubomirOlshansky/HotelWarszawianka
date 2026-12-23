@@ -51,6 +51,12 @@ keep zone preserves the low return at the back of the named hook.
 
 ## 3. Facade
 
+| side | faces | view | photo | hero | shows |
+| --- | --- | --- | --- | --- | --- |
+| south | Karowa | 0 | refs/karowa_14_16/street/map_2644756192483324.jpg | yes | white front of five axes: dark door uphill, four tall dark windows, three with a white U, four rows of narrow white sashes |
+| south-east | Karowa from the bend | 315 | refs/karowa_14_16/street/map_460760381879138.jpg | yes | the same front beside the tan bay house, thin string courses, the U glazing close up |
+| north | rear and light court | 180 | none (closed court behind the street range, no street sees it) | no | plain teaching-room panes and a stair strip, from the 3D view |
+
 The street rhythm from west to east is `[1, 1, 1, 1, 1]` across about
 20 m. The ground-floor entrance occupies the uphill bay and four tall
 glazed units fill the rest. Above are four rows of narrow white
