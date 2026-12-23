@@ -29,7 +29,7 @@ def canon(d):
 
 
 def passes(map_dir):
-    import road_fixes, lane_tapers, zamek_ramps, defilad_obelisk, kladka, lim_bridge, object_fixes, road_profiles, rail_covers, lane_links, parked_thin, object_types, varso_lot, barrier_gates, barrier_tiers, powisle_ground, quay_water, roof_parts, bankowy_ground, deska_ground, mlotek_carpark, praga_beach
+    import road_fixes, lane_tapers, zamek_ramps, defilad_obelisk, kladka, lim_bridge, object_fixes, road_profiles, rail_covers, lane_links, parked_thin, object_types, varso_lot, barrier_gates, barrier_tiers, powisle_ground, quay_water, roof_parts, bankowy_ground, deska_ground, mlotek_carpark, praga_beach, bulwar_syrenka_ground
     import signal_bindings
     import bake_furniture
     return [
@@ -59,6 +59,8 @@ def passes(map_dir):
         ("mlotek_carpark", lambda d: mlotek_carpark.apply(d)),
         # The river up to the Bella Wiślana quay wall and the Patton steps (2026-12-11)
         ("quay_water", lambda d: quay_water.apply(d)),
+        # The boulevard from Most Świętokrzyski to the railway bridge (2026-12-23), replaces its own tag
+        ("bulwar_syrenka_ground", lambda d: bulwar_syrenka_ground.apply(d)),
         # The Platinum Towers' cores up to their wall strips (2026-12-11)
         ("roof_parts", lambda d: roof_parts.apply(d)),
         ("barrier_tiers", lambda d: barrier_tiers.apply(d, map_dir)),

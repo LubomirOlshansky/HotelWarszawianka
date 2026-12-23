@@ -1996,6 +1996,10 @@ const SCHODKI_FLIGHTS := [
 	# plaza's north-west wall (F's oblique; frame u -32.7, v 14.6 to 21.7, its 3 m ends reaching the top edge and
 	# the quay), and OSM's flight 677 by the barge (u -71.15) from the walkway down the lower rows to the quay.
 	[Vector2(255.6, -1032.8), Vector2(260.3, -1038.0)], [Vector2(232.7, -1064.8), Vector2(233.4, -1065.5)],
+	# The boulevard by the Syrenka (2026-12-23, SUNKEN `bs_*`): OSM's flights 681 at the west rows' end, 665 + 2008
+	# and 666 by the white barge, 667 by Kaskada, squared to the rows.
+	[Vector2(602.4, -694.6), Vector2(606.2, -697.9)], [Vector2(671.9, -592.4), Vector2(679.6, -598.0)],
+	[Vector2(680.4, -581.0), Vector2(688.1, -586.6)], [Vector2(738.0, -501.9), Vector2(745.7, -507.5)],
 ]
 
 

@@ -2704,6 +2704,9 @@ func _find_sites() -> void:
 	_run(&"_find_schodki_wisla", [])
 	# Punkt widokowy (2026-12-11, spec docs/landmarks/specs/punkt_widokowy.md): the stepped viewing plaza.
 	_run(&"_find_punkt_widokowy", [])
+	# The boulevard from Most Świętokrzyski to the railway bridge (2026-12-23, spec bulwar_syrenka.md): the long
+	# steps, the river wall, the plaza's masts, the barges and the bars.
+	_run(&"_find_bulwar_syrenka", [])
 	# Pawilon 512 (2026-12-18, spec docs/landmarks/specs/pawilon_512.md): the rammed-earth riverside pavilion.
 	_run(&"_find_pawilon_512", [])
 	# The boulevards, phase C (2026-11-19): the dance pavilion with Palomka, the bar barges.
@@ -4339,6 +4342,12 @@ func build(surface, near := Rect2(), only := "") -> void:
 			"punkt_widokowy":
 				_id = 0  # a ground-level plaza: no card, not on the picking grid
 				_run(&"_build_punkt_widokowy", [s])
+			"bulwar_syrenka":
+				_id = 0  # ground-level steps and walls: no card, not on the picking grid
+				_run(&"_build_bulwar_syrenka", [s])
+			"bulwar_syrenka_bary":
+				_id = 0  # four small cabins: no card
+				_run(&"_build_bulwar_syrenka_bary", [s])
 			"pawilon_512":
 				_id = 0  # riverside pavilion: no card, not on the picking grid
 				_run(&"_build_pawilon_512", [s])

@@ -3549,6 +3549,57 @@ const SUNKEN := [
 	{"key": "km_fore_s_pav", "site": "kino_muranow", "style": "floor", "sub": 10, "ha": 9.40, "hb": 10.35,
 		"a": Vector2(-1631.28, -1146.09), "b": Vector2(-1624.21, -1133.21),
 		"ring": [Vector2(-1631.98, -1145.71), Vector2(-1624.91, -1132.83), Vector2(-1623.51, -1133.60), Vector2(-1630.58, -1146.47)]},
+	# The boulevard from Most Świętokrzyski to the railway bridge (F, 2026-12-23: "these boulevards are not yet
+	# redone"; docs/areas/bulwar_syrenka.md, GUGiK's current orthophoto and 1 m terrain): the 10 m grid drew the
+	# bank as one slope from the plaza (-17.1) into the river. West, by the Syrenka: a 3 m wall down to a walkway
+	# (-20.3), five rows to the lower quay (-21.9) and the river. Middle, by the water station: a wide terrace at the
+	# walkway's level with four rows sunk into its edge, a stair and a long ramp up to the plaza between two walls.
+	# East: six 0.53 m rows over 7.8 m and 234 m along, the quay at their foot, then a green bank down to the water
+	# (tools/bulwar_syrenka_ground.py moves the river's edge there). `quay_water_bs_*`: the river flat at the quay
+	# walls' foot. The walls stand on OSM's own lines, so city_barriers.gd leaves those out. Site `bulwar_syrenka`.
+	{"key": "bs_w_walk", "site": "bulwar_syrenka", "style": "floor", "sub": 10, "hb": -20.3,
+		"a": Vector2(569.84, -730.50), "b": Vector2(569.84, -730.50),
+		"ring": [Vector2(536.45, -767.64), Vector2(602.00, -692.30), Vector2(603.22, -693.36), Vector2(537.67, -768.70)]},
+	{"key": "bs_w_rows", "site": "bulwar_syrenka", "style": "seats", "sub": 10, "ha": -20.3, "hb": -21.9, "rows": 5, "coping": false,
+		"a": Vector2(570.45, -731.03), "b": Vector2(574.52, -734.58),
+		"ring": [Vector2(537.67, -768.70), Vector2(603.22, -693.36), Vector2(608.00, -697.40), Vector2(564.35, -748.22), Vector2(555.93, -757.97),
+			Vector2(544.70, -770.90)]},
+	{"key": "bs_m_stair", "site": "bulwar_syrenka", "style": "stair", "sub": 10, "ha": -17.1, "hb": -20.3,
+		"a": Vector2(600.95, -691.40), "b": Vector2(605.22, -686.50),
+		"ring": [Vector2(599.90, -690.50), Vector2(602.00, -692.30), Vector2(606.27, -687.40), Vector2(604.17, -685.60)]},
+	{"key": "bs_m_terrace", "site": "bulwar_syrenka", "style": "floor", "sub": 10, "hb": -20.3,
+		"a": Vector2(621.33, -670.28), "b": Vector2(621.33, -670.28),
+		"ring": [Vector2(602.00, -692.30), Vector2(608.00, -697.40), Vector2(641.50, -656.60), Vector2(638.60, -654.20), Vector2(652.88, -640.60),
+			Vector2(646.20, -636.40), Vector2(642.90, -640.80), Vector2(618.60, -671.40), Vector2(618.50, -671.60), Vector2(614.40, -676.60),
+			Vector2(610.90, -680.90), Vector2(609.00, -679.40), Vector2(606.10, -683.00), Vector2(604.17, -685.60), Vector2(606.27, -687.40)]},
+	{"key": "bs_m_rows", "site": "bulwar_syrenka", "style": "seats", "sub": 10, "ha": -20.3, "hb": -21.9, "rows": 4, "coping": false,
+		"a": Vector2(620.17, -673.75), "b": Vector2(623.03, -676.10),
+		"ring": [Vector2(609.38, -686.89), Vector2(630.96, -660.61), Vector2(635.29, -664.17), Vector2(613.71, -690.44)]},
+	{"key": "bs_m_ramp", "site": "bulwar_syrenka", "style": "floor", "sub": 10, "ha": -20.3, "hb": -17.1,
+		"a": Vector2(617.60, -670.80), "b": Vector2(642.20, -640.20),
+		"ring": [Vector2(616.60, -670.10), Vector2(618.60, -671.40), Vector2(642.90, -640.80), Vector2(641.50, -639.60)]},
+	{"key": "bs_s_rows", "site": "bulwar_syrenka", "style": "seats", "sub": 10, "ha": -17.1, "hb": -20.3, "rows": 6,
+		"a": Vector2(712.62, -538.98), "b": Vector2(718.92, -543.58),
+		"ring": [Vector2(643.44, -633.70), Vector2(782.00, -444.00), Vector2(791.45, -450.90), Vector2(652.88, -640.60)]},
+	{"key": "bs_s_bank", "site": "bulwar_syrenka", "style": "floor", "sub": 5, "ha": -20.6, "hb": -23.13,
+		"a": Vector2(722.48, -546.17), "b": Vector2(727.16, -549.60),
+		"ring": [Vector2(638.60, -654.20), Vector2(652.88, -640.60), Vector2(791.45, -450.90), Vector2(801.38, -458.16), Vector2(662.82, -647.86),
+			Vector2(648.00, -662.00), Vector2(641.50, -656.60)]},
+	{"key": "quay_water_bs_0", "site": "bulwar_syrenka", "style": "floor", "sub": 5, "hb": -23.13, "water": true,
+		"a": Vector2(559.81, -764.15), "b": Vector2(559.81, -764.15),
+		"ring": [Vector2(544.70, -770.90), Vector2(564.35, -748.22), Vector2(574.91, -757.41), Vector2(555.26, -780.09)]},
+	{"key": "quay_water_bs_1", "site": "bulwar_syrenka", "style": "floor", "sub": 5, "hb": -23.13, "water": true,
+		"a": Vector2(580.56, -740.10), "b": Vector2(580.56, -740.10),
+		"ring": [Vector2(564.35, -748.22), Vector2(586.20, -722.80), Vector2(596.76, -731.99), Vector2(574.91, -757.41)]},
+	{"key": "quay_water_bs_2", "site": "bulwar_syrenka", "style": "floor", "sub": 5, "hb": -23.13, "water": true,
+		"a": Vector2(602.38, -714.69), "b": Vector2(602.38, -714.69),
+		"ring": [Vector2(586.20, -722.80), Vector2(608.00, -697.40), Vector2(618.56, -706.59), Vector2(596.76, -731.99)]},
+	{"key": "quay_water_bs_3", "site": "bulwar_syrenka", "style": "floor", "sub": 5, "hb": -23.13, "water": true,
+		"a": Vector2(621.66, -691.79), "b": Vector2(621.66, -691.79),
+		"ring": [Vector2(608.00, -697.40), Vector2(624.75, -677.00), Vector2(635.31, -686.19), Vector2(618.56, -706.59)]},
+	{"key": "quay_water_bs_4", "site": "bulwar_syrenka", "style": "floor", "sub": 5, "hb": -23.13, "water": true,
+		"a": Vector2(638.41, -671.39), "b": Vector2(638.41, -671.39),
+		"ring": [Vector2(624.75, -677.00), Vector2(641.50, -656.60), Vector2(652.06, -665.79), Vector2(635.31, -686.19)]},
 	{"key": "km_fountain", "site": "kino_muranow", "style": "floor", "sub": 10, "hb": 8.45,
 		"a": Vector2(-1636.83, -1221.60), "b": Vector2(-1636.83, -1221.60),
 		"ring": [Vector2(-1632.59, -1213.89), Vector2(-1630.74, -1215.25), Vector2(-1629.30, -1217.04), Vector2(-1628.38, -1219.14), Vector2(-1628.03, -1221.41), Vector2(-1628.28, -1223.69), Vector2(-1629.12, -1225.83), Vector2(-1630.47, -1227.68), Vector2(-1632.27, -1229.12), Vector2(-1634.37, -1230.04), Vector2(-1636.64, -1230.39), Vector2(-1638.92, -1230.14), Vector2(-1641.06, -1229.31), Vector2(-1642.91, -1227.95), Vector2(-1644.35, -1226.16), Vector2(-1645.27, -1224.06), Vector2(-1645.62, -1221.79), Vector2(-1645.37, -1219.50), Vector2(-1644.53, -1217.37), Vector2(-1643.18, -1215.51), Vector2(-1641.38, -1214.08), Vector2(-1639.28, -1213.15), Vector2(-1637.01, -1212.81), Vector2(-1634.73, -1213.06)]},
@@ -3597,6 +3648,28 @@ const GRID_HOLD := [
 	# are SUNKEN `mw_varso_*`, cut back down inside their rings.
 	[Vector2(-1566.1, 670.4), 14.5], [Vector2(-1576.1, 680.4), 14.35], [Vector2(-1586.1, 680.4), 14.3],
 	[Vector2(-1596.1, 680.4), 14.2],
+	# The boulevard by the Syrenka (2026-12-23, SUNKEN `bs_*`): the nodes at and just past the river wall and the
+	# steps' top, which sagged the plaza's edge by up to 3 m; the rings cut the rest back down.
+	[Vector2(533.9, -759.6), -17.12],
+	[Vector2(543.9, -759.6), -17.12], [Vector2(553.9, -759.6), -17.12], [Vector2(543.9, -749.6), -17.12], [Vector2(553.9, -749.6), -17.12],
+	[Vector2(563.9, -749.6), -17.12], [Vector2(553.9, -739.6), -17.12], [Vector2(563.9, -739.6), -17.12], [Vector2(573.9, -739.6), -17.12],
+	[Vector2(563.9, -729.6), -17.12], [Vector2(573.9, -729.6), -17.12], [Vector2(583.9, -729.6), -17.12], [Vector2(573.9, -719.6), -17.12],
+	[Vector2(583.9, -719.6), -17.12], [Vector2(593.9, -719.6), -17.12], [Vector2(583.9, -709.6), -17.12], [Vector2(593.9, -709.6), -17.12],
+	[Vector2(603.9, -709.6), -17.12], [Vector2(583.9, -699.6), -17.12], [Vector2(593.9, -699.6), -17.12], [Vector2(603.9, -699.6), -17.12],
+	[Vector2(593.9, -689.6), -17.12], [Vector2(603.9, -689.6), -17.12], [Vector2(613.9, -689.6), -17.12], [Vector2(603.9, -679.6), -17.12],
+	[Vector2(613.9, -679.6), -17.12], [Vector2(613.9, -669.6), -17.12], [Vector2(623.9, -669.6), -17.12], [Vector2(623.9, -659.6), -17.12],
+	[Vector2(633.9, -659.6), -17.12], [Vector2(623.9, -649.6), -17.12], [Vector2(633.9, -649.6), -17.12], [Vector2(643.9, -649.6), -17.12],
+	[Vector2(633.9, -639.6), -17.12], [Vector2(643.9, -639.6), -17.12], [Vector2(653.9, -639.6), -17.12], [Vector2(643.9, -629.6), -17.12],
+	[Vector2(653.9, -629.6), -17.12], [Vector2(653.9, -619.6), -17.12], [Vector2(663.9, -619.6), -17.12], [Vector2(663.9, -609.6), -17.12],
+	[Vector2(673.9, -609.6), -17.12], [Vector2(673.9, -599.6), -17.12], [Vector2(683.9, -599.6), -17.12], [Vector2(673.9, -589.6), -17.12],
+	[Vector2(683.9, -589.6), -17.12], [Vector2(683.9, -579.6), -17.12], [Vector2(693.9, -579.6), -17.12], [Vector2(693.9, -569.6), -17.12],
+	[Vector2(703.9, -569.6), -17.12], [Vector2(693.9, -559.6), -17.12], [Vector2(703.9, -559.6), -17.12], [Vector2(713.9, -559.6), -17.12],
+	[Vector2(703.9, -549.6), -17.12], [Vector2(713.9, -549.6), -17.12], [Vector2(713.9, -539.6), -17.12], [Vector2(723.9, -539.6), -17.12],
+	[Vector2(723.9, -529.6), -17.12], [Vector2(733.9, -529.6), -17.12], [Vector2(723.9, -519.6), -17.12], [Vector2(733.9, -519.6), -17.12],
+	[Vector2(733.9, -509.6), -17.12], [Vector2(743.9, -509.6), -17.12], [Vector2(743.9, -499.6), -17.12], [Vector2(753.9, -499.6), -17.12],
+	[Vector2(743.9, -489.6), -17.12], [Vector2(753.9, -489.6), -17.12], [Vector2(763.9, -489.6), -17.12], [Vector2(753.9, -479.6), -17.12],
+	[Vector2(763.9, -479.6), -17.12], [Vector2(763.9, -469.6), -17.12], [Vector2(773.9, -469.6), -17.12], [Vector2(773.9, -459.6), -17.12],
+	[Vector2(783.9, -459.6), -17.12], [Vector2(773.9, -449.6), -17.12], [Vector2(783.9, -449.6), -17.12], [Vector2(783.9, -439.6), -17.12],
 ]
 
 
@@ -8610,6 +8683,12 @@ func _fine_index() -> void:
 		var r: Rect2 = (sk["box"] as Rect2).grow(SINK_MARGIN)
 		for j in range(clampi(floori((r.position.y - gz) / step), 0, nz - 2), clampi(floori((r.end.y - gz) / step), 0, nz - 2) + 1):
 			for i in range(clampi(floori((r.position.x - gx) / step), 0, nx - 2), clampi(floori((r.end.x - gx) / step), 0, nx - 2) + 1):
+				# Not every cell of the ring's box: a long slanted ring's box is mostly cells it never reaches, each
+				# drawn in up to 800 pieces a layer (2026-12-23: the 240 m steps by the Syrenka, 130,000 triangles).
+				var lo := Vector2(gx + i * step, gz + j * step) - Vector2.ONE * SINK_MARGIN
+				var hi := lo + Vector2.ONE * (step + 2.0 * SINK_MARGIN)
+				if Geometry2D.intersect_polygons(PackedVector2Array([lo, Vector2(hi.x, lo.y), hi, Vector2(lo.x, hi.y)]), sk["grown"]).is_empty():
+					continue
 				_fine_cells[Vector2i(i, j)] = maxi(int(_fine_cells.get(Vector2i(i, j), 0)), int(sk["sub"]))
 	for a in _aprons:
 		var o := Vector2(a[0], a[1])

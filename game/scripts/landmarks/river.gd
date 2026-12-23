@@ -3337,7 +3337,7 @@ func _schodki_band(sk: Dictionary, cuts: Array[PackedVector2Array]) -> void:
 		for poly in _schodki_meet(_schodki_strip(f, s0, s1), ring):
 			for piece in _schodki_minus(poly, cuts):
 				_schodki_row(piece, f, top, s1)
-				if k in [2, 3, 5, 6] and count % 3 == 0:
+				if k in [2, 3, 5, 6] and count % 3 == 0 and str(sk.get("site", "")) != "bulwar_syrenka":
 					_schodki_boards(piece, f, top, s1, count)
 				count += 1
 	# The walking stairs: small steps over the same depth, a shade darker.
@@ -5155,6 +5155,408 @@ func _pw_dress(floor_y: float) -> void:
 				q - PW_U * 0.3 + PW_V * 0.07])
 		_cap_piece(dot, y, PW_LED)
 	_mode = M_STONE
+
+
+# --- The boulevard from Most Świętokrzyski to the railway bridge (F, 2026-12-23) -------------------
+
+## Spec docs/landmarks/specs/bulwar_syrenka.md, truth map docs/areas/bulwar_syrenka.md (GUGiK's current orthophoto
+## and 1 m terrain, Mapillary panoramas of 2025-12 and 2026-08, all in refs/bulwar_syrenka: the 3D Tiles there
+## are older than the 2019 rebuild). The ground is map_builder.gd's SUNKEN `bs_*`, the paving, lawns and the
+## river's edge tools/bulwar_syrenka_ground.py's. This site draws what stands on them, in the city's one surface:
+## the seat rows, the river wall with its railing, the terrace by the water station with its stair and ramp, the
+## plaza's masts, bench and black basin, the skate spot with the neon under the bridge, and two moored barges.
+## The four bar cabins on the lawn are their own site (`bulwar_syrenka_bary`), on OSM's outlines.
+const BS_BOX := [Vector2(536.9, -767.0), Vector2(640.0, -640.0), Vector2(716.0, -536.0), Vector2(780.6, -446.0), Vector2(790.6, -451.6),
+	Vector2(516.0, -731.0), Vector2(706.0, -608.0)]
+## The two banks' frames: W along the river wall from under the bridge, S along the long steps' top; the second
+## axis of each points into the river.
+const BS_W_O := Vector2(536.45, -767.64)
+const BS_W_U := Vector2(0.6564, 0.7545)
+const BS_W_N := Vector2(0.7545, -0.6564)
+const BS_S_O := Vector2(656.0, -616.5)
+const BS_S_U := Vector2(0.5899, 0.8075)
+const BS_S_N := Vector2(0.8075, -0.5899)
+const BS_LIFT := 0.16                     # floors over the ground layers and the footways (as PW_PAVE_LIFT)
+const BS_LOW := -20.3                     # the walkway and the terrace (SUNKEN `bs_w_walk`, `bs_m_terrace`)
+const BS_TOP := -16.86                    # the walls' coping, a kerb over the plaza
+const BS_WALL := Color("#a9a69e")
+const BS_FLOOR := Color("#bdbab2")
+const BS_RAIL := Color("#4a4e53")
+const BS_BASIN := Color("#1b2127")
+const BS_SLIT := Color("#ffe6b8")
+const BS_BENCH := Color("#4b4d52")
+## The walls, each point [x, z, the coping's height]: the river wall down to the terrace stair, the terrace's back
+## wall with the ramp's inner side, the ramp's outer wall up to the plaza and round to the long steps' top.
+const BS_WALLS := [
+	[[536.45, -767.64, BS_TOP], [602.0, -692.3, BS_TOP], [606.27, -687.4, -19.3]],
+	[[599.9, -690.5, BS_TOP], [606.1, -683.0, BS_TOP], [609.0, -679.4, BS_TOP], [610.9, -680.9, BS_TOP], [614.4, -676.6, BS_TOP],
+		[618.5, -671.6, BS_TOP], [616.6, -670.1, BS_TOP], [641.5, -639.6, BS_TOP]],
+	[[618.9, -670.7, -19.6], [642.9, -640.8, BS_TOP], [646.2, -636.4, BS_TOP], [643.4, -633.7, BS_TOP]],
+]
+## The plaza's rust-steel masts [x, z, height], a flood lamp on each; hammock beams run between their feet.
+const BS_MASTS := [[567.6, -708.2, 10.5], [572.9, -710.6, 12.0], [583.4, -703.2, 11.0], [579.6, -694.4, 12.0]]
+const BS_MAST := Color("#7a4a31")
+const BS_NEON := [Color("#20e0a0"), Color("#e03cd8"), Color("#3a6cff"), Color("#20c8e8")]
+const BS_MURAL := [Color("#e8e4da"), Color("#4f8f8a"), Color("#d9783c"), Color("#5a5f86"), Color("#c94f58"), Color("#e2c14e")]
+## The bar cabins: a point in each OSM outline, the wall colour.
+const BS_BARS := [[Vector2(678.3, -567.3), Color("#b8462f")], [Vector2(686.2, -550.8), Color("#c9682f")],
+	[Vector2(704.0, -540.4), Color("#a83f2c")], [Vector2(704.2, -531.8), Color("#8f3a2d")]]
+## Their timber decks, and the string lights' posts round each (a line of bulbs from post to post).
+const BS_DECKS := [
+	[Vector2(669.8, -569.2), Vector2(679.5, -577.6), Vector2(688.0, -566.0), Vector2(683.4, -563.0), Vector2(685.2, -558.4),
+		Vector2(679.6, -554.4), Vector2(671.8, -563.6)],
+	[Vector2(680.8, -553.6), Vector2(686.6, -557.2), Vector2(694.6, -552.2), Vector2(692.4, -546.2), Vector2(697.6, -543.6),
+		Vector2(709.4, -547.0), Vector2(709.8, -530.6), Vector2(703.2, -526.6), Vector2(694.0, -537.4)]]
+const BS_TIMBER := Color("#a98763")
+const BS_BULB := Color("#ffd58a")
+const BS_PARASOLS := [Color("#f1efe8"), Color("#e2b93c"), Color("#3f9a86"), Color("#c8503c")]
+
+
+static func _bs_w(s: float, o: float) -> Vector2:
+	return BS_W_O + BS_W_U * s + BS_W_N * o
+
+
+static func _bs_s(s: float, o: float) -> Vector2:
+	return BS_S_O + BS_S_U * s + BS_S_N * o
+
+
+func _find_bulwar_syrenka() -> void:
+	if map._sunk.is_empty():
+		return
+	var zone: Array = []
+	for a: Vector2 in BS_BOX:
+		zone.append(PackedVector2Array([a, a + Vector2(0.2, 0), a + Vector2(0.2, 0.2), a + Vector2(0, 0.2)]))
+	_add_site("bulwar_syrenka", zone)
+	var bars: Array = []
+	for b: Array in BS_BARS:
+		var ring := _outline_at(b[0])
+		if ring.size() >= 3:
+			bars.append(ring)
+	if bars.size() == BS_BARS.size():
+		_add_site("bulwar_syrenka_bary", bars)
+
+
+func _build_bulwar_syrenka(_site: Dictionary) -> void:
+	var own: Dictionary = {}
+	for sk: Dictionary in map._sunk:
+		if str(sk.get("site", "")) == "bulwar_syrenka":
+			own[str(sk["key"])] = sk
+	if not own.has("bs_s_rows"):
+		return
+	_no_roof = true
+	_mode = M_STONE
+	var cuts := schodki_cuts()
+	var rows: Array[PackedVector2Array] = []
+	for key: String in ["bs_w_rows", "bs_m_rows", "bs_s_rows"]:
+		_schodki_band(own[key], cuts)
+		rows.append((own[key] as Dictionary)["ring"])
+	for key: String in ["bs_w_rows", "bs_m_rows", "bs_s_rows"]:
+		_pw_cheeks(own[key], rows)
+	# The walkway and the terrace, their quay face down into the river.
+	for key: String in ["bs_w_walk", "bs_m_terrace"]:
+		for piece in _schodki_minus((own[key] as Dictionary)["ring"], [rows[1]] as Array[PackedVector2Array]):
+			_schodki_slab(piece, -23.3 if key == "bs_m_terrace" else BS_LOW - 0.3, BS_LOW + BS_LIFT, BS_WALL, BS_FLOOR)
+	_pw_stair(own["bs_m_stair"])
+	_bs_ramp((own["bs_m_ramp"] as Dictionary)["ring"])
+	for line: Array in BS_WALLS:
+		_bs_wall(line)
+	_bs_plaza()
+	_bs_underpass()
+	_bs_boats()
+	_mode = M_STONE
+	_no_roof = false
+
+
+## The ramp's floor: from the terrace up to the plaza, over the sunken ring's slope.
+func _bs_ramp(ring: PackedVector2Array) -> void:
+	var n := 8
+	for k in n:
+		var a := ring[0].lerp(ring[3], float(k) / n)
+		var b := ring[1].lerp(ring[2], float(k) / n)
+		var c := ring[1].lerp(ring[2], float(k + 1) / n)
+		var d := ring[0].lerp(ring[3], float(k + 1) / n)
+		_pw_cap_follow(PackedVector2Array([a, b, c, d]), BS_LIFT, BS_FLOOR if k % 2 == 0 else BS_FLOOR.darkened(0.05))
+
+
+## A concrete wall along `line` ([x, z, top] points) from under the lower floor up to its coping, 0.34 m thick,
+## with a dark steel railing on it; the car is stopped at the drop.
+func _bs_wall(line: Array) -> void:
+	for i in line.size() - 1:
+		var a := Vector2(line[i][0], line[i][1])
+		var b := Vector2(line[i + 1][0], line[i + 1][1])
+		var ya := float(line[i][2])
+		var yb := float(line[i + 1][2])
+		var d := (b - a).normalized()
+		var o := Vector2(-d.y, d.x) * 0.17
+		var y0 := BS_LOW - 0.4
+		a -= d * 0.17
+		b += d * 0.17
+		for sd: float in [-1.0, 1.0]:
+			var p := a + o * sd
+			var q := b + o * sd
+			_quad(Vector3(p.x, y0, p.y), Vector3(q.x, y0, q.y), Vector3(q.x, yb, q.y), Vector3(p.x, ya, p.y),
+					Vector3(o.x * sd, 0.0, o.y * sd).normalized(), BS_WALL)
+		_quad(Vector3(a.x + o.x, ya, a.y + o.y), Vector3(b.x + o.x, yb, b.y + o.y), Vector3(b.x - o.x, yb, b.y - o.y),
+				Vector3(a.x - o.x, ya, a.y - o.y), Vector3.UP, SCHODKI_COPING)
+		for e: Array in [[a, ya, -1.0], [b, yb, 1.0]]:
+			var c: Vector2 = e[0]
+			_quad(Vector3(c.x + o.x, y0, c.y + o.y), Vector3(c.x - o.x, y0, c.y - o.y), Vector3(c.x - o.x, e[1], c.y - o.y),
+					Vector3(c.x + o.x, e[1], c.y + o.y), Vector3(d.x, 0.0, d.y) * float(e[2]), BS_WALL)
+		var posts := maxi(1, roundi(a.distance_to(b) / 2.4))
+		for k in posts + 1:
+			var t := float(k) / posts
+			var q := a.lerp(b, t)
+			var y := lerpf(ya, yb, t)
+			_beam(Vector3(q.x, y, q.y), Vector3(q.x, y + 0.95, q.y), 0.06, BS_RAIL, false)
+		for h: float in [0.5, 0.95]:
+			_beam(Vector3(a.x, ya + h, a.y), Vector3(b.x, yb + h, b.y), 0.06, BS_RAIL, false)
+		map._solid(&"landmark", [Vector3(a.x, y0, a.y), Vector3(b.x, y0, b.y), Vector3(b.x, yb + 1.0, b.y),
+				Vector3(a.x, y0, a.y), Vector3(b.x, yb + 1.0, b.y), Vector3(a.x, ya + 1.0, a.y)], _r2)
+
+
+## The plaza's dressing: the masts with their floods and hammocks, the dark U-shaped bench, the black basin under
+## the Syrenka's wall with its slanted light bars.
+func _bs_plaza() -> void:
+	var feet: Array[Vector3] = []
+	for m: Array in BS_MASTS:
+		var y: float = map.terrain_height(m[0], m[1])
+		var foot := Vector3(m[0], y - 0.1, m[1])
+		var top := foot + Vector3(0.0, float(m[2]), 0.0) + Vector3(BS_W_N.x, 0.0, BS_W_N.y) * 0.7
+		feet.append(foot)
+		_beam(foot, top, 0.26, BS_MAST)
+		var arm := top + Vector3(BS_W_N.x, 0.0, BS_W_N.y) * 0.9
+		_beam(top, arm, 0.12, BS_RAIL, false)
+		_prism(_square(Vector2(arm.x, arm.z), 0.3), arm.y - 0.2, arm.y + 0.05, Color("#fff0c8"), BS_RAIL, M_LAMP, M_STONE)
+	for i in feet.size():
+		var a := feet[i] + Vector3.UP * 2.3
+		var b := feet[(i + 1) % feet.size()] + Vector3.UP * 2.3
+		_beam(a, b, 0.12, BS_MAST, false)
+		# Two hammocks a side: a sagging cloth on its ropes.
+		for t: float in [0.27, 0.68]:
+			var span := 1.7 / a.distance_to(b)
+			var p := a.lerp(b, t - span * 0.5) + Vector3.DOWN * 1.15
+			var q := a.lerp(b, t + span * 0.5) + Vector3.DOWN * 1.15
+			var m := (p + q) * 0.5 + Vector3.DOWN * 0.3
+			var cloth := Color("#e9e4d6") if t < 0.5 else Color("#d98b45")
+			_beam(p, m, 0.34, cloth, false)
+			_beam(m, q, 0.34, cloth, false)
+			_beam(p, a.lerp(b, t - span), 0.04, BS_RAIL, false)
+			_beam(q, a.lerp(b, t + span), 0.04, BS_RAIL, false)
+	var bench := [Vector2(561.0, -723.6), Vector2(566.0, -716.8), Vector2(561.8, -712.9), Vector2(558.6, -716.6)]
+	for i in 3:
+		var a: Vector2 = bench[i]
+		var b: Vector2 = bench[i + 1]
+		var d := (b - a).normalized() * 0.95
+		var o := Vector2(-d.y, d.x)
+		var g: float = map.terrain_height(a.x, a.y)
+		_prism(PackedVector2Array([a - d - o, b + d - o, b + d + o, a - d + o]), g - 0.1, g + 0.5 + i * 0.01, BS_BENCH, BS_BENCH.lightened(0.12))
+	_bs_stair()
+	var fwd := POWISLE_SYRENKA_FWD
+	var side := Vector2(-fwd.y, fwd.x)
+	var c := POWISLE_SYRENKA + fwd * 13.2
+	var y: float = map.terrain_height(c.x, c.y) + 0.24  # over the living street's surface
+	_cap_piece(PackedVector2Array([c - fwd * 6.6 - side * 6.4, c + fwd * 6.6 - side * 6.4, c + fwd * 6.6 + side * 6.4, c - fwd * 6.6 + side * 6.4]), y, BS_BASIN)
+	_mode = M_LAMP
+	for k in 10:
+		var q := c + fwd * (-4.8 + 3.2 * (k % 4)) + side * (-4.9 + 3.3 * float(k / 4) + 1.1 * (k % 4))
+		var e := (fwd * 0.5 + side * 0.86) * 0.75
+		var w := Vector2(-e.y, e.x) * 0.14
+		_cap_piece(PackedVector2Array([q - e - w, q + e - w, q + e + w, q - e + w]), y + 0.03, BS_SLIT)
+	_mode = M_STONE
+
+
+## The wide stone stair from the upper level down to the plaza, between the bridge and OSM's narrow flight 556
+## (OSM has no line for it): treads over the grid's slope, from its foot to where the ground levels off.
+func _bs_stair() -> void:
+	var b0 := Vector2(522.5, -727.0)
+	var b1 := Vector2(535.3, -709.8)
+	var back := Vector2(-0.802, 0.597)
+	var depth := 9.6
+	var n := 18
+	var y0: float = map.terrain_height((b0.x + b1.x) * 0.5, (b0.y + b1.y) * 0.5)
+	var t0 := b0 + back * depth
+	var t1 := b1 + back * depth
+	var y1: float = maxf(map.terrain_height(t0.x, t0.y), map.terrain_height(t1.x, t1.y)) + 0.1
+	for k in n:
+		var p := b0 + back * (depth * k / n)
+		var q := b1 + back * (depth * k / n)
+		var w := back * (depth / n)
+		var top := lerpf(y0, y1, float(k + 1) / n)
+		_schodki_slab(PackedVector2Array([p, q, q + w, p + w]), y0 - 0.4, top, SCHODKI_RISER.darkened(0.08), SCHODKI_SEAT)
+
+
+## Under the bridge: the mural wall at the skate spot's back, neon tubes along its top, concrete ledges, and the
+## pale stone blocks between it and the promenade.
+func _bs_underpass() -> void:
+	var a := Vector2(522.4, -727.4)
+	var b := Vector2(507.4, -744.6)
+	var d := (b - a).normalized()
+	var river := BS_W_N
+	var n := 11
+	var g := INF
+	for k in n + 1:
+		var q := a.lerp(b, float(k) / n)
+		g = minf(g, map.terrain_height(q.x, q.y))
+	for k in n:
+		var p := a.lerp(b, float(k) / n)
+		var q := a.lerp(b, float(k + 1) / n)
+		_schodki_slab(PackedVector2Array([p, q, q - river * 0.4, p - river * 0.4]), g - 0.3, g + 3.3, BS_MURAL[(k * 5 + 1) % BS_MURAL.size()], BS_WALL)
+		_mode = M_NIGHT_LAMP
+		_beam(Vector3(p.x + river.x * 0.12, g + 3.45, p.y + river.y * 0.12), Vector3(q.x + river.x * 0.12, g + 3.45, q.y + river.y * 0.12), 0.2,
+				BS_NEON[(k / 3) % BS_NEON.size()], false, M_NIGHT_LAMP)
+		_mode = M_STONE
+	for l: Array in [[3.0, 5.0, 8.0, 0.35], [6.5, 11.0, 6.0, 0.5], [10.0, 3.5, 5.0, 0.3]]:
+		var c := a + d * float(l[1]) + river * float(l[0])
+		var h: float = map.terrain_height(c.x, c.y)
+		_prism(PackedVector2Array([c, c + d * float(l[2]), c + d * float(l[2]) + river * 0.9, c + river * 0.9]), h - 0.3, h + float(l[3]),
+				BS_WALL, BS_FLOOR)
+	for k in 8:
+		var c := a + d * (1.5 + 2.6 * k) + river * 13.0
+		var h: float = map.terrain_height(c.x, c.y)
+		_prism(PackedVector2Array([c, c + d * 1.9, c + d * 1.9 + river * 0.8, c + river * 0.8]), h - 0.2, h + 0.5, SCHODKI_COPING, SCHODKI_COPING.lightened(0.05))
+
+
+## A pointed parasol or tent roof: a square of half size r at y, its peak h higher (its top only: a second,
+## down-facing sheet in the same place threw its shadow on the first).
+func _bs_tent(c: Vector2, along: Vector2, r: float, y: float, h: float, col: Color) -> void:
+	var o := Vector2(-along.y, along.x)
+	var ring := [c - along * r - o * r, c + along * r - o * r, c + along * r + o * r, c - along * r + o * r]
+	for i in 4:
+		var p: Vector2 = ring[i]
+		var q: Vector2 = ring[(i + 1) % 4]
+		var out := (p + q) * 0.5 - c
+		var n := Vector3(out.x * h / (r * r), 1.0, out.y * h / (r * r)).normalized()
+		_tri(Vector3(p.x, y, p.y), Vector3(q.x, y, q.y), Vector3(c.x, y + h, c.y), n, col if i % 2 == 0 else col.darkened(0.08),
+				Vector2(-1, -1), Vector2(-1, -1), Vector2(-1, -1), -1.0)
+
+
+## A moored hull: `c` its middle, `along` its length, half sizes, freeboard `up` over the river, a pale rail.
+func _bs_hull(c: Vector2, along: Vector2, hu: float, hv: float, up: float, hull: Color, deck: Color) -> void:
+	_o = c
+	_a = along
+	_b = Vector2(-along.y, along.x)
+	_lbox(0.0, 0.0, hu, hv, -23.6, -23.1 + up, hull, M_STONE, deck)
+	for sd: float in [-1.0, 1.0]:
+		_lbox(0.0, sd * (hv - 0.08), hu, 0.05, -22.3 + up, -22.2 + up, Color("#e6e6e2"), M_STONE)
+		_lbox(sd * (hu - 0.08), 0.0, 0.05, hv, -22.3 + up, -22.2 + up, Color("#e6e6e2"), M_STONE)
+
+
+## A railed gangway from the quay at `a` to a deck at `b`.
+func _bs_gangway(a: Vector2, ya: float, b: Vector2, yb: float) -> void:
+	var p := Vector3(a.x, ya, a.y)
+	var q := Vector3(b.x, yb, b.y)
+	var o := Vector3(p.z - q.z, 0.0, q.x - p.x).normalized() * 0.7
+	_beam(p, q, 0.14, BS_RAIL, false)
+	_quad(p - o + Vector3.UP * 0.08, q - o + Vector3.UP * 0.08, q + o + Vector3.UP * 0.08, p + o + Vector3.UP * 0.08, Vector3.UP, Color("#8d9396"))
+	for sd: float in [-1.0, 1.0]:
+		_beam(p + o * sd + Vector3.UP, q + o * sd + Vector3.UP, 0.07, Color("#d8dad8"), false)
+		for k in 4:
+			var m := (p + o * sd).lerp(q + o * sd, k / 3.0)
+			_beam(m, m + Vector3.UP, 0.05, Color("#d8dad8"), false)
+
+
+## The barge the orthophoto shows and OSM doesn't: the white tent barge by the long steps with its working hull
+## outside it; the gangways, and small boats beside the bar barges (BBC_BARGES `barka_kalmar`, Kaskada).
+func _bs_boats() -> void:
+	_mode = M_STONE
+	var white := Color("#efede6")
+	_bs_hull(_bs_s(33.8, 32.6), BS_S_U, 10.0, 2.5, 1.0, Color("#d8d6cd"), Color("#cfc7b2"))
+	_lbox(-5.5, 0.0, 3.0, 1.9, -22.1, -19.9, white, M_STONE, white)
+	_bs_hull(_bs_s(33.8, 24.3), BS_S_U, 9.8, 5.3, 1.1, white, Color("#c9b28e"))
+	_lbox(-1.4, 0.0, 7.6, 4.2, -22.0, -20.0, Color("#ffd9a0"), M_PAVILION, Color(0, 0, 0, 0))
+	for i in 3:
+		for j in 2:
+			_bs_tent(_w(-6.6 + 5.2 * i, -2.3 + 4.6 * j), BS_S_U, 2.75, -20.1, 2.6 if i == 1 else 2.0, white)
+	_bs_gangway(Vector2(679.9, -598.3), BS_LOW + 0.1, _bs_s(29.0, 19.6), -21.9)
+	_bs_gangway(Vector2(688.4, -586.8), BS_LOW + 0.1, _bs_s(41.6, 19.6), -21.9)
+	_bs_gangway(Vector2(604.8, -698.4), -21.9, _bs_w(97.0, 11.0), -22.1)
+	for bt: Array in [[_bs_w(83.0, 23.2), BS_W_U, 2.9, Color("#3c5a78")], [_bs_w(101.0, 23.0), BS_W_U, 2.4, Color("#8a5a3a")],
+			[_bs_s(94.0, 26.0), BS_S_U, 6.4, Color("#dfe0da")], [_bs_s(93.0, 21.8), BS_S_U, 2.6, Color("#2f5d57")]]:
+		_bs_boat(bt[0], bt[1], bt[2], bt[3])
+
+
+## A small moored boat: a pointed hull, a light deck and a low cabin.
+func _bs_boat(c: Vector2, along: Vector2, hu: float, col: Color) -> void:
+	_o = c
+	_a = along
+	_b = Vector2(-along.y, along.x)
+	var hv := hu * 0.34
+	_prism(_lpoly([[-hu, -hv * 0.8], [hu * 0.45, -hv], [hu, 0.0], [hu * 0.45, hv], [-hu, hv * 0.8]]), -23.5, -22.6, col, Color("#d9d2c2"))
+	_lbox(-hu * 0.2, 0.0, hu * 0.36, hv * 0.62, -22.6, -21.9, Color("#e8e8e4"), M_STONE)
+
+
+## The bars on the lawn: low red and orange cabins with grey gable roofs and a lit hatch, timber decks round them,
+## tables under parasols, and strings of warm bulbs from post to post over it all.
+func _build_bulwar_syrenka_bary(site: Dictionary) -> void:
+	_no_roof = true
+	_mode = M_STONE
+	for deck: Array in BS_DECKS:
+		var poly := PackedVector2Array(deck)
+		var g := -INF
+		for q in poly:
+			g = maxf(g, map.terrain_height(q.x, q.y))
+		_schodki_slab(poly, g - 0.8, g + 0.2, BS_TIMBER.darkened(0.25), BS_TIMBER)
+	var zone: Array = site["zone"]
+	for i in zone.size():
+		var f := _barge_frame(zone[i])
+		_o = f[0]
+		_a = f[1]
+		_b = f[2]
+		var hu := float(f[3])
+		var hv := float(f[4])
+		var g: float = map.terrain_height(_o.x, _o.y) + 0.2
+		var col: Color = BS_BARS[i][1]
+		_lbox(0.0, 0.0, hu, hv, g - 0.9, g + 2.6, col, M_STONE, Color(0, 0, 0, 0))
+		var ridge := g + 3.9
+		for sd: float in [-1.0, 1.0]:
+			var e0 := _w(-hu - 0.35, sd * (hv + 0.4))
+			var e1 := _w(hu + 0.35, sd * (hv + 0.4))
+			var r0 := _w(-hu - 0.35, 0.0)
+			var r1 := _w(hu + 0.35, 0.0)
+			var up := (Vector3(_b.x, 0.0, _b.y) * sd * 1.3 + Vector3.UP * hv).normalized()
+			_quad(Vector3(e0.x, g + 2.5, e0.y), Vector3(e1.x, g + 2.5, e1.y), Vector3(r1.x, ridge, r1.y), Vector3(r0.x, ridge, r0.y), up, Color("#6f757a"))
+			_quad(Vector3(e0.x, g + 2.4, e0.y), Vector3(e1.x, g + 2.4, e1.y), Vector3(r1.x, ridge - 0.1, r1.y), Vector3(r0.x, ridge - 0.1, r0.y), -up, Color("#51565a"))
+			var w0 := _w(sd * hu, -hv)
+			var w1 := _w(sd * hu, hv)
+			var w2 := _w(sd * hu, 0.0)
+			_bbc_tri(Vector3(w0.x, g + 2.6, w0.y), Vector3(w1.x, g + 2.6, w1.y), Vector3(w2.x, ridge - 0.12, w2.y), col.lightened(0.06))
+			# The lit serving hatch, a dark counter under it.
+			_lbox(0.0, sd * (hv + 0.03), hu * 0.55, 0.05, g + 1.05, g + 2.1, Color("#ffd08a"), M_PAVILION)
+			_lbox(0.0, sd * (hv + 0.2), hu * 0.6, 0.22, g + 0.9, g + 1.02, Color("#3c2f28"), M_STONE)
+		_collide(zone[i])
+	var k := 0
+	for t: Vector2 in [Vector2(680.4, -561.6), Vector2(677.6, -558.8), Vector2(682.6, -558.4), Vector2(674.6, -574.0), Vector2(684.6, -570.6),
+			Vector2(690.8, -549.6), Vector2(694.6, -541.2), Vector2(697.6, -538.0), Vector2(698.8, -541.6), Vector2(707.8, -545.4)]:
+		_o = t
+		_a = BS_S_U
+		_b = BS_S_N
+		var g: float = map.terrain_height(t.x, t.y) + 0.2
+		_lbox(0.0, 0.0, 0.75, 0.4, g + 0.66, g + 0.74, BS_TIMBER.lightened(0.15), M_STONE)
+		for sd: float in [-1.0, 1.0]:
+			_lbox(0.0, sd * 0.72, 0.75, 0.16, g, g + 0.42, BS_TIMBER.darkened(0.1), M_STONE)
+		_lbox(0.0, 0.0, 0.04, 0.04, g, g + 2.6, Color("#e8e6df"), M_STONE)
+		_bs_tent(t, BS_S_U, 1.5, g + 2.2, 0.7, BS_PARASOLS[k % BS_PARASOLS.size()])
+		k += 1
+	for deck: Array in BS_DECKS:
+		for i in deck.size():
+			_bs_bulbs(deck[i], deck[(i + 1) % deck.size()])
+		_bs_bulbs(deck[0], deck[deck.size() / 2])
+		_bs_bulbs(deck[1], deck[deck.size() - 2])
+	_mode = M_STONE
+	_no_roof = false
+
+
+## A post at `a` and a sagging line of warm bulbs to `b`, 4 m up.
+func _bs_bulbs(a: Vector2, b: Vector2) -> void:
+	var ga: float = map.terrain_height(a.x, a.y)
+	var gb: float = map.terrain_height(b.x, b.y)
+	_beam(Vector3(a.x, ga, a.y), Vector3(a.x, ga + 4.2, a.y), 0.1, Color("#d8d4c8"), false)
+	var n := maxi(2, roundi(a.distance_to(b) / 1.1))
+	for i in range(1, n):
+		var t := float(i) / n
+		var q := a.lerp(b, t)
+		var y := lerpf(ga, gb, t) + 4.1 - sin(t * PI) * 0.6
+		_prism(_circle(q, 0.13, 4), y - 0.12, y + 0.12, BS_BULB, BS_BULB, M_LAMP, M_LAMP)
 
 
 # --- Pawilon 512 (Centrum Nauki Kopernik, Bulwary Wiślane; 2026-12-18) ---------------------------
