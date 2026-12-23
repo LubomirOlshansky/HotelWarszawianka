@@ -343,9 +343,12 @@ jobs:
 
   # The one check to wait for (and to require on main): it passes when every job the tier asked
   # for passed; a job the tier skipped counts as passed, a failed or cancelled one fails it.
+  # `!cancelled()`, not `always()` (2026-12-22): a newer push cancels this run, and an `always()` gate
+  # still waits for a runner, which holds the newer run back (#1887 lost an hour). It runs after a
+  # failed job just the same.
   gate:
     needs: [tier, quick, map-setup, map]
-    if: always() && (github.event_name != 'pull_request' || github.event.pull_request.draft != true)
+    if: ${{ !cancelled() && (github.event_name != 'pull_request' || github.event.pull_request.draft != true) }}
     runs-on: ubuntu-latest
     timeout-minutes: 5
     steps:
