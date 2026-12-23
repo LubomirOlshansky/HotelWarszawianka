@@ -483,6 +483,7 @@ func _sad_court() -> void:
 		floor_y = minf(floor_y, map.terrain_height(p.x, p.y))
 	var pool := _sam_rect(84.6, 95.6, 16.6, 22.6)
 	_prism(pool, floor_y - 0.3, _mean_ground(pool) + 0.25, SAD_BEAM, SAD_WATER, M_STONE, M_STONE)
+	_collide(pool)
 	for u: float in [86.9, 90.6, 94.4]:
 		var c := _sam(u, 17.5)
 		var y0 := floor_y
