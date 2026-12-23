@@ -178,6 +178,8 @@ SITE_AREAS = [
     (-376.5, 1376.3, -374.5, 1378.3),  # mokotowska_29a (landmarks/mdm_houses.gd)
     (-355.6, 1499.5, -353.6, 1501.5),  # mokotowska_14 (landmarks/mdm_houses.gd)
     (-369.0, 1519.1, -367.0, 1521.1),  # mokotowska_14 (landmarks/mdm_houses.gd)
+    (-496.0, -950.0, -486.0, -932.0),  # Karowa 20, unnamed office outline (landmarks/karowa.gd).
+    (-420.0, -996.0, -412.0, -982.0),  # Karowa 14/16, unnamed apartments outline.
     (-1460.0, -775.0, -1400.0, -672.0),  # mbpr: the 86 m slab of the Mazowieckie Biuro Planowania Regionalnego (landmarks/muranow.gd)
     (440.0, -821.0, 448.0, -813.0),  # Pawilon 512 (river.gd PAV_AT, 2026-12-18)
     (-330.0, 1515.0, -75.0, 1630.0),  # mdm_wyzwolenia: Osiedle Latawiec along Aleja Wyzwolenia (pass B).

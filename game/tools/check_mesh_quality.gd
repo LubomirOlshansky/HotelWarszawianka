@@ -223,7 +223,7 @@ const BUDGET := {
 	"uw_skarpa": 7000,  # 2026-11-15: the escarpment's brick wall, piers, graffiti, railing
 	"uw_straz": 900,  # 2026-11-15: the guards' kiosk
 	"uw_kampus": 1500,  # 2026-11-15: bollards and chains, flagpoles
-	"bristol": 8500,  # 2026-12-14 v3 rebuild from 3D Tiles and Street View (L3 hero, spec docs/landmarks/specs/bristol.md)
+	"bristol": 9600,  # 2026-12-22 v4: all four sides, the court, the lift block and the low machine wing modelled (L3 hero, spec docs/landmarks/specs/bristol.md section 8)
 	"polonia": 1450,
 	"ujazdowski": 1650,
 	"polskie_radio": 3000,
@@ -255,6 +255,8 @@ const BUDGET := {
 	"jamnik": 10500,   # 2026-12-14: one slab 506 m long, two-layer windows to hold its sector weight; docs/landmarks/specs/jamnik.md
 	"kozia9": 7000,
 	"karowa18a": 3500,  # 2026-12-22 refit: 39 separate boxes with open balconies and corner windows: 2895 tris
+	"karowa_20": 3000,
+	"karowa_14_16": 3000,
 	"nowogrodzka31": 3200,
 	"marszalkowska99": 5000,
 	"cparking": 6500,

@@ -3729,6 +3729,41 @@
       }
     ],
     [
+      "Torba po pizzy, ale kebab nie musi wiedzieć.",
+      "It used to carry pizza, but the kebab needn't know.",
+      {
+        "only": "bag_buy"
+      }
+    ],
+    [
+      "Fotel z autokaru do Zakopanego. Pasażer zasypia, zanim zahamujesz.",
+      "A seat off the Zakopane coach. They're asleep before you brake.",
+      {
+        "only": "seat_buy"
+      }
+    ],
+    [
+      "Miękki fotel wziął to na siebie. Gwiazdki całe.",
+      "The soft seat took that one. No stars lost.",
+      {
+        "only": "seat_saved"
+      }
+    ],
+    [
+      "Kebab stygnie dwa razy wolniej.",
+      "The kebab cools half as fast.",
+      {
+        "only": "bag"
+      }
+    ],
+    [
+      "Pierwszy błąd w kursie nie kosztuje gwiazdek.",
+      "Your first slip in a ride costs no stars.",
+      {
+        "only": "seat"
+      }
+    ],
+    [
       "Dokręcone. Pierwsza śruba gratis, reszta za złotówki.",
       "Tightened. First bolt free, the rest for złoty.",
       {
@@ -8512,6 +8547,7 @@
     ["noc ×%s", "night ×%s", {"only": "chip_night"}],
     ["Kurs", "Fare", {"only": "rcpt_fare"}],
     ["Napiwek · %s", "Tip · %s", {"only": "rcpt_tip"}],
+    ["Napiwek · %s, torba +%s", "Tip · %s, bag +%s", {"only": "rcpt_tip_bag"}],
     ["wciąż gorący", "still hot", {"only": "rcpt_hot"}],
     ["ciepły", "warm", {"only": "rcpt_warm"}],
     ["zimny", "cold", {"only": "rcpt_cold"}],

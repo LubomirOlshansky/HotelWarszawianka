@@ -51,7 +51,7 @@ const PAD := 16.0
 ## The tabs: id, words [pl, en], the shop ids on it (the paints on "paint"), tiles across.
 const TABS := [
 	{"id": "cars", "words": ["AUTA", "CARS"], "across": 5, "tile_h": 50.0},
-	{"id": "tune", "words": ["TUNING", "TUNING"], "across": 3},
+	{"id": "tune", "words": ["TUNING", "TUNING"], "across": 3, "tile_h": 50.0},
 	{"id": "paint", "words": ["LAKIER", "PAINT"], "across": 5},
 	{"id": "style", "words": ["STYL", "STYLE"], "across": 2},
 ]
@@ -468,11 +468,17 @@ func _item(id: String, width: float) -> Button:
 	pips.name = "pips"
 	pips.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	pips.visible = Upgrades.kind(id) == "part"
-	box.add_child(pips)
+	# The level and the price share a line: three lines touch the edge of TUNING's low tile.
+	var under := HBoxContainer.new()
+	under.alignment = BoxContainer.ALIGNMENT_CENTER
+	under.add_theme_constant_override("separation", roundi(6.0 * pt))
+	under.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	box.add_child(under)
+	under.add_child(pips)
 	var state: Label = hud._label(UiKit.T_FINE, hud.SUB)
 	state.name = "price"
 	state.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	box.add_child(state)
+	under.add_child(state)
 	b.pressed.connect(func() -> void: pick_item(id))
 	(_pages[t] as GridContainer).add_child(b)
 	return b
@@ -516,7 +522,7 @@ func pick_item(id: String) -> void:
 	tab = tab_of(id)
 	if stage != null:
 		stage.focus("engine" if id == "engine" else ("tyres" if id == "tyres" else ("nitro" if id == "nitro" else "")))
-	if Upgrades.kind(id) == "look":
+	if Upgrades.kind(id) in ["look", "gear"]:
 		_say(id)
 	elif garage.item_rule_now(id) == "locked":
 		_say(id + "_locked")
@@ -581,7 +587,7 @@ func _on_action() -> void:
 		if r == "buy":
 			var maxed: bool = Upgrades.kind(picked_item) == "part" \
 					and Upgrades.level(garage.wallet.tune, picked_item) >= Upgrades.MAX_LEVEL
-			if Upgrades.kind(picked_item) == "look":
+			if Upgrades.kind(picked_item) in ["look", "gear"]:
 				_say(picked_item + "_buy")
 			else:
 				_say(picked_item if picked_item == "nitro" or Upgrades.kind(picked_item) == "car" else ("max" if maxed else "part"))
@@ -814,6 +820,8 @@ func _refresh_parts() -> void:
 		"owned":
 			if Upgrades.kind(picked_item) == "look":
 				_set_action("NA AUCIE", "%s is on the car" % name_en, false)
+			elif Upgrades.kind(picked_item) == "gear":
+				_set_action("MASZ: %s" % name_pl.to_upper(), "Owned: %s" % name_en, false)
 			else:
 				_set_action("MASZ: NITRO", "Owned: the NITRO disc is by the pedals", false)
 		"max":
