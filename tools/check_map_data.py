@@ -152,8 +152,11 @@ from check_furniture import verify_map as verify_furniture_map
 # The car park beside Młotek (2026-12-22, tools/mlotek_carpark.py + road_objects.json mlotek_carpark):
 # 73 parked cars where the map had none (parked 21744 -> 22036), 10 surfaces (1624 -> 1634), 79 lines
 # (row mouths' dashes, blue bays, kerbs: markings 13227 -> 13306), 5 lamps for 2 (lamps 11572 -> 11578).
-EXPECTED = {"trees3d": 309030, "pois": 7552, "trees3d_crown": 51505, "parked": 22036,
-            "surfaces": 1634, "markings": 13306, "symbols": 3838, "lamps": 11578,
+# Plac Konstytucji car park (2026-12-22, tools/mdm_ground.py + road_objects.json mdm_carpark): 65 cars
+# in the angled bays for the lot bake's 9 (parked 22036 -> 22260), 88 bay lines and 1 lot kerb
+# (markings 13306 -> 13395), the island's asphalt (surfaces 1634 -> 1635).
+EXPECTED = {"trees3d": 309030, "pois": 7552, "trees3d_crown": 51505, "parked": 22260,
+            "surfaces": 1635, "markings": 13395, "symbols": 3838, "lamps": 11578,
             "tram_xings": 116, "tram_noses": 34, "kerbs": 9500}
 # Street furniture pilot (2026-12-21): 44 supports and heads, 36 mapped rows suppressed,
 # and six D-6 boards sharing one payload.

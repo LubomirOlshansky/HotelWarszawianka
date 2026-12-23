@@ -656,6 +656,10 @@ def main(src, trees_src, dst, extras_src=None, more_src=None, corner_rules=None)
     # its parked cars (tools/deska_ground.py); before barrier_gates, which reads the hedges.
     import deska_ground
     print(deska_ground.apply(out))
+    # The Plac Konstytucji (MDM) car park (F 2026-12-14): the island's asphalt, angled bays and lot
+    # kerbs (tools/mdm_ground.py; its cars are road_objects.json point fixes, placed below).
+    import mdm_ground
+    print("mdm_ground: " + mdm_ground.apply(out))
     if corner_rules is not None:
         # The ordinary road fixes can extend zebras to the kerbs or copy them across a median.
         paths = []
