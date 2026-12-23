@@ -139,6 +139,15 @@ const BUDGET := {
 	"smolna_14": 2420,
 	"smolna_12": 1250,
 	"smolna_10": 3000,  # 2026-12-22: every flat window with its curtains, the corner shop and its lettering (docs/landmarks/specs/smolna_10.md)
+	"szczygla_slab": 2800,  # 2026-12-22 (docs/landmarks/specs/szczygla_slab.md)
+	"foksal_10": 2600,  # 2026-12-22 (docs/landmarks/specs/foksal_10.md)
+	"foksal_city": 3000,  # 2026-12-22 (docs/landmarks/specs/foksal_city.md)
+	"smolna_10a": 1500,  # 2026-12-22 (docs/landmarks/specs/smolna_10a.md)
+	"okolnik_9": 1500,  # 2026-12-22 (docs/landmarks/specs/okolnik_9.md)
+	"okolnik_9a": 1500,  # 2026-12-22 (docs/landmarks/specs/okolnik_9a.md)
+	"szczygla_8": 1800,  # 2026-12-22 (docs/landmarks/specs/szczygla_8.md)
+	"kopernika_6": 2600,  # 2026-12-22 (docs/landmarks/specs/kopernika_6.md)
+	"kopernika_8": 4600,  # 2026-12-22 (docs/landmarks/specs/kopernika_8.md)
 	"smolna23": 4250,
 	"smolna38": 2700,
 	"jerozolimskie57": 10000,  # 2026-11-15: the Jerozolimskie row from F's photos: four fronts, canopies, showcases, the building site (measured 9179)
