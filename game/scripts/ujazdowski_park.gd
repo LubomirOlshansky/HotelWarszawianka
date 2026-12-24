@@ -36,11 +36,6 @@ const BED_RED := Color("#a63a34")
 const BED_YELLOW := Color("#e2b93a")
 const BED_PALE := Color("#e9dfc9")
 
-## The terrace's paving (3D view): red and grey slabs strewn over its middle, in the frame of the map's
-## paving (tools/ujazdowski_ground.py): u east, v south, turned 2.15 degrees.
-const TERRACE := Vector2(591.6, 1607.0)
-const SLAB_RED := Color("#a8715f")
-const SLAB_GREY := Color("#aeb0ad")
 const SLAB_UP := 0.12
 ## The Agrykola pitch's outline a metre inside the map's (3D view: white lines on green).
 const PITCH := [Vector2(637.4, 1673.4), Vector2(669.4, 1674.1), Vector2(668.3, 1727.2), Vector2(636.4, 1727.2)]
@@ -67,16 +62,11 @@ func build() -> void:
 	_solid_box(body, bench * Transform3D(Basis.IDENTITY, Vector3(0.0, 0.5, 0.0)), Vector3(14.0, 1.0, 0.7))
 	for k in 7:
 		_bike_rack(st, _xf(429.6, 1613.0 + k * 1.5, 62.0))
-	for k in 8:
-		var stone := _xf(427.4 - absf(k - 3.5) * 0.25, 1587.0 + k * 1.7, 20.0 * k)
-		Props._xbox(st, stone, Vector3(0.0, 0.17, 0.0), Vector3(0.46, 0.34, 0.46), BENCH_WHITE)
-		Props._xbox(st, stone, Vector3(0.0, 0.38, 0.0), Vector3(0.3, 0.12, 0.3), BENCH_WHITE)
 	for p: Array in PEOPLE:
 		Props.add_person(st, _xf(p[0], p[1], p[2]), Color(p[3]), Color(p[4]))
 	pour(st, true, "UjazdowskiPark")
 	var flat := SurfaceTool.new()
 	flat.begin(Mesh.PRIMITIVE_TRIANGLES)
-	_slabs(flat)
 	_pitch_lines(flat)
 	pour_summer(flat, false, "UjazdowskiParkFlat")
 	var summer := SurfaceTool.new()
@@ -101,23 +91,6 @@ func _bike_rack(st: SurfaceTool, xf: Transform3D) -> void:
 	Props._xbox(st, xf, Vector3(0.0, 0.8, 0.0), Vector3(0.87, 0.07, 0.07), CONCRETE_SHADE)
 
 
-## The strewn slabs: a loose grid, each one moved a little, none on a flower bed's lawn.
-func _slabs(st: SurfaceTool) -> void:
-	var rng := RandomNumberGenerator.new()
-	rng.seed = 9807
-	var along := Vector2.RIGHT.rotated(deg_to_rad(BED_TURN))
-	var down := along.orthogonal() * -1.0
-	for i in 9:
-		for j in 13:
-			var u := -17.5 + i * 4.7 + rng.randf_range(-1.1, 1.1)
-			var v := -22.0 + j * 3.7 + rng.randf_range(-0.8, 0.8)
-			var red := rng.randf() < 0.55
-			var half := Vector2(0.5, 0.5) if red else Vector2(1.0, 0.6)
-			if absf(u) > 4.6 and absf(u) < 16.8 and (v < -9.5 or v > 10.0):
-				continue
-			_flat_quad(st, TERRACE + along * u + down * v, along * half.x, down * half.y, SLAB_RED if red else SLAB_GREY)
-
-
 ## The pitch: its outline, the halfway line and the centre circle.
 func _pitch_lines(st: SurfaceTool) -> void:
 	for k in 4:
@@ -128,16 +101,20 @@ func _pitch_lines(st: SurfaceTool) -> void:
 		_line(st, centre + Vector2.from_angle(k * TAU / 16.0) * 6.0, centre + Vector2.from_angle((k + 1) * TAU / 16.0) * 6.0)
 
 
-func _line(st: SurfaceTool, a: Vector2, b: Vector2) -> void:
+func _line(st: SurfaceTool, a: Vector2, b: Vector2, lift := 0.0) -> void:
 	var dir := (b - a).normalized()
-	_flat_quad(st, (a + b) * 0.5, (b - a) * 0.5 + dir * 0.1, dir.orthogonal() * 0.13, LINE_WHITE)
+	var cuts := maxi(1, roundi(a.distance_to(b) / 9.0))
+	for k in cuts:
+		var p := a.lerp(b, k / float(cuts))
+		var q := a.lerp(b, (k + 1.0) / cuts)
+		_flat_quad(st, (p + q) * 0.5, (q - p) * 0.5, dir.orthogonal() * 0.13, LINE_WHITE, lift)
 
 
 ## A flat rectangle just over the ground: its middle and its two half sides.
-func _flat_quad(st: SurfaceTool, at: Vector2, a: Vector2, b: Vector2, colour: Color) -> void:
+func _flat_quad(st: SurfaceTool, at: Vector2, a: Vector2, b: Vector2, colour: Color, lift := 0.0) -> void:
 	var c: Array[Vector3] = []
 	for q: Vector2 in [at - a - b, at + a - b, at + a + b, at - a + b]:
-		c.append(Vector3(q.x, map.ground_height(q.x, q.y) + SLAB_UP, q.y))
+		c.append(Vector3(q.x, map.ground_height(q.x, q.y) + SLAB_UP + lift, q.y))
 	Props.tri(st, c[0], c[1], c[2], Vector3.UP, colour)
 	Props.tri(st, c[0], c[2], c[3], Vector3.UP, colour)
 

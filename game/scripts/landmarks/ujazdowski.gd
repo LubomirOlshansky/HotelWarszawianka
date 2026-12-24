@@ -43,8 +43,8 @@ const UJ_TOWERS := [[-28.0, -25.9, 15.0], [23.7, -26.1, 45.0], [-27.7, 26.5, 45.
 const UJ_TOWER_R := 3.45
 const UJ_TOWER_TOP := 20.0
 ## The copper bell over a tower: [radius, height], then the onion and its point.
-const UJ_HELM := [[3.95, 20.35], [3.7, 21.1], [3.25, 23.2], [2.55, 24.7], [1.5, 25.6], [0.5, 25.9], [0.45, 26.6],
-		[0.95, 27.3], [0.7, 27.9], [0.12, 29.2]]
+const UJ_HELM := [[3.95, 20.35], [3.7, 21.1], [3.25, 23.2], [2.55, 24.7], [1.5, 25.6], [0.5, 25.9], [0.45, 27.4],
+		[1.1, 27.5], [0.85, 28.2], [0.15, 29.1]]
 ## Window axes along each front, metres from its left end seen from outside; the ground floor's.
 const UJ_WEST_UP := [2.1, 5.6, 10.3, 15.0, 18.7, 22.6, 26.3, 30.0, 34.7, 39.4, 42.8]
 const UJ_WEST_LOW := [2.1, 5.6, 10.3, 15.0, 18.7, 26.3, 30.0, 34.7, 39.4, 42.8]
@@ -141,7 +141,7 @@ func _uj_roof() -> void:
 		kit_seamed_pitch(_uj_at(kick[i], UJ_KICK), _uj_at(kick[j], UJ_KICK), _uj_at(ridge[i], UJ_TOP),
 				_uj_at(ridge[j], UJ_TOP), tone, 60.0)  # plain: from above the old sheets read as one
 		kit_seamed_pitch(_uj_at(court[i], UJ_EAVE - 0.1), _uj_at(court[j], UJ_EAVE - 0.1), _uj_at(ridge[i], UJ_TOP),
-				_uj_at(ridge[j], UJ_TOP), tone, 3.4)
+				_uj_at(ridge[j], UJ_TOP), tone, 60.0)
 		var lift := 0.06 * (i % 2)  # the caps cross at the corners: never on one level
 		_beam(_uj_world(ridge[i], UJ_TOP + lift), _uj_world(ridge[j], UJ_TOP + lift), 0.3 + lift, UJ_BELL)
 	for u: float in [-16.9, -3.8, 4.4, 14.5]:
@@ -329,6 +329,11 @@ func _uj_tower(u: float, v: float, first: float) -> void:
 		var tone := UJ_BELL if k < 5 else UJ_BELL.darkened(0.2)
 		_frustum(_uj_hex(u, v, lo[0], first), _g + lo[1], _uj_hex(u, v, hi[0], first), _g + hi[1],
 				tone.lightened(0.04 * k) if k < 5 else tone)
+	# the lantern's posts round its dark middle, and the gilt ball
+	_prism(_uj_hex(u, v, 0.72, first), _g + 25.85, _g + 26.15, UJ_BELL, UJ_BELL, M_STONE, M_STONE)
+	for p in _uj_hex(u, v, 0.72, first):
+		_beam(Vector3(p.x, _g + 26.1, p.y), Vector3(p.x, _g + 27.5, p.y), 0.24, UJ_BELL)
+	_prism(_uj_hex(u, v, 0.34, first), _g + 29.05, _g + 29.75, PAL_GOLD, PAL_GOLD, M_STONE, M_STONE)
 	var centre := _w(u, v)
 	var box := _uj_ring(UJ_BOX, 0.4)
 	for k in 6:
@@ -398,8 +403,8 @@ func _build_ujazdowski_lab(site: Dictionary) -> void:
 	var y := _g + 7.3
 	for k in 8:
 		var v := 5.0 + 5.75 * k
-		kit_peak_dormer(_w(0.95, v), -_a, y, 1.5, 1.3, 0.98, UJ_LAB_ROOF.darkened(0.12), UJ_GLASS)
-		kit_peak_dormer(_w(15.45, v), _a, y, 1.5, 1.3, 0.98, UJ_LAB_ROOF.darkened(0.12), UJ_GLASS)
+		kit_peak_dormer(_w(0.95, v), -_a, y, 1.9, 1.5, 0.98, UJ_LAB_ROOF.darkened(0.12), UJ_GLASS)
+		kit_peak_dormer(_w(15.45, v), _a, y, 1.9, 1.5, 0.98, UJ_LAB_ROOF.darkened(0.12), UJ_GLASS)
 	for u: float in [5.0, 8.2, 11.4]:
 		kit_peak_dormer(_w(u, 0.75), -_b, y, 1.3, 1.2, 1.3, UJ_LAB_ROOF.darkened(0.12), UJ_GLASS)
 	var c := _uj_ring(UJ_LAB)

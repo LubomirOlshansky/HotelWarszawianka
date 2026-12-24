@@ -1,4 +1,4 @@
-- Zamek Ujazdowski is rebuilt from today's real one: six-sided white towers under green copper bells, tall chimneys, the courtyard under its white tent, exhibition banners by the gate.
+- Zamek Ujazdowski is rebuilt from today's real one: six-sided white towers under green copper bells with gold balls, tall chimneys, the courtyard under its white tent, exhibition banners by the gate.
 - The Laboratorium beside it has its white walls and steep red roof.
 - The footbridge over Trasa Łazienkowska by the castle stands on its real concrete arch.
 - The castle's terrace has its four red and yellow flower beds, and the pitch by Agrykola has its lines.
