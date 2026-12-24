@@ -5,7 +5,6 @@
 adwentysci.md
 alberta.md
 anna.md
-archikatedra.md
 archiwum_agad.md
 arkadia.md
 ateneum.md
@@ -50,7 +49,6 @@ duch.md
 dworzec_wodny.md
 dzieciatka.md
 dzielnica19.md
-elektrownia.md
 elzbietanki.md
 faustyna_klasztor.md
 feniks.md
@@ -80,11 +78,9 @@ karol.md
 kaskada.md
 katedra_polowa.md
 kazimierzowski.md
-kladka.md
 klopotowskiego_18.md
 kopernik.md
 kordegarda.md
-kosciuszkowcy.md
 koszyki.md
 kozia9.md
 krasinski.md
@@ -107,7 +103,6 @@ miodowa.md
 misjonarze.md
 misjonarze_radna.md
 misjonarze_tyl.md
-mlotek.md
 moderna.md
 mostowski.md
 mpw.md
@@ -151,12 +146,10 @@ plebania_zagorna.md
 plebania_zwycieskiej.md
 poczta.md
 pokorna2.md
-polin.md
 politechnika.md
 polonia.md
 polskie_radio.md
 pomnik_ak.md
-pomnik_powstania.md
 pomnik_witosa.md
 poniatowski.md
 port_praski.md
@@ -197,7 +190,6 @@ stacja_muzeum.md
 stadion_pkp.md
 stadium.md
 staszic.md
-syrenka_powisle.md
 szarytki.md
 szarytki_zaulek.md
 szpitalna5.md
@@ -218,8 +210,6 @@ underpass-emilii-plater.md
 unique.md
 uw_kampus.md
 v_tower.md
-varso.md
-varso_place.md
 vitkac.md
 wcf.md
 wedel.md

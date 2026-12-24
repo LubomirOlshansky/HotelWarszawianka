@@ -96,6 +96,7 @@ const MANSJONARIA_BLOCK := "101331240"
 ## walls, two roofs; check_sites lists the pairs). Looked at in the city one by one (2026-11-26):
 ## the landmark reads better in each, so the block goes.
 const LM_BLOCKS := [
+	"151852496", "151852497",  # Plac Zamkowy by Piwna: the coloured fronts, built whole (zamkowy_rows.gd).
 	"157249691",  # Kopernika 8/18: built whole with its balconies (landmarks/okolnik.gd).
 	"34627283", "34627284", "34627285",  # Plac Mirowski 10 and 14: built whole with their ribbon windows (street_fronts/mirowska.json).
 	"977512065",  # Fabryka Norblina's food hall is built whole in norblin.gd
@@ -1513,7 +1514,13 @@ func _sf_look(j: Dictionary) -> Dictionary:
 		"unit_w": float(j["unit_w"]), "bands": bool(j.get("bands", false)), "fronts": [],
 	}
 	for f: Array in j["fronts"]:
-		look["fronts"].append([Vector2(f[0][0], f[0][1]).normalized(), str(f[1])])
+		var row: Array = [Vector2(f[0][0], f[0][1]).normalized(), str(f[1])]
+		if f.size() > 2:   # look keys for this face alone (plain numbers and lists)
+			var own: Dictionary = f[2].duplicate()
+			if own.has("balc"):
+				own["balc"] = (own["balc"] as Array).map(func(v): return int(v))
+			row.append(own)
+		look["fronts"].append(row)
 	for k: String in ["skin_over", "skin_under", "balc_d", "roof_rise", "roof_in"]:
 		if j.has(k):
 			look[k] = float(j[k])
@@ -1535,6 +1542,12 @@ func _sf_look(j: Dictionary) -> Dictionary:
 	if j.has("flues"):
 		look["flues"] = int(j["flues"])
 	look["plant"] = bool(j.get("plant", true))
+	if j.has("course"):
+		look["course"] = Color(j["course"])
+	if j.has("vents"):
+		look["vents"] = [float(j["vents"][0]), Color(j["vents"][1])]
+	if j.has("huts"):
+		look["huts"] = j["huts"]
 	if j.has("skylight"):
 		look["skylight"] = [Vector2(j["skylight"][0], j["skylight"][1]), float(j["skylight"][2])]
 	if j.has("cuts"):

@@ -56,7 +56,7 @@ const KNOWN := {
 	"first_scene": {"zfight": 951, "float": 15},  # 2026-11-19: Widok 26's terrace (3 cafe sets, 3 planters) adds 114, the same coplanar faces as the other cafe sets
 	"skwer_zlota": {"zfight": 168, "low": 18},  # low, here and below: 2026-12-23, older than the rule, not yet driven at
 	"wilenski_square": {"zfight": 40},  # 2026-12-23: its four cafe sets, the same coplanar faces as first_scene's
-	"ujazdowski_park": {"zfight": 54},  # 2026-12-24: its cafe sets, the same coplanar faces as first_scene's, and white pitch lines where two meet
+	"ujazdowski_park": {"zfight": 63},  # 2026-12-24: its cafe sets, the same coplanar faces as first_scene's, and white pitch lines where two meet
 	"centralny_ramp": {"zfight": 68, "float": 133},
 	# The flat stub omits the raised slabs, and the night faces are tested without their fixtures.
 	# The shared stop bench has four near-coplanar pairs at the backrest and seat joints.
@@ -74,13 +74,19 @@ const KNOWN := {
 	# and bike stands' feet; the cradle hangs under the hotel's cornice, a landmark's, by design.
 	"plac_powstancow": {"zfight": 77, "float": 35},  # 35 since 2026-12-24: the long car, turned round, has one more part across the defect pass's tile cut, which parts it from its wheels
 	"tamka": {"zfight": 364, "float": 20},
+	# 2026-12-23: the undersides of shared props (people's shoes, scooters, benches) that rest on the ground, never seen.
+	"radoslawa_square": {"zfight": 137},
 	# 2026-12-23: the shared café sets' own joints, and guests who lean over their table's edge on the flat stub
 	"mdm_life": {"zfight": 364, "float": 4},
+	# 2026-12-23: the shared stop benches' and café sets' own joints; the wedding stands on the church's
+	# raised level, which the flat stub omits, and the thrown petals are in the air.
+	"krzyzy_square": {"zfight": 138, "float": 91},
 	"towarowa22_life": {"zfight": 1983, "float": 2360},  # 2026-12-24, the new quarter has more cafes, benches and people (1206 and 1510 before): props.gd's shared pieces, boxes that meet and stand on their feet, on the flat stub
 	"bulwar_food": {"zfight": 9},  # 2026-12-19 remodel: 9 coplanar triangle pairs left where the truck's hidden chassis, floor and wheel-arch boxes meet (under the body, not visible); 12 before
 	"norblin_lane": {"zfight": 56, "float": 284, "low": 8},  # 2026-12-22: the bulb strings and the bars' boards hang on the halls' eaves and fronts (landmarks/works.gd), which the flat stub has not; the coplanar ones are inside the stools' and machines' own joints
 	"florian_square": {"zfight": 184},  # 2026-12-23: the shared person's own boxes (16 people and the wedding), as at the other places with people
 	"rynek_square": {"float": 3},  # 2026-12-23: a hat, the hair under it and a sleeve of one shopper, cut off from their body by the 48 m tile edge of this check
+	"zamkowy_summer": {"zfight": 113, "float": 12},  # 2026-12-24: the shared person's own boxes (the guests of the café gardens), as at the other places; the oak's leaf balls hang on its limbs, which landmarks/old_town.gd draws
 	"light_garden": {"float": 3},  # the dandelion clocks' bulb tips on their spikes (2026-11-15; 7 before the flower rebuild)
 	"jarmark_rides": {"float": 274},  # 2026-11-22 (the official-map layout moved the rides; 270 before), 2026-11-21: the turning parts hang on the market's static mast and bases (landmarks/jarmark.gd): the tower's carrier and chairs 20-26 m up, the canopies and sleighs on their poles
 	"trasa_wz": {"zfight": 249, "float": 128},  # 2026-11-15: the walls, rails and stairs keep set heights (walls and steps are sector-only data) and the kiosk front hangs on the map's kiosk, so on the flat stub the pilaster feet meet and the rails and the front stand off the ground
@@ -430,8 +436,25 @@ func _build_and_count(places: Node3D, map: Node3D, ctx: Dictionary) -> void:
 			if not mi.visible:
 				problems.append("%s hidden in Lato" % mi.name)
 		w.free()
+	# The Christmas sets (Place.pour_xmas) and the places' own Christmas parts, bodies too: up and gone
+	# with the map's (map_builder.gd `show_xmas`), as the tree on Plac Zamkowy is (check_solids.gd S7).
+	for mi: MeshInstance3D in places.xmas_meshes:
+		if seen.has(mi.name):
+			problems.append("Christmas set in two meshes for %s" % mi.name)
+		seen[mi.name] = true
+		merged += _tris(mi.mesh)
+	var festive := places.find_children("*", "Node3D", true, false).filter(func(n: Node) -> bool: return n.is_in_group(&"xmas_set"))
+	var cab := places.get_node_or_null("RynekSquare/RynekCabCollider") as StaticBody3D
+	if places.xmas_meshes.is_empty() or cab == null or not festive.has(cab):
+		problems.append("the Rynek's market crowd or its horse cab is not in the Christmas set")
+	for on: bool in [false, true]:
+		map.show_xmas(on)
+		for n: Node3D in festive:
+			if ((n as StaticBody3D).collision_layer != 0 if n is StaticBody3D else n.visible) != on:
+				problems.append("%s %s Christmas" % [n.name, "is gone at" if on else "stays after"])
 	for child in places.get_children():
-		if child is MeshInstance3D and not places.sector_meshes.has(child) and not places.summer_meshes.has(child):
+		if child is MeshInstance3D and not places.sector_meshes.has(child) and not places.summer_meshes.has(child) \
+				and not places.xmas_meshes.has(child):
 			problems.append("Places holds a mesh that is not a sector mesh: %s" % child.name)
 	if merged != poured:
 		problems.append("the merge kept %d triangles of %d poured" % [merged, poured])

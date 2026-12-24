@@ -1031,7 +1031,8 @@ func _dispatch(id: String, playing: bool, source := "quests", offer := false, pl
 				act.call_origin = Activity.CallOrigin.AUTO
 	if ok and id == owed and (act == null or act.phase != Activity.Phase.RING):
 		_clear_owed()
-	return ok and (not playing or act == null or act.phase == Activity.Phase.RUN)
+	# OFFER: a chapter that has a choice to make shows its card (tajny_klient.gd: fly or drive to Kemal's)
+	return ok and (not playing or act == null or act.phase in [Activity.Phase.RUN, Activity.Phase.OFFER])
 
 
 ## A visible handoff or an expired delivery window leaves persistent manual access.
