@@ -1062,12 +1062,6 @@ static func _road_cell_rect(lo: Vector2, hi: Vector2, margin: float) -> Rect2i:
 	return Rect2i(first, last - first + Vector2i.ONE)
 
 
-static func _rule_half_width(feature: Dictionary, kind: Restriction) -> float:
-	if kind == Restriction.ZEBRA or kind == Restriction.CYCLE_CROSSING:
-		return float(feature.get("w", 0.0)) * 0.5
-	return 0.0
-
-
 func _road_radius(e: int) -> float:
 	return maxf(absf(e_off0[e]), absf(lane_offset(e, e_lanes[e] - 1))) + e_lw[e] * 0.5
 

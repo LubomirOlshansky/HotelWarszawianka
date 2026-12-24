@@ -118,6 +118,7 @@ func _opening_skip_takeoff(bad: Array[String]) -> void:
 	stories.opening_available = Main.First10.phone_available.bind(game.wallet)
 	stories.tester_skip = func() -> bool: return true
 	stories.bind_opening(opening.call_now)
+	hud.heli_call = Callable()  # the bare opening has no HUD or lines to ring with (check_tajny.gd rings it)
 	stories.add({"id": "tesla", "call": func() -> bool: return true})
 	hud.vehicle_pressed.connect(game._toggle_vehicle)
 	hud._on_vehicle_pressed()

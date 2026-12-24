@@ -217,9 +217,6 @@ const OPENED_KEY := "opened"
 ## open) or "skipped" (the stand let go at LURE_LATEST: the call comes anyway, HELI waits for the
 ## first success). Once saved, a later session never holds the call again.
 const FIRST_WIN_KEY := Wallet.FIRST_WIN_KEY
-## On the first-win path the stand's arrow shows this many seconds into the drive (the car already
-## faces the stand: STAND_AT's ten seconds were for the guide's finger first).
-const FIRST_WIN_STAND_AT := 2.0
 ## A beat restored from the save counts as made this many seconds into the session (`restored`):
 ## after the kebab let go (`lure`) the choice card comes CHOICE_AFTER s after it, not in the first seconds.
 const RESTORED_AT := 15.0
@@ -925,10 +922,6 @@ static func heli_available(w: Node, fixture_access := true) -> bool:
 	if not governed(w):
 		return fixture_access
 	return w.intro.has(Wallet.LEGACY_FLIGHT) or StoryArc.is_cleared(StoryArc.TAJNY_KEY, w.intro, w.jobs)
-
-
-static func flight_locked_words() -> Array:
-	return FirstSteps.words("fm_heli_locked")
 
 
 ## Keep flight tied to the same save decision as take-off, including historic access.

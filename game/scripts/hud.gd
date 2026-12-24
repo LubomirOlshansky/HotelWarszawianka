@@ -287,6 +287,9 @@ var _vehicle_button: Button
 ## Older fixtures share one access flag. Governed saves resolve the two independently.
 var flight_access := Callable()
 var _vehicle_locked := false
+## A locked HELI pressed: rings the friend whose chapter opens it (story_quests.gd `bind_opening`: Kebabulo) and returns true;
+## false when nobody can ring now, and the toast says it instead.
+var heli_call := Callable()
 const LOCKED_ALPHA := 0.45
 static var LOCKED_HELI: Array = preload("res://scripts/first_steps.gd").words("fm_heli_locked")
 var _phone_button: Button
@@ -2236,10 +2239,6 @@ func _perf_lines() -> String:
 	return "\n".join(lines.slice(0, 2))
 
 
-func perf_visible() -> bool:
-	return bool(_wants.get(_perf, false))
-
-
 ## Loop 2b: the bench's result: a card in the middle with the numbers (monospace, the same
 ## text as the clipboard's), KOPIUJ · COPY and ZAMKNIJ · CLOSE (44 pt). Loop 2e: the buttons
 ## sit in its title row and the numbers wrap to the card, so it fits a phone without shrinking.
@@ -2256,10 +2255,6 @@ func show_bench_card(text: String) -> void:
 func hide_bench_card() -> void:
 	if _bench_card != null:
 		_bench_card.visible = false
-
-
-func bench_card_visible() -> bool:
-	return _bench_card != null and _bench_card.visible
 
 
 func _build_bench_card() -> void:
@@ -3038,7 +3033,8 @@ func _v3_button(b: Button, primary: bool) -> void:
 ## "icon" Texture2D (left of the kicker), "headline" [pl, en] (19 pt under the kicker), "sum" the
 ## order's pay on the right ("+45"), "big" the receipt's sum under the kicker ("+57 zł ★★☆"),
 ## "stamps" [[pl, en, gold], ...] (HELI ✓), "lines" [[[pl, en], value], ...] (the receipt's rows),
-## "chips" [[pl, en, gold], ...] (1,2 km · ~3 min), "body" false hides the body text.
+## "chips" [[pl, en, gold], ...] (1,2 km · ~3 min), "body" false hides the body text, "gold" makes a
+## stacked card's first button the gold one, "close" the button its ✕ presses (`set_card_close`).
 func set_card_ticket(t: Dictionary) -> void:
 	_clear_card_ticket()
 	var icon: Texture2D = t.get("icon", null)
@@ -3072,6 +3068,11 @@ func set_card_ticket(t: Dictionary) -> void:
 	_card_chips.visible = _card_chips.get_child_count() > 0
 	if not bool(t.get("body", true)):
 		_card_body.visible = false
+	var first := _card_buttons.get_node_or_null("button0") as Button
+	if bool(t.get("gold", false)) and first != null:
+		_make_primary(first)
+	if int(t.get("close", -1)) >= 0:
+		_set_card_x(int(t["close"]))
 	_card.reset_size()
 	_mark()
 
@@ -7670,9 +7671,20 @@ func _on_vehicle_pressed() -> void:
 ## this (main.gd `_toggle_vehicle`) before take-off.
 func refuse_locked() -> bool:
 	if _vehicle_locked:
-		heli_refused.emit()
-		toast(LOCKED_HELI[0], LOCKED_HELI[1], Messages.ALERT)
+		explain_locked()
 	return _vehicle_locked
+
+
+## Players tap the locked chip again and again (build 21: 7 of 28, three times in a row), so the tap
+## leads to the helicopter: Kebabulo's call when it can ring, else one toast that says how to earn it.
+## Over an open card (his call, his offer) it says nothing: the card names the helicopter, and a toast
+## queued behind it held back the first instruction of the chapter.
+func explain_locked() -> void:
+	heli_refused.emit()
+	if card_showing():
+		return
+	if not heli_call.is_valid() or not bool(heli_call.call()):
+		toast(LOCKED_HELI[0], LOCKED_HELI[1], Messages.ALERT)
 
 
 ## F 2026-11-26 (the phone with jobs): opens the phone for phone_rules.gd's `model`.

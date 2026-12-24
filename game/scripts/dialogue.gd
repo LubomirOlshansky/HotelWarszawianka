@@ -113,6 +113,20 @@ static func words(group: String, key: String) -> Array:
 	return (_fixed[group] as Dictionary).get(key, [key, key])
 
 
+## Every line of `group` whose {"only": key} note is `key`, whole ([Polish, English, notes]), for a script that keeps
+## its own turn of them; [[key, key, {}]] if there is none.
+static var _sets := {}
+static func all_words(group: String, key: String) -> Array:
+	if not _sets.has(group):
+		var g := {}
+		var d: Variant = JSON.parse_string(FileAccess.get_file_as_string(PATH)) if FileAccess.file_exists(PATH) else null
+		for l: Variant in (d.get(group, []) if d is Dictionary else []):
+			if l is Array and (l as Array).size() >= 3 and l[2] is Dictionary and (l[2] as Dictionary).has("only"):
+				(g.get_or_add(str(l[2]["only"]), []) as Array).append(l)
+		_sets[group] = g
+	return (_sets[group] as Dictionary).get(key, [[key, key, {}]])
+
+
 ## A line of `group` as [Polish, English] (plus its notes, if any), or [] if the
 ## group has none. Lines with {"only": ...} notes are left out unless `tag` is one
 ## of them; with `prefer`, a line made for `tag` is picked when there is one.

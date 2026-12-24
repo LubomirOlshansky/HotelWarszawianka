@@ -97,7 +97,6 @@ var _was_zone := ""
 var _zone_top := 0.0
 var _zone_t := 0.0
 var _car_unit = null
-var _car_t := 0.0
 var _car_follow := 0.0
 var _car_plan := 0.0
 var _car_try := 0.0

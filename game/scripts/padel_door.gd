@@ -29,7 +29,7 @@ const KEY := "padel3d"
 ## Never paid and never a loss, however they end.
 const PRACTICE: Array[StringName] = [&"practice", &"target", &"training", &"lesson"]
 ## The modes whose games can be picked up again after the app was closed in the middle.
-const RESUMES: Array[StringName] = [&"story", &"quick", &"full"]
+const RESUMES: Array[StringName] = [&"story", &"cup", &"quick", &"full"]
 
 var inside := false
 var hud: Node
@@ -212,7 +212,8 @@ func _play_3d(open: Dictionary) -> void:
 	var first: Dictionary = {"menus": not story and bench <= 0.0 and not reel, "reel": reel, "story": story, "fixed_venue": true, "indoor": _info.get("indoor", false),
 		"quality": quality, "measure": measure, "seed": int(_info.get("seed", 1)), "auto_play": auto_play,
 		"story_picker": story and interactive and open.is_empty(), "preferred_level": preferred_level if interactive else 0,
-		"settings": kept.get("settings", {}), "streaks": kept.get("streaks", [0, 0, 0]), "best_target": int(kept.get("best", 0))}
+		"settings": kept.get("settings", {}), "streaks": kept.get("streaks", [0, 0, 0]), "best_target": int(kept.get("best", 0)),
+		"cup": kept.get("cup", {})}
 	if story:
 		var them: Array = _info["rivals"]
 		first.merge({"mode": &"story", "partner": _info["partner"], "names_us": "%s / %s" % [Lang.pick("Ty", "You"), _info["partner"]],
@@ -220,7 +221,7 @@ func _play_3d(open: Dictionary) -> void:
 	if not open.is_empty():
 		first["resume"] = {"mode": str(open["mode"]), "level": int(open.get("level", 0)),
 			"games": _info.get("games", open.get("games", [0, 0])), "sets": open.get("sets", [0, 0]),
-			"served": open.get("served", -1), "ends": open.get("ends", 0), "tally": open.get("tally", {})}
+			"served": open.get("served", -1), "ends": open.get("ends", 0), "tally": open.get("tally", {}), "pair": int(open.get("pair", 0))}
 	if _info.get("reward") is Callable:
 		first["reward"] = _reward
 	if _info.has("next"):
@@ -283,8 +284,8 @@ func _reward() -> Dictionary:
 
 func _on_keep(key: String, value: Variant) -> void:
 	match key:
-		"streaks":
-			_save("streaks", value)
+		"streaks", "cup":
+			_save(key, value)
 		"best_target":
 			_save("best", value)
 		"preferred_level":

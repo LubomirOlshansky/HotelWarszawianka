@@ -95,8 +95,7 @@ const TIME_PICKS := [[4, "Świt", "Dawn"], [0, "Dzień", "Day"], [1, "Zmierzch",
 ## Type sizes in points (hud.gd's).
 const T_TITLE := 17.0
 const T_SUB := 13.0
-## MOJE AUTO's width (points) and the NEXT line's height and widest.
-const QUESTS_W := 150.0
+## The NEXT line's height and widest (points).
 const NEXT_H := 44.0
 const NEXT_W := 330.0
 ## A questline's dot and name while something runs (quest focus): drawn this small and this faint.
@@ -112,14 +111,9 @@ const PIN_R := 17.0
 const MAIN_PIN_K := 2.4
 const STORY_PIN_K := 0.82
 const STORY_PIN_SMALL := 0.55
-## Room on ZADANIA's right for its NEW badge (pt), inline after the word.
-const BADGE_ROOM := 24.0
 ## The sheet's top block: the coloured disc (pt) left of its kicker and title.
 const SHEET_DISC := 44.0
-## The clock pill's left room for its sun / moon (the icon is 22 pt from 8 pt in).
-const CLOCK_ICON_ROOM := 34.0
 const CHIP_H := 44.0
-const NEW_RED := UiKit.ALERT
 
 ## Set by hud.gd before the first open.
 var hud: CanvasLayer
