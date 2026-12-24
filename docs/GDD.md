@@ -41,7 +41,7 @@ This GDD is the master page: what the game is and is meant to be. Each section g
 **Around Warsaw is the top-down open-city drive you remember, with the crime taken out and the city put in.** One line for everything we publish: *"Cozy, not crime."* In Polish: *"Bez przestępstw, za to z pierzynką."* (to be checked with the warsaw-tone skill).
 
 - **Why the comparison exists.** People who see the camera, the small car and a city to drive around say "that's GTA 2". We do not fight it. It is the fastest way to tell a stranger what the game is in two seconds.
-- **Why we do not stay there.** The comparison only opens the door. The reasons to stay are what GTA 2 never had: the real centre of Warsaw, friends who call with small favours instead of gangs who call with hits, the humour, and the minigames (DJ decks, office chair race, kebab and ride jobs).
+- **Why we do not stay there.** The comparison only opens the door. The reasons to stay are what GTA 2 never had: the real centre of Warsaw, friends who call with small favours instead of gangs who call with hits, the humour, and the minigames (vampires in a techno club, office chair race, kebab and ride jobs).
 - **Cozy means** the pillars above: no pressure, a safe night, police that warn and joke, no fail-state that costs the player anything, a free game with no ads. **Not crime means** no killing, no theft as a goal, no gangs, no drug or drunk-driving play (section 11).
 - **How the comparison is used.** Words only, in marketing: "GTA 2, but cozy, in real Warsaw". The hook goes first, the Warsaw part second. Never in the game, the store name, subtitle, keywords or icon.
 - **Visual nods inside the game** are allowed only as the *genre* (top-down camera, a city to roam, a phone that rings with a job). No GTA name, logo, font, colours-together, art, mission-card layout or phone-call sound. Our own look (art bible, night neon, the napkin) stays the face.
@@ -80,7 +80,7 @@ This GDD is the master page: what the game is and is meant to be. Each section g
 - Traffic, trams, buses and the railway, with crazy drivers (taxis, couriers, the Pasatini 1.9 TDJ).
 - Road life: an ambulance on a call, tow trucks, police papers checks.
 - People as types: running and cycling packs, coffee raves, big guys with tiny dogs, wellness circles, Legia-parody fans, the crowd on the river steps at sunset.
-- Hubs you walk into: Mirek's garage, THE TAPCZAN bar (beer pong), Smoła club (DJ decks), the shisha lounge.
+- Hubs you walk into: Mirek's garage, THE TAPCZAN bar (beer pong), Smoła club (Do świtu), the shisha lounge.
 - Radio, signs and passer-by lines that react to what you did.
 
 **Collections** (MOJA WARSZAWA, the city notebook):
@@ -137,7 +137,7 @@ This GDD is the master page: what the game is and is meant to be. Each section g
 | 2 | Padel na Desce | Kuba | 16:00 | on foot | Kuba signs you up as the fourth; a pixel-art padel match |
 | 3 | Stanęło TESŁO | Bartek | 19:30 | helicopter | Bartek's electric car dies at 3 %; you tow it by air |
 | 4 | Nocny spot | Darek "Bawarka" | 22:00 | race | The night racing club: car-park meet, raids, a chase, a drag |
-| 5 | Smoła | Mati | 23:30 | the club | The secret rave; the DJ decks game inside (Za deckami) |
+| 5 | Smoła | Mati | 23:30 | the club | The secret rave; the vampire game inside (Do świtu) |
 | 6 | Wiślana Szprotka | Szymek | 06:30 | boat | A dawn boat race through rings on the Vistula |
 
 **The napkin (LISTA).** At the first kebab Kebabulo writes "Zanim powiesz, że jesteś stąd · Before you say you're from here" on a napkin and ticks line 1. It is the one to-do list: the chapters plus 14 places where Warsaw lives (a coffee rave, ceremonial matcha, vinyl, a milk bar, sunset on the river steps, the 3 a.m. kebab, the Palace terrace, the Christmas market). 14/14 earns "No. Jesteś stąd." and a paint.
@@ -169,7 +169,7 @@ This GDD is the master page: what the game is and is meant to be. Each section g
 | Kino objazdowe, Dekalog na kółkach | Side quest | Tours: drive a director round the cinemas, a visitor round Kieślowski's locations | Built |
 | Rajd po barach | Side quest | Drive a group through bars against the clock | Built |
 | Sekretny rave | Side quest | Drive Mati to the secret rave; the door at Smoła | Built |
-| Za deckami | Minigame | DJ mix in Smoła; the crowd's mood follows your set | Built (#1088) |
+| Do świtu | Minigame | Tap left or right to cut down the vampires in Smoła, crank the sun open on the breakdown, last till dawn | Built (24 Dec 2026, replaced Za deckami) |
 | Rzut na raz | Minigame | Beer pong at THE TAPCZAN, pixel art | Built |
 | Padel | Minigame | A pixel-art padel match (chapter 2) | Built |
 | Wiślana Szprotka | Minigame | Boat race through rings | Built |
@@ -302,7 +302,7 @@ Each car has its own engine note. Voices, jingles and the announcer are planned 
 | Drift quest: a 1.5 s wide establishing shot of the stadium on entry? | Not built |
 | Should the edge arrow follow the road instead of pointing straight at the target? | Straight |
 | Beer pong stakes against difficulty (Hubert hardest, Gienia pays 150 zł) | As built |
-| DJ decks: how often the tip pays, the bass-cut drop | As built |
+| Do świtu: how often the tip pays, how hard the third round is | As built |
 | Krakowskie's Christmas chandeliers all year or winter only? | All year |
 | Old asks still open: rooftop quest, Powiśle bar names, race meets, seasons S0 | Not started |
 

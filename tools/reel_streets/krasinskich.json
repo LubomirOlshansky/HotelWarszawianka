@@ -1,0 +1,12 @@
+{
+ "checked": "2026-12-24",
+ "source": "OpenStreetMap, 2026-12-24 (bus and tram route relations, one-way, weight and access tags)",
+ "streets": {
+  "Plac Krasińskich": {"bus": ["116", "178", "180", "503", "518"], "night": ["N44"]},
+  "Miodowa": {"bus": ["116", "178", "180", "503", "518"], "night": ["N44"]},
+  "Długa": {"bus": [], "not": ["truck"], "note": "Weight limits 3.5 and 2.5 t: no lorries or coaches."},
+  "Świętojerska": {"bus": []},
+  "Nowiniarska": {"bus": [], "contraflow": ["bike", "scooter"]},
+  "Leona Schillera": {"bus": []}
+ }
+}

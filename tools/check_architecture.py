@@ -197,7 +197,8 @@ RATCHETS = {
     # on 38754de; with plain fields (`wallet.zl +=`, 25) and in-place calls (`.erase(`, 9): 110 on 54d0e72.
     # A section with get/set/bump (wave 3) lowers it. 104 on 2026-12-04 (Astra S1 #3: tajny_klient.gd
     # writes its run's keys in one merge). 103 on 2026-12-07 (#1434: first10 marks through one `_keep`). 102 on 2026-12-10 (the beta card's beta_pick write retired).
-    "wallet writes outside wallet.gd": (102, "exact"),
+    # 99 on 2026-12-24 (Za deckami gone; its follower in Smoła keeps two values, not five).
+    "wallet writes outside wallet.gd": (99, "exact"),
     "wallet.gd public vars": (43, "exact"),  # top-level `var` without `_` (45 with _extra and _saved_frame)
 }
 

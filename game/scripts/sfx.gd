@@ -216,10 +216,12 @@ const SHOTS := {
 	# WYPIJ PIWKO, the ball's tock on the table, into a cup, round a rim (the win and the loss are the
 	# feedback set's, hud.gd `cue`).
 	"beer_pour": -9.0, "glass_clink": -13.0, "pong_bounce": -14.0, "pong_cup": -10.0, "pong_rim": -14.0,
-	# Za deckami (decks_match.gd, tools/add_sfx.py from ElevenLabs takes, 2026-11-26): Smoła's crowd
-	# cheering a clean hand-over and a hot phrase, its short "eee" at a gallop, and the record's
-	# spin-back when the DJ takes the decks back (over the two decks' music, so a little louder).
-	"crowd_cheer": -8.0, "crowd_eee": -9.0, "vinyl_spinback": -8.0,
+	# Smoła's crowd cheering and its short "eee" (tools/add_sfx.py from ElevenLabs takes, 2026-11-26): the
+	# drops of Do świtu, the night meet, the wedding, the stadium.
+	"crowd_cheer": -8.0, "crowd_eee": -9.0,
+	# Do świtu (dawn_match.gd, tools/make_sfx.py): the blade through a vampire, through nothing and off a
+	# big one, a bite, a turn of the sun's crank and the light coming in, all over the track.
+	"blade_slash": -7.0, "blade_whiff": -13.0, "blade_clang": -10.0, "vamp_bite": -6.0, "sun_crank": -10.0, "sun_blast": -4.0,
 	# The arcade pass (boat_race.gd, tools/make_sfx.py): a slap of spray off the hull, a duck's quack.
 	"boat_spray": -10.0, "quack": -12.0,
 	# The wedding quest (wedding.gd, tools/add_sfx.py from ElevenLabs takes, 2026-12-24): the guests' "Gorzko!", their
@@ -271,7 +273,9 @@ const SHOT_RULES := {
 	"smash_car": [NORMAL, 2, 0.06],
 	"beer_pour": [NORMAL, 1, 0.03], "glass_clink": [NORMAL, 1, 0.05], "pong_bounce": [NORMAL, 2, 0.08],
 	"pong_cup": [HIGH, 1, 0.05], "pong_rim": [NORMAL, 1, 0.04],
-	"crowd_cheer": [NORMAL, 1, 0.04], "crowd_eee": [NORMAL, 1, 0.05], "vinyl_spinback": [HIGH, 1, 0.0],
+	"crowd_cheer": [NORMAL, 1, 0.04], "crowd_eee": [NORMAL, 1, 0.05],
+	"blade_slash": [HIGH, 2, 0.08], "blade_whiff": [NORMAL, 1, 0.1], "blade_clang": [HIGH, 1, 0.06], "vamp_bite": [HIGH, 1, 0.04],
+	"sun_crank": [NORMAL, 2, 0.06], "sun_blast": [HIGH, 1, 0.0],
 	"boat_spray": [LOW, 1, 0.08], "quack": [NORMAL, 1, 0.06],
 	"wedding_gorzko": [NORMAL, 1, 0.03], "wedding_cheer": [NORMAL, 1, 0.05], "wedding_laugh": [NORMAL, 1, 0.05],
 	"wedding_accordion": [NORMAL, 1, 0.0], "ice_skid": [NORMAL, 1, 0.05], "wind_gust": [NORMAL, 1, 0.05],
