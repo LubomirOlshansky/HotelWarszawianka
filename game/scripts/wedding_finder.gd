@@ -7,6 +7,8 @@ extends CanvasLayer
 
 signal tapped
 signal next_pressed
+## The game stands still (true) or goes on: the pause screen is the HUD's, which is hidden under the viewfinder.
+signal paused(on: bool)
 
 const UiKit := preload("res://scripts/ui_kit.gd")
 const ScreenPoints := preload("res://scripts/screen_points.gd")
@@ -45,10 +47,12 @@ var _print: Control
 var _flash: ColorRect
 var _flash_t := 0.0
 var _print_t := 0.0
+var _paused := false
 
 
 func _init() -> void:
 	layer = LAYER
+	process_mode = Node.PROCESS_MODE_ALWAYS
 
 
 func _ready() -> void:
@@ -149,7 +153,7 @@ func _lay_out() -> void:
 func _place_line() -> void:
 	var f := frame()
 	_line_box.reset_size()
-	_line_box.position = Vector2(f.get_center().x - _line_box.size.x * 0.5, f.end.y - _line_box.size.y - 8.0 * pt)
+	_line_box.position = Vector2(f.get_center().x - _line_box.size.x * 0.5, get_viewport().get_visible_rect().size.y - _line_box.size.y - 3.0 * pt)
 
 
 func _thumb_at(i: int) -> Vector2:
@@ -189,7 +193,7 @@ func live(on: bool, left := 0, can_leave := false) -> void:
 	_next.visible = on and can_leave
 
 
-## A line at the foot of the frame ("" for none).
+## A line under the picture, half over the frame's edge: nobody's feet are behind it ("" for none).
 func say(words: String) -> void:
 	_line_box.visible = words != ""
 	_line.text = words
@@ -267,6 +271,11 @@ func flash() -> void:
 
 
 func _process(dt: float) -> void:
+	if get_tree().paused != _paused:
+		_paused = not _paused
+		paused.emit(_paused)
+	if _paused:
+		return
 	_flash_t = maxf(0.0, _flash_t - dt)
 	_flash.visible = _flash_t > 0.0
 	_flash.modulate.a = _flash_t / FLASH

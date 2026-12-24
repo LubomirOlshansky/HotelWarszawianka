@@ -113,6 +113,8 @@ var shoot := Shoot.WALK
 ## The pictures of this stop, [verdict, Texture2D or null, its Image or null] each, and the album: stop id -> the verdict of its picture.
 var taken: Array[Array] = []
 var album := {}
+## Where they are kept (a check has its own).
+var album_dir := ALBUM_DIR
 var finder: Finder
 var convoy: Convoy
 var traffic: Traffic
@@ -553,6 +555,9 @@ func _open_photo() -> void:
 	finder = Finder.new()
 	finder.tapped.connect(tap)
 	finder.next_pressed.connect(move_on)
+	finder.paused.connect(func(on: bool) -> void:
+		finder.visible = not on
+		hud.visible = on)
 	add_child(finder)
 	finder.say(_said(DialogueTable.words(TALK, "photo_" + stops()[stop]["id"])))
 
@@ -686,8 +691,8 @@ func move_on() -> void:
 	album[id] = best[0]
 	_pictures[id] = best[1]
 	if _files and best[2] != null:
-		DirAccess.make_dir_recursive_absolute(ALBUM_DIR)
-		(best[2] as Image).save_jpg("%s/%s.jpg" % [ALBUM_DIR, id], 0.9)
+		DirAccess.make_dir_recursive_absolute(album_dir)
+		(best[2] as Image).save_jpg("%s/%s.jpg" % [album_dir, id], 0.9)
 	shoot = Shoot.LEAVE
 	_shoot_t = 0.0
 	if _cast != null:
@@ -951,7 +956,7 @@ func _best() -> int:
 func _picture(id: String) -> Texture2D:
 	if _pictures.get(id) != null:
 		return _pictures[id]
-	var path := "%s/%s.jpg" % [ALBUM_DIR, id]
+	var path := "%s/%s.jpg" % [album_dir, id]
 	if not _files or not album.has(id) or not FileAccess.file_exists(path):
 		return null
 	var img := Image.load_from_file(path)

@@ -10004,7 +10004,7 @@
     ["GORZKO!", "CHEERS!", {"only": "album_ok"}]
   ],
   "wedding_couple": [
-    ["Tylko nie obcinaj Zygmunta!", "Just don't crop Zygmunt!", {"only": "photo_zamkowy"}],
+    ["Zygmunt się nie zmieści. Trudno.", "Zygmunt won't fit. Tough.", {"only": "photo_zamkowy"}],
     ["Rynek! Syrenka też jest panną.", "The Rynek! The Mermaid's single too.", {"only": "photo_rynek"}],
     ["Szybko, stoimy na pasie!", "Quick, we're parked in a lane!", {"only": "photo_karowa"}],
     ["Wszyscy razem! Ciociu, bokiem!", "Everybody in! Auntie, sideways!", {"only": "photo_most"}],

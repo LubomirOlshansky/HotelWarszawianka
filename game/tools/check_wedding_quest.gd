@@ -31,6 +31,7 @@ const QuestBook := preload("res://scripts/quest_book.gd")
 const DT := 1.0 / 30.0
 ## A photo stop is over by itself within this long (s).
 const NOBODY_TAPS := 30.0
+const PICTURES := "user://check_wedding_quest_photos"
 const SCRATCH := "user://check_wedding_quest.cfg"
 ## Half a small car and a hand (m).
 const CAR_HALF := 1.2
@@ -543,6 +544,13 @@ func _pictures() -> void:
 	_until(func() -> bool: return _q.shoot == Wedding.Shoot.LIVE, 6.0)
 	_q.secondary()
 	_ok(_q.shoot == Wedding.Shoot.LIVE, "Q6 NEXT works without a picture")
+	# The pause screen is the HUD's: it must show over the viewfinder (Android's back, a pad's START).
+	paused = true
+	_q.finder._process(DT)
+	_ok(_hud.visible and not _q.finder.visible, "Q6 paused under the viewfinder: no pause screen to see")
+	paused = false
+	_q.finder._process(DT)
+	_ok(not _hud.visible and _q.finder.visible, "Q6 the viewfinder is not back after the pause")
 	_tap_at(bad_one)
 	_q.tap()
 	_ok(_q.taken.size() == 1 and _q.taken[0][0] == Shot.Verdict.OUTTAKE, "Q6 one tap in the mishap gives %s" % [_q.taken])
@@ -578,6 +586,21 @@ func _pictures() -> void:
 	_hud.press(0)
 	_ok(_hud.toasts[-1] == str(_q._words("cover_outtake")[0]), "Q6 the cover's word is %s" % _hud.toasts[-1])
 	_left_clean("Q6 after the pictures")
+	# The files: written with the picture, read back by a later game, and a lost one is an empty frame.
+	_q.album_dir = PICTURES
+	_q._files = true
+	_q.start()
+	_arrive(1.0)
+	_tap_at(good)
+	_q.taken[0][2] = Image.create(72, 48, false, Image.FORMAT_RGB8)
+	_q.move_on()
+	_q._pictures.clear()
+	_ok(_q._picture("zamkowy") != null, "Q6 the picture is not read back from its file")
+	DirAccess.remove_absolute(PICTURES + "/zamkowy.jpg")
+	_ok(_q._picture("zamkowy") == null, "Q6 a lost file is not an empty frame")
+	DirAccess.remove_absolute(PICTURES)
+	_q._files = false
+	_q.drop(true)
 	# Four kisses: the most there is.
 	_q.start()
 	_q.ribbons = [1.0, 1.0]
