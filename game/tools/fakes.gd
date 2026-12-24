@@ -842,6 +842,12 @@ class Wallet extends Node:
 	## wallet.gd's `save`: how often it was asked for.
 	var saves := 0
 
+	func hold_save() -> void:
+		pass
+
+	func release_save() -> void:
+		pass
+
 	func save() -> void:
 		saves += 1
 
