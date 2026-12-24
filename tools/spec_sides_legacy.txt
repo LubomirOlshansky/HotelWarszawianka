@@ -118,7 +118,6 @@ dzieciatka.md
 dziekanka.md
 dzielnica19.md
 dziennikarstwa.md
-elektrownia.md
 elzbietanki.md
 faustyna_klasztor.md
 feniks.md
@@ -473,7 +472,6 @@ slominskiego7.md
 sluzki_dom_generalny.md
 smolna38.md
 sobieski.md
-socjologii.md
 solec_dom.md
 solec_residence.md
 sp_210.md
@@ -495,7 +493,6 @@ swedecenter.md
 swietochowski.md
 sww.md
 symfonia.md
-syrenka_powisle.md
 szarytki.md
 szarytki_zaulek.md
 szkola_biznesu.md

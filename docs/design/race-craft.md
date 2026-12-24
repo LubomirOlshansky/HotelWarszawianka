@@ -35,6 +35,8 @@ we will make this a series of races". So: rivals that race, each in their own ca
 | Makes more mistakes when followed closely, by its nerve | Pressing Iskra pays: she runs wide |
 | Lets the car in front go first where a narrow street kinks | No knot in the narrow places |
 | Drives round a car that stands, over the kerb if it must | Nobody parks behind a player who has stopped |
+| Stops far enough behind it to steer out; in a narrow street the first in the queue goes, the rest wait in one file and follow | No knot behind a player who has stopped: they come round one after another |
+| Pushes past slowly on the wider side when the car fills the street | A player across the road costs them time, not the race |
 
 It never reads the player's controls, never rams, and doesn't speed up beyond the catch-up all our races have.
 
