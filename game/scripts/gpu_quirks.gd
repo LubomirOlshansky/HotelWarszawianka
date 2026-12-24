@@ -17,7 +17,8 @@ const BUILDING := "res://shaders/building.gdshader"
 const BUILDING_MODE := "render_mode cull_disabled;"
 ## What an old Adreno draws the city with: copies of the last versions its driver links (2026-12-23: after
 ## #1904 the ground and after #1966 the lite building failed on the Nothing Phone 1, each by itself). The
-## building is build 21's: 7c27f613's drew with link errors and houses missing (2026-12-24).
+## building is build 21's: 7c27f613's drew with link errors and houses missing (2026-12-24). Its number
+## tables come as uniforms (`give_building`): indexed const tables link there and draw no house.
 const OLD_GROUND := "res://shaders/old_adreno/ground.gdshader"
 const OLD_BUILDING := "res://shaders/old_adreno/building.gdshader"
 const GROUND := "res://shaders/ground.gdshader"
@@ -58,7 +59,7 @@ static func is_old_adreno(adapter: String) -> bool:
 ## (the old copies on the GPUs that need them). main.gd calls this when it opens the streamed city.
 static func apply_prebuilt_shaders(building: ShaderMaterial, ground: ShaderMaterial = null) -> void:
 	if lite() and building.shader != null and building.shader.resource_path == BUILDING:
-		building.shader = building_shader()
+		give_building(building)
 	if lite() and ground != null and ground.shader != null and ground.shader.resource_path == GROUND:
 		ground.shader = ground_shader()
 
@@ -71,6 +72,32 @@ static func ground_shader() -> Shader:
 ## The buildings' shader for this GPU.
 static func building_shader() -> Shader:
 	return load(OLD_BUILDING if lite() else BUILDING) as Shader
+
+
+## Gives `material` the buildings' shader for this GPU, and the old copy its house rows: that one takes
+## them as uniforms, because the driver draws nothing when a pixel indexes a const table (2026-12-24).
+static func give_building(material: ShaderMaterial) -> void:
+	material.shader = building_shader()
+	if lite():
+		var rows := house_rows((load(BUILDING) as Shader).code)
+		for table: String in rows:
+			material.set_shader_parameter(table, rows[table])
+
+
+## The HOUSE_* tables written in `code` (tools/house_zones.py writes them to building.gdshader): name -> rows.
+static func house_rows(code: String) -> Dictionary:
+	var out := {}
+	var line := RegEx.create_from_string("(?m)^const vec4 (HOUSE_[A-Z]+)\\[\\d+\\] = vec4\\[\\d+\\]\\((.*)\\);")
+	var row := RegEx.create_from_string("vec4\\(([^)]*)\\)")
+	for table in line.search_all(code):
+		var rows := PackedVector4Array()
+		for found in row.search_all(table.get_string(2)):
+			var n := found.get_string(1).split_floats(",")
+			rows.append(Vector4(n[0], n[1], n[2], n[3]))
+		out[table.get_string(1)] = rows
+	if out.is_empty():
+		push_error("gpu_quirks: no HOUSE_* tables in %s" % BUILDING)
+	return out
 
 
 ## Today's building.gdshader as a lite copy: not drawn while OLD_BUILDING is, but kept within the budget

@@ -1,6 +1,6 @@
 shader_type spatial;
 // FROZEN COPY for old Adrenos (gpu_quirks.gd), the lite building shader as BUILD 21 shipped it (52e6d19f, 20 December 2026):
-// the last one the Nothing Phone 1's driver links without an error. Changed since: today's HOUSE_* numbers, their row 0, and a skin's number read past the use bits (#1804). Every other GPU runs ../building.gdshader.
+// the last one the Nothing Phone 1's driver links without an error. Changed since: today's HOUSE_* rows as uniforms, their row 0, no const tables, and a skin's number read past the use bits (#1804). Every other GPU runs ../building.gdshader.
 // Double-sided: a few LoD2 walls are wound inside out, and Godot flips the normal for back faces.
 render_mode cull_disabled, specular_disabled;
 // Buildings. Walls carry UV = (metres along the wall, metres above the ground)
@@ -77,7 +77,6 @@ varying flat float style_x;
 // The roofs lane: the plane's world normal (a roof's slope and which way it falls).
 varying vec3 world_n;
 
-const float BAYER[16] = float[16](0.0, 8.0, 2.0, 10.0, 12.0, 4.0, 14.0, 6.0, 3.0, 11.0, 1.0, 9.0, 15.0, 7.0, 13.0, 5.0);
 
 // Linear colours of the lit windows.
 const vec3 WARM = vec3(1.0, 0.52, 0.2);
@@ -99,7 +98,9 @@ const vec3 TV = vec3(0.22, 0.36, 1.0);
 // bake_lights.py SHOP_PEAK puts the spill over it), and how much brighter its windows glow.
 const vec2 SHOP_FRONT_ON = vec2(1.3, 1.6);
 const float SHOP_FRONT_GAIN = 0.7;
-const vec3 NEON[3] = vec3[3](vec3(1.0, 0.08, 0.5), vec3(0.05, 0.85, 1.0), vec3(0.55, 0.16, 1.0));
+const vec3 NEON_PINK = vec3(1.0, 0.08, 0.5);
+const vec3 NEON_CYAN = vec3(0.05, 0.85, 1.0);
+const vec3 NEON_VIOLET = vec3(0.55, 0.16, 1.0);
 // The inner faces of a building the ghost cuts (sRGB, unlit): a step darker than the
 // street seen beside them, by day and at night (the look loop).
 const vec3 INNER_DAY = vec3(0.3, 0.31, 0.34);
@@ -182,7 +183,8 @@ vec3 facade(vec3 col, float u, float h, float seed, float top, bool glass, float
 			vec2 unit = vec2(floor(u / sp), seed * 77.0);
 			// Neon tubes along the fascia over some buildings' shops.
 			if (all(bvec4(fract(seed * 23.17) > 0.7, fy > 0.83, fy < 0.93, abs(fx - 0.5) < 0.42))) {
-				vec3 tube = NEON[int(fract(seed * 41.3) * 3.0)];
+				float neon = fract(seed * 41.3) * 3.0;
+				vec3 tube = mix(NEON_PINK, mix(NEON_CYAN, NEON_VIOLET, step(2.0, neon)), step(1.0, neon));
 				glow = tube * 2.6;
 				return tube * 0.25;
 			}
@@ -226,13 +228,14 @@ vec3 facade(vec3 col, float u, float h, float seed, float top, bool glass, float
 // own variation. Untyped walls keep [0, 1) and facade(). One flat facade draws every type from
 // its row; the Old Town and New Town (T 4, F's photos E01-E04) keep their own drawing.
 const int T_OLDTOWN = 4;
-// HOUSE_TYPES_BEGIN (written by tools/house_zones.py from FACADE; do not edit by hand)
-const vec4 HOUSE_A[16] = vec4[16](vec4(3.6, 3, 2.9, 0), vec4(4.4, 3.7, 2.8, 0.9), vec4(3.8, 3.4, 2.5, 0.6), vec4(3.4, 3.2, 3, 0), vec4(3.6, 3.2, 2.5, 0.8), vec4(6.2, 3.6, 2.6, 1.3), vec4(3, 2.9, 2.6, 0.35), vec4(3, 2.8, 3, 0), vec4(2.8, 2.8, 3.2, 0), vec4(2.8, 2.8, 3.2, 0), vec4(2.8, 2.8, 2.9, 0), vec4(3.8, 3.3, 1.5, 0), vec4(4.2, 3.5, 2.7, 0.3), vec4(3.6, 3, 3.4, 0), vec4(4.5, 3.7, 1.5, 0), vec4(4.5, 4.5, 3.6, 0.5));
-const vec4 HOUSE_B[16] = vec4[16](vec4(0.55, 1.15, 0.95, 0.12), vec4(0.55, 2.1, 0.85, 0.18), vec4(0.45, 1.9, 0.8, 0.12), vec4(0.75, 1.5, 0.95, 0), vec4(0.45, 1.6, 0.8, 0.15), vec4(0.55, 1.8, 0.9, 0.2), vec4(0.5, 1.5, 0.9, 0.1), vec4(0.75, 1.45, 0.9, 0), vec4(0.8, 1.4, 0.95, 0), vec4(0.8, 1.4, 0.95, 0), vec4(0.7, 1.4, 0.95, 0), vec4(0.7, 1.7, 0.9, 0), vec4(0.8, 1.6, 0.9, 0.08), vec4(1, 1.9, 0.3, 0), vec4(0.7, 2.65, 0.65, 0), vec4(0.9, 2.6, 1, 0.15));
-const vec4 HOUSE_C[16] = vec4[16](vec4(0, 0, 0, 0), vec4(0.75, 0, 0, 0), vec4(0.45, 0, 0, 0), vec4(0.4, 0, 0, 0.15), vec4(0.7, 0, 0, 0), vec4(0.9, 0, 0, 0), vec4(0.1, 0, 0, 0), vec4(0.3, 0, 0, 0.15), vec4(0.05, 0, 1, 0.35), vec4(0.05, 0, 0.1, 0.3), vec4(0.05, 0, 0.5, 0.45), vec4(0.9, 1, 0, 0), vec4(0.9, 0, 0, 0), vec4(0.4, 0, 0, 0.5), vec4(0.65, 1, 0, 0), vec4(0, 0, 0, 0));
-const vec4 HOUSE_D[16] = vec4[16](vec4(0.6, 0, 0.34, 0), vec4(1, 0, 0.34, 0), vec4(0, 0, 0.32, 0), vec4(0, 0, 0.34, 0), vec4(0, 0, 0.34, 0), vec4(1, 0, 0.34, 0), vec4(0, 0, 0.34, 1), vec4(0, 0.1, 0.34, 1), vec4(0, 0.35, 0.34, 1), vec4(0, 0, 0.34, 1), vec4(0, 0.2, 0.34, 1), vec4(0, 0, 0.42, 2), vec4(0, 0, 0.42, 2), vec4(0, 0, 0.34, 2), vec4(0, 0, 0.42, 2), vec4(0, 0, 0.2, 1));
-const vec4 HOUSE_N[16] = vec4[16](vec4(0, 1, 1, 0), vec4(0, 1, 0, 0), vec4(0, 1, 0, 0), vec4(0, 1, 0, 0), vec4(0, 0.8, 0, 0), vec4(0, 1, 0, 0), vec4(0, 1, 0, 0), vec4(0, 1, 0, 0), vec4(0, 0.9, 0, 0), vec4(0, 1, 0, 0), vec4(0, 1, 0, 0), vec4(1, 1, 0, 0), vec4(1, 1, 0, 0), vec4(0, 1, 0, 0), vec4(1, 1, 0, 0), vec4(1, 0.5, 0, 0));
-// HOUSE_TYPES_END
+// Today's rows (../building.gdshader HOUSE_*), handed over by gpu_quirks.gd give_building(). Uniforms on
+// purpose: with the rows as const tables that the pixel indexes, this driver links the shader and then
+// draws no house at all (Nothing Phone 1, 24 December 2026). No const table in this file.
+uniform vec4 HOUSE_A[16];
+uniform vec4 HOUSE_B[16];
+uniform vec4 HOUSE_C[16];
+uniform vec4 HOUSE_D[16];
+uniform vec4 HOUSE_N[16];
 
 // A pane's colour by day, and a lit room at night (night build plan B1). The M_PANE fraction `p`
 // packs the pane's night (facade_kit.gd pack_pane): 1 class bit (homes or work: which column of
@@ -1607,7 +1610,10 @@ void fragment() {
 		}
 		float d = length(VERTEX.xy - car_view.xy);
 		ivec2 p = ivec2(FRAGCOORD.xy) % 4;
-		float threshold = (BAYER[p.y * 4 + p.x] + 0.5) / 16.0;
+		// The 4 x 4 Bayer step (0 to 15) worked out, no table.
+		ivec2 b1 = p % 2;
+		ivec2 b2 = (p / 2) % 2;
+		float threshold = (float(4 * ((b1.x ^ b1.y) * 2 + b1.y) + (b2.x ^ b2.y) * 2 + b2.y) + 0.5) / 16.0;
 		if (all(bvec2(VERTEX.z > car_view.z + 1.0, d < fade_radius))) {
 			float fade = smoothstep(fade_radius, fade_radius * 0.5, d);
 			if (all(bvec2(ghost_debug == 1, fade > 0.5))) {
