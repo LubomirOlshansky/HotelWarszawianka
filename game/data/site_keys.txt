@@ -1593,3 +1593,4 @@ zoo_zabinscy
 zus_senatorska
 zygmunt
 zyletkowiec
+karowa_corner_pavilions

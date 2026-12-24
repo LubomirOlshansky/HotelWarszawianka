@@ -1810,9 +1810,12 @@ func _check_zones(marks, data: Dictionary) -> void:
 				problems.append("%s: shell or LoD2 run at %s would survive its model" % [key, at])
 	# Dobra beside the baths, then Dom Ogrodnika and two Dobra 72 neighbours.
 	for at: Vector2 in [Vector2(-299.57, -1295.51), Vector2(-314.62, -1322.79),
-			Vector2(-19.36, -1133.55), Vector2(-106.24, -1134.46), Vector2(-106.10, -1072.15)]:
+			Vector2(-19.36, -1133.55), Vector2(-106.10, -1072.15)]:
 		if marks.replaces(at):
 			problems.append("UW Powiśle: the neighbouring shell at %s would be dropped" % at)
+	# The annex at (-106, -1134) has its own model since 2026-12-24 (kladka_west.gd).
+	if _host_at(marks, Vector2(-106.24, -1134.46), {}).get("key") != "karowa_corner_pavilions":
+		problems.append("karowa_corner_pavilions: the annex at (-106.24, -1134.46) would lose its own model")
 	if _host_at(marks, Vector2(-162.70, -1401.03), {}).get("key") != "bulwary_pawilony":
 		problems.append("dziennikarstwa: the bridge-approach pavilion would lose its own model")
 	# Row 95: Komuna owns its two west attachments. Wilcza 64 owns only the former museum.
