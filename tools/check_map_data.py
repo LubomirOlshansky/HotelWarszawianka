@@ -183,11 +183,11 @@ from check_furniture import verify_map as verify_furniture_map
 # skwer_church_road): 9 parked cars (parked 22456 -> 22492); the bank's five surfaces for its two
 # playgrounds and a stone basin (surfaces 1652 -> 1654); two garden trees out, two in.
 # Karowa's park and upper street (2026-12-24, tools/karowa_park.py): 127 park, loop, yard and slope trees and
-# shrubs (trees3d 311472 -> 312234, trees3d_crown 51912 -> 52039), 26 parked cars (parked 22456 -> 22560),
-# walks, plaza, bed, sand and the parking strip for the rubber playground (surfaces 1652 -> 1657), the double
+# shrubs (trees3d 311472 -> 312234, trees3d_crown 51912 -> 52039), 26 parked cars (parked 22492 -> 22596),
+# walks, plaza, bed, sand and the parking strip for the rubber playground (surfaces 1654 -> 1659), the double
 # line and red panels for the dashes (markings 19485 -> 19489).
-EXPECTED = {"trees3d": 311472, "pois": 7552, "trees3d_crown": 51912, "parked": 22492,
-            "surfaces": 1654, "markings": 19485, "symbols": 3840, "lamps": 11596,
+EXPECTED = {"trees3d": 312234, "pois": 7552, "trees3d_crown": 52039, "parked": 22596,
+            "surfaces": 1659, "markings": 19489, "symbols": 3840, "lamps": 11596,
             "tram_xings": 116, "tram_noses": 34, "kerbs": 9497}
 # Street furniture pilot (2026-12-21): 44 supports and heads, 36 mapped rows suppressed,
 # and six D-6 boards sharing one payload.
