@@ -11,9 +11,10 @@ extends SceneTree
 ## (kebab_stand_ui.gd `hold_world`, the padel court) fades the world's buses and the radio out and
 ## brings them back, overlapping holds (two counters, the title's, a double let-go) end loud, and
 ## the scene's own sounds sit on buses the hold leaves alone. Fence v2 (PR #1801): smash_stone stays a
-## small mono one-shot (under STONE_BYTES), tools/make_sfx.py makes it again byte for byte (into a temp
-## folder), and at its two-voice limit a stone crack restarts a stone voice, never an AI horn's, and
+## small mono one-shot (under STONE_BYTES), and at its two-voice limit a stone crack restarts a stone voice, never an AI horn's, and
 ## never touches the 2D voices (the nitro, the player's horn).
+## The hits heard in a row (2026-12-24): four different takes each, made again byte for byte by
+## tools/make_sfx.py, never the same one twice in a row.
 ##   godot --headless --path game --script res://tools/check_sfx.gd
 
 ## Loop MW-5: club_leak and busker are the city sounds' loops (city_sounds.gd); loop MW-3: crowd_murmur and
@@ -84,7 +85,7 @@ func _initialize() -> void:
 			if got != exp:
 				ok = false
 				print("mode %s%s: speaks %s, want %s  <-- wrong loops" % [m, " (heli)" if heli else "", got, exp])
-	for line in _door() + _scene_hold() + _drive_feel() + _stone() + _traffic_brake():
+	for line in _door() + _scene_hold() + _drive_feel() + _varied() + _stone() + _traffic_brake():
 		ok = false
 		print("  PROBLEM: " + line)
 	if _court != null:
@@ -313,24 +314,47 @@ func _door() -> Array[String]:
 	return out
 
 
-## Fence v2: smash_stone made again by tools/make_sfx.py into a temp folder equals the shipped file,
-## and its voice limit only ever takes back its own voices.
-func _stone() -> Array[String]:
+## The repeated hits (sfx.gd LEVEL_SPREAD): each has MAX_TAKES different takes, tools/make_sfx.py makes
+## every one of them again byte for byte, and the same take never plays twice in a row.
+func _varied() -> Array[String]:
 	var out: Array[String] = []
 	var tool_py := ProjectSettings.globalize_path("res://").path_join("../tools/make_sfx.py").simplify_path()
-	var tmp := OS.get_temp_dir().path_join("check_sfx_stone_%d" % OS.get_process_id())
+	var tmp := OS.get_temp_dir().path_join("check_sfx_takes_%d" % OS.get_process_id())
 	DirAccess.make_dir_recursive_absolute(tmp)
-	var made := tmp.path_join("smash_stone.wav")
 	var log: Array = []
-	var code := OS.execute("python3", ["-I", tool_py, tmp, "--only=smash_stone"], log, true)
-	var shipped := FileAccess.get_file_as_bytes(Sfx.DIR + "smash_stone.wav")
-	if code != 0 or not FileAccess.file_exists(made):
-		out.append("python3 -I tools/make_sfx.py DIR --only=smash_stone failed (%d): %s" % [code, log])
-	elif FileAccess.get_file_as_bytes(made) != shipped:
-		out.append("smash_stone.wav is not what tools/make_sfx.py makes (%d bytes made, %d shipped): run it again"
-				% [FileAccess.get_file_as_bytes(made).size(), shipped.size()])
-	DirAccess.remove_absolute(made)  # only this check's own temp folder
+	var code := OS.execute("python3", ["-I", tool_py, tmp, "--only=" + ",".join(Sfx.LEVEL_SPREAD.keys())], log, true)
+	if code != 0:
+		out.append("python3 -I tools/make_sfx.py DIR --only=... failed (%d): %s" % [code, log])
+	var sfx := Sfx.new()
+	root.add_child(sfx)
+	sfx.setup({})
+	for n: String in Sfx.LEVEL_SPREAD:
+		var seen := {}
+		for k in range(1, Sfx.MAX_TAKES + 1):
+			var f := n + (".wav" if k == 1 else "_%d.wav" % k)
+			var shipped := FileAccess.get_file_as_bytes(Sfx.DIR + f)
+			var made := tmp.path_join(f)
+			if shipped.is_empty() or FileAccess.get_file_as_bytes(made) != shipped:
+				out.append("%s is not what tools/make_sfx.py makes: run it again" % f)
+			seen[shipped] = true
+			DirAccess.remove_absolute(made)  # only this check's own temp folder
+		if seen.size() != Sfx.MAX_TAKES or sfx._takes[n].size() != Sfx.MAX_TAKES:
+			out.append("%s has %d different files and %d takes loaded (want %d)" % [n, seen.size(), sfx._takes[n].size(), Sfx.MAX_TAKES])
+		var last: AudioStream = null
+		for i in 60:
+			var take := sfx._take(n)
+			if take == last:
+				out.append("%s played the same take twice in a row" % n)
+				break
+			last = take
 	DirAccess.remove_absolute(tmp)
+	sfx.free()
+	return out
+
+
+## Fence v2: smash_stone's voice limit only ever takes back its own voices, whichever take they play.
+func _stone() -> Array[String]:
+	var out: Array[String] = []
 	# The voices, live: the pools play headless once the sfx is not silent.
 	var sfx := Sfx.new()
 	root.add_child(sfx)

@@ -2507,12 +2507,36 @@ CITY = {"club_leak": lambda: [club_leak(71)], "metro_chime": lambda: [metro_chim
         "boat_pass_whoosh": lambda: [boat_pass_whoosh(124)]}
 
 
+# The hits you hear many times in a row get extra takes, so no two in a row are the same recording
+# (F, 2026-12-24: the "machine gun effect"). name -> (its maker, the shipped first take's seed);
+# take k is the same maker on the seed + (k - 1) * 1000. sfx.gd `_take` shuffles them.
+TAKES = {"smash_fence_metal": (smash_fence_metal, 112), "smash_fence_wood": (smash_fence_wood, 113),
+         "smash_hedge": (smash_hedge, 114), "smash_stone": (smash_stone, 115), "crash": (crash, 43)}
+MAX_TAKES = 4  # sfx.gd MAX_TAKES
+
+
+def rms(chan):
+    return math.sqrt(sum(v * v for v in chan) / len(chan))
+
+
+def extra_takes(name):
+    """Takes 2 to MAX_TAKES of `name`: as loud (RMS) as the first one, and never over its -3 dBFS peak."""
+    maker, seed = TAKES[name]
+    first = rms(normalise([maker(seed)], -3.0)[0])
+    out = {}
+    for k in range(2, MAX_TAKES + 1):
+        chan = normalise([maker(seed + (k - 1) * 1000)], -3.0)[0]
+        g = min(1.0, first / rms(chan))
+        out["%s_%d" % (name, k)] = [array.array("d", (v * g for v in chan))]
+    return out
+
+
 def main(out_dir, radio_dir=None, only=None):
     os.makedirs(out_dir, exist_ok=True)
     made = {}
     if only:
         for name in only:
-            made[name] = CITY[name]()
+            made[name] = [TAKES[name][0](TAKES[name][1])] if name in TAKES else CITY[name]()
         return _write_all(out_dir, made, radio_dir)
     idle, idle_rpm = engine(850.0, 0.1, 2.0, 11)
     mid, mid_rpm = engine(2400.0, 0.55, 1.6, 12)
@@ -2571,6 +2595,10 @@ def _write_all(out_dir, made, radio_dir):
         # players and buses in sfx.gd, not by the files.
         write(path, normalise(chans, -3.0))
         rows.append(check(path, name in LOOPS))
+        for take, sound in (extra_takes(name) if name in TAKES else {}).items():
+            path = os.path.join(out_dir, take + ".wav")
+            write(path, sound)
+            rows.append(check(path, False))
     print()
     print("| file | ch | s | KB | peak dBFS | RMS dBFS | loop seam step / slope (x p99.9) | energy < 2 kHz | 85% roll-off |")
     print("| --- | --- | --- | --- | --- | --- | --- | --- | --- |")
