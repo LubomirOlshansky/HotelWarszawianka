@@ -76,6 +76,31 @@ House options: `rustic` (stone courses on the piers; true or a colour), `quoins`
 `stands`: `[kind, metre, side (-1 left, 1 right), metres past the rail, length, colour]`: terrace, planters, hedge,
 railing, pergola, containers, hoarding, lamp, scooters, tree, column, bollard, bins, board.
 
+Offices, 1950s blocks, colonnades (Poznańska): unit `open` draws no ground floor, so an upper front stands on `posts` and a second
+row behind it is the real, deep shop front. Zone looks `strips` (tall glass between light piers: `fields` [[middle, width]] or `cols` +
+`pier`, `foot`, `cap`, `split`, `glass`) and `pairs` (framed twin windows on a ruled wall: `cols`, `skip`). On a house, in metres along
+the wall: `posts` [[x, low, high, r, out, colour, "stone"]], `bows` (round bays), `gable`, `gallery`, `ledges`, `eave`, `ends`, `discs`,
+`flags`. Unit `win` with `poster` takes `face` (hair colour). A sign with `blade: true` is square to the wall. Stands `crook` (the old
+Warsaw lamp), `tables`, `deck`, `shrubs`. The city's own windows stand up to 0.4 m out of its wall: move `from`/`to` 0.4 m to the street
+when they show in your panes.
+
+Hala Koszyki and walls with pictures (Koszykowa): house option `hero: "koszyki"` (the 1908 gate whole, 13.2 m, with `shops`: two of
+`{goods, paint}`), `rustic_bands` [[low, high, course]] (stone courses the wall's whole length). Balcony fronts `panels` (bars with a white
+panel) and `stone` (balustrade). Unit `garage` with `lamps`: the lit way down. Sign `mark`: portrait, doodles, recline, rubble, limits (a
+garage's round signs). Stands `bollards` (a row), `pots`, `heightbars`, `noentry`, `nostop`, `bench`, `bikes`, `umbrellas`, `canopy`.
+
+Things on one house's wall (Wilcza): house option `extras`, a list of `{k, at, y, w, h, deep, paint, ink}` (`at`: its middle along the
+wall in m, `y`: its foot): `box` `baywindow` `steps` (`n`) `glassblocks` `lattice` `balustrade` `bow` (round balcony) `rubble` `oriel` (`n`
+floors) `loggia` `column` `flag` `ivy` `slats` `cellars` (`n`) `pilaster` `shell` `tiled` (villa roof) `aircon`, and `blade` (`text`, `see`
+left/right: a sign across the pavement). Zone look `loggias` (`cols`, `deep`). `level: true`: the foot keeps one height under all windows.
+Stands `scaffold` (a house in net), `plane` (old tree, crown above 5 m), `matfence`, `hut`, `rustgate`, `bistro`, `siteoffice`, `drum`.
+
+More `extras` (the hairpin): `block` (a free-standing house's sides, back and hipped roof: `deep`, `up`, `eave`; `ink` the roof),
+`swell` (1910 plaster bay over `n` floors), `temple` (pilasters and gable), `rays` (stones round an arch, `w` its opening, `y` its spring),
+`oval`, `mirror`, `rings`, `bricks`, `dish`, `ramp` (steps with rails), `ledge` (grass on a terrace) and `wires` (gold lines), both at
+`deep` m from the wall line, `bulbs`, `tags`. Sign `mark`: bolonez (car in the sand, sign `deep` 0.5), mural, laurel. Stands `topiary`,
+`porch`, `ticketbox`.
+
 A part that is missing goes into `street_parts.gd` with a line here, never into a house's own code. Add at the end; don't change
 what other houses use.
 

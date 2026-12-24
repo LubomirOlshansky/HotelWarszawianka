@@ -61,6 +61,11 @@ static func add_house(st: SurfaceTool, row: Dictionary, ground: Callable) -> voi
 	var origin := Vector3(from.x, y, from.y)
 	# x from the left end of the wall, z out of it.
 	var xf := Transform3D(Basis(Vector3(right.x, 0, right.y), Vector3.UP, Vector3(out.x, 0, out.y)), origin)
+	if str(row.get("hero", "")) == "koszyki":
+		Parts.koszyki_gate(st, xf, row)
+		for s: Dictionary in row.get("signs", []):
+			_sign(st, xf, s, 1.0)
+		return
 	var units: Array = row["ground"]
 	var sum := 0.0
 	for u: Dictionary in units:
@@ -71,6 +76,10 @@ static func add_house(st: SurfaceTool, row: Dictionary, ground: Callable) -> voi
 		var w := float(u["w"]) * share
 		_unit(st, xf * Transform3D(Basis.IDENTITY, Vector3(x + w * 0.5, 0, 0)), w, u, row)
 		x += w
+	if row.has("rustic_bands"):
+		# Stone courses the whole length of the wall between these heights, over the windows and under them.
+		for band: Array in row["rustic_bands"]:
+			Parts.courses(st, xf, 0.0, long, float(band[0]), float(band[1]), Color(str(row["rustic"])), float(band[2]))
 	if row.has("zones"):
 		_zones(st, xf, long, row)
 	elif row.has("floors"):
@@ -84,8 +93,11 @@ static func add_house(st: SurfaceTool, row: Dictionary, ground: Callable) -> voi
 	if row.has("roof"):
 		var roof: Dictionary = row["roof"]
 		Parts.mansard(st, xf, long, top + 0.05, float(roof["h"]), Color(str(roof["paint"])), int(roof.get("dormers", 0)), Color("#eceae4"))
+	Parts.extras(st, xf, long, row)
 	for s: Dictionary in row.get("signs", []):
 		_sign(st, xf, s, share)
+	for e: Dictionary in row.get("extras", []):
+		Parts.extra(st, xf, e, share)
 
 
 ## A solid block behind the wall from `from` to `to` (left to right, seen from the street): its face `off` m out of
@@ -101,6 +113,9 @@ static func wall_block(from: Vector2, to: Vector2, off: float, low: float, high:
 ## One unit of the ground floor: the wall round its opening, and what is in it. `xf`: its middle, on the ground.
 static func _unit(st: SurfaceTool, xf: Transform3D, w: float, u: Dictionary, row: Dictionary) -> void:
 	var kind := str(u["k"])
+	if kind == "open":
+		# Nothing: the floors above stand on their columns (`posts`), the wall is a row of its own behind.
+		return
 	var wall := Color(str(u.get("wall", row["wall"])))
 	var base := Color(str(row["base"]))
 	var base_h := float(row.get("base_h", 1.0))
@@ -112,9 +127,13 @@ static func _unit(st: SurfaceTool, xf: Transform3D, w: float, u: Dictionary, row
 	var ow := minf(float(u.get("open", size.x)), w - 0.2)
 	var foot := float(u.get("foot", size.y))
 	var head := float(u.get("head", size.z))
+	# `level`: the stone foot keeps its own height under the windows instead of climbing to their sills.
+	var level := bool(row.get("level", false))
 	if ow <= 0.0:
 		_box(st, xf, Vector3(0, h * 0.5 - 0.2, THICK * 0.5), Vector3(w, h + 0.4, THICK), wall)
 		_box(st, xf, Vector3(0, base_h * 0.5 - 0.2, (THICK + BASE_OUT) * 0.5), Vector3(w, base_h + 0.4, THICK + BASE_OUT), base)
+		if level and row.has("rustic"):
+			Parts.courses(st, xf, -w * 0.5, w * 0.5, base_h, h, Color(str(row["rustic"])) if row["rustic"] is String else wall.darkened(0.22))
 		return
 	# The wall round it: two piers with their stone base, the head, the sill.
 	var side := (w - ow) * 0.5
@@ -126,7 +145,10 @@ static func _unit(st: SurfaceTool, xf: Transform3D, w: float, u: Dictionary, row
 			_box(st, xf, Vector3(cx, base_h * 0.5 - 0.2, (THICK + BASE_OUT) * 0.5), Vector3(side, base_h + 0.4, THICK + BASE_OUT), base)
 	if h - head > 0.02:
 		_box(st, xf, Vector3(0, (head + h) * 0.5, THICK * 0.5), Vector3(ow, h - head, THICK), wall)
-	if foot > 0.0:
+	if level and foot > base_h:
+		_box(st, xf, Vector3(0, foot * 0.5 - 0.2, THICK * 0.5), Vector3(ow, foot + 0.4, THICK), wall)
+		_box(st, xf, Vector3(0, base_h * 0.5 - 0.2, (THICK + BASE_OUT) * 0.5), Vector3(ow, base_h + 0.4, THICK + BASE_OUT), base)
+	elif foot > 0.0:
 		_box(st, xf, Vector3(0, foot * 0.5 - 0.2, (THICK + BASE_OUT) * 0.5), Vector3(ow, foot + 0.4, THICK + BASE_OUT), base if base_h > 0.0 else wall)
 	var spring := head
 	if bool(u.get("arch", false)):
@@ -156,7 +178,10 @@ static func _unit(st: SurfaceTool, xf: Transform3D, w: float, u: Dictionary, row
 			_cross(st, xf, ow, foot, head, frame)
 			if u.has("poster"):
 				_box(st, xf, Vector3(0, foot + tall * 0.4, PANE + 0.05), Vector3(ow * 0.8, tall * 0.62, 0.04), Color(str(u["poster"])))
-				_box(st, xf, Vector3(0, foot + tall * 0.42, PANE + 0.08), Vector3(ow * 0.4, tall * 0.28, 0.03), WARM)
+				if u.has("face"):
+					Parts.portrait(st, xf, ow, foot, tall, Color(str(u["face"])))
+				else:
+					_box(st, xf, Vector3(0, foot + tall * 0.42, PANE + 0.08), Vector3(ow * 0.4, tall * 0.28, 0.03), WARM)
 		"shop", "arcade", "glass":
 			Parts.shopfront(st, xf, ow, foot, head, fill, frame, str(u.get("goods", "")), float(u.get("pitch", 1.7)))
 			if kind == "glass" and u.has("entry"):
@@ -181,7 +206,10 @@ static func _unit(st: SurfaceTool, xf: Transform3D, w: float, u: Dictionary, row
 			_box(st, xf, Vector3(0, 0.02, THICK + 0.2), Vector3(ow + 0.4, 0.26, 0.5), STONE)
 		"gate", "garage":
 			_box(st, xf, Vector3(0, mid, PANE - 0.06), Vector3(ow, tall, 0.06), fill)
-			_box(st, xf, Vector3(0, foot + tall * 0.45, PANE), Vector3(ow * 0.34, tall * 0.55, 0.04), Color("#8f8b80") if kind == "gate" else Color("#c9ccd0"), Models.LIT_WINDOW)
+			if not bool(u.get("lamps", false)):
+				_box(st, xf, Vector3(0, foot + tall * 0.45, PANE), Vector3(ow * 0.34, tall * 0.55, 0.04), Color("#8f8b80") if kind == "gate" else Color("#c9ccd0"), Models.LIT_WINDOW)
+			if bool(u.get("lamps", false)):
+				Parts.tunnel(st, xf, ow, tall)
 			if bool(u.get("bars", false)):
 				for i in 9:
 					_box(st, xf, Vector3(ow * (i / 8.0 - 0.5), 1.15, THICK - 0.15), Vector3(0.05, 2.3, 0.05), IRON)
@@ -241,6 +269,12 @@ static func _zones(st: SurfaceTool, xf: Transform3D, long: float, row: Dictionar
 						if c > 0 and bool(z.get("fences", true)):
 							_box(st, xf, Vector3(pitch * c, foot + 1.35, THICK * 0.5 + 0.3), Vector3(0.14, (top - y) / n, THICK + 0.6), wall)
 					Parts.balcony(st, xf * Transform3D(Basis.IDENTITY, Vector3(long * 0.5, 0, 0)), foot + 0.1, long, float(z.get("deep", 0.9)), str(z.get("front", "solid")), Color(str(z.get("panel", "#eceae4"))))
+			"loggias":
+				Parts.loggias(st, xf, long, y, top, int(own["cols"]), n, wall, float(z.get("deep", 0.9)))
+			"strips":
+				Parts.strips(st, xf, long, y, top, n, own)
+			"pairs":
+				Parts.pairs(st, xf, long, y, top, n, own)
 			"blind":
 				_box(st, xf, Vector3(long * 0.5, (y + top) * 0.5, THICK * 0.5), Vector3(long, top - y, THICK), wall)
 			_:
@@ -336,6 +370,14 @@ static func _sign(st: SurfaceTool, xf: Transform3D, s: Dictionary, share: float)
 	var h := float(s["h"])
 	var paint := Color(str(s["paint"]))
 	var deep := float(s.get("deep", 0.12))
+	if bool(s.get("blade", false)):
+		# A blade sign: square to the wall, read by the one who drives along the street.
+		for turn: float in [-PI * 0.5, PI * 0.5]:
+			var side := own * Transform3D(Basis(Vector3.UP, turn), Vector3(0, 0, w * 0.5 + 0.25))
+			_box(st, side, Vector3(0, 0, 0.05), Vector3(w, h, 0.1), paint)
+			for line: Array in s.get("text", []):
+				_word(st, side, str(line[0]), Vector3(float(line[1]), float(line[2]), 0.14), Vector3.RIGHT, float(line[3]), float(line[4]), Color(str(s["ink"])))
+		return
 	_box(st, own, Vector3(0, 0, deep * 0.5), Vector3(w, h, deep), paint)
 	if s.has("bands"):
 		var bands: Array = s["bands"]
@@ -345,6 +387,7 @@ static func _sign(st: SurfaceTool, xf: Transform3D, s: Dictionary, share: float)
 	for i in lines.size():
 		var line: Array = lines[i]
 		_word(st, own, str(line[0]), Vector3(float(line[1]), float(line[2]), deep + 0.06), Vector3.RIGHT, float(line[3]), float(line[4]), Color(str(s["ink"])))
+	Parts.mark(st, own, str(s.get("mark", "")), w, h)
 	match str(s.get("mark", "")):
 		"glasses":
 			for x: float in [-0.32, 0.32]:
