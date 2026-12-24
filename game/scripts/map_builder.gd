@@ -14046,7 +14046,21 @@ func _real_crown(real: Array, crowns: Array, kinds: Array, i: int) -> Array:
 		base = 4.2  # the trunk shows over the bench, the crown spreads over the people on it
 		kind = int(set_one[4])
 		h = 0.0  # seed 0: the last of its kind to turn
+	var leafy := _leafy_tree_at(x, z)
+	if leafy.size() > 1:
+		top = float(leafy[1])
+		radius = float(leafy[2])
+		base = float(leafy[3])
+		kind = TreeKind.MAPLE
 	return [x, z, ground, base, top, radius, kind, h, set_one]
+
+
+## The LEAFY_TREES row of the scanned tree at this spot, or [].
+func _leafy_tree_at(x: float, z: float) -> Array:
+	for row: Array in LEAFY_TREES:
+		if Vector2(x, z).distance_squared_to(row[0]) < 0.36:
+			return row
+	return []
 
 
 ## F 2026-12-19 (a build 20 tester: driving through the Powiśle park, big crowns hide the car): the
@@ -14108,6 +14122,24 @@ func crown_covers(x: float, y: float, z: float) -> bool:
 	return lo != 0 and y >= CROWN_Y0 + lo * CROWN_STEP and y <= CROWN_Y0 + _crown[at + 1] * CROWN_STEP
 
 
+## Street trees that stand right by the camera (the night reel's Mokotowska, F 2026-12-23): drawn with
+## `_leafy_mesh` and `_branching_trunk_mesh` instead of the plain crown and post. [spot] keeps the scanned
+## size; [spot, top, radius, crown base] (metres) is a clipped globe maple as in the September 2026 photos.
+## Everywhere else the plain crown is right: this one costs about twenty times its triangles.
+const LEAFY_TREES := [
+	[Vector2(-367.8, 1463.4), 5.6, 1.9, 2.3],
+	[Vector2(-366.3, 1476.4), 5.0, 1.7, 2.2],
+	[Vector2(-363.0, 1463.5)],
+	[Vector2(-355.5, 1451.8)],
+	[Vector2(-389.8, 1530.5), 4.8, 1.6, 2.1],
+	[Vector2(-446.3, 1587.6)],
+	[Vector2(-440.5, 1593.7)],
+	[Vector2(-468.8, 1679.5)],
+	[Vector2(-476.3, 1697.1)],
+	[Vector2(-484.1, 1714.9)],
+]
+
+
 func _build_trees() -> void:
 	var list: Array = data.get("trees", [])
 	var all_spots: Array[Transform3D] = []
@@ -14145,6 +14177,10 @@ func _build_trees() -> void:
 	# clears a bus).
 	var crowns: Array = data.get("trees3d_crown", [])
 	var real_trunks: Array[Transform3D] = []
+	var leafy: Array[Transform3D] = []
+	var leafy_col: Array[Color] = []
+	var leafy_kind: Array[Color] = []
+	var leafy_trunks: Array[Transform3D] = []
 	for i in range(0, real.size() - 5, 6):
 		var one := _real_crown(real, crowns, kinds, i)
 		if one.is_empty():
@@ -14175,6 +14211,15 @@ func _build_trees() -> void:
 			needle.append(t)
 			needle_col.append(colour)
 			needle_kind.append(_tree_custom(kind, h))
+		elif not _leafy_tree_at(x, z).is_empty():
+			leafy.append(t)
+			leafy_col.append(Color(1.13, 1.18, 0.88))  # golden, not the maples' orange
+			leafy_kind.append(_tree_custom(kind, h))
+			# The branching trunk is 2.8 m to its fork, which stands at the crown's foot.
+			var stem := (base + 0.15) / 2.8
+			leafy_trunks.append(Transform3D(lean * Basis(Vector3.UP, h * TAU).scaled(Vector3(0.6 + top / 16.0, stem, 0.6 + top / 16.0)),
+					foot))
+			continue
 		else:
 			broad.append(t)
 			broad_col.append(colour)
@@ -14193,6 +14238,8 @@ func _build_trees() -> void:
 	_tree_multimesh(_shared["trunk"], _shared["trunk_mat"], lifted, no_colours)
 	_tree_multimesh(_shared["broadleaf"], leaf_material, broad, broad_col, broad_kind, null, &"", _shared["broadleaf_shadow"])
 	_tree_multimesh(_shared["conifer"], leaf_material, needle, needle_col, needle_kind)
+	_tree_multimesh(_shared["leafy_trunk"], _shared["trunk_mat"], leafy_trunks, no_colours)
+	_tree_multimesh(_shared["leafy"], leaf_material, leafy, leafy_col, leafy_kind, null, &"", _shared["broadleaf_shadow"])
 
 
 ## Loop 3c: the materials and meshes of the trees, lamps, signals, parked cars, props, lamp
@@ -14223,6 +14270,8 @@ func _make_shared() -> void:
 	_shared["broadleaf_shadow"] = _broadleaf_mesh(false, false)
 	broadleaf_mesh = _shared["broadleaf"]
 	_shared["conifer"] = _conifer_mesh()
+	_shared["leafy"] = _leafy_mesh()
+	_shared["leafy_trunk"] = _branching_trunk_mesh()
 
 	var metal := StandardMaterial3D.new()
 	metal.vertex_color_use_as_albedo = true
@@ -14610,6 +14659,113 @@ func _broadleaf_mesh(cut := true, limbs := true) -> ArrayMesh:
 		var tip := Vector3(0, 5.0 + 0.5 * (k % 2), 0) + out * 2.1
 		_limb(st, start, tip, 0.12, 0.04)
 	return st.commit()
+
+
+## How many leaf clusters a leafy crown wears.
+const LEAFY_CLUSTERS := 1900
+
+## The crown of LEAFY_TREES: a small dark core with leaf clusters all over it, in the plain crown's model
+## space (`_broadleaf_mesh`), so foliage.gdshader bends, lumps, colours and lights it the same way. Each
+## cluster is a pointed leaf folded along its rib, tilted its own way and a little lighter or darker, so
+## the outline is ragged and the street lamp catches single leaves instead of big flat facets.
+func _leafy_mesh() -> ArrayMesh:
+	var st := SurfaceTool.new()
+	st.begin(Mesh.PRIMITIVE_TRIANGLES)
+	st.set_custom_format(0, SurfaceTool.CUSTOM_RGBA_FLOAT)
+	st.set_custom(0, Color(0, 0, 0, 0))
+	var centre := Vector3(0, 4.3, 0)
+	var stretch := Vector3(2.4, 2.6, 2.4)
+	# The core, ten by six facets, counted out by hand: a SphereMesh's faces would wait for the render thread.
+	for ring in 6:
+		for side in 10:
+			var corners: Array[Vector3] = []
+			for step: Vector2i in [Vector2i(0, 0), Vector2i(1, 0), Vector2i(1, 1), Vector2i(0, 1)]:
+				var down := PI * float(ring + step.y) / 6.0
+				var turn := TAU * float(side + step.x) / 10.0
+				corners.append(centre + Vector3(sin(down) * cos(turn), cos(down), sin(down) * sin(turn)) * stretch * 0.62)
+			for part: Array in [[0, 1, 2], [0, 2, 3]]:
+				var a := corners[part[0]]
+				var b := corners[part[1]]
+				var c := corners[part[2]]
+				var n := (b - a).cross(c - a).normalized()
+				if n.length_squared() < 0.5:
+					continue  # the poles' flat triangles
+				if n.dot((a + b + c) / 3.0 - centre) < 0.0:
+					n = -n
+				_tri(st, a, b, c, n, Color(0.42, 0.44, 0.40))
+	for k in LEAFY_CLUSTERS:
+		# An even spread over the ball (golden angle), pushed off it by a hash.
+		var r1 := fposmod(sin(k * 12.9898) * 43758.5453, 1.0)
+		var r2 := fposmod(sin(k * 78.233 + 1.3) * 43758.5453, 1.0)
+		var r3 := fposmod(sin(k * 39.425 + 2.9) * 43758.5453, 1.0)
+		var y := 1.0 - 2.0 * (k + 0.5) / LEAFY_CLUSTERS
+		var yaw := k * 2.399963 + r1 * 0.3
+		var ring := sqrt(maxf(0.0, 1.0 - y * y))
+		var dir := Vector3(cos(yaw) * ring, y, sin(yaw) * ring)
+		var lump := _leafy_lump(dir)
+		if dir.y < -0.5 - 0.3 * r3 or (lump < 0.8 and r3 < 0.55):
+			continue  # open below, where the boughs come in, and thin between the lumps
+		var at := centre + dir * stretch * lump * (0.86 + 0.14 * r2)
+		var side := dir.cross(Vector3.UP if absf(dir.y) < 0.95 else Vector3.RIGHT).normalized().rotated(dir, (r3 - 0.5) * 2.2)
+		var down := side.cross(dir).normalized()
+		# Hang the tip outwards by 10 to 50 degrees, so leaves catch light from below and above by turns.
+		down = (down + dir * (0.1 + 0.6 * r1)).normalized()
+		var face := side.cross(down).normalized()
+		if face.dot(dir) < 0.0:
+			face = -face
+		var size := 0.17 + 0.09 * r3
+		var tip := at + down * size * 1.15
+		var stem := at - down * size * 0.75
+		var left := at - side * size * 0.62 - face * size * 0.22
+		var right := at + side * size * 0.62 - face * size * 0.22
+		var shade := 0.78 + 0.42 * r2
+		var warm := (r1 - 0.5) * 0.22
+		var colour := Color(shade * (1.0 + warm), shade, shade * (1.0 - warm))
+		for half: Array in [[stem, tip, left], [stem, right, tip]]:
+			var n := ((half[1] as Vector3) - (half[0] as Vector3)).cross((half[2] as Vector3) - (half[0] as Vector3)).normalized()
+			_tri(st, half[0], half[1], half[2], n if n.dot(dir) > 0.0 else -n, colour)
+	return st.commit()
+
+
+## How far the leafy crown reaches towards `dir`, 1 for the plain ball: five uneven lumps with dips between.
+func _leafy_lump(dir: Vector3) -> float:
+	var reach := 0.72
+	for lobe: Vector4 in [Vector4(0.8, 0.25, 0.5, 0.36), Vector4(-0.75, 0.05, 0.6, 0.3), Vector4(-0.35, 0.2, -0.9, 0.38),
+			Vector4(0.65, -0.1, -0.7, 0.26), Vector4(0.05, 1.0, 0.1, 0.32)]:
+		var near := maxf(0.0, dir.dot(Vector3(lobe.x, lobe.y, lobe.z).normalized()))
+		reach = maxf(reach, 0.72 + lobe.w * near * near * near)
+	return reach
+
+
+## The trunk of LEAFY_TREES: 2.8 m from the pavement (y 0) to the fork, flared at the foot, then six
+## boughs that rise into the crown. Unit scale; `_build_trees` stretches it to the tree.
+func _branching_trunk_mesh() -> ArrayMesh:
+	var st := SurfaceTool.new()
+	st.begin(Mesh.PRIMITIVE_TRIANGLES)
+	var rings: Array[Vector2] = [Vector2(0.0, 0.2), Vector2(0.22, 0.13), Vector2(1.5, 0.11), Vector2(2.8, 0.12)]
+	for k in rings.size() - 1:
+		_bough(st, Vector3(0.0, rings[k].x, 0.0), Vector3(0.02 * k, rings[k + 1].x, 0.0), rings[k].y, rings[k + 1].y, 8)
+	for k in 6:
+		var yaw := TAU * k / 6.0 + 0.4 * sin(k * 2.3)
+		var out := Vector3(cos(yaw), 0.0, sin(yaw))
+		var from := Vector3(0.04, 2.45 + 0.09 * (k % 3), 0.0)
+		var elbow := from + out * 0.45 + Vector3.UP * (0.55 + 0.1 * (k % 2))
+		_bough(st, from, elbow, 0.065, 0.045, 5)
+		_bough(st, elbow, elbow + out * 0.5 + Vector3.UP * 0.75, 0.045, 0.02, 4)
+	return st.commit()
+
+
+## One tapered round piece of a trunk or a bough from `a` to `b`.
+func _bough(st: SurfaceTool, a: Vector3, b: Vector3, ra: float, rb: float, sides: int) -> void:
+	var along := (b - a).normalized()
+	var x := along.cross(Vector3.RIGHT if absf(along.y) > 0.8 else Vector3.UP).normalized()
+	var y := along.cross(x)
+	for k in sides:
+		var p := x * cos(TAU * k / sides) + y * sin(TAU * k / sides)
+		var q := x * cos(TAU * (k + 1) / sides) + y * sin(TAU * (k + 1) / sides)
+		var n := (p + q).normalized()
+		_tri(st, a + p * ra, a + q * ra, b + q * rb, n, Color.WHITE)
+		_tri(st, a + p * ra, b + q * rb, b + p * rb, n, Color.WHITE)
 
 
 ## One tile's MultiMesh: `members` (indices into the arrays) with their transforms, colours and

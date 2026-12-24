@@ -2335,6 +2335,47 @@ func kit_home_window(u: float, y: float, h: float, hw: float, sashes: Array, fra
 		_kquad(u - hw - 0.14, u + hw + 0.14, y - 0.15, y - 0.07, f + 0.105, frame.lerp(Color.WHITE, 0.35))
 
 
+## A home window (`kit_home_window`, same `sashes`, `glass` and `rank`) in a surround that really stands
+## `proud` out of the wall: jambs, head and sill are blocks, so the row reads from along the street, where
+## a flat frame vanishes (Mokotowska, 2026-12-23). A `hood` over 0 adds a cornice block that deep on the head.
+## Under 5 cm `proud` only the sill is drawn. 34 triangles + 2 a sash, + 8 with a hood.
+func kit_proud_window(u: float, y: float, h: float, hw: float, sashes: Array, frame: Color, glass: Color,
+		trim: Color, proud := 0.09, hood := 0.0, rank := -1.0) -> void:
+	kit_home_window(u, y, h, hw, sashes, frame, glass, rank)
+	var bar := y + h * 0.68
+	_kquad(u - hw, u + hw, bar - 0.03, bar + 0.03, _face + 0.08, frame)
+	kit_proud_block(u - hw - 0.21, u + hw + 0.21, proud + 0.06, y - 0.2, y - 0.07, trim, 1)
+	if proud < 0.05:
+		return
+	for side: float in [-1.0, 1.0]:
+		var c := u + side * (hw + 0.14)
+		kit_proud_block(c - 0.07, c + 0.07, proud, y - 0.07, y + h + 0.07, trim)
+	kit_proud_block(u - hw - 0.21, u + hw + 0.21, proud + 0.02, y + h + 0.07, y + h + 0.32, trim, -1)
+	if hood > 0.0:
+		kit_proud_block(u - hw - 0.4, u + hw + 0.4, hood, y + h + 0.32, y + h + 0.48, trim.lightened(0.06), -1)
+
+
+## A block standing `proud` out of the face from u0 to u1: its front and both cheeks, and its top (`lid` 1)
+## or its underside (`lid` -1), whichever the street can see. 6 triangles, 8 with a lid (a box: 10).
+func kit_proud_block(u0: float, u1: float, proud: float, y0: float, y1: float, col: Color, lid := 0) -> void:
+	var keep := _mode
+	_mode = M_STONE
+	var back := _face
+	var front := _face + proud
+	_kquad(u0, u1, y0, y1, front, col)
+	_wall(_w(u0, back), _w(u0, front), y0, y1, -_a, col)
+	_wall(_w(u1, back), _w(u1, front), y0, y1, _a, col)
+	if lid != 0:
+		var y := y1 if lid > 0 else y0
+		var a := _w(u0, back)
+		var b := _w(u1, back)
+		var c := _w(u1, front)
+		var d := _w(u0, front)
+		_quad(Vector3(a.x, y, a.y), Vector3(b.x, y, b.y), Vector3(c.x, y, c.y), Vector3(d.x, y, d.y), Vector3.UP * lid,
+				col.darkened(0.08) if lid > 0 else col.darkened(0.3))
+	_mode = keep
+
+
 ## A band of shade on the face from u0 to u1, `h` tall with its top at y (absolute): what a
 ## cornice, a balcony slab or an overhang throws on the wall under it. `wall` is the wall's colour.
 func kit_shade(u0: float, u1: float, y: float, h: float, wall: Color, proud := 0.03) -> void:
@@ -2988,8 +3029,8 @@ func kit_oriel(u: float, y0: float, y1: float, hw: float, wall: Color, frame: Co
 
 ## A gateway (brama) at u from the pavement at y (absolute), `h` tall to its head or springing
 ## and 2 * `hw` wide: the dark passage, a surround band 0.3 wide in `trim`, and when `arched` a
-## round head on both. 4 triangles square, 12 arched.
-func kit_gateway(u: float, y: float, h: float, hw: float, trim: Color, arched := true) -> void:
+## round head on both, in `parts` straight pieces. 4 triangles square, 12 arched.
+func kit_gateway(u: float, y: float, h: float, hw: float, trim: Color, arched := true, parts := 4) -> void:
 	var f := _face
 	var dark := KIT_SHADE.lightened(0.04)
 	var w := hw + 0.3
@@ -2997,9 +3038,9 @@ func kit_gateway(u: float, y: float, h: float, hw: float, trim: Color, arched :=
 	_kquad(u - hw, u + hw, y, y + h, f + 0.055, dark)
 	if not arched:
 		return
-	for k in 4:
-		var a0 := PI * k / 4.0
-		var a1 := PI * (k + 1) / 4.0
+	for k in parts:
+		var a0 := PI * k / parts
+		var a1 := PI * (k + 1) / parts
 		_ktri(u, y + h, u + cos(a0) * w, y + h + sin(a0) * w, u + cos(a1) * w, y + h + sin(a1) * w, f + 0.03, trim)
 		_ktri(u, y + h, u + cos(a0) * hw, y + h + sin(a0) * hw, u + cos(a1) * hw, y + h + sin(a1) * hw, f + 0.055, dark)
 
