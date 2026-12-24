@@ -9966,7 +9966,7 @@
     ["Tu! Tu jest pięknie!", "Here! It's beautiful here!", {"only": "there"}],
     ["Stajemy! Światło jest idealne!", "We're stopping! The light's perfect!", {"only": "there"}],
     ["Wesele pojechało dalej.", "The wedding drove on.", {"only": "quit"}],
-    ["Foto Wesele", "The wedding photographer", {"only": "name"}],
+    ["Foto Wesele", "Wedding photographer", {"only": "name"}],
     ["Fotograf pojechał do złej wsi. Masz telefon, więc zdjęcia robisz ty.", "Their photographer drove to the wrong village. You have a phone. You'll do.", {"only": "blurb"}],
     ["Masz aparat? W telefonie? Wystarczy!", "Got a camera? On your phone? That'll do!", {"only": "hello"}],
     ["Drużba. Fotograf pojechał do Warszawic.", "Best man. The photographer drove to Warszawice.", {"only": "call"}],
