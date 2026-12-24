@@ -23,7 +23,6 @@ const WORKS_TRIM := Color("#d3c7ab")
 const WORKS_PLINTH := Color("#6f6a63")
 const WORKS_ROOF := Color("#5d6366")
 const WORKS_GLASS := Color("#2f3a40")
-const WORKS_TOP := Color("#9db4be")
 const WORKS_MODERN := Color("#b3a894")
 const BROWARY_SEDUM := Color("#7c8f55")      # the photo report's green roofs
 const BROWARY_ROOF_EDGE := Color("#5e7444")  # the planted edge round them
@@ -115,18 +114,6 @@ func _works_walls(ring: PackedVector2Array, h: float, brick: Color, rows: Array,
 		_prism(top, g + h - 0.9, g + h, WORKS_TRIM, WORKS_ROOF, M_STONE, M_STONE)
 	else:
 		_prism(ring, g - 0.6, g + h, brick, WORKS_ROOF, M_STONE, M_STONE)
-
-
-## Glazed storeys on a ring: inset 1.8 m, curtain glass in `storeys` of 3.6 m from y, a flat roof.
-func _works_top(ring: PackedVector2Array, y: float, storeys: int, roof := WORKS_ROOF) -> void:
-	var inner := _grown(ring, -1.8)
-	if inner.size() < 3:
-		return
-	var h := storeys * 3.6
-	_mode = M_GLASS
-	_prism(inner, y, y + h, WORKS_TOP, roof, M_GLASS, M_STONE)
-	_parapet(inner, y + h, 0.7, WORKS_TRIM)
-	_mode = M_STONE
 
 
 ## A brick chimney: a tapering ten-sided stack on a plinth, two pale bands and a cap near the top.

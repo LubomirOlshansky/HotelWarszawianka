@@ -19,7 +19,6 @@ extends "res://scripts/landmarks/shared.gd"
 ## the supports (`pier`). The walk itself is the deck pieces' ground (map_builder `ground_height`).
 
 const KL_DECK := Color("#bdb8af")
-const KL_DECK_EDGE := Color("#a9a49b")
 const KL_RUST := Color("#8c4c2f")
 const KL_RUST_DARK := Color("#6f3c26")
 const KL_MESH := Color("#5f6264")
@@ -70,9 +69,6 @@ const KL_ARCH_LEAN := 0.3
 const KL_ARCH_IN := 5.0
 const KL_ARCH_EYE := 0.68
 const KL_ARCH_N := 24
-
-var _kl_line := PackedVector3Array()
-var _kl_cum := PackedFloat32Array()
 
 
 func _find_kladka() -> void:

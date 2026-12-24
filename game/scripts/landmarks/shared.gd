@@ -1123,7 +1123,7 @@ const JM_HUT_LIST := [
 ]
 
 
-## The rides and the big pieces (from JM_PLAN, nudged where the map's 1-5 m error put them on huts).
+## The rides and the big pieces (from the official map, nudged where the map's 1-5 m error put them on huts).
 const JM_TREE := Vector2(197.0, 9.5)
 
 

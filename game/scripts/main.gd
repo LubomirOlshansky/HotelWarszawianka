@@ -292,7 +292,6 @@ var _cap := 60
 ## Loop 2b: the BENCH button's run (the overlay or Settings): about a minute on the bench route
 ## at the current settings, then the result card. What it changes is put back afterwards.
 const PHONE_SETTLE := 5.0
-const PHONE_SECONDS := DevFlags.PHONE_SECONDS
 var _phone_bench := false
 var _phone_saved := {}
 var _phone_next_toast := 0
@@ -3445,6 +3444,7 @@ func _on_club_left() -> void:
 	hud.visible = not flags.hide_hud
 	car.process_mode = Node.PROCESS_MODE_INHERIT
 	_cut_camera()
+	if rave != null: rave.club_left()  # Mati's night at Smoła ends outside, after the game in the club
 
 
 # --- the shisha night ---------------------------------------------------------------------------
@@ -6678,8 +6678,7 @@ func _toggle_vehicle() -> void:
 		if car.in_water:
 			return  # the tow is on its way
 		if not First10.heli_available(wallet):
-			var words := First10.flight_locked_words()
-			hud.toast(str(words[0]), str(words[1]), Messages.ALERT)
+			hud.explain_locked()
 			return
 		if hud.refuse_locked():
 			return  # 13 Dec: the H key and the pad obey a locked HELI chip too (one toast, hud.gd)
@@ -6998,14 +6997,6 @@ func _note_pad(event: InputEvent) -> void:
 	# keys); a finger or a click brings them back (hud.gd `_input`).
 	if hud != null and not hud.keys_mode and MacMode.keys_hide_pads() and MacMode.is_play_key(event):
 		hud.set_keys_mode(true, flags.no_touch)
-
-
-func _screen_to_world(s: Vector2) -> Vector3:
-	var right := cam.global_transform.basis.x
-	right.y = 0.0
-	var ahead := -cam.global_transform.basis.z
-	ahead.y = 0.0
-	return right.normalized() * s.x + ahead.normalized() * -s.y
 
 
 func _update_camera(dt: float) -> void:

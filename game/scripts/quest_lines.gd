@@ -210,16 +210,6 @@ static func pad_move(sel: int, count: int, dir: int) -> int:
 ## step, Collection after the first find. While something runs only Now shows (as the tab did).
 ## full_map.gd draws `sections`; the rivals' chips and the collection's line come with it.
 
-## The sections, in the order the list shows them.
-const SECTIONS := ["now", "steps", "town", "rivals", "friends", "collection"]
-const SECTION_TITLES := {
-	"now": ["TERAZ", "NOW"],
-	"steps": ["PIERWSZE KROKI", "FIRST STEPS"],
-	"rivals": ["RYWALE", "RIVALS"],
-	"town": ["W MIEŚCIE", "AROUND TOWN"],
-	"friends": ["ZNAJOMI", "FRIENDS"],
-	"collection": ["KOLEKCJA", "COLLECTION"],
-}
 ## The First steps left that the list shows (the critique: two or three, not seven).
 const STEPS_SHOWN := 3
 ## Around town's rows at most: one per kind of job, nearest first.

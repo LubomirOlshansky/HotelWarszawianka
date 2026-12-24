@@ -2646,8 +2646,8 @@ func kit_deep_loggia(u0: float, u1: float, y0: float, y1: float, front: float, b
 ## Heads of `kit_tenement_window`: none; a flat lintel block; a lintel under a cornice line; a
 ## lintel, cornice and a triangular pediment; a round arch of glass in a round surround; a deep
 ## recessed round arch with continuous glass, shaded reveal and shadowed sill; a projecting
-## square hood on two stone brackets.
-enum Head { NONE, LINTEL, HOOD, GABLE, ARCH, ARCH_HOOD, BRACKET_HOOD, SEGMENTAL }
+## square hood on two stone brackets; a plain projecting hood under sheet metal, in the colour `cap`.
+enum Head { NONE, LINTEL, HOOD, GABLE, ARCH, ARCH_HOOD, BRACKET_HOOD, SEGMENTAL, METAL_HOOD }
 
 
 ## One diagonal bar quad on the current front from (u0, y0) to (u1, y1), half-width `hw`, at `v`.
@@ -2887,7 +2887,7 @@ func kit_finial_ball(u: float, v: float, y: float, r: float, col: Color) -> void
 ## round surround. 14 triangles with Bars.TEE and no head, 16 LINTEL, 20 HOOD, 24 GABLE, 22 ARCH
 ## (the box `kit_window` spends 54 on HOODED).
 func kit_tenement_window(u: float, y: float, h: float, hw: float, frame: Color, trim: Color,
-		head := Head.HOOD, glass := PAL_GLASS_DARK, bars := Bars.TEE) -> void:
+		head := Head.HOOD, glass := PAL_GLASS_DARK, bars := Bars.TEE, cap := PAL_ROOF_DARK) -> void:
 	var f := _face
 	var top := y + h
 	var w := hw + 0.23
@@ -2949,6 +2949,10 @@ func kit_tenement_window(u: float, y: float, h: float, hw: float, frame: Color, 
 		return
 	kit_casement(u, y, h, hw, frame, glass, bars, true, trim)
 	if head == Head.NONE:
+		return
+	if head == Head.METAL_HOOD:
+		# The sheet-metal top is what shows from above (Zamek Ujazdowski, 2026-12-24).
+		_kbox(u - w - 0.19, u + w + 0.19, f - 0.02, f + 0.3, top + 0.3, top + 0.46, cap)
 		return
 	if head == Head.BRACKET_HOOD:
 		_kbox(u - w - 0.14, u + w + 0.14, f - 0.04, f + 0.34, top + 0.25, top + 0.43,

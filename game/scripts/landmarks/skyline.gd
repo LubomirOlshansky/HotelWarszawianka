@@ -6897,10 +6897,8 @@ const FOREST_BLACK := Color("#2b2d2f")      # the black-clad top storeys
 const FOREST_CROWN_COL := Color("#2e2925")  # the slabs' crown bands, dark with a brown cast
 const FOREST_GREEN := Color("#5d8f45")
 const FOREST_CORTEN := Color("#8e4a24")
-const FOREST_COPPER := Color("#9b5b36")
 const FOREST_BANK := Color(1.0, 0.97, 0.9)  # PEPEO ŻUBR in white, as the photos' crown letters
 const FOREST_TIMBER := Color("#a98457")
-const FOREST_PARASOL: Array[Color] = [Color("#f1ece0"), Color("#d9a441"), Color("#e8e2d2"), Color("#5f8f8a")]
 ## The fins' colours from the photos, orange most of all, then red, green, mustard and brown.
 const FOREST_FINS: Array[Color] = [Color("#e07a2a"), Color("#d0601f"), Color("#e8923a"), Color("#b8322a"),
 		Color("#c4452a"), Color("#6f8f3a"), Color("#86a046"), Color("#d9a32b"), Color("#7a4a2a"), Color("#e07a2a")]

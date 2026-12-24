@@ -48,7 +48,7 @@ const BUDGET := {
 		"m6": 2650, "m8": 2800, "m9": 1980, "m10": 2930,  # Row 231 spec budgets.
 		"m11": 1900, "m12": 1300, "m13": 1900, "m14": 1600, "m15": 1600,  # Row 232 pre-build budgets
 		"m16": 1800, "m17": 1450, "m18": 750, "m19": 1650, "m20": 1950,  # Row 233 spec budgets.
-		"m21": 750, "m22": 2550, "m23": 2400, "m24": 3000, "m25": 1700,  # Row 234 spec budgets
+		"m21": 750, "m22": 2800, "m23": 2400, "m24": 3000, "m25": 1700,  # Row 234 spec budgets
 		"m26": 1275, "m28": 1150, "m29": 900, "m30": 1375,  # Row 235 spec budgets
 		"m31": 2500, "m32": 2250, "m33": 3000, "m34": 2200, "m35": 1500,  # Row 236 spec budgets.
 		"m36": 550, "m37": 1750, "m38": 800, "m39": 2950, "m40": 2550,  # Row 237 spec budgets.
@@ -217,7 +217,7 @@ const BUDGET := {
 		"atrium2": 2800, "mlt_west": 2400, "pereca": 3000,
 		"dosir": 1200, "szpital_praski": 3000,
 		"nik": 5000, "hotel_saski": 7200, "palac_blekitny": 5600, "city_gate": 3500, "meridian": 3500, "oxygen": 3500, "muzeum": 7600, "europejski": 9900, "grob": 600, "metropolitan": 3200, "wiktoria": 4500,
-		"hotel_kasztel": 400, "hotel_canaletto": 400, "hotel_starowka": 400, "polonia": 1450, "ujazdowski": 1650, "sobieski": 1500,
+		"hotel_kasztel": 400, "hotel_canaletto": 400, "hotel_starowka": 400, "polonia": 1450, "ujazdowski": 7600, "ujazdowski_lab": 1500, "sobieski": 1500,
 		"palac_pod_blacha": 3650, "biblioteka_krolewska": 1150,
 		"zamek": 24500, "arkady": 2400, "kino_muranow": 16000, "intraco": 3000, "dekalog_estate": 18000, "inflancka_pools": 1000, "zamkowy": 8300,
 		"gpxz": 12000, "centrum_praha": 2300, "targowa33a": 3000, "rainbow_center": 2500, "pod_sowami": 3500,
@@ -794,9 +794,12 @@ func _check_zones(marks, data: Dictionary) -> void:
 	# Kłopotowskiego 1/3 replaces the old Water Chamber's run, inside three separate housing slabs.
 	if not marks.replaces(Vector2(259.59, -1648.17)):
 		problems.append("usc_praga: the Water Chamber's LoD2 run would stay")
-	for at: Vector2 in [Vector2(228.93, -1675.44), Vector2(287.40, -1697.36), Vector2(314.91, -1624.64)]:
+	for at: Vector2 in [Vector2(228.93, -1675.44), Vector2(287.40, -1697.36)]:
 		if marks.replaces(at):
 			problems.append("usc_praga: the neighbouring LoD2 run at %s would be dropped" % at)
+	# The third slab, Kłopotowskiego 2, is a site of its own since 2026-12-24.
+	if _host_at(marks, Vector2(314.91, -1624.64), {}).get("key") != "klopotowskiego_2":
+		problems.append("usc_praga: the slab at Kłopotowskiego 2 belongs to another site")
 	# Desa Unicum replaces its OSM shell above. Keep the runs across Piękna and Johna Lennona
 	# and the small mapped service buildings at the corner and in the park.
 	for at: Vector2 in [Vector2(118.99, 1068.69), Vector2(226.65, 1135.89),
@@ -1825,9 +1828,12 @@ func _check_zones(marks, data: Dictionary) -> void:
 				problems.append("%s: shell or LoD2 run at %s would survive its model" % [key, at])
 	# Dobra beside the baths, then Dom Ogrodnika and two Dobra 72 neighbours.
 	for at: Vector2 in [Vector2(-299.57, -1295.51), Vector2(-314.62, -1322.79),
-			Vector2(-19.36, -1133.55), Vector2(-106.24, -1134.46), Vector2(-106.10, -1072.15)]:
+			Vector2(-19.36, -1133.55), Vector2(-106.10, -1072.15)]:
 		if marks.replaces(at):
 			problems.append("UW Powiśle: the neighbouring shell at %s would be dropped" % at)
+	# The annex at (-106, -1134) has its own model since 2026-12-24 (kladka_west.gd).
+	if _host_at(marks, Vector2(-106.24, -1134.46), {}).get("key") != "karowa_corner_pavilions":
+		problems.append("karowa_corner_pavilions: the annex at (-106.24, -1134.46) would lose its own model")
 	if _host_at(marks, Vector2(-162.70, -1401.03), {}).get("key") != "bulwary_pawilony":
 		problems.append("dziennikarstwa: the bridge-approach pavilion would lose its own model")
 	# Row 95: Komuna owns its two west attachments. Wilcza 64 owns only the former museum.
@@ -2828,6 +2834,8 @@ func _check_site(marks, map: Fakes.BuilderMap, key: String) -> void:
 			marks._run(&"_build_polonia", [s])
 		"ujazdowski":
 			marks._run(&"_build_ujazdowski", [s])
+		"ujazdowski_lab":
+			marks._run(&"_build_ujazdowski_lab", [s])
 		"pomnik_ak":
 			marks._run(&"_build_pomnik_ak", [])
 		"sobieski":

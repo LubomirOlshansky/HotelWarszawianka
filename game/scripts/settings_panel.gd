@@ -43,10 +43,7 @@ const ACCENT := UiKit.GOLD
 const INK := UiKit.INK
 const SUB := UiKit.SECONDARY_INK
 const DIM := UiKit.DIM
-## The HUD's card recipe (hud.gd CARD_BG).
-const CARD_BG := UiKit.CARD
 ## Type sizes in points (hud.gd's scale).
-const T_HEAD := UiKit.T_CLOCK
 const T_BODY := UiKit.T_BODY
 const T_SUB := UiKit.T_SUB
 const T_LABEL := UiKit.T_LABEL
@@ -85,7 +82,6 @@ const ACCESS_GAP := 3.0
 ## Names from before (old --settings-tab values, saved shot lists).
 const PAGE_ALIAS := {"driving": "controls", "world": "game", "sound": "picture"}
 static var NOTEBOOK_TAB: int = PAGES.find("notebook")
-static var ACCESS_TAB: int = PAGES.find("access")
 static var CREDITS_PAGE: int = PAGES.find("credits")
 static var TIPS_PAGE: int = PAGES.find("tips")
 static var HOWTO_PAGE: int = PAGES.find("howto")
@@ -1663,17 +1659,6 @@ func _fit_words(b: Button, pl: String, en: String) -> void:
 	var w := maxf(font.get_string_size(pl, HORIZONTAL_ALIGNMENT_LEFT, -1, _px(T_BODY)).x,
 			font.get_string_size(en, HORIZONTAL_ALIGNMENT_LEFT, -1, _px(T_LABEL)).x) + 24.0 * pt
 	b.custom_minimum_size.x = maxf(touch * 1.45, w)
-
-
-## The six tabs share one row: their buttons are as wide as their words need plus a little, not
-## the 1.45 x 44 pt of the option buttons (still 44 pt tall, and never narrower than 44 pt).
-func _tighten(b: Button, pl: String, en: String) -> void:
-	pl = Lang.pick(pl, en)
-	en = ""
-	var font := ThemeDB.fallback_font
-	var w := maxf(font.get_string_size(pl, HORIZONTAL_ALIGNMENT_LEFT, -1, _px(T_BODY)).x,
-			font.get_string_size(en, HORIZONTAL_ALIGNMENT_LEFT, -1, _px(T_LABEL)).x) + 12.0 * pt
-	b.custom_minimum_size.x = maxf(touch, w)
 
 
 ## The live Auto tier uses the same names as the manual quality options.

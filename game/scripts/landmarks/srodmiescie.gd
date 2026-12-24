@@ -2,9 +2,6 @@ extends "res://scripts/landmarks/shared.gd"
 ## TD-10, the landmarks split (2026-11-15): one part of landmarks.gd, the streets of Śródmieście:
 ## Nowy Świat and Bracka, Foksal, Świętokrzyska,
 ## Marszałkowska, Nowogrodzka, Próżna and Plac Grzybowski, the modernism collection, the hotels and
-const MDM_SOUTH := Vector2(-413.9, 1565.2)
-const MDM_RED := Color(1.0, 0.16, 0.12)
-const MDM_PAVILION_GOLD := Color(1.0, 0.90, 0.62)
 ## Jean Cardot's marching general (a copy of the Paris one, unveiled 15 May 2005) in front of the
 ## Party House, north-west of its north wing, where the lawn's curved cut-out is mapped. OSM has
 ## no 3D parts for it, so it is built by hand like Sigismund's Column (spec
@@ -4270,7 +4267,6 @@ const POCZTA_DOME := Vector2(-0.5, -4.5)   # the corner tower's centre (u, v): o
 const POCZTA_ENTRY := 26.5                 # the colonnade's middle (u): on the hall's axis
 const POCZTA_HALL := Rect2(11.5, -31.2, 30.5, 15.8)  # LoD2's hall (u, v), eaves ~8 m, ridge 13.2 m
 const POCZTA_WALL := "#ecd2c2"   # F's look check (2026-11-03): pale warm stone with a pink cast
-const POCZTA_ROOF := "#77706b"
 const POCZTA_WHITE := Color("#f0ece4")
 const POCZTA_RED := Color("#c0262d")
 const POCZTA_SILVER := Color("#a7acb0")
