@@ -968,12 +968,16 @@ func _show_ring() -> void:
 	Access.buzz(60, 0.6)
 
 
-## The call card's line for a night run offered outside its hours ([] in them, or any-time runs).
+## Runs that open from this hour on are "tonight" on the call card.
+const EVENING := 17.0
+
+
+## The call card's line for a run with hours of its own, offered outside them ([] in them, or any-time runs).
 func _night_line() -> Array:
 	if run_hours.x < 0.0 or clock_node == null or not clock_node.has_method("local_clock") \
 			or GameTime.in_hours(float(clock_node.local_clock()["hour"]), run_hours):
 		return []
-	return QuestBook.fmt("call_night", ["%d:00" % int(run_hours.x)])
+	return QuestBook.fmt("call_night" if run_hours.x >= EVENING else "hello_later", ["%d:00" % int(run_hours.x)])
 
 
 func _offer() -> void:

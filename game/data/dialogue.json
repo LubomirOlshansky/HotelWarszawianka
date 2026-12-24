@@ -9973,7 +9973,7 @@
   ],
   "wedding_couple": [
     ["Tylko nie obcinaj Zygmunta!", "Just don't crop Zygmunt!", {"only": "photo_zamkowy"}],
-    ["Z Syrenką! Ona też jest panną.", "With the Mermaid! She's single too.", {"only": "photo_rynek"}],
+    ["Rynek! Syrenka też jest panną.", "The Rynek! The Mermaid's single too.", {"only": "photo_rynek"}],
     ["Szybko, stoimy na pasie!", "Quick, we're parked in a lane!", {"only": "photo_karowa"}],
     ["Wszyscy razem! Ciociu, bokiem!", "Everybody in! Auntie, sideways!", {"only": "photo_most"}],
     ["Tu się poznaliśmy. W kolejce po gofry.", "We met here. In the queue for waffles.", {"only": "to_rynek"}],

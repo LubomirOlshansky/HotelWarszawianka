@@ -438,6 +438,11 @@ func _convoy_tick(dt: float, v: Array) -> void:
 	var at: Vector3 = v[0]
 	var d := at.distance_to(convoy.stop_at)
 	var slow := absf(float(v[3])) < PARKED_V and not bool(v[2])
+	# While Krzychu waits the arrow leads to him; he stands, so the place is set once.
+	var waits := convoy.leads() and convoy.state == Convoy.State.WAITING and convoy.lead.v < PARKED_V
+	var to := convoy.lead.pos if waits else convoy.stop_at
+	if Vector2(_target.x - to.x, _target.z - to.z).length() > NEAR:
+		set_target(Vector2(to.x, to.z), false, Vector3.INF, NEAR)
 	if not convoy.leads():
 		# No convoy (`alone`, no free cars, a lost leader): the couple's own car gets there.
 		hud.set_quest_dots(PackedVector2Array(), PackedColorArray())
@@ -447,7 +452,7 @@ func _convoy_tick(dt: float, v: Array) -> void:
 		return
 	hud.set_quest_dots(PackedVector2Array([Vector2(convoy.lead.pos.x, convoy.lead.pos.z)]), PackedColorArray([Color.WHITE]))
 	_status(d, _words("hint"), convoy.ribbon)
-	if convoy.state == Convoy.State.THERE and convoy.gap < PARKED_NEAR and slow:
+	if convoy.state == Convoy.State.THERE and absf(convoy.gap) < PARKED_NEAR and slow:
 		_leg_over()
 
 

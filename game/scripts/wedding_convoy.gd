@@ -279,11 +279,15 @@ func tick(dt: float, at: Vector3, heading: Vector2) -> void:
 	gap = minf(_my_left - left, straight) if _my_left < INF else straight
 	if gap < 0.0:
 		gap = -minf(-gap, straight)
+	# At the stop before the leader, on either carriageway: ahead of it, whatever the way round by the lanes is.
+	var short := Vector2(at.x - stop_at.x, at.z - stop_at.z).length()
+	if short < FAR and short < left - _stop_left:
+		gap = -straight
 	if state == State.GATHERED:
 		for d: Traffic.Driver in [lead] + guests:
 			d.held = true
 		return
-	if gap < TOGETHER and state == State.ROLLING:
+	if absf(gap) < TOGETHER and state == State.ROLLING:
 		_driven += clampf(_lead_was - left, 0.0, 2.0)
 		ribbon = clampf(_driven / (length * RIBBON_FULL), 0.0, 1.0)
 	_lead_was = left
