@@ -1,23 +1,28 @@
-# The main event: from Warsaw lore, not from a list of nice things
+# The main event: something that really happens there
 
-Read this before you choose a reel's hero, also for a spare scene in a corner. F, 24 December 2026: the pink inflatable boar that tears loose from the art
-centre at Zamek Ujazdowski is the model ("more stories like that, more creative, nothing repeated"); reels should know the city's lore and this year's trends.
+Read this before you choose a reel's hero, also for a spare scene in a corner. F, 24 December 2026: start from realism and stretch it a little. The pink
+inflatable boar at Zamek Ujazdowski works because the place is a museum of modern art, where such a thing really could stand. The same day F turned down
+eight ideas that put a giant object into a square because of a pun or a fact (a tram-sized shopping trolley by a mall, a huge pickle jar at a station, a giant
+desk lamp, an office badge on a tower): they came from nowhere.
 
 ## The test
 
 A hero passes when all five are true. One "no" means another idea, not more extras.
 
-1. **Only here.** Move it to another square: if it still works, it is decoration. The reason comes from what the place is, was, or is laughed at for.
-2. **One big thing** with a shape you know as an outline: 100 px or more, moving in the first second. A person is 6 to 21 px, so a gesture or a small prop is never the joke.
-3. **It could nearly happen**: an art object, a delivery, an event, a repair, the city's own stopgap. Not a fairy tale, not a cartoon.
-4. **It turns**: something changes by second 3 and ends by second 8 (it slips, fits, snaps back, leaves). A big thing that only drives past is half an idea.
-5. **Straight faces.** People do the sensible thing next to it: they queue, hold the bag open, move to where the doors should be.
+1. **It happens here.** Name the real event, habit or job at this place, with a page that says so and its date. A link of words or history is not enough.
+2. **One small stretch.** Change one thing a passer-by would still believe: more of it, bad timing, somebody caught in the middle. Nothing changes its size or breaks physics.
+3. **It reads from above.** A person is 6 to 21 px, so use what is big in real life: a crowd, a queue, a convoy, a race, lights on water. A single big object only where
+   the place really shows such objects (an inflatable at an art centre, a cloth over a stand).
+4. **It turns**: it starts in the first second, something changes by second 3, and it ends or loops by second 8.
+5. **Straight faces.** People do the sensible thing next to it.
+
+Say the idea as news: "On Saturday at this square ..." If a Varsovian would ask "why there?", drop it.
 
 ## How to find one
 
-1. Three searches about the place: its history and legends, its nickname, its news of the last twelve months. Polish words find more than English ones.
-2. One search for what the city films and laughs at now. Open the page: a search result is not a source, and trends are gone in a season.
-3. Write five ideas, strike those that fail the test or stand in the table below, sketch the best one over F's frame, then plan it (`reel-life`).
+1. Search what happens at the place: events of the last twelve months, road closures, markets, races, parades, repairs, the hour when it is fullest. Polish words find more.
+2. Open the page and check the street, date and hour: a search result is not a source. Season and hour of the film follow the event.
+3. Write five, strike those that fail the test or repeat the table below, then plan the best one (`reel-life`).
 
 Instagram's keyword and hashtag search came back empty in the Mac's built-in browser (24 December 2026); single profile pages open and their captions can be read.
 
@@ -34,9 +39,23 @@ Instagram's keyword and hashtag search came back empty in the Mac's built-in bro
 | Karowa | red cabrio over and under the viaduct; winter: plough, sledges |
 | Promos | flying boars, Santa's sleigh |
 
-Ideas offered to F on 24 December 2026, with sketches: https://claude.ai/artifact/4qV1nEhJfnyXdtereXiUZk . They are offers: build one only when F has picked it.
+## Real events by place (pages opened 24 December 2026)
 
-## What the city talks about (checked 24 December 2026, look again after March 2027)
+Offers, not orders: build one only when F has picked it. List with sources: https://claude.ai/artifact/4qV1nEhJfnyXdtereXiUZk
+
+| Place | What really happens |
+| --- | --- |
+| Karowa | Rajd Barbórka's evening stage in December; in 2026 on snow and ice, one stranded car held up the last group |
+| Plac Konstytucji, Plac Zbawiciela | tram parade along Marszałkowska, 12 December 2026: 19 trams, a 1907 car in front, no stops for passengers |
+| Plac Trzech Krzyży, Plac Konstytucji | on the half marathon's course (March; 22,562 runners in 2026) |
+| Hala Mirowska | a couple of dozen flower stalls; men queue there on 8 March, tulips sell best |
+| Dworzec Wileński | Night of Museums in May: old buses about every 5 minutes (timetable of 2025) |
+| Vistula by the fountain park | Wianki in June: wreaths on the water, one of them 4 m wide; the page names no bridge |
+| Rynek | round ice rink about the Mermaid, up to 200 skaters, closed for an hour at 12, 15 and 18 |
+| Fabryka Norblina | open-air Latin dancing on summer Sundays, 12:00 to 15:00 |
+| Plac Zamkowy | Critical Mass bike ride starts here at 19:00 (page of May 2024; check that it still runs) |
+
+## What the city talks about: extras and moods, not a reason for a hero (checked 24 December 2026, look again after March 2027)
 
 | Topic | What is true | For a film |
 | --- | --- | --- |
