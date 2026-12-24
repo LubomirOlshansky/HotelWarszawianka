@@ -497,9 +497,13 @@ static func _mesh(id: String) -> ArrayMesh:
 		"hoist": return _hoist()
 		"kite": return _kite()
 		"laundry": return _laundry()
+		"balloon_boar": return _balloon_boar(false)
+		"balloon_boar_winter": return _balloon_boar(true)  # the same one in a red hat and a scarf
 		"kayak": return _boxes([[Vector3.ZERO, Vector3(0.62, 0.3, 2.6), "#f8f8f4"], [Vector3(0.0, 0.03, 0.0), Vector3(0.34, 0.24, 4.4), "#f8f8f4"],
 				[Vector3(0.0, 0.14, 0.2), Vector3(0.36, 0.06, 0.9), "#26282e"]])
 		"line": return _boxes([[Vector3.ZERO, Vector3(0.05, 0.05, 1.0), "#f4f4f0"]])
+		"rope": return _boxes([[Vector3.ZERO, Vector3(0.34, 0.34, 1.0), "#f4e9c8"]])
+		"speck": return _boxes([[Vector3.ZERO, Vector3.ONE * 0.1, "#f4e9c8"]])  # a rope's end
 		"photographer": return _photographer()
 	return PeopleModels.poses_mesh()
 
@@ -552,6 +556,40 @@ static func _laundry() -> ArrayMesh:
 	list.append([Vector3(-0.5, -0.2, 0.0), Vector3(0.72, 0.24, 0.05), ""])  # a shirt: the sleeves, then the body
 	list.append([Vector3(-0.5, -0.4, 0.0), Vector3(0.42, 0.72, 0.06), ""])
 	return _boxes(list)
+
+
+## The art centre's inflatable wild boar: the game's boar (boar_models.gd) as pink foil, blown up fat on short
+## legs, its tusks and eyes kept; at scale 1 it is an animal's size, a reel draws it house high.
+static func _balloon_boar(winter: bool) -> ArrayMesh:
+	var from := BoarModels.mesh().surface_get_arrays(0)
+	var pts: PackedVector3Array = from[Mesh.ARRAY_VERTEX]
+	var tint: PackedColorArray = from[Mesh.ARRAY_COLOR]
+	var order: PackedInt32Array = from[Mesh.ARRAY_INDEX]
+	var s := Models.Shape.new()
+	for i in range(0, order.size(), 3):
+		var q: Array[Vector3] = []
+		for k in 3:
+			var v := pts[order[i + k]]
+			var fat := 1.22 + 0.22 * sin(clampf(v.y / 1.1, 0.0, 1.0) * PI)
+			q.append(Vector3(v.x * fat, v.y if v.y > 0.45 else lerpf(0.2, 0.45, v.y / 0.45), v.z))
+		var c := tint[order[i]]
+		var light := c.get_luminance()
+		if light < 0.55 and light > 0.03:  # the coat, the mane and the snout: three pinks by how dark they are
+			c = Color("#d8327f") if light < 0.06 else (Color("#ff5c9e") if light < 0.25 else Color("#ff9cc4"))
+		var out := (q[2] - q[0]).cross(q[1] - q[0]).normalized()
+		s.tri(q[0], q[1], q[2], Models.fin(c), out)
+	if winter:
+		for k in 4:  # the scarf's stripes, round the neck, and its end on the chest
+			var ink := Models.fin(Color("#d8202c") if k % 2 == 0 else Color("#f8f8f4"))
+			s.box(Vector3(0.0, 0.62, -0.32 + 0.06 * k), Vector3(1.02, 0.7, 0.06), ink)
+			s.box(Vector3(0.34, 0.22 - 0.09 * k, -0.42), Vector3(0.22, 0.09, 0.08), ink)
+		var tip := Transform3D(Basis(Vector3.BACK, -0.35), Vector3(0.0, 1.06, -0.58)) * Transform3D(Basis.from_scale(Vector3.ONE * 0.7), Vector3.ZERO)
+		s.box(tip * Vector3(0.0, 0.04, 0.0), Vector3(0.66, 0.15, 0.6), Models.fin(Color("#f8f8f4")))
+		for k in 4:
+			var wide := 0.5 - 0.12 * k
+			s.box(tip * Vector3(0.05 * k * k * 0.5, 0.2 + 0.17 * k, 0.0), Vector3(wide, 0.18, wide), Models.fin(Color("#d8202c")))
+		s.box(tip * Vector3(0.36, 0.84, 0.0), Vector3.ONE * 0.2, Models.fin(Color("#f8f8f4")))
+	return s.mesh()
 
 
 ## A lawn sprinkler: three arcs of drops that turn with it.
