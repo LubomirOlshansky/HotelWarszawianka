@@ -304,7 +304,10 @@ const TOTAL := 43589
 ## 2026-12-23, the nine houses behind Młotek (landmarks/okolnik.gd, #1877): they stand on their own clean rings
 ## in place of the map's outlines, 35 faces fewer (`--record` on a fresh bake without the towers: 43227 → 43192):
 ## 43263 → 43228; CI's fresh bake compares the paths (TOTAL not measured again).
-const TOTAL_TYPED := 43228
+## 2026-12-23 the boulevard from Most Świętokrzyski to the railway bridge (#1969), in (1, -1): the old bank's walls go and
+## the rebuilt one's deck edges, step ends, stones and barges are solid: 43228 → 43423, `--record` (+195);
+## CI's fresh bake compares.
+const TOTAL_TYPED := 43423
 
 ## The kebab shops' bodies (map_builder.gd `_kebab_solid`, 8 faces each) are counted from the store table and taken
 ## off before the recorded totals, so a shop moved by its table needs no new record here (2026-12-22: 9 in SECTORS).

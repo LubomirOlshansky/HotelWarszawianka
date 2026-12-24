@@ -22,6 +22,15 @@ SLACK keeps a nearly empty sector from failing on one extra node (nodes 2, piece
 batches in 256 m cells, so there are more and smaller pieces (the 95th centile 272 -> 156 KB); the
 streamer loads two a frame. What a frame draws goes down: the numbers are in the record.
 
+2026-12-24, Karowa and the riverbank joined: s_0_-3 recorded in bytes only, 1483196 -> 1637554 (+10 %, a cloud
+bake of the joined branch): the glass front of Elektrownia, the bank at Skwer Cubryny and the two Leszczyńska
+houses. Nodes 73 and pieces 55, one more of each than before them.
+
+2026-12-23, the boulevard by the Syrenka (site bulwar_syrenka): s_1_-2 recorded in bytes only,
+1488890 -> 2066109 (+39 %, a cloud bake of that sector on the merged branch); nodes 67 and pieces 51
+are under the record, so no new draw calls. The bytes are the plaza's 32 paving areas, the steps' and
+walls' 4.7k triangles and the finer ground cells round the sunken rings.
+
 2026-12-03: recorded s_-7_-4 at 27 nodes, 18 pieces and 163400 bytes (up from 23, 16
 and 149594). Vizja Park's perimeter adds a landmark body and shape, and its INFO card
 activates the landmark guard for the nearby fence, adding a hard fence body and shape.

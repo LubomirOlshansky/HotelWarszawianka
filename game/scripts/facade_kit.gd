@@ -60,6 +60,9 @@ const M_STEEL := M_GOLD + 0.5
 ## ground, and stone washed the same (building.gdshader gothic() `lit`, the M_STONE branch).
 const M_GOTHIC_LIT := M_GOTHIC + 0.5
 const M_STONE_LIT := M_STONE + 0.5
+## A statue in a white floodlight at night (the Powisle Syrenka, street photos): pale over the dark square, its
+## facets still told apart (building.gdshader, the M_STONE branch).
+const M_STATUE_LIT := M_STONE + 0.25
 ## A palace washed by floodlights from the pavement at night (F's Krakowskie Przedmieście night
 ## photos, 2026-11-26: Bristol, Europejski, the Presidential Palace, the Potocki Palace all stand
 ## cream-white in the dark): the stone and monument walls of a site in FLOODLIT_SITES take these
@@ -3871,6 +3874,33 @@ func kit_deep_window(u: float, y: float, h: float, hw: float, reveal: Color,
 	emit_reveal.call(pt.call(ui0, yi1, vf), pt.call(ui0, yi0, vf), pt.call(ug0, yg0, vb), pt.call(ug0, yg1, vb), left_col)
 	emit_reveal.call(pt.call(ui1, yi0, vf), pt.call(ui1, yi1, vf), pt.call(ug1, yg1, vb), pt.call(ug1, yg0, vb), right_col)
 	_mode = keep
+
+
+## A tall dark ground-floor window with thin upright bars and a transom and, with `motif`, a U of
+## two strips joined by a half round (the white glazing of Karowa 18's old theatre union hall).
+func kit_u_window(u: float, y0: float, y1: float, hw: float, frame: Color, glass: Color, motif := true) -> void:
+	var f := _face
+	_kquad(u - hw - 0.09, u + hw + 0.09, y0 - 0.09, y1 + 0.09, f + 0.03, frame)
+	_kquad(u - hw, u + hw, y0, y1, f + 0.055, glass, _lit(u, y0))
+	for x: float in [-hw / 3.0, hw / 3.0]:
+		_kquad(u + x - 0.035, u + x + 0.035, y0, y1, f + 0.08, frame)
+	_kquad(u - hw, u + hw, y0 + 1.05, y0 + 1.13, f + 0.08, frame)
+	if not motif:
+		return
+	var r := hw * 0.66
+	var mid := y0 + 2.3
+	for x: float in [-r, r]:
+		_kquad(u + x - 0.09, u + x + 0.09, mid, y1 - 0.2, f + 0.11, frame)
+	var centre := Vector2(u, mid)
+	for k in 4:
+		var a0 := Vector2.from_angle(PI + PI * k / 4.0)
+		var a1 := Vector2.from_angle(PI + PI * (k + 1) / 4.0)
+		var p := centre + a0 * (r + 0.09)
+		var q := centre + a1 * (r + 0.09)
+		var pi := centre + a0 * (r - 0.09)
+		var qi := centre + a1 * (r - 0.09)
+		_ktri(p.x, p.y, q.x, q.y, qi.x, qi.y, f + 0.11, frame)
+		_ktri(p.x, p.y, qi.x, qi.y, pi.x, pi.y, f + 0.11, frame)
 
 
 ## A shop front at u from y0 to y1 (absolute), 2 * `hw` wide: a frame in `frame`, a shop window

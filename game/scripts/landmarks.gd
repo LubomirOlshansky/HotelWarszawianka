@@ -309,12 +309,15 @@ const INFO := {
 	"motel_one": ["Motel One Warsaw-Chopin",
 			"Hotel przy Tamce naprzeciwko muzeum Chopina.",
 			"A hotel on Tamka opposite the Chopin Museum."],
-	"wk_blocks_a": ["Bloki przy Wybrzeżu Kościuszkowskim",
-			"Trzy białe bloki z balkonami naprzeciw Skweru Cubryny.",
-			"Three white balconied blocks facing Skwer Cubryny."],
-	"wk_blocks_b": ["Zabudowa za blokami przy Wybrzeżu",
-			"Siedmiopiętrowy blok z dziedzińcem za nabrzeżnymi blokami.",
-			"A seven-storey courtyard block behind the riverside blocks."],
+	"bulwar_plac": ["Wodny plac zabaw na bulwarach",
+			"Kamienny sum i fontanny z chodnika. Ławica obok pływa w piasku.",
+			"A stone catfish and pavement jets. The shoal next door swims in sand."],
+	"wk_blocks_a": ["Wybrzeże Kościuszkowskie 45",
+			"Trzy pawilony mieszkań nad Wisłą, z ogrodami na dachu.",
+			"Three blocks of flats by the river, with gardens on the roof."],
+	"wk_blocks_b": ["Leszczyńska 4",
+			"Szklane balkony, każdy o krok obok sąsiada, i brama na dziedziniec.",
+			"Glass balconies out of step and a gateway to the court."],
 	"wk_back_a": ["Nowy blok przy Elektrowni Powiśle",
 			"Długi jasny blok obok dawnej elektrowni.",
 			"A long pale block beside the old power station."],
@@ -2208,6 +2211,7 @@ var info: Array[Dictionary] = []
 ## another part, landmarks.gd or the game reads in shared.gd (tools/check_architecture.py checks
 ## all three).
 const PARTS: Array[String] = [
+	"bulwar_plac",
 	"centre",
 	"churches",
 	"fronts",
@@ -2216,6 +2220,7 @@ const PARTS: Array[String] = [
 	"karowa_yard",
 	"kaw",
 	"kladka",
+	"leszczynska",
 	"kladka_houses",
 	"mdm",
 	"mdm_houses",
@@ -2838,6 +2843,9 @@ func _find_sites() -> void:
 	_run(&"_find_schodki_wisla", [])
 	# Punkt widokowy (2026-12-11, spec docs/landmarks/specs/punkt_widokowy.md): the stepped viewing plaza.
 	_run(&"_find_punkt_widokowy", [])
+	# The boulevard from Most Świętokrzyski to the railway bridge (2026-12-23, spec bulwar_syrenka.md): the long
+	# steps, the river wall, the plaza's masts, the barges and the bars.
+	_run(&"_find_bulwar_syrenka", [])
 	# Pawilon 512 (2026-12-18, spec docs/landmarks/specs/pawilon_512.md): the rammed-earth riverside pavilion.
 	_run(&"_find_pawilon_512", [])
 	# The boulevards, phase C (2026-11-19): the dance pavilion with Palomka, the bar barges.
@@ -3000,6 +3008,7 @@ func _find_sites() -> void:
 	_add_site("motel_one", [_landmark("Motel One Warsaw-Chopin")])
 	# Wybrzeże Kościuszkowskie's blocks across Skwer Cubryny (2026-12-10, the Pawilon reel).
 	_run(&"_find_wk_blocks", [])
+	_run(&"_find_bulwar_plac", [])
 	_run(&"_find_wk_back", [])
 	_run(&"_find_foksal_palace_and_library", [])
 	# The Powiśle parish church (2026-11-01): a model instead of the mapped box.
@@ -4518,6 +4527,12 @@ func build(surface, near := Rect2(), only := "") -> void:
 			"punkt_widokowy":
 				_id = 0  # a ground-level plaza: no card, not on the picking grid
 				_run(&"_build_punkt_widokowy", [s])
+			"bulwar_syrenka":
+				_id = 0  # ground-level steps and walls: no card, not on the picking grid
+				_run(&"_build_bulwar_syrenka", [s])
+			"bulwar_syrenka_bary":
+				_id = 0  # four small cabins: no card
+				_run(&"_build_bulwar_syrenka_bary", [s])
 			"pawilon_512":
 				_id = 0  # riverside pavilion: no card, not on the picking grid
 				_run(&"_build_pawilon_512", [s])
@@ -4543,6 +4558,8 @@ func build(surface, near := Rect2(), only := "") -> void:
 				_run(&"_build_ostrogski", [s])
 			"motel_one":
 				_run(&"_build_motel_one", [s])
+			"bulwar_plac":
+				_run(&"_build_bulwar_plac", [s])
 			"wk_blocks_a":
 				_run(&"_build_wk_blocks_a", [s])
 			"wk_blocks_b":

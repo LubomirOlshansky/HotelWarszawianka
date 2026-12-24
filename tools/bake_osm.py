@@ -596,6 +596,9 @@ def main(src, trees_src, dst, extras_src=None, more_src=None, corner_rules=None)
     # pit (F, 2026-12-22, tools/karowa_road.py; the same code runs on a baked map). Before lane_links.
     import karowa_road
     print("karowa_road: " + karowa_road.apply(out, map_dir))
+    # Karowa's park, trees and upper street (2026-12-22, tools/karowa_park.py), stamped.
+    import karowa_park
+    print("karowa_park: " + karowa_park.apply(out))
     # Where streets cross the Ochota cutting (F, 2026-11-16): Plac Zawiszy's narrow decks made one slab
     # over the line, Żelazna's deck over the tunnel's roof made a ground street again
     # (tools/rail_covers.py; the same code runs on a baked map).
@@ -703,6 +706,9 @@ def main(src, trees_src, dst, extras_src=None, more_src=None, corner_rules=None)
     # Aleje Ujazdowskie before Pod Gigantami (F 2026-12-23): grey cycle path, dry strips, the gate's setts.
     import ujazdowskie_ground
     print("ujazdowskie_ground: " + ujazdowskie_ground.apply(out))
+    # The helicopter reel's bank and garden lane (F 2026-12-23): the splash floor, the beach, the red strip.
+    import heli_reel_ground
+    print("heli_reel_ground: " + heli_reel_ground.apply(out))
     # The car park beside Młotek (F 2026-12-22): its blocks, setts, dashes and slabs; the cars, lamps and
     # bollards are its road_objects.json `mlotek_carpark` rows, placed just below.
     import mlotek_carpark
@@ -718,6 +724,10 @@ def main(src, trees_src, dst, extras_src=None, more_src=None, corner_rules=None)
     # the asphalt, the white line along kerbs a dark gutter, lane lines ended before a jog, wheel tracks.
     import road_layers
     print("road_layers: " + road_layers.apply(out))
+    # The boulevard from Most Świętokrzyski to the railway bridge (F 2026-12-23): the river's real edge, the
+    # striped plaza, the lawn and the green bank (map_builder SUNKEN `bs_*`).
+    import bulwar_syrenka_ground
+    print(bulwar_syrenka_ground.apply(out))
     # Exact bays from the street survey replace generated parking after the generic thinning pass.
     # The object and lane checks still audit the final positions.
     authored = object_fixes.apply_point_fixes(out)
