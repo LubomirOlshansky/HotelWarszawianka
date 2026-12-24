@@ -7685,8 +7685,12 @@ func refuse_locked() -> bool:
 
 ## Players tap the locked chip again and again (build 21: 7 of 28, three times in a row), so the tap
 ## leads to the helicopter: Kebabulo's call when it can ring, else one toast that says how to earn it.
+## Over an open card (his call, his offer) it says nothing: the card names the helicopter, and a toast
+## queued behind it held back the first instruction of the chapter.
 func explain_locked() -> void:
 	heli_refused.emit()
+	if card_showing():
+		return
 	if not heli_call.is_valid() or not bool(heli_call.call()):
 		toast(LOCKED_HELI[0], LOCKED_HELI[1], Messages.ALERT)
 

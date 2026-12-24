@@ -791,6 +791,13 @@ func _check_locked_heli() -> void:
 	hud._vehicle_button.pressed.emit()
 	if hud._toast_item.get("text_pl") != Hud.LOCKED_HELI[0]:
 		problems.append("a locked HELI with nobody to ring must say how to earn it")
+	hud.clear_all()
+	hud._toast_item = {}
+	hud.show_card("Oferta", "Treść", PackedStringArray(["OK"]), Color.WHITE)
+	hud._vehicle_button.pressed.emit()
+	if hud._toast_item.get("text_pl") == Hud.LOCKED_HELI[0] or not hud.card_showing():
+		problems.append("a locked HELI tapped over an open card must not queue a toast behind it")
+	hud.hide_card()
 	hud.set_vehicle_shown(true)
 	if hud.refuse_locked():
 		problems.append("refuse_locked() refused an unlocked HELI")
