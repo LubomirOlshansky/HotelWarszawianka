@@ -309,8 +309,8 @@ func _build_zamkowy(_site: Dictionary) -> void:
 ## ring (0.88 m) people sit on all round, each tier of 24 blocks in slightly different browns
 ## with a dark joint between them, a rounded coping on the seat, the soil on top behind an iron
 ## railing. F's second look (2026-11-26, "the laweczki near the tree"): the flat grey rings read as
-## a fountain basin, not a bench. The tree itself is the laser scan's, made big by `tree_set`.
-const ZAMKOWY_OAK := Vector2(-682.4, -1552.2)
+## a fountain basin, not a bench. Its bare limbs stand all year; the leaves are zamkowy_summer.gd's.
+## ZAMKOWY_OAK, the trunk, is in shared.gd.
 const ZAMKOWY_BENCH := Color("#8f8170")   # the photo's warm grey-brown granite
 const ZAMKOWY_JOINT := Color("#4f463d")
 const ZAMKOWY_BLOCKS := 24

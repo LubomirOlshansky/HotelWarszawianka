@@ -36,11 +36,11 @@ the tier corners and the front's two buttresses; a stone cross on the top step.
 
 | Part | Colour | Material code |
 | --- | --- | --- |
-| Brick walls, tiers | #9a4b38 | M_GOTHIC |
+| Brick walls, tiers | #bf7259 | M_GOTHIC |
 | Copings, plinth, pinnacles, cross | #c8b393 | M_STONE |
 | Window, portal | #262a2e | M_GLASS |
 | Porch gable slopes | #5e3a30 | M_STONE |
-| Nave roof, the LoD2 roof skin | #829a8f | M_STONE |
+| Nave roof, the LoD2 roof skin | #9cc9b0 | M_STONE |
 
 No new material or draw call.
 
@@ -52,7 +52,7 @@ gable height and step count, the window's shape, whether the tower stands at the
 
 ## 7. Detail level and budget
 
-L3 for the front, L1 elsewhere; budget 1100 (`check_mesh_quality.gd`). Shot:
+L3 for the front, L1 elsewhere; budget 1200 (`check_mesh_quality.gd`). Shot:
 `--at=-735,-1622 --yaw=313 --pitch=-48 --size=50 --nohud --no-ghost`.
 
 ## 8. Parts table
@@ -77,3 +77,13 @@ The side lancets drew striped panes and an alternating amber/purple glow at nigh
 dim grey-blue night glow (about #aeb9c8, Fable's critique); the brick and the gable's panels are
 floodlit warm at night like the real church (`M_GOTHIC_LIT`, `M_STONE_LIT`, half codes in
 facade_kit.gd). Shader budget 502 of 505.
+
+## Update 2026-12-24: the bell tower, the chapel and the colours (the reel frame of Plac Zamkowy)
+
+From the 3D view through that frame's camera and its street photos: the brick is a warm salmon
+(#bf7259, was dark red #9a4b38), the gable's panels #e8cdbb, the copper bright verdigris (#9cc9b0,
+was #829a8f). Added: the white bell tower at the front's right-hand corner (u 33.2, v -2.6, half
+4.75 x 5.25 m, top 30.7 m, a flat tiled pyramid to 34.9 m, round-headed openings at 23.2-26.4 m),
+25 cm outside LoD2's own mass, whose skin painted it brick; the domed chapel at the far corner on
+Dziekania (u 27.4, v -48.2, radius 4.9 m, brick to 18.3 m, copper dome to 22.3 m); three rows of
+copper vents on the slope the square sees. Measured 1095 triangles, budget 1200.

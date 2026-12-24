@@ -15,6 +15,9 @@ extends "res://scripts/landmarks/shared.gd"
 ## a kind names what leads UP TO that point: tile (default), "z" zinc, "c" green copper, "f" felt, or
 ## "w" the wall of the lantern storey with a fourth value, its windows. Heights are absolute metres,
 ## as the laser model's, so the numbers can be read straight off the measured roofs.
+##
+## Plac Zamkowy's houses are drawn by the same functions from their own table, zamkowy_rows.gd.
+const ZK := preload("res://scripts/zamkowy_rows.gd")
 const RH_WHITE := Color("#efebe0")
 const RH_CREAM := Color("#e4d9c0")
 const RH_WALL := Color("#d9d0bd")  # fire walls and their copings
@@ -26,6 +29,7 @@ const RH_FELT := Color("#6d6c70")
 const RH_TILE := Color("#b4513a")
 const RH_DUST := Color("#b9ab98")
 const RH_OLD_TILE := Color("#96584a")
+const RH_FIRE := Color("#f2eee4")  # the whitewashed fire walls of Krakowskie Przedmieście
 const RH_SIDE := Color("#b3a894")  # a bare side wall, greyer than its coping
 const RH_PIPE := Color("#4b4a48")
 const RH_OAK := Color("#4a3428")
@@ -255,6 +259,18 @@ func _find_rynek_houses() -> void:
 		_add_site(key, zones)
 		sites[-1]["box"] = (sites[-1]["box"] as Rect2).grow(1.2)
 		sites[-1]["pick_rings"] = rings
+	for key: String in ZK.SITES:
+		var d: Dictionary = ZK.SITES[key]
+		var zones: Array = []
+		for z: Array in d["zones"]:
+			zones.append(_pts(z))
+		_add_site(key, zones)
+		sites[-1]["box"] = (sites[-1]["box"] as Rect2).grow(1.2)
+		var rings: Array[PackedVector2Array] = []
+		for h: Dictionary in d["rows"]:
+			rings.append(_rh_ring(h))
+		sites[-1]["pick_rings"] = rings
+		sites[-1]["replaces_photo_fronts"] = d.get("pf", [])
 
 
 func _rh_ring(h: Dictionary) -> PackedVector2Array:
@@ -263,15 +279,17 @@ func _rh_ring(h: Dictionary) -> PackedVector2Array:
 
 func _build_rynek_houses(site: Dictionary) -> void:
 	_no_roof = false
-	for h: Dictionary in RH_SIDES[site["key"]]:
+	var key: String = site["key"]
+	for h: Dictionary in RH_SIDES[key] if RH_SIDES.has(key) else ZK.SITES[key]["rows"]:
 		_rh_house(h)
 	_no_roof = false
 
 
 ## One house: the front, the yard side, the roof with all that stands on it, the open side of a corner.
-func _rh_house(h: Dictionary) -> void:
-	var q := _rh_ring(h)
+func _rh_house(row: Dictionary) -> void:
+	var q := _rh_ring(row)
 	_g = _ground_under(q)
+	var h := _rh_spaced(row)
 	_mode = M_STONE
 	_collide(q)
 	_rh_front(h, q)
@@ -282,7 +300,28 @@ func _rh_house(h: Dictionary) -> void:
 	_rh_yard(h, q)
 	_rh_frame(q)
 	for c: Array in h.get("chimneys", []):
-		_rh_chimney(q, c)
+		_rh_chimney(q, c, RH_FIRE if h.has("coping") else RH_WALL.lightened(0.1))
+
+
+## A row that gives only "floors" and "bays" gets its windows spaced evenly up to the eave.
+func _rh_spaced(row: Dictionary) -> Dictionary:
+	if not row.has("floors"):
+		return row
+	var h := row.duplicate()
+	var foot: float = row.get("base_top", _g + 4.1)
+	h["base_top"] = foot
+	var floors: int = row["floors"]
+	var step := (float(row["eave"]) - foot) / floors
+	var rows: Array = []
+	for k in floors:
+		rows.append([foot + step * k + step * 0.27, minf(step * 0.56, 2.0)])
+	h["rows"] = rows
+	var bays: int = row["bays"]
+	var x: Array = []
+	for k in bays:
+		x.append((k + 0.5) / bays)
+	h["x"] = x
+	return h
 
 
 # --- the house's own frame: s across the front (0 left, 1 right), v metres behind the front -------
@@ -370,7 +409,8 @@ func _rh_front(h: Dictionary, q: PackedVector2Array) -> void:
 	if h.has("band"):
 		kit_ledge(0.05, w - 0.05, float(h["band"][0]), float(h["band"][1]) - float(h["band"][0]), RH_WHITE, 0.16)
 	# The gutter board and the pipe between two houses.
-	kit_ledge(0.0, w, eave - 0.32, 0.32, trim.lerp(col, 0.25), 0.3)
+	var gap := 0.03 if h.has("coping") else 0.0  # at a skew neighbour its ends would lie in that wall
+	kit_ledge(gap, w - gap, eave - 0.32, 0.32, trim.lerp(col, 0.25), 0.3)
 	_kbox(w - 0.1, w + 0.02, 0.0, 0.14, g, eave - 0.32, RH_PIPE)
 	# The window rows, all kit windows.
 	var hw: float = h["hw"]
@@ -485,6 +525,10 @@ func _rh_dress(h: Dictionary, w: float, col: Color, trim: Color) -> void:
 		kit_ledge(0.0, w, eave + float(h["attic"]) - 0.02, 0.2, Color("#8f8c8c"), 0.2)
 		for k in 7:
 			_kquad(w * (k + 0.28) / 7.0, w * (k + 0.72) / 7.0, eave + 0.35, eave + float(h["attic"]) - 0.35, 0.05, Color("#b3b0b2"))
+	if h.has("raised"):
+		_rh_raised(h, w, eave, trim)
+	if h.has("awning"):
+		_rh_awning(w * float(h["awning"][0]), w * float(h["awning"][1]))
 	if h.has("stone_dormer"):
 		var y := eave + 0.15
 		_kbox(w * 0.52 - 1.0, w * 0.52 + 1.0, -1.6, 0.05, y - 0.2, y + 1.9, RH_CREAM)
@@ -492,6 +536,46 @@ func _rh_dress(h: Dictionary, w: float, col: Color, trim: Color) -> void:
 		kit_casement(w * 0.52, y + 0.3, 1.2, 0.42, RH_WHITE, RH_GLASS, Bars.TEE)
 		kit_pediment(w * 0.52, 1.2, y + 1.9, 0.9, RH_CREAM, RH_CREAM.darkened(0.12), 0.06)
 		kit_face(0.0)
+
+
+## An attic wall over a part of the front, with its own windows, and on some a strip of tiles under it.
+func _rh_raised(h: Dictionary, w: float, eave: float, trim: Color) -> void:
+	var r: Array = h["raised"]
+	var u0 := w * float(r[0])
+	var u1 := w * float(r[1])
+	var top: float = r[2]
+	var col := Color(r[5])
+	_kbox(u0, u1, -0.7, 0.02, eave - 0.1, top, col)
+	kit_ledge(u0, u1, top, 0.18, trim, 0.1)
+	var n: int = r[3]
+	kit_face(0.02)
+	for k in n:
+		kit_casement(lerpf(u0, u1, (k + 0.5) / n), eave + 0.85, minf(top - eave - 1.15, 1.5), 0.5, RH_WHITE, RH_GLASS, Bars.TEE, true, trim)
+	kit_face(0.0)
+	if r[4]:
+		var a := _w(0.0, 0.6)
+		var b := _w(w, 0.6)
+		var c := _w(w, -0.02)
+		var d := _w(0.0, -0.02)
+		_rh_plane(Vector3(a.x, eave - 0.05, a.y), Vector3(b.x, eave - 0.05, b.y), Vector3(c.x, eave + 0.7, c.y), Vector3(d.x, eave + 0.7, d.y), _rh_tile(h))
+
+
+## A café's sheet awning, falling 1.9 m out over the pavement, with a hanging edge.
+func _rh_awning(u0: float, u1: float) -> void:
+	var y := _g + 3.7
+	var col := Color("#7f918a")
+	var a := _w(u0, 1.9)
+	var b := _w(u1, 1.9)
+	var c := _w(u1, 0.06)
+	var d := _w(u0, 0.06)
+	var out := Vector3(_b.x, 0.0, _b.y)
+	var pa := Vector3(a.x, y - 1.0, a.y)
+	var pb := Vector3(b.x, y - 1.0, b.y)
+	_rh_plane(pa, pb, Vector3(c.x, y, c.y), Vector3(d.x, y, d.y), col)
+	var drop := Vector3(0.0, -0.32, 0.0)
+	_quad(pa + drop, pb + drop, pb, pa, out, col.lightened(0.18))
+	for u: float in [u0 + 0.05, u1 - 0.05]:
+		_kbox(u - 0.04, u + 0.04, 1.78, 1.86, _g, y - 1.0, RH_PIPE)
 
 
 ## A small lozenge on the front, for painted patterns: two triangles.
@@ -602,9 +686,20 @@ func _rh_roof(h: Dictionary, q: PackedVector2Array) -> void:
 			var lip := (y1 - y0) / maxf(v1 - v0, 0.01)
 			v0 -= 0.3
 			y0 -= 0.3 * lip
-		_rh_plane(_rh_p(q, 0.0, v0, y0), _rh_p(q, 1.0, v0, y0), _rh_p(q, 1.0, v1, y1), _rh_p(q, 0.0, v1, y1), cloth[kind])
-	for s: float in [0.0, 1.0]:
-		_rh_party(q, roof, s, h.has("flat"), wall)
+		var s0 := 1.0
+		var s1 := 1.0
+		if h.has("end"):  # hipped at the right-hand street: the ridge stops short of it
+			var short := 1.0 - float(h["end"]["run"]) / w
+			var past := 1.0 + 0.38 / w
+			s0 = past if i == 1 else short
+			s1 = short if i == 1 else past
+		_rh_plane(_rh_p(q, 0.0, v0, y0), _rh_p(q, s0, v0, y0), _rh_p(q, s1, v1, y1), _rh_p(q, 0.0, v1, y1), cloth[kind])
+	if h.has("end"):
+		_rh_hip_end(h, q, tile)
+		_rh_frame(q)
+	for s: float in [0.0] if h.has("end") else [0.0, 1.0]:
+		_rh_party(q, roof, s, h.has("flat"), wall, _g - 0.6 if h.has("foot") else 12.0,
+				_rh_plaster(h["col"]) if h.has("foot") else (RH_FIRE if h.has("coping") else RH_SIDE), h.get("coping", 0.32))
 	_rh_frame(q)
 	for d: Array in h.get("dormers", []):
 		var v: float = d[1]
@@ -616,12 +711,42 @@ func _rh_roof(h: Dictionary, q: PackedVector2Array) -> void:
 		_rh_dormer(_rh_at(q, float(d[0]), float(d[1])), -_b, at.x, minf(w * 0.24, 1.35), 1.6, -at.y, sheet)
 	for l: Array in h.get("lights", []):
 		_rh_skylight(q, roof, float(l[0]), float(l[1]), float(l[2]) / w, float(l[3]))
-	if h.has("flat"):
+	for d: Array in h.get("shed", []):
+		_rh_shed(q, roof, float(d[0]), float(d[1]), float(d[2]))
+	if h.has("flat") and h.get("plant", true):
 		_rh_flat_plant(q, w)
 	if h.has("fire"):
 		_rh_fire_wall(q, h["fire"])
 	if h.has("cabin"):
-		_rh_cabin(q, h["cabin"], wall, tile)
+		_rh_cabin(q, h["cabin"], wall, tile, 22.5)
+
+
+## The slope over a gable roof's right-hand end and the street wall under it.
+func _rh_hip_end(h: Dictionary, q: PackedVector2Array, tile: Color) -> void:
+	var roof: Array = h["roof"]
+	var depth := _rh_depth(q)
+	var w := _rh_frame(q)
+	var past := 1.0 + 0.38 / w
+	var low: float = roof[0][1]
+	var back: float = roof[2][1]
+	var f0 := (float(roof[1][1]) - low) / float(roof[1][0]) * 0.38
+	var f1 := (float(roof[1][1]) - back) / (float(roof[2][0]) - float(roof[1][0])) * 0.38
+	var tip := _rh_p(q, 1.0 - float(h["end"]["run"]) / w, float(roof[1][0]), float(roof[1][1]))
+	_rh_plane(_rh_p(q, past, -0.38, low - f0), _rh_p(q, past, depth + 0.38, back - f1), tip, _rh_p(q, past, -0.38, low - f0), tile)
+	_rh_street_wall(h, q[1], q[2], minf(low, back), int(h["end"]["bays"]), {})
+
+
+## A white dormer with a flat lid: its box runs back into the slope.
+func _rh_shed(q: PackedVector2Array, roof: Array, s: float, v: float, wide: float) -> void:
+	var w := _rh_frame(q)
+	var at := _rh_height(roof, v)
+	var tall := 1.5
+	var long := tall / maxf(at.y, 0.3)
+	_kbox(s * w - wide * 0.5, s * w + wide * 0.5, -v - long, -v, at.x - 0.15, at.x + tall, RH_WHITE)
+	kit_ledge(s * w - wide * 0.5, s * w + wide * 0.5, at.x + tall, 0.08, RH_WHITE.darkened(0.08), -v + 0.12)
+	kit_face(-v)
+	kit_casement(s * w, at.x + 0.35, tall - 0.6, wide * 0.5 - 0.25, RH_WHITE, RH_GLASS, Bars.TEE)
+	kit_face(0.0)
 
 
 ## The set-back lantern storey's wall across the roof at v, from y0 to y1: up faces the square, down
@@ -644,7 +769,8 @@ func _rh_lantern(q: PackedVector2Array, v: float, y0: float, y1: float, wall: Co
 
 ## A side wall between two houses: the wall itself up to the roof line, and the plastered fire
 ## coping that stands over the tiles.
-func _rh_party(q: PackedVector2Array, roof: Array, s: float, flat: bool, wall := Color(0, 0, 0, 0)) -> void:
+func _rh_party(q: PackedVector2Array, roof: Array, s: float, flat: bool, wall := Color(0, 0, 0, 0),
+		foot := 12.0, bare := RH_SIDE, rim_up := 0.32, proud := 0.0) -> void:
 	var lantern := Vector3(INF, -INF, INF)  # the storey's front and back wall, its lowest foot
 	for i in range(1, roof.size()):
 		if roof[i].size() > 2 and str(roof[i][2]) == "w":
@@ -655,7 +781,6 @@ func _rh_party(q: PackedVector2Array, roof: Array, s: float, flat: bool, wall :=
 	var out := Vector3(side.x, 0.0, side.y)
 	var keep := _mode
 	_mode = M_STONE
-	var foot := 12.0
 	var thick := 0.3 / q[0].distance_to(q[1])
 	var s1 := s + (thick if s < 0.5 else -thick)
 	for i in range(1, roof.size()):
@@ -665,14 +790,18 @@ func _rh_party(q: PackedVector2Array, roof: Array, s: float, flat: bool, wall :=
 			continue
 		var y0: float = roof[i - 1][1]
 		var y1: float = roof[i][1]
-		var up := 0.55 if flat else 0.32
+		if i == 1:
+			v0 -= proud  # the coping's ends stand proud of the front and the yard wall beside them
+		if i == roof.size() - 1:
+			v1 += proud
+		var up := 0.55 if flat else rim_up
 		var a := _rh_p(q, s, v0, y0 + up)
 		var b := _rh_p(q, s, v1, y1 + up)
-		_quad(_rh_p(q, s, v0, foot), _rh_p(q, s, v1, foot), b, a, out, RH_SIDE)
+		_quad(_rh_p(q, s, v0, foot), _rh_p(q, s, v1, foot), b, a, out, bare)
 		if wall.a > 0.0 and v0 >= lantern.x - 0.01 and v1 <= lantern.y + 0.01:
 			# Beside the lantern storey: its own plaster, 3 cm proud of the bare wall.
-			var proud := out * 0.03
-			_quad(_rh_p(q, s, v0, lantern.z) + proud, _rh_p(q, s, v1, lantern.z) + proud, b + proud, a + proud, out, wall)
+			var step := out * 0.03
+			_quad(_rh_p(q, s, v0, lantern.z) + step, _rh_p(q, s, v1, lantern.z) + step, b + step, a + step, out, wall)
 		var c := _rh_p(q, s1, v1, y1 + up)
 		var d := _rh_p(q, s1, v0, y0 + up)
 		var n := (b - a).cross(d - a).normalized()
@@ -783,13 +912,13 @@ func _rh_fire_wall(q: PackedVector2Array, f: Array) -> void:
 	_rh_frame(q)
 
 
-func _rh_chimney(q: PackedVector2Array, c: Array) -> void:
+func _rh_chimney(q: PackedVector2Array, c: Array, plaster: Color) -> void:
 	var at := _local(_rh_at(q, float(c[0]), float(c[1])))
 	var wide: float = c[3]
 	var top: float = c[2]
 	var hu := 0.34
 	var hv := wide
-	_kbox(at.x - hu, at.x + hu, at.y - hv, at.y + hv, top - 5.5, top - 0.2, RH_WALL.lightened(0.1))
+	_kbox(at.x - hu, at.x + hu, at.y - hv, at.y + hv, top - 5.5, top - 0.2, plaster)
 	_kbox(at.x - hu - 0.07, at.x + hu + 0.07, at.y - hv - 0.07, at.y + hv + 0.07, top - 0.2, top, RH_WALL.darkened(0.14))
 	for k in 2:
 		var v := at.y + (float(k) - 0.5) * hv
@@ -810,14 +939,14 @@ func _rh_flat_plant(q: PackedVector2Array, w: float) -> void:
 
 
 ## No. 27's lantern takes only a part of the roof's width: [s0, s1, v0, v1, eaves, ridge].
-func _rh_cabin(q: PackedVector2Array, c: Array, wall: Color, tile: Color) -> void:
+func _rh_cabin(q: PackedVector2Array, c: Array, wall: Color, tile: Color, foot: float) -> void:
 	var s0: float = c[0]
 	var s1: float = c[1]
 	var v0: float = c[2]
 	var v1: float = c[3]
 	var mid := (v0 + v1) * 0.5
 	var ring := PackedVector2Array([_rh_at(q, s0, v0), _rh_at(q, s1, v0), _rh_at(q, s1, v1), _rh_at(q, s0, v1)])
-	_prism(ring, 22.5, float(c[4]), wall, Color(0, 0, 0, 0), M_STONE)
+	_prism(ring, foot, float(c[4]), wall, Color(0, 0, 0, 0), M_STONE)
 	for s: float in [s0, s1]:
 		var side := (q[1] - q[0]).normalized() * (1.0 if s == s1 else -1.0)
 		var none := Vector2(-1.0, -1.0)
@@ -838,7 +967,6 @@ func _rh_corner(h: Dictionary, q: PackedVector2Array) -> void:
 	var so := 0.0 if left else 1.0
 	var si := 1.0 - so
 	var tile := _rh_tile(h)
-	var col := _rh_plaster(h.get("side_col", h["col"]))
 	var low: float = hip["out"]
 	var high: float = hip["in"]
 	var va: float = hip["a"]
@@ -864,32 +992,8 @@ func _rh_corner(h: Dictionary, q: PackedVector2Array) -> void:
 		section.remove_at(0)
 	if vb > depth - 0.5:
 		section[-1] = [depth, high]
-	_rh_party(q, section, si, false)
-	# The street side: its own wall, windows and base.
-	var a := q[3] if left else q[1]
-	var b := q[0] if left else q[2]
-	var length := kit_front(a, b)
-	kit_night("flats_warm")
-	var trim := Color(h["trim"])
-	var frame := Color(h.get("frame", "#f0ece2"))
-	_wall(a, b, _g - 0.6, low, _b, col)
-	_kquad(0.0, length, _g - 0.3, 7.2, 0.03, _rh_plaster(h["base"]))
-	kit_ledge(0.0, length, low - 0.32, 0.32, trim.lerp(col, 0.25), 0.3)
-	kit_ledge(0.0, length, 7.4, 0.18, trim.lerp(col, 0.3), 0.12)
-	var bays: int = hip["bays"]
-	for r: Array in h["rows"]:
-		if float(r[0]) + float(r[1]) > low - 0.3:
-			continue
-		for k in bays:
-			kit_tenement_window(length * (k + 0.5) / bays, float(r[0]), float(r[1]), h["hw"], frame, trim, Head.NONE, RH_GLASS, Bars.CROSS)
-	kit_face(0.03)
-	for k in bays:
-		var kind := "a" if k % 2 == 1 else "s"
-		if hip.get("cellar", false) and k != 2:
-			_rh_low_arch(length * (k + 0.5) / bays)
-			continue
-		_rh_opening([kind, (k + 0.5) / bays, 0.7, 1.6], length, trim, frame)
-	kit_face(0.0)
+	_rh_party(q, section, si, false, Color(0, 0, 0, 0), 12.0, RH_SIDE, 0.32, hip.get("proud", 0.0))
+	_rh_street_wall(h, q[3] if left else q[1], q[0] if left else q[2], low, int(hip["bays"]), hip)
 	# Dormers up the street slope, two rows on the long ones.
 	var out := _b
 	var pitch := (high - low) / w
@@ -904,6 +1008,46 @@ func _rh_corner(h: Dictionary, q: PackedVector2Array) -> void:
 		for s: float in h["front_dormers"]:
 			var v := 2.6
 			_rh_dormer(_rh_at(q, s, v), _b, low + (high - low) * v / va, 1.2, 1.4, (high - low) / va, Color("#7d8588"))
+	if h.has("cabin"):
+		_rh_cabin(q, h["cabin"], Color(h.get("cabin_col", "#ece6d8")), tile, float(h.get("cabin_foot", 22.5)))
+
+
+## A corner house's wall on the side street, from `a` to `b`: its own windows, base and openings.
+func _rh_street_wall(h: Dictionary, a: Vector2, b: Vector2, low: float, bays: int, hip: Dictionary) -> void:
+	var length := kit_front(a, b)
+	kit_night("flats_warm")
+	var col := _rh_plaster(h.get("side_col", h["col"]))
+	var trim := Color(h["trim"])
+	var frame := Color(h.get("frame", "#f0ece2"))
+	var base_top: float = h.get("base_top", 7.2)
+	_wall(a, b, _g - 0.6, low, _b, col)
+	_kquad(0.0, length, _g - 0.3, base_top, 0.03, _rh_plaster(h["base"]))
+	kit_ledge(0.0, length, low - 0.32, 0.32, trim.lerp(col, 0.25), 0.3)
+	kit_ledge(0.0, length, base_top + 0.2, 0.18, trim.lerp(col, 0.3), 0.12)
+	var open := length - float(hip.get("blank", 0.0))  # a buttress by the square has no windows
+	for r: Array in h["rows"]:
+		if float(r[0]) + float(r[1]) > low - 0.3:
+			continue
+		for k in bays:
+			kit_tenement_window(open * (k + 0.5) / bays, float(r[0]), float(r[1]), h["hw"], frame, trim, Head.NONE, RH_GLASS, Bars.CROSS)
+	kit_face(0.03)
+	for k in bays:
+		var kind := "a" if k % 2 == 1 else "s"
+		if hip.get("cellar", false) and k != 2:
+			_rh_low_arch(open * (k + 0.5) / bays)
+			continue
+		_rh_opening([kind, (k + 0.5) / bays, 0.7, 1.6], open, trim, frame)
+	kit_face(0.0)
+	var out := 0.45 * (hip.get("steps", []) as Array).size()
+	for y: float in hip.get("steps", []):
+		# The buttress steps back under strips of tiles.
+		_kbox(open, length, 0.0, out, _g - 0.3, y, _rh_plaster(h["col"]))
+		var p0 := _w(open - 0.1, out + 0.12)
+		var p1 := _w(length + 0.1, out + 0.12)
+		var p2 := _w(length + 0.1, out - 0.45)
+		var p3 := _w(open - 0.1, out - 0.45)
+		_rh_plane(Vector3(p0.x, y - 0.1, p0.y), Vector3(p1.x, y - 0.1, p1.y), Vector3(p2.x, y + 0.85, p2.y), Vector3(p3.x, y + 0.85, p3.y), _rh_tile(h))
+		out -= 0.45
 
 
 ## A wide low arched window of a wine cellar's ground floor (no. 15 on Świętojańska).
@@ -925,6 +1069,8 @@ func _rh_gable_wall(h: Dictionary, q: PackedVector2Array, low: float, high: floa
 	var ui := w if left else 0.0
 	var uo := 0.0 if left else w
 	_ktri(uo, low, ui, low, ui, high, 0.0, col)
+	if h["hip"].get("plain_front", false):
+		return  # an attic wall stands before it (`_rh_raised`)
 	kit_ledge(0.0, w, low - 0.1, 0.2, _rh_tile(h), 0.25)
 	# The coping up the slope.
 	var a := _w(uo, 0.0)
@@ -946,8 +1092,9 @@ func _rh_yard(h: Dictionary, q: PackedVector2Array) -> void:
 		var left: bool = h["hip"]["side"] == "l"
 		_ktri(w if left else 0.0, top, 0.0 if left else w, top, 0.0 if left else w, float(h["hip"]["in"]), 0.0, col)
 	_wall(q[2], q[3], _g - 0.6, top, _b, col)
-	kit_ledge(0.0, w, top - 0.3, 0.3, col.lightened(0.12), 0.25)
-	var bays := 2 if w < 6.6 else 3
+	var gap := 0.03 if h.has("coping") else 0.0  # as on the front
+	kit_ledge(gap, w - gap, top - 0.3, 0.3, col.lightened(0.12), 0.25)
+	var bays: int = h.get("yard_bays", 2 if w < 6.6 else 3)
 	var rows: Array[float] = []
 	var y := top - 2.6
 	while y > _g + 1.0:

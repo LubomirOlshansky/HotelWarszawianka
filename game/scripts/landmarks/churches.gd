@@ -8544,21 +8544,23 @@ func _dpl_back(g: float, foot: float) -> void:
 const ARCH := Vector2(-741.3, -1633.0)
 const ARCH_AXIS := Vector2(0.685, 0.729)
 const ARCH_MID := 13.8
-const ARCH_BRICK := Color("#9a4b38")
+const ARCH_BRICK := Color("#bf7259")   # the 3D view and street photos: warm salmon brick, not dark red (2026-12-24)
 const ARCH_TRIM := Color("#c8b393")
 const ARCH_ROOF := Color("#5e3a30")
 const ARCH_GLASS := Color("#262a2e")
 const ARCH_GOLD := Color("#c9a24a")
 const ARCH_COPPER := Color("#6f9a8a")   # photo 3: the ridge lantern's weathered copper
 const CATH_SPLAY := Color("#e8e1d2")    # the window splays (photo 1: white plaster)
-const CATH_PANEL := Color("#e3dccf")    # the gable's cream panels
+const CATH_PANEL := Color("#e8cdbb")    # the gable's cream panels
 ## The nave roof (F, 2026-11-09, photos E06-E08): the LoD2 mass is a flat slab to about 18.5 m over
 ## the ground; a steep copper gable stands on it, eaves 0.7 m under the slab's top so the slab is
 ## hidden inside, ridge along the nave's axis (u 14.2, half width 14.2 m, from the front gable
 ## back to the tower at v -46).
 ## The roof is sheet copper gone green, not tile (2026-11-14: photo 3 shows the seamed copper sheets
 ## round the ridge turret, the orthophoto the whole roof grey-green; it was red-brown tile #85402f).
-const CATH_COPPER_ROOF := Color("#829a8f")
+const CATH_COPPER_ROOF := Color("#9cc9b0")  # bright verdigris (2026-12-24, the 3D view; it was a dull grey-green)
+const CATH_TOWER := Color("#ece7db")
+const CATH_TOWER_TILE := Color("#c8664a")
 const CATH_EAVE := 17.8
 const CATH_RISE := 11.2
 const CATH_NAVE_U := 14.2
@@ -8647,6 +8649,48 @@ func _build_archikatedra(_site: Dictionary) -> void:
 	_frustum(_circle(tc, 1.25, 8), ridge + 4.2, _circle(tc, 0.12, 8), ridge + 7.2, ARCH_COPPER, ARCH_COPPER)
 	_lbox_at(tc, 0.07, ridge + 7.2, ridge + 9.0, ARCH_GOLD)
 	_collide(_rect(m, 1.0, 4.4, 1.4))
+	_cath_bell_tower(g)
+	_cath_chapel(g)
+	# Three rows of small copper vents down the long slope the square sees.
+	_mode = M_STONE
+	for row in 3:
+		for k in 6:
+			var u := CATH_NAVE_U + 4.0 + row * 3.4
+			var y := g + CATH_EAVE + CATH_RISE * (1.0 - (u - CATH_NAVE_U) / 14.2)
+			_lbox(u, -7.0 - k * 6.2 - row * 1.6, 0.14, 0.2, maxf(y, 0.0) - 0.4, y + 0.7, ARCH_COPPER.darkened(0.1), M_STONE)
+
+
+## The bell tower at the front's right-hand corner (2026-12-24): white plaster with round-headed
+## openings under a flat tiled pyramid. LoD2 has its mass and roof, which the skin painted brick
+## and copper, so this one stands 25 cm round it. Its corner points, tops: the laser model's.
+func _cath_bell_tower(g: float) -> void:
+	var u := 33.2
+	var v := -2.6
+	var hu := 4.75
+	var hv := 5.25
+	var top := 30.7
+	var tower := _rect(u, v, hu, hv)
+	_prism(tower, g - 0.6, top, CATH_TOWER, CATH_TOWER, M_STONE_LIT, M_STONE)
+	for y: float in [18.4, top - 0.45]:
+		_lbox(u, v, hu + 0.16, hv + 0.16, y, y + 0.35, CATH_SPLAY, M_STONE_LIT, CATH_SPLAY)
+	for side: Array in [[_w(u, v + hv), _a, _b], [_w(u + hu, v), _b, _a], [_w(u - hu, v), _b, -_a], [_w(u, v - hv), _a, -_b]]:
+		_arch_panel(side[0], side[1], side[2], 1.15, 23.2, 26.4, CATH_SPLAY.darkened(0.12), 0.04, M_STONE_LIT)
+		_arch_panel(side[0], side[1], side[2], 0.85, 23.5, 26.4, ARCH_GLASS, 0.08, M_STONE)
+	_mode = 0.3  # below 1: the shader's tile courses
+	_frustum(_rect(u, v, hu + 0.45, hv + 0.45), top, _rect(u, v, 0.05, 0.05), top + 4.2, CATH_TOWER_TILE, CATH_TOWER_TILE)
+	_mode = M_STONE
+
+
+## The domed chapel at the nave's far corner on Dziekania's side: a brick drum, a low copper dome.
+func _cath_chapel(g: float) -> void:
+	var c := _w(27.4, -48.2)
+	_prism(_circle(c, 4.9, 12), g - 0.6, 18.3, ARCH_BRICK, ARCH_BRICK, M_GOTHIC_LIT, M_STONE)
+	var none := Color(0, 0, 0, 0)
+	_mode = M_STONE
+	var ring := [[5.15, 18.3], [4.6, 19.9], [3.4, 21.2], [1.8, 22.0], [0.2, 22.3]]
+	for i in range(1, ring.size()):
+		_frustum(_circle(c, ring[i - 1][0], 12), ring[i - 1][1], _circle(c, ring[i][0], 12), ring[i][1], CATH_COPPER_ROOF, CATH_COPPER_ROOF if i == ring.size() - 1 else none)
+	_arch_panel(c + _a * 4.75, _b, _a, 0.8, 13.6, 16.0, ARCH_GLASS, 0.08, M_STONE)
 
 
 # --- Krakowskie Przedmieście from photos (2026-11-02; first pass K1-K5 2026-11-01) -------------
