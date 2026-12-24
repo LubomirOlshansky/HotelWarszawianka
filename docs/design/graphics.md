@@ -433,6 +433,23 @@ Low and Medium keep their current meaning, so nobody's saved choice changes look
 gets the per-pixel pack because its coarser image cuts the fill to between a quarter (×1 → ×2)
 and under half (×2 → ×3).
 
+### 4.2b How Auto learns this phone (2026-12-24, quality_keep.gd)
+
+The table (`tiers.gd` `for_device`) is only the start. Auto then moves at most one level a session:
+
+| When | What Auto does |
+| --- | --- |
+| under 20 fps for 16 of 20 s of driving (26 fps when severely hot) | one level down now |
+| a quarter of 3 cool minutes under 45 fps (Medium: under 33 fps, because Low is capped at 30) | one level down from the next launch or return |
+| 3 calm sessions after a step down (1 on a new build) | one level back up |
+| 3 smooth sessions in a row at the phone's own level (80 % of the time over 55 fps, no heavy flight) | the next launch tries **one level above** it, Ultra at most |
+| at that level: 45 s of 3 minutes under 51 fps (Medium: 36), or a quarter of 30 s of flight under 45 fps | back down now, no new try on this build |
+| the phone's own level changed in the table | all steps forgotten |
+
+GPUs with the lite shaders (Adreno 5xx and 6xx) never go above their level, and phones with under
+5 GiB (iPhone or Android) never try Ultra. A session at the level above that dies in the foreground, at any
+time, ends the try for this build. Max stays the player's own choice.
+
 ### 4.3 The governor (G1)
 
 It runs every 0.5 s, the overlay's cadence, always on and cheap. It reads:
@@ -446,13 +463,13 @@ It runs every 0.5 s, the overlay's cadence, always on and cheap. It reads:
    per-object extras step down (roof clutter by visibility range, FX count halved, traffic
    back to 100 %), and per-pixel items stay. Visibility ranges hide things whole, so
    nothing flickers or oscillates.
-2. **The frame rule.** If more than 5 % of frames are late for 3 s, drop one level:
+2. **The frame rule.** If more than 8 % of refreshes are missed for 3 s (5 % before 2026-12-24), drop one level:
    - CPU extras if CPU busy is over 12.5 ms: traffic and people density, FX simulation,
      spray;
    - otherwise GPU extras, in order: cones, FX count, dusk glow, reflection steps,
      small-caster shadows (the last only at a view change).
 
-   Raise one level after 30 s with under 0.5 % late, and not in a wide view. At most one
+   Raise one level after 30 s with under 2 % missed (0.5 % before 2026-12-24), and not in a wide view. At most one
    change every 10 s. Counts fade over a second; nothing pops.
 3. **Never touched:** the pixel size, the shadow map's size (reallocating it hitches), the
    landmarks, the ghost, the river, the night lights.
