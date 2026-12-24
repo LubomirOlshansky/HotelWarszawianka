@@ -25,7 +25,7 @@ extends "res://scripts/activity.gd"
 ##
 ## Flags (dev_flags.gd): --closed-race=go (straight to the grid) or =bot (the same, the player's car
 ## driven by a driver like the rivals', the result read and left), with `:rivals:N`, `:course:ID` and `:look:0` (no street level), `:above` (seen from above);
-## --closed-race=spot (the car stands in the circle; `spot:card` with the offer up); --closed-race=0 (none).
+## --closed-race=go:walk:STEP[,FROM,TO] (the street critic's pictures, race_walk.gd), --closed-race=spot (the car stands in the circle; `spot:card` with the offer up); --closed-race=0 (none).
 
 const Lang := preload("res://scripts/lang.gd")
 const Models := preload("res://scripts/models.gd")
@@ -43,6 +43,7 @@ const Session := preload("res://scripts/closed_race_session.gd")
 const MapMarkers := preload("res://scripts/map_markers.gd")
 const MapIcons := preload("res://scripts/map_icons.gd")
 const QuestLines := preload("res://scripts/quest_lines.gd")
+const RaceWalk := preload("res://scripts/race_walk.gd")
 
 const WORDS := "closed_race"
 ## The courses by the DEV page's number, from 1 (`--closed-race=go:course:ID` by name).
@@ -131,6 +132,9 @@ var _fcam: RefCounted
 var _lend_view: Callable
 ## The ground's material, for the paint on the road.
 var _ground_mat: Material
+var _out_dir := ""
+## The street critic's walk (race_walk.gd), while it takes its pictures.
+var _walk: RaceWalk
 var _flag := ""
 var _place_car: Callable
 var _scene: CourseScene
@@ -180,6 +184,7 @@ var _lent := false
 
 func install(ctx: GameCtx) -> bool:
 	_flag = ctx.flags.closed_race_flag
+	_out_dir = ctx.flags.out_dir
 	if ctx.traffic == null or ctx.graph == null or _flag == "0":
 		return false
 	super(ctx)
@@ -510,6 +515,8 @@ func _tick(dt: float) -> void:
 ## car turned round is looked after as it stands. On the pavement of a stretch without a rail it looks along the
 ## street whatever the car does: behind a car that turns off a wall stands the lens, in the wall.
 func _look() -> float:
+	if _walk != null:
+		return _walk.look
 	var at := Vector2(car.global_position.x, car.global_position.z)
 	var free := _look_free(at)
 	var most := lerpf(180.0, PAVEMENT_MOST, smoothstep(PAVEMENT.x, PAVEMENT.y, course.from_loop(at)))
@@ -605,6 +612,8 @@ func _run_tick(dt: float) -> void:
 					return
 				_go_to(Stage.SET)
 		Stage.SET:
+			if _start_walk():
+				return
 			session.plan_tick(true)
 			if _stage_t >= HOLD:
 				_veil_on(0.0)
@@ -621,6 +630,19 @@ func _run_tick(dt: float) -> void:
 			session.advance(race_t)
 			if _stage_t >= ROLL:
 				_result(false)
+
+
+## --closed-race=go:walk:STEP: no race, the street's pictures instead.
+func _start_walk() -> bool:
+	var parts := _flag.split(":")
+	if _walk == null and "walk" in parts:
+		_drop_field()
+		_veil.visible = false
+		hud.visible = false
+		_walk = RaceWalk.new()
+		add_child(_walk)
+		_walk.start(course, parts[parts.find("walk") + 1], _put_car, _out_dir)
+	return _walk != null
 
 
 ## The streets shut, the town's cars put down anew on what is open, the field on the grid. False:
