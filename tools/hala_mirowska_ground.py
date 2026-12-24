@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""The parked cars round Plac Mirowski, as the real street has them (F, 2026-12-22: Hala Mirowska as a
+"""The parked cars and missing trees round Plac Mirowski, as the real street has them (F, 2026-12-22: Hala Mirowska as a
 reel place; docs/landmarks/specs/mirowska.md).
 
     python3 -I tools/hala_mirowska_ground.py [game/map/centrum.json] [--dry]   (rewrites the map in place)
@@ -11,7 +11,8 @@ and fill the car parks east of Hala Gwardii and between the tall blocks. The bak
 
 What this does on the finished map data: CARS stand in the empty places of the rows that were already there
 (same line, same heading), about one place in thirteen stays empty. CARS_KEY keeps them, so a second run
-takes out its own first. Standard library only, deterministic. Then run bake_sectors.py and bake_city.gd.
+takes out its own first. TREES (kept in TREES_KEY the same way) are the clump by the pavilion at the avenue
+and the crowns that close the park's edge behind the market stalls. Standard library only, deterministic. Then run bake_sectors.py and bake_city.gd.
 """
 import json
 import math
@@ -23,7 +24,8 @@ MAP = os.path.join(ROOT, "game", "map", "centrum.json")
 STAMP = "hala_mirowska_ground"
 VERSION = 1
 CARS_KEY = "hala_mirowska_cars"
-PLACE = (-1884.0, -1384.0, -650.0, -500.0)   # x0, x1, z0, z1 of the view's streets
+TREES_KEY = "hala_mirowska_trees"
+PLACE = (-1894.0, -1384.0, -650.0, -500.0)   # x0, x1, z0, z1 of the view's streets
 
 # (x, z, yaw)
 CARS = [
@@ -59,6 +61,26 @@ CARS = [
     (-1648.16, -619.56, 0.25), (-1650.54, -618.76, 0.25), (-1652.89, -617.86, 0.25), (-1655.27, -617.06, 0.25), (-1657.65, -616.26, 0.25),
     (-1662.38, -614.57, 0.25), (-1664.73, -613.67, 0.25), (-1667.1, -612.87, 0.25), (-1669.51, -612.17, 0.25), (-1671.93, -611.57, 0.25),
     (-1674.36, -610.96, 0.25), (-1679.21, -609.75, 0.25),
+]
+
+# [x, z, height, crown radius, crown's foot, kind], as in trees3d
+TREES = [
+    [-1873.32, -605.26, 11, 3.6, 3.6, 0],
+    [-1882.91, -602.05, 12.5, 4, 4.1, 0],
+    [-1868.35, -597.43, 10.5, 3.5, 3.5, 0],
+    [-1890.04, -598.55, 12, 4, 4.0, 0],
+    [-1892.71, -586.8, 9.5, 3.2, 3.1, 0],
+    [-1889.71, -578.93, 10, 3.4, 3.3, 0],
+    [-1881.27, -571.05, 12, 4, 4.0, 0],
+    [-1878.04, -567.09, 11, 3.7, 3.6, 0],
+    [-1598.12, -542.32, 15, 4.6, 5.0, 0],
+    [-1609.26, -538.0, 13, 4.2, 4.3, 0],
+    [-1621.28, -535.39, 16, 5, 5.3, 0],
+    [-1633.86, -531.61, 14, 4.5, 4.6, 0],
+    [-1649.86, -528.78, 15, 4.8, 5.0, 0],
+    [-1663.92, -525.08, 13, 4.2, 4.3, 0],
+    [-1677.98, -521.39, 14, 4.5, 4.6, 0],
+    [-1579.18, -544.97, 12, 4, 4.0, 0],
 ]
 
 
@@ -99,8 +121,22 @@ def apply(out):
     rows = car_rows()
     out["parked"] = [v for r in parked[:at] + rows + parked[at:] for v in r]
     out[CARS_KEY] = [[r[0], r[1]] for r in rows]
+    trees, crowns = _rows(out["trees3d"], 6), out["trees3d_crown"]
+    if len(trees) != len(crowns):
+        raise ValueError("hala_mirowska_ground: trees3d and trees3d_crown are out of step")
+    gone = {_key(r) for r in out.get(TREES_KEY, [])}
+    kept = [(t, c) for t, c in zip(trees, crowns) if _key(t) not in gone]
+    # deska_ground takes its own trees out and puts them back last: ours go before those (see florian_ground.py).
+    last = {_key(r) for r in out.get("deska_trees", [])}
+    at = len(kept)
+    while at and _key(kept[at - 1][0]) in last:
+        at -= 1
+    kept[at:at] = [(t, 100) for t in TREES]
+    out["trees3d"] = [v for t, _ in kept for v in t]
+    out["trees3d_crown"] = [c for _, c in kept]
+    out[TREES_KEY] = [[t[0], t[1]] for t in TREES]
     out[STAMP] = VERSION
-    return f"hala_mirowska_ground: {len(rows)} parked cars"
+    return f"hala_mirowska_ground: {len(rows)} parked cars, {len(TREES)} trees"
 
 
 def check(out):
@@ -114,7 +150,12 @@ def check(out):
     mine = {_key(r) for r in out.get(CARS_KEY, [])}
     if len(mine) != len(CARS) or not mine <= {_key(r) for r in parked}:
         return "a parked car is missing"
-    trees = [(t[0], t[1]) for t in _rows(out.get("trees3d", []), 6) if _here(t[0], t[1])]
+    if len(out.get("trees3d_crown", [])) * 6 != len(out.get("trees3d", [])):
+        return "trees3d and trees3d_crown are out of step"
+    rows = _rows(out.get("trees3d", []), 6)
+    if not {_key(t) for t in TREES} <= {_key(t) for t in rows}:
+        return "a tree is missing"
+    trees = [(t[0], t[1]) for t in rows if _here(t[0], t[1])]
     for i, a in enumerate(parked):
         for b in parked[i + 1:]:
             if (_key(a) in mine or _key(b) in mine) and _boxes_meet(a[:3], b[:3]):

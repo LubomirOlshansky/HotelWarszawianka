@@ -183,6 +183,7 @@ SITE_AREAS = [
     (-1436.3, -498.4, -1434.3, -496.4),  # graniczna_4 (landmarks/mirowska.gd)
     (-1906.8, -646.2, -1904.8, -644.2),  # jpii_32 (landmarks/mirowska.gd)
     (-1911.1, -643.8, -1909.1, -641.8),  # jpii_32 (landmarks/mirowska.gd)
+    (-470.0, -932.0, -400.0, -855.0),  # karowa_yard: the convent's work yard outbuildings (landmarks/karowa_yard.gd)
     (-667.5, 1173.3, -665.5, 1175.3),  # piekna_44 (landmarks/mdm_houses.gd)
     (-701.6, 1186.7, -699.6, 1188.7),  # piekna_46 (landmarks/mdm_houses.gd)
     (-712.9, 1158.8, -710.9, 1160.8),  # piekna_46 (landmarks/mdm_houses.gd)

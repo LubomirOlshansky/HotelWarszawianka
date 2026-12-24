@@ -13,8 +13,8 @@ const HM_AXIS := Vector2(0.970, -0.242)
 const HM_MIROWSKA := Vector2(-1857.4, -501.8)
 const HM_GWARDII := Vector2(-1712.77, -537.24)
 
-const HM_BRICK := Color("#b3886a")
-const HM_PIER := Color("#bd967a")
+const HM_BRICK := Color("#a87e66")
+const HM_PIER := Color("#b28c74")
 const HM_BAND := Color("#8f543e")
 const HM_STONE := Color("#c9b894")
 const HM_PLINTH := Color("#8c7f6d")
@@ -45,7 +45,7 @@ const MM_SHUT := Color("#6d716f")
 const MM_ANCHORS: Array[Vector2] = [Vector2(135.4, 10.0), Vector2(135.4, 30.0), Vector2(111.3, 30.0), Vector2(111.3, 10.0),
 		Vector2(123.4, 10.0), Vector2(123.4, 30.0), Vector2(60.0, -35.0), Vector2(50.0, -23.0), Vector2(123.0, -16.0),
 		Vector2(125.0, -26.5), Vector2(107.5, -16.0)]
-const MM_TARPS := ["#d98fae", "#2f9a78", "#b79ad0", "#e3dfd4", "#d98fae", "#cf4a4f", "#4f86bd", "#dfb0c4", "#2f9a78", "#efe9dc"]
+const MM_TARPS := ["#dc9db8", "#b79ad0", "#e6b7c8", "#e3dfd4", "#d98fae", "#2f9a78", "#c9b3dc", "#dfb0c4", "#efe9dc", "#cf6f86"]
 const MM_FRUIT := ["#d8432f", "#e9912c", "#e3c234", "#6fa53a", "#8c2f4a", "#c9d05a"]
 
 
@@ -581,7 +581,7 @@ func _build_mirow_stalls(site: Dictionary) -> void:
 		_mm_tarp(u + 0.7, -8.6 - fposmod(k * 0.61, 0.5), 2.0, 1.55, Color(MM_TARPS[(k * 7 + 4) % MM_TARPS.size()]), k + 1, 2.6)
 	for k in 11:
 		var u := 151.4 + k * 8.3
-		_mm_tarp(u, -14.0 - fposmod(k * 0.53, 0.7), 3.9, 2.3, [Color("#dcdcd6"), Color("#c6ced2"), Color("#e6e2d6")][k % 3], k * 2, 2.9)
+		_mm_tarp(u, -14.0 - fposmod(k * 0.53, 0.7), 4.1, 2.7, [Color("#dcdcd6"), Color("#c6ced2"), Color("#e6e2d6")][k % 3], k * 2, 2.9)
 	_collide(site["zone"][0])
 
 
@@ -715,7 +715,7 @@ func _strip_quad(u0: float, u1: float, v0: float, v1: float, y: float, colour: C
 const JP_AXIS := Vector2(-0.48564, -0.87416)
 const JP_WALL := Color("#bab1a4")
 const JP_BASE := Color("#c6b69c")
-const JP_TRIM := Color("#cfc6b6")
+const JP_TRIM := Color("#dcd6ca")
 const JP_PANEL := Color("#8d7f70")
 
 
