@@ -1,6 +1,3 @@
-- A street race you can drive up to: look for the chequered flag KOSZYKI on the map, stop in the lime circle on Koszykowa and press RACE. One lap between barriers against three rivals, seen from behind your car. It's a test, so no money yet.
-- After the finish you can take the same lap again from above and see which one you like more.
-
 ## Backlog
 - fixed: the closed-city race could only be started from the DEV page
 - fixed: the race from behind the car had lost its camera on main (#2018: a one-line lambda in `_build_ctx` took the rest of its line); `check_offer_pairs.gd` now fails on a missing entry in the context
