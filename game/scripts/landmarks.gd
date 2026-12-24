@@ -1475,6 +1475,21 @@ const INFO := {
 	"rynek_kollataj": ["Rynek, Strona Kołłątaja",
 			"Kominy wyższe niż ambicje sąsiadów.",
 			"Chimneys taller than the neighbours' ambitions."],
+	"zamkowy_pierzeja": ["Kamienice przy Kolumnie Zygmunta",
+			"Limonka, róż i cegła. Najczęściej fotografowane ściany w Warszawie.",
+			"Lime, pink and brick. The most photographed walls in Warsaw."],
+	"krakowskie_57_67": ["Krakowskie Przedmieście 57-67",
+			"Od frontu lody, od Koziej cisza. Dachy wszystkie na czerwono.",
+			"Ice cream at the front, quiet on Kozia. Red roofs all the way."],
+	"krakowskie_45_55": ["Krakowskie Przedmieście 45-55",
+			"Pięć pięter widoku na spacerowiczów.",
+			"Five floors with a view of everyone out for a walk."],
+	"kozia_long": ["Długa kamienica przy Koziej",
+			"Siedemnaście okien w rzędzie. Mycie zajmuje cały sezon.",
+			"Seventeen windows in a row. Washing them takes a season."],
+	"muzeum_karykatury": ["Muzeum Karykatury",
+			"Pawilon w ogrodzie na Koziej, w którym wolno się śmiać na głos.",
+			"A garden pavilion on Kozia where you may laugh out loud."],
 	"rynek": ["Rynek Starego Miasta",
 			"Serce Starówki, odbudowane po wojnie z gruzów. Pod parasolami kawa, lody i turyści.",
 			"The heart of the Old Town, rebuilt from rubble after the war. Coffee, ice cream and tourists under umbrellas."],
@@ -3469,7 +3484,8 @@ func build(surface, near := Rect2(), only := "") -> void:
 				_run(&"_build_rynek", [s])
 			"syrenka":
 				_run(&"_build_syrenka", [s])
-			"rynek_dekerta", "rynek_barssa", "rynek_zakrzewski", "rynek_kollataj":
+			"rynek_dekerta", "rynek_barssa", "rynek_zakrzewski", "rynek_kollataj",\
+			"zamkowy_pierzeja", "krakowskie_57_67", "krakowskie_45_55", "kozia_long", "muzeum_karykatury":
 				_run(&"_build_rynek_houses", [s])  # the houses round the square, a site a side
 			"rynek_swieta":
 				_run(&"_build_rynek_swieta", [s])

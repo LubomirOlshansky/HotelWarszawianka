@@ -668,7 +668,10 @@ kossakowski
 koszyki
 koszykowa_35
 kozia9
+kozia_long
 krakowiacy
+krakowskie_45_55
+krakowskie_57_67
 krasinski
 krasinski_ogrod
 krongold
@@ -780,6 +783,7 @@ mpwik
 msn
 muzeum
 muzeum_etnograficzne
+muzeum_karykatury
 muzeum_niepodleglosci
 muzeum_zoologii
 mw_cen
@@ -1266,7 +1270,6 @@ powisle
 powisle_towers
 powstancow_blue
 powstancow_pavilion
-swietokrzyska14
 powstancow_pergola
 powstancow_ramp
 powszechny
@@ -1440,6 +1443,7 @@ sw_anna
 sw_krzyz
 swedecenter
 swieto
+swietokrzyska14
 sww
 symfonia
 syrenka
@@ -1576,6 +1580,7 @@ zachodni_brzezek
 zaglebie_row
 zamek
 zamkowy
+zamkowy_pierzeja
 zamkowy_swieta
 zamoyski
 zbawiciela
