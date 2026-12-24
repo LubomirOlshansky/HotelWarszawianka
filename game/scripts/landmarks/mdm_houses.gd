@@ -1,7 +1,7 @@
 extends "res://scripts/landmarks/shared.gd"
 ## The houses behind the MDM blocks that a camera over Plac Konstytucji sees (2026-12-23): the white
 ## Piękna 44, the grey Piękna 46, Willa Struvego in its garden, the little house of Mokotowska 25
-## under a half red roof and the corner of plac Zbawiciela under blue-grey sheet. Shapes come from the
+## under a half red roof (the corner of plac Zbawiciela is landmarks/mokotowska.gd's). Shapes come from the
 ## 3D view and the 2018 laser heights (docs/landmarks/specs/<key>.md). The silver-roofed houses of
 ## Koszykowa and Mokotowska keep their measured shape and take their own colours, dormers and flues.
 ## Heights are metres over the house's lowest ground; plan points are world metres.
@@ -11,7 +11,6 @@ const MH_WHITE := Color("#eeebe3")
 const MH_ZINC := Color("#a9b2b8")
 const MH_FELT := Color("#4b4e54")
 
-const P44_STREET := [Vector2(-680.1, 1190.2), Vector2(-655.0, 1187.0)]
 const P44_RIDGE := [Vector2(-680.9, 1183.7), Vector2(-655.8, 1180.4)]
 const P44: PackedVector2Array = [Vector2(-680.1, 1190.2), Vector2(-655.0, 1187.0), Vector2(-655.8, 1180.4), Vector2(-656.6, 1174.3),
 		Vector2(-658.4, 1158.9), Vector2(-664.4, 1159.6), Vector2(-662.9, 1174.9), Vector2(-675.9, 1176.5), Vector2(-677.3, 1161.2),
@@ -50,19 +49,6 @@ const M25_WEST := 12.8
 const M25_EAST := 10.1
 const M25_RIDGE := 14.7
 
-## The corner of plac Zbawiciela: the outer ring at the eaves and the ring of the sunk plant deck.
-const M21: PackedVector2Array = [Vector2(-430.8, 1481.2), Vector2(-418.3, 1516.1), Vector2(-403.9, 1516.7), Vector2(-392.6, 1490.2),
-		Vector2(-405.4, 1484.2), Vector2(-415.6, 1485.6), Vector2(-418.6, 1476.9)]
-const M21_DECK: PackedVector2Array = [Vector2(-425.0, 1484.0), Vector2(-415.2, 1511.2), Vector2(-407.4, 1511.4), Vector2(-399.4, 1492.4),
-		Vector2(-404.3, 1490.4), Vector2(-418.0, 1491.3), Vector2(-421.1, 1482.6)]
-const M21_LOW: PackedVector2Array = [Vector2(-418.6, 1476.9), Vector2(-415.6, 1485.6), Vector2(-405.4, 1484.2), Vector2(-403.7, 1480.4)]
-const M21_LINK: PackedVector2Array = [Vector2(-403.7, 1480.0), Vector2(-405.4, 1484.2), Vector2(-392.6, 1490.2), Vector2(-391.0, 1485.2)]
-const M21_WALL := Color("#d8cbb6")
-const M21_SHEET := Color("#8697a1")
-const M21_GREEN := Color("#6f988c")
-const M21_EAVE := 22.0
-const M21_TOP := 24.5
-
 ## The houses that keep their laser-measured shape: key, points inside each mapped part, wall and roof
 ## colours, and what stands on the roofs: [plan point, height over the ground, "flue" | "dormer", the
 ## way a dormer looks].
@@ -75,30 +61,17 @@ const MH_KEPT := [
 		[Vector2(-415.0, 1344.0), 27.2, "flue", Vector2.ZERO], [Vector2(-407.0, 1350.0), 27.0, "flue", Vector2.ZERO],
 		[Vector2(-409.0, 1367.5), 20.6, "dormer", Vector2(-1.0, 0.05)], [Vector2(-396.0, 1375.6), 16.0, "flue", Vector2.ZERO],
 		[Vector2(-388.0, 1377.0), 14.4, "flue", Vector2.ZERO], [Vector2(-372.5, 1378.4), 8.8, "dormer", Vector2(0.1, 1.0)]]],
-	["mokotowska_14", [Vector2(-365.0, 1488.0), Vector2(-372.0, 1510.0)], "#8d8277", "#54565a", [
-		[Vector2(-366.0, 1488.5), 32.8, "flue", Vector2.ZERO], [Vector2(-352.0, 1492.6), 32.6, "flue", Vector2.ZERO],
-		[Vector2(-371.0, 1500.0), 32.9, "flue", Vector2.ZERO]]],
 ]
-## Mokotowska 14's back house on plac Zbawiciela has a tall pale sheet roof beside the flat dark one.
-const MH_ZONES := {"mokotowska_14": [{"ring": [Vector2(-377.9, 1501.2), Vector2(-364.0, 1507.5), Vector2(-352.3, 1512.8), Vector2(-350.0, 1540.0),
-		Vector2(-392.0, 1540.0), Vector2(-392.0, 1512.0)], "roof": "#a4b1b8"}]}
-
 
 func _find_mdm_houses() -> void:
 	_mh_find("piekna_44", [Vector2(-668.0, 1182.0)], [P44])
 	_mh_find("piekna_46", [Vector2(-705.0, 1182.0), Vector2(-711.0, 1163.0)], [P46, P46_LOW])
 	_mh_find("willa_struvego", [Vector2(-673.0, 1143.0)], [STRUVE_BODY, STRUVE_EAST, STRUVE_WEST])
 	_mh_find("mokotowska_25", [Vector2(-398.0, 1428.0)], [M25])
-	_mh_find("zbawiciela_corner", [Vector2(-411.0, 1500.0)], [M21, M21_LOW, M21_LINK])
 	for row: Array in MH_KEPT:
 		if not _mh_find(row[0], row[1], []):
 			continue
 		sites[-1]["skin"] = {"mode": M_MONUMENT, "wall": Color(row[2]), "roof": Color(row[3])}
-		if MH_ZONES.has(row[0]):
-			var patches: Array = []
-			for patch: Dictionary in MH_ZONES[row[0]]:
-				patches.append({"ring": PackedVector2Array(patch["ring"]), "roof": Color(patch["roof"])})
-			sites[-1]["skin"]["roof_zones"] = patches
 		sites[-1]["quiet"] = true
 		sites[-1]["roof_things"] = row[4]
 
@@ -415,63 +388,3 @@ func _build_mokotowska_25(_site: Dictionary) -> void:
 		kit_casements([end * 0.3, end * 0.62], [g + 1.6 + 3.05 * floor], 1.4, 0.45, MH_WHITE, MH_GLASS, Bars.MULLION)
 	end = _mh_front(M25, 3)
 	kit_casement(end * 0.5, g + 10.6, 1.3, 0.45, MH_WHITE, MH_GLASS, Bars.MULLION)
-
-
-# --- the corner of plac Zbawiciela, Mokotowska 21A ---
-
-func _build_zbawiciela_corner(_site: Dictionary) -> void:
-	_g = _ground_under(M21)
-	var g := _g
-	_prism(M21, g - 0.8, g + M21_EAVE, M21_WALL, MH_CLEAR, M_STONE)
-	_mh_flat(M21_LOW, -0.8, 5.6, M21_WALL, MH_FELT, P46_KERB)
-	_mh_flat(M21_LINK, -0.8, 19.7, Color("#7f8d95"), MH_FELT, P46_KERB)
-	for ring: PackedVector2Array in [M21, M21_LOW, M21_LINK]:
-		_collide(ring)
-	var n := M21.size()
-	var eaves := _ring_out(M21, 0.35)
-	for i in n:
-		var j := (i + 1) % n
-		_mh_slope(eaves[i], eaves[j], M21_DECK[j], M21_DECK[i], M21_EAVE, M21_EAVE, M21_TOP, M21_TOP, M21_SHEET.lightened(0.05 * float(i % 2)), 0.8)
-	# The plant deck lies sunk behind the ridge: a pale kerb, then air handlers in rows.
-	var inner := _ring_out(M21_DECK, -0.5)
-	_mode = M_STONE
-	_strip(inner, M21_DECK, g + M21_TOP + 0.02, P46_KERB)
-	for i in n:
-		var j := (i + 1) % n
-		_wall(inner[j], inner[i], g + 22.6, g + M21_TOP, -_out(M21_DECK, M21_DECK[i], M21_DECK[j]), Color("#b8bbb9"))
-	_cap(inner, g + 22.6, MH_FELT.darkened(0.15))
-	var along := Vector2(0.338, 0.941)
-	for row: Array in [[Vector2(-409.6, 1496.6), 2.4, 1.5, 1.7], [Vector2(-405.4, 1498.4), 1.6, 1.1, 1.5], [Vector2(-413.4, 1498.0), 2.8, 0.9, 1.4],
-			[Vector2(-408.8, 1503.4), 2.0, 1.6, 1.8], [Vector2(-412.6, 1505.6), 1.4, 1.0, 1.3], [Vector2(-409.6, 1508.0), 1.0, 1.4, 1.2],
-			[Vector2(-404.0, 1494.4), 0.9, 1.6, 1.2], [Vector2(-421.0, 1490.4), 2.6, 0.6, 1.2]]:
-		_mh_box(row[0], along, Vector2(row[1], row[2]), 22.5, 22.6 + row[3], Color("#c9c6bd"), Color("#8b8c8a"))
-	for k in 4:
-		var fan := Vector2(-409.6, 1496.6) + along * (float(k) - 1.5) * 1.1
-		_cap(_circle(fan, 0.42, 6), g + 24.33, Color("#3c3f42"))
-	_m21_fronts()
-
-
-## Stone fronts on three streets: shops, four floors of tall windows between flat piers, and the green
-## glass storey under the eaves.
-func _m21_fronts() -> void:
-	var g := _g
-	for side: Array in [[0, 11, true], [1, 5, true], [2, 9, true], [6, 4, false], [3, 4, false], [5, 3, false]]:
-		var width := _mh_front(M21, side[0], "office_late")
-		var bays: int = side[1]
-		var step := width / bays
-		if side[2]:
-			_kquad(0.0, width, g - 0.4, g + 4.6, 0.03, M21_WALL.darkened(0.12))
-			kit_face(0.03)
-			for k in bays:
-				kit_shop_pane(step * (k + 0.5), g + 0.4, g + 3.9, step * 0.33, Color("#3d4346"), MH_GLASS, Color("#ffd89a"))
-			kit_face(0.0)
-			kit_ledge(0.0, width, g + 4.6, 0.3, MH_WHITE, 0.25)
-			for k in bays + 1:
-				_kbox(clampf(step * k - 0.28, 0.0, width - 0.56), clampf(step * k + 0.28, 0.56, width), 0.0, 0.16, g + 4.9, g + 18.2, MH_WHITE.darkened(0.04))
-		kit_ledge(0.0, width, g + 18.2, 0.35, MH_WHITE, 0.4)
-		_kquad(0.0, width, g + 18.6, g + M21_EAVE - 0.2, 0.05, M21_GREEN)
-		for k in bays:
-			var u := step * (k + 0.5)
-			for floor in 4:
-				kit_casement(u, g + 5.6 + 3.2 * floor, 2.1, minf(step * 0.28, 0.75), MH_WHITE, MH_GLASS, Bars.MULLION)
-			_kquad(u - step * 0.36, u + step * 0.36, g + 18.9, g + M21_EAVE - 0.6, 0.08, MH_GLASS.lerp(M21_GREEN, 0.35))

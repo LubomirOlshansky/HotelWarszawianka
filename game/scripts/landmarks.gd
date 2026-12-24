@@ -1590,8 +1590,44 @@ const INFO := {
 			"Najstarszy bazar Warszawy, od 1882 roku. Stare budy obok nowych zielonych pawilonów. Kupisz tu wszystko.",
 			"Warsaw's oldest market, since 1882. Old sheds face the new green kiosks. Everything is for sale."],
 	"centrum_praha": ["Centrum Praha",
-			"Piaskowcowy gmach na Pradze z fryzem twarzy i cynkową mansardą.",
-			"A Praga sandstone block with a carved-faces frieze and zinc mansard."],
+			"Dawny dom towarowy z kamiennym reliefem, dziś w szkle.",
+			"The old department store with its stone relief, now in glass."],
+	"florianska_6": ["Floriańska 6",
+			"Biały dom pod blaszaną beczką i ceglany z okrągłym rogiem. Najlepszy widok na wieże katedry.",
+			"A white house under a metal barrel roof and a brick one with a round corner. The best view of the spires."],
+	"florianska_8": ["Floriańska 8",
+			"Wysoka kamienica z zielonym dachem. Sąsiadów z obu stron zabrała historia, ona została.",
+			"A tall tenement with a green roof. History took the neighbours; this one stayed."],
+	"florianska_10": ["Floriańska 10 i 12",
+			"Spokojne domy naprzeciwko katedry. Dzwony budzą tu punktualnie.",
+			"Quiet houses opposite the cathedral. The bells wake everyone on time."],
+	"florianska_3a": ["Floriańska 3A",
+			"Biały kwartał z dziedzińcem, tuż za katedrą.",
+			"A white block round a courtyard, right behind the cathedral."],
+	"florianska_2a": ["Pałacyk przy Floriańskiej 2A",
+			"Długi, niski pałacyk na klinie dwóch ulic.",
+			"A long, low palace on the wedge between two streets."],
+	"weteranow_1": ["Wieżowiec przy placu Weteranów 1863 roku",
+			"Jedenaście pięter i cały plac pod oknem.",
+			"Eleven storeys, with the whole square under the window."],
+	"weteranow_tyl": ["Domy za placem Weteranów",
+			"Podwórka, trzepak i cisza dwa kroki od alei.",
+			"Courtyards, a carpet frame and quiet, two steps from the avenue."],
+	"klopotowskiego_36": ["Kłopotowskiego 36 i 38",
+			"Praskie kamienice pod mansardą pełną okienek.",
+			"Praga tenements under a mansard full of little windows."],
+	"klopotowskiego_school": ["Stara szkoła przy Kłopotowskiego",
+			"Kremowe skrzydła, zawijane szczyty i okrągła wieżyczka. Dzwonek słychać do dziś.",
+			"Cream wings, curling gables and a round turret. You can almost hear the bell."],
+	"klopotowskiego_manor": ["Niski dom przy Kłopotowskiego",
+			"Stara, niska Praga pod blaszanym dachem.",
+			"Old, low Praga under a sheet-metal roof."],
+	"hotel_hit": ["Hotel przy Kłopotowskiego",
+			"Kremowa kostka z wielką pustą ścianą. Mural aż się prosi.",
+			"A cream cube with a huge blank wall. It is begging for a mural."],
+	"sor_praski": ["Szpital Praski, izba przyjęć",
+			"Długi gmach z pasami okien. Tu nikt nie śpi.",
+			"A long building with bands of windows. Nobody sleeps here."],
 	"dosir": ["DOSiR „Prawy Brzeg”",
 			"Hala sportowa i pływalnia przy Jagiellońskiej 7.",
 			"A sports hall and swimming pool at Jagiellońska 7."],
@@ -1832,6 +1868,21 @@ const INFO := {
 	"kopernika_8": ["Kopernika 8/18",
 			"Sto dwadzieścia metrów balkonów, na zmianę czerwonych i kremowych.",
 			"A hundred and twenty metres of balconies, red and cream by turns."],
+	"mokotowska_23": ["Mokotowska 23",
+			"Jasna, spokojna kamienica. Balkoniki akurat na jedną pelargonię i jedną klimę.",
+			"A calm, pale house. Each balcony fits one geranium and one air conditioner."],
+	"mokotowska_21": ["Mokotowska 21",
+			"Cegła w paski, kamienne balkony i brama, która pamięta dorożki.",
+			"Striped brick, stone balconies and a gate that remembers the horse cabs."],
+	"mokotowska_19": ["Mokotowska 19",
+			"Beżowa elegancja na rogu placu Zbawiciela, ze szklanym piętrem na dachu.",
+			"Beige elegance on the corner of Plac Zbawiciela, with a glass floor on the roof."],
+	"mokotowska_14": ["Mokotowska 14",
+			"Osiem pięter pod dzikim winem. Jesienią cała ściana zmienia kolor.",
+			"Eight storeys under Virginia creeper. In autumn the whole wall turns."],
+	"mokotowska_12": ["Mokotowska 12",
+			"Szary olbrzym z wieżyczką i apteką na dole, tuż przy placu.",
+			"A grey giant with a turret, and a pharmacy downstairs, right by the square."],
 	"smolna23": ["Smolna 23",
 			"Dom z czarnymi balkonami i tarasem nad przystankiem w Alejach.",
 			"A pale apartment house with black balconies by the bus stop and lawn."],
@@ -2051,9 +2102,6 @@ const INFO := {
 	"mokotowska_25": ["Mokotowska 25",
 			"Pół dachu czerwone, pół szare. Głosowali i był remis.",
 			"Half the roof is red, half is grey. They voted and it was a tie."],
-	"zbawiciela_corner": ["Róg przy Zbawiksie",
-			"Kamienne piętra, zielone szkło i wentylatory z widokiem na plac.",
-			"Stone floors, green glass and fans with a view of the square."],
 	"mdm": ["MDM",
 			"Marszałkowska Dzielnica Mieszkaniowa, socrealizm z lat 1950–1952.",
 			"The socialist-realist housing district of 1950–1952."],
@@ -2146,6 +2194,7 @@ const PARTS: Array[String] = [
 	"nowe_miasto",
 	"nowowiejska",
 	"okolnik",
+	"mokotowska",
 	"old_town",
 	"sad_najwyzszy",
 	"plac",
@@ -2153,6 +2202,8 @@ const PARTS: Array[String] = [
 	"powisle2",
 	"powisle3",
 	"dobra55",
+	"florian",
+	"florianska",
 	"pwt",
 	"praga",
 	"praga2",
@@ -2180,6 +2231,7 @@ const PARTS: Array[String] = [
 	"pepeo_tower",
 	"fuel",
 	"works",
+	"powstancow",
 ]
 const PART_DIR := "res://scripts/landmarks/"
 
@@ -2922,7 +2974,6 @@ func _find_sites() -> void:
 	_run(&"_find_bazylika_nsj", [])
 	_run(&"_find_bazar", [])
 	_run(&"_find_koneser_works", [])
-	_run(&"_find_centrum_praha", [])
 	_run(&"_find_targowa33a", [])
 	_run(&"_find_rainbow_center", [])
 	_run(&"_find_pod_sowami", [])
@@ -3159,6 +3210,7 @@ func _find_sites() -> void:
 	_run(&"_find_row_237", [])
 	_run(&"_find_targowa74", [])
 	_run(&"_find_dobra55", [])
+	_run(&"_find_florianska", [])
 	_run(&"_find_nowowiejska37", [])
 	_run(&"_find_kaw", [])
 	_run(&"_find_pwt", [])
@@ -3167,6 +3219,7 @@ func _find_sites() -> void:
 	_run(&"_find_zoo_brama", [])
 	_run(&"_find_smolna_north", [])
 	_run(&"_find_okolnik", [])
+	_run(&"_find_mokotowska", [])
 	_run(&"_find_smolna23", [])
 	# The University campus's escarpment wall and furniture (2026-11-15): quiet, so here.
 	_run(&"_find_uw_kampus_quiet", [])
@@ -3236,6 +3289,8 @@ func _find_sites() -> void:
 	_run(&"_find_ratuszowa_targowa_west", [])
 	_run(&"_find_bankowy_east", [])
 	_run(&"_find_branicki_ns", [])
+	_run(&"_find_warecka_hotel", [])
+	_run(&"_find_powstancow_pergola", [])
 	# Petrol stations (game/data/fuel_stations.json), quiet: after the existing picking IDs.
 	_run(&"_find_fuel", [])
 
@@ -3682,6 +3737,12 @@ func build(surface, near := Rect2(), only := "") -> void:
 				_run(&"_build_stygmatow", [s])
 			"palac_sapiehow":
 				_run(&"_build_palac_sapiehow", [s])
+			"powstancow_pergola":
+				_id = 0
+				_run(&"_build_powstancow_pergola", [s])
+			"warecka_hotel":
+				_id = 0
+				_run(&"_build_warecka_hotel", [s])
 			"bonifraterska_10":
 				_id = 0
 				_run(&"_build_bonifraterska_10", [s])
@@ -4463,6 +4524,30 @@ func build(surface, near := Rect2(), only := "") -> void:
 				_run(&"_build_bazar", [s])
 			"koneser_works":
 				_run(&"_build_koneser_works", [s])
+			"florianska_6":
+				_run(&"_build_florianska_6", [s])
+			"florianska_8":
+				_run(&"_build_florianska_8", [s])
+			"florianska_10":
+				_run(&"_build_florianska_10", [s])
+			"florianska_3a":
+				_run(&"_build_florianska_3a", [s])
+			"florianska_2a":
+				_run(&"_build_florianska_2a", [s])
+			"weteranow_1":
+				_run(&"_build_weteranow_1", [s])
+			"weteranow_tyl":
+				_run(&"_build_weteranow_tyl", [s])
+			"klopotowskiego_36":
+				_run(&"_build_klopotowskiego_36", [s])
+			"klopotowskiego_school":
+				_run(&"_build_klopotowskiego_school", [s])
+			"klopotowskiego_manor":
+				_run(&"_build_klopotowskiego_manor", [s])
+			"hotel_hit":
+				_run(&"_build_hotel_hit", [s])
+			"sor_praski":
+				_run(&"_build_sor_praski", [s])
 			"centrum_praha":
 				_run(&"_build_centrum_praha", [s])
 			"dosir":
@@ -4548,9 +4633,7 @@ func build(surface, near := Rect2(), only := "") -> void:
 				_run(&"_build_willa_struvego", [s])
 			"mokotowska_25":
 				_run(&"_build_mokotowska_25", [s])
-			"zbawiciela_corner":
-				_run(&"_build_zbawiciela_corner", [s])
-			"koszykowa_35", "mokotowska_29a", "mokotowska_14":
+			"koszykowa_35", "mokotowska_29a":
 				_run(&"_build_mh_kept", [s])  # laser shape kept (a skin); its flues and dormers
 			"mdm_wyzwolenia":
 				_run(&"_build_mdm_wyzwolenia", [s])
@@ -4635,6 +4718,16 @@ func build(surface, near := Rect2(), only := "") -> void:
 				_run(&"_build_kopernika_6", [s])
 			"kopernika_8":
 				_run(&"_build_kopernika_8", [s])
+			"mokotowska_23":
+				_run(&"_build_mokotowska_23", [s])
+			"mokotowska_21":
+				_run(&"_build_mokotowska_21", [s])
+			"mokotowska_19":
+				_run(&"_build_mokotowska_19", [s])
+			"mokotowska_14":
+				_run(&"_build_mokotowska_14", [s])
+			"mokotowska_12":
+				_run(&"_build_mokotowska_12", [s])
 			"smolna38":
 				_run(&"_build_smolna38", [s])
 			"smolna23":

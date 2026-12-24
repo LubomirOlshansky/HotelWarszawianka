@@ -703,7 +703,9 @@ func _check_custom_packing() -> void:
 	Models.InstanceBuffers.widen = compat
 
 
-const PARENT_SPAWN_DIGEST := "81dcf6952fe276e04798f285cb0301c547ad784eed78d7897c3dbc85477da916"
+## The rolls land on the lane graph, so a road added to or taken from it changes this one on purpose; the
+## paint digest below must stay. 2026-12-24: the street under the Institute's bridge (open_passages.py).
+const PARENT_SPAWN_DIGEST := "47cb7167165d65c87293475802e4cbe8b77c8da8b346b59d81fca047571cf20a"
 const PARENT_PAINT_DIGEST := "8873af2d6f4170a82c5246dd3f9c70823b6d086f88ba4db1f47b670e158185cb"
 
 

@@ -170,14 +170,11 @@ SITE_AREAS = [
     (-712.9, 1158.8, -710.9, 1160.8),  # piekna_46 (landmarks/mdm_houses.gd)
     (-672.3, 1141.7, -670.3, 1143.7),  # willa_struvego (landmarks/mdm_houses.gd)
     (-404.6, 1424.7, -402.6, 1426.7),  # mokotowska_25 (landmarks/mdm_houses.gd)
-    (-406.0, 1491.4, -404.0, 1493.4),  # zbawiciela_corner (landmarks/mdm_houses.gd)
     (-412.2, 1323.4, -410.2, 1325.4),  # koszykowa_35 (landmarks/mdm_houses.gd)
     (-387.8, 1319.8, -385.8, 1321.8),  # koszykowa_35 (landmarks/mdm_houses.gd)
     (-413.9, 1355.2, -411.9, 1357.2),  # mokotowska_29a (landmarks/mdm_houses.gd)
     (-395.1, 1376.9, -393.1, 1378.9),  # mokotowska_29a (landmarks/mdm_houses.gd)
     (-376.5, 1376.3, -374.5, 1378.3),  # mokotowska_29a (landmarks/mdm_houses.gd)
-    (-355.6, 1499.5, -353.6, 1501.5),  # mokotowska_14 (landmarks/mdm_houses.gd)
-    (-369.0, 1519.1, -367.0, 1521.1),  # mokotowska_14 (landmarks/mdm_houses.gd)
     (29.0, 28.0, 32.0, 31.0),  # smolna_10a (landmarks/okolnik.gd)
     (-151.0, -111.0, -149.0, -109.0),  # szczygla_slab (landmarks/okolnik.gd)
     (-109.0, -40.0, -107.0, -38.0),  # foksal_10 (landmarks/okolnik.gd)
@@ -187,6 +184,11 @@ SITE_AREAS = [
     (-162.0, -60.0, -160.0, -58.0),  # szczygla_8 (landmarks/okolnik.gd)
     (-178.0, -52.0, -176.0, -50.0),  # kopernika_6 (landmarks/okolnik.gd)
     (-194.0, -155.0, -192.0, -153.0),  # kopernika_8 (landmarks/okolnik.gd)
+    (-384.0, 1451.0, -382.0, 1453.0),  # mokotowska_23 (landmarks/mokotowska.gd)
+    (-393.0, 1471.0, -391.0, 1473.0),  # mokotowska_21 (landmarks/mokotowska.gd)
+    (-412.0, 1496.0, -410.0, 1498.0),  # mokotowska_19 (landmarks/mokotowska.gd)
+    (-370.0, 1491.0, -368.0, 1493.0),  # mokotowska_14 (landmarks/mokotowska.gd)
+    (-377.0, 1514.0, -375.0, 1516.0),  # mokotowska_12 (landmarks/mokotowska.gd)
     (-496.0, -950.0, -486.0, -932.0),  # Karowa 20, unnamed office outline (landmarks/karowa.gd).
     (-420.0, -996.0, -412.0, -982.0),  # Karowa 14/16, unnamed apartments outline.
     (-1460.0, -775.0, -1400.0, -672.0),  # mbpr: the 86 m slab of the Mazowieckie Biuro Planowania Regionalnego (landmarks/muranow.gd)
@@ -222,6 +224,36 @@ SITE_AREAS = [
     (-2285.0, -2049.0, -2280.0, -2044.0),  # Row 231 M10: Stawki 5/7.
     (510, -1910, 605, -1838),      # m11: Praga-Północ district offices
     (806.0, -2402.0, 811.0, -2398.0),  # targowa74: Targowa 74, the former railway directorate (praga2.gd)
+    # The houses round St Florian's cathedral (landmarks/florianska.gd FK_SITES), boxes round their centroids
+    (651.2, -2010.3, 654.2, -2007.3),   # florianska_6
+    (550.5, -2015.4, 553.5, -2012.4),   # florianska_8
+    (511.9, -2024.7, 514.9, -2021.7),   # florianska_10
+    (486.6, -2030.0, 489.6, -2027.0),   # florianska_10
+    (575.8, -1967.8, 578.8, -1964.8),   # florianska_3a
+    (701.9, -1989.9, 704.9, -1986.9),   # florianska_2a
+    (687.6, -2011.1, 690.6, -2008.1),   # florianska_2a
+    (674.1, -1993.3, 677.1, -1990.3),   # florianska_2a
+    (447.3, -2050.7, 450.3, -2047.7),   # weteranow_1
+    (450.0, -2036.1, 453.0, -2033.1),   # weteranow_1
+    (476.0, -2057.4, 479.0, -2054.4),   # weteranow_tyl
+    (493.1, -2047.5, 496.1, -2044.5),   # weteranow_tyl
+    (511.0, -2046.5, 514.0, -2043.5),   # weteranow_tyl
+    (484.5, -2070.0, 487.5, -2067.0),   # weteranow_tyl
+    (834.4, -2000.5, 837.4, -1997.5),   # klopotowskiego_36
+    (841.4, -1980.7, 844.4, -1977.7),   # klopotowskiego_36
+    (815.0, -1986.4, 818.0, -1983.4),   # klopotowskiego_36
+    (734.1, -2063.7, 737.1, -2060.7),   # klopotowskiego_school
+    (713.1, -2052.1, 716.1, -2049.1),   # klopotowskiego_school
+    (722.5, -2037.9, 725.5, -2034.9),   # klopotowskiego_school
+    (716.4, -2033.8, 719.4, -2030.8),   # klopotowskiego_school
+    (710.2, -2036.6, 713.2, -2033.6),   # klopotowskiego_school
+    (701.5, -2063.7, 704.5, -2060.7),   # klopotowskiego_school
+    (797.3, -2018.1, 800.3, -2015.1),   # klopotowskiego_manor
+    (790.1, -2034.3, 793.1, -2031.3),   # klopotowskiego_manor
+    (782.0, -2026.8, 785.0, -2023.8),   # klopotowskiego_manor
+    (779.5, -2032.6, 782.5, -2029.6),   # klopotowskiego_manor
+    (806.9, -2036.1, 809.9, -2033.1),   # hotel_hit
+    (241.6, -1901.7, 244.6, -1898.7),   # sor_praski
     (593.0, -2323.0, 597.0, -2318.0),  # cyryla_metodego_4: the housing block behind the parish house (praga3.gd)
     (-149.0, -920.0, 27.0, -805.0),    # dobra55: UW Faculty of Modern Languages, Dobra 55 (dobra55.gd)
     (-1493.0, 1550.0, -1402.0, 1637.0),  # nowowiejska: XIV LO Staszic & Internat, Nowowiejska 37A (nowowiejska.gd)
@@ -562,6 +594,8 @@ SITE_AREAS = [
     (-2685, -722, -2609, -688),   # church_zytnia_dom_zakonny_tyl
     (-1616, -2176, -1579, -2127), # jana_bozego, the two unnamed Bonifraterska wings
     (-1511, -2040, -1504, -2033), # bonifraterska_10
+    (-745.0, -190.0, -718.0, -146.0),   # powstancow_pergola: the car park's two unnamed pavilions
+    (-668.0, -87.0, -616.0, -56.0),   # warecka_hotel (powstancow.gd _find_warecka_hotel): the unnamed hotel outline
     (-1642, -2082, -1634, -2075), # bonifraterska_13
     (-1710, -2144, -1665, -2137), # bonifraterska_15 and its Muranowska arm
     (-1565, -2140, -1558, -2135), # bonifraterska_10b
