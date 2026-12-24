@@ -186,6 +186,10 @@ Usage:
 
 Prints `check_sector_weight: OK` or `check_sector_weight: FAIL ...`, and a `counts:` line.
 
+2026-12-24, Plac Zbawiciela's church and the houses on its south side rebuilt (PR #2040): s_-1_3 1831903
+bytes (up from 1651779, +11 %), nodes and pieces within the record. The houses' triangles go into the
+sector's landmark mesh; the probe on the square counts 159 draw calls before and 161 after.
+
 2026-12-24, Mokotowska 12, 14, 19, 21 and 23 rebuilt whole, with ten leafy trees (PR #2006): s_-1_2
 3481684 bytes (up from 3021557, +15 %), 99 nodes and 81 pieces (96, 78). The houses' triangles go into
 the sector's two landmark tiles; the probe on the street counts 126 draw calls before and 127 after.
