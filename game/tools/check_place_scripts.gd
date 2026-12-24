@@ -27,6 +27,9 @@ extends SceneTree
 ##     city's index, as the iPhone has it) than on the whole map: it reads something the phone's city
 ##     does not keep, as the Spire's lights and Tamka's bollards did until 2026-11-15 (PHONE_SHORT
 ##     names a known gap with its reason);
+##   - a vehicle that a place stands at a kerb (its script's `static func standing()`: [name, x,z, heading])
+##     points against the lane beside it, on a street with no lane its way (the long car at Hotel Warszawa,
+##     nose against a one-way street, 2026-12-24), or stands in the lane;
 ## Prints a line per place, then `check_place_scripts: OK (...)` (exit 0) or the problems (exit 1).
 ##   godot --headless --path game --script res://tools/check_place_scripts.gd
 
@@ -53,6 +56,7 @@ const KNOWN := {
 	"first_scene": {"zfight": 951, "float": 15},  # 2026-11-19: Widok 26's terrace (3 cafe sets, 3 planters) adds 114, the same coplanar faces as the other cafe sets
 	"skwer_zlota": {"zfight": 168, "low": 18},  # low, here and below: 2026-12-23, older than the rule, not yet driven at
 	"wilenski_square": {"zfight": 40},  # 2026-12-23: its four cafe sets, the same coplanar faces as first_scene's
+	"ujazdowski_park": {"zfight": 54},  # 2026-12-24: its cafe sets, the same coplanar faces as first_scene's, and white pitch lines where two meet
 	"centralny_ramp": {"zfight": 68, "float": 133},
 	# The flat stub omits the raised slabs, and the night faces are tested without their fixtures.
 	# The shared stop bench has four near-coplanar pairs at the backrest and seat joints.
@@ -68,11 +72,11 @@ const KNOWN := {
 	"park_details": {"zfight": 2357, "float": 3602},
 	# 2026-12-23: the undersides of the sitting people (inside the chess stools and the lawn), the cafe sets'
 	# and bike stands' feet; the cradle hangs under the hotel's cornice, a landmark's, by design.
-	"plac_powstancow": {"zfight": 77, "float": 34},
+	"plac_powstancow": {"zfight": 77, "float": 35},  # 35 since 2026-12-24: the long car, turned round, has one more part across the defect pass's tile cut, which parts it from its wheels
 	"tamka": {"zfight": 364, "float": 20},
 	# 2026-12-23: the shared café sets' own joints, and guests who lean over their table's edge on the flat stub
 	"mdm_life": {"zfight": 364, "float": 4},
-	"towarowa22_life": {"zfight": 1206, "float": 1510},  # 2026-11-16: props.gd's cafe sets, benches and people (shared pieces: boxes that meet and stand on their feet) on the flat stub
+	"towarowa22_life": {"zfight": 1983, "float": 2360},  # 2026-12-24, the new quarter has more cafes, benches and people (1206 and 1510 before): props.gd's shared pieces, boxes that meet and stand on their feet, on the flat stub
 	"bulwar_food": {"zfight": 9},  # 2026-12-19 remodel: 9 coplanar triangle pairs left where the truck's hidden chassis, floor and wheel-arch boxes meet (under the body, not visible); 12 before
 	"norblin_lane": {"zfight": 56, "float": 284, "low": 8},  # 2026-12-22: the bulb strings and the bars' boards hang on the halls' eaves and fronts (landmarks/works.gd), which the flat stub has not; the coplanar ones are inside the stools' and machines' own joints
 	"florian_square": {"zfight": 184},  # 2026-12-23: the shared person's own boxes (16 people and the wedding), as at the other places with people
@@ -179,6 +183,7 @@ func _initialize() -> void:
 	_mdm_square(map, ctx)
 	_phone(data, places.facts)
 	_solo(map, ctx)
+	_standing(data["graph"]["edges"])
 	_defects(map, ctx, MeshProbe.new(data))
 	_zbawiciela_patrol(map, ctx, "whole map")
 	map.free()
@@ -238,6 +243,59 @@ func _zbawiciela_patrol(map: Node3D, ctx: Dictionary, fixture: String) -> void:
 	soft.free()
 	col.free()
 	place.free()
+
+
+## The vehicles places stand at a kerb, against the lane graph (see the header).
+func _standing(edges: Array) -> void:
+	var seen := 0
+	for row: Dictionary in Places.TABLE:
+		var script := load(_script_path(row)) as GDScript
+		if script == null or not script.get_script_method_list().any(func(m: Dictionary) -> bool: return m["name"] == "standing"):
+			continue
+		for car: Array in script.call("standing"):
+			seen += 1
+			var why := _stands_wrong(car[1], car[2], edges)
+			if why != "":
+				problems.append("%s: %s %s" % [row["key"], car[0], why])
+	if seen == 0:
+		problems.append("no place names a standing vehicle: `standing()` is gone from plac_powstancow.gd")
+	# The rule itself, on a made-up one-way street that runs east with a lane 3 m wide.
+	var street := [{"p": [0.0, 0.0, 40.0, 0.0], "o": 0.0, "n": 1, "lw": 3.0}]
+	for t: Array in [[Vector2(20, 3), Vector2.RIGHT, ""], [Vector2(20, 3), Vector2.LEFT, "faces"], [Vector2(20, 0), Vector2.RIGHT, "stands in"]]:
+		var got := _stands_wrong(t[0], t[1], street)
+		if (t[2] == "") != (got == "") or (t[2] != "" and not got.contains(t[2])):
+			problems.append("standing vehicles: the made-up street gave '%s', wanted '%s'" % [got, t[2]])
+
+
+## What is wrong with a vehicle standing at `at` with its nose along `nose`, or "": the lanes within KERB m beside it
+## decide; any one of them running its way will do (a two-way street has one each way).
+static func _stands_wrong(at: Vector2, nose: Vector2, edges: Array) -> String:
+	const KERB := 6.0
+	const HALF_WIDTH := 0.6  # a car half on the pavement may reach this far into the lane
+	var against := false
+	for e: Dictionary in edges:
+		var p: Array = e["p"]
+		for i in range(0, p.size() - 2, 2):
+			var a := Vector2(p[i], p[i + 1])
+			var long := a.distance_to(Vector2(p[i + 2], p[i + 3]))
+			if long < 0.1:
+				continue
+			var u := (Vector2(p[i + 2], p[i + 3]) - a) / long
+			var along := (at - a).dot(u)
+			if along < 0.0 or along > long or absf(u.dot(nose)) < 0.8:
+				continue
+			var right := (at - a).dot(Vector2(-u.y, u.x))
+			var lo := float(e["o"]) - float(e["lw"]) * 0.5
+			var hi := lo + float(e["n"]) * float(e["lw"])
+			var gap := maxf(lo - right, right - hi)
+			if gap < -HALF_WIDTH:
+				return "stands in a lane at (%.1f, %.1f)" % [at.x, at.y]
+			if gap > KERB:
+				continue
+			if u.dot(nose) > 0.0:
+				return ""
+			against = true
+	return "faces against the only lane beside it at (%.1f, %.1f)" % [at.x, at.y] if against else ""
 
 
 ## The launch's prop builders keep their geometry on the CPU until its one commit (see the header).

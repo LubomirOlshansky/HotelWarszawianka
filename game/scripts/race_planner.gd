@@ -70,7 +70,6 @@ const WRONG_MOST := 9.0
 ## ... and never onto a road whose quickest way on turns back by more than this (radians, 140°): a
 ## U-turn at its far end, through a gap in a dual carriageway's median or onto the street's own
 ## other way (`_turns_back`).
-const WRONG_BACK := Commit.WRONG_BACK
 const WRONG_BACK_M := Commit.WRONG_BACK_M
 const WRONG_LINK := Commit.WRONG_LINK
 ## The finish's circle (`ends`): a road runs through it when one of its lanes comes END_MARGIN m

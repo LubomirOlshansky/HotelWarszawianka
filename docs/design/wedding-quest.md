@@ -96,6 +96,14 @@ paint, their Warsaw. Outtakes pay the same as album pictures; "Bożenka in all f
 
 **Pay** *guess*: 200 zł + 20 zł a framed picture + up to 80 zł for the two ribbons + 40 respect. All perfect: 360 zł in about 8.5 minutes, 42 zł a minute; a plain run about 30, the level of the słoiki.
 
+## Who says what, and what is heard
+
+The words are `dialogue.json`'s `wedding_quest` (the game, Krzychu, the neighbours, the prints) and `wedding_couple` (every line has a `who`: Kinga, Igor, Krzychu or Bożenka, whose portrait stands beside it). A tag with several lines gives them in turn, so three outtakes at one stop have three jokes.
+
+- **The back seat:** a line 2.5 s into each drive, and one about every 45 s on a leg of the convoy (four on the first, two on the second). In liquid rain the first one is about the rain.
+- **Aunt Bożenka** has a word in the viewfinder as things go wrong, until the next shout. At the first stop she waits for the first picture, so that the hint stays readable.
+- **Heard:** the guests' "Gorzko!" before the moment, their cheer with a framed print and their laugh with an outtake; at the mishap the skater's blades (Rynek), the pigeons (Karowa), the gust that takes the hat (the bridge); an accordion at the brama and at the album. ElevenLabs takes, prompts in `game/audio/sfx/sources.json`.
+
 ## How it is built
 
 | Piece | Owner it plugs into | New |
@@ -122,7 +130,7 @@ aboard. The usual resume can't do it: it puts the car on the nearest traffic lan
 1. **The convoy alone** (2-2.5 days): `wedding_convoy.gd`, `--wedding-quest=convoy1|convoy2`, a bench in `check_wedding.gd` with the slow, average, stopping and wrong-turn drivers, several seeds, Low and Busy, the stop on the bridge included. It sets the pass marks. A56 script time with it on and off: over +0.25 ms it doesn't ship.
 2. **The quest without pictures** (2-2.5 days): call, stops, Old Town, guards, brama, save and resume at every beat, pay. **Built 2026-12-24** (`wedding.gd`, `check_wedding_quest.gd`): the couple take the picture themselves for now (about 8 s a stop); balloons on Krzychu's roof tell his white car from the others.
 3. **The photo** (2.5 days): couple, poses, viewfinder, verdicts, album. **Built 2026-12-24** (`wedding_shoot.gd`, `wedding_finder.gd`): the round is 6 s, "Gorzko!" at 1.6, the moment 2.2-3.9, the mishap 4.2-5.6; the quest stays behind its flag until the words, faces and sounds are in.
-4. **Words, faces, sounds, play test** (1.5 days): Polish and English, portraits of Krzychu, Kinga, Igor and Bożenka by Codex image generation, agent `play-tester`.
+4. **Words, faces, sounds, play test** (1.5 days). **Built 2026-12-24**: see "Who says what, and what is heard". The quest still waits behind its flag for the A56 number of the convoy and `docs/phone-check/24wedding2.md`.
 
 About 9 agent-days; each phase is a pull request in its own thread, off behind `--wedding-quest` until phase 3 is in. Phases 1 and 2 need the audit (per frame, save data).
 

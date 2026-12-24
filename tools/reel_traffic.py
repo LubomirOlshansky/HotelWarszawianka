@@ -13,7 +13,9 @@ card, tools/reel_streets/NAME.json, filled in from a source before the first fil
     checked, source     when, and where it was looked up
     streets             street name as in centrum.json -> {"bus": [line numbers that really use it, [] for none],
                         "only": [kinds] on a street closed to the rest, "not": [kinds] that are banned (a weight limit),
-                        "contraflow": ["bike"] for who may ride against a one-way, "note"}
+                        "contraflow": ["bike"] for who may ride against a one-way,
+                        "night": [lines that run only after 23:00: a reel set by day may not use them],
+                        "oneway": true where the map's road list lacks the mark (a roundabout), "note"}
     closed              an event that shuts the streets to normal traffic: {"why", "allow": [ids of its own vehicles]}
 Every street a vehicle drives along must be on the card, so a new place cannot skip the look-up.
 Kinds: car, taxi, van, truck, bus, moto, bike, scooter, police, fire. Police and fire may go anywhere, the right way round.
@@ -134,10 +136,11 @@ def faults(reel, card, roads):
             rule = rule or {}
             if k not in ("police", "fire"):
                 if k == "bus" and name and not rule.get("bus"):
-                    bad.setdefault("is a bus on %s, where no line runs" % name, []).append((s, x, z))
+                    what = "is a bus on %s, where only night lines run" if rule.get("night") else "is a bus on %s, where no line runs"
+                    bad.setdefault(what % name, []).append((s, x, z))
                 if k in rule.get("not", []) or ("only" in rule and k not in rule["only"]) or (road["k"] in WALK and "only" not in rule and k != "bike"):
                     bad.setdefault("is a %s on %s, where it may not drive" % (k, name or "a path"), []).append((s, x, z))
-            if road["oneway"]:
+            if road["oneway"] or rule.get("oneway"):
                 if not along and k not in rule.get("contraflow", []):
                     bad.setdefault("goes against the one-way on %s" % (name or "a lane"), []).append((s, x, z))
             elif road["w"] >= 5.0 and right < -0.3:
@@ -179,6 +182,7 @@ def selftest():
             (None, one("car", with_it)), ("against", one("car", against)), (None, one("roadie", against)),
             ("no line runs", one("bus", with_it)), (None, one("bus", with_it, shape=2)), ("may not drive", one("van", walk)),
             ("off every", one("car", [0, 25, 0, 100, 25, 0])), ("not on the street card", one("car", right, {"streets": {}})),
+            ("night lines", one("bus", right, {"streets": {"Two": {"bus": [], "night": ["N1"]}}})), ("against", one("car", [100, 0, 1.7, 0, 0, 1.7], {"streets": {"Two": {"oneway": True}}})),
             ("closed", one("car", right, {**card, "closed": {"why": "a rally", "allow": ["rally1"]}})), (None, one("runner", left))]:
         if (want is None) != (not got) or (want and want not in got[0]):
             print("reel_traffic: selftest: wanted %s, got %s" % (want, got))

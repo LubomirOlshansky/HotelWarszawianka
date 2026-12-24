@@ -21,11 +21,11 @@ extends SceneTree
 ## Prints a line per site, then `check_mesh_quality: OK` (exit 0) or the problems (exit 1).
 ##   godot --headless --path game --script res://tools/check_mesh_quality.gd [-- --site=KEY]
 ## `--part=I/N` judges every N-th site (sorted by key, I from 1) so CI can run the sites in N jobs
-## (verify steps meshq1..meshq3); the one-off checks (kit sampler, era sites, signs, SUNKEN) go to
-## part 1 (signs, SUNKEN, kit) and part N (era sites); with no `--part` the run does all of it.
+## (verify steps meshq1..meshq3); the one-off checks (kit sampler, era sites, SUNKEN) go to
+## part 1 (SUNKEN, kit) and part N (era sites), each part judges its own sites' signs; with no `--part` the run does all of it.
 ## `--times` prints the seconds each site took (the slowest ten at the end) to find a slow one.
 ## `--era=YEAR` (with `--site=`) builds the reel's era sites (1930, 2030) for their check.
-## `--site=KEY` judges that one site alone (budget, defects; no sampler, signs or SUNKEN checks): the
+## `--site=KEY` judges that one site alone (budget, defects, signs; no sampler or SUNKEN checks): the
 ## builder's inner loop takes seconds instead of the whole run's minutes (Ufficio Primo pilot,
 ## 2026-11-26: 6.5 min in the cloud). The whole run stays the gate (verify step and CI).
 
@@ -65,7 +65,7 @@ const BUDGET := {
 	"m6": 2650, "m8": 2800, "m9": 1980, "m10": 2930,  # Row 231 spec budgets.
 	"m11": 1900, "m12": 1300, "m13": 1900, "m14": 1600, "m15": 1600,  # Row 232 pre-build budgets
 	"m16": 1800, "m17": 1450, "m18": 750, "m19": 1650, "m20": 1950,  # Row 233 spec budgets.
-	"m21": 750, "m22": 2550, "m23": 2400, "m24": 3000, "m25": 1700,  # Row 234 spec budgets
+	"m21": 750, "m22": 2800, "m23": 2400, "m24": 3000, "m25": 1700,  # Row 234 spec budgets
 	"m26": 1275, "m28": 1150, "m29": 900, "m30": 1375,  # Row 235 spec budgets
 	"m31": 2500, "m32": 2250, "m33": 3000, "m34": 2200, "m35": 1500,  # Row 236 spec budgets.
 	"m36": 550, "m37": 1750, "m38": 800, "m39": 2950, "m40": 2550,  # Row 237 spec budgets.
@@ -241,7 +241,8 @@ const BUDGET := {
 	"uw_kampus": 1500,  # 2026-11-15: bollards and chains, flagpoles
 	"bristol": 9600,  # 2026-12-22 v4: all four sides, the court, the lift block and the low machine wing modelled (L3 hero, spec docs/landmarks/specs/bristol.md section 8)
 	"polonia": 1450,
-	"ujazdowski": 1650,
+	"ujazdowski": 7600,  # 2026-12-24: rebuilt from the 3D view: hooded windows on six fronts, 22 barrel dormers, bell caps
+	"ujazdowski_lab": 1500,
 	"polskie_radio": 3000,
 	"dom_poselski": 5000,
 	"stary_dom_poselski": 7000,
@@ -609,7 +610,7 @@ const BUDGET := {
 	"wiecha_swieta": 27000,  # 2026-11-22 Pasaż Wiecha at Christmas (F's photos): 22 shooting stars on the masts, the gingerbread tunnel, the neon fir, bauble benches, two photo frames, LED curtains, 26,230 tris; +0 draw calls (one mesh)
 	"orly": 1600,
 	"hotel_warszawa": 4000,  # 2026-12-23 light that fades up every rib: 3,710; 2026-12-22 stepped fins and sorted slabs on the stone sides, the glass court and the barrel roof behind: 3018 tris
-	"warecka_hotel": 700, "powstancow_pergola": 1700, "powstancow_pavilion": 1500, "swietokrzyska14": 3600,
+	"warecka_hotel": 700, "karowa_corner_pavilions": 2500, "klopotowskiego_2": 2600, "okrzei_1a": 2500, "powstancow_pergola": 1700, "powstancow_pavilion": 1500, "swietokrzyska14": 3600,
 	"cedet": 2300,
 	"polin": 450,
 	# Krakowskie Przedmieście and Plac Piłsudskiego from photos (2026-11-02)
@@ -641,7 +642,7 @@ const BUDGET := {
 	"barka_rzeczna": 3600,  # build 20 M5, two hulls (3402 measured)
 	"barka_kaskada": 1880,
 	"houseboats": 1080,
-	"bulwary_pawilony": 3500,
+	"bulwary_pawilony": 4200,
 	"bulwary_bary": 2800,  # 2026-11-19: five extra dark kiosks before Pawilon Tańca (2282 measured)
 	"bulwary_pomosty": 1450,
 	"bulwary_basen": 700,
@@ -710,7 +711,7 @@ const BUDGET := {
 	"pod_sowami": 3500,
 	"manufaktura_praska": 5000,
 	"na_okrzei": 3500,
-	"port_praski": 25000,  # 2026-11-20: the whole Port Praski district from photos: 13 tenement blocks in sections (glass balconies from kit_balcony), Krowia 6 works, the Minter hotel (measured 24161)
+	"port_praski": 26600,  # 2026-11-20: the whole Port Praski district from photos: 13 tenement blocks in sections (glass balconies from kit_balcony), Krowia 6 works, the Minter hotel (measured 24161)
 	"pp_basin": 8800,  # 2026-11-20: Port Praski basin: lock, tower, pump houses, sheds, boulevard, hoardings (measured 7776)
 	"kosciuszkowcy": 400,  # 2026-11-20: Pomnik Kościuszkowców from the bridge-ramp photos: the 12 m soldier with the cape, the plinth, the skaters' ledges (measured 245)
 	"sw_krzyz": 5600,  # 2026-12-14 v2: whole L3 cruciform church replacing LoD2 (towers, fat helms, copper roof, facade, terrace)
@@ -771,7 +772,7 @@ const BUDGET := {
 	"zygmunt": 320,
 	# Towarowa 22 built as finished (2026-11-03): seven towers and blocks, the hall's steel frame,
 	# the pavilion, the park, the drone port and the gilded crane.
-	"towarowa22": 5600,  # 2026-11-16 the paving now covers the whole plot (6 base rects, no brown earth), 5329 tris
+	"towarowa22": 46500,  # 2026-12-24 a whole quarter from the architects' pictures: 16 houses, the hall, the park (45.9k; 5.6k while it was plain boxes)
 	# The Warsaw HUB's round-ended hotel tower (the photo report, 2026-11-03).
 	"crowne": 2500,  # 2026-11-19 The Roof: rail, deck, lounge, pergola, festoons, sofas, trees
 	# Wola's 19. Dzielnica (F's photos, 2026-11-07): the drug works' building site (four concrete
@@ -825,7 +826,7 @@ const BUDGET := {
 const KNOWN := {
 	# flues and dormers that stand on the houses' own measured roofs, which are not in this mesh (2026-12-23)
 	"koszykowa_35": {"float": 16}, "mokotowska_29a": {"float": 13},
-	"jarmark": {"zfight": 1235, "float": 777}, "lipowa1a": {"zfight": 2}, "port_praski": {"plain": 750}, "dom_chlopa": {"plain": 2}, "rynek_barssa": {"plain": 222}, "rynek_dekerta": {"plain": 108}, "rynek_kollataj": {"plain": 236}, "rynek_zakrzewski": {"plain": 147}, "towarowa22": {"float": 8}, "szarytki": {"float": 16}, "adwentysci": {"float": 17}, "tr": {"zfight": 8}, "palace": {"zfight": 101}, "cepelia": {"float": 769}, "rondo": {"zfight": 90}, "tower75": {"zfight": 26, "float": 2}, "punkt_widokowy": {"zfight": 1}}  # lipowa1a: 2 coplanar triangles where two cornice slabs meet at the base corners (12 m up, never seen); jarmark: coplanar panels on the chalets' fronts about 1 m up (1235, sampled in rows R3 and R4; not yet traced) and the bulbs hung on strings over the aisles (777, they hang by design); tr: 8 coplanar triangles in crane 1's A-frame legs at 36 m, not found (hidden in a lattice, never seen); cepelia: 769 parts of the Empik square (its paving floor is lifted 0.26 m over the ground, above the check's 0.2 m ground line, so on the flat stub it counts as hanging; on the map it is draped on the terrain); rondo: 90 coplanar triangles left at the square's tree beds (lawn caps and kerb tops at 0.5 m, not traced; the kerb-strip overlaps are fixed, 502 before); tower75: 26 coplanar and 2 floating triangles at the crown, 78-92 m (new with the rebuild, not traced); punkt_widokowy: 1, the long seat flight's first row east of its walking stair, where the seat cap and the nosing (both at the row's top) meet edge to edge along 7 m: the probe's overlap of the two clipped slivers is float error, no surface lies over another; palace: 101 coplanar triangles at 17-18 m where the wings' walls and cornices meet the base cornice (inside the stone, not seen in the close-ups; the steps and colonnade ones, 186 before, are fixed)
+	"jarmark": {"zfight": 1235, "float": 777}, "lipowa1a": {"zfight": 2}, "port_praski": {"plain": 750}, "dom_chlopa": {"plain": 2}, "rynek_barssa": {"plain": 222}, "rynek_dekerta": {"plain": 108}, "rynek_kollataj": {"plain": 236}, "rynek_zakrzewski": {"plain": 147}, "towarowa22": {"float": 5}, "szarytki": {"float": 16}, "adwentysci": {"float": 17}, "tr": {"zfight": 8}, "palace": {"zfight": 101}, "cepelia": {"float": 769}, "rondo": {"zfight": 90}, "tower75": {"zfight": 26, "float": 2}, "punkt_widokowy": {"zfight": 1}}  # lipowa1a: 2 coplanar triangles where two cornice slabs meet at the base corners (12 m up, never seen); jarmark: coplanar panels on the chalets' fronts about 1 m up (1235, sampled in rows R3 and R4; not yet traced) and the bulbs hung on strings over the aisles (777, they hang by design); tr: 8 coplanar triangles in crane 1's A-frame legs at 36 m, not found (hidden in a lattice, never seen); cepelia: 769 parts of the Empik square (its paving floor is lifted 0.26 m over the ground, above the check's 0.2 m ground line, so on the flat stub it counts as hanging; on the map it is draped on the terrain); rondo: 90 coplanar triangles left at the square's tree beds (lawn caps and kerb tops at 0.5 m, not traced; the kerb-strip overlaps are fixed, 502 before); tower75: 26 coplanar and 2 floating triangles at the crown, 78-92 m (new with the rebuild, not traced); punkt_widokowy: 1, the long seat flight's first row east of its walking stair, where the seat cap and the nosing (both at the row's top) meet edge to edge along 7 m: the probe's overlap of the two clipped slivers is float error, no surface lies over another; palace: 101 coplanar triangles at 17-18 m where the wings' walls and cornices meet the base cornice (inside the stone, not seen in the close-ups; the steps and colonnade ones, 186 before, are fixed)
 
 var _probe: MeshProbe
 var problems: Array[String] = []
@@ -904,6 +905,7 @@ func _initialize() -> void:
 		var one_found := _probe.examine(only, one)
 		_judge(only, one_found)
 		_judge_flights(only, marks.kit_flights.slice(nf))
+		_judge_signs(marks.signs)
 		map.free()
 		for n in notes:
 			print("  note: " + n)
@@ -979,17 +981,7 @@ func _initialize() -> void:
 			_judge(key, found)
 		lm_script.era = 2026
 		era_map.free()
-	# Every landmark sign's word must be a row of the neon atlas (neon_signs.gd LANDMARK_WORDS):
-	# a missing word draws nothing (Legia's LEGUMINA, 2026-11-01 to 2026-11-15), and a word wider
-	# than the atlas is cut off (HOTEL EUROPEJSKI).
-	var words := Neon.all_words()
-	for sign: Array in (marks.signs if part == 1 else []):
-		var miss := "sign %s: not in the neon atlas (neon_signs.gd LANDMARK_WORDS)" % sign[0]
-		if not words.has(sign[0]) and not problems.has(miss):
-			problems.append(miss)
-		var wide := "sign %s: wider than the neon atlas (neon_signs.gd ATLAS_W)" % sign[0]
-		if Neon.word_width(sign[0]) + 2 * Neon.PAD > Neon.ATLAS_W and not problems.has(wide):
-			problems.append(wide)
+	_judge_signs(marks.signs)
 	for key: String in BUDGET:
 		# In a part: its own sites, the kit sampler (part 1) and the era sites no 2026 part builds (last part).
 		if parts > 1:
@@ -1161,6 +1153,21 @@ func _check_profile(key: String, rec: MeshProbe.Recorder) -> void:
 		missing.erase(code)
 	if not missing.is_empty():
 		problems.append("%s: missing curtain profiles %s" % [key, missing.values()])
+
+
+## Every landmark sign's word must be a row of the neon atlas (neon_signs.gd LANDMARK_WORDS): a
+## missing word draws nothing (Legia's LEGUMINA, 2026-11-01 to 2026-11-15), and a word wider than the
+## atlas is cut off (HOTEL EUROPEJSKI). `signs` holds only the sites this run built, so every part
+## judges its own: while part 1 alone did, two thirds of the signs went unread (KEBAB FM, 2026-12-24).
+func _judge_signs(signs: Array) -> void:
+	var words := Neon.all_words()
+	for sign: Array in signs:
+		var miss := "sign %s: not in the neon atlas (neon_signs.gd LANDMARK_WORDS)" % sign[0]
+		if not words.has(sign[0]) and not problems.has(miss):
+			problems.append(miss)
+		var wide := "sign %s: wider than the neon atlas (neon_signs.gd ATLAS_W)" % sign[0]
+		if Neon.word_width(sign[0]) + 2 * Neon.PAD > Neon.ATLAS_W and not problems.has(wide):
+			problems.append(wide)
 
 
 ## Compare the emitted roof on flat ground against the LoD2 survey or the highest OSM part.

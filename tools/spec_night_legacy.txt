@@ -208,12 +208,10 @@ teatr.md
 teatr_polski.md
 tides.md
 torwar.md
-towarowa22.md
 trojca.md
 trojca_solec.md
 uczennice_boskiego_mistrza.md
 ufficio_primo.md
-ujazdowski.md
 ujazdowskie_row1.md
 ujazdowskie_row2.md
 underpass-emilii-plater.md

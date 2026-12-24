@@ -1502,6 +1502,7 @@ tvp_powstancow
 tyszkiewicz_potocki
 ufficio_primo
 ujazdowski
+ujazdowski_lab
 ujazdowskie47
 umschlagplatz
 underpass
@@ -1615,3 +1616,6 @@ zus_senatorska
 zygmunt
 zyletkowiec
 karowa_yard
+klopotowskiego_2
+okrzei_1a
+karowa_corner_pavilions

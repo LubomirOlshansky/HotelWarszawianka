@@ -101,7 +101,10 @@ func _make() -> void:
 	_job = Activity.new()
 	_job.hud = _hud
 	_job.set("_scene_up", ctx.scene_up)
-	root.add_child(_job)
+	# In a viewport of its own that nobody sees, as main.gd's city is under a scene: an activity may live there.
+	var city := SubViewport.new()
+	root.add_child(city)
+	city.add_child(_job)
 	_job.set_process(false)
 
 
@@ -123,6 +126,7 @@ func _plays(ids: Array[String]) -> void:
 	var s := _show(ids)
 	_ok(not _hud.held, "a pedal held into a scene stays pressed: the HUD hears no finger go up under the pause")
 	_ok(s != null and paused and not _drawn and not _hud.visible, "a scene is up, but the game runs, the city is drawn or the HUD shows")
+	_ok(s != null and s.get_viewport() == _hud.get_viewport(), "the scene is drawn into the city's hidden viewport: a grey screen")
 	var seen: Array[String] = []
 	for i in 3000:
 		if _thens > 0:

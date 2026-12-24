@@ -66,7 +66,7 @@ const TABLE: Array[Dictionary] = [
 	{"key": "syrenka_plaza", "script": preload("res://scripts/syrenka_plaza.gd"), "node": "SyrenkaPlaza", "tris": 4000, "own": 0},
 	{"key": "norblin_lane", "script": preload("res://scripts/norblin_lane.gd"), "node": "NorblinLane", "tris": 31500, "own": 0,
 			"solo": ["norblin"]},
-	{"key": "towarowa22_life", "script": preload("res://scripts/towarowa22_life.gd"), "node": "Towarowa22Life", "tris": 20800, "own": 0,
+	{"key": "towarowa22_life", "script": preload("res://scripts/towarowa22_life.gd"), "node": "Towarowa22Life", "tris": 32200, "own": 0,
 			"solo": ["towarowa22"]},
 	{"key": "spire_staff_door", "script": preload("res://scripts/spire_staff_door.gd"), "node": "SpireStaffDoor", "tris": 1700, "own": 0},
 	{"key": "park_fontann", "script": preload("res://scripts/park_fontann.gd"), "node": "ParkFontann", "tris": 11800, "own": 2},
@@ -87,6 +87,8 @@ const TABLE: Array[Dictionary] = [
 	{"key": "praga_campfire", "script": preload("res://scripts/praga_campfire.gd"), "node": "PragaCampfire", "tris": 2000, "own": 1},
 	{"key": "deska_garden", "script": preload("res://scripts/deska_garden.gd"), "node": "DeskaGarden", "tris": 1230, "own": 0,
 			"solo": ["deski"]},
+	{"key": "ujazdowski_park", "script": preload("res://scripts/ujazdowski_park.gd"), "node": "UjazdowskiPark", "tris": 3000, "own": 0,
+			"solo": ["ujazdowski"]},
 	{"key": "florian_square", "script": preload("res://scripts/florian_square.gd"), "node": "FlorianSquare", "tris": 14000, "own": 0,
 			"solo": ["florian"]},
 	# The fronts study (front_kit.gd): built only with --front-study (`study` rows wait for their flag).
