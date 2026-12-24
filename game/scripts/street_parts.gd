@@ -844,7 +844,7 @@ static func extra(st: SurfaceTool, house: Transform3D, e: Dictionary, share: flo
 		"balustrade":
 			balustrade(st, xf, w, float(e.get("deep", 1.0)), paint)
 		"bow":
-			_bow(st, xf, w, float(e.get("deep", 1.4)), str(e.get("front", "solid")), paint, ink)
+			_bow(st, xf, w, float(e.get("deep", 1.4)), str(e.get("front", "solid")), paint, ink, bool(e.get("lean", false)))
 		"rubble":
 			# Rough stone: blocks in three tones, some standing out further.
 			var rows := maxi(1, roundi(h / 0.5))
@@ -975,7 +975,8 @@ static func balustrade(st: SurfaceTool, xf: Transform3D, w: float, deep: float, 
 
 
 ## A round balcony, `w` wide and `deep` out: "solid" its white wall with a rail on top, "iron" bars.
-static func _bow(st: SurfaceTool, xf: Transform3D, w: float, deep: float, kind: String, paint: Color, ink: Color) -> void:
+## `lean`: its rail, ledge and glass lie flat, a third of the cost, for the floors over the third.
+static func _bow(st: SurfaceTool, xf: Transform3D, w: float, deep: float, kind: String, paint: Color, ink: Color, lean := false) -> void:
 	var n := 7
 	var low := -0.32
 	var rim := 0.72 if kind == "solid" else 0.08
@@ -989,7 +990,10 @@ static func _bow(st: SurfaceTool, xf: Transform3D, w: float, deep: float, kind: 
 		var n_out := Vector3(mid.x / (w * w), 0, mid.z / (4.0 * deep * deep)).normalized()
 		_flat(st, xf, [p + Vector3(0, low, 0), q + Vector3(0, low, 0), q + Vector3(0, rim, 0), p + Vector3(0, rim, 0)], n_out, paint)
 		var own := xf * Transform3D(Basis(Vector3.UP, -atan2(q.z - p.z, q.x - p.x)), (p + q) * 0.5)
-		box(st, own, Vector3(0, 1.0, 0), Vector3(p.distance_to(q) + 0.04, 0.08, 0.08), ink)
+		if lean:
+			_flat(st, xf, [p + Vector3(0, 0.96, 0), q + Vector3(0, 0.96, 0), q + Vector3(0, 1.04, 0), p + Vector3(0, 1.04, 0)], n_out, ink)
+		else:
+			box(st, own, Vector3(0, 1.0, 0), Vector3(p.distance_to(q) + 0.04, 0.08, 0.08), ink)
 		if kind == "iron":
 			for k in 3:
 				box(st, own, Vector3(p.distance_to(q) * ((k + 0.5) / 3.0 - 0.5), 0.54, 0), Vector3(0.045, 0.92, 0.045), ink)
@@ -998,6 +1002,10 @@ static func _bow(st: SurfaceTool, xf: Transform3D, w: float, deep: float, kind: 
 		under.append(q + Vector3(0, low, 0))
 	_flat(st, xf, under, Vector3.DOWN, paint.darkened(0.2))
 	# What the glass behind it keeps in the shade.
+	if lean:
+		pane(st, xf, Vector3(0, 1.35, FACE + 0.05), w * 0.66, 2.2, Color("#4c6072"), Models.LIT_WINDOW)
+		pane(st, xf, Vector3(0, 1.35, FACE + 0.08), 0.1, 2.2, Color("#eceae4"))
+		return
 	box(st, xf, Vector3(0, 1.35, FACE + 0.02), Vector3(w * 0.66, 2.2, 0.06), Color("#4c6072"), Models.LIT_WINDOW)
 	box(st, xf, Vector3(0, 1.35, FACE + 0.06), Vector3(0.1, 2.2, 0.05), Color("#eceae4"))
 
@@ -1245,16 +1253,23 @@ static func pairs(st: SurfaceTool, xf: Transform3D, long: float, low: float, hig
 	# `plain`: no ruled squares on the wall; `single`: one window a field (both 2026-12-24, the cheap far house).
 	var plain := bool(look.get("plain", false))
 	var one := bool(look.get("single", false))
+	# `gone`: columns left out on every floor (a bay stands there); `flat_from`: from this floor of the zone up a pair's
+	# stone frame lies flat and has no ledge, a fifth of its cost.
+	var gone: Array = look.get("gone", [])
+	var flat_from := int(look.get("flat_from", 99))
 	for c in 0 if plain else cols + 1:
 		box(st, xf, Vector3(clampf(pitch * c, 0.1, long - 0.1), (low + high) * 0.5, FACE + 0.03), Vector3(0.2, high - low, 0.12), wall.lightened(0.1))
 	for r in n:
 		if not plain or r == 0:
 			box(st, xf, Vector3(long * 0.5, low + storey * r + 0.1, FACE + 0.03), Vector3(long, 0.2, 0.12), wall.lightened(0.1))
 		for c in cols:
+			if gone.has(c) or gone.has(float(c)):
+				continue
 			if one:
 				var field := Vector3(pitch * (c + 0.5), low + storey * (r + 0.5), FACE)
 				var hue := (c * 5 + r * 3) % 7
-				box(st, xf, field + Vector3(0, -h * 0.5 - 0.1, 0.06), Vector3(w + 0.3, 0.14, 0.16), stone)
+				if r < flat_from:
+					box(st, xf, field + Vector3(0, -h * 0.5 - 0.1, 0.06), Vector3(w + 0.3, 0.14, 0.16), stone)
 				pane(st, xf, field + Vector3(0, 0, 0.02), w + 0.1, h + 0.1, Color(str(look.get("frame", "#eeece6"))))
 				for s: float in [-1.0, 1.0]:
 					pane(st, xf, field + Vector3(s * w * 0.25, 0, 0.03), w * 0.5 - 0.1, h - 0.1, Color("#e6cf9c") if hue == 0 else Color("#465563") if hue % 2 == 0 else Color("#5b6f80"), Models.LIT_WINDOW if hue == 0 else Models.FIXED)
@@ -1262,8 +1277,12 @@ static func pairs(st: SurfaceTool, xf: Transform3D, long: float, low: float, hig
 			if r == 0 and (skip.has(c) or skip.has(float(c))):
 				continue
 			var at := Vector3(pitch * (c + 0.5), low + storey * (r + 0.54), FACE + 0.05)
-			box(st, xf, at, Vector3(w * 2.0 + 0.9, h + 0.42, 0.14), stone)
-			box(st, xf, at + Vector3(0, -h * 0.5 - 0.16, 0.14), Vector3(w * 2.0 + 0.6, 0.14, 0.2), stone.darkened(0.3))
+			if r >= flat_from:
+				pane(st, xf, at + Vector3(0, 0, 0.07), w * 2.0 + 0.9, h + 0.42, stone)
+				pane(st, xf, at + Vector3(0, -h * 0.5 - 0.16, 0.075), w * 2.0 + 0.6, 0.14, stone.darkened(0.3))
+			else:
+				box(st, xf, at, Vector3(w * 2.0 + 0.9, h + 0.42, 0.14), stone)
+				box(st, xf, at + Vector3(0, -h * 0.5 - 0.16, 0.14), Vector3(w * 2.0 + 0.6, 0.14, 0.2), stone.darkened(0.3))
 			for k in 2:
 				var s := k * 2.0 - 1.0
 				var pick := (c * 5 + r * 3 + k * 4) % 7
@@ -1275,7 +1294,7 @@ static func pairs(st: SurfaceTool, xf: Transform3D, long: float, low: float, hig
 
 
 ## What a house's row adds to its walls, after its floors (metres along the wall, up from the ground):
-## posts [[x, low, high, r, out, colour, "stone"]] round columns, or square ones of rough blocks;
+## posts [[x, low, high, r, out, colour, "stone", block height]] round columns, or square ones of rough blocks;
 ## ledges [{x, y, w, deep, front, paint}] balconies anywhere; bows [{at, w, deep, low, storey, n, wall, trim}] bays;
 ## gable {at, w, low, h, wall, trim}; gallery {from, to, low, high, deep, paint, panes}; eave {deep, h, paint};
 ## ends {left, right, paint} m of wall that closes the ends of a front; discs [[x, y, r, colour, out]]; flags [[x, y, colour]].
@@ -1285,7 +1304,7 @@ static func extras(st: SurfaceTool, xf: Transform3D, long: float, row: Dictionar
 	for p: Array in row.get("posts", []):
 		var own := xf * Transform3D(Basis.IDENTITY, Vector3(float(p[0]), 0, FACE + float(p[4])))
 		if p.size() > 6:
-			_stone_post(st, own, float(p[1]), float(p[2]), float(p[3]), Color(str(p[5])))
+			_stone_post(st, own, float(p[1]), float(p[2]), float(p[3]), Color(str(p[5])), float(p[7]) if p.size() > 7 else 0.7)
 		else:
 			_drum(st, own, float(p[1]), float(p[2]), float(p[3]), Color(str(p[5])))
 	for l: Dictionary in row.get("ledges", []):
@@ -1338,9 +1357,9 @@ static func _drum(st: SurfaceTool, xf: Transform3D, low: float, high: float, r: 
 
 
 ## A square pillar of rough stone blocks.
-static func _stone_post(st: SurfaceTool, xf: Transform3D, low: float, high: float, r: float, colour: Color) -> void:
+static func _stone_post(st: SurfaceTool, xf: Transform3D, low: float, high: float, r: float, colour: Color, course := 0.7) -> void:
 	box(st, xf, Vector3(0, (low + high) * 0.5, 0), Vector3(r * 1.7, high - low, r * 1.7), colour.darkened(0.3))
-	var n := maxi(2, roundi((high - low) / 0.7))
+	var n := maxi(2, roundi((high - low) / course))
 	var step := (high - low) / n
 	for i in n:
 		box(st, xf, Vector3(0, low + step * (i + 0.5), 0), Vector3(r * 2.0, step - 0.12, r * 2.0), colour.lightened(0.06 * (i % 2)))
@@ -1853,7 +1872,30 @@ static func extra_wilcza(st: SurfaceTool, xf: Transform3D, e: Dictionary, w: flo
 					pane(st, xf, at, ww + 0.26, wh + 0.26, paint)
 					for k: float in [-1.0, 1.0]:
 						pane(st, xf, at + Vector3(k * (ww * 0.25 + 0.02), 0, 0.03), ww * 0.5 - 0.05, wh, Color("#cfbb8c") if lit else ink, Models.LIT_WINDOW if lit else Models.FIXED)
-					box(st, xf, at + Vector3(0, -wh * 0.5 - 0.16, 0.06), Vector3(ww + 0.36, 0.12, 0.2), paint)
+					if r < int(e.get("sills", rows)):
+						box(st, xf, at + Vector3(0, -wh * 0.5 - 0.16, 0.06), Vector3(ww + 0.36, 0.12, 0.2), paint)
+		"yardfence":
+			# A yard's black iron fence, `h` high, and thick shrubs behind it, `deep` m of them, that hide the low wall the
+			# city draws there. `tall`: how high the shrubs grow.
+			for y: float in [0.16, h - 0.12]:
+				box(st, xf, Vector3(0, y, 0), Vector3(w, 0.06, 0.05), ink)
+			var bars := maxi(2, roundi(w / 0.24))
+			for i in bars:
+				pane(st, xf, Vector3(w * ((i + 0.5) / bars - 0.5), h * 0.5, 0.03), 0.055, h, ink)
+			for i in maxi(1, roundi(w / 3.0)) + 1:
+				box(st, xf, Vector3(w * (i / float(maxi(1, roundi(w / 3.0))) - 0.5), h * 0.5 + 0.06, 0), Vector3(0.09, h + 0.12, 0.09), ink)
+			var tall := float(e.get("tall", 1.7))
+			box(st, xf, Vector3(0, tall * 0.4, -0.14 - deep * 0.5), Vector3(w, tall * 0.8, deep), paint.darkened(0.3))
+			var n := maxi(1, roundi(w / 1.7))
+			for i in n:
+				var up: float = tall * [0.62, 0.8, 0.55, 0.72, 0.9][i % 5]
+				var hue: Color = [paint, paint.lightened(0.09), Color("#66702e"), paint.darkened(0.1), paint, Color("#6f6a30"), Color("#6b5a34")][(i * 3) % 7]
+				_crown(st, xf * Transform3D(Basis(Vector3.UP, i * 1.3), Vector3(w * ((i + 0.5) / n - 0.5), tall * 0.62, -0.1 - deep * 0.5)), Vector3(minf(1.25, w / n * 0.72), up, deep * 0.5), hue)
+		"picture":
+			# One lit picture behind a gallery's dark glass, its middle at `y`: frame, ground `paint`, a shape in `ink`.
+			pane(st, xf, Vector3(0, 0, PANE + 0.065), w + 0.14, h + 0.14, Color("#3a2a1c"))
+			pane(st, xf, Vector3(0, 0, PANE + 0.075), w, h, paint, Models.LIT_SIGN)
+			pane(st, xf, Vector3(w * 0.1, -h * 0.08, PANE + 0.085), w * 0.42, h * 0.5, ink, Models.LIT_SIGN)
 		"revolving":
 			var r := w * 0.5
 			var own := xf * Transform3D(Basis.IDENTITY, Vector3(0, 0, FACE + deep))
@@ -1875,6 +1917,19 @@ static func stand_wilcza(st: SurfaceTool, xf: Transform3D, kind: String, long: f
 			box(st, xf, Vector3(0, 2.5, 0), Vector3(0.2, 5.0, 0.2), Color("#5a4a3c"))
 			_crown(st, xf * Transform3D(Basis(Vector3.UP, long), Vector3(0, 6.7, 0)), Vector3(long * 0.5, 2.4, long * 0.5), tint)
 			box(st, xf, Vector3(0, 0.05, 0), Vector3(1.1, 0.12, 1.1), Color("#6d5b48"))
+		"oldplane":
+			# One of Wilcza's old trees: a thick trunk that leans to the road and forks, three crowns high over pavement and
+			# rail, none lower than 6 m; `long` across. Its lower crown hangs to the houses, away from the lens.
+			var bark := Color("#4b4038")
+			_bough(st, xf, Vector3(0, -0.1, 0), Vector3(0.25, 3.2, -0.12), 0.46, bark)
+			_bough(st, xf, Vector3(0.25, 3.1, -0.12), Vector3(-0.1, 6.0, 0.1), 0.38, bark)
+			_bough(st, xf, Vector3(-0.1, 5.8, 0.1), Vector3(-long * 0.24, 8.4, 0.2), 0.24, bark)
+			_bough(st, xf, Vector3(-0.05, 5.5, 0.05), Vector3(long * 0.26, 8.0, -0.9), 0.22, bark)
+			_bough(st, xf, Vector3(-0.1, 5.9, 0.1), Vector3(long * 0.06, 9.4, 0.3), 0.24, bark)
+			_crown(st, xf * Transform3D(Basis(Vector3.UP, 0.4), Vector3(-long * 0.14, 11.0, 0.1)), Vector3(long * 0.46, 2.6, long * 0.4), tint)
+			_crown(st, xf * Transform3D(Basis(Vector3.UP, 1.5), Vector3(long * 0.3, 9.0, -1.2)), Vector3(long * 0.33, 2.1, long * 0.36), tint.darkened(0.08))
+			_crown(st, xf * Transform3D(Basis(Vector3.UP, 2.3), Vector3(-long * 0.34, 8.5, -1.4)), Vector3(long * 0.27, 1.8, long * 0.27), tint.lightened(0.05))
+			box(st, xf, Vector3(0, 0.05, 0), Vector3(1.6, 0.12, 1.4), Color("#6d5b48"))
 		"bush":
 			_blob(st, xf * Transform3D(Basis.IDENTITY, Vector3(0, 1.7, 0)), Vector3(long * 0.42, 1.9, long * 0.4), tint)
 			_blob(st, xf * Transform3D(Basis(Vector3.UP, 0.5), Vector3(-long * 0.28, 1.2, 0.3)), Vector3(long * 0.3, 1.3, long * 0.3), tint.darkened(0.12))
@@ -2029,6 +2084,69 @@ static func extra_kos(st: SurfaceTool, xf: Transform3D, e: Dictionary, w: float,
 				_flat(st, xf, [Vector3(x, 0.0, FACE), Vector3(x, 0.0, FACE + deep - 0.2), Vector3(x, 0.87, FACE + deep - 0.2), Vector3(x, 0.87, FACE)], Vector3(s, 0, 0), shade)
 			if bool(e.get("flowers", false)):
 				_flower_boxes(st, xf * Transform3D(Basis.IDENTITY, Vector3(0, 1.0, FACE + deep - 0.08)), w - 0.1, ink)
+		"kos_balusters":
+			# A heavy stone balcony read from down the street: its balusters are light shapes flat on deep shade, so that
+			# they stay apart at any angle, its cheeks as well as its front. `flowers` as `kos_balcony`.
+			box(st, xf, Vector3(0, -0.09, FACE + deep * 0.5), Vector3(w, 0.18, deep), paint.lightened(0.05))
+			box(st, xf, Vector3(0, -0.26, FACE + deep * 0.45), Vector3(w - 0.24, 0.17, deep * 0.9), paint.darkened(0.1))
+			box(st, xf, Vector3(0, 0.45, FACE + deep * 0.5 - 0.07), Vector3(w - 0.24, 0.9, deep - 0.14), paint.darkened(0.72))
+			box(st, xf, Vector3(0, 0.95, FACE + deep * 0.5), Vector3(w, 0.15, deep), paint.lightened(0.08))
+			for s: float in [-1.0, 1.0]:
+				var x := s * (w * 0.5 - 0.45)
+				box(st, xf, Vector3(x, -0.5, FACE + deep * 0.36), Vector3(0.36, 0.34, deep * 0.72), paint)
+				box(st, xf, Vector3(x, -0.82, FACE + deep * 0.2), Vector3(0.32, 0.34, deep * 0.4), paint.darkened(0.1))
+				box(st, xf, Vector3(s * (w * 0.5 - 0.13), 0.44, FACE + deep - 0.13), Vector3(0.26, 0.88, 0.26), paint)
+			for side: float in [-1.0, 0.0, 1.0]:
+				var run := w - 0.52 if side == 0.0 else deep - 0.26
+				var turn := Basis(Vector3.UP, side * PI * 0.5)
+				var at := Vector3(0, 0, FACE + deep - 0.12) if side == 0.0 else Vector3(side * (w * 0.5 - 0.1), 0, FACE + run * 0.5)
+				var own := xf * Transform3D(turn, at)
+				var n := maxi(2, roundi(run / 0.34))
+				for i in n:
+					var x := run * ((i + 0.5) / n - 0.5)
+					# Slim at its head, fat at its belly, on a little foot.
+					_flat(st, own, [Vector3(x - 0.05, 0.42, 0), Vector3(x + 0.05, 0.42, 0), Vector3(x + 0.05, 0.88, 0), Vector3(x - 0.05, 0.88, 0)], Vector3.BACK, paint.lightened(0.12))
+					_flat(st, own, [Vector3(x - 0.05, 0.0, 0), Vector3(x + 0.05, 0.0, 0), Vector3(x + 0.1, 0.24, 0), Vector3(x + 0.05, 0.46, 0), Vector3(x - 0.05, 0.46, 0), Vector3(x - 0.1, 0.24, 0)], Vector3.BACK, paint.lightened(0.12))
+			if bool(e.get("flowers", false)):
+				_flower_boxes(st, xf * Transform3D(Basis.IDENTITY, Vector3(0, 1.0, FACE + deep - 0.08)), w - 0.1, ink)
+		"kos_rails":
+			# Light iron rails before a floor's windows, for the floors over the second: `w` the wall, `n` its columns, `on`
+			# those that have one (all without it), each `h` wide and `deep` out; `slab` its floor's colour. Bars are flat.
+			var n := int(e.get("n", 1))
+			var on: Array = e.get("on", [])
+			for c in n:
+				if not on.is_empty() and not on.has(c) and not on.has(float(c)):
+					continue
+				var own := xf * Transform3D(Basis.IDENTITY, Vector3(w * ((c + 0.5) / n - 0.5), 0, 0))
+				box(st, own, Vector3(0, 0.98, FACE + deep), Vector3(h, 0.07, 0.07), ink)
+				pane(st, own, Vector3(0, 0.12, FACE + deep), h, 0.05, ink)
+				var bars := maxi(4, roundi(h / 0.42))
+				for i in bars + 1:
+					pane(st, own, Vector3((h - 0.05) * (float(i) / bars - 0.5), 0.53, FACE + deep), 0.05, 0.86, ink)
+				if e.has("slab"):
+					box(st, own, Vector3(0, -0.1, FACE + deep * 0.5), Vector3(h, 0.2, deep), Color(str(e["slab"])))
+					for s: float in [-0.5, 0.5]:
+						_flat(st, own, [Vector3(s * h, 0.94, FACE), Vector3(s * h, 0.94, FACE + deep), Vector3(s * h, 1.01, FACE + deep), Vector3(s * h, 1.01, FACE)], Vector3(signf(s), 0, 0), ink)
+		"kos_patch":
+			# Where a wall's plaster has come off: a ragged flat piece, `w` by `h`, `deep` m out of the wall's face.
+			patch(st, xf, [Vector2(-w * 0.5, h * 0.12), Vector2(-w * 0.18, 0.0), Vector2(w * 0.33, h * 0.07), Vector2(w * 0.5, h * 0.5), Vector2(w * 0.2, h * 0.72), Vector2(w * 0.05, h), Vector2(-w * 0.3, h * 0.8)], FACE + deep, paint)
+		"kos_mirror":
+			# Hala Koszyki's gate mirrored in the glass over the road: pylons, stepped gable and arched window as three flat
+			# tones, thinner than the mullions before them. `paint` the stone, `ink` the window.
+			var top := h * 0.82
+			for step: Array in [[0.72, 0.0, 0.62], [0.5, 0.62, 0.77], [0.3, 0.77, 0.88], [0.2, 0.88, 1.0]]:
+				pane(st, xf, Vector3(0, h * (float(step[1]) + float(step[2])) * 0.5, FACE), w * float(step[0]), h * (float(step[2]) - float(step[1])), paint)
+			for s: float in [-1.0, 1.0]:
+				pane(st, xf, Vector3(s * w * 0.43, top * 0.5, FACE), w * 0.14, top, paint.lightened(0.12))
+				pane(st, xf, Vector3(s * w * 0.43, top + h * 0.03, FACE + 0.004), w * 0.17, h * 0.06, paint.lightened(0.22))
+			var arc: Array = [Vector2(-w * 0.27, h * 0.06)]
+			for i in 9:
+				arc.append(Vector2(-cos(PI * i / 8.0) * w * 0.27, h * (0.34 + 0.36 * sin(PI * i / 8.0))))
+			arc.append(Vector2(w * 0.27, h * 0.06))
+			patch(st, xf, arc, FACE + 0.004, ink)
+			for x: float in [-0.1, 0.1]:
+				pane(st, xf, Vector3(x * w, h * 0.33, FACE + 0.008), w * 0.03, h * 0.54, paint)
+			pane(st, xf, Vector3(0, h * 0.34, FACE + 0.008), w * 0.54, h * 0.035, paint)
 		"kos_flowers":
 			_flower_boxes(st, xf * Transform3D(Basis.IDENTITY, Vector3(0, 0, FACE + deep)), w, ink)
 		"kos_leaf":
@@ -2092,12 +2210,31 @@ static func _panes(st: SurfaceTool, xf: Transform3D, w: float, low: float, high:
 ## A slim crown in three bands of seven flat faces, wide low down.
 static func _crown(st: SurfaceTool, xf: Transform3D, r: Vector3, colour: Color) -> void:
 	var rings: Array[Vector2] = [Vector2(0.3, -1.0), Vector2(0.92, -0.55), Vector2(1.0, 0.1), Vector2(0.62, 0.72), Vector2(0.0, 1.0)]
+	# Each ring is turned a little on the one under it; both sides of a joint use the same corners, so no light shows.
+	var at := func(k: int, i: int) -> Vector3:
+		var a := TAU * (i % 7 + 0.25 * k) / 7.0
+		return Vector3(cos(a) * r.x * rings[k].x, r.y * rings[k].y, sin(a) * r.z * rings[k].x)
+	var foot: Array = []
+	for i in 7:
+		foot.append(at.call(0, i))
+	_flat(st, xf, foot, Vector3.DOWN, colour.darkened(0.3))
 	for k in rings.size() - 1:
 		for i in 7:
-			var a := TAU * (i + 0.25 * k) / 7.0
-			var b := TAU * (i + 1 + 0.25 * k) / 7.0
-			var low: Vector2 = rings[k]
-			var top: Vector2 = rings[k + 1]
-			var n := Vector3(cos((a + b) * 0.5), 0.9 * (k - 1.2), sin((a + b) * 0.5)).normalized()
-			_flat(st, xf, [Vector3(cos(a) * r.x * low.x, r.y * low.y, sin(a) * r.z * low.x), Vector3(cos(b) * r.x * low.x, r.y * low.y, sin(b) * r.z * low.x),
-					Vector3(cos(b) * r.x * top.x, r.y * top.y, sin(b) * r.z * top.x), Vector3(cos(a) * r.x * top.x, r.y * top.y, sin(a) * r.z * top.x)], n, colour.darkened(0.14 - 0.07 * k).lightened(0.05 * (i % 3)))
+			var a := TAU * (i + 0.5 + 0.25 * k) / 7.0
+			var n := Vector3(cos(a), 0.9 * (k - 1.2), sin(a)).normalized()
+			# Patches of yellow and of deep olive, as on the city's own trees.
+			var tint := colour.darkened(0.14 - 0.07 * k).lightened(0.05 * (i % 3))
+			var pick := (i * 5 + k * 3) % 8
+			if pick == 1 or pick == 6:
+				tint = tint.lerp(Color("#c9a22c"), 0.34)
+			elif pick == 3:
+				tint = tint.lerp(Color("#4e5420"), 0.38)
+			var pts: Array = [at.call(k, i), at.call(k, i + 1), at.call(k + 1, i + 1), at.call(k + 1, i)]
+			_flat(st, xf, pts if k < 3 else pts.slice(0, 3), n, tint)
+
+
+## A bough or a piece of trunk from `a` to `b`, `thick` m square.
+static func _bough(st: SurfaceTool, xf: Transform3D, a: Vector3, b: Vector3, thick: float, colour: Color) -> void:
+	var up := (b - a).normalized()
+	var side := up.cross(Vector3.BACK).normalized()
+	box(st, xf * Transform3D(Basis(side, up, side.cross(up)), (a + b) * 0.5), Vector3.ZERO, Vector3(thick, a.distance_to(b), thick), colour)
