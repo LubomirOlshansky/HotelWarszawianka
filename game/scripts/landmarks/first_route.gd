@@ -16,8 +16,8 @@ const M136_WALL: Array[Vector2] = [Vector2(-1034.8, -168.0), Vector2(-1041.8, -1
 		Vector2(-1028.3, -183.5), Vector2(-1023.5, -171.6)]
 const M136_WING: Array[Vector2] = [Vector2(-1023.5, -171.6), Vector2(-1028.3, -183.5), Vector2(-1018.2, -186.9),
 		Vector2(-1007.0, -190.2), Vector2(-994.2, -194.3), Vector2(-989.7, -182.3)]
-const M136_STONE := Color("#d9d2bd")
-const M136_BASE := Color("#c6bea8")
+const M136_STONE := Color("#d8d3c6")
+const M136_BASE := Color("#c6bfaf")
 const M136_PALE := Color("#efece2")   # the portico's columns and slabs, painted white
 const M136_LINE := Color("#8f8a7c")   # the dark string courses
 const M136_ROOF := Color("#686a6b")
@@ -116,9 +116,10 @@ func _m136_side(g: float) -> void:
 	var w := kit_front_out(M136_WALL[0], M136_WALL[4], out)
 	var cols: Array = [w * 0.24, w * 0.55, w * 0.84]
 	kit_casements(cols, _m136_sills(g), 1.6, 0.8, M136_FRAME)
-	kit_shopfront(w * 0.35, g + 0.2, g + 3.1, 2.6, M136_LINE, PAL_GLASS_DARK, Color("#a02630"))
+	for u: float in cols:
+		kit_shopfront(u, g + 0.2, g + 3.1, 1.15, M136_LINE, PAL_GLASS_DARK, Color("#a02630"))
 	kit_casements(cols, [g + 5.0], 1.6, 1.0, M136_FRAME)
-	var at := _w(w * 0.35, 0.1)
+	var at := _w(float(cols[1]), 0.1)
 	signs.append(["KAWA", Vector3(at.x, g + 3.18, at.y), Vector3(_b.x, 0.0, _b.y), 0.42, Color("#fff2dc")])
 	kit_attic(0.0, w, g + M136_TOP, M136_PALE.darkened(0.06), 1.2)
 	w = kit_front_out(M136_WING[0], M136_WING[5], out)
@@ -280,6 +281,16 @@ func _s30_shop(f: Array, g: float, w: float) -> void:
 
 ## The yard face and the two ends.
 func _s30_back(g: float) -> void:
+	# The base's east end, which faces the driver: four upper windows and the café's blue glass
+	# round the street corner (street photos of autumn 2026).
+	var e := kit_front_out(S30_BASE[9], S30_BASE[8], Vector2(0.94, -0.35))
+	kit_night("office_rows")
+	kit_panes(_spread(0.8, e - 3.0, 4), [g + 4.45], 2.4, 1.5, PAL_GLASS_DARK)
+	var at_street := _w(0.0, 0.0).distance_to(S30_BASE[9]) < 1.0
+	var u0 := 0.5 if at_street else e - 4.1
+	_kquad(u0, u0 + 3.6, g + 0.2, g + 3.0, 0.05, Color("#1f4fa8"))
+	for k in 3:
+		_kquad(u0 + 0.12 + k * 1.16, u0 + 1.12 + k * 1.16, g + 0.5, g + 2.86, 0.09, PAL_GLASS_DARK, _lit(u0 + k, g))
 	kit_night("flats_warm", S30_TOP)
 	for f: Array in [[S30_FLATS[3], S30_FLATS[4], -S30_OUT, 24], [S30_FLATS[1], S30_FLATS[2], -S30_OUT, 3], [S30_FLATS[5], S30_FLATS[6], -S30_OUT, 3],
 			[S30_FLATS[0], S30_FLATS[1], Vector2(-0.94, 0.35), 2], [S30_FLATS[6], S30_FLATS[7], Vector2(0.94, -0.35), 2]]:

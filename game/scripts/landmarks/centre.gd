@@ -4268,7 +4268,7 @@ const DTC_SHOP := Color("#6e7f84")      # the dark shop windows deep under the c
 const DTC_GLASS := Color("#a6bdb4")     # the curtain wall: frosted pale green-grey panels (F's photos 2026-11-15)
 const DTC_ALU := Color("#c9cdcf")       # fascia, cornice, soffit: light aluminium
 const DTC_SLAT := Color("#a47a4c")      # the top storey's timber slats (F's aerial 2026-12-01)
-const DTC_ROOF := Color("#4f5559")      # the main roof
+const DTC_ROOF := Color("#5a6064")      # the main roof
 const DTC_TOP_ROOF := Color("#5d6468")  # the top storey's roof
 const DTC_SOFFIT := Color("#eceeea")    # the arcade's white slatted ceiling (F's photo of the pasaż)
 const DTC_SKY := Color("#cfd8dc")       # the roof lights, lit at night
@@ -5021,7 +5021,10 @@ const TOWER75_RAIL := Color("#c9cdcf")
 const TOWER75_WINDOWS := Color("#6c7680")  # the sisters' window rows between the bands
 const TOWER75_METAL := Color("#a7adb2")    # Chmielna 35's grey metal panels (F's photos 2026-12-01)
 const TOWER75_WHITE := Color("#e4e4df")    # the sisters' white bands
-const TOWER_LEDGE := Color("#e2e4e2")      # the two northern towers' pale floor ledges
+const TOWER_LEDGE := Color("#b9bdbf")      # the two northern towers' level metal bands (autumn 2026 photos)
+## The names on the two northern towers' roofs, facing west and north (street photos of 28 November
+## 2026), as parodies: teal by the stores, the burger chain's white at the Świętokrzyska corner.
+const TOWER_WHITE_WORDS := [["HAJSENSE", Color(0.12, 0.9, 0.62)], ["WACZEK", Color(1.0, 1.0, 1.0)]]
 const TOWER75_STONE := Color("#8e9396")    # the shop floor's piers
 const TOWER75_LOGGIA := Color("#3d4348")   # a loggia's recess
 const TOWER_WHITE_AT := [Vector2(-897.7, 59.4), Vector2(-985.0, -128.0)]
@@ -5135,8 +5138,8 @@ func _build_tower75(site: Dictionary) -> void:
 
 
 func _build_tower_white(site: Dictionary) -> void:
-	# F 2026-12-01 (the aerial): the three towers are one design; only Chmielna 35 has the masts
-	# and the letters.
+	# F 2026-12-01 (the aerial): the three towers are one design; only Chmielna 35 has the masts.
+	# These two carry a lit name each (TOWER_WHITE_WORDS, photos of 28 November 2026).
 	_build_wall_tower(site, true, false)
 	if site.has("infill"):
 		_build_tower_infill(site["infill"])
@@ -5268,7 +5271,8 @@ func _build_wall_tower(site: Dictionary, metal: bool, crown := true) -> void:
 		# stays inside the model instead of showing as a blank slab (F 2026-12-01).
 		var grown := _largest(Geometry2D.offset_polygon(shaft, 0.8, Geometry2D.JOIN_MITER))
 		if grown.size() >= 3:
-			shaft = grown
+			# Metre-long corners in a face would restart the skin's windows there.
+			shaft = _simplify(grown, 0.7)
 	if Geometry2D.is_polygon_clockwise(shaft) != Geometry2D.is_polygon_clockwise(outline):
 		shaft.reverse()
 	var top := g + 75.0
@@ -5331,7 +5335,7 @@ func _build_wall_tower(site: Dictionary, metal: bool, crown := true) -> void:
 			var a := shaft[i]
 			var b := shaft[(i + 1) % shaft.size()]
 			var run := a.distance_to(b)
-			if run < 8.0 or run > longest * 0.85:
+			if not crown or run < 8.0 or run > longest * 0.85:  # the northern two have level rows only
 				continue
 			var d := (b - a) / run
 			var o := _out(shaft, a, b)
@@ -5350,14 +5354,17 @@ func _build_wall_tower(site: Dictionary, metal: bool, crown := true) -> void:
 	_prism(_square(c, 3.2), top, top + 3.0, Color("#b9bdbe"), Color("#8b9296"), M_STONE, M_STONE)
 	if not crown:
 		# The two northern towers (3D Tiles and street photos, 2026-12-24): a roof packed with plant
-		# inside a low parapet, and a pale ledge a storey, so the walls read as stacked bands.
+		# inside a low parapet, and a level metal band a storey over the skin's window rows.
 		_parapet(shaft, top, 0.9, clad.lightened(0.15))
 		_roof_plant(shaft, func(_p: Vector2) -> float: return top + 0.02, 7, 1.6)
 		var ledge := _largest(Geometry2D.offset_polygon(shaft, 0.22, Geometry2D.JOIN_MITER))
 		for f in floors:
 			# The skin's windows start 0.8 m over every storey line counted from the ground (S_PUNCHED).
-			var y := g + (ceilf(TOWER75_PODIUM / TOWER75_STOREY) + f) * TOWER75_STOREY + 0.72
-			_prism(ledge, y - 0.42, y, TOWER_LEDGE, TOWER_LEDGE, M_STONE, M_STONE)
+			var y := g + (ceilf(TOWER75_PODIUM / TOWER75_STOREY) + f) * TOWER75_STOREY + 0.84
+			_prism(ledge, y - 1.36, y, TOWER_LEDGE, TOWER_LEDGE, M_STONE, M_STONE)
+		var word: Array = TOWER_WHITE_WORDS[1 if c.distance_to(TOWER_WHITE_AT[1]) < 40.0 else 0]
+		for want: Vector2 in [Vector2(-0.94, 0.34), Vector2(-0.34, -0.94)]:
+			_roof_frame(shaft, _edge_facing(shaft, want, 8.0), top + 0.6, 0.9, 5.4, word[0], word[1], 0.9)
 	if metal and crown:
 		var axis := (shaft[1] - shaft[0]).normalized()
 		for s: float in [-4.5, 4.5]:
@@ -5460,7 +5467,7 @@ const PKO_PENT_TOP := 38.6              # the curved glass top floor, set back b
 ## Tiles top and oblique views, 2026-12-24); it stops 9 m short of Sienkiewicza's end.
 const PKO_PENT := [Vector2(0.6, 1.2), Vector2(12.0, 1.8), Vector2(24.0, 3.2), Vector2(35.0, 5.4), Vector2(46.5, 8.2),
 		Vector2(46.5, 14.0), Vector2(0.6, 14.0)]
-const PKO_TERRACE := Color("#b9b4a8")   # the terrace's pale slabs
+const PKO_TERRACE := Color("#8f9190")   # the terrace's grey slabs
 const PKO_COPPER := Color("#4f7f73")    # the green metal edge of the cornice and the top floor
 ## The roofs' plant (3D Tiles 2026-12-24), `_roof_rows` with u, v of this frame: the top floor's, the wings'.
 const PKO_PENT_ROWS := [["box", 10.0, 11.0, 3.4, 2.4, 2.0], ["sky", 24.0, 9.6, 1.1, 0.9, 0.4], ["pale", 28.0, 12.0, 1.8, 1.4, 1.4],
@@ -5474,9 +5481,10 @@ const PKO_EAST_ROWS := [["box", 20.0, 59.0, 2.4, 2.0, 1.6], ["pale", 28.0, 60.0,
 const PKO_CORNER := [44.0, 49.0, 55.4, 63.4]
 const PKO_WING := 25.0
 const PKO_EAST := 28.5
+const PKO_STAIR := 41.0
 const PKO_GRANITE := Color("#5a3830")   # polished dark red-brown granite (the photo)
 const PKO_PIER := Color("#7a4a3d")
-const PKO_WING_WALL := Color("#c9ab9c") # the wings' pale pink stone (3D Tiles and the photos of 2024)
+const PKO_WING_WALL := Color("#d6c2b6") # the wings' pale pink stone (3D Tiles and the photos of 2024)
 const PKO_GLASS := Color("#5f87a3")
 const PKO_ROOF := Color("#6c7074")
 const PKO_BLUE := Color("#1f4f8f")      # the bank's fascia
@@ -5593,6 +5601,8 @@ func _build_pko_branch(site: Dictionary) -> void:
 	_prism(_ring_out(box, 0.25), g + PKO_EAST - 0.2, g + PKO_EAST + 0.15, PKO_COPPER, PKO_ROOF, M_STONE, M_STONE)
 	for r: Array in [[0.0, PKO_SLAB, 0.45, PKO_DEEP], [PKO_LEN - 0.45, PKO_SLAB, PKO_LEN, PKO_CORNER[1]], [0.0, PKO_DEEP - 0.45, cu0, PKO_DEEP]]:
 		_prism(_pko_rect(r[0], r[1], r[2], r[3]), g + PKO_WING, g + PKO_WING + 0.4, PLANT_PALE, PLANT_PALE, M_STONE, M_STONE)
+	# the pale stair block that rises over the slab from the courtyard's north-west corner
+	_prism(_pko_rect(7.0, PKO_SLAB - 0.1, 15.5, PKO_SLAB + 9.0), g + PKO_WING, g + PKO_STAIR, PKO_WING_WALL.lightened(0.12), PKO_ROOF, M_STONE, M_STONE)
 	# the courtyard floor, paved dark
 	_mode = M_STONE
 	_cap(_pko_rect(cu0, cv0, cu1, cv1), g + 0.05, PKO_PAVING)

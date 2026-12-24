@@ -25,7 +25,7 @@ Site key `marsz136` in `game/scripts/landmarks/first_route.gd` (`_find_marsz136`
 | side | faces | view | photo | hero | shows |
 | --- | --- | --- | --- | --- | --- |
 | west | Marszałkowska | 270 | refs/first_route/day/065.jpg, refs/first_route/day/064.jpg | yes | base of two floors, two tiers of three bays between white columns, balconies, two attic floors, balustrade |
-| south | Świętokrzyska | 0 | refs/first_route/day/061.jpg, refs/first_route/day/054.jpg | yes | three window columns in the corner block, nine in the wing, string courses, two balcony columns, red shop fascias |
+| south | Świętokrzyska | 0 | refs/first_route/day/061.jpg, refs/first_route/day/054.jpg | yes | three window columns in the corner block, nine in the wing, string courses, two balcony columns, red shop fascias, three shopfronts under the corner block (KAWA over the middle one) |
 | east | the neighbour's yard | 90 | none (closed yard, 3D view h090 only) | no | plain window columns |
 | north | the yard | 180 | none (closed yard, 3D view h180 only) | no | plain window columns, party wall on the corner block |
 
@@ -37,8 +37,8 @@ Flat grey, chimney blocks and small vents down the middle on both levels (`_roof
 
 | Part | Colour | Material code |
 | --- | --- | --- |
-| Stone | #d9d2bd | M_STONE |
-| Base | #c6bea8 | M_STONE |
+| Stone | #d8d3c6 | M_STONE |
+| Base | #c6bfaf | M_STONE |
 | Portico | #efece2 | M_STONE |
 | String courses | #8f8a7c | M_STONE |
 | Roof | #686a6b | M_STONE |

@@ -5,7 +5,7 @@ Site key `tower_white` in `game/scripts/landmarks/centre.gd` (`_find_behind`, `_
 photo from Plac Defilad, the street photos and the 3D Tiles view of that day, over the mapped 75 m
 outlines at (-897.7, 59.4) and (-985.0, -128.0) (`TOWER_WHITE_AT`). Unnamed: no card, not on the
 picking grid. Chmielna 35 (`tower75`, tower75.md) is the third of the one design; only it has the
-masts and the letters.
+masts. Since 2026-12-24 these two carry a lit roof name each.
 
 ## 1. Identity
 
@@ -14,7 +14,7 @@ over dark window rows. What makes them read:
 
 1. **White spandrel bands** every storey over **dark window rows**, a white pier every 1.5 m.
 2. **A dark glass shop floor** with grey stone piers, the shaft overhanging it.
-3. **A flat roof with a plant room**, no masts and no letters (Chmielna 35's only).
+3. **A flat roof with a plant room** and a lit name on a frame, facing west and north (street photos of 28 November 2026): HAJSENSE in teal by the stores, WACZEK in white at the Świętokrzyska corner.
 
 ## 2. Massing
 
@@ -38,7 +38,7 @@ The zone is that hull grown 7 m.
 | north sister side piece | part at -970, -134: h 75.0 m (OSM tag only), 16 corners, 17 x 5 m, 81 m2 | no separate volume; it drew as a blank box beside the model | fixed: inside the hull, which is grown 0.8 m so the LoD2 skin stays inside |
 | north sister shop floor | part at -986, -129: h 7.0 m (OSM tag only), 5 corners, 18 x 13 m, 237 m2, and about a dozen 1 x 1 m parts at 7.0 and 8.9 m (the piers) | a two-storey dark glass floor with grey piers | match: 7 m, piers 0.38 m every 4.6 m of the outline |
 | south sister shop floor | not mapped as a 7 m part in this box | the same glazed floor | fixed: drawn from the outline inset 0.6 m, 7 m high; not measured on the view |
-| roof plant | not mapped | a plant room only (no masts, no frame) | fixed: 6.4 m square, 3 m tall; masts and letters left to tower75 |
+| roof plant | not mapped | a plant room only (no masts, no frame) | fixed: 6.4 m square, 3 m tall; masts left to tower75, roof names since 2026-12-24 |
 | Junior's parts beside the south sister | parts at -932, 58 (h 22.0 m, 6 x 6 m), -931, 79 (h 20.5 m, 86 x 23 m), -931, 71 (h 17.5 m, 97 x 30 m), -901, 37 (h 14.0 m, 58 corners, 24 x 21 m) | the department store and a low part by the tower | not ours: Domy Towarowe Centrum's Junior (site `dtc`) and a neighbour's low part; the 14 m part is not confirmed outside the zone on the view |
 | parts beside the north sister | parts at -958, -126 (h 27.4 m, 25 x 8 m) and -957, -140 (h 24.1 m, 15 x 3 m) | lower buildings east of the tower | not ours: a neighbour's buildings, no model of this site covers them |
 
@@ -48,7 +48,7 @@ The zone is that hull grown 7 m.
 - **Shaft (7 to 74 m)**: plain dark window rows #6c7680, a white band #e4e4df a storey (2.95 m, 1.05 m tall, 0.14 m proud), white piers every 1.5 m, 0.28 m wide, so each window is a single pane between bands and piers.
 - **Parapet (74 to 75 m)**: the white, a shade lighter.
 
-- **Floor ledges (2026-12-24)**: a thin pale ledge #e2e4e2 round every storey, so the faces read in floors from the crossing.
+- **Floor ledges (2026-12-24)**: a level metal band #b9bdbf, 1.36 m tall, round every storey, so the faces read in floors from the crossing.
 
 | side | faces | view | photo | hero | shows |
 | --- | --- | --- | --- | --- | --- |
@@ -61,7 +61,7 @@ The zone is that hull grown 7 m.
 
 Since 2026-12-24: a low parapet and `_roof_plant` units on the deck instead of one box.
 
-Flat, #8b9296, a plant room #b9bdbe in the middle. No masts and no letters.
+Flat, #8b9296, a plant room #b9bdbe in the middle. No masts; a roof name on a 5.4 m frame along the west and north edges (`TOWER_WHITE_WORDS`).
 
 ## 5. Colour and material
 
@@ -89,7 +89,7 @@ Profile: office_rows
 
 | element | where | colour | hours | kit call |
 | --- | --- | --- | --- | --- |
-| none | no light is built on these two towers in code | the building surface's window glow only | all night | the masts and letters are Chmielna 35's only (`_build_wall_tower`, `crown` false) |
+| letters | west and north roof edges | teal HAJSENSE, white WACZEK | all night | `_roof_frame` (`_build_wall_tower`, `crown` false) |
 
 By day and in rain: the white bands catch the low sun and stand out against the dark window rows;
 the wet street shows the dark shop floor.

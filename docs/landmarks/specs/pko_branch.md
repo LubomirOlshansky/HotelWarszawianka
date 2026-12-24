@@ -23,7 +23,7 @@ Frame: u along Marszałkowska towards Sienkiewicza (south), v east, origin (-984
 
 | volume | map | 3D view | verdict |
 | --- | --- | --- | --- |
-| slab, u 0..56, v 0..14 | parts of 34 m at -970, 0 and -975, -3 | a dark slab with a pale terrace behind the edge | match: 34.5 m |
+| slab, u 0..56, v 0..14 | parts of 34 m at -970, 0 and -975, -3 | a dark slab with a grey terrace behind the edge | match: 34.5 m |
 | top floor, u 0.6..46.5 | parts of 38 m at -962, -9 and -968, -6 | glass that bows away from the street to the south, green metal edge | fixed: a curved ring to 38.6 m |
 | stair tops at -949, 3 and -960, -26 | 40 m, 9 x 9 m | boxes on the top floor's roof | fixed: roof plant |
 | wings round the court | 24 to 25.5 m | pale wings, flat grey roofs with plant | match: 25 m |
@@ -51,8 +51,9 @@ Grey roofs with boxes, fans, roof lights, ducts and felt seams placed from the 3
 | --- | --- | --- |
 | Granite ends, cornice | #5a3830 | M_STONE |
 | Glass bays, top floor | #5f87a3 and darker | M_GLASS |
-| Wings | #c9ab9c | M_SKIN + S_PUNCHED |
+| Wings | #d6c2b6 | M_SKIN + S_PUNCHED |
 | Roofs | #6c7074 | M_STONE |
+| Terrace | #8f9190 | M_STONE |
 | Green metal edge | #4f7f73 | M_STONE |
 | Fascias | #1f4f8f | M_STONE |
 
@@ -88,6 +89,7 @@ L2, triangle budget of 900 (built: 744) (`check_mesh_quality.gd`).
 | bays | 17 glass panes and 18 piers | 3.3 m, 11.6 to 33.4 m | west face | M_GLASS, M_STONE | front |
 | offices | square windows, granite bands | two floors from 5.3 m | west face | M_PANE | front |
 | shops | kit_shop_band, fascias, sign | 3.4 m | west face | M_PANE | sign |
+| stair | prism | 8.5 x 9 m, to 41 m | u 7..15.5, behind the slab | M_STONE | roof |
 | top_floor | curved prism with a metal edge | 46 x 13 m, 4.1 m | behind the terrace | M_GLASS | roof |
 | wings | ring walls and roof cap | 56 x 50 m, 25 m | v 14..64 | M_SKIN S_PUNCHED | plain |
 | plant | `_roof_rows` | 0.1 to 2.4 m tall | all roofs | M_STONE | roof |

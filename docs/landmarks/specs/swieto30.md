@@ -24,7 +24,7 @@ Site key `swieto30` in `game/scripts/landmarks/first_route.gd` (`_find_swieto30`
 | side | faces | view | photo | hero | shows |
 | --- | --- | --- | --- | --- | --- |
 | south | Świętokrzyska | 0 | refs/first_route/street/089.jpg, refs/first_route/street/093.jpg, refs/first_route/street/095.jpg | yes | shop glass between pale piers, a ribbon of windows over it, fascias, the panels above through the trees |
-| east | Bagno | 90 | refs/first_route/street/085.jpg | no | pale wall with few windows over the shop corner |
+| east | Bagno | 90 | refs/first_route/street/085.jpg | no | pale wall with four upper windows, blue café glass at the street corner |
 | west | the pavilion's roof | 270 | none (hidden by trees, 3D view h270 only) | no | plain wall, few windows |
 | north | the yard | 180 | none (closed yard, 3D view h180 only) | no | window columns |
 
