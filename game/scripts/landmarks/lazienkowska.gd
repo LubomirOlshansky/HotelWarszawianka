@@ -100,15 +100,19 @@ func _torwar_hall(g: float) -> void:
 	var mid := (v0 + v1) * 0.5
 	for side: float in [-1.0, 1.0]:
 		var u: float = u1 if side > 0.0 else u0
+		var bays: Array[float] = []
 		for k in TW_BAYS:
-			_tw_window(g, _w(u, mid + (k - (TW_BAYS - 1) * 0.5) * TW_BAY), _b, _a * side)
+			bays.append(mid - v0 + (k - (TW_BAYS - 1) * 0.5) * TW_BAY)
+		_tw_glazing(g, _w(u, v0), _w(u, v1), _a * side, bays)
 		for k in TW_BAYS + 1:
 			var v := mid + (k - TW_BAYS * 0.5) * TW_BAY
 			_lbox(u + side * 0.15, v, 0.3, 0.7, g + 5.6, g + 12.6, TW_WHITE)
+	var north: Array[float] = []
 	for k in 8:
 		var u := lerpf(u0, u1, (k + 0.5) / 8.0)
 		if u < -14.0 or u > 11.0:  # the plant block hides the middle ones
-			_tw_window(g, _w(u, v0), _a, -_b)
+			north.append(u - u0)
+	_tw_glazing(g, _w(u0, v0), _w(u1, v0), -_b, north)
 	# the rooflights and the felt's joints
 	for at: Vector2 in [Vector2(-33.0, -112.0), Vector2(-30.0, -91.0), Vector2(-26.5, -85.5), Vector2(-30.0, -79.0), Vector2(-26.0, -71.5),
 			Vector2(-33.0, -50.0), Vector2(32.0, -111.0), Vector2(31.0, -92.0), Vector2(32.0, -67.0), Vector2(31.5, -43.0)]:
@@ -120,16 +124,20 @@ func _torwar_hall(g: float) -> void:
 		_cap(_urect(s - 0.12, s + 0.12, v0, v1), g + 13.76, Color("#474b4e"))
 
 
-## One of the hall's windows on the wall point `at`: dark glass, and the lattice panel in its middle.
-func _tw_window(g: float, at: Vector2, along: Vector2, out: Vector2) -> void:
-	var pane := func(hw: float, y0: float, y1: float, proud: float, col: Color) -> void:
-		_wall(at - along * hw + out * proud, at + along * hw + out * proud, g + y0, g + y1, out, col)
-	_mode = _lit(at.x + at.y, g + 6.4)
-	pane.call(2.75, 6.4, 11.6, 0.07, TW_GLASS)
+## The hall's windows on the wall from `from` to `to`, `at` m along it: dark glass, and the lattice in its middle.
+func _tw_glazing(g: float, from: Vector2, to: Vector2, out: Vector2, at: Array[float]) -> void:
+	var wide := kit_front_out(from, to, out)
+	var cols: Array[float] = []
+	for m in at:
+		cols.append(m if _o.distance_squared_to(from) < 0.01 else wide - m)
+	kit_face(0.0)
+	kit_panes(cols, [g + 6.4], 5.5, 5.2, TW_GLASS, 0.07)
 	_mode = M_STONE
-	pane.call(1.6, 6.6, 11.4, 0.16, TW_LATTICE)
-	for k in 4:
-		pane.call(1.35, 6.85 + k * 1.13, 7.65 + k * 1.13, 0.22, TW_LATTICE_IN)
+	for u in cols:
+		_wall(_w(u - 1.6, 0.16), _w(u + 1.6, 0.16), g + 6.6, g + 11.4, _b, TW_LATTICE)
+		for k in 4:
+			_wall(_w(u - 1.35, 0.22), _w(u + 1.35, 0.22), g + 6.85 + k * 1.13, g + 7.65 + k * 1.13, _b, TW_LATTICE_IN)
+	_tw_frame()
 
 
 ## The vault: a low barrel in overlapping felt strips, a white crescent at each end, a kerb round its foot.
