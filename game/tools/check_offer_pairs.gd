@@ -338,6 +338,7 @@ func _places() -> Dictionary:
 		out["round-up depot"] = {"is": g.jobs.roundup.tag, "at": _flat(g.jobs.roundup.depots[0]["at"])}
 	out["pub door"] = {"is": Tapczan.PILL, "at": Tapczan.ring_point()}
 	out["chairs door"] = {"is": ChairRace.PILL, "at": ChairRace.RING}
+	g.settings.race_spots = true  # DEV's switch: a player does not meet it yet
 	out["street race's start"] = {"is": ClosedRace.SPOT_PILL, "at": g.activities.list.filter(func(a: Activity) -> bool: return a is ClosedRace)[0]._spots[0]["at"]}
 	out["shisha spot"] = {"is": "shisha", "at": _flat(g.shisha.spot), "due": func() -> void: g.shisha._spot_armed = true}
 	out["rival ahead"] = {"is": "rival prompt", "due": _rival_near}

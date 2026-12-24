@@ -92,6 +92,9 @@ const ROPE_FALLS := 1.6
 ## A hit from here on (m/s) and the couple say something, not more often than this (s).
 const BUMP := 3.0
 const BUMP_GAP := 6.0
+## The back seat talks this soon into a drive, then this often on a leg of the convoy (s).
+const CHAT_IN := 2.5
+const CHAT_GAP := 45.0
 ## Both ribbons this full: the questline's gold.
 const GOLD_RIBBON := 0.9
 ## The bot's pace: an average player's on the road (the race bench's test driver), m/s in the lanes.
@@ -155,6 +158,13 @@ var _honk_t := 0.0
 var _said_t := -INF
 var _bump_t := 0.0
 var _chat_t := INF
+## Lines of the back seat still to come on this drive: tags of TALK.
+var _chats: Array[String] = []
+## "group/tag" -> which of its lines was said last (`_pick`).
+var _turns := {}
+## The second of the couple's round at the last look (`_mishap_tick`).
+var _round := 0.0
+var _weather: Node
 var _route := PackedVector2Array()
 var _under_way := false
 var _ghost: Traffic.Driver
@@ -188,6 +198,7 @@ func install(ctx: GameCtx) -> bool:
 	sfx = ctx.sfx
 	bubbles = ctx.bubbles
 	dialogue = ctx.dialogue
+	_weather = ctx.weather
 	clock = ctx.hour
 	car = ctx.car
 	vehicle = ctx.vehicle
@@ -256,6 +267,14 @@ func _process(dt: float) -> void:
 
 func _words(key: String) -> Array:
 	return DialogueTable.words(WORDS, key)
+
+
+## One of the lines `group` has for `key`, [Polish, English, notes]: each in its turn, from a random one on.
+func _pick(group: String, key: String) -> Array:
+	var all := DialogueTable.all_words(group, key)
+	var id := group + "/" + key
+	_turns[id] = (int(_turns.get(id, randi() % all.size())) + 1) % all.size()
+	return all[_turns[id]]
 
 
 ## A no, or nobody there: a run cut short is given up with it (activity.gd `_declined` drops its mark).
@@ -374,7 +393,10 @@ func _drive_to() -> void:
 	_hold = 0.0
 	_tick_t = 0.0
 	_stage_t = 0.0
-	_chat_t = 2.5 if stop > 0 else INF
+	_chats.clear()
+	if stop > 0:
+		_chats.append("rain" if stop == 1 and _weather != null and _weather.raining() else "to_" + str(row["id"]))
+	_chat_t = CHAT_IN
 	_route = PackedVector2Array()
 	if data["legs"].has(row["by"]):
 		_start_leg(row["by"])
@@ -430,6 +452,8 @@ func _start_leg(on: String) -> void:
 		_start_bot()
 	_set_cast()
 	set_target(Vector2(convoy.stop_at.x, convoy.stop_at.z), false, Vector3.INF, NEAR)
+	for i in DialogueTable.all_words(TALK, "on_" + on).size():
+		_chats.append("on_" + on)
 	_honk_t = HONK.x
 	_log("%s, %.0f m%s" % [on, convoy.length, " without the convoy" if _alone else ""])
 
@@ -575,7 +599,13 @@ func _open_photo() -> void:
 		finder.visible = not on
 		hud.visible = on)
 	add_child(finder)
-	finder.say(_said(DialogueTable.words(TALK, "photo_" + stops()[stop]["id"])))
+	_finder_say("photo_" + str(stops()[stop]["id"]))
+
+
+## A line of the couple and their guests in the viewfinder, with the face of whose it is.
+func _finder_say(key: String) -> void:
+	var l := _pick(TALK, key)
+	finder.say(_said(l), str((l[2] as Dictionary).get("who", "")))
 
 
 func _said(l: Array) -> String:
@@ -639,7 +669,34 @@ func _go_live() -> void:
 	shoot = Shoot.LIVE
 	_shoot_t = 0.0
 	_called = false
+	_round = _second()
 	finder.live(true, SHOTS - taken.size(), not taken.is_empty())
+
+
+## The second of the couple's round.
+func _second() -> float:
+	return fposmod(_cast.clock, Shot.ROUND) if _cast != null else 0.0
+
+
+## What goes wrong in the round is heard (the stop's `sound`), and Aunt Bożenka has a word about it, which stays until
+## the next shout. Not over the first stop's lesson: there she waits for the first picture.
+func _mishap_tick() -> void:
+	var was := _round
+	_round = _second()
+	var row: Dictionary = stops()[stop]
+	if sfx != null and _cast != null and row.has("sound") and _passed(was, row["sound"][1]):
+		sfx.play_at(row["sound"][0], _cast.middle)
+	if stop == 0 and taken.is_empty():
+		return
+	if _passed(was, Shot.MISHAP.x):
+		_finder_say("aunt_" + str(row["id"]))
+	elif _passed(was, Shot.CALL):
+		finder.say("")
+
+
+## Second `u` of the round came since second `was`.
+func _passed(was: float, u: float) -> bool:
+	return (was < u and _round >= u) or (_round < was and (was < u or _round >= u))
 
 
 ## The viewfinder waits for a tap: the guests shout as the moment comes.
@@ -649,7 +706,8 @@ func _live_tick() -> void:
 		_called = calls
 		finder.call_out(_said(_words("gorzko")) if calls else "")
 		if calls and sfx != null:
-			sfx.play_at("crowd_cheer", _cast.middle, -8.0)
+			sfx.play_at("wedding_gorzko", _cast.middle)
+	_mishap_tick()
 	if _bot and not taken.is_empty():
 		move_on()
 	elif _bot and calls and fposmod(_cast.clock, Shot.ROUND) >= Shot.MOMENT.x + BOT_TAP:
@@ -665,7 +723,7 @@ func tap() -> void:
 	if phase != Phase.RUN or stage != Stage.PHOTO or shoot != Shoot.LIVE:
 		return
 	var v := Shot.verdict(_cast.clock if _cast != null else 0.0)
-	_take(v, _words("joke_" + stops()[stop]["id"]) if v == Shot.Verdict.OUTTAKE else _words("said_" + Shot.NAMES[v]))
+	_take(v, _pick(WORDS, "joke_" + str(stops()[stop]["id"]) if v == Shot.Verdict.OUTTAKE else "said_" + str(Shot.NAMES[v])))
 
 
 ## A picture of what is on the screen now. The figures stand still under the print.
@@ -676,6 +734,8 @@ func _take(v: int, joke: Array) -> void:
 	taken.append(shot)
 	if sfx != null:
 		sfx.play("phone_shutter", 8.0)
+		if v != Shot.Verdict.ALBUM and _cast != null:
+			sfx.play_at("wedding_cheer" if v == Shot.Verdict.FRAME else "wedding_laugh", _cast.middle)
 	finder.live(false)
 	finder.say("")
 	finder.call_out("")
@@ -869,6 +929,8 @@ func _open_gate() -> void:
 	if _cast == null:
 		_stop_done()
 		return
+	if sfx != null:
+		sfx.play_at("wedding_accordion", _cast.middle)
 	_neighbour_say("rope")
 	_gate_card()
 
@@ -904,7 +966,7 @@ func _drop_rope(line: String) -> void:
 	if _cast != null:
 		_cast.play(Cast.Clip.ACT)
 	if sfx != null and _cast != null:
-		sfx.play_at("crowd_cheer", _cast.middle)
+		sfx.play_at("wedding_cheer", _cast.middle)
 	_neighbour_say(line)
 
 
@@ -946,6 +1008,8 @@ func _open_album() -> void:
 	var full := roundi(100.0 * (ribbons[0] + ribbons[1]) * 0.5)
 	var pick := _words("album_cover")
 	var text := [0, 1].map(func(i: int) -> String: return "%s\n%s\n%s" % [body[i], str(line[i]) % [full, paid[0], paid[1]], pick[i]])
+	if sfx != null:
+		sfx.play("wedding_accordion")
 	show_card(_words("album_title"), text,
 			PackedStringArray(["%s|%s" % _words("album_ok")]))
 	_log("done: %d zł, ribbons %s, pictures %s, %.0f s" % [paid[0], ribbons, album, _run_t])
@@ -1036,7 +1100,7 @@ func _on_said(what: StringName) -> void:
 	if not what in MUST_SAY and _run_t - _said_t < LINE_GAP:
 		return
 	_said_t = _run_t
-	var l := _words(what)
+	var l := _pick(WORDS, what)
 	if what == &"gone_on":
 		hud.toast(str(l[0]), str(l[1]))
 	elif bubbles != null:
@@ -1044,17 +1108,21 @@ func _on_said(what: StringName) -> void:
 		bubbles.say(func() -> Vector3: return d.pos, BEST_MAN, str(l[0]), str(l[1]), 3.0, ROSE, 3.0)
 
 
-## A word from the back seat a little into each drive.
+## A word from the back seat a little into each drive; a leg of the convoy is minutes long and has more of them.
 func _chat(dt: float) -> void:
 	_chat_t -= dt
-	if _chat_t <= 0.0:
-		_chat_t = INF
-		_couple_say("to_" + stops()[stop]["id"], 4.5)
+	if _chat_t > 0.0 or _chats.is_empty():
+		return
+	_chat_t = CHAT_GAP
+	_couple_say(_chats.pop_front(), 4.5)
 
 
+## Kinga or Igor, whose the line is.
 func _couple_say(what: String, seconds: float) -> void:
-	if dialogue != null and _only == "":
-		dialogue.say(car, _words("couple")[0], TALK, what, seconds, colour, 2.4, true)
+	if bubbles == null or _only != "":
+		return
+	var l := _pick(TALK, what)
+	bubbles.say(car, str((l[2] as Dictionary).get("who", "Kinga")), str(l[0]), str(l[1]), seconds, colour, 2.4)
 
 
 func on_bump(speed: float) -> void:

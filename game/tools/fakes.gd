@@ -42,6 +42,7 @@ const GameSfx := preload("res://scripts/sfx.gd")
 
 
 class Hud extends CanvasLayer:
+	signal vehicle_pressed
 	signal card_pressed(index: int)
 	signal abort_pressed
 	signal challenge_pressed
@@ -237,9 +238,12 @@ class Hud extends CanvasLayer:
 	var card_ticket := {}
 	func set_card_ticket(parts: Dictionary) -> void:
 		card_ticket = parts
+		if int(parts.get("close", -1)) >= 0:
+			close_as = int(parts["close"])
 
 	## As hud.gd: whether the HELI chip is locked (it toasts then). A check sets `vehicle_locked`.
 	var vehicle_locked := false
+	var heli_call := Callable()
 	func refuse_locked() -> bool:
 		return vehicle_locked
 
@@ -1155,6 +1159,9 @@ class Sfx extends Node3D:
 	## A one-shot with no place (sfx.gd `play`): kept as [name, Vector3.INF].
 	func play(n: String, _gain_db := 0.0, _pitch := 1.0, _bus := &"SFX") -> void:
 		played.append([n, Vector3.INF])
+
+	func horn_player() -> void:
+		play("horn_player")
 
 	func pub_bed(on: bool) -> void:
 		pub_on = on

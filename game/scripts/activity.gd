@@ -955,9 +955,7 @@ func _show_ring() -> void:
 	var chapter := invitation_id()
 	if QuestBook.StoryArc.number(chapter) > 0:
 		var head := QuestBook.fmt("story_call", [QuestBook.StoryArc.number(chapter), QuestBook.StoryArc.chapters().size()])
-		var hook := QuestBook.StoryArc.hook(chapter, "opening", wallet.intro if wallet != null else {})
-		if hook.is_empty():
-			hook = QuestBook.StoryArc.hook(chapter, "sms")
+		var hook := _ring_hook(chapter)
 		if not hook.is_empty():
 			head = ["%s\n%s" % [head[0], hook[0]], "%s\n%s" % [head[1], hook[1]]]
 		pl = str(head[0])
@@ -971,6 +969,12 @@ func _show_ring() -> void:
 	_own_card()
 	hud.ticker_out()
 	Access.buzz(60, 0.6)
+
+
+## The friend's words on a story chapter's call card, [pl, en] ([] none).
+func _ring_hook(chapter: String) -> Array:
+	var hook := QuestBook.StoryArc.hook(chapter, "opening", wallet.intro if wallet != null else {})
+	return QuestBook.StoryArc.hook(chapter, "sms") if hook.is_empty() else hook
 
 
 ## Runs that open from this hour on are "tonight" on the call card.

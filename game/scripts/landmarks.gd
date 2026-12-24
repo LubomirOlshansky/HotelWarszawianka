@@ -2055,8 +2055,8 @@ const INFO := {
 			"Port żeglarski przy Zaruskiego: klubowy domek, pomosty i jachty, które zimują tu od pokoleń.",
 			"The sailing harbour by Zaruskiego street: a club house, finger piers and yachts that have wintered here for generations."],
 	"bulwary_pawilony": ["Pawilony na bulwarach",
-			"Betonowe pawilony wpuszczone w nabrzeże, z trawą na dachu. Latem bary, leżaki i kolejka po lemoniadę.",
-			"Concrete pavilions set into the embankment, grass on their roofs. In summer: bars, deck chairs and a queue for lemonade."],
+			"Czarne drewniane pawilony na nabrzeżu, z białymi pergolami. Latem bary, leżaki i kolejka po lemoniadę.",
+			"Black timber pavilions on the quay, with white pergolas. In summer: bars, deck chairs and a queue for lemonade."],
 	"bulwary_bary": ["Kontenery na bulwarach",
 			"Kontenery z okienkiem: piwo, lemoniada, zapiekanki. Leżak obok zawsze zajęty.",
 			"Containers with a hatch: beer, lemonade, zapiekanki. The deck chair next to it is always taken."],
@@ -2198,6 +2198,7 @@ const PARTS: Array[String] = [
 	"karowa_yard",
 	"kaw",
 	"kladka",
+	"kladka_houses",
 	"mdm",
 	"mdm_houses",
 	"mirek",
@@ -2243,9 +2244,11 @@ const PARTS: Array[String] = [
 	"wola",
 	"wola_offices",
 	"pepeo_tower",
+	"towarowa",
 	"fuel",
 	"works",
 	"powstancow",
+	"kladka_west",
 ]
 const PART_DIR := "res://scripts/landmarks/"
 
@@ -3309,6 +3312,9 @@ func _find_sites() -> void:
 	_run(&"_find_powstancow_pergola", [])
 	_run(&"_find_powstancow_pavilion", [])
 	_run(&"_find_swietokrzyska14", [])
+	_run(&"_find_klopotowskiego_2", [])
+	_run(&"_find_okrzei_1a", [])
+	_run(&"_find_karowa_corner_pavilions", [])
 	# Petrol stations (game/data/fuel_stations.json), quiet: after the existing picking IDs.
 	_run(&"_find_fuel", [])
 
@@ -3757,6 +3763,12 @@ func build(surface, near := Rect2(), only := "") -> void:
 				_run(&"_build_stygmatow", [s])
 			"palac_sapiehow":
 				_run(&"_build_palac_sapiehow", [s])
+			"klopotowskiego_2":
+				_id = 0
+				_run(&"_build_klopotowskiego_2", [s])
+			"okrzei_1a":
+				_id = 0
+				_run(&"_build_okrzei_1a", [s])
 			"powstancow_pavilion":
 				_id = 0
 				_run(&"_build_powstancow_pavilion", [s])
@@ -3766,6 +3778,9 @@ func build(surface, near := Rect2(), only := "") -> void:
 			"powstancow_pergola":
 				_id = 0
 				_run(&"_build_powstancow_pergola", [s])
+			"karowa_corner_pavilions":
+				_id = 0
+				_run(&"_build_karowa_corner_pavilions", [s])
 			"warecka_hotel":
 				_id = 0
 				_run(&"_build_warecka_hotel", [s])
