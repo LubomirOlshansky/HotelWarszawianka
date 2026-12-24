@@ -269,6 +269,8 @@ var _map_tap: Array = []
 ## Helicopter height pads: +1 held climbs, -1 sinks.
 var climb := 0.0
 var flying := false
+## A guided flight (tajny_klient.gd, first_flight.gd): the ▲ ▼ pads and the ✕ are away, and hints about flying keep quiet.
+var guided := false
 ## Whether the opening has unlocked HELI and the phone.
 var vehicle_shown := true
 ## Loop 2e: pixels per point (the HUD was sized in 720-line units before), the screen and its
@@ -1864,6 +1866,8 @@ func _pedal_rects(thumb := true) -> Array[Rect2]:
 	if touch_off or (_pedals_hidden and not flying):
 		return out  # desktop: --no-touch keeps none
 	var disc := func(c: Vector2, r: float) -> Rect2: return Rect2(c - Vector2.ONE * r, Vector2.ONE * r * 2.0)
+	if flying and guided:
+		return out
 	if flying:
 		out.append(disc.call(_climb_centre(1), (PAD_R + 4.0) * pt))
 		out.append(disc.call(_climb_centre(-1), (PAD_R + 4.0) * pt))
@@ -1987,6 +1991,8 @@ func touch_targets() -> Dictionary:
 	var disc := func(c: Vector2, r: float) -> Rect2: return Rect2(c - Vector2.ONE * r, Vector2.ONE * r * 2.0)
 	if touch_off:
 		pass  # desktop: --no-touch, no pedals or pads to press
+	elif flying and guided:
+		pass
 	elif flying:
 		out["climb"] = disc.call(_climb_centre(1), PAD_R * pt)
 		out["sink"] = disc.call(_climb_centre(-1), PAD_R * pt)
@@ -4216,6 +4222,20 @@ func set_flying(on: bool) -> void:
 	_mark()
 
 
+func set_guided(on: bool) -> void:
+	guided = on
+	if _status_abort != null:
+		_status_abort.visible = not on  # a guided flight has no way out, so no dead ✕
+	climb = 0.0
+	_climb_index = -1
+	_pad.queue_redraw()
+
+
+## The ▲ ▼ pads are on the screen (drawn, touched and kept clear of).
+func _climb_pads() -> bool:
+	return flying and not guided and not touch_off
+
+
 ## The speech bubbles (bubbles.gd): above the target pointer, below the panels. PT-10: the
 ## pointer used to draw over every bubble and the banner.
 func add_speech(b: Bubbles) -> void:
@@ -6324,7 +6344,7 @@ func _input(event: InputEvent) -> void:
 		if touch.pressed:
 			if _over_panel(touch.position):
 				pass  # a button takes it
-			elif not touch_off and flying and (touch.position.distance_to(_climb_centre(1)) < PAD_REACH * pt
+			elif _climb_pads() and (touch.position.distance_to(_climb_centre(1)) < PAD_REACH * pt
 					or touch.position.distance_to(_climb_centre(-1)) < PAD_REACH * pt):
 				_climb_index = touch.index
 				climb = 1.0 if touch.position.distance_to(_climb_centre(1)) < touch.position.distance_to(_climb_centre(-1)) else -1.0
@@ -6572,7 +6592,7 @@ func _track_tap(touch: InputEventScreenTouch) -> void:
 	if touch.pressed:
 		var p := touch.position
 		var on_control := _over_panel(p) or p.y < _row_bottom() or (_minimap != null and _minimap.get_global_rect().has_point(p)) \
-				or (flying and (p.distance_to(_climb_centre(1)) < PAD_REACH * pt or p.distance_to(_climb_centre(-1)) < PAD_REACH * pt)) \
+				or (_climb_pads() and (p.distance_to(_climb_centre(1)) < PAD_REACH * pt or p.distance_to(_climb_centre(-1)) < PAD_REACH * pt)) \
 				or _on_pedals(p)
 		if not on_control and _taps.is_empty():
 			_taps[touch.index] = [p, Time.get_ticks_msec()]
@@ -7102,7 +7122,7 @@ func spotlight_target_rect(target := "") -> Rect2:
 		"phone":
 			return Rect2(_phone_button.position, _phone_button.size) if _phone_button.visible else Rect2()
 		"climb":
-			return disc.call(_climb_centre(1), PAD_R * pt) if flying and not touch_off else Rect2()
+			return disc.call(_climb_centre(1), PAD_R * pt) if _climb_pads() else Rect2()
 		"brake":
 			if flying or touch_off or _pedals_hidden:
 				return Rect2()
@@ -7819,6 +7839,8 @@ func _draw_pad() -> void:
 		_pad.draw_circle(_stick_origin, STICK_R * pt, Color(CARD_BG, 0.72))
 		_pad.draw_arc(_stick_origin, STICK_R * pt - 0.6 * pt, 0, TAU, 40, Color(1, 1, 1, 0.3), 1.3 * pt)
 		_pad.draw_circle(_stick_point, 16.0 * pt, Color(INK, 0.9))
+	if flying and guided:
+		return
 	if flying:
 		for direction in _UP_DOWN:
 			var c := _climb_centre(direction)

@@ -2065,6 +2065,14 @@ func _check_screen(screen: Vector2i) -> int:
 				if hud.call_showing():
 					problems.append("%s quest offer: the phone view stayed up" % tag)
 			_check_state(hud, bubbles, "%s %s%s" % [tag, state, " + " + mode if mode != "" else ""])
+			if state == "helicopter":  # a guided flight: no height pads, no ✕, and both come back
+				hud.set_guided(true)
+				var guided: Dictionary = hud.touch_targets()
+				if guided.has("climb") or guided.has("sink") or (hud.get("_status_abort") as Control).visible:
+					problems.append("%s guided helicopter: a height pad or the ✕ is up" % tag)
+				hud.set_guided(false)
+				if hud.touch_targets().has("climb") == hud.touch_off or not (hud.get("_status_abort") as Control).visible:
+					problems.append("%s helicopter after a guided flight: the height pads or the ✕ stayed away" % tag)
 			if mode == "left-handed" and state in ["car, Point", "car, Classic", "helicopter"]:
 				# The pressable discs all on the left half; the credit line is gone (credits page in Settings).
 				var tt: Dictionary = hud.touch_targets()
