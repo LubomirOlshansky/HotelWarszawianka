@@ -1081,6 +1081,8 @@ func play_scenes(ids: Array[String], then: Callable) -> void:
 		then.call()
 		return
 	var hud_was: bool = hud.visible
+	# The HUD hears no finger go up under the pause: a ▼ or GAS held into the scene stayed pressed after it.
+	hud.release_all()
 	hud.visible = false
 	_scene_up.call(true)
 	pixel_scenes = PixelScene.new(there, dialogue)

@@ -16,7 +16,7 @@ static func go(tree: SceneTree, m) -> void:
 		Vector3.UP, 0.07 if m.part == "wait" else 0.12
 	)
 	m.sun.light_energy = 1.05
-	K.aim(k, eye, eye + dir * 40.0 + Vector3(0, 2.3, 0), 26.0, Vector3(0.45, -0.7, -0.55))
+	K.aim(k, eye, eye + dir * 40.0 + Vector3(0, 1.3, 0), 26.0, Vector3(0.45, -0.7, -0.55))
 	var F := Transform3D(
 		Basis(dir.cross(Vector3.UP).normalized(), Vector3.UP, -dir), Vector3(eye.x, g, eye.z) + dir * 8.0
 	)
@@ -53,6 +53,9 @@ static func go(tree: SceneTree, m) -> void:
 		)
 		C.ball(s, Vector3(-3.0, 0.36 + 0.74 * i, -1.2), Vector3(0.26, 0.26, 0.06), Color("#6b6d7a"), 12)
 		C.ball(s, Vector3(-3.0, 0.36 + 0.74 * i, -1.16), Vector3(0.12, 0.12, 0.06), Color("#ffc72e"), 10)
+	# a parapet: without it the edge cuts the sign on the roof behind into nonsense
+	bx.call(Vector3(0, 0.64, -14.0), Vector3(60, 1.28, 0.3), Color("#b9bab6"))
+	bx.call(Vector3(0, 1.31, -14.0), Vector3(60, 0.08, 0.5), Color("#d6d6d0"))
 	K.mesh(s, sp)
 	var out: String = m.out
 	if m.part == "wait":
@@ -103,8 +106,10 @@ static func go(tree: SceneTree, m) -> void:
 			var low: float = K.key(t, [[2.6, 0.0], [3.1, 1.0]])
 			V.root.rotation.y = K.key(t, [[0, -1.35], [2.6, -1.35], [3.1, -0.75]])
 			for q: Array in [[V.l, 1.0], [V.r, -1.0]]:
-				q[0][0].rotation = Vector3(lerpf(-1.15, -0.45, low), 0, lerpf(0.0, 0.15 * q[1], low))
-				q[0][1].rotation = Vector3(lerpf(-1.1, -1.2, low), 0, 0)
+				q[0][0].rotation = Vector3(
+					lerpf(-1.45, -0.45, low), 0, lerpf(-0.45 if q[1] > 0 else 0.1, 0.15 * q[1], low)
+				)
+				q[0][1].rotation = Vector3(lerpf(-1.25, -1.2, low), 0, 0)
 			if t > 3.6:
 				V.l[0].rotation = Vector3(-0.2, 0, K.key(t, [[3.6, 0.2], [3.9, 1.0]]))
 				V.l[1].rotation = Vector3(0, 0, K.key(t, [[3.6, 0.2], [3.9, 1.3]]))
@@ -114,7 +119,7 @@ static func go(tree: SceneTree, m) -> void:
 			var vb: Basis = V.root.transform.basis
 			cam.transform = Transform3D(
 				vb * Basis(Vector3.RIGHT, 0.25 * low),
-				V.root.position + vb * Vector3(lerpf(-0.12, -0.05, low), lerpf(1.62, 1.12, low), lerpf(0.33, 0.42, low))
+				V.root.position + vb * Vector3(lerpf(-0.12, -0.05, low), lerpf(1.62, 1.12, low), lerpf(0.4, 0.42, low))
 			)
 			if m.test and f % 10:
 				continue
