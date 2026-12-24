@@ -1,0 +1,16 @@
+{
+ "checked": "2026-12-24",
+ "source": "OpenStreetMap, 2026-12-24 (bus and tram route relations, one-way, weight and access tags)",
+ "streets": {
+  "Aleja „Solidarności”": {"bus": ["160", "190"], "night": ["N11", "N16", "N21", "N61", "N71"], "note": "Trams 4, 13, 20, 23, 26 in the middle; the buses share their lane."},
+  "Floriańska": {"bus": [], "note": "No line passes the church."},
+  "Plac Weteranów 1863 roku": {"bus": []},
+  "Olszowa": {"bus": []},
+  "Targowa": {"bus": ["120", "135", "138", "162", "166", "169", "170", "338", "509", "512"], "night": ["N02", "N03", "N14", "N16", "N21", "N64", "N71"]},
+  "Księdza Ignacego Kłopotowskiego": {"bus": ["135", "162"], "night": ["N14", "N64"], "not": ["truck"], "note": "Weight limit 2.5 t, the city's buses excepted: no lorries or coaches."},
+  "Stefana Okrzei": {"bus": ["135", "162"], "night": ["N14", "N64"]},
+  "Jagiellońska": {"bus": ["135"]},
+  "Józefa Sierakowskiego": {"bus": []},
+  "Ząbkowska": {"bus": ["138"]}
+ }
+}
