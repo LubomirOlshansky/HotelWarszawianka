@@ -3650,9 +3650,12 @@ func _hold_grid() -> void:
 const GRID_HOLD_BOXES: Array = [[RailCut.WKD_BOX, 14.0]]
 ## Turned plots held between two levels, [ring, at least m, at most m]. Towarowa 22 (2026-12-24): GUGiK flew
 ## over the building pits and earth heaps, 2 m under and 1 m over the streets round them (12.2-13.3 m); the
-## finished quarter is level paving. The second ring is the pit's edge by Prosta, where the street is lower.
+## finished quarter is level paving. The second ring is the strip along Towarowa, whose carriageway lies
+## at 12.2-12.5 m (held at 12.6 m it bulged under the traffic, check_walk SAG); the third is the pit's edge
+## by Prosta, where the street is lower too. Nodes a street stands on must keep the street's own level.
 const GRID_HOLD_RINGS: Array = [
-	[[Vector2(-2621.6, 473.7), Vector2(-2337.4, 377.7), Vector2(-2262.5, 599.4), Vector2(-2546.7, 695.4)], 12.6, 13.4],
+	[[Vector2(-2608.3, 469.3), Vector2(-2337.4, 377.7), Vector2(-2262.5, 599.4), Vector2(-2533.4, 691.0)], 12.6, 13.4],
+	[[Vector2(-2621.6, 473.7), Vector2(-2608.3, 469.3), Vector2(-2533.4, 691.0), Vector2(-2546.7, 695.4)], 12.25, 13.4],
 	[[Vector2(-2585.6, 445.8), Vector2(-2527.8, 426.2), Vector2(-2523.0, 440.5), Vector2(-2580.8, 460.0)], 12.2, 13.4],
 ]
 
