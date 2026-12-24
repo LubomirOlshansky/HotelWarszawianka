@@ -81,9 +81,9 @@ crazy                quick
 credits              quick
 crowds               quick
 cyclehang            roads
+dawn                 quick
+dawn-run             local     slow
 decisions            quick
-decks                quick
-decks-run            local     slow
 decksurface          quick
 deckxray             smoke
 defiladobelisk       quick
@@ -271,6 +271,7 @@ ram                  runs
 ratuszhub            quick
 rave                 quick
 realcarbench         quick
+reeltraffic          quick
 refs-store           quick
 rescueplay           quick
 rescues              quick

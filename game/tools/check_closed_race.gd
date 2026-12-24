@@ -15,7 +15,11 @@ extends SceneTree
 ## - C6 off is off: the game's own activity, left in every way there is (the result's OK, a rematch, the
 ##   ✕ at each stage, a failure from outside, its node freed), leaves the streets, the traffic, the
 ##   police and the road distances as it found them, and never touches the save; a bus on its way
-##   somewhere is sent round the shut streets; every script that keeps distances forgets them then.
+##   somewhere is sent round the shut streets; every script that keeps distances forgets them then;
+## - C7 the start in the street: each `spot` is at the kerb of an open street, before its own line; the flag, the QUESTS
+##   row and the button wait for the story's opening; the button comes only to a car that stands there; the card goes
+##   when the car drives away; taken, it is that course in its own camera; the lap again in the other view changes the
+##   camera and OK gives the player's own back.
 ##   godot --headless --path game --script res://tools/check_closed_race.gd
 ## Prints "check_closed_race: OK (...)" or the problems (exit 1). The bench: `-- --bench` races fields
 ## of 3, 5 and 7 against the race bench's test players over SEEDS draws and prints a row for each
@@ -507,7 +511,11 @@ func _exits() -> void:
 		if how in ["ok", "again", "quit_race", "timeout", "busted", "freed"]:
 			_step(a, func() -> bool: return a.stage == ClosedRace.Stage.RACE)
 		if how == "ok" or how == "again":
-			a._result(false)
+			a._care(20.0)
+			_expect(hud.pill != ClosedRace.PILL, "C6 %s: the way back is offered to a car that hasn't left the grid" % how)
+			a._over_line()
+			_expect(a.phase == ClosedRace.Phase.RUN and not hud.card_is(a), "C6 %s: the result covers the finish" % how)
+			_step(a, func() -> bool: return a.stage == ClosedRace.Stage.RESULT)
 			a.card_pressed(0 if how == "again" else 1)
 			if how == "again":
 				_step(a, func() -> bool: return a.stage == ClosedRace.Stage.RACE)
@@ -517,6 +525,7 @@ func _exits() -> void:
 			"quit_fade", "quit_set", "quit_count":
 				a.drop(true)
 			"timeout":
+				_expect(director.recover_player() and a.resets == 1, "C6 timeout: the tow truck takes the car off the course")
 				a.drop(false)
 			"busted":
 				a.finish("busted")
@@ -533,9 +542,102 @@ func _exits() -> void:
 			_expect(bus.route == open_way, "C6 %s: the bus still goes by the shut town's streets" % how)
 			_expect(told[0] == (0 if how == "quit_fade" else 2), "C6 %s: the keepers of distances were told %d times" % [how, told[0]])
 			a.free()
+	_spots(traffic, police, wallet, hud, car, world)
 	for n: Node in [traffic, cam, police, wallet, hud, car, world]:
 		n.free()
 	_notes.append("9 ways out, the town as it was")
+
+
+func _spots(traffic: Node3D, police: Node, wallet: Node, hud: Node, car: Node3D, world: Node3D) -> void:
+	var rows := ClosedCourse.table().filter(func(r: Dictionary) -> bool: return r.has("spot"))
+	_expect(not rows.is_empty(), "C7: no course starts in the street")
+	for row: Dictionary in rows:
+		var id := str(row["id"])
+		var at := Vector2(row["spot"][0], row["spot"][1])
+		var c := ClosedCourse.load_course(_graph, id)
+		var lane: Array = _graph.snap(at, 12.0, Vector2.ZERO, true, true, true, true)
+		_expect(not lane.is_empty() and _graph.point_at(lane[0], lane[2], _graph.lane_offset(lane[0], lane[1])).distance_to(at) < 3.0,
+				"C7 %s: the start is on no street's lane" % id)
+		_expect(c.from_loop(at) < 1.0 and c.along(at) > c.length - 120.0, "C7 %s: the start is not on the way to its line (%.0f m of %.0f)" % [id, c.along(at), c.length])
+		var here := [Vector3(at.x, 0.0, at.y), 0.0, false]
+		var settled := [false]
+		var views: Array[int] = []
+		var a := ClosedRace.new()
+		var ctx := GameCtx.new()
+		ctx.flags = {"closed_race_flag": "", "autopilot": false}
+		ctx.hud = hud
+		ctx.wallet = wallet
+		ctx.map = _bench._map
+		ctx.world = world
+		ctx.graph = _graph
+		ctx.traffic = traffic
+		ctx.police = police
+		ctx.car = car
+		ctx.vehicle = func() -> Array: return here
+		ctx.lend_view = func(v: int) -> void: views.append(v)
+		ctx.place_car = func(to: Vector3, yaw: float) -> void:
+			car.position = to
+			car.rotation.y = yaw
+		a.install(ctx)
+		world.add_child(a)
+		a.setup(world)
+		a.set_process(false)
+		var director := Activities.new()
+		director.wallet = wallet
+		director.add(a)
+		a.opening_settled = func() -> bool: return settled[0]
+		a.settings = ClosedRace.Settings.new()
+		# The phone's pause between calls must not hold back a race the player drove up to.
+		a.free_now = func() -> bool: return false
+		a._idle_tick(1.0)
+		_expect(a.quest_entries().is_empty() and hud.markers.owned("closed_race").is_empty() and hud.pill != ClosedRace.SPOT_PILL, "C7 %s: it shows before the opening is done" % id)
+		settled[0] = true
+		a._idle_tick(1.0)
+		_expect(a.quest_entries().is_empty() and hud.markers.owned("closed_race").is_empty() and a._board == null and hud.pill != ClosedRace.SPOT_PILL,
+				"C7 %s: a player meets the start though DEV's Races on the map is off" % id)
+		a.settings.race_spots = true
+		here[1] = 40.0
+		a._idle_tick(1.0)
+		_expect(a.quest_entries().size() == rows.size() and hud.markers.owned("closed_race").size() == rows.size(), "C7 %s: no flag or no row" % id)
+		_expect(a._board != null and a._mark.visible and hud.pill != ClosedRace.SPOT_PILL, "C7 %s: driving past: no board, or the button came" % id)
+		hud.quest_on = func() -> bool: return true
+		a._idle_tick(1.0)
+		_expect(a._board == null and not a._mark.visible, "C7 %s: the board and the circle stand during a mission" % id)
+		hud.quest_on = Callable()
+		here[1] = 0.0
+		a._idle_tick(1.0)
+		_expect(hud.pill == ClosedRace.SPOT_PILL, "C7 %s: no button for a car that stands there" % id)
+		hud.context_pressed.emit(ClosedRace.SPOT_PILL)
+		_expect(a.phase == ClosedRace.Phase.OFFER and hud.card_is(a), "C7 %s: the button brings no card" % id)
+		here[0] = Vector3(at.x + 60.0, 0.0, at.y)
+		a._process(DT)
+		_expect(a.idle() and not hud.card_is(a), "C7 %s: the card stays when the car drives away" % id)
+		here[0] = Vector3(at.x, 0.0, at.y)
+		a._idle_tick(1.0)
+		hud.context_pressed.emit(ClosedRace.SPOT_PILL)
+		a.card_pressed(1)
+		_expect(a.idle(), "C7 %s: NIE TERAZ does not close it" % id)
+		a._idle_tick(1.0)
+		hud.context_pressed.emit(ClosedRace.SPOT_PILL)
+		a.card_pressed(0)
+		_step(a, func() -> bool: return a.stage == ClosedRace.Stage.RACE)
+		_expect(a.course.id == id and a._board == null, "C7 %s: another course, or the board stands on it" % id)
+		a._result(false)
+		if c.view >= 0:
+			_expect(views == [c.view], "C7 %s: the race's camera is not lent: %s" % [id, views])
+			_expect(a.attempt_name() == "closed_race_%s" % id, "C7 %s: the stats' name %s" % [id, a.attempt_name()])
+			a.card_pressed(1)
+			_step(a, func() -> bool: return a.stage == ClosedRace.Stage.RACE)
+			_expect(views == [c.view, -1] and a.attempt_name().ends_with("_above"), "C7 %s: the other view: %s" % [id, views])
+			a._result(false)
+			a.card_pressed(1)
+			_step(a, func() -> bool: return a.stage == ClosedRace.Stage.RACE)
+			a._result(false)
+		a.card_pressed(2 if c.view >= 0 else 1)
+		_expect(a.idle() and (views.is_empty() or views[-1] == -1), "C7 %s: OK keeps the race's camera: %s" % [id, views])
+		_expect(_graph.closed.is_empty(), "C7 %s: the streets stay shut" % id)
+		a.free()
+	_notes.append("%d start(s) in the street" % rows.size())
 
 
 class RaceCar extends CharacterBody3D:
@@ -549,6 +651,7 @@ class RaceCar extends CharacterBody3D:
 	var parked := false
 	var top_mult := 1.0
 	var accel_mult := 1.0
+	var stalled := 0.0
 
 
 ## The activity's frames until `done` (at most 20 s of them).
