@@ -48,6 +48,7 @@ const BikeRiders := preload("res://scripts/bike_riders.gd")
 const CollideRules := preload("res://scripts/collide_rules.gd")
 const MapBuilder := preload("res://scripts/map_builder.gd")
 const Manners := preload("res://scripts/traffic_manners.gd")
+const MotoModels := preload("res://scripts/moto_models.gd")
 const SirenWay := preload("res://scripts/siren_way.gd")
 const Lorries := preload("res://scripts/lorries.gd")
 
@@ -1005,6 +1006,8 @@ class Driver:
 	var yield_t := 0.0
 	## ... and how far it has pulled over for it, m right of its lane (siren_way.gd `aside`).
 	var aside := 0.0
+	## Runs from a siren behind it (street_pursuit.gd): never gives way to one.
+	var flees := false
 	## A police car with its lights on: seconds its way between the cars ahead still holds
 	## (siren_way.gd `steer`; the way itself is `swerve`).
 	var way_t := 0.0
@@ -1031,6 +1034,9 @@ class Driver:
 	## Elka, a wedding car), and a VAN standing on its hazard lights (the dostawczak, crash_scenes.gd).
 	var dress := 0
 	var hazard := false
+	## A wedding car that slips through reds with the racers' caution: the quest's convoy
+	## (wedding_convoy.gd), which stood for minutes in busy traffic. The street's own weddings wait.
+	var slips_lights := false
 	## The car going onto a laweta keeps its lenses but switches off its road lights.
 	var road_lights_off := false
 	## Rendering requests only. The indicator starts lit each time its direction changes.
@@ -1055,6 +1061,8 @@ class Driver:
 			flash = value
 			_lamp_bits = (_lamp_bits | FLASH_BIT) if value else (_lamp_bits & ~FLASH_BIT)
 	var _lamp_bits := 0
+	## A bike's rider: his helmet and jacket (moto_models.gd rider_bits); 0 on every other kind.
+	var rider_bits := 0
 	var _indicator_age := 0.0
 	## Crazy drivers (CRAZY_* above): 0 a town car, 1 a Szkoda Oktawia taxi, 2 a Szprynter
 	## courier, 3 the Pasatini.
@@ -1718,7 +1726,7 @@ func _bike_hits() -> void:
 			continue
 		var at := d.pos
 		if bikes != null:
-			bikes.throw(d.shape, d.paint, at, d.yaw, bike_v, flat, player_pos, closing)
+			bikes.throw(d.shape, d.paint, at, d.yaw, bike_v, flat, player_pos, closing, d.rider_bits)
 		var away := Vector3(player_pos.x - at.x, 0.0, player_pos.z - at.z).normalized()
 		_release(d)
 		i -= 1
@@ -2039,7 +2047,7 @@ func set_specials(flags: Object) -> void:
 func refill() -> void:
 	for i in range(_active.size() - 1, -1, -1):
 		var d := _active[i]
-		if not d.persistent and not d.ghost and d.kind != Kind.POLICE:
+		if not d.persistent and not d.ghost and (d.kind != Kind.POLICE or (d.patrol and police_target == 0)):
 			_release(d)
 		elif d.finish >= 0 and not d.route.is_empty():
 			# A bus, a chase or an escort on its way somewhere: by the streets that are open now.
@@ -2230,6 +2238,7 @@ func _try_spawn(anywhere: bool) -> bool:
 	if trams != null and _tram_at_spawn(q, y):
 		return false
 	var d: Driver = _free.pop_back()
+	_clear_racer(d)
 	d.kind = kind
 	d.slot = _free_slots[kind][_free_slots[kind].size() - 1]
 	_free_slots[kind].resize(_free_slots[kind].size() - 1)
@@ -2316,6 +2325,7 @@ func _bike_stats(d: Driver, look: Dictionary) -> void:
 	d.accel_factor = float(look["pull"])
 	d.bike_top = float(look["top"]) / 3.6
 	d.lean_yaw = d.yaw
+	d.rider_bits = MotoModels.rider_bits(hash(d.speed_factor))
 
 
 ## A crazy driver's racer mode with no route (CRAZY_* above), after _start (which clears a pooled
@@ -2342,6 +2352,7 @@ func add_crazy(e: int, lane: int, s: float, crazy: int) -> Driver:
 	if not _ready_done or crazy < 1 or crazy > 3 or _free.is_empty() or _free_slots[kind].is_empty():
 		return null
 	var d: Driver = _free.pop_back()
+	_clear_racer(d)
 	d.kind = kind
 	d.slot = _free_slots[kind][_free_slots[kind].size() - 1]
 	_free_slots[kind].resize(_free_slots[kind].size() - 1)
@@ -2382,15 +2393,17 @@ func paint_courier(d: Driver, id: int) -> void:
 ## Road life (2026-11-26, road_life.gd's wedding convoy): a CAR of `shape` in `paint` dressed
 ## `dress` (DRESS_*) on lane (e, lane) at s, standing, out of the pool; persistent (the caller lets
 ## it go); null if the pool has no car. Its pace is the town's (speed_factor 1: the caller sets it).
-func add_car(e: int, lane: int, s: float, shape: int, paint: Color, dress := DRESS_NONE) -> Driver:
-	if not _ready_done or _free.is_empty() or _free_slots[Kind.CAR].is_empty():
+## `kind` TAXI: that pool's shape instead (the Pasatini of street_pursuit.gd).
+func add_car(e: int, lane: int, s: float, shape: int, paint: Color, dress := DRESS_NONE, kind := Kind.CAR) -> Driver:
+	if not _ready_done or _free.is_empty() or _free_slots[kind].is_empty():
 		return null
 	var d: Driver = _free.pop_back()
-	d.kind = Kind.CAR
-	d.slot = _free_slots[Kind.CAR][_free_slots[Kind.CAR].size() - 1]
-	_free_slots[Kind.CAR].resize(_free_slots[Kind.CAR].size() - 1)
-	_counts[Kind.CAR] += 1
-	var look: Dictionary = Models.TRAFFIC[Kind.CAR][shape]
+	_clear_racer(d)
+	d.kind = kind
+	d.slot = _free_slots[kind][_free_slots[kind].size() - 1]
+	_free_slots[kind].resize(_free_slots[kind].size() - 1)
+	_counts[kind] += 1
+	var look: Dictionary = Models.TRAFFIC[kind][shape]
 	d.size = look["size"]
 	d.length = d.size.z
 	d.shape = shape
@@ -2440,6 +2453,7 @@ func _start(d: Driver, e: int, lane: int, s: float, keep_cut_memory := false, re
 	d.pending = 0.0
 	d.arrived = false
 	d.bike_top = 0.0
+	d.rider_bits = 0
 	d.lean = 0.0
 	d.lean_yaw = d.yaw
 	d.route = PackedFloat32Array()
@@ -2463,6 +2477,7 @@ func _start(d: Driver, e: int, lane: int, s: float, keep_cut_memory := false, re
 	d.edge_exits.clear()
 	d.yield_t = 0.0
 	d.aside = 0.0
+	d.flees = false
 	d.way_t = 0.0
 	d.way_back = false
 	d.turn_v = 0.0
@@ -2484,13 +2499,7 @@ func _start(d: Driver, e: int, lane: int, s: float, keep_cut_memory := false, re
 	d.away_pace = 1.0
 	d.race_headway = RACE_HEADWAY
 	if not d.persistent:
-		d.race_top = 0.0
-		d.race_accel = 0.0
-		d.race_p = 0.0
-		d.race_brake = 0.0
-		d.race_share = 1.0
-		d.race_effort = 1.0
-		d.race_corner = 1.0
+		_clear_racer(d)
 		d.race_boost = 1.0
 		d.cuts = {}
 		d.race_mistake = 0.0
@@ -2516,6 +2525,7 @@ func _start(d: Driver, e: int, lane: int, s: float, keep_cut_memory := false, re
 	d.tag = ""
 	if not relocating or not d.manner_profile:
 		d.dress = DRESS_NONE
+	d.slips_lights = false
 	d.hazard = false
 	d.road_lights_off = false
 	d.parked = false
@@ -2692,6 +2702,23 @@ func reroute(d: Driver, dist: PackedFloat32Array, reconsider := false) -> void:
 		if reconsider and d.back == BACK_NONE and not d.in_conn:
 			RaceCommit.interrupt_lane_move(self, d)
 			_choose_next(d)
+
+
+## A driver that raced on a call (a police chase going past, a fire engine) is town traffic from here:
+## no route, and none of the racer's pull, which would keep it out of the town's manners.
+func to_town(d: Driver) -> void:
+	stop_racing(d)
+	_clear_racer(d)
+
+
+func _clear_racer(d: Driver) -> void:
+	d.race_top = 0.0
+	d.race_accel = 0.0
+	d.race_p = 0.0
+	d.race_brake = 0.0
+	d.race_share = 1.0
+	d.race_effort = 1.0
+	d.race_corner = 1.0
 
 
 ## Returns a racer to traffic and drops its avoidance state so normal yielding resumes.
@@ -2949,6 +2976,7 @@ func add_parked_car(e: int, s: float, at: Vector3, yaw: float, block_lane: int, 
 	if not _ready_done or _free_slots[kind].is_empty() or _free.is_empty():
 		return null
 	var d: Driver = _free.pop_back()
+	_clear_racer(d)
 	d.kind = kind
 	d.slot = _free_slots[kind][_free_slots[kind].size() - 1]
 	_free_slots[kind].resize(_free_slots[kind].size() - 1)
@@ -2990,6 +3018,7 @@ func _on_bike_down(id: int, at: Vector3, yaw: float) -> void:
 	if hit.is_empty():
 		return
 	var d: Driver = _free.pop_back()
+	_clear_racer(d)
 	d.kind = Kind.BIKE
 	d.slot = -1
 	d.shape = 0
@@ -3164,9 +3193,9 @@ func _give_way_to_sirens() -> void:
 
 
 ## A town vehicle that gives way to a siren: every kind of the band and the bikes, not the police
-## (A07, 20 Dec: BIKE comes after POLICE, so `kind < POLICE` left the bikes out).
+## (A07, 20 Dec: BIKE comes after POLICE, so `kind < POLICE` left the bikes out), nor the car it chases.
 static func gives_way(o: Driver) -> bool:
-	return o.kind < Kind.POLICE or o.kind == Kind.BIKE
+	return (o.kind < Kind.POLICE or o.kind == Kind.BIKE) and not o.flees
 
 
 ## Loop 3g-1: moves to lane `k` of its road if it is free alongside (giving way).
@@ -3744,8 +3773,8 @@ func _choose_way(d: Driver, road_only := false) -> void:
 			and _snow_rng.randf() < SNOW_SLIP * snow:
 		d.mistake_side = _outside(e, best)
 		d.snow_slip = true
-	# Scripted routes may risk a red. Buses and wedding cars keep to the lights.
-	d.run_red = not d.route.is_empty() and (d.kind != Kind.BUS or d.lights) and d.dress != DRESS_WEDDING \
+	# Scripted routes may risk a red. Buses and the street's own wedding cars keep to the lights.
+	d.run_red = not d.route.is_empty() and (d.kind != Kind.BUS or d.lights) and (d.dress != DRESS_WEDDING or d.slips_lights) \
 			and (d.race_top > 0.0 or _rng.randf() < 0.6)
 	if d.crazy > 0:
 		d.run_red = _crazy_rng.randf() < CRAZY_RED[d.crazy]
@@ -4955,7 +4984,9 @@ func _drive(d: Driver, dt: float) -> void:
 	if d.back != BACK_NONE:
 		pass  # turning back: no pass, no lane change, no block
 	elif racer and d.halt_e < 0:
-		_race_overtake(d, leader_gap, player_gap, dt)
+		# (A patrol keeps behind the car it chases, street_pursuit.gd: it is no slow car to pass.)
+		var chased := d.lights and binding_lead != null and binding_lead.flees
+		_race_overtake(d, INF if chased else leader_gap, player_gap, dt)
 		if d.race_block > 0.0:
 			_race_block(d, dt)
 	elif not d.route.is_empty() and d.halt_e < 0 and Manners.known_kind(d.kind):
@@ -7450,8 +7481,9 @@ func _write(dt := 0.0) -> void:
 			mode = (d.dress + 2) << 2
 		elif d.kind == Kind.VAN and d.hazard:
 			mode = 8
-		# Shape and mode occupy bits 0–4. The lens requests occupy 5–8, with bit 9 reserved.
-		var packed := d.shape | mode | d._lamp_bits
+		# Shape and mode occupy bits 0–4. The lens requests occupy 5–8, with bit 9 reserved;
+		# a bike rider's helmet and jacket 10–12 (moto_models.gd rider_bits).
+		var packed := d.shape | mode | d._lamp_bits | d.rider_bits
 		if packed & INDICATOR_MASK:
 			if d._indicator_age >= INDICATOR_PERIOD * 0.5:
 				packed &= ~INDICATOR_MASK
@@ -7626,6 +7658,7 @@ func add_bus(e: int, lane: int, s: float) -> Driver:
 		return null
 	var look: Dictionary = Models.TRAFFIC[Kind.BUS][0]
 	var d: Driver = _free.pop_back()
+	_clear_racer(d)
 	d.kind = Kind.BUS
 	d.slot = _free_slots[Kind.BUS][_free_slots[Kind.BUS].size() - 1]
 	_free_slots[Kind.BUS].resize(_free_slots[Kind.BUS].size() - 1)
@@ -7655,6 +7688,7 @@ func add_fire_engine(e: int, lane: int, s: float) -> Driver:
 		return null
 	var look: Dictionary = Models.TRAFFIC[Kind.BUS][Models.BUS_FIRE]
 	var d: Driver = _free.pop_back()
+	_clear_racer(d)
 	d.kind = Kind.BUS
 	d.slot = _free_slots[Kind.BUS][_free_slots[Kind.BUS].size() - 1]
 	_free_slots[Kind.BUS].resize(_free_slots[Kind.BUS].size() - 1)

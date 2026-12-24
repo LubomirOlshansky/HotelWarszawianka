@@ -1,7 +1,8 @@
 extends Node3D
-## The props of the scenes beside the kerb (pavement_scenes.gd; docs/design/eventful-drives.md, steps 3 and 4):
+## The props of the scenes beside the kerb (pavement_scenes.gd; docs/design/eventful-drives.md, steps 3, 4 and 6):
 ## the scooter and its rider at a police stop, the lizak in the officer's hand, the wheel clamp; the dog, the
-## bag he runs off with, the two stalls. A family mesh holds four shapes, so there are two, each in its own
+## bag he runs off with, the two stalls; the small digger of a dig in the pavement, its arm in two pieces, and the
+## hole with its heap and its barrier. A family mesh holds four shapes, so there are three, each in its own
 ## MultiMesh. A scene uses one of them: one draw call while it stands and none otherwise. The scooter and the
 ## dog are city_life.gd's, box for box.
 
@@ -11,10 +12,19 @@ const Models := preload("res://scripts/models.gd")
 
 ## The shapes: the rider on his scooter, the rider beside it with the phone at his ear, the clamp (its plate
 ## faces -x, its middle at the wheel's), the lizak (the hand at its origin, both faces along z); the dog, the
-## bag, a stall with its umbrella up and one with it down (they face -z, the seller stands behind).
-enum { RIDING, STOPPED, CLAMP, LIZAK, DOG, BAG, STALL_OPEN, STALL_SHUT }
+## bag, a stall with its umbrella up and one with it down (they face -z, the seller stands behind); the digger
+## without its arm, the boom and the stick with the bucket (each from its hinge along -z, BOOM and STICK m), the
+## hole (its middle at the origin, the heap and the barrier along -z, the wall's side +x).
+enum { RIDING, STOPPED, CLAMP, LIZAK, DOG, BAG, STALL_OPEN, STALL_SHUT, DIGGER, BOOM_ARM, STICK_ARM, HOLE }
 const FAMILY := 4
-const CAP := 2
+const CAP := 4
+## The digger's boom and its stick with the bucket, from hinge to hinge (m), and what its bucket holds.
+const BOOM := 1.75
+const STICK := 1.45
+## The barrier, from the hole's middle (m).
+const DIG_BARRIER := 2.75
+const BUCKET_EMPTY := Color("#2f3033")
+const BUCKET_FULL := Color("#7a5638")
 
 var _drawn: Array[MultiMeshInstance3D] = []
 ## The family the scene on now draws from.
@@ -25,7 +35,7 @@ var _buf := PackedFloat32Array()
 func _init() -> void:
 	name = "StageProps"
 	_buf.resize(CAP * 16)
-	for mesh: ArrayMesh in [prop_mesh(), yard_mesh()]:
+	for mesh: ArrayMesh in [prop_mesh(), yard_mesh(), dig_mesh()]:
 		var mm := MultiMesh.new()
 		mm.transform_format = MultiMesh.TRANSFORM_3D
 		mm.use_custom_data = true
@@ -134,3 +144,61 @@ static func yard_mesh() -> ArrayMesh:
 	var no_stall := [none, none, none, none, none, none]
 	return CityLife.family_mesh([coat, coat, nose, coat, coat, coat, coat, coat, coat, coat, paper, red, wood, dough, icing, pole, coat, coat],
 			[dog + no_bag + no_stall, no_dog + bag + no_stall, no_dog + no_bag + counter + open, no_dog + no_bag + counter + shut])
+
+
+## A dig in the pavement. The digger is bigger than a real one of its class against the man in it, the barrier
+## and the triangle are what a driver reads. The stick's paint is what lies in its bucket (BUCKET_*).
+static func dig_mesh() -> ArrayMesh:
+	var yellow := Color("#f7b718")
+	var dark := Color("#2f3033")
+	var red := Color("#d8262b")
+	var white := Color("#f6f3ec")
+	var sand := Color("#d8b77a")
+	var digger := [
+		[dark, Models.FIXED, Vector3(-0.42, 0.24, 0.0), Vector3(0.3, 0.48, 1.7)],
+		[dark, Models.FIXED, Vector3(0.42, 0.24, 0.0), Vector3(0.3, 0.48, 1.7)],
+		[yellow, Models.FIXED, Vector3(0.0, 0.62, 0.05), Vector3(1.08, 0.3, 1.5)],
+		[yellow, Models.FIXED, Vector3(0.0, 0.95, 0.56), Vector3(1.08, 0.56, 0.5)],
+		[dark, Models.FIXED, Vector3(0.0, 1.05, 0.29), Vector3(0.56, 0.5, 0.1)],
+		[yellow, Models.FIXED, Vector3(0.0, 0.82, -0.66), Vector3(0.36, 0.44, 0.34)],
+		[yellow, Models.FIXED, Vector3(0.0, 0.2, -1.0), Vector3(1.08, 0.36, 0.1)],
+		[dark, Models.FIXED, Vector3(-0.46, 1.7, 0.72), Vector3(0.08, 1.0, 0.08)],
+		[dark, Models.FIXED, Vector3(0.46, 1.7, 0.72), Vector3(0.08, 1.0, 0.08)],
+		[dark, Models.FIXED, Vector3(0.0, 2.22, 0.72), Vector3(1.0, 0.08, 0.08)],
+		[Color("#ffb21e"), Models.BLINK, Vector3(0.0, 2.36, 0.72), Vector3(0.24, 0.2, 0.2)]]
+	var boom := [
+		[yellow, Models.FIXED, Vector3(0.0, 0.0, -BOOM * 0.5), Vector3(0.26, 0.3, BOOM + 0.2)],
+		[dark, Models.FIXED, Vector3(0.0, 0.22, -BOOM * 0.45), Vector3(0.12, 0.12, BOOM * 0.6)]]
+	var stick := [
+		[yellow, Models.FIXED, Vector3(0.0, 0.0, -STICK * 0.42), Vector3(0.22, 0.24, STICK * 0.84 + 0.2)],
+		[dark, Models.FIXED, Vector3(0.0, 0.02, -STICK - 0.02), Vector3(0.62, 0.4, 0.4)],
+		[Color.WHITE, Models.PAINT, Vector3(0.0, 0.25, -STICK - 0.02), Vector3(0.54, 0.2, 0.34)]]
+	var hole := [
+		[Color("#7a5638"), Models.FIXED, Vector3(0.0, -0.06, 0.0), Vector3(0.94, 0.24, 1.7)],
+		[Color("#2a1f18"), Models.FIXED, Vector3(0.0, -0.04, 0.0), Vector3(0.62, 0.24, 1.36)],
+		[sand, Models.FIXED, Vector3(0.0, 0.1, -1.5), Vector3(1.0, 0.44, 1.0)],
+		[sand.darkened(0.08), Models.FIXED, Vector3(0.04, 0.42, -1.48), Vector3(0.58, 0.3, 0.6)]]
+	# The barrier across the pavement: two boards in five blocks, its feet, its lamp.
+	var at := -DIG_BARRIER
+	for k in 5:
+		var x := (k - 2) * 0.28
+		hole.append([red if k % 2 == 0 else white, Models.FIXED, Vector3(x, 0.92, at), Vector3(0.28, 0.4, 0.12)])
+	for x: float in [-0.6, 0.6]:
+		hole.append([dark, Models.FIXED, Vector3(x, 0.4, at), Vector3(0.1, 0.96, 0.1)])
+	hole.append([white, Models.FIXED, Vector3(0.0, 0.42, at), Vector3(1.3, 0.2, 0.1)])
+	hole.append([Color("#ffb21e"), Models.BLINK, Vector3(-0.56, 1.24, at), Vector3(0.24, 0.24, 0.18)])
+	# The roadworks triangle over it, in steps: a red one and a yellow one in it, a little thicker.
+	hole.append([Color("#8c9096"), Models.FIXED, Vector3(0.3, 1.3, at), Vector3(0.08, 0.7, 0.08)])
+	for k in 4:
+		hole.append([red, Models.FIXED, Vector3(0.3, 1.66 + k * 0.22, at), Vector3(1.06 - k * 0.28, 0.22, 0.06)])
+	for k in 2:
+		hole.append([Color("#ffd21f"), Models.FIXED, Vector3(0.3, 1.74 + k * 0.22, at), Vector3(0.62 - k * 0.3, 0.22, 0.1)])
+	var parts := []
+	var shapes := [[], [], [], []]
+	var pieces := [digger, boom, stick, hole]
+	for own in pieces.size():
+		for row: Array in pieces[own]:
+			parts.append([row[0], row[1]])
+			for k in shapes.size():
+				shapes[k].append([row[2], row[3]] if k == own else [Vector3.ZERO, Vector3.ZERO])
+	return CityLife.family_mesh(parts, shapes)

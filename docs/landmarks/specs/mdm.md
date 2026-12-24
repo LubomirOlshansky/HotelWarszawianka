@@ -204,7 +204,7 @@ The three plinth centres in game metres are west (−542.10, 1357.49), centre (�
 
 ## 7. Detail level and budget
 
-L3 triangle budget 8000. The signed Phase 1 shell measures 1,354 triangles before its original facade. The Phase 2 estimate below includes new structural trim, the normalized stone panels on secondary fronts, pier bodies, parapets and finials in the base allowance. The shared candelabra mesh retains its separate 600-triangle limit. The square dressing (`mdm_square.gd`: SW corner pavilion, parking bays, stone bollards and parkomaty) lives in `Places.TABLE` with its own budget (`2400` tris, measured `1726` tris, `0` own draw calls).
+L3 triangle budget 19300 since 23 December 2026 (exception: twenty-two blocks that a reel sees from above; 16,073 measured: roof windows and flues on every deck, the two standing arcades and the yard walls). Before that 8000. The signed Phase 1 shell measures 1,354 triangles before its original facade. The Phase 2 estimate below includes new structural trim, the normalized stone panels on secondary fronts, pier bodies, parapets and finials in the base allowance. The shared candelabra mesh retains its separate 600-triangle limit. The square dressing (`mdm_square.gd`: SW corner pavilion, parking bays, stone bollards and parkomaty) lives in `Places.TABLE` with its own budget (`2400` tris, measured `1726` tris, `0` own draw calls).
 
 ```sh
 python3 -I tools/facade_budget.py casement:166 panes:945 shade:285 lesenes:1:90 balcony_run:22 shop_band:40:5 gateway:6 --base=3370 --budget=8000
@@ -256,3 +256,12 @@ The west inner end at Plac Zbawiciela meets the separate colonnade site. This pa
 | signs | warm-orange MDM roof neon, vertical HOTEL corner neon, HOTEL MDM entry, U SZWAGRA fascia, BYDŁO/XIAOMY and six shop words | widths 1.6–11.5 m | hotel, SW pavilion, east gate, square shops and Marszałkowska | shared neon quad | night identity |
 | pavilion | L-shaped green corner pub (`U SZWAGRA`) with green-and-white striped sloped awning and collider | 8.4 × 3.4 m + 12.6 × 3.4 m, 3.6 m high | SW corner wrapping Hotel MDM (`-545, 1393..1410`) | `Models.material()` (`mdm_square.gd`) | parody of U Szwejka with lit pub glazing |
 | parking | granite paver pads, white painted 2.5 × 5 m bays, 19 stone bollards, 2 parkomaty and ~60 pushable parked cars | central island, east pocket & hotel forecourt | Plac Konstytucji surface car parks | `Models.material()` + `SoftThings.add_parked` (`mdm_square.gd`) | real square parking without blocking any lane |
+
+## Pass C, the reel frame (23 December 2026)
+
+Seen from above through F's camera and compared with the 3D view (refs/mdm_frame/3dtiles/mdm_frame_frame.png):
+
+- The two arcades of lower Marszałkowska are not recesses: a terrace on paired square piers stands 7.0 to 7.2 m out from the wall as far as the end pavilions, its deck at 9.75 m with a stone parapet. The upper wall stands behind it with its own shop band.
+- The roofs carry roof windows and dark flues, shaken off a 3.1 m grid by their own spot. Roof grey `#6b6e74`, red deck `#84433f`. The green strips on the north gates were copper edging, not roof.
+- The yard sides of the west blocks are ochre plaster (`#c6a07f`, low galleries `#bd9470`).
+- The square's trees, slabs and tram bed are `tools/mdm_square_ground.py`; its tents, people, kiosks, paving pattern and parked cars are `game/scripts/mdm_life.gd`.

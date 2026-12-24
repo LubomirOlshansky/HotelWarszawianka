@@ -64,6 +64,7 @@ SKIP = [
     ("Syrena", 551.0, -692.0, 60.0),                  # the riverside Mermaid (site syrenka_powisle)
     ("Syrenka Warszawska", -806.5, -1745.5, 10.0),    # the Old Town Mermaid (site syrenka)
     ("Adam Mickiewicz", -626.6, -1073.6, 15.0),
+    ("Ks. Ignacy Jan Skorupka", 414.4, -2006.3, 10.0),   # before St Florian's (florian_square.gd)
     ("Bolesław Prus", -519.7, -860.3, 15.0),
     ("Stefan Wyszyński", -503.0, -792.6, 15.0),
     ("Józef Poniatowski", -582.0, -973.0, 30.0),      # before the Presidential Palace (site prezydencki)

@@ -348,7 +348,7 @@ func _spawn_car(p: Vector2) -> void:
 # --- the talk ----------------------------------------------------------------------------------
 
 func _talk_frame(dt: float) -> void:
-	if police.car.vel.length() >= TALK_SPEED or not police.calm() or police.flying or clamp != "" or police._rescue_on() or police.drag_active:
+	if police.car.vel.length() >= TALK_SPEED or not police.calm() or police.flying or clamp != "" or police._rescue_on() or police.drag_active or police.waved_through():
 		_talk_t = 0.0
 		_talk_guard = null
 		return
@@ -382,7 +382,7 @@ func talk_done(g) -> void:
 # --- the clamp ---------------------------------------------------------------------------------
 
 func _clamp_frame(dt: float) -> void:
-	if police._rescue_on() or police.drag_active:
+	if police._rescue_on() or police.drag_active or police.waved_through():
 		if clamp != "":
 			_clamp_end()
 		park_t = 0.0

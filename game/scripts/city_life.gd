@@ -39,6 +39,8 @@ extends Node3D
 const Exposure := preload("res://scripts/street_exposure.gd")
 const Rules := preload("res://scripts/road_rules.gd")
 const Models := preload("res://scripts/models.gd")
+const RiderModels := preload("res://scripts/rider_models.gd")
+const FigureDetail := preload("res://scripts/figure_detail.gd")
 const InstanceBuffers := preload("res://scripts/instance_buffers.gd")
 const PixelFont := preload("res://scripts/pixel_font.gd")
 const Crowds := preload("res://scripts/crowds.gd")
@@ -722,12 +724,6 @@ var _guests_used := 0
 var _dog_mm: MultiMesh
 var _dog_mmi: MultiMeshInstance3D
 var _dog_buf := PackedFloat32Array()
-## The boars' rows (dziki.gd's own list, read in place: no copy), their first slot after the last
-## full write's dogs, how many are drawn, and their box apart from the dogs' (`_dbox`).
-var _wild: Array = []
-var _wild0 := 0
-var _wild_n := 0
-var _wbox := AABB()
 var _bike_mm: MultiMesh
 var _bike_mmi: MultiMeshInstance3D
 var _ped_mm: MultiMesh
@@ -825,10 +821,6 @@ var _kp_h := PackedFloat32Array()
 var _kp_len := 0.0
 
 const DOG_CAP := 48
-## Wild boars (dziki.gd, F 2026-12-20): rented at the end of the dog MultiMesh, after every dog,
-## barrier and ball (`set_wild`), at most WILD_MAX, in the squat dog's shape scaled and coloured.
-## Their slots come on top of DOG_CAP, so the dogs' share is unchanged.
-const WILD_MAX := 8
 const BIKE_CAP := 24
 
 
@@ -1543,6 +1535,11 @@ static func family_mesh(parts: Array, shapes: Array) -> ArrayMesh:
 	return st.commit()
 
 
+## A bike's alpha: its shape, and its rider's look for the detailed mesh (the light one passes it by).
+static func _bike_alpha(m: Mover) -> float:
+	return RiderModels.city_alpha(m.shape, m.shirt.to_rgba32() + int(m.v * 1000.0), m.wait > 0.0)
+
+
 ## The big fluffy dog's boxes [centre, size], in dog_mesh's order of parts (stage_props.gd draws him too).
 static func fluffy_dog() -> Array:
 	return [[Vector3(0, 0.62, 0), Vector3(0.44, 0.42, 0.82)], [Vector3(0, 0.86, -0.5), Vector3(0.32, 0.3, 0.3)],
@@ -1612,7 +1609,7 @@ static func bike_mesh() -> ArrayMesh:
 			Z, Z, [Vector3(0, 0.62, -0.62), Vector3(0.62, 0.42, 0.62)], [Vector3(0, 0.98, -0.62), Vector3(0.2, 0.2, 0.2)],
 			bar, seat] + rider
 	var parked := [wf, wr, Z, frame, basket, Z, Z, bar, seat, Z, Z, Z, Z, Z, Z]
-	return family_mesh(parts, [commuter, rowerilo, cargo, parked])
+	return Models.figure(family_mesh(parts, [commuter, rowerilo, cargo, parked]), "city")
 
 
 ## The boulevard's scooter riders (Schodki Phase B), facing -z, a family of three: an e-scooter (a thin
@@ -1664,7 +1661,7 @@ static func scooter_mesh() -> ArrayMesh:
 			[Vector3(0.04, 1.12, 0.0), Vector3(0.26, 0.58, 0.42)], [Vector3(0.06, 1.55, 0.0), Vector3(0.24, 0.24, 0.24)],
 			[Vector3(0.06, 1.69, 0.0), Vector3(0.26, 0.07, 0.27)], Z, Z,
 			[Vector3(0.0, 1.22, -0.48), Vector3(0.1, 0.1, 0.5)], [Vector3(0.0, 1.3, 0.48), Vector3(0.1, 0.1, 0.5)]]
-	return family_mesh(parts, [scooter, blader, cyclist, skater])
+	return Models.figure(family_mesh(parts, [scooter, blader, cyclist, skater]), "roller")
 
 
 ## The skaters at Pomnik Kościuszkowców at clock `t` and `hour`, as the riders' instances
@@ -1764,8 +1761,9 @@ func _sign_mesh(lines: Array, px: float, ink: Color, board: Color, posts := 0) -
 
 
 func _build_drawing() -> void:
-	_dog_mm = _new_mm(dog_mesh(), DOG_CAP + WILD_MAX)
-	_dog_buf.resize((DOG_CAP + WILD_MAX) * 16)
+	add_child(FigureDetail.new())  # the whole city's people, bikes and riders by the quality level
+	_dog_mm = _new_mm(dog_mesh(), DOG_CAP)
+	_dog_buf.resize(DOG_CAP * 16)
 	_dog_buf.fill(0.0)
 	_dog_mmi = _new_mmi(_dog_mm, "Dogs")
 	_bike_mm = _new_mm(bike_mesh(), BIKE_CAP)
@@ -2369,8 +2367,6 @@ func _hide_all() -> void:
 	_dog_mm.visible_instance_count = 0
 	_dog_mmi.visible = false
 	_dn = 0
-	_wild0 = 0
-	_wild_n = 0
 	_bike_mm.visible_instance_count = 0
 	_bike_mmi.visible = false
 	_ped_mm.visible_instance_count = 0
@@ -3080,7 +3076,7 @@ func _step_list(list: Array[Mover], kd: int, dt: float, eye: Vector2, car2: Vect
 				if slot0 + idx < PEDZIK_CAP:
 					_ped_box = _ped_box.expand(_put_rider(_ped_buf, slot0 + idx, m, false))
 			elif rider:
-				put(_bike_buf, slot0 + idx, m.p3, m.yaw, Vector3.ONE, m.shirt, m.shape)
+				put(_bike_buf, slot0 + idx, m.p3, m.yaw, Vector3.ONE, m.shirt, _bike_alpha(m))
 				_bbox = _bbox.expand(m.p3)
 			else:
 				put(_gbuf, slot0 + idx, m.p3, m.yaw, Vector3.ONE, m.shirt, m.tr)
@@ -3323,8 +3319,6 @@ func _write_all(eye: Vector2, car2: Vector2) -> void:
 		if _dn < DOG_CAP:
 			_ball_slot = _dn
 		_add_dog(ball, 0.0, Vector3(0.6, 0.6, 0.45), Color("#e8f23a"), SQUAT)
-	_wild0 = _dn
-	_put_wild()
 	_dog_mm.visible_instance_count = _dn
 	if _dn > 0:
 		InstanceBuffers.send(_dog_mm.get_rid(), _dog_buf)
@@ -3345,7 +3339,7 @@ func _write_all(eye: Vector2, car2: Vector2) -> void:
 		n = _dock_n
 		bbox = _dock_box
 		for r in _riders:
-			put(_bike_buf, n, r.p3, r.yaw, Vector3.ONE, r.shirt, r.shape)
+			put(_bike_buf, n, r.p3, r.yaw, Vector3.ONE, r.shirt, _bike_alpha(r))
 			bbox = AABB(r.p3, Vector3.ZERO) if n == 0 else bbox.expand(r.p3)
 			n += 1
 	else:
@@ -3355,7 +3349,7 @@ func _write_all(eye: Vector2, car2: Vector2) -> void:
 		for r in _riders:
 			if n >= BIKE_CAP:
 				break
-			put(_bike_buf, n, r.p3, r.yaw, Vector3.ONE, r.shirt, r.shape)
+			put(_bike_buf, n, r.p3, r.yaw, Vector3.ONE, r.shirt, _bike_alpha(r))
 			bbox = AABB(r.p3, Vector3.ZERO) if n == 0 else bbox.expand(r.p3)
 			n += 1
 		var first := n
@@ -3411,7 +3405,7 @@ func _put_docks(from: int, mask: int) -> int:
 				break
 			var q: Vector2 = (dock["at"] as Vector2) + dir * (k - int(dock["n"]) * 0.5) * 0.75
 			var at := Vector3(q.x, _ground(q), q.y)
-			put(_bike_buf, n, at, atan2(dir.y, -dir.x), Vector3.ONE, Color.WHITE, PARKED)
+			put(_bike_buf, n, at, atan2(dir.y, -dir.x), Vector3.ONE, Color.WHITE, RiderModels.city_alpha(PARKED, 0, true))
 			_bike_box = AABB(at, Vector3.ZERO) if n == from else _bike_box.expand(at)
 			n += 1
 	return n
@@ -3425,47 +3419,9 @@ func _infl_fixed() -> Vector3:
 	return _infl["p3"]
 
 
-## The wild boars' instances (dziki.gd `draw`): each [at, yaw, scale, coat], written after the
-## last full write's dogs (`_wild0`) and sent at once; an empty list takes them away (and the
-## Dogs node goes when nothing else is in it). The dogs' own per-step writes go to their slots
-## below `_wild0` (`_step_dogs`, the ball, the steps' dog), so the two never overwrite each other.
-func set_wild(list: Array) -> void:
-	_wild = list
-	if _dog_mm == null:
-		return
-	_dn = _wild0
-	_put_wild()
-	_dog_mm.visible_instance_count = _dn
-	if _dn > 0:
-		InstanceBuffers.send(_dog_mm.get_rid(), _dog_buf)
-		_dog_mm.custom_aabb = _dog_aabb()
-	_dog_mmi.visible = _dn > 0
-
-
-## The boars from `_wild0` on, at most WILD_MAX; their own box.
-func _put_wild() -> void:
-	_wild_n = 0
-	for k in mini(_wild.size(), WILD_MAX):
-		var w: Array = _wild[k]
-		var at: Vector3 = w[0]
-		put(_dog_buf, _dn, at, float(w[1]), w[2], w[3], SQUAT)
-		_wbox = AABB(at, Vector3.ZERO) if _wild_n == 0 else _wbox.expand(at)
-		_dn += 1
-		_wild_n += 1
-
-
-## The Dogs MultiMesh's box: the dogs' (`_dbox`, when there are any) and the boars' (`_wbox`, when
-## there are any), grown by the figures' size.
-func dog_box() -> AABB:
-	var b := _dbox
-	if _wild_n > 0:
-		b = _wbox if _wild0 == 0 else _dbox.merge(_wbox)
-	return b
-
-
+## The Dogs MultiMesh's box, grown by the figures' size.
 func _dog_aabb() -> AABB:
-	var b := dog_box()
-	return b.grow(1.5).expand(b.end + Vector3(0, 1.5, 0))
+	return _dbox.grow(1.5).expand(_dbox.end + Vector3(0, 1.5, 0))
 
 
 func _add_dog(at: Vector3, yaw: float, sc: Vector3, paint: Color, shape: int) -> void:
@@ -3699,7 +3655,7 @@ func _write_scooters() -> void:
 		var q := f[0] as Vector2
 		# a skater carries his board's lift off the plaza's paving (never on the footbridge's deck)
 		var at := Vector3(q.x, _ground(q) + float(f[4]) if f.size() > 4 else _life_y(q), q.y)
-		put(_scoot_buf, i, at, float(f[1]), Vector3.ONE, f[3] as Color, float(f[2]))
+		put(_scoot_buf, i, at, float(f[1]), Vector3.ONE, f[3] as Color, RiderModels.roller_alpha(int(f[2]), (f[3] as Color).to_rgba32()))
 		box = AABB(at, Vector3.ZERO) if i == 0 else box.expand(at)
 	_scoot_mm.visible_instance_count = n
 	if n > 0:
@@ -4919,7 +4875,7 @@ func scoot_summary() -> String:
 ## by it filming), the stop (upright, the rider beside it, phone at his ear). ≤ 204 triangles.
 static func kukuryznik_mesh() -> ArrayMesh:
 	var family := kukuryznik_family()
-	return family_mesh(family[0], family[1])
+	return Models.figure(family_mesh(family[0], family[1]), "corn")
 
 
 ## Its boxes for `family_mesh`, [parts, the four shapes]: stage_props.gd draws a stopped one with them.
