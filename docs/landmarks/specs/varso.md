@@ -36,7 +36,29 @@ the L's south-west corner at the mapped rings (240, 250, 260, 274, 294 m).
 
 Outlines are cleaned of their notches under 3 m² (`_varso_clean`), so the glass is flat planes.
 
+3D check: /mnt/project-files/refs/varso/ortho.jpg 2026-12-24 (no 3D view: Google has no fine tiles
+by Varso, its view is a blur; read from the orthophoto and the aerial photos instead)
+
+| volume | map | 3D view | verdict |
+| --- | --- | --- | --- |
+| North slab | 177 m | 5.jpg: the lowest step, on the Chmielna side | match |
+| Middle slab | 205 m | 5.jpg and F's aerial from the west: the second step with the garden on it | match |
+| Top, an L | 205 to 230 m | aerial from the west, 3 and 4.jpg: the highest part, by the mast | match |
+| Crown strips | 193 to 234 m, on the south and east only | aerial from the west: the same two pale bands on the west face too | fixed: bands added to the west face |
+| Piers | four, 209 and 234 m | 7.jpg and the aerial: brown-grey, full height at the steps | match |
+| West lobby | 12 m | orthophoto: pale ribbed metal roof | fixed: pale roof with ribs |
+| Spire | rings 240 to 294 m | 2.jpg and the aerials | match |
+
 ## 3. Facade, base to top
+
+| side | faces | view | photo | hero | shows |
+| --- | --- | --- | --- | --- | --- |
+| south | the tracks and Al. Jerozolimskie | 0 | /mnt/project-files/refs/varso/3.jpg | yes | the grid of large cells, two pale bands at the top, the mast on the left corner |
+| south-east | Centralna | 45 | /mnt/project-files/refs/varso/4.jpg | yes | the pier between two glass faces, the stepped top, the mast |
+| east | Al. Jana Pawła II | 90 | /mnt/project-files/refs/varso/7.jpg | no | the pier between the slabs from below, recessed glass between dark frames |
+| north | Chmielna and Złota | 180 | /mnt/project-files/refs/varso/5.jpg | no | the lower slab in front, the dark stepped top behind it |
+| west | Varso 1 | 270 | refs/varso_area/f/7.jpg | yes | blue-grey glass beside the brown pier, both pale bands beside the mast |
+
 
 - **Glass** (#435f6b, M_GLASS: the shader's 1.5 m mullions and 4 m transoms, rooms lit at night)
   on every slab to its top.
@@ -80,6 +102,22 @@ The pavement, Chmielna, Varso Place and the tracks' edge are the map's. Car coll
 parts that stand on the ground. Night: the rooms in the glass (M_GLASS's own share), the lobby
 warm, the observation box cool white, the dish platforms and ring glowing white, the piers' lamp
 strips, the red lamp and the dusk loop's red light at 310 m.
+
+## Night and hours
+
+Night check: refs/varso/night/varso_night_1.jpg 2026-12-24 (F's photo of 28 November, seen again)
+Family: office tower, edge and crown
+Profile: office_rows
+
+| element | where | colour | hours | kit call |
+| --- | --- | --- | --- | --- |
+| edges | the piers' outer ends and the slabs' corners, full height | red | all night | `_varso_pier_light`, `_varso_edge_lights` |
+| crown | the spire's lattice and dishes | red and white | all night | `_varso_spire` M_LAMP |
+| lobby | the glass hall towards Varso 1 | warm white | all night | M_PAVILION |
+| aviation | the spire's tip and rings | red | all night | red lamp, DUSK_RED |
+
+By day and in rain: low sun turns the pale bands and the brown piers warm while the glass stays
+grey-blue; wet Chmielna mirrors the lobby.
 
 ## 8. Detail level and budget
 
