@@ -48,7 +48,8 @@ const CURTAIN_PROFILES := {
 	"jm": [Profiles.JM_OFFICES, Profiles.JM_HOTEL],
 	"spire": [Profiles.SPIRE_SHAFT], "unit": [Profiles.UNIT], "skyliner": [Profiles.SKYLINER],
 	"q22": [Profiles.Q22], "cosmopolitan": [Profiles.COSMOPOLITAN_SHAFT], "plater49": [Profiles.PLATER49],
-	"varso": [Profiles.VARSO_SHAFT], "lim": [Profiles.LIM_OFFICES], "spektrum": [Profiles.SPEKTRUM_FIN],
+	"varso": [Profiles.VARSO_SHAFT], "varso_place": [Profiles.VARSO_SHAFT, Profiles.VARSO_I_OFFICES, Profiles.VARSO_II_OFFICES],
+	"lim": [Profiles.LIM_OFFICES], "spektrum": [Profiles.SPEKTRUM_FIN],
 	"forest": [Profiles.FOREST_WINGS], "cedet": [Profiles.CEDET_UPPER],
 }
 const Neon := preload("res://scripts/neon_signs.gd")
@@ -69,7 +70,7 @@ const BUDGET := {
 	"m26": 1275, "m28": 1150, "m29": 900, "m30": 1375,  # Row 235 spec budgets
 	"m31": 2500, "m32": 2250, "m33": 3000, "m34": 2200, "m35": 1500,  # Row 236 spec budgets.
 	"m36": 550, "m37": 1750, "m38": 800, "m39": 2950, "m40": 2550,  # Row 237 spec budgets.
-	"swedecenter": 1800, "collegium_anatomicum": 3000, "park_avenue": 2200,  # Row 206
+	"swedecenter": 2300, "collegium_anatomicum": 3000, "park_avenue": 2200,  # Row 206
 	"astoria": 3000, "centrum_jasna": 2000, "hotel_mazowiecki": 1325,  # Row 207
 	"motel_one": 2500, "holiday_inn": 2450, "wise_point": 2200, "life_building": 2300,  # Row 208
 	"wk_blocks_a": 15200, "wk_blocks_b": 15300, "bulwar_plac": 8500, "wk_back_a": 1160, "wk_back_b": 3480, "wk_back_c": 880, "wk_back_d": 780, "wk_back_e": 1470,  # Wybrzeże blocks: blocks_a re-measured 3416 with the roof plant (2026-12-11), +20 %
@@ -618,7 +619,7 @@ const BUDGET := {
 	"hotel_warszawa": 4000,  # 2026-12-23 light that fades up every rib: 3,710; 2026-12-22 stepped fins and sorted slabs on the stone sides, the glass court and the barrel roof behind: 3018 tris
 	"warecka_hotel": 700, "karowa_corner_pavilions": 2500, "klopotowskiego_2": 2600, "okrzei_1a": 2500, "powstancow_pergola": 1700, "powstancow_pavilion": 1500, "swietokrzyska14": 3600,
 	"cedet": 2300,
-	"polin": 450,
+	"polin": 2400,
 	# Krakowskie Przedmieście and Plac Piłsudskiego from photos (2026-11-02)
 	"czapski": 860,
 	"kazimierzowski": 2200,  # 2026-11-15: + the garden front, its gable and the howitzer (F's photos)
@@ -629,7 +630,7 @@ const BUDGET := {
 	"plac_centralny": 700,  # 2026-11-10 the field draped on the ground (no walls)
 	"trybuna": 900,  # 2026-11-08 the tribune from F's photos: 751 tris
 	"plac_centralny_lamps": 3500,  # 2026-11-15: the five-globe candelabras on granite columns (F's forecourt photo)
-	"getto": 650,
+	"getto": 900,
 	"nike": 200,
 	"slowacki": 320,
 	"starzynski": 150,
@@ -721,7 +722,7 @@ const BUDGET := {
 	"na_okrzei": 3500,
 	"port_praski": 26600,  # 2026-11-20: the whole Port Praski district from photos: 13 tenement blocks in sections (glass balconies from kit_balcony), Krowia 6 works, the Minter hotel (measured 24161)
 	"pp_basin": 8800,  # 2026-11-20: Port Praski basin: lock, tower, pump houses, sheds, boulevard, hoardings (measured 7776)
-	"kosciuszkowcy": 400,  # 2026-11-20: Pomnik Kościuszkowców from the bridge-ramp photos: the 12 m soldier with the cape, the plinth, the skaters' ledges (measured 245)
+	"kosciuszkowcy": 900,  # 2026-11-20: Pomnik Kościuszkowców from the bridge-ramp photos: the 12 m soldier with the cape, the plinth, the skaters' ledges; 2026-12-24 the plaza's paving lines and band on the ground (measured 689)
 	"sw_krzyz": 5600,  # 2026-12-14 v2: whole L3 cruciform church replacing LoD2 (towers, fat helms, copper roof, facade, terrace)
 	"sejm": 1400,
 	"staszic": 360,
@@ -759,7 +760,7 @@ const BUDGET := {
 	"trojca": 3700,  # 2026-11-14 photo rebuild: rusticated drum, arched windows, framed oculi, Doric porticoes with lunettes, dormers, glazed lantern (measured 3361)
 	"unit": 1450,  # 2026-11-19: the Dragon Skin dress (green wall, MODERATO) and the corner café board
 	"varso": 4300,  # 2026-11-28 night pass (3624 tris, was 3614): day-neutral M_LAMP + 0.75 red LED pier/corner lines and red-lit spire lattice; +0 draw calls
-	"varso_place": 7200,  # 2026-11-17 the office wings from F's photos (stone frame, set-back top storey, terraces, atrium): 6846 tris, +0 draw calls
+	"varso_place": 11000,  # 2026-12-24 the whole blocks, their two glass towers included (the map drew those before): black grid, terraces, atria, plant crowns, hedges
 	"wcf": 1400,  # 2026-11-08 F's 13 photos: the Emilii Plater portico, piers, fins, the low roof's rail (1319)
 	"wszystkich": 7000,
 	"wizytki": 3600,  # 2026-11-14: the whole Visitationist church replaces LoD2 (front, nave, aisles, chancel, wing, turret; measured 3248)

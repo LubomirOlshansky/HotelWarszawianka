@@ -26,7 +26,7 @@ const MDM_SHOPS := {
 }
 ## The landmarks loop: words only the landmarks wear (never a shop's), after WORDS in the atlas:
 ## the parody of the brand on Warsaw Spire's crown, the mall by Rondo Radosława's.
-const LANDMARK_WORDS := ["SAMSONG", "ARKADKA", "PREZYDENT", "NOWOTEL", "WESTYNKA", "CHILTON", "INTERKONTI", "N", "O", "W", "T", "E", "L", "BANK POLSKA", "PEPEO ŻUBR", "ŻUBR", "ERZATZ",
+const LANDMARK_WORDS := ["GROSIK", "NIKS", "SAMSONG", "ARKADKA", "PREZYDENT", "NOWOTEL", "WESTYNKA", "CHILTON", "INTERKONTI", "N", "O", "W", "T", "E", "L", "BANK POLSKA", "PEPEO ŻUBR", "ŻUBR", "ERZATZ",
 		# BGK's roof (F, 2026-11-20): the energy group as the parody PEGE, its name in two words.
 		"PEGE", "POLSKA GRUPA", "ENERGICZNA",
 		# Elektrownia's two kiosks (works.gd), 2026-12-23.

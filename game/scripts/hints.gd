@@ -262,6 +262,9 @@ func tick(dt: float, f: Dictionary, hud: Object) -> String:
 			seen.clear()  # POWTÓRZ WSKAZÓWKI: every hint once more, at its own moment
 			did.erase("map")
 			dirty = true
+	if hud != null and hud.get("guided") == true:  # the borrowed flight flies and lands by itself
+		f["flying"] = false
+		f["stalled"] = 0.0
 	if skipped:
 		f["context"] = Messages.FOCUS  # SKIP TIPS (13 Dec): what is up goes, nothing new comes
 	if hud != null and hud.has_method("lesson_step") and hud.coach_up() == "drive_lesson":

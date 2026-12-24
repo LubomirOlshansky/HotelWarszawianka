@@ -83,7 +83,6 @@ kladka.md
 klopotowskiego_18.md
 kopernik.md
 kordegarda.md
-kosciuszkowcy.md
 koszyki.md
 kozia9.md
 krasinski.md
@@ -150,7 +149,6 @@ plebania_zagorna.md
 plebania_zwycieskiej.md
 poczta.md
 pokorna2.md
-polin.md
 politechnika.md
 polonia.md
 polskie_radio.md
@@ -215,8 +213,6 @@ underpass-emilii-plater.md
 unique.md
 uw_kampus.md
 v_tower.md
-varso.md
-varso_place.md
 vitkac.md
 wcf.md
 wedel.md

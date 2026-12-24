@@ -13739,7 +13739,7 @@ func _build_lod2(walls, marks) -> Array:
 	var facades := _tenement_facades(pos, nrm, col, uv2, dropped)
 	col = facades[0]
 	uv2 = facades[1]
-	col = _paint_zones(marks, pos, nrm, col, uv2, dropped)
+	col = _paint_zones(marks, pos, nrm, col, uv2, dropped, facades[3])
 	var typed := _typed_lod2(pos, nrm, col, uv2, building_runs, facades[3], marks)
 	col = typed[0]
 	uv2 = typed[1]
@@ -16028,9 +16028,10 @@ func _roof_dress(pos: PackedVector3Array, nrm: PackedVector3Array, col: PackedCo
 ## Single plain LoD2 houses repainted by plan (landmarks shared.gd PAINT_ZONES; F's Krakowskie above
 ## check, 2026-12-13): their roof faces (steeper than 0.3 or flat) take the zone's roof colour, their
 ## walls (probed a metre inside) its wall colour. A landmark's triangles (UV2.x >= 1), glass and
-## undersides are left alone. Load time only; the same on both city paths.
+## undersides are left alone. Its walls are marked in `painted` (the tenements' list), or the house
+## types would paint them again (Mila 6, 2026-12-24). Load time only; the same on both city paths.
 func _paint_zones(marks, pos: PackedVector3Array, nrm: PackedVector3Array, col: PackedColorArray,
-		uv2: PackedVector2Array, dropped: PackedByteArray) -> PackedColorArray:
+		uv2: PackedVector2Array, dropped: PackedByteArray, painted: PackedByteArray) -> PackedColorArray:
 	var zones: Array = marks.paint_zones()
 	var boxes: Array[Rect2] = []
 	for z: Dictionary in zones:
@@ -16060,6 +16061,7 @@ func _paint_zones(marks, pos: PackedVector3Array, nrm: PackedVector3Array, col: 
 				var probe := at - Vector2(nrm[t].x, nrm[t].z).normalized()
 				if Geometry2D.is_point_in_polygon(probe, rings[k]):
 					var paint := Color(str(z["wall"]))
+					painted[t / 3] = 1
 					for v in 3:
 						col[t + v] = paint
 			break

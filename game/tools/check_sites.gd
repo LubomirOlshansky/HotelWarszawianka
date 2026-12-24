@@ -51,7 +51,7 @@ const BUDGET := {
 		"m26": 1275, "m28": 1150, "m29": 900, "m30": 1375,  # Row 235 spec budgets
 		"m31": 2500, "m32": 2250, "m33": 3000, "m34": 2200, "m35": 1500,  # Row 236 spec budgets.
 		"m36": 550, "m37": 1750, "m38": 800, "m39": 2950, "m40": 2550,  # Row 237 spec budgets.
-		"swedecenter": 1800, "collegium_anatomicum": 3000, "park_avenue": 2200,  # Row 206
+		"swedecenter": 2300, "collegium_anatomicum": 3000, "park_avenue": 2200,  # Row 206
 		"astoria": 3000, "centrum_jasna": 2000, "hotel_mazowiecki": 1325,  # Row 207
 		"motel_one": 2500, "holiday_inn": 2450, "wise_point": 2200, "life_building": 2300,  # Row 208
 		"wk_blocks_a": 15200, "wk_blocks_b": 15300, "bulwar_plac": 8500, "wk_back_a": 1160, "wk_back_b": 3480, "wk_back_c": 880, "wk_back_d": 780, "wk_back_e": 1470,  # Wybrzeże blocks: blocks_a re-measured 3416 with the roof plant (2026-12-11), +20 %
@@ -1930,13 +1930,13 @@ func _check_zones(marks, data: Dictionary) -> void:
 		Vector2(-2196.90, -1398.95): "sp_210",
 		Vector2(-2201.00, -1398.89): "sp_210",
 		Vector2(-2172.05, -1403.25): "sp_210", # Unnamed bridge.
+		Vector2(-1986.96, -1765.64): "sf_muranow_polin_1331", # Zamenhofa 10 has its own fronts since 2026-12-24.
 	}
 	for at: Vector2 in row_100_replacements:
 		var key: String = row_100_replacements[at]
 		if not marks.replaces(at) or marks.keeps_lod2_roof(at) or _host_at(marks, at, {}).get("key") != key:
 			problems.append("%s: its shell or LoD2 run is not replaced at %s" % [key, at])
 	var row_100_kept := {
-		Vector2(-1986.96, -1765.64): "Zamenhofa 10",
 		Vector2(-1936.54, -1878.27): "dormitory yard building",
 		Vector2(-1879.09, -1819.38): "housing east of the dormitory",
 		Vector2(-3118.5, -1599.0): "Konarski school",
@@ -3242,7 +3242,8 @@ const DRESSES_BLOCK := ["blk_2250406 dom_chlopa"]
 const NESTED := ["bulwary_bary kopernik", "bulwar_plac bella_italia",
 		"bulwary_pomosty bella_italia",  # one of the deck strips lies on the pavilion's sand deck
 		"church_bazylianie church_cerkiew", "rynek syrenka", "syrenka rynek",
-		"zygmunt zamkowy", "hotel_canaletto rynek_dekerta", "hotel_starowka rynek_barssa", "rynek_swieta rynek", "zamkowy_swieta zamkowy"]  # the Christmas 2026 dressings on their squares
+		"zygmunt zamkowy", "hotel_canaletto rynek_dekerta", "hotel_starowka rynek_barssa", "rynek_swieta rynek", "zamkowy_swieta zamkowy",  # the Christmas 2026 dressings on their squares
+		"sf_muranow_polin_1156 sf_muranow_polin_10017"]  # the low school wing bends round the main block's corner
 
 
 func _ring_centre(zone: Array) -> Vector2:

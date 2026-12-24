@@ -1513,7 +1513,13 @@ func _sf_look(j: Dictionary) -> Dictionary:
 		"unit_w": float(j["unit_w"]), "bands": bool(j.get("bands", false)), "fronts": [],
 	}
 	for f: Array in j["fronts"]:
-		look["fronts"].append([Vector2(f[0][0], f[0][1]).normalized(), str(f[1])])
+		var row: Array = [Vector2(f[0][0], f[0][1]).normalized(), str(f[1])]
+		if f.size() > 2:   # look keys for this face alone (plain numbers and lists)
+			var own: Dictionary = f[2].duplicate()
+			if own.has("balc"):
+				own["balc"] = (own["balc"] as Array).map(func(v): return int(v))
+			row.append(own)
+		look["fronts"].append(row)
 	for k: String in ["skin_over", "skin_under", "balc_d", "roof_rise", "roof_in"]:
 		if j.has(k):
 			look[k] = float(j[k])
@@ -1531,6 +1537,12 @@ func _sf_look(j: Dictionary) -> Dictionary:
 	if j.has("panel"):
 		look["panel"] = [Color(j["panel"][0]), int(j["panel"][1]), int(j["panel"][2])]
 	look["plant"] = bool(j.get("plant", true))
+	if j.has("course"):
+		look["course"] = Color(j["course"])
+	if j.has("vents"):
+		look["vents"] = [float(j["vents"][0]), Color(j["vents"][1])]
+	if j.has("huts"):
+		look["huts"] = j["huts"]
 	if j.has("skylight"):
 		look["skylight"] = [Vector2(j["skylight"][0], j["skylight"][1]), float(j["skylight"][2])]
 	if j.has("cuts"):
