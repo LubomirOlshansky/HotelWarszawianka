@@ -41,7 +41,7 @@ void vertex() {
 	if (mode == 0) {
 		float tail = INSTANCE_CUSTOM.a;
 		if (age > 0.0 && age < span + tail) {
-			float pull = COLOR.b * 4.0;
+			float pull = COLOR.b * 1.6;
 			float drag = INSTANCE_CUSTOM.b;
 			// The head stops at the end of the life and the tail runs into it.
 			float head = min(age, span);
@@ -57,8 +57,9 @@ void vertex() {
 				float l = length(along);
 				along = l > 0.0001 ? along / l : vec2(0.0, 1.0);
 				// A tail is thinner towards its end.
-				float w = COLOR.r * 4.0 * PROJECTION_MATRIX[1][1] / p.w * half_px.y;
-				w = max(w * mix(1.0, 0.35, UV.x), min_px);
+				float w = COLOR.r * 4.0 * abs(PROJECTION_MATRIX[1][1]) / p.w * half_px.y;  // [1][1] is negative on Vulkan
+				w = max(w * mix(1.0, 0.35, UV.x), min_px * half_px.y / 480.0);  // as thick in the picture at any size
+				w = drag > 3.0 ? w : min(w, 2.1 * half_px.y / 480.0);  // a break close by stays drawn in lines; figures may be fat
 				vec2 side = vec2(-along.y, along.x) * (UV.y * 2.0 - 1.0) * w;
 				if (UV.x <= 0.0) {
 					side += along * w;  // a round head
@@ -116,9 +117,9 @@ void fragment() {
 	} else if (mode == 1) {
 		float r = length(q);
 		float a = life.x;
-		float core = exp(-r * r * 420.0) * exp(-life.w * 11.0) * 4.0;
+		float core = exp(-r * r * 420.0) * exp(-life.w * 11.0) * 1.6;
 		float soft = max(1.0 - r * r, 0.0);
-		float halo = soft * soft * exp(-r * r * 5.0) * (0.55 * exp(-a * 9.0) + 0.07 * (1.0 - a));
+		float halo = soft * soft * exp(-r * r * 5.0) * (0.24 * exp(-a * 9.0) + 0.07 * (1.0 - a));
 		c = mix(vec3(1.0, 0.95, 0.88), tint_a, 0.35) * core + mix(tint_a, tint_b, a) * halo;
 	} else {
 		float r = length(q);

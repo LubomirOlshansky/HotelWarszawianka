@@ -148,7 +148,7 @@ func _words(w: Dictionary) -> void:
 				for q in 9:
 					var off := side * ((float(i * 6 + x) - (float(text.length() * 6) - 2.0) * 0.5 + (float(q % 3) - 1.0) / 3.0) * dot) \
 							+ Vector3.UP * ((3.0 - float(y) + (float(q / 3) - 1.0) / 3.0) * dot)
-					_spark(at, off * drag, a, b, t, 4.6 * _rng.randf_range(0.9, 1.1), drag, 0.10, dot * 0.36, 0.0, 0.0)
+					_spark(at, off * drag, a, b, t, float(w.get("last", 4.6)) * _rng.randf_range(0.9, 1.1), drag, 0.10, dot * float(w.get("bold", 0.36)), 0.0, 0.0)
 	_rows[1].append([Transform3D(Basis(Vector3(110.0, 0, 0), a.normalized(), b.normalized()), at), Color(t, 2.0, 0, 0), Color(0, 0, 0, 0.5)])
 	_shells.append({"t": t, "at": at, "a": a.normalized(), "b": b.normalized(), "r": 60.0, "lamp": 1.2, "life": 3.0})
 

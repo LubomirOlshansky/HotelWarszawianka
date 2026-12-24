@@ -27,6 +27,8 @@ var _lamp_mats: Array[StandardMaterial3D] = []
 var _beams: MeshInstance3D
 var _spot: SpotLight3D
 var _tt: Node3D = null
+var _far_lit := false
+var _trees_bare := false
 
 
 static func make(v: PackedStringArray, map: Node, world: Node3D, m: Node) -> Node3D:
@@ -396,8 +398,61 @@ func _lens() -> void:
 
 ## The city keeps the party's time: "midnight": the second the Palace's minute hand reaches twelve;
 ## "windows": {"from", "beat", "low", "high"}: more and fewer homes light up on every beat.
+## The towers beyond the loaded sectors are plain dark shapes: on film they get lit rooms too.
+func _light_far() -> void:
+	var glow := Shader.new()
+	glow.code = """shader_type spatial;
+render_mode unshaded;
+varying vec3 at;
+varying vec3 wall;
+float hash(vec2 p) {
+	vec3 q = fract(vec3(p.xyx) * 0.1031);
+	q += dot(q, q.yzx + 33.33);
+	return fract((q.x + q.y) * q.z);
+}
+void vertex() {
+	at = (MODEL_MATRIX * vec4(VERTEX, 1.0)).xyz;
+	wall = COLOR.rgb;
+}
+void fragment() {
+	vec3 n = normalize(cross(dFdx(at), dFdy(at)));  // the far shapes carry no normals
+	vec2 g = vec2((abs(n.x) > abs(n.z) ? at.z : at.x) / 2.7, at.y / 3.6);
+	vec2 f = abs(fract(g) - 0.5);
+	float on = step(0.62, hash(vec2(floor(g.x * 0.5), floor(g.y)) + 9.1)) * step(f.x, 0.42) * step(f.y, 0.28);
+	ALBEDO = wall * vec3(0.045, 0.050, 0.080) + mix(vec3(1.0, 0.76, 0.46), vec3(0.72, 0.86, 1.0), step(0.6, hash(floor(g) * 0.37))) * 0.5 * on
+			* step(abs(n.y), 0.4) * step(8.0, at.y);
+}"""
+	var mat := ShaderMaterial.new()
+	mat.shader = glow
+	var far := _map.find_children("p_*", "GeometryInstance3D", true, false)
+	print("far shapes lit: ", far.size())
+	for g: Node in far:
+		(g as GeometryInstance3D).material_override = mat
+	# A tower with a material of its own takes the film's switch as well.
+	for g: Node in _map.find_children("*", "MeshInstance3D", true, false):
+		var mi := g as MeshInstance3D
+		var all: Array[Material] = [mi.material_override]
+		if mi.mesh != null:
+			for i in mi.mesh.get_surface_count():
+				all.append(mi.get_active_material(i))
+		for m in all:
+			var sm := m as ShaderMaterial
+			if sm != null and sm.shader != null and "film_lit" in sm.shader.code:
+				sm.set_shader_parameter(&"film_lit", float(_take["lit"]))
+
+
 func _city() -> void:
 	var tl := t - LEAD_IN
+	if bool(_take.get("bare_trees", false)) and not _trees_bare:  # after the level's own trees went in
+		_trees_bare = true  # boughs and twigs for the game's leafless crowns, which read as stones up close
+		(load("res://scripts/still_reel_winter.gd") as GDScript).call("bare_trees", _map)
+	if _take.has("lit") and not _far_lit:
+		_far_lit = true
+		_light_far()
+	(_main.get("building_mat") as ShaderMaterial).set_shader_parameter(&"film_lit", float(_take.get("lit", 0.0)))
+	if _tt != null and _take.has("wing"):  # [the second its spoiler starts up, the second it is out]
+		var w: Array = _take["wing"]
+		_tt.call("lift_wing", clampf((tl - float(w[0])) / (float(w[1]) - float(w[0])), 0.0, 1.0))
 	if _take.has("midnight"):
 		var k := clampf((tl - float(_take["midnight"])) / 0.12, 0.0, 1.0)
 		(_main.get("building_mat") as ShaderMaterial).set_shader_parameter(&"film_dial", 1.0)

@@ -55,6 +55,9 @@ uniform int ghost_debug = 0;
 uniform vec2 clock_hands = vec2(5.32, 1.05);
 // Films only (promo_reel_night.gd): 1 makes the hands bolder and the dial calmer for a close-up.
 uniform float film_dial = 0.0;
+// Films only: 1 = New Year's Eve, everyone is up. Towers the night leaves black get lit rooms, the Palace's dark
+// openings glow, and a lit glass ground floor shows a room behind it, not one white pane.
+uniform float film_lit = 0.0;
 uniform float windows = 1.0;
 // House types 2b: balcony and window clutter on the ordinary houses (tiers.gd house_clutter; Low 0).
 uniform float clutter = 1.0;
@@ -2001,7 +2004,7 @@ vec3 landmark(int mode, float param, int profile, vec3 col, vec2 uv, float top, 
 	} else if (mode == M_DIAL) {
 		// The hands, from the point on the dial (landmarks.gd: x right, y up, in radii, -10).
 		vec2 q = uv + 10.0;
-		float ink = max(clock_hand(q, clock_hands.x, 0.55, 0.075 * (1.0 + 0.4 * film_dial)), clock_hand(q, clock_hands.y, 0.84, 0.05 * (1.0 + 0.4 * film_dial)));
+		float ink = max(clock_hand(q, clock_hands.x, 0.55, 0.075 * (1.0 - 0.25 * film_dial)), clock_hand(q, clock_hands.y, 0.84, 0.05 * (1.0 - 0.25 * film_dial)));
 		ink = max(ink, step(length(q), 0.09));
 		col = mix(col, srgb_to_linear(vec3(0.15, 0.14, 0.16)) * (1.0 - 0.85 * film_dial), ink);
 		if (lights_on > 0.001) {
@@ -2502,7 +2505,47 @@ void fragment() {
 		if (all(bvec4(floodlit.z > 0.0, stone, walls, distance(world_pos.xz, floodlit.xy) < floodlit.z))) {
 			glow += floodlight(col, UV.y, style.y, COLOR.a);
 		}
+		if (all(bvec2(film_lit > 0.0, walls))) {
+			float most = max(glow.r, max(glow.g, glow.b));
+			bool palace = distance(world_pos.xz, floodlit.xy) < floodlit.z;
+			float along = abs(wn.x) > abs(wn.z) ? world_pos.z : world_pos.x;
+			if (!palace && UV.y > 11.0 && most < 0.10) {
+				vec2 grid = vec2(along / 2.7, UV.y / 3.6);
+				vec2 id = floor(grid);
+				vec2 f = abs(fract(grid) - 0.5);
+				float floor_on = step(0.52, hash12(vec2(id.y * 1.7, floor(along / 45.0) + 3.0)));
+				float room_on = step(mix(0.80, 0.42, floor_on), hash12(vec2(floor(id.x / 2.0), id.y) + 9.1));
+				float pane = (1.0 - smoothstep(0.40, 0.44 + px, f.x)) * (1.0 - smoothstep(0.26, 0.30 + px, f.y));
+				vec3 tone = mix(vec3(1.0, 0.72, 0.40), vec3(0.72, 0.86, 1.0), step(0.55, hash12(id * 0.37 + 4.0)));
+				glow += tone * 0.85 * room_on * pane * film_lit;
+			} else if (!palace && UV.y < 13.0 && most > 0.35 && (mode == M_GLASS || mode == M_PAVILION || mode == M_SKIN)) {
+				float level = fract(max(UV.y - 0.3, 0.0) / 4.4);
+				float bay = along / 2.2;
+				float key = hash12(vec2(floor(bay), floor(UV.y / 4.4)) + 1.3);
+				float fx = abs(fract(bay) - 0.5);
+				// Shelves, tables and people stand dark against the back wall; the ceiling lamps are brightest.
+				float stands = step(level, 0.16 + 0.34 * key) * step(fx, 0.22 + 0.24 * fract(key * 7.3));
+				float bulb = smoothstep(0.10, 0.03, length(vec2((fract(along / 1.1) - 0.5) * 0.7, (level - 0.80) * 2.6)));
+				glow = mix(vec3(0.95, 0.56, 0.24), vec3(0.90, 0.72, 0.50), key) * mix(0.30, 0.78, smoothstep(0.05, 0.85, level)) * mix(1.0, 0.20, stands)
+						+ vec3(1.0, 0.86, 0.6) * bulb * 1.3;
+				col *= 0.3;
+			}
+		}
+		glow /= 1.0 + film_lit * 0.55 * max(glow.r, max(glow.g, glow.b));  // neon and tree lights keep their colour on film
 		EMISSION = glow * lights_on;
+	}
+	if (film_lit > 0.0 && abs(wn.y) < 0.4) {
+		float along = abs(wn.x) > abs(wn.z) ? world_pos.z : world_pos.x;
+		float hole = 1.0 - smoothstep(0.02, 0.07, max(col.r, max(col.g, col.b)));
+		if (distance(world_pos.xz, floodlit.xy) < floodlit.z) {
+			float some = 0.45 + 0.55 * hash12(floor(vec2(along / 1.9, world_pos.y / 6.0)));
+			EMISSION = max(EMISSION, vec3(1.0, 0.55, 0.20) * 0.55 * some * hole * lights_on);
+		} else if (!walls && world_pos.y > 26.0 && max(EMISSION.r, max(EMISSION.g, EMISSION.b)) < 0.06) {
+			vec2 grid = vec2(along / 2.7, world_pos.y / 3.6);
+			vec2 f = abs(fract(grid) - 0.5);
+			float room_on = step(0.62, hash12(vec2(floor(grid.x / 2.0), floor(grid.y)) + 9.1));
+			EMISSION += vec3(1.0, 0.76, 0.46) * 0.7 * room_on * step(f.x, 0.42) * step(f.y, 0.28) * lights_on;
+		}
 	}
 #ifndef BUILDING_LITE
 	EMISSION += reflection_emission;
