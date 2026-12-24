@@ -2111,12 +2111,11 @@ func _build_places(data: Dictionary, world: Node3D) -> void:
 			return [heli.global_position, heli.speed() * 3.6, true]
 		return [car.global_position, car.vel.length() * 3.6, false]
 	var ctx := {
-		"data": data,
-		"dialogue": dialogue,
+		"data": data, "dialogue": dialogue,
 		"clock": tod.local_clock,
 		"focus": func() -> Vector3: return cam_focus,
 		"vehicle": vehicle_now, "parked": soft_things.add_parked,
-		"logs": {"tamka": flags.tamka_log, "front_study": flags.front_study}, "weather": weather, "film_cast": flags.film_cast,
+		"logs": {"tamka": flags.tamka_log, "front_study": flags.front_study}, "weather": weather, "life": flags.life_flag > 0, "film_cast": flags.film_cast,
 	}
 	await places.build(map, ctx, flags.solo_site)
 
@@ -3603,7 +3602,8 @@ func _build_ctx() -> GameCtx:
 	_ctx.missions = missions
 	_ctx.graph = graph
 	_ctx.traffic = traffic
-	_ctx.place_car = _place_car; _ctx.fcam = fcam; _ctx.car_view = func() -> float: return fcam.start_from(base_size, true, false); _ctx.walkers = walkers; _ctx.lend_view = func(v: int) -> void: _set_view(v if v >= 0 else settings.camera_view, false, false)
+	_ctx.place_car = _place_car; _ctx.fcam = fcam; _ctx.walkers = walkers; _ctx.lend_view = func(v: int) -> void: _set_view(v if v >= 0 else settings.camera_view, false, false)
+	_ctx.car_view = func() -> float: return fcam.start_from(base_size, true, false)  # a line of its own: a lambda takes the rest of its line
 	_ctx.jobs = jobs
 	_ctx.rides = rides
 	_ctx.police = police
@@ -4891,7 +4891,7 @@ func _quest_entries() -> Array:
 				Vector2.INF, Rides.COLOUR, "ride"))
 	if tapczan != null:
 		out.append(tapczan.quest_entry())  # the pub and the Kraftowa crawl's door (SIDE JOBS)
-	out.append_array(chairs.quest_entries() if chairs != null else [])  # the Spire's staff door, once invited
+	for a: Activity in activities.list: out.append_array(a.quest_entries() if a.has_method("quest_entries") else [])  # the Spire's staff door, once invited; the street races
 	if garage != null and not garage.quest_entry().is_empty():
 		out.append(garage.quest_entry())
 	if missions != null and missions.can_request():
@@ -5372,6 +5372,7 @@ func _unstuck() -> void:
 	if boat_race != null and boat_race.recover_player():
 		if boat_race.boating(): _boat_frame(); car.reset_physics_interpolation(); _cut_camera()  # v2 off the boat: v2_camera_reset
 		return
+	if activities.recover_player(): return  # a run with its own way back
 	if car.in_water:
 		_tow_out_of_water()
 		return

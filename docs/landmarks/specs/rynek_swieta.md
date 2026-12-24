@@ -8,6 +8,9 @@ opening post and the city's reel of the WARSZAWA letters. Refs (never committed)
 `/mnt/project-files/boar-santa-reel/refs/rynek-2026/`. The paving, cafés, Syrenka and the Zamkowy
 tree and Basilisk stay old_town.gd's.
 
+**Changed 2026-12-23:** the ice is whiter, the boards are glass with white posts, the stalls have wooden
+backs, the string bulbs are smaller; 36 skaters and a crowd (`rynek_square.gd`).
+
 ## 1. Identity
 
 1. **The rink round the Syrenka** under **a net of warm LED strings** from two dark steel masts

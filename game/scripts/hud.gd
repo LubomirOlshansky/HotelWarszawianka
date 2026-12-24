@@ -1360,7 +1360,7 @@ func _layout_fixed() -> void:
 		# F 2026-12-20 playtest: they stay up in flight too (were hidden: a pinch was the only zoom).
 		# Once the player pinches they leave the driving screen (`set_zoom_known`).
 		for zb: Button in [_zoom_in_button, _zoom_out_button]:
-			zb.visible = flying or not _zoom_known
+			zb.visible = (flying or not _zoom_known) and not race_view
 			zb.size = zb.custom_minimum_size
 			zb.position = Vector2(zx, zy)
 			zy += zb.size.y + ceili(GAP * pt)
@@ -2179,7 +2179,7 @@ func pill_free() -> bool:
 ## has a rank (check_stuck_offer.gd fails on an unranked show_pill): the offers by a place (KASETA,
 ## START KURS, PRZYSTAŃ, the Tapczan door, the chair race's staff door) lowest, the tow, a rescue call, and the drag race's own
 ## controls (START DRAG, ⬆ BIEG) on top, since a race must never lose its start or its gear button.
-const PILL_RANK := {"tape": 1, "ride_start": 1, "boat": 1, "tapczan": 1, "chairs": 1, "unstuck": 2, "call": 3,
+const PILL_RANK := {"tape": 1, "ride_start": 1, "boat": 1, "tapczan": 1, "chairs": 1, "race_spot": 1, "unstuck": 2, "call": 3,
 		"drag": 4, "drag_shift": 4, "closed_race": 4}
 
 
@@ -4376,7 +4376,7 @@ func set_turn_entrance(screen: Vector2, street: String, alpha: float) -> void:
 ## The arrow follows the road (Settings → Kierunek: Trasa, the default) and has a route to follow,
 ## on the ground.
 func _road_arrow() -> bool:
-	return Access.arrow == Access.ARROW_ROUTE and _guide_ok and _guide_generation == _target_generation and _guide_goal == _target_goal and not flying
+	return Access.arrow == Access.ARROW_ROUTE and _guide_ok and _guide_generation == _target_generation and _guide_goal == _target_goal and not flying and not race_view
 
 
 ## Where the edge arrow points from the screen's middle: the guide's way (the road arrow), else the
@@ -5236,6 +5236,15 @@ func poi_mark(at: Vector2, half: float, colour: Color, shape: int) -> void:
 			var jaw := head + d * h * 0.22
 			var m := Vector2(0.7071, 0.7071) * h * 0.1
 			_tri_quad(jaw - m - d * h * 0.06, jaw - m + d * h * 0.3, jaw + m + d * h * 0.3, jaw + m - d * h * 0.06, [colour, colour, colour, colour])
+		MapIcons.POI_FLAG:
+			# A chequered flag on a disc in `colour`: the pole, three by two dark and white tiles.
+			var h := half * 1.25
+			var ink := Color(OUTLINE, colour.a)
+			_tri_fan(at, h + o, 0.0, TAU, ink)
+			_tri_fan(at, h, 0.0, TAU, colour)
+			_tri_rect(Rect2(at + Vector2(-0.56, -0.62) * h, Vector2(0.14, 1.3) * h), ink)
+			for k in 6:
+				_tri_rect(Rect2(at + Vector2(-0.42 + 0.36 * (k % 3), -0.62 + 0.36 * (k / 3)) * h, Vector2.ONE * 0.36 * h), ink if k % 2 == 0 else white)
 		_:
 			_tri_rect(Rect2(at - Vector2.ONE * (half + o), Vector2.ONE * (half + o) * 2.0), Color(OUTLINE, colour.a))
 			_tri_rect(Rect2(at - Vector2.ONE * half, Vector2.ONE * half * 2.0), colour)
@@ -7612,9 +7621,26 @@ func _can_fly() -> bool:
 	return bool(flight_access.call()) if flight_access.is_valid() else vehicle_shown
 
 
+## A race in a camera of its own (closed_race.gd `_lend`): the zoom buttons, HELI and the phone do nothing there, so
+## they leave the screen to the road. So do the target's mark and the turn cue: the rails and the boards show the way.
+var race_view := false:
+	set(on):
+		if on == race_view:
+			return
+		race_view = on
+		if on:
+			_vehicle_button.visible = false
+			_phone_button.visible = false
+		else:
+			set_vehicle_shown(vehicle_shown)
+		_layout()
+
+
 ## Phone visibility and the ability to start flying have separate unlocks.
 func set_vehicle_shown(on: bool) -> void:
 	vehicle_shown = on
+	if race_view:
+		return
 	var locked := not _can_fly() and not flying
 	if _vehicle_button.visible and _vehicle_locked == locked and _phone_button.visible == on:
 		return
@@ -8015,7 +8041,7 @@ func set_phone_badge(n: int) -> void:
 ## On screen: a bobbing pointer over the target with the distance. Off screen: an arrow on the
 ## safe area's edge (below the top row, clear of the status panel), pointing the way.
 func _draw_target() -> void:
-	if not _target_visible:
+	if not _target_visible or race_view:
 		return
 	if _entrance_alpha > 0.0:
 		var entrance := turn_entrance_layout()

@@ -1460,6 +1460,18 @@ const INFO := {
 	"gaulle": ["Pomnik generała de Gaulle'a",
 			"Maszeruje Alejami od 2005 roku. Kopia tego z Paryża.",
 			"Marching down the Avenues since 2005. A copy of the one in Paris."],
+	"rynek_dekerta": ["Rynek, Strona Dekerta",
+			"Osiem kamienic, siedem kolorów i jedna latarnia na dachu.",
+			"Eight houses, seven colours and a lantern on the roof."],
+	"rynek_barssa": ["Rynek, Strona Barssa",
+			"Kamienice od morelowej po miętową. Pudełko pasteli w skali 1:1.",
+			"Houses from apricot to mint. A box of pastels at full size."],
+	"rynek_zakrzewski": ["Rynek, Strona Zakrzewskiego",
+			"Od rynku poważna, od podwórza różowa.",
+			"Serious on the square, pink in the yard."],
+	"rynek_kollataj": ["Rynek, Strona Kołłątaja",
+			"Kominy wyższe niż ambicje sąsiadów.",
+			"Chimneys taller than the neighbours' ambitions."],
 	"rynek": ["Rynek Starego Miasta",
 			"Serce Starówki, odbudowane po wojnie z gruzów. Pod parasolami kawa, lody i turyści.",
 			"The heart of the Old Town, rebuilt from rubble after the war. Coffee, ice cream and tourists under umbrellas."],
@@ -2183,6 +2195,7 @@ const PARTS: Array[String] = [
 	"fronts",
 	"jarmark",
 	"karowa",
+	"karowa_yard",
 	"kaw",
 	"kladka",
 	"mdm",
@@ -2211,6 +2224,7 @@ const PARTS: Array[String] = [
 	"plac3krzyzy",
 	"railway",
 	"river",
+	"rynek_houses",
 	"row230",
 	"row_231",
 	"row_232",
@@ -2675,6 +2689,7 @@ func _find_sites() -> void:
 	_run(&"_find_rynek", [])
 	# The city's Christmas 2026 on the Rynek (F, 2026-12-11): the rink, the canopy, the stalls.
 	_run(&"_find_rynek_swieta", [])
+	_run(&"_find_rynek_houses", [])
 	_run(&"_find_zamkowy_swieta", [])
 	_run(&"_find_arkadia", [])
 	_run(&"_find_forest", [])
@@ -3223,6 +3238,7 @@ func _find_sites() -> void:
 	_run(&"_find_smolna23", [])
 	# The University campus's escarpment wall and furniture (2026-11-15): quiet, so here.
 	_run(&"_find_uw_kampus_quiet", [])
+	_run(&"_find_karowa_yard", [])
 	_run(&"_find_polonia_trybuna", [])
 	_run(&"_find_desa_unicum", [])
 	# The formal garden before Pałac Krasińskich (F's photos, 2026-11-06).
@@ -3443,6 +3459,8 @@ func build(surface, near := Rect2(), only := "") -> void:
 				_run(&"_build_rynek", [s])
 			"syrenka":
 				_run(&"_build_syrenka", [s])
+			"rynek_dekerta", "rynek_barssa", "rynek_zakrzewski", "rynek_kollataj":
+				_run(&"_build_rynek_houses", [s])  # the houses round the square, a site a side
 			"rynek_swieta":
 				_run(&"_build_rynek_swieta", [s])
 			"zamkowy_swieta":
@@ -4159,6 +4177,10 @@ func build(surface, near := Rect2(), only := "") -> void:
 				_run(&"_build_stara_buw", [s])
 			"auditorium_maximum":
 				_run(&"_build_auditorium_maximum", [s])
+			"karowa_yard":
+				_id = 0  # quiet: no card
+				_mark_zone(s)
+				_run(&"_build_karowa_yard", [s])
 			"uw_skarpa":
 				_id = 0  # the escarpment wall: no card, not on the picking grid
 				_run(&"_build_uw_skarpa", [s])

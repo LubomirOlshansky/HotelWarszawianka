@@ -69,7 +69,7 @@ QUICK_TOOLS = ["tools/%s" % name for name in [
     "front_chain_cards.py", "front_needs.py", "front_set.py", "front_slots.py", "house_zones.py",
     "make_*.py", "model_tracker.py", "night_readability.py", "overlay_landmarks.py", "phone_bench.json",
     "phones_status.sh", "place_exposure.py", "prepush.py", "promo_shot.py", "race_ai.sh", "race_bench.sh", "race_cuts.py",
-    "race_traffic.*", "reel/*", "refs_compare.py", "shots.sh", "site_parity.py", "street_sample.sh",
+    "race_traffic.*", "reel/*", "reel_streets/*", "reel_traffic.py", "refs_compare.py", "shots.sh", "site_parity.py", "street_sample.sh",
     "turntable.sh",
 ]]
 # game/data files no city-building script reads (checked 2026-11-12 with grep over game/scripts).
