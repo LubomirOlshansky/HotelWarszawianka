@@ -156,6 +156,9 @@ from check_furniture import verify_map as verify_furniture_map
 # 9500 -> 9497, markings 13306 -> 13338 (double line, pit wedge, forecourt), 6 forecourt cars (22036 -> 22060).
 # The wood round the cerkiew by Dworzec Wileński (2026-12-22, planted_trees.py PLACE wilenski_church):
 # six full-grown trees the scan missed (trees3d 309030 -> 309066, trees3d_crown 51505 -> 51511).
+# Plac Powstańców Warszawy as finished in September 2026 (2026-12-22, tools/powstancow_square.py): 54
+# young trees where the map had none (trees3d 309030 -> 309354, trees3d_crown 51505 -> 51559), the
+# maze's gravel, its granite walk and 4 paving stripes (surfaces 1634 -> 1641).
 # The Praga bank at Most Świętokrzyski (2026-12-22, tools/praga_beach.py): 126 trees and 96 bushes between
 # the scan's crowns (trees3d 309066 -> 310398, trees3d_crown 51511 -> 51733).
 # Plac Konstytucji car park (2026-12-22, tools/mdm_ground.py + road_objects.json mdm_carpark): 65 cars
@@ -170,8 +173,8 @@ from check_furniture import verify_map as verify_furniture_map
 # nine small trees (trees3d 310542 -> 310596, trees3d_crown 51757 -> 51766).
 # Road layers (2026-12-23, tools/road_layers.py): the white lines along kerbs became 4487 gutter strips
 # (edge lines 5605 -> 1618) and the painted lanes got 5526 wheel-track strips (markings 13427 -> 19485).
-EXPECTED = {"trees3d": 310596, "pois": 7552, "trees3d_crown": 51766, "parked": 22456,
-            "surfaces": 1645, "markings": 19485, "symbols": 3840, "lamps": 11578,
+EXPECTED = {"trees3d": 310920, "pois": 7552, "trees3d_crown": 51820, "parked": 22456,
+            "surfaces": 1652, "markings": 19485, "symbols": 3840, "lamps": 11578,
             "tram_xings": 116, "tram_noses": 34, "kerbs": 9497}
 # Street furniture pilot (2026-12-21): 44 supports and heads, 36 mapped rows suppressed,
 # and six D-6 boards sharing one payload.
@@ -332,6 +335,7 @@ def main() -> int:
     bridge_light_pools(data, report)
     roof_parts_check(data, report)
     deska_check(data, report)
+    powstancow_check(data, report)
     florian_check(data, report)
     praga_beach_check(data, report)
     carpark = mlotek_carpark.check(data)
@@ -636,6 +640,14 @@ def deska_check(data, report):
     import deska_ground
     problem = deska_ground.check(data)
     report("FAIL" if problem else "OK", "deska garden", problem or "lawn, yard, walk, hedges, thujas and cars in place")
+
+
+def powstancow_check(data, report):
+    """Plac Powstańców Warszawy (tools/powstancow_square.py): applied once, no tree on a way or in a house."""
+    sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+    import powstancow_square
+    problem = powstancow_square.check(data)
+    report("FAIL" if problem else "OK", "powstancow square", problem or "gravel, walks, stripes and trees in place")
 
 
 def florian_check(data, report):

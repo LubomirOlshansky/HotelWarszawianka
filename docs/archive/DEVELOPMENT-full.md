@@ -5503,6 +5503,12 @@ System Trace: the iPhone 11 at ×2 holds 60 at its lowest GPU clock, Loop G1 abo
 
 ## Map data
 
+**Plac Powstańców Warszawy as finished in September 2026 (2026-12-23).** `tools/powstancow_square.py`
+lays the maze's golden gravel, its granite walk and four paving stripes (`surfaces` 1634 -> 1641), tones
+22 mapped walks and plants 54 young trees in rows (`trees3d` 309030 -> 309354, `trees3d_crown` 51505 ->
+51559). It is a pass of `bake_osm.py` after the deska pass and can run again on the finished map: it takes
+out its own items first. The beds' plants, instruments and people are `plac_powstancow.gd`'s.
+
 **Road layers made to agree (2026-12-23, F: "why is this road spoiled").** `tools/road_layers.py`, the
 last of the road post-passes (after quay_water), fits the layers that separate passes had moved apart:
 566 tram bed and grass cross-sections back to their kerb, 303.7 km of white line along kerbs turned
