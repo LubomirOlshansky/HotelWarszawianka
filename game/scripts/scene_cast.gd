@@ -10,8 +10,8 @@ extends Node3D
 ## [second of the act, "sound", name] or [second, "say", member, tag], "talk" and "talk_after" [member, tag] in
 ## turn, "solid" [along, across, width, height, depth] one box a car hits.
 ## A member of "cast": "id", "thing" (none: a person), "paint", "trousers" 0..1, "size", "held" (whose hand it is in),
-## "escape" [[along, across]...] where it leaps to, "fall" (its act is not eased), and the clips "loop", "act"
-## and "after" (none: the loop), each a list of keys
+## "escape" [[along, across]...] where it leaps to, "fall" (its act is not eased), and the clips "loop", "act",
+## "after" and "leave" (a goodbye, played once like the act; none: the loop), each a list of keys
 ##   [second, along, across, turn, pose, up, lean]
 ## in metres and degrees: across grows towards the road; a turn of 0 faces the road, 90 along the street; a pose is
 ## one of scene_props.gd POSES or "gone"; up is over the ground; a lean above 0 goes back. A clip starts from
@@ -22,8 +22,10 @@ const Props := preload("res://scripts/scene_props.gd")
 const Walkers := preload("res://scripts/pedestrians.gd")
 const InstanceBuffers := preload("res://scripts/instance_buffers.gd")
 
-enum Clip { LOOP, ACT, AFTER }
-const CLIP_KEYS := ["loop", "act", "after"]
+enum Clip { LOOP, ACT, AFTER, LEAVE }
+const CLIP_KEYS := ["loop", "act", "after", "leave"]
+## The clips played once and then held; the others go round and round.
+const ONCE := [Clip.ACT, Clip.LEAVE]
 ## Numbers a key: second, x, ground, z, turn (radians, the map's), pose, up, lean (radians).
 const STRIDE := 8
 const GONE := 9
@@ -364,7 +366,7 @@ func _sample(i: int) -> Array:
 	if keys.is_empty():
 		keys = _clips[i][Clip.LOOP]
 		period = float(spec["loop"])
-	return sample(keys, clock, period, clip != Clip.ACT or keys == _clips[i][Clip.LOOP], _fall[i] == 1 and clip == Clip.ACT)
+	return sample(keys, clock, period, not clip in ONCE or keys == _clips[i][Clip.LOOP], _fall[i] == 1 and clip in ONCE)
 
 
 ## A clip's keys at `t`: held before the first and after the last, or round and round.

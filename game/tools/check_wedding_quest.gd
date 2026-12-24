@@ -8,7 +8,10 @@ extends SceneTree
 ##     once, GOLD with both ribbons, the police's leave and Karowa's own wedding held only while it runs;
 ##  Q4 closed at every stop, before and after its picture: a new game goes on from there and is paid once; a record
 ##     that makes no sense starts from the beginning;
-##  Q5 the ✕ at every stage: nothing is left, nothing paid, the cars and the traffic given back, and it starts clean.
+##  Q5 the ✕ at every stage: nothing is left, nothing paid, the cars and the traffic given back, and it starts clean;
+##  Q6 the picture: which second is which verdict, the shutter works only when it is up, three pictures a stop and
+##     the best one kept, NEXT needs one, nobody has to tap, the HUD is away meanwhile and comes back; what the figures
+##     do in their round is smooth, clear of the couple at the moment, and ends where it began.
 ##   godot --headless --path game --script res://tools/check_wedding_quest.gd -- --nosave
 const Fakes := preload("res://tools/fakes.gd")
 const RaceBench := preload("res://tools/race_bench.gd")
@@ -21,14 +24,21 @@ const Traffic := preload("res://scripts/traffic.gd")
 const Wedding := preload("res://scripts/wedding.gd")
 const Convoy := preload("res://scripts/wedding_convoy.gd")
 const Props := preload("res://scripts/scene_props.gd")
+const Cast := preload("res://scripts/scene_cast.gd")
+const Shot := preload("res://scripts/wedding_shoot.gd")
 const QuestBook := preload("res://scripts/quest_book.gd")
 
 const DT := 1.0 / 30.0
+## A photo stop is over by itself within this long (s).
+const NOBODY_TAPS := 30.0
 const SCRATCH := "user://check_wedding_quest.cfg"
 ## Half a small car and a hand (m).
 const CAR_HALF := 1.2
 const ASK_CHARS := 80
 const LINE_CHARS := 62
+## A person runs no faster than this in a picture (m/s), and stands this far from the couple at the moment (m).
+const RUN := 8.0
+const ROOM := 0.7
 
 
 ## The street scenes' holder, by its group.
@@ -90,7 +100,9 @@ func _run() -> void:
 	_words()
 	_open("on")
 	_places()
+	_rounds()
 	_whole_run()
+	_pictures()
 	_resumes()
 	_given_up()
 	_shut()
@@ -127,7 +139,9 @@ func _words() -> void:
 			if m.get_string(i) != "":
 				want[Wedding.WORDS + "/" + m.get_string(i)] = true
 	_ok(want.size() > 15, "Q1 the script's word tags were read (%d)" % want.size())
-	for t: String in ["taken", "close", "wait", "ahead", "amber", "wave", "gone_on", "there"]:
+	var tags_made: Array = ["v_", "said_", "cover_"].map(func(p: String) -> Array: return Shot.NAMES.map(func(n: String) -> String: return p + n))
+	tags_made[1].erase("said_outtake")
+	for t: String in tags_made[0] + tags_made[1] + tags_made[2] + ["close", "wait", "ahead", "amber", "wave", "gone_on", "there"]:
 		want[Wedding.WORDS + "/" + t] = true
 	want[Wedding.TALK + "/bump"] = true
 	var first := true
@@ -137,6 +151,7 @@ func _words() -> void:
 		first = false
 		if s["end"] == "photo":
 			want[Wedding.TALK + "/photo_" + str(s["id"])] = true
+			want[Wedding.WORDS + "/joke_" + str(s["id"])] = true
 		if not str(s["by"]).begins_with("convoy"):
 			want[Wedding.WORDS + "/hint_" + str(s["id"])] = true
 	for t: String in want:
@@ -246,7 +261,7 @@ func _go_on(ribbon: float, sweets := false) -> void:
 			Wedding.Stage.DRIVE, Wedding.Stage.CONVOY:
 				_arrive(ribbon)
 			Wedding.Stage.PHOTO:
-				_ok(_until(func() -> bool: return _q.stage != Wedding.Stage.PHOTO, 14.0), "the picture at %d never ends" % _q.stop)
+				_ok(_until(func() -> bool: return _q.stage != Wedding.Stage.PHOTO, NOBODY_TAPS), "the picture at %d never ends" % _q.stop)
 			Wedding.Stage.GATE:
 				_ok(_hud.card_is(_q), "no card at the rope")
 				if sweets:
@@ -302,10 +317,13 @@ func _places() -> void:
 			if box.has_point(s[0]) and _gap(s[0], ring) < CAR_HALF:
 				_ok(false, "Q2 a house stands in %s at %s" % [s[1], s[0]])
 	var names := {}
-	for set_name: String in ["wedding", "brama"]:
+	for set_name: String in ["wedding_photo", "brama"]:
 		for one: String in Props.SETS[set_name]:
 			names[one] = true
-	for m: Dictionary in _q.data["party"]:
+	var things: Array = _q.data["party"].duplicate()
+	for s: Dictionary in _q.photo_stops():
+		things.append_array(s.get("extras", []))
+	for m: Dictionary in things:
 		_ok(not m.has("thing") or names.has(m["thing"]), "Q2 no thing called %s" % m.get("thing"))
 
 
@@ -325,7 +343,7 @@ func _crowd(row: Dictionary) -> void:
 		if one["who"] in row.get("away", []):
 			continue
 		var m := one.merged(row.get("spots", {}).get(one["who"], {}), true)
-		var at := Wedding._point(m.get("crash", m["at"]))
+		var at := Wedding._point(m["at"])
 		for other: Array in there:
 			_ok(at.distance_to(other[0]) > 0.45, "Q2 %s stands in %s at %s" % [m["who"], other[1], row["id"]])
 		there.append([at, m["who"]])
@@ -356,7 +374,8 @@ func _whole_run() -> void:
 
 
 func _left_clean(when: String) -> void:
-	_ok(_q.convoy == null and _q._cast == null and _q._left == null and _q._balloons == null, "%s: something of the wedding stays" % when)
+	_ok(_q.convoy == null and _q._cast == null and _q._left == null and _q._balloons == null and _q.finder == null, "%s: something of the wedding stays" % when)
+	_ok(_hud.visible, "%s: the HUD stays hidden" % when)
 	_ok(_traffic.density_most == INF, "%s: the traffic is not given back" % when)
 	_ok(not _scenes.held.has(Wedding.OTHER_WEDDING) and not bool(_police.lenient.call()), "%s: Karowa or the police still wait" % when)
 	_ok(not _q.has_target() and not _hud.card_is(_q) and _hud.minimap_route_owner() != Wedding.STORY, "%s: an arrow, a card or a route stays" % when)
@@ -390,11 +409,23 @@ func _resumes() -> void:
 			_ok(_wallet.zl > money, "%s: not paid" % what)
 			_hud.press(0)
 			_left_clean(what)
-	for junk: Variant in ["x", {"stop": 99, "done": true, "ribbons": [0.0, 0.0]}, {"stop": 2, "done": 1, "ribbons": []}, {"stop": 1, "done": true, "ribbons": ["a", NAN]}]:
+	for junk: Variant in ["x", {"stop": 99, "done": true, "ribbons": [0.0, 0.0]}, {"stop": 2, "done": 1, "ribbons": []}, {"stop": 1, "done": true, "ribbons": ["a", NAN]},
+			{"stop": 1, "done": true, "ribbons": [0.0, 0.0], "shots": 3}]:
 		_wallet.keep[Wedding.KEY] = junk
 		_q.start()
 		_ok(_q.stop == 0 and _q.stage == Wedding.Stage.DRIVE, "Q4 a broken record %s is followed" % junk)
 		_q.drop(true)
+	# Pictures that make no sense are left out; a record from before the pictures has none.
+	_wallet.keep[Wedding.KEY] = {"stop": 1, "done": true, "ribbons": [0.0, 0.0], "shots": {"zamkowy": 2, "rynek": 9, "brama": 1, "x": 2, "most": "a"}}
+	_q.start()
+	_ok(_q.album == {"zamkowy": Shot.Verdict.FRAME}, "Q4 pictures read as %s" % _q.album)
+	_q.drop(true)
+	_wallet.keep[Wedding.KEY] = {"stop": 1, "done": true, "ribbons": [0.0, 0.0]}
+	_q.start()
+	_ok(_q.stop == 2 and _q.album.is_empty(), "Q4 a record without pictures is not followed")
+	_go_on(1.0)
+	_ok(_hud.card_is(_q) and _q._picture("zamkowy") == null, "Q4 no album with a picture missing")
+	_hud.press(0)
 	# Turned down: the wedding does not go on from the middle on another day.
 	_wallet.keep[Wedding.KEY] = {"stop": 2, "done": true, "ribbons": [0.0, 0.0]}
 	_q._refused(false)
@@ -408,7 +439,7 @@ func _step_on() -> void:
 			_arrive(0.5)
 		Wedding.Stage.GATE:
 			_hud.press(1)
-	_until(func() -> bool: return [_q.stage, _q.stop] != was, 14.0)
+	_until(func() -> bool: return [_q.stage, _q.stop] != was, NOBODY_TAPS)
 
 
 # --- given up -------------------------------------------------------------------------------------
@@ -427,3 +458,130 @@ func _given_up() -> void:
 		_q.drop(steps % 2 == 0)
 		_ok(_q.idle() and _wallet.zl == money, "%s: paid or still on" % where)
 		_left_clean(where)
+
+
+# --- the picture ----------------------------------------------------------------------------------
+
+func _rounds() -> void:
+	var seen := {}
+	for i in ceili(Shot.ROUND / DT):
+		var t := i * DT
+		var v := Shot.verdict(t)
+		seen[v] = seen.get(v, 0.0) + DT
+		_ok(v == Shot.verdict(t + Shot.ROUND * 3.0), "Q6 the rounds differ at %.2f" % t)
+		_ok(v != Shot.Verdict.FRAME or Shot.calling(t), "Q6 a moment nobody announces at %.2f" % t)
+	_ok(seen.get(Shot.Verdict.FRAME, 0.0) >= 1.5 and seen.get(Shot.Verdict.OUTTAKE, 0.0) >= 1.0 and seen.get(Shot.Verdict.ALBUM, 0.0) >= 1.5, "Q6 the round's shares are %s" % seen)
+	_ok(Shot.MOMENT.x - Shot.CALL >= 0.4, "Q6 the shout comes too late to act on")
+	for row: Dictionary in _q.photo_stops():
+		var scene := Shot.scene(row, _q.data["party"], {"car": Wedding._point(row["couple"]) + Vector2(6, 6), "lead": Wedding._point(row["couple"]) + Vector2(9, 4)}, 2.0)
+		var figures := {}
+		for m: Dictionary in scene["cast"]:
+			figures[m["id"]] = m
+		for id: String in row.get("play", {}):
+			_ok(figures.has(id), "Q6 %s plays at %s and is not there" % [id, row["id"]])
+		for id: String in figures:
+			_plays(id, figures[id], figures, str(row["id"]))
+
+
+## One figure's round: the seconds go up, nobody jumps, it starts where they stand, and is clear of the couple.
+func _plays(id: String, m: Dictionary, figures: Dictionary, where: String) -> void:
+	var what := "Q6 %s at %s" % [id, where]
+	var keys: Array = m["after"]
+	var person: bool = not m.has("thing") or m["thing"] == "bride"
+	var hidden := id != "hat" and str((m["loop"][0] as Array)[4]) == "gone"
+	if not hidden:
+		_ok(_at(keys, 0.0).distance_to(_at(m["loop"], 0.0)) < 0.05, "%s: the round starts somewhere else" % what)
+	for k in keys.size():
+		var next: Array = keys[(k + 1) % keys.size()]
+		var gap := float(next[0]) - float(keys[k][0]) + (Shot.ROUND if k == keys.size() - 1 else 0.0)
+		_ok(gap > 0.0, "%s: the seconds go back after %s" % [what, keys[k][0]])
+		var out: bool = keys[k].size() > 4 and str(keys[k][4]) == "gone"
+		if person and not out and k < keys.size() - 1:
+			_ok(_at(keys, float(next[0])).distance_to(_at(keys, float(keys[k][0]))) / maxf(gap, 0.01) < RUN, "%s: runs too fast after %s" % [what, keys[k][0]])
+	if not person or id in ["bride", "groom"]:
+		return
+	for t: float in [Shot.MOMENT.x + 0.1, (Shot.MOMENT.x + Shot.MOMENT.y) * 0.5]:
+		if _shown(keys, t):
+			for one: String in ["bride", "groom"]:
+				_ok(_at(keys, t).distance_to(_at(figures[one]["after"], t)) > ROOM, "%s: stands in the %s at the moment" % [what, one])
+
+
+static func _key(keys: Array, t: float) -> int:
+	var a := 0
+	while a + 1 < keys.size() and float(keys[a + 1][0]) <= t:
+		a += 1
+	return a
+
+
+static func _at(keys: Array, t: float) -> Vector2:
+	var a: Array = keys[_key(keys, t)]
+	var b: Array = keys[mini(_key(keys, t) + 1, keys.size() - 1)]
+	var u := clampf((t - float(a[0])) / maxf(float(b[0]) - float(a[0]), 0.001), 0.0, 1.0)
+	return Vector2(a[1], a[2]).lerp(Vector2(b[1], b[2]), u)
+
+
+static func _shown(keys: Array, t: float) -> bool:
+	var k: Array = keys[_key(keys, t)]
+	return k.size() < 5 or str(k[4]) != "gone"
+
+
+## Waits for second `u` of the couple's round, then taps.
+func _tap_at(u: float) -> void:
+	_ok(_until(func() -> bool: return _q.shoot == Wedding.Shoot.LIVE and absf(fposmod(_q._cast.clock, Shot.ROUND) - u) < DT, 12.0), "Q6 the shutter is not up at %.1f s" % u)
+	_ok(_q.primary(), "Q6 the button does nothing at a picture")
+
+
+func _pictures() -> void:
+	var good := (Shot.MOMENT.x + Shot.MOMENT.y) * 0.5
+	var bad_one := (Shot.MISHAP.x + Shot.MISHAP.y) * 0.5
+	_q.start()
+	_arrive(1.0)
+	_ok(_q.stage == Wedding.Stage.PHOTO and _q.finder != null and not _hud.visible, "Q6 no viewfinder, or the HUD is still up")
+	_q.tap()
+	_q.move_on()
+	_ok(_q.taken.is_empty() and _q.shoot == Wedding.Shoot.WALK, "Q6 a tap counts while the couple walk")
+	_until(func() -> bool: return _q.shoot == Wedding.Shoot.LIVE, 6.0)
+	_q.secondary()
+	_ok(_q.shoot == Wedding.Shoot.LIVE, "Q6 NEXT works without a picture")
+	_tap_at(bad_one)
+	_q.tap()
+	_ok(_q.taken.size() == 1 and _q.taken[0][0] == Shot.Verdict.OUTTAKE, "Q6 one tap in the mishap gives %s" % [_q.taken])
+	var held := _q._cast.clock
+	_tick(0.5)
+	_ok(_q._cast.clock == held, "Q6 the couple go on under the print")
+	_tap_at(good)
+	_ok(_q.taken.size() == 2 and _q.taken[1][0] == Shot.Verdict.FRAME, "Q6 a tap at the kiss gives %s" % [_q.taken])
+	_tap_at(1.0)
+	_ok(_until(func() -> bool: return _q.shoot == Wedding.Shoot.LEAVE, 3.0) and _q.taken.size() == Wedding.SHOTS, "Q6 the third picture is not the last")
+	_ok(_q.album == {"zamkowy": Shot.Verdict.FRAME} and _hud.visible and _q.finder == null, "Q6 kept %s" % _q.album)
+	_ok(_until(func() -> bool: return _q.stop == 1 and _q.stage == Wedding.Stage.DRIVE, 8.0), "Q6 the drive does not go on")
+	_ok((_wallet.keep[Wedding.KEY] as Dictionary).get("shots") == _q.album, "Q6 the picture's verdict is not saved")
+	# Nothing but outtakes: the pay is the plain one and the aunt orders copies.
+	_arrive(1.0)
+	_tap_at(bad_one)
+	_until(func() -> bool: return _q.shoot == Wedding.Shoot.LIVE, 4.0)
+	_ok(_q.secondary() and _q.shoot == Wedding.Shoot.LEAVE, "Q6 NEXT does not go on")
+	_q.album["zamkowy"] = Shot.Verdict.OUTTAKE
+	for guard in 12:
+		if _q.stage == Wedding.Stage.DONE:
+			break
+		if _q.stage == Wedding.Stage.PHOTO and _q.shoot == Wedding.Shoot.WALK:
+			_tap_at(bad_one)
+			_until(func() -> bool: return _q.shoot == Wedding.Shoot.LIVE, 4.0)
+			_q.move_on()
+		else:
+			_step_on()
+	var words: Array = _q._words("album_aunt")
+	_ok(_q.last["pay"] == int(_q.data["pay"]["base"]) + int(_q.data["pay"]["ribbon"]) and _hud.body.begins_with(str(words[0])), "Q6 four outtakes: %s, %s" % [_q.last, _hud.body])
+	_ok(_hud.art is Wedding.Finder.Album, "Q6 the album has no pictures")
+	(_hud.art as Wedding.Finder.Album).choose(2)
+	_hud.press(0)
+	_ok(_hud.toasts[-1] == str(_q._words("cover_outtake")[0]), "Q6 the cover's word is %s" % _hud.toasts[-1])
+	_left_clean("Q6 after the pictures")
+	# Four kisses: the most there is.
+	_q.start()
+	_q.ribbons = [1.0, 1.0]
+	for s: Dictionary in _q.photo_stops():
+		_q.album[s["id"]] = Shot.Verdict.FRAME
+	_ok(_q.pay() == [360, 40], "Q6 the best wedding pays %s" % [_q.pay()])
+	_q.drop(true)
