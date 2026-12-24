@@ -997,6 +997,8 @@ class Driver:
 	var yield_t := 0.0
 	## ... and how far it has pulled over for it, m right of its lane (siren_way.gd `aside`).
 	var aside := 0.0
+	## Runs from a siren behind it (street_pursuit.gd): never gives way to one.
+	var flees := false
 	## A police car with its lights on: seconds its way between the cars ahead still holds
 	## (siren_way.gd `steer`; the way itself is `swerve`).
 	var way_t := 0.0
@@ -2321,15 +2323,16 @@ func paint_courier(d: Driver, id: int) -> void:
 ## Road life (2026-11-26, road_life.gd's wedding convoy): a CAR of `shape` in `paint` dressed
 ## `dress` (DRESS_*) on lane (e, lane) at s, standing, out of the pool; persistent (the caller lets
 ## it go); null if the pool has no car. Its pace is the town's (speed_factor 1: the caller sets it).
-func add_car(e: int, lane: int, s: float, shape: int, paint: Color, dress := DRESS_NONE) -> Driver:
-	if not _ready_done or _free.is_empty() or _free_slots[Kind.CAR].is_empty():
+## `kind` TAXI: that pool's shape instead (the Pasatini of street_pursuit.gd).
+func add_car(e: int, lane: int, s: float, shape: int, paint: Color, dress := DRESS_NONE, kind := Kind.CAR) -> Driver:
+	if not _ready_done or _free.is_empty() or _free_slots[kind].is_empty():
 		return null
 	var d: Driver = _free.pop_back()
-	d.kind = Kind.CAR
-	d.slot = _free_slots[Kind.CAR][_free_slots[Kind.CAR].size() - 1]
-	_free_slots[Kind.CAR].resize(_free_slots[Kind.CAR].size() - 1)
-	_counts[Kind.CAR] += 1
-	var look: Dictionary = Models.TRAFFIC[Kind.CAR][shape]
+	d.kind = kind
+	d.slot = _free_slots[kind][_free_slots[kind].size() - 1]
+	_free_slots[kind].resize(_free_slots[kind].size() - 1)
+	_counts[kind] += 1
+	var look: Dictionary = Models.TRAFFIC[kind][shape]
 	d.size = look["size"]
 	d.length = d.size.z
 	d.shape = shape
@@ -2402,6 +2405,7 @@ func _start(d: Driver, e: int, lane: int, s: float, keep_cut_memory := false, re
 	d.edge_exits.clear()
 	d.yield_t = 0.0
 	d.aside = 0.0
+	d.flees = false
 	d.way_t = 0.0
 	d.way_back = false
 	d.turn_v = 0.0
@@ -3098,9 +3102,9 @@ func _give_way_to_sirens() -> void:
 
 
 ## A town vehicle that gives way to a siren: every kind of the band and the bikes, not the police
-## (A07, 20 Dec: BIKE comes after POLICE, so `kind < POLICE` left the bikes out).
+## (A07, 20 Dec: BIKE comes after POLICE, so `kind < POLICE` left the bikes out), nor the car it chases.
 static func gives_way(o: Driver) -> bool:
-	return o.kind < Kind.POLICE or o.kind == Kind.BIKE
+	return (o.kind < Kind.POLICE or o.kind == Kind.BIKE) and not o.flees
 
 
 ## Loop 3g-1: moves to lane `k` of its road if it is free alongside (giving way).
@@ -4878,7 +4882,9 @@ func _drive(d: Driver, dt: float) -> void:
 	if d.back != BACK_NONE:
 		pass  # turning back: no pass, no lane change, no block
 	elif racer and d.halt_e < 0:
-		_race_overtake(d, leader_gap, player_gap, dt)
+		# (A patrol keeps behind the car it chases, street_pursuit.gd: it is no slow car to pass.)
+		var chased := d.lights and binding_lead != null and binding_lead.flees
+		_race_overtake(d, INF if chased else leader_gap, player_gap, dt)
 		if d.race_block > 0.0:
 			_race_block(d, dt)
 	elif not d.route.is_empty() and d.halt_e < 0 and Manners.known_kind(d.kind):

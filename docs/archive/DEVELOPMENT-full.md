@@ -6410,6 +6410,8 @@ Command-line options (after `--`). They are parsed in `game/scripts/dev_flags.gd
 | `--crash=scooter_stop` / `--crash=clamp` (also `KIND,X,Z`) | crash scenes: two officers stop a scooter rider / a city guard clamps a car, beside the kerb, placed as `parcels` is. |
 | `--crash=dog` / `--crash=tills` (also `KIND,X,Z`) | crash scenes: a dog runs off with a courier's bag / a queue splits when a second stall opens, beside the kerb, placed as `parcels` is. |
 | `--ambulance=now` / `--ambulance=fire` / `--ambulance=on` / `--ambulance=0` | road life (`road_life.gd`): an ambulance on a call starts 2 s in, 40-60 m behind the car (it may be in view); `fire`: the same with every run a fire engine; `on`: the 2.5-5 minute timer in a test run too (it runs in a normal launch only); `0`: none |
+| `--pursuit=now` / `--pursuit=on` / `--pursuit=0` | road life (`street_pursuit.gd`): a police chase of somebody else comes past 2 s in, again and again / its share of the ambulance's timer in a test run too / none, the ambulance keeps the whole timer. `--pursuit=now` against `--pursuit=0` on one build is its cost. |
+| `--crash=caught` (also `caught,X,Z`) | crash scenes: the end of that chase, a Pasatini pulled over and the officer at its window, placed as `taxi` is. |
 | `--road-log` | road life: print `road:` lines: each ambulance (lane, hospital, distance), in its way, blocking, thanks, hits, its end; each "Zielone!" honk |
 | `--boat-race`, `--boat-race=call` | boat race (`boat_race.gd`): Szymek rings now, whatever the time |
 | `--boat-race=race` | boat race: the car at the start pontoon and straight onto the grid (3-2-1) |

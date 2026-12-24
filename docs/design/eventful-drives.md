@@ -8,7 +8,7 @@ Research and measurements: [docs/research/2026-12-22-eventful-drives.md](../rese
 This plan picks and orders work from [chases-and-living-street.md](chases-and-living-street.md)
 (phases 2, 4, 6) and [street-encounters.md](street-encounters.md), and adds the police pursuit, the
 motorcade and the tram trouble. A Codex Sol review checked it against the code on 22 Dec (section 8).
-**Status: F approved pack 1 in this order on 22 Dec. Steps 1 to 4 are built** (measured in section 5). Packs 2 and 3 wait for F.
+**Status: F approved pack 1 in this order on 22 Dec. Steps 1 to 5 are built** (measured in section 5). Packs 2 and 3 wait for F.
 
 ## 1. F's list against the game today
 
@@ -113,6 +113,10 @@ limit, so new kinds replace old ones there, and what a driver gains is variety: 
 of the 12. Hoża and Powiśle never found a light for it, so it belongs to the avenues and the bigger junctions.
 Two things later scenes should copy: something staged and never met holds the beat for up to 20 s, so let it
 go once the player is past; and speech needs 30 s of driving first (a new player hears nobody).
+
+**After step 5** (the police chase somebody else past the player): it shares the ambulance's timer and slot
+(2 runs in 5), so it adds variety on the avenues, not pace. The police car is one of the pool's 8, sent only while 3 stay
+free for the player's own chase. How it works: [road-life.md](road-life.md), "Pościg".
 
 The arithmetic: one moment a minute with a five-minute memory needs at least five kinds a side street can
 host. Pack 1 gives Hoża seven (parcels, scooter stop, clamp, dog, queue, dig, Elka); if a third fail to

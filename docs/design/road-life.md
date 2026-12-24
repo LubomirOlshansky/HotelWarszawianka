@@ -99,6 +99,27 @@ Check: `game/tools/check_road_life.gd` (verify step `roadlife`, in CI).
   honk (two horn sounds, every 0.5-1.6 s) and shout "Gorzko!"; the player's horn by them makes a
   wedding guest (+1 respect, once a convoy). KEBAB FM reads out the check and the convoy.
 
+## Pościg (built 2026-12-24): the police chase someone else
+
+`game/scripts/street_pursuit.gd`, owned by `road_life.gd` (docs/design/eventful-drives.md, step 5).
+
+- **What you see.** A dark Pasatini comes past at up to 86 km/h with a patrol car 15-30 m behind it, lights
+  and siren on, and both are gone. No card, no toast, no icon, no respect; a bump into either is an ordinary one.
+- **When.** 40 % of the emergency timer's runs, so never beside an ambulance, a fire engine or the wedding, and
+  under the same beat and five-minute memory. It leaves, out of sight, when a race, a story scene or a chase of
+  the player begins.
+- **How they drive.** Both are `traffic.gd` racers on one route past the player. Other racers don't wait for each
+  other, so four times a second the patrol's top speed follows the gap and the Pasatini eases off when the patrol
+  drops back. The town pulls over for the patrol but not for the Pasatini, and the Pasatini doesn't pull over
+  either (`flees`); the patrol stays behind it instead of overtaking it.
+- **The patrol** is one unit of the police pool in the role `pursuit`: it sees nothing, joins nothing, is not on
+  the minimap, and sets off only while three units stay free (`PURSUIT_SPARE`).
+- **The end of it.** Once the player has seen the pair, the next big scene on a main road within four minutes is
+  the same car pulled over (`crash_scenes.gd` kind `caught`): the taxi check's layout, the officer at the
+  window, the driver's excuses (`dialogue.json` `caught_scene`) and a line on KEBAB FM.
+- **Off switch:** `ON` in `street_pursuit.gd`. +0 draw calls (the taxi and police pools).
+- **Flags:** `--pursuit=now|on|0`, `--crash=caught`.
+
 ## Left
 
 - A bus pulling out of a stop.

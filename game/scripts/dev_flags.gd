@@ -30,7 +30,7 @@ const PHONE_SECONDS := 55.0
 
 ## Street exposure's production switches, through the same parsers as the explicit flags.
 const STREET_SAMPLE_FLAGS := ["--game-clock", "--date=20261211", "--barriers=20261211", "--clock=11:00", "--time=day",
-		"--traffic=low", "--quality=high", "--crash=on", "--ambulance=on", "--wedding=on",
+		"--traffic=low", "--quality=high", "--crash=on", "--ambulance=on", "--wedding=on", "--pursuit=on",
 		"--elka=0.025", "--soft", "--collide=mid"]
 
 var street_report := false
@@ -288,6 +288,9 @@ var ambulance_flag := ""
 ## a test run too); --elka=X (that share of the band's cars are an Elka, 0..1; default ELKA_CHANCE
 ## in a normal launch, none in a test run); --elka=stall (one stalls at the next light ahead).
 var wedding_flag := ""
+## Road life (street_pursuit.gd): --pursuit=now (the police after someone else, one chase after another,
+## from close behind), =0 (none), =on (on the timer in a test run too).
+var pursuit_flag := ""
 var elka_flag := -1.0
 var elka_stall := false
 ## F 2026-12-20 (bike_riders.gd): --bikes=X, that share of the band's town cars are mopeds and
@@ -1414,6 +1417,8 @@ func parse_with(args: PackedStringArray) -> void:
 			ambulance_flag = arg.trim_prefix("--ambulance=")
 		elif arg.begins_with("--wedding="):
 			wedding_flag = arg.trim_prefix("--wedding=")
+		elif arg.begins_with("--pursuit="):
+			pursuit_flag = arg.trim_prefix("--pursuit=")
 		elif arg == "--elka=stall":
 			elka_stall = true
 		elif arg.begins_with("--elka="):
