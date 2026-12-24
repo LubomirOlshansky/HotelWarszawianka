@@ -5,7 +5,7 @@ happen. Start with the reel places, then the whole city. Winter and summer may d
 quests later. It costs a lot of usage, so do it bit by bit.
 
 Research and measurements: [docs/research/2026-12-23-place-scenes.md](../research/2026-12-23-place-scenes.md).
-**Status: plan, reviewed once (section 15), waits for F.** For builds after 23.
+**Status: plan, reviewed once (section 15), F picked "Start with Karowa" (steps 0 and 1) on 23 Dec 2026; steps 2 to 6 wait for F.** For builds after 23.
 
 ## 1. The idea in five lines
 
@@ -117,7 +117,7 @@ says where it is. A held scene ignores hours, deck and beat, and its place gets 
 out figures, for example a couple that is still in the car. The quest owns its clock, story and rewards.
 
 The wedding photographer quest is another thread. Its first version uses its own couple and does not wait for this.
-What it would use later (its thread, 23 Dec; not approved yet), so the format leaves room for it from step 1:
+What it would use later (its own thread builds it with its own figures first), so the format leaves room for it from step 1:
 
 - **Named phases.** Besides `loop`, `surprise` and `rest`, a quest's scene may list its own phases with their seconds, in an order the quest reads and drives.
 - **A photo stop**: the couple walk from the player's car to a spot, loop three phases (ready about 3 s, the moment 1.5 s, something goes wrong 1.5 s), react to a click, walk back. The way from the car is given at run time, not in the file. Street scenes are hushed within about 40 m.
