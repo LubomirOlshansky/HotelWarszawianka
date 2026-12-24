@@ -462,6 +462,13 @@ def read_places(lines, want, lo, hi, near):
     return out, sum(q[4] >= STRAY and all(p is None or p[0] != q[1] for p in out) for q in seen)
 
 
+def twin_centres(lines):
+    """Whether two centre lines run side by side as the halves of one double line: a street painted by
+    hand (Karowa, karowa_park.py DOUBLE), whose paint `paint` would draw again as a single line."""
+    at = [{round(q[0]): q[1] for q, kind in rows if q and kind == "centre"} for _, rows, _ in lines]
+    return any(sum(0.25 < abs(a[u] - b[u]) < 0.45 for u in a.keys() & b.keys()) >= 5 for i, a in enumerate(at) for b in at[:i])
+
+
 def solve(ch, lines):
     """What the change should look like: ch.new, [(kind, [(u, off), ...])] over a..b and on to the
     paint left outside it, and ch.go, {index in W: index in N}. ch.why says why one is left alone."""
@@ -877,7 +884,7 @@ def run(out, dry=False, listing=None):
     for ch in todo:
         lines = read_lines(ch, [m for m in out["markings"] if own(m)])
         solve(ch, lines)
-        what = ch.why
+        what = ch.why or ("a double line" if twin_centres(lines) else "")
         if not what:
             what = "fits" if fits(ch, lines)[0] else "redrawn"
         count[what] += 1
