@@ -60,4 +60,15 @@ Good enough: hero in sight two thirds of the loop and never away over 4 s, no mo
 no two equal vehicles in a row, every joke readable at full size.
 F's own words about a video win over every line here.
 
-Sound comes last and follows what is seen: one track per source, something to hear within the first second.
+## 5. Length, sound and the place's name (F on Karowa, 24 December 2026)
+
+- **About 8 seconds.** Put the best things into the first 8 s of the cast's loop. Cut hard at the end: never melt moving people or cars into the
+  start, they look as if they vanish (F saw it at once). A melt is only for trees and flags in a cast that really loops.
+- **Sound**: quiet city noise (birds, tyres), the small sounds (horn, bell, dog, camera) just audible, **no engines**: F heard them as a mess. Something to
+  hear in the first second.
+- **Music** on top, from ElevenLabs (`eleven_music_v2_5`, instrumental, 32 s, "exactly 120 BPM", no intro, no ending). At 120 BPM four bars are 8 s, so a cut from a bar line
+  goes on in rhythm when the reel repeats. Offer two styles; F picked nu-disco for Karowa. City about 7 LU under the music, all at -14 LUFS.
+- **Name**: two lines, "Warsaw" and the place, Pixelify Sans 66 px, white with a dark edge, 82 px apart, inside x 60-960 and y 250-1500, over a quiet
+  spot that hides no scene. Nothing else on the picture.
+- One encode, from the lossless master.
+- Film with `--life=0 --place-scenes=0`: the city's own dogs and scenes don't follow the loop.
