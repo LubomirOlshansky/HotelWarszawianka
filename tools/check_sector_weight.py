@@ -193,6 +193,12 @@ the sector's two landmark tiles; the probe on the street counts 126 draw calls b
 2026-12-23, Fabryka Norblina rebuilt whole (PR #1941): s_-5_0 2917603 bytes (up from 2566762, +14 %),
 59 nodes and 43 pieces (58, 42). The two office blocks and the old works are 19747 triangles in the
 sector's one landmark mesh; the probe on the crossing counts 137 draw calls before and after by day.
+
+2026-12-24, the houses round the POLIN museum (PR #2038): s_-5_-4 3016918 bytes, 79 nodes and 66 pieces
+(up from 2148181, 71, 58) and s_-4_-4 2492411 bytes, 75 nodes and 60 pieces (up from 1881026, 72, 57),
+from a bake of the branch; main's own bake of the two is within 1 % of the old record, so all of it is the
+thirty dressed houses and the museum. The added pieces are the 128 m tiles their walls now fill. The probe
+beside the museum (-2150, -1700) counts 114 draw calls before and 116 after, 45 in the main pass both times.
 """
 import json
 import os
