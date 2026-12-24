@@ -1,0 +1,21 @@
+{
+	"_note": "The drivers of the closed races (scripts/race_cast.gd). `club`: the night club's racer it is (ladder.gd CLUB, and its name in dialogue.json night_meet rival_N). `skill`: times that racer's numbers (brake: later on the brakes; lat: faster through bends; mistake). `craft` (race_craft.gd): bold 0..1 (tries small gaps, sits close), guard 0..1 (covers its place), nerve 0..1 (1: never cracks with a car on its tail), straight (times the straight-line speed). `car`: data/show_cars. `dot`: its colour on the map. `like`: for whoever writes about them.",
+	"drivers": {
+		"iskra": {"club": 3, "car": "korweta", "dot": "#ff4a3a", "like": "Goes for every gap, and cracks when somebody sits on her tail.",
+			"skill": {"brake": 1.05, "mistake": 1.3}, "craft": {"bold": 0.95, "guard": 0.3, "nerve": 0.2, "straight": 1.02}},
+		"kombi": {"club": 1, "car": "paszat", "dot": "#d8cba8", "like": "An estate as wide as the street, and not letting anybody by.",
+			"skill": {"mistake": 0.6}, "craft": {"bold": 0.3, "guard": 0.95, "nerve": 0.8, "straight": 1.0}},
+		"kosa": {"club": 4, "car": "kometa", "dot": "#a35bff", "like": "Brakes last, passes on the inside, sometimes too late.",
+			"skill": {"brake": 1.15, "lat": 1.04, "mistake": 1.3}, "craft": {"bold": 0.8, "guard": 0.5, "nerve": 0.55, "straight": 0.985}},
+		"szefowa": {"club": 5, "car": "limuzyna", "dot": "#f2f2f2", "like": "Never in a hurry, never a mistake, there when you make one.",
+			"skill": {"mistake": 0.3}, "craft": {"bold": 0.45, "guard": 0.6, "nerve": 1.0, "straight": 1.0}},
+		"zaba": {"club": 2, "car": "mjata", "dot": "#38d070", "like": "Lost on the straights, gone in the bends.",
+			"skill": {"lat": 1.1}, "craft": {"bold": 0.7, "guard": 0.35, "nerve": 0.6, "straight": 0.96}},
+		"babel": {"club": 0, "car": "maluch", "dot": "#e8b45a", "like": "The smallest car, so it fits where nobody else does.",
+			"skill": {"lat": 1.05}, "craft": {"bold": 0.9, "guard": 0.2, "nerve": 0.4, "straight": 0.98}},
+		"darek": {"club": 6, "car": "bawarka", "dot": "#a8c4e0", "like": "A gentleman: signals, leaves room, and is fast.",
+			"skill": {}, "craft": {"bold": 0.4, "guard": 0.15, "nerve": 0.9, "straight": 1.0}},
+		"lena": {"club": 7, "car": "rauta", "dot": "#fff0c8", "like": "The best of them, and she knows it.",
+			"skill": {}, "craft": {"bold": 0.85, "guard": 0.7, "nerve": 0.9, "straight": 1.0}}
+	}
+}
