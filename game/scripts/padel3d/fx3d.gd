@@ -25,6 +25,8 @@ var _mesh := ImmediateMesh.new()
 ## [position, age] newest last.
 var _trail: Array[Array] = []
 var _hot := false
+## The mesh has been begun for this frame (begun and ended empty, it is an engine error).
+var _open := false
 var _trail_colour := CHALK
 ## [position, velocity, age, life, size, colour]
 var _sparks: Array[Array] = []
@@ -150,14 +152,15 @@ func step(dt: float, eye: Vector3) -> void:
 			visible = false
 		return
 	_mesh.clear_surfaces()
-	_mesh.surface_begin(Mesh.PRIMITIVE_TRIANGLES)
+	_open = false
 	_draw_trail(life, eye)
 	for s in _sparks:
 		_draw_spark(s, eye)
 	for r in _rings:
 		_draw_ring(r)
-	_mesh.surface_end()
-	visible = true
+	if _open:
+		_mesh.surface_end()
+	visible = _open
 
 
 func _roll() -> float:
@@ -180,6 +183,9 @@ func _ring(at: Vector3, normal: Vector3, life: float, radius: float, colour: Col
 
 
 func _tri(a: Vector3, b: Vector3, c: Vector3, ca: Color, cb: Color, cc: Color) -> void:
+	if not _open:
+		_open = true
+		_mesh.surface_begin(Mesh.PRIMITIVE_TRIANGLES)
 	_mesh.surface_set_color(ca)
 	_mesh.surface_add_vertex(a)
 	_mesh.surface_set_color(cb)

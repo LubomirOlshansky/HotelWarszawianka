@@ -543,7 +543,7 @@ func _build() -> void:
 	get_viewport().size_changed.connect(func() -> void: _still = 0)
 	_fit_view()
 	_hud.pause_pressed.connect(toggle_pause)
-	_hud.camera_pressed.connect(next_view)
+	_hud.camera_pressed.connect(_on_camera_button)
 	_hud.lesson_skip.connect(_skip_lesson)
 	_hud.power_pressed.connect(_arm)
 	_controls.power_requested.connect(_arm)
@@ -979,6 +979,12 @@ func _finish() -> void:
 	else:
 		set_process(false)
 		leave()
+
+
+## The button. Skip of the match's opening stands on the same spot, so a tap a moment late is not taken.
+func _on_camera_button() -> void:
+	if _stage_t > 0.8:
+		next_view()
 
 
 func next_view() -> void:

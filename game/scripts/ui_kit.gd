@@ -179,19 +179,20 @@ static func font_for(weight := 500, wordmark := false) -> Font:
 static func warm_fonts(parent: Node, weights: Array, wordmark := "") -> void:
 	if not wordmark.is_empty():
 		_warm_font(parent, font_for(700, true), wordmark)
-	for w: int in weights:
-		_warm_font(parent, font_for(w), "Aa0" + String.chr(0x0105) + String.chr(0x0119))
+	for i in weights.size():
+		_warm_font(parent, font_for(weights[i]), "Aa0" + String.chr(0x0105) + String.chr(0x0119), i)
 
 
-static func _warm_font(parent: Node, font: Font, sample: String) -> void:
+static func _warm_font(parent: Node, font: Font, sample: String, place := 0) -> void:
 	var l := Label.new()
 	l.text = sample
 	l.add_theme_font_override("font", font)
 	l.add_theme_font_size_override("font_size", 14)
-	# The renderer skips anything fainter than 0.007; ten of these on one spot at 0.02 could be read.
+	# The renderer skips anything fainter than 0.007; ten of these on one spot could be read, so they stand
+	# in a row.
 	l.modulate = Color(1, 1, 1, 0.008)
 	l.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	l.position = Vector2(-2.0, -2.0)
+	l.position = Vector2(-2.0 + 52.0 * place, -2.0)
 	parent.add_child(l)
 
 
