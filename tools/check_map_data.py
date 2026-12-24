@@ -160,8 +160,11 @@ from check_furniture import verify_map as verify_furniture_map
 # the scan's crowns (trees3d 309066 -> 310398, trees3d_crown 51511 -> 51733).
 # The clipped trees before the Supreme Court's columns (2026-12-23, planted_trees.py PLACE sad_najwyzszy):
 # nine small trees (trees3d 310398 -> 310452, trees3d_crown 51733 -> 51742).
-EXPECTED = {"trees3d": 310452, "pois": 7552, "trees3d_crown": 51742, "parked": 22060,
-            "surfaces": 1634, "markings": 13338, "symbols": 3838, "lamps": 11578,
+# Plac Konstytucji car park (2026-12-22, tools/mdm_ground.py + road_objects.json mdm_carpark): 65 cars
+# in the angled bays for the lot bake's 9 (parked 22060 -> 22284), 88 bay lines and 1 lot kerb
+# (markings 13338 -> 13427), the island's asphalt (surfaces 1634 -> 1635).
+EXPECTED = {"trees3d": 310452, "pois": 7552, "trees3d_crown": 51742, "parked": 22284,
+            "surfaces": 1635, "markings": 13427, "symbols": 3838, "lamps": 11578,
             "tram_xings": 116, "tram_noses": 34, "kerbs": 9497}
 # Street furniture pilot (2026-12-21): 44 supports and heads, 36 mapped rows suppressed,
 # and six D-6 boards sharing one payload.

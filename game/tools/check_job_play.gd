@@ -1858,20 +1858,20 @@ func _s_f_zag() -> void:
 		var trail: String = str(r.wallet.keep.get("zaglebie_trail", ""))
 		_ok(trail == ",".join(PackedStringArray(order_done)), "F: the trail key after %s: %s" % [tag, trail])
 		var bonus: bool = tag == "zag_pasza"
-		var sz := "SZLAK SZPILI: pięć kebabów, pięć zagłębi! +120 zł"
+		var sz := "SZLAK SZPILI: komplet, 5 z 5! +120 zł"
 		var had := r.hud.toasts.slice(tt).has(sz)
 		_ok(had == bonus, "F: the trail's toast only with the fifth (%s)" % tag)
 		if bonus:
-			_ok(r.wallet.kinds.size() == kinds0 + 2 and r.wallet.kinds.back() == "" and r.hud.toasts_en.has("Skewer Trail: five kebabs from five shops! +120 zł"), "F: the fifth's bonus has no kind")
+			_ok(r.wallet.kinds.size() == kinds0 + 2 and r.wallet.kinds.back() == "" and r.hud.toasts_en.has("SKEWER TRAIL: all 5 shops! +120 zł"), "F: the fifth's bonus has no kind")
 	_find_shop("zag_krol")
 	var tt6: int = r.hud.toasts.size()
 	res = _deliver_after_go(true)
-	_ok(not r.hud.toasts.slice(tt6).has("SZLAK SZPILI: pięć kebabów, pięć zagłębi! +120 zł"), "F: a sixth delivery pays no second bonus")
+	_ok(not r.hud.toasts.slice(tt6).has("SZLAK SZPILI: komplet, 5 z 5! +120 zł"), "F: a sixth delivery pays no second bonus")
 	_rig(true, {"zaglebie_trail": "zag_krol,zag_stambul,zag_pasza,zag_erdal"})
 	q = r.q
 	_find_shop("zag_rozen")
 	res = _deliver_after_go(true)
-	_ok(r.hud.toasts.has("SZLAK SZPILI: pięć kebabów, pięć zagłębi! +120 zł"), "F: with four done, the first rozen delivery pays the trail")
+	_ok(r.hud.toasts.has("SZLAK SZPILI: komplet, 5 z 5! +120 zł"), "F: with four done, the first rozen delivery pays the trail")
 	_rig()
 	q = r.q
 	_find(0, _plain_day(), "a plain order")
@@ -1969,7 +1969,7 @@ func o_check_go(q: Node, k0: int) -> void:
 	var ring := _ring_of(o)
 	var st: Dictionary = q._stations[k0]
 	_ok(not (st["person"] as Node3D).visible, "G: the newcomer hidden")
-	_ok(r.hud.toasts.back() == "Jedź płynnie, bo słoiki się tłuką" and r.hud.toasts_en.back() == "Drive smoothly: hard bumps, braking and fast corners break jars", "G: GO's toast")
+	_ok(r.hud.toasts.back() == "Jedź płynnie, bo słoiki się tłuką" and r.hud.toasts_en.back() == "Drive smoothly, the jars break", "G: GO's toast")
 	_ok(_look(q._beacon) == [true, 12.5, TEAL, true, true, false, true] and q.target_colour() == TEAL and r.hud.route_colour == TEAL \
 			and r.hud.route_owner == "jobs", "G: the ring at the flat, teal, no person (%s)" % [_look(q._beacon)])
 	_by(ring, 300.0, 15.0)
