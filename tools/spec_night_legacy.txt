@@ -153,7 +153,6 @@ plebania_zagorna.md
 plebania_zwycieskiej.md
 poczta.md
 pokorna2.md
-polin.md
 politechnika.md
 polonia.md
 polskie_radio.md

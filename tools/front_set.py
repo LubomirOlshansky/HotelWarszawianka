@@ -187,7 +187,8 @@ def cmd_brief(args: dict) -> int:
 
 LOOK_KEYS = {"wall", "frame", "accent", "roof", "rail", "bars", "floor", "ground", "unit", "unit_w", "bands",
              "fronts", "skin_over", "skin_under", "panel", "cuts", "rest", "win", "balc", "balc_from", "balc_to",
-             "balc_d", "roof_shape", "roof_rise", "roof_in", "gate", "plant", "skylight"}
+             "balc_d", "roof_shape", "roof_rise", "roof_in", "gate", "plant", "skylight",
+             "course", "vents", "huts"}
 
 
 def cmd_read(args: dict) -> int:

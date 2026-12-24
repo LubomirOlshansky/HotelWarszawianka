@@ -723,6 +723,13 @@ const PAINT_ZONES := [
 		Vector2(-717.7, -1126.6), Vector2(-726.3, -1167.7), Vector2(-735.4, -1178.0)]},
 	{"roof": "#b5553c", "wall": "#e0d2ac", "ring": [Vector2(-731.9, -1156.3), Vector2(-780.7, -1127.4), Vector2(-787.1, -1137.8),
 		Vector2(-738.0, -1167.0)]},
+	# the white block with green roofs west of the POLIN museum's lawn, by Mila 6 (its reel's frame, 2026-12-24)
+	{"roof": "#6f8f78", "wall": "#ecebe8", "ring": [Vector2(-2510.7, -1771.5), Vector2(-2474.2, -1791.4),
+		Vector2(-2468.8, -1789.5), Vector2(-2463.7, -1787.5), Vector2(-2459.4, -1779.4), Vector2(-2470.6, -1762.1),
+		Vector2(-2498.6, -1749.0), Vector2(-2510.2, -1770.4)]},
+	# Mila 6 itself: white walls, set-back terraces and dark felt roofs
+	{"roof": "#66666a", "wall": "#ecebe8", "ring": [Vector2(-2429.7, -1772.4), Vector2(-2440.0, -1791.5),
+		Vector2(-2404.2, -1810.8), Vector2(-2394.1, -1792.0), Vector2(-2420.4, -1777.5)]},
 ]
 
 

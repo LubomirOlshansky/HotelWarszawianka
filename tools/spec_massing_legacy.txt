@@ -130,7 +130,6 @@ plebania_pallotynow.md
 plebania_zagorna.md
 plebania_zwycieskiej.md
 poczta.md
-polin.md
 politechnika.md
 polonia.md
 polskie_radio.md
