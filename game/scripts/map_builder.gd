@@ -13495,15 +13495,9 @@ func _build_lod2(walls, marks) -> Array:
 	var facades := _tenement_facades(pos, nrm, col, uv2, dropped)
 	col = facades[0]
 	uv2 = facades[1]
-	var zoned: Dictionary[int, Color] = {}
-	col = _paint_zones(marks, pos, nrm, col, uv2, dropped, zoned)
-	var typed := _typed_lod2(pos, nrm, col, uv2, building_runs, facades[3], marks)
-	col = typed[0]
-	# The house types repaint a whole run; a zone's own colour, read off the real house, stays.
-	for t: int in zoned:
-		col[t] = zoned[t]
-	uv2 = typed[1]
-	col = _boulevard_dress(pos, nrm, col, building_runs)
+	var repainted := _repaint_lod2(marks, pos, nrm, col, uv2, dropped, building_runs, facades[3])
+	col = repainted[0]
+	uv2 = repainted[1]
 	var dress: Dictionary = facades[2]
 	if not walls.none:
 		_roof_dress(pos, nrm, col, uv, uv2, building_runs, dress)
@@ -15775,6 +15769,20 @@ func _roof_dress(pos: PackedVector3Array, nrm: PackedVector3Array, col: PackedCo
 	if not _in_sector:
 		print("roofs: %d parapet edges, %d chimneys, %d rooms, %d antennas, %d triangles (RF2-RF3)" % [RoofDress.parapets,
 				RoofDress.chimneys, RoofDress.rooms, RoofDress.antennas, RoofDress.triangles - before])
+
+
+## The colours of the plain LoD2 houses, in order: paint zones, house types, boulevard plasters. The last
+## two repaint a whole run, so a zone's own colour, read off the real house, goes on again after them.
+## Returns [colours, UV2s].
+func _repaint_lod2(marks, pos: PackedVector3Array, nrm: PackedVector3Array, col: PackedColorArray,
+		uv2: PackedVector2Array, dropped: PackedByteArray, runs: Array[Vector3i], painted: PackedByteArray) -> Array:
+	var zoned: Dictionary[int, Color] = {}
+	col = _paint_zones(marks, pos, nrm, col, uv2, dropped, zoned)
+	var typed := _typed_lod2(pos, nrm, col, uv2, runs, painted, marks)
+	col = _boulevard_dress(pos, nrm, typed[0], runs)
+	for t: int in zoned:
+		col[t] = zoned[t]
+	return [col, typed[1]]
 
 
 ## Single plain LoD2 houses repainted by plan (landmarks shared.gd PAINT_ZONES; F's Krakowskie above
