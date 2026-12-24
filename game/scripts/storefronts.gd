@@ -790,20 +790,6 @@ static func address_list(pois: Array) -> Array[Dictionary]:
 	return out
 
 
-## The `convenience` pois of the Frogs' chain (`fr`): [{name "", road (the road point at the door),
-## bld (the shop), h (its shuffle key), triple "", spare false, real true}].
-static func convenience_list(pois: Array) -> Array[Dictionary]:
-	var out: Array[Dictionary] = []
-	for p: Dictionary in pois:
-		if str(p.get("k", "")) != "convenience" or int(p.get("fr", 0)) != 1 or not p.has("door"):
-			continue
-		var d: Array = p["door"]
-		var r := Vector2(float(d[0]), float(d[1]))
-		out.append({"name": "", "road": r, "bld": Vector2(float(p["x"]), float(p["z"])), "j": r, "triple": "", "h": _hash(r),
-				"spare": false, "real": true})
-	return out
-
-
 ## The real FROGS of the chain store table (chain-shops plan v2 PR 2): every placed `frogs` row, its
 ## OSM id, its door on the pavement before the front and its wall frame (the city builder draws the
 ## front; the shop here is only the stamp stop, the GPS turn and the ride detour). `table` true.

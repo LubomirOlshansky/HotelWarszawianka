@@ -3390,9 +3390,17 @@ const BULWAR_DECKS := [
 const BULWAR_DECK_HU := 5.0    # a strip's half length along the shore
 const BULWAR_DECK_HV := 1.6    # its half depth
 const BULWAR_DECK_H := 0.25    # its top over the ground
-const BULWAR_CONCRETE := Color("#c3c0b8")
 const BULWAR_TIMBER := Color("#a37a52")
-const BULWAR_GREEN := Color("#6d8b4b")
+## The 2026 photos (refs/kl_pawil*, 3D Tiles refs/kl_low8): a graphite plinth, glulam posts over
+## charred-timber walls, a dark flat roof and, at one end, a terrace under a white slat pergola.
+const BULWAR_CHAR := Color("#2b2623")
+const BULWAR_POST := Color("#7d4d2f")
+const BULWAR_PLINTH := Color("#45484d")
+const BULWAR_ROOF := Color("#2e3238")
+const BULWAR_SLAT := Color("#e4e2db")
+const BULWAR_PLINTH_H := 1.0
+## Per pavilion, north-west to south-east: the end the pergola stands on (+1 the south-east one).
+const BULWAR_PERGOLA_ENDS: Array[float] = [1.0, -1.0, 1.0, -1.0, -1.0, 1.0]
 const BULWAR_GLASS := Color("#6f8c96")
 const BULWAR_PAW_H := 3.6
 ## Per pavilion, north-west to south-east: its neon word ("" none), the umbrellas' canvas, and
@@ -3503,39 +3511,77 @@ func _build_bulwar_pavilions(site: Dictionary) -> void:
 		_walls.clear()
 		_caps.clear()
 		var sty: Array = BULWAR_PAWS[i % BULWAR_PAWS.size()]
+		var end: float = BULWAR_PERGOLA_ENDS[i % BULWAR_PERGOLA_ENDS.size()]
+		if _a.dot(BULWARY_AXIS) < 0.0:
+			end = -end
 		i += 1
 		var hu: float = f[3]
 		var hv: float = f[4]
 		var top := g + BULWAR_PAW_H
+		var base := g + BULWAR_PLINTH_H
 		var body := _rect(0.0, 0.0, hu, hv)
-		# The concrete box, its roof a lawn behind a low concrete rim.
-		_prism(body, g, top, BULWAR_CONCRETE, BULWAR_GREEN, M_STONE, M_STONE)
+		# The pergola takes a quarter of the length (no more than 9 m); the rest is the house.
+		var pl := minf(9.0, hu * 0.55)
+		var hu0 := -hu if end > 0.0 else -hu + pl
+		var hu1 := hu - pl if end > 0.0 else hu
+		var cu := (hu0 + hu1) * 0.5
+		var hh := (hu1 - hu0) * 0.5
+		_mode = M_STONE
+		_prism(body, g, base, BULWAR_PLINTH, BULWAR_TIMBER.darkened(0.15), M_STONE, M_STONE)
+		_prism(_rect(cu, 0.0, hh, hv), base, top, BULWAR_CHAR, BULWAR_ROOF, M_STONE, M_STONE)
 		_collide(body)
-		_barge_rail(-hu, hu, -hv, hv, top, 0.35, 0.25, BULWAR_CONCRETE.lightened(0.05))
-		# The river front: a glass band between concrete ends, mullions every 2.4 m; lit warm
-		# at night when the bar is open, dark grey shutters when it is not.
+		_barge_rail(hu0, hu1, -hv, hv, top, 0.18, 0.2, BULWAR_ROOF.lightened(0.05))
+		# The river front: a glass band from the plinth up, lit warm at night when the bar is
+		# open, dark grey shutters when it is not.
 		var open: bool = sty[2]
 		var gu := hu - 1.2
-		var fy0 := g + 0.3
-		var fy1 := top - 0.45
+		var fy0 := base + 0.05
+		var fy1 := top - 0.4
 		var fv := hv + 0.04
-		var a0 := _w(-gu, fv)
-		var a1 := _w(gu, fv)
+		var g0 := maxf(hu0 + 0.6, -gu)
+		var g1 := minf(hu1 - 0.6, gu)
+		var a0 := _w(g0, fv)
+		var a1 := _w(g1, fv)
 		var nr := Vector3(_b.x, 0.0, _b.y)
 		_mode = M_PAVILION if open else M_STONE
 		_quad(Vector3(a0.x, fy0, a0.y), Vector3(a1.x, fy0, a1.y), Vector3(a1.x, fy1, a1.y), Vector3(a0.x, fy1, a0.y), nr,
-				BULWAR_GLASS if open else Color("#5d6166"))
+				BULWAR_GLASS if open else Color("#4a4d52"))
 		_mode = M_STONE
-		var n := maxi(2, roundi(2.0 * gu / 2.4))
-		for k in range(0, n + 1):
-			var m0 := _w(-gu + 2.0 * gu * k / n - 0.06, fv + 0.05)
-			var m1 := _w(-gu + 2.0 * gu * k / n + 0.06, fv + 0.05)
-			_quad(Vector3(m0.x, fy0, m0.y), Vector3(m1.x, fy0, m1.y), Vector3(m1.x, fy1, m1.y), Vector3(m0.x, fy1, m0.y), nr, Color("#3b3f44"))
-		# The back (the embankment's side): timber slats over the concrete, a dark door.
-		var b0 := _w(-gu, -hv - 0.04)
-		var b1 := _w(gu, -hv - 0.04)
-		_quad(Vector3(b0.x, fy0, b0.y), Vector3(b1.x, fy0, b1.y), Vector3(b1.x, fy1, b1.y), Vector3(b0.x, fy1, b0.y), -nr, BULWAR_TIMBER)
-		_lbox(gu * 0.5, -hv - 0.1, 0.6, 0.05, g, g + 2.3, Color("#2e2f31"))
+		# Glulam posts over both long faces; on the embankment's side a slatted panel and a door.
+		var n := maxi(2, roundi((hu1 - hu0) / 2.2))
+		for k in n + 1:
+			var u := hu0 + (hu1 - hu0) * k / n
+			u = clampf(u, hu0 + 0.11, hu1 - 0.11)
+			for side: float in [-1.0, 1.0]:
+				var v := side * (hv + 0.1)
+				_wall(_w(u - 0.11, v), _w(u + 0.11, v), base, top - 0.05, _b * side, BULWAR_POST)
+		var slat_u := cu - hh * 0.55 * end
+		_wall(_w(slat_u - 1.9, -hv - 0.05), _w(slat_u + 1.9, -hv - 0.05), base + 0.2, top - 0.5, -_b, BULWAR_POST.darkened(0.12))
+		_lbox(cu + hh * 0.5 * end, -hv - 0.1, 0.6, 0.05, base, base + 2.2, Color("#17181a"))
+		# The open end: posts and beams round a terrace, white slats across the top, a rail.
+		var pu0 := hu1 if end > 0.0 else -hu
+		var pu1 := hu if end > 0.0 else hu0
+		var py := top - 0.12
+		var sy := top + 0.02   # the slats lie on the beams, clear of their tops
+		var posts := maxi(2, roundi((pu1 - pu0) / 2.4))
+		for k in posts + 1:
+			var u := pu0 + (pu1 - pu0) * k / posts
+			u = clampf(u, pu0 + 0.13, pu1 - 0.13)
+			for side: float in [-1.0, 1.0]:
+				var v := side * (hv - 0.13)
+				_prism(_rect(u, v, 0.11, 0.11), base, py - 0.18, BULWAR_POST, Color(0, 0, 0, 0), M_STONE)
+		for side: float in [-1.0, 1.0]:
+			_lbox((pu0 + pu1) * 0.5, side * (hv - 0.13), (pu1 - pu0) * 0.5, 0.13, py - 0.18, py - 0.02, BULWAR_POST.darkened(0.2))
+			_lbox((pu0 + pu1) * 0.5, side * (hv - 0.05), (pu1 - pu0) * 0.5, 0.03, base + 0.95, base + 1.02, BULWAR_ROOF)
+		var slats := maxi(4, roundi((pu1 - pu0) / 0.9))
+		for k in slats:
+			var u0 := pu0 + (pu1 - pu0) * (k + 0.18) / slats
+			var u1 := pu0 + (pu1 - pu0) * (k + 0.72) / slats
+			var p0 := _w(u0, -hv - 0.1)
+			var p1 := _w(u1, -hv - 0.1)
+			var p2 := _w(u1, hv + 0.1)
+			var p3 := _w(u0, hv + 0.1)
+			_quad(Vector3(p0.x, sy, p0.y), Vector3(p1.x, sy, p1.y), Vector3(p2.x, sy, p2.y), Vector3(p3.x, sy, p3.y), Vector3.UP, BULWAR_SLAT)
 		if not open:
 			continue
 		# The terrace before the glass: a timber deck, tables under umbrellas, deck chairs at
@@ -3563,7 +3609,7 @@ func _build_bulwar_pavilions(site: Dictionary) -> void:
 		# The bar's name in neon on its rim, on the face the game's camera sees most.
 		var word: String = sty[0]
 		if word != "":
-			_bulwar_sign(word, hu, hv, top + 0.35, Neon.colour_for(word, float(i) / 7.0))
+			_bulwar_sign(word, hu, hv, top + 0.18, Neon.colour_for(word, float(i) / 7.0))
 
 
 ## A neon word standing on a box's top edge (half sizes hu, hv in the current frame), on the
@@ -3997,7 +4043,6 @@ const BBC_BASE := Color("#b9b5ab")
 const BBC_TIMBER_DARK := Color("#5a4535")
 const BBC_LEAF := Color("#4f8a46")
 const BBC_BARREL := Color("#7a583a")
-const BBC_SAIL := Color("#f8f6ee")
 const BBC_CHAIR := Color("#f1efe8")
 
 ## Pawilon Tańca i Innych Sztuk Performatywnych (Wybrzeże Kościuszkowskie 22): OSM's `Pawilon
@@ -4467,15 +4512,6 @@ func _bbc_dark_quad(u0: float, u1: float, y0: float, y1: float, v: float, side: 
 	var p1 := _w(u1, v)
 	_quad(Vector3(p0.x, y0, p0.y), Vector3(p1.x, y0, p1.y), Vector3(p1.x, y1, p1.y), Vector3(p0.x, y1, p0.y),
 			Vector3(_b.x, 0.0, _b.y) * side, col)
-
-
-## A glazed door on the river face: a dark frame and a pane of glass in it.
-func _bbc_door(u: float, hv: float, side: float, g: float) -> void:
-	_lbox(u, hv + 0.03, 1.0, 0.03, g, g + 2.8, PAL_IRON)
-	_mode = M_PAVILION
-	_bbc_dark_quad(u - 0.8, u + 0.8, g + 0.1, g + 2.65, hv + 0.10, side, PAL_GLASS_NAVY)
-	_mode = M_STONE
-	_lbox(u, hv + 0.12, 0.04, 0.02, g + 0.1, g + 2.65, PAL_IRON)
 
 
 ## A white metal chair: a seat block and a thin back on the side away from the table.

@@ -42,7 +42,6 @@ const TILE_H := 64.0
 ## The tiles' height when CO TERAZ? rows stand above them (the phone keeps its height).
 const TILE_H_ROWS := 64.0
 const ROW_H := 44.0
-const EDGE_GAP := 20.0
 ## A handset this much shorter than PHONE_H uses closer rows and a compact offer header.
 const SHORT_BY := 30.0
 ## The story SMS on the home: at most this many lines, so the whole phone fits one screen.

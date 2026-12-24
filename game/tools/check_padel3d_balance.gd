@@ -8,6 +8,10 @@ const Stats := preload("res://tools/padel3d_balance_stats.gd")
 const Profile := preload("res://scripts/padel3d/ai_profile.gd")
 const MODES := [&"quick", &"story"]
 const POLICIES := ["bots", "steady", "timed", "casual", "aggressive"]
+## Whoever lobs every ball deep into one corner: with nobody to smash them it won 93 % of the points on Tour
+## (measured 2026-12-24). Three cells after the matrix, one a level, and the most points it may win.
+const LOBBER := "lobber"
+const LOBBER_WINS := [0.74, 0.60, 0.50]
 const LEVELS := ["Club", "Tour", "Elite"]
 const TICK_CAP: int = 400000
 const CELL_ARG := "--balance-cell="
@@ -16,7 +20,8 @@ const COMFORTABLE_AI_MISS_LIMIT: float = 0.01
 # Re-measured 2026-12-22 with the faster ball and the missed serves: 9.9, 12.9 and 15.8 hits a rally.
 const STEADY_HITS := [Vector2(8.4, 11.4), Vector2(11.0, 14.8), Vector2(13.4, 18.2)]
 const STEADY_MEDIAN := [Vector2(5, 9), Vector2(7, 12), Vector2(9, 15)]
-const STEADY_P90 := [Vector2(18, 27), Vector2(23, 34), Vector2(27, 41)]
+## Club from 16 since 2026-12-24: the PETARDA ends the longest easy rallies (17 and 18 measured).
+const STEADY_P90 := [Vector2(16, 27), Vector2(23, 34), Vector2(27, 41)]
 const STEADY_WINS := [Vector2(0.66, 0.82), Vector2(0.57, 0.73), Vector2(0.53, 0.70)]
 const WIDE_SERVES := [Vector2(0.46, 0.66), Vector2(0.75, 0.95), Vector2(0.86, 1.0)]
 const ALL_SERVES := [Vector2(0.73, 0.84), Vector2(0.89, 0.99), Vector2(0.94, 1.0)]
@@ -27,6 +32,9 @@ const OPPONENT_ERRORS: float = 0.014
 const PARTNER_ERRORS: float = 0.012
 ## Points the missed serves of 2026-12-22 give away, over the baseline from before them.
 const FREE_SERVES: float = 0.03
+## And what the flame of 2026-12-24 adds to a casual hand, over a baseline without one: up to 1 point in 100
+## was measured beyond the serves, 1.6 is the standard error of a cell.
+const FLAME: float = 0.03
 const COSTA_BOTS := [4.661, 7.299, 9.735]
 const COSTA_HUMAN_SHARE := [0.635, 0.570, 0.548]
 const SEED_VERSION: int = 1
@@ -77,7 +85,7 @@ func _initialize() -> void:
 		quit(1)
 		return
 	var matrix: Array[Dictionary] = []
-	matrix.resize(MODES.size() * LEVELS.size() * POLICIES.size())
+	matrix.resize(_cells() if extended else _cells() - LEVELS.size())
 	if extended:
 		# Separate engine processes avoid shared GDScript runtime contention between simulations.
 		var group: int = WorkerThreadPool.add_group_task(_run_subprocess.bind(matrix), matrix.size(), 4, true)
@@ -93,6 +101,9 @@ func _initialize() -> void:
 	if extended:
 		for row: Dictionary in matrix:
 			_check_comfortable(row)
+		for level: int in range(LEVELS.size()):
+			var lobber: Dictionary = matrix.pop_at(_cells() - LEVELS.size())
+			_range(_near_win_rate(lobber), Vector2(0.0, LOBBER_WINS[level]), LEVELS[level] + " points won by lobbing everything")
 		_check_balance_ranges(matrix)
 	else:
 		var total: Dictionary = {"mode": "quick+story", "level": "all", "policy": "human",
@@ -137,10 +148,20 @@ func _check_profiles() -> void:
 
 
 func _new_match(mode: StringName, seed_value: int, level: int, policy: String) -> Match:
-	return Match.new(mode, seed_value, level, [policy != "bots", false, false, false])
+	var sim := Match.new(mode, seed_value, level, [policy != "bots", false, false, false])
+	sim.power_on = policy != "bots"  # as every match a player meets
+	return sim
+
+
+## Every cell of the matrix, then the lobber's three.
+func _cells() -> int:
+	return MODES.size() * LEVELS.size() * POLICIES.size() + LEVELS.size()
 
 
 func _matrix_cell(index: int, extended: bool) -> Dictionary:
+	var past: int = index - (_cells() - LEVELS.size())
+	if past >= 0:
+		return _cell(&"quick", past, LOBBER, 1.0, extended)
 	var policy: String = POLICIES[index % POLICIES.size()]
 	var level: int = (index / POLICIES.size()) % LEVELS.size()
 	var mode: StringName = MODES[index / (POLICIES.size() * LEVELS.size())]
@@ -149,7 +170,7 @@ func _matrix_cell(index: int, extended: bool) -> Dictionary:
 
 func _run_worker(index_arg: String) -> void:
 	var index: int = index_arg.to_int()
-	if not index_arg.is_valid_int() or index < 0 or index >= MODES.size() * LEVELS.size() * POLICIES.size():
+	if not index_arg.is_valid_int() or index < 0 or index >= _cells():
 		_fail("Invalid matrix cell " + index_arg)
 	else:
 		print(CELL_RESULT, JSON.stringify(_matrix_cell(index, true)))
@@ -329,7 +350,7 @@ func _same_state(a: Match, b: Match) -> bool:
 			or a._intent != b._intent or a._human_window_owner != b._human_window_owner \
 			or a._receiver_since != b._receiver_since or a._support_lane != b._support_lane \
 			or a._missed_swing != b._missed_swing or a._serve_placement != b._serve_placement \
-			or a._glass_at != b._glass_at or a._wall_contacts != b._wall_contacts \
+			or a.bars != b.bars or a.petarda != b.petarda or a._glass_at != b._glass_at or a._wall_contacts != b._wall_contacts \
 			or a.ball.position != b.ball.position or a.ball.velocity != b.ball.velocity or a.ball.spin != b.ball.spin:
 		return false
 	for index: int in range(4):
@@ -415,7 +436,7 @@ func _check_balance_ranges(matrix: Array[Dictionary]) -> void:
 					who + " partner unforced errors per contact")
 				var casual: Dictionary = matrix[first + 3]
 				var old_casual: Dictionary = baseline.matrix[first + 3]
-				_range(_near_win_rate(casual), Vector2(0.0, _near_win_rate(old_casual) + FREE_SERVES),
+				_range(_near_win_rate(casual), Vector2(0.0, _near_win_rate(old_casual) + FREE_SERVES + FLAME),
 					who + " casual point wins vs baseline")
 		for policy_index: int in [1, 2, 3]:
 			var club: int = mode * LEVELS.size() * POLICIES.size() + policy_index

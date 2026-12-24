@@ -1303,11 +1303,6 @@ func _s_c_order() -> void:
 	_ok(across > 0 and across < total / 2, "C: over %d orders %d are across the river" % [total, across])
 
 
-func _turn_down_if_any() -> void:
-	if _stage() == 1:
-		_turn_down()
-
-
 func _kind_of(o: Dictionary) -> String:
 	return "praga" if o["d"] == "praga" else ("office" if o["office"] else str(o["d"]))
 
@@ -1902,10 +1897,6 @@ func _deliver_after_go(press_go := false) -> Dictionary:
 
 
 # --- G. the słoiki run ----------------------------------------------------------------------------------------
-
-func _station_run(k: int, broken := 0) -> void:
-	r.q.start_sloik(broken, k)
-	_sync()
 
 
 func _s_g_sloik() -> void:

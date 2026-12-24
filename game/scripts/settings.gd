@@ -84,6 +84,16 @@ var load_bar: Dictionary = {}
 ## The phone these values were kept on (load_file; a check gives another).
 var device := OS.get_model_name()
 var auto_calm := 0
+## Graphics settings review (2026-12-24), quality_keep.gd: Auto one level above the device's (`auto_rise` 0 or 1)
+## after `auto_smooth` smooth sessions in a row; `auto_rise_no` when it could not hold it (this build),
+## `auto_rise_pending` while a session at it is in the foreground. `auto_base` and `auto_build` are the
+## device's level and the build all of these were measured on (-1 and "": a save from before).
+var auto_rise := 0
+var auto_smooth := 0
+var auto_rise_no := false
+var auto_rise_pending := false
+var auto_base := -1
+var auto_build := ""
 ## 0..1 each: everything, the radio (Music bus), the effects (SFX and Ambience buses).
 var master := 1.0
 var music := 1.0
@@ -109,6 +119,9 @@ var ghost_scale := 1.0
 ## floor 45 on phones at High and up (chair_race.gd `offers_3d`); Low and Medium, or off, keep the pixel
 ## race alone and load no 3D asset.
 var chairs_3d := true
+## The street races' starts on the map and in the street (closed_race.gd `_spots_on`): DEV → "Wyścigi na mapie ·
+## Races on the map", key "race_spots". Off: only we test them, no player meets one (F, 2026-12-24).
+var race_spots := false
 ## F, 2026-11-17: the camera view (follow_camera.gd VIEW_*): 0 the game's (the default), 1 top-down
 ## (main.gd `top_down`: straight down, north up), 2 aerial (the website's high view). DEV →
 ## "Widok kamery · Camera view", key "camera_view". 2026-12-05: 3 the rising chase (Obraz →
@@ -272,6 +285,12 @@ func load_file() -> void:
 	image_full = bool(cfg.get_value("display", "image_full", false))
 	auto_drop = clampi(int(cfg.get_value("world", "auto_drop", 0)), 0, 3)
 	auto_calm = maxi(int(cfg.get_value("world", "auto_calm", 0)), 0)
+	auto_rise = clampi(int(cfg.get_value("world", "auto_rise", 0)), 0, 1)
+	auto_smooth = maxi(int(cfg.get_value("world", "auto_smooth", 0)), 0)
+	auto_rise_no = bool(cfg.get_value("world", "auto_rise_no", false))
+	auto_rise_pending = bool(cfg.get_value("world", "auto_rise_pending", false))
+	auto_base = clampi(int(cfg.get_value("world", "auto_base", -1)), -1, ULTRA)
+	auto_build = str(cfg.get_value("world", "auto_build", ""))
 	load_bar = {}
 	if cfg.has_section("load_bar"):
 		for k: String in cfg.get_section_keys("load_bar"):
@@ -293,12 +312,14 @@ func load_file() -> void:
 		image_full = false
 		auto_drop = 0
 		auto_calm = 0
+		auto_base = -1  # quality_keep.gd then forgets the rest too
 		load_bar = {}
 	master = clampf(float(cfg.get_value("sound", "master", master)), 0.0, 1.0)
 	music = clampf(float(cfg.get_value("sound", "music", music)), 0.0, 1.0)
 	effects = clampf(float(cfg.get_value("sound", "effects", effects)), 0.0, 1.0)
 	perf = bool(cfg.get_value("debug", "perf", perf))
 	chairs_3d = bool(cfg.get_value("debug", "chairs_3d", chairs_3d))
+	race_spots = bool(cfg.get_value("debug", "race_spots", race_spots))
 	fps = int(cfg.get_value("display", "fps", fps))
 	if not fps in FPS:
 		fps = FPS[0]
@@ -380,6 +401,12 @@ func save() -> void:
 	cfg.set_value("display", "image_full", image_full)
 	cfg.set_value("world", "auto_drop", auto_drop)
 	cfg.set_value("world", "auto_calm", auto_calm)
+	cfg.set_value("world", "auto_rise", auto_rise)
+	cfg.set_value("world", "auto_smooth", auto_smooth)
+	cfg.set_value("world", "auto_rise_no", auto_rise_no)
+	cfg.set_value("world", "auto_rise_pending", auto_rise_pending)
+	cfg.set_value("world", "auto_base", auto_base)
+	cfg.set_value("world", "auto_build", auto_build)
 	for k: String in load_bar:
 		cfg.set_value("load_bar", k, int(load_bar[k]))
 	cfg.set_value("world", "tiers", 1)
@@ -389,6 +416,7 @@ func save() -> void:
 	cfg.set_value("sound", "effects", snappedf(effects, 0.01))
 	cfg.set_value("debug", "perf", perf)
 	cfg.set_value("debug", "chairs_3d", chairs_3d)
+	cfg.set_value("debug", "race_spots", race_spots)
 	cfg.set_value("display", "fps", fps)
 	cfg.set_value("display", "style", style)
 	cfg.set_value("display", "grade", grade)

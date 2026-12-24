@@ -71,7 +71,7 @@ const READ_BEFORE := {"pl": 400, "en": 497}
 ## The lines a player reads from I'M IN to PARAGON on the plain run (for himself, the bribe
 ## screenshotted, through the church, won): [dialogue.json group, tag].
 const READ_PATH := [
-	["tajny_klient", "offer_title"], ["tajny_klient", "offer_body"], ["tajny_klient", "btn_in"], ["tajny_klient", "advance"],
+	["tajny_klient", "offer_title"], ["tajny_klient", "offer_body_heli"], ["tajny_klient", "btn_in"], ["tajny_klient", "advance"],
 	["tajny_klient", "st_shop"], ["tajny_klient", "way_quiet"], ["tajny_klient", "way_sauce"],
 	["kebab_stand", "kemal_hello"], ["kebab_stand", "hello_note"], ["kebab_stand", "kemal_menu"], ["kebab_stand", "dish_0"],
 	["kebab_stand", "dish_1"], ["kebab_stand", "dish_2"], ["kebab_stand", "dish_3"], ["kebab_stand", "dish_3_note"],
@@ -176,6 +176,7 @@ func _initialize() -> void:
 	_checkpoint_callback()
 	_invitation_restart()
 	_retry_restart()
+	await _helicopter_promise()
 	_malformed_invitation()
 	_race_start()
 	_quest_text()
@@ -1310,6 +1311,76 @@ func _opening_reload(w: SaveWallet) -> SaveWallet:
 	return back
 
 
+## First ten minutes review 2026-12-24: the call and the offer say the chapter earns the helicopter, a
+## locked HELI rings Kebabulo while he can ring, and the first clear's card flies with one tap.
+func _helicopter_promise() -> void:
+	var hud := Fakes.Hud.new()
+	var dlg := Dialogue.new()
+	root.add_child(hud)
+	root.add_child(dlg)
+	var w := SaveWallet.new()
+	First10.prepare_career(w)
+	w.intro[First10.FIRST_WIN_KEY] = Wallet.FIRST_WIN_SKIPPED
+	var t := _opening_install(w, hud, dlg, CallbackProbe.new())
+	var director := Activities.new()
+	director.wallet = w
+	director.add(t)
+	var story := _retry_story(t, director)
+	var locked_tap := hud.heli_call
+	_expect(t.fly_now.is_valid() and locked_tap.is_valid(), "the opening is wired to the HELI chip")
+	story.opening_available = func() -> bool: return false
+	_expect(not locked_tap.call() and t.idle(), "locked HELI during the first delivery: no call, the toast says how to earn it")
+	story.opening_available = Callable()
+	_expect(locked_tap.call() and t.phase == Tajny.Phase.RING, "locked HELI after the first delivery rings Kebabulo")
+	_expect(not locked_tap.call() and t.phase == Tajny.Phase.RING, "a second tap leaves the ringing call alone")
+	_expect(hud.body_en.contains("helicopter") and hud.body.contains("śmigłowiec"), "the call promises the helicopter: %s" % hud.body_en)
+	hud.press(0)
+	_expect(t.phase == Tajny.Phase.OFFER and hud.body_en.contains("helicopter") and hud.body.contains("śmigłowiec"),
+			"the offer promises the helicopter: %s" % hud.body_en)
+	hud.press(0)
+	_expect(t.phase == Tajny.Phase.RUN and not locked_tap.call(), "locked HELI in the chapter keeps to the toast")
+	w.intro[Wallet.LEGACY_FLIGHT] = 1
+	_expect(not str(t._ring_hook(StoryArc.TAJNY_KEY)[1]).contains("helicopter") and not str(t._offer_card()["body"][1]).contains("helicopter"),
+			"a save that already flies gets no promise")
+	story.free()
+	t.free()
+	w.free()
+	# The card's four answers: LECĘ, GRAJ 2/7, WSZYSTKIE ZADANIA and the ✕ (JEŻDŻĘ).
+	for answer: int in [0, 1, 2, 3]:
+		w = SaveWallet.new()
+		w.intro[Tajny.STAGE_KEY] = Tajny.Saved.BOUGHT
+		w.intro[Tajny.CP_KEY] = Tajny.Cp.RACED
+		w.intro[Tajny.WON_KEY] = 1
+		t = _tajny(w, hud, dlg)
+		var done: Array[String] = []
+		t.fly_now = func() -> void: done.append("fly" if t.idle() else "fly in the run")
+		t.handoff_ready = func(_id: String, _a: Activity) -> bool: return true
+		t.handoff_to = func(id: String, now: bool) -> bool:
+			done.append("%s %s" % [id, "now" if now else "later"])
+			return true
+		t.handoff_quests = func(_id: String) -> void: done.append("quests")
+		t._load_run()
+		t.phase = Tajny.Phase.IDLE
+		t._free_t = Tajny.RESUME_SETTLE
+		t._opening_resume()
+		t._window_ui._close()
+		_expect(hud.button_words == PackedStringArray(["LECĘ!|FLY NOW", "GRAJ 2/7|PLAY 2/7", "WSZYSTKIE ZADANIA|ALL QUESTS"])
+				and bool(hud.card_ticket.get("gold", false)) and hud.card_close() == 3,
+				"the card that opens the helicopter flies first: %s, ✕ %d" % [hud.button_words, hud.card_close()])
+		if answer == 3:
+			hud.press_card_close()
+		else:
+			hud.press(answer)
+		await process_frame
+		done.sort()
+		var want: Array = [["fly", "tesla later"], ["tesla now"], ["quests", "tesla later"], ["tesla later"]][answer]
+		_expect(done == want and t.idle(), "answer %d on the helicopter card: %s, wanted %s" % [answer, done, want])
+		t.queue_free()
+		w.free()
+	dlg.free()
+	hud.free()
+
+
 ## The opening's idle clock for `seconds`, half a second a look (`_idle_tick` counts its own halves).
 func _tick_tajny(t: Tajny, seconds: float) -> void:
 	var n := roundi(seconds / 0.5)
@@ -1376,7 +1447,7 @@ func _settlement() -> void:
 		_expect(banks.size() == 1 and banks[0].props.medal == medal and banks[0].props.zl == Tajny.PAY
 				and banks[0].props.origin_run == 5 and not reloaded.keep.has("run_origin"), "opening bank on receipt")
 		_expect(t.step == "next" and hud.card_showing(), "CO DALEJ waits for a tap")
-		_expect(str(hud.body).ends_with("HELI ODBLOKOWANY"), "the first clear's CO DALEJ says the helicopter is open: %s" % hud.body)
+		_expect(hud.card == "HELI ODBLOKOWANY", "the first clear's card is headed by the helicopter: %s" % hud.card)
 		_expect(StoryArc.presented(reloaded.intro, "tesla") and not StoryArc.may_invite(reloaded, "tesla"),
 				"restarting at JUST DRIVE preserves Bartek's SMS and suppresses his own clock")
 		_expect(not Tajny.is_due(reloaded) and not Tajny.resumes(int(saved_intro.get(Tajny.STAGE_KEY, 0)))

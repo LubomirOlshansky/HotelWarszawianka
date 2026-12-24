@@ -1123,7 +1123,6 @@ const NO_ROOFS := [[Rect2(1990.0, 1990.0, 1.0, 1.0), 0.0]]
 ## The hospital's door in the rig, and what the status line says at the hold.
 const DOOR := Vector3(810, 0, 0)
 const HOLD_DROP := "Nie ruszaj się… przekazujemy"
-const HOLD_PICK := "Nie ruszaj się… zabieramy"
 
 
 ## A small city for a lab: `roads`, `landmarks` and `pois` and, unless `hospital` is off, the rig's one hospital

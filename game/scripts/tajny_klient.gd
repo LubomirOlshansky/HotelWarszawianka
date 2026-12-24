@@ -195,6 +195,10 @@ var storefronts: Node
 var jobs: Node
 ## The QUESTS screen (main.gd, the same as the guide's beta card).
 var open_quests: Callable
+## The helicopter takes off from the car (story_quests.gd `bind_opening`): LECĘ on the CO DALEJ that opens flight.
+var fly_now: Callable
+## The CO DALEJ up now has LECĘ as its first button.
+var _next_flies := false
 var _next_id := ""
 ## First10 holds the clock until the first win ends and queues the follow-up with its save.
 var wait_first: Callable
@@ -750,8 +754,19 @@ func _call_card() -> Dictionary:
 			"buttons": PackedStringArray(["|".join(w("btn_answer")), "|".join(w("btn_later"))])}
 
 
+## What the chapter earns stands on the call itself (first ten minutes review 2026-12-24: neither card said it).
+func _ring_hook(chapter: String) -> Array:
+	var hook := super._ring_hook(chapter)
+	return StoryArc.prepend(hook, w("ring_heli")) if _earns_flight() else hook
+
+
+## The chapter asked for now would open the helicopter: no promise on a replay or to a save that flies.
+func _earns_flight() -> bool:
+	return wallet != null and flight_opens(intent == "replay" or replay_run, wallet.intro, wallet.jobs)
+
+
 func _offer_card() -> Dictionary:
-	var body := w("offer_body")
+	var body := w("offer_body_heli" if _earns_flight() else "offer_body")
 	if intent != "replay":
 		if saved == Saved.TAKEN:
 			body = w("offer_taken")
@@ -1047,7 +1062,11 @@ func _card_pressed(index: int) -> void:
 		"race_call":
 			_start_race()
 		"next":
-			_done(index == 0)
+			if _next_flies:
+				# LECĘ, GRAJ n/7, ZADANIA, then the ✕ (JEŻDŻĘ).
+				_done(index == 1, index == 0)
+			else:
+				_done(index == 0)
 		_:
 			pass
 
@@ -1887,17 +1906,21 @@ func _window_done(r: Dictionary) -> void:
 		_next_id = ""
 	if StoryArc.next_id(intro, jobs) == "tesla":
 		body = StoryArc.prepend(StoryArc.hook(StoryArc.TAJNY_KEY, "closing", intro), body)
-	if opens_flight:
-		var heli := w("heli_open")
-		body = [str(body[0]) + "\n" + str(heli[0]), str(body[1]) + "\n" + str(heli[1])]
+	# The first clear hands the helicopter over (first ten minutes review 2026-12-24: it was the card's
+	# last small line, and no button flew): the unlock is the title, LECĘ is the gold button, and
+	# JEŻDŻĘ is the ✕, so the card stays three buttons high.
+	_next_flies = opens_flight and fly_now.is_valid() and not autopilot
 	_handoff_pending = _next_id
-	var buttons := PackedStringArray([next_button(_next_id, w("btn_play"), _b("btn_quests")), _b("btn_drive")])
+	var play := next_button(_next_id, w("btn_play"), _b("btn_quests"))
+	var buttons := PackedStringArray([_b("btn_fly"), play] if _next_flies else [play, _b("btn_drive")])
 	if _next_id != "":
 		# F 2026-12-20: and WSZYSTKIE ZADANIA, the quests list (activity.gd HANDOFF_ALL; the chapter waits).
 		_handoff_card = _next_id
 		var all := QuestBook.words("handoff_all")
 		buttons.append("%s|%s" % all)
-	show_card(w("next_title"), body, buttons, 0.0, true)
+	if _next_flies:
+		card_ticket = {"gold": true, "close": buttons.size()}
+	show_card(w("heli_open" if opens_flight else "next_title"), body, buttons, 0.0, true)
 
 
 ## This first clear is what opens the helicopter (pure, for the check; first10.gd `heli_available`:
@@ -1959,7 +1982,7 @@ static func settle(intro: Dictionary, race_won: bool) -> void:
 	intro.erase(OWED_KEY)
 
 
-func _done(quests: bool) -> void:
+func _done(quests: bool, fly := false) -> void:
 	if wallet != null and saved != Saved.DONE:  # settled at SZYBA's end already; a test run's end
 		settle(wallet.intro, won)
 		wallet.save()
@@ -1970,12 +1993,14 @@ func _done(quests: bool) -> void:
 	handoff_step(_next_id, "play" if quests else "later")
 	var nid := _next_id
 	_next_id = ""
-	_beat("done", ("play_" + nid) if quests and nid != "" else ("quests" if quests else "drive"))
+	_beat("done", ("play_" + nid) if quests and nid != "" else ("quests" if quests else ("fly" if fly else "drive")))
 	finish()
 	if nid != "" and handoff_to.is_valid():
 		_send_handoff.call_deferred(nid, quests)
 	elif quests and open_quests.is_valid():
 		open_quests.call()
+	if fly and fly_now.is_valid():
+		fly_now.call_deferred()  # after the run has let the car go and the HUD is done with this press
 
 
 ## The MLASK sticker on Kemal's window beside his sign, once the shop's sector has placed it.
