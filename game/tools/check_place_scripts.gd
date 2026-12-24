@@ -372,8 +372,25 @@ func _build_and_count(places: Node3D, map: Node3D, ctx: Dictionary) -> void:
 			if not mi.visible:
 				problems.append("%s hidden in Lato" % mi.name)
 		w.free()
+	# The Christmas sets (Place.pour_xmas) and the places' own Christmas parts, bodies too: up and gone
+	# with the map's (map_builder.gd `show_xmas`), as the tree on Plac Zamkowy is (check_solids.gd S7).
+	for mi: MeshInstance3D in places.xmas_meshes:
+		if seen.has(mi.name):
+			problems.append("Christmas set in two meshes for %s" % mi.name)
+		seen[mi.name] = true
+		merged += _tris(mi.mesh)
+	var festive := places.find_children("*", "Node3D", true, false).filter(func(n: Node) -> bool: return n.is_in_group(&"xmas_set"))
+	var cab := places.get_node_or_null("RynekSquare/RynekCabCollider") as StaticBody3D
+	if places.xmas_meshes.is_empty() or cab == null or not festive.has(cab):
+		problems.append("the Rynek's market crowd or its horse cab is not in the Christmas set")
+	for on: bool in [false, true]:
+		map.show_xmas(on)
+		for n: Node3D in festive:
+			if ((n as StaticBody3D).collision_layer != 0 if n is StaticBody3D else n.visible) != on:
+				problems.append("%s %s Christmas" % [n.name, "is gone at" if on else "stays after"])
 	for child in places.get_children():
-		if child is MeshInstance3D and not places.sector_meshes.has(child) and not places.summer_meshes.has(child):
+		if child is MeshInstance3D and not places.sector_meshes.has(child) and not places.summer_meshes.has(child) \
+				and not places.xmas_meshes.has(child):
 			problems.append("Places holds a mesh that is not a sector mesh: %s" % child.name)
 	if merged != poured:
 		problems.append("the merge kept %d triangles of %d poured" % [merged, poured])

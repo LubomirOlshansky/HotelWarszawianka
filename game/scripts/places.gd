@@ -98,10 +98,12 @@ const TABLE: Array[Dictionary] = [
 var facts := {}
 ## The merged sector meshes, after `build`.
 var sector_meshes: Array[MeshInstance3D] = []
-## The poured arrays waiting for the merge: [surface arrays, shadows, sector anchor, summer].
+## The poured arrays waiting for the merge: [surface arrays, shadows, sector anchor, set's group or &""].
 var _poured: Array = []
 ## The merged summer sets (Place.pour_summer): shown in Lato, hidden in Zima (bind_season).
 var summer_meshes: Array[MeshInstance3D] = []
+## The merged Christmas sets (Place.pour_xmas): the map shows and hides them (map_builder.gd `show_xmas`).
+var xmas_meshes: Array[MeshInstance3D] = []
 ## Triangles of the merged meshes (what the merge kept), for the log line and the check.
 var merged_tris := 0
 
@@ -140,7 +142,7 @@ func build(map: Node3D, ctx: Dictionary, solo_site := "") -> void:
 		built += 1
 		print("places: %s %d triangles, %d own parts, %.1f ms" % [row["key"], tris, own, ms])
 		await LoadYield.tick("place %s" % row["key"])
-	_merge()
+	_merge(map)
 	bind_season(ctx.get("weather") as Node)
 	print("places: %d places, %d triangles, %d sector meshes, %d own parts, built in %.0f ms" % [
 			built, tris_all, sector_meshes.size(), own_all, float(Time.get_ticks_usec() - t_all) / 1000.0])
@@ -162,26 +164,27 @@ func honk(at: Vector3) -> void:
 ## Takes poured arrays (Place.pour) with the point that names their sector: kept until `_merge` puts
 ## them all into their sector's mesh.
 func take(arrays: Array, shadows: bool, sector_anchor: Vector2) -> void:
-	_poured.append([arrays, shadows, sector_anchor, false])
+	_poured.append([arrays, shadows, sector_anchor, &""])
 
 
-## Takes a summer set (Place.pour_summer): merged apart, shown in Lato only (bind_season).
-func take_summer(arrays: Array, shadows: bool, sector_anchor: Vector2) -> void:
-	_poured.append([arrays, shadows, sector_anchor, true])
+## Takes a set that comes and goes, merged apart: "summer_set" (Place.pour_summer), shown in Lato only
+## (bind_season), or "xmas_set" (Place.pour_xmas), which goes with the city's Christmas.
+func take_set(arrays: Array, shadows: bool, sector_anchor: Vector2, set_group: StringName) -> void:
+	_poured.append([arrays, shadows, sector_anchor, set_group])
 
 
 ## One MeshInstance3D per (cell, shadows): the poured arrays concatenated as they are (positions,
 ## normals, colours and both UV sets are copied value for value, so the actors' material reads
 ## exactly what it read before). Nothing is read back from the graphics chip.
-func _merge() -> void:
-	var groups := {}  # "cx_cz_shadows" -> {"cx", "cz", "shadows", "summer", "surfaces"}
+func _merge(map: Node3D) -> void:
+	var groups := {}  # "cx_cz_shadows" -> {"cx", "cz", "shadows", "set", "surfaces"}
 	for rec: Array in _poured:
 		var anchor: Vector2 = rec[2]
 		var cx := floori(anchor.x / CELL)
 		var cz := floori(anchor.y / CELL)
-		var gk := "%d_%d_%d_%d" % [cx, cz, 1 if rec[1] else 0, 1 if rec[3] else 0]
+		var gk := "%d_%d_%d_%s" % [cx, cz, 1 if rec[1] else 0, rec[3]]
 		if not groups.has(gk):
-			groups[gk] = {"cx": cx, "cz": cz, "shadows": rec[1], "summer": rec[3], "surfaces": []}
+			groups[gk] = {"cx": cx, "cz": cz, "shadows": rec[1], "set": rec[3], "surfaces": []}
 		(groups[gk]["surfaces"] as Array).append(rec[0])
 	_poured.clear()
 	var list: Array = groups.values()
@@ -190,22 +193,26 @@ func _merge() -> void:
 			return a["cx"] < b["cx"]
 		if a["cz"] != b["cz"]:
 			return a["cz"] < b["cz"]
-		if a["summer"] != b["summer"]:
-			return not a["summer"]
+		if a["set"] != b["set"]:
+			return String(a["set"]) < String(b["set"])
 		return a["shadows"] and not b["shadows"])
 	for g: Dictionary in list:
 		var merged := _concat(g["surfaces"] as Array)
 		(g["surfaces"] as Array).clear()  # the arrays go as each mesh is made, not all at the end
 		var mi := MeshInstance3D.new()
-		mi.name = "places_%d_%d%s%s" % [g["cx"], g["cz"], "" if g["shadows"] else "_ns", "_summer" if g["summer"] else ""]
+		mi.name = "places_%d_%d%s%s" % [g["cx"], g["cz"], "" if g["shadows"] else "_ns", String(g["set"]).trim_suffix("_set").insert(0, "_") if g["set"] != &"" else ""]
 		mi.mesh = merged
 		mi.material_override = Models.material()
 		if not g["shadows"]:
 			mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 		add_child(mi)
-		if g["summer"]:
+		if g["set"] == &"summer_set":
 			mi.add_to_group(&"summer_set")
 			summer_meshes.append(mi)
+		elif g["set"] == &"xmas_set":
+			if map != null and map.has_method("join_xmas"):
+				map.call("join_xmas", mi)
+			xmas_meshes.append(mi)
 		else:
 			sector_meshes.append(mi)
 		merged_tris += Place.mesh_triangles(merged)

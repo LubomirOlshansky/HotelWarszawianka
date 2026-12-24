@@ -474,7 +474,7 @@ func _build_places() -> void:
 	var firm := StaticBody3D.new()
 	firm.collision_layer = THROUGH_LAYER
 	firm.collision_mask = 0
-	for mi: MeshInstance3D in _places.sector_meshes + _places.summer_meshes:
+	for mi: MeshInstance3D in _places.sector_meshes + _places.summer_meshes + _places.xmas_meshes:
 		var shape := ConcavePolygonShape3D.new()
 		shape.backface_collision = true
 		shape.set_faces(mi.mesh.get_faces())

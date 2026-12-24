@@ -908,6 +908,20 @@ class BuilderMap extends Node3D:
 	var roof_tris := 0
 	## The sunken places (map_builder SUNKEN) on the flat ground: tops at 0, floors 3.4 m under it.
 	var _sunk: Array[Dictionary] = []
+	## The Christmas set's nodes (Place.pour_xmas, part_xmas), shown and hidden by the map's own rule.
+	var xmas_shown := true
+	var _xmas_nodes: Array[Node] = []
+
+	func join_xmas(n: Node) -> void:
+		n.add_to_group(&"xmas_set")
+		_xmas_nodes.append(n)
+
+	func show_xmas(on: bool) -> void:
+		xmas_shown = on
+		var mb: GDScript = load("res://scripts/map_builder.gd")
+		for n in _xmas_nodes:
+			if is_instance_valid(n):
+				mb.show_xmas_node(n, on)
 
 	func _init() -> void:
 		# Loaded here, not preloaded at the top: every check takes fakes.gd, and only these build.

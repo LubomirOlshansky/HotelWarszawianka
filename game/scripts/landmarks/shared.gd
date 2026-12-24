@@ -1610,8 +1610,8 @@ static func zamkowy_floor(m: Object, p: Vector2, high: float) -> float:
 ## The city's Christmas tree (F, 2026-12-05: "put the tree by Plac Zamkowy", 27 m; refs, never shipped:
 ## /mnt/project-files/refs/choinka-zamkowy-2026/, the opening-night reel and F's photo): a spruce on a
 ## low blue-lit stage in front of the Clock Tower, dense strings of blue and cool white lights, rows
-## of big white drop baubles, a gold star. It stands for the whole game: the game has no season clock
-## (the Jarmark and Wiecha's lights are always on too), so see docs/questions/2026-12-05-choinka-season.md.
+## of big white drop baubles, a gold star. It stands at Christmas only, with the rest of the set
+## (common.gd `_xmas_begin`; weather.gd `xmas_on` says when).
 ## Cost: +0 draw calls (the city surface); the lights and baubles are M_LAMP, so they glow at night
 ## and show their colour by day. Cars stop at the stage's edge.
 const ZAMKOWY_TREE := Vector2(-692.0, -1522.0)

@@ -1679,7 +1679,7 @@ func show_xmas(on: bool) -> void:
 		m.set_shader_parameter("fairy_lights", 1.0 if on else 0.0)
 	if is_inside_tree():
 		for n in get_tree().get_nodes_in_group(XMAS_SET):
-			_show_xmas_node(n)
+			show_xmas_node(n, xmas_shown)
 
 
 func _swap_xmas_cells() -> void:
@@ -1695,14 +1695,21 @@ func _swap_xmas_cells() -> void:
 func show_xmas_in(sector: Node) -> void:
 	for n in sector.get_children():
 		if n.is_in_group(XMAS_SET):
-			_show_xmas_node(n)
+			show_xmas_node(n, xmas_shown)
 
 
-func _show_xmas_node(n: Node) -> void:
+## A node built outside the sectors (a place's market crowd, its horse cab's body) joins the set.
+func join_xmas(n: Node) -> void:
+	n.add_to_group(XMAS_SET)
+	show_xmas_node(n, xmas_shown)
+
+
+## A hidden body still stops a car, so a body goes by its layer.
+static func show_xmas_node(n: Node, on: bool) -> void:
 	if n is CollisionObject3D:
-		(n as CollisionObject3D).collision_layer = 1 if xmas_shown else 0
+		(n as CollisionObject3D).collision_layer = 1 if on else 0
 	elif n is Node3D:
-		(n as Node3D).visible = xmas_shown
+		(n as Node3D).visible = on
 
 
 ## The baked occlusion map (tools/bake_ao.py): red the buildings' shade (the occlusion ghost
