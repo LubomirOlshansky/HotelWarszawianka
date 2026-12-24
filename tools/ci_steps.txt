@@ -200,6 +200,7 @@ oldtownroofs         smoke
 oldtram              quick
 opening              quick
 opening-drive        smoke     slow
+openpassages         quick
 osmroofs             quick
 outline              roads
 overrides            quick
