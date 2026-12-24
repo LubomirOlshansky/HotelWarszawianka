@@ -745,11 +745,12 @@ func _tq_gutenberga(g: float) -> void:
 		_collide(ring)
 		_tq_sides(p, func(side: int, width: float) -> void:
 			# Two storeys of glass in a copper frame, a step round the tower at a time.
-			for f in range(1, floors - 1, 3):
-				var u := width * (0.72 if (f / 3 + side) % 2 == 0 else 0.87)
-				_tq_copper_window(u, g + 4.6 + f * storey, storey)
-			for f in range(2, floors - 1, 3):
-				_tq_copper_window(width * (0.42 if (f / 3 + side) % 2 == 0 else 0.28), g + 4.6 + f * storey, storey))
+			for column: Array in [[1, 0.72, 0.87], [2, 0.42, 0.28]]:
+				for f in range(int(column[0]), floors - 1, 3):
+					var u := width * float(column[1 + (f / 3 + side) % 2])
+					var y := g + 4.6 + f * storey
+					kit_proud_block(u - 1.35, u + 1.35, 1.05, y - 0.4, y + 2.0 * storey - 0.9, TQ_COPPER, 1)
+					_kquad(u - 0.95, u + 0.95, y + 0.1, y + 2.0 * storey - 1.4, 1.11, TQ_GLASS, _lit(u, y)))
 		var crown: float = p[5]
 		if crown > 0.0:
 			_tq_roof(ring, top, TQ_GREEN, 0.5, Color("#efeae0"))
@@ -914,12 +915,6 @@ func _tq_court_house(g: float) -> void:
 	_no_roof = false
 
 
-## Two storeys of glass in a copper frame, proud of the balconies.
-func _tq_copper_window(u: float, y: float, storey: float) -> void:
-	kit_proud_block(u - 1.35, u + 1.35, 1.05, y - 0.4, y + 2.0 * storey - 0.9, TQ_COPPER, 1)
-	_kquad(u - 0.95, u + 0.95, y + 0.1, y + 2.0 * storey - 1.4, 1.11, TQ_GLASS, _lit(u, y))
-
-
 ## A copper wall folded like a curtain round `ring`, folds `step` wide and `deep` out, both faces.
 func _tq_curtain(ring: PackedVector2Array, y0: float, y1: float, step: float, deep: float) -> void:
 	_mode = M_STONE
@@ -1021,8 +1016,9 @@ func _tq_path(pts: Array, width: float, dy: float, col: Color) -> void:
 	for i in pts.size() - 1:
 		var p0: Vector2 = pts[maxi(i - 1, 0)]
 		var p3: Vector2 = pts[mini(i + 2, pts.size() - 1)]
-		for k in 4:
-			line.append((pts[i] as Vector2).cubic_interpolate(pts[i + 1], p0, p3, k / 4.0))
+		var n := maxi(4, ceili((pts[i] as Vector2).distance_to(pts[i + 1]) / 3.0))
+		for k in n:
+			line.append((pts[i] as Vector2).cubic_interpolate(pts[i + 1], p0, p3, float(k) / n))
 	line.append(pts[-1])
 	var last_l := Vector3.ZERO
 	var last_r := Vector3.ZERO
@@ -1273,15 +1269,15 @@ func _tq_park(g: float) -> void:
 	_tq_sheet(_tq_blob([Vector2(112, 272), Vector2(124, 270), Vector2(126, 283), Vector2(113, 287)]), 0.23, TQ_LAWN)
 	_tq_sheet(_tq_blob([Vector2(138, 270), Vector2(154, 268), Vector2(159, 279), Vector2(146, 285), Vector2(136, 280)]), 0.23, TQ_LAWN)
 	# Paths, each a finger's height over the one it crosses.
-	_tq_path([Vector2(74, 240), Vector2(90, 239), Vector2(110, 238.6), Vector2(130, 239), Vector2(150, 239.5), Vector2(166, 241)], 4.0, 0.26, TQ_SAND)
-	_tq_path([Vector2(82, 239), Vector2(80, 252), Vector2(88, 266), Vector2(108, 270), Vector2(128, 266), Vector2(136, 254), Vector2(136, 240)], 3.6, 0.28, TQ_SAND)
-	_tq_path([Vector2(108, 270), Vector2(107, 280), Vector2(118, 290), Vector2(130, 284), Vector2(131, 272), Vector2(128, 266)], 3.2, 0.30, TQ_SAND)
-	_tq_path([Vector2(130, 284), Vector2(143, 290), Vector2(158, 285), Vector2(163, 272), Vector2(158, 262), Vector2(146, 265), Vector2(131, 272)], 3.2, 0.33, TQ_SAND)
-	_tq_path([Vector2(88, 266), Vector2(84, 280), Vector2(90, 292), Vector2(106, 294), Vector2(118, 290)], 3.2, 0.33, TQ_SAND)
-	_tq_path([Vector2(106, 294), Vector2(110, 306)], 3.0, 0.36, TQ_SAND)
-	_tq_path([Vector2(143, 290), Vector2(146, 307)], 3.0, 0.36, TQ_SAND)
+	_tq_path([Vector2(74, 240), Vector2(90, 239), Vector2(110, 238.6), Vector2(130, 239), Vector2(150, 239.5), Vector2(166, 241)], 4.0, 0.285, TQ_SAND)
+	_tq_path([Vector2(82, 239), Vector2(80, 252), Vector2(88, 266), Vector2(108, 270), Vector2(128, 266), Vector2(136, 254), Vector2(136, 240)], 3.6, 0.307, TQ_SAND)
+	_tq_path([Vector2(108, 270), Vector2(107, 280), Vector2(118, 290), Vector2(130, 284), Vector2(131, 272), Vector2(128, 266)], 3.2, 0.329, TQ_SAND)
+	_tq_path([Vector2(130, 284), Vector2(143, 290), Vector2(158, 285), Vector2(163, 272), Vector2(158, 262), Vector2(146, 265), Vector2(131, 272)], 3.2, 0.351, TQ_SAND)
+	_tq_path([Vector2(88, 266), Vector2(84, 280), Vector2(90, 292), Vector2(106, 294), Vector2(118, 290)], 3.2, 0.351, TQ_SAND)
+	_tq_path([Vector2(106, 294), Vector2(110, 306)], 3.0, 0.373, TQ_SAND)
+	_tq_path([Vector2(143, 290), Vector2(146, 307)], 3.0, 0.373, TQ_SAND)
 	# The sand circle round the blue canopy.
-	_tq_sheet(_tq_circle(Vector2(134.0, 277.5), 7.0), 0.36, TQ_SAND)
+	_tq_sheet(_tq_circle(Vector2(134.0, 277.5), 7.0), 0.395, TQ_SAND)
 	# The playground: two soft circles, pink and mint, with a hill, a slide and a swing in them.
 	_tq_sheet(_tq_blob([Vector2(92, 272), Vector2(103, 272.5), Vector2(104, 283), Vector2(96, 288), Vector2(90, 281)]), 0.27, Color("#dc9a94"))
 	_tq_sheet(_tq_blob([Vector2(94, 275), Vector2(100, 275), Vector2(100, 280), Vector2(94, 280)]), 0.31, Color("#9fd3bd"))
@@ -1345,8 +1341,13 @@ func _tq_park(g: float) -> void:
 			low = minf(low, map.terrain_height(w.x, w.y))
 			high = maxf(high, map.terrain_height(w.x, w.y))
 		var tone: Color = [Color("#8d6aa0"), Color("#d69aae"), Color("#e8e2dc")][int(drift[4])]
-		_prism(poly, low, high + 0.95, TQ_BED, tone, M_STONE, M_STONE)
+		_prism(poly, low, high + 0.7, TQ_BED, tone.darkened(0.12), M_STONE, M_STONE)
 		_collide(poly)
+		for k in 7:
+			var a := TAU * k / 6.0
+			var reach := 0.6 if k < 6 else 0.0
+			_tq_bush(float(drift[0]) + cos(a) * float(drift[2]) * reach, float(drift[1]) + sin(a) * float(drift[3]) * reach, high + 0.7,
+					1.0 + 0.3 * _hash01(k, float(drift[1])), 0.5 + 0.3 * _hash01(float(drift[0]), k), tone.lightened(0.05 * (k % 3)))
 	_tq_beds([[75.0, 83.0, 243.0, 262.0], [138.0, 146.0, 243.0, 248.0], [75.0, 82.0, 266.0, 290.0], [108.0, 126.0, 294.0, 305.0],
 			[128.0, 142.0, 292.0, 305.0], [148.0, 165.0, 288.0, 305.0], [88.0, 104.0, 296.0, 305.0], [160.0, 165.0, 246.0, 268.0],
 			[139.0, 143.0, 266.0, 286.0], [110.0, 126.0, 262.0, 268.0]], 11)

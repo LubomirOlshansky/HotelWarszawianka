@@ -104,7 +104,7 @@ By day and in rain: the low sun lights the slabs' edges and leaves the glass blu
 
 ## 8. Detail level and budget
 
-L3 exception, a whole quarter of sixteen buildings and a park, not one building: budget 46500 triangles (44,800 built), +0 draw calls (one shared mesh per sector).
+L3 exception, a whole quarter of sixteen buildings and a park, not one building: budget 46500 triangles (45,900 built), +0 draw calls (one shared mesh per sector).
 
 ## 9. Parts table
 
