@@ -185,19 +185,17 @@ from check_furniture import verify_map as verify_furniture_map
 # The helicopter reel's two places (2026-12-23, tools/heli_reel_ground.py + road_objects.json leszczynska,
 # skwer_church_road): 9 parked cars (parked 22456 -> 22492); the bank's five surfaces for its two
 # playgrounds and a stone basin (surfaces 1652 -> 1654); two garden trees out, two in.
-# Plac Krasińskich (2026-12-23, tools/krasinskich_ground.py): 22 trees the scan lacks (trees3d
-# 310596 -> 310728, trees3d_crown 51766 -> 51788), 33 parked cars (parked 22456 -> 22588), 2 slab
-# pavements (surfaces 1645 -> 1647), 16 red cycle strips the streets do not have (markings 19485 -> 19469).
-# Plac Trzech Krzyży after its rebuild (2026-12-22, tools/krzyzy_ground.py): 33 limes planted in 2023-2025
-# that the scan lacks (trees3d 310398 -> 310596, trees3d_crown 51733 -> 51766).
-# Rondo Radosława's tree belts (2026-12-23, tools/radoslawa_ground.py): 208 trees the scan lacks (trees3d
-# 311472 -> 312720, trees3d_crown 51912 -> 52120) and 43 parked cars (parked 22456 -> 22628).
 # Karowa's park and upper street (2026-12-24, tools/karowa_park.py): 127 park, loop, yard and slope trees and
 # shrubs (trees3d 311472 -> 312234, trees3d_crown 51912 -> 52039), 26 parked cars (parked 22492 -> 22596),
 # walks, plaza, bed, sand and the parking strip for the rubber playground (surfaces 1654 -> 1659), the double
 # line and red panels for the dashes (markings 19485 -> 19489).
-EXPECTED = {"trees3d": 311472, "pois": 7552, "trees3d_crown": 51912, "parked": 22492,
-            "surfaces": 1654, "markings": 19485, "symbols": 3840, "lamps": 11596,
+# Three squares joined on that map (2026-12-24): Rondo Radosława's tree belts (tools/radoslawa_ground.py, 208 trees,
+# 43 parked cars), Plac Trzech Krzyży's young limes (tools/krzyzy_ground.py, 33 trees) and Plac Krasińskich
+# (tools/krasinskich_ground.py, 22 trees, 33 parked cars, 2 slab pavements, 16 red cycle strips the streets do not have):
+# trees3d 312234 -> 313812, trees3d_crown 52039 -> 52302, parked 22596 -> 22900, surfaces 1659 -> 1661,
+# markings 19489 -> 19473.
+EXPECTED = {"trees3d": 313812, "pois": 7552, "trees3d_crown": 52302, "parked": 22900,
+            "surfaces": 1661, "markings": 19473, "symbols": 3840, "lamps": 11596,
             "tram_xings": 116, "tram_noses": 34, "kerbs": 9497}
 # Street furniture pilot (2026-12-21): 44 supports and heads, 36 mapped rows suppressed,
 # and six D-6 boards sharing one payload.
