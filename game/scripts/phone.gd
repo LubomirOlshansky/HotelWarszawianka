@@ -268,14 +268,6 @@ func open_app(key: String) -> void:
 			return
 
 
-## Esc closes the phone when it is up (true), else nothing (false).
-func close_if_open() -> bool:
-	if hud == null or not hud.phone_open():
-		return false
-	hud.phone_hub.close()
-	return true
-
-
 func _phone_decision(decision: String) -> void:
 	if _offer_owner != null and _offer_owner.has_method("offer_step"):
 		_offer_owner.offer_step("pin" if _offer_owner is Jobs else "phone", decision, "phone")

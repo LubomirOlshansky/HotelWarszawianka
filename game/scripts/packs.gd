@@ -1622,27 +1622,6 @@ func _say(anchor: Callable, speaker: String, group: String, tag: String, accent:
 			print("packs: line %s/%s: %s" % [group, tag, l[0]])
 
 
-## The pack or rave nearest a point (for --packs-now shots and the log): [kind, id, Vector3] or [].
-func nearest_to(p: Vector2) -> Array:
-	var best: Array = []
-	var bd := INF
-	for c in clubs:
-		if (c["route"] as Dictionary).is_empty():
-			continue
-		var q := _route_point(c["route"], head_at(float(c["route"]["len"]), float(c["v"]), float(c["phase"]), t))
-		var d := Vector2(q.x, q.z).distance_to(p)
-		if d < bd:
-			bd = d
-			best = [c["kind"], c["id"], q]
-	for r in raves:
-		var a: Vector3 = r["at"]
-		var d := Vector2(a.x, a.z).distance_to(p)
-		if d < bd:
-			bd = d
-			best = ["rave", r["id"], a]
-	return best
-
-
 func _exit_tree() -> void:
 	if _route_task >= 0:
 		WorkerThreadPool.wait_for_task_completion(_route_task)
