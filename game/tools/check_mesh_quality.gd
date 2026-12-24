@@ -21,8 +21,8 @@ extends SceneTree
 ## Prints a line per site, then `check_mesh_quality: OK` (exit 0) or the problems (exit 1).
 ##   godot --headless --path game --script res://tools/check_mesh_quality.gd [-- --site=KEY]
 ## `--part=I/N` judges every N-th site (sorted by key, I from 1) so CI can run the sites in N jobs
-## (verify steps meshq1..meshq3); the one-off checks (kit sampler, era sites, signs, SUNKEN) go to
-## part 1 (signs, SUNKEN, kit) and part N (era sites); with no `--part` the run does all of it.
+## (verify steps meshq1..meshq3); the one-off checks (kit sampler, era sites, SUNKEN) go to
+## part 1 (SUNKEN, kit) and part N (era sites); with no `--part` the run does all of it.
 ## `--times` prints the seconds each site took (the slowest ten at the end) to find a slow one.
 ## `--era=YEAR` (with `--site=`) builds the reel's era sites (1930, 2030) for their check.
 ## `--site=KEY` judges that one site alone (budget, defects; no sampler, signs or SUNKEN checks): the
@@ -981,7 +981,9 @@ func _initialize() -> void:
 	# a missing word draws nothing (Legia's LEGUMINA, 2026-11-01 to 2026-11-15), and a word wider
 	# than the atlas is cut off (HOTEL EUROPEJSKI).
 	var words := Neon.all_words()
-	for sign: Array in (marks.signs if part == 1 else []):
+	# In every part: `signs` holds only the signs of the sites this part built (KEBAB FM's board passed
+	# in part 2 and failed main only when four new sites moved it to part 1, 2026-12-24).
+	for sign: Array in marks.signs:
 		var miss := "sign %s: not in the neon atlas (neon_signs.gd LANDMARK_WORDS)" % sign[0]
 		if not words.has(sign[0]) and not problems.has(miss):
 			problems.append(miss)

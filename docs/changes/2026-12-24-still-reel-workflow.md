@@ -1,4 +1,7 @@
+- The pink KEBAB FM board on the roof by Hotel Warszawa shows its name at night.
+
 ## Backlog
+- fixed: a landmark sign whose word is missing from the neon atlas passed `check_mesh_quality` in two of its three CI parts; every part now checks its own signs
 - found: Christmas trees and markets stand in summer too (Plac Zamkowy, Rynek); place.gd has `pour_summer` but no winter twin, so a summer reel there shows a Christmas tree
 - found: `still_place.py take` has not yet filmed at full quality on the Mac; the first place to film should compare its take with a Movie Maker one
 
