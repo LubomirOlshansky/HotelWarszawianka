@@ -582,7 +582,6 @@ zacheta.md
 zachodni_brzezek.md
 zaglebie_row.md
 zamek.md
-zbawiciela.md
 zegar.md
 zielonoswiatkowy.md
 zlota44.md

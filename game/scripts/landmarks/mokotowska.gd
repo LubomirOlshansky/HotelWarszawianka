@@ -31,25 +31,28 @@ const M19: PackedVector2Array = [Vector2(-404.3, 1516.6), Vector2(-391.3, 1485.0
 		Vector2(-412.0, 1477.0), Vector2(-418.6, 1476.6), Vector2(-431.1, 1481.1), Vector2(-418.6, 1516.0)]
 const M19_ATTIC: PackedVector2Array = [Vector2(-404.5, 1516.3), Vector2(-392.1, 1486.1), Vector2(-403.4, 1481.0),
 		Vector2(-412.2, 1478.4), Vector2(-418.2, 1478.1), Vector2(-430.5, 1481.8), Vector2(-418.4, 1515.7)]
-const M19_WALL := Color("#d8ccb1")
-const M19_TRIM := Color("#e6dbc3")
+const M19_WALL := Color("#e2dac9")
+const M19_TRIM := Color("#efe8d9")
 const M19_BASE := Color("#a39784")
 const M19_FRAME := Color("#26352f")
 const M19_CORNICE := 19.4
 const M19_ATTIC_TOP := 23.2
 const M19_SHOP := Color("#8a7f6c")
+const M19_SHEET := Color("#a5b1ba")  ## the seamed sheet round the roof deck (3D view, 2026-12-24)
 
 const M14_WALL := Color("#a18a5e")
 const M14_STONE := Color("#a19e97")
 const M14_FIRE := Color("#b5a27c")
+const M14_FELT := Color("#66646a")
 const M14_TOP := 33.4
 const M14_IVY: Array[Color] = [Color("#2f4a24"), Color("#3b5a2b"), Color("#48682f"), Color("#59602c"), Color("#354f28"), Color("#3f5c30"), Color("#6b4f2c")]
 
-const M12_WALL := Color("#c8c1b4")
-const M12_STONE := Color("#a8a39a")
+const M12_WALL := Color("#e9e5dc")  ## repainted: near-white (Street View 2026-08)
+const M12_STONE := Color("#cbc5b9")
 const M12_EAVE := 34.4
-const M12_ROOF := Color("#3f4648")
-## The street line of number 12 from its party wall round the corner turret to the square.
+const M12_ROOF := Color("#b4b8b8")  ## pale sheet over the attic
+const M12_GREEN := Color("#4f8464")  ## the mansard band, the winter garden's roof
+## The street line of number 12 from its party wall round the corner to the square.
 const M12_LINE: PackedVector2Array = [Vector2(-377.9, 1501.2), Vector2(-385.6, 1519.1), Vector2(-386.1, 1521.2), Vector2(-385.2, 1524.3),
 		Vector2(-382.8, 1526.0), Vector2(-373.1, 1536.0)]
 const M12_ROOF_RING: PackedVector2Array = [Vector2(-377.9, 1501.2), Vector2(-385.6, 1519.1), Vector2(-386.1, 1521.2),
@@ -399,6 +402,7 @@ func _build_mokotowska_19(_site: Dictionary) -> void:
 	_collide(M19)
 	_prism(M19_ATTIC, g + M19_CORNICE - 0.1, g + M19_ATTIC_TOP, Color("#39434a"), MOK_FELT.darkened(0.15), M_STONE, M_STONE)
 	kit_ledge_ring(kit_ccw(M19_ATTIC), g + M19_ATTIC_TOP - 0.05, 0.3, MOK_IRON, 0.7)
+	_m19_roof()
 	_m19_front(M19[0], M19[1], 12, true)
 	_m19_front(M19[7], M19[0], 5, false)
 	_m19_front(M19[6], M19[7], 13, false)
@@ -410,9 +414,32 @@ func _build_mokotowska_19(_site: Dictionary) -> void:
 			if _hash01(bay * 1.9 + width, 6.3) < 0.3:
 				late.append_array([Vector2i(bay, 0), Vector2i(bay, 1)])
 		kit_curtain_grid(0.15, width - 0.15, [g + M19_CORNICE + 0.15, g + M19_CORNICE + 1.15, g + M19_ATTIC_TOP - 0.15], int(side[2]),
-				Color("#7d97a3"), Color("#59656b"), late, M_PAVILION + 0.75)
+				Color("#93b1b5"), Color("#66747a"), late, M_PAVILION + 0.75)
 	_mok_yard(M19, [[M19[0], M19[1]], [M19[7], M19[0]], [M19[6], M19[7]], [M19[1], M19[2]]],
 			[g + 6.3, g + 10.4, g + 14.7], 2.0, M19_FRAME)
+
+
+## The roof over the glass storey: pale sheet slopes up to a kerb, and behind it a sunken deck with
+## the building's air handlers, a long duct and the stair head.
+func _m19_roof() -> void:
+	var g := _g
+	var foot := kit_ccw(M19_ATTIC)
+	var kerb := _ring_out(foot, -4.2)
+	var deck := g + M19_ATTIC_TOP + 0.7
+	_mode = M_STONE
+	_frustum(_ring_out(foot, 0.3), g + M19_ATTIC_TOP + 0.2, kerb, g + M19_ATTIC_TOP + 2.3, M19_SHEET)
+	for i in kerb.size():
+		var j := (i + 1) % kerb.size()
+		_wall(kerb[j], kerb[i], deck, g + M19_ATTIC_TOP + 2.3, -_out(kerb, kerb[i], kerb[j]), M19_SHEET.darkened(0.25))
+	_cap(kerb, deck + 0.02, MOK_FELT.darkened(0.1))
+	var along := (M19[1] - M19[0]).normalized()
+	for unit: Array in [[Vector2(-407.0, 1508.4), 1.9, 1.2, 1.9], [Vector2(-405.4, 1503.6), 1.9, 1.2, 1.9],
+			[Vector2(-411.6, 1506.0), 2.4, 0.8, 1.5], [Vector2(-403.6, 1497.6), 2.6, 1.3, 2.1], [Vector2(-411.4, 1495.4), 1.4, 1.4, 2.6]]:
+		_mh_box(unit[0], along, Vector2(unit[1], unit[2]), deck - g, deck - g + float(unit[3]), Color("#cfc8b6"), Color("#b9b2a0"))
+		if float(unit[2]) == 1.2:
+			for k in 6:  # the fans on the two big units
+				var fan := _w(-1.2 + 1.2 * (k % 3), -0.5 + 1.0 * floorf(k / 3.0))
+				_cap(_circle(fan, 0.38, 6), deck + float(unit[3]) + 0.03, Color("#4a4640"))
 
 
 ## One street side of number 19: rough stone with lit shop windows and arches, then three floors
@@ -501,7 +528,7 @@ func _build_mokotowska_14(site: Dictionary) -> void:
 	_g = _mok_ground(north, south)
 	var g := _g
 	_mok_wash(M14_TOP)
-	_prism(ring, g - 1.2, g + M14_TOP - 1.0, M14_FIRE, MOK_FELT, M_STONE, M_STONE)
+	_prism(ring, g - 1.2, g + M14_TOP - 1.0, M14_FIRE, M14_FELT, M_STONE, M_STONE)
 	_collide(ring)
 	var width := _mok_front(north, south)
 	_kquad(0.0, width, g + 5.0, g + M14_TOP - 1.0, 0.03, M14_WALL)
@@ -585,18 +612,20 @@ func _build_mokotowska_14(site: Dictionary) -> void:
 			[g + 1.7, g + 5.9, g + 10.0, g + 14.1, g + 18.2, g + 22.3, g + 26.4], 1.9, MOK_WHITE)
 
 
-# --- Mokotowska 12: grey stone and rough plaster, a corbelled bay, a dark mansard, the corner turret ---
+# --- Mokotowska 12: white plaster over a stone base, box bays, a green mansard band with dormers ---
 
 func _build_mokotowska_12(site: Dictionary) -> void:
 	var ring: PackedVector2Array = (site["pick_rings"] as Array)[0]
 	_g = _mok_ground(M12_LINE[0], M12_LINE[1])
 	var g := _g
 	_mok_wash(M12_EAVE)
-	_prism(ring, g - 1.2, g + M12_EAVE, M12_WALL, MOK_FELT, M_STONE, M_STONE)
+	_prism(ring, g - 1.2, g + M12_EAVE, M12_WALL, M12_ROOF.darkened(0.12), M_STONE, M_STONE)
 	_collide(ring)
-	var upper := _ring_out(kit_ccw(M12_ROOF_RING), -1.7)
+	var upper := _ring_out(kit_ccw(M12_ROOF_RING), -3.0)
 	_frustum(kit_ccw(M12_ROOF_RING), g + M12_EAVE, upper, g + 38.4, M12_ROOF)
-	_cap(upper, g + 38.4, MOK_FELT)
+	_cap(upper, g + 38.4, M12_ROOF.darkened(0.12))
+	for flue: Array in [[Vector2(-371.4, 1522.0), 1.6], [Vector2(-374.6, 1513.0), 1.1], [Vector2(-372.0, 1507.0), 1.3]]:
+		_mh_box(flue[0], M12_LINE[1] - M12_LINE[0], Vector2(flue[1], 0.5), 37.4, 39.8, Color("#d8d3c8"), Color("#8b8f92"))
 	var width := _mok_front(M12_LINE[0], M12_LINE[1])
 	# Ground floor: the café window, the rocky arch, the pharmacy's blue and white glass.
 	var bay_u := 13.3
@@ -653,9 +682,7 @@ func _build_mokotowska_12(site: Dictionary) -> void:
 			# Small oval plaques between the windows.
 			for u: float in [0.8, 5.6, 9.8]:
 				_kbox(u - 0.32, u + 0.32, -0.04, 0.07, sill - 1.1, sill - 0.82, M12_STONE.lightened(0.05))
-	for u: float in [2.2, 3.75, 8.05, 12.2, 14.4, 18.0]:
-		kit_tenement_window(u, g + 31.0, 1.1, 0.5, MOK_WHITE, M12_WALL.lightened(0.12), Head.ARCH, MOK_GLASS, Bars.MULLION)
-	_m12_eave(width)
+	_m12_mansard(width, [2.2, 3.75, 8.05, 12.2, 14.4, 18.0])
 	# Round the corner to the square: the same floors on narrow faces.
 	for i in range(1, M12_LINE.size() - 1):
 		width = _mok_front(M12_LINE[i], M12_LINE[i + 1])
@@ -673,22 +700,50 @@ func _build_mokotowska_12(site: Dictionary) -> void:
 		for storey in 5:
 			for u: float in cols:
 				_mok_home(u, g + 10.6 + storey * 4.0, 2.1, 0.62 if width > 8.0 else 0.45, M12_WALL.lightened(0.14), 0.08)
-		for u: float in cols:
-			kit_tenement_window(u, g + 31.0, 1.1, 0.5, MOK_WHITE, M12_WALL.lightened(0.12), Head.ARCH, MOK_GLASS, Bars.MULLION)
-		_m12_eave(width, 0.03 * (i % 2))  # neighbours' undersides cross at the corner: not in one plane
-	# The turret over the corner.
-	kit_front(M12_LINE[1], M12_LINE[2])
-	var top := _local(Vector2(-383.9, 1522.4))
-	kit_lantern(top.x, top.y, g + M12_EAVE - 0.2, 8.4, 2.3, M12_WALL, M12_ROOF)
+		if width > 8.0:
+			_m12_square(cols)
+		_m12_mansard(width, cols, 0.03 * (i % 2))  # neighbours' undersides cross at the corner: not in one plane
 	_mok_yard(ring, [[M12_LINE[0], M12_LINE[1]], [M12_LINE[1], M12_LINE[2]], [M12_LINE[2], M12_LINE[3]], [M12_LINE[3], M12_LINE[4]],
 			[M12_LINE[4], M12_LINE[5]], [M12_LINE[0], Vector2(-364.0, 1507.5)], [Vector2(-373.1, 1536.0), Vector2(-358.2, 1527.7)]],
 			[g + 1.7, g + 5.8, g + 10.6, g + 14.6, g + 18.6, g + 22.6, g + 26.6], 1.9, MOK_WHITE)
 
 
-## The bracketed eave and the dark edge over it, on one face; `shift` lifts its underside.
-func _m12_eave(width: float, shift := 0.0) -> void:
+## The front to the square: the box bay over five floors, the narrower one beside the party wall and
+## the glazed winter garden with its green roof over the café (3D view and Street View, 2026-08).
+func _m12_square(cols: Array) -> void:
 	var g := _g
-	kit_ledge(0.0, width, g + 30.2, 0.2, M12_STONE.lightened(0.1), 0.18)
-	_mok_brackets(0.1, width - 0.1, g + 33.4, 0.5, 0.95, 0.5, M12_WALL.darkened(0.1))
-	kit_proud_block(0.0, width, 0.8, g + 33.9 + shift, g + 34.2, M12_STONE.lightened(0.08), -1)
-	_kbox(0.0, width, -0.17, 0.88, g + 34.2, g + M12_EAVE + 0.03, M12_ROOF)
+	for bay: Array in [[float(cols[1]), 1.75, 9.9, 26.6, 4], [float(cols[3]), 1.0, 9.9, 22.6, 3]]:
+		var u: float = bay[0]
+		var half: float = bay[1]
+		_kbox(u - half, u + half, 0.0, 0.8, g + float(bay[2]), g + float(bay[3]), M12_WALL)
+		_kbox(u - half - 0.1, u + half + 0.1, 0.0, 0.95, g + float(bay[3]), g + float(bay[3]) + 0.35, M12_WALL.lightened(0.2))
+		kit_face(0.8)
+		for storey in int(bay[4]):
+			_mok_home(u, g + 10.6 + storey * 4.0, 2.1, half * 0.72, M12_WALL.lightened(0.14), 0.08, [1, 1, 1] if half > 1.2 else [1, 1])
+		kit_face(0.0)
+	var from: float = float(cols[0]) + 1.0
+	var to: float = float(cols[3]) - 1.0
+	_kbox(from, to, 0.0, 1.7, g + 4.9, g + 6.0, M12_WALL)
+	kit_face(1.7)
+	kit_curtain_grid(from, to, [g + 6.0, g + 7.0, g + 8.3], 9, Color("#a9b7b4"), MOK_WHITE, [], M_PAVILION + 0.9375, 0.084, 0.11, true)
+	kit_face(0.0)
+	_kbox(from, to, 0.0, 1.66, g + 6.0, g + 8.3, MOK_WHITE.darkened(0.2))
+	_kbox(from - 0.15, to + 0.15, 0.0, 1.9, g + 8.3, g + 8.75, M12_GREEN)
+
+
+## The top of a front: the main cornice, the green mansard band with a white dormer over each window,
+## and the white attic with its low windows under the roof's edge. `shift` lifts the undersides.
+func _m12_mansard(width: float, cols: Array, shift := 0.0) -> void:
+	var g := _g
+	kit_proud_block(0.0, width, 0.55, g + 29.5 + shift, g + 30.0, M12_WALL.lightened(0.2), -1)
+	_kquad(0.0, width, g + 30.0, g + 33.0, 0.12, M12_GREEN)
+	for u: float in cols:
+		var half := minf(0.68, width * 0.3)
+		_kbox(u - half, u + half, 0.0, 0.5, g + 30.0, g + 32.2, MOK_WHITE)
+		_ktri(u - half - 0.1, g + 32.2, u + half + 0.1, g + 32.2, u, g + 32.75, 0.52, MOK_WHITE)
+		_kquad(u - half + 0.2, u + half - 0.2, g + 30.5, g + 31.9, 0.55, MOK_GLASS, pack_pane(0, 0.0, HOME_AMBER))
+	kit_proud_block(0.0, width, 0.4, g + 33.0 + shift, g + 33.25, MOK_WHITE, -1)
+	var small := maxi(1, roundi(width / 1.3))
+	for u: float in _spread(0.15, width - 0.15, small):
+		_kquad(u - 0.42, u + 0.42, g + 33.45, g + 34.0, 0.04, MOK_GLASS)
+	_kbox(0.0, width, -0.17, 0.3, g + 34.2, g + M12_EAVE + 0.1, MOK_WHITE)

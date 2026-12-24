@@ -285,6 +285,10 @@ const BUDGET := {
 	"piekna_46": 1170,  # 2026-12-23 (docs/landmarks/specs/piekna_46.md), measured 970
 	"willa_struvego": 1280,  # 2026-12-23 (docs/landmarks/specs/willa_struvego.md), measured 1064
 	"mokotowska_25": 1150,  # 2026-12-23 (docs/landmarks/specs/mokotowska_25.md), measured 954
+	"mokotowska_13": 2000,  # 2026-12-24 (docs/landmarks/specs/mokotowska_13.md)
+	"mokotowska_15": 2000,  # 2026-12-24 (docs/landmarks/specs/mokotowska_15.md)
+	"mokotowska_15a": 1300,  # 2026-12-24 (docs/landmarks/specs/mokotowska_15a.md)
+	"jaworzynska_4": 60, "wyzwolenia_14a": 140, "wyzwolenia_16": 80,  # 2026-12-24: only the flues on their measured roofs
 	"koszykowa_35": 320,  # 2026-12-23: only the flues and dormers on its measured roof (landmarks/mdm_houses.gd)
 	"mokotowska_29a": 240,  # the same
 	"mdm_wyzwolenia": 3000,  # 2026-12-18 MDM Aleja Wyzwolenia (Osiedle Latawiec) pass B, docs/landmarks/specs/mdm_wyzwolenia.md.
@@ -732,7 +736,7 @@ const BUDGET := {
 	"dom_polonii": 4000,  # 2026-12-20: Dom Polonii whole (spec dom_polonii.md, L2 exception): porch, four-storey middle block, wings, full back
 	"arkady": 2600,
 	"kino_muranow": 16000,  # 2026-12-18 full rebuild: 170 m complex (stepped arcaded podium, 2 stairs, 2 corner pavilions, 2 4-storey 18-bay blocks, open vaulted arch, columns, fountain)
-	"zbawiciela": 3400,
+	"zbawiciela": 8000,  # 2026-12-24: the hero of a reel, rebuilt with all four gables, both chapels and the column ring of the towers.
 	"zbawiciela_plac": 12000,  # Arcades, Plan C, the retained street shells, the NW corner house and the yard walls (2026-12-11).
 	"tarasy": 12380,  # 2026-11-28 3D Tiles detail & ads pass: 10320 measured + 20 % (spec tarasy.md, same number): calmer wave, grey-beige and pink stone fronts, entrances, Skylight hood/plant, drum rings, egg, teal ridge-hip, skylights, parody billboards; +0 draw calls (was 9400 for 8695)
 	"tarasy_plaza": 2750,  # 2026-11-11: the sunken plaza by the station: walls, shopfronts, railings, treads, umbrellas (2290)

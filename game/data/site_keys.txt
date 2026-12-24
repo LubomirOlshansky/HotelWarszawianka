@@ -600,6 +600,7 @@ jamnik
 jana_bozego
 jarmark
 jasinski
+jaworzynska_4
 jer85
 jer87
 jer91
@@ -764,7 +765,10 @@ mlt_west
 mniszchow
 moderna
 mokotowska_12
+mokotowska_13
 mokotowska_14
+mokotowska_15
+mokotowska_15a
 mokotowska_19
 mokotowska_21
 mokotowska_23
@@ -1562,6 +1566,8 @@ wszystkich
 wtt
 wydzial_pedagogiczny
 wyszynski
+wyzwolenia_14a
+wyzwolenia_16
 zabkowska_east_north
 zabkowska_east_south_brzeska
 zabkowska_east_south_markowska
