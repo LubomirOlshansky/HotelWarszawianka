@@ -231,6 +231,7 @@ phonehub             quick
 photofronts          quick
 pixelscenes          quick
 places               quick
+placescenes          quick
 placescripts         quick
 placzamkowy          quick
 plain                runs
@@ -367,6 +368,7 @@ vipkac-run           local     slow
 walk                 smoke     slow
 water                water     slow
 water-prebuilt       smoke     slow
+wedding              quick
 wellness             quick
 wetstreaks           quick
 workerbuild          smoke

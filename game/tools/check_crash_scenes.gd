@@ -1504,6 +1504,9 @@ func _check_dog(stage: Pavement, lay: Dictionary, name: String) -> void:
 ## Where a street has no room for a van, every kind beside the kerb gets its try once, then the draw again.
 func _check_beside_order(cs: CrashScenes) -> void:
 	cs.hour = func() -> float: return 12.0
+	# The order holds also in a build that ships with a kind switched off (its _SHARE at 0).
+	for share: StringName in [&"parcels_share", &"scooter_stop_share", &"clamp_share", &"dog_share", &"tills_share"]:
+		cs.set(share, 0.25)
 	var firsts := {}
 	for round_no in 40:
 		var tried := []
@@ -1548,6 +1551,27 @@ func _check_parcels(map: Node3D, digest: PackedStringArray) -> void:
 	var player := [Vector3(440.0, 0.0, 1.6), 0.0]
 	cs.vehicle = func() -> Array: return [player[0], player[1], false]
 	cs.setup(7)
+	# --parcels= compares a drive with and without the avalanche: no other kerb kind may fill its place.
+	var bench := _scenes(g, traffic, map)
+	var ctx := GameCtx.new()
+	ctx.traffic = traffic
+	ctx.graph = g
+	ctx.map = map
+	ctx.hour = func() -> float: return 12.0
+	var game := StartupMain.new()
+	ctx.flags = StartupMain.DevFlags.new()
+	ctx.flags.m = game
+	ctx.flags.parse_with(PackedStringArray(["--parcels=1"]))
+	bench.pavement = cs.pavement
+	bench.install(ctx)
+	var shares := bench._small_shares()
+	for kind: String in CrashScenes.Pavement.KINDS:
+		if shares[kind] != (1.0 if kind == "parcels" else 0.0):
+			problems.append("--parcels=1: the share of %s is %.2f" % [kind, shares[kind]])
+	bench.queue_free()
+	game.wet_streaks.free()
+	game.free()
+
 	var at := Vector2(500.0, kerb)
 	var from := Vector2(440.0, 1.6)
 
