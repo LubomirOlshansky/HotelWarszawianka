@@ -240,7 +240,8 @@ const BUDGET := {
 	"uw_kampus": 1500,  # 2026-11-15: bollards and chains, flagpoles
 	"bristol": 9600,  # 2026-12-22 v4: all four sides, the court, the lift block and the low machine wing modelled (L3 hero, spec docs/landmarks/specs/bristol.md section 8)
 	"polonia": 1450,
-	"ujazdowski": 1650,
+	"ujazdowski": 7600,  # 2026-12-24: rebuilt from the 3D view: hooded windows on six fronts, 22 barrel dormers, bell caps
+	"ujazdowski_lab": 1500,
 	"polskie_radio": 3000,
 	"dom_poselski": 5000,
 	"stary_dom_poselski": 7000,
