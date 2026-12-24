@@ -18,7 +18,7 @@ card, tools/reel_streets/NAME.json, filled in from a source before the first fil
                         "oneway": true where the map's road list lacks the mark (a roundabout), "note"}
     closed              an event that shuts the streets to normal traffic: {"why", "allow": [ids of its own vehicles]}
 Every street a vehicle drives along must be on the card, so a new place cannot skip the look-up.
-Kinds: car, taxi, van, truck, bus, moto, bike, scooter, police, fire. Police and fire may go anywhere, the right way round.
+Kinds: car, taxi, van, truck, bus (a city line), coach (a hired one: no line needed), moto, bike, scooter, police, fire. Police and fire may go anywhere, the right way round.
 Prints `reel_traffic: OK` or the faults, exit 1.
 """
 import json
@@ -44,7 +44,7 @@ def kind(d):
     if mesh.startswith(("show_", "player_")):
         return "car"
     return {"car": "car", "taxi": "taxi", "van": "van", "police": "police", "moto": "moto", "bike": "bike",
-            "roadie": "bike", "scooter": "scooter", "plough": "truck", "truck": "truck"}.get(mesh)
+            "roadie": "bike", "scooter": "scooter", "plough": "truck", "truck": "truck", "coach": "coach"}.get(mesh)
 
 
 def pieces(roads):
@@ -118,8 +118,12 @@ def faults(reel, card, roads):
         if closed and m["id"] not in closed.get("allow", []) and k not in ("police", "fire"):
             out.append("%s (%s) drives while the street is closed: %s" % (m["id"], k, closed.get("why", "")))
         bad = {}
+        if not steps:
+            continue
+        x0, x1, z0, z1 = min(q[1] for q in steps) - 12, max(q[1] for q in steps) + 12, min(q[2] for q in steps) - 12, max(q[2] for q in steps) + 12
+        here = [p for p in all_pieces if min(p[0], p[2]) < x1 and max(p[0], p[2]) > x0 and min(p[1], p[3]) < z1 and max(p[1], p[3]) > z0]
         for s, x, z, ux, uz in steps:
-            near = [p for p in all_pieces if min(p[0], p[2]) - 12 < x < max(p[0], p[2]) + 12 and min(p[1], p[3]) - 12 < z < max(p[1], p[3]) + 12]
+            near = [p for p in here if min(p[0], p[2]) - 12 < x < max(p[0], p[2]) + 12 and min(p[1], p[3]) - 12 < z < max(p[1], p[3]) + 12]
             hit = street(x, z, ux, uz, near)
             if hit is None:
                 if k not in ("bike", "scooter"):
