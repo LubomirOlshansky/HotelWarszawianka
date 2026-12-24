@@ -189,13 +189,10 @@ func _hm_glazed_row(from: Vector2, to: Vector2, out: Vector2, y0: float, y1: flo
 	_b = keep[2]
 
 
-## A round-headed window on the current front: a brick archivolt, the pane and, on a wide one, the
+## A round-headed window on the current front: a brick archivolt, the pane (the kit's round window) and, on a wide one, the
 ## two brick mullions that make it a three-light window.
-func _hm_window(u: float, y0: float, spring: float, hw: float, ring := 0.35, glass := HM_GLASS) -> void:
-	var out := _b
-	var at := _w(u, _face)
-	_arch_panel(at, _a, out, hw + ring, y0 - 0.15, spring, HM_BAND, 0.04, M_STONE)
-	_arch_panel(at, _a, out, hw, y0, spring, glass, 0.08, M_GLASS)
+func _hm_arched(u: float, y0: float, spring: float, hw: float, ring := 0.35, glass := HM_GLASS) -> void:
+	kit_round_window(_w(u, _face), _a, _b, y0, spring, hw, HM_BAND, glass, ring, M_GLASS)
 	if hw > 1.6:
 		for s: float in [-0.34, 0.34]:
 			_kquad(u + s * hw - 0.14, u + s * hw + 0.14, y0, spring + hw * 0.82, _face + 0.12, HM_PIER)
@@ -231,8 +228,8 @@ func _hm_long_side(from: Vector2, to: Vector2, out: Vector2, hu: float, gallery:
 	var mid := w * 0.5
 	for bay: float in HM_BAYS:
 		for u: float in [bay * k, w - bay * k]:
-			_hm_window(u, g + 2.3, g + 5.2, 2.15)
-	_hm_window(mid, g + 4.6, g + 5.5, 2.7, 0.45)
+			_hm_arched(u, g + 2.3, g + 5.2, 2.15)
+	_hm_arched(mid, g + 4.6, g + 5.5, 2.7, 0.45)
 	_kquad(mid - 2.2, mid + 2.2, g, g + 3.7, 0.08, HM_DOOR)
 	_kbox(mid - 2.6, mid + 2.6, 0.0, 0.9, g + 3.7, g + 3.95, HM_TIMBER)
 	_hm_crest(mid, g + 9.9, 3.5, 3.0)
@@ -251,8 +248,8 @@ func _hm_long_side(from: Vector2, to: Vector2, out: Vector2, hu: float, gallery:
 			continue   # the red side of the gallery stands here
 		for du: float in [2.6, 5.6]:
 			var u := du if end == 0 else w - du
-			_hm_window(u, g + 5.5, g + 6.9, 0.55, 0.2)
-			_hm_window(u, g + 1.2, g + 2.7, 0.8, 0.25)
+			_hm_arched(u, g + 5.5, g + 6.9, 0.55, 0.2)
+			_hm_arched(u, g + 1.2, g + 2.7, 0.8, 0.25)
 
 
 ## A short side: the middle bay with the wide lunette over the gates and its crest, small arched
@@ -263,9 +260,9 @@ func _hm_short_side(from: Vector2, to: Vector2, out: Vector2, hv: float) -> void
 	var mid := hv * 0.5
 	for s: float in [-1.0, 1.0]:
 		for i in 6:
-			_hm_window(mid + s * (6.6 + i * 2.45 + (0.35 if i % 2 == 0 else -0.05)), g + 5.7, g + 7.1, 0.62, 0.22)
+			_hm_arched(mid + s * (6.6 + i * 2.45 + (0.35 if i % 2 == 0 else -0.05)), g + 5.7, g + 7.1, 0.62, 0.22)
 		for i in 3:
-			_hm_window(mid + s * (7.9 + i * 4.9), g + 0.9, g + 2.5, 1.4, 0.3, HM_DOOR if i == 0 else HM_GLASS)
+			_hm_arched(mid + s * (7.9 + i * 4.9), g + 0.9, g + 2.5, 1.4, 0.3, HM_DOOR if i == 0 else HM_GLASS)
 		_kbox(mid + s * (mid - 0.75) - 0.8, mid + s * (mid - 0.75) + 0.8, 0.0, 0.3, g - 0.5, g + 9.0, HM_PIER)
 		for p: float in [0.75, 5.4]:
 			var u := mid + s * (mid - p)
@@ -273,7 +270,7 @@ func _hm_short_side(from: Vector2, to: Vector2, out: Vector2, hv: float) -> void
 			_kbox(u - 0.65, u + 0.65, -0.9, 0.52, g + 11.0, g + 11.25, HM_STONE)
 	_kbox(mid - 5.0, mid + 5.0, 0.0, 0.5, g - 0.5, g + 9.0, HM_PIER)
 	kit_face(0.5)
-	_hm_window(mid, g + 5.0, g + 5.3, 3.2, 0.55)
+	_hm_arched(mid, g + 5.0, g + 5.3, 3.2, 0.55)
 	_kquad(mid - 2.6, mid + 2.6, g, g + 4.0, 0.58, HM_DOOR)
 	_hm_crest(mid, g + 9.9, 4.2, 2.6)
 	kit_face(0.0)
@@ -321,7 +318,7 @@ func _hm_gable_wall(origin: Vector2, from: Vector2, to: Vector2, out: Vector2, h
 		_kbox(tu - 1.3, tu + 1.3, 0.05, 0.35, g + 16.7, g + 17.3, HM_PIER)
 		_kbox(tu - 1.3, tu + 1.3, -3.75, -3.45, g + 16.7, g + 17.3, HM_PIER)
 		kit_face(0.45)
-		_hm_window(tu, g + 11.5, g + 13.0, 0.75, 0.3)
+		_hm_arched(tu, g + 11.5, g + 13.0, 0.75, 0.3)
 		for i in 4:
 			_kquad(tu - 1.5 + i * 0.86, tu - 1.08 + i * 0.86, g + 14.5, g + 15.9, 0.5, HM_BAND)
 		kit_face(0.0)
@@ -344,7 +341,7 @@ func _hm_gallery(from: Vector2, to: Vector2, out: Vector2, hv: float) -> void:
 	var mid := hv * 0.5
 	for s: float in [-1.0, 1.0]:
 		for i in 5:
-			_hm_window(mid + s * (5.6 + i * 3.6), g + 0.6, g + 2.4, 1.05, 0.3)
+			_hm_arched(mid + s * (5.6 + i * 3.6), g + 0.6, g + 2.4, 1.05, 0.3)
 	_kquad(mid - 2.8, mid + 2.8, g, g + 3.6, 0.08, HM_DOOR)
 	_kbox(-0.45, w + 0.45, -HM_END + 0.2, 1.4, g + 4.4, g + 11.0, HM_RED)
 	_kquad(0.1, w - 0.1, g + 5.0, g + 10.1, 1.44, HM_GLASS, M_GLASS)

@@ -1795,13 +1795,14 @@ func kit_window(u: float, y: float, h: float, style: Win, trim: Color, glass := 
 
 
 ## A round-headed window anywhere on a wall (plan point `at` its foot's middle, the wall running
-## `along`, facing `out`): a surround in `trim` 0.22 m wider round the arch, 0.2 m under the sill,
-## and the glass from `y0` to the spring and round the half disc, lit by chance at night.
+## `along`, facing `out`): a surround in `trim` `band` m wider round the arch, 0.2 m under the sill,
+## and the glass from `y0` to the spring and round the half disc, lit by chance at night; a `mode`
+## (M_GLASS for a hall's big windows) replaces the chance.
 func kit_round_window(at: Vector2, along: Vector2, out: Vector2, y0: float, spring: float, hw: float, trim: Color,
-		glass := PAL_GLASS_DARK) -> void:
+		glass := PAL_GLASS_DARK, band := 0.22, mode := -1.0) -> void:
 	var l := _local(at)
-	_arch_panel(at, along, out, hw + 0.22, y0 - 0.2, spring, trim, 0.03, M_STONE)
-	_arch_panel(at, along, out, hw, y0, spring, glass, 0.09, _lit(l.x + l.y, y0))
+	_arch_panel(at, along, out, hw + band, y0 - 0.2, spring, trim, 0.03, M_STONE)
+	_arch_panel(at, along, out, hw, y0, spring, glass, 0.09, mode if mode >= 0.0 else _lit(l.x + l.y, y0))
 
 
 ## A window in every bay (bay centres evenly between u0 and u1) on every sill height in `sills`
