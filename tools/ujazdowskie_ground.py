@@ -61,8 +61,10 @@ def apply(out):
         a["tone"] = GRASS
     surfaces = out.setdefault("surfaces", [])
     symbols = out.setdefault("symbols", [])
+    # Back where it was (the end on a first run): a later pass's surfaces may stand after it by now.
+    at = next((i for i, s in enumerate(surfaces) if s.get(TAG)), len(surfaces))
     surfaces[:] = [s for s in surfaces if not s.get(TAG)]
-    surfaces.append({"k": "setts", "p": [v for pt in DRIVE for v in pt], "tone": SETTS, TAG: 1})
+    surfaces.insert(at, {"k": "setts", "p": [v for pt in DRIVE for v in pt], "tone": SETTS, TAG: 1})
     symbols[:] = [m for m in symbols if not m.get(TAG)]
     # Before powisle_ground's bikes, which that pass puts back at the end of the list on every run.
     at = next((i for i, m in enumerate(symbols) if m.get("pw")), len(symbols))
