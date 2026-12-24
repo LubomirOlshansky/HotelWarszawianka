@@ -64,8 +64,9 @@ QUICK_TOOLS = ["tools/%s" % name for name in [
     "add_sfx.py", "area_pass.py", "autopilot/*", "beta_shots.py", "block_eaves.py", "chain_stores.py",
     "chair3d/*", "chair_art_sheets.py", "check_alignment.py", "check_codex_review.py", "check_facade_kit.py",
     "check_fixed_fps.py", "check_monuments.py", "check_phone_bench.py", "check_ui_kit.py",
-    "ci_health.py", "city_inventory.py", "dead_code.py", "dead_code_keep.txt", "clip.sh", "closeups.sh", "codex_auth.py", "codex_review.py",
-    "codex_run.py", "decks_art_sheets.py", "device_run.sh", "facade_budget.py", "fixtures/chair3d/*",
+    "ci_health.py", "city_inventory.py", "clip.sh", "closeups.sh", "codex_auth.py", "codex_review.py",
+    "codex_run.py", "dawn_art_sheets.py", "dead_code.py", "dead_code_keep.txt", "device_run.sh",
+    "facade_budget.py", "fixtures/chair3d/*",
     "front_chain_cards.py", "front_needs.py", "front_set.py", "front_slots.py", "house_zones.py",
     "make_*.py", "model_tracker.py", "night_readability.py", "overlay_landmarks.py", "phone_bench.json",
     "phones_status.sh", "place_exposure.py", "prepush.py", "promo_shot.py", "race_ai.sh", "race_bench.sh", "race_cuts.py",
@@ -79,12 +80,12 @@ CONTENT_DATA = [
     "shisha", "syrenki", "taxi_stories", "then_cards",
     # 2026-12-22: read by gameplay and interface scripts only; the selftest holds them against the
     # bake's own input list (bake_city.gd CITY_INPUTS).
-    "chair3d_garage", "chair3d_lines", "chair3d_ui", "chair_art", "decks_art", "feedback", "lang_uk",
+    "chair3d_garage", "chair3d_lines", "chair3d_ui", "chair_art", "dawn_art", "feedback", "lang_uk",
     "napkin", "site_retired", "tips",
 ]
 # Rules and numbers of the gameplay: the same size of run as the script that reads them.
 CODE_DATA = [
-    "chair_race", "decks", "decks_tracks", "drift_tracks", "kebab_stand", "kebab_stands", "pacing",
+    "chair_race", "dawn", "drift_tracks", "kebab_stand", "kebab_stands", "pacing",
     "padel3d_motion", "story_arc", "tapczan", "turn_gaps",
 ]
 CONTENT = ["game/dialogue/*", "game/audio/*", "game/art/*", "game/icon.png"] + [
@@ -474,7 +475,7 @@ NIGHTLY_SHARDS = 4
 NIGHTLY_DEFAULT_MINUTES = 15
 # Measured on the first nightly (PR #1246's proof run, 2026-11-30, ubuntu-latest, one step's row time).
 NIGHTLY_MINUTES: dict[str, float] = {
-    "beach": 9, "calls-soak": 12, "classic": 5, "coffee": 8, "crawl-run": 7, "decks-run": 6, "first10-run": 13,
+    "beach": 9, "calls-soak": 12, "classic": 5, "coffee": 8, "crawl-run": 7, "dawn-run": 6, "first10-run": 13,
     "heli": 9, "kebab": 7, "lanedrive-grounded": 6, "life-soak": 7, "padel3dbalancefull": 27, "police-runs": 8, "police-soak": 10,
     "race": 9, "rain": 5, "ride": 8, "ride-police": 1, "sectororder": 17, "shisha-run": 14, "splash": 9,
     "tajny-run": 7, "tapczan-run": 6, "tour-run": 8, "trzy-mosty": 7,

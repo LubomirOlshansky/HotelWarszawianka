@@ -5142,7 +5142,7 @@ func _settings_state() -> Dictionary:
 			"pads": settings.pads if hud == null else (0 if hud.arrows_layout else 1),
 			"left_handed": int(settings.left_handed), "auto_pour": int(settings.auto_pour), "arrow": settings.arrow, "nav_hints": settings.nav_hints, "lang": Lang.CODES.find(Lang.code), "stats": int(settings.stats),
 			"where": _feedback_where(), "snow_road": 1 if weather.snow > 0.0 else 0,
-			"chairs_3d": int(settings.chairs_3d), "previous": wallet != null and wallet.previous_ready(),
+			"chairs_3d": int(settings.chairs_3d), "race_spots": int(settings.race_spots), "previous": wallet != null and wallet.previous_ready(),
 			"feel_locked": activities != null and activities.busy()}.merged(FeelTune.state(car))
 
 
@@ -5275,8 +5275,8 @@ func _on_setting(key: String, value: Variant, batch := false) -> void:
 			return
 		"drift", "chairs", "closed_race":
 			return  # DEV → BOKIEM / KRZESŁA / TOR: drift_stadium.gd's, chair_race.gd's and closed_race.gd's own (`_ask_in`), nothing to save
-		"chairs_3d":
-			settings.chairs_3d = int(value) == 1  # Circle Back's floor 38 (chair_race.gd makes its view when on)
+		"chairs_3d", "race_spots":
+			settings.set(key, int(value) == 1)  # Circle Back's floor 38 (chair_race.gd makes its view when on); closed_race.gd's starts
 		"new_game", "previous_game":
 			_on_new_game.call_deferred(key == "previous_game")  # G14: NOWA GRA in the settings (confirmed by two taps)
 			return

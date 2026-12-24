@@ -213,14 +213,11 @@
 # the call's hours, the clock and the pay, and (since it is an activity of the kit, 2026-11-12) a
 # whole crawl played against the shared stand-ins. `crawl-run` (full set only) plays the Klasyczna
 # in the whole game with the autopilot: the pickup, three bars, the pay.
-# Za deckami, stage A (2026-11-26): `decks` runs game/tools/check_decks.gd: Smoła's DJ game's rules
-# (decks_sim.gd) and its tracks: the four OGGs 64 beats at 132 BPM, their lane pictures, the tuning
-# numbers (data/decks.json), determinism, the perfect, mid, poor and no-input bots against the design's
-# targets (30 seeds each), the forced per-beat rules, the early return and the ✕; no map (CI too).
-# Stage B (2026-11-26) adds the club with stand-ins (the invite, the tile, a set paid once a visit, the
-# saved best and sets, the city's 3D off and on, the mood after), the words, the flags, the view's
-# touch zones at two screens and its rect budget, and a whole self-played set. `decks-run` (full set
-# only) plays a set in the whole game: --decks --decks-bot=perfect, its `decks: over: PIEC` line.
+# Do świtu (2026-12-24): `dawn` runs game/tools/check_dawn.gd: the vampire game in Smoła (docs/design/
+# smola-dawn.md): its bars against the track, four bots, the rules one by one, the words, the flags, the
+# touch halves, a whole night drawn inside its draw budget, and the club round it (it starts by itself, pays
+# once a visit, the room comes back); no map (CI too). `dawn-run` (full set only) plays a night in the
+# whole game: --dawn --dawn-bot=perfect, its `dawn: paid 120` line.
 # THE TAPCZAN phase 2 (2026-11-24): `tapczan` runs game/tools/check_tapczan.gd: data/tapczan.json's
 # words (pairs, no brand), the beer pong rules (racks, aim, bounce, rim, balls back, re-rack, drinks
 # and sway, Pani Gienia's late skill) and 300 seeded games, the tipsy fade and pull, the room's mesh,
@@ -2278,8 +2275,8 @@ for s in $want; do
 		chair3dpackv2) check chair3dpackv2 '^chair3d pack:' --quit-after 30000 --script res://tools/check_chair3d_pack.gd -- --nosave --rules=v2 --level=all ;;
 		drift) check drift '^check_drift:' --script res://tools/check_drift.gd ;;
 		drift-event) check drift-event '^check_drift_event:' --fixed-fps 60 --script res://tools/check_drift_event.gd ;;
-		# Za deckami, stage A: the DJ game's rules, tracks and tuning; four bots against the design's targets.
-		decks) check decks '^check_decks:' --script res://tools/check_decks.gd ;;
+		# Do świtu: the vampire game in Smoła, its track, look and words, and the club round it.
+		dawn) check dawn '^check_dawn:' --script res://tools/check_dawn.gd ;;
 		# Dead electric cars: the TESŁO, the lines, the sling, the chargers on the real graph.
 		# The shared rope under the helicopter, and the flying cow that hangs on it.
 		sling) check sling '^check_sling:' --script res://tools/check_sling.gd ;;
@@ -2519,7 +2516,7 @@ for s in $want; do
 		chairs-door) skip_prebuilt "run: chairs-door" || game chairs-door 12000 '^chairs: pay: ' --chairs=door:bot --chairs-log --prebuilt ;;
 		drift-run) game drift 4500 '^drift: run over' --drift=osemka:bot ;;
 		drift-quest) skip_prebuilt "run: drift-quest" || game drift-quest 30000 '^drift: quest over: won' --drift=quest:bot --prebuilt ;;
-		decks-run) game decks 12000 '^decks: over: PIEC' --decks --decks-bot=perfect --decks-log ;;
+		dawn-run) game dawn 12000 '^dawn: paid 120' --dawn --dawn-bot=perfect --dawn-log ;;
 		shisha-run) STRICT_OUTCOME=1 game shisha 30000 '^shisha: done: smoke' --shisha-call --shisha-log --autopilot ;;
 		# Loop 2d-1 x 3g-1: a pull-over 25 s into that ride takes exactly one star (police.gd calls
 		# rides.on_pulled_over() when the conversation ends), on the prebuilt city.
