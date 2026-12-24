@@ -7,6 +7,10 @@ description: The one pixel-art style of Around Warsaw, and how to make things in
 
 F, 2026-12-23: quests get short pixel scenes; they must look good, not crooked, and the place must be recognisable.
 
+**Tone first.** What happens in a scene, and how people behave in it, follows "The tone of our stories" in the core design document:
+https://claude.ai/artifact/KyiGE7BN8eZNBhmxe5g2G3. Read it before the story; the rules live there and are not repeated here. F turned down the first Smolna door
+(2026-12-24) as a cardboard thing for children: laughing grannies, punks, a bouncer pulling faces, garlic jokes. The second one is the example to follow.
+
 ## One style (scenes, mini-games, characters)
 
 F, 2026-12-24: all the pixel animation in one style. These eight rules hold for everything drawn in pixels; a picture that needs to break one
@@ -23,8 +27,8 @@ changes the rule here first.
 5. **One light.** At most one warm and one cold light in a picture, from the same sides in the whole shot.
 6. **12 pictures a second**, sprites too. Every action has a wind-up, the hit and a follow-through; the hit gets flat speed lines, sparks or dust in 2-3 colours.
    A run is 8 pictures: the body 1-2 points lower on each footfall, arms opposite the legs, head and shoulders one picture later.
-7. **Big simple faces**: hair, skin, one mark that names the person. The head is a quarter to a third of the height up to 40 points, about a fifth on
-   taller figures. No lone pixels but an eye, a glint, a spark.
+7. **Real people.** In drawn scenes true proportions, about seven heads tall, ordinary clothes, calm faces; a feeling is a blink, a look aside, a pause. In a game,
+   where a figure has to be read at 30 points, the head may be a quarter of the height. Hair, skin, one mark that names the person. No lone pixels but an eye, a glint, a spark.
 8. **The place in 3-5 shapes** that name it, darker or flatter than the actors.
 
 **Look A** (F picked it on 2026-12-24, "but real places must be the reference"): places, faces and pose sheets are drawn by Codex, put on our grid by a script,
@@ -53,7 +57,7 @@ What makes the goal film work:
 
 ## 1. The story, before any picture
 
-- One joke per quest, told in 5-12 s: the problem before the mission, the punchline after it. Someone wants something, and
+- One strange thing per scene, told in 5-12 s with a straight face: the problem before the mission, the punchline after it. Someone wants something, and
   the player's job is why it happens. "What is this scene for?" was F's first question about a draft without words.
 - City lore, not a type. A milk inspector was "too generic"; a rapper from Praga filming a cow on a roof was "so cringe I like it".
 - The picture tells it. Words only where it can't: one short line per beat (under 40 letters), who says it in colour, or an icon in a bubble.
@@ -77,7 +81,9 @@ The pattern is `tools/pixel_scenes/smola.py` with its sheets in `art/smola/`; `d
    "no people, no cars, no letters, no digits". Something that opens: a second call that edits only that part; take just its rectangle, so the rest stays the same pixel
    for pixel. Signs and digits are drawn in code. Draw it wider than one picture (288 points), then two shots can frame it differently.
 3. **People.** Pose sheets: "equal cells, the SAME man in every cell, feet on one line, background flat pure magenta #FF00FF", 6 to 10 poses. A face: a bust of about 90
-   points, 6 moods in 3 x 2 cells. Always attach the first sheet of that person to the next one, or the face changes. Ask for extremes: anger that is too much reads right.
+   points, 6 moods in 3 x 2 cells. Always attach the first sheet of that person to the next one, or the face changes. The words that gave real people:
+   "real, ordinary people in Warsaw, true adult proportions, about seven heads tall, sober documentary mood, calm neutral faces. NOT cartoon: no big heads, no big
+   noses, no exaggerated muscles, no grimaces". Say that the first attached picture gives only the pixel size, the light and the palette, or its faces come along.
 4. **On the grid.** `snap.py RAW.png art/QUEST/NAME.png --scale=PX --cells=4x2` (`--scale` = the height of a figure in the raw picture / the points you want: people 36-40, a giant
    56, a face 90; `--cut` for busts; `--night` for a night street). View it at 8x: count the poses, a sheet can come with one too many or repeat itself.
 5. **The movement is code**: swap poses on the beat, lift the body a point, fly, shake, open. An action needs the wind-up pose, the hit pose and what follows. Don't slide parts
@@ -121,6 +127,7 @@ godot --headless --path game --script $PWD/$P/pack.gd -- --nosave --in=$W/pack/N
 - Then a row in `game/data/pixel_scenes.json` (when each line starts; `side` moves the words off what lies in the middle), the words in `dialogue.json` group `pixel_scenes` (a new speaker
   also needs `who_NAME` there and a colour in `pixel_scene.gd` TINTS), and `play_scenes(["NAME"], then)` in the activity.
 - Call it only when nobody is steering: after a call is taken, after the pay. The game stands still under it and `then` always comes.
+- The scene goes beside the HUD (`activity.gd` `_raise` does it). Under an activity that lives in the city's viewport it is drawn where nobody sees it: a grey screen.
 
 ## 5. Someone who talks and asks (pixel_talk.gd)
 

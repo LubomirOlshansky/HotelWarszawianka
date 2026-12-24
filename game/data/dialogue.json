@@ -6606,24 +6606,24 @@
       }
     ],
     [
-      "Bramkarz na głodzie to nie bramkarz. To pogoda.",
-      "A hungry bouncer isn't a bouncer. He's weather.",
+      "Kółko wokół palmy i wracamy. On nie pamięta twarzy.",
+      "Once round the Palm and back. He never remembers a face.",
       {
-        "only": "kebab"
+        "only": "lap"
       }
     ],
     [
-      "Bez czosnku. Powtórz. Bez. Czosnku.",
-      "No garlic. Say it back. No. Garlic.",
+      "Mój kuzyn wszedł za piątym kółkiem. Wtedy grali już tylko ambient.",
+      "My cousin got in on his fifth lap. By then they were only playing ambient.",
       {
-        "only": "kebab"
+        "only": "lap"
       }
     ],
     [
-      "Ciekawe, czemu on tak nie lubi czosnku.",
-      "Funny how much he hates garlic.",
+      "Teraz nic nie mów. W Berlinie działa. Podobno.",
+      "Say nothing this time. It works in Berlin. Apparently.",
       {
-        "only": "kebab"
+        "only": "back"
       }
     ],
     [
@@ -10057,19 +10057,14 @@
     ["Tor nie pasuje do tej mapy", "The course doesn't fit this map", {"only": "no_course"}]
   ],
   "smola_door": [
-    ["Źle. Ale głodny jestem. Kebab. Bez czosnku.", "Wrong. But I'm hungry. A kebab. No garlic.", {"only": "hungry"}],
-    ["Już lecę", "On my way", {"only": "hungry_ok"}],
-    ["Hm. Trzy na trzy. Wchodzicie.", "Hm. Three out of three. You're in.", {"only": "passed"}],
+    ["Nie dzisiaj.", "Not tonight.", {"only": "refused"}],
+    ["Rozumiem", "Fair enough", {"only": "refused_ok"}],
+    ["Trzy na trzy. Zapraszam.", "Three out of three. Come in.", {"only": "passed"}],
     ["Wchodzimy", "Let's go in", {"only": "passed_ok"}],
-    ["Wróć na bramkę, kiedy chcesz", "Come back to the door whenever you like", {"only": "come_back"}],
-    ["BRAMKARZ · kebab", "BOUNCER · kebab", {"only": "status"}],
-    ["Kup mu kebab. Bez czosnku!", "Get him a kebab. No garlic!", {"only": "buy"}],
-    ["Zawieź kebab na bramkę", "Take the kebab to the door", {"only": "bring"}],
-    ["KEBAB DLA BRAMKARZA", "A KEBAB FOR THE BOUNCER", {"only": "order"}],
-    ["„Dla tego ze Smoły? Na koszt firmy. Jaki sos, szefie?”", "\"For the guy at Smoła? On the house. Which sauce, boss?\"", {"only": "which_sauce"}],
-    ["CZOSNKOWY", "GARLIC", {"only": "sauce_garlic"}],
-    ["OSTRY, BEZ CZOSNKU", "HOT, NO GARLIC", {"only": "sauce_right"}],
-    ["PODWÓJNY CZOSNEK", "DOUBLE GARLIC", {"only": "sauce_double"}],
+    ["Odjedź kawałek i wróć, kiedy chcesz", "Drive off and come back when you like", {"only": "come_back"}],
+    ["SMOŁA · runda 2", "SMOŁA · round 2", {"only": "status"}],
+    ["Objedź palmę i wróć", "Drive round the Palm and come back", {"only": "lap"}],
+    ["Wracaj na bramkę", "Back to the door", {"only": "back"}],
     ["Mati dorzuca za kurs %d zł. +%d szacunku.", "Mati chips in %d zł for the ride. +%d respect.", {"only": "paid"}],
     ["Bilet: %d zł.", "Ticket: %d zł.", {"only": "ticket"}]
   ],
@@ -10088,17 +10083,18 @@
     ["Bramkarz", "Bouncer", {"only": "who_bouncer"}],
     ["Mati", "Mati", {"only": "who_mati"}],
     ["Pan Kołek", "Mr Kołek", {"only": "who_kolek"}],
+    ["Turysta", "Tourist", {"only": "who_tourist"}],
     ["Mów mało. Patrz w dal.", "Say little. Stare into the distance.", {"only": "smola_queue"}],
+    ["Hi! Table for four?", "Hi! Table for four?", {"only": "smola_table"}],
     ["Nie dzisiaj.", "Not tonight.", {"only": "smola_no"}],
-    ["Pani Jadziu, zapraszam.", "Mrs Jadzia, do come in.", {"only": "smola_granny"}],
-    ["Bez czosnku… Wchodźcie, kochani.", "No garlic… In you go, my dears.", {"only": "smola_love"}],
-    ["Czy to… czosnek?!", "Is that… garlic?!", {"only": "smola_garlic"}],
-    ["Kolejki nie ma. Wchodzimy!", "No more queue. In we go!", {"only": "smola_free"}],
+    ["Pierwszy raz tutaj?", "First time here?", {"only": "smola_first"}],
+    ["Pierwszy.", "First time.", {"only": "smola_first_yes"}],
+    ["Zapraszam.", "Come in.", {"only": "smola_go"}],
     ["Jedna fotka dla mamy.", "One photo for my mum.", {"only": "smola_photo"}],
     ["Zdjęcia zostają w głowie.", "The photos stay in your head.", {"only": "smola_head"}],
     ["Potrzymaj. I uważaj na zęby.", "Hold this. And mind the teeth.", {"only": "smola_coat"}],
     ["Teraz wspólna fotka!", "Now one all together!", {"only": "smola_together"}],
-    ["Ej… a gdzie bramkarz?", "Hey… where's the bouncer?", {"only": "smola_where"}],
-    ["Ładnie wyszedłem?", "Do I look good in it?", {"only": "smola_pretty"}]
+    ["Ej, nie ma pana na zdjęciu.", "Hey, you're not in the photo.", {"only": "smola_where"}],
+    ["Nie wychodzę na zdjęciach.", "I never come out in photos.", {"only": "smola_never"}]
   ]
 }

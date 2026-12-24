@@ -22,7 +22,8 @@ const GRACE := 0.6
 const CROP := 0.12
 const BARS := Color("#1b1822")
 const TINTS := {"vika": Color("#ff8fc0"), "pyza": Color("#ffc72e"), "mucka": Color("#ee9a94"),
-		"bouncer": Color("#ff6a6a"), "mati": Color("#c58cff"), "kolek": Color("#7ad7ff")}
+		"bouncer": Color("#ff6a6a"), "mati": Color("#c58cff"), "kolek": Color("#7ad7ff"),
+		"tourist": Color("#ffd9a0")}
 
 var dialogue: Node
 ## The scene on the screen, its frame, and seconds since it began.

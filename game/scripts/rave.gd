@@ -26,8 +26,8 @@ extends "res://scripts/activity.gd"
 ## **Smoła's door in pixels** (F 2026-12-24: "a pixel bouncer at the entrance, a cool one", "and the game starts by
 ## itself after a scene, and you can leave it"). Smoła only (`_in_pixels`; the autopilot and the checks without a screen
 ## keep the cards): the film `smola_door`, then the bouncer's face asks (pixel_talk.gd). All three right: in, gold. A wrong
-## answer makes him hungry, never angry for good: a kebab without garlic from the nearest open stand (stages KEBAB, BACK;
-## the sauce is a card, garlic has its own film). Then paid, `smola_in`, and the club's game begins with no card between;
+## answer gets "Nie dzisiaj." and Mati's advice, once round the Palm on Rondo de Gaulle'a and back (stages LAP, BACK): the
+## bouncer asks whether it is your first time here (`smola_again`) and lets you in. Then paid, `smola_in`, and the club's game begins with no card between;
 ## when the player leaves it (`club_left`, main.gd) comes `smola_out` and the result card with the next chapter's line.
 ##
 ## **Two questlines** (story_quests.gd, F 2026-11-09): "Sekretny rave" starts in person at Mati's
@@ -116,8 +116,6 @@ const QUESTIONS := [
 const DOOR_PASS := 3
 ## The words of Smoła's pixel door beside the questions: dialogue.json group `smola_door`, one line a tag.
 const DOOR_WORDS := "smola_door"
-## The stand's sauces, as tags of those words, as they stand on the card.
-const SAUCES: Array[String] = ["sauce_garlic", "sauce_right", "sauce_double"]
 ## A strict door turns the player away at the first wrong answer. Off for now (F, 2026-11-10: "with
 ## each answer you can go in"): the three questions stay as the joke, any answer gets you in.
 const DOOR_STRICT := false
@@ -152,8 +150,9 @@ const MEET_FROM := 350.0
 const MEET_TO := 650.0
 ## Stopping: within these metres of the ring, under STOP_KMH, for HOLD s.
 const PICK_R := 7.0
-## The bouncer's kebab comes from the nearest open stand within these metres of Smoła; with none he lets you in as it is.
-const STAND_R := 900.0
+## The Palm on Rondo de Gaulle'a, and how near the car has to pass (no stop: the whole roundabout counts).
+const PALM_LL := [52.23186, 21.02086]
+const PALM_R := 45.0
 ## Who stopped at the door and walked away has to leave the ring this far before it asks again (m).
 const AWAY_R := 20.0
 const MEET_R := 9.0
@@ -197,7 +196,7 @@ const FLOOR_R := 9.0
 const TICK := 0.25
 
 ## The run's own stages (the kit's phases come first: idle, the call, the offer, the run).
-enum Stage { NONE, PICKUP, MEET, DRIVE, DOOR, RESULT, KEBAB, BACK }
+enum Stage { NONE, PICKUP, MEET, DRIVE, DOOR, RESULT, LAP, BACK }
 
 var graph: LaneGraph
 var radio: Node
@@ -257,11 +256,8 @@ var quiz_right := 0
 var rejected := 0
 var raves := 0
 var last_pay := {}
-## The kebab stands (jobs.gd `stand_points`, `stand_open`, `stand_ring`).
-var stands: Node
-## The bouncer's kebab: fetched, and with garlic in it.
-var kebab := false
-var garlic := false
+## The lane by the Palm (`kerb_near`), where the lap after a wrong answer turns back; {} where the map has none.
+var palm := {}
 ## The bouncer's face while he talks (pixel_talk.gd).
 var talk: PixelTalk
 ## The door's film was seen this night; the player turned round at the door; the club's game is on now, or was.
@@ -332,7 +328,6 @@ func install(ctx: GameCtx) -> bool:
 	graph = ctx.graph as LaneGraph
 	radio = ctx.radio
 	city_sounds = ctx.city_sounds
-	stands = ctx.jobs
 	origin = ctx.data.get("origin", [52.234, 21.024])
 	log_on = ctx.flags.rave_log
 	auto = ctx.flags._rave_auto
@@ -379,6 +374,7 @@ func setup(world: Node3D, seed_value := -1) -> void:
 		home = kerb_near(graph, Notebook.project(origin, float(HOME_LL[0]), float(HOME_LL[1])), 120.0)
 		if not smola.is_empty():
 			smola_home = kerb_near(graph, Notebook.project(origin, float(SMOLA_START_LL[0]), float(SMOLA_START_LL[1])), 120.0)
+			palm = kerb_near(graph, Notebook.project(origin, float(PALM_LL[0]), float(PALM_LL[1])), PALM_R)
 		_log("home %s, smola %s, smola start %s, %d spots" % [not home.is_empty(), not smola.is_empty(), not smola_home.is_empty(), spots.size()])
 	var nights := night_spots()
 	if not nights.is_empty():
@@ -819,23 +815,25 @@ func _run_tick(_dt: float) -> void:
 			_talk(_due, "go" if kind == "rave" else "go_smola")
 			var dest := _dest()
 			var what := "sekretny rave" if kind == "rave" else "selekcja"
-			_status("%s · %s" % [String(dest["name"]).to_upper(), what], "Zatrzymaj się przy bramce", "Stop at the door", _at, dest["door"]["at"], target_colour())
+			var ask := _words("come_back") if _turned else ["Zatrzymaj się przy bramce", "Stop at the door"]
+			_status("%s · %s" % [String(dest["name"]).to_upper(), what], ask[0], ask[1], _at, dest["door"]["at"], target_colour())
 			var door: Vector3 = dest["door"]["at"]
 			if _turned:
 				_turned = Vector2(_at.x, _at.z).distance_to(Vector2(door.x, door.z)) < AWAY_R
 			elif _arrived(_due, _at, _kmh, door, DOOR_R):
 				_door()
-		Stage.KEBAB:
-			_talk(_due, "kebab")
-			var buy := _words("buy")
-			_status(_title(), buy[0], buy[1], _at, _target, target_colour())
-			if _arrived(_due, _at, _kmh, _target, PICK_R):
-				_order()
+		Stage.LAP:
+			_talk(_due, "lap")
+			var lap := _words("lap")
+			_status(_title(), lap[0], lap[1], _at, _target, target_colour())
+			if Vector2(_at.x, _at.z).distance_to(Vector2(_target.x, _target.z)) < PALM_R:
+				_round()
 		Stage.BACK:
-			var bring := _words("bring")
+			_talk(_due, "back")
+			var bring := _words("back")
 			_status(_title(), bring[0], bring[1], _at, _dest()["door"]["at"], target_colour())
 			if _arrived(_due, _at, _kmh, _dest()["door"]["at"], DOOR_R):
-				_fed()
+				_again()
 
 
 func _free() -> bool:
@@ -1379,71 +1377,48 @@ func _face_answer(i: int) -> void:
 	if quiz_i < quiz.size():
 		_face_ask()
 		return
-	var last := "passed" if quiz_right >= quiz.size() else "hungry"
+	var last := "passed" if quiz_right >= quiz.size() else "refused"
 	talk.ask("bouncer", _words(last), [_words(last + "_ok")])
 
 
-## The face is gone: back to the car, for a kebab, or in.
+## The face is gone: back to the car, off round the Palm, or in.
 func _face_gone() -> void:
 	talk = null
 	if _turned:
 		_show_door()
-		var w := _words("come_back")
-		hud.toast(w[0], w[1])
 	elif quiz_right >= quiz.size() or not _errand():
 		_let_in()
 
 
-## The nearest open kebab stand to the door. False when there is none within STAND_R.
+## Off round the Palm. False when the map has no lane there.
 func _errand() -> bool:
-	if stands == null or not stands.has_method("stand_points"):
+	if palm.is_empty():
 		return false
-	var door: Vector3 = _dest()["door"]["at"]
-	var best := Vector3.INF
-	var points: PackedVector2Array = stands.stand_points()
-	var least := STAND_R
-	for i in points.size():
-		var d := points[i].distance_to(Vector2(door.x, door.z))
-		if d < least and stands.stand_open(i) and (stands.stand_ring(i) as Vector3).is_finite():
-			least = d
-			best = stands.stand_ring(i)
-	if not best.is_finite():
-		return false
-	stage = Stage.KEBAB
+	stage = Stage.LAP
 	_hold_t = 0.0
-	_talk_t = 3.0
+	_talk_t = 1.0
 	_beacon.recolour(target_colour())
-	set_target(Vector2(best.x, best.z), false, best, PICK_R)
-	_log("the bouncer is hungry: a stand %.0f m from the door" % least)
+	var at: Vector3 = palm["at"]
+	set_target(Vector2(at.x, at.z), false, at, PICK_R)
+	_log("refused: once round the Palm")
 	return true
 
 
-## At the stand: which sauce.
-func _order() -> void:
-	clear_target()
-	hide_status()
-	var sauces := PackedStringArray()
-	for tag_of in SAUCES:
-		sauces.append("%s|%s" % _words(tag_of))
-	show_card(_words("order"), _words("which_sauce"), sauces, DOOR_LIFE, true, Color.TRANSPARENT, true)
-
-
-## The kebab is in the car: back to the door with it.
-func _packed(with_garlic: bool) -> void:
-	kebab = true
-	garlic = with_garlic
+## Round it, without stopping: back to the door.
+func _round() -> void:
 	_show_door()
 	stage = Stage.BACK
+	_talk_t = 2.0
 	hud.cue("checkpoint")
-	_log("the kebab: %s" % ("garlic" if garlic else "no garlic"))
+	_log("round the Palm")
 
 
-## He bites into it. Either way the door is free after that.
-func _fed() -> void:
+## At the door again. He never remembers a face, or says so.
+func _again() -> void:
 	stage = Stage.DOOR
 	clear_target()
 	hide_status()
-	var film: Array[String] = ["smola_garlic" if garlic else "smola_kebab"]
+	var film: Array[String] = ["smola_again"]
 	play_scenes(film, _let_in)
 
 
@@ -1591,8 +1566,6 @@ func _card_pressed(i: int) -> void:
 	match stage:
 		Stage.DOOR:
 			_answer(i)
-		Stage.KEBAB:
-			_packed(SAUCES[i] != "sauce_right")
 		Stage.RESULT:
 			var go_in := i == 0 and not _been_in and String(last_pay.get("result", "")) != "out" and enter_club.is_valid()
 			var t := ["SMOŁA", "SMOŁA"] if kind == "smola" else ["SEKRETNY RAVE", "SECRET RAVE"]
@@ -1614,8 +1587,6 @@ func _card_expired() -> void:
 			# No answer for DOOR_LIFE s (or a card that never got a place): the bouncer gives up on you.
 			_log("door: no answer in %.0f s" % DOOR_LIFE)
 			_enter("out")
-		Stage.KEBAB:
-			_packed(false)
 		Stage.RESULT:
 			finish()
 
@@ -1624,7 +1595,7 @@ func _card_expired() -> void:
 
 ## The ✕ gives up only on the way: at the door and on the result card the night plays out.
 func _can_abort() -> bool:
-	return stage in [Stage.PICKUP, Stage.MEET, Stage.DRIVE, Stage.KEBAB, Stage.BACK]
+	return stage in [Stage.PICKUP, Stage.MEET, Stage.DRIVE, Stage.LAP, Stage.BACK]
 
 
 ## Dropped on the way (the ✕, the clock): the toast says Mati takes the night bus, and nothing of
@@ -1661,8 +1632,6 @@ func _ended() -> void:
 	quest_spot = -1
 	kind = ""
 	quiz = []
-	kebab = false
-	garlic = false
 	talk = null
 	_door_seen = false
 	_turned = false

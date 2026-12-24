@@ -21,6 +21,8 @@ def main() -> None:
     out.mkdir(parents=True, exist_ok=True)
     f = frames.astype(np.uint32)
     code = (f[..., 0] << 16) | (f[..., 1] << 8) | f[..., 2]
+    for old in out.glob("[0-9][0-9][0-9].webp"):  # a frame that changed last time and not now would come back
+        old.unlink()
     Image.fromarray(frames[0]).save(out / "first.webp", lossless=True, quality=100, method=6)
     at = [[0, 0]]
     for i in range(1, len(code)):
