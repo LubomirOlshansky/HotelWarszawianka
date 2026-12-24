@@ -846,10 +846,14 @@ const SKINS := [
 	{"key": "saski", "osm": "Saski Crescent", "hull": true, "mode": M_GLASS, "wall": "#5f948f", "roof": "#7d8589"},
 	{"key": "senator", "osm": "Senator", "mode": M_SKIN + float(S_PUNCHED) / 16.0, "wall": "#dbd0bc", "roof": "#a3a7a8"},
 	# The office pass from F's photos (2026-11-07, docs/landmarks/specs/offices.md): Brama Zachodnia's apricot
-	# cladding, Proximo I's glass with ochre mullions, Proximo II's dark glass.
+	# cladding.
 	{"key": "brama_zach", "osm": "Brama Zachodnia", "hull": true, "mode": M_SKIN + float(S_PUNCHED) / 16.0, "wall": "#d9a27c", "roof": "#878d8f"},
-	{"key": "proximo1", "osm": "Proximo I", "hull": true, "mode": M_GLASS, "wall": "#667f93", "roof": "#6d7377"},
-	{"key": "proximo2", "osm": "Proximo II", "hull": true, "mode": M_SKIN + float(S_DARK) / 16.0, "wall": "#35495b", "roof": "#596168"},
+	# Both Proximos and Wronia 31 are whole models since 2026-12-24 (landmarks/daszynski.gd).
+	{"key": "proximo1", "osm": "Proximo I", "hull": true, "model": true, "photo_front": "b5886", "mode": M_GLASS, "wall": "#454b50", "roof": "#6d7377"},
+	{"key": "proximo2", "osm": "Proximo II", "hull": true, "model": true, "mode": M_GLASS, "wall": "#454b50", "roof": "#596168"},
+	{"key": "wronia31", "at": [Vector2(-2627.0, 193.0)], "model": true, "mode": M_GLASS, "wall": "#46535e", "roof": "#7a7b62"},
+	# The white homes with balconies behind it (3D Tiles 2026-12-24): off-white plaster, sandy roofs.
+	{"key": "wronia_homes", "at": [Vector2(-2544.0, 153.0)], "hull": true, "mode": M_SKIN + float(S_PUNCHED) / 16.0, "wall": "#e6e5e0", "roof": "#9c9388"},
 	# NBP's regional branch on Plac Powstańców from F's photos (2026-11-16, docs/landmarks/specs/nbp.md):
 	# the whole building is the site's own model (_build_nbp), dark folded panels over a glass ground floor.
 	{"key": "nbp", "osm": "NBP Oddział Okręgowy w Warszawie", "model": true, "mode": M_STONE, "wall": "#4d4446", "roof": "#6f7173"},
@@ -3474,3 +3478,94 @@ func _drape_cap(poly: PackedVector2Array, lift: float, col: Color) -> void:
 ## A point on the terrain `lift` m up.
 func _dv(p: Vector2, lift: float) -> Vector3:
 	return Vector3(p.x, map.terrain_height(p.x, p.y) + lift, p.y)
+
+
+## Oriented rectangle centred at `c` with half-widths `hu` along `u` and `hv` along `v`.
+func _oriented_box(c: Vector2, u: Vector2, v: Vector2, hu: float, hv: float) -> PackedVector2Array:
+	return PackedVector2Array([
+		c - u * hu - v * hv,
+		c + u * hu - v * hv,
+		c + u * hu + v * hv,
+		c - u * hu + v * hv,
+	])
+
+
+## Pale louvre strips round `poly`: one `high` m tall every `step` m from y0 to y1, just proud of the wall.
+func _louvres(poly: PackedVector2Array, y0: float, y1: float, step: float, high: float, col: Color) -> void:
+	var keep := _mode
+	_mode = M_STONE
+	for i in poly.size():
+		var a := poly[i]
+		var b := poly[(i + 1) % poly.size()]
+		var o := _out(poly, a, b)
+		for k in int((y1 - y0) / step):
+			_wall(a + o * 0.08, b + o * 0.08, y0 + step * k, y0 + step * k + high, o, col)
+	_mode = keep
+
+
+const PLANT_STEEL := Color("#b3b8ba")
+const PLANT_PALE := Color("#d2d4d2")
+const PLANT_DARK := Color("#3c4145")
+const PLANT_LOUVRE := Color("#70767a")
+
+## What stands on an office tower's roof (3D Tiles of every tower round Rondo Daszyńskiego and Rondo
+## ONZ, 2026-12-24): chillers with their round fans, ducts, louvred plant houses, crates of small
+## units, all in greys. From the game's camera the roof is the side of a tower one sees most, and a
+## bare lid reads as a toy block. `poly` the roof, `y` its height at a point (Callable: a cut roof
+## slopes), `seed` fixes the layout, `edge` the bare walk kept along the rim (m). Boxes only: no new
+## material, no light, about 30 triangles for every 37 m2 of roof.
+func _roof_plant(poly: PackedVector2Array, y: Callable, seed: int, edge := 2.5) -> void:
+	const CELL := Vector2(7.2, 5.2)
+	var inner := Geometry2D.offset_polygon(poly, -edge)
+	if inner.is_empty():
+		return
+	var ring: PackedVector2Array = inner[0]
+	var e := Vector2.RIGHT
+	var longest := 0.0
+	for i in poly.size():
+		var d := poly[(i + 1) % poly.size()] - poly[i]
+		if d.length() > longest:
+			longest = d.length()
+			e = d.normalized()
+	var n := Vector2(-e.y, e.x)
+	var c := _centre(poly)
+	var lo := Vector2(INF, INF)
+	var hi := Vector2(-INF, -INF)
+	for q in ring:
+		var p := Vector2((q - c).dot(e), (q - c).dot(n))
+		lo = lo.min(p)
+		hi = hi.max(p)
+	var fits := func(u: float, v: float, hu: float, hv: float) -> bool:
+		for s: Vector2 in [Vector2(-1, -1), Vector2(1, -1), Vector2(1, 1), Vector2(-1, 1)]:
+			if not Geometry2D.is_point_in_polygon(c + e * (u + s.x * hu) + n * (v + s.y * hv), ring):
+				return false
+		return true
+	var box := func(u: float, v: float, hu: float, hv: float, y0: float, high: float, col: Color, top: Color) -> void:
+		if not fits.call(u, v, hu, hv):
+			return
+		var foot: float = y.call(c + e * u + n * v)
+		_prism(_oriented_box(c + e * u + n * v, e, n, hu, hv), foot + y0 - (0.8 if y0 == 0.0 else 0.0), foot + y0 + high, col, top, M_STONE, M_STONE)
+	var rows := maxi(1, int((hi.y - lo.y) / CELL.y))
+	var cols := maxi(1, int((hi.x - lo.x) / CELL.x))
+	var size := Vector2((hi.x - lo.x) / cols, (hi.y - lo.y) / rows)
+	for r in rows:
+		for k in cols:
+			var u := lo.x + size.x * (k + 0.5)
+			var v := lo.y + size.y * (r + 0.5)
+			match absi(hash(Vector3i(k, r, seed))) % 8:
+				0, 1:  # a chiller, two dark fans on top
+					box.call(u, v, 2.9, 1.4, 0.0, 2.0, PLANT_STEEL, PLANT_PALE)
+					if not fits.call(u, v, 2.9, 1.4):
+						continue
+					for s: float in [-1.4, 1.4]:
+						box.call(u + s, v, 0.95, 0.95, 2.0, 0.25, PLANT_DARK, PLANT_DARK)
+				2:  # a plant house behind louvres
+					box.call(u, v, 2.6, 2.0, 0.0, 2.9, PLANT_LOUVRE, PLANT_STEEL)
+				3, 4, 5:  # a duct along the row and one off it
+					box.call(u, v - 1.1, 3.6, 0.5, 0.0, 1.0, PLANT_PALE, PLANT_PALE)
+					box.call(u + 1.6, v + 0.7, 0.5, 1.3, 0.0, 0.8, PLANT_STEEL, PLANT_PALE)
+				6:  # a row of small units
+					for s: float in [-2.2, 0.0, 2.2]:
+						box.call(u + s, v, 0.75, 1.0, 0.0, 1.1, PLANT_PALE, PLANT_DARK)
+				_:
+					pass

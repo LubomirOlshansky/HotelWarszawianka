@@ -36,11 +36,11 @@ const ChunkedSurface := preload("res://scripts/chunked_surface.gd")
 const TOWERS := [
 	{"key": "zlota44", "use": "flat", "osm": "Złota 44", "style": S_SAIL, "glass": "#bccdd8", "roof": "#e4e8ea", "crest": "slope",
 			"podium": "#7c92a4", "podium_style": S_BANDS},
-	{"key": "spire", "use": "office", "osm": "Warsaw Spire", "style": S_MIRROR, "glass": "#2f4562", "roof": "#b9c4cc",
+	{"key": "spire", "use": "office", "osm": "Warsaw Spire", "style": S_MIRROR, "glass": "#33475a", "roof": "#b9c4cc",
 			"with": [Vector2(-2672.0, 195.0), Vector2(-2745.0, 150.0)]},  # the two crescent wings
 	# Q22 and Rondo 1 rebuilt from the top-50 photo set (2026-11-08): _build_q22, _build_rondo1.
 	{"key": "q22", "use": "office", "osm": "Q22", "style": S_BANDS, "glass": "#3f5e5c", "roof": "#9ea4a6", "sign": "DELOJT"},
-	{"key": "rondo1", "use": "office", "osm": "Rondo 1", "style": S_BANDS, "glass": "#8aa3b5", "roof": "#a9b3b9",
+	{"key": "rondo1", "use": "office", "osm": "Rondo 1", "style": S_BANDS, "glass": "#35494c", "roof": "#8b8f8e",
 			"base_sign": "ENELMEDIK"},
 	{"key": "plater49", "use": "hotel", "osm": "InterContinental", "style": S_GRID, "glass": "#5f7f9a", "roof": "#c3c7c9", "sign": "INTERKONTI"},
 	# Cosmopolitan (Twarda 2/4, F's photos 2026-11-08, docs/landmarks/photo-reports/cosmopolitan.md): a dark
@@ -57,14 +57,14 @@ const TOWERS := [
 	# docs/landmarks/photo-reports/skyliner.md, warsaw_unit.md, mennica.md, gpy.md, warsaw_hub.md).
 	# `crown_from`: candidate part bases for the opaque crown cladding (`crown`);
 	# `crown_sign`: the `sign` goes on that block (in `sign_col`), not on the shaft; `slope_to`: the
-	# roof's cut rises towards that side; `fin`: a glass plate on the cut's high corner; `strips`:
+	# roof's cut rises towards that side; `roof_plant`: plant on the flat or cut roof (its layout's seed); `fin`: a glass plate on the cut's high corner; `strips`:
 	# dark vertical strips at the long faces' ends and middles; `top`: a part's height cap.
 	# Skyliner: dark navy mirror glass (a fine spandrel at every floor), the roof cut rising to the east (the Rondo)
 	# with a glass fin on the high corner, the black crown block (130-180 m) and the mast at the
 	# north end; no real sign up there, so the parody NOSE AGENCY sits on the block's east face, dim grey
 	# (night plan C4: the photo report finds no lit sign, so it must not read as one).
 	# F's HUB photos (2026-11-06): the fin is bronze-gold (the full-height gold strip under it: BACKLOG).
-	{"key": "skyliner", "use": "office", "osm": "Skyliner", "style": S_MIRROR, "glass": "#2a4560", "roof": "#59636b", "sign": "NOSE AGENCY", "sign_col": Color(0.42, 0.45, 0.5),
+	{"key": "skyliner", "use": "office", "osm": "Skyliner", "style": S_MIRROR, "glass": "#33424f", "roof_plant": 11, "roof": "#59636b", "sign": "NOSE AGENCY", "sign_col": Color(0.42, 0.45, 0.5),
 			"crown_from": 125.0, "crown": "#1e2226", "crown_sign": true, "slope_to": Vector2(1.0, 0.0), "fin": "#c9a24a",
 			"shops": [["KANTOR", "#ffb81f", 0.25], ["SUSHI", "#ff4a6a", 0.7]], "shops_dir": Vector2(0.0, -1.0)},
 	# Warsaw Unit: dark navy glass between black strips (each corner and the middle of the long
@@ -80,7 +80,7 @@ const TOWERS := [
 	# salmon pink at night, with a green wall in a recess and the tenant's red name (`scales`: the
 	# plates' colour, building.gdshader S_SCALES; skyline.gd _unit_skin_dress); the shaft's glass
 	# runs down to the ground (`podium` is the tower's glass), and the café on the corner (`shops`).
-	{"key": "unit", "use": "office", "osm": "Warsaw Unit", "style": S_MIRROR, "glass": "#2c4264", "roof": "#8a96a0", "sign": "WARTKA",
+	{"key": "unit", "use": "office", "osm": "Warsaw Unit", "style": S_MIRROR, "glass": "#2e3f56", "roof_plant": 12, "roof": "#8a96a0", "sign": "WARTKA",
 			"crown_from": 168.8, "crown": "#1b1e22", "crown_sign": true, "sign_col": Color(0.96, 0.97, 1.0), "strips": "#20252c",
 			"taper": Vector3(27.0, 168.8, 0.9), "hall": 6.0, "podium": "#2c4264", "podium_style": S_MIRROR,
 			"scales": "#80878e", "shops": [["STARY BAKS", "#2fd18a", 0.35]]},
@@ -93,7 +93,7 @@ const TOWERS := [
 	# RD-3 (2026-11-06): black spandrel patches a bay or two wide every few storeys and the two
 	# dark top storeys (`patches`), and the decked roof terraces of the Z and X wings (`terraces`:
 	# a point in each wing's roof, its deck at the roof's mapped height).
-	{"key": "gpy", "use": "office", "osm": "Generation Park Y", "style": S_GRID, "glass": "#33506f", "roof": "#8d969c",
+	{"key": "gpy", "use": "office", "osm": "Generation Park Y", "style": S_GRID, "glass": "#3c4c5a", "roof_plant": 13, "roof": "#8d969c",
 			"patches": "#1a1d22", "terraces": [Vector3(-2654.0, 43.9, 268.0), Vector3(-2687.0, 53.8, 286.0), Vector3(-2605.0, 37.3, 300.0)],
 			"shops": [["PIEKARNIA", "#ffcf5a", 0.3], ["APTEKA", "#33ff73", 0.75]]},
 	# The Warsaw HUB's two glass towers (unnamed in OpenStreetMap: found by a point, `at`, in
@@ -102,12 +102,12 @@ const TOWERS := [
 	# RD-4 (2026-11-06): a 1.5 m parapet with a silver edge and the grey plant blocks on each
 	# roof (`parapet`, `plant`), and the 8 x 12 m glazed skylight on the 10.9 m podium between
 	# the two (`skylight`: its rectangle, the podium's height).
-	{"key": "hub_b", "use": "office", "at": Vector2(-2677.0, 576.0), "style": S_MIRROR, "glass": "#34506e", "roof": "#b8bcbf",
+	{"key": "hub_b", "use": "office", "at": Vector2(-2677.0, 576.0), "style": S_MIRROR, "glass": "#3f6078", "roof_plant": 14, "roof": "#b8bcbf",
 			"parapet": "#c8ccd0", "plant": Vector2(17.0, 13.0), "skylight": [Rect2(-2678.0, 599.0, 9.0, 12.0), 10.9],
 			"shops": [["RAMEN", "#ff6a3a", 0.3], ["KAWA", "#ffe2b0", 0.7],
 					["ORAKEL", "#ff3b30", 0.18, 0.0, 7.6, 1.0], ["STANDARD CZARTER", "#3fb4ff", 0.62, 0.0, 7.6, 1.0]],
 			"screen": 4.5},
-	{"key": "hub_c", "use": "office", "at": Vector2(-2677.0, 633.0), "style": S_MIRROR, "glass": "#34506e", "roof": "#b8bcbf", "top": 112.0,
+	{"key": "hub_c", "use": "office", "at": Vector2(-2677.0, 633.0), "style": S_MIRROR, "glass": "#3f6078", "roof_plant": 15, "roof": "#b8bcbf", "top": 112.0,
 			"parapet": "#c8ccd0", "plant": Vector2(12.0, 8.0), "screen": 4.5,
 			"shops": [["HUB", "#f2f4f6", 0.5, 0.0, 4.0, 2.4]]},
 	# The HUB's third, round-ended tower is the hotel (85 m): cream fins over narrow windows, a
@@ -132,7 +132,7 @@ const TOWERS := [
 	{"key": "equator", "use": "office", "block": "31002630", "osm": "Equator", "style": S_RIBBON, "glass": "#4a5a6c", "roof": "#8a8f93", "h": 53.8, "on_block": 63.4},
 	{"key": "equator2", "use": "office", "block": "305521858", "osm": "Equator II", "style": S_RIBBON, "glass": "#5a7490", "roof": "#8a8f93", "h": 50.5, "sign": "BLUZOFT",
 			"on_block": 61.9},
-	{"key": "skysawa", "use": "office", "osm": "Skysawa", "style": S_BANDS, "glass": "#7e93a3", "roof": "#a7b0b6"},
+	{"key": "skysawa", "use": "office", "osm": "Skysawa", "style": S_BANDS, "glass": "#566874", "roof": "#8f9596", "roof_plant": 19},
 	# Błękitny Wieżowiec (Plac Bankowy 2, 1991): untinted reflective float glass that mirrors the
 	# sky, hence blue (its first cladding was copper, the "Golden Tower"; spec blekitny.md). Deep
 	# blue panes in the kit's grid skin (F's look check, 2026-11-15): the glass shader read it grey.
@@ -159,12 +159,13 @@ const TOWERS := [
 	# The Bridge is its own site now (_build_bridge, F's photos 2026-11-06).
 	# The second pass: the rest of the skyline over 80 m (the hotels by their addresses).
 	{"key": "grzybowska63", "use": "hotel", "osm": "Hilton Warsaw City", "style": S_BANDS, "glass": "#4d7590", "roof": "#9aa5ad", "sign": "CHILTON"},
-	{"key": "jp2_21", "use": "hotel", "osm": "The Westin Warsaw", "style": S_GRID, "glass": "#86aca7", "roof": "#a9b5b3", "mapped": true, "sign": "WESTYNKA"},
+	{"key": "jp2_21", "use": "hotel", "osm": "The Westin Warsaw", "style": S_GRID, "glass": "#567072", "roof": "#8d8781", "sign": "WESTYNKA",
+			"skins": {"#9f948b": [S_PUNCHED, "#c9b8ae"]}, "roof_plant": 17},
 	# The Novotel is modelled whole from F's five photos (2026-11-07): _build_novotel.
 	{"key": "marszalkowska94", "use": "hotel", "osm": "Novotel Warszawa Centrum", "style": S_TILE, "glass": "#d9dcdf", "roof": "#c9c9c2", "novotel": true},
 	{"key": "central", "use": "office", "osm": "Central Tower", "style": S_DARK, "glass": "#3e5c78", "roof": "#6f7d88"},
-	# Ilmet (Mapillary 2026-02 and 2025 street photos): a round-cornered terracotta-banded shaft whose top steps in twice.
-	{"key": "ilmet", "use": "office", "osm": "Ilmet", "style": S_BANDS, "glass": "#8a5e4c", "roof": "#8c8278", "chamfer": true},
+	# Ilmet (Al. Jana Pawła II 15, 103 m; rebuilt from photos 2026-12-21, spec ilmet.md): _build_ilmet.
+	{"key": "ilmet", "use": "office", "osm": "Ilmet", "style": S_BANDS, "glass": "#a65842", "roof": "#88827a"},
 	# Platinum Towers from the top-50 photo set (T36, 2026-11-08): cream stone piers with punched
 	# windows at the corners, the glass between them banded by the balconies' white glass railings.
 	{"key": "platinum_a", "use": "flat", "osm": "Platinum Tower A", "style": S_RIBBON, "glass": "#6b7f8e", "roof": "#c4c8c8", "mapped": true,
@@ -1001,6 +1002,12 @@ const INFO := {
 	"city_gate": ["City Gate",
 			"Biurowiec przy Wolskiej: białe pasy na wygiętym szkle.",
 			"An office block on Wolska: white bands on curved glass."],
+	"wronia31": ["Wronia 31",
+			"Szklane ostrze na niskim cokole z trawą na dachu.",
+			"A glass blade on a low base with grass on its roof."],
+	"wronia_homes": ["Domy przy Łuckiej",
+			"Białe piętra i balkony schodzą tarasami ku podwórku.",
+			"White storeys and balconies step down to the courtyard."],
 	"meridian": ["Meridian",
 			"Jasne skrzydła z balkonami wokół otwartego dziedzińca.",
 			"Pale wings with balconies round an open courtyard."],
@@ -2242,6 +2249,7 @@ const PARTS: Array[String] = [
 	"old_town_xmas",
 	"wola",
 	"wola_offices",
+	"daszynski",
 	"pepeo_tower",
 	"fuel",
 	"works",
@@ -3697,6 +3705,10 @@ func build(surface, near := Rect2(), only := "") -> void:
 				_run(&"_build_city_gate", [s])
 			"meridian":
 				_run(&"_build_meridian", [s])
+			"proximo1", "proximo2":
+				_run(&"_build_proximo", [s])
+			"wronia31":
+				_run(&"_build_wronia31", [s])
 			"oxygen":
 				_run(&"_build_oxygen", [s])
 			"crown_square":

@@ -100,7 +100,6 @@ mansjonaria.md
 marcin.md
 mariensztat.md
 meridian.md
-metro-wells.md
 mf.md
 mickiewicz.md
 miloserdzie.md
@@ -176,7 +175,6 @@ reformowany.md
 rodziny_maryi.md
 rodziny_maryi_pawilon.md
 rondo-dmowskiego.md
-rondo1.md
 sad_okregowy.md
 sala_faustyny.md
 saski.md

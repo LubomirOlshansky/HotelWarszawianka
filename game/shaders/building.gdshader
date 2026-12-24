@@ -1286,9 +1286,11 @@ vec3 skin(int s, int use, int profile, vec3 col, float u, float h, float top,
 		float mirror_refl = refl_height * 0.11 + 0.05 * refl_noise;
 		c = mix(col * mix(0.35, 1.0, daylight), mirror_sky, mirror_refl);
 		frame = any(bvec2(fract(h / fh) < 0.07, fract(u / 2.4) < 0.04));
-		frame_col = mix(c * 1.5, mix(silver, white, 0.3) * 0.92, tint);
+		// The slab edges of dark glass are pale metal too, half drowned in the glass: at 1.5 times the
+		// pane alone a 150 m wall read as one flat sheet from the air (Rondo Daszyńskiego, 2026-12-24).
+		frame_col = mix(mix(c * 1.5, silver * 0.62, 0.45), mix(silver, white, 0.3) * 0.92, tint);
 		c = mix(c, mirror_sky, 0.16 * mix(0.5, 1.0, tint));
-		c *= 0.9 + 0.2 * value_noise(vec2(u * 0.11, h * 0.025));
+		c *= 0.82 + 0.36 * value_noise(vec2(u * 0.11, h * 0.025));
 	} else if (s == S_TILE) {
 		// White tiled panels, floodlit at night. The wall colour picks the face:
 		// warm (red over blue: the HUB's hotel, the Rondo photos' first Novotel, 2026-10-31): a
@@ -1564,9 +1566,15 @@ vec3 skin(int s, int use, int profile, vec3 col, float u, float h, float top,
 		// blue at the same luminance so even the unreflected pane reads blue-grey.
 		float blue_shift = charcoal_bands * max(1.03 * c.g - c.b, 0.0) / (LUMA.g + 1.03 * LUMA.b);
 		c += blue_shift * vec3(0.0, -LUMA.b, LUMA.g);
-		c *= 1.0 + mix(0.015, 0.03, detail) * pane_detail * variation;
 		// Leave headroom for the added reflection while keeping navy panes in their value band.
 		c *= mix(1.0, min(1.0, GLASS_NAVY_BASE_Y / max(dot(c, LUMA), 0.001)), navy);
+		// Panes differ a little, and here and there a pair on one floor has its blinds down (paler and
+		// greyer) or stands open and dark. After the navy cap, which would flatten them again.
+		c *= 1.0 + mix(0.03, 0.07, detail) * pane_detail * variation;
+		float blinds = hash12(floor(vec2(pane_x * 0.5, floor_y)) + seed * 1.7);
+		float pair_seen = detail * smoothstep(1.5, 3.0, 2.0 * module.x / max(pixel.x, 0.001));
+		c = mix(c, vec3(dot(c, LUMA)) * 1.35, 0.7 * pair_seen * step(0.86, blinds));
+		c *= 1.0 - 0.16 * pair_seen * step(blinds, 0.16);
 		vec3 reflection = glass_reflection(profile, wn, eye, h, detail);
 		// A smooth shoulder caps both the reflection and the finished pane against pre-A2
 		// luminance. Keep the sky and silhouette changes visible as they approach the cap.
