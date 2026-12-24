@@ -45,6 +45,9 @@ uniform bool blue_bar = false;
 uniform float clouds = 0.18;
 // Pedestrians swing their legs; vehicles leave this at 0.
 uniform float walk = 0.0;
+// rider_models.gd: radians a second of a stride or a pedal stroke. Over 0 the mesh's four shapes are one
+// figure at the quarters of a cycle, and every vertex runs through them (0: the shapes are variants).
+uniform float gait = 0.0;
 // Event flags (event_day.gd, 11 listopada): the cloth (UV.y = 2) ripples in the wind, more the
 // further it is from the pole; every other material leaves this at 0.
 uniform float sway = 0.0;
@@ -57,6 +60,13 @@ varying flat vec3 siren;
 varying float fixed_part;
 varying vec3 world_n;
 
+// Courier vans (models.gd _van_livery; fleet_looks.gd dress_material() sets these): the bands'
+// and names' colours per livery, and the names drawn in the pixel font, one row each.
+uniform vec4 courier_accent[5] : source_color;
+uniform vec4 courier_ink[5] : source_color;
+uniform sampler2D courier_names : hint_default_black, filter_linear_mipmap, repeat_disable;
+// A flank's name plate: xy its place in the text, z the livery (0: not a plate).
+varying vec3 name_at;
 const vec3 TROUSERS[4] = vec3[](vec3(0.18, 0.22, 0.33), vec3(0.12, 0.12, 0.13), vec3(0.42, 0.40, 0.37), vec3(0.55, 0.45, 0.32));
 
 void vertex() {
@@ -79,7 +89,19 @@ void vertex() {
 		instance_bits = int(abs(INSTANCE_CUSTOM.a + 0.5));
 		siren_mode = float((instance_bits & 31) >> 2);
 		shape = (instance_bits & 31) % 4;
-		if (shape > 0) {
+		if (gait > 0.0) {
+			// The one curve of two harmonics through the four keys: a pedal's circle stays a circle.
+			// An alpha of 4 or more under its look's 16s holds the pose.
+			float at = float(INSTANCE_ID) * 1.7 + (mod(INSTANCE_CUSTOM.a, 16.0) < 4.0 ? TIME * gait : 0.0);
+			float c1 = 0.5 * cos(at);
+			float s1 = 0.5 * sin(at);
+			float c2 = 0.25 * cos(2.0 * at);
+			vec4 w = vec4(0.25 + c2 + c1, 0.25 - c2 + s1, 0.25 + c2 - c1, 0.25 - c2 - s1);
+			VERTEX = VERTEX * w.x + CUSTOM0.xyz * w.y + CUSTOM1.xyz * w.z + CUSTOM2.xyz * w.w;
+			NORMAL = normalize(NORMAL * w.x + unpack_normal(CUSTOM0.w) * w.y + unpack_normal(CUSTOM1.w) * w.z
+					+ unpack_normal(CUSTOM2.w) * w.w);
+			shape = 0;
+		} else if (shape > 0) {
 			vec4 m = shape == 1 ? CUSTOM0 : (shape == 2 ? CUSTOM1 : CUSTOM2);
 			VERTEX = m.xyz;
 			NORMAL = unpack_normal(m.w);
@@ -88,6 +110,24 @@ void vertex() {
 	vec3 c = srgb_to_linear(parked ? parked_paint : COLOR.rgb);
 	int part = int(code + 0.5);
 	vec3 paint = INSTANCE_CUSTOM.rgb;
+	// A courier van's livery is packed in blue. Its FIXED parts tagged -32 (bands) and -33 (the
+	// name plates, painted like the body) fold away on every other instance.
+	int livery = int(floor(paint.b * 0.5));
+	paint.b -= float(2 * livery);
+	name_at = vec3(0.0);
+	if (UV.x > 15.5 && part == 1 && UV.y <= -32.0 && UV.y >= -33.0) {
+		if (livery == 0) {
+			VERTEX = vec3(0.0);
+		} else if (UV.y > -32.5) {
+			c = courier_accent[livery - 1].rgb;
+		} else {
+			c = srgb_to_linear(paint);
+			// The box van's plate sits higher (shape 1). 64 x 11 pixels of 4.4 cm, read from outside.
+			vec2 mid = shape == 1 ? vec2(1.18, 2.02) : vec2(1.15, 1.7);
+			name_at = vec3(0.5 - sign(VERTEX.x) * (VERTEX.z - mid.x) / 2.816,
+					0.5 - (VERTEX.y - mid.y) / 0.484, float(livery));
+		}
+	}
 	// Only CAR PAINT/FIXED faces use these negative tags: four roles per cabin group.
 	if (UV.x > 15.5 && part <= 1 && UV.y <= -16.0 && UV.y >= -31.0) {
 		vec2 look = floor(paint.rg * 0.5);
@@ -228,6 +268,13 @@ void vertex() {
 
 void fragment() {
 	vec3 col = tint;
+	vec2 name_dx = dFdx(name_at.xy) * vec2(1.0, 0.2);
+	vec2 name_dy = dFdy(name_at.xy) * vec2(1.0, 0.2);
+	if (name_at.z > 0.5) {
+		float row = (floor(name_at.z + 0.5) - 1.0 + clamp(name_at.y, 0.0, 1.0)) * 0.2;
+		float ink = textureGrad(courier_names, vec2(name_at.x, row), name_dx, name_dy).r;
+		col = mix(col, courier_ink[int(name_at.z + 0.5) - 1].rgb, smoothstep(0.2, 0.6, ink));
+	}
 	// Winter (F 2026-12-17, shrubs staying summer green in Zima): poured dressing's shrubs (a green fixed part) go dull frosted green with a
 	// dusting on top, as building.gdshader does for hedges; other colours keep a light top dusting.
 	if (snow_cover > 0.001 && fixed_part > 0.5) {

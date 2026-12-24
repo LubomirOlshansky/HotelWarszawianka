@@ -59,6 +59,7 @@ func _initialize() -> void:
 	_launch_state()
 	_log()
 	_driving()
+	_zoom()
 	_device()
 	_signals()
 	_garage_actions()
@@ -897,6 +898,58 @@ func _driving() -> void:
 	s.free()
 	t.free()
 	car.free()
+
+
+## The zoom players really drive at, on session_end (F 2026-12-23): only seconds the car moves, by the step in
+## use; a wish for closer at the closest step is told from the end of a pinch; a new stretch counts afresh.
+func _zoom() -> void:
+	var fields: Array = PlayStats.EVENTS["session_end"].keys().filter(func(k: String) -> bool: return k.begins_with("zoom_") and k.ends_with("_s"))
+	_expect(fields == PlayStats.FollowCamera.VIEWS.map(func(v: float) -> String: return "zoom_%d_s" % int(v)),
+			"session_end's zoom fields are not the camera's steps: %s" % [fields])
+	var s := PlayStats.new()
+	s.state_path = ""
+	s.setup(true, false, true, "log", {})
+	var car := FakeCar.new()
+	root.add_child(car)
+	var fcam := PlayStats.FollowCamera.new()
+	var choice := FakeZoom.new()
+	s.watch({"car": car, "fcam": fcam, "settings": choice})
+	s.begin()
+	var drive := func(seconds: int, metres: float) -> void:
+		for i in seconds:
+			s._play += 1.0
+			car.position.z -= metres
+			s._second()
+	drive.call(5, 8.0)  # the first sample has no distance yet
+	drive.call(3, 0.0)  # standing still
+	while choice.view > PlayStats.FollowCamera.VIEWS[0]:
+		choice.view = fcam.ask_zoom(choice.view, -1)
+	fcam.ask_zoom(choice.view, -1)  # the same pinch runs on
+	s._play += 5.0
+	fcam.ask_zoom(choice.view, -1)
+	drive.call(7, 8.0)
+	choice.camera_view = PlayStats.FollowCamera.VIEW_HIGH
+	drive.call(2, 8.0)
+	s.pause()
+	var p: Dictionary = _events(s, "session_end").front()
+	p = p.get("props", p)
+	var steps := PlayStats.FollowCamera.VIEWS.find(PlayStats.FollowCamera.START_VIEW)
+	_expect(p.get("zoom_40_s") == 4 and p.get("zoom_20_s") == 7 and p.get("zoom_28_s") == 0, "the seconds by zoom: %s" % p)
+	_expect(p.get("zoom_moves") == steps and p.get("zoom_wants") == 1, "the changes and the wishes for closer: %s" % p)
+	s.resume()
+	s.pause()
+	var again: Dictionary = _events(s, "session_end").back()
+	again = again.get("props", again)
+	_expect(again.get("zoom_20_s") == 0 and again.get("zoom_moves") == 0 and again.get("zoom_wants") == 0,
+			"a new stretch kept the last one's zoom: %s" % again)
+	s.free()
+	car.free()
+
+
+## The settings the zoom is counted from.
+class FakeZoom extends "res://scripts/settings.gd":
+	func save() -> void:
+		pass
 
 
 ## Run the real toggle in a debug check with a release eligibility check and an offline SDK stand-in.

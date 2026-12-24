@@ -165,6 +165,8 @@ var _buf := PackedFloat32Array()
 ## Loop MW-4: the guests handed over by take_guests, merged into _buf before the next send.
 var _guest_buf := PackedFloat32Array()
 var _guests_new := false
+## Videos only (film_riders.gd): given the guests, answers with those it does not draw itself.
+var guest_filter := Callable()
 ## The night-buses loop: the stop figures' instances (STOPS × 16), the buffer's tail.
 var _stop_buf := PackedFloat32Array()
 var _stops_new := false
@@ -593,7 +595,7 @@ func clear_guest(i: int) -> void:
 ## Loop MW-4 (the cost cut): all the guests at once, `buf` in this buffer's layout (GUESTS × 16
 ## floats, as set_fixed writes them), put in before the next send; city_life.gd's writes.
 func take_guests(buf: PackedFloat32Array) -> void:
-	_guest_buf = buf
+	_guest_buf = guest_filter.call(buf) if guest_filter.is_valid() else buf
 	_guests_new = true
 
 
