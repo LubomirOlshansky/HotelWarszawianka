@@ -84,7 +84,7 @@ const DRIVE := {"first_move_ms": TYPE_INT, "moving_s": TYPE_INT, "pin": TYPE_BOO
 ## seconds the car moved with the view N m tall (follow_camera.gd VIEWS, check_stats keeps them the same;
 ## no heli, boat, bike or street view), `zoom_moves` the times the player changed it, `zoom_wants` the
 ## times they asked for closer with no closer step left.
-const DRIVING := {"crashes": TYPE_INT, "tows": TYPE_INT, "steer": TYPE_STRING, "handling": TYPE_INT, "first_turn_s": TYPE_INT,
+const DRIVING := {"crashes": TYPE_INT, "tows": TYPE_INT, "steer": TYPE_STRING, "handling": TYPE_INT, "first_turn_s": TYPE_INT, "first_m": TYPE_INT,
 		"zoom_20_s": TYPE_INT, "zoom_28_s": TYPE_INT, "zoom_35_s": TYPE_INT, "zoom_40_s": TYPE_INT, "zoom_50_s": TYPE_INT, "zoom_65_s": TYPE_INT, "zoom_80_s": TYPE_INT, 
 		"zoom_moves": TYPE_INT, "zoom_wants": TYPE_INT}
 ## A knock that takes this much speed (m/s, 18 km/h) is a crash; one crash per CRASH_GAP s of scraping.
@@ -117,7 +117,8 @@ const EVENTS := {
 			"next_run": TYPE_INT, "origin": TYPE_STRING},
 	"stand_approach": {"distance_band": TYPE_STRING, "speed_band": TYPE_STRING, "assist": TYPE_BOOL,
 			"seen": TYPE_BOOL, "outcome": TYPE_STRING},
-	"first_drop": {"guided": TYPE_BOOL, "activity": TYPE_STRING, "run": TYPE_INT, "reason": TYPE_STRING},
+	"first_drop": {"guided": TYPE_BOOL, "activity": TYPE_STRING, "run": TYPE_INT, "reason": TYPE_STRING,
+			"door_m": TYPE_INT, "helps": TYPE_INT},
 	"launch_stage": {"stage": TYPE_STRING, "ms": TYPE_INT, "cap_hit": TYPE_BOOL},
 	## Android safety (2026-12-22): an earlier launch that never got to the game (launch_mark.gd): the loading
 	## `stage` it had reached, its `seconds` from the start, `how` left (in the background when it ended)
@@ -139,7 +140,7 @@ const EVENTS := {
 	"session_end": {"minutes_played": TYPE_FLOAT, "km_driven": TYPE_FLOAT, "zl_earned": TYPE_INT, "runs_done": TYPE_INT,
 			"heli_pct": TYPE_INT, "how": TYPE_STRING, "activity": TYPE_STRING, "district": TYPE_STRING,
 			"vehicle": TYPE_STRING, "sector": TYPE_STRING, "worker": TYPE_STRING, "venue": TYPE_STRING, "hang": TYPE_STRING,
-			"crashes": TYPE_INT, "tows": TYPE_INT, "steer": TYPE_STRING, "handling": TYPE_INT, "first_turn_s": TYPE_INT,
+			"crashes": TYPE_INT, "tows": TYPE_INT, "steer": TYPE_STRING, "handling": TYPE_INT, "first_turn_s": TYPE_INT, "first_m": TYPE_INT,
 			"zoom_20_s": TYPE_INT, "zoom_28_s": TYPE_INT, "zoom_35_s": TYPE_INT, "zoom_40_s": TYPE_INT, "zoom_50_s": TYPE_INT, "zoom_65_s": TYPE_INT, "zoom_80_s": TYPE_INT, 
 			"zoom_moves": TYPE_INT, "zoom_wants": TYPE_INT,
 			"exit": TYPE_STRING},
@@ -155,13 +156,13 @@ const EVENTS := {
 	## Quality audit 2026-12-04 (the 200-player test): what each launch plays on, not only what was
 	## changed (`setting`). `angle` the camera's degrees (90 top-down), `zoom` the view's metres, `choice` auto or the level the
 	## player picked, `quality` the level drawn, `camera` the view (camera rework 2026-12-05: CAMERAS), `auto_drop` Auto's saved steps down (quality_keep.gd).
-	"settings_now": {"angle": TYPE_INT, "zoom": TYPE_INT, "camera": TYPE_STRING, "choice": TYPE_STRING, "quality": TYPE_STRING, "auto_drop": TYPE_INT,
+	"settings_now": {"angle": TYPE_INT, "zoom": TYPE_INT, "camera": TYPE_STRING, "choice": TYPE_STRING, "quality": TYPE_STRING, "auto_drop": TYPE_INT, "auto_rise": TYPE_INT,
 			"fps": TYPE_INT, "controls": TYPE_STRING, "pads": TYPE_INT, "handling": TYPE_INT, "grade": TYPE_INT,
 			"traffic": TYPE_INT, "image_full": TYPE_BOOL, "text_large": TYPE_BOOL, "collide": TYPE_INT,
 			"lane_assist": TYPE_BOOL, "calm": TYPE_BOOL},
 	## The level drawn changed during play (`from` → `to`), by Auto (`choice` auto: a resume after a
 	## struggling session, or the live steps) or by the player (`choice` the level picked). `why`
-	## (build 20 T5): live_down / live_up (quality_keep.gd's live steps), resume, player.
+	## (build 20 T5): live_down / live_up (quality_keep.gd's live steps), rise_down (it could not hold the level above its own), resume, player.
 	"quality_change": {"from": TYPE_STRING, "to": TYPE_STRING, "choice": TYPE_STRING, "t_play_s": TYPE_INT, "why": TYPE_STRING},
 	"guide_beat": {"beat": TYPE_STRING, "how": TYPE_STRING, "t_play_s": TYPE_INT, "origin": TYPE_STRING},
 	## First 10 minutes plan row 10 (2026-12-10): the session is still being played at `minute` 2, 5
@@ -440,7 +441,7 @@ func snapshot() -> Dictionary:
 	var s: Object = settings
 	var top := int(s.camera_view) == FollowCamera.VIEW_TOP_DOWN
 	return {"angle": 90 if top else roundi(float(s.pitch)), "zoom": roundi(float(s.view)), "camera": camera_name(int(s.camera_view)), "choice": choice_name(), "quality": str(quality_now.call()),
-			"auto_drop": int(s.auto_drop), "fps": int(s.fps), "controls": str(s.controls), "pads": int(s.pads),
+			"auto_drop": int(s.auto_drop), "auto_rise": int(s.auto_rise), "fps": int(s.fps), "controls": str(s.controls), "pads": int(s.pads),
 			"handling": int(s.handling), "grade": int(s.grade), "traffic": int(s.traffic), "image_full": bool(s.image_full),
 			"text_large": bool(s.text_large), "collide": int(s.collide), "lane_assist": bool(s.lane_assist), "calm": bool(s.calm)}
 
@@ -1104,6 +1105,11 @@ func _context(event: String) -> Dictionary:
 		fields.merge({"crashes": _crashes, "tows": _tows, "steer": steer_name(), "first_turn_s": _first_turn_s,
 				"handling": int(settings.handling) if settings != null and "handling" in settings else 0,
 				"zoom_moves": _zoom_moves, "zoom_wants": _zoom_wants})
+		# The player left during the first delivery: how far the customer still was (absent otherwise).
+		var first_jobs: Variant = _first10.get("jobs") if is_instance_valid(_first10) else null
+		var left := int(first_jobs.first_left()) if is_instance_valid(first_jobs) and first_jobs.has_method("first_left") else -1
+		if left >= 0:
+			fields["first_m"] = left
 		for i in _zoom_s.size():
 			fields["zoom_%d_s" % int(FollowCamera.VIEWS[i])] = _zoom_s[i]
 	return fields
@@ -1262,7 +1268,7 @@ func _attempt(step: String, facts: Dictionary, a: Object) -> void:
 		return
 	var row: Dictionary = _attempts.get(a, {})
 	var source := str(facts.get("source", ""))
-	var deliberate := source in ["tap", "phone", "quests", "inbox", "meet", "retry", "handoff", "replay", "craft", "courier"]
+	var deliberate := source in ["tap", "phone", "quests", "inbox", "meet", "retry", "handoff", "replay", "craft", "courier", "heli"]
 	match step:
 		"offer":
 			var decision: String = facts.decision
@@ -1301,6 +1307,9 @@ func _attempt(step: String, facts: Dictionary, a: Object) -> void:
 			if source == "handoff" and (_handoff.get("chapter") == chapter or ride):
 				track("handoff", _handoff.merged({"action": "started", "next_run": row.run}, true))
 				_handoff = {}
+		"rerun":
+			# One activity's run driven again from its result card (closed_race.gd): a run of its own.
+			_attempts.erase(a)
 		"rebank":
 			# A rematch inside one activity run (the drag's REWANŻ): its next verified result banks again.
 			row.erase("banked")

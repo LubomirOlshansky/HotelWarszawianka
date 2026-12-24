@@ -81,9 +81,9 @@ crazy                quick
 credits              quick
 crowds               quick
 cyclehang            roads
+dawn                 quick
+dawn-run             local     slow
 decisions            quick
-decks                quick
-decks-run            local     slow
 decksurface          quick
 deckxray             smoke
 defiladobelisk       quick
@@ -114,6 +114,7 @@ feedback             quick
 finite               smokelong
 first10              quick
 first10-run          local     slow
+firstflight          smoke
 firstlife            runs
 fixedfps             quick
 fixes                quick
@@ -151,6 +152,7 @@ hud                  quick
 jobplay              quick
 jobs2                quick
 juice                quick
+karowapark           quick
 karowaroad           quick
 kebab                local     slow
 kebabstand           quick
@@ -271,6 +273,7 @@ ram                  runs
 ratuszhub            quick
 rave                 quick
 realcarbench         quick
+reeltraffic          quick
 refs-store           quick
 rescueplay           quick
 rescues              quick

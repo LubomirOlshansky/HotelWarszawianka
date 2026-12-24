@@ -60,6 +60,9 @@ const M_STEEL := M_GOLD + 0.5
 ## ground, and stone washed the same (building.gdshader gothic() `lit`, the M_STONE branch).
 const M_GOTHIC_LIT := M_GOTHIC + 0.5
 const M_STONE_LIT := M_STONE + 0.5
+## A statue in a white floodlight at night (the Powisle Syrenka, street photos): pale over the dark square, its
+## facets still told apart (building.gdshader, the M_STONE branch).
+const M_STATUE_LIT := M_STONE + 0.25
 ## A palace washed by floodlights from the pavement at night (F's Krakowskie Przedmieście night
 ## photos, 2026-11-26: Bristol, Europejski, the Presidential Palace, the Potocki Palace all stand
 ## cream-white in the dark): the stone and monument walls of a site in FLOODLIT_SITES take these
@@ -790,7 +793,8 @@ const PANE_RANKS := 32
 const PANE_PICKS := 64
 ## The profiles `kit_night` takes; each only says how the ranks are dealt.
 const NIGHT_PROFILES := ["flats_warm", "panel_estate", "office_rows", "hotel_grid", "public_dark",
-		"retail_podium", "glass_lantern", "industrial", "palace_warm", "office_late", "service", "retail", "lobby"]
+		"retail_podium", "glass_lantern", "industrial", "palace_warm", "office_late", "service", "retail", "lobby",
+		"hotel_late", "flats_late", "night_shift"]
 ## Storey height the profiles count floors by (metres).
 const NIGHT_STOREY := 3.5
 var _night := ""
@@ -836,7 +840,8 @@ static func unpack_pane(m: float) -> Vector3:
 
 ## Sets the pane pattern until the next profile or site: one of
 ## NIGHT_PROFILES (the spec's "Profile:" line). `top` is the front's top over the ground, for the
-## profiles that treat the top floors apart (panel_estate); 0 = not known. Costs nothing.
+## profiles that treat the top floors apart (panel_estate), or the height of the busy floor's windows
+## (night_shift); 0 = not known. Costs nothing.
 func kit_night(profile: String, top := 0.0) -> void:
 	assert(profile in NIGHT_PROFILES, "kit_night: no profile %s" % profile)
 	_night = profile
@@ -1072,6 +1077,18 @@ func _night_pane(u: float, y: float, h: float, bay_width: float, storey: float) 
 			return pack_pane(1, 0.0 if y - _g < 2.0 * NIGHT_STOREY else 0.99, 0.75)
 		"glass_lantern":
 			return pack_pane(0, 0.0, h2)
+		"hotel_late":
+			# a full hotel at two in the morning: about a third of the rooms still lit, whole rooms
+			# (Hotel Warszawa's night photo, 2026-12-23); the rest keep the hotel's own hours
+			var guest := _hash01(floorf(u / bay_width) + 3.7, floor_i * 1.9 + 0.4)
+			return pack_pane(PANE_HOTEL, 0.0 if guest < 0.3 else guest, 0.4 + 0.5 * h2)
+		"flats_late":
+			# a house over a lit square: about four windows in ten are up all night, the others go to bed
+			return pack_pane(PANE_HOME, 0.0 if h < 0.42 else h, 0.76 * h2)
+		"night_shift":
+			# a newsroom that never closes: one floor lit almost whole, a few windows on the others
+			var busy := absf(y - _g - _night_top) < NIGHT_STOREY * 0.5
+			return pack_pane(PANE_OFFICE, 0.0 if h < (0.85 if busy else 0.16) else 0.3 + 0.7 * h, 0.72 + 0.25 * h2)
 		"palace_warm":
 			# a floodlit museum or palace front: nearly every window lit, one warm pale tone
 			return pack_pane(0, h * 0.12, 0.66 + 0.08 * h2)
@@ -2629,8 +2646,8 @@ func kit_deep_loggia(u0: float, u1: float, y0: float, y1: float, front: float, b
 ## Heads of `kit_tenement_window`: none; a flat lintel block; a lintel under a cornice line; a
 ## lintel, cornice and a triangular pediment; a round arch of glass in a round surround; a deep
 ## recessed round arch with continuous glass, shaded reveal and shadowed sill; a projecting
-## square hood on two stone brackets.
-enum Head { NONE, LINTEL, HOOD, GABLE, ARCH, ARCH_HOOD, BRACKET_HOOD, SEGMENTAL }
+## square hood on two stone brackets; a plain projecting hood under sheet metal, in the colour `cap`.
+enum Head { NONE, LINTEL, HOOD, GABLE, ARCH, ARCH_HOOD, BRACKET_HOOD, SEGMENTAL, METAL_HOOD }
 
 
 ## One diagonal bar quad on the current front from (u0, y0) to (u1, y1), half-width `hw`, at `v`.
@@ -2870,7 +2887,7 @@ func kit_finial_ball(u: float, v: float, y: float, r: float, col: Color) -> void
 ## round surround. 14 triangles with Bars.TEE and no head, 16 LINTEL, 20 HOOD, 24 GABLE, 22 ARCH
 ## (the box `kit_window` spends 54 on HOODED).
 func kit_tenement_window(u: float, y: float, h: float, hw: float, frame: Color, trim: Color,
-		head := Head.HOOD, glass := PAL_GLASS_DARK, bars := Bars.TEE) -> void:
+		head := Head.HOOD, glass := PAL_GLASS_DARK, bars := Bars.TEE, cap := PAL_ROOF_DARK) -> void:
 	var f := _face
 	var top := y + h
 	var w := hw + 0.23
@@ -2932,6 +2949,10 @@ func kit_tenement_window(u: float, y: float, h: float, hw: float, frame: Color, 
 		return
 	kit_casement(u, y, h, hw, frame, glass, bars, true, trim)
 	if head == Head.NONE:
+		return
+	if head == Head.METAL_HOOD:
+		# The sheet-metal top is what shows from above (Zamek Ujazdowski, 2026-12-24).
+		_kbox(u - w - 0.19, u + w + 0.19, f - 0.02, f + 0.3, top + 0.3, top + 0.46, cap)
 		return
 	if head == Head.BRACKET_HOOD:
 		_kbox(u - w - 0.14, u + w + 0.14, f - 0.04, f + 0.34, top + 0.25, top + 0.43,
@@ -3855,6 +3876,33 @@ func kit_deep_window(u: float, y: float, h: float, hw: float, reveal: Color,
 	_mode = keep
 
 
+## A tall dark ground-floor window with thin upright bars and a transom and, with `motif`, a U of
+## two strips joined by a half round (the white glazing of Karowa 18's old theatre union hall).
+func kit_u_window(u: float, y0: float, y1: float, hw: float, frame: Color, glass: Color, motif := true) -> void:
+	var f := _face
+	_kquad(u - hw - 0.09, u + hw + 0.09, y0 - 0.09, y1 + 0.09, f + 0.03, frame)
+	_kquad(u - hw, u + hw, y0, y1, f + 0.055, glass, _lit(u, y0))
+	for x: float in [-hw / 3.0, hw / 3.0]:
+		_kquad(u + x - 0.035, u + x + 0.035, y0, y1, f + 0.08, frame)
+	_kquad(u - hw, u + hw, y0 + 1.05, y0 + 1.13, f + 0.08, frame)
+	if not motif:
+		return
+	var r := hw * 0.66
+	var mid := y0 + 2.3
+	for x: float in [-r, r]:
+		_kquad(u + x - 0.09, u + x + 0.09, mid, y1 - 0.2, f + 0.11, frame)
+	var centre := Vector2(u, mid)
+	for k in 4:
+		var a0 := Vector2.from_angle(PI + PI * k / 4.0)
+		var a1 := Vector2.from_angle(PI + PI * (k + 1) / 4.0)
+		var p := centre + a0 * (r + 0.09)
+		var q := centre + a1 * (r + 0.09)
+		var pi := centre + a0 * (r - 0.09)
+		var qi := centre + a1 * (r - 0.09)
+		_ktri(p.x, p.y, q.x, q.y, qi.x, qi.y, f + 0.11, frame)
+		_ktri(p.x, p.y, qi.x, qi.y, pi.x, pi.y, f + 0.11, frame)
+
+
 ## A shop front at u from y0 to y1 (absolute), 2 * `hw` wide: a frame in `frame`, a shop window
 ## and a door leaf (lit together by chance), a fascia band 0.7 tall over it in `fascia` (where
 ## the sign goes), and when `awning` is opaque a sloped awning 1.1 m out under the fascia.
@@ -4043,6 +4091,34 @@ func kit_balcony_cells(u0: float, u1: float, y: float, n: int, kind: Rail, rail:
 				Vector3(_a.x, 0.0, _a.y), screen)
 		_quad(Vector3(b.x, y, b.y), Vector3(a.x, y, a.y), Vector3(a.x, y + 2.3, a.y), Vector3(b.x, y + 2.3, b.y),
 				Vector3(-_a.x, 0.0, -_a.y), screen)
+	_mode = keep
+
+
+## One storey of a balcony stack whose outer edge is the front itself and whose rooms stand `depth`
+## behind it (Młotek's ends): the slab's edge, floor and underside at y (absolute), and a solid rail
+## up to 0.38 over the floor, low because a `kit_trough` stands on it. Draw the back wall yourself. 8 triangles.
+func kit_balcony_flush(u0: float, u1: float, y: float, depth: float, rail: Color, slab: Color, under: Color) -> void:
+	_kquad(u0, u1, y - 0.45, y - 0.18, 0.0, slab)
+	_kquad(u0, u1, y - 0.18, y + 0.38, 0.0, rail)
+	var keep := _mode
+	_mode = M_STONE
+	var ring := PackedVector2Array([_w(u0, -depth), _w(u1, -depth), _w(u1, 0.0), _w(u0, 0.0)])
+	_soffit(ring, y - 0.45, under)
+	_quad(Vector3(ring[0].x, y, ring[0].y), Vector3(ring[1].x, y, ring[1].y), Vector3(ring[2].x, y, ring[2].y),
+			Vector3(ring[3].x, y, ring[3].y), Vector3.UP, slab)
+	_mode = keep
+
+
+## A flower trough along a balcony's rail from u0 to u1, its underside at y (absolute), `h` tall and
+## 0.2 out from the face: front, top and a darker underside, no ends. 6 triangles.
+func kit_trough(u0: float, u1: float, y: float, h: float, col: Color) -> void:
+	_kquad(u0, u1, y, y + h, 0.2, col)
+	var keep := _mode
+	_mode = M_STONE
+	var ring := PackedVector2Array([_w(u0, -0.05), _w(u1, -0.05), _w(u1, 0.2), _w(u0, 0.2)])
+	_soffit(ring, y, col.darkened(0.35))
+	_quad(Vector3(ring[0].x, y + h, ring[0].y), Vector3(ring[1].x, y + h, ring[1].y),
+			Vector3(ring[2].x, y + h, ring[2].y), Vector3(ring[3].x, y + h, ring[3].y), Vector3.UP, col)
 	_mode = keep
 
 

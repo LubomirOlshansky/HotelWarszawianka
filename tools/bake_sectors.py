@@ -165,6 +165,37 @@ SITE_KINDS = ("boat", "houseboat")
 # floating sauna, mapped as a pavilion; build 20 M5, 2026-12-10).
 SITE_BUILDING_NAMES = ("Sauna Wisła", "Pałac Kossakowskich")
 SITE_AREAS = [
+    (-2650.5, -2153.5, -2648.5, -2151.5),  # radoslawa_osiedle (landmarks/radoslawa.gd)
+    (-2673.5, -2097.5, -2671.5, -2095.5),  # radoslawa_osiedle (landmarks/radoslawa.gd)
+    (-2598.5, -2102.5, -2596.5, -2100.5),  # radoslawa_osiedle (landmarks/radoslawa.gd)
+    (-2598.5, -2142.5, -2596.5, -2140.5),  # radoslawa_osiedle (landmarks/radoslawa.gd)
+    (-2997.5, -2488.5, -2995.5, -2486.5),  # burakowska_16 (landmarks/radoslawa.gd)
+    (-2997.5, -2545.5, -2995.5, -2543.5),  # burakowska_16 (landmarks/radoslawa.gd)
+    (-3053.5, -2488.5, -3051.5, -2486.5),  # burakowska_16 (landmarks/radoslawa.gd)
+    (-3008.5, -2605.5, -3006.5, -2603.5),  # burakowska_16 (landmarks/radoslawa.gd)
+    (-3036.5, -2549.5, -3034.5, -2547.5),  # burakowska_16 (landmarks/radoslawa.gd)
+    (-3050.5, -2579.5, -3048.5, -2577.5),  # burakowska_16 (landmarks/radoslawa.gd)
+    (-2784.5, -2070.5, -2782.5, -2068.5),  # klopot_hotel (landmarks/radoslawa.gd)
+    (-2780.5, -2094.5, -2778.5, -2092.5),  # klopot_hotel (landmarks/radoslawa.gd)
+    (-2788.5, -2104.5, -2786.5, -2102.5),  # klopot_hotel (landmarks/radoslawa.gd)
+    (-2947.5, -2302.5, -2945.5, -2300.5),  # burakowska_yard (landmarks/radoslawa.gd)
+    (-2940.5, -2295.5, -2938.5, -2293.5),  # burakowska_yard (landmarks/radoslawa.gd)
+    (-2941.5, -2318.5, -2939.5, -2316.5),  # burakowska_yard (landmarks/radoslawa.gd)
+    (-2951.5, -2288.5, -2949.5, -2286.5),  # burakowska_yard (landmarks/radoslawa.gd)
+    (-2953.5, -2317.5, -2951.5, -2315.5),  # burakowska_yard (landmarks/radoslawa.gd)
+    (-2991.5, -2298.5, -2989.5, -2296.5),  # burakowska_yard (landmarks/radoslawa.gd)
+    (-2975.5, -2306.5, -2973.5, -2304.5),  # burakowska_yard (landmarks/radoslawa.gd)
+    (-470.0, -932.0, -400.0, -855.0),  # karowa_yard: the convent's work yard outbuildings (landmarks/karowa_yard.gd)
+    (-667.5, 1173.3, -665.5, 1175.3),  # piekna_44 (landmarks/mdm_houses.gd)
+    (-701.6, 1186.7, -699.6, 1188.7),  # piekna_46 (landmarks/mdm_houses.gd)
+    (-712.9, 1158.8, -710.9, 1160.8),  # piekna_46 (landmarks/mdm_houses.gd)
+    (-672.3, 1141.7, -670.3, 1143.7),  # willa_struvego (landmarks/mdm_houses.gd)
+    (-404.6, 1424.7, -402.6, 1426.7),  # mokotowska_25 (landmarks/mdm_houses.gd)
+    (-412.2, 1323.4, -410.2, 1325.4),  # koszykowa_35 (landmarks/mdm_houses.gd)
+    (-387.8, 1319.8, -385.8, 1321.8),  # koszykowa_35 (landmarks/mdm_houses.gd)
+    (-413.9, 1355.2, -411.9, 1357.2),  # mokotowska_29a (landmarks/mdm_houses.gd)
+    (-395.1, 1376.9, -393.1, 1378.9),  # mokotowska_29a (landmarks/mdm_houses.gd)
+    (-376.5, 1376.3, -374.5, 1378.3),  # mokotowska_29a (landmarks/mdm_houses.gd)
     (29.0, 28.0, 32.0, 31.0),  # smolna_10a (landmarks/okolnik.gd)
     (-151.0, -111.0, -149.0, -109.0),  # szczygla_slab (landmarks/okolnik.gd)
     (-109.0, -40.0, -107.0, -38.0),  # foksal_10 (landmarks/okolnik.gd)
@@ -179,6 +210,19 @@ SITE_AREAS = [
     (-412.0, 1496.0, -410.0, 1498.0),  # mokotowska_19 (landmarks/mokotowska.gd)
     (-370.0, 1491.0, -368.0, 1493.0),  # mokotowska_14 (landmarks/mokotowska.gd)
     (-377.0, 1514.0, -375.0, 1516.0),  # mokotowska_12 (landmarks/mokotowska.gd)
+    (-84.0, 433.0, -82.0, 435.0),  # ksiazeca_6 (landmarks/krzyzy_houses.gd)
+    (-109.0, 436.0, -107.0, 438.0),  # nowy_swiat_2 (landmarks/krzyzy_houses.gd)
+    (-91.0, 408.0, -89.0, 410.0),  # nowy_swiat_4 (landmarks/krzyzy_houses.gd)
+    (-128.0, 686.0, -126.0, 688.0),  # hoza_1 (landmarks/krzyzy_houses.gd)
+    (-126.0, 702.0, -124.0, 704.0),  # mokotowska_73 (landmarks/krzyzy_houses.gd)
+    (-131.0, 721.0, -129.0, 723.0),  # mokotowska_71 (landmarks/krzyzy_houses.gd)
+    (-129.0, 777.0, -127.0, 779.0),  # mokotowska_67 (landmarks/krzyzy_houses.gd)
+    (-125.0, 742.0, -123.0, 744.0),  # mokotowska_69 (landmarks/krzyzy_houses.gd)
+    (-89.0, 729.0, -87.0, 731.0),  # mokotowska_64 (landmarks/krzyzy_houses.gd)
+    (-89.0, 706.0, -87.0, 708.0),  # mokotowska_64 (landmarks/krzyzy_houses.gd)
+    (-76.0, 725.0, -74.0, 727.0),  # mokotowska_64 (landmarks/krzyzy_houses.gd)
+    (-154.0, 454.0, -152.0, 456.0),  # plac3krzyzy_16 (landmarks/krzyzy_houses.gd)
+    (-170.0, 461.0, -168.0, 463.0),  # plac3krzyzy_16 (landmarks/krzyzy_houses.gd)
     (-496.0, -950.0, -486.0, -932.0),  # Karowa 20, unnamed office outline (landmarks/karowa.gd).
     (-420.0, -996.0, -412.0, -982.0),  # Karowa 14/16, unnamed apartments outline.
     (-1460.0, -775.0, -1400.0, -672.0),  # mbpr: the 86 m slab of the Mazowieckie Biuro Planowania Regionalnego (landmarks/muranow.gd)
@@ -396,6 +440,8 @@ SITE_AREAS = [
     (-2215.0, -2592.0, -2020.0, -2468.0),   # Słomińskiego 5 and 7 (unnamed in OSM; muranow.gd S7_BOX, S5_BOX)
     (-1250.0, -2490.0, -1047.0, -2355.0),   # PWPW's unnamed ranges and reception (old_town.gd _find_pwpw)
     (-1360.0, -262.0, -1275.0, -225.0),     # Próżna's two south tenements (landmarks.gd _find_prozna, F's photos 2026-11-08)
+    (-1300.0, -1630.0, -1160.0, -1505.0),   # the houses down Długa and Miodowa by plac Krasińskich (unnamed; plac_krasinskich.gd)
+    (-1240.0, -1850.0, -1168.0, -1682.0),   # and Długa 22 and Świętojerska 9 behind it
     (-1345.0, -1812.0, -1200.0, -1690.0),   # Sąd Najwyższy: its wings, columns and beams (unnamed in OSM; sad_najwyzszy.gd)
     (-1400.0, -1785.0, -1335.0, -1728.0),   # and the IPN wing with the bridge over the street
     (-270.0, -1510.0, -20.0, -1260.0),      # the boulevards' bar pavilions (landmarks.gd BULWAR_PAW_BOX)
@@ -584,6 +630,13 @@ SITE_AREAS = [
     (-2685, -722, -2609, -688),   # church_zytnia_dom_zakonny_tyl
     (-1616, -2176, -1579, -2127), # jana_bozego, the two unnamed Bonifraterska wings
     (-1511, -2040, -1504, -2033), # bonifraterska_10
+    (-745.0, -190.0, -718.0, -146.0),   # powstancow_pergola: the car park's two unnamed pavilions
+    (-704.0, -80.0, -691.0, -68.0),   # powstancow_pavilion (powstancow.gd): the car park's unnamed glass stairs
+    (-792.0, -279.0, -741.0, -245.0),   # swietokrzyska14 (powstancow.gd): the brown house's unnamed parts
+    (-668.0, -87.0, -616.0, -56.0),   # warecka_hotel (powstancow.gd _find_warecka_hotel): the unnamed hotel outline
+    (302.0, -1645.0, 329.0, -1605.0),   # klopotowskiego_2 (kladka_houses.gd): the unnamed slab outline
+    (380.0, -1657.0, 407.0, -1634.0),   # okrzei_1a (kladka_houses.gd): the unnamed tower outline
+    (-112.0, -1180.0, -55.0, -1128.0),   # karowa_corner_pavilions (kladka_west.gd): the four unnamed outlines
     (-1642, -2082, -1634, -2075), # bonifraterska_13
     (-1710, -2144, -1665, -2137), # bonifraterska_15 and its Muranowska arm
     (-1565, -2140, -1558, -2135), # bonifraterska_10b

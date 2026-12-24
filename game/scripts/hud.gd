@@ -269,6 +269,8 @@ var _map_tap: Array = []
 ## Helicopter height pads: +1 held climbs, -1 sinks.
 var climb := 0.0
 var flying := false
+## A guided flight (tajny_klient.gd, first_flight.gd): the ▲ ▼ pads and the ✕ are away, and hints about flying keep quiet.
+var guided := false
 ## Whether the opening has unlocked HELI and the phone.
 var vehicle_shown := true
 ## Loop 2e: pixels per point (the HUD was sized in 720-line units before), the screen and its
@@ -287,6 +289,9 @@ var _vehicle_button: Button
 ## Older fixtures share one access flag. Governed saves resolve the two independently.
 var flight_access := Callable()
 var _vehicle_locked := false
+## A locked HELI pressed: rings the friend whose chapter opens it (story_quests.gd `bind_opening`: Kebabulo) and returns true;
+## false when nobody can ring now, and the toast says it instead.
+var heli_call := Callable()
 const LOCKED_ALPHA := 0.45
 static var LOCKED_HELI: Array = preload("res://scripts/first_steps.gd").words("fm_heli_locked")
 var _phone_button: Button
@@ -1360,7 +1365,7 @@ func _layout_fixed() -> void:
 		# F 2026-12-20 playtest: they stay up in flight too (were hidden: a pinch was the only zoom).
 		# Once the player pinches they leave the driving screen (`set_zoom_known`).
 		for zb: Button in [_zoom_in_button, _zoom_out_button]:
-			zb.visible = flying or not _zoom_known
+			zb.visible = (flying or not _zoom_known) and not race_view
 			zb.size = zb.custom_minimum_size
 			zb.position = Vector2(zx, zy)
 			zy += zb.size.y + ceili(GAP * pt)
@@ -1861,6 +1866,8 @@ func _pedal_rects(thumb := true) -> Array[Rect2]:
 	if touch_off or (_pedals_hidden and not flying):
 		return out  # desktop: --no-touch keeps none
 	var disc := func(c: Vector2, r: float) -> Rect2: return Rect2(c - Vector2.ONE * r, Vector2.ONE * r * 2.0)
+	if flying and guided:
+		return out
 	if flying:
 		out.append(disc.call(_climb_centre(1), (PAD_R + 4.0) * pt))
 		out.append(disc.call(_climb_centre(-1), (PAD_R + 4.0) * pt))
@@ -1984,6 +1991,8 @@ func touch_targets() -> Dictionary:
 	var disc := func(c: Vector2, r: float) -> Rect2: return Rect2(c - Vector2.ONE * r, Vector2.ONE * r * 2.0)
 	if touch_off:
 		pass  # desktop: --no-touch, no pedals or pads to press
+	elif flying and guided:
+		pass
 	elif flying:
 		out["climb"] = disc.call(_climb_centre(1), PAD_R * pt)
 		out["sink"] = disc.call(_climb_centre(-1), PAD_R * pt)
@@ -2179,7 +2188,7 @@ func pill_free() -> bool:
 ## has a rank (check_stuck_offer.gd fails on an unranked show_pill): the offers by a place (KASETA,
 ## START KURS, PRZYSTAŃ, the Tapczan door, the chair race's staff door) lowest, the tow, a rescue call, and the drag race's own
 ## controls (START DRAG, ⬆ BIEG) on top, since a race must never lose its start or its gear button.
-const PILL_RANK := {"tape": 1, "ride_start": 1, "boat": 1, "tapczan": 1, "chairs": 1, "unstuck": 2, "call": 3,
+const PILL_RANK := {"tape": 1, "ride_start": 1, "boat": 1, "tapczan": 1, "chairs": 1, "race_spot": 1, "unstuck": 2, "call": 3,
 		"drag": 4, "drag_shift": 4, "closed_race": 4}
 
 
@@ -2236,10 +2245,6 @@ func _perf_lines() -> String:
 	return "\n".join(lines.slice(0, 2))
 
 
-func perf_visible() -> bool:
-	return bool(_wants.get(_perf, false))
-
-
 ## Loop 2b: the bench's result: a card in the middle with the numbers (monospace, the same
 ## text as the clipboard's), KOPIUJ · COPY and ZAMKNIJ · CLOSE (44 pt). Loop 2e: the buttons
 ## sit in its title row and the numbers wrap to the card, so it fits a phone without shrinking.
@@ -2256,10 +2261,6 @@ func show_bench_card(text: String) -> void:
 func hide_bench_card() -> void:
 	if _bench_card != null:
 		_bench_card.visible = false
-
-
-func bench_card_visible() -> bool:
-	return _bench_card != null and _bench_card.visible
 
 
 func _build_bench_card() -> void:
@@ -3038,7 +3039,8 @@ func _v3_button(b: Button, primary: bool) -> void:
 ## "icon" Texture2D (left of the kicker), "headline" [pl, en] (19 pt under the kicker), "sum" the
 ## order's pay on the right ("+45"), "big" the receipt's sum under the kicker ("+57 zł ★★☆"),
 ## "stamps" [[pl, en, gold], ...] (HELI ✓), "lines" [[[pl, en], value], ...] (the receipt's rows),
-## "chips" [[pl, en, gold], ...] (1,2 km · ~3 min), "body" false hides the body text.
+## "chips" [[pl, en, gold], ...] (1,2 km · ~3 min), "body" false hides the body text, "gold" makes a
+## stacked card's first button the gold one, "close" the button its ✕ presses (`set_card_close`).
 func set_card_ticket(t: Dictionary) -> void:
 	_clear_card_ticket()
 	var icon: Texture2D = t.get("icon", null)
@@ -3072,6 +3074,11 @@ func set_card_ticket(t: Dictionary) -> void:
 	_card_chips.visible = _card_chips.get_child_count() > 0
 	if not bool(t.get("body", true)):
 		_card_body.visible = false
+	var first := _card_buttons.get_node_or_null("button0") as Button
+	if bool(t.get("gold", false)) and first != null:
+		_make_primary(first)
+	if int(t.get("close", -1)) >= 0:
+		_set_card_x(int(t["close"]))
 	_card.reset_size()
 	_mark()
 
@@ -4215,6 +4222,20 @@ func set_flying(on: bool) -> void:
 	_mark()
 
 
+func set_guided(on: bool) -> void:
+	guided = on
+	if _status_abort != null:
+		_status_abort.visible = not on  # a guided flight has no way out, so no dead ✕
+	climb = 0.0
+	_climb_index = -1
+	_pad.queue_redraw()
+
+
+## The ▲ ▼ pads are on the screen (drawn, touched and kept clear of).
+func _climb_pads() -> bool:
+	return flying and not guided and not touch_off
+
+
 ## The speech bubbles (bubbles.gd): above the target pointer, below the panels. PT-10: the
 ## pointer used to draw over every bubble and the banner.
 func add_speech(b: Bubbles) -> void:
@@ -4384,7 +4405,7 @@ func set_turn_entrance(screen: Vector2, street: String, alpha: float) -> void:
 ## The arrow follows the road (Settings → Kierunek: Trasa, the default) and has a route to follow,
 ## on the ground.
 func _road_arrow() -> bool:
-	return Access.arrow == Access.ARROW_ROUTE and _guide_ok and _guide_generation == _target_generation and _guide_goal == _target_goal and not flying
+	return Access.arrow == Access.ARROW_ROUTE and _guide_ok and _guide_generation == _target_generation and _guide_goal == _target_goal and not flying and not race_view
 
 
 ## Where the edge arrow points from the screen's middle: the guide's way (the road arrow), else the
@@ -5244,6 +5265,15 @@ func poi_mark(at: Vector2, half: float, colour: Color, shape: int) -> void:
 			var jaw := head + d * h * 0.22
 			var m := Vector2(0.7071, 0.7071) * h * 0.1
 			_tri_quad(jaw - m - d * h * 0.06, jaw - m + d * h * 0.3, jaw + m + d * h * 0.3, jaw + m - d * h * 0.06, [colour, colour, colour, colour])
+		MapIcons.POI_FLAG:
+			# A chequered flag on a disc in `colour`: the pole, three by two dark and white tiles.
+			var h := half * 1.25
+			var ink := Color(OUTLINE, colour.a)
+			_tri_fan(at, h + o, 0.0, TAU, ink)
+			_tri_fan(at, h, 0.0, TAU, colour)
+			_tri_rect(Rect2(at + Vector2(-0.56, -0.62) * h, Vector2(0.14, 1.3) * h), ink)
+			for k in 6:
+				_tri_rect(Rect2(at + Vector2(-0.42 + 0.36 * (k % 3), -0.62 + 0.36 * (k / 3)) * h, Vector2.ONE * 0.36 * h), ink if k % 2 == 0 else white)
 		_:
 			_tri_rect(Rect2(at - Vector2.ONE * (half + o), Vector2.ONE * (half + o) * 2.0), Color(OUTLINE, colour.a))
 			_tri_rect(Rect2(at - Vector2.ONE * half, Vector2.ONE * half * 2.0), colour)
@@ -6314,7 +6344,7 @@ func _input(event: InputEvent) -> void:
 		if touch.pressed:
 			if _over_panel(touch.position):
 				pass  # a button takes it
-			elif not touch_off and flying and (touch.position.distance_to(_climb_centre(1)) < PAD_REACH * pt
+			elif _climb_pads() and (touch.position.distance_to(_climb_centre(1)) < PAD_REACH * pt
 					or touch.position.distance_to(_climb_centre(-1)) < PAD_REACH * pt):
 				_climb_index = touch.index
 				climb = 1.0 if touch.position.distance_to(_climb_centre(1)) < touch.position.distance_to(_climb_centre(-1)) else -1.0
@@ -6562,7 +6592,7 @@ func _track_tap(touch: InputEventScreenTouch) -> void:
 	if touch.pressed:
 		var p := touch.position
 		var on_control := _over_panel(p) or p.y < _row_bottom() or (_minimap != null and _minimap.get_global_rect().has_point(p)) \
-				or (flying and (p.distance_to(_climb_centre(1)) < PAD_REACH * pt or p.distance_to(_climb_centre(-1)) < PAD_REACH * pt)) \
+				or (_climb_pads() and (p.distance_to(_climb_centre(1)) < PAD_REACH * pt or p.distance_to(_climb_centre(-1)) < PAD_REACH * pt)) \
 				or _on_pedals(p)
 		if not on_control and _taps.is_empty():
 			_taps[touch.index] = [p, Time.get_ticks_msec()]
@@ -7092,7 +7122,7 @@ func spotlight_target_rect(target := "") -> Rect2:
 		"phone":
 			return Rect2(_phone_button.position, _phone_button.size) if _phone_button.visible else Rect2()
 		"climb":
-			return disc.call(_climb_centre(1), PAD_R * pt) if flying and not touch_off else Rect2()
+			return disc.call(_climb_centre(1), PAD_R * pt) if _climb_pads() else Rect2()
 		"brake":
 			if flying or touch_off or _pedals_hidden:
 				return Rect2()
@@ -7620,9 +7650,26 @@ func _can_fly() -> bool:
 	return bool(flight_access.call()) if flight_access.is_valid() else vehicle_shown
 
 
+## A race in a camera of its own (closed_race.gd `_lend`): the zoom buttons, HELI and the phone do nothing there, so
+## they leave the screen to the road. So do the target's mark and the turn cue: the rails and the boards show the way.
+var race_view := false:
+	set(on):
+		if on == race_view:
+			return
+		race_view = on
+		if on:
+			_vehicle_button.visible = false
+			_phone_button.visible = false
+		else:
+			set_vehicle_shown(vehicle_shown)
+		_layout()
+
+
 ## Phone visibility and the ability to start flying have separate unlocks.
 func set_vehicle_shown(on: bool) -> void:
 	vehicle_shown = on
+	if race_view:
+		return
 	var locked := not _can_fly() and not flying
 	if _vehicle_button.visible and _vehicle_locked == locked and _phone_button.visible == on:
 		return
@@ -7644,9 +7691,20 @@ func _on_vehicle_pressed() -> void:
 ## this (main.gd `_toggle_vehicle`) before take-off.
 func refuse_locked() -> bool:
 	if _vehicle_locked:
-		heli_refused.emit()
-		toast(LOCKED_HELI[0], LOCKED_HELI[1], Messages.ALERT)
+		explain_locked()
 	return _vehicle_locked
+
+
+## Players tap the locked chip again and again (build 21: 7 of 28, three times in a row), so the tap
+## leads to the helicopter: Kebabulo's call when it can ring, else one toast that says how to earn it.
+## Over an open card (his call, his offer) it says nothing: the card names the helicopter, and a toast
+## queued behind it held back the first instruction of the chapter.
+func explain_locked() -> void:
+	heli_refused.emit()
+	if card_showing():
+		return
+	if not heli_call.is_valid() or not bool(heli_call.call()):
+		toast(LOCKED_HELI[0], LOCKED_HELI[1], Messages.ALERT)
 
 
 ## F 2026-11-26 (the phone with jobs): opens the phone for phone_rules.gd's `model`.
@@ -7781,6 +7839,8 @@ func _draw_pad() -> void:
 		_pad.draw_circle(_stick_origin, STICK_R * pt, Color(CARD_BG, 0.72))
 		_pad.draw_arc(_stick_origin, STICK_R * pt - 0.6 * pt, 0, TAU, 40, Color(1, 1, 1, 0.3), 1.3 * pt)
 		_pad.draw_circle(_stick_point, 16.0 * pt, Color(INK, 0.9))
+	if flying and guided:
+		return
 	if flying:
 		for direction in _UP_DOWN:
 			var c := _climb_centre(direction)
@@ -8023,7 +8083,7 @@ func set_phone_badge(n: int) -> void:
 ## On screen: a bobbing pointer over the target with the distance. Off screen: an arrow on the
 ## safe area's edge (below the top row, clear of the status panel), pointing the way.
 func _draw_target() -> void:
-	if not _target_visible:
+	if not _target_visible or race_view:
 		return
 	if _entrance_alpha > 0.0:
 		var entrance := turn_entrance_layout()

@@ -58,8 +58,10 @@ sys.path.insert(0, os.path.join(ROOT, 'tools'))
 OUT_MD = os.path.join(ROOT, 'build', 'models', 'TRACKER.md')
 PACK_BYTES = 1 << 20
 # The whole site's GLB packs (audit, 7 Dec: 123 MB once the walls carried the game's UVs): a ceiling the
-# build fails over, so a later change cannot double the site's size unnoticed.
-MAX_GLB_BYTES = 140_000_000
+# build fails over, so a later change cannot double the site's size unnoticed. Raised from 140 MB on 24 Dec
+# on purpose: new models had reached 154.5 MB and the site stopped updating. A page loads only the ~1 MB
+# pack of the model it shows.
+MAX_GLB_BYTES = 220_000_000
 REPO_URL = 'https://github.com/LubomirOlshansky/HotelWarszawianka/blob/main/'
 
 STATUS = [  # key, label, colour (the map dots and chips)

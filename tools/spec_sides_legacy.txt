@@ -9,7 +9,6 @@ alberta.md
 allegro_bliska.md
 ambasada_wloch.md
 anna.md
-archikatedra.md
 architektura.md
 archiwum_agad.md
 arkada.md
@@ -120,7 +119,6 @@ dzieciatka.md
 dziekanka.md
 dzielnica19.md
 dziennikarstwa.md
-elektrownia.md
 elzbietanki.md
 faustyna_klasztor.md
 feniks.md
@@ -148,7 +146,6 @@ holiday_inn.md
 hortus.md
 hoserow.md
 hotel_mazowiecki.md
-hotel_warszawa.md
 ibis_budget.md
 ibis_stare_miasto.md
 ibis_styles.md
@@ -211,7 +208,6 @@ kazimierz_sakramentki.md
 kazimierzowski.md
 kemal.md
 kiersnowska.md
-kladka.md
 klif.md
 klinika_dermatologiczna.md
 klopotowskiego_18.md
@@ -225,7 +221,6 @@ konwiktorska_7.md
 konwiktorska_9.md
 kopernik.md
 kordegarda.md
-kosciuszkowcy.md
 koszyki.md
 kozia9.md
 krakowiacy.md
@@ -257,7 +252,6 @@ m19.md
 m2.md
 m20.md
 m21.md
-m22.md
 m23.md
 m24.md
 m25.md
@@ -305,7 +299,6 @@ mirowska.md
 misjonarze.md
 misjonarze_radna.md
 misjonarze_tyl.md
-mlotek.md
 mlt_west.md
 moderna.md
 mokotowska_square.md
@@ -321,8 +314,6 @@ muzeum_zoologii.md
 narodzenia.md
 nautilus.md
 nawiedzenia_nmp.md
-nbp.md
-nbp_centrala.md
 ncs.md
 neofilologii.md
 niecala7.md
@@ -389,7 +380,6 @@ poczta_praga.md
 pod_gryfami.md
 pod_strzelcem.md
 pokorna2.md
-polin.md
 politechnika.md
 polityka_bldg.md
 polna_corner.md
@@ -402,7 +392,6 @@ pomnik_dmowskiego.md
 pomnik_korfantego.md
 pomnik_kosciuszki.md
 pomnik_paderewskiego.md
-pomnik_powstania.md
 pomnik_reagana.md
 pomnik_roweckiego.md
 pomnik_solidarnosci.md
@@ -462,7 +451,6 @@ rondo1.md
 rostkowski.md
 rotunda.md
 rpo.md
-rynek.md
 sad_okregowy.md
 sad_rejonowy_ogrodowa.md
 sala_faustyny.md
@@ -482,7 +470,6 @@ slominskiego7.md
 sluzki_dom_generalny.md
 smolna38.md
 sobieski.md
-socjologii.md
 solec_dom.md
 solec_residence.md
 sp_210.md
@@ -500,11 +487,9 @@ stolowka_pw.md
 stratos.md
 strzelnica_legia.md
 stygmatow.md
-swedecenter.md
 swietochowski.md
 sww.md
 symfonia.md
-syrenka_powisle.md
 szarytki.md
 szarytki_zaulek.md
 szkola_biznesu.md
@@ -522,7 +507,6 @@ teppera_duckerta.md
 tides.md
 torwar.md
 torwar2.md
-towarowa22.md
 tower75.md
 tower_white.md
 trojca.md
@@ -531,7 +515,6 @@ tvp_powstancow.md
 tyszkiewicz_potocki.md
 uczennice_boskiego_mistrza.md
 ufficio_primo.md
-ujazdowski.md
 ujazdowskie_row1.md
 ujazdowskie_row2.md
 underpass-emilii-plater.md
@@ -543,8 +526,6 @@ urzad_telekom.md
 usc_praga.md
 uw_kampus.md
 v_tower.md
-varso.md
-varso_place.md
 villa_bogoria.md
 vitkac.md
 vizja_park.md

@@ -5,7 +5,6 @@
 adwentysci.md
 alberta.md
 anna.md
-archikatedra.md
 archiwum_agad.md
 arkadia.md
 ateneum.md
@@ -50,7 +49,6 @@ duch.md
 dworzec_wodny.md
 dzieciatka.md
 dzielnica19.md
-elektrownia.md
 elzbietanki.md
 faustyna_klasztor.md
 feniks.md
@@ -64,7 +62,6 @@ gmach_chemii.md
 gwardii.md
 harczyk.md
 hortus.md
-hotel_warszawa.md
 instytut_techniki_cieplnej.md
 intraco.md
 jablkowscy.md
@@ -82,11 +79,9 @@ karol.md
 kaskada.md
 katedra_polowa.md
 kazimierzowski.md
-kladka.md
 klopotowskiego_18.md
 kopernik.md
 kordegarda.md
-kosciuszkowcy.md
 koszyki.md
 kozia9.md
 krasinski.md
@@ -110,7 +105,6 @@ mirowska.md
 misjonarze.md
 misjonarze_radna.md
 misjonarze_tyl.md
-mlotek.md
 moderna.md
 mostowski.md
 mpw.md
@@ -118,8 +112,6 @@ msn.md
 muzeum_etnograficzne.md
 muzeum_niepodleglosci.md
 narodzenia.md
-nbp.md
-nbp_centrala.md
 niecala7.md
 niepokalanego.md
 nik.md
@@ -156,12 +148,10 @@ plebania_zagorna.md
 plebania_zwycieskiej.md
 poczta.md
 pokorna2.md
-polin.md
 politechnika.md
 polonia.md
 polskie_radio.md
 pomnik_ak.md
-pomnik_powstania.md
 pomnik_witosa.md
 poniatowski.md
 port_praski.md
@@ -180,7 +170,6 @@ rodziny_maryi.md
 rodziny_maryi_pawilon.md
 rondo-dmowskiego.md
 rondo1.md
-rynek.md
 sad_okregowy.md
 sala_faustyny.md
 saski.md
@@ -203,7 +192,6 @@ stacja_muzeum.md
 stadion_pkp.md
 stadium.md
 staszic.md
-syrenka_powisle.md
 szarytki.md
 szarytki_zaulek.md
 szpitalna5.md
@@ -214,20 +202,16 @@ teatr.md
 teatr_polski.md
 tides.md
 torwar.md
-towarowa22.md
 trojca.md
 trojca_solec.md
 uczennice_boskiego_mistrza.md
 ufficio_primo.md
-ujazdowski.md
 ujazdowskie_row1.md
 ujazdowskie_row2.md
 underpass-emilii-plater.md
 unique.md
 uw_kampus.md
 v_tower.md
-varso.md
-varso_place.md
 vitkac.md
 wcf.md
 wedel.md

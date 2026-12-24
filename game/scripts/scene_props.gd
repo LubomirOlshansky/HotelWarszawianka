@@ -24,6 +24,7 @@ const IVORY := "#f6f3ea"
 ## Each scene's things: [name, boxes of centre, size, colour], four at most.
 const SETS := {
 	"wedding": ["bride", "photographer", "balloons", "balloon"],
+	"wedding_photo": ["bride", "veil", "pigeon", "hat"],
 	"piano": ["piano", "hoist", "sheet", "puff"],
 	"brama": ["rope", "sweets"],
 }
@@ -98,6 +99,19 @@ static func boxes(id: String) -> Array:
 		"balloon":
 			return [[Vector3(0, 1.75, 0), Vector3(0.03, 1.2, 0.03), WHITE], [Vector3(0, 2.55, 0), Vector3(0.44, 0.58, 0.44), ""],
 				[Vector3(0, 2.55, 0), Vector3(0.56, 0.38, 0.38), ""], [Vector3(0, 2.55, 0), Vector3(0.38, 0.38, 0.56), ""]]
+		"veil":
+			# The bride's veil in the wind, streaming out behind her head.
+			return [[Vector3(0, 1.72, 0.45), Vector3(0.5, 0.05, 0.8), "#ffffff"], [Vector3(0.06, 1.84, 1.15), Vector3(0.6, 0.05, 0.75), "#ffffff"],
+				[Vector3(-0.06, 1.74, 1.85), Vector3(0.7, 0.05, 0.75), "#ffffff"], [Vector3(0.05, 1.88, 2.5), Vector3(0.56, 0.05, 0.6), "#ffffff"]]
+		"pigeon":
+			# A Warsaw pigeon, half as big again as a real one to be seen in the picture.
+			return [[Vector3(0, 0.16, 0), Vector3(0.24, 0.22, 0.44), "#7d8594"], [Vector3(0, 0.36, -0.2), Vector3(0.16, 0.2, 0.17), "#4f6f73"],
+				[Vector3(0, 0.36, -0.32), Vector3(0.06, 0.05, 0.1), "#e8a53a"], [Vector3(0, 0.24, 0.02), Vector3(0.84, 0.05, 0.28), "#aab1bd"],
+				[Vector3(0, 0.18, 0.32), Vector3(0.18, 0.05, 0.26), "#3d434e"]]
+		"hat":
+			# Aunt Bożenka's hat, at the height of her head.
+			return [[Vector3(0, 1.76, 0), Vector3(1.0, 0.06, 0.7), "#2fb5c4"], [Vector3(0, 1.76, 0), Vector3(0.7, 0.06, 1.0), "#2fb5c4"],
+				[Vector3(0, 1.88, 0), Vector3(0.36, 0.22, 0.36), "#2fb5c4"], [Vector3(0.24, 1.88, -0.2), Vector3(0.26, 0.2, 0.26), "#ffd23f"]]
 		"rope":
 			# The brama weselna's rope across the street, along X, with ribbons and flowers to be seen from above.
 			var list := [[Vector3(0, 0, 0), Vector3(ROPE_WIDE, 0.12, 0.12), "#ffffff"]]

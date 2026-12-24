@@ -7,6 +7,7 @@
 extends RefCounted
 
 const Release := preload("res://scripts/release.gd")
+const Beacon := preload("res://scripts/beacon.gd")
 const MapBuilder := preload("res://scripts/map_builder.gd")
 const Car := preload("res://scripts/car.gd")
 const Heli := preload("res://scripts/heli.gd")
@@ -363,13 +364,11 @@ var secret_rave := false
 var rave_spot := ""
 var rave_log := false
 var _rave_auto := false
-## Za deckami (smola-decks loop, stage B; club.gd `wire`): --decks goes straight into a set in Smoła's
-## room (it sets --rave-club too, so the room's own test start takes the run in); --decks-bot=perfect|
-## mid|poor|none lets a bot play it (decks_sim.gd's bots); --decks-log prints the set's lines (the
-## `decks: over:` line, a frame note 3 s in).
-var decks_flag := ""
-var decks_bot := ""
-var decks_log := false
+## Do świtu, the vampire game in Smoła (club.gd `wire`): --dawn goes straight in (it is --rave-club: the
+## game starts by itself in the room); --dawn-bot=perfect|mid|poor|none lets a bot play it (dawn_sim.gd's
+## bots); --dawn-log prints its lines (the `dawn: over:` and `dawn: paid` lines, a frame note 20 s in).
+var dawn_bot := ""
+var dawn_log := false
 var dekalog_flag := ""
 var dekalog_log := false
 var stories_log := false
@@ -905,6 +904,8 @@ func parse_with(args: PackedStringArray) -> void:
 			GpuQuirks.forced = true  # the Adreno 6xx shaders on any GPU (gpu_quirks.gd)
 		elif arg == "--nohud":
 			hide_hud = true
+		elif arg == "--no-circles":
+			Beacon.Circle.off = true  # beacon.gd: a still of the plain street
 		elif arg == "--no-touch":
 			no_touch = true  # desktop: --no-touch
 		elif arg == "--mac" or arg == "--mac=on":
@@ -1350,13 +1351,12 @@ func parse_with(args: PackedStringArray) -> void:
 			chairs_log = true
 		elif arg == "--rave-log":
 			rave_log = true
-		elif arg == "--decks":
-			decks_flag = "on"
+		elif arg == "--dawn":
 			rave_flag = "club"
-		elif arg.begins_with("--decks-bot="):
-			decks_bot = arg.trim_prefix("--decks-bot=")
-		elif arg == "--decks-log":
-			decks_log = true
+		elif arg.begins_with("--dawn-bot="):
+			dawn_bot = arg.trim_prefix("--dawn-bot=")
+		elif arg == "--dawn-log":
+			dawn_log = true
 		elif arg in ["--shisha-call", "--shisha-meet", "--shisha-door", "--shisha-arrive", "--shisha-lounge", "--shisha-terrace", "--shisha-spot"]:
 			shisha_flag = arg.trim_prefix("--shisha-")
 		elif arg.begins_with("--shisha="):

@@ -33,7 +33,7 @@ already stay away while an activity runs.
 | 5 | Out to Podwale | Wąski Dunaj | 300 m | joins the convoy, which stands there hooting |
 | 6 | Brama weselna | Podwale, where the convoy stands | 10 s | neighbours hold a rope across; three hoots or SWEETS and it drops |
 | 7 | **Convoy 1** | Podwale, Długa, Miodowa, Solidarności, Nowy Zjazd, Dobra, Karowa (held by waypoints) | 2.5 km, about 3.5 min | keeps up with Krzychu |
-| 8 | Photo 3 | the bend of Karowa, on the viaduct's pavement, the balustrade behind | 15 s | |
+| 8 | Photo 3 | the bend of Karowa, on the hatched ground beside the parked convoy, the viaduct's arches behind | 15 s | |
 | 9 | **Convoy 2** | Karowa, Dobra, Lipowa, the riverside, Most Świętokrzyski | 1.7 km, about 2 min | the fast one |
 | 10 | Photo 4, everybody | the middle of Most Świętokrzyski | 20 s | the convoy stops on the bridge with its hazards on, of course |
 | 11 | The album | card | | sees their own four pictures, picks the cover, is paid |
@@ -84,7 +84,7 @@ away for 90 s, or are over 600 m off and out of sight, the convoy drives on to t
 
 ## The photo: one tap
 
-1. You stop in the ring. The view closes in on the couple (`close_shot`, tighter than today's: about 0.2 of the normal view, so a person is a tenth of the screen; the couple turn to the camera, whose angle doesn't change), who get out and walk to their spot (3 s).
+1. You stop in the ring. The view closes in on the couple (`close_shot`, tighter than today's: about 0.2 of the normal view, so a person is a tenth of the screen; the couple turn to the camera, whose side and angle over the ground are the stop's own), who get out and walk to their spot (3 s).
 2. The HUD gives way to a viewfinder with one big shutter button. The couple run through a loop of about 6 s: getting ready, **the moment** (a kiss, a lift, the veil flying; 1.5 s, announced by the guests' "Gorzko!"), then something goes wrong (Aunt Bożenka walks in, a pigeon, the veil over his face).
 3. A tap freezes the frame with a flash and a click, at once. Up to three pictures a stop, NEXT after the first; the best one goes in the album.
    Every stop has its own turn: Zamkowy the plain kiss (it teaches), Rynek the veil and a skater who can't stop, Karowa the lift and the pigeon, the bridge everybody and Bożenka's hat.
@@ -95,6 +95,14 @@ The picture is a real one, taken from the player's own screen (`fotka.gd` alread
 paint, their Warsaw. Outtakes pay the same as album pictures; "Bożenka in all four" has its own end line.
 
 **Pay** *guess*: 200 zł + 20 zł a framed picture + up to 80 zł for the two ribbons + 40 respect. All perfect: 360 zł in about 8.5 minutes, 42 zł a minute; a plain run about 30, the level of the słoiki.
+
+## Who says what, and what is heard
+
+The words are `dialogue.json`'s `wedding_quest` (the game, Krzychu, the neighbours, the prints) and `wedding_couple` (every line has a `who`: Kinga, Igor, Krzychu or Bożenka, whose portrait stands beside it). A tag with several lines gives them in turn, so three outtakes at one stop have three jokes.
+
+- **The back seat:** a line 2.5 s into each drive, and one about every 45 s on a leg of the convoy (four on the first, two on the second). In liquid rain the first one is about the rain.
+- **Aunt Bożenka** has a word in the viewfinder as things go wrong, until the next shout. At the first stop she waits for the first picture, so that the hint stays readable.
+- **Heard:** the guests' "Gorzko!" before the moment, their cheer with a framed print and their laugh with an outtake; at the mishap the skater's blades (Rynek), the pigeons (Karowa), the gust that takes the hat (the bridge); an accordion at the brama and at the album. ElevenLabs takes, prompts in `game/audio/sfx/sources.json`.
 
 ## How it is built
 
@@ -121,8 +129,8 @@ aboard. The usual resume can't do it: it puts the car on the nearest traffic lan
 0. **Two looks before any code** (0.5 day): one game still per photo place with stand-in figures at the closer view. A place that doesn't read is moved; if Karowa fails, three stops remain.
 1. **The convoy alone** (2-2.5 days): `wedding_convoy.gd`, `--wedding-quest=convoy1|convoy2`, a bench in `check_wedding.gd` with the slow, average, stopping and wrong-turn drivers, several seeds, Low and Busy, the stop on the bridge included. It sets the pass marks. A56 script time with it on and off: over +0.25 ms it doesn't ship.
 2. **The quest without pictures** (2-2.5 days): call, stops, Old Town, guards, brama, save and resume at every beat, pay. **Built 2026-12-24** (`wedding.gd`, `check_wedding_quest.gd`): the couple take the picture themselves for now (about 8 s a stop); balloons on Krzychu's roof tell his white car from the others.
-3. **The photo** (2.5 days): couple, poses, viewfinder, verdicts, album.
-4. **Words, faces, sounds, play test** (1.5 days): Polish and English, portraits of Krzychu, Kinga, Igor and Bożenka by Codex image generation, agent `play-tester`.
+3. **The photo** (2.5 days): couple, poses, viewfinder, verdicts, album. **Built 2026-12-24** (`wedding_shoot.gd`, `wedding_finder.gd`): the round is 6 s, "Gorzko!" at 1.6, the moment 2.2-3.9, the mishap 4.2-5.6; the quest stays behind its flag until the words, faces and sounds are in.
+4. **Words, faces, sounds, play test** (1.5 days). **Built 2026-12-24**: see "Who says what, and what is heard". The quest still waits behind its flag for the A56 number of the convoy and `docs/phone-check/24wedding2.md`.
 
 About 9 agent-days; each phase is a pull request in its own thread, off behind `--wedding-quest` until phase 3 is in. Phases 1 and 2 need the audit (per frame, save data).
 
@@ -133,18 +141,20 @@ About 9 agent-days; each phase is a pull request in its own thread, off behind `
 - Played from the title: the plain way; stopping for a minute mid-leg; driving off the other way; closing the app on the bridge; never tapping.
 - **Only the phone can show:** the A56 number, the hitch of taking the picture, whether the viewfinder reads at arm's length.
 
-## Phase 0: the four places
+## The four places
 
-Test stills at noon with stand-in people, 2026-12-23. All four read, so there are four stops. Where the couple stand (x, z), the camera's yaw and the height of the view:
+Phase 0's test stills (noon, stand-in people, 2026-12-23) said all four read. Phase 3 framed them again in the running game: where the couple stand (x, z), the camera's yaw and angle over the ground, the height of the view and how far its middle is raised. `data/wedding.json` holds the numbers in use.
 
-| Place | Couple | Yaw | View |
+| Place | Couple | Yaw, angle | View |
 | --- | --- | --- | --- |
-| Plac Zamkowy, the Column's steps (0.6 m over the ground) | -722, -1456.5 | 10 | 16 m, raised 4.5 m |
-| Rynek, the gap between the stalls south-east of the rink | -782, -1742.7 | 75 | 15 m, raised 4.2 m |
-| Karowa, the viaduct's pavement | -321.2, -910.6 | 0 | 13 m, raised 2 m |
-| Most Świętokrzyski, the strip between the carriageways | 690, -864 | -54.7 | 15 m, raised 2.2 m |
+| Plac Zamkowy, the Column's steps (0.6 m over the ground) | -722, -1456.5 | 10, 22 | 13 m, raised 4.4 m |
+| Rynek, the gap between the stalls south-east of the rink, the Mermaid above them | -784.3, -1744.3 | 76, 25 | 19 m, raised 7.9 m |
+| Karowa, the hatched ground at street level under the viaduct | -323, -919.5 | 216, 20 | 12 m, raised 4.6 m |
+| Most Świętokrzyski, the strip between the carriageways, the river behind | 693.4, -866.4 | 215.3, 19 | 13 m, raised 3.8 m |
 
-The Karowa pavement is a mapped footway, and the couple's car stands in the lane beside it.
+- **Rynek:** only this side works. Lower than 25 degrees the houses' roofs cover the couple, higher and the Mermaid leaves the frame; on the ice the rink's skaters go through them.
+- **Karowa** was on the viaduct's pavement, but the convoy parks on the street 5 m below it, so the couple walked through the balustrade.
+- **The bridge's pylon** doesn't fit: 60 m nearer to it, a view this close shows one leg of it as a grey slab. The cables and the river say "bridge" better.
 
 ## The review
 

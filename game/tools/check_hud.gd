@@ -779,6 +779,25 @@ func _check_locked_heli() -> void:
 	var body := main_src.substr(at, main_src.find("\nfunc ", at + 1) - at) if at >= 0 else ""
 	if body.find("hud.refuse_locked()") < 0:
 		problems.append("main.gd _toggle_vehicle must ask hud.refuse_locked() (the H key/pad bypassed a locked HELI)")
+	# 24 Dec: the tap rings the friend who opens it; the toast is for when nobody can ring.
+	hud.clear_all()
+	var rings := [true]
+	hud.heli_call = func() -> bool: return rings[0]
+	hud._toast_item = {}
+	hud._vehicle_button.pressed.emit()
+	if hud._toast_item.get("text_pl") == Hud.LOCKED_HELI[0]:
+		problems.append("a locked HELI that rang the friend must not toast over the call")
+	rings[0] = false
+	hud._vehicle_button.pressed.emit()
+	if hud._toast_item.get("text_pl") != Hud.LOCKED_HELI[0]:
+		problems.append("a locked HELI with nobody to ring must say how to earn it")
+	hud.clear_all()
+	hud._toast_item = {}
+	hud.show_card("Oferta", "Treść", PackedStringArray(["OK"]), Color.WHITE)
+	hud._vehicle_button.pressed.emit()
+	if hud._toast_item.get("text_pl") == Hud.LOCKED_HELI[0] or not hud.card_showing():
+		problems.append("a locked HELI tapped over an open card must not queue a toast behind it")
+	hud.hide_card()
 	hud.set_vehicle_shown(true)
 	if hud.refuse_locked():
 		problems.append("refuse_locked() refused an unlocked HELI")
@@ -1820,7 +1839,7 @@ func _check_screen(screen: Vector2i) -> int:
 		for state in ["car, Point", "car, Classic", "car, Classic slider", "helicopter", "call came in", "call card", "rescued, paid",
 				"rescue, host, egg", "kebab offer", "kebab delivery", "race", "rival ahead", "landmark card", "note card", "tow toast",
 				"police chase", "almost caught", "lizak", "pull-over",
-				"ride offer", "ride", "ride result", "ride result, police", "phone call", "quest offer", "drag shift", "choice card"]:
+				"ride offer", "ride", "ride result", "ride result, police", "phone call", "quest offer", "drag shift", "choice card", "later card"]:
 			if perf and not state in ["car, Point", "call card", "rescue, host, egg", "kebab offer", "kebab delivery", "landmark card"]:
 				continue
 			if mode == "no-touch" and not state in ["car, Point", "car, Classic", "helicopter", "kebab offer", "pull-over", "ride offer"]:
@@ -1828,7 +1847,7 @@ func _check_screen(screen: Vector2i) -> int:
 			if mode == "left-handed" and not state in ["car, Point", "car, Classic", "car, Classic slider", "helicopter", "rescue, host, egg", "kebab offer",
 					"landmark card", "police chase", "pull-over", "ride offer", "ride", "phone call"]:
 				continue
-			if mode == "large-text" and not state in ["choice card", "car, Point", "call came in", "call card", "rescue, host, egg", "kebab offer",
+			if mode == "large-text" and not state in ["choice card", "later card", "car, Point", "call came in", "call card", "rescue, host, egg", "kebab offer",
 					"kebab delivery", "race", "landmark card", "note card", "police chase", "pull-over", "ride offer", "ride", "ride result",
 					"phone call", "quest offer"]:
 				continue
@@ -2006,6 +2025,14 @@ func _check_screen(screen: Vector2i) -> int:
 					hud.own_card(_closer)
 					hud.set_card_lead(0)
 					hud.set_card_close(1)
+				"later card":  # LATER to Kebabulo's call: the longest numbers, both buttons
+					var lw := First10.later_words(1400.0, 900.0)
+					hud.show_side_card(lw["title"][0], lw["body"][0], lw["buttons"], First10.CHOICE_COLOUR, lw["title"][1],
+							lw["body"][1], false, First10.CHOICE_WHO, true)
+					hud.own_card(_closer)
+					hud.set_card_lead(0)
+					hud.set_card_close(2)
+					hud.set_next_line(["DALEJ · Kebabulo: teraz nie zadzwonisz", "NEXT · Kebabulo: Unavailable to call right now"])
 				"quest offer":
 					hud.show_side_card("📞 IVAN", "„Siema! Szisza dziś? Podjedź po mnie pod 19. Dzielnicę, weźmiemy jeszcze Bogdana z kortu. Ma być spokojnie.”",
 							PackedStringArray(["JADĘ!|ON MY WAY", "NIE DZIŚ|NOT TONIGHT"]), Color("#7fd4a0"), "Stas",
@@ -2028,9 +2055,9 @@ func _check_screen(screen: Vector2i) -> int:
 						problems.append("%s: no round button %d" % [w, i])
 					elif b.size.x < 44.0 * pt - 0.5 or b.size.y < 44.0 * pt - 0.5:
 						problems.append("%s: round button %d is under 44 pt" % [w, i])
-			if state == "choice card":
-				_check_choice_card(hud, safe, pt, "%s choice card%s" % [tag, " + " + mode if mode != "" else ""])
-				_check_card_close(hud, safe, pt, "%s choice card%s" % [tag, " + " + mode if mode != "" else ""])
+			if state in ["choice card", "later card"]:
+				_check_choice_card(hud, safe, pt, "%s %s%s" % [tag, state, " + " + mode if mode != "" else ""])
+				_check_card_close(hud, safe, pt, "%s %s%s" % [tag, state, " + " + mode if mode != "" else ""], 2 if state == "later card" else 1)
 			if state == "quest offer":
 				var f := hud.get("_card_face") as Control
 				if f == null or not f.is_visible_in_tree():
@@ -2038,6 +2065,14 @@ func _check_screen(screen: Vector2i) -> int:
 				if hud.call_showing():
 					problems.append("%s quest offer: the phone view stayed up" % tag)
 			_check_state(hud, bubbles, "%s %s%s" % [tag, state, " + " + mode if mode != "" else ""])
+			if state == "helicopter":  # a guided flight: no height pads, no ✕, and both come back
+				hud.set_guided(true)
+				var guided: Dictionary = hud.touch_targets()
+				if guided.has("climb") or guided.has("sink") or (hud.get("_status_abort") as Control).visible:
+					problems.append("%s guided helicopter: a height pad or the ✕ is up" % tag)
+				hud.set_guided(false)
+				if hud.touch_targets().has("climb") == hud.touch_off or not (hud.get("_status_abort") as Control).visible:
+					problems.append("%s helicopter after a guided flight: the height pads or the ✕ stayed away" % tag)
 			if mode == "left-handed" and state in ["car, Point", "car, Classic", "helicopter"]:
 				# The pressable discs all on the left half; the credit line is gone (credits page in Settings).
 				var tt: Dictionary = hud.touch_targets()
@@ -4226,7 +4261,7 @@ func _check_choice_card(hud: CanvasLayer, safe: Rect2, pt: float, where: String)
 
 
 ## The close chip sends its own index to the card owner, and goes with that card.
-func _check_card_close(hud: CanvasLayer, safe: Rect2, pt: float, where: String) -> void:
+func _check_card_close(hud: CanvasLayer, safe: Rect2, pt: float, where: String, as_index := 1) -> void:
 	var x := hud.get("_card_x") as Control
 	var card := hud.get("_card") as Control
 	if x == null or not x.is_visible_in_tree():
@@ -4237,12 +4272,12 @@ func _check_card_close(hud: CanvasLayer, safe: Rect2, pt: float, where: String) 
 		problems.append("%s: the card's ✕ is %.0fx%.0f pt, under 44" % [where, r.size.x / pt, r.size.y / pt])
 	if not card.get_global_rect().grow(1.0).encloses(r) or not safe.grow(1.0).encloses(r):
 		problems.append("%s: the card's ✕ is outside the card or the safe area (%s)" % [where, r])
-	if int(hud.card_close()) != 1:
-		problems.append("%s: card_close() is %d, expected 1" % [where, hud.card_close()])
+	if int(hud.card_close()) != as_index:
+		problems.append("%s: card_close() is %d, expected %d" % [where, hud.card_close(), as_index])
 	_closer.got = -1
 	hud.press_card_close()
-	if _closer.got != 1:
-		problems.append("%s: the ✕ pressed %d for the card's owner, expected 1" % [where, _closer.got])
+	if _closer.got != as_index:
+		problems.append("%s: the ✕ pressed %d for the card's owner, expected %d" % [where, _closer.got, as_index])
 	# Another card shown takes the ✕ away.
 	hud.show_card("X", "y", PackedStringArray(["OK"]), Color.WHITE)
 	if x.visible or int(hud.card_close()) != -1:

@@ -35,8 +35,6 @@ const CarStage := preload("res://scripts/car_stage.gd")  # G1: the car in the ni
 const Ladder := preload("res://scripts/ladder.gd")  # R1: the car's class
 const Upgrades := preload("res://scripts/upgrades.gd")  # the shop's rows and rules
 
-## The swatches' size in points (at least 44 tall: the touch rule); G1: the width follows the panel's.
-const SWATCH := Vector2(114.0, 58.0)
 ## G1: the panel's share of the safe area's width, its least and most width (pt), and the gap to the stage.
 const SWATCH_G1_H := 48.0
 const PANEL_SHARE := 0.48  # screens v3 (mock 9): a 400 pt ticket on the big phone
@@ -926,25 +924,6 @@ func _refresh_parts() -> void:
 			var miss: int = Upgrades.price(picked_item, st["tune"]) - int(w.zl)
 			_set_save_action(picked_item, miss)
 	_mine_gate(rule)
-
-
-## The stat card's line: top speed, pull and grip now (and after the item picked, when it changes them).
-## One line, in the game's language (`en`); the key to it is the line under it (`_stats_en`).
-static func _stat_line(now: Dictionary, after: Dictionary, en := false) -> String:
-	var parts: Array[String] = []
-	var labels := ["", "pull ", "grip "] if en else ["", "przysp. ", "przyczep. "]
-	var keys := ["top_kmh", "pull", "grip"]
-	for i in 3:
-		var a: float = float(now[keys[i]])
-		var b: float = float(after[keys[i]])
-		var unit := " km/h" if i == 0 else ""
-		var fmt := "%d" if i == 0 else "%.2f"
-		var txt: String = labels[i] + (fmt % a)
-		if not is_equal_approx(a, b):
-			txt += " → " + (fmt % b)
-		parts.append(txt + unit)
-	parts.append("nitro %s" % (("yes" if en else "tak") if bool(after["nitro"]) else ("no" if en else "nie")))
-	return " · ".join(parts)
 
 
 static func _money_en(amount: int) -> String:

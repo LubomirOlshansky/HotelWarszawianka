@@ -323,8 +323,8 @@ const BLVD_SIG_SHIFT := 31
 ## lie 600 m apart, so one of them is near at a time).
 ## The scooters' and rollerbladers' own MultiMesh: instances (the riders in boulevard_life.gd are 6,
 ## on the footbridge 7, the skaters at Pomnik Kościuszkowców SKATERS.size(): the footbridge's
-## Praga end is 100 m from their plaza, so both can be up at once: 11).
-const SCOOT_CAP := 24
+## Praga end is 100 m from their plaza, so both can be up at once: 11; the Rynek's rink has 36).
+const SCOOT_CAP := 56
 ## A scooter (0), a rollerblader (1), a cyclist (2, the footbridge's) or a skateboarder (3, Pomnik
 ## Kościuszkowców) as a family mesh shape (the family's four are all taken now).
 enum { SCOOTER, BLADER, CYCLIST, SKATER }
@@ -356,12 +356,24 @@ const RINK_R := 220.0
 const RINK_ICE := 0.14
 const RINK_QUAD := [Vector2(-854.2, -1756.1), Vector2(-811.2, -1796.6), Vector2(-758.2, -1735.9), Vector2(-799.7, -1695.4)]
 const RINK_SKATERS := [
-	[12.8, 3.6, 0.00, 0.6, "#c8202a"], [12.6, 3.5, 0.03, 0.5, "#1f2a44"],
-	[11.5, 3.0, 0.21, 0.8, "#f4f1ea"], [13.4, 4.2, 0.33, 0.4, "#2f6b4f"],
-	[10.2, 2.6, 0.45, 1.0, "#d9a531"], [12.0, 3.2, 0.58, 0.7, "#e07aa0"],
-	[11.9, 3.2, 0.61, 0.7, "#3a5f9e"], [9.0, 2.2, 0.72, 0.9, "#7a3b2e"],
-	[13.0, 3.9, 0.84, 0.5, "#5a5a62"], [8.2, 1.8, 0.92, 0.6, "#8fc3e0"],
-	[10.8, 2.8, 0.12, 1.1, "#b5462f"], [7.4, 1.6, 0.40, 0.5, "#f0d44a"],
+	[13.1, 3.9, 0.01, 0.6, "#c8202a"], [12.9, 3.9, 0.14, 0.4, "#1f2a44"],
+	[12.9, 3.9, 0.25, 0.3, "#f4f1ea"], [13.2, 3.9, 0.34, 0.3, "#2f6b4f"],
+	[13.2, 3.9, 0.49, 0.3, "#d9a531"], [13.0, 3.9, 0.59, 0.7, "#e07aa0"],
+	[13.2, 3.9, 0.69, 0.7, "#3a5f9e"], [12.9, 3.9, 0.83, 0.4, "#7a3b2e"],
+	[13.0, 3.9, 0.90, 0.4, "#5a5a62"], [12.0, 3.2, 0.01, 0.5, "#8fc3e0"],
+	[11.9, 3.2, 0.13, 0.5, "#b5462f"], [11.5, 3.2, 0.23, 0.4, "#f0d44a"],
+	[11.9, 3.2, 0.36, 0.4, "#6a3f7a"], [11.9, 3.2, 0.47, 0.4, "#2b2c2f"],
+	[12.0, 3.2, 0.60, 0.4, "#c8202a"], [11.8, 3.2, 0.70, 0.7, "#1f2a44"],
+	[11.9, 3.2, 0.80, 0.7, "#f4f1ea"], [11.6, 3.2, 0.91, 0.6, "#2f6b4f"],
+	[10.0, 2.6, 0.03, 0.3, "#d9a531"], [10.3, 2.6, 0.18, 0.5, "#e07aa0"],
+	[10.4, 2.6, 0.27, 0.6, "#3a5f9e"], [10.3, 2.6, 0.41, 0.5, "#7a3b2e"],
+	[10.4, 2.6, 0.56, 0.5, "#5a5a62"], [10.3, 2.6, 0.63, 0.6, "#8fc3e0"],
+	[10.3, 2.6, 0.82, 0.6, "#b5462f"], [10.1, 2.6, 0.90, 0.6, "#f0d44a"],
+	[8.3, 2.1, 0.04, 0.4, "#6a3f7a"], [8.4, 2.1, 0.17, 0.6, "#2b2c2f"],
+	[8.4, 2.1, 0.36, 0.5, "#c8202a"], [8.8, 2.1, 0.51, 0.5, "#1f2a44"],
+	[8.6, 2.1, 0.75, 0.6, "#f4f1ea"], [8.8, 2.1, 0.86, 0.5, "#2f6b4f"],
+	[7.1, 1.6, 0.12, 0.7, "#d9a531"], [7.0, 1.6, 0.27, 0.4, "#e07aa0"],
+	[7.0, 1.6, 0.57, 0.5, "#3a5f9e"], [7.1, 1.6, 0.75, 0.5, "#7a3b2e"],
 ]
 const ARM_SHIRT := Color("#c96b2c")
 ## Pale yellow, mint, white (never the jobs' orange).
@@ -749,7 +761,6 @@ var _shutter_t := 0.0
 var _hour := 12.0
 var _weekday := 5
 var _days := 0
-var _cafe_t := 0.0
 var _dn := 0
 var _dbox := AABB()
 var _move_n := 0
@@ -798,7 +809,6 @@ var _reach2 := 0.0
 var _bikes_moved := false
 var _ball_slot := -1
 var _bbox := AABB()
-var _bikes_n := 0
 var _kolka_slot := -1
 var _hyrax_slot := -1
 ## Kolka's members as last written (each at 7.5 Hz, as the runners: half of them a step).
@@ -2194,7 +2204,7 @@ func tick(step: float) -> void:
 	# The skaters at Pomnik Kościuszkowców: on the plaza by day and evening when the view is near.
 	_skate_on = amount > 0.0 and in_hours(SKATE_HOURS, _hour) and eye.distance_to(SKATE_C) < SKATE_R
 	near_fixed = near_fixed or _skate_on
-	_rink_on = amount > 0.0 and in_hours(RINK_HOURS, _hour) and eye.distance_to(RINK_C) < RINK_R
+	_rink_on = amount > 0.0 and _xmas() and in_hours(RINK_HOURS, _hour) and eye.distance_to(RINK_C) < RINK_R
 	near_fixed = near_fixed or _rink_on
 	var kolka_near := kphase != "" and not _kolka.is_empty() and eye.distance_to(_kolka_centre()) < NEAR_R + 200.0
 	if _banner != null:
@@ -3546,12 +3556,18 @@ func _hyrax_loop() -> void:
 
 # --- Schodki nad Wisłą, Phase B (boulevard_life.gd) ---------------------------------------------
 
+## The Christmas set stands (map_builder.gd `show_xmas`): the rink, the market and Wiecha's lights have people.
+func _xmas() -> bool:
+	return map == null or map.get(&"xmas_shown") != false
+
+
 ## The view is near the steps and the street life is up at this hour.
 func _blvd_near(eye: Vector2) -> bool:
 	_blvd_on = amount > 0.0 and BoulevardLife.active(_hour) and eye.distance_to(BoulevardLife.C) < BoulevardLife.NEAR_R
 	_kl_on = amount > 0.0 and not _blvd_on and KladkaLife.near(eye, _hour)
-	var wx_near := amount > 0.0 and not _blvd_on and not _kl_on and WiechaLife.near(eye, _hour)
-	_jm_on = amount > 0.0 and not _blvd_on and not _kl_on and JarmarkLife.near(eye, _hour) \
+	var xmas := _xmas()
+	var wx_near := amount > 0.0 and xmas and not _blvd_on and not _kl_on and WiechaLife.near(eye, _hour)
+	_jm_on = amount > 0.0 and xmas and not _blvd_on and not _kl_on and JarmarkLife.near(eye, _hour) \
 			and not (wx_near and eye.distance_to(WiechaLife.centre()) < eye.distance_to(JarmarkLife.centre()))
 	_wx_on = wx_near and not _jm_on
 	_nb_on = amount > 0.0 and not (_blvd_on or _kl_on or _jm_on or _wx_on) and NorblinLife.near(eye, _hour)
@@ -3787,33 +3803,7 @@ func _kolka_centre() -> Vector2:
 	return Vector2((a[0] as Vector3).x, (a[0] as Vector3).z)
 
 
-## The club's members now: gathered at the start, running in rows of three, back at the start.
-func kolka_figures(car2: Vector2) -> Array:
-	var cal: Dictionary = calendar.call() if calendar.is_valid() else {}
-	_kolka_members(int(cal.get("date", 0)))
-	var out: Array = []
-	var length: float = _kolka["len"]
-	var lead := _kolka_lead(length)
-	var still := _kolka_state == "gather" or lead >= 2.0 * length
-	for m: Dictionary in _kolka["members"]:
-		if still:
-			var a: Array = _kolka_at(0.0)
-			var q := Vector2((a[0] as Vector3).x, (a[0] as Vector3).z) + Vector2.from_angle(float(m["a"])) * (1.5 + int(m["row"]) * 0.5)
-			if car2 != Vector2.INF:
-				q = clear_of_car(q, car2)
-			out.append([Vector3(q.x, (a[0] as Vector3).y, q.y), float(m["a"]) + PI, m["shirt"], m["tr"]])
-			continue
-		var s := clampf(lead - int(m["row"]) * 1.3 - float(m["back"]), 0.0, 2.0 * length)
-		var a: Array = _kolka_at(s)
-		var dir: Vector2 = a[1]
-		var q := Vector2((a[0] as Vector3).x, (a[0] as Vector3).z) + Vector2(-dir.y, dir.x) * float(m["lat"])
-		if car2 != Vector2.INF:
-			q = clear_of_car(q, car2)
-		out.append([Vector3(q.x, (a[0] as Vector3).y, q.y), atan2(-dir.x, -dir.y), m["shirt"], m["tr"]])
-	return out
-
-
-## Kolka's members into the step's guest lists (kolka_figures without its arrays; the date as the
+## Kolka's members into the step's guest lists (the date as the
 ## last tick read it), each also kept in _kf_pos and _kf_yaw.
 func _kolka_figs(car2: Vector2) -> void:
 	_kolka_members(_date)
