@@ -1262,7 +1262,7 @@ func _attempt(step: String, facts: Dictionary, a: Object) -> void:
 		return
 	var row: Dictionary = _attempts.get(a, {})
 	var source := str(facts.get("source", ""))
-	var deliberate := source in ["tap", "phone", "quests", "inbox", "meet", "retry", "handoff", "replay", "craft", "courier"]
+	var deliberate := source in ["tap", "phone", "quests", "inbox", "meet", "retry", "handoff", "replay", "craft", "courier", "heli"]
 	match step:
 		"offer":
 			var decision: String = facts.decision
