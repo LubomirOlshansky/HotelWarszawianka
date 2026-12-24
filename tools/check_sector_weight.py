@@ -183,6 +183,10 @@ Usage:
 
 Prints `check_sector_weight: OK` or `check_sector_weight: FAIL ...`, and a `counts:` line.
 
+2026-12-24, Mokotowska 12, 14, 19, 21 and 23 rebuilt whole, with ten leafy trees (PR #2006): s_-1_2
+3481684 bytes (up from 3021557, +15 %), 99 nodes and 81 pieces (96, 78). The houses' triangles go into
+the sector's two landmark tiles; the probe on the street counts 126 draw calls before and 127 after.
+
 2026-12-23: recorded s_-3_-4 at 2784096 bytes (up from 2395643, +16 %). Plac Krasińskich: the rebuilt
 Uprising monument and the houses of Długa, Miodowa and Świętojerska join the sector's landmark mesh.
 

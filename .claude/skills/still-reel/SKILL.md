@@ -36,7 +36,7 @@ game run. Has the place been in a reel already? Is there an open pull request on
 ## 2. The real place through F's camera
 
 ```zsh
-node tools/tiles3d/render.mjs --slug=NAME --frame="FLAGS"      # only if no saved view exists: skill place-match, "The real view costs"
+node tools/tiles3d/render.mjs --slug=NAME --frame="FLAGS"      # only if no saved view exists: skill place-match, "Reuse the real view"
 python3 -I tools/reel_frame.py SHOT.png --real=refs/NAME/3dtiles/NAME_frame.png --out=refs/NAME/pairs
 ```
 

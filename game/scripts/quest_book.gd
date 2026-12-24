@@ -68,7 +68,7 @@ const JOB_COUNT := {"kebab": "kebab", "ride": "podwozka", "call": "rescue", "slo
 ## A questline's wallet.gd `jobs` key, where its runs are counted on their own ("" none: the coffee
 ## run and padel are paid as "trend", with the other trend jobs).
 const STORY_COUNT := {"boat": "boat_race", "rave": "rave", "dekalog": "dekalog_tour", "kino": "kino_tour", "meet": "meet_race",
-		"tesla": "ev_tow", "bokiem": "bokiem", "cow": "cow_lift", "striker": "striker_lift"}
+		"tesla": "ev_tow", "bokiem": "bokiem", "cow": "cow_lift", "striker": "striker_lift", "wedding": "wedding"}
 ## Each item's icon (game/art/quest_icons/<name>.png, made with Codex on 2026-11-17 for F's ask "an
 ## icon for each quest"): by questline id, job group, First step id or tab. A missing file draws the
 ## item's colour dot instead (`icon`).
@@ -86,13 +86,30 @@ const GOLD_KEY := StoryArc.GOLD_KEY
 const RUN_KEY := StoryArc.RUN_KEY
 ## The run mark's value for a replay of a chapter already done (`mark_run`; a first run writes 1).
 const RUN_REPLAY := 2
+## The side questlines that save their stage (wedding.gd): a run cut short by a closed app goes on from there.
+const RESUMING := ["wedding"]
 const ICONS := {"kebab": "kebab", "ride": "ride", "call": "rescue", "rescue": "rescue", "sloik": "jars", "lezak": "scooter",
 		"trend": "trend", "mlask": "foodvan", "drop": "drop", "peacock": "peacock", "cassette": "cassette", "garage": "garage", "crawl": "club", "chairs": "chair",
-		"boat": "boat", "rave": "rave", "smola": "club", "tajny": "kebab", "dekalog": "film_tour", "kawa": "coffee", "padel": "padel", "palety": "padel",
+		"boat": "boat", "rave": "rave", "smola": "club", "tajny": "kebab", "dekalog": "film_tour", "wedding": "film_tour", "kawa": "coffee", "padel": "padel", "palety": "padel",
 		"meet": "meet", "bokiem": "meet", "kino": "cinema", "tesla": "ev_tow", "cow": "cow", "striker": "striker", "race": "rivals", "rivals": "rivals", "final": "rivals",
 		"heli": "heli", "police": "police", "districts": "collection", "syrenki": "collection", "tapes": "cassette",
 		"places": "collection", "collection": "collection"}
 const GOLD := Color("#ffd23f")
+## How a mission is played (F 2026-12-23: "mark whether it is a helicopter or a car mission, and the
+## mini-games"): the small mark on its QUESTS icon and on its pin on the full map (MapIcons MODE_*).
+## By questline id or job row id. Driven ones carry no mark (F's pick 2026-12-23), so anything not
+## here has none. A new helicopter mission, boat or mini-game adds its id here.
+const MODES := {"cow": "heli", "striker": "heli", "tesla": "heli", "job_call": "heli", "job_peacock": "heli",
+		"job_cassette": "heli", "boat": "boat", "chairs": "game", "job_chairs": "game", "padel": "game", "palety": "game"}
+## Tabs whose rows are not missions, so they carry no mark.
+const UNMARKED_TABS := ["collection", "steps"]
+
+
+## The mode of the row or questline `id` ("story_", "heli_" and "race_" rows are their questline's).
+static func mode(id: String) -> String:
+	for prefix: String in ["story_", "heli_", "race_"]:
+		id = id.trim_prefix(prefix)
+	return str(MODES.get(id, ""))
 const RIVAL_COLOUR := Color("#ff4f6d")
 const COLLECTION_COLOUR := Color("#ffd23f")
 
@@ -187,9 +204,10 @@ static func cut_short(intro: Dictionary, id: String) -> bool:
 	return int(intro[RUN_KEY + id]) == RUN_REPLAY or (not is_done(intro, id) and not StoryArc.is_skipped(id, intro))
 
 
-## A story chapter after the opening (story_arc.gd: number 2 to 6).
+## Taken up again after a closed app: a story chapter after the opening (story_arc.gd: number 2 to 6), and a side
+## questline that keeps its own stage.
 static func resumable(id: String) -> bool:
-	return StoryArc.number(id) >= 2
+	return StoryArc.number(id) >= 2 or id in RESUMING
 
 
 ## Is questline `id` finished for good (`intro` is wallet.gd's)?
@@ -475,7 +493,8 @@ static func finds(f: Dictionary, syrenki: Node, cassettes: Node, notes: Node) ->
 static func _item(id: String, tab: String, title: Array, colour: Color, icon_key := "") -> Dictionary:
 	return {"id": id, "tab": tab, "title": title, "sub": ["", ""], "colour": colour, "who": "", "about": ["", ""],
 			"facts": [], "done": false, "new": false, "at": Vector2.INF, "buttons": [], "icon": icon_key,
-			"future": false}
+			"future": false,
+			"mode": "" if tab in UNMARKED_TABS else mode(id)}
 
 
 ## SHOW ON MAP for a place (STOP TRACKING when it is the pin already), a request's own button, or none.

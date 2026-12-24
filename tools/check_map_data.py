@@ -162,14 +162,20 @@ from check_furniture import verify_map as verify_furniture_map
 # Plac Konstytucji car park (2026-12-22, tools/mdm_ground.py + road_objects.json mdm_carpark): 65 cars
 # in the angled bays for the lot bake's 9 (parked 22060 -> 22284), 88 bay lines and 1 lot kerb
 # (markings 13338 -> 13427), the island's asphalt (surfaces 1634 -> 1635).
+# Aleje Ujazdowskie before Pod Gigantami (2026-12-23, tools/ujazdowskie_ground.py): the gate's drive of
+# setts (surfaces 1635 -> 1636) and two bicycle symbols (symbols 3838 -> 3840).
 # St Florian's Cathedral (2026-12-23, tools/florian_ground.py): 24 trees in the park, on the lawns and in
 # the church garden (trees3d 310398 -> 310542, trees3d_crown 51733 -> 51757), 43 parked cars on Floriańska
-# (parked 22284 -> 22456), the red patch, two walks and 6 rows of setts (surfaces 1635 -> 1644).
+# (parked 22284 -> 22456), the red patch, two walks and 6 rows of setts (surfaces 1636 -> 1645).
+# The clipped trees before the Supreme Court's columns (2026-12-23, planted_trees.py PLACE sad_najwyzszy):
+# nine small trees (trees3d 310542 -> 310596, trees3d_crown 51757 -> 51766).
+# Road layers (2026-12-23, tools/road_layers.py): the white lines along kerbs became 4487 gutter strips
+# (edge lines 5605 -> 1618) and the painted lanes got 5526 wheel-track strips (markings 13427 -> 19485).
 # Plac Krasińskich (2026-12-23, tools/krasinskich_ground.py): 22 trees the scan lacks (trees3d
-# 310542 -> 310674, trees3d_crown 51757 -> 51779), 33 parked cars (parked 22456 -> 22588), 2 slab
-# pavements (surfaces 1644 -> 1646), 16 red cycle strips the streets do not have (markings 13427 -> 13411).
-EXPECTED = {"trees3d": 310674, "pois": 7552, "trees3d_crown": 51779, "parked": 22588,
-            "surfaces": 1646, "markings": 13411, "symbols": 3838, "lamps": 11578,
+# 310596 -> 310728, trees3d_crown 51766 -> 51788), 33 parked cars (parked 22456 -> 22588), 2 slab
+# pavements (surfaces 1645 -> 1647), 16 red cycle strips the streets do not have (markings 19485 -> 19469).
+EXPECTED = {"trees3d": 310728, "pois": 7552, "trees3d_crown": 51788, "parked": 22588,
+            "surfaces": 1647, "markings": 19469, "symbols": 3840, "lamps": 11578,
             "tram_xings": 116, "tram_noses": 34, "kerbs": 9497}
 # Street furniture pilot (2026-12-21): 44 supports and heads, 36 mapped rows suppressed,
 # and six D-6 boards sharing one payload.

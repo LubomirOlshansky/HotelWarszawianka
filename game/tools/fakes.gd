@@ -137,6 +137,12 @@ class Hud extends CanvasLayer:
 	var card_modal := false
 	var card_optional := false
 
+	## What the player holds (hud.gd `release_all`): a check sets it, whoever pauses the game lets go of it.
+	var held := false
+
+	func release_all() -> void:
+		held = false
+
 	func show_card(title: String, text: String, btn: PackedStringArray, a: Color, bottom := false, te := "", be := "", s := false) -> void:
 		_up(title, text, btn)
 		stacked = s
@@ -144,6 +150,16 @@ class Hud extends CanvasLayer:
 		low = bottom
 		card_en = te
 		body_en = be
+
+	## The picture beside the card's words, freed with the card (hud.gd `set_card_art`), and the pixels in a point.
+	var art: Control
+	var pt := 1.0
+
+	func set_card_art(a: Control, _left := false, _below := false) -> void:
+		if art != null:
+			art.queue_free()
+		art = a
+		add_child(a)
 
 	func show_side_card(title: String, text: String, btn: PackedStringArray, a: Color, te := "", be := "", s := false, f := "", optional := false) -> void:
 		_up(title, text, btn)
@@ -1141,6 +1157,8 @@ class Sfx extends Node3D:
 	var siren := Vector3.INF
 	## True while the last siren asked for was the fire engine's.
 	var siren_fire := false
+	## True while it was the police's (street_pursuit.gd).
+	var siren_patrol := false
 
 	func horn(at: Vector3, reason: int) -> void:
 		horns.append(at)
@@ -1151,9 +1169,10 @@ class Sfx extends Node3D:
 		play_at("horn_double" if two_tone else "horn", at, gain_db)
 		return true
 
-	func ambulance_siren(at: Vector3, fire := false) -> void:
+	func ambulance_siren(at: Vector3, fire := false, patrol := false) -> void:
 		siren = at
 		siren_fire = fire
+		siren_patrol = patrol
 
 
 ## city_sounds.gd for a check with no city sounds (TD-11 group 3): the crowds asked for, by id.

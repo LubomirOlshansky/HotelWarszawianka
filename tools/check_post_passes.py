@@ -29,7 +29,7 @@ def canon(d):
 
 
 def passes(map_dir):
-    import road_fixes, lane_tapers, zamek_ramps, defilad_obelisk, kladka, lim_bridge, object_fixes, road_profiles, rail_covers, lane_links, parked_thin, object_types, varso_lot, barrier_gates, barrier_tiers, powisle_ground, quay_water, roof_parts, bankowy_ground, deska_ground, mlotek_carpark, praga_beach, karowa_road, mdm_ground, florian_ground, krasinskich_ground
+    import road_fixes, lane_tapers, road_layers, open_passages, zamek_ramps, defilad_obelisk, kladka, lim_bridge, object_fixes, road_profiles, rail_covers, lane_links, parked_thin, object_types, varso_lot, barrier_gates, barrier_tiers, powisle_ground, quay_water, roof_parts, bankowy_ground, deska_ground, mlotek_carpark, praga_beach, karowa_road, ujazdowskie_ground, mdm_ground, florian_ground, krasinskich_ground
     import signal_bindings
     import bake_furniture
     return [
@@ -47,6 +47,8 @@ def passes(map_dir):
         # Plac Bankowy's car park markings and arrows (2026-12-16), stamped, replaces its own src; before
         # lane_links, which reads the arrows as the approaches' turn codes
         ("bankowy_ground", lambda d: bankowy_ground.apply(d)),
+        # The streets under open buildings (2026-12-23), before lane_links (it reads the joined graph)
+        ("open_passages", lambda d: open_passages.apply(d)),
         ("lane_links", lambda d: lane_links.apply(d)),
         # W3 of the walls look (TD-25): on a typed map only its v2 fixes run, once (the stamp's v)
         ("object_types", lambda d: object_types.apply(d, map_dir)),
@@ -61,12 +63,16 @@ def passes(map_dir):
         # The park, trees, cars and house colours round St Florian's Cathedral (2026-12-23), same place
         ("florian_ground", lambda d: florian_ground.apply(d)),
         ("powisle_ground", lambda d: powisle_ground.apply(d)),
+        # Aleje Ujazdowskie before Pod Gigantami (2026-12-23), stamped, replaces its own tag
+        ("ujazdowskie_ground", lambda d: ujazdowskie_ground.apply(d)),
         # The car park beside Młotek (2026-12-22), stamped, replaces its own src
         ("mlotek_carpark", lambda d: mlotek_carpark.apply(d)),
         # Plac Krasińskich's setts, slabs, trees and walks (2026-12-23), stamped, replaces its own src
         ("krasinskich_ground", lambda d: krasinskich_ground.apply(d)),
         # The river up to the Bella Wiślana quay wall and the Patton steps (2026-12-11)
         ("quay_water", lambda d: quay_water.apply(d)),
+        # Beds, kerb lines, lane lines and wheel tracks made to fit the finished asphalt (2026-12-23)
+        ("road_layers", lambda d: road_layers.apply(d)),
         # The Platinum Towers' cores up to their wall strips (2026-12-11)
         ("roof_parts", lambda d: roof_parts.apply(d)),
         ("barrier_tiers", lambda d: barrier_tiers.apply(d, map_dir)),
