@@ -1975,6 +1975,20 @@ func _check_van_countdown(cs: CrashScenes, pos: Array, digest: PackedStringArray
 		_van_steps(cs, guide, hud, pos, 1)
 		if cs.scene.is_empty() or int(cs.scene["route_revision"]) == before or cs._van_stage != CrashScenes.VanStage.PLACED:
 			problems.append("a reroute along the same street took an unseen van away")
+		var guided := cs.guide
+		cs.guide = null
+		if not cs.scene.is_empty() and cs._off_route(cs.scene):
+			problems.append("an unseen scene went while no route was measured")
+		cs.guide = guided
+		if not cs.scene.is_empty():
+			var middle: Vector2 = cs.scene["mid"]
+			cs.scene["route_revision"] = before
+			hud.markers.destination = middle + Vector2(5.0, 0.0)
+			guide._measured_goal = hud.markers.destination
+			if not cs._off_route(cs.scene):
+				problems.append("an unseen scene stayed on the new destination")
+			hud.markers.destination = goal
+			guide._measured_goal = goal
 		hud.set_minimap_route(PackedVector2Array([start, start + Vector2(0.0, 150.0), goal + Vector2(0.0, 150.0), goal]), Color.WHITE, "jobs")
 		_van_steps(cs, guide, hud, pos, 1)
 		if not cs.scene.is_empty() or cs._van_stage != CrashScenes.VanStage.ELIGIBLE:

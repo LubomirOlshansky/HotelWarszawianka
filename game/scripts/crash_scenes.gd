@@ -697,14 +697,19 @@ func _stale_route(spot: Dictionary) -> bool:
 
 
 ## The way changed after the scene was put there and doesn't pass it any more. A target that moves, or a turn
-## missed, measures the same street again: a scene still on it stays, and belongs to the new route.
+## missed, measures the same street again: a scene still on it stays, and belongs to the new route. So does one
+## while the new way is still being measured or the target is gone: age and distance end it. One where the new
+## target is goes.
 func _off_route(placed_scene: Dictionary) -> bool:
 	if not _stale_route(placed_scene):
 		return false
 	var snapshot := guide.route_snapshot() if guide != null else {}
 	if snapshot.is_empty():
-		return true
+		return false
 	var mid: Vector2 = placed_scene["mid"]
+	var goal: Vector2 = guide.hud.markers.destination
+	if mid.distance_to(goal) < ENTRANCE_CLEAR or not _off_entrances(Vector3(mid.x, 0.0, mid.y)):
+		return true
 	var points: PackedVector2Array = snapshot["points"]
 	for i in points.size() - 1:
 		if Geometry2D.get_closest_point_to_segment(mid, points[i], points[i + 1]).distance_to(mid) <= ON_ROUTE:
