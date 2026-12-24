@@ -1039,6 +1039,8 @@ func _rh_street_wall(h: Dictionary, a: Vector2, b: Vector2, low: float, bays: in
 		_rh_opening([kind, (k + 0.5) / bays, 0.7, 1.6], open, trim, frame)
 	kit_face(0.0)
 	var out := 0.45 * (hip.get("steps", []) as Array).size()
+	if out > 0.0:
+		_collide(PackedVector2Array([_w(open, 0.0), _w(length, 0.0), _w(length, out), _w(open, out)]))
 	for y: float in hip.get("steps", []):
 		# The buttress steps back under strips of tiles.
 		_kbox(open, length, 0.0, out, _g - 0.3, y, _rh_plaster(h["col"]))

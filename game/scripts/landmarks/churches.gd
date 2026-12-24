@@ -8671,6 +8671,7 @@ func _cath_bell_tower(g: float) -> void:
 	var top := 30.7
 	var tower := _rect(u, v, hu, hv)
 	_prism(tower, g - 0.6, top, CATH_TOWER, CATH_TOWER, M_STONE_LIT, M_STONE)
+	_collide(tower)
 	for y: float in [18.4, top - 0.45]:
 		_lbox(u, v, hu + 0.16, hv + 0.16, y, y + 0.35, CATH_SPLAY, M_STONE_LIT, CATH_SPLAY)
 	for side: Array in [[_w(u, v + hv), _a, _b], [_w(u + hu, v), _b, _a], [_w(u - hu, v), _b, -_a], [_w(u, v - hv), _a, -_b]]:
@@ -8685,6 +8686,7 @@ func _cath_bell_tower(g: float) -> void:
 func _cath_chapel(g: float) -> void:
 	var c := _w(27.4, -48.2)
 	_prism(_circle(c, 4.9, 12), g - 0.6, 18.3, ARCH_BRICK, ARCH_BRICK, M_GOTHIC_LIT, M_STONE)
+	_collide(_circle(c, 4.9, 12))
 	var none := Color(0, 0, 0, 0)
 	_mode = M_STONE
 	var ring := [[5.15, 18.3], [4.6, 19.9], [3.4, 21.2], [1.8, 22.0], [0.2, 22.3]]
