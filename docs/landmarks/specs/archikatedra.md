@@ -1,79 +1,107 @@
 # Archikatedra św. Jana (St John's Archcathedral): spec
 
-Site key `archikatedra` in `game/scripts/landmarks.gd` (`_build_archikatedra`). Written 2026-11-01
-in a cloud thread from the OpenStreetMap outline in `centrum.json` (no photo, no LoD2 detail
-here). The nave and chancel stay the kept LoD2 mass in brick (`M_GOTHIC`); the model adds the
-west front. Values marked *(photo check)* wait for the Mac's `refs/`.
+Site key `archikatedra` in `game/scripts/landmarks/churches.gd` (`_build_archikatedra`). First written
+2026-11-01 without photos; rewritten 2026-12-24 for the Plac Zamkowy reel from the 3D view, the frame's own
+view and street photos. The nave, its roof and the chancel are the kept LoD2 mass with the `archikatedra`
+skin; the model adds the west front, the bell tower, the domed chapel, the east gable's lancets, the vents
+and the chancel's turret. No jokes on or about the church.
 
 ## 1. Identity
 
 Brick Gothic church of the Old Town (14th century, rebuilt after 1944). Defining:
 
-1. **A stepped brick gable** over the front, narrowing in tiers with stone copings and pinnacles.
-2. **A tall pointed window** in the middle of that gable.
-3. **A pointed portal** in a small gabled porch.
+1. **The stepped gable**: six steps of brick shafts with cream panels between, its top level with the roof's ridge.
+2. **The huge steep copper roof**, bright verdigris, the largest single surface in the Old Town.
+3. **The white bell tower** at the front's right-hand corner under a flat tiled pyramid.
+4. **A pointed portal** under a tall pointed window.
 
 ## 2. Massing
 
 Frame: origin (-741.3, -1633.0) (the front's west corner), u along the 27.6 m front (axis
-(0.685, 0.729)), +v out of the front to the street (south-west). The outline's front is
-buttressed: the wall sits at v about -0.4, the buttress tips at v about +1.0. Porch: u 9.2..18.4,
-v -0.6..2.4, 8.5 m to the eave, a gable to 11.5 m. Gable screen: four tiers at v -0.25..1.35,
-half-widths 12.8, 9.4, 6.0, 2.6 m up to 18.5 / 24 / 28 / 31 m, cross to 35 m *(photo check)*.
+(0.685, 0.729)), +v out of the front to the street (south-west).
+
+3D check: refs/archikatedra/3dtiles/archikatedra_top.png 2026-12-24, with h060, h240, face 90 and face 180, and the frame's own view
+
+| volume | map | 3D view | verdict |
+| --- | --- | --- | --- |
+| nave with its roof | LoD2, ridge at map height 45.8 | the same steep roof, ridge 45.8 | match |
+| stepped gable | OSM gives eleven thin parts, 15 to 23 m (tag only) | six steps, the top level with the ridge | fixed: the steps were 3.3 m and ended 4 m under the ridge, now 4.1 m |
+| portal porch | none | a flat brick portal between two buttresses | match |
+| bell tower | LoD2 block at u 33, to 30.7 m | white tower, tiled pyramid, one round-headed opening a side | fixed: it was painted brick and copper |
+| chancel | LoD2, ridge at 30.4 | lower copper roof with a small turret at its far end | fixed: the turret stood inside the nave's roof |
+| domed chapel | LoD2 block at u 27, v -48 | low copper dome on a drum | fixed: it had a flat top |
+| red roof along Dziekania | LoD2 | low tiled building at the nave's foot | match |
+| Jesuit church | its own site `jezuici` | pink church with a tower, next door | not ours: site `jezuici` |
 
 ## 3. Facade
 
-Stone plinth under the porch; brick walls with the Gothic shader's pointed lancets; the great
-window (4.2 x 8 m, with a pointed head to 25.4 m) in the second tier; stone copings 0.45 m
-thick on every tier.
+| side | faces | view | photo | hero | shows |
+| --- | --- | --- | --- | --- | --- |
+| Front | ulica Świętojańska, south-west | 225 | refs/archikatedra/street/map_746681929348442.jpg; refs/archikatedra/night/map_1218107429784623.jpg | yes | deep portal, tall middle window with a square lead grid, buttresses, the stepped gable |
+| Dziekania side | the lane and the square, south-east | 135 | refs/archikatedra/street/map_2799461760315491.jpg | yes | bare brick, stepped buttresses with sloped caps, tall narrow windows between them |
+| Chancel end | ulica Kanonia, north-east | 45 | none (Kanonia's houses hide it from the street; read from the 3D view) | no | plain brick gable with seven white blind lancets, the lower chancel in front |
+| Jesuit side | a gap of 3 m, north-west | 315 | none (no street sees it) | no | plain brick, three windows |
+
+Front: 16 m of brick (`M_GOTHIC_LIT`) with three pointed windows in white splays (the side ones 2 m wide to
+13.4 m, the middle one 2.3 m to 14.2 m), two buttresses at 5.5 m each side, a stone frieze at 16 to 17.2 m, then
+the gable. The windows are leaded diamond quarries with a mullion (F, 2026-11-26: "strange windows").
 
 ## 4. Roof
 
-Porch gable in dark roof tone; a steep nave gable (eaves 17.8 m over the ground, ridge 11.2 m higher, 2026-11-09) in sheet copper gone green (#829a8f, 2026-11-14: photo 3 shows the seamed copper round the ridge turret, the orthophoto the whole roof grey-green; it was red-brown tile) stands on the LoD2 slab, whose own roof skin is the same copper; LoD2's roof slopes are steeper than the skin's default, so the SKINS entry sets `steep` 0.3 (they had read as brick red in the city), the ridge turret on its ridge. Pinnacles (stone, pointed caps) on
-the tier corners and the front's two buttresses; a stone cross on the top step.
+LoD2's own roof in the `archikatedra` skin: sheet copper gone green, `steep` 0.3 (its slopes are steeper than the
+skin's default, or they read as brick). Three rows of six small dark vents on the slope the square sees. The bell
+tower's pyramid is red tile, the chapel's dome and the chancel's turret copper.
 
 ## 5. Colour and material
 
 | Part | Colour | Material code |
 | --- | --- | --- |
-| Brick walls, tiers | #9a4b38 | M_GOTHIC |
-| Copings, plinth, pinnacles, cross | #c8b393 | M_STONE |
-| Window, portal | #262a2e | M_GLASS |
-| Porch gable slopes | #5e3a30 | M_STONE |
-| Nave roof, the LoD2 roof skin | #829a8f | M_STONE |
+| Brick walls, shafts | #bf7259 | M_GOTHIC_LIT |
+| Gable panels | #e8cdbb | M_STONE_LIT |
+| Splays, bell tower's bands | #e8e1d2 | M_STONE_LIT |
+| Bell tower | #ece7db | M_STONE_LIT |
+| Bell tower's tiles | #c8664a | tile courses |
+| Copper roof, dome | #a6cab4 | M_STONE |
+| Vents, turret | #6f9a8a | M_STONE |
 
 No new material or draw call.
 
-## 6. Ground and night
+## 6. Ground
 
-The porch is solid for the car. Card kept: "Archikatedra św. Jana", PL "Gotycki kościół z cegły
-na Starym Mieście.", EN "A Gothic brick church in the Old Town." Open *(photo check)*: the real
-gable height and step count, the window's shape, whether the tower stands at the front.
+The porch, the bell tower and the chapel's drum are solid for the car. Card kept: "Archikatedra św. Jana", PL
+"Gotycki kościół z cegły na Starym Mieście.", EN "A Gothic brick church in the Old Town."
 
-## 7. Detail level and budget
+## 7. Night and hours
 
-L3 for the front, L1 elsewhere; budget 1100 (`check_mesh_quality.gd`). Shot:
+Night check: refs/archikatedra/night/map_1218107429784623.jpg 2026-12-24
+
+Family: floodlit stone
+
+Profile: public_dark
+
+| element | where | colour | hours | kit call |
+| --- | --- | --- | --- | --- |
+| flood | the whole front, strongest on the gable; the bell tower fainter | warm amber | dusk to dawn | M_GOTHIC_LIT and M_STONE_LIT (facade_kit.gd) |
+
+The windows stay dim grey-blue (leaded glass, no room light).
+
+By day and in rain: the evening sun rakes the shafts from the south-west; the wet setts of Świętojańska carry the amber front.
+
+## 8. Detail level and budget
+
+L3 for the front and the bell tower, L1 elsewhere; budget 1200 (`check_mesh_quality.gd`). Shot:
 `--at=-735,-1622 --yaw=313 --pitch=-48 --size=50 --nohud --no-ghost`.
 
-## 8. Parts table
+## 9. Parts
 
 | id | shape | size | position | material | feature |
 | --- | --- | --- | --- | --- | --- |
-| porch | box with a gable | u 9.2-18.4, v -0.6-2.4, eave 8.5 m, gable 11.5 m | the front's middle | M_GOTHIC, M_STONE | 2 massing |
-| gable | four stepped tiers | half-widths 12.8 / 9.4 / 6.0 / 2.6 m, to 18.5 / 24 / 28 / 31 m | v -0.25-1.35 over the front | M_GOTHIC | 3 facade |
-| copings | slabs | 0.45 m thick | on every tier | M_STONE | 3 facade |
-| window | pointed panel | 4.2 x 8 m, head to 25.4 m | the second tier | M_GLASS | 3 facade |
-| pinnacles | posts with pointed caps | tier height | tier corners, the two buttresses | M_STONE | 4 roof |
-| cross | two bars | to 35 m | the top step | M_STONE | 4 roof |
-
-## Update
-
-Photo pass 2026-11-06 (refs/archikatedra 1 and 3, Commons photos): body 16 m of brick (M_GOTHIC) with three pointed windows in white splays (side ones 2 m wide to 13.4 m, middle 2.3 m to 14.2 m), two buttresses at m ± 5.5, a stone frieze at 16-17.2 m, then a gable of six levels (full width 26 m, each level 2.2 m narrower per side and 3.3 m taller, to 21 m over the frieze) with brick shafts and cream panels each holding a blind lancet, gilt cross; an octagonal copper bell turret on the ridge. Replaces the four-tier gable below.
-
-## Update 2026-11-26: windows and night light (F: "strange windows")
-
-The side lancets drew striped panes and an alternating amber/purple glow at night. Now
-(building.gdshader `gothic()`): pale stone splays, leaded diamond quarries with a mullion, one
-dim grey-blue night glow (about #aeb9c8, Fable's critique); the brick and the gable's panels are
-floodlit warm at night like the real church (`M_GOTHIC_LIT`, `M_STONE_LIT`, half codes in
-facade_kit.gd). Shader budget 502 of 505.
+| porch | box with a gable | 8.8 m wide, eave 8.5 m | the front's middle | M_GOTHIC_LIT | 4 |
+| windows | pointed panels in splays | 2 and 2.3 m wide | the front wall | leaded glass | 4 |
+| gable | six steps of shafts and panels | 26 m wide, 25 m over the frieze | over the front | M_GOTHIC_LIT, M_STONE_LIT | 1 |
+| cross | two bars | 3.5 m | the top step | gilt | 1 |
+| bell tower | box, bands, openings, pyramid | 9.5 x 10.5 m, 30.7 m to the eaves | u 33.2, v -2.6 | M_STONE_LIT, tile | 3 |
+| chapel | drum and dome | radius 4.9 m, 22.3 m high | u 27.4, v -48.2 | M_GOTHIC_LIT, copper | 2 |
+| east lancets | seven pointed panels | 1.1 m wide | the nave's far gable | M_STONE_LIT | 2 |
+| vents | small boxes | 0.7 m | three rows on the south-east slope | copper | 2 |
+| turret | octagon and cap | 7 m | the chancel ridge's far end | copper, gilt | 2 |
