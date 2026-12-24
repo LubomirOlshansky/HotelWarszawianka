@@ -40,6 +40,11 @@ command line tool for a baked map):
   retaining walls for the old approach (down in the slot now) taken out, and the footway along the
   south rim moved out of the walls' feet (check_rail_cut step 9, check_roads C3).
 
+- the big lot east of SLAB_U (F, 2026-12-24: "like in real life"; the city orthophoto and F's aerial
+  photos) is not asphalt with painted bays but an old pale concrete slab: a `concrete` surface in
+  SLAB_TONE with worn and damp patches (`setts`, SLAB_PATCHES), no bay lines, its rows fuller and
+  a little crooked, and its service aisles undrawn (`hide`: cars still drive them). West of it the asphalt with white bays stays.
+
 Re-running is safe: what it added before (tagged `lot`) is taken out first. ODbL: the outlines are
 OpenStreetMap's (ways in LOTS).
 """
@@ -47,7 +52,7 @@ import json
 import math
 import sys
 
-VERSION = 5
+VERSION = 6
 # A point inside the railway land's outline (OSM way 1064841724) and inside no other ballast.
 RAIL_LAND = (-1700.0, 680.0)
 # OSM ways (amenity=parking), projected as bake_osm.py does; the order of the outline kept.
@@ -68,6 +73,18 @@ LOTS = {
 }
 TRACKLESS_AREA = 1500.0  # m2: smaller ballast pieces (a siding's bed) are left as they are
 TRACKLESS_RATIO = 30.0   # m2 of ballast per metre of track: over this, the area is not a track bed
+SLAB_LOT = 237761500
+SLAB_U = 100.0   # m along AXIS from ORIGIN: the seam between the concrete slab (east) and the asphalt
+SLAB_TONE = "#a5a4a0"
+PAVING_TONE = "#b6b4ae"  # the pale grey slabs between the lots, Varso and the slot
+SLAB_FILL = 0.6  # share of the slab's places with a car (the photos' rows are nearly full)
+# The slab's patches, from the orthophoto: middle (x, z), half length and width along the rows, tone.
+SLAB_PATCHES = [
+    (-1626.0, 628.0, 9.0, 5.0, "#aeada8"), (-1605.0, 640.0, 7.0, 6.0, "#9a9994"), (-1650.0, 634.0, 8.0, 4.0, "#9b9a95"),
+    (-1668.0, 650.0, 10.0, 5.5, "#adaca7"), (-1634.0, 655.0, 11.0, 4.0, "#98968f"), (-1596.0, 664.0, 8.0, 5.0, "#acaba5"),
+    (-1690.0, 668.0, 7.0, 5.0, "#999790"), (-1662.0, 676.0, 12.0, 5.0, "#abaaa5"), (-1700.0, 690.0, 9.0, 6.0, "#9c9a95"),
+    (-1676.0, 697.0, 10.0, 3.5, "#97958e"), (-1645.0, 693.0, 7.0, 4.0, "#aeada7"),
+]
 LINE = 0.2       # m: a bay line's paint (MARK_STYLE edge)
 MIN_AREA = 60.0  # bake_osm.py: smaller lots get no rows
 
@@ -384,6 +401,104 @@ def lot_cars(poly):
     return cars
 
 
+def _u(x, z):
+    return (x - ORIGIN[0]) * AXIS[0] + (z - ORIGIN[1]) * AXIS[1]
+
+
+def _split(poly, east):
+    """The part of `poly` east (u < SLAB_U) or west of the seam."""
+    out = []
+    for a, b in zip(poly, poly[1:] + poly[:1]):
+        da, db = _u(*a) - SLAB_U, _u(*b) - SLAB_U
+        if (da < 0.0) == east:
+            out.append(a)
+        if (da < 0.0) != (db < 0.0):
+            t = da / (da - db)
+            out.append((a[0] + (b[0] - a[0]) * t, a[1] + (b[1] - a[1]) * t))
+    return out
+
+
+def _patches(slab):
+    """SLAB_PATCHES as uneven seven-cornered rings; every corner lies on the slab."""
+    ux, uz, vx, vz = _frame()
+    out = []
+    for n, (x, z, hu, hv, tone) in enumerate(SLAB_PATCHES):
+        ring = []
+        for k in range(7):
+            r = 0.45 + 0.55 * ((math.sin(n * 7.3 + k * 2.9) * 43758.5453) % 1.0)
+            du, dv = math.cos(math.tau * k / 7) * hu * r, math.sin(math.tau * k / 7) * hv * r
+            ring.append((x + ux * du + vx * dv, z + uz * du + vz * dv))
+        if all(point_in_poly(qx, qz, slab) for qx, qz in ring):
+            out.append((ring, tone))
+    return out
+
+
+def slab_cars(poly):
+    """The slab's parked cars: the common frame's rows, SLAB_FILL of the places, each car a little
+    off its place and its line (no paint keeps them straight)."""
+    cars = []
+    ux, uz, vx, vz = _frame()
+    for cx, cz, _v, odd, _u0 in _bays(poly):
+        h = (math.sin(cx * 3.1 + cz * 1.7) * 43758.5453) % 1.0
+        j = (math.sin(cx * 9.7 - cz * 4.3) * 24634.6345) % 1.0
+        # A gap of two or three places now and then, not single holes only.
+        gap = (math.sin(math.floor(cx / 8.0) * 5.1 + math.floor(cz / 8.0) * 3.3) * 1375.31) % 1.0
+        if h > SLAB_FILL * (0.35 if gap < 0.2 else 1.15):
+            continue
+        yaw = math.atan2(-vx, -vz) + (math.pi if odd else 0.0) + (j - 0.5) * 0.12
+        cars += [round(cx + vx * (j - 0.5) * 0.7, 1), round(cz + vz * (j - 0.5) * 0.7, 1), round(yaw, 2), int(h * 1000) % CAR_COLOURS]
+    return cars
+
+
+HIDE_GAP = 15.0  # m: an aisle that leaves the slab for less than this stays undrawn there too
+
+
+def _trim_footways(out):
+    """The two footways from Varso that end inside the lots stop at the paving along Varso: their pale
+    ends lay across the parked rows. Returns how many it trimmed (0 once they do)."""
+    lots = list(LOTS.values())
+    n = 0
+    for r in out.get("paths", []):
+        p = list(zip(r["p"][0::2], r["p"][1::2]))
+        if len(p) != 2 or r.get("k") != "foot":
+            continue
+        (ax, az), (bx, bz) = p
+        lot = next((q for q in lots if point_in_poly(bx, bz, q)), None)
+        if lot is None or point_in_poly(ax, az, lot):
+            continue
+        lo, hi = 0.0, 1.0
+        for _ in range(20):
+            t = (lo + hi) / 2
+            if point_in_poly(ax + (bx - ax) * t, az + (bz - az) * t, lot):
+                hi = t
+            else:
+                lo = t
+        r["p"] = [r["p"][0], r["p"][1], round(ax + (bx - ax) * lo * 0.45, 2), round(az + (bz - az) * lo * 0.45, 2)]
+        n += 1
+    return n
+
+
+def _hidden(road, slab):
+    """The stretches (metres along it) of a service aisle that run on the slab: cars drive there, but
+    no strip of asphalt lies on the concrete."""
+    p = list(zip(road["p"][0::2], road["p"][1::2]))
+    out = []
+    run = 0.0
+    for a, b in zip(p, p[1:]):
+        seg = math.hypot(b[0] - a[0], b[1] - a[1])
+        n = max(1, round(seg / 0.5))
+        for k in range(n):
+            t = (k + 0.5) / n
+            if point_in_poly(a[0] + (b[0] - a[0]) * t, a[1] + (b[1] - a[1]) * t, slab):
+                lo, hi = run + seg * k / n, run + seg * (k + 1) / n
+                if out and lo - out[-1][1] < HIDE_GAP:
+                    out[-1][1] = hi
+                else:
+                    out.append([lo, hi])
+        run += seg
+    return [[round(lo, 2), round(hi, 2)] for lo, hi in out]
+
+
 def apply(out):
     # What a run before added (tagged `lot`) comes out, and the new comes back in its place, not at the
     # end: another pass that appends its own surfaces (tools/lim_bridge.py) keeps its place in the list,
@@ -414,15 +529,19 @@ def apply(out):
         if not any(point_in_poly(x, z, poly) for poly in LOTS.values()):
             keep += parked[i:i + 4]
     cars = 0
-    for poly in LOTS.values():
-        c = lot_cars(poly)
+    slab = _split(LOTS[SLAB_LOT], True)
+    painted = {wid: _split(poly, False) if wid == SLAB_LOT else poly for wid, poly in LOTS.items()}
+    for c in [lot_cars(poly) for poly in painted.values()] + [slab_cars(slab)]:
         keep += c
         cars += len(c) // 4
     # Already in place: keep their order, a later pass's cars may stand after them in the list.
     if sorted(zip(*[iter(keep)] * 4)) != sorted(zip(*[iter(parked)] * 4)):
         out["parked"] = keep
     lines = 0
-    for wid, poly in LOTS.items():
+    new_s.append({"k": "concrete", "p": [round(c, 2) for q in slab for c in q], "tone": SLAB_TONE, "lot": SLAB_LOT})
+    for ring, tone in _patches(slab):
+        new_s.append({"k": "setts", "p": [round(c, 2) for q in ring for c in q], "tone": tone, "lot": SLAB_LOT})
+    for wid, poly in painted.items():
         new_s.append({"k": "parking", "p": [round(c, 2) for q in poly for c in q], "lot": wid})
         for x0, z0, x1, z1 in bay_lines(poly):
             new_m.append({"k": "edge", "p": [round(x0, 2), round(z0, 2), round(x1, 2), round(z1, 2)], "lot": wid})
@@ -431,12 +550,21 @@ def apply(out):
     at_m = len(markings) if at_m is None else min(at_m, len(markings))
     out["surfaces"] = surfaces[:at_s] + new_s + surfaces[at_s:]
     out["markings"] = markings[:at_m] + new_m + markings[at_m:]
+    for s in out["surfaces"]:
+        if s.get("k") == "paving" and point_in_poly(RAIL_LAND[0], RAIL_LAND[1], list(zip(s["p"][0::2], s["p"][1::2]))):
+            s["tone"] = PAVING_TONE
     spanned = span_slot(out)
+    for r in out.get("roads", []):
+        if r.get("k") == "service" and not r.get("bridge"):
+            stretches = _hidden(r, slab)
+            if stretches:
+                r["hide"] = stretches
+    _trim_footways(out)
     joined = join_tracks(out)
     # (No `paved` count in the stamp: a re-run finds nothing left to pave, and the stamp stays a fixed
     # point, tools/check_post_passes.py.)
     out["varso_lot"] = {"v": VERSION, "lots": len(LOTS), "lines": lines, "cars": cars, "bridges": spanned}
-    return (f"{len(LOTS)} lots as asphalt, {lines} bay lines, {cars} cars in their bays, {paved} railway land outline as paving, "
+    return (f"{len(LOTS)} lots, {lines} bay lines, {cars} cars in their bays, {paved} railway land outline as paving, "
             f"{spanned} slot bridges rim to rim, {joined:.1f} m of WKD track joined to the mouth (v{VERSION})")
 
 
@@ -449,6 +577,8 @@ def check(out):
     for wid in LOTS:
         if wid not in have:
             problems.append(f"lot {wid} is not a parking surface")
+    if not any(s.get("lot") == SLAB_LOT and s.get("k") == "concrete" for s in out.get("surfaces", [])):
+        problems.append("the big lot's concrete slab is missing (SLAB_U)")
     for s in out.get("surfaces", []):
         if s.get("k") == "ballast" and point_in_poly(RAIL_LAND[0], RAIL_LAND[1], list(zip(s["p"][0::2], s["p"][1::2]))):
             problems.append("the railway land south of Varso is gravel again")
