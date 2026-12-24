@@ -26,6 +26,10 @@ static func make() -> Dictionary:
 		return sin(TAU * (190.0 - t * 600.0) * t) * exp(-t * 45.0) * 0.8 + r.randf_range(-1, 1) * exp(-t * 200.0) * 0.2)]
 	out["chime"] = [_made(0.35, func(t: float) -> float:
 		return signf(sin(TAU * (880.0 if t < 0.12 else 1320.0) * t)) * 0.18 * exp(-fmod(t, 0.12) * 14.0))]
+	# The boar: two short grunts.
+	out["snort"] = [_made(0.42, func(t: float) -> float:
+		var k := fmod(t, 0.21)
+		return signf(sin(TAU * (74.0 + 30.0 * sin(k * 40.0)) * t)) * 0.34 * sin(PI * k / 0.21) + r.randf_range(-1, 1) * 0.16 * sin(PI * k / 0.21))]
 	out["tick"] = [_made(0.05, func(t: float) -> float: return signf(sin(TAU * 660.0 * t)) * 0.14 * exp(-t * 60.0))]
 	# The PETARDA: a falling square with grit; its flame catching: a rising one.
 	out["boom"] = [_made(0.5, func(t: float) -> float:

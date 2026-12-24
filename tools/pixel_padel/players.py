@@ -1,27 +1,33 @@
-"""Draws the pixel padel's players (game/scripts/padel_px/): one sheet a person, 40 pictures of 64 x 64, from joints.
+"""Draws the pixel padel's players (game/scripts/padel_px/): one sheet a person, 40 pictures of 64 x 64, out of blocks.
 
 usage: python3 tools/pixel_padel/players.py [OUTDIR] [--only=id,id]      (default game/art/padel_px)
 
-The style is the pixel scenes' (skill pixel-scene, tools/pixel_scenes/draw.py): its palette, two tones a surface, one
-dark line round the figure, nothing turned or smoothed after drawing. Everybody faces right; the game mirrors them.
-The feet stand at FOOT in each picture. The order of the pictures is MOVES, and game/scripts/padel_px/figures.gd has the
-same list (check_padel.gd compares them through the sheet's size). Needs numpy and Pillow; never run by the game or CI.
+The look is the first padel's (F, 2026-12-24: "it was more fun when they were such little cubes"): a cube for a head,
+a block of shirt, two short legs, flat colours, no line round them. Every part is an upright rectangle; only the arm and
+the racket travel. Everybody faces right; the game mirrors them. The feet stand at FOOT in each picture. The order of the
+pictures is MOVES, and game/scripts/padel_px/figures.gd has the same list (check_padel.gd compares them through the
+sheet's size). Needs Pillow; never run by the game or CI.
 """
 
 import math
 import sys
 from pathlib import Path
 
-sys.path.insert(0, str(Path(__file__).resolve().parent.parent / "pixel_scenes"))
-from draw import BLUE, BLUE2, CLEAR, GOLD, GREY, GREY2, INK, ORANGE, PINK, RED, RED2, SKIN, SKIN2, WHITE, Sprite, shade, turn  # noqa: E402
-from PIL import Image  # noqa: E402
+from PIL import Image, ImageDraw
 
 CELL, COLS, FOOT = 64, 8, (30, 58)
 MOVES = [("idle", 4), ("run", 8), ("drive", 5), ("volley", 3), ("lob", 4), ("smash", 5), ("joy", 4), ("sad", 3), ("mark", 2), ("serve", 2)]
-ORANGE2, LEMON, LEMON2 = (206, 78, 30), (255, 226, 84), (218, 168, 40)
-CYAN, CYAN2 = (39, 196, 220), (24, 132, 172)
-NAVY, NAVY2 = (42, 48, 84), (30, 34, 62)
-MOUTH = (122, 34, 52)
+CLEAR, INK, WHITE, GREY, GREY2 = (0, 0, 0, 0), (26, 26, 26), (244, 244, 240), (188, 188, 188), (138, 142, 150)
+SKIN, SKIN2 = (241, 200, 164), (217, 169, 132)
+RED, RED2, BLUE, GOLD, PINK = (216, 60, 50), (168, 40, 40), (70, 150, 230), (255, 210, 58), (239, 90, 138)
+ORANGE, ORANGE2, LEMON, LEMON2 = (255, 122, 42), (212, 80, 28), (255, 225, 74), (217, 169, 28)
+CYAN, CYAN2 = (39, 196, 220), (23, 132, 168)
+NAVY = (38, 42, 54)
+MOUTH = (110, 34, 40)
+
+
+def shade(c, k):
+    return tuple(min(255, round(v * k)) for v in c[:3])
 
 
 def kit(top, top2, low, hair, hair2, racket, **more):
@@ -57,216 +63,174 @@ PEOPLE = {
 }  # fmt: skip
 
 
-def head(s, k, x, y, face):
-    """The head, `x`, `y` its top left corner: 9 wide, 9 high, seen a little from the front, facing right."""
+def head(d, k, x, y, face):
+    """The cube: 8 x 8 with its top left corner at (x, y), one eye row, and whatever grows or sits on it."""
+
+    def box(a, b, w, h, c):
+        d.rectangle((x + a, y + b, x + a + w - 1, y + b + h - 1), c)
+
     on, hair, hair2 = k["head"], k["hair"], k["hair2"]
     if "bun" in on:
-        s.box(x - 4, y - 3, 5, 5, hair), s.box(x - 4, y + 1, 4, 1, hair2)
+        box(-2, -4, 4, 4, hair)
     if "tail" in on:
-        s.box(x - 3, y, 3, 3, hair), s.box(x - 5, y + 2, 3, 6, hair), s.box(x - 5, y + 7, 2, 3, hair2)
-    s.box(x, y, 9, 9, k["skin"])
-    s.box(x + 1, y + 8, 7, 1, k["skin2"]), s.box(x, y + 5, 2, 3, k["skin2"])
-    s.box(x + 9, y + 4, 1, 2, k["skin"])  # the nose
+        box(-3, 0, 3, 2, hair), box(-4, 1, 2, 6, hair)
+    box(0, 0, 8, 8, k["skin"]), box(0, 0, 1, 8, k["skin2"])
     if "bald" in on:
-        s.box(x, y - 1, 8, 1, k["skin"]), s.box(x + 5, y - 1, 2, 1, WHITE)
-        s.box(x - 1, y + 2, 3, 5, hair), s.box(x - 1, y + 5, 2, 2, hair2)
+        box(0, 2, 2, 4, hair), box(5, 0, 2, 1, WHITE)
     elif "curls" in on:
-        for i, (a, b) in enumerate(((-2, 6), (-3, 3), (-3, 0), (-1, -3), (2, -4), (5, -3), (7, -1), (-1, 0), (0, 3))):
-            s.box(x + a, y + b, 3, 3, hair if i % 2 else hair2)
-        s.box(x + 1, y - 1, 7, 2, hair)
+        box(-1, -3, 10, 3, hair), box(-2, -1, 3, 7, hair), box(1, -4, 2, 1, hair), box(5, -4, 2, 1, hair), box(7, 0, 2, 1, hair), box(-1, 1, 1, 1, hair2), box(3, -2, 1, 1, hair2)
     else:
-        s.box(x, y - 2, 9, 3, hair), s.box(x - 1, y - 1, 3, 7, hair)
-        s.box(x - 1, y + 4, 2, 2, hair2)
+        box(0, -1, 8, 2, hair), box(0, 0, 2, 4, hair)
         if "quiff" in on:
-            s.box(x + 3, y - 4, 6, 3, hair), s.box(x + 8, y - 3, 2, 3, hair), s.box(x + 3, y - 2, 5, 1, hair2)
+            box(2, -3, 6, 2, hair), box(7, -3, 2, 3, hair), box(2, -1, 5, 1, hair2)
         if "long" in on or "bob" in on:
-            s.box(x - 1, y + 5, 3, 4 if "bob" in on else 2, hair), s.box(x + 7, y, 2, 2, hair)
-        if "bob" in on:
-            s.box(x - 2, y, 2, 8, hair), s.box(x - 2, y + 7, 3, 2, hair2)
+            box(-1, 0, 2, 9 if "bob" in on else 7, hair), box(-1, 6, 2, 1, hair2)
     if "beard" in on:
-        s.box(x + 2, y + 6, 7, 4, hair), s.box(x + 1, y + 5, 2, 3, hair)
-    # The face.
+        box(1, 6, 7, 3, hair), box(1, 4, 1, 2, hair)
     if face == "shut":
-        s.box(x + 5, y + 4, 3, 1, INK)
+        box(4, 4, 1, 1, INK), box(6, 4, 1, 1, INK)
     else:
-        s.box(x + 6, y + 3, 1, 2, INK)
+        box(4, 3, 1, 2, INK), box(6, 3, 1, 2, INK)
     if "glasses" in on:
-        s.box(x + 4, y + 2, 5, 1, INK), s.box(x + 4, y + 5, 5, 1, INK), s.box(x + 4, y + 3, 1, 2, INK), s.box(x + 8, y + 3, 1, 2, INK), s.box(x + 1, y + 3, 3, 1, INK)
+        box(2, 3, 6, 2, INK), box(4, 3, 1, 1, WHITE), box(7, 3, 1, 1, WHITE)
     if "moustache" in on:
-        s.box(x + 5, y + 6, 5, 1, hair if "bald" not in on else GREY)
+        box(4, 5, 5, 1, hair if "bald" not in on else shade(hair, 0.7))
     if face == "grin":
-        s.box(x + 4, y + 7, 4, 2, MOUTH), s.box(x + 4, y + 7, 4, 1, WHITE)
+        box(4, 6, 4, 1, WHITE)
     elif face == "shout":
-        s.box(x + 5, y + 6, 3, 3, MOUTH), s.box(x + 5, y + 6, 3, 1, WHITE)
-    elif "moustache" not in on:
-        s.box(x + 6, y + 7, 2, 1, (150, 74, 62))
-    # What is worn.
-    for band, c, c2 in (("band_white", WHITE, GREY), ("band_red", RED, RED2), ("band_cyan", (57, 224, 255), BLUE2), ("camera", (34, 36, 52), INK)):
+        box(5, 5, 2, 3, MOUTH)
+    elif face == "shut":
+        box(4, 7, 3, 1, MOUTH)
+    for band, c in (("band_white", WHITE), ("band_red", RED), ("band_cyan", (57, 224, 255)), ("camera", (34, 36, 44))):
         if band in on:
-            s.box(x - 1, y, 10, 2, c), s.box(x - 1, y, 2, 2, c2)
+            box(0, 1, 8, 1, c)
     if "camera" in on:
-        s.box(x + 5, y - 3, 6, 4, (58, 62, 84)), s.box(x + 10, y - 2, 2, 2, BLUE), s.box(x + 5, y - 3, 1, 1, RED)
+        box(4, -3, 6, 4, (52, 56, 68)), box(9, -2, 2, 2, BLUE), box(5, -3, 1, 1, RED)
     if "visor" in on:
-        s.box(x - 1, y, 10, 2, k["cap"]), s.box(x + 8, y + 1, 5, 1, k["cap"])
+        box(0, 1, 11, 1, k["cap"])
     if "cap" in on:
-        s.box(x - 1, y - 3, 10, 4, k["cap"]), s.box(x, y - 4, 8, 1, k["cap"]), s.box(x + 8, y, 5, 1, k["cap2"]), s.box(x - 1, y - 1, 2, 2, k["cap2"])
+        box(0, -3, 8, 3, k["cap"]), box(7, -1, 4, 1, k["cap2"])
     if "cap_back" in on:
-        s.box(x - 1, y - 3, 10, 4, k["cap"]), s.box(x, y - 4, 8, 1, k["cap"]), s.box(x - 5, y, 5, 1, k["cap2"]), s.box(x + 5, y, 3, 1, hair)
+        box(0, -3, 8, 3, k["cap"]), box(-3, -1, 4, 1, k["cap2"])
     if "bucket" in on:
-        s.box(x, y - 4, 8, 3, k["cap"]), s.box(x - 2, y - 1, 13, 1, k["cap"]), s.box(x - 2, y, 13, 1, k["cap2"]), s.box(x, y - 2, 8, 1, k["cap2"])
+        box(1, -4, 6, 3, k["cap"]), box(-1, -1, 10, 1, k["cap2"])
 
 
-def racket(s, k, wrist, deg, flat=False):
-    """A padel racket along `deg` from the wrist: a short grip, a round face with holes; `flat` seen on its edge."""
-    s.limb(wrist, turn(wrist, deg, 3), 2, INK if k["racket"] != INK else GREY2)
-    c = turn(wrist, deg, 7)
-    x, y = round(c[0]), round(c[1])
-    if flat:
-        s.limb(turn(wrist, deg, 4), turn(wrist, deg, 11), 3, k["racket"])
-        return
-    face, rim = (k["racket"], shade(k["racket"], 0.7)) if k["racket"] != INK else ((70, 74, 98), (48, 52, 72))
-    s.box(x - 2, y - 4, 5, 9, face), s.box(x - 4, y - 2, 9, 5, face), s.box(x - 3, y - 3, 7, 7, face)
-    s.box(x - 3, y + 3, 7, 1, rim), s.box(x - 2, y + 4, 5, 1, rim)
-    for a, b in ((-1, -2), (1, -2), (-2, 0), (0, 0), (2, 0), (-1, 2), (1, 2)):
-        s.box(x + a, y + b, 1, 1, rim)
+def person(k, at=0, low=0, hop=0, legs=((-3, 0), (1, 0)), tip=0, nod=(0, 0), hand=(5, 1), deg=20, other=None, face="", ball=False, sweep=None):
+    """One picture. `at` steps aside, `low` bends the knees, `hop` is off the ground; `legs` (x, lifted) of each foot;
+    `tip` leans the shirt; `nod` moves the head; `hand` from the shoulder and the racket's `deg` (0 ahead, 90 up);
+    `other` the free hand; `sweep` (from, to) the pale arc a hard stroke leaves behind."""
+    im = Image.new("RGBA", (CELL, CELL), CLEAR)
+    d = ImageDraw.Draw(im)
+    x, y = FOOT[0] + at, FOOT[1] - hop
+    w, skin, half = max(6, min(k["wide"], 9)), k["skin"], max(6, min(k["wide"], 9)) // 2
+    tall = 5 + (k["tall"] > 0) - (k["tall"] < 0) - low
 
+    def box(a, b, w_, h, c):
+        d.rectangle((a, b, a + w_ - 1, b + h - 1), c)
 
-def person(k, hip, lean, near, far, arm, rack, arm2, face="", nod=(0, 0), flat=False, behind=False, ball=False):
-    """`hip`: how far it is off its place (x, y); legs (thigh, shin), arms (upper, fore) and the racket in degrees."""
-    s = Sprite()
-    leg = 7 + k["tall"] * 0.5
-    # The lower foot stands on the ground however the knees bend; a negative hip[1] is a jump.
-    deep = max(leg * (math.cos(math.radians(a)) + math.cos(math.radians(b))) for a, b in (near, far))
-    h = (90 + hip[0], 65 - deep + min(hip[1], 0))
-    neck = turn(h, 180 - lean, 12)
-    sh = turn(h, 180 - lean, 10)
-    w = k["wide"]
-
-    def limb(a, k_):
-        knee = turn(h, a[0], leg)
-        foot = turn(knee, a[1], leg)
-        s.limb(h, knee, 4, shade(k["skin"], k_))
-        s.limb(knee, foot, 3, shade(k["skin"], k_))
-        s.limb(turn(knee, a[1], leg * 0.45), foot, 3, shade(k["sock"], k_))
-        s.limb(turn(foot, a[1] - 90, 1), turn(foot, a[1] + 90, 4), 3, shade(k["shoe"], k_))
-        if not k["skirt"]:
-            s.limb(h, turn(h, a[0], leg * 0.62), 6, k["low"] if k_ == 1.0 else k["low2"])
-
-    def hand(a, k_):
-        el = turn(sh, a[0], 6)
-        wr = turn(el, a[1], 6)
-        s.limb(sh, el, 3, shade(k["skin"], k_)), s.limb(el, wr, 2, shade(k["skin"], k_))
-        s.limb(sh, turn(sh, a[0], 4), 4, k["top2"] if k_ < 1.0 else k["top"])
-        s.box(wr[0] - 1, wr[1] - 1, 3, 3, shade(k["skin"], k_))
-        return wr
-
-    wr2 = hand(arm2, 0.8)
-    if ball:
-        s.box(wr2[0] - 1, wr2[1] - 4, 3, 3, (228, 242, 58))
-    if behind:
-        wr = hand(arm, 1.0)
-        racket(s, k, wr, rack, flat)
-    limb(far, 0.76)
-    limb(near, 1.0)
-    # The body: two tones, the back in the shade.
-    lo, hi = turn(h, 180 - lean, w / 2), turn(h, 180 - lean, 12 - w / 2)
-    if w >= 8:  # a wide back is still as tall
-        s.limb(turn(h, 180 - lean, 3), turn(h, 180 - lean, 10), 4, k["top"])
-    s.limb(lo, hi, w, k["top"])
-    back = max(2, w // 3)
-    off = -(w - back) / 2
-    lo2, hi2 = turn(h, 180 - lean, back / 2), turn(h, 180 - lean, 12 - back / 2)
-    s.limb((lo2[0] + off, lo2[1]), (hi2[0] + off, hi2[1]), back, k["top2"])
-    if w >= 9:  # a belly
-        m = turn(h, 180 - lean, 3)
-        s.box(m[0] + w / 2 - 1, m[1] - 2, 2, 5, k["top"])
+    hip = y - tall - 1
+    for i, (fx, lift) in enumerate(legs):
+        c = skin if i else k["skin2"]
+        box(x + fx, hip, 2, max(tall - lift, 1), c)
+        box(x + fx, y - 1 - lift - (1 if tall > 3 else 0), 2, 1, k["sock"])
+        box(x + fx, y - 1 - lift, 3, 1, WHITE if k["shoe"] == GREY else k["shoe"])
     if k["skirt"]:
-        s.poly([(h[0] - w / 2, h[1] - 2), (h[0] + w / 2, h[1] - 2), (h[0] + w / 2 + 2, h[1] + 4), (h[0] - w / 2 - 2, h[1] + 4)], k["low"])
-        s.box(h[0] - w / 2 - 2, h[1] + 4, w + 4, 1, k["low2"])
+        box(x - half - 1, hip - 1, w + 2, 2, k["low"]), box(x - half - 1, hip, 2, 1, k["low2"])
     else:
-        s.box(h[0] - w / 2, h[1] - 1, w, 3, k["low"])
-    s.limb(neck, turn(h, 180 - lean, 13), 4, k["skin2"])
-    head(s, k, round(neck[0]) - 4 + nod[0], round(neck[1]) - 9 + nod[1], face)
-    if not behind:
-        wr = hand(arm, 1.0)
-        racket(s, k, wr, rack, flat)
-    im = Image.new("RGBA", (192, 88), CLEAR)
-    s.put(im)
-    return im.crop((90 - FOOT[0], 66 - FOOT[1], 90 - FOOT[0] + CELL, 66 - FOOT[1] + CELL))
+        box(x - half, hip - 1, w, 3, k["low"]), box(x - half, hip - 1, 2, 3, k["low2"])
+    top = hip - 7
+    neck = x + tip
+    reach = (neck + 2, top + 1)
+
+    def arm(p, c, bend=True):
+        a, b = reach if bend else (neck - half + 1, top + 1)
+        q = (a + p[0], b + p[1])
+        n = max(abs(p[0]), abs(p[1]), 1)
+        for i in range(n + 1):
+            box(round(a + p[0] * i / n), round(b + p[1] * i / n), 2, 2, c)
+        return q
+
+    if other is not None:
+        q = arm(other, k["skin2"], False)
+        if ball:
+            box(q[0], q[1] - 4, 3, 3, (228, 242, 58))
+    for i in range(6):  # the shirt leans in two steps, block over block
+        box(x - half + round(tip * (6 - i) / 6), top + i, w, 1, k["top"]), box(x - half + round(tip * (6 - i) / 6), top + i, 2, 1, k["top2"])
+    head(d, k, neck - 4 + nod[0], top - 8 + nod[1], face)
+    q = arm(hand, skin)
+    if sweep:
+        c = tuple(round(v * 0.5 + 127) for v in k["top"])
+        for i in range(25):
+            a = math.radians(sweep[0] + (sweep[1] - sweep[0]) * i / 24)
+            px, py = round(reach[0] + math.cos(a) * 11), round(reach[1] - math.sin(a) * 11)
+            box(px, py, 2 if i > 8 else 1, 2 if i > 8 else 1, c)
+    a = math.radians(deg)
+    ux, uy = math.cos(a), -math.sin(a)
+    grip, bat = k["racket"], (round(q[0] + ux * 4), round(q[1] + uy * 4))
+    box(round(q[0] + ux * 2), round(q[1] + uy * 2), 2, 2, NAVY)
+    box(bat[0] - 2, bat[1] - 1, 6, 4, grip), box(bat[0] - 1, bat[1] - 2, 4, 6, grip), box(bat[0], bat[1], 2, 2, shade(grip, 0.7))
+    return im
 
 
-def stride(p):
-    """One moment of a run: both legs, how low the body is (lowest as each foot lands)."""
-    legs = []
-    for q in (p, p + 0.5):
-        a = q * math.tau
-        th = 10 + 42 * math.sin(a)
-        legs.append((th, th - 10 - 80 * max(0.0, math.cos(a + 0.35))))
-    return legs[0], legs[1], round(2 * abs(math.sin(p * math.tau)))
+STAND = ((-3, 0), (1, 0))
+WIDE = ((-5, 0), (3, 0))
 
 
 def frames(k, mark):
-    ready = dict(near=(38, -26), far=(-8, -38))
-    out = []
-    for i in range(4):  # ready: knees bent, the racket up in front, a small bounce
-        low = [2, 3, 3, 2][i]
-        out.append(person(k, (0, low), 14, **ready, arm=(38, 100 - low * 3), rack=128, arm2=(58, 118)))
-    for i in range(8):
-        near, far, low = stride(i / 8)
-        sw = 34 * math.sin(i / 8 * math.tau)
-        out.append(person(k, (0, low), 16, near, far, arm=(-20 - sw * 0.6, 52 - sw), rack=96 - sw, arm2=(20 + sw, 104 + sw)))
-    wide = dict(near=(48, 4), far=(-34, -40))
-    out += [  # the drive: back, further back, the hit in front, over the shoulder, home
-        person(k, (-1, 2), 4, **ready, arm=(-50, -66), rack=-120, arm2=(70, 88)),
-        person(k, (-2, 3), -4, near=(40, -10), far=(-20, -44), arm=(-80, -88), rack=-140, arm2=(84, 92)),
-        person(k, (2, 3), 16, **wide, arm=(64, 84), rack=92, arm2=(-20, 40), face="shout"),
-        person(k, (3, 3), 22, **wide, arm=(116, 160), rack=200, arm2=(-40, 10), face="shout", behind=True),
-        person(k, (1, 2), 14, **ready, arm=(80, 130), rack=170, arm2=(20, 90)),
+    f = lambda **p: person(k, **p)  # noqa: E731
+    out = [f(low=i in (1, 2), hand=(4, 2), deg=50, other=(3, 3)) for i in range(4)]  # ready, a small bounce
+    for i in range(8):  # the run: the feet swap, the body hops
+        s = [((-4, 0), (3, 2)), ((-2, 0), (1, 1)), ((0, 0), (-2, 2)), ((2, 0), (-4, 3))][i % 4]
+        s = s if i < 4 else (s[1], s[0])
+        out.append(f(hop=(0, 1, 1, 0)[i % 4], legs=s, tip=1, hand=(4 - (i % 4 == 2), 2 + i // 2 % 2), deg=40, other=((-2, 4), (0, 4), (2, 4), (4, 3))[i // 2]))
+    out += [  # the drive
+        f(low=1, legs=WIDE, tip=-1, hand=(-6, 1), deg=170, other=(4, 1)),
+        f(low=1, legs=WIDE, tip=-2, hand=(-7, 3), deg=200, other=(5, 0)),
+        f(low=1, legs=WIDE, tip=2, hand=(5, 2), deg=0, other=(-3, 2), face="shout", sweep=(-150, -10)),
+        f(low=1, legs=WIDE, tip=2, hand=(3, -4), deg=110, other=(-4, 1), face="shout", sweep=(-70, 80)),
+        f(legs=WIDE, tip=1, hand=(2, -3), deg=130, other=(2, 3)),
     ]
-    out += [  # the volley: short, in front of the face
-        person(k, (0, 2), 6, **ready, arm=(20, 140), rack=168, arm2=(70, 110)),
-        person(k, (3, 2), 18, near=(56, 10), far=(-28, -34), arm=(78, 96), rack=120, arm2=(10, 70), face="shout"),
-        person(k, (2, 2), 16, near=(50, 0), far=(-24, -36), arm=(66, 80), rack=84, arm2=(20, 80)),
+    out += [  # the volley
+        f(legs=WIDE, hand=(4, -2), deg=80, other=(4, 1)),
+        f(at=1, low=1, legs=WIDE, tip=2, hand=(6, 0), deg=40, other=(-2, 2), face="shout", sweep=(80, 10)),
+        f(at=1, legs=WIDE, tip=1, hand=(5, 1), deg=10, other=(1, 3)),
     ]
-    out += [  # the lob: down behind, under the ball, up after it
-        person(k, (-1, 4), 10, near=(56, -30), far=(-10, -60), arm=(-46, -40), rack=-60, arm2=(70, 100)),
-        person(k, (0, 5), 20, near=(66, -26), far=(-14, -66), arm=(8, 14), rack=24, arm2=(50, 80)),
-        person(k, (1, 3), 12, near=(52, -10), far=(-22, -46), arm=(66, 80), rack=70, arm2=(-10, 40)),
-        person(k, (1, 0), 0, near=(24, -6), far=(-20, -28), arm=(130, 160), rack=170, arm2=(-20, 20), nod=(-1, -1), behind=True),
+    out += [  # the lob: right down, then up and up
+        f(low=2, legs=WIDE, hand=(-4, 5), deg=220, other=(4, 1)),
+        f(low=2, legs=WIDE, tip=1, hand=(1, 6), deg=-40, other=(4, 1), nod=(1, 0)),
+        f(low=1, legs=WIDE, hand=(5, 2), deg=30, other=(-3, 2), nod=(0, -1), sweep=(-110, 10)),
+        f(hand=(4, -6), deg=90, other=(-3, 3), nod=(-1, -1), sweep=(-30, 80)),
     ]
-    out += [  # the smash: load, up with the racket behind the back, the hit at the top, down across, landing
-        person(k, (-1, 4), -6, near=(50, -36), far=(-4, -60), arm=(-60, -150), rack=-170, arm2=(130, 160), nod=(0, -1)),
-        person(k, (0, -3), -16, near=(20, -50), far=(-26, -80), arm=(-120, -20), rack=-30, arm2=(150, 170), nod=(0, -1), behind=True),
-        person(k, (1, -4), 4, near=(10, -40), far=(-30, -70), arm=(150, 160), rack=150, arm2=(60, 20), face="shout", nod=(-1, -1), behind=True),
-        person(k, (2, -2), 28, near=(50, -10), far=(-20, -50), arm=(100, 76), rack=50, arm2=(-30, 30), face="shout"),
-        person(k, (2, 3), 26, near=(58, -4), far=(-30, -50), arm=(40, 10), rack=-10, arm2=(-20, 50)),
+    out += [  # the smash
+        f(low=2, legs=WIDE, tip=-1, hand=(-5, -2), deg=130, other=(4, -5), nod=(-1, -1)),
+        f(hop=4, legs=((-4, 1), (1, 2)), tip=-2, hand=(-4, -5), deg=200, other=(5, -6), nod=(-1, -1)),
+        f(hop=6, legs=((-4, 2), (0, 2)), hand=(3, -7), deg=80, other=(3, 1), face="shout", nod=(0, -1), sweep=(170, 80)),
+        f(hop=3, legs=((-4, 1), (2, 0)), tip=2, hand=(6, -1), deg=-20, other=(-3, 2), face="shout", sweep=(120, -10)),
+        f(low=2, legs=WIDE, tip=2, hand=(4, 5), deg=-60, other=(-3, 1)),
     ]
-    out += [  # joy: down, up with both arms, higher, down
-        person(k, (0, 4), 10, near=(52, -34), far=(4, -52), arm=(20, 100), rack=130, arm2=(20, 110), face="grin"),
-        person(k, (0, -5), 0, near=(20, -30), far=(-14, -46), arm=(130, 160), rack=165, arm2=(-130, -160), face="grin", behind=True),
-        person(k, (0, -8), -4, near=(34, -60), far=(-6, -80), arm=(136, 170), rack=180, arm2=(-136, -170), face="grin", nod=(0, -1), behind=True),
-        person(k, (0, -3), 0, near=(16, -14), far=(-14, -26), arm=(120, 164), rack=150, arm2=(-120, -160), face="grin", behind=True),
+    out += [  # joy
+        f(low=2, hand=(4, 1), deg=60, other=(-3, 1), face="grin"),
+        f(hop=5, legs=((-4, 1), (2, 1)), hand=(4, -7), deg=80, other=(-4, -7), face="grin"),
+        f(hop=8, legs=((-5, 2), (3, 2)), hand=(4, -8), deg=100, other=(-5, -8), face="grin", nod=(0, -1)),
+        f(hop=3, hand=(5, -6), deg=60, other=(-4, -6), face="grin"),
     ]
-    out += [  # sad: the shoulders drop, then a hand to the head
-        person(k, (0, 1), 12, near=(10, 2), far=(-8, -8), arm=(4, 14), rack=10, arm2=(4, 10), face="shut", nod=(1, 2)),
-        person(k, (0, 1), 18, near=(10, 2), far=(-8, -8), arm=(8, 10), rack=4, arm2=(6, 8), face="shut", nod=(2, 3)),
-        person(k, (0, 1), 8, near=(10, 2), far=(-8, -8), arm=(4, 12), rack=8, arm2=(118, 210), face="shut", nod=(1, 1)),
+    out += [  # sad: the head drops onto the shirt, then a hand on it
+        f(hand=(1, 5), deg=-80, other=(0, 5), face="shut", nod=(1, 1)),
+        f(tip=1, hand=(1, 5), deg=-80, other=(1, 5), face="shut", nod=(2, 3)),
+        f(hand=(1, 5), deg=-80, other=(1, -6), face="shut", nod=(1, 1)),
     ]
-    out += [person(k, **p) for p in mark]
-    out += [  # the serve: the ball in the other hand, then let go
-        person(k, (0, 1), 8, near=(26, -10), far=(-14, -22), arm=(-30, -20), rack=-50, arm2=(50, 80), ball=True),
-        person(k, (0, 2), 12, near=(34, -14), far=(-14, -30), arm=(-64, -60), rack=-90, arm2=(40, 56)),
-    ]
+    out += [f(**p) for p in mark]
+    out += [f(legs=WIDE, hand=(-5, 3), deg=200, other=(7, 1), ball=True), f(low=1, legs=WIDE, tip=-1, hand=(-6, 1), deg=170, other=(7, 1))]
     return out
 
 
-STAND = dict(near=(12, 2), far=(-12, -8))
 MARKS = {  # what each does with a won point, two pictures
-    "flex": [dict(hip=(0, 1), lean=0, **STAND, arm=(100, 190), rack=200, arm2=(-100, -190), face="shout"), dict(hip=(0, 2), lean=-4, **STAND, arm=(96, 176), rack=190, arm2=(-96, -176), face="grin")],
-    "thumb": [dict(hip=(0, 1), lean=2, **STAND, arm=(4, 14), rack=20, arm2=(70, 130), face="grin"), dict(hip=(0, 1), lean=6, **STAND, arm=(4, 14), rack=20, arm2=(80, 140), face="grin")],
-    "selfie": [dict(hip=(0, 1), lean=-6, **STAND, arm=(8, 20), rack=20, arm2=(110, 130), face="grin", nod=(0, -1)), dict(hip=(0, 1), lean=-10, near=(12, 2), far=(-10, -60), arm=(8, 30), rack=40, arm2=(116, 136), face="grin", nod=(0, -1))],
-    "nod": [dict(hip=(0, 1), lean=4, **STAND, arm=(40, 120), rack=150, arm2=(4, 10), face="shut", nod=(1, 1)), dict(hip=(0, 1), lean=2, **STAND, arm=(40, 124), rack=156, arm2=(4, 10))],
-    "look": [dict(hip=(0, 1), lean=8, **STAND, arm=(50, 96), rack=130, arm2=(60, 100), nod=(1, 1)), dict(hip=(0, 1), lean=10, **STAND, arm=(54, 100), rack=134, arm2=(64, 104), nod=(1, 2), face="shut")],
+    "flex": [dict(hand=(5, -4), deg=110, other=(-5, -4), face="shout"), dict(low=1, hand=(4, -5), deg=120, other=(-4, -5), face="grin")],
+    "thumb": [dict(hand=(2, 5), deg=-70, other=(7, -2), face="grin"), dict(hand=(2, 5), deg=-70, other=(8, -4), face="grin", nod=(0, -1))],
+    "selfie": [dict(hand=(1, 5), deg=-80, other=(8, -5), face="grin", nod=(1, 0)), dict(legs=((-4, 2), (1, 0)), hand=(1, 5), deg=-80, other=(9, -6), face="grin", tip=-1, nod=(0, -1))],
+    "nod": [dict(hand=(3, -1), deg=80, other=(0, 5), face="shut", nod=(0, 1)), dict(hand=(3, -1), deg=80, other=(0, 5))],
+    "look": [dict(hand=(5, 0), deg=60, other=(6, 1), nod=(1, 1)), dict(hand=(5, 0), deg=60, other=(6, 1), nod=(1, 2), face="shut")],
 }  # fmt: skip
 MARK_OF = {"kasia": "thumb", "tomek": "thumb", "seba": "flex", "mati": "flex", "halina": "nod", "heniek": "nod", "oliwka": "selfie",
            "kamerzysta": "selfie", "prezes": "look", "zbyszek": "nod", "bartek": "flex"}  # fmt: skip

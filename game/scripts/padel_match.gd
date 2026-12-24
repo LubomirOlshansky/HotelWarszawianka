@@ -32,6 +32,7 @@ const Sfx := preload("res://scripts/sfx.gd")
 const Haptics := preload("res://scripts/haptics.gd")
 const Court := preload("res://scripts/padel_px/court.gd")
 const Figures := preload("res://scripts/padel_px/figures.gd")
+const Guest := preload("res://scripts/padel_px/guest.gd")
 const Hud := preload("res://scripts/padel_px/hud.gd")
 const Cards := preload("res://scripts/padel_px/cards.gd")
 const Shapes := preload("res://scripts/padel_px/shapes.gd")
@@ -78,7 +79,7 @@ const KEYS := ["title", "hint", "serve", "net", "short", "long", "wide", "winner
 		"you", "hit", "lob", "coach", "basia", "vs", "howto_title", "howto", "howto_go", "howto_close",
 		"howto_coach", "warm", "skip", "warm_clean", "warm_good", "warm_early", "warm_late", "warm_miss",
 		"warm_done", "prezes_warm", "quit_confirm", "quit_free", "title_hall", "hall_hello", "single",
-		"st_points", "st_rally", "st_clean", "st_smash", "beaten"]
+		"st_points", "st_rally", "st_clean", "st_smash", "beaten", "let", "boar", "boar_takes", "boar_let", "courier", "courier_let", "granny", "granny_let"]
 
 ## The visit's end: games won by your pair and by the rivals, the sim's stats.
 signal done(games_us: int, games_them: int, stats: Dictionary)
@@ -125,6 +126,7 @@ var _court := Court.new()
 var _figs := Figures.new()
 var _hud := Hud.new()
 var _cards := Cards.new()
+var _guest := Guest.new()
 ## The four sheets on the court: you, the friend, the pair.
 var _who: Array = ["you", "kuba", "prezes", "zbyszek"]
 var _t := 0.0
@@ -265,6 +267,7 @@ func _fresh_sim(seed_value: int, against: int, warm: bool) -> void:
 	sim.setup(seed_value, partner, rivals, warm)
 	_figs.start(_who)
 	_hud.reset()
+	_guest.reset(_rng)
 	_parts.clear()
 	_rings.clear()
 	_trail.clear()
@@ -527,6 +530,9 @@ func _process(dt: float) -> void:
 		_stop -= dt
 	else:
 		sim.step(dt)
+		if stage == &"play":
+			_guest.tick(dt, sim)
+			_on_guest()
 	for ev: Array in sim.events:
 		if stage == &"menu":
 			_on_demo(str(ev[0]), ev[1])
@@ -719,6 +725,32 @@ func _on_event(kind: String, d: Dictionary) -> void:
 					_burst(Vector3(3.0 + k * 3.5, 5.0, 3.0), [GOLD, US, THEM, WHITE], 16, 5.0)
 
 
+## The boar, the courier and the granny: the crowd sees them come, the ball they stop is played again.
+func _on_guest() -> void:
+	match _guest.news:
+		"in":
+			_crowd_ooh = 1.6
+			_play("ooh", -10.0)
+			if _guest.kind == &"boar":
+				_say(Words.one("boar"), GOLD, 1.4)
+				_play("snort", -4.0)
+			else:
+				_say_sub(Words.one(String(_guest.kind), _rng.randi()), 3.6)
+			_log("guest: %s" % _guest.kind)
+		"take":
+			sim.let()
+			_say(Words.one("boar_takes" if _guest.kind == &"boar" else "let"), GOLD, PadelSim.POINT_PAUSE)
+			_say_sub(Words.one("%s_let" % _guest.kind, _rng.randi()), PadelSim.POINT_PAUSE + 0.8)
+			_crowd_cheer = 2.0
+			_play("clap", -8.0)
+			if _guest.kind == &"boar":
+				_play("snort", -2.0, 1.25)
+			_log("guest: the %s stops the ball, the point again" % _guest.kind)
+		"keep":
+			_play("snort", -4.0, 1.25)
+			_crowd_cheer = 1.4
+
+
 func _on_hit(d: Dictionary) -> void:
 	var team := int(d["team"])
 	var c := US if team == 0 else THEM
@@ -787,6 +819,7 @@ func _on_point(d: Dictionary) -> void:
 		# Warm-up balls don't count: a soft chime, no score, no callout.
 		_play("chime", -10.0, 1.2)
 		return
+	_guest.point()
 	var team := int(d["team"])
 	var why := str(d["why"])
 	_hud.flip = 1.0
@@ -871,29 +904,47 @@ func _draw_scene() -> void:
 func _draw_ground() -> void:
 	var me := sim.players[0]
 	for pl in sim.players:
-		Court.shadow(_pen, _proj(Vector3(pl.pos.x, pl.pos.y, 0)), 9)
+		Court.shadow(_pen, _proj(Vector3(pl.pos.x, pl.pos.y, 0)), 6)
 	if stage == &"play" and me.human:
-		Shapes.ring(_pen, _proj(Vector3(me.pos.x, me.pos.y, 0)), 13, 5, Color8(120, 232, 110) if _hit_glow > 0.5 else GOLD, 2)
+		Shapes.ring(_pen, _proj(Vector3(me.pos.x, me.pos.y, 0)), 11, 4, Color8(120, 232, 110) if _hit_glow > 0.5 else GOLD, 2)
 		if me.planned and sim.phase == PadelSim.Phase.PLAY and me.pos.distance_to(Vector2(me.plan_p.x, me.plan_p.y)) > 0.7:
 			var r := 6 + int(_t * 8.0) % 3
 			Shapes.ring(_pen, _proj(Vector3(me.plan_p.x, me.plan_p.y, 0)), r, int(r * 0.5), GOLD, 1)
-	if not sim.held:
+	if _guest.here():
+		Court.shadow(_pen, _proj(Vector3(_guest.pos.x, _guest.pos.y, 0)), 13)
+	if not _no_ball():
 		Court.shadow(_pen, _proj(Vector3(sim.ball.p.x, sim.ball.p.y, 0)), 2)
 
 
+## No ball to draw: it is in the server's hand, or a boar has it.
+func _no_ball() -> bool:
+	return sim.held or _guest.has_ball and sim.phase != PadelSim.Phase.PLAY
+
+
 func _draw_bodies() -> void:
-	# Far to near: the players and the ball among them.
+	# Far to near: the players, the guest and the ball among them.
 	var order: Array = sim.players.duplicate()
 	order.sort_custom(func(a: PadelSim.Player, b: PadelSim.Player) -> bool: return a.pos.y > b.pos.y)
-	var ball_done := sim.held
+	var ball_done := _no_ball()
+	var guest_done := not _guest.here()
 	for pl: PadelSim.Player in order:
 		if not ball_done and sim.ball.p.y > pl.pos.y + 0.2:
 			_draw_ball()
 			ball_done = true
-		var foot := _proj(Vector3(pl.pos.x, pl.pos.y, pl.jump))
+		if not guest_done and _guest.pos.y > pl.pos.y:
+			_draw_guest()
+			guest_done = true
+		var hop := absf(sin(_t * 9.0)) * 0.6 if _guest.scares(pl.pos) else 0.0
+		var foot := _proj(Vector3(pl.pos.x, pl.pos.y, maxf(pl.jump, hop)))
 		_figs.draw(_pen, _who[pl.idx], _figs.picture(pl, sim, _t), foot, Figures.faces_right(pl))
+	if not guest_done:
+		_draw_guest()
 	if not ball_done:
 		_draw_ball()
+
+
+func _draw_guest() -> void:
+	_guest.draw(_pen, _proj(Vector3(_guest.pos.x, _guest.pos.y, 0.0)), _t)
 
 
 func _draw_ball() -> void:
@@ -943,7 +994,7 @@ func _draw_fx() -> void:
 func _draw_play() -> void:
 	var me := sim.players[0]
 	if me.human:
-		var over := _proj(Vector3(me.pos.x, me.pos.y, me.jump)) - Vector2(0, 45)
+		var over := _proj(Vector3(me.pos.x, me.pos.y, me.jump)) - Vector2(0, 40)
 		if _tell > 0.0 and _tell_s != "":
 			Shapes.word(_pen, _tell_s, over.x, over.y - 3, GOLD if _tell_s == Words.one("perfect") else WHITE)
 		elif _t - _yours_t < 0.7 and not auto_play:

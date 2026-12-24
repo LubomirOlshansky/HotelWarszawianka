@@ -57,6 +57,7 @@ func _initialize() -> void:
 	_lines()
 	_art()
 	_visit()
+	_guests()
 	if fails.is_empty():
 		print("check_padel: OK")
 		quit(0)
@@ -670,6 +671,66 @@ func _visit() -> void:
 	view.leave()
 	if view.inside or out.size() != 1:
 		_fail("visit: the start screen's X does not leave the club")
+	view.free()
+
+
+## The boar, the courier and the granny: each comes in through a rally, a ball they stop is played again with no
+## point to anybody and the same server, and each goes home. Nobody comes in the warm-up or on a golden point.
+func _guests() -> void:
+	var view := PadelMatch.new()
+	view.auto_play = true
+	root.add_child(view)
+	view.enter({"seed": 5})
+	var g := view._guest
+	for kind: StringName in g.KINDS:
+		var let_seen := false
+		for tries in 40:
+			var sim := view.sim
+			if sim.decided() >= 0 or sim.over():
+				view._start()
+				sim = view.sim
+			g.reset(view._rng)
+			sim.points = [1, 1]
+			for i in 1200:
+				view._process(STEP)
+				if sim.phase == PadelSim.Phase.PLAY and sim.rally_hits >= 2 and not g.here():
+					break
+			if sim.phase != PadelSim.Phase.PLAY:
+				continue
+			g.come(kind, sim)
+			var server := sim.server
+			var points: Array = sim.points.duplicate()
+			var games: Array = sim.games.duplicate()
+			var stopped := false
+			for i in 1500:
+				view._process(STEP)
+				stopped = stopped or sim.reason == "let" and sim.phase == PadelSim.Phase.POINT
+				if stopped and sim.phase == PadelSim.Phase.SERVE and not let_seen:
+					let_seen = true
+					if sim.points != points or sim.games != games or sim.server != server:
+						_fail("guest: the %s stopped the ball and the score went from %s to %s" % [kind, points, sim.points])
+				if not g.here():
+					break
+			if g.here():
+				_fail("guest: the %s never goes home" % kind)
+			if let_seen:
+				break
+		if not let_seen:
+			_fail("guest: the %s never stops a ball in 40 rallies" % kind)
+	# Nobody walks in on a warm-up ball or on a golden point.
+	g.reset(view._rng)
+	for i in 9:
+		g.point()
+	var last := view.sim
+	last.phase = PadelSim.Phase.PLAY
+	last.rally_hits = 5
+	last.points = [3, 3]
+	g.tick(STEP, last)
+	last.points = [1, 1]
+	last.warm_on = true
+	g.tick(STEP, last)
+	if g.here():
+		_fail("guest: the %s walks in on a golden point or in the warm-up" % g.kind)
 	view.free()
 
 

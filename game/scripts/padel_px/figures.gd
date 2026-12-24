@@ -22,8 +22,8 @@ const FOLLOW := {
 	&"lob": [[2, 0.09], [3, 0.36]],
 	&"smash": [[2, 0.08], [3, 0.20], [4, 0.38]],
 }
-## Head and shoulders on the first picture, for the cup's ladder.
-const HEAD := Rect2(15, 10, 28, 27)
+## The little person on the first picture, for the cup's ladder.
+const HEAD := Rect2(16, 31, 28, 27)
 ## Kuba's friends each have a sheet; anybody else on your side looks like Kuba.
 const FRIENDS: Array[String] = ["kuba", "zuzia", "bartek", "iga", "olek", "magda"]
 

@@ -131,9 +131,14 @@ Both games share one evening at the club, told in two looks:
   (`padel_pairs.gd`): lobbers, smashers, careful, quick and wild.
 - **The flame.** Clean hits fill it, faster in long rallies. Full: tap it, and the next hard hit is a
   PETARDA the rivals can hardly return. They have one too. Sums in `padel_power.gd`.
-- **Pixel look** (the rules of the quest scenes' style): people 40 rows tall with an ink line, a head of nine points, two
-  tones a surface, 40 pictures each at 12 a second; the crowd in quiet violets with no team colours, so
-  the ball and the players stay in front. Your label shows only as a point begins; the gold ring does it after.
+- **Pixel look** (F, 2026-12-24: "more fun when they were little cubes"; a first redraw with taller, outlined people was
+  turned down): people about 25 rows tall out of flat blocks with no line round them, a cube of 8 for a head, 40
+  pictures each at 12 a second; the dark court, round trees, bunting and the bright crowd of version 1.0.
+- **Guests** (F, the same day: a boar runs in while people play), pixel match only so far: from the second or third
+  point a boar, later a food courier or a lady with a trolley, comes through the door by the net during a rally, at
+  most three a match, never on a golden point or against a PETARDA. A ball they stop is played again: nobody loses a
+  point to a joke (`padel_px/guest.gd`, `PadelSim.let`).
+- **Labels.** Your label shows only as a point begins; the gold ring does it after.
 - **Shots over the court.** The rival pair stands in front of the camera for 1.3 s before a 3D match, the
   winners for 1.8 s after it.
 - Measured (`check_padel.gd`): a hand 45 ms off wins 20 of 24 pixel matches, 110 ms off 10, a masher 1.

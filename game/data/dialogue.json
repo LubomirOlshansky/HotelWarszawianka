@@ -9167,7 +9167,18 @@
     ["WYMIANA", "RALLY", {"only": "st_rally"}],
     ["CZYSTO", "CLEAN", {"only": "st_clean"}],
     ["SMECZE", "SMASHES", {"only": "st_smash"}],
-    ["ZA MOCNA!", "TOO HOT!", {"only": "beaten"}]
+    ["ZA MOCNA!", "TOO HOT!", {"only": "beaten"}],
+    ["POWTÓRKA!", "PLAY IT AGAIN!", {"only": "let"}],
+    ["DZIK!", "A BOAR!", {"only": "boar"}],
+    ["DZIK MA PIŁKĘ!", "THE BOAR HAS THE BALL!", {"only": "boar_takes"}],
+    ["POWTARZAMY PUNKT. PIŁKA JEST JUŻ JEGO.", "WE REPLAY THE POINT. THE BALL IS HIS NOW.", {"only": "boar_let"}],
+    ["PIŁKI NIE ODDA. KTO IDZIE GO PROSIĆ?", "HE WON'T GIVE IT BACK. WHO'S GOING TO ASK HIM?", {"only": "boar_let"}],
+    ["KURIER: MAPA MÓWI, ŻE TU JEST ULICA.", "COURIER: THE MAP SAYS THIS IS A STREET.", {"only": "courier"}],
+    ["KURIER: KTO ZAMAWIAŁ KEBAB NA SIATKĘ?", "COURIER: WHO ORDERED A KEBAB TO THE NET?", {"only": "courier"}],
+    ["KURIER: PROSZĘ O PIĘĆ GWIAZDEK.", "COURIER: FIVE STARS, PLEASE.", {"only": "courier_let"}],
+    ["PANI Z WÓZKIEM: ZAWSZE TĘDY CHODZIŁAM.", "LADY WITH THE TROLLEY: I'VE ALWAYS GONE THIS WAY.", {"only": "granny"}],
+    ["PANI Z WÓZKIEM: KTÓRĘDY DO BIEDRONIXA?", "LADY WITH THE TROLLEY: WHICH WAY TO BIEDRONIX?", {"only": "granny"}],
+    ["PANI Z WÓZKIEM: W MÓJ KOSZYK, MŁODY CZŁOWIEKU?", "LADY WITH THE TROLLEY: INTO MY SHOPPING, YOUNG MAN?", {"only": "granny_let"}]
   ],
   "bokiem": [
     ["„Lena wypadła, słoik ogórków wygrał z jej nadgarstkiem. Dziś Puchar Bokiem na Narodowym. Wchodzisz?”", "\"Lena's out, a pickle jar beat her wrist. Puchar Bokiem at the Narodowy tonight. You in?\"", {"only": "call", "who": "Darek „Bawarka”"}],

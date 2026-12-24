@@ -119,7 +119,7 @@ func start(pen: PixelKit, w: int, h: int, t: float, cup: Dictionary, pair: int, 
 	_panel(pen, right, Words.one("single"), Color8(24, 132, 172))
 	var pick := Pairs.pair(pair)
 	var mid := roundf(right.get_center().x)
-	pen.rect(right.position.x + 38, y + 20, cw - 76, 52, Color8(62, 92, 152))
+	pen.rect(right.position.x + 38, y + 20, cw - 76, 52, Color8(45, 49, 53))
 	pen.rect(right.position.x + 38, y + 62, cw - 76, 1, WHITE)
 	for k in 2:
 		var x := mid - 16 + k * 36

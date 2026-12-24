@@ -472,7 +472,9 @@ func step(dt: float) -> void:
 					else:
 						start_point()
 			elif phase_t > POINT_PAUSE:
-				if int(points[point_team]) >= points_needed():
+				if point_team < 0:
+					start_point()
+				elif int(points[point_team]) >= points_needed():
 					_game(point_team)
 				else:
 					start_point()
@@ -581,6 +583,19 @@ func _point(team: int, why: String) -> void:
 	stats["rallies"] = int(stats["rallies"]) + 1
 	stats["longest"] = maxi(int(stats["longest"]), rally_hits)
 	events.append(["point", {"team": team, "why": why, "hits": rally_hits, "shot": last_shot}])
+
+
+## Something stopped the ball that is no player and no wall (a boar took it, padel_px/guest.gd): the point is
+## played again, nobody scores, the same server serves.
+func let() -> void:
+	if phase != Phase.PLAY:
+		return
+	live = false
+	point_team = -1
+	reason = "let"
+	phase = Phase.POINT
+	phase_t = 0.0
+	events.append(["let", {}])
 
 
 func _game(team: int) -> void:

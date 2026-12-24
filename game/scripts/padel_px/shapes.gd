@@ -90,27 +90,18 @@ static func _in(x: float, y: float, rx: float, ry: float) -> bool:
 	return pow(x / (rx + 0.35), 2.0) + pow(y / (ry + 0.35), 2.0) <= 1.0
 
 
-## A round button: the dark line, a light upper edge, the face, a darker foot; pressed, it sinks.
+## A round button as the first padel had it: a flat see-through face and a pale ring; pressed, it fills up.
 static func button(pen: PixelKit, c: Vector2, r: int, face: Color, down := false) -> void:
 	var key := [r, face.to_rgba32(), down]
 	var tex: ImageTexture = _store.get(key)
 	if tex == null:
-		var img := Image.create(r * 2 + 1, r * 2 + 4, false, Image.FORMAT_RGBA8)
+		var img := Image.create(r * 2 + 1, r * 2 + 1, false, Image.FORMAT_RGBA8)
 		for y in img.get_height():
 			for x in img.get_width():
-				var low := _in(x - r, y - r - 3, r, r)
-				var top := _in(x - r, y - r - (2 if down else 0), r, r)
-				if not low and not top:
-					continue
-				var col := INK
-				var dy := y - r - (2 if down else 0)
-				if _in(x - r, dy, r - 1, r - 1):
-					col = face
-					if not _in(x - r, dy - 1, r - 1, r - 1) and dy < 0:
-						col = face.lightened(0.45)
-				elif _in(x - r, y - r - 3, r - 1, r - 1):
-					col = face.darkened(0.35)
-				img.set_pixel(x, y, col)
+				if _in(x - r, y - r, r - 1, r - 1):
+					img.set_pixel(x, y, Color(face, 0.9 if down else 0.55))
+				elif _in(x - r, y - r, r, r):
+					img.set_pixel(x, y, Color(1, 1, 1, 0.75))
 		tex = _keep(key, img)
 	_put(pen, tex, roundf(c.x) - r, roundf(c.y) - r)
 
