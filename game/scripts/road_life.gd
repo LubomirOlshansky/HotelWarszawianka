@@ -70,8 +70,8 @@ const AMBULANCE := &"ambulance_run"
 const FIRE := &"fire_run"
 const WEDDING := &"wedding"
 ## Seconds to the first ambulance, and from one leaving to the next.
-const FIRST := Vector2(150.0, 300.0)
-const GAP := Vector2(210.0, 400.0)
+const FIRST := Vector2(90.0, 180.0)
+const GAP := Vector2(150.0, 280.0)
 ## Where it starts: this many metres back along the player's road (out of sight).
 const AHEAD := Vector2(110.0, 170.0)
 ## Its pace: top speed (m/s, ~72 km/h; RACE_CLASS_TOP caps it by road), pull and corner grip.
@@ -80,6 +80,8 @@ const ACCEL := 3.2
 const LAT := 6.0
 ## A hospital it heads to is at least this far (m) from where it starts, by road.
 const MIN_RUN := 500.0
+## Its way goes on along the player's road this far past them (m), or it would turn off behind their back.
+const PAST := 120.0
 ## It leaves: at the hospital (or REACHED m from it), after LIFE s, or FAR m from the player out of
 ## sight; after arriving in view it drives on, lights off, until out of sight (at most LINGER s).
 const REACHED := 25.0
@@ -368,7 +370,7 @@ func step(dt: float) -> void:
 
 func moment_status() -> Dictionary:
 	return _recency.status(not convoy.is_empty() or pursuit.running() or not (run.is_empty() or bool(run["done"])),
-			not stall.is_empty(), _prepared_near)
+			not stall.is_empty() and float(stall["t"]) >= 0.0, _prepared_near)
 
 
 ## A big moment of this owner's has its cars on the street.
@@ -571,7 +573,7 @@ func send(near: bool) -> bool:
 	var room := 8.0 if fire else 6.0
 	if not traffic.lane_free(e, lane, s - room, s + room, 2.0):
 		return false
-	var goal := _fire_for(e, s, road["fwd"]) if fire else _hospital_for(e, s, road["fwd"])
+	var goal := _fire_for(e, s, road) if fire else _hospital_for(e, s, road)
 	if goal.is_empty():
 		return false
 	var d = traffic.add_fire_engine(e, lane, s) if fire else police.ambulance_car(e, lane, s)
@@ -627,8 +629,9 @@ func _arm(d, fire := false) -> void:
 
 
 ## The hospital it heads for from (e, s): reachable, at least MIN_RUN m by road, the one most the
-## way the player drives (`fwd`), so its road runs with theirs a while: {node, dist, name}.
-func _hospital_for(e: int, s: float, fwd: Vector2) -> Dictionary:
+## way the player drives of those whose way runs past them (`road`, `_player_road`): {node, dist, name}.
+func _hospital_for(e: int, s: float, road: Dictionary) -> Dictionary:
+	var fwd: Vector2 = road["fwd"]
 	var from := graph.point_at(e, s)
 	var best := {}
 	var best_k := -INF
@@ -642,7 +645,7 @@ func _hospital_for(e: int, s: float, fwd: Vector2) -> Dictionary:
 			continue
 		var dist := _route_to(node)
 		var left := graph.remaining(dist, e, s)
-		if left == INF or left < MIN_RUN:
+		if left == INF or left < MIN_RUN or not passes(e, s, dist, road, PAST):
 			continue
 		best_k = k
 		best = {"node": node, "dist": dist, "name": str(h.get("name", "?"))}
@@ -650,16 +653,44 @@ func _hospital_for(e: int, s: float, fwd: Vector2) -> Dictionary:
 
 
 ## The fire engine's fire from (e, s): a graph node FIRE_RUN m away the way the player drives
-## (`fwd`, the most ahead of a few drawn at random), at least MIN_RUN m by road and reachable
+## (`road`; the most ahead of a few drawn at random whose way runs past them), at least MIN_RUN m by road and reachable
 ## within FIRE_ROUTE m (one bounded shortest-path search, not kept): {node, dist, name}, or {}.
-func _fire_for(e: int, s: float, fwd: Vector2) -> Dictionary:
-	return _node_ahead(e, s, fwd, FIRE_RUN, FIRE_ROUTE, "a fire")
+func _fire_for(e: int, s: float, road: Dictionary) -> Dictionary:
+	return _node_ahead(e, s, road["fwd"], FIRE_RUN, FIRE_ROUTE, "a fire",
+			func(dist: PackedFloat32Array) -> bool: return passes(e, s, dist, road, PAST))
+
+
+## The way from (e, s) by `dist` runs past the player (`road`, `_player_road`) and on along it for `beyond` m.
+## `lanes`: every road on it but links shorter than `link` m has at least so many.
+func passes(e: int, s: float, dist: PackedFloat32Array, road: Dictionary, beyond: float, lanes := 1, link := 0.0) -> bool:
+	var left := INF  # what must still be driven, once the player's edge is reached
+	for hop in 40:
+		var run_m: float = graph.e_len[e]
+		if graph.e_lanes[e] < lanes and run_m > link:
+			return false
+		if e == int(road["e"]) and float(road["s"]) >= s:
+			left = float(road["s"]) + beyond
+		left -= run_m
+		if left <= 0.0:
+			return true
+		s = 0.0
+		var best := -1
+		var best_way := INF
+		for f: int in graph.node_out[graph.e_b[e]]:
+			var way: float = graph.e_len[f] + dist[graph.e_b[f]]
+			if way < best_way:
+				best_way = way
+				best = f
+		if best < 0:
+			return false
+		e = best
+	return false
 
 
 ## A graph node `run` m away (straight line) from (e, s) the way `fwd` points (the most ahead of a
 ## few drawn at random), at least MIN_RUN m by road and reachable within `bound` m (one bounded
-## shortest-path search, not kept): {node, dist, name} (`what` by node n), or {}.
-func _node_ahead(e: int, s: float, fwd: Vector2, run_m: Vector2, bound: float, what: String) -> Dictionary:
+## shortest-path search, not kept) whose distances pass `fits`: {node, dist, name} (`what` by node n), or {}.
+func _node_ahead(e: int, s: float, fwd: Vector2, run_m: Vector2, bound: float, what: String, fits := Callable()) -> Dictionary:
 	var from := graph.point_at(e, s)
 	var n_all: int = graph.node_pos.size()
 	if n_all == 0:
@@ -679,7 +710,7 @@ func _node_ahead(e: int, s: float, fwd: Vector2, run_m: Vector2, bound: float, w
 		var node: int = picks[i][1]
 		var dist := graph.distances_to(node, bound)
 		var left := graph.remaining(dist, e, s)
-		if left != INF and left >= MIN_RUN:
+		if left != INF and left >= MIN_RUN and (not fits.is_valid() or bool(fits.call(dist))):
 			return {"node": node, "dist": dist, "name": "%s by node %d" % [what, node]}
 	return {}
 
@@ -1025,7 +1056,6 @@ func _stall_place(v: Array) -> bool:
 			_stall_now = false
 			stall = {"d": d, "generation": d.generation, "controller": controller, "group": group, "age": 0.0,
 					"t": -1.0, "hops": 0, "left": STALL_HOPS, "honked": false, "near": INF}
-			_recency.reset_action()
 			Exposure.report(&"road_life", STALL, stalls, Exposure.Stage.ELIGIBLE, null, false, "", Exposure.Moment.SMALL)
 			Exposure.report(&"road_life", STALL, stalls, Exposure.Stage.PREPARED)
 			_log("an Elka waits at the light at %d,%d" % [roundi(q.x), roundi(q.y)])
@@ -1053,6 +1083,11 @@ func _stall_play(dt: float, v: Array) -> void:
 		d.stun = TICK * 2.0
 		if not green or not seen:
 			return
+		# A learner at a red light is nothing to see yet, so it holds nobody back; the moment is asked for now.
+		if not Rules.room_for(false, _recency, Rules.ask(peers)):
+			_stall_over("no room in the beat")
+			return
+		_recency.reset_action()
 		stall["t"] = 0.0
 		d.indicator = Traffic.Indicator.HAZARDS
 		_elka_wait = maxf(_elka_wait, ELKA_GAP)
