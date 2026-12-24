@@ -700,6 +700,8 @@ func _cp_waiting(u: float, v: float) -> void:
 ## The row of low black posts along the pavilion's south side, with two bikes and two scooters.
 func _cp_racks(width: float) -> void:
 	var g := _g
+	# One solid from the wall to the far side of the bikes, so no car ends up between posts and glass.
+	_collide(PackedVector2Array([_w(0.3, 0.0), _w(0.3, 2.1), _w(width - 0.3, 2.1), _w(width - 0.3, 0.0)]))
 	for k in 8:
 		var u := 0.4 + (width - 0.8) * k / 7.0
 		_kbox(u - 0.04, u + 0.04, 1.5, 1.58, g - 0.1, g + 0.95, CP_FRAME)
@@ -806,6 +808,7 @@ func _s14_arcade(width: float) -> void:
 	var bay := (width - 1.0) / 11.0
 	for k in 12:
 		_kbox(bay * k + 0.05, bay * k + 0.95, -0.94, -0.04, g - 0.4, g + S14_ARCADE, S14_WHITE)
+		_collide(PackedVector2Array([_w(bay * k + 0.05, -0.94), _w(bay * k + 0.05, -0.04), _w(bay * k + 0.95, -0.04), _w(bay * k + 0.95, -0.94)]))
 	_kquad(0.0, width, g + S14_ARCADE - 0.55, g + S14_ARCADE, 0.01, S14_WHITE)
 	# The walk's back wall, washed by the lamps under the ceiling.
 	_kquad(0.2, width - 0.2, g + 0.05, g + S14_ARCADE, -S14_DEEP + 0.03, S14_CREAM, M_STONE_LIT)

@@ -7,3 +7,4 @@
 - fixed: the light strips on the tower's shaft lay 2 cm off the stone and vanished from the street; they stand 8 cm off now
 - fixed: the television house and the hotel had almost no lit window after midnight
 - fixed: Plac Powstańców had two street lamps on the map; nine more now stand along the kerbs up to the hotel
+- fixed: the arcade columns of Świętokrzyska 14 and the car park's bike racks are solid; check_colliders --through found a car could drive through them
