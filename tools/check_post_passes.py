@@ -29,7 +29,7 @@ def canon(d):
 
 
 def passes(map_dir):
-    import road_fixes, lane_tapers, road_layers, open_passages, zamek_ramps, defilad_obelisk, kladka, lim_bridge, object_fixes, road_profiles, rail_covers, lane_links, parked_thin, object_types, varso_lot, barrier_gates, barrier_tiers, powisle_ground, quay_water, roof_parts, bankowy_ground, deska_ground, mlotek_carpark, praga_beach, karowa_road, ujazdowskie_ground, mdm_ground, florian_ground, polin_ground, powstancow_square, mdm_square_ground, heli_reel_ground, bulwar_syrenka_ground, krasinskich_ground, legia_ground, krzyzy_ground, radoslawa_ground, karowa_park
+    import road_fixes, lane_tapers, road_layers, open_passages, zamek_ramps, defilad_obelisk, kladka, lim_bridge, object_fixes, road_profiles, rail_covers, lane_links, parked_thin, object_types, varso_lot, barrier_gates, barrier_tiers, powisle_ground, quay_water, roof_parts, bankowy_ground, deska_ground, mlotek_carpark, praga_beach, karowa_road, ujazdowskie_ground, mdm_ground, florian_ground, plac_zamkowy_ground, polin_ground, powstancow_square, mdm_square_ground, heli_reel_ground, bulwar_syrenka_ground, krasinskich_ground, legia_ground, krzyzy_ground, radoslawa_ground, karowa_park
     import signal_bindings
     import bake_furniture
     return [
@@ -72,6 +72,8 @@ def passes(map_dir):
         ("florian_ground", lambda d: florian_ground.apply(d)),
         # The square round the POLIN museum (2026-12-24), stamped, replaces its own tag, trees and cars
         ("polin_ground", lambda d: polin_ground.apply(d)),
+        # Plac Zamkowy's pavings (2026-12-24), replaces its own tag
+        ("plac_zamkowy_ground", lambda d: plac_zamkowy_ground.apply(d)),
         ("powisle_ground", lambda d: powisle_ground.apply(d)),
         # Aleje Ujazdowskie before Pod Gigantami (2026-12-23), stamped, replaces its own tag
         ("ujazdowskie_ground", lambda d: ujazdowskie_ground.apply(d)),

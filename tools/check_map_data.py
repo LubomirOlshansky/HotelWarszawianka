@@ -194,8 +194,12 @@ from check_furniture import verify_map as verify_furniture_map
 # (tools/krasinskich_ground.py, 22 trees, 33 parked cars, 2 slab pavements, 16 red cycle strips the streets do not have):
 # trees3d 312234 -> 313812, trees3d_crown 52039 -> 52302, parked 22596 -> 22900, surfaces 1659 -> 1661,
 # markings 19489 -> 19473.
-EXPECTED = {"trees3d": 313812, "pois": 7552, "trees3d_crown": 52302, "parked": 22900,
-            "surfaces": 1661, "markings": 19473, "symbols": 3840, "lamps": 11596,
+# Round Stadion Leguminy and Torwar (tools/legia_ground.py): 70 trees, 210 parked cars, 2 forecourts. The square round
+# POLIN (tools/polin_ground.py): 20 trees, 91 parked cars, 15 surfaces. Plac Zamkowy (tools/plac_zamkowy_ground.py):
+# four pavings and two brick lines. trees3d 313812 -> 314352, trees3d_crown 52302 -> 52392, parked 22900 -> 24104,
+# surfaces 1661 -> 1684.
+EXPECTED = {"trees3d": 314352, "pois": 7552, "trees3d_crown": 52392, "parked": 24104,
+            "surfaces": 1684, "markings": 19473, "symbols": 3840, "lamps": 11596,
             "tram_xings": 116, "tram_noses": 34, "kerbs": 9497}
 # Street furniture pilot (2026-12-21): 44 supports and heads, 36 mapped rows suppressed,
 # and six D-6 boards sharing one payload.
@@ -362,6 +366,7 @@ def main() -> int:
     florian_check(data, report)
     legia_check(data, report)
     polin_check(data, report)
+    plac_zamkowy_check(data, report)
     square = mdm_square_ground.check(data)
     report("FAIL" if square else "OK", "plac Konstytucji", square or "young trees, slabs and the tram bed in place")
     square = krzyzy_ground.check(data)
@@ -707,6 +712,14 @@ def polin_check(data, report):
     import polin_ground
     problem = polin_ground.check(data)
     report("FAIL" if problem else "OK", "polin square", problem or "setts, beds, trees and parked cars in place")
+
+
+def plac_zamkowy_check(data, report):
+    """Plac Zamkowy's pavings (tools/plac_zamkowy_ground.py): applied once, its layout invariants hold."""
+    sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+    import plac_zamkowy_ground
+    problem = plac_zamkowy_ground.check(data)
+    report("FAIL" if problem else "OK", "plac zamkowy", problem or "four pavings, two brick lines, walks toned")
 
 
 def praga_beach_check(data, report):

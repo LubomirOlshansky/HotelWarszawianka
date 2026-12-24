@@ -697,6 +697,9 @@ def main(src, trees_src, dst, extras_src=None, more_src=None, corner_rules=None)
     # (tools/polin_ground.py).
     import polin_ground
     print(polin_ground.apply(out))
+    # Plac Zamkowy (F 2026-12-24, a reel frame): its four pavings and the brick lines of the old walls.
+    import plac_zamkowy_ground
+    print(plac_zamkowy_ground.apply(out))
     if corner_rules is not None:
         # The ordinary road fixes can extend zebras to the kerbs or copy them across a median.
         paths = []
