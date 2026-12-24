@@ -10,6 +10,7 @@ const FirstFlight := preload("res://scripts/first_flight.gd")
 const Heli := preload("res://scripts/heli.gd")
 const LaneGraph := preload("res://scripts/lane_graph.gd")
 const Tajny := preload("res://scripts/tajny_klient.gd")
+const HeliVisitor := preload("res://scripts/heli_visitor.gd")
 const Dialogue := preload("res://scripts/dialogue.gd")
 const Fakes := preload("res://tools/fakes.gd")
 
@@ -82,6 +83,7 @@ func _run() -> void:
 		_fly("full right from %.0f, %.0f" % [at.x, at.y], at, thumbs["full right"], 0)
 	_fly("two places taken", PAWILON, thumbs["hands off"], 2)
 	_chapter()
+	_visitor()
 	print("check_first_flight: %s" % ("OK" if _failed == 0 else "FAIL (%d)" % _failed))
 	quit(int(_failed > 0))
 
@@ -221,6 +223,48 @@ func _chapter() -> void:
 	_expect(not hud.guided and not _heli.guide.is_valid(), "a chapter that ends in the air lets the helicopter go")
 	for n: Node in [t, car, dlg, hud]:
 		n.free()
+
+
+## Kebabulo's helicopter comes down ahead of the car (heli_visitor.gd): on open ground clear of the lanes and
+## the trees for its whole rotor, standing before a car at town pace is past it, never for a car that comes
+## another way, solid once down, boarded only from near it, and gone when it is left behind.
+func _visitor() -> void:
+	var data: Dictionary = JSON.parse_string(FileAccess.get_file_as_string("res://map/centrum.json"))
+	var pad := HeliVisitor.PAD
+	var rotor := Heli.HeliBody.BLADE_REACH
+	_expect(float(_map.top_height(pad.x, pad.y, rotor)) < float(_map.ground_height(pad.x, pad.y)) + 1.0, "visitor: open ground under it")
+	var tree := INF
+	var trees: Array = data["trees3d"]
+	for i in range(0, trees.size() - 5, 6):
+		tree = minf(tree, Vector2(trees[i], trees[i + 1]).distance_to(pad) - float(trees[i + 3]))
+	_expect(tree > rotor - 0.5, "visitor: the nearest crown %.1f m from its middle (rotor %.1f)" % [tree, rotor])
+	var graph := LaneGraph.new(data["graph"], _map)
+	var hit := graph.snap(pad, 30.0, Vector2.ZERO, false)
+	var lane := graph.point_at(int(hit[0]), float(hit[2]), graph.lane_offset(int(hit[0]), int(hit[1]))).distance_to(pad)
+	_expect(lane > rotor + 1.5, "visitor: the nearest lane's middle %.1f m from it" % lane)
+	var v := HeliVisitor.new()
+	root.add_child(v)
+	v.prepare(_map)
+	v.heli.set_physics_process(false)
+	_expect(v.heli.rich and not v.heli.visible, "visitor: built out of sight, in the body of few draw calls")
+	v.tick(pad + Vector2(100.0, 0.0), Vector2(0.0, -1.0), 0.0)
+	_expect(v.state == HeliVisitor.State.READY, "visitor: not for a car on Marszałkowska")
+	var ahead := HeliVisitor.ALONG
+	var back := 118.0
+	var t := 0.0
+	while v.state != HeliVisitor.State.STANDS and t < 30.0:
+		t += DT
+		v.tick(pad - ahead * back, ahead, 0.0)
+		back -= 11.0 * DT  # 40 km/h
+		if v.state == HeliVisitor.State.COMING:
+			v.heli._step(DT)
+	_expect(v.state == HeliVisitor.State.STANDS and back > 0.0 and v.heli.global_position.distance_to(
+			Vector3(pad.x, _map.ground_height(pad.x, pad.y), pad.y)) < 2.0, "visitor: down after %.1f s, the car still %.0f m away" % [t, back])
+	_expect(v.get_child_count() == 2, "visitor: a car can't drive through it")
+	_expect(v.board(pad + ahead * 30.0) != Vector3.INF and v.board(pad + ahead * 90.0) == Vector3.INF, "visitor: boarded from near it only")
+	v.tick(pad + ahead * 160.0, ahead, 0.0)
+	_expect(v.state == HeliVisitor.State.DONE and v.heli == null, "visitor: gone once left behind")
+	v.free()
 
 
 ## The furthest any point of `a` lies from the track `b` (m), by eye on one second steps.

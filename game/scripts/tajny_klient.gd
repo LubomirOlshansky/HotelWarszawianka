@@ -55,6 +55,7 @@ const TrendJob := preload("res://scripts/trend_job.gd")
 const StreetMeet := preload("res://scripts/street_meet.gd")
 const RaceSession := preload("res://scripts/race_session.gd")
 const FirstFlight := preload("res://scripts/first_flight.gd")
+const HeliVisitor := preload("res://scripts/heli_visitor.gd")
 const RaceCuts := preload("res://scripts/race_cuts.gd")
 const RacePlanner := preload("res://scripts/race_planner.gd")
 const Ladder := preload("res://scripts/ladder.gd")
@@ -301,6 +302,8 @@ var free_spot: Callable
 var heli: Node3D
 var take_off: Callable
 var _flight := FirstFlight.new()
+## The one that lands ahead of the car on the first delivery (heli_visitor.gd), null when none is about.
+var _visitor: HeliVisitor
 var _loan_card := false
 var _by_air := false
 var _fly_said := 0
@@ -573,6 +576,8 @@ func _tick(dt: float) -> void:
 		_banner_t -= dt
 		if _banner_t <= 0.0:
 			hud.hide_banner()
+	if int(_played * 4.0) != int((_played - dt) * 4.0):
+		_visit()
 	if wallet != null and bool(wallet.keep.get(KEEP, false)) and _sticker == null and int(_played * 2.0) != int((_played - dt) * 2.0):
 		_place_sticker()
 
@@ -994,6 +999,23 @@ static func road_to(g: LaneGraph, hit: Array, edge: int, s: float) -> float:
 
 # --- the borrowed flight ----------------------------------------------------------------------------
 
+## Kebabulo's helicopter comes down ahead of the car on the first delivery of a player he can lend it to
+## (heli_visitor.gd), and goes when the car has left it behind. Four times a second.
+func _visit() -> void:
+	if _visitor == null:
+		if active and saved == Saved.NONE and map != null and jobs != null and jobs.first_on() and _lends():
+			_visitor = HeliVisitor.new()
+			_visitor.name = "HeliVisitor"
+			_world.add_child(_visitor)
+			_visitor.prepare(map)
+		return
+	if car == null or _visitor.state == HeliVisitor.State.DONE:
+		return
+	var nose := -car.global_transform.basis.z
+	_visitor.tick(Vector2(car.global_position.x, car.global_position.z), Vector2(nose.x, nose.z),
+			clock_node.lights_on if clock_node != null and "lights_on" in clock_node else 0.0)
+
+
 ## Where along Kemal's kerb it may come down (m on from the door), the best first.
 const FLY_SPOTS := [0.0, 12.0, 24.0, -12.0, -24.0, 40.0]
 ## Kebabulo's words on the way, at these shares of it: the Palace, then the towers by Złota.
@@ -1017,6 +1039,12 @@ func _to_fly() -> bool:
 	_fly_said = 0
 	_shop_other = Vector2.INF
 	take_off.call()
+	if _visitor != null:
+		# The one standing by the car is the one that flies: the picture glides to it, it never jumps.
+		var at := _visitor.board(Vector2(car.global_position.x, car.global_position.z))
+		if at != Vector3.INF:
+			heli.place(at, _visitor.heli.rotation.y, FirstFlight.Heli.CRUISE)
+		_visitor.leave()
 	_flight.start(heli, places)
 	hud.set_guided(true)
 	var r: Vector3 = _shop_kerb["ring"]
@@ -1983,9 +2011,9 @@ func stop_spot() -> Vector3:
 
 
 ## The race back's target is a race's finish: no camera look at it (main.gd `_new_target`; the
-## look flew the camera out over the countdown's close shot).
+## look flew the camera out over the countdown's close shot). Nor at Kemal's in the lift-off, which is the moment itself.
 func target_source() -> String:
-	return "race" if stage == Stage.RACE else super()
+	return "race" if stage in [Stage.RACE, Stage.FLIGHT] else super()
 
 
 ## --autopilot: the car waits on the grid through the countdown (main.gd would slide it to the
