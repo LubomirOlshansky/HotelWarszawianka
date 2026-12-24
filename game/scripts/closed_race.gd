@@ -252,7 +252,7 @@ func setup(world: Node3D) -> void:
 
 
 func joined(_ctx: GameCtx) -> void:
-	_show_marks(bool(opening_settled.call()))
+	_show_marks(_spots_on())
 	if _flag.begins_with("go") or bot:
 		get_tree().create_timer(1.5).timeout.connect(ask_in)
 	elif _flag.begins_with("spot") and not _spots.is_empty():
@@ -284,7 +284,7 @@ func _idle_tick(dt: float) -> void:
 	if _spot_poll > 0.0 or _spots.is_empty() or not vehicle.is_valid():
 		return
 	_spot_poll = SPOT_POLL
-	var open := bool(opening_settled.call())
+	var open := _spots_on()
 	if open != _spots_shown:
 		_show_marks(open)
 	var v: Array = vehicle.call()
@@ -309,7 +309,13 @@ func _idle_tick(dt: float) -> void:
 		hud.hide_pill()
 
 
-## The flags on both maps, once the story's opening is done.
+## Whether the starts are in the game: for our own tests alone (DEV's switch or a test's flag; F 2026-12-24: "we
+## don't give it to people"), and once the story's opening is done.
+func _spots_on() -> bool:
+	return (_flag != "" or bool(settings.get("race_spots"))) and bool(opening_settled.call())
+
+
+## The flags on both maps, while the starts are in the game.
 func _show_marks(on: bool) -> void:
 	_spots_shown = on
 	if hud.get("markers") == null:

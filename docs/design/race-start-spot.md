@@ -59,6 +59,7 @@ over the finish at once; the gap to the next car went with the hint line; Kombi 
 
 Left as they are:
 
+- **Only for our own tests** (F, 2026-12-24): the start is there only with DEV → Wyścigi na mapie / Races on the map (`settings.race_spots`, off).
 - **The spot waits for the story's opening.** A tester on a new save meets it after the opening. The DEV page still starts the race at once.
 - **Which view comes first decides the comparison.** F's drive starts from behind the car. For the 20 testers, half should start
   from above, and one question should follow the second lap ("which one would you drive again?"). Not built yet.

@@ -586,11 +586,16 @@ func _spots(traffic: Node3D, police: Node, wallet: Node, hud: Node, car: Node3D,
 		director.wallet = wallet
 		director.add(a)
 		a.opening_settled = func() -> bool: return settled[0]
+		a.settings = ClosedRace.Settings.new()
 		# The phone's pause between calls must not hold back a race the player drove up to.
 		a.free_now = func() -> bool: return false
 		a._idle_tick(1.0)
 		_expect(a.quest_entries().is_empty() and hud.markers.owned("closed_race").is_empty() and hud.pill != ClosedRace.SPOT_PILL, "C7 %s: it shows before the opening is done" % id)
 		settled[0] = true
+		a._idle_tick(1.0)
+		_expect(a.quest_entries().is_empty() and hud.markers.owned("closed_race").is_empty() and a._board == null and hud.pill != ClosedRace.SPOT_PILL,
+				"C7 %s: a player meets the start though DEV's Races on the map is off" % id)
+		a.settings.race_spots = true
 		here[1] = 40.0
 		a._idle_tick(1.0)
 		_expect(a.quest_entries().size() == rows.size() and hud.markers.owned("closed_race").size() == rows.size(), "C7 %s: no flag or no row" % id)
