@@ -1,0 +1,2 @@
+part: 2
+| 23zzcloser1 | On the Samsung A56 with the BENCH card on, drive Marszałkowska and a tree-lined side street flat out: at the start zoom, then with + (28 m, 20 m), then DEV → Camera → Street view → High, also on Solec under Trasa Łazienkowska | the car never shrinks as you speed up and the frame rate at 20 m is no lower than at the start zoom; the High view's frame rate against Off (Behind ran at 37.6 fps, Off at about 50), the trees open and the camera dips under the low bridge without a jolt | docs/changes/2026-12-23-closer-camera.md |
