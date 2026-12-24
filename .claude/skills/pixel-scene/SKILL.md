@@ -1,13 +1,42 @@
 ---
 name: pixel-scene
-description: Makes a short pixel-art scene for a quest of Around Warsaw in the style F picked (drawn big pixels, like Oskar's goal; the cow's film is made from our 3D) - story, shots, a recognisable place, drawing, packing and the call from the activity (pixel_scene.gd, tools/pixel_scenes/). Use when asked for a cut-scene, pixel scene, intro or ending of a quest, or to change one of the cow's scenes.
+description: The one pixel-art style of Around Warsaw, and how to make things in it - quest scenes (cut-scenes, intros, endings, a character who talks and asks), pixel mini-games (the club, padel) and their characters - with the palette, sizes, line, movement, the drawing kit (tools/pixel_scenes/), the style check, packing and the calls from an activity (pixel_scene.gd). Use before drawing or changing ANY pixel art or pixel animation for the game, when asked for a pixel scene, character or mini-game look, and to change one of the cow's scenes.
 ---
 
 # Pixel scene: a quest's short film
 
 F, 2026-12-23: quests get short pixel scenes; they must look good, not crooked, and the place must be recognisable.
 
-## The style
+## One style (scenes, mini-games, characters)
+
+F, 2026-12-24: all the pixel animation in one style. These eight rules hold for everything drawn in pixels; a picture that needs to break one
+changes the rule here first.
+
+1. **One pixel size in a picture.** Films 192 x 88, playable games 216 rows high (they must show more at once). Nothing is rotated, scaled or
+   smoothed after it is drawn, letters included: a close-up is drawn big from the start, not enlarged. (Quarter turns are fine.)
+2. **One line.** INK (22, 24, 40), one point thick, all the way round everything that moves or can be hit. Nothing in the background gets it, the
+   far crowd neither. That is what makes the actors stand out. Light rims go inside the line.
+3. **One palette.** The colours of `draw.py`, plus about ten of the place. Two tones a surface; a third, as light or rim, only on figures over
+   48 points. A shadow shifts towards blue or violet, a light towards yellow; it is not the same colour made darker.
+4. **Flat bands.** Sky and big glows are bands of flat colour with a dithered seam (one row in a film, two in a game). No other dithering, no
+   gradients, no half-clear pixels but a flat shadow under the feet.
+5. **One light.** At most one warm and one cold light in a picture, from the same sides in the whole shot.
+6. **12 pictures a second**, sprites too. Every action has a wind-up, the hit and a follow-through; the hit gets flat speed lines, sparks or dust in 2-3 colours.
+   A run is 8 pictures: the body 1-2 points lower on each footfall, arms opposite the legs, head and shoulders one picture later.
+7. **Big simple faces**: hair, skin, one mark that names the person. The head is a quarter to a third of the height up to 40 points, about a fifth on
+   taller figures. No lone pixels but an eye, a glint, a spark.
+8. **The place in 3-5 shapes** that name it, darker or flatter than the actors.
+
+Figures are drawn by script from joints, never made from our 3D models. The exception is the cow's film, and the cow herself keeps her look in any scene
+(F, 2026-12-24).
+
+Measure it: `python3 tools/pixel_scenes/style_check.py FILE.png|FRAMES.npz` (one grid, flat colours, lone pixels, the ink line round a clear PNG).
+Games import `Sprite`, the palette and the letters from `draw.py`; those names stay.
+
+An option F hasn't picked yet: places, close-ups and pose sheets drawn by Codex with a picture of ours as the style, then forced onto our grid and one palette
+by a script (tested 2026-12-24). The movement is still code. Rules 1 to 8 hold for those too.
+
+## What makes a scene good
 
 **New scenes are drawn, in big pixels, like Oskar's goal film.** F on it (2026-12-24): "much better, and we can write it down, to make
 scenes in more or less this style". His first Oskar scenes, made from our 3D figures the way the cow's are, F called cringe and turned down.
@@ -15,9 +44,7 @@ The cow's film (`cow_roof`, `cow_beach`, `cow_clip`) is the exception: F likes i
 
 What makes the goal film work:
 
-- **Real pixels.** Canvas 192 x 88 (each point 4 x 4 in the player's 768 x 352), everything on that one grid: nothing rotated or scaled
-  after drawing, except a close-up that is drawn big from the start. About 25 flat colours, two tones a surface, no smoothing, one dark
-  ink line round everything that moves, a sky of 5 bands with a dithered row between them.
+- **Real pixels.** Rules 1 to 4 above; each point is 4 x 4 in the player's 768 x 352. A sky of 5 bands with a dithered row between them.
 - **Something happens in every shot.** Seven shots of 0.8 to 2.8 s with hard cuts, one action each: he comes down on the sofa, runs, jumps a tackle, the boot hits the ball,
   the keeper dives too late, the stand goes wild, he slides on his knees. The action is shown, not talked about.
 - **Shots change size.** Wide, wide, a boot that fills the screen, the goal, the crowd with GOOOL! across it, wide again.
@@ -45,7 +72,7 @@ What makes the goal film work:
 
 ## 3a. Draw it by hand (new scenes)
 
-`tools/pixel_scenes/draw.py` has the parts (figure, ball, letters, word, confetti, save) and `oskar.py` is the pattern.
+`tools/pixel_scenes/draw.py` has the parts (figure, ball, letters, word, confetti, save); `oskar.py` is the pattern.
 
 - The place first: take a game shot or a photo from the real spot, and keep only the 3-5 shapes that name it. The Palace needs its spire,
   its side turrets and about 20 rows of sky, or it is a blob.
@@ -90,6 +117,8 @@ godot --headless --path game --script $PWD/$P/pack.gd -- --nosave --in=$W/pack/N
 - Call it only when nobody is steering: after a call is taken, after the pay. The game stands still under it and `then` always comes.
 
 ## 5. Done means
+
+- `python3 $P/style_check.py $W/frames.npz` passes.
 
 - `tools/verify.sh --only=pixelscenes`, plus the activity's own step.
 - An agent that didn't build it looks at stills of every beat at phone size (2532 x 1170 and 1334 x 750) and says what happens in them
