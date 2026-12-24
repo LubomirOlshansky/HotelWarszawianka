@@ -9,7 +9,7 @@ Camera: `--cam=-703.30,2.87,-1513.83 --yaw=356.11 --pitch=-16.63 --size=199.40 -
 
 ## What the game drew, and why it read wrong
 - The houses by the column and the double row to Kozia were painted map blocks with one even roof.
-- The cathedral was dark brick with a grey-green roof; its white bell tower was brick, its chapel a box.
+- The cathedral is dark brick with a grey-green roof; its white bell tower is drawn as brick, its chapel as a box (next pull request).
 - Summer had a bare oak, no café garden and no stalls: only the winter half of the square existed.
 - One grey floor, where the square has four pavings and brick lines.
 
@@ -21,7 +21,7 @@ Camera: `--cam=-703.30,2.87,-1513.83 --yaw=356.11 --pitch=-16.63 --size=199.40 -
 **(g) Night.** The column and the castle carry it; shops and rooms glow warm.
 
 ## Build
-- Houses: rows in `game/scripts/zamkowy_rows.gd`, drawn by `rynek_houses.gd`. Cathedral: `churches.gd`.
+- Houses: rows in `game/scripts/zamkowy_rows.gd`, drawn by `rynek_houses.gd`.
 - Summer: `game/scripts/zamkowy_summer.gd`, a row of `Places.TABLE`. Winter: `old_town_xmas.gd`, `zamkowy_christmas.gd`.
 - Paving: a pass over `centrum.json`, in its own pull request.
 
@@ -30,4 +30,4 @@ Camera: `--cam=-703.30,2.87,-1513.83 --yaw=356.11 --pitch=-16.63 --size=199.40 -
 - The 3D view still shows scaffolds that are gone.
 
 ## Done
-Houses, cathedral and summer built 2026-12-24. F's words on the picture: pending.
+Houses and summer built 2026-12-24. F's words on the picture: pending.
