@@ -10,6 +10,7 @@ class Lock extends Node:
 			return
 		var basis := Basis.from_euler(Vector3(deg_to_rad(-25.5), deg_to_rad(79.82), 0.0))
 		cam.size = 167.5
+		_no_see_through()
 		var sv: Variant = main.get("sv")
 		if sv != null and OS.get_environment("AW_SS") != "":
 			sv.scaling_3d_scale = float(OS.get_environment("AW_SS"))
@@ -21,6 +22,22 @@ class Lock extends Node:
 		for c in main.find_children("*", "CanvasLayer", true, false):
 			if not _holds_picture(c):
 				c.visible = false
+	## No see-through hole round the hidden car. The oldest version has no --no-ghost flag, so the
+	## values are cleared here, after the game has set them, in every version alike.
+	func _no_see_through() -> void:
+		var map: Variant = main.get("map")
+		var mats: Array = [main.get("building_mat"), main.get("post_mat")]
+		if map != null:
+			mats.append(map.get("flat_material"))
+			var fading: Variant = map.get("fade_materials")
+			if fading != null:
+				mats.append_array(fading)
+		if main.has_method("_neon_materials"):
+			mats.append_array(main.call("_neon_materials"))
+		for m in mats:
+			if m is ShaderMaterial:
+				m.set_shader_parameter("fade_radius", 0.0)
+				m.set_shader_parameter("occlusion_radius", 0.0)
 	## The layer that carries the game's picture to the window must stay.
 	func _holds_picture(c: Node) -> bool:
 		return not c.find_children("*", "SubViewportContainer", true, false).is_empty() \
