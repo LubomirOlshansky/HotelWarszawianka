@@ -203,6 +203,8 @@
 # three shapes in one surface (the ambulance), the `crash_scene` and KEBAB FM lines, spots on the real
 # lane graph (main roads, 2+ lanes, no overlaps), the real traffic queueing and going round a scene,
 # the timer (first, life, gap); centrum.json only (CI too).
+# The place scenes (2026-12-23): `placescenes` runs game/tools/check_place_scenes.gd: every scene's file and
+# lines, no jumps in its clips, nobody on the road or under a car, the surprise's timing; centrum.json only (CI too).
 # Road life (2026-11-23): `roadlife` runs game/tools/check_road_life.gd: the ambulance respect rules
 # (road_rules.gd: at fault, the rung floor, blocking, thanks), the taxi check layout on the real lane
 # graph and real traffic going round it, an ambulance run past the player (aside, round, blocked) and
@@ -403,7 +405,9 @@
 # unsteady (it turns with the draw of the traffic) is shown and not held (CI too). Step 3 of the rebuild:
 # `closedrace` runs game/tools/check_closed_race.gd (2026-12-22): the closed courses on the lane graph
 # (the lap's length, no street that leads in or out left open, a barrier on each, the graph as it was
-# afterwards), the ruler of laps and gates, and races of 3 and 7 rivals in Low traffic, all home. Then
+# afterwards), the ruler of laps and gates, and races of 3 and 7 rivals in Low traffic, all home.
+# `wedding` runs game/tools/check_wedding.gd (2026-12-23): the wedding quest's convoy legs on the lane
+# graph, and five drives with a slow, an average, a stopping, a lost and a vanished driver. Then
 # `raceplanner` runs game/tools/check_race_planner.gd: the route planner (race_planner.gd) and
 # traffic.gd's part of it on the same lane graph and bench: the traffic's delay by street (none without
 # traffic, in proportion to it, most where there is no way past), a plan by arrival time (Mike's quicker
@@ -2142,6 +2146,8 @@ for s in $want; do
 		# real lane graph, the pay twists and Szlak Szpili.
 		zaglebie) check zaglebie '^check_zaglebie:' --script res://tools/check_zaglebie.gd ;;
 		crashes) check crashes '^check_crash_scenes:' --script res://tools/check_crash_scenes.gd ;;
+		# The place scenes: their files, clips, the car through them, when a surprise may come, the pavement they take.
+		placescenes) check placescenes '^check_place_scenes:' --script res://tools/check_place_scenes.gd ;;
 		roadlife) check roadlife '^check_road_life:' --script res://tools/check_road_life.gd ;;
 		# Sekretny rave: LEKTI's lines, the door's questions, the rigs and the club's room, the spots on the real graph.
 		rave) check rave '^check_rave:' --script res://tools/check_rave.gd ;;
@@ -2342,6 +2348,7 @@ for s in $want; do
 		realcarbench) check realcarbench '^check_race_bench:' --fixed-fps 60 --quit-after 140000 --script res://tools/check_race_bench.gd -- --nosave --real-car --guard ;;
 		# Kebabulo's race back to Kemal's (F 2026-12-03): a racer's profile, home from either carriageway, no U-turn, no long stand.
 		kebabulorace) check kebabulorace '^check_kebabulo_race:' --script res://tools/check_kebabulo_race.gd ;;
+		wedding) check wedding '^check_wedding:' --script res://tools/check_wedding.gd ;;
 		closedrace) check closedrace '^check_closed_race:' --script res://tools/check_closed_race.gd ;;
 		raceplanner) check raceplanner '^check_race_planner:' --script res://tools/check_race_planner.gd ;;
 		# The street races on the activity kit (2026-11-14): the real rivals.gd played headless on the real lane graph.

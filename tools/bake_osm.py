@@ -674,6 +674,10 @@ def main(src, trees_src, dst, extras_src=None, more_src=None, corner_rules=None)
     # kerbs (tools/mdm_ground.py; its cars are road_objects.json point fixes, placed below).
     import mdm_ground
     print("mdm_ground: " + mdm_ground.apply(out))
+    # St Florian's Cathedral (F 2026-12-22): the park, trees, bays, fence type and house colours round it
+    # (tools/florian_ground.py); before barrier_gates too, which reads the fence.
+    import florian_ground
+    print(florian_ground.apply(out))
     if corner_rules is not None:
         # The ordinary road fixes can extend zebras to the kerbs or copy them across a median.
         paths = []
