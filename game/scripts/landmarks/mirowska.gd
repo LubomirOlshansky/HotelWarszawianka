@@ -565,6 +565,9 @@ func _mm_tarp(u: float, v: float, hu: float, hv: float, colour: Color, seed_no: 
 		_lbox(u + c.x * hu, v + c.y * hv, 0.04, 0.04, g - 0.2, g + y - 0.1, HM_SHEET, M_STONE, HM_CLEAR)
 	_lbox(u, v, hu * 0.8, hv * 0.45, g - 0.2, g + 0.8, HM_TIMBER.lightened(0.25), M_STONE, Color(MM_FRUIT[seed_no % MM_FRUIT.size()]))
 	_lbox(u + hu * 0.2, v - hv * 0.85, hu * 0.55, 0.35, g - 0.2, g + 0.55, HM_STONE.darkened(0.2), M_STONE, Color(MM_FRUIT[(seed_no + 2) % MM_FRUIT.size()]))
+	# the counter and its crates stop a car (check_colliders kind T); one drives under the tarp's edge
+	var table := _lpoly([[u - hu * 0.8, v - hv * 0.85 - 0.35], [u + hu * 0.8, v - hv * 0.85 - 0.35], [u + hu * 0.8, v + hv * 0.45], [u - hu * 0.8, v + hv * 0.45]])
+	_collide_span(table, g - 1.0, g + 1.2)
 
 
 ## The double row of tarps between Hala Gwardii and the park: pink, lilac and green by the wall,
@@ -637,7 +640,8 @@ func _build_mirow_slab(site: Dictionary) -> void:
 		_wall(a, b, g - 0.6, g + 51.0, _out(ring, a, b), MS_END if i in [5, 11] else MS_PANEL)
 	_cap(ring, g + 50.75, roof)
 	_strip(_ring_out(ring, -0.35), ring, g + 51.0, MS_END)
-	_collide(ring)
+	# the shop fronts run straight past the two recessed shafts, so the collider does too
+	_collide(_lpoly([[0.0, 0.0], [86.5, 0.0], [86.5, 15.2], [0.0, 15.2]]))
 	# the set-back top and what stands on it
 	_lbox(43.0, 7.75, 21.5, 5.95, g + 50.6, g + 54.4, MS_PANEL, M_STONE, roof)
 	for k in 6:
