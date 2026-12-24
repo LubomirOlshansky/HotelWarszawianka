@@ -58,6 +58,13 @@ func use_flags(f: DevFlags) -> void:
 	if f.pigeons_at > 0.0:
 		keep_awake = true
 		flush_in = f.pigeons_at
+	if f.life_flag == 0:  # a still-shot reel brings its own people: the tree stands lit, nobody round it
+		empty = true
+		_tree_t = TREE_SHOW
+
+
+## --life=0: nobody here, awake or not.
+var empty := false
 ## How long the last update took, for --bench.
 var last_usec := 0
 
@@ -449,6 +456,6 @@ func tick(pos: Vector3, vel: Vector3, fly: bool, lit := false) -> void:
 	player = pos
 	player_vel = vel
 	flying = fly
-	var near := keep_awake or Vector2(pos.x - CENTRE.x, pos.z - CENTRE.y).length() < ACTIVE_R
+	var near := not empty and (keep_awake or Vector2(pos.x - CENTRE.x, pos.z - CENTRE.y).length() < ACTIVE_R)
 	if near != _awake:
 		_wake(near)
