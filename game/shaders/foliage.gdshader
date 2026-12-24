@@ -26,7 +26,7 @@ uniform vec3 wash = vec3(0.0);
 // Christmas 2026 (F 12 Dec, the city's photos): every tree along Krakowskie Przedmieście wrapped
 // in warm fairy lights, crowns and trunks, Plac Zamkowy to Świętokrzyska. The street's middle as
 // a polyline (centrum.json roads "Krakowskie Przedmieście", binned every 90 m) and how far out
-// its trees stand; `fairy_lights` 0 turns it off (the seasons switch, S0).
+// its trees stand; `fairy_lights` 0 turns it off (map_builder.gd show_xmas).
 const int KP_N = 11;
 const vec2 KP_LINE[11] = vec2[](vec2(-712.0, -1420.0), vec2(-703.7, -1302.9), vec2(-681.1, -1213.2),
 		vec2(-663.8, -1091.0), vec2(-646.4, -1031.2), vec2(-604.1, -932.6), vec2(-567.2, -842.0),

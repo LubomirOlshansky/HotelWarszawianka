@@ -20,6 +20,14 @@ var sites: Array[Dictionary] = []
 ## [word (neon_signs.gd LANDMARK_WORDS), bottom middle, outward normal, scale, tube colour].
 ## A sixth value of Neon.LANTERN_PANEL puts a square backlit letter panel flush at the anchor.
 var signs: Array = []
+## The Christmas set: its own surface while map_builder builds the city (null: a site drawn alone, a
+## check: the pieces go to `st` like any other), and the signs that belong to it.
+var xmas_st = null
+var xmas_signs: Array = []
+## What `_xmas_begin` set aside: the city's surface, how many signs there were, the picking grid.
+var _xm_st = null
+var _xm_signs := 0
+var _xm_pick := PackedByteArray()
 ## Collision outlines a site hands to map_builder's `_bridge_pockets`, so the slits and notches
 ## between it and the kept buildings next door get the same low collider walls as two kept
 ## buildings would (Jabłkowski's corner by the glass block on the Chmielna square, PT-7). Opt-in:
@@ -130,6 +138,32 @@ func _parts_in(poly: PackedVector2Array, test: Callable) -> Array[Dictionary]:
 
 # --- emitting ----------------------------------------------------------------------------
 
+## Everything built from here to `_xmas_end` stands only at Christmas (weather.gd `xmas`): its faces,
+## colliders, signs, roof heights and tap cells are filed apart, so map_builder.gd can take them away.
+func _xmas_begin() -> void:
+	if xmas_st == null:
+		return
+	_xm_st = st
+	st = xmas_st
+	_xm_signs = signs.size()
+	_xm_pick = _pick
+	_pick = PackedByteArray()
+	_pick.resize(_xm_pick.size())
+	map.xmas_open()
+
+
+## Ends the Christmas part; `box` holds all of it (in plan).
+func _xmas_end(box: Rect2) -> void:
+	if xmas_st == null:
+		return
+	st = _xm_st
+	_xm_st = null
+	xmas_signs.append_array(signs.slice(_xm_signs))
+	signs.resize(_xm_signs)
+	_pick = map.xmas_close(box, _pick, _xm_pick)
+	_xm_pick = PackedByteArray()
+
+
 ## Car collision along a ring at street level (like map_builder's buildings). A
 ## shared party wall can be left open by walking its exterior from seam to seam.
 func _collide(ring: PackedVector2Array, closed := true) -> void:
@@ -170,6 +204,13 @@ func _collide_span(ring: PackedVector2Array, y0: float, y1: float) -> void:
 		var b := ring[(i + 1) % ring.size()]
 		map._solid(&"landmark", [Vector3(a.x, y0, a.y), Vector3(b.x, y0, b.y), Vector3(b.x, y1, b.y),
 				Vector3(a.x, y0, a.y), Vector3(b.x, y1, b.y), Vector3(a.x, y1, a.y)], _r2)
+
+
+## Car collision round something low (a bed, a table with its benches, a stone animal): up to `h` over the
+## ground under it, so nothing invisible stands above it.
+func _collide_low(ring: PackedVector2Array, h: float) -> void:
+	var y := _ground_under(ring)
+	_collide_span(ring, y - 1.0, y + h)
 
 
 func _ground_under(poly: PackedVector2Array) -> float:

@@ -1968,6 +1968,7 @@ func _build_world() -> void:
 		var c := tod.local_clock()
 		return [TimeOfDay.NAMES[tod.mode], c["hour"]]
 	radio.check_air(true)
+	weather.xmas_changed.connect(map.show_xmas)  # the Christmas set stands or is gone, colliders and all
 	weather.setup(flags, settings, activities.busy)  # the saved mode, random showers (weather.gd)
 	if harness != null: harness._place_environment()  # the same
 	_set_perf(show_perf)

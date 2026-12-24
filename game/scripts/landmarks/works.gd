@@ -1249,6 +1249,22 @@ const ELEK_HV := 15.4
 const ELEK_EAVE := 16.0
 const ELEK_RISE := 9.0
 const ELEK_WALL := 13.0  ## the brick halls round the T
+## The cross wing: the plan (u, v) corners of its glass end on Leszczyńska, its ridge line, half width and rise.
+const ELEK_GABLE_A := Vector2(21.8, -41.3)
+const ELEK_GABLE_B := Vector2(43.6, -37.8)
+const ELEK_CROSS_U := 33.0
+const ELEK_CROSS_HV := 11.2
+const ELEK_CROSS_RISE := 6.4
+const ELEK_GABLE_GLASS := Color("#34444f")  ## dark glass over the food hall, more sky in it towards the ridge
+const ELEK_GABLE_SKY := Color("#8fb0c4")
+const ELEK_SKIN := 0.36  ## the glass sheet's distance from the brick end behind it
+## Lamps behind the glass: (bay, height); guests in the food hall: metres along the front.
+const ELEK_GABLE_LAMPS := [Vector2(0.5, 6.4), Vector2(1.6, 6.4), Vector2(2.7, 6.4), Vector2(4.4, 6.4), Vector2(6.5, 6.4), Vector2(7.6, 6.4),
+	Vector2(1.4, 9.3), Vector2(3.5, 9.3), Vector2(4.6, 9.3), Vector2(7.4, 9.3), Vector2(8.5, 9.3), Vector2(2.5, 12.2), Vector2(5.5, 12.2), Vector2(6.6, 12.2), Vector2(4.4, 15.2)]
+const ELEK_GUESTS := [1.7, 2.5, 4.6, 6.1, 6.8, 15.2, 16.9, 17.6, 19.8]
+## Barrel ventilators and rooflights on its two slopes (v of each): the Dobra side, then the river side.
+const ELEK_VENTS := [[-26.5, 38.0], [-27.0, -11.5, 4.0, 42.0]]
+const ELEK_LIGHTS := [[-33.5, 30.0, 47.0], [-34.5, -19.5, -4.0, 12.0, 30.0]]
 const ELEK_PITCH := 5.5
 const ELEK_BRICK := Color("#a35e42")
 const ELEK_TRIM := Color("#d9d0bd")
@@ -1258,6 +1274,8 @@ const ELEK_ALU := Color("#c3c7ca")
 const ELEK_BLUE := Color("#2f8fd4")
 const ELEK_LIFT := Color("#86aebd")
 const ELEK_SHOP := Color("#e9b77a")      ## shop glass: warm, lit at night (M_PAVILION)
+const ELEK_HALL := Color("#e4a865")      ## the food hall behind the glass gable: amber
+const ELEK_COUNTER := Color("#4a2f22")
 const ELEK_DARK_GLASS := Color("#2f3a44")
 const ELEK_ROOF_GLASS := Color("#9ab9c6")
 const ELEK_OFFICE_GLASS := Color("#3e4d5a")
@@ -1281,7 +1299,18 @@ const ELEK_WING := [283.4, -796.2, 310.4, -762.0, 304.7, -757.2, 276.5, -792.0, 
 const ELEK_OFFICE_TOP := 18.9
 const ELEK_ATRIUM_TOP := 11.5
 const ELEK_BAR := Vector2(-1.5, -33.5)
-const ELEK_SPHERE := Vector2(53.0, -31.0)
+const ELEK_SPHERE := Vector2(61.2, -40.5)
+## The food garden, in the map's own metres: its slabs, tables, kiosks [place, awning, name], pergola, planters,
+## bike stands (first and last) and the lines of lamps over it.
+const ELEK_FOOD_FLOOR: Array[Vector2] = [Vector2(257.6, -806.0), Vector2(266.4, -809.6), Vector2(270.0, -805.6), Vector2(277.4, -797.0), Vector2(275.6, -793.0),
+		Vector2(268.6, -786.6), Vector2(256.6, -801.4)]
+const ELEK_FOOD: Array[Vector2] = [Vector2(263.4, -801.4), Vector2(265.2, -797.8), Vector2(267.4, -803.4), Vector2(269.0, -799.4), Vector2(268.2, -794.6),
+		Vector2(271.6, -797.2), Vector2(270.6, -792.6), Vector2(274.0, -794.6), Vector2(272.4, -801.4), Vector2(267.0, -791.0)]
+const ELEK_KIOSKS := [[Vector2(259.6, -804.4), Color("#d9542f"), "PALCE LIZAĆ"], [Vector2(264.2, -807.0), Color("#2f8f84"), "ZUPA MOC"]]
+const ELEK_PERGOLA := Vector2(275.6, -808.6)
+const ELEK_PLANTERS := [[Vector2(260.6, -799.4), Vector2(264.4, -794.6)], [Vector2(265.4, -793.2), Vector2(268.6, -789.2)], [Vector2(276.8, -799.6), Vector2(273.4, -804.0)]]
+const ELEK_BIKES: Array[Vector2] = [Vector2(250.6, -801.3), Vector2(255.5, -803.8)]
+const ELEK_FOOD_LIGHTS := [[Vector2(262.0, -798.6), Vector2(271.2, -805.2)], [Vector2(266.0, -793.4), Vector2(276.0, -799.0)]]
 
 
 func _build_elektrownia(site: Dictionary) -> void:
@@ -1295,6 +1324,7 @@ func _build_elektrownia(site: Dictionary) -> void:
 	_elek_lift(g)
 	_elek_walls(ring, g, others)
 	_elek_cross_roof(g)
+	_elek_glass_gable(g)
 	_elek_stacks(g)
 	_elek_atrium(others[0], g)
 	_elek_office(others[1], g)
@@ -1433,6 +1463,8 @@ func _elek_walls(ring: PackedVector2Array, g: float, others: Array[PackedVector2
 				hidden = true
 		if hidden or _elek_in_hall(mid - out * 3.0):
 			continue
+		if _local(mid).y < -39.0:
+			continue  # the glass end on Leszczyńska (_elek_glass_gable)
 		var t0 := (length - n * ELEK_PITCH) * 0.5 + ELEK_PITCH * 0.5
 		for k in n:
 			var at := a + e * (t0 + k * ELEK_PITCH)
@@ -1463,22 +1495,136 @@ func _elek_in_hall(p: Vector2) -> bool:
 	return l.x > ELEK_U0 + 0.5 and l.x < ELEK_U1 - 0.5 and absf(l.y) < ELEK_HV - 0.5
 
 
-## The cross wing's roof: a zinc gable along it over the flat brick top, a glass lantern on its ridge.
+## The cross wing's roof (aerial photo of 2025, street photo of 2019 from Leszczyńska): one standing-seam
+## gable from its glass front to Zajęcza, a raised ridge with glazed sides that starts 8 m back,
+## barrel ventilators and rooflights along both slopes.
 func _elek_cross_roof(g: float) -> void:
-	var keep_o := _o
-	var keep_a := _a
-	var keep_b := _b
-	_o = keep_o + keep_a * 33.0 + keep_b * 13.5
-	_a = keep_b
-	_b = -keep_a
 	var y := g + ELEK_WALL
-	_gable(-51.0, 51.0, 0.0, 10.4, y, 4.6, ELEK_BRICK, ELEK_ZINC)
+	var at := func(u: float, v: float, yy: float) -> Vector3:
+		var q := _w(u, v)
+		return Vector3(q.x, yy, q.y)
+	# The front runs a little askew to the wing: the roof's edge follows it, half a metre out.
+	var ends := [[ELEK_GABLE_A, Vector2(ELEK_CROSS_U - ELEK_CROSS_HV, 64.6), -1.0], [ELEK_GABLE_B, Vector2(ELEK_CROSS_U + ELEK_CROSS_HV, 64.6), 1.0]]
+	var top := y + ELEK_CROSS_RISE
+	var ridge := (ELEK_GABLE_A + ELEK_GABLE_B) * 0.5 - Vector2(0.0, 0.55)
+	for e: Array in ends:
+		var side: float = e[2]
+		var from := (e[0] as Vector2) + Vector2(side * 0.35, -0.55)
+		var to := (e[1] as Vector2) + Vector2(side * 0.35, 0.0)
+		var n := (Vector3(_a.x, 0.0, _a.y) * side * ELEK_CROSS_RISE + Vector3.UP * ELEK_CROSS_HV).normalized()
+		_quad(at.call(from.x, from.y, y - 0.1), at.call(to.x, to.y, y - 0.1), at.call(ELEK_CROSS_U, 64.6, top), at.call(ridge.x, ridge.y, top), n, ELEK_ZINC)
+		# The seams of the sheet, every 2.4 m.
+		var v := -36.0
+		while v < 64.0:
+			# The west side runs in with the skew front: its seams end inside the sheet.
+			var low := ELEK_CROSS_U + side * (ELEK_CROSS_HV - 0.5)
+			var high := ELEK_CROSS_U + side * 1.7
+			var yh := top - ELEK_CROSS_RISE * 1.7 / ELEK_CROSS_HV
+			var yl := y + ELEK_CROSS_RISE * 0.5 / ELEK_CROSS_HV + 0.06
+			_quad(at.call(low, v - 0.06, yl) as Vector3, at.call(low, v + 0.06, yl) as Vector3, at.call(high, v + 0.06, yh + 0.06) as Vector3,
+					at.call(high, v - 0.06, yh + 0.06) as Vector3, n, ELEK_ZINC.darkened(0.22))
+			v += 2.4
+		for vent: float in ELEK_VENTS[0 if side < 0.0 else 1]:
+			_elek_ventilator(vent, side, y)
+		for light: float in ELEK_LIGHTS[0 if side < 0.0 else 1]:
+			var uu := ELEK_CROSS_U + side * 7.6
+			var yy := y + ELEK_CROSS_RISE * (1.0 - 7.6 / ELEK_CROSS_HV)
+			var tilt := ELEK_CROSS_RISE / ELEK_CROSS_HV
+			_mode = M_PAVILION + 0.5
+			_quad(at.call(uu + side * 1.3, light - 2.6, yy - 1.3 * tilt + 0.12) as Vector3, at.call(uu + side * 1.3, light + 2.6, yy - 1.3 * tilt + 0.12) as Vector3,
+					at.call(uu - side * 1.3, light + 2.6, yy + 1.3 * tilt + 0.12) as Vector3, at.call(uu - side * 1.3, light - 2.6, yy + 1.3 * tilt + 0.12) as Vector3, n,
+					ELEK_ROOF_GLASS)
+			_mode = M_STONE
+	# The raised ridge: glazed sides, a metal roof over them.
 	_mode = M_PAVILION + 0.5
-	_prism(_rect(0.0, 0.0, 47.0, 1.5), y + 3.6, y + 5.3, ELEK_ROOF_GLASS, ELEK_ROOF_GLASS.lightened(0.15), M_PAVILION + 0.5, M_PAVILION + 0.5)
+	_prism(_rect(ELEK_CROSS_U, 15.5, 1.7, 47.5), top - 1.3, top + 1.0, ELEK_ROOF_GLASS, Color(0, 0, 0, 0), M_PAVILION + 0.5, M_STONE)
 	_mode = M_STONE
-	_o = keep_o
-	_a = keep_a
-	_b = keep_b
+	_prism(_rect(ELEK_CROSS_U, 15.5, 2.1, 48.0), top + 1.0, top + 1.25, ELEK_ZINC.darkened(0.2), ELEK_ZINC.lightened(0.12), M_STONE, M_STONE)
+
+
+## A barrel ventilator on the cross roof at v: a half round metal hood out of the slope, dark louvres at its mouth.
+func _elek_ventilator(v: float, side: float, eave: float) -> void:
+	var r := 1.9
+	var mouth := ELEK_CROSS_U + side * 9.6
+	var back := ELEK_CROSS_U + side * 3.4
+	var y := eave + ELEK_CROSS_RISE * (1.0 - 9.6 / ELEK_CROSS_HV) + 0.2
+	var at := func(u: float, k: int) -> Vector3:
+		var ang := PI * k / 6.0
+		var q := _w(u, v + cos(ang) * r)
+		return Vector3(q.x, y + sin(ang) * r * 1.15, q.y)
+	var out := Vector3(_a.x, 0.0, _a.y) * side
+	var c := _w(mouth, v)
+	for k in 6:
+		var mid := PI * (k + 0.5) / 6.0
+		var n := Vector3(_b.x * cos(mid), sin(mid), _b.y * cos(mid))
+		_quad(at.call(mouth, k), at.call(back, k), at.call(back, k + 1), at.call(mouth, k + 1), n, ELEK_ALU.lightened(0.15))
+		_tri(at.call(mouth, k), at.call(mouth, k + 1), Vector3(c.x, y, c.y), out, ELEK_STEEL, Vector2.ZERO, Vector2.ZERO, Vector2.ZERO, 0.0)
+
+
+## The cross wing's glass end on Leszczyńska: one even sheet of dark glass in a thin steel grid from the
+## pavement to the ridge, more sky in every row up (plain colours, because the glass modes light whole
+## panes at dusk and the wall turns into a chessboard or a beige sheet), small lamps behind it, the food
+## hall lit behind its ground floor, the roof's metal folded down both sides. It stands ELEK_SKIN in front of the brick halls' cornice and string course.
+func _elek_glass_gable(g: float) -> void:
+	var from := _w(ELEK_GABLE_A.x, ELEK_GABLE_A.y)
+	var to := _w(ELEK_GABLE_B.x, ELEK_GABLE_B.y)
+	var width := kit_front_out(from, to, -_b)
+	var eave := g + ELEK_WALL
+	var half := width * 0.5
+	var slope := func(u: float) -> float:
+		return eave + ELEK_CROSS_RISE * (1.0 - absf(u - half) / half) - 0.35
+	var bays := 10
+	var col := (width - 1.4) / bays
+	var rows := [g + 4.3, g + 7.2, g + 10.1, g + 13.0, g + 16.0, g + 19.4]
+	_mode = M_STONE
+	for k in bays:
+		var u0 := 0.7 + col * k
+		var u1 := u0 + col
+		for r in rows.size() - 1:
+			var y0: float = rows[r]
+			var a: float = minf(rows[r + 1], slope.call(u0))
+			var b: float = minf(rows[r + 1], slope.call(u1))
+			if maxf(a, b) <= y0:
+				continue
+			a = maxf(a, y0 + 0.03)
+			b = maxf(b, y0 + 0.03)
+			var p0 := _w(u0, ELEK_SKIN)
+			var p1 := _w(u1, ELEK_SKIN)
+			_quad(Vector3(p0.x, y0, p0.y), Vector3(p1.x, y0, p1.y), Vector3(p1.x, b, p1.y), Vector3(p0.x, a, p0.y), Vector3(_b.x, 0.0, _b.y),
+					ELEK_GABLE_GLASS.lerp(ELEK_GABLE_SKY, r / float(rows.size() - 2)), Vector2(u0, y0 - g), Vector2(u1, y0 - g), Vector2(u1, b - g), Vector2(u0, a - g), 24.0)
+	# Small lamps on the floors behind the glass.
+	for lamp: Vector2 in ELEK_GABLE_LAMPS:
+		var u := 0.7 + col * lamp.x
+		_kquad(u - 0.13, u + 0.13, g + lamp.y, g + lamp.y + 0.2, ELEK_SKIN + 0.03, ELEK_HALL.lightened(0.35), M_LAMP)
+	# The food hall behind the ground floor: its warm back wall, one long counter, guests, lamps in a row.
+	_kquad(0.7, width - 0.7, g + 1.45, g + 3.75, ELEK_SKIN, ELEK_HALL.darkened(0.12), M_LAMP)
+	_kquad(0.7, width - 0.7, g + 0.45, g + 1.45, ELEK_SKIN, ELEK_COUNTER)
+	_kquad(0.7, width - 0.7, g + 3.75, g + 4.3, ELEK_SKIN, ELEK_COUNTER.darkened(0.35))
+	for u: float in ELEK_GUESTS:
+		_kquad(u - 0.24, u + 0.24, g + 1.45, g + 2.0, ELEK_SKIN + 0.03, ELEK_COUNTER)
+		_kquad(u - 0.12, u + 0.12, g + 2.0, g + 2.28, ELEK_SKIN + 0.03, ELEK_COUNTER)
+	for k in bays * 2:
+		var u := 0.7 + col * (k + 0.5) * 0.5
+		_kquad(u - 0.15, u + 0.15, g + 3.2, g + 3.45, ELEK_SKIN + 0.03, Color("#fff0cc"), M_LAMP)
+	for k in bays + 1:
+		var u := 0.7 + col * k
+		_kquad(u - 0.05, u + 0.05, g + 0.4, maxf(slope.call(u), eave - 0.3), ELEK_SKIN + 0.08, ELEK_STEEL.lightened(0.12))
+	for y: float in rows.slice(0, -1):
+		var reach := half - 0.7 if y <= eave else half * (1.0 - (y - eave + 0.35) / ELEK_CROSS_RISE)
+		_kquad(half - reach, half + reach, y - 0.05, y + 0.05, ELEK_SKIN + 0.11, ELEK_STEEL.lightened(0.12))
+	# The fold: the roof's metal down both sides and along both slopes.
+	for side: float in [-1.0, 1.0]:
+		var u := half + side * (half - 0.05)
+		_kbox(minf(u, u - side * 0.65), maxf(u, u - side * 0.65), 0.0, 0.6, g - 0.4, eave, ELEK_ZINC.darkened(0.35))
+		var foot := _w(u, 0.3)
+		var peak := _w(half, 0.3)
+		_beam(Vector3(foot.x, eave - 0.1, foot.y), Vector3(peak.x, eave + ELEK_CROSS_RISE - 0.2, peak.y), 0.69 + side * 0.03, ELEK_ZINC.darkened(0.35))
+	# Two glass doors under a thin canopy.
+	_kbox(half - 3.0, half + 3.0, 0.0, 1.8, g + 3.05, g + 3.2, ELEK_STEEL)
+	for d: float in [-1.5, 1.5]:
+		_kquad(half + d - 1.1, half + d + 1.1, g + 0.2, g + 3.0, ELEK_SKIN + 0.14, ELEK_STEEL)
+		_kquad(half + d - 0.95, half + d + 0.95, g + 0.35, g + 2.85, ELEK_SKIN + 0.17, ELEK_HALL, M_LAMP)
+	_elek_frame()
 
 
 ## The four stacks: aluminium tubes out of the hall roof with flared tops, lit blue at night (the
@@ -1719,6 +1865,7 @@ func _elek_life(g: float) -> void:
 		var y := pg + 0.1
 		_lbox(t.x, t.y, 0.38, 1.15, y + 0.68, y + 0.76, Color("#b98a5a"), M_STONE, Color("#c99a68"))
 		_lbox(t.x, t.y, 0.06, 0.85, y, y + 0.68, Color("#3b3d40"))
+		_collide_low(_rect(t.x, t.y, 0.94, 1.15), 0.9)
 		for side: float in [-1.0, 1.0]:
 			_lbox(t.x + side * 0.78, t.y, 0.16, 1.15, y + 0.4, y + 0.46, Color("#a87c50"), M_STONE, Color("#b98a5a"))
 			_lbox(t.x + side * 0.78, t.y, 0.05, 0.8, y, y + 0.4, Color("#3b3d40"))
@@ -1782,10 +1929,12 @@ func _elek_life(g: float) -> void:
 		var p := _w(bu, 33.5)
 		var y: float = map.terrain_height(p.x, p.y)
 		_lbox(bu, 33.5, 2.4, 0.35, y - 0.1, y + 0.42, Color("#9c9a95"), M_STONE, Color("#a87c50"))
+	_elek_food_garden()
 	# The painted sphere on the lawn by the yard (a white ball with red and blue bands).
 	var sp := _w(ELEK_SPHERE.x, ELEK_SPHERE.y)
 	var sy: float = map.terrain_height(sp.x, sp.y)
 	_prism(_circle(sp, 0.5, 8), sy - 0.1, sy + 0.55, Color("#8e8c88"), Color("#9b9994"), M_STONE, M_STONE)
+	_collide_low(_circle(sp, 1.0, 8), 3.0)
 	var r := 1.3
 	var cy: float = sy + 0.55 + r
 	var prev := _circle(sp, 0.25, 10)
@@ -1804,6 +1953,99 @@ func _elek_life(g: float) -> void:
 		prev_y = y
 	_no_roof = false
 	_mode = M_STONE
+
+
+## The food garden in the corner by Wybrzeże (aerial photo of 2025): pale slabs, round tables with four stools
+## under umbrellas, two timber kiosks on the Leszczyńska side, a pergola with climbers, planters along the wall
+## and bike stands on the strip of grass by the street.
+func _elek_food_garden() -> void:
+	_elek_frame()
+	# Three big parasols over every other beer table of the passage (their seats: shared.gd ELEK_BEER).
+	for k in [0, 2, 4]:
+		var table: Vector2 = ELEK_BEER[k]
+		var foot := _w(table.x, table.y)
+		_barge_umbrella(table.x, table.y, map.terrain_height(foot.x, foot.y), 2.0, [Color("#efe7d6"), Color("#c8553d"), Color("#efe7d6")][k / 2])
+	var floor_ := PackedVector2Array(ELEK_FOOD_FLOOR)
+	_drape_cap(floor_, 0.09, Color("#cfccc4"))
+	var cloth := [Color("#f0ebdf"), Color("#d9542f"), Color("#f0ebdf"), Color("#e2b23c")]
+	var i := 0
+	for p: Vector2 in ELEK_FOOD:
+		var y: float = map.terrain_height(p.x, p.y) + 0.09
+		_prism(_circle(p, 0.55, 8), y + 0.7, y + 0.78, Color("#4a4540"), Color("#6b5a48"), M_STONE, M_STONE)
+		_prism(_square(p, 0.06), y, y + 0.7, ELEK_STEEL, Color(0, 0, 0, 0), M_STONE, M_STONE)
+		_collide_low(_circle(p, 1.1, 8), 0.9)
+		for k in 4:
+			var q := p + Vector2.from_angle(PI * 0.5 * k + 0.6) * 1.0
+			_prism(_square(q, 0.2), y, y + 0.46, ELEK_STEEL, Color("#8a5a3a"), M_STONE, M_STONE)
+		if i % 2 == 0:
+			var l := _local(p)
+			_barge_umbrella(l.x, l.y, y, 1.6, cloth[(i / 2) % cloth.size()])
+		i += 1
+	# The kiosks: a timber box each with a lit hatch towards the tables and a striped awning.
+	for kiosk: Array in ELEK_KIOSKS:
+		var c: Vector2 = _local(kiosk[0])
+		var y: float = map.terrain_height((kiosk[0] as Vector2).x, (kiosk[0] as Vector2).y)
+		var tone: Color = kiosk[1]
+		_lbox(c.x, c.y, 2.4, 1.2, y - 0.2, y + 2.7, Color("#8b5f3c"), M_STONE, Color("#6d4a30"))
+		_collide_low(_rect(c.x, c.y, 2.4, 1.2), 2.9)
+		_lbox(c.x, c.y + 1.24, 1.8, 0.04, y + 1.1, y + 2.2, ELEK_SHOP, M_PAVILION, ELEK_SHOP)
+		_lbox(c.x, c.y + 1.45, 2.0, 0.25, y + 0.95, y + 1.08, Color("#c99a68"))
+		for k in 6:
+			var u := c.x - 2.4 + 0.8 * k
+			var p0 := _w(u, c.y + 1.2)
+			var p1 := _w(u + 0.8, c.y + 1.2)
+			var p2 := _w(u + 0.8, c.y + 2.5)
+			var p3 := _w(u, c.y + 2.5)
+			_two_sided(Vector3(p0.x, y + 2.75, p0.y), Vector3(p1.x, y + 2.75, p1.y), Vector3(p2.x, y + 2.3, p2.y), Vector3(p3.x, y + 2.3, p3.y),
+					tone if k % 2 == 0 else Color("#f0ebdf"))
+		_usign(str(kiosk[2]), c.x, c.y + 1.3, y + 2.95, _b, 3.6, 0.6, Color(1.0, 0.85, 0.5))
+	# The pergola: posts, beams across, climbers over half of it.
+	var pc := _local(ELEK_PERGOLA)
+	var py: float = map.terrain_height(ELEK_PERGOLA.x, ELEK_PERGOLA.y)
+	for du: float in [-4.0, 0.0, 4.0]:
+		for dv: float in [-3.4, 3.4]:
+			_lbox(pc.x + du, pc.y + dv, 0.1, 0.1, py - 0.2, py + 3.0, Color("#6d4a30"))
+			_collide_low(_rect(pc.x + du, pc.y + dv, 0.12, 0.12), 3.0)
+	for dv: float in [-3.4, 3.4]:
+		_lbox(pc.x, pc.y + dv, 4.6, 0.09, py + 3.0, py + 3.2, Color("#7d5636"), M_STONE, Color("#8b5f3c"))
+	for k in 12:
+		_lbox(pc.x - 4.4 + 0.8 * k, pc.y, 0.06, 4.0, py + 3.2, py + 3.34, Color("#7d5636"), M_STONE, Color("#9a6c45"))
+	for k in 5:
+		var q := pc + Vector2(1.0 + 0.9 * (k % 3), -2.6 + 1.3 * k)
+		_prism(_circle(_w(q.x, q.y), 1.1, 6), py + 3.3, py + 3.9, Color("#4f7a3a"), Color("#6a9148"), M_STONE, M_STONE)
+	# Long planters with grasses along the hall's wall and the pavement.
+	for run: Array in ELEK_PLANTERS:
+		var a: Vector2 = run[0]
+		var b: Vector2 = run[1]
+		var along := (b - a).normalized()
+		var side := Vector2(-along.y, along.x) * 0.45
+		var box := PackedVector2Array([a - side, b - side, b + side, a + side])
+		var y := _ground_under(box)
+		_prism(box, y - 0.2, y + 0.65, Color("#6f6a64"), Color("#5a4636"), M_STONE, M_STONE)
+		_collide_low(box, 1.4)
+		var n := maxi(2, roundi(a.distance_to(b) / 0.9))
+		for k in n:
+			var q := a.lerp(b, (k + 0.5) / n)
+			_pyramid(_circle(q, 0.42, 5), y + 0.6, y + 1.25 + 0.4 * _hash01(q.x, q.y), [Color("#5f8a3f"), Color("#8a9a4a"), Color("#4f7a3a")][k % 3])
+	# Bike stands on the strip by the street, some with a bike.
+	for k in 7:
+		var q: Vector2 = ELEK_BIKES[0].lerp(ELEK_BIKES[1], k / 6.0)
+		var y: float = map.terrain_height(q.x, q.y)
+		var d := (_b * 0.45)
+		_beam(Vector3(q.x - d.x, y, q.y - d.y), Vector3(q.x - d.x, y + 0.8, q.y - d.y), 0.06, ELEK_ALU)
+		_beam(Vector3(q.x + d.x, y, q.y + d.y), Vector3(q.x + d.x, y + 0.8, q.y + d.y), 0.06, ELEK_ALU)
+		_beam(Vector3(q.x - d.x, y + 0.8, q.y - d.y), Vector3(q.x + d.x, y + 0.8, q.y + d.y), 0.06, ELEK_ALU)
+	var rack := (ELEK_BIKES[1] - ELEK_BIKES[0]).normalized() * 0.3
+	_collide_low(PackedVector2Array([ELEK_BIKES[0] - rack - _b * 0.45, ELEK_BIKES[1] + rack - _b * 0.45, ELEK_BIKES[1] + rack + _b * 0.45,
+			ELEK_BIKES[0] - rack + _b * 0.45]), 0.9)
+	# Festoons over the tables.
+	for run: Array in ELEK_FOOD_LIGHTS:
+		var a: Vector2 = run[0]
+		var b: Vector2 = run[1]
+		for q: Vector2 in [a, b]:
+			var y: float = map.terrain_height(q.x, q.y)
+			_beam(Vector3(q.x, y - 0.3, q.y), Vector3(q.x, y + 4.3, q.y), 0.12, BARGE_POST)
+		_elek_festoon(Vector3(a.x, float(map.terrain_height(a.x, a.y)) + 4.3, a.y), Vector3(b.x, float(map.terrain_height(b.x, b.y)) + 4.3, b.y), 0.05, 12)
 
 
 ## Rotunda Dynasy (F's photo set 2026-11-09, Mac powisle/X-Dynasy): the round block of flats on

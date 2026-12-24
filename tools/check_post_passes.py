@@ -29,7 +29,7 @@ def canon(d):
 
 
 def passes(map_dir):
-    import road_fixes, lane_tapers, road_layers, open_passages, zamek_ramps, defilad_obelisk, kladka, lim_bridge, object_fixes, road_profiles, rail_covers, lane_links, parked_thin, object_types, varso_lot, barrier_gates, barrier_tiers, powisle_ground, quay_water, roof_parts, bankowy_ground, deska_ground, mlotek_carpark, praga_beach, karowa_road, ujazdowskie_ground, mdm_ground, florian_ground, powstancow_square, mdm_square_ground
+    import road_fixes, lane_tapers, road_layers, open_passages, zamek_ramps, defilad_obelisk, kladka, lim_bridge, object_fixes, road_profiles, rail_covers, lane_links, parked_thin, object_types, varso_lot, barrier_gates, barrier_tiers, powisle_ground, quay_water, roof_parts, bankowy_ground, deska_ground, mlotek_carpark, praga_beach, karowa_road, ujazdowskie_ground, mdm_ground, florian_ground, powstancow_square, mdm_square_ground, heli_reel_ground, bulwar_syrenka_ground, karowa_park
     import signal_bindings
     import bake_furniture
     return [
@@ -43,6 +43,8 @@ def passes(map_dir):
         ("road_profiles", lambda d: road_profiles.apply(d, map_dir)),
         # Karowa's bridge and roads at their surveyed widths (2026-12-22), stamped, replaces its own
         ("karowa_road", lambda d: karowa_road.apply(d, map_dir)),
+        # Karowa's park, trees and upper street (2026-12-22), stamped, keeps every list index
+        ("karowa_park", lambda d: karowa_park.apply(d)),
         ("rail_covers", lambda d: rail_covers.apply(d, map_dir)),
         # Plac Bankowy's car park markings and arrows (2026-12-16), stamped, replaces its own src; before
         # lane_links, which reads the arrows as the approaches' turn codes
@@ -67,6 +69,8 @@ def passes(map_dir):
         ("powisle_ground", lambda d: powisle_ground.apply(d)),
         # Aleje Ujazdowskie before Pod Gigantami (2026-12-23), stamped, replaces its own tag
         ("ujazdowskie_ground", lambda d: ujazdowskie_ground.apply(d)),
+        # The helicopter reel's bank and garden lane (2026-12-23), stamped, replaces its own tag
+        ("heli_reel_ground", lambda d: heli_reel_ground.apply(d)),
         # The car park beside Młotek (2026-12-22), stamped, replaces its own src
         ("mlotek_carpark", lambda d: mlotek_carpark.apply(d)),
         # Plac Powstańców Warszawy's gravel, walks and trees (2026-12-22), stamped, replaces its own
@@ -75,6 +79,8 @@ def passes(map_dir):
         ("quay_water", lambda d: quay_water.apply(d)),
         # Beds, kerb lines, lane lines and wheel tracks made to fit the finished asphalt (2026-12-23)
         ("road_layers", lambda d: road_layers.apply(d)),
+        # The boulevard from Most Świętokrzyski to the railway bridge (2026-12-23), replaces its own tag
+        ("bulwar_syrenka_ground", lambda d: bulwar_syrenka_ground.apply(d)),
         # The Platinum Towers' cores up to their wall strips (2026-12-11)
         ("roof_parts", lambda d: roof_parts.apply(d)),
         ("barrier_tiers", lambda d: barrier_tiers.apply(d, map_dir)),

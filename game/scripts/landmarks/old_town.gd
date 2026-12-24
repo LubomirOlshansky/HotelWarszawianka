@@ -299,8 +299,10 @@ func _build_zamkowy(_site: Dictionary) -> void:
 		for v: float in [-0.8, 0.8]:
 			_lbox(v, 0.0, 0.2, 0.2, gy, gy + 0.45, RYNEK_CHAIR, M_STONE)
 	_zamkowy_oak()
+	_xmas_begin()
 	_zamkowy_choinka()
 	_zamkowy_bazyliszek()
+	_xmas_end(Rect2(ZAMKOWY_TREE, Vector2.ZERO).expand(ZAMKOWY_BASILISK).grow(12.0))
 	_no_roof = false
 
 
