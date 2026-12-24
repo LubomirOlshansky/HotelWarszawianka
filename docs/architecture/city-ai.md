@@ -28,10 +28,17 @@ traffic.gd      every AI car: one Driver per car on the graph, drawn as one Mult
      │                   laweta loading a car off the pavement (VAN pool shapes 2-3); a taxi
      │                   check's passenger hails the player (rides.gd offer_stranded), a courier's
      │                   van on its hazards, or a night sobriety check (road_rules.gd sober_*)
+     │    └─ pavement_scenes.gd  its kinds that need no lane: finds the free room beside the kerb and
+     │                   plays the scene (a courier's stack goes over, boxes: loose_boxes.gd;
+     │                   a scooter stop, a wheel clamp, a dog with a bag, a second
+     │                   stall, a dig with a digger; props: stage_props.gd)
      ├─ road_life.gd     the ambulance on a call behind the player (police pool shape 2, racer driver
      │    │              to a hospital) or the fire engine (BUS pool shape 2, to a fire), the honk
-     │    │              at a green, the Elka's lines, the wedding convoy (traffic.gd add_car,
+     │    │              at a green, the Elka's lines and its stall at a green, the wedding convoy (traffic.gd add_car,
      │    │              DRESS_*: CAR pool) (docs/design/road-life.md)
+     │    ├─ street_pursuit.gd  the police chasing somebody else past the player: a Pasatini (TAXI
+     │    │              pool) and one police unit in the role `pursuit`, both on the racer driver, in
+     │    │              the ambulance's slot (docs/design/road-life.md, "Pościg")
      │    └─ road_rules.gd  its pure rules: respect for giving way, blocking, a hit at fault; the
      │                   beat of street moments for all four owners that stage them (section 6)
      └─ loud_cars.gd     a supercar meet parked by the road
@@ -43,8 +50,9 @@ pedestrians.gd  walkers on footways in one MultiMesh, plus fixed "slots" other s
      ├─ city_life.gd     dog walkers, cyclists, runners, Hyrax, the Wiralek trend cycle,
      │                   the Kukuryźnik e-scooter riders (docs/design/kukuryznik.md)
      │   ├─ boulevard_life.gd  the Vistula steps' life: police/Straż patrol with a dog, walkers, queues, scooters (closed-form poses)
+     │   ├─ norblin_life.gd    Fabryka Norblina's strollers (closed-form poses) and the plan its gardens' guests sit by (crowds.gd kind `bar`)
      │   ├─ kladka_life.gd     the footbridge's walkers, cyclists, scooters (closed-form poses on the bridge's line)
-     │   └─ dziki.gd           wild boar families on the parks' footpaths (dusk, night), drawn in city_life's dog MultiMesh (`set_wild`); rules in dziki_rules.gd
+     │   └─ dziki.gd           wild boar families on the parks' footpaths (dusk, night), drawn and walked by boar_models.gd and boar.gdshader; rules in dziki_rules.gd
      ├─ packs.gd         running clubs, cycling packs and coffee raves
      ├─ fans.gd          football fans on match evenings
      └─ wellness.gd      sound healing, yoga and other park circles
@@ -296,6 +304,15 @@ The gentle police: warnings and jokes, never a fine. Read docs/design/police.md 
   their goal remade only when it moves (`retarget`), their top the chase's own (`v_cap`). The race
   bench's `chase` races drive the same object, old driver against new. The search, the escort, the
   blockers and the roadblocks still drive the old way (no plan).
+- **Turning round** (`police/turn_round.gd`, 2026-12-22): ticked with the perception. A chaser whose
+  way back is much shorter than its way on brakes and turns: anywhere on one road, across a strip
+  only at a place of `data/turn_gaps.json`. `traffic.turn_round` drives the arc.
+- **The search** (`police/search_area.gd`, 2026-12-23): what the police know is `police.gd` `_learn` (the last
+  seen place, street and speed), and in a chase or a search every route, turn and heading uses only that. A
+  unit that has come to the place asks `spot_for` for the junctions to look at. The circle for the map is
+  `police.gd` `search_circle()`.
+- **Making way** (`siren_way.gd`, 2026-12-22, called by traffic.gd): what town cars do ahead of any
+  car with its lights on (`ask`, `pull_over`) and how that car finds its way between them (`steer`).
 - **City guards** on foot (`police/guards.gd`, `guard_unit.gd`) are fixed pedestrians with a tree.
 - **The pull-over talk** is Dialogue Manager (`game/dialogue/police.dialogue`,
   `police_balloon.gd`, `police_talk.gd`); words in `data/dialogue.json`.
@@ -329,7 +346,7 @@ traffic Driver because the campus paths are not in the lane graph.
   the existing runner and cyclist MultiMeshes. `tools/street_sample.sh --clubs` reports readable
   occurrences on the five-minute street rigs.
 - **The beat of street moments** (`road_rules.gd`, docs/design/eventful-drives.md, ADR-0050).
-  `crash_scenes.gd`, `road_life.gd`, `packs.gd` and `city_life.gd` each keep their own timers and one
+  `crash_scenes.gd`, `road_life.gd`, `packs.gd`, `city_life.gd` and `place_scenes.gd` each keep their own timers and one
   `Recency`, and ask the others' `moment_status` before staging anything. Big moments share a slot
   and `major_gap`, small ones have `small_gap`, `apart` keeps the sizes from landing together, and
   a kind the player saw rests `kind_gap` (`pacing.json` `street_moments`). main.gd introduces the
@@ -365,8 +382,10 @@ traffic Driver because the campus paths are not in the lane graph.
   sow and her young, tiers.gd `boars` 3-7) on the park footpaths round the sites of
   `game/data/dziki.json` (found at load inside the map's park areas, cut under decks and by the
   water); the young follow the sow's trail; the car closing in or the horn (HORN_GROUP) sends them
-  off, a touch makes one hop aside (no damage, no reward). Instances at the end of city_life.gd's
-  dog MultiMesh (`set_wild`, WILD_MAX on top of DOG_CAP): +0 draw items of its own. Walkers react
+  off, a touch makes one hop aside (no damage, no reward). One MultiMesh of `boar_models.gd`'s
+  toy boar (sow, tusked boar and piglet from one 2,280-triangle mesh); `boar.gdshader` moves the legs from
+  the metres walked in the custom data, so no hoof slides: +1 draw call while a family is out (and one in
+  the shadow pass from High up), none else. The still-shot reels draw the same mesh. Walkers react
   through pedestrians.gd `startle` and `leap`; lines `dziki` (`say_ambient`); sounds `boar_grunt`,
   `boar_squeal`. Checked by `check_dziki` (verify step `dziki`).
 - **Reactions** go through bubbles and the chatter budget (`say_reaction`, `say_ambient`), never a

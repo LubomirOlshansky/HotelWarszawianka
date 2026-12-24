@@ -8,7 +8,6 @@ anna.md
 archikatedra.md
 archiwum_agad.md
 arkadia.md
-asp37.md
 ateneum.md
 auditorium_maximum.md
 augustyn.md
@@ -30,7 +29,6 @@ bulwary.md
 bulwary_basen.md
 cedet.md
 centralna.md
-centrum_praha.md
 cerkiew.md
 chrystusa_krola.md
 churches.md
@@ -54,12 +52,9 @@ dzieciatka.md
 dzielnica19.md
 elektrownia.md
 elzbietanki.md
-eon41.md
 faustyna_klasztor.md
 feniks.md
 filharmonia.md
-flisac.md
-florian.md
 foksal.md
 forest.md
 franciszkanki_piwna.md
@@ -69,7 +64,6 @@ gmach_chemii.md
 gwardii.md
 harczyk.md
 hortus.md
-hotel_warszawa.md
 instytut_techniki_cieplnej.md
 intraco.md
 jablkowscy.md
@@ -123,8 +117,6 @@ msn.md
 muzeum_etnograficzne.md
 muzeum_niepodleglosci.md
 narodzenia.md
-nbp.md
-nbp_centrala.md
 niecala7.md
 niepokalanego.md
 nik.md
@@ -186,7 +178,6 @@ rodziny_maryi_pawilon.md
 rondo-dmowskiego.md
 rondo1.md
 rynek.md
-sad_najwyzszy.md
 sad_okregowy.md
 sala_faustyny.md
 saski.md
@@ -218,7 +209,6 @@ tarasy.md
 targowa33a.md
 teatr.md
 teatr_polski.md
-teresy.md
 tides.md
 torwar.md
 towarowa22.md
@@ -238,7 +228,6 @@ varso_place.md
 vitkac.md
 wcf.md
 wedel.md
-wiadukt_markiewicza.md
 wiecha.md
 wiecha_swieta.md
 wiejska_row.md

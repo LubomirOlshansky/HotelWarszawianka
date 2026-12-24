@@ -15,7 +15,12 @@ extends SceneTree
 ##      ever inside the scene; after clear() the wrecks are back in the pool;
 ##   5. the timer on that road: the first scene within FIRST s, placed ahead of the moving car
 ##      and out of sight; cleared after its life (not while seen); the next after GAP.
-##      Long legs get a hazards van from a separate countdown, even as their road metres tick down.
+##      Long legs get a hazards van from a separate countdown, even as their road metres tick down;
+##   6. beside the kerb (pavement_scenes.gd): the parcels stand on a one-lane street, only where the whole
+##      stage is free; every box ends inside it, flat on the ground, the walkers' gap open; the player's car
+##      and the traffic send boxes flying, never through a wall; nothing is left after clear().
+##      The scooter stop and the clamp: everybody inside the stage, the turn only when watched, the clamp on
+##      the wheel, the car on the pavement in no lane; with no room for one kind the others get their try.
 ## Prints "check_crash_scenes: OK (...)" or the problems (exit 1).
 ##   godot --headless --path game --script res://tools/check_crash_scenes.gd [-- --verbose]
 
@@ -27,6 +32,10 @@ const RoadRules := preload("res://scripts/road_rules.gd")
 const Exposure := preload("res://scripts/street_exposure.gd")
 const CrashScenes := preload("res://scripts/crash_scenes.gd")
 const Traffic := preload("res://scripts/traffic.gd")
+const Pavement := preload("res://scripts/pavement_scenes.gd")
+const WetStreaks := preload("res://scripts/wet_streaks.gd")
+const LooseBoxes := preload("res://scripts/loose_boxes.gd")
+const SoftThings := preload("res://scripts/soft_things.gd")
 const Manners := preload("res://scripts/traffic_manners.gd")
 const Models := preload("res://scripts/models.gd")
 const LaneGraph := preload("res://scripts/lane_graph.gd")
@@ -75,6 +84,7 @@ func _run() -> void:
 	var g := LaneGraph.new(data["graph"], map)
 	_check_curated_moments()
 	_check_hazard_lines()
+	_check_hazard_geometry()
 	_check_spots(g, digest)
 	await _check_startup(map)
 	await _check_minor(map, digest)
@@ -86,6 +96,7 @@ func _run() -> void:
 	await _check_bypass_drivers(map, digest, false)
 	await _check_timer(map, digest)
 	await _check_beat(map, digest)
+	await _check_parcels(map, digest)
 	if problems.is_empty():
 		print("check_crash_scenes: OK (%s)" % " · ".join(digest))
 		quit(0)
@@ -257,10 +268,71 @@ func _check_bubble_exposure() -> void:
 
 
 func _check_mesh(digest: PackedStringArray) -> void:
-	for kind in [Traffic.Kind.CAR, Traffic.Kind.TAXI, Traffic.Kind.VAN, Traffic.Kind.BUS]:
-		_check_lamp_mesh(Models.traffic_mesh(kind), Models.TRAFFIC[kind].size(), kind)
-	_check_lamp_mesh(Models.police_mesh(), 4, Traffic.Kind.POLICE)
-	_check_lamp_mesh(Traffic.night_bus_mesh(), Models.TRAFFIC[Traffic.Kind.BUS].size(), Traffic.Kind.BUS)
+	var costs := PackedInt32Array()
+	for rich in [false, true]:
+		var m := Models.police_mesh(rich)
+		if m.get_surface_count() != 1:
+			problems.append("police family: %d surfaces (want 1)" % m.get_surface_count())
+			continue
+		var index_count := m.surface_get_array_index_len(0)
+		var count := index_count if index_count > 0 else m.surface_get_array_len(0)
+		var cap := 780 if rich else 698
+		var arrays := m.surface_get_arrays(0)
+		var uv: PackedVector2Array = arrays[Mesh.ARRAY_TEX_UV]
+		var indices: PackedInt32Array = arrays[Mesh.ARRAY_INDEX]
+		var lamp_triangles := 0
+		for i in range(0, indices.size(), 3):
+			var tag := uv[indices[i]]
+			if tag.x == Models.MORPH + Models.TRAFFIC_SIGNAL or (tag.x in [Models.MORPH + Models.HEAD_LAMP,
+					Models.MORPH + Models.TAIL_LAMP] and tag.y == Models.ROAD_LAMP_LIP):
+				lamp_triangles += 1
+		if count <= 0 or count % 3 != 0 or count / 3 - lamp_triangles > cap or lamp_triangles != 40:
+			problems.append("police family: %d body triangles (cap %d), %d added lamp triangles (want 40)" % [
+					count / 3 - lamp_triangles, cap, lamp_triangles])
+		var custom := Mesh.ARRAY_FORMAT_CUSTOM0 | Mesh.ARRAY_FORMAT_CUSTOM1 | Mesh.ARRAY_FORMAT_CUSTOM2
+		if m.surface_get_format(0) & custom != custom:
+			problems.append("police family: missing morph channels")
+		costs.append(count / 3)
+	for shape in 4:
+		if Traffic.body_alpha(Traffic.Kind.POLICE, shape, false) != shape + 4 \
+				or Traffic.body_alpha(Traffic.Kind.POLICE, shape, true) != shape + 8:
+			problems.append("police shape %d: packed light mode changed" % shape)
+		var model := Models._police(shape, false)
+		var lenses := {}
+		var aux_front := false
+		var aux_rear := false
+		for i in range(0, model.pos.size(), 3):
+			if model.uv[i].x != Models.BLINK or model.pos[i] == model.pos[i + 1]:
+				continue
+			var phase := model.uv[i].y
+			lenses[phase] = model.col[i]
+			if phase >= 2.0 and phase < 3.0:
+				aux_front = aux_front or model.pos[i].z < -1.0
+				aux_rear = aux_rear or model.pos[i].z > 1.0
+		if shape == 1:
+			if lenses.get(0.0) != Models.BEACON_AMBER or lenses.get(4.0) != Models.BEACON_AMBER or aux_front or aux_rear:
+				problems.append("guard: expected a single amber beat and no auxiliary strips")
+		else:
+			var right := Models.BEACON_BLUE if shape == 2 else Models.BEACON_RED
+			if lenses.get(0.0) != Models.BEACON_BLUE or lenses.get(0.5) != right or not lenses.has(4.0) \
+					or not lenses.has(4.5) or not (aux_front and aux_rear and lenses.has(2.0) and lenses.has(2.5)):
+				problems.append("police shape %d: missing roof core, grille or rear strip" % shape)
+	for label in ["POLICJA", "AMBULANS"]:
+		var mask := {}
+		Models.PixelFont.each_pixel(label, 0, func(x: int, y: int) -> void: mask[Vector2i(x, y)] = true)
+		for rect in Models._text_rects(label):
+			for x in range(rect.position.x, rect.end.x):
+				for y in range(rect.position.y, rect.end.y):
+					if not mask.erase(Vector2i(x, y)):
+						problems.append("%s lettering: extra or overlapping pixel at %s" % [label, Vector2i(x, y)])
+		if not mask.is_empty():
+			problems.append("%s lettering: %d missing pixels" % [label, mask.size()])
+	digest.append("police family 4 shapes, 1 surface, %s lean/rich triangles" % [costs])
+	for rich in [false, true]:
+		for kind in [Traffic.Kind.CAR, Traffic.Kind.TAXI, Traffic.Kind.VAN, Traffic.Kind.BUS]:
+			_check_lamp_mesh(Models.traffic_mesh(kind, rich), Models.TRAFFIC[kind].size(), kind)
+		_check_lamp_mesh(Models.police_mesh(rich), 4, Traffic.Kind.POLICE)
+		_check_lamp_mesh(Traffic.night_bus_mesh(rich), Models.TRAFFIC[Traffic.Kind.BUS].size(), Traffic.Kind.BUS)
 	digest.append("traffic lamp families: one morph surface, four wraparound corners and head/tail lenses on every shape")
 
 
@@ -332,6 +404,15 @@ func _check_lines(digest: PackedStringArray) -> void:
 	for i in CrashScenes.PEOPLE.size():
 		if not by_tag.has(CrashScenes.PEOPLE[i][0]):
 			problems.append("crash_scene: no lines for person %d (%s)" % [i, CrashScenes.PEOPLE[i][0]])
+	for kind: String in Pavement.KINDS:
+		var cast: Dictionary = Pavement.CAST[kind]
+		var said := {}
+		for l: Array in all.get(cast["lines"], []):
+			_line_ok(cast["lines"], l, banned)
+			said[l[2]["only"]] = int(said.get(l[2]["only"], 0)) + 1
+		for row: Array in cast["before"] + cast["after"]:
+			if int(said.get(row[1], 0)) < 3:
+				problems.append("%s: %d lines for %s (want 3+)" % [cast["lines"], int(said.get(row[1], 0)), row[1]])
 	var radio := 0
 	for l: Array in all.get("radio_host", []):
 		if l.size() > 2 and (l[2] as Dictionary).get("only", "") == CrashScenes.RADIO_TAG:
@@ -424,6 +505,21 @@ func _check_hazard_lines() -> void:
 				problems.append("hazard_driver has no line for tag %s" % tag)
 
 
+func _check_hazard_geometry() -> void:
+	for rich in [false, true]:
+		for shape in 4:
+			var van := Models._van(shape, rich)
+			var corners := {}
+			for i in range(0, van.pos.size(), 3):
+				if van.uv[i].x != Models.TRAFFIC_SIGNAL or van.uv[i].y >= 0 or van.pos[i] == van.pos[i + 1]:
+					continue
+				var at := van.pos[i]
+				var corner := Vector2i(int(signf(at.x)), int(signf(at.z)))
+				corners[corner] = int(corners.get(corner, 0)) + 1
+			if corners.size() != 4 or corners.values().count(10) != 4:
+				problems.append("VAN shape %d: expected a tagged hazard lamp at each corner" % shape)
+
+
 func _check_spots(g: LaneGraph, digest: PackedStringArray) -> void:
 	var rng := RandomNumberGenerator.new()
 	rng.seed = 87
@@ -448,6 +544,22 @@ func _check_spots(g: LaneGraph, digest: PackedStringArray) -> void:
 	if found < tries * 0.6:
 		problems.append("spots: %d of %d tries found one (want 60 %%+)" % [found, tries])
 	digest.append("spots %d/%d on the real graph" % [found, tries])
+	_check_spans(g)
+
+
+## A big scene and the van stand inside the length of road they ask for, or the queue has no room to go round.
+func _check_spans(g: LaneGraph) -> void:
+	var e := 0
+	while not CrashScenes.fits(g, e):
+		e += 1
+	var s0 := g.e_s0[e] + CrashScenes.END_ROOM
+	for kind: String in ["crash", "crash_tow", "taxi", "caught", "tow", "sober", "delivery", "minor_crash"]:
+		var span := CrashScenes.scene_span(kind)
+		for c: Array in CrashScenes.layout(g, {"e": e, "lane": g.e_lanes[e] - 1, "s0": s0}, kind)["cars"]:
+			var at := g.project(e, Vector2(c[1].x, c[1].z)) - s0
+			var half := 3.3 if c[0] in ["tow", "van"] else 2.6 if c[0] == "ambulance" else 2.35
+			if at - half < -0.6 or at + half > span + 0.6:
+				problems.append("%s: the %s stands at %.1f m of the %.0f m it asks for" % [kind, c[0], at, span])
 
 
 ## The vehicles' footprints don't overlap (the two wrecks may touch: 0.4 m), nobody inside one.
@@ -717,7 +829,7 @@ func _check_startup(map: Node3D) -> void:
 		if test[4] and not cs.scene.is_empty():
 			if flag.begins_with("taxi") and cs.scene["kind"] != "taxi":
 				problems.append("N01 %s launch: requested taxi check, got %s" % [test[0], cs.scene["kind"]])
-			if flag.contains(",") and absf(float(cs.scene["s0"]) + CrashScenes.SPAN * 0.5 - 400.0) > 1.0:
+			if flag.contains(",") and absf(float(cs.scene["s0"]) + CrashScenes.scene_span(cs.scene["kind"]) * 0.5 - 400.0) > 1.0:
 				problems.append("N01 %s launch: ignored requested position" % test[0])
 		cs.clear()
 	cs.queue_free()
@@ -1283,6 +1395,434 @@ func _check_beat(map: Node3D, digest: PackedStringArray) -> void:
 		problems.append("beat: the big kinds never came back")
 	digest.append("beat: quiet, entrances and the memory of kinds")
 	cs.clear()
+
+	# The police chase the player saw go past: its end is the next big scene, for a while, in the same paint.
+	cs._recency = RoadRules.Recency.new()
+	cs._next_kind = {true: "tow", false: ""}
+	var paint := Color(Traffic.PASAT_PAINT[2])
+	var police := ScenePolice.new()
+	police.traffic = traffic
+	cs.police = police
+	cs.caught_paint(paint)
+	_want_beat(cs._due_kind(true) == CrashScenes.CAUGHT and cs._due_kind(false) != CrashScenes.CAUGHT, "the chase's end is not the next big scene")
+	_want_beat(cs.place(from, Vector2.RIGHT, true, spot, CrashScenes.CAUGHT), "the chase's end found no place")
+	if not cs.scene.is_empty():
+		var held: Traffic.Driver = cs.scene["drivers"][1]
+		_want_beat(held.kind == Traffic.Kind.TAXI and held.shape == Models.TAXI_PASAT and held.paint == paint, "another car was caught")
+		_want_beat(cs.scene["people"].size() == CrashScenes.CAUGHT_PEOPLE.size(), "the caught car's people are missing")
+		cs.clear()
+		_want_beat(cs._due_kind(true) == CrashScenes.CAUGHT, "a missed end did not come again")
+		cs.place(from, Vector2.RIGHT, true, spot, CrashScenes.CAUGHT)
+		_scene_view(traffic, Vector3(spot.x, 0.0, spot.y))
+		pos[0].x = spot.x - 15.0
+		await process_frame
+		for i in 8:
+			cs.step(CrashScenes.TICK)
+		_want_beat(cs._due_kind(true) != CrashScenes.CAUGHT, "the chase ends twice")
+		cs.clear()
+	cs.caught_paint(paint)
+	cs._recency = RoadRules.Recency.new()
+	cs._clock += CrashScenes.CAUGHT_LIFE
+	_want_beat(cs._due_kind(true) != CrashScenes.CAUGHT, "the chase's end came long after it")
+	cs.police = null
+	police.free()
+	digest.append("the chased car is found once, in its own paint")
+	cs.queue_free()
+	traffic.queue_free()
+	(made[2] as Node).queue_free()
+	await process_frame
+
+
+## police.gd's cars for a scene: a patrol car from the traffic's pool, and its leaving.
+class ScenePolice extends Node:
+	var traffic: Traffic
+
+	func scene_car(e: int, lane: int, s: float, at: Vector3, yaw: float, shape: int) -> Traffic.Driver:
+		var d := traffic.add_police(e, lane, s, shape)
+		traffic.park(d, e, s, at, yaw, lane)
+		return d
+
+	func scene_leave(d: Traffic.Driver) -> void:
+		traffic.remove(d)
+
+
+func _want_beat(ok: bool, problem: String) -> void:
+	if not ok:
+		problems.append("beat: " + problem)
+
+
+## The walkers' footway of the parcels' street: a band 2.2 to 4.2 m from its right kerb.
+class BandWalkers extends Fakes.Walkers:
+	var from := 0.0
+
+	func on_footway(p: Vector2, margin := 1.0) -> bool:
+		return footway and absf(p.y - (from + 3.2)) < 1.0 + margin
+
+
+## Steps 3, 4 and 6: the scooter stop, the clamp, the dog, the two stalls and the dig, on the right kerb and (one-way) on the left: whole figures inside the
+## stage, the turn only once somebody watches, the clamp on the car's wheel, the car in no lane, nothing left.
+func _check_city_guard(cs: CrashScenes, g: LaneGraph, traffic: Traffic, walkers: Node3D, left: bool,
+		digest: PackedStringArray) -> void:
+	var stage := cs.pavement
+	for kind: String in ["scooter_stop", "clamp", "dog", "tills", "dig"]:
+		var name := "%s (%s kerb)" % [kind, "left" if left else "right"]
+		var lay := Pavement.layout(g, 0, 500.0, left, kind)
+		var spot := {"e": 0, "lane": 0, "s0": 500.0 - Pavement.ALONG, "span": Pavement.ALONG * 2.0, "lay": lay,
+				"kind": kind, "route_generation": 0, "route_revision": 0}
+		var free: int = traffic._free_slots[Traffic.Kind.CAR].size()
+		cs._start_exposure(kind)
+		if not cs._place_prepared(spot, Vector2(440.0, 1.6), kind):
+			problems.append("%s: not placed" % name)
+			continue
+		var inside := func(p: Vector3, deep: float) -> bool:
+			var rel := Vector2(p.x, p.z) - (lay["kerb"] as Vector2)
+			var v := rel.dot(lay["out"])
+			return absf(rel.dot(lay["along"])) <= Pavement.ALONG and v >= 0.15 and v <= deep - 0.15
+		var stray := false
+		for i in 60 * 10:
+			stage.animate(1.0 / 60.0, Vector3(486.0, 0.0, 1.6), 8.0, false)
+			for k in walkers.scenes:
+				stray = stray or not inside.call(walkers.scenes[k], Pavement.STRIP)
+		if stage.beat != Pavement.Beat.WAIT:
+			problems.append("%s: played with nobody watching" % name)
+		var ran := false
+		for i in 60 * 12:
+			stage.animate(1.0 / 60.0, Vector3(486.0, 0.0, 1.6), 8.0, true)
+			for k in walkers.scenes:
+				var in_gap: bool = not inside.call(walkers.scenes[k], Pavement.STRIP)
+				ran = ran or in_gap
+				stray = stray or not inside.call(walkers.scenes[k], Pavement.STRIP + Pavement.GAP)
+				if in_gap and (kind != "clamp" or k != 1 or i > 60 * 6):
+					stray = true
+		if stray:
+			problems.append("%s: somebody left the stage, or stands in the walkers' gap" % name)
+		if stage.beat != Pavement.Beat.AFTER:
+			problems.append("%s: nothing happened in front of the player" % name)
+		if not stage.props.visible:
+			problems.append("%s: no prop to see" % name)
+		if kind == "tills":
+			_check_tills(stage, lay, name)
+		elif kind == "dog":
+			_check_dog(stage, lay, name)
+		elif kind == "dig":
+			_check_dig(stage, lay, name)
+		if kind == "clamp":
+			var d: Traffic.Driver = cs.scene["drivers"][0]
+			var held := Vector3(stage.props._buf[3], 0.0, stage.props._buf[11])
+			var fwd := Vector3(-sin(d.yaw), 0.0, -cos(d.yaw))
+			var rel := held - Vector3(d.pos.x, 0.0, d.pos.z)
+			if absf(rel.dot(fwd) - Pavement.CAR_AXLE) > 0.05 or absf(absf(rel.dot(fwd.cross(Vector3.UP))) - d.size.x * 0.5) > 0.1:
+				problems.append("%s: the clamp is not on a wheel (%s from the car)" % [name, rel])
+			if d.reg >= 0 or not traffic.lane_free(0, 0, 480.0, 520.0, 0.0):
+				problems.append("%s: the car on the pavement blocks the lane" % name)
+			for side: float in [-0.5, 0.5]:
+				for end: float in [-0.5, 0.5]:
+					var corner := d.pos + fwd * d.size.z * end + fwd.cross(Vector3.UP) * d.size.x * side
+					var v := (Vector2(corner.x, corner.z) - (lay["kerb"] as Vector2)).dot(lay["out"])
+					if v < 0.0 or v > Pavement.STRIP + 0.1:
+						problems.append("%s: the car's corner is %.2f m from the kerb" % [name, v])
+		cs.clear()
+		if not stage._solid_box.disabled or stage.soft.boxes.active():
+			problems.append("%s: a cleared scene left something to drive into" % name)
+		if stage.props.visible or not walkers.scenes.is_empty() or traffic._free_slots[Traffic.Kind.CAR].size() != free:
+			problems.append("%s: a cleared scene left its props, people or car" % name)
+	digest.append("stop and clamp %s" % ("left" if left else "right"))
+
+
+## Through two of her rounds the lady is first at the second stall and then back in the first one's line, and
+## whoever stands has room: no two of the seven in one place.
+func _check_tills(stage: Pavement, lay: Dictionary, name: String) -> void:
+	var first := false
+	var back := false
+	var tight := INF
+	for i in 60 * 18:
+		stage.animate(1.0 / 60.0, Vector3(486.0, 0.0, 1.6), 8.0, true)
+		var x := func(k: int) -> float:
+			var p := stage.figure(k)
+			return (Vector2(p.x, p.z) - (lay["kerb"] as Vector2)).dot(lay["way"])
+		first = first or (x.call(0) > x.call(4) + 0.4 and x.call(0) < Pavement.STALL.x)
+		back = back or (first and x.call(0) < 0.0)
+		for a in 7:
+			for b in range(a + 1, 7):
+				if a > 0:  # she squeezes past them
+					tight = minf(tight, stage.figure(a).distance_to(stage.figure(b)))
+	if not first or not back:
+		problems.append("%s: the lady was %s" % [name, "never first at the second stall" if not first else "never back for seconds"])
+	if tight < 0.4:
+		problems.append("%s: two people stand %.2f m apart" % [name, tight])
+
+
+## The bag is in the dog's mouth and not under a wheel or a wall, the courier never catches him.
+func _check_dog(stage: Pavement, lay: Dictionary, name: String) -> void:
+	var near := INF
+	var lost := false
+	var out_of := 0.0
+	for i in 60 * 20:
+		stage.animate(1.0 / 60.0, Vector3(486.0, 0.0, 1.6), 8.0, true)
+		var buf := stage.props._buf
+		var dog := Vector2(buf[3], buf[11])
+		var bag := Vector2(buf[19], buf[27])
+		near = minf(near, dog.distance_to(Vector2(stage.figure(0).x, stage.figure(0).z)))
+		lost = lost or absf(dog.distance_to(bag) - Pavement.DOG_MOUTH.x) > 0.05
+		var v := (bag - (lay["kerb"] as Vector2)).dot(lay["out"])
+		out_of = maxf(out_of, maxf(-v, v - Pavement.STRIP))
+	if lost or near < 0.65 or out_of > 0.35:
+		problems.append("%s: bag %s, courier %.2f m from the dog, bag %.2f m off the stage" % [name,
+				"dropped" if lost else "held", near, out_of])
+
+
+## Through three rounds the arm holds together, the bucket digs in the hole and empties over the heap, nothing of
+## the dig stands over the lane, and at any time at most one of the three directs. The digger is solid.
+func _check_dig(stage: Pavement, lay: Dictionary, name: String) -> void:
+	var from_kerb := func(p: Vector3) -> float: return (Vector2(p.x, p.z) - (lay["kerb"] as Vector2)).dot(lay["out"])
+	var low := INF
+	var high := -INF
+	var torn := 0.0
+	var spilt := false
+	var full := 0
+	var crowd := 0
+	for i in 60 * 14:
+		stage.animate(1.0 / 60.0, Vector3(486.0, 0.0, 1.6), 8.0, true)
+		if not stage._draws:
+			continue  # it is drawn every other tick
+		var buf := stage.props._buf
+		# The stick hangs on the boom's end, the bucket on the stick's.
+		var tip := func(k: int, length: float) -> Vector3:
+			return Vector3(buf[k * 16 + 3] - buf[k * 16 + 2] * length, buf[k * 16 + 7] - buf[k * 16 + 6] * length,
+					buf[k * 16 + 11] - buf[k * 16 + 10] * length)
+		torn = maxf(torn, (tip.call(1, Pavement.StageProps.BOOM) as Vector3).distance_to(Vector3(buf[35], buf[39], buf[43])))
+		var bucket: Vector3 = tip.call(2, Pavement.StageProps.STICK)
+		var along := (Vector2(bucket.x, bucket.z) - (lay["kerb"] as Vector2)).dot(lay["way"])
+		var wanted: Vector2 = Pavement.bucket_at(fposmod(stage._t / Pavement.ROUND_TIME, 1.0))[0]
+		torn = maxf(torn, Vector2(along, bucket.y).distance_to(wanted))
+		low = minf(low, bucket.y)
+		high = maxf(high, bucket.y)
+		var laden := absf(buf[2 * 16 + 12] - Pavement.StageProps.BUCKET_FULL.r) < 0.01
+		full += int(laden)
+		spilt = spilt or (laden and along > 2.0) or absf(from_kerb.call(bucket) - Pavement.DIGGER_AT.y) > 0.01
+		var up := 0
+		for k in [1, 2, 3]:
+			up += int(stage.walkers.scenes[k].y > stage.figure(k).y + 0.05)
+		crowd = maxi(crowd, up)
+	if torn > 0.03 or spilt or full == 0:
+		problems.append("%s: the arm is %.2f m off its hinges or its round, %d frames with earth%s" % [name, torn, full, ", spilt" if spilt else ""])
+	if low < 0.15 or low > 0.4 or high < 1.5:
+		problems.append("%s: the bucket goes from %.2f to %.2f m" % [name, low, high])
+	if crowd != 1:
+		problems.append("%s: %d direct at once" % [name, crowd])
+	var boxes: Array = stage.soft.boxes.boxes
+	if boxes.size() != Pavement.CONES.size() or stage._solid_box.disabled:
+		problems.append("%s: %d cones, the digger %s" % [name, boxes.size(), "a ghost" if stage._solid_box.disabled else "solid"])
+	var solid := stage._solid.global_transform
+	for side: float in [-0.5, 0.5]:
+		var v: float = from_kerb.call(solid * Vector3(Pavement.DIGGER_BOX.x * side, 0.0, 0.0))
+		if v < 0.4 or v > Pavement.STRIP:
+			problems.append("%s: the digger's side is %.2f m from the kerb" % [name, v])
+	for b: LooseBoxes.Box in boxes:
+		if from_kerb.call(b.at) - b.size.z * 0.5 < 0.0 or b.state != LooseBoxes.State.RESTING:
+			problems.append("%s: a cone in the lane" % name)
+
+
+## Where a street has no room for a van, every kind beside the kerb gets its try once, then the draw again.
+func _check_beside_order(cs: CrashScenes) -> void:
+	cs.hour = func() -> float: return 12.0
+	# The order holds also in a build that ships with a kind switched off (its _SHARE at 0).
+	for share: StringName in [&"parcels_share", &"scooter_stop_share", &"clamp_share", &"dog_share", &"tills_share", &"dig_share"]:
+		cs.set(share, 0.25)
+	var firsts := {}
+	for round_no in 40:
+		var tried := []
+		var kind := cs._kind_without_a_lane("delivery")
+		firsts[kind] = true
+		while not kind.is_empty() and tried.size() < 9:
+			tried.append(kind)
+			kind = cs._kind_without_a_lane(kind)
+		tried.sort()
+		var all := Pavement.KINDS.duplicate()
+		all.sort()
+		if tried != all:
+			problems.append("beside the kerb: tried %s of %s" % [tried, all])
+			return
+	if firsts.size() != Pavement.KINDS.size():
+		problems.append("beside the kerb: the same kinds always come first (%s)" % [firsts.keys()])
+
+
+func _check_parcels(map: Node3D, digest: PackedStringArray) -> void:
+	var made := _road(map)
+	var g: LaneGraph = made[0]
+	var traffic: Traffic = made[1]
+	await process_frame
+	g.e_lanes[0] = 1
+	g.e_class[0] = 3
+	var kerb := g.lane_offset(0, 0) + g.e_lw[0] * 0.5
+	var cs := _scenes(g, traffic, map)
+	cs.walkers.queue_free()
+	var walkers := BandWalkers.new()
+	walkers.from = kerb
+	root.add_child(walkers)
+	cs.walkers = walkers
+	var soft := SoftThings.new()
+	soft.set_physics_process(false)
+	root.add_child(soft)
+	var lamps := WetStreaks.new()
+	var in_sight := [true]
+	var in_shade := [false]
+	cs.pavement.graph = g
+	cs.pavement.map = map
+	cs.pavement.join(walkers, soft, null, traffic, lamps, func(at: Vector3, from: Vector3) -> bool: return bool(in_sight[0]) or (at == from and not in_shade[0]))
+	var player := [Vector3(440.0, 0.0, 1.6), 0.0]
+	cs.vehicle = func() -> Array: return [player[0], player[1], false]
+	cs.setup(7)
+	# --parcels= compares a drive with and without the avalanche: no other kerb kind may fill its place.
+	var bench := _scenes(g, traffic, map)
+	var ctx := GameCtx.new()
+	ctx.traffic = traffic
+	ctx.graph = g
+	ctx.map = map
+	ctx.hour = func() -> float: return 12.0
+	var game := StartupMain.new()
+	ctx.flags = StartupMain.DevFlags.new()
+	ctx.flags.m = game
+	ctx.flags.parse_with(PackedStringArray(["--parcels=1"]))
+	bench.pavement = cs.pavement
+	bench.install(ctx)
+	var shares := bench._small_shares()
+	for kind: String in CrashScenes.Pavement.KINDS:
+		if shares[kind] != (1.0 if kind == "parcels" else 0.0):
+			problems.append("--parcels=1: the share of %s is %.2f" % [kind, shares[kind]])
+	bench.queue_free()
+	game.wet_streaks.free()
+	game.free()
+
+	var at := Vector2(500.0, kerb)
+	var from := Vector2(440.0, 1.6)
+
+	# The rules of the room, one broken at a time.
+	var refuse := func(why: String) -> void:
+		if cs.place(from, Vector2.RIGHT, true, at, "parcels"):
+			problems.append("parcels: placed %s" % why)
+			cs.clear()
+	walkers.footway = false
+	refuse.call("without a pavement")
+	walkers.footway = true
+	walkers.from = kerb - 1.2
+	refuse.call("on the walkers' footway")
+	walkers.from = kerb
+	cs.pavement.standing_near = func(_at: Vector3, _reach: float) -> bool: return true
+	refuse.call("where people stand")
+	cs.pavement.standing_near = Callable()
+	map.set("under_crown", true)
+	refuse.call("under a tree")
+	map.set("under_crown", false)
+	in_sight[0] = false
+	in_shade[0] = true
+	refuse.call("behind a tree's crown")
+	in_sight[0] = true
+	in_shade[0] = false
+	var lamp_root := Node3D.new()
+	var heads := PackedFloat32Array()
+	for x in range(300, 700, 6):  # a dense row: the placing tries other spots along the street
+		heads.append_array([float(x), 7.0, kerb - 0.8, 0.0, 1.0, 1.0, 1.0])
+	lamp_root.set_meta(&"wet_lamps", heads)
+	lamps.add_sector(lamp_root)
+	refuse.call("on a street lamp")
+	lamps._on_root_gone(lamp_root.get_instance_id())
+	lamp_root.free()
+	var wall := StaticBody3D.new()
+	var shape := CollisionShape3D.new()
+	shape.shape = BoxShape3D.new()
+	(shape.shape as BoxShape3D).size = Vector3(200.0, 6.0, 0.4)
+	wall.add_child(shape)
+	root.add_child(wall)
+	wall.global_position = Vector3(500.0, 3.0, kerb + 2.6)
+	await physics_frame
+	await physics_frame
+	refuse.call("with a wall in the walkers' gap")
+	wall.global_position.z = kerb + 5.0
+	await physics_frame
+	await physics_frame
+
+	if not cs.place(from, Vector2.RIGHT, true, at, "parcels"):
+		problems.append("parcels: a free pavement on a one-lane street got no scene")
+	elif traffic.scene_hint.edge >= 0:
+		problems.append("parcels: the traffic was told of a blocked lane")
+	else:
+		var stage := cs.pavement
+		var boxes: Array = soft.boxes.boxes
+		_scene_view(traffic, Vector3(500.0, 0.0, 0.0))
+		player[0] = Vector3(484.0, 0.0, 1.6)
+		if not cs._lead_visible(player[0]):
+			problems.append("parcels: a courier in plain view is not seen")
+		in_sight[0] = false
+		if cs._lead_visible(player[0]):
+			problems.append("parcels: a courier behind the roofs counts as seen")
+		in_sight[0] = true
+		_scene_view(traffic, Vector3(9000.0, 0.0, 0.0))
+		for i in 60 * 10:
+			stage.animate(1.0 / 60.0, player[0], 8.0, false)
+		if stage.beat != Pavement.Beat.WAIT:
+			problems.append("parcels: the stack went over with nobody watching")
+		player[1] = 8.0
+		for i in 60 * 5:
+			stage.animate(1.0 / 60.0, player[0], 8.0, true)
+			soft.step(1.0 / 60.0)
+		if stage.beat != Pavement.Beat.AFTER:
+			problems.append("parcels: the stack never went over in front of the player")
+		var in_gutter := 0
+		for b: LooseBoxes.Box in boxes:
+			var across := b.at.z - kerb
+			var reach := 0.5 * Vector2(b.size.x, maxf(b.size.y, b.size.z)).length()
+			var flat := maxf(absf(b.turn.x.y), maxf(absf(b.turn.y.y), absf(b.turn.z.y)))
+			if b.state != LooseBoxes.State.RESTING or absf(b.at.y - b.half_height()) > 0.02 or flat < 0.999:
+				problems.append("parcels: a box does not lie flat on the ground (%s, tilt %.3f)" % [b.at, flat])
+			if absf(b.at.x - 500.0) > Pavement.ALONG or across + reach > Pavement.STRIP or across - reach < -Pavement.ROADSIDE:
+				problems.append("parcels: a box left the stage (%.1f m along, %.1f m from the kerb)" % [b.at.x - 500.0, across])
+			in_gutter += int(across < 0.0)
+		if in_gutter < 2:
+			problems.append("parcels: %d boxes in the gutter, nothing to drive through" % in_gutter)
+		if stage.lead().z - kerb > Pavement.STRIP:
+			problems.append("parcels: the courier stands in the walkers' gap")
+
+		# The player's car along the kerb at 12 m/s, then a town car, then one box thrown at the wall.
+		var car := Fakes.Car.new()
+		root.add_child(car)
+		car.vel = Vector3(12.0, 0.0, 0.0)
+		for i in 60 * 3:
+			var x := 490.0 + minf(12.0 * i / 60.0, 24.0)
+			car.global_transform = Transform3D(Basis(Vector3.UP, -PI * 0.5), Vector3(x, 0.0, kerb - 1.2))
+			soft.boxes.step(1.0 / 60.0, car if x < 514.0 else null, Vector2(0.9, 2.0))
+		if soft.boxes.hits < 2:
+			problems.append("parcels: the player's car sent %d boxes flying" % soft.boxes.hits)
+		var b0: LooseBoxes.Box = boxes[0]
+		b0.at = Vector3(560.0, b0.half_height(), kerb - 0.9)
+		b0.state = LooseBoxes.State.RESTING
+		var d := traffic.add_car(0, 0, 560.0, 0, Color.WHITE)
+		soft.boxes.step(0.2, null, Vector2.ONE)
+		if b0.state != LooseBoxes.State.FLYING:
+			problems.append("parcels: a town car drove through a box")
+		traffic.remove(d)
+		soft.boxes._kick(b0, Vector2(0.0, 14.0), null)
+		for i in 60 * 4:
+			soft.boxes.step(1.0 / 60.0, null, Vector2.ONE)
+		if b0.at.z > kerb + 4.8:
+			problems.append("parcels: a box flew through the wall")
+		for b: LooseBoxes.Box in boxes:
+			if b.state != LooseBoxes.State.RESTING:
+				problems.append("parcels: a box never came to rest")
+		digest.append("parcels: %d boxes, %d in the gutter, %d sent flying" % [boxes.size(), in_gutter, soft.boxes.hits])
+		car.queue_free()
+		cs.clear()
+		if soft.boxes.active() or not walkers.scenes.is_empty():
+			problems.append("parcels: a cleared scene left boxes or its courier")
+	if Pavement.open("parcels", 2.0) or not Pavement.open("parcels", 11.0):
+		problems.append("parcels: couriers at night, or none by day")
+	for left: bool in [false, true]:
+		g.e_reverse[0] = -1
+		_check_city_guard(cs, g, traffic, walkers, left, digest)
+	_check_beside_order(cs)
+	wall.queue_free()
+	lamps.free()
+	soft.queue_free()
 	cs.queue_free()
 	traffic.queue_free()
 	(made[2] as Node).queue_free()
@@ -1429,11 +1969,32 @@ func _check_van_countdown(cs: CrashScenes, pos: Array, digest: PackedStringArray
 	if not cs.scene.is_empty():
 		var original := cs.placed
 		var leg_id := cs._van_leg
+		# Measured again, the way still passes the van: it stays, on the new route.
+		var before := int(cs.scene["route_revision"])
 		hud.set_minimap_route(PackedVector2Array([start, Vector2(225.0, 5.0), goal]), Color.WHITE, "jobs")
+		_van_steps(cs, guide, hud, pos, 1)
+		if cs.scene.is_empty() or int(cs.scene["route_revision"]) == before or cs._van_stage != CrashScenes.VanStage.PLACED:
+			problems.append("a reroute along the same street took an unseen van away")
+		var guided := cs.guide
+		cs.guide = null
+		if not cs.scene.is_empty() and cs._off_route(cs.scene):
+			problems.append("an unseen scene went while no route was measured")
+		cs.guide = guided
+		if not cs.scene.is_empty():
+			var middle: Vector2 = cs.scene["mid"]
+			cs.scene["route_revision"] = before
+			hud.markers.destination = middle + Vector2(5.0, 0.0)
+			guide._measured_goal = hud.markers.destination
+			if not cs._off_route(cs.scene):
+				problems.append("an unseen scene stayed on the new destination")
+			hud.markers.destination = goal
+			guide._measured_goal = goal
+		hud.set_minimap_route(PackedVector2Array([start, start + Vector2(0.0, 150.0), goal + Vector2(0.0, 150.0), goal]), Color.WHITE, "jobs")
 		_van_steps(cs, guide, hud, pos, 1)
 		if not cs.scene.is_empty() or cs._van_stage != CrashScenes.VanStage.ELIGIBLE:
 			problems.append("a placed offscreen van stayed on an invalidated route (stage %d, saved %d, current %d, seen %s)" %
 					[cs._van_stage, cs.scene.get("route_revision", -1), guide.leg().get("revision", -1), cs.seen()])
+		hud.set_minimap_route(PackedVector2Array([start, Vector2(225.0, 5.0), goal]), Color.WHITE, "jobs")
 		_van_steps(cs, guide, hud, pos, ceili(CrashScenes.UNSEEN_RETRY.y / CrashScenes.TICK) + 2)
 		if cs._van_leg != leg_id or cs.placed != original + 1 or cs._van_stage != CrashScenes.VanStage.PLACED:
 			problems.append("a placed offscreen van did not retry on the same leg")
@@ -1488,3 +2049,9 @@ func _van_steps(cs: CrashScenes, guide: TargetRoute, hud: Fakes.Hud, pos: Array,
 func _expect_van(cs: CrashScenes, detail: String) -> void:
 	if cs.scene.get("kind", "") != "delivery":
 		problems.append("%s, got %s" % [detail, cs.scene.get("kind", "no scene")])
+		return
+	var traffic := cs.traffic as Traffic
+	var van := cs.scene["drivers"][0] as Traffic.Driver
+	traffic._write()
+	if van.kind != Traffic.Kind.VAN or not van.hazard or not van.active 			or traffic._buf[Traffic.Kind.VAN][van.slot * 16 + 15] != van.shape + 8:
+		problems.append(detail + ": the live delivery van lost its hazard mode")

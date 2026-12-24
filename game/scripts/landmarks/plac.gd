@@ -3593,6 +3593,7 @@ static func install_dig_cut(map: Node) -> void:
 	map._sunk.append(sunk)
 	var box: Rect2 = sunk["box"]
 	map._sunk_box = box if not map._sunk_box.has_area() else map._sunk_box.merge(box)
+	map._index_sunk()
 
 
 func _build_bruhl_dig(site: Dictionary) -> void:

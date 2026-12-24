@@ -1,1300 +1,10 @@
 extends "res://scripts/landmarks/shared.gd"
 ## TD-10, the landmarks split (2026-11-15): one part of landmarks.gd, the streets of Śródmieście:
-## MDM and Plac Zbawiciela's colonnades, Nowy Świat and Bracka, Foksal, Świętokrzyska,
+## Nowy Świat and Bracka, Foksal, Świętokrzyska,
 ## Marszałkowska, Nowogrodzka, Próżna and Plac Grzybowski, the modernism collection, the hotels and
 const MDM_SOUTH := Vector2(-413.9, 1565.2)
-const MDM_A := Vector2(0.349, 0.937)
-const MDM_STONE := Color("#e6dfcc")
-const MDM_ROOF := Color("#7f7b74")
-const MDM_SLATE := Color("#63646a")
-const MDM_SILVER_ROOF := Color("#969797")
-const MDM_RED_ROOF := Color("#7d3b36")
-const MDM_COPPER := Color("#5f8f7d")
-const MDM_BLOCKS := {
-	Vector2(-617.9, 1175.1): ["north_approach", 29.6, MDM_SLATE],
-	Vector2(-515.9, 1169.6): ["northeast_gate", 29.9, MDM_SLATE],
-	Vector2(-601.8, 1182.7): ["northwest_gate", 30.2, MDM_SLATE],
-	Vector2(-631.1, 1210.1): ["piękna_wing", 24.2, MDM_ROOF],
-	Vector2(-467.3, 1295.8): ["east_square", 30.4, MDM_RED_ROOF],
-	Vector2(-711.5, 1285.1): ["koszykowa_wing", 24.6, MDM_ROOF],
-	Vector2(-598.6, 1337.6): ["west_square", 29.5, MDM_SLATE],
-	Vector2(-438.6, 1315.5): ["east_return", 28.2, MDM_SILVER_ROOF],
-	Vector2(-457.5, 1381.1): ["southeast_gate", 26.7, MDM_SLATE],
-	Vector2(-587.8, 1379.4): ["west_return", 25.7, MDM_SLATE],
-	Vector2(-498.5, 1396.5): ["hotel", 27.9, MDM_SLATE],
-	Vector2(-582.9, 1402.9): ["west_elbow", 26.3, MDM_ROOF],
-	Vector2(-431.6, 1473.6): ["east_marszalkowska", 27.2, MDM_SLATE],
-	Vector2(-499.7, 1429.6): ["west_marszalkowska", 27.7, MDM_SLATE],
-	Vector2(-510.7, 1400.0): ["west_gallery", 12.5, MDM_ROOF],
-	Vector2(-542.8, 1426.8): ["warynskiego", 28.4, MDM_ROOF],
-	Vector2(-549.3, 1516.3): ["warynskiego_return", 22.6, MDM_ROOF],
-	Vector2(-542.2, 1534.0): ["nowowiejska", 22.5, MDM_ROOF],
-	Vector2(-517.8, 1568.4): ["zbawiciela_west", 23.7, MDM_ROOF],
-	Vector2(-367.0, 1574.0): ["zbawiciela_east", 25.4, MDM_ROOF],
-}
-## Piękna 28/34 meets the NE gateway. This range is visible in the 3D survey but is
-## absent from both map inputs. Its street line continues from the mapped pavilion.
-const MDM_PIEKNA_NORTH := [
-	Vector2(-513.4, 1168.7), Vector2(-437.8, 1140.7), Vector2(-442.0, 1128.7),
-	Vector2(-469.6, 1138.8), Vector2(-470.6, 1137.6), Vector2(-483.0, 1142.2),
-	Vector2(-482.6, 1144.0), Vector2(-517.7, 1156.5),
-]
-## LoD2 replaces complete runs by bounding-box centre. The L-shaped runs, courtyard roofs
-## and overlapping OSM rings have some centres just off their street footprints.
-const MDM_RUN_CENTRES := [
-	Vector2(-464.2, 1250.5), Vector2(-608.7, 1289.1), Vector2(-612.6, 1288.6),
-	Vector2(-610.6, 1404.3), Vector2(-520.9, 1404.2), Vector2(-518.5, 1414.3),
-	Vector2(-541.2, 1400.3), Vector2(-424.8, 1429.1), Vector2(-502.6, 1585.8),
-]
-
-
-func _find_mdm() -> void:
-	var zone: Array = []
-	var blocks: Dictionary = {}
-	for bld: Dictionary in data["buildings"]:
-		var p: Array = bld["p"]
-		if p.size() < 6:
-			continue
-		var at := Vector2(p[0], p[1])
-		if at != Vector2(-499.2, 1190.0) and at != Vector2(-502.2, 1193.9) and not MDM_BLOCKS.has(at):
-			continue
-		var ring := _pts(p)
-		zone.append(ring)
-		var centre := _centre(ring)
-		if not Geometry2D.is_point_in_polygon(centre, ring):
-			zone.append(_mdm_centre_box(centre, 0.7))
-		# A low part shares the NE block's first node; it is covered by the replacement too.
-		if MDM_BLOCKS.has(at) and float(bld["h"]) >= 10.0:
-			blocks[at] = _simplify(ring, 0.55)
-	if blocks.is_empty():
-		return
-	if blocks.has(Vector2(-515.9, 1169.6)):
-		zone.append(PackedVector2Array(MDM_PIEKNA_NORTH))
-	for at: Vector2 in MDM_RUN_CENTRES:
-		zone.append(_mdm_centre_box(at, 1.1))
-	for at: Vector2 in MDM_CANDELABRAS:
-		zone.append(_mdm_centre_box(at, 3.3))
-	_add_site("mdm", zone)
-	sites[-1]["blocks"] = blocks
-	if blocks.has(Vector2(-601.8, 1182.7)):
-		sites[-1]["replaces_photo_front"] = "b271"  # Marszałkowska 53, the NW gateway
-
-
-func _mdm_centre_box(at: Vector2, half: float) -> PackedVector2Array:
-	return PackedVector2Array([
-		at + Vector2(-half, -half), at + Vector2(half, -half),
-		at + Vector2(half, half), at + Vector2(-half, half),
-	])
-
-
-const MDM_TRIM := Color("#ece4d0")
-const MDM_PIER := Color("#d3c39a")
-const MDM_SAND := Color("#cdb98d")
-const MDM_FRAME := Color("#554c42")
-const MDM_GLASS := Color("#7894aa")
-const MDM_WARM_GLASS := Color("#a98d72")
-const MDM_SPANDREL := Color("#c5b49a")
-const MDM_RAIL := Color("#323637")
-const MDM_ARCADE_LIGHT := Color("#ffe2b7")
-const MDM_SOFFIT_GLOW := Color("#c39b6c")
-const MDM_SHOP_SHARE := 0.90
-## Existing stone material, with the MDM courtyard grid selected by the UV2.x fraction.
-const MDM_COURT_GRID := M_STONE + 0.125
-const MDM_COURT_BAY := 3.2
-
-enum MdmBase { STOREFRONT, ARCHES, PORTICO, LOBBY }
-enum MdmWindows { STONE_BAYS, PAIRED, CASEMENTS, PILASTER_PAIRED }
-
-## Edges of each simplified ring, in kit_front_out order. Each face gives the upper-storey
-## bay rhythm, tall rows, shop openings, and the base and window treatments.
-const MDM_STREETS := {
-	"north_approach": {
-		2: [[1.2, 1, 1, 1, 1, 1, 1, 1.2], 6, 4, MdmBase.STOREFRONT, MdmWindows.STONE_BAYS],  # Marszałkowska north section
-		3: [[1.25, 1, 1, 1.14, 1, 1, 1.14, 1, 1, 1.14, 1, 1, 1.14, 1, 1, 1.14, 1, 1, -0.5, 1.25], 6, 12, MdmBase.STOREFRONT, MdmWindows.STONE_BAYS],  # Marszałkowska long section
-		5: [[1.2, 1, 1, 1.2], 6, 2, MdmBase.STOREFRONT, MdmWindows.STONE_BAYS],  # Marszałkowska by Piękna
-	},
-	"northwest_gate": {
-		0: [[1.0, 1.35, 1.35, 1.0], 6, 3, MdmBase.STOREFRONT, MdmWindows.PILASTER_PAIRED],  # Marszałkowska entrance side
-		3: [[0.75, 1.35, 1.35, 1.35, 0.75], 6, 3, MdmBase.ARCHES, MdmWindows.PILASTER_PAIRED],  # northwest gateway square front
-		7: [[1, 1, -0.45, 1, 1.23, 1.23, 1, -0.5, 1, 1], 6, 4, MdmBase.STOREFRONT, MdmWindows.STONE_BAYS],  # Piękna north-facing elevation
-	},
-	"northeast_gate": {
-		2: [[0.75, 1.35, 1.35, 1.35, 0.75], 6, 3, MdmBase.ARCHES, MdmWindows.PILASTER_PAIRED],  # northeast gateway square front
-		6: [[0.85, 1.25, 1.25, 0.85], 6, 3, MdmBase.STOREFRONT, MdmWindows.STONE_BAYS],  # Marszałkowska west face
-	},
-	"piekna_north": {
-		0: [[1.2, 1, 1, 1, 1.2, 1, 1, 1.2, 1, 1, 1.2, 1, 1, 1.2, 1, 1, 1.2, 1, 1, 1.2, 1, 1.2], 6, 10, MdmBase.STOREFRONT, MdmWindows.STONE_BAYS],  # Piękna 28/34
-		1: [[1, 1.1, 1], 6, 0, MdmBase.STOREFRONT, MdmWindows.STONE_BAYS],  # Piękna 28/34 east end
-	},
-	"piękna_wing": {
-		1: [[1.2, 1, 1, 1.18, 1, 1, 1.18, 1, 1, 1.18, 1, 1, 1.18, 1, 1, 1.18, 1, 1, 1.18, 1, 1.2], 5, 9, MdmBase.STOREFRONT, MdmWindows.STONE_BAYS],  # Koszykowa north frontage
-		2: [[1.25, 1, 1, 1.25], 5, 2, MdmBase.STOREFRONT, MdmWindows.STONE_BAYS],  # Piękna–Koszykowa west end
-		3: [[1.25, 1, 1, 1, 1.2, 1, 1, 1.2, 1, 1, 1.2, 1, 1, 1.2, 1, 1, 1.2, 1, 1, 1.2, 1, 1.25], 5, 8, MdmBase.STOREFRONT, MdmWindows.STONE_BAYS],  # Piękna south frontage
-	},
-	"koszykowa_wing": {
-		0: [[1, 1.2, 1.2, 1], 5, 1, MdmBase.STOREFRONT, MdmWindows.STONE_BAYS],  # Koszykowa 53 end return
-		1: [[1.2, 1, 1, 1, 1.2], 5, 2, MdmBase.STOREFRONT, MdmWindows.STONE_BAYS],  # Koszykowa 53 west section
-		3: [[1.2, 1, 1, 1, 1.15, 1, 1, 1.15, 1, 1, 1.15, 1, 1, 1.15, 1, 1.2], 5, 6, MdmBase.STOREFRONT, MdmWindows.STONE_BAYS],  # Koszykowa 53 main frontage
-		4: [[1, 1.1, 1], 5, 0, MdmBase.STOREFRONT, MdmWindows.STONE_BAYS],  # Koszykowa 53 short return
-	},
-	"east_square": {
-		2: [[1.1, 1, 1, 0.95, 1, 1.08, 1, 1.03, 1, 1.03, 1, 1.08, 1, 1, 1.1], 5, 14, MdmBase.PORTICO, MdmWindows.PAIRED],  # Plac Konstytucji east long face (recessed arcade per J4NNP Street View)
-		4: [[1.15, 1.3, 1.15], 5, 2, MdmBase.STOREFRONT, MdmWindows.CASEMENTS],  # east long block north pavilion front
-		0: [[1.1, 1.3], 5, 1, MdmBase.STOREFRONT, MdmWindows.CASEMENTS],  # east long block south pavilion front
-		5: [[1, 1.2, 1.15, 1.2, 1], 5, 2, MdmBase.STOREFRONT, MdmWindows.STONE_BAYS],  # east long block Piękna return
-		11: [[1, 1.15, 1.15, 1.15, 1], 5, 2, MdmBase.STOREFRONT, MdmWindows.STONE_BAYS],  # east long block south return
-	},
-	"west_square": {
-		8: [[1.02, 1, 1, 1.1, 1, 1, 1.05], 5, 6, MdmBase.PORTICO, MdmWindows.PAIRED],  # Plac Konstytucji west long face, north run
-		9: [[1.05, 1, 1, 1.1, 1, 1.03, 1, 1, 1.05], 5, 9, MdmBase.PORTICO, MdmWindows.PAIRED],  # Plac Konstytucji west long face, south portico
-		6: [[1.1, 1.3, 1.1], 5, 2, MdmBase.STOREFRONT, MdmWindows.CASEMENTS],  # west long block north pavilion front
-		11: [[1.15, 1.25, 1.15], 5, 2, MdmBase.STOREFRONT, MdmWindows.CASEMENTS],  # west long block south pavilion front
-		5: [[1, 1.13, 1.2, 1.13, 1], 5, 2, MdmBase.STOREFRONT, MdmWindows.STONE_BAYS],  # west long block Koszykowa return
-		12: [[1, 1.15, 1.2, 1.15, 1], 5, 2, MdmBase.STOREFRONT, MdmWindows.STONE_BAYS],  # west long block Śniadeckich return
-	},
-	"east_return": {
-		0: [[1.15, 1, 1, 1.1, 1, 1.15], 5, 4, MdmBase.STOREFRONT, MdmWindows.STONE_BAYS],  # east return north of Koszykowa
-		21: [[1.2, 1, 1, 1, 1.08, 1, 1, 1.2], 5, 5, MdmBase.STOREFRONT, MdmWindows.STONE_BAYS],  # east return south of Koszykowa
-		8: [[1.1, 1, 1.1], 5, 1, MdmBase.STOREFRONT, MdmWindows.STONE_BAYS],  # east return along Koszykowa
-	},
-	"west_return": {
-		0: [[1.2, 1, 1, 1.15, 1, 1.2], 5, 3, MdmBase.STOREFRONT, MdmWindows.STONE_BAYS],  # west return Waryńskiego end
-		13: [[1.25, 1, 1, 1.05, 1, 1, 1.25], 5, 4, MdmBase.STOREFRONT, MdmWindows.STONE_BAYS],  # west return square frontage
-		9: [[1, 1.25, 1.25, 1], 5, 1, MdmBase.STOREFRONT, MdmWindows.STONE_BAYS],  # west return short Śniadeckich face
-	},
-	"west_elbow": {
-		1: [[1.2, 1, 1, 1, 1.2], 5, 2, MdmBase.STOREFRONT, MdmWindows.STONE_BAYS],  # west elbow Waryńskiego street return
-		5: [[1, 1.17, 1, 1.17, 1], 5, 2, MdmBase.STOREFRONT, MdmWindows.STONE_BAYS],  # west elbow diagonal on Śniadeckich
-		6: [[1.2, 1, 1, 1, 1.05, 1, 1, 1.2], 5, 3, MdmBase.STOREFRONT, MdmWindows.STONE_BAYS],  # west elbow toward square
-	},
-	"hotel": {
-		9: [[1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0], 5, 7, MdmBase.LOBBY, MdmWindows.PILASTER_PAIRED],  # Hotel MDM square front (7 paired bays between 8 pilasters)
-		10: [[1.0, 1.0, 1.0], 5, 3, MdmBase.STOREFRONT, MdmWindows.PILASTER_PAIRED],  # Hotel MDM Marszałkowska return
-		6: [[1.1, 1.25], 5, 1, MdmBase.STOREFRONT, MdmWindows.STONE_BAYS],  # Hotel MDM Waryńskiego corner
-		4: [[1, 1], 5, 1, MdmBase.STOREFRONT, MdmWindows.STONE_BAYS],  # Hotel MDM Waryńskiego seam
-		3: [[1.18, 1, 1, 1.18], 5, 2, MdmBase.STOREFRONT, MdmWindows.STONE_BAYS],  # Hotel MDM Waryńskiego return
-	},
-	"southeast_gate": {
-		2: [[1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0], 5, 7, MdmBase.STOREFRONT, MdmWindows.PILASTER_PAIRED],  # SE gate square front (7 paired bays between pilasters)
-		1: [[1.0, 1.0, 1.0], 5, 3, MdmBase.STOREFRONT, MdmWindows.PILASTER_PAIRED],  # SE gate Marszałkowska return
-		3: [[1, 1.25, 1.25, 1], 5, 2, MdmBase.STOREFRONT, MdmWindows.STONE_BAYS],  # SE gate east end
-	},
-	"west_marszalkowska": {
-		2: [[1.12, 1, 1, 1, 1.05, 1, 1, 1, 1, 1, 1.08, 1, 1, 1.12], 4, 14, MdmBase.PORTICO, MdmWindows.PAIRED],  # Marszałkowska west colonnade
-		5: [[1.12, 1.38, 1.12], 5, 2, MdmBase.STOREFRONT, MdmWindows.CASEMENTS],  # Marszałkowska west south pavilion
-		6: [[1.15, 1.35, 1.35, 1.15], 5, 1, MdmBase.STOREFRONT, MdmWindows.STONE_BAYS],  # Marszałkowska west end toward Zbawiciela
-	},
-	"east_marszalkowska": {
-		5: [[1.12, 1, 1, 1, 1.05, 1, 1, 1, 1, 1, 1.07, 1, 1, 1.12], 4, 14, MdmBase.PORTICO, MdmWindows.PAIRED],  # Marszałkowska east colonnade
-		0: [[1.12, 1.36, 1.12], 5, 2, MdmBase.STOREFRONT, MdmWindows.CASEMENTS],  # Marszałkowska east south pavilion
-		8: [[1.15, 1.35, 1.35, 1.15], 5, 1, MdmBase.STOREFRONT, MdmWindows.STONE_BAYS],  # Marszałkowska east end toward Zbawiciela
-	},
-	"warynskiego": {
-		5: [[1.25, 1, 1, 1, 1.15, 1, 1, 1, 1.22, 1, 1, 1, 1.18, 1, 1, 1, 1.25], 6, 8, MdmBase.STOREFRONT, MdmWindows.STONE_BAYS],  # Waryńskiego west face
-		7: [[1, 1.2], 6, 1, MdmBase.STOREFRONT, MdmWindows.STONE_BAYS],  # Waryńskiego street end
-	},
-	"warynskiego_return": {
-		5: [[1.18, 1, 1, 1, 1, 1.18], 5, 2, MdmBase.STOREFRONT, MdmWindows.STONE_BAYS],  # Waryńskiego return
-		7: [[1, 1.2], 5, 0, MdmBase.STOREFRONT, MdmWindows.STONE_BAYS],  # Waryńskiego small return
-		4: [[1, 1.2, 1], 5, 1, MdmBase.STOREFRONT, MdmWindows.STONE_BAYS],  # Nowowiejska at Waryńskiego
-	},
-	"nowowiejska": {
-		10: [[1.15, 1, 1, 1.15, 1.15, 1, 1, 1.15], 5, 3, MdmBase.STOREFRONT, MdmWindows.STONE_BAYS],  # Nowowiejska north frontage
-	},
-	"zbawiciela_west": {
-		0: [[1.22, 1, 1, 1, 1.22, 1, 1, 1, 1.15, 1, 1.18], 4, 6, MdmBase.STOREFRONT, MdmWindows.STONE_BAYS],  # Nowowiejska south
-		1: [[1.18, 1, 1.18], 4, 2, MdmBase.ARCHES, MdmWindows.STONE_BAYS],  # Eastern end behind the terrace
-		9: [[1.15, 1, 1.15], 5, 1, MdmBase.STOREFRONT, MdmWindows.STONE_BAYS],  # Nowowiejska west end
-	},
-	"zbawiciela_east": {
-		0: [[1.2, 1, 1, 1, 1.2], 4, 3, MdmBase.ARCHES, MdmWindows.STONE_BAYS],  # Wyzwolenia return
-		7: [[1.2, 1, 1, 1, 1.2], 4, 4, MdmBase.STOREFRONT, MdmWindows.STONE_BAYS],  # Marszałkowska by the church
-		11: [[1, 1.1, 1], 4, 0, MdmBase.STOREFRONT, MdmWindows.STONE_BAYS],  # Roundabout middle, recess lit by the terrace
-		12: [[1, 1.12, 1], 4, 0, MdmBase.STOREFRONT, MdmWindows.STONE_BAYS],  # Roundabout north
-		13: [[1, 1.18], 4, 0, MdmBase.STOREFRONT, MdmWindows.STONE_BAYS],  # Short part of the sweep
-	},
-}
-
-## Actual balcony positions as (bay, tall row), numbered from zero in the street view.
-## Both long square fronts (J4NNP_h135, ZTXz_h270/h315) carry stone-balustrade balconies on row 2
-## (third upper storey above the mezzanine) at regular 3-bay intervals.
-const MDM_BALCONIES := {
-	"east_square": {2: [Vector2i(1, 2), Vector2i(4, 2), Vector2i(7, 2), Vector2i(10, 2), Vector2i(13, 2)]},
-	"west_square": {8: [Vector2i(1, 2), Vector2i(4, 2)],
-		9: [Vector2i(1, 2), Vector2i(4, 2), Vector2i(7, 2)]},
-	"west_marszalkowska": {5: [Vector2i(0, 1), Vector2i(1, 1), Vector2i(1, 2), Vector2i(2, 1)]},
-	"east_marszalkowska": {0: [Vector2i(0, 1), Vector2i(1, 1), Vector2i(1, 2), Vector2i(2, 1)]},
-}
 const MDM_RED := Color(1.0, 0.16, 0.12)
-## Neon colours measured on F's night photo (2026-12-18, median of the saturated pixels per sign;
-## the cores are blown to white, so these are the halo colours).
-const MDM_ORANGE := Color("#ed5a11")  # roof MDM
-const MDM_HOTEL_VERT := Color("#c06137")  # vertical HOTEL on the corner block
-const MDM_DOOR_GOLD := Color("#dfa861")  # HOTEL MDM over the door
-const MDM_PUB_PINK := Color("#db785a")  # the pub's own sign
-const MDM_SILVER := Color(0.88, 0.92, 0.97)
 const MDM_PAVILION_GOLD := Color(1.0, 0.90, 0.62)
-const MDM_ARCADE_DEPTH := 2.9
-const MDM_BAND := 9.5
-## Word, anchor, outward direction, height above ground, width and colour.
-## Roof MDM (F's real night photo: warm orange; ZTXz_h135/h180: on the east front parapet of Hotel MDM),
-## HOTEL MDM over the east-end entrance bay, BYDŁO on the west roof edge, XIAOMY on SE gate, and
-## U SZWAGRA on the SW corner pavilion fascia.
-const MDM_SIGNS := [
-	["MDM", Vector2(-506.4, 1382.2), -MDM_A, 28.8, 8.5, MDM_ORANGE],
-	["BYDŁO", Vector2(-526.0, 1390.2), -MDM_A, 30.2, 11.5, MDM_SILVER],
-	["XIAOMY", Vector2(-447.0, 1366.0), -MDM_A, 28.9, 11.0, MDM_ORANGE],
-	["HOTEL MDM", Vector2(-501.7, 1380.4), -MDM_A, 5.65, 5.0, MDM_DOOR_GOLD],
-	["U SZWAGRA", Vector2(-541.1, 1391.9), -MDM_A, 3.06, 4.2, MDM_PUB_PINK],
-]
-## Vertical HOTEL neon mounted tightly on Hotel MDM's NE (Marszałkowska / square) corner (ZTXz_h090/h135/h180).
-const MDM_HOTEL_VERT_AT := Vector2(-496.6, 1378.8)
-
-
-func _build_mdm(site: Dictionary) -> void:
-	var blocks: Dictionary = site["blocks"]
-	for at: Vector2 in MDM_BLOCKS:
-		if not blocks.has(at):
-			continue
-		var row: Array = MDM_BLOCKS[at]
-		var ring: PackedVector2Array = blocks[at]
-		_mdm_block(row[0], ring, float(row[1]), row[2])
-	if blocks.has(Vector2(-515.9, 1169.6)):
-		_mdm_block("piekna_north", PackedVector2Array(MDM_PIEKNA_NORTH), 29.4, MDM_SLATE)
-	for s: Array in MDM_SIGNS:
-		var at: Vector2 = s[1]
-		var d: Vector2 = s[2]
-		var k: float = float(s[4]) / Neon.length_of(s[0])
-		signs.append([s[0], Vector3(at.x, map.terrain_height(at.x, at.y) + float(s[3]), at.y), Vector3(d.x, 0.0, d.y), k, s[5]])
-	# Vertical stacked HOTEL letters on Hotel MDM's NE corner, facing Plac Konstytucji.
-	var vert_g: float = map.terrain_height(MDM_HOTEL_VERT_AT.x, MDM_HOTEL_VERT_AT.y)
-	var vert_out := Vector3(-MDM_A.x, 0.0, -MDM_A.y)
-	var hotel_word := "HOTEL"
-	for n in hotel_word.length():
-		var ch := hotel_word[n]
-		var kv := 1.65 / Neon.length_of(ch)
-		signs.append([ch, Vector3(MDM_HOTEL_VERT_AT.x, vert_g + 23.6 - float(n) * 2.1, MDM_HOTEL_VERT_AT.y), vert_out, kv, MDM_HOTEL_VERT])
-
-
-func _mdm_block(block: String, ring: PackedVector2Array, h: float, roof: Color) -> void:
-	_g = _ground_under(ring)
-	var g := _g
-	var arcades: Array[int] = []
-	var ground := ring
-	var depth := 1.8 if block in ["west_square", "east_square"] else MDM_ARCADE_DEPTH
-	if block in ["east_marszalkowska", "west_marszalkowska", "west_square", "east_square"]:
-		var facing_east := Vector2(MDM_A.y, -MDM_A.x)
-		var front := -facing_east if block in ["east_marszalkowska", "east_square"] else facing_east
-		for i in ring.size():
-			var a := ring[i]
-			var b := ring[(i + 1) % ring.size()]
-			if _out(ring, a, b).dot(front) > 0.92 and a.distance_to(b) > 25.0:
-				arcades.append(i)
-		if not arcades.is_empty():
-			ground = ring.duplicate()
-			var shifted := {}
-			for idx in arcades:
-				var next := (idx + 1) % ring.size()
-				var inward := -_out(ring, ring[idx], ring[next]) * depth
-				if not shifted.has(idx):
-					ground[idx] += inward
-					shifted[idx] = true
-				if not shifted.has(next):
-					ground[next] += inward
-					shifted[next] = true
-			_mode = M_LAMP
-			for idx in arcades:
-				var next := (idx + 1) % ring.size()
-				_soffit(PackedVector2Array([ring[idx], ring[next], ground[next], ground[idx]]), g + 5.8, MDM_SOFFIT_GLOW)
-	_mode = M_STONE
-	var streets: Dictionary = MDM_STREETS.get(block, {})
-	var wall := MDM_PIER if block == "west_gallery" else MDM_STONE
-	if not arcades.is_empty():
-		_mdm_shell(ground, g - 0.8, g + 5.8, streets, MDM_SAND)
-	_mdm_shell(ring, g + (5.8 if not arcades.is_empty() else -0.8), g + h, streets, wall)
-	_cap(ring, g + h, roof)
-	_collide(ground)
-	_mdm_roofs(block, ring, h, roof)
-	_g = g
-	_mdm_elevations(block, ring, streets, h, arcades, depth)
-
-
-## Emit the original walls with a centred window grid UV on the courtyard runs.
-func _mdm_shell(ring: PackedVector2Array, bottom: float, top: float, streets: Dictionary, street_wall: Color) -> void:
-	var run := 0.0
-	for i in ring.size():
-		var a := ring[i]
-		var b := ring[(i + 1) % ring.size()]
-		var width := a.distance_to(b)
-		var street: bool = streets.has(i)
-		var uv_origin := run
-		_mode = M_STONE
-		if not street and width >= 2.4:
-			var bays := maxi(1, roundi(width / MDM_COURT_BAY))
-			# An even bay index at each end keeps the two-window flat grouping local to the wall.
-			var first_bay := 2 * (1 + posmod(hash(a), 251))
-			uv_origin = first_bay * MDM_COURT_BAY + (bays * MDM_COURT_BAY - width) * 0.5
-			_mode = MDM_COURT_GRID
-		_wall(a, b, bottom, top, _out(ring, a, b), street_wall if street else MDM_STONE, uv_origin)
-		run += width
-	_mode = M_STONE
-
-
-## The upper rings are clipped to their own footprints. The narrow pavilions and the raised
-## end bays cap the block's own walls; the central decks and the open courts stay visible.
-func _mdm_roofs(block: String, ring: PackedVector2Array, h: float, roof: Color) -> void:
-	var top := _g + h
-	var raised := roof.lightened(0.06)
-	match block:
-		"east_square":
-			_mdm_roof_step(ring, Vector2(-494.2, 1194.2), Vector2(7.5, 12.0), top, 1.65, raised)
-			_mdm_roof_step(ring, Vector2(-459.9, 1287.2), Vector2(7.5, 12.0), top, 2.0, raised)
-			_mdm_attached_mass([Vector2(-487.8, 1203.4), Vector2(-481.0, 1200.8),
-				Vector2(-451.6, 1282.4), Vector2(-458.4, 1285.0)], 11.8, MDM_ROOF)
-		"west_square":
-			_mdm_roof_step(ring, Vector2(-623.4, 1241.8), Vector2(7.7, 13.0), top, 1.65, raised)
-			_mdm_roof_step(ring, Vector2(-586.7, 1334.0), Vector2(7.6, 13.0), top, 1.9, raised)
-			_mdm_attached_mass([Vector2(-629.4, 1251.2), Vector2(-623.1, 1248.8),
-				Vector2(-595.3, 1325.2), Vector2(-603.5, 1328.3)], 11.5, MDM_ROOF)
-		"northeast_gate", "northwest_gate":
-			_mdm_setback(ring, top, 1.7, 2.1, raised)
-			var c := _centre(ring) - MDM_A * 4.2
-			_mdm_roof_step(ring, c, Vector2(2.0, 12.0), top + 1.55, 0.7, MDM_COPPER, 1.8)
-		"north_approach", "piękna_wing", "koszykowa_wing", "piekna_north":
-			_mdm_setback(ring, top, 1.35, 0.85, raised)
-		"east_return":
-			_mdm_roof_step(ring, Vector2(-432.7, 1314.3), Vector2(7.5, 13.0), top, 1.2, raised)
-		"hotel":
-			_mdm_setback(ring, top, 1.05, 1.25, MDM_SLATE.darkened(0.16))
-			_mdm_roof_step(ring, Vector2(-502.8, 1389.6), Vector2(9.7, 6.5), top + 1.25, 1.15, MDM_COPPER)
-			_mdm_roof_step(ring, Vector2(-536.1, 1401.0), Vector2(6.2, 7.6), top + 1.25, 0.85, raised)
-			_mdm_hotel_court()
-		"southeast_gate":
-			_mdm_setback(ring, top, 1.25, 1.2, raised)
-			_mdm_roof_step(ring, Vector2(-459.1, 1373.1), Vector2(7.0, 5.5), top + 1.2, 0.7, raised)
-		"east_marszalkowska":
-			_mdm_roof_step(ring, Vector2(-449.0, 1389.5), Vector2(7.0, 7.1), top, 1.4, raised)
-			_mdm_roof_step(ring, Vector2(-423.2, 1461.8), Vector2(7.0, 9.0), top, 1.1, raised)
-			_mdm_attached_mass([Vector2(-439.8, 1393.2), Vector2(-437.0, 1392.2),
-				Vector2(-409.8, 1465.0), Vector2(-412.6, 1466.0)], 8.9, MDM_ROOF)
-		"west_marszalkowska":
-			_mdm_roof_step(ring, Vector2(-502.0, 1408.9), Vector2(8.0, 8.0), top, 1.35, raised)
-			_mdm_roof_step(ring, Vector2(-470.6, 1479.9), Vector2(8.0, 10.0), top, 1.6, raised)
-		"west_return":
-			_mdm_roof_step(ring, Vector2(-602.2, 1352.0), Vector2(9.0, 10.0), top, 2.3, raised)
-		"west_elbow", "warynskiego", "nowowiejska", "zbawiciela_west", "zbawiciela_east":
-			_mdm_setback(ring, top, 1.1, 1.35, raised)
-
-
-func _mdm_roof_step(ring: PackedVector2Array, at: Vector2, half: Vector2, bottom: float,
-		height: float, roof: Color, inset := 0.45) -> void:
-	_o = at
-	_a = MDM_A
-	_b = Vector2(-MDM_A.y, MDM_A.x)
-	var clip := _rect(0.0, 0.0, half.x, half.y)
-	var inside := _largest(Geometry2D.offset_polygon(ring, -inset, Geometry2D.JOIN_MITER))
-	for piece: PackedVector2Array in Geometry2D.intersect_polygons(inside, clip):
-		if absf(_area(piece)) > 3.0:
-			_prism(piece, bottom, bottom + height, MDM_TRIM, roof, M_STONE)
-			if height >= 1.55:
-				_mdm_attic_level(piece, bottom, height)
-
-
-func _mdm_setback(ring: PackedVector2Array, bottom: float, inset: float, height: float, roof: Color) -> void:
-	for piece: PackedVector2Array in Geometry2D.offset_polygon(ring, -inset, Geometry2D.JOIN_MITER):
-		if absf(_area(piece)) > 8.0:
-			_prism(piece, bottom, bottom + height, MDM_TRIM, roof, M_STONE)
-
-
-func _mdm_attached_mass(points: Array[Vector2], height: float, roof: Color) -> void:
-	var ring := PackedVector2Array(points)
-	_mdm_shell(ring, _g - 0.65, _g + height, {}, MDM_STONE)
-	_cap(ring, _g + height, roof)
-	_collide(ring)
-
-
-func _mdm_hotel_court() -> void:
-	_o = Vector2(-518.7, 1414.2)
-	_a = MDM_A
-	_b = Vector2(-MDM_A.y, MDM_A.x)
-	var body := _rect(0.0, 0.0, 9.5, 8.5)
-	_mdm_shell(body, _g - 0.75, _g + 11.8, {}, MDM_STONE)
-	_frustum(body, _g + 11.8, _rect(0.0, 0.0, 3.6, 0.6), _g + 14.1, MDM_SILVER_ROOF, MDM_SILVER_ROOF)
-	_collide(body)
-
-
-## Dress the surveyed street elevations with the measured bays and shopfronts.
-func _mdm_elevations(block: String, ring: PackedVector2Array, streets: Dictionary, h: float, arcades: Array[int], depth: float) -> void:
-	var profile := "hotel_grid" if block == "hotel" else "flats_warm"
-	for i in ring.size():
-		if not streets.has(i):
-			continue
-		var p0 := ring[i]
-		var p1 := ring[(i + 1) % ring.size()]
-		if p0.distance_to(p1) < 5.0:
-			continue
-		kit_front_out(p0, p1, _out(ring, p0, p1))
-		kit_night(profile, h)
-		kit_flat(5.4)  # Profile: flats_warm for housing, hotel_grid for the hotel.
-		# The west colonnade returns into this inner end. The exposed Nowowiejska fronts belong here.
-		var colonnade_back := block == "zbawiciela_west" and i == 1
-		var stone_balc := block in ["east_square", "west_square"]
-		_mdm_street(streets[i], h, depth if arcades.has(i) else 0.0,
-			MDM_BALCONIES.get(block, {}).get(i, []), colonnade_back, stone_balc)
-		for shop: Array in Neon.MDM_SHOPS.get(block, []):
-			if int(shop[0]) != i:
-				continue
-			var at := _w(_front_w * float(shop[1]), 0.12)
-			var word: String = shop[4]
-			signs.append([word, Vector3(at.x, _g + float(shop[3]), at.y), Vector3(_b.x, 0.0, _b.y),
-				float(shop[2]) / Neon.length_of(word), shop[6]])
-		kit_face(0.0)
-
-
-func _mdm_street(plan: Array, h: float, depth: float, balconies: Array, colonnade_back: bool, stone_balc := false) -> void:
-	var w := _front_w
-	var rhythm: Array = plan[0]
-	var rows := int(plan[1])
-	var shops := int(plan[2])
-	var base := int(plan[3])
-	var look := int(plan[4])
-	var wing := base == MdmBase.PORTICO and depth > 2.0
-	var course := 6.2 if wing else MDM_BAND
-	var ground := _g
-	var roof := ground + h
-	var start := ground + (7.8 if wing else 10.4)
-	var pane_h := minf(1.88, (roof - start - 3.0) / (rows * 1.55))
-	var floor := (roof - start - 3.3) / rows
-	var attic_y := roof - 2.05
-	var cols := kit_rhythm(0.70, w - 0.70, rhythm)
-	var total := 0.0
-	for n in rhythm:
-		total += absf(float(n))
-	var unit := (w - 1.4) / total
-	var hw := clampf(unit * 0.30, 0.40, 1.10)
-	var main := look in [MdmWindows.PAIRED, MdmWindows.PILASTER_PAIRED] or base != MdmBase.STOREFRONT
-	_mdm_shop_level(base, shops, course, depth, main, colonnade_back)
-	kit_face(0.0)
-
-	match look:
-		MdmWindows.PILASTER_PAIRED:
-			# Hotel MDM, SE gate, and the two north gate piers: recessed paired window bays framed
-			# by wide pale stone pilasters, iron balconettes on floors 0..3, and a belt course under
-			# the top storey (ZTXz_h135/h180, J4NNP_h315).
-			var north_gate := base == MdmBase.ARCHES
-			var hotel_front := base == MdmBase.LOBBY
-			var belt_y := start + float(rows - 1) * floor - 0.42
-			var pilaster_top := (roof - 0.75) if north_gate else (belt_y - 0.04)
-			var u := 0.70
-			kit_face(0.030)
-			for idx in rhythm.size():
-				var span := absf(float(rhythm[idx])) * unit
-				if north_gate and idx > 0 and idx < rhythm.size():
-					# Twin colossal columns flanking the 3 wide central bays (J4NNP_h315), non-overlapping.
-					kit_lesenes(u - 0.24, u - 0.24, ground + course + 0.12, pilaster_top, 1, MDM_TRIM, 0.34)
-					kit_lesenes(u + 0.24, u + 0.24, ground + course + 0.12, pilaster_top, 1, MDM_TRIM, 0.34)
-				else:
-					var pil_w := clampf(unit * 0.18, 0.45, 0.85)
-					kit_lesenes(u, u, ground + course + 0.12, pilaster_top, 1, MDM_TRIM, pil_w)
-				u += span
-			kit_lesenes(u, u, ground + course + 0.12, pilaster_top, 1, MDM_TRIM, clampf(unit * 0.18, 0.45, 0.85))
-			kit_face(0.0)
-			if not north_gate:
-				kit_ledge(0.65, w - 0.65, belt_y, 0.28, MDM_TRIM, 0.24)
-			var pair_h := minf(floor * 0.64, 2.05)
-			var top_h := minf(floor * 0.48, 1.35)
-			for idx in cols.size():
-				var cu := float(cols[idx])
-				var span := absf(float(rhythm[idx])) * unit
-				var is_narrow := north_gate and (idx == 0 or idx == cols.size() - 1)
-				var off := span * 0.19
-				var pw := clampf(span * 0.25, 0.55, 1.15)
-				var bg_hw := span * 0.38 if not is_narrow else span * 0.26
-				if hotel_front:
-					# Hotel MDM hero front: real paired M_PANE windows on all 5 storeys (hotel_grid) + balconettes.
-					_kquad(cu - bg_hw, cu + bg_hw, start - 0.2, pilaster_top - 0.05, 0.032, MDM_SPANDREL)
-					for j in rows:
-						var y := start + j * floor
-						var rh := top_h if j == rows - 1 else pair_h
-						kit_panes([cu - off, cu + off], [y], pw, rh, MDM_GLASS, 0.088)
-						if j < rows - 1:
-							_kquad(cu - bg_hw * 0.92, cu + bg_hw * 0.92, y - 0.04, y + 0.48, 0.115, MDM_RAIL)
-				else:
-					# SE gate & north gate piers: recessed monument paired grid for middle rows + real kit panes on row 0 & top.
-					var first_m := start + floor
-					var bot_m := first_m - floor * 0.22
-					var mid_rows := rows - 2 if not north_gate else rows - 1
-					var top_m := minf(bot_m + float(mid_rows) * floor, pilaster_top - 0.05)
-					var ty := (top_m - bot_m) * 3.6 / floor
-					var a := _w(cu - bg_hw, 0.032)
-					var b := _w(cu + bg_hw, 0.032)
-					var tx := float(1 + idx % 2) * 2.3
-					var sx := 2.299 if is_narrow else 4.598
-					_mode = M_MONUMENT
-					_quad(Vector3(a.x, bot_m, a.y), Vector3(b.x, bot_m, b.y),
-						Vector3(b.x, top_m, b.y), Vector3(a.x, top_m, a.y), Vector3(_b.x, 0.0, _b.y), MDM_SPANDREL,
-						Vector2(tx, 0.0), Vector2(tx + sx, 0.0), Vector2(tx + sx, ty), Vector2(tx, ty))
-					_mode = M_STONE
-					if is_narrow:
-						kit_panes([cu], [start], pw * 0.9, pair_h, MDM_GLASS, 0.088)
-					else:
-						kit_panes([cu - off, cu + off], [start], pw, pair_h, MDM_GLASS, 0.088)
-						if not north_gate:
-							kit_panes([cu - off, cu + off], [start + (rows - 1) * floor], pw, top_h, MDM_GLASS, 0.088)
-							for j in rows - 1:
-								var by := start + j * floor
-								_kquad(cu - bg_hw * 0.92, cu + bg_hw * 0.92, by - 0.04, by + 0.48, 0.115, MDM_RAIL)
-		MdmWindows.CASEMENTS:
-			for j in rows:
-				var y := start + j * floor
-				if j == 0:
-					kit_casements(cols, [y], pane_h, hw, MDM_FRAME, MDM_GLASS, Bars.NONE, false)
-				else:
-					kit_panes(cols, [y], hw * 1.64, pane_h, MDM_GLASS)
-				kit_shade(0.65, w - 0.65, y - 0.14, 0.13, MDM_STONE)
-			kit_panes(cols, [attic_y], hw * 1.39, 0.85, MDM_GLASS)
-		MdmWindows.PAIRED, MdmWindows.STONE_BAYS:
-			# Map the existing monument window cells onto the measured wall bays. Each
-			# panel uses two triangles for the repeated upper rows, with real kit glazing
-			# on the paired fronts' first and attic rows and at selected secondary axes.
-			var paired := look == MdmWindows.PAIRED
-			var half := clampf(unit * 0.27, 0.57, 1.17)
-			var first := start + (floor if paired else 0.0)
-			var bottom := first - floor * 0.22
-			var fields := rows - 1 if paired else rows + 1
-			var top := minf(bottom + float(fields) * floor, roof - 0.8)
-			var ty := (top - bottom) * 3.6 / floor
-			var u := 0.70
-			var col := 0
-			for n in rhythm:
-				var span := absf(float(n)) * unit
-				if float(n) > 0.0:
-					var middle := u + span * 0.5
-					var panel_w := minf(half * 2.0 + 0.34, span - 0.13) if paired else span - 0.13
-					var shade := MDM_SPANDREL if paired else MDM_STONE
-					var a := _w(middle - panel_w * 0.5, 0.061)
-					var b := _w(middle + panel_w * 0.5, 0.061)
-					var tx := float(1 + col % (2 if paired else 3)) * 2.3
-					var sx := 4.598 if paired else 2.299
-					_mode = M_MONUMENT
-					_quad(Vector3(a.x, bottom, a.y), Vector3(b.x, bottom, b.y),
-						Vector3(b.x, top, b.y), Vector3(a.x, top, a.y), Vector3(_b.x, 0.0, _b.y), shade,
-						Vector2(tx, 0.0), Vector2(tx + sx, 0.0), Vector2(tx + sx, ty), Vector2(tx, ty))
-					_mode = M_STONE
-					if paired:
-						var pair := [middle - half * 0.49, middle + half * 0.49]
-						kit_panes(pair, [start], half * 0.76, pane_h, MDM_GLASS, 0.097)
-						kit_panes(pair, [attic_y], half * 0.67, 0.86, MDM_GLASS, 0.097)
-					elif col % 7 == 2:
-						kit_panes([middle], [start + 0.05], panel_w * 0.40, floor * 0.59, MDM_GLASS, 0.096)
-					col += 1
-				u += span
-			kit_face(0.09 if paired else 0.06)
-			kit_shade(0.65, w - 0.65, start - 0.13, 0.13, MDM_STONE)
-			kit_face(0.0)
-	for pair: Vector2i in balconies:
-		if pair.x < cols.size() and pair.y < rows:
-			var u := float(cols[pair.x])
-			var y := start + pair.y * floor - 0.15
-			var span := minf(unit * 0.46, 1.31)
-			var rail_kind := Rail.SOLID if stone_balc else Rail.SCREEN
-			var rail_col := MDM_TRIM if stone_balc else MDM_RAIL
-			kit_balcony_run(u - span, u + span, y, rail_kind, rail_col, MDM_TRIM, 0.70)
-	if base == MdmBase.ARCHES:
-		# Patinated green copper cornice & attic on the two north gate piers (J4NNP_h315, mdm_h000).
-		kit_cornice(0.60, w - 0.60, roof - 0.48, MDM_COPPER, 0.46, 0.72)
-		kit_attic(0.68, w - 0.68, roof - 0.04, MDM_COPPER.darkened(0.06), 0.62, Attic.WALL)
-	elif main and (w > 36.0 or look == MdmWindows.PILASTER_PAIRED):
-		kit_cornice(0.70, w - 0.70, roof - 0.48, MDM_TRIM, 0.44, 0.64)
-		if look == MdmWindows.PILASTER_PAIRED:
-			kit_attic(0.78, w - 0.78, roof - 0.08, MDM_PIER, 0.54, Attic.WALL)
-		else:
-			kit_ledge(0.78, w - 0.78, roof - 0.08, 0.54, MDM_PIER, 0.16)
-	elif main and w > 18.0:
-		kit_ledge(0.70, w - 0.70, roof - 0.48, 0.44, MDM_TRIM, 0.59)
-	else:
-		kit_shade(0.80, w - 0.80, roof - 0.28, 0.55, MDM_STONE)
-
-
-## Keep the stone courses and arcade piers. Light the glazing and the underside of each opening.
-func _mdm_shop_level(base: int, shops: int, course: float, depth: float, main: bool,
-		colonnade_back: bool) -> void:
-	var w := _front_w
-	var g := _g
-	# This backing is part of the exterior stone wall. Large recesses keep their door wall at the signed inset.
-	_mode = M_STONE
-	var surface := 0.10 if depth <= 0.0 else 0.04
-	_wall(_w(0.31, surface), _w(w - 0.31, surface), g - 0.35 if depth <= 0.0 else g + 5.8, g + course, _b, MDM_SAND)
-	kit_face(surface + 0.025)
-	if main:
-		var groove_bottom := g + (6.05 if depth > 0.0 else 0.35)
-		var groove_top := g + course - 0.39
-		if groove_top > groove_bottom + 0.5:
-			kit_joints(0.38, w - 0.38, groove_bottom, groove_top, w * 2.0, 1.08, MDM_SAND)
-		kit_ledge(0.48, w - 0.48, g + course - 0.27, 0.28, MDM_TRIM, 0.30)
-	else:
-		kit_face(surface + 0.065)
-		kit_shade(0.45, w - 0.45, g + course - 0.08, 0.21, MDM_PIER)
-	var profile := _night
-	kit_night("retail_podium")
-	var bays := maxi(1, shops)
-	var span := (w - 1.20) / bays
-	var shop_cols := _spread(0.60, w - 0.60, bays)
-	var shop_h := 5.13 if depth > 0.0 else 6.10
-	kit_face(0.15 - depth)
-	match base:
-		MdmBase.STOREFRONT:
-			if colonnade_back:
-				kit_panes(shop_cols, [g + 0.27], span * 0.70, 4.35, MDM_WARM_GLASS, 0.075)
-				kit_shade(0.45, w - 0.45, g + 4.79, 0.15, MDM_SAND)
-			else:
-				# Twin panes in wide bays on hero fronts; single bays on distant side wings.
-				var step := span * 0.5 if (main and span > 5.5) else span
-				kit_shop_band(0.6, w - 0.6, g + 0.27, g + shop_h, step, MDM_GLASS, MDM_SHOP_SHARE)
-				kit_shade(0.45, w - 0.45, g + shop_h + 0.40, 0.34, MDM_FRAME)
-		MdmBase.ARCHES:
-			for u: float in shop_cols:
-				var arch := minf(span * 0.31, 1.48)
-				kit_face(0.15)
-				kit_gateway(u, g + 0.19, 3.75, arch, MDM_PIER)
-				kit_face(0.225)
-				kit_lobby(u - arch * 0.86, u + arch * 0.86, 3.88, MDM_GLASS, false, true)
-				_mdm_arcade_fixture(u, 0.28, g + 4.5, arch * 0.46, 0.0)
-		MdmBase.PORTICO:
-			if depth <= 0.0:
-				# The shallow run keeps its painted recess and front stone pier line.
-				kit_arcade(0.6, w - 0.6, g + 0.13, g + 5.77, shops, MDM_PIER, MDM_STONE,
-					MDM_GLASS, false, true, true)
-				var opening := (w - 2.0) / bays
-				for j in bays:
-					var u := 1.0 + opening * (float(j) + 0.5)
-					_mdm_arcade_fixture(u, 0.30, g + 5.06, minf(opening * 0.27, 0.8), 0.0)
-			else:
-				for u: float in shop_cols:
-					kit_lobby(u - span * 0.44, u + span * 0.44, shop_h, MDM_GLASS, false, true)
-					_mdm_arcade_fixture(u, -depth * 0.43, g + 5.8, minf(span * 0.33, 1.25), depth)
-		MdmBase.LOBBY:
-			for j in shops:
-				var u := float(shop_cols[j])
-				kit_lobby(u - span * 0.41, u + span * 0.41, shop_h, MDM_GLASS, false, true)
-			kit_shade(0.45, w - 0.45, g + shop_h + 0.17, 0.15, MDM_SAND)
-	kit_face(0.17)
-	if depth <= 2.0 and shops > 0 and main:
-		# Keep the separate mezzanine above the shop glass on the hero square & Marszałkowska fronts.
-		kit_night("public_dark" if base in [MdmBase.STOREFRONT, MdmBase.LOBBY] or depth > 0.0 else "retail_podium")
-		kit_panes(shop_cols, [g + 7.0], minf(span * 0.45, 1.7), 1.02, MDM_GLASS)
-	if depth > 0.0:
-		for j in range(1, shops):
-			var u := 0.60 + span * j
-			var half := 0.50 if depth > 2.0 else 0.38
-			kit_face(0.025)
-			kit_wall(u - half, u + half, g - 0.5, g + 5.8, MDM_PIER)
-			_collide(_rect(u, -0.37, half, 0.40))
-			if depth > 2.0:
-				kit_lesenes(u - half, u + half, g + 0.23, g + 5.6, 2, MDM_TRIM, 0.31)
-		kit_face(0.16)
-		kit_ledge(0.49, w - 0.49, g + 5.77, 0.36, MDM_TRIM, 0.29)
-	kit_night(profile)
-
-
-## A pendant and a lit header, visible below the lip even from above street level.
-func _mdm_arcade_fixture(u: float, v: float, head: float, half: float, depth: float) -> void:
-	if depth > 0.0:
-		_kquad(u - half, u + half, head - 0.54, head, 0.18 - depth, MDM_SOFFIT_GLOW, M_LAMP)
-	else:
-		_kquad(u - half, u + half, head - 0.19, head, v, MDM_SOFFIT_GLOW, M_LAMP)
-	_kquad(u - 0.15, u + 0.15, head - 0.56, head - 0.31, v + 0.04, MDM_ARCADE_LIGHT, M_LAMP)
-
-
-func _mdm_attic_level(ring: PackedVector2Array, bottom: float, height: float) -> void:
-	for i in ring.size():
-		var a := ring[i]
-		var b := ring[(i + 1) % ring.size()]
-		if a.distance_to(b) >= 6.5:
-			var w := kit_front_out(a, b, _out(ring, a, b))
-			kit_night("flats_warm")
-			var cols := _spread(0.6, w - 0.6, clampi(roundi(w / 4.8), 2, 4))
-			kit_panes(cols, [bottom + 0.23], 0.75, minf(height - 0.54, 0.92), MDM_GLASS)
-
-
-# --- MDM Aleja Wyzwolenia / Osiedle Latawiec (pass B, docs/landmarks/specs/mdm_wyzwolenia.md) ---
-
-## Measured daylight colours from refs/mdm_wyzw/streetview/ (BFoMUD5IW_h090/h180, N7SNQp_h045/h315)
-## and 3D Tiles top/orbits (mdm_wyzw_top.png): brick-red upper storeys over cream rusticated base
-## and tall throat arcades, under steep terracotta-red mansard roofs with pale grey zinc decks.
-const WYZW_PLINTH := Color("#b5986f")
-const WYZW_CREAM := Color("#e5dfd0")
-const WYZW_BUFF := Color("#e0d6be")
-const WYZW_TRIM := Color("#f2eee4")
-const WYZW_BRICK := Color("#8f4536")
-const WYZW_ROOF_TILE := Color("#b04e39")
-const WYZW_ROOF_DECK := Color("#9b9e9e")
-const WYZW_GLASS := Color("#6e8599")
-const WYZW_COURT := Color("#dfd9cb")
-const WYZW_RAIL := Color("#2e3235")
-
-const WYZW_BASE_H := 7.2
-const WYZW_EAVE_H := 20.8
-const WYZW_RIDGE_H := 24.8
-const WYZW_ARCADE_H := 5.8
-const WYZW_ARCADE_D := 2.2
-const WYZW_ARCH_TOP := 6.4
-
-## First-node keys of all 18 mapped Osiedle Latawiec buildings in centrum.json so _find_mdm_wyzwolenia
-## claims their exact footprints and replaces all 10 overlapping LoD2 runs.
-const WYZW_KEYS := {
-	Vector2(-324.4, 1551.9): "nw_wing",
-	Vector2(-254.8, 1523.1): "n_long",
-	Vector2(-93.5, 1561.7): "ne_wing",
-	Vector2(-325.7, 1576.7): "sw_wing",
-	Vector2(-247.4, 1605.1): "s_long",
-	Vector2(-116.3, 1613.4): "se_wing",
-	Vector2(-284.2, 1521.8): "nw_gate_w",
-	Vector2(-278.8, 1522.6): "nw_gate_arch",
-	Vector2(-275.0, 1522.8): "nw_gate_e",
-	Vector2(-112.9, 1529.7): "ne_gate_e",
-	Vector2(-116.3, 1529.6): "ne_gate_arch",
-	Vector2(-125.5, 1539.5): "ne_gate_w",
-	Vector2(-291.2, 1615.7): "sw_gate_w",
-	Vector2(-279.8, 1605.3): "sw_gate_arch",
-	Vector2(-279.9, 1605.6): "sw_gate_e",
-	Vector2(-121.9, 1612.8): "se_gate_e",
-	Vector2(-122.4, 1623.5): "se_gate_arch",
-	Vector2(-128.9, 1623.2): "se_gate_w",
-}
-
-const WYZW_LOD2_CENTRES := [
-	Vector2(-300.5, 1537.7), Vector2(-271.6, 1527.5), Vector2(-199.5, 1532.3),
-	Vector2(-130.5, 1534.6), Vector2(-100.1, 1543.4), Vector2(-307.3, 1595.8),
-	Vector2(-276.7, 1610.2), Vector2(-201.9, 1612.3), Vector2(-129.7, 1617.2),
-	Vector2(-99.1, 1606.6),
-]
-
-## Clean architectural outlines derived from the OSM footprints (in kit_ccw order when passed to
-## builders). Keeping uniform 4- and 8-corner rings avoids tiny 0.2 m OSM wall micro-jogs and
-## ensures clean mitered red-tile mansard roofs with zero self-intersection.
-const WYZW_LONG_RINGS := {
-	"n_long": [
-		Vector2(-254.8, 1523.1), Vector2(-144.4, 1528.3),
-		Vector2(-144.9, 1540.8), Vector2(-255.4, 1535.8),
-	],
-	"s_long": [
-		Vector2(-258.8, 1604.6), Vector2(-148.3, 1609.7),
-		Vector2(-148.8, 1622.3), Vector2(-259.2, 1617.3),
-	],
-}
-
-## Four bent corner wings (8-vertex clean elbows; each has throat edge 15.3..15.9 m, return edge
-## ~9.9 m, diagonal boulevard edge ~21 m, and party seam meeting its cross-street gateway).
-## Edge indices (in order listed): [throat_edge, return_edge, diag_edge, party_edge].
-const WYZW_WINGS := {
-	"nw_wing": {
-		"ring": [
-			Vector2(-324.2, 1539.9), Vector2(-316.7, 1540.1), Vector2(-299.4, 1522.2),
-			Vector2(-286.8, 1522.3), Vector2(-287.2, 1531.8), Vector2(-291.0, 1534.0),
-			Vector2(-309.2, 1548.5), Vector2(-309.3, 1558.0), Vector2(-324.8, 1557.2),
-		],
-		"throat": 7, "ret": 6, "diag": 5, "party": 3,
-	},
-	"ne_wing": {
-		"ring": [
-			Vector2(-112.8, 1530.4), Vector2(-100.8, 1529.2), Vector2(-84.2, 1550.5),
-			Vector2(-77.3, 1550.9), Vector2(-77.9, 1568.6), Vector2(-93.7, 1568.1),
-			Vector2(-93.1, 1558.2), Vector2(-109.6, 1540.0), Vector2(-113.2, 1539.8),
-		],
-		"throat": 4, "ret": 5, "diag": 6, "party": 8,
-	},
-	"sw_wing": {
-		"ring": [
-			Vector2(-325.7, 1576.7), Vector2(-310.4, 1577.3), Vector2(-310.7, 1587.1),
-			Vector2(-294.4, 1605.0), Vector2(-290.7, 1605.1), Vector2(-291.2, 1615.3),
-			Vector2(-302.8, 1615.2), Vector2(-318.9, 1594.7), Vector2(-326.4, 1594.3),
-		],
-		"throat": 0, "ret": 1, "diag": 2, "party": 4,
-	},
-	"se_wing": {
-		"ring": [
-			Vector2(-116.3, 1613.4), Vector2(-112.9, 1611.5), Vector2(-94.9, 1597.5),
-			Vector2(-94.7, 1587.9), Vector2(-78.8, 1588.7), Vector2(-79.7, 1606.2),
-			Vector2(-87.1, 1605.8), Vector2(-105.5, 1623.9), Vector2(-116.9, 1623.5),
-		],
-		"throat": 3, "ret": 2, "diag": 1, "party": 8,
-	},
-}
-
-## Small northern rear annex of ne_wing (idx 720, x=-108.7..-96.1, z=1520.9..1529.4).
-const WYZW_NE_ANNEX := [
-	Vector2(-108.7, 1520.9), Vector2(-96.1, 1521.4),
-	Vector2(-96.5, 1529.4), Vector2(-109.0, 1530.4),
-]
-
-## Four monumental cross-street gateway pavilions (each split into outer cream pier, open
-## drive-through round-arched bridge, inner cream flank, and stepped-forward brick range end).
-## Order of vertices for every quad: [back_l, back_r, front_r, front_l] so edge 2 is the street
-## front facing Al. Wyzwolenia, edge 0 is the courtyard back, and edges 1 & 3 are party seams.
-const WYZW_GATES := [
-	{
-		"name": "nw_gate", "south_front": true,
-		"outer": [Vector2(-286.8, 1522.3), Vector2(-282.1, 1522.5), Vector2(-282.4, 1532.2), Vector2(-287.2, 1531.8)],
-		"arch": [Vector2(-282.1, 1522.5), Vector2(-275.0, 1522.8), Vector2(-275.4, 1532.6), Vector2(-282.4, 1532.2)],
-		"flank": [Vector2(-275.0, 1522.8), Vector2(-267.6, 1522.9), Vector2(-267.6, 1532.8), Vector2(-275.4, 1532.6)],
-		"brick": [Vector2(-267.6, 1522.6), Vector2(-254.8, 1523.1), Vector2(-255.4, 1535.8), Vector2(-267.6, 1535.2)],
-	},
-	{
-		"name": "ne_gate", "south_front": true,
-		"outer": [Vector2(-116.3, 1529.6), Vector2(-112.8, 1530.4), Vector2(-113.2, 1539.8), Vector2(-116.7, 1539.9)],
-		"arch": [Vector2(-124.9, 1529.3), Vector2(-116.3, 1529.6), Vector2(-116.7, 1539.9), Vector2(-125.5, 1539.5)],
-		"flank": [Vector2(-132.5, 1528.9), Vector2(-124.9, 1529.3), Vector2(-125.5, 1539.5), Vector2(-132.9, 1539.0)],
-		"brick": [Vector2(-144.4, 1528.3), Vector2(-132.5, 1528.9), Vector2(-133.0, 1541.4), Vector2(-144.9, 1540.8)],
-	},
-	{
-		"name": "sw_gate", "south_front": false,
-		"outer": [Vector2(-285.8, 1616.1), Vector2(-291.2, 1615.7), Vector2(-290.7, 1605.1), Vector2(-285.3, 1605.4)],
-		"arch": [Vector2(-280.1, 1616.4), Vector2(-285.8, 1616.1), Vector2(-285.3, 1605.4), Vector2(-279.9, 1605.6)],
-		"flank": [Vector2(-271.4, 1616.8), Vector2(-280.1, 1616.4), Vector2(-279.9, 1605.6), Vector2(-270.9, 1606.3)],
-		"brick": [Vector2(-259.2, 1617.3), Vector2(-271.4, 1616.8), Vector2(-270.7, 1604.0), Vector2(-258.8, 1604.6)],
-	},
-	{
-		"name": "se_gate", "south_front": false,
-		"outer": [Vector2(-116.9, 1623.5), Vector2(-122.4, 1623.5), Vector2(-121.9, 1612.8), Vector2(-116.3, 1613.4)],
-		"arch": [Vector2(-122.4, 1623.5), Vector2(-128.9, 1623.2), Vector2(-128.4, 1612.4), Vector2(-121.9, 1612.8)],
-		"flank": [Vector2(-128.9, 1623.2), Vector2(-136.6, 1622.6), Vector2(-136.3, 1612.5), Vector2(-128.4, 1612.4)],
-		"brick": [Vector2(-136.6, 1622.9), Vector2(-148.8, 1622.3), Vector2(-148.3, 1609.7), Vector2(-136.3, 1610.2)],
-	},
-]
-
-
-func _find_mdm_wyzwolenia() -> void:
-	var zone: Array = []
-	var found := 0
-	for bld: Dictionary in data["buildings"]:
-		var p: Array = bld["p"]
-		if p.size() < 6:
-			continue
-		var at := Vector2(p[0], p[1])
-		if not WYZW_KEYS.has(at):
-			continue
-		var ring := _pts(p)
-		zone.append(ring)
-		var centre := _centre(ring)
-		if not Geometry2D.is_point_in_polygon(centre, ring):
-			zone.append(_mdm_centre_box(centre, 0.7))
-		found += 1
-	if found == 0:
-		return
-	for at: Vector2 in WYZW_LOD2_CENTRES:
-		zone.append(_mdm_centre_box(at, 1.1))
-	_add_site("mdm_wyzwolenia", zone)
-
-
-func _build_mdm_wyzwolenia(_site: Dictionary) -> void:
-	# 1. Two 111 m straight central apartment ranges along Aleja Wyzwolenia.
-	for name: String in WYZW_LONG_RINGS:
-		var ring := PackedVector2Array(WYZW_LONG_RINGS[name])
-		_wyzw_long_range(name, ring)
-	# 2. Four bent corner pavilions with tall round-headed cream throat arcades.
-	for name: String in WYZW_WINGS:
-		_wyzw_bent_wing(name, WYZW_WINGS[name])
-	# Rear north annex of ne_wing (plain courtyard block under red mansard roof).
-	var annex := PackedVector2Array(WYZW_NE_ANNEX)
-	_g = _ground_under(annex)
-	_wyzw_court_shell(annex, _g - 0.8, _g + WYZW_EAVE_H, [])
-	_wyzw_quad_mansard(annex, _g + WYZW_EAVE_H, _g + WYZW_RIDGE_H, [2])
-	_collide(annex)
-	# 3. Four monumental cross-street gateway pavilions with open drive-through archways.
-	for gate: Dictionary in WYZW_GATES:
-		_wyzw_gateway(gate)
-
-
-func _wyzw_long_range(name: String, ring: PackedVector2Array) -> void:
-	_g = _ground_under(ring)
-	var g := _g
-	var south_front := name == "n_long"
-	var street_idx := 2 if south_front else 0
-	# Photo check (BFoMUD5IW_h315 / h180 / h225): n_long has 3 brick floors right to the cornice;
-	# s_long has 2 brick floors below a warm buff-cream top storey.
-	var brick_top := 19.8 if south_front else 15.8
-	_wyzw_banded_shell(ring, g - 0.8, g + WYZW_EAVE_H, [street_idx], brick_top, [1, 3])
-	_wyzw_quad_mansard(ring, g + WYZW_EAVE_H, g + WYZW_RIDGE_H, [1, 3])
-	_collide(ring)
-	var a := ring[street_idx]
-	var b := ring[(street_idx + 1) % ring.size()]
-	var out := _out(ring, a, b)
-	var w := kit_front_out(a, b, out)
-	var rhythm := [1, 1, -0.75, 1, 1, 1, -0.75, 1, 1, 1, -0.75, 1, 1, 1, -0.75, 1, 1]
-	_wyzw_street_dress(w, rhythm, brick_top, false, true, 4, false)
-	for frac: float in [0.145, 0.375, 0.625, 0.855]:
-		_wyzw_portico(w * frac, g)
-	kit_face(0.0)
-
-
-func _wyzw_bent_wing(_name: String, cfg: Dictionary) -> void:
-	var ring := PackedVector2Array(cfg["ring"])
-	_g = _ground_under(ring)
-	var g := _g
-	var throat_i := int(cfg["throat"])
-	var ret_i := int(cfg["ret"])
-	var diag_i := int(cfg["diag"])
-	var party_i := int(cfg["party"])
-	var street_edges := [throat_i, ret_i, diag_i]
-	# Inset ground wall by 2.2 m on the throat face so kit_open_arcade forms a real 3D open gallery.
-	var ground := ring.duplicate()
-	var t_next := (throat_i + 1) % ring.size()
-	var t_out := _out(ring, ring[throat_i], ring[t_next])
-	ground[throat_i] -= t_out * WYZW_ARCADE_D
-	ground[t_next] -= t_out * WYZW_ARCADE_D
-	# Emit courtyard backs once (full height on ring) and split only the throat+adjacent edges around the arcade.
-	_wyzw_banded_shell(ground, g - 0.8, g + WYZW_ARCADE_H, [throat_i], 16.8,
-		_wyzw_wing_skip(ring.size(), [throat_i, (throat_i + ring.size() - 1) % ring.size(), t_next]), true)
-	_wyzw_banded_shell(ring, g + WYZW_ARCADE_H, g + WYZW_EAVE_H, [throat_i], 16.8,
-		_wyzw_wing_skip(ring.size(), [throat_i, (throat_i + ring.size() - 1) % ring.size(), t_next]))
-	_wyzw_banded_shell(ring, g - 0.8, g + WYZW_EAVE_H, [ret_i, diag_i], 16.8,
-		[party_i, throat_i, (throat_i + ring.size() - 1) % ring.size(), t_next])
-	# Close the non-throat street edges that share a corner with the throat recess above ground.
-	for e_idx: int in [(throat_i + ring.size() - 1) % ring.size(), t_next]:
-		if street_edges.has(e_idx):
-			var ea := ring[e_idx]
-			var eb := ring[(e_idx + 1) % ring.size()]
-			var eout := _out(ring, ea, eb)
-			_mode = M_STONE
-			_wall(ea, eb, g + WYZW_ARCADE_H, g + WYZW_BASE_H, eout, WYZW_CREAM)
-			_wall(ea, eb, g + WYZW_BASE_H, g + 16.8, eout, WYZW_BRICK)
-			_wall(ea, eb, g + 16.8, g + WYZW_EAVE_H, eout, WYZW_BUFF)
-	_wyzw_wing_mansard(ring, g + WYZW_EAVE_H, g + WYZW_RIDGE_H, party_i)
-	_collide(ground)
-	# 1. Throat face: 3-bay deep 3D open round-headed cream arcade + warm night pendants + 3 brick bays.
-	var ta := ring[throat_i]
-	var tb := ring[t_next]
-	var tw := kit_front_out(ta, tb, t_out)
-	kit_face(0.0)
-	kit_open_arcade(0.35, tw - 0.35, g, g + WYZW_ARCADE_H, 3, WYZW_ARCADE_D, 0.90,
-		WYZW_CREAM, WYZW_CREAM, Color(0, 0, 0, 0), false, true)
-	# The front piers are at street level, in front of the recessed ground wall `_collide` made: each gets its
-	# own footprint from the sizes the kit drew it with, so a car stops at a pier and passes the opening.
-	for pier: Vector4 in kit_arcade_piers(0.35, tw - 0.35, 3, WYZW_ARCADE_D, 0.90):
-		_collide(_rect((pier.x + pier.y) * 0.5, _face + (pier.z + pier.w) * 0.5,
-				(pier.y - pier.x) * 0.5, (pier.w - pier.z) * 0.5))
-	var span := (tw - 0.70 - 0.90) / 3.0
-	for k in 3:
-		var cu := 0.35 + 0.90 + span * float(k) + (span - 0.90) * 0.5
-		_mdm_arcade_fixture(cu, -WYZW_ARCADE_D * 0.42, g + WYZW_ARCADE_H - 0.15, minf(span * 0.30, 1.05), WYZW_ARCADE_D)
-	kit_face(0.0)
-	_wyzw_street_dress(tw, [1, 1, 1], 16.8, true, false, 0, false)
-	# 2. Inner return face (~10 m): rusticated cream base + 2 brick-red upper bays.
-	var ra := ring[ret_i]
-	var rb := ring[(ret_i + 1) % ring.size()]
-	var rw := kit_front_out(ra, rb, _out(ring, ra, rb))
-	_wyzw_street_dress(rw, [1, 1], 16.8, false, false, 0, false)
-	# 3. Diagonal boulevard face (~21 m, BFoMUD5IW_h090): 5 brick-red bays + top attic + dormers.
-	var da := ring[diag_i]
-	var db := ring[(diag_i + 1) % ring.size()]
-	var dw := kit_front_out(da, db, _out(ring, da, db))
-	_wyzw_street_dress(dw, [1, 1, 1, 1, 1], 16.8, false, true, 2, true)
-	kit_face(0.0)
-
-
-func _wyzw_wing_skip(n: int, keep: Array) -> Array:
-	var skip: Array = []
-	for i in n:
-		if not keep.has(i):
-			skip.append(i)
-	return skip
-
-
-func _wyzw_gateway(gate: Dictionary) -> void:
-	var outer := PackedVector2Array(gate["outer"])
-	var arch := PackedVector2Array(gate["arch"])
-	var flank := PackedVector2Array(gate["flank"])
-	var brick := PackedVector2Array(gate["brick"])
-	_g = _ground_under(arch)
-	var g := _g
-	var south_front: bool = gate["south_front"]
-	var brick_top := 19.8 if south_front else 15.8
-	# 1. Outer narrow cream pier (solid, collider; skip hidden party seams [1, 3]).
-	_wyzw_court_shell(outer, g - 0.8, g + WYZW_EAVE_H, [2], [1, 3])
-	_wyzw_quad_mansard(outer, g + WYZW_EAVE_H, g + WYZW_RIDGE_H, [1, 3])
-	_collide(outer)
-	var ow := kit_front_out(outer[2], outer[3], _out(outer, outer[2], outer[3]))
-	_wyzw_cream_gateway_face(ow, [1], true)
-	# 2. Central open drive-through round-arched bridge (NO ground collider over road!).
-	var a_front_a := arch[2]
-	var a_front_b := arch[3]
-	var a_out := _out(arch, a_front_a, a_front_b)
-	var aw := kit_front_out(a_front_a, a_front_b, a_out)
-	var depth := a_front_a.distance_to(arch[1])
-	kit_face(0.0)
-	var half_open := clampf(aw * 0.5 - 0.72, 1.8, 2.95)
-	kit_open_portal(aw * 0.5, g - 0.25, g + 2.85, g + WYZW_ARCH_TOP, half_open, aw * 0.5 - 0.04, depth,
-		WYZW_CREAM, Color.TRANSPARENT, false)
-	_mdm_arcade_fixture(aw * 0.5, -depth * 0.35, g + WYZW_ARCH_TOP - 0.65, minf(half_open * 0.55, 1.5), depth * 0.6)
-	# Upper cream apartment wall above the archway (g + 6.4 .. g + 20.8; skip hidden party seams [1, 3]).
-	_wyzw_court_shell(arch, g + WYZW_ARCH_TOP, g + WYZW_EAVE_H, [2], [1, 3])
-	_wyzw_quad_mansard(arch, g + WYZW_EAVE_H, g + WYZW_RIDGE_H, [1, 3])
-	kit_front_out(a_front_a, a_front_b, a_out)
-	kit_face(0.0)
-	kit_balcony_run(0.40, aw - 0.40, g + WYZW_ARCH_TOP + 0.52, Rail.SOLID, WYZW_TRIM, WYZW_TRIM, 0.55)
-	_wyzw_cream_gateway_face(aw, [1], false)
-	# 3. Inner cream flank pier (solid, collider; 1 column flanking arch per BFoMUD5IW_h000).
-	_wyzw_court_shell(flank, g - 0.8, g + WYZW_EAVE_H, [2], [1, 3])
-	_wyzw_quad_mansard(flank, g + WYZW_EAVE_H, g + WYZW_RIDGE_H, [1, 3])
-	_collide(flank)
-	var fw := kit_front_out(flank[2], flank[3], _out(flank, flank[2], flank[3]))
-	_wyzw_cream_gateway_face(fw, [1], true)
-	# 4. Stepped-forward brick range end joining n_long / s_long (solid, collider).
-	var long_side := 1 if south_front else 3
-	_wyzw_banded_shell(brick, g - 0.8, g + WYZW_EAVE_H, [2], brick_top, [long_side])
-	_wyzw_quad_mansard(brick, g + WYZW_EAVE_H, g + WYZW_RIDGE_H, [1, 3])
-	_collide(brick)
-	var bw := kit_front_out(brick[2], brick[3], _out(brick, brick[2], brick[3]))
-	_wyzw_street_dress(bw, [1, 1], brick_top, false, false, 0, false)
-	kit_face(0.0)
-
-
-## Emit exterior walls: street edges split horizontally into plinth, cream base, brick-red shaft,
-## and cream top band; courtyard back edges use MDM_COURT_GRID; hidden party seams are skipped.
-func _wyzw_banded_shell(ring: PackedVector2Array, y0: float, y1: float, street_edges: Array,
-		brick_top_rel: float, skip_edges: Array, ground_only := false) -> void:
-	var g := _g
-	for i in ring.size():
-		if skip_edges.has(i):
-			continue
-		var a := ring[i]
-		var b := ring[(i + 1) % ring.size()]
-		var width := a.distance_to(b)
-		if width < 0.25:
-			continue
-		var out := _out(ring, a, b)
-		if street_edges.has(i):
-			_mode = M_STONE
-			if ground_only:
-				_wall(a, b, y0, minf(y1, g + 0.9), out, WYZW_PLINTH)
-				if y1 > g + 0.9:
-					_wall(a, b, maxf(y0, g + 0.9), y1, out, WYZW_CREAM)
-			else:
-				var bands := [
-					[y0, g + 0.9, WYZW_PLINTH],
-					[g + 0.9, g + WYZW_BASE_H, WYZW_CREAM],
-					[g + WYZW_BASE_H, g + brick_top_rel, WYZW_BRICK],
-					[g + brick_top_rel, y1, WYZW_BUFF],
-				]
-				for band: Array in bands:
-					var lo := maxf(y0, float(band[0]))
-					var hi := minf(y1, float(band[1]))
-					if hi > lo + 0.05:
-						_wall(a, b, lo, hi, out, band[2])
-		elif width < 3.0:
-			_mode = M_STONE
-			_wall(a, b, y0, y1, out, WYZW_CREAM)
-		else:
-			var bays := maxi(1, roundi(width / MDM_COURT_BAY))
-			var first_bay := 2 * (1 + posmod(hash(a), 251))
-			var uv_origin := first_bay * MDM_COURT_BAY + (bays * MDM_COURT_BAY - width) * 0.5
-			_mode = MDM_COURT_GRID
-			_wall(a, b, y0, y1, out, WYZW_COURT, uv_origin)
-			_mode = M_STONE
-
-
-## Plain cream/courtyard shell used by gateway piers, bridges and rear annexes.
-func _wyzw_court_shell(ring: PackedVector2Array, y0: float, y1: float, plain_edges: Array,
-		skip_edges: Array = []) -> void:
-	for i in ring.size():
-		if skip_edges.has(i):
-			continue
-		var a := ring[i]
-		var b := ring[(i + 1) % ring.size()]
-		var width := a.distance_to(b)
-		if width < 0.25:
-			continue
-		var out := _out(ring, a, b)
-		if plain_edges.has(i) or width < 3.0:
-			_mode = M_STONE
-			_wall(a, b, y0, y1, out, WYZW_BUFF)
-		else:
-			var bays := maxi(1, roundi(width / MDM_COURT_BAY))
-			var first_bay := 2 * (1 + posmod(hash(a), 251))
-			var uv_origin := first_bay * MDM_COURT_BAY + (bays * MDM_COURT_BAY - width) * 0.5
-			_mode = MDM_COURT_GRID
-			_wall(a, b, y0, y1, out, WYZW_COURT, uv_origin)
-			_mode = M_STONE
-
-
-## Pitched terracotta-red mansard roof over a 4-corner quad with party seams kept flush so
-## adjacent ranges and gateway pavilions form one continuous ridge line.
-func _wyzw_quad_mansard(ring: PackedVector2Array, eave_y: float, ridge_y: float, party_edges: Array) -> void:
-	var n := ring.size()
-	if n != 4:
-		_cap(ring, eave_y, WYZW_ROOF_DECK)
-		return
-	var inner := PackedVector2Array()
-	for i in 4:
-		var prev_e := (i + 3) % 4
-		var p_in := ring[i]
-		if not party_edges.has(prev_e):
-			p_in -= _out(ring, ring[prev_e], ring[i]) * 2.9
-		if not party_edges.has(i):
-			p_in -= _out(ring, ring[i], ring[(i + 1) % 4]) * 2.9
-		inner.append(p_in)
-	_wyzw_roof_skirt(ring, inner, eave_y, ridge_y, party_edges)
-
-
-## Pitched terracotta-red mansard roof over an 8/9-corner bent corner wing (mitred inward offset
-## with party seam kept flush).
-func _wyzw_wing_mansard(ring: PackedVector2Array, eave_y: float, ridge_y: float, party_edge: int) -> void:
-	var n := ring.size()
-	var inner := PackedVector2Array()
-	for i in n:
-		var prev_i := (i + n - 1) % n
-		var next_i := (i + 1) % n
-		var n0 := _out(ring, ring[prev_i], ring[i])
-		var n1 := _out(ring, ring[i], ring[next_i])
-		var p_in := ring[i]
-		if prev_i == party_edge:
-			p_in -= n1 * 2.6
-		elif i == party_edge:
-			p_in -= n0 * 2.6
-		else:
-			var bis := -(n0 + n1)
-			var denom := maxf(0.55, bis.dot(-n0))
-			p_in += bis * minf(2.6 / denom, 3.6)
-		inner.append(p_in)
-	_wyzw_roof_skirt(ring, inner, eave_y, ridge_y, [party_edge])
-
-
-func _wyzw_roof_skirt(outer: PackedVector2Array, inner: PackedVector2Array, eave_y: float,
-		ridge_y: float, skip_edges: Array = []) -> void:
-	var n := outer.size()
-	_mode = M_STONE
-	for i in n:
-		if skip_edges.has(i):
-			continue
-		var j := (i + 1) % n
-		var a0 := outer[i]
-		var b0 := outer[j]
-		var a1 := inner[i]
-		var b1 := inner[j]
-		if a0.distance_to(b0) < 0.25:
-			continue
-		var p0 := Vector3(a0.x, eave_y, a0.y)
-		var p1 := Vector3(b0.x, eave_y, b0.y)
-		var p2 := Vector3(b1.x, ridge_y, b1.y)
-		var p3 := Vector3(a1.x, ridge_y, a1.y)
-		var nrm := (p1 - p0).cross(p3 - p0).normalized()
-		var out2 := _out(outer, a0, b0)
-		if nrm.y < 0.0 or (absf(nrm.y) < 0.05 and Vector2(nrm.x, nrm.z).dot(out2) < 0.0):
-			nrm = -nrm
-		var l := a0.distance_to(b0)
-		var h0 := eave_y - _g
-		var h1 := ridge_y - _g
-		_quad(p0, p1, p2, p3, nrm, WYZW_ROOF_TILE, Vector2(0.0, h0), Vector2(l, h0),
-			Vector2(l, h1), Vector2(0.0, h1), h1)
-	_cap(inner, ridge_y, WYZW_ROOF_DECK)
-
-
-## Dress a brick-and-cream Al. Wyzwolenia street front: rusticated cream base with belt course,
-## vertical white window surrounds + horizontal string courses across the brick-red upper shaft,
-## M_PANE windows (flats_warm + kit_flat), iron French balconettes, cornice, and mansard dormers.
-func _wyzw_street_dress(w: float, rhythm: Array, brick_top_rel: float, has_arcade: bool,
-		hero_cornice: bool, dormer_count: int, six_storeys: bool) -> void:
-	var g := _g
-	var cols := kit_rhythm(0.85, w - 0.85, rhythm)
-	var total := 0.0
-	for n in rhythm:
-		total += absf(float(n))
-	var unit := (w - 1.70) / maxf(total, 1.0)
-	var win_w := clampf(unit * 0.42, 1.15, 1.95)
-	var strip_w := clampf(win_w + 0.50, 1.55, 2.45)
-	kit_face(0.0)
-	# Rusticated cream base grooves (2 bands) & cream belt course at 7.1 m (flat band to stay in L2 budget).
-	if not has_arcade and hero_cornice:
-		kit_joints(0.25, w - 0.25, g + 2.4, g + WYZW_BASE_H - 0.9, w * 2.0, 2.2, WYZW_CREAM)
-	_kquad(0.08, w - 0.08, g + WYZW_BASE_H - 0.24, g + WYZW_BASE_H + 0.06, 0.064, WYZW_TRIM)
-	kit_face(0.002)
-	for cu: float in cols:
-		kit_lesenes(cu, cu, g + WYZW_BASE_H + 0.08, g + brick_top_rel - 0.04, 1, WYZW_TRIM, strip_w)
-	kit_face(0.0)
-	_kquad(0.08, w - 0.08, g + 11.15, g + 11.35, 0.064, WYZW_TRIM)
-	_kquad(0.08, w - 0.08, g + 15.15, g + 15.35, 0.064, WYZW_TRIM)
-	if brick_top_rel < 18.0:
-		_kquad(0.08, w - 0.08, g + brick_top_rel - 0.14, g + brick_top_rel + 0.12, 0.064, WYZW_TRIM)
-	if hero_cornice:
-		kit_ledge(0.05, w - 0.05, g + WYZW_EAVE_H - 0.36, 0.36, WYZW_TRIM, 0.42)
-	else:
-		_kquad(0.05, w - 0.05, g + WYZW_EAVE_H - 0.36, g + WYZW_EAVE_H, 0.064, WYZW_TRIM)
-	kit_shade(0.15, w - 0.15, g + WYZW_EAVE_H - 0.38, 0.32, WYZW_BUFF)
-	kit_face(0.0)
-	if not has_arcade:
-		kit_night("retail_podium")
-		kit_panes(cols, [g + 1.35], win_w * 0.96, 2.35, WYZW_GLASS, 0.096)
-		kit_night("flats_warm", WYZW_EAVE_H)
-		kit_flat(6.4, true)
-		kit_panes(cols, [g + 4.55], win_w * 0.92, 1.55, WYZW_GLASS, 0.096)
-	kit_night("flats_warm", WYZW_EAVE_H)
-	kit_flat(6.4, true)
-	var upper_rows := [g + 8.05, g + 11.35, g + 14.55, g + 17.65] if six_storeys else [g + 8.15, g + 12.15, g + 16.25]
-	kit_panes(cols, upper_rows, win_w, 1.90, WYZW_GLASS, 0.096)
-	if hero_cornice:
-		var rail_y := g + 11.30 if six_storeys else g + 12.10
-		for cu: float in cols:
-			_kquad(cu - win_w * 0.54, cu + win_w * 0.54, rail_y, rail_y + 0.62, 0.128, WYZW_RAIL)
-	if dormer_count > 0:
-		_wyzw_dormers(w, dormer_count)
-
-
-## Dress a full-height cream gateway elevation (BFoMUD5IW_h000/h180).
-func _wyzw_cream_gateway_face(w: float, rhythm: Array, with_base: bool) -> void:
-	var g := _g
-	var cols := kit_rhythm(0.75, w - 0.75, rhythm)
-	var win_w := clampf((w - 1.5) / maxf(float(rhythm.size()), 1.0) * 0.44, 1.25, 2.25)
-	kit_face(0.0)
-	_kquad(0.08, w - 0.08, g + WYZW_BASE_H - 0.22, g + WYZW_BASE_H + 0.06, 0.064, WYZW_TRIM)
-	_kquad(0.05, w - 0.05, g + WYZW_EAVE_H - 0.36, g + WYZW_EAVE_H, 0.064, WYZW_TRIM)
-	if with_base:
-		kit_night("retail_podium")
-		if w >= 6.0:
-			kit_lobby(w * 0.16, w * 0.44, 3.85, WYZW_GLASS, false, true)
-			_mdm_arcade_fixture(w * 0.30, 0.20, g + 4.10, 0.65, 0.0)
-			kit_panes([w * 0.72], [g + 1.35], minf(win_w, 1.45), 2.30, WYZW_GLASS, 0.096)
-		else:
-			kit_panes(cols, [g + 1.35], minf(win_w, 1.45), 2.30, WYZW_GLASS, 0.096)
-		kit_night("flats_warm", WYZW_EAVE_H)
-		kit_flat(6.4, true)
-		kit_panes(cols, [g + 4.55], minf(win_w, 1.50), 1.55, WYZW_GLASS, 0.096)
-	kit_night("flats_warm", WYZW_EAVE_H)
-	kit_flat(6.4, true)
-	kit_panes(cols, [g + 8.15, g + 12.15, g + 16.25], win_w, 1.90, WYZW_GLASS, 0.096)
-
-
-## Projecting square-headed cream entrance portico on n_long and s_long (N7SNQp_h045/h270/h315).
-func _wyzw_portico(u: float, g: float) -> void:
-	kit_face(0.0)
-	_kbox(u - 1.90, u + 1.90, 0.0, 0.72, g + 4.65, g + 5.75, WYZW_TRIM)
-	kit_face(0.08)
-	kit_lobby(u - 1.15, u + 1.15, 4.25, WYZW_GLASS, false, true)
-	_mdm_arcade_fixture(u, 0.38, g + 4.55, 0.75, 0.0)
-	kit_face(0.0)
-
-
-## Lean cream mansard dormers marching evenly along the steep red tile roof slope (8 tris each).
-func _wyzw_dormers(w: float, count: int) -> void:
-	var g := _g
-	var step := (w - 3.0) / float(count)
-	for k in count:
-		var u := 1.5 + step * (float(k) + 0.5)
-		var y0 := g + WYZW_EAVE_H + 0.65
-		var y1 := g + WYZW_EAVE_H + 2.55
-		_kquad(u - 0.90, u + 0.90, y0, y1, -0.78, WYZW_TRIM)
-		_kquad(u - 0.54, u + 0.54, y0 + 0.35, y1 - 0.38, -0.74, WYZW_GLASS, _lit(u, y0 + 0.9))
-		# Top cap sloping back into the mansard.
-		var p0 := _w(u - 0.90, -0.78)
-		var p1 := _w(u + 0.90, -0.78)
-		var p2 := _w(u + 0.90, -2.15)
-		var p3 := _w(u - 0.90, -2.15)
-		_quad(Vector3(p0.x, y1, p0.y), Vector3(p1.x, y1, p1.y), Vector3(p2.x, y1, p2.y),
-			Vector3(p3.x, y1, p3.y), Vector3.UP, WYZW_ROOF_DECK, Vector2.ZERO, Vector2.RIGHT, Vector2.ONE, Vector2.DOWN)
-
-
-# --- The de Gaulle statue by Rondo de Gaulle'a (F's photo, 2026-11-01) ---------------------------
-
 ## Jean Cardot's marching general (a copy of the Paris one, unveiled 15 May 2005) in front of the
 ## Party House, north-west of its north wing, where the lawn's curved cut-out is mapped. OSM has
 ## no 3D parts for it, so it is built by hand like Sigismund's Column (spec
@@ -3074,509 +1784,6 @@ func _l26_deckchair(p: Vector2, face: Vector2, y: float) -> void:
 		_beam(v.call(foot + face * 0.12 + q, 0.0), v.call(back - face * 0.08 + q, 0.88), 0.05, L26_WOOD)
 		_beam(v.call(back - face * 0.35 + q, 0.0), v.call(mid + q, 0.36), 0.05, L26_WOOD)
 
-
-## Plac Zbawiciela's arcade fronts, clockwise around each block with the masonry to the left.
-## Counts follow the surveyed runs, so a curve keeps its pitch across the mapped chords.
-const ZBP_ARCADES := [
-	[
-		[2, true, [Vector2(-459.9, 1545.9), Vector2(-460.8, 1553.5)]],
-		[5, true, [Vector2(-460.8, 1553.5), Vector2(-479.1, 1552.2)]],
-	],
-	[
-		[5, true, [Vector2(-479.9, 1570.3), Vector2(-461.0, 1570.9)]],
-		[10, false, [Vector2(-461.0, 1570.9), Vector2(-460.9, 1576.2), Vector2(-457.3, 1587.6),
-			Vector2(-451.1, 1596.1), Vector2(-444.3, 1601.8), Vector2(-439.1, 1604.2)]],
-		[1, true, [Vector2(-439.1, 1604.2), Vector2(-441.2, 1608.7)]],
-	],
-	[
-		[4, true, [Vector2(-352.0, 1556.8), Vector2(-367.0, 1556.5)]],
-		[6, false, [Vector2(-367.0, 1556.5), ZBP_PLAN_C_FACE[0], ZBP_PLAN_C_FACE[1],
-			Vector2(-373.1, 1536.0)]],
-	],
-	[
-		# No street-end bay on Marszałkowska: its kerb lane runs within a car's width of the
-		# surveyed corner (-392.5, 1604.4), so the arcade starts at the sweep (check_drive, 2026-12-08).
-		[9, false, [Vector2(-391.1, 1600.1), Vector2(-385.3, 1597.5), Vector2(-380.7, 1593.2),
-			Vector2(-376.3, 1587.3), Vector2(-373.8, 1581.0), Vector2(-372.0, 1571.4)]],
-		[4, true, [Vector2(-372.0, 1571.4), Vector2(-356.0, 1572.3)]],
-	],
-]
-const ZBP_ROOF_PARTS := [Vector2(-465.5, 1552.6), Vector2(-447.6, 1604.8), Vector2(-372.3, 1535.5)]
-const ZBP_DEPTHS := [4.1, 4.25, 4.0, 4.3]
-const ZBP_WALL_DEPTHS := [9.3, 12.1, 11.5]
-const ZBP_WALL_HEIGHTS := [23.2, 22.4, 20.5]
-const ZBP_WALL_ROOFS := [Color("#777d70"), Color("#814f49"), PAL_ROOF_GREY]
-## The corner house's floor height over the terrace, and its windows per street face (the arcade's
-## bays: the Marszałkowska return, then the square front).
-const ZBP_HOUSE_STEP := 2.95
-const ZBP_HOUSE_BAYS := [2, 5]
-## The corner house's yard line, vertex for vertex with its arcade's back line (NE to SW): clear
-## of Domańskich's south corner (-466.5, 1535.2) and of the gateway gap west of it.
-const ZBP_HOUSE_YARD := [Vector2(-464.2, 1538.2), Vector2(-468.5, 1536.0), Vector2(-479.0, 1536.0)]
-const ZBP_SOFFIT := 6.1
-const ZBP_TOP := 7.6
-const ZBP_FRAME := Color("#484038")
-const ZBP_GLASS := Color("#817769")
-const ZBP_LANTERN := Color("#ffc887")
-
-enum ZbpElevation { CASEMENTS, ARCHES, BALCON, TENEMENT, PAVILION, GUARDED, COURSED }
-## Street-facing LoD2 wall runs and their eaves. Endpoints put the street on the
-## positive side of the kit frame. Adjacent courtyard walls and roof shapes stay in the city mesh.
-## Each row gives endpoints, eave over grade, bay count, upper rows, and elevation type.
-const ZBP_STREET_FRONTS := [
-	# Nowowiejska north, between the existing MDM wing and its arcade.
-	[Vector2(-510.0, 1550.0), Vector2(-494.4, 1550.7), 21.7, 5, 4, ZbpElevation.GUARDED],
-	[Vector2(-494.4, 1550.7), Vector2(-486.0, 1551.1), 21.7, 3, 4, ZbpElevation.GUARDED],
-	[Vector2(-486.1, 1550.5), Vector2(-485.5, 1537.9), 21.7, 4, 4, ZbpElevation.CASEMENTS],
-	# Domańskich, including the small splayed bay at the Marszałkowska crossing.
-	[Vector2(-440.9, 1525.7), Vector2(-447.6, 1507.4), 17.5, 5, 4, ZbpElevation.TENEMENT],
-	[Vector2(-446.5, 1529.7), Vector2(-441.4, 1526.3), 17.5, 2, 4, ZbpElevation.TENEMENT],
-	[Vector2(-453.5, 1537.4), Vector2(-446.5, 1529.7), 17.5, 3, 4, ZbpElevation.TENEMENT],
-	[Vector2(-456.9, 1542.1), Vector2(-453.5, 1537.4), 17.7, 2, 4, ZbpElevation.TENEMENT],
-	[Vector2(-466.5, 1535.2), Vector2(-456.9, 1542.1), 18.7, 3, 4, ZbpElevation.CASEMENTS],
-	# Balcon, front and the early Marszałkowska / Mokotowska elevations.
-	[Vector2(-430.7, 1481.3), Vector2(-418.2, 1516.2), 22.5, 10, 4, ZbpElevation.BALCON],
-	[Vector2(-418.2, 1516.2), Vector2(-403.9, 1516.8), 22.5, 4, 4, ZbpElevation.BALCON],
-	[Vector2(-403.9, 1516.8), Vector2(-391.6, 1487.9), 22.1, 8, 4, ZbpElevation.BALCON],
-	# Pre-war tenement north of Plan C. Horizontal courses continue around the splay.
-	[Vector2(-377.5, 1501.4), Vector2(-385.2, 1519.4), 35.0, 5, 7, ZbpElevation.PAVILION],
-	[Vector2(-385.2, 1519.4), Vector2(-386.5, 1522.8), 35.0, 1, 7, ZbpElevation.PAVILION],
-	[Vector2(-386.5, 1522.8), Vector2(-382.1, 1526.2), 35.0, 1, 7, ZbpElevation.PAVILION],
-	[Vector2(-382.1, 1526.2), Vector2(-375.6, 1532.1), 35.0, 2, 7, ZbpElevation.PAVILION],
-	[Vector2(-375.6, 1532.1), Vector2(-372.4, 1536.3), 35.0, 1, 7, ZbpElevation.PAVILION],
-	# Both Wyzwolenia connecting wings and the pilastered Marszałkowska south return.
-	[Vector2(-347.9, 1551.0), Vector2(-324.1, 1552.0), 18.4, 7, 4, ZbpElevation.ARCHES],
-	[Vector2(-325.6, 1582.0), Vector2(-348.9, 1581.1), 18.9, 7, 4, ZbpElevation.ARCHES],
-	[Vector2(-380.3, 1619.8), Vector2(-375.8, 1618.2), 22.8, 1, 5, ZbpElevation.CASEMENTS],
-	[Vector2(-375.8, 1618.2), Vector2(-363.9, 1651.2), 22.8, 9, 5, ZbpElevation.CASEMENTS],
-	# Mokotowska 15 on the other side of the church.
-	[Vector2(-452.9, 1622.6), Vector2(-451.1, 1618.5), 18.5, 1, 4, ZbpElevation.COURSED],
-	[Vector2(-451.1, 1618.5), Vector2(-458.6, 1615.5), 18.5, 2, 4, ZbpElevation.COURSED],
-	[Vector2(-463.0, 1648.0), Vector2(-452.4, 1622.8), 19.1, 8, 4, ZbpElevation.COURSED],
-]
-
-
-## The mapped parts replace the old solid roof records. The new southeast terrace is just
-## outside the retained MDM east wall, and the missing backing blocks fit behind the other runs.
-func _find_zbawiciela_plac() -> void:
-	var zone: Array[PackedVector2Array] = []
-	for bld: Dictionary in data["buildings"]:
-		if str(bld.get("kind", "")) != "roof":
-			continue
-		var ring := _pts(bld["p"])
-		if not ring.is_empty() and ring[0] in ZBP_ROOF_PARTS:
-			zone.append(ring)
-			zone.append(Geometry2D.convex_hull(ring))
-	if zone.is_empty():
-		return
-	_add_site("zbawiciela_plac", zone)
-	var extent: Array[PackedVector2Array] = zone.duplicate()
-	for i in ZBP_ARCADES.size():
-		var front := _zbp_front_points(ZBP_ARCADES[i])
-		var depth: float = ZBP_WALL_DEPTHS[i] if i < ZBP_WALL_DEPTHS.size() else ZBP_DEPTHS[i]
-		extent.append(_zbp_strip(front, _zbp_offset(front, depth)))
-		if i == 0:
-			extent.append(PackedVector2Array(ZBP_HOUSE_YARD))
-	for plan: Array in ZBP_STREET_FRONTS:
-		extent.append(PackedVector2Array([plan[0], plan[1]]))
-	sites[-1]["box"] = _box_of(extent)
-	sites[-1]["replaces_photo_fronts"] = ["b6873", "b409"]
-
-
-## Join the street return and the sweep at their common corner.
-func _zbp_front_points(runs: Array) -> PackedVector2Array:
-	var front := PackedVector2Array()
-	for run: Array in runs:
-		var points := PackedVector2Array(run[2])
-		front.append_array(points if front.is_empty() else points.slice(1))
-	return front
-
-
-## Offset an open frontage inward with mitred joints for continuous cornices and coping.
-func _zbp_offset(path: PackedVector2Array, depth: float) -> PackedVector2Array:
-	var result := PackedVector2Array()
-	var before := path[0].direction_to(path[1])
-	for i in path.size():
-		var after := path[i].direction_to(path[i + 1]) if i + 1 < path.size() else before
-		var bisector := (before + after).orthogonal() * -1.0
-		result.append(path[i] + bisector * (depth / (1.0 + before.dot(after))))
-		before = after
-	return result
-
-
-## Close a terrace or wall footprint between two corresponding open paths.
-func _zbp_strip(front: PackedVector2Array, back: PackedVector2Array) -> PackedVector2Array:
-	var ring := front.duplicate()
-	var inner := back.duplicate()
-	inner.reverse()
-	ring.append_array(inner)
-	return ring
-
-
-## The roof, outer supports, and recessed glazing share one street line.
-func _build_zbawiciela_plac(_site: Dictionary) -> void:
-	for i in ZBP_ARCADES.size():
-		var runs: Array = ZBP_ARCADES[i]
-		var front := _zbp_front_points(runs)
-		var back := _zbp_offset(front, ZBP_DEPTHS[i])
-		var terrace := _zbp_strip(front, back)
-		_g = _ground_under(terrace)
-		if i == 2:
-			var fascia: Vector2 = (ZBP_PLAN_C_FACE[0] + ZBP_PLAN_C_FACE[1]) * 0.5
-			_g = map.terrain_height(fascia.x, fascia.y)
-		var top := _g + ZBP_TOP
-		var ceiling := _g + ZBP_SOFFIT
-		_prism(terrace, ceiling, top - 0.28, PAL_CREAM_STONE, PAL_WARM_GRANITE, M_STONE, M_STONE)
-		kit_ledge_ring(terrace, ceiling + 0.15, 0.22, PAL_SANDSTONE, 0.09)
-		kit_cornice_ring(terrace, top - 0.28, PAL_WHITE_STONE, 0.28, 0.31)
-		_mode = M_STONE_LIT
-		_soffit(terrace, ceiling - 0.03, Color("#c9ad7e"))
-		_mode = M_STONE
-		_zbp_terrace_rail(front, top)
-		if i < ZBP_WALL_DEPTHS.size():
-			_zbp_backing(i, front, back, top)
-		else:
-			var lining := _zbp_strip(back, _zbp_offset(front, ZBP_DEPTHS[i] + 0.10))
-			_prism(lining, _g - 0.22, ceiling + 0.04, PAL_CREAM_STONE, Color.TRANSPARENT, M_STONE)
-		var start := 0
-		var column_line := _zbp_offset(front, 0.72)
-		for j in runs.size():
-			var run: Array = runs[j]
-			var end := start + (run[2] as Array).size() - 1
-			_zbp_bays(column_line.slice(start, end + 1), int(run[0]), bool(run[1]),
-					j == 0, back.slice(start, end + 1), i == 2 and j == 1, i == 3 and j == 1)
-			start = end
-	for plan: Array in ZBP_STREET_FRONTS:
-		_zbp_street_front(plan)
-
-
-## Open stone railing, with continuous stone courses and a row of narrow balusters.
-func _zbp_terrace_rail(front: PackedVector2Array, top: float) -> void:
-	var posts := _zbp_offset(front, 0.16)
-	var col := PAL_PALE_CONCRETE
-	var sill := _zbp_strip(_zbp_offset(front, 0.0), _zbp_offset(front, 0.33))
-	var coping := _zbp_strip(_zbp_offset(front, 0.02), _zbp_offset(front, 0.30))
-	_prism(sill, top - 0.03, top + 0.18, col.darkened(0.12), col, M_STONE, M_STONE)
-	_prism(coping, top + 0.73, top + 0.88, col, col, M_STONE, M_STONE)
-	for i in posts.size() - 1:
-		var a := posts[i]
-		var b := posts[i + 1]
-		var out := a.direction_to(b).orthogonal()
-		var width := kit_front_out(a, b, out)
-		var count := maxi(1, roundi(width / 0.56))
-		for k in count:
-			var u := width * (k + 0.5) / count
-			if k % 7 == 3:
-				_kbox(u - 0.17, u + 0.17, -0.12, 0.12, top + 0.17, top + 0.74, col)
-			else:
-				_kquad(u - 0.10, u + 0.10, top + 0.17, top + 0.74, 0.0, col)
-
-
-## Redress the missing upper walls over the arcade with pitched bay groups and a belt course.
-## The existing east backing already has its upper courses in the paired MDM site.
-func _zbp_backing(index: int, front: PackedVector2Array, back: PackedVector2Array, top: float) -> void:
-	var body := _zbp_body(index, front, back)
-	var roof := _g + float(ZBP_WALL_HEIGHTS[index])
-	var col := PAL_CREAM_STONE
-	_prism(body, _g - 0.45, roof, col, ZBP_WALL_ROOFS[index], M_STONE, M_STONE)
-	_collide(body)
-	_prism(_ring_out(body, 0.18), roof - 0.48, roof - 0.09, PAL_WHITE_STONE, Color.TRANSPARENT, M_STONE)
-	if index < 2:
-		# the corner house's cornice band (frieze to slab) stays clear of the yard windows
-		var band := top + ZBP_HOUSE_STEP * 4.0 + 0.25 if index == 0 else INF
-		_zbp_yard_faces(body, back.size() - 1, roof, band - 0.45, band + 0.4)
-	if index == 0:
-		_zbp_corner_house(body, back, top, roof)
-		return
-	for i in back.size() - 1:
-		var a := back[i]
-		var b := back[i + 1]
-		var w := kit_front_out(a, b, a.direction_to(b).orthogonal())
-		_kquad(0.025, w - 0.025, top + 6.40, top + 6.68, 0.061, MDM_TRIM)
-		kit_flat(5.7)
-		kit_night("flats_warm", roof - _g)
-		var plan_c := index == 2 and i >= 2
-		var columns := maxi(1, roundi(w / (3.65 if plan_c else 3.05)))
-		var floors := 3 if index == 2 else 4
-		var cols := _spread(0.0, w, columns)
-		var pair_w := minf(0.72, w / columns * 0.23)
-		for f in floors:
-			var y := top + float([0.94, 3.74, 7.15, 10.1][f])
-			if f == 0 and plan_c:
-				for u: float in cols:
-					var glass_w := minf(w / columns * 0.8, 2.55)
-					_zbp_glazing(u, y - 0.08, y + 2.12, glass_w, true, false)
-					_kquad(u - glass_w * 0.33, u - 0.16, y + 0.12, y + 0.53, 0.18, ZBP_FRAME)
-					_kquad(u + 0.23, u + glass_w * 0.30, y + 0.12, y + 0.36, 0.18, ZBP_FRAME)
-			elif f == 0 or (index == 1 and f == 1):
-				kit_casements(cols, [y], 2.04, pair_w, MDM_FRAME, MDM_GLASS, Bars.TEE, false)
-			else:
-				kit_panes(cols, [y], pair_w * (1.87 if f == 1 else 1.55),
-						1.89 if f == 1 else 1.55, MDM_GLASS)
-				kit_shade(0.11, w - 0.11, y - 0.07, 0.12, MDM_TRIM)
-		if not plan_c and w >= 1.2:
-			kit_face(0.15)
-			kit_lesenes(0.16, w - 0.16, top + 0.36, roof - 0.60, 2, MDM_SAND, 0.23)
-
-
-## A backing's plan: the arcade's back line and a line `ZBP_WALL_DEPTHS` behind it, except the
-## northwest corner house, whose 3D Tiles top view (2026-12-11) shows a near-square block about
-## 19 x 17 m reaching back to Kamienica Domańskich's courtyard: its yard line is `ZBP_HOUSE_YARD`.
-func _zbp_body(index: int, front: PackedVector2Array, back: PackedVector2Array) -> PackedVector2Array:
-	if index == 0:
-		return _zbp_strip(back, PackedVector2Array(ZBP_HOUSE_YARD))
-	return _zbp_strip(back, _zbp_offset(front, ZBP_WALL_DEPTHS[index]))
-
-
-## The northwest corner house over the arcade (MDM, Nowowiejska / Marszałkowska): four floors
-## and an attic over the terrace, one window over each arcade bay so the rows sit on the column
-## rhythm (Street View 2026-07, 3D Tiles 2026-12-11). The two lower rows carry cornice hoods, the
-## upper two plain surrounds; a main cornice under the attic and pilaster strips at the corners.
-func _zbp_corner_house(body: PackedVector2Array, back: PackedVector2Array, top: float, roof: float) -> void:
-	var cornice := top + ZBP_HOUSE_STEP * 4.0 + 0.25
-	kit_cornice_ring(body, cornice, PAL_WHITE_STONE, 0.34, 0.42)
-	for i in back.size() - 1:
-		var a := back[i]
-		var b := back[i + 1]
-		var w := kit_front_out(a, b, a.direction_to(b).orthogonal())
-		# one window per arcade bay; a back line with more edges than the table falls back to ~3 m bays
-		var bays: int = ZBP_HOUSE_BAYS[i] if i < ZBP_HOUSE_BAYS.size() else maxi(1, roundi(w / 3.0))
-		var cols: Array = []
-		for k in bays:
-			cols.append(w * (k + 0.5) / bays)
-		kit_flat(w / bays * 2.0)
-		kit_night("flats_warm", roof - _g)
-		kit_face(0.0)
-		var hw := 0.62 if w > 6.0 else 0.5
-		if w > 6.0:
-			kit_lesenes(0.0, w, top + 0.2, cornice - 0.4, 2, MDM_SAND.lightened(0.2), 0.45)
-		for f in 4:
-			var sill := top + 0.85 + ZBP_HOUSE_STEP * f
-			var h := 2.05 if f == 0 else (1.8 if f == 1 else 1.62)
-			var head := Head.HOOD if f < 2 else Head.NONE
-			for u: float in cols:
-				kit_tenement_window(u, sill, h, hw, MDM_FRAME, MDM_TRIM, head, MDM_GLASS, Bars.TEE)
-		kit_ledge(0.0, w, top + 0.85 + ZBP_HOUSE_STEP * 2.0 - 0.42, 0.16, MDM_TRIM, 0.1)
-		kit_casements(cols, [cornice + 0.95], 1.15, 0.5, MDM_FRAME, MDM_GLASS, Bars.MULLION, true, MDM_TRIM)
-
-
-## The yard and end walls of the two western arcade backings (the northeast one stands in its
-## block, out of sight): plain punched windows on every floor from the
-## ground up, so the courtyard sides seen from the roundabout and the next streets are not blank.
-## Edges 0 to `street_edges` - 1 of the ring are the street faces, dressed by the caller; no row
-## crosses band_lo..band_hi (a cornice).
-func _zbp_yard_faces(body: PackedVector2Array, street_edges: int, roof: float, band_lo: float, band_hi: float) -> void:
-	var n := body.size()
-	for i in range(street_edges, n):
-		var a := body[i]
-		var b := body[(i + 1) % n]
-		if a.distance_to(b) < 2.6:
-			continue
-		var w := kit_front_out(a, b, _out(body, a, b))
-		kit_face(0.0)
-		kit_night("flats_warm", roof - _g)
-		var count := maxi(1, floori(w / 3.6))
-		var cols: Array = []
-		for k in count:
-			cols.append(w * (k + 0.5) / count)
-		kit_flat(6.8)
-		var rows: Array = []
-		var sill := _g + 1.2
-		while sill + 1.5 < roof - 1.0:
-			if sill - 0.1 > band_hi or sill + 1.6 < band_lo:
-				rows.append(sill)
-			sill += ZBP_HOUSE_STEP
-		kit_casements(cols, rows, 1.45, 0.55, MDM_FRAME, MDM_GLASS, Bars.MULLION, false)
-
-
-## Replace the street skin while leaving the surveyed city volume underneath. The short
-## masonry bands pick up the arcade datum, and each house keeps its own eave and storey count.
-func _zbp_street_front(plan: Array) -> void:
-	var a: Vector2 = plan[0]
-	var b: Vector2 = plan[1]
-	var w := kit_front(a, b)
-	_g = _ground_under(PackedVector2Array([a, a.lerp(b, 0.5), b]))
-	var roof := _g + float(plan[2])
-	var bays: int = plan[3]
-	var rows: int = plan[4]
-	var style: int = plan[5]
-	var tower := style == ZbpElevation.PAVILION
-	var glazed := style == ZbpElevation.BALCON
-	var classical := tower or style == ZbpElevation.TENEMENT
-	var arched := style in [ZbpElevation.ARCHES, ZbpElevation.BALCON]
-	var guarded := style == ZbpElevation.GUARDED
-	var coursed := style == ZbpElevation.COURSED or glazed
-	var trim := MDM_TRIM
-	var shade := MDM_SAND if not classical and not glazed else PAL_WARM_GRANITE.lightened(0.16)
-	var stone := PAL_CREAM_STONE if not classical else MDM_STONE
-	var belt := _g + (6.48 if tower else 5.45)
-	var crown := roof - (4.10 if glazed else (2.26 if tower else 0.55))
-	var face := 0.17
-	_kquad(0.015, w - 0.015, _g - 0.43, belt, face, shade)
-	_kquad(0.015, w - 0.015, belt, crown, face, stone)
-	if style == ZbpElevation.COURSED or (guarded and bays > 3):
-		for level in [1.38, 2.76, 4.14]:
-			_kquad(0.12, w - 0.12, _g + level, _g + level + 0.08, face + 0.03, shade.darkened(0.18))
-	kit_face(face)
-	_kquad(0.035, w - 0.035, belt - 0.3, belt + 0.03, face + 0.06, trim)
-	kit_ledge(0.18, w - 0.18, crown - 0.20, 0.28, trim, 0.23)
-	var span := (w - 0.48) / bays
-	var cols := _spread(0.24, w - 0.24, bays)
-	for col in bays:
-		var u: float = cols[col]
-		var half := minf(1.42, span * 0.36)
-		var gateway := guarded and bays == 3 and col == 2
-		if span >= 2.05 and (gateway or (arched and (glazed or col % 3 == 0))):
-			kit_gateway(u, _g + 0.22, belt - _g - half - 0.64, half, trim)
-		var top := belt - (1.47 if gateway or arched else 0.77)
-		var foot := _g + (0.24 if col % 3 == 1 else 0.55)
-		_kquad(u - half, u + half, foot, top, face + 0.095, ZBP_FRAME)
-		_kquad(u - half + 0.11, u + half - 0.11, foot + 0.12, top - 0.10,
-				face + 0.125, ZBP_GLASS, M_PAVILION + 0.75)
-		_kquad(u - half + 0.11, u + half - 0.11, top - 0.76, top - 0.64,
-				face + 0.155, ZBP_FRAME)
-		if coursed or guarded:
-			_kquad(u - 0.04, u + 0.04, foot + 0.13, top - 0.11, face + 0.187, ZBP_FRAME)
-
-	kit_face(face)
-	kit_night("flats_warm", roof - _g)
-	kit_flat(span * 2.0)
-	var step := (crown - belt - 0.20) / rows
-	var half := minf(0.83, span * 0.285)
-	var top_rows: Array[float] = []
-	for j in rows:
-		var sill := belt + 0.61 + step * j
-		if (j == 0 and (classical or coursed)) or (glazed and j == 1) or guarded:
-			kit_casements(cols, [sill], step * 0.72, half, MDM_FRAME, MDM_GLASS, Bars.MULLION, false)
-		else:
-			top_rows.append(sill)
-		kit_shade(0.18, w - 0.18, sill - 0.12, 0.13, trim)
-		if guarded:
-			for u: float in cols:
-				_kquad(u - half - 0.04, u + half + 0.04, sill + 0.08, sill + 0.15, face + 0.18, MDM_RAIL)
-	kit_panes(cols, top_rows, half * 1.86, step * 0.58, MDM_GLASS, 0.056)
-	if glazed:
-		kit_face(face + 0.116)
-		kit_lesenes(0.04, w - 0.04, belt + 0.27, crown - 0.27, bays + 1, MDM_TRIM, 0.42)
-		_kquad(0.16, w - 0.16, belt + 0.35, belt + 0.50, face + 0.075, MDM_TRIM)
-	if glazed or tower:
-		var copper := Color("#637974") if glazed else Color("#838f7a")
-		_kquad(0.05, w - 0.05, crown, roof - 0.05, face - 0.04, copper)
-		kit_face(face - 0.04)
-		var crown_cols := _spread(0.15, w - 0.15, bays * (2 if glazed else 1))
-		var crown_rows: Array = [crown + 0.43, crown + 2.38] if glazed else [crown + 0.53]
-		if glazed:
-			kit_night("office_rows", roof - _g)
-		kit_panes(crown_cols, crown_rows, span * (0.43 if glazed else 0.52),
-				1.34 if glazed else 1.49, Color("#45635e"), 0.07)
-		kit_shade(0.08, w - 0.08, roof - 0.10, 0.19, copper.darkened(0.18))
-	if tower:
-		var ledge := belt + step * 0.19
-		if w > 5.0:
-			kit_face(face + 0.116)
-			kit_lesenes(0.10, w - 0.10, belt + 0.4, crown - 0.37, bays + 1, MDM_TRIM, 0.33)
-		kit_face(face + 0.13)
-		kit_balcony_run(0.27, w - 0.27, ledge, Rail.SCREEN, MDM_RAIL, trim, 0.69)
-		for j in [2, 4]:
-			var u: float = cols[bays >> 1]
-			var extent := span * 0.42
-			kit_balcony_run(u - extent, u + extent, ledge + j * step, Rail.SCREEN, MDM_RAIL, trim, 0.64)
-	elif glazed:
-		kit_face(face + 0.12)
-		kit_balcony_run(0.25, w - 0.25, crown - 0.20, Rail.SCREEN, MDM_RAIL, trim, 0.60)
-
-
-## Keep the surveyed pitch continuous through curved sections by sampling along each run.
-func _zbp_bays(line: PackedVector2Array, count: int, arched: bool, first: bool,
-		back: PackedVector2Array, bar: bool, existing_return: bool) -> void:
-	var street := Curve2D.new()
-	var wall := Curve2D.new()
-	for k in line.size():
-		street.add_point(line[k])
-		wall.add_point(back[k])
-	var span := street.get_baked_length()
-	var depth_line := wall.get_baked_length()
-	var ceiling := _g + ZBP_SOFFIT
-	var margin := 0.28
-	var pitch := (span - 2.0 * margin) / count
-	for k in count + 1:
-		# Adjacent runs meet on one corner support.
-		if k == 0 and not first:
-			continue
-		var u := margin + pitch * k
-		var p := street.sample_baked(u)
-		var dir := street.sample_baked(u - 0.15).direction_to(street.sample_baked(u + 0.15))
-		kit_front_out(p - dir, p + dir, dir.orthogonal())
-		var y0 := minf(_g, map.terrain_height(p.x, p.y)) - 0.21
-		kit_column(1.0, 0.0, y0, ceiling, PAL_WHITE_STONE, 0.51, Order.TUSCAN)
-		_collide(_rect(1.0, 0.0, 0.62, 0.62))
-		if k % 2 == 0:
-			_kquad(0.73, 1.27, y0 + 0.31, y0 + 0.39, -0.60, Color("#795138"), M_LAMP)
-
-	for k in count:
-		var start := street.sample_baked(margin + pitch * k)
-		var end := street.sample_baked(margin + pitch * (k + 1))
-		var n := start.direction_to(end).orthogonal()
-		var width := kit_front_out(start, end, n)
-		if arched:
-			_zbp_spandrel(width, ceiling)
-		var u := width * 0.5
-		_kquad(u - 0.045, u + 0.045, ceiling - 0.26, ceiling + 0.03, -0.72, ZBP_FRAME)
-		_kquad(u - 0.19, u + 0.19, ceiling - 0.55, ceiling - 0.25, -0.72, ZBP_LANTERN, M_LAMP)
-
-		# Follow the wall tangent behind the columns. The existing southeast street ends
-		# keep their MDM shopfronts where the new run starts to turn away from the block.
-		if existing_return:
-			continue
-		var at := depth_line * (k + 0.5) / count
-		var on_wall := wall.sample_baked(at)
-		var along := wall.sample_baked(at - 0.15).direction_to(wall.sample_baked(at + 0.15))
-		kit_front_out(on_wall - 2.0 * along, on_wall + 2.0 * along, along.orthogonal())
-		var is_door := bar and k == count - 2
-		var shop_w := minf(depth_line / count - 0.36, 2.82)
-		_zbp_glazing(2.0, _g + (0.18 if is_door else 0.52), _g + (3.85 if is_door else 4.38),
-				shop_w, is_door or k % 4 != 1, is_door)
-
-
-## A round arch between two free-standing supports, with a shallow masonry reveal.
-func _zbp_spandrel(width: float, ceiling: float) -> void:
-	var half := (width - 0.88) * 0.5
-	var rise := minf(half, 1.38)
-	var spring := ceiling - rise - 0.16
-	for i in 4:
-		var a := PI * i / 4.0
-		var b := PI * (i + 1) / 4.0
-		var u0 := width * 0.5 - half * cos(a)
-		var u1 := width * 0.5 - half * cos(b)
-		var y0 := spring + rise * sin(a)
-		var y1 := spring + rise * sin(b)
-		_ktri(u0, y0, u1, y1, u0, ceiling, 0.28, PAL_WHITE_STONE)
-		_ktri(u1, y1, u1, ceiling, u0, ceiling, 0.28, PAL_WHITE_STONE)
-		var lip0 := Vector2(u0 - 0.17 * cos(a), minf(ceiling - 0.025, y0 + 0.17 * sin(a)))
-		var lip1 := Vector2(u1 - 0.17 * cos(b), minf(ceiling - 0.025, y1 + 0.17 * sin(b)))
-		_ktri(u0, y0, u1, y1, lip0.x, lip0.y, 0.34, MDM_TRIM)
-		_ktri(u1, y1, lip1.x, lip1.y, lip0.x, lip0.y, 0.34, MDM_TRIM)
-		var from := _w(u0, 0.28)
-		var to := _w(u1, 0.28)
-		var depth := _b * 0.46
-		_two_sided(Vector3(from.x, y0, from.y), Vector3(to.x, y1, to.y),
-				Vector3(to.x - depth.x, y1, to.y - depth.y), Vector3(from.x - depth.x, y0, from.y - depth.y),
-				PAL_CREAM_STONE.darkened(0.11))
-
-
-## Lit glass secured to the back wall, with a clear transom and a distinct entrance leaf.
-func _zbp_glazing(u: float, y0: float, y1: float, width: float, lit: bool, door: bool) -> void:
-	var hw := width * 0.5
-	var pane := M_PAVILION + 0.75 if lit else pack_pane(1, 0.96, 0.65)
-	_kquad(u - hw, u + hw, y0, y1, 0.12, ZBP_FRAME)
-	_kquad(u - hw + 0.12, u + hw - 0.12, y0 + 0.12, y1 - 0.12, 0.15, ZBP_GLASS, pane)
-	_kquad(u - 0.055, u + 0.055, y0 + 0.12, y1 - 0.12, 0.18, ZBP_FRAME)
-	_kquad(u - hw + 0.12, u + hw - 0.12, y1 - 0.68, y1 - 0.56, 0.18, ZBP_FRAME)
-	if door:
-		_kquad(u - 0.20, u - 0.06, y0 + 0.94, y0 + 1.10, 0.21, PAL_WARM_GRANITE)
-
-
-# --- Pawilony (Nowy Świat 22/28, 2026-10-31) -------------------------------------------------
 
 ## The Pawilony: the maze of tiny one-storey bar pavilions behind the gate at Nowy Świat 22/28
 ## (docs/landmarks/specs/pawilony.md). OpenStreetMap maps them as two strips named "Pawilony za
@@ -5391,326 +3598,6 @@ func _orly_tower(c: Vector2, side: float, g: float, ring: PackedVector2Array) ->
 		var n := Vector3(_b.x, 0.0, _b.y)
 		_quad(Vector3(root.x, y + 0.7, root.y), Vector3(tip.x, y + 1.8, tip.y), Vector3(tip.x, y + 2.7, tip.y),
 				Vector3(root.x, y + 1.55, root.y), n, ORLY_BRONZE)
-
-
-# --- Hotel Warszawa (the 1933 Prudential) -------------------------------------------------------
-
-## City inventory item 4 (2026-11-02; spec docs/landmarks/specs/hotel_warszawa.md, from the Mac's
-## photos and orthophoto in refs/hotel_warszawa). Marcin Weinfeld's stone tower on Plac
-## Powstańców: a wide shaft of eight full-height pilasters and seven columns of small deep
-## windows, a heavy cornice, a set-back two-storey crown with masts, a low two-storey base with a
-## three-opening portal under the word WARSZAWA, and two six-storey wings flush with the front.
-## Behind it a U of 25 m wings round a low glass-roofed hall. Local frame: u along the front
-## (north, towards Świętokrzyska), v out of the front (east, onto the square); the shaft's front
-## is v = 0, the outline's parts (centrum.json) give every rectangle below.
-const HW_O := Vector2(-770.5, -190.0)
-const HW_A := Vector2(-0.33035, -0.94386)   # along the front, south to north
-const HW_SHAFT := Rect2(-10.5, -15.6, 21.7, 15.6)   # u0, v0, width, depth (part 3482)
-const HW_CROWN := Rect2(-8.0, -14.4, 17.2, 13.0)    # the set-back crown box (part 3483)
-const HW_WING_N := Rect2(11.2, -5.5, 6.1, 6.4)      # the front wings (parts 11860, 11865)
-const HW_WING_S := Rect2(-16.5, -5.0, 6.0, 5.6)
-const HW_COURT := Rect2(-8.6, -47.4, 11.8, 31.8)    # the low hall in the middle (part 11857)
-const HW_BASE_TOP := 8.6     # the ground floor (5 m) and the low base storey
-const HW_STOREY := 3.8
-const HW_ROWS := 12          # the shaft's storeys over the base
-const HW_CORNICE := 54.2     # HW_BASE_TOP + 12 storeys
-const HW_CROWN_TOP := 66.2
-const HW_BACK := 25.0
-const HW_STONE := Color("#dccaa6")
-const HW_PIER := Color("#ebdfc4")
-const HW_SHADE := Color("#cdbd9e")
-const HW_GLASS := Color("#5f7079")
-const HW_DARK := Color("#3c3733")
-const HW_COPPER := Color("#a5583f")
-const HW_ROOF := Color("#55504a")
-const HW_MEMBRANE := Color("#cfcbc4")
-const HW_HALL_GLASS := Color("#7f9faf")
-const HW_GLOW := Color("#dcc59a")    # the pilasters' and cornices' floodlight strips (M_LAMP)
-const HW_LETTERS := Color(0.45, 0.43, 0.4)
-
-
-func _find_hotel_warszawa() -> void:
-	var q := _landmark("Hotel Warszawa")
-	if q.size() < 3:
-		return
-	_add_site("hotel_warszawa", [_largest(Geometry2D.offset_polygon(q, 1.5, Geometry2D.JOIN_MITER))])
-	if not sites.is_empty() and sites[-1]["key"] == "hotel_warszawa":
-		sites[-1]["ring"] = _simplify(q, 0.3)
-
-
-## Punched windows on one local face: the face runs along u (dir 1) at v = `v` facing +v (or −v
-## with out = −1), or along v at u = `v` facing ±u when `side`; `cols` centres, `rows` sill
-## heights over the ground, each pane w × h, 7 cm proud.
-func _hw_panes(side: bool, at: float, out: float, cols: Array, rows: Array, w: float, h: float, col: Color) -> void:
-	var keep := _mode
-	_mode = M_GLASS
-	var n := _b * out if not side else _a * out
-	for c: float in cols:
-		for y0: float in rows:
-			var p0: Vector2
-			var p1: Vector2
-			if side:
-				p0 = _w(at + out * 0.07, c - w * 0.5)
-				p1 = _w(at + out * 0.07, c + w * 0.5)
-			else:
-				p0 = _w(c - w * 0.5, at + out * 0.07)
-				p1 = _w(c + w * 0.5, at + out * 0.07)
-			_wall(p0, p1, _g + y0, _g + y0 + h, n, col, c * 3.0)
-	_mode = keep
-
-
-func _build_hotel_warszawa(site: Dictionary) -> void:
-	var ring: PackedVector2Array = site["ring"]
-	_o = HW_O
-	_a = HW_A
-	_b = Vector2(-_a.y, _a.x)   # east, onto the square
-	_g = _ground_under(ring)
-	var g := _g
-	var none := Color(0, 0, 0, 0)
-	var s := HW_SHAFT
-	var u0 := s.position.x
-	var u1 := s.position.x + s.size.x
-	var vb := s.position.y
-	# Windows first (7 cm proud), so the walls behind them stay whole.
-	var rows := []
-	for r in HW_ROWS:
-		rows.append(HW_BASE_TOP + 0.9 + HW_STOREY * r)
-	var high := []   # the rows over the back wings' roofs (the side and back faces)
-	for y: float in rows:
-		if y > HW_BACK + 0.3:
-			high.append(y)
-	var front_cols := _spread(u0, u1, 7)
-	_hw_panes(false, 0.0, 1.0, front_cols, rows, 1.4, 1.8, HW_GLASS)
-	_hw_panes(false, 0.0, 1.0, front_cols, [5.7], 1.3, 1.6, HW_GLASS)   # the base storey's small row
-	_hw_panes(false, vb, -1.0, front_cols, high, 1.4, 1.8, HW_GLASS)
-	_hw_panes(true, u1, 1.0, _spread(vb, 0.0, 6), high, 1.4, 1.8, HW_GLASS)
-	_hw_panes(true, u0, -1.0, _spread(vb, 0.0, 6), high, 1.4, 1.8, HW_GLASS)
-	# The shaft.
-	_prism(_lrect(s), g - 0.6, g + HW_CORNICE, HW_STONE, none, M_STONE)
-	# The eight front pilasters (0.6 m wide, 0.3 m proud), base to cornice, each with a floodlight
-	# strip down its face; the doubled strips at the corners on the sides.
-	var pitch := s.size.x / 7.0
-	for k in 8:
-		var u := u0 + pitch * k
-		_lbox(u, 0.2, 0.45, 0.2, g + HW_BASE_TOP - 3.6, g + HW_CORNICE, HW_PIER, M_STONE, HW_PIER)
-		_hw_glow_strip(Vector2(u, 0.42), Vector2(0.0, 1.0), g + HW_BASE_TOP, g + HW_CORNICE - 0.4)
-	for side: float in [-1.0, 1.0]:
-		var uf := u1 if side > 0.0 else u0
-		for k in 7:
-			var v := vb + s.size.y * k / 6.0
-			_lbox(uf + side * 0.15, v, 0.15, 0.3, g + HW_BACK, g + HW_CORNICE, HW_PIER, M_STONE, HW_PIER)
-	# The string course over the base, the heavy cornice and its lit edge. F's look check
-	# (2026-11-03): the cornice projects clearly, so it steps out twice (a fascia, then the slab
-	# 1.5 m proud) over a dark shadow line under the slab.
-	_prism(_lrect(s, 0.32), g + HW_BASE_TOP - 0.25, g + HW_BASE_TOP + 0.2, HW_SHADE, HW_SHADE, M_STONE, M_STONE)
-	_hw_cornice(s, g + HW_CORNICE, 1.5, 1.6)
-	_mode = M_LAMP
-	_prism(_lrect(s, 1.58), g + HW_CORNICE + 1.35, g + HW_CORNICE + 1.55, HW_GLOW, none, M_LAMP)
-	_mode = M_STONE
-	# The crown: two storeys of five bays between six pilasters, an attic, the top cornice.
-	var c := HW_CROWN
-	var cy := HW_CORNICE + 1.6
-	var crows := [cy + 1.0, cy + 4.8]
-	var cc := _spread(c.position.x, c.position.x + c.size.x, 5)
-	var cv := _spread(c.position.y, c.position.y + c.size.y, 4)
-	_hw_panes(false, c.position.y + c.size.y, 1.0, cc, crows, 1.4, 1.9, HW_GLASS)
-	_hw_panes(false, c.position.y, -1.0, cc, crows, 1.4, 1.9, HW_GLASS)
-	_hw_panes(true, c.position.x + c.size.x, 1.0, cv, crows, 1.4, 1.9, HW_GLASS)
-	_hw_panes(true, c.position.x, -1.0, cv, crows, 1.4, 1.9, HW_GLASS)
-	_prism(_lrect(c), g + cy, g + HW_CROWN_TOP, HW_STONE, none, M_STONE)
-	var cf := c.position.y + c.size.y
-	for k in 6:
-		var u := c.position.x + c.size.x * k / 5.0
-		_lbox(u, cf + 0.12, 0.28, 0.12, g + cy, g + HW_CROWN_TOP, HW_PIER, M_STONE, HW_PIER)
-		_hw_glow_strip(Vector2(u, cf + 0.31), Vector2(0.0, 1.0), g + cy + 0.3, g + HW_CROWN_TOP - 0.3)
-	_hw_cornice(c, g + HW_CROWN_TOP, 1.1, 1.2)
-	_prism(_lrect(c, 1.18), g + HW_CROWN_TOP + 0.95, g + HW_CROWN_TOP + 1.15, HW_GLOW, none, M_LAMP)
-	_mode = M_STONE
-	# The roof: the lift head, two white masts and the flagpole with the white-and-red flag.
-	var top := g + HW_CROWN_TOP + 1.2
-	_lbox(2.5, -9.0, 2.2, 1.8, top, top + 2.6, HW_SHADE, M_STONE, HW_ROOF)
-	for m: Vector2 in [Vector2(-5.5, -4.0), Vector2(6.5, -12.0)]:
-		var p := _w(m.x, m.y)
-		_beam(Vector3(p.x, top, p.y), Vector3(p.x, top + 8.0, p.y), 0.22, Color("#e6e6e2"))
-	var fp := _w(0.6, -2.6)
-	_beam(Vector3(fp.x, top, fp.y), Vector3(fp.x, top + 6.5, fp.y), 0.12, Color("#e6e6e2"))
-	_hw_flag(fp, top + 5.0, 2.4)
-	# The two front wings, six storeys, one column of tall narrow windows by their outer edges.
-	# F's look check (2026-11-03): the wings and the shaft stand on one stone base. The wings rise
-	# to the back wings' height (one mass with them, no step), and a granite plinth, the ground
-	# floor's stone band and its string course run unbroken across the whole front, wings and
-	# shaft; each wing's top cornice turns the corner onto its side.
-	var fu0 := HW_WING_S.position.x
-	var fu1 := HW_WING_N.position.x + HW_WING_N.size.x
-	var fv := 1.0
-	_lbox((fu0 + fu1) * 0.5, fv * 0.5 - 0.05, (fu1 - fu0) * 0.5 + 0.15, fv * 0.5 + 0.05, g - 0.6, g + 0.9,
-			Color("#b9b09f"), M_STONE, Color("#c4bba9"))
-	for side: Array in [[fu0, -10.5], [11.2, fu1]]:
-		# The ground floor's stone face over each wing up to the string course, flush with the
-		# portal's frame, and the course itself, both carried across the joint into the shaft.
-		var su0: float = side[0]
-		var su1: float = side[1]
-		_lbox((su0 + su1) * 0.5, fv * 0.5, (su1 - su0) * 0.5 + 0.6, fv * 0.5, g + 0.9, g + 5.2, HW_PIER, M_STONE, HW_SHADE)
-	_lbox((fu0 + fu1) * 0.5, fv * 0.5 + 0.1, (fu1 - fu0) * 0.5 + 0.2, fv * 0.5 + 0.1, g + 5.2, g + 5.65, HW_SHADE,
-			M_STONE, HW_SHADE.darkened(0.05))
-	for w: Rect2 in [HW_WING_N, HW_WING_S]:
-		var outer := w.position.x + w.size.x - 1.6 if w.position.x > 0.0 else w.position.x + 1.6
-		var wf := w.position.y + w.size.y
-		var tall := []
-		for k in 4:
-			tall.append(HW_BASE_TOP + 0.6 + HW_STOREY * k)
-		_hw_panes(false, wf, 1.0, [outer], tall, 1.1, 2.6, HW_GLASS)
-		_hw_panes(false, 1.0, 1.0, [outer], [1.4], 1.6, 3.0, HW_GLASS)   # on the base's stone face
-		_prism(_lrect(w), g - 0.6, g + HW_BACK, HW_STONE, HW_MEMBRANE, M_STONE, M_STONE)
-		_prism(_lrect(w, 0.35), g + HW_BACK - 0.7, g + HW_BACK, HW_PIER, none, M_STONE)
-		_parapet(_lrect(w, 0.35), g + HW_BACK, 0.45, HW_SHADE)
-	# The portal: a stone frame proud of the base with three openings, each in a darker reveal,
-	# under a projecting cornice slab with its shadow line, WARSZAWA cut over it, a copper door
-	# either side, the shop-tall ground-floor windows beyond (F's look check: refine the portal).
-	var pf := 1.3
-	_mode = M_STONE
-	for op: Vector3 in [Vector3(0.4, 1.6, 4.2), Vector3(-3.0, 0.8, 3.5), Vector3(3.8, 0.8, 3.5)]:
-		_wall(_w(op.x - op.y - 0.25, pf + 0.03), _w(op.x + op.y + 0.25, pf + 0.03), g, g + op.z + 0.25, _b, HW_SHADE.darkened(0.25))
-		_wall(_w(op.x - op.y, pf + 0.07), _w(op.x + op.y, pf + 0.07), g, g + op.z, _b, HW_DARK)
-	_lbox(0.4, pf * 0.5, 4.7, pf * 0.5, g - 0.6, g + 5.0, HW_PIER, M_STONE, HW_SHADE)
-	_lbox(0.4, pf * 0.5 + 0.25, 5.1, pf * 0.5 + 0.25, g + 5.0, g + 5.5, HW_PIER, M_STONE, HW_SHADE)
-	_wall(_w(-4.7, pf + 0.52), _w(5.5, pf + 0.52), g + 4.86, g + 5.0, _b, HW_DARK.lightened(0.15))
-	# F's photos (2026-11-08): the end doors are tall copper-framed panels (about 2.3 m wide and 5 m
-	# high, the 2018 restoration) around a dark glass door with a bronze handle, and the centre
-	# opening holds a slim copper door with a lit slit.
-	for d: float in [-6.6, 7.6]:
-		_wall(_w(d - 1.15, 0.08), _w(d + 1.15, 0.08), g, g + 5.0, _b, HW_COPPER)
-		_wall(_w(d - 0.7, 0.14), _w(d + 0.7, 0.14), g, g + 3.4, _b, HW_DARK)
-		_wall(_w(d - 0.05, 0.17), _w(d + 0.05, 0.17), g + 0.9, g + 2.1, _b, HW_COPPER.lightened(0.3))
-	_wall(_w(-0.2, pf + 0.1), _w(1.0, pf + 0.1), g, g + 3.9, _b, HW_COPPER)
-	_mode = M_LAMP
-	_wall(_w(0.3, pf + 0.13), _w(0.5, pf + 0.13), g + 0.6, g + 3.4, _b, HW_GLOW)
-	_mode = M_STONE
-	_hw_panes(false, 0.0, 1.0, [-8.9, 9.7], [0.9], 1.8, 3.4, HW_GLASS)
-	var scale := 0.42 / (Neon.ROW_H * Neon.PIXEL)
-	var mid := _w(0.4, pf + 0.1)
-	signs.append(["WARSZAWA", Vector3(mid.x, g + 4.55, mid.y), Vector3(_b.x, 0.0, _b.y), scale, HW_LETTERS])
-	# A granite step before the portal and three flagpoles on the square, north of it.
-	_lbox(0.4, pf + 1.2, 6.0, 1.2, g - 0.3, g + 0.14, Color("#bdb6a8"), M_STONE, Color("#c9c2b3"))
-	for k in 3:
-		var p := _w(12.5 + 1.6 * k, 4.0)
-		_beam(Vector3(p.x, g, p.y), Vector3(p.x, g + 9.0, p.y), 0.12, Color("#e6e6e2"))
-		_hw_flag(p, g + 7.6, 1.25)
-	# Behind: the U of 25 m wings (Świętokrzyska's, the west end, the south one) round the low hall.
-	var back := PackedVector2Array()
-	for q: Vector2 in [Vector2(-16.1, -5.0), Vector2(-10.5, -5.0), Vector2(-10.5, -15.6), Vector2(-8.6, -15.6),
-			Vector2(-8.6, -47.4), Vector2(3.2, -47.4), Vector2(3.2, -15.6), Vector2(11.2, -15.6), Vector2(11.2, -5.5),
-			Vector2(17.4, -5.5), Vector2(18.8, -54.4), Vector2(-16.1, -54.5)]:
-		back.append(_w(q.x, q.y))
-	var back_rows := []
-	for k in 6:
-		back_rows.append(3.6 + 3.6 * k)
-	_hw_back_panes(back, back_rows)
-	_prism(back, g - 0.6, g + HW_BACK, HW_STONE, HW_MEMBRANE, M_STONE, M_STONE)
-	_parapet(back, g + HW_BACK, 0.5, HW_SHADE)
-	for h: Vector2 in [Vector2(14.5, -20.0), Vector2(14.5, -32.0), Vector2(-12.5, -26.0), Vector2(-3.0, -51.0)]:
-		var hp := _w(h.x, h.y)
-		_prism(_circle(hp, 0.9, 8), g + HW_BACK, g + HW_BACK + 1.3, Color("#9a9a96"), Color("#7d7d79"), M_STONE, M_STONE)
-	# The hall: low stone walls under a glass ridge roof.
-	var ct := HW_COURT
-	_prism(_lrect(ct), g - 0.6, g + 7.5, HW_SHADE, none, M_STONE)
-	var cu0 := ct.position.x
-	var cu1 := ct.position.x + ct.size.x
-	var cm := (cu0 + cu1) * 0.5
-	var v0 := ct.position.y
-	var v1 := ct.position.y + ct.size.y
-	for half: Array in [[cu0, cm], [cu1, cm]]:
-		var ea: Vector2 = _w(half[0], v0)
-		var eb: Vector2 = _w(half[0], v1)
-		var ra: Vector2 = _w(half[1], v0)
-		var rb: Vector2 = _w(half[1], v1)
-		# The slope rises towards the ridge: its normal leans back the other way.
-		var lean := -1.0 if half[0] < cm else 1.0
-		var up := Vector3(_a.x * lean * 0.3, 1.0, _a.y * lean * 0.3).normalized()
-		_mode = M_GLASS_ROOF
-		_quad(Vector3(ea.x, g + 7.5, ea.y), Vector3(eb.x, g + 7.5, eb.y), Vector3(rb.x, g + 9.3, rb.y),
-				Vector3(ra.x, g + 9.3, ra.y), up, HW_HALL_GLASS)
-	# The hall roof's two gable ends.
-	_mode = M_STONE
-	for v: float in [v0, v1]:
-		var l := _w(cu0, v)
-		var r := _w(cu1, v)
-		var m := _w(cm, v)
-		var nv := -_b if v == v0 else _b
-		_tri(Vector3(l.x, g + 7.5, l.y), Vector3(r.x, g + 7.5, r.y), Vector3(m.x, g + 9.3, m.y), Vector3(nv.x, 0.0, nv.y), HW_SHADE,
-				Vector2(-1, -1), Vector2(-1, -1), Vector2(-1, -1), -1.0)
-	_mode = M_STONE
-	_collide(ring)
-
-
-## A projecting stone cornice round a local rectangle at y: a fascia half out, then the slab
-## `out` m proud and `h` tall, a dark shadow line under the slab's lip so it reads from the street.
-func _hw_cornice(r: Rect2, y: float, out: float, h: float) -> void:
-	var none := Color(0, 0, 0, 0)
-	_prism(_lrect(r, out * 0.45), y, y + h * 0.4, HW_SHADE, none, M_STONE)
-	_prism(_lrect(r, out), y + h * 0.4, y + h, HW_PIER, HW_SHADE, M_STONE, M_STONE)
-	_prism(_lrect(r, out - 0.05), y + h * 0.4 - 0.18, y + h * 0.4, HW_DARK.lightened(0.2), none, M_STONE)
-	_mode = M_STONE
-
-
-## A floodlight strip (M_LAMP) down a pilaster's face: 0.3 m wide at local `at`, facing `out`.
-func _hw_glow_strip(at: Vector2, out: Vector2, y0: float, y1: float) -> void:
-	var keep := _mode
-	_mode = M_LAMP
-	var n := _a * out.x + _b * out.y
-	var t := Vector2(-n.y, n.x)
-	var c := _w(at.x, at.y)
-	_wall(c - t * 0.15, c + t * 0.15, y0, y1, n, HW_GLOW)
-	_mode = keep
-
-
-## A small white-over-red flag off a pole at `p`, its top at `y`.
-func _hw_flag(p: Vector2, y: float, flen: float) -> void:
-	var keep := _mode
-	_mode = M_STONE
-	var d := _a
-	var n := Vector3(_b.x, 0.0, _b.y)
-	var q := p + d * flen
-	var h := flen * 0.32
-	_quad(Vector3(p.x, y, p.y), Vector3(q.x, y, q.y), Vector3(q.x, y - h, q.y), Vector3(p.x, y - h, p.y), n, Color("#f2f2ee"))
-	_quad(Vector3(p.x, y - h, p.y), Vector3(q.x, y - h, q.y), Vector3(q.x, y - 2.0 * h, q.y), Vector3(p.x, y - 2.0 * h, p.y), n,
-			Color("#c8203a"))
-	_mode = keep
-
-
-## Rows of small windows round the back wings' ring, on every edge that faces the street or the
-## hall (an edge against the shaft or a front wing is skipped; over the hall, from its roof up).
-func _hw_back_panes(back: PackedVector2Array, rows: Array) -> void:
-	var keep := _mode
-	_mode = M_GLASS
-	var hidden := [_lrect(HW_SHAFT, 0.5), _lrect(HW_WING_N, 0.5), _lrect(HW_WING_S, 0.5)]
-	var hall := _lrect(HW_COURT, 0.5)
-	var along := 0.0
-	for i in back.size():
-		var a := back[i]
-		var b := back[(i + 1) % back.size()]
-		var length := a.distance_to(b)
-		var e := (b - a) / length
-		var out := _out(back, a, b)
-		var probe := (a + b) * 0.5 + out * 1.0
-		var skip := false
-		for r: PackedVector2Array in hidden:
-			if Geometry2D.is_point_in_polygon(probe, r):
-				skip = true
-		var n := floori((length - 1.0) / 3.2)
-		if skip or n < 1:
-			along += length
-			continue
-		var over_hall := Geometry2D.is_point_in_polygon(probe, hall)
-		var t0 := (length - n * 3.2) * 0.5 + 1.6
-		for k in n:
-			var p := a + e * (t0 + k * 3.2) + out * 0.07
-			for y0: float in rows:
-				if over_hall and y0 < 8.2:
-					continue
-				_wall(p - e * 0.65, p + e * 0.65, _g + y0, _g + y0 + 1.8, out, HW_GLASS, along + t0 + k * 3.2)
-		along += length
-	_mode = keep
 
 
 # --- Cedet (the 1951 Central Department Store) --------------------------------------------------
@@ -8762,11 +6649,19 @@ const KR_REAR := Color("#c9aa96")
 const KR_RECESS := Color("#3d302b")
 const KR_UNDER := Color("#8d6f5e")
 const KR_FRAME := Color("#f4f2ec")
-const KR_GLASS := Color("#2e3640")
+const KR_GLASS := Color("#6b6f70")
 const KR_TILE := Color("#3f4448")
 const KR_STONE := Color("#8c8a86")
-const KR_ROOF := Color("#4b4d51")
+const KR_EDGE := Color("#4b4d51")     # the dark metal lip on the boxes and under the windows
+const KR_ROOF := Color("#73747a")
+const KR_COPING := Color("#b9b3a8")   # the roof boxes' pale tops
+const KR_REVEAL := 0.12      # how deep a window sits in the wall
+const KR_SIDE := 1.2         # a corner window's width on the box's side, of 1.55
+const KR_FRAME_BROWN := Color("#86553a")
+const KR_BLIND := Color("#cfc7b8")
 const KR_WOOD := Color("#7a5534")
+const KR_PLANTS := [Color("#5f7d3c"), Color("#7a8f45"), Color("#96486c")]  # evergreens and heather, right in any season
+const KR_DISH := Color("#e6e4de")
 const KR_SHOP := Color("#8fa3ad")
 
 
@@ -8814,12 +6709,59 @@ func _kr_face(u0: float, v0: float, u1: float, v1: float, y0: float, y1: float, 
 	_wall(_w(u0, v0), _w(u1, v1), y0, y1, _a * out.x + _b * out.y, col, u0)
 
 
-## A pair of casements in heavy white frames, the block's one window, u0 to u1 on the plane `v`.
-func _kr_pair(u0: float, u1: float, v: float, y: float) -> void:
+## The block's window, a pair of casements in one white frame, u0 to u1 on the plane `v`. `corner`
+## makes the left stile the half of a corner post that `_kr_corner` finishes.
+func _kr_pair(u0: float, u1: float, v: float, y: float, frame := KR_FRAME, corner := false) -> void:
 	var m := (u0 + u1) * 0.5
-	var lit := _lit_flat(m, y)
-	_framed(_w(u0, v), _w(m, v), y, y + KR_WIN, _b, KR_FRAME, KR_GLASS, u0, lit)
-	_framed(_w(m, v), _w(u1, v), y, y + KR_WIN, _b, KR_FRAME, KR_GLASS, m, lit)
+	var keep := _mode
+	_mode = M_STONE
+	_kr_face(u0, v, u1, v, y, y + KR_WIN, Vector2(0, 1), frame)
+	_mode = _lit_flat(m, y)
+	_kr_face(u0 + (0.13 if corner else 0.08), v + 0.04, m - 0.05, v + 0.04, y, y + KR_WIN - 0.14, Vector2(0, 1), KR_GLASS)
+	_kr_face(m + 0.05, v + 0.04, u1 - 0.1, v + 0.04, y, y + KR_WIN - 0.14, Vector2(0, 1), KR_GLASS)
+	_mode = keep
+
+
+## The row's window seen in the wall between two boxes: set back in the roughcast over a dark metal
+## sill. It is the frame's plane that lies deeper, so from above the wall hides its foot (a white
+## bottom rail there drew a dashed line between the boxes, F's reel, 2026-12-23).
+func _kr_set_back(u0: float, u1: float, y: float, frame: Color, corner: bool) -> void:
+	var v := KR_WALL_V - KR_REVEAL
+	_kr_pair(u0, u1, v, y, frame, corner)
+	_kr_level([_w(u0, v), _w(u1, v), _w(u1, KR_WALL_V), _w(u0, KR_WALL_V)], y, true, KR_EDGE)
+	_kr_level([_w(u0, v), _w(u1, v), _w(u1, KR_WALL_V), _w(u0, KR_WALL_V)], y + KR_WIN, false, KR_UNDER)
+	if not corner:  # beside a balcony the frame's end stands free, a white post
+		_kr_face(u0 + 0.02, KR_WALL_V, u0 + 0.02, v, y, y + KR_WIN, Vector2(1, 0), frame)
+
+
+## A flat strip over (`up`) or under a window's opening.
+func _kr_level(p: Array[Vector2], y: float, up: bool, col: Color) -> void:
+	_quad(Vector3(p[0].x, y, p[0].y), Vector3(p[1].x, y, p[1].y), Vector3(p[2].x, y, p[2].y), Vector3(p[3].x, y, p[3].y),
+			Vector3.UP if up else Vector3.DOWN, col)
+
+
+## The corner window's other half: the box's downhill side at `u1` opened from the inner corner out,
+## the glass set back as deep as the wall's, so both meet in one white post and one sill runs round.
+## The side's plaster stays below, above and as a narrow pier at the box's edge. `blind` hangs
+## that far down inside (0 none).
+func _kr_corner(u1: float, y0: float, y1: float, y: float, frame: Color, blind: float) -> void:
+	var u := u1 - KR_REVEAL
+	var from := KR_WALL_V - KR_REVEAL
+	var to := KR_WALL_V + KR_SIDE
+	var side := Vector2(1, 0)
+	_mode = M_STONE
+	_kr_face(u1, KR_BOX_V, u1, KR_WALL_V, y0, y, side, KR_TAN)
+	_kr_face(u1, KR_BOX_V, u1, KR_WALL_V, y + KR_WIN, y1, side, KR_TAN)
+	_kr_face(u1, KR_BOX_V, u1, to, y, y + KR_WIN, side, KR_TAN)
+	_kr_face(u, to, u, from, y, y + KR_WIN, side, frame)
+	_kr_face(u1, to, u, to, y, y + KR_WIN, Vector2(0, -1), KR_UNDER)
+	_kr_level([_w(u, to), _w(u1, to), _w(u1, KR_WALL_V), _w(u, KR_WALL_V)], y, true, KR_EDGE)
+	_kr_level([_w(u, to), _w(u1, to), _w(u1, KR_WALL_V), _w(u, KR_WALL_V)], y + KR_WIN, false, KR_UNDER)
+	_mode = _lit_flat(u1 + 1.05, y)
+	_kr_face(u + 0.04, to - 0.15, u + 0.04, from + 0.13, y, y + KR_WIN - 0.14 - blind, side, KR_GLASS)
+	_mode = M_STONE
+	if blind > 0.0:
+		_kr_face(u + 0.04, to - 0.15, u + 0.04, from + 0.13, y + KR_WIN - 0.14 - blind, y + KR_WIN - 0.14, side, KR_BLIND)
 
 
 ## What stands behind an upstand: a flat rim `w` wide at y round `poly`, its inner faces and the
@@ -8845,42 +6787,63 @@ func _kr_front() -> void:
 		var top := KR_HIGH if c < 4 else KR_LOW
 		var rows: int = KR_ROWS[0] if c < 4 else KR_ROWS[1]
 		var next := _kr_col(c + 1) - KR_HALF if c < 8 else KR_BAY
-		# the wall right of the column, up to the next one, a window on every storey
-		_kr_face(u1, KR_WALL_V, next, KR_WALL_V, KR_D, top if c != 3 else KR_LOW, Vector2(0, 1), KR_SPANDREL)
+		# the wall right of the column, up to the next one: a band of plaster under each row of
+		# windows, which fill it from box to box
+		var end := minf(next, u1 + 2.11)
+		var foot := KR_D
+		for k in rows + 1:
+			var head := _kr_sill(k) if k < rows else top
+			_kr_face(u1, KR_WALL_V, end, KR_WALL_V, foot, head, Vector2(0, 1), KR_SPANDREL)
+			if k < rows:
+				_kr_set_back(u1 - (KR_REVEAL if (k - c) % 2 != 0 else 0.0), end, head, _kr_frame(c, k), (k - c) % 2 != 0)
+			foot = head + KR_WIN
+		if end < next:
+			_kr_face(end, KR_WALL_V, next, KR_WALL_V, KR_D, top, Vector2(0, 1), KR_SPANDREL)
+			_kr_face(end, KR_WALL_V, end, KR_WALL_V - KR_REVEAL, KR_SILL, top, Vector2(-1, 0), KR_UNDER)
 		if c == 3:
-			_kr_face(u1, KR_WALL_V, KR_STEP, KR_WALL_V, KR_LOW, KR_HIGH, Vector2(0, 1), KR_SPANDREL)
-		for k in rows:
-			_kr_pair(u1 + 0.02, minf(next - 0.02, u1 + 2.1), KR_WALL_V, _kr_sill(k))
+			_kr_face(end, KR_WALL_V, KR_STEP, KR_WALL_V, KR_LOW, KR_HIGH, Vector2(0, 1), KR_SPANDREL)
+			_kr_face(end, KR_WALL_V, end, KR_WALL_V - KR_REVEAL, KR_LOW, KR_HIGH, Vector2(-1, 0), KR_UNDER)
 		# the boxes from the top down: a gap on every other storey, the odd columns a storey off
 		var y1 := top
-		var r := rows - 1
-		while r >= 0:
-			if (r - c) % 2 == 0:
-				var sill := _kr_sill(r)
-				_kr_box(u0, u1, sill + KR_WIN, y1, y1 < top - 0.1)
-				# the hole between two boxes, open to the balcony's sunk floor
-				kit_deep_loggia(u0, u1, sill - 0.8, sill + KR_WIN, KR_WALL_V, KR_DEEP_V, KR_RECESS, KR_SPANDREL, KR_GLASS,
-						_lit_flat(u1 + 1.05, sill))
-				y1 = sill + 0.1
-			else:
-				# the corner window: the row's window turns onto the box's downhill side
-				var y := _kr_sill(r)
-				_framed(_w(u1, KR_WALL_V + 1.12), _w(u1, KR_WALL_V + 0.1), y, y + KR_WIN, _a, KR_FRAME, KR_GLASS, u,
-						_lit_flat(u1 + 1.05, y))
-			r -= 1
-		_kr_box(u0, u1, KR_D, y1, true)
+		for r in range(rows - 1, -1, -1):
+			if (r - c) % 2 != 0:
+				continue
+			var sill := _kr_sill(r)
+			_kr_box(c, r + 1, u0, u1, sill + KR_WIN, y1, y1 < top - 0.1)
+			# the hole between two boxes, open to the balcony's sunk floor
+			kit_deep_loggia(u0, u1, sill - 0.8, sill + KR_WIN, KR_WALL_V, KR_DEEP_V, KR_RECESS, KR_SPANDREL, KR_GLASS,
+					_lit_flat(u1 + 1.05, sill))
+			y1 = sill + 0.1
+		_kr_box(c, 0, u0, u1, KR_D, y1, true)
 
 
-## One box from its soffit y0 to its parapet y1; `balcony` when a balcony stands in its top.
-func _kr_box(u0: float, u1: float, y0: float, y1: float, balcony: bool) -> void:
+## A window's frame: white, brown in the one flat that kept its wood (photo 1, fifth storey, low end).
+func _kr_frame(c: int, row: int) -> Color:
+	return KR_FRAME_BROWN if row == 4 and c >= 7 else KR_FRAME
+
+
+## One box of column `c` from its soffit y0 to its parapet y1. `row` is the storey behind its closed
+## part, where the row's window turns the corner onto it; `balcony` when a balcony stands in its top.
+func _kr_box(c: int, row: int, u0: float, u1: float, y0: float, y1: float, balcony: bool) -> void:
 	_mode = M_STONE
 	_kr_face(u0, KR_BOX_V, u1, KR_BOX_V, y0, y1, Vector2(0, 1), KR_TAN)
-	_kr_face(u0, KR_WALL_V, u0, KR_BOX_V, y0, y1, Vector2(-1, 0), KR_TAN)
-	_kr_face(u1, KR_BOX_V, u1, KR_WALL_V, y0, y1, Vector2(1, 0), KR_TAN)
+	_kr_face(u0, KR_WALL_V - KR_REVEAL, u0, KR_BOX_V, y0, y1, Vector2(-1, 0), KR_TAN)
+	var sill := _kr_sill(row)
+	if (row - c) % 2 != 0 and sill > y0 and sill + KR_WIN < y1:
+		var deal := _hash01(c * 2.3 + 0.7, row * 1.9 + 3.1)
+		_kr_corner(u1, y0, y1, sill, _kr_frame(c, row), 0.0 if deal < 0.5 else (0.4 if deal < 0.78 else 0.8))
+	else:
+		_kr_face(u1, KR_BOX_V, u1, KR_WALL_V, y0, y1, Vector2(1, 0), KR_TAN)
 	_soffit(PackedVector2Array([_w(u0, KR_DEEP_V), _w(u1, KR_DEEP_V), _w(u1, KR_BOX_V), _w(u0, KR_BOX_V)]), y0, KR_UNDER)
 	if balcony:
 		_kr_tray(PackedVector2Array([_w(u0, KR_DEEP_V), _w(u1, KR_DEEP_V), _w(u1, KR_BOX_V), _w(u0, KR_BOX_V)]),
-				y1, 0.9, 0.14, KR_ROOF, KR_UNDER.darkened(0.25), KR_RECESS)
+				y1, 0.9, 0.14, KR_EDGE, KR_UNDER.darkened(0.25), KR_RECESS)
+		# a flower box hung on the parapet of every fourth balcony or so (photos 1, 4 and 5)
+		var plant := _hash01(c * 3.1 + 1.3, row * 2.7 + 0.9)
+		if plant < 0.28:
+			var from := u0 + 0.25 + plant * 2.0
+			_mode = M_STONE
+			_kbox(from, from + 1.25, KR_BOX_V - 0.1, KR_BOX_V + 0.2, y1 - 0.02, y1 + 0.3, KR_PLANTS[int(plant * 50.0) % 3])
 
 
 ## The last bay: flat wall, a window a storey, the terrace on top.
@@ -8888,7 +6851,7 @@ func _kr_last_bay() -> void:
 	_mode = M_STONE
 	_kr_face(KR_BAY, KR_WALL_V, KR_LEN, KR_WALL_V, KR_D, KR_TERRACE, Vector2(0, 1), KR_TAN)
 	for k in 6:
-		_kr_pair(KR_BAY + 0.35, KR_LEN - 0.45, KR_WALL_V, _kr_sill(k))
+		_kr_pair(KR_BAY + 0.35, KR_LEN - 0.45, KR_WALL_V + 0.04, _kr_sill(k), _kr_frame(9, k))
 
 
 ## slab: the ends, the step in the roof and the terrace's two walls. The rear is _kr_rear's.
@@ -8920,18 +6883,61 @@ func _kr_roofs() -> void:
 			line.append_array([_w(KR_BAY, KR_WALL_V), _w(KR_BAY, KR_BAY_V), _w(KR_LEN, KR_BAY_V), _w(KR_LEN, KR_REAR_V), _w(KR_STEP, KR_REAR_V)])
 			var e := _kr_col(4) - KR_HALF
 			_mode = M_STONE
-			_cap(PackedVector2Array([_w(e, KR_WALL_V), _w(KR_STEP, KR_WALL_V), _w(KR_STEP, KR_BOX_V), _w(e, KR_BOX_V)]), KR_LOW, KR_ROOF)
-		_kr_tray(line, KR_HIGH if low == 0 else KR_LOW, 0.5, 0.25, KR_ROOF.lightened(0.12), KR_TAN, KR_ROOF)
+			_cap(PackedVector2Array([_w(e, KR_WALL_V), _w(KR_STEP, KR_WALL_V), _w(KR_STEP, KR_BOX_V), _w(e, KR_BOX_V)]), KR_LOW, KR_EDGE)
+		_kr_tray(line, KR_HIGH if low == 0 else KR_LOW, 0.5, 0.25, KR_EDGE, KR_TAN, KR_ROOF)
 	_kr_tray(PackedVector2Array([_w(KR_BAY, KR_BAY_V), _w(KR_LEN, KR_BAY_V), _w(KR_LEN, KR_WALL_V), _w(KR_BAY, KR_WALL_V)]),
-			KR_TERRACE, 0.9, 0.2, KR_ROOF.lightened(0.12), KR_TAN, KR_ROOF)
+			KR_TERRACE, 0.9, 0.2, KR_EDGE, KR_TAN, KR_ROOF)
 	for s: Vector4 in [Vector4(5.7, 11.9, KR_HIGH, 34.6), Vector4(19.4, 25.7, KR_LOW, 31.9), Vector4(32.2, 38.3, KR_LOW, 31.9)]:
 		var box := PackedVector2Array([_w(s.x, KR_REAR_V - 0.25), _w(s.y, KR_REAR_V - 0.25), _w(s.y, -6.5), _w(s.x, -6.5)])
 		_kr_face(s.x, -6.5, s.y, -6.5, s.z - 0.5, s.w, Vector2(0, 1), KR_TAN)
 		_kr_face(s.x, KR_REAR_V, s.x, -6.5, s.z - 0.5, s.w, Vector2(-1, 0), KR_TAN)
 		_kr_face(s.y, -6.5, s.y, KR_REAR_V, s.z - 0.5, s.w, Vector2(1, 0), KR_TAN)
-		_kr_tray(box, s.w, 1.0, 0.35, KR_TAN.lightened(0.12), KR_UNDER, KR_ROOF)
+		_kr_tray(box, s.w, 1.0, 0.35, KR_COPING, KR_UNDER, KR_ROOF)
 		# the machine room's small window to the street
 		_framed(_w(s.y - 1.7, -6.5), _w(s.y - 0.7, -6.5), s.w - 2.1, s.w - 1.2, _b, KR_FRAME, KR_GLASS, s.x)
+	_kr_roof_things()
+
+
+## dishes, aerials, vents: what the 2026 orthophoto shows on the decks. The big dish stands behind the
+## parapet at the low end, a small one on the high roof, both turned south.
+func _kr_roof_things() -> void:
+	_mode = M_STONE
+	for d: Vector4 in [Vector4(35.2, -1.4, KR_LOW, 0.95), Vector4(12.4, -1.5, KR_HIGH, 0.55)]:
+		_kr_dish(d.x, d.y, d.z - 0.5, d.w)
+	for m: Vector4 in [Vector4(18.2, -2.2, KR_HIGH, 3.4), Vector4(29.6, -3.2, KR_LOW, 2.8)]:
+		var foot := Vector3(_w(m.x, m.y).x, m.z - 0.5, _w(m.x, m.y).y)
+		var head := foot + Vector3.UP * m.w
+		var along := Vector3(_a.x, 0.0, _a.y)
+		var across := Vector3(_b.x, 0.0, _b.y)
+		_beam(foot, head, 0.09, KR_DISH.darkened(0.3), false)
+		_beam(head - Vector3.UP * 0.25 - along * 0.8, head - Vector3.UP * 0.25 + along * 0.8, 0.07, KR_DISH.darkened(0.3), false)
+		for k in 3:
+			var c := head - Vector3.UP * 0.25 + along * (k - 1) * 0.65
+			_beam(c - across * (0.5 - 0.1 * k), c + across * (0.5 - 0.1 * k), 0.06, KR_DISH.darkened(0.3), false)
+	for q: Vector3 in [Vector3(3.2, -8.6, KR_HIGH), Vector3(3.4, -10.2, KR_HIGH), Vector3(15.4, -8.2, KR_HIGH), Vector3(15.6, -9.8, KR_HIGH),
+			Vector3(28.6, -8.0, KR_LOW), Vector3(28.8, -9.6, KR_LOW), Vector3(40.2, -9.2, KR_LOW)]:
+		_lbox(q.x, q.y, 0.42, 0.32, q.z - 0.5, q.z + 0.25, KR_COPING.darkened(0.12), M_STONE, KR_EDGE)
+
+
+## A satellite dish of radius `r` on a short post at (u, v), its bowl turned south and up: a hollow
+## of seven faces, seen from both sides.
+func _kr_dish(u: float, v: float, y: float, r: float) -> void:
+	var at := _w(u, v)
+	var c := Vector3(at.x, y + 0.7 + r, at.y)
+	_beam(Vector3(at.x, y, at.y), c, 0.12, KR_DISH.darkened(0.35), false)
+	var look := Vector3(0.0, 0.55, 0.84).normalized()
+	var right := Vector3.RIGHT
+	var up := look.cross(right).normalized()
+	var none := Vector2(-1, -1)
+	for k in 7:
+		var a := c + look * r * 0.3 + (right * cos(TAU * k / 7.0) + up * sin(TAU * k / 7.0)) * r
+		var b := c + look * r * 0.3 + (right * cos(TAU * (k + 1) / 7.0) + up * sin(TAU * (k + 1) / 7.0)) * r
+		var n := (b - a).cross(c - a).normalized()
+		if n.dot(look) < 0.0:
+			n = -n
+		_tri(a, b, c, n, KR_DISH, none, none, none, -1.0)
+		_tri(a - look * 0.03, c - look * 0.03, b - look * 0.03, -n, KR_DISH.darkened(0.18), none, none, none, -1.0)
+	_beam(c, c + look * r * 0.95, 0.06, KR_DISH.darkened(0.35), false)
 
 
 ## garage_base, base_cladding, entrance: the dark tiled ground floor just behind the wall over it,
@@ -8964,7 +6970,7 @@ func _kr_rear() -> void:
 	_kr_face(step, 0.0, KR_LEN - KR_U0, 0.0, _g - 0.8, KR_HIGH, Vector2(0, 1), KR_REAR)
 	for u: float in [41.2, 30.6, 27.3, 17.6, 13.9, 2.9]:
 		for k: int in int(KR_ROWS[0] if u < KR_STEP else KR_ROWS[1]):
-			_kr_pair(KR_LEN - u - 1.2, KR_LEN - u + 1.2, 0.0, _kr_sill(k))
+			_kr_pair(KR_LEN - u - 1.2, KR_LEN - u + 1.2, 0.04, _kr_sill(k))
 	for s: Vector3 in [Vector3(5.7, 11.9, 34.6), Vector3(19.4, 25.7, 31.9), Vector3(32.2, 38.3, 31.9)]:
 		var a := KR_LEN - s.y
 		var b := KR_LEN - s.x
@@ -12079,6 +10085,11 @@ func _nbp_centrala_roof(offices: PackedVector2Array) -> void:
 		Vector4(19.4, 17.0, 7.8, 10.0), Vector4(18.0, 111.0, 4.5, 14.4),
 		Vector4(74.9, 47.0, 6.5, 18.4),
 		Vector4(74.3, 113.9, 7.1, 12.0),
+		# The west range's plant, packed end to end on a pale deck (3D view top, the reel's frame).
+		Vector4(17.0, 123.6, 3.4, 3.0), Vector4(22.6, 122.8, 3.0, 4.2), Vector4(22.8, 101.0, 4.6, 6.0),
+		Vector4(16.6, 97.5, 3.6, 8.4), Vector4(20.0, 88.0, 7.4, 5.2), Vector4(17.2, 79.0, 4.0, 6.6),
+		Vector4(23.0, 76.5, 3.6, 9.0), Vector4(19.6, 65.0, 6.8, 7.6), Vector4(17.0, 54.0, 3.8, 6.4),
+		Vector4(22.8, 50.0, 4.0, 10.0), Vector4(18.6, 39.0, 5.6, 8.0), Vector4(22.6, 29.0, 3.8, 6.0),
 	]:
 		_lbox(plant.x, plant.y, plant.z * 0.5, plant.w * 0.5, deck, deck + 1.25,
 				NBP_CENTRALA_COPING, M_STONE, NBP_CENTRALA_ROOF.lightened(0.18))
@@ -12278,8 +10289,17 @@ func _nbp_centrala_courts() -> void:
 		var start: Vector2 = face[0]
 		var end: Vector2 = face[1]
 		var width := kit_front(_nbp_centrala_at(start.x, start.y), _nbp_centrala_at(end.x, end.y))
+		# Every court window is a pair of tall leaves in a pale frame (3D view h315 and the reel's frame).
+		var cols: Array = []
 		for run: Array in face[2]:
-			_nbp_centrala_punched_band(run[0], run[1], 1.05, 34.49, run[2], 8)
+			for k: int in run[2]:
+				var u := lerpf(run[0], run[1], (k + 0.5) / float(run[2]))
+				cols.append_array([u - 0.46, u + 0.46])
+		kit_panes(cols, NBP_CENTRALA_OFFICE_ROWS.map(func(sill: float) -> float: return _g + sill), 0.74, 2.3,
+				NBP_CENTRALA_GLASS, 0.06)
+		for sill: float in NBP_CENTRALA_OFFICE_ROWS:
+			for k in range(0, cols.size(), 2):
+				_kquad(cols[k] - 0.55, cols[k] + 1.47, _g + sill - 0.22, _g + sill - 0.06, 0.09, NBP_CENTRALA_COPING.lightened(0.25))
 		_nbp_centrala_punched_band(0.65, width - 0.65, 34.8, 36.06, 66, 1)
 		kit_shade(0.12, width - 0.12, _g + 34.8, 0.18, NBP_CENTRALA_WALL)
 		var divider: float = 51.0 if start.x == 26.5 else 61.5

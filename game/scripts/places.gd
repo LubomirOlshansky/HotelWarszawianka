@@ -5,8 +5,8 @@ extends Node3D
 ##
 ## What it does that the hand wiring did not:
 ##  - a place's static dressing (`Place.pour`) is merged here into ONE MeshInstance3D per map
-##    sector and shadow setting (`places_<cx>_<cz>`), in the actors' material, so dressing costs
-##    one draw call per sector however many places stand in it (before: one per place and, for
+##    CELL and shadow setting (`places_<cx>_<cz>`), in the actors' material, so dressing costs
+##    one draw call per cell however many places stand in it (before: one per place and, for
 ##    street_details, park_details and Tamka, one per 256 m cell of their own);
 ##  - every row has a triangle budget and a count of the draw items of its own it may add
 ##    (`own`: a mesh with its own material, a mover), which check_places.gd holds it to.
@@ -21,9 +21,10 @@ const Models := preload("res://scripts/models.gd")
 const Place := preload("res://scripts/place.gd")
 const Weather := preload("res://scripts/weather.gd")
 
-## The merge cell: a map sector (512 m). Both city paths use the same cells, so the merged
-## meshes are the same on the runtime build and the prebuilt sectors.
-const CELL := MapBuilderRef.SECTOR
+## The merge cell: a quarter of a map sector (2026-12-22, graphics.md "Tiles"; a whole one before
+## sent some 40,000 triangles off the screen in the main pass and again in the shadows). Both city paths use
+## the same cells, so the merged meshes are the same on the runtime build and the prebuilt sectors.
+const CELL := MapBuilderRef.INSTANCE_CELL
 
 ## One row per place, in the order the places were built by hand (Tamka last):
 ##   key    short id (the log line, the check's facts)
@@ -63,6 +64,8 @@ const TABLE: Array[Dictionary] = [
 	{"key": "jarmark_rides", "script": preload("res://scripts/jarmark_rides.gd"), "node": "JarmarkRides", "tris": 4500, "own": 1,
 			"solo": ["jarmark"]},
 	{"key": "syrenka_plaza", "script": preload("res://scripts/syrenka_plaza.gd"), "node": "SyrenkaPlaza", "tris": 4000, "own": 0},
+	{"key": "norblin_lane", "script": preload("res://scripts/norblin_lane.gd"), "node": "NorblinLane", "tris": 31500, "own": 0,
+			"solo": ["norblin"]},
 	{"key": "towarowa22_life", "script": preload("res://scripts/towarowa22_life.gd"), "node": "Towarowa22Life", "tris": 20800, "own": 0,
 			"solo": ["towarowa22"]},
 	{"key": "spire_staff_door", "script": preload("res://scripts/spire_staff_door.gd"), "node": "SpireStaffDoor", "tris": 1700, "own": 0},
@@ -71,12 +74,19 @@ const TABLE: Array[Dictionary] = [
 			"solo": ["resort"]},
 	{"key": "bankowy_east_strip", "script": preload("res://scripts/bankowy_east_strip.gd"), "node": "BankowyEastStrip", "tris": 6400, "own": 0,
 			"solo": ["bankowy_east"]},
+	{"key": "wilenski_square", "script": preload("res://scripts/wilenski_square.gd"), "node": "WilenskiSquare", "tris": 11500, "own": 0},
 	{"key": "blekitny_plaza", "script": preload("res://scripts/blekitny_plaza.gd"), "node": "BlekitnyPlaza", "tris": 6400, "own": 0,
 			"solo": ["blekitny"]},
 	{"key": "mdm_square", "script": preload("res://scripts/mdm_square.gd"), "node": "MdmSquare", "tris": 2400, "own": 0,
 			"solo": ["mdm"]},
+	{"key": "mdm_life", "script": preload("res://scripts/mdm_life.gd"), "node": "MdmLife", "tris": 22600, "own": 0,
+			"solo": ["mdm"]},
+	{"key": "plac_powstancow", "script": preload("res://scripts/plac_powstancow.gd"), "node": "PlacPowstancow", "tris": 11000, "own": 0},
+	{"key": "praga_campfire", "script": preload("res://scripts/praga_campfire.gd"), "node": "PragaCampfire", "tris": 2000, "own": 1},
 	{"key": "deska_garden", "script": preload("res://scripts/deska_garden.gd"), "node": "DeskaGarden", "tris": 1230, "own": 0,
 			"solo": ["deski"]},
+	{"key": "florian_square", "script": preload("res://scripts/florian_square.gd"), "node": "FlorianSquare", "tris": 14000, "own": 0,
+			"solo": ["florian"]},
 	# The fronts study (front_kit.gd): built only with --front-study (`study` rows wait for their flag).
 	{"key": "front_study", "script": "res://scripts/front_study.gd", "node": "FrontStudy", "tris": 9000, "own": 0,
 			"study": true},
@@ -158,7 +168,7 @@ func take_summer(arrays: Array, shadows: bool, sector_anchor: Vector2) -> void:
 	_poured.append([arrays, shadows, sector_anchor, true])
 
 
-## One MeshInstance3D per (sector, shadows): the poured arrays concatenated as they are (positions,
+## One MeshInstance3D per (cell, shadows): the poured arrays concatenated as they are (positions,
 ## normals, colours and both UV sets are copied value for value, so the actors' material reads
 ## exactly what it read before). Nothing is read back from the graphics chip.
 func _merge() -> void:

@@ -29,7 +29,7 @@ it, and hand it back for acceptance. You don't decide looks and you don't spawn 
 
 0. docs/architecture/graphics.md section 5 (the cheap ways to add things).
 1. The brief: the spec (values), the objects, the shots it wants, the budget.
-2. CLAUDE.md "Hard rules" and "Code conventions"; `.claude/skills/screenshot-review/art-bible.md`;
+2. CLAUDE.md "Hard rules" and "Conventions"; `.claude/skills/screenshot-review/art-bible.md`;
    the model-from-photos skill: its **Gates** section is binding (turntable and closeups sheets,
    shape first, night, no reuse by analogy, a photo of every side) and is not repeated here.
    If `refs/<slug>/` is missing, try `python3 -I tools/refs_store.py pull <slug>`. Open its

@@ -59,6 +59,9 @@ const MIN_BUILT := 0.7
 const PICK_MS := 25.0
 const MIN_FRESH_GAIN := 0.08
 const CHAIN := 12
+## 24 Dec: one set of rolls swings the gain by 15 points on the same map (6 to 20 over six sets), so one
+## joined street failed it. The mean of three sets is measured; the gain asked for is the same.
+const FRESH_ROLLS := 3
 
 
 ## A wallet that only knows the visited map (wallet.gd `seen`) and the notebook's finds.
@@ -247,7 +250,19 @@ func _check_heat(jobs: Jobs) -> String:
 	for l: Array in [hot, warm, cold]:
 		# One line on the status card (the old hint, "Jedź do pomarańczowego światła", was 30).
 		_expect(String(l[0]).length() <= 40 and String(l[1]).length() <= 40, "a heat line over 40 characters: %s" % [l])
-	return "hot 50 s, warm 25 s, cold"
+	# Mirek's warm bag: the same kebab cools half as fast, and the seconds on the card say so.
+	var w: Node = load("res://scripts/wallet.gd").new()
+	w.persistent = false
+	w.tune["bag"] = 1
+	var had: Variant = jobs.wallet
+	jobs.wallet = w
+	jobs.set("_heat", 1.0)
+	var bagged: Array = jobs.heat_hint()
+	jobs.wallet = had
+	w.free()
+	_expect(String(bagged[0]).begins_with("Gorący jeszcze 100 s"), "heat 1.0 in the warm bag, fair 100 s: '%s' (want 100 s hot)" % bagged[0])
+	_expect(is_equal_approx(Jobs.cool_rate(100.0, true) * 2.0, Jobs.cool_rate(100.0, false)), "the bag does not halve the cooling")
+	return "hot 50 s, warm 25 s, cold; in the warm bag hot 100 s"
 
 
 ## 4. NASTĘPNE from a door: the nearest stand by road, pointed at, routed; the owner rule.
@@ -801,42 +816,44 @@ func _check_fresh(jobs: Jobs, graph: LaneGraph) -> String:
 		for i in stands.size():
 			if jobs.stand_open(i):
 				open.append(i)
-		# Chains from every few open stands (14 Dec: three starts were a sample one added stand could
-		# swing by 10 points; the measure is the visited map's gain over the whole stand set).
-		for start in range(0, open.size(), maxi(1, open.size() / 8)):
-			w.cells.clear()
-			var i: int = open[start]
-			for n in CHAIN:
-				var s: Dictionary = stands[i]
-				var rng := RandomNumberGenerator.new()
-				rng.seed = n * 7907 + i * 131 + 3
-				var pick: Dictionary = jobs.call("_pick_address", s["edge"], s["s"], Vector2(s["ring"].x, s["ring"].z), Jobs.ORDER_MIN, Jobs.ORDER_MAX, rng,
-						func(_a: Dictionary) -> bool: return true)
-				if pick.is_empty():
-					break
-				# The squares this drive passes, against what was seen before it (the same measure both ways).
-				var cells := {}
-				var dist := graph.distances_from(graph.e_b[int(s["edge"])], false)
-				if bool(pick["reached"]):
-					jobs.places.trip_share(graph, dist, int(s["edge"]), float(s["s"]), graph.e_a[int(pick["edge"])], int(pick["edge"]), float(pick["s"]), cells)
-				var fresh := 0
-				for c: int in cells:
-					fresh += 0 if w.cells.has(c) else 1
-					w.cells[c] = true
-				fresh_sum += float(fresh) / float(maxi(cells.size(), 1))
-				if not blind:
-					built.append(float(pick["built"]))
-				count += 1
-				# The next stand: the open one nearest the door, not this one.
-				var door: Vector2 = pick["door"]
-				var best := -1
-				var best_d := INF
-				for k in open:
-					var d := Vector2(stands[k]["ring"].x, stands[k]["ring"].z).distance_to(door)
-					if k != i and d < best_d:
-						best_d = d
-						best = k
-				i = best
+		# A chain from every open stand: the measure is the visited map's gain over the whole stand set. A
+		# sample of the starts swings with what is built (14 Dec: three starts, 10 points by one added stand;
+		# 23 Dec: eight starts, +6 where all 32 give +11, by nine new houses).
+		for roll in FRESH_ROLLS:
+			for start in open.size():
+				w.cells.clear()
+				var i: int = open[start]
+				for n in CHAIN:
+					var s: Dictionary = stands[i]
+					var rng := RandomNumberGenerator.new()
+					rng.seed = n * 7907 + i * 131 + 3 + roll * 1000003
+					var pick: Dictionary = jobs.call("_pick_address", s["edge"], s["s"], Vector2(s["ring"].x, s["ring"].z), Jobs.ORDER_MIN, Jobs.ORDER_MAX, rng,
+							func(_a: Dictionary) -> bool: return true)
+					if pick.is_empty():
+						break
+					# The squares this drive passes, against what was seen before it (the same measure both ways).
+					var cells := {}
+					var dist := graph.distances_from(graph.e_b[int(s["edge"])], false)
+					if bool(pick["reached"]):
+						jobs.places.trip_share(graph, dist, int(s["edge"]), float(s["s"]), graph.e_a[int(pick["edge"])], int(pick["edge"]), float(pick["s"]), cells)
+					var fresh := 0
+					for c: int in cells:
+						fresh += 0 if w.cells.has(c) else 1
+						w.cells[c] = true
+					fresh_sum += float(fresh) / float(maxi(cells.size(), 1))
+					if not blind:
+						built.append(float(pick["built"]))
+					count += 1
+					# The next stand: the open one nearest the door, not this one.
+					var door: Vector2 = pick["door"]
+					var best := -1
+					var best_d := INF
+					for k in open:
+						var d := Vector2(stands[k]["ring"].x, stands[k]["ring"].z).distance_to(door)
+						if k != i and d < best_d:
+							best_d = d
+							best = k
+					i = best
 		means.append(fresh_sum / float(maxi(count, 1)))
 		jobs.wallet = null
 		w.free()

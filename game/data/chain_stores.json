@@ -4571,14 +4571,14 @@
     0.329,
     0.944
    ],
-   "proud": 0.36,
+   "proud": 0.11,
    "sector": [
     -3,
     -2
    ],
    "door": [
-    -1528.3,
-    -669.9
+    -1528.4,
+    -670.2
    ],
    "fit": {
     "h": 20.8,
@@ -4588,8 +4588,8 @@
    },
    "drawn": {
     "kind": "wall",
-    "walk": 0.36,
-    "upper": 0.36,
+    "walk": 0.11,
+    "upper": 0.11,
     "glass_top": null
    },
    "host": 2706,
@@ -5311,26 +5311,28 @@
     0.378,
     0.926
    ],
-   "proud": 0.39,
+   "proud": 1.5,
    "sector": [
     -1,
     -1
    ],
    "door": [
-    -153.5,
-    -99.7
+    -153.0,
+    -98.7
    ],
    "fit": {
-    "foil": true,
+    "dress": true,
+    "foil": false,
     "h": 34.0,
     "parking": 13.6,
     "pavilion": false,
-    "room": 2.0
+    "room": 2.0,
+    "top": 3.2
    },
    "drawn": {
-    "kind": "wall",
-    "walk": 0.39,
-    "upper": 0.39,
+    "kind": "arcade",
+    "walk": 0.03,
+    "upper": 1.5,
     "glass_top": null
    },
    "host": 2745,
@@ -10004,14 +10006,14 @@
     0.949,
     -0.315
    ],
-   "proud": 0.31,
+   "proud": -0.05,
    "sector": [
     -3,
     2
    ],
    "door": [
-    -1084.8,
-    1163.9
+    -1085.1,
+    1164.0
    ],
    "fit": {
     "h": 30.7,
@@ -10020,12 +10022,12 @@
     "parking": 12.3,
     "pavilion": false,
     "room": 2.0,
-    "sign_out": 0.32,
+    "sign_out": 0.68,
     "top": 3.0
    },
    "drawn": {
     "kind": "wall",
-    "walk": 0.31,
+    "walk": -0.05,
     "upper": 0.63,
     "glass_top": null
    },

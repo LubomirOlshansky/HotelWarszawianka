@@ -8,6 +8,7 @@ Reads the JSON reports of tools/street_sample.sh, which prints this table after 
 counts once the player could read it. Only staged ones count (docs/design/eventful-drives.md, pack 1):
   big    a scene with police, the ambulance or the fire engine, the wedding
   small  a delivery van, a bump, a club's performance, a scooter's wipeout, phone stop or convoy
+         or a surprise of a place scene
 People who jump out of the player's own way are printed apart: the player makes those happen.
 
 Columns, per route and hour, over all its seeds:
@@ -22,7 +23,7 @@ import json
 import sys
 
 KIND_GAP = 300.0
-ROAD_OWNERS = ("crash_scenes", "road_life")
+ROAD_OWNERS = ("crash_scenes", "road_life", "place_scenes")
 SMALL_FAMILIES = {"running_club", "cycling_pack", "scooter_mob", "scooter_wipeout", "scooter_phone"}
 
 
