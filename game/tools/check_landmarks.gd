@@ -12,6 +12,7 @@ extends SceneTree
 ## fly over them, not to be stopped. bulwary_basen (K7, 2026-11-02): the splash pool, its 0.3 m
 ## rim and fish on 0.55 m plinths, under 2 m in all.
 ## bazar (2026-11-02): Bazar Różyckiego's stalls and kiosks stand 2.5-3.4 m, under the 6 m floor the heli flies at.
+## mirow_stalls (2026-12-24): the tarps by Hala Gwardii and the park stand 2.5-2.9 m.
 ## plac_centralny (2026-11-05): the flat striped field stands under the heli's 6 m floor. Its lamps left the list on
 ## 2026-11-15: the candelabras are 7.3 m granite columns and stop a low heli like any monument.
 ## monkey_love (2026-11-07): the garden cabins stand under 4 m.
@@ -24,7 +25,7 @@ extends SceneTree
 ## Strzelnica Legia (2026-12-04): the tallest roof-grid cell is 4.6 m above ground, below the 6 m flight floor.
 ## Katakumby: the shallow gallery ridge is below the 6 m flight floor.
 ## bulwar_plac (2026-12-23): the fountain, the beach, the sails and the wooden pavilion are 4.1 m at most, under the 6 m floor.
-const FLY_OVER := ["monkey_love", "port_wtw", "pp_basin", "bulwary_basen", "bulwar_plac", "bazar", "noho", "stacja_muzeum", "nocny", "kolejowa", "plac_centralny", "sunken", "underpass", "tarasy_plaza", "schodki_wisla", "bulwar_syrenka", "bulwar_syrenka_bary", "plyta_desantu", "barka_wirek", "strzelnica_legia", "katakumby", "punkt_widokowy"]  # plyta_desantu: three low beach huts 200 m apart; barka_wirek: an open timber platform whose middle is deck chairs and pallets (2026-11-19); punkt_widokowy: an open stepped plaza, its walls are the steps and a 1.4 m landing (2026-12-11)
+const FLY_OVER := ["monkey_love", "port_wtw", "pp_basin", "bulwary_basen", "bulwar_plac", "bazar", "mirow_stalls", "noho", "stacja_muzeum", "nocny", "kolejowa", "plac_centralny", "sunken", "underpass", "tarasy_plaza", "schodki_wisla", "bulwar_syrenka", "bulwar_syrenka_bary", "plyta_desantu", "barka_wirek", "strzelnica_legia", "katakumby", "punkt_widokowy"]  # plyta_desantu: three low beach huts 200 m apart; barka_wirek: an open timber platform whose middle is deck chairs and pallets (2026-11-19); punkt_widokowy: an open stepped plaza, its walls are the steps and a 1.4 m landing (2026-12-11)
 ## Monuments lower than the heli's 6 m floor (the monuments pass, part 2): it flies at this height
 ## instead, so their bronze and stone have to stop it.
 const LOW_MONUMENTS := {"maly_powstaniec": 1.5, "starzynski": 2.5, "umschlagplatz": 2.5, "pomnik_wschod": 3.0, "obeliski": 6.0}

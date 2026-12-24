@@ -61,7 +61,7 @@ tower's pyramid is red tile, the chapel's dome and the chancel's turret copper.
 | Splays, bell tower's bands | #e8e1d2 | M_STONE_LIT |
 | Bell tower | #ece7db | M_STONE_LIT |
 | Bell tower's tiles | #c8664a | tile courses |
-| Copper roof, dome | #a6cab4 | M_STONE |
+| Copper roof, dome | #86a391 | M_STONE |
 | Vents, turret | #6f9a8a | M_STONE |
 
 No new material or draw call.

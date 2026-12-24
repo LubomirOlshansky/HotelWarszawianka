@@ -563,10 +563,11 @@ const STAND_TAG_REACH := 220.0
 ## The four new billboards (6.2): the line's first word -> the place they stand by, the colours,
 ## and optionally the board's own spot (Centralna's two stand on the plaza at the forecourt's west
 ## corner; searched from the station's point they landed across the car park's bays, F 2026-12-03).
+## Hala Mirowska's two stand at its corners: the searched spots covered the hall's glass front.
 const BILLBOARDS := {"FROGS": ["swietokrzyska_metro", "#4fae3b", "#fbf7ee"], "ŁUBER": ["dworzec_centralny", "#1f1f22", "#e8f4ff", Vector2(-1477.0, 647.0)],
-		"PĘDZIK": ["hala_mirowska", "#c23a7e", "#fbf7ee"], "LEŻAK": ["nowy_swiat_uniwersytet", "#8e44d9", "#fbf7ee"],
+		"PĘDZIK": ["hala_mirowska", "#c23a7e", "#fbf7ee", Vector2(-1896.0, -572.0)], "LEŻAK": ["nowy_swiat_uniwersytet", "#8e44d9", "#fbf7ee"],
 		"WIRALEK": ["wiralek_chmielna", "#1c1f26", "#ff7ac8"],
-		"KLATKA": ["hala_mirowska", "#1d3b5c", "#fbf7ee"], "METRAŻ": ["swietokrzyska_metro", "#f4f1ea", "#1d3b5c"],
+		"KLATKA": ["hala_mirowska", "#1d3b5c", "#fbf7ee", Vector2(-1866.0, -452.0)], "METRAŻ": ["swietokrzyska_metro", "#f4f1ea", "#1d3b5c"],
 		"KREDYT": ["dworzec_centralny", "#c8282a", "#fbf7ee", Vector2(-1485.0, 638.0)]}
 
 var map: Node3D

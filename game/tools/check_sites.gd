@@ -1061,11 +1061,11 @@ func _check_zones(marks, data: Dictionary) -> void:
 			for zone: PackedVector2Array in site["zone"]:
 				if Geometry2D.is_point_in_polygon(at, zone):
 					problems.append("torwar2: claims the neighbouring arena at %s" % at)
-	for key: String in ["torwar", "blk_25844922"]:
-		if not marks.sites.any(func(s: Dictionary) -> bool: return s["key"] == key):
-			problems.append("torwar2: the neighbouring site %s is missing" % key)
-	if marks.sites.any(func(s: Dictionary) -> bool: return s["key"] == "blk_25844884"):
-		problems.append("torwar2: the replaced rink street block is still a site")
+	if not marks.sites.any(func(s: Dictionary) -> bool: return s["key"] == "torwar"):
+		problems.append("torwar2: the neighbouring site torwar is missing")
+	for key: String in ["blk_25844884", "blk_25844922"]:
+		if marks.sites.any(func(s: Dictionary) -> bool: return s["key"] == key):
+			problems.append("torwar, torwar2: the replaced street block %s is still a site" % key)
 	# The adjoining avenue buildings replace their own main runs and attached parts.
 	var jerozolimskie := {
 		"jer85": [Vector2(-1591.50, 768.17), Vector2(-1588.93, 785.94)],
@@ -1605,7 +1605,13 @@ func _check_zones(marks, data: Dictionary) -> void:
 	# Behind the MDM blocks: each house owns its mapped block by the mean of its corners (the old white
 	# Piękna 44 stood through the new one: the mean of its U-shaped outline lies in the yard).
 	var behind_mdm := {"piekna_44": [Vector2(-666.48, 1174.26)], "piekna_46": [Vector2(-700.59, 1187.69), Vector2(-711.9, 1159.84)],
-			"willa_struvego": [Vector2(-671.29, 1142.65)], "mokotowska_25": [Vector2(-403.57, 1425.69)]}
+			"willa_struvego": [Vector2(-671.29, 1142.65)], "mokotowska_25": [Vector2(-403.57, 1425.69)],
+			# Plac Mirowski: one point per old market roof, slab and tower part under the new models.
+			"mirow_market": [Vector2(-1728.4, -544.3), Vector2(-1733.3, -563.7), Vector2(-1756.7, -557.8), Vector2(-1751.8, -538.4),
+					Vector2(-1740.1, -541.4), Vector2(-1744.9, -560.8), Vector2(-1790.7, -482.4), Vector2(-1803.3, -491.6),
+					Vector2(-1734.2, -516.0), Vector2(-1729.7, -506.3), Vector2(-1749.2, -512.3)], "mirow_stalls": [Vector2(-1666.8, -534.9)],
+			"marszalkowska_111a": [Vector2(-1366.6, -558.2)], "graniczna_4": [Vector2(-1435.4, -497.4)],
+			"jpii_32": [Vector2(-1901.0, -646.0), Vector2(-1911.0, -642.0)]}
 	for key: String in behind_mdm:
 		for at: Vector2 in behind_mdm[key]:
 			if _host_at(marks, at, {}).get("key") != key or marks.keeps_lod2_roof(at):
@@ -1922,7 +1928,7 @@ func _check_zones(marks, data: Dictionary) -> void:
 		for at: Vector2 in graniczna_runs[key]:
 			if not marks.replaces(at) or marks.keeps_lod2_roof(at) or _host_at(marks, at, {}).get("key") != key:
 				problems.append("%s: estate shell or LoD2 run at %s is not replaced by its model" % [key, at])
-	for at: Vector2 in [Vector2(-1435.02, -497.33), Vector2(-1507.29, -455.21),
+	for at: Vector2 in [Vector2(-1507.29, -455.21),
 			Vector2(-1500.0, -415.76), Vector2(-1522.75, -381.94), Vector2(-1383.6, -402.1),
 			Vector2(-1370.8, -410.3), Vector2(-1377.8, -393.9), Vector2(-1367.2, -463.9),
 			Vector2(-1396.2, -439.6)]:
@@ -2019,8 +2025,8 @@ func _check_zones(marks, data: Dictionary) -> void:
 			if not marks.replaces(at) or marks.keeps_lod2_roof(at) \
 					or _host_at(marks, at, {}).get("key") != key:
 				problems.append("%s: its mapped shell or LoD2 run would stay at %s" % [key, at])
-	# The north housing block, the red-roof houses and the square stay with the base city.
-	for at: Vector2 in [Vector2(-1995, -471), Vector2(-1940, -496), Vector2(-1997, -595),
+	# The red-roof houses and the square stay with the base city.
+	for at: Vector2 in [Vector2(-1995, -471), Vector2(-1940, -496),
 			Vector2(-2006, -506), Vector2(-1903, -58)]:
 		if marks.replaces(at):
 			problems.append("row 203: the neighbouring building or square at %s would be covered" % at)
@@ -3280,7 +3286,7 @@ func _check_card(key: String, card: Array) -> void:
 ## block went to `_find_blocks`'s skip list (LM_BLOCKS, like CM_BLOCK, MP_BLOCK and UP_BLOCK); where
 ## the block is better the tower builds only its sign on it (TOWERS `on_block`). What is left draws
 ## on top of the block by design: the landmark is dress over the block's mass (its spec says so).
-const DRESSES_BLOCK := ["blk_25844922 torwar", "blk_2250406 dom_chlopa"]
+const DRESSES_BLOCK := ["blk_2250406 dom_chlopa"]
 ## Other sites inside a landmark's outline that are one scene by design (a statue on its square, a
 ## barge in its dock, a church in its precinct), as "guest host".
 const NESTED := ["bulwary_bary kopernik", "bulwar_plac bella_italia",

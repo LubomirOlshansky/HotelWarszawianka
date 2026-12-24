@@ -64,6 +64,11 @@ func pour_summer(st: SurfaceTool, shadows := true, label := "", sector_anchor :=
 	_pour(st, shadows, label, sector_anchor, &"summer_set")
 
 
+## The other way round: dressing that only stands in Zima (the air domes over the tennis courts).
+func pour_winter(st: SurfaceTool, shadows := true, label := "", sector_anchor := Vector2.INF) -> void:
+	_pour(st, shadows, label, sector_anchor, &"winter_set")
+
+
 ## Like `pour`, for dressing that belongs to the city's Christmas (the shoppers of a market): it stands
 ## and goes with the rest of the Christmas set (map_builder.gd XMAS_SET, `show_xmas`).
 func pour_xmas(st: SurfaceTool, shadows := true, label := "", sector_anchor := Vector2.INF) -> void:
@@ -116,6 +121,13 @@ func part(node: Node3D) -> void:
 func part_xmas(node: Node3D) -> void:
 	join_xmas(node)
 	part(node)
+
+
+## `part` for a body that stands only in Zima (an air dome): places.gd `_on_season` gives and takes its layer,
+## because a hidden body still stops a car.
+func part_winter(body: CollisionObject3D) -> void:
+	body.add_to_group(&"winter_set")
+	part(body)
 
 
 ## Puts a node into the Christmas set, shown or gone as the set is now. A map without one (a check's

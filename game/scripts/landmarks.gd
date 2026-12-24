@@ -1017,6 +1017,12 @@ const INFO := {
 	"torwar": ["Torwar",
 			"Hala przy Łazienkowskiej z lat 50.: hokej, koncerty, gale. Od ulicy biały portyk na smukłych kolumnach, po meczu zawsze korek.",
 			"The 1950s hall on Łazienkowska: hockey, concerts, galas. A white portico on slender columns faces the street, and there's a jam after every game."],
+	"legia_tennis": ["Korty Leguminy",
+			"Kort centralny z dwiema betonowymi trybunami. Od października do kwietnia gra się pod białymi balonami.",
+			"The centre court between two concrete stands. From October to April they play under white air domes."],
+	"uk_embassy": ["Ambasada Wielkiej Brytanii",
+			"Szkło, brąz i ogrody na dachu przy Kawalerii, projekt Tony'ego Frettona z 2009 roku. Herbata punktualnie o piątej.",
+			"Glass, bronze and roof gardens on Kawalerii, by Tony Fretton, 2009. Tea at five sharp."],
 	"torwar2": ["Torwar II",
 			"Kryte lodowisko przy Łazienkowskiej pod czerwonym dachem.",
 			"The indoor ice rink off Łazienkowska has a red roof."],
@@ -1455,6 +1461,12 @@ const INFO := {
 	"gwardii": ["Hala Gwardii",
 			"Ceglana hala przy Żelaznej Bramie, bliźniaczka Mirowskiej.",
 			"A brick market hall by Żelazna Brama, Mirowska's twin."],
+	"mirow_market": ["Bazar pod Halą",
+			"Pomidory, kwiaty i pani, która wie lepiej, ile ci trzeba.",
+			"Tomatoes, flowers and a lady who knows better how much you need."],
+	"mirow_stalls": ["Stragany przy parku",
+			"Plandeka różowa, zielona, liliowa. Cena zależy od pogody.",
+			"Pink, green and lilac tarps. The price depends on the weather."],
 	"arkadia": ["Arkadka",
 			"Największe centrum handlowe w mieście, przy rondzie Radosława: okrągły plac z fontanną, wieża z neonem i parking na dachu.",
 			"The city's biggest mall, by Rondo Radosława: a round fountain plaza, a sign tower and a car park on the roof."],
@@ -2303,8 +2315,10 @@ const PARTS: Array[String] = [
 	"krzyzy_houses",
 	"kladka_houses",
 	"mdm",
+	"lazienkowska",
 	"mdm_houses",
 	"mirek",
+	"mirowska",
 	"mlotek",
 	"muranow",
 	"niecala",
@@ -2948,8 +2962,7 @@ func _find_sites() -> void:
 	_run(&"_find_trojca", [])
 	_run(&"_find_zacheta", [])
 	_add_site("kamienica_krasinskich", [_landmark(INFO["kamienica_krasinskich"][0])])
-	_run(&"_find_mirowska", [])
-	_run(&"_find_gwardii", [])
+	_run(&"_find_mirow", [])
 	_add_site("palac_lubomirskich", [_landmark(INFO["palac_lubomirskich"][0])])
 	_run(&"_find_prezydencki", [])
 	_run(&"_find_bbn", [])
@@ -3343,6 +3356,9 @@ func _find_sites() -> void:
 	_run(&"_find_targowa74", [])
 	_run(&"_find_dobra55", [])
 	_run(&"_find_florianska", [])
+	_run(&"_find_torwar", [])
+	_run(&"_find_legia_tennis", [])
+	_run(&"_find_uk_embassy", [])
 	_run(&"_find_nowowiejska37", [])
 	_run(&"_find_kaw", [])
 	_run(&"_find_pwt", [])
@@ -3410,6 +3426,7 @@ func _find_sites() -> void:
 		if t.has("block"):
 			tower_uses[t["block"]] = t["use"]
 	_run(&"_find_blocks", [tower_uses])
+	_run(&"_find_mirow_quiet", [])
 	# Houses the street-fronts pipeline read from photos (2026-12-05): game/data/street_fronts/.
 	_run(&"_find_street_fronts", [])
 	# This quiet site comes after the existing picking IDs.
@@ -3725,6 +3742,14 @@ func build(surface, near := Rect2(), only := "") -> void:
 				_run(&"_build_mirowska", [s])
 			"gwardii":
 				_run(&"_build_gwardii", [s])
+			"mirow_market":
+				_run(&"_build_mirow_market", [s])
+			"mirow_stalls":
+				_run(&"_build_mirow_stalls", [s])
+			"marszalkowska_111a", "graniczna_4":
+				_run(&"_build_mirow_slab", [s])
+			"jpii_32":
+				_run(&"_build_jpii_32", [s])
 			"palac_lubomirskich":
 				_run(&"_build_palac_lubomirskich", [s])
 			"prezydencki":
@@ -3805,6 +3830,10 @@ func build(surface, near := Rect2(), only := "") -> void:
 				_run(&"_build_klinika_dermatologiczna", [s])
 			"torwar":
 				_run(&"_build_torwar", [s])
+			"legia_tennis":
+				_run(&"_build_legia_tennis", [s])
+			"uk_embassy":
+				_run(&"_build_uk_embassy", [s])
 			"torwar2":
 				_run(&"_build_torwar2", [s])
 			"desa_unicum":
