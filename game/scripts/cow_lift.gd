@@ -10,7 +10,8 @@ extends "res://scripts/activity.gd"
 ##     best. Nothing fails: ✕ sends her back to the beach by water tram.
 ## Result: stars for arriving, for milk and for under QUICK s; all three are GOLD.
 ## Flags (dev_flags.gd): --cow=call (Sylwia rings), --cow=fly (taken, over the beach), --cow=carry (hooked
-## on), --cow=bar (over the bar), --cow=0; --cow-log.
+## on), --cow=bar (over the bar), --cow=film (its pixel
+## scenes one after the other), --cow=0; --cow-log.
 ## Cost: idle, the kit's call clock; on a run Mućka's 8 draw calls, the rope, the towel and one beacon.
 
 const Cow := preload("res://scripts/cow.gd")
@@ -128,7 +129,7 @@ func setup(world: Node3D) -> void:
 
 ## The test starts, a second into the drive.
 func joined(ctx: GameCtx) -> void:
-	if _flag in ["call", "fly", "carry", "bar"]:
+	if _flag in ["call", "fly", "carry", "bar", "film"]:
 		var focus_at: Callable = ctx.focus_at
 		get_tree().create_timer(1.0).timeout.connect(func() -> void: _test_start(focus_at))
 
@@ -136,6 +137,9 @@ func joined(ctx: GameCtx) -> void:
 func _test_start(focus_at: Callable) -> void:
 	if _flag == "call":
 		super.ring()
+		return
+	if _flag == "film":
+		play_scenes(["cow_roof", "cow_beach", "cow_clip"], func() -> void: _log("the film is over"))
 		return
 	start()
 	var at := _cow_at + Vector3(0, Sling.ROPE + Cow.TALL - 0.5, 0)

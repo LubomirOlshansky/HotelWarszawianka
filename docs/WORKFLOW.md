@@ -26,7 +26,8 @@ One item per thread: F's ask, a bug, or a backlog line.
 3. **Check.** Run the definition of done below, open the PR, turn on auto-merge when nothing else is
    owed (step 4 included), and end the thread with the merge. The next item gets a fresh thread (CLAUDE.md "Work and merging").
 4. **Play it.** For a change a player can meet, agent `play-tester` plays the finished branch from the
-   title with touches only (skill `play-test`), the plain path and two or three wrong moments. A FAIL
+   title with touches only (skill `play-test`), the plain path and two or three wrong moments; a new
+   quest, mission, activity, call or card gets the skill's whole break-it list (edge cases). A FAIL
    on the claim goes back to step 2; whatever else it finds goes to the area's owner. It runs beside
    CI, so it adds no wait.
 
