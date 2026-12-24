@@ -140,6 +140,7 @@ const Buses := preload("res://scripts/buses.gd")
 const OldTram := preload("res://scripts/old_tram.gd")
 const CampusCart := preload("res://scripts/campus_cart.gd")
 const CrashScenes := preload("res://scripts/crash_scenes.gd")
+const PlaceScenes := preload("res://scripts/place_scenes.gd")
 const RoadLife := preload("res://scripts/road_life.gd")
 const Rules := preload("res://scripts/road_rules.gd")
 ## Sekretny rave (rave.gd, F's ask 2026-11-06): LEKTI on MORDOR FM, Mati's call, the raves' rigs.
@@ -464,6 +465,7 @@ var campus_cart: CampusCart
 ## scene 45-80 m ahead at the start, for shots), --crash=X,Z (one on the fitting road nearest that
 ## point), --crash=on (the timer in a test run too), --crash=0 (none), --crash-log.
 var crash_scenes: CrashScenes
+var place_scenes: PlaceScenes  ## The scenes that belong to a place. Null when off.
 var target_route: TargetRoute
 ## Road life (road_life.gd, F 2026-11-23): the ambulance on a call, the honk at a green.
 var road_life: RoadLife
@@ -1522,7 +1524,7 @@ func _build_world() -> void:
 	_add_environment(world)
 
 	building_mat = ShaderMaterial.new()
-	building_mat.shader = GpuQuirks.building_shader()  # Adreno 6xx: its lite copy (gpu_quirks.gd)
+	GpuQuirks.give_building(building_mat)  # Adreno 6xx: its lite copy (gpu_quirks.gd)
 	if flags.solo_site != "" and flags.solo_look != "lit":
 		building_mat.shader = load("res://shaders/solo.gdshader")
 		building_mat.set_shader_parameter("look", 1 if flags.solo_look == "sil" else 0)
@@ -1919,7 +1921,7 @@ func _build_world() -> void:
 	await LoadYield.tick("ev_tow")
 	drift = venues.join("stadium", _join(DriftEvent.new(), world, func() -> bool: return _free_block(true, true) == ""), "car") as DriftStadium  # Darek's call; DEV asks in
 	chairs = venues.join("chairs", _join(preload("res://scripts/chair_race.gd").new(), world), "foot")  # the office-chair race's grey box (DEV, --chairs=gp)
-	for v: Script in [preload("res://scripts/vipkac_shop.gd"), preload("res://scripts/vipkac_drop.gd"), preload("res://scripts/closed_race.gd")]: _join(v.new(), world)  # Vipkac's two questlines on Bracka; the closed-city race (DEV, --closed-race=go)
+	for v: Script in [preload("res://scripts/vipkac_shop.gd"), preload("res://scripts/vipkac_drop.gd"), preload("res://scripts/closed_race.gd"), preload("res://scripts/wedding.gd")]: _join(v.new(), world)  # Vipkac's two questlines on Bracka; the closed-city race (DEV, --closed-race=go)
 	_build_stories(world)
 	_join(MirekCall.new(garage), world)  # A restored invitation needs the garage's story gate.
 	await LoadYield.tick("_build_stories")
@@ -2115,7 +2117,7 @@ func _build_places(data: Dictionary, world: Node3D) -> void:
 		"clock": tod.local_clock,
 		"focus": func() -> Vector3: return cam_focus,
 		"vehicle": vehicle_now, "parked": soft_things.add_parked,
-		"logs": {"tamka": flags.tamka_log, "front_study": flags.front_study}, "weather": weather,
+		"logs": {"tamka": flags.tamka_log, "front_study": flags.front_study}, "weather": weather, "film_cast": flags.film_cast,
 	}
 	await places.build(map, ctx, flags.solo_site)
 
@@ -3025,13 +3027,9 @@ func _honk() -> void:
 		return
 	if buses != null and not buses.honk():
 		return  # too soon after the last honk
-	if fans != null:
-		fans.honk(car.global_position)
-	# Road life (2026-11-26): the courier answers, an Elka's instructor sighs, a wedding honks back.
-	if crash_scenes != null:
-		crash_scenes.honk(car.global_position)
-	if road_life != null:
-		road_life.honk(car.global_position)
+	for owner: Node in [fans, crash_scenes, road_life, place_scenes]:  # the courier answers, an Elka's instructor sighs, a wedding honks back
+		if owner != null:
+			owner.honk(car.global_position)
 
 
 ## The buses (buses.gd) on the traffic's lane graph, after everyday life (the dogs hear the horn).
@@ -3067,15 +3065,17 @@ func _build_buses(data: Dictionary, world: Node3D) -> void:
 # --- the crash scenes -------------------------------------------------------------------------
 
 ## The crash scenes (crash_scenes.gd) on the traffic's lane graph, with the police's cars and the
-## pedestrians' scene figures. None with --no-traffic or --crash=0.
+## pedestrians' scene figures. None with --no-traffic or --crash=0. (place_scenes.gd: not its flag.)
 func _build_crash_scenes() -> void:
+	var driver_sees := func(at: Vector3, from: Vector3) -> bool: return fcam.shows(map, cam.global_transform.basis, cam.size, from, at, settings.ghost_scale)
+	place_scenes = PlaceScenes.make(_build_ctx(), self, walkers, driver_sees) as PlaceScenes
 	if traffic == null or flags.crash_flag == "0":
 		return
 	crash_scenes = CrashScenes.new()
 	crash_scenes.install(_build_ctx())
 	crash_scenes.guide = target_route
 	crash_scenes.walkers = walkers
-	crash_scenes.pavement.join(walkers, soft_things, crowds, traffic, wet_streaks, func(at: Vector3, from: Vector3) -> bool: return fcam.shows(map, cam.global_transform.basis, cam.size, from, at, settings.ghost_scale))
+	crash_scenes.pavement.join(walkers, soft_things, crowds, traffic, wet_streaks, driver_sees)
 	# Road life stage 3, "Pan wolny?!": a taxi check's passenger asks Łuber for the ride.
 	crash_scenes.stranded = func(at: Vector2) -> bool: return rides != null and rides.offer_stranded(at)
 	crash_scenes.stranded_on = func() -> bool: return rides != null and rides.stranded_on()
@@ -3085,8 +3085,8 @@ func _build_crash_scenes() -> void:
 	crash_scenes.hushed = func() -> bool: return (police != null and police.phase != 0) or _guide_on() or (first10 != null and first10.guided()) \
 			or (moments != null and moments.playing()) or activities.hush_street()
 	crash_scenes.start(self, car, flags.crash_flag if first10 == null or not first10.guide else "")
-	road_life = RoadLife.make(_build_ctx(), self, crash_scenes.hushed, crash_scenes.pavement.sees) as RoadLife  # the ambulance, Zielone!: quiet alike
-	Rules.introduce([crash_scenes, road_life, packs, life], crash_scenes.hushed)
+	road_life = RoadLife.make(_build_ctx(), self, crash_scenes.hushed, crash_scenes.pavement.sees, crash_scenes.caught_paint) as RoadLife  # the ambulance, Zielone!, the police chase going past (it may end as a crash scene): quiet alike
+	Rules.introduce([crash_scenes, road_life, packs, life, place_scenes], crash_scenes.hushed)
 
 
 # --- the boat race ---------------------------------------------------------------------------
@@ -3629,7 +3629,7 @@ func _build_ctx() -> GameCtx:
 	_ctx.focus = func() -> Vector3: return cam_focus
 	_ctx.focus_at = func(p: Vector3) -> void: cam_focus = p
 	_ctx.night_now = func() -> void: _story_skip_to(22.0)
-	_ctx.city_drawn = set_city_drawn
+	_ctx.pause = _pause
 	_ctx.quality = func() -> int: return quality
 	return _ctx
 
@@ -6664,10 +6664,7 @@ func _toggle_vehicle() -> void:
 	# Keyboard and pad input can still reach here when a venue hides the HUD.
 	if (club != null and club.inside) or (lounge != null and lounge.inside) or (padel != null and padel.inside) or (tapczan != null and tapczan.inside()) or venues.inside_name() != "":
 		return
-	if flying and activities.load_held(hud): return  # a cow or Oskar hangs under it
-	if flying and ev_tow != null and ev_tow.carrying():
-		hud.toast("Najpierw odstaw %s (albo ✕)" % EvTow.NAME, "Set the %s down first (or ✕)" % EvTow.NAME, Messages.ALERT)
-		return
+	if flying and activities.load_held(hud): return  # a cow, Oskar or a TESŁO hangs under it
 	if not flying:
 		var grounded := activities.grounded()
 		if not grounded.is_empty():

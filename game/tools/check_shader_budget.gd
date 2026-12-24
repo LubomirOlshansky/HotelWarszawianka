@@ -18,7 +18,7 @@ extends SceneTree
 
 const DIR := "res://shaders/"
 const GPU_QUIRKS := preload("res://scripts/gpu_quirks.gd")
-const OLD_COSTS := {GPU_QUIRKS.OLD_GROUND: 252, GPU_QUIRKS.OLD_BUILDING: 381}
+const OLD_COSTS := {GPU_QUIRKS.OLD_GROUND: 252, GPU_QUIRKS.OLD_BUILDING: 418}
 const LIT_BUDGET := 260
 const UNSHADED_BUDGET := 320
 ## building.gdshader runs as its lite copy on these GPUs (gpu_quirks.gd).
@@ -96,6 +96,7 @@ func _init() -> void:
 	# The frozen copies old Adrenos draw: neither they nor the includes they share may grow (each links on
 	# the Nothing Phone 1 at exactly this cost).
 	for path: String in OLD_COSTS:
+		over.append_array(_table_problems(path))
 		var old_cost := fragment_cost(preprocess(_strip(_resolve(path, {}))))
 		print("%s: %d of %d (old Adrenos)" % [path.trim_prefix(DIR), old_cost, OLD_COSTS[path]])
 		if old_cost > int(OLD_COSTS[path]):
@@ -223,6 +224,24 @@ func fragment_cost(code: String) -> int:
 	if not bodies.has("fragment"):
 		return 0
 	return _cost("fragment", bodies, {})
+
+
+## The old Adrenos' building copy holds no const table, and gives a uniform to every one building.gdshader
+## has. With const tables indexed per pixel the Nothing Phone 1 links the shader and draws no house, with no
+## error anywhere (2026-12-24), so only this check can tell.
+func _table_problems(path: String) -> PackedStringArray:
+	var out: PackedStringArray = []
+	if path != GPU_QUIRKS.OLD_BUILDING:
+		return out
+	var code := _strip(_resolve(path, {}))
+	for found in RegEx.create_from_string("\\bconst\\s+\\w+\\s+(\\w+)\\s*\\[").search_all(code):
+		out.append("%s indexes a const table, %s: old Adrenos then draw no house; make it a uniform or work it out" % [path, found.get_string(1)])
+	var rows: Dictionary = GPU_QUIRKS.house_rows(FileAccess.get_file_as_string(GPU_QUIRKS.BUILDING))
+	for found in RegEx.create_from_string("uniform vec4 (HOUSE_[A-Z]+)\\[(\\d+)\\]").search_all(code):
+		var table := found.get_string(1)
+		if not rows.has(table) or (rows[table] as PackedVector4Array).size() != int(found.get_string(2)):
+			out.append("%s asks for %s[%s], building.gdshader has no such table" % [path, table, found.get_string(2)])
+	return out
 
 
 func _cost(name: String, bodies: Dictionary, memo: Dictionary) -> int:

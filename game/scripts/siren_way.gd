@@ -130,7 +130,7 @@ static func steer(traffic: Traffic, d: Traffic.Driver, lat: float) -> void:
 	for k in graph.e_lanes[e]:
 		for o: Traffic.Driver in traffic._lane_cars[graph.e_lane0[e] + k]:
 			var ahead := o.ls - d.ls
-			if o == d or ahead <= -(o.length + d.length) * 0.5 - 1.0 or ahead > look + (o.length + d.length) * 0.5 or o.v > d.v + 4.0:
+			if o == d or o.flees or ahead <= -(o.length + d.length) * 0.5 - 1.0 or ahead > look + (o.length + d.length) * 0.5 or o.v > d.v + 4.0:
 				continue
 			var at := traffic._lat_of(o, e)
 			if o.yield_t > 0.0 and o.v > 1.0 and not o.in_conn and o.move_state == Traffic.Manners.Move.FOLLOW and ahead > 0.0:

@@ -1,0 +1,19 @@
+{
+	"_about": "Foto Wesele (wedding.gd, wedding_convoy.gd; docs/design/wedding-quest.md): the convoy's two legs. Points are map metres [x, z], never edge or node ids, which move with a re-bake. `from`: where the player's car stands at the start; `to`: the junction the leg's roads lead to; `stop`: where Krzychu parks; `streets`: the named streets of the way, in order, which check_wedding.gd holds the way to; `length`: road metres from `from` to `stop`.",
+	"legs": {
+		"convoy1": {
+			"from": [-993, -1672],
+			"to": [-298.5, -928.1],
+			"stop": [-333, -932],
+			"streets": ["Podwale", "Długa", "Miodowa", "Aleja „Solidarności”", "Nowy Zjazd", "Dobra", "Karowa"],
+			"length": 2341
+		},
+		"convoy2": {
+			"from": [-326, -913],
+			"to": [875.1, -990.5],
+			"stop": [700, -867],
+			"streets": ["Karowa", "Dobra", "Lipowa", "Wybrzeże Kościuszkowskie", "Most Świętokrzyski"],
+			"length": 1652
+		}
+	}
+}

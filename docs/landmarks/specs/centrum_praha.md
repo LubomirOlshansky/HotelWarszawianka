@@ -1,72 +1,73 @@
-# Centrum Praha (Ząbkowska / Markowska, Praga Północ)
+# Centrum Praha (Kłopotowskiego / Jagiellońska, Praga Północ)
 
-Site key `centrum_praha` in `game/scripts/landmarks/praga.gd` (`_find_centrum_praha`,
-`_build_centrum_praha`). Modelling queue v2 row 4 (F, 2026-11-27: buildings with no model first),
-Gemini lane, built together with `targowa33a` (spec targowa33a.md). Sources: six Google Street View
-frames, 2024-08 (`refs/centrum_praha/streetview/`, reference only, gitignored, never copied).
-OpenStreetMap: landmark "Centrum Praha" and building 12642 (17.5 m, "public"); find it by name.
+Site key `centrum_praha` in `game/scripts/landmarks/florianska.gd` (`_build_centrum_praha`). Rebuilt on
+2026-12-23 for the cathedral's reel frame: the version of 2026-11-27 dressed all four sides in one
+pattern of stone fins under a zinc mansard, and the 3D view shows two different fronts, a glass corner
+and a white attic. Sources: Google 3D Tiles (`refs/florian_east/3dtiles/`), Mapillary
+(`refs/ml_cpraha/street/`, `refs/ml_fl2a/street/`). All local reference, never shipped.
 
-## Identity
+## 1. Identity
 
-A new five-storey block in Praga that dresses in old Praga's stone. What makes it itself:
-1. Pale sandstone frames: each bay two storeys tall (floors 2-3) is a deep stone frame with a
-   recessed panel of vertical sandstone fins (stripes), not glass, over the frieze.
-2. A sculpted frieze band at the first-floor line: carved stone faces (portraits of Praga's people)
-   in a row of square panels, the block's signature.
-3. A glazed ground floor of tall shop windows between dark grey stone piers.
-4. The top two storeys step out of the frames: a band of large square windows in thin stone
-   surrounds, then a grey zinc mansard storey with big tilted windows (dormer-like) set at an angle.
-5. Calm, light, even: no colour but stone, grey zinc and glass.
+Praga's old department store after its rebuild. What makes it itself:
+1. The **glass corner** to the crossing, grey-green, six storeys.
+2. On the crossing's side a **pale stone grid** of paired windows over two glass storeys, with a loggia
+   storey on top.
+3. On ul. Kłopotowskiego the kept 1960s **relief frame**: tall stone fins in five bays, hung in dark glass.
+4. A white attic block set back on the roof.
 
-## Massing
+## 2. Massing
 
-The landmark outline (about 60 x 58 m, four straight faces, the corners slightly cut). Ground =
-`_ground_under`. Ground floor 0-4.5 m (glazed, piers), frieze 4.5-6.0 m, framed storeys 6.0-12.0 m,
-window storey 12.0-14.8 m, mansard 14.8-17.5 m with its face leaning in 1.2 m at the top. Flat roof
-inside the mansard at 17.5 m.
+3D check: refs/florian_east/3dtiles/florian_east_top.png 2026-12-23, with `florian_east_h090.png` and `florian_east_h045.png`.
 
-## Facade
+| volume | map | 3D view | verdict |
+| --- | --- | --- | --- |
+| the block | 17.5 m, 1,770 m2 | flat roof at about 24.4 m | fixed: was 17.5 m with a mansard |
+| the attic | not mapped | white box set back, to about 29.6 m | fixed: was missing |
 
-Kit parts only. Every face, bays about 6.5 m:
-- Ground floor: kit_shop_bay per bay (glass #5d6f74) between dark stone piers #6d6a66 0.9 m wide.
-- Frieze: kit_ledge band 1.5 m tall, #d4c8b0, with one carved face per bay as a small relief (a
-  0.9 m square panel 0.12 m proud with two eye boxes and a nose box, same stone, a shade darker).
-- Framed storeys: kit_pilaster-like deep frames 0.7 m wide, 0.4 m proud, framing each bay two
-  storeys tall; inside, kit_bands of vertical fins every 0.5 m (#d9ceb7 over #bfb39c), no glass.
-- Window storey: kit_window_grid of square windows (2 per bay) in thin stone surrounds, glass #4a5a63.
-- Mansard: grey zinc #6e7378 sloped faces; kit_panes of large windows (2 per bay) tilted with it.
-- A kit_cornice_ring at 14.8 m under the mansard.
+## 3. Facade, base to top
 
-## Roof
+| side | faces | view | photo | hero | shows |
+| --- | --- | --- | --- | --- | --- |
+| south-west | the Jagiellońska crossing | 225 | refs/ml_fl2a/street/map_2819772348288568.jpg, refs/ml_fl2a/street/map_167423628639573.jpg | yes | glass corner and foot, stone grid of paired windows, loggia storey |
+| north-west | ul. Kłopotowskiego | 315 | refs/ml_cpraha/street/map_2063693971333271.jpg, refs/ml_cpraha/street/map_1355301113376242.jpg, refs/ml_park/street/map_939425125659064.jpg | yes | dark glass round a stone relief frame of tall fins |
+| north-east and south-east | the yard and ul. Okrzei | 90 | none (party walls and a yard; plain) | no | plain grey walls |
 
-Flat dark membrane #5f6266 inside the mansard ridge at 17.5 m, a 0.5 m zinc cap on the ridge, two
-low plant boxes 2 x 4 m.
+Built with `kit_curtain`, `kit_shop_band` and boxes for the stone.
 
-## Colour and material
+## 4. Roof
 
-Sandstone #d4c8b0 / #d9ceb7 / shadow #bfb39c, piers #6d6a66, zinc #6e7378, glass #4a5a63 and
-#5d6f74, roof #5f6266. All M_STONE; shop glass M_PAVILION (glows at night); no new material, light
-or node: one site mesh.
+Flat pale roof with a parapet, the white attic with its own parapet and three plant boxes.
 
-## Ground and night
+## 5. Colour and material
 
-The ground floor meets the pavement at `_ground_under`; collision follows the outline to full
-height. At night the shopfronts glow (M_PAVILION); upper windows dark.
+Glass `#80959a` over `#5d6d73`, stone `#cdc8bb` and `#d9cfb6`, attic `#d6d7d6`. City surface only.
 
-## Detail level and budget
+## 6. Ground
 
-L3 (a characteristic Praga block on a street players drive, the carved frieze needs the detail). Budget 4,000 triangles; set
-`"centrum_praha": 4000` in both game/tools/check_mesh_quality.gd BUDGET and game/tools/check_sites.gd BUDGET.
+The glass ground floor meets the pavement; collision follows the outline.
 
-## Parts table
+## 7. Night and hours
+
+Night check: no night photo (none on Mapillary at this corner), family default
+Family: screens and shop glass
+Profile: office_rows
+
+| element | where | colour | hours | kit call |
+| --- | --- | --- | --- | --- |
+| lobby | the ground floor on the crossing's side | warm | dusk to closing | kit_shop_band(...) |
+
+By day and in rain: the glass corner mirrors the sky and the low sun draws the stone grid's shadows; the wet crossing reflects the shop glass.
+
+## 8. Detail level and budget
+
+L2, triangle budget 2300 (1,832 measured).
+
+## 9. Parts table
 
 | id | shape | size | position | material | feature |
 | --- | --- | --- | --- | --- | --- |
-| cp_body | prism of the outline | 0-17.5 m | landmark outline | M_STONE #d4c8b0 | 5 |
-| cp_shops | kit_shop_bay between piers | 4.5 m, bays 6.5 m | all faces, ground | M_PAVILION / #6d6a66 | 3 |
-| cp_frieze | ledge band + face reliefs | 1.5 m, one face per bay | 4.5-6.0 m | M_STONE | 2 |
-| cp_frames | deep stone frames, fin panels | 0.7 m frames, fins 0.5 m | 6.0-12.0 m | M_STONE | 1 |
-| cp_windows | kit_window_grid square | 2 per bay | 12.0-14.8 m | M_STONE / #4a5a63 | 4 |
-| cp_mansard | leaning zinc faces + kit_panes | 2.7 m, lean 1.2 m | 14.8-17.5 m | M_STONE #6e7378 | 4 |
-| cp_roof | flat roof, cap, plant boxes | 0.5 m cap | 17.5 m | M_STONE #5f6266 | 5 |
-| cp_collision | outline | full height | outline | (collider) | 5 |
+| body | prism of the outline | 24.4 m | outline | M_STONE | 1 |
+| corner | curtain glass | full height | both street sides | M_GLASS | 1 |
+| grid | stone piers, slabs and mullions | 6 bays, 4 storeys | crossing side | M_STONE | 2 |
+| relief | stone frame with fins | 28 x 14 m | Kłopotowskiego | M_STONE | 3 |
+| attic | set-back box | 5.2 m | roof | M_STONE | 4 |
