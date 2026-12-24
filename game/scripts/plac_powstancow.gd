@@ -70,6 +70,8 @@ const HOTEL := Vector2(-770.5, -190.0)
 const HOTEL_OUT := Vector2(0.94386, -0.33035)
 ## The long car's middle in the square's frame: on the pavement, its side to the kerb (v 62.7).
 const LONG_CAR := Vector2(10.9, 63.8)
+## Which way its nose points: along the square's A (south), the way this one-way street runs (nose north until 2026-12-24).
+const LONG_CAR_TURN := PI
 ## The window cleaners' cradle: m south of the portal's middle, its floor's height; the cornice it hangs under.
 const CRADLE := Vector2(4.6, 37.5)
 const CRADLE_ROOF := 54.6
@@ -332,9 +334,15 @@ func _lunch() -> void:
 		Props.add_cafe_set(_summer, _xf(c.x, c.y, 0.2), Color("#f1ebdc"))
 
 
+## The vehicles standing at a kerb: [name, map x,z, heading]. check_place_scripts.gd holds them to the lane beside them.
+static func standing() -> Array:
+	var side := Vector2(-A.y, A.x)
+	return [["the guest's long car", O + A * LONG_CAR.x + side * LONG_CAR.y, -A.rotated(LONG_CAR_TURN)]]
+
+
 ## The guest's long black car, two wheels up on the pavement at the end of the carpet, and its driver.
 func _long_car(body: StaticBody3D) -> void:
-	var xf := _xf(LONG_CAR.x, LONG_CAR.y, 0.0)
+	var xf := _xf(LONG_CAR.x, LONG_CAR.y, LONG_CAR_TURN)
 	var paint := Color("#1d2026")
 	var glass := Color("#5f7380")
 	_xb(_st, xf, Vector3(0, 0.62, 0), Vector3(6.9, 0.5, 1.86), paint)
@@ -352,7 +360,7 @@ func _long_car(body: StaticBody3D) -> void:
 		for z: float in [-0.68, 0.68]:
 			_xb(_st, xf, Vector3(x, 0.7, z), Vector3(0.14, 0.16, 0.34), Color("#f3ecd2") if x < 0.0 else Color("#a32222"))
 	_solid(body, xf, Vector3(6.9, 1.4, 1.9))
-	Props.add_person(_st, _xf(LONG_CAR.x - 2.6, LONG_CAR.y + 1.7, PI), Color("#23262d"), Color("#17191d"))
+	Props.add_person(_st, _xf(LONG_CAR.x + 2.6, LONG_CAR.y + 1.7, PI), Color("#23262d"), Color("#17191d"))
 
 
 ## The window cleaners' cradle on the tower's front, hung under the great cornice, two
