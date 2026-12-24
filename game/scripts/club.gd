@@ -853,7 +853,7 @@ func _on_night_closed() -> void:
 	_ui.visible = true
 	if _music != null:
 		_music.stream_paused = false
-	if _after == "":
+	if _after == "" or not _night.ended:
 		_say(people[0])
 	else:
 		_say(["Mati", "club_dawn_mati", people[1][2]], _after)

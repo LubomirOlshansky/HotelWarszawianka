@@ -6982,6 +6982,27 @@
       {
         "only": "dawn"
       }
+    ],
+    [
+      "Czosnek był w cenie biletu. Więcej nie mam.",
+      "Garlic came with the ticket. I'm out.",
+      {
+        "only": "last"
+      }
+    ],
+    [
+      "Ty tu pracujesz czy się bawisz?",
+      "Do you work here or are you having fun?",
+      {
+        "only": "streak"
+      }
+    ],
+    [
+      "Nie w tę stronę, łowco. Nie w tę!",
+      "The other way, hunter. The other way!",
+      {
+        "only": "weak"
+      }
     ]
   ],
   "club_dawn_mati": [
@@ -7086,15 +7107,15 @@
       }
     ],
     [
-      "KOLEJNA FALA",
-      "NEXT WAVE",
+      "NA PATIO!",
+      "TO THE PATIO!",
       {
         "only": "round2"
       }
     ],
     [
-      "OSTATNIA FALA",
-      "LAST WAVE",
+      "DO ŚRODKA! FINAŁ!",
+      "BACK INSIDE! LAST ONE!",
       {
         "only": "round3"
       }
@@ -7114,8 +7135,8 @@
       }
     ],
     [
-      "BLADY, ALE ŻYWY",
-      "PALE BUT ALIVE",
+      "BLADY, ALE WARIAT",
+      "PALE BUT CRAZY",
       {
         "only": "tier1"
       }
@@ -7195,6 +7216,69 @@
       "TO THE FLOOR",
       {
         "only": "b_floor"
+      }
+    ],
+    [
+      "TYLKO CHMURY...",
+      "ONLY CLOUDS...",
+      {
+        "only": "weak_sun"
+      }
+    ],
+    [
+      "O WŁOS!",
+      "CLOSE ONE!",
+      {
+        "only": "close"
+      }
+    ],
+    [
+      "POWOLI!",
+      "EASY!",
+      {
+        "only": "stumble"
+      }
+    ],
+    [
+      "JAK GRAĆ",
+      "HOW TO PLAY",
+      {
+        "only": "how_title"
+      }
+    ],
+    [
+      "STUKNIJ PO TEJ STRONIE, Z KTÓREJ IDZIE WAMPIR.",
+      "TAP THE SIDE THE VAMPIRE COMES FROM.",
+      {
+        "only": "how1"
+      }
+    ],
+    [
+      "GDY BAS MILKNIE, STUKAJ JAK SZALONY. OTWORZYSZ SŁOŃCE!",
+      "WHEN THE BASS STOPS, TAP LIKE CRAZY. YOU'LL OPEN THE SUN!",
+      {
+        "only": "how2"
+      }
+    ],
+    [
+      "UGRYZIENIE ZABIERA CZOSNEK. WYTRZYMAJ DO ŚWITU.",
+      "EVERY BITE COSTS ONE GARLIC. LAST UNTIL DAWN.",
+      {
+        "only": "how3"
+      }
+    ],
+    [
+      "STUKNIJ, BY ZACZĄĆ",
+      "TAP TO START",
+      {
+        "only": "how_go"
+      }
+    ],
+    [
+      "STUKNIJ, BY WRÓCIĆ",
+      "TAP TO RESUME",
+      {
+        "only": "resume"
       }
     ]
   ],

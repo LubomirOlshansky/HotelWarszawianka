@@ -18,13 +18,16 @@ const FRAMES := 8
 const LOOKS := 6
 const JUMP := 8
 const JUMP_FRAMES := 4
+## The dancer in the blue tracksuit, the brightest of them; the DJ's gestures.
+const BLUE := 5
+const DJ_FRAMES := 7
 
 static var _people: Texture2D
 static var _room: Texture2D
 static var _rects := {}
 static var _pivots := {}
 ## The sun's middle and radius on the wall sprite, and the row where the wall meets the floor.
-static var sun := Vector3(280, 75, 48)
+static var sun := Vector3(280, 75, 50)
 static var horizon := 143.0
 ## Keys a draw asked for that the sheets do not have (check_dawn.gd: none).
 static var misses := {}
@@ -98,8 +101,11 @@ static func piece(p: Kit, key: String, x: float, y: float, mod := Color.WHITE, f
 	p.sprite(_room, _rects["room/" + key], x, y, 1.0, mod, flip)
 
 
-## The wall's middle `w` columns over the whole canvas (nothing past the sprite's own width).
-static func wall(p: Kit, w: float) -> void:
-	var r: Rect2 = _rects.get("room/wall", Rect2())
+## The middle `w` columns of a place (hall, patio, red) over the whole canvas.
+static func wall(p: Kit, w: float, place: String, mod := Color.WHITE) -> void:
+	if not _rects.has("room/" + place):
+		misses[place] = true
+		return
+	var r: Rect2 = _rects["room/" + place]
 	var cut := clampf(sun.x - w * 0.5, 0.0, maxf(0.0, r.size.x - w))
-	p.sprite(_room, Rect2(r.position + Vector2(roundf(cut), 0), Vector2(minf(w, r.size.x), r.size.y)), 0, 0)
+	p.sprite(_room, Rect2(r.position + Vector2(roundf(cut), 0), Vector2(minf(w, r.size.x), r.size.y)), 0, 0, 1.0, mod)

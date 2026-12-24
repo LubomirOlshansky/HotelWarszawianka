@@ -6,7 +6,7 @@
 People, the bat, the DJ and the hall are drawn by Codex image generation, one picture per character (F's
 look A, 2026-12-24), and forced here onto our own grid: one palette for a character, then the commonest
 colour of every cell, never an average, so each pixel is one of ours. `--src` holds those pictures
-(wall, hunt1, hunt2, vamp0-2, big, dj, bat, d0-d5 .png; the project's files, smola-dawn/source, with the
+(hall, patio, red, slash, hunt2, hunt3, vamp0-2, big, dj, bat, d0-d5 .png; the project's files, smola-dawn/source, with the
 prompts beside them). The sun's shutter, the three skies, the blade's arc, the garlic, the DJ's desk and
 the vampires' ashes are drawn here in code.
 
@@ -24,25 +24,29 @@ from PIL import Image
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 BW, BH = 560, 216
-SX, SY, SR = 280, 75, 48  # the sun's middle on the wall and its radius
+SX, SY, SR = 280, 75, 50  # the sun's middle on the wall and its radius
 HORIZON = 143             # where the wall meets the floor
-TOP_CUT = 34              # rows of the hall's ceiling above the canvas; the floor is that much longer
+# The three places of a night: rows of sky or ceiling to add on top so that the round window sits at SY.
+PLACES = {"hall": 0, "patio": 5, "red": 0}
 KEY = (255, 0, 255)
 INK_SUM = 80              # a colour this dark is the outline, which wins a close cell
 # Sheet: cells across and down, the upright figure's height in the picture's pixels and in ours.
 SHEETS = {
-    "hunt1": (4, 3, 257, 54), "hunt2": (4, 3, 268, 54), "vamp0": (4, 2, 342, 53), "vamp1": (4, 2, 340, 53),
+    "slash": (4, 3, 262, 54), "hunt2": (4, 3, 278, 54), "hunt3": (4, 2, 285, 54), "vamp0": (4, 2, 342, 53), "vamp1": (4, 2, 340, 53),
     "vamp2": (4, 2, 334, 53), "big": (4, 2, 338, 66), "dj": (4, 2, 316, 30), "bat": (4, 1, 420, 32),
     "d0": (4, 3, 264, 47), "d1": (4, 3, 270, 49), "d2": (4, 3, 290, 50), "d3": (4, 3, 282, 47), "d4": (4, 3, 254, 48), "d5": (4, 3, 292, 49),
 }
 BACK_K = 0.68  # the crowd's back row against its front row
 # The hunter's frames: sheet and cell.
 HERO = {
-    "idle0": (2, 0), "idle1": (2, 1), "idle2": (2, 2), "idle3": (2, 3), "pull0": (2, 4), "pull1": (2, 5), "pull2": (2, 6), "pull3": (2, 7),
-    "cut0": (1, 0), "cut1": (1, 1), "cut2": (1, 2), "kick0": (1, 4), "kick1": (1, 5), "kick2": (1, 4),
-    "rise0": (1, 6), "rise1": (1, 3), "rise2": (1, 7), "spin0": (1, 8), "spin1": (1, 9), "spin2": (1, 2),
-    "hurt0": (1, 10), "hurt1": (1, 10), "whiff": (1, 11),
-    "dance0": (2, 8), "dance1": (2, 8), "dance2": (2, 9), "dance3": (2, 9), "dance4": (2, 10), "dance5": (2, 10), "dance6": (2, 11), "dance7": (2, 11),
+    "idle0": ("hunt2", 0), "idle1": ("hunt2", 1), "idle2": ("hunt2", 2), "idle3": ("hunt2", 3),
+    "pull0": ("hunt2", 4), "pull1": ("hunt2", 5), "pull2": ("hunt2", 6), "pull3": ("hunt2", 7),
+    "cut0": ("slash", 0), "cut1": ("slash", 1), "cut2": ("slash", 2), "kick0": ("slash", 4), "kick1": ("slash", 5), "kick2": ("slash", 4),
+    "rise0": ("slash", 6), "rise1": ("hunt3", 3), "rise2": ("slash", 7), "spin0": ("slash", 8), "spin1": ("slash", 9), "spin2": ("slash", 2),
+    "hurt0": ("hunt3", 0), "hurt1": ("hunt3", 1), "whiff": ("slash", 11),
+    "fall0": ("hunt3", 2), "fall1": ("hunt3", 4), "fall2": ("hunt3", 5), "fall3": ("hunt3", 7),
+    "dance0": ("hunt2", 8), "dance1": ("hunt2", 8), "dance2": ("hunt2", 9), "dance3": ("hunt2", 9),
+    "dance4": ("hunt2", 10), "dance5": ("hunt2", 10), "dance6": ("hunt2", 11), "dance7": ("hunt2", 11),
 }
 VAMP = ["run0", "run1", "run2", "run3", "leap", "bite", "hit", "stand"]
 
@@ -152,6 +156,9 @@ def figures(src, name, scales=(1.0,)):
     a = np.array(Image.open(os.path.join(src, name + ".png")).convert("RGB"))
     m = keyed(a)
     pal = palette(a[~m][::5], 30)
+    if name == "bat":  # the fastest one, over a dark crowd: his violet lighter, the line and the eyes as they are
+        lit = pal.astype(int).sum(1) >= INK_SUM
+        pal[lit] = np.clip(pal[lit] * 1.45 + [40, 22, 44], 0, 255).astype(np.uint8)
     if name == "d5":  # his tracksuit's stripes: nobody's brand
         pal = np.vstack([pal, [[70, 120, 236]]]).astype(np.uint8)
     k = len(pal)
@@ -230,17 +237,18 @@ def plain_tracksuit(a, ix, blue, ny):
     return ix
 
 
-def wall(src):
-    """The hall: the ceiling's top cut away, the floor stretched by as much, the picture's own round
-    window under the sun."""
-    a = np.array(Image.open(os.path.join(src, "wall.png")).convert("RGB"))
-    k = a.shape[0] / float(BH)
-    split_y = int(177 * k)
-    top = a[int(TOP_CUT * k):split_y]
-    floor = np.array(Image.fromarray(a[split_y:]).resize((a.shape[1], a.shape[0] - len(top)), Image.NEAREST))
-    a = np.vstack([top, floor])
-    pal = palette(a.reshape(-1, 3)[::7], 30)
-    return Img.of(np.dstack([pal[cells(index(a, pal), 30, BW, BH, [])], np.full((BH, BW), 255, np.uint8)]))
+def wall(src, name):
+    """A place: the picture at our width, `PLACES` rows added on top, the floor stretched down to the canvas's
+    last row, and one palette for it."""
+    a = np.array(Image.open(os.path.join(src, name + ".png")).convert("RGB"))
+    k = a.shape[1] / float(BW)
+    add = PLACES[name]
+    line = int(round((HORIZON - add) * k))
+    top = np.repeat(a[:1], int(add * k), 0)
+    floor = np.array(Image.fromarray(a[line:]).resize((a.shape[1], int(round((BH - HORIZON) * k))), Image.NEAREST))
+    a = np.vstack([top, a[:line], floor])
+    pal = palette(a.reshape(-1, 3)[::11], 40)
+    return Img.of(np.dstack([pal[cells(index(a, pal), 40, BW, BH, [])], np.full((BH, BW), 255, np.uint8)]))
 
 
 # --- the vampires' ashes --------------------------------------------------------------------------------
@@ -305,7 +313,7 @@ def disc(stage):
     return im
 
 
-SKYLINE = [(0, 10), (6, 16), (10, 16), (14, 9), (20, 22), (25, 22), (27, 12), (60, 12), (63, 26), (69, 26), (71, 14), (76, 18), (82, 18), (84, 10), (94, 8)]
+SKYLINE = [(0, 12), (30, 9), (36, 14), (50, 12), (66, 26), (73, 14), (79, 18), (87, 10), (100, 8)]
 
 
 def sky(stage):
@@ -321,7 +329,7 @@ def sky(stage):
             if math.hypot(dx, dy) > SR:
                 continue
             c = shade([top, mid, low], dith(x, y, y / float(n) * 1.1, 8, 0.16) / 7.0)
-            d = math.hypot(x - 47, y - sy)
+            d = math.hypot(x - SR, y - sy)
             if d < 24:
                 c = (255, 255, 236) if d < 22 else (255, 236, 150)
             elif d < 31 or (d < 33 and (x + y) % 2):
@@ -330,7 +338,7 @@ def sky(stage):
             for i in range(len(SKYLINE) - 1):
                 if SKYLINE[i][0] <= x < SKYLINE[i + 1][0]:
                     h = SKYLINE[i][1]
-            ax = abs(x - 40)  # the Palace of Culture
+            ax = abs(x - 18)  # the Palace of Culture, clear of the DJ
             pal = 20 if ax < 15 else 0
             pal = 34 if ax < 7 else pal
             pal = 42 if ax < 4 else pal
@@ -437,14 +445,14 @@ def people(src):
             out["d%d_%d" % (look, i)] = cell("d%d" % look, i)
             out["b%d_%d" % (look, i)] = cell("d%d" % look, i, 1)
     for k, (n, i) in HERO.items():
-        out["h_" + k] = cell("hunt%d" % n, i)
+        out["h_" + k] = cell(n, i)
     for v, n in enumerate(["vamp0", "vamp1", "vamp2", "big"]):
         for i, k in enumerate(VAMP):
             out["v%d_%s" % (v, k)] = cell(n, i)
         a, pv = sheets[n][0][VAMP.index("hit")]
         for i, (im, p) in enumerate(ash(Img.of(a), pv, v)):
             out["v%d_ash%d" % (v, i)] = trim(im, p)
-    for i in range(8):
+    for i in range(7):
         out["dj%d" % i] = cell("dj", i)
     for i in range(4):
         a, pv = sheets["bat"][0][i]
@@ -465,12 +473,14 @@ def main():
         raise SystemExit(__doc__)
     out = args.get("out", os.path.join(ROOT, "game", "art", "club_dawn"))
     os.makedirs(out, exist_ok=True)
-    room = {"wall": trim(wall(args["src"])), "booth": trim(booth()), "clove": trim(clove(True)), "clove_off": trim(clove(False)), "white": blank()}
+    room = {"booth": trim(booth()), "clove": trim(clove(True)), "clove_off": trim(clove(False)), "white": blank()}
+    for n in PLACES:
+        room[n] = trim(wall(args["src"], n))
     for i in range(8):
         room["disc%d" % i] = trim(disc(i))
     for i in range(3):
         room["sky%d" % i] = trim(sky(i))
-        room["slash%d" % i] = trim(slash(i))
+        room["slash%d" % i] = (slash(i).px, [])  # whole, so that it turns round the shoulder
     meta = {"people": pack(people(args["src"]), 1024, os.path.join(out, "people.png")),
             "room": pack(room, 566, os.path.join(out, "room.png")), "sun": [SX, SY, SR], "horizon": HORIZON}
     path = os.path.join(out, "dawn_art.json") if "out" in args else os.path.join(ROOT, "game", "data", "dawn_art.json")

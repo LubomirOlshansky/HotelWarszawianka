@@ -9,7 +9,7 @@
 	"whiff_combo": 5,
 	"safe_s": 1.3,
 	"knock": 62.0,
-	"speeds": [100.0, 118.0, 134.0],
+	"speeds": [96.0, 136.0, 162.0],
 	"bat_speed": 1.45,
 	"big_speed": 0.72,
 	"big_hp": 4,
@@ -21,14 +21,20 @@
 	"point": 10,
 	"sun_point": 20,
 	"full_sun": 300,
+	"close": 20,
+	"over_turns": 2,
+	"over_point": 25,
+	"misses": 3,
+	"miss_s": 0.75,
+	"stumble_s": 0.4,
 	"mult_every": 10,
 	"mult_max": 8,
-	"tiers": [1500, 6000, 13000],
+	"tiers": [1500, 7000, 19000],
 	"tips": [0, 30, 60, 120],
 	"respect": [5, 15, 30, 50],
 	"waves": [
 		["a.......", "b.......", "a...b...", "a...a...", "b...a.b.", "a.a.b...", "a...b.b.", "a.b.a...", "f...a...", "a.a.b.b.", "a.b.a.b.", "j.......", "a.a.b...", "f.b.a.b.", "a.b.b.a.", "j...a...", "a.a.b.b.", "a.b.a.b."],
 		["a.a.b.b.", "a.b.a.b.", "j...b...", "a.aab...", "g.......", "..b.a.b.", "f.f.b...", "a.b.j...", "a.abb.b.", "a.a.b.ba", "g...b...", "..a.b.a.", "j.b.a...", "aab.a.b.", "f.b.f.b.", "a.b.aab.", "j...j...", "a.bba.b.", "a.a.b.b."],
-		["a.b.a.b.", "aab.b.a.", "j.b.a.b.", "f.f.b.b.", "g...b.b.", "a.b.aabb", "j...a.b.", "aabba.b.", "f.a.f.b.", "a.b.a.b.", "aabbaabb"]
+		["a.b.a.b.", "aab.b.a.", "j.b.a.b.", "f.f.b.b.", "g...b.b.", "a.b.aabb", "j...a.b.", "aabba.b.", "f.a.f.b.", "aab...bb", "aabbaabb"]
 	]
 }

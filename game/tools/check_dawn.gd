@@ -4,13 +4,15 @@ extends SceneTree
 ##
 ## Usage: godot --headless --path game --script res://tools/check_dawn.gd [-- --tune=60]
 ##   1 the track: as long as the last drop, its loudness gap where the crank is; the bars' letters
-##   2 the same seed and taps give the same night; four bots land where the design wants them
+##   2 the same seed and taps give the same night; the bots (two of them never look) land where the design wants them
 ##   3 the rules one by one: the nearest falls first, a whiff, the leaper's other side, the big one, a
-##     bite and its safe moment, the free bites of the first bars, the crank and its share of the crowd
+##     bite and its safe moment, the free bites of the first bars, the crank and its share of the crowd;
+##     two thumbs at once, the stumble, the blow at the last moment, the bonus lamps, the gentle first round
 ##   4 every tag the view and the club ask for, in both languages, in the pixel font, no brand, no drugs
 ##   5 the flags; the touch halves at a phone and a tablet
 ##   6 a whole night drawn (no missing sprite, the draw budget, the sheets dropped after it), the taps by
-##     finger, key and pad, the ✕ and the pause
+##     finger, key and pad, the ✕, the app going away; the first night's card, the three places, the
+##     result told once and at once
 ##   7 the club: the game starts by itself on the way in, pays once a visit, the ✕ gives the room back,
 ##     again and leave, `left` once
 ## `--tune=N` prints the bots' table instead.
@@ -27,10 +29,10 @@ const DT := 1.0 / 60.0
 const SEEDS := 40
 ## At most this many pixels of sheets while a night is on (4 bytes each).
 const ART_PIXELS_MAX := 1_600_000
-const UI_TAGS := ["title", "tap", "bite", "bite_free", "crank", "crank_how", "sun", "half_sun", "dawn", "round2", "round3",
+const UI_TAGS := ["title", "tap", "bite", "bite_free", "crank", "crank_how", "sun", "half_sun", "weak_sun", "dawn", "round2", "round3",
 		"fallen", "tier0", "tier1", "tier2", "tier3", "r_best", "r_record", "r_slain", "r_combo", "r_tip", "r_respect",
-		"r_paid", "b_again", "b_floor"]
-const WANT := {"club_dawn_ui": UI_TAGS, "club_dawn_kolek": ["start", "crank", "soup", "dawn"],
+		"r_paid", "b_again", "b_floor", "close", "stumble", "how_title", "how1", "how2", "how3", "how_go", "resume"]
+const WANT := {"club_dawn_ui": UI_TAGS, "club_dawn_kolek": ["start", "crank", "soup", "dawn", "last", "streak", "weak"],
 		"club_dawn_mati": ["early", "t0", "t1", "t2", "t3"]}
 const DRUG_WORDS := ["narkot", "kokain", "koks", "mdma", "ecstasy", "extasy", "dragi", "pigu", "cocaine", "drug", "amfetam", "molly"]
 
@@ -123,6 +125,13 @@ func _bots() -> void:
 	var mid := _bot("mid", SEEDS)
 	var poor := _bot("poor", SEEDS)
 	var none := _bot("none", 5)
+	var mash := _bot("mash", SEEDS / 2)
+	var both := _bot("both", SEEDS / 2)
+	print("check_dawn: mash %s\ncheck_dawn: both %s" % [mash, both])
+	# Drumming without looking is no way to play: neither thumb trick comes near someone who looks.
+	for blind: Dictionary in [mash, both]:
+		if int(blind["median"]) * 2 > int(mid["median"]) or blind["tiers"][3] > 0:
+			_fail("drumming blind pays: %s" % blind)
 	print("check_dawn: perfect %s\ncheck_dawn: mid %s\ncheck_dawn: poor %s" % [perfect, mid, poor])
 	if perfect["tiers"][3] != SEEDS or perfect["bitten"] > 0.0:
 		_fail("a hand that never errs does not always reach the dawn at the top tier: %s" % perfect)
@@ -162,6 +171,7 @@ func _rules() -> void:
 	m.tap(-1)
 	if _count(m, "whiff") != 1 or m.combo != 0:
 		_fail("a tap on an empty side is not a whiff")
+	m.tick()
 	m.tap(1)
 	if m.vamps.is_empty():
 		_fail("a whiff does not hold the next tap back")
@@ -213,6 +223,60 @@ func _rules() -> void:
 		m.tick()
 		if there != int(m.crowd[0]) or absi(m.slain - int(ceil(there * share))) > 0 or m.garlic != (2 if share >= 0.5 else 1):
 			_fail("the crank at %.1f: %d of %d burned, cloves %d" % [share, m.slain, there, m.garlic])
+	_rules_more()
+
+
+func _rules_more() -> void:
+	# Two thumbs in one tick are one moment: whoever stands there falls, whichever thumb was first.
+	for order: int in [-1, 1]:
+		var m := _empty()
+		m._send(Sim.WALKER, 1, 0.0).d = 40.0
+		m.tap(order)
+		m.tap(-order)
+		if m.slain != 1 or _count(m, "whiff") != 1:
+			_fail("two thumbs at once, %d first: %d fell, %d whiffs" % [order, m.slain, _count(m, "whiff")])
+	# Swinging at nobody again and again ends in a stumble, longer than a whiff.
+	var w := _empty()
+	for i in w.misses:
+		w.tap(1)
+		if i < w.misses - 1:
+			for k in int(w.whiff_s * 60.0) + 2:
+				w.tick()
+	if not bool(w.events.filter(func(e: Dictionary) -> bool: return e["name"] == "whiff").back()["stumble"]) or w.lock <= w.whiff_s:
+		_fail("%d swings at nobody are no stumble (lock %.2f)" % [w.misses, w.lock])
+	# A blow while he is about to bite is worth more.
+	var c := _empty()
+	var v := c._send(Sim.WALKER, 1, 0.0)
+	v.d = 22.0
+	c.tick()
+	c.tap(1)
+	if _count(c, "close") != 1 or c.score != c.point + c.close:
+		_fail("a blow at the last moment gave %d" % c.score)
+	# Past a full crank the lamps light one by one, four at most; the next wave keeps its beats.
+	var s := _empty(float(Sim.ROUNDS[0][2]) - 0.01)
+	s.tick()
+	for i in int(s.pulls[0]) + 40:
+		s.tap(1)
+	if s.lamps() != 4 or _count(s, "pull") != int(s.pulls[0]) + 40:
+		_fail("after a crank and forty turns %d lamps" % s.lamps())
+	s.events.clear()
+	while s.phase != Sim.FIGHT:
+		s.tick()
+	var burned: Array = s.events.filter(func(e: Dictionary) -> bool: return e["name"] == "burned")
+	if burned.size() != 1 or int(burned[0]["points"]) != s.score:
+		_fail("the drop told %s, the score is %d" % [burned, s.score])
+	if s.beat < float(Sim.ROUNDS[0][3]) or s.vamps.is_empty():
+		_fail("nobody of round 2 is on his way when it starts")
+	# The save's first night: the last clove stays until the first sun.
+	for gentle: bool in [true, false]:
+		var g := _empty()
+		g.gentle = gentle
+		g.garlic = 1
+		g._send(Sim.WALKER, 1, 100.0).d = 24.0
+		for i in 60:
+			g.tick()
+		if g.over == gentle:
+			_fail("the last clove in a %s first round: over %s" % ["gentle" if gentle else "common", g.over])
 
 
 # ---- 4: the words ----
@@ -296,16 +360,37 @@ func _view() -> void:
 			_fail("the sheets hold %d pixels, the cap is %d" % [Art.pixels(), ART_PIXELS_MAX])
 		var top := 0
 		var n := 0
+		var places := {}
 		while v.inside and n < 12000:
 			v._process(DT)
 			n += 1
+			places[v._place] = true
+			if v.sim != null and v.sim.over != (got.size() == 1):
+				_fail("the result of a %s night was not told the moment it was over" % skill)
+				break
 			if v.inside and n % 5 == 0:
 				top = maxi(top, v.count_rects())
 		print("check_dawn: the view's %s night: %d frames, at most %d draws, %s" % [skill, n, top, got])
 		if got.size() != 1 or shut[0] != 1 or Art.loaded() or v.sim != null:
 			_fail("a %s night finished %d and closed %d times, the sheets %s" % [skill, got.size(), shut[0], "stay" if Art.loaded() else "gone"])
+		if skill == "perfect" and places.size() != Match.PLACES.size():
+			_fail("a whole night showed the places %s" % [places.keys()])
 		if top > Match.RECT_BUDGET:
 			_fail("%d draws in one frame, the budget is %d" % [top, Match.RECT_BUDGET])
+	# The first night waits behind its card; one tap starts it and does nothing else.
+	v.auto_skill = ""
+	v.start(12, true)
+	for i in 90:
+		v._process(DT)
+	if v.sim.beat != 0.0 or not v._how or v.count_rects() < 100:
+		_fail("the first night does not wait behind the card (beat %.1f)" % v.sim.beat)
+	_touch(v, Vector2(600, 700))
+	v._process(DT * 2.0)
+	if v._how or v.sim.beat <= 0.0 or v.sim.lock > 0.0:
+		_fail("a tap on the card does not simply start the night")
+	v._again()
+	if v._how or not v.first:
+		_fail("again after an unlearned night: card %s, marks %s" % [v._how, v.first])
 	# A player's own taps: a finger on each half, two keys, a pad's shoulder.
 	got.clear()
 	v.auto_skill = ""
@@ -330,16 +415,25 @@ func _view() -> void:
 			v._input(b)
 		if v.sim.slain != was + 1:
 			_fail("tap %d (side %d) did not strike" % [how, side])
-	var beat := v.sim.beat
-	v.notification(Node.NOTIFICATION_APPLICATION_PAUSED)
-	for i in 30:
-		v._process(DT)
-	if v.sim.beat != beat:
-		_fail("the night runs on while the app is away")
-	v.notification(Node.NOTIFICATION_APPLICATION_RESUMED)
-	v._process(DT * 2.0)
-	if v.sim.beat <= beat:
-		_fail("the night does not go on after the app is back")
+	# Away (a call, the shade): it stands still, also back again, until a tap that only goes on.
+	for gone: Array in [[Node.NOTIFICATION_APPLICATION_PAUSED, Node.NOTIFICATION_APPLICATION_RESUMED],
+			[Node.NOTIFICATION_APPLICATION_FOCUS_OUT, Node.NOTIFICATION_APPLICATION_FOCUS_IN]]:
+		var beat := v.sim.beat
+		v.sim.lock = 0.0
+		v.notification(gone[0])
+		for i in 30:
+			v._process(DT)
+		v.notification(gone[1])
+		for i in 30:
+			v._process(DT)
+		if v.sim.beat != beat:
+			_fail("the night runs on without a tap after the app was away")
+		_touch(v, Vector2(600, 700))
+		if v.sim.lock > 0.0:
+			_fail("the tap that goes on struck too")
+		v._process(DT * 2.0)
+		if v.sim.beat <= beat:
+			_fail("the night does not go on after the app is back")
 	shut[0] = 0
 	_touch(v, (Match.zones(Vector2(2532, 1170), v.pt)["quit"] as Rect2).get_center())
 	if shut[0] != 1 or not got.is_empty() or v.inside or Art.loaded():
@@ -413,11 +507,11 @@ func _club() -> void:
 	club.leave()
 	if club.inside or club._night_on or out[0] != 1 or drawn.back() != true:
 		_fail("club: leaving in the middle: inside %s, night %s, left %d times" % [club.inside, club._night_on, out[0]])
-	# A new visit pays again, a night nobody plays too (the low tier).
+	# A new visit pays again, but a night nobody plays earns nothing.
 	club.dawn_bot = "none"
 	club.enter(world, "SMOŁA", "SMOŁA", -1)
 	_play(club)
-	if wallet.payments.size() != 2 or wallet.payments[1] != [0, 5, "club_dawn"] or talk.count("club_dawn_mati", "early") != 1:
+	if wallet.payments.size() != 2 or wallet.payments[1] != [0, 0, "club_dawn"] or talk.count("club_dawn_mati", "early") != 1:
 		_fail("club: a night nobody played paid %s" % [wallet.payments])
 	club.leave()
 	for n: Node in [club, world, hud, talk, wallet]:

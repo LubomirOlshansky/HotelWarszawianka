@@ -8,7 +8,8 @@ extends RefCounted
 ## track and feeds the taps in. The clock is the track's: beats at 155 BPM from its first kick, so the
 ## fights, the cranks and the drops sit on what is heard (`ROUNDS`). Every vampire is sent off so that he
 ## walks into the blade's reach on his half beat: tapping what comes is tapping in time, and nothing is
-## ever judged for being off it.
+## ever judged for being off it. What is judged is looking: swinging at nobody again and again ends in a
+## long stumble, and a blow in the last moment before a bite is worth more.
 ##
 ## Units: canvas px from the hunter (`d`, always positive) and a side (-1 left, 1 right).
 ##
@@ -41,7 +42,8 @@ const WIND := 1
 const LEAP := 2
 ## In the crowd that gathers while the sun is cranked: he waits, and burns on the drop.
 const WAIT := 3
-const BOTS := ["perfect", "mid", "poor", "none"]
+## The last two never look: one thumb after the other six times a second, both at once five times.
+const BOTS := ["perfect", "mid", "poor", "none", "mash", "both"]
 
 class Vamp:
 	var id := 0
@@ -81,6 +83,15 @@ var pulls: Array = [14, 17, 20]
 var point := 10
 var sun_point := 20
 var full_sun := 300
+## A blow while he winds up to bite: the extra points.
+var close := 20
+## Turns past a full crank that light one of the meter's four bonus lamps, and a lamp's worth on the drop.
+var over_turns := 2
+var over_point := 25
+## This many swings at nobody, each within `miss_s` of the last, end in a stumble of `stumble_s`.
+var misses := 3
+var miss_s := 0.75
+var stumble_s := 0.4
 var mult_every := 10
 var mult_max := 8
 var tiers: Array = [2000, 5500, 9500]
@@ -108,16 +119,27 @@ var best_combo := 0
 var slain := 0
 var bites := 0
 var suns := 0
+var closes := 0
+## The save's first night: the last clove cannot be lost before the first sun has been seen.
+var gentle := false
 var events: Array[Dictionary] = []
 
 ## Who is still to come this round: {"beat": sent off, "kind", "side"}, soonest first.
 var _plan: Array[Dictionary] = []
 var _next_id := 0
+var _look := 0
 ## A tap that came in the last moment of a whiff's lock is played when it ends (0 none).
 var _held := 0
+## The tick now and the one of the last swing at nobody: two thumbs in one tick are one moment, so the
+## empty side does not take the other side's blow away.
+var _tick := 0
+var _whiff_tick := -1
+var _missed := 0
+var _miss_t := 0.0
 var _bot := ""
 var _bot_rng := RandomNumberGenerator.new()
 var _bot_t := 0.0
+var _bot_side := 1
 
 
 func _init(seed_value: int, tune: Dictionary = {}) -> void:
@@ -142,6 +164,21 @@ static func table() -> Dictionary:
 ## The share of the crank done, 0..1.
 func cranked() -> float:
 	return clampf(float(pulled) / float(pulls[round_i]), 0.0, 1.0)
+
+
+## The bonus lamps lit past a full crank, 0..4.
+func lamps() -> int:
+	return clampi((pulled - int(pulls[round_i])) / int(over_turns), 0, 4)
+
+
+## Whom a tap on `side` would strike now (null nobody): the taps, the marks under the vampires and the
+## first night's arrows all ask here, so what lights up is always true.
+func target(side: int) -> Vamp:
+	var hit: Vamp = null
+	for v in vamps:
+		if v.side == side and v.state != LEAP and v.state != WAIT and v.d <= reach and (hit == null or v.d < hit.d):
+			hit = v
+	return hit
 
 
 func mult() -> int:
@@ -183,7 +220,8 @@ func _send(kind: int, side: int, speed: float) -> Vamp:
 	v.side = side
 	v.speed = speed
 	v.hp = 2 if kind == LEAPER else (int(big_hp) if kind == BIG else 1)
-	v.look = rng.randi_range(0, 2)
+	_look = (_look + rng.randi_range(1, 2)) % 3  # never two of a kind in a row
+	v.look = _look
 	vamps.append(v)
 	return v
 
@@ -197,7 +235,9 @@ func tick() -> void:
 	beat += TICK_BEATS
 	if int(beat) != int(was):
 		events.append({"name": "beat", "n": int(beat)})
+	_tick += 1
 	safe = maxf(0.0, safe - DT)
+	_miss_t += DT
 	if lock > 0.0:
 		lock -= DT
 		if lock <= 0.0 and _held != 0:
@@ -205,11 +245,12 @@ func tick() -> void:
 			_held = 0
 			tap(s)
 	var r: Array = ROUNDS[round_i]
+	# The next wave sets off while the last one still burns, so that it arrives on its beats.
+	while phase != CRANK and not _plan.is_empty() and float(_plan[0]["beat"]) <= beat:
+		var p: Dictionary = _plan.pop_front()
+		_send(int(p["kind"]), int(p["side"]), float(p["speed"]))
 	match phase:
 		FIGHT:
-			while not _plan.is_empty() and float(_plan[0]["beat"]) <= beat:
-				var p: Dictionary = _plan.pop_front()
-				_send(int(p["kind"]), int(p["side"]), float(p["speed"]))
 			if beat >= float(r[2]):
 				_start_crank()
 		CRANK:
@@ -263,7 +304,7 @@ func _bite() -> void:
 	combo = 0
 	safe = safe_s
 	# The first bars teach: a bite there costs the streak and not a clove.
-	var free := beat < grace_beats
+	var free := beat < grace_beats or (gentle and round_i == 0 and garlic <= 1)
 	if not free:
 		garlic -= 1
 	for v in vamps:
@@ -284,34 +325,39 @@ func tap(side: int) -> void:
 	if over:
 		return
 	if phase == CRANK:
+		var had := lamps()
 		pulled += 1
-		events.append({"name": "pull", "n": pulled})
-		if pulled > int(pulls[round_i]):
-			score += point
+		events.append({"name": "pull", "n": pulled, "full": pulled == int(pulls[round_i]), "lamp": lamps() > had})
 		return
-	if lock > 0.0:
+	if lock > 0.0 and _whiff_tick != _tick:
 		if lock < 0.1:
 			_held = side
 		return
-	var hit: Vamp = null
-	for v in vamps:
-		if v.side == side and v.state != LEAP and v.state != WAIT and v.d <= reach and (hit == null or v.d < hit.d):
-			hit = v
+	var hit := target(side)
 	if hit == null:
-		if phase == FIGHT:
-			lock = whiff_s
+		if phase == FIGHT and _whiff_tick != _tick:
+			_whiff_tick = _tick
+			_missed = _missed + 1 if _miss_t < miss_s else 1
+			_miss_t = 0.0
+			var stumble := _missed >= int(misses)
+			lock = stumble_s if stumble else whiff_s
 			combo = maxi(0, combo - whiff_combo)
-			events.append({"name": "whiff", "side": side})
+			events.append({"name": "whiff", "side": side, "stumble": stumble})
 		return
 	_strike(hit)
 
 
 func _strike(v: Vamp) -> void:
 	v.hp -= 1
+	var near := v.state == WIND and phase == FIGHT
 	v.state = RUN
 	v.t = 0.0
 	if v.hp <= 0:
 		vamps.erase(v)
+		if near:
+			closes += 1
+			score += close
+			events.append({"name": "close", "n": closes, "side": v.side, "d": v.d})
 		_slay(v, point)
 		return
 	events.append({"name": "hit", "side": v.side, "d": v.d, "kind": v.kind, "id": v.id})
@@ -322,7 +368,7 @@ func _strike(v: Vamp) -> void:
 		v.d = 48.0
 		events.append({"name": "leap", "id": v.id, "to": v.side})
 	else:
-		v.d = minf(v.d + 7.0, reach - 6.0)
+		v.d = maxf(v.d, minf(v.d + 7.0, reach - 6.0))
 		v.stun = 0.2
 
 
@@ -345,12 +391,16 @@ func _start_crank() -> void:
 	var n := int(crowd[round_i])
 	while vamps.size() < n:
 		_send(BIG if vamps.size() % 9 == 8 else WALKER, 1 if vamps.size() % 2 == 0 else -1, 150.0)
+	_held = 0
+	_missed = 0
 	var k := {-1: 0, 1: 0}
 	for v in vamps:
 		v.state = WAIT
 		v.stun = 0.0
 		v.stop = 62.0 + 17.0 * float(k[v.side]) + rng.randf_range(-3.0, 3.0)
 		v.speed = maxf(v.speed, 110.0)
+		if v.kind != BIG:
+			v.look = (int(k[v.side]) + v.side + 1) % 3  # no twins next to each other
 		k[v.side] = int(k[v.side]) + 1
 	events.append({"name": "crank"})
 
@@ -363,11 +413,16 @@ func _drop() -> void:
 	events.append({"name": "drop", "power": power, "round": round_i})
 	var n := int(ceil(vamps.size() * power))
 	vamps.sort_custom(func(a: Vamp, b: Vamp) -> bool: return a.d < b.d)
-	for i in n:
-		_slay(vamps[i], sun_point, true)
+	# Who burns is the nearest; the points are counted in the order they came, whatever the places.
+	var burn := vamps.slice(0, n)
 	vamps = vamps.slice(n)
+	burn.sort_custom(func(a: Vamp, b: Vamp) -> bool: return a.id < b.id)
+	var was := score
+	for v in burn:
+		_slay(v, sun_point, true)
 	if power >= 1.0:
-		score += full_sun
+		score += full_sun + lamps() * int(over_point)
+	events.append({"name": "burned", "n": n, "points": score - was})
 	if power >= 0.5 and garlic < cloves:
 		garlic += 1
 		events.append({"name": "clove", "left": garlic})
@@ -408,7 +463,7 @@ func tier() -> int:
 func result() -> Dictionary:
 	var t := tier()
 	return {"score": score, "tier": t, "slain": slain, "best_combo": best_combo, "bitten": bitten_out, "suns": suns,
-			"tip": int(tips[t]), "respect": int(respect[t])}
+			"tip": int(tips[t]), "respect": int(respect[t]) if score > 0 else 0}
 
 
 func digest() -> String:
@@ -429,6 +484,13 @@ func bot_input() -> void:
 		return
 	_bot_t -= DT
 	if _bot_t > 0.0:
+		return
+	if _bot in ["mash", "both"]:
+		_bot_t = 0.166 if _bot == "mash" else 0.2
+		_bot_side = -_bot_side
+		tap(_bot_side)
+		if _bot == "both":
+			tap(-_bot_side)
 		return
 	if phase == CRANK:
 		_bot_t = {"perfect": 0.12, "mid": 0.18, "poor": 0.31}[_bot]
