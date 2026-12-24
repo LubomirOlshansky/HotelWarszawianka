@@ -3,17 +3,24 @@ extends RefCounted
 ## into a square tile by its centre. The city then becomes many small meshes,
 ## and the renderer skips the tiles that are off screen.
 ##
-## Loop 2b: 256 m tiles (were 128 m). The Mobile renderer draws every mesh with its own
-## draw call (no automatic instancing there), and on the iPhone the draw calls, not the
-## triangles, set the frame time: a quarter as many tiles costs a few more triangles off
-## screen, which the phone's GPU doesn't notice. `add_arrays` files ready-made triangles
-## (the LoD2 buildings) into a tile, so they share its mesh and draw call.
+## 128 m tiles (2026-12-22, docs/architecture/graphics.md "Tiles"). Loop 2b made them 256 m, when
+## the map was a fraction of today's and the iPhone's draw calls were measured with Xcode's Metal
+## validation on (graphics.md 1.2): a draw costs about 1 µs, and the driving view (40 to 80 m
+## tall) filled about 1 % of the house triangles it sent, twice with the sun's shadows. A quarter of
+## the tile sends about half of them for some 15 more draws. `add_arrays` files ready-made
+## triangles (the LoD2 buildings) into a tile, so they share its mesh and draw call.
 ##
 ## Loop 3c: while one 512 m sector is built (map_builder.gd build_sector), `only` holds its
-## 2 x 2 tiles and every triangle filed elsewhere is dropped: a feature crossing a border is
+## PER_SECTOR x PER_SECTOR tiles and every triangle filed elsewhere is dropped: a feature crossing a border is
 ## built whole in both sectors, and each keeps the triangles whose centre lies in it.
 
-const TILE := 256.0
+const TILE := 128.0
+## Tiles along a side of a 512 m sector.
+const PER_SECTOR := 4
+## A block of WHOLE m with at most LIGHT triangles stays one mesh: cut as well, the quiet blocks
+## would double the city's meshes (3,000 against 1,800) to save 3 % of the triangles sent.
+const WHOLE := 256.0
+const LIGHT := 10000
 
 ## Loop 3c: the tile keys kept (empty: all of them); `none` keeps nothing (the roof pass).
 var only := Rect2i()
@@ -97,23 +104,52 @@ static func tile_of(p: Vector3) -> Vector2i:
 	return Vector2i(floori(p.x / TILE), floori(p.z / TILE))
 
 
-func meshes() -> Array[ArrayMesh]:
-	var out: Array[ArrayMesh] = []
+## A mesh per tile, or one for a WHOLE-sized block of tiles that is light enough not to need the
+## cut. `indexed`: corners equal in every attribute are stored once and the triangles name them (the
+## city's meshes: a third of the ground's vertices, two thirds of the houses', so as much less
+## vertex work in every pass and less memory; the same triangles in the same order). The checks
+## read plain triangles.
+func meshes(indexed := false) -> Array[ArrayMesh]:
 	var keys := _tools.keys()
 	for key in _extra:
 		if not _tools.has(key):
 			keys.append(key)
-	for key in keys:
-		var arrays := []
+	var blocks := {}  # block key -> [[tile's arrays, ...], vertices]
+	for key: Vector2i in keys:
+		var parts := []
 		if _tools.has(key):
-			arrays = (_tools[key] as SurfaceTool).commit_to_arrays()
-		for more: Array in _extra.get(key, []):
-			if arrays.is_empty():
-				arrays = more.duplicate()
-				continue
-			for a in [Mesh.ARRAY_VERTEX, Mesh.ARRAY_NORMAL, Mesh.ARRAY_COLOR, Mesh.ARRAY_TEX_UV, Mesh.ARRAY_TEX_UV2]:
-				arrays[a] = arrays[a] + more[a]
-		var mesh := ArrayMesh.new()
-		mesh.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, arrays)
-		out.append(mesh)
+			parts.append((_tools[key] as SurfaceTool).commit_to_arrays())
+		parts.append_array(_extra.get(key, []))
+		var arrays := _joined(parts)
+		var block := Vector2i(floori(key.x * TILE / WHOLE), floori(key.y * TILE / WHOLE))
+		if not blocks.has(block):
+			blocks[block] = [[], 0]
+		(blocks[block][0] as Array).append(arrays)
+		blocks[block][1] += (arrays[Mesh.ARRAY_VERTEX] as PackedVector3Array).size()
+	var out: Array[ArrayMesh] = []
+	for block: Array in blocks.values():
+		var tiles: Array = block[0]
+		if int(block[1]) <= LIGHT * 3:
+			tiles = [_joined(tiles)]
+		for arrays: Array in tiles:
+			var mesh := ArrayMesh.new()
+			mesh.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, index_arrays(arrays) if indexed else arrays)
+			out.append(mesh)
 	return out
+
+
+## Several plain triangle lists as one, in order.
+static func _joined(parts: Array) -> Array:
+	var arrays: Array = (parts[0] as Array).duplicate()
+	for more: Array in parts.slice(1):
+		for a in [Mesh.ARRAY_VERTEX, Mesh.ARRAY_NORMAL, Mesh.ARRAY_COLOR, Mesh.ARRAY_TEX_UV, Mesh.ARRAY_TEX_UV2]:
+			arrays[a] = arrays[a] + more[a]
+	return arrays
+
+
+## Plain triangles' arrays with their equal corners shared (safe on a worker: no renderer calls).
+static func index_arrays(arrays: Array) -> Array:
+	var st := SurfaceTool.new()
+	st.create_from_arrays(arrays, Mesh.PRIMITIVE_TRIANGLES)
+	st.index()
+	return st.commit_to_arrays()

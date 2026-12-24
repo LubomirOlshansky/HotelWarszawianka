@@ -38,6 +38,7 @@ signal upgraded(id: String)
 ## The action and actual charge for a shop selection.
 signal shop_action(action: String, id: String, price: int)
 
+const Gamepad := preload("res://scripts/gamepad.gd")
 const MapMarkers := preload("res://scripts/map_markers.gd")
 const MapIcons := preload("res://scripts/map_icons.gd")
 const Lang := preload("res://scripts/lang.gd")
@@ -194,6 +195,13 @@ static func open_rule(jobs: Dictionary, zl: int, owned: Dictionary) -> bool:
 # --- setup -----------------------------------------------------------------------------------
 
 ## The forecourt on the ground at SPOT, its diamond on the maps from the start; the car's saved paint.
+## The one line that tells a player what the nitro they just bought does, for the controls in use.
+static func nitro_words() -> Array[String]:
+	if Gamepad.in_use():
+		return [Gamepad.fmt("Nitro gotowe: {lb} albo {rb}. Dwie butle."), Gamepad.fmt("Nitro fitted: {lb} or {rb}. Two bottles.")]
+	return ["Nitro gotowe: stuknij błyskawicę. Dwie butle.", "Nitro fitted: tap the bolt. Two bottles."]
+
+
 func setup(_world: Node3D) -> void:
 	var y: float = map.ground_height(SPOT.x, SPOT.y) if map != null else 0.0
 	at = Vector3(SPOT.x, y, SPOT.y)
@@ -329,7 +337,8 @@ func shop_state() -> Dictionary:
 	for c: Dictionary in Upgrades.CARS:
 		if c.has("open") and bool(wallet.keep.get(Upgrades.OPEN_KEY + str(c["id"]), false)):
 			open.append(str(c["id"]))
-	return {"car": wallet.car, "cars": wallet.cars, "nitro": wallet.nitro, "tune": wallet.tune, "open": open, "respect": wallet.respect}
+	return {"car": wallet.car, "cars": wallet.cars, "nitro": wallet.nitro, "tune": wallet.tune, "open": open, "respect": wallet.respect,
+			"roof": Upgrades.roof_worn(wallet.keep, wallet.tune)}
 
 
 ## Something at Mirek's the wallet pays for now (KEBAB FM's ad, dialogue.gd `garage_ad`).
@@ -381,8 +390,9 @@ func item_rule_now(id: String) -> String:
 
 
 ## Buys or switches to shop item `id` when the rule allows (the wallet pays; a car is bought once and
-## then switched to for free, a part's next level is bought, the nitro once), saved and put on the
-## car. Returns the rule that applied ("buy", "switch") or why not.
+## then switched to for free, a part's next level is bought, the nitro once; a roof load is worn from the
+## moment it is bought, swapped for another for free and taken off by choosing it again), saved and put on
+## the car. Returns the rule that applied ("buy", "switch", "worn") or why not.
 func choose_item(id: String) -> String:
 	var r := item_rule_now(id)
 	var price := 0
@@ -397,8 +407,10 @@ func choose_item(id: String) -> String:
 					wallet.car = id
 				"nitro":
 					wallet.nitro = true
-				"look", "gear":
+				"look", "gear", "roof":
 					wallet.tune[id] = 1
+					if Upgrades.kind(id) == "roof":
+						wallet.keep_progress(Upgrades.ROOF_ON, id)
 				"part":
 					wallet.tune[id] = Upgrades.level(wallet.tune, id) + 1
 			_goal_bought(id)
@@ -408,6 +420,10 @@ func choose_item(id: String) -> String:
 		if not bought:
 			return "short"
 		print("garage: bought %s for %d zł -> %d zł left" % [id, price, wallet.zl])
+	elif Upgrades.kind(id) == "roof" and r in ["switch", "worn"]:
+		# Never the car's branch: that would write the load as the car.
+		wallet.keep_set(Upgrades.ROOF_ON, id if r == "switch" else null)
+		print("garage: %s %s the roof" % [id, "on" if r == "switch" else "off"])
 	elif r == "switch":
 		wallet.car = id
 		print("garage: switched to the %s (owned, free)" % id)
@@ -416,7 +432,7 @@ func choose_item(id: String) -> String:
 		return r
 	apply_car()
 	upgraded.emit(id)
-	shop_action.emit("upgrade" if r == "buy" else "switch", id, price)
+	shop_action.emit({"buy": "upgrade", "worn": "take_off"}.get(r, "switch"), id, price)
 	return r
 
 
@@ -432,7 +448,8 @@ func apply_car() -> void:
 	if str(wallet.car) != car.model:
 		car.set_model(str(wallet.car))
 	if car.has_method("set_looks"):
-		car.set_looks(Upgrades.has_look(wallet.tune, "wing"), Upgrades.has_look(wallet.tune, "neon"))
+		car.set_looks(Upgrades.has_look(wallet.tune, "wing"), Upgrades.has_look(wallet.tune, "neon"),
+				Upgrades.roof_worn(wallet.keep, wallet.tune))
 	if hud != null and hud.has_method("set_nitro"):
 		hud.set_nitro(car.nitro_owned, car.nitro_charge, car.nitro_bottles, car.nitro_on)
 
@@ -451,8 +468,10 @@ func preset_upgrades(what: String) -> void:
 		wallet.car = what
 	if what in ["all", "nitro"]:
 		wallet.nitro = true
-	if what == "all" or Upgrades.kind(what) in ["look", "gear"]:  # --upgrades=seat|bag|wing|neon
+	if what == "all" or Upgrades.kind(what) in ["look", "gear", "roof"]:  # --upgrades=seat|bag|wing|neon|roof_sofa
 		wallet.tune = {"tyres": 3, "engine": 3} if what == "all" else {what: 1}
+		if Upgrades.kind(what) == "roof":
+			wallet.keep_progress(Upgrades.ROOF_ON, what)
 	apply_car()
 	print("garage: --upgrades=%s" % what)
 
@@ -564,8 +583,8 @@ func _refresh(quiet := false) -> void:
 	if on and not quiet and not force and not call_tells and hud != null and can_buy() and not bool(wallet.keep.get("garage_told", false)):
 		wallet.keep["garage_told"] = true
 		wallet.save()
-		hud.toast("Warsztat u Mirka otwarty: Emilii Plater, wieża pełna aut. Lakier i tuning za złotówki.",
-				"Mirek's garage is open: on Emilii Plater, the tower full of cars. Paint and tuning for złoty.")
+		hud.toast("Warsztat Mirka otwarty: Emilii Plater",
+				"Mirek's garage is open: Emilii Plater")
 		if log_on:
 			print("garage: shown (the first earnings)")
 

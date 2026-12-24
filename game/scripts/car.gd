@@ -183,6 +183,8 @@ var model := "hatch"
 ## drawn only when owned: +1 draw call then, none otherwise).
 var wing := false
 var neon := false
+## The load on the roof (upgrades.gd ROOFS id, "" none): in the body's one mesh too (roof_loads.gd).
+var roof := ""
 const NEON_COLOUR := Color("#5fd4ff")  # ui_kit.gd NEON_CYAN, the brand's
 var _neon_pad: MeshInstance3D
 ## The coffee run (coffee_run.gd): the player swaps the car for a ROWERILO bike at a dock. On the
@@ -202,7 +204,8 @@ var _high_tune := 1.0
 ## feel_tune.gd writes it (session only, never saved); {} is today's car exactly. Keys:
 ## `a0`, `p` the pull curve a = a0 × (1 - (v / top)^p) (m/s², the car's pull_mult on top), `top`
 ## a multiplier on the top speed, `curve` false the old pull (`new_curve`), `turn` the new steering (sideways grip TUNE_LAT, a quicker wheel
-## that unwinds faster on a reversal), `nitro` the new bottle (TUNE_NITRO_*).
+## that unwinds faster on a reversal), `nitro` the new bottle (TUNE_NITRO_*), `snow` a multiplier on Realnie's
+## slide allowance on snow (SNOW_HOLD).
 var tune := {}
 ## `tune.turn`: the most sideways pull (m/s²) per unit of today's turn_pull (the default slider's
 ## 15.3 → 18 m/s², a 10.7 m turn at 50 km/h and ~43 m at 100), the wheel's time × TUNE_STEER, and
@@ -494,8 +497,13 @@ var _wall_turn := false
 ## Realnie winter: how fast the travel (the ground velocity) turned last step (rad/s, + as `yaw_rate`),
 ## measured before the collisions; 0 when the step was not one `_snow_hold` may use (see SNOW_HOLD).
 var _snow_path_rate := 0.0
-## Realnie winter: the car's own share of SNOW_HOLD (its `feel.slide` within SNOW_TAIL_MIN..MAX).
+## Realnie winter: the car's own share of SNOW_HOLD (its `feel.slide` within SNOW_TAIL_MIN..MAX, times the
+## DEV row's `tune.snow`, the whole allowance at most SNOW_HOLD_TOP).
 var _snow_tail := 1.0
+## 0..1, how much the wheels spin on snow this step (`_pull`: the pull lost as a share of SPIN_GR, times the
+## gas; 0 on a dry road, on the brake, coasting or at a speed cap). Set anew every step; sfx.gd revs the
+## engine by it.
+var spin := 0.0
 var _bump_cooldown := 0.0
 var _sound_cooldown := 0.0
 var _turn_side := 0.0
@@ -782,6 +790,7 @@ func _assist_cap(speed: float, fwd: Vector3, dt: float) -> float:
 
 func _step(dt: float) -> void:
 	_clock += dt
+	spin = 0.0
 	if in_water:
 		_float(dt)
 		return
@@ -1320,7 +1329,9 @@ func _pull(speed: float, top: float, gas: float, dt: float) -> float:
 		# Snow: the wheels spin from a stop; the pull is back in full by SPIN_V. Realnie going forward
 		# loses SPIN_GR of it (the winter plan's slower launch), the rest SNOW_SPIN.
 		var share := SPIN_GR if speed >= 0.0 and _realnie_snow_ok() else SNOW_SPIN
-		to = speed + (to - speed) * (1.0 - share * snow * clampf(1.0 - absf(speed) / SPIN_V, 0.0, 1.0))
+		var lost := share * snow * clampf(1.0 - absf(speed) / SPIN_V, 0.0, 1.0)
+		to = speed + (to - speed) * (1.0 - lost)
+		spin = lost * gas / SPIN_GR
 	return to
 
 
@@ -1701,7 +1712,7 @@ func _apply_handling() -> void:
 	_fade = float(feel.get("fade", 0.6))
 	high_mult = float(feel.get("high", FEEL_PLAIN["high"])) * _high_tune
 	engine_note = float(feel.get("note", 1.0))
-	_snow_tail = clampf(float(feel.get("slide", 1.0)), SNOW_TAIL_MIN, SNOW_TAIL_MAX)
+	_snow_tail = minf(clampf(float(feel.get("slide", 1.0)), SNOW_TAIL_MIN, SNOW_TAIL_MAX) * float(tune.get("snow", 1.0)), SNOW_HOLD_TOP / SNOW_HOLD)
 	_clear_snow_motion()
 
 
@@ -1743,6 +1754,8 @@ const SPIN_V := 8.3
 ## The launch loses SPIN_GR below SPIN_V; the brakes lose BRAKE_GR_SNOW up to BRAKE_TAPER_FROM m/s,
 ## none by BRAKE_TAPER_TO (`grounded_brake`: a longer city stop, high-speed stops no worse than before).
 const SNOW_HOLD := 0.30
+## The most any car's allowance may be (rad), the DEV row's Mocno on the loosest car included.
+const SNOW_HOLD_TOP := 0.48
 const SNOW_HOLD_T := 0.20
 const SNOW_HOLD_FROM := 3.0
 const SNOW_HOLD_FULL := 4.0
@@ -1875,6 +1888,7 @@ func _swing_clear(gas: float, pressed: bool) -> void:
 func _clear_snow_motion() -> void:
 	_swing_clear(clampf(throttle, 0.0, 1.0), braking)
 	_snow_path_rate = 0.0
+	spin = 0.0
 	_was_aiming = false
 	_wall_turn = false
 
@@ -1965,7 +1979,7 @@ func set_model(id: String) -> void:
 		_apply_lights()
 	if _body != null and _body.get_child_count() >= 3:
 		var m := Models.player_meshes(Models.fin(paint, Models.HERO, paint_glow),
-				Models.fin(stripe, Models.HERO, stripe_glow), _kind(), wing)
+				Models.fin(stripe, Models.HERO, stripe_glow), _kind(), wing, Models.rich_road, roof)
 		(_body.get_child(0) as MeshInstance3D).mesh = m[0]
 		(_body.get_child(1) as MeshInstance3D).mesh = m[1]
 		(_body.get_child(2) as MeshInstance3D).mesh = m[2]
@@ -2001,9 +2015,10 @@ func _kind() -> String:
 
 
 ## F 2026-11-24: the looks bought at Mirek's: the GT wing (the body made again once) and the underglow.
-func set_looks(has_wing: bool, has_neon: bool) -> void:
-	if has_wing != wing:
+func set_looks(has_wing: bool, has_neon: bool, on_roof := "") -> void:
+	if has_wing != wing or on_roof != roof:
 		wing = has_wing
+		roof = on_roof
 		set_model(model)
 	neon = has_neon
 	if neon and _neon_pad == null:
@@ -2409,7 +2424,7 @@ func _make_body() -> Node3D:
 	# The garage loop: the paint and the stripes are the car's (`set_paint`).
 	var root := Node3D.new()
 	var meshes := Models.player_meshes(Models.fin(paint, Models.HERO, paint_glow),
-			Models.fin(stripe, Models.HERO, stripe_glow), _kind(), wing)
+			Models.fin(stripe, Models.HERO, stripe_glow), _kind(), wing, Models.rich_road, roof)
 	_part(root, meshes[0], Models.material(), true)
 	_body_mesh = root.get_child(0) as MeshInstance3D
 	var lamp := StandardMaterial3D.new()
@@ -2455,7 +2470,7 @@ func set_paint(body: Color, stripes: Color, body_glow := HERO_PAINT, stripes_glo
 	stripe_glow = stripes_glow
 	if _body_mesh != null:
 		_body_mesh.mesh = Models.player_meshes(Models.fin(paint, Models.HERO, paint_glow),
-				Models.fin(stripe, Models.HERO, stripe_glow), _kind(), wing)[0]
+				Models.fin(stripe, Models.HERO, stripe_glow), _kind(), wing, Models.rich_road, roof)[0]
 		if _body != null:
 			_fit_spoiler(_body)
 			_fit_film()

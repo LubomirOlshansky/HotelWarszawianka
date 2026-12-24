@@ -2,604 +2,604 @@
 	"about": "Each prebuilt sector's weight (tools/check_sector_weight.py; nodes, own pieces, bytes on disk), from game/map/sectors/weights.json. A change that makes a sector heavier on purpose records it again.",
 	"sectors": {
 		"s_-1_-1": {
-			"nodes": 68,
-			"pieces": 50,
-			"bytes": 4722157
+			"nodes": 99,
+			"pieces": 81,
+			"bytes": 5025641
 		},
 		"s_-1_-2": {
-			"nodes": 73,
-			"pieces": 52,
-			"bytes": 3272482
+			"nodes": 110,
+			"pieces": 89,
+			"bytes": 3572923
 		},
 		"s_-1_-3": {
-			"nodes": 63,
-			"pieces": 43,
-			"bytes": 2718284
+			"nodes": 86,
+			"pieces": 66,
+			"bytes": 2597536
 		},
 		"s_-1_-4": {
-			"nodes": 56,
-			"pieces": 40,
-			"bytes": 2112112
+			"nodes": 76,
+			"pieces": 60,
+			"bytes": 2120910
 		},
 		"s_-1_-5": {
-			"nodes": 47,
-			"pieces": 33,
-			"bytes": 1337969
+			"nodes": 54,
+			"pieces": 40,
+			"bytes": 1246700
 		},
 		"s_-1_-6": {
-			"nodes": 42,
-			"pieces": 28,
-			"bytes": 550424
+			"nodes": 44,
+			"pieces": 30,
+			"bytes": 528133
 		},
 		"s_-1_0": {
-			"nodes": 69,
-			"pieces": 50,
-			"bytes": 4997329
+			"nodes": 105,
+			"pieces": 86,
+			"bytes": 5278979
 		},
 		"s_-1_1": {
-			"nodes": 65,
-			"pieces": 48,
-			"bytes": 3886711
+			"nodes": 98,
+			"pieces": 81,
+			"bytes": 4022274
 		},
 		"s_-1_2": {
-			"nodes": 66,
-			"pieces": 48,
-			"bytes": 2961807
+			"nodes": 96,
+			"pieces": 78,
+			"bytes": 3021557
 		},
 		"s_-1_3": {
-			"nodes": 51,
-			"pieces": 34,
-			"bytes": 1749741
+			"nodes": 61,
+			"pieces": 44,
+			"bytes": 1651783
 		},
 		"s_-2_-1": {
-			"nodes": 62,
-			"pieces": 44,
-			"bytes": 3379554
+			"nodes": 92,
+			"pieces": 74,
+			"bytes": 3381027
 		},
 		"s_-2_-2": {
-			"nodes": 61,
-			"pieces": 44,
-			"bytes": 3329459
+			"nodes": 91,
+			"pieces": 74,
+			"bytes": 3330388
 		},
 		"s_-2_-3": {
-			"nodes": 76,
-			"pieces": 56,
-			"bytes": 4951206
+			"nodes": 105,
+			"pieces": 85,
+			"bytes": 5037078
 		},
 		"s_-2_-4": {
-			"nodes": 73,
-			"pieces": 53,
-			"bytes": 4548383
+			"nodes": 105,
+			"pieces": 85,
+			"bytes": 4987770
 		},
 		"s_-2_-5": {
-			"nodes": 54,
-			"pieces": 37,
-			"bytes": 1342314
-		},
-		"s_-2_-6": {
-			"nodes": 14,
-			"pieces": 12,
-			"bytes": 239508
-		},
-		"s_-2_0": {
-			"nodes": 67,
-			"pieces": 48,
-			"bytes": 9099635
-		},
-		"s_-2_1": {
-			"nodes": 70,
-			"pieces": 50,
-			"bytes": 4064271
-		},
-		"s_-2_2": {
 			"nodes": 68,
 			"pieces": 51,
-			"bytes": 2971720
+			"bytes": 1304975
+		},
+		"s_-2_-6": {
+			"nodes": 16,
+			"pieces": 14,
+			"bytes": 212480
+		},
+		"s_-2_0": {
+			"nodes": 103,
+			"pieces": 84,
+			"bytes": 9391020
+		},
+		"s_-2_1": {
+			"nodes": 101,
+			"pieces": 81,
+			"bytes": 4247309
+		},
+		"s_-2_2": {
+			"nodes": 96,
+			"pieces": 79,
+			"bytes": 3047928
 		},
 		"s_-2_3": {
-			"nodes": 57,
-			"pieces": 38,
-			"bytes": 1696858
+			"nodes": 73,
+			"pieces": 54,
+			"bytes": 1657693
 		},
 		"s_-3_-1": {
-			"nodes": 60,
-			"pieces": 42,
-			"bytes": 3649966
+			"nodes": 100,
+			"pieces": 82,
+			"bytes": 3522649
 		},
 		"s_-3_-2": {
-			"nodes": 62,
-			"pieces": 43,
-			"bytes": 2620114
+			"nodes": 92,
+			"pieces": 73,
+			"bytes": 2645614
 		},
 		"s_-3_-3": {
-			"nodes": 66,
-			"pieces": 46,
-			"bytes": 3182453
+			"nodes": 94,
+			"pieces": 74,
+			"bytes": 3150579
 		},
 		"s_-3_-4": {
-			"nodes": 56,
-			"pieces": 41,
-			"bytes": 2381658
+			"nodes": 74,
+			"pieces": 59,
+			"bytes": 2395643
 		},
 		"s_-3_-5": {
-			"nodes": 53,
-			"pieces": 38,
-			"bytes": 1888672
+			"nodes": 63,
+			"pieces": 48,
+			"bytes": 1865365
 		},
 		"s_-3_-6": {
-			"nodes": 49,
-			"pieces": 32,
-			"bytes": 806830
+			"nodes": 54,
+			"pieces": 37,
+			"bytes": 798883
 		},
 		"s_-3_0": {
-			"nodes": 60,
-			"pieces": 42,
-			"bytes": 4288651
+			"nodes": 96,
+			"pieces": 78,
+			"bytes": 4681025
 		},
 		"s_-3_1": {
-			"nodes": 69,
-			"pieces": 48,
-			"bytes": 4347720
+			"nodes": 106,
+			"pieces": 85,
+			"bytes": 4396336
 		},
 		"s_-3_2": {
-			"nodes": 59,
-			"pieces": 42,
-			"bytes": 2547610
+			"nodes": 90,
+			"pieces": 73,
+			"bytes": 2591721
 		},
 		"s_-3_3": {
-			"nodes": 42,
-			"pieces": 30,
-			"bytes": 1047620
+			"nodes": 45,
+			"pieces": 33,
+			"bytes": 1041158
 		},
 		"s_-4_-1": {
-			"nodes": 59,
-			"pieces": 41,
-			"bytes": 2800504
+			"nodes": 96,
+			"pieces": 78,
+			"bytes": 2822380
 		},
 		"s_-4_-2": {
-			"nodes": 53,
-			"pieces": 39,
-			"bytes": 2246625
+			"nodes": 71,
+			"pieces": 57,
+			"bytes": 2284005
 		},
 		"s_-4_-3": {
-			"nodes": 60,
-			"pieces": 42,
-			"bytes": 3111615
+			"nodes": 81,
+			"pieces": 63,
+			"bytes": 2927007
 		},
 		"s_-4_-4": {
-			"nodes": 53,
-			"pieces": 38,
-			"bytes": 1920974
+			"nodes": 72,
+			"pieces": 57,
+			"bytes": 1881022
 		},
 		"s_-4_-5": {
-			"nodes": 56,
-			"pieces": 39,
-			"bytes": 2185277
+			"nodes": 82,
+			"pieces": 65,
+			"bytes": 2197346
 		},
 		"s_-4_-6": {
-			"nodes": 57,
-			"pieces": 37,
-			"bytes": 1172913
+			"nodes": 68,
+			"pieces": 48,
+			"bytes": 1207784
 		},
 		"s_-4_0": {
-			"nodes": 70,
-			"pieces": 48,
-			"bytes": 4498012
+			"nodes": 107,
+			"pieces": 85,
+			"bytes": 4191490
 		},
 		"s_-4_1": {
-			"nodes": 71,
-			"pieces": 49,
-			"bytes": 4488797
+			"nodes": 105,
+			"pieces": 83,
+			"bytes": 4199376
 		},
 		"s_-4_2": {
-			"nodes": 48,
-			"pieces": 35,
-			"bytes": 1354352
+			"nodes": 56,
+			"pieces": 43,
+			"bytes": 1352057
 		},
 		"s_-4_3": {
-			"nodes": 39,
-			"pieces": 27,
-			"bytes": 825237
+			"nodes": 45,
+			"pieces": 33,
+			"bytes": 838901
 		},
 		"s_-5_-1": {
-			"nodes": 61,
-			"pieces": 43,
-			"bytes": 2782754
+			"nodes": 85,
+			"pieces": 67,
+			"bytes": 2749579
 		},
 		"s_-5_-2": {
-			"nodes": 59,
-			"pieces": 42,
-			"bytes": 2284010
+			"nodes": 80,
+			"pieces": 63,
+			"bytes": 2333899
 		},
 		"s_-5_-3": {
-			"nodes": 58,
-			"pieces": 41,
-			"bytes": 2074984
+			"nodes": 79,
+			"pieces": 62,
+			"bytes": 2075107
 		},
 		"s_-5_-4": {
-			"nodes": 49,
-			"pieces": 36,
-			"bytes": 2177787
+			"nodes": 71,
+			"pieces": 58,
+			"bytes": 2148179
 		},
 		"s_-5_-5": {
-			"nodes": 64,
-			"pieces": 44,
-			"bytes": 2343908
+			"nodes": 89,
+			"pieces": 69,
+			"bytes": 2363780
 		},
 		"s_-5_-6": {
-			"nodes": 41,
-			"pieces": 28,
-			"bytes": 758938
+			"nodes": 44,
+			"pieces": 31,
+			"bytes": 731463
 		},
 		"s_-5_0": {
-			"nodes": 59,
-			"pieces": 43,
-			"bytes": 2917603
+			"nodes": 91,
+			"pieces": 75,
+			"bytes": 2970087
 		},
 		"s_-5_1": {
-			"nodes": 64,
-			"pieces": 44,
-			"bytes": 6786338
+			"nodes": 96,
+			"pieces": 76,
+			"bytes": 5786677
 		},
 		"s_-5_2": {
-			"nodes": 58,
-			"pieces": 41,
-			"bytes": 2050400
+			"nodes": 78,
+			"pieces": 61,
+			"bytes": 2026541
 		},
 		"s_-5_3": {
-			"nodes": 42,
-			"pieces": 30,
-			"bytes": 1014947
+			"nodes": 50,
+			"pieces": 38,
+			"bytes": 1036962
 		},
 		"s_-6_-1": {
-			"nodes": 59,
-			"pieces": 43,
-			"bytes": 2579986
+			"nodes": 87,
+			"pieces": 71,
+			"bytes": 2706406
 		},
 		"s_-6_-2": {
-			"nodes": 58,
-			"pieces": 42,
-			"bytes": 2024630
+			"nodes": 68,
+			"pieces": 52,
+			"bytes": 2036358
 		},
 		"s_-6_-3": {
-			"nodes": 55,
-			"pieces": 40,
-			"bytes": 1880962
+			"nodes": 73,
+			"pieces": 58,
+			"bytes": 1849847
 		},
 		"s_-6_-4": {
-			"nodes": 54,
-			"pieces": 39,
-			"bytes": 1944374
+			"nodes": 69,
+			"pieces": 54,
+			"bytes": 1915731
 		},
 		"s_-6_-5": {
-			"nodes": 59,
-			"pieces": 41,
-			"bytes": 2456670
+			"nodes": 90,
+			"pieces": 72,
+			"bytes": 2447810
 		},
 		"s_-6_-6": {
-			"nodes": 36,
-			"pieces": 23,
-			"bytes": 930122
+			"nodes": 43,
+			"pieces": 30,
+			"bytes": 940179
 		},
 		"s_-6_0": {
-			"nodes": 61,
-			"pieces": 42,
-			"bytes": 3093616
+			"nodes": 97,
+			"pieces": 78,
+			"bytes": 3112147
 		},
 		"s_-6_1": {
-			"nodes": 65,
-			"pieces": 44,
-			"bytes": 3132840
+			"nodes": 93,
+			"pieces": 72,
+			"bytes": 2778147
 		},
 		"s_-6_2": {
-			"nodes": 58,
-			"pieces": 41,
-			"bytes": 6466617
+			"nodes": 89,
+			"pieces": 72,
+			"bytes": 5307085
 		},
 		"s_-6_3": {
-			"nodes": 48,
-			"pieces": 33,
-			"bytes": 1044207
+			"nodes": 54,
+			"pieces": 39,
+			"bytes": 1062161
 		},
 		"s_-7_-1": {
-			"nodes": 34,
-			"pieces": 24,
-			"bytes": 294614
+			"nodes": 36,
+			"pieces": 26,
+			"bytes": 289008
 		},
 		"s_-7_-2": {
-			"nodes": 32,
-			"pieces": 23,
-			"bytes": 314882
+			"nodes": 35,
+			"pieces": 26,
+			"bytes": 309895
 		},
 		"s_-7_-3": {
-			"nodes": 36,
-			"pieces": 25,
-			"bytes": 289407
+			"nodes": 39,
+			"pieces": 28,
+			"bytes": 281847
 		},
 		"s_-7_-4": {
-			"nodes": 26,
-			"pieces": 18,
-			"bytes": 235937
+			"nodes": 28,
+			"pieces": 20,
+			"bytes": 233918
 		},
 		"s_-7_-5": {
-			"nodes": 31,
-			"pieces": 21,
-			"bytes": 236290
+			"nodes": 33,
+			"pieces": 23,
+			"bytes": 235379
 		},
 		"s_-7_-6": {
 			"nodes": 12,
 			"pieces": 10,
-			"bytes": 119284
+			"bytes": 118136
 		},
 		"s_-7_0": {
-			"nodes": 38,
-			"pieces": 26,
-			"bytes": 262437
+			"nodes": 39,
+			"pieces": 27,
+			"bytes": 266744
 		},
 		"s_-7_1": {
-			"nodes": 35,
-			"pieces": 24,
-			"bytes": 273334
+			"nodes": 37,
+			"pieces": 26,
+			"bytes": 265940
 		},
 		"s_-7_2": {
-			"nodes": 37,
-			"pieces": 24,
-			"bytes": 714867
+			"nodes": 40,
+			"pieces": 27,
+			"bytes": 573650
 		},
 		"s_-7_3": {
 			"nodes": 19,
 			"pieces": 13,
-			"bytes": 106313
+			"bytes": 105037
 		},
 		"s_0_-1": {
-			"nodes": 67,
-			"pieces": 46,
-			"bytes": 2899938
+			"nodes": 89,
+			"pieces": 68,
+			"bytes": 2905102
 		},
 		"s_0_-2": {
-			"nodes": 63,
-			"pieces": 44,
-			"bytes": 3961759
+			"nodes": 96,
+			"pieces": 77,
+			"bytes": 3733356
 		},
 		"s_0_-3": {
-			"nodes": 57,
-			"pieces": 39,
-			"bytes": 1707975
+			"nodes": 72,
+			"pieces": 54,
+			"bytes": 1483191
 		},
 		"s_0_-4": {
-			"nodes": 59,
-			"pieces": 41,
-			"bytes": 2356055
+			"nodes": 86,
+			"pieces": 68,
+			"bytes": 2331564
 		},
 		"s_0_-5": {
-			"nodes": 51,
-			"pieces": 37,
-			"bytes": 1799993
+			"nodes": 68,
+			"pieces": 54,
+			"bytes": 1760918
 		},
 		"s_0_-6": {
-			"nodes": 47,
-			"pieces": 32,
-			"bytes": 835502
+			"nodes": 50,
+			"pieces": 35,
+			"bytes": 815336
 		},
 		"s_0_0": {
-			"nodes": 63,
-			"pieces": 42,
-			"bytes": 2921265
+			"nodes": 94,
+			"pieces": 73,
+			"bytes": 2986039
 		},
 		"s_0_1": {
-			"nodes": 66,
-			"pieces": 47,
-			"bytes": 2761916
+			"nodes": 90,
+			"pieces": 71,
+			"bytes": 2805357
 		},
 		"s_0_2": {
-			"nodes": 60,
-			"pieces": 41,
-			"bytes": 2601651
+			"nodes": 86,
+			"pieces": 67,
+			"bytes": 2599502
 		},
 		"s_0_3": {
-			"nodes": 49,
-			"pieces": 33,
-			"bytes": 1846948
+			"nodes": 55,
+			"pieces": 39,
+			"bytes": 1636714
 		},
 		"s_1_-1": {
-			"nodes": 76,
-			"pieces": 51,
-			"bytes": 3254140
+			"nodes": 104,
+			"pieces": 79,
+			"bytes": 3363644
 		},
 		"s_1_-2": {
-			"nodes": 53,
-			"pieces": 37,
-			"bytes": 1508779
+			"nodes": 70,
+			"pieces": 54,
+			"bytes": 1488890
 		},
 		"s_1_-3": {
-			"nodes": 42,
-			"pieces": 30,
-			"bytes": 1163339
+			"nodes": 51,
+			"pieces": 39,
+			"bytes": 1090978
 		},
 		"s_1_-4": {
-			"nodes": 69,
-			"pieces": 49,
-			"bytes": 3306300
+			"nodes": 94,
+			"pieces": 74,
+			"bytes": 3401555
 		},
 		"s_1_-5": {
-			"nodes": 58,
-			"pieces": 41,
-			"bytes": 3169246
+			"nodes": 89,
+			"pieces": 72,
+			"bytes": 3229401
 		},
 		"s_1_-6": {
-			"nodes": 48,
-			"pieces": 34,
-			"bytes": 1336249
+			"nodes": 55,
+			"pieces": 41,
+			"bytes": 1371001
 		},
 		"s_1_0": {
-			"nodes": 60,
-			"pieces": 42,
-			"bytes": 2328678
+			"nodes": 82,
+			"pieces": 64,
+			"bytes": 2352552
 		},
 		"s_1_1": {
-			"nodes": 51,
-			"pieces": 37,
-			"bytes": 2695869
+			"nodes": 75,
+			"pieces": 61,
+			"bytes": 2766243
 		},
 		"s_1_2": {
-			"nodes": 64,
-			"pieces": 44,
-			"bytes": 2864146
+			"nodes": 94,
+			"pieces": 74,
+			"bytes": 2961454
 		},
 		"s_1_3": {
-			"nodes": 40,
-			"pieces": 27,
-			"bytes": 930979
+			"nodes": 46,
+			"pieces": 33,
+			"bytes": 909267
 		},
 		"s_2_-1": {
-			"nodes": 49,
-			"pieces": 34,
-			"bytes": 2349920
+			"nodes": 76,
+			"pieces": 61,
+			"bytes": 2334819
 		},
 		"s_2_-2": {
-			"nodes": 50,
-			"pieces": 35,
-			"bytes": 1620082
+			"nodes": 68,
+			"pieces": 53,
+			"bytes": 1586144
 		},
 		"s_2_-3": {
-			"nodes": 60,
-			"pieces": 43,
-			"bytes": 1658507
+			"nodes": 72,
+			"pieces": 55,
+			"bytes": 1625932
 		},
 		"s_2_-4": {
-			"nodes": 67,
-			"pieces": 46,
-			"bytes": 2782814
+			"nodes": 97,
+			"pieces": 76,
+			"bytes": 2841482
 		},
 		"s_2_-5": {
-			"nodes": 56,
-			"pieces": 40,
-			"bytes": 2345303
+			"nodes": 78,
+			"pieces": 62,
+			"bytes": 2357038
 		},
 		"s_2_-6": {
-			"nodes": 43,
-			"pieces": 29,
-			"bytes": 1085912
+			"nodes": 51,
+			"pieces": 38,
+			"bytes": 1097919
 		},
 		"s_2_0": {
-			"nodes": 47,
-			"pieces": 32,
-			"bytes": 1338256
+			"nodes": 56,
+			"pieces": 41,
+			"bytes": 1317508
 		},
 		"s_2_1": {
-			"nodes": 58,
-			"pieces": 39,
-			"bytes": 3052131
+			"nodes": 78,
+			"pieces": 59,
+			"bytes": 3264987
 		},
 		"s_2_2": {
-			"nodes": 59,
-			"pieces": 41,
-			"bytes": 2281194
+			"nodes": 83,
+			"pieces": 65,
+			"bytes": 2299964
 		},
 		"s_2_3": {
-			"nodes": 48,
-			"pieces": 32,
-			"bytes": 775342
-		},
-		"s_3_-1": {
-			"nodes": 65,
-			"pieces": 46,
-			"bytes": 2557885
-		},
-		"s_3_-2": {
-			"nodes": 50,
-			"pieces": 36,
-			"bytes": 1457591
-		},
-		"s_3_-3": {
-			"nodes": 54,
-			"pieces": 39,
-			"bytes": 1702594
-		},
-		"s_3_-4": {
-			"nodes": 57,
-			"pieces": 39,
-			"bytes": 2665022
-		},
-		"s_3_-5": {
-			"nodes": 54,
-			"pieces": 38,
-			"bytes": 2037349
-		},
-		"s_3_-6": {
-			"nodes": 43,
-			"pieces": 30,
-			"bytes": 966614
-		},
-		"s_3_0": {
-			"nodes": 46,
-			"pieces": 35,
-			"bytes": 1682248
-		},
-		"s_3_1": {
 			"nodes": 51,
 			"pieces": 35,
-			"bytes": 1467511
+			"bytes": 725641
+		},
+		"s_3_-1": {
+			"nodes": 81,
+			"pieces": 62,
+			"bytes": 2538674
+		},
+		"s_3_-2": {
+			"nodes": 66,
+			"pieces": 52,
+			"bytes": 1337183
+		},
+		"s_3_-3": {
+			"nodes": 69,
+			"pieces": 54,
+			"bytes": 1650932
+		},
+		"s_3_-4": {
+			"nodes": 83,
+			"pieces": 65,
+			"bytes": 2667527
+		},
+		"s_3_-5": {
+			"nodes": 67,
+			"pieces": 51,
+			"bytes": 2044162
+		},
+		"s_3_-6": {
+			"nodes": 47,
+			"pieces": 34,
+			"bytes": 945948
+		},
+		"s_3_0": {
+			"nodes": 52,
+			"pieces": 41,
+			"bytes": 1675803
+		},
+		"s_3_1": {
+			"nodes": 65,
+			"pieces": 49,
+			"bytes": 1477294
 		},
 		"s_3_2": {
-			"nodes": 42,
-			"pieces": 29,
-			"bytes": 838666
+			"nodes": 52,
+			"pieces": 37,
+			"bytes": 823320
 		},
 		"s_3_3": {
-			"nodes": 36,
-			"pieces": 23,
-			"bytes": 531193
+			"nodes": 38,
+			"pieces": 25,
+			"bytes": 516757
 		},
 		"s_4_-1": {
-			"nodes": 31,
-			"pieces": 22,
-			"bytes": 508263
+			"nodes": 33,
+			"pieces": 24,
+			"bytes": 505282
 		},
 		"s_4_-2": {
-			"nodes": 30,
-			"pieces": 21,
-			"bytes": 346680
+			"nodes": 32,
+			"pieces": 23,
+			"bytes": 316814
 		},
 		"s_4_-3": {
-			"nodes": 40,
-			"pieces": 26,
-			"bytes": 523476
+			"nodes": 42,
+			"pieces": 28,
+			"bytes": 492806
 		},
 		"s_4_-4": {
-			"nodes": 44,
-			"pieces": 29,
-			"bytes": 491139
+			"nodes": 47,
+			"pieces": 32,
+			"bytes": 486244
 		},
 		"s_4_-5": {
-			"nodes": 31,
-			"pieces": 22,
-			"bytes": 525050
+			"nodes": 33,
+			"pieces": 24,
+			"bytes": 527618
 		},
 		"s_4_-6": {
 			"nodes": 27,
 			"pieces": 17,
-			"bytes": 185543
+			"bytes": 184239
 		},
 		"s_4_0": {
-			"nodes": 38,
-			"pieces": 27,
-			"bytes": 611613
+			"nodes": 40,
+			"pieces": 29,
+			"bytes": 619791
 		},
 		"s_4_1": {
-			"nodes": 39,
-			"pieces": 26,
-			"bytes": 752450
+			"nodes": 44,
+			"pieces": 31,
+			"bytes": 767698
 		},
 		"s_4_2": {
 			"nodes": 17,
 			"pieces": 12,
-			"bytes": 216501
+			"bytes": 198258
 		},
 		"s_4_3": {
 			"nodes": 8,
 			"pieces": 5,
-			"bytes": 90653
+			"bytes": 84185
 		}
 	}
 }
