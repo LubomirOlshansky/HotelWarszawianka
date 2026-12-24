@@ -30,7 +30,7 @@ HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, HERE)
 MAP = os.path.join(os.path.dirname(HERE), "game", "map", "centrum.json")
 STAMP = "polin_ground"
-VERSION = 2
+VERSION = 4
 TAG = "polin"
 TREES_KEY = "polin_trees"
 CARS_KEY = "polin_cars"
@@ -141,7 +141,9 @@ def car_rows(out):
     from florian_ground import yaw_along
     from object_audit import World
     from deska_ground import _boxes_meet
+    import parked_thin
     world = World(out)
+    lanes = parked_thin.Lanes(out)
     others = _others(out)
     cars, strips = [], []
     number = 0
@@ -171,9 +173,19 @@ def car_rows(out):
             if world.lane_gap((x, z))[0] < (1.7 if nose else 0.9) or world.in_building((x, z), 1.6) or _crossed(out, car) \
                     or any(math.dist((x, z), c[:2]) < 6.0 and _boxes_meet(car, c[:3]) for c in others + cars):
                 continue
+            if _by_junction(lanes, car):
+                continue
             cars.append([x, z, car[2], (number * 7) % 10])
         strips.append({"k": "setts", "p": _flat(near + far[::-1]), "tone": BAY_TONE, TAG: 1})
     return cars, strips
+
+
+def _by_junction(lanes, car):
+    """True where parked_thin takes a car away: by a junction, too near a lane."""
+    import parked_thin
+    gaps = parked_thin.lane_gaps(lanes, car)
+    return bool(gaps) and min(g[0] for g in gaps) < parked_thin.JUNCTION_EDGE \
+        and lanes.near_junction(car[0], car[1], parked_thin.JUNCTION_R)
 
 
 def _others(out):
@@ -262,7 +274,7 @@ def apply(out):
         return {"k": kind, "p": _flat(pts), "tone": tone, TAG: 1}
     out["surfaces"] += [surface("setts", p, SETT) for p in SETTS] + strips + [
         surface("garden", INLAY, INLAY_TONE), surface("garden", BLUE, BLUE_TONE)] + [
-        surface("garden", b, BED_TONE) for b in BEDS] + [{"k": "garden", "p": _flat(p), TAG: 1} for p in LAWNS]
+        surface("garden", b, BED_TONE) for b in BEDS] + [{"k": "grass", "p": _flat(p), TAG: 1} for p in LAWNS]
     walks = 0
     for path in out.get("paths", []):
         if path.get("k") == "foot" and _box(path, WALKS_BOX):
