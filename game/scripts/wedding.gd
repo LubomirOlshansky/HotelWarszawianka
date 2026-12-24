@@ -160,6 +160,7 @@ var _under_way := false
 var _ghost: Traffic.Driver
 var _mask := -1
 var _most := INF
+var _density := 1.0
 
 
 func install(ctx: GameCtx) -> bool:
@@ -243,6 +244,16 @@ func grounded() -> Array:
 	return _words("grounded") if phase == Phase.RUN else []
 
 
+## Taking off puts the call or the offer off: a yes in the air would start a drive with no car.
+func _process(dt: float) -> void:
+	if phase in [Phase.RING, Phase.OFFER] and bool(vehicle.call()[2]):
+		if phase == Phase.RING:
+			set_aside()
+		else:
+			withdraw()
+	super(dt)
+
+
 func _words(key: String) -> Array:
 	return DialogueTable.words(WORDS, key)
 
@@ -262,6 +273,8 @@ func _saved() -> Dictionary:
 	var full: Array = r["ribbons"]
 	if not r.get("shots", {}) is Dictionary or r["stop"] < 0 or r["stop"] >= stops().size() or full.size() != ribbons.size() \
 			or full.any(func(x: Variant) -> bool: return not x is float or not is_finite(x)):
+		return {}
+	if r["done"] and r["stop"] == stops().size() - 1:  # the last picture ends the run: nothing to go on to
 		return {}
 	return r
 
@@ -494,7 +507,9 @@ func _convoy_tick(dt: float, v: Array) -> void:
 		return
 	hud.set_quest_dots(PackedVector2Array([Vector2(convoy.lead.pos.x, convoy.lead.pos.z)]), PackedColorArray([Color.WHITE]))
 	_status(d, _words("hint"), convoy.ribbon)
-	if convoy.state == Convoy.State.THERE and absf(convoy.gap) < PARKED_NEAR and slow:
+	# `gap` goes by the road too, and the other carriageway can be as far from the end as the leader is.
+	var beside := Vector2(at.x - convoy.lead.pos.x, at.z - convoy.lead.pos.z).length() < PARKED_NEAR
+	if convoy.state == Convoy.State.THERE and beside and absf(convoy.gap) < PARKED_NEAR and slow:
 		_leg_over()
 
 
@@ -504,6 +519,7 @@ func _leg_over() -> void:
 	_drop_bot()
 	if _only != "":
 		hud.cue("checkpoint")
+		result = Result.NONE  # one leg is no wedding: the questline stays open
 		finish()
 		return
 	ribbons[data["legs"].keys().find(leg)] = convoy.ribbon
@@ -1082,6 +1098,7 @@ static func _point(p: Array) -> Vector2:
 func _start_bot() -> void:
 	if _alone:
 		_most = traffic.density_most
+		_density = traffic.density
 		traffic.density_most = minf(_most, Convoy.TRAFFIC_MOST)
 	_ghost = convoy.test_driver(BOT_PACE)
 
@@ -1091,6 +1108,7 @@ func _drop_bot() -> void:
 		return
 	if _alone:
 		traffic.density_most = _most
+		traffic.density = _density
 	traffic.remove(_ghost)
 	_ghost = null
 	if _mask >= 0:

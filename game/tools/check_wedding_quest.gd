@@ -77,6 +77,7 @@ var _police: PoliceStub
 var _director: Activities
 var _q: Wedding
 var _kmh := 0.0
+var _flies := false
 var _finished: Array[String] = []
 var _gold: Array[String] = []
 
@@ -106,7 +107,9 @@ func _run() -> void:
 	_pictures()
 	_resumes()
 	_given_up()
+	_in_the_air()
 	_shut()
+	_one_leg()
 	_bench.close()
 	_forget_file()
 	if bad.is_empty():
@@ -199,7 +202,7 @@ func _open(flag: String) -> void:
 	ctx.graph = _bench.graph
 	ctx.traffic = _traffic
 	ctx.police = _police
-	ctx.vehicle = func() -> Array: return [_car.global_position, _kmh, false, _kmh / 3.6]
+	ctx.vehicle = func() -> Array: return [_car.global_position, _kmh, _flies, _kmh / 3.6]
 	ctx.hour = func() -> float: return 12.0
 	ctx.place_car = func(at: Vector3, yaw: float) -> void:
 		_car.global_position = at
@@ -249,6 +252,12 @@ func _arrive(ribbon: float) -> void:
 		c.state = Convoy.State.THERE
 		c.lead.pos = c.stop_at
 		c.lead.v = 0.0
+		# Near by the road's count alone (the other carriageway of Karowa): not there yet.
+		_car.global_position = c.stop_at + Vector3(0.0, 0.0, 75.0)
+		c.gap = 5.0
+		_q._tick_t = 0.0
+		_q._convoy_tick(DT, [_car.global_position, 0.0, false, 0.0])
+		_ok(_q.stage == Wedding.Stage.CONVOY, "Q3 the convoy's stop counts from 75 m away")
 		_car.global_position = c.stop_at + Vector3(0.0, 0.0, 6.0)
 	else:
 		_car.global_position = _q.target_position()
@@ -377,7 +386,7 @@ func _whole_run() -> void:
 func _left_clean(when: String) -> void:
 	_ok(_q.convoy == null and _q._cast == null and _q._left == null and _q._balloons == null and _q.finder == null, "%s: something of the wedding stays" % when)
 	_ok(_hud.visible, "%s: the HUD stays hidden" % when)
-	_ok(_traffic.density_most == INF, "%s: the traffic is not given back" % when)
+	_ok(_traffic.density_most == INF and _traffic.density == 1.0, "%s: the traffic is not given back" % when)
 	_ok(not _scenes.held.has(Wedding.OTHER_WEDDING) and not bool(_police.lenient.call()), "%s: Karowa or the police still wait" % when)
 	_ok(not _q.has_target() and not _hud.card_is(_q) and _hud.minimap_route_owner() != Wedding.STORY, "%s: an arrow, a card or a route stays" % when)
 	_ok(int(_wallet.intro.get(QuestBook.RUN_KEY + "wedding", 0)) == 0 and not _wallet.keep.has(Wedding.KEY), "%s: the next launch would go on with it" % when)
@@ -403,14 +412,15 @@ func _resumes() -> void:
 			_open("on")
 			var money := _wallet.zl
 			_ok(QuestBook.cut_short(_wallet.intro, "wedding"), "%s: the next launch does not know" % what)
-			_q.start()
+			# By itself, as the next launch does it (activity.gd `_resume_tick`).
+			_ok(_until(func() -> bool: return _q.phase == Activity.Phase.RUN, Activity.RESUME_SETTLE + 5.0), "%s: it does not go on by itself" % what)
 			_ok(_q.stop == (i + 1 if done else i), "%s: goes on at stop %d" % [what, _q.stop])
 			_ok(_car.global_position.distance_to(_q.stand(i).origin) < 1.0, "%s: the car is not put there" % what)
 			_go_on(1.0)
 			_ok(_wallet.zl > money, "%s: not paid" % what)
 			_hud.press(0)
 			_left_clean(what)
-	for junk: Variant in ["x", {"stop": 99, "done": true, "ribbons": [0.0, 0.0]}, {"stop": 2, "done": 1, "ribbons": []}, {"stop": 1, "done": true, "ribbons": ["a", NAN]},
+	for junk: Variant in ["x", {"stop": _q.stops().size() - 1, "done": true, "ribbons": [0.0, 0.0]}, {"stop": 99, "done": true, "ribbons": [0.0, 0.0]}, {"stop": 2, "done": 1, "ribbons": []}, {"stop": 1, "done": true, "ribbons": ["a", NAN]},
 			{"stop": 1, "done": true, "ribbons": [0.0, 0.0], "shots": 3}]:
 		_wallet.keep[Wedding.KEY] = junk
 		_q.start()
@@ -459,6 +469,29 @@ func _given_up() -> void:
 		_q.drop(steps % 2 == 0)
 		_ok(_q.idle() and _wallet.zl == money, "%s: paid or still on" % where)
 		_left_clean(where)
+
+
+## Taking off puts the call and the offer off; nothing starts in the air.
+func _in_the_air() -> void:
+	for answered: bool in [false, true]:
+		_ok(_q.ring(), "Q5 the wedding does not ring")
+		if answered:
+			_hud.press(0)
+			_ok(_q.phase == Activity.Phase.OFFER, "Q5 no offer after the call")
+		_flies = true
+		_tick(0.1)
+		_ok(_q.idle() and not _hud.card_is(_q), "Q5 the %s stays up in the air" % ("offer" if answered else "call"))
+		_flies = false
+
+
+## A leg driven alone (a flag) gives everything back and does not finish the questline.
+func _one_leg() -> void:
+	_open("convoy2")
+	_q.start()
+	_arrive(1.0)
+	_ok(_q.idle() and _finished.is_empty() and _gold.is_empty(), "Q5 one leg alone finishes the wedding: %s" % [_finished])
+	_left_clean("Q5 after one leg")
+	_shut()
 
 
 # --- the picture ----------------------------------------------------------------------------------
