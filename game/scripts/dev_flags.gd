@@ -304,7 +304,7 @@ var crawl_log := false
 ## THE TAPCZAN (tapczan.gd): --tapczan=0|in|taps|pong|drunk, --tapczan-log.
 var tapczan_flag := ""
 ## The flying cow (cow_lift.gd): --cow=call (Sylwia rings), --cow=fly (taken, near the beach), --cow=carry (hooked on),
-## --cow=bar (over the bar), --cow=0 (none); --cow-log.
+## --cow=bar (over the bar), --cow=film (its pixel scenes), --cow=0 (none); --cow-log.
 var cow_flag := ""
 var cow_log := false
 ## The late striker (striker_lift.gd): --striker=call (Halina rings), --striker=fly (taken, near the club), --striker=carry
@@ -333,7 +333,7 @@ var tapczan_log := false
 ## invite 2 s after the join), `:night` (the hour 22: AFTER HOURS), `:skins` (the lobby's chair picker), `invite:book` (QUESTS after the note).
 var chairs_flag := ""
 ## Closed-city racing (closed_race.gd): --closed-race=go (straight to the grid), =bot (the same, driven by
-## itself), each with `:rivals:N`; --closed-race=0 (none).
+## itself), each with `:rivals:N` and `:course:ID` (closed_courses.json); --closed-race=0 (none).
 var closed_race_flag := ""
 var chairs_log := false
 var _crawl_auto := false

@@ -9898,5 +9898,18 @@
     ["Najpierw wyląduj", "Land first", {"only": "land_first"}],
     ["Najpierw dokończ to, co robisz", "Finish what you're doing first", {"only": "busy"}],
     ["Tor nie pasuje do tej mapy", "The course doesn't fit this map", {"only": "no_course"}]
+  ],
+  "pixel_scenes": [
+    ["Vika", "Vika", {"only": "who_vika"}],
+    ["Młody Pyza", "Młody Pyza", {"only": "who_pyza"}],
+    ["Mućka", "Mućka", {"only": "who_mucka"}],
+    ["Dotknij, by pominąć", "Tap to skip", {"only": "skip"}],
+    ["Kamera… akcja!", "Camera… action!", {"only": "roof_action"}],
+    ["Stop! Gdzie krowa?", "Stop! Where's the cow?", {"only": "roof_where"}],
+    ["Na plaży. Opala się.", "At the beach. Sunbathing.", {"only": "roof_beach"}],
+    ["Muu. Mam wolne.", "Moo. Day off.", {"only": "beach_off"}],
+    ["Muu?! Miałam wolne!", "Moo?! It's my day off!", {"only": "beach_hey"}],
+    ["Pyzy gorące, krowa na dachu!", "Hot pyzy, cow on the roof!", {"only": "clip_rap"}],
+    ["Pyza, przesuń się. Zasłaniasz krowę.", "Pyza, move. You're blocking the cow.", {"only": "clip_move"}]
   ]
 }

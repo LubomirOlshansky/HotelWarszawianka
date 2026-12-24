@@ -9,11 +9,22 @@ extends Node3D
 ## next gate's lights are one more, a MultiMesh of one, because only an instance's custom data makes
 ## the shader's lens glow by day as well as by night (see `_highlight`). No lights, no per-frame code.
 ##
+## A course with rails (closed_course.gd `rail_left`, `rail_right`) is a corridor instead: barrier blocks
+## with a panel along both sides of the road, chevrons on the outside of the bends; no line across the
+## side streets, no boards. They are drawn in lengths of RAIL_RUN m, so that a length out of sight costs
+## nothing.
+##
+## A course with street level data (street_level.gd) also gets its real houses and what stands on
+## the pavement (one mesh for each row of houses and each lot of STREET_RUN m, so what is out of sight costs
+## nothing) and things to knock over (race_things.gd, `things`). No people.
+##
 ## Built hidden and without collision: `show_course(true)` puts the course on the street.
 
 const Props := preload("res://scripts/props.gd")
 const Models := preload("res://scripts/models.gd")
 const PixelFont := preload("res://scripts/pixel_font.gd")
+const StreetLevel := preload("res://scripts/street_level.gd")
+const RaceThings := preload("res://scripts/race_things.gd")
 const Lang := preload("res://scripts/lang.gd")
 
 ## The solid class of its colliders (data/object_palette.json: a guard rail on the ground, hard).
@@ -37,10 +48,37 @@ const BOARD_FOOT := 0.7
 const BOARD_OFF := 2.0
 ## The gantry's clearance over the road (m).
 const CLEARANCE := 5.6
+## The start banner's over a course with a camera of its own behind the car: that one passes under it too.
+const CLEARANCE_LENS := 8.2
 ## Posts stand this far past the street's outer lanes and at least POST_OFF off the loop.
 const POST_OUT := 0.8
 const POST_OFF := 0.5
 const GATE_H := 3.4
+
+## A rail: its height, how thick, a block's length, how high its solid stands (over any car's bonnet) and
+## the metres of it in one mesh.
+const RAIL_H := 1.05
+const RAIL_T := 0.42
+const RAIL_BLOCK := 2.0
+const RAIL_SOLID := 2.2
+const RAIL_RUN := 80.0
+## A rail turning more than this (radians) within RAIL_LOOK m to each side, away from the road, is the outside of
+## a bend: chevrons over it.
+const RAIL_BEND := 0.4
+const RAIL_LOOK := 9.0
+## How far back the block row at the end of a stretch without a rail reaches along the wall (m).
+const OPEN_SLANT := 7.0
+## A bend of more than SHARP (radians) within BEND_OVER m gets warning boards this far before it (m).
+const SHARP := 0.9
+const BEND_OVER := 24.0
+const WARN_AT: Array[float] = [75.0, 50.0, 25.0]
+## With rails the posts stand past them.
+const RAIL_POST_OUT := 2.4
+
+## The street level's stands go in lots of this many metres of the lap.
+const STREET_RUN := 60.0
+## The houses go in longer ones: the row on one street is one mesh.
+const HOUSE_RUN := 200.0
 
 const RED := Color("#d8262b")
 const WHITE := Color("#f6f3ec")
@@ -58,8 +96,17 @@ const LENS_OFF := Color("#27513a")
 var _course: RefCounted
 var _map: Node3D
 var _body: StaticBody3D
+var _walls: StaticBody3D
 var _static: MeshInstance3D
 var _high: MultiMeshInstance3D
+## The street level, null and empty where the course has none.
+var things: RaceThings
+## Set before `build`: whether the street level is drawn.
+var dressed := true
+## The metres of the lap whose street level is finished (from, to).
+var finished := Vector2.ZERO
+## Where a rail gives way to the houses (street_level data `open`): [side, from, to, metres to the wall at each end].
+var open: Array = []
 ## The next gate's lights, one mesh for each of `course.frames()`.
 var _gate_meshes: Array[ArrayMesh] = []
 
@@ -75,16 +122,30 @@ func build(course: RefCounted, map: Node3D, material: Material, solids: Node3D) 
 	_body.name = "ClosedCourseSolids"
 	_body.set_meta(&"solid", SOLID)
 	solids.add_child(_body)
+	_walls = StaticBody3D.new()
+	_walls.name = "ClosedCourseWalls"
+	_walls.set_meta(&"solid", &"building")
+	solids.add_child(_walls)
 	var st := _begin()
-	for b: Dictionary in course.barriers:
-		_barrier_line(st, b)
+	var railed: bool = not course.rail_left.is_empty()
+	var street := StreetLevel.read(course.id)
+	open = street.get("open", [])
+	if railed:
+		_rail(course.rail_left, -1.0, material)
+		_rail(course.rail_right, 1.0, material)
+		_warnings(st)
+		_open_ends(st)
+	else:
+		for b: Dictionary in course.barriers:
+			_barrier_line(st, b)
 	var frames: Array[Dictionary] = course.frames()
 	for i in frames.size():
 		var lit := _begin()
 		if i == 0:
 			_start_line(st, lit, frames[0])
 		else:
-			_boards(st, frames[i])
+			if not railed:
+				_boards(st, frames[i])
 			_gate(st, lit, frames[i])
 		_gate_meshes.append(lit.commit())
 	_static = MeshInstance3D.new()
@@ -94,6 +155,11 @@ func build(course: RefCounted, map: Node3D, material: Material, solids: Node3D) 
 	add_child(_static)
 	_high = _highlight(material)
 	add_child(_high)
+	var data := StreetLevel.read(course.id)
+	if data.has("finished"):
+		finished = Vector2(data["finished"][0], data["finished"][1])
+	if dressed:
+		_street_level(data, material)
 	show_course(false)
 
 
@@ -102,8 +168,62 @@ func show_course(on: bool) -> void:
 	visible = on
 	if _body == null:
 		return
-	for cs: Node in _body.get_children():
+	for cs: Node in _body.get_children() + _walls.get_children():
 		(cs as CollisionShape3D).disabled = not on
+
+
+## The street level of `data`: static meshes, the things to knock over.
+func _street_level(data: Dictionary, material: Material) -> void:
+	if data.is_empty():
+		return
+	var ground := func(x: float, z: float) -> float: return _height(Vector2(x, z), _course.pose(_course.spot(_course.along(Vector2(x, z)))).origin.y)
+	var rows: Dictionary[int, SurfaceTool] = {}
+	for row: Dictionary in data["houses"]:
+		StreetLevel.add_house(_lot(rows, _course.along(_at(row["from"])), HOUSE_RUN), row, ground)
+		_solid(StreetLevel.wall_block(_at(row["from"]), _at(row["to"]), StreetLevel.THICK, -1.0, float(row["h"]), ground))
+		if row.has("slabs") or row.has("bays"):
+			_solid(StreetLevel.wall_block(_at(row["from"]), _at(row["to"]), StreetLevel.THICK + 0.9, float(row["gf"]), float(row["h"]), ground))
+	for row: Dictionary in data.get("overhangs", []):
+		var line: Array = row["line"]
+		for i in line.size() - 1:
+			_solid(StreetLevel.wall_block(_at(line[i]), _at(line[i + 1]), float(row["out"]), float(row["low"]), float(row["high"]), ground))
+	var lots: Dictionary[int, SurfaceTool] = {}
+	for row: Array in data["stands"]:
+		StreetLevel.add_stand(_lot(lots, row[1]), row, _course, ground)
+	for k: int in lots:
+		_piece(self, lots[k], material, "Street")
+	for k: int in rows:
+		_piece(self, rows[k], material, "House")
+	things = RaceThings.new()
+	things.name = "RaceThings"
+	add_child(things)
+	things.build(data["loose"], _course, ground)
+
+
+## A wall of a house, for the cars and for the lens (eye_view.gd WALLS): the drawn fronts stand off the city's own
+## walls, and the city has no collider under an upper floor that hangs over the street.
+func _solid(block: Array) -> void:
+	_collider(block[0], block[1], _walls)
+
+
+static func _at(p: Array) -> Vector2:
+	return Vector2(p[0], p[1])
+
+
+func _lot(lots: Dictionary[int, SurfaceTool], m: float, run := STREET_RUN) -> SurfaceTool:
+	var k := int(m / run)
+	if not lots.has(k):
+		lots[k] = _begin()
+	return lots[k]
+
+
+func _piece(under: Node3D, st: SurfaceTool, material: Material, what: String) -> MeshInstance3D:
+	var mi := MeshInstance3D.new()
+	mi.name = what
+	mi.mesh = st.commit()
+	mi.material_override = material
+	under.add_child(mi)
+	return mi
 
 
 ## Lights gate `i` of `course.frames()` (0: the start and finish line) as the next one; any other
@@ -120,6 +240,7 @@ func _notification(what: int) -> void:
 	# The colliders live under the caller's node, not this one: they go with the course.
 	if what == NOTIFICATION_PREDELETE and is_instance_valid(_body):
 		_body.queue_free()
+		_walls.queue_free()
 
 
 ## The next gate's node. The instance's alpha 64 is actor.gdshader's "left indicator on" (part 15
@@ -205,6 +326,137 @@ func _way_past(at: Vector2, out: Vector2) -> Vector2:
 	return _course.graph.direction(spot[0], spot[2])
 
 
+# --- rails -----------------------------------------------------------------------------------
+
+## One side's rail along `line` (closed); `side` 1: to the right of the way driven. Its road face lies on the
+## line, its back away from the road.
+func _rail(line: PackedVector2Array, side: float, material: Material) -> void:
+	var n := line.size()
+	var total := 0.0
+	var at := PackedFloat32Array([0.0])
+	for i in n:
+		total += line[i].distance_to(line[(i + 1) % n])
+		at.append(total)
+	var blocks := roundi(total / RAIL_BLOCK / 2.0) * 2  # even, so red and white meet right at the join
+	var step := total / blocks
+	var points := PackedVector2Array()
+	var i := 0
+	for k in blocks:
+		while at[i + 1] < k * step:
+			i += 1
+		points.append(line[i].lerp(line[(i + 1) % n], (k * step - at[i]) / maxf(at[i + 1] - at[i], 0.001)))
+	var look := int(RAIL_LOOK / step)
+	var run := int(RAIL_RUN / step)
+	var fall := 0.0
+	var st := _begin()
+	for k in blocks:
+		var a := points[k]
+		var b := points[(k + 1) % blocks]
+		var d := (b - a).normalized()
+		var out := Vector2(-d.y, d.x) * side
+		if _is_open(side, _course.along((a + b) * 0.5)):
+			continue
+		if k % 8 == 0:  # the road's own height, for where the map has none to give
+			fall = _course.pose(_course.spot(_course.along(a))).origin.y
+		var xf := _block(st, a, b, side, fall, RED if k % 2 == 0 else WHITE)
+		var in_dir := a - points[posmod(k - look, blocks)]
+		var on := points[(k + 1 + look) % blocks] - b
+		if in_dir.angle_to(on) * side < -RAIL_BEND and k % 2 == 0:
+			var mid := RAIL_H + 0.6
+			_box(st, xf, Vector3(0, mid, 0), Vector3(1.8, 1.2, 0.08), NAVY)
+			_box(st, xf, Vector3(0, mid + 0.62, 0), Vector3(1.86, 0.08, 0.12), PINK, Models.LIT_SIGN)
+			_chevron(st, xf, Vector3(0, mid, -0.06), side, 0.9, 0.96, 0.46, LIME, Models.LIT_SIGN)
+		if (k + 1) % run == 0 or k == blocks - 1:
+			var mi := MeshInstance3D.new()
+			mi.name = "Rail"
+			mi.mesh = st.commit()
+			mi.material_override = material
+			add_child(mi)
+			st = _begin()
+
+
+## One block of the rail from `a` to `b`, with its collider; the road on its other side than `side`. Returns its frame:
+## x along it, z off the road, a right-handed basis on either side.
+func _block(st: SurfaceTool, a: Vector2, b: Vector2, side: float, fall: float, colour: Color) -> Transform3D:
+	var d := (b - a).normalized()
+	var from := Vector3(a.x, _height(a, fall), a.y)
+	var to := Vector3(b.x, _height(b, fall), b.y)
+	var back := Vector3(-d.y, 0, d.x) * side
+	var x := (to - from).normalized() * side
+	var up := back.cross(x).normalized()
+	var xf := Transform3D(Basis(x, up, back), (from + to) * 0.5 + back * RAIL_T * 0.5)
+	var long := from.distance_to(to)
+	_box(st, xf, Vector3(0, 0.2, 0), Vector3(long + 0.04, 0.4, RAIL_T), colour)
+	_box(st, xf, Vector3(0, 0.4 + (RAIL_H - 0.4) * 0.5, 0), Vector3(long + 0.04, RAIL_H - 0.4, RAIL_T * 0.55), colour)
+	_box(st, xf, Vector3(0, 0.72, -RAIL_T * 0.29), Vector3(long - 0.3, 0.14, 0.02), colour, Models.LIT_SIGN)
+	_collider(Vector3(long + 0.1, RAIL_SOLID, RAIL_T), Transform3D(xf.basis, xf * Vector3(0, RAIL_SOLID * 0.5, 0)))
+	return xf
+
+
+func _is_open(side: float, m: float) -> bool:
+	for row: Array in open:
+		if float(row[0]) == side and m > float(row[1]) and m < float(row[2]):
+			return true
+	return false
+
+
+## The ends of a stretch without a rail: blocks across the pavement from the rail to the wall, so that no car gets
+## behind the rail. The far one stands aslant, OPEN_SLANT m of street, and leads a car back to the road.
+func _open_ends(st: SurfaceTool) -> void:
+	for row: Array in open:
+		var side := float(row[0])
+		for far: bool in [false, true]:
+			var m := float(row[2] if far else row[1])
+			var r := StreetLevel.rail_at(_course, m + (0.5 if far else -0.5), side)
+			var wall := StreetLevel.rail_at(_course, m - (OPEN_SLANT if far else 1.0), side)
+			var foot: Vector2 = r[0]
+			var head: Vector2 = wall[0] + (wall[1] as Vector2) * float(row[4] if far else row[3])
+			var n := maxi(2, roundi(foot.distance_to(head) / RAIL_BLOCK))
+			for i in n:
+				var a := foot.lerp(head, float(i) / n)
+				var b := foot.lerp(head, float(i + 1) / n)
+				# The open street lies on the near side of the far end and on the far side of the near one.
+				_block(st, a, b, -side if far else side, r[2], RED if i % 2 == 0 else WHITE)
+
+
+## Boards over the rail before each sharp bend, on its outside: three bars, two, one, as on a motorway exit.
+## From behind the car a bend is hidden by the houses until it is too late to brake.
+func _warnings(st: SurfaceTool) -> void:
+	for bend: Array in sharp_bends(_course):
+		for k in WARN_AT.size():
+			var side := -float(bend[1])
+			if _is_open(side, float(bend[0]) - WARN_AT[k]):
+				side = -side  # no rail there to stand behind
+			var r := StreetLevel.rail_at(_course, float(bend[0]) - WARN_AT[k], side)
+			var out: Vector2 = r[1]
+			var at: Vector2 = r[0] + out * 0.25
+			# x to the driver's left, -z to the driver, as `_boards`.
+			var ahead := Vector2(out.y, -out.x) * side
+			var xf := Transform3D(Basis(Vector3(ahead.y, 0, -ahead.x), Vector3.UP, Vector3(ahead.x, 0, ahead.y)), Vector3(at.x, _height(at, r[2]), at.y))
+			_box(st, xf, Vector3(0, 1.1, 0.06), Vector3(0.12, 2.2, 0.12), STEEL)
+			_box(st, xf, Vector3(0, 2.3, 0), Vector3(1.5, 1.7, 0.08), NAVY)
+			_box(st, xf, Vector3(0, 3.18, 0), Vector3(1.56, 0.08, 0.12), PINK, Models.LIT_SIGN)
+			var bars := WARN_AT.size() - k
+			for i in bars:
+				Props.obox(st, xf * Vector3((i - (bars - 1) * 0.5) * 0.44, 2.3, -0.06), xf.basis * Basis(Vector3.BACK, 0.45 * float(bend[1])), Vector3(0.22, 1.2, 0.03), LIME, Models.LIT_SIGN)
+
+
+## The bends of `course` that need braking: [the metres where it begins, 1 to the right or -1 to the left].
+static func sharp_bends(course: RefCounted) -> Array:
+	var out := []
+	var m := 0.0
+	var clear_at := -INF
+	while m < course.length:
+		var a: Vector3 = -course.pose(course.spot(m)).basis.z
+		var b: Vector3 = -course.pose(course.spot(m + BEND_OVER)).basis.z
+		var turn := Vector2(a.x, a.z).angle_to(Vector2(b.x, b.z))
+		if absf(turn) > SHARP and m > clear_at:
+			out.append([m + BEND_OVER * 0.5, signf(turn)])
+			clear_at = m + BEND_OVER * 2.0
+		m += 2.0
+	return out
+
+
 # --- corners ---------------------------------------------------------------------------------
 
 ## The arrow boards beyond a corner: on the outside of the bend, facing the car coming in, their
@@ -269,6 +521,7 @@ func _gate(st: SurfaceTool, lit: SurfaceTool, f: Dictionary) -> void:
 ## gantry's lights.
 func _start_line(st: SurfaceTool, lit: SurfaceTool, f: Dictionary) -> void:
 	var g := _across(f)
+	var clear := CLEARANCE if _course.view < 0 else CLEARANCE_LENS
 	var basis: Basis = g["basis"]
 	var left: Vector2 = g["left"]
 	var right: Vector2 = g["right"]
@@ -293,27 +546,27 @@ func _start_line(st: SurfaceTool, lit: SurfaceTool, f: Dictionary) -> void:
 			_flat(st, Vector3(p.x, h, p.z), basis, Vector2(cw, 0.7), WHITE if (i + row) % 2 == 0 else BLACK)
 	for p: Vector2 in [left, right]:
 		var post := Transform3D(basis, Vector3(p.x, _height(p, f["y"]), p.y))
-		var top := CLEARANCE + 1.5
+		var top := clear + 1.5
 		_box(st, post, Vector3(0, 0.15, 0), Vector3(0.6, 0.3, 0.6), FOOT)
 		_box(st, post, Vector3(0, top * 0.5, 0), Vector3(0.26, top, 0.26), STEEL)
 		for band in 6:
 			_box(st, post, Vector3(0, 0.6 + band * 0.55, 0), Vector3(0.3, 0.27, 0.3), BLACK if band % 2 == 0 else WHITE)
 		_collider(Vector3(0.4, 3.0, 0.4), Transform3D(basis, post * Vector3(0, 1.5, 0)))
-		_lamp(lit, post, Vector3(0, CLEARANCE * 0.5 + 1.0, 0), Vector3(0.36, CLEARANCE - 2.4, 0.36), GO)
+		_lamp(lit, post, Vector3(0, clear * 0.5 + 1.0, 0), Vector3(0.36, clear - 2.4, 0.36), GO)
 		_lamp(lit, post, Vector3(0, top + 0.25, 0), Vector3(0.6, 0.5, 0.6), GO)
 	# The banner: a dark board whose foot is the clearance, checkers along its top and foot.
 	var high := 1.5
-	_box(st, xf, Vector3(0, CLEARANCE + high * 0.5, 0), Vector3(span, high, 0.14), NAVY)
+	_box(st, xf, Vector3(0, clear + high * 0.5, 0), Vector3(span, high, 0.14), NAVY)
 	var cells := maxi(2, roundi(span / 0.35))
 	var w := span / cells
 	for i in cells:
 		var cx := -span * 0.5 + w * (i + 0.5)
-		for row: float in [CLEARANCE + 0.15, CLEARANCE + high - 0.15]:
-			var odd := (i + (0 if row < CLEARANCE + 1.0 else 1)) % 2 == 0
+		for row: float in [clear + 0.15, clear + high - 0.15]:
+			var odd := (i + (0 if row < clear + 1.0 else 1)) % 2 == 0
 			_box(st, xf, Vector3(cx, row, 0), Vector3(w, 0.3, 0.18), WHITE if odd else BLACK)
-	_banner_name(st, xf, CLEARANCE + high * 0.5, span - 0.8)
-	_lamp(lit, xf, Vector3(0, CLEARANCE - 0.02, 0), Vector3(span - 0.4, 0.16, 0.3), GO)
-	_lamp(lit, xf, Vector3(0, CLEARANCE + high + 0.1, 0), Vector3(span, 0.16, 0.3), GO)
+	_banner_name(st, xf, clear + high * 0.5, span - 0.8)
+	_lamp(lit, xf, Vector3(0, clear - 0.02, 0), Vector3(span - 0.4, 0.16, 0.3), GO)
+	_lamp(lit, xf, Vector3(0, clear + high + 0.1, 0), Vector3(span, 0.16, 0.3), GO)
 
 
 ## The course's name in pixel letters on both faces of the banner, at height `y`, `room` m wide at
@@ -349,7 +602,7 @@ func _across(f: Dictionary) -> Dictionary:
 		var hi: float = graph.lane_offset(r, graph.e_lanes[r] - 1) + graph.e_lw[r] * 0.5
 		span = Vector2(minf(span.x, -hi), maxf(span.y, -lo))
 	# `from_loop` counts a street as wide on both sides of its centreline as on its wider one.
-	var reach := maxf(absf(span.x), absf(span.y))
+	var reach := maxf(absf(span.x), absf(span.y)) + (0.0 if _course.rail_left.is_empty() else RAIL_POST_OUT - POST_OUT)
 	var out := {}
 	var back := 0.0
 	while true:
@@ -396,13 +649,13 @@ func _height(p: Vector2, fallback: float) -> float:
 	return fallback
 
 
-func _collider(size: Vector3, xf: Transform3D) -> void:
+func _collider(size: Vector3, xf: Transform3D, on: StaticBody3D = _body) -> void:
 	var cs := CollisionShape3D.new()
 	var box := BoxShape3D.new()
 	box.size = size
 	cs.shape = box
 	cs.transform = xf
-	_body.add_child(cs)
+	on.add_child(cs)
 
 
 static func _begin() -> SurfaceTool:
