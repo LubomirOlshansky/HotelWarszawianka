@@ -19,16 +19,17 @@ extends "res://scripts/landmarks/shared.gd"
 ## observation box at the far end of the top, the lobby's warm glass under its dark canopy, and the
 ## spire: a lattice mast from the crown with four round dish platforms, a pole to 310 m with its
 ## ring and lamp, floodlit white at night (the platforms glow).
-const VARSO_GLASS := Color("#2a5c93")
-const VARSO_FRAME := Color("#565c63")
-const VARSO_PIER := Color("#959ba1")
-const VARSO_LOUVRE := Color("#d3d8dc")
+const VARSO_GLASS := Color("#435f6b")
+const VARSO_FRAME := Color("#2b3033")
+const VARSO_PIER := Color("#6b6763")
+const VARSO_LOUVRE := Color("#a9aca9")
 const VARSO_ROOF := Color("#5d6369")
+const VARSO_LOBBY_ROOF := Color("#cdc9c2")
 const VARSO_STEEL := Color("#b9c0c8")
 const VARSO_DISH := Color("#dfe4e9")
 const VARSO_LOBBY := 12.0
-const VARSO_STOREY2 := 8.3     # the frame's transom: every two storeys
-const VARSO_BAY := 4.6         # the frame's posts
+const VARSO_STOREY2 := 12.45    # the frame's transom: every three storeys
+const VARSO_BAY := 7.2         # the frame's posts
 const VARSO_SPIRE_TOP := 310.0
 
 
@@ -100,21 +101,52 @@ func _build_varso(site: Dictionary) -> void:
 		var y0: float = l["y0"]
 		var y1: float = l["y1"]
 		if y0 - g < 0.5 and y1 - g > 8.0:
-			_prism(l["p"], y0 - 0.4, y1, VARSO_GLASS.lightened(0.15), VARSO_ROOF.darkened(0.2), M_PAVILION, M_STONE)
+			_prism(l["p"], y0 - 0.4, y1, VARSO_GLASS.lightened(0.15), VARSO_LOBBY_ROOF, M_PAVILION, M_STONE)
 			kit_ledge_ring(l["p"], y1 - 0.5, 0.7, PAL_IRON, 1.4)
 		elif y0 - g < 0.5:
 			_prism(l["p"], y0 - 0.4, y1, PAL_DARK_STEEL, PAL_DARK_STEEL.darkened(0.1), M_STONE, M_STONE)
 		else:
-			_prism(l["p"], y0, y1, VARSO_GLASS.lightened(0.3), VARSO_ROOF, M_STONE, M_STONE)
+			_prism(l["p"], y0, y1, VARSO_GLASS.lightened(0.3), VARSO_ROOF if y0 - g > 20.0 else VARSO_LOBBY_ROOF, M_STONE, M_STONE)
+		if y1 - g > 8.0 and y0 - g < 20.0:
+			# The lobby's folded metal roof (orthophoto): pale ribs a metre apart along Chmielna.
+			_varso_lines(kit_ccw(l["p"]), y1 + 0.03, Vector2(0.94, -0.34), 1.1, 0.3, VARSO_LOBBY_ROOF.darkened(0.2))
 	# Krajobraz K3: the sky garden on the 205 m roof, round the 230 m top (varso_place.md G1-G4).
 	for b in parts:
 		if float(b["mh"]) < 0.5 and absf(float(b["h"]) - VARSO_GARDEN_H) < 0.5:
 			for piece in _varso_open_roof(b, parts):
 				_varso_garden(piece, g + VARSO_GARDEN_H, VARSO_GARDEN)
+	_varso_tower_roofs(parts, g)
 	if spire == Vector2.INF:
 		return
 	_varso_deck(spire, glass, g)
 	_varso_spire(spire, g)
+
+
+## The tower's two other roofs (orthophoto): pale slabs with dark planter benches and a rail on the
+## 177 m terrace, the window-cleaning cradle and plant on the 230 m top.
+func _varso_tower_roofs(parts: Array[Dictionary], g: float) -> void:
+	var keep := _no_roof
+	_no_roof = true
+	for b in parts:
+		var h := float(b["h"])
+		if (h != 177.0 and h != 230.0) or absf(_area(_pts(b["p"]))) < 200.0:
+			continue
+		var ring := _varso_clean(kit_ccw(_pts(b["p"])))
+		for deck in Geometry2D.offset_polygon(ring, -0.6, Geometry2D.JOIN_MITER):
+			if not Geometry2D.is_polygon_clockwise(deck):
+				_mode = M_STONE
+				_cap(deck, g + h + 0.1, VARSO_SLAB)
+		var i := _edge_facing(ring, Vector2(-0.35, -0.94) if h < 200.0 else Vector2(0.35, 0.94), 22.0)
+		if i < 0:
+			continue
+		var w := kit_front_out(ring[i], ring[(i + 1) % ring.size()], _out(ring, ring[i], ring[(i + 1) % ring.size()]))
+		for k in 4:
+			var u := w * (0.18 + 0.2 * k)
+			_kbox(u - 1.7, u + 1.7, -5.2, -3.4, g + h, g + h + 0.7, VARSO_FRAME.lightened(0.12) if h < 200.0 or k % 2 == 0 else VARSO_WHITE)
+			if h < 200.0:
+				_varso_bed(kit_ccw(PackedVector2Array([_w(u - 1.4, -4.9), _w(u + 1.4, -4.9), _w(u + 1.4, -3.7), _w(u - 1.4, -3.7)])), g + h + 0.4, true)
+				kit_front_out(ring[i], ring[(i + 1) % ring.size()], _out(ring, ring[i], ring[(i + 1) % ring.size()]))
+	_no_roof = keep
 
 
 ## A mapped outline without its small notches (Visvalingam: a corner whose triangle with its
@@ -182,6 +214,16 @@ func _varso_frame(m: Dictionary, all: Array[Dictionary], crowns: Array[Dictionar
 				if c1 < s.y:
 					next.append(Vector2(c1, s.y))
 			spans = next
+		# The top slab's west face wears the same bands beside the mast (F's aerial from the west);
+		# the map has no crown strip behind it.
+		var bands := _g + 193.0
+		if crowned.is_empty() and y1 - _g > 220.0 and out.dot(Vector2(-0.78, 0.62)) > 0.9:
+			crowned.append(Vector2(bands, y1))
+			var under: Array[Vector2] = []
+			for s in spans:
+				if s.x < bands:
+					under.append(Vector2(s.x, minf(s.y, bands)))
+			spans = under
 		var d := (b - a) / length
 		if Vector2(-d.y, d.x).dot(out) > 0.0:
 			kit_front(a, b)
@@ -205,18 +247,18 @@ func _varso_frame(m: Dictionary, all: Array[Dictionary], crowns: Array[Dictionar
 		_mode = keep
 
 
-## One post of the frame at u on the current front: its face 0.34 m out, 0.44 m wide, and its
+## One post of the frame at u on the current front: its face 0.34 m out, 0.8 m wide, and its
 ## two sides (no back, no top: the glass and the transoms close it).
 func _varso_post(u: float, y0: float, y1: float) -> void:
-	_wall(_w(u - 0.22, 0.34), _w(u + 0.22, 0.34), y0, y1, _b, VARSO_FRAME)
-	_wall(_w(u - 0.22, -0.02), _w(u - 0.22, 0.34), y0, y1, -_a, VARSO_FRAME.darkened(0.12))
-	_wall(_w(u + 0.22, 0.34), _w(u + 0.22, -0.02), y0, y1, _a, VARSO_FRAME.darkened(0.12))
+	_wall(_w(u - 0.4, 0.34), _w(u + 0.4, 0.34), y0, y1, _b, VARSO_FRAME)
+	_wall(_w(u - 0.4, -0.02), _w(u - 0.4, 0.34), y0, y1, -_a, VARSO_FRAME.darkened(0.12))
+	_wall(_w(u + 0.4, 0.34), _w(u + 0.4, -0.02), y0, y1, _a, VARSO_FRAME.darkened(0.12))
 
 
-## A transom of the frame across the current front at height y: its face 0.26 m out and 0.5 m
+## A transom of the frame across the current front at height y: its face 0.26 m out and 0.8 m
 ## tall (no top: two slabs' ends in one plane would give two tops in one place).
 func _varso_transom(length: float, y: float) -> void:
-	_wall(_w(0.0, 0.26), _w(length, 0.26), y - 0.25, y + 0.25, _b, VARSO_FRAME)
+	_wall(_w(0.0, 0.26), _w(length, 0.26), y - 0.4, y + 0.4, _b, VARSO_FRAME)
 
 
 ## The crown on the current front between y0 and y1 (absolute): the photos' silver louvre bands
@@ -437,14 +479,12 @@ const VARSO_SIGN := Color(0.97, 0.94, 0.86)
 ## Each roof's planting: trees (at most), their height and crown radius, dwarf pines, benches,
 ## whether the edge has planters (the terrace kind) or one big bed (the garden kind).
 const VARSO_GARDEN := {"trees": 16, "h": 5.8, "r": 2.0, "pines": 10, "benches": 4, "step": 4.6}
-const VARSO_TERRACE := {"trees": 9, "h": 4.6, "r": 1.6, "pines": 4, "benches": 2, "step": 5.2}
 
 
 func _find_varso_place() -> void:
 	if _landmark("Varso I").size() < 3 or _landmark("Varso II").size() < 3:
 		return
-	var c := VARSO_ROCK_AT
-	_add_site("varso_place", [PackedVector2Array([c, c + Vector2(0.2, 0), c + Vector2(0.2, 0.2), c + Vector2(0, 0.2)])])
+	_add_site("varso_place", [_landmark("Varso I"), _landmark("Varso II")])
 	sites[-1]["box"] = VARSO_BOX
 
 
@@ -453,185 +493,482 @@ func _find_varso_place() -> void:
 func _build_varso_place(_site: Dictionary) -> void:
 	_id = 0
 	_varso_wings()
+	_varso_hedges()
 	_varso_sign()
 	_varso_rock()
-	for name: String in ["Varso I", "Varso II"]:
-		var outline := _landmark(name)
-		if outline.size() < 3:
-			continue
-		var g := _ground_under(outline)
-		var parts := _parts_in(outline, func(b: Dictionary) -> bool: return float(b["h"]) > float(b["mh"]) + 0.5)
-		for b in parts:
-			if float(b["mh"]) > 0.5 or float(b["h"]) < 40.0:
-				continue
-			for piece in _varso_open_roof(b, parts):
-				_varso_garden(piece, g + float(b["h"]), VARSO_TERRACE)
 
 
-# --- Varso Place's office wings (F's photos, 2026-11-17; spec varso_place.md W1-W6) ---------------
+# --- Varso 1 and 2 (rebuilt 2026-12-24 from F's drone photos and the city orthophoto; spec varso_place.md) ---
 
-## Varso 1 and 2 are each a glass tower on a lower office wing (HB Reavis, Foster + Partners,
-## 2020-22): eight storeys in a cream stone frame (deep windows between square piers and
-## spandrel bands), a set-back ninth storey of dark glass, roof terraces with planters and small
-## trees behind a glass balustrade. OpenStreetMap maps the towers' parts but not the wings: the
-## outline's area that no part covers is the wing (Varso 1's east of its tower, towards Varso
-## Tower; Varso 2's west of its tower, round the glass-roofed atrium against the tower's face).
-const VARSO_WING_STONE := Color("#e4ddcd")   # the warm cream stone (photos 2, 4, 6)
-const VARSO_WING_GLASS := Color("#2c3946")   # the deep windows' dark blue-grey glass
-const VARSO_WING_TOP := Color("#2a3038")     # the set-back top storey's dark glass
-const VARSO_WING_ROOF := Color("#d3d4cf")    # its pale roof (photo 7)
-const VARSO_ATRIUM := Color("#9fc0d8")       # the atrium's glass roof (photo 7)
+## Varso 1 and 2 (HB Reavis, Foster + Partners, 2020-22): each a dark glass tower with a black
+## plant crown, on a lower office wing in a cream stone frame. The towers' masses are the mapped
+## parts; OpenStreetMap does not map the wings, so the outline's area that no part covers is the
+## wing. The wings' levels, penthouses, atria and planted beds are laid out as the top-down photo
+## (Varso 2) and the orthophoto (Varso 1) show them, fitted to the outlines (within 1.6 m).
+const VARSO_WING_STONE := Color("#ddd6c9")   # the pale stone frame
+const VARSO_WING_GLASS := Color("#26323a")   # the deep windows' dark blue-grey glass
+const VARSO_WING_ROOF := Color("#cfcfca")    # the penthouses' pale membrane roofs
+const VARSO_WING_TOP := Color("#24292d")     # their dark walls
+const VARSO_COPING := Color("#30343b")       # the dark metal coping round every roof
+const VARSO_DECKING := Color("#8d7467")      # the terraces' red-brown decking
+const VARSO_ATRIUM := Color("#2f6f9e")       # the atria's deep blue glass
+const VARSO_BLOCK_GLASS := Color("#47605f")  # the towers' green-black glass
+const VARSO_BLOCK_BAND := Color("#1f2528")   # their black floor bands and posts
+const VARSO_CROWN := Color("#24292d")        # the plant crowns' black panels
+const VARSO_PLANT := Color("#8b9498")        # the grey grating over the plant
+const VARSO_WHITE := Color("#e6e7e4")
+const VARSO_SLAB := Color("#9b9fa1")         # the tower terraces' pale slabs
 const VARSO_WING_GF := 5.0      # the glazed ground floor
 const VARSO_WING_FH := 3.9      # each office storey
 const VARSO_WING_FLOORS := 8    # ground + 7 (the photos count eight rows of windows)
 const VARSO_WING_BAY := 3.3     # pier to pier
-## Per wing: the top storey's set-back from the faces, and whether it holds the atrium.
+const VARSO_BLOCK_BAY := 6.2    # a tower's posts
+const VARSO_SHRUBS: Array[Color] = [Color("#6d8a3f"), Color("#8a9448"), Color("#56743c"), Color("#a08f45")]
+const VARSO_SEDUM := Color("#7d8653")
+
+## Per wing: `levels` [storeys, ring] cut from the wing in turn (what is left has VARSO_WING_FLOORS),
+## the `atrium` ring, `pents` [ring] and `beds` [ring], `seats` (white garden tables) and the
+## crown's `sign` with the plan direction it faces.
 const VARSO_WINGS := {
-	"Varso I": {"inset": 7.0, "atrium": 0.0},
-	"Varso II": {"inset": 7.0, "atrium": 80.0},  # the atrium stands against the 80 m part's face
+	"Varso I": {
+		"levels": [
+			[8, [-1686.4, 583.7, -1669.0, 577.3, -1650.0, 570.3, -1636.0, 600.0, -1690.0, 644.0, -1705.5, 618.0, -1694.0, 605.0, -1683.0, 604.0, -1679.0, 597.0]],
+			[6, [-1712.6, 584.9, -1698.6, 579.6, -1690.5, 601.1, -1704.5, 606.4]],
+			[7, [-1740.0, 560.0, -1640.0, 560.0, -1640.0, 660.0, -1740.0, 660.0]]],
+		"atrium": [-1720.0, 602.0, -1696.0, 592.4, -1692.5, 603.5, -1704.0, 616.0],
+		"pents": [
+			[-1676.1, 591.3, -1662.6, 586.3, -1656.1, 594.7, -1679.6, 611.7, -1683.0, 604.7, -1674.6, 598.6],
+			[-1691.9, 614.0, -1686.5, 609.4, -1681.5, 615.1, -1687.2, 619.7]],
+		"beds": [
+			[-1676.1, 612.4, -1655.0, 598.2, -1656.5, 596.0, -1677.2, 610.9],
+			[-1666.1, 582.1, -1664.2, 581.7, -1653.4, 594.0, -1655.3, 595.5],
+			[-1681.1, 586.7, -1665.3, 580.9, -1664.5, 582.8, -1680.3, 588.6],
+			[-1693.0, 577.8, -1686.9, 574.0, -1680.7, 574.7, -1686.1, 580.1, -1688.4, 585.5, -1691.5, 581.7],
+			[-1683.0, 573.2, -1675.3, 570.5, -1674.5, 572.6, -1682.0, 575.6],
+			[-1688.8, 587.4, -1684.9, 587.4, -1684.9, 592.8, -1688.4, 592.4],
+			[-1712.2, 586.3, -1707.6, 585.5, -1706.1, 587.8, -1706.9, 590.1, -1712.2, 592.5],
+			[-1698.4, 614.7, -1694.2, 613.2, -1690.3, 620.1, -1693.0, 622.8]],
+		"seats": [-1708.5, 582.2, -1705.6, 581.4, -1702.8, 580.4, -1696.0, 589.0],
+		"sign": ["NIKS", 0.62, 0.78]},
+	"Varso II": {
+		"levels": [
+			[7, [-1808.9, 629.8, -1776.3, 716.9, -1800.0, 725.0, -1835.0, 640.0]],
+			[9, [-1775.6, 673.2, -1768.0, 696.0, -1730.0, 690.0, -1730.0, 640.0, -1756.0, 654.0]]],
+		"atrium": [-1788.3, 638.8, -1766.0, 628.0, -1750.0, 652.0, -1756.3, 654.8, -1775.6, 673.2],
+		"pents": [
+			[-1807.0, 629.4, -1787.9, 621.4, -1781.5, 629.7, -1803.5, 639.4],
+			[-1800.2, 652.4, -1789.8, 647.6, -1779.6, 675.2, -1790.2, 680.1]],
+		"beds": [
+			[-1808.0, 624.6, -1801.6, 621.8, -1800.6, 624.0, -1807.0, 626.8],
+			[-1797.7, 619.6, -1788.6, 616.0, -1789.3, 618.4, -1796.7, 621.4],
+			[-1802.0, 640.6, -1777.7, 630.0, -1776.3, 633.3, -1788.3, 638.6, -1786.5, 643.5, -1789.3, 646.5, -1801.0, 643.0],
+			[-1803.5, 645.0, -1798.5, 645.6, -1794.5, 649.0, -1801.5, 651.8],
+			[-1789.6, 680.9, -1780.8, 676.9, -1777.3, 681.6, -1785.6, 691.9],
+			[-1781.7, 691.9, -1775.3, 684.6, -1772.4, 687.8, -1779.0, 695.0],
+			[-1773.8, 674.2, -1755.6, 658.9, -1754.6, 660.2, -1764.3, 672.3, -1760.3, 683.0, -1768.1, 689.0],
+			[-1761.1, 672.9, -1754.6, 666.5, -1752.5, 672.4, -1758.9, 678.8],
+			[-1753.4, 665.9, -1752.0, 663.2, -1748.0, 668.6, -1751.2, 671.0],
+			[-1813.2, 634.6, -1808.9, 633.0, -1805.6, 641.3, -1807.6, 642.2],
+			[-1809.2, 646.7, -1805.1, 645.4, -1802.2, 651.0, -1806.2, 653.0],
+			[-1801.6, 658.8, -1798.6, 657.6, -1796.0, 664.8, -1799.4, 666.0],
+			[-1799.4, 668.9, -1795.0, 667.5, -1790.2, 680.5, -1794.0, 682.2],
+			[-1793.5, 685.6, -1789.2, 684.2, -1785.5, 694.0, -1789.4, 695.6],
+			[-1788.4, 648.2, -1786.4, 647.6, -1776.4, 672.9, -1778.2, 673.9]],
+		"seats": [-1776.5, 679.0, -1777.5, 695.2, -1772.5, 667.0],
+		"sign": ["GROSIK", 0.62, 0.78, Vector2(-0.78, 0.62)]},
+}
+## The towers' own planted terraces, by the mapped part's height: [centre x, z, half length, half
+## width, shrubs (else flat sedum)], the length along the tower.
+const VARSO_BLOCK_BEDS := {
+	71: [[-1725.6, 606.0, 4.8, 3.6, true], [-1700.0, 626.4, 5.0, 2.2, false], [-1709.5, 614.0, 4.0, 1.8, true]],
+	72: [[-1746.5, 657.0, 5.0, 2.0, true]],
+	80: [[-1765.6, 620.6, 5.6, 4.8, true], [-1756.2, 642.0, 8.0, 2.2, false]],
 }
 
 
-## W1-W6: each outline less every mapped part (5 m tall or more) standing in or by it, its
-## small jogs smoothed, then the wing on each piece of 150 m² or more.
+func _varso_ring(flat: Array) -> PackedVector2Array:
+	return kit_ccw(_pts(flat))
+
+
+## What of `ring` lies inside (`inside`) or outside every ring of `by`, counter-clockwise, 2 m² or more.
+func _varso_cut(rings: Array[PackedVector2Array], by: PackedVector2Array, inside: bool) -> Array[PackedVector2Array]:
+	var out: Array[PackedVector2Array] = []
+	for ring in rings:
+		for r in (Geometry2D.intersect_polygons(ring, by) if inside else Geometry2D.clip_polygons(ring, by)):
+			if r.size() >= 3 and not Geometry2D.is_polygon_clockwise(r) and absf(_area(r)) >= 2.0:
+				out.append(r)
+	return out
+
+
+## Both buildings: the towers and the link from the mapped parts, the wings from the rest.
 func _varso_wings() -> void:
-	var tall: Array[PackedVector2Array] = []
-	var tall_h: Array[float] = []
-	var near := VARSO_BOX.grow(20.0)
-	for b in data["buildings"]:
-		if float(b["h"]) < 5.0 or float(b["mh"]) > 1.0:
-			continue
-		var q := _pts(b["p"])
-		if q.size() >= 3 and near.has_point(_centre(q)):
-			tall.append(q)
-			tall_h.append(float(b["h"]))
 	for name: String in VARSO_WINGS:
+		var look: Dictionary = VARSO_WINGS[name]
 		var outline := _landmark(name)
 		if outline.size() < 3:
 			continue
-		var whole := absf(_area(outline))
+		outline = kit_ccw(outline)
+		var parts := _parts_in(outline, func(b: Dictionary) -> bool: return float(b["h"]) > float(b["mh"]) + 0.5)
+		var g := _ground_under(outline)
 		var open: Array[PackedVector2Array] = [outline]
-		for q in tall:
-			if absf(_area(q)) > 0.8 * whole:
-				continue
-			var next: Array[PackedVector2Array] = []
-			var cutter := _grown(q, 0.05)
-			if cutter.size() < 3:
-				continue
-			for piece in open:
-				for r in Geometry2D.clip_polygons(piece, cutter):
-					if r.size() >= 3 and not Geometry2D.is_polygon_clockwise(r):
-						next.append(r)
-			open = next
+		for b in parts:
+			if float(b["mh"]) < 1.0:
+				var grown := _grown(_pts(b["p"]), 0.05)
+				if grown.size() >= 3:
+					open = _varso_cut(open, grown, false)
+		for b in parts:
+			_varso_block(b, parts, outline, look, g)
 		for piece in open:
-			if absf(_area(piece)) >= 150.0:
-				_varso_wing(_simplify(piece, 0.6), VARSO_WINGS[name], tall, tall_h)
+			if absf(_area(piece)) < 150.0:
+				continue
+			for body in _varso_opened(kit_ccw(piece), 0.6):
+				if _area(body) >= 150.0:
+					_varso_wing(_simplify(body, 1.6), look, parts, g)
 
 
-## One wing: the glass body, its stone frame, the top storey, the terrace and (Varso 2) the atrium.
-func _varso_wing(piece: PackedVector2Array, look: Dictionary, tall: Array[PackedVector2Array], tall_h: Array[float]) -> void:
+## A ring taken `d` in and out again: the thread-thin spikes left where two outlines almost meet go.
+func _varso_opened(ring: PackedVector2Array, d: float) -> Array[PackedVector2Array]:
+	var out: Array[PackedVector2Array] = []
+	for core in Geometry2D.offset_polygon(ring, -d, Geometry2D.JOIN_MITER):
+		for body in Geometry2D.offset_polygon(core, d, Geometry2D.JOIN_MITER):
+			out.append(kit_ccw(body))
+	return out
+
+
+## A mapped part of a tower: the 10 m link (glass between two bands), a dark glass mass in its
+## black grid with its terrace, or the plant crown.
+func _varso_block(b: Dictionary, parts: Array[Dictionary], outline: PackedVector2Array, look: Dictionary, g: float) -> void:
 	kit_use(Use.OFFICE)
-	if Geometry2D.is_polygon_clockwise(piece):
-		piece.reverse()
-	var g := _ground_under(piece)
 	_g = g
-	var h := VARSO_WING_GF + VARSO_WING_FH * (VARSO_WING_FLOORS - 1)
-	var body := piece
-	var atrium := PackedVector2Array()
-	if float(look["atrium"]) > 0.0:
-		atrium = _varso_atrium(piece, float(look["atrium"]), tall, tall_h)
-		if not atrium.is_empty():
-			var best := 0.0
-			for r in Geometry2D.clip_polygons(piece, atrium):
-				if r.size() >= 3 and not Geometry2D.is_polygon_clockwise(r) and _area(r) > best:
-					best = _area(r)
-					body = r
-	# W1 the body: dark glass (its lit bays at night), the timber deck on top.
-	_prism(body, g - 0.4, g + h, VARSO_WING_GLASS, VARSO_DECK, M_SKIN + float(S_DARK) / 16.0, M_STONE)
+	var ring := _varso_clean(kit_ccw(_pts(b["p"])))
+	var y0 := g + float(b["mh"])
+	var y1 := g + float(b["h"])
+	if float(b["mh"]) > 1.0:
+		_varso_plant_crown(ring, y0, y1, look["sign"])
+		return
+	_collide(_pts(b["p"]))
+	if float(b["h"]) < 15.0:
+		_prism(ring, y0 - 0.4, y1, VARSO_BLOCK_GLASS, VARSO_COPING, M_PAVILION + 0.5, M_STONE)
+		ring = _simplify(ring, 1.6)
+		# The link is two mapped halves side by side: the west one's bands sit 3 cm higher.
+		var lift := 0.03 if _centre(ring).x < -1734.0 else 0.0
+		_ring_slab(ring, y1 - 1.6 + lift, y1 + 0.5 + lift, 0.25, VARSO_BLOCK_BAND)
+		_ring_slab(ring, g + 4.6 + lift, g + 5.3 + lift, 0.15, VARSO_BLOCK_BAND)
+		return
+	var profile := GlassProfiles.VARSO_II_OFFICES if float(b["h"]) > 71.5 else GlassProfiles.VARSO_I_OFFICES
+	_prism(ring, y0 - 0.4, y1, VARSO_BLOCK_GLASS, VARSO_DECKING, kit_glass_mode(profile), M_STONE)
+	for i in ring.size():
+		var a := ring[i]
+		var c := ring[(i + 1) % ring.size()]
+		var length := a.distance_to(c)
+		var out := _out(ring, a, c)
+		# From the ground, or from the roof of what stands against this face.
+		var probe := (a + c) * 0.5 + out * 1.0
+		var from := y0
+		if Geometry2D.is_point_in_polygon(probe, outline):
+			from = g + VARSO_WING_GF + VARSO_WING_FH * 5.0 - 1.5
+			for o in parts:
+				if o != b and float(o["mh"]) < 1.0 and Geometry2D.is_point_in_polygon(probe, _pts(o["p"])):
+					from = g + float(o["h"])
+		if y1 - from < 1.0 or length < 0.8:
+			continue
+		kit_front_out(a, c, out)
+		_mode = M_STONE
+		var y := g + VARSO_WING_FH + 1.1
+		while y < y1 - 1.5:
+			if y > from:
+				_wall(_w(0.0, 0.1), _w(length, 0.1), y, y + 0.95, _b, VARSO_BLOCK_BAND)
+			y += VARSO_WING_FH
+		var n := maxi(1, roundi(length / VARSO_BLOCK_BAY))
+		# Where two masses meet, the lower one's corner posts keep 5 cm off the other's.
+		var inset := 0.05 if float(b["h"]) < 75.0 else 0.0
+		for k in n + 1:
+			_varso_post_of(clampf(length * k / n, 0.2 + inset, length - 0.2 - inset), 0.2, 0.32, from, y1, VARSO_BLOCK_BAND)
+	_ring_slab(ring, y1 - 0.9, y1 + 0.55, 0.36, VARSO_BLOCK_BAND)
+	# The terrace: decking (the body's top), its rail and its planted beds.
+	for piece in _varso_open_roof(b, parts):
+		_varso_rail(piece, y1)
+	var t := (ring[_edge_facing(ring, Vector2(-0.78, 0.62), 10.0)] - ring[(_edge_facing(ring, Vector2(-0.78, 0.62), 10.0) + 1) % ring.size()]).normalized()
+	for bed: Array in VARSO_BLOCK_BEDS.get(roundi(float(b["h"])), []):
+		var c := Vector2(bed[0], bed[1])
+		var s := Vector2(-t.y, t.x)
+		var hl: float = bed[2]
+		var hw: float = bed[3]
+		_varso_bed(kit_ccw(PackedVector2Array([c - t * hl - s * hw, c + t * hl - s * hw, c + t * hl + s * hw, c - t * hl + s * hw])), y1, bed[4])
+
+
+## A post on the current front at u: its face `d` out, `half` either side, and its two sides.
+func _varso_post_of(u: float, half: float, d: float, y0: float, y1: float, col: Color) -> void:
+	_wall(_w(u - half, d), _w(u + half, d), y0, y1, _b, col)
+	_wall(_w(u - half, -0.02), _w(u - half, d), y0, y1, -_a, col.lightened(0.05))
+	_wall(_w(u + half, d), _w(u + half, -0.02), y0, y1, _a, col.lightened(0.05))
+
+
+## The black plant crown (photos 0, 2): a blind screen with panel joints, inside it the grey
+## grating, four white fans in a row, ducts, the white window-cleaning rail, and its sign.
+func _varso_plant_crown(ring: PackedVector2Array, y0: float, y1: float, word: Array) -> void:
+	var none := Color(0, 0, 0, 0)
+	_prism(ring, y0, y1, VARSO_CROWN, none, M_STONE)
+	_mullions(ring, y0 + 0.4, y1 - 0.4, 2.4, 0.04, VARSO_CROWN.darkened(0.35))
+	var keep := _no_roof
+	var inner := kit_ccw(_ring_out(ring, -0.45))
+	_strip(inner, ring, y1, VARSO_COPING)
+	_varso_inside(inner, y1 - 1.3, y1, VARSO_CROWN.lightened(0.08))
+	_mode = M_STONE
+	_cap(inner, y1 - 1.3, VARSO_PLANT)
+	_no_roof = true
+	var i := _edge_facing(ring, Vector2(-0.78, 0.62), 10.0)
+	var a := ring[i]
+	var b := ring[(i + 1) % ring.size()]
+	var t := (b - a).normalized()
+	if t.y < 0.0:
+		t = -t
+	var s := Vector2(-t.y, t.x)
+	var c := _centre(ring)
+	_varso_lines(inner, y1 - 1.27, s, 2.2, 0.14, VARSO_PLANT.darkened(0.3))
+	_o = c
+	_a = t
+	_b = s
+	for k in 4:
+		var u := 1.0 + 4.6 * (k / 2)
+		var v := -2.3 if k % 2 == 0 else 2.3
+		_lbox(u, v, 2.0, 2.0, y1 - 1.3, y1 + 0.1, VARSO_WHITE, M_STONE)
+		_cap(_circle(_w(u, v), 1.6, 10), y1 + 0.13, VARSO_CROWN.lightened(0.12))
+		_cap(_circle(_w(u, v), 0.5, 6), y1 + 0.17, VARSO_WHITE)
+	_lbox(-8.0, 1.0, 3.4, 1.6, y1 - 1.3, y1 + 0.5, VARSO_PLANT.lightened(0.2), M_STONE)
+	_lbox(-3.4, -1.4, 1.2, 2.4, y1 - 1.3, y1 - 0.1, VARSO_PLANT.darkened(0.2), M_STONE)
+	_lbox(-3.0, 3.4, 5.0, 0.45, y1 - 1.3, y1 - 0.4, VARSO_WHITE, M_STONE)
+	_no_roof = keep
+	# The sign on the short end over the car park; a smaller one at that end of the long wall where
+	# the word asks for it (its fourth value: the wall's outward x, z).
+	var f := _edge_facing(ring, Vector2(word[1], word[2]), 6.0)
+	if word.size() > 3 and f >= 0:
+		var p := ring[f]
+		var q := ring[(f + 1) % ring.size()]
+		var corner := p if p.dot(word[3]) > q.dot(word[3]) else q
+		var o := (corner - (p + q) * 0.5).normalized()
+		var k := 0.4 * p.distance_to(q) / Neon.length_of(word[0])
+		var m := corner - _out(ring, p, q) * (0.2 * p.distance_to(q) + 2.0)
+		signs.append([word[0], Vector3(m.x, y1 - 2.4 - Neon.ROW_H * Neon.PIXEL * k, m.y), Vector3(o.x, 0.0, o.y), k, VARSO_SIGN])
+	if f >= 0:
+		var p := ring[f]
+		var q := ring[(f + 1) % ring.size()]
+		var o := _out(ring, p, q)
+		var m := (p + q) * 0.5
+		var k := 0.62 * p.distance_to(q) / Neon.length_of(word[0])
+		signs.append([word[0], Vector3(m.x, y1 - 2.0 - Neon.ROW_H * Neon.PIXEL * k, m.y), Vector3(o.x, 0.0, o.y), k, VARSO_SIGN])
+
+
+## A ring's walls seen from inside (a parapet's back).
+func _varso_inside(ring: PackedVector2Array, y0: float, y1: float, col: Color) -> void:
+	_mode = M_STONE
+	for i in ring.size():
+		var a := ring[i]
+		var b := ring[(i + 1) % ring.size()]
+		_wall(a, b, y0, y1, -_out(ring, a, b), col)
+
+
+## Flat strips `w` wide along `dir` every `step` metres over `ring`, at height y: a roof's ribs or
+## a grating's joints.
+func _varso_lines(ring: PackedVector2Array, y: float, dir: Vector2, step: float, w: float, col: Color) -> void:
+	var s := Vector2(-dir.y, dir.x)
+	var lo := INF
+	var hi := -INF
+	for q in ring:
+		lo = minf(lo, q.dot(s))
+		hi = maxf(hi, q.dot(s))
+	var mid := _centre(ring).dot(dir)
+	_mode = M_STONE
+	var v := lo + step * 0.5
+	while v < hi:
+		var c := dir * mid + s * v
+		var bar := PackedVector2Array([c - dir * 80.0 - s * w * 0.5, c + dir * 80.0 - s * w * 0.5, c + dir * 80.0 + s * w * 0.5, c - dir * 80.0 + s * w * 0.5])
+		for r in Geometry2D.intersect_polygons(ring, bar):
+			if r.size() >= 3 and not Geometry2D.is_polygon_clockwise(r):
+				_cap(r, y, col)
+		v += step
+
+
+## The thin black rail round a terrace, 0.8 m in from its edge.
+func _varso_rail(roof: PackedVector2Array, y: float) -> void:
+	_mode = M_STONE
+	for rim in Geometry2D.offset_polygon(roof, -0.8, Geometry2D.JOIN_MITER):
+		if rim.size() < 3 or Geometry2D.is_polygon_clockwise(rim):
+			continue
+		var ring := _simplify(rim, 0.4)
+		for i in ring.size():
+			var a := ring[i]
+			var b := ring[(i + 1) % ring.size()]
+			var out := _out(ring, a, b)
+			var t := (b - a).normalized()
+			var spans: Array = [[a, b, y + 1.0, y + 1.12]]
+			var n := floori(a.distance_to(b) / 3.0)
+			for k in n:
+				var p := a + (b - a) * (k + 0.5) / n
+				spans.append([p - t * 0.05, p + t * 0.05, y, y + 1.0])
+			for s: Array in spans:
+				_wall(s[0], s[1], s[2], s[3], out, VARSO_COPING)
+				_wall(s[1], s[0], s[2], s[3], -out, VARSO_COPING)
+
+
+## A planted bed: a low red-brown timber edge, green on top, and with `shrubs` round clumps in the
+## photos' greens and ochres, a small tree here and there.
+func _varso_bed(ring: PackedVector2Array, y: float, shrubs: bool) -> void:
+	var keep := _no_roof
+	_no_roof = true
+	_mode = M_STONE
+	_prism(ring, y, y + 0.45, VARSO_DECKING.darkened(0.25), VARSO_SEDUM if not shrubs else VARSO_SHRUBS[2], M_STONE, M_STONE)
+	if shrubs:
+		var lo := ring[0]
+		var hi := ring[0]
+		for q in ring:
+			lo = lo.min(q)
+			hi = hi.max(q)
+		var step := 2.3
+		for iz in ceili((hi.y - lo.y) / step):
+			for ix in ceili((hi.x - lo.x) / step):
+				var h1 := fposmod(sin((lo.x + ix) * 12.9898 + (lo.y + iz) * 78.233) * 43758.5453, 1.0)
+				var h2 := fposmod(h1 * 57.31, 1.0)
+				var p := lo + Vector2(ix + 0.2 + h1 * 0.6, iz + 0.2 + h2 * 0.6) * step
+				if not Geometry2D.is_point_in_polygon(p, ring) or _dist_to_ring(p, ring) < 0.45:
+					continue
+				if h2 > 0.9:
+					_varso_tree(p, y + 0.45, 3.6 + h1, 1.4)
+					continue
+				var r := 0.75 + 0.6 * h1
+				var col := VARSO_SHRUBS[int(h2 * 40.0) % VARSO_SHRUBS.size()]
+				_frustum(_circle(p, r, 5), y + 0.4, _circle(p, r * 0.55, 5), y + 0.8 + h2 * 1.1, col, col.lightened(0.1))
+	_no_roof = keep
+
+
+## One wing: its levels (each a glass body in the stone frame with its deck, coping and rail), the
+## atrium's glass roof, the penthouses, the beds and the garden tables.
+func _varso_wing(piece: PackedVector2Array, look: Dictionary, parts: Array[Dictionary], g: float) -> void:
+	kit_use(Use.OFFICE)
+	_g = g
+	piece = kit_ccw(piece)
+	var atrium := _varso_ring(look["atrium"])
+	var rest := _varso_cut([piece] as Array[PackedVector2Array], atrium, false)
+	var blocks: Array = []   # [ring, height over the ground]
+	for level: Array in look["levels"]:
+		var cutter := _varso_ring(level[1])
+		for r in _varso_cut(rest, cutter, true):
+			for body in _varso_opened(kit_ccw(r), 0.3):
+				blocks.append([_simplify(body, 1.2), VARSO_WING_GF + VARSO_WING_FH * (int(level[0]) - 1)])
+		rest = _varso_cut(rest, cutter, false)
+	for r in rest:
+		for body in _varso_opened(kit_ccw(r), 0.3):
+			blocks.append([_simplify(body, 1.2), VARSO_WING_GF + VARSO_WING_FH * (VARSO_WING_FLOORS - 1)])
+	for block: Array in blocks:
+		_varso_level(block[0], block[1], blocks, atrium, parts)
+	# The atrium: a low blue pyramid a storey under the lowest roof round it.
+	for r in _varso_cut([piece] as Array[PackedVector2Array], atrium, true):
+		var c := _centre(r)
+		var tip := PackedVector2Array()
+		for q in r:
+			tip.append(c + (q - c) * 0.03)
+		_mode = kit_glass_mode(GlassProfiles.VARSO_SHAFT)
+		_frustum(r, g + 22.0, tip, g + 26.5, VARSO_ATRIUM, VARSO_ATRIUM)
+		_mode = M_STONE
+		for q in r:
+			_beam(Vector3(q.x, g + 22.1, q.y), Vector3(c.x, g + 26.6, c.y), 0.35, VARSO_COPING, false)
+	var keep := _no_roof
+	for flat: Array in look["pents"]:
+		var ring := _varso_ring(flat)
+		var y := g + _varso_level_at(_centre(ring), blocks)
+		_prism(ring, y, y + 4.2, VARSO_WING_TOP, VARSO_WING_ROOF, M_STONE, M_STONE)
+		_no_roof = true
+		_ring_slab(ring, y + 4.0, y + 4.35, 0.12, VARSO_WHITE)
+		# Its plant along the longest side: a duct, two units.
+		var i := _edge_facing(ring, Vector2(-0.9, 0.35), 4.0)
+		if i >= 0 and _area(ring) > 150.0:
+			var w := kit_front_out(ring[i], ring[(i + 1) % ring.size()], _out(ring, ring[i], ring[(i + 1) % ring.size()]))
+			_kbox(w * 0.45, w * 0.92, -2.6, -1.2, y + 4.2, y + 5.0, VARSO_PLANT.lightened(0.15))
+			_kbox(w * 0.2, w * 0.3, -4.4, -2.2, y + 4.2, y + 5.5, VARSO_PLANT)
+		_no_roof = keep
+	for flat: Array in look["beds"]:
+		var ring := _varso_ring(flat)
+		var c := _centre(ring)
+		for block: Array in blocks:
+			if not Geometry2D.is_point_in_polygon(c, block[0]):
+				continue
+			for room in Geometry2D.offset_polygon(block[0], -1.0, Geometry2D.JOIN_MITER):
+				for r in _varso_cut([ring] as Array[PackedVector2Array], room, true):
+					_varso_bed(r, g + float(block[1]), true)
+	_no_roof = true
+	var seats: Array = look["seats"]
+	for k in range(0, seats.size(), 2):
+		var p := Vector2(seats[k], seats[k + 1])
+		var y := g + _varso_level_at(p, blocks)
+		_prism(_square(p, 0.8), y, y + 0.75, VARSO_WHITE, VARSO_WHITE, M_STONE, M_STONE)
+		for e: Vector2 in [Vector2(1.3, 0.2), Vector2(-1.3, -0.2)]:
+			_prism(_square(p + e, 0.35), y, y + 0.5, VARSO_WHITE.darkened(0.15), VARSO_WHITE.darkened(0.08), M_STONE, M_STONE)
+	_no_roof = keep
+
+
+func _varso_level_at(p: Vector2, blocks: Array) -> float:
+	for block: Array in blocks:
+		if Geometry2D.is_point_in_polygon(p, block[0]):
+			return block[1]
+	return VARSO_WING_GF + VARSO_WING_FH * (VARSO_WING_FLOORS - 1)
+
+
+## One level of a wing: dark glass (lit bays at night) behind a band at every floor and piers on
+## each face that shows, the red-brown deck, a dark coping and a black rail.
+func _varso_level(body: PackedVector2Array, h: float, blocks: Array, atrium: PackedVector2Array, parts: Array[Dictionary]) -> void:
+	var g := _g
+	var own := 0   # the level's place in the wing: its ledges sit 10 cm off its neighbours'
+	for k in blocks.size():
+		if blocks[k][0] == body:
+			own = k % 3
+	_prism(body, g - 0.4, g + h, VARSO_WING_GLASS, VARSO_DECKING, M_SKIN + float(S_DARK) / 16.0, M_STONE)
 	_collide(body)
-	# W2 the stone frame: the spandrel bands round the whole ring (mitred, so no two tops
-	# overlap), then the piers on every face that shows (not in the atrium, not inside a tower).
-	var bands: Array[Vector2] = []
-	for j in VARSO_WING_FLOORS - 1:
-		var y := g + VARSO_WING_GF + VARSO_WING_FH * j
-		bands.append(Vector2(y - 0.45, y + 0.8))
-	bands.append(Vector2(g + h - 0.45, g + h + 0.3))
-	for band in bands:
-		# The parapet stands 0.5 m proud, over the piers' heads (0.45): they need no tops.
-		_ring_slab(body, band.x, band.y, 0.5 if band == bands[-1] else 0.4, VARSO_WING_STONE)
 	for i in body.size():
 		var a := body[i]
 		var b := body[(i + 1) % body.size()]
-		if a.distance_to(b) < 2.0:
+		var length := a.distance_to(b)
+		if length < 0.3:
 			continue
 		var out := _out(body, a, b)
 		var probe := (a + b) * 0.5 + out * 0.9
-		if not atrium.is_empty() and Geometry2D.is_point_in_polygon(probe, atrium):
-			continue
 		var hidden := 0.0
-		for k in tall.size():
-			if Geometry2D.is_point_in_polygon(probe, tall[k]):
-				hidden = maxf(hidden, tall_h[k])
-		if hidden >= h:
+		if Geometry2D.is_point_in_polygon(probe, atrium):
+			continue  # the atrium's faces are plain dark glass
+		for o in parts:
+			if float(o["mh"]) < 1.0 and Geometry2D.is_point_in_polygon(probe, _pts(o["p"])):
+				hidden = maxf(hidden, float(o["h"]))
+		for block: Array in blocks:
+			if Geometry2D.is_point_in_polygon(probe, block[0]):
+				hidden = maxf(hidden, float(block[1]))
+		if hidden >= h - 0.5:
 			continue
-		var prev := body[(i + body.size() - 1) % body.size()]
-		var straight := _out(body, prev, a).dot(out) > 0.95  # the last face's end pier stands here
-		_varso_piers(a, b, out, maxf(g, g + hidden - 0.5), g + h - 0.45, straight)
-	# W3 the glass balustrade round the terrace, lit like the towers' terraces at night.
-	var keep := _no_roof
-	_no_roof = true
-	var rail := _ring_out(body, 0.2)
-	var rev := PackedVector2Array(rail)
-	rev.reverse()
-	_prism(rail, g + h + 0.3, g + h + 1.2, VARSO_RAIL, Color(0, 0, 0, 0), M_PAVILION + 0.5)
-	_prism(rev, g + h + 0.3, g + h + 1.2, VARSO_RAIL, Color(0, 0, 0, 0), M_PAVILION + 0.5)
-	_no_roof = keep
-	# W4 the set-back top storey: dark glass under a stone cornice, a pale roof, a plant box.
-	var tops: Array[PackedVector2Array] = []
-	for r in Geometry2D.offset_polygon(body, -float(look["inset"]), Geometry2D.JOIN_MITER):
-		if r.size() >= 3 and not Geometry2D.is_polygon_clockwise(r) and _area(r) >= 80.0:
-			tops.append(_simplify(r, 0.4))
-			var pent := tops[-1]
-			_prism(pent, g + h, g + h + 3.6, VARSO_WING_TOP, Color(0, 0, 0, 0), M_SKIN + float(S_DARK) / 16.0)
-			_prism(pent, g + h + 3.6, g + h + 4.1, VARSO_WING_STONE, VARSO_WING_ROOF, M_STONE, M_STONE)
-			var c := _centre(pent)
-			if Geometry2D.is_point_in_polygon(c, pent):
-				_prism(_square(c, 2.2), g + h + 4.1, g + h + 5.6, VARSO_WING_ROOF.darkened(0.25), VARSO_WING_ROOF.darkened(0.1), M_STONE, M_STONE)
-	# W5 the terrace's planters and small trees.
-	_varso_wing_planters(body, tops, atrium, g + h, float(look["inset"]))
-	# W6 the atrium's glass roof, a low pyramid just under the parapet.
-	if not atrium.is_empty():
-		var roof := PackedVector2Array()
-		for r in Geometry2D.intersect_polygons(atrium, piece):
-			if r.size() >= 3 and not Geometry2D.is_polygon_clockwise(r) and _area(r) > _area(roof):
-				roof = r
-		if roof.size() >= 3:
-			_mode = M_GLASS_ROOF
-			_pyramid(roof, g + h - 1.6, g + h + 0.6, VARSO_ATRIUM)
-			_mode = M_STONE
+		var floor0 := 1
+		while VARSO_WING_GF + VARSO_WING_FH * (floor0 - 1) < hidden:
+			floor0 += 1
+		_mode = M_STONE
+		var p := a + out * 0.4
+		var q := b + out * 0.4
+		var y := VARSO_WING_GF + VARSO_WING_FH * (floor0 - 1)
+		# Neighbouring faces' ledges cross at the corners: 3 cm apart in height, so none flickers.
+		var lift := 0.8 + 0.1 * own + (0.06 if i == body.size() - 1 else 0.03 * (i % 2))
+		while y < h - 1.0:
+			_wall(p, q, g + y - 0.45, g + y + lift, out, VARSO_WING_STONE)
+			_strip_quad(a, b, q, p, g + y + lift, VARSO_WING_STONE.lightened(0.04))
+			y += VARSO_WING_FH
+		if length > 2.0:
+			var prev := body[(i + body.size() - 1) % body.size()]
+			_varso_piers(a, b, out, g + hidden, g + h - 0.45, _out(body, prev, a).dot(out) > 0.95)
+	_prism(_ring_out(body, 0.5), g + h - 0.45, g + h + 0.35, VARSO_WING_STONE, Color(0, 0, 0, 0), M_STONE)
+	var inner := _ring_out(body, -0.35)
+	_strip(inner, _ring_out(body, 0.5), g + h + 0.35, VARSO_COPING)
+	_varso_inside(inner, g + h, g + h + 0.35, VARSO_COPING)
+	_varso_rail(body, g + h)
 
 
-## The atrium (photo 7): a rectangle against the face of the `part_h` part that looks into the
-## wing, 26 m along it (less where the face is shorter) and 21 m into the wing; a metre into
-## the tower so the cut leaves the wing a C, not a ring.
-func _varso_atrium(piece: PackedVector2Array, part_h: float, tall: Array[PackedVector2Array], tall_h: Array[float]) -> PackedVector2Array:
-	for k in tall.size():
-		if absf(tall_h[k] - part_h) > 1.0:
-			continue
-		var part := tall[k]
-		var i := _edge_facing(part, (_centre(piece) - _centre(part)).normalized(), 10.0)
-		if i < 0:
-			continue
-		var a := part[i]
-		var b := part[(i + 1) % part.size()]
-		var t := (b - a).normalized()
-		var o := _out(part, a, b)
-		var m := (a + b) * 0.5
-		var half := minf(13.0, a.distance_to(b) * 0.5 - 1.5)
-		if half < 6.0:
-			continue
-		return PackedVector2Array([m - t * half - o, m + t * half - o, m + t * half + o * 21.0, m - t * half + o * 21.0])
-	return PackedVector2Array()
+## A flat quad a-b-c-d at height y.
+func _strip_quad(a: Vector2, b: Vector2, c: Vector2, d: Vector2, y: float, col: Color) -> void:
+	var flat := Vector2(-1, -1)
+	_quad(Vector3(a.x, y, a.y), Vector3(b.x, y, b.y), Vector3(c.x, y, c.y), Vector3(d.x, y, d.y), Vector3.UP, col, flat, flat, flat, flat, -1.0)
 
 
 ## One face's piers from a to b (`out` its outward normal): square, 0.9 m wide and 0.45 m proud
@@ -669,60 +1006,6 @@ func _varso_box(p: Vector2, q: Vector2, out: Vector2, depth: float, y0: float, y
 		var len_f: float = f[4]
 		_quad(Vector3(u.x, y0, u.y), Vector3(v.x, y0, v.y), Vector3(v.x, y1, v.y), Vector3(u.x, y1, u.y), Vector3(nn.x, 0.0, nn.y), f[3],
 				Vector2(0, hy0), Vector2(len_f, hy0), Vector2(len_f, hy1), Vector2(0, hy1), hy1)
-
-
-## W5: planters in two rows round the terrace (photo 7), 2.4 m in from the parapet and 2 m
-## short of the top storey, one every 5.5 m where the top storey, the atrium and the towers
-## leave room: a granite box 4 x 1.8 m (perennials, lawn or grasses on top), a small
-## round-crowned tree in every other one, a dwarf pine in the rest.
-func _varso_wing_planters(body: PackedVector2Array, tops: Array[PackedVector2Array], atrium: PackedVector2Array, y: float, inset: float) -> void:
-	var keep := _no_roof
-	_no_roof = true
-	var lines := Geometry2D.offset_polygon(body, -2.4, Geometry2D.JOIN_MITER)
-	lines.append_array(Geometry2D.offset_polygon(body, -(inset - 2.0), Geometry2D.JOIN_MITER))
-	var room := Geometry2D.offset_polygon(body, -0.9, Geometry2D.JOIN_MITER)
-	var k := 0
-	for line: PackedVector2Array in lines:
-		if line.size() < 3 or Geometry2D.is_polygon_clockwise(line):
-			continue
-		var ring := _simplify(line, 0.4)
-		for i in ring.size():
-			var a := ring[i]
-			var b := ring[(i + 1) % ring.size()]
-			var length := a.distance_to(b)
-			if length < 5.0:
-				continue
-			var t := (b - a) / length
-			var o := Vector2(t.y, -t.x)
-			var n := floori((length - 1.0) / 5.5)
-			for j in n:
-				var c := a + t * (length - (n - 1) * 5.5) * 0.5 + t * (j * 5.5)
-				if not _varso_free(c, room, tops, atrium):
-					continue
-				var box := PackedVector2Array([c - t * 2.0 - o * 0.9, c + t * 2.0 - o * 0.9, c + t * 2.0 + o * 0.9, c - t * 2.0 + o * 0.9])
-				_prism(box, y, y + 0.6, VARSO_GRANITE, VARSO_BEDS[k % VARSO_BEDS.size()], M_STONE, M_STONE)
-				if k % 2 == 0:
-					var jit := 0.9 + 0.2 * fposmod(sin(c.x * 12.9898 + c.y * 78.233) * 43758.5453, 1.0)
-					_varso_tree(c, y + 0.6, 4.2 * jit, 1.6 * jit)
-				else:
-					_pyramid(_circle(c, 0.6, 5), y + 0.6, y + 1.8, VARSO_PINE)
-				k += 1
-	_no_roof = keep
-
-
-## True where a planter at c stands clear: on the terrace, off the top storey (with a metre
-## to walk) and off the atrium.
-func _varso_free(c: Vector2, room: Array[PackedVector2Array], tops: Array[PackedVector2Array], atrium: PackedVector2Array) -> bool:
-	var on := false
-	for r in room:
-		if not Geometry2D.is_polygon_clockwise(r) and Geometry2D.is_point_in_polygon(c, r):
-			on = true
-	if not on:
-		return false
-	for r in tops:
-		if Geometry2D.is_point_in_polygon(c, r) or _dist_to_ring(c, r) < 1.4:
-			return false
-	return atrium.is_empty() or not (Geometry2D.is_point_in_polygon(c, atrium) or _dist_to_ring(c, atrium) < 1.5)
 
 
 ## The part of a flat roof nothing taller stands on or rises through (every part that starts
@@ -824,6 +1107,37 @@ func _varso_garden(roof: PackedVector2Array, y: float, look: Dictionary) -> void
 			_pyramid(_circle(p, 0.7, 5), y + 0.55, y + 1.9, VARSO_PINE)
 			pines += 1
 	_no_roof = keep
+
+
+## The clipped hedges between Varso and the car park (orthophoto, F's photo 2): along Varso 1's and
+## 2's south fronts with gaps at the doors, and the ragged one along the lot's east edge.
+const VARSO_HEDGES := [
+	[1.0, 1.3, -1677.6, 620.2, -1668.4, 612.0, -1656.6, 604.2, -1650.6, 600.6],
+	[1.0, 1.1, -1647.8, 602.2, -1637.0, 598.6, -1626.4, 596.2],
+	[1.0, 1.2, -1791.4, 706.2, -1774.0, 697.4, -1762.0, 688.2, -1748.6, 677.0],
+	[1.0, 1.2, -1741.0, 671.4, -1729.6, 662.4],
+	[0.9, 1.2, -1714.6, 649.6, -1704.0, 641.6, -1694.0, 633.4],
+	[0.55, 0.9, -1693.4, 632.6, -1678.6, 620.8],
+	[1.2, 1.9, -1567.8, 667.2, -1571.6, 657.8, -1576.4, 646.0],
+	[0.9, 1.4, -1577.4, 643.6, -1583.4, 628.8],
+	[1.3, 2.1, -1584.0, 627.2, -1592.0, 607.4],
+]
+
+
+func _varso_hedges() -> void:
+	_mode = M_STONE
+	for h: Array in VARSO_HEDGES:
+		var hw: float = h[0]
+		for k in range(2, h.size() - 2, 2):
+			var a := Vector2(h[k], h[k + 1])
+			var b := Vector2(h[k + 2], h[k + 3])
+			var length := kit_front(a, b)
+			_g = map.terrain_height((a.x + b.x) * 0.5, (a.y + b.y) * 0.5)
+			var n := maxi(1, roundi(length / 3.5))
+			for j in n:
+				var r := fposmod(sin(a.x * 12.9898 + j * 78.233) * 43758.5453, 1.0)
+				_kbox(length * j / n, length * (j + 1) / n, -hw, hw, _g - 0.3, _g + float(h[1]) + 0.35 * r,
+						VARSO_SHRUBS[2].lightened(0.12 * r))
 
 
 ## P1 the plaza's name sign: a granite plinth along Al. Jana Pawła II by the tower's north-east
@@ -8362,7 +8676,9 @@ func _widok_cut(poly: PackedVector2Array, half: PackedVector2Array) -> PackedVec
 const SWEDECENTER_ORIGIN := Vector2(-1926.5, 770.5)
 const SWEDECENTER_AXIS := Vector2(0.945, -0.328)
 const SWEDECENTER_WALL := Color("#b7b4a8")
-const SWEDECENTER_ROOF := Color("#777d7f")
+const SWEDECENTER_ROOF := Color("#77716a")
+const SWEDECENTER_CLAD := Color("#40536a")   # the plant rooms' blue metal cladding
+const SWEDECENTER_SKYLIGHT := Color("#c9d6da")
 const SWEDECENTER_GLASS := Color("#60798a")
 const SWEDECENTER_FRAME := Color("#333b42")
 
@@ -8406,13 +8722,77 @@ func _build_swedecenter(site: Dictionary) -> void:
 	var normal := (roof[1] - roof[0]).cross(roof[2] - roof[0]).normalized()
 	_quad(roof[0], roof[1], roof[2], roof[3], normal if normal.y > 0.0 else -normal, SWEDECENTER_ROOF)
 
-	var metal := Color("#929694")
-	_lbox(57.0, 12.2, 9.5, 6.2, _g + 10.8, _g + 15.0, metal)
-	for vent: Vector3 in [Vector3(11.3, 10.6, 15.5), Vector3(10.1, 26.6, 16.2),
-			Vector3(28.7, 11.0, 13.2), Vector3(53.4, 11.7, 15.8),
-			Vector3(91.0, 27.8, 14.8), Vector3(105.1, 39.0, 15.4), Vector3(118.8, 3.7, 15.4)]:
-		_lbox(vent.x, vent.y, 1.45, 0.92, _g + vent.z - 1.5, _g + vent.z, metal)
+	_swedecenter_roof()
 	_swedecenter_facades(slab, base)
+
+
+## The roof as the aerial photos show it (refs/varso 6): a stepped row of white sawtooth
+## skylights down the middle, single ones beside it, the blue-clad plant rooms, ducts, the black
+## screens round the corner plant and the pale parapet.
+func _swedecenter_roof() -> void:
+	var at := func(u: float, v: float) -> float:
+		return _g + (lerpf(10.4, 14.6, v / 42.5) if u > 18.6 and u < 114.3 else 14.7 if u < 20.0 else 14.3)
+	for row: Array in [[24.0, 22.5, 6], [60.0, 24.5, 5], [84.5, 26.0, 6]]:
+		for k in int(row[2]):
+			_swedecenter_skylight(float(row[0]) + 4.9 * k, float(row[1]) + 0.35 * k, 4.6, 7.0, at)
+	for one: Vector2 in [Vector2(25.0, 15.5), Vector2(47.0, 16.0), Vector2(55.0, 19.5), Vector2(66.0, 17.0),
+			Vector2(92.0, 18.5), Vector2(109.0, 20.0)]:
+		_swedecenter_skylight(one.x, one.y, 4.0, 6.2, at)
+	var steel := Color("#a5a9a8")
+	for box: Array in [[72.0, 7.6, 12.5, 5.6, 3.4, SWEDECENTER_CLAD], [38.5, 36.0, 4.2, 2.0, 1.6, SWEDECENTER_CLAD],
+			[46.0, 37.6, 4.0, 2.0, 1.6, SWEDECENTER_CLAD], [9.4, 11.0, 8.4, 9.5, 2.6, SWEDECENTER_CLAD]]:
+		var y: float = at.call(box[0], box[1])
+		_lbox(box[0], box[1], box[2], box[3], y - 1.2, y + float(box[4]), box[5], M_STONE, SWEDECENTER_ROOF.lightened(0.04))
+	for box: Array in [[68.0, 6.5, 1.6, 1.2, 5.2], [74.0, 8.5, 4.2, 0.6, 4.4], [79.5, 6.0, 1.0, 2.6, 4.6], [82.0, 36.5, 6.5, 0.5, 0.9],
+			[90.5, 35.6, 1.4, 1.2, 1.6], [97.0, 36.2, 1.2, 1.0, 1.3], [7.0, 7.0, 2.4, 0.7, 4.2], [11.5, 14.0, 0.8, 3.2, 3.9],
+			[55.0, 34.0, 1.3, 0.9, 1.0], [30.0, 8.0, 1.3, 0.9, 1.0], [124.0, 26.0, 2.4, 0.8, 1.2]]:
+		var y: float = at.call(box[0], box[1])
+		_lbox(box[0], box[1], box[2], box[3], y - 0.8, y + float(box[4]), steel)
+	# Chillers behind black screens at the north-east corner.
+	for k in 3:
+		_lbox(120.5 + 3.4 * k, 6.0, 1.3, 3.0, _g + 14.3, _g + 15.9, steel.lightened(0.15))
+	for wall: Array in [[124.0, 1.6, 6.4, 0.12], [124.0, 10.6, 6.4, 0.12], [117.6, 6.1, 0.12, 4.5]]:
+		_lbox(wall[0], wall[1], wall[2], wall[3], _g + 14.3, _g + 16.6, SWEDECENTER_FRAME)
+	# The advert frames along the west edge, seen from behind, and the parapets.
+	_lbox(0.4, 14.0, 0.15, 11.0, _g + 14.7, _g + 18.0, SWEDECENTER_FRAME)
+	_lbox(0.4, 34.0, 0.15, 7.0, _g + 14.7, _g + 18.0, SWEDECENTER_FRAME)
+	for rim: Array in [[9.6, 42.15, 9.3, 14.7], [66.5, 42.15, 47.6, 14.6], [123.35, 42.15, 9.1, 14.3], [132.15, 21.2, 0.3, 14.3]]:
+		_lbox(rim[0], rim[1], rim[2], 21.2 if rim[2] < 1.0 else 0.3, _g + float(rim[3]) - 0.2, _g + float(rim[3]) + 0.5, SWEDECENTER_WALL.lightened(0.25))
+
+
+## One sawtooth skylight: a pale glass pane rising towards the west end, its white cheeks and back.
+func _swedecenter_skylight(u: float, v: float, lu: float, lv: float, at: Callable) -> void:
+	var low: float = at.call(u, v) - 0.4
+	var hi: float = at.call(u, v + lv)
+	var a := _w(u, v)
+	var b := _w(u + lu, v)
+	var c := _w(u + lu, v + lv)
+	var d := _w(u, v + lv)
+	var ya := hi + 1.7
+	var yb := hi + 0.35
+	var white := Color("#e4e6e3")
+	var n := (Vector3(b.x, yb, b.y) - Vector3(a.x, ya, a.y)).cross(Vector3(d.x, ya, d.y) - Vector3(a.x, ya, a.y)).normalized()
+	_quad(Vector3(a.x, ya, a.y), Vector3(b.x, yb, b.y), Vector3(c.x, yb, c.y), Vector3(d.x, ya, d.y), n if n.y > 0.0 else -n, SWEDECENTER_SKYLIGHT)
+	_quad(Vector3(d.x, low, d.y), Vector3(c.x, low, c.y), Vector3(c.x, yb, c.y), Vector3(d.x, ya, d.y), Vector3(_b.x, 0.0, _b.y), white)
+	_quad(Vector3(b.x, low, b.y), Vector3(a.x, low, a.y), Vector3(a.x, ya, a.y), Vector3(b.x, yb, b.y), Vector3(-_b.x, 0.0, -_b.y), white.darkened(0.2))
+	_wall(d, a, low, ya, -_a, white.darkened(0.1))
+	_wall(b, c, low, yb, _a, white.darkened(0.05))
+
+
+## The big banner on the car park's side: a pale sheet with an ochre bar and a dark car, drawn in
+## flat shapes; no real brand.
+func _swedecenter_banner(width: float) -> void:
+	_mode = M_STONE
+	var u1 := width - 1.0
+	_kbox(5.5, u1, 0.0, 0.5, _g + 3.9, _g + 14.0, Color("#d0c8c2"))
+	_kbox(u1 - 11.0, u1 - 1.5, 0.5, 0.53, _g + 10.6, _g + 12.8, Color("#c9a546"))
+	_kbox(6.0, 15.0, 0.5, 0.53, _g + 4.4, _g + 9.8, Color("#5a5049"))
+	var dark := Color("#23272d")
+	_kbox(18.0, 32.0, 0.5, 0.56, _g + 5.6, _g + 7.8, dark)
+	_kbox(21.0, 29.0, 0.5, 0.56, _g + 7.8, _g + 9.6, dark)
+	_kbox(22.0, 28.0, 0.56, 0.58, _g + 8.0, _g + 9.2, SWEDECENTER_GLASS)
+	for u: float in [20.6, 29.4]:
+		_kbox(u - 1.0, u + 1.0, 0.56, 0.6, _g + 4.8, _g + 6.6, Color("#101214"))
 
 
 ## Long paired glazed fields above the recessed avenue shops and the two end elevations.
@@ -8426,6 +8806,7 @@ func _swedecenter_facades(slab: PackedVector2Array, base: PackedVector2Array) ->
 	_swedecenter_office_bays(west, [1.4, 1, 1, -0.55, 1, 1, 1.4], 4.35, 8.45)
 	var east := kit_front_out(slab[1], slab[2], _out(slab, slab[1], slab[2]))
 	_swedecenter_office_bays(east, [1.2, 1, 1, -0.55, 1, 1, 1.2], 4.35, 8.45)
+	_swedecenter_banner(east)
 	var rear := kit_front_out(slab[0], slab[1], _out(slab, slab[0], slab[1]))
 	kit_night("office_rows")
 	for y: float in [4.35, 7.45]:
