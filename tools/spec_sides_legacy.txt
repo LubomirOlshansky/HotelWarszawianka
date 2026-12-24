@@ -9,14 +9,12 @@ alberta.md
 allegro_bliska.md
 ambasada_wloch.md
 anna.md
-archikatedra.md
 architektura.md
 archiwum_agad.md
 arkada.md
 arkadia.md
 arte_praga.md
 artes_liberales.md
-asp37.md
 astoria.md
 atelier.md
 atelier_residence.md
@@ -80,7 +78,6 @@ centralna_north.md
 centrum_gieldowe.md
 centrum_informatyczne_uw.md
 centrum_jasna.md
-centrum_praha.md
 cerkiew.md
 chrystusa_krola.md
 churches.md
@@ -122,20 +119,15 @@ dzieciatka.md
 dziekanka.md
 dzielnica19.md
 dziennikarstwa.md
-elektrownia.md
 elzbietanki.md
-eon41.md
 faustyna_klasztor.md
 feniks.md
 filharmonia.md
 filtry.md
-flisac.md
-florian.md
 foksal.md
 forest.md
 fort_legionow.md
 franciszkanki_piwna.md
-galeria_wilenska.md
 gbc.md
 generation_park_xz.md
 gfk_polonia.md
@@ -154,7 +146,6 @@ holiday_inn.md
 hortus.md
 hoserow.md
 hotel_mazowiecki.md
-hotel_warszawa.md
 ibis_budget.md
 ibis_stare_miasto.md
 ibis_styles.md
@@ -175,7 +166,6 @@ itb.md
 jablkowscy.md
 jacek.md
 jagiellonska_lyceum.md
-jagiellonska_plebania.md
 jagiellonska_praga_i.md
 jagiellonska_tenements_east.md
 jagiellonska_tenements_west.md
@@ -204,7 +194,6 @@ kaplica_lucka.md
 kapucyni.md
 kapucyni_klasztor.md
 karol.md
-karowa18a.md
 kaskada.md
 katakumby.md
 katedra_polowa.md
@@ -219,7 +208,6 @@ kazimierz_sakramentki.md
 kazimierzowski.md
 kemal.md
 kiersnowska.md
-kladka.md
 klif.md
 klinika_dermatologiczna.md
 klopotowskiego_18.md
@@ -233,7 +221,6 @@ konwiktorska_7.md
 konwiktorska_9.md
 kopernik.md
 kordegarda.md
-kosciuszkowcy.md
 koszyki.md
 kozia9.md
 krakowiacy.md
@@ -265,7 +252,6 @@ m19.md
 m2.md
 m20.md
 m21.md
-m22.md
 m23.md
 m24.md
 m25.md
@@ -275,7 +261,6 @@ m29.md
 m3.md
 m30.md
 m31.md
-m32.md
 m33.md
 m34.md
 m35.md
@@ -329,8 +314,6 @@ muzeum_zoologii.md
 narodzenia.md
 nautilus.md
 nawiedzenia_nmp.md
-nbp.md
-nbp_centrala.md
 ncs.md
 neofilologii.md
 niecala7.md
@@ -397,7 +380,6 @@ poczta_praga.md
 pod_gryfami.md
 pod_strzelcem.md
 pokorna2.md
-polin.md
 politechnika.md
 polityka_bldg.md
 polna_corner.md
@@ -410,7 +392,6 @@ pomnik_dmowskiego.md
 pomnik_korfantego.md
 pomnik_kosciuszki.md
 pomnik_paderewskiego.md
-pomnik_powstania.md
 pomnik_reagana.md
 pomnik_roweckiego.md
 pomnik_solidarnosci.md
@@ -428,7 +409,6 @@ powstancow_ramp.md
 powszechny.md
 pracownia_sztuk.md
 praga_okrzei_row.md
-prezydencki.md
 prima_court.md
 prokuratura_praga.md
 prosta28.md
@@ -436,7 +416,6 @@ prosta32.md
 prosta_office.md
 przezdziecki.md
 przystan.md
-pth_higieniczne.md
 puro_hotel.md
 pw_aerodynamiki.md
 pw_elektroniki.md
@@ -472,8 +451,6 @@ rondo1.md
 rostkowski.md
 rotunda.md
 rpo.md
-rynek.md
-sad_najwyzszy.md
 sad_okregowy.md
 sad_rejonowy_ogrodowa.md
 sala_faustyny.md
@@ -493,7 +470,6 @@ slominskiego7.md
 sluzki_dom_generalny.md
 smolna38.md
 sobieski.md
-socjologii.md
 solec_dom.md
 solec_residence.md
 sp_210.md
@@ -511,11 +487,9 @@ stolowka_pw.md
 stratos.md
 strzelnica_legia.md
 stygmatow.md
-swedecenter.md
 swietochowski.md
 sww.md
 symfonia.md
-syrenka_powisle.md
 szarytki.md
 szarytki_zaulek.md
 szkola_biznesu.md
@@ -530,11 +504,9 @@ targowa_west_83.md
 teatr.md
 teatr_polski.md
 teppera_duckerta.md
-teresy.md
 tides.md
 torwar.md
 torwar2.md
-towarowa22.md
 tower75.md
 tower_white.md
 trojca.md
@@ -543,7 +515,6 @@ tvp_powstancow.md
 tyszkiewicz_potocki.md
 uczennice_boskiego_mistrza.md
 ufficio_primo.md
-ujazdowski.md
 ujazdowskie_row1.md
 ujazdowskie_row2.md
 underpass-emilii-plater.md
@@ -555,8 +526,6 @@ urzad_telekom.md
 usc_praga.md
 uw_kampus.md
 v_tower.md
-varso.md
-varso_place.md
 villa_bogoria.md
 vitkac.md
 vizja_park.md
@@ -564,7 +533,6 @@ warsaw_towers.md
 wcc.md
 wcf.md
 wedel.md
-wiadukt_markiewicza.md
 wiecha.md
 wiecha_swieta.md
 wiejska_row.md

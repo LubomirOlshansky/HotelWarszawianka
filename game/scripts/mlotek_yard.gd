@@ -1,5 +1,5 @@
 extends "res://scripts/place.gd"
-## Młotek's front yard (landmark site `mlotek`, landmarks/srodmiescie.gd): the ground from the
+## Młotek's front yard (landmark site `mlotek`, landmarks/mlotek.gd): the ground from the
 ## tower's entrance down to the car park on Smolna (F, 2026-12-22: odd fences and walls between the
 ## trees). OSM's lines there drew as 1.2 to 2 m walls and three narrow flights with grey ground
 ## between them; the photos (Street View 2022, Mapillary) show one broad pale stair in two runs, seat
@@ -192,7 +192,8 @@ func _wall() -> void:
 	_box(WALL_U.x, WALL_U.y, WALL_V - 0.35, WALL_V, minf(g, h) - 0.4, maxf(g, h) + 0.7, WHITE)
 	var shape := CollisionShape3D.new()
 	var box := BoxShape3D.new()
-	box.size = Vector3(WALL_U.y - WALL_U.x, 1.6, 0.35)
+	# (0.95 m over the ground: a lower solid lifts a car on top of it, check_place_scripts LOW_SOLID)
+	box.size = Vector3(WALL_U.y - WALL_U.x, 1.9, 0.35)
 	shape.shape = box
 	shape.transform = Transform3D(Basis(_a, Vector3.UP, _b), _p((WALL_U.x + WALL_U.y) * 0.5, WALL_V - 0.175, maxf(g, h)))
 	var body := StaticBody3D.new()

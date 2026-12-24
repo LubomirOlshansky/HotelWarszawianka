@@ -34,9 +34,13 @@ func build() -> void:
 	var parked: Callable = ctx.get("parked", Callable())
 	if parked.is_valid():
 		parked.call(taxis, _Models.parked_taxi_mesh(), _Models.material())
-		parked.call([patrol] as Array[Transform3D], _Models.police_mesh(), _Models.material())
+		var silver := Color(_Models.POLICE_SILVER, 8.0) # Patrol shape 0, active bar mode 2.
+		parked.call([patrol] as Array[Transform3D], _Models.police_mesh(false), _Models.material(),
+				[silver] as Array[Color])
 	count = RANK_LEN + 1
 
+	if ctx.get("film_cast", false):
+		return  # a reel puts its own people here (film_cast.gd)
 	var st := SurfaceTool.new()
 	st.begin(Mesh.PRIMITIVE_TRIANGLES)
 	# Two drivers at the head car's kerb side, one smoking; two officers by the patrol car's door.

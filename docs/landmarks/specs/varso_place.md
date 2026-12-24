@@ -24,6 +24,22 @@ erratic found on the site to stand by the tower's entrance); Eurobuild CEE "Chmi
 Varso" (almost 200 m of Chmielna rebuilt: wider pavements, a raised crossing on the entrance's
 axis to Złota, marked bays, new lamps).
 
+**Rebuilt 2026-12-24** (F: the surroundings of Varso "like in real life"). `_varso_wings` now draws
+the two whole blocks, their glass towers included, which the map's own extrusions did before. Read
+from F's drone photo of the roofs (fitted to the outlines within 1.6 m), his aerials and the city
+orthophoto; Google has no sharp 3D here. What changed against the parts below:
+- the towers (`_varso_block`): glass #47605f behind near-black floor bands and posts, 71 and 80 m,
+  a decked terrace with beds, and a black plant crown to 81 and 90 m with grey grating and fans.
+  Parody signs NIKS and GROSIK on the ends over the car park, GROSIK also on the long west wall;
+- the wings are stepped, 6 to 8 storeys, as in the photos (`VARSO_WINGS` "levels"), with the real
+  penthouses (near-black walls, pale roofs), beds and garden tables where the photo has them,
+  instead of an even set-back storey and planters in rows (W3 to W5);
+- the atria are deep blue glass with dark ridge beams, below the roofs (W6);
+- the 10 m link between the blocks is glass between dark bands; clipped hedges run along the car
+  park (`VARSO_HEDGES`), a ragged one along its east edge.
+Left out: the billboard pavilion and the blue containers of a 2021 photo; nothing recent shows them.
+The car park's own surface is map data (`tools/varso_lot.py` v6).
+
 ## 1. Identity
 
 What makes it Varso Place rather than three glass boxes, seen from the street and from the
@@ -56,7 +72,31 @@ The terraces, all from the OSM parts (`centrum.json`), nothing new is tall:
   (150 m²) whole (T3);
 - open pieces under 60 m² carry nothing.
 
+3D check: /mnt/project-files/refs/varso/ortho.jpg 2026-12-24 (no 3D view: Google has no fine tiles
+by Varso; the roofs were read from F's drone photo refs/varso_area/f/0.jpg, fitted to the outlines
+within 1.6 m, and the orthophoto)
+
+| volume | map | 3D view | verdict |
+| --- | --- | --- | --- |
+| Varso 1 tower | 71 m | f/0 and f/2.jpg: dark glass in a black grid, a decked terrace | match |
+| Varso 1 plant crown | 71 to 81 m | f/2 and f/7.jpg: black screen, grey plant inside | match |
+| Varso 2 tower | 80 m with a 72 m step | f/2.jpg: a low terrace towards the car park | match |
+| Varso 2 plant crown | 80 to 90 m | f/2.jpg: black screen, the name on the south end and the long west wall | match |
+| Link | two 10 m halves | f/0.jpg: a low glass link between the blocks | match |
+| Varso 1 wing | outline only | orthophoto: 6 to 8 storeys in steps, two penthouses | fixed: stepped levels |
+| Varso 2 wing | outline only | f/0 and f/2.jpg: 6 to 8 storeys in steps, three penthouses, garden beds | fixed: stepped levels |
+| Atria | not in the map | f/0.jpg: deep blue glass in both wings | fixed: two glass roofs below the terraces |
+
 ## 3. Facade, base to top
+
+| side | faces | view | photo | hero | shows |
+| --- | --- | --- | --- | --- | --- |
+| south | the car park and the tracks | 0 | refs/varso_area/f/2.jpg | yes | cream frames with deep windows, the black-gridded towers between them, a sign on the crown |
+| west | the lane by Varso 2 | 270 | refs/varso_w/street/map_1290814728041012.jpg | no | tall dark shop glass between pale stone piers, planters on the pavement |
+| north-west | Chmielna and Miedziana | 225 | refs/varso_area/f/7.jpg | yes | the stepped cream wing, green terraces, both glass towers |
+| north | Chmielna | 180 | refs/varso_n/street/map_514285686279211.jpg | no | cream frames of the wings along Chmielna with the glass tower standing between |
+| east | the gap to Varso Tower | 90 | none (a narrow gap closed by the tower's lobby, no photo looks into it) | no | the same cream frame as on the south, by analogy |
+
 
 The wings (W1, W2): a dark glass body (`M_SKIN` S_DARK: its lobby glass under 4.5 m and lit
 bays at night) behind a cream stone frame: square piers 0.9 m wide, 0.45 m proud, every ~3.3 m
@@ -135,11 +175,25 @@ All `M_STONE` (plain, in the city's one building material) unless named.
 - Not built: the 12 *Bucida* (black olive) trees inside the lobby (behind the tower's opaque
   glass), the raised crossing to Złota.
 
+## Night and hours
+
+Night check: no night photo (none found of Varso 1 or 2 on Mapillary; Commons could not be reached), family default
+Family: office tower
+Profile: office_rows
+
+| element | where | colour | hours | kit call |
+| --- | --- | --- | --- | --- |
+| letters | NIKS and GROSIK on the plant crowns, VERSO PLACE on its plinth | warm white | all night | neon sign (`signs`) |
+| lobby | the glazed ground floors and the link | warm white | all night | M_SKIN lobby band, M_PAVILION |
+
+By day and in rain: the cream frames go gold in low sun against the black grid; the wet car park
+and Chmielna carry the ground floors' warm light.
+
 ## 7. Detail level and budget
 
 L2 for the plaza and the roofs (the tower stays L3). Triangles (`check_mesh_quality`): the tower
-with G1 2,182 (budget 1,680 → 2,500); T1-T3, the sign and the erratic 901; with the wings (L2) 6,846 (`varso_place`, budget
-7,200, 2026-11-17). No new node, material, light or draw call: everything is the city's building surface
+with G1 2,182 (budget 1,680 → 2,500); T1-T3, the sign and the erratic 901; with the wings (L2) 6,846 (2026-11-17);
+the whole blocks 9,713 (`varso_place`, budget 11,000, 2026-12-24). No new node, material, light or draw call: everything is the city's building surface
 (UV2 landmark codes) and the trees' existing MultiMesh. Shots: the sky garden from the helicopter
 (`--at=-1622,583 --yaw=225 --pitch=-40 --size=90`), the terraces (`--at=-1730,630 --size=90`),
 the corner plaza (`--at=-1590,560 --size=40`), day and dusk, both city paths.

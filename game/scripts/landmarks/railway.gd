@@ -300,7 +300,6 @@ const OCH_NEON := Color(0.2, 0.55, 1.0)
 # Street View, 2016-2026 (S7 photos under refs/ochota_b/streetview): the platform has a long flat
 # canopy on steel columns with a truss edge, a dark-blue name board "Warszawa Ochota" on two posts
 # with a yellow edge line along the platform.
-const OCH_BOARD := Color("#1f3b6e")
 const OCH_CANOPY := Color("#4b4743")
 const OCH_CANOPY_LEN := 44.0    # the canopy's length along the platform (-v) from the stairs' foot
 const OCH_CANOPY_H := 3.4       # its underside over the platform
@@ -799,7 +798,6 @@ const POW_MOUTH_PIER := Vector2(-1.2, 3.6)     # the pier between the two mouths
 const POW_MOUTH_H := 6.4                       # map_builder RAIL_MOUTH
 const POW_CLAD := Color("#a3a49f")
 const POW_SIGN := Color("#24489a")
-const POW_NEON := Color(1.0, 0.82, 0.22)   # the round pavilion's yellow tube letters
 const POW_BLUE := Color("#3380ff")         # the upper pavilion's letters over the doors
 # The round pavilion remodelled from 3D Tiles, Mapillary, Street View and F's photos (2026-12-11):
 # razor-thin silver-white knife edge, smooth dark weathered roofing dish (no radial spokes),

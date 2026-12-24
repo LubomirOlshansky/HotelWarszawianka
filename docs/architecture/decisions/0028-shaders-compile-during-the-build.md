@@ -30,6 +30,8 @@ the pipelines only have to be seen earlier, while the build is still going.
   added, on the engine's workers while the build continues. When the build is done the view's
   defaults come back (UPDATE_WHEN_VISIBLE, scale 1) and the view is shown.
 - Test runs (no title) build in one go and draw nothing early, as before.
+- The engine saves the built pipelines every 0.25 MB (project.godot `save_chunk_size_mb`, 2026-12-22;
+  Vulkan only). Its default is 3 MB or a clean exit, and a phone's app never exits cleanly.
 - `launch: first city frame N ms · P pipelines (D compiled on draw)` is printed on every launch
   through the title; a launch log over the budget fails check_phone_bench.py.
 

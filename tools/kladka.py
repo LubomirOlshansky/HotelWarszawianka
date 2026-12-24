@@ -48,7 +48,7 @@ ROOT = os.path.normpath(os.path.join(HERE, ".."))
 sys.path.insert(0, HERE)
 
 KEY = "kladka"
-VERSION = 2
+VERSION = 3
 # The living street's ends (OpenStreetMap way 527506690 projected): Powiśle (on Wybrzeże
 # Kościuszkowskie's pavement by Karowa) and Praga (by the Port Praski park).
 WEST = (-25.6, -1247.8)
@@ -60,14 +60,14 @@ STEP = 4.0               # the stamp's line has a point at least this often
 # The bays at the bends (metres along the line from WEST): [s0, s1, side (+1 the right of the line,
 # going east: south-east, upstream; -1 the north-west side), how much wider at the middle, seat rows
 # (0: a boardwalk)]. The first is over the river's current where the photos have it: 16.3 m at its
-# widest (19115), the stepped wooden seating on the south side facing the Old Town, the boardwalk
-# with the long benches on the north side. The second at the bend over the Praga bank, about 11 m
-# (the OpenStreetMap outline), seats on the north side towards the sunset.
+# widest (19115). Both bays have their wooden seating on the south-east side, facing across the deck to the
+# Old Town, and a boardwalk with long benches on the north-west side (30 panoramas along the whole deck,
+# Mapillary, June 2026). Version 2 had the Praga bay's seats on the wrong side and 40 m too short.
 BAYS = [
     [92.0, 192.0, 1, 5.0, 3],
     [92.0, 192.0, -1, 4.4, 0],
-    [296.0, 362.0, -1, 3.0, 2],
-    [296.0, 362.0, 1, 1.4, 0],
+    [266.0, 374.0, 1, 5.0, 3],
+    [266.0, 374.0, -1, 3.6, 0],
 ]
 TAPER = 26.0             # a bay widens and narrows over this many metres at each end
 BAY_STEP = 2.0           # the bay pieces step up the taper this often (m)

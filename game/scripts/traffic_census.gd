@@ -439,7 +439,7 @@ func _sample() -> void:
 		if d.move_state >= Manners.Move.SIGNAL_AND_CHECK and (d.move_reservation < 0 or d.move_reservation >= moves.owner_count \
 				or moves.owners[d.move_reservation] != d):
 			_stale_reservations += 1
-		if _traffic._race_traffic_owner == null and _brake_visible(d):
+		if _traffic.town_manners and _traffic._race_traffic_owner == null and _brake_visible(d):
 			_brake_samples += 1
 			if not d.in_conn and graph.e_lanes[d.edge] > 1 and Manners.LaneMoves.overtake_driver(_traffic, d):
 				_eligible_multilane_samples += 1

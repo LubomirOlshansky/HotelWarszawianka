@@ -110,6 +110,8 @@ font before any screen moves onto them. Each screen's own PR then swaps its lite
 | `RAIL` / `CUT` | 2 pt / 9 pt | the ticket: a pink to cyan rail on top and one clipped corner, only on mission, call, offer and reward cards |
 | `NAV_TIP` | `#ffbf47` | the turn tip at a street entrance |
 | `NAV_CAR` | `#ff4f6d` | the car's arrow on the minimap |
+| `PAPER` / `PAPER_LINE` / `PAPER_INK` / `PAPER_SUB` | see `ui_kit.gd` | COLLECTION's notebook page: the paper, its ruled lines, ink and faded ink (22 Dec); no other menu is on paper |
+| `STAMPS` | five inks | the rubber stamps on that page, one ink a chapter |
 
 The route's `NAV_AMBER` `#ffb83e`, `NAV_OUTLINE` `#211b29` and `NAV_WHITE` come with the
 navigation PR (#1566), which owns them.
@@ -160,7 +162,7 @@ titles and the big speed number, never for numbers inside text (its 5 reads as S
 `tools/check_ui_kit.py` checks the tokens, the font files, licence, import, letters and export
 filter.
 
-The ticket is drawn by `UiKit.draw_ticket(ci, size, pt, rail, fill)` from the card's own draw
+The ticket is drawn by `UiKit.draw_ticket_v3(ci, size, pt, rail, fill)` from the card's own draw
 callback. The title screen (title.gd `_draw_card`) is the first user: the reel logo, a tip card
 with the topic's picture (tips.json `kind`, `icon`), and one bar that fills while the city loads
 and turns into the gold button.

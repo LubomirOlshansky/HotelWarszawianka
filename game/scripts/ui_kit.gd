@@ -47,6 +47,14 @@ const SCRIM := Color(0.02, 0.01, 0.05, 0.55)
 ## A faint fill (an empty slot, a bar's track).
 const DIM := Color(1, 1, 1, 0.07)
 
+## A page of the city notebook (KOLEKCJA, F's go 2026-12-22): paper, its ruled lines, the ink on it, and
+## the rubber stamps' inks (one a chapter, in turn). Only on that page.
+const PAPER := Color("#f3ead2")
+const PAPER_LINE := Color("#2f4a7a", 0.16)
+const PAPER_INK := Color("#2a2433")
+const PAPER_SUB := Color("#6a6070")
+const STAMPS := [Color("#b3263e"), Color("#1f4e9c"), Color("#2d7a46"), Color("#7a3fa0"), Color("#b0561a")]
+
 ## Text.
 const INK := Color("#fbf7ee")
 const SUB := Color("#c9c2d8")
@@ -171,18 +179,20 @@ static func font_for(weight := 500, wordmark := false) -> Font:
 static func warm_fonts(parent: Node, weights: Array, wordmark := "") -> void:
 	if not wordmark.is_empty():
 		_warm_font(parent, font_for(700, true), wordmark)
-	for w: int in weights:
-		_warm_font(parent, font_for(w), "Aa0" + String.chr(0x0105) + String.chr(0x0119))
+	for i in weights.size():
+		_warm_font(parent, font_for(weights[i]), "Aa0" + String.chr(0x0105) + String.chr(0x0119), i)
 
 
-static func _warm_font(parent: Node, font: Font, sample: String) -> void:
+static func _warm_font(parent: Node, font: Font, sample: String, place := 0) -> void:
 	var l := Label.new()
 	l.text = sample
 	l.add_theme_font_override("font", font)
 	l.add_theme_font_size_override("font_size", 14)
-	l.modulate = Color(1, 1, 1, 0.02)
+	# The renderer skips anything fainter than 0.007; ten of these on one spot could be read, so they stand
+	# in a row.
+	l.modulate = Color(1, 1, 1, 0.008)
 	l.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	l.position = Vector2(-2.0, -2.0)
+	l.position = Vector2(-2.0 + 52.0 * place, -2.0)
 	parent.add_child(l)
 
 
@@ -200,22 +210,6 @@ static func title_font() -> Font:
 	if f.fallbacks.is_empty() and ThemeDB.fallback_font != null and ThemeDB.fallback_font != f:
 		f.fallbacks = [ThemeDB.fallback_font]
 	return f
-
-
-## The ticket card (v2's signature) drawn on `ci` over `size` pixels: CARD with one clipped corner
-## (CUT), a thin EDGE, and the RAIL from NEON_PINK to NEON_CYAN along the top when `rail` (story,
-## offer, call and reward cards only). Call it from the card's own draw callback.
-static func draw_ticket(ci: CanvasItem, size: Vector2, pt: float, rail := true, fill := CARD) -> void:
-	var cut := CUT * pt
-	var poly := PackedVector2Array([Vector2(cut, 0), Vector2(size.x, 0), size, Vector2(0, size.y), Vector2(0, cut)])
-	ci.draw_colored_polygon(poly, fill)
-	poly.append(poly[0])
-	ci.draw_polyline(poly, EDGE, maxf(pt * 0.75, 1.0), true)
-	if rail:
-		var r := RAIL * pt
-		ci.draw_polygon(PackedVector2Array([Vector2(cut, 0), Vector2(size.x - 14.0 * pt, 0),
-				Vector2(size.x - 14.0 * pt, r), Vector2(cut, r)]),
-				PackedColorArray([NEON_PINK, NEON_CYAN, NEON_CYAN, NEON_PINK]))
 
 
 ## Screens v3: small capitals with air between the letters (kickers, the radio's name, button
@@ -287,7 +281,7 @@ const HUB_WIDTHS := [68, 100, 118]
 const CLOCK_WIDTH := 112.0
 const CLOCK_ART := Rect2(12, 13, 18, 18)
 const CLOCK_WORDS := Rect2(34, 0, 66, 44)
-const GAME_WIDTHS := {"tabs": [72, 94, 82, 86, 98, 58], "pads": [98, 90],
+const GAME_WIDTHS := {"tabs": [100, 72, 152, 86, 98, 58], "pads": [98, 90],
 		"lane_assist": [60, 56], "season": [94, 90], "weather": [104, 60, 68]}
 const GAME_ROW_LABEL := {"pads": 174.0, "lane_assist": 144.0, "season": 144.0, "weather": 144.0}
 const GAME_TITLE := 126.0
@@ -313,11 +307,13 @@ const GAME_STEP_LABEL := 18.0
 const MARKS := {
 	"pause": '<rect x="5.5" y="4" width="4" height="16" rx="1"/><rect x="14.5" y="4" width="4" height="16" rx="1"/>',
 	"phone": '<rect x="5.5" y="2.5" width="13" height="19" rx="3" fill="none" stroke="white" stroke-width="2"/><rect x="10" y="17" width="4" height="1.8" rx=".9"/>',
+	"radio": '<path d="M8.5 5.2v9.6a3.3 3.3 0 1 0 2 3V9.1l7.5-1.7v5.4a3.3 3.3 0 1 0 2 3V2.6Z"/>',
 	"skip": '<path d="M4 6v12l7-6v6l7-6-7-6v6zM18.5 6h2v12h-2z"/>',
 	"moon": '<path d="M14 3A9 9 0 1 0 21 15A8 8 0 0 1 14 3Z"/>',
 	"sun": '<circle cx="12" cy="12" r="4.5"/>',
 	"snow": '<path d="M12 3v18M4.2 7.5l15.6 9M19.8 7.5l-15.6 9M9.5 4.5 12 6.5l2.5-2M9.5 19.5l2.5-2 2.5 2"/>',
 	"star": '<path d="m12 1 3.2 7.1 7.8.9-5.8 5.4 1.6 7.6-6.8-4-6.8 4 1.6-7.6L1 9l7.8-.9Z"/>',
+	"pin": '<path d="M8 2h8v2l-1.5 1v6l3.5 3v2h-5.2v6h-1.6v-6H6v-2l3.5-3V5L8 4Z"/>',
 	"back": '<path d="M15.5 5l-7 7 7 7" stroke-linejoin="round"/>',
 	"close": '<path d="M5.5 5.5l13 13M18.5 5.5l-13 13"/>',
 	"plus": '<path d="M5 12h14M12 5v14"/>',

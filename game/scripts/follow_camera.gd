@@ -21,7 +21,8 @@ extends RefCounted
 ##   car does).
 ## - Dead zone: the centre follows a window DEAD_ZONE of the view wide (on screen), so wiggles
 ##   inside it don't move the view (FOCUS_RATE then smooths it, as in loop 2a).
-## - Speed zoom: the view widens by SPEED_ZOOM at top speed, out at ZOOM_OUT_RATE and back in
+## - Speed zoom: the rising chase widens by the sight rule (the fixed view keeps its size, `widens`;
+##   the boats and the benches widen by SPEED_ZOOM at top speed), out at ZOOM_OUT_RATE and back in
 ##   more slowly (ZOOM_IN_RATE), so braking doesn't snap the view in; the zoom's own changes (−,
 ##   +, a pinch) follow at ZOOM_OUT_RATE both ways. The shadow's sphere doesn't change with the
 ##   speed zoom (main.gd _camera_far).
@@ -37,10 +38,15 @@ const DEFAULT_SIZE := 80.0
 ## 40 m (F, 2026-11-07: "+ a little bit closer"): the car ~115 px long on 1170 lines.
 ## Build 20 (F 2026-12-08, B20-13: players zoom all the way in at once, it steers easier; the widest
 ## steps made little sense): a new player starts at START_VIEW with one closer step and three wider;
-## the old 100 and 125 m steps are gone (a save there loads as 80). The speed zoom still widens the
-## view at speed by the sight rule (`sight_cap`), so a close start doesn't hide the road ahead.
-const VIEWS: Array[float] = [35.0, 40.0, 50.0, 65.0, 80.0]
+## the old 100 and 125 m steps are gone (a save there loads as 80).
+## F 2026-12-23 (a tester: "the car is so small"): two closer steps, 28 and 20 m, the car twice as big at
+## the closest as at the start.
+const VIEWS: Array[float] = [20.0, 28.0, 35.0, 40.0, 50.0, 65.0, 80.0]
 const START_VIEW := 40.0
+## What takes a share of the player's zoom (the coffee run's bike, a quest's close shot) or must show
+## more than the car (the boat race's rings) counts from this at the closest: the steps under it are
+## for driving.
+const SHARED_LEAST := 35.0
 ## The helicopter's own zoom (build 20 plan, F's B20-13 with Astra's warning): it was the car's zoom
 ## × 1.79, so a 40 m start would have flown a 71 m view and shown even less city from the air. Now
 ## it starts at HELI_START (65 m × 1.79: what a new player flew before build 20) and the zoom
@@ -104,6 +110,16 @@ const PEEK_MAX := 12.0
 const PEEK_SPEED := 3.0
 ## How fast the peek point follows the travel, 1/s (a skid's wobble doesn't swing the window).
 const PEEK_EASE := 3.0
+## The window's size: this share of the view's height, within MIN..MAX m (main.gd `_update_ghost`), and its
+## shape (ghost.gdshaderinc: how far it is lifted and stretched up, and the middle of its rim).
+const WINDOW_SHARE := 0.22
+const WINDOW_MIN := 14.0
+const WINDOW_MAX := 50.0
+## ... and at most this share of a close view, so it stays a window (the same from the 35 m step up).
+const WINDOW_MOST := 0.4
+const WINDOW_LIFT := 0.2
+const WINDOW_UP := 1.35
+const WINDOW_RIM := 0.79
 ## Tree crowns (F 2026-12-19, a build 20 tester: "driving through the Powiśle park the big crowns hide
 ## the car; make them see-through like the buildings"). The same walk asks the map's crown grid
 ## (map_builder.gd `crown_covers`) for the vehicle's three points, from CROWN_NEAR m along the ray (a
@@ -114,8 +130,12 @@ const CROWN_NEAR := 1.5
 const CROWN_CEIL := 88.0
 ## A pinch takes a step each time the fingers' span changes by this ratio.
 const PINCH_STEP := 1.2
-## The view widens by this share at top speed.
+## The view widens by this share at top speed, only where `widens` is on.
 const SPEED_ZOOM := 0.25
+## Whether the fixed view widens with speed. Off since F 2026-12-23 ("turn the camera's pulling away off
+## by default"): the car keeps its size on screen, and only Wznosząca pulls back. main.gd turns it on for
+## the boats (their race is framed with it) and the benches (their numbers stay comparable).
+var widens := false
 ## The top-down camera (F 2026-11-17, main.gd `top_down`): the view widens by this share at top
 ## speed instead, the classic overhead feel of the city pulling away as the car speeds up. Straight
 ## down the view shows `size` m of ground front to back (the 30° view shows twice that), so even
@@ -135,6 +155,13 @@ const VIEW_AERIAL := 2
 ## the car (the north-up top kept losing where the car points: 0 of 7 players who tried it kept it).
 const VIEW_RISING := 3
 const VIEW_TOP_FOLLOW := 4
+## DEV → "Widok z ulicy (test)" (F 2026-12-22): the low chase behind the car and the driver's own view,
+## perspective lenses that eye_view.gd puts on after this camera's step (which goes on as VIEW_NORMAL).
+const VIEW_CHASE := 5
+const VIEW_CABIN := 6
+## The same row's third choice (F 2026-12-23, after the game #DRIVE): high behind the car, looking down
+## the road, the car large in the lower middle.
+const VIEW_HIGH := 7
 ## RISE_LOW 30 (F 2026-12-10: "standing we had 30, why 35?"): the classic angle at a crawl; was 35.
 const RISE_LOW := 30.0
 const RISE_HIGH := 50.0
@@ -175,6 +202,10 @@ const AERIAL_VIEW := 260.0
 ## Turn caps in degrees per second. The flight camera can catch up to an 80°/s heading turn.
 const MAX_TURN := 64.0
 const HELI_MAX_TURN := 100.0
+## A race seen from behind the car (`look_to`): the camera knows the way and turns quicker, or it is still
+## looking down the last street when the car is out of a hairpin.
+const RACE_MAX_TURN := 120.0
+const RACE_GAIN := 4.0
 ## Classic: the turn rate per degree of error (1/s), at FULL_SPEED and over (loop 2a's 2.2).
 const TURN_GAIN := 2.2
 ## Point: the turn rate per degree of error (1/s).
@@ -241,6 +272,11 @@ func sighted() -> bool:
 	return mode == VIEW_RISING or mode == VIEW_TOP_FOLLOW
 
 
+## Whether the view is one of eye_view.gd's street-level ones.
+func eyed() -> bool:
+	return mode == VIEW_CHASE or mode == VIEW_CABIN or mode == VIEW_HIGH
+
+
 ## The camera's pitch this frame (main.gd's sign: minus degrees over the ground): the rising
 ## chase's angle, DEV's top that follows, or `classic` (the player's Obraz/DEV angle).
 func pitch_now(classic: float) -> float:
@@ -249,6 +285,18 @@ func pitch_now(classic: float) -> float:
 	if mode == VIEW_TOP_FOLLOW:
 		return -TOP_FOLLOW_PITCH
 	return classic
+
+
+## The size (m) this frame's car view counts from: the player's zoom `size`, at least SHARED_LEAST when it is
+## `shared` with the bike, a boat or a close shot; `wide` says whether the fixed view widens with speed.
+func start_from(size: float, shared: bool, wide: bool) -> float:
+	widens = wide
+	return maxf(size, SHARED_LEAST) if shared else size
+
+
+## The see-through window's radius (m) for a view `size` m tall.
+static func window(size: float) -> float:
+	return clampf(size * WINDOW_SHARE, minf(WINDOW_MIN, size * WINDOW_MOST), WINDOW_MAX)
 
 
 ## The rising chase's angle for a felt speed (km/h): RISE_LOW to RISE_HIGH, eased.
@@ -264,8 +312,8 @@ static func sight_size(kmh: float, pitch: float) -> float:
 
 
 ## The speed zoom (metres more than `view`, the player's zoom) for a car going `speed` m/s with a
-## top speed of `top`; steps the rising chase's angle too. Classic and the top-down view keep the
-## old share of the top speed (SPEED_ZOOM, TOP_DOWN_ZOOM).
+## top speed of `top`; steps the rising chase's angle too. The top-down view widens by its share of the
+## top speed (TOP_DOWN_ZOOM), the fixed view only where `widens` is on (SPEED_ZOOM).
 func speed_zoom(view: float, speed: float, top: float, top_down: bool, dt: float) -> float:
 	var kmh := absf(speed) * 3.6
 	felt = lerpf(felt, kmh, 1.0 - exp(-dt / (SPEED_TAU_UP if kmh > felt else SPEED_TAU_DOWN)))
@@ -274,7 +322,12 @@ func speed_zoom(view: float, speed: float, top: float, top_down: bool, dt: float
 	if sighted() and not top_down:
 		var pitch := rise if mode == VIEW_RISING else TOP_FOLLOW_PITCH
 		return clampf(sight_size(kmh, pitch) - view, 0.0, sight_cap(view, kmh))
-	return view * (TOP_DOWN_ZOOM if top_down else SPEED_ZOOM) * clampf(speed / top, 0.0, 1.0)
+	return view * (TOP_DOWN_ZOOM if top_down else _share()) * clampf(speed / top, 0.0, 1.0)
+
+
+## The fixed view's share of the speed zoom now.
+func _share() -> float:
+	return SPEED_ZOOM if widens else 0.0
 
 
 ## The most the sight rule's speed zoom adds to a `view` m tall at `kmh` (SIGHT_CAP of it, growing to
@@ -295,7 +348,7 @@ func fly_step(dt: float) -> void:
 func widest(view: float, top_down: bool) -> float:
 	if top_down:
 		return view * (1.0 + TOP_DOWN_ZOOM)
-	return view + (sight_cap(view, FAST_TO) if sighted() else SPEED_ZOOM * view)
+	return view + (sight_cap(view, FAST_TO) if sighted() else _share() * view)
 
 
 ## Godot fits the whole orthographic box to the directional shadow map.
@@ -333,6 +386,8 @@ func shadow_depth(height: float, widest_height: float, aspect: float, pitch: flo
 func follow_yaw(yaw: float, heading: float, speed: float, waits: bool, held: bool, since_release: float,
 		full: float, dt: float, gain := TURN_GAIN) -> float:
 	var share := 1.0 if full <= 0.0 else clampf(speed / full, 0.0, 1.0)
+	if look_to != INF and eyed():
+		return turn_towards(yaw, look_to, RACE_GAIN, 1.0, dt, 0.0, RACE_MAX_TURN)
 	if waits:
 		if held or since_release < HOLD_DELAY:
 			turn = 0.0
@@ -340,6 +395,11 @@ func follow_yaw(yaw: float, heading: float, speed: float, waits: bool, held: boo
 		var ease := smoothstep(HOLD_DELAY, HOLD_DELAY + RETURN_EASE, since_release)
 		return turn_towards(yaw, heading, RETURN_GAIN, ease * share, dt)
 	return turn_towards(yaw, heading, gain, share, dt)
+
+
+## Where a race's camera behind the car looks (degrees, as a heading), set by the race each frame; INF:
+## the follow camera's own rule.
+var look_to := INF
 
 
 ## Follow the helicopter even at a hover. Its yaw rate (degrees/s) keeps the camera with a long turn.
@@ -480,6 +540,17 @@ static func camera_row(view: int, pitch: float) -> int:
 
 ## The view's next height: `size` towards `base` (the zoom: at ZOOM_OUT_RATE both ways) plus
 ## `extra` (the speed zoom, in metres: out at ZOOM_OUT_RATE, in at ZOOM_IN_RATE).
+## The player asked for the car's zoom `steps` away from `size` (`_zoom_view`): the size it is now. A press
+## that found no closer step left is said too, for play_stats.gd (F 2026-12-23: do players want closer still?).
+signal zoomed(from: float, to: float, steps: int)
+
+
+func ask_zoom(size: float, steps: int) -> float:
+	var to := view_step(size, steps)
+	zoomed.emit(size, to, steps)
+	return to
+
+
 ## The follow-camera loop: the zoom step `steps` away from `size` (+1 wider, -1 closer), from the
 ## VIEWS step nearest to `size`; it stays at either end.
 static func view_step(size: float, steps: int) -> float:
@@ -582,6 +653,35 @@ static func crowned(roofs: Object, points: Array[Vector3], back: Vector3) -> boo
 			t += GATE_STEP
 			q = p + back * t
 	return false
+
+
+## Whether the driver sees the ground point `at` now: nothing hides it, or it is a roof that does and the
+## see-through window round the vehicle (`pos`, with the forward peek) reaches it. The window here is
+## ghost.gdshaderinc's `ghost_region` with a plain rim; `scale` is the setting's (settings.gd ghost_scale).
+## A tree crown's own hole is a car wide, so a crown over the point hides it. The frame's edge is the
+## caller's test; `basis` and `size` are the camera's. A pavement scene waits for it (pavement_scenes.gd): on a side street most of the way ahead
+## is behind the roofs.
+func shows(roofs: Object, basis: Basis, size: float, pos: Vector3, at: Vector3, scale: float) -> bool:
+	var points: Array[Vector3] = [at + Vector3.UP]
+	if crowned(roofs, points, basis.z):
+		return false
+	return not covered(roofs, points, basis.z) or in_window(basis, size, pos, pos + peek_off, points[0], scale)
+
+
+## Whether `at` lies in the see-through window's ellipse, swept from the vehicle to the peek's point.
+static func in_window(basis: Basis, size: float, pos: Vector3, peek: Vector3, at: Vector3, scale: float) -> bool:
+	var r := clampf(size * WINDOW_SHARE, WINDOW_MIN, WINDOW_MAX) * scale
+	if r <= 0.0:
+		return false
+	var a := _on_screen(basis, at - pos - Vector3.UP)
+	var seg := _on_screen(basis, peek - pos)
+	var u := clampf(a.dot(seg) / maxf(seg.length_squared(), 0.01), 0.0, 1.0)
+	var d := (a - seg * u) / r - Vector2(0.0, WINDOW_LIFT)
+	return Vector2(d.x * 0.78, d.y / WINDOW_UP if d.y > 0.0 else d.y).length() < WINDOW_RIM
+
+
+static func _on_screen(basis: Basis, v: Vector3) -> Vector2:
+	return Vector2(v.dot(basis.x), v.dot(basis.y))
 
 
 ## The see-through gate's next opening (0 shut .. 1 open) and the time since the vehicle was last

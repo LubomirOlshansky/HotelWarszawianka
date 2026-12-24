@@ -21,11 +21,11 @@ extends SceneTree
 ## Prints a line per site, then `check_mesh_quality: OK` (exit 0) or the problems (exit 1).
 ##   godot --headless --path game --script res://tools/check_mesh_quality.gd [-- --site=KEY]
 ## `--part=I/N` judges every N-th site (sorted by key, I from 1) so CI can run the sites in N jobs
-## (verify steps meshq1..meshq3); the one-off checks (kit sampler, era sites, signs, SUNKEN) go to
-## part 1 (signs, SUNKEN, kit) and part N (era sites); with no `--part` the run does all of it.
+## (verify steps meshq1..meshq3); the one-off checks (kit sampler, era sites, SUNKEN) go to
+## part 1 (SUNKEN, kit) and part N (era sites), each part judges its own sites' signs; with no `--part` the run does all of it.
 ## `--times` prints the seconds each site took (the slowest ten at the end) to find a slow one.
 ## `--era=YEAR` (with `--site=`) builds the reel's era sites (1930, 2030) for their check.
-## `--site=KEY` judges that one site alone (budget, defects; no sampler, signs or SUNKEN checks): the
+## `--site=KEY` judges that one site alone (budget, defects, signs; no sampler or SUNKEN checks): the
 ## builder's inner loop takes seconds instead of the whole run's minutes (Ufficio Primo pilot,
 ## 2026-11-26: 6.5 min in the cloud). The whole run stays the gate (verify step and CI).
 
@@ -35,6 +35,23 @@ const MapBuilderRef := preload("res://scripts/map_builder.gd")
 const Landmarks := preload("res://scripts/landmarks.gd")
 const MeshProbe := preload("res://tools/mesh_probe.gd")
 const Fakes := preload("res://tools/fakes.gd")
+const Kit := preload("res://scripts/facade_kit.gd")
+const Profiles := Kit.GlassProfiles
+const MAPPED_ROOF_SITES := ["grzybowska63", "platinum_a", "platinum_b", "jm", "m32", "pepeo_tower"]
+const MAPPED_ROOF_TOLERANCE := 2.0
+# The height survey gives these LoD2 roof peaks for the retained meshes.
+const LOD2_ROOF_HEIGHTS := {"m32": 31.0, "pepeo_tower": 82.0}
+const CURTAIN_PROFILES := {
+	"grzybowska63": [Profiles.HILTON],
+	"platinum_a": [Profiles.PLATINUM_A_RECESS],
+	"platinum_b": [Profiles.PLATINUM_B_RECESS],
+	"jm": [Profiles.JM_OFFICES, Profiles.JM_HOTEL],
+	"spire": [Profiles.SPIRE_SHAFT], "unit": [Profiles.UNIT], "skyliner": [Profiles.SKYLINER],
+	"q22": [Profiles.Q22], "cosmopolitan": [Profiles.COSMOPOLITAN_SHAFT], "plater49": [Profiles.PLATER49],
+	"varso": [Profiles.VARSO_SHAFT], "varso_place": [Profiles.VARSO_SHAFT, Profiles.VARSO_I_OFFICES, Profiles.VARSO_II_OFFICES],
+	"lim": [Profiles.LIM_OFFICES], "spektrum": [Profiles.SPEKTRUM_FIN],
+	"forest": [Profiles.FOREST_WINGS], "cedet": [Profiles.CEDET_UPPER],
+}
 const Neon := preload("res://scripts/neon_signs.gd")
 ## Triangles a site may hold: measured on 2026-10-31 plus about 20 % (raise on purpose only).
 const BUDGET := {
@@ -49,14 +66,14 @@ const BUDGET := {
 	"m6": 2650, "m8": 2800, "m9": 1980, "m10": 2930,  # Row 231 spec budgets.
 	"m11": 1900, "m12": 1300, "m13": 1900, "m14": 1600, "m15": 1600,  # Row 232 pre-build budgets
 	"m16": 1800, "m17": 1450, "m18": 750, "m19": 1650, "m20": 1950,  # Row 233 spec budgets.
-	"m21": 750, "m22": 2550, "m23": 2400, "m24": 3000, "m25": 1700,  # Row 234 spec budgets
+	"m21": 750, "m22": 2800, "m23": 2400, "m24": 3000, "m25": 1700,  # Row 234 spec budgets
 	"m26": 1275, "m28": 1150, "m29": 900, "m30": 1375,  # Row 235 spec budgets
 	"m31": 2500, "m32": 2250, "m33": 3000, "m34": 2200, "m35": 1500,  # Row 236 spec budgets.
 	"m36": 550, "m37": 1750, "m38": 800, "m39": 2950, "m40": 2550,  # Row 237 spec budgets.
-	"swedecenter": 1800, "collegium_anatomicum": 3000, "park_avenue": 2200,  # Row 206
+	"swedecenter": 2300, "collegium_anatomicum": 3000, "park_avenue": 2200,  # Row 206
 	"astoria": 3000, "centrum_jasna": 2000, "hotel_mazowiecki": 1325,  # Row 207
 	"motel_one": 2500, "holiday_inn": 2450, "wise_point": 2200, "life_building": 2300,  # Row 208
-	"wk_blocks_a": 4100, "wk_blocks_b": 4300, "wk_back_a": 1160, "wk_back_b": 3480, "wk_back_c": 880, "wk_back_d": 780, "wk_back_e": 1470,  # Wybrzeże blocks: blocks_a re-measured 3416 with the roof plant (2026-12-11), +20 %
+	"wk_blocks_a": 15200, "wk_blocks_b": 15300, "bulwar_plac": 8500, "wk_back_a": 1160, "wk_back_b": 3480, "wk_back_c": 880, "wk_back_d": 780, "wk_back_e": 1470,  # Wybrzeże blocks: blocks_a re-measured 3416 with the roof plant (2026-12-11), +20 %
 	"lilpopow_warecka": 2075, "rezydencja_warecka": 1800, "arkada": 1480,  # Row 209 spec budgets
 	"biurowiec_sklepienie": 1450, "prokuratura_praga": 1250, "kamienica_rozyckiego": 1250,
 	"helvetia": 2650, "zus_senatorska": 2650, "mbpr": 3000,  # Row 210, Phase 1 spec budgets.
@@ -103,6 +120,7 @@ const BUDGET := {
 	"jagiellonska_tenements_west": 3750,
 	"jagiellonska_tenements_east": 3800,
 	"jagiellonska_plebania": 1800,
+	"cyryla_metodego_4": 2000,
 	"jagiellonska_praga_i": 4150,
 	"bialostocka_west": 3250,
 	"bialostocka_school": 2100,
@@ -130,6 +148,11 @@ const BUDGET := {
 	"okolnik_9a": 1500,  # 2026-12-22 (docs/landmarks/specs/okolnik_9a.md)
 	"szczygla_8": 1800,  # 2026-12-22 (docs/landmarks/specs/szczygla_8.md)
 	"kopernika_6": 2600,  # 2026-12-22 (docs/landmarks/specs/kopernika_6.md)
+	"mokotowska_12": 6000,  # 2026-12-23 (docs/landmarks/specs/mokotowska_12.md)
+	"mokotowska_14": 8000,  # 2026-12-23 (docs/landmarks/specs/mokotowska_14.md)
+	"mokotowska_19": 9800,  # 2026-12-23 (docs/landmarks/specs/mokotowska_19.md)
+	"mokotowska_21": 3500,  # 2026-12-23 (docs/landmarks/specs/mokotowska_21.md)
+	"mokotowska_23": 2500,  # 2026-12-23 (docs/landmarks/specs/mokotowska_23.md)
 	"kopernika_8": 4600,  # 2026-12-22 (docs/landmarks/specs/kopernika_8.md)
 	"smolna23": 4250,
 	"smolna38": 2700,
@@ -144,7 +167,7 @@ const BUDGET := {
 	"adwentysci": 500,  # 2026-11-15: the Adventist church on Foksal 8 (gate, balconies, band; the mass is LoD2's)
 	"elzbietanki": 400,  # 2026-11-15: the Elizabethan sisters behind Piekarska (the rounded end; the mass is LoD2's)
 	"szarytki": 300,  # 2026-11-15: the Sisters of Charity's turret (the mass is LoD2's)
-	"gigantami": 4400,
+	"gigantami": 8200,  # 2026-12-23: rebuilt from Street View for the night reel: two different giants, the blocks, three balconies, the pavement (docs/landmarks/specs/gigantami.md)
 	"filtry": 7600,  # phase-one precinct massing, including all eight lawn caps and their vent rows
 	"level26_club": 6900,  # 2026-11-22: rebuilt from F's photos: the terrace round the drum, railing, lanterns, deck chairs, birches, DJ truss, bar (measured 5753)
 	"church_alberta": 950,  # 2026-11-14: the whole classicist frontage on Plac Teatralny, portico and two wings, from photos (measured 818)
@@ -193,7 +216,7 @@ const BUDGET := {
 	"church_piotr_pawel": 1650,  # 2026-11-26: 3D Tiles rework: pitched transept and wings, drum balustrade, fuller dome (was 1300)
 	"church_reformowany": 1150,  # 2026-11-14: the whole neo-Gothic church and its spire from photos (measured 1020)
 	"church_sw_marcin": 2400,  # 2026-11-14: the whole St Martin church and its tower from photos (measured 2043)
-	"church_trojca_praga": 520,  # 2026-11-14: Holy Trinity on Solec, temple front and crossing turret from photos (measured 469)
+	"church_trojca_praga": 1600,  # 2026-12-22: 520 to 1600, the parish house (Solec 61) joins the church: 469 church less ~35 stand-ins, ~1,050 house, a tenth margin (docs/landmarks/specs/solec.md)
 	"church_zielonoswiatkowy": 1000,  # 2026-11-14: the whole modernist Pentecostal hall from photos (measured 919)
 	"church_zwycieska": 950,
 	"jezuici": 3800,  # 2026-11-13: the whole Jesuit church replaces LoD2 (nave, roofs, front, aisle, tower, turret)
@@ -205,7 +228,15 @@ const BUDGET := {
 	"cube_house": 390,
 	"hortus": 590,
 	"moderna": 90,
-	"pomnik_powstania": 1820,
+	"pomnik_powstania": 4600,  # 2026-12-23 rebuilt from the 3D view: terrace, slabs, ten fighters, wreaths, the planted bed
+	"dluga_19": 3700,  # 2026-12-23 (docs/landmarks/specs/dluga_19.md)
+	"dluga_22": 2700,  # 2026-12-23 (docs/landmarks/specs/dluga_22.md)
+	"dluga_red_row": 4600,  # 2026-12-23 (docs/landmarks/specs/dluga_red_row.md)
+	"komora_celna": 3600,  # 2026-12-23 (docs/landmarks/specs/komora_celna.md)
+	"miodowa_23": 4000,  # 2026-12-23 (docs/landmarks/specs/miodowa_23.md)
+	"miodowa_26": 2600,  # 2026-12-23 (docs/landmarks/specs/miodowa_26.md)
+	"schillera_4": 3700,  # 2026-12-23 (docs/landmarks/specs/schillera_4.md)
+	"swietojerska_9": 4700,  # 2026-12-23 (docs/landmarks/specs/swietojerska_9.md)
 	"krasinski": 1810,
 	"sad_najwyzszy": 8000,
 	"ostrogski": 870,
@@ -213,12 +244,14 @@ const BUDGET := {
 	"uruski": 5000,  # 2026-11-15: Pałac Uruskich's street front and the risalit over the gate, from F's photos (4342 built)
 	"stara_buw": 5000,  # 2026-11-15: the Old Library's front and flanks from F's photos
 	"auditorium_maximum": 2750,  # 2026-11-29 from 3D Tiles, the whole building (white classical front, four-column portico, raised hall roof, wings): 2304 tris; L2 plan in docs/landmarks/specs/auditorium_maximum.md
+	"karowa_yard": 4200,  # 2026-12-22: the convent work yard, six white ranges, shed, wood piles
 	"uw_skarpa": 7000,  # 2026-11-15: the escarpment's brick wall, piers, graffiti, railing
 	"uw_straz": 900,  # 2026-11-15: the guards' kiosk
 	"uw_kampus": 1500,  # 2026-11-15: bollards and chains, flagpoles
-	"bristol": 8500,  # 2026-12-14 v3 rebuild from 3D Tiles and Street View (L3 hero, spec docs/landmarks/specs/bristol.md)
+	"bristol": 9600,  # 2026-12-22 v4: all four sides, the court, the lift block and the low machine wing modelled (L3 hero, spec docs/landmarks/specs/bristol.md section 8)
 	"polonia": 1450,
-	"ujazdowski": 1650,
+	"ujazdowski": 7600,  # 2026-12-24: rebuilt from the 3D view: hooded windows on six fronts, 22 barrel dormers, bell caps
+	"ujazdowski_lab": 1500,
 	"polskie_radio": 3000,
 	"dom_poselski": 5000,
 	"stary_dom_poselski": 7000,
@@ -247,7 +280,9 @@ const BUDGET := {
 	"mlotek": 8000,
 	"jamnik": 10500,   # 2026-12-14: one slab 506 m long, two-layer windows to hold its sector weight; docs/landmarks/specs/jamnik.md
 	"kozia9": 7000,
-	"karowa18a": 1500,
+	"karowa18a": 3900,  # 2026-12-23: every window set back over its own sill, corner windows that share one post, dishes, aerials, vents, flower boxes: 3809 tris
+	"karowa_20": 3000,
+	"karowa_14_16": 3000,
 	"nowogrodzka31": 3200,
 	"marszalkowska99": 5000,
 	"cparking": 6500,
@@ -256,7 +291,13 @@ const BUDGET := {
 	"hotel_starowka": 330,
 	"karmelici": 3000,
 	"kordegarda": 1750,  # 2026-11-27 v2 whole gallery (Codex): 1,350 measured, ~1.3x room
-	"mdm": 8000,  # Whole-zone massing and facade plan, docs/landmarks/specs/mdm.md.
+	"mdm": 19300,  # 2026-12-23 (spec mdm.md section 7): 16,073 measured. Twenty-two blocks seen from above in a reel: roof windows and flues, two standing arcades, yard walls (8000 before)
+	"piekna_44": 3080,  # 2026-12-23 (docs/landmarks/specs/piekna_44.md), measured 2562
+	"piekna_46": 1170,  # 2026-12-23 (docs/landmarks/specs/piekna_46.md), measured 970
+	"willa_struvego": 1280,  # 2026-12-23 (docs/landmarks/specs/willa_struvego.md), measured 1064
+	"mokotowska_25": 1150,  # 2026-12-23 (docs/landmarks/specs/mokotowska_25.md), measured 954
+	"koszykowa_35": 320,  # 2026-12-23: only the flues and dormers on its measured roof (landmarks/mdm_houses.gd)
+	"mokotowska_29a": 240,  # the same
 	"mdm_wyzwolenia": 3000,  # 2026-12-18 MDM Aleja Wyzwolenia (Osiedle Latawiec) pass B, docs/landmarks/specs/mdm_wyzwolenia.md.
 	"mickiewicz": 1150,
 	"potocki": 6500,
@@ -280,17 +321,28 @@ const BUDGET := {
 	"aleje28": 3000,  # L2 footprint, stepped roof and two dressed public fronts, spec budget.
 	"ns4a": 1200,  # 2026-11-26 Nowy Świat 4A from F's night photo: lobby, copper fascia, glass with lit fins, flag band, top storey, roof box, flag: 1097 tris, +0 draw calls
 	"dom_partii": 14300,  # 2026-11-21 teaser 4 (F): café guests and dogs at the tables, then the courtyard by the bar (deckchairs, a stage, crowds): 13593 tris; earlier: 2026-11-12 rebuilt whole from F's photos: 5202 tris; 2026-11-19 the arcade, terrace, cafés and tables: 7225 tris, +0 draw calls
-	"eon41": 1300,  # 2026-11-13 photo rebuild (F): the power company's L-block, curve, medallions, glass tower, lantern
-	"asp37": 1600,  # 2026-11-13 the Academy of Fine Arts: the 1914 school and JEMS's wing
+	"eon41": 2600,  # 2026-12-22 remeasured: real windows in rows, the corner block, curve, stair tower
+	"asp37": 2600,  # 2026-12-22 rebuilt from the 3D view: street bar, zinc box, studio range, columned head
+	"wk43": 1050,  # 2026-12-22 the stone cube at Tamka
 	"deski": 3100,
 	"plaza_przystan": 1850,
-	"rynek": 3100,
+	"rynek": 600,  # 2026-12-23: the paving and its bands only, measured 477 (the 58 parasols went)
+	"rynek_barssa": 9600,  # 2026-12-23 (docs/landmarks/specs/rynek_houses.md): 13 houses, measured 9158
+	# 2026-12-24 (docs/landmarks/specs/zamkowy_houses.md): the houses round Plac Zamkowy, one row a house.
+	"zamkowy_pierzeja": 5100,  # 7 houses, measured 4840
+	"krakowskie_57_67": 13800,  # 17 houses and 3 links, measured 13286
+	"krakowskie_45_55": 7900,  # 8 houses and a link, measured 7587
+	"kozia_long": 3000,  # one house of 17 bays, measured 2837
+	"muzeum_karykatury": 650,  # measured 596
+	"rynek_dekerta": 7000,  # 2026-12-23 (docs/landmarks/specs/rynek_houses.md): 8 houses, measured 6644
+	"rynek_kollataj": 8300,  # 2026-12-23 (docs/landmarks/specs/rynek_houses.md): 10 houses, measured 7924
+	"rynek_zakrzewski": 5200,  # 2026-12-23 (docs/landmarks/specs/rynek_houses.md): 7 houses, measured 4958
 	"syrenka": 480,
-	"syrenka_powisle": 1400,  # 2026-11-20: rebuilt at its real spot with the basin, the wall, the spouts and the slopes
+	"syrenka_powisle": 2300,  # 2026-12-23: the kneeling figure, a rough stone wall with three arches, two sett slopes (spec syrenka_powisle.md)
 	"dworzec_wodny": 310,
 	"dtc": 14271,  # 2026-12-02: Domy Towarowe rebuilt whole (links, plant, crowns, banners); measured
 	"europejski": 9900,  # 2026-12-11 courtyard refit from 3D Tiles (glazed skylight ridges + steel grid, facade-kit courtyard windows, glazed roof storey, east pavilion, roof HVAC; L3 exception in spec)
-	"flaga": 170,
+	"flaga": 300,  # 2026-12-23 the braced mast on its V base (284 tris; 170 was a bare pole)
 	"forest": 8100,  # 2026-11-15: the real green roof (lawns, wavy corten beds, railing, pavilions, tent), measured 6739 (was 4260)
 	"gpy": 2000,  # RD-3 (2026-11-06): black patches, the wings' decks, trees and tables
 	"gpxz": 12000,  # Generation Park X and Z: two 11-16 storey stone-grid office blocks framing Y
@@ -303,7 +355,7 @@ const BUDGET := {
 	"underpass": 3000,  # 2026-11-06: the Emilii Plater underpass: five entrances, parapets, treads, two canopies
 	"gbc": 3600,
 	"grob": 340,
-	"grzybowska63": 500,
+	"grzybowska63": 2150,
 	"gwardii": 1450,
 	"hub_b": 380,  # RD-4: parapet, roof plant, podium skylight; 2026-11-19 the glass crown and the street-front boards
 	"hub_c": 280,  # RD-4: parapet, roof plant; 2026-11-19 the glass crown and the HUB board
@@ -315,12 +367,12 @@ const BUDGET := {
 	"polonia_trybuna": 700,
 	"lim": 2500,  # podium from F's photos (2026-11-06) + the tower from 25 photos (2026-11-15): 2087 measured
 	"loretka": 1120,
-	"lucka": 850,  # 2026-11-06: rebuilt from F's photos (white stepped block, INTERBRUK board, masts)
-	"prosta28": 1400,  # 2026-11-06: X-braced base, stepped tree terraces, stone stack, annex
+	"lucka": 1350,  # 2026-11-06: rebuilt from F's photos (white stepped block, INTERBRUK board, masts); 2026-12-22 + the garden podium, stone annexe, bowed front, terrace (spec lucka_hall.md: 683 towers + about 645 hall)
+	"prosta28": 1480,  # 2026-11-06: X-braced base, stepped tree terraces, stone stack, annex (1400); 2026-12-22: the glass gate block on Prosta (spec prosta28_piece.md): 1347 measured, 1089 before
 	"prosta32": 3300,  # 2026-11-06: the diamond lattice, ~480 members of six triangles
 	"marszalkowska94": 1050,  # rebuilt from F's photos (2026-11-07): 402 -> 490 tris; the rondo front (F, 2026-12-01): 951
 	"mariensztat": 660,
-	"mennica": 650,
+	"mennica": 3000,
 	"mirowska": 2050,
 	# Open courtyards (F, 2026-11-03): mf and muzeum gained their walled, windowed courts.
 	"mf": 2350,
@@ -338,11 +390,11 @@ const BUDGET := {
 	"itc": 5500,  # 2026-11-28 Instytut Techniki Cieplnej PW on Nowowiejska: 6-storey front, portal, canopies, flat back wings, courtyard industrial hall with parallel skylight strips (3D Tiles)
 	"pasta": 580,
 	"msn": 900,
-	# Norblin on its real block (2026-11-02, photo report): two blocks, Plater and Galwan, about
-	# three times the first footprint, arched windows round their courts, green roofs and terraces.
-	# 2026-11-03 look check: the copper base, finned storeys, set-back tops, the passage roof and
-	# the old white workshops under zinc (the Mac's spec).
-	"norblin": 5700,
+	# 2026-12-23 the whole works from F's photos, the 3D view and LoD2 heights (measured 19779): the two
+	# office blocks (finned floors, copper strips, terraces and crowns, ~12400), the row of old lane
+	# houses with their own roofs, the machine hall's lantern, the rolling hall, the food hall, the
+	# corner house and two pergolas. It is a whole street block, 150 x 120 m, that the lane runs through.
+	"norblin": 20300,
 	# Browary + the Central Garden's gravel path, café clearings and the sedum roofs (2026-11-02).
 	"browary": 3900,   # 2026-11-03: paved main path and clearing edges (look check)
 	"koszyki": 1900,
@@ -351,8 +403,8 @@ const BUDGET := {
 	"ibis_styles": 1900,
 	"ibis_budget": 2200,
 	"sad_okregowy": 7000,
-	"nbp": 1000,  # 2026-11-16 from photos, the whole branch: the folded panel bands, the glass ground floor, the steps, the white wall with the eagle and NBP, the stair slot, planters
-	"nbp_centrala": 3000,  # 2026-11-29 from 3D Tiles, the whole head office (high U and crosswing, two courts, stone north front, glazed hall, Warecka link): 2984 tris; L2 plan in docs/landmarks/specs/nbp_centrala.md
+	"nbp": 1900,  # 2026-12-22 the saw-tooth roof (26 ribbed rooflights) and the glass end on Warecka added; 2026-11-16 from photos, the whole branch: the folded panel bands, the glass ground floor, the steps, the white wall with the eagle and NBP, the stair slot, planters
+	"nbp_centrala": 6200,  # 2026-12-22 480 court windows as pairs of leaves with sills in place of black skin squares, the west roof's plant: 5972 tris; 2026-11-29 from 3D Tiles, the whole head office (high U and crosswing, two courts, stone north front, glazed hall, Warecka link): 2984 tris; L2 plan in docs/landmarks/specs/nbp_centrala.md
 	"mostowski": 7000,  # the palace, portico and three open courts
 	"radisson_coll": 2800,  # Row 43 facade plan, Grzybowska 24.
 	"atelier": 2950,  # Row 43 facade plan, Bagno 2/6.
@@ -402,7 +454,7 @@ const BUDGET := {
 	"przezdziecki": 1500,
 	"bibl_krasinskich": 1200,
 	"bbn": 600,
-	"pth_higieniczne": 2550,
+	"pth_higieniczne": 3750,
 	"solec_residence": 2850,
 	"gfk_polonia": 2500,
 	"pod_gryfami": 1900,
@@ -428,7 +480,11 @@ const BUDGET := {
 	"nawiedzenia_nmp": 1050,  # L2 cap in docs/landmarks/specs/nawiedzenia_nmp.md.
 	"sobor_magdaleny": 6000,  # L3 cap in docs/landmarks/specs/sobor_magdaleny.md (gold refit 2026-12-19, fix round 1: 5857 measured).
 	"targowa74": 10400,  # L2 exception (four bars, a spine, a portico, the garden railing): 9946 measured 2026-12-19 fix round 1, docs/landmarks/specs/targowa74.md
-	"galeria_wilenska": 2750,
+	"galeria_wilenska": 7500,  # L3: 319 m station and mall, its west end full detail (docs/landmarks/specs/galeria_wilenska.md)
+	"dobra55": 8000,  # L2 exception (170 x 49 m university complex, 4 courtyards, docs/landmarks/specs/dobra55.md)
+	"nowowiejska": 5500,  # L2 exception (86 x 83 m XIV LO Staszic school & 2021-23 Internat complex, docs/landmarks/specs/nowowiejska.md)
+	"kaw": 6000,  # L2 exception (161 x 75 m tram depot hall, 4 mansard pavilions, 28 portals, 33 skylights, docs/landmarks/specs/kaw.md)
+	"pwt": 2600,  # L2 cap in docs/landmarks/specs/pwt.md (Pracownia Przewrotu Kopernikańskiego, Wybrzeże Kościuszkowskie 18)
 	# bazylika_nsj (1,950 tris when built) has no budget here yet: its church stands east of the
 	# map edge (x 2426 > 2182), so the site finds nothing until the map grows east (2026-12-05).
 	"zoo_brama": 560,
@@ -509,7 +565,7 @@ const BUDGET := {
 	"batalion_kilinski": 1100,  # 2026-11-16 from photos: the tilted granite slab, the white step and four stelae, the white blocks, five flower bowls
 	"powstancow_ramp": 1500,  # 2026-11-16: Plac Powstańców Warszawy's car park ramp: the concrete walls, 22 strips of setts
 	"zyletkowiec": 2300,  # 2026-11-16 from photos (T15), over its street block: a white fin and a granite-grey pier on every bay of the street fronts, the dark overhanging roof lid
-	"elektrownia": 7600,  # 2026-11-13: the whole complex (hall, halls, passage, office, old wing, gardens): 1634 -> ~6850
+	"elektrownia": 9700,  # 2026-11-13: the whole complex (hall, halls, passage, office, old wing, gardens): 1634 -> ~6850
 	"rotunda_dynasy": 1400,
 	"mpw": 3200,
 	"metropolitan": 3100,
@@ -518,10 +574,10 @@ const BUDGET := {
 	"palace": 28500,   # 2026-11-26 the Blender Palace is the default (F, reel close-ups): 27,708 tris with the crown frieze, the glb's 23,084 plus the venues, one mesh, +0 draw calls (probe below). Before, 2026-11-07: 3696 -> 7288, Bar Studio's 34 deck chairs, tables, festoons and frame signs (same mesh, no new draw call)
 	"pawilony": 2100,
 	"plater49": 140,
-	"platinum_a": 80,
-	"platinum_b": 80,
+	"platinum_a": 1800,
+	"platinum_b": 1800,
 	"poniatowski": 4800,  # 2026-11-03: the towers strengthened (F), 2556 -> 4574 tris over four groups; +0 draw calls
-	"prezydencki": 7000,
+	"prezydencki": 10000,  # 2026-12-22 court slabs, dome pavilion, links, garden gallery (same material, +0 draw calls)
 	"q22": 720,  # 2026-11-08 photo rebuild (top-50 T02): 607 tris
 	"rondo1": 900,  # 2026-11-08 photo rebuild (top-50 T03): 769 tris
 	"rotunda": 2799,  # 2026-12-02: plaza floor and bands; measured
@@ -542,7 +598,7 @@ const BUDGET := {
 	"nozyce": 700,  # the gold scissors on their granite plinth (F's photo, 2026-11-15)
 	"jarmark": 192000,  # 2026-11-22 the official-map rebuild with the object kit (jarmark_kit.gd: shutters, plank grooves, bulbs on every chalet, Santa's Workshop, the castle stage), 190,815 tris, still one mesh, +0 draw calls; the iPhone bench near the Palace is owed before TestFlight. Before: 2026-11-20 the finished Jarmark Warszawski 2026 (F, for the trailer), 69,003 tris: over 200 stalls, the LED tree, the 38 m tower carousel, the Venetian carousel, bulb strings over every aisle; an exception to the L3 cap, a whole 160 by 90 m market in one site, +0 draw calls (one mesh)
 	"obeliski": 600,  # the two 1955 granite obelisks by the Palace and their exit hatches (F, 2026-11-15, 2026-11-17)
-	"tower_white": 1009,  # 2026-12-02: the Eastern Wall white tower; measured
+	"tower_white": 2150,  # 2026-12-22: 1009 for the two white towers (2026-12-02, measured) + about 1,030 for the glass block, passage shop and street cafe between the north tower and Poczta Glowna (spec sw27.md, L2) + a tenth of the new part
 	"tower75": 2450,  # 2026-12-02: rebuilt with its two sisters (Eastern Wall); measured
 	"unique": 7000,
 	"the_form": 4200,  # Pańska 97 (docs/landmarks/specs/the-form.md): 9-floor rounded glass office ring with court and stepped terraces
@@ -559,17 +615,18 @@ const BUDGET := {
 	"aleje4a": 1600,
 	"sowa": 2300,  # L3 glass pavilion, west annex and link
 	"jerozolimskie6": 1700,  # L2 white end block
-	"brama": 100,  # equator, equator2 and pepeo_tower build only their signs on their street blocks (TOWERS on_block, 2026-11-26): no budget
+	"brama": 100,  # equator and equator2 build only their signs on their street blocks (TOWERS on_block, 2026-11-26): no budget
 	"wiecha": 3700,  # 2026-11-19 night life (lit displays, awnings, kebab hatch, bulbs); 2026-11-22 the cafés' own lit bays, words and bulb strings (3,042)
 	"niecala7": 13000,  # 2026-11-26 Rezydencja Opera, Niecała 7 (F): the whole block on its mapped outline, stacked round balconies, pergola; +0 draw calls. 8000 → 11500 the same day: F asked for the balconies of the photos F sent (dish bowls, posts, hoops, a stack on every arc edge), 10930 tris; 13000 for the ivy and the geranium boxes (F, 12478 tris)
-	"warsztat_mirka": 4200,  # 2026-12-21 (was 3600): the roadside sign, the roof spanner, the arrows, the concrete draped on the plot; 2026-11-24 Mirek's tuning workshop on Grzybowska (F): the hall with three doors, two lifts (a hatch, a stripped shell), two supercars, the Bawarka in its oil, a stripped car, tyres, the roof car, 2,981 tris; +0 draw calls
+	"warsztat_mirka": 10800,  # 2026-12-22 (was 4200): rebuilt on Emilii Plater (F), measured 9,013: the car tower with 17 cars, the drive-in bay, the hall with three lifts, the lot
 	"rynek_swieta": 58000,  # 2026-12-12 the Rynek at Christmas 2026: rink, light net from two masts (hoops, sleeves) to gold-poled light trees with a bulb festoon, 24 stalls, light trees, 4 arches, folk-baubled tree, angel; measured 53,043 tris; +0 draw calls (one mesh)
 	"zamkowy_swieta": 13000,  # 2026-12-11 Plac Zamkowy's legends 2026: WARSZAWA letters, maze + golden fish, Golden Duck, Wars i Sawa frame, book, swan sleigh; 12 Dec the maze rebuilt from F's photo (~80 framed panels, lattice egg); ~11,300 tris
 	"wiecha_swieta": 27000,  # 2026-11-22 Pasaż Wiecha at Christmas (F's photos): 22 shooting stars on the masts, the gingerbread tunnel, the neon fir, bauble benches, two photo frames, LED curtains, 26,230 tris; +0 draw calls (one mesh)
 	"orly": 1600,
-	"hotel_warszawa": 2300,
+	"hotel_warszawa": 4000,  # 2026-12-23 light that fades up every rib: 3,710; 2026-12-22 stepped fins and sorted slabs on the stone sides, the glass court and the barrel roof behind: 3018 tris
+	"warecka_hotel": 700, "karowa_corner_pavilions": 2500, "klopotowskiego_2": 2600, "okrzei_1a": 2500, "powstancow_pergola": 1700, "powstancow_pavilion": 1500, "swietokrzyska14": 3600,
 	"cedet": 2300,
-	"polin": 450,
+	"polin": 2400,
 	# Krakowskie Przedmieście and Plac Piłsudskiego from photos (2026-11-02)
 	"czapski": 860,
 	"kazimierzowski": 2200,  # 2026-11-15: + the garden front, its gable and the howitzer (F's photos)
@@ -580,7 +637,7 @@ const BUDGET := {
 	"plac_centralny": 700,  # 2026-11-10 the field draped on the ground (no walls)
 	"trybuna": 900,  # 2026-11-08 the tribune from F's photos: 751 tris
 	"plac_centralny_lamps": 3500,  # 2026-11-15: the five-globe candelabras on granite columns (F's forecourt photo)
-	"getto": 650,
+	"getto": 900,
 	"nike": 200,
 	"slowacki": 320,
 	"starzynski": 150,
@@ -599,10 +656,12 @@ const BUDGET := {
 	"barka_rzeczna": 3600,  # build 20 M5, two hulls (3402 measured)
 	"barka_kaskada": 1880,
 	"houseboats": 1080,
-	"bulwary_pawilony": 3500,
+	"bulwary_pawilony": 4200,
 	"bulwary_bary": 2800,  # 2026-11-19: five extra dark kiosks before Pawilon Tańca (2282 measured)
 	"bulwary_pomosty": 1450,
 	"bulwary_basen": 700,
+	"bulwar_syrenka": 5600,  # 2026-12-23 (spec bulwar_syrenka.md): 400 m of seat rows, river wall and railing, plaza, tent barge
+	"bulwar_syrenka_bary": 3000,  # four cabins, decks, parasols, bulbs
 	"schodki_wisla": 3600,  # 2026-11-19: the seating band, ~195 m (L2): ten rows, the walking stairs, boards, coping, lamps, quay
 	"punkt_widokowy": 4390,  # 2026-12-11 (spec punkt_widokowy.md): four seat flights, the landing and its stair, paving bands, planter garden, masts, sail lamps, rust poles, boulders, LED dots (3058 measured); then the Patton quay steps (two bands of nine rows, walkway, quay, two walking stairs, end walls): 3657 measured, +20 %
 	"pawilon_512": 2600,  # 2026-12-18 L2 spec budget (docs/landmarks/specs/pawilon_512.md): 83.4 m banded rammed-earth wall, 10 glass door slots + roller shutter, flush NW concrete end with 512 and signage, 14-tread timber flight, grassed roof with skylight parapet and vent benches, concrete walkway and SE ramp trench walls
@@ -630,11 +689,11 @@ const BUDGET := {
 	"wkd_srodmiescie": 460,
 	"wkd_ochota": 650,  # the stair has up to 40 steps on the real ground (6 on the flat stub)
 	"stadium": 9300,  # 2026-11-21 the Arka's level cut (SUNKEN arka_cut: cheek walls, parapets): 9052 tris; teaser 5, the stadium thread (lit stairs, rails, path lamps, the Arka): 8638 tris; F's drone photo: a lit line on every step, lit stair edges, the east gate portal: 7622 tris; F's night photos: mast-tip lamps, the rim's light line, promenade lamps, stair light lines: 5886 tris
-	"swieto": 240,
+	"swieto": 1050,  # 2026-12-22 the real pylon astride the road and 48 stays in two planes, two footway shelters (measured 912)
 	"ateneum": 5200,  # 2026-11-21 the whole Ateneum block from F's photos: L of two wings, rounded colonnaded corner, bays, attic, ATENEUM sign (measured 4973: up from 800 for the first single-wing version on purpose, the whole block is two wings and a corner)
 	"lipowa1a": 900,  # 2026-11-21 copper storeys, loggias on Lipowa, solid copper end, roof terrace (from the BUW thread's version, F: "i like")
 	"kladka": 8000,  # 2026-11-20 Kładka Abakanowicz from F's photos: 451 m deck, seating bays, rails, 7 supports (measured 5944)
-	"wiadukt_markiewicza": 8000,  # 2026-11-20 Wiadukt Markiewicza from F's photos: the ring, two vaults, balustrades, 8 obelisks, Syrena, the group
+	"wiadukt_markiewicza": 10000,  # 2026-12-22 from F's ask, the survey and 12 more photos: the gallery opening, carved balustrade, blocks, rusticated feet, cones, a taller group (measured 9693; bench in the PR). 2026-11-20 Wiadukt Markiewicza from F's photos: the ring, two vaults, balustrades, 8 obelisks, Syrena, the group
 	"szaja": 60,  # 2026-11-20 the memorial to Krzysztof "Szaya" Szaykowski (a default until F's photo)
 	"teatr": 820,  # 2026-11-08 photo pass (top-50 T06): ten columns, pediment, quadriga: 705 tris
 	# Plac Bankowy west complex (2026-12-15, L3 full models, docs/landmarks/specs/bankowy.md).
@@ -644,11 +703,23 @@ const BUDGET := {
 	"bankowy_east": 4500,
 	"filharmonia": 6400,  # 2026-11-24: the Jasna front from the photos (arcade, doors, inscription, balustrade); was 1450
 	"teatr_polski": 760,
-	"teresy": 900,  # 2026-11-13 photo rebuild (cream plaster, round-headed windows, porch, spire)
+	"teresy": 1100,  # 2026-12-22 basilica with aisles and the chapel, from the 3D view
 	"flisac": 4200,  # 2026-11-13: the grid of panes, loggias and shop glass, 3,552 triangles
-	"florian": 2480,
+	"florian": 14000,  # L3 exception: rebuilt whole 2026-12-23 (measured 13732)
 	"bazar": 2210,
-	"centrum_praha": 4000,
+	"centrum_praha": 2300,  # rebuilt 2026-12-23 (measured 1832)
+	"florianska_6": 9000,  # 2026-12-23, florianska_houses.md (measured 7562)
+	"florianska_8": 3700,  # 2026-12-23, florianska_houses.md (measured 3109)
+	"florianska_10": 3700,  # 2026-12-23, florianska_houses.md (measured 3071)
+	"florianska_3a": 3500,  # 2026-12-23, florianska_houses.md (measured 2846)
+	"florianska_2a": 2700,  # 2026-12-23, florianska_houses.md (measured 2229)
+	"weteranow_1": 2100,  # 2026-12-23, florianska_houses.md (measured 1685)
+	"weteranow_tyl": 8800,  # 2026-12-23, florianska_houses.md (measured 7408)
+	"klopotowskiego_36": 8800,  # 2026-12-23, florianska_houses.md (measured 7422)
+	"klopotowskiego_school": 5200,  # 2026-12-23, florianska_houses.md (measured 4356)
+	"klopotowskiego_manor": 1300,  # 2026-12-23, florianska_houses.md (measured 1059)
+	"hotel_hit": 2100,  # 2026-12-23, florianska_houses.md (measured 1716)
+	"sor_praski": 4100,  # 2026-12-23, florianska_houses.md (measured 3384)
 	"dosir": 1200,
 	"szpital_praski": 3000,
 	"targowa33a": 3000,
@@ -656,9 +727,9 @@ const BUDGET := {
 	"pod_sowami": 3500,
 	"manufaktura_praska": 5000,
 	"na_okrzei": 3500,
-	"port_praski": 25000,  # 2026-11-20: the whole Port Praski district from photos: 13 tenement blocks in sections (glass balconies from kit_balcony), Krowia 6 works, the Minter hotel (measured 24161)
+	"port_praski": 26600,  # 2026-11-20: the whole Port Praski district from photos: 13 tenement blocks in sections (glass balconies from kit_balcony), Krowia 6 works, the Minter hotel (measured 24161)
 	"pp_basin": 8800,  # 2026-11-20: Port Praski basin: lock, tower, pump houses, sheds, boulevard, hoardings (measured 7776)
-	"kosciuszkowcy": 400,  # 2026-11-20: Pomnik Kościuszkowców from the bridge-ramp photos: the 12 m soldier with the cape, the plinth, the skaters' ledges (measured 245)
+	"kosciuszkowcy": 900,  # 2026-11-20: Pomnik Kościuszkowców from the bridge-ramp photos: the 12 m soldier with the cape, the plinth, the skaters' ledges; 2026-12-24 the plaza's paving lines and band on the ground (measured 689)
 	"sw_krzyz": 5600,  # 2026-12-14 v2: whole L3 cruciform church replacing LoD2 (towers, fat helms, copper roof, facade, terrace)
 	"sejm": 1400,
 	"staszic": 360,
@@ -696,26 +767,42 @@ const BUDGET := {
 	"trojca": 3700,  # 2026-11-14 photo rebuild: rusticated drum, arched windows, framed oculi, Doric porticoes with lunettes, dormers, glazed lantern (measured 3361)
 	"unit": 1450,  # 2026-11-19: the Dragon Skin dress (green wall, MODERATO) and the corner café board
 	"varso": 4300,  # 2026-11-28 night pass (3624 tris, was 3614): day-neutral M_LAMP + 0.75 red LED pier/corner lines and red-lit spire lattice; +0 draw calls
-	"varso_place": 7200,  # 2026-11-17 the office wings from F's photos (stone frame, set-back top storey, terraces, atrium): 6846 tris, +0 draw calls
+	"varso_place": 11000,  # 2026-12-24 the whole blocks, their two glass towers included (the map drew those before): black grid, terraces, atria, plant crowns, hedges
 	"wcf": 1400,  # 2026-11-08 F's 13 photos: the Emilii Plater portico, piers, fins, the low roof's rail (1319)
 	"wszystkich": 7000,
 	"wizytki": 3600,  # 2026-11-14: the whole Visitationist church replaces LoD2 (front, nave, aisles, chancel, wing, turret; measured 3248)
 	"branickich": 1500,
-	"archikatedra": 1100,
+	"archikatedra": 1200,  # 2026-12-24: the bell tower, the chapel and the roof vents
 	"sw_anna": 7800,  # 2026-11-26: the whole church (nave, presbytery, chapels, Loreto, monastery wing) and the bell tower rebuilt from photos and the 3D views (measured 7403)
 	"widok": 820,  # 2026-11-22 rebuilt from F's photos: two slabs, the core, soffit, roof plant (682 tris)
 	"pzu": 900,
-	"jm": 900,
-	"babka": 8000,  # v3 2026-11-28 (spec section 7): the tower plus the three street-faced buildings of its block, dressed with the lean kit parts
+	"jm": 1350,
+	"babka": 9000,  # 2026-12-23 (8971 tris) the balcony row on the avenue and the roof plant, an exception: five buildings in one site; v3 2026-11-28 (spec section 7): the tower plus the three street-faced buildings of its block, dressed with the lean kit parts
 	"wiktoria": 4500,  # 2026-11-15 photo rebuild (about 4100 tris): two white volumes, 8 and 6 floors of niche windows, glazed base; an exception to the L2 cap, one 117 by 79 m outline
+	"radoslawa_osiedle": 28500,  # 2026-12-23 (specs/radoslawa_osiedle.md): an exception, four mapped buildings, 17 stepped blocks and eight towers (28036 tris)
+	"burakowska_16": 25000,  # 2026-12-23 (specs/burakowska_16.md): an exception, four blocks of 9 to 16 storeys with a balcony run on each floor (24778 tris)
+	"klopot_hotel": 3000,  # 2026-12-23 (specs/klopot_hotel.md)
+	"burakowska_yard": 1700,  # 2026-12-23 (specs/burakowska_yard.md)
 	"wtt": 1900,  # 2026-11-15 photo rework (1604 tris): crown slits, the mast from its mapped foot
+	"hoza_1": 3600,  # 2026-12-22 (docs/landmarks/specs/hoza_1.md)
+	"mokotowska_73": 1300,  # 2026-12-22 (docs/landmarks/specs/mokotowska_73.md)
+	"mokotowska_71": 3200,  # 2026-12-22 (docs/landmarks/specs/mokotowska_71.md)
+	"mokotowska_67": 5400,  # 2026-12-22 (docs/landmarks/specs/mokotowska_67.md)
+	"mokotowska_69": 700,  # 2026-12-22 (docs/landmarks/specs/mokotowska_69.md)
+	"mokotowska_64": 5300,  # 2026-12-22 (docs/landmarks/specs/mokotowska_64.md)
+	"plac3krzyzy_16": 3000,  # 2026-12-22 (docs/landmarks/specs/plac3krzyzy_16.md)
+	"ksiazeca_6": 4200,  # 2026-12-23 (docs/landmarks/specs/ksiazeca_6.md)
+	"nowy_swiat_2": 4000,  # 2026-12-23 (docs/landmarks/specs/nowy_swiat_2.md)
+	"nowy_swiat_4": 5700,  # 2026-12-23 (docs/landmarks/specs/nowy_swiat_4.md)
+	"fuel_solidarnosci100": 5000,  # 2026-12-22 petrol station pilot (spec fuel_solidarnosci100.md, L3): set before the build, the plan's range for a large shop station
+	"pepeo_tower": 3000,  # 2026-12-22 whole building from photos (spec pepeo_tower.md): the L2 ceiling, set before the build
 	"atlas_tower": 2100,  # 2026-12-20 photo rebuild (spec atlas-tower.md, measured 1727 tris)
 	"zacheta": 720,
 	"zlota44": 2740,  # 2026-11-28 3D Tiles rebuild: 2280 measured + 20 % (spec zlota44.md, same number): back block + proud curved sail, thin-bar open crown, red leading + sloped top edge LEDs; +0 draw calls (was 2160 for 1659)
 	"zygmunt": 320,
 	# Towarowa 22 built as finished (2026-11-03): seven towers and blocks, the hall's steel frame,
 	# the pavilion, the park, the drone port and the gilded crane.
-	"towarowa22": 5600,  # 2026-11-16 the paving now covers the whole plot (6 base rects, no brown earth), 5329 tris
+	"towarowa22": 46500,  # 2026-12-24 a whole quarter from the architects' pictures: 16 houses, the hall, the park (45.9k; 5.6k while it was plain boxes)
 	# The Warsaw HUB's round-ended hotel tower (the photo report, 2026-11-03).
 	"crowne": 2500,  # 2026-11-19 The Roof: rail, deck, lounge, pergola, festoons, sofas, trees
 	# Wola's 19. Dzielnica (F's photos, 2026-11-07): the drug works' building site (four concrete
@@ -730,7 +817,7 @@ const BUDGET := {
 	# Kolejowa's old railway warehouses, the pinball museum and the teal club (F's photos).
 	"kolejowa": 2500,
 	# The facade kit's test building (facade_kit.gd kit_sampler): every part and style once.
-	"kit_sampler": 5900,  # 5853 measured with both the Atlas cladding sample (main) and The Form terrace rail sample
+	"kit_sampler": 6500,  # 6435 measured with Atlas, The Form, Dobra 55, Nowowiejska 37A, Kawęczyńska 16A and Pracownia samples (2026-12-22)
 	"mik": 1550,
 	"kamienica_osnosa": 2150,
 	"kamienica_johna": 1700,
@@ -763,8 +850,22 @@ const BUDGET := {
 ## shader's windows on purpose (UV2.x a seed 0..1 or the typed tenement 1.x), the way a street
 ## block's `facade` walls do (fronts.gd _build_block): they go into the same building surface, so no
 ## draw call of their own; any plain triangle more than that number still fails.
+## rynek_* and the Plac Zamkowy sites "plain": the roof planes of the houses take the building shader's own tile and sheet
+## surfaces (UV2.x 0.3, as the city's roofs do), in the same building surface.
 ## dom_chlopa "plain": the one wall quad (works.gd _dch_fill_front) over its south-west front, the same way.
-const KNOWN := {"jarmark": {"zfight": 1235, "float": 777}, "lipowa1a": {"zfight": 2}, "port_praski": {"plain": 750}, "dom_chlopa": {"plain": 2}, "towarowa22": {"float": 8}, "szarytki": {"float": 16}, "adwentysci": {"float": 17}, "tr": {"zfight": 8}, "palace": {"zfight": 101}, "cepelia": {"float": 769}, "rondo": {"zfight": 90}, "tower75": {"zfight": 26, "float": 2}, "punkt_widokowy": {"zfight": 1}}  # lipowa1a: 2 coplanar triangles where two cornice slabs meet at the base corners (12 m up, never seen); jarmark: coplanar panels on the chalets' fronts about 1 m up (1235, sampled in rows R3 and R4; not yet traced) and the bulbs hung on strings over the aisles (777, they hang by design); tr: 8 coplanar triangles in crane 1's A-frame legs at 36 m, not found (hidden in a lattice, never seen); cepelia: 769 parts of the Empik square (its paving floor is lifted 0.26 m over the ground, above the check's 0.2 m ground line, so on the flat stub it counts as hanging; on the map it is draped on the terrain); rondo: 90 coplanar triangles left at the square's tree beds (lawn caps and kerb tops at 0.5 m, not traced; the kerb-strip overlaps are fixed, 502 before); tower75: 26 coplanar and 2 floating triangles at the crown, 78-92 m (new with the rebuild, not traced); punkt_widokowy: 1, the long seat flight's first row east of its walking stair, where the seat cap and the nosing (both at the row's top) meet edge to edge along 7 m: the probe's overlap of the two clipped slivers is float error, no surface lies over another; palace: 101 coplanar triangles at 17-18 m where the wings' walls and cornices meet the base cornice (inside the stone, not seen in the close-ups; the steps and colonnade ones, 186 before, are fixed)
+const KNOWN := {
+	# 2026-12-23: one colour over itself, so nothing flickers: the white roof kerbs fold over at the plan's short
+	# notches, and wall ends of one house meet; badnormal: two slivers of a kerb at such a notch.
+	"burakowska_16": {"zfight": 289, "badnormal": 2}, "radoslawa_osiedle": {"zfight": 3}, "klopot_hotel": {"zfight": 1},
+	"burakowska_yard": {"zfight": 3},
+	# flues and dormers that stand on the houses' own measured roofs, which are not in this mesh (2026-12-23)
+	"koszykowa_35": {"float": 16}, "mokotowska_29a": {"float": 13},
+	"bulwar_syrenka_bary": {"float": 116},  # the bulbs on the strings over the bars' decks, which hang by design
+	# Plac Zamkowy (2026-12-24): roof planes in the building shader's own tile; the cathedral's vents and blind
+	# lancets stand on its measured roof and wall, which are not in this mesh
+	"zamkowy_pierzeja": {"plain": 106}, "krakowskie_57_67": {"plain": 192}, "krakowskie_45_55": {"plain": 92},
+	"kozia_long": {"plain": 5}, "muzeum_karykatury": {"plain": 8}, "archikatedra": {"plain": 10, "float": 28},
+	"jarmark": {"zfight": 1235, "float": 777}, "lipowa1a": {"zfight": 2}, "port_praski": {"plain": 750}, "dom_chlopa": {"plain": 2}, "rynek_barssa": {"plain": 222}, "rynek_dekerta": {"plain": 108}, "rynek_kollataj": {"plain": 236}, "rynek_zakrzewski": {"plain": 147}, "towarowa22": {"float": 5}, "szarytki": {"float": 16}, "adwentysci": {"float": 17}, "tr": {"zfight": 8}, "palace": {"zfight": 101}, "cepelia": {"float": 769}, "rondo": {"zfight": 90}, "tower75": {"zfight": 26, "float": 2}, "punkt_widokowy": {"zfight": 1}}  # lipowa1a: 2 coplanar triangles where two cornice slabs meet at the base corners (12 m up, never seen); jarmark: coplanar panels on the chalets' fronts about 1 m up (1235, sampled in rows R3 and R4; not yet traced) and the bulbs hung on strings over the aisles (777, they hang by design); tr: 8 coplanar triangles in crane 1's A-frame legs at 36 m, not found (hidden in a lattice, never seen); cepelia: 769 parts of the Empik square (its paving floor is lifted 0.26 m over the ground, above the check's 0.2 m ground line, so on the flat stub it counts as hanging; on the map it is draped on the terrain); rondo: 90 coplanar triangles left at the square's tree beds (lawn caps and kerb tops at 0.5 m, not traced; the kerb-strip overlaps are fixed, 502 before); tower75: 26 coplanar and 2 floating triangles at the crown, 78-92 m (new with the rebuild, not traced); punkt_widokowy: 1, the long seat flight's first row east of its walking stair, where the seat cap and the nosing (both at the row's top) meet edge to edge along 7 m: the probe's overlap of the two clipped slivers is float error, no surface lies over another; palace: 101 coplanar triangles at 17-18 m where the wings' walls and cornices meet the base cornice (inside the stone, not seen in the close-ups; the steps and colonnade ones, 186 before, are fixed)
 
 var _probe: MeshProbe
 var problems: Array[String] = []
@@ -838,9 +939,12 @@ func _initialize() -> void:
 		marks.build(one, Rect2(), only)
 		if LIGHT_LISTS.has(only):
 			_judge_lights(only, marks.site_lights, one)
+		_check_profile(only, one)
+		_check_mapped_roof(marks, only, one)
 		var one_found := _probe.examine(only, one)
 		_judge(only, one_found)
 		_judge_flights(only, marks.kit_flights.slice(nf))
+		_judge_signs(marks.signs)
 		map.free()
 		for n in notes:
 			print("  note: " + n)
@@ -863,6 +967,8 @@ func _initialize() -> void:
 		if LIGHT_LISTS.has(key):
 			_judge_lights(key, marks.site_lights, rec)
 		_judge_flights(key, marks.kit_flights.slice(nf))
+		_check_profile(key, rec)
+		_check_mapped_roof(marks, key, rec)
 		var tris := rec.pos.size() / 3
 		if tris == 0:
 			continue  # a skin site: it builds nothing of its own
@@ -906,6 +1012,7 @@ func _initialize() -> void:
 				continue
 			var rec := MeshProbe.Recorder.new()
 			era_marks.build(rec, Rect2(), key)
+			_check_profile(key, rec)
 			if rec.pos.size() == 0:
 				continue
 			var found := _probe.examine(key, rec)
@@ -913,17 +1020,7 @@ func _initialize() -> void:
 			_judge(key, found)
 		lm_script.era = 2026
 		era_map.free()
-	# Every landmark sign's word must be a row of the neon atlas (neon_signs.gd LANDMARK_WORDS):
-	# a missing word draws nothing (Legia's LEGUMINA, 2026-11-01 to 2026-11-15), and a word wider
-	# than the atlas is cut off (HOTEL EUROPEJSKI).
-	var words := Neon.all_words()
-	for sign: Array in (marks.signs if part == 1 else []):
-		var miss := "sign %s: not in the neon atlas (neon_signs.gd LANDMARK_WORDS)" % sign[0]
-		if not words.has(sign[0]) and not problems.has(miss):
-			problems.append(miss)
-		var wide := "sign %s: wider than the neon atlas (neon_signs.gd ATLAS_W)" % sign[0]
-		if Neon.word_width(sign[0]) + 2 * Neon.PAD > Neon.ATLAS_W and not problems.has(wide):
-			problems.append(wide)
+	_judge_signs(marks.signs)
 	for key: String in BUDGET:
 		# In a part: its own sites, the kit sampler (part 1) and the era sites no 2026 part builds (last part).
 		if parts > 1:
@@ -1077,3 +1174,60 @@ func _where(f: Dictionary, kind: String) -> String:
 	for v in at.slice(0, 3):
 		parts.append("(%.1f, %.1f, %.1f)" % [v.x, v.y, v.z])
 	return " e.g. at " + ", ".join(parts)
+
+
+## A tagged curtain must belong to a ledger entry approved for its site. This also
+## checks that the four KEEP sites stay on their original curtain codes.
+func _check_profile(key: String, rec: MeshProbe.Recorder) -> void:
+	var missing := {}
+	for id: int in CURTAIN_PROFILES.get(key, []):
+		missing[Kit.kit_glass_mode(id)] = id
+	var expected := missing.duplicate()
+	for code in rec.codes:
+		if int(code) != int(Kit.M_GLASS) or code == Kit.M_GLASS:
+			continue
+		if not expected.has(code):
+			problems.append("%s: unexpected curtain profile code %s" % [key, code])
+			return
+		missing.erase(code)
+	if not missing.is_empty():
+		problems.append("%s: missing curtain profiles %s" % [key, missing.values()])
+
+
+## Every landmark sign's word must be a row of the neon atlas (neon_signs.gd LANDMARK_WORDS): a
+## missing word draws nothing (Legia's LEGUMINA, 2026-11-01 to 2026-11-15), and a word wider than the
+## atlas is cut off (HOTEL EUROPEJSKI). `signs` holds only the sites this run built, so every part
+## judges its own: while part 1 alone did, two thirds of the signs went unread (KEBAB FM, 2026-12-24).
+func _judge_signs(signs: Array) -> void:
+	var words := Neon.all_words()
+	for sign: Array in signs:
+		var miss := "sign %s: not in the neon atlas (neon_signs.gd LANDMARK_WORDS)" % sign[0]
+		if not words.has(sign[0]) and not problems.has(miss):
+			problems.append(miss)
+		var wide := "sign %s: wider than the neon atlas (neon_signs.gd ATLAS_W)" % sign[0]
+		if Neon.word_width(sign[0]) + 2 * Neon.PAD > Neon.ATLAS_W and not problems.has(wide):
+			problems.append(wide)
+
+
+## Compare the emitted roof on flat ground against the LoD2 survey or the highest OSM part.
+func _check_mapped_roof(marks: RefCounted, key: String, rec: MeshProbe.Recorder) -> void:
+	if key not in MAPPED_ROOF_SITES:
+		return
+	var mapped: float = LOD2_ROOF_HEIGHTS.get(key, 0.0)
+	if mapped == 0.0:
+		var site: Dictionary = marks.sites.filter(func(s: Dictionary) -> bool: return s["key"] == key)[0]
+		var parts: Array[Dictionary] = marks._parts_in(site["zone"][0], func(b: Dictionary) -> bool:
+				return float(b["h"]) > float(b["mh"]))
+		for part in parts:
+			mapped = maxf(mapped, float(part["h"]))
+	if mapped <= 0.0:
+		problems.append("%s: no mapped roof height in the tower footprint" % key)
+		return
+	var built := -INF
+	for i in rec.pos.size():
+		if rec.norms[i].y > 0.5:
+			built = maxf(built, rec.pos[i].y)
+	print("check_mesh_quality: %s roof %.2f m, mapped %.2f m" % [key, built, mapped])
+	if absf(built - mapped) > MAPPED_ROOF_TOLERANCE:
+		problems.append("%s: roof %.2f m differs from the mapped %.2f m by more than %.1f m" % [
+				key, built, mapped, MAPPED_ROOF_TOLERANCE])

@@ -378,6 +378,8 @@ func wire(m: Node) -> void:
 	if m.traffic != null:
 		systems["traffic"] = [m.traffic, "last_usec", false]
 		systems["traffic bodies"] = [m.traffic, "spent_usec", true]
+		if m.traffic.bikes != null:
+			systems["bike crashes"] = [m.traffic.bikes, "spent_usec", true]  # F 2026-12-20
 		if m.soft_things != null:
 			systems["soft things"] = [m.soft_things, "spent_usec", true]  # step 7
 		systems["trams"] = [m.trams, "last_usec", false]
@@ -387,6 +389,11 @@ func wire(m: Node) -> void:
 		systems["rivals"] = [m.rivals, "spent_usec", true]
 		counts["cars on screen"] = func() -> int: return m.traffic.visible_count
 		counts["driving"] = func() -> int: return m.traffic.drivers().size()
+		# The share of measured frames with the town's manners on: 0 while a race holds the traffic
+		# or with the switch off.
+		counts["town manners %"] = func() -> int:
+			var held: WeakRef = m.traffic._race_traffic_owner
+			return 100 if m.traffic.town_manners and (held == null or held.get_ref() == null) else 0
 		counts["people"] = func() -> int: return m.walkers.alive_count()
 	if m.jobs != null:
 		systems["jobs+eggs"] = [m, "_jobs_usec", false]
@@ -406,6 +413,8 @@ func wire(m: Node) -> void:
 		systems["buses"] = [m.buses, "spent_usec", true]  # the night-buses loop
 	if m.crazy_drivers != null:
 		systems["crazy drivers"] = [m.crazy_drivers, "spent_usec", true]  # racer AI step 6b part 3: their fares
+	if m.place_scenes != null:
+		systems["place scenes"] = [m.place_scenes, "spent_usec", true]
 	if m.crash_scenes != null:
 		systems["crash scenes"] = [m.crash_scenes, "spent_usec", true]
 	if m.road_life != null:

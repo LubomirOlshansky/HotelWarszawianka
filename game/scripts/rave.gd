@@ -23,6 +23,14 @@ extends "res://scripts/activity.gd"
 ## board_smola, ride, meet, go, go_smola, door_ok, door_out, abort). ✕ gives up (Mati takes the night bus). The rescue calls (missions.gd)
 ## wait while it runs (`rescue_calls` HOLD).
 ##
+## **Smoła's door in pixels** (F 2026-12-24: "a pixel bouncer at the entrance, a cool one", "and the game starts by
+## itself after a scene, and you can leave it"). Smoła only (`_in_pixels`; the autopilot and the checks without a screen
+## keep the cards): the film `smola_door`, then the bouncer's face asks (pixel_talk.gd). All three right: in, gold. One
+## mistake he pretends not to hear (silver). The second gets "Nie dzisiaj." and Mati's advice, once round the Palm on Rondo de
+## Gaulle'a and back (stages LAP, BACK): the bouncer asks whether it is your first time here (`smola_again`), and then three
+## questions again. So the door can be failed, but the night doesn't end there. In: paid, `smola_in`, and the club's game begins with no card between;
+## when the player leaves it (`club_left`, main.gd) comes `smola_out` and the result card with the next chapter's line.
+##
 ## **Two questlines** (story_quests.gd, F 2026-11-09): "Sekretny rave" starts in person at Mati's
 ## block (HOME_LL), "Smoła" on Jerozolimskie by Rondo Dmowskiego (SMOLA_START_LL); each has its own badge and WĄTKI row
 ## (ring("rave") / ring("smola"), meet_in_person(kind), busy_kind(kind)).
@@ -34,7 +42,7 @@ extends "res://scripts/activity.gd"
 ## the run's stages (Stage: PICKUP, MEET, DRIVE, DOOR, RESULT), the door's questions, the pay and
 ## the club's hand-over. The first activity whose cards can run out unanswered (`_card_expired`:
 ## the door's question, the result card) and whose arrow says "???" (`target_label`). The hooded
-## man at the meeting point is a figure of his own (`_hood`, a Beacon without ring or column).
+## man at the meeting point is a figure of his own (`_hood`, a Beacon without its circle).
 ##
 ## Cost: idle, a 0.25 s timer; while a spot is active and near, four draw calls (the lights'
 ## MultiMesh, the dancers' MultiMesh, the booth, the DJ's strip is in the booth), the lights
@@ -44,6 +52,7 @@ extends "res://scripts/activity.gd"
 ## spot's rave on at any hour), --rave=day (the day rave on at any hour), --rave-spot=ID (which
 ## night spot), --rave=0 (none of it), --rave-log.
 
+const Lang := preload("res://scripts/lang.gd")
 const Models := preload("res://scripts/models.gd")
 const LaneGraph := preload("res://scripts/lane_graph.gd")
 const Sfx := preload("res://scripts/sfx.gd")
@@ -106,9 +115,14 @@ const QUESTIONS := [
 ## Right answers that let you in: all three. The first wrong one ends it: "Nie tym razem. Wróć
 ## później." (F, 2026-11-06).
 const DOOR_PASS := 3
+## The words of Smoła's pixel door beside the questions: dialogue.json group `smola_door`, one line a tag.
+const DOOR_WORDS := "smola_door"
 ## A strict door turns the player away at the first wrong answer. Off for now (F, 2026-11-10: "with
 ## each answer you can go in"): the three questions stay as the joke, any answer gets you in.
 const DOOR_STRICT := false
+## Wrong answers the pixel door forgives (F, 2026-12-24: "room for a mistake, at least one", and still a door one can fail):
+## one more and it is once round the Palm and three new questions, as often as it takes. The night never ends there.
+const SLIPS := 1
 ## The night's password: one of these, in LEKTI's line and on the door's card.
 const PASSWORDS := ["BETON", "SYRENA", "MGŁA", "TRAMWAJ ZERO", "PRAGA 97", "BAS", "NEON", "PERON"]
 
@@ -140,6 +154,11 @@ const MEET_FROM := 350.0
 const MEET_TO := 650.0
 ## Stopping: within these metres of the ring, under STOP_KMH, for HOLD s.
 const PICK_R := 7.0
+## The Palm on Rondo de Gaulle'a, and how near the car has to pass (no stop: the whole roundabout counts).
+const PALM_LL := [52.23186, 21.02086]
+const PALM_R := 45.0
+## Who stopped at the door and walked away has to leave the ring this far before it asks again (m).
+const AWAY_R := 20.0
 const MEET_R := 9.0
 const DOOR_R := 12.0
 const STOP_KMH := 9.0
@@ -181,7 +200,7 @@ const FLOOR_R := 9.0
 const TICK := 0.25
 
 ## The run's own stages (the kit's phases come first: idle, the call, the offer, the run).
-enum Stage { NONE, PICKUP, MEET, DRIVE, DOOR, RESULT }
+enum Stage { NONE, PICKUP, MEET, DRIVE, DOOR, RESULT, LAP, BACK }
 
 var graph: LaneGraph
 var radio: Node
@@ -238,9 +257,21 @@ var smola_home := {}
 var quiz: Array = []
 var quiz_i := 0
 var quiz_right := 0
+## At the pixel door: wrong answers so far, and his word on the screen that is no question ("slip", "last"; "" a question).
+var quiz_wrong := 0
+var _his_word := ""
 var rejected := 0
 var raves := 0
 var last_pay := {}
+## The lane by the Palm (`kerb_near`), where the lap after a wrong answer turns back; {} where the map has none.
+var palm := {}
+## The bouncer's face while he talks (pixel_talk.gd).
+var talk: PixelTalk
+## The door's film was seen this night; the player turned round at the door; the club's game is on now, or was.
+var _door_seen := false
+var _turned := false
+var _in_club := false
+var _been_in := false
 
 var _rng := RandomNumberGenerator.new()
 ## The 0.25 s step: the time gathered, and the step's length on the frame it falls due (else 0),
@@ -263,7 +294,7 @@ var _rig: Node3D
 var _lights: MultiMeshInstance3D
 var _dancers: MultiMeshInstance3D
 var _booth: MeshInstance3D
-## The hooded man at the meeting point: a Beacon used only for his figure (no ring, no column).
+## The hooded man at the meeting point: a Beacon used only for his figure (no circle).
 var _hood: Node3D
 var _floor: Array[Vector3] = []
 var spent_usec := 0
@@ -350,6 +381,7 @@ func setup(world: Node3D, seed_value := -1) -> void:
 		home = kerb_near(graph, Notebook.project(origin, float(HOME_LL[0]), float(HOME_LL[1])), 120.0)
 		if not smola.is_empty():
 			smola_home = kerb_near(graph, Notebook.project(origin, float(SMOLA_START_LL[0]), float(SMOLA_START_LL[1])), 120.0)
+			palm = kerb_near(graph, Notebook.project(origin, float(PALM_LL[0]), float(PALM_LL[1])), PALM_R)
 		_log("home %s, smola %s, smola start %s, %d spots" % [not home.is_empty(), not smola.is_empty(), not smola_home.is_empty(), spots.size()])
 	var nights := night_spots()
 	if not nights.is_empty():
@@ -790,9 +822,25 @@ func _run_tick(_dt: float) -> void:
 			_talk(_due, "go" if kind == "rave" else "go_smola")
 			var dest := _dest()
 			var what := "sekretny rave" if kind == "rave" else "selekcja"
-			_status("%s · %s" % [String(dest["name"]).to_upper(), what], "Zatrzymaj się przy bramce", "Stop at the door", _at, dest["door"]["at"], target_colour())
-			if _arrived(_due, _at, _kmh, dest["door"]["at"], DOOR_R):
+			var ask := _words("come_back") if _turned else ["Zatrzymaj się przy bramce", "Stop at the door"]
+			_status("%s · %s" % [String(dest["name"]).to_upper(), what], ask[0], ask[1], _at, dest["door"]["at"], target_colour())
+			var door: Vector3 = dest["door"]["at"]
+			if _turned:
+				_turned = Vector2(_at.x, _at.z).distance_to(Vector2(door.x, door.z)) < AWAY_R
+			elif _arrived(_due, _at, _kmh, door, DOOR_R):
 				_door()
+		Stage.LAP:
+			_talk(_due, "lap")
+			var lap := _words("lap")
+			_status(_title(), lap[0], lap[1], _at, _target, target_colour())
+			if Vector2(_at.x, _at.z).distance_to(Vector2(_target.x, _target.z)) < PALM_R:
+				_round()
+		Stage.BACK:
+			_talk(_due, "back")
+			var bring := _words("back")
+			_status(_title(), bring[0], bring[1], _at, _dest()["door"]["at"], target_colour())
+			if _arrived(_due, _at, _kmh, _dest()["door"]["at"], DOOR_R):
+				_again()
 
 
 func _free() -> bool:
@@ -830,7 +878,7 @@ func target_position() -> Vector3:
 			return pickup["at"]
 		Stage.MEET:
 			return meeting["at"]
-		Stage.DRIVE:
+		Stage.DRIVE, Stage.BACK:
 			return _dest()["door"]["at"]
 	return _target
 
@@ -944,7 +992,7 @@ func _rig_tick(dt: float) -> void:
 			dialogue.say_ambient(spot, "", "rave_crowd", active_mode, 3.6, BUBBLE, 2.3)
 	if not _noticed and active_mode == "night" and phase == Phase.IDLE and not waiting and near < NOTICE_R and hud != null:
 		_noticed = true
-		hud.toast("Ktoś tu robi imprezę… Słuchaj MORDOR FM", "Someone's throwing a party here… Listen to MORDOR FM")
+		hud.toast("Ktoś tu robi imprezę… Słuchaj MORDOR FM", "A party here… Listen to MORDOR FM")
 
 
 ## The dancers bob on the beat (a hop on every beat, a sway), the DJ behind the table nods.
@@ -1138,11 +1186,11 @@ func _refused(timed_out: bool) -> void:
 		return
 	if timed_out:
 		if phase == Phase.RING:
-			hud.toast("Nieodebrane połączenie: %s" % FRIEND, "Missed call: %s" % FRIEND)
+			hud.toast("Nieodebrane: %s" % FRIEND, "Missed call: %s" % FRIEND)
 	elif phase == Phase.RING:
 		hud.toast("Odrzucono. Mati pójdzie sam. Na czarno.", "Declined. Mati will go alone. In black.")
 	else:
-		hud.toast("„Dobra. Ale jak będą o tym mówić w poniedziałek, to nie płacz.”", "\"Fine. But when they're talking about it on Monday, don't cry.\"")
+		hud.toast("„Dobra. Tylko w poniedziałek nie płacz.”", "\"Fine. Just don't cry on Monday.\"")
 
 
 ## JADĘ! (Mati waiting at his block: the dashed ring, waving) or met in person (already in the car).
@@ -1278,8 +1326,178 @@ func _door() -> void:
 	quiz = door_quiz(password if kind == "rave" and heard else "", _rng)
 	quiz_i = 0
 	quiz_right = 0
+	quiz_wrong = 0
+	if _in_pixels():
+		var film: Array[String] = ["smola_door"]
+		play_scenes([] as Array[String] if _door_seen else film, _face)
+		_door_seen = true
+		return
 	_ask()
 
+
+# --- Smoła's door in pixels -----------------------------------------------------------------------
+
+## A line of the pixel door, [pl, en].
+func _words(tag_of: String) -> Array:
+	return (dialogue.line(DOOR_WORDS, tag_of, true) as Array).slice(0, 2)
+
+
+func _title() -> String:
+	var w := _words("status")
+	return Lang.pick(str(w[0]), str(w[1]))
+
+
+## This night's door is the pixel one: Smoła, a person playing, a screen to show it on.
+func _in_pixels() -> bool:
+	return kind == "smola" and not autopilot and _scene_up.is_valid() and PixelTalk.there("smola")
+
+
+## The bouncer's face, and his first question.
+func _face() -> void:
+	talk = PixelTalk.new("smola", dialogue)
+	talk.answered.connect(_face_answer)
+	if not show_talk(talk, _face_gone):
+		talk = null
+		_ask()
+		return
+	_his_word = ""
+	_face_ask()
+
+
+func _face_ask() -> void:
+	var q: Array = quiz[quiz_i]
+	talk.ask("bouncer", q[0], q[1], int(q[2]), "%d/%d" % [quiz_i + 1, quiz.size()])
+	_log("door %d: %s" % [quiz_i + 1, q[0][1]])
+
+
+## He has shown what he thinks of the answer: the next question, the one mistake he forgives, or his last word.
+## LEFT: the player turned round (after his last word that changes nothing).
+func _face_answer(i: int) -> void:
+	if _his_word == "last":
+		talk.close()
+		return
+	if i == PixelTalk.LEFT:
+		_turned = true
+		talk.close()
+		return
+	if _his_word == "slip":
+		_his_word = ""
+		_face_ask()
+		return
+	if i == int(quiz[quiz_i][2]):
+		quiz_right += 1
+	else:
+		quiz_wrong += 1
+	quiz_i += 1
+	var said := "refused" if quiz_wrong > SLIPS else "passed" if quiz_right == quiz.size() else "passed_just"
+	_his_word = "last"
+	if quiz_wrong <= SLIPS and quiz_i < quiz.size():
+		if i == int(quiz[quiz_i - 1][2]):
+			_his_word = ""
+			_face_ask()
+			return
+		said = "slip"
+		_his_word = "slip"
+	talk.ask("bouncer", _words(said), [_words(said + "_ok")])
+
+
+## The face is gone: back to the car, off round the Palm, or in.
+func _face_gone() -> void:
+	talk = null
+	if not _turned and quiz_wrong <= SLIPS:
+		_let_in()
+	elif _turned or not _errand():
+		_turned = true
+		_show_door()
+
+
+## Off round the Palm. False when the map has no lane there.
+func _errand() -> bool:
+	if palm.is_empty():
+		return false
+	stage = Stage.LAP
+	_hold_t = 0.0
+	_talk_t = 1.0
+	_beacon.recolour(target_colour())
+	var at: Vector3 = palm["at"]
+	set_target(Vector2(at.x, at.z), false, at, PICK_R)
+	_log("refused: once round the Palm")
+	return true
+
+
+## Round it, without stopping: back to the door.
+func _round() -> void:
+	_show_door()
+	stage = Stage.BACK
+	_talk_t = 2.0
+	hud.cue("checkpoint")
+	_log("round the Palm")
+
+
+## At the door again. He never remembers a face, or says so: three questions from the start.
+func _again() -> void:
+	quiz = door_quiz("", _rng)
+	quiz_i = 0
+	quiz_right = 0
+	quiz_wrong = 0
+	stage = Stage.DOOR
+	clear_target()
+	hide_status()
+	var film: Array[String] = ["smola_again"]
+	play_scenes(film, _face)
+
+
+## In: the pay is banked before the films, so that an app closed under them loses nothing.
+func _let_in() -> void:
+	stage = Stage.RESULT
+	_hood.visible = false
+	result = Result.GOLD if quiz_right >= DOOR_PASS else Result.SILVER
+	var p := pay_for(true)
+	last_pay = {"zl": p[0], "respect": p[1], "result": "in", "right": quiz_right}
+	pay_and_bank(p[0], p[1], "rave")
+	raves += 1
+	_log("Smoła: in, %d/3 right, +%d zł +%d respect" % [quiz_right, p[0], p[1]])
+	var film: Array[String] = ["smola_in"]
+	play_scenes(film, _into_club)
+
+
+## The film ends in the dark, and the club's own game begins there.
+func _into_club() -> void:
+	if not enter_club.is_valid() or (wallet != null and not wallet.spend(ENTRY)):
+		_after_club()
+		return
+	_in_club = true
+	_been_in = true
+	enter_club.call("SMOŁA", "SMOŁA")
+
+
+## The player came out of the club (main.gd `_on_club_left`): the photo with the bouncer, then the result.
+func club_left() -> void:
+	if not _in_club:
+		return
+	_in_club = false
+	var film: Array[String] = ["smola_out"]
+	play_scenes(film, _after_club)
+
+
+func _after_club() -> void:
+	var paid := _words("paid")
+	var pl := str(paid[0]) % [last_pay["zl"], last_pay["respect"]]
+	var en := str(paid[1]) % [last_pay["zl"], last_pay["respect"]]
+	if _been_in:
+		var ticket := _words("ticket")
+		pl += " " + str(ticket[0]) % ENTRY
+		en += " " + str(ticket[1]) % ENTRY
+	var nid := handoff_id()
+	if nid != "":
+		var next := handoff_line(nid)
+		pl += "\n" + str(next[0])
+		en += "\n" + str(next[1])
+	_been_in = true  # its OK never leads in again
+	show_card(["SMOŁA", "SMOŁA"], [pl, en], PackedStringArray(["OK"]), RESULT_LIFE)
+
+
+# --- the door's cards -----------------------------------------------------------------------------
 
 func _ask() -> void:
 	var q: Array = quiz[quiz_i]
@@ -1374,12 +1592,12 @@ func _card_pressed(i: int) -> void:
 		Stage.DOOR:
 			_answer(i)
 		Stage.RESULT:
-			var go_in := i == 0 and String(last_pay.get("result", "")) != "out" and enter_club.is_valid()
+			var go_in := i == 0 and not _been_in and String(last_pay.get("result", "")) != "out" and enter_club.is_valid()
 			var t := ["SMOŁA", "SMOŁA"] if kind == "smola" else ["SEKRETNY RAVE", "SECRET RAVE"]
 			finish()
 			if go_in and wallet != null and not wallet.spend(ENTRY):
 				go_in = false
-				hud.toast("Brakuje na bilet. Bramkarz kiwa głową: następnym razem.", "Not enough for the ticket. The bouncer nods: next time.")
+				hud.toast("Brakuje na bilet. Następnym razem.", "Not enough for the ticket. Next time.")
 				_log("door: not enough for the %d zł ticket" % ENTRY)
 			if go_in:
 				_log("door: paid %d zł" % ENTRY)
@@ -1402,7 +1620,7 @@ func _card_expired() -> void:
 
 ## The ✕ gives up only on the way: at the door and on the result card the night plays out.
 func _can_abort() -> bool:
-	return stage in [Stage.PICKUP, Stage.MEET, Stage.DRIVE]
+	return stage in [Stage.PICKUP, Stage.MEET, Stage.DRIVE, Stage.LAP, Stage.BACK]
 
 
 ## Dropped on the way (the ✕, the clock): the toast says Mati takes the night bus, and nothing of
@@ -1439,6 +1657,11 @@ func _ended() -> void:
 	quest_spot = -1
 	kind = ""
 	quiz = []
+	talk = null
+	_door_seen = false
+	_turned = false
+	_in_club = false
+	_been_in = false
 	_hold_t = 0.0
 	tease_in = _rng.randf_range(NEXT_TEASE.x, NEXT_TEASE.y)
 	_log("LEKTI again in %.0f s" % tease_in)

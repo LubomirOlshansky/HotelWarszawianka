@@ -25,6 +25,9 @@ const Lang := preload("res://scripts/lang.gd")
 const UiKit := preload("res://scripts/ui_kit.gd")
 const WORDS_PATH: String = "res://data/dialogue.json"
 const GROUP: String = "padel3d"
+## The five pairs' own lines: how they play, and what they say after a match.
+const PAIR_GROUP: String = "padel_pairs"
+const Pairs := preload("res://scripts/padel_pairs.gd")
 const READING_SIZE := 14
 
 ## The game's own kit (docs/design/ui-kit.md) in Costa's places and sizes: gold is the one main
@@ -55,6 +58,7 @@ const DLG_W: float = 560.0
 const FOOT_H: float = 76.0
 const CARD_LH: float = 18.0
 const HELP_LH: float = 20.0
+const CUP_H: float = 72.0
 const MODAL: Array[StringName] = [&"venues", &"match", &"difficulty", &"practice", &"settings", &"help", &"pause", &"result"]
 const DEFAULTS: Dictionary = {"move_assist": 1.0, "aim_assist": 1.0, "slow_start": false, "camera": &"follow",
 	"guide": true, "sound": true, "voices": true, "haptics": true, "intro": true, "camera_fx": true}
@@ -94,7 +98,9 @@ var _quality: int = 2
 var _best_target: int = 0
 var _streak: int = 0
 var _cfg: Dictionary = DEFAULTS.duplicate()
-var _match_mode: StringName = &"quick"
+var _match_mode: StringName = &"cup"
+## Where the cup stands (padel_pairs.gd `after`): {"round", "titles"}.
+var _cup: Dictionary = {}
 var _prac_mode: StringName = &"practice"
 var _level: int = 0
 var _help_tab: int = 0
@@ -220,6 +226,7 @@ func setup(info: Dictionary) -> void:
 	_best_target = int(info.get("best_target", _best_target))
 	_streak = int(info.get("streak", _streak))
 	_level = int(info.get("preferred_level", _level))
+	_cup = info.get("cup", _cup)
 	var st: Variant = info.get("settings", null)
 	if st is Dictionary:
 		for key: Variant in (st as Dictionary):
@@ -339,7 +346,7 @@ static func _load_words() -> Dictionary:
 	var words := {}
 	var d: Variant = JSON.parse_string(FileAccess.get_file_as_string(WORDS_PATH))
 	if d is Dictionary:
-		for l: Variant in (d as Dictionary).get(GROUP, []):
+		for l: Variant in ((d as Dictionary).get(GROUP, []) as Array) + ((d as Dictionary).get(PAIR_GROUP, []) as Array):
 			if l is Array and (l as Array).size() >= 3 and (l as Array)[2] is Dictionary:
 				var k: String = str(((l as Array)[2] as Dictionary).get("only", ""))
 				if not words.has(k):
@@ -357,6 +364,11 @@ func _w(key: String, repl: Dictionary = {}, index: int = 0) -> String:
 	for k: Variant in repl:
 		out = out.replace("{%s}" % str(k), str(repl[k]))
 	return out
+
+
+## The two names of a pair (padel_pairs.gd), "Pani Halina / Pan Heniek".
+static func pair_names(pair: Dictionary) -> String:
+	return "%s / %s" % (pair["names"] as Array)
 
 
 ## "{n} uderzenie / uderzenia / uderzeń" (Polish plural rule) or "{n} shot(s)".
@@ -991,17 +1003,31 @@ func _build_play(practice: bool) -> void:
 		most = maxi(most, lines.size())
 	var card_h: float = 36.0 + CARD_LH * float(most) + 12.0
 	var row_y: float = HEAD_H
-	var card_y: float = row_y + 52.0 + 8.0
+	# The cup is the first thing on offer. A court you walked into can't be changed, so its row makes room.
+	var venue_row: bool = practice or not _fixed
+	var cup_y: float = row_y + (52.0 + 8.0 if venue_row else 0.0)
+	var card_y: float = cup_y + (0.0 if practice else CUP_H + 8.0)
 	var lab_y: float = card_y + card_h + 16.0
 	var seg_y: float = lab_y + 12.0
 	var body_end: float = seg_y + 52.0 + 8.0
 	_frame(_w("practice" if practice else "play"), DLG_W, body_end + FOOT_H, &"back", FOOT_H)
 	# Venue row.
-	var vr: W = _bw(&"vrow", &"venue", Rect2(PAD_X, row_y, iw, 52.0), not _fixed)
-	vr.tag = _venue
-	vr.enabled = not _fixed
-	vr.text = _venue_name(_venue)
-	vr.sub = _w("venue")
+	if venue_row:
+		var vr: W = _bw(&"vrow", &"venue", Rect2(PAD_X, row_y, iw, 52.0), not _fixed)
+		vr.tag = _venue
+		vr.enabled = not _fixed
+		vr.text = _venue_name(_venue)
+		vr.sub = _w("venue")
+	if not practice:
+		var at: int = clampi(int(_cup.get("round", 0)), 0, Pairs.FINAL)
+		var rivals: Dictionary = Pairs.pair(at)
+		var cup: W = _bw(&"cupcard", &"cup", Rect2(PAD_X, cup_y, iw, CUP_H), true)
+		cup.text = _w("cup")
+		cup.sub = _w("cup_round", {"n": at + 1, "names": pair_names(rivals)})
+		cup.lines = PackedStringArray([_w(str(rivals["id"]) + "_d")])
+		cup.on = cur == &"cup"
+		cup.tag = at
+		cup.val = float(int(_cup.get("titles", 0)))
 	# Mode cards.
 	for i: int in 3:
 		var c: W = _bw(&"card", keys[i], Rect2(PAD_X + float(i) * (cw + gap), card_y, cw, card_h), true)
@@ -1110,8 +1136,8 @@ func _build_help() -> void:
 	var iw: float = width - PAD_X * 2.0
 	var tabs: Array[String] = [_w("tab_touch"), _w("tab_keys"), _w("tab_pad")]
 	var pre: String = ["touch", "keys", "pad"][_help_tab]
-	var rows: Array[String] = ["h_move", "h_hit", "h_lob", "h_special"]
-	var rkeys: Array[String] = ["%s_move" % pre, "%s_hit" % pre, "%s_lob" % pre, "%s_special" % pre]
+	var rows: Array[String] = ["h_move", "h_hit", "h_petarda", "h_lob", "h_special"]
+	var rkeys: Array[String] = ["%s_move" % pre, "%s_hit" % pre, "%s_petarda" % pre, "%s_lob" % pre, "%s_special" % pre]
 	var dx: float = iw * 0.36
 	var dwid: float = iw - dx
 	var dlh: float = HELP_LH
@@ -1124,7 +1150,7 @@ func _build_help() -> void:
 	var row_ys: Array[float] = []
 	var row_hs: Array[float] = []
 	var descs: Array[PackedStringArray] = []
-	for i: int in 4:
+	for i: int in rows.size():
 		var dl: PackedStringArray = _wrap(_w(rkeys[i]), UiKit.T_META, 500, dwid)
 		descs.append(dl)
 		var rh: float = maxf(44.0, dlh * float(dl.size()) + 16.0)
@@ -1142,7 +1168,7 @@ func _build_help() -> void:
 	it.col = UiKit.SUB
 	it.lh = dlh
 	_segments(PAD_X, tab_y, iw, tabs, _help_tab, &"tab")
-	for i: int in 4:
+	for i: int in rows.size():
 		_bw(&"rule", &"", Rect2(PAD_X, row_ys[i] + row_hs[i] - 1.0, iw, 1.0))
 		_txt(true, _w(rows[i]), PAD_X, row_ys[i] + row_hs[i] * 0.5, UiKit.T_NAME, 600, UiKit.INK, 0, 0.0, dx - 8.0)
 		var dt: W = _bw(&"text", &"", Rect2(PAD_X + dx, row_ys[i] + (row_hs[i] - dlh * float(descs[i].size())) * 0.5, dwid, dlh * float(descs[i].size())))
@@ -1229,8 +1255,17 @@ func _build_result() -> void:
 		if not analysis.is_empty():
 			analysis = analysis + [["winners", win_pair[0], win_pair[1]], ["errors", fl_pair[0], fl_pair[1]]]
 	var rpitch: float = 32.0
+	var cup: Dictionary = _data.get("cup", {})
+	if not cup.is_empty():
+		var ahead: Dictionary = Pairs.pair(int(cup["round"]))
+		rows.insert(1, [_w("cup"), "%d / %d" % [int(cup["passed"]), Pairs.PAIRS.size()] if int(cup["passed"]) < Pairs.PAIRS.size() \
+				else _w("cup_titles", {"n": int(cup["titles"])})])
+		rows.insert(2, [_w("cup_ahead") if won else _w("cup_stay"), pair_names(ahead)])
+	var quote: String = str(_data.get("quote", ""))
 	var reason: String = str(_data.get("reason", ""))
-	if not reason.is_empty():
+	if not quote.is_empty():
+		reason = quote
+	elif not reason.is_empty():
 		var rk: String = "r_" + reason.to_lower().replace(" ", "_")
 		reason = _w(rk) if _words.has(rk) else reason
 	# The actions: [id, words key, icon, kind]. The foot has up to two rows (the secondary actions, then
@@ -1241,8 +1276,9 @@ func _build_result() -> void:
 	var top: Array = btns.duplicate()
 	var bottom: Array = []
 	if not story:
-		bottom.append([&"rematch", "rematch", &"arrow", &"primary"])
-		if won and lvl < 2 and not _data.has("rows"):
+		var again: String = "rematch" if cup.is_empty() or not won else ("cup_again" if int(cup["round"]) == 0 else "cup_next")
+		bottom.append([&"rematch", again, &"arrow", &"primary"])
+		if won and cup.is_empty() and lvl < 2 and not _data.has("rows"):
 			bottom.append([&"harder", "harder", &"", &"secondary"])
 	# The city is one tap away after any match; the club is behind the house in the corner.
 	if story:
@@ -1336,6 +1372,8 @@ func _build_intro() -> void:
 	var mode: StringName = StringName(str(_data.get("mode", &"quick")))
 	var round_key: String = "round_" + str(mode)
 	var tag: String = "%s · %s" % [_w("tag_city"), _w(round_key)]
+	if _data.has("round"):
+		tag = "%s · %d / %d" % [_w(round_key), int(_data["round"]) + 1, Pairs.PAIRS.size()]
 	var title: String = _venue_name(venue)
 	var us: String = str(_data.get("us", ""))
 	var them: String = str(_data.get("them", ""))
@@ -1518,6 +1556,8 @@ func _paint(w: W) -> void:
 			_ring(w, w.rad)
 		&"card":
 			_paint_card(w)
+		&"cupcard":
+			_paint_cup(w)
 		&"vrow":
 			_paint_vrow(w)
 		&"vcard":
@@ -1634,6 +1674,29 @@ func _paint_card(w: W) -> void:
 	_ring(w, 12.0)
 
 
+## The cup: its name, who waits in this round and how they play, five balls for five rounds.
+func _paint_cup(w: W) -> void:
+	var r := Rect2(Vector2.ZERO, w.size)
+	if w.on:
+		_rr(w, r, UiKit.GOLD_TINT, 12.0, UiKit.GOLD, 1)
+	else:
+		_rr(w, r, UiKit.RAISED_HI if w.down else UiKit.RAISED, 12.0, UiKit.LINE, 1)
+	Icons.draw(w, &"trophy", Vector2(30.0, r.size.y * 0.5), 30.0, UiKit.GOLD, 2.0)
+	var x: float = 58.0
+	var room: float = r.size.x - x - 12.0
+	var dots: float = 5.0 * 16.0
+	_put(w, w.text, x, 17.0, UiKit.T_NAME, 700, UiKit.INK, 0, 0.0, room - dots - 8.0)
+	for i: int in Pairs.PAIRS.size():
+		var c := Vector2(r.size.x - 12.0 - dots + 16.0 * float(i) + 8.0, 17.0)
+		if i < int(w.tag):
+			w.draw_circle(c, 5.0, UiKit.GOLD, true, -1.0, true)
+		else:
+			w.draw_arc(c, 4.5, 0.0, TAU, 20, UiKit.GOLD if i == int(w.tag) else UiKit.MUTED, 1.6, true)
+	_put(w, w.sub, x, 36.0, UiKit.T_META, 600, UiKit.INK, 0, 0.0, room)
+	_put(w, w.lines[0], x, 55.0, UiKit.T_META, 500, UiKit.SUB, 0, 0.0, room)
+	_ring(w, 12.0)
+
+
 func _paint_vrow(w: W) -> void:
 	var r := Rect2(Vector2.ZERO, w.size)
 	_rr(w, r, UiKit.RAISED_HI if w.down else UiKit.RAISED, 12.0, UiKit.LINE, 1)
@@ -1742,7 +1805,7 @@ func _act(w: W) -> void:
 				_venue = w.id
 				_emit(&"venue", {"venue": _venue})
 				back()
-		&"quick", &"tiebreak", &"full":
+		&"cup", &"quick", &"tiebreak", &"full":
 			_match_mode = w.id
 			_build(false)
 			_restore_named(w.id)

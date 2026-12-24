@@ -728,7 +728,7 @@ func _s10_shop(base: float) -> void:
 	var body := PackedVector2Array([S10_SHOP[0] + inward * 2.1, S10_SHOP[0] + inward * 2.1 + south * door_end,
 			S10_SHOP[0] + south * door_end, S10_SHOP[1], S10_SHOP[2], S10_SHOP[3]])
 	_prism(body, _ground_under(S10_SHOP) - 0.8, high + 0.05, S10_WALL.darkened(0.08), SN_CLEAR, M_STONE)
-	_collide(body)
+	_collide(S10_SHOP)  # The whole block: the entrance recess is for people, not cars.
 	# South: the entrance, three display bays, the lit steps.
 	var width := kit_front(S10_SHOP[0], S10_SHOP[1])
 	kit_reel_tag("shop_entrance", 0, 0)

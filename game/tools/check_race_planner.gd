@@ -58,6 +58,7 @@ const LaneGraph := preload("res://scripts/lane_graph.gd")
 const RouteLine := preload("res://scripts/route_line.gd")
 const RaceCuts := preload("res://scripts/race_cuts.gd")
 const ChaseRoute := preload("res://scripts/police/chase_route.gd")
+const CrazyRoute := preload("res://scripts/crazy_route.gd")
 const RaceCommit := preload("res://scripts/race_commit.gd")
 
 const JANUSZ := "Janusz z Paszatem"
@@ -726,6 +727,8 @@ func _retarget_memory() -> void:
 	for d: Traffic.Driver in [first, other]:
 		d.chase = true
 		chase.join(d, 30.0, Vector2.ONE)
+	_expect(traffic._race_traffic_owner == null, "a police chase took the town's traffic manners away")
+	_fare_keeps_town_manners(traffic, e)
 	var blocked := {e: true}
 	var goal: int = _graph.e_b[e]
 	var previous := -1
@@ -988,6 +991,26 @@ func _commit_switch(traffic: Traffic, ready: RacePlanner.Plan, back: RacePlanner
 	traffic.remove(d)
 
 
+## A crazy driver's fare is one car's errand: it claims nothing, neither from a town with its manners
+## nor from a street race that holds the traffic.
+func _fare_keeps_town_manners(traffic: Traffic, e: int) -> void:
+	var fares := CrazyRoute.new()
+	fares.graph = _graph
+	fares.traffic = traffic
+	fares.planner = _bench.planner
+	fares.planned = true
+	var held := traffic._race_traffic_owner
+	var d := traffic.add_police(e, 0, _graph.e_s0[e])
+	d.crazy = 1
+	fares.join(d)
+	var session: RaceSession = fares.ride_of(d).session
+	session.add(d, "fare", Ladder.DEFAULT_RACER, Vector2.ONE, {"cuts": false, "plan": false})
+	_expect(traffic._race_traffic_owner == held, "a crazy driver's fare changed who holds the town's traffic")
+	fares.leave(d)
+	d.crazy = 0
+	traffic.remove(d)
+
+
 ## A rival resend also preserves its approach. Only advancing the course changes the leg.
 func _rival_retarget(traffic: Traffic, approach: int, exit: int) -> void:
 	var body := Node3D.new()
@@ -1003,6 +1026,7 @@ func _rival_retarget(traffic: Traffic, approach: int, exit: int) -> void:
 	while not p.step(approach, 5000):
 		pass
 	session.start(r)
+	_expect(traffic._race_traffic_owner != null, "a street race no longer holds the traffic it was tuned on")
 	_expect(d.next_edge == exit, "the rival fixture did not select its first exit")
 	var conn := d.conn
 	session.retarget(899, INF, false)
@@ -1011,7 +1035,9 @@ func _rival_retarget(traffic: Traffic, approach: int, exit: int) -> void:
 		pass
 	session.resend(r)
 	_expect(d.next_edge == exit and d.conn == conn, "a same-leg rival objective change replaced the committed movement")
+	_fare_keeps_town_manners(traffic, approach)
 	session.end()
+	_expect(traffic._race_traffic_owner == null, "a finished street race kept the town's traffic")
 	traffic.remove(d)
 	body.free()
 

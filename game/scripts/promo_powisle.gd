@@ -396,8 +396,10 @@ func _instances(parent: Node3D, mesh: ArrayMesh, count: int, mat: ShaderMaterial
 	var mm := MultiMesh.new()
 	mm.transform_format = MultiMesh.TRANSFORM_3D
 	mm.use_custom_data = true
+	Models.InstanceBuffers.prepare(mm)
 	mm.mesh = mesh
 	mm.instance_count = count
+	Models.InstanceBuffers.whiten(mm)
 	var drawable := MultiMeshInstance3D.new()
 	drawable.multimesh = mm
 	drawable.material_override = mat

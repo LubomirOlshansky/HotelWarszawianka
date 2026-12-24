@@ -47,7 +47,7 @@ F 2026-11-26 named five; on 2026-11-27 F added Smoła ("a strong quest"), so it 
 | 2 | Stanęło TESŁO | Bartek | 14:00 | helicopter (F 2026-12-10: car on Plac Konstytucji by MDM, charger by Stadion Leguminy next to DESKA) |
 | 3 | Padel na Desce | Kuba | 16:00 | on foot |
 | 4 | Wyścig krzeseł | Aga z IT | 18:00 | office chair (F 2026-12-10: the chair race joins the story; Aga phones, the Spire's staff door off Łucka, a finished race completes it, a win is gold; THE TAPCZAN stays a side quest) |
-| 5 | Smoła | Mati | 22:00 | the club (Za deckami inside) |
+| 5 | Smoła | Mati | 22:00 | the club (Do świtu inside) |
 | 6 | Nocny spot | Darek | 23:30 | race |
 | 7 | Wiślana Szprotka | Szymek | 06:30 | boat |
 

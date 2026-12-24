@@ -30,7 +30,6 @@ extends SceneTree
 const Boot := preload("res://scripts/boot.gd")
 const Lang := preload("res://scripts/lang.gd")
 const Settings := preload("res://scripts/settings.gd")
-const ErrorTrap := preload("res://scripts/error_trap.gd")
 const STUB := "user://check_boot_stub.tscn"
 const SETTINGS := "user://check_boot_settings.cfg"
 const SESSION := "user://check_boot_session.log"
@@ -41,7 +40,7 @@ const PLAN := "user://check_boot_load_bar_settings.cfg"
 ## Every script loaded before the first frame (22 ms together in a release build, 2026-11-12).
 ## Adding one here is a decision: it and everything it preloads delay the title. ui_kit.gd (2026-11-20,
 ## UI kit step 4): the title's buttons are kit buttons; it preloads nothing, only constants and builders.
-const BOOT_SCRIPTS: Array[String] = ["boot.gd", "error_trap.gd", "follow_camera.gd", "lang.gd",
+const BOOT_SCRIPTS: Array[String] = ["boot.gd", "error_trap.gd", "follow_camera.gd", "lang.gd", "launch_mark.gd",
 		"release.gd", "safe_file.gd", "settings.gd", "tiers.gd", "title.gd", "ui_kit.gd"]
 
 var _problems := 0

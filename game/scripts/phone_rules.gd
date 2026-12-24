@@ -12,7 +12,8 @@ extends RefCounted
 ## "pin" and "trip": a chosen map entry and an available pickup, "jobs_done": int,
 ## "story": {} or {"id", "title": [pl, en], "friend": [pl, en], "n", "of"} (the story's
 ## next chapter), "garage_buy": [] or [pl, en] (a thing at Mirek's the wallet can pay for now),
-## "missed": [{"tag", "who"}] (the director's inbox, oldest first)}.
+## "missed": [{"tag", "who"}] (the director's inbox, oldest first), "missed_off": the tags among them that
+## cannot be called back now}.
 ## Model: {"title": [pl, en], "story": a dedicated chapter ticket, "next": the optional destination,
 ## "missed": [{"tag", "who", "title", "sub"}] (newest first, at most MISSED_ROWS), "apps": [app]}, an app
 ## {"key", "title": [pl, en], "sub": [pl, en], "colour", "enabled": bool}.
@@ -63,7 +64,7 @@ static func keys() -> Array:
 			"chapter_blocked", "story_busy", "next_line", "next_call", "next_blocked", "next_far", "next_pin_now",
 			"b_route", "b_ride", "next_route", "ride_short", "next_trip", "next_ride", "next_pin", "map_pin", "stand", "stale",
 			"next_garage_sub", "missed", "missed_sub", "missed_expired",
-			"k_pin", "k_garage", "k_trip", "b_guide", "b_callback", "story_label", "story_complete", "story_land", "story_missed",
+			"k_pin", "k_garage", "k_trip", "b_guide", "b_callback", "messages_missed", "story_label", "story_complete", "story_land", "story_missed",
 			"story_call", "story_callback", "story_route", "story_underway", "story_resume", "story_retry", "story_look", "story_show", "story_ignore",
 			"story_chapters", "story_current", "story_prerequisite", "story_skipped", "story_skipped_replay", "story_medal_replay",
 			"story_gold", "story_silver", "story_ended", "story_skip_trouble", "story_skip_retry_title", "story_skip_retry_body",
@@ -246,7 +247,8 @@ static func missed_of(facts: Dictionary) -> Array:
 	var story_calls := str(story.get("action", "call")) in ["call", "callback", "retry", "resume"]
 	var story_id := str(story.get("id", ""))
 	var box: Array = (facts.get("missed", []) as Array).filter(func(entry: Dictionary) -> bool:
-		return not story_calls or story_id == "" or entry.get("story", "") != story_id)
+		return not (facts.get("missed_off", []) as Array).has(entry.get("tag", "")) \
+				and (not story_calls or story_id == "" or entry.get("story", "") != story_id))
 	for i in range(box.size() - 1, -1, -1):
 		if out.size() >= MISSED_ROWS:
 			break

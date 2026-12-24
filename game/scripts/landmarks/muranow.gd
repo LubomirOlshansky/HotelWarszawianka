@@ -1797,11 +1797,6 @@ static func _km(u: float, v: float) -> Vector2:
 	return KM_O + KM_U * u + KM_V * v
 
 
-static func _km_uv(p: Vector2) -> Vector2:
-	var d := p - KM_O
-	return Vector2(d.dot(KM_U), d.dot(KM_V))
-
-
 func _km_frame() -> void:
 	_o = KM_O
 	_a = KM_U
@@ -2545,48 +2540,67 @@ func _km_garden(g: float, roof: float) -> void:
 # --- POLIN and the Ghetto Heroes Monument (Muranów, 2026-11-02) ----------------------------------
 
 ## Muzeum Historii Żydów Polskich POLIN (Lahdelma & Mahlamäki, 2013; spec
-## docs/landmarks/specs/polin.md), from the Mac's reference set refs/polin/ (25 Commons photos,
-## the GUGiK ortho, REPORT.md) and the LoD2 roof: an 18 m box of grey-green glass fins with one
-## curved cut through it: the canyon, a tall wedge 15 m wide at the foot and 3.5 m at the top on
-## the east front, the glazed slot across the roof with its south lip lifted, and the big glazed
-## "lens" on the west front. Frame: u along the east front from the north corner southwards,
-## +v into the building; origin the canyon's centre on the front.
-const POLIN_O := Vector2(-2067.3, -1704.1)
+## docs/landmarks/specs/polin.md): a square box of grey-green glass fins, 68 m a side and 20 m to
+## the crest of its edge, with one curved cut through it: the canyon on the east front, the S-shaped
+## crevice across the roof with its south lip lifted, and the big lens on the west front. The roof
+## behind the lens swells into a smooth hump (over the canyon hall's curved wall); a sunk
+## trench on the north holds the cooling units. Second build (2026-12-24, for the view from above):
+## outline, roof and lens measured on the 3D view, laid over the plan point by point.
+## Frame `_polin_box`: s along the north-west front from the north corner to the west one, t along
+## the east front from the north corner southwards. The canyon keeps its own frame: u along the
+## east front, +v into the building; origin its centre on the front.
+const POLIN_N := Vector2(-2092.7, -1745.3)
+const POLIN_S := 67.4                     # the north-west front
+const POLIN_T := 68.0                     # the east front
+const POLIN_O := Vector2(-2068.1, -1703.6)
 const POLIN_U := Vector2(0.508, 0.861)
-const POLIN_H := 18.0                     # photos and the ortho's shadows; LoD2 26.0 over ground 8.0
-const POLIN_DEPTH := 9.0                  # where the canyon's glass stands, from the front
-## The canyon's sides at the foot and at the roof (u at v = 0, 3, 6, 9): the north wall curves
+const POLIN_H := 18.6                     # the roof over the ground; LoD2 18.0, the 3D view 18.7
+const POLIN_CREST := 20.0                 # the glass edge standing round the roof
+const POLIN_GUTTER := 2.2                 # the walkway sunk between the edge and the roof
+const POLIN_DEPTH := 6.0                  # where the canyon's glass stands, from the front
+## The canyon's sides at the foot and at the roof (u at v = 0, 2, 4, 6): the north wall curves
 ## and flares into the plaza, the south side is a straight plane leaning back.
 const POLIN_N_FOOT := [-7.5, -4.8, -3.2, -2.5]
 const POLIN_N_TOP := [-1.6, -1.5, -1.4, -1.2]
 const POLIN_S_FOOT := [7.5, 5.8, 4.2, 2.5]
 const POLIN_S_TOP := [1.9, 1.7, 1.4, 1.2]
-## The glazed slot across the roof (the ortho), on to ~7.5 m inside the west front.
-const POLIN_SLOT := [Vector2(-2075.0, -1699.5), Vector2(-2089.0, -1698.7), Vector2(-2100.0, -1692.0),
-		Vector2(-2111.0, -1684.4), Vector2(-2122.0, -1674.5)]
-const POLIN_SLOT_HW := 1.1
-const POLIN_LIP_UP := 2.5                 # the slot's south lip over the roof (LoD2 2.3, shadow 3-3.5)
-const POLIN_LIP_W := 11.0
-const POLIN_LENS := Vector2(-2132.0, -1680.0)
-const POLIN_LENS_HW := 18.5
-const POLIN_LENS_TOP := 13.5
-const POLIN_FINS := Color("#8a9ba0")      # grey-green glass fins (mid; lit #adb3ad, shade #566466)
+## The crevice across the roof as pairs: its north edge [s, t], its south lip [s, t], how far the
+## lip stands over the roof and how deep the crevice is at the lip's foot.
+const POLIN_CREVICE := [
+	[Vector2(7.5, 47.5), Vector2(6.3, 51.0), 0.1, 0.2], [Vector2(11.0, 43.5), Vector2(10.5, 48.4), 0.6, 0.9],
+	[Vector2(16.8, 40.7), Vector2(16.0, 46.6), 1.0, 1.6], [Vector2(22.5, 40.0), Vector2(22.0, 46.1), 1.3, 1.7],
+	[Vector2(30.6, 41.0), Vector2(30.0, 47.3), 1.3, 1.6], [Vector2(38.0, 42.5), Vector2(38.0, 48.0), 1.2, 1.4],
+	[Vector2(46.0, 43.8), Vector2(46.0, 47.5), 0.9, 1.1], [Vector2(54.0, 45.0), Vector2(54.0, 46.8), 0.5, 0.6],
+	[Vector2(60.0, 46.6), Vector2(60.5, 47.0), 0.1, 0.1]]
+const POLIN_LIP_W := 10.0                 # the lip falls back to the roof over this
+## The hump: from s, to s, its first t, its height.
+const POLIN_HUMP := [33.0, 63.0, 4.2, 4.0]
+const POLIN_TRENCH := Rect2(5.0, 2.7, 24.0, 9.2)    # the cooling units' trench (s, t)
+const POLIN_PIT := Rect2(18.3, 34.9, 10.3, 4.2)     # the small pit beside the crevice
+## The lens on the west front: metres from the west corner, metres over the ground.
+const POLIN_LENS := [Vector2(10.4, 15.2), Vector2(11.4, 12.4), Vector2(18.0, 2.4), Vector2(46.4, 2.2), Vector2(48.4, 4.9),
+		Vector2(56.6, 7.0), Vector2(60.8, 14.6), Vector2(59.6, 16.4), Vector2(38.0, 18.2), Vector2(18.4, 17.8), Vector2(12.0, 16.4)]
+const POLIN_SKIN := Color("#6d8386")      # grey-green glass between the fins
+const POLIN_FINS := Color("#829798")      # the fins' lit edges
 const POLIN_CANYON := Color("#a39378")    # warm sand cast concrete
 const POLIN_FLOOR := Color("#d6cfbf")     # pale travertine in the canyon's mouth
-const POLIN_ROOF := Color("#bcbcb6")
-const POLIN_TEAL := Color("#4f8584")      # the glass band crowning the roof edge
-const POLIN_PLINTH := Color("#a9a7a0")    # board-marked concrete under the west and north fronts
+const POLIN_ROOF := Color("#abb3b9")
+const POLIN_TEAL := Color("#7d9896")      # the coping
+const POLIN_WALK := Color("#34474f")      # the sunk walkway behind it
+const POLIN_PLINTH := Color("#b4b3ad")    # board-marked concrete
 const POLIN_DOOR := Color("#4a3f33")      # deep-set bronze-dark glazing, warm at night
-const POLIN_LENS_GLASS := Color("#6f8590")
+const POLIN_LENS_GLASS := Color("#8b9a5c")   # the lawn and the trees in it
 const POLIN_DARK := Color("#2b2f33")
 
 
 func _find_polin() -> void:
 	var q := _landmark("Muzeum Historii Żydów Polskich Polin")
 	if q.size() >= 3:
-		_add_site("polin", [_largest(Geometry2D.offset_polygon(q, 1.0, Geometry2D.JOIN_MITER))])
+		_polin_box()
+		var ring := PackedVector2Array([_w(0.0, 0.0), _w(0.0, POLIN_T), _w(POLIN_S, POLIN_T), _w(POLIN_S, 0.0)])
+		_add_site("polin", [_largest(Geometry2D.offset_polygon(q, 1.0, Geometry2D.JOIN_MITER)), ring])
 		if not sites.is_empty() and sites[-1]["key"] == "polin":
-			sites[-1]["ring"] = _simplify(q, 0.6)
+			sites[-1]["ring"] = ring
 	_o = GETTO_O
 	_a = GETTO_A
 	_b = GETTO_B
@@ -2605,87 +2619,105 @@ func _polin_frame() -> void:
 	_b = Vector2(-0.861, 0.508)   # into the building (west-south-west)
 
 
+func _polin_box() -> void:
+	_o = POLIN_N
+	_a = Vector2(-0.861, 0.508)
+	_b = POLIN_U
+
+
+## A point of the roof's frame in space.
+func _polin_at(p: Vector2, y: float) -> Vector3:
+	var q := _w(p.x, p.y)
+	return Vector3(q.x, y, q.y)
+
+
+func _polin_face(a: Vector3, b: Vector3, c: Vector3, d: Vector3, col: Color, toward := Vector3.UP) -> void:
+	var n := (b - a).cross(d - a)
+	if n.length() < 0.001:
+		n = (c - b).cross(d - b)
+	n = n.normalized()
+	_quad(a, b, c, d, n if n.dot(toward) >= 0.0 else -n, col)
+
+
 func _build_polin(site: Dictionary) -> void:
 	var ring: PackedVector2Array = site["ring"]
-	_g = _ground_under(ring)
-	var g := _g
+	# The ground falls 2 m to the north corner (the sunken ramp): heights count from the lawn and the
+	# plaza, the walls go down to the lowest foot.
+	var low := _ground_under(ring) - 0.4
+	var g := -INF
+	for q in ring:
+		g = maxf(g, float(map.terrain_height(q.x, q.y)))
+	_g = g
 	var top := g + POLIN_H
 	_polin_frame()
-	# The cut in plan: the canyon's foot from 3 m outside the front to its glass, then the slot.
-	var cut := PackedVector2Array([_w(-7.5, -3.0)])
-	for k in 4:
-		cut.append(_polin_side(true, false, k))
-	var left := PackedVector2Array()
-	var right := PackedVector2Array()
-	for i in range(1, POLIN_SLOT.size()):
-		var p: Vector2 = POLIN_SLOT[i]
-		var prev: Vector2 = POLIN_SLOT[i - 1]
-		var n := (p - prev).normalized()
-		var side := Vector2(-n.y, n.x)
-		if side.dot(Vector2(0.483, 0.876)) < 0.0:
-			side = -side   # towards the lip (south-east)
-		if i == 1:
-			left.append(prev - side * POLIN_SLOT_HW)
-			right.append(prev + side * POLIN_SLOT_HW)
-		left.append(p - side * POLIN_SLOT_HW)
-		right.append(p + side * POLIN_SLOT_HW)
-	var slot := left.duplicate()
-	for i in range(right.size() - 1, -1, -1):
-		slot.append(right[i])
-	var notch := cut.duplicate()
-	for k in range(3, -1, -1):
-		notch.append(_polin_side(false, false, k))
-	notch.append(_w(7.5, -3.0))
-	var hole := Geometry2D.merge_polygons(notch, slot)
-	var both: PackedVector2Array = _largest(hole)
-	var on_cut := func(p: Vector2) -> bool:
-		for i in both.size():
-			if Geometry2D.get_closest_point_to_segment(p, both[i], both[(i + 1) % both.size()]).distance_to(p) < 0.05:
-				return true
-		return false
-	var west := Vector2(-0.861, 0.508)
-	var north := Vector2(-0.478, -0.878)
-	for piece in Geometry2D.clip_polygons(ring, both):
-		if piece.size() < 3 or Geometry2D.is_polygon_clockwise(piece):
-			continue
-		var run := 0.0
-		for i in piece.size():
-			var a := piece[i]
-			var b := piece[(i + 1) % piece.size()]
-			var out := _out(piece, a, b)
-			var mid := (a + b) * 0.5
-			if on_cut.call(mid):
-				# the slot's walls show only down to its glass; the canyon's are drawn sloping below
-				if Geometry2D.is_point_in_polygon(mid, _grown(slot, 0.05)) and not Geometry2D.is_point_in_polygon(mid, _grown(notch, -0.05)):
-					_mode = M_STONE
-					_wall(a, b, top - 1.0, top, out, POLIN_ROOF.darkened(0.1))
-			else:
-				var foot := g - 0.4
-				if out.dot(west) > 0.7 or out.dot(north) > 0.7:
-					_mode = M_STONE
-					_wall(a, b, g - 0.4, g + 1.5, out, POLIN_PLINTH, run)
-					foot = g + 1.5
-				_mode = M_SKIN + S_FINS / 16.0
-				_wall(a, b, foot, top, out, POLIN_FINS, run)
-			run += a.distance_to(b)
-		_mode = M_STONE
-		_cap(piece, top, POLIN_ROOF)
-	_parapet(ring, top, 1.2, POLIN_TEAL)
+	var mouth := PackedVector2Array([_w(-7.5, -3.0), _w(-7.5, POLIN_DEPTH), _w(7.5, POLIN_DEPTH), _w(7.5, -3.0)])
+	_mode = M_STONE
+	for i in ring.size():
+		var a := ring[i]
+		var b := ring[(i + 1) % ring.size()]
+		var out := _out(ring, a, b)
+		if out.dot(-_b) > 0.9:   # the east front either side of the canyon's mouth
+			for piece in Geometry2D.clip_polyline_with_polygon(PackedVector2Array([a, b]), mouth):
+				_wall(piece[0], piece[-1], low, top, out, POLIN_SKIN)
+			_wall(a, b, top, g + POLIN_CREST, out, POLIN_SKIN)
+		else:
+			_wall(a, b, low, g + POLIN_CREST, out, POLIN_SKIN)
 	_polin_canyon(g, top)
-	# the slot's glass, sunk a metre
-	_mode = M_PAVILION
-	var sunk := Geometry2D.clip_polygons(slot, notch)
-	for q in sunk:
-		if q.size() >= 3 and not Geometry2D.is_polygon_clockwise(q):
-			_cap(q, top - 1.0, POLIN_LENS_GLASS)
-	_polin_lip(g, top)
-	_polin_lens(ring, g)
+	_polin_box()
+	_polin_roof(ring, top)
+	_polin_crevice(top)
+	_polin_hump(top)
 	_polin_roof_kit(top)
+	_polin_fronts(g)
+	_mode = M_STONE
 	_collide(ring)
 
 
-## The canyon: its two leaning walls from the foot line to the roof line, the strips of roof over
-## them, the end faces on the front, the deep-set glass and the pale floor in its mouth.
+## The coping, the walkway sunk behind it and the flat roof round the crevice and the two pits.
+func _polin_roof(ring: PackedVector2Array, top: float) -> void:
+	var g := top - POLIN_H
+	var crest := g + POLIN_CREST
+	var inner := PackedVector2Array([_w(0.6, 0.6), _w(0.6, POLIN_T - 0.6), _w(POLIN_S - 0.6, POLIN_T - 0.6), _w(POLIN_S - 0.6, 0.6)])
+	var e := POLIN_GUTTER
+	var deck := PackedVector2Array([_w(e, e), _w(e, POLIN_T - e), _w(POLIN_S - e, POLIN_T - e), _w(POLIN_S - e, e)])
+	_mode = M_STONE
+	_strip(inner, ring, crest, POLIN_TEAL)
+	_strip(deck, inner, top - 1.1, POLIN_WALK)
+	for i in 4:
+		_wall(inner[i], inner[(i + 1) % 4], top - 1.1, crest, -_out(inner, inner[i], inner[(i + 1) % 4]), POLIN_WALK.lightened(0.12))
+		_wall(deck[i], deck[(i + 1) % 4], top - 1.1, top, _out(deck, deck[i], deck[(i + 1) % 4]), POLIN_ROOF.darkened(0.25))
+	var gap := PackedVector2Array()
+	for row: Array in POLIN_CREVICE:
+		gap.append(row[0])
+	for k in range(POLIN_CREVICE.size() - 1, -1, -1):
+		gap.append(POLIN_CREVICE[k][1])
+	# Rectangles of the deck that leave the two pits open; the crevice is clipped out of each.
+	var t := POLIN_TRENCH
+	var p := POLIN_PIT
+	var s1 := POLIN_S - e
+	var t1 := POLIN_T - e
+	for r: Rect2 in [Rect2(e, e, t.position.x - e, t1 - e), Rect2(t.end.x, e, s1 - t.end.x, t1 - e),
+			Rect2(t.position.x, e, t.size.x, t.position.y - e), Rect2(t.position.x, t.end.y, t.size.x, p.position.y - t.end.y),
+			Rect2(t.position.x, p.position.y, p.position.x - t.position.x, p.size.y), Rect2(p.end.x, p.position.y, t.end.x - p.end.x, p.size.y),
+			Rect2(t.position.x, p.end.y, t.size.x, t1 - p.end.y)]:
+		if r.size.x < 0.01 or r.size.y < 0.01:
+			continue
+		var quad := PackedVector2Array([r.position, Vector2(r.end.x, r.position.y), r.end, Vector2(r.position.x, r.end.y)])
+		for piece in Geometry2D.clip_polygons(quad, gap):
+			var flat := PackedVector2Array()
+			for q in piece:
+				flat.append(_w(q.x, q.y))
+			_cap(flat, top, POLIN_ROOF)
+	for hole: Array in [[t, 2.8], [p, 1.6]]:
+		var r: Rect2 = hole[0]
+		var pit := PackedVector2Array([_w(r.position.x, r.position.y), _w(r.position.x, r.end.y), _w(r.end.x, r.end.y), _w(r.end.x, r.position.y)])
+		_cap(pit, top - float(hole[1]), POLIN_DARK.lightened(0.12))
+		for i in 4:
+			_wall(pit[i], pit[(i + 1) % 4], top - float(hole[1]), top, -_out(pit, pit[i], pit[(i + 1) % 4]), POLIN_DARK.lightened(0.2))
+
+
+## The canyon: its two leaning walls from the foot line to the roof line, the end faces on the
+## front, the deep-set glass and the pale floor in its mouth.
 func _polin_canyon(g: float, top: float) -> void:
 	_polin_frame()
 	for north: bool in [true, false]:
@@ -2696,32 +2728,25 @@ func _polin_canyon(g: float, top: float) -> void:
 			var t1 := _polin_side(north, true, k + 1)
 			var a := Vector3(f0.x, g - 0.4, f0.y)
 			var b := Vector3(f1.x, g - 0.4, f1.y)
-			var c := Vector3(t1.x, top, t1.y)
-			var d := Vector3(t0.x, top, t0.y)
-			var nrm := (b - a).cross(d - a).normalized()
-			var gap := _w(0.0, POLIN_DEPTH * (k + 0.5) / 3.0)
-			if Vector2(nrm.x, nrm.z).dot(gap - (f0 + f1) * 0.5) < 0.0:
-				nrm = -nrm
+			var c := Vector3(t1.x, top - 0.05, t1.y)
+			var d := Vector3(t0.x, top - 0.05, t0.y)
+			var gap := _w(0.0, POLIN_DEPTH * (k + 0.5) / 3.0) - (f0 + f1) * 0.5
 			_mode = M_STONE
-			_quad(a, b, c, d, nrm, POLIN_CANYON if k % 2 == 0 else POLIN_CANYON.darkened(0.04))
-			# the roof over the overhang
-			_quad(Vector3(f0.x, top, f0.y), Vector3(f1.x, top, f1.y), c, d, Vector3.UP, POLIN_ROOF)
-		# the wall's end on the front: the triangle the lean leaves, in fins
-		var ff := _polin_side(north, false, 0)
-		var tf := _polin_side(north, true, 0)
+			_polin_face(a, b, c, d, POLIN_CANYON if k % 2 == 0 else POLIN_CANYON.darkened(0.04), Vector3(gap.x, 0.0, gap.y))
+		# the wall's end on the front: the triangle the lean leaves
 		var out := -_b
-		_mode = M_SKIN + S_FINS / 16.0
+		var ff := _polin_side(north, false, 0) + out * 0.03
+		var tf := _polin_side(north, true, 0) + out * 0.03
 		_tri(Vector3(ff.x, g - 0.4, ff.y), Vector3(tf.x, top, tf.y), Vector3(ff.x, top, ff.y), Vector3(out.x, 0.0, out.y),
-				POLIN_FINS, Vector2(0, -0.4), Vector2(ff.distance_to(tf), POLIN_H), Vector2(0, POLIN_H), POLIN_H)
-	# the deep-set glazing across the canyon at its depth, and the end faces either side of it
+				POLIN_SKIN, Vector2(0, -0.4), Vector2(ff.distance_to(tf), POLIN_H), Vector2(0, POLIN_H), POLIN_H)
+	# the deep-set glazing across the canyon at its depth
 	var nf := _polin_side(true, false, 3)
 	var sf := _polin_side(false, false, 3)
 	var nt := _polin_side(true, true, 3)
 	var stt := _polin_side(false, true, 3)
-	var face := Vector3(-_b.x, 0.0, -_b.y)
 	_mode = M_PAVILION
-	_quad(Vector3(nf.x, g - 0.2, nf.y), Vector3(sf.x, g - 0.2, sf.y), Vector3(stt.x, top - 1.0, stt.y), Vector3(nt.x, top - 1.0, nt.y),
-			face, POLIN_DOOR)
+	_quad(Vector3(nf.x, g - 0.2, nf.y), Vector3(sf.x, g - 0.2, sf.y), Vector3(stt.x, top - 0.1, stt.y), Vector3(nt.x, top - 0.1, nt.y),
+			Vector3(-_b.x, 0.0, -_b.y), POLIN_DOOR)
 	# the floor of the mouth, from 3 m in front of the front to the glass
 	_mode = M_STONE
 	var floor_ring := PackedVector2Array([_w(-7.5, -3.0), _w(-7.5, 0.0)])
@@ -2734,172 +2759,292 @@ func _polin_canyon(g: float, top: float) -> void:
 	_cap(floor_ring, g + 0.04, POLIN_FLOOR)
 
 
-## The slot's south lip: a ribbed grey wedge on the roof, POLIN_LIP_UP over it at the slot,
-## falling back to the roof over POLIN_LIP_W, its face over the slot in the same grey.
-func _polin_lip(g: float, top: float) -> void:
-	var inner: Array[Vector3] = []
-	var outer: Array[Vector3] = []
-	for i in range(1, POLIN_SLOT.size()):
-		var p: Vector2 = POLIN_SLOT[i]
-		var prev: Vector2 = POLIN_SLOT[i - 1]
-		var n := (p - prev).normalized()
-		var side := Vector2(-n.y, n.x)
-		if side.dot(Vector2(0.483, 0.876)) < 0.0:
-			side = -side
-		var w := POLIN_LIP_W * (0.55 if i == POLIN_SLOT.size() - 1 else 1.0)
-		if i == 1:
-			var q0 := prev + side * POLIN_SLOT_HW
-			inner.append(Vector3(q0.x, top + POLIN_LIP_UP, q0.y))
-			var o0 := q0 + side * w
-			outer.append(Vector3(o0.x, top, o0.y))
-		var q := p + side * POLIN_SLOT_HW
-		inner.append(Vector3(q.x, top + POLIN_LIP_UP, q.y))
-		var o := q + side * w
-		outer.append(Vector3(o.x, top, o.y))
-	var n := inner.size()
-	for i in n - 1:
-		var a := inner[i]
-		var b := inner[i + 1]
-		var c := outer[i + 1]
-		var d := outer[i]
-		var nrm := (b - a).cross(d - a).normalized()
-		if nrm.y < 0.0:
-			nrm = -nrm
-		_mode = M_STONE
-		_quad(a, b, c, d, nrm, POLIN_ROOF.darkened(0.05))
-		var a2 := Vector2(a.x, a.z)
-		var b2 := Vector2(b.x, b.z)
-		var e := (b2 - a2).normalized()
-		var face := Vector2(-e.y, e.x)
-		if face.dot(Vector2(d.x, d.z) - a2) > 0.0:
-			face = -face
-		_wall(a2, b2, top, top + POLIN_LIP_UP, face, POLIN_ROOF.darkened(0.15))
-	for k: int in [0, n - 1]:
-		var t := inner[k]
-		var foot := Vector3(t.x, top, t.z)
-		var far := outer[k]
-		var other := inner[1] if k == 0 else inner[n - 2]
-		var nrm := (far - foot).cross(t - foot).normalized()
-		if nrm.dot(t - other) < 0.0:
-			nrm = -nrm
-		_tri(foot, far, t, nrm, POLIN_ROOF.darkened(0.12), Vector2(-1, -1), Vector2(-1, -1), Vector2(-1, -1), -1.0)
+## The crevice: its floor falls from the north edge to the lip's foot, the ribbed lip stands over
+## it and falls back to the roof southwards.
+func _polin_crevice(top: float) -> void:
+	_mode = M_STONE
+	for i in POLIN_CREVICE.size() - 1:
+		var p: Array = POLIN_CREVICE[i]
+		var q: Array = POLIN_CREVICE[i + 1]
+		var n0 := _polin_at(p[0], top)
+		var n1 := _polin_at(q[0], top)
+		var f0 := _polin_at(p[1], top - float(p[3]))
+		var f1 := _polin_at(q[1], top - float(q[3]))
+		var l0 := _polin_at(p[1], top + float(p[2]))
+		var l1 := _polin_at(q[1], top + float(q[2]))
+		var north := Vector3(-_b.x, 0.0, -_b.y)
+		_polin_face(n0, n1, f1, f0, POLIN_WALK.lightened(0.1))
+		_polin_face(f0, f1, l1, l0, POLIN_WALK.lightened(0.06 if i % 2 == 0 else 0.14), north)
+		var back := Vector2(0.0, POLIN_LIP_W)
+		_polin_face(l0, l1, _polin_at(q[1] + back, top + 0.02), _polin_at(p[1] + back, top + 0.02), POLIN_ROOF.lightened(0.12))
+	var rows := POLIN_CREVICE.size()
+	for k: int in [0, rows - 1]:   # the lip's two ends
+		var at: Vector2 = POLIN_CREVICE[k][1]
+		var out := Vector3(_a.x, 0.0, _a.y) * (-1.0 if k == 0 else 1.0)
+		_tri(_polin_at(at, top), _polin_at(at + Vector2(0.0, POLIN_LIP_W), top), _polin_at(at, top + float(POLIN_CREVICE[k][2])), out,
+				POLIN_ROOF, Vector2(-1, -1), Vector2(-1, -1), Vector2(-1, -1), -1.0)
 
 
-## The west front's lens: where the cut comes out, a glazed eye about 37 m wide from near the
-## ground to 13.5 m, 10 cm proud of the fins, with a thin dark curved lip; warm-lit at night.
-func _polin_lens(ring: PackedVector2Array, g: float) -> void:
-	var best := INF
-	var at := Vector2.ZERO
-	var dir := Vector2.ZERO
-	var out := Vector2.ZERO
-	for i in ring.size():
-		var a := ring[i]
-		var b := ring[(i + 1) % ring.size()]
-		var c := Geometry2D.get_closest_point_to_segment(POLIN_LENS, a, b)
-		if c.distance_to(POLIN_LENS) < best and a.distance_to(b) > 10.0:
-			best = c.distance_to(POLIN_LENS)
-			at = c
-			dir = (b - a).normalized()
-			out = _out(ring, a, b)
-	var nrm := Vector3(out.x, 0.0, out.y)
-	var seg := 14
-	var curve := func(t: float) -> float:
-		return POLIN_LENS_TOP * sqrt(maxf(0.0, 1.0 - t * t))
-	for k in seg:
-		var t0 := (-1.0 + 2.0 * k / seg) * 0.985
-		var t1 := (-1.0 + 2.0 * (k + 1) / seg) * 0.985
-		var p0 := at + dir * t0 * POLIN_LENS_HW + out * 0.1
-		var p1 := at + dir * t1 * POLIN_LENS_HW + out * 0.1
-		var y0: float = g + 0.6
-		var h0: float = curve.call(t0)
-		var h1: float = curve.call(t1)
-		_mode = M_PAVILION
-		_quad(Vector3(p0.x, y0, p0.y), Vector3(p1.x, y0, p1.y), Vector3(p1.x, y0 + h1 - 0.35, p1.y),
-				Vector3(p0.x, y0 + h0 - 0.35, p0.y), nrm, POLIN_LENS_GLASS)
-		# the dark lip along the curve
-		var q0 := p0 + out * 0.05
-		var q1 := p1 + out * 0.05
-		_mode = M_STONE
-		_quad(Vector3(q0.x, y0 + h0 - 0.4, q0.y), Vector3(q1.x, y0 + h1 - 0.4, q1.y),
-				Vector3(q1.x, y0 + h1, q1.y), Vector3(q0.x, y0 + h0, q0.y), nrm, POLIN_DARK)
+## The hump behind the lens: steep towards the north-east, running out softly to the west corner
+## and dipping into the crevice.
+func _polin_hump(top: float) -> void:
+	var cols := 14
+	var rows := 10
+	var pts: Array = []
+	var s0: float = POLIN_HUMP[0]
+	var s1: float = POLIN_HUMP[1]
+	for i in cols + 1:
+		var s := s0 + 7.0 * i / 4.0 if i <= 4 else s0 + 7.0 + (s1 - s0 - 7.0) * (i - 4) / (cols - 4.0)
+		var along := smoothstep(s0, s0 + 7.0, s) if s < s0 + 7.0 else 1.0 - pow((s - s0 - 7.0) / (s1 - s0 - 7.0), 1.6)
+		var far := 0.0   # the crevice's north edge at this s
+		for k in POLIN_CREVICE.size() - 1:
+			var a: Vector2 = POLIN_CREVICE[k][0]
+			var b: Vector2 = POLIN_CREVICE[k + 1][0]
+			if s >= a.x and s <= b.x:
+				far = lerpf(a.y, b.y, (s - a.x) / (b.x - a.x))
+		if far == 0.0:
+			far = 46.6
+		var line: Array[Vector3] = []
+		for j in rows + 1:
+			var v := float(j) / rows
+			var across := sin(minf(v / 0.6, 1.0) * PI * 0.5) if v < 0.8 else cos((v - 0.8) / 0.2 * PI * 0.5)
+			line.append(_polin_at(Vector2(s, lerpf(POLIN_HUMP[2], far - 0.1, v)), top + 0.03 + float(POLIN_HUMP[3]) * along * across))
+		pts.append(line)
+	_mode = M_STONE
+	for i in cols:
+		for j in rows:
+			var a: Vector3 = pts[i][j]
+			var b: Vector3 = pts[i + 1][j]
+			var c: Vector3 = pts[i + 1][j + 1]
+			var d: Vector3 = pts[i][j + 1]
+			if maxf(maxf(a.y, b.y), maxf(c.y, d.y)) > top + 0.06:
+				# the soft light on a curved white membrane, which flat facets lose: darker as it steepens
+				var n := (c - a).cross(d - b).normalized()
+				var lean := n * signf(n.y)
+				_polin_face(a, b, c, d, POLIN_ROOF.lightened(0.12).darkened(clampf((1.0 - lean.y) * 1.5 + 0.1 * lean.x, 0.0, 0.4)))
 
 
-## What stands on the roof (the ortho): the plant room with six round fans, the lift and plant
-## box, two groups of blue skylights.
+## What stands on the roof: the cooling units in their trench, the small pit's kerb, two rooflights
+## against the hump, the hatch at the south corner.
 func _polin_roof_kit(top: float) -> void:
-	_polin_frame()
-	_o = Vector2(-2105.0, -1728.5)
-	_lbox(0.0, 0.0, 6.5, 3.5, top, top + 2.6, Color("#9c9e9a"), M_STONE, Color("#8f918d"))
-	for k in 6:
-		_prism(_circle(_w(-5.0 + 2.0 * k, 0.0), 0.8, 8), top + 2.6, top + 2.9, Color("#6d706e"), Color("#3f4241"), M_STONE, M_STONE)
-	_o = Vector2(-2096.0, -1702.0)
-	_lbox(0.0, 0.0, 3.6, 3.6, top, top + 3.0, Color("#a3a5a1"), M_STONE, Color("#959793"))
-	for c: Vector2 in [Vector2(-2111.5, -1715.0), Vector2(-2103.5, -1709.5)]:
-		_o = c
-		_lbox(0.0, 0.0, 2.2, 1.4, top, top + 0.5, Color("#3f4448"), M_STONE, Color("#4a6f96"))
+	var t := POLIN_TRENCH
+	var white := Color("#dcddd9")
+	for k in 4:
+		var s := t.position.x + 6.4 + 4.6 * k
+		var mid := t.get_center().y - 0.2
+		var plain := k == 1   # the second machine is a dark one with no fans
+		_lbox(s, mid, 1.45, 3.4, top - 2.8, top - 0.35, Color("#6f7477") if plain else white, M_STONE, Color("#7d8285") if plain else white)
+		if plain:
+			continue
+		for a in 2:
+			for b in 5:
+				_cap(_circle(_w(s - 0.65 + 1.3 * a, mid - 2.6 + 1.3 * b), 0.46, 6), top - 0.3, Color("#565b5e"))
+	_lbox(t.position.x + 2.4, t.get_center().y, 1.9, 3.6, top - 2.8, top + 0.5, Color("#cfcbc2"), M_STONE, Color("#d8d4cb"))
+	var p := POLIN_PIT
+	var kerb := POLIN_ROOF.darkened(0.3)
+	for v: float in [p.position.y - 0.2, p.end.y + 0.2]:
+		_lbox(p.get_center().x, v, p.size.x * 0.5 + 0.4, 0.2, top - 0.1, top + 0.7, kerb)
+	for u: float in [p.position.x - 0.2, p.end.x + 0.2]:
+		_lbox(u, p.get_center().y, 0.2, p.size.y * 0.5, top - 0.1, top + 0.7, kerb)
+	for at: Vector2 in [Vector2(30.6, 32.4), Vector2(31.2, 18.0)]:
+		_lbox(at.x, at.y, 2.0, 0.9, top - 0.1, top + 1.5, Color("#9aa2a6"), M_STONE, Color("#8f999e"))
+	_lbox(62.4, 62.4, 1.9, 1.7, top - 0.1, top + 0.9, Color("#6c7577"), M_STONE, POLIN_DARK)
 
 
-## Pomnik Bohaterów Getta (Natan Rapaport, 1948), from refs/polin/ (photos d00-d12, the ortho):
-## on a 30 x 16 m paved platform in the plaza before the canyon, a wall of dark grey-green
-## labradorite 9.5 m wide, 3 m deep and 11 m tall, leaning in a little, on a black plinth; the
-## fighters' bronze in a tall recess in a granite frame on its west face (towards the museum)
-## over five low black steps and a flower bed; the deportation relief in stone on the back;
-## menorahs on polished granite blocks at the ends of the steps and one with a flame at the
-## wall's foot. Frame: u along the platform's long axis, +v west-south-west to the museum.
+## The upper and lower edge of a polygon on the vertical line at `u`, or an empty Vector2 pair.
+func _polin_span(poly: Array, u: float) -> Vector2:
+	var lo := INF
+	var hi := -INF
+	for i in poly.size():
+		var a: Vector2 = poly[i]
+		var b: Vector2 = poly[(i + 1) % poly.size()]
+		if (a.x <= u) != (b.x <= u):
+			var y := lerpf(a.y, b.y, (u - a.x) / (b.x - a.x))
+			lo = minf(lo, y)
+			hi = maxf(hi, y)
+	return Vector2(lo, hi) if lo < hi else Vector2.ZERO
+
+
+## One upright glass fin on the current front at `u` from `y0` to `y1`.
+func _polin_fin(u: float, y0: float, y1: float) -> void:
+	if y1 - y0 < 0.3:
+		return
+	_kquad(u - 0.14, u + 0.14, y0, y1, 0.34, POLIN_FINS)
+	for side: float in [-1.0, 1.0]:
+		var a := _w(u + 0.14 * side, 0.0)
+		var b := _w(u + 0.14 * side, 0.34)
+		_wall(a, b, y0, y1, _a * side, POLIN_SKIN.darkened(0.08))
+
+
+## The fins on all four fronts, the lens, the glazed wedge at the west corner, the loading dock and
+## the low concrete walls and planters at the feet of the west and north-west fronts.
+func _polin_fronts(g: float) -> void:
+	_mode = M_STONE
+	var crest := g + POLIN_CREST - 0.05
+	var concrete := Color("#d9d8d2")
+	var west := _w(POLIN_S, 0.0)
+	var south := _w(POLIN_S, POLIN_T)
+	var east := _w(0.0, POLIN_T)
+	var into := _a           # s, out of the west front
+	var along := _b          # t, north to south
+	# the west front
+	_o = west
+	_a = along
+	_b = into
+	for k in 40:
+		var u := 0.85 + 1.7 * k
+		var cut := _polin_span(POLIN_LENS, u)
+		if cut == Vector2.ZERO:
+			_polin_fin(u, g + 0.9, crest)
+		else:
+			_polin_fin(u, g + 0.9, g + cut.x - 0.5)
+			_polin_fin(u, g + cut.y + 0.5, crest)
+	_kquad(0.0, POLIN_T, g - 2.2, g + 0.9, 0.12, POLIN_PLINTH)
+	_kquad(18.0, 46.4, g + 0.2, g + 2.2, 0.16, POLIN_DARK)
+	var mid := Vector2(36.0, 10.0)
+	for i in POLIN_LENS.size():
+		var a: Vector2 = POLIN_LENS[i]
+		var b: Vector2 = POLIN_LENS[(i + 1) % POLIN_LENS.size()]
+		var c := _w(mid.x, 0.1)
+		var p := _w(a.x, 0.1)
+		var q := _w(b.x, 0.1)
+		_mode = M_PAVILION + 0.75   # keeps its colour by day, lit warm at night
+		_tri(Vector3(c.x, g + mid.y, c.y), Vector3(p.x, g + a.y, p.y), Vector3(q.x, g + b.y, q.y), Vector3(_b.x, 0.0, _b.y), POLIN_LENS_GLASS.darkened(0.06 * (i % 3)),
+				mid, a, b, 2.9)
+		var proud := 0.3 + 0.05 * (2 if i == POLIN_LENS.size() - 1 else i % 2)   # no two beams that meet share a face's plane
+		var p1 := _w(a.x, proud)
+		var q1 := _w(b.x, proud)
+		_beam(Vector3(p1.x, g + a.y, p1.y), Vector3(q1.x, g + b.y, q1.y), 0.4, Color("#b9c3a4"))
+	_mode = M_STONE
+	for k in 21:
+		var u := 12.4 + 2.35 * k
+		var cut := _polin_span(POLIN_LENS, u)
+		if cut != Vector2.ZERO:
+			_kquad(u - 0.09, u + 0.09, g + cut.x, g + cut.y, 0.2, POLIN_DARK.lightened(0.1))
+	for y: float in [5.6, 9.2, 12.8]:   # the glazing's crossbars, from edge to edge of the lens
+		var turned: Array = []
+		for q: Vector2 in POLIN_LENS:
+			turned.append(Vector2(q.y, q.x))
+		var row := _polin_span(turned, y)
+		_kquad(row.x, row.y, g + y - 0.07, g + y + 0.07, 0.24, POLIN_DARK.lightened(0.1))
+	for r: Rect2 in [Rect2(5.5, 1.2, 9.5, 2.3), Rect2(53.0, 0.9, 12.0, 2.3)]:   # the planters
+		var c := r.get_center()
+		_lbox(c.x, c.y, r.size.x * 0.5, r.size.y * 0.5, g - 2.2, g + 1.2, concrete, M_STONE, concrete)
+		_cap(_lrect(r, -0.4), g + 1.24, Color("#5f6b45"))
+	# the north-west front, from the west corner northwards
+	_o = west
+	_a = -into
+	_b = -along
+	for k in 39:
+		var u := 0.85 + 1.7 * k
+		_polin_fin(u, g + (6.5 if u < 19.8 else (3.6 if u > 25.4 and u < 37.4 else 0.9)), crest)
+	_kquad(19.8, POLIN_S, g - 2.2, g + 0.9, 0.12, POLIN_PLINTH)
+	var c0 := _w(0.5, 0.14)
+	var c1 := _w(19.6, 0.14)
+	var tip := _w(0.0, 10.6)
+	var side := _w(0.0, 0.0)
+	var up := Vector3(c0.x, g + 6.3, c0.y)
+	var far := Vector3(c1.x, g - 0.2, c1.y)
+	var foot := Vector3(tip.x, g - 0.2, tip.y)
+	var none := Vector2(-1, -1)
+	var glass := Color("#4c6472")
+	_mode = M_PAVILION
+	_tri(up, Vector3(c1.x, g + 6.4, c1.y), far, Vector3(_b.x, 0.0, _b.y), glass.darkened(0.25), none, none, none, -1.0)
+	var slope := (far - up).cross(foot - up).normalized()
+	_tri(up, far, foot, slope if slope.y > 0.0 else -slope, glass, none, none, none, -1.0)
+	_tri(up, foot, Vector3(side.x, g - 0.2, side.y), Vector3(-_a.x, 0.0, -_a.y), glass.darkened(0.12), none, none, none, -1.0)
+	_mode = M_STONE
+	var lift := (slope if slope.y > 0.0 else -slope) * 0.06
+	for k in 9:   # the wedge's ribs fan out from the corner
+		var on := foot.lerp(far, (k + 0.0) / 8.0)
+		_beam(up + lift, on + lift, 0.14, POLIN_FINS)
+	_beam(foot + lift, far + lift, 0.3, concrete)
+	_lbox(31.3, 1.6, 5.8, 1.6, g - 2.2, g + 3.5, Color("#a4a8a8"), M_STONE, Color("#b9bcbb"))   # the loading dock
+	_kquad(26.6, 35.0, g, g + 2.8, 3.26, Color("#5d666b"))
+	_lbox(53.0, 5.6, 1.5, 5.4, g - 2.2, g + 2.3, Color("#b7b8b4"), M_STONE, concrete)       # the ramp's walls
+	_lbox(59.5, 10.5, 5.0, 0.3, g - 2.2, g + 1.2, Color("#b7b8b4"), M_STONE, concrete)
+	_lbox(13.0, 13.8, 1.3, 7.6, g - 2.2, g + 0.7, Color("#8fa9a7"), M_STONE, Color("#9fc0bd"))   # the rooflight in the lawn
+	_collide(PackedVector2Array([c0, c1, tip]))
+	for r: Rect2 in [Rect2(25.5, 0.0, 11.6, 3.2), Rect2(51.5, 0.2, 3.0, 10.8), Rect2(54.5, 10.2, 10.0, 0.6), Rect2(11.7, 6.2, 2.6, 15.2)]:
+		_collide(_lrect(r))
+	_o = west
+	_a = along
+	_b = into
+	for r: Rect2 in [Rect2(5.5, 1.2, 9.5, 2.3), Rect2(53.0, 0.9, 12.0, 2.3)]:
+		_collide(_lrect(r))
+	# the south and east fronts carry wider-set fins
+	_o = south
+	_a = -into
+	_b = along
+	for k in 20:
+		_polin_fin(1.7 + 3.37 * k, g + 0.4, crest)
+	_o = east
+	_a = -along
+	_b = -into
+	for k in 20:
+		var u := 1.7 + 3.4 * k
+		if absf(u - (POLIN_T - 48.6)) > 8.2:
+			_polin_fin(u, g + 0.4, crest)
+
+
+## Pomnik Bohaterów Getta (Natan Rapaport, 1948), from refs/polin/ (photos d00-d12, the ortho) and
+## the 3D view: a 30 x 16 m platform of black basalt a metre over the plaza, steps cut into its west
+## side between two blocks with menorahs, and on it a wall of dark grey-green labradorite 9.5 m
+## wide, 3 m deep and 11 m tall, leaning in a little; the fighters' bronze stands out of a dark
+## recess on its west face (towards the museum), the deportation relief lies along the back.
+## Frame: u along the platform's long axis, +v west-south-west to the museum.
 const GETTO_O := Vector2(-2031.0, -1741.0)
 const GETTO_A := Vector2(0.457, 0.889)
 const GETTO_B := Vector2(-0.889, 0.457)
 const GETTO_WALL_V := -0.5
-const GETTO_PAVE := Color("#a8a8a2")
-const GETTO_BORDER := Color("#7c7d79")
-const GETTO_BLACK := Color("#25272a")
+const GETTO_BLACK := Color("#2b2d30")
+const GETTO_DECK := Color("#3f4245")
 const GETTO_STONE := Color("#5a5e5d")      # labradorite, between lit #85868b and shade #4d5154
-const GETTO_FRAME := Color("#a8a8a2")
 const GETTO_BRONZE := Color("#3a3a36")
-const GETTO_RELIEF := Color("#8f8a80")
+const GETTO_RELIEF := Color("#4c4d49")
 
 
 func _build_getto(_site: Dictionary) -> void:
 	_o = GETTO_O
 	_a = GETTO_A
 	_b = GETTO_B
-	_g = _ground_under(_rect(0.0, 0.0, 15.0, 8.0))
+	var ring := _rect(0.0, 0.0, 15.0, 8.0)
+	_g = _ground_under(ring)
 	var g := _g
-	# the platform: a darker border round lighter slabs
-	_lbox(0.0, 0.0, 15.0, 8.0, g - 0.4, g + 0.12, GETTO_BORDER, M_STONE, GETTO_BORDER)
-	_mode = M_STONE
-	_cap(_rect(0.0, 0.0, 13.8, 6.8), g + 0.14, GETTO_PAVE)
-	var base := g + 0.14
-	var front := GETTO_WALL_V + 1.5
-	# five low black steps on the west, then the flower bed along the lowest
+	var high := g
+	for q in ring:   # the plaza rises across the platform: it stands clear of the highest corner
+		high = maxf(high, float(map.terrain_height(q.x, q.y)))
+	var base := high + 0.95
+	# the platform: the deck behind, a block either side of the steps
+	_lbox(0.0, -2.4, 15.0, 5.6, g - 0.4, base, GETTO_BLACK, M_STONE, GETTO_DECK)
+	for u: float in [-11.4, 11.4]:
+		_lbox(u, 5.6, 3.6, 2.4, g - 0.4, base, GETTO_BLACK, M_STONE, GETTO_DECK)
 	for k in 5:
-		var reach := 4.6 - 0.9 * k
-		_lbox(0.0, front + reach * 0.5, 7.5, reach * 0.5, base, base + 0.16 * (k + 1), GETTO_BLACK, M_STONE, GETTO_BLACK.lightened(0.04))
-	_lbox(0.0, front + 5.0, 7.5, 0.4, base, base + 0.25, Color("#3f6a33"), M_STONE, Color("#58803f"))
-	var step_top := base + 0.8
+		var reach := 4.8 * (5 - k) / 5.0
+		_lbox(0.0, 3.2 + reach * 0.5, 7.8, reach * 0.5, g - 0.4, base - 0.16 * (5 - k), GETTO_BLACK, M_STONE, GETTO_DECK.darkened(0.06 * (k % 2)))
 	# the plinth and the wall, leaning in a little
-	_lbox(0.0, GETTO_WALL_V, 5.0, 1.75, base, step_top + 0.5, GETTO_BLACK, M_STONE, GETTO_BLACK)
-	var y0 := step_top + 0.5
+	var front := GETTO_WALL_V + 1.5
+	_lbox(0.0, GETTO_WALL_V, 5.2, 1.9, base, base + 0.5, GETTO_BLACK, M_STONE, GETTO_BLACK)
+	var y0 := base + 0.5
 	_mode = M_STONE
-	_frustum(_rect(0.0, GETTO_WALL_V, 4.75, 1.5), y0, _rect(0.0, GETTO_WALL_V, 4.5, 1.3), step_top + 11.0, GETTO_STONE, GETTO_STONE.darkened(0.05))
-	# the fighters: a granite frame round a tall bronze recess with the figures standing out
-	_lbox(0.0, front + 0.06, 1.9, 0.12, y0 + 0.9, y0 + 8.4, GETTO_FRAME, M_STONE, GETTO_FRAME)
-	_lbox(0.0, front + 0.2, 1.5, 0.06, y0 + 1.2, y0 + 8.1, GETTO_BRONZE, M_STONE, GETTO_BRONZE)
-	var figures := [[-1.1, 5.2], [-0.55, 6.4], [0.0, 6.8], [0.55, 6.0], [1.1, 4.8]]
+	_frustum(_rect(0.0, GETTO_WALL_V, 4.75, 1.5), y0, _rect(0.0, GETTO_WALL_V, 4.5, 1.3), base + 11.0, GETTO_STONE, GETTO_STONE.lightened(0.08))
+	# the fighters: a tall dark recess with the figures standing out of it
+	_lbox(0.0, front + 0.04, 1.9, 0.12, y0 + 0.9, y0 + 8.4, GETTO_BRONZE.darkened(0.2), M_STONE, GETTO_BRONZE)
+	var figures := [[-1.2, 4.8, 0.3], [-0.6, 6.2, 0.42], [0.0, 6.9, 0.55], [0.6, 5.8, 0.42], [1.2, 4.5, 0.3]]
 	for f: Array in figures:
-		_lbox(float(f[0]), front + 0.38, 0.22, 0.12, y0 + 1.3, y0 + 1.3 + float(f[1]), GETTO_BRONZE.lightened(0.08), M_STONE, GETTO_BRONZE)
-	# the deportation relief on the back: stone bas-relief in a rough frame
+		_lbox(float(f[0]), front + 0.3, 0.26, float(f[2]) * 0.5, y0 + 1.1, y0 + 1.1 + float(f[1]), GETTO_BRONZE.lightened(0.1), M_STONE, GETTO_BRONZE.lightened(0.05))
+	# the deportation relief along the back: figures in a row
 	var back := GETTO_WALL_V - 1.5
-	_lbox(0.0, back - 0.08, 3.2, 0.12, y0 + 2.6, y0 + 6.6, GETTO_FRAME, M_STONE, GETTO_FRAME)
-	_lbox(0.0, back - 0.24, 3.0, 0.06, y0 + 2.8, y0 + 6.4, GETTO_RELIEF, M_STONE, GETTO_RELIEF)
-	# menorahs: two on polished blocks at the steps' ends, one with a flame at the wall's foot
-	for u: float in [-6.25, 6.25]:
-		_lbox(u, front + 4.6, 0.75, 0.75, base, base + 1.0, GETTO_BLACK, M_STONE, GETTO_BLACK.lightened(0.06))
-		_menorah(_w(u, front + 4.6), base + 1.0, 1.0)
-	_menorah(_w(0.0, front + 1.6), step_top, 0.7)
-	var fl := _w(0.0, front + 1.6)
-	_prism(_square(fl, 0.12), step_top + 1.35, step_top + 1.6, Color("#ffb347"), Color("#ffd27a"), M_LAMP, M_LAMP)
-	_collide(_rect(0.0, front - 1.0, 8.0, 4.8))
+	_lbox(0.0, back - 0.04, 3.6, 0.12, y0 + 2.4, y0 + 6.2, GETTO_RELIEF, M_STONE, GETTO_RELIEF)
+	for k in 7:
+		_lbox(-3.0 + k, back - 0.2, 0.3, 0.1, y0 + 2.7, y0 + 5.2 + 0.35 * (k % 3), GETTO_RELIEF.lightened(0.1), M_STONE, GETTO_RELIEF)
+	# wreaths at the foot, menorahs on polished blocks at the steps' ends
+	for u: float in [-2.2, 0.0, 2.2]:
+		_prism(_circle(_w(u, front + 1.1), 0.5, 7), base, base + 0.22, Color("#3f6a33"), Color("#b0413e") if u == 0.0 else Color("#d8d3c4"))
+	for u: float in [-9.0, 9.0]:
+		_lbox(u, 6.4, 0.9, 0.9, base, base + 1.0, GETTO_BLACK, M_STONE, GETTO_BLACK.lightened(0.06))
+		_menorah(_w(u, 6.4), base + 1.0, 1.2)
+	_collide(ring)
 
 
 ## A seven-branched bronze candlestick standing at p on y, `s` its scale (1 = 2 m tall), the arms
@@ -3290,15 +3435,15 @@ func _build_pomnik_wschod(_site: Dictionary) -> void:
 ## Dekalog (mapadekalogu.pl: Dzika 6, episodes I, IV, VI), from F's photo set
 ## (~/Documents/warsaw-kieslowski-photos, rows K01-K08: Dzika 6 from the south 2026, two 1970s
 ## fronts, GUGiK ortho and the city's 2018 oblique flights; spec docs/landmarks/specs/dekalog_estate.md).
-## Six 14-storey slabs, each a chain of staggered segments: pale cream plaster with punched windows,
+## Five 14-storey slabs, each a chain of staggered segments: pale cream plaster with punched windows,
 ## narrow ochre stair strips where one segment steps back from the next, blank gable ends, and
 ## at both ends of every segment's long face a stack of white concrete balconies, one per floor.
 ## Dark flat roofs with lift houses. OpenStreetMap draws them with every balcony notch; the model
 ## simplifies the outline to the segments (DE_SIMPLIFY) and builds the balconies itself.
-## Interior points of the six OSM outlines: Dzika 6, Inflancka 15, Inflancka 19, Inflancka 11,
+## Interior points of the five OSM outlines (Dzika 6 is radoslawa.gd's): Inflancka 15, Inflancka 19, Inflancka 11,
 ## Dzika 19/23, Stawki 6.
 const DE_AT := [Vector2(-2522.3, -2182.1), Vector2(-2427.1, -2241.4), Vector2(-2522.9, -2328.4),
-		Vector2(-2343.4, -2208.7), Vector2(-2647.1, -2153.7), Vector2(-2248.0, -2192.1)]
+		Vector2(-2343.4, -2208.7), Vector2(-2248.0, -2192.1)]
 
 const DE_SIMPLIFY := 1.8
 const DE_FLOORS := 14
@@ -3839,6 +3984,7 @@ func _int_measure(ring: PackedVector2Array) -> Dictionary:
 
 ## Builds Intraco's two-storey dark green podium, skinned glass slab shaft with narrow-end notches, crown and collision (docs/landmarks/specs/intraco.md).
 func _build_intraco(site: Dictionary) -> void:
+	kit_use(Use.OFFICE)
 	var podium: PackedVector2Array = site.get("outline", PackedVector2Array())
 	var frame: Dictionary = site.get("frame", {})
 	if podium.size() < 3 or frame.is_empty():
@@ -4106,6 +4252,7 @@ func _find_intraco_prime() -> void:
 
 ## Spans the double-height corner recess with the office block and adds two inset roof screens.
 func _build_intraco_prime(site: Dictionary) -> void:
+	kit_use(Use.OFFICE)
 	var ring: PackedVector2Array = site["zone"][0]
 	_g = _ground_under(ring)
 	_mode = M_STONE
