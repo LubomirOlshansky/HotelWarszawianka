@@ -3445,8 +3445,7 @@ func _on_club_left() -> void:
 	hud.visible = not flags.hide_hud
 	car.process_mode = Node.PROCESS_MODE_INHERIT
 	_cut_camera()
-	if rave != null:
-		rave.club_left()  # Mati's night at Smoła ends outside, after the game in the club
+	if rave != null: rave.club_left()  # Mati's night at Smoła ends outside, after the game in the club
 
 
 # --- the shisha night ---------------------------------------------------------------------------
