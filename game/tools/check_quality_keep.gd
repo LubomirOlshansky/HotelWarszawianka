@@ -24,6 +24,12 @@ extends SceneTree
 ## - a manual level and a held governor never step;
 ## - the session verdict remembers a live drop to Low and uses only cool city frames;
 ## - switching between Auto and manual starts fresh, and New Game preserves Experimental.
+## Graphics settings review (2026-12-24):
+## - Medium at 34-50 fps is kept (Low caps at 30) but earns no calm session; under 33 it still drops;
+## - steps down measured on another level of the phone's are forgotten, a new build needs one calm session;
+## - three smooth sessions rise one level at the next launch, never past Ultra; too slow there, driving or in
+##   the air, steps back live and stays back; so does a launch that never got going; a heavy flight or a
+##   slow session starts the count again.
 ## Prints `check_quality_keep: OK` and exits 0, else the problems and exits 1. No map, ~1 s.
 
 const QualityKeep := preload("res://scripts/quality_keep.gd")
@@ -47,7 +53,7 @@ class FakeMain:
 	var quality := Tiers.MEDIUM
 	var quality_choice := Tiers.AUTO
 	var auto_quality := Tiers.MEDIUM
-	var governor := {"late_share": 0.0, "held": false, "gpu": 2, "cpu": 2}
+	var governor := {"late_share": 0.0, "held": false, "gpu": 2, "cpu": 2, "interval_ms": 1000.0 / 60.0}
 	var _wide := false
 	var flying := false
 	var title: Object = null
@@ -546,6 +552,9 @@ func _initialize() -> void:
 	_choice_changes()
 	_live_steps_kept()
 	_auto_edges()
+	_medium_floor()
+	_old_steps()
+	_rises()
 	await _city_sampling()
 	Thermal.forced = -2
 	_fresh()
@@ -805,6 +814,100 @@ func _choice_changes() -> void:
 	_expect(m.quality == Tiers.MEDIUM and not keep._live_fps.is_empty() and keep._live_settle == 0.0
 			and is_equal_approx(keep._auto_s, 10.0),
 			"S4-18 rejoining Auto at the same tier starts a fresh window and tally without settling again")
+
+
+func _medium_floor() -> void:
+	print("Medium above Low's cap:")
+	Thermal.forced = Thermal.NONE
+	_fresh()
+	var r := _launch(Tiers.MEDIUM)
+	(r[0] as FakeMain).settings.auto_calm = 2
+	_play(r[0], r[1], 200.0, 0.35)
+	_expect(int(r[0].settings.auto_drop) == 0 and int(r[0].settings.auto_calm) == 0, "39 fps on Medium is kept, and is not calm")
+	_play(r[0], _launch(Tiers.MEDIUM)[1], 200.0, 0.5)
+	_expect(int(r[0].settings.auto_drop) == 1, "30 fps on Medium steps down")
+	_expect(QualityKeep.struggle_late(Tiers.MEDIUM, 1000.0 / 30.0) == QualityKeep.HEAVY_SHARE
+			and QualityKeep.struggle_late(Tiers.HIGH, 1000.0 / 60.0) == QualityKeep.HEAVY_SHARE, "the player's 30 cap and High keep the old limit")
+
+
+func _old_steps() -> void:
+	print("steps from another level or build:")
+	_fresh()
+	var r := _launch(Tiers.HIGH)
+	_play(r[0], r[1], 200.0, 0.5)
+	_expect((_launch(Tiers.HIGH)[0] as FakeMain).quality == Tiers.MEDIUM, "a struggle at High starts the next launch at Medium")
+	_expect((_launch(Tiers.MEDIUM)[0] as FakeMain).quality == Tiers.MEDIUM, "the phone's own level now Medium: not one lower again")
+	_fresh()
+	r = _launch(Tiers.HIGH)
+	r[0].settings.auto_drop = 1
+	r[0].settings.auto_build = "an older build"
+	r[0].settings.save()
+	r = _launch(Tiers.HIGH)
+	_expect((r[0] as FakeMain).quality == Tiers.MEDIUM, "a new build keeps the step at first")
+	_play(r[0], r[1], 200.0, 0.0)
+	_expect((_launch(Tiers.HIGH)[0] as FakeMain).quality == Tiers.HIGH, "one calm session on the new build takes it back")
+
+
+## Three smooth sessions from `base`; returns the fourth launch.
+func _risen(base: int) -> Array:
+	_fresh()
+	for i in 3:
+		var r := _launch(base)
+		_play(r[0], r[1], 200.0, 0.04)
+	var up := _launch(base)
+	up[1].launch(up[0])
+	return up
+
+
+func _rises() -> void:
+	print("the level above:")
+	Thermal.forced = Thermal.NONE
+	var r := _risen(Tiers.HIGH)
+	var m: FakeMain = r[0]
+	_expect(m.quality == Tiers.ULTRA and int(m.settings.quality) == Tiers.AUTO, "three smooth sessions on High launch at Ultra (%s)" % Tiers.NAMES[m.quality])
+	_expect(bool(_settings().auto_rise_pending), "the launch is guarded")
+	_play(m, r[1], 600.0, 0.04)
+	_expect(m.quality == Tiers.ULTRA and not _settings().auto_rise_pending, "it holds Ultra while it is smooth")
+	Thermal.forced = Thermal.MODERATE
+	_play(m, r[1], 60.0, 0.3)
+	_expect(m.quality == Tiers.HIGH and int(m.settings.auto_drop) == 0, "too slow later, also when hot: back to High at once, no step below it")
+	Thermal.forced = Thermal.NONE
+	for i in 4:
+		r = _launch(Tiers.HIGH)
+		_play(r[0], r[1], 200.0, 0.0)
+	_expect((_launch(Tiers.HIGH)[0] as FakeMain).quality == Tiers.HIGH, "it doesn't try again on this build")
+
+	r = _risen(Tiers.HIGH)
+	m = r[0]
+	m.flying = true
+	_play(m, r[1], 40.0, 0.4)
+	_expect(m.quality == Tiers.HIGH, "slow in the air: back to High")
+	r = _risen(Tiers.HIGH)
+	m = r[0]
+	_live(m, r[1], 70.0, 12.0, 0.0)
+	_expect(m.quality == Tiers.HIGH and int(m.settings.auto_drop) == 0, "a collapse steps back one level, with no saved step (%s)" % Tiers.NAMES[m.quality])
+	_risen(Tiers.HIGH)
+	_expect((_launch(Tiers.HIGH)[0] as FakeMain).quality == Tiers.HIGH, "a launch at Ultra that never got going isn't repeated")
+	r = _risen(Tiers.HIGH)
+	r[1].paused(r[0])
+	_expect((_launch(Tiers.HIGH)[0] as FakeMain).quality == Tiers.ULTRA, "leaving early is no crash")
+	_expect((_risen(Tiers.ULTRA)[0] as FakeMain).quality == Tiers.ULTRA, "never past Ultra")
+	r = _risen(Tiers.LOW)
+	_play(r[0], r[1], 400.0, 0.35)
+	_expect((r[0] as FakeMain).quality == Tiers.MEDIUM, "Low to Medium holds at 39 fps, over Low's 30")
+
+	_fresh()
+	for i in 6:
+		r = _launch(Tiers.HIGH)
+		_play(r[0], r[1], 200.0, 0.15 if i % 3 == 2 else 0.0)
+	_expect((_launch(Tiers.HIGH)[0] as FakeMain).quality == Tiers.HIGH, "sessions that aren't smooth in a row earn nothing")
+	_fresh()
+	for i in 3:
+		r = _launch(Tiers.HIGH)
+		_play(r[0], r[1], 200.0, 0.0)
+	r[0].flying = true
+	_play(r[0], r[1], 40.0, 0.4)
+	_expect((_launch(Tiers.HIGH)[0] as FakeMain).quality == Tiers.HIGH, "a heavy flight takes the earned step back")
 
 
 func LIVE_SETTLE() -> float:
