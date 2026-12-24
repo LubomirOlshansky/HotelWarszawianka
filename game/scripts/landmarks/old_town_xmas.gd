@@ -621,7 +621,7 @@ func _xm_star(c: XmKit.Ctx, lu: float, lv: float, y: float, r: float, col: Color
 ## The WARSZAWA letters on the terrace over Trasa W-Z, facing the square's south-west (the city's
 ## reel: a star on top, then W, ARS, ZAWA, each letter solid colour in bulbs, ~2.5 people tall).
 const XZ_LETTERS := Vector2(-696.0, -1472.0)
-const XZ_LETTERS_YAW := -0.785       # local -v (the face) towards the south-west
+const XZ_LETTERS_YAW := -2.356       # local -v (the face) towards the south-west
 const XZ_PIX := 0.34
 ## The maze of turquoise LED walls with the golden fish at its mouth and a gold ball in the middle.
 const XZ_MAZE := Vector2(-716.0, -1487.0)
