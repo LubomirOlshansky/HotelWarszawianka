@@ -693,6 +693,10 @@ def main(src, trees_src, dst, extras_src=None, more_src=None, corner_rules=None)
     # (tools/krzyzy_ground.py); before barrier_gates, which reads the rails.
     import krzyzy_ground
     print(krzyzy_ground.apply(out))
+    # The POLIN museum's square (2026-12-24): pale setts, mulch beds, wider crowns, rows of parked cars
+    # (tools/polin_ground.py).
+    import polin_ground
+    print(polin_ground.apply(out))
     if corner_rules is not None:
         # The ordinary road fixes can extend zebras to the kerbs or copy them across a median.
         paths = []

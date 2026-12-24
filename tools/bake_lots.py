@@ -81,6 +81,7 @@ SQUARE_TREE_KERB = 2.0
 # Lots whose mapped surface is wrong, from photos: way -> the surface it has.
 SURFACE_FIXES = {
     "way/1021108488": "gravel",  # behind the Supreme Court: bare sand between the trees (3D view, plac Krasińskich reel 2026-12-23)
+    "way/256928180": "pavers",    # the POLIN museum's car park: pale setts, orthophoto (2026-12-24)
 }
 
 

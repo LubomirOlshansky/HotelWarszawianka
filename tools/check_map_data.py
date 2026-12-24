@@ -361,6 +361,7 @@ def main() -> int:
     powstancow_check(data, report)
     florian_check(data, report)
     legia_check(data, report)
+    polin_check(data, report)
     square = mdm_square_ground.check(data)
     report("FAIL" if square else "OK", "plac Konstytucji", square or "young trees, slabs and the tram bed in place")
     square = krzyzy_ground.check(data)
@@ -698,6 +699,14 @@ def florian_check(data, report):
     import florian_ground
     problem = florian_ground.check(data)
     report("FAIL" if problem else "OK", "st florian", problem or "park, trees, bays and cars in place")
+
+
+def polin_check(data, report):
+    """The square round the POLIN museum (tools/polin_ground.py): applied once, its layout invariants hold."""
+    sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+    import polin_ground
+    problem = polin_ground.check(data)
+    report("FAIL" if problem else "OK", "polin square", problem or "setts, beds, trees and parked cars in place")
 
 
 def praga_beach_check(data, report):
