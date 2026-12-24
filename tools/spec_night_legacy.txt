@@ -84,7 +84,6 @@ kladka.md
 klopotowskiego_18.md
 kopernik.md
 kordegarda.md
-kosciuszkowcy.md
 koszyki.md
 kozia9.md
 krasinski.md
