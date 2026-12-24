@@ -6472,9 +6472,9 @@ Command-line options (after `--`). They are parsed in `game/scripts/dev_flags.gd
 | `--rave-call` | secret rave (`rave.gd`): LEKTI's break-in on MORDOR FM now (with his voice) and Ziomek rings a second later, whatever the time |
 | `--rave-smola` | secret rave: Ziomek rings now for the club night at Smoła (the door's three questions, then the room) |
 | `--rave-club` | secret rave: straight into Smoła's cutaway room (option A: the jungle, the DJ, the dancers, the lights, TAŃCZ, PATIO and WYJDŹ) |
-| `--decks` | Za deckami (`decks_match.gd`, `club.gd`): straight into a DJ set in Smoła's room (it sets `--rave-club` too; the set starts 1 s after entering, once a run) |
-| `--decks-bot=perfect\|mid\|poor\|none` | Za deckami: a bot plays the set (`decks_sim.gd`'s bots), the view closes itself 2.5 s after the receipt |
-| `--decks-log` | Za deckami: `decks:` lines (the start and its tracks, each mix's grade, `decks: over: <TIER> avg <x> paid <zł>/<respect>`, a frame note 3 s into the set). Verify step `decks-run` |
+| `--dawn` | Do świtu (`dawn_match.gd`, `club.gd`): straight into Smoła's room, where the night starts by itself (it sets `--rave-club` too) |
+| `--dawn-bot=perfect\|mid\|poor\|none` | Do świtu: a bot plays the night (`dawn_sim.gd`'s bots), the view closes itself 2 s after the receipt |
+| `--dawn-log` | Do świtu: `dawn:` lines (the start, `over: tier <n>` with the result). Verify step `dawn-run` |
 | `--padel-match[=HOUR]` | arcade padel (padel_match.gd): straight onto the DESKA court at HOUR (default 12; 20 is the floodlit night), the match plays itself, the game quits at its end |
 | `--padel-hall` | with `--padel-match`: the covered PALETY PADEL hall look (Błonia) instead of the open DESKA court |
 | `--padel-3d` | the 3D padel mode (padel3d/match3d.gd) is offered at both courts; with `--padel-match` the match opens in it at once |
