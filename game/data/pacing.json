@@ -63,6 +63,11 @@
 		"site_metres": 350,
 		"lookahead": [6, 12]
 	},
+	"place_scenes": {
+		"_note": "The scenes that belong to a place (place_scenes.gd). talk_gap: seconds between two lines of a scene the player is near. again: seconds before the same surprise may come again, a game day. The street_moments beat above decides the rest.",
+		"talk_gap": [5, 9],
+		"again": 2880
+	},
 	"crash_scenes": {
 		"_note": "Moving seconds to the first small scene (a van or a bump) and to the first big one, then from one that was seen to the next try of the same size. The beat above can hold a try longer. A long driving leg starts a separate hazards van countdown. Placement waits while scenes are hushed.",
 		"first_small": [15, 30],
