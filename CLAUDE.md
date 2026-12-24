@@ -93,7 +93,8 @@ itself. Say which model each delegation used.
   batch, fixes S1 at once and S2 that day, and logs the rest. A store build waits until the accepted
   review covers its sha. Every Codex run goes through skill `codex`, which has the steps.
 - **Play it before "done".** A change a player can meet is played in the real game once its checks
-  are green (agent `play-tester`, skill `play-test`, `tools/playtest.py`). If the game doesn't do what
+  are green (agent `play-tester`, skill `play-test`, `tools/playtest.py`); a new quest, mission,
+  activity, call or card also gets the skill's break-it pass for edge cases. If the game doesn't do what
   the change claims, it is not finished; anything else found goes to its owner and holds no merge.
 - **Checks.** Every bug fix removes the root cause and is guarded: extend an existing check
   first; add a new `check_*.gd` only for a failure class nothing covers. A guard asserts an
