@@ -38,8 +38,8 @@ const BOX_YAW := deg_to_rad(36.0)
 
 func build() -> void:
 	var flat := _tool()
-	for ring: Array in RINGS:
-		_circle(flat, ring[0], ring[1])
+	for i in RINGS.size():   # each set lies a little over the one it crosses, or the two flicker
+		_circle(flat, RINGS[i][0], RINGS[i][1], LIFT + (0.06 if i == RINGS.size() - 1 else 0.03))
 	for k in 8:
 		var way := Vector2.from_angle(TAU * k / 8.0 + 0.22)
 		_line(flat, HUB + way * 0.5, HUB + way * SPOKE)
@@ -113,12 +113,12 @@ func _tent(st: SurfaceTool, xf: Transform3D) -> void:
 	count += 1
 
 
-func _circle(st: SurfaceTool, c: Vector2, r: float) -> void:
+func _circle(st: SurfaceTool, c: Vector2, r: float, lift: float) -> void:
 	var n := roundi(r * 5.0)
 	for i in n:
 		var a := Vector2.from_angle(TAU * i / n)
 		var b := Vector2.from_angle(TAU * (i + 1) / n)
-		_slab(st, c + a * (r - LINE_W * 0.5), c + b * (r - LINE_W * 0.5), c + b * (r + LINE_W * 0.5), c + a * (r + LINE_W * 0.5))
+		_slab(st, c + a * (r - LINE_W * 0.5), c + b * (r - LINE_W * 0.5), c + b * (r + LINE_W * 0.5), c + a * (r + LINE_W * 0.5), lift)
 
 
 func _line(st: SurfaceTool, a: Vector2, b: Vector2) -> void:
@@ -137,10 +137,10 @@ func _drawn(p: Vector2) -> float:
 
 
 ## A flat dark slab on the ground, facing up whichever way its corners run.
-func _slab(st: SurfaceTool, a: Vector2, b: Vector2, c: Vector2, d: Vector2) -> void:
+func _slab(st: SurfaceTool, a: Vector2, b: Vector2, c: Vector2, d: Vector2, lift := LIFT) -> void:
 	var p: Array[Vector3] = []
 	for q: Vector2 in [a, b, c, d]:
-		p.append(Vector3(q.x, _drawn(q) + LIFT, q.y))
+		p.append(Vector3(q.x, _drawn(q) + lift, q.y))
 	if (p[2] - p[0]).cross(p[1] - p[0]).y < 0.0:
 		p.reverse()
 	Props.tri(st, p[0], p[1], p[2], Vector3.UP, SETT)

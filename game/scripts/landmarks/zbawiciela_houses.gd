@@ -18,7 +18,8 @@ const M13_DEEP := 13.0
 
 const M15: PackedVector2Array = [Vector2(-459.0, 1615.4), Vector2(-451.4, 1618.4), Vector2(-463.7, 1647.8),
 		Vector2(-475.0, 1643.1), Vector2(-465.0, 1618.0), Vector2(-461.0, 1619.6)]
-const M15_LINK: PackedVector2Array = [Vector2(-463.7, 1647.8), Vector2(-465.6, 1651.7), Vector2(-476.4, 1647.4), Vector2(-475.0, 1643.1)]
+## The lower part between 15 and the theatre; its near end stands a little inside number 15, so no wall is drawn twice.
+const M15_LINK: PackedVector2Array = [Vector2(-464.0, 1647.3), Vector2(-465.6, 1651.7), Vector2(-476.4, 1647.4), Vector2(-474.4, 1642.9)]
 const M15_WALL := Color("#d3c5a8")
 const M15_TOP := 17.6
 
@@ -91,10 +92,11 @@ func _zbh_rows(ring: PackedVector2Array, edge: int, count: int, sills: Array, h:
 
 func _build_mokotowska_13(_site: Dictionary) -> void:
 	var tower := _m13_rect(0.0, 10.2, 0.0, M13_DEEP)
-	var hall := _m13_rect(10.2, 37.7, 0.0, 6.9)
-	var wing := _m13_rect(10.2, 33.0, 6.6, M13_DEEP)
-	var attic := _m13_rect(10.2, 33.0, 7.6, M13_DEEP - 0.6)
-	var stair := _m13_rect(33.0, 39.4, 7.4, 14.0)
+	# The parts reach a little into each other, each by its own depth, so no wall is drawn twice.
+	var hall := _m13_rect(10.0, 37.7, 0.0, 6.9)
+	var wing := _m13_rect(9.8, 33.0, 6.6, M13_DEEP)
+	var attic := _m13_rect(9.6, 32.9, 7.6, M13_DEEP - 0.6)
+	var stair := _m13_rect(32.7, 39.4, 7.4, 14.0)
 	_g = _ground_under(tower)
 	var g := _g
 	# The tower at the crossing: four floors over the stage door, a low hip in grey sheet.
@@ -122,7 +124,7 @@ func _build_mokotowska_13(_site: Dictionary) -> void:
 	_mh_slope(roof[0], roof[1], roof[2], roof[3], 17.2, 17.2, 18.1, 18.1, M13_SHEET, 2.6)
 	_prism(roof, g + 17.0, g + 17.2, M13_SHEET.darkened(0.2), MH_CLEAR, M_STONE)
 	_wall(roof[2], roof[3], g + 17.2, g + 18.1, _out(roof, roof[2], roof[3]), MH_WHITE)
-	_prism(stair, g - 0.8, g + 16.8, M13_LIGHT, MH_CLEAR, M_STONE)
+	_prism(stair, g - 0.8, g + 16.0, M13_LIGHT, MH_CLEAR, M_STONE)
 	_mh_flat(stair, 16.0, 17.2, M13_LIGHT, M13_SHEET, M13_LIGHT)
 	for ring: PackedVector2Array in [tower, hall, wing, stair]:
 		_collide(ring)
@@ -135,20 +137,20 @@ func _build_mokotowska_13(_site: Dictionary) -> void:
 			kit_casement(u, g + 1.9 + 3.35 * k, 1.75, 0.68, MH_WHITE, MH_GLASS, Bars.MULLION)
 	for k in 2:
 		kit_casement(width * 0.88, g + 4.9 + 3.35 * k, 1.6, 0.55, MH_WHITE, MH_GLASS, Bars.MULLION)
-	_kquad(width * 0.88 - 0.75, width * 0.88 + 0.75, g, g + 2.6, 0.05, Color("#2d2b29"))
+	_kquad(width * 0.88 - 0.75, width * 0.88 + 0.75, g, g + 2.6, 0.075, Color("#2d2b29"))
 	_kbox(width * 0.88 - 0.62, width * 0.88 + 0.62, 0.0, 0.22, g + 10.2, g + 17.4, MH_WHITE)
 	for k in 5:  # the sign's upright letters, as marks
 		_kquad(width * 0.88 - 0.26, width * 0.88 + 0.26, g + 15.9 - 1.3 * k, g + 16.7 - 1.3 * k, 0.24, Color("#8d3532"))
 	# ... and the hall's low offices under the tall foyer windows, closed as blind panels.
 	width = _mh_front(hall, 0)
 	kit_flat(5.0)
-	_kquad(0.0, width, g - 0.4, g + 0.9, 0.04, Color("#5d626b"))
+	_kquad(0.0, width - 0.22, g - 0.4, g + 0.9, 0.04, Color("#5d626b"))  # stops at the tower's own plinth
 	kit_ledge(0.0, width, g + 4.6, 0.16, M13_LIGHT, 0.1)
 	var cols := _spread(0.8, width - 0.8, 9)
 	kit_casements(cols, [g + 1.6], 1.7, 0.66, MH_WHITE, MH_GLASS, Bars.MULLION)
 	for u: float in cols:
 		_kquad(u - 0.95, u + 0.95, g + 5.3, g + 9.0, 0.04, M13_STONE.darkened(0.3))
-		_kquad(u - 0.86, u + 0.95, g + 5.3, g + 8.86, 0.06, M13_LIGHT)
+		_kquad(u - 0.86, u + 0.95, g + 5.3, g + 8.86, 0.075, M13_LIGHT)
 		_kbox(u - 1.0, u + 1.0, 0.0, 0.14, g + 5.16, g + 5.3, M13_STONE.darkened(0.12))
 	# The wing's upper floor and white attic over the hall, the yard side and both ends.
 	_zbh_rows(wing, 0, 9, [11.9], 1.6, 0.6)
@@ -182,11 +184,15 @@ func _build_mokotowska_15(_site: Dictionary) -> void:
 	var width := _mh_front(M15, 1)
 	kit_flat(7.0)
 	_kquad(0.0, width, g - 0.5, g + 4.2, 0.05, M15_WALL.darkened(0.1))
-	for y: float in [0.9, 1.75, 2.6, 3.45]:
-		_kquad(0.0, width, g + y, g + y + 0.07, 0.065, M15_WALL.darkened(0.28))
-	kit_face(0.05)
 	kit_ledge(0.0, width, g + 4.2, 0.22, MH_WHITE, 0.16)
 	var cols := _spread(0.5, width - 0.5, 8)
+	# The stone's courses, on the piers between the openings.
+	for k in cols.size() + 1:
+		var from: float = 0.0 if k == 0 else cols[k - 1] + 1.4
+		var to: float = width if k == cols.size() else cols[k] - 1.4
+		for y: float in [0.9, 1.75, 2.6, 3.45]:
+			_kquad(from, to, g + y, g + y + 0.07, 0.08, M15_WALL.darkened(0.28))
+	kit_face(0.05)
 	for k in cols.size():
 		var u: float = cols[k]
 		if k % 2 == 0:
@@ -248,9 +254,9 @@ func _build_mokotowska_15a(_site: Dictionary) -> void:
 	kit_ribbon(0.5, width - 0.5, g + M15A_LOW + 0.7, 2.2, 1.5, Color("#5d6064"), MH_GLASS)
 	width = _zbh_edge(top_ring, M15A_TOP_RING[6], M15A_TOP_RING[7])
 	for u: float in [width * 0.12, width * 0.6]:
-		_kbox(u, u + width * 0.17, 0.0, 0.6, g + M15A_LOW + 0.9, g + M15A_TOP - 0.2, Color("#8f9091"))
+		_kbox(u, u + width * 0.17, 0.0, 0.6, g + M15A_LOW + 0.3, g + M15A_TOP - 0.2, Color("#8f9091"))
 		for k in 6:
-			_kquad(u + width * 0.17 * (k + 0.3) / 6.0, u + width * 0.17 * (k + 0.6) / 6.0, g + M15A_LOW + 1.0, g + M15A_TOP - 0.3, 0.62, Color("#6f7072"))
+			_kquad(u + width * 0.17 * (k + 0.3) / 6.0, u + width * 0.17 * (k + 0.6) / 6.0, g + M15A_LOW + 1.0, g + M15A_TOP - 0.3, 0.64, Color("#6f7072"))
 	var along := (M15A[7] - M15A[6]).normalized()
 	for row: Array in [[Vector2(-509.6, 1619.8), 1.6, 1.1, 1.3], [Vector2(-505.0, 1619.4), 0.5, 0.5, 0.8], [Vector2(-507.6, 1628.0), 1.6, 1.0, 0.6],
 			[Vector2(-508.2, 1624.6), 0.5, 0.5, 0.7], [Vector2(-504.2, 1630.2), 0.45, 0.45, 0.9], [Vector2(-511.7, 1625.8), 0.5, 0.5, 0.9],

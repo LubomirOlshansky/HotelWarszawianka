@@ -7128,7 +7128,7 @@ func _build_zbawiciela(site: Dictionary) -> void:
 		var lw := _w(sd * 5.6, 0.12)
 		_disc(Vector3(lw.x, g + 10.4, lw.y), Vector3(_b.x, 0.0, _b.y), 0.7, 10, ZB_STAINED)
 	for u: float in [-6.8, -4.65, 4.65, 6.8]:
-		_lbox(u, 0.3, 0.12, 0.12, g + 5.6, g + 6.3, ZB_LAMP, M_LAMP, ZB_LAMP)
+		_lbox(u, 0.2, 0.12, 0.22, g + 5.6, g + 6.3, ZB_LAMP, M_LAMP, ZB_LAMP)
 	for f: Array in ZB_FLOODS:
 		_lbox(f[0], f[1], 0.3, 0.3, g - 0.1, g + 0.3, ZB_LAMP, M_LAMP, ZB_LAMP)
 	_mode = M_STONE
