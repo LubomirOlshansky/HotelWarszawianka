@@ -3474,3 +3474,151 @@ func _drape_cap(poly: PackedVector2Array, lift: float, col: Color) -> void:
 ## A point on the terrain `lift` m up.
 func _dv(p: Vector2, lift: float) -> Vector3:
 	return Vector3(p.x, map.terrain_height(p.x, p.y) + lift, p.y)
+
+
+## Oriented rectangle centred at `c` with half-widths `hu` along `u` and `hv` along `v`.
+func _oriented_box(c: Vector2, u: Vector2, v: Vector2, hu: float, hv: float) -> PackedVector2Array:
+	return PackedVector2Array([
+		c - u * hu - v * hv,
+		c + u * hu - v * hv,
+		c + u * hu + v * hv,
+		c - u * hu + v * hv,
+	])
+
+
+## Pale louvre strips round `poly`: one `high` m tall every `step` m from y0 to y1, just proud of the wall.
+func _louvres(poly: PackedVector2Array, y0: float, y1: float, step: float, high: float, col: Color) -> void:
+	var keep := _mode
+	_mode = M_STONE
+	for i in poly.size():
+		var a := poly[i]
+		var b := poly[(i + 1) % poly.size()]
+		var o := _out(poly, a, b)
+		for k in int((y1 - y0) / step):
+			_wall(a + o * 0.08, b + o * 0.08, y0 + step * k, y0 + step * k + high, o, col)
+	_mode = keep
+
+
+const PLANT_STEEL := Color("#b3b8ba")
+const PLANT_PALE := Color("#d2d4d2")
+const PLANT_DARK := Color("#3c4145")
+const PLANT_LOUVRE := Color("#70767a")
+
+## What stands on an office tower's roof (3D Tiles of every tower round Rondo Daszyńskiego and Rondo
+## ONZ, 2026-12-24): chillers with their round fans, ducts, louvred plant houses, crates of small
+## units, all in greys. From the game's camera the roof is the side of a tower one sees most, and a
+## bare lid reads as a toy block. `poly` the roof, `y` its height at a point (Callable: a cut roof
+## slopes), `seed` fixes the layout, `edge` the bare walk kept along the rim (m). Boxes only: no new
+## material, no light, about 30 triangles for every 37 m2 of roof.
+func _roof_plant(poly: PackedVector2Array, y: Callable, seed: int, edge := 2.5) -> void:
+	const CELL := Vector2(7.2, 5.2)
+	var inner := Geometry2D.offset_polygon(poly, -edge)
+	if inner.is_empty():
+		return
+	var ring: PackedVector2Array = inner[0]
+	var e := Vector2.RIGHT
+	var longest := 0.0
+	for i in poly.size():
+		var d := poly[(i + 1) % poly.size()] - poly[i]
+		if d.length() > longest:
+			longest = d.length()
+			e = d.normalized()
+	var n := Vector2(-e.y, e.x)
+	var c := _centre(poly)
+	var lo := Vector2(INF, INF)
+	var hi := Vector2(-INF, -INF)
+	for q in ring:
+		var p := Vector2((q - c).dot(e), (q - c).dot(n))
+		lo = lo.min(p)
+		hi = hi.max(p)
+	var fits := func(u: float, v: float, hu: float, hv: float) -> bool:
+		for s: Vector2 in [Vector2(-1, -1), Vector2(1, -1), Vector2(1, 1), Vector2(-1, 1)]:
+			if not Geometry2D.is_point_in_polygon(c + e * (u + s.x * hu) + n * (v + s.y * hv), ring):
+				return false
+		return true
+	var box := func(u: float, v: float, hu: float, hv: float, y0: float, high: float, col: Color, top: Color) -> void:
+		if not fits.call(u, v, hu, hv):
+			return
+		var foot: float = y.call(c + e * u + n * v)
+		_prism(_oriented_box(c + e * u + n * v, e, n, hu, hv), foot + y0 - (0.8 if y0 == 0.0 else 0.0), foot + y0 + high, col, top, M_STONE, M_STONE)
+	var rows := maxi(1, int((hi.y - lo.y) / CELL.y))
+	var cols := maxi(1, int((hi.x - lo.x) / CELL.x))
+	var size := Vector2((hi.x - lo.x) / cols, (hi.y - lo.y) / rows)
+	for r in rows:
+		for k in cols:
+			var u := lo.x + size.x * (k + 0.5)
+			var v := lo.y + size.y * (r + 0.5)
+			match absi(hash(Vector3i(k, r, seed))) % 8:
+				0, 1:  # a chiller, two dark fans on top
+					box.call(u, v, 2.9, 1.4, 0.0, 2.0, PLANT_STEEL, PLANT_PALE)
+					if not fits.call(u, v, 2.9, 1.4):
+						continue
+					for s: float in [-1.4, 1.4]:
+						box.call(u + s, v, 0.95, 0.95, 2.0, 0.25, PLANT_DARK, PLANT_DARK)
+				2:  # a plant house behind louvres
+					box.call(u, v, 2.6, 2.0, 0.0, 2.9, PLANT_LOUVRE, PLANT_STEEL)
+				3, 4, 5:  # a duct along the row and one off it
+					box.call(u, v - 1.1, 3.6, 0.5, 0.0, 1.0, PLANT_PALE, PLANT_PALE)
+					box.call(u + 1.6, v + 0.7, 0.5, 1.3, 0.0, 0.8, PLANT_STEEL, PLANT_PALE)
+				6:  # a row of small units
+					for s: float in [-2.2, 0.0, 2.2]:
+						box.call(u + s, v, 0.75, 1.0, 0.0, 1.1, PLANT_PALE, PLANT_DARK)
+				_:
+					pass
+
+
+## Hand-placed roof furniture, for a roof the player sees so often that it follows its own aerial
+## (the first route's stores and bank, 3D Tiles 2026-12-24) instead of `_roof_plant`'s pattern. The frame:
+## `o` a corner, `along` and `across` plan units; `y` the deck's height at a point (Callable). Rows are
+## [kind, u, v, half length along, half width across, height]:
+##   "box" a grey housing; "pale" a white one; "well" a white frame round a dark well;
+##   "fans" a long unit with a row of dark fans on it; "sky" a glazed roof light;
+##   "patch" a darker field of felt, "seam" a pale welt (both flat; the height is how far they stand off).
+## A row that does not fit inside `poly` is left out. Greys only, no new material.
+func _roof_rows(poly: PackedVector2Array, o: Vector2, along: Vector2, across: Vector2, y: Callable, rows: Array) -> void:
+	for r: Array in rows:
+		var c := o + along * float(r[1]) + across * float(r[2])
+		var hu := float(r[3])
+		var hv := float(r[4])
+		var high := float(r[5])
+		var ring := _oriented_box(c, along, across, hu, hv)
+		var inside := true
+		for q in ring:
+			inside = inside and Geometry2D.is_point_in_polygon(q, poly)
+		if not inside:
+			continue
+		if Geometry2D.is_polygon_clockwise(ring):
+			ring.reverse()
+		var foot: float = y.call(c)
+		match str(r[0]):
+			"box":
+				_prism(ring, foot, foot + high, PLANT_STEEL, PLANT_LOUVRE, M_STONE, M_STONE)
+			"pale":
+				_prism(ring, foot, foot + high, PLANT_PALE, PLANT_PALE.lightened(0.3), M_STONE, M_STONE)
+			"well":
+				_prism(ring, foot, foot + high, PLANT_PALE, PLANT_PALE.lightened(0.3), M_STONE, M_STONE)
+				_roof_flat(_oriented_box(c, along, across, hu - 0.5, hv - 0.5), foot + high + 0.06, PLANT_DARK)
+			"fans":
+				_prism(ring, foot, foot + high, PLANT_STEEL, PLANT_PALE, M_STONE, M_STONE)
+				var n := maxi(1, int(maxf(hu, hv) / minf(hu, hv)))
+				var run := along * (hu - minf(hu, hv)) if hu >= hv else across * (hv - minf(hu, hv))
+				for k in n:
+					var at := c + run * (2.0 * k / maxf(n - 1, 1.0) - 1.0) if n > 1 else c
+					_roof_flat(_circle(at, minf(hu, hv) * 0.72, 6), foot + high + 0.06, PLANT_DARK)
+			"sky":
+				_prism(ring, foot, foot + high, PLANT_PALE, Color("#cfd8dc"), M_STONE, M_GLASS_ROOF)
+			"patch":
+				_roof_flat(ring, foot + high, PLANT_DARK.lightened(0.08))
+			"seam":
+				_roof_flat(ring, foot + high, PLANT_LOUVRE)
+
+
+## A flat patch lying on a roof, out of the roof grid (nothing lands on paint).
+func _roof_flat(ring: PackedVector2Array, y: float, col: Color) -> void:
+	var keep := _mode
+	var keep_roof := _no_roof
+	_mode = M_STONE
+	_no_roof = true
+	_cap(kit_ccw(ring), y, col)
+	_no_roof = keep_roof
+	_mode = keep

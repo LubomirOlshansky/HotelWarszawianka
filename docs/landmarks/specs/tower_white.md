@@ -48,7 +48,18 @@ The zone is that hull grown 7 m.
 - **Shaft (7 to 74 m)**: plain dark window rows #6c7680, a white band #e4e4df a storey (2.95 m, 1.05 m tall, 0.14 m proud), white piers every 1.5 m, 0.28 m wide, so each window is a single pane between bands and piers.
 - **Parapet (74 to 75 m)**: the white, a shade lighter.
 
+- **Floor ledges (2026-12-24)**: a thin pale ledge #e2e4e2 round every storey, so the faces read in floors from the crossing.
+
+| side | faces | view | photo | hero | shows |
+| --- | --- | --- | --- | --- | --- |
+| west | the Świętokrzyska crossing | 270 | refs/first_route/day/063.jpg, refs/first_route/day/065.jpg | yes | dark grey-blue rows between thin pale floor lines |
+| south | Marszałkowska, from the south | 0 | refs/first_route/day/024.jpg | yes | the same face and the flat roof edge |
+| north | Świętokrzyska | 180 | refs/first_route/day/061.jpg | no | the same face |
+| east | Zgoda | 90 | none (only seen over other roofs) | no | the same face |
+
 ## 4. Roof
+
+Since 2026-12-24: a low parapet and `_roof_plant` units on the deck instead of one box.
 
 Flat, #8b9296, a plant room #b9bdbe in the middle. No masts and no letters.
 
@@ -85,9 +96,7 @@ the wet street shows the dark shop floor.
 
 ## 8. Detail level and budget
 
-L2, triangle budget 1500 (a provisional ceiling: `check_mesh_quality.gd` has no BUDGET entry for
-`tower_white` yet and the count was not measured; the bands and piers make this the heaviest of the
-three towers).
+L2, triangle budget 3600, 3396 used; an exception to the 3000 of L2, because the site holds two towers and the glass block.
 
 ## 9. Parts table
 

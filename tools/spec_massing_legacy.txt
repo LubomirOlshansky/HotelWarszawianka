@@ -29,7 +29,6 @@ centralna.md
 cerkiew.md
 chrystusa_krola.md
 churches.md
-cmarsz.md
 cube_house.md
 czapski.md
 czestochowska.md
@@ -117,7 +116,6 @@ patelnia.md
 pawilony.md
 piano_house.md
 piotr_pawel.md
-pko_branch.md
 pko_marszalkowska.md
 plac_centralny.md
 plac_pilsudskiego.md

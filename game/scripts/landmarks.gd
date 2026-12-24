@@ -2245,6 +2245,7 @@ const PARTS: Array[String] = [
 	"pepeo_tower",
 	"fuel",
 	"works",
+	"first_route",
 	"powstancow",
 ]
 const PART_DIR := "res://scripts/landmarks/"
@@ -2783,6 +2784,8 @@ func _find_sites() -> void:
 	_run(&"_find_wiecha", [])
 	# F's photos and the opening night's Instagram (2026-11-22): the pasaż's Christmas lights.
 	_run(&"_find_wiecha_swieta", [])
+	_run(&"_find_marsz136", [])
+	_run(&"_find_swieto30", [])
 	# The pavilion and the white end block share one mapped outline on Aleje.
 	_run(&"_find_sowa", [])
 	_run(&"_find_aleje2", [])
@@ -4391,6 +4394,12 @@ func build(surface, near := Rect2(), only := "") -> void:
 				_run(&"_build_sienkiewicza3", [s])
 			"wiecha":
 				_run(&"_build_wiecha", [s])
+			"marsz136":
+				_id = 0  # not tappable
+				_run(&"_build_marsz136", [s])
+			"swieto30":
+				_id = 0  # not tappable
+				_run(&"_build_swieto30", [s])
 			"wiecha_swieta":
 				_run(&"_build_wiecha_swieta", [s])
 			"warsztat_mirka":

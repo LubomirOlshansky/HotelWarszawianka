@@ -217,7 +217,9 @@ const LANDMARK_WORDS := ["SAMSONG", "ARKADKA", "PREZYDENT", "NOWOTEL", "WESTYNKA
 		# Padel hall on the Błonia north of Stadion Narodowy: clubhouse sign and parody name.
 		"PALETY", "PADEL", "KORTY DO PADLA",
 		# The game's own radio station on the roof beside Hotel Warszawa (powstancow.gd).
-		"KEBAB FM 87,3"]
+		"KEBAB FM 87,3",
+		# Świętokrzyska 30, the shops behind the first customer (first_route.gd): parodies of the photos' shops.
+		"KANTYNA", "NAPOLI Z WOLI", "VELVET RYJ", "JAMNIK"]
 ## Landmark sign variant for a backlit glass panel. Its anchor sits on the panel face.
 const LANTERN_PANEL := 3.0
 ## Tube colours (linear, bright): pink, cyan, violet, and a few words' usual colours.
