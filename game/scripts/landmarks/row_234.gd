@@ -105,6 +105,7 @@ func _build_m22() -> void:
 	_hip(97.9, 24.3, 9.7, 6.9, _g + 14.5, 4.7, tile.darkened(0.03))
 	_hip(103.7, 48.65, 11.2, 5.95, _g + 14.5, 4.7, tile)
 	_hip(104.1, 79.3, 11.7, 8.2, _g + 14.5, 6.0, tile)
+	_m22_gable(tile.darkened(0.03))
 	_row234_shell(_lrect(Rect2(98.7, 29.3, 10.7, 13.5)), 13.8, Color("#829c9b"), Color("#bdb6ab"))
 	_row234_shell(_lpoly([[1.0, 32.9], [64.3, 33.0], [64.3, 48.8], [12.5, 48.7],
 			[12.5, 50.9], [1.0, 50.9]]), 15.8, wall, Color("#716c72"))
@@ -133,6 +134,31 @@ func _build_m22() -> void:
 		_lbox(at[0], at[1], 0.55, 0.8, _g + 16.5, _g + 21.6, wall, M_STONE, Color("#8b8f92"))
 
 	_dress_m22(origin, axis, wall)
+
+
+## The white gable on the inland end of the north arm: a low arch of plaster in the hip (3D view of the
+## reel's camera, 2026-12-24), its tiled top running back into the roof.
+func _m22_gable(tile: Color) -> void:
+	const FACE := 88.25   # the wall's plane, a hand's width before the hip's foot
+	const ARCH := [[-4.4, 0.0], [-3.4, 1.35], [-1.9, 2.35], [0.0, 2.75], [1.9, 2.35], [3.4, 1.35], [4.4, 0.0]]
+	var mid := 23.75
+	var y := _g + 14.5
+	var out := Vector3(-_a.x, 0.0, -_a.y)
+	var foot := _w(FACE, mid)
+	for i in ARCH.size() - 1:
+		var a := _w(FACE, mid + float(ARCH[i][0]))
+		var b := _w(FACE, mid + float(ARCH[i + 1][0]))
+		var ya := y + float(ARCH[i][1])
+		var yb := y + float(ARCH[i + 1][1])
+		_tri(Vector3(foot.x, y, foot.y), Vector3(a.x, ya, a.y), Vector3(b.x, yb, b.y), out, Color("#e9e5d9"),
+				Vector2(-1, -1), Vector2(-1, -1), Vector2(-1, -1), -1.0)
+		# back to where the hip (4.7 m over 6.75 m) reaches the same height
+		var ra := _w(FACE + 0.25 + float(ARCH[i][1]) * 1.44, mid + float(ARCH[i][0]))
+		var rb := _w(FACE + 0.25 + float(ARCH[i + 1][1]) * 1.44, mid + float(ARCH[i + 1][0]))
+		var p := Vector3(a.x, ya, a.y)
+		var q := Vector3(b.x, yb, b.y)
+		var n := (q - p).cross(Vector3(ra.x, ya, ra.y) - p + Vector3(rb.x, yb, rb.y) - q).normalized()
+		_quad(p, q, Vector3(rb.x, yb, rb.y), Vector3(ra.x, ya, ra.y), n if n.y > 0.0 else -n, tile)
 
 
 func _build_m23() -> void:
@@ -342,7 +368,7 @@ func _dress_m22(origin: Vector2, axis: Vector2, wall: Color) -> void:
 		var width := _row234_front(origin, axis, face[0], face[1], face[2], "public_dark", 15.8)
 		var bays: Array = _spread(1.0, width - 1.0, maxi(3, roundi(width / 3.6))) if face[3].is_empty() \
 				else kit_rhythm(0.6, width - 0.6, face[3])
-		_row234_punches(bays, [1.18, 4.82, 8.55, 12.12], 1.72, face[4], frame, glass)
+		_row234_punches(bays, [0.95, 4.55, 8.25, 11.85], 2.15, float(face[4]) * 0.8, frame, glass)
 		kit_shade(0.08, width - 0.08, _g + 3.52, 0.24, wall)
 	var entry := _row234_front(origin, axis, Vector2(109.4, 29.3), Vector2(109.4, 42.7),
 			Vector2.RIGHT, PROFILE, 13.8)

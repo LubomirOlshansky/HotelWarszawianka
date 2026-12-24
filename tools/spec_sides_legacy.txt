@@ -222,7 +222,6 @@ konwiktorska_7.md
 konwiktorska_9.md
 kopernik.md
 kordegarda.md
-kosciuszkowcy.md
 koszyki.md
 kozia9.md
 krakowiacy.md
