@@ -107,9 +107,23 @@ python3 -I tools/reel_frame.py --triple=/mnt/project-files/place-reels/real-view
 
 - `python3 -I tools/still_place.py film STATE.md` must say `OK to film` on the checkout that films: a commit of main, every part merged. No exception for "only a
   few bushes": what F posts has to be what a player finds.
+- One command films every place; no film script of your own:
+
+```zsh
+python3 -I tools/still_place.py take STATE.md NAME OUT --rough                     # the draft, cloud, any branch, a minute or two
+python3 -I tools/still_place.py take STATE.md NAME_winter OUT --season=winter      # the film, on the Mac: Max, lossless master, one encode
+```
+
+  It refuses a take with a layout fault, a bay that isn't free, a wrong size or repeated pictures. Name and music come after it: `reel-life` 5.
 - **Winter is a second reel, not a filter**: same camera, its own cast file (`NAME_winter.json`), its own hero moment and small finds.
   - Leaves the frame: parasols, café gardens, open cars, mopeds, road bikes, summer clothes, leaves the hero was hidden behind.
   - Comes: coats and hats (`look`), what people here really do in the cold, cleared paths, steam, lit windows, Christmas lights only from December to February.
-  - Clock: in December the sun is low from 14:00 and gone at 15:30. Take 11:00 to 12:30 for a clear day, 15:30 to 16:30 on purpose for blue hour.
+  - Clock: in December the sun is low from 14:00 and gone at 15:30. For a clear day try 10:45 first (sunnier on Karowa than 11:32), up to 12:30; 15:30 to
+    16:30 on purpose for blue hour. Weather `clear`: F likes the sun, no falling snow.
+  - The season flag does roofs, lawns, roads, parked cars, benches and bare trees by itself. The work is the cast (Karowa: about an hour, most of it looking);
+    `still_reel_winter.gd`, once it is on main, has Karowa's plough, sledges, snowman and tree on a car.
+  - Judge winter only at Max: at High and Low the snow is flat and grey. Max also renders in the cloud (a still in a minute, 8 seconds in about six), so drafts need no Mac.
+  - White on white vanishes: put every pale prop (snowman, doves) in a patch of sun, or take a dark one (rooks). Snow half hides railings, so check that skis
+    and sledges start on the right side of them.
 - What a place script draws only for summer goes through `pour_summer` (`place.gd`). There is no winter twin yet: Christmas trees and markets stand
   all year, also in the August picture (seen on Plac Zamkowy). Until one exists, list them in `state.md`; don't film a summer reel over a Christmas tree.

@@ -6,6 +6,7 @@ Usage:
     python3 -I tools/still_place.py film STATE.md                                 # may this checkout be filmed? exit 1 = no
     python3 -I tools/still_place.py bake STATE.md                                 # only the sectors this frame sees
     python3 -I tools/still_place.py shot STATE.md OUT_DIR [--season=summer|winter|both] [--quality=high] [--frames=90]
+    python3 -I tools/still_place.py take STATE.md CAST OUT_DIR [--season=summer|winter] [--open=1.5] [--seconds=8] [--rough]
     python3 -I tools/still_place.py --selftest
 
 Skill `still-reel` leads. STATE.md is /mnt/project-files/place-reels/SLUG/state.md: the camera, one row a stage, one
@@ -27,7 +28,13 @@ in every place thread.
 `shot` renders F's exact frame at 1080x1920 from that bake, in summer, in winter, or both: the winter picture
 from the first day on shows what the place still lacks (a terrace in the snow, a Christmas tree in August).
 Skaters and crowds need --frames=150. About two minutes a picture in the cloud.
+
+`take` films CAST (game/data/still_reels/CAST.json) from the loop's second --open and cuts hard after --seconds. The real take is for the
+Mac: `film` must pass, Max, 1080x1920 drawn double, a lossless CAST-master.mkv and one CRF 14 CAST-take.mp4 without sound. --rough is the
+draft in the cloud: 540x960, 6 pictures a second, low quality, any branch. A take with a layout fault, a parking bay that isn't
+free, the wrong size or missing or repeated pictures is refused.
 """
+import hashlib
 import json
 import os
 import re
@@ -230,6 +237,97 @@ def shot(state, out, season, quality, frames):
     return bad
 
 
+def take(state, cast, out, season, first, seconds, rough):
+    """The film of one cast: pictures from the Movie Maker, checked, then one lossless master and one encode."""
+    spec_path = os.path.join(ROOT, "game", "data", "still_reels", cast + ".json")
+    if not os.path.exists(spec_path):
+        sys.exit("still_place: no cast file " + spec_path)
+    with open(spec_path) as f:
+        spec = json.load(f)
+    if not os.path.exists(os.path.join(SECTORS, "city.stamp")):
+        sys.exit("still_place: no prebuilt city: run the bake first")
+    from safe_rm import safe_rmtree
+    override = os.path.join(ROOT, "game", "override.cfg")
+    if os.path.exists(override):
+        sys.exit("still_place: game/override.cfg exists, move it away first")
+    out = os.path.abspath(out)
+    pictures, log = os.path.join(out, cast + ".frames"), os.path.join(out, cast + ".log")
+    os.makedirs(out, exist_ok=True)
+    safe_rmtree(pictures, out, ignore_errors=True)
+    os.makedirs(pictures)
+    fps, lead_s = (6 if rough else 30), 4
+    w, h = (540, 960) if rough else (1080, 1920)
+    lead, body, loop = lead_s * fps, round(seconds * fps), spec["frames"] / spec["fps"]
+    view = re.sub(r"--(?:season|date|weather|lines|camview)=\S+", "", state["camera"])
+    args = ["--rendering-method", "forward_plus", "--fixed-fps", str(fps), "--quit-after", str(lead + body + 2),
+            "--write-movie", os.path.join(pictures, "f.png"), "--", "--nosave", "--notitle", "--nohud", "--no-touch", "--no-input", "--prebuilt",
+            "--governor=off", "--quality=" + ("low" if rough else "max"), "--lines=%d" % h, "--camview=0", "--no-traffic", "--people=0", "--crowd=0",
+            "--bikes=0", "--life=0", "--place-scenes=0", "--no-parodies", "--reel=still,%s,%.3f" % (cast, (first - lead_s) % loop)]
+    if not rough:
+        os.environ["AW_SS"] = "2"
+    try:
+        # macOS clamps a 1920-tall window: the picture is full size and only the window is half of it.
+        with open(override, "w") as f:
+            f.write("[display]\nwindow/size/viewport_width=%d\nwindow/size/viewport_height=%d\nwindow/size/window_width_override=540\n"
+                    "window/size/window_height_override=960\nwindow/stretch/mode=\"viewport\"\n" % (w, h))
+        godot(args + view.split() + SEASONS[season].split(), log)
+    finally:
+        os.remove(override)
+    with open(log, errors="replace") as f:
+        text = f.read()
+    names = sorted(n for n in os.listdir(pictures) if n.endswith(".png"))
+    bad = take_problems(text, len(spec.get("clear", [])), (w, h), len(names), lead + body)
+    if not bad:
+        bad = repeated([os.path.join(pictures, n) for n in names[lead:lead + body]])
+    if bad:
+        for b in bad:
+            print("  FAIL " + b)
+        sys.exit("still_place: take refused, see " + log)
+    digits = len(names[0]) - len("f.png")
+    source = ["-framerate", str(fps), "-start_number", str(int(names[lead][1:-4])), "-i", os.path.join(pictures, "f%%0%dd.png" % digits), "-frames:v", str(body)]
+    master, film = os.path.join(out, cast + "-master.mkv"), os.path.join(out, cast + ("-rough.mp4" if rough else "-take.mp4"))
+    if rough:
+        run_ffmpeg(source + ["-pix_fmt", "yuv420p", "-c:v", "libx264", "-crf", "20", film])
+    else:
+        run_ffmpeg(source + ["-c:v", "libx264rgb", "-qp", "0", "-preset", "fast", master])
+        run_ffmpeg(["-i", master, "-vf", "scale=out_color_matrix=bt709:out_range=tv,format=yuv420p", "-c:v", "libx264", "-preset", "veryslow", "-crf", "14",
+                    "-maxrate", "23M", "-bufsize", "46M", "-colorspace", "bt709", "-color_primaries", "bt709", "-color_trc", "bt709",
+                    "-movflags", "+faststart", "-an", film])
+    safe_rmtree(pictures, out, ignore_errors=True)
+    print("still_place: %d pictures, %s" % (body, film))
+
+
+def run_ffmpeg(args):
+    if subprocess.run(["ffmpeg", "-v", "error", "-y"] + args).returncode:
+        sys.exit("still_place: ffmpeg failed")
+
+
+def take_problems(log, bays, size, pictures, wanted):
+    bad = []
+    if "still reel: layout OK" not in log:
+        bad.append("the cast's layout check is not OK")
+    free = len(re.findall(r"still reel: the bay at .* is free", log))
+    if free != bays:
+        bad.append("%d of %d parking bays are free" % (free, bays))
+    if not {"image %dx%d" % size, "image %dx%d" % size[::-1]} & set(re.findall(r"image \d+x\d+", log)):
+        bad.append("the log has no 'image %dx%d'" % size)
+    if "gles3" in log.lower():
+        bad.append("drawn by GLES3, not Vulkan or Metal")
+    if pictures < wanted:
+        bad.append("%d pictures of %d" % (pictures, wanted))
+    return bad
+
+
+def repeated(paths):
+    seen, same = set(), 0
+    for p in paths:
+        with open(p, "rb") as f:
+            d = hashlib.md5(f.read()).digest()
+        same += d in seen
+        seen.add(d)
+    return ["%d repeated pictures" % same] if same else []
+
+
 def selftest():
     text = template("Test", "--cam=0,0,0 --yaw=0 --pitch=-30 --size=200")
     s = read(text)
@@ -258,6 +356,9 @@ def selftest():
     with open(os.path.join(ROOT, "game", "tools", "bake_city.gd")) as f:
         out = near_script(f.read(), [(1, -2)])
     assert "in [Vector2i(1, -2)]:\n\t\t\tkeys.append(" in out
+    good = "still reel: layout OK\nstill reel: the bay at 1.0, 2.0 is free\nquality: Max x1 \u00b7 image 1920x1080\n"
+    assert take_problems(good, 1, (1080, 1920), 360, 360) == []
+    assert len(take_problems(good, 2, (540, 960), 300, 360)) == 3
     print("still_place selftest: OK")
 
 
@@ -271,7 +372,7 @@ def main(argv):
         return selftest()
     opts = dict(a[2:].split("=", 1) for a in argv if a.startswith("--") and "=" in a)
     args = [a for a in argv if not a.startswith("--")]
-    if len(args) < 2 or args[0] not in ("new", "check", "film", "bake", "shot") or (args[0] in ("new", "shot") and len(args) != 3):
+    if len(args) < 2 or args[0] not in ("new", "check", "film", "bake", "shot", "take") or len(args) != {"new": 3, "shot": 3, "take": 4}.get(args[0], len(args)):
         sys.exit(__doc__)
     if args[0] == "new":
         import promo_shot
@@ -297,6 +398,14 @@ def main(argv):
         return sys.exit(1 if bad else 0)
     elif args[0] == "bake":
         bake(load(args[1]))
+    elif args[0] == "take":
+        rough, season, state = "--rough" in argv, opts.get("season", "summer"), load(args[1])
+        if season not in SEASONS:
+            sys.exit("still_place: --season=summer or winter")
+        bad = [] if rough else film_problems(state, merged_numbers(), os.path.dirname(os.path.abspath(args[1])))
+        if bad:
+            sys.exit("still_place: do NOT film:\n  " + "\n  ".join(bad))
+        take(state, args[2], args[3], season, float(opts.get("open", "1.5")), float(opts.get("seconds", "8")), rough)
     else:
         season = opts.get("season", "both")
         if season not in ("summer", "winter", "both"):

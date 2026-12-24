@@ -65,6 +65,10 @@ in the same file, or "none here, really".
   is really that yellow, the centre line is really double, and the "dark retaining wall" is a grass bank with a creeper wall on top.
 - What is in the photo and not in the frame is added; what is in the frame and not in the photo is moved or goes.
 - Put all road, path and tree changes of one place into one map job.
+- A vehicle that the place's script stands in a street goes into its `static func standing()` (pattern: `plac_powstancow.gd`), so that
+  `check_place_scripts.gd` can see that it points the way its lane runs. A long car at Hotel Warszawa stood against its one-way street.
+- **People who belong to the game, not the place**: a quest client waits on the road on purpose (Fabian in the middle of Nowy Świat, 2.5 m tall and waving).
+  Look for them in every still and take; they may not be in the picture.
 - Something smaller than about 8 px and not next to the action is skipped, and the row says so.
 
 ## When to stop
