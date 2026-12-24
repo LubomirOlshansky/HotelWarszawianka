@@ -2,9 +2,9 @@
 
 - Status: accepted
 - Date: 2026-12-07
-- PRs: #1436 (the first-launch wait, F 2026-12-07)
+- PRs: #1436 (the first-launch wait, F 2026-12-07), #1760 (pipelines kept)
 - Area: performance
-- Owner: game/scripts/main.gd (`_warm_under_title`, `WARM_SCALE`, `_launch_frame`)
+- Owner: game/scripts/main.gd (`_warm_under_title`, `WARM_SCALE`), game/scripts/load_yield.gd (which frames draw, `launch_frame`)
 - Guards: tools/check_phone_bench.py (verify step `phonebench`): a launch log's `launch: first city frame N ms` over `_launch_first_city_frame_ms` in tools/phone_bench.json (3,000) fails
 
 ## Context
@@ -24,11 +24,14 @@ the surface is new in the scene (docs: tutorials/performance/pipeline_compilatio
 the pipelines only have to be seen earlier, while the build is still going.
 
 ## Decision
-- Under the title the hidden view's SubViewport draws every frame the build yields
-  (UPDATE_ALWAYS) at WARM_SCALE (0.25) of its 3D size. Each part's pipelines compile as the part is
+- Under the title the hidden view's SubViewport draws twice a second and at the end of each build
+  step (LoadYield asks with UPDATE_ONCE; until 2026-12-21 every yielded frame drew it) at WARM_SCALE
+  (0.25) of its 3D size, in the launch's own light and level (`TimeOfDay.warm`). Each part's pipelines compile as the part is
   added, on the engine's workers while the build continues. When the build is done the view's
   defaults come back (UPDATE_WHEN_VISIBLE, scale 1) and the view is shown.
 - Test runs (no title) build in one go and draw nothing early, as before.
+- The engine saves the built pipelines every 0.25 MB (project.godot `save_chunk_size_mb`, 2026-12-22;
+  Vulkan only). Its default is 3 MB or a clean exit, and a phone's app never exits cleanly.
 - `launch: first city frame N ms · P pipelines (D compiled on draw)` is printed on every launch
   through the title; a launch log over the budget fails check_phone_bench.py.
 
@@ -60,3 +63,9 @@ Chosen against:
 - 2026-12-07: iPhone 11, two fresh installs of #1436: launch to title ready 49.6 / 50.3 s (before
   47-51 s); build steps 35.2 / 35.3 s (before 16.6); first city frame 198 / 191 ms, 115 pipelines,
   12 compiled on draw; start sectors 2.5 / 2.7 s (before 18-19). Freeze gone, total unchanged.
+- 2026-12-21: the warm-up drew the whole hidden city in each of ~400 yielded frames, and in the
+  engine's default light, so the level and the hour set at the end compiled a second set of
+  specializations in one frame. Now it draws twice a second, in the final light. Cloud, software GPU:
+  a launch with warm caches built the city in 34 to 36 s (61 to 68 s before); on cold caches the last frame of the
+  build went from 24 s to 2.7 s. Phones not measured yet. Tried and dropped, no gain in the cloud: asking
+  for the pipelines with the camera seeing nothing, and starting the shaders in boot.gd.

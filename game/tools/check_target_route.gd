@@ -16,6 +16,7 @@ extends SceneTree
 
 const LaneGraph := preload("res://scripts/lane_graph.gd")
 const MapMarkers := preload("res://scripts/map_markers.gd")
+const RouteAhead := preload("res://scripts/route_ahead.gd")
 const TargetRoute := preload("res://scripts/target_route.gd")
 const RouteLine := preload("res://scripts/route_line.gd")
 const RouteTrack := preload("res://scripts/route_track.gd")
@@ -218,11 +219,47 @@ func _missed_turn(map: Node3D) -> void:
 	hud.markers.set_target(Vector2(100, 180), Color.ORANGE)
 	tr.tick(0.05)
 	var before := hud.route
+	var original := tr.route_snapshot()
 	for x in range(91, 124):
 		hud.car_at = Vector2(x, 0)
 		tr.tick(0.05)
 	_expect(tr.replans == 0 and hud.route != before and tr.shown_route() == hud.route and tr.shown_ids() == hud.route_ids,
 			"a missed turn publishes the provisional walk to the slot without accepting a reroute yet")
+	var shown := tr.route_snapshot()
+	_expect(tr._shown == tr._alt and shown.get("edges", PackedInt32Array()) == tr._alt.ids.slice(tr._alt.seg, tr._alt.cum.bsearch(tr._alt.along + RouteAhead.MAX_DISTANCE) + 1),
+			"the route snapshot uses the displayed alternate track")
+	_expect(shown.get("generation") == original.get("generation")
+			and not tr.route_snapshot_valid(original["generation"], original["revision"]),
+			"rerouting the same destination invalidates its previous preparation")
+	var req := RouteAhead.Request.new()
+	var player := Vector3(hud.car_at.x, 0, hud.car_at.y)
+	var matching := RouteAhead.candidates(graph, shown, player, Vector2.RIGHT, 8.0, req)
+	_expect(not matching.is_empty() and matching[0]["edge"] == 2
+			and matching[0]["arrival"] >= req.arrival.x and matching[0]["arrival"] <= req.arrival.y
+			and matching[0]["route_revision"] == shown["revision"],
+			"lookahead must sample the provisional road in the requested arrival window")
+	graph.e_off0[2] = 2.0
+	req.arrival.y = 9.0
+	req.route_distance = 1.0
+	_expect(RouteAhead.candidates(graph, shown, player, Vector2.RIGHT, 8.0, req).is_empty(),
+			"the candidate lane itself must be within the requested distance of the shown path")
+	req.arrival.y = 12.0
+	req.route_distance = 12.0
+	graph.e_off0[2] = 0.0
+	graph.e_shut[2] = graph.project(2, hud.car_at) + 12.0
+	_expect(RouteAhead.candidates(graph, shown, player, Vector2.RIGHT, 8.0, req).is_empty()
+			and RouteAhead.candidates(graph, {}, player, Vector2.RIGHT, 8.0, req).is_empty(),
+			"guided and free lookahead both stop at barriers")
+	graph.e_shut[2] = INF
+	_expect(RouteAhead.candidates(graph, {}, player + Vector3.UP * 20.0, Vector2.RIGHT, 8.0, req).is_empty(),
+			"free lookahead must start on the driver's road level")
+	var walking := RouteTrack.new(graph)
+	walking.set_route(PackedVector2Array([Vector2(125, 0), Vector2(200, 0), Vector2(200, 150)]),
+			PackedInt32Array([2, 2, 3]))
+	var walking_revision := walking.revision
+	walking.set_route(PackedVector2Array([Vector2(150, 0), Vector2(200, 0), Vector2(200, 150)]),
+			PackedInt32Array([2, 2, 3]), true)
+	_expect(walking.revision == walking_revision, "advancing along an unchanged provisional path keeps its revision")
 	var slot := RouteTrack.new(graph)
 	slot.set_route(hud.route, hud.route_ids)
 	slot.project(hud.car_at)
@@ -248,6 +285,10 @@ func _missed_turn(map: Node3D) -> void:
 	tr.tick(0.05)
 	_expect(hud.route_owner == "gps waypoint" and tr.shown_route() == authored,
 			"an intentional GPS waypoint keeps its authored line")
+	var prior := tr.route_snapshot()
+	hud.markers.set_target(goal, Color.RED, "new_generation", true)
+	_expect(not tr.route_snapshot_valid(prior["generation"], prior["revision"]),
+			"a new target at the same coordinates invalidates the old preparation before the next route tick")
 	tr.free()
 	hud.free()
 

@@ -14,10 +14,12 @@ extends SceneTree
 ##      `cross_wait`) is far under the town's RACE_KNOT_LAST and RACE_CROSS_WAIT;
 ##   3. the race on clear roads: home in under CLEAR_MOST s, never through Żelazna (the U-turn
 ##      280 m past the shop; before the fix 96.8 s with it);
-##   4. the race in the game's own traffic (Settings Low, and Busy): home in under LOW_MOST /
-##      BUSY_MOST s, never standing more than STAND_MOST s at a time (before: 18.7 s in a queue at
-##      the red before Rondo Czterdziestolatka in Low, 24 s at Rondo Dmowskiego in Busy, and 100 s
-##      / 285 s over the race). The view follows him, so his town is real cars, not the owed delay.
+##   4. the race in the game's own traffic (Settings Low and Busy), several traffic draws each (one
+##      lucky draw hid a fault: 22 Dec 2026 the recovery ladder left him standing for the whole
+##      race in every other Busy draw tried): home in under LOW_MOST / BUSY_MOST s, never standing
+##      more than STAND_MOST s at a time. In Low he drives through no car, by the race bench's
+##      measure; in Busy the town's gridlock release lets him, and the count is only printed. The
+##      view follows him, so his town is real cars, not the owed delay.
 ##   5. a different road home (fun-drives lane A, F 2026-12-10): `way_home` sends the race through
 ##      Plac Trzech Krzyży, whose road is at most HOME_LONGER times the direct one and repeats fewer
 ##      metres of the drive there; Kebabulo really drives through the checkpoint and home, the
@@ -25,7 +27,7 @@ extends SceneTree
 ##      clear-road time is at most VIA_TIME_MOST times the direct race's (the limits of 3 and 4 are
 ##      the direct race's times VIA_TIME_MOST), and the race's metres left (`left_by_road`: through
 ##      the checkpoint, then to the finish) run on across the checkpoint and end at the finish.
-## About 40 s. Prints "check_kebabulo_race: OK (...)" or the problems (exit 1).
+## About 80 s. Prints "check_kebabulo_race: OK (...)" or the problems (exit 1).
 ##   godot --headless --path game --script res://tools/check_kebabulo_race.gd [-- --trace]
 
 const RaceBench := preload("res://tools/race_bench.gd")
@@ -142,12 +144,14 @@ func _initialize() -> void:
 	# 5. The direct race for comparison, then the races home.
 	var plain := _race(b, direct_grid, PackedInt32Array([node]), at, -1, there)
 	var notes := PackedStringArray(["direct %.1f s, %.0f m repeated" % [plain["time"], plain["rep"]]])
-	for run: Array in [["clear", -1, CLEAR_MOST], ["low", 1, LOW_MOST], ["busy", 3, BUSY_MOST]]:
-		var r := _race(b, grid, legs, at, int(run[1]), there)
+	# (Other draw, traffic seed 4: he stood 9.9 s in a junction while a swerve kept him braking.)
+	for run: Array in [["clear", -1, CLEAR_MOST], ["low", 1, LOW_MOST], ["low, other draw", 1, LOW_MOST, 4], ["busy", 3, BUSY_MOST], ["busy, draw 10", 3, BUSY_MOST, 10],
+			["busy, draw 13", 3, BUSY_MOST, 13]]:
+		var r := _race(b, grid, legs, at, int(run[1]), there, int(run[3]) if run.size() > 3 else -1)
+		if via >= 0 and not r["via"]:
+			_fail("%s: Kebabulo missed the checkpoint" % run[0])
 		if run[0] == "clear":
 			notes.append("via %.0f m repeated" % r["rep"])
-			if via >= 0 and not r["via"]:
-				_fail("Kebabulo got home without driving through the checkpoint")
 			if float(r["rep"]) >= float(plain["rep"]):
 				_fail("the road home repeats %.0f m of the drive there, the direct race %.0f m" % [r["rep"], plain["rep"]])
 			if float(r["time"]) > float(plain["time"]) * VIA_TIME_MOST:
@@ -156,13 +160,15 @@ func _initialize() -> void:
 				_fail("the metres left jump %.0f m at the checkpoint" % r["jump"])
 			if float(r["left_end"]) > RaceSession.FINISH_RADIUS + 20.0:
 				_fail("the metres left are still %.0f m at the finish" % r["left_end"])
-		notes.append("%s %.1f s, longest stand %.1f s" % [run[0], r["time"], r["stand"]])
+		notes.append("%s %.1f s, longest stand %.1f s, through %d cars" % [run[0], r["time"], r["stand"], r["overlaps"]])
 		if not r["home"]:
 			_fail("%s: not home in %.0f s" % [run[0], TIME_LIMIT])
 		elif float(r["time"]) > float(run[2]) * (VIA_TIME_MOST if legs.size() > 1 else 1.0):
 			_fail("%s: home in %.1f s, over %.0f s" % [run[0], r["time"], float(run[2]) * (VIA_TIME_MOST if legs.size() > 1 else 1.0)])
 		if float(r["stand"]) > STAND_MOST:
 			_fail("%s: stood %.1f s in one place at (%.0f, %.0f), over %.0f s" % [run[0], r["stand"], r["stand_at"].x, r["stand_at"].y, STAND_MOST])
+		if int(run[1]) < 3 and (int(r["overlaps"]) > 0 or int(r["slips_seen"]) > 0):
+			_fail("%s: drove through %d cars (%s), %d visible slips" % [run[0], r["overlaps"], r["overlap_log"], r["slips_seen"]])
 		if UTURN in r["streets"]:
 			_fail("%s: drove past the shop to turn round in %s (%s)" % [run[0], UTURN, " > ".join(r["streets"])])
 	_end(b, "; ".join(notes))
@@ -202,7 +208,7 @@ static func _grid_to(g: LaneGraph, dist: PackedFloat32Array) -> Array:
 
 ## One race back, as tajny_klient.gd `_start_race` and `_race_tick` run it (no player: the view
 ## follows Kebabulo): {home, time, stand (the longest stand, s), stand_at, streets}.
-func _race(b: RaceBench, grid: Array, legs: PackedInt32Array, at: Vector2, level: int, there: PackedVector2Array) -> Dictionary:
+func _race(b: RaceBench, grid: Array, legs: PackedInt32Array, at: Vector2, level: int, there: PackedVector2Array, draw := -1) -> Dictionary:
 	var g := b.graph
 	g.clock = 0.0
 	var cam := Camera3D.new()
@@ -212,6 +218,8 @@ func _race(b: RaceBench, grid: Array, legs: PackedInt32Array, at: Vector2, level
 	var traffic: Node3D = Traffic.new()
 	root.add_child(traffic)
 	traffic.setup(g, b._map, cam, {})
+	if draw >= 0:
+		traffic._rng.seed = draw
 	traffic.set_process(false)
 	traffic.set_physics_process(false)
 	traffic.spawning = level >= 0
@@ -226,8 +234,12 @@ func _race(b: RaceBench, grid: Array, legs: PackedInt32Array, at: Vector2, level
 	race.course(legs, at, RaceSession.FINISH_RADIUS)
 	var r := TajnyKlient.add_kebabulo(race, d, 0, 7)
 	race.prepare()
+	var probe := RaceBench.Probe.new()
+	probe.graph = g
+	probe.d = d
 	var goal := Vector3(at.x, 0.0, at.y)
-	var out := {"home": false, "time": TIME_LIMIT, "stand": 0.0, "stand_at": Vector2.ZERO, "streets": PackedStringArray(),
+	var out := {"home": false, "time": TIME_LIMIT, "stand": 0.0, "stand_at": Vector2.ZERO,
+			"streets": PackedStringArray(),
 			"rep": 0.0, "via": legs.size() == 1, "jump": 0.0, "left_end": INF}
 	var via_at := Vector3.INF
 	if legs.size() > 1:
@@ -256,6 +268,7 @@ func _race(b: RaceBench, grid: Array, legs: PackedInt32Array, at: Vector2, level
 		t += DT
 		if not started:
 			continue
+		probe.sample(t, traffic, null, false, false)
 		var here := Vector2(d.pos.x, d.pos.z)
 		var step := here.distance_to(last)
 		last = here
@@ -270,7 +283,7 @@ func _race(b: RaceBench, grid: Array, legs: PackedInt32Array, at: Vector2, level
 		still = still + DT if d.v < 1.0 else 0.0
 		if still > float(out["stand"]):
 			out["stand"] = still
-			out["stand_at"] = Vector2(d.pos.x, d.pos.z)
+			out["stand_at"] = here
 		var n: String = g.e_name[d.edge]
 		var streets: PackedStringArray = out["streets"]
 		if n != "" and (streets.is_empty() or streets[streets.size() - 1] != n):
@@ -283,6 +296,9 @@ func _race(b: RaceBench, grid: Array, legs: PackedInt32Array, at: Vector2, level
 			out["time"] = t
 			out["left_end"] = TajnyKlient.left_by_road(g, race, r, Vector2(d.pos.x, d.pos.z), goal, via_at, true)
 			break
+	out["overlaps"] = probe.overlaps
+	out["overlap_log"] = probe.overlap_log
+	out["slips_seen"] = probe.slips_seen
 	traffic.free()
 	cam.free()
 	return out

@@ -125,6 +125,10 @@ func build() -> void:
 	st.begin(Mesh.PRIMITIVE_TRIANGLES)
 	var body := StaticBody3D.new()
 	body.name = "FirstSceneSolids"
+	body.set_meta(&"solid", &"prop")
+	var shelter := StaticBody3D.new()
+	shelter.name = "FirstSceneShelters"
+	shelter.set_meta(&"solid", &"shelter")
 	for item: Array in ITEMS:
 		var p := FRAME_O + FRAME_S * float(item[1]) + FRAME_T * float(item[2])
 		# +z of a prop points away from the street, so its -z front faces it.
@@ -178,11 +182,15 @@ func build() -> void:
 			box.size = Vector3(half.x * 2.0, 2.4, half.y * 2.0)
 			shape.shape = box
 			shape.transform = Transform3D(xf.basis, xf.origin + Vector3.UP * 1.2)
-			body.add_child(shape)
+			if kind == "shelter":
+				shelter.add_child(shape)
+			else:
+				body.add_child(shape)
 		count += 1
 	_pasaz_masts(st)
-	pour(st.commit(), true, "FirstSceneProps")
+	pour(st, true, "FirstSceneProps")
 	part(body)
+	part(shelter)
 
 
 ## Whether a point (plan x, z) lies on Pasaż Wiecha (PASAZ). map_builder.gd asks it for each lamp.

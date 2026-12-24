@@ -48,6 +48,8 @@ import math
 import os
 import sys
 
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+
 TOOLS = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, TOOLS)
 import signal_bindings  # noqa: E402
@@ -494,6 +496,8 @@ def main(argv):
     msg = apply(out, map_dir, "--force" in argv)
     print("rail_covers: " + msg)
     signal_bindings.apply(out)
+    import bake_furniture
+    bake_furniture.apply(out, map_dir)
     with open(path, "w", encoding="utf-8") as f:
         json.dump(out, f, ensure_ascii=False, separators=(",", ":"))
     return 0

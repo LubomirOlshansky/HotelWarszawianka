@@ -24,6 +24,32 @@ const STEP_TICKS := 27.0
 const SPLIT_TICKS := 21.0
 const HOME := 0.31
 const HOME_TURN := 0.23
+## Reactions, in body space (metres, facing -z): how far the back bends forward, how much the hips
+## sink, then for the racket hand and the free hand its place, where the fingers point and its elbow.
+## `beat` is a small movement up and down that keeps it alive, `leap` a jump, `down` drops the eyes.
+const EMOTES := {
+	&"fist": {"bend": 0.10, "sink": 0.04, "beat": 0.05, "leap": 0.0, "down": false,
+		"racket": [Vector3(0.36, 0.86, -0.10), Vector3(0.15, -0.8, -0.6), Vector3(0.50, 1.10, 0.10)],
+		"free": [Vector3(-0.27, 1.34, -0.34), Vector3(0.1, 1.0, -0.15), Vector3(-0.46, 1.05, -0.10)]},
+	&"jump": {"bend": -0.06, "sink": 0.0, "beat": 0.03, "leap": 0.24, "down": false,
+		"racket": [Vector3(0.38, 1.92, -0.12), Vector3(0.15, 1.0, -0.1), Vector3(0.56, 1.58, 0.0)],
+		"free": [Vector3(-0.38, 1.92, -0.12), Vector3(-0.15, 1.0, -0.1), Vector3(-0.56, 1.58, 0.0)]},
+	&"head_hands": {"bend": 0.24, "sink": 0.04, "beat": 0.0, "leap": 0.0, "down": true,
+		"racket": [Vector3(0.34, 0.84, -0.22), Vector3(0.1, -0.9, -0.4), Vector3(0.46, 1.08, 0.02)],
+		"free": [Vector3(-0.08, 1.63, -0.30), Vector3(0.5, 0.85, 0.1), Vector3(-0.40, 1.34, -0.24)]},
+	&"sulk": {"bend": 0.34, "sink": 0.05, "beat": 0.0, "leap": 0.0, "down": true,
+		"racket": [Vector3(0.30, 0.78, -0.24), Vector3(0.0, -1.0, -0.1), Vector3(0.38, 1.06, -0.04)],
+		"free": [Vector3(-0.30, 0.78, -0.24), Vector3(0.0, -1.0, -0.1), Vector3(-0.38, 1.06, -0.04)]},
+	&"knees": {"bend": 0.72, "sink": 0.12, "beat": 0.02, "leap": 0.0, "down": true,
+		"racket": [Vector3(0.24, 0.64, -0.36), Vector3(0.1, -0.7, -0.7), Vector3(0.42, 0.92, -0.20)],
+		"free": [Vector3(-0.24, 0.64, -0.36), Vector3(0.1, -0.8, -0.5), Vector3(-0.42, 0.92, -0.20)]},
+	&"racket": {"bend": 0.08, "sink": 0.0, "beat": 0.02, "leap": 0.0, "down": true,
+		"racket": [Vector3(0.13, 1.12, -0.40), Vector3(-0.35, 1.0, -0.1), Vector3(0.42, 1.02, -0.06)],
+		"free": [Vector3(-0.14, 1.34, -0.42), Vector3(0.6, 0.6, -0.4), Vector3(-0.42, 1.10, -0.08)]},
+}
+## How far the shorts and the skirt go with the thigh: less, and a wide stance pokes through the hem.
+const CLOTH := 0.78
+const EMOTE_TICKS := 20.0
 
 
 class Foot:
@@ -69,6 +95,11 @@ var _fade := 0.0
 ## The point is won: the free arm goes up (match3d.gd sets it, the pose eases in and out).
 var cheer := false
 var _cheer := 0.0
+## What the player shows between points (EMOTES), or nothing. match3d.gd sets it; it eases in and out.
+var emote: StringName = &""
+var _showing: StringName = &""
+var _shown := 0.0
+var _emote_ticks := 0.0
 var _key: StringName = &""
 var _hand := 1
 ## The swing this one took over from, when it was on the same side: both run on while they blend.
@@ -87,6 +118,8 @@ var _head := Vector2.ZERO
 var _placed := false
 ## How far both feet are off the court to reach a high ball, in the model's size.
 var hop := 0.0
+## A jump for joy: it lifts the whole body.
+var _leap := 0.0
 
 
 func setup(key: String, moves: Motion) -> void:
@@ -134,6 +167,15 @@ func put(at: Vector3, facing: int) -> void:
 	_before = &""
 	_weight = 0.0
 	_fade = 0.0
+	# The last point is over: its stroke and its raised arm must not hold back the new one's first swing.
+	cheer = false
+	_cheer = 0.0
+	emote = &""
+	_showing = &""
+	_shown = 0.0
+	_struck = false
+	_aimed = false
+	_ticks = 999.0
 	for f in _feet:
 		f.step = -1.0
 		f.at = _home(f, 0.0)
@@ -398,12 +440,45 @@ func _shape(ticks: float) -> void:
 	_cheer = move_toward(_cheer, 1.0 if cheer else 0.0, ticks / 26.0)
 	if _cheer > 0.0:
 		_raise_arm(smoothstep(0.0, 1.0, _cheer))
+	_react(ticks)
 	if _struck and _fade > 0.0 and absf(_ticks) < 12.0:
 		# Keep the body transition while the hitting hand meets the ball through a late swing change.
 		var near := exp(-_ticks * _ticks / 81.0)
 		var hand := _contact - _hand_basis(_pose, 12) * (FACE[_hand] as Vector3)
 		for k in 3:
 			_pose[12 + k] = lerpf(_pose[12 + k], hand[k], near)
+
+
+## Ease the reaction asked for in, and the one before it out first.
+func _react(ticks: float) -> void:
+	if _showing != emote and _shown <= 0.0:
+		_showing = emote
+		_emote_ticks = 0.0
+	_shown = move_toward(_shown, 1.0 if emote != &"" and _showing == emote else 0.0, ticks / EMOTE_TICKS)
+	_leap = 0.0
+	if _shown <= 0.0 or not EMOTES.has(_showing):
+		return
+	_emote_ticks += ticks
+	var e: Dictionary = EMOTES[_showing]
+	var part := smoothstep(0.0, 1.0, _shown)
+	var beat := float(e.beat) * sin(_emote_ticks * 0.16)
+	_pose[1] -= float(e.sink) * part
+	# A turn about +x leans back, so bending forward is negative; the small of the back takes a third.
+	_pose[6] = lerpf(_pose[6], -float(e.bend) * 0.34, part)
+	_pose[9] = lerpf(_pose[9], -float(e.bend) * 0.66, part)
+	for hand in 2:
+		var at := 12 + 12 * hand
+		var want: Array = e["racket" if hand == 0 else "free"]
+		var fingers: Vector3 = (want[1] as Vector3).normalized()
+		var z := -fingers
+		var x := Vector3.RIGHT if hand == 0 else Vector3.LEFT
+		x = (x - z * x.dot(z)).normalized()
+		var numbers: Array[Vector3] = [(want[0] as Vector3) + Vector3.UP * beat, x, z, want[2]]
+		for k in 4:
+			for n in 3:
+				_pose[at + k * 3 + n] = lerpf(_pose[at + k * 3 + n], numbers[k][n], part)
+	if float(e.leap) > 0.0:
+		_leap = float(e.leap) * part * absf(sin(_emote_ticks * 0.075))
 
 
 ## The racket sinks to the side and the open hand goes up beside the head, waving a little.
@@ -473,6 +548,8 @@ func _skeleton(ticks: float) -> void:
 		root += stretch.normalized() * minf(over, 0.52)
 	# ...unless the ball is above them: then both feet leave the court.
 	hop = _short(root, hips, ankles) if over > 0.0 else 0.0
+	hop += _leap
+	root.y += _leap
 	ankles[0].y += hop
 	ankles[1].y += hop
 	_bones.set_bone_pose_position(_id[&"pelvis"], root * size)
@@ -486,8 +563,8 @@ func _skeleton(ticks: float) -> void:
 		_bend(StringName("hip" + tail), hips.inverse() * two[0])
 		_bend(StringName("knee" + tail), two[0].inverse() * two[1])
 		_bend(StringName("ankle" + tail), two[1].inverse() * soles[k])
-		# Shorts and skirt follow the thigh part of the way.
-		_bend(StringName("cloth" + tail), Basis.IDENTITY.slerp(hips.inverse() * two[0], 0.63))
+		# Shorts and skirt follow the thigh most of the way.
+		_bend(StringName("cloth" + tail), Basis.IDENTITY.slerp(hips.inverse() * two[0], CLOTH))
 	_bend(&"lumbar", hips.inverse() * waist)
 	_bend(&"chest", waist.inverse() * chest)
 	var chest_at := root + spine
@@ -518,6 +595,8 @@ func _look(ticks: float, chest: Basis, chest_at: Vector3) -> void:
 	var facing := atan2(-chest.z.x, chest.z.z)
 	var want := Vector2(clampf(wrapf(atan2(to.x, -to.z) - facing, -PI, PI), -0.82, 0.82),
 			clampf(asin(clampf(to.normalized().y, -1.0, 1.0)) * 0.9 - 0.02, -0.7, 0.9))
+	if _shown > 0.0 and EMOTES.has(_showing) and bool(EMOTES[_showing].down):
+		want = want.lerp(Vector2(0.0, -0.55), _shown)
 	_head = _head.lerp(want, 1.0 - exp(-ticks / 7.0))
 	var head := Basis(Vector3.UP, -(facing + _head.x)) * Basis(Vector3.RIGHT, _head.y)
 	_bend(&"head", chest.inverse() * head)

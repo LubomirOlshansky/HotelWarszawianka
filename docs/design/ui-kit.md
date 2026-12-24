@@ -46,7 +46,7 @@ kept their own copy of those colours, though, and the edges had drifted:
 
 The type sizes, in points, are `T_BANNER` 44, `T_CLOCK` 22, `T_HINT` 18 for moving tickers,
 `T_TITLE` 17, `T_BODY` 15,
-`T_SUB` 13 and `T_LABEL` 11. These are hud.gd's scale from loop 2e, now named in the kit.
+`T_SUB` 13, `T_LABEL` 13 and `T_FINE` 11 (tile captions and test cards only). These are hud.gd's scale from loop 2e, now named in the kit.
 
 There are three corner sizes: `R_SMALL` 6 for chips, tiles and rows, `R_CARD` 12 for cards and
 buttons, and a pill for round things. Spacing steps are 4, 8, 12, 16 and 24 pt. A card's padding
@@ -110,12 +110,14 @@ font before any screen moves onto them. Each screen's own PR then swaps its lite
 | `RAIL` / `CUT` | 2 pt / 9 pt | the ticket: a pink to cyan rail on top and one clipped corner, only on mission, call, offer and reward cards |
 | `NAV_TIP` | `#ffbf47` | the turn tip at a street entrance |
 | `NAV_CAR` | `#ff4f6d` | the car's arrow on the minimap |
+| `PAPER` / `PAPER_LINE` / `PAPER_INK` / `PAPER_SUB` | see `ui_kit.gd` | COLLECTION's notebook page: the paper, its ruled lines, ink and faded ink (22 Dec); no other menu is on paper |
+| `STAMPS` | five inks | the rubber stamps on that page, one ink a chapter |
 
 The route's `NAV_AMBER` `#ffb83e`, `NAV_OUTLINE` `#211b29` and `NAV_WHITE` come with the
 navigation PR (#1566), which owns them.
 
-Type in points: `T_META` 14 is the floor for any reading text. `T_LABEL` 11 stays only for caps
-labels of one to three words. `T_NAME` 17 is for item and place names, `T_HINT` 18 for anything
+Type in points: `T_META` 14 is the floor for any reading text. `T_LABEL` 13 is for caps
+labels of one to three words; `T_FINE` 11 only for a tile's caption where 13 has no room. `T_NAME` 17 is for item and place names, `T_HINT` 18 for anything
 read while driving, `T_SCREEN` 20 for screen titles and `T_SPEED` 26 for the speed.
 
 Geometry in points: `HIT_MIN` 44 is the smallest hit area, a button is `BUTTON_H` 48 and the one
@@ -160,7 +162,7 @@ titles and the big speed number, never for numbers inside text (its 5 reads as S
 `tools/check_ui_kit.py` checks the tokens, the font files, licence, import, letters and export
 filter.
 
-The ticket is drawn by `UiKit.draw_ticket(ci, size, pt, rail, fill)` from the card's own draw
+The ticket is drawn by `UiKit.draw_ticket_v3(ci, size, pt, rail, fill)` from the card's own draw
 callback. The title screen (title.gd `_draw_card`) is the first user: the reel logo, a tip card
 with the topic's picture (tips.json `kind`, `icon`), and one bar that fills while the city loads
 and turns into the gold button.

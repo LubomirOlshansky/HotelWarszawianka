@@ -255,11 +255,10 @@ func build() -> void:
 		face = ((plats[0]["c"] as Vector2) - TOWER).normalized()
 	_tower(st, Vector3(TOWER.x, g, TOWER.y), Vector3(face.x, 0.0, face.y))
 	_railings(st, g, _track_segments(data, TOWER, 30.0))
-	var mesh := st.commit()
-	if mesh.get_surface_count() == 0:
+	pour(st, false, "RatuszHubMesh")
+	triangles = poured
+	if triangles == 0:
 		return
-	triangles = mesh.surface_get_array_len(0) / 3
-	pour(mesh, false, "RatuszHubMesh")
 	var body := StaticBody3D.new()
 	body.name = "RatuszTowerSolid"
 	body.set_meta(&"solid", &"landmark")  # the city objects plan's solid class (solidity.gd)

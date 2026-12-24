@@ -15,6 +15,13 @@ var winner: int = -1
 var finished: bool = false
 
 
+## What every game starts from. The story match is one stop in a drive across town, so its games
+## open at 15:15: a third fewer points, still padel scoring, still the right service box first.
+func opening() -> Vector2i:
+	return Vector2i.ONE if mode == &"story" else Vector2i.ZERO
+
+
+
 ## A tiebreak starts with one service, then alternates in pairs.
 func server() -> int:
 	var turn: int = service_game
@@ -55,7 +62,7 @@ func award(team: int) -> Array[StringName]:
 	elif points[team] < 4 or (mode != &"story" and ahead < 2):
 		return calls
 
-	points = Vector2i.ZERO
+	points = opening()
 	games[team] += 1
 	service_game += 1
 	calls.append(&"game")

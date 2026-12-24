@@ -29,7 +29,7 @@ const KEY := "padel3d"
 ## Never paid and never a loss, however they end.
 const PRACTICE: Array[StringName] = [&"practice", &"target", &"training", &"lesson"]
 ## The modes whose games can be picked up again after the app was closed in the middle.
-const RESUMES: Array[StringName] = [&"story", &"quick", &"full"]
+const RESUMES: Array[StringName] = [&"story", &"cup", &"quick", &"full"]
 
 var inside := false
 var hud: Node
@@ -82,6 +82,8 @@ var pick: Pick
 var _info := {}
 ## The visit's first finished 3D match: [ours, theirs, stats]. It is the one that counts.
 var _booked: Array = []
+## The match that just ended is the one the visit pays for.
+var _paid_now := false
 var _begun := false
 var _mode: StringName = &""
 var _resuming := false
@@ -181,6 +183,8 @@ func _play_3d(open: Dictionary) -> void:
 		_first_play = 0
 		_first_draw_pending = true
 	# The art loads on worker threads while the pick's words are up (the first visit only; then it is held).
+	# A load that failed on an earlier visit (low memory) is asked again, not held as broken for the whole run.
+	Art.retry(ART_3D)
 	Art.request(ART_3D)
 	var visit := _visit
 	await get_tree().process_frame
@@ -196,7 +200,7 @@ func _play_3d(open: Dictionary) -> void:
 			_venue(), quality, (Time.get_ticks_usec() - _entry_started) / 1000.0, Metrics.pipeline_delta(_entry_pipelines)])
 		construction_pipelines = Metrics.pipelines()
 	var script := Art.take(COURT3D) as GDScript
-	if script == null or not script.can_instantiate():
+	if script == null or not script.can_instantiate() or not Art.failed(ART_3D).is_empty():
 		push_error("padel: the 3D court did not load")
 		_end(0, 0, {"quit": true, "cancelled": true, "broken": true})
 		return
@@ -208,7 +212,8 @@ func _play_3d(open: Dictionary) -> void:
 	var first: Dictionary = {"menus": not story and bench <= 0.0 and not reel, "reel": reel, "story": story, "fixed_venue": true, "indoor": _info.get("indoor", false),
 		"quality": quality, "measure": measure, "seed": int(_info.get("seed", 1)), "auto_play": auto_play,
 		"story_picker": story and interactive and open.is_empty(), "preferred_level": preferred_level if interactive else 0,
-		"settings": kept.get("settings", {}), "streaks": kept.get("streaks", [0, 0, 0]), "best_target": int(kept.get("best", 0))}
+		"settings": kept.get("settings", {}), "streaks": kept.get("streaks", [0, 0, 0]), "best_target": int(kept.get("best", 0)),
+		"cup": kept.get("cup", {})}
 	if story:
 		var them: Array = _info["rivals"]
 		first.merge({"mode": &"story", "partner": _info["partner"], "names_us": "%s / %s" % [Lang.pick("Ty", "You"), _info["partner"]],
@@ -216,7 +221,11 @@ func _play_3d(open: Dictionary) -> void:
 	if not open.is_empty():
 		first["resume"] = {"mode": str(open["mode"]), "level": int(open.get("level", 0)),
 			"games": _info.get("games", open.get("games", [0, 0])), "sets": open.get("sets", [0, 0]),
-			"served": open.get("served", -1), "ends": open.get("ends", 0), "tally": open.get("tally", {})}
+			"served": open.get("served", -1), "ends": open.get("ends", 0), "tally": open.get("tally", {}), "pair": int(open.get("pair", 0))}
+	if _info.get("reward") is Callable:
+		first["reward"] = _reward
+	if _info.has("next"):
+		first["next"] = Lang.pick(str(_info["next"][0]), str(_info["next"][1]))
 	_resuming = not open.is_empty()
 	court = script.new()
 	court.name = "Padel3D"
@@ -259,16 +268,24 @@ func _on_game(state: Dictionary) -> void:
 ## worth, so the pay is not lost if the app is closed on the result screen (trend_job.gd settles it).
 func _on_finished(us: int, them: int, stats: Dictionary) -> void:
 	_save(_open_key(), null)
+	_paid_now = false
 	if not _booked.is_empty() or _mode in PRACTICE:
 		return
 	_booked = [us, them, stats]
+	_paid_now = true
 	_tell(us, them)
+
+
+## What the match on the result screen pays, for that screen: trend_job.gd's own sum for the visit's
+## first match, nothing for a rematch.
+func _reward() -> Dictionary:
+	return (_info["reward"] as Callable).call(int(_booked[0]), int(_booked[1])) if _paid_now and not _booked.is_empty() else {}
 
 
 func _on_keep(key: String, value: Variant) -> void:
 	match key:
-		"streaks":
-			_save("streaks", value)
+		"streaks", "cup":
+			_save(key, value)
 		"best_target":
 			_save("best", value)
 		"preferred_level":

@@ -685,7 +685,7 @@ const ANNA_IRON := Color("#2a2b2c")
 const TERESY_BRICK := Color("#e4dbb8")      # the plaster (the name is from the first model)
 
 
-const FL_BRICK := Color("#a4472e")
+const FL_BRICK := Color("#7a493d")
 
 # --- from landmarks/fronts.gd -----------------------------------------------------------------------
 
@@ -723,6 +723,18 @@ const PAINT_ZONES := [
 		Vector2(-717.7, -1126.6), Vector2(-726.3, -1167.7), Vector2(-735.4, -1178.0)]},
 	{"roof": "#b5553c", "wall": "#e0d2ac", "ring": [Vector2(-731.9, -1156.3), Vector2(-780.7, -1127.4), Vector2(-787.1, -1137.8),
 		Vector2(-738.0, -1167.0)]},
+	# the white block with green roofs west of the POLIN museum's lawn, by Mila 6 (its reel's frame, 2026-12-24)
+	{"roof": "#7c8d86", "wall": "#ecebe8", "ring": [Vector2(-2512.0, -1772.0), Vector2(-2475.0, -1790.0),
+		Vector2(-2465.0, -1787.0), Vector2(-2459.0, -1776.0), Vector2(-2453.8, -1766.2), Vector2(-2456.8, -1755.8),
+		Vector2(-2479.0, -1744.0), Vector2(-2490.8, -1737.8), Vector2(-2506.8, -1743.8), Vector2(-2515.6, -1761.2)]},
+	# Mila 6 itself: white walls, set-back terraces and dark felt roofs
+	{"roof": "#66666a", "wall": "#ecebe8", "ring": [Vector2(-2429.7, -1772.4), Vector2(-2440.0, -1791.5),
+		Vector2(-2404.2, -1810.8), Vector2(-2394.1, -1792.0), Vector2(-2420.4, -1777.5)]},
+	# Plac Zamkowy's frame (2026-12-24, 3D view): the house beside St Anne's nave, the one north of Kozia's
+	# tiled row, the white block at the frame's left edge
+	{"roof": "#8f9ca6", "wall": "#ecd9c6", "ring": [Vector2(-672.0, -1396.0), Vector2(-636.0, -1396.0), Vector2(-636.0, -1324.0), Vector2(-672.0, -1324.0)]},
+	{"roof": "#c1573c", "wall": "#eed2ae", "ring": [Vector2(-784.0, -1338.0), Vector2(-755.8, -1338.0), Vector2(-755.8, -1316.2), Vector2(-784.0, -1312.0)]},
+	{"roof": "#d9d6cc", "wall": "#eeeae0", "ring": [Vector2(-806.0, -1170.0), Vector2(-779.6, -1170.0), Vector2(-779.6, -1140.0), Vector2(-806.0, -1140.0)]},
 ]
 
 
@@ -752,12 +764,12 @@ const SKINS := [
 	# The cathedral's roof is green copper (2026-11-14, photo and orthophoto); LoD2 draws it steeper than
 	# the default 0.7, so `steep` 0.3 keeps its slopes in the roof colour, not the brick.
 	# Floodlit at night like the real one (F, 2026-11-26; M_GOTHIC_LIT).
-	{"key": "archikatedra", "osm": "Archikatedra pw. Świętego Jana Chrzciciela", "mode": M_GOTHIC_LIT, "wall": "#9a4b38", "roof": "#829a8f",
+	{"key": "archikatedra", "osm": "Archikatedra pw. Świętego Jana Chrzciciela", "mode": M_GOTHIC_LIT, "wall": "#bf7259", "roof": "#86a391",
 			"steep": 0.3},
 	# The Jesuit church (F's Old Town trailer pass, 2026-11-08): LoD2 draws the church with its tower
 	# over 55 m, so the bake gave it the office towers' blue glass. Salmon plaster with white
 	# pilasters on Świętojańska and the brick tower above the roofs (Mapillary photos, refs/oldtown_jezuici2).
-	{"key": "jezuici", "osm": "Sanktuarium Matki Bożej Łaskawej", "model": true, "mode": M_MONUMENT, "wall": "#dd8f82", "roof": "#6a4d44"},
+	{"key": "jezuici", "osm": "Sanktuarium Matki Bożej Łaskawej", "model": true, "mode": M_MONUMENT, "wall": "#dd8f82", "roof": "#a85a4a"},
 	# St Anne's is a model now, whole (F, 2026-11-26): the church and, by `runs`, the bell tower's two
 	# OSM blocks (the square and the octagon on it, both centred there).
 	{"key": "sw_anna", "osm": "Kościół pw. Świętej Anny", "model": true, "runs": [[-689.2, -1379.6]], "mode": M_MONUMENT,
@@ -1123,7 +1135,7 @@ const JM_HUT_LIST := [
 ]
 
 
-## The rides and the big pieces (from JM_PLAN, nudged where the map's 1-5 m error put them on huts).
+## The rides and the big pieces (from the official map, nudged where the map's 1-5 m error put them on huts).
 const JM_TREE := Vector2(197.0, 9.5)
 
 
@@ -1364,6 +1376,10 @@ const KL_ROW := 0.42
 const KL_BACK := Vector2(0.75, 0.35)
 
 
+## The share of a bay's width that the seat rows take; the rest is the tall slope of boards behind them.
+const KL_TREADS := 0.5
+
+
 ## Seats are built where the bay is at least this much wider than the deck.
 const KL_SEAT_MIN := 1.2
 
@@ -1465,7 +1481,7 @@ static func kladka_plan(st: Dictionary) -> Dictionary:
 				var y := c.y
 				if rows > 0:
 					var e2 := _kl_extra(bays, taper, s + i * 0.62, side)
-					var t := lerpf(half + 0.3, half + e2 - KL_BACK.y, (k + 0.6) / rows)
+					var t := lerpf(half + 0.3, half + e2 - KL_BACK.y, KL_TREADS * (k + 0.6) / rows)
 					p = Vector2(c.x, c.z) + r * t
 					face = -r
 					y += KL_ROW * (k + 1)
@@ -1540,6 +1556,8 @@ const RPO_AT := Vector2(-1269.5, -1481.6)
 ## stepped granite base, the pedestal, the 12 m shaft, the capital and the king in bronze with
 ## his cross raised and his sabre. A circle zone round it; the same on both city paths.
 const ZYGMUNT := Vector2(-724.2, -1465.4)
+## The oak in its round bench by the castle's west wing (old_town.gd `_zamkowy_oak`, leaves in zamkowy_summer.gd).
+const ZAMKOWY_OAK := Vector2(-682.4, -1552.2)
 
 
 ## The plaza: radius to the first tread, the arc's two ends (degrees, 0 east, 90 south), the tread
@@ -1610,8 +1628,8 @@ static func zamkowy_floor(m: Object, p: Vector2, high: float) -> float:
 ## The city's Christmas tree (F, 2026-12-05: "put the tree by Plac Zamkowy", 27 m; refs, never shipped:
 ## /mnt/project-files/refs/choinka-zamkowy-2026/, the opening-night reel and F's photo): a spruce on a
 ## low blue-lit stage in front of the Clock Tower, dense strings of blue and cool white lights, rows
-## of big white drop baubles, a gold star. It stands for the whole game: the game has no season clock
-## (the Jarmark and Wiecha's lights are always on too), so see docs/questions/2026-12-05-choinka-season.md.
+## of big white drop baubles, a gold star. It stands at Christmas only, with the rest of the set
+## (common.gd `_xmas_begin`; weather.gd `xmas_on` says when).
 ## Cost: +0 draw calls (the city surface); the lights and baubles are M_LAMP, so they glow at night
 ## and show their colour by day. Cars stop at the stage's edge.
 const ZAMKOWY_TREE := Vector2(-692.0, -1522.0)
@@ -1691,10 +1709,10 @@ const METRO_COURT := Vector2(-800.3, -932.0)   # the courtyard's centre (the blo
 
 # --- from landmarks/powisle.gd ----------------------------------------------------------------------
 
-const EON_STONE := Color("#b3a78f")
+const EON_STONE := Color("#c4b9a5")
 
 
-const ASP_PLASTER := Color("#e2cbae")
+const ASP_PLASTER := Color("#ecd3b0")
 
 
 const FLISAC_STONE := Color("#e9e6df")
@@ -1901,16 +1919,16 @@ static func powisle_jazz_plan() -> Dictionary:
 
 # --- The Powiśle boulevards: the riverside Syrenka, Dworzec Wodny, Kaskada (2026-11-01) -----------
 
-## The Powiśle Syrenka (spec docs/landmarks/specs/syrenka_powisle.md; rebuilt 2026-11-20 from F's
-## photos, the GUGiK orthophoto and the monument's record): she stands at the edge of the upper
+## The Powiśle Syrenka (spec docs/landmarks/specs/syrenka_powisle.md; rebuilt 2026-12-23 from
+## street photos, the GUGiK orthophoto and the monument's record): she stands at the edge of the upper
 ## boulevard by Centrum Nauki Kopernik, over Tunel Wisłostrady, where the ground drops to the
 ## lower boulevard by the river, 17 m north-west of the metro's stair. Ludwika Nitschowa's 2.75 m
-## bronze on a pedestal of three sandstone blocks in a sandstone fountain basin (6 m in all); the
-## basin's front is a sandstone wall down the slope with three bronze spouts in arched niches
-## that pour into a dark water strip at its foot, cobbled slopes either side. Measured on the
+## bronze kneels on a low pedestal in a sandstone fountain basin (5.1 m in all); the basin's
+## front is a rough sandstone wall down to the plaza with three arches of falling water and a
+## water strip at its foot, cobbled slopes either side. Measured on the
 ## orthophoto (52.24027 N, 21.03209 E) and OSM's basin (the mapped `water` ring and its stone
 ## wall, 10.2 x 4.8 m: the frame below is that ring's centre and axes, so the basin covers the map's
-## pond); she faces down the slope, to the river and the bridge. Until 2026-11-20 she stood 48 m
+## pond); she looks along the bank to Most Świętokrzyski (street photos, 2026-12-23). Until 2026-11-20 she stood 48 m
 ## east on the lower promenade, where the bake's guessed point (OSM maps no artwork there) had
 ## put her egg.
 const POWISLE_SYRENKA := Vector2(550.8, -692.0)
@@ -1996,6 +2014,10 @@ const SCHODKI_FLIGHTS := [
 	# plaza's north-west wall (F's oblique; frame u -32.7, v 14.6 to 21.7, its 3 m ends reaching the top edge and
 	# the quay), and OSM's flight 677 by the barge (u -71.15) from the walkway down the lower rows to the quay.
 	[Vector2(255.6, -1032.8), Vector2(260.3, -1038.0)], [Vector2(232.7, -1064.8), Vector2(233.4, -1065.5)],
+	# The boulevard by the Syrenka (2026-12-23, SUNKEN `bs_*`): OSM's flights 681 at the west rows' end, 665 + 2008
+	# and 666 by the white barge, 667 by Kaskada, squared to the rows.
+	[Vector2(602.4, -694.6), Vector2(606.2, -697.9)], [Vector2(671.9, -592.4), Vector2(679.6, -598.0)],
+	[Vector2(680.4, -581.0), Vector2(688.1, -586.6)], [Vector2(738.0, -501.9), Vector2(745.7, -507.5)],
 ]
 
 
@@ -2411,7 +2433,7 @@ const BUW_ROUND_IN := Vector2(-0.978, -0.207)   # into the building along the co
 ## The stone portal's way out (F, 2026-12-11; powisle.gd `_buw_portal`): the middle of the corner's arc, 33 degrees.
 const BUW_PORTAL_DIR := Vector2(0.835, 0.55)
 ## SYRENKA, the ice-cream café in the ground floor of the north-west white block on Wybrzeże Kościuszkowskie
-## (F, 2026-12-11, v4 pin 4; powisle3.gd `_wk_a_lodziarnia`, crowds.gd WK_LODY_ID): its serving hatch at
+## (F, 2026-12-11, v4 pin 4; leszczynska.gd `_wk_a_lodziarnia`, crowds.gd WK_LODY_ID): its serving hatch at
 ## u WK_LODY_U along the block's street front (WK_A_FROM to WK_A_TO there), the hatch's world point, the
 ## front's direction (u growing north-west) and the way out to the street. The queue runs along -u.
 const WK_LODY_U := 112.6
@@ -3240,7 +3262,7 @@ const KZ_WALL := Color("#b8b1a0")
 const S38_CREAM := Color("#d6c6a6")
 
 
-const KR_TAN := Color("#c4a07e")
+const KR_TAN := Color("#d3b19b")
 
 
 const CP_RED := Color("#b64a3e")
@@ -3443,3 +3465,52 @@ static func elektrownia_garden_plan() -> Dictionary:
 	for c: Vector2 in ELEK_LEZAK:
 		seats.append([at.call(c.x, c.y), atan2(-b.x, -b.y)])
 	return {"seats": seats, "centre": at.call(40.0, -10.0)}
+
+
+## A flat top over `poly` draped on the terrain `lift` m over it: cut into DRAPE_CELL m cells,
+## each piece triangulated with its corners at the ground's height there (a square or a long
+## island falls 0.5-1 m across, so one flat cap would sink at one end and float at the other).
+const DRAPE_CELL := 3.0
+func _drape_cap(poly: PackedVector2Array, lift: float, col: Color) -> void:
+	var box := _box_of([poly])
+	var x := floorf(box.position.x / DRAPE_CELL) * DRAPE_CELL
+	while x < box.end.x:
+		var z := floorf(box.position.y / DRAPE_CELL) * DRAPE_CELL
+		while z < box.end.y:
+			var cell := PackedVector2Array([Vector2(x, z), Vector2(x + DRAPE_CELL, z), Vector2(x + DRAPE_CELL, z + DRAPE_CELL), Vector2(x, z + DRAPE_CELL)])
+			for piece in Geometry2D.intersect_polygons(poly, cell):
+				if piece.size() < 3 or Geometry2D.is_polygon_clockwise(piece):
+					continue
+				var idx := Geometry2D.triangulate_polygon(piece)
+				for i in range(0, idx.size(), 3):
+					var a := piece[idx[i]]
+					var b := piece[idx[i + 1]]
+					var c := piece[idx[i + 2]]
+					if absf((b - a).cross(c - a)) < 0.001:
+						continue
+					_tri(_dv(a, lift), _dv(b, lift), _dv(c, lift), Vector3.UP, col, Vector2(-1, -1), Vector2(-1, -1), Vector2(-1, -1), -1.0)
+			z += DRAPE_CELL
+		x += DRAPE_CELL
+
+
+## A point on the terrain `lift` m up.
+func _dv(p: Vector2, lift: float) -> Vector3:
+	return Vector3(p.x, map.terrain_height(p.x, p.y) + lift, p.y)
+
+
+## A hanging volume: `poly`'s walls and top, and its underside, which the street sees.
+func _hang(poly: PackedVector2Array, y0: float, y1: float, wall: Color, top: Color, under: Color) -> void:
+	_prism(poly, y0, y1, wall, top, M_STONE, M_STONE)
+	_mode = M_STONE
+	_soffit(poly, y0, under)
+
+
+## A flat roof from above: `poly` in a pale rim, the deck 40 cm inside it and 5 cm over it.
+func _rimmed(poly: PackedVector2Array, y: float, rim: Color, deck: Color) -> void:
+	var keep := _mode
+	_mode = M_STONE
+	_cap(poly, y, rim)
+	var inner := _largest(Geometry2D.offset_polygon(poly, -0.4, Geometry2D.JOIN_MITER))
+	if inner.size() >= 3:
+		_prism(inner, y, y + 0.05, deck, deck, M_STONE, M_STONE)
+	_mode = keep

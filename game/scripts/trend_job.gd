@@ -1647,7 +1647,7 @@ func _begin() -> void:
 	elif _is_ml():
 		hud.toast("Mlask: na wynos dla Kebabula", "Smack: a takeaway for Kebabulo")
 	elif _is_dz():
-		hud.toast("Dżemini: kebab dla Kebabula, Świętokrzyska", "Dżemini: a kebab for Kebabulo, on Świętokrzyska")
+		hud.toast("Kebab dla Kebabula, Świętokrzyska", "A kebab for Kebabulo, Świętokrzyska")
 	elif _is_drop():
 		hud.toast("Limitka: stań w kolejce po pudełko", "Limited drop: join the queue for a box")
 	elif _is_cz():
@@ -1691,15 +1691,15 @@ func _pickup_tick(dt: float) -> void:
 			_beacon.waving = true
 			_beacon.place(order["door_ring"], ARRIVE - 0.5)
 			if _is_ml():
-				hud.toast("Kolejka przepuszcza: to dla Kebabula! Wieź, póki ciepłe", "The queue lets you through: it's for Kebabulo! Bring it warm")
+				hud.toast("Dla Kebabula! Wieź, póki ciepłe", "For Kebabulo! Bring it warm")
 			elif _is_dz():
-				hud.toast("Agent: „Na pewno kebab? Mogę też napisać o nim wiersz.”", "The agent: \"Sure about the kebab? I can also write a poem about it.\"")
+				hud.toast("Agent: „Kebab? Mogę napisać o nim wiersz.”", "Agent: \"A kebab? I can write it a poem.\"")
 			elif _is_cz():
-				hud.toast("Jest! Na kort, grają bez ciebie", "Got them! To the court, they're starting without you")
+				hud.toast("Jest! Na kort, grają bez ciebie", "Got them! To the court, they've started")
 			elif is_drop:
 				hud.toast("Ostatnie pudełko! Zanim się roztopi", "The last box! Before it melts")
 			else:
-				hud.toast("Odbiór na aplikację: kolejka przepuszcza kuriera", "App pickup: the queue lets the courier through")
+				hud.toast("Kolejka przepuszcza kuriera", "The queue lets the courier through")
 			if log_on:
 				print("trend job: picked up at slot %d, %.0f m by road to go" % [int(order["slot"]) + 1, order["road"]])
 			return
@@ -1877,6 +1877,12 @@ func _start_match() -> void:
 		var info := {"partner": str(order["customer"]), "rivals": ARCADE_RIVALS, "flew": bool(order.get("flew", false)),
 				"seed": int(order.get("seed", done)), "hour": float(hour_now.call()) if hour_now.is_valid() else 12.0,
 				"on_game": _padel_game, "indoor": _at_palety(), "story": not _at_palety() and _padel_story()}
+		# The result screen says what the match is worth, by the same sum `_end_match` banks.
+		var flew := bool(order.get("flew", false))
+		info["reward"] = func(us: int, them: int) -> Dictionary: return match_pay(arcade_tier(us, them), flew)
+		var nid := handoff_id() if run_story == "padel" else ""
+		if nid != "":
+			info["next"] = QuestBook.StoryArc.chapter(nid).get("friend", ["", ""])
 		var kept: Variant = wallet.keep.get(_games_key()) if wallet != null else null
 		if kept is Array and (kept as Array).size() == 3:
 			# Astra hunt A14: the app was closed mid-match; back at the games it had, same match.
@@ -1961,7 +1967,8 @@ func arcade_done(g_us: int, g_them: int, stats: Dictionary) -> void:
 		return
 	var tier := arcade_tier(g_us, g_them)
 	order["won"] = tier
-	order["score"] = ["gemy %d:%d" % [g_us, g_them], "games %d-%d" % [g_us, g_them]]
+	# The 3D court may play to three games or to sets: it says the score it really had.
+	order["score"] = stats.get("played", ["gemy %d:%d" % [g_us, g_them], "games %d-%d" % [g_us, g_them]])
 	var sm := int(stats.get("smashes", 0))
 	order["said"] = "Twoje uderzenia: %d, najdłuższa wymiana: %d." % [int(stats.get("your_hits", 0)), int(stats.get("longest", 0))]
 	order["said_en"] = "Your hits: %d, longest rally: %d." % [int(stats.get("your_hits", 0)), int(stats.get("longest", 0))]
@@ -2236,8 +2243,8 @@ func padel_busy() -> bool:
 # --- PALETY PADEL on the Błonia: the walk-in court (F 2026-12-11) ------------------------------
 
 const PALETY_NAME := ["Padel pod plandeką", "Padel under canvas"]
-const PALETY_HELLO := ["„Cześć! Mamy kort na Błoniach, a czwarty utknął na Wisłostradzie. Wchodzisz? Do dwóch gemów”",
-		"\"Hi! We've got a court on the Błonia and our fourth is stuck on the Wisłostrada. You in? First to two games\""]
+const PALETY_HELLO := ["„Cześć! Mamy kort na Błoniach, a czwarty utknął na Wisłostradzie. Wchodzisz?”",
+		"\"Hi! We've got a court on the Błonia and our fourth is stuck on the Wisłostrada. You in?\""]
 const PALETY_CLOSED := ["„Hala zamknięta, lampy zgaszone. Gramy od siódmej rano do północy”",
 		"\"The hall is shut, the lamps are off. We play from seven in the morning till midnight\""]
 
@@ -2296,7 +2303,7 @@ func _accept_kawa() -> void:
 	_beacon.recolour(CoffeeRun.COLOUR)
 	_beacon.waving = true
 	_beacon.place(order["door_ring"], ARRIVE - 0.5)
-	hud.toast("Kawowy rajd: jedź do stacji ROWERILO przy Elektrowni", "Coffee run: drive to the ROWERILO dock by Elektrownia")
+	hud.toast("Po rower: ROWERILO, Elektrownia", "Get a bike: ROWERILO, Elektrownia")
 	if log_on:
 		print("trend job: coffee run accepted")
 
@@ -2373,7 +2380,7 @@ func _kawa_take_bike() -> void:
 	_clock = 0.0
 	_line_t = 0.0
 	_kawa_joke_t = 0.0
-	hud.toast("Rower z ROWERILO! Zuzia czeka w KROPCE.", "A ROWERILO bike! Zuzia's waiting at KROPKA.")
+	hud.toast("Rower z ROWERILO! Zuzia czeka w KROPCE.", "Got a bike! Zuzia's waiting at KROPKA.")
 	if log_on:
 		print("trend job: coffee run: on the bike at the dock")
 
@@ -2395,13 +2402,12 @@ func _kawa_stamp() -> void:
 	var own: bool = wallet.spend(price)
 	if own:
 		order["paid"] = int(order["paid"]) + price
-	var drink: Array = st["drink"]
 	var line: Array = st["line"]
 	# The stamp and the bill in the toast; the café's joke on the status line after it, for
 	# CoffeeRun.JOKE_HOLD s, where it stays put while the player rides on (F 2026-11-08).
-	hud.toast("Pieczątka %s! %s, %s: %s" % [CoffeeRun.stamps(i + 1), st["name"], drink[0],
+	hud.toast("%d/%d %s · %s" % [i + 1, CoffeeRun.STOPS.size(), st["name"],
 			("-%d zł" % price) if own else "na koszt Zuzi"],
-			"Stamp %s! %s, %s: %s" % [CoffeeRun.stamps(i + 1), st["name"], drink[1],
+			"%d/%d %s · %s" % [i + 1, CoffeeRun.STOPS.size(), st["name"],
 			("-%d zł" % price) if own else "Zuzia's treat"])
 	_kawa_joke = line
 	_kawa_joke_t = CoffeeRun.JOKE_HOLD

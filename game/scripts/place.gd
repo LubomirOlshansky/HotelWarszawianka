@@ -5,7 +5,7 @@ extends Node3D
 ## (places.gd); main.gd never wires one by hand.
 ##
 ## Static dressing in the actors' material (`Models.material()`) goes through `pour`: the place
-## commits its mesh and hands it over, and places.gd merges every poured mesh into one
+## hands its surface tool over, and places.gd merges everything poured into one
 ## MeshInstance3D per map sector, so the dressing costs one draw call per sector however many
 ## places stand in it. Anything else (a mesh with its own material, something that moves, a
 ## StaticBody3D) goes through `part`.
@@ -47,41 +47,63 @@ func honk(_at: Vector3) -> void:
 	pass
 
 
-## Hands over a committed mesh of static dressing, drawn in `Models.material()`. `label` names the
+## Hands over a surface tool of static dressing, drawn in `Models.material()`. `label` names the
 ## stand-alone instance only. Dressing spanning a sector boundary may use a point in its bounds
 ## as the batch anchor so that it shares a neighbouring sector's existing batch.
-func pour(mesh: ArrayMesh, shadows := true, label := "", sector_anchor := Vector2.INF) -> void:
-	poured += mesh_triangles(mesh)
-	if hub != null:
-		if mesh.get_surface_count() > 0:
-			hub.call("take", mesh, shadows, sector_anchor)
-		return
-	var mi := MeshInstance3D.new()
-	if label != "":
-		mi.name = label
-	mi.mesh = mesh
-	mi.material_override = _Models.material()
-	if not shadows:
-		mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-	add_child(mi)
+## The tool's arrays go to the owner as they are, never through a mesh of their own: a mesh is
+## uploaded to the graphics chip and reading it back for the merge stops the whole renderer
+## (2026-12-21, docs/changes/2026-12-21-faster-places.md).
+func pour(st: SurfaceTool, shadows := true, label := "", sector_anchor := Vector2.INF) -> void:
+	_pour(st, shadows, label, sector_anchor, &"")
 
 
 ## Like `pour`, for dressing that only stands in Lato (a café garden's umbrellas, tables, chairs and
 ## the people at them): the hub merges it into its own per-sector mesh and hides that in Zima
 ## (places.gd `bind_season`). Built alone (a check) it is a plain instance in the group "summer_set".
-func pour_summer(mesh: ArrayMesh, shadows := true, label := "", sector_anchor := Vector2.INF) -> void:
-	poured += mesh_triangles(mesh)
+func pour_summer(st: SurfaceTool, shadows := true, label := "", sector_anchor := Vector2.INF) -> void:
+	_pour(st, shadows, label, sector_anchor, &"summer_set")
+
+
+## The other way round: dressing that only stands in Zima (the air domes over the tennis courts).
+func pour_winter(st: SurfaceTool, shadows := true, label := "", sector_anchor := Vector2.INF) -> void:
+	_pour(st, shadows, label, sector_anchor, &"winter_set")
+
+
+## Like `pour`, for dressing that belongs to the city's Christmas (the shoppers of a market): it stands
+## and goes with the rest of the Christmas set (map_builder.gd XMAS_SET, `show_xmas`).
+func pour_xmas(st: SurfaceTool, shadows := true, label := "", sector_anchor := Vector2.INF) -> void:
+	_pour(st, shadows, label, sector_anchor, &"xmas_set")
+
+
+func _pour(st: SurfaceTool, shadows: bool, label: String, sector_anchor: Vector2, set_group: StringName) -> void:
 	if hub != null:
-		if mesh.get_surface_count() > 0:
-			# a hub without a summer set (a check's collector) takes it as plain dressing
-			hub.call("take_summer" if hub.has_method("take_summer") else "take", mesh, shadows, sector_anchor)
+		var arrays := st.commit_to_arrays()
+		var n := _Models.arrays_triangles(arrays)
+		poured += n
+		if n == 0:
+			return
+		var anchor := sector_anchor
+		if anchor == Vector2.INF:
+			var c := st.get_aabb().get_center()
+			anchor = Vector2(c.x, c.z)
+		# a hub without the sets (a check's collector) takes them as plain dressing
+		if set_group != &"" and hub.has_method("take_set"):
+			hub.call("take_set", arrays, shadows, anchor, set_group)
+		else:
+			hub.call("take", arrays, shadows, anchor)
 		return
 	var mi := MeshInstance3D.new()
 	if label != "":
 		mi.name = label
-	mi.mesh = mesh
+	mi.mesh = st.commit()
+	poured += mesh_triangles(mi.mesh)
 	mi.material_override = _Models.material()
-	mi.add_to_group(&"summer_set")
+	if not shadows:
+		mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	if set_group == &"xmas_set":
+		join_xmas(mi)
+	elif set_group != &"":
+		mi.add_to_group(set_group)
 	add_child(mi)
 
 
@@ -93,6 +115,31 @@ func part(node: Node3D) -> void:
 	if node is MeshInstance3D:
 		own_parts += 1
 		part_tris += mesh_triangles((node as MeshInstance3D).mesh)
+
+
+## `part` for a piece of the city's Christmas: its body lets cars through once the set is gone.
+func part_xmas(node: Node3D) -> void:
+	join_xmas(node)
+	part(node)
+
+
+## `part` for a body that stands only in Zima (an air dome): places.gd `_on_season` gives and takes its layer,
+## because a hidden body still stops a car.
+func part_winter(body: CollisionObject3D) -> void:
+	body.add_to_group(&"winter_set")
+	part(body)
+
+
+## Puts a node into the Christmas set, shown or gone as the set is now. A map without one (a check's
+## stand-in) keeps the node as it is.
+func join_xmas(node: Node3D) -> void:
+	if map != null and map.has_method("join_xmas"):
+		map.call("join_xmas", node)
+
+
+## The city's Christmas stands now: a place that moves its own Christmas people asks here.
+func xmas_shown() -> bool:
+	return map == null or map.get(&"xmas_shown") != false
 
 
 ## The triangles of every surface of a mesh (indexed or not).

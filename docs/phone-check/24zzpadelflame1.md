@@ -1,0 +1,2 @@
+part: 5
+| 24zzpadelflame1 | On the Samsung A56 (or the iPhone 11) play one 3D padel cup round at Deska; fill the flame, tap it with the right thumb in a rally and hit | the thumb finds the flame without looking and does not press Lob or Slice instead, the short stop on the hit feels like a hit and not like a stutter, the frame rate is no lower than in the build before | docs/changes/2026-12-24-padel-2-3d.md |

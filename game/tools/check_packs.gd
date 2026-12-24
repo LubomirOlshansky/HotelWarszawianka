@@ -13,16 +13,33 @@ extends SceneTree
 ##      (data/brand_denylist.json), the parody gear names used;
 ##   7. a node on the real map with --packs-now: the packs drawn near the view (as many figures as
 ##      the clubs near, none far), the booths only near, the moves' cost;
-##   8. the big guys: their scales, a slow car hears the `tiny` line once per 40 s.
+##   8. roadside encounters: camera, road level, routing and performance start guards;
+##   9. the big guys: their scales, a slow car hears the `tiny` line once per 40 s.
 ## Prints "check_packs: OK (...)" or the problems (exit 1).
-##   godot --headless --path game --script res://tools/check_packs.gd [-- --verbose]
+##   godot --headless --path game --quit-after 20000 --script res://tools/check_packs.gd -- --nosave [--verbose]
 
+const Models := preload("res://scripts/models.gd")
+const Props := preload("res://scripts/props.gd")
+const BikeRiders := preload("res://scripts/bike_riders.gd")
+const FigureDetail := preload("res://scripts/figure_detail.gd")
+const Tiers := preload("res://scripts/tiers.gd")
+const RiderModels := preload("res://scripts/rider_models.gd")
+const PeopleModels := preload("res://scripts/people_models.gd")
+const MotoModels := preload("res://scripts/moto_models.gd")
 const Packs := preload("res://scripts/packs.gd")
 const CityLife := preload("res://scripts/city_life.gd")
 const Storefronts := preload("res://scripts/storefronts.gd")
 const TimeOfDay := preload("res://scripts/time_of_day.gd")
 const Dialogue := preload("res://scripts/dialogue.gd")
+const Bubbles := preload("res://scripts/bubbles.gd")
 const Fakes := preload("res://tools/fakes.gd")
+const Exposure := preload("res://scripts/street_exposure.gd")
+const DevFlags := preload("res://scripts/dev_flags.gd")
+const CityNow := preload("res://scripts/city_now.gd")
+const LaneGraph := preload("res://scripts/lane_graph.gd")
+const RouteTrack := preload("res://scripts/route_track.gd")
+const FollowCamera := preload("res://scripts/follow_camera.gd")
+const Fotka := preload("res://scripts/fotka.gd")
 
 
 var problems: Array[String] = []
@@ -52,6 +69,7 @@ func _run() -> void:
 	_check_meshes(digest)
 	_check_lines(digest)
 	await _check_node(data, digest)
+	_check_encounters(digest)
 	_check_big_guys(digest)
 	if problems.is_empty():
 		print("check_packs: OK (%s)" % "; ".join(digest))
@@ -110,16 +128,68 @@ func _check_hours(digest: PackedStringArray) -> void:
 	_expect(Packs.rave_count(mon, 9.0, 1, 0.5) == roundi(Packs.RAVE_WEEK * 0.5), "the Low tier doesn't halve the dancers")
 	_expect(Packs.rave_count(mon, 3.0, 2, 1.0, true) == Packs.RAVE_WEEK, "--packs-now doesn't put every café on at any hour")
 	_expect(Packs.club_count(Packs.RUN_CLUBS["tempo_na_kawe"], 3.0, 2, 1.0, true) == 24, "--packs-now doesn't send a club out at 03:00")
+	_check_club_schedule()
 	digest.append("Day look: %d runs, %d rides, %d rave" % [_on_count(day["hour"], day["weekday"], Packs.RUN_CLUBS),
 			_on_count(day["hour"], day["weekday"], Packs.RIDE_CLUBS), raves])
+
+
+## Quarter-hour samples cover every edge of the five original schedules and the prep windows.
+func _check_club_schedule() -> void:
+	var legacy := {
+		"tempo_na_kawe": [24, [[6.5, 9.5], [17.5, 21.0]], [[8.0, 11.0]]],
+		"kilometry_kruasany": [20, [[7.0, 10.0], [12.0, 14.5], [18.0, 21.0]], [[7.0, 10.0], [12.0, 14.5], [18.0, 21.0]]],
+		"nogi_z_mordoru": [28, [[12.0, 14.5], [17.0, 20.5]], [[9.0, 11.0]]],
+		"karbonowe_kolana": [12, [[13.0, 16.0], [17.5, 20.0]], [[7.0, 11.0]]],
+		"waty_i_latte": [10, [[11.0, 16.0]], [[8.0, 16.0]]],
+	}
+	for specs: Dictionary in [Packs.RUN_CLUBS, Packs.RIDE_CLUBS]:
+		for id: String in specs:
+			var row: Array = legacy[id]
+			for day in [5, 6]:
+				for q in 96:
+					var hour := q * 0.25
+					var want := 0
+					for window: Array in row[1 if day == 5 else 2]:
+						if hour >= float(window[0]) and hour < float(window[1]):
+							want = int(row[0])
+					if day == 5 and ((id == "nogi_z_mordoru" and hour >= 10.75 and hour < 12.0) \
+							or (id == "kilometry_kruasany" and hour >= 11.0 and hour < 12.0)):
+						want = 8
+					_expect(Packs.club_count(specs[id], hour, day) == want, "%s day %d at %.2f expected %d" % [id, day, hour, want])
+	var prep_fact := false
+	for fact in CityNow.facts(10.75, 5):
+		prep_fact = prep_fact or fact["id"] == "run_club:nogi_z_mordoru"
+	_expect(prep_fact, "city_now omits the Mordor preparation run")
 
 
 # 2. -------------------------------------------------------------------------------------------
 
 func _check_formation() -> void:
-	_expect(Packs.slot_of("run", 0) == Vector2(0.0, Packs.COLS_RUN[0]), "the first runner isn't at the head's left")
-	_expect(is_equal_approx(Packs.slot_of("run", 3).x, Packs.ROW_RUN), "the fourth runner isn't in the second row")
-	_expect(is_equal_approx(Packs.slot_of("ride", 2).x, Packs.ROW_RIDE), "the third rider isn't in the second row")
+	# Bunches of different sizes with lone ones among them, nobody inside another however they drift,
+	# all on the path and shorter than the margin that guards a tail in view.
+	for kind: String in ["run", "ride"]:
+		var most := 0
+		for spec: Dictionary in (Packs.RUN_CLUBS if kind == "run" else Packs.RIDE_CLUBS).values():
+			most = maxi(most, int(spec["max"]))
+		var drift: Vector2 = Packs.DRIFT[kind]
+		var body := Vector2(0.45, 0.5) if kind == "run" else Vector2(1.75, 0.5)  # length, width
+		for salt in 40:
+			var rng := RandomNumberGenerator.new()
+			rng.seed = salt
+			var slots := Packs.formation(kind, most, rng)
+			var sizes := {}
+			for j in most:
+				var a := slots[j]
+				sizes[int(a.z)] = int(sizes.get(int(a.z), 0)) + 1
+				_expect(absf(a.y) <= float(Packs.SIDE[kind]) + 0.1, "%s: member %d is %.2f m off the path's middle" % [kind, j, a.y])
+				for i in j:
+					var b := slots[i]
+					var slack := (2.0 * drift.y if a.z > 0.0 else 0.0) if a.z == b.z else 2.0 * (drift.x + drift.y)
+					_expect(absf(a.x - b.x) - slack >= body.x or absf(a.y - b.y) >= body.y,
+							"%s, seed %d: members %d and %d can meet (%.2f m, %.2f m apart)" % [kind, salt, i, j, a.x - b.x, a.y - b.y])
+			_expect(sizes.values().count(1) >= 1 and sizes.values().max() >= int(Packs.LEAD[kind]) and sizes.size() >= 4,
+					"%s, seed %d: not bunches of different sizes: %s" % [kind, salt, sizes])
+			_expect(slots[most - 1].x + drift.x + drift.y < Packs.LONGEST, "%s, seed %d: %.0f m long" % [kind, salt, slots[most - 1].x])
 	_expect(is_equal_approx(Packs.head_at(100.0, 3.0, 10.0, 40.0), 30.0), "the head doesn't wrap round the loop")
 	_expect(Packs.head_at(100.0, 3.0, 0.0, 1e6) < 100.0, "the head runs off the loop")
 
@@ -224,7 +294,8 @@ func _check_lines(digest: PackedStringArray) -> void:
 	var names: Array = (deny["names"] as Array) + (deny["rejected"] as Array)
 	for n in ["canyon", "strava", "garmin", "cervélo"]:
 		_expect(n in names, "brand_denylist.json lacks '%s'" % n)
-	var want := {"run_club": {"": 10, "car": 3}, "peleton": {"": 10, "car": 3}, "coffee_rave": {"": 10, "dj": 3}, "dog_walkers": {"tiny": 5}}
+	var want := {"run_club": {"": 10, "car": 3}, "peleton": {"": 10, "car": 3}, "coffee_rave": {"": 10, "dj": 3},
+			"dog_walkers": {"tiny": 5}, "club_performance": {"warmup": 1, "coach": 1, "watts": 1}}
 	var all_text := ""
 	for g: String in want:
 		_expect(d.has(g), "dialogue.json has no '%s'" % g)
@@ -270,6 +341,8 @@ func _check_node(data: Dictionary, digest: PackedStringArray) -> void:
 	var scan_at := setup.find("paths_for(")
 	_expect(scan_at < 0 or (worker_at >= 0 and scan_at > worker_at),
 			"D15 Packs.setup scans the city paths before handing work to the worker")
+	_expect(source.count("WorkerThreadPool.add_task(") == 1 and worker_at >= 0,
+			"the pack route build must be submitted only by setup")
 	var start := Time.get_ticks_usec()
 	p.setup(data, [])
 	print("D15 Packs.setup main thread: %.2f ms" % ((Time.get_ticks_usec() - start) / 1000.0))
@@ -281,6 +354,8 @@ func _check_node(data: Dictionary, digest: PackedStringArray) -> void:
 		await process_frame
 		waited += 1
 	_expect(p._route_task < 0, "the routes' thread didn't finish in 600 frames")
+	for c in p.clubs:
+		_expect(not (c["route"]["cells"] as Dictionary).is_empty(), "%s has no verified performance spans" % c["id"])
 	# Far from everything: nothing drawn.
 	eye = Vector3(5000, 0, 5000)
 	p.tick(0.5)
@@ -302,6 +377,9 @@ func _check_node(data: Dictionary, digest: PackedStringArray) -> void:
 				near += int(o["n"])
 		_expect(bool(c["near"]) and mm.visible_instance_count == near, "%s at the view: %d drawn (want %d)" % [c["id"], mm.visible_instance_count, near])
 		_expect(int(c["n"]) == int(c["max"]), "%s has %d out with --packs-now (want %d)" % [c["id"], c["n"], c["max"]])
+	await _check_film(p)
+	_check_film_street()
+	await _check_figures(p)
 	# At a rave: its booth shown, the DJ and the dancers drawn; the others' booths hidden if far.
 	var r0: Dictionary = p.raves[0]
 	eye = r0["at"]
@@ -332,6 +410,455 @@ func _check_node(data: Dictionary, digest: PackedStringArray) -> void:
 	map.queue_free()
 	dlg.queue_free()
 	await process_frame
+
+
+class FilmHost extends Node3D:
+	var packs: Packs
+	var walkers: FilmCrowd
+	var traffic: FilmTraffic
+
+
+## What film_riders.gd reads of pedestrians.gd, and of traffic.gd.
+class FilmCrowd extends Node3D:
+	var _mm := MultiMesh.new()
+	var _mmi := MultiMeshInstance3D.new()
+	var _buf := PackedFloat32Array()
+	var guest_filter: Callable
+
+
+class FilmTraffic extends Node3D:
+	var _mm: Array[MultiMesh] = []
+	var _buf: Array[PackedFloat32Array] = []
+	var bikes: Node
+
+
+## One row at `x`, his code `alpha`.
+func _film_row(x: float, alpha: float) -> PackedFloat32Array:
+	return PackedFloat32Array([1, 0, 0, x, 0, 1, 0, 0, 0, 0, 1, 0, 1, 1, 1, alpha])
+
+
+## --film-riders on the street: a walker strides, one who stands or leaps holds a pose, nobody is drawn
+## twice; a crowd's boxes turn round and sit; a motorbike's wheels turn by the way it made.
+func _check_film_street() -> void:
+	var code := (preload("res://shaders/actor.gdshader") as Shader).code
+	_expect(code.count(PeopleModels.SHADER_START) == 1 and code.count(MotoModels.SHADER_AFTER) == 1,
+			"actor.gdshader no longer has the lines the film's sitters and wheels are added to")
+	var host := FilmHost.new()
+	root.add_child(host)
+	var crowd := MultiMeshInstance3D.new()
+	crowd.multimesh = MultiMesh.new()
+	crowd.multimesh.mesh = Models.person_mesh()
+	crowd.material_override = Models.material()
+	host.add_child(crowd)
+	var walkers := FilmCrowd.new()
+	host.walkers = walkers
+	host.add_child(walkers)
+	walkers._mm.transform_format = MultiMesh.TRANSFORM_3D
+	walkers._mm.use_custom_data = true
+	walkers._mm.instance_count = 4
+	var traffic := FilmTraffic.new()
+	host.traffic = traffic
+	host.add_child(traffic)
+	var kind := preload("res://scripts/traffic.gd").Kind.BIKE
+	for k in kind + 1:
+		traffic._mm.append(MultiMesh.new())
+		traffic._buf.append(PackedFloat32Array())
+	traffic._mm[kind].transform_format = MultiMesh.TRANSFORM_3D
+	traffic._mm[kind].use_custom_data = true
+	traffic._mm[kind].instance_count = 1
+	traffic._mm[kind].visible_instance_count = 1
+	var boxes := MultiMeshInstance3D.new()
+	boxes.multimesh = traffic._mm[kind]
+	traffic.add_child(boxes)
+	var film := preload("res://scripts/film_riders.gd").make(host, host)
+	film.set_process(false)
+	for i in 30:
+		var x := i * 0.05
+		var empty := PackedFloat32Array()
+		empty.resize(16)
+		walkers._buf = _film_row(x, 16.3) + _film_row(5.0, 0.3) + _film_row(9.0 + x, 6.3) + empty
+		traffic._buf[kind] = _film_row(x, 2.0)
+		film._process(1.0 / 30.0)
+	var strides: PackedFloat32Array = film._sets["walker"][2]
+	var poses: PackedFloat32Array = film._sets["walker_poses"][2]
+	_expect([strides[5], strides[21], strides[37], strides[53]] == [1.0, 0.0, 0.0, 0.0], "the film's strides go to the wrong walkers")
+	_expect([poses[5], poses[21], poses[37], poses[53]] == [0.0, 1.0, 1.0, 0.0], "the film's poses go to the wrong walkers")
+	_expect(poses[47] == walkers._buf[47], "the film changed the leaping man's pose")
+	_expect(walkers._mmi.layers == 0 and boxes.layers == 0, "the film draws the box walkers or bikes too")
+	_expect(crowd.multimesh.mesh == PeopleModels.person_mesh() and crowd.material_override != Models.material(), "the film left a crowd its boxes")
+	_expect(is_equal_approx(film._moto_turn[0], fposmod(29 * 0.05 / (TAU * 0.3), 1.0)), "29 steps of 5 cm turned the wheel %.3f" % film._moto_turn[0])
+	walkers._mmi.free()
+	host.free()
+
+
+## --film-riders (videos only): off without the flag, and on it draws every member near the view at his
+## own place in place of the game's figures.
+func _check_film(p: Packs) -> void:
+	_expect(p._run_mmi.layers == 1 and p._ride_mmi.layers == 1, "the clubs are hidden without --film-riders")
+	var host := FilmHost.new()
+	host.packs = p
+	root.add_child(host)
+	var film := preload("res://scripts/film_riders.gd").make(host, host)
+	await process_frame
+	await process_frame
+	for q: Array in [["runner", "run"], ["roadie", "ride"]]:
+		var want := 0
+		for c: Dictionary in p.clubs:
+			if bool(c["near"]) and str(c["kind"]) == q[1] and not (c["route"] as Dictionary).is_empty():
+				want += int(c["n"])
+		var got: int = film._sets[q[0]][3]
+		_expect(got == want, "--film-riders draws %d of the %d in the %s clubs" % [got, want, q[1]])
+		var mesh: ArrayMesh = (film._sets[q[0]][0] as MultiMesh).mesh
+		_expect(mesh.get_surface_count() == 1 and mesh.surface_get_format(0) & Mesh.ARRAY_FORMAT_CUSTOM2 != 0, "the film %s lacks its four key poses" % q[0])
+	_expect(p._run_mmi.layers == 0 and p._ride_mmi.layers == 0, "--film-riders draws the box figures too")
+	host.free()
+	p._run_mmi.layers = 1
+	p._ride_mmi.layers = 1
+
+
+## figure_detail.gd: at High every light figure's MultiMesh draws the detailed one of its name with no
+## node added, and below High it gets back the very mesh and material it had. Each has a mesh to go to.
+func _check_figures(p: Packs) -> void:
+	var was := Tiers.level
+	var lights := {"walker": Models.walker_family(), "person": Models.person_mesh(), "courier": Props.pedzik_rider(), "corn": CityLife.kukuryznik_mesh(),
+			"city": CityLife.bike_mesh(), "roller": CityLife.scooter_mesh(), "moto": BikeRiders.bike_mesh(), "bare_moto": BikeRiders.bike_mesh(false),
+			"thrown": BikeRiders.rider_mesh(), "runner": p._run_mm.mesh, "roadie": Packs.roadie_mesh()}
+	var all := FigureDetail.figures()
+	_expect(lights.size() == all.size(), "%d light figures, %d detailed" % [lights.size(), all.size()])
+	var host := Node3D.new()
+	root.add_child(host)
+	var drawn := {}
+	for what: String in lights:
+		_expect(all.has(what) and str(lights[what].get_meta("figure", "")) == what, "the light %s has no detailed figure" % what)
+		var mmi := MultiMeshInstance3D.new()
+		mmi.multimesh = MultiMesh.new()
+		mmi.multimesh.mesh = lights[what]
+		mmi.material_override = Models.material()
+		host.add_child(mmi)
+		drawn[what] = mmi
+	var detail := FigureDetail.new()
+	Tiers.level = Tiers.ULTRA
+	host.add_child(detail)
+	for i in 600:
+		await process_frame
+		if FigureDetail.is_fine(drawn["walker"].multimesh):
+			break
+	for what: String in drawn:
+		var mmi: MultiMeshInstance3D = drawn[what]
+		_expect(FigureDetail.is_fine(mmi.multimesh) and mmi.multimesh.mesh.get_meta("figure") == what, "Ultra leaves the %s its boxes" % what)
+		_expect((mmi.material_override == RiderModels.material()) == (what in FigureDetail.MOVING), "the detailed %s has the wrong material" % what)
+		var light: AABB = lights[what].get_aabb()
+		var fine: AABB = mmi.multimesh.mesh.get_aabb()
+		_expect(absf(fine.position.y - light.position.y) < 0.12 and absf(fine.end.y - light.end.y) < 0.3, "the detailed %s stands %.2f to %.2f m, the light one %.2f to %.2f" % [what, fine.position.y, fine.end.y, light.position.y, light.end.y])
+	# High too: there the detailed ones cost the Galaxy A56 1.5 ms of GPU (2026-12-23).
+	Tiers.level = Tiers.HIGH
+	await process_frame
+	await process_frame
+	for what: String in drawn:
+		_expect(drawn[what].multimesh.mesh == lights[what] and drawn[what].material_override == Models.material(), "High keeps the detailed %s" % what)
+	host.free()
+	Tiers.level = was
+
+
+## Real scheduling on a straight road with a parallel footpath.
+func _check_encounters(digest: PackedStringArray) -> void:
+	var flat := Fakes.FlatMap.new()
+	var cam := Camera3D.new()
+	cam.projection = Camera3D.PROJECTION_ORTHOGONAL
+	cam.physics_interpolation_mode = Node.PHYSICS_INTERPOLATION_MODE_OFF
+	cam.size = 24.0
+	root.add_child(cam)
+	cam.position = Vector3(0.0, 60.0, 0.0)
+	cam.rotation_degrees.x = -90.0
+	var edge := {"a": 0, "b": 1, "p": [0.0, 0.0, 600.0, 0.0], "s0": 0.0, "s1": 600.0,
+			"n": 1, "o": 0.0, "lw": 3.0, "v": 10.0, "k": "residential"}
+	var graph := LaneGraph.new({"nodes": edge["p"], "scc": [1, 1], "edges": [edge], "ctrl": []}, flat)
+	var p := Packs.new()
+	p.roads = graph
+	p.camera = cam
+	p._encounter_rng.seed = 2639
+	p.clock = func() -> Dictionary: return {"hour": 11.25, "weekday": 5}
+	p.heading = func() -> Vector2: return Vector2.RIGHT
+	p.vehicle = func() -> Array: return [Vector3(cam.position.x, 0.0, 0.0), 36.0, false]
+	var pts := PackedVector2Array([Vector2(0, 8), Vector2(600, 8), Vector2(0, 8)])
+	var route := {"pts": pts, "h": PackedFloat32Array([0.0, 0.0, 0.0]), "len": 1200.0,
+			"widths": PackedFloat32Array([2.6, 2.6])}
+	Packs._index_spans(route)
+	var c := p._new_club("nogi_z_mordoru", "run", Packs.RUN_CLUBS["nogi_z_mordoru"], [])
+	c["route"] = route
+	c["phase"] = 5.0
+	p.clubs.append(c)
+	p.tick(0.5)
+	_expect(int(c["placed"]) == 0, "a pack in the camera changed phase")
+	for height in [9.0, -9.0]:
+		route["h"] = PackedFloat32Array([height, height, height])
+		_expect(_placement_blocked(p, c), "Exposure.on_level allowed a pack on the %s" % (
+				"deck above the road" if height > 0.0 else "tunnel below the road"))
+	route["h"] = PackedFloat32Array([0.0, 0.0, 0.0])
+	p.t = p._plan_after
+	p.tick(0.5)
+	var action: Dictionary = c["action"]
+	var arrival := float(action.get("at", INF)) - p.t
+	_expect(int(c["placed"]) == 1 and arrival >= 7.0 and arrival <= 12.0,
+			"a roadside prep group wasn't placed 7–12 s ahead")
+	var phase := float(c["phase"])
+	p.t = 11.0
+	p.tick(0.5)
+	_expect(float(c["phase"]) == phase, "a pending club was relocated a second time")
+	_expect(not Packs.recent_clear(c, Vector2(500.0, 0.0), 1000.0, 119.0), "120 moving seconds lock failed")
+	_expect(not Packs.recent_clear(c, c["planned_at"], 1000.0, 200.0), "350 m lock failed")
+	c["seen_t"] = 990.0
+	_expect(not Packs.recent_clear(c, Vector2(600.0, 0.0), 1000.0, 200.0), "20 s view lock failed")
+	_expect(Packs.recent_clear(c, Vector2(600.0, 0.0), 1020.0, 200.0), "all elapsed locks must release")
+	if not action.is_empty():
+		p.t = float(action["at"]) + 0.5
+		p._moving = 20.0
+		p._update_action(c)
+		_expect(not Packs._performance_clear(c, Vector2(600.0, 0.0), 138.0),
+				"the club's repeat lock was timed from placement instead of its performance")
+	var nav := RouteTrack.new(graph)
+	nav.set_route(PackedVector2Array([Vector2(0, 0), Vector2(10, 0), Vector2(10, 200)]), PackedInt32Array([0, 0, 0]))
+	nav.off_d = 0.0
+	p.navigation = func() -> RouteTrack: return nav
+	var ahead := p._road_ahead(Vector3.ZERO, Vector2.RIGHT, 10.0)
+	_expect(ahead.size() > 7 and ahead[0].z > 40.0 and nav.along == 0.0, "the road estimate must follow navigation read-only")
+	_check_no_route(p, c)
+	_check_camera_guards(p, c)
+	_check_beat(p, c)
+	p._end_action(c)
+	_check_performance_starts(p, route)
+	_check_visual_credit()
+	_check_action_geometry()
+	var main: Node = load("res://scripts/main.gd").new()
+	var flags: DevFlags = main.get("flags")
+	flags.m = main
+	flags.parse_with(PackedStringArray(["--packs=0"]))
+	main._build_packs({}, flat)
+	_expect(main.get("packs") == null and flat.get_child_count() == 0, "--packs=0 installed a moving Packs node")
+	main.free()
+	flat.free()
+	cam.free()
+	p.free()
+	digest.append("roadside phase, phone zooms, flight, Fotka, deck/tunnel, null/empty nav")
+	digest.append("three starts with stable node/resource counts and admitted lines, recency, census and packs=0")
+
+
+## Try a fresh placement at the supplied head position (well offscreen by default).
+func _placement_blocked(p: Packs, c: Dictionary, head := 480.0) -> bool:
+	p._end_action(c)
+	c["placed"] = 0
+	c["planned_moving"] = -INF
+	c["planned_at"] = Vector2.INF
+	p.t = p._plan_after
+	c["phase"] = head - float(c["v"]) * p.t
+	var phase: float = c["phase"]
+	p.tick(0.5)
+	return c["phase"] == phase and c["placed"] == 0 and (c["action"] as Dictionary).is_empty()
+
+
+## A club performs neither in a race or a chase, nor on top of a peer's small moment, nor twice.
+func _check_beat(p: Packs, c: Dictionary) -> void:
+	c["seen_t"] = -INF
+	var rules := preload("res://scripts/road_rules.gd")
+	var other := rules.Recency.new()
+	other.reset_action()
+	p._recency = rules.Recency.new()
+	p.hushed = func() -> bool: return true
+	_expect(_placement_blocked(p, c), "a club was planned while the street is quiet")
+	p.hushed = Callable()
+	p.peers = [func() -> Dictionary: return other.status(false, true)] as Array[Callable]
+	_expect(_placement_blocked(p, c), "a club was planned while a peer's small moment waits")
+	p.peers = [] as Array[Callable]
+	p._recency.observe(true, 1.0, p._visual_family(c), Vector2.ZERO, false)
+	p._recency.advance(rules.Recency.KIND_GAP - 1.0, true)
+	_expect(_placement_blocked(p, c), "a club's kind repeated inside KIND_GAP")
+	p._recency.advance(2.0, true)
+	_expect(not _placement_blocked(p, c), "a club never comes back")
+	_expect(p.moment_status()["small_waiting"], "a planned club does not tell its peers")
+	var planned: Dictionary = c["action"]
+	p.hushed = func() -> bool: return true
+	p.tick(0.5)
+	_expect((c["action"] as Dictionary).is_empty(), "a planned club stayed when a race began")
+	# The player is moved away before the performance: its time runs out all the same.
+	c["action"] = planned
+	var vehicle := p.vehicle
+	p.vehicle = func() -> Array: return [Vector3(9000.0, 0.0, 9000.0), 36.0, false]
+	p.focus = func() -> Vector3: return Vector3(9000.0, 0.0, 9000.0)
+	p.t = float(planned["at"]) + Packs.ACTION_SECONDS
+	p.tick(0.5)
+	_expect(not bool(c["near"]) and not p._performing(), "a performance left far behind holds every club back")
+	p.vehicle = vehicle
+	p.focus = Callable()
+	p.hushed = Callable()
+
+
+func _check_no_route(p: Packs, c: Dictionary) -> void:
+	c["seen_t"] = -INF
+	p.heading = func() -> Vector2: return Vector2.ZERO
+	p.vehicle = func() -> Array: return [Vector3.ZERO, 0.0, false]
+	for label in ["null", "empty"]:
+		var track: RouteTrack = RouteTrack.new(p.roads) if label == "empty" else null
+		p.navigation = func() -> RouteTrack: return track
+		var blocked := _placement_blocked(p, c)
+		_expect(p._road_ahead(Vector3.ZERO, Vector2.ZERO, 0.0).is_empty() and blocked,
+				"the standstill with %s navigation planned a group" % label)
+	p.navigation = Callable()
+	p.heading = func() -> Vector2: return Vector2.RIGHT
+
+
+func _check_camera_guards(p: Packs, c: Dictionary) -> void:
+	var view := SubViewport.new()
+	root.add_child(view)
+	var world := Node3D.new()
+	view.add_child(world)
+	var cam := Camera3D.new()
+	cam.projection = Camera3D.PROJECTION_ORTHOGONAL
+	cam.physics_interpolation_mode = Node.PHYSICS_INTERPOLATION_MODE_OFF
+	world.add_child(cam)
+	cam.make_current()
+	var driving_cam := p.camera
+	p.camera = cam
+	p.vehicle = func() -> Array: return [Vector3.ZERO, 36.0, false]
+	p.clock = func() -> Dictionary: return {"hour": 13.0, "weekday": 5}
+	var basis := Basis.from_euler(Vector3(deg_to_rad(-FollowCamera.DEFAULT_PITCH), 0.0, 0.0))
+	var head := Vector3(100.0, 0.0, 8.0)
+	var n := Packs.club_count(Packs.RUN_CLUBS[c["id"]], 13.0, 5)
+	for size in [Vector2i(1170, 2532), Vector2i(2532, 1170)]:
+		view.size = size
+		for zoom in [FollowCamera.VIEWS.front(), FollowCamera.VIEWS.back()]:
+			cam.size = zoom
+			var focus := head - Vector3.RIGHT * (cam.size * (0.5 * Vector2(size).aspect() + 0.06) + 1.0)
+			cam.transform = Transform3D(basis, focus + basis.z * 120.0)
+			var blocked := _placement_blocked(p, c, head.x)
+			var label := "%s at %.0f m" % [size, zoom]
+			# The head has just left the view; someone behind him is still in it.
+			var seen := false
+			for j in n:
+				var pose := Packs.route_pose(c["route"], head.x - c["back"][j], c["lat"][j])
+				seen = seen or view.get_visible_rect().has_point(cam.unproject_position(Vector3(pose.x, pose.y, pose.z) + Vector3.UP))
+			_expect(seen and not p._phase_visible(head) and p._formation_in_view(c, head.x, n),
+					"%s failed to protect the members in view (viewport %s, head %s)" % [
+						label, view.get_visible_rect(), cam.unproject_position(head + Vector3.UP)])
+			_expect(blocked, "%s relocated a formation while some of it was in view" % label)
+	# The wide view can see the proposed new formation before it starts, with the old one far away.
+	cam.transform = Transform3D(basis, Vector3(85.0, 0.0, 8.0) + basis.z * 120.0)
+	_expect(_placement_blocked(p, c), "the wide driving camera accepted a visible placement")
+
+	# Main marks the vehicle airborne even when it is fast enough to plan.
+	p.clock = func() -> Dictionary: return {"hour": 11.25, "weekday": 5}
+	p.vehicle = func() -> Array: return [Vector3(0.0, 30.0, 0.0), 36.0, true]
+	cam.transform = Transform3D(basis, Vector3(0.0, 15.0, 0.0) + basis.z * 240.0)
+	cam.size = FollowCamera.HELI_VIEWS.back()
+	var plan_after := p._plan_after
+	_expect(_placement_blocked(p, c) and p._plan_after == plan_after, "the planner ran in the helicopter")
+
+	# Fotka has a separate camera. Leave a moving vehicle sample to exercise the camera guard.
+	cam.transform = driving_cam.transform
+	cam.size = driving_cam.size
+	p.vehicle = func() -> Array: return [Vector3.ZERO, 36.0, false]
+	var fotka := Fotka.new()
+	view.add_child(fotka)
+	fotka.world = world
+	fotka.main_cam = cam
+	fotka.open(Vector3.ZERO, 0.0, -40.0, 150.0)
+	_expect(fotka.cam.is_current() and _placement_blocked(p, c),
+			"the driving camera placed a group while Fotka's camera was current")
+	fotka.close()
+	_expect(cam.is_current() and not _placement_blocked(p, c) and c["placed"] == 1,
+			"the ground placement did not resume after closing Fotka")
+	p.camera = driving_cam
+	view.free()
+
+
+func _check_performance_starts(p: Packs, route: Dictionary) -> void:
+	var dialogue := Dialogue.new()
+	root.add_child(dialogue)
+	p.dialogue = dialogue
+	root.add_child(p)
+	p.set_process(false)
+	p.clubs.clear()
+	p.camera.position.x = 64.0
+	p.camera.position.z = 8.0
+	p.tick(0.5)
+	for id in ["nogi_z_mordoru", "waty_i_latte"]:
+		var kind := "run" if Packs.RUN_CLUBS.has(id) else "ride"
+		var spec: Dictionary = (Packs.RUN_CLUBS if kind == "run" else Packs.RIDE_CLUBS)[id]
+		var club := p._new_club(id, kind, spec, [])
+		club["route"] = route
+		p.clubs.append(club)
+	p._build_drawing()
+	for kind: Packs.ClubAction in [Packs.ClubAction.WARMUP, Packs.ClubAction.COACH, Packs.ClubAction.WATTS]:
+		var c := p.clubs[1 if kind == Packs.ClubAction.WATTS else 0]
+		var tag: String = Packs.PERFORMANCE_TAGS[kind]
+		var bubbles := Bubbles.new()
+		root.add_child(bubbles)
+		dialogue.bubbles = bubbles
+		c["n"] = 8
+		c["near"] = true
+		c["phase"] = 64.0 - float(c["v"]) * p.t
+		p.move_packs()
+		var lines := p.lines_said
+		var children := p.find_children("*", "", true, false).size()
+		var nodes := Performance.get_monitor(Performance.OBJECT_NODE_COUNT)
+		var resources := Performance.get_monitor(Performance.OBJECT_RESOURCE_COUNT)
+		p._begin_performance(c, Vector3(64.0, 0.0, 8.0), 0.0, kind, 1.12)
+		p.t += 0.5
+		p._update_action(c)
+		p.move_packs()
+		var children_after := p.find_children("*", "", true, false).size()
+		if verbose:
+			print("check_packs: %s pack subtree %d -> %d nodes" % [tag, children, children_after])
+		_expect(c["action"].get("started", false) and p.lines_said == lines + 1 and bubbles.count() == 1,
+				"%s did not start with an admitted dialogue line" % tag)
+		_expect(children_after == children and Performance.get_monitor(Performance.OBJECT_NODE_COUNT) == nodes,
+				"%s added a node or light at performance start" % tag)
+		_expect(Performance.get_monitor(Performance.OBJECT_RESOURCE_COUNT) == resources,
+				"%s added a resource (including materials) at performance start" % tag)
+		p._end_action(c)
+		c["near"] = false
+		dialogue.bubbles = null
+		bubbles.free()
+	p.dialogue = null
+	dialogue.free()
+
+
+func _check_visual_credit() -> void:
+	var registry := Exposure.new()
+	var visible := func(at: Vector3) -> bool: return at.y == 0.0
+	var points := PackedVector3Array([Vector3.ZERO, Vector3.RIGHT, Vector3.UP])
+	var anchors := {"points": points}
+	registry.record(&"packs", &"running_club", "fixture#1", Exposure.Stage.ACTION,
+			func() -> PackedVector3Array: return anchors["points"], false, "warmup", "",
+			Exposure.Moment.BACKGROUND, 1, 3)
+	registry.record(&"packs", &"cycling_pack", "fixture#2", Exposure.Stage.ACTION, points, false, "watts", "",
+			Exposure.Moment.BACKGROUND, 1, 2)
+	for i in 6:
+		registry.advance(0.2, 36.0)
+		registry.sample(visible)
+	_expect(int(registry.summary()["exposed"]) == 1, "two visible actors must count only for cycling")
+	anchors["points"] = PackedVector3Array([Vector3.ZERO, Vector3.RIGHT, Vector3.BACK])
+	for i in 6:
+		registry.advance(0.2, 36.0)
+		registry.sample(visible)
+	_expect(int(registry.summary()["exposed"]) == 2, "three readable runners must count exactly once")
+
+
+func _check_action_geometry() -> void:
+	var road := PackedVector2Array([Vector2(0, 0), Vector2(40, 0)])
+	var graph := Packs.build_graph([[road, -1, 1.0, 2.6], [road, -1, 1.0, -1.0]], 4.0)
+	_expect(float(graph["space"][Vector2i(0, 1)]) < 0.0, "a coincident footway masked a crossing")
+	var pts := PackedVector2Array([Vector2(0, 0), Vector2(40, 0), Vector2(50, 0), Vector2(90, 0)])
+	var route := {"pts": pts, "widths": PackedFloat32Array([2.6, 0.0, 2.6])}
+	Packs._index_spans(route)
+	for cell: Vector2i in route["cells"]:
+		for span: Vector4 in route["cells"][cell]:
+			_expect(span.z <= 40.0 or span.y >= 50.0, "a performance span continued through the crossing")
+	for k: Packs.ClubAction in [Packs.ClubAction.WARMUP, Packs.ClubAction.COACH, Packs.ClubAction.WATTS]:
+		for j in 6:
+			var mid := Packs.performance_slot(k, j, 0.5, 1.0, 0.45)
+			var end := Packs.performance_slot(k, j, 1.0, 0.0, 0.45)
+			_expect(absf(mid.x) <= 2.0 and absf(mid.y) <= 0.75 and end == Vector3(0.0, 0.45, 0.0),
+					"performance offsets drifted beyond the strip or persisted after the action")
 
 
 # 8. -------------------------------------------------------------------------------------------

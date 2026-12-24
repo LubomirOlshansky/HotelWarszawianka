@@ -54,7 +54,7 @@ func build() -> void:
 	var to_ring := Chairs.RING - Chairs.DOOR
 	_place(Chairs.DOOR + to_ring.normalized() * (to_ring.length() - 3.2) + Vector2(xa.x, xa.z) * 2.6)
 	_post_sign()
-	pour(_st.commit(), true, "SpireStaffDoor")
+	pour(_st, true, "SpireStaffDoor")
 
 
 ## The local frame's origin at map (x, z) on the ground.

@@ -268,6 +268,8 @@ def main(fresh_path, base_path, out_path):
     print("graft_graph: lane_links " + lane_links.apply(base))
     bus_stops.apply(base)  # a split kerb edge moves its stop's yellow kerb line (check_stops K6)
     signal_bindings.apply(base)
+    import bake_furniture
+    bake_furniture.apply(base, os.path.dirname(base_path))
     with open(out_path, "w", encoding="utf-8") as f:
         json.dump(base, f, ensure_ascii=False, separators=(",", ":"))
     new = base["graph"]

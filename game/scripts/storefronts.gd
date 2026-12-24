@@ -790,20 +790,6 @@ static func address_list(pois: Array) -> Array[Dictionary]:
 	return out
 
 
-## The `convenience` pois of the Frogs' chain (`fr`): [{name "", road (the road point at the door),
-## bld (the shop), h (its shuffle key), triple "", spare false, real true}].
-static func convenience_list(pois: Array) -> Array[Dictionary]:
-	var out: Array[Dictionary] = []
-	for p: Dictionary in pois:
-		if str(p.get("k", "")) != "convenience" or int(p.get("fr", 0)) != 1 or not p.has("door"):
-			continue
-		var d: Array = p["door"]
-		var r := Vector2(float(d[0]), float(d[1]))
-		out.append({"name": "", "road": r, "bld": Vector2(float(p["x"]), float(p["z"])), "j": r, "triple": "", "h": _hash(r),
-				"spare": false, "real": true})
-	return out
-
-
 ## The real FROGS of the chain store table (chain-shops plan v2 PR 2): every placed `frogs` row, its
 ## OSM id, its door on the pavement before the front and its wall frame (the city builder draws the
 ## front; the shop here is only the stamp stop, the GPS turn and the ride detour). `table` true.
@@ -1135,28 +1121,26 @@ func _build_atlas() -> void:  # a coroutine: a frame between two lines' glows un
 	var img := Image.create_empty(Neon.ATLAS_W, Neon.ROW_H * _rows, false, Image.FORMAT_RGBA8)
 	img.fill(Color(0, 0, 0, 1))
 	img.blit_rect(base, Rect2i(0, 0, base.get_width(), base.get_height()), Vector2i.ZERO)
+	# The glow is written into the picture's bytes: a colour read and written per pixel through the
+	# Image was 0.4 s of the launch (2026-12-22).
+	var px := img.get_data()
 	for k in lines.size():
 		await LoadYield.tick("storefronts atlas")
 		var r := n0 + k
 		_row_of[lines[k]] = r
-		var tube := {}
-		PixelFont.each_pixel(lines[k], Neon.PAD, func(x: int, row: int) -> void:
-			if x < Neon.ATLAS_W:
-				tube[Vector2i(x, r * Neon.ROW_H + row)] = true)
-		# Solid backlit letters stay sharp on the coloured chain fascias.
-		if not chain_words.has(lines[k]):
-			for p: Vector2i in tube:
-				for dy in range(-2, 3):
-					for dx in range(-2, 3):
-						var q := Vector2i(p.x + dx, p.y + dy)
-						if q.x < 0 or q.y < r * Neon.ROW_H or q.x >= Neon.ATLAS_W or q.y >= (r + 1) * Neon.ROW_H:
-							continue
-						var g := 1.0 - (absi(dx) + absi(dy)) / 4.0
-						var c := img.get_pixelv(q)
-						img.set_pixelv(q, Color(c.r, maxf(c.g, g), 0, 1))
-		for p: Vector2i in tube:
-			img.set_pixelv(p, Color(1, 1, 0, 1))
+		_draw_line(px, lines[k], r * Neon.ROW_H, not chain_words.has(lines[k]))
+	img.set_data(Neon.ATLAS_W, Neon.ROW_H * _rows, false, Image.FORMAT_RGBA8, px)
 	_atlas = ImageTexture.create_from_image(img)
+
+
+## A word's tubes in the atlas's bytes `px`, its row starting at pixel row `top`. Solid backlit letters
+## (chain fascias) have no `glow` and stay sharp.
+static func _draw_line(px: PackedByteArray, word: String, top: int, glow: bool) -> void:
+	var tube: Array[Vector2i] = []
+	PixelFont.each_pixel(word, Neon.PAD, func(x: int, row: int) -> void:
+		if x < Neon.ATLAS_W:
+			tube.append(Vector2i(x, top + row)))
+	Neon.light(px, tube, top, glow)
 
 
 ## A neon material (a sector's, the landmarks') reads the bigger atlas from now on.
@@ -1175,7 +1159,7 @@ func _upgrade(m: ShaderMaterial) -> void:
 ## main.gd's _on_sector_ready, first: the neon materials take the atlas; when the sector is in
 ## (visible), its Leżaks and street props now, its walls' rays at the next physics frame.
 func on_sector_ready(root: Node3D) -> void:
-	for holder in ["Neon", "LandmarkSigns"]:
+	for holder in ["Neon", "LandmarkSigns", "LandmarkSignsXmas"]:
 		var h := root.get_node_or_null(holder)
 		if h != null:
 			for c in h.get_children():
@@ -1705,10 +1689,19 @@ func _load_metros(pois: Array) -> void:
 	if map == null:
 		return
 	for p: Dictionary in pois:
-		if str(p.get("k", "")) != "subway_entrance" or int(p.get("u", 0)) == 1:
+		if not has_street_entrance(p):
 			continue
 		var x := float(p["x"])
 		var z := float(p["z"])
+		if str(p.get("st", "")) == WILENSKI:
+			# Its glass stands over the mapped flight, not over the point at the flight's lower end.
+			var over: Array = WILENSKI_FLIGHTS.get(str(p.get("ref", "")), [])
+			if not over.is_empty():
+				var c: Vector2 = over[0]
+				metros.append({"at": Vector3(c.x, map.ground_height(c.x, c.y), c.y), "yaw": float(over[1]),
+						"station": WILENSKI, "ref": str(p.get("ref", "")), "key": key_of(c),
+						"form": wilenski_form(str(p.get("ref", "0"))), "lift": false})
+				continue
 		var form := metro_form(str(p.get("st", "")), str(p.get("f", "canopy")))
 		# On a sunken square (the Patelnia, map_builder SUNKEN) the landmark site's glass barrels are
 		# the entrances: no canopy of our own.
@@ -1753,6 +1746,47 @@ func _load_metros(pois: Array) -> void:
 		metros.append({"at": Vector3(x, map.ground_height(x, z), z), "yaw": float(p["yaw"]), "station": str(p.get("st", "")),
 				"ref": str(p.get("ref", "")), "key": key_of(Vector2(x, z)), "form": form,
 				"lift": not open_stairs and (int(absf(x * 7.0 + z * 13.0)) % 5) < 3})
+
+
+## The Dworzec Wileński station (OSM's name on its entrances).
+const WILENSKI := "Dworzec Wileński"
+const WILENSKI_SLIM := "12"
+
+
+## Whether the entrance poi `p` gets a street-level prop. The ones the bake marks `u` open off an
+## underground passage and have none, except Dworzec Wileński's: every one of its stairs comes up
+## under a folded blue glass roof (3D Tiles view and Mapillary photos, 2026-12-22).
+static func has_street_entrance(p: Dictionary) -> bool:
+	return str(p.get("k", "")) == "subway_entrance" \
+			and (int(p.get("u", 0)) == 0 or str(p.get("st", "")) == WILENSKI)
+
+
+## The glass over the stair with this ref: odd and even ones lean opposite ways, and the one on
+## Targowa's narrow south pavement is slim, or its side would stand in the lane.
+static func wilenski_form(ref: String) -> String:
+	if ref == WILENSKI_SLIM:
+		return "shard_slim"
+	return "shard" if int(ref) % 2 == 1 else "shard_b"
+
+
+## The mapped stairs under Dworzec Wileński's glass by the entrance's ref: the flight's middle and the
+## way down (radians, towards the entrance point at its lower end). Written out because the prebuilt
+## city's data has no `steps`; check_parodies.gd holds each row to centrum.json's flight.
+const WILENSKI_FLIGHTS := {
+	"1": [Vector2(744.4, -2232.7), -2.54],
+	"2": [Vector2(708.2, -2247.1), 2.13],
+	"3": [Vector2(694.6, -2276.2), 2.16],
+	"4": [Vector2(685.8, -2303.7), 1.23],
+	"5": [Vector2(724.2, -2328.6), 0.58],
+	"6": [Vector2(745.9, -2334.6), 0.61],
+	"7": [Vector2(847.6, -2340.4), -0.97],
+	"8": [Vector2(798.5, -2303.6), -0.99],
+	"9": [Vector2(791.8, -2266.4), -2.53],
+	"10": [Vector2(755.1, -2245.9), -2.46],
+	"11": [Vector2(834.7, -2172.7), -2.55],
+	"12": [Vector2(803.24, -2143.83), -2.51],  # moved 0.45 m off the kerb, and slim (props.gd)
+	"13": [Vector2(795.4, -2184.1), 0.55],
+}
 
 
 ## Whether (x, z) lies in Rondo ONZ's well site box (landmarks/centre.gd METRO_WELLS_BOXES `mw_onz`),
@@ -1935,7 +1969,9 @@ func _kebab_boards(at: Dictionary) -> void:
 	for id: String in NAMED_STANDS:
 		if not at.has(id):
 			continue
-		var i := _nearest_index(pts, at[id]["at"], 300.0)
+		var i: int = jobs.stand_named(NAMED_STANDS[id][0]) if jobs.has_method("stand_named") else -1
+		if i < 0:
+			i = _nearest_index(pts, at[id]["at"], 300.0)
 		if i >= 0:
 			jobs.name_stand(i, NAMED_STANDS[id][0], NAMED_STANDS[id][1])
 			if log_on:

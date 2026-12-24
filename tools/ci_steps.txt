@@ -28,7 +28,10 @@ aviation             landmarks
 barriergates         quick
 barrierlook          quick
 barrierpaths         smoke
+barrierrules         quick
+barriertiers         smoke
 beach                local     slow
+bikeriders           quick
 blockeaves           quick
 boatrace             quick
 boot                 quick
@@ -60,6 +63,7 @@ cityinputs           quick
 citynow              quick
 cityzfight           smoke     slow
 classic              local     slow
+closedrace quick
 codexreview         quick
 coffee               local     slow
 coffeerun            quick
@@ -69,6 +73,7 @@ cornerrules          quick
 cost                 smoke
 couriers             quick
 courts               roads     slow
+cowlift              quick
 crashes              quick
 crawl                quick
 crawl-run            local     slow
@@ -76,9 +81,9 @@ crazy                quick
 credits              quick
 crowds               quick
 cyclehang            roads
+dawn                 quick
+dawn-run             local     slow
 decisions            quick
-decks                quick
-decks-run            local     slow
 decksurface          quick
 deckxray             smoke
 defiladobelisk       quick
@@ -95,6 +100,7 @@ drift-run            runs      slow
 drive                roads
 drive-prebuilt       smoke     slow
 drivelog             smoke     slow
+dziki                quick
 edge                 quick
 eggs                 quick
 endcard              quick
@@ -108,6 +114,7 @@ feedback             quick
 finite               smokelong
 first10              quick
 first10-run          local     slow
+firstflight          smoke
 firstlife            runs
 fixedfps             quick
 fixes                quick
@@ -116,6 +123,7 @@ fountainshow         quick
 freecam              quick
 frontbodies          smoke     slow
 fronts               quick
+fuelstations         quick
 furniture            quick
 gamepad              quick
 gametime             quick
@@ -144,6 +152,8 @@ hud                  quick
 jobplay              quick
 jobs2                quick
 juice                quick
+karowapark           quick
+karowaroad           quick
 kebab                local     slow
 kebabstand           quick
 kebabulorace         quick
@@ -169,6 +179,7 @@ mainline             quick
 map                  smoke
 maptrack             quick
 markers              quick
+mdmground            quick
 meet                 quick
 meshq1               quick
 meshq2               quick
@@ -184,11 +195,14 @@ nightkit             quick
 nightsync            quick
 objects              quick
 objecttypes          quick
+offerpairs-moments   smoke     slow
+offerpairs-runs      smoke     slow
 oldtowndrive         smoke
 oldtownroofs         smoke
 oldtram              quick
 opening              quick
 opening-drive        smoke     slow
+openpassages         quick
 osmroofs             quick
 outline              roads
 overrides            quick
@@ -197,6 +211,7 @@ packs                quick
 padel                quick
 padel3dathletes      quick
 padel3dbalance       quick
+padel3dbalancefull   local     slow
 padel3dbudget        quick
 padel3dcamera        quick
 padel3dcontrols      quick
@@ -217,7 +232,9 @@ pause-run            smoke
 phonebench           quick
 phonehub             quick
 photofronts          quick
+pixelscenes          quick
 places               quick
+placescenes          quick
 placescripts         quick
 placzamkowy          quick
 plain                runs
@@ -255,6 +272,7 @@ ram                  runs
 ratuszhub            quick
 rave                 quick
 realcarbench         quick
+reeltraffic          quick
 refs-store           quick
 rescueplay           quick
 rescues              quick
@@ -264,6 +282,7 @@ rideplay             quick
 rides                quick
 rivals               quick
 roadarrow            quick
+roadlayers           quick
 roadlife             quick
 roadprofiles         smoke
 roads                roads
@@ -283,8 +302,10 @@ shisha               quick
 shisha-run           local     slow
 showers              quick
 signalbindings       quick
+sirenway             quick
 siteground           smoke
 sites                quick
+sling                quick
 smooth               quick
 softthings           smoke
 solids               smoke
@@ -308,6 +329,7 @@ streetdetails        quick
 streetmesh           roads
 streetpass           quick
 streets              roads
+strikerlift          quick
 stuckoffer           quick
 stuckspots           roads
 stuckspots-prebuilt  smoke     slow
@@ -324,6 +346,10 @@ tarasyscreen         quick
 targetroute          quick
 teleport             runs
 tenementtrim         quick
+through-1            local     slow
+through-2            local     slow
+through-3            local     slow
+through-4            local     slow
 tiers                quick
 tour-run             local     slow
 tracker              quick
@@ -338,6 +364,7 @@ trees                quick
 trendjob             quick
 trzy-mosty           local     slow
 tunnelcut            smoke
+turngaps             quick
 turntable           quick
 uikit                quick
 varsolot             quick
@@ -346,6 +373,8 @@ vipkac-run           local     slow
 walk                 smoke     slow
 water                water     slow
 water-prebuilt       smoke     slow
+wedding              quick
+weddingquest         quick
 wellness             quick
 wetstreaks           quick
 workerbuild          smoke

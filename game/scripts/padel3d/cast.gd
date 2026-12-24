@@ -1,13 +1,30 @@
 extends RefCounted
-## Who plays in Kuba's story match, using the club's rigs with different silhouettes and dyes
-## (padel3d_athlete.gdshader), with the colours of the same people in the pixel match: Kuba blond in
-## orange, Prezes silver-haired and Pan Zbyszek in his white cap, both in cyan.
+## Who plays: Kuba, and the five pairs of the cup (padel_pairs.gd), on the club's four rigs with their
+## own dyes (padel3d_athlete.gdshader) and one thing on the head that names them from across the court,
+## in the colours of the same people in the pixel match. Everything `on` a head is built into the
+## athlete's own surface, so it costs no draw.
 
 ## Each dye is [painted colour, the colour to wear]; shades of the painted one keep their difference.
 const PEOPLE := {
 	"kuba": {"model": "leo", "dyes": [["e05732", "ff7a2a"], ["1d2434", "20283c"], ["1c1311", "c99a45"], ["915033", "e8b48e"]]},
 	"prezes": {"model": "leo", "dyes": [["e05732", "1fb2cb"], ["1d2434", "16324a"], ["1c1311", "7d8187"], ["915033", "d9a07c"]]},
 	"zbyszek": {"model": "alex", "dyes": [["f9f3e5", "27c4dc"], ["006c6e", "f2f2ec"], ["2c1e16", "5b5652"], ["e59e7a", "cf8e6c"]], "cap": true},
+	"kasia": {"model": "mia", "dyes": [["0a8a86", "ff8fc0"], ["ffffeb", "ffffff"], ["36231b", "7a3f24"], ["bf7b53", "efbd98"]],
+		"on": [["bun", "6b3620"]]},
+	"tomek": {"model": "alex", "dyes": [["f9f3e5", "b9a4ea"], ["006c6e", "4a3f73"], ["2c1e16", "4a3324"], ["e59e7a", "eab892"]],
+		"on": [["glasses", ""]]},
+	"seba": {"model": "leo", "dyes": [["e05732", "3f4452"], ["1d2434", "e8e8ea"], ["1c1311", "2a201a"], ["915033", "dfa27c"]],
+		"on": [["cap", "f0f0f0"]]},
+	"mati": {"model": "leo", "dyes": [["e05732", "d8263c"], ["1d2434", "23262e"], ["1c1311", "8a5a2c"], ["915033", "e8b48e"]],
+		"on": [["cap_back", "17191f"]]},
+	"halina": {"model": "ines", "dyes": [["ff683d", "f7e7c4"], ["fff2de", "2fa894"], ["a35f2f", "c9c6cf"], ["efab86", "eab999"]],
+		"on": [["bun", "c4c1ca"], ["visor", "ff8fb1"]]},
+	"heniek": {"model": "alex", "dyes": [["f9f3e5", "e2c14a"], ["006c6e", "7a4a24"], ["2c1e16", "b9b6b0"], ["e59e7a", "d99873"]],
+		"on": [["bucket", "f6f1dc"], ["moustache", "d5d2ca"]]},
+	"oliwka": {"model": "ines", "dyes": [["ff683d", "39e0ff"], ["fff2de", "ff70c2"], ["a35f2f", "f0cf7a"], ["efab86", "e6a980"]],
+		"on": [["band", "39e0ff"]]},
+	"kamerzysta": {"model": "alex", "dyes": [["f9f3e5", "26262e"], ["006c6e", "ff3f9e"], ["2c1e16", "1b1614"], ["e59e7a", "c98a64"]],
+		"on": [["band", "15161c"], ["camera", "15161c"]]},
 }
 const MeshKit := preload("res://scripts/padel3d/mesh_kit.gd")
 
@@ -30,9 +47,10 @@ static func dress(key: String, mat: ShaderMaterial) -> void:
 	mat.set_shader_parameter("dye_to", to)
 
 
-## Add the story head detail to the athlete's existing skinned surface.
+## Add what the player wears on the head to the athlete's existing skinned surface.
 static func shape(key: String, player: MeshInstance3D, bones: Skeleton3D) -> void:
-	if key != "kuba" and key != "prezes":
+	var on: Array = PEOPLE[key].get("on", []) if PEOPLE.has(key) else []
+	if on.is_empty() and key != "kuba" and key != "prezes":
 		return
 	var head := bones.get_bone_global_rest(bones.find_bone("head")).origin
 	var kit := MeshKit.new()
@@ -42,7 +60,7 @@ static func shape(key: String, player: MeshInstance3D, bones: Skeleton3D) -> voi
 		kit.blob(Vector3.ZERO, Vector3(0.082, 0.062, 0.071), 8, 12, Color(0.19, 0.12, 0.08, 0.4), 0.02, 2)
 		kit.place.origin = head + Vector3(0.029, 0.292, -0.060)
 		kit.blob(Vector3.ZERO, Vector3(0.061, 0.046, 0.064), 8, 12, Color(0.15, 0.10, 0.07, 0.4), 0.02, 3)
-	else:
+	elif key == "prezes":
 		_glasses(kit, head)
 	var head_bind := -1
 	for i in player.skin.get_bind_count():
@@ -51,6 +69,11 @@ static func shape(key: String, player: MeshInstance3D, bones: Skeleton3D) -> voi
 			break
 	if head_bind < 0:
 		return
+	# The rigs differ in size: the skin knows where the head really is, and the heads grow with the bodies.
+	var at := player.skin.get_bind_pose(head_bind).affine_inverse().origin
+	for thing: Array in on:
+		kit.place = Transform3D(Basis.from_scale(Vector3.ONE * at.y / RIG_HEAD), at - Vector3(0.0, 0.057, 0.0))
+		_wear(kit, str(thing[0]), str(thing[1]))
 	var base: Array = player.mesh.surface_get_arrays(0)
 	var detail: Array = kit.mesh().surface_get_arrays(0)
 	var first := (base[Mesh.ARRAY_VERTEX] as PackedVector3Array).size()
@@ -87,6 +110,45 @@ static func shape(key: String, player: MeshInstance3D, bones: Skeleton3D) -> voi
 	var mesh := ArrayMesh.new()
 	mesh.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, base)
 	player.mesh = mesh
+
+
+## One thing on a head, in its own space: the eyes are at 0.15 m, the crown at 0.29.
+static func _wear(kit: MeshKit, what: String, colour: String) -> void:
+	# Alpha is the shader's material number: 0.6 (leather) keeps the colour as it is given.
+	var c := Color(Color(colour), 0.6) if colour != "" else Color.WHITE
+	match what:
+		"glasses":
+			_glasses(kit, Vector3.ZERO)
+		"cap", "cap_back":
+			var front := -1.0 if what == "cap" else 1.0
+			_ball(kit, Vector3(0.0, 0.226, 0.006), Vector3(0.120, 0.118, 0.142), 8, 14, c)
+			_ball(kit, Vector3(0.0, 0.222, 0.162 * front), Vector3(0.088, 0.011, 0.082), 4, 12, c)
+		"visor":
+			_ball(kit, Vector3(0.0, 0.215, 0.004), Vector3(0.108, 0.024, 0.128), 5, 14, c)
+			_ball(kit, Vector3(0.0, 0.212, -0.150), Vector3(0.090, 0.010, 0.084), 4, 12, c)
+		"bucket":
+			_ball(kit, Vector3(0.0, 0.236, 0.004), Vector3(0.114, 0.106, 0.134), 6, 12, c)
+			kit.tube(Vector3(0.0, 0.198, 0.0), Vector3(0.0, 0.236, 0.0), 0.190, 0.120, 14, c, false)
+			kit.tube(Vector3(0.0, 0.236, 0.0), Vector3(0.0, 0.198, 0.0), 0.118, 0.188, 14, c.darkened(0.25), false)
+		"band":
+			_ball(kit, Vector3(0.0, 0.213, 0.002), Vector3(0.106, 0.026, 0.127), 5, 14, c)
+		"camera":
+			kit.box(Vector3(-0.036, 0.206, -0.178), Vector3(0.036, 0.256, -0.112), c)
+			kit.tube(Vector3(0.012, 0.231, -0.178), Vector3(0.012, 0.231, -0.190), 0.017, 0.017, 10, Color(0.45, 0.75, 0.9, 0.6))
+			kit.box(Vector3(-0.030, 0.240, -0.182), Vector3(-0.018, 0.250, -0.176), Color(1.0, 0.12, 0.12, 0.6))
+		"bun":
+			_ball(kit, Vector3(0.0, 0.298, 0.058), Vector3(0.055, 0.050, 0.055), 6, 10, c)
+		"moustache":
+			for side: float in [-1.0, 1.0]:
+				_ball(kit, Vector3(0.019 * side, 0.090, -0.127), Vector3(0.024, 0.011, 0.013), 5, 8, c)
+
+
+## A round thing seen from outside: MeshKit's blob is wound the other way, so it is built mirrored.
+static func _ball(kit: MeshKit, at: Vector3, size: Vector3, rings: int, sides: int, c: Color) -> void:
+	var was := kit.place
+	kit.place = was * Transform3D(Basis.from_scale(Vector3(-1.0, 1.0, 1.0)), Vector3.ZERO)
+	kit.blob(Vector3(-at.x, at.y, at.z), size, rings, sides, c)
+	kit.place = was
 
 
 static func _glasses(kit: MeshKit, head: Vector3) -> void:
@@ -153,4 +215,6 @@ static func hat(key: String, bones: Skeleton3D) -> void:
 
 
 const TOP := 1.752
+## How high the head bone is on the rig these things were measured on.
+const RIG_HEAD := 1.66
 const SET_BACK := 0.005

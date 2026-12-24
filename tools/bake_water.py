@@ -41,7 +41,10 @@ RIVER_AREA = 20000.0
 NONE, PAVING, ROAD, STILL, RIVER = 0, 64, 128, 192, 255
 # Fountains that are a water mirror on flush granite (a point inside each ring): they reflect like
 # still water but are no water to drive into. The same list as map_builder.gd's DRY_FOUNTAINS.
-DRY_FOUNTAINS = [(515.0, -660.5)]
+DRY_FOUNTAINS = [
+    (515.0, -660.5),  # upper Vistula boulevard
+    (1316.55, -2289.18),  # Skwer Markowska pavement fountain
+]
 # Standing water (ADR-0036): a gutter is deepest at the carriageway's edge texel (2 m from the
 # nearest non-road texel) and gone GUTTER_REACH m in; GUTTER_CELL m noise cells break it into
 # lengths (GUTTER_KEEP: the share kept). Dips: one chance in DIP_ODDS per DIP_CELL m cell, a

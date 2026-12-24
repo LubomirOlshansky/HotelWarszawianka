@@ -37,6 +37,7 @@ func _initialize() -> void:
 	_check_taps()
 	_check_swipes()
 	_check_swipe_fps()
+	_check_wind_up()
 	_check_buttons()
 	_check_stick()
 	_check_cancel()
@@ -79,8 +80,12 @@ func _check_hit_areas(hud: Control) -> void:
 		if r.size.x < 44.0 or r.size.y < 44.0:
 			_bad("touch target %s under 44 px: %s" % [key, r.size])
 	var zone: Rect2 = l.stick_zone
-	_near("stick zone width", zone.size.x, 844.0 * 0.4, 0.5)
-	_near("stick zone top", zone.position.y, 195.0, 0.5)
+	# The zone is the stick a player sees and a thumb's width around it: more swallows swipes unseen.
+	var seen: Rect2 = (l.stick as Rect2).grow(MatchHud.STICK_PAD)
+	if not zone.encloses(l.stick) or zone.position.x > 0.0 or zone.end.y < 390.0:
+		_bad("stick zone %s does not reach from the stick %s to the corner" % [zone, l.stick])
+	if zone.end.x > seen.end.x + 0.5 or zone.position.y < seen.position.y - 0.5:
+		_bad("stick zone %s is wider than the stick a player sees, %s" % [zone, seen])
 
 
 func _touch(c: RefCounted, index: int, pos: Vector2, down: bool) -> void:
@@ -182,10 +187,47 @@ func _check_taps() -> void:
 
 func _swipe(c: RefCounted, from: Vector2, to: Vector2, secs: float, index: int = 0) -> void:
 	_touch(c, index, from, true)
-	_drag(c, index, from.lerp(to, 0.5))
-	_drag(c, index, to)
-	c.command(secs)
+	for step: int in range(1, 13):
+		c.command(secs / 12.0)
+		_drag(c, index, from.lerp(to, step / 12.0))
 	_touch(c, index, to, false)
+
+
+## A finger that waits and then flicks was winding up: never weaker than the flick alone (review W2),
+## and the ring and the preview say so before it lets go.
+func _check_wind_up() -> void:
+	var o := Vector2(520.0, 150.0)
+	var c: RefCounted = _fresh()
+	_swipe(c, o, o + Vector2(100.0, 0.0), 0.08)
+	var plain: float = c.command(0.0).power
+	_near("flick 100/80", plain, 0.875, 0.01)
+	_touch(c, 0, o, true)
+	c.command(0.6)
+	for step: int in range(1, 9):
+		c.command(0.01)
+		_drag(c, 0, o + Vector2(100.0, 0.0) * step / 8.0)
+	var ring: float = c.charge()
+	var shown: Dictionary = c.preview()
+	_touch(c, 0, o + Vector2(100.0, 0.0), false)
+	var cmd: Dictionary = c.command(0.0)
+	_near("a wound-up flick", float(cmd.power), 1.0, 0.01)
+	_near("the ring before letting go", ring, float(cmd.power), 0.001)
+	if shown.is_empty() or not shown.swiped or absf(float(shown.aim) - float(cmd.aim_x)) > 0.001:
+		_bad("the preview %s is not the shot %s" % [shown, cmd])
+	# A swipe that ends slowly is a placed ball, however fast it began.
+	_touch(c, 0, o, true)
+	for step: int in range(1, 5):
+		c.command(0.01)
+		_drag(c, 0, o + Vector2(60.0, 0.0) * step / 4.0)
+	c.command(0.3)
+	_touch(c, 0, o + Vector2(60.0, 0.0), false)
+	_near("a swipe held at its end", float(c.command(0.0).power), 0.604, 0.01)
+	if not c.preview().is_empty() or not c.trail().is_empty():
+		_bad("a swipe that ended still shows")
+	# The left half of the court, above and beside the stick, belongs to swipes.
+	_swipe(c, Vector2(230.0, 250.0), Vector2(290.0, 250.0), 0.12)
+	if int(c.command(0.0).seq) != 3 or c.stick_active:
+		_bad("a swipe beside the stick was taken for the stick")
 
 
 func _check_swipe_fps() -> void:
@@ -227,8 +269,8 @@ func _check_swipes() -> void:
 	_near("depth down", float(cmd.depth), 0.69 - 0.00711 * 30.0, 0.02)
 	var len: float = Vector2(-100.0, 30.0).length()
 	_near("power from length and speed", float(cmd.power), clampf(0.43 + 0.0029 * len + 0.124 * len / 200.0, 0.35, 1.0), 0.05)
-	_swipe(c, o, o + Vector2(11.0, 0.0), 2.0)
-	_near("slow tiny swipe power floor", float(c.command(0.0).power), 0.4616, 0.05)
+	_swipe(c, o, o + Vector2(11.0, 0.0), 0.2)
+	_near("slow tiny swipe power floor", float(c.command(0.0).power), 0.4687, 0.02)
 	_swipe(c, _centre("swing"), _centre("swing") + Vector2(0.0, -60.0), 0.12)
 	_expect("swipe from the hit button", c.command(0.0), 6, &"drive", 0.0, 0.69 + 0.00361 * 60.0, 0.669)
 
@@ -401,9 +443,10 @@ func _check_mouse() -> void:
 	e.pressed = true
 	c.feed(e, layout)
 	var m := InputEventMouseMotion.new()
-	m.position = o + Vector2(60.0, 0.0)
-	c.feed(m, layout)
-	c.command(0.12)
+	for step: int in range(1, 13):
+		c.command(0.01)
+		m.position = o + Vector2(60.0, 0.0) * step / 12.0
+		c.feed(m, layout)
 	var u := InputEventMouseButton.new()
 	u.button_index = MOUSE_BUTTON_LEFT
 	u.position = o + Vector2(60.0, 0.0)

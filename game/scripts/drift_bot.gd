@@ -45,6 +45,10 @@ const CLUMSY_WANDER := 6.0
 const RUN_LIMIT := 45.0
 ## Hrabia (PR 3): his needle, and his one over-hold: how deep, how long, when (s into the run).
 const HRABIA_NEEDLE := 41.5
+## A lost final makes the rematch kinder, as on the street ladder (ladder.gd `ease_of`): his needle
+## EASE_NEEDLE° shallower for each final lost in a row, never under EASE_FLOOR°.
+const EASE_NEEDLE := 2.5
+const EASE_FLOOR := 33.0
 const WOBBLE_DEG := 54.0
 const WOBBLE_S := 0.8
 const WOBBLE_AT := Vector2(8.0, 18.0)
@@ -81,9 +85,17 @@ var _needle_now := NEEDLE
 var _jit := 0.0
 
 
-## Hrabia for a final's run (PR 3): seeded by `run_seed`, with his one over-hold when `wobble`.
-static func hrabia(run_seed: int, wobble: bool) -> RefCounted:
+## Hrabia's needle (°) after `losses` finals lost to him in a row.
+static func hrabia_needle(losses: int) -> float:
+	return maxf(HRABIA_NEEDLE - EASE_NEEDLE * maxi(losses, 0), EASE_FLOOR)
+
+
+## Hrabia for a final's run (PR 3): seeded by `run_seed`, with his one over-hold when `wobble`, eased
+## by the finals `losses` in a row.
+static func hrabia(run_seed: int, wobble: bool, losses := 0) -> RefCounted:
 	var b: RefCounted = make("hrabia", run_seed)
+	b.needle = hrabia_needle(losses)
+	b._needle_now = b.needle
 	if wobble:
 		b.wobble_t = b.rng.randf_range(WOBBLE_AT.x, WOBBLE_AT.y)
 	return b

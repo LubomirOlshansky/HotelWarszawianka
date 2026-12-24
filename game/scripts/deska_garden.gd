@@ -58,7 +58,7 @@ func build() -> void:
 	# One park bench on the walk side, facing the court (-v).
 	Props.add_long_bench(st, _frame_xf(8.0, 62.2, 0.0), 1.8)
 	count += 1
-	pour(st.commit(), true, "DeskaGarden")
+	pour(st, true, "DeskaGarden")
 
 
 ## World Transform3D at hall-frame (u, v), turned `yaw_deg` around +Y, on the ground. Local -z faces
@@ -102,8 +102,7 @@ func _seated(st: SurfaceTool, chair: Transform3D, shirt: Color) -> void:
 
 ## One standing person from the Props kit at `xf` (faces -z).
 func _person(st: SurfaceTool, xf: Transform3D, shirt: Color, trousers: Color) -> void:
-	var m := Props.person(shirt, trousers)
-	st.append_from(m, 0, xf)
+	Props.add_person(st, xf, shirt, trousers)
 
 
 ## A small football goal, 3 m wide and 1.2 m high, mouth at local z = 0 facing -z, two posts and a

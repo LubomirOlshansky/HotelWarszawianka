@@ -15,6 +15,7 @@ extends SceneTree
 const TrafficSounds := preload("res://scripts/traffic_sounds.gd")
 const Traffic := preload("res://scripts/traffic.gd")
 const Trams := preload("res://scripts/trams.gd")
+const Sfx := preload("res://scripts/sfx.gd")
 
 var problems: Array[String] = []
 var cars: Array = []
@@ -22,10 +23,12 @@ var tram_list: Array = []
 
 
 func _initialize() -> void:
+	await process_frame
 	_nearest()
 	_doppler()
 	var info := _choice()
 	_tram_choice()
+	_horn_admission()
 	var cost := _cost()
 	for p in problems:
 		print("  PROBLEM: " + p)
@@ -39,6 +42,57 @@ func _initialize() -> void:
 func _expect(ok: bool, what: String) -> void:
 	if not ok:
 		problems.append(what)
+
+
+func _horn_admission() -> void:
+	var sfx := Sfx.new()
+	root.add_child(sfx)
+	var npc := Sfx.HornReason.NPC_STALL
+	var results: Array[Vector3i] = []
+	sfx.census_horn = func(_at: Vector3, reason: int, admitted: bool, played: bool) -> void:
+		results.append(Vector3i(reason, int(admitted), int(played)))
+	var near := Vector3(10.0, 0.0, 0.0)
+	_expect(not sfx.try_traffic_horn(Vector3(39.0, 0.0, 0.0), false, -4.0, npc)
+			and results.back() == Vector3i(npc, 0, 0), "horn: an out-of-range request was admitted")
+	sfx.try_traffic_horn(near + Vector3.UP * 6.0, false, -4.0, npc)
+	_expect(results.back() == Vector3i(npc, 0, 0), "horn: a source on another road level was admitted")
+	_expect(not sfx.try_traffic_horn(near, false, -4.0, npc)
+			and results.back() == Vector3i(npc, 1, 0), "horn: muted playback was reported as audible or denied admission")
+
+	sfx._t = 3.9
+	sfx.try_traffic_horn(near, true, -2.0, npc)
+	_expect(results.back() == Vector3i(npc, 0, 0), "horn: two NPC horns admitted less than 4 s apart")
+	sfx._t = 4.0
+	sfx.try_traffic_horn(near, true, -2.0, npc)
+	_expect(results.back() == Vector3i(npc, 1, 0), "horn: the second NPC horn was blocked after 4 s")
+	sfx._t = 8.0
+	sfx.try_traffic_horn(near, true, -2.0, npc)
+	_expect(results.back() == Vector3i(npc, 0, 0), "horn: a third NPC horn fit inside 20 s")
+	var requests := results.size()
+	sfx._t = 20.0
+	_expect(results.size() == requests and sfx._last_npc_horn == 4.0, "horn: a denied request was retained")
+	sfx._silent = false
+	sfx.try_traffic_horn(near, false, -4.0, npc)
+	_expect(results.back() == Vector3i(npc, 1, 0), "horn: a request without an available voice reported playback")
+
+	var voice := AudioStreamPlayer3D.new()
+	sfx.add_child(voice)
+	sfx._pool3.append(voice)
+	sfx._streams["horn"] = preload("res://audio/sfx/horn.wav")
+	_expect(not voice.playing, "horn: opening a voice played an earlier request")
+
+	var bump := Sfx.HornReason.BUMP
+	var emergency := Sfx.HornReason.EMERGENCY
+	var wedding := Sfx.HornReason.WEDDING
+	sfx._t = 22.4
+	sfx.try_traffic_horn(near, false, 0.0, bump)
+	_expect(results.back() == Vector3i(bump, 0, 0), "horn: a bump bypassed the broad 2.5 s gap")
+	sfx.try_traffic_horn(near, true, -3.0, wedding)
+	_expect(results.back() == Vector3i(wedding, 1, 0), "horn: traffic throttled the wedding cadence")
+	sfx._t = 22.5
+	_expect(sfx.try_traffic_horn(near, false, 0.0, emergency) and results.back() == Vector3i(emergency, 1, 1),
+			"horn: an emergency horn did not take the available voice under the NPC quota")
+	sfx.free()
 
 
 func _nearest() -> void:

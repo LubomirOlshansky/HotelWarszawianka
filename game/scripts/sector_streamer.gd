@@ -144,10 +144,12 @@ var _focus := Vector3.INF
 var _quitting := false
 ## The main thread waits for the worker (a sector needed at once): no more gates.
 var _rush := false
-## Pieces the worker loads before it waits at the gate: 1, or URGENT_PIECES while a sector in the
+## Pieces the worker loads before it waits at the gate: CALM_PIECES (two since ADR-0053 cut the big
+## meshes in smaller ones: about as many bytes a frame as one was), or URGENT_PIECES while a sector in the
 ## view isn't in yet (its proxy shows: better a busier frame than a longer gap).
-var _pieces_per_frame := 1
-const URGENT_PIECES := 4
+const CALM_PIECES := 2
+const URGENT_PIECES := 6
+var _pieces_per_frame := CALM_PIECES
 ## The loading fix: under the title screen nothing on screen can hitch, so a sector's pieces load
 ## this many a frame (main.gd sets `hurry` while the title shows).
 const HURRY_PIECES := 64
@@ -243,7 +245,7 @@ var _kinds := {}
 ## Opens the city: the index, the proxies and the sectors round `at` (in full, before the first
 ## frame; the spawn when `at` is INF). Returns the game's data (index.json's).
 func open(world: Node3D, use_prebuilt: bool, building_mat: ShaderMaterial, flat_mat: ShaderMaterial,
-		at: Vector3, start_position := Callable()) -> Dictionary:
+		at: Vector3, start_position := Callable(), street_geometry_only := false) -> Dictionary:
 	var t0 := Time.get_ticks_msec()
 	prebuilt = use_prebuilt and ResourceLoader.exists(INDEX_SCENE)
 	if prebuilt:
@@ -260,6 +262,13 @@ func open(world: Node3D, use_prebuilt: bool, building_mat: ShaderMaterial, flat_
 	if prebuilt:
 		ready_prebuilt(map)
 	map.set_city_experiments(city_experiments)
+	if street_geometry_only and not prebuilt:
+		# The street route rig runs with collision disabled. Its diagnostics read the
+		# same baked index, roadworks and ground/deck heights as the runtime city.
+		load_all = true
+		map.open_maps(keys, CityMaps.SLOTS)
+		IndexPack.pack(map.index_data)
+		return map.index_data
 	for k: Array in map.index_data["sectors"]["keys"]:
 		keys.append(Vector2i(int(k[0]), int(k[1])))
 	# Loop 3d-2b: the baked maps' slots, one per sector in full detail (all of them with --sectors=all).
@@ -528,7 +537,7 @@ func update(focus: Vector3, car: Vector3, cam: Camera3D) -> void:
 	_jump_left = maxi(_jump_left - 1, 0)
 	var urgent := missing or first_waits or (_thread != null and _state.has(_task_key) \
 			and float(_state[_task_key].get("prio", FIRST_REST)) < FIRST_REST)
-	_pieces_per_frame = HURRY_PIECES if hurry else (URGENT_PIECES if urgent else 1)
+	_pieces_per_frame = HURRY_PIECES if hurry else (URGENT_PIECES if urgent else CALM_PIECES)
 	_check_abort(first_waits)
 	max_loaded = maxi(max_loaded, in_full)
 	var t1 := Time.get_ticks_usec()
@@ -970,6 +979,7 @@ func _start_adding(key: Vector2i, root: Node3D) -> void:
 	var t := Time.get_ticks_usec()
 	_worked = true
 	root.visible = false
+	map.show_xmas_in(root)
 	sector_ready.emit(root)
 	# Loop 3d-2b: its slices of the baked maps go into a map slot first, one map a step.
 	var slices: Array = root.get_meta("map_slices", [])
@@ -979,6 +989,11 @@ func _start_adding(key: Vector2i, root: Node3D) -> void:
 	for c in root.get_children():
 		root.remove_child(c)
 		_drop_owner(c)
+		# A saved automatic name ("@MultiMeshInstance3D@2988") can be given again to a node added here in
+		# play. The engine does not look, and the sector forgets the first one: a row of parked cars
+		# stayed in the city after its sector had gone (check_offer_pairs.gd found it).
+		if str(c.name).begins_with("@"):
+			c.name = "part_%d" % queue.size()
 		queue.append(c)
 	# Colliders first: the car may be about to need them.
 	queue.sort_custom(func(a: Node, b: Node) -> bool: return a is StaticBody3D and not b is StaticBody3D)
@@ -1079,6 +1094,7 @@ func _finish(key: Vector2i) -> void:
 	if _window_max > 0:
 		load_frame_ms.append(_window_max / 1000.0)
 	_window_max = 0
+	map.show_xmas_in(root)  # again: a switch misses the pieces that wait in the queue
 	sector_ready.emit(root)
 	map.apply_sector_detail(root)
 	if log:
@@ -1228,13 +1244,6 @@ func _view_box(cam: Camera3D) -> void:
 	if lo.x <= hi.x:
 		_view_rect = Rect2(lo, hi - lo)
 		_view_ok = true
-
-
-## The loading fix: whether the sector's square, grown by `grow`, meets `rect`.
-func _square_meets(key: Vector2i, grow: float, rect: Rect2) -> bool:
-	var x0 := key.x * SECTOR - grow
-	var z0 := key.y * SECTOR - grow
-	return x0 < rect.end.x and x0 + SECTOR + 2.0 * grow > rect.position.x and z0 < rect.end.y and z0 + SECTOR + 2.0 * grow > rect.position.y
 
 
 ## The west-sectors fix (2026-11-01): the views a look at a new target will show (camera_shots.gd:

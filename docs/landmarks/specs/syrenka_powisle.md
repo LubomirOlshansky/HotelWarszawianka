@@ -1,95 +1,113 @@
 # Syrenka na Powiślu: spec
 
-Site `syrenka_powisle` in `game/scripts/landmarks/river.gd` (`_build_syrenka_powisle`,
-`_syrenka_powisle_figure`, `_drape`); the plaza round it is the place `syrenka_plaza.gd`.
-Rebuilt 2026-11-20 (F asked: "the mermaid is missing, and the new glowing fountains, and the metro
-entrance; redo this plaza properly"). First written 2026-11-01 without photos, from the bake's
-guessed point.
+Site `syrenka_powisle` in `game/scripts/landmarks/river.gd` (`_build_syrenka_powisle`, `_powisle_wall`,
+`_powisle_slopes`, `_syrenka_powisle_figure`); the square behind her is the place `syrenka_plaza.gd` and the
+paving is laid by `tools/bulwar_syrenka_ground.py`.
+Rebuilt 2026-12-23 (F: can the part with the mermaid and the fountains be made better?). The version of
+2026-11-20 stood on a pedestal about twice too tall and faced the river; the ground under her was one slope.
 
-Sources (reference only, never committed or shipped): F's photos of 2026-11-20 (the statue close
-up, July 2023; the plaza at night with the lamps in the paving, April 2024; the sandstone wall with
-its spouts from the lower boulevard, July 2019), the refs store's `_f/warsaw-needed-photos/powisle/F03/`
-(three Commons photos: day from behind, dusk side, detail), the GUGiK orthophoto (WMS
-HighResolution, three crops round 52.2403 N, 21.0321 E, viewed on the Mac 2026-11-20), the
-monument's Wikipedia article (statue 2.75 m, monument about 6 m, pedestal of three sandstone blocks
-in a fountain basin; Ludwika Nitschowa, 1939; basin by Stanisław Pomian-Połujan).
+Sources (reference only, never committed or shipped): street photos and panoramas of 2019 to 2026 from the square,
+from her platform and from the plaza below (refs/syrenka_powisle/), GUGiK's current orthophoto from x 520
+eastwards (refs/bulwar_syrenka/), the monument's Wikipedia article (statue 2.75 m; Ludwika Nitschowa, 1939; basin by
+Stanisław Pomian-Połujan). The 3D Tiles view (2026-12-23) shows the bank
+during the boulevards' construction, before the square was paved and the water mirror built: it confirms the basin's
+size and where she stands in it, nothing more. The aerial stops at x 520, so the far half of the water mirror stands
+on street photos and OpenStreetMap alone.
 
 ## 1. Identity
 
-The riverside Mermaid: a bronze mermaid, kneeling on her scaled tail on a rock of waves, the
-round shield with the city's eagle on her left arm, a broad straight sword raised level over her
-head, the tail sweeping up behind into a fan. She stands at the edge of the upper boulevard by the
-Copernicus Science Centre, over the road tunnel, where the ground drops to the lower boulevard by
-the river; the metro's stair is 17 m to her south-east. She faces down the slope, to the river and
-Most Świętokrzyski. Until this rebuild she stood 48 m east on the lower promenade (the bake had no
-mapped artwork there and guessed a point by the water).
+The riverside Mermaid: a green bronze mermaid kneeling on her scaled tail on a wave base, the round shield on her
+left arm turned to the square, the broad sword level over her head, the tail curling up behind her into a
+fluke. She kneels low, at the edge of the upper boulevard, and looks along the river to Most Świętokrzyski. From the
+square only a low sandstone basin shows; from the plaza below, a tall rough sandstone wall with three arches.
 
 ## 2. Massing
 
-Frame: origin (550.8, -692.0) (the centre of OSM's mapped basin, which matches the orthophoto), `u`
-down the slope (0.755, -0.656), `v` her right.
-The upper ground `g` is the higher of the terrain at the basin's back and under her; the foot is
-the terrain 0.4 m past the wall (at least 0.9 m under `g`; the game's 10 m terrain grid makes the
-real 3.4 m drop a slope, so the wall is lower than the real one).
-Basin u -2.45..2.45, v ±5.15: a sandstone body from the foot to the water (g + 0.18), rim 0.4 m wide
-to g + 0.5 on the back and sides. Front ledge u 2.45..3.7 to g - 0.35 with a sill; the wall's face at
-u 3.7 down to the foot. Pedestal at u -0.3: footing 2.8 x 2.4 m to g + 1.0, the tall block
-1.9 x 1.6 m to g + 2.55, the cap 2.2 x 1.9 m to g + 2.85; the bronze wave rock 1.76 x 1.36 m to
-g + 3.3. The figure as cast (2.75 m to the sword) drawn 1.15 times: the head's top at about
-g + 5.9, the sword at g + 6.4.
+Frame: origin (550.8, -692.0) (the centre of the mapped basin), `u` to the river (0.755, -0.656), `v` along the bank
+to the metro. `g` is the square's ground, `foot` the plaza's (about 3 m lower).
+Basin u -2.75..1.9, v ±5: rim to g + 0.5; the platform she stands on 3.5 x 4.9 m to g + 0.78, close to the middle
+(v -0.3); two dressed blocks on the river side. Pedestal: a tapering block to g + 1.42, a slab to
+g + 1.76. Wall base u 1.9..2.45, foot to foot + 1.15 with a ledge. The figure as cast (2.75 m) drawn 1.15 times:
+the sword at about g + 4.9. The drop from the square to the plaza is map_builder.gd SUNKEN `sy_foot`, `sy_north`,
+`sy_corner`.
+
+3D check: refs/syrenka_powisle/3dtiles/syrenka_powisle_top.png 2026-12-23
+
+| volume | map | 3D view | verdict |
+| --- | --- | --- | --- |
+| basin | mapped `water` ring and wall, 10.2 x 4.8 m | a stone box of that size, its corners higher | match |
+| figure | not mapped | a peak near the middle of the basin, on a stepped block | fixed (v -1.2 moved to -0.3) |
+| river wall | a mapped wall line | a tall wall straight down from the basin | match |
+| slopes | none | a stone slope on each side of the wall | match |
+| square and water mirror | mapped after 2020 | grey ground and lawns, the bank still a building site | differs (the view is older than the square: photos and the aerial are used) |
 
 ## 3. Facade
 
-Sandstone, base to top: the wall's face in ashlar courses 0.47 m high with staggered joints
-(1.2 m stones), three arched niches 0.64 m wide at v -2.6, 0, 2.6 with a bronze spout each and the
-water falling to the strip at the foot; the ledge's sill; the rim. The pedestal's three blocks,
-the middle one lighter. The bronze: the fish body from the hips forward onto the rock and round
-her left side, up behind her into a five-rib fan, three light scale bands; hips, waist, chest and
-shoulders as frustums; the neck, the head and the bun at the nape; the right arm up to the fist
-over her head with the sword level and the blade to her left; the left forearm down to the
-shield before her left hip, its face turned out and a little left, rim, face and boss.
+The wall: rough sandstone in courses of uneven height with staggered joints and four tones; the ledge; the base
+with three low wide arches ringed in paler stone, a film of water falling in each, a 2.6 m strip of water at the foot
+behind a low kerb.
+
+| side | faces | view | photo | hero | shows |
+| --- | --- | --- | --- | --- | --- |
+| south-west | the square and the water mirror | 315 | refs/syrenka_powisle/sv/an_90.jpg, refs/syrenka_powisle/sv/da_0.jpg | yes | the low basin, the shield, the tail to the right, the sword level |
+| north-east | the plaza and the river | 135 | refs/bulwar_syrenka/pano/1390166063246474.jpg, refs/syrenka_powisle/sv/g17c.jpg | yes | the rough wall, the ledge, three low arches, sett slopes, her back and tail |
+| north-west | the bridge | 225 | refs/syrenka_powisle/sv/g17a.jpg | no | her front from the side, the wall's end, the slope |
+| south-east | the metro stair | 45 | refs/syrenka_powisle/sv/an_0.jpg | no | the basin's end and the hedge |
 
 ## 4. Roof
 
-None. The cobbles and the water strip are draped on the ground out of the roof grid; the basin,
-wall and pedestal are in it (the helicopter lands on neither).
+None. The setts and the water strip lie on the ground out of the roof grid.
 
 ## 5. Colour and material
 
 | Part | Colour | Material code |
 | --- | --- | --- |
-| Sandstone (body, wall, rims, pedestal) | #cdb48a, light #dcc8a2, shade #b39a73 | M_STONE |
-| Joints | #9a8462 | M_STONE |
-| Basin water | #3f6f86 | M_STONE |
-| Spouts' water | #bfe6f2 | M_LAMP (glows at night) |
-| Water strip at the foot | #3f6f86 darkened | M_STONE |
-| Cobbled slopes | #5d5f63 in a checker | M_STONE |
-| Bronze | the Old Town set (#7ba892, #5a8873, #3f6656, #a8d0bb) | M_STONE |
+| Sandstone | #cdb48a, light #dcc8a2, shade #b39a73 | M_STONE |
+| Rough wall stones | #c2a26c #a58a5e #8d8069 #cdb48a, mortar #5f5140 | M_STONE |
+| Dressed tops at night | the stone's own colour | M_STONE_LIT |
+| Basin water and strip | #3f6c86 | M_STONE |
+| Falls and basin jets | #a9c6cf | M_STONE_LIT (a soft glow at night) |
+| Sett slopes | #8a8782 #6a6b6d #9a827c #7b706b | M_STONE |
+| Plaque's block | granite #7f8186 | M_STONE |
+| Bronze | #55806f, shade #3b5f53, light #7fae9a | M_STATUE_LIT |
 
 No new material or draw call.
 
-## 6. Ground and night
+## 6. Ground
 
-Card "Syrenka na Powiślu" (PL and EN). The car meets one collision ring round the basin and the
-wall (u -2.45..3.7, v ±5.15). The cobbled slopes (v ±5.15..8.55, from u -0.8) and the water strip (u 3.7..6.1) are
-draped 0.035-0.05 m over the ground in 0.5-0.6 m cells. At night the spouts' water glows, the egg's
-cool floodlight (eggs.gd, now at her measured spot, 5.2 m up) lights her, and behind her the water
-mirror's light strips and mist jets glow (syrenka_plaza.gd).
+Card "Syrenka na Powiślu" (PL and EN). One collision ring round the basin and the wall. Setts slope down either side
+from the map's own clipped hedges. Behind her a dark granite carpet about 10 m wide runs to the water mirror, pale
+slabs either side, grey bands towards the bridge that continue the plaza's below. The mirror is a slate-blue film of water
+with two lines of jets and light strips laid along it.
 
-## 7. Detail level and budget
+## 7. Night and hours
 
-L2. Budget 1400 triangles (`check_mesh_quality.gd`); built 1076 on the turntable's flat map.
-Turntable: `tools/turntable.sh syrenka_powisle`.
+Night check: refs/bulwar_syrenka/pano/1390166063246474.jpg 2026-12-23
 
-## 8. Parts table
+Family: floodlit stone
+
+Profile: public_dark
+
+| element | where | colour | hours | kit call |
+| --- | --- | --- | --- | --- |
+| flood | the figure, from the square and the bridge side; from the river she is nearly a silhouette | white, slightly warm | all night | M_STATUE_LIT, eggs.gd's halo |
+| edges | the basin's jets and the falls in the arches, the light strips in the plaza and the mirror | pale blue, warm white | all night | M_STONE_LIT, M_LAMP |
+
+By day and in rain: low sun picks out the rough stones and the fluke; the wet dark carpet reflects the strips.
+
+## 8. Detail level and budget
+
+L2. Budget 2300 triangles (`check_mesh_quality.gd`); built 2252. Turntable: `tools/turntable.sh syrenka_powisle`.
+
+## 9. Parts table
 
 | id | shape | size | position | material | feature |
 | --- | --- | --- | --- | --- | --- |
-| basin | box and three rim boxes | 4.9 x 10.3 m, rim 0.4 m | u -2.45..2.45 | M_STONE | 1 fountain basin |
-| ledge | box, sill | 1.25 x 10.3 m | u 2.45..3.7 | M_STONE | 2 front |
-| wall | courses, niches, spouts, falls | 10.3 m wide, foot to ledge | u 3.7 | M_STONE, M_LAMP | 2 front |
-| strip | draped cells | 2.4 x 10.3 m | u 3.7..6.1 | M_STONE | 2 water at the foot |
-| slopes | draped cells | 3.4 m wide each side | v ±5.15..8.55 | M_STONE | 2 cobbles |
-| pedestal | three boxes | 2.8, 1.9, 2.2 m wide | u -0.3 | M_STONE | 3 pedestal |
-| rock | box, three wave beams | 1.76 x 1.36 x 0.45 m | on the cap | M_STONE | 3 wave rock |
-| figure | beams, frustums, prisms, discs | 2.75 m x 1.15 | on the rock | M_STONE | 4 bronze |
+| basin | body, four rims, two blocks | 4.65 x 10 m, rim 0.44 m | u -2.75..1.9 | M_STONE | 1 fountain basin |
+| platform | box | 3.5 x 4.9 x 0.7 m | u -0.5, v -0.3 | M_STONE | 1 fountain basin |
+| wall | stones in courses | 10 m wide, about 2 m high | u 1.9 | M_STONE | 2 river wall |
+| base | box, ledge, three arches, falls | 10 x 1.15 m | u 2.45 | M_STONE, M_STONE_LIT | 2 river wall |
+| strip | water, kerb | 2.6 x 10 m | u 2.45..5.05 | M_STONE | 2 water at the foot |
+| slopes | setts on the ground | v ±5 to -19 and 10 | u -1.3..2.45, -1..8 | M_STONE | 2 slopes |
+| pedestal | frustum, slab | 1.72 x 2.84 m | u -0.5, v -0.3 | M_STONE | 3 pedestal |
+| figure | lofts, beams, a domed shield | 2.75 m x 1.15 | on the slab | M_STATUE_LIT | 4 bronze |

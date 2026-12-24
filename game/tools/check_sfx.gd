@@ -10,19 +10,29 @@ extends SceneTree
 ## player for a file under res://audio/ui or res://audio/sfx. Fix 4 (2026-12-10): a scene's hold
 ## (kebab_stand_ui.gd `hold_world`, the padel court) fades the world's buses and the radio out and
 ## brings them back, overlapping holds (two counters, the title's, a double let-go) end loud, and
-## the scene's own sounds sit on buses the hold leaves alone.
+## the scene's own sounds sit on buses the hold leaves alone. Fence v2 (PR #1801): smash_stone stays a
+## small mono one-shot (under STONE_BYTES), and at its two-voice limit a stone crack restarts a stone voice, never an AI horn's, and
+## never touches the 2D voices (the nitro, the player's horn).
+## The hits heard in a row (2026-12-24): four different takes each, made again byte for byte by
+## tools/make_sfx.py, never the same one twice in a row.
 ##   godot --headless --path game --script res://tools/check_sfx.gd
 
 ## Loop MW-5: club_leak and busker are the city sounds' loops (city_sounds.gd); loop MW-3: crowd_murmur and
 ## steps_guitar the crowds' (crowds.gd); traffic_car, traffic_bus and traffic_tram the traffic's
 ## (traffic_sounds.gd).
 const Sfx := preload("res://scripts/sfx.gd")
+const StreetMeet := preload("res://scripts/street_meet.gd")
 const KebabStandUi := preload("res://scripts/kebab_stand_ui.gd")
 const PadelMatch := preload("res://scripts/padel_match.gd")
 ## The padel court of `_scene_hold`, freed at the very end.
 var _court: Node
+## `_stone`'s live sfx, its voices stopped, freed at the very end (the audio server lets go of their
+## playbacks on a later frame, quiet_quit.gd).
+var _stone_sfx: Node
 ## The buses a scene hold turns down (the world's): engine, tyres, rotor and horns; beds and traffic; clips.
 const WORLD_BUSES := ["SFX", "Ambience", "Voice"]
+## smash_stone.wav's ceiling: 0.34 s of 16-bit 22.05 kHz mono is 15 KB; a stereo or longer file is over.
+const STONE_BYTES := 40000
 const LOOPS := ["engine_idle", "engine_mid", "engine_high", "tyre_roll", "tyre_wet", "tyre_squeal", "rotor",
 		"city_day", "city_night", "rain", "police_siren", "ambulance_siren", "fire_siren", "club_leak", "busker", "crowd_murmur", "fountain_water", "steps_guitar",
 		"queue_chatter", "amb_river", "amb_park", "amb_square", "amb_yard", "fan_chant", "gong_bowls", "techno_thump",
@@ -39,6 +49,11 @@ func _initialize() -> void:
 		if f.ends_with(".wav"):
 			names.append(f.get_basename())
 	names.sort()
+	# Night meet A4: every moment the race plays is a file with a level and a rule (audit, 21 Dec).
+	for n: String in StreetMeet.MOMENT_SFX.values():
+		if not n in names or not Sfx.SHOTS.has(n) or not Sfx.SHOT_RULES.has(n):
+			ok = false
+			print("FAIL: night meet moment %s needs res://audio/sfx/%s.wav, a SHOTS level and a SHOT_RULES row" % [n, n])
 	for n in names:
 		var s: AudioStreamWAV = load("res://audio/sfx/%s.wav" % n)
 		var frames := int(round(s.get_length() * s.mix_rate))
@@ -70,14 +85,45 @@ func _initialize() -> void:
 			if got != exp:
 				ok = false
 				print("mode %s%s: speaks %s, want %s  <-- wrong loops" % [m, " (heli)" if heli else "", got, exp])
-	for line in _door() + _scene_hold() + _drive_feel():
+	for line in _door() + _scene_hold() + _drive_feel() + _varied() + _stone() + _traffic_brake():
 		ok = false
 		print("  PROBLEM: " + line)
 	if _court != null:
 		_court.free()
-	await process_frame
+	if _stone_sfx != null:
+		_stone_sfx.free()
+	for _i in 5:
+		await process_frame
 	print("sfx: %d files, %s" % [names.size(), "OK" if ok else "PROBLEM"])
 	quit(0 if ok else 1)
+
+
+func _traffic_brake() -> Array[String]:
+	var out: Array[String] = []
+	var sfx := Sfx.new()
+	root.add_child(sfx)
+	sfx.setup({})
+	var name := "traffic_brake_short"
+	var stream: AudioStreamWAV = sfx._streams[name]
+	if stream == null or stream.get_length() < 0.18 or stream.get_length() > 0.30 \
+			or stream.loop_mode != AudioStreamWAV.LOOP_DISABLED or Sfx.SHOTS[name] != -20.0 \
+			or Sfx.rule_of(name)[1] != 1:
+		out.append("traffic skid: expected one 0.18–0.30 s one-shot at -20 dB")
+	sfx._silent = false  # Exercise the shared positional voices with the dummy driver.
+	if sfx.try_traffic_brake(Vector3(0.0, 6.0, 0.0)) or not sfx.try_traffic_brake(Vector3.ZERO):
+		out.append("traffic skid: a different deck played or spent the shared cooldown")
+	sfx._t += 2.99
+	if sfx.try_traffic_brake(Vector3(3.0, 0.0, 0.0)):
+		out.append("traffic skid: another driver bypassed the shared cooldown")
+	sfx._t += 0.02
+	if sfx.try_traffic_brake(Vector3(3.0, 0.0, 0.0)):
+		out.append("traffic skid: overlapping positional voices bypassed the one-voice cap")
+	for voice in sfx._pool3:
+		voice.stop()
+	if not sfx.try_traffic_brake(Vector3(3.0, 0.0, 0.0)):
+		out.append("traffic skid: the shared cooldown lasted more than three seconds")
+	sfx.free()
+	return out
 
 
 ## Fix 4: each world bus's level (dB) as the mixer sets it, less its own and the player's.
@@ -236,6 +282,15 @@ func _door() -> Array[String]:
 			out.append("SHOT_RULES has %s, which is not in SHOTS" % n)
 		if r.size() != 3 or int(r[0]) < Sfx.LOW or int(r[0]) > Sfx.HIGH or int(r[1]) < 1 or float(r[2]) < 0.0 or float(r[2]) > 0.2:
 			out.append("SHOT_RULES %s is %s (want [priority, voices >= 1, spread 0..0.2])" % [n, r])
+	if Sfx.SHOTS.get("smash_stone") != -12.0 or Sfx.SHOT_RULES.get("smash_stone") != [Sfx.NORMAL, 2, 0.08]:
+		out.append("smash_stone needs -12 dB, NORMAL priority, two voices and 0.08 pitch spread")
+	elif ResourceLoader.exists(Sfx.DIR + "smash_stone.wav"):
+		var stone: AudioStreamWAV = load(Sfx.DIR + "smash_stone.wav")
+		if stone.stereo or stone.get_length() <= 0.0 or stone.get_length() > 0.4:
+			out.append("smash_stone needs a short mono crack and grit tail")
+		var bytes := FileAccess.get_file_as_bytes(Sfx.DIR + "smash_stone.wav").size()
+		if bytes <= 0 or bytes > STONE_BYTES:
+			out.append("smash_stone.wav is %d bytes (want under %d)" % [bytes, STONE_BYTES])
 	# Six voices: a free one first; full of scribbles a crash takes the oldest; full of crashes and
 	# knocks a scribble gets none; a second crash starts the first again (its limit is one voice).
 	var free: Array[String] = ["coin", "", "", "", "", ""]
@@ -256,6 +311,84 @@ func _door() -> Array[String]:
 	if Sfx.pick_voice(coins, t3, "coin") != 1:
 		out.append("pick_voice: a third coin did not restart the oldest of its two voices")
 	_private_players("res://scripts", out)
+	return out
+
+
+## The repeated hits (sfx.gd LEVEL_SPREAD): each has MAX_TAKES different takes, tools/make_sfx.py makes
+## every one of them again byte for byte, and the same take never plays twice in a row.
+func _varied() -> Array[String]:
+	var out: Array[String] = []
+	var tool_py := ProjectSettings.globalize_path("res://").path_join("../tools/make_sfx.py").simplify_path()
+	var tmp := OS.get_temp_dir().path_join("check_sfx_takes_%d" % OS.get_process_id())
+	DirAccess.make_dir_recursive_absolute(tmp)
+	var log: Array = []
+	var code := OS.execute("python3", ["-I", tool_py, tmp, "--only=" + ",".join(Sfx.LEVEL_SPREAD.keys())], log, true)
+	if code != 0:
+		out.append("python3 -I tools/make_sfx.py DIR --only=... failed (%d): %s" % [code, log])
+	var sfx := Sfx.new()
+	root.add_child(sfx)
+	sfx.setup({})
+	for n: String in Sfx.LEVEL_SPREAD:
+		var seen := {}
+		for k in range(1, Sfx.MAX_TAKES + 1):
+			var f := n + (".wav" if k == 1 else "_%d.wav" % k)
+			var shipped := FileAccess.get_file_as_bytes(Sfx.DIR + f)
+			var made := tmp.path_join(f)
+			if shipped.is_empty() or FileAccess.get_file_as_bytes(made) != shipped:
+				out.append("%s is not what tools/make_sfx.py makes: run it again" % f)
+			seen[shipped] = true
+			DirAccess.remove_absolute(made)  # only this check's own temp folder
+		if seen.size() != Sfx.MAX_TAKES or sfx._takes[n].size() != Sfx.MAX_TAKES:
+			out.append("%s has %d different files and %d takes loaded (want %d)" % [n, seen.size(), sfx._takes[n].size(), Sfx.MAX_TAKES])
+		var last: AudioStream = null
+		for i in 60:
+			var take := sfx._take(n)
+			if take == last:
+				out.append("%s played the same take twice in a row" % n)
+				break
+			last = take
+	DirAccess.remove_absolute(tmp)
+	sfx.free()
+	return out
+
+
+## Fence v2: smash_stone's voice limit only ever takes back its own voices, whichever take they play.
+func _stone() -> Array[String]:
+	var out: Array[String] = []
+	# The voices, live: the pools play headless once the sfx is not silent.
+	var sfx := Sfx.new()
+	root.add_child(sfx)
+	sfx.setup({})
+	sfx._silent = false
+	sfx.focus = Vector3.ZERO
+	sfx.play("nitro_whoosh")
+	sfx.play("horn_player")
+	sfx.play_at("horn", Vector3(10, 0, 0))
+	sfx.play_at("horn_double", Vector3(12, 0, 0))
+	for i in 6:
+		sfx.play_at("smash_stone", Vector3(3 + i, 0, 0))
+	var stones := 0
+	var horns := 0
+	for p in sfx._pool3:
+		if p.playing and p.stream in sfx._takes["smash_stone"]:
+			stones += 1
+		elif p.playing and (p.stream in sfx._takes["horn"] or p.stream in sfx._takes["horn_double"]):
+			horns += 1
+	var twod: Array[String] = []
+	for i in sfx._pool2.size():
+		if sfx._pool2[i].playing:
+			twod.append(sfx._voice2[i])
+	twod.sort()
+	if stones != int(Sfx.rule_of("smash_stone")[1]) or horns != 2:
+		out.append("six stone cracks left %d stone voices and %d of 2 AI horns playing" % [stones, horns])
+	if twod != ["horn_player", "nitro_whoosh"]:
+		out.append("stone cracks touched the 2D voices: %s (want the horn and the nitro)" % [twod])
+	for p in sfx._pool2:
+		p.stop()
+	for p in sfx._pool3:
+		p.stop()
+	OS.delay_msec(250)  # the mix thread takes them off its list (quiet_quit.gd QUIET_MS); a later frame frees them
+	_stone_sfx = sfx
 	return out
 
 
@@ -307,6 +440,7 @@ func _drive_feel() -> Array[String]:
 			out.append("the gearbox did not keep the thresholds for %.1f m/s" % car.top_speed())
 		if absf(sfx._rpm - Sfx.cruise_rpm(car.top_speed(), car.top_speed())) > 1.0:
 			out.append("live cruise at %.1f m/s with nitro %s reached %.0f rpm" % [car.top_speed(), boost, sfx._rpm])
+	out.append_array(_snow_feel(sfx, car))
 	sfx.free()
 	car.free()
 	for top: float in [24.0, 30.0, 30.0 * 1.15, 36.0, 42.0]:
@@ -330,4 +464,49 @@ func _drive_feel() -> Array[String]:
 				out.append("tyres at %.0f m/s wet %.0f: %.2f / %.2f over the cap" % [v, wet, r.x, r.y])
 	if Sfx.TYRE_PITCH_TOP > 1.0:
 		out.append("the tyres' roll pitches up to %.2f (a hiss)" % Sfx.TYRE_PITCH_TOP)
+	return out
+
+
+## Snow under the tyres (the winter plan v2, part B): the live mix of `_engine` settled at a speed. A
+## snowy straight has a soft texture on the wet loop in place of half the asphalt's roar, a slide scrubs over it, the slide
+## squeals less than on dry, a hard stop's squeal keeps its floor, a snowy launch revs the engine; none of
+## it on a dry road, in another vehicle, or over the wet loop's cap with rain on top.
+func _snow_feel(sfx: Sfx, car: Object) -> Array[String]:
+	var out: Array[String] = []
+	car.nitro_on = false
+	var hear := func(v: float, snow: float, slip: float, wet := 0.0, brakes := false, spin := 0.0, what := "car") -> Dictionary:
+		car.forward_speed = v
+		car.snow = snow
+		car.slip = slip
+		car.brakes_on = brakes
+		car.spin = spin
+		sfx.mode = what
+		for i in 60:
+			sfx._engine(0.1, wet)
+		return {"roar": sfx._level["tyre_roll"], "wet": sfx._level["tyre_wet"], "squeal": sfx._level["tyre_squeal"], "rev": sfx._rev}
+	var dry: Dictionary = hear.call(14.0, 0.0, 4.2)
+	var roll: Dictionary = hear.call(14.0, 1.0, 0.0)
+	var slide: Dictionary = hear.call(14.0, 1.0, 4.2)
+	if dry.wet > 0.001 or not is_equal_approx(dry.rev, 1.0):
+		out.append("a dry road sounds of snow (%.3f, engine x%.3f)" % [dry.wet, dry.rev])
+	if roll.wet < 0.1 or roll.wet > Sfx.SNOW_ROLL + 1e-4:
+		out.append("a snowy straight's texture is %.3f (0.1-%.2f)" % [roll.wet, Sfx.SNOW_ROLL])
+	if roll.roar >= 0.75 * dry.roar or roll.roar <= 0.0:
+		out.append("the asphalt's roar is %.3f on snow against %.3f dry" % [roll.roar, dry.roar])
+	if slide.wet < roll.wet + 0.15:
+		out.append("a slide on snow scrubs %.3f over a straight's %.3f (want 0.15 more)" % [slide.wet, roll.wet])
+	if slide.squeal >= 0.75 * dry.squeal or slide.squeal <= 0.0:
+		out.append("a slide on snow squeals %.2f against dry's %.2f" % [slide.squeal, dry.squeal])
+	if absf(hear.call(20.0, 1.0, 0.0, 0.0, true).squeal - hear.call(20.0, 0.0, 0.0, 0.0, true).squeal) > 0.001:
+		out.append("the hard brake's squeal lost its floor on snow")
+	if hear.call(30.0, 1.0, 9.0, 1.0).wet > Sfx.TYRE_WET_CAP + 1e-4:
+		out.append("snow and rain push the wet loop over its cap")
+	if absf(hear.call(2.0, 1.0, 0.0, 0.0, false, 1.0).rev - 1.0 - Sfx.SNOW_REV) > 0.001:
+		out.append("wheels spinning on snow rev the engine x%.3f" % sfx._rev)
+	if hear.call(0.0, 1.0, 0.0).wet > 0.001 or not is_equal_approx(sfx._rev, 1.0):
+		out.append("a car standing on snow still sounds of it")
+	for what: String in ["boat", "bike", "foot"]:
+		var other: Dictionary = hear.call(8.0, 1.0, 5.0, 0.0, false, 1.0, what)
+		if other.wet > 0.001 or not is_equal_approx(other.rev, 1.0):
+			out.append("snow sounds in the %s mode (%.3f, engine x%.3f)" % [what, other.wet, other.rev])
 	return out

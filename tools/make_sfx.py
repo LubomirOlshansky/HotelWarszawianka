@@ -78,6 +78,9 @@ levels (if their folder is given) to balance the buses against.
   bark_small / bark_mid / bark_big   loop MW-4 (city_life.gd): a dog's bark at a horn, three
       sizes (a long low dog, a squat flat-faced one, a big fluffy one): a glottal pulse train
       through formants, higher and shorter for the small dog, two yaps or one woof
+  boar_grunt / boar_squeal   the wild boars (dziki.gd, 2026-12-20): the sow's two rough
+      grunts (a low pulse train through nasal formants, noisy, 0.55 s), a piglet's short
+      rising squeal (a bright pulse train sweeping up and back, 0.35 s)
   bike_bell      a bicycle's thumb bell: two strikes of a small bell, 0.6 s
   watch_beep     a running watch's double beep at 2.4 kHz as Kolka passes
   queue_chatter  a trend queue's chatter: six voices, closer and brighter than the murmur (a 6 s
@@ -97,6 +100,7 @@ levels (if their folder is given) to balance the buses against.
       (a dull thud, three clanks of thin steel, a rattle of mesh); boards snapping (a woody
       knock at 240 Hz, a crack, splinters); a hedge pushed through (a soft thump under a long
       leafy rustle, a few twigs snapping)
+  smash_stone    fence v2: low masonry cracking, followed by a filtered grit tail, 0.34 s
   smash_car      the city objects plan, step 8a (soft_things.gd): a parked car shoved, 0.9 s: the
       collisions' hard knock (thump_hard, the same seed) played at 0.8 of its speed, a heavier,
       duller body
@@ -110,6 +114,9 @@ levels (if their folder is given) to balance the buses against.
       (a 10 s loop)
   beer_pour / glass_clink   WYPIJ PIWKO (tapczan_room.gd): the tap's pour as the glass fills (1.8 s);
       two pint glasses touched (0.9 s)
+  blade_slash / blade_whiff / blade_clang / vamp_bite / sun_crank / sun_blast   Do świtu, the vampire
+      game in Smoła (dawn_match.gd): a knife through a vampire, the air and off a chain; a bite; one
+      turn of the iron sun's crank; the daylight coming in on the drop
   pong_bounce / pong_cup / pong_rim   beer pong (pong_match.gd): the ball's tock on the table; into a
       cup of beer (a tick and a plop); spinning on a rim (slowing ticks)
   boat_nitro_loop / boat_spray / quack   the arcade pass (boat_race.gd, 2026-11-26): the boat's nitro
@@ -394,6 +401,21 @@ def tyre_squeal(seconds, seed):
     grit = biquad(noise(n, rnd), "bp", 1500.0, 1.5, True)
     out = mix((1.0, out), (0.25, grit))
     return biquad(out, "lp", 4200.0, 0.7, True)
+
+
+def traffic_brake_short(seed):
+    """A short tyre chirp with a falling pitch and a dry rubber tail."""
+    rnd = random.Random(seed)
+    n = round(0.24 * RATE)
+    grit = biquad(noise(n, rnd), "bp", 1900.0, 1.3)
+    out = zeros(n)
+    phase = 0.0
+    for i in range(n):
+        t = i / n
+        phase += (1500.0 - 720.0 * t) / RATE
+        chirp = math.sin(TAU * phase) + 0.22 * math.sin(TAU * 2.0 * phase)
+        out[i] = (chirp * (1.0 - t) + 0.52 * grit[i]) * (1.0 - t) ** 1.7
+    return fade(out, 0.012, 0.035)
 
 
 def rotor(seconds, seed):
@@ -1112,6 +1134,35 @@ def bark(seed, size):
     return fade(echo(out, [(0.09, 0.18)], 0.15), 0.0, 0.05)
 
 
+def boar(seed, squeal):
+    """A wild boar: the sow's grunt (two low rough snorts) or a piglet's squeal (one bright rise)."""
+    rnd = random.Random(seed)
+    if squeal:
+        parts = [(0.0, 0.33, 700.0, 1250.0, 820.0, (1800.0, 3200.0, 4300.0), 0.12)]
+    else:
+        parts = [(0.0, 0.2, 95.0, 120.0, 80.0, (420.0, 900.0, 1900.0), 0.55),
+                 (0.27, 0.24, 105.0, 125.0, 85.0, (400.0, 860.0, 1800.0), 0.5)]
+    n = int((0.42 if squeal else 0.62) * RATE)
+    out = zeros(n)
+    for at, length, f0, fpeak, f1, formants, rough in parts:
+        m = int(length * rnd.uniform(0.92, 1.08) * RATE)
+        sig = zeros(m)
+        ph = 0.0
+        for i in range(m):
+            t = i / m
+            f = f0 + (fpeak - f0) * min(1.0, t * 2.5) if t < 0.4 else fpeak + (f1 - fpeak) * (t - 0.4) / 0.6
+            f *= 1.0 + 0.04 * math.sin(i / RATE * 2 * math.pi * 23.0)
+            ph += f / RATE
+            glottal = (ph % 1.0) ** 4
+            env = math.sin(math.pi * t) ** 0.6
+            sig[i] = (glottal - 0.2 + rough * rnd.uniform(-1, 1)) * env
+        voiced = mix((1.0, biquad(sig, "bp", formants[0], 2.5)), (0.6, biquad(sig, "bp", formants[1], 3.5)),
+                     (0.25, biquad(sig, "bp", formants[2], 4.5)))
+        place(out, voiced[: n - int(at * RATE)], int(at * RATE), rnd.uniform(0.85, 1.0))
+    out = biquad(out, "lp", 5200.0 if squeal else 2600.0, 0.7)
+    return fade(echo(out, [(0.08, 0.12)], 0.1), 0.0, 0.04)
+
+
 def bike_bell(seed):
     """A thumb bell: two strikes, partials of a small dome (inharmonic), 0.6 s."""
     rnd = random.Random(seed)
@@ -1351,6 +1402,25 @@ def smash_fence_wood(seed):
     return fade(saturate(out, 1.3), 0.0, 0.06)
 
 
+def smash_stone(seed):
+    """A low masonry panel cracks, followed by a short scatter of grit."""
+    rnd = random.Random(seed)
+    n = int(0.34 * RATE)
+    out = zeros(n)
+    _place_cut(out, _thud(int(0.10 * RATE), 150.0, 260.0, 43.0), 0, 0.5)
+    for at, gain in ((0.0, 1.0), (0.021, 0.5), (0.051, 0.28)):
+        crack = noise(int(0.019 * RATE), rnd)
+        for i in range(len(crack)):
+            crack[i] *= (1.0 - i / len(crack)) ** 3
+        _place_cut(out, biquad(crack, "bp", rnd.uniform(1400.0, 2400.0), 0.65), int(at * RATE), gain)
+    grit = biquad(biquad(noise(n, rnd), "hp", 1000.0, 0.7), "lp", 5700.0, 0.7)
+    for i in range(n):
+        t = i / RATE
+        grit[i] *= (1.0 - math.exp(-t * 70.0)) * math.exp(-t * 15.0) * rnd.uniform(0.2, 0.8)
+    _place_cut(out, grit, int(0.025 * RATE), 0.43)
+    return fade(saturate(out, 1.2), 0.0, 0.05)
+
+
 def smash_car():
     """Step 8a: a parked car shoved: thump_hard (its own seed, so the same knock) resampled to
     0.8 of its speed, a third lower and a quarter longer (linear interpolation), 0.875 s."""
@@ -1391,6 +1461,85 @@ def smash_hedge(seed):
             snap[i] *= 1 - i / len(snap)
         _place_cut(out, biquad(snap, "bp", rnd.uniform(2500, 5000), 3.0), at, rnd.uniform(0.2, 0.45))
     return fade(out, 0.002, 0.1)
+
+
+def blade_slash(seed):
+    """Do świtu: a long knife through a vampire, 0.4 s: the swing's rush, a wet chop, then he goes up
+    like paper in a flame (crackling)."""
+    rnd = random.Random(seed)
+    n = int(0.4 * RATE)
+    out = zeros(n)
+    rush = noise(n, rnd)
+    for i in range(n):
+        t = i / RATE
+        rush[i] *= math.exp(-((t - 0.02) / 0.022) ** 2)
+    _place_cut(out, biquad(rush, "bp", 3200.0, 1.2), 0, 1.3)
+    _place_cut(out, _thud(int(0.12 * RATE), 95.0, 210.0, 30.0), int(0.015 * RATE), 0.9)
+    _place_cut(out, bell(int(0.2 * RATE), [(3150.0, 1.0, 0.05), (4720.0, 0.6, 0.035)]), int(0.02 * RATE), 0.22)
+    burn = noise(n, rnd)
+    for i in range(n):
+        t = i / RATE
+        burn[i] *= (0.25 + (1.0 if rnd.random() < 0.02 else 0.0)) * (0.0 if t < 0.05 else math.exp(-(t - 0.05) * 9.0))
+    _place_cut(out, biquad(burn, "hp", 1400.0, 0.7), 0, 0.9)
+    return fade(saturate(out, 1.5), 0.0, 0.06)
+
+
+def blade_whiff(seed):
+    """Do świtu: the knife through the air, 0.22 s."""
+    rnd = random.Random(seed)
+    n = int(0.22 * RATE)
+    w = noise(n, rnd)
+    for i in range(n):
+        w[i] *= math.exp(-((i / RATE - 0.08) / 0.04) ** 2)
+    return fade(biquad(w, "bp", 1500.0, 1.5), 0.002, 0.04)
+
+
+def blade_clang(seed):
+    """Do świtu: the knife off the big one's chains, 0.45 s: a short high ring over a thud."""
+    rnd = random.Random(seed)
+    n = int(0.45 * RATE)
+    out = bell(n, [(1240.0, 1.0, 0.1), (2090.0, 0.8, 0.08), (3480.0, 0.5, 0.05)], 0.5, rnd)
+    _place_cut(out, _thud(int(0.15 * RATE), 80.0, 150.0, 24.0), 0, 0.9)
+    return fade(out, 0.0, 0.08)
+
+
+def vamp_bite(seed):
+    """Do świtu: a hiss that snaps shut, 0.4 s."""
+    rnd = random.Random(seed)
+    n = int(0.4 * RATE)
+    h = noise(n, rnd)
+    for i in range(n):
+        t = i / RATE
+        h[i] *= min(1.0, t / 0.1) if t < 0.14 else math.exp(-(t - 0.14) * 45.0)
+    out = mix((0.8, biquad(h, "bp", 3800.0, 1.4)), (0.4, biquad(h, "bp", 900.0, 2.0)))
+    _place_cut(out, _thud(int(0.22 * RATE), 60.0, 190.0, 16.0), int(0.13 * RATE), 1.3)
+    return fade(saturate(out, 1.6), 0.002, 0.08)
+
+
+def sun_crank(seed):
+    """Do świtu: one turn of the sun's iron crank, 0.18 s: three teeth of a ratchet, the last one heavy."""
+    rnd = random.Random(seed)
+    n = int(0.18 * RATE)
+    out = zeros(n)
+    for at, g in ((0.0, 0.6), (0.035, 0.7), (0.075, 1.0)):
+        _place_cut(out, bell(int(0.07 * RATE), [(620.0, 1.0, 0.02), (1490.0, 0.8, 0.015), (2600.0, 0.4, 0.01)], 0.8, rnd), int(at * RATE), g)
+    return fade(out, 0.0, 0.03)
+
+
+def sun_blast(seed):
+    """Do świtu: the sun coming in on the drop, 1.8 s: a deep boom, a wave of fire rolling away and a
+    bright shimmer on top."""
+    rnd = random.Random(seed)
+    n = int(1.8 * RATE)
+    out = zeros(n)
+    _place_cut(out, _thud(int(0.7 * RATE), 130.0, 95.0, 6.0), 0, 0.7)
+    w = noise(n, rnd)
+    for i in range(n):
+        t = i / RATE
+        w[i] *= math.exp(-t * 2.4) * (0.7 + 0.3 * math.sin(t * 61.0) * math.sin(t * 23.0))
+    out = mix((1.0, out), (1.5, biquad(w, "lp", 1100.0, 0.7)), (0.8, biquad(w, "bp", 3600.0, 0.8)))
+    _place_cut(out, bell(n, [(880.0, 1.0, 0.5), (1320.0, 0.7, 0.45), (1760.0, 0.6, 0.35), (2640.0, 0.3, 0.25)]), 0, 0.16)
+    return fade(saturate(out, 1.5), 0.0, 0.3)
 
 
 def steps_guitar(seed):
@@ -2329,6 +2478,38 @@ def boat_spray(seed):
     return fade(saturate(mix((1.0, out), (0.6, knock)), 1.2), 0.002, 0.06)
 
 
+def boat_gate_tick():
+    """A short wooden tick with a bright edge. The race raises its pitch on a streak."""
+    out = zeros(int(0.09 * RATE))
+    for i in range(len(out)):
+        t = i / RATE
+        out[i] = (math.sin(TAU * 840 * t) + 0.35 * math.sin(TAU * 1900 * t)) * math.exp(-52 * t)
+    return fade(out, 0.002, 0.02)
+
+
+def boat_charge_ready():
+    """Two rising notes as the lightning disc fills another segment."""
+    out = zeros(int(0.26 * RATE))
+    for start, hz in ((0.0, 784), (0.085, 1175)):
+        for i in range(int(0.17 * RATE)):
+            t = i / RATE
+            env = min(t / 0.006, 1.0) * math.exp(-25 * t)
+            out[int(start * RATE) + i] += env * (math.sin(TAU * hz * t) + 0.2 * math.sin(TAU * 2 * hz * t))
+    return fade(out, 0.002, 0.05)
+
+
+def boat_pass_whoosh(seed):
+    """A hull's wake slipping past, with a falling high hiss."""
+    out = zeros(int(0.28 * RATE))
+    white = noise(len(out), random.Random(seed))
+    bright = biquad(white, "bp", 2300.0, 0.8)
+    dark = biquad(white, "bp", 750.0, 0.9)
+    for i in range(len(out)):
+        t = i / len(out)
+        out[i] = (bright[i] * (1 - t) + dark[i] * t) * math.sin(math.pi * t) ** 2
+    return out
+
+
 def quack(seed):
     """The arcade pass (the ducks scattered): a duck's "kwa", 0.25 s: a buzzy square at 260 Hz
     sliding down to 210 Hz through two nasal formants (1.0 and 2.3 kHz), a quick attack."""
@@ -2349,6 +2530,7 @@ def quack(seed):
 
 # Loop MW-5: the city's sounds (city_sounds.gd), made on their own with --only=.
 CITY = {"club_leak": lambda: [club_leak(71)], "metro_chime": lambda: [metro_chime(72)],
+        "traffic_brake_short": lambda: [traffic_brake_short(124)],
         "church_bell": lambda: [church_bell(73)], "busker": lambda: [busker(74)],
         # Loop MW-3: the crowds' (city_sounds.gd add_crowd).
         "crowd_murmur": lambda: [crowd_murmur(75)], "steps_guitar": lambda: [steps_guitar(76)],
@@ -2356,6 +2538,7 @@ CITY = {"club_leak": lambda: [club_leak(71)], "metro_chime": lambda: [metro_chim
         "fountain_water": lambda: [fountain_water(77)],
         # Loop MW-4: everyday life's (city_life.gd, the trend queues through city_sounds.gd).
         "bark_small": lambda: [bark(81, 0)], "bark_mid": lambda: [bark(82, 1)], "bark_big": lambda: [bark(83, 2)],
+        "boar_grunt": lambda: [boar(91, False)], "boar_squeal": lambda: [boar(92, True)],
         "bike_bell": lambda: [bike_bell(84)], "watch_beep": lambda: [watch_beep(85)],
         "queue_chatter": lambda: [queue_chatter(86)], "phone_shutter": lambda: [phone_shutter(87)],
         "cafe_bell": lambda: [cafe_bell(88)],
@@ -2364,6 +2547,7 @@ CITY = {"club_leak": lambda: [club_leak(71)], "metro_chime": lambda: [metro_chim
         # The city objects plan, step 7 (soft_things.gd, main.gd _on_soft_broke): a fence or hedge broken.
         "smash_fence_metal": lambda: [smash_fence_metal(112)], "smash_fence_wood": lambda: [smash_fence_wood(113)],
         "smash_hedge": lambda: [smash_hedge(114)],
+        "smash_stone": lambda: [smash_stone(115)],
         # Step 8a (soft_things.gd, main.gd _on_car_pushed): a parked car pushed.
         "smash_car": lambda: [smash_car()],
         # The night-buses loop (buses.gd): the player's horn.
@@ -2398,9 +2582,39 @@ CITY = {"club_leak": lambda: [club_leak(71)], "metro_chime": lambda: [metro_chim
         "pub_room": lambda: [pub_room(115)], "beer_pour": lambda: [beer_pour(116)],
         "glass_clink": lambda: [glass_clink(117)], "pong_bounce": lambda: [pong_bounce(118)],
         "pong_cup": lambda: [pong_cup(119)], "pong_rim": lambda: [pong_rim(120)],
+        # Do świtu (dawn_match.gd): the blade, the bite, the sun's crank and its light.
+        "blade_slash": lambda: [blade_slash(131)], "blade_whiff": lambda: [blade_whiff(132)],
+        "blade_clang": lambda: [blade_clang(133)], "vamp_bite": lambda: [vamp_bite(134)],
+        "sun_crank": lambda: [sun_crank(135)], "sun_blast": lambda: [sun_blast(136)],
         # The arcade pass (boat_race.gd): the nitro's roar, the hull's spray, the ducks' quack.
         "boat_nitro_loop": lambda: [boat_nitro_loop(121)], "boat_spray": lambda: [boat_spray(122)],
-        "quack": lambda: [quack(123)]}
+        "quack": lambda: [quack(123)],
+        "boat_gate_tick": lambda: [boat_gate_tick()], "boat_charge_ready": lambda: [boat_charge_ready()],
+        "boat_pass_whoosh": lambda: [boat_pass_whoosh(124)]}
+
+
+# The hits you hear many times in a row get extra takes, so no two in a row are the same recording
+# (F, 2026-12-24: the "machine gun effect"). name -> (its maker, the shipped first take's seed);
+# take k is the same maker on the seed + (k - 1) * 1000. sfx.gd `_take` shuffles them.
+TAKES = {"smash_fence_metal": (smash_fence_metal, 112), "smash_fence_wood": (smash_fence_wood, 113),
+         "smash_hedge": (smash_hedge, 114), "smash_stone": (smash_stone, 115), "crash": (crash, 43)}
+MAX_TAKES = 4  # sfx.gd MAX_TAKES
+
+
+def rms(chan):
+    return math.sqrt(sum(v * v for v in chan) / len(chan))
+
+
+def extra_takes(name):
+    """Takes 2 to MAX_TAKES of `name`: as loud (RMS) as the first one, and never over its -3 dBFS peak."""
+    maker, seed = TAKES[name]
+    first = rms(normalise([maker(seed)], -3.0)[0])
+    out = {}
+    for k in range(2, MAX_TAKES + 1):
+        chan = normalise([maker(seed + (k - 1) * 1000)], -3.0)[0]
+        g = min(1.0, first / rms(chan))
+        out["%s_%d" % (name, k)] = [array.array("d", (v * g for v in chan))]
+    return out
 
 
 def main(out_dir, radio_dir=None, only=None):
@@ -2408,7 +2622,7 @@ def main(out_dir, radio_dir=None, only=None):
     made = {}
     if only:
         for name in only:
-            made[name] = CITY[name]()
+            made[name] = [TAKES[name][0](TAKES[name][1])] if name in TAKES else CITY[name]()
         return _write_all(out_dir, made, radio_dir)
     idle, idle_rpm = engine(850.0, 0.1, 2.0, 11)
     mid, mid_rpm = engine(2400.0, 0.55, 1.6, 12)
@@ -2467,6 +2681,10 @@ def _write_all(out_dir, made, radio_dir):
         # players and buses in sfx.gd, not by the files.
         write(path, normalise(chans, -3.0))
         rows.append(check(path, name in LOOPS))
+        for take, sound in (extra_takes(name) if name in TAKES else {}).items():
+            path = os.path.join(out_dir, take + ".wav")
+            write(path, sound)
+            rows.append(check(path, False))
     print()
     print("| file | ch | s | KB | peak dBFS | RMS dBFS | loop seam step / slope (x p99.9) | energy < 2 kHz | 85% roll-off |")
     print("| --- | --- | --- | --- | --- | --- | --- | --- | --- |")

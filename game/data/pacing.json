@@ -53,8 +53,27 @@
 		"first_call": 60,
 		"next_call": 90
 	},
+	"street_moments": {
+		"_note": "The street's beat (road_rules.gd; docs/design/eventful-drives.md). Moving seconds since the last moment the player saw: major_gap between two big ones (police scenes, the ambulance, the wedding), small_gap between two small ones (a van, a bump, a club, a scooter's wipeout), apart between a big and a small one. kind_gap: a kind that was seen rests this long. A placed moment is met lookahead driving seconds later, so what the player meets is that much further apart than the gap. site_gap and site_metres: not again at the same place.",
+		"major_gap": [70, 92],
+		"small_gap": [24, 34],
+		"apart": 12,
+		"kind_gap": 300,
+		"site_gap": 180,
+		"site_metres": 350,
+		"lookahead": [6, 12]
+	},
+	"place_scenes": {
+		"_note": "The scenes that belong to a place (place_scenes.gd). talk_gap: seconds between two lines of a scene the player is near. again: seconds before the same surprise may come again, a game day. The street_moments beat above decides the rest.",
+		"talk_gap": [5, 9],
+		"again": 2880
+	},
 	"crash_scenes": {
-		"_note": "A long driving leg starts a separate hazards van countdown. Placement waits while scenes are hushed.",
+		"_note": "Moving seconds to the first small scene (a van or a bump) and to the first big one, then from one that was seen to the next try of the same size. The beat above can hold a try longer. A long driving leg starts a separate hazards van countdown. Placement waits while scenes are hushed.",
+		"first_small": [15, 30],
+		"small_wait": [22, 33],
+		"first_major": [35, 65],
+		"major_wait": [70, 95],
 		"van_delay": 8
 	},
 	"activity": {
@@ -141,8 +160,9 @@
 		"hold_gap": 30
 	},
 	"first_steps": {
-		"_note": "The first hour's guide (first10.gd, first hour step 3): after Kebabulo’s first refusal Janusz waits later_delay s (25 since first minute v3, F 2026-12-14: was 3, the race card came on the call's heels), then a free card slot. The guide shows its one choice card choice_after s after the first delivery (or the first kebab let go), choice_latest s at the latest; the next First steps intro after next_gap s of free driving and next_gap s after the last one. Friends' calls wait for friends_steps ticked steps (a count, not seconds) or friends_after s of play, then at most one new friend every new_friend_gap s while the guide runs; once open they stay open in later sessions. F 2026-11-22: a player who skips the First steps and just drives must get calls too, so friends_after is 3 minutes (was 12); each friend's own first_call and the calls gap keep it calm.",
-		"later_delay": 25,
+		"_note": "The first hour's guide (first10.gd, first hour step 3): after LATER to Kebabulo's call the card with two things to do close by waits later_delay s, then for Janusz to stop behind the car (F 2026-12-14: 3 s came on the call's heels). Janusz's second try on the next launch waits retry_delay s. The guide shows its one choice card choice_after s after the first delivery (or the first kebab let go), choice_latest s at the latest; the next First steps intro after next_gap s of free driving and next_gap s after the last one. Friends' calls wait for friends_steps ticked steps (a count, not seconds) or friends_after s of play, then at most one new friend every new_friend_gap s while the guide runs; once open they stay open in later sessions. F 2026-11-22: a player who skips the First steps and just drives must get calls too, so friends_after is 3 minutes (was 12); each friend's own first_call and the calls gap keep it calm.",
+		"later_delay": 7,
+		"retry_delay": 25,
 		"choice_after": 20,
 		"choice_latest": 150,
 		"next_gap": 40,
@@ -184,6 +204,24 @@
 		"_note": "Klaudia's personal shopper run at Vipkac (vipkac_shop.gd): between these hours (shop hours); the first call after first_call s, then every call_cool s after a run or a no.",
 		"hours": [10, 20],
 		"first_call": [540, 720],
+		"call_cool": 1800
+	},
+	"wedding": {
+		"_note": "Krzychu's wedding (wedding.gd): between these hours (a yes jumps to noon, so not at night); the first call after first_call s of play, then every call_cool s.",
+		"hours": [9, 19],
+		"first_call": [900, 1320],
+		"call_cool": 1800
+	},
+	"cow_lift": {
+		"_note": "Młody Pyza's flying cow (cow_lift.gd): between these hours (daylight for the beach and the video); the first call after first_call s of play once the helicopter is open, then every call_cool s.",
+		"hours": [8, 18],
+		"first_call": [420, 660],
+		"call_cool": 1800
+	},
+	"striker_lift": {
+		"_note": "Halina's late striker (striker_lift.gd): between these hours (THE WJU's sofas from noon, no match after ten); the first call after first_call s of play once the helicopter is open, then every call_cool s.",
+		"hours": [12, 22],
+		"first_call": [360, 540],
 		"call_cool": 1800
 	},
 	"vipkac_drop": {
@@ -237,6 +275,8 @@
 			"radio_host:100": {"reason": "Full map street name in the incident report.", "en": [79, 10, 3], "pl": [79, 10, 3]},
 			"radio_host:101": {"reason": "Full map street name in the incident report.", "en": [78, 10, 3], "pl": [79, 10, 3]},
 			"radio_host:102": {"reason": "Full map street name in the incident report.", "en": [76, 10, 3], "pl": [76, 10, 3]},
+			"radio_host:122": {"reason": "Full map street name in the incident report.", "en": [57, 7, 2], "pl": [57, 7, 2]},
+			"radio_host:123": {"reason": "Full map street name in the incident report.", "en": [60, 8, 2], "pl": [60, 8, 2]},
 			"radio_city:1": {"reason": "Full café location on Plac Trzech Krzyży.", "en": [53, 9, 2], "pl": [52, 8, 2]},
 			"radio_city:2": {"reason": "Full café location on Plac Trzech Krzyży.", "en": [53, 9, 2], "pl": [52, 9, 2]},
 			"radio_city:3": {"reason": "Full KILOMETRY I KRUASANY club name.", "en": [52, 8, 2], "pl": [52, 7, 2]},

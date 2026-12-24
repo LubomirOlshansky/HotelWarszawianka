@@ -31,6 +31,14 @@ const Lang := preload("res://scripts/lang.gd")
 const Shots := preload("res://scripts/camera_shots.gd")
 
 
+## The launch flags `TimeOfDay.start` reads.
+class LaunchFlags extends RefCounted:
+	var start_time := 0
+	var live_clock := ""
+	var game_clock := false
+	var live_date := 0
+
+
 ## A clock with the methods the jump uses.
 class FakeTod extends Node:
 	var mode := 0
@@ -237,6 +245,7 @@ func _solar_motion() -> void:
 	var fixed := sun.rotation_degrees
 	t._frame(0.5)
 	_expect(sun.rotation_degrees == fixed, "a fixed Day look moved")
+	_launch_lights(t)
 	t.start_clock(20260619, TimeOfDay.DAY, 11.0)
 	var start := sun.rotation_degrees
 	var azimuth := t.sun_azimuth
@@ -306,6 +315,35 @@ func _solar_motion() -> void:
 	sun.free()
 
 
+## A launch at night (2026-12-21): the warm-up puts the light on before the nodes that show it exist, so
+## the build's end must say it again, or the lamps, signs and beams stay off.
+func _launch_lights(t: TimeOfDay) -> void:
+	var launch := LaunchFlags.new()
+	var said: Array[bool] = []
+	var note := func(on: bool) -> void: said.append(on)
+	launch.start_time = TimeOfDay.NIGHT
+	t.warm(Main.Tiers.LOW, launch)  # main.gd, under the title: nobody listens yet
+	t.lights_switched.connect(note)
+	t.apply_level(Main.Tiers.HIGH)
+	t.refresh()
+	said.clear()
+	t.start(launch)  # the build's end
+	_expect(said == [true], "a night launch did not switch the lights on at the build's end (%s)" % [said])
+	t.lights_switched.disconnect(note)
+	# The game clock starts in the warm-up too, and again at the build's end: a long load eats no game time.
+	launch.game_clock = true
+	launch.live_date = 20260619
+	t.warm(Main.Tiers.LOW, launch)
+	var at := t.now_utc()
+	t._game_utc += 1800.0
+	t.start(launch)
+	_expect(absf(t.now_utc() - at) < 1.0, "the build's end kept %.0f s of game time from the load" % (t.now_utc() - at))
+	launch.game_clock = false
+	t.game_clock = false
+	launch.start_time = TimeOfDay.DAY
+	t.start(launch)
+
+
 ## A skipped flight: the clock's look is in before the camera reaches the car (F, build 21).
 func _opening_skip() -> void:
 	var t := TimeOfDay.new()
@@ -370,6 +408,12 @@ func _run() -> void:
 	tod.fixed_start = -1.0
 	tod.hour = 14.0
 	_expect(not a._night_line().is_empty(), "a night run offered at 14:00 doesn't say when it starts")
+	_expect("Tonight" in str(a._night_line()[1]), "a night run offered at 14:00 isn't tonight's")
+	a.run_hours = Vector2(12, 15)
+	tod.hour = 17.0
+	_expect("12:00" in str(a._night_line()[1]) and not "Tonight" in str(a._night_line()[1]), "a run at noon is offered for tonight")
+	a.run_hours = Vector2(21, 4)
+	tod.hour = 14.0
 	a.start()
 	_expect(GameTime.in_hours(float(tod.local_clock()["hour"]), a.run_hours), "a night run taken at 14:00 didn't jump the clock")
 	_expect(a._night_line().is_empty(), "a night run at night still says when it starts")

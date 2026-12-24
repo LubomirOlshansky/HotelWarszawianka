@@ -23,8 +23,12 @@ var spent_usec := 0
 signal changed(state: int)
 ## The season flipped (0 Lato, 1 Zima): places.gd hides the summer sets in Zima.
 signal season_changed(season: int)
+## The Christmas set came or went (`xmas`): map_builder.gd `show_xmas` shows or hides it.
+signal xmas_changed(on: bool)
 
 const Tiers := preload("res://scripts/tiers.gd")
+const Dialogue := preload("res://scripts/dialogue.gd")
+const TimeOfDay := preload("res://scripts/time_of_day.gd")
 
 enum { CLEAR, RAIN }
 const NAMES := ["Clear", "Rain"]
@@ -103,6 +107,8 @@ var _streak_phase := 0.0
 var _away_at := -1
 ## Reel takes hold both values even if the player changes the weather.
 var _wet_held := false
+## The filming rain (film_rain.gd, --film-rain) draws the drops itself: no streaks on the picture.
+var film := false
 ## The season (Settings → GRA „Pora roku", F 2026-12-14, for testing; the seasons plan,
 ## docs/design/seasons-switch-plan.md, makes it follow the date later): Lato is today's city; Zima
 ## puts snow on roofs, pavements, parks and trees (shader global `snow_cover`), bares the trees
@@ -119,6 +125,17 @@ const WINTER_FALL := 0.0
 ## tree_season in winter: autumn colour, all fallen, no blossom, snow caught on the twigs (w).
 const WINTER_TREES := Vector4(1.0, 1.0, 0.0, 0.6)
 var season := SEASON_SUMMER
+## The city's Christmas (the trees, the rink and the stalls, the light figures, the garlands on
+## Krakowskie): the only place that says when it stands. Always in Zima; in Lato only on the days the
+## real city keeps it, so a player on the default season has it at Christmas, and never in a run with
+## --season=summer (the summer reels). Month * 100 + day, both days included.
+const XMAS_FROM := 1201
+const XMAS_UNTIL := 214
+var xmas := true
+## --season=summer: Lato without the calendar's Christmas.
+var _summer_only := false
+## --date= (yyyymmdd), or 0: the day the Christmas calendar goes by.
+var _date := 0
 ## --winter-cover= (dev flag, <0 = off): the cover Zima uses instead of WINTER_COVER.
 var cover_override := -1.0
 ## 0..1 written to the shader global of the same name (and 0 in summer).
@@ -158,6 +175,8 @@ func setup(flags: RefCounted, settings: RefCounted, busy: Callable) -> void:
 	# the look dev_flags gave the trees (--season=summer: summer green), never read back from the
 	# renderer (reading a shader global back is editor-only: an error and null in a game)
 	_trees = Vector4.ZERO if str(flags.get("season")) == "summer" else AUTUMN_TREES
+	_summer_only = str(flags.get("season")) == "summer"
+	_date = int(flags.get("live_date")) if flags.get("live_date") != null else 0
 	var s: int = clampi(int(settings.get("season")), 0, 1) if settings != null and settings.get("season") != null else SEASON_SUMMER
 	if str(flags.get("season")) == "winter":
 		s = SEASON_WINTER
@@ -208,9 +227,21 @@ func set_mode(m: int) -> void:
 
 ## The settings row (main.gd `_on_setting`): 0 Lato, 1 Zima; kept in the settings.
 func set_season(v: int) -> void:
+	_ice_due = clampi(v, 0, 1) == SEASON_WINTER and season != SEASON_WINTER
 	_set_season(clampi(v, 0, 1))
 	if _settings != null:
 		_settings.set("season", season)
+
+
+## The player switched to Zima (the full map's snowflake, Settings), which takes about a third of the grip
+## (car.gd): the first slide needs a word. Said once the map or the panel is closed (main.gd).
+var _ice_due := false
+
+func ice_note(hud: Object, flying: bool) -> void:
+	if _ice_due and not flying:
+		var w: Array = Dialogue.words("settings", "ice_note")
+		hud.toast(str(w[0]), str(w[1]))
+	_ice_due = false
 
 
 func _set_season(v: int) -> void:
@@ -224,6 +255,23 @@ func _set_season(v: int) -> void:
 		wet = 0.0  # a summer shower's puddles are gone the moment it is winter
 	_apply(true)
 	season_changed.emit(season)
+	xmas = xmas_on(season, _summer_only, _date if _date > 0 else _today())
+	xmas_changed.emit(xmas)
+
+
+## Whether the city's Christmas stands in `s` on the day `ymd` (yyyymmdd). Static and pure.
+static func xmas_on(s: int, summer_only: bool, ymd: int) -> bool:
+	if s == SEASON_WINTER:
+		return true
+	var md := ymd % 10000
+	return not summer_only and (md >= XMAS_FROM or md <= XMAS_UNTIL)
+
+
+## Today in Warsaw, yyyymmdd: the device's day, not the game clock's (it runs days ahead in a long play).
+static func _today() -> int:
+	var t := Time.get_unix_time_from_system()
+	var d := Time.get_datetime_dict_from_unix_time(int(t) + TimeOfDay.warsaw_offset(t))
+	return int(d["year"]) * 10000 + int(d["month"]) * 100 + int(d["day"])
 
 
 func _set_mode(m: int, instant: bool) -> void:
@@ -419,7 +467,7 @@ func _apply(force := false) -> void:
 		# In winter a shower falls as snow: no streaks, the flakes thicken with it.
 		var winter := season == SEASON_WINTER
 		post.set_shader_parameter("rain", 0.0 if winter else pow(amount, 0.6))
-		post.set_shader_parameter("rain_density", density)
+		post.set_shader_parameter("rain_density", 0.0 if film else density)
 		post.set_shader_parameter("snowfall", maxf(WINTER_FALL, amount) * density if winter else 0.0)
 	if rain_changed and tod != null:
 		tod.set_weather(amount)

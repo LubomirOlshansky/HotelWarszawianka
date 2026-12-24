@@ -101,17 +101,17 @@ class Duel:
 
 ## A run of the final: Hrabia's bot with `him_seed` (and his over-hold when `wobble`), the leader placed.
 ## `you` is the player's state, placed here too.
-static func make(run_no: int, him_seed: int, wobble: bool, line: RefCounted, p: Dictionary, you: DriftModel.State) -> Duel:
+static func make(run_no: int, him_seed: int, wobble: bool, line: RefCounted, p: Dictionary, you: DriftModel.State, losses := 0) -> Duel:
 	var d := Duel.new()
 	d.run = run_no
-	d.bot = DriftBot.hrabia(him_seed, wobble)
+	d.bot = DriftBot.hrabia(him_seed, wobble, losses)
 	if run_no == 1:
 		d.him.s = LEAD_AT
 		you.s = 0.0
 	else:
 		d.him.s = 0.0
 		you.s = LEAD_AT
-		d.pace = solo_pace(him_seed, wobble, line, p)
+		d.pace = solo_pace(him_seed, wobble, line, p, losses)
 	return d
 
 
@@ -152,10 +152,10 @@ static func contact(a: DriftModel.State, b: DriftModel.State, line: RefCounted) 
 
 
 ## Hrabia's solo pace by metre (m/s, the best speed he passes each metre at), the same seed alone.
-static func solo_pace(him_seed: int, wobble: bool, line: RefCounted, p: Dictionary) -> PackedFloat32Array:
+static func solo_pace(him_seed: int, wobble: bool, line: RefCounted, p: Dictionary, losses := 0) -> PackedFloat32Array:
 	var out := PackedFloat32Array()
 	out.resize(int(ceil(line.length)) + 2)
-	var bot: RefCounted = DriftBot.hrabia(him_seed, wobble)
+	var bot: RefCounted = DriftBot.hrabia(him_seed, wobble, losses)
 	var st := DriftModel.State.new()
 	var sc := DriftScore.Score.new()
 	var inp := DriftInput.new()
@@ -310,12 +310,12 @@ static func chase_hold(d: Duel, you: DriftModel.State, inp: DriftInput, t: float
 ## drift_bot.gd, seeded by the caller) against Hrabia with `him_seed`. Ends when the player crosses the
 ## finish (or RUN_LIMIT); both piles bank then. Returns the two totals, the contacts, the gifts, BLISKO's
 ## seconds, the mean gap and the run's time.
-static func run(run_no: int, you_bot: RefCounted, him_seed: int, wobble: bool, line: RefCounted, p: Dictionary, hold := false) -> Dictionary:
+static func run(run_no: int, you_bot: RefCounted, him_seed: int, wobble: bool, line: RefCounted, p: Dictionary, hold := false, losses := 0) -> Dictionary:
 	var you := DriftModel.State.new()
 	var sc := DriftScore.Score.new()
 	var inp := DriftInput.new()
 	var fr := DriftModel.Frame.new()
-	var d := make(run_no, him_seed, wobble, line, p, you)
+	var d := make(run_no, him_seed, wobble, line, p, you, losses)
 	var dt := 1.0 / HZ
 	var t := 0.0
 	var gap_sum := 0.0

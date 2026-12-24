@@ -92,9 +92,37 @@ def point_fixes(data):
     with open(OVERRIDES, encoding="utf-8") as f:
         areas = json.load(f).get("point_fixes", {})
     shape = Shape(data["bounds"], data.get("outside", []))
-    return {name: {key: [row for row in rows if shape.contains(*row[:2])] if isinstance(rows, list) else rows
+    positions = ("lamps", "parked", "remove_lamps", "remove_parked")
+    return {name: {key: [row for row in rows if shape.contains(*row[:2])] if key in positions else rows
                    for key, rows in area.items()}
             for name, area in areas.items()}
+
+
+def _authored_paths_and_colours(out, areas, dry):
+    """`remove_paths` (a footway by the game coordinates of its first point: a path OSM draws through
+    a private yard, Karowa convent garden 2026-12-22) and `building_colours` ([x, z, wall, roof] by the
+    first corner of the outline) from road_objects.json point_fixes. Returns the notes of what changed."""
+    notes = []
+    areas = list(areas)
+    gone = {tuple(at) for area in areas for at in area.get("remove_paths", [])}
+    if gone:
+        keep = [w for w in out.get("paths", []) if tuple(w["p"][:2]) not in gone]
+        if len(keep) != len(out.get("paths", [])):
+            notes.append(f"paths {len(out['paths'])} → {len(keep)}")
+            if not dry:
+                out["paths"] = keep
+    paint = {(row[0], row[1]): row[2:4] for area in areas for row in area.get("building_colours", [])}
+    if paint:
+        n = 0
+        for b in out.get("buildings", []):
+            want = paint.get((b["p"][0], b["p"][1]))
+            if want and (b.get("c"), b.get("rc")) != (want[0], want[1]):
+                n += 1
+                if not dry:
+                    b["c"], b["rc"] = want[0], want[1]
+        if n:
+            notes.append(f"{n} building colours")
+    return notes
 
 
 def apply_point_fixes(out, dry=False):
@@ -105,6 +133,7 @@ def apply_point_fixes(out, dry=False):
     fixtures = [value for row in lamps for value in row]
     authored_parking = [value for row in parked for value in row[:2]]
     notes = []
+    notes += _authored_paths_and_colours(out, areas, dry)
     for key, stride, additions in (("lamps", 2, lamps), ("parked", 4, parked)):
         retire = {tuple(at) for area in areas for at in area.get("remove_" + key, [])}
         want = {tuple(row[:2]): row[:stride] for row in additions}
@@ -129,7 +158,27 @@ def apply_point_fixes(out, dry=False):
             notes.append(note)
             if not dry:
                 out[key] = rows
+    notes += area_fixes(out, areas, dry)
     return ", ".join(notes)
+
+
+def area_fixes(out, areas, dry):
+    """Ground areas a street photo corrects: `remove_areas` rows [kind, x, z] drop the area of that
+    kind with a vertex there, `areas` rows {"k", "p"} are drawn once."""
+    old = out.get("areas", [])
+    gone = [row for area in areas for row in area.get("remove_areas", [])]
+    add = [row for area in areas for row in area.get("areas", [])]
+
+    def retired(a):
+        return any(a["k"] == kind and (x, z) in zip(a["p"][0::2], a["p"][1::2]) for kind, x, z in gone)
+
+    keep = [a for a in old if not retired(a)]
+    keep += [row for row in add if row not in keep]
+    if keep == old:
+        return []
+    if not dry:
+        out["areas"] = keep
+    return [f"areas {len(old)} → {len(keep)}"]
 
 
 def barrier_id(kind, flat):
@@ -541,6 +590,8 @@ def main(argv):
         print(f"object_fixes: {moved} surfaces moved (SURFACE_MOVES)")
     if not dry and d.get("object_fixes"):
         signal_bindings.apply(d)
+        import bake_furniture
+        bake_furniture.apply(d, os.path.dirname(path))
         with open(path, "w", encoding="utf-8") as f:
             json.dump(d, f, ensure_ascii=False, separators=(",", ":"))
     return 0

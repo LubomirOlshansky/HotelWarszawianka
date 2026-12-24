@@ -19,6 +19,10 @@ extends SceneTree
 ##   back with tools/promo_shot.py to the same camera, clock and frame, also resized and as a JPEG
 ##   of 70 quality when Pillow is there, and a screenshot without it (or with the panel over it)
 ##   says so and exits 1;
+## - real touches (Input, with their mouse copies) on the panel over the real HUD, on an iPhone's
+##   screen: each of -15, +15, VERTICAL, PROMO, COPY, the readout and CLEAN fires once and nothing
+##   under it does (the minimap's map, the wheel, a pedal), also with a thumb already on GAS; off
+##   the panel the minimap still opens the map;
 ## - --promo=free,grid,9:16 sets those switches;
 ## - the video rigs (`make_video_rigs`, main.gd's one call): no flags build nothing and return null;
 ##   --promo-heli alone returns the PromoHeli placed at its start and height, as make_heli did, and
@@ -36,6 +40,7 @@ const FollowCamera := preload("res://scripts/follow_camera.gd")
 const Fakes := preload("res://tools/fakes.gd")
 const PromoStamp := preload("res://scripts/promo_stamp.gd")
 const CityLife := preload("res://scripts/city_life.gd")
+const Hud := preload("res://scripts/hud.gd")
 
 var _fails: Array[String] = []
 
@@ -75,7 +80,9 @@ func _run() -> void:
 	_clock()
 	_promo()
 	_video_rigs()
+	_still_reels()
 	_riders_back()
+	await _touches_reach_the_panel()
 	if _fails.is_empty():
 		print("check_promo: OK")
 		quit(0)
@@ -121,6 +128,87 @@ func _video_rigs() -> void:
 	world.free()
 	map.free()
 	m.free()
+
+
+## Flat ground with one fence along z = 0.
+class FencedCity extends Fakes.FlatMap:
+	var data := {"lines": [{"p": [-20.0, 0.0, 20.0, 0.0]}], "walls": [], "buildings": []}
+
+
+## Every still-shot reel (data/still_reels/*.json): the loop closes (one with a hard cut has none), every figure has a place, and no store
+## build carries it. What touches or pops up needs the real map (heights, a way over a bridge
+## and one under it): a take prints it; here a made-up car and dog show that the look-outs work.
+func _still_reels() -> void:
+	var dir := "res://data/still_reels/"
+	var files := DirAccess.get_files_at(dir)
+	_expect(not files.is_empty(), "no still reels found in %s" % dir)
+	_still_mesh_names()
+	for file in files:
+		var rig: Node3D = (load("res://scripts/still_reel.gd") as GDScript).new()
+		root.add_child(rig)
+		rig.call("setup", JSON.parse_string(FileAccess.get_file_as_string(dir + file)), null)
+		_expect((rig.call("jumps") as PackedStringArray).is_empty(), "%s: %s" % [file, "; ".join(rig.call("jumps"))])
+		_expect((rig.get("view") as PackedFloat32Array).size() == 6, "%s: no view, so nothing looks for things that appear in plain sight" % file)
+		for t: float in [0.0, 5.0, 11.0]:
+			for f: Array in rig.call("figures", t):
+				_expect((f[3] as Transform3D).is_finite(), "%s: %s has no place at %.0f s" % [file, f[0], t])
+		rig.free()
+	# A car that drives in, parks and drives off as a second way: seen whole, and caught when it leaves a gap.
+	for stay: float in [6.0, 5.0]:
+		var rig: Node3D = (load("res://scripts/still_reel.gd") as GDScript).new()
+		root.add_child(rig)
+		rig.call("setup", {"frames": 300, "fps": 30, "view": [0, 0, 0, 0, -30, 100], "cast": [],
+				"roads": {"in": {"pts": [-60, 0, 0, 0, 0, 0]}, "out": {"pts": [0, 0, 0, 60, 0, 0]}},
+				"movers": [{"id": "in", "mesh": "car", "road": "in", "start": 0, "speed": [[0, 15]], "stay": stay},
+						{"id": "out", "mesh": "car", "road": "out", "start": 6, "speed": [[0, 15]]}]}, null)
+		var pops: PackedStringArray = rig.call("pops")
+		_expect(pops.is_empty() == (stay == 6.0), "a parked car that stays until %.0f s and drives off at 6 s: %s" % [stay, pops])
+		rig.free()
+	# A sledge tied to somebody the cast has lost glides by itself: said, and only then.
+	for puller: String in ["boar", "nobody"]:
+		var rig: Node3D = (load("res://scripts/still_reel.gd") as GDScript).new()
+		root.add_child(rig)
+		rig.call("setup", {"frames": 300, "fps": 30, "take": [0, 3], "view": [0, 0, 0, 0, -30, 100], "cast": [],
+				"roads": {"way": {"pts": [-60, 0, 0, 60, 0, 0]}},
+				"movers": [{"id": "boar", "mesh": "boar", "road": "way", "at": 50, "start": 0, "speed": [[0, 4]]},
+						{"id": "sledge", "mesh": "tow_sledge", "road": "way", "at": 40, "start": 0, "speed": [[0, 4]], "on": puller}]}, null)
+		var alone: PackedStringArray = rig.call("faults")
+		_expect(alone.is_empty() == (puller == "boar"), "a sledge tied to %s: %s" % [puller, alone])
+		rig.free()
+	# A dog that runs through a fence is caught, one that stays on its side is not.
+	for z: float in [0.0, 8.0]:
+		var rig: Node3D = (load("res://scripts/still_reel.gd") as GDScript).new()
+		var city := FencedCity.new()
+		root.add_child(rig)
+		rig.call("setup", {"frames": 300, "fps": 30, "view": [0, 0, 0, 0, -30, 100], "cast": [],
+				"roads": {"run": {"pts": [0, z - 5.0, 0, 0, z + 5.0, 0]}},
+				"movers": [{"id": "dog", "mesh": "dog", "road": "run", "start": 0, "speed": [[0, 4]]}]}, city)
+		var through: PackedStringArray = rig.call("crossings")
+		_expect(through.is_empty() == (z == 8.0), "a dog's run round z %.0f past a fence at z 0: %s" % [z, through])
+		rig.free()
+		city.free()
+	var presets := FileAccess.get_file_as_string("res://export_presets.cfg")
+	for line in presets.split("\n"):
+		if line.begins_with("exclude_filter="):
+			_expect("scripts/still_reel.gd" in line and "data/still_reels/*" in line, "an export preset carries the still reels")
+
+
+## Each prop's name belongs to one file of the rig: `_mesh` asks the place files (their IDS) before its own list, so a
+## name used twice draws the other place's prop without a word (2026-12-24: POLIN's exercise mats came out as Plac Zamkowy's crash mats).
+func _still_mesh_names() -> void:
+	var owner := {}
+	for file in DirAccess.get_files_at("res://scripts/"):
+		if file.begins_with("still_reel_") and file.ends_with(".gd"):
+			for id: String in (load("res://scripts/" + file) as GDScript).get_script_constant_map().get("IDS", []):
+				_expect(not owner.has(id), "the reel prop \"%s\" is in %s and in %s" % [id, owner.get(id, ""), file])
+				owner[id] = file
+	var code := FileAccess.get_file_as_string("res://scripts/still_reel.gd").get_slice("static func _mesh(", 1).get_slice("\nstatic func ", 0)
+	var names := RegEx.create_from_string("(?m)^\\t\\t\"(\\w+)\":").search_all(code)
+	_expect(names.size() > 20, "the reel's own props are not found in still_reel.gd _mesh (%d)" % names.size())
+	for m in names:
+		var id := m.get_string(1)
+		_expect(not owner.has(id), "the reel prop \"%s\" is in %s and in still_reel.gd" % [id, owner.get(id, "")])
+		owner[id] = "still_reel.gd"
 
 
 ## The guide's frame, COPY's --size and the stamp a screenshot carries, read back by promo_shot.py.
@@ -392,3 +480,175 @@ func _riders_back() -> void:
 	rig.free()
 	if CityLife.no_riders:
 		_fails.append("CityLife.no_riders stays on after the Powiśle rig leaves the tree")
+
+
+func _finger(index: int, at: Vector2, down: bool) -> void:
+	var e := InputEventScreenTouch.new()
+	e.index = index
+	e.position = at
+	e.pressed = down
+	Input.parse_input_event(e)
+	Input.flush_buffered_events()
+	await process_frame
+
+
+## F 2026-12-22: the panel lies over the minimap, and the HUD reads its touches before the GUI does.
+## One finger drawn 60 px across the screen; how far the camera's focus went.
+func _drag(p: PromoMode, index: int, from: Vector2) -> float:
+	var before := p.focus
+	await _finger(index, from, true)
+	for k in 3:
+		var d := InputEventScreenDrag.new()
+		d.index = index
+		d.relative = Vector2(20.0, 0.0)
+		d.position = from + d.relative * (k + 1)
+		Input.parse_input_event(d)
+		Input.flush_buffered_events()
+		await process_frame
+	var went := p.focus.distance_to(before)
+	await _finger(index, from + Vector2(60.0, 0.0), false)
+	p._glide = Vector2.ZERO
+	return went
+
+
+## FREE: one finger flies the camera from anywhere off the panel, upright and lying, and nothing in
+## the car or the map hears it; a finger whose release was lost must not turn it into a pinch (F
+## 2026-12-22: on the phone the view zoomed and turned but the camera never left the car).
+func _free_flies(p: PromoMode, hud: CanvasLayer) -> void:
+	var maps := [0]
+	var count := func() -> void: maps[0] += 1
+	hud.map_pressed.connect(count)
+	for size: Vector2i in [Vector2i(2868, 1320), Vector2i(1320, 2868)]:
+		root.size = size
+		p.portrait = size.y > size.x
+		p._panel_open = p.portrait
+		p._set_cam(PromoMode.Cam.FREE)
+		_expect(not p._panel.visible, "%s: the open panel covers the ground FREE flies over" % size)
+		for i in 3:
+			await process_frame
+		var screen := Vector2(size)
+		for at: Vector2 in [screen * 0.5, screen * Vector2(0.2, 0.85), hud._gas_centre(), hud._strip_hint_centre(),
+				Vector2(hud._minimap.get_global_rect().get_center().x, hud._minimap.get_global_rect().end.y - 6.0)]:
+			if p.control_at(at) != null:
+				continue
+			var went: float = await _drag(p, 0, at)
+			_expect(went > 0.5, "%s: a finger at %s does not fly the camera" % [size, at])
+			_expect(not hud.gas and hud._stick_index == -1 and maps[0] == 0, "%s: FREE's finger at %s also drove or opened the map" % [size, at])
+		# Lost releases: in a pause, when iOS takes the screen, and with no word at all.
+		for how: String in ["pause", "focus", "silent"]:
+			await _finger(0, screen * 0.5, true)
+			await _finger(1, screen * 0.6, true)
+			match how:
+				"pause":
+					paused = true
+					await _finger(1, screen * 0.6, false)
+					await _finger(0, screen * 0.5, false)
+					paused = false
+				"focus":
+					p.notification(Node.NOTIFICATION_APPLICATION_FOCUS_OUT)
+				"silent":
+					await _finger(0, screen * 0.5, false)
+					p._touch_ms[1] = Time.get_ticks_msec() - PromoMode.FINGER_STALE - 1
+			var view := p.size
+			var went: float = await _drag(p, 0, screen * 0.5)
+			_expect(went > 0.5 and is_equal_approx(p.size, view), "%s: after a release lost to %s one finger no longer flies" % [size, how])
+			p._drop_fingers()
+		# Two fingers still pinch, the first one resting for a while.
+		var wide := p.size
+		await _finger(0, screen * 0.5, true)
+		p._touch_ms[0] = Time.get_ticks_msec() - PromoMode.FINGER_STALE - 1
+		await _finger(1, screen * 0.7, true)
+		for k in 4:
+			var d := InputEventScreenDrag.new()
+			d.index = k % 2
+			d.relative = Vector2(0.0, 30.0 if d.index == 1 else -30.0)
+			d.position = screen * (0.7 if d.index == 1 else 0.5) + d.relative * (1 + k / 2)
+			Input.parse_input_event(d)
+			Input.flush_buffered_events()
+			await process_frame
+		_expect(p.size < wide, "%s: two fingers no longer pinch" % size)
+		await _finger(0, screen * 0.5, false)
+		await _finger(1, screen * 0.7, false)
+		_expect(p._touches.is_empty() and p._touch_lost.is_empty(), "%s: a lifted finger is still held" % size)
+	hud.map_pressed.disconnect(count)
+	p._set_cam(PromoMode.Cam.CAR)
+	root.size = Vector2i(2868, 1320)
+	p.set_portrait(false)
+	for i in 3:
+		await process_frame
+
+
+func _touches_reach_the_panel() -> void:
+	var was := root.size
+	root.size = Vector2i(2868, 1320)
+	var hud: CanvasLayer = Hud.new()
+	root.add_child(hud)
+	hud.setup_minimap({"areas": [], "roads": [{"p": [-200.0, 0.0, 200.0, 0.0], "k": "primary", "w": 12.0}],
+			"bounds": [-900.0, -600.0, 900.0, 600.0], "landmarks": []})
+	hud.set_scheme(1)
+	var g := _game()
+	g.hud = hud
+	var p := PromoMode.new()
+	p.game = g
+	p.log_on = false
+	g.add_child(p)
+	p.set_on(true)
+	var maps := [0]
+	hud.map_pressed.connect(func() -> void:
+		maps[0] += 1
+		paused = true)  # as main.gd does under the full map
+	var city := [0]
+	hud.tapped.connect(func(_at: Vector2) -> void: city[0] += 1)
+	for i in 3:
+		await process_frame
+	var mini: Rect2 = hud._minimap.get_global_rect()
+	_expect(mini.intersects((p._buttons["minus15"] as Button).get_global_rect()), "the panel is off the minimap: this test no longer covers a tap over it")
+	for thumb in [false, true]:
+		var finger := 1 if thumb else 0
+		if thumb:
+			await _finger(0, hud._gas_centre(), true)
+			_expect(hud.gas, "the thumb is not on GAS")
+		p.set_portrait(false)
+		p._panel_open = false
+		p._refresh()
+		for key: String in ["minus15", "plus15", "rotate", "panel", "copy", "readout", "clean"]:
+			var what := "%s%s" % [key, " with a thumb on GAS" if thumb else ""]
+			var fired := [0]
+			var count := func() -> void: fired[0] += 1
+			var c: Control = p._readout_box if key == "readout" else p._buttons[key]
+			if key != "readout":
+				(c as Button).pressed.connect(count)
+			_expect(c.is_visible_in_tree(), "%s is not on screen" % what)
+			var at := c.get_global_rect().get_center()
+			if key == "readout":
+				at = Vector2(mini.get_center().x, c.get_global_rect().end.y - 6.0)
+				_expect(mini.has_point(at), "the readout is off the minimap")
+				_expect(p.control_at(at) == c, "the readout does not take its own touch")
+			maps[0] = 0
+			city[0] = 0
+			await _finger(finger, at, true)
+			_expect(hud._stick_index == -1 and not hud.brake and hud.gas == thumb, "%s also steered or pressed a pedal" % what)
+			await _finger(finger, at, false)
+			if key != "readout":
+				_expect(fired[0] == 1, "a tap on %s fired it %d times" % [what, fired[0]])
+				(c as Button).pressed.disconnect(count)
+			_expect(maps[0] == 0 and city[0] == 0, "a tap on %s also tapped the minimap or the city under it" % what)
+			paused = false
+		_expect(p.portrait and p._panel_open and p.clean, "the taps did not turn the screen, open the panel and clean it")
+		p.clean = false
+		p._refresh()
+		if thumb:
+			await _finger(0, hud._gas_centre(), false)
+	await _free_flies(p, hud)
+	# Off the panel the game keeps its touches.
+	maps[0] = 0
+	var bare := Vector2(mini.get_center().x, mini.end.y - 6.0)
+	_expect(p.control_at(bare) == null, "the panel takes the bare minimap's touch")
+	await _finger(0, bare, true)
+	await _finger(0, bare, false)
+	_expect(maps[0] == 1, "a tap on the bare minimap no longer opens the map")
+	paused = false
+	p.set_on(false)
+	g.free()
+	hud.free()
+	root.size = was

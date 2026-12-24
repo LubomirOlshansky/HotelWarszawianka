@@ -42,7 +42,8 @@ the road by more than the road's depth bias (POKE, POKE_MINOR) is torn. Points w
 one place, scored by the sum of their pokes over the bias. `--propose=N|service` drafts entries
 for the top N street (or the service-road) places that no entry covers yet. `--check` fails
 unless every entry is applied and the scan finds no more places than the recorded counts (a
-ratchet: the counts only go down, CHECK_STREETS and CHECK_SERVICE).
+ratchet: the counts only go down, CHECK_STREETS and CHECK_SERVICE), or if laying one more entry would
+move one that is already laid (`moved_by_new_entry`).
 
 Cost: each lowered 10 m cell is drawn in 100 sub-cells (about 200 more triangles). An entry is
 kept only where its fix is worth that (the first set: 695 -> 1256 such cells, 26 entries).
@@ -131,6 +132,9 @@ SPOTS = [
     {"id": "living_street_m1971_m1085", "k": "living_street", "a": (-1953.7, -1094.7), "b": (-1989.0, -1075.8), "level": "mid"},
     {"id": "gornoslaska_561_1030", "name": "Górnośląska", "a": (540.2, 1035.6), "b": (585.1, 1026.4), "level": "mid"},
     {"id": "karowa_m336_m900", "name": "Karowa", "a": (-335.0, -899.3), "b": (-352.2, -910.8), "level": "mid"},
+    # Upper Karowa along the convent wall (2026-12-22): the ground stood 0.4 m higher on its south side,
+    # so the double line sank into the asphalt every 18 m; the l side takes the angled parking with it.
+    {"id": "karowa_upper", "name": "Karowa", "a": (-425.6, -956.7), "b": (-540.4, -889.6), "level": "mid", "l": 9.2, "r": 5.0},
 ]
 
 
@@ -572,45 +576,105 @@ def _wall(run):
             "b": [round(g, 2) for _, _, g in run], "f": [0] * (len(run) - 1), "k": "stone"}
 
 
-def _stamp():
+def _stamp(table=None):
     """What the pass's result depends on besides the map: the table and the constants. A map
     whose record carries this stamp already has every entry laid (tools/check_post_passes.py:
     a stamp-guarded pass leaves main's map unchanged and needs no terrain to say so)."""
-    keys = [VERSION, SPOTS, STEP, SIDE, SNAP, SMOOTH, KNOT, WALL_REACH, BANK, BANK_OUT, HELD_BLEND, HALF,
+    keys = [VERSION, SPOTS if table is None else table, STEP, SIDE, SNAP, SMOOTH, KNOT, WALL_REACH, BANK, BANK_OUT, HELD_BLEND, HALF,
             SPUR, SPUR_GRADE, STRUCT_CLEAR]
     return hashlib.sha1(json.dumps(keys, sort_keys=True).encode()).hexdigest()[:12]
 
 
+def _entry_stamp(spot):
+    """What one entry's profile depends on besides the map: its own row and the constants."""
+    return _stamp([spot])
+
+
+def _laid(old):
+    """The entries of a map's record that are laid as today's table has them: {id: record}. A map
+    from before the record kept a stamp per entry has one for its whole table, so its entries
+    count when that table was today's rows for them (rows were only added since)."""
+    spots = old.get("spots", {})
+    per = old.get("entries")
+    if per is None:
+        then = [s for s in SPOTS if s["id"] in spots]
+        if old.get("stamp") != _stamp(then):
+            return {}
+        return {s["id"]: spots[s["id"]] for s in then}
+    return {s["id"]: spots[s["id"]] for s in SPOTS
+            if s["id"] in spots and per.get(s["id"]) == _entry_stamp(s)}
+
+
 def apply(out, map_dir=None, force=False):
     """Lay every entry's profile (idempotent: an entry's old fill is replaced by its new one).
-    Stamp-guarded: a map already stamped with today's table and constants is left as it is
-    (force=True, or --force, lays it again)."""
+    Stamp-guarded, entry by entry: an entry already laid with today's row and constants keeps its
+    fills, bank walls and record to the last digit, so a new row in the table never moves an old
+    road (force=True, or --force, lays them all again). Laying them all again did move some: the
+    passes after this one change the ground and the walls it reads, and karowa_upper's row put a
+    bank wall into a lane of Trasa Łazienkowska, 2.6 km away (24 Dec 2026)."""
     if map_dir is None:
         map_dir = os.path.join(TOOLS, "..", "game", "map")
     old = out.get(KEY, {})
     if not force and old.get("stamp") == _stamp() and all(s["id"] in old.get("spots", {}) for s in SPOTS):
         return "%d of %d places on their own profile (stamp %s: unchanged)" % (len(old["spots"]), len(SPOTS), old["stamp"])
-    ids = {s["id"] for s in SPOTS}
-    out["fills"] = [f for f in out["fills"] if f.get("rp") not in ids]
-    out["walls"] = [w for w in out.get("walls", []) if w.get("rp") not in ids]
-    rec = {"v": VERSION, "stamp": _stamp(), "spots": {}}
+    keep = {} if force else _laid(old)
+    ids = {s["id"] for s in SPOTS} | set(old.get("spots", {}))
+    fills = [f for f in out["fills"] if f.get("rp") not in ids or f["rp"] in keep]
+    out["walls"] = [w for w in out.get("walls", []) if w.get("rp") not in ids or w["rp"] in keep]
+    rec = {"v": VERSION, "stamp": _stamp(), "spots": {}, "entries": {}}
     msgs = []
     # The ground as it was without any of these profiles: each entry reads the grid and the
     # bake's own fills, never another entry's.
+    out["fills"] = [f for f in fills if f.get("rp") not in ids]
     m = _ground(out, map_dir)
     new = []
     for spot in SPOTS:
+        if spot["id"] in keep:
+            rec["spots"][spot["id"]] = keep[spot["id"]]
+            rec["entries"][spot["id"]] = _entry_stamp(spot)
+            continue
         got, msg = _apply_spot(out, m, spot)
         msgs.append(msg)
         if got:
             new += got[0]
             rec["spots"][spot["id"]] = got[1]
+            rec["entries"][spot["id"]] = _entry_stamp(spot)
             for w in got[2]:
                 w["rp"] = spot["id"]
                 out["walls"].append(w)
-    out["fills"] += new
+    out["fills"] = fills + new
     out[KEY] = rec
-    return "%d of %d places on their own profile%s" % (len(rec["spots"]), len(SPOTS), ("; " + "; ".join(msgs)) if msgs else "")
+    return "%d of %d places on their own profile (%d kept as laid)%s" % (
+        len(rec["spots"]), len(SPOTS), len(keep), ("; " + "; ".join(msgs)) if msgs else "")
+
+
+def _own(out):
+    """Each entry's fills, bank walls and record, as text to compare."""
+    got = {sid: [r] for sid, r in out.get(KEY, {}).get("spots", {}).items()}
+    for part in ("fills", "walls"):
+        for it in out.get(part, []):
+            if it.get("rp") in got:
+                got[it["rp"]].append(it)
+    return {sid: json.dumps(v, sort_keys=True) for sid, v in got.items()}
+
+
+def moved_by_new_entry(out, map_dir):
+    """The entries that change when one more is laid: the map without the table's last entry gets
+    it as a new one, and all the others must stay as they are. (24 Dec 2026: they did not.)"""
+    last = SPOTS[-1]["id"]
+    rec = out[KEY]
+    was = dict(out, fills=[f for f in out["fills"] if f.get("rp") != last],
+               walls=[dict(w) for w in out.get("walls", []) if w.get("rp") != last])
+    for w in was["walls"]:
+        if "b" in w:
+            w["b"] = list(w["b"])
+    was[KEY] = dict(rec, stamp=_stamp(SPOTS[:-1]), spots={k: v for k, v in rec["spots"].items() if k != last})
+    if "entries" in rec:
+        was[KEY]["entries"] = {k: v for k, v in rec["entries"].items() if k != last}
+    before = _own(was)
+    apply(was, map_dir)
+    after = _own(was)
+    return sorted(sid for sid in before if after.get(sid) != before[sid])
 
 
 # --- scan ------------------------------------------------------------------------------------
@@ -805,6 +869,9 @@ def check(out, map_dir):
     have = {f.get("rp") for f in out["fills"] if f.get("rp")}
     if have != {s["id"] for s in SPOTS}:
         return False, "the profiles in the map are not the table's (re-run python3 -I tools/road_profiles.py)"
+    moved = moved_by_new_entry(out, map_dir)
+    if moved:
+        return False, "laying one more entry moves the ones already laid: " + ", ".join(moved)
     places = scan(out, map_dir)
     streets = sum(1 for c in places if not c["svc"])
     service = len(places) - streets
@@ -877,6 +944,8 @@ def main(argv):
     if sh:
         return show(out, map_dir, sh[0])
     print("road_profiles: " + apply(out, map_dir, force="--force" in sys.argv))
+    import bake_furniture
+    bake_furniture.apply(out, map_dir)
     with open(path, "w", encoding="utf-8") as fh:
         json.dump(out, fh, separators=(",", ":"), ensure_ascii=False)
     return 0

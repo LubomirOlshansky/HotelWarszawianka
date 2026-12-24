@@ -230,7 +230,7 @@ func _draw() -> void:
 	if not role.is_empty():
 		state += " · " + role
 	var details := Rect2(x, y + 42 * pt, w, 18 * pt)
-	layout.label(self, details, account + "  ·  " + state, UiKit.T_LABEL, UiKit.SUB)
+	layout.label(self, details, account + "  ·  " + state, UiKit.T_FINE, UiKit.SUB)
 
 
 func _draw_ratings(r: Rect2, values: Array, ref: Array) -> void:
@@ -243,14 +243,14 @@ func _draw_ratings(r: Rect2, values: Array, ref: Array) -> void:
 		layout.panel(self, cell, UiKit.RAISED)
 		var inner := layout.inset(cell, 4)
 		layout.label(self, Rect2(inner.position, Vector2(inner.size.x, 21 * pt)),
-			Words.w(names[i]), UiKit.T_LABEL, UiKit.SUB, HORIZONTAL_ALIGNMENT_CENTER)
+			Words.w(names[i]), UiKit.T_FINE, UiKit.SUB, HORIZONTAL_ALIGNMENT_CENTER)
 		var value := float(values[i])
 		var delta := snappedf(value - float(ref[i]), .001 if i == 0 else .01)
 		var better := delta < 0.0 if i == 0 or i == 3 else delta > 0.0
 		var detail := "—" if delta == 0.0 else ("%+.3f" if i == 0 else "%+.2f") % delta
 		layout.label(self, Rect2(inner.position + Vector2(0, 21 * pt), Vector2(inner.size.x, 17 * pt)),
 			(("%.3f" if i == 0 else "%.1f") % value) + " " + units[i] + "  " + detail,
-			UiKit.T_LABEL, UiKit.SUB if delta == 0.0 else (UiKit.GO if better else UiKit.ALERT_TEXT),
+			UiKit.T_FINE, UiKit.SUB if delta == 0.0 else (UiKit.GO if better else UiKit.ALERT_TEXT),
 			HORIZONTAL_ALIGNMENT_CENTER)
 
 

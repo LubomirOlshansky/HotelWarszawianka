@@ -64,6 +64,7 @@ SKIP = [
     ("Syrena", 551.0, -692.0, 60.0),                  # the riverside Mermaid (site syrenka_powisle)
     ("Syrenka Warszawska", -806.5, -1745.5, 10.0),    # the Old Town Mermaid (site syrenka)
     ("Adam Mickiewicz", -626.6, -1073.6, 15.0),
+    ("Ks. Ignacy Jan Skorupka", 414.4, -2006.3, 10.0),   # before St Florian's (florian_square.gd)
     ("Bolesław Prus", -519.7, -860.3, 15.0),
     ("Stefan Wyszyński", -503.0, -792.6, 15.0),
     ("Józef Poniatowski", -582.0, -973.0, 30.0),      # before the Presidential Palace (site prezydencki)
@@ -97,6 +98,21 @@ SKIP = [
     ("Pomnik Kościuszkowców", 466.7, -1552.5, 12.0),
     # Pomnik Wincentego Witosa on al. Ujazdowskie / Wiejska, from 3D Tiles (site witos, ujazdow.gd, 2026-11-28)
     ("Wincenty Witos", -28.8, 697.8, 8.0),
+    # The six approach monuments in landmarks/shared.gd's APPROACH_MONUMENTS.
+    ("Ronald Reagan", 11.16, 1034.21, 8.0),
+    ("Roman Dmowski", 70.49, 1712.29, 8.0),
+    ('Stefan "Grot" Rowecki', -17.96, 1242.66, 8.0),
+    ("Ignacy Jan Paderewski", 86.36, 1319.77, 8.0),
+    ("Wojciech Korfanty", 136.03, 1711.67, 8.0),
+    ("Ignacy Daszyński", -15.32, 1703.67, 8.0),
+    # Centre landmark sites and the egg built by PlacPieciuRogow.
+    ("Tadeusz Kościuszko", -1461.94, -619.42, 8.0),
+    ("Solidarności", -274.63, -333.08, 8.0),
+    ("Memoriał Wolnego Słowa", -270.42, 400.18, 8.0),
+    ("Pisklę", -585.09, 190.3, 5.0),
+    # The riverside Sapers group stands in the Vistula. Keep the park's main monument and
+    # omit this generic onshore stand-in until the riverside group has its own model.
+    ("Chwała Saperom", 1396.84, 633.98, 8.0),
 ]
 # Still generic until their photo builds land and join SKIP: docs/CITY_INVENTORY.md rows 113-116.
 SAXON = (-1125.2, -691.8)   # a point in Ogród Saski (bake_park_details.PARKS)

@@ -45,7 +45,7 @@ static func make(kind: String, _quality: int = 0) -> ArrayMesh:
 	return null
 
 
-## Centres of the visible heads, in model space. The resolver will adopt these in PR 3.
+## Centres of the visible heads in model space, shared by resolved lamps and the specimen.
 static func head_sockets(kind: String) -> Array[Vector3]:
 	var heads: Array[Vector3] = []
 	match kind:
@@ -88,6 +88,8 @@ static func validate_catalogue() -> PackedStringArray:
 		if seen.has(kind):
 			errors.append("%s repeats a kind ID" % kind)
 		seen[kind] = true
+		if row.get("family") == "sign" and kind == "sign.d6" and row["heads"].is_empty():
+			continue  # The Place factory is checked by check_furniture.gd.
 		var sockets := head_sockets(kind)
 		var heads: Array = row["heads"]
 		if sockets.is_empty() or heads.size() != sockets.size():

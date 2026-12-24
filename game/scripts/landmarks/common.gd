@@ -20,6 +20,14 @@ var sites: Array[Dictionary] = []
 ## [word (neon_signs.gd LANDMARK_WORDS), bottom middle, outward normal, scale, tube colour].
 ## A sixth value of Neon.LANTERN_PANEL puts a square backlit letter panel flush at the anchor.
 var signs: Array = []
+## The Christmas set: its own surface while map_builder builds the city (null: a site drawn alone, a
+## check: the pieces go to `st` like any other), and the signs that belong to it.
+var xmas_st = null
+var xmas_signs: Array = []
+## What `_xmas_begin` set aside: the city's surface, how many signs there were, the picking grid.
+var _xm_st = null
+var _xm_signs := 0
+var _xm_pick := PackedByteArray()
 ## Collision outlines a site hands to map_builder's `_bridge_pockets`, so the slits and notches
 ## between it and the kept buildings next door get the same low collider walls as two kept
 ## buildings would (Jabłkowski's corner by the glass block on the Chmielna square, PT-7). Opt-in:
@@ -38,10 +46,22 @@ var tree_set: Array = []
 ## Plans ([ring, its box], world x, z) no parked car stands in: a market or a fair on a car park
 ## (Jarmark Warszawski on Plac Defilad), read by map_builder's parked cars on both city paths.
 var parked_free: Array = []
+## Plans ([ring, its box], world x, z) a landmark has taken over from a mapped building site or plot: no
+## fence, wall or hedge line stands inside one (city_barriers.gd `_site_gaps` opens the line there) and no
+## building-site dirt lies there (map_builder.gd `_build_surfaces`). Mirek's workshop stands on a plot
+## OpenStreetMap maps as a fenced building site: its fence ran right across the forecourt (F, 2026-12-21).
+var site_free: Array = []
+## Plans ([ring, its box], world x, z) a landmark has paved over: map_builder.gd `_build_roads` draws no
+## service lane inside one. Asphalt is drawn nearer than it lies (its depth bias), so a lane under a
+## petrol station's forecourt crossed the paving as a dark strip (landmarks/fuel.gd).
+var lane_free: Array = []
 ## F's look check (2026-11-03): kept LoD2 parts a model replaces above a height, for map_builder
 ## `_top_lod2`: [ring (world x, z), metres over the ground at `at`, at]. Set while finding the
 ## sites, so the LoD2 pass (before `build`) sees them.
 var lod2_tops: Array = []
+## The measured roofs over modelled street blocks in this build (block_fit.gd), filled by
+## map_builder.gd's LoD2 pass before `build`, read by `_build_block`. Null: a site built alone.
+var block_fit: BlockFit = null
 
 
 func _pts(flat: Array) -> PackedVector2Array:
@@ -118,6 +138,32 @@ func _parts_in(poly: PackedVector2Array, test: Callable) -> Array[Dictionary]:
 
 # --- emitting ----------------------------------------------------------------------------
 
+## Everything built from here to `_xmas_end` stands only at Christmas (weather.gd `xmas`): its faces,
+## colliders, signs, roof heights and tap cells are filed apart, so map_builder.gd can take them away.
+func _xmas_begin() -> void:
+	if xmas_st == null:
+		return
+	_xm_st = st
+	st = xmas_st
+	_xm_signs = signs.size()
+	_xm_pick = _pick
+	_pick = PackedByteArray()
+	_pick.resize(_xm_pick.size())
+	map.xmas_open()
+
+
+## Ends the Christmas part; `box` holds all of it (in plan).
+func _xmas_end(box: Rect2) -> void:
+	if xmas_st == null:
+		return
+	st = _xm_st
+	_xm_st = null
+	xmas_signs.append_array(signs.slice(_xm_signs))
+	signs.resize(_xm_signs)
+	_pick = map.xmas_close(box, _pick, _xm_pick)
+	_xm_pick = PackedByteArray()
+
+
 ## Car collision along a ring at street level (like map_builder's buildings). A
 ## shared party wall can be left open by walking its exterior from seam to seam.
 func _collide(ring: PackedVector2Array, closed := true) -> void:
@@ -158,6 +204,13 @@ func _collide_span(ring: PackedVector2Array, y0: float, y1: float) -> void:
 		var b := ring[(i + 1) % ring.size()]
 		map._solid(&"landmark", [Vector3(a.x, y0, a.y), Vector3(b.x, y0, b.y), Vector3(b.x, y1, b.y),
 				Vector3(a.x, y0, a.y), Vector3(b.x, y1, b.y), Vector3(a.x, y1, a.y)], _r2)
+
+
+## Car collision round something low (a bed, a table with its benches, a stone animal): up to `h` over the
+## ground under it, so nothing invisible stands above it.
+func _collide_low(ring: PackedVector2Array, h: float) -> void:
+	var y := _ground_under(ring)
+	_collide_span(ring, y - 1.0, y + h)
 
 
 func _ground_under(poly: PackedVector2Array) -> float:
@@ -244,6 +297,15 @@ func _dist_to_ring(p: Vector2, ring: PackedVector2Array) -> float:
 
 
 const DUSK_RED := Color(1.0, 0.12, 0.1)
+
+
+## Every landmark head enters the same registry for halos and automatic roof-lamp exclusion.
+func _register_aviation(at: Vector3) -> bool:
+	for prior in aviation:
+		if prior.distance_to(at) < 1.0:
+			return false
+	aviation.append(at)
+	return true
 
 
 ## Night plan C1 (2026-11-29): a red aviation lamp, the box `poly` from y0 to y1 lit at night,
@@ -1002,6 +1064,9 @@ func _serif_word(word: String, at: Vector3, right: Vector3, h: float, col: Color
 ##       "full" dressed windows with loggias or the balcony band, "windows" dressed windows only,
 ##       "stacks" the loggia stacks (or bands) alone on the tower skin. Every other face is the
 ##       punched-window tower skin with no parts (recipe: triangles go where the eye lands)
+##       "blank" a plain party wall with no window at all
+##   plant (optional): false leaves the flat roof without its long plant room
+##   skylight (optional): [x, z, half size]: a square glass pyramid on the flat roof (Warecka 11)
 ##   skin_over (optional): parts this tall or taller are all skin (a tower shaft)
 ##   panel (optional): [colour, first floor, last floor]: a field of another material (brick)
 ##       across the "full" fronts on those floors, behind the windows
@@ -1015,6 +1080,12 @@ func _serif_word(word: String, at: Vector3, right: Vector3, h: float, col: Color
 ##       integrity: no gap at the eaves, nothing standing off the mass); or "pitched": a part with
 ##       `eave`, `ridge` and `open` (tools/front_set.py roofs, from the LoD2 model) stops its walls at
 ##       the eave and slopes up from its open edges to the ridge, straight gables on party walls
+##   roof_in (optional, pitched): how far the slopes run in from the eaves (default 1.43 x the rise);
+##       near half the house's depth it is a low gable with a ridge (Muranów's felt roofs)
+##   course (optional): a colour: a flat band at every floor line of the dressed faces
+##   vents (optional): [metres apart, colour]: low chimney slabs lying across the roof behind each long wall
+##   huts (optional): [[x, z, half along, half across, height]]: lift houses on the roof, square to the longest wall
+##   A front may carry a third entry, look keys for that face alone (another rhythm, a shop floor on the street side)
 ## Builds every part of a modern-flats site by `look`; `_g` is left at the site's ground.
 func _mf_site(site: Dictionary, look: Dictionary) -> void:
 	var parts: Array = site["parts"]
@@ -1087,17 +1158,19 @@ func _mf_part(poly: PackedVector2Array, g: float, y0: float, top: float, look: D
 		var out := _out(poly, a, b)
 		var width := kit_front_out(a, b, out)
 		var style := ""
+		var face_look := look
 		for f: Array in look["fronts"]:
 			if out.dot(f[0]) > 0.6:
 				style = f[1]
+				face_look = look.merged(f[2], true) if f.size() > 2 else look
 		if top - g >= float(look.get("skin_over", INF)) or top - g < float(look.get("skin_under", 0.0)):
 			style = ""   # a tower shaft stays all skin, and so does a low podium
-		slope[i] = style != ""
+		slope[i] = style not in ["", "blank"]
 		var field := Vector2.ZERO   # the panel's band on this face (y from, y to)
-		if style != "" and width >= 2.6:
-			field = _mf_face(width, g, y0, top, look, style, bridged)
+		if style not in ["", "blank"] and width >= 2.6:
+			field = _mf_face(width, g, y0, top, face_look, style, bridged)
 		# Faces off the street carry no parts: the punched-window tower skin draws their floors.
-		_mode = M_STONE if style in ["full", "windows"] else M_SKIN + float(S_PUNCHED) / 16.0
+		_mode = M_STONE if style in ["full", "windows", "blank"] else M_SKIN + float(S_PUNCHED) / 16.0
 		var base := y0 - (0.0 if bridged else 0.4)
 		if field.y > field.x:
 			_wall(_w(0.0, 0.0), _w(width, 0.0), base, field.x, _b, wall)
@@ -1112,19 +1185,100 @@ func _mf_part(poly: PackedVector2Array, g: float, y0: float, top: float, look: D
 		for i in n:
 			open.append(_mf_open(poly[i], poly[(i + 1) % n], roof["open"]))
 		var rise := float(roof["rise"])
-		pitched = _mf_slopes(poly, open, top, rise, rise * 1.43, look)   # 35 degrees, steeper where the part is narrow
+		pitched = _mf_slopes(poly, open, top, rise, float(look.get("roof_in", rise * 1.43)), look)   # 35 degrees, steeper where the part is narrow
 	elif look.get("roof_shape", "flat") == "mansard":
 		pitched = _mf_slopes(poly, slope, top, float(look.get("roof_rise", 3.0)), float(look.get("roof_in", 2.4)), look)
 	if not pitched:
 		_cap(poly, top, look["roof"])
 	if bridged:
 		_soffit(poly, y0, wall.darkened(0.3))
+	_mf_roofscape(poly, top, float(roof["rise"]) if pitched and not roof.is_empty() else 0.0, look)
 	if pitched:
 		return
 	_parapet(poly, top, 0.7, wall)
+	if look.has("skylight") and Geometry2D.is_point_in_polygon(look["skylight"][0], poly):
+		_mf_skylight(poly, look["skylight"][0], look["skylight"][1], top)
+	if not look.get("plant", true):
+		return
 	var plant := Geometry2D.offset_polygon(poly, -3.2)
 	if plant.size() == 1 and _area(plant[0]) > 30.0 and top - g >= 12.0:   # no plant room on a podium
 		_prism(_simplify(plant[0], 0.8), top, top + 2.6, wall.darkened(0.14), (look["roof"] as Color).darkened(0.1), M_STONE, M_STONE)
+
+
+## The look's `vents` and `huts` on a part's roof: `top` the eave, `rise` the ridge over it.
+func _mf_roofscape(poly: PackedVector2Array, top: float, rise: float, look: Dictionary) -> void:
+	var col := Color.WHITE
+	var pitch := 0.0
+	if look.has("vents"):
+		pitch = float(look["vents"][0])
+		col = look["vents"][1]
+	var keep := [_o, _a, _b]
+	var longest := Vector2.ZERO
+	var placed: Array[Vector2] = []
+	for i in poly.size():
+		var a := poly[i]
+		var d := poly[(i + 1) % poly.size()] - a
+		if d.length() > longest.length():
+			longest = d
+		if pitch <= 0.0 or d.length() < 14.0:
+			continue
+		_a = d.normalized()
+		_b = -_out(poly, a, a + d)
+		var count := maxi(1, roundi(d.length() / pitch))
+		for k in count:
+			# Slabs of two lengths, a little off the even step, so the rows don't read as a pattern.
+			_o = a + _a * d.length() * (k + (0.38 if (k + i) % 3 == 0 else 0.55)) / count + _b * 3.3
+			var half := 1.3 if (k + i) % 2 == 0 else 0.7
+			var free := Geometry2D.is_point_in_polygon(_w(0.0, half + 0.5), poly) and Geometry2D.is_point_in_polygon(_w(0.0, -half - 0.5), poly)
+			for q in placed:
+				free = free and q.distance_to(_o) > 3.6
+			if free:
+				placed.append(_o)
+				_lbox(0.0, 0.0, 0.3, half, top - 0.1, top + rise * 0.75 + 0.6, col, M_STONE, col.darkened(0.22))
+	_a = longest.normalized()
+	_b = Vector2(-_a.y, _a.x)
+	for hut: Array in look.get("huts", []):
+		_o = Vector2(hut[0], hut[1])
+		if Geometry2D.is_point_in_polygon(_o, poly):
+			_lbox(0.0, 0.0, float(hut[2]), float(hut[3]), top - 0.1, top + rise + float(hut[4]), look["wall"], M_STONE, look["roof"])
+	_o = keep[0]
+	_a = keep[1]
+	_b = keep[2]
+	_mode = M_STONE
+
+
+## A square glass pyramid on a flat roof at `top`, set square to the part's longest wall: a pale
+## kerb, four panes a fifth as high as they are wide, pale ribs on the hips and across each pane.
+func _mf_skylight(poly: PackedVector2Array, at: Vector2, half: float, top: float) -> void:
+	var along := Vector2.RIGHT
+	var best := 0.0
+	for i in poly.size():
+		var d := poly[(i + 1) % poly.size()] - poly[i]
+		if d.length() > best:
+			best = d.length()
+			along = d.normalized()
+	var side := Vector2(-along.y, along.x)
+	var ring := PackedVector2Array()
+	for c: Vector2 in [Vector2(-1, -1), Vector2(1, -1), Vector2(1, 1), Vector2(-1, 1)]:
+		ring.append(at + (along * c.x + side * c.y) * half)
+	var pale := Color("#d9dcdb")
+	_mode = M_STONE
+	_prism(Geometry2D.offset_polygon(ring, 0.5, Geometry2D.JOIN_MITER)[0], top, top + 0.5, pale, pale, M_STONE, M_STONE)
+	var y := top + 0.55
+	var tip := Vector3(at.x, y + half * 0.4, at.y)
+	for i in 4:
+		var p := Vector3(ring[i].x, y, ring[i].y)
+		var q := Vector3(ring[(i + 1) % 4].x, y, ring[(i + 1) % 4].y)
+		var n := (q - p).cross(tip - p).normalized()
+		if n.y < 0.0:
+			n = -n
+		_mode = M_GLASS
+		_tri(p, q, tip, n, Color("#4f7597"), Vector2(-1, -1), Vector2(-1, -1), Vector2(-1, -1), -1.0)
+		_mode = M_STONE
+		_beam(p + Vector3.UP * 0.05, tip + Vector3.UP * 0.05, 0.14, pale)
+		for t: float in [0.33, 0.66]:
+			_beam(p.lerp(tip, t) + n * 0.05, q.lerp(tip, t) + n * 0.05, 0.09, pale)
+			_beam(p.lerp(q, t) + n * 0.05, tip.lerp(p.lerp(q, 0.5), 0.05) + n * 0.05, 0.09, pale)
 
 
 ## Sloped roof faces over `poly` from the eaves at `top` up `rise` m: every edge flagged in `slope`
@@ -1254,6 +1408,8 @@ func _mf_face(width: float, g: float, y0: float, top: float, look: Dictionary, s
 		span += float(w)
 	for k in floors:
 		var y := first + floor_h * k
+		if look.get("course") is Color:
+			_kquad(0.0, width, y - 0.22, y + 0.05, _face + 0.045, look["course"])
 		if bands:
 			kit_balcony_run(0.25, width - 0.25, y + 0.1, rail, look["accent"], wall.darkened(0.08), 1.1, wall)
 		var balc_floor := not balc.is_empty() and in_unit and style == "full" and k >= int(look.get("balc_from", 1)) \

@@ -148,6 +148,15 @@ func _star_table() -> void:
 	_expect("once", bumped.follow(), false)
 	_expect("bump then the app's leg", bumped.stars(), 5.0)
 
+	# Mirek's soft seat: the first mistake of a ride is free, the next one costs, and the next ride has it again.
+	var soft := Rules.new()
+	soft.cushion = true
+	for n in 2:
+		soft.begin(100.0)
+		_expect("the seat takes the first bump", [soft.drive_event("bump", 9.0), soft.cushioned, soft.stars()], [false, true, 5.0])
+		soft.tick(5.05)
+		_expect("the second mistake costs", [soft.drive_event("brake", 30.0), soft.stars()], [true, 4.5])
+
 	var low := Rules.new()
 	low.begin(100.0, 4.3)
 	_expect("--stars=4.3 rounds to 4.5", low.final(), 4.5)

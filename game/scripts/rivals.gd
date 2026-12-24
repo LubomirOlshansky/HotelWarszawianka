@@ -145,6 +145,9 @@ const HUMAN_LINES := {
 }
 ## The Palm is the finish when it is at most this far by road from her; else an ordinary one.
 const FIRST_FAR := 1600.0
+## The race offered after LATER to Kebabulo's call: this long by road, to the finish nearest the start.
+const NEAR_MIN := 600.0
+const NEAR_MAX := 1400.0
 ## She rolls up from about FIRST_BACK m behind; the prompt waits FIRST_WAIT s for the flash, or
 ## until the player is FIRST_AWAY m from her; she gives up rolling up after FIRST_ROLL s.
 const FIRST_BACK := 45.0
@@ -435,6 +438,9 @@ var _nudged := false
 ## `call_first(name, false)`: she stops behind the car held, says her line and waits with no prompt on
 ## screen for the choice card's pick (first10.gd): `first_start` or `first_decline`.
 var _quiet_call := false
+## The race on offer is the short one (`call_first` near), and the finish it was offered with.
+var _first_near := false
+var _near_goal: Dictionary = {}
 ## The result card's NEXT button: the rival it calls out (RIVALS' index, -1: none).
 var _next_rival := -1
 var first_race := false
@@ -468,6 +474,7 @@ func install(ctx: GameCtx) -> bool:
 	tod = ctx.tod  # loop 3h slice 3: the final waits for the night
 	night_now = ctx.night_now  # first hour step 5: the sixth win's NOC
 	graph = ctx.graph as LaneGraph
+	graph.streets_changed.connect(func() -> void: _dist_to.clear())
 	traffic = ctx.traffic as Traffic
 	bubbles = ctx.bubbles
 	car = ctx.car
@@ -529,7 +536,8 @@ func setup(world: Node3D, data := {}) -> void:
 		body.name = "body"
 		node.add_child(body)
 		var mi := MeshInstance3D.new()
-		mi.mesh = Models.rival_mesh(r["style"])
+		var style: int = r["style"]
+		traffic.bind_body_detail(mi, func(rich: bool) -> ArrayMesh: return Models.rival_mesh(style, rich))
 		mi.material_override = Models.material()
 		body.add_child(mi)
 		if r["style"] == 0:
@@ -563,7 +571,7 @@ func setup(world: Node3D, data := {}) -> void:
 		beams.add_to_group("night_lights")
 		body.add_child(beams)
 		# Step 6a: its brake lights, indicators and headlight flash (hidden until one is lit).
-		var lamps := RaceSignals.build(r["size"])
+		var lamps := RaceSignals.build(r["size"], Models.rival_signal_anchors(r["style"]))
 		body.add_child(lamps)
 		_bodies.append(body)
 		_signals.append(lamps)
@@ -830,7 +838,7 @@ func start_race(i: int, finish := {}) -> void:
 	_next_rival = -1
 	_rematch = {"i": i, "spot": [d.edge, d.lane, d.s], "car": car.global_transform, "finish": {}}
 	_start_node = graph.e_a[d.edge]
-	_finish = _first_finish() if first_race else finish
+	_finish = _first_finish(d) if first_race else finish
 	if first_race and not _finish.is_empty() and graph.remaining(_distances(_finish["node"]), d.edge, d.s) > FIRST_FAR:
 		_finish = {}  # the player is far from the Palm (another stand's order): a nearer finish, the same tuning
 	if _finish.is_empty():
@@ -876,6 +884,20 @@ func _pick_finish(d) -> Dictionary:
 	if fits.is_empty():
 		return nearest
 	return fits[(_races * 7 + rival * 3) % fits.size()]
+
+
+## The finish nearest `d` in a straight line whose road there is NEAR_MIN to NEAR_MAX m ({}: none).
+func near_finish(d) -> Dictionary:
+	var from := Vector2(d.pos.x, d.pos.z)
+	var best := {}
+	var best_far := INF
+	for f in _finishes:
+		var road := graph.remaining(_distances(f["node"]), d.edge, d.s)
+		var far := Vector2(f["pos"].x, f["pos"].z).distance_to(from)
+		if road >= NEAR_MIN and road <= NEAR_MAX and far < best_far:
+			best = f
+			best_far = far
+	return best
 
 
 ## The roads' own distances to `node` (cached; the race sessions share the cache).
@@ -1049,6 +1071,8 @@ func _speeds(d) -> void:
 ## that loops round a dual carriageway made an 11 m gap read "by 47.1 s"). A player's win reads
 ## the rival's own plan (its seconds to the finish from where it is) when it has one.
 func _finish_margin(won: bool) -> float:
+	if won and _racer.home and RaceSession.recovery_failed(_racer):
+		return 0.0
 	if final_on:
 		if won and _racer.leg == final_route.legs.size() - 1 and _race_session.arrived(_racer):
 			return 0.0  # Seba also arrived on the player's finish frame.
@@ -1152,13 +1176,12 @@ func _run_tick(dt: float) -> void:
 			_track(dt)
 			if state == State.RACE:
 				_route_tick(dt)
-				if final_on or (_racer != null and not _racer.no_cut.is_empty()):
-					_plan_tick()
+				_plan_tick()
 
 
 ## The ordinary challenge yields as soon as a higher offer waits or takes the slot.
 func _prompt_blocked() -> bool:
-	return not bool(free_now.call()) or bool(request_up.call()) or bool(outranked.call(-1)) \
+	return not bool(free_now.call()) or bool(chase_on.call()) or bool(request_up.call()) or bool(outranked.call(-1)) \
 			or (hud != null and hud.cards_up())
 
 
@@ -1343,7 +1366,7 @@ func _track(dt: float) -> void:
 		_finish_race(true, "")
 		return
 	_race_session.advance(_race_time)
-	if _racer.home:
+	if _race_session.beat_player(_racer):
 		_finish_race(false, "")
 		return
 	_rank_timer -= dt
@@ -1591,6 +1614,8 @@ func rematch() -> bool:
 
 ## The kit's end of a run (its card is already down): cruising again, the rescue calls free.
 func _ended() -> void:
+	if _race_session != null:
+		traffic.use_race_traffic(_race_session, false)
 	state = State.CRUISE
 	_rest_t = PROMPT_REST
 
@@ -1656,7 +1681,11 @@ func _update_tags() -> void:
 # --- loop 3h slice 4: the guided first race ------------------------------------------------
 
 ## The Palm's finish (FIRST_FINISH), or {} if the map has none.
-func _first_finish() -> Dictionary:
+func _first_finish(d) -> Dictionary:
+	if _first_near:
+		if _near_goal.is_empty():  # kept, so the race ends where the card said
+			_near_goal = near_finish(d)
+		return _near_goal
 	for f in _finishes:
 		if f["name"] == FIRST_FINISH:
 			return f
@@ -1829,7 +1858,8 @@ func _cruise(d) -> void:
 ## the rival is unknown or no lane is near the car. `prompt` false (the choice card, first hour
 ## step 3): she stops behind the car held and says her line, with no prompt and no flash back; the
 ## card's START RACE is `first_start`, anything else `first_decline`; `first_stopped` says she is there.
-func call_first(name := "Janusz z Paszatem", prompt := true) -> bool:
+## `near`: a short race whose finish stays close (`near_finish`), not the Palm.
+func call_first(name := "Janusz z Paszatem", prompt := true, near := false) -> bool:
 	if state != State.CRUISE or _caller >= 0 or flying:
 		return false
 	var i := -1
@@ -1853,6 +1883,8 @@ func call_first(name := "Janusz z Paszatem", prompt := true) -> bool:
 	_call_up = false
 	_nudged = false
 	_quiet_call = not prompt
+	_first_near = near
+	_near_goal = {}
 	rival = i
 	print("first race: %s rolls up %.0f m behind (edge %d)" % [name, FIRST_BACK, spot[0]])
 	return true
@@ -2062,10 +2094,11 @@ func first_start() -> bool:
 	return true
 
 
-## Release the staged rival. The side ticket closes quietly when ignored or displaced.
-func first_decline(quiet := false) -> void:
+## Release the staged rival. The side ticket closes quietly when ignored or displaced. `cool`: she leaves the
+## player alone for a while, or her RACE prompt comes up seconds after they chose something else.
+func first_decline(quiet := false, cool := false) -> void:
 	if _caller >= 0:
-		_first_give_up(not quiet, false)
+		_first_give_up(not quiet, cool)
 
 
 ## The road distance in metres from the first race's rival (the one rolling up, or Janusz z Paszatem where
@@ -2078,7 +2111,7 @@ func first_route_m() -> float:
 	if i < 0 or i >= _drivers.size():
 		return -1.0
 	var d = _drivers[i]
-	var f := _first_finish()
+	var f := _first_finish(d)
 	var m := INF
 	if not f.is_empty():
 		m = graph.remaining(_distances(f["node"]), d.edge, d.s)
@@ -2363,6 +2396,7 @@ func _marker(on: bool) -> void:
 	_marker_on = on
 	if on:
 		_beacon.recolour(FINAL_COLOUR)
+		_beacon.tall = true  # the main line's own
 		_beacon.place(final_route.start_pos, START_RADIUS - 2.0)
 		# Its mark in the registry's rivals' layer (map_markers.gd, TD-13), as before not drawn: the
 		# main line's star stands at the start.
@@ -2370,6 +2404,7 @@ func _marker(on: bool) -> void:
 				FINAL_COLOUR, 0, "final")
 	else:
 		_beacon.visible = false
+		_beacon.tall = false
 		hud.markers.remove("rivals:final")
 
 
@@ -2393,6 +2428,7 @@ func start_final() -> void:
 	_cp = _start_leg >> 1
 	_ghost_leg = _start_leg
 	_beacon.recolour(FINAL_COLOUR)
+	_beacon.tall = true
 	var d = _drivers[_seba]
 	d.held = true
 	_races += 1
@@ -2462,7 +2498,7 @@ func _track_final(dt: float) -> void:
 	# Seba (the session) and the ghost move on to their next leg on reaching each target.
 	var was := _racer.leg
 	_race_session.advance(_race_time)
-	if _racer.home:
+	if _race_session.beat_player(_racer):
 		_finish_race(false, "")
 		return
 	if _racer.leg != was and _racer.leg % 2 == 0:
@@ -2515,6 +2551,7 @@ func _finish_final(won: bool, why: String) -> void:
 	hide_status()
 	_beacon.visible = false
 	_beacon.recolour(RACE_COLOUR)
+	_beacon.tall = false
 	var d = _drivers[_seba]
 	_race_log(d, won)
 	var told: Array = _report_told(d, _seba, won, margin) if why == "" else ["", ""]
