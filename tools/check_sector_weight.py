@@ -195,6 +195,9 @@ Prints `check_sector_weight: OK` or `check_sector_weight: FAIL ...`, and a `coun
 3481684 bytes (up from 3021557, +15 %), 99 nodes and 81 pieces (96, 78). The houses' triangles go into
 the sector's two landmark tiles; the probe on the street counts 126 draw calls before and 127 after.
 
+2026-12-23: recorded s_-3_-4 at 2784096 bytes (up from 2395643, +16 %). Plac Krasińskich: the rebuilt
+Uprising monument and the houses of Długa, Miodowa and Świętojerska join the sector's landmark mesh.
+
 2026-12-23, Fabryka Norblina rebuilt whole (PR #1941): s_-5_0 2917603 bytes (up from 2566762, +14 %),
 59 nodes and 43 pieces (58, 42). The two office blocks and the old works are 19747 triangles in the
 sector's one landmark mesh; the probe on the crossing counts 137 draw calls before and after by day.

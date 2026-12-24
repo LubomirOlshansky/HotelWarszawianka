@@ -78,6 +78,12 @@ SQUARE_TREE_KEYS = ("mdm_square_trees",)
 SQUARE_TREE_KERB = 2.0
 
 
+# Lots whose mapped surface is wrong, from photos: way -> the surface it has.
+SURFACE_FIXES = {
+    "way/1021108488": "gravel",  # behind the Supreme Court: bare sand between the trees (3D view, plac Krasińskich reel 2026-12-23)
+}
+
+
 def lot_surface(tag):
     if tag in GRAVEL:
         return "gravel"
@@ -196,7 +202,7 @@ def from_osm(path, city):
             outline = clip_polygon(poly, rect)
             lot = {"p": [round(c, 3) for point in outline for c in point],
                    "o": [round(c, 6) for c in frame[2]], "u": [round(c, 9) for c in frame[1]],
-                   "s": lot_surface(tags.get("surface"))}
+                   "s": SURFACE_FIXES.get(ident) or lot_surface(tags.get("surface"))}
             inner = [h for hole in holes if len(h := clip_polygon(hole, rect)) >= 3]
             if inner:
                 lot["h"] = [[round(c, 3) for p in ring for c in p] for ring in inner]

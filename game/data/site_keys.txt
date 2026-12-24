@@ -485,6 +485,9 @@ departament
 departament_mecenatu
 desa_unicum
 deski
+dluga_19
+dluga_22
+dluga_red_row
 dobra55
 dom_chlopa
 dom_dziennikarza
@@ -653,6 +656,7 @@ klopotowskiego_manor
 klopotowskiego_school
 kolejowa
 kolmex_prime
+komora_celna
 komuna_warszawa
 koneser_works
 konopacka_east
@@ -759,6 +763,8 @@ min_funduszy
 min_nauki
 ministerstwo_rozwoju
 ministerstwo_sprawiedliwosci
+miodowa_23
+miodowa_26
 mirowska
 misjonarze_tyl
 mlodziejowski
@@ -955,7 +961,6 @@ pf_b1793
 pf_b1834
 pf_b1839
 pf_b1843
-pf_b1844
 pf_b1851
 pf_b1853
 pf_b187
@@ -1149,9 +1154,6 @@ pf_b7805
 pf_b7806
 pf_b792
 pf_b793
-pf_b798
-pf_b799
-pf_b800
 pf_b8040
 pf_b810
 pf_b811
@@ -1337,6 +1339,7 @@ sanepid
 saski
 saski_park
 scena_relax
+schillera_4
 schodki_wisla
 sejm
 sejm_fr_front_wing
@@ -1439,6 +1442,7 @@ sw_anna
 sw_krzyz
 swedecenter
 swieto
+swietojerska_9
 sww
 symfonia
 syrenka
