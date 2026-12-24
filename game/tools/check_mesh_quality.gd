@@ -1004,7 +1004,7 @@ func _initialize() -> void:
 	# a missing word draws nothing (Legia's LEGUMINA, 2026-11-01 to 2026-11-15), and a word wider
 	# than the atlas is cut off (HOTEL EUROPEJSKI).
 	var words := Neon.all_words()
-	for sign: Array in (marks.signs if part == 1 else []):
+	for sign: Array in marks.signs:  # each part holds the signs of the sites it built (part 1 alone missed two thirds)
 		var miss := "sign %s: not in the neon atlas (neon_signs.gd LANDMARK_WORDS)" % sign[0]
 		if not words.has(sign[0]) and not problems.has(miss):
 			problems.append(miss)

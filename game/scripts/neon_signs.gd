@@ -29,6 +29,8 @@ const MDM_SHOPS := {
 const LANDMARK_WORDS := ["SAMSONG", "ARKADKA", "PREZYDENT", "NOWOTEL", "WESTYNKA", "CHILTON", "INTERKONTI", "N", "O", "W", "T", "E", "L", "BANK POLSKA", "PEPEO ŻUBR", "ŻUBR", "ERZATZ",
 		# BGK's roof (F, 2026-11-20): the energy group as the parody PEGE, its name in two words.
 		"PEGE", "POLSKA GRUPA", "ENERGICZNA",
+		# The roof board by Plac Powstańców (powstancow.gd) and Elektrownia's two kiosks (works.gd), 2026-12-23.
+		"KEBAB FM 87,3", "PALCE LIZAĆ", "ZUPA MOC",
 		"METROPOLKA", "MAJAMI", "HOTEL AHOJ", "PORT PRASKI", "STATKI WKRÓTCE", "ENELMEDIK", "ACORN", "HOTELS", "--",
 		# First scene item 3: the Eastern Wall's stores (parodies of their roof names).
 		"JUNIOREK", "SAWKA", "WARSIK", "WARSIK SAWKA", "ATOMIK 24H",

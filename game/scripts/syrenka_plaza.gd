@@ -96,7 +96,8 @@ func _box(u: float, v: float, yaw: float, size: Vector3, up: float, colour: Colo
 
 
 ## The water mirror: the film in tiles of close slate blues, a few paler where the sky lies in it, three staggered light strips a row, and two
-## lines of jets of uneven height, each with a ring of foam at its foot.
+## lines of jets of uneven height, each with a ring of foam at its foot (their hidden undersides 3 cm apart, so no two
+## faces share a plane).
 func _mirror() -> void:
 	var u0 := MIRROR_U0 + FILM_IN
 	var v0 := MIRROR_V0 + FILM_IN
@@ -118,8 +119,8 @@ func _mirror() -> void:
 			var v := v0 + width * (0.3 + 0.4 * side)
 			var h := 0.7 + 0.35 * float((r * 2 + side) % 4)
 			_box(u, v, 0.4, Vector3(0.62, 0.05, 0.62), LIGHT_UP, FOAM)
-			_box(u, v, 0.0, Vector3(0.22, h * 0.6, 0.22), LIGHT_UP, FOAM, Models.LIT_SIGN)
-			_box(u, v, 0.6, Vector3(0.11, h, 0.11), LIGHT_UP, JET, Models.LIT_SIGN)
+			_box(u, v, 0.0, Vector3(0.22, h * 0.6, 0.22), LIGHT_UP + 0.03, FOAM, Models.LIT_SIGN)
+			_box(u, v, 0.6, Vector3(0.11, h, 0.11), LIGHT_UP + 0.06, JET, Models.LIT_SIGN)
 
 
 ## A boulder seat: a long rough red-granite block with a flatter, lighter top.
