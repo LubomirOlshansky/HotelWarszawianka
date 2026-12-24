@@ -861,7 +861,7 @@ func _deski_player(at: Vector2, yaw: float, y: float, seed_n: int, padel: bool) 
 ## four faces and the top, refs/legia/3dtiles/, never shipped). What the 3D views showed and the
 ## model now has: the roof is a full rectangle (about 160 x 200 m), not the mapped octagon, made
 ## of white folded plates about 20 m wide whose outer edge zigzags in plan and height (ridges 27 m
-## out at the edge, valleys 22.5 m set 5 m in), diagonal ridges to its four corners, and a dark
+## out at the edge, valleys 23.4 m set 4 m in), diagonal ridges to its four corners, and a dark
 ## grey polycarbonate band about 10 m wide round a hole of about 80 x 124 m over the pitch; under
 ## it a dark upper band, a white fascia at 18 m, the open concourse behind slim columns, and all of
 ## it on a podium deck 7.5 m over Łazienkowska (the north front's row of shops); on the west the
@@ -882,16 +882,16 @@ const LEGIA_STAND := Color("#d8d9d5")      # the pre-war main stand's front
 # Heights over the pitch (street level), from the 3D Tiles face views.
 const LEGIA_PODIUM := 7.5
 const LEGIA_FASCIA := 18.0
-const LEGIA_VALLEY := 22.5
+const LEGIA_VALLEY := 23.4
 const LEGIA_RIDGE := 27.0
 const LEGIA_INNER := 27.5
 const LEGIA_HOLE := 26.6
-const LEGIA_FOLD := 20.0
+const LEGIA_FOLD := 23.0
 # Plan half sizes in the bowl's frame (u across, east; v along the pitch, south), from the top view
 # and the mapped outlines: the roof's outer rectangle, the plates' inner fold line, the hole, the
 # facade (the mapped 27 m octagon) and its cut corners, the podium deck (the mapped 5.4 m outline).
 const LEGIA_ROOF := Vector2(80.0, 100.0)
-const LEGIA_SAW := 5.0
+const LEGIA_SAW := 4.0
 const LEGIA_FOLDLINE := Vector2(50.0, 72.0)
 const LEGIA_OPEN := Vector2(40.0, 62.0)
 const LEGIA_WALL := Vector2(76.0, 96.4)
@@ -1086,8 +1086,8 @@ func _build_legia_main_stand(g: float) -> void:
 	# Its roof: one long grey sheet leaning on the bowl, ribbed every 1.9 m, with a gutter along the front.
 	var lean := func(u: float, v: float, lift: float) -> Vector3:
 		var q := _w(u, v)
-		return Vector3(q.x, g + lerpf(14.9, 18.6, (u - u1) / (u0 - u1)) + lift, q.y)
-	var up := Vector3(-_a.x * 0.42, 0.91, -_a.y * 0.42)
+		return Vector3(q.x, g + lerpf(14.9, 21.0, (u - u1) / (u0 - u1)) + lift, q.y)
+	var up := Vector3(-_a.x * 0.6, 0.8, -_a.y * 0.6)
 	_quad(lean.call(u1, v0, 0.0), lean.call(u0, v0, 0.0), lean.call(u0, v1, 0.0), lean.call(u1, v1, 0.0), up, Color("#7f878c"))
 	for v: float in [v0, v1]:
 		var foot := _w(u0, v)

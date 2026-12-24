@@ -90,7 +90,6 @@ koszyki.md
 kozia9.md
 krasinski.md
 lawrynowicz.md
-legia.md
 level26.md
 lim-podium.md
 lim.md
@@ -209,7 +208,6 @@ targowa33a.md
 teatr.md
 teatr_polski.md
 tides.md
-torwar.md
 towarowa22.md
 trojca.md
 trojca_solec.md

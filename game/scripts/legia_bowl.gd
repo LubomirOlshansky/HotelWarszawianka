@@ -135,7 +135,7 @@ static func _inward(a: Vector2, b: Vector2) -> Vector3:
 ## The word in white seats across the lower tier of the east stand, read from the pitch: a letter's pixel is
 ## two rows high and PX wide, each run of pixels one pair of faces a row.
 func _letters(word: String) -> void:
-	const PX := 1.9
+	const PX := 1.6
 	var tier: Array = TIERS[0]
 	var rows: int = tier[2]
 	var y0: float = tier[0][2]

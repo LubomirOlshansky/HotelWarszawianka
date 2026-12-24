@@ -232,7 +232,6 @@ krasinski.md
 krolewska_1930.md
 krongold.md
 lawrynowicz.md
-legia.md
 level26.md
 life_building.md
 lilpopow_warecka.md
@@ -516,7 +515,6 @@ teatr.md
 teatr_polski.md
 teppera_duckerta.md
 tides.md
-torwar.md
 torwar2.md
 towarowa22.md
 tower75.md

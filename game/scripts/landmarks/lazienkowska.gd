@@ -570,7 +570,7 @@ func _build_uk_embassy(site: Dictionary) -> void:
 		_lbox(at.x, at.y, 0.7, 0.7, g + UE_MID, g + UE_MID + 0.5, UE_STONE, M_STONE, Color("#5e6a70"))
 	for side: float in [-1.0, 1.0]:
 		var mid := side * 21.3
-		var bed := Color("#8a4e3c") if side < 0.0 else Color("#4d7038")
+		var bed := Color("#66703c") if side < 0.0 else Color("#4d7038")
 		_cap(_urect(mid - 6.6, mid + 6.6, -10.0, 9.8), g + UE_WING + 0.05, Color("#dcd6c9"))
 		_ubox(mid - 5.6, mid + 4.4, -7.4, -3.4, g + UE_WING, g + UE_WING + 0.9, bed.darkened(0.2), M_STONE, bed)
 		_ubox(mid - 5.6, mid - 3.2, -3.4, 6.8, g + UE_WING, g + UE_WING + 0.8, bed.darkened(0.2), M_STONE, bed.lightened(0.08))

@@ -372,6 +372,22 @@ func _build_and_count(places: Node3D, map: Node3D, ctx: Dictionary) -> void:
 			if not mi.visible:
 				problems.append("%s hidden in Lato" % mi.name)
 		w.free()
+	# The winter sets (Place.pour_winter): the summer sets' opposite.
+	if places.winter_meshes.is_empty():
+		problems.append("no winter set built (the tennis courts' air domes pour one)")
+	for mi: MeshInstance3D in places.winter_meshes:
+		if seen.has(mi.name):
+			problems.append("winter set in two meshes for %s" % mi.name)
+		seen[mi.name] = true
+		merged += _tris(mi.mesh)
+	var turn := Weather.new()
+	places.bind_season(turn)
+	for season: int in [Weather.SEASON_WINTER, Weather.SEASON_SUMMER]:
+		turn.season_changed.emit(season)
+		for mi: MeshInstance3D in places.winter_meshes:
+			if mi.visible != (season == Weather.SEASON_WINTER):
+				problems.append("%s is wrong in %s" % [mi.name, season])
+	turn.free()
 	# The Christmas sets (Place.pour_xmas) and the places' own Christmas parts, bodies too: up and gone
 	# with the map's (map_builder.gd `show_xmas`), as the tree on Plac Zamkowy is (check_solids.gd S7).
 	for mi: MeshInstance3D in places.xmas_meshes:

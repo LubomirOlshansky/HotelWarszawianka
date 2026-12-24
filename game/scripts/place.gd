@@ -64,6 +64,11 @@ func pour_summer(st: SurfaceTool, shadows := true, label := "", sector_anchor :=
 	_pour(st, shadows, label, sector_anchor, &"summer_set")
 
 
+## The other way round: dressing that only stands in Zima (the air domes over the tennis courts).
+func pour_winter(st: SurfaceTool, shadows := true, label := "", sector_anchor := Vector2.INF) -> void:
+	_pour(st, shadows, label, sector_anchor, &"winter_set")
+
+
 ## Like `pour`, for dressing that belongs to the city's Christmas (the shoppers of a market): it stands
 ## and goes with the rest of the Christmas set (map_builder.gd XMAS_SET, `show_xmas`).
 func pour_xmas(st: SurfaceTool, shadows := true, label := "", sector_anchor := Vector2.INF) -> void:
