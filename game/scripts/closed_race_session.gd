@@ -108,11 +108,11 @@ func distances(r: Racer, leg: int) -> PackedFloat32Array:
 	return super(r, leg)
 
 
-## Entrant `x`'s car is at `p` now (every frame, before `advance`). Returns "gate", "lap" or "home" when
+## Entrant `x`'s car is at `p` now, its nose turned `yaw` (every frame, before `advance`). Returns "gate", "lap" or "home" when
 ## it has just taken one, "" otherwise. Gates count in their order only.
-func drive(x: Entrant, p: Vector3) -> String:
+func drive(x: Entrant, p: Vector3, yaw := NAN) -> String:
 	var xz := Vector2(p.x, p.z)
-	craft.see(x.car, xz, clock - x.seen)
+	craft.see(x.car, xz, clock - x.seen, yaw)
 	x.seen = clock
 	if x.home:
 		return ""

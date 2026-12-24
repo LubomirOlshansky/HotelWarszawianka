@@ -14,6 +14,9 @@ extends SceneTree
 ##      tamka.gd, plac_pieciu_rogow.gd, skwer_zlota.gd, ratusz_hub.gd) carry a known class.
 ##   C09 the runtime kiosks, stopped EVs, car meet, first-scene props, Mermaid and event cordon
 ##      build bodies with their expected classes.
+##   S7 the Christmas set (map_builder.gd XMAS_SET) goes whole and comes back whole on both paths: with it
+##      away its bodies are off and its meshes hidden, nothing solid, drawn, on the roof grid or tappable is left
+##      where the tree, the light basilisk, the skate hire and the market's tree stand.
 ## TOTAL_TYPED and TOTAL move only with the map (a re-bake, a collider added or taken out on purpose):
 ## record the new number here with the reason (`--record` prints it, under the look's own name). Since
 ## 2026-12-05 verify runs TOTAL_TYPED (the default look); a change measures it with its own `--record`
@@ -392,6 +395,11 @@ func _initialize() -> void:
 			problems.append("S6 override %s drops %d LoD2 runs, must be exactly 1" % [k, int(runs[k])])
 	# S5: every metro well's open mouth keeps the car out (PT-78).
 	var mouths := _mouths(runtime)
+	for row: Array in XMAS_SPOTS:
+		_xmas(runtime, runtime.build_sector(MapBuilder.sector_of(row[1].x, row[1].y)), row, "runtime")
+		var xmas_path := "res://map/sectors/%s.scn" % MapBuilder.sector_name(MapBuilder.sector_of(row[1].x, row[1].y))
+		if prebuilt != null and ResourceLoader.exists(xmas_path):
+			_xmas(prebuilt, (load(xmas_path) as PackedScene).instantiate(), row, "prebuilt")
 	# S3: the map's own bodies.
 	_edges(runtime, "runtime")
 	if prebuilt != null:
@@ -488,6 +496,51 @@ func _mouths(runtime: Node3D) -> int:
 	return n
 
 
+## S7's places: [what, where, the radius looked at].
+const XMAS_SPOTS := [["the tree on Plac Zamkowy", Vector2(-692.0, -1522.0), 8.0],
+		["the light basilisk", Vector2(-692.5, -1503.0), 4.5], ["the skate hire on the Rynek", Vector2(-820.4, -1756.2), 2.5],
+		["the market's tree on Plac Defilad", Vector2(-963.5, 288.4), 8.5]]
+
+
+## S7 at one place of a sector (which it frees): the set stands there, and goes without a trace.
+func _xmas(map: Node3D, sector: Node3D, row: Array, path: String) -> void:
+	var what := "S7 %s, %s" % [path, row[0]]
+	var at: Vector2 = row[1]
+	var top: float = map.roof_height(at.x, at.y)
+	for on: bool in [true, false, true]:
+		map.show_xmas(on)
+		map.show_xmas_in(sector)
+		var solid := 0
+		var drawn := 0
+		for n in sector.get_children():
+			if n is StaticBody3D and (n as StaticBody3D).collision_layer != 0 and str(n.get_meta("solid", "")) == "landmark":
+				for cs in n.get_children():
+					solid += _near(((cs as CollisionShape3D).shape as ConcavePolygonShape3D).get_faces(), at, row[2], map)
+			elif n is MeshInstance3D and (n as MeshInstance3D).visible:
+				drawn += _near((n as MeshInstance3D).mesh.get_faces(), at, row[2], map)
+		if on and (solid == 0 or drawn == 0):
+			problems.append("%s: not whole at Christmas (%d solid faces, %d drawn)" % [what, solid, drawn])
+		if not on and (solid > 0 or drawn > 0):
+			problems.append("%s: %d solid faces and %d drawn stay after Christmas" % [what, solid, drawn])
+		var h: float = map.roof_height(at.x, at.y)
+		if on and h != top:
+			problems.append("%s: the roof grid did not come back (%.1f, was %.1f)" % [what, h, top])
+		if not on and h > map.ground_height(at.x, at.y) + 1.5:
+			problems.append("%s: the roof grid keeps %.1f m over the ground" % [what, h - map.ground_height(at.x, at.y)])
+	sector.free()
+
+
+## The faces within `r` of `at` in plan that reach more than a metre over the ground.
+func _near(faces: PackedVector3Array, at: Vector2, r: float, map: Node3D) -> int:
+	var g: float = map.ground_height(at.x, at.y)
+	var n := 0
+	for i in range(0, faces.size() - 2, 3):
+		var c := (faces[i] + faces[i + 1] + faces[i + 2]) / 3.0
+		if Vector2(c.x, c.z).distance_to(at) < r and maxf(faces[i].y, maxf(faces[i + 1].y, faces[i + 2].y)) > g + 1.0:
+			n += 1
+	return n
+
+
 ## A sector root's collider faces by class ({class: faces}), its bodies checked (S2).
 func _faces(sector: Node, where: String) -> Dictionary:
 	var out := {}
@@ -523,7 +576,8 @@ func _check_bodies(node: Node, where: String, sector: bool) -> int:
 		var cls := StringName(str(b.get_meta("solid")))
 		if not Solidity.is_known(cls):
 			problems.append("S2 %s: body %s's class %s is not in solidity.gd" % [where, node.get_path_to(b), cls])
-		if sector and str(b.name) != "Solid_" + str(cls) and str(b.name) != CityBarriers.SOFT_BODY + str(cls):
+		if sector and str(b.name) != "Solid_" + str(cls) and str(b.name) != CityBarriers.SOFT_BODY + str(cls) \
+				and str(b.name) != MapBuilder.XMAS_BODY + str(cls):
 			problems.append("S2 %s: body %s carries class %s" % [where, b.name, cls])
 	return n
 

@@ -3500,6 +3500,9 @@ func build(surface, near := Rect2(), only := "") -> void:
 		_flood_frac = FLOOD_CREAM
 		_flood_top = 0.0
 		built += 1
+		var xmas := XMAS_SITES.has(key)
+		if xmas:
+			_xmas_begin()
 		match key:
 			_ when s.has("fuel"):
 				_run(&"_build_fuel", [s])  # every petrol station: its layout is its row of fuel_stations.json
@@ -5044,6 +5047,8 @@ func build(surface, near := Rect2(), only := "") -> void:
 						_mark_zone(s)  # no body of its own to tap: the block's outline
 				elif s.has("skin"):
 					_mark_zone(s)
+		if xmas:
+			_xmas_end((s["box"] as Rect2).grow(SITE_REACH * 2.0))
 		if s.has("pick_rings"):
 			_id = s["pick_id"]
 			_mark_zone({"box": s["box"], "zone": s["pick_rings"]})
@@ -5060,6 +5065,10 @@ func build(surface, near := Rect2(), only := "") -> void:
 ## Loop 3c: how far a landmark's model may reach outside its site's box (slack: the models
 ## stand inside their zones); a sector builds every site whose box comes this close.
 const SITE_REACH := 24.0
+
+## The sites that are the city's Christmas and nothing else: they stand while weather.gd `xmas` says so.
+## (The tree and the light basilisk on Plac Zamkowy are parts of `zamkowy`, old_town.gd.)
+const XMAS_SITES: Array[String] = ["rynek_swieta", "zamkowy_swieta", "wiecha_swieta", "jarmark"]
 
 
 ## Which landmark covers a roof-grid cell (0: none), for map_builder.landmark_at: a 16-bit id per
