@@ -17,7 +17,7 @@ The low grey office wing behind (building 1712, 17.5 m, ribbon windows) is a sep
 
 | volume | map | 3D view | verdict |
 | --- | --- | --- | --- |
-| Tower, outline about 19 x 13 m | h 50.5 m, flat | Glass foot, thirteen floors, a set-back white plant storey to about 50 m | fixed: walls to 48 m, plant to 50.5 m |
+| Tower, outline about 19 x 13 m | h 50.5 m, flat | Glass foot, thirteen floors, a set-back white plant storey to about 50 m | fixed: walls to 48 m, plant to 55 m |
 | Corner facing south | a chamfer of the outline | A rounded glass bay standing out of the corner | fixed: the chamfer bulges 2.1 m |
 | Low wing behind, building 1712 | h 17.5 m | A separate grey office house with ribbon windows | not ours: city building |
 
@@ -67,4 +67,4 @@ L2, 1008 triangles, budget 2500.
 | corner | five curved panes | 48 m | south corner | M_STONE, M_PANE | green glass strip |
 | grid | kit casements | thirteen floors | SW and NW | M_STONE, M_PANE | small square windows |
 | ribbons | kit panes | thirteen floors | on Okrzei | M_PANE | ribbon windows |
-| crown | prisms | to 50.5 m | the roof | M_STONE | white and green crown |
+| crown | prisms | to 55 m | the roof | M_STONE | white and green crown |

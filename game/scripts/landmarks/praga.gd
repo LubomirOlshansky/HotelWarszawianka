@@ -1088,20 +1088,24 @@ func _pp_latarnia(g: float) -> void:
 		var a := full[i]
 		var b := full[(i + 1) % full.size()]
 		var out := _pp_out(full, a, b)
-		var n := maxi(3, roundi(a.distance_to(b) / 2.6))
+		var n := maxi(3, roundi(a.distance_to(b) / 2.7))
 		for k in n:
-			var p := a.lerp(b, float(k) / n) - out * 0.25
-			_prism(_square(p, 0.24), body, top - 0.45, PP_LAT_BRICK, Color(0, 0, 0, 0), M_STONE)
+			var p := a.lerp(b, float(k) / n) - out * 0.42
+			_prism(_square(p, 0.4), body, top - 0.45, PP_LAT_BRICK, Color(0, 0, 0, 0), M_STONE)
 		var t := (b - a).normalized()
 		_prism(kit_ccw(PackedVector2Array([a, b, b - out * 0.55 - t * 0.02, a - out * 0.55 + t * 0.02])), top - 0.45, top,
 				PP_LAT_BRICK, PP_LAT_BRICK.lightened(0.05), M_STONE, M_STONE)
+		# The strip of white light under the beam: the corner's brightest thing after dark.
+		_mode = M_PAVILION
+		_wall(a - out * 0.9 + t, b - out * 0.9 - t, top - 0.9, top - 0.5, out, Color("#e9e6dc"))
+		_mode = M_STONE
 		# A dark rail panel low in the frame.
 		_wall(a - out * 0.3, b - out * 0.3, body, body + 1.0, out, PP_LAT_DARK)
 	# Plant inside the frame.
 	var c := _centre(full)
-	for s: Array in [[Vector2(-3.0, -2.0), 1.5, 2.0], [Vector2(2.6, -0.5), 1.8, 1.4], [Vector2(-0.5, 2.8), 1.2, 2.4],
-			[Vector2(3.0, 3.0), 0.8, 1.0]]:
-		_prism(_square(c + s[0], s[1]), body, body + s[2], Color("#77766f"), Color("#8b8a83"), M_STONE, M_STONE)
+	for s: Array in [[Vector2(-3.0, -2.0), 2.2, 2.4], [Vector2(2.8, -0.8), 2.3, 1.9], [Vector2(-0.8, 3.2), 1.7, 2.7],
+			[Vector2(3.4, 3.4), 1.1, 1.4]]:
+		_prism(_square(c + s[0], s[1]), body, body + s[2], Color("#9b9a94"), Color("#b3b2ab"), M_STONE, M_STONE)
 
 
 ## Port, Okrzei 2: eight storeys, white panels with grey floor bands on the street, orange-brown

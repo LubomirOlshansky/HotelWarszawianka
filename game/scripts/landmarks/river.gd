@@ -3394,7 +3394,7 @@ const BULWAR_TIMBER := Color("#a37a52")
 ## The 2026 photos (refs/kl_pawil*, 3D Tiles refs/kl_low8): a graphite plinth, glulam posts over
 ## charred-timber walls, a dark flat roof and, at one end, a terrace under a white slat pergola.
 const BULWAR_CHAR := Color("#2b2623")
-const BULWAR_POST := Color("#a86a36")
+const BULWAR_POST := Color("#7d4d2f")
 const BULWAR_PLINTH := Color("#45484d")
 const BULWAR_ROOF := Color("#2e3238")
 const BULWAR_SLAT := Color("#e4e2db")

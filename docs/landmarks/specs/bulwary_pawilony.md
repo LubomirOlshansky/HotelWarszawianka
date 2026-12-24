@@ -42,7 +42,7 @@ Dark flat roof with a low rim; white slats across the open end, on timber beams.
 
 ## 5. Colour and material
 
-Charred timber #2b2623, posts #a86a36, plinth #45484d, roof #2e3238, slats #e4e2db, deck timber,
+Charred timber #2b2623, posts #7d4d2f, plinth #45484d, roof #2e3238, slats #e4e2db, deck timber,
 glass #6f8c96. All in the city's one building surface: no new material or draw call.
 
 ## 6. Ground

@@ -51,7 +51,7 @@ Profile: flats_warm
 
 | element | where | colour | hours | kit call |
 | --- | --- | --- | --- | --- |
-| none | windows only | warm | the homes' hours | none: no crown, sign or flood light on either |
+| crown | Latarnia: a strip under the top beam, behind the piers | white | all night | M_PAVILION wall in _pp_latarnia (refs/kl_okrzei1a/street/map_1065874726086559.jpg) |
 
 By day and in rain: the brick stays dark, the white block takes the low sun; the wet street is the city's own.
 

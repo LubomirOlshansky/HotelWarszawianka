@@ -92,8 +92,8 @@ func _build_m22() -> void:
 	var origin := Vector2(-212.6, -1227.9)
 	kit_front(origin, origin + Vector2(0.780, -0.625))
 	var axis := _a
-	var wall := Color("#c9c6b4")
-	var tile := Color("#a55a50")
+	var wall := Color("#eceae4")
+	var tile := Color("#8f3b35")
 	# Eaves share the same level. Each wing's ridge runs into the spine to form a valley.
 	var spine := _lpoly([[82.3, 29.6], [98.8, 29.4], [98.8, 42.7], [114.9, 42.7],
 			[114.9, 54.6], [98.8, 54.7], [98.8, 71.2], [115.8, 71.2], [115.8, 87.8],
@@ -114,13 +114,23 @@ func _build_m22() -> void:
 	_row234_shell(_lpoly([[-12.0, 38.0], [0.0, 37.9], [0.0, 0.0], [14.6, 0.0],
 			[14.6, 32.9], [1.0, 32.9], [1.0, 50.9], [-8.6, 50.9], [-8.6, 48.6], [-12.0, 48.6]]),
 			14.8, wall, Color("#aaa8a5"))
-	_row234_shell(_lrect(Rect2(-8.4, 50.9, 22.9, 11.1)), 8.1, wall, Color("#9d9c96"))
+	_row234_shell(_lrect(Rect2(-8.4, 50.9, 22.9, 11.1)), 4.4, wall, Color("#9d9c96"))
 	_row234_shell(_lpoly([[69.2, 19.6], [88.0, 19.5], [88.7, 29.6], [89.3, 38.4],
 			[72.4, 38.4], [72.4, 33.4], [69.4, 33.3]]), 5.2, wall, Color("#4f5056"))
 	_row234_shell(_lrect(Rect2(65.5, 19.6, 3.7, 13.6)), 4.2, wall, Color("#5b5d63"))
 	_lbox(55.6, 42.4, 3.5, 4.3, _g + 15.8, _g + 17.5, wall, M_STONE, Color("#8b8685"))
 	_lbox(44.7, 42.2, 2.85, 2.1, _g + 15.8, _g + 16.55, wall, M_STONE, Color("#827d83"))
 	_lbox(59.2, 35.1, 1.1, 1.1, _g + 15.8, _g + 19.5, wall, M_STONE, Color("#c0bbb0"))
+
+	# The lift tower by the old block's eaves, the set-back floor on the crosswing, and the plant on the
+	# ward's roof: what tells this roof from above (3D view, 2026-12-24).
+	_lbox(77.3, 42.3, 3.2, 3.5, _g + 13.1, _g + 20.2, wall, M_STONE, Color("#8b8f92"))
+	_lbox(10.3, 16.6, 3.3, 13.7, _g + 14.8, _g + 17.4, Color("#d9d8d2"), M_STONE, Color("#aaa8a5"))
+	for unit: Array in [[52.0, 37.2, 2.6, 1.5], [47.5, 45.4, 1.6, 2.2], [40.0, 38.6, 2.4, 1.3],
+			[34.5, 44.6, 1.5, 1.5], [28.0, 37.4, 2.2, 1.4], [24.0, 45.0, 1.4, 2.0]]:
+		_lbox(unit[0], unit[1], unit[2] * 0.5, unit[3] * 0.5, _g + 15.8, _g + 16.7, Color("#d3d5d4"), M_STONE, Color("#b9bdbd"))
+	for at: Array in [[92.0, 33.0], [88.4, 52.0], [92.4, 66.0], [88.4, 79.0]]:
+		_lbox(at[0], at[1], 0.55, 0.8, _g + 16.5, _g + 21.6, wall, M_STONE, Color("#8b8f92"))
 
 	_dress_m22(origin, axis, wall)
 
@@ -326,6 +336,8 @@ func _dress_m22(origin: Vector2, axis: Vector2, wall: Color) -> void:
 		[Vector2(14.6, 0), Vector2(14.6, 32.9), Vector2.RIGHT, [1, 1, 1, 1, -0.65, 1, 1, 1, 1], 0.73],
 		[Vector2(0, 0), Vector2(0, 37.9), Vector2.LEFT, [], 0.7],
 		[Vector2(82.3, 46.1), Vector2(82.3, 86.5), Vector2.LEFT, [], 0.66],
+		[Vector2(-12, 38), Vector2(-12, 48.6), Vector2.LEFT, [1, 1, 1], 0.7],
+		[Vector2(88, 17.9), Vector2(88.6, 29.6), Vector2.LEFT, [1, 1, 1], 0.66],
 	]:
 		var width := _row234_front(origin, axis, face[0], face[1], face[2], "public_dark", 15.8)
 		var bays: Array = _spread(1.0, width - 1.0, maxi(3, roundi(width / 3.6))) if face[3].is_empty() \

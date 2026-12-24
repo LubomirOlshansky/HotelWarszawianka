@@ -131,10 +131,13 @@ func _build_klopotowskiego_2(site: Dictionary) -> void:
 	var w := absf(ends.y - ends.x)
 	kit_flat(w)
 	var lo := minf(ends.x, ends.y)
+	_kquad(lo + 0.35, lo + w - 0.35, g + 0.5, top - 0.6, 0.02, K2_CREAM.darkened(0.45))
 	kit_casements([lo + w * 0.27, lo + w * 0.73], rows, 1.45, 1.1, K2_FRAME, PAL_GLASS_DARK,
 			Bars.MULLION, false)
 	for y: float in rows:
-		_kquad(lo + 0.2, lo + w - 0.2, y - 0.75, y - 0.1, 0.09, K2_PALE.darkened(0.12))
+		_mode = M_STONE
+		_prism(kit_ccw(PackedVector2Array([_w(lo + 0.3, 0.03), _w(lo + w - 0.3, 0.03), _w(lo + w - 0.3, 0.7), _w(lo + 0.3, 0.7)])),
+				y - 0.85, y + 0.15, K2_PALE.lightened(0.1), K2_PALE.darkened(0.2), M_STONE, M_STONE)
 	# The notch between the two south parts: a dark glazed stair.
 	_kl_front(ring, K2_N2, K2_N3)
 	_kquad(0.4, _front_w - 0.4, g + 0.6, top - 0.8, 0.05, PAL_GLASS_DARK)
@@ -263,7 +266,7 @@ func _build_okrzei_1a(site: Dictionary) -> void:
 		for t: float in f[2]:
 			cols.append(lerpf(u.x, u.y, t))
 		kit_flat(u.y - u.x)
-		kit_casements(cols, rows, 1.2, 0.65, OK_MULLION, OK_PANE, Bars.NONE, false)
+		kit_casements(cols, rows, 1.25, 0.95, OK_MULLION, OK_PANE, Bars.NONE, false)
 	# North-west middle: the dark green strip up the blank wall.
 	var s := _kl_front(ring, OK_T0, OK_T6)
 	var strip := lerpf(s.x, s.y, 0.24)
@@ -280,13 +283,22 @@ func _build_okrzei_1a(site: Dictionary) -> void:
 	_parapet(ring, top, 0.5, OK_GREEN)
 	var house := Geometry2D.offset_polygon(ring, -2.4, Geometry2D.JOIN_MITER)
 	if house.size() > 0:
-		_prism(_simplify(house[0], 0.5), top, top + 1.5, OK_WHITE, OK_ROOF, M_STONE, M_STONE)
-		_prism(_square(_centre(ring) + Vector2(1.5, -2.5), 1.7), top + 1.5, g + 50.5, OK_WHITE, OK_ROOF.darkened(0.2), M_STONE, M_STONE)
-		_prism(_square(_centre(ring) + Vector2(-2.5, 1.5), 1.0), top + 1.5, top + 2.3, OK_ROOF.darkened(0.3), OK_ROOF, M_STONE, M_STONE)
-	_beam(Vector3(_centre(ring).x + 4.0, top, _centre(ring).y), Vector3(_centre(ring).x + 4.0, top + 6.0, _centre(ring).y), 0.12, OK_ROOF)
-	# A step in the crown at the south-west corner: the top two floors glazed green.
+		var plant := kit_ccw(_simplify(house[0], 0.5))
+		_prism(plant, top, top + 4.2, OK_WHITE, OK_ROOF, M_STONE, M_STONE)
+		# The plant storey's dark openings, all round.
+		for i in plant.size():
+			_kl_front(plant, plant[i], plant[(i + 1) % plant.size()])
+			if _front_w > 3.0:
+				_kquad(0.7, _front_w - 0.7, top + 2.1, top + 3.5, 0.05, OK_PANE)
+		_prism(_square(_centre(ring) + Vector2(1.5, -2.5), 1.8), top + 4.2, top + 7.0, OK_WHITE, OK_ROOF.darkened(0.2), M_STONE, M_STONE)
+		_prism(_square(_centre(ring) + Vector2(-2.5, 1.5), 1.0), top + 4.2, top + 5.1, OK_ROOF.darkened(0.3), OK_ROOF, M_STONE, M_STONE)
+	_beam(Vector3(_centre(ring).x + 4.0, top, _centre(ring).y), Vector3(_centre(ring).x + 4.0, top + 9.0, _centre(ring).y), 0.12, OK_ROOF)
+	# The step in the crown at the south-west corner: green glass cut into the white wall, three
+	# floors by the corner and one floor further in.
 	var sw := _kl_front(ring, OK_T5, OK_T6)
 	var c0 := lerpf(sw.x, sw.y, 0.0)
-	var c1 := lerpf(sw.x, sw.y, 0.15)
-	_kquad(minf(c0, c1), maxf(c0, c1), top - 6.2, top, 0.08, OK_GREEN)
+	var c1 := lerpf(sw.x, sw.y, 0.45)
+	_kquad(minf(c0, c1), maxf(c0, c1), top - 8.8, top - 2.6, 0.16, OK_GREEN.darkened(0.25))
+	for k in 2:
+		_kquad(minf(c0, c1), maxf(c0, c1), top - 6.0 + OK_STOREY * k, top - 5.8 + OK_STOREY * k, 0.2, OK_WHITE)
 	_collide(ring)

@@ -49,7 +49,7 @@ lean-to a brown-red mono-pitch.
 
 ## 5. Colour and material
 
-White #e2e0da, trim #c8c6bf, roof grey #62666d and #53575f, cream #d8d1bd, brown #8a4c3d, door
+White #e2e0da, trim #c8c6bf, roof grey #62666d and #53575f, cream #d8d1bd, brown #6e483b, door
 red #6e2f2c, canopy blue #5b839b. Everything in the city's one building surface.
 
 ## 6. Ground
