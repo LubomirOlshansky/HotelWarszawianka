@@ -2,6 +2,7 @@
 """Split F's Costa Padel athletes into one small model per player for the 3D padel mode.
 
 Usage: python3 -I tools/split_padel3d_athletes.py ATHLETES.glb OUT_DIR
+       python3 -I tools/split_padel3d_athletes.py --tidy OUT_DIR   (only the last step, on split models)
 
 The source file (F's own art, exported from Athletes.blend) holds four rigged players on a
 backdrop. Each output keeps one player's rig, skin, mesh and texture, moved to the origin, so a
@@ -13,6 +14,10 @@ the material's number times 51. shaders/padel3d_athlete.gdshader reads both.
 
 Blender turns every bone along its length. The outputs get plain joints instead: in the rest pose each
 joint's axes are the model's axes, so the motion code can work in body space without offsets.
+
+The last step tidies the players in skirts: the thigh under the skirt is drawn in, so a wide stance does
+not push it through the cloth, and the skirt gets a mark of its own (alpha SKIRT), so another person on
+the same rig can wear it in another colour than the shirt (padel3d/cast.gd). A model is tidied once.
 """
 import json
 import struct
@@ -189,10 +194,50 @@ class Subset:
         return self.take("nodes", index, fix)
 
 
+SKIRT = 20  # still "knit" to the shader (under half of 51), and told apart from a shirt's 0
+DRAWN_IN = 0.55
+
+
+def tidy(path: Path) -> bool:
+    doc, blob = read_glb(path)
+    names = [doc["nodes"][j].get("name", "") for j in doc["skins"][0]["joints"]]
+    if "tidied" in doc["asset"].get("extras", {}):
+        return False
+    data = bytearray(blob)
+    part = doc["meshes"][0]["primitives"][0]["attributes"]
+    look = Subset(doc, blob)
+    rows = {key: look.rows(part[key])[0] for key in ("POSITION", "COLOR_0", "JOINTS_0", "WEIGHTS_0")}
+    start = {key: doc["bufferViews"][doc["accessors"][part[key]]["bufferView"]].get("byteOffset", 0) for key in rows}
+    joint = [bound_at(row) for row in look.rows(doc["skins"][0]["inverseBindMatrices"])[0]]
+    main_bone = [names[j[max(range(4), key=w.__getitem__)]] for j, w in zip(rows["JOINTS_0"], rows["WEIGHTS_0"])]
+    knit = [c[3] < 25 for c in rows["COLOR_0"]]
+    if "cloth1" not in main_bone:
+        return False  # shorts: they are the thigh itself
+    hem = min(p[1] for p, b, k in zip(rows["POSITION"], main_bone, knit) if k and b.startswith("cloth"))
+    waist = min(p[1] for p, b, k in zip(rows["POSITION"], main_bone, knit) if k and b == "jersey")
+    # The skirt's coloured hem keeps the trim's own hue; only cloth in the shirt's hue needs the mark.
+    for i, (p, bone) in enumerate(zip(rows["POSITION"], main_bone)):
+        if knit[i] and p[1] < waist - 0.002 and (bone.startswith("cloth") or bone == "pelvis"):
+            data[start["COLOR_0"] + 4 * i + 3] = SKIRT
+        elif not knit[i] and bone in ("hip1", "hip-1") and p[1] > hem + 0.01:
+            hip, knee = joint[names.index(bone)], joint[names.index(bone.replace("hip", "knee"))]
+            along = min(max((hip[1] - p[1]) / (hip[1] - knee[1]), 0.0), 1.0)
+            k = DRAWN_IN * min((p[1] - hem - 0.01) / 0.05, 1.0)
+            x, z = (hip[a] + (knee[a] - hip[a]) * along for a in (0, 2))
+            struct.pack_into("<3f", data, start["POSITION"] + 12 * i, p[0] + (x - p[0]) * k, p[1], p[2] + (z - p[2]) * k)
+    doc["asset"].setdefault("extras", {})["tidied"] = 1
+    write_glb(path, doc, bytes(data[:doc["buffers"][0]["byteLength"]]))
+    return True
+
+
 def main() -> int:
     if len(sys.argv) != 3:
         print(__doc__)
         return 2
+    if sys.argv[1] == "--tidy":
+        for path in sorted(Path(sys.argv[2]).glob("*.glb")):
+            print(f"{path.name}: {'tidied' if tidy(path) else 'nothing to do'}")
+        return 0
     doc, blob = read_glb(Path(sys.argv[1]))
     out = Path(sys.argv[2])
     out.mkdir(parents=True, exist_ok=True)
@@ -208,6 +253,7 @@ def main() -> int:
         part.out["buffers"] = [{"byteLength": len(part.bin)}]
         target = out / (name.split(" ")[0].lower() + ".glb")
         write_glb(target, part.out, bytes(part.bin))
+        tidy(target)
         print(f"{target.name}: {target.stat().st_size / 1e6:.2f} MB")
     return 0
 

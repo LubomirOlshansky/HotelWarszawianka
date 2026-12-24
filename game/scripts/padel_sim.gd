@@ -22,6 +22,8 @@ extends RefCounted
 ## The AI reads the ball by simulating it ahead (`_plan`) and, by its skill and the incoming shot's
 ## pressure, sometimes misjudges it.
 
+const Power := preload("res://scripts/padel_power.gd")
+
 const LEN := 20.0
 const WID := 10.0
 const NET_X := 10.0
@@ -87,6 +89,13 @@ const HUMAN_SPREAD := 0.4
 ## The rivals (Prezes, Pan Zbyszek): skill and speed (m/s).
 const RIVAL_SKILL := [0.82, 0.86]
 const RIVAL_SPEED := [4.9, 5.0]
+## The PETARDA (padel_power.gd): the strokes that can be one, what it takes off the receiver's chance, and
+## the least chance a rival still has to read it.
+const HOT_SHOTS: Array[int] = [Shot.DRIVE, Shot.SMASH, Shot.VOLLEY]
+const HOT_PRESSURE := 0.34
+const HOT_OK_MIN := 0.5
+## A pixel match has about twice the hits a point of a 3D one, so each fills half as much of the bar.
+const HOT_GAIN := 0.5
 const CALLS := ["0", "15", "30", "40"]
 
 enum Shot { DRIVE, LOB, SMASH, VOLLEY, SERVE, BANDEJA }
@@ -237,10 +246,20 @@ var _stick_idle := 99.0
 var serve_tap := false
 var stalls := 0
 var stats := {"hits": 0, "smashes": 0, "glass": 0, "rallies": 0, "longest": 0, "perfect": 0, "your_hits": 0,
-		"pair_hits": 0, "clean": 0}
+		"pair_hits": 0, "clean": 0, "points": 0, "petardas": 0}
 ## Your best contact for the ball coming (sim time, -1 none): the ring closes at `cue_at - LEAD`.
 var cue_at := -1.0
 var cue_p := Vector3.ZERO
+## The power bar of each pair, 0..1 (padel_power.gd); the ball in play is a PETARDA; it has come off the
+## glass on the side that is to play it. `power_on` false: plain padel (Kuba's warm-up, the check's fixtures).
+var power_on := true
+var bars := [0.0, 0.0]
+var petarda := false
+var off_glass := false
+## You asked for a PETARDA on the next hard shot.
+var armed := false
+## How the rivals like to play (padel_pairs.gd `px`), empty: evenly.
+var taste := {}
 ## Extra fields for the next "hit" event (the human's tap: err, clean, aimed).
 var _hit_extra := {}
 ## The human's tap error for the hit being made (the aim leans on it); NAN: not a booked tap.
@@ -268,6 +287,8 @@ func setup(seed: int, partner: String, rivals: Array, warm := false) -> void:
 		pl.speed = speeds[i]
 		pl.human = i == 0
 		players.append(pl)
+	bars = [0.0, 0.0]
+	armed = false
 	points = [0, 0]
 	games = [0, 0]
 	warm_on = warm and not auto_human
@@ -286,6 +307,8 @@ func end_warmup() -> void:
 	games = [0, 0]
 	for k: String in stats:
 		stats[k] = 0
+	bars = [0.0, 0.0]
+	armed = false
 	events.append(["warm_done", {}])
 	start_point()
 
@@ -371,6 +394,8 @@ func start_point() -> void:
 	last_team = -1
 	bounces = 0
 	crossed = false
+	petarda = false
+	off_glass = false
 	rally_hits = 0
 	ball.p = Vector3(s.pos.x + dir * 0.4, s.pos.y, 0.9)
 	ball.v = Vector3.ZERO
@@ -402,6 +427,15 @@ func press(shot: int) -> void:
 		return
 	me.commit_at = at
 	me.commit_err = (cue_at - LEAD) - time
+
+
+## The flame button: with a full bar the next hard shot is a PETARDA; a second tap takes it back.
+func arm() -> void:
+	armed = not armed and flame_ready()
+
+
+func flame_ready() -> bool:
+	return power_on and not warm_on and Power.ready(float(bars[0]))
 
 
 func step(dt: float) -> void:
@@ -523,6 +557,7 @@ func _ball_step(h: float) -> void:
 				_point(s, "long" if ball.p.x < 0.5 or ball.p.x > LEN - 0.5 else "wide")
 			elif s != last_team and bounces >= 1:
 				stats["glass"] = int(stats["glass"]) + 1
+				off_glass = off_glass or ev == "glass"
 		"out":
 			var s := side_of(ball.p.x)
 			if s != last_team and bounces >= 1:
@@ -537,6 +572,8 @@ func _point(team: int, why: String) -> void:
 	live = false
 	if not warm_on:
 		points[team] = int(points[team]) + 1
+		if team == 0:
+			stats["points"] = int(stats["points"]) + 1
 	point_team = team
 	reason = why
 	phase = Phase.POINT
@@ -581,6 +618,8 @@ func _launch(pl: Player, from: Vector3, to: Vector2, t: float, shot: int, q: flo
 	last_team = pl.team
 	crossed = false
 	bounces = 0
+	petarda = bool(_hit_extra.get("petarda", false))
+	off_glass = false
 	last_shot = shot
 	last_q = q
 	rally_hits += 1
@@ -656,7 +695,8 @@ func _hit(pl: Player, shot: int, q: float) -> void:
 			for o in players:
 				if o.team != pl.team and absf(o.pos.x - NET_X) > 6.0:
 					deep += 1
-			if deep == 2 and absf(from.x - NET_X) < 4.5 and q > 0.45:
+			var drop: float = float(taste.get("drop", 0.0)) if pl.team == 1 else 0.0
+			if deep == 2 and q > 0.45 and (absf(from.x - NET_X) < 4.5 or (drop > 0.0 and rng.randf() < drop)):
 				# A drop shot: the pair is on the back glass, the ball dies short of the net.
 				to = Vector2(NET_X + dir * rng.randf_range(1.8, 3.4), _open_y(pl.team, 1.0))
 				t = Vector2(from.x, from.y).distance_to(to) / (7.5 + 2.0 * q)
@@ -667,11 +707,47 @@ func _hit(pl: Player, shot: int, q: float) -> void:
 		t *= 0.9
 	if pl.human and not auto_human:
 		to = _aim(pl, shot, to, q)
+	if pl.team == 1:
+		t /= float(taste.get("pace", 1.0))
+	t /= _use_power(pl, shot, q)
 	var err: float = (1.0 - q) * float(SCATTER[shot])
 	to += Vector2(rng.randfn(0.0, err), rng.randfn(0.0, err * 0.8))
 	to.y = clampf(to.y, -1.5, WID + 1.5)
 	serve_ball = false
 	_launch(pl, from, to, maxf(t, 0.25), shot, q)
+
+
+## The bar and the PETARDA at one return (padel_power.gd, as in the 3D match): what it adds to the ball's
+## pace. The hit's event says what happened: `petarda` (this one), `block` or `beaten` (your answer to
+## theirs), `glass` (clean off the back glass).
+func _use_power(pl: Player, shot: int, q: float) -> float:
+	if not power_on or warm_on:
+		return 1.0
+	var mine := pl.human and not auto_human
+	var answers := petarda
+	var clean := bool(_hit_extra.get("clean", false))
+	var ready := Power.ready(float(bars[pl.team])) and shot in HOT_SHOTS
+	var hot := ready and (armed if mine else (pl.team == 1 or auto_human) and q > 0.7 and rng.randf() < 0.6)
+	var pace := 1.0
+	if mine:
+		if answers:
+			_hit_extra["block" if clean else "beaten"] = true
+		if off_glass and clean:
+			_hit_extra["glass"] = true
+			pace = Power.GLASS_PACE
+		if not hot and _hit_extra.has("err"):
+			# The bar's sums count the timing from 0 at the ring to `clean` at its edge.
+			var gain := Power.fill(0.0, absf(float(_hit_extra["err"])) / CLEAN_S * 2.0 * Power.SWEET, 2.0 * Power.SWEET, off_glass, answers)
+			bars[0] = minf(1.0, float(bars[0]) + gain * HOT_GAIN)
+	elif (pl.team == 1 or auto_human) and not hot:
+		bars[pl.team] = minf(1.0, float(bars[pl.team]) + Power.GAIN_COMPUTER * HOT_GAIN)
+	if hot:
+		bars[pl.team] = 0.0
+		stats["petardas"] = int(stats["petardas"]) + (1 if pl.team == 0 else 0)
+		armed = false if mine else armed
+		_hit_extra["petarda"] = true
+		pace = Power.PACE
+	return pace
 
 
 ## Where you send it (critique 3.2): timing leans the ball, the stick places it. No stick: a tap on
@@ -732,7 +808,7 @@ func _home(team: int, shot: int, q := 0.7, to_y := WID * 0.5) -> void:
 	for pl in players:
 		if pl.team == team and pl.hit_at == time:
 			hitter_x = absf(pl.pos.x - NET_X)
-	var up := shot in [Shot.VOLLEY, Shot.SMASH, Shot.BANDEJA] or (shot == Shot.LOB and q > 0.55) \
+	var up: bool = (team == 1 and bool(taste.get("net", false)) and shot != Shot.SERVE) or shot in [Shot.VOLLEY, Shot.SMASH, Shot.BANDEJA] or (shot == Shot.LOB and q > 0.55) \
 			or (shot == Shot.DRIVE and q > 0.7 and hitter_x < 6.5)
 	var line := NET_LINE if up else BACK_LINE
 	var shift := (to_y - WID * 0.5) * 0.3
@@ -869,7 +945,12 @@ func _plan(team: int) -> void:
 	var pace := ball.v.length()
 	var diff := float(PRESSURE[last_shot]) * last_q + QDIFF * maxf(last_q - 0.45, 0.0) + clampf((pace - 13.0) / 28.0, 0.0, 0.3) \
 			+ clampf(0.3 - slack, 0.0, 0.5) * 0.7 + (0.05 if bool(best_c[4]) else 0.0)
-	var ok_p := clampf(1.0 - diff * (1.7 - best_pl.skill), OK_MIN if best_pl.team == 1 else 0.4, 0.985)
+	if petarda:
+		diff += HOT_PRESSURE
+	if team == 1:
+		diff *= float(taste.get("err", 1.0))
+	var floor_p := 0.4 if team == 0 else (HOT_OK_MIN if petarda else 1.0 - (1.0 - OK_MIN) * float(taste.get("err", 1.0)))
+	var ok_p := clampf(1.0 - diff * (1.7 - best_pl.skill), floor_p, 0.985)
 	var read := (best_pl.human and not auto_human) or rng.randf() < ok_p
 	best_pl.will_reach = true
 	best_pl.botch = false
@@ -1133,10 +1214,11 @@ func _choose(pl: Player, smash: bool) -> int:
 		if o.team != pl.team and absf(o.pos.x - NET_X) < 4.5:
 			at_net += 1
 	var my_d := absf(pl.pos.x - NET_X)
+	var like := taste if pl.team == 1 else {}
 	if smash:
 		# Close to the net and a good player: go for it; deeper, the bandeja keeps the net.
 		var go := 0.35 + pl.skill * 0.5 - maxf(my_d - 3.0, 0.0) * 0.12
-		return Shot.SMASH if rng.randf() < go else Shot.BANDEJA
+		return Shot.SMASH if rng.randf() < go * float(like.get("smash", 1.0)) else Shot.BANDEJA
 	if my_d < 4.0:
 		return Shot.LOB if (at_net == 0 and rng.randf() < 0.08) else Shot.DRIVE
 	var lob_p := 0.12
@@ -1146,7 +1228,7 @@ func _choose(pl: Player, smash: bool) -> int:
 		lob_p = 0.28
 	if my_d > 6.5 and bounces == 1 and ball.p.z < 0.9:
 		lob_p += 0.15
-	return Shot.LOB if rng.randf() < lob_p else Shot.DRIVE
+	return Shot.LOB if rng.randf() < lob_p * float(like.get("lob", 1.0)) else Shot.DRIVE
 
 
 ## A misread ball, reached: a poor contact that loses the point, padel's usual ways: into the net,
@@ -1163,6 +1245,8 @@ func _error(pl: Player) -> void:
 		last_team = pl.team
 		crossed = false
 		bounces = 0
+		petarda = false
+		off_glass = false
 		last_shot = Shot.DRIVE
 		last_q = 0.0
 		rally_hits += 1
