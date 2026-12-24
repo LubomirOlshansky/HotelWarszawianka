@@ -38,6 +38,10 @@ Each of these found a real fault in the first two batches, or would have saved a
 `check_sector_weight.py`. Meanwhile, headless: `check_mesh_quality` in three parts, `check_sites`, `check_place_scripts`.
 Never `tools/verify.sh` during the bake without `NW_NO_SETUP=1`: it starts a second bake over the first.
 
+After the bake and before the push: `godot --headless --path game --script res://tools/check_walk.gd` (about 3 min, never with `--fixed-fps`). It reads fresh
+sectors and the baked city, and it was the one red map job of the first batch: a road from `road_profiles.py` was over the 0.10 m limit in ten cells. When a
+new profile row means it, `-- --record` writes the new cells to `tools/check_walk_baseline.json`: read what it adds before committing.
+
 ## Traps
 
 - `road_profiles.py` laid every old profile again when its table got a new row, and put a wall into a lane 2.6 km away. Fixed in #2033: each row has its own stamp, and the `roadprofiles` step checks it.
@@ -49,7 +53,7 @@ Never `tools/verify.sh` during the bake without `NW_NO_SETUP=1`: it starts a sec
 - A surface of kind `grass` has no style and draws as sand. A lawn is kind `garden` with a tone.
 - A rule can be younger than a branch (`check_place_scripts` LOW_SOLID, 23 Dec): run the place checks after the join even when the branch was green.
 - When a place reaches main on its own while the batch is open, its rows arrive twice (`landmarks.gd`, `bake_sectors.py`).
-- Close the batch before the bake. A pass that comes later goes into the next one.
+- Close the batch before the bake. A pass that comes later goes into the next one. When the next batch is ready while this one is still in CI, send the batches after it as one pull request.
 
 ## What a place hands over
 
