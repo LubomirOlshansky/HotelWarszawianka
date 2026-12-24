@@ -12,7 +12,7 @@ extends "res://scripts/landmarks/shared.gd"
 
 const ZAMEK_STONE := Color("#e2d8c4")
 const ZYGMUNT_GRANITE := Color("#a39e96")  # steps (photo report zygmunt.md)
-const ZYGMUNT_STONE := Color("#9a9186")  # the shaft, grey-brown granite
+const ZYGMUNT_STONE := Color("#c9bda9")  # the shaft: pale warm granite in sun (2026-12-24, the 3D view)
 const ZYGMUNT_PLINTH := Color("#77746f")  # the pedestal, dark grey granite
 const ZYGMUNT_CAPITAL := Color("#4a443a")
 const ZYGMUNT_BRONZE := Color("#4f4a40")
@@ -309,8 +309,8 @@ func _build_zamkowy(_site: Dictionary) -> void:
 ## ring (0.88 m) people sit on all round, each tier of 24 blocks in slightly different browns
 ## with a dark joint between them, a rounded coping on the seat, the soil on top behind an iron
 ## railing. F's second look (2026-11-26, "the laweczki near the tree"): the flat grey rings read as
-## a fountain basin, not a bench. The tree itself is the laser scan's, made big by `tree_set`.
-const ZAMKOWY_OAK := Vector2(-682.4, -1552.2)
+## a fountain basin, not a bench. Its bare limbs stand all year; the leaves are zamkowy_summer.gd's.
+## ZAMKOWY_OAK, the trunk, is in shared.gd.
 const ZAMKOWY_BENCH := Color("#8f8170")   # the photo's warm grey-brown granite
 const ZAMKOWY_JOINT := Color("#4f463d")
 const ZAMKOWY_BLOCKS := 24
@@ -586,7 +586,7 @@ func _zamkowy_star(at: Vector3, ax: Vector3, n: Vector3, r_out: float, r_in: flo
 ## square. Spec docs/landmarks/specs/mansjonaria.md.
 const MJ_N := Vector2(-689.81, -1564.41)
 const MJ_S := Vector2(-679.35, -1575.45)
-const MJ_WALL := Color("#dccf9f")
+const MJ_WALL := Color("#e8dfc0")  # paler cream (2026-12-24, the 3D view in sun)
 const MJ_BUTTRESS := Color("#c9bb8c")   # a shade darker than the wall (F's photo)
 const MJ_TRIM := Color("#e8dfc2")
 const MJ_STONE := Color("#77736a")   # the window surrounds, dark stone
@@ -783,8 +783,8 @@ const TEATR_COPPER := Color("#7fa894")   ## the green copper roofs (T06-08)
 ## The Royal Castle (Zamek Królewski). Pass 1 kept LoD2's mass in its skin and added the stone
 ## plinth; pass 2 (2026-11-02, from 13 Commons photos and the GUGiK orthophoto, refs/zamek/ on the
 ## Mac) adds what makes it read as the castle: the Clock Tower's shaft with its cream quoins, the
-## gate, the iron balcony, four clock dials, and its green copper helm with the lantern, a second
-## onion and the spire; the two square corner turrets of the west front with their bulbous caps;
+## gate, the iron balcony, four clock dials, and its pear-shaped copper helm that runs up into a beaded
+## spire; the two square corner turrets of the west front with their bulbous caps;
 ## the cream-white Vistula front over a rusticated ground floor with its cornice; the oval central
 ## risalit with its copper dome and gilt figures; and the row of tubbed ball trees on the terrace
 ## in front of it. Spec docs/landmarks/specs/zamek.md.
@@ -2016,8 +2016,8 @@ func _ledge(a: Vector2, b: Vector2, c: Vector2, d: Vector2, y: float, col: Color
 
 ## The Clock Tower: the shaft (0.3 m proud of the mapped one) with cream quoins and string
 ## courses, the gate to the courtyard, the balcony (stone slab, iron rail) two thirds up, a dial on every face, the
-## cornice with a gilt frieze, then the helm: the copper onion, the open lantern, a second onion,
-## the spire with two gilt balls and a flag (56 m).
+## cornice with a gilt frieze, then the helm: one copper pear with four dormers, the beaded spire
+## with a gilt ball and a flag (56 m).
 func _zamek_clock_tower() -> void:
 	_o = ZAMEK_CLOCK
 	_a = ZAMEK_FRONT
@@ -2061,22 +2061,22 @@ func _zamek_clock_tower() -> void:
 		_zamek_clock(_w(f.x * (h + 0.02), f.y * (h + 0.02)), g + 24.0, nrm)
 	_lbox(0.0, 0.0, h + 0.4, h + 0.4, g + 29.5, g + 30.3, ZAMEK_CREAM, M_STONE, ZAMEK_CREAM)
 	_lbox(0.0, 0.0, h + 0.15, h + 0.15, g + 30.3, g + 30.7, ZAMEK_GILT, M_STONE, ZAMEK_GILT)
-	# the helm
+	# the helm (3D view and a street photo, 2026-12-24: one pear of copper that runs up into a beaded spire,
+	# a dormer to each side; it had a cream lantern and a second onion)
 	var c := ZAMEK_CLOCK
 	_mode = M_STONE
-	var prof := [[4.4, 30.7], [4.4, 32.0], [5.0, 33.6], [4.6, 35.2], [3.2, 37.0], [1.9, 38.4]]
+	var prof := [[4.6, 30.7], [4.5, 31.4], [3.8, 31.7], [4.2, 33.2], [4.05, 34.6], [3.3, 36.3], [2.2, 37.9], [1.3, 39.5], [0.8, 41.0],
+			[1.15, 42.0], [1.05, 43.2], [0.5, 44.2], [0.72, 45.0], [0.35, 45.9], [0.55, 46.8], [0.3, 47.8], [0.2, 50.0]]
 	for k in prof.size() - 1:
 		_frustum(_circle(c, float(prof[k][0]), 8), g + float(prof[k][1]), _circle(c, float(prof[k + 1][0]), 8),
-				g + float(prof[k + 1][1]), ZAMEK_COPPER.lightened(0.03 * k), ZAMEK_COPPER)
-	_prism(_circle(c, 1.8, 8), g + 38.4, g + 42.0, ZAMEK_CREAM, Color(0, 0, 0, 0), M_MONUMENT)
-	_prism(_circle(c, 2.05, 8), g + 42.0, g + 42.4, ZAMEK_CREAM, ZAMEK_COPPER, M_STONE, M_STONE)
+				g + float(prof[k + 1][1]), ZAMEK_COPPER.lightened(0.03 * (k % 3)), ZAMEK_COPPER)
+	for f: Vector2 in [Vector2(0, 1), Vector2(0, -1), Vector2(1, 0), Vector2(-1, 0)]:
+		_lbox(f.x * 3.7, f.y * 3.7, 0.75, 0.75, g + 32.2, g + 34.6, ZAMEK_COPPER, M_STONE, ZAMEK_COPPER.darkened(0.1))
+		var nrm := _a * f.x + _b * f.y
+		_arch_panel(_w(f.x * 4.46, f.y * 4.46), Vector2(nrm.y, -nrm.x), nrm, 0.42, g + 32.6, g + 33.7, ZAMEK_GATE, 0.03, M_STONE)
 	_mode = M_STONE
-	var cap := [[1.6, 42.4], [2.1, 43.4], [1.6, 44.6], [0.6, 45.8], [0.2, 46.4]]
-	for k in cap.size() - 1:
-		_frustum(_circle(c, float(cap[k][0]), 8), g + float(cap[k][1]), _circle(c, float(cap[k + 1][0]), 8),
-				g + float(cap[k + 1][1]), ZAMEK_COPPER, ZAMEK_COPPER)
-	_prism(_circle(c, 0.14, 4), g + 46.4, g + 55.6, ZAMEK_COPPER, ZAMEK_COPPER, M_STONE, M_STONE)
-	for y: float in [49.6, 55.6]:
+	_prism(_circle(c, 0.14, 4), g + 49.8, g + 55.6, ZAMEK_COPPER, ZAMEK_COPPER, M_STONE, M_STONE)
+	for y: float in [55.6]:
 		_prism(_circle(c, 0.42, 6), g + y, g + y + 0.75, ZAMEK_GILT, ZAMEK_GILT, M_STONE, M_STONE)
 	_wall(c + _a * 0.15, c + _a * 1.6, g + 53.6, g + 54.6, _b, ZAMEK_COPPER)
 	_wall(c + _a * 1.6, c + _a * 0.15, g + 53.6, g + 54.6, -_b, ZAMEK_COPPER)
