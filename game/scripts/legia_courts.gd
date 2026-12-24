@@ -188,6 +188,17 @@ func _dome(st: SurfaceTool, g: Dictionary) -> void:
 					c = s
 				for v in [a, b, c]:
 					st.add_vertex(xf * v)
+	# a car stops at it; its foot is steep, so a box a little inside the skin will do
+	var body := StaticBody3D.new()
+	body.name = "LegiaDomeCollider%d" % GROUPS.find(g)
+	body.set_meta(&"solid", &"landmark")
+	var box := BoxShape3D.new()
+	box.size = Vector3(half.x * 2.0 - 1.0, h * 0.6, half.y * 2.0 - 1.0)
+	var shape := CollisionShape3D.new()
+	shape.shape = box
+	body.add_child(shape)
+	body.transform = xf * Transform3D(Basis.IDENTITY, Vector3(0, h * 0.3, 0))
+	part_winter(body)
 	_box(st, xf, Vector3(half.x - 6.0, 1.4, -half.y + 0.3), Vector3(3.2, 2.8, 3.0), SCREEN)
 	_box(st, xf, Vector3(-half.x + 5.0, 0.9, half.y - 0.2), Vector3(2.6, 1.8, 1.8), Color("#aab2b0"))
 

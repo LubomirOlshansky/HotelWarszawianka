@@ -324,3 +324,7 @@ func _on_season(season: int) -> void:
 		mi.visible = season != Weather.SEASON_WINTER
 	for mi: MeshInstance3D in winter_meshes:
 		mi.visible = season == Weather.SEASON_WINTER
+	for place in get_children():
+		for n in place.get_children():
+			if n is CollisionObject3D and n.is_in_group(&"winter_set"):
+				(n as CollisionObject3D).collision_layer = 1 if season == Weather.SEASON_WINTER else 0

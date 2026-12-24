@@ -449,6 +449,9 @@ func _build_and_count(places: Node3D, map: Node3D, ctx: Dictionary) -> void:
 		for mi: MeshInstance3D in places.winter_meshes:
 			if mi.visible != (season == Weather.SEASON_WINTER):
 				problems.append("%s is wrong in %s" % [mi.name, season])
+		var domes := places.find_children("LegiaDomeCollider*", "StaticBody3D", true, false)
+		if domes.size() != 3 or domes.any(func(b: StaticBody3D) -> bool: return (b.collision_layer != 0) != (season == Weather.SEASON_WINTER)):
+			problems.append("the air domes do not stop a car in winter only (season %d)" % season)
 	turn.free()
 	# The Christmas sets (Place.pour_xmas) and the places' own Christmas parts, bodies too: up and gone
 	# with the map's (map_builder.gd `show_xmas`), as the tree on Plac Zamkowy is (check_solids.gd S7).

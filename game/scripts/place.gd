@@ -123,6 +123,13 @@ func part_xmas(node: Node3D) -> void:
 	part(node)
 
 
+## `part` for a body that stands only in Zima (an air dome): places.gd `_on_season` gives and takes its layer,
+## because a hidden body still stops a car.
+func part_winter(body: CollisionObject3D) -> void:
+	body.add_to_group(&"winter_set")
+	part(body)
+
+
 ## Puts a node into the Christmas set, shown or gone as the set is now. A map without one (a check's
 ## stand-in) keeps the node as it is.
 func join_xmas(node: Node3D) -> void:
