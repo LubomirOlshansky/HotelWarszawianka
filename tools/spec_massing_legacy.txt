@@ -5,7 +5,6 @@
 adwentysci.md
 alberta.md
 anna.md
-archikatedra.md
 arkadia.md
 ateneum.md
 augustyn.md

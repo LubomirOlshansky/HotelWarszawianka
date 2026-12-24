@@ -160,6 +160,14 @@ const FINISH_ACROSS := 26.0
 ## this big (PT: the ring was StopAssist.RING - 0.5, bigger than the zone that counts). The kerb ring
 ## itself (`_kerb_near`) already stands on the pavement side of the lane, not in the building.
 const ARRIVE_R := 9.0
+## Kemal's stop is the race finish's circle, which reaches both carriageways (`shop_stops`).
+const SHOP_R := RaceSession.FINISH_RADIUS
+## The car's own lane is looked for within this (m) when the two sides are compared.
+const SHOP_SNAP := 40.0
+## After the counter: the free places tried along Kemal's kerb (m on from the door), and how far
+## CarSpot may move one before it is no longer the kerb lane.
+const KERB_TRIES := [0.0, 8.0, 16.0, -8.0]
+const KERB_SLIP := 1.0
 const STOP_KMH := 12.0
 const HOLD := 0.8
 ## Faster than this the player is driving, and the call's clock counts (km/h).
@@ -252,6 +260,7 @@ var _hold_t := 0.0
 var _stage_t := 0.0
 var _bag_t := 0.0
 var _shop_kerb := {}
+var _shop_other := Vector2.INF
 var _palm_kerb := {}
 var _porsza: Node3D
 var _porsza_d = null
@@ -280,6 +289,8 @@ var _race_noted := {}
 ## Puts the car at (position, yaw) at once, the camera cut too (main.gd `_place_car`, set after
 ## the join, as street_meet.gd's).
 var place_car: Callable
+## free_spot(at, yaw): the nearest free place for the car, or INF.
+var free_spot: Callable
 var _rank_t := 0.0
 var _sticker: MeshInstance3D
 var _stand_ui: KebabStandUi
@@ -874,10 +885,42 @@ func _to_shop() -> void:
 	stage = Stage.TO_SHOP
 	_hold_t = 0.0
 	var r: Vector3 = _shop_kerb["ring"]
-	_shop_from = Vector2(car.global_position.x, car.global_position.z).distance_to(Vector2(r.x, r.z))
+	var here := Vector2(car.global_position.x, car.global_position.z)
+	var nose: Vector3 = -car.global_transform.basis.z
+	var stops := shop_stops(graph, Vector2(r.x, r.z), int(_shop_kerb["edge"]), float(_shop_kerb["s"]), here, Vector2(nose.x, nose.z))
+	var stop := stops[0]
+	_shop_other = stops[-1]
+	_shop_from = here.distance_to(stop)
 	_shop_said = 0
-	set_target(Vector2(r.x, r.z), false, Vector3.INF, ARRIVE_R)  # the ring is the zone `_arrived` tests
-	_log("to KEBAB U KEMALA: %.0f m" % Vector2(car.global_position.x, car.global_position.z).distance_to(Vector2(r.x, r.z)))
+	set_target(stop, false, Vector3.INF, SHOP_R)  # the ring is the zone `_arrived` tests
+	_log("to KEBAB U KEMALA: %.0f m, %s" % [_shop_from, "his own kerb" if stop.distance_to(Vector2(r.x, r.z)) < ARRIVE_R else "across the street"])
+
+
+## Where the drive to Kemal's ends for a car at `from` heading `way`: his own carriageway or, on a dual
+## road, the other one level with the shop, whichever is nearer by road. His door is on the far side of
+## Aleje Jerozolimskie for a car from the Pawilon, and the way round to it was 600 m past the shop and
+## back. [the stop, the same place on the other carriageway]: the arrow, the metres and the route all
+## follow one point (target_route.gd), and stopping at either counts. A street with one carriageway has one.
+static func shop_stops(g: LaneGraph, ring: Vector2, edge: int, s: float, from: Vector2, way: Vector2) -> PackedVector2Array:
+	var across := far_side(g, ring, edge, s)
+	if across.is_empty():
+		return PackedVector2Array([ring])
+	var far := lane_toward(g, across[0], across[1], ring)
+	var hit := g.snap(from, SHOP_SNAP, way, true)
+	if hit.is_empty():
+		hit = g.snap(from, SHOP_SNAP, Vector2.ZERO, true)
+	if hit.is_empty() or road_to(g, hit, across[0], across[1]) >= road_to(g, hit, edge, s):
+		return PackedVector2Array([ring, far])
+	return PackedVector2Array([far, ring])
+
+
+## Road metres from lane hit `hit` (LaneGraph.snap) to `s` on edge `edge`, INF without a way.
+static func road_to(g: LaneGraph, hit: Array, edge: int, s: float) -> float:
+	var e: int = hit[0]
+	var at: float = hit[2]
+	if e == edge and at <= s:
+		return s - at
+	return g.e_len[e] - at + g.distances_to(g.e_a[edge], INF, false)[g.e_b[e]] + s
 
 
 ## Kemal's kerb on the map while the opening is next (story_quests.gd `_gold_at`), found once.
@@ -918,10 +961,9 @@ func _run_tick(dt: float) -> void:
 	var kmh: float = v[1]
 	match stage:
 		Stage.TO_SHOP:
-			var r: Vector3 = _shop_kerb["ring"]
-			_status("st_shop", r, at, 0.0)
-			_shop_lines(Vector2(at.x, at.z).distance_to(Vector2(r.x, r.z)))
-			if _arrived(dt, at, kmh, v[2], r):
+			_status("st_shop", _target, at, 0.0)
+			_shop_lines(Vector2(at.x, at.z).distance_to(Vector2(_target.x, _target.z)))
+			if _arrived(dt, at, kmh, v[2], _target, _shop_other, SHOP_R):
 				_counter()
 		Stage.TO_PALM:
 			_bag_t += dt
@@ -977,12 +1019,12 @@ func quest_objective() -> Array:
 
 
 ## `landmark`: the goal's own place when it stands on an island across the carriageways (the Palm on
-## Rondo de Gaulle'a); stopping within PALM_AREA_R of it counts as well as the kerb ring, so a player
+## Rondo de Gaulle'a), or Kemal's other carriageway; stopping within `reach` of it counts as well, so a player
 ## who drives straight onto the island is not punished. The ring still shows the kerb point.
-func _arrived(dt: float, at: Vector3, kmh: float, flying: bool, to: Vector3, landmark := Vector2.INF) -> bool:
+func _arrived(dt: float, at: Vector3, kmh: float, flying: bool, to: Vector3, landmark := Vector2.INF, reach := ARRIVE_R) -> bool:
 	var here := Vector2(at.x, at.z)
-	if not flying and kmh < STOP_KMH and (here.distance_squared_to(Vector2(to.x, to.z)) <= ARRIVE_R * ARRIVE_R \
-			or (landmark.is_finite() and here.distance_squared_to(landmark) <= PALM_AREA_R * PALM_AREA_R)):
+	if not flying and kmh < STOP_KMH and (here.distance_squared_to(Vector2(to.x, to.z)) <= reach * reach \
+			or (landmark.is_finite() and here.distance_squared_to(landmark) <= reach * reach)):
 		_hold_t += dt
 	else:
 		_hold_t = 0.0
@@ -1052,7 +1094,35 @@ func _stand_done(r: Dictionary) -> void:
 		wallet.release_save()
 	else:
 		_save(Saved.BOUGHT)
+	_to_kerb()
 	_to_palm(false)
+
+
+## The car waits at Kemal's own kerb, facing the Palm, when the counter closes on a stop made across the
+## street: from the far side the way to the Palm is 600 m longer, with the kebab cooling. It is moved
+## before the first frame of the city is drawn again, and stays where it is when the kerb is taken.
+func _to_kerb() -> void:
+	if car == null or not place_car.is_valid() or not free_spot.is_valid() or not _shop_kerb.has("edge"):
+		return
+	var r: Vector3 = _shop_kerb["ring"]
+	if Vector2(car.global_position.x, car.global_position.z).distance_to(Vector2(r.x, r.z)) <= ARRIVE_R:
+		return
+	for on: float in KERB_TRIES:
+		var pose := kerb_pose(graph, int(_shop_kerb["edge"]), float(_shop_kerb["s"]) + on)
+		var spot: Vector3 = free_spot.call(pose.origin, pose.basis.get_euler().y)
+		if spot != Vector3.INF and Vector2(spot.x, spot.z).distance_to(Vector2(pose.origin.x, pose.origin.z)) <= KERB_SLIP:
+			place_car.call(spot, pose.basis.get_euler().y)
+			return
+	_log("no free place at Kemal's kerb: the car stays")
+
+
+## The pose of a car in the kerb lane of `edge` at `s`, going the lane's way.
+static func kerb_pose(g: LaneGraph, edge: int, s: float) -> Transform3D:
+	var at := clampf(s, g.e_s0[edge], g.e_s1[edge])
+	var d := g.direction(edge, at)
+	var right := Vector2(-d.y, d.x)
+	var p := lane_toward(g, edge, at, g.point_at(edge, at, 0.0) + right * 50.0)
+	return Transform3D(Basis(Vector3.UP, atan2(-d.x, -d.y)), Vector3(p.x, g.surface(edge, p), p.y))
 
 
 func _card_pressed(index: int) -> void:
@@ -1514,23 +1584,36 @@ func _start_race() -> void:
 ## with the shop on either side is home, for him and for the player (`RaceSession.home_at` with the
 ## race's `ends`); elsewhere it is the ring itself.
 static func race_finish(g: LaneGraph, ring: Vector2, edge: int, s: float) -> Vector2:
-	var way := g.direction(edge, s)
-	var hit: Array = g.snap(ring, FINISH_ACROSS, -way)
-	if hit.is_empty():
-		return ring
-	var f: int = hit[0]
-	if f == edge or f == g.e_reverse[edge] or absf(g.height(f, float(hit[2])) - g.height(edge, s)) > 1.5:
-		return ring
-	var p := g.point_at(f, float(hit[2]), 0.0)
-	if p.distance_to(ring) > FINISH_ACROSS:
+	var across := far_side(g, ring, edge, s)
+	if across.is_empty():
 		return ring
 	# On the shop's carriageway, in its lane nearest the other one (the ring is drawn on the road,
 	# check_story_goals.gd; the median between can be tram tracks): the kerb ring and the far
 	# carriageway's lanes are both inside the circle.
-	var best := ring
+	var p := g.point_at(across[0], across[1], 0.0)
+	var best := lane_toward(g, edge, s, p)
+	return best if best.distance_to(p) < ring.distance_to(p) else ring
+
+
+## The separate carriageway the other way level with the kerb ring: [edge, s], or [] on a street
+## without one within FINISH_ACROSS m.
+static func far_side(g: LaneGraph, ring: Vector2, edge: int, s: float) -> Array:
+	var hit: Array = g.snap(ring, FINISH_ACROSS, -g.direction(edge, s))
+	if hit.is_empty():
+		return []
+	var f: int = hit[0]
+	if f == edge or f == g.e_reverse[edge] or absf(g.height(f, float(hit[2])) - g.height(edge, s)) > 1.5 \
+			or g.point_at(f, float(hit[2]), 0.0).distance_to(ring) > FINISH_ACROSS:
+		return []
+	return [f, float(hit[2])]
+
+
+## The point at `s` of edge `edge` in its lane nearest `to`.
+static func lane_toward(g: LaneGraph, edge: int, s: float, to: Vector2) -> Vector2:
+	var best := Vector2.INF
 	for lane in g.e_lanes[edge]:
 		var q := g.point_at(edge, s, g.lane_offset(edge, lane))
-		if q.distance_to(p) < best.distance_to(p):
+		if best == Vector2.INF or q.distance_to(to) < best.distance_to(to):
 			best = q
 	return best
 
