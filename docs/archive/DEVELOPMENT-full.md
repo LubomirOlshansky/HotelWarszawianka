@@ -5503,6 +5503,20 @@ System Trace: the iPhone 11 at ×2 holds 60 at its lowest GPU clock, Loop G1 abo
 
 ## Map data
 
+**Lane changes redrawn (2026-12-24).** `tools/lane_lines.py` (post-pass, after lane_tapers and before
+road_layers; verify step `lanelines`) redraws the painted lines where a street's lane count changes
+between two OSM ways: 378 places. Lanes that go on are paired through the graph's links, their lines run
+through and drift over the widening asphalt, and only the lane that opens or closes starts or ends, by
+paint. 625 lane-graph edges bend with them, so traffic and the race line drive the drawn lanes: kept
+lanes that jump over 1 m went 510 -> 126. Left alone: 52 with lanes on top of each other, 46 without
+lines, 10 whose lines lie off the lanes, 18 others (`--list` names each). The map keeps `lane_lines`
+(`done` = nodes seen, `ends` = where a line may start or stop; street_pass rule L2 reads it).
+`tools/road_layers.py` now also moves kerbs: the November taper passes widened asphalt and left the old
+kerb standing in it at about 640 stretches (7.4 km); 637 go to the edge with their gutters, edge lines
+and drops, and kerbs buried in a tram bed (Prosta, Królewska) come out to the asphalt. Markings
+19485 -> 19541; parked cars in a bent lane step aside or go (22456 -> 22444). Ratchets: line jogs 26 -> 22, lines under zebras 4 -> 0, edge lines across kerbs
+89 -> 91 (two at slip-road tips, their kerb is now on the asphalt).
+
 **Road layers made to agree (2026-12-23, F: "why is this road spoiled").** `tools/road_layers.py`, the
 last of the road post-passes (after quay_water), fits the layers that separate passes had moved apart:
 566 tram bed and grass cross-sections back to their kerb, 303.7 km of white line along kerbs turned

@@ -504,7 +504,9 @@ func _race(name: String, over := {}) -> Dictionary:
 	return r
 
 
-## #1778 golden for the stopped-player start that exercises the old recovery ladder.
+## #1778 golden for the stopped-player start that exercises the old recovery ladder. Its time follows the
+## lane graph: 108.77 -> 107.28 s when Książęca's lanes were bent along their paint (lane_lines.py,
+## 2026-12-24), by the same route with the same one turn back.
 func _legacy_blocked_start() -> void:
 	const SWITCH := "NW_COMMIT_PREVIEW"
 	var had_switch := OS.has_environment(SWITCH)
@@ -517,7 +519,7 @@ func _legacy_blocked_start() -> void:
 		OS.unset_environment(SWITCH)
 	var route := PackedInt32Array([2201, 1410, 1411, 2178, 4831, 190, 193, 4562, 4563, 2175, 2176,
 			2186, 1438, 4441, 2935, 5123, 385, 4326, 4327])
-	_expect(row["finished"] and is_equal_approx(float(row["time"]), 108.77)
+	_expect(row["finished"] and is_equal_approx(float(row["time"]), 107.28)
 			and PackedInt32Array(row["edges"]) == route and int(row["turned_back"]) == 1
 			and int(row["overlaps"]) == 0 and int(row["slips_seen"]) == 0,
 			"commit_preview=false diverged from the #1778 stopped-player start (%.2f s)" % row["time"])

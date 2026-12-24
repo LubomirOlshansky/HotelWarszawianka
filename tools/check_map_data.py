@@ -170,8 +170,11 @@ from check_furniture import verify_map as verify_furniture_map
 # nine small trees (trees3d 310542 -> 310596, trees3d_crown 51757 -> 51766).
 # Road layers (2026-12-23, tools/road_layers.py): the white lines along kerbs became 4487 gutter strips
 # (edge lines 5605 -> 1618) and the painted lanes got 5526 wheel-track strips (markings 13427 -> 19485).
-EXPECTED = {"trees3d": 310596, "pois": 7552, "trees3d_crown": 51766, "parked": 22456,
-            "surfaces": 1645, "markings": 19485, "symbols": 3840, "lamps": 11578,
+# Lane changes redrawn (2026-12-24, tools/lane_lines.py): 378 places, their lines in fewer or more
+# pieces, 637 kerbs back on the edge of the asphalt (markings 19485 -> 19541),
+# 3 parked cars out of the bent lanes of Okólnik and Plac Dąbrowskiego (parked 22456 -> 22444).
+EXPECTED = {"trees3d": 310596, "pois": 7552, "trees3d_crown": 51766, "parked": 22444,
+            "surfaces": 1645, "markings": 19541, "symbols": 3840, "lamps": 11578,
             "tram_xings": 116, "tram_noses": 34, "kerbs": 9497}
 # Street furniture pilot (2026-12-21): 44 supports and heads, 36 mapped rows suppressed,
 # and six D-6 boards sharing one payload.

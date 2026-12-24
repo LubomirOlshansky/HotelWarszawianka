@@ -1,0 +1,27 @@
+- Where a street gains or loses a lane, the painted lines now run straight through and only the lane that opens or closes starts or ends. About 380 places across the city, for example on Aleje Jerozolimskie, Prosta and Wał Miedzeszyński.
+- Cars follow the painted lanes there instead of hopping sideways.
+- Kerbs that stood out in the road or inside a tram bed are back at the edge of the asphalt, for example on Prosta and Królewska.
+
+## Backlog
+- fixed: Prosta (-2059, 205), the kerb ran inside the tram bed, 1.5 m from the asphalt
+- fixed: the taper passes of 14 November widened asphalt and left the old kerb standing in it (about 640 stretches, 7.4 km); `tools/road_layers.py --check` now fails on a kerb off the edge of its road
+- fixed: `check_bike_riders` hung on random traffic (a queue on the street, a second bike close behind); it clears the street first
+- found: 126 lane changes the pass leaves as they were (`python3 -I tools/lane_lines.py --list`): 52 where OSM's two directions lie on top of each other, 46 with no lane lines, 28 others
+
+## Evidence
+Whole city, old map and new map:
+
+| | old | new |
+| --- | --- | --- |
+| sideways jumps in the lane lines | 157 | 54 |
+| lines broken off beside their continuation at a lane change | 137 | 91 |
+| lanes that go on but jump more than 1 m between two graph edges | 510 | 126 |
+| places with two or more kinds of drawing fault | 120 | 89 |
+| kerb stretches off the edge of their road (at least 0.7 m) | 637 | 0 |
+
+Cloud probe, prebuilt city, High, 1266x585, no traffic: the 3D view draws the same.
+
+| | old | new |
+| --- | --- | --- |
+| Wał Miedzeszyński (1552, -64), main + shadow pass | 42 + 24 draws, 0.41 M triangles | 42 + 24 draws, 0.41 M triangles |
+| Aleje Jerozolimskie (-740, 436), main + shadow pass | 59 + 34 draws, 0.69 M triangles | 59 + 34 draws, 0.69 M triangles |
