@@ -228,6 +228,8 @@ func _initialize() -> void:
 	_approaches()
 	_janusz_side_offer()
 	_retry_race()
+	_later_two_things()
+	_later_story_taken()
 	_order_holds_janusz()
 	_reminders()
 	if _problems == 0:
@@ -599,8 +601,8 @@ func _road_lesson() -> void:
 		car.free()
 		hud.free()
 		w.free()
-	_expect(First10.steer_due({"dist_m": 55.0, "side": -1}, 10.0, 300.0) == 0 and First10.steer_due({"dist_m": 55.0, "side": -1}, 20.0, 300.0) == -1
-			and First10.steer_due({"dist_m": 90.0, "side": -1}, 40.0, 300.0) == 0 and First10.steer_due({}, 10.0, 300.0) == 0,
+	_expect(First10.steer_due({"dist_m": 90.0, "side": -1}, 10.0, 300.0) == 0 and First10.steer_due({"dist_m": 90.0, "side": -1}, 20.0, 300.0) == -1
+			and First10.steer_due({"dist_m": 140.0, "side": -1}, 40.0, 300.0) == 0 and First10.steer_due({}, 10.0, 300.0) == 0,
 			"road: a faster car gets the STEER cue sooner, never far from the turn")
 
 
@@ -2137,6 +2139,116 @@ func _janusz_side_offer() -> void:
 		riv.free()
 
 
+## LATER to Kebabulo's call: a short race and a short order on one card, whichever of them can be had.
+func _later_two_things() -> void:
+	for case: String in ["race", "order", "close", "no janusz", "never stops", "no stand", "busy"]:
+		var r := _win_rig()
+		var g: First10 = r.g
+		var hud: ToyHud = r.hud
+		var w: Wallet = r.w
+		var riv := ToyRivals.new()
+		riv.stage = case != "no janusz"
+		riv.stopped = case != "never stops"
+		g.rivals = riv
+		var stands := ToyStands.new()
+		if case == "no stand":
+			stands.offer = {}
+		var real_jobs: Node = g.jobs
+		g._first_win_end("skipped")
+		g.jobs = stands
+		var events: Array[String] = []
+		g.beat.connect(func(id: String, how: String, _at: float) -> void:
+			if id == "later":
+				events.append(how))
+		var tk := ToyPutOff.new()
+		tk.declines = 1
+		tk.held = false
+		g.link_tajny(tk)
+		tk.put_off.emit()
+		_win_clock(g, g.t + First10.LATER_DELAY - 1.0)
+		_expect(not hud.cards_up(), "later %s: no card on the call's heels" % case)
+		_win_clock(g, g.t + 1.5 + (First10.CHOICE_HALINA_WAIT if case == "never stops" else 0.0))
+		var count := 1 if case in ["no janusz", "never stops", "no stand"] else 2
+		_expect(hud.card_is(g) and hud.side and hud.card_optional and hud.buttons == count and hud.card_close() == count,
+				"later %s: a side card with %d buttons and a ✕ (%d)" % [case, count, hud.buttons])
+		match case:
+			"race", "no stand": hud.press(0)
+			"order": hud.press(1)
+			"no janusz", "never stops": hud.press(0)
+			"close": hud.press_card_close()
+			"busy": _win_clock(g, g.t + First10.CHOICE_LIFE + 0.5)
+		_expect(riv.started == (case in ["race", "no stand"]) and not riv.waiting, "later %s: the race starts only when asked for" % case)
+		_expect(stands.taken == (case in ["order", "no janusz", "never stops"]), "later %s: so does the order" % case)
+		if case != "no stand":  # that one is Janusz's own card (`_janusz_side_offer`)
+			_expect(events == ["shown", {"race": "race", "order": "order", "no janusz": "order", "never stops": "order", "close": "exit", "busy": "expired"}[case]],
+					"later %s: told once (%s)" % [case, events])
+		_expect(not hud.cards_up() and w.intro.has("choice"), "later %s: the card is gone and used up" % case)
+		_expect(riv.cooled == (case in ["order", "close", "busy"]), "later %s: Janusz does not ask again at once" % case)
+		if stands.taken:
+			g.tick()
+			_expect(riv.guide_hold, "later %s: no roadside offer on the way to the stand" % case)
+			stands.taken = false  # the stand took the order
+		tk.put_off.emit()
+		_win_clock(g, g.t + First10.LATER_DELAY + First10.CHOICE_HALINA_WAIT + 1.0)
+		_expect(not hud.cards_up() and not riv.guide_hold, "later %s: a second LATER brings no second card" % case)
+		g.jobs = real_jobs
+		_win_free(r)
+		riv.free()
+		stands.free()
+		tk.free()
+
+
+## LATER, then the player rings Kebabulo back before the card is due: it must not wait for the chapter's end.
+func _later_story_taken() -> void:
+	for wait: float in [0.0, First10.LATER_DELAY + 0.5]:  # before Janusz is sent for, and while he rolls up
+		var r := _win_rig()
+		var g: First10 = r.g
+		var riv := ToyRivals.new()
+		riv.stage = true
+		g.rivals = riv
+		var stands := ToyStands.new()
+		var real_jobs: Node = g.jobs
+		g._first_win_end("skipped")
+		g.jobs = stands
+		riv.stopped = false
+		var tk := ToyPutOff.new()
+		tk.declines = 1
+		tk.held = false
+		g.link_tajny(tk)
+		tk.put_off.emit()
+		_win_clock(g, g.t + wait)
+		tk.saved = 1
+		_win_clock(g, g.t + First10.LATER_DELAY + First10.CHOICE_HALINA_WAIT + 2.0)
+		_expect(not r.hud.cards_up() and not riv.waiting and not riv.guide_hold, "later, story taken after %.1f s: no card, no offers held" % wait)
+		g.jobs = real_jobs
+		_win_free(r)
+		riv.free()
+		stands.free()
+		tk.free()
+
+
+class ToyPutOff extends ToyTajny:
+	signal put_off
+
+
+class ToyStands extends Node:
+	var offer := {"stand": 3, "road": 223.0}
+	var taken := false
+	func short_offer() -> Dictionary:
+		return offer
+	func short_on() -> bool:
+		return taken
+	func take_short(what: Dictionary) -> bool:
+		taken = what == offer
+		return taken
+	func ride_offered() -> bool:
+		return false
+	func orders_started() -> int:
+		return 1
+	func stand_ring(_i: int) -> Vector3:
+		return Vector3.INF
+
+
 ## A saved choice beat leaves one staging retry, with the same side ticket if Janusz can stop.
 func _retry_race() -> void:
 	var r := _win_rig(false, {First10.FIRST_WIN_KEY: Wallet.FIRST_WIN_PAID})
@@ -2154,7 +2266,7 @@ func _retry_race() -> void:
 	tk.declines = 1
 	tk.held = false
 	g.link_tajny(tk)
-	_win_clock(g, First10.LATER_DELAY + 0.5)
+	_win_clock(g, First10.RETRY_DELAY + 0.5)
 	_expect(not hud.cards_up() and outcomes.is_empty(), "loading after a Kebabulo refusal leaves Janusz independent")
 	g.later_choice()
 	_win_clock(g, g.t + First10.LATER_DELAY + 0.5)
@@ -2183,7 +2295,7 @@ func _retry_race() -> void:
 		var choice_events: Array[String] = []
 		g.race_choice.connect(func(_owner: Object, result: String, source: String) -> void:
 			choice_events.append("%s:%s" % [result, source]))
-		_win_clock(g, First10.LATER_DELAY + 0.5)
+		_win_clock(g, First10.RETRY_DELAY + 0.5)
 		if decision == "failed":
 			_expect(not hud.cards_up(), "retry with no lane also ends quietly")
 		else:
@@ -2242,13 +2354,15 @@ class ToyRivals extends Node:
 		return true
 	func racing() -> bool:
 		return started
-	func call_first(_name := "", _prompt := true) -> bool:
+	func call_first(_name := "", _prompt := true, _near := false) -> bool:
 		waiting = stage
 		return waiting
 	func first_route_m() -> float:
 		return 800.0 if waiting else -1.0
-	func first_decline(_quiet := false) -> void:
+	var cooled := false
+	func first_decline(_quiet := false, cool := false) -> void:
 		waiting = false
+		cooled = cool
 	func call_out(i: int) -> Vector2:
 		called_out = i if spot != Vector2.INF else -1
 		return spot

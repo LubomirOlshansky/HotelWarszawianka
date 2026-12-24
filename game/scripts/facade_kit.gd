@@ -60,6 +60,9 @@ const M_STEEL := M_GOLD + 0.5
 ## ground, and stone washed the same (building.gdshader gothic() `lit`, the M_STONE branch).
 const M_GOTHIC_LIT := M_GOTHIC + 0.5
 const M_STONE_LIT := M_STONE + 0.5
+## A statue in a white floodlight at night (the Powisle Syrenka, street photos): pale over the dark square, its
+## facets still told apart (building.gdshader, the M_STONE branch).
+const M_STATUE_LIT := M_STONE + 0.25
 ## A palace washed by floodlights from the pavement at night (F's Krakowskie Przedmieście night
 ## photos, 2026-11-26: Bristol, Europejski, the Presidential Palace, the Potocki Palace all stand
 ## cream-white in the dark): the stone and monument walls of a site in FLOODLIT_SITES take these
@@ -3873,6 +3876,33 @@ func kit_deep_window(u: float, y: float, h: float, hw: float, reveal: Color,
 	_mode = keep
 
 
+## A tall dark ground-floor window with thin upright bars and a transom and, with `motif`, a U of
+## two strips joined by a half round (the white glazing of Karowa 18's old theatre union hall).
+func kit_u_window(u: float, y0: float, y1: float, hw: float, frame: Color, glass: Color, motif := true) -> void:
+	var f := _face
+	_kquad(u - hw - 0.09, u + hw + 0.09, y0 - 0.09, y1 + 0.09, f + 0.03, frame)
+	_kquad(u - hw, u + hw, y0, y1, f + 0.055, glass, _lit(u, y0))
+	for x: float in [-hw / 3.0, hw / 3.0]:
+		_kquad(u + x - 0.035, u + x + 0.035, y0, y1, f + 0.08, frame)
+	_kquad(u - hw, u + hw, y0 + 1.05, y0 + 1.13, f + 0.08, frame)
+	if not motif:
+		return
+	var r := hw * 0.66
+	var mid := y0 + 2.3
+	for x: float in [-r, r]:
+		_kquad(u + x - 0.09, u + x + 0.09, mid, y1 - 0.2, f + 0.11, frame)
+	var centre := Vector2(u, mid)
+	for k in 4:
+		var a0 := Vector2.from_angle(PI + PI * k / 4.0)
+		var a1 := Vector2.from_angle(PI + PI * (k + 1) / 4.0)
+		var p := centre + a0 * (r + 0.09)
+		var q := centre + a1 * (r + 0.09)
+		var pi := centre + a0 * (r - 0.09)
+		var qi := centre + a1 * (r - 0.09)
+		_ktri(p.x, p.y, q.x, q.y, qi.x, qi.y, f + 0.11, frame)
+		_ktri(p.x, p.y, qi.x, qi.y, pi.x, pi.y, f + 0.11, frame)
+
+
 ## A shop front at u from y0 to y1 (absolute), 2 * `hw` wide: a frame in `frame`, a shop window
 ## and a door leaf (lit together by chance), a fascia band 0.7 tall over it in `fascia` (where
 ## the sign goes), and when `awning` is opaque a sloped awning 1.1 m out under the fascia.
@@ -4061,6 +4091,34 @@ func kit_balcony_cells(u0: float, u1: float, y: float, n: int, kind: Rail, rail:
 				Vector3(_a.x, 0.0, _a.y), screen)
 		_quad(Vector3(b.x, y, b.y), Vector3(a.x, y, a.y), Vector3(a.x, y + 2.3, a.y), Vector3(b.x, y + 2.3, b.y),
 				Vector3(-_a.x, 0.0, -_a.y), screen)
+	_mode = keep
+
+
+## One storey of a balcony stack whose outer edge is the front itself and whose rooms stand `depth`
+## behind it (Młotek's ends): the slab's edge, floor and underside at y (absolute), and a solid rail
+## up to 0.38 over the floor, low because a `kit_trough` stands on it. Draw the back wall yourself. 8 triangles.
+func kit_balcony_flush(u0: float, u1: float, y: float, depth: float, rail: Color, slab: Color, under: Color) -> void:
+	_kquad(u0, u1, y - 0.45, y - 0.18, 0.0, slab)
+	_kquad(u0, u1, y - 0.18, y + 0.38, 0.0, rail)
+	var keep := _mode
+	_mode = M_STONE
+	var ring := PackedVector2Array([_w(u0, -depth), _w(u1, -depth), _w(u1, 0.0), _w(u0, 0.0)])
+	_soffit(ring, y - 0.45, under)
+	_quad(Vector3(ring[0].x, y, ring[0].y), Vector3(ring[1].x, y, ring[1].y), Vector3(ring[2].x, y, ring[2].y),
+			Vector3(ring[3].x, y, ring[3].y), Vector3.UP, slab)
+	_mode = keep
+
+
+## A flower trough along a balcony's rail from u0 to u1, its underside at y (absolute), `h` tall and
+## 0.2 out from the face: front, top and a darker underside, no ends. 6 triangles.
+func kit_trough(u0: float, u1: float, y: float, h: float, col: Color) -> void:
+	_kquad(u0, u1, y, y + h, 0.2, col)
+	var keep := _mode
+	_mode = M_STONE
+	var ring := PackedVector2Array([_w(u0, -0.05), _w(u1, -0.05), _w(u1, 0.2), _w(u0, 0.2)])
+	_soffit(ring, y, col.darkened(0.35))
+	_quad(Vector3(ring[0].x, y + h, ring[0].y), Vector3(ring[1].x, y + h, ring[1].y),
+			Vector3(ring[2].x, y + h, ring[2].y), Vector3(ring[3].x, y + h, ring[3].y), Vector3.UP, col)
 	_mode = keep
 
 

@@ -12,7 +12,7 @@ const ShowCars := preload("res://scripts/show_cars.gd")
 const SNOW := Color("#f4f7fb")
 const ORANGE := Color("#e8741e")
 const NEEDLES: Array[Color] = [Color("#1f5a37"), Color("#2a6b42")]
-const IDS := ["plough", "show_roof_tree", "tree", "sledge", "tow_sledge", "empty_sledge", "snowman", "snowball", "snowfall", "bobble", "skis", "shovel", "drift", "snowcap", "broom", "show_maluch_red", "star"]
+const IDS := ["plough", "show_roof_tree", "tree", "sledge", "tow_sledge", "empty_sledge", "snowman", "snowball", "snowfall", "bobble", "skis", "shovel", "drift", "snowcap", "broom", "show_maluch_red", "star", "cleared"]
 
 
 static func mesh(id: String) -> ArrayMesh:
@@ -51,6 +51,9 @@ static func mesh(id: String) -> ArrayMesh:
 		"drift":  # what the plough's blade pushes ahead and to the kerb
 			for k: Array in [[-0.9, 0.0, 0.34], [-0.2, -0.3, 0.42], [0.6, -0.55, 0.5], [1.35, -0.7, 0.42]]:
 				_lump(s, Vector3(k[0], 0.2, k[1]), k[2], Models.fin(SNOW))
+		"cleared":  # where a roof has just been shovelled: its own colour, in "paint", with a ragged edge
+			for k: Array in [[0.0, 0.0, 1.5, 1.7], [0.16, 0.5, 1.6, 0.9], [-0.18, -0.45, 1.5, 1.0]]:
+				s.box(Vector3(k[0], 0.05 + 0.012 * absf(k[1]), k[1]), Vector3(k[2], 0.08, k[3]), Models.fin(Color.WHITE, Models.PAINT))
 		"snowcap":  # last night's snow on a roof nobody has brushed
 			s.box(Vector3(0.0, 0.07, 0.0), Vector3(1.05, 0.16, 1.25), Models.fin(SNOW))
 	return s.mesh()

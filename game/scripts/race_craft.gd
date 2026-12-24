@@ -73,14 +73,20 @@ const HEADWAY := Vector2(0.12, 0.35)
 ## The side step a driver counts on, m/s across the road (traffic.gd SIDE_SPEED at the most).
 const SIDE := 2.6
 ## A car that stands (m/s) is gone round, close by it (m) and with a wheel over the kerb (m) when it must; behind
-## one the driver stops this much further off (m), or there would be no room to steer out.
+## one the driver stops this much further off (m, least and most), or there would be no room to steer out, and in the
+## queue behind that one QUEUE_OFF.
 const STANDS := 0.7
 const STANDS_CLEAR := 0.12
 const KERB := 0.4
-const STAND_OFF := 4.5
-## Stopped too close to it to steer out (s), it squeezes past at this share of its speed, and touches it at the worst.
-const STUCK := 2.5
-const SQUEEZE := 0.06
+const STAND_OFF := Vector2(4.5, 9.0)
+const QUEUE_OFF := 1.0
+## Held up by it so long (s) with no way round, the first in the queue pushes past on the side with more room: at this
+## share of its speed while it is still in its way, at the other once it is clear of it. The rest wait in one file and
+## follow: two abreast in a narrow street each keep the other from steering out, for good.
+const STUCK := 1.5
+const SQUEEZE := Vector2(0.2, 0.5)
+## A car that is home rolls on at a low top speed: below this one (m/s) the shares grow, or it would crawl past.
+const SQUEEZE_TOP := 40.0
 
 ## Two cars side by side into a bend of a road narrower than NARROW (half, m): from TURN_IN (m + s) before it the one
 ## whose nose is more than YIELD m behind lets the other go first, by YIELD_V m/s.
@@ -116,8 +122,12 @@ class Car:
 	var mode := Mode.LINE
 	var side := 0.0
 	var foe: Car = null
+	## It pushes past `foe`, which stands.
+	var through := false
 	## The one it brakes for.
 	var lead: Car = null
+	## The one that stands in its way and keeps it from going on.
+	var block: Car = null
 	var want := 0.0
 	var hold := 0.0
 	var wait := 0.0
@@ -226,7 +236,8 @@ func enter_player() -> Car:
 	return c
 
 
-func see(c: Car, p: Vector2, dt: float) -> void:
+## The car is at `p` now, its nose turned `yaw`. Standing across the road it is as wide as it is long.
+func see(c: Car, p: Vector2, dt: float, yaw := NAN) -> void:
 	if c.on and dt > 0.0:
 		var by := p - c.at
 		# (Put back on the course it has not driven there.)
@@ -234,6 +245,11 @@ func see(c: Car, p: Vector2, dt: float) -> void:
 	c.at = p
 	_locate(c, p)
 	c.on = true
+	c.size = PLAYER_SIZE
+	if not is_nan(yaw) and absf(c.v) < STANDS:
+		var turned := absf(Vector2(-sin(yaw), -cos(yaw)).dot(_dir[c.i]))
+		var across := sqrt(maxf(1.0 - turned * turned, 0.0))
+		c.size = Vector2(PLAYER_SIZE.x * turned + PLAYER_SIZE.y * across, PLAYER_SIZE.y * turned + PLAYER_SIZE.x * across)
 
 
 func leave(c: Car) -> void:
@@ -246,6 +262,9 @@ func end() -> void:
 	for c in cars:
 		if c.d != null:
 			c.d.craft = false
+		c.foe = null  # (two cars that hold each other are never freed)
+		c.lead = null
+		c.block = null
 	cars.clear()
 
 
@@ -365,9 +384,21 @@ func _think(c: Car) -> void:
 	_press(c, back)
 	_tow(c, front)
 	c.pack = _apart(c, front) - _apart(c, back)
+	if c.through:
+		if c.foe.on and c.foe.v < STANDS and not _waits(c.foe) and ahead(c, c.foe) > -(c.size.y + c.foe.size.y) * 0.5:
+			return
+		c.through = false
+		c.mode = Mode.LINE
+		c.foe = null
+	if c.stuck > STUCK and _first(c, c.block):
+		_push_past(c, c.block)
+		return
 	if c.mode == Mode.ATTACK:
 		if _still_on(c):
 			return
+	if near and _waits(front) and c.half < NARROW:
+		c.mode = Mode.LINE
+		return
 	if near and c.wait <= 0.0 and (c.v > 4.0 or front.v < STANDS) and (c.v > front.v + 1.0 or c.held > _by(PATIENCE, c)) and _go_for(c, front):
 		return
 	if c.mode == Mode.COVER and c.hold > 0.0:
@@ -431,12 +462,62 @@ func _go_for(c: Car, o: Car) -> bool:
 	return true
 
 
+## `o` stands because of a car that stands: it is in the queue, not what the queue is for.
+func _waits(o: Car) -> bool:
+	return o.d != null and o.v < STANDS and (o.through or o.block != null)
+
+
+## Nobody else is nearer behind `o`, which stands in the way of all.
+func _first(c: Car, o: Car) -> bool:
+	if o == null or o.v >= STANDS or _waits(o):
+		return false
+	var by := ahead(c, o)
+	for k in cars:
+		if k != c and k != o and k.d != null and k.on:
+			var its := ahead(k, o)
+			if its > -(k.size.y + o.size.y) * 0.5 and its < by:
+				return false
+	return true
+
+
+## How far (m) `c` has to move over to get past `o`, which stands; INF where no side has the room.
+func _aside(c: Car, o: Car) -> float:
+	var clear := (c.size.x + o.size.x) * 0.5 + STANDS_CLEAR
+	var room := c.half - c.size.x * 0.5 - EDGE + KERB
+	var least := INF
+	for to: float in [o.lat - clear, o.lat + clear]:
+		if absf(to) <= room:
+			least = minf(least, absf(to - c.lat))
+	return least
+
+
+## Past `o` on the side with more room, whether there is enough or not.
+func _push_past(c: Car, o: Car) -> void:
+	var room := _room(c, ahead(c, o) + o.size.y) + KERB
+	var clear := (c.size.x + o.size.x) * 0.5 + STANDS_CLEAR
+	var best := -INF
+	for side: float in [-1.0, 1.0]:
+		var to := o.lat + side * clear
+		var worth := -3.0 * maxf(absf(to) - room, 0.0) - 0.3 * absf(to - c.lat)
+		if worth > best:
+			best = worth
+			c.side = side
+			c.want = clampf(to, -room, room)
+	c.through = true
+	c.mode = Mode.ATTACK
+	c.foe = o
+	c.hold = HOLD
+	c.attacks += 1
+
+
 ## No third car where it wants to go: beside it on the way over, or beside the one it passes.
 func _free(c: Car, foe: Car, to: float) -> bool:
 	for o in cars:
 		if o == c or o == foe or not o.on:
 			continue
 		var by := ahead(c, o)
+		if foe.v < STANDS and o.v > STANDS and by > (c.size.y + o.size.y) * 0.5:
+			continue  # on its way past the same car: after it
 		if by > -(c.size.y + o.size.y) * 0.5 - BESIDE and by < ahead(c, foe) + c.size.y + 4.0 and absf(o.lat - to) < _clear(c, o):
 			return false
 	return true
@@ -486,6 +567,17 @@ func _tow(c: Car, front: Car) -> void:
 	c.tow = move_toward(c.tow, 1.0 if on else 0.0, THINK / TOW_S)
 
 
+## How far off `o` it stops (m, over traffic.gd's own gap): behind one that stands far enough to steer out past it,
+## behind the queue close up, and on its way out no further than its bodywork.
+func _off(c: Car, o: Car) -> float:
+	if o.v >= STANDS or (c.mode == Mode.ATTACK and c.foe == o):
+		return 0.0
+	if _waits(o):
+		return QUEUE_OFF
+	var least := _aside(c, o)
+	return clampf(least / Traffic.SIDE_SLOPE, STAND_OFF.x, STAND_OFF.y) if least < INF else STAND_OFF.x
+
+
 # --- every frame ---------------------------------------------------------------------------------
 
 ## The driver's place across the road and the car it has to brake for.
@@ -499,9 +591,11 @@ func _steer(c: Car, dt: float) -> void:
 	var to := _home(c, line, room) if c.mode == Mode.LINE else c.want
 	var left := -INF
 	var right := INF
+	var moving := false
 	for o in cars:
-		if o == c or not o.on or _gap(c, o) > BESIDE:
+		if o == c or not o.on or _gap(c, o) > BESIDE or (c.through and o == c.foe):
 			continue
+		moving = moving or o.v > STANDS
 		var clear := _clear(c, o)
 		if o.lat > c.lat or (o.lat == c.lat and c.lat < 0.0):
 			right = minf(right, o.lat - clear)
@@ -518,7 +612,7 @@ func _steer(c: Car, dt: float) -> void:
 	d.craft_gap = INF
 	d.craft_v = 0.0
 	for o in cars:
-		if o == c or not o.on:
+		if o == c or not o.on or (c.through and o == c.foe):
 			continue
 		var by := ahead(c, o)
 		if by <= 0.0 or by > 60.0:
@@ -541,12 +635,19 @@ func _steer(c: Car, dt: float) -> void:
 			# On its way out: it is clear by the time it gets there.
 			if wide - absf(o.lat - to) < -0.1 and (now + 0.1) / minf(SIDE, Traffic.SIDE_SLOPE * maxf(c.v, 1.0)) < gap / maxf(c.v - o.v, 0.1):
 				continue
-		d.craft_gap = maxf(gap - (STAND_OFF if o.v < STANDS else 0.0), 0.0)
+		d.craft_gap = maxf(gap - _off(c, o), 0.0)
 		d.craft_v = maxf(o.v, 0.0)
 		c.lead = o
 	d.craft_pace = float(c.traits["straight"]) * (1.0 + FORM * form(c)) * (1.0 + TOW_MOST * c.tow) * (1.0 + PACK * c.pack)
-	var stops := c.lead != null and c.lead.v < STANDS and c.v < 2.0
+	# What stands in its way; an attack on it that only creeps on counts as held up too.
+	var block := c.lead
+	if block == null and c.mode == Mode.ATTACK and ahead(c, c.foe) > 0.0:
+		block = c.foe
+	var stops := block != null and block.v < STANDS and c.v < 2.0
+	c.block = block if stops else null
 	c.stuck = minf(c.stuck + dt, STUCK * 2.0) if stops else maxf(c.stuck - dt, 0.0)
-	if c.stuck > STUCK and c.mode == Mode.ATTACK and c.lead == c.foe:
-		d.craft_gap = INF
-		d.craft_pace *= SQUEEZE
+	if c.through:
+		var clear := absf(c.foe.lat - c.lat) > (c.size.x + c.foe.size.x) * 0.5
+		d.craft_pace *= minf((SQUEEZE.y if clear else SQUEEZE.x) * maxf(SQUEEZE_TOP / maxf(d.race_top, 1.0), 1.0), 1.0)
+		if not clear and moving and absf(to - c.want) > 0.2:
+			d.craft_gap = 0.0  # somebody is just going past where it wants to go

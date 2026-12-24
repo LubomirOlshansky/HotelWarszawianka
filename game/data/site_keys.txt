@@ -389,10 +389,15 @@ brzeska_east_south
 brzeska_west_north
 brzeska_west_south
 brzozowski
+bulwar_plac
+bulwar_syrenka
+bulwar_syrenka_bary
 bulwary_bary
 bulwary_basen
 bulwary_pawilony
 bulwary_pomosty
+burakowska_16
+burakowska_yard
 burger
 burke
 bursa_6
@@ -482,6 +487,9 @@ departament
 departament_mecenatu
 desa_unicum
 deski
+dluga_19
+dluga_22
+dluga_red_row
 dobra55
 dom_chlopa
 dom_dziennikarza
@@ -568,6 +576,7 @@ hotel_saski
 hotel_starowka
 hotel_warszawa
 houseboats
+hoza_1
 hub_b
 hub_c
 ibis_budget
@@ -646,11 +655,13 @@ kino_muranow
 kladka
 klif
 klinika_dermatologiczna
+klopot_hotel
 klopotowskiego_36
 klopotowskiego_manor
 klopotowskiego_school
 kolejowa
 kolmex_prime
+komora_celna
 komuna_warszawa
 koneser_works
 konopacka_east
@@ -677,6 +688,7 @@ krasinski
 krasinski_ogrod
 krongold
 kruczk_towers
+ksiazeca_6
 landau
 lawrynowicz
 legia
@@ -760,6 +772,8 @@ min_funduszy
 min_nauki
 ministerstwo_rozwoju
 ministerstwo_sprawiedliwosci
+miodowa_23
+miodowa_26
 mirowska
 misjonarze_tyl
 mlodziejowski
@@ -777,6 +791,11 @@ mokotowska_21
 mokotowska_23
 mokotowska_25
 mokotowska_29a
+mokotowska_64
+mokotowska_67
+mokotowska_69
+mokotowska_71
+mokotowska_73
 mokotowska_square
 monkey_love
 mostowski
@@ -823,6 +842,8 @@ nowogrodzka31
 nowolipie17b
 nowowiejska
 nowy_swiat15
+nowy_swiat_2
+nowy_swiat_4
 nozyce
 ns4a
 nsa
@@ -960,7 +981,6 @@ pf_b1793
 pf_b1834
 pf_b1839
 pf_b1843
-pf_b1844
 pf_b1851
 pf_b1853
 pf_b187
@@ -983,7 +1003,6 @@ pf_b2101
 pf_b2103
 pf_b2104
 pf_b2105
-pf_b2145
 pf_b236
 pf_b237
 pf_b238
@@ -1154,9 +1173,6 @@ pf_b7805
 pf_b7806
 pf_b792
 pf_b793
-pf_b798
-pf_b799
-pf_b800
 pf_b8040
 pf_b810
 pf_b811
@@ -1179,6 +1195,7 @@ pf_b8916
 pf_b8977
 pf_b9042
 pf_b9065
+pf_b9080
 pf_b9083
 pf_b9084
 pf_b9090
@@ -1221,6 +1238,7 @@ pijana
 pilsudski
 pko_branch
 pko_marszalkowska
+plac3krzyzy_16
 plac3krzyzy_crosses
 plac_centralny
 plac_centralny_lamps
@@ -1306,6 +1324,7 @@ pwt
 pzu
 q22
 radisson_coll
+radoslawa_osiedle
 radziwillowa
 radzyminska_corner
 radzyminska_east_folwarczna
@@ -1345,6 +1364,7 @@ sanepid
 saski
 saski_park
 scena_relax
+schillera_4
 schodki_wisla
 sejm
 sejm_fr_front_wing
@@ -1447,6 +1467,7 @@ sw_anna
 sw_krzyz
 swedecenter
 swieto
+swietojerska_9
 swietokrzyska14
 sww
 symfonia
