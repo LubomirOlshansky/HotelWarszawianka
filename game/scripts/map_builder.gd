@@ -51,6 +51,11 @@ const CHAIN_STORES := "res://data/chain_stores.json"
 ## Tile size for instanced things (trees, lamps, parked cars). Loop 2b: 512 m (was 256): one
 ## MultiMesh is one draw call, and the iPhone pays per draw call, not per instance.
 const INSTANCE_TILE := 512.0
+## A batch of more than this many triangles in a sector is cut in four (INSTANCE_CELL m cells), so
+## the trees, lamps and parked cars outside the view and its shadows stay out of the frame
+## (2026-12-22, graphics.md "Tiles"); a lighter one isn't worth the draw calls.
+const INSTANCE_CELL := 256.0
+const INSTANCE_SPLIT := 5000
 ## Loop 2b: things under a metre tall (benches, bins, bike racks) cast no sun shadow (a few
 ## texels at most) and hide when the view is wider than FINE_VIEW metres, where
 ## they are under two pixels: the group "fine_detail".
@@ -1448,7 +1453,9 @@ func _build_parts(marks, roofs_only: bool) -> void:
 func _new_surface() -> Chunked:
 	var st := Chunked.new()
 	if _in_sector:
-		st.only = Rect2i(_sector * 2 - Vector2i(note_reach, note_reach), Vector2i(2, 2) + Vector2i(note_reach, note_reach) * 2)
+		var n := Chunked.PER_SECTOR
+		var more := Vector2i.ONE * (note_reach * n / 2)
+		st.only = Rect2i(_sector * n - more, Vector2i(n, n) + more * 2)
 	return st
 
 
@@ -1556,7 +1563,7 @@ func _setup(d: Dictionary, building_mat: ShaderMaterial, flat_mat: ShaderMateria
 
 
 func _add_mesh(st, material: Material, shadows: bool) -> void:
-	for mesh in st.meshes():
+	for mesh in st.meshes(true):
 		var mi := MeshInstance3D.new()
 		mi.mesh = mesh
 		mi.material_override = material
@@ -9916,13 +9923,17 @@ func _build_tunnel_roads(st) -> void:
 		for d in _tunnels:
 			if int(d["g"]) == _tn:
 				half = maxf(half, maxf(float(d["l"]), float(d["r"])) + 0.3)
-		if half * 2.0 > float(r["w"]):
+		# Wiadukt Markiewicza's passages have the model's own walks from kerb to wall, one lane each
+		# (landmarks/karowa.gd): no bare floor over them, no centre line.
+		var own_walks := _on_markiewicz(poly)
+		if half * 2.0 > float(r["w"]) and not own_walks:
 			_layer = L_GROUND
 			_strip(st, poly, half * 2.0 + 0.4, Y_GROUND, TUNNEL_FLOOR, false)
 			_layer = L_ROAD
 		_strip(st, poly, float(r["w"]), Y_ROAD, COL["road"], true)
-		_layer = L_MARK
-		_dashes(st, poly, 0.0, 3.0, 6.0, 0.15)
+		if not own_walks:
+			_layer = L_MARK
+			_dashes(st, poly, 0.0, 3.0, 6.0, 0.15)
 		_layer = L_ROAD
 	_tn = -1
 	_layer = L_GROUND
@@ -10089,7 +10100,11 @@ func _build_carriageways(st) -> void:
 	# driveway leaves a street (`asphalt_fills`, tools/road_smooth.py fill_pockets).
 	_drape_bias = MINOR_ROAD_BIAS if keep >= 0.0 else keep
 	for f in data.get("asphalt_fills", []):
-		_fill(st, _pts(f["p"]), Y_ROAD - 0.005, COL["road"])
+		if f.has("g"):
+			# Laid on the terrain grid's own triangles: a wide sheet in a hollow (tools/karowa_road.py).
+			_fill_on_grid(st, _pts(f["p"]), Y_ROAD - 0.005, COL["road"])
+		else:
+			_fill(st, _pts(f["p"]), Y_ROAD - 0.005, COL["road"])
 	_drape_bias = keep
 	_dk = -1
 	_layer = L_GROUND
@@ -14490,13 +14505,30 @@ func _tree_multimesh(mesh: Mesh, material: Material, spots: Array[Transform3D], 
 	for i in spots.size():
 		var o := spots[i].origin if tile_origins.is_empty() else tile_origins[i]
 		var key := Vector2i(floori(o.x / INSTANCE_TILE), floori(o.z / INSTANCE_TILE))
+		if _in_sector and key != _sector and note_reach == 0:
+			continue  # loop 3c: another sector's tile (step 4's check keeps the tiles round it)
 		if not tiles.has(key):
 			tiles[key] = []
 		(tiles[key] as Array).append(i)
+	# A heavy tile in four (always for the tagged parked cars: `soft_cars` names their cell).
+	var per := _triangles_of(mesh)
+	var batches: Array = []  # [the tag's key, members]
 	for key: Vector2i in tiles:
-		if _in_sector and key != _sector and note_reach == 0:
-			continue  # loop 3c: another sector's tile (step 4's check keeps the tiles round it)
-		var members: Array = tiles[key]
+		if tag == &"" and (tiles[key] as Array).size() * per <= INSTANCE_SPLIT:
+			batches.append([key, tiles[key]])
+			continue
+		var cells := {}
+		for i: int in tiles[key]:
+			var o := spots[i].origin if tile_origins.is_empty() else tile_origins[i]
+			var cell := instance_cell(o)
+			if not cells.has(cell):
+				cells[cell] = []
+			(cells[cell] as Array).append(i)
+		for cell: Vector2i in cells:
+			batches.append([cell, cells[cell]])
+	for batch: Array in batches:
+		var key: Vector2i = batch[0]
+		var members: Array = batch[1]
 		var mm := _tile_multimesh(mesh, spots, colours, custom, members)
 		var mmi := MultiMeshInstance3D.new()
 		mmi.multimesh = mm
@@ -14584,6 +14616,21 @@ func _broadleaf_mesh(cut := true, limbs := true) -> ArrayMesh:
 ## custom data, and its bounds. Only setters: it runs on the streamer's thread too, where a
 ## RenderingServer getter (MultiMesh.buffer) would wait on the main thread and hang (the perf
 ## thread's first twins did, 2026-11-20: check_height_threads and the runtime runs timed out).
+static func instance_cell(o: Vector3) -> Vector2i:
+	return Vector2i(floori(o.x / INSTANCE_CELL), floori(o.z / INSTANCE_CELL))
+
+
+## An ArrayMesh's triangles (0 for the primitives: a halo's or a sign's quad is never heavy).
+static func _triangles_of(mesh: Mesh) -> int:
+	var made := mesh as ArrayMesh
+	var n := 0
+	if made != null:
+		for s in made.get_surface_count():
+			var indices := made.surface_get_array_index_len(s)
+			n += (indices if indices > 0 else made.surface_get_array_len(s)) / 3
+	return n
+
+
 func _tile_multimesh(mesh: Mesh, spots: Array[Transform3D], colours: Array[Color], custom: Array[Color],
 		members: Array) -> MultiMesh:
 	var mm := MultiMesh.new()
@@ -14698,7 +14745,7 @@ const PARKED_FOOT: Array[Vector3] = [Vector3(-0.9, 0, -2.1), Vector3(0.9, 0, -2.
 const PARKED_HIGH := 1.5
 ## Step 8a: the meta naming the tile of a parked cars' MultiMesh (soft_things.gd finds a pushed car's
 ## instance by it), and the numbers per car in `soft_cars`: x, z, yaw, the ground at its spot, own (its
-## spot in this sector: drawn and swept here), its tile's x and z, its instance in that tile's
+## spot in this sector: drawn and swept here), its INSTANCE_CELL's x and z, its instance in that cell's
 ## MultiMesh (-1: drawn by another sector).
 const PARKED_TILE := &"parked_tile"
 const CAR_STRIDE := 8
@@ -14997,6 +15044,7 @@ func _build_street_furniture() -> void:
 		if CityBarriers.soft_off:
 			continue
 		var tile := Vector2i(floori(t.origin.x / INSTANCE_TILE), floori(t.origin.z / INSTANCE_TILE))
+		var cell := instance_cell(t.origin)
 		var drawn_here := not _in_sector or tile == _sector or note_reach != 0
 		var own := not _in_sector or tile == _sector
 		var keep := own
@@ -15006,8 +15054,8 @@ func _build_street_furniture() -> void:
 				keep = keep or _sector_rect.has_point(Vector2(c.x, c.z))
 		var slot := -1
 		if drawn_here:
-			slot = int(tile_count.get(tile, 0))
-			tile_count[tile] = slot + 1
+			slot = int(tile_count.get(cell, 0))
+			tile_count[cell] = slot + 1
 		if not keep:
 			continue
 		var foot := []
@@ -15018,7 +15066,7 @@ func _build_street_furniture() -> void:
 		if guarded:
 			soft_cars_guarded += 1
 		(_soft_guard if guarded else _soft_cars).append_array([t.origin.x, t.origin.z, yaws[i], t.origin.y,
-				1.0 if own else 0.0, float(tile.x), float(tile.y), float(slot)])
+				1.0 if own else 0.0, float(cell.x), float(cell.y), float(slot)])
 
 
 ## Street-lamp heads, and the light they give off at night (linear; alpha = halo brightness).

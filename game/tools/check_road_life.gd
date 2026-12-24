@@ -140,6 +140,7 @@ func _run() -> void:
 	await _check_sober(map, digest, 0.5, "stop", 120)
 	await _check_wedding(map, digest)
 	await _check_elka(map, digest)
+	await _check_elka_stall(map, digest)
 	if problems.is_empty():
 		print("check_road_life: OK (%s)" % " · ".join(digest))
 		quit(0)
@@ -298,7 +299,7 @@ func _check_lines(digest: PackedStringArray) -> void:
 			problems.append("tow_scene: %d lines for %s (want 3+)" % [int(counts["tow_scene"].get(p[0], 0)), p[0]])
 	for tag: String in ["amb_behind", "amb_thanks", "amb_block", "amb_hit", "medic_block", "medic_hit", "medic_thanks", "green",
 			"fire_behind", "fire_thanks", "fire_block", "fire_hit", "fireman_block", "fireman_hit", "fireman_thanks",
-			"elka_instructor", "elka_learner", "elka_honked", "wedding", "wedding_guest", "wed_guest"]:
+			"elka_instructor", "elka_learner", "elka_honked", "stall_learner", "stall_instructor", "wedding", "wedding_guest", "wed_guest"]:
 		if not counts["road_life"].has(tag):
 			problems.append("road_life: no line for %s" % tag)
 	for p: Array in CrashScenes.DELIVERY_PEOPLE + [["honked"]]:
@@ -1423,6 +1424,97 @@ func _check_wedding(map: Node3D, digest: PackedStringArray) -> void:
 		if d.active:
 			traffic.remove(d)
 	_pool_whole(bits[1], "wedding")
+	_free(bits)
+	await process_frame
+
+
+## An Elka is put at a red light on the player's way, out of view and only in a free lane; it stands until the
+## light is green and the player sees it, hops, and drives on as ordinary traffic within the same green.
+func _check_elka_stall(map: Node3D, digest: PackedStringArray) -> void:
+	var bits := _life(map, 0)
+	await process_frame
+	var life: RoadLife = bits[0]
+	var traffic: Traffic = bits[1]
+	var car: Node3D = bits[2]
+	var cam: Camera3D = bits[6]
+	var g := life.graph
+	life.elka_on = true
+	var at := g.point_at(0, 100.0, g.lane_offset(0, 0))
+	car.global_position = Vector3(at.x, 0.0, at.y)
+	car.rotation.y = -PI * 0.5
+	traffic.player_pos = car.global_position
+	g.ctrl_groups.append(2)
+	g.ctrl_offset.append(0.0)
+	g.e_stops[0] = PackedFloat32Array([185.0, 0.0, 0.0])
+	var look := func(x: float) -> void:
+		cam.global_transform = Transform3D(Basis.IDENTITY, Vector3(x, 50.0, 0.0)).looking_at(Vector3(x, 0.0, 0.0), Vector3.FORWARD)
+		cam.size = 40.0
+		traffic._update_view()
+	var driving := [car.global_position, 36.0, false, 10.0]
+	look.call(100.0)
+	g.clock = 1.0
+	_want(not life._stall_place(driving), "elka stall: placed at a green light")
+	g.clock = LaneGraph.GREEN_TIME + LaneGraph.AMBER_TIME + 0.5
+	look.call(181.0)
+	_want(not life._stall_place(driving), "elka stall: placed in plain view")
+	look.call(100.0)
+	life._recency.seen[RoadLife.STALL] = life._recency.clock
+	life._stall_wait = 0.0
+	life._stall_step(RoadLife.TICK, driving)
+	_want(life.stall.is_empty(), "elka stall: twice within the kind's rest")
+	life._recency.seen.clear()
+	life._stall_wait = 0.0
+	life._stall_step(RoadLife.TICK, driving)
+	if life.stall.is_empty():
+		problems.append("elka stall: none at a red light with a free lane")
+	else:
+		var d: Traffic.Driver = life.stall["d"]
+		_want(traffic.elka_count == 1 and bool(life.moment_status()["small_waiting"]), "elka stall: not counted, or the beat not told")
+		_want(not life._stall_place(driving), "elka stall: a second car in the same place")
+		var tick := func() -> void:
+			for i in 15:
+				traffic._process(1.0 / 60.0)
+				await process_frame
+			life._stall_step(RoadLife.TICK, driving)
+		g.clock = LaneGraph.CYCLE + 0.5
+		var from := d.pos
+		for i in 8:
+			await tick.call()
+		_want(d.pos.distance_to(from) < 0.3 and float(life.stall["t"]) < 0.0, "elka stall: played with nobody watching")
+		look.call(181.0)
+		life.sees = func(_at: Vector3, _from: Vector3) -> bool: return false
+		await tick.call()
+		_want(float(life.stall["t"]) < 0.0, "elka stall: played behind a roof")
+		life.sees = Callable()
+		var near := g.point_at(0, 172.0, g.lane_offset(0, 0))
+		car.global_position = Vector3(near.x, 0.0, near.y)
+		traffic.player_pos = car.global_position
+		driving[0] = car.global_position
+		driving[1] = 0.0
+		await tick.call()
+		_want(not life.stall.is_empty() and float(life.stall["t"]) >= 0.0 and d.indicator == Traffic.Indicator.HAZARDS,
+				"elka stall: nothing happened at the green in front of the player")
+		life.honk(car.global_position)
+		life._clock += 10.0
+		life.honk(car.global_position)
+		_want(life.stall.is_empty() or int(life.stall["left"]) == RoadLife.STALL_HOPS + 1, "elka stall: the horn costs one hop, once")
+		var ticks := 0
+		var moved := from.distance_to(d.pos)
+		while not life.stall.is_empty() and ticks < 60:
+			await tick.call()
+			ticks += 1
+			if not life.stall.is_empty():
+				moved = from.distance_to(d.pos)
+		_want(life.stall.is_empty() and ticks * RoadLife.TICK < 9.0, "elka stall: it stood for %.1f s" % (ticks * RoadLife.TICK))
+		_want(moved > 1.5 and moved < 9.0, "elka stall: it hopped %.1f m" % moved)
+		_want(not life._recency.rested(RoadLife.STALL), "elka stall: seen and not remembered")
+		_want(not d.active or (not d.persistent and d.stun <= 0.0 and d.indicator != Traffic.Indicator.HAZARDS),
+				"elka stall: not let go as ordinary traffic")
+		digest.append("elka stall: %.1f m in %.1f s" % [moved, ticks * RoadLife.TICK])
+		if d.active:
+			traffic.remove(d)
+	_want(traffic.elka_count == 0, "elka stall: the count is off")
+	_pool_whole(bits[1], "elka stall")
 	_free(bits)
 	await process_frame
 

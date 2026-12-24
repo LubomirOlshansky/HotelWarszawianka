@@ -53,7 +53,7 @@ const TABS := [
 	{"id": "cars", "words": ["AUTA", "CARS"], "across": 5, "tile_h": 50.0},
 	{"id": "tune", "words": ["TUNING", "TUNING"], "across": 3, "tile_h": 50.0},
 	{"id": "paint", "words": ["LAKIER", "PAINT"], "across": 5},
-	{"id": "style", "words": ["STYL", "STYLE"], "across": 2},
+	{"id": "style", "words": ["STYL", "STYLE"], "across": 3, "tile_h": 50.0},
 ]
 ## A tile's height (pt) and the pips of a part's level.
 const TILE_H := 58.0
@@ -75,6 +75,8 @@ var picked := ""
 ## The tab shown (TABS id) and the shop item picked on the other tabs (upgrades.gd id).
 var tab := "paint"
 var picked_item := "hatch"
+## The roof load just taken off: still picked, but not tried on again, so the car on the stage is bare.
+var _bared := ""
 
 var _built := false
 ## G1: the car in the night box, the class badge and the stat bars; the panel's inner width (pt).
@@ -553,6 +555,7 @@ func show_tab(t: String) -> void:
 	if garage.mode == "mine" and t == "tune":
 		t = "cars"
 	tab = t
+	_bared = ""
 	if t != "paint" and tab_of(picked_item) != t:
 		picked_item = _first_on(t)
 	_say({"paint": "hello", "cars": "cars", "tune": "parts", "style": "style"}[t] if garage.mode != "mine" else "mine")
@@ -572,10 +575,11 @@ func _first_on(t: String) -> String:
 ## A shop tile tapped: its tab shows, it is picked, and Mirek says what it is (its blurb) or why not.
 func pick_item(id: String) -> void:
 	picked_item = id
+	_bared = ""
 	tab = tab_of(id)
 	if stage != null:
 		stage.focus("engine" if id == "engine" else ("tyres" if id == "tyres" else ("nitro" if id == "nitro" else "")))
-	if Upgrades.kind(id) in ["look", "gear"]:
+	if Upgrades.kind(id) in ["look", "gear", "roof"]:
 		_say(id)
 	elif garage.item_rule_now(id) == "locked":
 		_say(id + "_locked")
@@ -644,12 +648,16 @@ func _on_action() -> void:
 		if r == "buy":
 			var maxed: bool = Upgrades.kind(picked_item) == "part" \
 					and Upgrades.level(garage.wallet.tune, picked_item) >= Upgrades.MAX_LEVEL
-			if Upgrades.kind(picked_item) in ["look", "gear"]:
+			if Upgrades.kind(picked_item) in ["look", "gear", "roof"]:
 				_say(picked_item + "_buy")
 			else:
 				_say(picked_item if picked_item == "nitro" or Upgrades.kind(picked_item) == "car" else ("max" if maxed else "part"))
+		elif r == "worn":
+			_bared = picked_item
+			_say("bare")
 		elif r == "switch":
-			_say("switch")
+			_bared = ""
+			_say(picked_item + "_buy" if Upgrades.kind(picked_item) == "roof" else "switch")
 		_refresh()
 		return
 	var first: bool = not garage.wallet.paints.has(picked)
@@ -783,10 +791,11 @@ func _swatch_shows(id: String, rule: String) -> bool:
 
 
 ## F 2026-11-24: what MOJE AUTO shows: a car bought, a paint owned (on the car now, or one to
-## switch to for free) or a look owned; `kind` is upgrades.gd's ("car", "nitro", "part", "look")
+## switch to for free) a look or a roof load owned; `kind` is upgrades.gd's ("car", "nitro", "part", "look", "roof")
 ## or "paint".
 static func mine_shows(kind: String, rule: String) -> bool:
-	return (kind in ["car", "paint"] and rule in ["on", "switch"]) or (kind == "look" and rule == "owned")
+	return (kind in ["car", "paint"] and rule in ["on", "switch"]) or (kind == "look" and rule == "owned") \
+			or (kind == "roof" and rule in ["switch", "worn"])
 
 
 ## G2: from the full map (MOJE AUTO) the shop's buys wait for the workshop: the action says where
@@ -797,7 +806,7 @@ func _mine_gate(rule: String) -> void:
 
 
 ## G1: the stage wears the paint picked (or the car picked on AUTA) and the looks owned (and the
-## look picked on STYL, tried on), and the badge and bars show the car's numbers now and after the
+## look or roof load picked on STYL, tried on), and the badge and bars show the car's numbers now and after the
 ## item picked.
 func _refresh_look() -> void:
 	var st: Dictionary = garage.shop_state()
@@ -815,7 +824,10 @@ func _refresh_look() -> void:
 	var wing: bool = Upgrades.has_look(tune, "wing") or (tab == "style" and picked_item == "wing")
 	var neon: bool = Upgrades.has_look(tune, "neon") or (tab == "style" and picked_item == "neon")
 	if stage != null and not p.is_empty():
-		stage.set_car(str(CarStage.Models.PLAYER_BODIES.get(car_id, "player")), p["paint"], p["stripe"], wing, neon)
+		var roof: String = st.get("roof", "")
+		if tab == "style" and Upgrades.kind(picked_item) == "roof" and picked_item != _bared:
+			roof = picked_item
+		stage.set_car(str(CarStage.Models.PLAYER_BODIES.get(car_id, "player")), p["paint"], p["stripe"], wing, neon, roof)
 		stage.visible = visible
 	var c0 := Ladder.car_class(float(now["top_mult"]), float(now["pull"]))
 	var c1 := Ladder.car_class(float(after["top_mult"]), float(after["pull"]))
@@ -840,7 +852,7 @@ func _refresh_parts() -> void:
 		var pips := b.find_child("pips", true, false) as Label
 		var ink: Color = UiKit.INK
 		match r:
-			"on":
+			"on", "worn":
 				price.text = Lang.pick("na aucie", "on the car")
 				ink = UiKit.GO
 			"switch":
@@ -869,7 +881,7 @@ func _refresh_parts() -> void:
 			var lv := Upgrades.level(st["tune"], id)
 			pips.text = PIP_ON.repeat(lv) + PIP_OFF.repeat(Upgrades.MAX_LEVEL - lv)
 		b.visible = r != Upgrades.RETIRED and (garage.mode != "mine" or mine_shows(Upgrades.kind(id), r))
-		_tile_style(b, id == picked_item, r in ["on", "owned", "max"])
+		_tile_style(b, id == picked_item, r in ["on", "worn", "owned", "max"])
 		_pin_tile(b, id == goal)
 	var rule: String = garage.item_rule_now(picked_item)
 	var row2: Dictionary = Upgrades.find(picked_item)
@@ -887,6 +899,12 @@ func _refresh_parts() -> void:
 				_set_action("MASZ: NITRO", "Owned: the NITRO disc is by the pedals", false)
 		"max":
 			_set_action("POZIOM MAX", "%s is maxed" % name_en.to_lower(), false)
+		"worn":
+			var off: Array = garage.line("take_off")
+			_set_action(str(off[0]), str(off[1]), true)
+		"switch" when Upgrades.kind(picked_item) == "roof":
+			var on: Array = garage.line("put_on")
+			_set_action(str(on[0]), str(on[1]), true)
 		"switch":
 			_set_action("JEDŹ: %s" % name_pl.to_upper(), "Drive the %s, free" % name_en, true)
 		"buy":

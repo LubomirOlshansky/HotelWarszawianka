@@ -465,7 +465,6 @@ rostkowski.md
 rotunda.md
 rpo.md
 rynek.md
-sad_najwyzszy.md
 sad_okregowy.md
 sad_rejonowy_ogrodowa.md
 sala_faustyny.md
@@ -555,7 +554,6 @@ warsaw_towers.md
 wcc.md
 wcf.md
 wedel.md
-wiadukt_markiewicza.md
 wiecha.md
 wiecha_swieta.md
 wiejska_row.md

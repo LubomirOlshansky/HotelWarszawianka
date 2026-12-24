@@ -60,6 +60,7 @@ var _paint := Color("#d8432f")
 var _stripe := Color("#f4efe4")
 var _kind := "player"
 var _wing := false
+var _roof := ""
 var _neon := false
 var _body_mat: StandardMaterial3D
 ## The underglow under the stage car (a pad and its light), shown with `set_car` neon.
@@ -102,24 +103,31 @@ func set_mode(m: String) -> void:
 
 
 ## The car on the turntable: its body kind (models.gd player_meshes: "player", "player_tt"), paint,
-## and the looks (upgrades.gd LOOKS: the GT wing, the underglow), owned or tried on.
-func set_car(kind: String, paint: Color, stripe: Color, wing := false, neon := false) -> void:
+## the looks (upgrades.gd LOOKS: the GT wing, the underglow) and the load on the roof (ROOFS), owned or
+## tried on.
+func set_car(kind: String, paint: Color, stripe: Color, wing := false, neon := false, roof := "") -> void:
 	_neon = neon
 	if _glow_pad != null:
 		_glow_pad.visible = neon
 		_glow_light.visible = neon
-	if kind == _kind and paint == _paint and stripe == _stripe and wing == _wing and _car_root != null and _car_root.get_child_count() > 0:
+	if kind == _kind and paint == _paint and stripe == _stripe and wing == _wing and roof == _roof and _car_root != null and _car_root.get_child_count() > 0:
 		return
 	_kind = kind
 	_paint = paint
 	_stripe = stripe
 	_wing = wing
+	_roof = roof
 	_set_car_meshes()
 
 
 ## For the checks: the looks the stage car wears now [wing, neon].
 func looks() -> Array[bool]:
 	return [_wing, _neon]
+
+
+## For the checks: the load on the stage car's roof.
+func roof_load() -> String:
+	return _roof
 
 
 ## Turn the side that shows `part` (FOCUS_YAW) towards the camera, then the slow turn goes on.
@@ -362,7 +370,7 @@ func _set_car_meshes() -> void:
 	for root: Node3D in [_car_root, _mirror_root]:
 		for c in root.get_children():
 			c.free()
-	var meshes := Models.player_meshes(Models.fin(_paint, Models.HERO, 1.0), Models.fin(_stripe, Models.HERO, 0.3), _kind, _wing)  # rich on High and up, as on the road
+	var meshes := Models.player_meshes(Models.fin(_paint, Models.HERO, 1.0), Models.fin(_stripe, Models.HERO, 0.3), _kind, _wing, Models.rich_road, _roof)  # rich on High and up, as on the road
 	var mats: Array[Material] = [_gloss(), _glow_mat(Color("#fff6d8"), 1.6), _glow_mat(Color("#ff3a2a"), 1.3)]
 	for i in 3:
 		_mesh(_car_root, meshes[i], mats[i], Vector3.ZERO)

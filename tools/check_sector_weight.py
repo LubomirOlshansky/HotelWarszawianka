@@ -17,6 +17,11 @@ pieces (meshes, multimeshes, collider shapes in map/sectors/s_<i>_<j>/), and its
 
 SLACK keeps a nearly empty sector from failing on one extra node (nodes 2, pieces 2, 64 KiB).
 
+2026-12-23, ADR-0053: every sector re-recorded (6234 -> 8319 nodes, 4367 -> 6451 pieces, 242.1 ->
+241.3 MB). Heavy house and ground blocks are cut in 128 m tiles and heavy tree, lamp and parked-car
+batches in 256 m cells, so there are more and smaller pieces (the 95th centile 272 -> 156 KB); the
+streamer loads two a frame. What a frame draws goes down: the numbers are in the record.
+
 2026-12-03: recorded s_-7_-4 at 27 nodes, 18 pieces and 163400 bytes (up from 23, 16
 and 149594). Vizja Park's perimeter adds a landmark body and shape, and its INFO card
 activates the landmark guard for the nearby fence, adding a hard fence body and shape.
@@ -47,8 +52,8 @@ MeshInstance3D as the old row south of the seam (the GUGiK trees add instances t
 tree MultiMeshes, not nodes), so no sector draws more than an old one. Old sectors' bytes move by
 a few KB (within the ratchet; not re-recorded).
 
-2026-12-23: recorded s_-6_-5 at 3225757 bytes (up from 2456670; nodes and pieces no higher, so no new
-draw calls) and s_-6_-6 at 1127051 (up from 930122). Rondo Radosława as a reel place: the estate at
+2026-12-23: recorded s_-6_-5 at 3238156 bytes (up from 2447810; 91 nodes and 74 pieces for 90 and 72,
+within the record) and s_-6_-6 at 1133002 (up from 940179). Rondo Radosława as a reel place: the estate at
 Dzika 6 (28036 triangles) and Burakowska 16 (24778) join the sectors' landmark meshes in place of
 plain blocks, with the roundabout's 208 trees.
 

@@ -6,11 +6,15 @@ extends Node
 ## Unlike the testing autopilots it doesn't pass through walls, and unlike play_as_player.gd it
 ## drives fast: the speed comes from the bend ahead, and it steers round the car in front.
 ##
-## NAME: heli (a stranger's dead TESŁO from Krakowskie Przedmieście over Plac Zamkowy to its
-## charger; with --heli --at=-497,-668), kebab (the order of --kebab=N), police (away from --police=N by the
+## NAME: heli (a stranger's dead TESŁO along Krakowskie Przedmieście, round Plac Zamkowy and to its
+## charger; with --heli --at=-440,-540, the own car out of the picture), pick (the hook, --heli
+## --at=260,-950), land (the last 150 m; --heli --at=67.7,-838.1), kebab (the order of --kebab=N), police (away from --police=N by the
 ## points after TOP: --reel=play,police,58,X,Z,X,Z...). TOP is the most km/h it drives. Every second and every change prints one "play:" line with the reel's clock, so the
 ## cut finds its moments. Videos only: built by promo_mode.gd when the flag is given.
 
+const LaneGraph := preload("res://scripts/lane_graph.gd")
+const Models := preload("res://scripts/models.gd")
+const InstanceBuffers := preload("res://scripts/instance_buffers.gd")
 const PlaytestRoute := preload("res://scripts/playtest_route.gd")
 
 ## Sideways grip the driver counts on (m/s²): higher = later braking and more skids.
@@ -24,10 +28,41 @@ const PASS_SIDE := 3.2
 const STUCK_S := 1.6
 const BACK_S := 1.1
 
-## Over Krakowskie Przedmieście: the hook at the south end, then along the street to the castle.
-const HELI_CAR := Vector2(-497, -668)
-const HELI_LINE := [Vector2(-560, -800), Vector2(-592, -905), Vector2(-657, -1064), Vector2(-717, -1333), Vector2(-725, -1470)]
+## Over Krakowskie Przedmieście: from the university past the Bristol to the castle and round its
+## square (F 2026-12-23: the turn is there, not over the Old Town's market).
+const HELI_LINE := [Vector2(-497, -668), Vector2(-560, -800), Vector2(-592, -905), Vector2(-657, -1064), Vector2(-717, -1333), Vector2(-724, -1390)]
+## The turn over Plac Zamkowy, one wide arc (F 2026-12-23, "the turn is far too sharp"): its middle, its
+## radius (m) and how far round it goes (degrees, from due west of the middle to the way to the charger).
+const TURN_AT := Vector2(-650, -1404)
+const TURN_R := 74.0
+const TURN_DEG := 125.0
+## It aims this far ahead on its line (m), and holds this much of the stick in the turn.
+const LOOK_AHEAD := 28.0
+const TURN_PUSH := 0.72
+## People out for a walk on Plac Zamkowy instead of the tree-lighting's crowd.
+const WALKERS := 110
+## The square's pigeons fly up as the helicopter comes over them (s).
+const PIGEONS_AT := 39.0
+## The three takes of the tow, one shot each: where the dead car stands and the way the helicopter
+## looks (degrees). heli = the flight (its hook is not shown), pick = the hook on a wide road, land =
+## the last 150 m to the charger by the old power station. pick,X,Z,DEG tries another place.
+const TAKES := {
+	"heli": [Vector2(-497, -668), 17.5],
+	"pick": [Vector2(-287, 279), -68.0],
+	"land": [Vector2(102, -901), 17.5],
+}
+## The dead car stands across the lane this much, so that its side is seen from behind the helicopter.
+const STAND_DEG := 50.0
 const HELI_UP := 27.0
+## The queue behind it: the first cars this far back (m), then one every JAM_GAP m.
+const JAM_FROM := 9.5
+const JAM_GAP := 7.6
+## The view's height (m): far, as in the game, so that the city shows (F 2026-12-23, "from afar, so the
+## details are seen"); a little closer only where the car comes down by the charger.
+const VIEW_FAR := 96.0
+const VIEW_LAND := 64.0
+## It hangs over the car this long (s), so that the camera is still when the shot begins.
+const SETTLE_S := 4.0
 
 var kind := ""
 var top_kmh := 72.0
@@ -39,8 +74,11 @@ var _leg := 0
 var _still := 0.0
 var _back := 0.0
 var _side := 1.0
-var _was_carrying := false
-var _hooked_at := -1.0
+var _path := PackedVector2Array()  ## the flight's line, a point about every 4 m
+var _path_i := 0
+var _turn_i := 0  ## where the turn begins
+var _walk_mm: MultiMesh
+var _walks: Array[Dictionary] = []
 
 
 static func make(v: PackedStringArray, m: Node) -> Node:
@@ -61,9 +99,13 @@ func _process(dt: float) -> void:
 	if _t == 0.0:
 		_m._zoom_view(-2)  # the view's + button: the car is seen on a phone held upright
 		_m.hud.tips_off = true  # the player pressed SKIP TIPS
+		if _m.tod != null and _m.tod.game_clock:
+			_m.tod.speed = 0.0  # one light for every shot
 	_t += dt
+	if _walk_mm != null:
+		_walk(dt)
 	match kind:
-		"heli":
+		"heli", "pick", "land":
 			_heli(dt)
 		_:
 			_car(dt)
@@ -195,7 +237,7 @@ func _thumb(v: float) -> void:
 
 # --- the helicopter -------------------------------------------------------------------------------
 
-func _heli(_dt: float) -> void:
+func _heli(dt: float) -> void:
 	var hud: Node = _m.hud
 	hud.release_all()
 	var tow: Node = _m.ev_tow
@@ -203,27 +245,50 @@ func _heli(_dt: float) -> void:
 		return
 	var h: Node3D = _m.heli
 	if _leg == 0:
-		_leg = 1
-		_m._zoom_view(-2)
+		_leg = 1 if kind == "heli" else 2
+		if kind == "heli":
+			_lay_path()
+			_walkers()
 		_strand(tow)
+		# Small scenes under the flight, the still reels' cast (F 2026-12-23): one file per take.
+		if FileAccess.file_exists("res://data/still_reels/heli_%s.json" % kind):
+			(load("res://scripts/still_reel.gd") as GDScript).call("make", PackedStringArray(["still", "heli_" + kind]), _m.map, _m.heli.get_parent(), _m)
 		if not tow.strand.is_empty():
 			var c: Vector3 = tow.strand["at"]
-			h.place(c + Vector3(3, 14, 9), deg_to_rad(17.5), 14.0)
+			h.place(c + Vector3(0, 14, 0), deg_to_rad(_take()[1]), 14.0)
+		_m.fcam.heli_view = VIEW_LAND if kind == "land" else VIEW_FAR
+		if _m.flags.hide_hud:
+			_m.money_pop.visible = false  # the picture is clean of the pay too
 	var at := Vector2(h.global_position.x, h.global_position.z)
 	var over: float = h.global_position.y - float(_m.map.ground_height(at.x, at.y))
 	if not tow.strand.is_empty():
 		var c: Vector3 = tow.strand["at"]
-		_fly_to(Vector2(c.x, c.z), at, 1.0 if over < 7.0 else -0.6, 10.0)
+		_fly_to(Vector2(c.x, c.z), at, 0.0 if _t < SETTLE_S else (1.0 if over < 7.0 else -0.6), 10.0)
+		return
+	if int(tow.stage) == 3:  # set down: up and back, so that the car by the charger is seen
+		hud.stick = Vector2(0.0, 0.45)
+		hud.climb = 0.5
 		return
 	var carrying: bool = tow.job.has("resting")
-	if carrying and not _was_carrying:
-		_hooked_at = _t
-	_was_carrying = carrying
-	if _leg <= HELI_LINE.size():
-		var to: Vector2 = HELI_LINE[_leg - 1]
-		if at.distance_to(to) < 25.0:
-			_leg += 1
-		_fly_to(to, at, clampf((HELI_UP - over) * 0.3, -1.0, 1.0), 1.0)
+	if kind == "pick":  # up and away over the road it stood on
+		var ahead := Vector2.UP.rotated(-deg_to_rad(_take()[1])) * 60.0
+		_fly_to(at + ahead, at, clampf((HELI_UP - over) * 0.3, -1.0, 1.0), 1.0)
+		return
+	var bay_near := false
+	if tow.target >= 0:
+		var b: Vector3 = tow.chargers[tow.target]["at"]
+		bay_near = at.distance_to(Vector2(b.x, b.z)) < 70.0
+	var view := VIEW_LAND if bay_near else VIEW_FAR
+	_m.fcam.heli_view = lerpf(_m.fcam.heli_view, view, 1.0 - exp(-dt / 1.2))
+	if _leg == 1:
+		while _path_i < _path.size() - 1 and at.distance_to(_path[_path_i + 1]) <= at.distance_to(_path[_path_i]):
+			_path_i += 1
+		var k := mini(_path_i + int(LOOK_AHEAD / 4.0), _path.size() - 1)
+		if k == _path.size() - 1:
+			_leg = 2
+		# One height over the street the whole way: the picture doesn't bob over every roof.
+		var turning := smoothstep(_turn_i - 14.0, _turn_i, float(_path_i))
+		_fly_to(_path[k], at, clampf((HELI_UP - over) * 0.3, -1.0, 1.0), 1.0, lerpf(1.0, TURN_PUSH, turning))
 		return
 	if tow.target < 0 or not carrying:
 		return
@@ -237,23 +302,131 @@ func _heli(_dt: float) -> void:
 	_fly_to(goal, at, climb, 45.0)
 
 
-## The dead car on HELI_CAR: Krakowskie is for buses and taxis, so ev_tow.gd `place_stranded` (which
+## The flight's line: HELI_LINE and the turn, a point every 4 m, its corners rounded.
+func _lay_path() -> void:
+	var c := Curve2D.new()
+	for p: Vector2 in HELI_LINE:
+		c.add_point(p)
+	var straight := c.get_baked_length()
+	for i in range(0, int(TURN_DEG) + 1, 5):
+		c.add_point(TURN_AT + Vector2.LEFT.rotated(deg_to_rad(i)) * TURN_R)
+	var raw := PackedVector2Array()
+	for i in int(c.get_baked_length() / 4.0):
+		raw.append(c.sample_baked(i * 4.0))
+	for i in raw.size():
+		var w := mini(6, mini(i, raw.size() - 1 - i))
+		var sum := Vector2.ZERO
+		for j in range(i - w, i + w + 1):
+			sum += raw[j]
+		_path.append(sum / (2 * w + 1))
+	_turn_i = int(straight / 4.0)
+
+
+## Ordinary people crossing Plac Zamkowy every way (F 2026-12-23: not a crowd, "just people walking"),
+## each to and fro on a clear line, in the square's own terms of what is open paving.
+func _walkers() -> void:
+	var life: Node3D = _m.zamkowy_life
+	if life == null:
+		return
+	life.after_the_show()
+	life.keep_awake = true
+	life.flush_in = PIGEONS_AT
+	var rng := RandomNumberGenerator.new()
+	rng.seed = 2412
+	# The square and the open paving south of it, that the flight comes in over.
+	var box := Rect2(life.BOX.position, Vector2(82.0, 150.0))
+	var tries := 0
+	while _walks.size() < WALKERS and tries < WALKERS * 60:
+		tries += 1
+		var a := box.position + Vector2(rng.randf() * box.size.x, rng.randf() * box.size.y)
+		var b := box.position + Vector2(rng.randf() * box.size.x, rng.randf() * box.size.y)
+		if a.distance_to(b) < 22.0 or not life._open(a, 0.8) or not life._open(b, 0.8) or not life._clear_line(a, b):
+			continue
+		var pair := 2 if rng.randf() < 0.35 else 1
+		var pace := rng.randf_range(0.9, 1.4)
+		var from := rng.randf() * 2.0
+		for k in pair:
+			var aside := (b - a).orthogonal().normalized() * 0.7 * k
+			_walks.append({"a": a + aside, "b": b + aside, "u": from, "v": pace})
+	_walk_mm = MultiMesh.new()
+	_walk_mm.transform_format = MultiMesh.TRANSFORM_3D
+	_walk_mm.use_custom_data = true
+	InstanceBuffers.prepare(_walk_mm)
+	_walk_mm.mesh = Models.person_mesh()
+	_walk_mm.instance_count = _walks.size()
+	InstanceBuffers.whiten(_walk_mm)
+	_walk_mm.custom_aabb = AABB(Vector3(box.position.x, -20.0, box.position.y), Vector3(box.size.x, 80.0, box.size.y))
+	var coats := ["#2a3350", "#3d4b5c", "#c8402f", "#e8e4da", "#2f5f9e", "#d9a62e", "#4c5a48", "#8f4fb5", "#5a3a22", "#ff7fa8"]
+	for i in _walks.size():
+		var c := Color(coats[rng.randi() % coats.size()])
+		c.a = rng.randf() * 0.99
+		_walk_mm.set_instance_custom_data(i, c)
+	var node := MultiMeshInstance3D.new()
+	node.multimesh = _walk_mm
+	var mat := Models.material().duplicate() as ShaderMaterial
+	mat.set_shader_parameter("walk", 0.16)
+	node.material_override = mat
+	node.physics_interpolation_mode = Node.PHYSICS_INTERPOLATION_MODE_OFF
+	life.add_child(node)
+	print("play: %d people walk on Plac Zamkowy" % _walks.size())
+
+
+func _walk(dt: float) -> void:
+	for i in _walks.size():
+		var w := _walks[i]
+		var a: Vector2 = w["a"]
+		var b: Vector2 = w["b"]
+		w["u"] = fposmod(float(w["u"]) + dt * float(w["v"]) / a.distance_to(b), 2.0)
+		var u: float = w["u"]
+		var on := u < 1.0
+		var dir := b - a if on else a - b
+		_walk_mm.set_instance_transform(i, Transform3D(Basis(Vector3.UP, atan2(dir.x, dir.y)), _m.zamkowy_life._floor(a.lerp(b, u if on else 2.0 - u))))
+
+
+## [where the car stands, the way the helicopter looks] in this take.
+func _take() -> Array:
+	var v: Array = _m.flags.reel.slice(2)
+	return [Vector2(float(v[0]), float(v[1])), float(v[2])] if v.size() > 2 else TAKES[kind]
+
+
+## The dead car on its spot: Krakowskie is for buses and taxis, so ev_tow.gd `place_stranded` (which
 ## asks for a town lane) never stands one there; the hook, the rope and the pay are the game's own.
 func _strand(tow: Node) -> void:
-	var y: float = _m.map.ground_height(HELI_CAR.x, HELI_CAR.y)
-	tow.strand = {"at": Vector3(HELI_CAR.x, y, HELI_CAR.y), "yaw": deg_to_rad(180.0 + 17.5), "e": -1, "lane": 0, "s": 0.0,
+	var spot: Vector2 = _take()[0]
+	var y: float = _m.map.ground_height(spot.x, spot.y)
+	tow.strand = {"at": Vector3(spot.x, y, spot.y), "yaw": deg_to_rad(180.0 + _take()[1] + STAND_DEG), "e": -1, "lane": 0, "s": 0.0,
 			"street": "Krakowskie", "stranger": true, "driver": null, "age": 0.0, "life": 600.0, "talk": 0.5}
 	tow._show_car(tow._strand_car, tow._strand_hazards, tow._strand_body, tow.strand)
+	if kind == "pick":
+		_jam(spot)
+
+
+## The cars stuck behind it, all lanes full: why it has to go (F's title: "save the TESŁO").
+func _jam(spot: Vector2) -> void:
+	var g: LaneGraph = _m.graph
+	var hit: Array = g.snap(spot, 40.0, Vector2.ZERO, false, true, true)
+	if hit.is_empty():
+		return
+	var e: int = hit[0]
+	var paints: Array[Color] = [Color("#c8402f"), Color("#e8e4da"), Color("#2f5f9e"), Color("#d9a62e"), Color("#3a3f46"), Color("#7fa07a")]
+	for lane in g.e_lanes[e]:
+		for k in 6:
+			var s := float(hit[2]) - JAM_FROM - JAM_GAP * k - 1.3 * ((lane * 2 + k) % 3)
+			if s < g.e_s0[e] + 3.0:
+				continue
+			var p := g.point_at(e, s, g.lane_offset(e, lane))
+			var d := g.direction(e, s)
+			_m.traffic.add_parked_car(e, s, Vector3(p.x, g.height(e, s), p.y), atan2(d.x, d.y) + PI, lane, lane + k, paints[(lane * 4 + k) % paints.size()])
 
 
 ## The stick as a player holds it: sideways turns the nose to `to`, forward flies; easing within
 ## `ease` m, and hardly forward while the nose points away.
-func _fly_to(to: Vector2, at: Vector2, climb: float, ease: float) -> void:
+func _fly_to(to: Vector2, at: Vector2, climb: float, ease: float, most := 1.0) -> void:
 	var hud: Node = _m.hud
 	var d := to - at
 	var yaw: float = _m.heli.rotation.y
 	var off := rad_to_deg(Vector2(-sin(yaw), -cos(yaw)).angle_to(d))
-	var push := clampf(d.length() / ease, 0.0, 1.0) * maxf(cos(deg_to_rad(off)), 0.0)
+	var push := most * clampf(d.length() / ease, 0.0, 1.0) * maxf(cos(deg_to_rad(off)), 0.0)
 	if d.length() > 1.5:
 		var screen: Vector2 = get_viewport().get_visible_rect().size
 		hud.hold_stick(Vector2(screen.x * 0.25, screen.y * 0.75), Vector2.ZERO)
@@ -261,12 +434,27 @@ func _fly_to(to: Vector2, at: Vector2, climb: float, ease: float) -> void:
 	hud.climb = climb
 
 
+## The picture's corners on the ground (x,z: top left, top right, bottom left), to place a scene by its spot in a frame.
+func _view_ground(y: float) -> String:
+	var cam: Camera3D = _m.sv.get_camera_3d()
+	if cam == null:
+		return ""
+	var size := Vector2(_m.sv.size)
+	var out := PackedStringArray()
+	for p: Vector2 in [Vector2.ZERO, Vector2(size.x, 0.0), Vector2(0.0, size.y)]:
+		var o := cam.project_ray_origin(p)
+		var d := cam.project_ray_normal(p)
+		var hit := o + d * ((y - o.y) / d.y)
+		out.append("%.1f,%.1f" % [hit.x, hit.z])
+	return " ".join(out)
+
+
 # --- the cut's log --------------------------------------------------------------------------------
 
 func _tell() -> void:
 	var state := ""
 	match kind:
-		"heli":
+		"heli", "pick", "land":
 			state = "stage %d leg %d" % [int(_m.ev_tow.stage), _leg]
 			if _m.ev_tow.target >= 0 and int(_t) != _second:
 				var bay: Vector3 = _m.ev_tow.chargers[_m.ev_tow.target]["at"]
@@ -281,5 +469,7 @@ func _tell() -> void:
 		_second = int(_t)
 		var n: Node3D = _m.heli if bool(_m.get("flying")) else _m.car
 		var v: Vector3 = n.vel
+		if bool(_m.get("flying")):
+			print("play: view %s" % _view_ground(float(_m.map.ground_height(n.global_position.x, n.global_position.z))))
 		print("play: %.1f %s at %d,%d,%d %d km/h frame %d" % [_t, state, n.global_position.x, n.global_position.z,
 				n.global_position.y, roundi(v.length() * 3.6), Engine.get_process_frames()])
