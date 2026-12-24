@@ -88,7 +88,7 @@ func _yard() -> void:
 	var bays := 6
 	for i in bays + 1:
 		var x := lerpf(-long * 0.5 + 0.2, long * 0.5 - 0.2, float(i) / bays)
-		Props.obox(st, xf * Vector3(x, high * 0.5, deep * 0.5 - 0.15), turn, Vector3(0.35, high, 0.3), Color("#e9e5da"))
+		Props.obox(st, xf * Vector3(x, high * 0.5 - 0.1, deep * 0.5 - 0.2), turn, Vector3(0.35, high, 0.3), Color("#e9e5da"))
 	pour(st, true, "ZbawicielaYard", ANCHOR)
 	count += 1
 
