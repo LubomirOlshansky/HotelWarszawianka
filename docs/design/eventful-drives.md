@@ -130,10 +130,10 @@ of four minutes on each avenue, five of two minutes on Hoża and on Powiśle, ho
 
 | Measure | Steps 1 to 6 | After step 7 | Target |
 | --- | --- | --- | --- |
-| Moments per moving minute, Aleje Jerozolimskie | 1.15 | 1.48 | 1.5 |
-| Marszałkowska | 1.18 | 1.38 | 1.5 |
+| Moments per moving minute, Aleje Jerozolimskie | 1.15 | 1.58 | 1.5 |
+| Marszałkowska | 1.18 | 1.48 | 1.5 |
 | Hoża, Powiśle | 1.00, 1.00 | 1.40, 1.00 | about 1 |
-| Longest quiet stretch of a drive, avenues (middle, worst) | 75 s, 87 s | 59 s, 91 s | 60 s |
+| Longest quiet stretch of a drive, Aleje and Marszałkowska (middle; worst) | 66 and 83 s; 87 s | 61 and 57 s; 87 s | 60 s |
 | Longest quiet stretch, side streets (worst) | 75 s | 75 s | 90 s |
 | Same kind twice in 5 minutes | never | never | never |
 
@@ -143,10 +143,13 @@ after it over 40 minutes each. What kept the avenues quiet was mostly not the pa
 - An Elka waiting at a red light held every other small moment for up to 70 s. It holds none now, and asks for room when the light turns.
 - An ambulance or a fire engine often turned off before it reached the player. Its way must now run past the player (`road_life.passes`).
 - Big scenes asked for 81 m of free road and most use 15-20 m (`crash_scenes.SPANS`).
-- A scene placed ahead was cleared whenever the route was measured again. It stays while its place is still on the way (`_off_route`).
+- A scene placed ahead was cleared whenever the route was measured again. It stays while its place is still on the way or the new way isn't measured yet (`_off_route`).
 
 Then the pauses in `pacing.json` came down by about an eighth for big moments and a quarter for small ones. The
-worst quiet stretch is still over 60 s on some avenue drives: no room 6-12 s ahead, not spacing.
+worst quiet stretch is still over 60 s on some avenue drives: no room 6-12 s ahead, not spacing. Played by hand
+(15 minutes with touches, a delivery and a friend's ride), jobs, reroutes and passing the scenes work, but two
+stretches of about two minutes on the clock had no scene in view: partly slow driving, bumps and
+queues, which the pauses don't count, and one scene lost to a missed turn.
 
 The arithmetic: one moment a minute with a five-minute memory needs at least five kinds a side street can
 host. Pack 1 gives Hoża seven (parcels, scooter stop, clamp, dog, queue, dig, Elka); if a third fail to
