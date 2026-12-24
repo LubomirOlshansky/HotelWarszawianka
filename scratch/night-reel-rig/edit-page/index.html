@@ -78,10 +78,10 @@ ul{padding-left:20px;max-width:72ch}
 <p id="snd" style="font-size:14px;margin-top:10px" role="status"></p><label id="songl">Add the song from your device to hear it under the cut. It is not uploaded.<input id="songf" type="file" accept="audio/*,video/mp4"></label></div>
 <div><div class="row" style="margin-bottom:8px"><button id="undo" disabled>Undo</button><button id="reset">Undo all my changes</button></div><ol id="cuts"></ol></div></div>
 <h2>Words on screen</h2>
-<p>These are my own lines from the first version, in the same style. They are not the song's lyrics. To use the song's words, stop the reel where a line starts, press Add a line, and type or paste it. The English line can stay empty.</p>
+<p>Version 5 has no words of ours: you add the song and its lyrics in Instagram. The two older versions still carry my own lines.</p>
 <ol id="words"></ol><button id="addw">Add a line</button>
 <h2>All clips</h2>
-<p>Press a picture to watch it. New: filmed last night, ready to use. The others get filmed again in the new look if you pick them.</p>
+<p>Press a picture to watch it. New: filmed for this reel, ready to use. The others get filmed again in the new look if you pick them.</p>
 <div id="lib"></div>
 <h2>Still open</h2><ul id="open"></ul>
 <h2>Your changes</h2>
@@ -96,13 +96,13 @@ ul{padding-left:20px;max-width:72ch}
 const D=window.REEL,$=i=>document.getElementById(i),E=s=>String(s??'').replace(/[&<>"']/g,c=>'&#'+c.charCodeAt()+';');
 const KEY='night-reel-v3-edit',clip=Object.fromEntries(D.clips.map(c=>[c.n,c])),L=D.seconds,cl=x=>JSON.parse(JSON.stringify(x));
 const T=s=>{s=Math.round(s*100)/100;const q=(s%60).toFixed(2);return Math.floor(s/60)+':'+(q<10?'0':'')+q};
-// Two orders of the same reel. Each keeps its own changes; V is the one on screen.
-const VS=[{id:'palace',name:'Opens with the Palace',...D.palace},{id:'bridge',name:'Opens with the bridge',cuts:D.cuts,words:D.words}];let V=VS[0];const plan=v=>({v:v.id,cuts:v.cuts,words:v.words}),bridge=VS[1];let base=plan(V);
+// The orders of the same reel, the newest first. Each keeps its own changes; V is the one on screen.
+const VS=[{id:'v5',name:'Version 5, new shots',...D.v5},{id:'palace',name:'Version 4, Palace first',...D.palace},{id:'bridge',name:'Version 4, bridge first',cuts:D.cuts,words:D.words}];let V=VS[0];const plan=v=>({v:v.id,cuts:v.cuts,words:v.words}),bridge=VS[2];let base=plan(V);
 // A saved edit from before a clip changed in the plan: a shot the person left alone takes the new clip.
 const fresh=o=>{o.v??='bridge';if(o.v==='bridge')for(const p of D.replaced||[]){const c=o.cuts[p.i];if(c&&c.n===p.n&&c.in===p.in&&!c.note){c.n=bridge.cuts[p.i].n;c.in=bridge.cuts[p.i].in}}return o};let S=cl(base),hist=[],sel=0,pos=0,on=false,stop=L,cur=-1,A=$('va'),B=$('vb'),t0=0,p0=0;
 const kept=id=>{try{const o=JSON.parse(localStorage.getItem(id==='bridge'?KEY:KEY+'-'+id));if(o&&o.cuts.every(c=>clip[c.n]))return fresh(o)}catch(e){}return null};
-const openV=id=>{V=VS.find(v=>v.id===id)||VS[0];base=plan(V);S=kept(V.id)||cl(base);hist=[];sel=0;pos=0;try{localStorage.setItem(KEY+'-version',V.id)}catch(e){}};
-{let v;try{v=localStorage.getItem(KEY+'-version')}catch(e){}openV(v)}
+const openV=id=>{V=VS.find(v=>v.id===id)||VS[0];base=plan(V);S=kept(V.id)||cl(base);hist=[];sel=0;pos=0;try{localStorage.setItem(KEY+'-shown',V.id)}catch(e){}};
+{let v;try{v=localStorage.getItem(KEY+'-shown')}catch(e){}openV(v)}
 const start=o=>{if(o?.cuts?.every(c=>clip[c.n])){o=fresh(o);V=VS.find(v=>v.id===o.v)||VS[0];base=plan(V);S=o}draw()};
 const end=i=>S.cuts[i+1]?.at??L,at=t=>{let i=S.cuts.length-1;while(i&&S.cuts[i].at>t+1e-4)i--;return i},wordAt=t=>S.words.find(w=>t>=w.from&&t<w.to&&(w.pl||w.en));
 const save=()=>{try{localStorage.setItem(V.id==='bridge'?KEY:KEY+'-'+V.id,JSON.stringify(S))}catch(e){}window.claude?.hot?.snapshot(()=>S)};
@@ -136,12 +136,12 @@ function draw(){
  [...$('bar').querySelectorAll('span')].forEach(e=>e.remove());
  S.cuts.forEach((c,i)=>{const s=document.createElement('span');s.style.flex=(end(i)-c.at)+' 1 0';s.style.backgroundImage=`url("${thumb(c)}")`;s.className=i===sel?'sel':'';$('bar').insertBefore(s,$('head'))});
  $('cuts').innerHTML=S.cuts.map((c,i)=>{const k=clip[c.n],b=base.cuts[i],w=S.words.filter(w=>w.from<end(i)-.05&&w.to>c.at+.05).map(w=>w.pl).filter(Boolean).join(' / '),d=end(i)-c.at,mx=Math.max(0,k.seconds-d);
-  return `<li data-i="${i}" class="${i===sel?'sel':''}"><div class="t">${T(c.at)}<small>to ${T(end(i))}</small></div><img alt="" loading="lazy" src="${thumb(c)}"><div class="d"><span class="n">${c.n}</span>${E(k.place)}<span class="w">${E(w)||'no words'}</span>${c.n!==b.n?`<span class="chg">was clip ${b.n}, ${E(clip[b.n].place)}</span>`:''}${k.look!=='new'?`<span class="chg">${badge(k)}</span>`:''}${b.sung?`<span class="w">Song: ${E(b.sung)}</span>`:''}</div><button data-swap="${i}">Swap</button>${i===sel?`<div class="more"><label>Moment in the clip: from <span id="inv">${c.in.toFixed(1)}</span> s of ${k.seconds.toFixed(1)}<input id="ins" type="range" min="0" max="${mx.toFixed(2)}" step="0.1" value="${Math.min(c.in,mx)}" ${mx?'':'disabled'}></label>${i?`<label>Shot starts at second<input id="ats" type="number" step="0.25" min="${S.cuts[i-1].at+.25}" max="${end(i)-.25}" value="${c.at}"></label>`:''}<label>Note for Claude<input id="nts" value="${E(c.note)}" placeholder="What should change here?"></label></div>`:''}</li>`}).join('');
+  return `<li data-i="${i}" class="${i===sel?'sel':''}"><div class="t">${T(c.at)}<small>to ${T(end(i))}</small></div><img alt="" loading="lazy" src="${thumb(c)}"><div class="d"><span class="n">${c.n}</span>${E(k.place)}<span class="w">${E(w)}</span>${c.n!==b.n?`<span class="chg">was clip ${b.n}, ${E(clip[b.n].place)}</span>`:''}${k.look!=='new'?`<span class="chg">${badge(k)}</span>`:''}${b.sung?`<span class="w">Song: ${E(b.sung)}</span>`:''}</div><button data-swap="${i}">Swap</button>${i===sel?`<div class="more"><label>Moment in the clip: from <span id="inv">${c.in.toFixed(1)}</span> s of ${k.seconds.toFixed(1)}<input id="ins" type="range" min="0" max="${mx.toFixed(2)}" step="0.1" value="${Math.min(c.in,mx)}" ${mx?'':'disabled'}></label>${i?`<label>Shot starts at second<input id="ats" type="number" step="0.25" min="${S.cuts[i-1].at+.25}" max="${end(i)-.25}" value="${c.at}"></label>`:''}<label>Note for Claude<input id="nts" value="${E(c.note)}" placeholder="What should change here?"></label></div>`:''}</li>`}).join('');
  $('words').innerHTML=S.words.map((w,i)=>`<li data-w="${i}"><label>From<input id="wf${i}" type="number" step="0.1" value="${w.from}"></label><label>To<input id="wt${i}" type="number" step="0.1" value="${w.to}"></label><label>Words<input id="wp${i}" value="${E(w.pl)}"></label><label>English<input id="we${i}" value="${E(w.en)}"></label><button data-del="${i}">Remove</button></li>`).join('');
  $('undo').disabled=!hist.length;text();choices();cur=-1;if(!on)show(pos,true);ready()}
 function text(){const o=[];S.cuts.forEach((c,i)=>{const b=base.cuts[i],p=[];if(c.n!==b.n)p.push(`put clip ${c.n} (${clip[c.n].place}) in place of clip ${b.n}, from ${c.in.toFixed(1)} s of the clip`);else if(c.in!==b.in)p.push(`start clip ${c.n} at ${c.in.toFixed(1)} s of the clip (was ${b.in.toFixed(1)})`);if(c.at!==b.at)p.push(`start this shot at ${T(c.at)} (was ${T(b.at)})`);if(c.note)p.push('note: '+c.note);if(p.length)o.push(`At ${T(b.at)}: ${p.join('; ')}`)});
  if(JSON.stringify(S.words)!==JSON.stringify(base.words)){o.push('Words:');S.words.forEach(w=>(w.pl||w.en)&&o.push(`${T(w.from)} to ${T(w.to)}: ${w.pl}${w.en?' | '+w.en:''}`))}
- $('out').value=o.length?'Night reel, changes to the version that '+V.name.toLowerCase().replace('palace','Palace')+'\n'+o.join('\n'):'No changes yet.';$('copy').disabled=!o.length}
+ $('out').value=o.length?'Night reel, changes to '+V.name[0].toLowerCase()+V.name.slice(1)+'\n'+o.join('\n'):'No changes yet.';$('copy').disabled=!o.length}
 $('cuts').onclick=e=>{const s=e.target.closest('[data-swap]'),l=e.target.closest('li');if(e.target.closest('.more')||!l)return;sel=+l.dataset.i;halt();pos=S.cuts[sel].at;draw();if(s)open(sel)};
 $('cuts').oninput=e=>{if(e.target.id==='ins'){const v=+e.target.value;$('inv').textContent=v.toFixed(1);A.currentTime=v}};
 $('cuts').onchange=e=>{const v=e.target.value,i=sel;if(e.target.id==='ins')change(()=>S.cuts[i].in=+v);if(e.target.id==='nts')change(()=>S.cuts[i].note=v);if(e.target.id==='ats'){const x=Math.max(S.cuts[i-1].at+.25,Math.min(end(i)-.25,+v||S.cuts[i].at));change(()=>S.cuts[i].at=Math.round(x*100)/100)}};

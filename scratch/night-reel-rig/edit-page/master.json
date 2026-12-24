@@ -39,7 +39,7 @@
   {
    "n": 6,
    "file": "x04-LUSTERKO-low-front",
-   "place": "LUSTERKO, low from the front",
+   "place": "LUSTERKO, police behind the car",
    "look": "new",
    "cloud": "e04"
   },
@@ -81,7 +81,7 @@
   {
    "n": 12,
    "file": "y02-Centralna",
-   "place": "Dworzec Centralny",
+   "place": "Dworzec Centralny, police stop a taxi",
    "look": "new",
    "cloud": "y02"
   },
@@ -292,7 +292,7 @@
    "n": 42,
    "file": "y07-Karowa",
    "place": "Karowa from above",
-   "look": "soon",
+   "look": "new",
    "cloud": "y07"
   },
   {
@@ -332,10 +332,10 @@
   },
   {
    "n": 48,
-   "file": "tamka",
-   "place": "Tamka, Most Świętokrzyski behind",
-   "look": "idea",
-   "cloud": "tk1"
+   "file": "v5_tk3",
+   "place": "Tamka, towards Most Świętokrzyski",
+   "look": "new",
+   "cloud": "tk3"
   },
   {
    "n": 49,
@@ -353,9 +353,9 @@
   },
   {
    "n": 51,
-   "file": "gigantami-behind",
+   "file": "v5_gg1",
    "place": "Pod Gigantami, from behind",
-   "look": "idea",
+   "look": "new",
    "cloud": "gg1"
   },
   {
@@ -1472,104 +1472,114 @@
    }
   ]
  },
- "decide": [
-  {
-   "title": "1. How it opens",
-   "text": "Switch between the two with the buttons below and press Play. My pick is the Palace: it says Warsaw at once, and it no longer sits beside Dworzec Centralny.",
-   "items": [
-    {
-     "pic": "opener-palace.jpg",
-     "name": "Palace first",
-     "text": "Then the two bridge shots, and Powiśle as the 4th shot."
-    },
-    {
-     "pic": "opener-bridge.jpg",
-     "name": "Bridge first",
-     "text": "The order you know, with the new bridge."
-    }
-   ]
-  },
-  {
-   "title": "2. The 4th shot, and Pod Gigantami",
-   "text": "It lasts 0.75 seconds, at 0:04. Press a button to put a shot into the version you are watching. My pick is Tamka at 0:04, because the bridge stands behind the car, and Pod Gigantami at 0:22. There it follows Plac Trzech Krzyży, as on the real road, and replaces the pharmacy, where a roof hides half the street.",
-   "items": [
-    {
-     "pic": "four-tamka.jpg",
-     "name": "Tamka",
-     "text": "From the bridge up into the city.",
-     "n": 48,
-     "in": 1.6
-    },
-    {
-     "pic": "giants-side.jpg",
-     "name": "Pod Gigantami, side",
-     "text": "New front, new giants and new houses next door. A still picture for now.",
-     "n": 50,
-     "in": 1.6,
-     "late": true
-    },
-    {
-     "pic": "giants-behind.jpg",
-     "name": "Pod Gigantami, behind",
-     "text": "The same house from behind the car. A still picture for now.",
-     "n": 51,
-     "in": 1.6,
-     "late": true
-    },
-    {
-     "pic": "four-power.jpg",
-     "name": "Elektrownia Powiśle",
-     "text": "Past the old power station by the river.",
-     "n": 49,
-     "in": 1.5
-    },
-    {
-     "pic": "four-karowa.jpg",
-     "name": "Karowa",
-     "text": "From above, now with only a few people. It is on the Taco map.",
-     "n": 42,
-     "in": 2.0
-    },
-    {
-     "pic": "four-powisle.jpg",
-     "name": "Powiśle station",
-     "text": "What the Palace version plays now.",
-     "n": 3,
-     "in": 1.2
-    }
-   ]
-  },
-  {
-   "title": "3. Repairs under way",
-   "text": "Nothing to choose here. If something looks wrong, write a note on that shot below.",
-   "wide": false,
-   "items": [
-    {
-     "pic": "fix-hotel.jpg",
-     "name": "Hotel Warszawa",
-     "text": "Lit gold as on real night photos. The box is the glass stairs of the underground car park. The house on the right is rebuilt."
-    },
-    {
-     "pic": "lap-side.jpg",
-     "name": "Plac Zbawiciela, side",
-     "text": "New people and police by the club. You were right, the car went against the traffic. It now goes the right way round."
-    },
-    {
-     "pic": "fix-police.jpg",
-     "name": "Dworzec Centralny",
-     "text": "New police officers stop a taxi driver. The stars go, clouds come in the final."
-    },
-    {
-     "pic": "fix-mokotowska.jpg",
-     "name": "Mokotowska",
-     "text": "A new tree and five house fronts rebuilt from photos. The new people come in the final."
-    },
-    {
-     "pic": "lap-above.jpg",
-     "name": "Plac Zbawiciela, above",
-     "text": "Turned round too. I checked the lane in every other shot."
-    }
-   ]
-  }
- ]
+ "decide": [],
+ "v5": {
+  "cuts": [
+   {
+    "at": 0,
+    "n": 13,
+    "in": 2.1,
+    "sung": "sung line 1 starts here"
+   },
+   {
+    "at": 1.25,
+    "n": 1,
+    "in": 3.3,
+    "sung": "sung line 2 starts here"
+   },
+   {
+    "at": 2.54,
+    "n": 2,
+    "in": 1.0,
+    "sung": "sung line 3 starts here"
+   },
+   {
+    "at": 4.04,
+    "n": 42,
+    "in": 1.7
+   },
+   {
+    "at": 5.54,
+    "n": 6,
+    "in": 2.4
+   },
+   {
+    "at": 7.04,
+    "n": 7,
+    "in": 1.75
+   },
+   {
+    "at": 8.54,
+    "n": 8,
+    "in": 0.0
+   },
+   {
+    "at": 10.04,
+    "n": 10,
+    "in": 0.6
+   },
+   {
+    "at": 10.79,
+    "n": 9,
+    "in": 1.8
+   },
+   {
+    "at": 11.54,
+    "n": 11,
+    "in": 1.2
+   },
+   {
+    "at": 12.29,
+    "n": 12,
+    "in": 0.1
+   },
+   {
+    "at": 13.79,
+    "n": 14,
+    "in": 1.65
+   },
+   {
+    "at": 15.29,
+    "n": 51,
+    "in": 0.75
+   },
+   {
+    "at": 16.79,
+    "n": 16,
+    "in": 1.45
+   },
+   {
+    "at": 17.54,
+    "n": 17,
+    "in": 4.1
+   },
+   {
+    "at": 19.04,
+    "n": 18,
+    "in": 1.4,
+    "sung": "the shout lands here"
+   },
+   {
+    "at": 20.54,
+    "n": 19,
+    "in": 2.5
+   },
+   {
+    "at": 21.29,
+    "n": 48,
+    "in": 1.6
+   },
+   {
+    "at": 22.04,
+    "n": 20,
+    "in": 1.2
+   },
+   {
+    "at": 22.79,
+    "n": 22,
+    "in": 3.8
+   }
+  ],
+  "words": []
+ }
 }
