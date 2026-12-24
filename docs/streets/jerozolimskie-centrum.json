@@ -1,13 +1,13 @@
 {
  "slug": "jerozolimskie-centrum",
  "title": "Aleje Jerozolimskie: Emilii Plater to Rondo Dmowskiego",
- "updated": "2026-11-06",
+ "updated": "2026-12-23",
  "stage": "baseline",
- "score": 91,
+ "score": 92,
  "counts": {
   "L1": 2,
   "L2": 8,
-  "O1": 15
+  "O1": 12
  },
  "blocks": [
   {
@@ -16,17 +16,17 @@
    "counts": {
     "L1": 2,
     "L2": 4,
-    "O1": 3
+    "O1": 2
    },
-   "score": 87
+   "score": 88
   },
   {
    "id": "B",
    "title": "Centralna to Chmielna side",
    "counts": {
-    "O1": 9
+    "O1": 7
    },
-   "score": 91
+   "score": 93
   },
   {
    "id": "C",
@@ -66,6 +66,20 @@
     "B": 91,
     "C": 95
    }
+  },
+  {
+   "date": "2026-12-23",
+   "score": 92,
+   "counts": {
+    "L1": 2,
+    "L2": 8,
+    "O1": 12
+   },
+   "blocks": {
+    "A": 88,
+    "B": 93,
+    "C": 95
+   }
   }
  ],
  "baseline": {
@@ -98,7 +112,7 @@
  ],
  "changed": [],
  "verdicts": {
-  "KEEP": 17,
+  "KEEP": 13,
   "REPLACE": 2,
   "RETEXTURE": 2
  },
@@ -215,16 +229,6 @@
   },
   {
    "check": "O1",
-   "x": -1160.2,
-   "z": 586.7,
-   "s": 99.6,
-   "t": 23.1,
-   "note": "parked_car/car 0.5 m from a lane's edge",
-   "block": "A",
-   "status": "open"
-  },
-  {
-   "check": "O1",
    "x": -1094.0,
    "z": 536.4,
    "s": 178.2,
@@ -285,30 +289,10 @@
   },
   {
    "check": "O1",
-   "x": -1025.2,
-   "z": 540.1,
-   "s": 242.4,
-   "t": 21.1,
-   "note": "parked_car/car 0.6 m from a lane's edge",
-   "block": "B",
-   "status": "open"
-  },
-  {
-   "check": "O1",
    "x": -1020.4,
    "z": 538.5,
    "s": 247.4,
    "t": 21.1,
-   "note": "parked_car/car 0.6 m from a lane's edge",
-   "block": "B",
-   "status": "open"
-  },
-  {
-   "check": "O1",
-   "x": -1013.4,
-   "z": 536.0,
-   "s": 254.9,
-   "t": 20.9,
    "note": "parked_car/car 0.6 m from a lane's edge",
    "block": "B",
    "status": "open"
@@ -396,26 +380,6 @@
    "t": 23,
    "x": -1162.6,
    "z": 587.5,
-   "street": "Aleje Jerozolimskie",
-   "jn": 0,
-   "rule": "B8",
-   "verdict": "KEEP",
-   "why": "parked row; corners SOFTEN with collision v2",
-   "model": "instanced:parked",
-   "style": "",
-   "status": "open"
-  },
-  {
-   "id": "parked_car:car:-1160:588",
-   "cls": "parked_car",
-   "kind": "car",
-   "gap": 0.53,
-   "len": 12.0,
-   "angle": 90,
-   "s": 100,
-   "t": 23,
-   "x": -1160.2,
-   "z": 586.7,
    "street": "Aleje Jerozolimskie",
    "jn": 0,
    "rule": "B8",
@@ -546,26 +510,6 @@
    "status": "open"
   },
   {
-   "id": "parked_car:car:-1024:542",
-   "cls": "parked_car",
-   "kind": "car",
-   "gap": 0.57,
-   "len": 12.0,
-   "angle": 90,
-   "s": 242,
-   "t": 21,
-   "x": -1025.2,
-   "z": 540.1,
-   "street": "Aleje Jerozolimskie",
-   "jn": 0,
-   "rule": "B8",
-   "verdict": "KEEP",
-   "why": "parked row; corners SOFTEN with collision v2",
-   "model": "instanced:parked",
-   "style": "",
-   "status": "open"
-  },
-  {
    "id": "parked_car:car:-1020:540",
    "cls": "parked_car",
    "kind": "car",
@@ -576,26 +520,6 @@
    "t": 21,
    "x": -1020.4,
    "z": 538.5,
-   "street": "Aleje Jerozolimskie",
-   "jn": 0,
-   "rule": "B8",
-   "verdict": "KEEP",
-   "why": "parked row; corners SOFTEN with collision v2",
-   "model": "instanced:parked",
-   "style": "",
-   "status": "open"
-  },
-  {
-   "id": "parked_car:car:-1012:538",
-   "cls": "parked_car",
-   "kind": "car",
-   "gap": 0.59,
-   "len": 12.0,
-   "angle": 90,
-   "s": 255,
-   "t": 21,
-   "x": -1013.4,
-   "z": 536.0,
    "street": "Aleje Jerozolimskie",
    "jn": 0,
    "rule": "B8",
@@ -661,26 +585,6 @@
    "rule": "-",
    "verdict": "KEEP",
    "why": "street_prop: not a barrier; C5/C10 checks cover it",
-   "model": "",
-   "style": "",
-   "status": "open"
-  },
-  {
-   "id": "platform:rail:-888:486",
-   "cls": "platform",
-   "kind": "rail",
-   "gap": 0.0,
-   "len": 155.6,
-   "angle": 90,
-   "s": 408,
-   "t": 11,
-   "x": -870.8,
-   "z": 478.1,
-   "street": "Rondo Romana Dmowskiego",
-   "jn": 0,
-   "rule": "-",
-   "verdict": "KEEP",
-   "why": "platform: not a barrier; C5/C10 checks cover it",
    "model": "",
    "style": "",
    "status": "open"

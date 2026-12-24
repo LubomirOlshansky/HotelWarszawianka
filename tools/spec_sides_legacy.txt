@@ -79,7 +79,6 @@ centralna_north.md
 centrum_gieldowe.md
 centrum_informatyczne_uw.md
 centrum_jasna.md
-centrum_praha.md
 cerkiew.md
 chrystusa_krola.md
 churches.md
@@ -127,7 +126,6 @@ faustyna_klasztor.md
 feniks.md
 filharmonia.md
 filtry.md
-florian.md
 foksal.md
 forest.md
 fort_legionow.md
@@ -150,7 +148,6 @@ holiday_inn.md
 hortus.md
 hoserow.md
 hotel_mazowiecki.md
-hotel_warszawa.md
 ibis_budget.md
 ibis_stare_miasto.md
 ibis_styles.md
@@ -323,8 +320,6 @@ muzeum_zoologii.md
 narodzenia.md
 nautilus.md
 nawiedzenia_nmp.md
-nbp.md
-nbp_centrala.md
 ncs.md
 neofilologii.md
 niecala7.md

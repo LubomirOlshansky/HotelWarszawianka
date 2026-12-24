@@ -285,6 +285,18 @@ PLACES = [
                   (675.8, -2295.2, 14.5, 4.0, 4.6), (628.2, -2284.6, 17.5, 4.6, 5.6),
                   (630.9, -2262.2, 18.5, 4.9, 6.0), (641.4, -2277.4, 16.5, 4.4, 5.2)],
     },
+    {
+        # The clipped trees in front of the Supreme Court's columns (Street View, 2026-09, three spots on
+        # Plac Krasińskich): balls of leaves on bare stems, about 4 m tall, in the flower bed 2.3 m before
+        # the piers, none across the entrance. The scan has a few beside them, none in this row.
+        "id": "sad_najwyzszy",
+        "name": "Sąd Najwyższy, the clipped trees in front of the columns",
+        "trees": [(-1273.7, -1703.5, 3.9, 1.25, 2.0), (-1276.4, -1707.5, 3.9, 1.25, 2.0),
+                  (-1282.7, -1716.7, 3.9, 1.25, 2.0), (-1284.7, -1719.7, 3.9, 1.25, 2.0),
+                  (-1288.1, -1724.5, 3.9, 1.25, 2.0), (-1304.4, -1748.3, 3.9, 1.25, 2.0),
+                  (-1307.3, -1752.6, 3.9, 1.25, 2.0), (-1310.4, -1757.0, 3.9, 1.25, 2.0),
+                  (-1313.5, -1761.6, 3.9, 1.25, 2.0)],
+    },
 ]
 
 
