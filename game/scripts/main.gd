@@ -4186,14 +4186,12 @@ func _build_districts() -> void:
 ## The first-10 polish: the mixtapes (cassettes.gd) on their landmarks' roofs (the rescue's
 ## flat-roof spots), picked up from the helicopter; each opens the next PÓŁNOC FM track.
 func _build_cassettes(world: Node3D) -> void:
-	if flags.hide_hud:
-		return   # a picture or a film of the city: a pick-up has no place on a real roof
 	cassettes = Cassettes.new()
 	cassettes.name = "Cassettes"
 	cassettes.wallet = wallet
 	cassettes.hud = hud
 	cassettes.radio = radio
-	cassettes.world = world
+	cassettes.world = null if flags.hide_hud else world  # not drawn in a picture or a film of the city
 	cassettes.blip = _blip_sound
 	add_child(cassettes)
 	if not cassettes.load_data():
