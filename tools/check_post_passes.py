@@ -29,7 +29,7 @@ def canon(d):
 
 
 def passes(map_dir):
-    import road_fixes, lane_tapers, road_layers, open_passages, zamek_ramps, defilad_obelisk, kladka, lim_bridge, object_fixes, road_profiles, rail_covers, lane_links, parked_thin, object_types, varso_lot, barrier_gates, barrier_tiers, powisle_ground, quay_water, roof_parts, bankowy_ground, deska_ground, mlotek_carpark, praga_beach, karowa_road, ujazdowskie_ground, mdm_ground, florian_ground, plac_zamkowy_ground, polin_ground, powstancow_square, mdm_square_ground, heli_reel_ground, bulwar_syrenka_ground, krasinskich_ground, legia_ground, krzyzy_ground, radoslawa_ground, karowa_park
+    import road_fixes, lane_tapers, road_layers, open_passages, zamek_ramps, defilad_obelisk, kladka, lim_bridge, object_fixes, road_profiles, rail_covers, lane_links, parked_thin, object_types, varso_lot, barrier_gates, barrier_tiers, powisle_ground, quay_water, roof_parts, bankowy_ground, deska_ground, mlotek_carpark, praga_beach, karowa_road, ujazdowskie_ground, mdm_ground, florian_ground, hala_mirowska_ground, ujazdowski_ground, plac_zamkowy_ground, polin_ground, powstancow_square, mdm_square_ground, zbawiciela_ground, heli_reel_ground, bulwar_syrenka_ground, krasinskich_ground, legia_ground, krzyzy_ground, radoslawa_ground, karowa_park
     import signal_bindings
     import bake_furniture
     return [
@@ -68,8 +68,14 @@ def passes(map_dir):
         ("mdm_ground", lambda d: mdm_ground.apply(d)),
         # The square round it: young trees, slabs, tram bed (2026-12-23), stamped, keeps its own trees
         ("mdm_square_ground", lambda d: mdm_square_ground.apply(d)),
+        # Plac Zbawiciela (F 2026-12-24, a reel frame), stamped, replaces its own
+        ("zbawiciela_ground", lambda d: zbawiciela_ground.apply(d)),
         # The park, trees, cars and house colours round St Florian's Cathedral (2026-12-23), same place
         ("florian_ground", lambda d: florian_ground.apply(d)),
+        # Hala Mirowska (F 2026-12-24, a reel frame), stamped, replaces its own
+        ("hala_mirowska_ground", lambda d: hala_mirowska_ground.apply(d)),
+        # Zamek Ujazdowski (F 2026-12-24, a reel frame), stamped, replaces its own
+        ("ujazdowski_ground", lambda d: ujazdowski_ground.apply(d)),
         # The square round the POLIN museum (2026-12-24), stamped, replaces its own tag, trees and cars
         ("polin_ground", lambda d: polin_ground.apply(d)),
         # Plac Zamkowy's pavings (2026-12-24), replaces its own tag

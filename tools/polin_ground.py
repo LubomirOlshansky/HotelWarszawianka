@@ -30,7 +30,7 @@ HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, HERE)
 MAP = os.path.join(os.path.dirname(HERE), "game", "map", "centrum.json")
 STAMP = "polin_ground"
-VERSION = 4
+VERSION = 5
 TAG = "polin"
 TREES_KEY = "polin_trees"
 CARS_KEY = "polin_cars"
@@ -274,7 +274,7 @@ def apply(out):
         return {"k": kind, "p": _flat(pts), "tone": tone, TAG: 1}
     out["surfaces"] += [surface("setts", p, SETT) for p in SETTS] + strips + [
         surface("garden", INLAY, INLAY_TONE), surface("garden", BLUE, BLUE_TONE)] + [
-        surface("garden", b, BED_TONE) for b in BEDS] + [{"k": "grass", "p": _flat(p), TAG: 1} for p in LAWNS]
+        surface("garden", b, BED_TONE) for b in BEDS] + [{"k": "garden", "p": _flat(p), "tone": "#8fbd58", TAG: 1} for p in LAWNS]
     walks = 0
     for path in out.get("paths", []):
         if path.get("k") == "foot" and _box(path, WALKS_BOX):

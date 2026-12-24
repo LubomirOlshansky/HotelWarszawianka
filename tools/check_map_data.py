@@ -198,8 +198,11 @@ from check_furniture import verify_map as verify_furniture_map
 # POLIN (tools/polin_ground.py): 20 trees, 100 parked cars, 17 surfaces. Plac Zamkowy (tools/plac_zamkowy_ground.py):
 # four pavings and two brick lines. trees3d 313812 -> 314352, trees3d_crown 52302 -> 52392, parked 22900 -> 24140,
 # surfaces 1661 -> 1686.
-EXPECTED = {"trees3d": 314352, "pois": 7552, "trees3d_crown": 52392, "parked": 24140,
-            "surfaces": 1686, "markings": 19473, "symbols": 3840, "lamps": 11596,
+# Plac Zbawiciela (16 trees, 5 surfaces), Hala Mirowska (16 trees, 153 parked cars) and Zamek Ujazdowski (195 trees,
+# 7 parked cars, 42 surfaces), 2026-12-24: trees3d 314352 -> 315714, trees3d_crown 52392 -> 52619,
+# parked 24140 -> 24780, surfaces 1686 -> 1733.
+EXPECTED = {"trees3d": 315714, "pois": 7552, "trees3d_crown": 52619, "parked": 24780,
+            "surfaces": 1733, "markings": 19473, "symbols": 3840, "lamps": 11596,
             "tram_xings": 116, "tram_noses": 34, "kerbs": 9497}
 # Street furniture pilot (2026-12-21): 44 supports and heads, 36 mapped rows suppressed,
 # and six D-6 boards sharing one payload.
@@ -364,6 +367,9 @@ def main() -> int:
     report("FAIL" if rondo else "OK", "rondo radoslawa", rondo or "tree belts, parked cars, the garage drive and the plaza in place")
     powstancow_check(data, report)
     florian_check(data, report)
+    hala_mirowska_check(data, report)
+    ujazdowski_check(data, report)
+    zbawiciela_check(data, report)
     legia_check(data, report)
     polin_check(data, report)
     plac_zamkowy_check(data, report)
@@ -696,6 +702,30 @@ def legia_check(data, report):
     import legia_ground
     problem = legia_ground.check(data)
     report("FAIL" if problem else "OK", "legia ground", problem or "forecourts, cars, trees and steps in place")
+
+
+def zbawiciela_check(data, report):
+    """Plac Zbawiciela's ground (tools/zbawiciela_ground.py): applied once, its layout invariants hold."""
+    sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+    import zbawiciela_ground
+    problem = zbawiciela_ground.check(data)
+    report("FAIL" if problem else "OK", "plac Zbawiciela", problem or "beds, paved tracks, pavements, hedges and trees in place")
+
+
+def ujazdowski_check(data, report):
+    """Zamek Ujazdowski's ground (tools/ujazdowski_ground.py): applied once, its layout invariants hold."""
+    sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+    import ujazdowski_ground
+    problem = ujazdowski_ground.check(data)
+    report("FAIL" if problem else "OK", "zamek ujazdowski", problem or "paving, trees, cars and footbridge in place")
+
+
+def hala_mirowska_check(data, report):
+    """Hala Mirowska's ground (tools/hala_mirowska_ground.py): applied once, its layout invariants hold."""
+    sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+    import hala_mirowska_ground
+    problem = hala_mirowska_ground.check(data)
+    report("FAIL" if problem else "OK", "hala mirowska", problem or "parked cars and trees in place")
 
 
 def florian_check(data, report):

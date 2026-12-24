@@ -685,10 +685,19 @@ def main(src, trees_src, dst, extras_src=None, more_src=None, corner_rules=None)
     # The square round it (F 2026-12-22): young trees, pale slabs, the paved tram bed.
     import mdm_square_ground
     print(mdm_square_ground.apply(out))
+    # Plac Zbawiciela (F 2026-12-24, a reel frame): dark beds, paved tram tracks, pavements to the kerb, hedges, trees.
+    import zbawiciela_ground
+    print(zbawiciela_ground.apply(out))
     # St Florian's Cathedral (F 2026-12-22): the park, trees, bays, fence type and house colours round it
     # (tools/florian_ground.py); before barrier_gates too, which reads the fence.
     import florian_ground
     print(florian_ground.apply(out))
+    # Hala Mirowska (F 2026-12-24, a reel frame): full car parks and young trees round Plac Mirowski.
+    import hala_mirowska_ground
+    print(hala_mirowska_ground.apply(out))
+    # Zamek Ujazdowski (F 2026-12-24, a reel frame): the terrace, forecourt and car park paved, the escarpment's trees, the footbridge.
+    import ujazdowski_ground
+    print(ujazdowski_ground.apply(out))
     # Plac Trzech Krzyży after its rebuild: limes, knee rails, slabs, the grey cycle path
     # (tools/krzyzy_ground.py); before barrier_gates, which reads the rails.
     import krzyzy_ground

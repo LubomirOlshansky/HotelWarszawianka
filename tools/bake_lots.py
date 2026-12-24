@@ -74,7 +74,7 @@ SIDEWALK_TREE_SPACING = 4.0
 TREE_PIT_HALF = 0.6
 # Rows set by hand from photos on a wide square (map keys written by their ground passes), not scanned
 # street trees: one at least SQUARE_TREE_KERB from every kerb keeps its place instead of moving to the kerb.
-SQUARE_TREE_KEYS = ("mdm_square_trees",)
+SQUARE_TREE_KEYS = ("mdm_square_trees", "zbawiciela_trees")
 SQUARE_TREE_KERB = 2.0
 
 
