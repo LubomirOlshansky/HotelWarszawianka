@@ -110,18 +110,29 @@ def _plant(out):
     crowns = out.setdefault("trees3d_crown", [])
     if len(crowns) * 6 != len(trees):
         raise ValueError("krzyzy_ground: trees3d and trees3d_crown are out of step")
-    _drop_own_trees(out)
     rows = []
     for k, (x, z) in enumerate(_trees()):
         grow = 0.92 + 0.04 * ((k * 7) % 5)   # no two neighbours the same size
         rows.extend([x, z, round(LIME[0] * grow, 2), round(LIME[1] * grow, 2), LIME[2], 0])
-    # In front of deska_ground's thujas, which that pass re-appends at the end of the list on every run:
-    # behind them, a re-run of either pass would swap the two groups (check_post_passes).
-    flat = out["trees3d"]
-    last = {(round(x, 2), round(z, 2)) for x, z in out.get("deska_trees", [])}
-    at = next((i for i in range(0, len(flat) - 5, 6) if (round(flat[i], 2), round(flat[i + 1], 2)) in last), len(flat))
-    flat[at:at] = rows
-    out["trees3d_crown"][at // 6:at // 6] = bake_osm.crown_scales(rows, out.get("roads", []))
+    scales = bake_osm.crown_scales(rows, out.get("roads", []))
+    # The limes keep their places in the list when they all stand in it: other passes put their trees in
+    # by place too, so taking these out and in again swapped them with powstancow_square's at every run
+    # (check_post_passes), and lots.json names trees by number. New limes go in at the end.
+    spots = {(round(x, 2), round(z, 2)): k for k, (x, z) in enumerate(_trees())}
+    at = {}
+    if out.get(TREES_KEY) == [[x, z] for x, z in _trees()]:
+        for i in range(0, len(trees) - 5, 6):
+            k = spots.get((round(trees[i], 2), round(trees[i + 1], 2)))
+            if k is not None:
+                at[k] = i
+    if len(at) == len(spots):
+        for k, i in at.items():
+            trees[i:i + 6] = rows[k * 6:k * 6 + 6]
+            crowns[i // 6] = scales[k]
+    else:
+        _drop_own_trees(out)
+        out["trees3d"].extend(rows)
+        out["trees3d_crown"].extend(scales)
     out[TREES_KEY] = [[x, z] for x, z in _trees()]
 
 
