@@ -32,7 +32,10 @@ import sys
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 KEY = "open_passages"
-TRIM = 1.5          # bake_osm.bake_graph: the cut at a plain join of two ways
+# m: the cut where the new piece joins its street. bake_osm.bake_graph cuts 1.5 m at a plain join of two
+# ways, for the bend between them; a passage runs dead straight on, and 1.5 m would leave only 2 m of
+# the 6 m edge before the bridge to drive on (tools/road_truth.py R7).
+TRIM = 0.5
 SAME = 0.15         # m: two ends this close are one point
 ALONG = 1.2         # m: a line that stops at the hole stops this near its edge, along the street
 MEET = 0.8          # m: a line's other half waits this near where it comes out
