@@ -70,6 +70,8 @@ const KNOWN := {
 	# and bike stands' feet; the cradle hangs under the hotel's cornice, a landmark's, by design.
 	"plac_powstancow": {"zfight": 77, "float": 34},
 	"tamka": {"zfight": 364, "float": 20},
+	# 2026-12-23: the undersides of shared props (people's shoes, scooters, benches) that rest on the ground, never seen.
+	"radoslawa_square": {"zfight": 137},
 	# 2026-12-23: the shared café sets' own joints, and guests who lean over their table's edge on the flat stub
 	"mdm_life": {"zfight": 364, "float": 4},
 	# 2026-12-23: the shared stop benches' and café sets' own joints; the wedding stands on the church's

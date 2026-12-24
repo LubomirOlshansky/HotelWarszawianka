@@ -3290,15 +3290,15 @@ func _build_pomnik_wschod(_site: Dictionary) -> void:
 ## Dekalog (mapadekalogu.pl: Dzika 6, episodes I, IV, VI), from F's photo set
 ## (~/Documents/warsaw-kieslowski-photos, rows K01-K08: Dzika 6 from the south 2026, two 1970s
 ## fronts, GUGiK ortho and the city's 2018 oblique flights; spec docs/landmarks/specs/dekalog_estate.md).
-## Six 14-storey slabs, each a chain of staggered segments: pale cream plaster with punched windows,
+## Five 14-storey slabs, each a chain of staggered segments: pale cream plaster with punched windows,
 ## narrow ochre stair strips where one segment steps back from the next, blank gable ends, and
 ## at both ends of every segment's long face a stack of white concrete balconies, one per floor.
 ## Dark flat roofs with lift houses. OpenStreetMap draws them with every balcony notch; the model
 ## simplifies the outline to the segments (DE_SIMPLIFY) and builds the balconies itself.
-## Interior points of the six OSM outlines: Dzika 6, Inflancka 15, Inflancka 19, Inflancka 11,
+## Interior points of the five OSM outlines (Dzika 6 is radoslawa.gd's): Inflancka 15, Inflancka 19, Inflancka 11,
 ## Dzika 19/23, Stawki 6.
 const DE_AT := [Vector2(-2522.3, -2182.1), Vector2(-2427.1, -2241.4), Vector2(-2522.9, -2328.4),
-		Vector2(-2343.4, -2208.7), Vector2(-2647.1, -2153.7), Vector2(-2248.0, -2192.1)]
+		Vector2(-2343.4, -2208.7), Vector2(-2248.0, -2192.1)]
 
 const DE_SIMPLIFY := 1.8
 const DE_FLOORS := 14

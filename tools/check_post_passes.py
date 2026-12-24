@@ -29,7 +29,7 @@ def canon(d):
 
 
 def passes(map_dir):
-    import road_fixes, lane_tapers, road_layers, open_passages, zamek_ramps, defilad_obelisk, kladka, lim_bridge, object_fixes, road_profiles, rail_covers, lane_links, parked_thin, object_types, varso_lot, barrier_gates, barrier_tiers, powisle_ground, quay_water, roof_parts, bankowy_ground, deska_ground, mlotek_carpark, praga_beach, karowa_road, ujazdowskie_ground, mdm_ground, florian_ground, powstancow_square, mdm_square_ground, heli_reel_ground, bulwar_syrenka_ground, krasinskich_ground, krzyzy_ground
+    import road_fixes, lane_tapers, road_layers, open_passages, zamek_ramps, defilad_obelisk, kladka, lim_bridge, object_fixes, road_profiles, rail_covers, lane_links, parked_thin, object_types, varso_lot, barrier_gates, barrier_tiers, powisle_ground, quay_water, roof_parts, bankowy_ground, deska_ground, mlotek_carpark, praga_beach, karowa_road, ujazdowskie_ground, mdm_ground, florian_ground, powstancow_square, mdm_square_ground, heli_reel_ground, bulwar_syrenka_ground, krasinskich_ground, krzyzy_ground, radoslawa_ground
     import signal_bindings
     import bake_furniture
     return [
@@ -53,19 +53,21 @@ def passes(map_dir):
         # W3 of the walls look (TD-25): on a typed map only its v2 fixes run, once (the stamp's v)
         ("object_types", lambda d: object_types.apply(d, map_dir)),
         ("parked_thin", lambda d: parked_thin.apply(d, map_dir)),
+        # Rondo Radosława and Arkadia (2026-12-23), before varso_lot and deska_ground (they append behind it)
+        ("radoslawa_ground", lambda d: radoslawa_ground.apply(d)),
         ("varso_lot", lambda d: varso_lot.apply(d)),
         # The Praga bank at Most Świętokrzyski (2026-12-22): beach and woods, replaces its own tag
         ("praga_beach", lambda d: praga_beach.apply(d)),
         # WTS DESKA's garden, lawn and car park (2026-12-18), before barrier_gates (it reads the hedges)
         ("deska_ground", lambda d: deska_ground.apply(d)),
+        # Plac Trzech Krzyży after its rebuild (2026-12-22), before barrier_gates (it reads the rails)
+        ("krzyzy_ground", lambda d: krzyzy_ground.apply(d)),
         # The Plac Konstytucji (MDM) car park's surface, bays and lot kerbs (2026-12-22)
         ("mdm_ground", lambda d: mdm_ground.apply(d)),
         # The square round it: young trees, slabs, tram bed (2026-12-23), stamped, keeps its own trees
         ("mdm_square_ground", lambda d: mdm_square_ground.apply(d)),
         # The park, trees, cars and house colours round St Florian's Cathedral (2026-12-23), same place
         ("florian_ground", lambda d: florian_ground.apply(d)),
-        # Plac Trzech Krzyży after its rebuild (2026-12-22), before barrier_gates (it reads the rails)
-        ("krzyzy_ground", lambda d: krzyzy_ground.apply(d)),
         ("powisle_ground", lambda d: powisle_ground.apply(d)),
         # Aleje Ujazdowskie before Pod Gigantami (2026-12-23), stamped, replaces its own tag
         ("ujazdowskie_ground", lambda d: ujazdowskie_ground.apply(d)),

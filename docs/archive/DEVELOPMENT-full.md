@@ -5503,6 +5503,13 @@ System Trace: the iPhone 11 at ×2 holds 60 at its lowest GPU clock, Loop G1 abo
 
 ## Map data
 
+**Rondo Radosława (2026-12-23, a reel place)**. `tools/radoslawa_ground.py` (a stamped post-pass,
+`check_post_passes`, before varso_lot) plants the tree belts round the roundabout that the laser scan
+lacks (208 trees: `trees3d` 311,472 → 312,720 values, `trees3d_crown` 51,912 → 52,120), parks 43 cars
+(`parked` 22,456 → 22,628), narrows the garage drive under Babka to 5 m, gives the service way over
+Arkadia's plaza the plaza's tone and drops a hoarding round nothing. ao.bin and lights.bin re-baked.
+[The area record](../areas/radoslawa.md).
+
 **Plac Powstańców Warszawy as finished in September 2026 (2026-12-23).** `tools/powstancow_square.py`
 lays the maze's golden gravel, its granite walk and four paving stripes (`surfaces` 1634 -> 1641), tones
 22 mapped walks and plants 54 young trees in rows (`trees3d` 309030 -> 309354, `trees3d_crown` 51505 ->

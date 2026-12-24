@@ -56,6 +56,7 @@ import heli_reel_ground
 import krasinskich_ground
 import krzyzy_ground
 import mlotek_carpark
+import radoslawa_ground
 import signal_bindings
 from bake_furniture import FIELDS
 from check_furniture import verify_map as verify_furniture_map
@@ -189,6 +190,8 @@ from check_furniture import verify_map as verify_furniture_map
 # pavements (surfaces 1645 -> 1647), 16 red cycle strips the streets do not have (markings 19485 -> 19469).
 # Plac Trzech Krzyży after its rebuild (2026-12-22, tools/krzyzy_ground.py): 33 limes planted in 2023-2025
 # that the scan lacks (trees3d 310398 -> 310596, trees3d_crown 51733 -> 51766).
+# Rondo Radosława's tree belts (2026-12-23, tools/radoslawa_ground.py): 208 trees the scan lacks (trees3d
+# 311472 -> 312720, trees3d_crown 51912 -> 52120) and 43 parked cars (parked 22456 -> 22628).
 EXPECTED = {"trees3d": 311472, "pois": 7552, "trees3d_crown": 51912, "parked": 22492,
             "surfaces": 1654, "markings": 19485, "symbols": 3840, "lamps": 11596,
             "tram_xings": 116, "tram_noses": 34, "kerbs": 9497}
@@ -351,6 +354,8 @@ def main() -> int:
     bridge_light_pools(data, report)
     roof_parts_check(data, report)
     deska_check(data, report)
+    rondo = radoslawa_ground.check(data)
+    report("FAIL" if rondo else "OK", "rondo radoslawa", rondo or "tree belts, parked cars, the garage drive and the plaza in place")
     powstancow_check(data, report)
     florian_check(data, report)
     square = mdm_square_ground.check(data)

@@ -57,6 +57,11 @@ MeshInstance3D as the old row south of the seam (the GUGiK trees add instances t
 tree MultiMeshes, not nodes), so no sector draws more than an old one. Old sectors' bytes move by
 a few KB (within the ratchet; not re-recorded).
 
+2026-12-23: recorded s_-6_-5 at 3238156 bytes (up from 2447810; 91 nodes and 74 pieces for 90 and 72,
+within the record) and s_-6_-6 at 1133002 (up from 940179). Rondo Radosława as a reel place: the estate at
+Dzika 6 (28036 triangles) and Burakowska 16 (24778) join the sectors' landmark meshes in place of
+plain blocks, with the roundabout's 208 trees.
+
 2026-12-06, rows 220, 221: recorded s_-1_-6 at 42 nodes (up from 38; pieces and bytes within the record).
 The zoo's five pavilions (Słoniarnia, Ptaszarnia, Małpy człekokształtne, Akwarium, Willa Żabińskich) join the
 sector as landmark sites, each a landmark mesh and a collision body (PR #1398). Measured by CI's prebuilt bake.
