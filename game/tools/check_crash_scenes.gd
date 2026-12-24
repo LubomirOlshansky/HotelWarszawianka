@@ -544,6 +544,22 @@ func _check_spots(g: LaneGraph, digest: PackedStringArray) -> void:
 	if found < tries * 0.6:
 		problems.append("spots: %d of %d tries found one (want 60 %%+)" % [found, tries])
 	digest.append("spots %d/%d on the real graph" % [found, tries])
+	_check_spans(g)
+
+
+## A big scene and the van stand inside the length of road they ask for, or the queue has no room to go round.
+func _check_spans(g: LaneGraph) -> void:
+	var e := 0
+	while not CrashScenes.fits(g, e):
+		e += 1
+	var s0 := g.e_s0[e] + CrashScenes.END_ROOM
+	for kind: String in ["crash", "crash_tow", "taxi", "caught", "tow", "sober", "delivery", "minor_crash"]:
+		var span := CrashScenes.scene_span(kind)
+		for c: Array in CrashScenes.layout(g, {"e": e, "lane": g.e_lanes[e] - 1, "s0": s0}, kind)["cars"]:
+			var at := g.project(e, Vector2(c[1].x, c[1].z)) - s0
+			var half := 3.3 if c[0] in ["tow", "van"] else 2.6 if c[0] == "ambulance" else 2.35
+			if at - half < -0.6 or at + half > span + 0.6:
+				problems.append("%s: the %s stands at %.1f m of the %.0f m it asks for" % [kind, c[0], at, span])
 
 
 ## The vehicles' footprints don't overlap (the two wrecks may touch: 0.4 m), nobody inside one.
@@ -813,7 +829,7 @@ func _check_startup(map: Node3D) -> void:
 		if test[4] and not cs.scene.is_empty():
 			if flag.begins_with("taxi") and cs.scene["kind"] != "taxi":
 				problems.append("N01 %s launch: requested taxi check, got %s" % [test[0], cs.scene["kind"]])
-			if flag.contains(",") and absf(float(cs.scene["s0"]) + CrashScenes.SPAN * 0.5 - 400.0) > 1.0:
+			if flag.contains(",") and absf(float(cs.scene["s0"]) + CrashScenes.scene_span(cs.scene["kind"]) * 0.5 - 400.0) > 1.0:
 				problems.append("N01 %s launch: ignored requested position" % test[0])
 		cs.clear()
 	cs.queue_free()
@@ -1953,11 +1969,18 @@ func _check_van_countdown(cs: CrashScenes, pos: Array, digest: PackedStringArray
 	if not cs.scene.is_empty():
 		var original := cs.placed
 		var leg_id := cs._van_leg
+		# Measured again, the way still passes the van: it stays, on the new route.
+		var before := int(cs.scene["route_revision"])
 		hud.set_minimap_route(PackedVector2Array([start, Vector2(225.0, 5.0), goal]), Color.WHITE, "jobs")
+		_van_steps(cs, guide, hud, pos, 1)
+		if cs.scene.is_empty() or int(cs.scene["route_revision"]) == before or cs._van_stage != CrashScenes.VanStage.PLACED:
+			problems.append("a reroute along the same street took an unseen van away")
+		hud.set_minimap_route(PackedVector2Array([start, start + Vector2(0.0, 150.0), goal + Vector2(0.0, 150.0), goal]), Color.WHITE, "jobs")
 		_van_steps(cs, guide, hud, pos, 1)
 		if not cs.scene.is_empty() or cs._van_stage != CrashScenes.VanStage.ELIGIBLE:
 			problems.append("a placed offscreen van stayed on an invalidated route (stage %d, saved %d, current %d, seen %s)" %
 					[cs._van_stage, cs.scene.get("route_revision", -1), guide.leg().get("revision", -1), cs.seen()])
+		hud.set_minimap_route(PackedVector2Array([start, Vector2(225.0, 5.0), goal]), Color.WHITE, "jobs")
 		_van_steps(cs, guide, hud, pos, ceili(CrashScenes.UNSEEN_RETRY.y / CrashScenes.TICK) + 2)
 		if cs._van_leg != leg_id or cs.placed != original + 1 or cs._van_stage != CrashScenes.VanStage.PLACED:
 			problems.append("a placed offscreen van did not retry on the same leg")

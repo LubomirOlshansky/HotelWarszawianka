@@ -116,7 +116,7 @@ func send(near: bool) -> bool:
 	if goal.is_empty():
 		return false
 	var dist: PackedFloat32Array = goal["dist"]
-	if not _passes(int(first["e"]), float(first["s"]), dist, int(road["e"]), float(road["s"])):
+	if not life.passes(int(first["e"]), float(first["s"]), dist, road, WIDE, 2, LINK):
 		return false
 	var paint := Color(Traffic.PASAT_PAINT[rng.randi() % (Traffic.PASAT_PAINT.size() - 1)])  # the dark ones
 	var patrol: Traffic.Driver = life.police.pursuit_car(int(second["e"]), 0, float(second["s"]))
@@ -149,34 +149,6 @@ func send(near: bool) -> bool:
 		return points)
 	life._log("pursuit %d from edge %d, %.0f m back" % [sent, first["e"], back])
 	return true
-
-
-## The way from (e, s) by `dist` runs past the player at (at_e, at_s), and has two lanes from its start to
-## WIDE m past them.
-func _passes(e: int, s: float, dist: PackedFloat32Array, at_e: int, at_s: float) -> bool:
-	var graph: RefCounted = life.graph
-	var left := INF  # what must still be wide, once the player's edge is reached
-	for hop in 40:
-		var run: float = graph.e_len[e]
-		if graph.e_lanes[e] < 2 and run > LINK:
-			return false
-		if e == at_e and at_s >= s:
-			left = at_s + WIDE
-		left -= run
-		if left <= 0.0:
-			return true
-		s = 0.0
-		var best := -1
-		var best_way := INF
-		for f: int in graph.node_out[graph.e_b[e]]:
-			var way: float = graph.e_len[f] + dist[graph.e_b[f]]
-			if way < best_way:
-				best_way = way
-				best = f
-		if best < 0:
-			return false
-		e = best
-	return false
 
 
 func _report(stage: Exposure.Stage, anchor: Variant = null) -> void:

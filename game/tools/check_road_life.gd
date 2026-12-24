@@ -54,6 +54,8 @@ const Dialogue := preload("res://scripts/dialogue.gd")
 const Fakes := preload("res://tools/fakes.gd")
 const Models := preload("res://scripts/models.gd")
 const BUBBLE := 70
+## A road of 300 + 500 m, and one that turns off it at 300 m.
+const PASS_NODES: Array[Vector2] = [Vector2(0, 0), Vector2(300, 0), Vector2(800, 0), Vector2(300, 700)]
 
 
 ## police.gd for the ambulance: its car from the pool, lights on; and its leaving.
@@ -160,6 +162,7 @@ func _run() -> void:
 	await _check_wedding(map, digest)
 	await _check_elka(map, digest)
 	await _check_elka_stall(map, digest)
+	await _check_passes(map)
 	if problems.is_empty():
 		print("check_road_life: OK (%s)" % " · ".join(digest))
 		quit(0)
@@ -1602,8 +1605,32 @@ func _check_wedding(map: Node3D, digest: PackedStringArray) -> void:
 	await process_frame
 
 
+## An ambulance's or a fire engine's way runs past the player and on along their road.
+func _check_passes(map: Node3D) -> void:
+	var rows: Array = []
+	for row: Array in [[0, 1, "Testowa"], [1, 2, "Testowa"], [1, 3, "Boczna"]]:
+		var a := PASS_NODES[row[0]]
+		var b := PASS_NODES[row[1]]
+		rows.append({"a": row[0], "b": row[1], "p": [a.x, a.y, b.x, b.y], "k": "primary", "n": 2, "lw": 3.25, "o": 1.6,
+				"v": 13.9, "s0": 1.0, "s1": a.distance_to(b) - 1.0, "name": row[2]})
+	var nodes: Array = []
+	for at in PASS_NODES:
+		nodes.append_array([at.x, at.y])
+	var bits := _life(map, 0)
+	var life: RoadLife = bits[0]
+	life.graph = LaneGraph.new({"nodes": nodes, "scc": [1, 1, 1, 1], "ctrl": [], "poles": [], "portals": [], "edges": rows}, map)
+	var road := {"e": 1, "s": 60.0}  # the player, past the junction
+	_want(life.passes(0, 250.0, life.graph.distances_to(2), road, RoadLife.PAST), "an ambulance's way past the player is refused")
+	_want(not life.passes(0, 250.0, life.graph.distances_to(3), road, RoadLife.PAST),
+			"an ambulance is sent the way that turns off behind the player")
+	_want(not life.passes(0, 250.0, life.graph.distances_to(2), road, RoadLife.PAST, 3), "two lanes counted as three")
+	_free(bits)
+	await process_frame
+
+
 ## An Elka is put at a red light on the player's way, out of view and only in a free lane; it stands until the
 ## light is green and the player sees it, hops, and drives on as ordinary traffic within the same green.
+## Waiting there it holds nobody back, and with another moment due at the green it just drives off.
 func _check_elka_stall(map: Node3D, digest: PackedStringArray) -> void:
 	var bits := _life(map, 0)
 	await process_frame
@@ -1644,7 +1671,8 @@ func _check_elka_stall(map: Node3D, digest: PackedStringArray) -> void:
 		problems.append("elka stall: none at a red light with a free lane")
 	else:
 		var d: Traffic.Driver = life.stall["d"]
-		_want(traffic.elka_count == 1 and bool(life.moment_status()["small_waiting"]), "elka stall: not counted, or the beat not told")
+		_want(traffic.elka_count == 1, "elka stall: not counted")
+		_want(not bool(life.moment_status()["small_waiting"]), "elka stall: a learner at a red light holds the street's beat")
 		_want(not life._stall_place(driving), "elka stall: a second car in the same place")
 		var tick := func() -> void:
 			for i in 15:
@@ -1666,7 +1694,9 @@ func _check_elka_stall(map: Node3D, digest: PackedStringArray) -> void:
 		traffic.player_pos = car.global_position
 		driving[0] = car.global_position
 		driving[1] = 0.0
+		var again: Dictionary = life.stall.duplicate()
 		await tick.call()
+		_want(bool(life.moment_status()["small_waiting"]) or not life._recency.needs_observation(), "elka stall: the beat not told")
 		_want(not life.stall.is_empty() and float(life.stall["t"]) >= 0.0 and d.indicator == Traffic.Indicator.HAZARDS,
 				"elka stall: nothing happened at the green in front of the player")
 		life.honk(car.global_position)
@@ -1686,6 +1716,16 @@ func _check_elka_stall(map: Node3D, digest: PackedStringArray) -> void:
 		_want(not d.active or (not d.persistent and d.stun <= 0.0 and d.indicator != Traffic.Indicator.HAZARDS),
 				"elka stall: not let go as ordinary traffic")
 		digest.append("elka stall: %.1f m in %.1f s" % [moved, ticks * RoadLife.TICK])
+		# Somebody else's moment is due as the light goes green: this one drives off without a word.
+		if d.active:
+			life._recency = Rules.Recency.new()
+			life.peers.assign([func() -> Dictionary:
+				return Rules.Recency.new().status(false, false, Rules.prepare_site("other", 0, Vector2.ZERO, 0.0, false))])
+			life.stall = again
+			g.clock = LaneGraph.CYCLE + 0.5
+			life._stall_step(RoadLife.TICK, driving)
+			_want(life.stall.is_empty() and d.indicator != Traffic.Indicator.HAZARDS, "elka stall: played into another moment")
+			life.peers.clear()
 		if d.active:
 			traffic.remove(d)
 	_want(traffic.elka_count == 0, "elka stall: the count is off")
