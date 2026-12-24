@@ -43,7 +43,7 @@ what it does better or worse, its traits (`bold`, `guard`, `nerve`, `straight`) 
 
 | Driver | Car | How they race |
 | --- | --- | --- |
-| Iskra | red sports coupe | goes for every gap, cracks when followed |
+| Iskra | yellow sports coupe | goes for every gap, cracks when followed |
 | Kombi | beige estate | as wide as the street, lets nobody by |
 | Kosa | purple coupe with a wing | brakes last, passes inside, sometimes too late |
 | Szefowa | black limousine | no mistakes, waits for yours |

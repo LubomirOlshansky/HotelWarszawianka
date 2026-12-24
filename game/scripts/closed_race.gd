@@ -641,7 +641,8 @@ func _set_grid() -> bool:
 		var at: Array = spots[k]
 		var node := RaceCast.car(who[k])
 		_beacon.get_parent().add_child(node)
-		(node.get_node("beams") as Node3D).visible = tod != null and tod.lit()  # (main switches them only when the lights change)
+		for light in ["beams", "glow"]:  # (main switches them only when the lights change)
+			(node.get_node(light) as Node3D).visible = tod != null and tod.lit()
 		var d = traffic.add_node_driver(node, RaceCast.size(who[k]), at[0], at[1], at[2])
 		d.paint = RaceCast.paint(who[k])
 		d.held = true

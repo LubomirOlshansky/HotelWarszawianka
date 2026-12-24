@@ -210,8 +210,11 @@ func pace_racer(r: Racer, player_left: float) -> void:
 	for o in entrants:
 		if o.racer == r:
 			x = o
+	if x == null:
+		super(r, player_left)  # the test flag's driver of the player's car
+		return
 	# (With its form: with a slow player behind them they still change places.)
-	var share := racers.find(r) / maxf(racers.size() - 1.0, 1.0) - LEAD_FORM * craft.form(x.car)
+	var share := racers.find(r) / maxf(entrants.size() - 2.0, 1.0) - LEAD_FORM * craft.form(x.car)
 	var lead := LEAD_FIRST.lerp(LEAD_LAST, clampf(share, 0.0, 1.0))
 	pace_tick(r.effort, r.d, float(r.stats.get("mistake", 0.0)), r.left, player_left,
 			catch_of(r.stats, r.ease), [lead.x, lead.y, lead.z], BOOST_GAP)

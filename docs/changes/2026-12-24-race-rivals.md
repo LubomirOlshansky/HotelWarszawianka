@@ -1,5 +1,5 @@
 - Rivals in the closed street race now fight for places: they overtake, defend, sit in your slipstream and make mistakes when you press them.
-- Every rival has a character and a car of their own, from a red sports coupe to an estate as wide as the street.
+- Every rival has a character and a car of their own, from a yellow sports coupe to an estate as wide as the street.
 
 ## Backlog
 - fixed: on the Koszyki lap nobody could overtake, so the rivals drove the whole race in a queue
