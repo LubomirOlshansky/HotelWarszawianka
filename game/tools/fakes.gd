@@ -225,8 +225,9 @@ class Hud extends CanvasLayer:
 		return vehicle_locked
 
 	# 2 is Messages.INFO, hud.gd's default.
-	func toast(a: String, b := "", priority := 2, _objective_id := "", _resume_reading := false) -> void:
+	func toast(a: String, b := "", priority := 2, objective_id := "", _resume_reading := false) -> void:
 		toast_priority = priority
+		toast_objective = objective_id
 		toasts.append(a)
 		toasts_en.append(b)
 
@@ -238,6 +239,8 @@ class Hud extends CanvasLayer:
 
 	## The last toast's rank (messages.gd): below QUEST_LINE it may expire unread in a job.
 	var toast_priority := -1
+	## The last toast's objective id. At QUEST_LINE one makes it a standing instruction, up until withdrawn.
+	var toast_objective := ""
 
 	## The requests to retire a toast, kept apart from the history of what was sent.
 	var dismissed_toasts: Array[String] = []
@@ -674,6 +677,10 @@ class Bubbles extends Control:
 
 	func muted() -> bool:
 		return mute
+
+	## How many bubbles are up: none, the stand-in only records.
+	func count() -> int:
+		return 0
 
 	## The colour of each of those bubbles, in step with `said`.
 	var colours: Array[Color] = []

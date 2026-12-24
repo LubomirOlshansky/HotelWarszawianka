@@ -1,0 +1,2 @@
+part: 2
+| 23zzsnowsound1 | Sound on, phone's own speaker, then headphones. Zima on, Realnie: pull away with full gas, drive straight at 40-60 km/h, slide a corner at full lock. Then DEV → Driving „Zima: poślizg (Realnie)": the same corner on Mniej, Gra and Mocno | the tyres sound of snow, not of asphalt, and it never becomes an unpleasant hiss; the slide scrubs more than it squeals; the engine revs up a little as the wheels spin; say which of Mniej (13 deg), Gra (17) or Mocno (23) should be the game's | winter plan v2 (Astra), PR B |
