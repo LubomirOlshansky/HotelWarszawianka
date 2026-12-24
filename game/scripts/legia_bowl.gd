@@ -135,7 +135,7 @@ static func _inward(a: Vector2, b: Vector2) -> Vector3:
 ## The word in white seats across the lower tier of the east stand, read from the pitch: a letter's pixel is
 ## two rows high and PX wide, each run of pixels one pair of faces a row.
 func _letters(word: String) -> void:
-	const PX := 1.6
+	const PX := 1.5
 	var tier: Array = TIERS[0]
 	var rows: int = tier[2]
 	var y0: float = tier[0][2]
@@ -145,7 +145,7 @@ func _letters(word: String) -> void:
 		if not lit.has(row):
 			lit[row] = []
 		(lit[row] as Array).append(x))
-	var z0 := -PixelFont.width(word) * PX * 0.5
+	var z0 := -PixelFont.width(word) * PX * 0.5 - 6.0  # north of the middle: the roof hides the south end from the city
 	var low := 2
 	var last_row: int = lit.keys().max()
 	for row: int in lit:

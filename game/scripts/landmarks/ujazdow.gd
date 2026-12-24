@@ -891,7 +891,7 @@ const LEGIA_FOLD := 23.0
 # and the mapped outlines: the roof's outer rectangle, the plates' inner fold line, the hole, the
 # facade (the mapped 27 m octagon) and its cut corners, the podium deck (the mapped 5.4 m outline).
 const LEGIA_ROOF := Vector2(80.0, 100.0)
-const LEGIA_SAW := 4.0
+const LEGIA_SAW := 4.6
 const LEGIA_FOLDLINE := Vector2(50.0, 72.0)
 const LEGIA_OPEN := Vector2(40.0, 62.0)
 const LEGIA_WALL := Vector2(76.0, 96.4)
