@@ -9946,6 +9946,16 @@
     ["Mati dorzuca za kurs %d zł. +%d szacunku.", "Mati chips in %d zł for the ride. +%d respect.", {"only": "paid"}],
     ["Bilet: %d zł.", "Ticket: %d zł.", {"only": "ticket"}]
   ],
+  "chair_kasia": [
+    ["A państwo dokąd?", "And where are you off to?", {"only": "where"}],
+    ["Mam drugiego calla.", "I have another call.", {"only": "call"}],
+    ["Udostępniam ekran.", "I'm sharing my screen.", {"only": "screen"}],
+    ["(nic nie mów i jedź dalej)", "(say nothing and keep rolling)", {"only": "nothing"}],
+    ["Ja mam trzy. Naraz.", "I have three. All at once.", {"only": "call_re"}],
+    ["Widzimy. To pasjans.", "We can see. It's solitaire.", {"only": "screen_re"}],
+    ["Rozumiem. Też bym wyszła.", "I understand. I'd leave too.", {"only": "nothing_re"}],
+    ["Jedziemy", "Let's roll", {"only": "go"}]
+  ],
   "pixel_scenes": [
     ["Vika", "Vika", {"only": "who_vika"}],
     ["Młody Pyza", "Młody Pyza", {"only": "who_pyza"}],
@@ -9973,6 +9983,12 @@
     ["Potrzymaj. I uważaj na zęby.", "Hold this. And mind the teeth.", {"only": "smola_coat"}],
     ["Teraz wspólna fotka!", "Now one all together!", {"only": "smola_together"}],
     ["Ej, nie ma pana na zdjęciu.", "Hey, you're not in the photo.", {"only": "smola_where"}],
-    ["Nie wychodzę na zdjęciach.", "I never come out in photos.", {"only": "smola_never"}]
+    ["Nie wychodzę na zdjęciach.", "I never come out in photos.", {"only": "smola_never"}],
+    ["Dyrektor", "The director", {"only": "who_director"}],
+    ["Kasia z HR", "Kasia from HR", {"only": "who_kasia"}],
+    ["Jeszcze jedno słowo o synergii.", "Just one more word on synergy.", {"only": "chairs_synergy"}],
+    ["Są pytania?", "Any questions?", {"only": "chairs_questions"}],
+    ["Poniedziałek, ósma. Temat: krzesła.", "Monday, eight o'clock. Subject: chairs.", {"only": "chairs_monday"}],
+    ["Proszę przyjść ze swoim.", "Please bring your own.", {"only": "chairs_own"}]
   ]
 }

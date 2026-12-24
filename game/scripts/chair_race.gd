@@ -89,6 +89,11 @@ extends "res://scripts/activity.gd"
 ## of the best run, with medals paid once each like floor 45's (no fund, no slot). [keep]
 ## `chair_floor` remembers the last floor picked. `:tier:low|medium|high|ultra` forces only the floor profile.
 ##
+## The pixel scenes (F 2026-12-24, skill pixel-scene): the first visit, and the story's, begin in a meeting on the
+## floor (`chairs_out`): three chairs roll out of it, Kasia from HR looks up and asks where to (pixel_talk.gd; any
+## answer, or none, leads to the race), and after the race comes her invitation (`chairs_back`), then Zenek. They show
+## from the lift, by day only (after hours nobody is there), never in a replay, a DEV race or a scripted visit.
+##
 ## Cost idle: a distance test 4 times a second; the ring (one beacon) only within MARK_R m; one map mark;
 ## the invite's countdown (a few compares a frame until it is sent).
 
@@ -133,6 +138,9 @@ const AUTO_PRESS := 1.0
 static var INVITE_AFTER: Vector2 = Pacer.span("chairs", "invite_after")
 const ROW_ID := "job_chairs"
 const MEDALS := 3
+## Kasia from HR: her words (dialogue.json) and the answers in their order; saying nothing is the right one.
+const KASIA_WORDS := "chair_kasia"
+const KASIA_ANSWERS: Array[String] = ["call", "screen", "nothing"]
 ## COTAM's green (street_meet.gd's, the messenger parody's pins).
 const COTAM_GREEN := Color("#2fd36b")
 
@@ -186,6 +194,10 @@ var _await_pill := 0.0
 ## PR 3b: this visit's race is after hours; the invite's countdown (-1 none yet; it runs while free).
 var _after := false
 var _invite_t := -1.0
+## This visit opened with the meeting, so it closes with the invitation; Kasia while she asks.
+var _filmed := false
+var talk: PixelTalk
+var _told := false
 ## The story run's first stage: driving to the staff door (the call taken); a DEV or flag race (never
 ## the chapter); the chapter that follows on the handoff card ("" none).
 var _drive := false
@@ -317,7 +329,7 @@ func setup(world: Node3D) -> void:
 	parent.add_child(lobby)
 	lobby.race_pressed.connect(_on_race_pressed)
 	lobby.leave_pressed.connect(_on_leave_pressed)
-	lobby.lift_done.connect(_start_race.bind(false))
+	lobby.lift_done.connect(_from_lift)
 	lobby.skin_picked.connect(func(id: String) -> void:
 		if wallet != null and id in skins_open(wallet):
 			wallet.call("keep_set", "chair_skin", id))
@@ -485,6 +497,7 @@ func _go_in() -> void:
 		_visit_won = false
 		_promoted = false
 		_after = false
+		_filmed = false
 		_picked = top_league(wallet)
 		_show_lobby()
 		_log("in: the lobby (visit), wallet %d zł" % _zl())
@@ -581,17 +594,79 @@ func _on_closed() -> void:
 	if phase != Phase.RUN:
 		return
 	if _visit:
-		# LIFT DOWN or the ✕: Zenek's goodbye, then the car.
-		var tag := "bye_won" if _visit_won else "bye_lost"
-		if _promoted:
-			tag = "league"
-		elif _after:
-			tag = "bye_night"
-		lobby.show_bye(_guard(tag))
-		if _auto():
-			_auto_t = 0.0
+		# LIFT DOWN or the ✕: the invitation when the visit began with the meeting, Zenek's goodbye, then the car.
+		if _filmed and _visit_races > 0:
+			_filmed = false
+			var film: Array[String] = ["chairs_back"]
+			play_scenes(film, _say_bye)
+			return
+		_say_bye()
 		return
 	finish()
+
+
+## Zenek's goodbye after a race.
+func _say_bye() -> void:
+	var tag := "bye_won" if _visit_won else "bye_lost"
+	if _promoted:
+		tag = "league"
+	elif _after:
+		tag = "bye_night"
+	lobby.show_bye(_guard(tag))
+	if _auto():
+		_auto_t = 0.0
+
+
+# --- the pixel scenes ------------------------------------------------------------------------------
+
+## The meeting shows on this visit: the story's, or the save's first, by day, played by a person.
+func _films() -> bool:
+	if not _visit or _after or _auto() or autopilot or replay_run or not _scene_up.is_valid():
+		return false
+	return run_story != "" or int(_keep(wallet).get("chair_races", 0)) == 0
+
+
+## The lift is up: the meeting first, or straight to the grid.
+func _from_lift() -> void:
+	_filmed = _films()
+	if not _filmed:
+		_start_race(false)
+		return
+	var film: Array[String] = ["chairs_out"]
+	play_scenes(film, _kasia)
+
+
+## Kasia looks up. Without her pictures the race just starts.
+func _kasia() -> void:
+	if phase != Phase.RUN:
+		return
+	_told = false
+	talk = PixelTalk.new("kasia", dialogue)
+	talk.answered.connect(_kasia_heard)
+	if not show_talk(talk, _kasia_gone):
+		talk = null
+		_start_race(false)
+		return
+	talk.ask("kasia", _kasia_says("where"), KASIA_ANSWERS.map(_kasia_says), KASIA_ANSWERS.find("nothing"))
+
+
+## A line of hers or an answer to her, [pl, en].
+func _kasia_says(what: String) -> Array:
+	return (dialogue.line(KASIA_WORDS, what, true) as Array).slice(0, 2)
+
+
+## Her one reply to the answer; after it, or when the player turns away, the chairs roll on.
+func _kasia_heard(i: int) -> void:
+	if _told or i == PixelTalk.LEFT:
+		talk.close()
+		return
+	_told = true
+	talk.ask("kasia", _kasia_says(KASIA_ANSWERS[i] + "_re"), [_kasia_says("go")])
+
+
+func _kasia_gone() -> void:
+	talk = null
+	_start_race(false)
 
 
 func _ended() -> void:
