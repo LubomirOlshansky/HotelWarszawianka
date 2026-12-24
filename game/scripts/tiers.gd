@@ -136,8 +136,8 @@ const QUALITY := [
 ## the figures in the stands (1,500 / 900 / 400), `drift_flames` the flame jets' instances (16 / 8 / 4:
 ## two a jet). Missing means High's (DRIFT).
 ## Wild boars (dziki.gd, 2026-12-20): `boars` the most animals in the family out (a sow and her
-## young; 3 / 4 / 5 / 7 / 7). Missing means High's 5 (dziki.gd BOARS). They are instances of the
-## city's dog MultiMesh, so the cap is CPU (8 Hz decisions, ~10 us a frame), not draw calls.
+## young; 3 / 4 / 5 / 7 / 7). Missing means High's 5 (dziki.gd BOARS). One MultiMesh draws
+## them (2,280 triangles each), so the cap is CPU (8 Hz decisions, ~10 us a frame), not draw calls.
 const DRIFT := {"drift_smoke": 64, "drift_crowd": 1500, "drift_flames": 16}
 ## The level main.gd applies now (`_set_quality`), for what reads its tier on its own time (the drift
 ## stadium builds on its first visit, long after the level was set).
@@ -309,6 +309,8 @@ const WEAK_MODELS := ["23108RN04Y", "RMX3710", "SM-A165F", "23117RA68G"]
 const LOW_RAM_GIB := 4.0
 ## A Mali with this many cores or fewer, whatever its generation, starts at Low (android_gpu_level).
 const SMALL_MALI := 3
+## The newest Malis (G925, G1) with this many cores or more are flagships: High (a G1 MC12 held 52 fps at a hand-picked Ultra on build 21).
+const BIG_MALI := 10
 
 
 ## The phone's physical memory in GiB (OS.get_memory_info), 0 when the OS doesn't say. Android
@@ -408,8 +410,8 @@ static func gpu_id(adapter: String) -> Dictionary:
 ## (G610 MC3 17 fps, G615 MC2 22-29 on Medium), PowerVR GE8xxx. Medium: Adreno 7xx under 740 and 8xx under 825 (Adreno 810
 ## 28.8 fps and the OnePlus 10T's 730 42-44 fps at High), the other Malis (G77 MC9 27 fps at High;
 ## Pixel 9's G715 59.9 at Medium), the other PowerVR (Pixel 10 Pro's DXT, BXM), Maleoon, Xclipse
-## under 540 and the Xclipse 9xx (fix 3c, 2026-12-10: the S22 Ultra's 920 32 fps at High). High: Adreno
-## 740 and up (S23, S25+), 825 and up, Xclipse 540-899 (Galaxy A56's 540 58.6 fps), Immortalis. Every level can still step down after a session that
+## under 540 and the Xclipse 920 and 930 (fix 3c, 2026-12-10: the S22 Ultra's 920 32 fps at High). High: Adreno
+## 740 and up (S23, S25+), 825 and up, Xclipse 540-899 (Galaxy A56's 540 58.6 fps) and 940 up (S24, S26), Mali G925 and G1 with BIG_MALI cores, Immortalis. Every level can still step down after a session that
 ## struggled (quality_keep.gd).
 static func android_gpu_level(adapter: String) -> int:
 	var g := gpu_id(adapter)
@@ -430,14 +432,17 @@ static func android_gpu_level(adapter: String) -> int:
 				return LOW
 			if int(g["cores"]) > 0 and int(g["cores"]) <= SMALL_MALI:
 				return LOW
+			if model in ["g1", "g925"] and int(g["cores"]) >= BIG_MALI:
+				return HIGH
 			return MEDIUM
 		"immortalis":
 			return HIGH
 		"xclipse":
 			# Fix 3c (2026-12-10): the flagship 9xx (920 Exynos 2200, S22 family: the S22 Ultra 32 fps at
-			# High in PostHog; 930, 940, 960 with them) Medium; the 540 (Galaxy A56, 58.6 fps) High.
+			# High in PostHog) Medium; the 540 (Galaxy A56, 58.6 fps) High. Graphics settings review
+			# (2026-12-24): the 940 and newer are High again, build 20 ran them there at 48-56 fps.
 			var x := int(model)
-			if x >= 900:
+			if x >= 900 and x < 940:
 				return MEDIUM
 			return HIGH if x >= 540 else MEDIUM
 		"powervr":

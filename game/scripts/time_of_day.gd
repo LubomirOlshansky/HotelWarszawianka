@@ -771,13 +771,6 @@ static func look_clock(look: String, elapsed_h: float, from := -1.0) -> Dictiona
 	return {"hour": fmod(abs_h, 24.0), "weekday": (4 + int(floor(abs_h / 24.0))) % 7 + 1}
 
 
-## "Live 13:05": Warsaw time for the TIME button.
-func live_label() -> String:
-	var t := now_utc()
-	var local := Time.get_datetime_dict_from_unix_time(int(t) + warsaw_offset(t))
-	return "Live %02d:%02d" % [local["hour"], local["minute"]]
-
-
 ## Warsaw's offset from UTC in seconds: CET, or CEST from the last Sunday of March to
 ## the last Sunday of October (both at 01:00 UTC).
 static func warsaw_offset(unix_utc: float) -> int:

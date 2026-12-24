@@ -9,7 +9,6 @@ alberta.md
 allegro_bliska.md
 ambasada_wloch.md
 anna.md
-archikatedra.md
 architektura.md
 archiwum_agad.md
 arkada.md
@@ -79,7 +78,6 @@ centralna_north.md
 centrum_gieldowe.md
 centrum_informatyczne_uw.md
 centrum_jasna.md
-centrum_praha.md
 cerkiew.md
 chrystusa_krola.md
 churches.md
@@ -126,7 +124,6 @@ faustyna_klasztor.md
 feniks.md
 filharmonia.md
 filtry.md
-florian.md
 foksal.md
 forest.md
 fort_legionow.md
@@ -149,7 +146,6 @@ holiday_inn.md
 hortus.md
 hoserow.md
 hotel_mazowiecki.md
-hotel_warszawa.md
 ibis_budget.md
 ibis_stare_miasto.md
 ibis_styles.md
@@ -258,7 +254,6 @@ m19.md
 m2.md
 m20.md
 m21.md
-m22.md
 m23.md
 m24.md
 m25.md
@@ -322,8 +317,6 @@ muzeum_zoologii.md
 narodzenia.md
 nautilus.md
 nawiedzenia_nmp.md
-nbp.md
-nbp_centrala.md
 ncs.md
 neofilologii.md
 niecala7.md
@@ -463,7 +456,6 @@ rondo1.md
 rostkowski.md
 rotunda.md
 rpo.md
-rynek.md
 sad_okregowy.md
 sad_rejonowy_ogrodowa.md
 sala_faustyny.md
@@ -483,7 +475,6 @@ slominskiego7.md
 sluzki_dom_generalny.md
 smolna38.md
 sobieski.md
-socjologii.md
 solec_dom.md
 solec_residence.md
 sp_210.md
@@ -505,7 +496,6 @@ swedecenter.md
 swietochowski.md
 sww.md
 symfonia.md
-syrenka_powisle.md
 szarytki.md
 szarytki_zaulek.md
 szkola_biznesu.md
@@ -523,7 +513,6 @@ teppera_duckerta.md
 tides.md
 torwar.md
 torwar2.md
-towarowa22.md
 tower75.md
 tower_white.md
 trojca.md
@@ -532,7 +521,6 @@ tvp_powstancow.md
 tyszkiewicz_potocki.md
 uczennice_boskiego_mistrza.md
 ufficio_primo.md
-ujazdowski.md
 ujazdowskie_row1.md
 ujazdowskie_row2.md
 underpass-emilii-plater.md

@@ -184,6 +184,7 @@ func _check_road_detail() -> void:
 		cfg.set_value("world", "quality", c[0])
 		cfg.set_value("world", "tiers", 1)
 		cfg.set_value("world", "auto_drop", c[1])
+		cfg.set_value("world", "auto_base", Tiers.HIGH)  # measured on this level (quality_keep.gd _forget_old)
 		if cfg.save(PATH) != OK:
 			problems.append("cold road detail: could not write the settings fixture")
 			return
@@ -406,8 +407,10 @@ func _check_android() -> void:
 		["X", "IMG BXM-8-256", 0.0, Tiers.MEDIUM], ["X", "Maleoon 910", 0.0, Tiers.MEDIUM], ["X", "Samsung Xclipse 530", 0.0, Tiers.MEDIUM],
 		# Fix 3c (2026-12-10): the Xclipse 9xx (S22 Ultra's 920: 32 fps at High) Medium, 540 stays High.
 		["SM-S908B", "Samsung Xclipse 920", 0.0, Tiers.MEDIUM], ["SM-S901B", "Xclipse 920", 0.0, Tiers.MEDIUM],
-		["X", "Samsung Xclipse 930", 0.0, Tiers.MEDIUM], ["SM-S921B", "Samsung Xclipse 940", 0.0, Tiers.MEDIUM],
-		["SM-S942B", "Samsung Xclipse 960", 0.0, Tiers.MEDIUM],
+		["X", "Samsung Xclipse 930", 0.0, Tiers.MEDIUM],
+		# 2026-12-24: 48-56 fps at High on build 20 (S24, S24+, S26, S26+), so High again.
+		["SM-S921B", "Samsung Xclipse 940", 0.0, Tiers.HIGH], ["SM-S942B", "Samsung Xclipse 960", 0.0, Tiers.HIGH],
+		["2602EPTC0G", "Mali-G1-Ultra MC12", 0.0, Tiers.HIGH], ["X", "Mali-G925 MC12", 0.0, Tiers.HIGH], ["X", "Mali-G1 MC6", 0.0, Tiers.MEDIUM],
 		# High: the flagship GPUs (54-60 fps at High) and the Galaxy A56.
 		["SM-S911B", "Adreno (TM) 740", 0.0, Tiers.HIGH], ["CPH2645", "Adreno (TM) 750", 0.0, Tiers.HIGH],
 		["SM-S936B", "Adreno (TM) 830", 0.0, Tiers.HIGH], ["2512BPNDAG", "Adreno (TM) 840", 0.0, Tiers.HIGH],
@@ -643,11 +646,11 @@ func _gd_files(dir: String, out: Array[String]) -> void:
 
 
 ## Wild boars (dziki.gd, 2026-12-20): the family's cap by level (Low 3, Medium 4, High the
-## owner's default 5, Ultra and Max 7), all inside the Dogs MultiMesh's 8 wild slots.
+## owner's default 5, Ultra and Max 7), all inside dziki.gd's DRAW_MAX of 8.
 func _check_boars() -> void:
 	var want := {Tiers.LOW: 3, Tiers.MEDIUM: 4, Tiers.HIGH: 5, Tiers.ULTRA: 7, Tiers.EXPERIMENTAL: 7}
 	for q: int in want:
 		var got := int(Tiers.value(q, "boars", 5))
 		if got != want[q] or got > 8:
-			problems.append("%s: boars %d, wanted %d (at most 8, city_life WILD_MAX)" % [Tiers.NAMES[q], got, want[q]])
+			problems.append("%s: boars %d, wanted %d (at most 8, dziki.gd DRAW_MAX)" % [Tiers.NAMES[q], got, want[q]])
 	print("boars: family caps by level checked")

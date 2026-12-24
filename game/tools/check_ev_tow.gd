@@ -1,16 +1,14 @@
 extends SceneTree
 ## Dead electric cars (scripts/ev_tow.gd, F's ask 2026-11-06): their rules headless, from the
 ## committed map data (map/centrum.json: the lane graph) and data/dialogue.json; seeded:
-##   1. the meshes: the TESŁO, its hazards, the rope and the charger one surface each (one draw
+##   1. the meshes: the TESŁO, its hazards and the charger one surface each (one draw
 ##      call apiece), the car within its SIZE box;
 ##   2. the lines: Bartek's `ev_tow` tags (hello, hook, carry 12+, swing, drop, stranger), the
 ##      stranded drivers' `ev_stranded` (8+), KEBAB FM's `ev` lines naming {street} in both
 ##      languages; Polish and English, bubbles under 90 characters, no real brand (the denylist
 ##      holds "tesla" and friends);
-##   3. the rope: a car let go beside a still hook swings and settles straight under it at the
-##      rope's length, never further; the loaded helicopter speeding up drags it behind and it hangs back
-##      down when the hook stops; a floor under the hook holds the car up (resting);
-##   4. a roof above the hook is a wall, not a floor (Autopilot run 2026-11-06); the hooking and the pay: within reach, low and slow hooks; too far, too high, inside the
+##   3. the rope itself is sling.gd's (check_sling.gd);
+##   4. the hooking and the pay: within reach, low and slow hooks; too far, too high, inside the
 ##      roof or too fast doesn't; a quick carry adds the bonus, a stranger tips less;
 ##   5. the real lane graph: every charger found by its place (bay within 200 m, totem off the
 ##      carriageway); pick_charger gives one at least 600 m away when there is one; Bartek's car
@@ -31,6 +29,7 @@ extends SceneTree
 
 const Story := preload("res://scripts/story_quests.gd")
 const Wallet := preload("res://scripts/wallet.gd")
+const Sling := preload("res://scripts/sling.gd")
 const EvTow := preload("res://scripts/ev_tow.gd")
 const LaneGraph := preload("res://scripts/lane_graph.gd")
 const TrendJob := preload("res://scripts/trend_job.gd")
@@ -49,11 +48,12 @@ const DT := 1.0 / 60.0
 
 
 ## The helicopter as the tow reads it: where it is, how fast, and the load on its sling.
-class Sling extends Node3D:
+class Craft extends Node3D:
 	var sling := 0.0
 	var vel := Vector3.ZERO
 	var vy := 0.0
 	var blocked := false
+	var held_back := false
 	var input_dir := Vector3.ZERO
 	var v := 0.0
 	func speed() -> float:
@@ -93,7 +93,7 @@ var _talk: Fakes.Dialogue
 var _wallet: Fakes.Wallet
 var _calls: Fakes.Calls
 var _lanes: Lanes
-var _heli: Sling
+var _heli: Craft
 var _director: Activities
 var _other: Activity
 var _pos := Vector3.ZERO
@@ -115,7 +115,6 @@ func _run() -> void:
 	var digest := PackedStringArray()
 	_check_meshes(digest)
 	_check_lines(digest)
-	_check_rope(digest)
 	_check_rules(digest)
 	var data: Dictionary = JSON.parse_string(FileAccess.get_file_as_string("res://map/centrum.json"))
 	var map := Fakes.FlatMap.new()
@@ -142,7 +141,7 @@ func _check_meshes(digest: PackedStringArray) -> void:
 			problems.append("the charging bay's paint is under the road (bias %.2f)" % uv.x)
 			break
 	var tris := 0
-	for row: Array in [["car", EvTow.car_mesh()], ["hazards", EvTow.hazard_mesh()], ["rope", EvTow.rope_mesh()], ["charger", EvTow.charger_mesh()]]:
+	for row: Array in [["car", EvTow.car_mesh()], ["hazards", EvTow.hazard_mesh()], ["charger", EvTow.charger_mesh()]]:
 		var m: ArrayMesh = row[1]
 		if m.get_surface_count() != 1:
 			problems.append("%s: %d surfaces (want 1)" % [row[0], m.get_surface_count()])
@@ -226,66 +225,7 @@ static func _escape(s: String) -> String:
 	return out
 
 
-func _check_rope(digest: PackedStringArray) -> void:
-	var dt := 1.0 / 60.0
-	var anchor := Vector3(0, 50, 0)
-	# Let go 6 m to the side, level with the hook minus 8 m: it swings and settles under it.
-	var p := Vector3(6, 42, 0)
-	var v := Vector3.ZERO
-	var longest := 0.0
-	for i in 60 * 30:
-		var r := EvTow.swing_step(p, v, anchor, Vector3.ZERO, EvTow.ROPE, dt, -100.0)
-		p = r[0]
-		v = r[1]
-		longest = maxf(longest, p.distance_to(anchor))
-	if longest > EvTow.ROPE + 0.01:
-		problems.append("rope stretched to %.2f m (rope %.1f)" % [longest, EvTow.ROPE])
-	if Vector2(p.x, p.z).length() > 0.3 or absf(p.y - (anchor.y - EvTow.ROPE)) > 0.1:
-		problems.append("after 30 s the car hangs at %s, not under the hook at %.1f m" % [p, EvTow.ROPE])
-	# The helicopter speeding up to its loaded top speed for 8 s: the car trails behind (swings back), then hangs down again.
-	var trail := 0.0
-	var a := anchor
-	var sp := 0.0
-	var top := Heli.MAX_SPEED * (1.0 - Heli.LOAD_SLOW)
-	for i in 60 * 8:
-		# heli.gd's easing with the sling on.
-		sp = lerpf(sp, top, 1.0 - exp(-1.3 * (1.0 - Heli.LOAD_EASE) * dt))
-		a += Vector3(sp * dt, 0, 0)
-		var r := EvTow.swing_step(p, v, a, Vector3(sp, 0, 0), EvTow.ROPE, dt, -100.0)
-		p = r[0]
-		v = r[1]
-		trail = maxf(trail, EvTow.swing_angle(p, a))
-	if trail < 0.15 or trail > 0.9:
-		problems.append("the loaded helicopter swings the car %.2f rad (want 0.15-0.9: it trails, it doesn't fly level)" % trail)
-	for i in 60 * 40:
-		var r := EvTow.swing_step(p, v, a, Vector3.ZERO, EvTow.ROPE, dt, -100.0)
-		p = r[0]
-		v = r[1]
-	if EvTow.swing_angle(p, a) > 0.05:
-		problems.append("40 s after the hook stops the car still swings %.2f rad" % EvTow.swing_angle(p, a))
-	# A floor 4 m under the hook: the car rests on it, its roof SIZE.y above.
-	var floor_y := a.y - 4.0 - EvTow.SIZE.y
-	var resting := false
-	for i in 60 * 3:
-		var r := EvTow.swing_step(p, v, a, Vector3.ZERO, EvTow.ROPE, dt, floor_y)
-		p = r[0]
-		v = r[1]
-		resting = r[2]
-	if not resting or p.y < floor_y + EvTow.SIZE.y - 0.01:
-		problems.append("the car went through the floor (%.2f, floor %.2f) or isn't resting" % [p.y - EvTow.SIZE.y, floor_y])
-	digest.append("rope ≤ %.2f m, swings %.2f rad at full speed, settles, rests on a floor" % [longest, trail])
-
-
 func _check_rules(digest: PackedStringArray) -> void:
-	# A roof higher than the hook is a wall, one under it a floor (Autopilot run 2026-11-06).
-	if not EvTow.is_wall(108.0, 59.0) or EvTow.is_wall(20.0, 59.0) or not EvTow.is_wall(58.0, 59.0):
-		problems.append("is_wall: a 108 m roof under a 59 m hook must be a wall, a 20 m one a floor")
-	if not EvTow.can_hook(3.0, 6.0, 2.0):
-		problems.append("can_hook: 3 m off, 6 m above, 2 m/s doesn't hook")
-	for row: Array in [[EvTow.HOOK_R + 1.0, 6.0, 2.0, "too far"], [3.0, EvTow.ROPE + 3.0, 2.0, "too high"],
-			[3.0, 0.0, 2.0, "inside the roof"], [3.0, 6.0, EvTow.HOOK_SPEED + 2.0, "too fast"]]:
-		if EvTow.can_hook(row[0], row[1], row[2]):
-			problems.append("can_hook: hooks when %s" % row[3])
 	var quick: Array = EvTow.pay(false, 60.0)
 	var slow: Array = EvTow.pay(false, EvTow.QUICK + 30.0)
 	var tip: Array = EvTow.pay(true, 60.0)
@@ -416,6 +356,11 @@ func _said(key: String) -> int:
 	return n
 
 
+## A car hangs under the helicopter: it may not land.
+func _carries() -> bool:
+	return not _tow.load_words().is_empty()
+
+
 func _solid(b: StaticBody3D) -> bool:
 	return b.process_mode == Node.PROCESS_MODE_INHERIT and b.collision_layer == 1
 
@@ -533,7 +478,7 @@ func _check_play(g: LaneGraph, map: Node3D, spawn: Vector3, digest: PackedString
 	_wallet = Fakes.Wallet.new()
 	_calls = Fakes.Calls.new()
 	_lanes = Lanes.new()
-	_heli = Sling.new()
+	_heli = Craft.new()
 	_other = Activity.new()   # another activity of the kit, to be "on"
 	for node: Node in [_hud, _talk, _wallet, _calls, _lanes, _heli, _other]:
 		world.add_child(node)
@@ -676,7 +621,7 @@ func _check_play(g: LaneGraph, map: Node3D, spawn: Vector3, digest: PackedString
 	_ok(t._car.visible and t._car.global_position.is_equal_approx(car) and _solid(t._body), "his car stands on the road, solid")
 	_ok(_lanes.held.size() == 1 and _lanes.held[0].ghost and not _lanes.held[0].visible, "its lane is held in the traffic by an unseen parked car")
 	_ok(b.visible and b.pattern == Beacon.Pattern.DASHED and b.waving and b._person.visible and b._colour == EvTow.PICK_COLOUR
-			and is_equal_approx(b._ring_radius, EvTow.HOOK_R) and b.position.distance_to(car) < 3.0,
+			and is_equal_approx(b._ring_radius, Sling.HOOK_R) and b.position.distance_to(car) < 3.0,
 			"the pickup ring: dashed, amber, Bartek waving beside his car")
 	_ok(t.has_target() and _director.targeted() == t and t.target_position() == car and t.target_colour() == EvTow.PICK_COLOUR
 			and t.stop_spot() == Vector3.INF, "the arrow leads to the car; no stop assist for a ring that is flown to")
@@ -697,14 +642,14 @@ func _check_play(g: LaneGraph, map: Node3D, spawn: Vector3, digest: PackedString
 	_ok(_hud.toasts.size() == toasts_before, "a stall before the hook gives no climb hint")
 	_heli.blocked = false
 	_heli.input_dir = Vector3.ZERO
-	_hover(car + Vector3(1.0, 8.0, 0.0), EvTow.HOOK_SPEED + 4.0)
+	_hover(car + Vector3(1.0, 8.0, 0.0), Sling.HOOK_SPEED + 4.0)
 	_frames(1.5)
-	_ok(_is(fly) and not t.carrying(), "too high, then too fast: no hook")
+	_ok(_is(fly) and not _carries(), "too high, then too fast: no hook")
 	_hook_on()
-	_ok(_is(carry) and t.carrying(), "low and slow over it for a moment: hooked on")
+	_ok(_is(carry) and _carries(), "low and slow over it for a moment: hooked on")
 	var c: Dictionary = t.chargers[t.target]
 	var bay: Vector3 = c["at"]
-	_ok(_lanes.held.is_empty() and not _solid(t._body) and t._rope.visible and _heli.sling == 1.0,
+	_ok(_lanes.held.is_empty() and not _solid(t._body) and t.sling.visible and _heli.sling == 1.0,
 			"the lane is given back, the car is on the rope, the helicopter loaded")
 	_ok(t._totem.visible and t._totem.global_position.is_equal_approx(c["side"]), "the charger's totem stands by its bay")
 	_ok(b.visible and b.pattern == Beacon.Pattern.SOLID and not b.waving and not b._person.visible and b._colour == EvTow.COLOUR
@@ -716,22 +661,21 @@ func _check_play(g: LaneGraph, map: Node3D, spawn: Vector3, digest: PackedString
 	_fly_to(Vector3(p.x, 45.0, p.z), 7.0)
 	_fly_to(Vector3(p.x, 45.0, p.z).lerp(Vector3(bay.x, 45.0, bay.z), 0.5), 30.0)
 	_frames(0.5)
-	_ok(t.hang.distance_to(_heli.global_position + Vector3(0.0, 0.2, 0.0)) <= EvTow.ROPE + 0.01 and t._car.global_position.y > 20.0,
+	_ok(t.sling.p.distance_to(_heli.global_position + Vector3(0.0, 0.2, 0.0)) <= Sling.ROPE + 0.01 and t._car.global_position.y > 20.0,
 			"the car hangs on the rope under the helicopter")
 	_ok(":" in _hud.count and "Ładowarka przy" in _hud.status and _hud.tint == EvTow.COLOUR, "the status line: the carry's clock and the charger")
 	_fly_to(Vector3(bay.x, 45.0, bay.z), 30.0)
 	_frames(2.0)
 	_ok(_said("ev_tow:carry") >= 1, "Bartek talks on the way")
-	_ok("Opuść" in _hud.status, "over the bay: lower it")
-	_fly_to(bay + Vector3(0.0, 10.4, 0.0), 6.0)
-	_frames(3.0)
-	_ok(_is(result), "lowered onto the bay and resting there: set down")
+	_ok("Zostań" in _hud.status, "over the bay: stay, it goes down by itself")
+	_frames(9.0)
+	_ok(_is(result), "hovering 45 m over the bay lets it down and sets it there")
 	var want: Array = EvTow.pay(false, float(t.last_pay.get("secs", 0.0)))
 	_ok(_wallet.money == int(want[0]) and _wallet.respect == int(want[1]) and _wallet.kinds == ["ev_tow"] and int(want[0]) == EvTow.PAY + EvTow.BONUS,
 			"Bartek pays, with the bonus for a quick flight (%d zł)" % _wallet.money)
-	_ok(_hud.card == "NAŁADOWANE: 3 %" and _hud.buttons == 1 and str(want[0]) in _hud.body, "the result card names the pay")
-	_ok(t.carried == 1 and not t._rope.visible and _heli.sling == 0.0 and not t.has_target() and not b.visible and _hud.status == ""
-			and not t.carrying(), "the rope, the load, the ring and the status line are gone")
+	_ok(_hud.card == "NAŁADOWANE: 3 % ★★★" and _hud.buttons == 1 and str(want[0]) in _hud.body, "the result card names the pay")
+	_ok(t.carried == 1 and not t.sling.visible and _heli.sling == 0.0 and not t.has_target() and not b.visible and _hud.status == ""
+			and not _carries(), "the rope, the load, the ring and the status line are gone")
 	_ok(t._car.visible and t._car.global_position.is_equal_approx(bay) and not t._hazards.visible and _solid(t._body)
 			and _lanes.held.size() == 1, "the car stands on the bay, its hazards off, its lane held")
 	_ok(t.busy() and _director.busy() and _calls._held(), "the tow is still on, the rescue calls still held")
@@ -739,7 +683,7 @@ func _check_play(g: LaneGraph, map: Node3D, spawn: Vector3, digest: PackedString
 	_ok(_is(result) and _hud.card != "", "the ✕ does nothing over the result card")
 	_hud.hide_card()   # something else takes the card down
 	_frames(0.1)
-	_ok(_hud.card == "NAŁADOWANE: 3 %", "a result card something else took down goes back up")
+	_ok(_hud.card == "NAŁADOWANE: 3 % ★★★", "a result card something else took down goes back up")
 	_hud.press(0)
 	_ok(_hud.card == "" and _is(result) and t._car.visible, "OK closes the card; the car stays on the bay for a moment")
 	_frames(EvTow.RESULT_LIFE - t._result_t - 0.5)
@@ -788,7 +732,7 @@ func _check_play(g: LaneGraph, map: Node3D, spawn: Vector3, digest: PackedString
 	p = _heli.global_position
 	_fly_to(Vector3(p.x, 40.0, p.z), 7.0)
 	_hud.abort_pressed.emit()
-	_ok(t.idle() and not t._rope.visible and _heli.sling == 0.0 and not t._car.visible and not t._totem.visible and not b.visible
+	_ok(t.idle() and not t.sling.visible and _heli.sling == 0.0 and not t._car.visible and not t._totem.visible and not b.visible
 			and _said("ev_tow:drop") == 1 and _wallet.money == money and not _calls._held(), "the ✕ with the car on the rope: Bartek sighs, no pay")
 	_ok(endings == ["quit", "quit"], "the ✕ with the car on the rope ends once as quit: %s" % [endings])
 
@@ -798,7 +742,7 @@ func _check_play(g: LaneGraph, map: Node3D, spawn: Vector3, digest: PackedString
 	t.card_pressed(0)
 	_ok(_is(fly), "--ev-tow: the call and the offer taken at once")
 	t._hook()
-	_ok(_is(carry) and t._rope.visible, "--ev-tow=carry: the car on the rope at once")
+	_ok(_is(carry) and t.sling.visible, "--ev-tow=carry: the car on the rope at once")
 	_hud.abort_pressed.emit()
 
 	# A stranded stranger.

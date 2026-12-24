@@ -64,11 +64,16 @@ extends Node
 ## (road_rules.gd; F 2026-11-23: no chase).
 
 ##
+## **Złapany** ("caught", docs/design/eventful-drives.md, pack 1 step 5): the police chase the player saw go
+## past (road_life.gd's pursuit, `caught_paint`) may end here: the next big scene within CAUGHT_LIFE s is the
+## taxi check's with that same Pasatini in the taxi's place. Never drawn by itself.
+##
 ## **Beside the kerb** (docs/design/eventful-drives.md, pack 1 step 2): kinds that need no lane, played by
 ## pavement_scenes.gd, so a one-lane street can have one. "parcels" (PARCELS_SHARE of the small ones, in the
 ## couriers' hours): a courier's stack goes over and its boxes roll into the gutter for the cars to scatter.
 ## "scooter_stop": two officers stop a Kukuryźnik on the pavement. "clamp": a city guard clamps a car left on it.
 ## "dog": a dog runs off with a courier's bag. "tills": a queue splits when a second stall opens.
+## "dig": a hole in the pavement with a small digger, one digs and three direct.
 
 const RouteAhead := preload("res://scripts/route_ahead.gd")
 const TargetRoute := preload("res://scripts/target_route.gd")
@@ -95,6 +100,14 @@ const TAXI_TURNS := [0, 2, 3, 0, 2, 4, 1, 3, 2, 0, 3, 4]
 const TAXI_LINES := "taxi_check"
 const TAXI_RADIO_TAG := "taxi_check"
 const TAXI_BUBBLE := Color("#ffd23f")
+## The pursuit's end: its people (no passenger: a second onlooker), turns and lines, and how long after the
+## chase the car may still be found (s).
+const CAUGHT := "caught"
+const CAUGHT_PEOPLE := [["officer", "#e8f23a", 0.1], ["officer", "#e8f23a", 0.1], ["driver", "#5a4a3a", 0.2],
+		["gawker", "#7a4fa8", 0.5], ["gawker", "#3b8f5a", 0.9]]
+const CAUGHT_TURNS := [0, 2, 0, 3, 2, 1, 2, 4]
+const CAUGHT_LINES := "caught_scene"
+const CAUGHT_LIFE := 240.0
 ## "Pan wolny?!": the share of taxi checks whose passenger hails the player, how near and how slow
 ## the car must come, and the passenger's index in TAXI_PEOPLE.
 const HAIL_SHARE := 0.6
@@ -182,6 +195,8 @@ const AT_HITTER := 9.6
 const AT_HIT := 14.8
 const AT_AMBULANCE := 22.4
 const SPAN := 25.0
+## The big scenes shorter than SPAN ask for no more road than they stand on (m), so more blocks have room for one.
+const SPANS := {"taxi": 15.0, CAUGHT: 15.0, "tow": 17.0, "sober": 20.0}
 const HITTER_TURN := 0.32
 const HITTER_OFF := -0.35
 const HIT_TURN := -0.14
@@ -194,6 +209,8 @@ const TALK_REACH := 50.0
 const TALK_GAP := Vector2(2.6, 4.2)
 ## Past FAR m (and out of sight) the scene goes early.
 const PASSED_DISTANCE := 65.0
+## A scene's middle this near (m) to the route's line is on the player's way.
+const ON_ROUTE := 14.0
 const UNSEEN_RETRY := Vector2(3.0, 6.0)
 const MINOR_SHARE := 0.25
 const PARCELS_SHARE := 0.25
@@ -201,6 +218,7 @@ const SCOOTER_STOP_SHARE := 0.25
 const CLAMP_SHARE := 0.25
 const DOG_SHARE := 0.25
 const TILLS_SHARE := 0.25
+const DIG_SHARE := 0.25
 const MINOR_SPAN := 15.0
 const MINOR_ROOM := 22.0
 const MINOR_LANE_WIDTH := 2.6
@@ -271,6 +289,9 @@ var stranded_on: Callable
 ## The share of taxi checks whose passenger hails (HAIL_SHARE; a check sets 0 or 1), and the
 ## hails made and rides offered (the checks, the log).
 var hail_share := HAIL_SHARE
+## The Pasatini the police chased past the player: its paint, and the clock until which it may be found.
+var _caught_paint := Color(Traffic.PASAT_PAINT[0])
+var _caught_until := -INF
 var hails := 0
 var hail_offers := 0
 var _hail_rng := RandomNumberGenerator.new()
@@ -280,10 +301,13 @@ var _hail_rng := RandomNumberGenerator.new()
 var delivery_share := DELIVERY_SHARE
 var minor_share := MINOR_SHARE
 var parcels_share := PARCELS_SHARE
+## --parcels=: every other kind of the pavement stage stays out, the ones added later too.
+var _parcels_alone := false
 var scooter_stop_share := SCOOTER_STOP_SHARE
 var clamp_share := CLAMP_SHARE
 var dog_share := DOG_SHARE
 var tills_share := TILLS_SHARE
+var dig_share := DIG_SHARE
 ## The kinds beside the kerb (pavement_scenes.gd); main.gd gives it the soft things and the crowds.
 var pavement := Pavement.new()
 ## The kinds beside the kerb still to be tried where the street has no room for another one.
@@ -328,10 +352,10 @@ var spent_usec := 0
 
 ## The kinds a test flag may ask for (--crash=KIND, --crash=KIND,X,Z).
 const KINDS := ["taxi", "tow", "delivery", "sober", "minor_crash", "parcels", "scooter_stop", "clamp",
-		"dog", "tills"]
+		"dog", "tills", "dig", CAUGHT]
 const IMPORTANT_ROLES := {"crash": ["hitter", "hit"], "crash_tow": ["hitter", "hit"],
-		"minor_crash": ["hitter", "hit"], "taxi": ["police", "taxi"], "tow": ["car", "tow"], "delivery": ["van"], "sober": ["checked", "police"], "parcels": [], "scooter_stop": [], "clamp": [],
-		"dog": [], "tills": []}
+		"minor_crash": ["hitter", "hit"], "taxi": ["police", "taxi"], CAUGHT: ["police", "taxi"], "tow": ["car", "tow"], "delivery": ["van"], "sober": ["checked", "police"], "parcels": [], "scooter_stop": [], "clamp": [],
+		"dog": [], "tills": [], "dig": []}
 
 
 ## Copies what it needs from the ctx (game_ctx.gd), as road_life.gd does: the traffic and its
@@ -366,8 +390,7 @@ func install(ctx) -> void:
 		if f.parcels_flag >= 0.0:
 			# A bench of the avalanche: no other scene beside the kerb takes its place.
 			parcels_share = f.parcels_flag
-			scooter_stop_share = 0.0
-			clamp_share = 0.0
+			_parcels_alone = true
 		enabled = f.crash_flag != "0" and (f._crash_auto or f.crash_flag != "")
 
 
@@ -518,14 +541,16 @@ func step(dt: float) -> void:
 				wait = next_gap()
 			else:
 				small_wait = _rng.randf_range(SMALL_WAIT.x, SMALL_WAIT.y)
-			if not bool(scene.get("promised", false)):
+			if scene["kind"] == CAUGHT:
+				_caught_until = -INF
+			elif not bool(scene.get("promised", false)):
 				_next_kind[major] = ""
 	scene["age"] = float(scene["age"]) + dt
 	var away: Vector2 = at - (scene["mid"] as Vector2)
 	var dist := away.length()
 	var passed := dist > PASSED_DISTANCE and away.dot(_heading) > 0.0
 	var expired: bool = float(scene["age"]) >= float(scene["life"]) and scene.get("van") == null
-	var missed := _recency.needs_observation() and (_stale_route(scene) \
+	var missed := _recency.needs_observation() and (_off_route(scene) \
 			or (bool(scene.get("promised", false)) and (not promised or _van_stage == VanStage.ENDED)))
 	var tow_stage: int = scene.get("tow_stage", 0)
 	var leaving := scene.has("release_at") or tow_stage == 1 or tow_stage == 2
@@ -671,6 +696,29 @@ func _stale_route(spot: Dictionary) -> bool:
 			or not guide.route_snapshot_valid(spot["route_generation"], spot["route_revision"]))
 
 
+## The way changed after the scene was put there and doesn't pass it any more. A target that moves, or a turn
+## missed, measures the same street again: a scene still on it stays, and belongs to the new route. So does one
+## while the new way is still being measured or the target is gone: age and distance end it. One where the new
+## target is goes.
+func _off_route(placed_scene: Dictionary) -> bool:
+	if not _stale_route(placed_scene):
+		return false
+	var snapshot := guide.route_snapshot() if guide != null else {}
+	if snapshot.is_empty():
+		return false
+	var mid: Vector2 = placed_scene["mid"]
+	var goal: Vector2 = guide.hud.markers.destination
+	if mid.distance_to(goal) < ENTRANCE_CLEAR or not _off_entrances(Vector3(mid.x, 0.0, mid.y)):
+		return true
+	var points: PackedVector2Array = snapshot["points"]
+	for i in points.size() - 1:
+		if Geometry2D.get_closest_point_to_segment(mid, points[i], points[i + 1]).distance_to(mid) <= ON_ROUTE:
+			placed_scene["route_generation"] = snapshot["generation"]
+			placed_scene["route_revision"] = snapshot["revision"]
+			return false
+	return true
+
+
 func _retry(van: bool, major := true) -> void:
 	var delay := _rng.randf_range(UNSEEN_RETRY.x, UNSEEN_RETRY.y)
 	if van:
@@ -700,7 +748,9 @@ static func _is_major(kind: String) -> bool:
 
 
 static func scene_span(kind: String) -> float:
-	return MINOR_SPAN if kind == "minor_crash" else Pavement.ALONG * 2.0 if kind in Pavement.KINDS else SPAN
+	if kind == "minor_crash" or kind == "delivery":
+		return MINOR_SPAN
+	return Pavement.ALONG * 2.0 if kind in Pavement.KINDS else float(SPANS.get(kind, SPAN))
 
 
 ## A spot for a scene: an edge of a main or secondary road (class 0-1) with 2+ lanes, not on a
@@ -747,7 +797,7 @@ static func fits(g: LaneGraph, e: int, span := SPAN, room := END_ROOM) -> bool:
 ## [position (y 0: the caller puts it on the ground), yaw]. Static: the check reads it. `kind`
 ## "taxi": the taxi check's two vehicles ("police", "taxi") and its five people.
 static func layout(g: LaneGraph, spot: Dictionary, kind := "crash") -> Dictionary:
-	if kind == "taxi":
+	if kind in ["taxi", CAUGHT]:
 		return taxi_layout(g, spot)
 	if kind == "tow":
 		return tow_layout(g, spot)
@@ -995,6 +1045,8 @@ static func people_of(kind: String) -> Array:
 	match kind:
 		"taxi":
 			return TAXI_PEOPLE
+		CAUGHT:
+			return CAUGHT_PEOPLE
 		"tow":
 			return TOW_PEOPLE
 		"delivery":
@@ -1003,7 +1055,7 @@ static func people_of(kind: String) -> Array:
 			return MINOR_PEOPLE
 		"sober":
 			return SOBER_PEOPLE
-		"parcels", "scooter_stop", "clamp", "dog", "tills":
+		"parcels", "scooter_stop", "clamp", "dog", "tills", "dig":
 			return Pavement.CAST[kind]["people"]
 		"crash_tow":
 			var out := PEOPLE.duplicate()
@@ -1025,9 +1077,17 @@ func _pick_kind() -> String:
 	return kind
 
 
+## road_life.gd's pursuit went past the player (street_pursuit.gd `seen`): the next big scene is its end.
+func caught_paint(paint: Color) -> void:
+	_caught_paint = paint
+	_caught_until = _clock + CAUGHT_LIFE
+
+
 ## The kind of this size that waits for a spot: drawn by the shares among the kinds the player has not
 ## just seen, kept until one is seen. "" while they all rest.
 func _due_kind(major: bool) -> String:
+	if major and _clock < _caught_until and _recency.rested(_exposure_family(CAUGHT)):
+		return CAUGHT
 	if not String(_next_kind[major]).is_empty():
 		return _next_kind[major]
 	if major and sobers == 0 and is_night(float(hour.call()) if hour.is_valid() else 12.0) and _rng.randf() < sober_share:
@@ -1079,9 +1139,9 @@ func _small_shares() -> Dictionary:
 	var now := float(hour.call()) if hour.is_valid() else 12.0
 	var shares := {"delivery": delivery_share, "minor_crash": minor_share, "parcels": parcels_share,
 			"scooter_stop": scooter_stop_share, "clamp": clamp_share,
-			"dog": dog_share, "tills": tills_share}
+			"dog": dog_share, "tills": tills_share, "dig": dig_share}
 	for kind: String in Pavement.KINDS:
-		if not Pavement.open(kind, now) or not pavement.usable():
+		if not Pavement.open(kind, now) or not pavement.usable() or (_parcels_alone and kind != "parcels"):
 			shares[kind] = 0.0
 	return shares
 
@@ -1229,6 +1289,9 @@ func _hidden(lay: Dictionary) -> bool:
 		p.y = map.ground_height(p.x, p.z) if map != null else 0.0
 		if traffic.on_screen(p, 1.7):
 			return false
+	for p: Vector3 in lay.get("stands", []):
+		if traffic.on_screen(Vector3(p.x, map.ground_height(p.x, p.z), p.z), 2.6):
+			return false
 	return true
 
 
@@ -1244,7 +1307,7 @@ func _place_prepared(spot: Dictionary, from: Vector2, kind: String) -> bool:
 	var at_s: Dictionary = {"police": AT_TAXI_POLICE, "taxi": AT_TAXI, "car": AT_TOW_CAR, "tow": AT_TOW,
 			"hitter": AT_HITTER, "hit": AT_HIT, "ambulance": AT_AMBULANCE, "van": AT_VAN, "checked": AT_SOBER_CAR,
 			"clamped": Pavement.ALONG}
-	at_s["police"] = AT_TAXI_POLICE if kind == "taxi" else AT_SOBER_POLICE if kind == "sober" else AT_POLICE
+	at_s["police"] = AT_TAXI_POLICE if kind in ["taxi", CAUGHT] else AT_SOBER_POLICE if kind == "sober" else AT_POLICE
 	if kind == "crash_tow":
 		at_s["tow"] = AT_WRECK_TOW
 	elif kind == "minor_crash":
@@ -1253,7 +1316,9 @@ func _place_prepared(spot: Dictionary, from: Vector2, kind: String) -> bool:
 	for c: Array in lay["cars"]:
 		var s: float = s0 + float(at_s[c[0]])
 		var d = null
-		if c[0] == "taxi":
+		if kind == CAUGHT and c[0] == "taxi":
+			d = traffic.add_parked_car(e, s, c[1], c[2], lane, Models.TAXI_PASAT, _caught_paint, 1)
+		elif c[0] == "taxi":
 			# A city taxi or a Łuber (models.gd TAXI_CITY, TAXI_APP) in its own paints.
 			var shape := _rng.randi() % 2
 			var tp: Array = Models.TRAFFIC[1][shape]["paint"]
@@ -1354,7 +1419,7 @@ func _place_prepared(spot: Dictionary, from: Vector2, kind: String) -> bool:
 	_log("scene %d (%s) at %d,%d (%s, lane %d of %d, %d vehicles, %.0f m away, lives %.0f s)" % [placed, kind, roundi(m.x), roundi(m.y),
 			street if street != "" else "a nameless road", lane, graph.e_lanes[e], drivers.size(), from.distance_to(m), scene["life"]])
 	if _is_major(kind):
-		_announce(street, {"taxi": TAXI_RADIO_TAG, "tow": TOW_RADIO_TAG, "sober": SOBER_RADIO_TAG}.get(kind, RADIO_TAG))
+		_announce(street, {"taxi": TAXI_RADIO_TAG, "tow": TOW_RADIO_TAG, "sober": SOBER_RADIO_TAG, CAUGHT: CAUGHT}.get(kind, RADIO_TAG))
 	return true
 
 
@@ -1404,10 +1469,10 @@ func _spot_at(p: Vector2, kind: String) -> Dictionary:
 
 
 static func _exposure_family(kind: String) -> StringName:
-	return StringName({"taxi": "taxi_check", "delivery": "van", "sober": "sober_stop",
+	return StringName({"taxi": "taxi_check", "delivery": "van", "sober": "sober_stop", CAUGHT: "pursuit_end",
 			"crash_tow": "crash", "parcels": "parcel_spill",
 			"scooter_stop": "scooter_ticket", "clamp": "wheel_clamp",
-			"dog": "dog_bag", "tills": "second_till"}.get(kind, kind))
+			"dog": "dog_bag", "tills": "second_till", "dig": "pavement_dig"}.get(kind, kind))
 
 
 ## Keep the taxi's hail, a van's horn reply, and the wreck's tow on their parent occurrence.
@@ -1620,7 +1685,7 @@ func _talk() -> void:
 	var turn: int = scene["turn"]
 	scene["turn"] = turn + 1
 	var kind: String = scene.get("kind", "crash")
-	var turns: Array = {"taxi": TAXI_TURNS, "tow": TOW_TURNS, "delivery": DELIVERY_TURNS, "sober": SOBER_TURNS}.get(kind, TURNS)
+	var turns: Array = {"taxi": TAXI_TURNS, "tow": TOW_TURNS, "delivery": DELIVERY_TURNS, "sober": SOBER_TURNS, CAUGHT: CAUGHT_TURNS}.get(kind, TURNS)
 	if kind in Pavement.KINDS:
 		var who := pavement.speaker(turn)
 		var said: Array = dialogue.say_ambient(_anchor(who[0]), "", Pavement.CAST[kind]["lines"], who[1], 3.4, _bubble(kind), 1.9, true)
@@ -1637,7 +1702,7 @@ func _talk() -> void:
 	var tag: String = people_of(kind)[i][0]
 	if tag == "operator" and (scene.has("release_at") or int(scene.get("tow_stage", 0)) == 3):
 		return
-	var group: String = {"taxi": TAXI_LINES, "tow": TOW_LINES, "delivery": DELIVERY_LINES, "sober": SOBER_LINES}.get(kind,
+	var group: String = {"taxi": TAXI_LINES, "tow": TOW_LINES, "delivery": DELIVERY_LINES, "sober": SOBER_LINES, CAUGHT: CAUGHT_LINES}.get(kind,
 			TOW_LINES if tag == "operator" else LINES)
 	if kind == "delivery" and i == 0:
 		group = HAZARD_LINES  # the courier on his hazards (lane D's `hazard_driver`)
@@ -1683,7 +1748,7 @@ func _hail_step(v: Array) -> void:
 
 ## The bubble colour of a scene of `kind`.
 static func _bubble(kind: String) -> Color:
-	return {"taxi": TAXI_BUBBLE, "tow": TOW_BUBBLE, "delivery": DELIVERY_BUBBLE, "sober": TAXI_BUBBLE,
+	return {"taxi": TAXI_BUBBLE, "tow": TOW_BUBBLE, "delivery": DELIVERY_BUBBLE, "sober": TAXI_BUBBLE, CAUGHT: TAXI_BUBBLE,
 			"parcels": DELIVERY_BUBBLE, "scooter_stop": TAXI_BUBBLE, "clamp": TOW_BUBBLE,
 			"dog": DELIVERY_BUBBLE, "tills": DELIVERY_BUBBLE}.get(kind, BUBBLE)
 

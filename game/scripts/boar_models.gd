@@ -11,8 +11,6 @@ extends RefCounted
 ##   phase = BoarModels.step(phase, metres_moved, speed, scale, kind)
 ##   custom = BoarModels.custom(kind, phase, BoarModels.gait(speed, scale, kind), graze, extra, tone)
 
-const SHADER := preload("res://shaders/boar.gdshader")
-
 enum { SOW, PIGLET }
 
 ## Hip height by kind: the shader has the same numbers.
@@ -53,7 +51,8 @@ static var _material: ShaderMaterial
 static func material() -> ShaderMaterial:
 	if _material == null:
 		_material = ShaderMaterial.new()
-		_material.shader = SHADER
+		# Loaded here, not preloaded: a const shader leaves engine objects at exit (TD-22).
+		_material.shader = load("res://shaders/boar.gdshader")
 	return _material
 
 

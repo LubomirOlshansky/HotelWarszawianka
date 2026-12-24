@@ -25,6 +25,7 @@ extends SceneTree
 ##   godot --headless --path game --script res://tools/check_quest_book.gd
 
 const QuestBook := preload("res://scripts/quest_book.gd")
+const MapIcons := preload("res://scripts/map_icons.gd")
 const StoryQuests := preload("res://scripts/story_quests.gd")
 const Trend := preload("res://scripts/trend_job.gd")
 const Rules := preload("res://scripts/ride_rules.gd")
@@ -118,6 +119,7 @@ func _initialize() -> void:
 	_rivals(f)
 	_heli(f)
 	_icons(f)
+	_modes(f)
 	_invites()
 	_arc(f)
 	_chairs(f)
@@ -128,6 +130,19 @@ func _initialize() -> void:
 	else:
 		print("check_quest_book: %d problems" % _problems)
 		quit(1)
+
+
+## The mode marks (F 2026-12-23): every mode has a shape, every HELIKOPTER mission is marked as flown,
+## and only the missions in MODES carry a mark.
+func _modes(f: Dictionary) -> void:
+	for mode: String in QuestBook.MODES.values():
+		_expect(MapIcons.SHAPES.has("mode_" + mode), "no shape for the mode '%s'" % mode)
+	for id: String in QuestBook.HELI_LINES:
+		_expect(QuestBook.mode("heli_" + id) == "heli", "the helicopter mission '%s' is not marked 'heli' in MODES" % id)
+	for t: Dictionary in QuestBook.tabs(f):
+		for it: Dictionary in t["items"]:
+			var want := "" if str(t["key"]) in QuestBook.UNMARKED_TABS else QuestBook.mode(str(it["id"]))
+			_expect(str(it["mode"]) == want, "row '%s' in %s: mode '%s'" % [it["id"], t["key"], it["mode"]])
 
 
 ## Layout B (F, 22 Dec): QUESTS opens on the game's next step, a row says its distance once, and an activity
@@ -462,7 +477,7 @@ func _rivals(f: Dictionary) -> void:
 func _heli(f: Dictionary) -> void:
 	_expect((_tab(QuestBook.tabs(f), "heli")["items"] as Array).is_empty(), "no HELIKOPTER before a mission of it is open")
 	var g := f.duplicate(true)
-	var def := {"id": "cow", "pl": "Krowa", "en": "Cow", "who": ["Sylwia", "Sylwia"], "call": func() -> bool: return true}
+	var def := {"id": "cow", "pl": "Krowa", "en": "Cow", "who": ["Młody Pyza", "Młody Pyza"], "call": func() -> bool: return true}
 	var shut := def.duplicate()
 	shut["shown"] = func() -> bool: return false
 	g["stories"] = (f["stories"] as Array) + QuestBook.story_facts([shut], [12.0, 3], {})
@@ -537,6 +552,11 @@ func _chairs(f: Dictionary) -> void:
 	var ids := func(tabs: Array) -> Array:
 		return (_tab(tabs, "rivals")["items"] as Array).map(func(x: Dictionary) -> String: return str(x["id"]))
 	_expect(not "job_chairs" in ids.call(QuestBook.tabs(g)), "the chair race's row shows before its invite")
+	var street := f.duplicate(true)
+	street["entries"] = (street["entries"] as Array) + [Lines.entry("race_spot_koszyki_loop", "closed_race", Lines.Line.CAR, "Koszyki", "Koszyki", Vector2(-1000.2, 1246.8), Color.GOLD)]
+	var street_at := QuestBook.find(QuestBook.tabs(street), "job_closed_race")
+	_expect(str(street_at[0]) == "rivals" and QuestBook.icon("closed_race") != null and QuestBook.words("job_closed_race")[1] != "job_closed_race",
+			"the street race's row, its words and icon under RACES: %s" % [street_at])
 	var door := Lines.entry("chairs_door", "chairs", Lines.Line.CAR, "Wyścig krzeseł", "Chair race", Vector2(-2712.5, 237.6), Color.GOLD)
 	g["entries"] = (g["entries"] as Array) + [door]
 	g["chairs"] = {"league": "etat", "league_w": ["ETAT", "FULL-TIME"], "races": 7, "wins": 2, "lap": 20.31, "race": 62.05,

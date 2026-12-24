@@ -95,7 +95,8 @@ const FOOT_REACH := 40.0
 const STEPS_MAX := 180
 ## Punkt widokowy's seat flights and the Patton quay steps (2026-12-11, F: people sitting on the stairs)
 ## share the band's sitters.
-const STEPS_KEYS := ["schodki_wisla", "schodki_wisla_w", "pw_steps", "pw_steps_se", "pw_steps_k", "pw_quay_steps", "pw_quay_low"]
+const STEPS_KEYS := ["schodki_wisla", "schodki_wisla_w", "pw_steps", "pw_steps_se", "pw_steps_k", "pw_quay_steps", "pw_quay_low",
+		"bs_w_rows", "bs_m_rows", "bs_s_rows"]
 ## Kładka Abakanowicz (F, 2026-11-20: "people sit there like on the steps"): the footbridge's seated
 ## bays and its railing (Landmarks.kladka_plan), kind `kladka`, two sites (the Powiśle half and the Praga
 ## half: the bridge is 450 m long, so each half comes up within ACTIVE_R of its own middle). The most each half shows at its peak, on
@@ -2694,11 +2695,6 @@ static func _ring_len(ring: Array) -> float:
 	return l
 
 
-## F's asks: whether the band is shown now (for check_crowds and the log).
-func ring_on() -> bool:
-	return _ring != null and _ring.visible
-
-
 # --- drawing -------------------------------------------------------------------------------
 
 func _build_drawing() -> void:
@@ -3050,6 +3046,7 @@ func tick(step: float) -> void:
 	var steps_lvl := 0.0
 	var plan_lvl := 0.0
 	var any_held := not _held_sites.is_empty()
+	var xmas: bool = map == null or map.get(&"xmas_shown") != false  # the markets' shoppers go with them
 	for s in sites:
 		var kind := str(s["kind"])
 		var want := 0
@@ -3070,9 +3067,9 @@ func tick(step: float) -> void:
 			"kladka":
 				want = roundi(int(s["max"]) * k * steps_level(hour, month, rain, sunset))
 			"jarmark":
-				want = roundi(int(s["max"]) * k * jarmark_level(hour, rain))
+				want = roundi(int(s["max"]) * k * jarmark_level(hour, rain)) if xmas else 0
 			"wiecha":
-				want = roundi(int(s["max"]) * k * wiecha_level(hour, rain))
+				want = roundi(int(s["max"]) * k * wiecha_level(hour, rain)) if xmas else 0
 			"fontann":
 				want = roundi(int(s["max"]) * k * fontann_level(hour, month, rain))
 			"plan_c":

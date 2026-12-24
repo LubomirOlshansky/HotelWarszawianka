@@ -619,6 +619,65 @@
         ]
       ]
     },
+    "powstancow_lamps": {
+      "source": "Plac Powstańców Warszawy: slim street lamps along both kerbs from the car park pavilion to the hotel (Street View 2026-05; the map had two lamps for the whole square)",
+      "lamps": [
+        [
+          -688.9,
+          -70.0,
+          0.0,
+          "bent_arm"
+        ],
+        [
+          -690.0,
+          -89.6,
+          0.31,
+          "bent_arm"
+        ],
+        [
+          -698.0,
+          -114.5,
+          0.31,
+          "bent_arm"
+        ],
+        [
+          -705.0,
+          -137.0,
+          0.31,
+          "bent_arm"
+        ],
+        [
+          -712.6,
+          -160.0,
+          0.31,
+          "bent_arm"
+        ],
+        [
+          -678.4,
+          -58.0,
+          3.14,
+          "bent_arm"
+        ],
+        [
+          -683.0,
+          -101.5,
+          3.45,
+          "bent_arm"
+        ],
+        [
+          -690.3,
+          -124.5,
+          3.45,
+          "bent_arm"
+        ],
+        [
+          -699.6,
+          -150.0,
+          3.45,
+          "bent_arm"
+        ]
+      ]
+    },
     "karowa_forecourt": {
       "source": "Karowa viaduct forecourt: six cars askew before the gallery (3D view, 2026-12-22)",
       "parked": [
@@ -1699,6 +1758,84 @@
         ]
       ]
     },
+    "karowa_garden": {
+      "source": "3D Tiles top and orbit views 2026-12-22 (refs local): the walled convent kitchen garden (Wizytki, Karowa) has no gate to the street and its inner path grid is the garden's own beds; visitor access to the convent gardens is limited (kb.pl 2026). The footways are removed so the city life does not walk pedestrians through a private garden; the walled house at (-411,-886) is a cream house under a dark slate hipped roof.",
+      "remove_paths": [
+        [
+          -412.9,
+          -885.0
+        ],
+        [
+          -369.9,
+          -859.3
+        ],
+        [
+          -380.7,
+          -850.5
+        ],
+        [
+          -377.7,
+          -904.5
+        ],
+        [
+          -359.4,
+          -888.7
+        ],
+        [
+          -415.6,
+          -888.6
+        ]
+      ],
+      "building_colours": [
+        [
+          -410.7,
+          -886.2,
+          "#e4dccb",
+          "#4a4d52"
+        ]
+      ]
+    },
+    "karowa_plaza": {
+      "source": "Karowa's viewpoint by the stairs: pale slabs from the street to the rail, no lawn triangle (street photos, 2026-12-23)",
+      "remove_areas": [
+        [
+          "grass",
+          -398.0,
+          -972.7
+        ]
+      ],
+      "areas": [
+        {
+          "k": "plaza",
+          "p": [
+            -374.0,
+            -963.0,
+            -380.0,
+            -957.0,
+            -387.0,
+            -961.0,
+            -396.0,
+            -965.0,
+            -406.0,
+            -966.5,
+            -414.0,
+            -966.0,
+            -416.0,
+            -975.5,
+            -400.6,
+            -986.0,
+            -399.0,
+            -987.0,
+            -391.0,
+            -975.4,
+            -391.1,
+            -974.4,
+            -379.2,
+            -968.0
+          ]
+        }
+      ]
+    },
     "leszczynska": {
       "source": "Leszczyńska by the power station: cars half on the pavement (3D view and Street View, 2026-06; F 2026-12-23)",
       "parked": [
@@ -1760,6 +1897,167 @@
           -1041.18,
           0.668,
           6
+        ]
+      ]
+    },
+    "karowa_street": {
+      "source": "Upper Karowa: angled cars along the south strip, a few by the Bristol side, the row before Karowa 14/16 (3D view, 2026-12-22)",
+      "parked": [
+        [
+          -534.44,
+          -886.0,
+          -2.617,
+          3
+        ],
+        [
+          -529.14,
+          -889.07,
+          -2.577,
+          6
+        ],
+        [
+          -521.24,
+          -893.65,
+          -2.647,
+          1
+        ],
+        [
+          -515.94,
+          -896.72,
+          0.545,
+          4
+        ],
+        [
+          -508.14,
+          -901.23,
+          -2.617,
+          0
+        ],
+        [
+          -502.94,
+          -904.24,
+          -2.657,
+          5
+        ],
+        [
+          -498.24,
+          -906.97,
+          -2.587,
+          2
+        ],
+        [
+          -469.5,
+          -923.77,
+          -2.609,
+          7
+        ],
+        [
+          -464.3,
+          -926.83,
+          -2.609,
+          1
+        ],
+        [
+          -461.5,
+          -928.48,
+          0.572,
+          3
+        ],
+        [
+          -453.7,
+          -933.07,
+          -2.639,
+          6
+        ],
+        [
+          -448.5,
+          -936.13,
+          -2.589,
+          0
+        ],
+        [
+          -443.3,
+          -939.19,
+          0.532,
+          4
+        ],
+        [
+          -437.9,
+          -942.37,
+          -2.649,
+          2
+        ],
+        [
+          -432.7,
+          -945.44,
+          -2.579,
+          5
+        ],
+        [
+          -427.5,
+          -948.5,
+          -2.609,
+          1
+        ],
+        [
+          -437.03,
+          -955.3,
+          2.103,
+          1
+        ],
+        [
+          -432.33,
+          -958.07,
+          2.103,
+          4
+        ],
+        [
+          -425.2,
+          -962.4,
+          2.106,
+          0
+        ],
+        [
+          -419.9,
+          -964.8,
+          2.106,
+          6
+        ],
+        [
+          -416.3,
+          -967.3,
+          0.25,
+          2
+        ],
+        [
+          -413.4,
+          -967.5,
+          0.25,
+          0
+        ],
+        [
+          -410.8,
+          -967.7,
+          0.25,
+          5
+        ],
+        [
+          -408.2,
+          -967.85,
+          0.25,
+          3
+        ],
+        [
+          -405.5,
+          -967.95,
+          0.25,
+          1
+        ],
+        [
+          -402.8,
+          -967.7,
+          0.25,
+          4
         ]
       ]
     }
@@ -2406,6 +2704,42 @@
     "barrier:wall:654:910": [
       "basin_rim",
       "street pass skwer-1-dywizji-pancernej: the fountain park's long basin: a low pale concrete rim round the water (2009-05-07 photo 232771385312393 shows the same knee-high basin), not a stone wall with a top rail (https://www.mapillary.com/app/?pKey=314779920286909, 2021-06-11)"
+    ],
+    "barrier:wall:-440:-868": [
+      "wall_plaster",
+      "Karowa convent plot walls are white plaster (3D Tiles orbit views 2026-12-22, relayed by the Karowa plan thread); only the terrace walls beside the viaduct are brick; OSM untagged, the bake guessed wall_brick"
+    ],
+    "barrier:wall:-442:-878": [
+      "wall_plaster",
+      "Karowa convent plot walls are white plaster (3D Tiles orbit views 2026-12-22, relayed by the Karowa plan thread); only the terrace walls beside the viaduct are brick; OSM untagged, the bake guessed wall_brick"
+    ],
+    "barrier:wall:-446:-920": [
+      "wall_plaster",
+      "Karowa convent plot walls are white plaster (3D Tiles orbit views 2026-12-22, relayed by the Karowa plan thread); only the terrace walls beside the viaduct are brick; OSM untagged, the bake guessed wall_brick"
+    ],
+    "barrier:wall:-420:-914": [
+      "wall_plaster",
+      "Karowa convent plot walls are white plaster (3D Tiles orbit views 2026-12-22, relayed by the Karowa plan thread); only the terrace walls beside the viaduct are brick; OSM untagged, the bake guessed wall_brick"
+    ],
+    "barrier:wall:-394:-914": [
+      "wall_plaster",
+      "Karowa convent plot walls are white plaster (3D Tiles orbit views 2026-12-22, relayed by the Karowa plan thread); only the terrace walls beside the viaduct are brick; OSM untagged, the bake guessed wall_brick"
+    ],
+    "barrier:wall:-410:-904": [
+      "wall_plaster",
+      "Karowa convent plot walls are white plaster (3D Tiles orbit views 2026-12-22, relayed by the Karowa plan thread); only the terrace walls beside the viaduct are brick; OSM untagged, the bake guessed wall_brick"
+    ],
+    "barrier:wall:-402:-898": [
+      "wall_plaster",
+      "Karowa convent plot walls are white plaster (3D Tiles orbit views 2026-12-22, relayed by the Karowa plan thread); only the terrace walls beside the viaduct are brick; OSM untagged, the bake guessed wall_brick"
+    ],
+    "barrier:wall:-416:-884": [
+      "wall_plaster",
+      "Karowa convent plot walls are white plaster (3D Tiles orbit views 2026-12-22, relayed by the Karowa plan thread); only the terrace walls beside the viaduct are brick; OSM untagged, the bake guessed wall_brick"
+    ],
+    "barrier:wall:-394:-910": [
+      "wall_plaster",
+      "Karowa convent plot walls are white plaster (3D Tiles orbit views 2026-12-22, relayed by the Karowa plan thread); only the terrace walls beside the viaduct are brick; OSM untagged, the bake guessed wall_brick"
     ]
   }
 }

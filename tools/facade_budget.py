@@ -25,6 +25,8 @@ COST = {
     "casement": (6, 0, ""),            # bare; +2 sill, +2 surround, +2..6 bars: use casement_dressed
     "casement_dressed": (12, 0, ""),   # frame, lip, pane, sill and a cross of bars
     "home_window": (4, 2, "sashes"),   # +2 sill
+    "proud_window": (34, 2, "sashes"),  # +8 with a hood
+    "proud_block": (6, 0, ""),         # +2 with a lid
     "reel_site": (0, 0, ""),           # the reel's light table, draws nothing
     "reel_tag": (0, 0, ""),
     "tenement_window": (20, 0, ""),    # HOOD; 16 LINTEL, 24 GABLE, 22 ARCH
@@ -41,6 +43,7 @@ COST = {
     "shade": (2, 0, ""),
     "shop_band": (2, 2, "bays"),
     "shopfront": (10, 0, ""),
+    "u_window": (22, 0, ""),
     "display_window": (8, 0, ""),    # shop glass split at the transom, with a door mullion
     "letters": (0, 2, "merged pixel rectangles"),
     "canopy": (14, 0, ""),

@@ -17,3 +17,13 @@ Spec: [specs/karowa18a.md](specs/karowa18a.md). Site key `karowa18a` (`landmarks
 - The "rear terraces" the old log missed do not exist: those LoD2 levels are the roof boxes.
 - `check_mesh_quality`: 2895 tris, budget 3500, 0 defects.
 - Differs from the photos: no balcony rails, plants or dishes; every window frame is white (a few are brown); the rear is known from the 3D view only.
+
+## 2026-12-23: natural corner windows (cloud)
+
+- Why: F on the moving Karowa draft: true to the real house, but the windows at the corners look odd.
+- What read wrong, in the reel's own camera: each corner was two separate framed panes with a strip of plaster between them, stuck flat on the wall; and a white bottom rail showed under every box as a dashed line.
+- Built from photos 1 to 4 and 6: glass set back in the wall, both halves of a corner meeting in one white post over one dark sill, the side light wider (1.2 m), blinds in half of them, one flat with brown frames.
+- Roof (second look at the reel): mid grey instead of near black, two dishes, two aerials, seven vents, placed on the orthophoto.
+- `check_mesh_quality`: 3809 tris, budget 3900 (was 3500), 0 defects.
+- Flower boxes on nine balconies (photos 1, 4 and 5).
+- Still differs from the photos: no balcony rails.

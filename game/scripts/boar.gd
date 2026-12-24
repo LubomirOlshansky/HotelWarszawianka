@@ -126,20 +126,6 @@ static func _part(parent: Node3D, at: Vector3, draw: Callable, name := "") -> No
 	return j
 
 
-## A row of bristle tufts along a line (the mane, the fuzz round the ears): small blocks of
-## alternating height, tipped lighter, leaning back like brushed hair.
-static func _bristles(st: SurfaceTool, from: Vector3, to: Vector3, n: int, w: float, h: float, col: Color, tip: Color, lean := -0.45) -> void:
-	for i in n:
-		var f := float(i) / float(maxi(n - 1, 1))
-		var c := from.lerp(to, f)
-		var hh := h * (0.7 + 0.3 * float((i * 7) % 3) / 2.0)
-		var b := Basis(Vector3.RIGHT, lean)
-		_box(st, c + b * Vector3(0, hh * 0.5, 0), Vector3(w, hh, w * 0.8), col, b)
-		_box(st, c + b * Vector3(0, hh + 0.012, 0), Vector3(w * 0.7, 0.03, w * 0.6), tip, b)
-
-
-
-
 # --- the rig ---------------------------------------------------------------------------------------
 
 ## piglet: a warchlak, the striped baby (build it as is and scale the root ~0.45): light coat with

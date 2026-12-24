@@ -85,7 +85,9 @@ CTX_FILE = os.path.join(ROOT, "data", "raw", "osm", "object_context.json")
 # today's map): the five centre streets' barrier lines typed by id (four `types` entries), same path.
 # 9 (2026-12-20, Kino Muranów's surroundings): the two 2.4 m precast walls east of ul. Andersa opposite
 # the tram stop are the shrub bed's low kerb (two `types` entries, low_wall).
-VERSION = 9
+# 10 (2026-12-22, Karowa convent plot): nine inner-yard walls are white plaster, not the guessed brick
+# (nine `types` entries, wall_plaster; 3D Tiles). The terrace walls by the viaduct stay brick.
+VERSION = 10
 KEY = "object_types"
 KINDS = ("fence", "wall", "hedge")
 LON0, LAT0 = 21.0240, 52.2340

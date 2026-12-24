@@ -1,13 +1,12 @@
 {
  "slug": "swietokrzyska-east",
  "title": "Świętokrzyska: Metro Świętokrzyska to Emilii Plater",
- "updated": "2026-11-06",
+ "updated": "2026-12-23",
  "stage": "baseline",
- "score": 92,
+ "score": 95,
  "counts": {
   "L1": 3,
-  "L2": 8,
-  "L3": 1,
+  "L2": 5,
   "O1": 1
  },
  "blocks": [
@@ -16,20 +15,19 @@
    "title": "Marszałkowska to Wallenberga",
    "counts": {
     "L1": 1,
-    "L2": 4,
-    "L3": 1,
+    "L2": 2,
     "O1": 1
    },
-   "score": 90
+   "score": 94
   },
   {
    "id": "B",
    "title": "Wallenberga to Emilii Plater",
    "counts": {
     "L1": 1,
-    "L2": 2
+    "L2": 1
    },
-   "score": 95
+   "score": 96
   }
  ],
  "history": [
@@ -102,6 +100,19 @@
     "A": 90,
     "B": 95
    }
+  },
+  {
+   "date": "2026-12-23",
+   "score": 95,
+   "counts": {
+    "L1": 3,
+    "L2": 5,
+    "O1": 1
+   },
+   "blocks": {
+    "A": 94,
+    "B": 96
+   }
   }
  ],
  "baseline": {
@@ -122,7 +133,7 @@
  "changed": [],
  "verdicts": {
   "CHECK": 2,
-  "KEEP": 3
+  "KEEP": 2
  },
  "findings": [
   {
@@ -186,42 +197,12 @@
    "status": "open"
   },
   {
-   "check": "L2",
-   "x": -1195.5,
-   "z": -88.8,
-   "s": 138.0,
-   "t": 1.9,
-   "note": "lane line ends mid-block",
-   "block": "A",
-   "status": "open"
-  },
-  {
-   "check": "L2",
-   "x": -1197.1,
-   "z": -91.9,
-   "s": 138.5,
-   "t": 5.4,
-   "note": "lane line ends mid-block",
-   "block": "A",
-   "status": "open"
-  },
-  {
-   "check": "L3",
-   "x": -1147.5,
-   "z": -112.4,
-   "s": 84.8,
-   "t": 8.7,
-   "note": "edge line crosses a kerb",
-   "block": "A",
-   "status": "open"
-  },
-  {
    "check": "O1",
-   "x": -1148.5,
-   "z": -95.4,
-   "s": 91.4,
+   "x": -1147.3,
+   "z": -95.8,
+   "s": 90.1,
    "t": -7.1,
-   "note": "shelter/shelter 0.9 m from a lane's edge",
+   "note": "shelter/shelter 0.8 m from a lane's edge",
    "block": "A",
    "status": "open"
   },
@@ -232,16 +213,6 @@
    "s": 441.9,
    "t": -0.0,
    "note": "3 -> 2 lanes, 9.0 -> 6.0 m wide where two ways meet",
-   "block": "B",
-   "status": "open"
-  },
-  {
-   "check": "L2",
-   "x": -1373.4,
-   "z": -28.8,
-   "s": 325.7,
-   "t": 3.0,
-   "note": "lane line ends mid-block",
    "block": "B",
    "status": "open"
   },
@@ -298,26 +269,6 @@
    "status": "open"
   },
   {
-   "id": "platform:rail:-1084:-202",
-   "cls": "platform",
-   "kind": "rail",
-   "gap": 0.0,
-   "len": 153.3,
-   "angle": 90,
-   "s": -2,
-   "t": 39,
-   "x": -1075.3,
-   "z": -169.6,
-   "street": "Marszałkowska",
-   "jn": 0,
-   "rule": "-",
-   "verdict": "KEEP",
-   "why": "platform: not a barrier; C5/C10 checks cover it",
-   "model": "",
-   "style": "",
-   "status": "open"
-  },
-  {
    "id": "shelter:shelter:-1128:-120",
    "cls": "shelter",
    "kind": "shelter",
@@ -341,13 +292,13 @@
    "id": "shelter:shelter:-1150:-94",
    "cls": "shelter",
    "kind": "shelter",
-   "gap": 0.86,
+   "gap": 0.85,
    "len": 10.0,
    "angle": 90,
-   "s": 91,
+   "s": 90,
    "t": -7,
-   "x": -1148.5,
-   "z": -95.4,
+   "x": -1147.3,
+   "z": -95.8,
    "street": "Świętokrzyska",
    "jn": 0,
    "rule": "B13",

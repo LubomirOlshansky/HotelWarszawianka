@@ -14,8 +14,10 @@ shader_type spatial;
 global uniform float rain;
 uniform float clouds = 0.18;
 
-// Copies of boar_models.gd's HIP and REACH (check_dziki.gd holds them equal).
-const float HIP[2] = float[](0.4, 0.2);
+// Copies of boar_models.gd's HIP (grown, piglet) and REACH (check_dziki.gd holds them equal). Two numbers, not a
+// const table: old Adreno drivers draw nothing with a table indexed in a shader.
+const float HIP_GROWN = 0.4;
+const float HIP_PIGLET = 0.2;
 const float REACH = 1.0;
 // The neck and the tail's root (y, z), in the grown boar's measures.
 const vec2 NECK = vec2(0.72, -0.3);
@@ -47,7 +49,7 @@ void vertex() {
 	c *= 0.92 + 0.16 * fract(INSTANCE_CUSTOM.a);
 	tint = srgb_to_linear(c);
 
-	float hip = HIP[0];
+	float hip = HIP_GROWN;
 	float beat = INSTANCE_CUSTOM.r * TAU;
 	float gait = INSTANCE_CUSTOM.g;
 	float going = clamp(gait * 3.0, 0.0, 1.0);
@@ -109,7 +111,7 @@ void vertex() {
 		n = normalize(vec3(n.x, n.y + n.z * reach / hip * step(0.11, v.y), n.z));
 		v.y += lift * going * mix(0.09, 0.15, trot) * low + bob * (1.0 - low);
 	}
-	VERTEX = v * (HIP[piglet ? 1 : 0] / hip);
+	VERTEX = v * ((piglet ? HIP_PIGLET : HIP_GROWN) / hip);
 	NORMAL = n;
 	// What this one doesn't have folds away.
 	if ((part == 2 && piglet) || (part == 3 && (piglet || !extra))) {

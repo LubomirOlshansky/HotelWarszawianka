@@ -8,7 +8,7 @@ breaks things most often.
 ```
 data/raw/ (OSM extract, GUGiK LoD2 sheets, terrain, orthophoto; gitignored)
    │ tools/bake_all.sh → bake_osm.py, bake_gugik.py, bake_terrain.py, bake_structures.py,
-   │                     bake_ao.py, bake_lights.py, bake_water.py, fixes (road_fixes, lane_tapers, object_fixes ..., parked_thin, barrier_gates, bake_furniture)
+   │                     bake_ao.py, bake_lights.py, bake_water.py, fixes (road_fixes, lane_tapers, road_layers, object_fixes ..., parked_thin, barrier_gates, bake_furniture)
    ▼
 game/map/centrum.json, ao.bin, lights.bin, water.bin   (committed: the ODbL database)
 game/map/lod2.*, terrain.json                          (derived; the "map pack" release asset)
@@ -48,6 +48,8 @@ sectors/weights.json                   (each sector's nodes, pieces, bytes)
   forecourt from `tools/karowa_road.py` (after `road_profiles.py`); it also prints the ground
   shader's setts (`--setts`), and verify step `karowaroad` holds the map, the model's kerbs and the
   shader to one plan.
+- Karowa's park, loop trees and upper street (2026-12-22) come from `tools/karowa_park.py` (after
+  `karowa_road.py`; its parked cars are in `road_objects.json`); verify step `karowapark`.
 - Which lane a car lands in across a junction, and which exits each lane may take, are the bake's
   (RT-2, `tools/lane_links.py`, after `road_profiles.py`): the graph edges carry `lk` (the landing
   lanes, only where they differ from `lane_graph.gd` `next_lane`'s old rule) and `tl` (each lane's
@@ -138,9 +140,14 @@ preloads is loaded before the title can show (`check_boot` holds the list).
 | Map data | invariants and counts | `python3 -I tools/check_map_data.py`, `check_roads.py`, `check_streets.py`, `road_truth.py` (lanes, turns, roundabouts) ...; `pocket_finder.py` lists the dead-end traps off the road |
 | Warszawa Centralna ground | asphalt, granite, parking paint and lamps | `python3 -I tools/centralna_ground.py [MAP_DIR] [--check]` runs as the final `bake_osm.py` pass and can also run on the finished map |
 | Plac Bankowy ground | the car park's bay paint, hatched borders, edge lines and 11 turn arrows | `python3 -I tools/bankowy_ground.py [MAP_DIR] [--check]` runs in `bake_osm.py` before lane_links (which reads the arrows as turn codes) and in `check_post_passes` |
+| Streets under open buildings | the road, kerbs, paint, pavements and both lane directions where OSM has `tunnel=building_passage` and the building is modelled open (`PASSAGES`) | `python3 -I tools/open_passages.py [MAP_DIR] [--check\|--list]` runs in `bake_osm.py` before `lane_links`; `--list` names the streets still cut |
 | Car park beside Młotek | the two double rows, setts, dashed mouths, blue bays and the slabs to the Aleje; its cars, lamps and bollards by address (A01, L1) | `python3 -I tools/mlotek_carpark.py [MAP] [--check]` runs in `bake_osm.py` after powisle_ground and in `check_post_passes`; `--write-objects` writes `road_objects.json` `point_fixes.mlotek_carpark`, `--addresses` prints every car's and lamp's name and light points |
+| Plac Powstańców Warszawy ground | golden gravel, granite walk, paving stripes, tones of 22 walks, 54 trees in rows | `python3 -I tools/powstancow_square.py [MAP] [--check]` runs in `bake_osm.py` after the deska pass and on the finished map (`check_post_passes`); the beds, instruments and people are the place script `plac_powstancow.gd`, the pergola a landmark site |
 | The helicopter reel's ground | the bank at Skwer Cubryny (granite splash floor, slabs, brick garden paving, the red promenade strip, two footways on the river steps) and the garden lane off Leszczyńska | `python3 -I tools/heli_reel_ground.py [MAP] [--check]` runs in `bake_osm.py` after powisle_ground and in `check_post_passes`; `check_map_data` runs its `check`; the parked cars are `road_objects.json` `point_fixes` `leszczynska` and `skwer_church_road` |
 | Quay water | the river up to the Bella Wiślana quay wall and the Patton steps | `python3 -I tools/quay_water.py [MAP] [--check]` runs in `bake_osm.py` after powisle_ground and on the finished map (`check_post_passes`); SUNKEN `quay_water_*` hold the ground under it |
+| Plac Konstytucji ground | the square round its car park: 92 young and yard trees, the pale slabs, the tram bed in concrete and grass | `python3 -I tools/mdm_square_ground.py [MAP] [--check]` runs in `bake_osm.py` after mdm_ground and in `check_post_passes`; idempotent, stamped, keeps its trees' places in the list |
+| Boulevard by the Syrenka | the river's real edge south of the water station, the plaza's bands, garden paving, lawns, the green bank and its stones | `python3 -I tools/bulwar_syrenka_ground.py [MAP] [--check]` runs in `bake_osm.py` after quay_water and on the finished map (`check_post_passes`); SUNKEN `bs_*` hold the ground under it |
+| Aleje Ujazdowskie before Pod Gigantami | the grey cycle path, the dry grass strips, the gate's drive of setts, two bicycle symbols | `python3 -I tools/ujazdowskie_ground.py [MAP] [--check]` runs in `bake_osm.py` and on the finished map (`check_post_passes`), before powisle_ground there; its symbols go in before that pass's own |
 | Rules | pure scripts, no map | `game/tools/check_*.gd` (about 200), each prints `<name>: OK` |
 | Headless runs | the game for N seconds with flags; `boot-run` starts it as a player's launch does (the title first, the game loaded behind it) | `tools/verify.sh` steps `plain`, `prebuilt`, `boot-run`, `police-runs` ... |
 | All of it | one PASS / WARN / FAIL table | `tools/verify.sh [--quick]`; the steps and their sets are one list, `tools/ci_steps.txt`; CI picks its jobs from the changed paths (`tools/ci_tier.py`) and sums them up in one `gate` check; main runs every group but `local`, and the nightly (`.github/workflows/nightly.yml`, 01:30 UTC) runs `local` in shards with one summary (`tools/nightly_summary.py`, artifact `nightly-summary`). A row red on main is named with its fix thread in `tools/ci_tier.py` `NIGHTLY_KNOWN_RED` and still fails the night; nobody removes a name from that list without a green run of that step (the summary then says "known red, now passing: remove the line") |

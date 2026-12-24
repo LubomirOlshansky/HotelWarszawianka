@@ -63,6 +63,7 @@ func _initialize() -> void:
 	await process_frame  # the splash needs its _ready
 	_film_splash()
 	await _season()
+	_xmas()
 	if problems.is_empty():
 		print("check_showers: OK (%s)" % digest)
 		quit(0)
@@ -344,6 +345,28 @@ func _film_splash() -> void:
 			problems.append("film splash: %s throws water" % still[2])
 
 
+## The Christmas set's one rule (weather.gd `xmas_on`): always in Zima; in Lato on the city's own days
+## (1 December to 14 February), never with --season=summer; and a switch of the season tells the map.
+func _xmas() -> void:
+	for row: Array in [[0, false, 20261224, true], [0, false, 20270214, true], [0, false, 20270215, false],
+			[0, false, 20261130, false], [0, false, 20270701, false], [0, true, 20261224, false],
+			[1, false, 20270701, true], [1, true, 20270701, true]]:
+		if Weather.xmas_on(row[0], row[1], row[2]) != row[3]:
+			problems.append("Christmas in season %d (summer pinned: %s) on %d: should be %s" % row)
+	var f := FakeFlags.new()
+	f.season = "summer"
+	var w := _make(f, FakeSettings.new())
+	var said := []
+	w.xmas_changed.connect(func(on: bool) -> void: said.append(on))
+	if w.xmas:
+		problems.append("--season=summer keeps the Christmas set")
+	w.set_season(Weather.SEASON_WINTER)
+	w.set_season(Weather.SEASON_SUMMER)
+	if said != [true, false]:
+		problems.append("the season's switch told the map %s, not Christmas on and off" % [said])
+	w.free()
+
+
 func _season() -> void:
 	var post := ShaderMaterial.new()
 	post.shader = load("res://shaders/post.gdshader")
@@ -486,6 +509,11 @@ func _every_surface_has_a_winter() -> void:
 		ids[int(hit.get_string(1))] = true
 	if block.contains("id <= 0"):
 		ids[0] = true
+	# A layer the shader turns into another before the winter block (wheel tracks and gutters into road)
+	# wears that one's snow.
+	for hit in RegEx.create_from_string("if \\(id == (\\d+)\\) \\{[^}]*\\bid = (\\d+);").search_all(code.substr(0, from)):
+		if ids.has(int(hit.get_string(2))):
+			ids[int(hit.get_string(1))] = true
 	var layers := 0
 	var consts: Dictionary = load("res://scripts/map_builder.gd").get_script_constant_map()
 	for layer: String in consts:
