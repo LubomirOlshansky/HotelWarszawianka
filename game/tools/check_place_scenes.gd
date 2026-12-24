@@ -29,6 +29,13 @@ const HALF_CAR := Vector2(0.85, 2.0)
 var problems: Array[String] = []
 
 
+class WetOrDry extends Node:
+	var wet := false
+
+	func raining() -> bool:
+		return wet
+
+
 class FlatMap extends Node3D:
 	func ground_height(_x: float, _z: float) -> float:
 		return 0.0
@@ -262,7 +269,10 @@ func _owner(e: Dictionary) -> void:
 	own.peers = [func() -> Dictionary: return peer.status(false, bool(state["peer"]), {})] as Array[Callable]
 	own.hushed = func() -> bool: return state["hush"]
 	own.sees = func(_a: Vector3, _b: Vector3) -> bool: return state["sees"]
-	own.hour = func() -> float: return float(e["hours"][0]) + 1.0
+	state["hour"] = float(e["hours"][0]) + 1.0
+	own.hour = func() -> float: return state["hour"]
+	var sky := WetOrDry.new()
+	own.weather = sky
 	own.vehicle = func() -> Array: return [m + Vector3(fwd.x, 0, fwd.y) * float(state["d"]), 36.0, false]
 	# The camera goes with the car as in the game: 30 degrees down, along its way.
 	var drive := func(from: float, to: float) -> void:
@@ -280,6 +290,14 @@ func _owner(e: Dictionary) -> void:
 	drive.call(-150.0, -140.0)
 	_expect(show.stage == PlaceScenes.Stage.ASLEEP, "%s wakes in the driver's sight" % id)
 	view.shown = false
+	var day: float = state["hour"]
+	for shut: Array in [[23.0, false, "at night"], [day, true, "in the rain"]]:
+		state["hour"] = shut[0]
+		sky.wet = shut[1]
+		drive.call(-140.0, -120.0)
+		_expect(show.stage == PlaceScenes.Stage.ASLEEP, "%s wakes %s" % [id, shut[2]])
+	state["hour"] = day
+	sky.wet = false
 	drive.call(-140.0, -120.0)
 	_expect(show.stage == PlaceScenes.Stage.LOOP and walkers.kept.has(StringName(id)), "%s does not wake out of sight" % id)
 	view.shown = true
@@ -305,6 +323,7 @@ func _owner(e: Dictionary) -> void:
 	_expect(show.stage == PlaceScenes.Stage.ASLEEP and walkers.kept.is_empty() and not show.cast.visible, "%s does not sleep behind the driver" % id)
 	own.map.free()
 	own.free()
+	sky.free()
 	walkers.free()
 	view.free()
 
