@@ -318,7 +318,7 @@ const BUDGET := {
 	"plaza_przystan": 1850,
 	"rynek": 3100,
 	"syrenka": 480,
-	"syrenka_powisle": 1400,  # 2026-11-20: rebuilt at its real spot with the basin, the wall, the spouts and the slopes
+	"syrenka_powisle": 2300,  # 2026-12-23: the kneeling figure, a rough stone wall with three arches, two sett slopes (spec syrenka_powisle.md)
 	"dworzec_wodny": 310,
 	"dtc": 14271,  # 2026-12-02: Domy Towarowe rebuilt whole (links, plant, crowns, banners); measured
 	"europejski": 9900,  # 2026-12-11 courtyard refit from 3D Tiles (glazed skylight ridges + steel grid, facade-kit courtyard windows, glazed roof storey, east pavilion, roof HVAC; L3 exception in spec)

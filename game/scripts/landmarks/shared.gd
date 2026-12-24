@@ -1901,16 +1901,16 @@ static func powisle_jazz_plan() -> Dictionary:
 
 # --- The Powiśle boulevards: the riverside Syrenka, Dworzec Wodny, Kaskada (2026-11-01) -----------
 
-## The Powiśle Syrenka (spec docs/landmarks/specs/syrenka_powisle.md; rebuilt 2026-11-20 from F's
-## photos, the GUGiK orthophoto and the monument's record): she stands at the edge of the upper
+## The Powiśle Syrenka (spec docs/landmarks/specs/syrenka_powisle.md; rebuilt 2026-12-23 from
+## street photos, the GUGiK orthophoto and the monument's record): she stands at the edge of the upper
 ## boulevard by Centrum Nauki Kopernik, over Tunel Wisłostrady, where the ground drops to the
 ## lower boulevard by the river, 17 m north-west of the metro's stair. Ludwika Nitschowa's 2.75 m
-## bronze on a pedestal of three sandstone blocks in a sandstone fountain basin (6 m in all); the
-## basin's front is a sandstone wall down the slope with three bronze spouts in arched niches
-## that pour into a dark water strip at its foot, cobbled slopes either side. Measured on the
+## bronze kneels on a low pedestal in a sandstone fountain basin (5.1 m in all); the basin's
+## front is a rough sandstone wall down to the plaza with three arches of falling water and a
+## water strip at its foot, cobbled slopes either side. Measured on the
 ## orthophoto (52.24027 N, 21.03209 E) and OSM's basin (the mapped `water` ring and its stone
 ## wall, 10.2 x 4.8 m: the frame below is that ring's centre and axes, so the basin covers the map's
-## pond); she faces down the slope, to the river and the bridge. Until 2026-11-20 she stood 48 m
+## pond); she looks along the bank to Most Świętokrzyski (street photos, 2026-12-23). Until 2026-11-20 she stood 48 m
 ## east on the lower promenade, where the bake's guessed point (OSM maps no artwork there) had
 ## put her egg.
 const POWISLE_SYRENKA := Vector2(550.8, -692.0)

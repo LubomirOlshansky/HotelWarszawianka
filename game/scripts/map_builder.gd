@@ -3569,6 +3569,17 @@ const SUNKEN := [
 	{"key": "km_fore_s_pav", "site": "kino_muranow", "style": "floor", "sub": 10, "ha": 9.40, "hb": 10.35,
 		"a": Vector2(-1631.28, -1146.09), "b": Vector2(-1624.21, -1133.21),
 		"ring": [Vector2(-1631.98, -1145.71), Vector2(-1624.91, -1132.83), Vector2(-1623.51, -1133.60), Vector2(-1630.58, -1146.47)]},
+	# The Syrenka's wall and slopes (2026-12-23, aerial and street photos): the square's edge falls 2.9 m to the plaza
+	# within 5 m at a wall and two sett slopes, where the 10 m grid had one long ramp. Site `syrenka_powisle`.
+	{"key": "sy_foot", "site": "syrenka_powisle", "style": "floor", "sub": 10, "hb": -16.62,
+		"a": Vector2(554.57, -695.28), "b": Vector2(554.57, -695.28),
+		"ring": [Vector2(547.07, -695.38), Vector2(549.37, -697.38), Vector2(540.19, -707.95), Vector2(545.13, -712.25), Vector2(560.87, -694.13), Vector2(553.63, -687.83)]},
+	{"key": "sy_north", "site": "syrenka_powisle", "style": "floor", "sub": 10, "ha": -13.85, "hb": -16.62,
+		"a": Vector2(541.95, -700.21), "b": Vector2(544.78, -702.67),
+		"ring": [Vector2(537.35, -705.49), Vector2(540.19, -707.95), Vector2(549.37, -697.38), Vector2(546.54, -694.92)]},
+	{"key": "sy_corner", "site": "syrenka_powisle", "style": "floor", "sub": 10, "ha": -14.3, "hb": -16.62,
+		"a": Vector2(558.11, -685.11), "b": Vector2(558.43, -691.61),
+		"ring": [Vector2(553.32, -687.57), Vector2(560.12, -693.47), Vector2(563.40, -689.70), Vector2(559.58, -686.78), Vector2(555.16, -685.46)]},
 	# The boulevard from Most Świętokrzyski to the railway bridge (F, 2026-12-23: "these boulevards are not yet
 	# redone"; docs/areas/bulwar_syrenka.md, GUGiK's current orthophoto and 1 m terrain): the 10 m grid drew the
 	# bank as one slope from the plaza (-17.1) into the river. West, by the Syrenka: a 3 m wall down to a walkway

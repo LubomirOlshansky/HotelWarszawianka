@@ -1964,6 +1964,11 @@ vec3 landmark(int mode, float param, int profile, vec3 col, vec2 uv, float top, 
 			spread = mix(spread, 1.0, 0.60 * t);
 			float vertical = 0.23 + 0.35 * exp(-2.8 * t);
 			glow = col * vec3(0.90, 1.00, 1.09) * vertical * spread * mix(1.0, 0.64, narrow) * step(0.001, top);
+		} else if (param > 0.2 && param < 0.3) {
+			// M_STATUE_LIT (fraction 0.25): a statue in a white floodlight, its facets still told apart.
+			// The floods stand on the square and the bridge side; from the river she is nearly a silhouette.
+			float facing = 0.3 + 0.85 * max(dot(wn, vec3(-0.9, 0.35, -0.28)), 0.0);
+			glow = mix(col, vec3(dot(col, LUMA)) * vec3(1.0, 0.93, 0.78), 0.55) * facing * 2.0;
 		} else {
 			glow = col * vec3(1.0, 0.8, 0.56) * step(0.25, param) * 0.55;
 		}

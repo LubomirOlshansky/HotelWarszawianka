@@ -390,6 +390,8 @@ brzeska_west_north
 brzeska_west_south
 brzozowski
 bulwar_plac
+bulwar_syrenka
+bulwar_syrenka_bary
 bulwary_bary
 bulwary_basen
 bulwary_pawilony

@@ -2,26 +2,27 @@ extends "res://scripts/place.gd"
 ## The Syrenka's plaza on the upper Vistula boulevard (F, 2026-11-20: his screenshot of the bare
 ## plaza, then Google Maps photos of the "Fontanna", 2019 and 2024): behind the riverside Mermaid
 ## (site `syrenka_powisle`, landmarks/river.gd), on her axis 22-74 m back towards the Copernicus
-## Science Centre, lies the water mirror: a flush field of dark wet granite (OSM's `fountain`
-## surface, drawn dark by map_builder's DRY_FOUNTAINS, not as a pool) where mist jets play from
-## nozzles in the slabs and slanted light strips glow in rows after dark. Between it and the
-## statue: rough red-granite boulders as seats, sandstone planters with clipped hedges and wooden
-## benches on the metro's side.
+## Science Centre, lies the water mirror: flush dark granite (OSM's `fountain` surface, drawn dark by
+## map_builder's DRY_FOUNTAINS, not as a pool) under a thin film of water that reads slate blue in
+## the street photos of 2025 and 2026, with jets from nozzles in the slabs and a loose scatter of
+## light strips that glow after dark (F, 2026-12-23: make the fountains better). Between it and the
+## statue: rough red-granite boulders as seats on the bridge's side, sandstone planters with clipped
+## hedges and wooden benches on the metro's side.
 ## Built at runtime on both city paths as a place: one mesh poured in the actors' material, no draw
 ## call of its own; the strips, nozzles and jets glow at night through LIT_SIGN (no lights).
 ## Nothing here is solid: drive-through, like the map's benches, and the mirror is dry ground.
 ##
-## Frame: the statue's (River.POWISLE_SYRENKA): `u` down the slope to the river (her facing), `v`
-## along the edge (her right, towards the metro). The plaza is the upper level, u < -4.
+## Frame: the statue's (River.POWISLE_SYRENKA): `u` down to the river (she looks along -v, to the bridge), `v`
+## along the edge towards the metro. The plaza is the upper level, u < -4.
 
 const Props := preload("res://scripts/props.gd")
 const Models := preload("res://scripts/models.gd")
 const River := preload("res://scripts/landmarks/river.gd")
 
-const STRIP := Color("#ffe8bf")
-const NOZZLE := Color("#fff2d8")
+const STRIP := Color("#d5e2e0")
 const JET := Color("#e9f1ef")
-const MIST := Color("#cfd8d8")
+const FOAM := Color("#cfe3ea")
+const FILM: Array[Color] = [Color("#2f5168"), Color("#33566d"), Color("#2c4d63"), Color("#4f7f9c")]
 const BOULDER := Color("#8e5a4b")
 const BOULDER_HI := Color("#a66f5d")
 const SAND := Color("#cdb48a")
@@ -36,12 +37,19 @@ const MIRROR_U0 := -73.2
 const MIRROR_U1 := -22.2
 const MIRROR_V0 := -4.4
 const MIRROR_V1 := 5.0
-## Rows of light strips and of nozzles take turns every ROW m; the strips lean STRIP_YAW off the
-## axis (the photos' slanted dashes); the mist plays over the middle rows.
-const ROW := 1.2
-const STRIP_YAW := 0.42
-const MIST_U0 := -66.0
-const MIST_U1 := -30.0
+## The film lies in from the slabs' edge by FILM_IN, in tiles about FILM_TILE m long that follow the ground; it
+## and the lights are laid FILM_UP and LIGHT_UP over the ground (map_builder drapes its surfaces 0.08 m over it and the
+## mirror's slabs over that, so flush boxes vanished under them).
+const FILM_IN := 0.45
+const FILM_TILE := 3.2
+const FILM_UP := 0.09
+const LIGHT_UP := 0.12
+## Rows of light strips every STRIP_ROW m, along the mirror; two lines of jets JET_ROW m
+## apart along the middle.
+const STRIP_ROW := 2.6
+const JET_ROW := 2.6
+const JETS_U0 := -66.0
+const JETS_U1 := -28.0
 ## [u, v, yaw, length]: the red-granite boulders between the mirror's end and the statue.
 const BOULDERS := [[-12.8, -7.6, 1.5, 2.3], [-9.2, -7.7, 1.35, 2.1], [-5.6, -7.5, 1.45, 2.0],
 		[-4.4, 7.6, 1.6, 2.0]]
@@ -87,28 +95,31 @@ func _box(u: float, v: float, yaw: float, size: Vector3, up: float, colour: Colo
 	count += 1
 
 
-## The water mirror's lights (laid 0.13 m up: map_builder drapes its surfaces 0.08 m over the
-## ground and the mirror's slabs over that, so flush boxes vanished under them): rows across it, every other one a row of four slanted light strips
-## (staggered), the rows between them five round nozzles; over the middle rows every other nozzle
-## throws a low lit plume of mist (a wide puff at its foot, a column over it), taller in turn.
+## The water mirror: the film in tiles of close slate blues, a few paler where the sky lies in it, three staggered light strips a row, and two
+## lines of jets of uneven height, each with a ring of foam at its foot.
 func _mirror() -> void:
-	var width := MIRROR_V1 - MIRROR_V0
-	var rows := int(floorf((MIRROR_U1 - MIRROR_U0 - 1.0) / ROW))
-	for r in rows:
-		var u := MIRROR_U0 + 0.6 + r * ROW
-		if r % 2 == 0:
-			var off := 0.25 if (r / 2) % 2 == 0 else 0.75
-			for k in 4:
-				var v := MIRROR_V0 + width * (k + off) / 4.0
-				_box(u, v, STRIP_YAW, Vector3(1.6, 0.04, 0.16), 0.13, STRIP, Models.LIT_SIGN)
-		else:
-			for k in 5:
-				var v := MIRROR_V0 + width * (k + 0.5) / 5.0
-				_box(u, v, 0.0, Vector3(0.14, 0.04, 0.14), 0.13, NOZZLE, Models.LIT_SIGN)
-				if u > MIST_U0 and u < MIST_U1 and (r / 2 + k) % 2 == 0:
-					var h := 0.5 + 0.3 * float((r + k * 2) % 3)
-					_box(u, v, 0.0, Vector3(0.5, 0.3, 0.5), 0.07, MIST, Models.LIT_SIGN)
-					_box(u, v, 0.6, Vector3(0.32, h, 0.32), 0.1, JET, Models.LIT_SIGN)
+	var u0 := MIRROR_U0 + FILM_IN
+	var v0 := MIRROR_V0 + FILM_IN
+	var length := MIRROR_U1 - FILM_IN - u0
+	var width := MIRROR_V1 - FILM_IN - v0
+	var nu := ceili(length / FILM_TILE)
+	var nv := ceili(width / FILM_TILE)
+	var tile := Vector3(length / nu, 0.04, width / nv)
+	for i in nu:
+		for j in nv:
+			_box(u0 + (i + 0.5) * tile.x, v0 + (j + 0.5) * tile.z, 0.0, tile, FILM_UP, FILM[3 if (i * 5 + j * 3) % 11 == 0 else (i * 2 + j) % 3])
+	for r in floori(length / STRIP_ROW):
+		for k in 3:
+			var v := v0 + width * (k + (0.3 if r % 2 == 0 else 0.7)) / 3.0
+			_box(u0 + (r + 0.5) * STRIP_ROW, v, 0.0, Vector3(1.4, 0.04, 0.12), LIGHT_UP, STRIP, Models.LIT_SIGN)
+	for r in floori((JETS_U1 - JETS_U0) / JET_ROW) + 1:
+		for side in 2:
+			var u := JETS_U0 + r * JET_ROW + side * JET_ROW * 0.5
+			var v := v0 + width * (0.3 + 0.4 * side)
+			var h := 0.7 + 0.35 * float((r * 2 + side) % 4)
+			_box(u, v, 0.4, Vector3(0.62, 0.05, 0.62), LIGHT_UP, FOAM)
+			_box(u, v, 0.0, Vector3(0.22, h * 0.6, 0.22), LIGHT_UP, FOAM, Models.LIT_SIGN)
+			_box(u, v, 0.6, Vector3(0.11, h, 0.11), LIGHT_UP, JET, Models.LIT_SIGN)
 
 
 ## A boulder seat: a long rough red-granite block with a flatter, lighter top.

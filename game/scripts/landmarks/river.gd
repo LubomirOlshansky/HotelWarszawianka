@@ -49,15 +49,30 @@ func _find_towers() -> void:
 const POWISLE_SAND := Color("#cdb48a")
 const POWISLE_SAND_HI := Color("#dcc8a2")
 const POWISLE_SAND_LO := Color("#b39a73")
-const POWISLE_JOINT := Color("#9a8462")
-const POWISLE_SETTS := Color("#5d5f63")
-const POWISLE_WATER := Color("#3f6f86")
-const POWISLE_SPILL := Color("#bfe6f2")
-## The basin (u from the back to the front wall's face, v half width) and the wall's foot.
-const POWISLE_BASIN_U0 := -2.45
-const POWISLE_BASIN_U1 := 2.45
-const POWISLE_HALF_V := 5.15
-const POWISLE_FRONT_U := 3.7
+const POWISLE_ROUGH: Array[Color] = [Color("#c2a26c"), Color("#a58a5e"), Color("#8d8069"), Color("#cdb48a")]
+const POWISLE_JOINT := Color("#5f5140")
+const POWISLE_SETTS: Array[Color] = [Color("#8a8782"), Color("#6a6b6d"), Color("#9a827c"), Color("#7b706b")]
+const POWISLE_GRANITE := Color("#7f8186")
+const POWISLE_WATER := Color("#3f6c86")
+const POWISLE_SPILL := Color("#a9c6cf")
+const POWISLE_IRON := Color("#24272a")
+const POWISLE_BRONZE := Color("#55806f")
+const POWISLE_BRONZE_LO := Color("#3b5f53")
+const POWISLE_BRONZE_HI := Color("#7fae9a")
+## The basin (u from the square to the wall over the plaza, v half width), the wall's base in front of it, and where
+## the figure stands (a touch north-west of the middle: the 3D view and a street photo from the river side; the aerial leans).
+const POWISLE_BASIN_U0 := -2.75
+const POWISLE_BASIN_U1 := 1.9
+const POWISLE_BASE_U := 2.45
+const POWISLE_HALF_V := 5.0
+const POWISLE_FIGURE_U := -0.5
+const POWISLE_FIGURE_V := -0.3
+## The sett slopes: the north one runs along the edge to POWISLE_SLOPE_V, the corner by the metro to POWISLE_CORNER_V
+## and down to POWISLE_SLOPE_U (map_builder.gd SUNKEN `sy_*` holds the same lines).
+const POWISLE_SLOPE_TOP := -1.3
+const POWISLE_SLOPE_V := 19.0
+const POWISLE_CORNER_V := 10.0
+const POWISLE_SLOPE_U := 8.0
 const WODNY_REACH := 60.0
 const WODNY_AT := Vector2(632.0, -680.0)
 const BOAT_TIMBER := Color("#8e6b47")
@@ -69,8 +84,8 @@ func _find_bulwary() -> void:
 	_o = POWISLE_SYRENKA
 	_a = POWISLE_SYRENKA_FWD
 	_b = Vector2(-_a.y, _a.x)
-	_add_site("syrenka_powisle", [_rect((POWISLE_BASIN_U0 + POWISLE_FRONT_U + 2.6) * 0.5, 0.0,
-			(POWISLE_FRONT_U + 2.6 - POWISLE_BASIN_U0) * 0.5, POWISLE_HALF_V + 3.6)])
+	_add_site("syrenka_powisle", [_rect((POWISLE_BASIN_U0 + POWISLE_BASE_U + 2.6) * 0.5, 0.0,
+			(POWISLE_BASE_U + 2.6 - POWISLE_BASIN_U0) * 0.5, POWISLE_HALF_V + 3.6)])
 	var wodny := _landmark_near("Dworzec Wodny", WODNY_AT, WODNY_REACH)
 	if wodny.size() >= 3:
 		_add_site("dworzec_wodny", [wodny])
@@ -78,9 +93,10 @@ func _find_bulwary() -> void:
 	# in the same outline as the concert barge `barka_kaskada` (spec barki.md), which is the one kept.
 
 
-## The monument: the basin on the upper level (sandstone rim, water lit cool at night), the three
-## pedestal blocks and the bronze, the front wall down to the lower ground with its spouts and
-## the water strip, and the cobbled slopes either side draped on the ground.
+## The monument (spec syrenka_powisle.md, re-measured 2026-12-23 on street photos of 2019-2026 and the aerial): on
+## the upper level only a low stepped sandstone basin, the pedestal and the bronze show; towards the river the same
+## body is a tall wall of rough sandstone on a base with three wide arches, water at its foot. Setts slope down
+## either side of it from a clipped hedge to the plaza (SUNKEN `sy_*` make that drop; the 10 m grid had a ramp).
 func _build_syrenka_powisle(_site: Dictionary) -> void:
 	_o = POWISLE_SYRENKA
 	_a = POWISLE_SYRENKA_FWD
@@ -90,82 +106,307 @@ func _build_syrenka_powisle(_site: Dictionary) -> void:
 	var at := func(u: float, v: float) -> float:
 		var p := _w(u, v)
 		return map.terrain_height(p.x, p.y)
-	# The upper boulevard's height behind the basin, the lower one at the wall's foot.
-	var g: float = maxf(at.call(POWISLE_BASIN_U0 - 0.6, 0.0), at.call(0.0, 0.0))
-	var foot: float = minf(at.call(POWISLE_FRONT_U + 0.4, 0.0), g - 0.9)
+	# The upper level behind the basin, the plaza at the wall's foot.
+	var g: float = at.call(POWISLE_BASIN_U0 - 0.6, 0.0)
+	var foot: float = minf(at.call(POWISLE_BASE_U + 0.6, 0.0), g - 0.9)
 	_g = g
-	var hv := POWISLE_HALF_V
-	var water := g + 0.18
-	var rim := g + 0.5
 	_mode = M_STONE
-	# The basin: a sandstone body under the water (it hides the ground's slope), the rim round it.
-	var bu0 := POWISLE_BASIN_U0
-	var bu1 := POWISLE_BASIN_U1
-	var bc := (bu0 + bu1) * 0.5
-	var bh := (bu1 - bu0) * 0.5
-	_lbox(bc, 0.0, bh, hv, foot - 0.3, water, POWISLE_SAND_LO, M_STONE, POWISLE_WATER)
-	_lbox(bu0 + 0.2, 0.0, 0.2, hv, water - 0.05, rim, POWISLE_SAND, M_STONE, POWISLE_SAND_HI)
+	var hv := POWISLE_HALF_V
+	var u0 := POWISLE_BASIN_U0
+	var u1 := POWISLE_BASIN_U1
+	var mid := (u0 + u1) * 0.5
+	var half := (u1 - u0) * 0.5
+	var rim := g + 0.5
+	# The body under it all, then the floor of the basin, the rim round it and the raised floor she stands on.
+	_lbox(mid, 0.0, half, hv, foot - 0.3, g + 0.12, POWISLE_SAND_LO, M_STONE, POWISLE_WATER)
+	_powisle_block(u0 + 0.22, 0.0, 0.22, hv, g + 0.1, rim, POWISLE_SAND, POWISLE_SAND_HI)
 	for s: float in [-1.0, 1.0]:
-		_lbox(bc, s * (hv - 0.2), bh - 0.4, 0.2, water - 0.05, rim, POWISLE_SAND, M_STONE, POWISLE_SAND_HI)
-	# The front: a lower sandstone ledge (the basin spills over it), then the wall down to the foot.
-	var fu := POWISLE_FRONT_U
-	var ledge := g - 0.35
-	_lbox((bu1 + fu) * 0.5, 0.0, (fu - bu1) * 0.5, hv, foot - 0.3, ledge, POWISLE_SAND, M_STONE, POWISLE_SAND_HI)
-	_lbox(bu1 + 0.15, 0.0, 0.15, hv, ledge, rim - 0.12, POWISLE_SAND, M_STONE, POWISLE_SAND_HI)
-	# The ashlar courses on the wall's face, a hair proud of it.
-	var face := Vector2(_a.x, _a.y)
-	var y := foot + 0.45
-	var course := 0
-	while y < ledge - 0.1:
-		var off := 0.0 if course % 2 == 0 else 0.6
-		_wall(_w(fu + 0.012, -hv), _w(fu + 0.012, hv), y - 0.025, y + 0.025, face, POWISLE_JOINT)
-		for k in range(0, 10):
-			var vv := -hv + 0.6 + off + k * 1.2
-			if vv < hv - 0.1:
-				_wall(_w(fu + 0.012, vv - 0.02), _w(fu + 0.012, vv + 0.02), y + 0.025, minf(y + 0.45, ledge), face, POWISLE_JOINT)
-		y += 0.47
-		course += 1
-	# Three arched niches with a bronze spout each, the water pouring into the strip below (lit at
-	# night, as the spouts are). A thin sill caps the wall.
-	_lbox(fu + 0.06, 0.0, 0.08, hv + 0.06, ledge - 0.1, ledge + 0.02, POWISLE_SAND_HI)
-	for k in 3:
-		var vv := -2.6 + k * 2.6
-		var n0 := foot + 0.1
-		var n1 := minf(foot + 1.0, ledge - 0.2)
-		_wall(_w(fu + 0.02, vv - 0.32), _w(fu + 0.02, vv + 0.32), n0, n1, face, POWISLE_SAND_LO.darkened(0.45))
-		_wall(_w(fu + 0.02, vv - 0.22), _w(fu + 0.02, vv + 0.22), n1, n1 + 0.14, face, POWISLE_SAND_LO.darkened(0.45))
-		var lip := n1 - 0.12
-		_beam(Vector3(_w(fu, vv).x, lip, _w(fu, vv).y), Vector3(_w(fu + 0.3, vv).x, lip - 0.03, _w(fu + 0.3, vv).y), 0.1, RYNEK_BRONZE_SHADE)
-		var spill := _w(fu + 0.42, vv)
-		_beam(Vector3(spill.x, lip - 0.05, spill.y), Vector3(_w(fu + 0.55, vv).x, foot + 0.06, _w(fu + 0.55, vv).y), 0.12, POWISLE_SPILL, false, M_LAMP)
-	# The water strip at the foot: dark wet granite with a cool sheen, draped on the ground.
+		_powisle_block(mid, s * (hv - 0.22), half - 0.44, 0.22, g + 0.1, rim, POWISLE_SAND, POWISLE_SAND_HI)
+	# The river side's parapet of dressed blocks, a taller block at each end of her platform.
+	_powisle_block(u1 - 0.22, 0.0, 0.22, hv, g + 0.1, rim + 0.06, POWISLE_SAND, POWISLE_SAND_HI)
+	for v: float in [-3.0, 2.4]:
+		_powisle_block(u1 - 0.24, v, 0.32, 0.34, g + 0.1, rim + 0.3, POWISLE_SAND_HI, POWISLE_SAND_HI.lightened(0.05))
+	var pu := POWISLE_FIGURE_U
+	var pv := POWISLE_FIGURE_V
+	_powisle_block(pu, pv, 1.75, 2.45, g + 0.1, g + 0.78, POWISLE_SAND, POWISLE_SAND_HI)
+	# The pedestal: a tapering block and the slab over it.
+	_frustum(_rect(pu, pv, 0.78, 1.3), g + 0.78, _rect(pu, pv, 0.7, 1.2), g + 1.42, POWISLE_SAND_HI)
+	_powisle_block(pu, pv, 0.86, 1.42, g + 1.42, g + 1.76, POWISLE_SAND, POWISLE_SAND_HI.lightened(0.05))
+	_powisle_wall(foot, g + 0.12)
+	# Low jets in the basin either side of her, lit at night as the falls are.
+	for k in 6:
+		var jp := _w(pu + (0.9 if k % 3 == 1 else -0.5), 2.7 + 0.7 * k if k < 3 else -3.2 - 0.6 * (k - 3))
+		_beam(Vector3(jp.x, g + 0.1, jp.y), Vector3(jp.x, g + 0.32 + 0.07 * float(k % 3), jp.y), 0.11, POWISLE_SPILL, false, M_STONE_LIT)
+		_beam(Vector3(jp.x, g + 0.3, jp.y), Vector3(jp.x, g + 0.52 + 0.14 * float(k % 3), jp.y), 0.05, POWISLE_SPILL, false, M_STONE_LIT)
+	_powisle_slopes(at)
+	_syrenka_powisle_figure(_w(pu, pv), g + 1.76)
+	_collide(_rect((u0 + POWISLE_BASE_U) * 0.5, 0.0, (POWISLE_BASE_U - u0) * 0.5, hv))
+
+
+## A block of dressed stone whose top catches the floodlight at night.
+func _powisle_block(u: float, v: float, hu: float, hv: float, y0: float, y1: float, col: Color, cap: Color) -> void:
+	_prism(_rect(u, v, hu, hv), y0, y1, col, cap, M_STONE, M_STONE_LIT)
+
+
+## The wall down to the plaza: rough sandstone in uneven stones, a ledge, the base with its three wide arches, a
+## film of water falling from each into the strip at the foot.
+func _powisle_wall(foot: float, top: float) -> void:
+	var hv := POWISLE_HALF_V
+	var u1 := POWISLE_BASIN_U1
+	var ub := POWISLE_BASE_U
+	var face := _a
+	var ledge := foot + 1.15
+	_lbox((u1 + ub) * 0.5, 0.0, (ub - u1) * 0.5, hv, foot - 0.3, ledge - 0.14, POWISLE_SAND, M_STONE, POWISLE_SAND_HI)
+	_lbox((u1 + ub) * 0.5 + 0.05, 0.0, (ub - u1) * 0.5 + 0.05, hv + 0.06, ledge - 0.14, ledge, POWISLE_SAND_HI)
+	# The rough stones: courses of uneven height, joints staggered, four tones (a fixed series, not random), standing
+	# out of dark mortar.
+	var mortar := _w(u1 + 0.02, 0.0)
+	_wall(mortar - _b * hv, mortar + _b * hv, ledge, top, face, POWISLE_JOINT)
+	var y := ledge
+	var c := 0
+	while y < top - 0.08:
+		var h := minf([0.34, 0.48, 0.4, 0.3][c % 4], top - y)
+		if top - y - h < 0.15:
+			h = top - y
+		var v := -hv
+		var k := c * 3
+		while v < hv - 0.05:
+			var w := minf([0.62, 0.9, 0.5, 0.78, 0.56][k % 5], hv - v)
+			_wall(_w(u1 + 0.07, v + 0.04), _w(u1 + 0.07, v + w - 0.04), y + 0.04, y + h - 0.035, face, POWISLE_ROUGH[(k * 3 + c) % 4])
+			v += w
+			k += 1
+		y += h
+		c += 1
+	for i in 3:
+		var v := -3.35 + 3.35 * i
+		# A wide low arch: a dark mouth of five strips under a pale ring of stones.
+		var spring := foot + 0.42
+		for k in 6:
+			var t0 := PI * k / 6.0
+			var t1 := PI * (k + 1) / 6.0
+			var a0 := _w(ub + 0.02, v - cos(t0) * 1.2)
+			var a1 := _w(ub + 0.02, v - cos(t1) * 1.2)
+			var h0 := spring + sin(t0) * 0.42
+			var h1 := spring + sin(t1) * 0.42
+			var n := Vector3(face.x, 0.0, face.y)
+			_quad(Vector3(a0.x, foot, a0.y), Vector3(a1.x, foot, a1.y), Vector3(a1.x, h1, a1.y), Vector3(a0.x, h0, a0.y), n, POWISLE_SAND_LO.darkened(0.5))
+			_beam(Vector3(a0.x, h0, a0.y), Vector3(a1.x, h1, a1.y), 0.13, POWISLE_SAND_HI, false)
+		# A film of water out of each, in strips of two tones, leaning off the wall into its foam.
+		var up := Vector3(face.x, 0.5, face.y).normalized()
+		_mode = M_STONE_LIT
+		for k in 6:
+			var c0 := _w(ub + 0.05, v - 0.75 + 0.25 * k)
+			var c1 := _w(ub + 0.05, v - 0.5 + 0.25 * k)
+			var out := face * (0.26 + 0.05 * float(k % 3))
+			var lip: float = spring + [0.1, 0.2, 0.26, 0.27, 0.19, 0.08][k]
+			_quad(Vector3(c0.x, lip, c0.y), Vector3(c1.x, lip, c1.y), Vector3(c1.x + out.x, foot + 0.05, c1.y + out.y),
+					Vector3(c0.x + out.x, foot + 0.05, c0.y + out.y), up, POWISLE_SPILL if k % 2 == 0 else POWISLE_SPILL.darkened(0.28))
+		_drape(ub + 0.28, ub + 0.55, v - 0.85, v + 0.85, 0.07, POWISLE_SPILL, 3.0, 0.0)
+		_mode = M_STONE
+	# The water at the foot, held by a low stone kerb.
 	_no_roof = true
-	_drape(fu, fu + 2.4, -hv, hv, 0.035, POWISLE_WATER.darkened(0.35), 0.6, 0.0)
-	# The cobbled slopes either side of the wall, from the hedges at the basin's ends down to the lower boulevard.
-	for s: float in [-1.0, 1.0]:
-		_drape(-0.8, fu + 2.4, s * hv, s * (hv + 3.4), 0.05, POWISLE_SETTS, 0.5, 0.08)
+	_drape(ub, ub + 2.6, -hv, hv, 0.045, POWISLE_WATER, 2.6, 0.06)
 	_no_roof = false
-	# The pedestal: a footing, the tall block, the cap; then the bronze rock with its waves.
-	var pu := -0.3
-	_lbox(pu, 0.0, 1.4, 1.2, water - 0.05, g + 1.0, POWISLE_SAND, M_STONE, POWISLE_SAND_HI)
-	_lbox(pu, 0.0, 0.95, 0.8, g + 1.0, g + 2.55, POWISLE_SAND_HI, M_STONE, POWISLE_SAND_HI)
-	_lbox(pu, 0.0, 1.1, 0.95, g + 2.55, g + 2.85, POWISLE_SAND, M_STONE, POWISLE_SAND_HI.lightened(0.04))
-	_lbox(pu, 0.0, 0.88, 0.68, g + 2.85, g + 3.3, RYNEK_BRONZE_SHADE, M_STONE, RYNEK_BRONZE)
-	for k in 3:
-		var wu := pu + 0.89
-		_beam(Vector3(_w(wu, -0.6 + k * 0.6).x, g + 2.95 + k * 0.08, _w(wu, -0.6 + k * 0.6).y),
-				Vector3(_w(wu, -0.3 + k * 0.6).x, g + 3.12, _w(wu, -0.3 + k * 0.6).y), 0.05, RYNEK_BRONZE_HI)
-	# The basin's ring of small jets round the footing (Google Maps photo at dusk, 2023): short
-	# white plumes out of the water, lit at night as the spouts are.
-	for k in 12:
-		var ang := TAU * float(k) / 12.0
-		var jp := _w(pu + 1.9 * cos(ang), 3.4 * sin(ang))
-		_beam(Vector3(jp.x, water, jp.y), Vector3(jp.x, water + 0.45 + 0.15 * float(k % 2), jp.y), 0.07, POWISLE_SPILL, false, M_LAMP)
-	var keep_o := _o
-	_o = _w(pu, 0.0)
-	_syrenka_powisle_figure(g + 3.3)
-	_o = keep_o
-	_collide(_rect((bu0 + fu) * 0.5, 0.0, (fu - bu0) * 0.5, hv))
+	_lbox(ub + 2.68, 0.0, 0.1, hv, foot - 0.2, foot + 0.09, POWISLE_SAND_LO)
+
+
+## The sett slopes either side (the hedges along their tops are the map's own) and the stone cheek with a black
+## railing down the north one's far edge.
+func _powisle_slopes(at: Callable) -> void:
+	var hv := POWISLE_HALF_V
+	var u0 := POWISLE_SLOPE_TOP
+	var u1 := POWISLE_BASE_U
+	_no_roof = true
+	_powisle_setts(u0, u1, -POWISLE_SLOPE_V, -hv)
+	_powisle_setts(-1.7, POWISLE_SLOPE_U, hv, POWISLE_CORNER_V)
+	_no_roof = false
+	# The north slope's end: a low stone cheek down its edge with the railing on it.
+	var n := 5
+	for k in n:
+		var ua := lerpf(u0, u1, float(k) / n)
+		var ub := lerpf(u0, u1, float(k + 1) / n)
+		var ga: float = maxf(at.call(ua, -POWISLE_SLOPE_V - 0.4), at.call(ua, -POWISLE_SLOPE_V + 0.1)) + 0.12
+		var gb: float = maxf(at.call(ub, -POWISLE_SLOPE_V - 0.4), at.call(ub, -POWISLE_SLOPE_V + 0.1)) + 0.12
+		var a := _w(ua, -POWISLE_SLOPE_V)
+		var b := _w(ub, -POWISLE_SLOPE_V)
+		var low: float = minf(at.call(ua, -POWISLE_SLOPE_V + 0.1), at.call(ub, -POWISLE_SLOPE_V + 0.1)) - 0.3
+		_lbox((ua + ub) * 0.5, -POWISLE_SLOPE_V, (ub - ua) * 0.5, 0.14, low, maxf(ga, gb), POWISLE_SAND_LO.darkened(0.15), M_STONE, POWISLE_SAND_LO)
+		_beam(Vector3(a.x, ga - 0.05, a.y), Vector3(a.x, ga + 0.95, a.y), 0.07, POWISLE_IRON, false)
+		_beam(Vector3(a.x, ga + 0.95, a.y), Vector3(b.x, gb + 0.95, b.y), 0.07, POWISLE_IRON, false)
+	# Setts at 36 degrees are not a road: the north slope stops a car at its foot, at the hedge along its top
+	# and at the railing down its end.
+	var foot: float = at.call(u1 + 0.4, -12.0)
+	_bs_face(_w(u1 + 0.05, -POWISLE_SLOPE_V), _w(u1 + 0.05, -hv), foot - 0.5, foot + 1.1, foot + 1.1)
+	_bs_face(_w(u0 - 0.1, -POWISLE_SLOPE_V), _w(u0 - 0.1, -hv), _g - 1.0, _g + 1.0, _g + 1.0)
+	_bs_face(_w(u0 - 0.1, -POWISLE_SLOPE_V), _w(u1 + 0.05, -POWISLE_SLOPE_V), foot - 0.5, _g + 1.0, foot + 1.1)
+	# The corner slope by the metro the same way: along the water, across its far end and along the lawn above it.
+	var edge := [Vector2(POWISLE_BASE_U, hv + 0.05), Vector2(POWISLE_SLOPE_U + 0.1, hv + 0.05), Vector2(POWISLE_SLOPE_U + 0.1, POWISLE_CORNER_V + 0.1),
+			Vector2(3.2, POWISLE_CORNER_V - 0.2), Vector2(-1.7, 7.9)]
+	for k in edge.size() - 1:
+		var p: Vector2 = edge[k]
+		var q: Vector2 = edge[k + 1]
+		_bs_face(_w(p.x, p.y), _w(q.x, q.y), foot - 0.5, at.call(p.x, p.y) + 1.1, at.call(q.x, q.y) + 1.1)
+	# Low stone blocks where the slopes meet the wall.
+	for s: float in [-1.0, 1.0]:
+		for e: Array in [[-1.3, 0.0, 0.05], [0.0, 1.2, 0.95], [1.2, 2.9, 1.85]]:
+			_lbox((e[0] + e[1]) * 0.5, s * 5.32, (e[1] - e[0]) * 0.5, 0.3, _g - 3.3, _g - float(e[2]), POWISLE_SAND_LO, M_STONE, POWISLE_SAND)
+	# The bronze plaque with the Virtuti Militari on its granite block on the paving behind her.
+	_lbox(POWISLE_BASIN_U0 - 4.6, -1.6, 0.44, 0.7, _g - 0.1, _g + 0.3, POWISLE_GRANITE, M_STONE, POWISLE_GRANITE.lightened(0.08))
+	_lbox(POWISLE_BASIN_U0 - 4.6, -1.6, 0.36, 0.6, _g + 0.28, _g + 0.35, POWISLE_BRONZE_LO, M_STONE, POWISLE_BRONZE)
+
+
+## Setts laid on the ground over a local box: rows across the slope of uneven stones in close greys and browns.
+func _powisle_setts(u0: float, u1: float, v0: float, v1: float) -> void:
+	var rows := maxi(1, roundi((u1 - u0) / 0.42))
+	for i in rows:
+		var ua := lerpf(u0, u1, float(i) / rows)
+		var ub := lerpf(u0, u1, float(i + 1) / rows)
+		var v := v0
+		var k := i * 5
+		while v < v1 - 0.05:
+			var w := minf([0.52, 0.66, 0.44, 0.58, 0.7][k % 5] - (0.26 if i % 2 == 1 and v == v0 else 0.0), v1 - v)
+			if v1 - v - w < 0.3:
+				w = v1 - v
+			_sett(ua, ub, v, v + w, 0.06, POWISLE_SETTS[(k * 37 + i * 101) % 17 % 4])
+			v += w
+			k += 1
+
+
+## One flat stone on the ground over a local box, `up` m over it.
+func _sett(u0: float, u1: float, v0: float, v1: float, up: float, col: Color) -> void:
+	var q: Array[Vector3] = []
+	for uv: Vector2 in [Vector2(u0, v0), Vector2(u1, v0), Vector2(u1, v1), Vector2(u0, v1)]:
+		var p := _w(uv.x, uv.y)
+		q.append(Vector3(p.x, map.terrain_height(p.x, p.y) + up, p.y))
+	var n := (q[1] - q[0]).cross(q[3] - q[0]).normalized()
+	_quad(q[0], q[1], q[2], q[3], n if n.y > 0.0 else -n, col)
+
+
+## A round body through `rings` ([centre, half width across, half depth along], the axes `x` and `z` level with the
+## ground): `sides` flat facets between each two rings, the last ring closed. For the bronze, which square beams
+## made a robot of.
+func _loft(rings: Array, x: Vector3, z: Vector3, sides: int, col: Color) -> void:
+	for r in rings.size() - 1:
+		var p: Array = rings[r]
+		var q: Array = rings[r + 1]
+		for k in sides:
+			var a0 := TAU * k / sides
+			var a1 := TAU * (k + 1) / sides
+			var d0 := x * cos(a0)
+			var e0 := z * sin(a0)
+			var d1 := x * cos(a1)
+			var e1 := z * sin(a1)
+			var a: Vector3 = p[0] + d0 * p[1] + e0 * p[2]
+			var b: Vector3 = p[0] + d1 * p[1] + e1 * p[2]
+			var c: Vector3 = q[0] + d1 * q[1] + e1 * q[2]
+			var d: Vector3 = q[0] + d0 * q[1] + e0 * q[2]
+			var n := (c - a).cross(d - b)
+			if n.length_squared() < 1e-9:
+				continue
+			n = n.normalized()
+			if n.dot((a + b + c + d) * 0.25 - (p[0] + q[0]) * 0.5) < 0.0:
+				n = -n
+			_quad(a, b, c, d, n, col)
+	var last: Array = rings[-1]
+	for k in range(1, sides - 1):
+		var ang := [0.0, TAU * k / sides, TAU * (k + 1) / sides]
+		var v: Array[Vector3] = []
+		for t: float in ang:
+			v.append(last[0] + x * cos(t) * last[1] + z * sin(t) * last[2])
+		_tri(v[0], v[1], v[2], Vector3.UP, col, Vector2(-1, -1), Vector2(-1, -1), Vector2(-1, -1), -1.0)
+
+
+## The bronze, 2.75 m as cast with its wave base, drawn 1.15 times so she reads from the camera. She kneels upright
+## on her scaled tail and looks along the river to Most Świętokrzyski (north-west), the tail curling up behind her
+## into a fluke; the round shield on her left arm faces the square, the right arm is up with the fist by her head
+## and the broad sword level over it, pointing back. Measured on a side photo from the square (2019): `f` metres
+## forward, `l` to her left, `h` over the pedestal.
+func _syrenka_powisle_figure(at: Vector2, y: float) -> void:
+	var k := 1.15
+	var fw := -Vector3(_b.x, 0.0, _b.y)
+	var lf := -Vector3(_a.x, 0.0, _a.y)
+	var o := Vector3(at.x, y, at.y)
+	var pt := func(f: float, l: float, h: float) -> Vector3:
+		return o + (fw * f + lf * l + Vector3.UP * h) * k
+	var ring := func(f: float, l: float, h: float, side: float, deep: float) -> Array:
+		return [pt.call(f, l, h), side * k, deep * k]
+	var bz := POWISLE_BRONZE
+	var lo := POWISLE_BRONZE_LO
+	var hi := POWISLE_BRONZE_HI
+	_mode = M_STATUE_LIT
+	# The wave base: a slab, the swell over it.
+	_prism(PackedVector2Array([_syr_plan(pt.call(0.86, -0.5, 0)), _syr_plan(pt.call(0.86, 0.5, 0)), _syr_plan(pt.call(-0.92, 0.5, 0)), _syr_plan(pt.call(-0.92, -0.5, 0))]),
+			y, y + 0.16 * k, lo, bz)
+	_loft([ring.call(-0.03, 0.0, 0.14, 0.46, 0.84), ring.call(0.0, 0.0, 0.3, 0.38, 0.7), ring.call(0.02, 0.0, 0.36, 0.2, 0.4)], lf, fw, 8, lo)
+	# The scaled tail she kneels on: wide at the knees, narrowing up to the hips.
+	_loft([ring.call(0.12, 0.0, 0.2, 0.36, 0.52), ring.call(0.16, 0.0, 0.5, 0.35, 0.44), ring.call(0.13, 0.0, 0.88, 0.34, 0.37),
+			ring.call(0.06, 0.0, 0.98, 0.29, 0.28), ring.call(0.05, 0.0, 1.12, 0.29, 0.25), ring.call(0.03, 0.0, 1.24, 0.27, 0.22)], lf, fw, 8, bz)
+	for s in 4:
+		var h := 0.42 + 0.17 * s
+		_beam(pt.call(0.62 - 0.1 * s, -0.2, h), pt.call(0.62 - 0.1 * s, 0.2, h - 0.04), 0.05 * k, hi, false, M_STATUE_LIT)
+	# Hips, waist, chest, shoulders.
+	_loft([ring.call(0.03, 0.0, 1.22, 0.27, 0.22), ring.call(0.04, 0.0, 1.45, 0.205, 0.16), ring.call(0.06, 0.0, 1.66, 0.2, 0.16),
+			ring.call(0.06, 0.0, 1.86, 0.24, 0.17), ring.call(0.03, 0.0, 2.02, 0.23, 0.12), ring.call(0.02, 0.0, 2.08, 0.1, 0.08)], lf, fw, 8, bz.lightened(0.05))
+	for s: float in [-0.1, 0.1]:
+		_loft([ring.call(0.17, s, 1.66, 0.07, 0.05), ring.call(0.2, s, 1.74, 0.09, 0.09), ring.call(0.16, s, 1.84, 0.06, 0.05)], lf, fw, 6, hi.darkened(0.08))
+	# Neck and head, the hair swept back into a knot.
+	_loft([ring.call(0.02, 0.0, 2.04, 0.07, 0.07), ring.call(0.02, 0.0, 2.16, 0.065, 0.065)], lf, fw, 6, bz)
+	_loft([ring.call(0.04, 0.0, 2.13, 0.06, 0.08), ring.call(0.04, 0.0, 2.24, 0.1, 0.12), ring.call(0.02, 0.0, 2.38, 0.11, 0.13), ring.call(0.0, 0.0, 2.47, 0.06, 0.08)], lf, fw, 8, hi)
+	_loft([ring.call(-0.05, 0.0, 2.2, 0.1, 0.09), ring.call(-0.05, 0.0, 2.36, 0.12, 0.12), ring.call(-0.03, 0.0, 2.5, 0.08, 0.1)], lf, fw, 6, lo)
+	_beam(pt.call(-0.14, 0.0, 2.2), pt.call(-0.24, 0.0, 2.24), 0.12 * k, lo, false, M_STATUE_LIT)
+	# The tail behind: one thick stem off the hips that fills the bronze to her thighs, up into a blunt ridged fan.
+	_loft([ring.call(-0.36, 0.0, 0.14, 0.34, 0.5), ring.call(-0.42, 0.0, 0.42, 0.31, 0.45), ring.call(-0.52, 0.0, 0.68, 0.27, 0.36),
+			ring.call(-0.64, 0.0, 0.9, 0.21, 0.24), ring.call(-0.7, 0.0, 1.08, 0.15, 0.16), ring.call(-0.7, 0.0, 1.2, 0.09, 0.12)], lf, fw, 8, bz)
+	for s in 3:
+		_beam(pt.call(-0.83 - 0.04 * s, -0.16, 0.42 + 0.2 * s), pt.call(-0.83 - 0.04 * s, 0.16, 0.42 + 0.2 * s), 0.05 * k, hi, false, M_STATUE_LIT)
+	var root: Vector3 = pt.call(-0.7, 0.0, 1.08)
+	var fan: Array[Vector2] = [Vector2(-1.02, 1.3), Vector2(-0.92, 1.47), Vector2(-0.72, 1.54), Vector2(-0.52, 1.48), Vector2(-0.4, 1.32)]
+	for i in fan.size() - 1:
+		var p: Vector3 = pt.call(fan[i].x, 0.0, fan[i].y)
+		var q: Vector3 = pt.call(fan[i + 1].x, 0.0, fan[i + 1].y)
+		for s: float in [-1.0, 1.0]:
+			var off := lf * s * 0.06 * k
+			_tri(root + off, p + off * 0.5, q + off * 0.5, lf * s, bz if i % 2 == 0 else hi, Vector2(-1, -1), Vector2(-1, -1), Vector2(-1, -1), -1.0)
+		_beam(p, q, 0.07 * k, hi, false, M_STATUE_LIT)
+		if i > 0:
+			_beam(root, p, 0.08 * k, lo, false, M_STATUE_LIT)
+	# The right arm: out and forward to the elbow, back to the fist by her head; the sword over it.
+	var elbow: Vector3 = pt.call(0.36, -0.36, 2.24)
+	var fist: Vector3 = pt.call(0.1, -0.2, 2.64)
+	_beam(pt.call(0.04, -0.22, 1.97), elbow, 0.13 * k, bz.lightened(0.05), false, M_STATUE_LIT)
+	_beam(elbow, fist, 0.11 * k, bz.lightened(0.05), false, M_STATUE_LIT)
+	_beam(pt.call(0.18, -0.2, 2.67), pt.call(-0.05, -0.2, 2.65), 0.06 * k, lo, false, M_STATUE_LIT)
+	_beam(pt.call(-0.02, -0.28, 2.65), pt.call(-0.02, -0.12, 2.65), 0.07 * k, hi, false, M_STATUE_LIT)
+	var blade: Array[Vector3] = [pt.call(-0.02, -0.2, 2.71), pt.call(-0.88, -0.2, 2.58), pt.call(-1.02, -0.2, 2.445), pt.call(-0.02, -0.2, 2.595)]
+	for s: float in [-1.0, 1.0]:
+		var off := lf * s * 0.02 * k
+		_quad(blade[0] + off, blade[1] + off, blade[2] + off, blade[3] + off, lf * s, hi)
+	_quad(blade[0] - lf * 0.023, blade[1] - lf * 0.023, blade[1] + lf * 0.023, blade[0] + lf * 0.023, Vector3.UP, hi.lightened(0.1))
+	# The left arm bent under the shield; the shield's domed face to the square.
+	_beam(pt.call(0.04, 0.22, 1.97), pt.call(0.1, 0.36, 1.66), 0.13 * k, bz, false, M_STATUE_LIT)
+	_beam(pt.call(0.1, 0.36, 1.66), pt.call(0.24, 0.3, 1.7), 0.11 * k, bz, false, M_STATUE_LIT)
+	var c: Vector3 = pt.call(0.1, 0.44, 1.6)
+	var out := (lf + fw * 0.25).normalized()
+	var across := Vector3.UP.cross(out).normalized()
+	_shield(c, out, across, 0.42 * k, bz, hi, lo)
+
+
+## A round domed shield at `c` facing `out`: a rim, a cone-shallow face, a boss, and its flat back.
+func _shield(c: Vector3, out: Vector3, across: Vector3, r: float, face: Color, rim: Color, back: Color) -> void:
+	var n := 14
+	for k in n:
+		var d0 := across * cos(TAU * k / n) + Vector3.UP * sin(TAU * k / n)
+		var d1 := across * cos(TAU * (k + 1) / n) + Vector3.UP * sin(TAU * (k + 1) / n)
+		var m := (d0 + d1).normalized()
+		var none := Vector2(-1, -1)
+		_quad(c + d0 * r, c + d1 * r, c + d1 * r * 0.86 + out * 0.05, c + d0 * r * 0.86 + out * 0.05, (out + m * 0.5).normalized(), rim)
+		_quad(c + d0 * r * 0.86 + out * 0.05, c + d1 * r * 0.86 + out * 0.05, c + d1 * r * 0.24 + out * 0.11, c + d0 * r * 0.24 + out * 0.11, (out + m * 0.12).normalized(), face)
+		_tri(c + d0 * r * 0.24 + out * 0.11, c + d1 * r * 0.24 + out * 0.11, c + out * 0.16, out, rim, none, none, none, -1.0)
+		_tri(c + d0 * r, c + d1 * r, c - out * 0.02, -out, back, none, none, none, -1.0)
+
+
+static func _syr_plan(p: Vector3) -> Vector2:
+	return Vector2(p.x, p.z)
 
 
 ## A sheet laid on the ground over the local box u0..u1 x v0..v1, `lift` m over it, in 1 m cells:
@@ -192,67 +433,6 @@ func _drape(u0: float, u1: float, v0: float, v1: float, lift: float, col: Color,
 				n = -n
 			_quad(q[0], q[1], q[2], q[3], n, shade)
 	_mode = keep
-
-
-## The bronze, 2.75 m as cast, drawn 1.15 times so she reads from the camera: kneeling on her
-## scaled tail on the wave rock, the tail sweeping round to her left and up behind into a broad
-## fan; the round shield (the eagle in its face) on her left forearm before her hip; the right arm
-## raised with the broad straight sword held level over her head, the blade to her left; the hair
-## in a bun at the nape. `y` is the rock's top; the frame is _o/_a/_b (u forward, v her right).
-func _syrenka_powisle_figure(y: float) -> void:
-	var bz := RYNEK_BRONZE
-	var sh := RYNEK_BRONZE_SHADE
-	var dp := RYNEK_BRONZE_DEEP
-	var hi := RYNEK_BRONZE_HI
-	var none := Color(0, 0, 0, 0)
-	var k := 1.15
-	var pt := func(u: float, v: float, h: float) -> Vector3:
-		var w := _w(u * k, v * k)
-		return Vector3(w.x, y + h * k, w.y)
-	# The fish body: from the hips down and forward onto the rock, then round her left side and
-	# up behind her into the fan.
-	_beam(pt.call(0.0, 0.0, 0.95), pt.call(0.18, 0.05, 0.45), 0.5 * k, sh)
-	_beam(pt.call(0.18, 0.05, 0.45), pt.call(0.12, -0.15, 0.12), 0.46 * k, bz)
-	_beam(pt.call(0.12, -0.15, 0.12), pt.call(-0.25, -0.45, 0.12), 0.38 * k, sh)
-	_beam(pt.call(-0.25, -0.45, 0.12), pt.call(-0.5, -0.45, 0.55), 0.3 * k, bz)
-	_beam(pt.call(-0.5, -0.45, 0.55), pt.call(-0.55, -0.35, 1.0), 0.22 * k, sh)
-	# The fan: ribbed fins spread up and out from the tail's end.
-	var root: Vector3 = pt.call(-0.55, -0.35, 1.0)
-	for f in 5:
-		var t := float(f) / 4.0
-		_beam(root, pt.call(-0.75 + 0.1 * t, -0.75 + 0.7 * t, 1.55 - 0.15 * absf(t - 0.5)), 0.1 * k, hi if f % 2 == 0 else bz)
-	# Scales: a few lighter bands across the fish body.
-	for s in 3:
-		var hs := 0.3 + s * 0.2
-		_beam(pt.call(0.08, -0.3, hs), pt.call(0.08, 0.28, hs), 0.04 * k, hi)
-	# Hips, waist, chest and shoulders.
-	_mode = M_STONE
-	var fr := func(cu: float, cv: float, hu: float, hv: float) -> PackedVector2Array:
-		return _rect(cu * k, cv * k, hu * k, hv * k)
-	_frustum(fr.call(0.0, 0.0, 0.17, 0.24), y + 0.9 * k, fr.call(0.0, 0.0, 0.14, 0.19), y + 1.3 * k, bz)
-	_frustum(fr.call(0.0, 0.0, 0.14, 0.19), y + 1.3 * k, fr.call(0.01, 0.0, 0.16, 0.23), y + 1.72 * k, bz.lightened(0.04), bz)
-	_frustum(fr.call(0.01, 0.0, 0.16, 0.23), y + 1.72 * k, fr.call(0.0, 0.0, 0.12, 0.26), y + 1.88 * k, bz, bz)
-	# Breasts, a touch of shade under them.
-	for s: float in [-0.1, 0.1]:
-		_beam(pt.call(0.12, s, 1.6), pt.call(0.2, s, 1.58), 0.11 * k, bz.lightened(0.06))
-	# Neck, head, the bun at her nape.
-	_prism(fr.call(0.0, 0.0, 0.05, 0.05), y + 1.88 * k, y + 1.98 * k, bz, none, M_STONE)
-	_prism(fr.call(0.02, 0.0, 0.1, 0.09), y + 1.98 * k, y + 2.24 * k, bz.lightened(0.05), dp, M_STONE, M_STONE)
-	_beam(pt.call(-0.1, 0.0, 2.04), pt.call(-0.16, 0.0, 2.16), 0.13 * k, dp)
-	# The right arm: up past her head to the fist; the sword level over her head, blade to her left.
-	var fist: Vector3 = pt.call(-0.02, 0.12, 2.62)
-	_beam(pt.call(0.0, 0.26, 1.84), pt.call(-0.04, 0.36, 2.2), 0.1 * k, bz)
-	_beam(pt.call(-0.04, 0.36, 2.2), fist, 0.09 * k, bz)
-	_beam(fist + Vector3.UP * 0.02, pt.call(-0.02, -0.95, 2.66), 0.1 * k, hi)
-	_beam(fist, pt.call(-0.02, 0.28, 2.6), 0.05 * k, sh)
-	# The left arm down to the shield, held before her left hip, the face turned out.
-	var hand: Vector3 = pt.call(0.22, -0.3, 1.3)
-	_beam(pt.call(0.0, -0.26, 1.84), pt.call(0.08, -0.36, 1.5), 0.1 * k, bz)
-	_beam(pt.call(0.08, -0.36, 1.5), hand, 0.09 * k, bz)
-	var out := (Vector3(_a.x, 0.0, _a.y) * 0.9 - Vector3(_b.x, 0.0, _b.y) * 0.35).normalized()
-	_disc(hand + out * 0.04, out, 0.46 * k, 14, sh)
-	_disc(hand + out * 0.07, out, 0.38 * k, 14, bz)
-	_disc(hand + out * 0.09, out, 0.14 * k, 8, hi)
 
 
 ## A mapped outline's long axis: the local frame (_o centre, _a along the long side, _b across)

@@ -31,7 +31,7 @@ import sys
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 MAP = os.path.join(ROOT, "game", "map", "centrum.json")
 STAMP = "bulwar_syrenka_ground"
-VERSION = 1
+VERSION = 2
 TAG = "bs"
 
 # The quay's foot, south-east to north-west (OSM's own line, kept): the water station's far end, the
@@ -44,7 +44,7 @@ OLD_EDGE = [(738.6, -523.0), (686.2, -594.1), (651.7, -637.5), (638.6, -654.2)]
 ON = 0.6
 
 # The plaza: from the bridge to the garden, between the river wall and the Syrenka's basin.
-PLAZA = [(552.3, -748.8), (522.5, -728.0), (538.5, -706.5), (541.0, -701.5), (546.5, -695.2), (556.0, -689.6),
+PLAZA = [(552.3, -748.8), (522.5, -728.0), (538.5, -706.5), (540.22, -707.99), (555.97, -689.87), (560.12, -693.47),
          (565.5, -692.5), (574.5, -678.5), (577.0, -676.0), (584.0, -681.0), (599.7, -690.7)]
 # Its bands run square to the river wall (A to B): [start, end, tone] in m along the wall from A, each read off the
 # orthophoto; pale slabs between them. The widest is the grey-blue slab before the Syrenka, wall to monument.
@@ -58,6 +58,22 @@ STREET = (581.8, -673.5)
 STREET_KIND = "living_street"
 WALKS = [((535.3, -754.6), (640.7, -635.5)), ((536.9, -711.4), (557.6, -729.4)), ((594.5, -691.9), (575.0, -676.7)),
          ((601.1, -691.5), (594.5, -691.9)), ((642.1, -640.1), (620.0, -672.0))]
+# The square over the plaza, round the Syrenka's basin and the water mirror (2026-12-23, orthophoto and street
+# photos): a dark carpet from the mirror to her basin on her axis, pale slabs either side, and to the north-west the
+# same bands as the plaza's below. Boxes in her frame: metres to the river from SQUARE_O along SQUARE_U, then along
+# the bank to the metro: [u0, u1, v0, v1, tone].
+SQUARE_O, SQUARE_U = (550.8, -692.0), (0.755, -0.656)
+SQUARE_CARPET = "#7f8186"
+SQUARE = [(-22.0, -2.75, -4.45, 5.1, 3), (-79.0, -1.0, 5.1, 9.9, 0), (-79.0, -22.0, -8.6, -4.45, 0), (-22.0, -1.5, -6.6, -4.45, 0),
+          (-29.0, -1.5, -7.4, -6.6, 1), (-29.0, -1.5, -8.6, -7.4, 0), (-29.0, -1.5, -10.4, -8.6, 1), (-29.0, -1.5, -11.1, -10.4, 0),
+          (-29.0, -1.5, -12.1, -11.1, 1), (-29.0, -1.5, -14.6, -12.1, 0), (-29.0, -1.5, -16.1, -14.6, 1), (-21.8, -10.6, 9.9, 22.0, 0)]
+SQUARE_WALKS = [((-79.1, -5.9), (-12.5, -6.5)), ((-19.4, 7.0), (-13.0, 7.1)), ((-80.8, 6.9), (-19.4, 7.0)), ((-13.2, 13.6), (-7.7, -16.0))]
+# The cycle way across it is the same slabs; only its line on the map differs.
+SQUARE_CYCLE = ((-18.5, -49.2), (-20.2, 26.6))
+# The Syrenka's pool on the map is a plain rectangle that runs under her river wall, so its water and stone edge were
+# drawn across the wall's arches. The site draws the real basin; the mapped ring is drawn in under her platform.
+POOL_REACH = (2.7, 5.3)
+POOL_BOX = (-2.1, 1.1, -3.5, 1.1)
 # The garden's pale paving, from the plaza to the lawn (the mapped beds lie over it).
 GARDEN = [(599.7, -690.7), (606.0, -683.2), (609.0, -679.6), (616.5, -670.2), (641.4, -639.7), (643.0, -633.9),
           (640.0, -630.5), (626.0, -612.0), (619.0, -617.0), (606.0, -632.5), (590.0, -656.5), (577.0, -676.0),
@@ -118,9 +134,42 @@ def stripes():
     return out
 
 
+def _square(u, v):
+    return (round(SQUARE_O[0] + SQUARE_U[0] * u - SQUARE_U[1] * v, 2), round(SQUARE_O[1] + SQUARE_U[1] * u + SQUARE_U[0] * v, 2))
+
+
+def _local(x, z):
+    dx, dz = x - SQUARE_O[0], z - SQUARE_O[1]
+    return dx * SQUARE_U[0] + dz * SQUARE_U[1], -dx * SQUARE_U[1] + dz * SQUARE_U[0]
+
+
+def _pool_rings(out):
+    """The mapped pool under the Syrenka: its water area and its edge line."""
+    rows = [a for a in out.get("areas", []) if a.get("k") == "water"] + out.get("shore", [])
+    found = []
+    for r in rows:
+        flat = r["p"] if isinstance(r, dict) else r
+        if len(flat) <= 20 and all(abs(u) < POOL_REACH[0] and abs(v) < POOL_REACH[1] for u, v in (_local(*q) for q in _pairs(flat))):
+            found.append(flat)
+    return found
+
+
+def _shrink_pool(out):
+    u0, u1, v0, v1 = POOL_BOX
+    for flat in _pool_rings(out):
+        flat[:] = _flat([_square(min(max(u, u0), u1), min(max(v, v0), v1)) for u, v in (_local(*q) for q in _pairs(flat))])
+
+
+def _square_rows():
+    tones = TONES + [SQUARE_CARPET]
+    return [{"k": "plaza", "p": _flat([_square(a, c), _square(b, c), _square(b, d), _square(a, d)]), "tone": tones[t], TAG: 1}
+            for a, b, c, d, t in SQUARE]
+
+
 def _surfaces():
     rows = [{"k": "plaza", "p": _flat(q), "tone": TONES[tone], TAG: 1} for q, tone in stripes()]
     rows += [{"k": "plaza", "p": _flat(q), "tone": TONES[0], TAG: 1} for q in (GARDEN, TOP_PATH)]
+    rows += _square_rows()
     rows += [{"k": "grass", "p": _flat(q), TAG: 1} for q in (LAWN,)]
     rows.append({"k": "grass", "p": _flat(GREEN_BANK), "tone": BANK_TONE, TAG: 1})
     return rows
@@ -131,9 +180,17 @@ def _streets(out):
             and not _near(_pairs(r["p"])[-1], [(622.7, -611.3)])]
 
 
-def _walks(out):
+def _ways(out, ends):
     return [p for p in out.get("paths", []) if any(_near(_pairs(p["p"])[0], [a]) and _near(_pairs(p["p"])[-1], [b])
-                                                   for a, b in WALKS)]
+                                                   for a, b in ends)]
+
+
+def _walks(out):
+    return _ways(out, WALKS + [(_square(*a), _square(*b)) for a, b in SQUARE_WALKS])
+
+
+def _cycle(out):
+    return _ways(out, [tuple(_square(*q) for q in SQUARE_CYCLE)])
 
 
 def _under(r):
@@ -191,10 +248,13 @@ def apply(out):
     out["areas"] = areas[:at] + rows + areas[at:]
     sand, at = _strip(out.setdefault("sand", []))
     out["sand"] = sand[:at] + [{"p": _flat(RIPRAP), "g": 1, TAG: 1}] + sand[at:]
+    _shrink_pool(out)
     for r in _streets(out):
         r["hide"] = _under(r)
     for p in _walks(out):
         p["hide"] = 1
+    for p in _cycle(out):
+        p["tone"] = TONES[0]
     out[STAMP] = VERSION
     return f"bulwar_syrenka_ground: the bank's edge, {len(rows)} surfaces and the riprap laid"
 
@@ -212,7 +272,11 @@ def check(out):
         return "the bank's two shore runs are missing or doubled"
     if len(_streets(out)) != 1 or any(r.get("hide") != _under(r) for r in _streets(out)):
         return "the living street is drawn over the plaza"
-    if len(_walks(out)) != len(WALKS) or any(p.get("hide") != 1 for p in _walks(out)):
+    if any(_local(*q)[0] > POOL_BOX[1] + 0.05 for flat in _pool_rings(out) for q in _pairs(flat)):
+        return "the Syrenka's mapped pool runs through her river wall"
+    if len(_cycle(out)) != 1 or any(p.get("tone") != TONES[0] for p in _cycle(out)):
+        return "the cycle way across the square is drawn red"
+    if len(_walks(out)) != len(WALKS) + len(SQUARE_WALKS) or any(p.get("hide") != 1 for p in _walks(out)):
         return "a walk is drawn over the plaza"
     for a in out["areas"]:
         if a.get("k") == "water" and any(_near(q, OLD_EDGE) for q in _pairs(a["p"])):
