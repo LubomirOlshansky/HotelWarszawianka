@@ -1522,7 +1522,7 @@ func _build_world() -> void:
 	_add_environment(world)
 
 	building_mat = ShaderMaterial.new()
-	building_mat.shader = GpuQuirks.building_shader()  # Adreno 6xx: its lite copy (gpu_quirks.gd)
+	GpuQuirks.give_building(building_mat)  # Adreno 6xx: its lite copy (gpu_quirks.gd)
 	if flags.solo_site != "" and flags.solo_look != "lit":
 		building_mat.shader = load("res://shaders/solo.gdshader")
 		building_mat.set_shader_parameter("look", 1 if flags.solo_look == "sil" else 0)
