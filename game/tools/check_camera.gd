@@ -24,6 +24,15 @@ class LookGame extends Main:
 		pass
 
 
+## The map's decks: one everywhere, its top at `top`.
+class Decks extends RefCounted:
+	var top: float
+	func _init(at: float) -> void:
+		top = at
+	func _decks_at(_x: float, _z: float) -> PackedFloat32Array:
+		return PackedFloat32Array([top])
+
+
 var _problems := 0
 
 
@@ -60,12 +69,19 @@ func _init() -> void:
 	cam.set_mode(FollowCamera.VIEW_NORMAL)
 	_expect(is_equal_approx(cam.pitch_now(-40.0), -40.0), "classic keeps the player's angle")
 
-	# Classic's speed zoom is the old one: a quarter of the view at top speed, the share of it below.
+	# Classic never pulls away from the car (F 2026-12-23), at any zoom, speed or nitro; the boats and the
+	# benches (`widens`) keep the old zoom: a quarter of the view at top speed, the share of it below.
 	cam.set_mode(FollowCamera.VIEW_NORMAL)
+	for kmh: float in [0.0, 54.0, 108.0, 200.0]:
+		_expect(_drive(cam, kmh, 1.0) == 0.0, "classic keeps its size at %.0f km/h" % kmh)
+	_expect(is_equal_approx(cam.widest(65.0, false), 65.0), "classic's shadow needs no spare for a wider view")
+	cam.widens = true
 	_expect(is_equal_approx(_drive(cam, 108.0, 0.1), 65.0 * FollowCamera.SPEED_ZOOM), "classic: +25 % at top speed")
 	_expect(is_equal_approx(_drive(cam, 54.0, 0.1), 65.0 * FollowCamera.SPEED_ZOOM * 0.5), "classic: +12.5 % at half speed")
 	_expect(is_equal_approx(_drive(cam, 108.0, 0.1, true), 65.0 * FollowCamera.TOP_DOWN_ZOOM), "top-down: +50 % at top speed")
 	_expect(is_equal_approx(cam.widest(65.0, false), 65.0 * (1.0 + FollowCamera.SPEED_ZOOM)), "classic's widest view for the shadow")
+
+	cam.widens = false
 
 	# The rising chase at speed: steep, wide, ~2.8 s of road ahead, within the cap.
 	cam.set_mode(FollowCamera.VIEW_RISING)
@@ -81,7 +97,8 @@ func _init() -> void:
 	_expect(is_equal_approx(cam.widest(65.0, false), 65.0 * (1.0 + FollowCamera.SIGHT_CAP_FAST)), "the shadow's widest view knows the cap")
 	# Build 20 (B20-13; F 2026-12-10 chose the small zoom-out): a close start widens by SIGHT_CAP at
 	# most, and still shows more road flat out than standing still.
-	for start: float in [FollowCamera.VIEWS[0], FollowCamera.START_VIEW]:
+	# (The steps under SHARED_LEAST are a big car's, chosen knowingly: they show less road.)
+	for start: float in [FollowCamera.SHARED_LEAST, FollowCamera.START_VIEW]:
 		cam.set_mode(FollowCamera.VIEW_RISING)
 		var zs := 0.0
 		for i in 600:
@@ -90,8 +107,11 @@ func _init() -> void:
 		_expect(seen >= 1.4, "a %.0f m start shows %.2f s of road at 108 km/h (want 1.4)" % [start, seen])
 		_expect(start + zs <= start * (1.0 + FollowCamera.SIGHT_CAP) + 0.001, "a %.0f m start widens to %.0f m at most" % [start, start + zs])
 		_expect(is_equal_approx(cam.widest(start, false), start * (1.0 + FollowCamera.SIGHT_CAP_FAST)), "the shadow knows a %.0f m start's widest" % start)
-	_expect(FollowCamera.VIEWS.has(FollowCamera.START_VIEW) and FollowCamera.VIEWS.find(FollowCamera.START_VIEW) == 1,
-			"the start view has one closer step and the rest wider")
+	_expect(FollowCamera.VIEWS.has(FollowCamera.START_VIEW) and FollowCamera.VIEWS[0] <= FollowCamera.START_VIEW * 0.5,
+			"the closest step shows the car at least twice as big as the start view")
+	for v in FollowCamera.VIEWS:
+		_expect(FollowCamera.window(v) <= v * FollowCamera.WINDOW_MOST + 0.001, "the see-through window stays a window at %.0f m (%.0f m)" % [v, FollowCamera.window(v)])
+	_expect(is_equal_approx(FollowCamera.window(35.0), FollowCamera.WINDOW_MIN), "the window is as it was from 35 m up")
 	_expect(FollowCamera.VIEWS[-1] <= FollowCamera.DEFAULT_SIZE, "no zoom wider than the bench's 80 m view")
 	# The helicopter flies its own angle (Astra B-11): the same in the air after a standstill and after
 	# a fast straight.
@@ -338,6 +358,28 @@ func _street_views() -> void:
 	_expect(absf(at.x - 0.5) < 0.02 and at.y > 0.5 and at.y < 0.8, "the car stands low in the middle of the chase view (%s)" % at)
 	var ahead := cam.unproject_position(Vector3(0.0, 0.0, -80.0)) / size
 	_expect(ahead.y > 0.15 and ahead.y < 0.5, "80 m of road ahead stand in the chase view (%s)" % ahead)
+	# The high view: the car at least 1/8 of the picture's height wide, in the lower middle, the same size
+	# flat out, the horizon in the picture; under a deck it comes down to the low one's height.
+	eyes.release(cam, sun)
+	for speed: float in [0.0, car.max_speed]:
+		car.forward_speed = speed
+		eyes.place(cam, sun, car, FollowCamera.VIEW_HIGH, 0.0, 2, 1.0)
+		var mid := cam.unproject_position(car.global_position + Vector3.UP * 0.7) / size
+		var wide := (cam.unproject_position(car.global_position + Vector3.RIGHT * 0.85).x - cam.unproject_position(car.global_position + Vector3.LEFT * 0.85).x) / size.y
+		_expect(absf(mid.x - 0.5) < 0.02 and mid.y > 0.55 and mid.y < 0.8, "the car stands low in the middle of the high view (%s)" % mid)
+		_expect(wide > 0.125, "the car is large in the high view at %.0f m/s (%.3f of the height)" % [speed, wide])
+		_expect(cam.unproject_position(Vector3(0.0, 0.0, -200.0)).y > size.y * 0.05, "200 m of road ahead stand in the high view")
+		eyes.release(cam, sun)
+	car.forward_speed = 0.0
+	eyes.place(cam, sun, car, FollowCamera.VIEW_HIGH, 0.0, 2, 5.0, Decks.new(5.5))
+	_expect(cam.global_position.y - car.global_position.y < EyeView.UP + 0.1, "under a low deck the high view comes down (%.1f m)" % (cam.global_position.y - car.global_position.y))
+	eyes.release(cam, sun)
+	for top: float in [0.3, 14.0]:
+		var over := EyeView.new()
+		over.place(cam, sun, car, FollowCamera.VIEW_HIGH, 0.0, 2, 5.0, Decks.new(top))
+		_expect(absf(cam.global_position.y - car.global_position.y - EyeView.HIGH_UP) < 0.1, "a deck %.1f m over the car leaves the high view up (%.1f m)" % [top, cam.global_position.y - car.global_position.y])
+		over.release(cam, sun)
+	eyes.place(cam, sun, car, FollowCamera.VIEW_CHASE, 0.0, 2, 5.0)
 	var open := cam.global_position.distance_to(car.global_position)
 	var right := eyes.spot(cam, Vector3(40.0, 0.0, 60.0))
 	_expect(right.x > size.x, "a target behind on the right points off the right edge (%s)" % right)
@@ -378,7 +420,7 @@ func _street_views() -> void:
 			and is_equal_approx(eyes.yaw_now(FollowCamera.VIEW_CABIN, 10.0, 80.0), 80.0), "the chase view starts behind the car and then follows it, the driver's is locked to its heading")
 	_expect(EyeView.new().pick(0, FollowCamera.VIEW_CHASE) == FollowCamera.VIEW_NORMAL, "a street-level view kept from the last launch goes off to the fixed view, not the rising one")
 	_expect(eyes.pick(1, FollowCamera.VIEW_NORMAL) == FollowCamera.VIEW_CHASE and eyes.pick(2, FollowCamera.VIEW_CHASE) == FollowCamera.VIEW_CABIN
-			and eyes.pick(0, FollowCamera.VIEW_CABIN) == FollowCamera.VIEW_NORMAL, "the DEV row switches, and off gives the old view back")
+			and eyes.pick(3, FollowCamera.VIEW_CABIN) == FollowCamera.VIEW_HIGH and eyes.pick(0, FollowCamera.VIEW_HIGH) == FollowCamera.VIEW_NORMAL, "the DEV row switches, and off gives the old view back")
 	world.free()
 
 

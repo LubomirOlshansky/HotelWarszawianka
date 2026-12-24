@@ -18,8 +18,8 @@ const Life := preload("res://scripts/park_props_life.gd")
 const Monuments := preload("res://scripts/monuments.gd")
 
 const FILE := "res://data/park_details.json"
-## The cell size of one mesh (the map's sector size).
-const CELL := 512.0
+## The cell size of one mesh (places.gd CELL: a quarter of a map sector).
+const CELL := 256.0
 ## Footprint halves (x, z) of the contact pad under a tall piece (shadows are off for the mesh).
 const PAD := {"statue": Vector2(0.9, 0.9), "fountain": Vector2(3.2, 3.2), "carousel": Vector2(2.7, 2.7),
 		"playground": Vector2(3.4, 3.0), "gazebo": Vector2(2.4, 2.4), "sundial": Vector2(0.7, 0.7),

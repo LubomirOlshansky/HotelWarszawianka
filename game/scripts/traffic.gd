@@ -48,6 +48,7 @@ const BikeRiders := preload("res://scripts/bike_riders.gd")
 const CollideRules := preload("res://scripts/collide_rules.gd")
 const MapBuilder := preload("res://scripts/map_builder.gd")
 const Manners := preload("res://scripts/traffic_manners.gd")
+const MotoModels := preload("res://scripts/moto_models.gd")
 const SirenWay := preload("res://scripts/siren_way.gd")
 
 enum Kind { CAR, TAXI, VAN, BUS, POLICE, BIKE, NODE }
@@ -1046,6 +1047,8 @@ class Driver:
 			flash = value
 			_lamp_bits = (_lamp_bits | FLASH_BIT) if value else (_lamp_bits & ~FLASH_BIT)
 	var _lamp_bits := 0
+	## A bike's rider: his helmet and jacket (moto_models.gd rider_bits); 0 on every other kind.
+	var rider_bits := 0
 	var _indicator_age := 0.0
 	## Crazy drivers (CRAZY_* above): 0 a town car, 1 a Szkoda Oktawia taxi, 2 a Szprynter
 	## courier, 3 the Pasatini.
@@ -1349,11 +1352,15 @@ var keep_out: Callable
 var view_right := Vector2.RIGHT
 var view_ahead := Vector2.UP
 var view_half := Vector2.ONE
-var _lamps: MultiMesh
-## Soft halos round the lit signal lamps (night only).
-var _halos: MultiMesh
+## The junction signals' lamps, a MultiMesh per LAMP_CELL m square with signals in it (2026-12-22:
+## one for the whole map drew 3,700 boxes, 45,000 triangles, in every frame anywhere).
+var _lamps: Array[MultiMesh] = []
+## Soft halos round the lit signal lamps (night only): the same cells and instances.
+var _halos: Array[MultiMesh] = []
+const LAMP_CELL := 512.0
 var _lamp_state := PackedInt32Array()
-## Controller*2+group -> lamp instance indices (first of three per pole).
+## Controller*2+group -> its poles, two numbers each: the cell in `_lamps`, the first of the
+## pole's three instances in it.
 var _lamp_slots := {}
 ## The performance lane (2026-10-30): `_lamp_slots`' keys, checked LAMP_STRIDE frames apart in
 ## turn. Loop 3d-1's bigger map has every signal of 18.6 km² in here, and asking each one's
@@ -1696,7 +1703,7 @@ func _bike_hits() -> void:
 			continue
 		var at := d.pos
 		if bikes != null:
-			bikes.throw(d.shape, d.paint, at, d.yaw, bike_v, flat, player_pos, closing)
+			bikes.throw(d.shape, d.paint, at, d.yaw, bike_v, flat, player_pos, closing, d.rider_bits)
 		var away := Vector3(player_pos.x - at.x, 0.0, player_pos.z - at.z).normalized()
 		_release(d)
 		i -= 1
@@ -2051,8 +2058,9 @@ func _count_target() -> int:
 				if seen.has(e):
 					continue
 				seen[e] = true
-				# PT-63: no town car starts on the stadium or port access lanes.
-				if graph.e_access[e]:
+				# PT-63: no town car starts on the stadium or port access lanes, nor on a street it
+				# could only vanish from.
+				if graph.e_access[e] or graph.e_stub[e]:
 					continue
 				var w: float = graph.e_lanes[e] * DENSITY[graph.e_class[e]] * SLOT
 				var at := graph.e_s0[e] + 4.0
@@ -2188,7 +2196,12 @@ func _try_spawn(anywhere: bool) -> bool:
 	d.shape = shape
 	var paints: Array = look["paint"]
 	var paint_roll := _rng.randi()
-	if kind == Kind.CAR or (kind == Kind.VAN and crazy == 0 and shape < Models.VAN_TOW):
+	var livery := 0
+	if kind == Kind.VAN and shape < Models.VAN_TOW:
+		livery = FleetLooks.livery(paint_roll / FleetLooks.TABLE_SIZE)
+	if livery > 0:
+		paint_courier(d, livery)
+	elif kind == Kind.CAR or (kind == Kind.VAN and crazy == 0 and shape < Models.VAN_TOW):
 		var appearance := FleetLooks.sample(shape, paint_roll, kind == Kind.VAN)
 		d.paint = FleetLooks.SWATCHES[appearance & 31]
 		if kind == Kind.CAR:
@@ -2241,6 +2254,7 @@ func _bike_stats(d: Driver, look: Dictionary) -> void:
 	d.accel_factor = float(look["pull"])
 	d.bike_top = float(look["top"]) / 3.6
 	d.lean_yaw = d.yaw
+	d.rider_bits = MotoModels.rider_bits(hash(d.speed_factor))
 
 
 ## A crazy driver's racer mode with no route (CRAZY_* above), after _start (which clears a pooled
@@ -2285,6 +2299,8 @@ func add_crazy(e: int, lane: int, s: float, crazy: int) -> Driver:
 	d.node = null
 	d.core_only = false
 	d.crazy = crazy
+	if crazy == 2:
+		paint_courier(d, 1 + d.slot % (FleetLooks.LIVERIES.size() - 1))
 	crazy_count += 1
 	if crazy == 3:
 		pasat_count += 1
@@ -2293,6 +2309,13 @@ func add_crazy(e: int, lane: int, s: float, crazy: int) -> Driver:
 	d.v = 0.0
 	crazy_spawned.emit(d)
 	return d
+
+
+## Puts a van in courier livery `id` (fleet_looks.gd LIVERIES): `paint` is its body colour, the
+## upload carries the livery too.
+func paint_courier(d: Driver, id: int) -> void:
+	d.paint = FleetLooks.LIVERIES[id]["body"]
+	d.upload_paint = FleetLooks.pack_livery(id)
 
 
 ## Road life (2026-11-26, road_life.gd's wedding convoy): a CAR of `shape` in `paint` dressed
@@ -2356,6 +2379,7 @@ func _start(d: Driver, e: int, lane: int, s: float, keep_cut_memory := false, re
 	d.pending = 0.0
 	d.arrived = false
 	d.bike_top = 0.0
+	d.rider_bits = 0
 	d.lean = 0.0
 	d.lean_yaw = d.yaw
 	d.route = PackedFloat32Array()
@@ -3600,7 +3624,7 @@ func _choose_way(d: Driver, road_only := false) -> void:
 		var weights := PackedFloat32Array()
 		for f in outs:
 			var w := 0.0
-			if f != rev and not d.edge_exits.has(f) and not graph.closed.has(f) and not (d.core_only and graph.node_scc[graph.e_b[f]] == 0):
+			if f != rev and not d.edge_exits.has(f) and not graph.closed.has(f) and not graph.e_stub[f] and not (d.core_only and graph.node_scc[graph.e_b[f]] == 0):
 				w = [3.0, 2.0, 1.0, 0.35][graph.e_class[f]]
 				# PT-63: a wandering town car keeps off the access lanes unless nothing else is open.
 				if graph.e_access[f]:
@@ -7343,8 +7367,9 @@ func _write(dt := 0.0) -> void:
 			mode = (d.dress + 2) << 2
 		elif d.kind == Kind.VAN and d.hazard:
 			mode = 8
-		# Shape and mode occupy bits 0–4. The lens requests occupy 5–8, with bit 9 reserved.
-		var packed := d.shape | mode | d._lamp_bits
+		# Shape and mode occupy bits 0–4. The lens requests occupy 5–8, with bit 9 reserved;
+		# a bike rider's helmet and jacket 10–12 (moto_models.gd rider_bits).
+		var packed := d.shape | mode | d._lamp_bits | d.rider_bits
 		if packed & INDICATOR_MASK:
 			if d._indicator_age >= INDICATOR_PERIOD * 0.5:
 				packed &= ~INDICATOR_MASK
@@ -7672,11 +7697,8 @@ func _build_lamps(signals: Array) -> void:
 	mat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
 	mat.vertex_color_use_as_albedo = true
 	mat.vertex_color_is_srgb = true
-	_lamps = MultiMesh.new()
-	_lamps.transform_format = MultiMesh.TRANSFORM_3D
-	_lamps.use_colors = true
-	_lamps.mesh = mesh
-	var spots: Array[Transform3D] = []
+	var cells: Dictionary[Vector2i, int] = {}
+	var spots: Array[Array] = []  # per cell, its lamps' transforms
 	for i: int in range(signals.size() / 3):
 		var c := poles[i * 2]
 		if c < 0:
@@ -7687,47 +7709,53 @@ func _build_lamps(signals: Array) -> void:
 		var key := c * 2 + poles[i * 2 + 1]
 		if not _lamp_slots.has(key):
 			_lamp_slots[key] = PackedInt32Array()
-		_lamp_slots[key].append(spots.size())
+		var cell := Vector2i(floori(x / LAMP_CELL), floori(z / LAMP_CELL))
+		if not cells.has(cell):
+			cells[cell] = spots.size()
+			spots.append([])
+		var here: Array = spots[cells[cell]]
+		_lamp_slots[key].append_array(PackedInt32Array([cells[cell], here.size()]))
 		for y in [3.65, 3.35, 3.05]:
-			spots.append(t * Transform3D(Basis(), Vector3(0, y, 0.2)))
-	_lamps.instance_count = spots.size()
-	var box := AABB()
-	for k in spots.size():
-		_lamps.set_instance_transform(k, spots[k])
-		_lamps.set_instance_color(k, LAMP_OFF)
-		box = AABB(spots[k].origin, Vector3.ZERO) if k == 0 else box.expand(spots[k].origin)
-	_lamps.custom_aabb = box.grow(2.0)
-	var mmi := MultiMeshInstance3D.new()
-	mmi.multimesh = _lamps
-	mmi.material_override = mat
-	mmi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-	add_child(mmi)
+			here.append(t * Transform3D(Basis(), Vector3(0, y, 0.2)))
 	# Halos: the same spots, a billboard each, coloured like the lamp (black when off).
-	_halos = MultiMesh.new()
-	_halos.transform_format = MultiMesh.TRANSFORM_3D
-	_halos.use_colors = true
-	_halos.mesh = MapBuilder.halo_quad(1.5)
-	_halos.instance_count = spots.size()
-	for k in spots.size():
-		_halos.set_instance_transform(k, spots[k])
-		_halos.set_instance_color(k, Color.BLACK)
-	_halos.custom_aabb = _lamps.custom_aabb
 	var glow := ShaderMaterial.new()
 	glow.shader = load("res://shaders/glow.gdshader")
 	glow.set_shader_parameter("billboard", true)
 	glow.set_shader_parameter("radial", true)
 	glow.set_shader_parameter("lift", 0.6)
 	glow.render_priority = 1
-	var hmi := MultiMeshInstance3D.new()
-	hmi.multimesh = _halos
-	hmi.material_override = glow
-	hmi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-	hmi.visible = false
-	hmi.add_to_group("night_lights")
-	add_child(hmi)
+	var quad := MapBuilder.halo_quad(1.5)
+	for here: Array in spots:
+		var lamps := _lamp_batch(mesh, mat, here, LAMP_OFF)
+		_lamps.append(lamps.multimesh)
+		var halos := _lamp_batch(quad, glow, here, Color.BLACK)
+		halos.visible = false
+		halos.add_to_group("night_lights")
+		_halos.append(halos.multimesh)
 	_lamp_state.resize(graph.ctrl_pos.size() * 2)
 	_lamp_state.fill(-1)
 	_lamp_keys = PackedInt32Array(_lamp_slots.keys())
+
+
+func _lamp_batch(mesh: Mesh, material: Material, spots: Array, colour: Color) -> MultiMeshInstance3D:
+	var mm := MultiMesh.new()
+	mm.transform_format = MultiMesh.TRANSFORM_3D
+	mm.use_colors = true
+	mm.mesh = mesh
+	mm.instance_count = spots.size()
+	var box := AABB((spots[0] as Transform3D).origin, Vector3.ZERO)
+	for k in spots.size():
+		var at: Transform3D = spots[k]
+		mm.set_instance_transform(k, at)
+		mm.set_instance_color(k, colour)
+		box = box.expand(at.origin)
+	mm.custom_aabb = box.grow(2.0)
+	var mmi := MultiMeshInstance3D.new()
+	mmi.multimesh = mm
+	mmi.material_override = material
+	mmi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	add_child(mmi)
+	return mmi
 
 
 func _update_lamps() -> void:
@@ -7741,10 +7769,14 @@ func _update_lamps() -> void:
 		var red := state == LaneGraph.RED or state == LaneGraph.RED_AMBER
 		var amber := state == LaneGraph.AMBER or state == LaneGraph.RED_AMBER
 		var green := state == LaneGraph.GREEN
-		for first in _lamp_slots[key]:
-			_lamps.set_instance_color(first, LAMP_ON[0] if red else LAMP_OFF)
-			_lamps.set_instance_color(first + 1, LAMP_ON[1] if amber else LAMP_OFF)
-			_lamps.set_instance_color(first + 2, LAMP_ON[2] if green else LAMP_OFF)
-			_halos.set_instance_color(first, HALO[0] if red else Color.BLACK)
-			_halos.set_instance_color(first + 1, HALO[1] if amber else Color.BLACK)
-			_halos.set_instance_color(first + 2, HALO[2] if green else Color.BLACK)
+		var poles: PackedInt32Array = _lamp_slots[key]
+		for i in range(0, poles.size(), 2):
+			var lamps := _lamps[poles[i]]
+			var halos := _halos[poles[i]]
+			var first := poles[i + 1]
+			lamps.set_instance_color(first, LAMP_ON[0] if red else LAMP_OFF)
+			lamps.set_instance_color(first + 1, LAMP_ON[1] if amber else LAMP_OFF)
+			lamps.set_instance_color(first + 2, LAMP_ON[2] if green else LAMP_OFF)
+			halos.set_instance_color(first, HALO[0] if red else Color.BLACK)
+			halos.set_instance_color(first + 1, HALO[1] if amber else Color.BLACK)
+			halos.set_instance_color(first + 2, HALO[2] if green else Color.BLACK)
