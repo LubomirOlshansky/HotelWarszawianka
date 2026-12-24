@@ -30,13 +30,14 @@ traffic.gd      every AI car: one Driver per car on the graph, drawn as one Mult
      │                   van on its hazards, or a night sobriety check (road_rules.gd sober_*)
      │    └─ pavement_scenes.gd  its kinds that need no lane: finds the free room beside the kerb and
      │                   plays the scene (a courier's stack goes over, boxes: loose_boxes.gd;
-     │                   a scooter stop and a wheel clamp, props: stage_props.gd)
+     │                   a scooter stop, a wheel clamp, a dog with a bag, a second
+     │                   stall; props: stage_props.gd)
      ├─ parking_moves.gd cars that come out of driveways ahead of the player: rolls to the street,
      │                   waits, goes when it is safe or the player lets it out, joins the traffic
      │                   (places: data/parking_moves.json; docs/design/parking-cars.md)
      ├─ road_life.gd     the ambulance on a call behind the player (police pool shape 2, racer driver
      │    │              to a hospital) or the fire engine (BUS pool shape 2, to a fire), the honk
-     │    │              at a green, the Elka's lines, the wedding convoy (traffic.gd add_car,
+     │    │              at a green, the Elka's lines and its stall at a green, the wedding convoy (traffic.gd add_car,
      │    │              DRESS_*: CAR pool) (docs/design/road-life.md)
      │    └─ road_rules.gd  its pure rules: respect for giving way, blocking, a hit at fault; the
      │                   beat of street moments for all four owners that stage them (section 6)

@@ -4,8 +4,9 @@ extends "res://scripts/place.gd"
 ##     Hotel MDM's SW/W corner per ZTXz_h135/h180 and mdm_h090/h135/h180): dark-green dado and
 ##     framing, warm-lit pub windows (LIT_WINDOW), green-and-white striped sloped awning with
 ##     valance, pale flat roof deck, under-awning warm bulbs (LIT_SIGN) and a solid collider.
-##  2. The east parking pocket and the Hotel MDM forecourt bays (the central island is the baked
-##     lot way/5477501: its bays and cars are the lot bake's, the place adds none there): warm
+##  2. The east parking pocket and the Hotel MDM forecourt bays (the central island is
+##     tools/mdm_ground.py's car park: its asphalt, angled bays and cars are map data, the place adds
+##     none there): warm
 ##     granite-paver bay pads, white painted dividers and varied pushable parked cars through
 ##     `SoftThings.add_parked`; low stone bollards along the central island kerbs and two
 ##     parking meters (parkomaty).
@@ -38,9 +39,9 @@ const PAVILION_WINGS := [
 ]
 
 ## Parking bay rows: [p0, p1, step, off_normal, count, car_mask_seed, draw_pad].
-## ONE layout owner (review 2026-12-19): the central island is the baked lot way/5477501, whose
-## bays, paint and cars come from tools/bake_lots.py, so the place draws nothing there. The place
-## owns only what lies outside every baked lot: the east car park pocket and the Hotel MDM
+## ONE layout owner (review 2026-12-19): the central island is tools/mdm_ground.py's car park
+## (way/5477501, which the lot bake leaves since 22 Dec), whose bays, paint and cars are map data,
+## so the place draws nothing there. The place owns only the east car park pocket and the Hotel MDM
 ## forecourt. Every bay is clear of carriageways, tram tracks, candelabra plinths and buildings;
 ## check_place_scripts.gd tests the rows against lots.json and the final baked cars.
 const BAY_ROWS := [
@@ -57,16 +58,22 @@ const BAY_ROWS := [
 const BAY_SKIP := {139: [0]}
 
 ## Chunky cylindrical stone bollards along the central island's west & south kerbs (ZTXz_h045..h180).
+## The west ones stand on the kerb's edge, 0.3 m in, where the angled bays' cars nose up to them
+## (tools/mdm_ground.py; they followed a straight line up to 4.5 m into the bays before 22 Dec).
 const BOLLARD_SPANS := [
-	[Vector2(-543.8, 1290.0), Vector2(-541.5, 1321.5), 10],
+	[Vector2(-545.51, 1323.07), Vector2(-543.28, 1305.22), 6],
+	[Vector2(-543.52, 1301.58), Vector2(-543.94, 1294.8), 3],
+	[Vector2(-544.81, 1291.1), Vector2(-544.81, 1291.1), 1],
 	[Vector2(-544.2, 1349.8), Vector2(-533.0, 1345.8), 5],
 	[Vector2(-526.2, 1343.3), Vector2(-516.4, 1339.9), 4],
 ]
 
-## Parking meters (parkomaty) on the south central island (ZTXz_h135).
+## Parking meters (parkomaty) on the south central island (ZTXz_h135), at the ends of the bollard
+## line by the candelabras: out of the entrance and the aisles (one stood in the entrance, one on
+## the island's cross aisle before 22 Dec).
 const METERS := [
-	[Vector2(-530.5, 1344.2), 0.35],
-	[Vector2(-528.8, 1322.2), 1.92],
+	[Vector2(-546.91, 1350.84), 0.35],
+	[Vector2(-514.15, 1338.51), 0.35],
 ]
 
 

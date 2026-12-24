@@ -554,7 +554,6 @@ warsaw_towers.md
 wcc.md
 wcf.md
 wedel.md
-wiadukt_markiewicza.md
 wiecha.md
 wiecha_swieta.md
 wiejska_row.md

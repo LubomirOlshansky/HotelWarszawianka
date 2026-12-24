@@ -147,6 +147,8 @@ var car := Vector2.ZERO
 var car_yaw := 0.0
 ## A crash scene (hud.set_scene_mark), Vector2.INF for none.
 var scene_mark := Vector2.INF
+## Where the police look for the car (hud.set_search_area), Vector3.INF for no search.
+var search_area := Vector3.INF
 var found := PackedVector2Array()
 ## The map marker registry (map_markers.gd, TD-13; hud.gd hands its own over on open): the street
 ## jobs' places (JOB), the garage (SERVICE), the questlines' starts (STORY: each with its name in
@@ -1684,14 +1686,20 @@ func _pin(e: Dictionary) -> void:
 
 ## The QUESTS screen looked at a NEW item: no longer new here (main.gd forgets it in the save).
 func _on_seen(id: String) -> void:
+	var marked := false  # an invite's mark (counted), not only the story's next chapter
 	for s: Dictionary in book.get("stories", []):
-		if "story_" + str(s["id"]) == id:
+		if str(s["id"]) == QuestBook.line_id(id) and bool(s.get("new", false)):
 			s["new"] = false
+			marked = true
+	var chairs: Dictionary = book.get("chairs", {})
+	if id == "job_chairs" and bool(chairs.get("new", false)):
+		chairs["new"] = false
+		marked = true
 	for t: Dictionary in tabs:  # in place: the screen's order and pick stay
 		for it: Dictionary in t["items"]:
 			if str(it["id"]) == id and bool(it["new"]):
 				it["new"] = false
-				t["new"] = maxi(0, int(t["new"]) - 1)
+				t["new"] = maxi(0, int(t["new"]) - (1 if marked else 0))
 	var n := QuestBook.new_count(book)
 	_badge.text = str(n)
 	if _badge.visible != (n > 0):
@@ -1931,6 +1939,8 @@ func _paint() -> void:
 	for tris in _fog_soft:
 		for i in range(0, tris.size() - 2, 3):
 			hud._tri(to_screen(tris[i]), to_screen(tris[i + 1]), to_screen(tris[i + 2]), fog_step, fog_step, fog_step)
+	if search_area != Vector3.INF:
+		hud.search_mark(to_screen(Vector2(search_area.x, search_area.y)), search_area.z * ppm)
 	# The landmarks, printed small on the map (no pins since 2026-11-07): the most important first;
 	# one that would touch one already drawn is left out (they come back as it zooms in).
 	var r := ICON_R * pt
