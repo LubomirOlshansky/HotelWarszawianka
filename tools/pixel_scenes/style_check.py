@@ -16,10 +16,11 @@ import numpy as np
 from PIL import Image
 
 INK = np.array((22, 24, 40))
-## Oskar's goal, the film F liked, has up to 85 (the shaded copies of a few base colours count too).
-COLOURS = 96
-## A lone pixel is one whose eight neighbours all have other colours. Dithered seams and glints are some of them.
-LONE = 0.035
+## Oskar's goal has up to 85 (shaded copies of a few base colours count too), a crowd before a real house about 100.
+COLOURS = 112
+## A lone pixel is one whose eight neighbours all have other colours. Dithered seams, glints and the
+## eyes, hands and buckles of figures under 60 points are some of them (a sheet of small people has 4 to 5 %).
+LONE = 0.055
 
 
 def point_of(a):
