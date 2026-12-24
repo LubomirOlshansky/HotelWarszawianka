@@ -1173,7 +1173,7 @@ func _upgrade(m: ShaderMaterial) -> void:
 ## main.gd's _on_sector_ready, first: the neon materials take the atlas; when the sector is in
 ## (visible), its Leżaks and street props now, its walls' rays at the next physics frame.
 func on_sector_ready(root: Node3D) -> void:
-	for holder in ["Neon", "LandmarkSigns"]:
+	for holder in ["Neon", "LandmarkSigns", "LandmarkSignsXmas"]:
 		var h := root.get_node_or_null(holder)
 		if h != null:
 			for c in h.get_children():
