@@ -106,12 +106,15 @@ var summer_meshes: Array[MeshInstance3D] = []
 var xmas_meshes: Array[MeshInstance3D] = []
 ## Triangles of the merged meshes (what the merge kept), for the log line and the check.
 var merged_tris := 0
+## The city (`build`): its Christmas set takes `xmas_meshes` in.
+var _map: Node3D
 
 
 ## Builds every place of TABLE (all of them, or with `solo_site` set only the rows that name it),
 ## then merges the poured dressing. `ctx` is what main.gd hands every place (place.gd).
 func build(map: Node3D, ctx: Dictionary, solo_site := "") -> void:
 	var t_all := Time.get_ticks_usec()
+	_map = map
 	# The places read the map's data (`map.data`): on the prebuilt city it is the index only once
 	# SectorStreamer.open has handed it over; empty, places come out bare there and nowhere else.
 	if "index_data" in map and not (map.index_data as Dictionary).is_empty() and (map.data as Dictionary).is_empty():
@@ -142,7 +145,7 @@ func build(map: Node3D, ctx: Dictionary, solo_site := "") -> void:
 		built += 1
 		print("places: %s %d triangles, %d own parts, %.1f ms" % [row["key"], tris, own, ms])
 		await LoadYield.tick("place %s" % row["key"])
-	_merge(map)
+	_merge()
 	bind_season(ctx.get("weather") as Node)
 	print("places: %d places, %d triangles, %d sector meshes, %d own parts, built in %.0f ms" % [
 			built, tris_all, sector_meshes.size(), own_all, float(Time.get_ticks_usec() - t_all) / 1000.0])
@@ -176,7 +179,7 @@ func take_set(arrays: Array, shadows: bool, sector_anchor: Vector2, set_group: S
 ## One MeshInstance3D per (cell, shadows): the poured arrays concatenated as they are (positions,
 ## normals, colours and both UV sets are copied value for value, so the actors' material reads
 ## exactly what it read before). Nothing is read back from the graphics chip.
-func _merge(map: Node3D) -> void:
+func _merge() -> void:
 	var groups := {}  # "cx_cz_shadows" -> {"cx", "cz", "shadows", "set", "surfaces"}
 	for rec: Array in _poured:
 		var anchor: Vector2 = rec[2]
@@ -210,8 +213,8 @@ func _merge(map: Node3D) -> void:
 			mi.add_to_group(&"summer_set")
 			summer_meshes.append(mi)
 		elif g["set"] == &"xmas_set":
-			if map != null and map.has_method("join_xmas"):
-				map.call("join_xmas", mi)
+			if _map != null and _map.has_method("join_xmas"):
+				_map.call("join_xmas", mi)
 			xmas_meshes.append(mi)
 		else:
 			sector_meshes.append(mi)
