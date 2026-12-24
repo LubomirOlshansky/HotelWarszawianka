@@ -1590,15 +1590,22 @@ func close_shot(focus: Vector3) -> Vector4:
 	return Vector4(focus.x, focus.y, focus.z, 1.0)
 
 
+## What must not hide behind a house or a tree this frame: the vehicle at `pos`, or the people of a picture.
+func shows(pos: Vector3) -> Vector3:
+	return pos
+
+
 ## The follow camera's yaw this frame (degrees; `yaw` is the camera's own): a picture is taken from its own side.
-func turn_view(yaw: float) -> float:
+## `from_above`: the player's view is the map's (north up, straight down).
+func turn_view(yaw: float, _from_above := false) -> float:
 	return yaw
 
 
 ## The camera's own tilt for a place that hides its ground at the player's angle (a stadium's pitch from the air):
-## (degrees over the ground, share 0..1 of the way there). It only ever looks further down than the player chose.
-func tilt() -> Vector2:
-	return Vector2.ZERO
+## (degrees over the ground, share 0..1 of the way there, 1.0: at any angle of the player's). With z 0 it only ever
+## looks further down than the player chose; with 1 it is this angle for everybody (a picture's own frame).
+func tilt() -> Vector3:
+	return Vector3.ZERO
 
 
 ## Back to idle: a subclass clears its own run here.

@@ -3604,7 +3604,7 @@ func _build_ctx() -> GameCtx:
 	_ctx.missions = missions
 	_ctx.graph = graph
 	_ctx.traffic = traffic
-	_ctx.place_car = _place_car; _ctx.fcam = fcam; _ctx.walkers = walkers; _ctx.lend_view = func(v: int) -> void: _set_view(v if v >= 0 else settings.camera_view, false, false)
+	_ctx.place_car = _place_car; _ctx.fcam = fcam; _ctx.car_view = func() -> float: return fcam.start_from(base_size, true, false); _ctx.walkers = walkers; _ctx.lend_view = func(v: int) -> void: _set_view(v if v >= 0 else settings.camera_view, false, false)
 	_ctx.jobs = jobs
 	_ctx.rides = rides
 	_ctx.police = police
@@ -5950,12 +5950,13 @@ func _process(dt: float) -> void:
 	hud.update_minimap(Vector2(pos.x, pos.z), heading, deg_to_rad(cam_yaw), speed)
 	# The see-through hole: aimed at the cabin and smaller for the helicopter, which is
 	# rarely hidden; a full-size one cuts into the roof edge it has landed on.
-	var car_view := cam.global_transform.affine_inverse() * (pos + Vector3(0, 3.5 if flying else 1.0, 0))
+	var seen := activities.shown(pos)  # a quest's picture opens it at its people
+	var car_view := cam.global_transform.affine_inverse() * (seen + Vector3(0, 3.5 if flying else 1.0, 0))
 	# F 2026-12-07: the window opens under a deck too, and reaches ahead to the street the car drives
 	# into (follow_camera.gd PEEK_*: the forward peek).
-	var peek := fcam.peek_point(pos, Vector3.ZERO if flying else car.vel, flying, dt)
+	var peek := fcam.peek_point(seen, Vector3.ZERO if flying else car.vel, flying, dt)
 	var hole_size := clampf(cam.size * 0.11, minf(7.0, cam.size * 0.2), 20.0) * (0.55 if flying else 1.0)
-	var hole := hole_size * fcam.ghost_gate(map, cam.global_transform.basis, pos, flying, flags.ghost_debug > 0, dt, _deck_hid, peek)
+	var hole := hole_size * fcam.ghost_gate(map, cam.global_transform.basis, seen, flying, flags.ghost_debug > 0, dt, _deck_hid, peek)
 	# F 2026-12-19: a tree crown over the car opens the leaves' hole alone (follow_camera.gd `crowned`).
 	var leaf_hole := hole_size * fcam.crown_shown()
 	if flags.no_ghost or top_down or eyes.on:
@@ -5964,7 +5965,7 @@ func _process(dt: float) -> void:
 	building_mat.set_shader_parameter("fade_radius", hole)
 	for m: ShaderMaterial in _wall_marks_material():  # W9: the words on walls go with their wall
 		m.set_shader_parameter("fade_radius", hole)
-	_update_ghost(pos, car_view, peek)
+	_update_ghost(seen, car_view, peek)
 	for m in map.fade_materials:
 		m.set_shader_parameter("car_view", car_view)
 		m.set_shader_parameter("fade_radius", (leaf_hole if m == map.leaf_material else hole) * 0.8)
@@ -7053,7 +7054,7 @@ func _update_camera(dt: float) -> void:
 	else:
 		fcam.stop_turning()
 		cam_yaw = lerpf(cam_yaw, cam_yaw_target, 1.0 - exp(-8.0 * dt))
-	cam_yaw = cam_yaw if top_down or fcam.eyed() else activities.turned(cam_yaw)  # a quest's picture
+	cam_yaw = cam_yaw if fcam.eyed() else activities.turned(cam_yaw, top_down)  # a quest's picture
 	_boat_look = boat_race.look(dt) if boat_race != null and not flying else Vector2.ZERO  # the Szprotka look
 	var basis := Basis.from_euler(Vector3(deg_to_rad(_view_pitch()), deg_to_rad(cam_yaw), deg_to_rad(_boat_look.y)))
 	var focus := vehicle.get_global_transform_interpolated().origin
@@ -7207,7 +7208,7 @@ var _boat_look := Vector2.ZERO  ## boat_race.gd `look` this frame: (degrees lowe
 var boat_camera_reset := func() -> void: fcam.reset_boat_frame(); _boat_look = Vector2.ZERO; _view_size = base_size; cam_focus = car.global_position if is_instance_valid(car) and car.is_inside_tree() else cam_focus  # WORKAROUND(arch): TD-53, every v2 exit hands the view back to the car
 ## The camera's pitch this frame: the road view's straight down, or the player's setting.
 func _view_pitch() -> float:
-	return TOP_DOWN_PITCH if top_down else activities.tilted(minf(fcam.pitch_now(camera_pitch) + _boat_look.x, -10.0))
+	return activities.tilted(TOP_DOWN_PITCH if top_down else minf(fcam.pitch_now(camera_pitch) + _boat_look.x, -10.0))
 
 
 func _camera_far(distance: float, size: float, driving := false) -> float:

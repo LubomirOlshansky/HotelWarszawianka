@@ -317,10 +317,10 @@ func close_shot(focus: Vector3) -> Vector4:
 	return Vector4(mid.x, focus.y + CLUB_UP, mid.z, CLUB_NEAR)
 
 
-func tilt() -> Vector2:
+func tilt() -> Vector3:
 	if stage == Stage.NONE or phase == Phase.IDLE or not bool(vehicle.call()[2]):
-		return Vector2.ZERO
-	return Vector2(TILT, smoothstep(TILT_FAR, TILT_NEAR, _flat(vehicle.call()[0], _ring_at())))
+		return Vector3.ZERO
+	return Vector3(TILT, smoothstep(TILT_FAR, TILT_NEAR, _flat(vehicle.call()[0], _ring_at())), 0.0)
 
 
 # --- the run --------------------------------------------------------------------------------------
