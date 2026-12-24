@@ -480,13 +480,6 @@ func playing() -> bool:
 	return _playing >= 0
 
 
-func played_total() -> int:
-	var n := 0
-	for s in spots:
-		n += int(wallet != null and wallet.tapes.has(str(s["id"])))
-	return n
-
-
 ## The tape-rewind sound, made once: 1.3 s of a fast warbling whir rising in pitch with tape
 ## flutter and hiss, the click of the stop at the end (mono, 22.05 kHz, 16 bit; seeded noise).
 static func rewind_sound() -> AudioStreamWAV:

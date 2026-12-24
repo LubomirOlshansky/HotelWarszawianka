@@ -97,6 +97,7 @@ const MANSJONARIA_BLOCK := "101331240"
 ## the landmark reads better in each, so the block goes.
 const LM_BLOCKS := [
 	"30621661",  # Kaskada: glass, stone screens and turret are built whole in daszynski.gd
+	"151852496", "151852497",  # Plac Zamkowy by Piwna: the coloured fronts, built whole (zamkowy_rows.gd).
 	"157249691",  # Kopernika 8/18: built whole with its balconies (landmarks/okolnik.gd).
 	"977512065",  # Fabryka Norblina's food hall is built whole in norblin.gd
 	"238169923",  # The PEPEO ŻUBR tower: shaft, glass side and base are built whole in pepeo_tower.gd

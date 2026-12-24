@@ -731,6 +731,11 @@ const PAINT_ZONES := [
 	# the school on ul. Grzybowska behind Atrium: cream, not orange
 	{"roof": "#8d8a85", "wall": "#d6cab0", "ring": [Vector2(-1994.2, -122.2), Vector2(-1964.4, -144.6), Vector2(-1960.8, -142.7),
 		Vector2(-1944.7, -119.4), Vector2(-1940.2, -101.8), Vector2(-1958.7, -96.8), Vector2(-1966.7, -84.9), Vector2(-1982.6, -80.4)]},
+	# Plac Zamkowy's frame (2026-12-24, 3D view): the house beside St Anne's nave, the one north of Kozia's
+	# tiled row, the white block at the frame's left edge
+	{"roof": "#8f9ca6", "wall": "#ecd9c6", "ring": [Vector2(-672.0, -1396.0), Vector2(-636.0, -1396.0), Vector2(-636.0, -1324.0), Vector2(-672.0, -1324.0)]},
+	{"roof": "#c1573c", "wall": "#eed2ae", "ring": [Vector2(-784.0, -1338.0), Vector2(-755.8, -1338.0), Vector2(-755.8, -1316.2), Vector2(-784.0, -1312.0)]},
+	{"roof": "#d9d6cc", "wall": "#eeeae0", "ring": [Vector2(-806.0, -1170.0), Vector2(-779.6, -1170.0), Vector2(-779.6, -1140.0), Vector2(-806.0, -1140.0)]},
 ]
 
 
@@ -760,12 +765,12 @@ const SKINS := [
 	# The cathedral's roof is green copper (2026-11-14, photo and orthophoto); LoD2 draws it steeper than
 	# the default 0.7, so `steep` 0.3 keeps its slopes in the roof colour, not the brick.
 	# Floodlit at night like the real one (F, 2026-11-26; M_GOTHIC_LIT).
-	{"key": "archikatedra", "osm": "Archikatedra pw. Świętego Jana Chrzciciela", "mode": M_GOTHIC_LIT, "wall": "#9a4b38", "roof": "#829a8f",
+	{"key": "archikatedra", "osm": "Archikatedra pw. Świętego Jana Chrzciciela", "mode": M_GOTHIC_LIT, "wall": "#bf7259", "roof": "#a6cab4",
 			"steep": 0.3},
 	# The Jesuit church (F's Old Town trailer pass, 2026-11-08): LoD2 draws the church with its tower
 	# over 55 m, so the bake gave it the office towers' blue glass. Salmon plaster with white
 	# pilasters on Świętojańska and the brick tower above the roofs (Mapillary photos, refs/oldtown_jezuici2).
-	{"key": "jezuici", "osm": "Sanktuarium Matki Bożej Łaskawej", "model": true, "mode": M_MONUMENT, "wall": "#dd8f82", "roof": "#6a4d44"},
+	{"key": "jezuici", "osm": "Sanktuarium Matki Bożej Łaskawej", "model": true, "mode": M_MONUMENT, "wall": "#dd8f82", "roof": "#a85a4a"},
 	# St Anne's is a model now, whole (F, 2026-11-26): the church and, by `runs`, the bell tower's two
 	# OSM blocks (the square and the octagon on it, both centred there).
 	{"key": "sw_anna", "osm": "Kościół pw. Świętej Anny", "model": true, "runs": [[-689.2, -1379.6]], "mode": M_MONUMENT,
@@ -1137,7 +1142,7 @@ const JM_HUT_LIST := [
 ]
 
 
-## The rides and the big pieces (from JM_PLAN, nudged where the map's 1-5 m error put them on huts).
+## The rides and the big pieces (from the official map, nudged where the map's 1-5 m error put them on huts).
 const JM_TREE := Vector2(197.0, 9.5)
 
 
@@ -1554,6 +1559,8 @@ const RPO_AT := Vector2(-1269.5, -1481.6)
 ## stepped granite base, the pedestal, the 12 m shaft, the capital and the king in bronze with
 ## his cross raised and his sabre. A circle zone round it; the same on both city paths.
 const ZYGMUNT := Vector2(-724.2, -1465.4)
+## The oak in its round bench by the castle's west wing (old_town.gd `_zamkowy_oak`, leaves in zamkowy_summer.gd).
+const ZAMKOWY_OAK := Vector2(-682.4, -1552.2)
 
 
 ## The plaza: radius to the first tread, the arc's two ends (degrees, 0 east, 90 south), the tread

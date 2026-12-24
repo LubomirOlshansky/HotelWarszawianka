@@ -48,16 +48,6 @@ const SZ_AT := Vector2(-321.5, -945.5)
 const SZ_FACE := Vector2(0.45, 0.89)
 
 
-## Whether every point of a flat [x, z, x, z ...] line lies on the ring.
-static func mk_covers_line(flat: Array, grow := 0.0) -> bool:
-	if flat.size() < 2:
-		return false
-	for i in range(0, flat.size() - 1, 2):
-		if not mk_covers(Vector2(float(flat[i]), float(flat[i + 1])), grow):
-			return false
-	return true
-
-
 static func _mk_p(r: float, a: float) -> Vector2:
 	return MK_C + Vector2(cos(deg_to_rad(a)), sin(deg_to_rad(a))) * r
 

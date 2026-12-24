@@ -5,7 +5,6 @@
 adwentysci.md
 alberta.md
 anna.md
-archikatedra.md
 arkadia.md
 ateneum.md
 augustyn.md
@@ -180,7 +179,6 @@ trojca.md
 trojca_solec.md
 uczennice_boskiego_mistrza.md
 ufficio_primo.md
-ujazdowski.md
 ujazdowskie_row1.md
 ujazdowskie_row2.md
 underpass-emilii-plater.md

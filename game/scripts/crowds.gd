@@ -2694,11 +2694,6 @@ static func _ring_len(ring: Array) -> float:
 	return l
 
 
-## F's asks: whether the band is shown now (for check_crowds and the log).
-func ring_on() -> bool:
-	return _ring != null and _ring.visible
-
-
 # --- drawing -------------------------------------------------------------------------------
 
 func _build_drawing() -> void:

@@ -662,10 +662,6 @@ func _drop_question() -> void:
 		hud.hide_card()
 
 
-func is_asking() -> bool:
-	return _asking
-
-
 ## A button of the question: 0 drives in (the card opens), 1 not now (asked again once the car
 ## has left the forecourt).
 func card_pressed(index: int) -> void:

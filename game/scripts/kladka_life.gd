@@ -43,7 +43,6 @@ const RIDERS := [
 	[2, "day", -0.5, 5.6, 0.3, "#e0b23a"], [0, "all", 0.9, 5.4, 0.62, "#7a4fa8"], [0, "eve", -0.8, 6.0, 0.9, "#f2efe8"],
 	[1, "eve", 0.2, 3.4, 0.2, "#e57aa0"],
 ]
-const RIDE_KINDS := {"scooter": 0, "blader": 1, "cyclist": 2}
 ## A rider's lane does not come closer than this to the walk's edge (m).
 const EDGE := 0.8
 const CHILD_SCALE := 0.62

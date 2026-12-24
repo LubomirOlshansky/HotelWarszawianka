@@ -16,6 +16,7 @@ One table in the ledger folder, `life.md`. Every cell of the frame (A1 to C5) ge
 | --- | --- | --- | --- | --- | --- |
 
 - **One hero**, with a colour that nothing else in the frame has, on screen at 0 s and in sight at least two thirds of the loop.
+- **The hero is something that really happens at this place, stretched a little** (F, 2026-12-24): `../still-reel/ideas.md` has the test, the used ones and real events by place.
 - **One big slow thing** (bus, tram, barge, crane, flock): people are 6 to 21 px, they are texture.
 - **Small finds in different corners** (F, 2026-12-23: fun to look around in, so that the eye stops). About one per two cells.
 - Cars: no two alike in a row; at least five colours and four shapes. Parked cars count.
