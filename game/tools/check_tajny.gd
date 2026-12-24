@@ -794,7 +794,7 @@ func _first_call() -> void:
 	hud.press(1)
 	_expect(t.idle() and t.declines == 1 and not t.holds_opening() and director.inbox().is_empty(),
 			"decline frees the slot without adding a miss")
-	_expect(not guide._later_due and StoryArc.presented(w.intro, StoryArc.TAJNY_KEY), "the SMS replaces the refusal-to-Janusz chain")
+	_expect(guide._later_due and StoryArc.presented(w.intro, StoryArc.TAJNY_KEY), "LATER leads somewhere: two things to do close by are on the way (first10.gd `later_choice`)")
 	var row := story.phone_story([], director.inbox())
 	_expect(row.action == "callback" and row.text == StoryArc.hook(StoryArc.TAJNY_KEY, "sms") and not row.missed,
 			"STORY keeps Kebabulo's CALL BACK SMS after a refusal")
@@ -1128,6 +1128,8 @@ func _retry_restart() -> void:
 				_tick_story(story, 90.0)
 				_expect(t.phase == Tajny.Phase.RING and w.keep.get(RETRY_KEY, {}).get("n") == 1,
 						"the first visible re-ring is recorded before an answer")
+				_expect(t.w("ring_again")[1] in hud.body_en and t.w("ring_heli")[1] in hud.body_en,
+						"the re-ring has new words and still promises the helicopter: %s" % hud.body_en)
 			"offer", "expired":
 				hud.press(0)
 				if state == "expired":
@@ -1166,6 +1168,7 @@ func _retry_restart() -> void:
 			if state == "retry_ring":
 				_expect(t.phase == Tajny.Phase.RING and not back.keep.has(RETRY_KEY),
 						"restarting during the first re-ring preserves its spent attempt")
+				_expect(t.w("ring_last")[1] in hud.body_en, "the second re-ring has its own words: %s" % hud.body_en)
 			if state == "missed":
 				t._process(t.card_life + 0.1)
 				_expect(director.inbox().size() == 1, "a missed re-ring replaces the restored badge")
