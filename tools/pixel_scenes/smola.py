@@ -84,6 +84,8 @@ def own_clothes(a):
 
 
 HERO_GO = own_clothes(BACK_GO)
+SOLE = [(lambda r, g, b: (b > 90) & (r > 70) & (g < 60), (176, 172, 188))]  # a lifted shoe shows its sole, and it isn't purple
+HERO_GO, MATI_GO = dress(HERO_GO, SOLE), dress(MATI_GO, SOLE)
 WALK = [regular(a) for a in (STAND, STEP, STEP2, STEP)]
 
 
@@ -196,6 +198,8 @@ def widen(a, n=26, edges=None):
             down = i // 2
             c = np.zeros((b.shape[0], 4), np.uint8)
             c[down:] = b[: b.shape[0] - down, col]
+            if i > 8:  # the light on the shoulder ends there; only the dark line goes on
+                c[(c[..., :3].max(-1) > 110) & (c[..., 3] > 0), :3] = (42, 28, 66)
             out[:, n + col + step * i] = c
     out = np.vstack([out[: y1 - 3], np.repeat(out[y1 - 4 : y1 - 3], 110, 0)])
     if edges is not None:
@@ -206,6 +210,7 @@ def widen(a, n=26, edges=None):
 
 
 WIDE = widen(FACE[0])
+MATI_CALM = [Image.fromarray((np.array(a) * (0.86, 0.86, 0.94, 1)).astype(np.uint8)) for a in MATI]  # the same night on both faces
 FACES = {k: widen(a, edges=WIDE) for k, a in zip(("still", "blink", "say", "down", "nod", "past"), FACE)}
 
 
@@ -225,11 +230,10 @@ def face(im, name, x=48, y=0):
 
 
 def d_up():
-    """Up along his jacket, and there he is. Ends on the picture the questions start from."""
+    """And there he is, looking past you, then at you. Ends on the picture the questions start from."""
     for f in range(20):
         im = behind(f)
-        k = 1 - (1 - min(1.0, f / 12)) ** 3
-        face(im, "blink" if f in (15, 16) else "still", y=round(-92 + 92 * k))
+        face(im, "past" if f < 9 else "blink" if f < 11 else "still")
         yield im
 
 
@@ -394,8 +398,8 @@ def o_beside():
         im = behind(f, 120)
         a = FACES["say" if 40 <= f < 50 and f // 2 % 2 == 0 else "blink" if f in (12, 13, 55) else "past" if 34 <= f < 38 else "still"]
         lay(im, a, 138 - a.width / 2, -6)
-        m = widen(MATI[0 if f < 8 else 1 if f < 10 else 5 if f < 18 else 3 if f < 21 else 4 if f < 30 and f // 2 % 2 else 3 if f < 52 else 2])
-        lay(im, m, 46 - m.width / 2, 2)
+        m = widen(MATI_CALM[0 if f < 8 else 1 if f < 10 else 5 if f < 18 else 3 if f < 21 else 4 if f < 30 and f // 2 % 2 else 3 if f < 52 else 2])
+        lay(im, m, 46 - m.width / 2, -16)
         yield im
 
 
