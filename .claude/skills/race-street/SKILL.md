@@ -132,3 +132,7 @@ what other houses use.
 - A landmark site (`landmarks.gd`) already draws its house: don't lay a front over it.
 - Flat paint on the road in the models' material disappears under the ground: closed_course_scene.gd `_paint` has the right one.
 - Google's pictures and the pair sheets stay in `refs/`.
+- Later options, all in `street_parts.gd` with a comment each: extras `kos_balusters`, `kos_rails`, `kos_patch`, `kos_mirror`, `picture`;
+  stands `oldplane` (an old leaning street tree, `lean`) and `yardfence`; `pairs` with `gone`, `flat_from` and `single`; `panes` with `sills`.
+- The street level goes in runs of 125 m, houses and stands in one mesh, and a run is not drawn past `STREET_SEEN`: with the runs at
+  60 and 200 m the lap cost 20 draw calls more than bare, so now 12 (closed_course_scene.gd).

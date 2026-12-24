@@ -2,7 +2,7 @@
 """The streets of a race course as the driver sees them, beside Street View of the same spots: what the
 street critic (agent `street-critic`) judges and the builder of a stretch works from (skill `race-street`).
 
-    python3 -I tools/race_street.py shoot COURSE [--step=20] [--from=0] [--to=9999] [--jobs=2] [--clock=13:00]
+    python3 -I tools/race_street.py shoot COURSE [--step=20] [--from=0] [--to=9999] [--jobs=2] [--clock=13:00] [--time=night]
           the game's pictures: the race's own camera every STEP metres of the lap, ahead and to each side
           (game/scripts/race_walk.gd), into build/race_street/COURSE/NAME (--name=now)
     python3 -I tools/race_street.py photos COURSE [--name=now]
@@ -62,7 +62,7 @@ def shoot(a):
         os.makedirs(part, exist_ok=True)
         cmd = [os.environ.get("GODOT", "godot"), "--path", os.path.join(ROOT, "game"), "--fixed-fps", "30",
                "--resolution", "%dx%d" % SIZE, "--", "--nosave", "--prebuilt", f"--quality={a.quality}", "--governor=off",
-               "--weather=clear", f"--clock={a.clock}", f"--out={part}",
+               "--weather=clear", f"--clock={a.clock}", *([f"--time={a.time}"] if a.time else []), f"--out={part}",
                f"--closed-race=go:course:{a.course}:walk:{a.step:g},{mine[0]:g},{mine[-1] + 0.5:g}"]
         if not os.environ.get("DISPLAY") and sys.platform != "darwin":
             cmd = ["xvfb-run", "-a", "-s", "-screen 0 1280x720x24"] + cmd
@@ -178,6 +178,7 @@ def main():
     ap.add_argument("--to", type=float, default=9999.0)
     ap.add_argument("--jobs", type=int, default=2)
     ap.add_argument("--clock", default="13:00")
+    ap.add_argument("--time", default="", help="day, dusk or night (the game's --time)")
     ap.add_argument("--quality", default="high")
     ap.add_argument("--timeout", type=float, default=900.0)
     ap.add_argument("--many", action="store_true")

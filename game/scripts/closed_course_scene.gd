@@ -84,9 +84,10 @@ const START_TURN := 0.15
 const START_FOOT := 1.9
 
 ## The street level's stands go in lots of this many metres of the lap.
-const STREET_RUN := 60.0
-## The houses go in longer ones: the row on one street is one mesh.
-const HOUSE_RUN := 200.0
+const STREET_RUN := 125.0
+## Metres from the lens to the nearest end of a run beyond which the street level is not drawn: down a straight a front is a
+## few pixels wide there.
+const STREET_SEEN := 190.0
 
 const RED := Color("#d8262b")
 const WHITE := Color("#f6f3ec")
@@ -269,7 +270,7 @@ func _street_level(data: Dictionary, material: Material) -> void:
 	var ground := func(x: float, z: float) -> float: return _height(Vector2(x, z), _course.pose(_course.spot(_course.along(Vector2(x, z)))).origin.y)
 	var rows: Dictionary[int, SurfaceTool] = {}
 	for row: Dictionary in data["houses"]:
-		StreetLevel.add_house(_lot(rows, _course.along(_at(row["from"])), HOUSE_RUN), row, ground)
+		StreetLevel.add_house(_lot(rows, _course.along(_at(row["from"]))), row, ground)
 		_solid(StreetLevel.wall_block(_at(row["from"]), _at(row["to"]), StreetLevel.THICK, -1.0, float(row["h"]), ground))
 		if row.has("slabs") or row.has("bays"):
 			_solid(StreetLevel.wall_block(_at(row["from"]), _at(row["to"]), StreetLevel.THICK + 0.9, float(row["gf"]), float(row["h"]), ground))
@@ -277,13 +278,11 @@ func _street_level(data: Dictionary, material: Material) -> void:
 		var line: Array = row["line"]
 		for i in line.size() - 1:
 			_solid(StreetLevel.wall_block(_at(line[i]), _at(line[i + 1]), float(row["out"]), float(row["low"]), float(row["high"]), ground))
-	var lots: Dictionary[int, SurfaceTool] = {}
 	for row: Array in data["stands"]:
-		StreetLevel.add_stand(_lot(lots, row[1]), row, _course, ground)
-	for k: int in lots:
-		_piece(self, lots[k], material, "Street")
+		StreetLevel.add_stand(_lot(rows, row[1]), row, _course, ground)
 	for k: int in rows:
-		_piece(self, rows[k], material, "House")
+		var piece := _piece(self, rows[k], material, "Street")
+		piece.visibility_range_end = STREET_SEEN + piece.mesh.get_aabb().size.length() * 0.5
 	things = RaceThings.new()
 	things.name = "RaceThings"
 	add_child(things)
@@ -300,8 +299,8 @@ static func _at(p: Array) -> Vector2:
 	return Vector2(p[0], p[1])
 
 
-func _lot(lots: Dictionary[int, SurfaceTool], m: float, run := STREET_RUN) -> SurfaceTool:
-	var k := int(m / run)
+func _lot(lots: Dictionary[int, SurfaceTool], m: float) -> SurfaceTool:
+	var k := int(m / STREET_RUN)
 	if not lots.has(k):
 		lots[k] = _begin()
 	return lots[k]
