@@ -101,7 +101,8 @@ static func make(v: PackedStringArray, map: Node, world: Node3D, m: Node) -> Nod
 	r.physics_interpolation_mode = Node.PHYSICS_INTERPOLATION_MODE_OFF
 	world.add_child(r)
 	r.call("setup", spec, map)
-	for line: String in r.call("report"):
+	# A directed take (promo_play.gd) leaves by its cut, not by a loop: the slow loop check is for still shots.
+	for line: String in (r.call("report") if v[0] == "still" else []):
 		print("still reel: ", line)
 	return r
 
@@ -510,8 +511,14 @@ static func _mesh(id: String) -> ArrayMesh:
 		"balloons": return _balloons()
 		"piano": return _piano()
 		"hoist": return _hoist()
-		"kite": return _kite()
+		"kite": return _kite("#f8f8f4", "#e8283c")
+		"kite_sun": return _kite("#ffd21f", "#f08a2c")
 		"laundry": return _laundry()
+		"deckchair": return _deckchair(false)
+		"deckchair_taken": return _deckchair(true)
+		"meadow_stage": return _meadow_stage()
+		"mat": return _boxes([[Vector3(0.0, 0.04, 0.0), Vector3(0.75, 0.05, 1.9), ""]])
+		"daffodils": return _daffodils()
 		"balloon_boar": return _balloon_boar(false)
 		"balloon_boar_winter": return _balloon_boar(true)  # the same one in a red hat and a scarf
 		"kayak": return _boxes([[Vector3.ZERO, Vector3(0.62, 0.3, 2.6), "#f8f8f4"], [Vector3(0.0, 0.03, 0.0), Vector3(0.34, 0.24, 4.4), "#f8f8f4"],
@@ -570,6 +577,42 @@ static func _laundry() -> ArrayMesh:
 		list.append([Vector3(k[0], -0.03 - k[2] * 0.5, 0.0), Vector3(k[1], k[2], 0.05), k[3]])
 	list.append([Vector3(-0.5, -0.2, 0.0), Vector3(0.72, 0.24, 0.05), ""])  # a shirt: the sleeves, then the body
 	list.append([Vector3(-0.5, -0.4, 0.0), Vector3(0.42, 0.72, 0.06), ""])
+	return _boxes(list)
+
+
+## A wooden deckchair, its canvas in the instance's paint, empty or with somebody lying back in it.
+static func _deckchair(taken: bool) -> ArrayMesh:
+	var list := [[Vector3(-0.34, 0.2, 0.0), Vector3(0.06, 0.4, 1.3), "#c9a26a"], [Vector3(0.34, 0.2, 0.0), Vector3(0.06, 0.4, 1.3), "#c9a26a"]]
+	for i in 5:  # the canvas climbs from the feet to the head
+		list.append([Vector3(0.0, 0.34 + 0.05 * i * i, -0.5 + 0.27 * i), Vector3(0.6, 0.08, 0.3), ""])
+	if taken:
+		list.append_array([[Vector3(0.0, 0.5, -0.62), Vector3(0.3, 0.14, 0.75), "#35506e"], [Vector3(0.0, 0.8, 0.12), Vector3(0.42, 0.26, 0.55), "#e9e2d0"],
+				[Vector3(0.0, 1.2, 0.5), Vector3(0.24, 0.26, 0.26), "#e2b48c"], [Vector3(0.0, 1.32, 0.56), Vector3(0.27, 0.12, 0.28), "#4a3222"]])
+	return _boxes(list)
+
+
+## A low wooden stage on a lawn: two loudspeakers, a keyboard, a double bass, a string of paper flags behind. It plays towards -z.
+static func _meadow_stage() -> ArrayMesh:
+	var list := [[Vector3(0.0, 0.2, 0.0), Vector3(6.4, 0.4, 4.0), "#c39a63"], [Vector3(0.0, 0.42, 0.2), Vector3(4.6, 0.04, 2.4), "#b2483c"],
+			[Vector3(-1.7, 1.25, -0.6), Vector3(1.3, 0.12, 0.4), "#26282e"], [Vector3(-1.7, 0.8, -0.6), Vector3(0.1, 0.8, 0.1), "#26282e"],
+			[Vector3(0.55, 1.1, -0.35), Vector3(0.6, 1.0, 0.3), "#8a4a24"], [Vector3(0.55, 1.95, -0.35), Vector3(0.1, 0.8, 0.1), "#5a3018"]]
+	for x: float in [-2.9, 2.9]:
+		list.append([Vector3(x, 1.1, -1.5), Vector3(0.6, 1.4, 0.55), "#26282e"])
+		list.append([Vector3(x, 1.9, 1.8), Vector3(0.1, 3.2, 0.1), "#c9a26a"])
+	var flags := ["#ffd21f", "#f8f8f4", "#ef6a4c", "#38a3c9"]
+	for i in 12:
+		var u := (i + 0.5) / 12.0
+		list.append([Vector3(lerpf(-2.9, 2.9, u), 3.35 - 2.2 * u * (1.0 - u), 1.8), Vector3(0.36, 0.42, 0.05), flags[i % 4]])
+	return _boxes(list)
+
+
+## A bunch of yellow daffodils laid on the ground.
+static func _daffodils() -> ArrayMesh:
+	var list := [[Vector3(0.0, 0.1, 0.35), Vector3(0.22, 0.12, 0.6), "#4f8f3f"]]
+	for i in 9:
+		var at := Vector3((i % 3 - 1) * 0.2, 0.18 + 0.06 * (i % 2), (floori(i / 3.0) - 1) * 0.18 - 0.1)
+		list.append([at, Vector3(0.17, 0.12, 0.17), "#ffd21f"])
+		list.append([at + Vector3.UP * 0.08, Vector3(0.08, 0.08, 0.08), "#f08a2c"])
 	return _boxes(list)
 
 
@@ -635,15 +678,15 @@ static func _hoist() -> ArrayMesh:
 	return _boxes(list)
 
 
-## A white and red diamond kite with a tail, its face to whoever holds it.
-static func _kite() -> ArrayMesh:
+## A diamond kite of `top` colour with a `tail`, its face to whoever holds it: white and red, or the sunny yellow one.
+static func _kite(top: String, tail: String) -> ArrayMesh:
 	var list := []
 	for i in 9:
 		var y := -1.2 + i * 0.3
 		var w := 2.1 * (1.0 - absf(y - 0.3) / 1.6)
-		list.append([Vector3(0.0, y, 0.0), Vector3(maxf(w, 0.2), 0.3, 0.08), "#f8f8f4" if y > 0.2 else "#e8283c"])
+		list.append([Vector3(0.0, y, 0.0), Vector3(maxf(w, 0.2), 0.3, 0.08), top if y > 0.2 else tail])
 	for i in 6:
-		list.append([Vector3(0.12 * (1 if i % 2 == 0 else -1), -1.6 - i * 0.35, 0.0), Vector3(0.34, 0.16, 0.06), "#e8283c" if i % 2 == 0 else "#f8f8f4"])
+		list.append([Vector3(0.12 * (1 if i % 2 == 0 else -1), -1.6 - i * 0.35, 0.0), Vector3(0.34, 0.16, 0.06), tail if i % 2 == 0 else top])
 	return _boxes(list)
 
 

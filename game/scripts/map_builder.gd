@@ -10647,6 +10647,19 @@ const STAIR_SKIP: Array[Rect2] = [Rect2(-861.0, 540.0, 15.0, 12.0)]
 ## game/tools/check_site_ground.gd: every OSM flight end in a footprint, and every flight the site
 ## builds, lies in it.
 const SITE_FLIGHTS := {
+	# Młotek's entrance steps (landmarks/srodmiescie.gd `_build_mlotek_foot`): u 30.3..34.1, v 20.0..22.6
+	"mlotek": [
+		[Vector2(98.98, 38.28), Vector2(102.50, 36.84), Vector2(103.48, 39.24), Vector2(99.97, 40.68)],
+		# the broad stair down to the car park (mlotek_yard.gd), OSM 1361 and 1911 (upper run), 1910 (lower)
+		[Vector2(100.78, 41.87), Vector2(103.37, 40.80), Vector2(107.24, 50.24), Vector2(104.65, 51.30)],
+		[Vector2(99.74, 54.61), Vector2(105.47, 52.26), Vector2(107.67, 57.63), Vector2(101.94, 59.98)],
+		# the woods' flights down the escarpment (mlotek_yard.gd WOODS), OSM 1364, 1906, 1913, 1914, 1005
+		[Vector2(145.98, 56.01), Vector2(145.19, 56.18), Vector2(144.02, 50.69), Vector2(144.81, 50.52)],
+		[Vector2(133.77, 57.04), Vector2(133.06, 56.67), Vector2(136.43, 50.26), Vector2(137.14, 50.63)],
+		[Vector2(141.92, 44.17), Vector2(141.33, 43.62), Vector2(152.28, 31.93), Vector2(152.87, 32.48)],
+		[Vector2(145.32, 63.28), Vector2(145.02, 64.02), Vector2(140.68, 62.22), Vector2(140.98, 61.48)],
+		[Vector2(137.93, 60.29), Vector2(137.61, 61.03), Vector2(135.47, 60.11), Vector2(135.79, 59.37)],
+	],
 	# Kino Muranów (landmarks/muranow.gd KM_SIDE_N, KM_SIDE_S, KM_MAIN, KM_282), frame KM_O/KM_U/KM_V.
 	"kino_muranow": [
 		# north side flight, OSM 283: u -23.9..-11.5, v -9.4..-1.5
@@ -16029,7 +16042,7 @@ func _roof_dress(pos: PackedVector3Array, nrm: PackedVector3Array, col: PackedCo
 func _repaint_lod2(marks, pos: PackedVector3Array, nrm: PackedVector3Array, col: PackedColorArray,
 		uv2: PackedVector2Array, dropped: PackedByteArray, runs: Array[Vector3i], painted: PackedByteArray) -> Array:
 	var zoned: Dictionary[int, Color] = {}
-	col = _paint_zones(marks, pos, nrm, col, uv2, dropped, zoned)
+	col = _paint_zones(marks, pos, nrm, col, uv2, dropped, painted, zoned)
 	var typed := _typed_lod2(pos, nrm, col, uv2, runs, painted, marks)
 	col = _boulevard_dress(pos, nrm, typed[0], runs)
 	for t: int in zoned:
@@ -16040,9 +16053,11 @@ func _repaint_lod2(marks, pos: PackedVector3Array, nrm: PackedVector3Array, col:
 ## Single plain LoD2 houses repainted by plan (landmarks shared.gd PAINT_ZONES; F's Krakowskie above
 ## check, 2026-12-13): their roof faces (steeper than 0.3 or flat) take the zone's roof colour, their
 ## walls (probed a metre inside) its wall colour. A landmark's triangles (UV2.x >= 1), glass and
-## undersides are left alone. Load time only; the same on both city paths.
+## undersides are left alone. Its walls are marked in `painted` (the tenements' list), or the house
+## types would paint them again (Mila 6, 2026-12-24). Load time only; the same on both city paths.
 func _paint_zones(marks, pos: PackedVector3Array, nrm: PackedVector3Array, col: PackedColorArray,
-		uv2: PackedVector2Array, dropped: PackedByteArray, zoned: Dictionary[int, Color]) -> PackedColorArray:
+		uv2: PackedVector2Array, dropped: PackedByteArray, painted: PackedByteArray,
+		zoned: Dictionary[int, Color]) -> PackedColorArray:
 	var zones: Array = marks.paint_zones()
 	var boxes: Array[Rect2] = []
 	for z: Dictionary in zones:
@@ -16073,6 +16088,7 @@ func _paint_zones(marks, pos: PackedVector3Array, nrm: PackedVector3Array, col: 
 				var probe := at - Vector2(nrm[t].x, nrm[t].z).normalized()
 				if Geometry2D.is_point_in_polygon(probe, rings[k]):
 					var paint := Color(str(z["wall"]))
+					painted[t / 3] = 1
 					for v in 3:
 						col[t + v] = paint
 						zoned[t + v] = paint

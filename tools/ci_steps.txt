@@ -114,6 +114,7 @@ feedback             quick
 finite               smokelong
 first10              quick
 first10-run          local     slow
+firstflight          smoke
 firstlife            runs
 fixedfps             quick
 fixes                quick

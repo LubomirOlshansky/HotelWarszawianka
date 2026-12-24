@@ -192,7 +192,7 @@ const TOWERS := [
 	# parody name on the top floor, a red mast, and the stone office block round its foot (_babka).
 	{"key": "babka", "use": "mixed", "osm": "Babka Tower", "style": S_PUNCHED, "glass": "#d9d8d3", "roof": "#9b9794", "sign": "WEKTRA",
 			"sign_col": Color(0.3, 0.45, 1.0), "babka": true,
-			"with": [Vector2(-2739.5, -2255.0)]},  # the 34 m office block round its foot (_babka_block)
+			"with": [Vector2(-2739.5, -2255.0), Vector2(-2736.0, -2200.0)]},  # the 34 m block round its foot, the balcony row on the avenue (_babka_block, _babka_gallery)
 	# Atlas Tower (Al. Jerozolimskie 123A, 1999, 116 m; spec atlas-tower.md, _build_atlas_tower):
 	# white ceramic-tiled piers, mirror-blue NNW cylinder with three overhanging white rings,
 	# wide west curtain wall, stepped 116 m east wing, and white podium with proud blue entrance bay.
@@ -538,6 +538,48 @@ const INFO := {
 	"ilmet": ["Ilmet", "103 m.", "103 m."],
 	"platinum_a": ["Platinum Tower A", "83 m kremowego kamienia i szklanych balkonów.", "83 m of cream stone and glass balconies."],
 	"platinum_b": ["Platinum Tower B", "Bliźniak A: kamienne narożniki, szklane balkony.", "A's twin: stone corners, glass balconies."],
+	"hoza_1": ["Hoża 1",
+			"Kamienica Sukertów z 1912 roku. Od tyłu goła cegła, bo sąsiad nigdy nie wrócił.",
+			"The Sukert tenement of 1912. Bare brick at the back: its neighbour never came back."],
+	"mokotowska_73": ["Mokotowska 73",
+			"Kamienica w siatce. Czeka na remont dłużej niż Ty na światłach.",
+			"A tenement under a net. It has waited for repairs longer than you at the lights."],
+	"mokotowska_71": ["Mokotowska 71",
+			"Powojenny blok z balkonami na ogród.",
+			"A post-war block with balconies over the garden."],
+	"mokotowska_67": ["Mokotowska 67",
+			"Długi blok z białymi balkonami i gołębiem na ścianie.",
+			"A long block with white balconies and a pigeon on the wall."],
+	"mokotowska_69": ["Mokotowska 69",
+			"Okrągła kawiarnia w ogrodzie między blokami.",
+			"A round café in the garden between the blocks."],
+	"mokotowska_64": ["Plac Trzech Krzyży 3",
+			"Stare pałacowe fronty pod błękitnym dachem, w podwórzu nowy dom.",
+			"Old palace fronts under a blue roof, with a new house in the yard."],
+	"plac3krzyzy_16": ["Plac Trzech Krzyży 16",
+			"Biała kamienica na rogu Nowego Światu.",
+			"The white house on the corner of Nowy Świat."],
+	"ksiazeca_6": ["Książęca 6",
+			"Dwa srebrne hełmy i pięć okien jak bulaje. Morza brak.",
+			"Two silver caps and five round windows like portholes. No sea."],
+	"nowy_swiat_2": ["Nowy Świat 2",
+			"Kamienica na zakręcie. Zegar na dachu śpieszy się bardziej niż Ty.",
+			"The house on the bend. The watchmaker on its roof is in a bigger hurry than you."],
+	"nowy_swiat_4": ["Nowy Świat 4",
+			"Góra odświętna, parter po przejściach.",
+			"Sunday best upstairs, a hard life downstairs."],
+	"radoslawa_osiedle": ["Dzika 6",
+			"Osiedle z czerwonymi basztami. Klatka schodowa jak z zamku, winda jak z bloku.",
+			"The estate with red turrets. A castle's staircase, a block of flats' lift."],
+	"burakowska_16": ["Burakowska 16",
+			"Nowe bloki ze szklanymi balkonami. Widok na rondo, więc nudno nie jest.",
+			"New flats with glass balconies. They look at the roundabout, so it is never dull."],
+	"klopot_hotel": ["Hotel Kłopot",
+			"Hotel przy ulicy Kłopot. Nazwa uczciwa, śniadanie w cenie.",
+			"A hotel on Kłopot, which means Trouble Street. An honest name, breakfast included."],
+	"burakowska_yard": ["Podwórko na Burakowskiej",
+			"Stary dom z czerwonym dachem. Sąsiadów zburzono, on został.",
+			"An old house under a red roof. They pulled its neighbours down; it stayed."],
 	"pepeo_tower": ["Wieża PEPEO ŻUBR", "Beżowy kamień nad zielonym szkłem, na Grzybowskiej.", "Beige stone over green glass, on Grzybowska."],
 	"lucka": ["Łucka City", "Biały wieżowiec mieszkalny przy Łuckiej 15, 100 m, schodkami w dół do Łuckiej i do Prostej. Na dachu INTERBRUK.",
 			"A white residential tower at Łucka 15, 100 m, stepping down to Łucka and to Prosta. INTERBRUK on the roof."],
@@ -1542,6 +1584,30 @@ const INFO := {
 	"pomnik_powstania": ["Pomnik Powstania Warszawskiego",
 			"Wincenty Kućma, 1989. Powstańcy wybiegają spod walących się murów; obok zejście do kanału.",
 			"Wincenty Kućma, 1989. Insurgents run out from under falling walls; beside them, the descent into the sewers."],
+	"komora_celna": ["Komora Celna",
+			"Dawna komora celna na rogu Długiej i Miodowej, pod stromym dachem z dwoma rzędami okienek.",
+			"The old customs house on the corner of Długa and Miodowa, under a steep roof with two rows of dormers."],
+	"dluga_red_row": ["Czerwone dachy na Długiej",
+			"Pomarańczowa kamienica, kremowy narożnik i skrzydło w ogrodzie, wszystko pod czerwoną dachówką.",
+			"An orange house, a cream end house and a wing in the garden, all under red tiles."],
+	"dluga_19": ["Długa 19",
+			"Blok z lat 60.: loggie od podwórza, a na dachu trzy szklane daszki nad klatkami schodowymi.",
+			"A 1960s block of flats with loggias to the yard and three glass lights over its stairs on the roof."],
+	"schillera_4": ["Schillera 4",
+			"Bliźniak bloku z Długiej 19, po drugiej stronie wspólnego podwórza z drzewami.",
+			"The twin of the block at Długa 19, across a shared yard full of trees."],
+	"miodowa_23": ["Miodowa 23",
+			"Długi blok nad sklepami. Klatki schodowe oświetlają wysokie szklane pasy.",
+			"A long block over a row of shops. Tall strips of glass light its stairs."],
+	"miodowa_26": ["Miodowa 26",
+			"Klasycystyczny dom obok katedry polowej, z boniowanym parterem i blaszanym dachem.",
+			"A classicist house beside the Field Cathedral, with a rusticated ground floor and a metal roof."],
+	"dluga_22": ["Długa 22",
+			"Różowa kamienica z miedzianym dachem zamyka plac Krasińskich od wschodu.",
+			"A pink house with a copper roof end closes Krasiński Square to the east."],
+	"swietojerska_9": ["Świętojerska 9",
+			"Centrum doskonalenia nauczycieli: dwa równoległe skrzydła i niska sala między nimi.",
+			"A training centre for teachers: two parallel wings with a low hall between them."],
 	"krasinski": ["Pałac Krasińskich",
 			"Barok Tylmana z Gameren, 1677–1683. Dziś zbiory specjalne Biblioteki Narodowej.",
 			"Tylman van Gameren's baroque palace, 1677–1683. Today the National Library's special collections."],
@@ -2234,10 +2300,12 @@ const PARTS: Array[String] = [
 	"kaw",
 	"kladka",
 	"leszczynska",
+	"krzyzy_houses",
 	"kladka_houses",
 	"mdm",
 	"mdm_houses",
 	"mirek",
+	"mlotek",
 	"muranow",
 	"niecala",
 	"norblin",
@@ -2259,6 +2327,7 @@ const PARTS: Array[String] = [
 	"praga2",
 	"praga3",
 	"plac3krzyzy",
+	"radoslawa",
 	"railway",
 	"river",
 	"rynek_houses",
@@ -2282,6 +2351,7 @@ const PARTS: Array[String] = [
 	"wola_offices",
 	"daszynski",
 	"pepeo_tower",
+	"plac_krasinskich",
 	"towarowa",
 	"fuel",
 	"works",
@@ -2910,7 +2980,7 @@ func _find_sites() -> void:
 	# Sąd Najwyższy and the IPN, the whole complex (sad_najwyzszy.gd, 2026-12-23).
 	# Found (and built) before the monument: its beams' cells would cover the monument's tap.
 	_run(&"_find_sad_najwyzszy", [])
-	_run(&"_find_pomnik_powstania", [])
+	_run(&"_find_plac_krasinskich", [])
 	_run(&"_find_krasinski", [])
 	# The Długa whole-building models keep their courts open.
 	_run(&"_find_rpo", [])
@@ -3331,6 +3401,8 @@ func _find_sites() -> void:
 	_run(&"_find_n18_frontages", [])
 	_run(&"_find_mdm_houses", [])
 	# Houses with street fronts read from F's photos (2026-11-06): game/data/photo_fronts.json.
+	_run(&"_find_krzyzy_houses", [])
+	_run(&"_find_radoslawa", [])
 	_run(&"_find_photo_fronts", [])
 	# Street blocks with modelled fronts (Nowy Świat, 2026-11-06).
 	var tower_uses := {}
@@ -3685,6 +3757,22 @@ func build(surface, near := Rect2(), only := "") -> void:
 				_run(&"_build_bursa_salezjanska", [s])
 			"pomnik_powstania":
 				_run(&"_build_pomnik_powstania", [s])
+			"komora_celna":
+				_run(&"_build_komora_celna", [s])
+			"dluga_red_row":
+				_run(&"_build_dluga_red_row", [s])
+			"dluga_19":
+				_run(&"_build_dluga_19", [s])
+			"schillera_4":
+				_run(&"_build_schillera_4", [s])
+			"miodowa_23":
+				_run(&"_build_miodowa_23", [s])
+			"miodowa_26":
+				_run(&"_build_miodowa_26", [s])
+			"dluga_22":
+				_run(&"_build_dluga_22", [s])
+			"swietojerska_9":
+				_run(&"_build_swietojerska_9", [s])
 			"krasinski":
 				_run(&"_build_krasinski", [s])
 			"sad_najwyzszy":
@@ -4929,6 +5017,34 @@ func build(surface, near := Rect2(), only := "") -> void:
 				_run(&"_build_gigantami", [s])
 			"bez_kantow":
 				_run(&"_build_bez_kantow", [s])  # the whole block, Królewska 2 included (it replaces LoD2's wings)
+			"hoza_1":
+				_run(&"_build_hoza_1", [s])
+			"mokotowska_73":
+				_run(&"_build_mokotowska_73", [s])
+			"mokotowska_71":
+				_run(&"_build_mokotowska_71", [s])
+			"mokotowska_67":
+				_run(&"_build_mokotowska_67", [s])
+			"mokotowska_69":
+				_run(&"_build_mokotowska_69", [s])
+			"mokotowska_64":
+				_run(&"_build_mokotowska_64", [s])
+			"plac3krzyzy_16":
+				_run(&"_build_plac3krzyzy_16", [s])
+			"ksiazeca_6":
+				_run(&"_build_ksiazeca_6", [s])
+			"nowy_swiat_2":
+				_run(&"_build_nowy_swiat_2", [s])
+			"nowy_swiat_4":
+				_run(&"_build_nowy_swiat_4", [s])
+			"radoslawa_osiedle":
+				_run(&"_build_radoslawa_osiedle", [s])
+			"burakowska_16":
+				_run(&"_build_burakowska_16", [s])
+			"klopot_hotel":
+				_run(&"_build_klopot_hotel", [s])
+			"burakowska_yard":
+				_run(&"_build_burakowska_yard", [s])
 			"pepeo_tower":
 				_run(&"_build_pepeo_tower", [s])  # found by the tower table, its body in its own part
 			"grzybowska63":

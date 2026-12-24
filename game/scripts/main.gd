@@ -4193,7 +4193,7 @@ func _build_cassettes(world: Node3D) -> void:
 	cassettes.wallet = wallet
 	cassettes.hud = hud
 	cassettes.radio = radio
-	cassettes.world = world
+	cassettes.world = null if flags.hide_hud else world  # not drawn in a picture or a film of the city
 	cassettes.blip = _blip_sound
 	add_child(cassettes)
 	if not cassettes.load_data():

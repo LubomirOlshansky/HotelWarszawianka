@@ -504,6 +504,11 @@ class Hud extends CanvasLayer:
 	func set_quest_dots(points: PackedVector2Array, _colours: PackedColorArray) -> void:
 		dots = points.size()
 
+	## As hud.gd: a guided flight keeps the ▲ ▼ pads away.
+	var guided := false
+	func set_guided(on: bool) -> void:
+		guided = on
+
 	func set_hush(on: bool) -> void:
 		hush = on
 
@@ -533,6 +538,9 @@ class Hud extends CanvasLayer:
 	var calls_ok := true
 
 	func call_ok() -> bool:
+		return calls_ok
+
+	func offer_ok() -> bool:
 		return calls_ok
 
 	## What `ring_ok` answers (hud.gd: a ringing card may come up now, the owed chapter call's and the
