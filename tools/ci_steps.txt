@@ -200,6 +200,7 @@ oldtownroofs         smoke
 oldtram              quick
 opening              quick
 opening-drive        smoke     slow
+openpassages         quick
 osmroofs             quick
 outline              roads
 overrides            quick
@@ -229,7 +230,9 @@ pause-run            smoke
 phonebench           quick
 phonehub             quick
 photofronts          quick
+pixelscenes          quick
 places               quick
+placescenes          quick
 placescripts         quick
 placzamkowy          quick
 plain                runs
@@ -276,6 +279,7 @@ rideplay             quick
 rides                quick
 rivals               quick
 roadarrow            quick
+roadlayers           quick
 roadlife             quick
 roadprofiles         smoke
 roads                roads
@@ -366,6 +370,8 @@ vipkac-run           local     slow
 walk                 smoke     slow
 water                water     slow
 water-prebuilt       smoke     slow
+wedding              quick
+weddingquest         quick
 wellness             quick
 wetstreaks           quick
 workerbuild          smoke

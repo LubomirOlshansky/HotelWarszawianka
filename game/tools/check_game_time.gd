@@ -408,6 +408,12 @@ func _run() -> void:
 	tod.fixed_start = -1.0
 	tod.hour = 14.0
 	_expect(not a._night_line().is_empty(), "a night run offered at 14:00 doesn't say when it starts")
+	_expect("Tonight" in str(a._night_line()[1]), "a night run offered at 14:00 isn't tonight's")
+	a.run_hours = Vector2(12, 15)
+	tod.hour = 17.0
+	_expect("12:00" in str(a._night_line()[1]) and not "Tonight" in str(a._night_line()[1]), "a run at noon is offered for tonight")
+	a.run_hours = Vector2(21, 4)
+	tod.hour = 14.0
 	a.start()
 	_expect(GameTime.in_hours(float(tod.local_clock()["hour"]), a.run_hours), "a night run taken at 14:00 didn't jump the clock")
 	_expect(a._night_line().is_empty(), "a night run at night still says when it starts")

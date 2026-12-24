@@ -89,7 +89,6 @@ const SEBA_WIN := "Wisła jest moja, mordo. Trzy razy ci to pokazałem."
 ## hud.gd as rivals.gd asks of it beyond the shared stand-in: the card's picture (freed at once), the
 ## final's mark (hud.markers, read from the shared stand-in), the ghost finger, the wallet's numbers, the full map (`cards_up`), the pixel size.
 class PlayHud extends Fakes.Hud:
-	var pt := 2.0
 	var map_open := false
 	var finger := false
 	var finger_calls: Array[bool] = []
@@ -98,6 +97,9 @@ class PlayHud extends Fakes.Hud:
 	## Each banner as [text, colour], every call.
 	var banner_cols: Array = []
 
+	func _init() -> void:
+		pt = 2.0
+
 	func show_banner(text: String, a: Color) -> void:
 		super(text, a)
 		banner_cols.append([text, a])
@@ -105,9 +107,9 @@ class PlayHud extends Fakes.Hud:
 	func cards_up() -> bool:
 		return super() or map_open
 
-	func set_card_art(art: Control, _left := false, _below := false) -> void:
+	func set_card_art(a: Control, _left := false, _below := false) -> void:
 		arts += 1
-		art.free()
+		a.free()
 
 	func ghost_finger(on: bool) -> void:
 		finger = on

@@ -80,6 +80,7 @@ func _run() -> void:
 	_clock()
 	_promo()
 	_video_rigs()
+	_still_reels()
 	_riders_back()
 	await _touches_reach_the_panel()
 	if _fails.is_empty():
@@ -127,6 +128,57 @@ func _video_rigs() -> void:
 	world.free()
 	map.free()
 	m.free()
+
+
+## Flat ground with one fence along z = 0.
+class FencedCity extends Fakes.FlatMap:
+	var data := {"lines": [{"p": [-20.0, 0.0, 20.0, 0.0]}], "walls": [], "buildings": []}
+
+
+## Every still-shot reel (data/still_reels/*.json): the loop closes, every figure has a place, and no store
+## build carries it. What touches or pops up needs the real map (heights, a way over a bridge
+## and one under it): a take prints it; here a made-up car and dog show that the look-outs work.
+func _still_reels() -> void:
+	var dir := "res://data/still_reels/"
+	var files := DirAccess.get_files_at(dir)
+	_expect(not files.is_empty(), "no still reels found in %s" % dir)
+	for file in files:
+		var rig: Node3D = (load("res://scripts/still_reel.gd") as GDScript).new()
+		root.add_child(rig)
+		rig.call("setup", JSON.parse_string(FileAccess.get_file_as_string(dir + file)), null)
+		_expect((rig.call("jumps") as PackedStringArray).is_empty(), "%s: %s" % [file, "; ".join(rig.call("jumps"))])
+		_expect((rig.get("view") as PackedFloat32Array).size() == 6, "%s: no view, so nothing looks for things that appear in plain sight" % file)
+		for t: float in [0.0, 5.0, 11.0]:
+			for f: Array in rig.call("figures", t):
+				_expect((f[3] as Transform3D).is_finite(), "%s: %s has no place at %.0f s" % [file, f[0], t])
+		rig.free()
+	# A car that drives in, parks and drives off as a second way: seen whole, and caught when it leaves a gap.
+	for stay: float in [6.0, 5.0]:
+		var rig: Node3D = (load("res://scripts/still_reel.gd") as GDScript).new()
+		root.add_child(rig)
+		rig.call("setup", {"frames": 300, "fps": 30, "view": [0, 0, 0, 0, -30, 100], "cast": [],
+				"roads": {"in": {"pts": [-60, 0, 0, 0, 0, 0]}, "out": {"pts": [0, 0, 0, 60, 0, 0]}},
+				"movers": [{"id": "in", "mesh": "car", "road": "in", "start": 0, "speed": [[0, 15]], "stay": stay},
+						{"id": "out", "mesh": "car", "road": "out", "start": 6, "speed": [[0, 15]]}]}, null)
+		var pops: PackedStringArray = rig.call("pops")
+		_expect(pops.is_empty() == (stay == 6.0), "a parked car that stays until %.0f s and drives off at 6 s: %s" % [stay, pops])
+		rig.free()
+	# A dog that runs through a fence is caught, one that stays on its side is not.
+	for z: float in [0.0, 8.0]:
+		var rig: Node3D = (load("res://scripts/still_reel.gd") as GDScript).new()
+		var city := FencedCity.new()
+		root.add_child(rig)
+		rig.call("setup", {"frames": 300, "fps": 30, "view": [0, 0, 0, 0, -30, 100], "cast": [],
+				"roads": {"run": {"pts": [0, z - 5.0, 0, 0, z + 5.0, 0]}},
+				"movers": [{"id": "dog", "mesh": "dog", "road": "run", "start": 0, "speed": [[0, 4]]}]}, city)
+		var through: PackedStringArray = rig.call("crossings")
+		_expect(through.is_empty() == (z == 8.0), "a dog's run round z %.0f past a fence at z 0: %s" % [z, through])
+		rig.free()
+		city.free()
+	var presets := FileAccess.get_file_as_string("res://export_presets.cfg")
+	for line in presets.split("\n"):
+		if line.begins_with("exclude_filter="):
+			_expect("scripts/still_reel.gd" in line and "data/still_reels/*" in line, "an export preset carries the still reels")
 
 
 ## The guide's frame, COPY's --size and the stamp a screenshot carries, read back by promo_shot.py.
