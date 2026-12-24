@@ -143,9 +143,8 @@ const LANDMARK_WORDS := ["SAMSONG", "ARKADKA", "PREZYDENT", "NOWOTEL", "WESTYNKA
 		# Phase C (2026-11-19): the kiosk row before Pawilon Tańca, Palomka (a parody of Paloma)
 		# and the bar barges' parody names (the pavilion's TANIEC and Zachodni Brzeżek's letters are geometry).
 		"GOFRY", "KAWA", "PALOMKA", "NOWA FALKA", "ZANURZENIE", "WIREK", "KALMAR", "BARKAS", "POMOST 411", "FALKA", "WODNIK",
-		# Towarowa 22 built as finished (2026-11-03): the drone port, the superblock's name and the
-		# gilded last crane's plaque (the "Warsaw of the future" jokes).
-		"WARSZAWA 2050", "DRONOPORT", "TOWAROWA 22", "OSTATNI ŻURAW WOLI",
+		# Towarowa 22 built as finished (2026-11-03): the address and the gilded last crane's plaque.
+		"TOWAROWA 22", "OSTATNI ŻURAW WOLI",
 		# Wola's 19. Dzielnica (F's photos, 2026-11-07): parodies of the building site's name on its
 		# hoarding, the contractor's on its cabins and the developer's on the towers' crown.
 		"OHO ONE", "ATLAS WIATR", "ASBUDKA",
