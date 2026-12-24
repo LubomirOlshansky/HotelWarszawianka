@@ -201,7 +201,7 @@
 		"call_cool": 1800
 	},
 	"cow_lift": {
-		"_note": "Sylwia's flying cow (cow_lift.gd): between these hours (KROWA 2.0's own, crowds.gd); the first call after first_call s of play once the helicopter is open, then every call_cool s.",
+		"_note": "Młody Pyza's flying cow (cow_lift.gd): between these hours (daylight for the beach and the video); the first call after first_call s of play once the helicopter is open, then every call_cool s.",
 		"hours": [8, 18],
 		"first_call": [420, 660],
 		"call_cool": 1800
