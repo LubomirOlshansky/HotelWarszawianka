@@ -42,6 +42,10 @@ const TQ_OLD_HALL := [70.0, 169.0, 175.5, 237.5]
 
 ## The quarter's ground as a whole, but for the tenement's plot by Pańska.
 const TQ_OPEN := [[-4.0, 100.0, 11.0, 186.0], [100.0, 252.0, 27.5, 186.0], [30.8, 173.0, 186.0, 313.0], [173.0, 243.0, 186.0, 313.0]]
+## Where the building sites' own dirt and hoardings end: the quarter's ground, and the last strips of the
+## sites by Srebrna and Miedziana (their neighbours' cars and drives stay). The rects never overlap.
+const TQ_SITE_GROUND := [[-4.0, 100.0, 11.0, 186.0], [100.0, 260.0, 24.5, 186.0], [30.8, 173.0, 186.0, 313.0],
+	[173.0, 260.0, 186.0, 214.0], [173.0, 279.0, 214.0, 313.0]]
 
 const TQ_GREEN := Color("#6f9447")
 const TQ_LAWN := Color("#79a052")
@@ -118,6 +122,8 @@ const TQ_TREES := [
 	[86.0, 299.0, 9.0, 3.0], [96.0, 302.0, 11.0, 2.6, 1], [105.0, 303.0, 9.0, 3.0], [116.0, 303.0, 12.0, 2.8, 1], [126.0, 298.0, 10.0, 3.2],
 	[137.0, 296.0, 11.0, 2.6, 1], [152.0, 302.0, 10.0, 3.2], [163.0, 296.0, 11.0, 2.6, 1], [122.0, 288.5, 8.0, 2.6], [98.0, 268.5, 8.0, 2.6],
 	[153.0, 276.0, 9.0, 3.0], [110.0, 291.0, 9.0, 2.2, 1],
+	# The green corner by Miedziana.
+	[258.0, 280.0, 9.0, 3.0], [266.0, 277.0, 8.0, 2.7], [259.0, 297.0, 10.0, 3.2], [267.0, 291.0, 9.0, 2.9],
 ]
 
 
@@ -144,9 +150,11 @@ func _find_towarowa22() -> void:
 	_add_site("towarowa22", zone)
 	# The building sites' fences, dirt, parked cars and service lanes go with them (the old
 	# tenement's own yard by Pańska stays as it is).
+	for r: Array in TQ_SITE_GROUND:
+		var ground := _tq_ring(r)
+		site_free.append([ground, _box_of([ground])])
 	for r: Array in TQ_OPEN:
 		var open := _tq_ring(r)
-		site_free.append([open, _box_of([open])])
 		parked_free.append([open, _box_of([open])])
 		lane_free.append([open, _box_of([open])])
 	# The 2023 laser scan's trees on the building site stay out of the new blocks.
@@ -1060,6 +1068,9 @@ func _tq_streets() -> void:
 	_tq_path([Vector2(84, 124), Vector2(78, 140), Vector2(82, 160), Vector2(77, 180), Vector2(82, 200), Vector2(80, 220)], 2.6, 0.33, TQ_SAND)
 	_tq_sheet(PackedVector2Array([Vector2(245, 84), Vector2(251, 84), Vector2(251, 119), Vector2(245, 119)]), 0.26, TQ_LAWN)
 	_tq_sheet(PackedVector2Array([Vector2(245, 141), Vector2(251, 141), Vector2(251, 300), Vector2(242, 300), Vector2(242, 226), Vector2(245, 224)]), 0.26, TQ_LAWN)
+	# The last corner of the building site by Miedziana: a small green against the neighbours' wall.
+	_tq_sheet(PackedVector2Array([Vector2(253, 273), Vector2(276, 273), Vector2(276, 304), Vector2(253, 304)]), 0.26, TQ_LAWN)
+	_tq_beds([[270.0, 275.0, 275.0, 302.0]], 9)
 	# The green by Towarowa, with a winding path and flowers.
 	_tq_sheet(_tq_blob([Vector2(39, 14), Vector2(66, 19), Vector2(94, 23), Vector2(95, 46), Vector2(80, 48), Vector2(60, 46), Vector2(40, 47)]),
 			0.26, TQ_LAWN)
