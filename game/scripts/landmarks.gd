@@ -2318,6 +2318,7 @@ const PARTS: Array[String] = [
 	"wola_offices",
 	"pepeo_tower",
 	"plac_krasinskich",
+	"towarowa",
 	"fuel",
 	"works",
 	"powstancow",
