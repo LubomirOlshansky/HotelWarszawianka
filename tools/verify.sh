@@ -407,7 +407,8 @@
 # (the lap's length, no street that leads in or out left open, a barrier on each, the graph as it was
 # afterwards), the ruler of laps and gates, and races of 3 and 7 rivals in Low traffic, all home.
 # `wedding` runs game/tools/check_wedding.gd (2026-12-23): the wedding quest's convoy legs on the lane
-# graph, and five drives with a slow, an average, a stopping, a lost and a vanished driver. Then
+# graph, and five drives with a slow, an average, a stopping, a lost and a vanished driver; `weddingquest`
+# runs game/tools/check_wedding_quest.gd (2026-12-24): the whole quest on the kit, closed and given up at every stop. Then
 # `raceplanner` runs game/tools/check_race_planner.gd: the route planner (race_planner.gd) and
 # traffic.gd's part of it on the same lane graph and bench: the traffic's delay by street (none without
 # traffic, in proportion to it, most where there is no way past), a plan by arrival time (Mike's quicker
@@ -2338,6 +2339,7 @@ for s in $want; do
 		# Kebabulo's race back to Kemal's (F 2026-12-03): a racer's profile, home from either carriageway, no U-turn, no long stand.
 		kebabulorace) check kebabulorace '^check_kebabulo_race:' --script res://tools/check_kebabulo_race.gd ;;
 		wedding) check wedding '^check_wedding:' --script res://tools/check_wedding.gd ;;
+		weddingquest) check weddingquest '^check_wedding_quest:' --script res://tools/check_wedding_quest.gd -- --nosave ;;
 		closedrace) check closedrace '^check_closed_race:' --script res://tools/check_closed_race.gd ;;
 		raceplanner) check raceplanner '^check_race_planner:' --script res://tools/check_race_planner.gd ;;
 		# The street races on the activity kit (2026-11-14): the real rivals.gd played headless on the real lane graph.
@@ -2524,8 +2526,8 @@ for s in $want; do
 		pause-run) skip_prebuilt pause-run || check pause-run '^check_pause:' --fixed-fps 60 --script res://tools/check_pause.gd -- --nosave --notitle --prebuilt --garage ;;
 		# Architecture audit 2026-12-22, step 4: the real HUD, phone and activity director together, every
 		# running activity (and every moment between) against every offer; two parts run side by side in CI.
-		offerpairs-runs) skip_prebuilt offerpairs-runs || check offerpairs-runs '^offer_pairs:' --fixed-fps 30 --script res://tools/check_offer_pairs.gd -- --nosave --notitle --prebuilt --pairs-part=runs ;;
-		offerpairs-moments) skip_prebuilt offerpairs-moments || check offerpairs-moments '^offer_pairs:' --fixed-fps 30 --script res://tools/check_offer_pairs.gd -- --nosave --notitle --prebuilt --pairs-part=moments ;;
+		offerpairs-runs) skip_prebuilt offerpairs-runs || check offerpairs-runs '^offer_pairs:' --fixed-fps 30 --script res://tools/check_offer_pairs.gd -- --nosave --notitle --prebuilt --wedding-quest=on --pairs-part=runs ;;
+		offerpairs-moments) skip_prebuilt offerpairs-moments || check offerpairs-moments '^offer_pairs:' --fixed-fps 30 --script res://tools/check_offer_pairs.gd -- --nosave --notitle --prebuilt --wedding-quest=on --pairs-part=moments ;;
 		classic) game classic 600 "" --controls=classic ;;
 		ios) run_ios ;;
 	esac

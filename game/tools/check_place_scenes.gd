@@ -291,6 +291,11 @@ func _owner(e: Dictionary) -> void:
 		_expect(show.stage == PlaceScenes.Stage.ASLEEP, "%s wakes %s" % [id, shut[2]])
 	state["hour"] = day
 	sky.wet = false
+	# A quest plays at its place (wedding.gd holds Karowa's wedding).
+	own.hold(show.id, true)
+	drive.call(-140.0, -120.0)
+	_expect(show.stage == PlaceScenes.Stage.ASLEEP, "%s wakes while a quest holds it" % id)
+	own.hold(show.id, false)
 	drive.call(-140.0, -120.0)
 	_expect(show.stage == PlaceScenes.Stage.LOOP and walkers.kept.has(StringName(id)), "%s does not wake out of sight" % id)
 	view.shown = true

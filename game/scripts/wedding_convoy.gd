@@ -13,7 +13,8 @@ extends RefCounted
 ## when a car that fell behind or got stuck is moved out of sight, and the end. While it is on, the
 ## town's traffic is held to `TRAFFIC_MOST`: on Busy the leader stood for a third of the way.
 ##
-## Whoever owns it calls `start`, then `tick` every frame, then `end`, whatever happened. It has no HUD
+## Whoever owns it calls `start`, then `tick` every frame, then `end`, whatever happened. `onward` sends the same
+## cars down the next leg from where they stand. It has no HUD
 ## and no words: what happened comes out of `said` as a name (SAID).
 
 const LaneGraph := preload("res://scripts/lane_graph.gd")
@@ -72,7 +73,8 @@ const STOP_BRAKE := 2.5
 ## The search for the way: no further than this from the leg's end (m).
 const SEARCH := 5000.0
 
-enum State { OFF, ROLLING, WAITING, WAVED, THERE }
+## GATHERED: it stands on its grid and waits for `go` (the couple are still in the Old Town, or at the brama).
+enum State { OFF, ROLLING, WAITING, WAVED, THERE, GATHERED }
 
 var state := State.OFF
 var lead: Traffic.Driver
@@ -147,6 +149,22 @@ func grid() -> Transform3D:
 	return Transform3D(Basis(Vector3.UP, atan2(-d.x, -d.y)), Vector3(p.x, _graph.height(_road[0], _road[2]), p.y))
 
 
+## The point `m` metres on from the grid along the leg, and the way there: [Vector2, Vector2], or [] past its end.
+func ahead(m: float) -> Array:
+	var spot := _along(_road, m)
+	return [] if spot.is_empty() else [_graph.point_at(spot[0], spot[2]), _graph.direction(spot[0], spot[2])]
+
+
+## Where the player's car stands behind the parked leader, for a run taken up again there (after `lay`).
+func parked_behind() -> Transform3D:
+	var spot := _behind(stop, SPACING)
+	if spot.is_empty():
+		spot = stop
+	var p := _graph.point_at(spot[0], spot[2], _graph.lane_offset(spot[0], spot[1]))
+	var d := _graph.direction(spot[0], spot[2])
+	return Transform3D(Basis(Vector3.UP, atan2(-d.x, -d.y)), Vector3(p.x, _graph.height(spot[0], spot[2]), p.y))
+
+
 ## The leg's junctions as edges, the shortest way from the grid to its end.
 func way() -> PackedInt32Array:
 	var out := PackedInt32Array([_road[0]])
@@ -158,8 +176,9 @@ func way() -> PackedInt32Array:
 	return out
 
 
-## The cars on the road round the player's, and off. False: no cars left in the pool.
-func start(dice := 0) -> bool:
+## The cars on the road round the player's place, and off; `gather`: they stand there until `go`. False: no cars
+## left in the pool.
+func start(dice := 0, gather := false) -> bool:
 	var ahead := _along(_road, SPACING)
 	lead = _car(ahead, 1, Color("#f4f4f0"))
 	if lead == null:
@@ -181,6 +200,47 @@ func start(dice := 0) -> bool:
 	_most = _traffic.density_most
 	_traffic.density_most = minf(_most, TRAFFIC_MOST)
 	_traffic.density = minf(_traffic.density, TRAFFIC_MOST)
+	_lead_was = _traffic.remaining(lead)
+	state = State.ROLLING
+	if gather:
+		state = State.GATHERED
+		for d: Traffic.Driver in [lead] + guests:
+			d.v = 0.0
+			d.held = true
+	return true
+
+
+## A gathered convoy drives off.
+func go() -> void:
+	if state == State.GATHERED:
+		state = State.ROLLING
+		_lead_was = _traffic.remaining(lead)
+
+
+## The leader is still a car on the road (a crash of its own, a cleared street: the quest goes on without it).
+func leads() -> bool:
+	return state != State.OFF and lead != null and lead.active
+
+
+## Parked at a leg's stop, the same cars drive the next leg from where they stand, the player from `from`.
+## False: they can't.
+func onward(leg: Dictionary, from: Vector2) -> bool:
+	if not leads() or not lay(leg):
+		return false
+	_road = _on_way(from)
+	_my_left = INF if _road.is_empty() else _graph.remaining(_dist, _road[0], _road[2])
+	_trail.clear()
+	_driven = 0.0
+	ribbon = 0.0
+	_away = 0.0
+	_stuck = 0.0
+	_close = true
+	_ahead = false
+	_ambered = false
+	for d: Traffic.Driver in [lead] + guests:
+		if d.active:
+			d.v_cap = 0.0
+			_send(d)
 	_lead_was = _traffic.remaining(lead)
 	state = State.ROLLING
 	return true
@@ -219,6 +279,10 @@ func tick(dt: float, at: Vector3, heading: Vector2) -> void:
 	gap = minf(_my_left - left, straight) if _my_left < INF else straight
 	if gap < 0.0:
 		gap = -minf(-gap, straight)
+	if state == State.GATHERED:
+		for d: Traffic.Driver in [lead] + guests:
+			d.held = true
+		return
 	if gap < TOGETHER and state == State.ROLLING:
 		_driven += clampf(_lead_was - left, 0.0, 2.0)
 		ribbon = clampf(_driven / (length * RIBBON_FULL), 0.0, 1.0)

@@ -430,6 +430,17 @@ func has_target() -> bool:
 	return _target != Vector3.INF
 
 
+## The player's horn at `_at` (main.gd `_honk`), for the activity whose run or offer is on.
+func honk(_at: Vector3) -> void:
+	pass
+
+
+## The pedals are this activity's while it wants them (a start line, a picture): called after the player's own
+## input, every frame.
+func hold_car(_car: Node) -> void:
+	pass
+
+
 func target_position() -> Vector3:
 	return _target
 
@@ -1573,6 +1584,11 @@ func drive_player() -> bool:
 ## it there and back; the helicopter keeps its own height and takes only the point). The race back's grid by the Palm: both cars close, side by side.
 func close_shot(focus: Vector3) -> Vector4:
 	return Vector4(focus.x, focus.y, focus.z, 1.0)
+
+
+## The follow camera's yaw this frame (degrees; `yaw` is the camera's own): a picture is taken from its own side.
+func turn_view(yaw: float) -> float:
+	return yaw
 
 
 ## The camera's own tilt for a place that hides its ground at the player's angle (a stadium's pitch from the air):

@@ -883,6 +883,19 @@ func _machine() -> void:
 	u.warn_wait = 0.0
 	p._offence("speed", u)
 	_case("two strikes", p.phase == Police.Phase.CHASE and p.level == 1, "two within 45 s: %s L%d" % [Police.PHASES[p.phase], p.level])
+	# The wedding quest's leave (`lenient`): speed, a red light and a one-way street are nothing; a ram still is.
+	_fresh()
+	u = _patrol(560.0)
+	p.clock = 200.0
+	p.lenient = func() -> bool: return true
+	for kind: String in ["speed", "red", "oneway", "speed"]:
+		u.warn_wait = 0.0
+		p._offence(kind, u)
+	_case("with a wedding", p.strikes == 0 and p.phase == Police.Phase.CALM, "%s, strikes %d" % [Police.PHASES[p.phase], p.strikes])
+	u.warn_wait = 0.0
+	p._offence("ram", u)
+	_case("a ram with a wedding", p.strikes > 0 or p.phase != Police.Phase.CALM, "nothing for a ram")
+	p.lenient = Callable()
 	# First-hour step 2: the chaser stays 30 m behind, in sight, the car moving: the pill reads
 	# UCIEKAJ with no clock and its bar at the gap (30 of the 160 m they see); the chasers tire at 30 s; the
 	# hidden backstop ends the chase at 120 s, at any level.

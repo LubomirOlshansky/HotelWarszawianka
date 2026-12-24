@@ -369,6 +369,7 @@ walk                 smoke     slow
 water                water     slow
 water-prebuilt       smoke     slow
 wedding              quick
+weddingquest         quick
 wellness             quick
 wetstreaks           quick
 workerbuild          smoke

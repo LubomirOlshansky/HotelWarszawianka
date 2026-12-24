@@ -25,9 +25,13 @@ const IVORY := "#f6f3ea"
 const SETS := {
 	"wedding": ["bride", "photographer", "balloons", "balloon"],
 	"piano": ["piano", "hoist", "sheet", "puff"],
+	"brama": ["rope", "sweets"],
 }
 const BALLOONS := [[Vector3(0, 3.7, 0), "#2fb5c4"], [Vector3(0.62, 3.3, 0.1), "#ff7fa8"], [Vector3(-0.56, 3.35, 0.28), "#ffd23f"],
 		[Vector3(0.1, 3.15, -0.62), "#ff7fa8"], [Vector3(-0.15, 2.95, 0.66), "#2fb5c4"], [Vector3(0.45, 2.7, -0.3), "#ffd23f"]]
+
+## The rope's length (m): over Podwale from one neighbour's hands to the other's.
+const ROPE_WIDE := 6.4
 
 static var _people: ArrayMesh
 static var _sets := {}
@@ -55,6 +59,14 @@ static func things(id: String) -> ArrayMesh:
 			shapes.append(s)
 		_sets[id] = Models.family(shapes)
 	return _sets[id]
+
+
+## The bunch of balloons by itself, for a car's roof (wedding.gd).
+static func balloons() -> ArrayMesh:
+	var s := Models.Shape.new()
+	for row: Array in boxes("balloons"):
+		s.box(row[0], row[1], Models.fin(Color(str(row[2]))), true)
+	return s.mesh()
 
 
 ## A thing's boxes; a colour of "" takes the instance's paint. Everything faces -Z.
@@ -86,6 +98,19 @@ static func boxes(id: String) -> Array:
 		"balloon":
 			return [[Vector3(0, 1.75, 0), Vector3(0.03, 1.2, 0.03), WHITE], [Vector3(0, 2.55, 0), Vector3(0.44, 0.58, 0.44), ""],
 				[Vector3(0, 2.55, 0), Vector3(0.56, 0.38, 0.38), ""], [Vector3(0, 2.55, 0), Vector3(0.38, 0.38, 0.56), ""]]
+		"rope":
+			# The brama weselna's rope across the street, along X, with ribbons and flowers to be seen from above.
+			var list := [[Vector3(0, 0, 0), Vector3(ROPE_WIDE, 0.12, 0.12), "#ffffff"]]
+			for i in 9:
+				var x := (i - 4) * ROPE_WIDE / 9.0
+				list.append([Vector3(x, -0.24, 0), Vector3(0.34, 0.44, 0.06), ["#e8476a", "#ffd23f", "#2fb5c4"][i % 3]])
+				if i % 2 == 0:
+					list.append([Vector3(x, 0.1, 0), Vector3(0.42, 0.26, 0.42), "#ff7fa8"])
+			return list
+		"sweets":
+			# The neighbours' small table, laid for the toll.
+			return [[Vector3(0, 0.38, 0), Vector3(1.0, 0.76, 0.6), "#ffffff"], [Vector3(0, 0.8, 0), Vector3(1.1, 0.06, 0.7), "#e8476a"],
+				[Vector3(-0.25, 0.92, 0), Vector3(0.4, 0.2, 0.34), "#ffd23f"], [Vector3(0.28, 0.98, 0.05), Vector3(0.24, 0.34, 0.24), "#3fae5a"]]
 		"piano":
 			# Ivory: a black one is lost before a shaded wall (the reel's finding). Open, no lid: from a car it is
 			# seen from above, where the lid was a white crate's side. The hoist's platform is under it.
