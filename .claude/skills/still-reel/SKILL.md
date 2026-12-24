@@ -71,7 +71,7 @@ For each thing to build, make the pack of `model-from-photos` and note what the 
 
 ## 3. Decide, one page
 
-- **Hero**: one thing, readable at phone size in a second. What hides it?
+- **Hero**: one thing, readable at phone size in a second. What hides it? Choose it with `ideas.md` beside this file: the test, what is used already, Warsaw lore and trends.
 - **Houses**: 2 % of the frame or next to the action = full model; 0.5 to 2 % = real shape and photo fronts; less = right height, roof, colour.
   In the near half nothing generic stays, whatever its share.
 - **Yards**: what is it, who uses it, what stands there. Every wall starts and ends at something.
