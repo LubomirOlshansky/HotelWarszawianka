@@ -302,6 +302,12 @@
 # Dead electric cars (2026-11-06): `evtow` runs game/tools/check_ev_tow.gd: the TESŁO's meshes, Bartek's
 # and the stranded drivers' lines (no brand), the sling's pendulum, hook and pay rules, the chargers and
 # car spots on the real lane graph; centrum.json only (CI too).
+# The shared rope (2026-12-23): `sling` runs game/tools/check_sling.gd: swing, colours, churn, walls and the
+# rope that lowers the load over a mission's ring only, with the real helicopter; no map.
+# The flying cow (2026-12-23): `cowlift` runs game/tools/check_cow_lift.gd: the words, the pay, the beach and
+# the bar's kerb lane, and whole flights of the run on the fakes; centrum.json only (CI too).
+# The late striker (2026-12-23): `strikerlift` runs game/tools/check_striker_lift.gd: the words and their lengths, the
+# clock and the pay, the sofa's place on the club's deck, the match laid along the stadium, and whole flights.
 # City-life satire #1, loud cars (2026-11-02): `loud` runs game/tools/check_loud_cars.gd: the taxis'
 # family (four shapes, one surface: the supercar), the Browary meet clear of buildings and roads, the
 # car_meet / loud_driver / KEBAB FM lines and the rev sound, the real traffic's loud cars (never over
@@ -518,6 +524,9 @@
 # The car park south of Varso (F, 2026-12-03): `varsolot` runs tools/varso_lot.py --check (its lots
 # and the nose-in strips by the WKD slot are asphalt with their bays painted, the railway land round
 # them is not gravel; no map beyond centrum.json, CI too).
+# The Plac Konstytucji car park (F, 2026-12-14): `mdmground` runs tools/mdm_ground.py --check (the
+# island's asphalt and angled bays are on the map, its cars in road_objects.json match the pass and
+# stand on the island, off its aisles and the entrance, none overlapping; no map beyond centrum.json).
 # Thin towers (2026-11-07): `heights` runs tools/building_heights.py --check (no small building at
 # the old 14 m height guess: kiosks and lift housings stood up as thin towers).
 # Tram stops (2026-11-07): `tramstops` runs tools/tram_stops.py --check (the tram islands are 0.3 m
@@ -633,7 +642,7 @@ fi
 # Operation Unslop review (2026-11-05): the road loop ran the whole --quick (~100 steps, most start
 # the game) after every tweak. --roads keeps only the steps a road rule can break; steps not in
 # STEPS_ALL on this branch (e.g. `smooth` before the smooth-roads PR) are skipped.
-STEPS_ROADS=(map roads streets streetdetails streetpass design models overrides smooth fixes centralnyramp centralnataxis zamekramps photofronts objecttypes cyclehang portbridge varsolot objects tramstops drive stuckspots)
+STEPS_ROADS=(map roads streets streetdetails streetpass design models overrides smooth fixes centralnyramp centralnataxis zamekramps photofronts objecttypes cyclehang portbridge varsolot mdmground objects tramstops drive stuckspots)
 # Loop 3g-1: minutes of play in the police soak (P13; the full one is 10).
 SOAK_MINUTES=${NW_SOAK_MINUTES:-3}
 # Longest a single step may take, in seconds, before it is stopped (macOS has no `timeout`).
@@ -1447,6 +1456,15 @@ for s in $want; do
 				0) row PASS "varsolot" $secs "$(grep '^varso_lot: ' $logs/varsolot.log | tail -1)" ;;
 				*) row FAIL "varsolot" $secs "$(grep '^varso_lot: ' $logs/varsolot.log | tail -1) ($logs/varsolot.log)" ;;
 			esac ;;
+		mdmground)
+			t0=$EPOCHREALTIME
+			python3 -I $ROOT/tools/mdm_ground.py --check > $logs/mdmground.log 2>&1
+			code=$?
+			secs=$(printf '%.0f' $(( EPOCHREALTIME - t0 )))
+			case $code in
+				0) row PASS "mdmground" $secs "$(grep '^mdm_ground: ' $logs/mdmground.log | tail -1)" ;;
+				*) row FAIL "mdmground" $secs "$(grep '^mdm_ground: ' $logs/mdmground.log | tail -1) ($logs/mdmground.log)" ;;
+			esac ;;
 		cyclehang)
 			t0=$EPOCHREALTIME
 			python3 -I $ROOT/tools/cycle_hang.py --check > $logs/cyclehang.log 2>&1
@@ -2223,6 +2241,10 @@ for s in $want; do
 		# Za deckami, stage A: the DJ game's rules, tracks and tuning; four bots against the design's targets.
 		decks) check decks '^check_decks:' --script res://tools/check_decks.gd ;;
 		# Dead electric cars: the TESŁO, the lines, the sling, the chargers on the real graph.
+		# The shared rope under the helicopter, and the flying cow that hangs on it.
+		sling) check sling '^check_sling:' --script res://tools/check_sling.gd ;;
+		cowlift) check cowlift '^check_cow_lift:' --script res://tools/check_cow_lift.gd -- --nosave ;;
+		strikerlift) check strikerlift '^check_striker_lift:' --script res://tools/check_striker_lift.gd -- --nosave ;;
 		evtow) check evtow '^check_ev_tow:' --script res://tools/check_ev_tow.gd ;;
 		# The car <-> helicopter switch stays quick (take-off, landing times, soft touch).
 		helihandling) check helihandling '^check_heli_handling:' --script res://tools/check_heli_handling.gd ;;

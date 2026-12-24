@@ -59,6 +59,22 @@ const TYRE_FULL := 28.0
 const TYRE_CAP := 0.45
 const TYRE_WET_CAP := 0.7
 const TYRE_PITCH_TOP := 1.0
+## Snow (car.gd `snow`; the winter plan v2, part B, Astra 6.3): no new loop, the wet one played lower
+## (SNOW_PITCH) is the tyres on snow. A soft texture whenever the car rolls (SNOW_ROLL, full by
+## SNOW_ROLL_V m/s; the plan's 0.06 was under 0.2 dB of the whole mix, not heard) takes the place of the
+## asphalt's roar, which loses SNOW_MUFFLE of its level, so snow is a different sound and not a louder one;
+## a scrub comes as the tail steps out (SNOW_SCRUB, between SNOW_SLIP.x and .y m/s of sideways slide); both
+## stay under TYRE_WET_CAP with the rain's. The slide's squeal loses SNOW_HUSH of its level (rubber doesn't
+## sing on snow; the hard brake's floor stays), and wheels spinning at a launch (car.gd `spin`) rev the
+## engine by up to SNOW_REV.
+const SNOW_PITCH := 0.75
+const SNOW_ROLL := 0.2
+const SNOW_ROLL_V := 14.0
+const SNOW_MUFFLE := 0.5
+const SNOW_SCRUB := 0.2
+const SNOW_SLIP := Vector2(1.8, 4.2)
+const SNOW_HUSH := 0.35
+const SNOW_REV := 0.08
 ## Bus levels (dB). The radio player sits at -9 dB on Music (radio.gd).
 ## Voice sits where the spoken clips sat when they were on SFX, so they sound as before.
 ## Scene (fix 4, 2026-12-10) carries a scene's own sounds while the world is held (`scene_hold`: the
@@ -327,6 +343,8 @@ var _rpm := RPM_IDLE
 var _dip := 0.0
 var _last_v := 0.0
 var _load := 0.0
+## The engine's pitch for the wheels spinning on snow now (eased towards `snow_rev`).
+var _rev := 1.0
 ## The smoothed acceleration (m/s²) and how long the speed has been steady (s): the cruise's ease-off.
 var _acc := 0.0
 var _steady := 0.0
@@ -829,13 +847,26 @@ func _engine(dt: float, wet: float) -> void:
 	var note_v: Variant = car.get(&"engine_note")
 	var note: float = float(note_v) if note_v != null else 1.0
 	var lift := motor_pitch if mode == "boat" else 1.0
+	# The road's snow and the wheels' spin, in the car alone (a stand-in car may have neither).
+	var snow := 0.0
+	var spin := 0.0
+	if on:
+		var snow_v: Variant = car.get(&"snow")
+		snow = float(snow_v) if snow_v != null else 0.0
+		var spin_v: Variant = car.get(&"spin")
+		spin = float(spin_v) if spin_v != null else 0.0
+	_rev = lerpf(_rev, snow_rev(spin), 1.0 - exp(-10.0 * dt))
 	for k in 3:
-		_drive(names[k], level * sqrt(weights[k]), clampf(_rpm / ENGINE_RPM[k] * note, 0.5, 2.2) * lift, dt, 14.0)
+		_drive(names[k], level * sqrt(weights[k]), clampf(_rpm / ENGINE_RPM[k] * note * _rev, 0.5, 2.2) * lift, dt, 14.0)
 	var fast := clampf(v / TYRE_FULL, 0.0, 1.0)
 	var roll := tyre_levels(v, wet)
-	_drive("tyre_roll", roll.x * float(on), lerpf(0.75, TYRE_PITCH_TOP, fast), dt, 6.0)
-	_drive("tyre_wet", roll.y * float(on), lerpf(0.85, TYRE_PITCH_TOP, fast), dt, 6.0)
-	var slide := clampf((car.slip - 2.5) / 5.0, 0.0, 1.0)
+	_drive("tyre_roll", roll.x * (1.0 - SNOW_MUFFLE * snow) * float(on), lerpf(0.75, TYRE_PITCH_TOP, fast), dt, 6.0)
+	var wet_pitch := lerpf(0.85, TYRE_PITCH_TOP, fast)
+	var crunch := snow_level(v, snow, car.slip)
+	if crunch > 0.0:
+		wet_pitch = lerpf(wet_pitch, SNOW_PITCH, crunch / (crunch + roll.y))
+	_drive("tyre_wet", minf(roll.y + crunch, TYRE_WET_CAP) * float(on), wet_pitch, dt, 6.0)
+	var slide := clampf((car.slip - 2.5) / 5.0, 0.0, 1.0) * (1.0 - SNOW_HUSH * snow)
 	if car.brakes_on and car.forward_speed > 9.0:
 		slide = maxf(slide, 0.55 * clampf((v - 9.0) / 10.0, 0.0, 1.0))
 	slide *= (1.0 - 0.6 * wet) * float(on)
@@ -869,6 +900,19 @@ static func cruise_share(steady: float) -> float:
 static func tyre_levels(v: float, wet: float) -> Vector2:
 	var fast := clampf(v / TYRE_FULL, 0.0, 1.0)
 	return Vector2(pow(fast, 0.8) * (1.0 - 0.6 * wet) * TYRE_CAP, pow(fast, 0.9) * wet * TYRE_WET_CAP)
+
+
+## The tyres' level on snow (0..1, for the wet loop) at `v` m/s with `slip` m/s of sideways slide: the
+## rolling texture and the slide's scrub (see SNOW_PITCH); 0 on a road without snow or standing still.
+static func snow_level(v: float, snow: float, slip: float) -> float:
+	if snow <= 0.0:
+		return 0.0
+	return snow * (SNOW_ROLL * smoothstep(0.5, SNOW_ROLL_V, v) + SNOW_SCRUB * smoothstep(SNOW_SLIP.x, SNOW_SLIP.y, slip) * smoothstep(2.0, 5.0, v))
+
+
+## The engine's pitch for `spin` (car.gd, 0..1): 1, up to 1 + SNOW_REV at Realnie's full launch loss.
+static func snow_rev(spin: float) -> float:
+	return 1.0 + SNOW_REV * clampf(spin, 0.0, 1.0)
 
 
 ## The rpm a car whose top is `top` m/s turns at a steady `v` m/s in its gear (no launch, no dip).

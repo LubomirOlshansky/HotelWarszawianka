@@ -298,7 +298,10 @@ const TOTAL := 43589
 ## 2026-12-22 the viaduct's gate towers by Powiśle (#1869), in (0, 0): the gallery and the pavilion each on
 ## its own plan in place of one box, and the kiosk a round-ended drum: 18 more collider walls, 36 faces, 43227 → 43263,
 ## `--record`; CI's fresh bake compares the paths.
-const TOTAL_TYPED := 43263
+## 2026-12-23, the nine houses behind Młotek (landmarks/okolnik.gd, #1877): they stand on their own clean rings
+## in place of the map's outlines, 35 faces fewer (`--record` on a fresh bake without the towers: 43227 → 43192):
+## 43263 → 43228; CI's fresh bake compares the paths (TOTAL not measured again).
+const TOTAL_TYPED := 43228
 
 ## The kebab shops' bodies (map_builder.gd `_kebab_solid`, 8 faces each) are counted from the store table and taken
 ## off before the recorded totals, so a shop moved by its table needs no new record here (2026-12-22: 9 in SECTORS).

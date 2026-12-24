@@ -517,6 +517,8 @@ flaga
 flisac
 florian
 foksal
+foksal_10
+foksal_city
 forest
 fort_legionow
 frascati_12
@@ -649,6 +651,8 @@ konwiktorska_4
 konwiktorska_7
 konwiktorska_9
 kopernik
+kopernika_6
+kopernika_8
 kordegarda
 kosciuszkowcy
 kossakowski
@@ -800,6 +804,8 @@ nsa
 nullo_13
 obeliski
 ochota
+okolnik_9
+okolnik_9a
 opera_kameralna
 orly
 ostrogski
@@ -1352,6 +1358,7 @@ smolensk
 smolna23
 smolna38
 smolna_10
+smolna_10a
 smolna_12
 smolna_14
 smolna_16
@@ -1399,6 +1406,8 @@ szaja
 szaniawski
 szarytki
 szarytki_zaulek
+szczygla_8
+szczygla_slab
 szelechowa
 szkola_biznesu
 szpital_praski

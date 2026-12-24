@@ -1,5 +1,5 @@
 extends RefCounted
-## The pavement stage (docs/design/eventful-drives.md, pack 1 steps 2 and 3): small scenes that need no lane, so a
+## The pavement stage (docs/design/eventful-drives.md, pack 1 steps 2 to 4): small scenes that need no lane, so a
 ## street with one lane can have them too. crash_scenes.gd owns the timing, the beat, the exposure, the talk
 ## and the clearing, as for its roadside kinds; this finds the room beside the kerb and plays the scene.
 ##
@@ -14,7 +14,13 @@ extends RefCounted
 ## Blokada ("clamp"): a car left on the pavement, a city guard in front of it with the clamp in his hands. As the
 ## player comes up it goes on the wheel with a clank, and the owner runs round the car and pleads. The car is a
 ## hatch of the traffic's pool that stands in no lane (traffic.gd `park`), so the street drives past it.
-## The scooter, the lizak and the clamp are stage_props.gd's.
+##
+## Pies ("dog"): a courier looks at his phone, his bag of kebab on the pavement behind him. As the player comes
+## up a big dog dashes in, takes the bag and runs rings with it, the courier after him.
+##
+## Druga kasa ("tills"): a queue at a stall of doughnuts. As the player comes up the second stall opens its
+## umbrella and the queue splits; a lady in pink runs round everybody to be first, and then again.
+## The scooter, the lizak, the clamp, the dog, the bag and the stalls are stage_props.gd's.
 ##
 ## The room: a strip STRIP m deep along the kerb and ALONG m to either side, off every mapped footway (their
 ## walkers pass behind it), with GAP m more of free pavement for them, no wall, post or fence, no tree or lamp, no parked car
@@ -26,7 +32,7 @@ const LooseBoxes := preload("res://scripts/loose_boxes.gd")
 const StageProps := preload("res://scripts/stage_props.gd")
 const Pedestrians := preload("res://scripts/pedestrians.gd")
 
-const KINDS := ["parcels", "scooter_stop", "clamp"]
+const KINDS := ["parcels", "scooter_stop", "clamp", "dog", "tills"]
 ## Per kind: the hours it is on, the figures [their tag, shirt, trousers 0..1] (the first is the one the driver
 ## has to see), its lines (dialogue.json), and who talks: [figure, tag] in turn, before the turn and after it.
 const CAST := {
@@ -38,6 +44,13 @@ const CAST := {
 	"clamp": {"hours": Vector2(7.0, 22.0), "people": [["guard", "#e0b23a", 0.1], ["owner", "#d98fb0", 0.6]],
 			"lines": "clamp_scene", "before": [[0, "waiting"]],
 			"after": [[1, "owner"], [0, "guard"], [1, "owner"], [1, "owner"], [0, "guard"]]},
+	"dog": {"hours": Vector2(8.0, 23.0), "people": [["courier", "#f28c28", 0.1]], "lines": "dog_scene",
+			"before": [[0, "waiting"]], "after": [[0, "chase"]]},
+	"tills": {"hours": Vector2(9.0, 19.0), "people": [["lady", "#ff4fa3", 0.6], ["first", "#7d8a99", 0.1],
+			["second", "#4f6b8a", 0.4], ["third", "#8a7f6c", 0.1], ["fourth", "#5c7a66", 0.4],
+			["seller", "#f4efe2", 0.1], ["seller", "#f4efe2", 0.1]],
+			"lines": "tills_scene", "before": [[3, "queue"], [4, "queue"]],
+			"after": [[6, "seller"], [4, "cheated"], [0, "lady"], [3, "cheated"], [5, "seller"], [0, "lady"]]},
 }
 ## Who talks at a stop when it is the rider, who is a prop and no figure.
 const RIDER := 2
@@ -126,6 +139,44 @@ const PLEAD := 0.5
 const PLEAD_HOPS := 4
 const PLEAD_REST := 1.6
 
+## The dog, along the way and from the kerb (m): the courier, his bag, the dog before; then rings of RING m
+## round RING_AT at RING_PACE rad/s from RING_FROM, the courier RING_LAG rad behind, now nearer, now farther.
+## The courier's and the bag's places are the rings' own, so nobody jumps when the chase starts.
+const RING := Vector2(2.3, 0.5)
+const RING_AT := Vector2(0.0, 0.98)
+const RING_PACE := 1.7
+const RING_FROM := 1.2
+const RING_LAG := 2.2
+const DOG_FROM := Vector2(-2.0, 0.8)
+const DOG_DASH := 0.5
+const DOG_COAT := Color("#c98a3c")
+## The bag in the dog's mouth: ahead of his middle and over the ground (m).
+const DOG_MOUTH := Vector2(0.82, 0.62)
+## They run CHASE s, then both stand for a breath: the courier begs, the dog looks at him.
+const CHASE := 7.0
+const CHASE_REST := 1.6
+
+## The stalls' middles from the stage's (m) and from the kerb, the sellers behind them, the queue's line and
+## the lane the lady runs in, the queue's first place at a stall and the step between two people.
+const STALL := Vector2(2.4, 0.6)
+const SELLER := 1.4
+const QUEUE := 0.62
+const QUEUE_LANE := 1.32
+const QUEUE_FIRST := 1.55
+const QUEUE_STEP := 0.6
+const QUEUE_WALK := 1.6
+const LADY_RUN := 3.6
+const OPEN_TIME := 0.45
+const STALL_PAINTS: Array[Color] = [Color("#ffc93c"), Color("#ff4b3e")]
+## Each figure's place [stall (-1 the first, 1 the second), number in its line]: before, with the lady first at
+## the second stall, and with her back at the first one for seconds. The two states take turns, LADY_TURNS s each.
+const LINE_BEFORE := [[-1, 1], [-1, 0], [-1, 2], [-1, 3], [-1, 4]]
+const LINE_FIRST := [[1, 0], [-1, 0], [-1, 1], [1, 2], [1, 1]]
+const LINE_BACK := [[-1, 2], [-1, 0], [-1, 1], [1, 1], [1, 0]]
+const LADY_TURNS := Vector2(5.0, 4.0)
+## The people she passed hop for so long after she arrives (s).
+const PROTEST := 1.6
+
 ## Before the player is near, the turn itself, and after it.
 enum Beat { WAIT, ACT, AFTER }
 
@@ -144,7 +195,7 @@ var sees := Callable()
 
 ## (name, at): a sound of the scene (sfx.gd `play_at`); empty: silent.
 var cue := Callable()
-## The scooter, the lizak and the clamp.
+## What the scenes hold and stand by.
 var props: StageProps
 
 var kind := ""
@@ -155,7 +206,9 @@ var _t := 0.0
 var _watched := 0.0
 var _at := Vector3.ZERO
 ## Where each figure stands, and the rider.
-var _where: Array[Vector3] = [Vector3.ZERO, Vector3.ZERO, Vector3.ZERO]
+var _where: Array[Vector3] = [Vector3.ZERO, Vector3.ZERO, Vector3.ZERO, Vector3.ZERO, Vector3.ZERO, Vector3.ZERO, Vector3.ZERO]
+## The queue at the stalls: where its people are, along the way and from the kerb.
+var _line: Array[Vector2] = []
 ## The kind's own way along the kerb, so that its right is the wall's side on either kerb.
 var _way := Vector2.RIGHT
 var _paint := Color.WHITE
@@ -231,6 +284,13 @@ static func layout(g: LaneGraph, e: int, s: float, left := false, of := "parcels
 			stand.call(OWNER_FROM, -way)
 			var c := origin + way * CAR_AT.x + out * CAR_AT.y
 			cars.append(["clamped", Vector3(c.x, 0.0, c.y), _face(way)])
+		"dog":
+			stand.call(_ring(RING_FROM - RING_LAG), way)
+		"tills":
+			for row: Array in LINE_BEFORE:
+				stand.call(_line_spot(row), -way)
+			stand.call(Vector2(-STALL.x, SELLER), way)
+			stand.call(Vector2(STALL.x, SELLER), -way)
 		_:
 			stand.call(COURIER_AT, along)
 			for p: Vector2 in SPOTS:
@@ -304,6 +364,10 @@ func place(lay: Dictionary, seed_value: int, viewer := Vector2.ZERO) -> void:
 		lay["spots"][i] = p
 	var stand: Vector2 = lay["mid"]
 	_ground = map.ground_height(stand.x, stand.y)
+	if kind == "tills":
+		_line.clear()
+		for row: Array in LINE_BEFORE:
+			_line.append(_line_spot(row))
 	if kind == "parcels":
 		soft.boxes.pile(SIZES, PAINTS, lay["along"], seed_value)
 	animate(0.0, Vector3.INF, 0.0, false)
@@ -328,6 +392,10 @@ func animate(dt: float, player: Vector3, speed: float, watched: bool) -> void:
 			_play_stop()
 		"clamp":
 			_play_clamp()
+		"dog":
+			_play_dog()
+		"tills":
+			_play_tills(dt)
 		_:
 			_play_parcels(dt)
 	if beat == Beat.WAIT and watched:
@@ -337,8 +405,13 @@ func animate(dt: float, player: Vector3, speed: float, watched: bool) -> void:
 			beat = Beat.ACT
 			_from_yaw = _yaw
 			_t = 0.0
-			if kind == "scooter_stop":
-				_sound("whistle")
+			match kind:
+				"scooter_stop":
+					_sound("whistle")
+				"dog":
+					_sound("bark_big")
+				"tills":
+					_sound("bike_bell")
 
 
 func _play_parcels(dt: float) -> void:
@@ -464,6 +537,111 @@ func _play_clamp() -> void:
 	_figure(0, _spot(GUARD_AT), guard_yaw)
 	_figure(1, _spot(owner_at), owner_yaw, hop, pose)
 	props.send()
+
+
+## A place of the dog's rings, `a` rad round them.
+static func _ring(a: float) -> Vector2:
+	return RING_AT + RING * Vector2(cos(a), sin(a))
+
+
+func _play_dog() -> void:
+	var man := RING_FROM - RING_LAG
+	var man_at := _ring(man)
+	var man_yaw := _face(_way) + 0.25 * sin(_t * 0.9)  # at his phone, his back to the bag
+	var pose := Pedestrians.POSE_STILL
+	var hop := 0.0
+	var dog_at := DOG_FROM
+	var dog_way := _ring(RING_FROM) - DOG_FROM
+	var bob := 0.0
+	var carried := false
+	match beat:
+		Beat.WAIT:
+			dog_at.x += 0.35 * maxf(0.0, sin(_t * 1.3))  # a step nearer, and back
+		Beat.ACT:
+			var u := minf(_t / DOG_DASH, 1.0)
+			# His nose stops at the bag.
+			dog_at = DOG_FROM.lerp(_ring(RING_FROM) - dog_way.normalized() * DOG_MOUTH.x, u)
+			bob = 0.15 * absf(sin(PI * 2.0 * u))
+			if u >= 1.0:
+				_done()
+		Beat.AFTER:
+			carried = true
+			var turn := fposmod(_t, CHASE + CHASE_REST)
+			var ran := floorf(_t / (CHASE + CHASE_REST)) * CHASE + minf(turn, CHASE)
+			var a := RING_FROM + RING_PACE * ran
+			man = a - RING_LAG - 0.25 * sin(ran * 1.1)
+			dog_at = _ring(a)
+			man_at = _ring(man)
+			if ran < 0.4:  # from the bag's side onto the ring
+				dog_at = (_ring(RING_FROM) - (_ring(RING_FROM) - DOG_FROM).normalized() * DOG_MOUTH.x).lerp(dog_at, ran / 0.4)
+			if turn < CHASE:
+				dog_way = RING * Vector2(-sin(a), cos(a))
+				man_yaw = _face_way(RING * Vector2(-sin(man), cos(man)))
+				bob = 0.12 * absf(sin(ran * 9.0))
+				pose = -1
+			else:
+				dog_way = man_at - dog_at
+				man_yaw = _face_way(dog_at - man_at)
+				hop = 0.3 * absf(sin(PI * (turn - CHASE) / PLEAD))
+				pose = Pedestrians.POSE_LEAP
+	var dog := _spot(dog_at)
+	var yaw := _face_way(dog_way)
+	props.put(0, StageProps.DOG, dog + Vector3.UP * bob, yaw, DOG_COAT)
+	var bag := _spot(_ring(RING_FROM))
+	if carried:
+		bag = dog + Vector3(-sin(yaw), 0.0, -cos(yaw)) * DOG_MOUTH.x + Vector3.UP * (DOG_MOUTH.y + bob)
+	props.put(1, StageProps.BAG, bag, yaw)
+	_figure(0, _spot(man_at), man_yaw, hop, pose)
+	props.send()
+
+
+## The place of `row` [stall, number in its line], along the way and from the kerb.
+static func _line_spot(row: Array) -> Vector2:
+	return Vector2(float(row[0]) * (QUEUE_FIRST - QUEUE_STEP * float(row[1])), QUEUE)
+
+
+func _play_tills(dt: float) -> void:
+	var turn := fposmod(_t, LADY_TURNS.x + LADY_TURNS.y)
+	var goal: Array = LINE_BEFORE if beat != Beat.AFTER else LINE_FIRST if turn < LADY_TURNS.x else LINE_BACK
+	var opening := 1.0 if beat == Beat.AFTER else minf(_t / OPEN_TIME, 1.0) if beat == Beat.ACT else 0.0
+	for i in _line.size():
+		var to := _line_spot(goal[i])
+		var at := _line[i]
+		var left := absf(to.x - at.x)
+		var pose := Pedestrians.POSE_STILL
+		var hop := 0.0
+		var face := Vector2(float(goal[i][0]), 0.0)
+		if at.distance_to(to) > 0.02:
+			# The lady goes round everybody: out to her lane, along it, in at the end.
+			var aim := Vector2(at.x, QUEUE_LANE) if i == 0 and left > 0.7 and at.y < QUEUE_LANE - 0.3 \
+					else Vector2(to.x, QUEUE_LANE) if i == 0 and left > 0.3 else to
+			face = aim - at
+			_line[i] = at.move_toward(aim, dt * (LADY_RUN if i == 0 else QUEUE_WALK))
+			pose = -1
+		elif beat == Beat.AFTER and i >= 3 and turn > 1.0 and turn < 1.0 + PROTEST:
+			hop = 0.3 * absf(sin(PI * turn / PLEAD + i))
+			pose = Pedestrians.POSE_LEAP
+		_figure(i, _spot(_line[i]), _face_way(face), hop, pose)
+	for k in 2:
+		var side := -1.0 if k == 0 else 1.0
+		# The one whose stall is free next calls: the second as it opens, the first when she is back.
+		var calls := (k == 1 and (beat == Beat.ACT or (beat == Beat.AFTER and turn < 1.5))) \
+				or (k == 0 and beat == Beat.AFTER and turn > LADY_TURNS.x and turn < LADY_TURNS.x + 1.5)
+		var hop := 0.25 * absf(sin(PI * _t / PLEAD)) if calls else 0.0
+		_figure(5 + k, _spot(Vector2(side * STALL.x, SELLER)), _face_way(Vector2(-side, -0.6)), hop,
+				Pedestrians.POSE_LEAP if calls else Pedestrians.POSE_STILL)
+		var open := k == 0 or opening > 0.0
+		var grown := 1.0 if k == 0 or beat == Beat.AFTER else 0.55 + 0.45 * opening + 0.2 * sin(PI * opening)
+		props.tilt(k, StageProps.STALL_OPEN if open else StageProps.STALL_SHUT, _spot(Vector2(side * STALL.x, STALL.y)),
+				Basis(Vector3.UP, _face(-_out())).scaled_local(Vector3(grown, 1.0, grown)), STALL_PAINTS[k])
+	props.send()
+	if beat == Beat.ACT and opening >= 1.0:
+		_done()
+
+
+## The yaw towards `p`, given along the way and from the kerb.
+func _face_way(p: Vector2) -> float:
+	return _face(_way * p.x + _out() * p.y)
 
 
 func _done() -> void:
