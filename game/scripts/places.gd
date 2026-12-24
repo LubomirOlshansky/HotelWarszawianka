@@ -66,7 +66,7 @@ const TABLE: Array[Dictionary] = [
 	{"key": "syrenka_plaza", "script": preload("res://scripts/syrenka_plaza.gd"), "node": "SyrenkaPlaza", "tris": 4000, "own": 0},
 	{"key": "norblin_lane", "script": preload("res://scripts/norblin_lane.gd"), "node": "NorblinLane", "tris": 31500, "own": 0,
 			"solo": ["norblin"]},
-	{"key": "towarowa22_life", "script": preload("res://scripts/towarowa22_life.gd"), "node": "Towarowa22Life", "tris": 20800, "own": 0,
+	{"key": "towarowa22_life", "script": preload("res://scripts/towarowa22_life.gd"), "node": "Towarowa22Life", "tris": 32200, "own": 0,
 			"solo": ["towarowa22"]},
 	{"key": "spire_staff_door", "script": preload("res://scripts/spire_staff_door.gd"), "node": "SpireStaffDoor", "tris": 1700, "own": 0},
 	{"key": "park_fontann", "script": preload("res://scripts/park_fontann.gd"), "node": "ParkFontann", "tris": 11800, "own": 2},

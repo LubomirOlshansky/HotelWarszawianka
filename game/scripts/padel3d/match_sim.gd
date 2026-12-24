@@ -6,6 +6,7 @@ const Stroke := preload("res://scripts/padel3d/stroke.gd")
 const Player := preload("res://scripts/padel3d/player.gd")
 const Score := preload("res://scripts/padel3d/score.gd")
 const AIProfile := preload("res://scripts/padel3d/ai_profile.gd")
+const Power := preload("res://scripts/padel_power.gd")
 const PRACTICE_FEEDS: int = 20
 ## The machine stands here and throws these in turn: velocity and spin, as measured from the original.
 const MACHINE := Vector3(0.0, 1.28, -8.92)
@@ -41,7 +42,17 @@ const HOLDS_NET: float = 5.0
 const GOOD_LOB: float = 6.4
 ## A ball that lands deeper than this is better played off the back glass than on the rise.
 const LEAVES_DEEP: float = 3.5
+## Under less pressure than this a player has the time to set up an overhead.
+const PREPARED: float = 0.62
+## A lob hangs in the air: whoever waits for it misses it less often than a ball struck at them.
+const LOB_ERRORS: float = 0.6
 const HALF_VOLLEY: float = 1.6
+## What a PETARDA does to the player who has to return it.
+const PETARDA_PRESSURE: float = 0.30
+const PETARDA_ERRORS: float = 2.8
+## And how far a late or early answer to one opens the racket (radians at the edge of the window).
+const PETARDA_FACE: float = 0.16
+const PETARDA_KINDS: Array[StringName] = [&"drive", &"volley", &"smash"]
 const STEP_ASIDE: float = 0.55
 ## The part of a misread that ends on the player's own body.
 const INTO_BODY: float = 0.012
@@ -66,6 +77,7 @@ const HUMAN_GLASS_PREFERENCE: float = 0.29
 ## shoulder, the hitter up or back, the other pair up or back.
 const CHOICES: Dictionary = {
 	&"high_net": {&"smash": 0.59, &"bandeja": 0.26, &"vibora": 0.15},
+	&"high_ready": {&"smash": 0.80, &"vibora": 0.12, &"bandeja": 0.08},
 	&"high_back": {&"bandeja": 0.40, &"smash": 0.39, &"vibora": 0.21},
 	&"high_passed": {&"bandeja": 0.50, &"vibora": 0.30, &"smash": 0.20},
 	&"volley_net": {&"drive": 0.81, &"drop": 0.19},
@@ -168,6 +180,15 @@ var _ai_read: float = 1.0
 var _missed_swing: int
 var _serve_placement: float
 var _profiles: Array[Dictionary] = []
+## The power bar and its PETARDA (padel_power.gd). Off, the match is plain padel.
+var power_on: bool = false
+## How full each pair's bar is, and whether the ball in the air is a PETARDA.
+var bars: Array[float] = [0.0, 0.0]
+var petarda: bool = false
+## What the rival pair likes to play: factors on the shares of CHOICES (padel_pairs.gd).
+var _tastes: Dictionary = {}
+## They come up to the net behind every ball and leave the back of the court open.
+var _love_net: bool = false
 var _speeds: PackedFloat64Array = [1.0, 1.0, 1.0, 1.0]
 var _reaches: PackedFloat64Array = [0.0, 0.0, 0.0, 0.0]
 ## Where each pair stands when it is not playing the ball.
@@ -228,6 +249,19 @@ func resume(games: Vector2i, sets: Vector2i = Vector2i.ZERO, served: int = -1, e
 	# The ends change after the first game and then after every second one.
 	score.ends = ends if ends != 0 else (1 if ((played + 1) / 2) % 2 == 0 else -1)
 	_setup_positions()
+
+
+## Give the pair across the net its own way of playing on top of the level: factors for its profile
+## (`speed`, `aim`, `read_error`...), for the shots it picks (`tastes`), and how full its bar starts.
+func set_rivals(style: Dictionary) -> void:
+	for index: int in [2, 3]:
+		var own: Dictionary = _profiles[index].duplicate()
+		for key: String in style.get("profile", {}):
+			own[key] = float(own[key]) * float(style.profile[key])
+		_profiles[index] = own
+		_speeds[index] = float(own.speed) if _human_match and not humans[index] else _speeds[index]
+	_tastes = style.get("tastes", {})
+	_love_net = bool(style.get("net", false))
 
 
 func _team(index: int) -> int:
@@ -317,6 +351,13 @@ func _copy_state() -> RefCounted:
 	result._missed_swing = _missed_swing
 	result._serve_placement = _serve_placement
 	result._post.assign(_post)
+	result._profiles = _profiles
+	result._speeds = _speeds
+	result._tastes = _tastes
+	result._love_net = _love_net
+	result.power_on = power_on
+	result.bars.assign(bars)
+	result.petarda = petarda
 	result._rng = _rng
 	result._point_start = _point_start
 	return result
@@ -623,6 +664,7 @@ func _starting_position(index: int) -> Vector2:
 
 
 func _hold_ball() -> void:
+	petarda = false
 	var server: int = score.server()
 	var box: int = score.service_box()
 	var side: int = side_of(server)
@@ -1432,14 +1474,20 @@ func _ai_command(index: int) -> Dictionary:
 func _competitive_command(index: int) -> Dictionary:
 	var profile: Dictionary = _profiles[index]
 	var pressure: float = _return_pressure(index)
+	if petarda:
+		pressure = minf(1.0, pressure + PETARDA_PRESSURE)
 	var error_odds: float = float(profile.read_error) * pressure
+	if petarda:
+		error_odds *= PETARDA_ERRORS
+	elif last_stroke == &"lob":
+		error_odds *= LOB_ERRORS
 	var read: float = _read_roll(index)
 	var reading_error: bool = read < error_odds
 	var kind: StringName = _ai_shot(index)
 	var deep: bool = absf(players[index].position.y) > 5.0
 	if pressure > 0.73 or reading_error:
 		kind = &"bandeja" if ball.position.y >= 1.55 else &"slice"
-	elif deep and pressure > 0.38 and kind == &"smash":
+	elif deep and pressure > 0.38 and kind == &"smash" and last_stroke != &"lob":
 		kind = &"bandeja"
 	var stroke: StringName = Stroke.kind_for(kind, ball.position.y, bounces > 0)
 	var plan: Array = AIMS[stroke]
@@ -1459,7 +1507,8 @@ func _competitive_command(index: int) -> Dictionary:
 	return {"tick": tick - sweet_spot - roundi(timing), "shot": kind,
 		"aim": side * target.x / Stroke.AIM_WIDTH,
 		"depth": clampf(Stroke.depth_for(stroke, absf(target.y)), 0.0, 1.0),
-		"power": clampf(power, 0.0, 1.0), "frame_error": frame}
+		"power": clampf(power, 0.0, 1.0), "frame_error": frame,
+		"petarda": index >= 2 and not reading_error and pressure < 0.55}
 
 
 ## Score a few reachable landing requests by the best-positioned active defender.
@@ -1506,10 +1555,18 @@ func _ai_shot(index: int) -> StringName:
 		where = &"volley_back" if not up else (&"volley_duel" if they_up else &"volley_net")
 	else:
 		where = &"low" if they_up else &"low_open"
+	# A lob met with time to spare is there to be put away, wherever it is met.
+	if _human_match and ball.position.y >= 1.55 and last_stroke == &"lob" and _return_pressure(index) < PREPARED:
+		where = &"high_ready" if up or absf(players[index].position.y) < GOOD_LOB else &"high_net"
 	var roll: float = _random()
 	var shares: Dictionary = CHOICES[where]
+	if index >= 2 and not _tastes.is_empty():
+		var whole: float = 0.0
+		for kind: StringName in shares:
+			whole += float(shares[kind]) * float(_tastes.get(kind, 1.0))
+		roll *= whole
 	for kind: StringName in shares:
-		roll -= float(shares[kind])
+		roll -= float(shares[kind]) * (float(_tastes.get(kind, 1.0)) if index >= 2 else 1.0)
 		if roll < 0.0:
 			return kind
 	return &"drive"
@@ -1523,6 +1580,8 @@ func _take_post(index: int, kind: StringName) -> void:
 		up = true
 	elif kind == &"smash":
 		up = absf(players[index].position.y) < GOOD_LOB
+	if index >= 2 and _love_net:
+		up = true
 	_post[_team(index)] = NET_POST if up else BACK_POST
 
 
@@ -1565,9 +1624,22 @@ func _return_ball(index: int, command: Dictionary, relative: Vector2, slot: Vect
 			# A late brush opens the face toward the sideline on an acute angle.
 			var open_face: float = maxf(0.0, timing) * [0.26, 0.20, 0.19][power_level]
 			face_error.x -= side * signf(target.x) * open_face
-	var pose: Dictionary = Stroke.strike(ball, kind, target, side, hand, float(command.power),
-		quality, timing, stretch, athlete.velocity, seed_value + tick, face_error,
-		Stroke.TEMPO if _human_match else 1.0)
+	var tempo: float = Stroke.TEMPO if _human_match else 1.0
+	var power: float = float(command.power)
+	var perks: Dictionary = {}
+	if power_on:
+		perks = _use_power(index, kind, command, timing)
+		if petarda:
+			power = 1.0
+			tempo *= Power.PACE
+		elif perks.has("glass"):
+			tempo *= Power.GLASS_PACE
+		if perks.has("beaten"):
+			# The ball bursts off an untimed racket: up and slow, there to be smashed.
+			face_error.y += PETARDA_FACE * absf(timing)
+			power *= 0.6
+	var pose: Dictionary = Stroke.strike(ball, kind, target, side, hand, power,
+		quality, timing, stretch, athlete.velocity, seed_value + tick, face_error, tempo)
 	_take_post(index, kind)
 	last_player = index
 	_last_hit_tick = tick
@@ -1587,7 +1659,31 @@ func _return_ball(index: int, command: Dictionary, relative: Vector2, slot: Vect
 	var detail: Dictionary = {"velocity": ball.velocity, "spin": ball.spin, "timing": timing, "racket": pose}
 	if emergency:
 		detail["emergency"] = true
+	detail.merge(perks)
 	_hit_event(index, kind, command, detail)
+
+
+## The bar and the PETARDA at one return. Says what happened, for the event: `petarda` (this one),
+## `block` or `beaten` (the answer to theirs), `glass` (clean off the back glass).
+func _use_power(index: int, kind: StringName, command: Dictionary, timing: float) -> Dictionary:
+	var out: Dictionary = {}
+	var team: int = _team(index)
+	var clean: bool = Stroke.is_clean(timing)
+	var answers: bool = petarda
+	petarda = Power.ready(bars[team]) and bool(command.get("petarda", false)) and kind in PETARDA_KINDS
+	if humans[index]:
+		if answers:
+			out["block" if clean else "beaten"] = true
+		if after_glass and clean:
+			out["glass"] = true
+		if not petarda:
+			bars[team] = Power.fill(bars[team], timing, Stroke.CLEAN, after_glass, answers)
+	elif team == 1 and not petarda:
+		bars[team] = minf(1.0, bars[team] + Power.GAIN_COMPUTER)
+	if petarda:
+		bars[team] = 0.0
+		out["petarda"] = true
+	return out
 
 
 func _hit_event(index: int, kind: StringName, command: Dictionary, detail: Dictionary) -> void:

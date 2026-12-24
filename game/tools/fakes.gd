@@ -53,6 +53,8 @@ class Hud extends CanvasLayer:
 	## The card that is up: its title ("" when none), its text, how many buttons, and the words on
 	## them in order.
 	var card := ""
+	## hud.gd `quest_on`: something the player took is on (main.gd).
+	var quest_on: Callable
 	## hud.gd `vehicle_shown`: HELI unlocked (jobs.gd says the unlock on the first receipt when not).
 	var vehicle_shown := true
 	var body := ""
@@ -836,6 +838,12 @@ class Wallet extends Node:
 
 	## wallet.gd's `save`: how often it was asked for.
 	var saves := 0
+
+	func hold_save() -> void:
+		pass
+
+	func release_save() -> void:
+		pass
 
 	func save() -> void:
 		saves += 1

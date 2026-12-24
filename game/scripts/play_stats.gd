@@ -155,13 +155,13 @@ const EVENTS := {
 	## Quality audit 2026-12-04 (the 200-player test): what each launch plays on, not only what was
 	## changed (`setting`). `angle` the camera's degrees (90 top-down), `zoom` the view's metres, `choice` auto or the level the
 	## player picked, `quality` the level drawn, `camera` the view (camera rework 2026-12-05: CAMERAS), `auto_drop` Auto's saved steps down (quality_keep.gd).
-	"settings_now": {"angle": TYPE_INT, "zoom": TYPE_INT, "camera": TYPE_STRING, "choice": TYPE_STRING, "quality": TYPE_STRING, "auto_drop": TYPE_INT,
+	"settings_now": {"angle": TYPE_INT, "zoom": TYPE_INT, "camera": TYPE_STRING, "choice": TYPE_STRING, "quality": TYPE_STRING, "auto_drop": TYPE_INT, "auto_rise": TYPE_INT,
 			"fps": TYPE_INT, "controls": TYPE_STRING, "pads": TYPE_INT, "handling": TYPE_INT, "grade": TYPE_INT,
 			"traffic": TYPE_INT, "image_full": TYPE_BOOL, "text_large": TYPE_BOOL, "collide": TYPE_INT,
 			"lane_assist": TYPE_BOOL, "calm": TYPE_BOOL},
 	## The level drawn changed during play (`from` → `to`), by Auto (`choice` auto: a resume after a
 	## struggling session, or the live steps) or by the player (`choice` the level picked). `why`
-	## (build 20 T5): live_down / live_up (quality_keep.gd's live steps), resume, player.
+	## (build 20 T5): live_down / live_up (quality_keep.gd's live steps), rise_down (it could not hold the level above its own), resume, player.
 	"quality_change": {"from": TYPE_STRING, "to": TYPE_STRING, "choice": TYPE_STRING, "t_play_s": TYPE_INT, "why": TYPE_STRING},
 	"guide_beat": {"beat": TYPE_STRING, "how": TYPE_STRING, "t_play_s": TYPE_INT, "origin": TYPE_STRING},
 	## First 10 minutes plan row 10 (2026-12-10): the session is still being played at `minute` 2, 5
@@ -440,7 +440,7 @@ func snapshot() -> Dictionary:
 	var s: Object = settings
 	var top := int(s.camera_view) == FollowCamera.VIEW_TOP_DOWN
 	return {"angle": 90 if top else roundi(float(s.pitch)), "zoom": roundi(float(s.view)), "camera": camera_name(int(s.camera_view)), "choice": choice_name(), "quality": str(quality_now.call()),
-			"auto_drop": int(s.auto_drop), "fps": int(s.fps), "controls": str(s.controls), "pads": int(s.pads),
+			"auto_drop": int(s.auto_drop), "auto_rise": int(s.auto_rise), "fps": int(s.fps), "controls": str(s.controls), "pads": int(s.pads),
 			"handling": int(s.handling), "grade": int(s.grade), "traffic": int(s.traffic), "image_full": bool(s.image_full),
 			"text_large": bool(s.text_large), "collide": int(s.collide), "lane_assist": bool(s.lane_assist), "calm": bool(s.calm)}
 
@@ -1301,6 +1301,9 @@ func _attempt(step: String, facts: Dictionary, a: Object) -> void:
 			if source == "handoff" and (_handoff.get("chapter") == chapter or ride):
 				track("handoff", _handoff.merged({"action": "started", "next_run": row.run}, true))
 				_handoff = {}
+		"rerun":
+			# One activity's run driven again from its result card (closed_race.gd): a run of its own.
+			_attempts.erase(a)
 		"rebank":
 			# A rematch inside one activity run (the drag's REWANŻ): its next verified result banks again.
 			row.erase("banked")

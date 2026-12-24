@@ -1,0 +1,14 @@
+{
+ "checked": "2026-12-24",
+ "source": "OpenStreetMap, 2026-12-24 (bus and tram route relations, one-way, weight and access tags)",
+ "streets": {
+  "Most Świętokrzyski": {"bus": ["162"], "night": ["N14", "N64"], "not": ["truck"], "note": "Weight limit 5 t: no lorries or coaches. The city's buses are let over."},
+  "Wybrzeże Szczecińskie": {"bus": ["146", "147", "162"], "night": ["N14", "N64"], "note": "The road under the bridge on the Praga side: 146 and 147 go straight on, 162 turns onto the bridge."},
+  "Zamoście": {"bus": ["146", "147"]},
+  "Tamka": {"bus": ["118", "127", "162"], "night": ["N14", "N64"]},
+  "Wybrzeże Kościuszkowskie": {"bus": ["118", "127"], "contraflow": ["bike", "scooter"], "note": "The local street; the through road (185) is in the tunnel, out of sight."},
+  "Juliana Smulikowskiego": {"bus": [], "contraflow": ["bike", "scooter"]},
+  "Elektryczna": {"bus": []},
+  "Grymaly-Siedleckiego": {"bus": [], "only": ["bike", "scooter", "van"], "note": "Private access: the boulevard's own service vehicles only."}
+ }
+}

@@ -1,8 +1,8 @@
 {
  "checked": "2026-12-24",
- "source": "F, 2026-12-24 (no bus drives on Karowa); OpenStreetMap export of 2026-12-04, southern part of the city only: no line from there uses it; centrum.json for one-way and widths",
+ "source": "F, 2026-12-24 (no bus drives on Karowa); OpenStreetMap, 2026-12-24 (bus route relations, one-way and weight tags); centrum.json for widths",
  "streets": {
-  "Karowa": {"bus": [], "note": "No bus line on the climb from Browarna to Krakowskie. Line 118 uses the lowest block, Browarna to Wybrzeze Kosciuszkowskie, outside the frame."},
+  "Karowa": {"bus": [], "note": "No line, by day or by night, climbs from Browarna to Krakowskie. 127 uses only the lowest bend, Browarna to Dobra; 106, 118 and N16 the block from Dobra to the river, outside the frame. Limit 3.5 t above Browarna: no lorries or coaches, a city snow plough may."},
   "Wiadukt Markiewicza": {"bus": [], "note": "The viaduct loop, same as Karowa. The Barborka rally closes it for one evening in December."}
  }
 }

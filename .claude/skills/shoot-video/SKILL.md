@@ -9,8 +9,8 @@ argument-hint: "[reel|trailer|site] [shot names]"
 **Quality, first of all (F, 2026-12-21 and 22; wins over any older line or example below):** every take F gets is `--quality=max` on the Mac, never Experimental,
 Ultra or High, never a cloud render. Drawn at full size: viewport 1080x1920 (the window may be half), `--lines=1920`, `AW_SS=2` (double drawing; so far only the still-reel rig and the night reel's rig read it),
 `--rendering-method forward_plus`. A take is good only if its log says `×1` and the full image size: 37 clips were once filmed at half size unseen.
-Keep a lossless master (libx264rgb -qp 0) and encode **once** at the end: CRF 14 or lower, veryslow, maxrate 23M. Still-shot reels have their own
-film script (pattern: `/mnt/project-files/karowa-reel/film/film.sh`) because `clip.sh` can't close a loop.
+Keep a lossless master (libx264rgb -qp 0) and encode **once** at the end: CRF 14 or lower, veryslow, maxrate 23M. Still-shot reels are
+filmed by `python3 -I tools/still_place.py take` (skill `still-reel` step 5), from main only: it refuses a checkout whose place isn't merged whole.
 Lock the weather, freeze the clock, and see that the sun is out. Picture and sound start in the first second.
 
 The picture always comes from the game itself, rendered offline with Godot's Movie Maker
