@@ -1100,19 +1100,37 @@ func play_scenes(ids: Array[String], then: Callable) -> void:
 	if there.is_empty() or autopilot or replay_run or not _scene_up.is_valid() or pixel_scenes != null:
 		then.call()
 		return
+	_raise(PixelScene.new(there, dialogue), then)
+	_log("scenes: %s" % ", ".join(there))
+
+
+## Somebody talks to the player face to face (pixel_talk.gd): its `ask` and `answered` are the caller's, `then`
+## comes once it is closed. It is play, not a film: a run played again has it too. False, with nothing shown and no
+## `then`, where a card has to do: the autopilot, a check without a screen, a missing face.
+func show_talk(talk: PixelTalk, then: Callable) -> bool:
+	if autopilot or not _scene_up.is_valid() or pixel_scenes != null or not PixelTalk.there(talk.face):
+		talk.free()
+		return false
+	_raise(talk, then)
+	_log("talk: %s" % talk.face)
+	return true
+
+
+## `scene` over the stopped game, the HUD away; when it ends all is as it was and `then` comes.
+func _raise(scene: PixelScene, then: Callable) -> void:
 	var hud_was: bool = hud.visible
 	# The HUD hears no finger go up under the pause: a ▼ or GAS held into the scene stayed pressed after it.
 	hud.release_all()
 	hud.visible = false
 	_scene_up.call(true)
-	pixel_scenes = PixelScene.new(there, dialogue)
+	pixel_scenes = scene
 	pixel_scenes.finished.connect(func() -> void:
 		pixel_scenes = null
 		hud.visible = hud_was
 		_scene_up.call(false)
 		then.call())
-	add_child(pixel_scenes)
-	_log("scenes: %s" % ", ".join(there))
+	# Beside the HUD, not under this activity: some live in the city's own viewport (rave.gd), which isn't drawn now.
+	hud.add_sibling(pixel_scenes)
 
 
 # --- the cards (TD-16) ---------------------------------------------------------------------------

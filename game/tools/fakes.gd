@@ -38,6 +38,7 @@ extends RefCounted
 
 const Chatter := preload("res://scripts/chatter.gd")
 const MapMarkers := preload("res://scripts/map_markers.gd")
+const GameSfx := preload("res://scripts/sfx.gd")
 
 
 class Hud extends CanvasLayer:
@@ -470,6 +471,8 @@ class Hud extends CanvasLayer:
 	var _tick_at := -1
 
 	func cue(n: String) -> void:
+		if not GameSfx.UI.has(n):
+			push_error("no interface sound named \"%s\": the game plays nothing (sfx.gd UI)" % n)
 		cues.append(n)
 
 	func tick_clock(left: float) -> void:
