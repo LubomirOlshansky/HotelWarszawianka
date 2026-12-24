@@ -147,6 +147,8 @@ var car := Vector2.ZERO
 var car_yaw := 0.0
 ## A crash scene (hud.set_scene_mark), Vector2.INF for none.
 var scene_mark := Vector2.INF
+## Where the police look for the car (hud.set_search_area), Vector3.INF for no search.
+var search_area := Vector3.INF
 var found := PackedVector2Array()
 ## The map marker registry (map_markers.gd, TD-13; hud.gd hands its own over on open): the street
 ## jobs' places (JOB), the garage (SERVICE), the questlines' starts (STORY: each with its name in
@@ -1937,6 +1939,8 @@ func _paint() -> void:
 	for tris in _fog_soft:
 		for i in range(0, tris.size() - 2, 3):
 			hud._tri(to_screen(tris[i]), to_screen(tris[i + 1]), to_screen(tris[i + 2]), fog_step, fog_step, fog_step)
+	if search_area != Vector3.INF:
+		hud.search_mark(to_screen(Vector2(search_area.x, search_area.y)), search_area.z * ppm)
 	# The landmarks, printed small on the map (no pins since 2026-11-07): the most important first;
 	# one that would touch one already drawn is left out (they come back as it zooms in).
 	var r := ICON_R * pt
@@ -2001,7 +2005,10 @@ func _paint() -> void:
 		if view.has_point(at):
 			var small := bool((stories["extra"][i] as Dictionary).get("small", false))
 			var sc := Color(Access.tint((stories["colour"] as PackedColorArray)[i]), story_k)
-			_pin_disc(at, PIN_R * (STORY_PIN_SMALL if small else STORY_PIN_K) * pt, sc, Color(Color.WHITE, story_k), "!")
+			var pin_r := PIN_R * (STORY_PIN_SMALL if small else STORY_PIN_K) * pt
+			_pin_disc(at, pin_r, sc, Color(Color.WHITE, story_k), "!")
+			var id := str((stories["extra"][i] as Dictionary).get("id", ""))
+			MapIcons.paint_mode(hud, QuestBook.mode(id), at + Vector2.ONE * pin_r * 0.78, pin_r * 0.62, story_k)
 			if _story_sel != "" and str((stories["extra"][i] as Dictionary).get("id", "")) == _story_sel:
 				hud._tri_ring(at, (PIN_R + 3.0) * pt, (PIN_R + 7.0) * pt, 0.0, TAU, GOLD)  # the chosen one
 	var service := markers.shown(MapMarkers.Layer.SERVICE, MapMarkers.View.FULL_MAP, ctx)

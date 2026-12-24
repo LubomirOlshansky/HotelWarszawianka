@@ -15,11 +15,17 @@ class_name GpuQuirks
 const BUILDING := "res://shaders/building.gdshader"
 ## The line the lite copy changes (building.gdshader's first render_mode); the check asserts it.
 const BUILDING_MODE := "render_mode cull_disabled;"
+## What an old Adreno draws the city with: copies of the last versions its driver links (2026-12-23: after
+## #1904 the ground and after #1966 the lite building failed on the Nothing Phone 1, each by itself). The
+## building is build 21's: 7c27f613's drew with link errors and houses missing (2026-12-24). Its number
+## tables come as uniforms (`give_building`): indexed const tables link there and draw no house.
+const OLD_GROUND := "res://shaders/old_adreno/ground.gdshader"
+const OLD_BUILDING := "res://shaders/old_adreno/building.gdshader"
+const GROUND := "res://shaders/ground.gdshader"
 const BUILDING_LITE_MODE := "render_mode cull_disabled, specular_disabled;"
 
 static var forced := false   ## --lite-shaders: the lite copies on any GPU (Mac shots of the look)
 static var _lite := -1
-static var _building: Shader
 
 
 ## Whether this GPU needs the lite shaders: an Adreno numbered below 700 (5xx and 6xx share the
@@ -49,25 +55,53 @@ static func is_old_adreno(adapter: String) -> bool:
 	return m != null and int(m.get_string(1)) < 7
 
 
-## The buildings' shader for this GPU: building.gdshader, or its lite copy (made once from the
-## same code, so the two never drift apart).
-## The prebuilt city's baked material keeps its surfaces; only its shader follows the adapter
-## (the lite copy on the GPUs that need it). main.gd calls this when it opens the streamed city.
-static func apply_prebuilt_building_shader(material: ShaderMaterial) -> void:
-	if lite() and material.shader != null and material.shader.resource_path == BUILDING:
-		material.shader = building_shader()
+## The prebuilt city's baked materials keep their surfaces; only their shaders follow the adapter
+## (the old copies on the GPUs that need them). main.gd calls this when it opens the streamed city.
+static func apply_prebuilt_shaders(building: ShaderMaterial, ground: ShaderMaterial = null) -> void:
+	if lite() and building.shader != null and building.shader.resource_path == BUILDING:
+		give_building(building)
+	if lite() and ground != null and ground.shader != null and ground.shader.resource_path == GROUND:
+		ground.shader = ground_shader()
 
 
+## The ground's shader for this GPU.
+static func ground_shader() -> Shader:
+	return load(OLD_GROUND if lite() else GROUND) as Shader
+
+
+## The buildings' shader for this GPU.
 static func building_shader() -> Shader:
-	var full := load(BUILDING) as Shader
-	if not lite():
-		return full
-	if _building == null:
-		_building = Shader.new()
-		_building.code = lite_code(full.code)
-	return _building
+	return load(OLD_BUILDING if lite() else BUILDING) as Shader
 
 
+## Gives `material` the buildings' shader for this GPU, and the old copy its house rows: that one takes
+## them as uniforms, because the driver draws nothing when a pixel indexes a const table (2026-12-24).
+static func give_building(material: ShaderMaterial) -> void:
+	material.shader = building_shader()
+	if lite():
+		var rows := house_rows((load(BUILDING) as Shader).code)
+		for table: String in rows:
+			material.set_shader_parameter(table, rows[table])
+
+
+## The HOUSE_* tables written in `code` (tools/house_zones.py writes them to building.gdshader): name -> rows.
+static func house_rows(code: String) -> Dictionary:
+	var out := {}
+	var line := RegEx.create_from_string("(?m)^const vec4 (HOUSE_[A-Z]+)\\[\\d+\\] = vec4\\[\\d+\\]\\((.*)\\);")
+	var row := RegEx.create_from_string("vec4\\(([^)]*)\\)")
+	for table in line.search_all(code):
+		var rows := PackedVector4Array()
+		for found in row.search_all(table.get_string(2)):
+			var n := found.get_string(1).split_floats(",")
+			rows.append(Vector4(n[0], n[1], n[2], n[3]))
+		out[table.get_string(1)] = rows
+	if out.is_empty():
+		push_error("gpu_quirks: no HOUSE_* tables in %s" % BUILDING)
+	return out
+
+
+## Today's building.gdshader as a lite copy: not drawn while OLD_BUILDING is, but kept within the budget
+## by check_shader_budget.gd, so an old Adreno can move to it once its driver links it again.
 ## Keep the lite render mode and strip the full-only blocks before shader compilation.
 static func lite_code(code: String) -> String:
 	if not code.contains(BUILDING_MODE):

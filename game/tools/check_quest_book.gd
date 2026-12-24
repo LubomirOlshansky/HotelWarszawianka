@@ -25,6 +25,7 @@ extends SceneTree
 ##   godot --headless --path game --script res://tools/check_quest_book.gd
 
 const QuestBook := preload("res://scripts/quest_book.gd")
+const MapIcons := preload("res://scripts/map_icons.gd")
 const StoryQuests := preload("res://scripts/story_quests.gd")
 const Trend := preload("res://scripts/trend_job.gd")
 const Rules := preload("res://scripts/ride_rules.gd")
@@ -116,7 +117,9 @@ func _initialize() -> void:
 	_palety()
 	_jobs(f)
 	_rivals(f)
+	_heli(f)
 	_icons(f)
+	_modes(f)
 	_invites()
 	_arc(f)
 	_chairs(f)
@@ -127,6 +130,19 @@ func _initialize() -> void:
 	else:
 		print("check_quest_book: %d problems" % _problems)
 		quit(1)
+
+
+## The mode marks (F 2026-12-23): every mode has a shape, every HELIKOPTER mission is marked as flown,
+## and only the missions in MODES carry a mark.
+func _modes(f: Dictionary) -> void:
+	for mode: String in QuestBook.MODES.values():
+		_expect(MapIcons.SHAPES.has("mode_" + mode), "no shape for the mode '%s'" % mode)
+	for id: String in QuestBook.HELI_LINES:
+		_expect(QuestBook.mode("heli_" + id) == "heli", "the helicopter mission '%s' is not marked 'heli' in MODES" % id)
+	for t: Dictionary in QuestBook.tabs(f):
+		for it: Dictionary in t["items"]:
+			var want := "" if str(t["key"]) in QuestBook.UNMARKED_TABS else QuestBook.mode(str(it["id"]))
+			_expect(str(it["mode"]) == want, "row '%s' in %s: mode '%s'" % [it["id"], t["key"], it["mode"]])
 
 
 ## Layout B (F, 22 Dec): QUESTS opens on the game's next step, a row says its distance once, and an activity
@@ -455,6 +471,24 @@ func _rivals(f: Dictionary) -> void:
 				and it["about"] == QuestBook.fmt("unlock_bokiem", [QuestBook.StoryArc.number("meet")])
 				and str(it["about"][1]).contains("night meet"),
 				"locked: no button, says how it opens: %s" % [it["about"]])
+
+
+## F 2026-12-23: the missions flown with a load have a group of their own, once one is open.
+func _heli(f: Dictionary) -> void:
+	_expect((_tab(QuestBook.tabs(f), "heli")["items"] as Array).is_empty(), "no HELIKOPTER before a mission of it is open")
+	var g := f.duplicate(true)
+	var def := {"id": "cow", "pl": "Krowa", "en": "Cow", "who": ["Sylwia", "Sylwia"], "call": func() -> bool: return true}
+	var shut := def.duplicate()
+	shut["shown"] = func() -> bool: return false
+	g["stories"] = (f["stories"] as Array) + QuestBook.story_facts([shut], [12.0, 3], {})
+	_expect((_tab(QuestBook.tabs(g), "heli")["items"] as Array).is_empty(), "nor while its only mission is locked")
+	g["stories"] = (f["stories"] as Array) + QuestBook.story_facts([def], [12.0, 3], {QuestBook.NEW_KEY + "cow": true})
+	var tabs := QuestBook.tabs(g)
+	var t := _tab(tabs, "heli")
+	_expect((t["items"] as Array).size() == 1 and int(t["new"]) == 1 and str(t["items"][0]["buttons"][0]["key"]) == "start",
+			"its row: the friend's call, NEW on the group: %s" % [t])
+	_expect(QuestBook.twin(tabs, "story_cow") == "heli_cow", "the mission stands under HELIKOPTER, not under ZNAJOMI too")
+	_expect(int(_tab(tabs, "stories")["new"]) == int(_tab(QuestBook.tabs(f), "stories")["new"]), "NEW is not counted on ZNAJOMI as well")
 
 
 func _icons(f: Dictionary) -> void:
