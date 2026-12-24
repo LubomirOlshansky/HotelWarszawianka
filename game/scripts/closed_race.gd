@@ -142,6 +142,8 @@ var _scene: CourseScene
 var _walkers: Node3D
 ## The city's cyclists, couriers and runners (city_life.gd): the same.
 var _life: Node3D
+## The people who stand about at the city's places (crowds.gd): the same.
+var _crowds: Node
 ## Whether the street level is drawn (closed_course_scene.gd `dressed`; `:look:0` leaves it out, to measure what it costs).
 var _dressed := true
 ## `:above`: the same race in the player's own view, from above.
@@ -202,6 +204,7 @@ func install(ctx: GameCtx) -> bool:
 	car = ctx.car
 	_walkers = ctx.walkers
 	_life = ctx.life
+	_crowds = ctx.crowds
 	vehicle = ctx.vehicle
 	_place_car = ctx.place_car
 	_fcam = ctx.fcam
@@ -741,6 +744,10 @@ func _close_town() -> void:
 	if not course.rail_left.is_empty() and _life != null:
 		_was["life"] = _life.amount
 		_life.amount = 0.0
+	if not course.rail_left.is_empty() and _crowds != null:
+		_was["crowds"] = _crowds.amount  # nobody stands about in a yard by the course either
+		_crowds.amount = 0.0
+		_crowds.refresh()
 	if not course.rail_left.is_empty() and "kerb_feel" in car:
 		# Between rails the pavement is racing road; its kerbs would brake the player alone (the rivals keep to
 		# the lanes).
@@ -775,6 +782,10 @@ func _open_town() -> void:
 	if _was.has("life"):
 		_life.amount = _was["life"]
 		_was.erase("life")
+	if _was.has("crowds"):
+		_crowds.amount = _was["crowds"]
+		_was.erase("crowds")
+		_crowds.refresh()
 	if _was.has("kerb"):
 		car.kerb_feel = _was["kerb"]
 		_was.erase("kerb")
@@ -948,6 +959,7 @@ func _care(dt: float) -> void:
 func _reset() -> void:
 	resets += 1
 	_still_t = 0.0
+	_moved = false  # the car stands: nothing to offer until it has driven again
 	_off_t = 0.0
 	_wrong_t = 0.0
 	_veil.modulate.a = 1.0

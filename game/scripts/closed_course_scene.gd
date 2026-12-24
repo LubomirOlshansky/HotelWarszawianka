@@ -100,9 +100,18 @@ const PINK := Color("#ff2fa0")
 const GO := Color("#19ff6a")
 const AMBER := Color("#ffb21e")
 const LENS_OFF := Color("#27513a")
+## A tree this near the course (m off its carriageway) is taken off it for the race.
+const TREE_REACH := 13.0
+const TREE_POLL := 0.5
 
 var _course: RefCounted
 var _map: Node3D
+## The town's trees taken off the street for the race: [MultiMesh, instance, its transform].
+var _felled: Array[Array] = []
+## The sectors already gone over, the box of the map to look in, and the wait to the next look.
+var _cleared: Dictionary[int, bool] = {}
+var _tree_line := Rect2()
+var _poll := 0.0
 var _body: StaticBody3D
 var _walls: StaticBody3D
 var _static: MeshInstance3D
@@ -181,6 +190,66 @@ func show_course(on: bool) -> void:
 		return
 	for cs: Node in _body.get_children() + _walls.get_children():
 		(cs as CollisionShape3D).disabled = not on
+	_tree_line = Rect2()
+	if on and dressed and not _course.rail_left.is_empty() and not StreetLevel.read(_course.id).is_empty():
+		_tree_line = Rect2(_course.rail_left[0], Vector2.ZERO)
+		for p: Vector2 in _course.rail_left:
+			_tree_line = _tree_line.expand(p)
+		_tree_line = _tree_line.grow(TREE_REACH + 15.0)
+	if not on:
+		_plant_trees()
+	_poll = 0.0
+	set_process(_tree_line.has_area())
+
+
+## A sector of the city can come in during the race (the start from the DEV page jumps across town).
+func _process(dt: float) -> void:
+	_poll -= dt
+	if _poll > 0.0 or _map == null or not "cut_materials" in _map:
+		return
+	_poll = TREE_POLL
+	for holder: Node in _map.get_children():
+		if not _cut_batches(holder) and holder is Node3D:
+			for root: Node in holder.get_children():
+				if root is Node3D and (root as Node3D).visible:
+					_cut_batches(root)
+
+
+## The town's own trees by a course with a street level go while the race is on, and come back after it: their
+## crowns are made for the view from above, and from behind the car they hang over the road and hide the shops.
+## The trees a driver should see are the data's own (stands `tree` and `plane`). `root`: a sector; whether it was done.
+func _cut_batches(root: Node) -> bool:
+	if root.get_instance_id() in _cleared:
+		return true
+	var leaves: Shader = _map.leaf_material.shader
+	var found := false
+	for node: Node in root.get_children():
+		var batch := node as MultiMeshInstance3D
+		if batch == null:
+			continue
+		found = true
+		var m := batch.material_override as ShaderMaterial
+		if m == null or m.shader != leaves or not m in _map.cut_materials or (m in _map.fade_materials and m != _map.leaf_material):
+			continue  # only crowns and trunks
+		var mm := batch.multimesh
+		if not _tree_line.intersects(Rect2(mm.custom_aabb.position.x, mm.custom_aabb.position.z, mm.custom_aabb.size.x, mm.custom_aabb.size.z)):
+			continue
+		for i in mm.instance_count:
+			var at := mm.get_instance_transform(i)
+			var p := Vector2(at.origin.x, at.origin.z)
+			if _tree_line.has_point(p) and _course.from_loop(p) < TREE_REACH:
+				_felled.append([mm, i, at])
+				mm.set_instance_transform(i, Transform3D(Basis.from_scale(Vector3.ONE * 0.0001), at.origin))
+	if found:
+		_cleared[root.get_instance_id()] = true
+	return found
+
+
+func _plant_trees() -> void:
+	for f: Array in _felled:
+		(f[0] as MultiMesh).set_instance_transform(f[1], f[2])
+	_felled.clear()
+	_cleared.clear()
 
 
 ## The street level of `data`: static meshes, the things to knock over.
