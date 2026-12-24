@@ -595,6 +595,10 @@ func _spots(traffic: Node3D, police: Node, wallet: Node, hud: Node, car: Node3D,
 		a._idle_tick(1.0)
 		_expect(a.quest_entries().size() == rows.size() and hud.markers.owned("closed_race").size() == rows.size(), "C7 %s: no flag or no row" % id)
 		_expect(a._board != null and a._mark.visible and hud.pill != ClosedRace.SPOT_PILL, "C7 %s: driving past: no board, or the button came" % id)
+		hud.quest_on = func() -> bool: return true
+		a._idle_tick(1.0)
+		_expect(a._board == null and not a._mark.visible, "C7 %s: the board and the circle stand during a mission" % id)
+		hud.quest_on = Callable()
 		here[1] = 0.0
 		a._idle_tick(1.0)
 		_expect(hud.pill == ClosedRace.SPOT_PILL, "C7 %s: no button for a car that stands there" % id)

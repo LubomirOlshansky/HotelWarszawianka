@@ -33,7 +33,7 @@ test: something on the map you can drive up to and start the race."
 
 | Moment | What the player sees |
 | --- | --- |
-| Both maps | A chequered-flag mark, "Wyścig · Koszyki", in the race lime. The QUESTS screen's RACES tab has a row for it with SHOW ON MAP, which draws the route. Shown once the story's opening is done, so it is not one more thing in the first minutes. |
+| Both maps | A chequered-flag mark, "Wyścig · Koszyki", in the race lime. The QUESTS screen's RACES tab has a row for it with SHOW ON MAP, which draws the route. Shown once the story's opening is done, so it is not one more thing in the first minutes. During a mission the mark, the circle and the board are away, as every other mark. |
 | In the street | On Koszykowa, about 50 m before the real start line: a chequered circle at the kerb and, on the pavement, a course board (black, lime arrows, magenta top) with two stacked red-and-white barriers. They are the race's own pieces, so the player meets its look before it starts. |
 | Stopping in the circle | The button WYŚCIG / RACE. No card by itself: people stop there for a red light too. |
 | Tap | The offer card with BIORĘ / NIE TERAZ, a drawing of the lap, and one line: one lap, three rivals, about a minute, seen from behind the car. Driving away puts it down. |

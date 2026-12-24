@@ -294,6 +294,10 @@ func _idle_tick(dt: float) -> void:
 		for s in _spots:
 			if p.distance_to(s["at"]) < SPOT_SEEN and (near.is_empty() or p.distance_to(s["at"]) < p.distance_to(near["at"])):
 				near = s
+	# While the player is on something else its target stands alone in the street, as on the maps (quest focus).
+	var focus: Variant = hud.get("quest_on")
+	if not near.is_empty() and focus is Callable and (focus as Callable).is_valid() and bool((focus as Callable).call()):
+		near = {}
 	if near != _spot:
 		_show_spot(near)
 	var stands: bool = not near.is_empty() and p.distance_to(near["at"]) < SPOT_NEAR and absf(float(v[1])) < SPOT_KMH
