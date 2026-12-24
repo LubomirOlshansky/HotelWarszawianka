@@ -281,6 +281,9 @@ var crash_log := false
 ## --parcels=SHARE: how often a small street scene is the parcel avalanche, with no other scene beside the
 ## kerb; 0 is none at all (a bench of one build with and without it). Under 0: the game's own shares.
 var parcels_flag := -1.0
+## The place scenes (place_scenes.gd): --place-scenes=0 none, =1 on in a test run too, =log with its log, =all
+## every scene awake wherever the player is.
+var place_scenes_flag := ""
 ## Road life (road_life.gd): --ambulance=now (one comes up behind in 2 s, 40-60 m back), =0 (none;
 ## the honk at a green stays), =on (on in a test run too); --road-log prints its log.
 var ambulance_flag := ""
@@ -306,8 +309,8 @@ var crawl_group := ""
 var crawl_log := false
 ## THE TAPCZAN (tapczan.gd): --tapczan=0|in|taps|pong|drunk, --tapczan-log.
 var tapczan_flag := ""
-## The flying cow (cow_lift.gd): --cow=call (Sylwia rings), --cow=fly (taken, near the beach), --cow=carry (hooked on),
-## --cow=bar (over the bar), --cow=0 (none); --cow-log.
+## The flying cow (cow_lift.gd): --cow=call (Młody Pyza rings), --cow=fly (taken, near the beach), --cow=carry (hooked on),
+## --cow=roof (over the roof of the video), --cow=film (its pixel scenes), --cow=0 (none); --cow-log.
 var cow_flag := ""
 var cow_log := false
 ## The late striker (striker_lift.gd): --striker=call (Halina rings), --striker=fly (taken, near the club), --striker=carry
@@ -336,8 +339,11 @@ var tapczan_log := false
 ## invite 2 s after the join), `:night` (the hour 22: AFTER HOURS), `:skins` (the lobby's chair picker), `invite:book` (QUESTS after the note).
 var chairs_flag := ""
 ## Closed-city racing (closed_race.gd): --closed-race=go (straight to the grid), =bot (the same, driven by
-## itself), each with `:rivals:N`; --closed-race=0 (none).
+## itself), each with `:rivals:N` and `:course:ID` (closed_courses.json); --closed-race=0 (none).
 var closed_race_flag := ""
+## The wedding quest (wedding.gd): --wedding-quest=convoy1|convoy2, one leg of its convoy at once, with
+## `:bot` (it drives itself) and `:bot:alone` (the same drive without the convoy, for a bench).
+var wedding_quest_flag := ""
 var chairs_log := false
 var _crawl_auto := false
 var ev_flag := ""
@@ -530,6 +536,8 @@ var film_rain := "-"
 var film_splash := "-"
 ## --film-riders: the close-up runners, cyclists, bikes and motorbikes (film_riders.gd) for reel takes.
 var film_riders := false
+## --film-cast: police, a taxi driver and a night crowd placed for reel takes (film_cast.gd, data/film_cast.json).
+var film_cast := false
 ## --snow-road=X (0..1): the roads this snowy for the run (weather.gd `snow`: the car's grip and
 ## tail swing, the snow trail, the town's traffic; F 2026-12-11), until the snow look sets it itself.
 var snow_road := -1.0
@@ -1158,6 +1166,8 @@ func parse_with(args: PackedStringArray) -> void:
 			film_splash = arg.trim_prefix("--film-splash").trim_prefix("=")
 		elif arg == "--film-riders":
 			film_riders = true
+		elif arg == "--film-cast":
+			film_cast = true
 		elif arg.begins_with("--wet-hold="):
 			var pair := arg.trim_prefix("--wet-hold=").split(",")
 			if pair.size() == 2 and pair[0].is_valid_float() and pair[1].is_valid_float():
@@ -1276,6 +1286,8 @@ func parse_with(args: PackedStringArray) -> void:
 			night_hub_flag = true
 		elif arg == "--bus-log":
 			bus_log = true
+		elif arg.begins_with("--place-scenes="):
+			place_scenes_flag = arg.trim_prefix("--place-scenes=")
 		elif arg.begins_with("--crash="):
 			crash_flag = arg.trim_prefix("--crash=")
 		elif arg == "--secret-rave":
@@ -1326,6 +1338,9 @@ func parse_with(args: PackedStringArray) -> void:
 				m.start_at = Vector3(ring.x, 0.0, ring.y)
 				if not _has_arg("--heading="):
 					m.start_heading = 76.0
+		elif arg.begins_with("--wedding-quest="):
+			wedding_quest_flag = arg.trim_prefix("--wedding-quest=")
+			autopilot = autopilot or ":bot" in wedding_quest_flag
 		elif arg.begins_with("--closed-race="):
 			closed_race_flag = arg.trim_prefix("--closed-race=")
 			autopilot = autopilot or closed_race_flag.begins_with("bot")
@@ -1694,7 +1709,7 @@ func parse_with(args: PackedStringArray) -> void:
 		show_title = false  # loop 3h slice 4: --first10 and --end-card are test runs
 	# PT-71: --chairs= and --drift= start their test race at once; the title would sit over it.
 	if (chairs_flag != "" and chairs_flag != "0") or (drift_flag != "" and drift_flag != "0") \
-			or (closed_race_flag != "" and closed_race_flag != "0"):
+			or (closed_race_flag != "" and closed_race_flag != "0") or wedding_quest_flag != "":
 		show_title = false
 	# Loop MW-4: --zajac is Kolka's Wednesday evening (Live), --life-soak a Friday dusk.
 	if zajac_flag or life_soak or trend_job_flag > 0 or armchair_flag or dzemini_flag:

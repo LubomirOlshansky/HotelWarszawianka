@@ -1025,6 +1025,9 @@ class Driver:
 	## Elka, a wedding car), and a VAN standing on its hazard lights (the dostawczak, crash_scenes.gd).
 	var dress := 0
 	var hazard := false
+	## A wedding car that slips through reds with the racers' caution: the quest's convoy
+	## (wedding_convoy.gd), which stood for minutes in busy traffic. The street's own weddings wait.
+	var slips_lights := false
 	## The car going onto a laweta keeps its lenses but switches off its road lights.
 	var road_lights_off := false
 	## Rendering requests only. The indicator starts lit each time its direction changes.
@@ -2006,7 +2009,7 @@ var density_most := INF
 func refill() -> void:
 	for i in range(_active.size() - 1, -1, -1):
 		var d := _active[i]
-		if not d.persistent and not d.ghost and d.kind != Kind.POLICE:
+		if not d.persistent and not d.ghost and (d.kind != Kind.POLICE or (d.patrol and police_target == 0)):
 			_release(d)
 		elif d.finish >= 0 and not d.route.is_empty():
 			# A bus, a chase or an escort on its way somewhere: by the streets that are open now.
@@ -2456,6 +2459,7 @@ func _start(d: Driver, e: int, lane: int, s: float, keep_cut_memory := false, re
 	d.tag = ""
 	if not relocating or not d.manner_profile:
 		d.dress = DRESS_NONE
+	d.slips_lights = false
 	d.hazard = false
 	d.road_lights_off = false
 	d.parked = false
@@ -3693,8 +3697,8 @@ func _choose_way(d: Driver, road_only := false) -> void:
 			and _snow_rng.randf() < SNOW_SLIP * snow:
 		d.mistake_side = _outside(e, best)
 		d.snow_slip = true
-	# Scripted routes may risk a red. Buses and wedding cars keep to the lights.
-	d.run_red = not d.route.is_empty() and (d.kind != Kind.BUS or d.lights) and d.dress != DRESS_WEDDING \
+	# Scripted routes may risk a red. Buses and the street's own wedding cars keep to the lights.
+	d.run_red = not d.route.is_empty() and (d.kind != Kind.BUS or d.lights) and (d.dress != DRESS_WEDDING or d.slips_lights) \
 			and (d.race_top > 0.0 or _rng.randf() < 0.6)
 	if d.crazy > 0:
 		d.run_red = _crazy_rng.randf() < CRAZY_RED[d.crazy]

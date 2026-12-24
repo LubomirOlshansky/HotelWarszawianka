@@ -32,6 +32,8 @@ class Entrant:
 	var name := ""
 	var racer: Racer = null
 	var leg := 0
+	## A rival past its last arrival: when it is over the line (s of the race's clock).
+	var due := INF
 	## Metres of course left, and round the lap, at the last look.
 	var left := INF
 	var at := 0.0
@@ -144,11 +146,19 @@ func advance(now: float) -> void:
 			continue
 		if x.home:
 			if r.d.arrived:
-				_roll_on(r)
+				roll_on(r)
+			continue
+		if x.due < INF:
+			if clock >= x.due:
+				_come_home(x)
 			continue
 		if r.home:
-			_come_home(x)
-			_roll_on(r)
+			# The traffic stops its cars at the mouth of the junction, short of the line the player has to cross:
+			# the rival drives on and is home when it gets there.
+			var short := closed_course.length - LINE_NEAR - closed_course.along_on(r.d.edge, r.d.s, Vector2(r.d.pos.x, r.d.pos.z))
+			x.left = maxf(short, 0.0)
+			x.due = clock + x.left / maxf(r.d.v, 8.0)
+			roll_on(r)
 			continue
 		x.at = closed_course.along_on(r.d.edge, r.d.s, Vector2(r.d.pos.x, r.d.pos.z))
 		if r.leg % closed_course.gate_nodes.size() == 0 and r.leg > 0 and x.laps.size() < r.leg / closed_course.gate_nodes.size() \
@@ -159,7 +169,7 @@ func advance(now: float) -> void:
 
 
 ## A rival that is home goes on to the next gate, slower, and from there to the one after.
-func _roll_on(r: Racer) -> void:
+func roll_on(r: Racer) -> void:
 	r.leg = 0 if r.leg == legs.size() - 1 else r.leg + 1
 	r.d.race_top = COOL_TOP
 	traffic.race_to(r.d, legs[r.leg], distances(r, r.leg))
