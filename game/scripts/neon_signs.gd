@@ -215,7 +215,9 @@ const LANDMARK_WORDS := ["SAMSONG", "ARKADKA", "PREZYDENT", "NOWOTEL", "WESTYNKA
 		# Bielańska 1 modernist bar pavilion: parody sign on its corner roof pylon.
 		"RESORTO",
 		# Padel hall on the Błonia north of Stadion Narodowy: clubhouse sign and parody name.
-		"PALETY", "PADEL", "KORTY DO PADLA"]
+		"PALETY", "PADEL", "KORTY DO PADLA",
+		# The game's own radio station on the roof beside Hotel Warszawa (powstancow.gd).
+		"KEBAB FM 87,3"]
 ## Landmark sign variant for a backlit glass panel. Its anchor sits on the panel face.
 const LANTERN_PANEL := 3.0
 ## Tube colours (linear, bright): pink, cyan, violet, and a few words' usual colours.
