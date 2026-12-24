@@ -27,7 +27,7 @@ const KL_LED := Color("#f3d29a")
 const KL_GLOW := Color("#3e3427")
 const KL_SEAT := Color("#7b5132")
 const KL_SEAT_TOP := Color("#8e6140")
-const KL_WALK := Color("#b27b47")
+const KL_WALK := Color("#98705a")
 const KL_BENCH := Color("#6d4a2f")
 const KL_PIER := Color("#e7e4dd")
 const KL_PILE := Color("#4c3d2e")
@@ -53,6 +53,22 @@ const KL_RING := Vector2(4.2, 3.0)
 const KL_PILE_GAP := 1.1
 const KL_PILE_UP := 1.3
 const KL_RINGED := [1, 2]
+## The seat slope: its boards' colour (dark, weathered) and how many bands of them are drawn; the rim over
+## the walk at a bay's ends, in the middle of the Powiśle bay and of the Praga bay (under the arch).
+const KL_SLOPE := Color("#5a3a2c")
+const KL_BOARDS := 4
+const KL_RIM_END := 1.35
+const KL_RIM_PEAK := 4.2
+const KL_RIM_ARCH := 2.9
+## The arch: its top over the walk, how far along the bay it stands (0..1 from Powiśle), its lean out
+## (m a metre of height), how far it starts inside the bay's ends, the part of each half where its eye
+## is open, its lengths.
+const KL_ARCH_H := 9.0
+const KL_ARCH_TOP := 0.55
+const KL_ARCH_LEAN := 0.3
+const KL_ARCH_IN := 5.0
+const KL_ARCH_EYE := 0.68
+const KL_ARCH_N := 24
 
 
 func _find_kladka() -> void:
@@ -88,6 +104,14 @@ static func _kl_rows(bays: Array, s: float, side: int) -> int:
 		if int(b[2]) == side and s > float(b[0]) and s < float(b[1]):
 			return int(b[4])
 	return 0
+
+
+## The bay on `side` at s (empty: none).
+static func _kl_bay_at(bays: Array, s: float, side: int) -> Array:
+	for b: Array in bays:
+		if int(b[2]) == side and s > float(b[0]) and s < float(b[1]):
+			return b
+	return []
 
 
 func _build_kladka(_site: Dictionary) -> void:
@@ -135,6 +159,12 @@ func _build_kladka(_site: Dictionary) -> void:
 			s += KL_STEP
 		rs.append(ramp_cum[ramp_cum.size() - 1])
 		_kl_deck(ramp, ramp_cum, rs, float(st.get("ramp_half", 2.4)), [], taper, girder * 0.7, -1.0, line, half, true)
+	var arched := _kl_arch_bay(bays)
+	if not arched.is_empty():
+		_kl_arch(line, cum, half, bays, taper, arched)
+	for b: Array in bays:
+		if int(b[4]) > 0 and b != arched:
+			_kl_mast(line, cum, half, bays, taper, b)
 	# The supports.
 	var piers: Array = st["piers"]
 	for i in piers.size():
@@ -215,7 +245,9 @@ func _kl_deck(line: PackedVector3Array, cum: PackedFloat32Array, stations: Array
 				_quad(p0, p1, _kl_pt(c1, r1, side * maxf(e1, half + 0.06)), _kl_pt(c0, r0, side * maxf(e0, half + 0.06)),
 						Vector3.UP, KL_WALK if rows == 0 else KL_DECK)
 				if rows > 0 and minf(e0, e1) - half >= KL_SEAT_MIN:
-					_kl_seats(c0, c1, r0, r1, side, half, e0, e1, rows)
+					var bay := _kl_bay_at(bays, smid, side)
+					var peak := KL_RIM_ARCH if bay == _kl_arch_bay(bays) else KL_RIM_PEAK
+					_kl_seats(c0, c1, r0, r1, side, half, e0, e1, rows, _kl_rim(bay, peak, stations[i]), _kl_rim(bay, peak, stations[i + 1]))
 				elif rows == 0 and minf(e0, e1) - half >= 2.4:
 					_kl_bench(c0, c1, r0, r1, side, half + 0.45)
 			# The slab's rust edge (lit warm at night) and the girder's side under it.
@@ -313,42 +345,169 @@ func _kl_post(p: Vector3, d: Vector2, out: Vector2) -> void:
 	_quad(p - o + along, p + o + along, p + o + along + h, p - o + along + h, along.normalized(), KL_RUST_DARK)
 
 
-## The stepped wooden seats of a bay between two stations: `rows` steps rising from the deck's edge
-## out to the back wall on the bay's outer edge, the sitters facing across the deck. Solid (`prop`).
-func _kl_seats(c0: Vector3, c1: Vector3, r0: Vector2, r1: Vector2, side: int, half: float, e0: float, e1: float, rows: int) -> void:
+## The seating bay between two stations (photos of June and August 2026): `rows` low steps with a lit
+## line at their foot, then one tall slope of dark boards leaning up to a rust rim that rises in the
+## middle of the bay (`y0`, `y1`: the rim over the walk), the sitters facing across the deck; outside,
+## the rust hull. Solid (`prop`).
+func _kl_seats(c0: Vector3, c1: Vector3, r0: Vector2, r1: Vector2, side: int, half: float, e0: float, e1: float, rows: int, y0: float, y1: float) -> void:
 	var n := Vector3(r0.x + r1.x, 0.0, r0.y + r1.y).normalized() * side
 	var start := half + 0.3
 	var back0 := e0 - KL_BACK.y
 	var back1 := e1 - KL_BACK.y
+	var foot0 := lerpf(start, back0, KL_TREADS)
+	var foot1 := lerpf(start, back1, KL_TREADS)
 	for k in rows:
-		var t0a := lerpf(start, back0, float(k) / rows)
-		var t0b := lerpf(start, back1, float(k) / rows)
-		var t1a := lerpf(start, back0, float(k + 1) / rows)
-		var t1b := lerpf(start, back1, float(k + 1) / rows)
+		var t0a := lerpf(start, foot0, float(k) / rows)
+		var t0b := lerpf(start, foot1, float(k) / rows)
+		var t1a := lerpf(start, foot0, float(k + 1) / rows)
+		var t1b := lerpf(start, foot1, float(k + 1) / rows)
 		var y := KL_ROW * (k + 1)
 		var fa := _kl_pt(c0, r0, side * t0a)
 		var fb := _kl_pt(c1, r1, side * t0b)
 		var ba := _kl_pt(c0, r0, side * t1a)
 		var bb := _kl_pt(c1, r1, side * t1b)
-		# The riser facing the deck, then the seat's top.
-		_quad(fa + Vector3(0, y - KL_ROW, 0), fb + Vector3(0, y - KL_ROW, 0), fb + Vector3(0, y, 0), fa + Vector3(0, y, 0), -n, KL_SEAT)
+		# The riser facing the deck (the lowest in rust), then the seat's top.
+		_quad(fa + Vector3(0, y - KL_ROW, 0), fb + Vector3(0, y - KL_ROW, 0), fb + Vector3(0, y, 0), fa + Vector3(0, y, 0), -n,
+				KL_RUST if k == 0 else KL_SEAT)
 		_quad(fa + Vector3(0, y, 0), fb + Vector3(0, y, 0), bb + Vector3(0, y, 0), ba + Vector3(0, y, 0), Vector3.UP, KL_SEAT_TOP)
-	# The back wall on the outer edge: its inner face, rust top, outer face.
-	var top := KL_ROW * rows + KL_BACK.x
-	var ia := _kl_pt(c0, r0, side * back0)
-	var ib := _kl_pt(c1, r1, side * back1)
+		if k == 0:
+			_mode = M_LAMP
+			var lit := -n * 0.05
+			_quad(fa + lit + Vector3(0, y - 0.1, 0), fb + lit + Vector3(0, y - 0.1, 0), fb + lit + Vector3(0, y - 0.02, 0),
+					fa + lit + Vector3(0, y - 0.02, 0), -n, KL_LED)
+			_mode = M_STONE
+	# The board slope from the last step up to the rim, in bands of two browns (the boards' lines).
+	var step := Vector3(0, KL_ROW * rows, 0)
+	var la := _kl_pt(c0, r0, side * foot0) + step
+	var lb := _kl_pt(c1, r1, side * foot1) + step
+	var ia := _kl_pt(c0, r0, side * back0) + Vector3(0, y0, 0)
+	var ib := _kl_pt(c1, r1, side * back1) + Vector3(0, y1, 0)
+	var sn := (lb - la).cross(ia - la).normalized()
+	if sn.y < 0.0:
+		sn = -sn
+	for k in KL_BOARDS:
+		var f0 := float(k) / KL_BOARDS
+		var f1 := float(k + 1) / KL_BOARDS
+		_quad(la.lerp(ia, f0), lb.lerp(ib, f0), lb.lerp(ib, f1), la.lerp(ia, f1), sn, KL_SLOPE if k % 2 == 0 else KL_SLOPE.lightened(0.09))
+	# The rim's rust top and the hull's outer face.
 	var oa := _kl_pt(c0, r0, side * e0)
 	var ob := _kl_pt(c1, r1, side * e1)
-	var yr := Vector3(0, KL_ROW * rows, 0)
-	var yt := Vector3(0, top, 0)
-	_quad(ia + yr, ib + yr, ib + yt, ia + yt, -n, KL_SEAT)
-	_quad(ia + yt, ib + yt, ob + yt, oa + yt, Vector3.UP, KL_RUST)
-	_quad(oa, ob, ob + yt, oa + yt, n, KL_SEAT.darkened(0.15))
+	_quad(ia, ib, ob + Vector3(0, y1, 0), oa + Vector3(0, y0, 0), Vector3.UP, KL_RUST.lightened(0.06))
+	_quad(oa, ob, ob + Vector3(0, y1, 0), oa + Vector3(0, y0, 0), n, KL_RUST)
 	# Solid: the first riser's line (the car meets the steps' face) up to the back wall's top.
 	var sa := _kl_pt(c0, r0, side * start)
 	var sb := _kl_pt(c1, r1, side * start)
-	map._solid(&"prop", PackedVector3Array([sa - Vector3(0, 0.2, 0), sb - Vector3(0, 0.2, 0), sb + yt,
-			sa - Vector3(0, 0.2, 0), sb + yt, sa + yt]), _r2)
+	map._solid(&"prop", PackedVector3Array([sa - Vector3(0, 0.2, 0), sb - Vector3(0, 0.2, 0), sb + Vector3(0, y1, 0),
+			sa - Vector3(0, 0.2, 0), sb + Vector3(0, y1, 0), sa + Vector3(0, y0, 0)]), _r2)
+
+
+## The rim over the walk at s: low at the bay's ends, `peak` in its middle.
+static func _kl_rim(bay: Array, peak: float, s: float) -> float:
+	var t := clampf((s - float(bay[0])) / (float(bay[1]) - float(bay[0])), 0.0, 1.0)
+	return lerpf(KL_RIM_END, peak, sin(PI * t))
+
+
+## The seated bay that carries the arch (the one nearest the Praga end), or an empty array.
+static func _kl_arch_bay(bays: Array) -> Array:
+	var best: Array = []
+	for b: Array in bays:
+		if int(b[4]) > 0 and (best.is_empty() or float(b[0]) > float(best[0])):
+			best = b
+	return best
+
+
+## The rust arch over the Praga bay's seats (the bridge's sign, photos of June 2026): one box rib from
+## tail to tail over the rim, leaning out over the river, split into two on the Powiśle side, a broad
+## leaning leg from the rim to its top and a small lamp mast there. Near its ends the rib and the rim
+## are one plate. Out of everybody's reach: no collider.
+func _kl_arch(line: PackedVector3Array, cum: PackedFloat32Array, half: float, bays: Array, taper: float, bay: Array) -> void:
+	var s0 := float(bay[0]) + KL_ARCH_IN
+	var s1 := float(bay[1]) - KL_ARCH_IN
+	var top := lerpf(s0, s1, KL_ARCH_TOP)
+	var side := int(bay[2])
+	var lower: Array = []   # [centre, right] of the main rib per station
+	var upper: Array = []
+	var was := 0.0   # the rib's height over the deck at the station before
+	for k in KL_ARCH_N + 1:
+		var s := lerpf(s0, s1, float(k) / KL_ARCH_N)
+		var at: Array = _kl_at(line, cum, s)
+		var d: Vector2 = at[1]
+		var r := Vector2(-d.y, d.x) * side
+		var u := (s - top) / (s1 - top if s > top else top - s0)
+		var rise := KL_ARCH_H * (1.0 - pow(absf(u), 2.0))
+		var edge := half + _kl_extra(bays, taper, s, side)
+		var y := maxf(rise, 0.35)
+		lower.append([_kl_pt(at[0], r, edge + y * KL_ARCH_LEAN) + Vector3(0, y, 0), r])
+		# The second rib leaves the first at the top and meets it again near the tail.
+		var gap := sin(PI * clampf(-u / 0.8, 0.0, 1.0))
+		upper.append([_kl_pt(at[0], r, edge + y * KL_ARCH_LEAN + 1.5 * gap) + Vector3(0, y + 1.15 * gap, 0), r, gap])
+		# The plate between rib and rim where the eye has not opened yet.
+		if k > 0 and (absf(u) > KL_ARCH_EYE):
+			var sp := lerpf(s0, s1, float(k - 1) / KL_ARCH_N)
+			var ap: Array = _kl_at(line, cum, sp)
+			var dp: Vector2 = ap[1]
+			var rp := Vector2(-dp.y, dp.x) * side
+			var ea := _kl_pt(ap[0], rp, half + _kl_extra(bays, taper, sp, side) - 0.1) + Vector3(0, minf(1.0, was - 0.15), 0)
+			var eb := _kl_pt(at[0], r, edge - 0.1) + Vector3(0, minf(1.0, y - 0.15), 0)
+			var pa: Vector3 = lower[k - 1][0]
+			var pb: Vector3 = lower[k][0]
+			var o := (eb - ea).cross(pa - ea).normalized()
+			if o.dot(Vector3(r.x, 0.0, r.y)) < 0.0:
+				o = -o
+			_quad(ea, eb, pb, pa, -o, KL_RUST.lightened(0.05))
+			_quad(ea, eb, pb, pa, o, KL_RUST_DARK)
+		was = y
+	for k in KL_ARCH_N:
+		_kl_rib(lower[k][0], lower[k + 1][0], lower[k][1], lower[k + 1][1], Vector2(0.55, 0.42))
+		if minf(upper[k][2], upper[k + 1][2]) > 0.02 or maxf(upper[k][2], upper[k + 1][2]) > 0.3:
+			_kl_rib(upper[k][0], upper[k + 1][0], upper[k][1], upper[k + 1][1], Vector2(0.42, 0.32))
+	# The leg: a broad plate from the rim, a little towards Praga, up to the arch's top.
+	var foot_s := top + 3.5
+	var ft: Array = _kl_at(line, cum, foot_s)
+	var fd: Vector2 = ft[1]
+	var fr := Vector2(-fd.y, fd.x) * side
+	var fp := _kl_pt(ft[0], fr, half + _kl_extra(bays, taper, foot_s, side) - 0.15) + Vector3(0, _kl_rim(bay, KL_RIM_ARCH, foot_s) - 0.3, 0)
+	var tt: Array = _kl_at(line, cum, top)
+	var td: Vector2 = tt[1]
+	var tr := Vector2(-td.y, td.x) * side
+	var tp := _kl_pt(tt[0], tr, half + _kl_extra(bays, taper, top, side) + KL_ARCH_H * KL_ARCH_LEAN) + Vector3(0, KL_ARCH_H, 0)
+	var along := Vector3(fd.x, 0.0, fd.y)
+	var fo := Vector3(fr.x, 0.0, fr.y)
+	var a0 := fp - along * 1.0
+	var a1 := fp + along * 1.0
+	var b0 := tp - along * 0.55
+	var b1 := tp + along * 0.55
+	var th := fo * 0.25
+	_quad(a0 - th, a1 - th, b1 - th, b0 - th, -fo, KL_RUST.lightened(0.05))
+	_quad(a0 + th, a1 + th, b1 + th, b0 + th, fo, KL_RUST_DARK)
+	_quad(a0 - th, a0 + th, b0 + th, b0 - th, -along, KL_RUST)
+	_quad(a1 - th, a1 + th, b1 + th, b1 - th, along, KL_RUST)
+	_lbox_at(Vector2(tp.x, tp.z), 0.08, tp.y + 0.3, tp.y + 1.9, Color("#24262a"))
+
+
+## One length of a rust box rib from a to b: half depth `size.x` up and down, half width `size.y` across.
+func _kl_rib(a: Vector3, b: Vector3, ra: Vector2, rb: Vector2, size: Vector2) -> void:
+	var oa := Vector3(ra.x, 0.0, ra.y) * size.y
+	var ob := Vector3(rb.x, 0.0, rb.y) * size.y
+	var up := Vector3(0, size.x, 0)
+	var n := (oa + ob).normalized()
+	_quad(a - oa + up, b - ob + up, b + ob + up, a + oa + up, Vector3.UP, KL_RUST.lightened(0.1))
+	_quad(a - oa - up, b - ob - up, b - ob + up, a - oa + up, -n, KL_RUST)
+	_quad(a + oa - up, b + ob - up, b + ob + up, a + oa + up, n, KL_RUST)
+	_quad(a - oa - up, b - ob - up, b + ob - up, a + oa - up, Vector3.DOWN, KL_RUST_DARK)
+
+
+## The Powiśle bay's lamp mast, on the middle of its rim.
+func _kl_mast(line: PackedVector3Array, cum: PackedFloat32Array, half: float, bays: Array, taper: float, bay: Array) -> void:
+	var s := (float(bay[0]) + float(bay[1])) * 0.5
+	var at: Array = _kl_at(line, cum, s)
+	var d: Vector2 = at[1]
+	var p := _kl_pt(at[0], Vector2(-d.y, d.x) * int(bay[2]), half + _kl_extra(bays, taper, s, int(bay[2])) - 0.2)
+	var y := p.y + KL_RIM_PEAK
+	_lbox_at(Vector2(p.x, p.z), 0.09, y - 0.3, y + 5.6, Color("#24262a"))
+	_mode = M_LAMP
+	_lbox_at(Vector2(p.x, p.z), 0.16, y + 5.6, y + 5.9, KL_LED)
+	_mode = M_STONE
 
 
 ## A long low timber bench on a boardwalk, along the deck between two stations (with a gap at each

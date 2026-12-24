@@ -208,7 +208,6 @@ kazimierz_sakramentki.md
 kazimierzowski.md
 kemal.md
 kiersnowska.md
-kladka.md
 klif.md
 klinika_dermatologiczna.md
 klopotowskiego_18.md
@@ -299,7 +298,6 @@ mirowska.md
 misjonarze.md
 misjonarze_radna.md
 misjonarze_tyl.md
-mlotek.md
 mlt_west.md
 moderna.md
 mokotowska_square.md
@@ -393,7 +391,6 @@ pomnik_dmowskiego.md
 pomnik_korfantego.md
 pomnik_kosciuszki.md
 pomnik_paderewskiego.md
-pomnik_powstania.md
 pomnik_reagana.md
 pomnik_roweckiego.md
 pomnik_solidarnosci.md

@@ -660,6 +660,11 @@ def main(src, trees_src, dst, extras_src=None, more_src=None, corner_rules=None)
     # as they finally stand, as on main's map (tools/parked_thin.py; the same code runs on a baked map).
     import parked_thin
     print("parked_thin: " + parked_thin.apply(out, map_dir))
+    # Rondo Radosława and Arkadia: trees the scan lacks, parked cars, the garage drive
+    # (tools/radoslawa_ground.py); before the passes that append
+    # their own trees and cars behind (varso_lot, deska_ground), and barrier_gates, which reads the fences.
+    import radoslawa_ground
+    print(radoslawa_ground.apply(out))
     # The car park south of Varso (F, 2026-12-03): the railway land there paving, its lots and the
     # nose-in strips by the WKD slot asphalt with the bake's bays painted (tools/varso_lot.py; the same
     # code runs on a baked map).
@@ -669,6 +674,10 @@ def main(src, trees_src, dst, extras_src=None, more_src=None, corner_rules=None)
     # neither OSM nor the tree scan has (tools/praga_beach.py).
     import praga_beach
     print(praga_beach.apply(out))
+    # The Praga bank at the footbridge (reel frame, 2026-12-24): its closed wood, green groyne and the
+    # lawns at the foot of Okrzei (tools/kladka_ground.py); after kladka, whose line it keeps off.
+    import kladka_ground
+    print(kladka_ground.apply(out))
     # WTS DESKA's garden (F 2026-12-18): the striped lawn, walk, hedges, the pale car park, thujas and
     # its parked cars (tools/deska_ground.py); before barrier_gates, which reads the hedges.
     import deska_ground
@@ -680,10 +689,30 @@ def main(src, trees_src, dst, extras_src=None, more_src=None, corner_rules=None)
     # The square round it (F 2026-12-22): young trees, pale slabs, the paved tram bed.
     import mdm_square_ground
     print(mdm_square_ground.apply(out))
+    # Plac Zbawiciela (F 2026-12-24, a reel frame): dark beds, paved tram tracks, pavements to the kerb, hedges, trees.
+    import zbawiciela_ground
+    print(zbawiciela_ground.apply(out))
     # St Florian's Cathedral (F 2026-12-22): the park, trees, bays, fence type and house colours round it
     # (tools/florian_ground.py); before barrier_gates too, which reads the fence.
     import florian_ground
     print(florian_ground.apply(out))
+    # Hala Mirowska (F 2026-12-24, a reel frame): full car parks and young trees round Plac Mirowski.
+    import hala_mirowska_ground
+    print(hala_mirowska_ground.apply(out))
+    # Zamek Ujazdowski (F 2026-12-24, a reel frame): the terrace, forecourt and car park paved, the escarpment's trees, the footbridge.
+    import ujazdowski_ground
+    print(ujazdowski_ground.apply(out))
+    # Plac Trzech Krzyży after its rebuild: limes, knee rails, slabs, the grey cycle path
+    # (tools/krzyzy_ground.py); before barrier_gates, which reads the rails.
+    import krzyzy_ground
+    print(krzyzy_ground.apply(out))
+    # The POLIN museum's square (2026-12-24): pale setts, mulch beds, wider crowns, rows of parked cars
+    # (tools/polin_ground.py).
+    import polin_ground
+    print(polin_ground.apply(out))
+    # Plac Zamkowy (F 2026-12-24, a reel frame): its four pavings and the brick lines of the old walls.
+    import plac_zamkowy_ground
+    print(plac_zamkowy_ground.apply(out))
     if corner_rules is not None:
         # The ordinary road fixes can extend zebras to the kerbs or copy them across a median.
         paths = []
@@ -716,6 +745,13 @@ def main(src, trees_src, dst, extras_src=None, more_src=None, corner_rules=None)
     # Plac Powstańców Warszawy as finished in 2026: the maze's gravel and walks, its young trees.
     import powstancow_square
     print(powstancow_square.apply(out))
+    # Plac Krasińskich (2026-12-23): grey setts, slabs, trees, no cycle strips; its cars, lamps and posts are
+    # its road_objects.json rows. Before barrier_gates, which reads the lines.
+    import krasinskich_ground
+    print("krasinskich_ground: " + krasinskich_ground.apply(out))
+    # Round Stadion Leguminy and Torwar (F 2026-12-24): brick forecourts, a full car park, trees, terrace steps.
+    import legia_ground
+    print(legia_ground.apply(out))
     # The river up to the quay wall at Bella Wiślana and the Patton steps (F 2026-12-11): OSM's bank
     # 3 m off the wall, a natural shore and a footway in between (map_builder SUNKEN `quay_water_*`).
     import quay_water

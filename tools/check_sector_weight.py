@@ -61,6 +61,14 @@ MeshInstance3D as the old row south of the seam (the GUGiK trees add instances t
 tree MultiMeshes, not nodes), so no sector draws more than an old one. Old sectors' bytes move by
 a few KB (within the ratchet; not re-recorded).
 
+2026-12-24 (joined map batch 2): recorded s_-1_1 at 4483250 bytes (up from 4022268, +11 %; 99 nodes and 82 pieces for
+98 and 81): Plac Trzech Krzyży's rebuilt square, on top of Plac Konstytucji's in the same sector.
+
+2026-12-24: recorded s_-6_-5 at 3285400 bytes (up from 2447810; 91 nodes and 74 pieces for 90 and 72,
+within the record) and s_-6_-6 at 1156120 (up from 940179). Rondo Radosława as a reel place: the estate at
+Dzika 6 (28036 triangles) and Burakowska 16 (24778) join the sectors' landmark meshes in place of
+plain blocks, with the roundabout's 208 trees.
+
 2026-12-06, rows 220, 221: recorded s_-1_-6 at 42 nodes (up from 38; pieces and bytes within the record).
 The zoo's five pavilions (Słoniarnia, Ptaszarnia, Małpy człekokształtne, Akwarium, Willa Żabińskich) join the
 sector as landmark sites, each a landmark mesh and a collision body (PR #1398). Measured by CI's prebuilt bake.
@@ -198,6 +206,9 @@ Prints `check_sector_weight: OK` or `check_sector_weight: FAIL ...`, and a `coun
 2026-12-24, Mokotowska 12, 14, 19, 21 and 23 rebuilt whole, with ten leafy trees (PR #2006): s_-1_2
 3481684 bytes (up from 3021557, +15 %), 99 nodes and 81 pieces (96, 78). The houses' triangles go into
 the sector's two landmark tiles; the probe on the street counts 126 draw calls before and 127 after.
+
+2026-12-23: recorded s_-3_-4 at 2784096 bytes (up from 2395643, +16 %). Plac Krasińskich: the rebuilt
+Uprising monument and the houses of Długa, Miodowa and Świętojerska join the sector's landmark mesh.
 
 2026-12-23, Fabryka Norblina rebuilt whole (PR #1941): s_-5_0 2917603 bytes (up from 2566762, +14 %),
 59 nodes and 43 pieces (58, 42). The two office blocks and the old works are 19747 triangles in the

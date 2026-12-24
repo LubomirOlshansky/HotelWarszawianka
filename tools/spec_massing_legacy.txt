@@ -67,7 +67,6 @@ karol.md
 kaskada.md
 katedra_polowa.md
 kazimierzowski.md
-kladka.md
 klopotowskiego_18.md
 kordegarda.md
 koszyki.md
@@ -91,7 +90,6 @@ mirowska.md
 misjonarze.md
 misjonarze_radna.md
 misjonarze_tyl.md
-mlotek.md
 moderna.md
 mpw.md
 msn.md
@@ -130,7 +128,6 @@ poczta.md
 politechnika.md
 polonia.md
 polskie_radio.md
-pomnik_powstania.md
 pomnik_witosa.md
 poniatowski.md
 port_praski.md

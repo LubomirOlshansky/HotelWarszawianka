@@ -36,10 +36,26 @@ const BED_RED := Color("#a63a34")
 const BED_YELLOW := Color("#e2b93a")
 const BED_PALE := Color("#e9dfc9")
 
+## The terrace's paving (3D view): red and grey slabs strewn over its middle, in the frame of the map's
+## paving (tools/ujazdowski_ground.py): u east, v south, turned 2.15 degrees.
+const TERRACE := Vector2(591.6, 1607.0)
+const SLAB_RED := Color("#a8715f")
+const SLAB_GREY := Color("#aeb0ad")
 const SLAB_UP := 0.12
 ## The Agrykola pitch's outline a metre inside the map's (3D view: white lines on green).
 const PITCH := [Vector2(637.4, 1673.4), Vector2(669.4, 1674.1), Vector2(668.3, 1727.2), Vector2(636.4, 1727.2)]
 const LINE_WHITE := Color("#dfe6df")
+## The red court behind it: the map ends at z 1736, so the rest of the court is drawn here.
+const COURT := [Vector2(679.3, 1736.0), Vector2(724.1, 1736.0), Vector2(727.0, 1760.0), Vector2(682.3, 1766.0)]
+const COURT_RED := Color("#a84f42")
+## The forecourt's paint (drone photo): the long edge line in two pieces, open at the gate's walk, the
+## arrow at the car park's mouth, and the bay lines along the park's north side (middle x, z).
+const EDGE_LINE := [[Vector2(413.9, 1629.0), Vector2(414.9, 1603.6)], [Vector2(415.1, 1599.0), Vector2(416.1, 1575.0),
+		Vector2(417.4, 1571.6), Vector2(420.4, 1569.2), Vector2(426.0, 1567.6)]]
+const ARROW := Vector2(432.6, 1561.6)
+const BAY_FIRST := Vector2(454.1, 1549.0)
+const BAY_STEP := Vector2(3.03, 0.52)
+const BAYS := 9
 
 ## The café's umbrellas by the south-west corner and the visitors: x, z, yaw (degrees), colours.
 const CAFE := [[435.6, 1631.4, 4.0], [439.2, 1631.8, -3.0], [442.8, 1632.2, 6.0]]
@@ -67,7 +83,10 @@ func build() -> void:
 	pour(st, true, "UjazdowskiPark")
 	var flat := SurfaceTool.new()
 	flat.begin(Mesh.PRIMITIVE_TRIANGLES)
+	_slabs(flat)
 	_pitch_lines(flat)
+	_court(flat)
+	_forecourt_paint(flat)
 	pour_summer(flat, false, "UjazdowskiParkFlat")
 	var summer := SurfaceTool.new()
 	summer.begin(Mesh.PRIMITIVE_TRIANGLES)
@@ -91,6 +110,23 @@ func _bike_rack(st: SurfaceTool, xf: Transform3D) -> void:
 	Props._xbox(st, xf, Vector3(0.0, 0.8, 0.0), Vector3(0.87, 0.07, 0.07), CONCRETE_SHADE)
 
 
+## The strewn slabs: a loose grid, each one moved a little, none on a flower bed's lawn.
+func _slabs(st: SurfaceTool) -> void:
+	var rng := RandomNumberGenerator.new()
+	rng.seed = 9807
+	var along := Vector2.RIGHT.rotated(deg_to_rad(BED_TURN))
+	var down := along.orthogonal() * -1.0
+	for i in 9:
+		for j in 13:
+			var u := -17.5 + i * 4.7 + rng.randf_range(-1.1, 1.1)
+			var v := -22.0 + j * 3.7 + rng.randf_range(-0.8, 0.8)
+			var red := rng.randf() < 0.55
+			var half := Vector2(0.5, 0.5) if red else Vector2(1.0, 0.6)
+			if absf(u) > 4.6 and absf(u) < 16.8 and (v < -9.5 or v > 10.0):
+				continue
+			_flat_quad(st, TERRACE + along * u + down * v, along * half.x, down * half.y, SLAB_RED if red else SLAB_GREY)
+
+
 ## The pitch: its outline, the halfway line and the centre circle.
 func _pitch_lines(st: SurfaceTool) -> void:
 	for k in 4:
@@ -99,6 +135,41 @@ func _pitch_lines(st: SurfaceTool) -> void:
 	var centre: Vector2 = (PITCH[0] + PITCH[1] + PITCH[2] + PITCH[3]) * 0.25
 	for k in 16:
 		_line(st, centre + Vector2.from_angle(k * TAU / 16.0) * 6.0, centre + Vector2.from_angle((k + 1) * TAU / 16.0) * 6.0)
+
+
+## The court past the map's edge, in tiles that follow the ground, with its lines.
+func _court(st: SurfaceTool) -> void:
+	for i in 9:
+		for j in 5:
+			var c: Array[Vector3] = []
+			for q: Vector2 in [_court_at(i / 9.0, j / 5.0), _court_at((i + 1.0) / 9.0, j / 5.0),
+					_court_at((i + 1.0) / 9.0, (j + 1.0) / 5.0), _court_at(i / 9.0, (j + 1.0) / 5.0)]:
+				c.append(Vector3(q.x, map.ground_height(q.x, q.y) + SLAB_UP, q.y))
+			Props.tri(st, c[0], c[1], c[2], Vector3.UP, COURT_RED)
+			Props.tri(st, c[0], c[2], c[3], Vector3.UP, COURT_RED)
+	for f: float in [0.06, 0.34, 0.62]:
+		_line(st, _court_at(f, 0.0), _court_at(f, 0.95), 0.06)
+	_line(st, _court_at(0.06, 0.45), _court_at(0.94, 0.45), 0.06)
+
+
+func _court_at(f: float, g: float) -> Vector2:
+	var near: Vector2 = COURT[0].lerp(COURT[1], f)
+	var far: Vector2 = COURT[3].lerp(COURT[2], f)
+	return near.lerp(far, g)
+
+
+func _forecourt_paint(st: SurfaceTool) -> void:
+	for piece: Array in EDGE_LINE:
+		for k in piece.size() - 1:
+			_line(st, piece[k], piece[k + 1])
+	var across := BAY_STEP.normalized().orthogonal()
+	for k in BAYS:
+		var at := BAY_FIRST + BAY_STEP * k
+		_line(st, at - across * 2.4, at + across * 2.4)
+	var dir := Vector2(-0.8, 0.6)
+	_line(st, ARROW - dir * 1.6, ARROW + dir * 0.6)
+	for side: float in [-1.0, 1.0]:
+		_line(st, ARROW + dir * 1.5, ARROW + dir * 0.4 + dir.orthogonal() * side * 0.7)
 
 
 func _line(st: SurfaceTool, a: Vector2, b: Vector2, lift := 0.0) -> void:
