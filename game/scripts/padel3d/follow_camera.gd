@@ -4,8 +4,8 @@ extends RefCounted
 enum View { FOLLOW, BROADCAST, COMPETITIVE }
 
 const RESPONSE_RATE: float = 9.4
-const FOLLOW_EYE: Vector3 = Vector3(0.0, 4.97, 15.82)
-const FOLLOW_AIM: Vector3 = Vector3(0.0, 0.35, 2.45)
+const FOLLOW_EYE: Vector3 = Vector3(0.0, 5.05, 14.9)
+const FOLLOW_AIM: Vector3 = Vector3(0.0, 0.5, 2.1)
 
 var view: View = View.FOLLOW
 var eye: Vector3 = FOLLOW_EYE
@@ -43,10 +43,10 @@ func step(dt: float, player: Vector3, ball: Vector3) -> void:
 			target_eye = Vector3(
 				0.48 * player.x + 0.068 * ball.x,
 				FOLLOW_EYE.y + 0.17 * lob_height,
-				(FOLLOW_EYE.z + 0.19 * retreat + 0.12 * lob_height) * end)
+				(FOLLOW_EYE.z + 0.72 * retreat + 0.12 * lob_height) * end)
 			target_aim = Vector3(
 				0.265 * player.x + 0.073 * ball.x,
-				FOLLOW_AIM.y + 0.215 * lob_height,
+				FOLLOW_AIM.y + 0.13 * lob_height,
 				FOLLOW_AIM.z * end + 0.03 * ball.z)
 
 	if _cut_pending:
@@ -74,4 +74,4 @@ func fov() -> float:
 		View.COMPETITIVE:
 			return 47.0
 		_:
-			return 43.8
+			return 41.0
