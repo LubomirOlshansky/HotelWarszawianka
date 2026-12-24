@@ -135,7 +135,7 @@ class FencedCity extends Fakes.FlatMap:
 	var data := {"lines": [{"p": [-20.0, 0.0, 20.0, 0.0]}], "walls": [], "buildings": []}
 
 
-## Every still-shot reel (data/still_reels/*.json): the loop closes, every figure has a place, and no store
+## Every still-shot reel (data/still_reels/*.json): the loop closes (one with a hard cut has none), every figure has a place, and no store
 ## build carries it. What touches or pops up needs the real map (heights, a way over a bridge
 ## and one under it): a take prints it; here a made-up car and dog show that the look-outs work.
 func _still_reels() -> void:
@@ -162,6 +162,17 @@ func _still_reels() -> void:
 						{"id": "out", "mesh": "car", "road": "out", "start": 6, "speed": [[0, 15]]}]}, null)
 		var pops: PackedStringArray = rig.call("pops")
 		_expect(pops.is_empty() == (stay == 6.0), "a parked car that stays until %.0f s and drives off at 6 s: %s" % [stay, pops])
+		rig.free()
+	# A sledge tied to somebody the cast has lost glides by itself: said, and only then.
+	for puller: String in ["boar", "nobody"]:
+		var rig: Node3D = (load("res://scripts/still_reel.gd") as GDScript).new()
+		root.add_child(rig)
+		rig.call("setup", {"frames": 300, "fps": 30, "take": [0, 3], "view": [0, 0, 0, 0, -30, 100], "cast": [],
+				"roads": {"way": {"pts": [-60, 0, 0, 60, 0, 0]}},
+				"movers": [{"id": "boar", "mesh": "boar", "road": "way", "at": 50, "start": 0, "speed": [[0, 4]]},
+						{"id": "sledge", "mesh": "tow_sledge", "road": "way", "at": 40, "start": 0, "speed": [[0, 4]], "on": puller}]}, null)
+		var alone: PackedStringArray = rig.call("faults")
+		_expect(alone.is_empty() == (puller == "boar"), "a sledge tied to %s: %s" % [puller, alone])
 		rig.free()
 	# A dog that runs through a fence is caught, one that stays on its side is not.
 	for z: float in [0.0, 8.0]:
