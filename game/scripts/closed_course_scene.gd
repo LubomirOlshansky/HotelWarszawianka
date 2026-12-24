@@ -235,11 +235,11 @@ func _cut_batches(root: Node) -> bool:
 		if not _tree_line.intersects(Rect2(mm.custom_aabb.position.x, mm.custom_aabb.position.z, mm.custom_aabb.size.x, mm.custom_aabb.size.z)):
 			continue
 		for i in mm.instance_count:
-			var at := mm.get_instance_transform(i)
+			var at := _tree_at(mm, i)
 			var p := Vector2(at.origin.x, at.origin.z)
 			if _tree_line.has_point(p) and _course.from_loop(p) < TREE_REACH:
 				_felled.append([mm, i, at])
-				mm.set_instance_transform(i, Transform3D(Basis.from_scale(Vector3.ONE * 0.0001), at.origin))
+				_put_tree(mm, i, Transform3D(Basis.from_scale(Vector3.ONE * 0.0001), at.origin))
 	if found:
 		_cleared[root.get_instance_id()] = true
 	return found
@@ -247,9 +247,19 @@ func _cut_batches(root: Node) -> bool:
 
 func _plant_trees() -> void:
 	for f: Array in _felled:
-		(f[0] as MultiMesh).set_instance_transform(f[1], f[2])
+		_put_tree(f[0], f[1], f[2])
 	_felled.clear()
 	_cleared.clear()
+
+
+## A tree's place in its batch, read and written here alone: `check_closed_race` answers for them, since without a
+## renderer a MultiMesh keeps no transforms.
+func _tree_at(mm: MultiMesh, i: int) -> Transform3D:
+	return mm.get_instance_transform(i)
+
+
+func _put_tree(mm: MultiMesh, i: int, at: Transform3D) -> void:
+	mm.set_instance_transform(i, at)
 
 
 ## The street level of `data`: static meshes, the things to knock over.

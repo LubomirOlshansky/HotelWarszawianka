@@ -101,6 +101,18 @@ More `extras` (the hairpin): `block` (a free-standing house's sides, back and hi
 `deep` m from the wall line, `bulbs`, `tags`. Sign `mark`: bolonez (car in the sand, sign `deep` 0.5), mural, laurel. Stands `topiary`,
 `porch`, `ticketbox`.
 
+Further options (2026-12-24):
+
+- House `masonry`: a list of `{low, high, course, tints, len, fill, gap, out, pad, joint, skip}`, stones laid on the wall round its
+  openings (without `len`, one long stone a course).
+- `extras` `kos_balcony` (`flowers`), `kos_flowers`, `kos_leaf` (`up`), `kos_panes` (`at_y`, `cols`, `rows`), `kos_lantern`,
+  `kos_basket`: Koszykowa's carved balconies, doors and window bars.
+- `extras` `carved` (a rich window's stone: `top`, `garland`), `consoles` (under a balcony), `panes` (`rows`, `cols`, `skip`: cheap
+  far windows), `revolving` (a drum door), `glasshood` (a glass canopy: `ml`, `mr`).
+- Zone look `pairs`: `plain` (no ruled squares), `single` (one window a field).
+- `goods` also `dark` (quiet black glass) and `painting` (the same with one lit canvas).
+- Stands `lime` (slim street tree), `bush`, `baretree`, `tarp` (a building site's white sheet).
+
 A part that is missing goes into `street_parts.gd` with a line here, never into a house's own code. Add at the end; don't change
 what other houses use.
 
@@ -113,7 +125,10 @@ what other houses use.
 
 ## Traps
 
-- The city's own box stands 0.5 m behind your front: nothing can be deeper than that. Depth is faked with darkness.
+- The city's own wall does not stand where the map outline says: many stand 0.25 to 0.75 m **proud** of it, so **measure first**
+  (the city's wall against the outline) before you set `from`, `to` or a recess. Depth is faked with darkness.
+- The town's trees within 13 m of the road vanish during the race (`closed_course_scene.gd` `TREE_REACH`): a tree the photo
+  shows must be one of your `stands`.
 - A landmark site (`landmarks.gd`) already draws its house: don't lay a front over it.
 - Flat paint on the road in the models' material disappears under the ground: closed_course_scene.gd `_paint` has the right one.
 - Google's pictures and the pair sheets stay in `refs/`.

@@ -7,7 +7,10 @@ extends SceneTree
 ## - C2 it is closed: with its streets shut nothing driven from the loop leaves it and nothing from
 ##   outside reaches it, by the graph's own searches; opened again the graph is as it was;
 ## - C3 every side street has its barrier line, clear of the loop's lanes, and the grid stands on them;
-##   a course with rails has both, without a hole and off the road;
+##   a course with rails has both, without a hole and off the road; and its street level (C3b): the record
+##   and its included files are whole, every word in it is one the code draws, the signs' letters are in the
+##   font and name no real brand, fronts stand behind the rails, and the town's trees by the course go for
+##   the race and come back;
 ## - C4 the ruler: the metres left fall all the way round, never jump by a lap at a gate, a gate out of
 ##   order counts for nothing, and the race cannot be won by turning round over the line;
 ## - C5 races: every rival comes home on the loop alone, through every gate, in every lap; the town's
@@ -42,6 +45,10 @@ const GameCtx := preload("res://scripts/game_ctx.gd")
 const Wallet := preload("res://scripts/wallet.gd")
 const Fakes := preload("res://tools/fakes.gd")
 const FollowCamera := preload("res://scripts/follow_camera.gd")
+const Parts := preload("res://scripts/street_parts.gd")
+const PixelFont := preload("res://scripts/pixel_font.gd")
+const Models := preload("res://scripts/models.gd")
+const Places := preload("res://tools/check_places.gd")
 
 ## The lap against the one written down (a share of it): more, and the course is another one, and its
 ## `version` must go up.
@@ -54,6 +61,19 @@ const RAIL_SLOPE := 0.2
 const DT := 1.0 / 60.0
 const LIMIT := 420.0
 const SEEDS := 6
+## The words the street level's data may use (C3b): one the code does not know falls through unseen. A new one
+## in street_level.gd or street_parts.gd joins its list here. (Stands, extras and sign marks are drawn and
+## counted instead.)
+const UNITS := ["win", "shop", "door", "gate", "garage", "arcade", "wall", "glass", "passage", "open"]
+const LOOKS := ["windows", "curtain", "grid", "long", "loggias", "strips", "pairs", "blind"]
+const FRONTS := ["iron", "solid", "panels", "stone"]
+const HEADS := ["hood", "pediment", "round", "key"]
+const LOOSE := ["cone", "bin", "bollard", "scooter", "post"]
+const SIGN_MARKS := ["glasses", "flower", "face"]
+## A house over this many triangles is named (skill `race-street`, "Budget").
+const HOUSE_TRIS := 5000
+## A wall this far into the drivable strip (m) stands inside the rails.
+const IN_RAILS := 0.1
 
 var _bench: RaceBench
 var _graph: LaneGraph
@@ -191,13 +211,19 @@ func _street(c: ClosedCourse) -> void:
 	var data := StreetLevel.read(c.id)
 	if data.is_empty():
 		return
+	_record(c.id, data)
+	if not _words(c, data):
+		return
+	_clear(c, data)
+	_trees(c)
 	for f: Dictionary in data["houses"]:
 		var from := Vector2(f["from"][0], f["from"][1])
 		var to := Vector2(f["to"][0], f["to"][1])
 		var mid := (from + to) * 0.5
 		var out := Vector2(-(to - from).y, (to - from).x).normalized()
 		var road := c.pose(c.spot(c.along(mid))).origin
-		_expect(out.dot(Vector2(road.x, road.z) - mid) > 0.0, "C3b %s: \"%s\" has its back to the road" % [c.id, f["street"]])
+		# `side`: a yard's or an end wall, which the driver sees along the street and not from in front of it.
+		_expect(bool(f.get("side", false)) or out.dot(Vector2(road.x, road.z) - mid) > 0.0, "C3b %s: \"%s\" has its back to the road" % [c.id, f["street"]])
 		_expect(minf(c.from_loop(from + out), minf(c.from_loop(mid + out), c.from_loop(to + out))) > 0.5, "C3b %s: \"%s\" stands on the road" % [c.id, f["street"]])
 	# Where there is no rail the houses close the road: straight out from the rail's line there is a front, no
 	# further than the ends' blocks reach.
@@ -233,6 +259,262 @@ func _street(c: ClosedCourse) -> void:
 	_expect(not things.masts[0].down and things.masts[0].foot == home, "C3b %s: the mast is not up for the next lap" % c.id)
 	_expect(things.cones.boxes[0].at.distance_to(cone) < 0.05, "C3b %s: the cone is not back for the next lap" % c.id)
 	things.free()
+
+
+## C3b, the files: every included one is there, holds only the lists `read` merges, and all its rows arrive.
+func _record(id: String, data: Dictionary) -> void:
+	var lists := ["houses", "stands", "loose", "overhangs", "open"]
+	var base: Variant = JSON.parse_string(FileAccess.get_file_as_string(StreetLevel.DIR + id + ".json"))
+	var sum := {}
+	var names: Array = [id]
+	names.append_array(base.get("include", []))
+	for part: String in names:
+		var path := StreetLevel.DIR + part + ".json"
+		var got: Variant = JSON.parse_string(FileAccess.get_file_as_string(path)) if FileAccess.file_exists(path) else null
+		_expect(got is Dictionary, "C3b %s: %s is missing or does not parse" % [id, path])
+		if not got is Dictionary:
+			continue
+		for key: String in got:
+			_expect(key in lists or key.begins_with("_") or (part == id and key in ["include", "finished"]),
+					"C3b %s: %s has \"%s\", which nothing reads" % [id, part, key])
+		for key: String in lists:
+			sum[key] = int(sum.get(key, 0)) + (got.get(key, []) as Array).size()
+	for key: String in lists:
+		_expect((data.get(key, []) as Array).size() == int(sum.get(key, 0)), "C3b %s: \"%s\" lost rows in the merge" % [id, key])
+
+
+## C3b, the rows: each house is complete and its openings fit, each word is one the code draws, each sign's
+## letters are in the pixel font and name nothing on the brand denylist. False: a row would break the drawing.
+func _words(c: ClosedCourse, data: Dictionary) -> bool:
+	var sound := true
+	var places := Places.new()
+	var deny: Array[String] = places._denylist()
+	places.free()
+	_expect(not deny.is_empty(), "C3b %s: no brand denylist" % c.id)
+	var flat := func(_x: float, _z: float) -> float: return 0.0
+	var squeezed := 0
+	var heavy := PackedStringArray()
+	for f: Dictionary in data["houses"]:
+		var who := "C3b %s: \"%s\"" % [c.id, f.get("street", "?")]
+		var hero := str(f.get("hero", ""))
+		if not (f.has("from") and f.has("to") and f.has("gf") and f.has("h") and f.has("wall") and (hero != "" or (f.has("ground") and f.has("base")))):
+			_expect(false, "%s lacks from, to, gf, h, wall, base or ground" % who)
+			sound = false
+			continue
+		_expect(float(f["gf"]) > 0.0 and float(f["h"]) >= float(f["gf"]), "%s: heights %s under %s" % [who, f["h"], f["gf"]])
+		_expect(hero in ["", "koszyki"], "%s: unknown hero \"%s\"" % [who, hero])
+		var long := Vector2(f["from"][0], f["from"][1]).distance_to(Vector2(f["to"][0], f["to"][1]))
+		var units: Array = f.get("ground", []) if hero == "" else []
+		var sum := 0.0
+		for u: Dictionary in units:
+			sum += float(u.get("w", 0.0))
+			if not str(u.get("k", "")) in UNITS:
+				_expect(false, "%s: unknown ground unit \"%s\"" % [who, u.get("k", "")])
+				sound = false
+		_expect(hero != "" or sum > 0.0, "%s: its ground floor has no width" % who)
+		for u: Dictionary in units:
+			var k := str(u.get("k", ""))
+			var w := float(u.get("w", 0.0)) * long / maxf(sum, 0.01)
+			_expect(w > 0.0, "%s: a \"%s\" unit %.2f m wide" % [who, k, w])
+			_goods(who, u)
+			_known(who, u, "top", HEADS)
+			if k in ["wall", "open"]:
+				continue
+			# The opening as street_level.gd `_unit` takes it: none, and the unit is drawn as bare wall.
+			var wide: float = {"win": 1.4, "door": 1.25, "shop": w - 0.7, "gate": w - 0.9, "garage": w - 0.9, "arcade": w - 0.8, "glass": w - 0.12, "passage": w - 0.7}.get(k, 0.0)
+			var open := float(u.get("open", wide))
+			_expect(minf(open, w - 0.2) > 0.0, "%s: a \"%s\" unit %.2f m wide has no room for its opening" % [who, k, w])
+			squeezed += int(u.has("open") and open > w - 0.2 + 0.005)
+		for u: Dictionary in f.get("shops", []):
+			_goods(who, u)
+		_known(who, f, "heads", HEADS)
+		for row: Dictionary in f.get("balconies", []) + f.get("ledges", []):
+			_known(who, row, "front", FRONTS)
+		for z: Dictionary in f.get("zones", []):
+			_known(who, z, "look", LOOKS)
+			_known(who, z, "front", FRONTS)
+			_known(who, z, "heads", HEADS)
+			for row: Dictionary in z.get("balconies", []):
+				_known(who, row, "front", FRONTS)
+		for e: Dictionary in f.get("extras", []):
+			var st := SurfaceTool.new()
+			st.begin(Mesh.PRIMITIVE_TRIANGLES)
+			Parts.extra(st, Transform3D.IDENTITY, e, 1.0)
+			_expect(_tris(st) > 0, "%s: extra \"%s\" draws nothing" % [who, e.get("k", "")])
+			_known(who, e, "front", FRONTS)
+			_known(who, e, "top", HEADS)
+			for line in e.get("text", []):
+				_text(who, str(line), deny)
+			if e.has("text"):
+				_text(who, " ".join(PackedStringArray(e["text"])), deny)
+		for s: Dictionary in f.get("signs", []):
+			var mark := str(s.get("mark", ""))
+			if mark != "" and not mark in SIGN_MARKS:
+				var st := SurfaceTool.new()
+				st.begin(Mesh.PRIMITIVE_TRIANGLES)
+				Parts.mark(st, Transform3D.IDENTITY, mark, float(s["w"]), float(s["h"]))
+				_expect(_tris(st) > 0, "%s: sign mark \"%s\" draws nothing" % [who, mark])
+			_expect(mark == "" or not bool(s.get("blade", false)), "%s: a blade sign drops its mark \"%s\"" % [who, mark])
+			var all := PackedStringArray()
+			for line: Array in s.get("text", []):
+				all.append(str(line[0]))
+				_text(who, str(line[0]), deny)
+			_text(who, " ".join(all), deny)
+		if sound:
+			var st := SurfaceTool.new()
+			st.begin(Mesh.PRIMITIVE_TRIANGLES)
+			StreetLevel.add_house(st, f, flat)
+			var n := _tris(st)
+			if n > HOUSE_TRIS:
+				heavy.append("%s (%d)" % [f.get("street", "?"), n])
+	for row: Array in data["stands"]:
+		var st := SurfaceTool.new()
+		st.begin(Mesh.PRIMITIVE_TRIANGLES)
+		StreetLevel.add_stand(st, row, c, flat)
+		_expect(_tris(st) > 0, "C3b %s: stand \"%s\" at %s m draws nothing" % [c.id, row[0], row[1]])
+	for row: Array in data["loose"]:
+		if not str(row[0]) in LOOSE:
+			_expect(false, "C3b %s: unknown loose thing \"%s\"" % [c.id, row[0]])
+			sound = false
+	if squeezed > 0:
+		print("  note: %s: %d openings are wider than their unit and are drawn narrower" % [c.id, squeezed])
+	if not heavy.is_empty():
+		print("  WARN %s: %d houses over %d triangles:\n    %s" % [c.id, heavy.size(), HOUSE_TRIS, "\n    ".join(heavy)])
+	return sound
+
+
+func _known(who: String, row: Dictionary, key: String, words: Array) -> void:
+	_expect(not row.has(key) or str(row[key]) in words, "%s: unknown %s \"%s\"" % [who, key, row.get(key)])
+
+
+func _goods(who: String, u: Dictionary) -> void:
+	var goods := str(u.get("goods", ""))
+	_expect(goods in ["", "dark", "painting"] or goods in Parts.GOODS, "%s: unknown goods \"%s\"" % [who, goods])
+
+
+func _text(who: String, text: String, deny: Array[String]) -> void:
+	_expect(PixelFont.missing(text) == "", "%s: \"%s\" has letters the pixel font lacks: %s" % [who, text, PixelFont.missing(text)])
+	var hit: String = Places._deny_hit(text, deny)
+	_expect(hit == "", "%s: \"%s\" shows \"%s\" (brand_denylist.json)" % [who, text, hit])
+
+
+static func _tris(st: SurfaceTool) -> int:
+	var arrays := st.commit_to_arrays()
+	var index: Variant = arrays[Mesh.ARRAY_INDEX]
+	if index != null and not (index as PackedInt32Array).is_empty():
+		return (index as PackedInt32Array).size() / 3
+	var verts: Variant = arrays[Mesh.ARRAY_VERTEX]
+	return 0 if verts == null else (verts as PackedVector3Array).size() / 3
+
+
+## C3b, the walls: no front, no balcony's solid and no overhang reaches into the strip between the rails.
+func _clear(c: ClosedCourse, data: Dictionary) -> void:
+	if c.rail_left.is_empty():
+		return
+	var lines: Array = []  # [from, to, metres out of that line, what]
+	for f: Dictionary in data["houses"]:
+		var deep := StreetLevel.THICK + (0.9 if f.has("slabs") or f.has("bays") else 0.0)
+		lines.append([Vector2(f["from"][0], f["from"][1]), Vector2(f["to"][0], f["to"][1]), deep, f.get("street", "?")])
+	for row: Dictionary in data.get("overhangs", []):
+		var line: Array = row["line"]
+		for i in line.size() - 1:
+			lines.append([Vector2(line[i][0], line[i][1]), Vector2(line[i + 1][0], line[i + 1][1]), float(row["out"]), row.get("house", "?")])
+	var said := {}
+	for l: Array in lines:
+		var from: Vector2 = l[0]
+		var to: Vector2 = l[1]
+		var off := Vector2(-(to - from).y, (to - from).x).normalized() * float(l[2])
+		var n := maxi(1, ceili(from.distance_to(to) / 0.5))
+		var worst := 0.0
+		var at := Vector2.ZERO
+		for i in n + 1:
+			var p := from.lerp(to, float(i) / n) + off
+			# One rail runs inside the other: the strip is inside exactly one of them.
+			if _inside(p, c.rail_left) == _inside(p, c.rail_right):
+				continue
+			var near := INF
+			for rail: PackedVector2Array in [c.rail_left, c.rail_right]:
+				for k in rail.size():
+					near = minf(near, p.distance_to(Geometry2D.get_closest_point_to_segment(p, rail[k], rail[(k + 1) % rail.size()])))
+			if near > worst:
+				worst = near
+				at = p
+		if worst > IN_RAILS and not said.has(l[3]):
+			said[l[3]] = true
+			_expect(false, "C3b %s: \"%s\" stands %.2f m inside the rails at (%.1f, %.1f)" % [c.id, l[3], worst, at.x, at.y])
+
+
+## Whether `p` lies inside the closed `line`, by the crossings to its right (Geometry2D.is_point_in_polygon
+## answers wrong for a point here and there along a rail).
+static func _inside(p: Vector2, line: PackedVector2Array) -> bool:
+	var inside := false
+	for i in line.size():
+		var a := line[i]
+		var b := line[(i + 1) % line.size()]
+		if (a.y > p.y) != (b.y > p.y) and p.x < a.x + (p.y - a.y) / (b.y - a.y) * (b.x - a.x):
+			inside = not inside
+	return inside
+
+
+class TreeMap extends Node3D:
+	var leaf_material: ShaderMaterial
+	var cut_materials: Array = []
+	var fade_materials: Array = []
+
+
+## The course's scene with the trees' places kept here: headless, a MultiMesh keeps none.
+class TreeScene extends "res://scripts/closed_course_scene.gd":
+	var trees: Array[Transform3D] = []
+
+	func _tree_at(_mm: MultiMesh, i: int) -> Transform3D:
+		return trees[i]
+
+	func _put_tree(_mm: MultiMesh, i: int, at: Transform3D) -> void:
+		trees[i] = at
+
+
+## C3b, the town's trees: with the race on, a crown beside the course is scaled to nothing and one far away is
+## left; off again, both are as before.
+func _trees(c: ClosedCourse) -> void:
+	if c.rail_left.is_empty():
+		return
+	var map := TreeMap.new()
+	map.leaf_material = ShaderMaterial.new()
+	map.leaf_material.shader = Shader.new()
+	map.cut_materials = [map.leaf_material]
+	var solids := Node3D.new()
+	var scene := TreeScene.new()
+	for n: Node in [map, solids, scene]:
+		root.add_child(n)
+	scene.build(c, map, Models.material(), solids)
+	var near := c.rail_left[0]
+	var far := near
+	for p: Vector2 in c.rail_left:
+		far = far.max(p)
+	far += Vector2(500.0, 500.0)
+	var mm := MultiMesh.new()
+	mm.transform_format = MultiMesh.TRANSFORM_3D
+	mm.instance_count = 2
+	var was: Array[Transform3D] = []
+	for p: Vector2 in [near, far]:
+		was.append(Transform3D(Basis.from_scale(Vector3.ONE * 1.5), Vector3(p.x, 3.0, p.y)))
+	scene.trees.assign(was)
+	mm.custom_aabb = AABB(Vector3(near.x, 0, near.y), Vector3.ZERO).expand(Vector3(far.x, 6.0, far.y)).grow(2.0)
+	var sector := Node3D.new()
+	var batch := MultiMeshInstance3D.new()
+	batch.multimesh = mm
+	batch.material_override = map.leaf_material
+	sector.add_child(batch)
+	map.add_child(sector)
+	scene.show_course(true)
+	scene._process(1.0)
+	_expect(scene.trees[0].basis.get_scale().length() < 0.01, "C3b %s: a tree beside the course stands through the race" % c.id)
+	_expect(scene.trees[1].is_equal_approx(was[1]), "C3b %s: a tree far from the course was taken" % c.id)
+	scene.show_course(false)
+	for i in 2:
+		_expect(scene.trees[i].is_equal_approx(was[i]), "C3b %s: tree %d is not back after the race" % [c.id, i])
+	for n: Node in [scene, solids, map]:
+		n.free()
 
 
 ## On a stretch without a rail the lens behind the car stays in the street, whichever way the car points on the
@@ -479,7 +761,7 @@ func _exits() -> void:
 	for how: String in ["ok", "again", "quit_fade", "quit_set", "quit_count", "quit_race", "timeout", "busted", "freed"]:
 		var a := ClosedRace.new()
 		var ctx := GameCtx.new()
-		ctx.flags = {"closed_race_flag": "", "autopilot": false}
+		ctx.flags = {"closed_race_flag": "", "autopilot": false, "out_dir": ""}
 		ctx.hud = hud
 		ctx.wallet = wallet
 		ctx.map = _bench._map
@@ -564,7 +846,7 @@ func _spots(traffic: Node3D, police: Node, wallet: Node, hud: Node, car: Node3D,
 		var views: Array[int] = []
 		var a := ClosedRace.new()
 		var ctx := GameCtx.new()
-		ctx.flags = {"closed_race_flag": "", "autopilot": false}
+		ctx.flags = {"closed_race_flag": "", "autopilot": false, "out_dir": ""}
 		ctx.hud = hud
 		ctx.wallet = wallet
 		ctx.map = _bench._map
