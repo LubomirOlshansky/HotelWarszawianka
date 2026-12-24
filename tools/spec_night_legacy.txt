@@ -29,7 +29,6 @@ bulwary.md
 bulwary_basen.md
 cedet.md
 centralna.md
-centrum_praha.md
 cerkiew.md
 chrystusa_krola.md
 churches.md
@@ -56,7 +55,6 @@ elzbietanki.md
 faustyna_klasztor.md
 feniks.md
 filharmonia.md
-florian.md
 foksal.md
 forest.md
 franciszkanki_piwna.md
@@ -66,7 +64,6 @@ gmach_chemii.md
 gwardii.md
 harczyk.md
 hortus.md
-hotel_warszawa.md
 instytut_techniki_cieplnej.md
 intraco.md
 jablkowscy.md
@@ -120,8 +117,6 @@ msn.md
 muzeum_etnograficzne.md
 muzeum_niepodleglosci.md
 narodzenia.md
-nbp.md
-nbp_centrala.md
 niecala7.md
 niepokalanego.md
 nik.md

@@ -16,6 +16,9 @@ extends SceneTree
 ##   - a place, its owner or the launch's other prop builders read a mesh back from the graphics chip
 ##     (`append_from`, `surface_get_arrays`): each call stops the renderer, and they were most of what the
 ##     places cost at launch (2026-12-21); `Models.append_arrays` and `pour(SurfaceTool)` do not;
+##   - a place's solid is LOW: its top is over the car box's underside (CAR_UNDER) but under LOW_SOLID, so
+##     the shortest way out of a touch is up and the car ends on top of it and stuck (the beds of Plac
+##     Powstańców, 2026-12-23); counted against the same KNOWN ratchet;
 ##   - a mesh defect of the mesh check's kinds (ZFIGHT, DEGENERATE, BADNORMAL, FLOAT) is found
 ##     beyond the KNOWN ratchet below (per place and kind; below it the check says so: lower it).
 ##   - the MDM square's parked cars stand on a baked lot's bays or on a baked car, or the pub's walls
@@ -39,19 +42,23 @@ const SHARED_BY := 16
 ## The defect pass cuts a mesh of more than TILE_AT triangles into TILE m tiles (see _tiles).
 const TILE := 48.0
 const TILE_AT := 4000
+## The underside of the player's collision box over the ground, m (car.gd: 1.2 m high, middle at 0.8).
+const CAR_UNDER := 0.2
+## A solid the car meets has to be at least this high, m, whatever is drawn.
+const LOW_SOLID := 0.9
 ## Known defects per place and kind (counts on the flat stub map, mesh by mesh): the defects that
 ## exist today are a ratchet. The check fails when a count goes ABOVE it and says so when it went
 ## below. Measured 2026-11-13.
 const KNOWN := {
 	"first_scene": {"zfight": 951, "float": 15},  # 2026-11-19: Widok 26's terrace (3 cafe sets, 3 planters) adds 114, the same coplanar faces as the other cafe sets
-	"skwer_zlota": {"zfight": 168},
+	"skwer_zlota": {"zfight": 168, "low": 18},  # low, here and below: 2026-12-23, older than the rule, not yet driven at
 	"wilenski_square": {"zfight": 40},  # 2026-12-23: its four cafe sets, the same coplanar faces as first_scene's
 	"centralny_ramp": {"zfight": 68, "float": 133},
 	# The flat stub omits the raised slabs, and the night faces are tested without their fixtures.
 	# The shared stop bench has four near-coplanar pairs at the backrest and seat joints.
 	"centralna_north": {"zfight": 24, "float": 244},
 	"patelnia": {"zfight": 317, "float": 634},
-	"plac_pieciu_rogow": {"zfight": 470, "degenerate": 24, "float": 5},
+	"plac_pieciu_rogow": {"zfight": 470, "degenerate": 24, "float": 5, "low": 23},
 	"tarasy_screen": {"float": 1},
 	"arkadia_screen": {"float": 1},  # the screen hangs on the tower's box (landmarks/skyline.gd), off the ground by design
 	"dtc_screen": {"float": 1},  # the screen hangs on Wars's curtain wall over the shop floor (landmarks/centre.gd), off the ground by design
@@ -59,10 +66,16 @@ const KNOWN := {
 	"street_details": {"zfight": 7091, "float": 7},
 	"ratusz_hub": {"zfight": 271, "degenerate": 8, "float": 382},
 	"park_details": {"zfight": 2357, "float": 3602},
+	# 2026-12-23: the undersides of the sitting people (inside the chess stools and the lawn), the cafe sets'
+	# and bike stands' feet; the cradle hangs under the hotel's cornice, a landmark's, by design.
+	"plac_powstancow": {"zfight": 77, "float": 34},
 	"tamka": {"zfight": 364, "float": 20},
+	# 2026-12-23: the shared café sets' own joints, and guests who lean over their table's edge on the flat stub
+	"mdm_life": {"zfight": 364, "float": 4},
 	"towarowa22_life": {"zfight": 1206, "float": 1510},  # 2026-11-16: props.gd's cafe sets, benches and people (shared pieces: boxes that meet and stand on their feet) on the flat stub
 	"bulwar_food": {"zfight": 9},  # 2026-12-19 remodel: 9 coplanar triangle pairs left where the truck's hidden chassis, floor and wheel-arch boxes meet (under the body, not visible); 12 before
-	"norblin_lane": {"zfight": 56, "float": 284},  # 2026-12-22: the bulb strings and the bars' boards hang on the halls' eaves and fronts (landmarks/works.gd), which the flat stub has not; the coplanar ones are inside the stools' and machines' own joints
+	"norblin_lane": {"zfight": 56, "float": 284, "low": 8},  # 2026-12-22: the bulb strings and the bars' boards hang on the halls' eaves and fronts (landmarks/works.gd), which the flat stub has not; the coplanar ones are inside the stools' and machines' own joints
+	"florian_square": {"zfight": 184},  # 2026-12-23: the shared person's own boxes (16 people and the wedding), as at the other places with people
 	"rynek_square": {"float": 3},  # 2026-12-23: a hat, the hair under it and a sleeve of one shopper, cut off from their body by the 48 m tile edge of this check
 	"light_garden": {"float": 3},  # the dandelion clocks' bulb tips on their spikes (2026-11-15; 7 before the flower rebuild)
 	"jarmark_rides": {"float": 274},  # 2026-11-22 (the official-map layout moved the rides; 270 before), 2026-11-21: the turning parts hang on the market's static mast and bases (landmarks/jarmark.gd): the tower's carrier and chairs 20-26 m up, the canopies and sleighs on their poles
@@ -81,10 +94,10 @@ var problems: Array[String] = []
 var notes: Array[String] = []
 ## What a place hands to `ctx["parked"]` (SoftThings.add_parked) in `_mdm_square`.
 var grabbed: Array[Transform3D] = []
-var _mdm_rows: Array = []
+var _mdm_rows := {}  ## place name: its car rows on the first map, the second map must give the same
 
 
-func _grab_parked(spots: Array[Transform3D], mesh: Mesh, material: Material, paints: Array[Color], fixture: String) -> void:
+func _grab_parked(spots: Array[Transform3D], mesh: Mesh, material: Material, paints: Array[Color], part: String, fixture: String) -> void:
 	grabbed.append_array(spots)
 	var soft := SoftThings.new()
 	soft.add_parked(spots, mesh, material, paints)
@@ -100,7 +113,7 @@ func _grab_parked(spots: Array[Transform3D], mesh: Mesh, material: Material, pai
 	if mm == null or mm.instance_count != spots.size() or paints.size() != spots.size() \
 			or not mm.use_custom_data or mm.use_colors != Models.InstanceBuffers.widen \
 			or mesh.get_surface_count() != 1 or mesh.surface_get_array_index_len(0) != 96:
-		problems.append("mdm_square (%s): expected one parked MultiMesh with 32 triangles and one custom paint per bay" % fixture)
+		problems.append("%s (%s): expected one parked MultiMesh with 32 triangles and one custom paint per bay" % [part, fixture])
 		soft.free()
 		return
 	var read_slots := not mm.buffer.is_empty()
@@ -112,23 +125,23 @@ func _grab_parked(spots: Array[Transform3D], mesh: Mesh, material: Material, pai
 		var code := roundi(paint.a)
 		if ids.has(id) or parked == null or parked.slot != i or not parked.bay.is_equal_approx(spots[i]) \
 				or code < 0 or code > 15 or float(code) != paint.a:
-			problems.append("mdm_square (%s): invalid bay, slot or preset for %s" % [fixture, id])
+			problems.append("%s (%s): invalid bay, slot or preset for %s" % [part, fixture, id])
 		if read_slots:
 			var stored := mm.get_instance_custom_data(i)
 			if stored.r8 != paint.r8 or stored.g8 != paint.g8 or stored.b8 != paint.b8 or stored.a != paint.a \
 					or not mm.get_instance_transform(i).is_equal_approx(spots[i]) \
 					or (mm.use_colors and not mm.get_instance_color(i).is_equal_approx(Color.WHITE)):
-				problems.append("mdm_square (%s): slot %d did not retain its transform, paint and preset" % [fixture, i])
+				problems.append("%s (%s): slot %d did not retain its transform, paint and preset" % [part, fixture, i])
 		ids[id] = true
 		outlines[code >> 2] = true
 		finishes[code & 3] = true
 		rows.append([id, Vector2(at.x, at.z), spots[i].basis, paint])
 	if outlines.size() != 4 or finishes.size() < 3:
-		problems.append("mdm_square (%s): expected four outlines and at least three finishes in its parking rows" % fixture)
-	if _mdm_rows.is_empty():
-		_mdm_rows = rows
-	elif rows != _mdm_rows:
-		problems.append("mdm_square: runtime and phone index differ in bay IDs, order, headings or packed looks")
+		problems.append("%s (%s): expected four outlines and at least three finishes in its parking rows" % [part, fixture])
+	if not _mdm_rows.has(part):
+		_mdm_rows[part] = rows
+	elif rows != _mdm_rows[part]:
+		problems.append("%s: runtime and phone index differ in bay IDs, order, headings or packed looks" % part)
 	soft.free()
 
 
@@ -463,10 +476,13 @@ func _defects(map: Node3D, ctx: Dictionary, probe: MeshProbe) -> void:
 				for k: String in ["at_zfight", "at_degenerate", "at_badnormal", "at_float"]:
 					(f[k] as Array).append_array(one[k])
 		var took := Time.get_ticks_msec() - t0
+		var low := _low_solids(place)
+		f["low"] = low.size()
+		f["at_low"] = low
 		var known: Dictionary = KNOWN.get(key, {})
-		print("check_place_scripts: %-18s %6d tris  zfight %d  degenerate %d  badnormal %d  float %d  (%d ms)" % [
-				key, f["tris"], f["zfight"], f["degenerate"], f["badnormal"], f["float"], took])
-		for kind: String in ["zfight", "degenerate", "badnormal", "float"]:
+		print("check_place_scripts: %-18s %6d tris  zfight %d  degenerate %d  badnormal %d  float %d  low %d  (%d ms)" % [
+				key, f["tris"], f["zfight"], f["degenerate"], f["badnormal"], f["float"], f["low"], took])
+		for kind: String in ["zfight", "degenerate", "badnormal", "float", "low"]:
 			var allowed := int(known.get(kind, 0))
 			if f[kind] > allowed:
 				problems.append("%s: %d %s (known %d)%s" % [key, f[kind], kind, allowed, _where(f, kind)])
@@ -509,6 +525,31 @@ func _where(f: Dictionary, kind: String) -> String:
 	for v: Vector3 in at.slice(0, 3):
 		parts.append("(%.1f, %.1f, %.1f)" % [v.x, v.y, v.z])
 	return " e.g. at " + ", ".join(parts)
+
+
+## The tops of a built place's low box and hull solids (the stub map's ground is at 0).
+func _low_solids(n: Node, xf := Transform3D.IDENTITY) -> Array[Vector3]:
+	var out: Array[Vector3] = []
+	var here := xf * (n as Node3D).transform if n is Node3D else xf
+	if n is CollisionShape3D:
+		var shape := (n as CollisionShape3D).shape
+		var pts := PackedVector3Array()
+		if shape is BoxShape3D:
+			var half := (shape as BoxShape3D).size * 0.5
+			for k in 8:
+				pts.append(half * Vector3(1 if k & 1 else -1, 1 if k & 2 else -1, 1 if k & 4 else -1))
+		elif shape is ConvexPolygonShape3D:
+			pts = (shape as ConvexPolygonShape3D).points
+		var top := Vector3(0.0, -INF, 0.0)
+		for p in pts:
+			var w := here * p
+			if w.y > top.y:
+				top = w
+		if top.y > CAR_UNDER + 0.01 and top.y < LOW_SOLID:
+			out.append(top)
+	for c in n.get_children():
+		out.append_array(_low_solids(c, here))
+	return out
 
 
 ## MeshInstance3D nodes under a node (itself included).
@@ -574,7 +615,7 @@ func _mdm_square(map: Node3D, ctx: Dictionary) -> void:
 			x = float(edit[1])
 			z = float(edit[2])
 			yaw = float(edit[3])
-		if x < -600.0 or x > -400.0 or z < 1200.0 or z > 1450.0:
+		if x < -700.0 or x > -360.0 or z < 1080.0 or z > 1480.0:
 			continue
 		baked.append(_car_foot(x, z, yaw))
 		baked_at.append(Vector2(x, z))
@@ -598,6 +639,15 @@ func _mdm_square(map: Node3D, ctx: Dictionary) -> void:
 				hits += 1
 				problems.append("mdm_square: a car at (%.2f, %.2f) overlaps the baked car at (%.2f, %.2f)" % [
 						here.x, here.y, baked_at[k].x, baked_at[k].y])
+	for i in grabbed.size():
+		var at := grabbed[i].origin
+		for j in i:
+			var other := grabbed[j].origin
+			if at.distance_to(other) < 6.0 and not Geometry2D.intersect_polygons(
+					_car_foot(at.x, at.z, grabbed[i].basis.get_euler().y),
+					_car_foot(other.x, other.z, grabbed[j].basis.get_euler().y)).is_empty():
+				hits += 1
+				problems.append("mdm_square: two place cars overlap at (%.2f, %.2f)" % [at.x, at.z])
 	# The pub: rays in from 2 m outside every wing wall must hit a face on the wall, and the shape
 	# must collide from both sides (the wings are wound opposite ways).
 	var body := place.get_node_or_null("MdmPavilionCollider") as StaticBody3D
@@ -642,12 +692,16 @@ func _mdm_square(map: Node3D, ctx: Dictionary) -> void:
 
 func _make_mdm(map: Node3D, ctx: Dictionary, fixture: String) -> Array:
 	var c2 := ctx.duplicate()
-	c2["parked"] = _grab_parked.bind(fixture)
 	grabbed.clear()
 	var place: Node3D = (load("res://scripts/mdm_square.gd") as GDScript).new()
 	var col := Collector.new()
-	place.set("map", map)
-	place.set("ctx", c2)
-	place.set("hub", col)
-	place.call("build")
+	# mdm_life.gd's cars (the colonnade's row, the yards) keep the same rules, and off each other
+	var life: Node3D = (load("res://scripts/mdm_life.gd") as GDScript).new()
+	for one: Node3D in [place, life]:
+		one.set("map", map)
+		c2["parked"] = _grab_parked.bind("mdm_square" if one == place else "mdm_life", fixture)
+		one.set("ctx", c2)
+		one.set("hub", col)
+		one.call("build")
+	life.free()
 	return [place, col]

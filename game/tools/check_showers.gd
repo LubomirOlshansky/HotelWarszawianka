@@ -486,6 +486,11 @@ func _every_surface_has_a_winter() -> void:
 		ids[int(hit.get_string(1))] = true
 	if block.contains("id <= 0"):
 		ids[0] = true
+	# A layer the shader turns into another before the winter block (wheel tracks and gutters into road)
+	# wears that one's snow.
+	for hit in RegEx.create_from_string("if \\(id == (\\d+)\\) \\{[^}]*\\bid = (\\d+);").search_all(code.substr(0, from)):
+		if ids.has(int(hit.get_string(2))):
+			ids[int(hit.get_string(1))] = true
 	var layers := 0
 	var consts: Dictionary = load("res://scripts/map_builder.gd").get_script_constant_map()
 	for layer: String in consts:

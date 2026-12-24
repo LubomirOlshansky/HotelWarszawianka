@@ -18,7 +18,7 @@ extends SceneTree
 
 const DIR := "res://shaders/"
 const GPU_QUIRKS := preload("res://scripts/gpu_quirks.gd")
-const OLD_COSTS := {GPU_QUIRKS.OLD_GROUND: 252, GPU_QUIRKS.OLD_BUILDING: 381}
+const OLD_COSTS := {GPU_QUIRKS.OLD_GROUND: 252, GPU_QUIRKS.OLD_BUILDING: 418}
 const LIT_BUDGET := 260
 const UNSHADED_BUDGET := 320
 ## building.gdshader runs as its lite copy on these GPUs (gpu_quirks.gd).
@@ -30,6 +30,8 @@ const BUILDING_SINGLE_CALLS := ["ghost_fade", "glass_wall"]
 ## Shaders for filming from the project, which no exported game carries: each must be in the
 ## exclude_filter of every export preset, and then no phone ever links it.
 const FILM_ONLY := ["film_car.gdshader"]
+## The scripts of the same kind.
+const FILM_SCRIPTS := ["film_car.gd", "film_riders.gd"]
 ## The largest const table either building shader may hold (build 21 shipped 16-row ones). The 64-row
 ## glass tables cost 0.88 ms of GPU on the Galaxy A56 (2026-12-23).
 const TABLE_ROWS := 16
@@ -78,7 +80,7 @@ func _init() -> void:
 			if not source.contains("shader_type spatial"):
 				continue
 			if f in FILM_ONLY:
-				over.append_array(_shipped_in(f))
+				over.append_array(_shipped_in("shaders/" + f))
 				print("%s: videos only, left out of every export" % label)
 				continue
 			var unshaded := RegEx.create_from_string("render_mode[^;]*\\bunshaded\\b").search(source) != null
@@ -89,13 +91,17 @@ func _init() -> void:
 				over.append("%s %d > %d" % [label, cost, budget])
 			if CAPS.has(f) and cost >= int(CAPS[f]):
 				over.append("%s %d, its cap is under %d" % [label, cost, CAPS[f]])
+	for f: String in FILM_SCRIPTS:
+		over.append_array(_shipped_in("scripts/" + f))
 	# The frozen copies old Adrenos draw: neither they nor the includes they share may grow (each links on
 	# the Nothing Phone 1 at exactly this cost).
 	for path: String in OLD_COSTS:
+		over.append_array(_table_problems(path))
 		var old_cost := fragment_cost(preprocess(_strip(_resolve(path, {}))))
 		print("%s: %d of %d (old Adrenos)" % [path.trim_prefix(DIR), old_cost, OLD_COSTS[path]])
 		if old_cost > int(OLD_COSTS[path]):
 			over.append("%s %d > %d" % [path, old_cost, OLD_COSTS[path]])
+	over.append_array(_unknown_ground_ids())
 	if not GPU_QUIRKS.is_old_adreno("Adreno (TM) 642L") or not GPU_QUIRKS.is_old_adreno("adreno (tm) 642l") or GPU_QUIRKS.is_old_adreno("Adreno (TM) 740") \
 			or GPU_QUIRKS.is_old_adreno("Apple A13 GPU") or GPU_QUIRKS.is_old_adreno("Mali-G78"):
 		over.append("gpu_quirks.gd is_old_adreno picks the wrong GPUs")
@@ -107,6 +113,24 @@ func _init() -> void:
 		quit(1)
 
 
+## The ground layers the builder lays (map_builder.gd L_*) that a ground shader never names. The frozen old
+## Adreno copy missed the wheel tracks and gutters (24, 25), which would draw as flat bands there (2026-12-24).
+func _unknown_ground_ids() -> PackedStringArray:
+	var out: PackedStringArray = []
+	var ids := RegEx.create_from_string("(?m)^const (L_[A-Z_]+)\\s*:?=\\s*([0-9]+)\\.0").search_all(
+			FileAccess.get_file_as_string("res://scripts/map_builder.gd"))
+	if ids.is_empty():
+		out.append("no L_* ground layers found in map_builder.gd")
+	for path: String in [GPU_QUIRKS.GROUND, GPU_QUIRKS.OLD_GROUND]:
+		var code := _strip(FileAccess.get_file_as_string(path))
+		for m in ids:
+			# 0 is the bare ground, which the shaders take with the negative ids.
+			var named := "\\bid <= 0\\b" if m.get_string(2) == "0" else "\\bid == %s\\b" % m.get_string(2)
+			if RegEx.create_from_string(named).search(code) == null:
+				out.append("%s does not know %s (%s)" % [path.trim_prefix(DIR), m.get_string(1), m.get_string(2)])
+	return out
+
+
 ## The export presets that would carry a videos-only shader.
 func _shipped_in(f: String) -> PackedStringArray:
 	var out: PackedStringArray = []
@@ -115,7 +139,7 @@ func _shipped_in(f: String) -> PackedStringArray:
 		return PackedStringArray(["export_presets.cfg does not load"])
 	for s in cfg.get_sections():
 		if cfg.has_section_key(s, "exclude_filter") \
-				and not String(cfg.get_value(s, "exclude_filter")).split(",").has("shaders/" + f):
+				and not String(cfg.get_value(s, "exclude_filter")).split(",").has(f):
 			out.append("%s is for videos only, but export \"%s\" carries it" % [f, cfg.get_value(s, "name", s)])
 	return out
 
@@ -200,6 +224,24 @@ func fragment_cost(code: String) -> int:
 	if not bodies.has("fragment"):
 		return 0
 	return _cost("fragment", bodies, {})
+
+
+## The old Adrenos' building copy holds no const table, and gives a uniform to every one building.gdshader
+## has. With const tables indexed per pixel the Nothing Phone 1 links the shader and draws no house, with no
+## error anywhere (2026-12-24), so only this check can tell.
+func _table_problems(path: String) -> PackedStringArray:
+	var out: PackedStringArray = []
+	if path != GPU_QUIRKS.OLD_BUILDING:
+		return out
+	var code := _strip(_resolve(path, {}))
+	for found in RegEx.create_from_string("\\bconst\\s+\\w+\\s+(\\w+)\\s*\\[").search_all(code):
+		out.append("%s indexes a const table, %s: old Adrenos then draw no house; make it a uniform or work it out" % [path, found.get_string(1)])
+	var rows: Dictionary = GPU_QUIRKS.house_rows(FileAccess.get_file_as_string(GPU_QUIRKS.BUILDING))
+	for found in RegEx.create_from_string("uniform vec4 (HOUSE_[A-Z]+)\\[(\\d+)\\]").search_all(code):
+		var table := found.get_string(1)
+		if not rows.has(table) or (rows[table] as PackedVector4Array).size() != int(found.get_string(2)):
+			out.append("%s asks for %s[%s], building.gdshader has no such table" % [path, table, found.get_string(2)])
+	return out
 
 
 func _cost(name: String, bodies: Dictionary, memo: Dictionary) -> int:

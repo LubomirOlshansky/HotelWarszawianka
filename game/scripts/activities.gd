@@ -450,13 +450,28 @@ func close_shot(focus: Vector3) -> Vector4:
 	return Vector4(focus.x, focus.y, focus.z, 1.0)
 
 
+## The follow camera's `yaw` (degrees) with what an activity asks for (activity.gd `turn_view`).
+func turned(yaw: float, from_above := false) -> float:
+	for a in list:
+		yaw = a.turn_view(yaw, from_above)
+	return yaw
+
+
+## What the see-through window opens on: the vehicle at `pos`, or what an activity shows (activity.gd `shows`).
+func shown(pos: Vector3) -> Vector3:
+	for a in list:
+		pos = a.shows(pos)
+	return pos
+
+
 ## The camera's `pitch` (main.gd's sign: minus degrees over the ground) with what a mission asks for (activity.gd
-## `tilt`: a stadium is looked down into): never less steep than it came.
+## `tilt`: a stadium is looked down into, a picture has its own angle).
 func tilted(pitch: float) -> float:
 	for a in list:
 		var down := a.tilt()
 		if down.y > 0.0:
-			return minf(pitch, lerpf(pitch, -down.x, down.y))
+			var to := lerpf(pitch, -down.x, down.y)
+			return to if down.z > 0.0 else minf(pitch, to)
 	return pitch
 
 

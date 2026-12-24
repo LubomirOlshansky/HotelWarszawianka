@@ -8,7 +8,7 @@ Research and measurements: [docs/research/2026-12-22-eventful-drives.md](../rese
 This plan picks and orders work from [chases-and-living-street.md](chases-and-living-street.md)
 (phases 2, 4, 6) and [street-encounters.md](street-encounters.md), and adds the police pursuit, the
 motorcade and the tram trouble. A Codex Sol review checked it against the code on 22 Dec (section 8).
-**Status: F approved pack 1 in this order on 22 Dec. Steps 1 to 4 are built** (measured in section 5). Packs 2 and 3 wait for F.
+**Status: F approved pack 1 in this order on 22 Dec. Steps 1 to 7 are built** (measured in section 5). Packs 2 and 3 wait for F.
 
 ## 1. F's list against the game today
 
@@ -113,6 +113,43 @@ limit, so new kinds replace old ones there, and what a driver gains is variety: 
 of the 12. Hoża and Powiśle never found a light for it, so it belongs to the avenues and the bigger junctions.
 Two things later scenes should copy: something staged and never met holds the beat for up to 20 s, so let it
 go once the player is past; and speech needs 30 s of driving first (a new player hears nobody).
+
+**After step 5** (the police chase somebody else past the player): it shares the ambulance's timer and slot
+(2 runs in 5), so it adds variety on the avenues, not pace. The police car is one of the pool's 8, sent only while 3 stay
+free for the player's own chase. In the cloud the traffic script costs
++0.16 ms while a chase is on (0.97 -> 1.13); the A56 number is owed. How it works: [road-life.md](road-life.md), "Pościg".
+
+**After step 6** (road works beside the road): variety, not pace. In 21 drives before and after it (44 minutes;
+the bot has only a few different drives), the works came up by themselves twice, once on Hoża and once on
+Marszałkowska. Moments a minute: Hoża 1.12 -> 1.08, Powiśle 1.0 -> 1.0, Marszałkowska 1.25 -> 1.0 (8 minutes, two
+moments fewer; step 7 should look at it over more drives). Script: +0.11 ms on the cloud computer while the player
+is next to it, +2 draw calls; the A56 number is owed. The scene is drawn 30 times a second, not 60, which cut a third.
+
+**After step 7** (all of it measured together, then tuned; 30 drives a side on the prebuilt city, 100 minutes: ten
+of four minutes on each avenue, five of two minutes on Hoża and on Powiśle, hours 9 to 22):
+
+| Measure | Steps 1 to 6 | After step 7 | Target |
+| --- | --- | --- | --- |
+| Moments per moving minute, Aleje Jerozolimskie | 1.15 | 1.58 | 1.5 |
+| Marszałkowska | 1.18 | 1.48 | 1.5 |
+| Hoża, Powiśle | 1.00, 1.00 | 1.40, 1.00 | about 1 |
+| Longest quiet stretch of a drive, Aleje and Marszałkowska (middle; worst) | 66 and 83 s; 87 s | 61 and 57 s; 87 s | 60 s |
+| Longest quiet stretch, side streets (worst) | 75 s | 75 s | 90 s |
+| Same kind twice in 5 minutes | never | never | never |
+
+(A rate is good to about 0.1.) The drop on Marszałkowska after step 6 was noise: 1.23 before it and 1.18
+after it over 40 minutes each. What kept the avenues quiet was mostly not the pauses:
+
+- An Elka waiting at a red light held every other small moment for up to 70 s. It holds none now, and asks for room when the light turns.
+- An ambulance or a fire engine often turned off before it reached the player. Its way must now run past the player (`road_life.passes`).
+- Big scenes asked for 81 m of free road and most use 15-20 m (`crash_scenes.SPANS`).
+- A scene placed ahead was cleared whenever the route was measured again. It stays while its place is still on the way or the new way isn't measured yet (`_off_route`).
+
+Then the pauses in `pacing.json` came down by about an eighth for big moments and a quarter for small ones. The
+worst quiet stretch is still over 60 s on some avenue drives: no room 6-12 s ahead, not spacing. Played by hand
+(15 minutes with touches, a delivery and a friend's ride), jobs, reroutes and passing the scenes work, but two
+stretches of about two minutes on the clock had no scene in view: partly slow driving, bumps and
+queues, which the pauses don't count, and one scene lost to a missed turn.
 
 The arithmetic: one moment a minute with a five-minute memory needs at least five kinds a side street can
 host. Pack 1 gives Hoża seven (parcels, scooter stop, clamp, dog, queue, dig, Elka); if a third fail to
