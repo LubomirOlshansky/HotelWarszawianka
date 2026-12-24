@@ -250,7 +250,7 @@ func _model() -> void:
 	var code := FileAccess.get_file_as_string("res://shaders/boar.gdshader")
 	var number := RegEx.create_from_string("-?\\d+\\.\\d+")
 	var told: Array[float] = []
-	for line in ["HIP[2] =", "REACH ="]:
+	for line in ["HIP_GROWN =", "HIP_PIGLET =", "REACH ="]:
 		var from := code.find("const", code.find(" " + line) - 12)
 		for hit in number.search_all(code.substr(code.find("=", from), code.find(";", from) - code.find("=", from))):
 			told.append(float(hit.get_string()))
@@ -258,6 +258,7 @@ func _model() -> void:
 	_expect(told.size() == want.size(), "boar.gdshader keeps %d leg numbers, not %d" % [told.size(), want.size()])
 	for k in mini(told.size(), want.size()):
 		_expect(is_equal_approx(told[k], want[k]), "leg number %d is %f in the shader and %f in boar_models.gd" % [k, told[k], want[k]])
+	_expect(not code.contains("float[]("), "boar.gdshader has a const table, which old Adreno drivers fail on")
 	_expect(code.contains("mix(mix(0.62, 0.46, trot), 0.32, run)"), "the shader's time on the ground is not boar_models.gd stride's")
 	for g: Array in [[1.0, 0.62], [2.0, 0.46], [3.0, 0.32]]:
 		var slide := BoarModels.stride(g[0], 1.5, 0) * float(g[1]) - BoarModels.REACH * float(BoarModels.HIP[0]) * 1.5

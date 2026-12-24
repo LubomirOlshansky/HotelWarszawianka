@@ -137,7 +137,7 @@ const QUALITY := [
 ## two a jet). Missing means High's (DRIFT).
 ## Wild boars (dziki.gd, 2026-12-20): `boars` the most animals in the family out (a sow and her
 ## young; 3 / 4 / 5 / 7 / 7). Missing means High's 5 (dziki.gd BOARS). One MultiMesh draws
-## them (770 triangles each), so the cap is CPU (8 Hz decisions, ~10 us a frame), not draw calls.
+## them (2,280 triangles each), so the cap is CPU (8 Hz decisions, ~10 us a frame), not draw calls.
 const DRIFT := {"drift_smoke": 64, "drift_crowd": 1500, "drift_flames": 16}
 ## The level main.gd applies now (`_set_quality`), for what reads its tier on its own time (the drift
 ## stadium builds on its first visit, long after the level was set).
