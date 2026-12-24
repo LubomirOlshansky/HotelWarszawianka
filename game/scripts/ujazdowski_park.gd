@@ -28,6 +28,24 @@ const CROWN := [33.0, 36.5]
 const SPREAD := 4.2
 const STEPS := 7
 
+## The terrace's four flower beds (3D view): middle x, z; a red star with yellow points and heart.
+const BEDS := [[581.9, 1591.2], [603.2, 1592.1], [580.6, 1622.2], [601.9, 1623.6]]
+const BED_TURN := 2.15
+const BED_HALF := 2.75
+const BED_RED := Color("#a63a34")
+const BED_YELLOW := Color("#e2b93a")
+const BED_PALE := Color("#e9dfc9")
+
+## The terrace's paving (3D view): red and grey slabs strewn over its middle, in the frame of the map's
+## paving (tools/ujazdowski_ground.py): u east, v south, turned 2.15 degrees.
+const TERRACE := Vector2(591.6, 1607.0)
+const SLAB_RED := Color("#a8715f")
+const SLAB_GREY := Color("#aeb0ad")
+const SLAB_UP := 0.12
+## The Agrykola pitch's outline a metre inside the map's (3D view: white lines on green).
+const PITCH := [Vector2(637.4, 1673.4), Vector2(669.4, 1674.1), Vector2(668.3, 1727.2), Vector2(636.4, 1727.2)]
+const LINE_WHITE := Color("#dfe6df")
+
 ## The café's umbrellas by the south-west corner and the visitors: x, z, yaw (degrees), colours.
 const CAFE := [[435.6, 1631.4, 4.0], [439.2, 1631.8, -3.0], [442.8, 1632.2, 6.0]]
 const PEOPLE := [
@@ -46,7 +64,7 @@ func build() -> void:
 	_arch(st, body)
 	var bench := _xf(393.2, 1607.4, 91.5)
 	Props._xbox(st, bench, Vector3(0.0, 0.24, 0.0), Vector3(14.0, 0.48, 0.7), BENCH_WHITE)
-	_solid_box(body, bench * Transform3D(Basis.IDENTITY, Vector3(0.0, 0.24, 0.0)), Vector3(14.0, 0.48, 0.7))
+	_solid_box(body, bench * Transform3D(Basis.IDENTITY, Vector3(0.0, 0.5, 0.0)), Vector3(14.0, 1.0, 0.7))
 	for k in 7:
 		_bike_rack(st, _xf(429.6, 1613.0 + k * 1.5, 62.0))
 	for k in 8:
@@ -56,10 +74,17 @@ func build() -> void:
 	for p: Array in PEOPLE:
 		Props.add_person(st, _xf(p[0], p[1], p[2]), Color(p[3]), Color(p[4]))
 	pour(st, true, "UjazdowskiPark")
+	var flat := SurfaceTool.new()
+	flat.begin(Mesh.PRIMITIVE_TRIANGLES)
+	_slabs(flat)
+	_pitch_lines(flat)
+	pour_summer(flat, false, "UjazdowskiParkFlat")
 	var summer := SurfaceTool.new()
 	summer.begin(Mesh.PRIMITIVE_TRIANGLES)
 	for c: Array in CAFE:
 		Props.add_cafe_set(summer, _xf(c[0], c[1], c[2]), UMBRELLA)
+	for at: Array in BEDS:
+		_bed(summer, _xf(at[0], at[1], -BED_TURN))
 	pour_summer(summer, true, "UjazdowskiParkLato")
 	part(body)
 
@@ -76,6 +101,63 @@ func _bike_rack(st: SurfaceTool, xf: Transform3D) -> void:
 	Props._xbox(st, xf, Vector3(0.0, 0.8, 0.0), Vector3(0.87, 0.07, 0.07), CONCRETE_SHADE)
 
 
+## The strewn slabs: a loose grid, each one moved a little, none on a flower bed's lawn.
+func _slabs(st: SurfaceTool) -> void:
+	var rng := RandomNumberGenerator.new()
+	rng.seed = 9807
+	var along := Vector2.RIGHT.rotated(deg_to_rad(BED_TURN))
+	var down := along.orthogonal() * -1.0
+	for i in 9:
+		for j in 13:
+			var u := -17.5 + i * 4.7 + rng.randf_range(-1.1, 1.1)
+			var v := -22.0 + j * 3.7 + rng.randf_range(-0.8, 0.8)
+			var red := rng.randf() < 0.55
+			var half := Vector2(0.5, 0.5) if red else Vector2(1.0, 0.6)
+			if absf(u) > 4.6 and absf(u) < 16.8 and (v < -9.5 or v > 10.0):
+				continue
+			_flat_quad(st, TERRACE + along * u + down * v, along * half.x, down * half.y, SLAB_RED if red else SLAB_GREY)
+
+
+## The pitch: its outline, the halfway line and the centre circle.
+func _pitch_lines(st: SurfaceTool) -> void:
+	for k in 4:
+		_line(st, PITCH[k], PITCH[(k + 1) % 4])
+	_line(st, (PITCH[0] + PITCH[3]) * 0.5, (PITCH[1] + PITCH[2]) * 0.5)
+	var centre: Vector2 = (PITCH[0] + PITCH[1] + PITCH[2] + PITCH[3]) * 0.25
+	for k in 16:
+		_line(st, centre + Vector2.from_angle(k * TAU / 16.0) * 6.0, centre + Vector2.from_angle((k + 1) * TAU / 16.0) * 6.0)
+
+
+func _line(st: SurfaceTool, a: Vector2, b: Vector2) -> void:
+	var dir := (b - a).normalized()
+	_flat_quad(st, (a + b) * 0.5, (b - a) * 0.5 + dir * 0.1, dir.orthogonal() * 0.13, LINE_WHITE)
+
+
+## A flat rectangle just over the ground: its middle and its two half sides.
+func _flat_quad(st: SurfaceTool, at: Vector2, a: Vector2, b: Vector2, colour: Color) -> void:
+	var c: Array[Vector3] = []
+	for q: Vector2 in [at - a - b, at + a - b, at + a + b, at - a + b]:
+		c.append(Vector3(q.x, map.ground_height(q.x, q.y) + SLAB_UP, q.y))
+	Props.tri(st, c[0], c[1], c[2], Vector3.UP, colour)
+	Props.tri(st, c[0], c[2], c[3], Vector3.UP, colour)
+
+
+## One bed's summer planting, low blocks of one colour each: four red arms to the corners, the pale
+## ring between them and the yellow heart.
+func _bed(st: SurfaceTool, xf: Transform3D) -> void:
+	for k in 4:
+		var turn := Basis(Vector3.UP, k * PI / 2.0)
+		var arm := Transform3D(xf.basis * turn * Basis(Vector3.UP, PI / 4.0), xf.origin)
+		Props._xbox(st, arm, Vector3(0.0, 0.1, -2.35), Vector3(1.4, 0.36, 1.9), BED_RED)
+		Props._xbox(st, arm, Vector3(0.0, 0.1, -3.0), Vector3(0.7, 0.46, 0.7), BED_YELLOW)
+		var side := Transform3D(xf.basis * turn, xf.origin)
+		Props._xbox(st, side, Vector3(0.0, 0.1, -BED_HALF + 0.35), Vector3(2.6, 0.24, 0.5), BED_RED.lightened(0.12))
+		Props._xbox(st, side, Vector3(0.0, 0.1, -1.6), Vector3(1.7, 0.3, 0.4), BED_PALE)
+	Props._xbox(st, xf, Vector3(0.0, 0.1, 0.0), Vector3(1.9, 0.44, 1.9), BED_YELLOW)
+	Props._xbox(st, Transform3D(xf.basis * Basis(Vector3.UP, PI / 4.0), xf.origin), Vector3(0.0, 0.1, 0.0),
+			Vector3(1.9, 0.52, 1.9), BED_YELLOW.darkened(0.06))
+
+
 ## The arch: four legs, two at each bank, that lean in and meet under the middle of the deck, and the
 ## struts from the legs' shoulders to the deck.
 func _arch(st: SurfaceTool, body: StaticBody3D) -> void:
@@ -90,7 +172,8 @@ func _arch(st: SurfaceTool, body: StaticBody3D) -> void:
 				# wide apart at the foot, together under the deck from half way on
 				var off := side * lerpf(0.55, SPREAD, pow(1.0 - f, 1.7))
 				var p := DECK_A + dir * along + right * off
-				var top := _soffit(along) - 0.18
+				# the pair meets under the deck: one leg lies a hand lower, so no two faces share a plane
+				var top := _soffit(along) - 0.18 - (0.07 if side > 0.0 else 0.0) - 0.04 * bank
 				var y := top
 				if k < STEPS:
 					var foot := DECK_A + dir * float(FEET[bank]) + right * side * SPREAD
@@ -100,7 +183,7 @@ func _arch(st: SurfaceTool, body: StaticBody3D) -> void:
 					var thick := lerpf(0.85, 0.5, f)
 					# each piece runs a hand past the last one, so that the outside of the bend stays closed
 					var reach := (at - was).normalized() * 0.12
-					Props.beam(st, was - reach, at + reach, lerpf(1.0, 1.25, f), thick, CONCRETE if k % 2 else CONCRETE.darkened(0.02))
+					Props.beam(st, was - reach, at + reach, lerpf(1.0, 1.25, f) + 0.03 * (k % 2), thick + 0.03 * (k % 2), CONCRETE if k % 2 else CONCRETE.darkened(0.02))
 					if k <= 3:
 						_solid_beam(body, was, at, 1.0, thick)
 				was = at

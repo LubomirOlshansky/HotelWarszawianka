@@ -25,9 +25,9 @@ const UJ_COPPER_SHADE := Color("#679583")
 const UJ_BELL := Color("#5f9482")
 const UJ_GLASS := Color("#3a4148")
 const UJ_SASH := Color("#e6e2d8")
-const UJ_TENT := Color("#f5f4ef")
+const UJ_TENT := Color("#fcfcfa")
 const UJ_GATE := Color("#4b3b2e")
-const UJ_FLUE := Color("#6d665c")
+const UJ_FLUE := Color("#b3aea2")
 ## The walls [u0, v0, u1, v1], the courtyard's and the ridge's rectangles.
 const UJ_BOX := [-27.4, -25.5, 23.4, 26.0]
 const UJ_COURT := [-11.0, -8.3, 12.2, 9.2]
@@ -110,8 +110,8 @@ func _uj_walls() -> void:
 		var b := court[(i + 1) % 4]
 		_wall(a, b, _g - 0.2, _g + UJ_EAVE, (mid - (a + b) * 0.5).normalized(), UJ_WALL)
 	# the white tent over the whole court: two shallow slopes, the ridge along u
-	var y0 := _g + 11.9
-	var y1 := _g + 13.3
+	var y0 := _g + 12.5
+	var y1 := _g + 13.9
 	var vm: float = (c[1] + c[3]) * 0.5
 	var u0: float = c[0] + 0.35
 	var u1: float = c[2] - 0.35
@@ -139,9 +139,9 @@ func _uj_roof() -> void:
 		kit_seamed_pitch(_uj_at(eave[i], UJ_EAVE - 0.05), _uj_at(eave[j], UJ_EAVE - 0.05), _uj_at(kick[i], UJ_KICK),
 				_uj_at(kick[j], UJ_KICK), tone.darkened(0.05), 60.0)
 		kit_seamed_pitch(_uj_at(kick[i], UJ_KICK), _uj_at(kick[j], UJ_KICK), _uj_at(ridge[i], UJ_TOP),
-				_uj_at(ridge[j], UJ_TOP), tone, 1.6)
+				_uj_at(ridge[j], UJ_TOP), tone, 60.0)  # plain: from above the old sheets read as one
 		kit_seamed_pitch(_uj_at(court[i], UJ_EAVE - 0.1), _uj_at(court[j], UJ_EAVE - 0.1), _uj_at(ridge[i], UJ_TOP),
-				_uj_at(ridge[j], UJ_TOP), tone, 1.6)
+				_uj_at(ridge[j], UJ_TOP), tone, 3.4)
 		var lift := 0.06 * (i % 2)  # the caps cross at the corners: never on one level
 		_beam(_uj_world(ridge[i], UJ_TOP + lift), _uj_world(ridge[j], UJ_TOP + lift), 0.3 + lift, UJ_BELL)
 	for u: float in [-16.9, -3.8, 4.4, 14.5]:
@@ -185,7 +185,7 @@ func _uj_world(p: Vector2, h: float) -> Vector3:
 func _uj_chimney(u: float, v: float, hu: float, hv: float) -> void:
 	_lbox(u, v, hu, hv, _g + UJ_TOP - 2.6, _g + UJ_TOP + 1.7, UJ_WALL)
 	_lbox(u, v, hu + 0.12, hv + 0.12, _g + UJ_TOP + 1.7, _g + UJ_TOP + 1.95, UJ_TRIM, M_STONE, UJ_TRIM)
-	_lbox(u, v, hu - 0.14, hv - 0.14, _g + UJ_TOP + 1.95, _g + UJ_TOP + 2.35, UJ_FLUE, M_STONE, UJ_FLUE.darkened(0.45))
+	_lbox(u, v, hu - 0.14, hv - 0.14, _g + UJ_TOP + 1.95, _g + UJ_TOP + 2.35, UJ_FLUE, M_STONE, UJ_FLUE.darkened(0.3))
 
 
 ## One of the court's barrel dormers: its window at `at` (castle plan), facing `out` (castle plan).
@@ -228,11 +228,11 @@ func _uj_bay() -> void:
 	for u: float in [8.2, 11.8, 15.4]:
 		_arch_panel(_w(u, 0.0), _a, _b, 1.45, _g + 0.8, _g + 2.9, UJ_TRIM, 0.03, M_STONE)
 		_arch_panel(_w(u, 0.0), _a, _b, 1.15, _g + 0.8, _g + 2.9, UJ_GLASS, 0.07, _lit(u, _g + 1.0))
-		_uj_window(u, UJ_SILL_UP - 0.5, 2.8, true)
-	_uj_window(21.1, UJ_SILL_UP - 0.5, 2.8, true)
-	_uj_window(21.1, UJ_SILL_LOW, 1.9, false)
-	_uj_window(1.9, UJ_SILL_UP + 1.1, 1.2, false, 0.5)
-	_uj_window(4.2, UJ_SILL_UP + 0.4, 1.2, false, 0.5)
+		_uj_opening(u, UJ_SILL_UP - 0.5, 2.8, true)
+	_uj_opening(21.1, UJ_SILL_UP - 0.5, 2.8, true)
+	_uj_opening(21.1, UJ_SILL_LOW, 1.9, false)
+	_uj_opening(1.9, UJ_SILL_UP + 1.1, 1.2, false, 0.5)
+	_uj_opening(4.2, UJ_SILL_UP + 0.4, 1.2, false, 0.5)
 	kit_ledge(0.0, _front_w, _g + UJ_STRING, 0.2, UJ_HOOD, 0.16)
 
 
@@ -244,9 +244,9 @@ func _uj_front(side: int) -> void:
 		0:
 			_uj_frame_side(c[0], c[3], -_a, 2.3)
 			for u: float in UJ_WEST_UP:
-				_uj_window(u, UJ_SILL_UP, 2.6, true)
+				_uj_opening(u, UJ_SILL_UP, 2.6, true)
 			for u: float in UJ_WEST_LOW:
-				_uj_window(u, UJ_SILL_LOW, 2.0, false)
+				_uj_opening(u, UJ_SILL_LOW, 2.0, false)
 			_arch_panel(_w(22.6, 0.0), _a, _b, 2.0, _g, _g + 2.9, UJ_TRIM.darkened(0.08), 0.06, M_STONE)
 			_arch_panel(_w(22.6, 0.0), _a, _b, 1.45, _g, _g + 2.9, UJ_GATE, 0.1, M_STONE)
 			_kbox(22.3, 22.9, -0.02, 0.24, _g + 4.3, _g + 5.0, UJ_TRIM)
@@ -259,29 +259,29 @@ func _uj_front(side: int) -> void:
 		1:
 			_uj_frame_side(c[1], c[0], -_b, 2.6)
 			for u: float in UJ_NORTH_UP:
-				_uj_window(u, UJ_SILL_UP, 2.6, true)
+				_uj_opening(u, UJ_SILL_UP, 2.6, true)
 			for u: float in UJ_NORTH_LOW:
-				_uj_window(u, UJ_SILL_LOW, 2.0, false)
-			_uj_window(32.7, UJ_SILL_UP + 1.6, 1.0, false, 0.5)
+				_uj_opening(u, UJ_SILL_LOW, 2.0, false)
+			_uj_opening(32.7, UJ_SILL_UP + 1.6, 1.0, false, 0.5)
 			kit_door(14.8, _g, 2.9, 0.9, UJ_TRIM, UJ_GATE)
 			kit_door(27.3, _g, 2.9, 0.9, UJ_TRIM, UJ_GATE)
 			kit_ledge(0.0, _front_w, _g + UJ_STRING, 0.2, UJ_HOOD, 0.16)
 		2:
 			_uj_frame_side(c[2], c[1], _a, 2.7)
 			for u: float in [2.8, 6.8, 36.3, 40.2]:
-				_uj_window(u, UJ_SILL_UP, 2.6, true)
-				_uj_window(u, UJ_SILL_LOW, 2.0, false)
+				_uj_opening(u, UJ_SILL_UP, 2.6, true)
+				_uj_opening(u, UJ_SILL_LOW, 2.0, false)
 			for r: Array in [[0.0, 10.8], [35.5, _front_w]]:
 				kit_ledge(r[0], r[1], _g + UJ_STRING, 0.2, UJ_HOOD, 0.16)
 		3:
 			_uj_frame_side(c[3], c[2], _b, 3.0)
 			for u: float in UJ_SOUTH_UP:
-				_uj_window(u, UJ_SILL_UP, 2.6, true)
+				_uj_opening(u, UJ_SILL_UP, 2.6, true)
 			for u: float in UJ_SOUTH_LOW:
-				_uj_window(u, UJ_SILL_LOW, 2.0, false)
-			_uj_window(12.9, UJ_SILL_UP + 1.6, 1.0, false, 0.5)
-			_uj_window(10.0, UJ_SILL_UP - 0.4, 0.8, false, 0.5)
-			_uj_window(13.2, UJ_SILL_LOW + 0.3, 1.0, false, 0.5)
+				_uj_opening(u, UJ_SILL_LOW, 2.0, false)
+			_uj_opening(12.9, UJ_SILL_UP + 1.6, 1.0, false, 0.5)
+			_uj_opening(10.0, UJ_SILL_UP - 0.4, 0.8, false, 0.5)
+			_uj_opening(13.2, UJ_SILL_LOW + 0.3, 1.0, false, 0.5)
 			kit_door(3.4, _g, 2.9, 0.9, UJ_TRIM, UJ_GATE)
 			kit_door(41.7, _g, 2.9, 0.9, UJ_TRIM, Color("#7d3a34"))
 			kit_ledge(0.0, _front_w, _g + UJ_STRING, 0.2, UJ_HOOD, 0.16)
@@ -305,12 +305,11 @@ func _uj_frame_side(left: Vector2, right: Vector2, out: Vector2, skip: float) ->
 
 
 ## A window in its stone surround under a metal-topped hood; `apron` puts the pale panel under it.
-func _uj_window(u: float, sill: float, h: float, apron: bool, hw := 0.72) -> void:
+func _uj_opening(u: float, sill: float, h: float, apron: bool, hw := 0.72) -> void:
 	var y := _g + sill
 	if apron:
 		_kquad(u - hw - 0.2, u + hw + 0.2, y - 1.05, y - 0.26, _face + 0.04, UJ_TRIM)
-	kit_casement(u, y, h, hw, UJ_SASH, UJ_GLASS, Bars.CROSS, true, UJ_TRIM)
-	_kbox(u - hw - 0.42, u + hw + 0.42, _face - 0.02, _face + 0.3, y + h + 0.3, y + h + 0.46, UJ_HOOD)
+	kit_tenement_window(u, y, h, hw, UJ_SASH, UJ_TRIM, Head.METAL_HOOD, UJ_GLASS, Bars.CROSS, UJ_HOOD)
 
 
 ## A six-sided corner tower: three storeys, metal-topped courses, a copper bell and its onion.
@@ -340,12 +339,12 @@ func _uj_tower(u: float, v: float, first: float) -> void:
 		if Geometry2D.is_point_in_polygon(mid + out * 0.3, box):
 			# a face over the roof: only its top storey shows
 			kit_front_out(a, b, out)
-			_uj_window(_front_w * 0.5, 14.9, 2.1, false, 0.6)
+			_uj_opening(_front_w * 0.5, 14.9, 2.1, false, 0.6)
 			continue
 		kit_front_out(a, b, out)
-		_uj_window(_front_w * 0.5, UJ_SILL_LOW, 2.0, false, 0.62)
-		_uj_window(_front_w * 0.5, UJ_SILL_UP, 2.5, false, 0.62)
-		_uj_window(_front_w * 0.5, 14.9, 2.1, false, 0.6)
+		_uj_opening(_front_w * 0.5, UJ_SILL_LOW, 2.0, false, 0.62)
+		_uj_opening(_front_w * 0.5, UJ_SILL_UP, 2.5, false, 0.62)
+		_uj_opening(_front_w * 0.5, 14.9, 2.1, false, 0.6)
 
 
 func _uj_hex(u: float, v: float, r: float, first: float) -> PackedVector2Array:
