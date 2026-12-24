@@ -27,6 +27,7 @@ const LaneGraph := preload("res://scripts/lane_graph.gd")
 const Models := preload("res://scripts/models.gd")
 const BikeRiders := preload("res://scripts/bike_riders.gd")
 const CollideRules := preload("res://scripts/collide_rules.gd")
+const MotoModels := preload("res://scripts/moto_models.gd")
 const Fakes := preload("res://tools/fakes.gd")
 
 ## Książęca at Kruczkowskiego (check_traffic_bodies' busy stand).
@@ -247,7 +248,13 @@ func _check_hit(traffic: Traffic) -> void:
 	d.clip = 1.0
 	# The car from behind at 12 m/s more: thrown, once.
 	var before := traffic.bikes.thrown
+	# Dressed on purpose, so an all-zero look can't pass: the man in the air is the man who rode.
+	var dressed := MotoModels.COAT_BIT | 1024
+	d.rider_bits = dressed
+	var jacket := d.paint
 	_hit_case(traffic, d, d.pos - bf * 3.6, d.pos - bf * 2.9, d.yaw, bf * (d.v + 12.0))
+	_expect(traffic.bikes.crashes.any(func(k: BikeRiders.Crash) -> bool: return k.looks == dressed and k.paint == jacket),
+			"4: the thrown rider lost his helmet, jacket or bike colour")
 	_expect(traffic.bikes.thrown == before + 1, "4: the car's box on a bike at 12 m/s more threw nobody")
 	_expect(not d.active, "4: the hit bike stayed in the lanes")
 	_expect(_hits.size() == 1, "4: %d bike_hit signals for one hit" % _hits.size())
