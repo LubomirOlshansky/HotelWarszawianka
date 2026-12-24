@@ -23,9 +23,20 @@ const OLD_GROUND := "res://shaders/old_adreno/ground.gdshader"
 const OLD_BUILDING := "res://shaders/old_adreno/building.gdshader"
 const GROUND := "res://shaders/ground.gdshader"
 const BUILDING_LITE_MODE := "render_mode cull_disabled, specular_disabled;"
+## The copies for levels that don't use a switch (A56 at Low, 2026-12-23: the rooms' code cost about
+## 0.7 ms of GPU with the rooms switched off): the switch becomes the constant it would have been set
+## to, so the driver drops the code behind it. Same picture. tiers.gd `walls` picks one by level.
+enum Walls { FULL, NO_ROOMS, PLAIN }
+const BUILDING_NO_ROOMS := {"uniform float lived_in = 0.0;": "const float lived_in = 0.0;"}
+const BUILDING_PLAIN := {
+	"uniform float lived_in = 0.0;": "const float lived_in = 0.0;",
+	"global uniform int glass_mode;": "const int glass_mode = 0;",
+	"uniform float clutter = 1.0;": "const float clutter = 0.0;",
+}
 
 static var forced := false   ## --lite-shaders: the lite copies on any GPU (Mac shots of the look)
 static var _lite := -1
+static var _buildings := {}   ## the made copies: Walls -> Shader
 
 
 ## Whether this GPU needs the lite shaders: an Adreno numbered below 700 (5xx and 6xx share the
@@ -69,15 +80,44 @@ static func ground_shader() -> Shader:
 	return load(OLD_GROUND if lite() else GROUND) as Shader
 
 
-## The buildings' shader for this GPU.
-static func building_shader() -> Shader:
-	return load(OLD_BUILDING if lite() else BUILDING) as Shader
+## The buildings' shader for this GPU and level: the frozen copy on an old Adreno, whatever the level, and
+## elsewhere building.gdshader or a copy made once from the same code without a level's unused switches.
+static func building_shader(walls := Walls.FULL) -> Shader:
+	if lite():
+		return load(OLD_BUILDING) as Shader
+	var full := load(BUILDING) as Shader
+	if walls == Walls.FULL:
+		return full
+	if not _buildings.has(walls):
+		var made := Shader.new()
+		made.code = walls_code(full.code, walls)
+		_buildings[walls] = made
+	return _buildings[walls]
+
+
+## Give the city's walls their shader for the level, on the prebuilt city's baked material and when the
+## level changes (tiers.gd apply_walls). A material with another shader (the solo looks) is left alone.
+static func apply_building_shader(material: ShaderMaterial, walls := Walls.FULL) -> void:
+	if material == null or material.shader == null:
+		return
+	if material.shader.resource_path not in [BUILDING, OLD_BUILDING] and not _buildings.values().has(material.shader):
+		return
+	if material.shader != building_shader(walls):
+		give_building(material, walls)
+
+
+## The unused switches as constants.
+static func walls_code(code: String, walls: Walls) -> String:
+	var lines: Dictionary = {} if walls == Walls.FULL else BUILDING_NO_ROOMS if walls == Walls.NO_ROOMS else BUILDING_PLAIN
+	for line: String in lines:
+		code = code.replace(line, lines[line])
+	return code
 
 
 ## Gives `material` the buildings' shader for this GPU, and the old copy its house rows: that one takes
 ## them as uniforms, because the driver draws nothing when a pixel indexes a const table (2026-12-24).
-static func give_building(material: ShaderMaterial) -> void:
-	material.shader = building_shader()
+static func give_building(material: ShaderMaterial, walls := Walls.FULL) -> void:
+	material.shader = building_shader(walls)
 	if lite():
 		var rows := house_rows((load(BUILDING) as Shader).code)
 		for table: String in rows:

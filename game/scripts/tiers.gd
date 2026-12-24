@@ -78,10 +78,10 @@ const QUALITY := [
 		"simple_snow": true, "drift_smoke": 40, "drift_crowd": 900, "drift_flames": 8, "boars": 4},
 	{"name": "High", "glass_mode": 2, "step": 0, "budget": 0.96, "shadows": true, "shadow_size": 2048, "glow": true, "rain": 1.0,
 		"reflect": 10, "reflect_refine": 3, "traffic": 1.0, "people": 60, "small_shadows": true},
-	{"name": "Ultra", "glass_mode": 2, "step": 0, "budget": 0.96, "shadows": true, "shadow_size": 4096, "glow": true, "rain": 1.0, "fine_people": true,
+	{"name": "Ultra", "glass_mode": 2, "lived_in": true, "step": 0, "budget": 0.96, "shadows": true, "shadow_size": 4096, "glow": true, "rain": 1.0, "fine_people": true,
 		"reflect": 16, "reflect_refine": 3, "traffic": 1.0, "people": 60, "small_shadows": true,
 		"msaa": Viewport.MSAA_4X, "soft": RenderingServer.SHADOW_QUALITY_SOFT_LOW, "boars": 7},
-	{"name": "Max", "glass_mode": 2, "step": 0, "budget": 0.96, "shadows": true, "shadow_size": 8192, "glow": true, "rain": 1.0, "fine_people": true,
+	{"name": "Max", "glass_mode": 2, "lived_in": true, "step": 0, "budget": 0.96, "shadows": true, "shadow_size": 8192, "glow": true, "rain": 1.0, "fine_people": true,
 		"reflect": 16, "reflect_refine": 3, "streaks": 512, "traffic": 1.0, "people": 60, "small_shadows": true,
 		"fine_trees": true, "msaa": Viewport.MSAA_4X, "aniso": Viewport.ANISOTROPY_16X, "lod": 0.0,
 		"soft": RenderingServer.SHADOW_QUALITY_SOFT_HIGH, "boars": 7},
@@ -217,6 +217,27 @@ static func glass_mode(quality: int) -> int:
 	if quality <= LOW or GpuQuirks.lite():
 		return 0
 	return clampi(int(value(quality, "glass_mode")), 0, 2)
+
+
+## Which copy of the buildings' shader a level takes (gpu_quirks.gd Walls): full with the rooms
+## (Ultra, Max), without their code (Medium, High: on the A56 it costs 0.7 to 2 ms at High even where no
+## room is drawn), or plain, with no profile glass, rooms or clutter (Low).
+static func walls(quality: int) -> GpuQuirks.Walls:
+	if value(quality, "lived_in", false):
+		return GpuQuirks.Walls.FULL
+	if glass_mode(quality) == 0 and not value(quality, "house_clutter", true):
+		return GpuQuirks.Walls.PLAIN
+	return GpuQuirks.Walls.NO_ROOMS
+
+
+## The buildings' material on a level: its shader copy and its switches (main.gd, at launch on the
+## prebuilt city's material and on every level change).
+static func apply_walls(material: ShaderMaterial, quality: int) -> void:
+	if material == null:
+		return
+	GpuQuirks.apply_building_shader(material, walls(quality))
+	material.set_shader_parameter("clutter", 1.0 if value(quality, "house_clutter", true) else 0.0)
+	material.set_shader_parameter("lived_in", 1.0 if value(quality, "lived_in", false) else 0.0)
 
 
 ## The --gfx= flag's text, "key=value,key=value", as overrides: true/false/on/off as bools,

@@ -54,6 +54,10 @@ uniform int ghost_debug = 0;
 // hands' angles in radians, clockwise from twelve, for the time in Warsaw.
 uniform vec2 clock_hands = vec2(5.32, 1.05);
 uniform float windows = 1.0;
+// Lived-in windows (F, 2026-12-22: "stop looking default, look like a real city"): 1 draws the room
+// behind every window of the ordinary houses, offices and towers (lived_in_room, office_room), 0 the flat lit pane
+// (tiers.gd `lived_in`). It changes no window's state, only what is painted in it.
+uniform float lived_in = 0.0;
 // House types 2b: balcony and window clutter on the ordinary houses (tiers.gd house_clutter; Low 0).
 uniform float clutter = 1.0;
 // Night build plan B3 / C3: a faint lift of the night sky on walls above the street lamps' wash, so
@@ -169,8 +173,38 @@ vec3 home_room(float pick, vec2 cell) {
 	return pick < 0.86 ? tone : TV * flick;
 }
 
+// `behind` travels from a wall's path to the end of fragment() in two registers, not four: on the
+// A56 at High that alone halved the rooms' cost (+1.98 to +0.95 ms, 2026-12-23). An office's x keeps
+// eight panes, a home's code moves up by 99, so that half floats hold them.
+#define PACK_BEHIND(b) uvec2(packHalf2x16(vec2(mod((b).x, 8.0), (b).y)), packHalf2x16(vec2((b).z + 99.0 * step((b).z, -50.0), (b).w)))
+// The city's own rooms go away with the switch, by a whole-number product, which a compiler drops for
+// sure where `lived_in` is the constant 0 (gpu_quirks.gd). The modelled homes' (M_PANE, Smolna 10) stay on
+// every level.
+#define CITY_BEHIND(b) (PACK_BEHIND(b) * uint(lived_in))
+// A home's flat pane is as bright as its room's average, so the light does not jump where the room
+// fades out with distance.
+#define HOME_FLAT mix(1.0, 0.6, lived_in)
+// A window's code for lived_in_room(): about a third open, then side curtains, drawn ones and a
+// blind, from the hash `life`; a flat whose light is a cool lamp (its colour roll `pick` over `cool`)
+// or a television (over `tv`) keeps it. A macro: every call counts against the Adreno budget.
+#define HOME_CODE(life, pick, cool, tv) (-100.0 - (mix(mix(dot(step(vec3(0.34, 0.64, 0.82), vec3(life)), vec3(1.0)), 5.0, step(cool, pick)), 4.0, step(tv, pick)) + mix(0.02, 0.98, fract((life) * 57.3))))
+
+// The office behind a lit pane, painted over its light `glow` and averaging to it: ceiling tubes,
+// the ceiling brighter than the floor, desks and screens dark along the bottom, a blind pulled part
+// way in some panes. `x` counts panes along the wall, so nothing crosses a mullion; `y` is the height
+// in the pane (0..1), `id` the office's own seed. Masks only, one return (the Adreno budget).
+vec3 office_room(vec3 glow, float x, float y, float id, float pixels) {
+	vec3 r = fract(id * vec3(7.13, 29.37, 53.93));
+	float tubes = step(0.8, y) * step(y, 0.92) * step(0.2, fract(x)) * step(fract(x), 0.8);
+	float item = floor(x * 3.0);
+	float desk = 0.14 + 0.24 * fract(item * 0.618 + r.z) * step(0.45, fract(item * 0.377 + r.x));
+	float room = (mix(0.7, 1.2, smoothstep(0.1, 1.0, y)) + 0.8 * tubes) * mix(0.5, 1.0, step(desk, y));
+	float drop = step(0.6, fract(floor(x) * 0.618 + r.y)) * mix(0.25, 0.75, fract(floor(x) * 0.271 + r.z));
+	return glow * mix(1.0, mix(room, 0.85, step(1.0 - drop, y)), smoothstep(4.0, 8.0, pixels));
+}
+
 // The wall colour and night glow at u along the face and h above its datum.
-vec3 facade(vec3 col, float u, float h, float tagged_seed, float top, bool glass, float sf, out vec3 glow) {
+vec3 facade(vec3 col, float u, float h, float tagged_seed, float top, bool glass, float sf, inout uvec2 behind, out vec3 glow) {
 	// Negative seed bands carry office, flat, hotel or service. The fractional
 	// seed is the same one used for reflections, pane ranks and shade.
 	float tag = floor(abs(tagged_seed)) * float(tagged_seed < 0.0);
@@ -199,6 +233,8 @@ vec3 facade(vec3 col, float u, float h, float tagged_seed, float top, bool glass
 			glow = mix(TOWER_DARK_GLOW * lights_on, occupied_colour(room.y, room.z, fract(grid.y), office, hotel), room.x)
 					* (glass_mask + spill);
 			col *= mix(1.0, 0.45, room.x * glass_mask);
+			vec4 room_behind = vec4(grid.x, clamp((fract(grid.y) - 0.07) / 0.93, 0.0, 1.0), room.z + 0.01, 1.6) * (room.x * glass_mask * office);
+			behind = CITY_BEHIND(room_behind);
 		}
 		return col;
 	}
@@ -239,20 +275,25 @@ vec3 facade(vec3 col, float u, float h, float tagged_seed, float top, bool glass
 		vec2 cell = vec2(floor(u / sp), floor(h / fh));
 		float pane = hash12(cell + seed * 31.0);
 		vec3 glass_col = mix(srgb_to_linear(vec3(0.24, 0.29, 0.36)), srgb_to_linear(vec3(0.56, 0.67, 0.78)), pane * pane);
+		bool office = any(bvec2(tagged_seed < 0.0, top > 35.0));
+		float pick = hash12(cell + seed * 13.0);
+		// What stands behind this pane (lived_in): the home's room, or the office's.
+		vec2 q = vec2((fx - 0.5) / ww + 0.5, (fy - 0.55) / wh + 0.5);
+		vec4 room_behind = mix(vec4(q, HOME_CODE(fract(pane * 57.3), pick, 0.76, 0.86), sp * ww), vec4(cell.x + q.x, q.y, pane + 0.01, sp * ww), float(office));
+		behind = CITY_BEHIND(room_behind);
 		if (night) {
-			bool office = any(bvec2(tagged_seed < 0.0, top > 35.0));
+			float on;
 			if (office) {
 				vec3 occupied = occupied_room(vec2(u / sp, h / fh), seed, night_share.y * lights_on, 1.0, 0.0);
-				if (occupied.x > 0.0) {
-					glow = occupied_colour(occupied.y, occupied.z, fy, 1.0, 0.0);
-					return mix(col * 0.5, glass_col, 0.66) * 0.35;
-				}
-			} else if (hash12(cell * 1.37 + seed * 59.0 + 7.7) < 0.34 * HOUR_SHARE.x * busy * lights_on) {
-				glow = home_room(hash12(cell + seed * 13.0), cell) * (1.05 + 0.5 * hash12(cell + 2.2));
-				return mix(col * 0.5, glass_col, 0.66) * 0.35;
+				on = occupied.x;
+				glow = occupied_colour(occupied.y, occupied.z, fy, 1.0, 0.0) * on;
+			} else {
+				on = float(hash12(cell * 1.37 + seed * 59.0 + 7.7) < 0.34 * HOUR_SHARE.x * busy * lights_on);
+				glow = home_room(pick, cell) * (1.05 + 0.5 * hash12(cell + 2.2)) * on * HOME_FLAT;
 			}
 			// Dark panes at night reflect a little less sky.
-			glass_col *= mix(0.45, 1.0, daylight);
+			glass_col *= mix(mix(0.45, 1.0, daylight), 0.35, on);
+			col *= mix(1.0, 0.35, on);
 		}
 		return mix(col * 0.5, glass_col, 0.66);
 	}
@@ -303,7 +344,8 @@ vec3 typed_pane(vec3 col, float p, float room_y, out vec3 glow) {
 	home = mix(home, TV * (0.65 + 0.35 * value_noise(vec2(TIME * 3.1 + cell.x * 7.0, cell.y * 3.0))), step(0.86, pick));
 	vec3 room_col = mix(home, mix(COOL, WARM_PALE, step(0.7, pick)), work);
 	vec3 refined = occupied_colour(pick, hash12(cell + 2.2), room_y, work, float(subcode == 0.25));
-	glow = mix(room_col * (1.05 + 0.5 * hash12(cell + 2.2)), refined,
+	// Offices of the old palette come down to the level of the lived-in ones beside them.
+	glow = mix(room_col * (1.05 + 0.5 * hash12(cell + 2.2)) * mix(1.0, 0.62, work * lived_in), refined,
 			max(office_run, float(subcode == 0.25))) * on;
 	glass_col *= mix(1.0, mix(0.45, 1.0, daylight), step(0.001, lights_on));
 	return mix(mix(col * 0.45, glass_col, 0.7), mix(col * 0.5, glass_col, 0.66) * 0.35, on);
@@ -348,7 +390,7 @@ vec3 lived_in_room(vec3 pane, vec2 q, float code, float pixels, inout vec3 glow)
 
 // The Old Town and New Town (map_builder.gd _tenement_facades; the seed's upper half marks a
 // front on the market square).
-vec3 old_town_facade(vec3 col, float u, float h, float seed, float top, out vec3 glow) {
+vec3 old_town_facade(vec3 col, float u, float h, float seed, float top, inout uvec2 behind, out vec3 glow) {
 	bool night = lights_on > 0.001;
 	// A rebuilt Old Town house: a stone portal with a round head on some axes of the ground
 	// floor and shop windows on the rest, a string course, then floors of tall casements in
@@ -417,7 +459,10 @@ vec3 old_town_facade(vec3 col, float u, float h, float seed, float top, out vec3
 	c = mix(c, col * 0.66, tall * step(top - 0.95, h));
 	c = mix(c, col * 1.15, tall * step(top - 0.75, h));
 	float under = 1.0 - tall * step(top - 0.95, h);
-	glow = (shop_glow * lit * is_ground + pane_glow * pane * (1.0 - bar) * is_upper) * under;
+	float seen = pane * (1.0 - bar) * is_upper * under;
+	vec4 room_behind = vec4(clamp(vec2(dx / (2.0 * hw) + 0.5, (wy - wb) / (wt - wb)), 0.0, 1.0), HOME_CODE(fract(pane_pick * 57.3), room_pick, 0.76, 2.0), 2.0 * hw * seen);
+	behind = CITY_BEHIND(room_behind);
+	glow = shop_glow * lit * is_ground * under + pane_glow * seen * HOME_FLAT;
 	return c;
 }
 
@@ -427,7 +472,7 @@ vec3 old_town_facade(vec3 col, float u, float h, float seed, float top, out vec3
 // shadow or a flat attic band. Written as masks with one return like old_town_facade (every if,
 // && and ternary counts against the Adreno budget). Far away, where a window is a pixel or two
 // wide, the pattern fades to its average colour (fwidth) so it does not shimmer.
-vec3 house_facade(int t, vec3 col, float u, float h, float seed, float top, float px, float sf, out vec3 glow) {
+vec3 house_facade(int t, vec3 col, float u, float h, float seed, float top, float px, float sf, inout uvec2 behind, out vec3 glow) {
 	vec4 pa = HOUSE_A[t];
 	vec4 pb = HOUSE_B[t];
 	vec4 pc = HOUSE_C[t];
@@ -462,12 +507,14 @@ vec3 house_facade(int t, vec3 col, float u, float h, float seed, float top, floa
 	float room_pick = hash12(cell + s * 13.0);
 	float office = step(1.5, pd.w);
 	vec3 room_col = mix(mix(WARM, WARM_PALE, step(0.62, room_pick)), COOL, step(0.76, room_pick));
-	room_col = mix(room_col, mix(COOL, WARM_PALE, step(0.7, room_pick)), office);
+	// By the hours it keeps, not by its drawing: a developer's new flats are drawn like offices.
+	float work = office * mix(1.0, HOUSE_N[t].x, lived_in);
+	room_col = mix(room_col, mix(COOL, WARM_PALE, step(0.7, room_pick)), work);
 	// A television in one home room of ten: blue, flickering.
-	float tv = (1.0 - office) * step(0.9, room_pick);
-	room_col = mix(room_col, TV * (0.65 + 0.35 * value_noise(vec2(TIME * 3.1 + cell.x * 7.0, cell.y * 3.0))), tv);
+	float tv = (1.0 - work) * step(0.9, room_pick);
+	room_col = mix(room_col, TV * (0.65 + 0.35 * value_noise(vec2(TIME * 3.1 + cell.x * 7.0, cell.y * 3.0))), tv) * mix(HOME_FLAT, 1.0, work);
 	vec3 pane_glow = room_col * (1.05 + 0.5 * hash12(cell + 2.2)) * room_on;
-	if (all(bvec2(office > 0.0, on > 0.0))) {
+	if (all(bvec2(work > 0.0, on > 0.0))) {
 		vec2 grid = vec2(u / sp, cell.y);
 		vec3 occupied = occupied_room(grid, s, night_share.y * lights_on, 1.0, 0.0);
 		room_on = occupied.x;
@@ -546,6 +593,11 @@ vec3 house_facade(int t, vec3 col, float u, float h, float seed, float top, floa
 	c = mix(c, col * 1.15, tall * has_cornice * step(top - pa.w, h));
 	c = mix(c, col * 0.93, tall * (1.0 - has_cornice) * step(top - 0.5, h));                 // a flat attic band
 	float under = 1.0 - tall * step(top - mix(0.5, pa.w + 0.25, has_cornice), h);
+	// The place in this window; the ground floor's windows stand on their own sill.
+	vec2 q = clamp(vec2(dx / (2.0 * hw) + 0.5, mix(wy - wb, h - max(wb, 0.9), is_ground) / pb.y), 0.0, 1.0);
+	float seen = mix(win * (1.0 - mullion) * is_upper, gwin, is_ground) * under;
+	vec4 room_behind = mix(vec4(q, HOME_CODE(fract(pane_pick * 57.3), room_pick, 0.76, 0.9), 2.0 * hw), vec4(bay + q.x, q.y, pane_pick + 0.01, 2.0 * hw), work) * vec4(1.0, 1.0, 1.0, seen);
+	behind = CITY_BEHIND(room_behind);
 	float lit_share = room_on * cover;
 	vec3 up_glow = mix(room_col * lit_share, pane_glow * win * (1.0 - mullion) + WARM_PALE * 0.8 * stair_lit, detail);
 	glow = (shop_glow * lit * is_ground + pane_glow * gwin * (1.0 - gbar) * is_ground + up_glow * is_upper) * under;
@@ -1167,7 +1219,7 @@ vec3 glass_lines(vec3 at, vec3 period, vec3 width, vec3 pixel) {
 #endif
 
 vec3 skin(int s, int use, int profile, vec3 col, float u, float h, float top,
-		vec2 pixel, vec3 wn, vec3 eye, vec2 face_key, inout vec3 reflection_emission, out vec3 glow, out bool cut) {
+		vec2 pixel, vec3 wn, vec3 eye, vec2 face_key, inout vec3 reflection_emission, inout uvec2 behind, out vec3 glow, out bool cut) {
 	glow = vec3(0.0);
 	cut = false;
 	vec3 sky = srgb_to_linear(sky_colour);
@@ -1355,9 +1407,13 @@ vec3 skin(int s, int use, int profile, vec3 col, float u, float h, float top,
 		float win = float(all(bvec3(abs(wx - 0.5) < 0.3125, wy > 0.3, wy < 0.775)));
 		float rim = float(all(bvec3(abs(wx - 0.5) < 0.345, wy > 0.27, wy < 0.805)));
 		vec3 glass = mix(srgb_to_linear(vec3(0.16, 0.19, 0.23)), sky * 0.5, refl) * mix(0.35, 1.0, daylight);
+		float roll = hash12(vec2(floor(u / 3.2), lvl) + 2.9);
+		float homes = win * float(any(bvec3(use == 0, use == GLASS_USE_FLAT, use == GLASS_USE_HOTEL)));
+		vec4 room_behind = vec4((wx - 0.1875) / 0.625, (wy - 0.3) / 0.475, HOME_CODE(fract(roll * 57.3), 0.0, 2.0, 2.0), 2.0 * homes);
+		behind = CITY_BEHIND(room_behind);
 		if (all(bvec2(lights_on > 0.001, win > 0.0))) {
-			float on = float(hash12(vec2(floor(u / 3.2), lvl) + 2.9) < 0.42 * home_hours * lights_on);
-			glow = WARM_PALE * 0.95 * on;
+			float on = float(roll < 0.42 * home_hours * lights_on);
+			glow = WARM_PALE * 0.95 * on * HOME_FLAT;
 			if (use != 0) {
 				float office = float(use == GLASS_USE_OFFICE);
 				float hotel = float(use == GLASS_USE_HOTEL);
@@ -1654,6 +1710,10 @@ vec3 skin(int s, int use, int profile, vec3 col, float u, float h, float top,
 		float ceiling = mix(0.6, 1.0, smoothstep(0.15, 0.95, fy));
 		ceiling *= mix(1.0, mix(0.85, 1.0, smoothstep(0.55, 0.95, fy)), ceiling_depth);
 		glow = ncol * (mix(1.0, ceiling, float(legacy_finish)) * pane + 0.10 * frame_spill);
+		// Only where the use is known to be offices: not the untagged white grid, nor the stores.
+		float offices = float(any(bvec2(use == GLASS_USE_OFFICE, all(bvec3(use == 0, s != S_GRID, s != S_EASTWALL)))));
+		vec4 room_behind = vec4(pane_grid, fy, fract(level * 0.618 + floor(pane_grid / 6.0) * 0.377) + 0.01, abs(u) / max(abs(pane_grid), 0.001)) * offices;
+		behind = CITY_BEHIND(room_behind);
 		return c * 0.45 * pane_visibility + frame_layer;
 	}
 	glow = TOWER_DARK_GLOW * lights_on * pane_visibility * float(lights_on > 0.001);
@@ -1726,7 +1786,7 @@ vec3 court_grid(vec3 plaster, vec2 uv, float top, out vec3 glow) {
 // Glass with mullions every `sp` metres and a transom band every `fh`; `lit` is the
 // share of the bays glowing at night, and `sky_mix` the strength of the sky reflection.
 vec3 glass_wall(vec3 col, float u, float h, float top, vec4 module, vec2 bars,
-		float lit, float sky_mix, int profile, float occupied_mask, out vec3 glow) {
+		float lit, float sky_mix, int profile, float occupied_mask, inout uvec2 behind, out vec3 glow) {
 	glow = vec3(0.0);
 	vec3 sky = srgb_to_linear(sky_colour);
 	vec3 deep = srgb_to_linear(vec3(0.16, 0.24, 0.33)) * mix(0.35, 1.0, daylight);
@@ -1759,6 +1819,8 @@ vec3 glass_wall(vec3 col, float u, float h, float top, vec4 module, vec2 bars,
 			glow = TOWER_DARK_GLOW * lights_on * glass
 					+ occupied_colour(room.y, room.z, fy, office, hotel) * room.x * (glass + spill);
 			c *= mix(1.0, 0.45, room.x * glass);
+			vec4 room_behind = vec4(grid.x, fy, room.z + 0.01, sp) * (room.x * glass * office);
+			behind = CITY_BEHIND(room_behind);
 		}
 #endif
 		if (plain) {
@@ -1767,6 +1829,8 @@ vec3 glass_wall(vec3 col, float u, float h, float top, vec4 module, vec2 bars,
 			float on = float(b < lit * lights_on);
 			glow = mix(COOL, WARM_PALE, step(0.6, hash12(vec2(level, 7.0)))) * 1.05 * on;
 			c *= mix(1.0, 0.45, on);
+			vec4 room_behind = vec4(u / sp, fy, fract(b * 57.3) + 0.01, sp) * on;
+			behind = CITY_BEHIND(room_behind);
 		}
 	}
 	return mix(c, c * 0.6 + srgb_to_linear(vec3(0.75, 0.77, 0.8)) * 0.25 * daylight, float(frame));
@@ -1923,7 +1987,7 @@ vec3 palace_flood(float h, float top) {
 }
 
 vec3 landmark(int mode, float param, int profile, vec3 col, vec2 uv, float top, bool wall, vec3 wp,
-		vec2 pixel, vec3 wn, vec3 eye, inout vec3 reflection_emission, out vec3 glow, out bool cut) {
+		vec2 pixel, vec3 wn, vec3 eye, inout vec3 reflection_emission, inout uvec2 behind, out vec3 glow, out bool cut) {
 	glow = vec3(0.0);
 	cut = false;
 	if (mode == M_MONUMENT) {
@@ -2072,7 +2136,7 @@ vec3 landmark(int mode, float param, int profile, vec3 col, vec2 uv, float top, 
 #endif
 		float lit = 0.34 * (1.0 - is_pavilion) * HOUR_SHARE.y;
 		float sky_mix = mix(0.34, 0.62, is_pavilion);
-		vec3 c = glass_wall(col, uv.x, uv.y, top, module, bars, lit, sky_mix, room_id, occupied_mask, glow);
+		vec3 c = glass_wall(col, uv.x, uv.y, top, module, bars, lit, sky_mix, room_id, occupied_mask, behind, glow);
 		if (all(bvec2(pavilion, all(bvec4(lights_on > 0.001, fract(uv.x / 1.6) > 0.1, fract(uv.x / 1.6) < 0.9, fract(uv.y / 4.2) > 0.06))))) {
 			// param 0: warm (the Rotunda), 0.5: cool white (Varso's crown), 0.375: the neon club's
 			// pink (SOWA CLUB's glass box, landmarks.gd SOWA_LIT).
@@ -2088,12 +2152,10 @@ vec3 landmark(int mode, float param, int profile, vec3 col, vec2 uv, float top, 
 		// 0.25 to 0.75 is the place up the pane (facade_kit.gd kit_home_window).
 		vec3 pane = typed_pane(col, param, 1.0 - clamp((top - uv.y) / 2.8, 0.0, 1.0), glow);
 #ifndef BUILDING_LITE
-		vec3 bare = glow;
-		// (The branch is flat over a pane, so its pixels can compare neighbours here.)
-		vec3 room = lived_in_room(pane, vec2(uv.x, fract(uv.y) * 2.0 - 0.5), top, 1.0 / max(fwidth(uv.x), 1e-4), glow);
 		float home = step(top, -99.0);
-		glow = mix(bare, glow, home);
-		pane = mix(pane, room, home);
+		vec4 room_behind = vec4(uv.x, fract(uv.y) * 2.0 - 0.5, top, 1.0) * home;
+		behind = PACK_BEHIND(room_behind);
+		glow *= mix(1.0, 0.6, home);
 #endif
 		return pane;
 	} else if (mode == M_ICE) {
@@ -2130,7 +2192,7 @@ vec3 landmark(int mode, float param, int profile, vec3 col, vec2 uv, float top, 
 		}
 		vec2 face_key = vec2(round(dot(wp.xz, wn.xz) * 0.25), top);
 		return skin(int(param * 16.0), int(fract(param * 16.0) * 8.0), profile, col, uv.x, uv.y, top,
-				pixel, wn, eye, face_key, reflection_emission, glow, cut);
+				pixel, wn, eye, face_key, reflection_emission, behind, glow, cut);
 	} else if (mode == M_LAMP) {
 		// Night-only tubes/letters (0.125), projected lines (0.140625) and a soft pool (0.1875).
 		if (all(bvec2(param > 0.10, param < 0.20))) {
@@ -2386,6 +2448,9 @@ void fragment() {
 	// shop fronts: tools/bake_lights.py SHOP_STREETS bakes the shop windows' spill on the high
 	// streets' pavements, so a ground floor standing in it lights every shop window (night only).
 	vec3 wn = (INV_VIEW_MATRIX * vec4(NORMAL, 0.0)).xyz;
+	// What stands behind this pane: the place in it (x, y up), its code (a home's under -99,
+	// lived_in_room; an office's over 0) and the pane's width in UV.x units; width 0 = no room.
+	uvec2 behind = uvec2(0u);
 	vec3 reflection_emission = vec3(0.0);
 	vec3 eye = vec3(0.0);
 #ifndef BUILDING_LITE
@@ -2430,7 +2495,7 @@ void fragment() {
 		}
 		bool cut;
 		col = landmark(mode, param, profile, col, UV, style.y, walls, world_pos,
-				pixel, wn, eye, reflection_emission, glow, cut);
+				pixel, wn, eye, reflection_emission, behind, glow, cut);
 		if (cut) {
 			discard;
 		}
@@ -2443,13 +2508,29 @@ void fragment() {
 		int t = clamp(int(f), 0, 15);
 		float sd = max(fract(f) - 0.004, 0.0);
 		if (t == T_OLDTOWN) {
-			col = old_town_facade(col, UV.x, UV.y, sd, style.y, glow);
+			col = old_town_facade(col, UV.x, UV.y, sd, style.y, behind, glow);
 		} else {
-			col = house_facade(t, col, UV.x, UV.y, sd, style.y, px, sf, glow);
+			col = house_facade(t, col, UV.x, UV.y, sd, style.y, px, sf, behind, glow);
 		}
 	} else if (windows > 0.5) {
-		col = facade(col, UV.x, UV.y, style_x, style.y, COLOR.a < 0.75, sf, glow);
+		col = facade(col, UV.x, UV.y, style_x, style.y, COLOR.a < 0.75, sf, behind, glow);
 	}
+#ifndef BUILDING_LITE
+	// Lived-in windows: every path above only says what is behind its pane, and the room is drawn
+	// here, once, behind the glass alone. Under about two pixels the flat pane is left.
+	vec2 behind_zw = unpackHalf2x16(behind.y);
+	if (behind_zw.y > 0.0) {
+		vec4 behind = vec4(unpackHalf2x16(behind.x), behind_zw);
+		float pixels = behind.w / max(pixel.x, 0.0001);
+		if (lived_in * behind.z > 0.0) {
+			glow = office_room(glow, behind.x, behind.y, behind.z, pixels);
+		} else {
+			vec3 room_glow = glow / 0.6;  // HOME_FLAT with the rooms on
+			col = lived_in_room(col, behind.xy, behind.z - 99.0, pixels, room_glow);
+			glow = mix(glow, room_glow, smoothstep(0.7, 2.0, pixels));
+		}
+	}
+#endif
 	// Winter: roofs, ledges, cornices and statue tops white in world patches; a pitched roof keeps
 	// it (Old Town roofs are about 50 degrees), a wall never. Behind one branch on the global so
 	// Lato pays nothing per fragment (audit 2026-12-14; ground and foliage do the same).

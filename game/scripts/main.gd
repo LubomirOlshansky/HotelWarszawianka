@@ -1524,7 +1524,7 @@ func _build_world() -> void:
 	_add_environment(world)
 
 	building_mat = ShaderMaterial.new()
-	GpuQuirks.give_building(building_mat)  # Adreno 6xx: its lite copy (gpu_quirks.gd)
+	GpuQuirks.give_building(building_mat, Tiers.walls(quality))  # Adreno 6xx: its old copy, High and below: no rooms (gpu_quirks.gd)
 	if flags.solo_site != "" and flags.solo_look != "lit":
 		building_mat.shader = load("res://shaders/solo.gdshader")
 		building_mat.set_shader_parameter("look", 1 if flags.solo_look == "sil" else 0)
@@ -2228,7 +2228,7 @@ func _set_quality(choice: int, save_now := true) -> void:
 		governor.props_present = map.has_street_props
 		governor.props_loaded = map.has_loaded_street_props
 		governor.water_visible = map.water_in_view.bind(cam)
-	if building_mat != null: building_mat.set_shader_parameter("clutter", 1.0 if Tiers.value(quality, "house_clutter", true) else 0.0)  # house types 2b
+	Tiers.apply_walls(building_mat, quality)  # the buildings' shader copy, house clutter, rooms behind the windows
 	if map != null and map.panel_material != null: map.panel_material.set_shader_parameter("holes", 1.0 if Tiers.value(quality, "panel_holes", true) else 0.0)
 	if crowds != null:
 		crowds.amount = _crowd_scale()
@@ -7298,6 +7298,7 @@ func _open_streamed_city(world: Node3D, flat_mat: ShaderMaterial) -> Dictionary:
 	map = streamer.map
 	building_mat = map.building_material
 	GpuQuirks.apply_prebuilt_shaders(building_mat, map.flat_material)
+	Tiers.apply_walls(building_mat, quality)
 	# The ground's AO flags (--debug-ao, --no-ao) on either path's material.
 	map.flat_material.set_shader_parameter("debug_ao", flags.debug_ao)
 	map.flat_material.set_shader_parameter("ao_strength", 0.0 if flags.no_ao else 1.0)

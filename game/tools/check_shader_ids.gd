@@ -61,6 +61,11 @@ func _check_glass_transport() -> PackedStringArray:
 			or not code.contains("float scaled = fract(style_x) * 128.0;") or not code.contains("int id = int(round(scaled));") \
 			or not code.contains("id > 0, id < GLASS_PROFILE_COUNT, scaled == float(id)"):
 		return ["building.gdshader: glass tags must decode from flat UV2.x in the valid ID range"]
+	# The modelled homes' rooms (M_PANE, Smolna 10) show on every level: the copies without the city's
+	# rooms (gpu_quirks.gd Walls) must not take them away.
+	if not code.get_slice("mode == M_PANE) {", 1).get_slice("mode == M_ICE", 0).contains("behind = PACK_BEHIND(") \
+			or not code.contains("if (behind_zw.y > 0.0) {"):
+		return ["building.gdshader: a modelled home's room must not depend on lived_in"]
 	var surface := ChunkedSurface.new()
 	var kit := Kit.new()
 	kit.st = surface
@@ -117,10 +122,27 @@ func _check_glass_transport() -> PackedStringArray:
 		var rows: Variant = baked_mat.get_shader_parameter(input["name"])
 		if not rows is PackedVector4Array or (rows as PackedVector4Array).size() != 16:
 			return ["an old Adreno's building material has no rows in %s (gpu_quirks.gd give_building)" % input["name"]]
+	# Low's plain copy and Medium's without rooms compile too, with every input but the switches they
+	# turn into constants, and a level change brings the full shader back.
+	var copies := {GpuQuirks.Walls.PLAIN: ["lived_in", "clutter"], GpuQuirks.Walls.NO_ROOMS: ["lived_in"]}
+	var copy_problems := PackedStringArray()
+	for walls: GpuQuirks.Walls in copies:
+		GpuQuirks.apply_building_shader(material, walls)
+		var names := material.shader.get_shader_uniform_list().map(func(u: Dictionary) -> String: return u.name)
+		var wanted := full_uniforms.map(func(u: Dictionary) -> String: return u.name).filter(
+				func(n: String) -> bool: return n not in copies[walls])
+		if names != wanted:
+			copy_problems.append("the building shader's copy %d did not compile with the full shader's other material inputs" % walls)
+	GpuQuirks.apply_building_shader(material)
 	loaded.free()
+	if not copy_problems.is_empty():
+		return copy_problems
+	if material.shader != GpuQuirks.building_shader():
+		return ["the full building shader did not come back after its copies"]
 	if not old_paths or ground_uniforms.is_empty() or ground.shader.get_shader_uniform_list() != ground_uniforms:
 		return ["an old Adreno must draw shaders/old_adreno's ground and building, with today's material inputs (gpu_quirks.gd)"]
-	if lite_uniforms != Array(full_uniforms):
+	# The rooms' switch is the one input the frozen copy lacks: old Adrenos draw none.
+	if lite_uniforms != Array(full_uniforms).filter(func(u: Dictionary) -> bool: return u.name != "lived_in"):
 		return ["lite building shader did not compile with the full shader's material inputs"]
 	if not swapped or baked != arrays or not _glass_ids_match(baked):
 		return ["curtain tags, UVs or normals changed through the saved scene and lite swap"]

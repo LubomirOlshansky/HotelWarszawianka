@@ -64,6 +64,11 @@ func _init() -> void:
 					over.append("gpu_quirks.gd did not apply the lite render mode to %s" % f)
 				variants[f + " (lite)"] = preprocess(lite)
 				over.append_array(_glass_variant_problems(code, variants[f], variants[f + " (lite)"]))
+				# Low's and Medium's copies: a renamed or reworded switch would quietly bring its cost back.
+				for line: String in GPU_QUIRKS.BUILDING_PLAIN:
+					if code.count(line) != 1:
+						over.append("%s must have exactly one \"%s\" (gpu_quirks.gd BUILDING_PLAIN)" % [f, line])
+				variants[f + " (plain)"] = preprocess(GPU_QUIRKS.walls_code(code, GPU_QUIRKS.Walls.PLAIN))
 		for label: String in variants:
 			var source: String = variants[label]
 			# Check the A13 sampler rule on both source variants.
