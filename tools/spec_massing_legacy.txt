@@ -150,7 +150,6 @@ rodziny_maryi.md
 rodziny_maryi_pawilon.md
 rondo-dmowskiego.md
 rondo1.md
-rynek.md
 sala_faustyny.md
 saski.md
 scena_relax.md

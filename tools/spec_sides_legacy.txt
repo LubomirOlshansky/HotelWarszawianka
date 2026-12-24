@@ -458,7 +458,6 @@ rondo1.md
 rostkowski.md
 rotunda.md
 rpo.md
-rynek.md
 sad_okregowy.md
 sad_rejonowy_ogrodowa.md
 sala_faustyny.md
