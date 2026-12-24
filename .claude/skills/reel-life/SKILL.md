@@ -19,8 +19,28 @@ One table in the ledger folder, `life.md`. Every cell of the frame (A1 to C5) ge
 - **One big slow thing** (bus, tram, barge, crane, flock): people are 6 to 21 px, they are texture.
 - **Small finds in different corners** (F, 2026-12-23: fun to look around in, so that the eye stops). About one per two cells.
 - Cars: no two alike in a row; at least five colours and four shapes. Parked cars count.
+- **Every vehicle may really be here, on its side, going the right way** (F, 2026-12-24: buses climbed Karowa, where no line runs). Step 1b, before posing.
 - What locals really do here at this hour. Tone: skill `warsaw-tone`; nothing funny at a memorial or about a church.
 - A model that is missing gets built (F, 2026-12-23: no need to ask). It goes into the game as a normal model, never film-only.
+
+## 1b. The street card (before the first vehicle)
+
+```zsh
+python3 -I tools/reel_traffic.py --streets=X,Z,R    # the streets round the frame: one-way, width, for walking only
+python3 -I tools/reel_traffic.py NAME               # the cast against the card; CI runs it for every reel (verify step reeltraffic)
+```
+
+Write `tools/reel_streets/NAME.json`, one line per street, and look each up, never guess (OpenStreetMap route relations and tags, the city's timetables, a street photo of the signs):
+
+- **Buses and trams**: only a line that really runs there, with its number on the card. A turning loop or a stop nearby is not a line.
+- **Bans**: weight limits (no lorries, coaches), streets closed to cars (then only what is let in: buses, taxis, deliveries in the morning), pedestrian streets.
+- **One-ways**: also in car parks, ring lanes under a bridge and on the way into a bay. Bikes against a one-way only where the sign lets them.
+- **Its own side**: right-hand traffic on every two-way street, also in the bend and behind the trees.
+- **An event** that closes the street (a rally, a run, a procession): `closed` on the card lists the only vehicles that may drive; no normal traffic, no parked cars on the route.
+- **Season**: no mopeds, road-bike clubs or open cars in snow.
+
+Fire engines, ambulances and police may go anywhere, the right way round. Parked cars point the way their lane runs. The tool can't see a map error, so
+look at the finished video once for this alone: follow each vehicle from where it comes in to where it leaves.
 
 ## 2. Record the first version
 
