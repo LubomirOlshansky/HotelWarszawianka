@@ -186,6 +186,10 @@ Usage:
 
 Prints `check_sector_weight: OK` or `check_sector_weight: FAIL ...`, and a `counts:` line.
 
+2026-12-24, Mokotowska 12, 14, 19, 21 and 23 rebuilt whole, with ten leafy trees (PR #2006): s_-1_2
+3481684 bytes (up from 3021557, +15 %), 99 nodes and 81 pieces (96, 78). The houses' triangles go into
+the sector's two landmark tiles; the probe on the street counts 126 draw calls before and 127 after.
+
 2026-12-23, Fabryka Norblina rebuilt whole (PR #1941): s_-5_0 2917603 bytes (up from 2566762, +14 %),
 59 nodes and 43 pieces (58, 42). The two office blocks and the old works are 19747 triangles in the
 sector's one landmark mesh; the probe on the crossing counts 137 draw calls before and after by day.

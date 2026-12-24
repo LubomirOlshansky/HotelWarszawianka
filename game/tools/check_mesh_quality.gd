@@ -147,6 +147,11 @@ const BUDGET := {
 	"okolnik_9a": 1500,  # 2026-12-22 (docs/landmarks/specs/okolnik_9a.md)
 	"szczygla_8": 1800,  # 2026-12-22 (docs/landmarks/specs/szczygla_8.md)
 	"kopernika_6": 2600,  # 2026-12-22 (docs/landmarks/specs/kopernika_6.md)
+	"mokotowska_12": 6000,  # 2026-12-23 (docs/landmarks/specs/mokotowska_12.md)
+	"mokotowska_14": 8000,  # 2026-12-23 (docs/landmarks/specs/mokotowska_14.md)
+	"mokotowska_19": 9800,  # 2026-12-23 (docs/landmarks/specs/mokotowska_19.md)
+	"mokotowska_21": 3500,  # 2026-12-23 (docs/landmarks/specs/mokotowska_21.md)
+	"mokotowska_23": 2500,  # 2026-12-23 (docs/landmarks/specs/mokotowska_23.md)
 	"kopernika_8": 4600,  # 2026-12-22 (docs/landmarks/specs/kopernika_8.md)
 	"smolna23": 4250,
 	"smolna38": 2700,
@@ -161,7 +166,7 @@ const BUDGET := {
 	"adwentysci": 500,  # 2026-11-15: the Adventist church on Foksal 8 (gate, balconies, band; the mass is LoD2's)
 	"elzbietanki": 400,  # 2026-11-15: the Elizabethan sisters behind Piekarska (the rounded end; the mass is LoD2's)
 	"szarytki": 300,  # 2026-11-15: the Sisters of Charity's turret (the mass is LoD2's)
-	"gigantami": 4400,
+	"gigantami": 8200,  # 2026-12-23: rebuilt from Street View for the night reel: two different giants, the blocks, three balconies, the pavement (docs/landmarks/specs/gigantami.md)
 	"filtry": 7600,  # phase-one precinct massing, including all eight lawn caps and their vent rows
 	"level26_club": 6900,  # 2026-11-22: rebuilt from F's photos: the terrace round the drum, railing, lanterns, deck chairs, birches, DJ truss, bar (measured 5753)
 	"church_alberta": 950,  # 2026-11-14: the whole classicist frontage on Plac Teatralny, portico and two wings, from photos (measured 818)
@@ -264,7 +269,7 @@ const BUDGET := {
 	"mlotek": 2400,
 	"jamnik": 10500,   # 2026-12-14: one slab 506 m long, two-layer windows to hold its sector weight; docs/landmarks/specs/jamnik.md
 	"kozia9": 7000,
-	"karowa18a": 3500,  # 2026-12-22 refit: 39 separate boxes with open balconies and corner windows: 2895 tris
+	"karowa18a": 3900,  # 2026-12-23: every window set back over its own sill, corner windows that share one post, dishes, aerials, vents, flower boxes: 3809 tris
 	"karowa_20": 3000,
 	"karowa_14_16": 3000,
 	"nowogrodzka31": 3200,
@@ -671,9 +676,21 @@ const BUDGET := {
 	"teatr_polski": 760,
 	"teresy": 1100,  # 2026-12-22 basilica with aisles and the chapel, from the 3D view
 	"flisac": 4200,  # 2026-11-13: the grid of panes, loggias and shop glass, 3,552 triangles
-	"florian": 2480,
+	"florian": 14000,  # L3 exception: rebuilt whole 2026-12-23 (measured 13732)
 	"bazar": 2210,
-	"centrum_praha": 4000,
+	"centrum_praha": 2300,  # rebuilt 2026-12-23 (measured 1832)
+	"florianska_6": 9000,  # 2026-12-23, florianska_houses.md (measured 7562)
+	"florianska_8": 3700,  # 2026-12-23, florianska_houses.md (measured 3109)
+	"florianska_10": 3700,  # 2026-12-23, florianska_houses.md (measured 3071)
+	"florianska_3a": 3500,  # 2026-12-23, florianska_houses.md (measured 2846)
+	"florianska_2a": 2700,  # 2026-12-23, florianska_houses.md (measured 2229)
+	"weteranow_1": 2100,  # 2026-12-23, florianska_houses.md (measured 1685)
+	"weteranow_tyl": 8800,  # 2026-12-23, florianska_houses.md (measured 7408)
+	"klopotowskiego_36": 8800,  # 2026-12-23, florianska_houses.md (measured 7422)
+	"klopotowskiego_school": 5200,  # 2026-12-23, florianska_houses.md (measured 4356)
+	"klopotowskiego_manor": 1300,  # 2026-12-23, florianska_houses.md (measured 1059)
+	"hotel_hit": 2100,  # 2026-12-23, florianska_houses.md (measured 1716)
+	"sor_praski": 4100,  # 2026-12-23, florianska_houses.md (measured 3384)
 	"dosir": 1200,
 	"szpital_praski": 3000,
 	"targowa33a": 3000,

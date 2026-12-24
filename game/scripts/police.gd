@@ -154,6 +154,8 @@ const SPEED_OVER := 25.0 / 3.6
 const SPEED_REACH := 40.0
 const RED_REACH := 60.0
 const WRONG_WAY := 3.0
+## What a player with leave (`lenient`) may do: not a hit.
+const WAVED := ["speed", "red", "oneway"]
 const BUMP := 2.0
 const RAM := 6.0
 ## Sight: eye heights (m) and the farthest a unit sees.
@@ -298,6 +300,9 @@ var flying := false
 ## Loop MW-6: Spacer (spacer.gd, vision.md 4.3): the speed traps give the warning only, nothing
 ## chases (the gentle joke stays: the megaphone line).
 var gentle := false
+## () -> bool: the player drives with somebody the police wave through (the wedding quest's convoy, wedding.gd):
+## speeding, a red light and a one-way street are nothing, the guards neither talk nor clamp. A ram still counts.
+var lenient := Callable()
 ## StreetMeet owns the pedals from staging until its drag ends.
 var drag_active := false
 ## Flags (main.gd parses them; README's flags table).
@@ -947,6 +952,11 @@ func _may_offend() -> bool:
 
 
 ## Loop 3g-2 (police.md 8.1): a rescue in PICKUP or DROPOFF: the police see nothing, start nothing.
+## The quest's leave (`lenient`) is on now.
+func waved_through() -> bool:
+	return lenient.is_valid() and bool(lenient.call())
+
+
 func _rescue_on() -> bool:
 	return missions != null and missions.has_target()
 
@@ -1027,6 +1037,9 @@ func _offence(kind: String, u) -> void:
 		return
 	if phase != Phase.CALM:
 		return
+	if kind in WAVED and waved_through():
+		_log("%s seen, with a wedding (nothing)" % kind)
+		return
 	var why := ""
 	if kind == "ram":
 		# A ram starts koguty 1 even in the cooldown; only the session's first minutes are spared.
@@ -1077,8 +1090,8 @@ func _on_bumped(d, speed: float) -> void:
 	if flying or speed < BUMP:
 		return
 	var u = _unit_of.get(d)
-	if u != null and u.role() == "ambulance":
-		return  # road life (road_life.gd): the ambulance's own rules, never a police offence
+	if u != null and u.role() in ["ambulance", "pursuit"]:
+		return  # road life (road_life.gd): the ambulance's own rules, a pursuit's none; never a police offence
 	if u != null and u.role() == "crash":
 		# The crash scenes: the scene's car stays put; the offence is anyone's (a ram's chase
 		# goes to the nearest other unit).
@@ -1601,6 +1614,35 @@ func ambulance_car(e: int, lane: int, s: float):
 	return d
 
 
+## The units a pursuit of someone else leaves free: a chase of the player that starts beside it still
+## gets its chaser and the roadblock's two cars.
+const PURSUIT_SPARE := 3
+
+
+## Road life (street_pursuit.gd): a patrol after someone else, on lane (e, lane) at s, standing, its
+## lights on. A unit of role "pursuit": it sees nothing, starts and joins nothing, has no mark on the
+## minimap, and a bump into it is no offence. road_life.gd's pursuit drives it and gives it back with
+## `pursuit_leave`. Null unless PURSUIT_SPARE units stay free.
+func pursuit_car(e: int, lane: int, s: float):
+	if _free.size() <= PURSUIT_SPARE:
+		return null
+	var d = traffic.add_police(e, lane, s)
+	if d == null:
+		return null
+	if _bind(d, "pursuit") == null:
+		traffic.remove(d)
+		return null
+	traffic.set_lights(d, true)
+	return d
+
+
+## The pursuit's patrol goes: out of sight at once, in view it is an ordinary patrol again.
+func pursuit_leave(d) -> void:
+	var u = _unit_of.get(d)
+	if u != null and u.role() == "pursuit":
+		dismiss(u)
+
+
 ## A scene car turns chaser (street_meet.gd's raid, critique-night-quest 3.3: two of the cordon's four cars
 ## go after the player): its parked pose is released onto the nearest lane and its unit takes the chase's
 ## "chaser" role. False when it is no scene car, there is no chase to join, or no lane is near.
@@ -2023,8 +2065,8 @@ func _traps_frame() -> void:
 		trap_flashes += 1
 		if phase != Phase.CALM:
 			continue
-		if _rescue_on():
-			_log("trap %d: %d km/h, on a rescue (nothing)" % [t["id"], roundi(speed * 3.6)])
+		if _rescue_on() or waved_through():
+			_log("trap %d: %d km/h, on a rescue or with a wedding (nothing)" % [t["id"], roundi(speed * 3.6)])
 			continue
 		if not _may_chase():
 			_log("trap %d: %d km/h in %d, %.1f m before the officer (%s)" % [t["id"], roundi(speed * 3.6),

@@ -1417,24 +1417,27 @@ func scene_siren(at: Vector3) -> void:
 
 
 ## Road life (road_life.gd): the ambulance's siren at `at` (`fire`: the fire engine's wail
-## instead), a voice of its own (never the chase's or the crash scene's); Vector3.INF stops it.
+## instead; `patrol`: the police's two tones, for a chase of someone else), a voice of its own (never
+## the player's chase's or the crash scene's); Vector3.INF stops it.
 var _amb_voice: AudioStreamPlayer3D
 
 
-func ambulance_siren(at: Vector3, fire := false) -> void:
+func ambulance_siren(at: Vector3, fire := false, patrol := false) -> void:
 	if _silent or _pool3.is_empty():
 		return
-	var mine := [_streams.get(AMB_SIREN), _streams.get(FIRE_SIREN)]
+	# (Any one-shot may take a voice, and so may the other two police sirens with this same stream.)
+	var held := _amb_voice != null and _amb_voice != _siren_voice and _amb_voice != _scene_voice \
+			and _amb_voice.stream in [_streams.get(AMB_SIREN), _streams.get(FIRE_SIREN), _streams.get(SIREN)]
 	if at == Vector3.INF:
-		if _amb_voice != null and _amb_voice.stream in mine:
+		if held:
 			_amb_voice.stop()
 		_amb_voice = null
 		return
-	var want: AudioStream = mine[1] if fire else mine[0]
-	if _amb_voice == null or _amb_voice.stream != want:
+	var want: AudioStream = _streams.get(SIREN if patrol else FIRE_SIREN if fire else AMB_SIREN)
+	if not held or _amb_voice.stream != want:
 		var ear := focus + Vector3.UP * LISTENER_UP
 		var far := -1.0
-		if _amb_voice != null and _amb_voice.stream in mine:
+		if held:
 			_amb_voice.stop()
 		_amb_voice = null
 		for p in _pool3:
