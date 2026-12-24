@@ -1301,6 +1301,9 @@ func _attempt(step: String, facts: Dictionary, a: Object) -> void:
 			if source == "handoff" and (_handoff.get("chapter") == chapter or ride):
 				track("handoff", _handoff.merged({"action": "started", "next_run": row.run}, true))
 				_handoff = {}
+		"rerun":
+			# One activity's run driven again from its result card (closed_race.gd): a run of its own.
+			_attempts.erase(a)
 		"rebank":
 			# A rematch inside one activity run (the drag's REWANŻ): its next verified result banks again.
 			row.erase("banked")
