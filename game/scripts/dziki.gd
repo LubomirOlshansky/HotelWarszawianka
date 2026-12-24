@@ -282,13 +282,6 @@ func sites_found() -> int:
 	return _sites.size()
 
 
-func site_ids() -> Array[String]:
-	var out: Array[String] = []
-	for s in _sites:
-		out.append(str(s["id"]))
-	return out
-
-
 ## The most animals a family may have at the quality level applied now. Read each time: main.gd builds
 ## the boars before it sets the level, and the player or Auto can change it later.
 func cap() -> int:
@@ -827,21 +820,3 @@ func force_now() -> void:
 			best = i
 	if best >= 0:
 		_start(best, Vector2(f3.x, f3.z), f3)
-
-
-## Where a family of site `id` would be good to look at (its longest route's middle), for shots.
-func site_view(id: String) -> Vector3:
-	for s in _sites:
-		if s["id"] != id:
-			continue
-		var best := -1
-		var bl := 0.0
-		for k in (s["routes"] as Array).size():
-			var cum: PackedFloat32Array = s["cums"][k]
-			if cum[cum.size() - 1] > bl:
-				bl = cum[cum.size() - 1]
-				best = k
-		if best >= 0:
-			var q := Rules.along(s["routes"][best], s["cums"][best], bl * 0.5)
-			return Vector3(q.x, float(s["heights"][best][0]), q.y)
-	return Vector3.INF

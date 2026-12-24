@@ -128,7 +128,6 @@ var _smear: ShaderMaterial
 var _beams: MeshInstance3D  # the game's own lamp light on the road, its tail streaks left out
 var _wheels: Array[Node3D] = []
 var _hubs: Array[Node3D] = []
-var _rims: Array[MeshInstance3D] = []
 var _was := Vector3.INF
 var _was_yaw := 0.0
 var _turn := 0.0

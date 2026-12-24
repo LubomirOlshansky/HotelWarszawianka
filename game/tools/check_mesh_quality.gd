@@ -66,7 +66,7 @@ const BUDGET := {
 	"m6": 2650, "m8": 2800, "m9": 1980, "m10": 2930,  # Row 231 spec budgets.
 	"m11": 1900, "m12": 1300, "m13": 1900, "m14": 1600, "m15": 1600,  # Row 232 pre-build budgets
 	"m16": 1800, "m17": 1450, "m18": 750, "m19": 1650, "m20": 1950,  # Row 233 spec budgets.
-	"m21": 750, "m22": 2550, "m23": 2400, "m24": 3000, "m25": 1700,  # Row 234 spec budgets
+	"m21": 750, "m22": 2800, "m23": 2400, "m24": 3000, "m25": 1700,  # Row 234 spec budgets
 	"m26": 1275, "m28": 1150, "m29": 900, "m30": 1375,  # Row 235 spec budgets
 	"m31": 2500, "m32": 2250, "m33": 3000, "m34": 2200, "m35": 1500,  # Row 236 spec budgets.
 	"m36": 550, "m37": 1750, "m38": 800, "m39": 2950, "m40": 2550,  # Row 237 spec budgets.
@@ -242,7 +242,8 @@ const BUDGET := {
 	"uw_kampus": 1500,  # 2026-11-15: bollards and chains, flagpoles
 	"bristol": 9600,  # 2026-12-22 v4: all four sides, the court, the lift block and the low machine wing modelled (L3 hero, spec docs/landmarks/specs/bristol.md section 8)
 	"polonia": 1450,
-	"ujazdowski": 1650,
+	"ujazdowski": 7600,  # 2026-12-24: rebuilt from the 3D view: hooded windows on six fronts, 22 barrel dormers, bell caps
+	"ujazdowski_lab": 1500,
 	"polskie_radio": 3000,
 	"dom_poselski": 5000,
 	"stary_dom_poselski": 7000,
@@ -609,7 +610,7 @@ const BUDGET := {
 	"wiecha_swieta": 27000,  # 2026-11-22 Pasaż Wiecha at Christmas (F's photos): 22 shooting stars on the masts, the gingerbread tunnel, the neon fir, bauble benches, two photo frames, LED curtains, 26,230 tris; +0 draw calls (one mesh)
 	"orly": 1600,
 	"hotel_warszawa": 4000,  # 2026-12-23 light that fades up every rib: 3,710; 2026-12-22 stepped fins and sorted slabs on the stone sides, the glass court and the barrel roof behind: 3018 tris
-	"warecka_hotel": 700, "powstancow_pergola": 1700, "powstancow_pavilion": 1500, "swietokrzyska14": 3600,
+	"warecka_hotel": 700, "karowa_corner_pavilions": 2500, "klopotowskiego_2": 2600, "okrzei_1a": 2500, "powstancow_pergola": 1700, "powstancow_pavilion": 1500, "swietokrzyska14": 3600,
 	"cedet": 2300,
 	"polin": 450,
 	# Krakowskie Przedmieście and Plac Piłsudskiego from photos (2026-11-02)
@@ -641,7 +642,7 @@ const BUDGET := {
 	"barka_rzeczna": 3600,  # build 20 M5, two hulls (3402 measured)
 	"barka_kaskada": 1880,
 	"houseboats": 1080,
-	"bulwary_pawilony": 3500,
+	"bulwary_pawilony": 4200,
 	"bulwary_bary": 2800,  # 2026-11-19: five extra dark kiosks before Pawilon Tańca (2282 measured)
 	"bulwary_pomosty": 1450,
 	"bulwary_basen": 700,
@@ -710,7 +711,7 @@ const BUDGET := {
 	"pod_sowami": 3500,
 	"manufaktura_praska": 5000,
 	"na_okrzei": 3500,
-	"port_praski": 25000,  # 2026-11-20: the whole Port Praski district from photos: 13 tenement blocks in sections (glass balconies from kit_balcony), Krowia 6 works, the Minter hotel (measured 24161)
+	"port_praski": 26600,  # 2026-11-20: the whole Port Praski district from photos: 13 tenement blocks in sections (glass balconies from kit_balcony), Krowia 6 works, the Minter hotel (measured 24161)
 	"pp_basin": 8800,  # 2026-11-20: Port Praski basin: lock, tower, pump houses, sheds, boulevard, hoardings (measured 7776)
 	"kosciuszkowcy": 400,  # 2026-11-20: Pomnik Kościuszkowców from the bridge-ramp photos: the 12 m soldier with the cape, the plinth, the skaters' ledges (measured 245)
 	"sw_krzyz": 5600,  # 2026-12-14 v2: whole L3 cruciform church replacing LoD2 (towers, fat helms, copper roof, facade, terrace)

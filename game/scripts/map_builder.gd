@@ -137,7 +137,6 @@ const BANK_Y := -0.008
 const Y_PATH := 0.04
 const Y_ROAD := 0.06
 const Y_MARK := 0.08
-const FLOOR_HEIGHT := 3.3
 
 const COL := {
 	"ground": Color("#bdb6a3"),

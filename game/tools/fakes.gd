@@ -1160,6 +1160,9 @@ class Sfx extends Node3D:
 	func play(n: String, _gain_db := 0.0, _pitch := 1.0, _bus := &"SFX") -> void:
 		played.append([n, Vector3.INF])
 
+	func horn_player() -> void:
+		play("horn_player")
+
 	func pub_bed(on: bool) -> void:
 		pub_on = on
 
