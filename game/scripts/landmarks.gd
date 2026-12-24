@@ -2261,6 +2261,7 @@ const PARTS: Array[String] = [
 	"mdm",
 	"mdm_houses",
 	"mirek",
+	"mlotek",
 	"muranow",
 	"niecala",
 	"norblin",
