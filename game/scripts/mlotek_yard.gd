@@ -192,7 +192,8 @@ func _wall() -> void:
 	_box(WALL_U.x, WALL_U.y, WALL_V - 0.35, WALL_V, minf(g, h) - 0.4, maxf(g, h) + 0.7, WHITE)
 	var shape := CollisionShape3D.new()
 	var box := BoxShape3D.new()
-	box.size = Vector3(WALL_U.y - WALL_U.x, 1.6, 0.35)
+	# (0.95 m over the ground: a lower solid lifts a car on top of it, check_place_scripts LOW_SOLID)
+	box.size = Vector3(WALL_U.y - WALL_U.x, 1.9, 0.35)
 	shape.shape = box
 	shape.transform = Transform3D(Basis(_a, Vector3.UP, _b), _p((WALL_U.x + WALL_U.y) * 0.5, WALL_V - 0.175, maxf(g, h)))
 	var body := StaticBody3D.new()
