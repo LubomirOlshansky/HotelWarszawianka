@@ -162,11 +162,14 @@ from check_furniture import verify_map as verify_furniture_map
 # Plac Konstytucji car park (2026-12-22, tools/mdm_ground.py + road_objects.json mdm_carpark): 65 cars
 # in the angled bays for the lot bake's 9 (parked 22060 -> 22284), 88 bay lines and 1 lot kerb
 # (markings 13338 -> 13427), the island's asphalt (surfaces 1634 -> 1635).
+# St Florian's Cathedral (2026-12-23, tools/florian_ground.py): 24 trees in the park, on the lawns and in
+# the church garden (trees3d 310398 -> 310542, trees3d_crown 51733 -> 51757), 43 parked cars on Floriańska
+# (parked 22284 -> 22456), the red patch, two walks and 6 rows of setts (surfaces 1635 -> 1644).
 # Plac Krasińskich (2026-12-23, tools/krasinskich_ground.py): 22 trees the scan lacks (trees3d
-# 310398 -> 310530, trees3d_crown 51733 -> 51755), 33 parked cars (parked 22284 -> 22416), 2 slab
-# pavements (surfaces 1635 -> 1637), 16 red cycle strips the streets do not have (markings 13427 -> 13411).
-EXPECTED = {"trees3d": 310530, "pois": 7552, "trees3d_crown": 51755, "parked": 22416,
-            "surfaces": 1637, "markings": 13411, "symbols": 3838, "lamps": 11578,
+# 310542 -> 310674, trees3d_crown 51757 -> 51779), 33 parked cars (parked 22456 -> 22588), 2 slab
+# pavements (surfaces 1644 -> 1646), 16 red cycle strips the streets do not have (markings 13427 -> 13411).
+EXPECTED = {"trees3d": 310674, "pois": 7552, "trees3d_crown": 51779, "parked": 22588,
+            "surfaces": 1646, "markings": 13411, "symbols": 3838, "lamps": 11578,
             "tram_xings": 116, "tram_noses": 34, "kerbs": 9497}
 # Street furniture pilot (2026-12-21): 44 supports and heads, 36 mapped rows suppressed,
 # and six D-6 boards sharing one payload.
@@ -327,6 +330,7 @@ def main() -> int:
     bridge_light_pools(data, report)
     roof_parts_check(data, report)
     deska_check(data, report)
+    florian_check(data, report)
     praga_beach_check(data, report)
     carpark = mlotek_carpark.check(data)
     report("FAIL" if carpark else "OK", "mlotek car park",
@@ -633,6 +637,14 @@ def deska_check(data, report):
     import deska_ground
     problem = deska_ground.check(data)
     report("FAIL" if problem else "OK", "deska garden", problem or "lawn, yard, walk, hedges, thujas and cars in place")
+
+
+def florian_check(data, report):
+    """St Florian's Cathedral's surroundings (tools/florian_ground.py): applied once, its layout invariants hold."""
+    sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+    import florian_ground
+    problem = florian_ground.check(data)
+    report("FAIL" if problem else "OK", "st florian", problem or "park, trees, bays and cars in place")
 
 
 def praga_beach_check(data, report):

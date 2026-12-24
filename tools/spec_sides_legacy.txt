@@ -79,7 +79,6 @@ centralna_north.md
 centrum_gieldowe.md
 centrum_informatyczne_uw.md
 centrum_jasna.md
-centrum_praha.md
 cerkiew.md
 chrystusa_krola.md
 churches.md
@@ -127,7 +126,6 @@ faustyna_klasztor.md
 feniks.md
 filharmonia.md
 filtry.md
-florian.md
 foksal.md
 forest.md
 fort_legionow.md
