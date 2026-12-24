@@ -25,9 +25,10 @@ extends "res://scripts/activity.gd"
 ##
 ## **Smoła's door in pixels** (F 2026-12-24: "a pixel bouncer at the entrance, a cool one", "and the game starts by
 ## itself after a scene, and you can leave it"). Smoła only (`_in_pixels`; the autopilot and the checks without a screen
-## keep the cards): the film `smola_door`, then the bouncer's face asks (pixel_talk.gd). All three right: in, gold. A wrong
-## answer gets "Nie dzisiaj." and Mati's advice, once round the Palm on Rondo de Gaulle'a and back (stages LAP, BACK): the
-## bouncer asks whether it is your first time here (`smola_again`) and lets you in. Then paid, `smola_in`, and the club's game begins with no card between;
+## keep the cards): the film `smola_door`, then the bouncer's face asks (pixel_talk.gd). All three right: in, gold. One
+## mistake he pretends not to hear (silver). The second gets "Nie dzisiaj." and Mati's advice, once round the Palm on Rondo de
+## Gaulle'a and back (stages LAP, BACK): the bouncer asks whether it is your first time here (`smola_again`), and then three
+## questions again. So the door can be failed, but the night doesn't end there. In: paid, `smola_in`, and the club's game begins with no card between;
 ## when the player leaves it (`club_left`, main.gd) comes `smola_out` and the result card with the next chapter's line.
 ##
 ## **Two questlines** (story_quests.gd, F 2026-11-09): "Sekretny rave" starts in person at Mati's
@@ -119,6 +120,9 @@ const DOOR_WORDS := "smola_door"
 ## A strict door turns the player away at the first wrong answer. Off for now (F, 2026-11-10: "with
 ## each answer you can go in"): the three questions stay as the joke, any answer gets you in.
 const DOOR_STRICT := false
+## Wrong answers the pixel door forgives (F, 2026-12-24: "room for a mistake, at least one", and still a door one can fail):
+## one more and it is once round the Palm and three new questions, as often as it takes. The night never ends there.
+const SLIPS := 1
 ## The night's password: one of these, in LEKTI's line and on the door's card.
 const PASSWORDS := ["BETON", "SYRENA", "MGŁA", "TRAMWAJ ZERO", "PRAGA 97", "BAS", "NEON", "PERON"]
 
@@ -253,6 +257,9 @@ var smola_home := {}
 var quiz: Array = []
 var quiz_i := 0
 var quiz_right := 0
+## At the pixel door: wrong answers so far, and his word on the screen that is no question ("slip", "last"; "" a question).
+var quiz_wrong := 0
+var _his_word := ""
 var rejected := 0
 var raves := 0
 var last_pay := {}
@@ -1319,6 +1326,7 @@ func _door() -> void:
 	quiz = door_quiz(password if kind == "rave" and heard else "", _rng)
 	quiz_i = 0
 	quiz_right = 0
+	quiz_wrong = 0
 	if _in_pixels():
 		var film: Array[String] = ["smola_door"]
 		play_scenes([] as Array[String] if _door_seen else film, _face)
@@ -1352,6 +1360,7 @@ func _face() -> void:
 		talk = null
 		_ask()
 		return
+	_his_word = ""
 	_face_ask()
 
 
@@ -1361,33 +1370,45 @@ func _face_ask() -> void:
 	_log("door %d: %s" % [quiz_i + 1, q[0][1]])
 
 
-## He has shown what he thinks of the answer: the next question, or his last word (`quiz_i` past the questions:
-## the player has heard that too). LEFT: the player turned round.
+## He has shown what he thinks of the answer: the next question, the one mistake he forgives, or his last word.
+## LEFT: the player turned round (after his last word that changes nothing).
 func _face_answer(i: int) -> void:
-	if quiz_i >= quiz.size():
+	if _his_word == "last":
 		talk.close()
 		return
 	if i == PixelTalk.LEFT:
 		_turned = true
 		talk.close()
 		return
-	var good := i == int(quiz[quiz_i][2])
-	quiz_right += 1 if good else 0
-	quiz_i = quiz_i + 1 if good else quiz.size()
-	if quiz_i < quiz.size():
+	if _his_word == "slip":
+		_his_word = ""
 		_face_ask()
 		return
-	var last := "passed" if quiz_right >= quiz.size() else "refused"
-	talk.ask("bouncer", _words(last), [_words(last + "_ok")])
+	if i == int(quiz[quiz_i][2]):
+		quiz_right += 1
+	else:
+		quiz_wrong += 1
+	quiz_i += 1
+	var said := "refused" if quiz_wrong > SLIPS else "passed" if quiz_right == quiz.size() else "passed_just"
+	_his_word = "last"
+	if quiz_wrong <= SLIPS and quiz_i < quiz.size():
+		if i == int(quiz[quiz_i - 1][2]):
+			_his_word = ""
+			_face_ask()
+			return
+		said = "slip"
+		_his_word = "slip"
+	talk.ask("bouncer", _words(said), [_words(said + "_ok")])
 
 
 ## The face is gone: back to the car, off round the Palm, or in.
 func _face_gone() -> void:
 	talk = null
-	if _turned:
-		_show_door()
-	elif quiz_right >= quiz.size() or not _errand():
+	if not _turned and quiz_wrong <= SLIPS:
 		_let_in()
+	elif _turned or not _errand():
+		_turned = true
+		_show_door()
 
 
 ## Off round the Palm. False when the map has no lane there.
@@ -1413,13 +1434,17 @@ func _round() -> void:
 	_log("round the Palm")
 
 
-## At the door again. He never remembers a face, or says so.
+## At the door again. He never remembers a face, or says so: three questions from the start.
 func _again() -> void:
+	quiz = door_quiz("", _rng)
+	quiz_i = 0
+	quiz_right = 0
+	quiz_wrong = 0
 	stage = Stage.DOOR
 	clear_target()
 	hide_status()
 	var film: Array[String] = ["smola_again"]
-	play_scenes(film, _let_in)
+	play_scenes(film, _face)
 
 
 ## In: the pay is banked before the films, so that an app closed under them loses nothing.

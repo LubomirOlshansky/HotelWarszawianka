@@ -266,7 +266,7 @@ func _check_lines(digest: PackedStringArray) -> void:
 		for row: Array in [q["q"], q["right"], q["wrong"][0], q["wrong"][1]]:
 			_line_ok("door", row, banned, 42)
 	var door := _tags(all, Rave.DOOR_WORDS, banned)
-	for tag: String in ["refused", "refused_ok", "passed", "passed_ok", "come_back", "status", "lap", "back", "paid", "ticket"]:
+	for tag: String in ["refused", "refused_ok", "slip", "slip_ok", "passed_just", "passed_just_ok", "passed", "passed_ok", "come_back", "status", "lap", "back", "paid", "ticket"]:
 		if int(door.get(tag, 0)) != 1:
 			problems.append("%s: %d lines tagged %s (want 1)" % [Rave.DOOR_WORDS, int(door.get(tag, 0)), tag])
 	for p: String in Rave.PASSWORDS:
@@ -1097,6 +1097,11 @@ func _tell(i: int) -> void:
 		t._process(0.1)
 
 
+## A wrong answer to the question on the screen.
+func _wrong() -> void:
+	_tell((int(_rv.quiz[_rv.quiz_i][2]) + 1) % 3)
+
+
 func _play_pixels() -> void:
 	var c := _rv
 	var pause := PauseReasons.new(self)
@@ -1136,8 +1141,12 @@ func _play_pixels() -> void:
 	_entered.clear()
 	_to_smola()
 	_skip_films()
-	_tell((int(c.quiz[0][2]) + 1) % 3)
-	_ok(c.talk.buttons.size() == 1 and c.quiz_right == 0, "a wrong answer: not tonight")
+	_wrong()
+	_ok(c.talk.question == c._words("slip"), "one wrong answer: he didn't hear it")
+	_tell(0)
+	_ok(c.talk.question == c.quiz[1][0] and c.quiz_right == 0, "and the next question comes")
+	_wrong()
+	_ok(c.talk.question == c._words("refused") and c.quiz_wrong == 2, "the second one: not tonight")
 	_tell(0)
 	_ok(_is(Rave.Stage.LAP) and c.target_position().is_equal_approx(c.palm["at"]) and c.has_target() and not paused and _hud.visible, "the arrow leads to the Palm")
 	_ok(not c.grounded().is_empty() and c.takes_abort(), "no flying on the way, the ✕ works")
@@ -1151,7 +1160,23 @@ func _play_pixels() -> void:
 	_park()
 	_frames(1.2)
 	_ok(c.pixel_scenes != null and c.pixel_scenes.id == "smola_again", "he asks whether it is your first time")
-	_ok(_skip_films() == 2 and _entered.size() == 1 and c.result == Activity.Result.SILVER, "in, silver")
+	_ok(_skip_films() == 1 and _entered.is_empty() and c.talk != null and c.quiz_i == 0 and c.quiz_wrong == 0, "and the door starts again, nobody is in yet")
+	_wrong()
+	_tell(0)
+	_wrong()
+	_tell(0)
+	_ok(_is(Rave.Stage.LAP) and _entered.is_empty(), "it can be failed again, and the night goes on")
+	_pos = c.palm["at"]
+	_frames(0.6)
+	_park()
+	_frames(1.2)
+	_skip_films()
+	for k in 2:
+		_tell(int(c.quiz[k][2]))
+	_wrong()
+	_ok(c.talk.question == c._words("passed_just"), "a mistake on the last question is forgiven too")
+	_tell(0)
+	_ok(_skip_films() == 1 and _entered.size() == 1 and c.result == Activity.Result.SILVER, "two out of three: in, silver")
 	c.club_left()
 	_skip_films()
 	_hud.press(0)
@@ -1171,12 +1196,22 @@ func _play_pixels() -> void:
 	_park()
 	_frames(1.2)
 	_ok(c.talk != null and c.pixel_scenes == c.talk, "back at the door: the bouncer at once, his film was seen")
-	# A map without the roundabout: he lets you in as you are.
+	# A map without the roundabout: drive off and come back.
 	c.palm = {}
 	_entered.clear()
-	_tell((int(c.quiz[0][2]) + 1) % 3)
+	_wrong()
 	_tell(0)
-	_ok(_skip_films() == 1 and _entered.size() == 1, "no Palm on the map: in at once")
+	_wrong()
+	_tell(0)
+	_ok(_is(Rave.Stage.DRIVE) and _hud.visible and not paused, "no Palm on the map: refused, back in the car")
+	_pos = door + Vector3(60, 0, 0)
+	_frames(0.6)
+	_park()
+	_frames(1.2)
+	for k in 3:
+		_tell(int(c.quiz[k][2]))
+	_tell(0)
+	_ok(_skip_films() == 1 and _entered.size() == 1, "and in at the next try")
 	c.club_left()
 	_skip_films()
 	_hud.press(0)
