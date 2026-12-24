@@ -307,6 +307,10 @@ var tapczan_flag := ""
 ## --cow=bar (over the bar), --cow=0 (none); --cow-log.
 var cow_flag := ""
 var cow_log := false
+## The late striker (striker_lift.gd): --striker=call (Halina rings), --striker=fly (taken, near the club), --striker=carry
+## (hooked on), --striker=pitch (over the stadium), --striker=late (the same after the kick-off), --striker=hold / dark (over it for a bench, with and without lamps), --striker=0 (none); --striker-log.
+var striker_flag := ""
+var striker_log := false
 ## Vipkac's questlines (vipkac_shop.gd, vipkac_drop.gd): --vipkac=shop|drop (met a second in),
 ## --vipkac=call (Klaudia rings at once), --vipkac=client (picked up, Pani Bożena rings at once), --vipkac=0
 ## (neither); --vipkac-log (the `vipkac_shop:` and `vipkac_drop:` lines).
@@ -521,6 +525,8 @@ var wet_hold := Vector2.INF
 var film_rain := "-"
 ## --film-splash[=AMOUNT[,PARTS]]: the wheels' splashes and wet tracks (film_splash.gd) for reel takes; "-" = off.
 var film_splash := "-"
+## --film-riders: the close-up runners, cyclists, bikes and motorbikes (film_riders.gd) for reel takes.
+var film_riders := false
 ## --snow-road=X (0..1): the roads this snowy for the run (weather.gd `snow`: the car's grip and
 ## tail swing, the snow trail, the town's traffic; F 2026-12-11), until the snow look sets it itself.
 var snow_road := -1.0
@@ -1147,6 +1153,8 @@ func parse_with(args: PackedStringArray) -> void:
 			film_rain = arg.trim_prefix("--film-rain").trim_prefix("=")
 		elif arg == "--film-splash" or arg.begins_with("--film-splash="):
 			film_splash = arg.trim_prefix("--film-splash").trim_prefix("=")
+		elif arg == "--film-riders":
+			film_riders = true
 		elif arg.begins_with("--wet-hold="):
 			var pair := arg.trim_prefix("--wet-hold=").split(",")
 			if pair.size() == 2 and pair[0].is_valid_float() and pair[1].is_valid_float():
@@ -1294,6 +1302,10 @@ func parse_with(args: PackedStringArray) -> void:
 			cow_flag = arg.trim_prefix("--cow=")
 		elif arg == "--cow-log":
 			cow_log = true
+		elif arg.begins_with("--striker="):
+			striker_flag = arg.trim_prefix("--striker=")
+		elif arg == "--striker-log":
+			striker_log = true
 		elif arg.begins_with("--vipkac="):
 			vipkac_flag = arg.trim_prefix("--vipkac=")
 		elif arg == "--vipkac-log":
