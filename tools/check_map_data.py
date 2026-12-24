@@ -163,8 +163,11 @@ from check_furniture import verify_map as verify_furniture_map
 # (markings 13338 -> 13427), the island's asphalt (surfaces 1634 -> 1635).
 # Aleje Ujazdowskie before Pod Gigantami (2026-12-23, tools/ujazdowskie_ground.py): the gate's drive of
 # setts (surfaces 1635 -> 1636) and two bicycle symbols (symbols 3838 -> 3840).
-EXPECTED = {"trees3d": 310398, "pois": 7552, "trees3d_crown": 51733, "parked": 22284,
-            "surfaces": 1636, "markings": 13427, "symbols": 3840, "lamps": 11578,
+# St Florian's Cathedral (2026-12-23, tools/florian_ground.py): 24 trees in the park, on the lawns and in
+# the church garden (trees3d 310398 -> 310542, trees3d_crown 51733 -> 51757), 43 parked cars on Floriańska
+# (parked 22284 -> 22456), the red patch, two walks and 6 rows of setts (surfaces 1636 -> 1645).
+EXPECTED = {"trees3d": 310542, "pois": 7552, "trees3d_crown": 51757, "parked": 22456,
+            "surfaces": 1645, "markings": 13427, "symbols": 3840, "lamps": 11578,
             "tram_xings": 116, "tram_noses": 34, "kerbs": 9497}
 # Street furniture pilot (2026-12-21): 44 supports and heads, 36 mapped rows suppressed,
 # and six D-6 boards sharing one payload.
@@ -325,6 +328,7 @@ def main() -> int:
     bridge_light_pools(data, report)
     roof_parts_check(data, report)
     deska_check(data, report)
+    florian_check(data, report)
     praga_beach_check(data, report)
     carpark = mlotek_carpark.check(data)
     report("FAIL" if carpark else "OK", "mlotek car park",
@@ -628,6 +632,14 @@ def deska_check(data, report):
     import deska_ground
     problem = deska_ground.check(data)
     report("FAIL" if problem else "OK", "deska garden", problem or "lawn, yard, walk, hedges, thujas and cars in place")
+
+
+def florian_check(data, report):
+    """St Florian's Cathedral's surroundings (tools/florian_ground.py): applied once, its layout invariants hold."""
+    sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+    import florian_ground
+    problem = florian_ground.check(data)
+    report("FAIL" if problem else "OK", "st florian", problem or "park, trees, bays and cars in place")
 
 
 def praga_beach_check(data, report):

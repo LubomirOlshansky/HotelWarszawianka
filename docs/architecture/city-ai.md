@@ -36,6 +36,9 @@ traffic.gd      every AI car: one Driver per car on the graph, drawn as one Mult
      │    │              to a hospital) or the fire engine (BUS pool shape 2, to a fire), the honk
      │    │              at a green, the Elka's lines and its stall at a green, the wedding convoy (traffic.gd add_car,
      │    │              DRESS_*: CAR pool) (docs/design/road-life.md)
+     │    ├─ street_pursuit.gd  the police chasing somebody else past the player: a Pasatini (TAXI
+     │    │              pool) and one police unit in the role `pursuit`, both on the racer driver, in
+     │    │              the ambulance's slot (docs/design/road-life.md, "Pościg")
      │    └─ road_rules.gd  its pure rules: respect for giving way, blocking, a hit at fault; the
      │                   beat of street moments for all four owners that stage them (section 6)
      └─ loud_cars.gd     a supercar meet parked by the road
@@ -343,7 +346,7 @@ traffic Driver because the campus paths are not in the lane graph.
   the existing runner and cyclist MultiMeshes. `tools/street_sample.sh --clubs` reports readable
   occurrences on the five-minute street rigs.
 - **The beat of street moments** (`road_rules.gd`, docs/design/eventful-drives.md, ADR-0050).
-  `crash_scenes.gd`, `road_life.gd`, `packs.gd` and `city_life.gd` each keep their own timers and one
+  `crash_scenes.gd`, `road_life.gd`, `packs.gd`, `city_life.gd` and `place_scenes.gd` each keep their own timers and one
   `Recency`, and ask the others' `moment_status` before staging anything. Big moments share a slot
   and `major_gap`, small ones have `small_gap`, `apart` keeps the sizes from landing together, and
   a kind the player saw rests `kind_gap` (`pacing.json` `street_moments`). main.gd introduces the

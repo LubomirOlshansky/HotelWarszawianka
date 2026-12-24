@@ -1147,6 +1147,8 @@ class Sfx extends Node3D:
 	var siren := Vector3.INF
 	## True while the last siren asked for was the fire engine's.
 	var siren_fire := false
+	## True while it was the police's (street_pursuit.gd).
+	var siren_patrol := false
 
 	func horn(at: Vector3, reason: int) -> void:
 		horns.append(at)
@@ -1157,9 +1159,10 @@ class Sfx extends Node3D:
 		play_at("horn_double" if two_tone else "horn", at, gain_db)
 		return true
 
-	func ambulance_siren(at: Vector3, fire := false) -> void:
+	func ambulance_siren(at: Vector3, fire := false, patrol := false) -> void:
 		siren = at
 		siren_fire = fire
+		siren_patrol = patrol
 
 
 ## city_sounds.gd for a check with no city sounds (TD-11 group 3): the crowds asked for, by id.
