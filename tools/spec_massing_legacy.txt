@@ -54,7 +54,6 @@ generation_park_xz.md
 gwardii.md
 harczyk.md
 hortus.md
-hotel_warszawa.md
 jablkowscy.md
 jacek.md
 jarmark.md
@@ -100,7 +99,6 @@ moderna.md
 mpw.md
 msn.md
 narodzenia.md
-nbp.md
 niecala7.md
 niepokalanego.md
 nikidw.md
@@ -153,7 +151,6 @@ rodziny_maryi.md
 rodziny_maryi_pawilon.md
 rondo-dmowskiego.md
 rondo1.md
-rynek.md
 sala_faustyny.md
 saski.md
 scena_relax.md
@@ -181,7 +178,6 @@ teatr.md
 teatr_polski.md
 tides.md
 torwar.md
-towarowa22.md
 trojca.md
 trojca_solec.md
 uczennice_boskiego_mistrza.md

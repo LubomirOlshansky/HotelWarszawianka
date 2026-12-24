@@ -195,6 +195,8 @@ const AT_HITTER := 9.6
 const AT_HIT := 14.8
 const AT_AMBULANCE := 22.4
 const SPAN := 25.0
+## The big scenes shorter than SPAN ask for no more road than they stand on (m), so more blocks have room for one.
+const SPANS := {"taxi": 15.0, CAUGHT: 15.0, "tow": 17.0, "sober": 20.0}
 const HITTER_TURN := 0.32
 const HITTER_OFF := -0.35
 const HIT_TURN := -0.14
@@ -207,6 +209,8 @@ const TALK_REACH := 50.0
 const TALK_GAP := Vector2(2.6, 4.2)
 ## Past FAR m (and out of sight) the scene goes early.
 const PASSED_DISTANCE := 65.0
+## A scene's middle this near (m) to the route's line is on the player's way.
+const ON_ROUTE := 14.0
 const UNSEEN_RETRY := Vector2(3.0, 6.0)
 const MINOR_SHARE := 0.25
 const PARCELS_SHARE := 0.25
@@ -546,7 +550,7 @@ func step(dt: float) -> void:
 	var dist := away.length()
 	var passed := dist > PASSED_DISTANCE and away.dot(_heading) > 0.0
 	var expired: bool = float(scene["age"]) >= float(scene["life"]) and scene.get("van") == null
-	var missed := _recency.needs_observation() and (_stale_route(scene) \
+	var missed := _recency.needs_observation() and (_off_route(scene) \
 			or (bool(scene.get("promised", false)) and (not promised or _van_stage == VanStage.ENDED)))
 	var tow_stage: int = scene.get("tow_stage", 0)
 	var leaving := scene.has("release_at") or tow_stage == 1 or tow_stage == 2
@@ -692,6 +696,29 @@ func _stale_route(spot: Dictionary) -> bool:
 			or not guide.route_snapshot_valid(spot["route_generation"], spot["route_revision"]))
 
 
+## The way changed after the scene was put there and doesn't pass it any more. A target that moves, or a turn
+## missed, measures the same street again: a scene still on it stays, and belongs to the new route. So does one
+## while the new way is still being measured or the target is gone: age and distance end it. One where the new
+## target is goes.
+func _off_route(placed_scene: Dictionary) -> bool:
+	if not _stale_route(placed_scene):
+		return false
+	var snapshot := guide.route_snapshot() if guide != null else {}
+	if snapshot.is_empty():
+		return false
+	var mid: Vector2 = placed_scene["mid"]
+	var goal: Vector2 = guide.hud.markers.destination
+	if mid.distance_to(goal) < ENTRANCE_CLEAR or not _off_entrances(Vector3(mid.x, 0.0, mid.y)):
+		return true
+	var points: PackedVector2Array = snapshot["points"]
+	for i in points.size() - 1:
+		if Geometry2D.get_closest_point_to_segment(mid, points[i], points[i + 1]).distance_to(mid) <= ON_ROUTE:
+			placed_scene["route_generation"] = snapshot["generation"]
+			placed_scene["route_revision"] = snapshot["revision"]
+			return false
+	return true
+
+
 func _retry(van: bool, major := true) -> void:
 	var delay := _rng.randf_range(UNSEEN_RETRY.x, UNSEEN_RETRY.y)
 	if van:
@@ -721,7 +748,9 @@ static func _is_major(kind: String) -> bool:
 
 
 static func scene_span(kind: String) -> float:
-	return MINOR_SPAN if kind == "minor_crash" else Pavement.ALONG * 2.0 if kind in Pavement.KINDS else SPAN
+	if kind == "minor_crash" or kind == "delivery":
+		return MINOR_SPAN
+	return Pavement.ALONG * 2.0 if kind in Pavement.KINDS else float(SPANS.get(kind, SPAN))
 
 
 ## A spot for a scene: an edge of a main or secondary road (class 0-1) with 2+ lanes, not on a

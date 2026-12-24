@@ -49,7 +49,7 @@ func _run() -> void:
 		var game := Match3D.new()
 		root.add_child(game)
 		game.enter({"seed": seed_value, "level": 1, "auto_play": true, "stay_on": true,
-			"mode": &"quick", "players": STORY if story else Match3D.PLAYERS,
+			"mode": &"quick", "players": STORY if story else _players(visit),
 			"settings": {"sound": false, "voices": false}})
 		game.set_process(false)
 		var bones: Array[Skeleton3D] = []
@@ -110,6 +110,11 @@ func _run() -> void:
 		OS.delay_msec(25)
 		await process_frame
 	quit(0 if _errors.is_empty() else 1)
+
+
+## The four plain bodies first, then your pair against pairs of the cup, with their hats and glasses on.
+func _players(visit: int) -> Array:
+	return ["alex", "mia", "leo", "ines"] if visit == 0 else Match3D.PLAYERS + (Match3D.Pairs.pair(visit)["players"] as Array)
 
 
 func _check_story(athletes: Array[Athlete], bones: Array[Skeleton3D], leo_triangles: int) -> void:

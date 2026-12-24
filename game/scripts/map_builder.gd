@@ -3673,6 +3673,15 @@ func _hold_grid() -> void:
 		for j in range(maxi(0, ceili((r.position.y - z0) / step)), mini(nz, floori((r.end.y - z0) / step) + 1)):
 			for i in range(maxi(0, ceili((r.position.x - x0) / step)), mini(nx, floori((r.end.x - x0) / step) + 1)):
 				_t_h[j * nx + i] = maxf(_t_h[j * nx + i], float(e[1]))
+	for e: Array in GRID_HOLD_RINGS:
+		var ring := PackedVector2Array(e[0])
+		var r := Rect2(ring[0], Vector2.ZERO)
+		for q in ring:
+			r = r.expand(q)
+		for j in range(maxi(0, ceili((r.position.y - z0) / step)), mini(nz, floori((r.end.y - z0) / step) + 1)):
+			for i in range(maxi(0, ceili((r.position.x - x0) / step)), mini(nx, floori((r.end.x - x0) / step) + 1)):
+				if Geometry2D.is_point_in_polygon(Vector2(x0 + i * step, z0 + j * step), ring):
+					_t_h[j * nx + i] = clampf(_t_h[j * nx + i], float(e[1]), float(e[2]))
 
 
 ## [box, level]: grid nodes held at the street's level. The WKD's slot by Varso (rail_cut.gd
@@ -3681,6 +3690,16 @@ func _hold_grid() -> void:
 ## (F, 2026-12-03: "a kind of road going down"). The street there stands at 14.0-14.5 m; the slot
 ## itself is carved by the cutting (rail_cut.gd FLOORS, WALLED), not the grid (check_rail_cut).
 const GRID_HOLD_BOXES: Array = [[RailCut.WKD_BOX, 14.0]]
+## Turned plots held between two levels, [ring, at least m, at most m]. Towarowa 22 (2026-12-24): GUGiK flew
+## over the building pits and earth heaps, 2 m under and 1 m over the streets round them (12.2-13.3 m); the
+## finished quarter is level paving. The second ring is the strip along Towarowa, whose carriageway lies
+## at 12.2-12.5 m (held at 12.6 m it bulged under the traffic, check_walk SAG); the third is the pit's edge
+## by Prosta, where the street is lower too. Nodes a street stands on must keep the street's own level.
+const GRID_HOLD_RINGS: Array = [
+	[[Vector2(-2608.3, 469.3), Vector2(-2337.4, 377.7), Vector2(-2262.5, 599.4), Vector2(-2533.4, 691.0)], 12.6, 13.4],
+	[[Vector2(-2621.6, 473.7), Vector2(-2608.3, 469.3), Vector2(-2533.4, 691.0), Vector2(-2546.7, 695.4)], 12.25, 13.4],
+	[[Vector2(-2585.6, 445.8), Vector2(-2527.8, 426.2), Vector2(-2523.0, 440.5), Vector2(-2580.8, 460.0)], 12.2, 13.4],
+]
 
 
 ## How far past a ring's grown outline the drawn ground's cells go fine (a sub-cell touching it).
@@ -15569,6 +15588,15 @@ const SQUARE_FRONT_R := 48.0
 ## by hand (a stand-in until the Mac photo check).
 const RYNEK_PALETTE_R := 75.0
 const RYNEK_PASTELS := ["#e3b560", "#dd9a85", "#a9c2a0", "#9bbdd0", "#ecc5c0", "#f0e5c8", "#cf7d59", "#bfaed0", "#dfc78c"]
+## The unnamed houses behind the square that the reel frame shows, by the middle of their box, in the
+## colours of the 3D view (2026-12-23). They win over the hash and over OpenStreetMap's colour.
+const RYNEK_ROUND := [
+	[Vector2(-813.8, -1828.5), "#d3c8a8"], [Vector2(-822.2, -1836.5), "#b7a59c"], [Vector2(-782.7, -1833.7), "#cfc4aa"],
+	[Vector2(-826.8, -1668.8), "#d98a70"], [Vector2(-779.0, -1671.8), "#d8bd90"], [Vector2(-767.8, -1660.9), "#cdb48c"],
+	[Vector2(-804.6, -1652.5), "#e4ddce"], [Vector2(-793.1, -1654.7), "#e0d6c0"], [Vector2(-783.1, -1648.2), "#d9cdb4"],
+]
+## Their tiles, weathered towards the square's own roofs (rynek_houses.gd RH_OLD_TILE).
+const RYNEK_OLD_TILE := Color("#96584a")
 const RYNEK_NAMED := {
 	"Kamienica Fukierowska": "#e8c6a3",
 	"Kamienica pod św. Anną": "#d99b7c",
@@ -16115,9 +16143,14 @@ func _tenement_facades(pos: PackedVector3Array, nrm: PackedVector3Array, col: Pa
 			look = Color(PLAC_PASTELS[hsh % PLAC_PASTELS.size()]).lerp(look, 0.25)
 		if box.get_center().distance_to(OldTownRoofs.RYNEK) < RYNEK_PALETTE_R:
 			look = _rynek_look(str(bld.get("name", "")), str(bld["c"]), hsh, look)
+		var tiles := _tile_colour(hsh)
+		for r: Array in RYNEK_ROUND:
+			if box.get_center().distance_to(r[0]) < 1.5:
+				look = Color(str(r[1]))
+				tiles = tiles.lerp(RYNEK_OLD_TILE, 0.45)
 		looks.append(look)
 		seeds.append(fposmod(hsh * 0.6180339887, 1.0))
-		roofs.append(_tile_colour(hsh))
+		roofs.append(tiles)
 		for gx in range(floori(box.position.x / cell), floori(box.end.x / cell) + 1):
 			for gz in range(floori(box.position.y / cell), floori(box.end.y / cell) + 1):
 				var key := Vector2i(gx, gz)

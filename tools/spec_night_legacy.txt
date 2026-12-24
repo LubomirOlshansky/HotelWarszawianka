@@ -64,7 +64,6 @@ gmach_chemii.md
 gwardii.md
 harczyk.md
 hortus.md
-hotel_warszawa.md
 instytut_techniki_cieplnej.md
 intraco.md
 jablkowscy.md
@@ -118,8 +117,6 @@ msn.md
 muzeum_etnograficzne.md
 muzeum_niepodleglosci.md
 narodzenia.md
-nbp.md
-nbp_centrala.md
 niecala7.md
 niepokalanego.md
 nik.md
@@ -180,7 +177,6 @@ rodziny_maryi.md
 rodziny_maryi_pawilon.md
 rondo-dmowskiego.md
 rondo1.md
-rynek.md
 sad_okregowy.md
 sala_faustyny.md
 saski.md
@@ -214,7 +210,6 @@ teatr.md
 teatr_polski.md
 tides.md
 torwar.md
-towarowa22.md
 trojca.md
 trojca_solec.md
 uczennice_boskiego_mistrza.md

@@ -5503,6 +5503,12 @@ System Trace: the iPhone 11 at ×2 holds 60 at its lowest GPU clock, Loop G1 abo
 
 ## Map data
 
+**Plac Powstańców Warszawy as finished in September 2026 (2026-12-23).** `tools/powstancow_square.py`
+lays the maze's golden gravel, its granite walk and four paving stripes (`surfaces` 1634 -> 1641), tones
+22 mapped walks and plants 54 young trees in rows (`trees3d` 309030 -> 309354, `trees3d_crown` 51505 ->
+51559). It is a pass of `bake_osm.py` after the deska pass and can run again on the finished map: it takes
+out its own items first. The beds' plants, instruments and people are `plac_powstancow.gd`'s.
+
 **Road layers made to agree (2026-12-23, F: "why is this road spoiled").** `tools/road_layers.py`, the
 last of the road post-passes (after quay_water), fits the layers that separate passes had moved apart:
 566 tram bed and grass cross-sections back to their kerb, 303.7 km of white line along kerbs turned
@@ -5592,6 +5598,9 @@ ground puts main's LoD2 triangles (lod2.bin, map pack 3) back away from the corn
 "deck refs" fails any element that lies away from its deck group's pieces. #1297's access lanes go on
 with `tools/graft_graph.py` (main as FRESH, the merged map as BASE). Walk keys: new or changed only in
 the corner and its seam band (280 new, 19 changed); check_solids TOTAL 46796 unchanged.
+**Plac Konstytucji ground (2026-12-23)**. `tools/mdm_square_ground.py` runs after the car park's pass: 92 young trees on
+the square and along the tram bed (appended after the scan part, whose order `lots.json` `tree_edits` counts on), the
+slab and tram-bed colours, and the green stretch of tram track. Counts: trees3d 311472, trees3d_crown 51912.
 **Warszawa Centralna ground (2026-12-03)**. `tools/centralna_ground.py` (pass stamp 3) runs
 after the final barrier and parked-row passes. It lays asphalt in both car parks and granite along
 the station fronts and at the south stair wells, paints bays along each lot's whole frontage in
@@ -6375,7 +6384,7 @@ Command-line options (after `--`). They are parsed in `game/scripts/dev_flags.gd
 | `--photo-log` | loop MW-6: print `fotka:` lines (open, close, `fotka: saved user://photos/... (WxH)`) and `kadr:` lines (`kadr: n ok (<id> ...)` or `kadr: none (why)`) |
 | `--crowd=0\|1\|2` | loop MW-3: the night and river crowds off (nothing built, no cost), normal (default) or doubled; the Low tier halves them |
 | `--night-log` | loop MW-3: print `night:` lines: the sites at the start, a summary every minute (`night: 01:00 day 6 · queues … smola 24 … · rejections 1 · car lines 0 · dawn walkers 30 · roof 0, steps 24, plan_c 28 · police on`), each rejection, line, police unit and the dawn routes |
-| `--life=0\|1\|2` | loop MW-4: everyday life (dogs, riders, runners, Kolka, Hyrax, the Wiralek fascias and the "Na czasie" job) off (nothing built), normal (default) or doubled; the Low tier halves it |
+| `--life=0\|1\|2` | loop MW-4: everyday life (dogs, riders, runners, Kolka, Hyrax, the Wiralek fascias and the "Na czasie" job, the Rynek's skaters and strollers) off (nothing built), normal (default) or doubled; the Low tier halves it |
 | `--boars=off\|auto\|force\|show`, `--boar-site=ID`, `--boar-log` | wild boar families (dziki.gd, 2026-12-20): off, by the hour and place (default), a family at once out of view at a site of game/data/dziki.json near the view (and again whenever one goes), or (show, for shots) on the path nearest the view in sight; only one site; a line per family, scare and touch |
 | `--blvd-t=S` | Schodki nad Wisłą Phase B (2026-11-19): the steps' life (patrol, walkers, queues, scooters: scripts/boulevard_life.gd) starts S seconds into its loops, so a shot at the steps finds the patrol where you aim the camera (the loops are closed-form in the clock; `--time=dusk` is a Friday 19:30, `--time=day` a Friday 14:00: Policja with a dog and a second pair / Straż Miejska) |
 | `--dogs-log` | loop MW-4: print `dogs:` lines: the minute's summary (`dogs: 07:30 day 5 · 10 walkers (Powiśle / Plac Zbawiciela ×2) · 2 at trees · barks 0 · horn lines 0`), each bark and horn line |
@@ -6450,9 +6459,9 @@ Command-line options (after `--`). They are parsed in `game/scripts/dev_flags.gd
 | `--rave-call` | secret rave (`rave.gd`): LEKTI's break-in on MORDOR FM now (with his voice) and Ziomek rings a second later, whatever the time |
 | `--rave-smola` | secret rave: Ziomek rings now for the club night at Smoła (the door's three questions, then the room) |
 | `--rave-club` | secret rave: straight into Smoła's cutaway room (option A: the jungle, the DJ, the dancers, the lights, TAŃCZ, PATIO and WYJDŹ) |
-| `--decks` | Za deckami (`decks_match.gd`, `club.gd`): straight into a DJ set in Smoła's room (it sets `--rave-club` too; the set starts 1 s after entering, once a run) |
-| `--decks-bot=perfect\|mid\|poor\|none` | Za deckami: a bot plays the set (`decks_sim.gd`'s bots), the view closes itself 2.5 s after the receipt |
-| `--decks-log` | Za deckami: `decks:` lines (the start and its tracks, each mix's grade, `decks: over: <TIER> avg <x> paid <zł>/<respect>`, a frame note 3 s into the set). Verify step `decks-run` |
+| `--dawn` | Do świtu (`dawn_match.gd`, `club.gd`): straight into Smoła's room, where the night starts by itself (it sets `--rave-club` too) |
+| `--dawn-bot=perfect\|mid\|poor\|none` | Do świtu: a bot plays the night (`dawn_sim.gd`'s bots), the view closes itself 2 s after the receipt |
+| `--dawn-log` | Do świtu: `dawn:` lines (the start, `over: tier <n>` with the result). Verify step `dawn-run` |
 | `--padel-match[=HOUR]` | arcade padel (padel_match.gd): straight onto the DESKA court at HOUR (default 12; 20 is the floodlit night), the match plays itself, the game quits at its end |
 | `--padel-hall` | with `--padel-match`: the covered PALETY PADEL hall look (Błonia) instead of the open DESKA court |
 | `--padel-3d` | the 3D padel mode (padel3d/match3d.gd) is offered at both courts; with `--padel-match` the match opens in it at once |

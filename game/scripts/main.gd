@@ -2112,12 +2112,11 @@ func _build_places(data: Dictionary, world: Node3D) -> void:
 			return [heli.global_position, heli.speed() * 3.6, true]
 		return [car.global_position, car.vel.length() * 3.6, false]
 	var ctx := {
-		"data": data,
-		"dialogue": dialogue,
+		"data": data, "dialogue": dialogue,
 		"clock": tod.local_clock,
 		"focus": func() -> Vector3: return cam_focus,
 		"vehicle": vehicle_now, "parked": soft_things.add_parked,
-		"logs": {"tamka": flags.tamka_log, "front_study": flags.front_study}, "weather": weather, "film_cast": flags.film_cast,
+		"logs": {"tamka": flags.tamka_log, "front_study": flags.front_study}, "weather": weather, "life": flags.life_flag > 0, "film_cast": flags.film_cast,
 	}
 	await places.build(map, ctx, flags.solo_site)
 
@@ -3446,6 +3445,7 @@ func _on_club_left() -> void:
 	hud.visible = not flags.hide_hud
 	car.process_mode = Node.PROCESS_MODE_INHERIT
 	_cut_camera()
+	if rave != null: rave.club_left()  # Mati's night at Smoła ends outside, after the game in the club
 
 
 # --- the shisha night ---------------------------------------------------------------------------
@@ -3605,6 +3605,7 @@ func _build_ctx() -> GameCtx:
 	_ctx.graph = graph
 	_ctx.traffic = traffic
 	_ctx.place_car = _place_car; _ctx.fcam = fcam; _ctx.walkers = walkers; _ctx.lend_view = func(v: int) -> void: _set_view(v if v >= 0 else settings.camera_view, false, false)
+	_ctx.car_view = func() -> float: return fcam.start_from(base_size, true, false)  # a line of its own: a lambda takes the rest of its line
 	_ctx.jobs = jobs
 	_ctx.rides = rides
 	_ctx.police = police
@@ -4892,7 +4893,7 @@ func _quest_entries() -> Array:
 				Vector2.INF, Rides.COLOUR, "ride"))
 	if tapczan != null:
 		out.append(tapczan.quest_entry())  # the pub and the Kraftowa crawl's door (SIDE JOBS)
-	out.append_array(chairs.quest_entries() if chairs != null else [])  # the Spire's staff door, once invited
+	for a: Activity in activities.list: out.append_array(a.quest_entries() if a.has_method("quest_entries") else [])  # the Spire's staff door, once invited; the street races
 	if garage != null and not garage.quest_entry().is_empty():
 		out.append(garage.quest_entry())
 	if missions != null and missions.can_request():
@@ -5143,7 +5144,7 @@ func _settings_state() -> Dictionary:
 			"pads": settings.pads if hud == null else (0 if hud.arrows_layout else 1),
 			"left_handed": int(settings.left_handed), "auto_pour": int(settings.auto_pour), "arrow": settings.arrow, "nav_hints": settings.nav_hints, "lang": Lang.CODES.find(Lang.code), "stats": int(settings.stats),
 			"where": _feedback_where(), "snow_road": 1 if weather.snow > 0.0 else 0,
-			"chairs_3d": int(settings.chairs_3d), "previous": wallet != null and wallet.previous_ready(),
+			"chairs_3d": int(settings.chairs_3d), "race_spots": int(settings.race_spots), "previous": wallet != null and wallet.previous_ready(),
 			"feel_locked": activities != null and activities.busy()}.merged(FeelTune.state(car))
 
 
@@ -5276,8 +5277,8 @@ func _on_setting(key: String, value: Variant, batch := false) -> void:
 			return
 		"drift", "chairs", "closed_race":
 			return  # DEV → BOKIEM / KRZESŁA / TOR: drift_stadium.gd's, chair_race.gd's and closed_race.gd's own (`_ask_in`), nothing to save
-		"chairs_3d":
-			settings.chairs_3d = int(value) == 1  # Circle Back's floor 38 (chair_race.gd makes its view when on)
+		"chairs_3d", "race_spots":
+			settings.set(key, int(value) == 1)  # Circle Back's floor 38 (chair_race.gd makes its view when on); closed_race.gd's starts
 		"new_game", "previous_game":
 			_on_new_game.call_deferred(key == "previous_game")  # G14: NOWA GRA in the settings (confirmed by two taps)
 			return
@@ -5373,6 +5374,7 @@ func _unstuck() -> void:
 	if boat_race != null and boat_race.recover_player():
 		if boat_race.boating(): _boat_frame(); car.reset_physics_interpolation(); _cut_camera()  # v2 off the boat: v2_camera_reset
 		return
+	if activities.recover_player(): return  # a run with its own way back
 	if car.in_water:
 		_tow_out_of_water()
 		return
@@ -5950,12 +5952,13 @@ func _process(dt: float) -> void:
 	hud.update_minimap(Vector2(pos.x, pos.z), heading, deg_to_rad(cam_yaw), speed)
 	# The see-through hole: aimed at the cabin and smaller for the helicopter, which is
 	# rarely hidden; a full-size one cuts into the roof edge it has landed on.
-	var car_view := cam.global_transform.affine_inverse() * (pos + Vector3(0, 3.5 if flying else 1.0, 0))
+	var seen := activities.shown(pos)  # a quest's picture opens it at its people
+	var car_view := cam.global_transform.affine_inverse() * (seen + Vector3(0, 3.5 if flying else 1.0, 0))
 	# F 2026-12-07: the window opens under a deck too, and reaches ahead to the street the car drives
 	# into (follow_camera.gd PEEK_*: the forward peek).
-	var peek := fcam.peek_point(pos, Vector3.ZERO if flying else car.vel, flying, dt)
+	var peek := fcam.peek_point(seen, Vector3.ZERO if flying else car.vel, flying, dt)
 	var hole_size := clampf(cam.size * 0.11, minf(7.0, cam.size * 0.2), 20.0) * (0.55 if flying else 1.0)
-	var hole := hole_size * fcam.ghost_gate(map, cam.global_transform.basis, pos, flying, flags.ghost_debug > 0, dt, _deck_hid, peek)
+	var hole := hole_size * fcam.ghost_gate(map, cam.global_transform.basis, seen, flying, flags.ghost_debug > 0, dt, _deck_hid, peek)
 	# F 2026-12-19: a tree crown over the car opens the leaves' hole alone (follow_camera.gd `crowned`).
 	var leaf_hole := hole_size * fcam.crown_shown()
 	if flags.no_ghost or top_down or eyes.on:
@@ -5964,7 +5967,7 @@ func _process(dt: float) -> void:
 	building_mat.set_shader_parameter("fade_radius", hole)
 	for m: ShaderMaterial in _wall_marks_material():  # W9: the words on walls go with their wall
 		m.set_shader_parameter("fade_radius", hole)
-	_update_ghost(pos, car_view, peek)
+	_update_ghost(seen, car_view, peek)
 	for m in map.fade_materials:
 		m.set_shader_parameter("car_view", car_view)
 		m.set_shader_parameter("fade_radius", (leaf_hole if m == map.leaf_material else hole) * 0.8)
@@ -6676,8 +6679,7 @@ func _toggle_vehicle() -> void:
 		if car.in_water:
 			return  # the tow is on its way
 		if not First10.heli_available(wallet):
-			var words := First10.flight_locked_words()
-			hud.toast(str(words[0]), str(words[1]), Messages.ALERT)
+			hud.explain_locked()
 			return
 		if hud.refuse_locked():
 			return  # 13 Dec: the H key and the pad obey a locked HELI chip too (one toast, hud.gd)
@@ -7053,7 +7055,7 @@ func _update_camera(dt: float) -> void:
 	else:
 		fcam.stop_turning()
 		cam_yaw = lerpf(cam_yaw, cam_yaw_target, 1.0 - exp(-8.0 * dt))
-	cam_yaw = cam_yaw if top_down or fcam.eyed() else activities.turned(cam_yaw)  # a quest's picture
+	cam_yaw = cam_yaw if fcam.eyed() else activities.turned(cam_yaw, top_down)  # a quest's picture
 	_boat_look = boat_race.look(dt) if boat_race != null and not flying else Vector2.ZERO  # the Szprotka look
 	var basis := Basis.from_euler(Vector3(deg_to_rad(_view_pitch()), deg_to_rad(cam_yaw), deg_to_rad(_boat_look.y)))
 	var focus := vehicle.get_global_transform_interpolated().origin
@@ -7207,7 +7209,7 @@ var _boat_look := Vector2.ZERO  ## boat_race.gd `look` this frame: (degrees lowe
 var boat_camera_reset := func() -> void: fcam.reset_boat_frame(); _boat_look = Vector2.ZERO; _view_size = base_size; cam_focus = car.global_position if is_instance_valid(car) and car.is_inside_tree() else cam_focus  # WORKAROUND(arch): TD-53, every v2 exit hands the view back to the car
 ## The camera's pitch this frame: the road view's straight down, or the player's setting.
 func _view_pitch() -> float:
-	return TOP_DOWN_PITCH if top_down else activities.tilted(minf(fcam.pitch_now(camera_pitch) + _boat_look.x, -10.0))
+	return activities.tilted(TOP_DOWN_PITCH if top_down else minf(fcam.pitch_now(camera_pitch) + _boat_look.x, -10.0))
 
 
 func _camera_far(distance: float, size: float, driving := false) -> float:

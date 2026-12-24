@@ -556,6 +556,11 @@ func _chairs(f: Dictionary) -> void:
 	var ids := func(tabs: Array) -> Array:
 		return (_tab(tabs, "rivals")["items"] as Array).map(func(x: Dictionary) -> String: return str(x["id"]))
 	_expect(not "job_chairs" in ids.call(QuestBook.tabs(g)), "the chair race's row shows before its invite")
+	var street := f.duplicate(true)
+	street["entries"] = (street["entries"] as Array) + [Lines.entry("race_spot_koszyki_loop", "closed_race", Lines.Line.CAR, "Koszyki", "Koszyki", Vector2(-1000.2, 1246.8), Color.GOLD)]
+	var street_at := QuestBook.find(QuestBook.tabs(street), "job_closed_race")
+	_expect(str(street_at[0]) == "rivals" and QuestBook.icon("closed_race") != null and QuestBook.words("job_closed_race")[1] != "job_closed_race",
+			"the street race's row, its words and icon under RACES: %s" % [street_at])
 	var door := Lines.entry("chairs_door", "chairs", Lines.Line.CAR, "Wyścig krzeseł", "Chair race", Vector2(-2712.5, 237.6), Color.GOLD)
 	g["entries"] = (g["entries"] as Array) + [door]
 	g["chairs"] = {"league": "etat", "league_w": ["ETAT", "FULL-TIME"], "races": 7, "wins": 2, "lap": 20.31, "race": 62.05,

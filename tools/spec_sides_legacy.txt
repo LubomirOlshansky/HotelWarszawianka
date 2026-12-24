@@ -148,7 +148,6 @@ holiday_inn.md
 hortus.md
 hoserow.md
 hotel_mazowiecki.md
-hotel_warszawa.md
 ibis_budget.md
 ibis_stare_miasto.md
 ibis_styles.md
@@ -321,8 +320,6 @@ muzeum_zoologii.md
 narodzenia.md
 nautilus.md
 nawiedzenia_nmp.md
-nbp.md
-nbp_centrala.md
 ncs.md
 neofilologii.md
 niecala7.md
@@ -462,7 +459,6 @@ rondo1.md
 rostkowski.md
 rotunda.md
 rpo.md
-rynek.md
 sad_okregowy.md
 sad_rejonowy_ogrodowa.md
 sala_faustyny.md
@@ -522,7 +518,6 @@ teppera_duckerta.md
 tides.md
 torwar.md
 torwar2.md
-towarowa22.md
 tower75.md
 tower_white.md
 trojca.md

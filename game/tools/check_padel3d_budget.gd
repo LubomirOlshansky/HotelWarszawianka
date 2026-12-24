@@ -11,22 +11,26 @@ const Crowd := preload("res://scripts/padel3d/crowd.gd")
 # Columns correspond to COUNTS. The side variants reuse the same four scene
 # instances, and the side geometry in play covers both walls.
 # 2026-12-22: +1 surface, +56 triangles, +1 material for the spot a swipe aims at, drawn only while a finger swipes.
+# 2026-12-24: +1 surface, +1 material for the ball's trail and sparks (fx3d.gd, one draw while something flies, none
+# otherwise); the players wear hats, glasses and buns, part of their own surface: up to 13,000 more triangles.
 const BASELINE := {
 	"deska": [
-		[41, 149793, 32, 140069, 13, 120723, 33, 0, 9, 1522688],
-		[42, 173131, 33, 163407, 14, 143147, 33, 0, 9, 1522688],
-		[42, 173407, 33, 163683, 14, 143091, 33, 0, 9, 1522688],
-		[42, 173407, 33, 163683, 14, 143091, 33, 0, 9, 1522688],
-		[42, 173407, 33, 163683, 14, 143091, 33, 0, 9, 1522688],
+		[42, 162772, 33, 153048, 13, 133662, 34, 0, 7, 998400],
+		[43, 186110, 34, 176386, 14, 156086, 34, 0, 7, 998400],
+		[43, 186386, 34, 176662, 14, 156030, 34, 0, 7, 998400],
+		[43, 186386, 34, 176662, 14, 156030, 34, 0, 7, 998400],
+		[43, 186386, 34, 176662, 14, 156030, 34, 0, 7, 998400],
 	],
 	"palety": [
-		[46, 147539, 37, 137815, 10, 90329, 34, 0, 12, 1851392],
-		[46, 183687, 37, 173963, 10, 91097, 34, 0, 12, 1851392],
-		[46, 212017, 37, 202293, 10, 91097, 34, 0, 12, 1851392],
-		[46, 212017, 37, 202293, 10, 91097, 34, 0, 12, 1851392],
-		[46, 212017, 37, 202293, 10, 91097, 34, 0, 12, 1851392],
+		[47, 160518, 38, 150794, 10, 103268, 35, 0, 10, 1327104],
+		[47, 196666, 38, 186942, 10, 104036, 35, 0, 10, 1327104],
+		[47, 224996, 38, 215272, 10, 104036, 35, 0, 10, 1327104],
+		[47, 224996, 38, 215272, 10, 104036, 35, 0, 10, 1327104],
+		[47, 224996, 38, 215272, 10, 104036, 35, 0, 10, 1327104],
 	],
 }
+## The cup round whose pair has the most triangles (Seba and Mati).
+const HEAVIEST := 1
 const STATIC_SIGNS := {"deska": 3, "palety": 7}
 const FAR_FOLIAGE_HIGH := 16297 # At least 20% below the 3a 20,372 triangle batch.
 const COUNTS := ["surfaces", "triangles", "visible_surfaces", "visible_triangles",
@@ -100,7 +104,7 @@ func _run() -> void:
 			var match_node: CanvasLayer = script.new()
 			root.add_child(match_node)
 			match_node.enter({"quality": tier, "seed": 3, "indoor": venue == "palety",
-				"auto_play": true, "stay_on": true, "measure": _measure,
+				"mode": &"cup", "cup": {"round": HEAVIEST}, "auto_play": true, "stay_on": true, "measure": _measure,
 				"settings": {"sound": _measure, "voices": _measure}})
 			if _measure:
 				print("padel3d budget: %s/%d visit %d construction_ms %s build_pipelines %s" % [

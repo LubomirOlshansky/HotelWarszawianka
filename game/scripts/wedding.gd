@@ -5,9 +5,13 @@ extends "res://scripts/activity.gd"
 ## behind the neighbours' rope (the brama), and drives with it to Karowa and onto Most Świętokrzyski.
 ##
 ## The run is a row of stops (data/wedding.json `stops`), each reached one way (`by`: the road, a lane of the Old
-## Town, a leg of the convoy) and closed one way (`end`: a photo, the rope). Phase 2: at a photo stop the couple
-## take their picture themselves; the viewfinder and the album come in phase 3, which is why the quest is off
-## without its flag. The convoy is wedding_convoy.gd, the figures at a stop are one scene_cast.gd a stop.
+## Town, a leg of the convoy) and closed one way (`end`: a photo, the rope). The convoy is wedding_convoy.gd, the
+## figures at a stop are one scene_cast.gd a stop.
+##
+## A photo stop (`Shoot`): the couple walk to their place, the HUD gives way to the viewfinder (wedding_finder.gd),
+## and one tap takes the screen as it is (fotka.gd `snap`). What the picture is worth depends only on the second of
+## the couple's round (wedding_shoot.gd). Up to SHOTS a stop, the best goes in the album; nobody has to tap, for
+## the couple then take one themselves. The album's files are user://photos/wedding/STOP.jpg.
 ##
 ## On a leg of the convoy the target is the leg's stop, not the leader: the way there is the leader's way, and a
 ## target that drives would have the road guide search the map again every few seconds.
@@ -29,12 +33,16 @@ const LaneGraph := preload("res://scripts/lane_graph.gd")
 const Props := preload("res://scripts/scene_props.gd")
 const Models := preload("res://scripts/models.gd")
 const Cast := preload("res://scripts/scene_cast.gd")
+const Shot := preload("res://scripts/wedding_shoot.gd")
+const Finder := preload("res://scripts/wedding_finder.gd")
+const Fotka := preload("res://scripts/fotka.gd")
 
 const DATA := "res://data/wedding.json"
 const WORDS := "wedding_quest"
 const TALK := "wedding_couple"
 const STORY := "wedding"
-## The save's key: {"stop": the last one reached, "done": its picture is taken, "ribbons": [leg 1, leg 2]}.
+## The save's key: {"stop": the last one reached, "done": its picture is taken, "ribbons": [leg 1, leg 2],
+## "shots": {stop id: wedding_shoot.gd Verdict of its picture}}.
 const KEY := "wedding"
 const BEST_MAN := "Krzychu"
 const ROSE := Color("#f29bb8")
@@ -60,12 +68,17 @@ const HEAR := 60.0
 const LINE_GAP := 7.0
 const MUST_SAY: Array[StringName] = [&"wait", &"wave", &"gone_on", &"there"]
 const TICK := 0.25
-## The picture: the walk from the car (m/s, and its seconds at least and at most), then seconds to the click,
-## to the walk back and to the end of it.
-const WALK := 4.0
-const WALK_T := Vector2(1.0, 4.0)
-const CLICK := 1.8
-const POSED := 3.0
+## The album's pictures (none are written in a run that saves nothing).
+const ALBUM_DIR := "user://photos/wedding"
+## Pictures a stop; nobody taps for SELFIE s: the couple take one themselves; one is taken and nobody taps for IDLE s:
+## on we go. A print stays up this long (s), an outtake longer, for its joke.
+const SHOTS := 3
+const SELFIE := 10.0
+const IDLE := 7.0
+const PRINT_T := 1.5
+const OUTTAKE_T := 2.4
+## The test driver taps this far into the moment (s).
+const BOT_TAP := 0.4
 ## The view turns to the picture and back in this long (s).
 const TURN := 0.9
 ## Figures move only this near the player (m).
@@ -86,6 +99,8 @@ const BOT_PACE := 1.8
 const BOT_LANES := 9.0
 
 enum Stage { DRIVE, CONVOY, PHOTO, GATE, DONE }
+## A photo stop: the walk from the car, the viewfinder, a print on the screen, the walk back.
+enum Shoot { WALK, LIVE, PRINT, LEAVE }
 
 var stage := Stage.DRIVE
 var data := {}
@@ -94,6 +109,13 @@ var stop := 0
 ## How full each leg's ribbon got.
 var ribbons: Array[float] = [0.0, 0.0]
 var hoots := 0
+var shoot := Shoot.WALK
+## The pictures of this stop, [verdict, Texture2D or null, its Image or null] each, and the album: stop id -> the verdict of its picture.
+var taken: Array[Array] = []
+var album := {}
+## Where they are kept (a check has its own).
+var album_dir := ALBUM_DIR
+var finder: Finder
 var convoy: Convoy
 var traffic: Traffic
 var graph: LaneGraph
@@ -107,6 +129,7 @@ var last := {}
 var _flag := ""
 var _only := ""
 var _place_car: Callable
+var _car_view: Callable
 var _bot := false
 var _alone := false
 var _cast: Cast
@@ -120,7 +143,13 @@ var _gate_t := 0.0
 var _hold := 0.0
 var _stage_t := 0.0
 var _walk_t := 0.0
-var _clicked := false
+var _shoot_t := 0.0
+var _called := false
+## The album's pictures of this session, by stop id; the rest are read from their files.
+var _pictures := {}
+var _covers: Finder.Album
+var _hud_was := true
+var _files := true
 var _tick_t := 0.0
 var _honk_t := 0.0
 var _said_t := -INF
@@ -131,6 +160,7 @@ var _under_way := false
 var _ghost: Traffic.Driver
 var _mask := -1
 var _most := INF
+var _density := 1.0
 
 
 func install(ctx: GameCtx) -> bool:
@@ -162,6 +192,8 @@ func install(ctx: GameCtx) -> bool:
 	car = ctx.car
 	vehicle = ctx.vehicle
 	_place_car = ctx.place_car
+	_car_view = ctx.car_view
+	_files = not ctx.flags.no_save
 	_bot = "bot" in parts
 	_only = _flag if data["legs"].has(_flag) else ""
 	_alone = _bot and _only != "" and "alone" in parts
@@ -212,6 +244,16 @@ func grounded() -> Array:
 	return _words("grounded") if phase == Phase.RUN else []
 
 
+## Taking off puts the call or the offer off: a yes in the air would start a drive with no car.
+func _process(dt: float) -> void:
+	if phase in [Phase.RING, Phase.OFFER] and bool(vehicle.call()[2]):
+		if phase == Phase.RING:
+			set_aside()
+		else:
+			withdraw()
+	super(dt)
+
+
 func _words(key: String) -> Array:
 	return DialogueTable.words(WORDS, key)
 
@@ -229,15 +271,17 @@ func _saved() -> Dictionary:
 	if not r is Dictionary or not r.get("stop") is int or not r.get("done") is bool or not r.get("ribbons") is Array:
 		return {}
 	var full: Array = r["ribbons"]
-	if r["stop"] < 0 or r["stop"] >= stops().size() or full.size() != ribbons.size() \
+	if not r.get("shots", {}) is Dictionary or r["stop"] < 0 or r["stop"] >= stops().size() or full.size() != ribbons.size() \
 			or full.any(func(x: Variant) -> bool: return not x is float or not is_finite(x)):
+		return {}
+	if r["done"] and r["stop"] == stops().size() - 1:  # the last picture ends the run: nothing to go on to
 		return {}
 	return r
 
 
 func _save(done: bool) -> void:
 	if wallet != null and _only == "":
-		wallet.keep_set(KEY, {"stop": stop, "done": done, "ribbons": ribbons.duplicate()})
+		wallet.keep_set(KEY, {"stop": stop, "done": done, "ribbons": ribbons.duplicate(), "shots": album.duplicate()})
 
 
 func _forget() -> void:
@@ -256,6 +300,8 @@ func _begin() -> void:
 	stop = 0
 	leg = ""
 	ribbons = [0.0, 0.0]
+	album = {}
+	_pictures = {}
 	last = {}
 	_bump_t = 0.0
 	_said_t = -INF
@@ -270,6 +316,7 @@ func _begin() -> void:
 		return
 	stop = at["stop"]
 	ribbons.assign(at["ribbons"])
+	_take_up(at.get("shots", {}))
 	var pose := stand(stop)
 	_place_car.call(pose.origin, pose.basis.get_euler().y)
 	_log("on from %s%s" % [stops()[stop]["id"], "" if at["done"] else ", its picture first"])
@@ -277,6 +324,14 @@ func _begin() -> void:
 		_next()
 	else:
 		_arrived()
+
+
+## The verdicts of a saved run, only sound ones of stops that have a picture.
+func _take_up(saved: Dictionary) -> void:
+	for s: Dictionary in stops():
+		var v: Variant = saved.get(s["id"])
+		if s["end"] == "photo" and v is int and v >= Shot.Verdict.OUTTAKE and v <= Shot.Verdict.FRAME:
+			album[s["id"]] = v
 
 
 func _index(id: String) -> int:
@@ -396,7 +451,7 @@ func _run_tick(dt: float) -> void:
 		Stage.CONVOY:
 			_convoy_tick(dt, v)
 		Stage.PHOTO:
-			_photo_tick()
+			_photo_tick(dt)
 		Stage.GATE:
 			_gate_t += dt
 			if hoots >= HOOTS and _stage_t >= ROPE_FALLS:
@@ -452,7 +507,9 @@ func _convoy_tick(dt: float, v: Array) -> void:
 		return
 	hud.set_quest_dots(PackedVector2Array([Vector2(convoy.lead.pos.x, convoy.lead.pos.z)]), PackedColorArray([Color.WHITE]))
 	_status(d, _words("hint"), convoy.ribbon)
-	if convoy.state == Convoy.State.THERE and absf(convoy.gap) < PARKED_NEAR and slow:
+	# `gap` goes by the road too, and the other carriageway can be as far from the end as the leader is.
+	var beside := Vector2(at.x - convoy.lead.pos.x, at.z - convoy.lead.pos.z).length() < PARKED_NEAR
+	if convoy.state == Convoy.State.THERE and beside and absf(convoy.gap) < PARKED_NEAR and slow:
 		_leg_over()
 
 
@@ -462,6 +519,7 @@ func _leg_over() -> void:
 	_drop_bot()
 	if _only != "":
 		hud.cue("checkpoint")
+		result = Result.NONE  # one leg is no wedding: the questline stays open
 		finish()
 		return
 	ribbons[data["legs"].keys().find(leg)] = convoy.ribbon
@@ -485,7 +543,7 @@ func _arrived() -> void:
 
 func _stop_done() -> void:
 	if stop == stops().size() - 1:
-		_album()
+		_open_album()
 		return
 	_save(true)
 	_next()
@@ -500,54 +558,188 @@ func _next() -> void:
 
 func _open_photo() -> void:
 	stage = Stage.PHOTO
-	_clicked = false
+	shoot = Shoot.WALK
+	taken = []
 	_view = _share(float(stops()[stop]["view"]))
 	_set_cast()
 	if _cast != null:
 		_cast.play(Cast.Clip.ACT)
-	_couple_say("photo_" + stops()[stop]["id"], 3.0)
+	_hud_was = hud.visible
+	# The HUD hears no finger go up while it is hidden (activity.gd `play_scenes`).
+	hud.release_all()
+	hud.visible = false
+	finder = Finder.new()
+	finder.tapped.connect(tap)
+	finder.next_pressed.connect(move_on)
+	finder.paused.connect(func(on: bool) -> void:
+		finder.visible = not on
+		hud.visible = on)
+	add_child(finder)
+	finder.say(_said(DialogueTable.words(TALK, "photo_" + stops()[stop]["id"])))
+
+
+func _said(l: Array) -> String:
+	return Lang.pick(str(l[0]), str(l[1]))
 
 
 ## The view `m` metres tall as a share of the player's own, for `close_shot`; never further out.
 func _share(m: float) -> float:
-	var cam := get_viewport().get_camera_3d() if is_inside_tree() else null
-	return clampf(m / cam.size, 0.05, 1.0) if cam != null and cam.size > 0.0 else 1.0
+	return clampf(m / float(_car_view.call()), 0.05, 1.0) if _car_view.is_valid() else 1.0
+
+
+## How much of the view is the picture's, 0 to 1: it turns there as the couple walk to their place and back again.
+func _turned() -> float:
+	return 1.0 - smoothstep(0.0, TURN, _shoot_t) if shoot == Shoot.LEAVE else smoothstep(0.0, TURN, _stage_t)
 
 
 ## The view turns to the picture's side and, as the couple walk back, to where it was; at the rope it turns up
 ## the street.
-func turn_view(yaw: float) -> float:
-	if phase == Phase.RUN and stage == Stage.GATE and _cast != null:
+func turn_view(yaw: float, from_above := false) -> float:
+	if phase == Phase.RUN and stage == Stage.GATE and _cast != null and not from_above:
 		var way := -Vector2(_cast.spec["along"][0], _cast.spec["along"][1])
 		return rad_to_deg(lerp_angle(deg_to_rad(_yaw), atan2(-way.x, -way.y), smoothstep(0.0, TURN, _gate_t)))
 	if phase != Phase.RUN or stage != Stage.PHOTO:
 		_yaw = yaw
 		return yaw
-	var share := smoothstep(0.0, TURN, _stage_t) * (1.0 - smoothstep(_picture_time() - TURN, _picture_time(), _stage_t))
-	return rad_to_deg(lerp_angle(deg_to_rad(_yaw), deg_to_rad(float(stops()[stop]["look"])), share))
+	return rad_to_deg(lerp_angle(deg_to_rad(_yaw), deg_to_rad(float(stops()[stop]["look"])), _turned()))
 
 
-func _picture_time() -> float:
-	return _walk_t * 2.0 + POSED
+## A picture has its own angle over the ground, whichever the player drives with: its background depends on it.
+func tilt() -> Vector3:
+	if phase != Phase.RUN or stage != Stage.PHOTO:
+		return Vector3.ZERO
+	return Vector3(float(stops()[stop]["pitch"]), _turned(), 1.0)
 
 
-func _photo_tick() -> void:
-	if not _clicked and _stage_t >= _walk_t + CLICK:
-		_clicked = true
-		if sfx != null:
-			sfx.play("phone_shutter", 8.0)
-		var l := DialogueTable.words(WORDS, "taken")
-		hud.toast(str(l[0]) % [photo_number(stop), photo_count()], str(l[1]) % [photo_number(stop), photo_count()])
-	if _stage_t >= _picture_time():
-		_stop_done()
+func _photo_tick(dt: float) -> void:
+	_shoot_t += dt
+	match shoot:
+		Shoot.WALK:
+			if _stage_t >= _walk_t:
+				if _cast != null:
+					_cast.play(Cast.Clip.AFTER)
+				_go_live()
+				finder.say(_said(_words("tap")) if stop == 0 else "")
+		Shoot.LIVE:
+			_live_tick()
+		Shoot.PRINT:
+			var v: int = taken[-1][0]
+			if _shoot_t >= (OUTTAKE_T if v == Shot.Verdict.OUTTAKE else PRINT_T):
+				finder.keep_print(taken[-1][1], v)
+				if taken.size() >= SHOTS:
+					move_on()
+				else:
+					_go_live()
+		Shoot.LEAVE:
+			if _shoot_t >= maxf(_walk_t, TURN):
+				_stop_done()
 
 
-func photo_count() -> int:
-	return stops().filter(func(s: Dictionary) -> bool: return s["end"] == "photo").size()
+func _go_live() -> void:
+	shoot = Shoot.LIVE
+	_shoot_t = 0.0
+	_called = false
+	finder.live(true, SHOTS - taken.size(), not taken.is_empty())
 
 
-func photo_number(i: int) -> int:
-	return stops().slice(0, i + 1).filter(func(s: Dictionary) -> bool: return s["end"] == "photo").size()
+## The viewfinder waits for a tap: the guests shout as the moment comes.
+func _live_tick() -> void:
+	var calls := _cast != null and Shot.calling(_cast.clock)
+	if calls != _called:
+		_called = calls
+		finder.call_out(_said(_words("gorzko")) if calls else "")
+		if calls and sfx != null:
+			sfx.play_at("crowd_cheer", _cast.middle, -8.0)
+	if _bot and not taken.is_empty():
+		move_on()
+	elif _bot and calls and fposmod(_cast.clock, Shot.ROUND) >= Shot.MOMENT.x + BOT_TAP:
+		tap()
+	elif taken.is_empty() and _shoot_t >= SELFIE:
+		_take(Shot.Verdict.ALBUM, _words("selfie"))
+	elif not taken.is_empty() and _shoot_t >= IDLE:
+		move_on()
+
+
+## The shutter: the button, a tap anywhere, M or the pad's A.
+func tap() -> void:
+	if phase != Phase.RUN or stage != Stage.PHOTO or shoot != Shoot.LIVE:
+		return
+	var v := Shot.verdict(_cast.clock if _cast != null else 0.0)
+	_take(v, _words("joke_" + stops()[stop]["id"]) if v == Shot.Verdict.OUTTAKE else _words("said_" + Shot.NAMES[v]))
+
+
+## A picture of what is on the screen now. The figures stand still under the print.
+func _take(v: int, joke: Array) -> void:
+	shoot = Shoot.PRINT
+	_shoot_t = 0.0
+	var shot := [v, null, null]
+	taken.append(shot)
+	if sfx != null:
+		sfx.play("phone_shutter", 8.0)
+	finder.live(false)
+	finder.say("")
+	finder.call_out("")
+	_log("picture %d of %s: %s" % [taken.size(), stops()[stop]["id"], Shot.NAMES[v]])
+	if DisplayServer.get_name() != "headless":
+		finder.visible = false
+		var on := finder
+		await RenderingServer.frame_post_draw
+		if not is_instance_valid(on) or on != finder:
+			return
+		var img := Fotka.snap(get_viewport(), finder.frame(), Finder.PRINT)
+		if img != null:
+			shot[1] = ImageTexture.create_from_image(img)
+			shot[2] = img
+		finder.visible = true
+	finder.flash()
+	finder.show_print(shot[1], v, _said(_words("v_" + Shot.NAMES[v])), _said(joke))
+
+
+## Enough pictures: the best one (of two alike the later) goes in the album, the couple go back to the car.
+func move_on() -> void:
+	if phase != Phase.RUN or stage != Stage.PHOTO or taken.is_empty() or not shoot in [Shoot.LIVE, Shoot.PRINT]:
+		return
+	var best: Array = taken[0]
+	for s in taken:
+		if s[0] >= best[0]:
+			best = s
+	var id: String = stops()[stop]["id"]
+	album[id] = best[0]
+	_pictures[id] = best[1]
+	if _files and best[2] != null:
+		DirAccess.make_dir_recursive_absolute(album_dir)
+		(best[2] as Image).save_jpg("%s/%s.jpg" % [album_dir, id], 0.9)
+	shoot = Shoot.LEAVE
+	_shoot_t = 0.0
+	if _cast != null:
+		_cast.play(Cast.Clip.LEAVE)
+	_drop_finder()
+
+
+func _drop_finder() -> void:
+	if finder == null:
+		return
+	finder.queue_free()
+	finder = null
+	hud.visible = _hud_was
+
+
+func primary() -> bool:
+	if phase == Phase.RUN and stage == Stage.PHOTO:
+		tap()
+		return true
+	return super()
+
+
+func secondary() -> bool:
+	if phase == Phase.RUN and stage == Stage.PHOTO:
+		move_on()
+		return true
+	return super()
+
+
+func photo_stops() -> Array:
+	return stops().filter(func(s: Dictionary) -> bool: return s["end"] == "photo")
 
 
 ## The car stands still while the couple are out of it, and at the rope.
@@ -562,8 +754,12 @@ func hold_car(c: Node) -> void:
 	c.parked = true  # a held brake at a standstill reverses (car.gd)
 
 
+func shows(pos: Vector3) -> Vector3:
+	return _cast.middle if phase == Phase.RUN and stage == Stage.PHOTO and _cast != null and shoot != Shoot.LEAVE else pos
+
+
 func close_shot(focus: Vector3) -> Vector4:
-	if phase != Phase.RUN or _cast == null or not stage in [Stage.PHOTO, Stage.GATE]:
+	if phase != Phase.RUN or _cast == null or not stage in [Stage.PHOTO, Stage.GATE] or (stage == Stage.PHOTO and shoot == Shoot.LEAVE):
 		return super(focus)
 	if stage == Stage.GATE:
 		var mid := focus.lerp(_cast.middle, 0.6)
@@ -578,7 +774,8 @@ func _figures(dt: float, at: Vector3, v: Array) -> void:
 		if one != null and one.middle.distance_to(at) < CAST_NEAR:
 			if stage in [Stage.DRIVE, Stage.CONVOY] and not bool(v[2]):
 				one.dodge(at, Vector2(car.vel.x, car.vel.z))
-			one.pose(minf(dt, 0.25))
+			if one != _cast or stage != Stage.PHOTO or shoot != Shoot.PRINT:
+				one.pose(minf(dt, 0.25))
 
 
 ## The figures of `stop`, standing there: the couple too when they wait for the car (the first stop). Those of
@@ -599,7 +796,7 @@ func _set_cast() -> void:
 		return
 	_cast = Cast.new()
 	_beacon.get_parent().add_child(_cast)
-	_cast.setup(spec, map.ground_height)
+	_cast.setup(spec, Shot.ground(row, map.ground_height) if row.has("couple") else map.ground_height)
 	_cast.wake()
 
 
@@ -628,75 +825,16 @@ func _drop_cast() -> void:
 	_left = null
 
 
-## A photo stop as a scene of scene_cast.gd: `along` is the picture's right, across is towards the camera. Who comes
-## out of a car walks from where it stands now, so a stop's scene is set again when the player is there.
+## The stop's figures (wedding_shoot.gd). Who comes out of a car walks from where it stands now, so a stop's scene is
+## set again when the player is there.
 func _photo_scene(row: Dictionary) -> Dictionary:
-	var yaw := deg_to_rad(float(row["look"]))
-	var right := Vector2(cos(yaw), -sin(yaw))
-	var front := Vector2(sin(yaw), cos(yaw))
-	var at := _point(row["couple"])
-	var feet := float(row.get("feet", 0.0))
-	var there := stage == Stage.PHOTO
 	var cars := {}
-	if there:
+	if stage == Stage.PHOTO:
 		var p: Vector3 = car.global_position
-		cars["car"] = Vector2(p.x, p.z) - at
-		cars["lead"] = Vector2(convoy.lead.pos.x, convoy.lead.pos.z) - at if convoy != null and convoy.leads() else cars["car"]
-		_walk_t = WALK_T.x if row["waiting"] else clampf((cars["car"] as Vector2).length() / WALK, WALK_T.x, WALK_T.y)
-	var cast: Array = []
-	for one: Dictionary in data["party"]:
-		var m := one.merged(row.get("spots", {}).get(one["who"], {}), true)
-		if m["who"] in row.get("away", []):
-			continue
-		var inside: bool = m["from"] == "car" and not row["waiting"]
-		if not there and (inside or (m["from"] == "lead" and not row["waiting"])):
-			continue
-		var home := Vector2(m["at"][0], m["at"][1])
-		var member := {"id": m["who"], "loop": [[0.0, home.x, home.y, m["turn"], "stand", feet]],
-				"escape": [[home.x - 2.5, home.y - 2.0], [home.x + 2.5, home.y - 2.0]]}
-		for key: String in ["thing", "paint", "trousers", "size"]:
-			if m.has(key):
-				member[key] = m[key]
-		if there:
-			var door := home
-			if m["from"] != "place":
-				var d: Vector2 = cars[m["from"]]
-				door = Vector2(d.dot(right), d.dot(front))
-			member["act"] = _posing(m, home, door, feet, m["from"] != "place" and not row["waiting"])
-		cast.append(member)
-	return {"id": "wedding_" + str(row["id"]), "at": row["couple"], "along": [right.x, right.y], "radius": 22.0, "look": [0, 0, 1],
-			"things": "wedding", "loop": 6.0, "act": _picture_time(), "cast": cast}
-
-
-## One member's part in the picture, as the keys of a clip: out of the car (`out`), the pose, the couple back into
-## it. Aunt Bożenka walks into every picture a moment before the click.
-func _posing(m: Dictionary, home: Vector2, door: Vector2, feet: float, out: bool) -> Array:
-	var click := _walk_t + CLICK
-	var pose: String = m.get("pose", "stand")
-	var turn: float = m["turn"]
-	var turn_in: float = m.get("turn_in", turn)
-	var keys: Array = []
-	if out:
-		keys.append([0.0, door.x, door.y, _facing(home - door), "walk", 0.0])
-	else:
-		keys.append([0.0, home.x, home.y, turn, "stand", feet])
-	if m.has("crash"):
-		var into := Vector2(m["crash"][0], m["crash"][1])
-		keys.append([click - 1.3, home.x, home.y, _facing(into - home), "walk", feet])
-		keys.append([click - 0.35, into.x, into.y, 0.0, "up", feet])
-		keys.append([click + 1.2, into.x, into.y, 0.0, "up", feet])
-		return keys
-	keys.append([_walk_t, home.x, home.y, turn, "stand", feet])
-	keys.append([click - 0.5, home.x, home.y, turn_in, pose, feet])
-	keys.append([click + 0.7, home.x, home.y, turn_in, pose, feet])
-	if m["from"] != "place":
-		keys.append([_walk_t + POSED, home.x, home.y, _facing(door - home), "walk", feet])
-		keys.append([_walk_t * 2.0 + POSED - 0.05, door.x, door.y, _facing(door - home), "gone", 0.0])
-	return keys
-
-
-static func _facing(way: Vector2) -> float:
-	return rad_to_deg(atan2(way.x, way.y))
+		cars["car"] = Vector2(p.x, p.z)
+		cars["lead"] = Vector2(convoy.lead.pos.x, convoy.lead.pos.z) if convoy != null and convoy.leads() else cars["car"]
+		_walk_t = Shot.walk_time(row, (cars["car"] as Vector2).distance_to(_point(row["couple"])))
+	return Shot.scene(row, data["party"], cars, _walk_t)
 
 
 # --- the brama ------------------------------------------------------------------------------------
@@ -781,16 +919,17 @@ func _neighbour_say(key: String) -> void:
 
 # --- the end --------------------------------------------------------------------------------------
 
-## [złoty, respect] for a drive with these ribbons.
+## [złoty, respect] for a drive with these ribbons and these pictures: an outtake costs nothing.
 func pay() -> Array:
 	var p: Dictionary = data["pay"]
 	var zl := float(p["base"])
 	for r in ribbons:
 		zl += float(p["ribbon"]) * clampf(r, 0.0, 1.0)
+	zl += float(p["framed"]) * album.values().count(Shot.Verdict.FRAME)
 	return [roundi(zl), int(p["respect"])]
 
 
-func _album() -> void:
+func _open_album() -> void:
 	stage = Stage.DONE
 	var paid := pay()
 	result = Result.GOLD if ribbons.min() >= GOLD_RIBBON else Result.SILVER
@@ -800,13 +939,44 @@ func _album() -> void:
 		wallet.keep_unset(KEY)
 		pay_and_bank(paid[0], paid[1], STORY)
 		wallet.release_save()
-	last = {"pay": paid[0], "respect": paid[1], "ribbons": ribbons.duplicate(), "time": _run_t}
-	var body := _words("album_gold" if result == Result.GOLD else "album_silver")
+	last = {"pay": paid[0], "respect": paid[1], "ribbons": ribbons.duplicate(), "shots": album.duplicate(), "time": _run_t}
+	var spoilt := album.size() == photo_stops().size() and album.values().all(func(v: int) -> bool: return v == Shot.Verdict.OUTTAKE)
+	var body := _words("album_aunt" if spoilt else ("album_gold" if result == Result.GOLD else "album_silver"))
 	var line := _words("album_pay")
 	var full := roundi(100.0 * (ribbons[0] + ribbons[1]) * 0.5)
-	show_card(_words("album_title"), ["%s\n%s" % [body[0], str(line[0]) % [full, paid[0], paid[1]]], "%s\n%s" % [body[1], str(line[1]) % [full, paid[0], paid[1]]]],
+	var pick := _words("album_cover")
+	var text := [0, 1].map(func(i: int) -> String: return "%s\n%s\n%s" % [body[i], str(line[i]) % [full, paid[0], paid[1]], pick[i]])
+	show_card(_words("album_title"), text,
 			PackedStringArray(["%s|%s" % _words("album_ok")]))
-	_log("done: %d zł, ribbons %s, %.0f s" % [paid[0], ribbons, _run_t])
+	_log("done: %d zł, ribbons %s, pictures %s, %.0f s" % [paid[0], ribbons, album, _run_t])
+
+
+## The album's card has its pictures, also when it is put up again.
+func _put_card() -> void:
+	super()
+	if stage != Stage.DONE:
+		return
+	var cover := _covers.cover if is_instance_valid(_covers) else _best()
+	_covers = Finder.Album.new(photo_stops().map(func(s: Dictionary) -> Texture2D: return _picture(s["id"])), hud.pt)
+	_covers.choose(cover)
+	hud.set_card_art(_covers)
+
+
+## The first of the album's best pictures: its cover until the player picks one.
+func _best() -> int:
+	var worth := photo_stops().map(func(s: Dictionary) -> int: return album.get(s["id"], -1))
+	return worth.find(worth.max())
+
+
+## The album's picture of a stop: this session's, else its file; null (an empty frame) when there is none.
+func _picture(id: String) -> Texture2D:
+	if _pictures.get(id) != null:
+		return _pictures[id]
+	var path := "%s/%s.jpg" % [album_dir, id]
+	if not _files or not album.has(id) or not FileAccess.file_exists(path):
+		return null
+	var img := Image.load_from_file(path)
+	return ImageTexture.create_from_image(img) if img != null and not img.is_empty() else null
 
 
 ## Paid already: the album is not given up.
@@ -826,7 +996,10 @@ func _card_pressed(index: int) -> void:
 			else:
 				_drop_rope("rope_sweet")
 		Stage.DONE:
+			var id: String = photo_stops()[_covers.cover]["id"] if is_instance_valid(_covers) else ""
+			var l := _words("cover_" + Shot.NAMES[album.get(id, Shot.Verdict.ALBUM)])
 			finish()
+			hud.toast(str(l[0]), str(l[1]))
 
 
 ## The street's own weddings stay away while ours is on (`target_source` keeps the driving ones off).
@@ -843,6 +1016,7 @@ func _ended() -> void:
 	hud.set_quest_dots(PackedVector2Array(), PackedColorArray())
 	hud.clear_minimap_route(STORY)
 	_hush(false)
+	_drop_finder()
 	_drop_cast()
 	_drop_bot()
 	if convoy != null:
@@ -924,6 +1098,7 @@ static func _point(p: Array) -> Vector2:
 func _start_bot() -> void:
 	if _alone:
 		_most = traffic.density_most
+		_density = traffic.density
 		traffic.density_most = minf(_most, Convoy.TRAFFIC_MOST)
 	_ghost = convoy.test_driver(BOT_PACE)
 
@@ -933,6 +1108,7 @@ func _drop_bot() -> void:
 		return
 	if _alone:
 		traffic.density_most = _most
+		traffic.density = _density
 	traffic.remove(_ghost)
 	_ghost = null
 	if _mask >= 0:

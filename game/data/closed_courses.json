@@ -1,5 +1,5 @@
 {
-	"_note": "Closed race courses (closed_course.gd, closed_race.gd; plan of 2026-12-22). Every place is a map point [x, z] in metres, never a graph index: a re-bake renumbers the junctions. `version` goes up whenever a course's way, line or laps change: a time, a ghost or an online race is only comparable on the same version. `line`: the start and finish line's junction; `gates`: the corner junctions in the order they are driven, one lap; `length` the lap in metres as measured, held by check_closed_race.",
+	"_note": "Closed race courses (closed_course.gd, closed_race.gd; plan of 2026-12-22). Every place is a map point [x, z] in metres, never a graph index: a re-bake renumbers the junctions. `version` goes up whenever a course's way, line or laps change: a time, a ghost or an online race is only comparable on the same version. `line`: the start and finish line's junction; `gates`: the corner junctions in the order they are driven, one lap; `length` the lap in metres as measured, held by check_closed_race; `spot`: where the race starts in the street, at the kerb (none: only from the DEV page); `field`: who races there, the front of the grid first (race_cast.json).",
 	"courses": [
 		{
 			"id": "palace_loop",
@@ -8,7 +8,8 @@
 			"laps": 2,
 			"line": [-1377.5, 249.9],
 			"gates": [[-1468.0, 3.7], [-1064.4, -131.8], [-871.0, 446.1], [-1256.3, 593.6]],
-			"length": 2080
+			"length": 2080,
+			"field": ["iskra", "szefowa", "zaba"]
 		},
 		{
 			"id": "koszyki_loop",
@@ -20,7 +21,9 @@
 			"length": 990,
 			"view": 7,
 			"town": false,
-			"rails": true
+			"rails": true,
+			"spot": [-1000.2, 1246.8],
+			"field": ["kosa", "kombi", "iskra"]
 		}
 	]
 }

@@ -4,11 +4,12 @@ extends "res://scripts/landmarks/shared.gd"
 ## line changed, when the new facade kit parts took that file's extends chain past 30,000 lines.
 
 const MDM_A := Vector2(0.349, 0.937)
-const MDM_STONE := Color("#e6dfcc")
-const MDM_ROOF := Color("#7f7b74")
-const MDM_SLATE := Color("#63646a")
-const MDM_SILVER_ROOF := Color("#969797")
-const MDM_RED_ROOF := Color("#7d3b36")
+const MDM_STONE := Color("#dfdacc")
+## Every roof but two is dark blue-grey felt (3D view, 2026-12-23), with rows of roof windows on it.
+const MDM_ROOF := Color("#6b6e74")
+const MDM_SLATE := Color("#5d6168")
+const MDM_SILVER_ROOF := Color("#b9bfc3")
+const MDM_RED_ROOF := Color("#84433f")
 const MDM_COPPER := Color("#5f8f7d")
 const MDM_BLOCKS := {
 	Vector2(-617.9, 1175.1): ["north_approach", 29.6, MDM_SLATE],
@@ -46,6 +47,10 @@ const MDM_RUN_CENTRES := [
 	Vector2(-610.6, 1404.3), Vector2(-520.9, 1404.2), Vector2(-518.5, 1414.3),
 	Vector2(-541.2, 1400.3), Vector2(-424.8, 1429.1), Vector2(-502.6, 1585.8),
 ]
+
+
+## The flat roofs of the block being built: [ring, height, colour], lowest first.
+var _mdm_decks: Array = []
 
 
 func _find_mdm() -> void:
@@ -87,9 +92,9 @@ func _mdm_centre_box(at: Vector2, half: float) -> PackedVector2Array:
 	])
 
 
-const MDM_TRIM := Color("#ece4d0")
-const MDM_PIER := Color("#d3c39a")
-const MDM_SAND := Color("#cdb98d")
+const MDM_TRIM := Color("#e9e4d8")
+const MDM_PIER := Color("#d2c7ad")
+const MDM_SAND := Color("#cbbd9e")
 const MDM_FRAME := Color("#554c42")
 const MDM_GLASS := Color("#7894aa")
 const MDM_WARM_GLASS := Color("#a98d72")
@@ -101,6 +106,22 @@ const MDM_SHOP_SHARE := 0.90
 ## Existing stone material, with the MDM courtyard grid selected by the UV2.x fraction.
 const MDM_COURT_GRID := M_STONE + 0.125
 const MDM_COURT_BAY := 3.2
+
+## The yard side of these blocks is ochre plaster, not stone.
+const MDM_YARD := {"west_marszalkowska": Color("#c6a07f"), "warynskiego": Color("#c6a07f"), "west_square": Color("#d8bba4"),
+	"west_gallery": Color("#bd9470")}
+const MDM_ROOF_FRAME := Color("#b9bdc0")
+const MDM_ROOF_PANE := Color("#56616c")
+const MDM_OCHRE := Color("#b98f69")
+## The arcade walk before both Marszałkowska wings: a terrace on paired square piers that stands out
+## over the pavement as far as the end pavilions, not a recess (3D view and 2026 street photos).
+## Ring edge of each wing, how far out it stands, and its deck's colour.
+const MDM_TERRACES := {"west_marszalkowska": [2, 7.0, Color("#b9ab93")], "east_marszalkowska": [5, 7.2, Color("#83868a")]}
+const MDM_DECK := 9.75
+const MDM_DECK_SLAB := 1.35
+## Roof windows and flues: the step along the roof and the clear edge (m).
+const MDM_ROOF_STEP := 3.1
+const MDM_ROOF_EDGE := 1.7
 
 enum MdmBase { STOREFRONT, ARCHES, PORTICO, LOBBY }
 enum MdmWindows { STONE_BAYS, PAIRED, CASEMENTS, PILASTER_PAIRED }
@@ -180,12 +201,12 @@ const MDM_STREETS := {
 		3: [[1, 1.25, 1.25, 1], 5, 2, MdmBase.STOREFRONT, MdmWindows.STONE_BAYS],  # SE gate east end
 	},
 	"west_marszalkowska": {
-		2: [[1.12, 1, 1, 1, 1.05, 1, 1, 1, 1, 1, 1.08, 1, 1, 1.12], 4, 14, MdmBase.PORTICO, MdmWindows.PAIRED],  # Marszałkowska west colonnade
+		2: [[1.12, 1, 1, 1, 1.05, 1, 1, 1, 1, 1, 1.08, 1, 1, 1.12], 5, 14, MdmBase.STOREFRONT, MdmWindows.PAIRED],  # Marszałkowska west colonnade
 		5: [[1.12, 1.38, 1.12], 5, 2, MdmBase.STOREFRONT, MdmWindows.CASEMENTS],  # Marszałkowska west south pavilion
 		6: [[1.15, 1.35, 1.35, 1.15], 5, 1, MdmBase.STOREFRONT, MdmWindows.STONE_BAYS],  # Marszałkowska west end toward Zbawiciela
 	},
 	"east_marszalkowska": {
-		5: [[1.12, 1, 1, 1, 1.05, 1, 1, 1, 1, 1, 1.07, 1, 1, 1.12], 4, 14, MdmBase.PORTICO, MdmWindows.PAIRED],  # Marszałkowska east colonnade
+		5: [[1.12, 1, 1, 1, 1.05, 1, 1, 1, 1, 1, 1.07, 1, 1, 1.12], 5, 14, MdmBase.STOREFRONT, MdmWindows.PAIRED],  # Marszałkowska east colonnade
 		0: [[1.12, 1.36, 1.12], 5, 2, MdmBase.STOREFRONT, MdmWindows.CASEMENTS],  # Marszałkowska east south pavilion
 		8: [[1.15, 1.35, 1.35, 1.15], 5, 1, MdmBase.STOREFRONT, MdmWindows.STONE_BAYS],  # Marszałkowska east end toward Zbawiciela
 	},
@@ -232,7 +253,7 @@ const MDM_HOTEL_VERT := Color("#c06137")  # vertical HOTEL on the corner block
 const MDM_DOOR_GOLD := Color("#dfa861")  # HOTEL MDM over the door
 const MDM_PUB_PINK := Color("#db785a")  # the pub's own sign
 const MDM_SILVER := Color(0.88, 0.92, 0.97)
-const MDM_ARCADE_DEPTH := 2.9
+const MDM_ARCADE_DEPTH := 1.8
 const MDM_BAND := 9.5
 ## Word, anchor, outward direction, height above ground, width and colour.
 ## Roof MDM (F's real night photo: warm orange; ZTXz_h135/h180: on the east front parapet of Hotel MDM),
@@ -279,10 +300,10 @@ func _mdm_block(block: String, ring: PackedVector2Array, h: float, roof: Color) 
 	var g := _g
 	var arcades: Array[int] = []
 	var ground := ring
-	var depth := 1.8 if block in ["west_square", "east_square"] else MDM_ARCADE_DEPTH
-	if block in ["east_marszalkowska", "west_marszalkowska", "west_square", "east_square"]:
+	var depth := MDM_ARCADE_DEPTH
+	if block in ["west_square", "east_square"]:
 		var facing_east := Vector2(MDM_A.y, -MDM_A.x)
-		var front := -facing_east if block in ["east_marszalkowska", "east_square"] else facing_east
+		var front := -facing_east if block == "east_square" else facing_east
 		for i in ring.size():
 			var a := ring[i]
 			var b := ring[(i + 1) % ring.size()]
@@ -307,18 +328,24 @@ func _mdm_block(block: String, ring: PackedVector2Array, h: float, roof: Color) 
 	_mode = M_STONE
 	var streets: Dictionary = MDM_STREETS.get(block, {})
 	var wall := MDM_PIER if block == "west_gallery" else MDM_STONE
+	var yard: Color = MDM_YARD.get(block, MDM_STONE)
 	if not arcades.is_empty():
-		_mdm_shell(ground, g - 0.8, g + 5.8, streets, MDM_SAND)
-	_mdm_shell(ring, g + (5.8 if not arcades.is_empty() else -0.8), g + h, streets, wall)
+		_mdm_shell(ground, g - 0.8, g + 5.8, streets, MDM_SAND, yard)
+	_mdm_shell(ring, g + (5.8 if not arcades.is_empty() else -0.8), g + h, streets, wall, yard)
 	_cap(ring, g + h, roof)
 	_collide(ground)
+	_mdm_decks = [[ring, g + h, roof]]
 	_mdm_roofs(block, ring, h, roof)
+	_mdm_roof_life(ring)
 	_g = g
 	_mdm_elevations(block, ring, streets, h, arcades, depth)
+	if MDM_TERRACES.has(block):
+		_mdm_terrace(ring, MDM_TERRACES[block])
 
 
 ## Emit the original walls with a centred window grid UV on the courtyard runs.
-func _mdm_shell(ring: PackedVector2Array, bottom: float, top: float, streets: Dictionary, street_wall: Color) -> void:
+func _mdm_shell(ring: PackedVector2Array, bottom: float, top: float, streets: Dictionary, street_wall: Color,
+		yard := MDM_STONE) -> void:
 	var run := 0.0
 	for i in ring.size():
 		var a := ring[i]
@@ -333,7 +360,7 @@ func _mdm_shell(ring: PackedVector2Array, bottom: float, top: float, streets: Di
 			var first_bay := 2 * (1 + posmod(hash(a), 251))
 			uv_origin = first_bay * MDM_COURT_BAY + (bays * MDM_COURT_BAY - width) * 0.5
 			_mode = MDM_COURT_GRID
-		_wall(a, b, bottom, top, _out(ring, a, b), street_wall if street else MDM_STONE, uv_origin)
+		_wall(a, b, bottom, top, _out(ring, a, b), street_wall if street else yard, uv_origin)
 		run += width
 	_mode = M_STONE
 
@@ -356,15 +383,18 @@ func _mdm_roofs(block: String, ring: PackedVector2Array, h: float, roof: Color) 
 				Vector2(-595.3, 1325.2), Vector2(-603.5, 1328.3)], 11.5, MDM_ROOF)
 		"northeast_gate", "northwest_gate":
 			_mdm_setback(ring, top, 1.7, 2.1, raised)
-			var c := _centre(ring) - MDM_A * 4.2
-			_mdm_roof_step(ring, c, Vector2(2.0, 12.0), top + 1.55, 0.7, MDM_COPPER, 1.8)
-		"north_approach", "piękna_wing", "koszykowa_wing", "piekna_north":
+		"north_approach":
+			_mdm_setback(ring, top, 1.35, 0.85, raised)
+			# The green copper edge that runs round the long Marszałkowska wing.
+			kit_ledge_ring(ring, top - 0.38, 0.44, MDM_COPPER, 0.42)
+		"piękna_wing", "koszykowa_wing", "piekna_north":
 			_mdm_setback(ring, top, 1.35, 0.85, raised)
 		"east_return":
 			_mdm_roof_step(ring, Vector2(-432.7, 1314.3), Vector2(7.5, 13.0), top, 1.2, raised)
 		"hotel":
 			_mdm_setback(ring, top, 1.05, 1.25, MDM_SLATE.darkened(0.16))
-			_mdm_roof_step(ring, Vector2(-502.8, 1389.6), Vector2(9.7, 6.5), top + 1.25, 1.15, MDM_COPPER)
+			_mdm_roof_step(ring, Vector2(-502.8, 1389.6), Vector2(9.7, 6.5), top + 1.25, 1.15, MDM_SLATE.darkened(0.1))
+			kit_ledge_ring(ring, top - 0.38, 0.44, MDM_COPPER, 0.42)
 			_mdm_roof_step(ring, Vector2(-536.1, 1401.0), Vector2(6.2, 7.6), top + 1.25, 0.85, raised)
 			_mdm_hotel_court()
 		"southeast_gate":
@@ -373,8 +403,6 @@ func _mdm_roofs(block: String, ring: PackedVector2Array, h: float, roof: Color) 
 		"east_marszalkowska":
 			_mdm_roof_step(ring, Vector2(-449.0, 1389.5), Vector2(7.0, 7.1), top, 1.4, raised)
 			_mdm_roof_step(ring, Vector2(-423.2, 1461.8), Vector2(7.0, 9.0), top, 1.1, raised)
-			_mdm_attached_mass([Vector2(-439.8, 1393.2), Vector2(-437.0, 1392.2),
-				Vector2(-409.8, 1465.0), Vector2(-412.6, 1466.0)], 8.9, MDM_ROOF)
 		"west_marszalkowska":
 			_mdm_roof_step(ring, Vector2(-502.0, 1408.9), Vector2(8.0, 8.0), top, 1.35, raised)
 			_mdm_roof_step(ring, Vector2(-470.6, 1479.9), Vector2(8.0, 10.0), top, 1.6, raised)
@@ -394,6 +422,7 @@ func _mdm_roof_step(ring: PackedVector2Array, at: Vector2, half: Vector2, bottom
 	for piece: PackedVector2Array in Geometry2D.intersect_polygons(inside, clip):
 		if absf(_area(piece)) > 3.0:
 			_prism(piece, bottom, bottom + height, MDM_TRIM, roof, M_STONE)
+			_mdm_decks.append([piece, bottom + height, roof])
 			if height >= 1.55:
 				_mdm_attic_level(piece, bottom, height)
 
@@ -402,11 +431,103 @@ func _mdm_setback(ring: PackedVector2Array, bottom: float, inset: float, height:
 	for piece: PackedVector2Array in Geometry2D.offset_polygon(ring, -inset, Geometry2D.JOIN_MITER):
 		if absf(_area(piece)) > 8.0:
 			_prism(piece, bottom, bottom + height, MDM_TRIM, roof, M_STONE)
+			_mdm_decks.append([piece, bottom + height, roof])
+
+
+## What the roofs carry in the 3D view: two or three staggered rows of white roof windows with dark
+## glass, and flat dark flues between them. Each stands on the highest deck over its spot, clear of
+## every edge. `ring` is the block's own outline; the grid follows its longest side.
+func _mdm_roof_life(ring: PackedVector2Array) -> void:
+	var longest := 0
+	for i in ring.size():
+		if ring[i].distance_to(ring[(i + 1) % ring.size()]) > ring[longest].distance_to(ring[(longest + 1) % ring.size()]):
+			longest = i
+	kit_front(ring[longest], ring[(longest + 1) % ring.size()])
+	var box := Rect2(_local(ring[0]), Vector2.ZERO)
+	for p in ring:
+		box = box.expand(_local(p))
+	var inner := Geometry2D.offset_polygon(ring, -MDM_ROOF_EDGE, Geometry2D.JOIN_MITER)
+	for column in int(box.size.x / MDM_ROOF_STEP):
+		var u := box.position.x + (float(column) + 0.5) * MDM_ROOF_STEP
+		# The free width at this spot, so a narrow run between two broad ends still gets two rows.
+		for piece: PackedVector2Array in inner:
+			for run: PackedVector2Array in Geometry2D.intersect_polyline_with_polygon(
+					PackedVector2Array([_w(u, box.position.y), _w(u, box.end.y)]), piece):
+				var v0 := _local(run[0]).y
+				var v1 := _local(run[-1]).y
+				var lanes := clampi(roundi((v1 - v0) / 5.0), 1, 5)
+				for lane in lanes:
+					var v := lerpf(v0, v1, (float(lane) + 0.5) / lanes)
+					# shaken off the grid by the spot itself, the same on every phone
+					var shake := absi(hash(Vector2i(roundi(_w(u, v).x), roundi(_w(u, v).y))))
+					_mdm_roof_thing(u + float(shake % 21 - 10) * 0.11, v + float(shake / 21 % 13 - 6) * 0.1, shake / 300 % 10, inner)
+
+
+## A white roof window or a dark flue at one spot of the roof frame, by `pick`; nothing over an edge.
+func _mdm_roof_thing(u: float, v: float, pick: int, inner: Array[PackedVector2Array]) -> void:
+	if pick == 6:
+		return
+	var flue := pick in [1, 4]
+	var half := Vector2(0.42, 1.0) if flue else Vector2(1.45 if pick in [3, 8] else 0.85, 0.75)
+	var y := _mdm_deck_under(_rect(u, v, half.x + 0.1, half.y + 0.1), inner)
+	if y == -INF:
+		return
+	if flue:
+		_kbox(u - half.x, u + half.x, v - half.y, v + half.y, y, y + 1.2, Color("#45484d"))
+		return
+	_kbox(u - half.x, u + half.x, v - half.y, v + half.y, y, y + 0.55, MDM_ROOF_FRAME)
+	_mode = M_STONE
+	_cap(_rect(u, v, half.x - 0.24, half.y - 0.24), y + 0.62, MDM_ROOF_PANE)
+
+
+## The height of the one deck that holds the whole footprint, or -INF where a step or an edge cuts it.
+func _mdm_deck_under(foot: PackedVector2Array, inner: Array[PackedVector2Array]) -> float:
+	var y := -INF
+	for p in foot:
+		if not inner.any(func(piece: PackedVector2Array) -> bool: return Geometry2D.is_point_in_polygon(p, piece)):
+			return -INF
+		var at := -INF
+		for deck: Array in _mdm_decks:
+			if Geometry2D.is_point_in_polygon(p, deck[0]):
+				at = maxf(at, deck[1])
+		if y != -INF and not is_equal_approx(at, y):
+			return -INF
+		y = at
+	return y
+
+
+## One Marszałkowska arcade: the flat deck with its stone parapet, the lit ceiling under it and a
+## pair of giant square piers at every bay line. Cars drive up to the piers, not through them.
+func _mdm_terrace(ring: PackedVector2Array, row: Array) -> void:
+	var a := ring[row[0]]
+	var b := ring[(int(row[0]) + 1) % ring.size()]
+	var w := kit_front_out(a, b, _out(ring, a, b))
+	var deep := float(row[1])
+	var top := _g + MDM_DECK
+	var foot := top - MDM_DECK_SLAB
+	var slab := _rect(w * 0.5, deep * 0.5, w * 0.5, deep * 0.5)
+	_mode = M_LAMP
+	_soffit(slab, foot, MDM_SOFFIT_GLOW)
+	_mode = M_STONE
+	_kbox(0.0, w, deep - 0.45, deep, foot, top + 0.75, MDM_STONE)
+	_cap(slab, top, row[2])
+	kit_face(deep)
+	kit_ledge(0.0, w, foot + 0.55, 0.24, MDM_TRIM, 0.22)
+	kit_ledge(0.0, w, top + 0.62, 0.18, MDM_TRIM, 0.16)
+	_collide_span(slab, foot, top + 0.75)
+	var bays := 14
+	for k in bays + 1:
+		var u := lerpf(1.1, w - 1.1, float(k) / bays)
+		for side: float in [-0.72, 0.72]:
+			_kbox(u + side - 0.42, u + side + 0.42, deep - 0.98, deep - 0.14, _g - 0.5, foot, MDM_TRIM)
+		_kbox(u - 1.3, u + 1.3, deep - 1.12, deep, _g - 0.5, _g + 0.75, MDM_PIER)
+		_collide(_rect(u, deep - 0.56, 1.3, 0.56))
+	kit_face(0.0)
 
 
 func _mdm_attached_mass(points: Array[Vector2], height: float, roof: Color) -> void:
 	var ring := PackedVector2Array(points)
-	_mdm_shell(ring, _g - 0.65, _g + height, {}, MDM_STONE)
+	_mdm_shell(ring, _g - 0.65, _g + height, {}, MDM_STONE, MDM_OCHRE)
 	_cap(ring, _g + height, roof)
 	_collide(ring)
 
@@ -456,11 +577,10 @@ func _mdm_street(plan: Array, h: float, depth: float, balconies: Array, colonnad
 	var shops := int(plan[2])
 	var base := int(plan[3])
 	var look := int(plan[4])
-	var wing := base == MdmBase.PORTICO and depth > 2.0
-	var course := 6.2 if wing else MDM_BAND
+	var course := MDM_BAND
 	var ground := _g
 	var roof := ground + h
-	var start := ground + (7.8 if wing else 10.4)
+	var start := ground + 10.4
 	var pane_h := minf(1.88, (roof - start - 3.0) / (rows * 1.55))
 	var floor := (roof - start - 3.3) / rows
 	var attic_y := roof - 2.05
@@ -677,19 +797,17 @@ func _mdm_shop_level(base: int, shops: int, course: float, depth: float, main: b
 				kit_lobby(u - span * 0.41, u + span * 0.41, shop_h, MDM_GLASS, false, true)
 			kit_shade(0.45, w - 0.45, g + shop_h + 0.17, 0.15, MDM_SAND)
 	kit_face(0.17)
-	if depth <= 2.0 and shops > 0 and main:
+	if shops > 0 and main:
 		# Keep the separate mezzanine above the shop glass on the hero square & Marszałkowska fronts.
 		kit_night("public_dark" if base in [MdmBase.STOREFRONT, MdmBase.LOBBY] or depth > 0.0 else "retail_podium")
 		kit_panes(shop_cols, [g + 7.0], minf(span * 0.45, 1.7), 1.02, MDM_GLASS)
 	if depth > 0.0:
 		for j in range(1, shops):
 			var u := 0.60 + span * j
-			var half := 0.50 if depth > 2.0 else 0.38
+			var half := 0.38
 			kit_face(0.025)
 			kit_wall(u - half, u + half, g - 0.5, g + 5.8, MDM_PIER)
 			_collide(_rect(u, -0.37, half, 0.40))
-			if depth > 2.0:
-				kit_lesenes(u - half, u + half, g + 0.23, g + 5.6, 2, MDM_TRIM, 0.31)
 		kit_face(0.16)
 		kit_ledge(0.49, w - 0.49, g + 5.77, 0.36, MDM_TRIM, 0.29)
 	kit_night(profile)

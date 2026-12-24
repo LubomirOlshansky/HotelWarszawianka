@@ -666,6 +666,7 @@ kordegarda
 kosciuszkowcy
 kossakowski
 koszyki
+koszykowa_35
 kozia9
 krakowiacy
 krasinski
@@ -767,6 +768,8 @@ mokotowska_14
 mokotowska_19
 mokotowska_21
 mokotowska_23
+mokotowska_25
+mokotowska_29a
 mokotowska_square
 monkey_love
 mostowski
@@ -1204,6 +1207,8 @@ pf_lod5635
 pf_lod5813
 pge_hq
 piano_house
+piekna_44
+piekna_46
 pijana
 pilsudski
 pko_branch
@@ -1260,6 +1265,9 @@ potocki
 powisle
 powisle_towers
 powstancow_blue
+powstancow_pavilion
+swietokrzyska14
+powstancow_pergola
 powstancow_ramp
 powszechny
 pp_basin
@@ -1318,7 +1326,11 @@ rotunda
 rotunda_dynasy
 rpo
 rynek
+rynek_barssa
+rynek_dekerta
+rynek_kollataj
 rynek_swieta
+rynek_zakrzewski
 sad_najwyzszy
 sad_okregowy
 sad_rejonowy_ogrodowa
@@ -1358,6 +1370,21 @@ sf_jagiellonska_917
 sf_marszalkowska_wilcza_410
 sf_marszalkowska_wilcza_411
 sf_marszalkowska_wilcza_8905
+sf_powstancow_11882
+sf_powstancow_11883
+sf_powstancow_11884
+sf_powstancow_3197
+sf_powstancow_3199
+sf_powstancow_3201
+sf_powstancow_3205
+sf_powstancow_3212
+sf_powstancow_337
+sf_powstancow_338
+sf_powstancow_4650
+sf_powstancow_5747
+sf_powstancow_5748
+sf_powstancow_6863
+sf_powstancow_7202
 sheraton
 sienkiewicza3
 sienkiewicza4
@@ -1482,6 +1509,7 @@ varso_place
 villa_bogoria
 vitkac
 vizja_park
+warecka_hotel
 warsaw_towers
 warsztat_mirka
 wcc
@@ -1508,6 +1536,7 @@ wilenska_south_east
 wilenska_south_west
 willa_pniewskiego
 willa_raua
+willa_struvego
 wise_point
 wiselka
 witos
@@ -1564,3 +1593,4 @@ zoo_zabinscy
 zus_senatorska
 zygmunt
 zyletkowiec
+karowa_yard

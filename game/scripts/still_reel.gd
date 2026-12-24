@@ -31,6 +31,10 @@ extends Node3D
 ##                  stop at each key
 ##                  "flock": n draws it n times, scattered in the air round its own place; "flap": wingbeats and "spin":
 ##                  turns a loop, in whole numbers
+## "slide": [[metres, degrees], ...] turns a mover's nose off its way, eased between the marks: a car that drifts on snow (+ to the right).
+## "take": [first, last] seconds that are used, for a reel with a hard cut that never closes its loop: only they are checked.
+## "season": "winter" (beside "fps") dresses everyone for snow. "streets": another reel's street card (tools/reel_traffic.py).
+## The winter props are meshes too: still_reel_winter.gd IDS.
 ## A mover that rides on another says "on": its id. "y" is also "roof": the roof under the first key.
 ## Both take "paint", "shape" (the mesh family's shape; for people 0..1 picks trousers, +2 stands still), "scale", "up".
 ## A van also takes "livery": 1 to 5, the courier paints of fleet_looks.gd LIVERIES (its "paint" is then not used).
@@ -42,7 +46,8 @@ const RiderModels := preload("res://scripts/rider_models.gd")
 const PeopleModels := preload("res://scripts/people_models.gd")
 const MotoModels := preload("res://scripts/moto_models.gd")
 const MapBuilder := preload("res://scripts/map_builder.gd")
-const Boar := preload("res://scripts/boar.gd")
+const BoarModels := preload("res://scripts/boar_models.gd")
+const Winter := preload("res://scripts/still_reel_winter.gd")
 const InstanceBuffers := preload("res://scripts/instance_buffers.gd")
 const DIR := "res://data/still_reels/"
 ## Samples along a road (m), and how far a line's corners and the ground's kerb steps are eased (m).
@@ -56,6 +61,9 @@ const HALF := {"car": Vector2(2.3, 0.95), "bike": Vector2(0.9, 0.3), "person": V
 
 var frames := 0
 var fps := 30.0
+## The frames that are checked: the whole loop, or the reel's "take".
+var first_frame := 0
+var last_frame := 0
 var span := 0.0  ## the loop, s
 var view := PackedFloat32Array()  ## the frame `pops` looks at: x, y, z, yaw, pitch, size
 var roads := {}  ## name -> {"p": PackedVector2Array, "y": PackedFloat32Array}
@@ -100,10 +108,16 @@ func setup(spec: Dictionary, map: Node) -> void:
 	_clear = (spec.get("clear", []) as Array).duplicate()
 	for id: String in spec["roads"]:
 		roads[id] = _road(spec["roads"][id])
+	var take: Array = spec.get("take", [0.0, span])
+	first_frame = roundi(float(take[0]) * fps)
+	last_frame = roundi(float(take[1]) * fps)
+	var winter: bool = spec.get("season", "") == "winter"
+	if winter:
+		Winter.bare_trees(map)
 	for d: Dictionary in spec["movers"]:
-		movers.append(_mover(d))
+		movers.append(_mover(d.merged({"winter": winter})))
 	for d: Dictionary in spec["cast"]:
-		var c := d.duplicate()
+		var c := d.merged({"winter": winter})
 		c["kind"] = _kind(d["mesh"])
 		if d.has("keys"):
 			var level: Variant = d.get("y", "ground")
@@ -240,8 +254,10 @@ func _at(road: Dictionary, s: float) -> Vector3:
 static func _kind(mesh: String) -> String:
 	if mesh in ["person", "walker", "runner", "bride", "photographer"]:
 		return "person"
-	if mesh in ["bike", "roadie", "moto", "scooter", "bus"]:
-		return "bus" if mesh == "bus" else "bike"
+	if mesh in ["bus", "plough"]:
+		return "bus"
+	if mesh in ["bike", "roadie", "moto", "scooter", "sledge"]:
+		return "bike"
 	return "car" if mesh in ["car", "taxi", "van", "police"] or mesh.begins_with("player_") or mesh.begins_with("show_") else "thing"
 
 
@@ -315,7 +331,10 @@ func figures(t: float) -> Array:
 			var b := _at(road, s - reach)
 			var side := (a - b).cross(Vector3.UP).normalized() * float(m.get("side", 0.0))
 			side.y += float(m.get("up", 0.0))
-			out.append([m["id"], m["kind"], m["mesh"], _stand((a + b) * 0.5 + side, b - a if m.get("back", false) else a - b, 0.0, m), _paint(m)])
+			var fwd := b - a if m.get("back", false) else a - b
+			if m.has("slide"):
+				fwd = fwd.rotated(Vector3.UP, -deg_to_rad(_eased(m["slide"], s)))
+			out.append([m["id"], m["kind"], m["mesh"], _stand((a + b) * 0.5 + side, fwd, 0.0, m), _boar_step(m, s) if _is_boar(m["mesh"]) else _paint(m)])
 	for c in cast:
 		if c.has("link"):
 			var ends: Array[Vector3] = []
@@ -337,22 +356,47 @@ func figures(t: float) -> Array:
 	return out
 
 
+static func _is_boar(mesh: String) -> bool:
+	return mesh in ["boar", "piglet"]
+
+
+## A boar's stride at `s` metres along its way, as boar.gdshader reads it. Its speed is constant.
+static func _boar_step(m: Dictionary, s: float) -> Color:
+	var kind := BoarModels.PIGLET if m["mesh"] == "piglet" else BoarModels.SOW
+	var speed := float(m["speed"][-1][1])
+	var size := float(m.get("scale", 1.0))
+	var key := hash(str(m["id"]))
+	return BoarModels.custom(kind, BoarModels.step(fposmod(key * 0.37, 1.0), s, speed, size, kind), BoarModels.gait(speed, size, kind), 0.0,
+			kind == BoarModels.PIGLET or key % 2 == 0, fposmod(key * 0.013, 1.0))
+
+
+## The value at `s` of [[metres, value], ...], eased between the marks and held at both ends.
+static func _eased(marks: Array, s: float) -> float:
+	for k in marks.size():
+		if s < float(marks[k][0]):
+			if k == 0:
+				return float(marks[0][1])
+			return lerpf(float(marks[k - 1][1]), float(marks[k][1]), smoothstep(float(marks[k - 1][0]), float(marks[k][0]), s))
+	return float(marks[-1][1])
+
+
 static func _paint(d: Dictionary) -> Color:
 	var c := Color(str(d.get("paint", "#e9e9e6")))
 	if d.has("livery"):
 		c = FleetLooks.pack_livery(int(d["livery"]))
-	c.a = _looks(str(d["mesh"]), float(d.get("shape", 0.0)), hash(str(d["id"])), int(d.get("look", -1)))
+	c.a = _looks(str(d["mesh"]), float(d.get("shape", 0.0)), hash(str(d["id"])), int(d.get("look", -1)), bool(d.get("winter", false)))
 	return c
 
 
 ## What a figure wears, as the number its shader reads: from its own name, so every copy of it is the same
 ## person, or `look` (the bits of rider_models.gd Run and Ride and of models.gd LOOK_*) for a uniform. The
 ## part of `shape` after the point is still the trousers.
-static func _looks(mesh: String, shape: float, key: int, look: int) -> float:
+static func _looks(mesh: String, shape: float, key: int, look: int, winter := false) -> float:
 	match mesh:
 		"runner": return RiderModels.alpha(look if look >= 0 else RiderModels.runner_look(key)) + fposmod(shape, 1.0)
 		"roadie": return RiderModels.alpha(look if look >= 0 else RiderModels.roadie_look(key, false))
-		"person", "walker": return 16.0 * (look if look >= 0 else Models.person_look(key) & ~WINTER) + fposmod(shape, 1.0)
+		"person", "walker", "sledge", "tow_sledge":
+			return 16.0 * (look if look >= 0 else Models.person_look(key, true) if winter else Models.person_look(key) & ~WINTER) + fposmod(shape, 1.0)
 		"bike": return RiderModels.city_alpha(int(shape), key, false)
 		"scooter": return RiderModels.roller_alpha(int(shape), key)
 		"moto": return float(int(shape) | MotoModels.rider_bits(key))
@@ -414,6 +458,8 @@ func _keyed(c: Dictionary, t: float) -> Variant:
 
 ## The traffic, bike and people meshes the city uses, and the few a reel needs of its own.
 static func _mesh(id: String) -> ArrayMesh:
+	if id in Winter.IDS:
+		return Winter.mesh(id)
 	if id.begins_with("show_"):  # the colourful cars made for the reels (show_cars.gd)
 		return (load("res://scripts/show_cars.gd") as GDScript).call("mesh", id.trim_prefix("show_"))
 	match id:
@@ -590,21 +636,18 @@ func _build_pools() -> void:
 		if id.begins_with("player_"):
 			_pools[id] = {"nodes": _hero_nodes(id, most[id])}
 			continue
-		if id in ["boar", "piglet"]:
-			_pools[id] = _boars(id == "piglet", most[id])
-			continue
 		var mm := MultiMesh.new()
 		mm.transform_format = MultiMesh.TRANSFORM_3D
 		mm.use_custom_data = true
 		InstanceBuffers.prepare(mm)
-		mm.mesh = _mesh(id)
+		mm.mesh = BoarModels.mesh() if _is_boar(id) else _mesh(id)
 		mm.instance_count = most[id]
 		InstanceBuffers.whiten(mm)
 		# A box of its own: instances start at the origin, or the whole pool is culled away from it.
 		mm.custom_aabb = AABB(Vector3(-5000.0, -200.0, -5000.0), Vector3(10000.0, 600.0, 10000.0))
 		var mmi := MultiMeshInstance3D.new()
 		mmi.multimesh = mm
-		var mat := Models.material()
+		var mat := BoarModels.material() if _is_boar(id) else Models.material()
 		if id in ["walker", "runner", "roadie", "bike", "scooter"]:
 			if gait == null:
 				gait = _gait()
@@ -634,20 +677,6 @@ func _hero_nodes(id: String, n: int) -> Array:
 	return out
 
 
-## Wild boars (boar.gd), each a rig that trots; their own front is +z, a figure's is -z.
-func _boars(piglet: bool, n: int) -> Dictionary:
-	var pool := {"nodes": [], "rigs": []}
-	for i in n:
-		var rig := Boar.build(Boar.Wings.NONE, piglet)
-		var holder := Node3D.new()
-		(rig["root"] as Node3D).rotation.y = PI
-		holder.add_child(rig["root"])
-		add_child(holder)
-		pool["nodes"].append(holder)
-		pool["rigs"].append(rig)
-	return pool
-
-
 func _place(t: float) -> void:
 	var used := {}
 	var cam := get_viewport().get_camera_3d()
@@ -659,8 +688,6 @@ func _place(t: float) -> void:
 		used[f[2]] = i + 1
 		if pool.has("nodes"):
 			(pool["nodes"][i] as Node3D).transform = f[3]
-			if pool.has("rigs"):
-				Boar.pose_trot(pool["rigs"][i], fposmod(t, span) + i * 0.13, 2.6)
 		else:
 			(pool["mm"] as MultiMesh).set_instance_transform(i, f[3])
 			(pool["mm"] as MultiMesh).set_instance_custom_data(i, f[4])
@@ -679,11 +706,16 @@ func _place(t: float) -> void:
 func faults() -> PackedStringArray:
 	var out := PackedStringArray()
 	var seen := {}
+	var ids := {}
+	for m in movers + cast:
+		ids[m["id"]] = true
 	for m in movers:
 		if m.has("on"):
+			if not ids.has(m["on"]):  # a sledge whose boar was left out glides by itself
+				out.append("%s rides on %s, who is not in the cast" % [m["id"], m["on"]])
 			seen["%s and %s" % [m["on"], m["id"]]] = true
 			seen["%s and %s" % [m["id"], m["on"]]] = true
-	for n in range(0, frames, 3):
+	for n in range(first_frame, last_frame, 3):
 		var figs := figures(n / fps)
 		for i in figs.size():
 			for j in range(i + 1, figs.size()):
@@ -726,7 +758,7 @@ func crossings() -> PackedStringArray:
 		return PackedStringArray(["no fences in the map to check against"])
 	var seen := {}
 	var was := {}
-	for n in range(0, frames + 1, 3):
+	for n in range(first_frame, last_frame + 1, 3):
 		var count := {}
 		for f: Array in figures(n / fps):
 			if f[1] in ["line", "thing"] and not f[2] in ["dog", "boar", "piglet"]:
@@ -761,9 +793,11 @@ func _fence(to: Array, p: Array, low: Array, top: Array) -> void:
 			to.append([a, b, minf(low[j], low[j + 1]) if low.size() > j + 1 else NAN, maxf(top[j], top[j + 1]) if top.size() > j + 1 else NAN])
 
 
-## What is not where it was when the loop closes.
+## What is not where it was when the loop closes. A hard cut ("take") closes none.
 func jumps() -> PackedStringArray:
 	var out := PackedStringArray()
+	if last_frame - first_frame < frames:
+		return out
 	var a := figures(0.0)
 	var b := figures(span)
 	if a.size() != b.size():
@@ -785,8 +819,8 @@ func pops() -> PackedStringArray:
 	for d: Dictionary in movers + cast:
 		if d.has("behind"):
 			behind[d["id"]] = true
-	var was := figures(0.0)
-	for n in range(1, frames + 1):
+	var was := figures(first_frame / fps)
+	for n in range(first_frame + 1, last_frame + 1):
 		var now := figures(n / fps)
 		for way: Array in [[now, was, "appears"], [was, now, "vanishes"]]:
 			for f: Array in way[0]:
@@ -801,7 +835,7 @@ func pops() -> PackedStringArray:
 static func _stands(f: Array, figs: Array) -> bool:
 	var a: Transform3D = f[3]
 	for g: Array in figs:
-		if g[2] == f[2] and g[4] == f[4]:
+		if g[2] == f[2] and (g[4] == f[4] or _is_boar(f[2])):  # a boar's own numbers are its stride
 			var b: Transform3D = g[3]
 			if a.origin.distance_squared_to(b.origin) < 0.4 and a.basis.z.normalized().dot(b.basis.z.normalized()) > 0.95:
 				return true

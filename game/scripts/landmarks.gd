@@ -1460,6 +1460,18 @@ const INFO := {
 	"gaulle": ["Pomnik generała de Gaulle'a",
 			"Maszeruje Alejami od 2005 roku. Kopia tego z Paryża.",
 			"Marching down the Avenues since 2005. A copy of the one in Paris."],
+	"rynek_dekerta": ["Rynek, Strona Dekerta",
+			"Osiem kamienic, siedem kolorów i jedna latarnia na dachu.",
+			"Eight houses, seven colours and a lantern on the roof."],
+	"rynek_barssa": ["Rynek, Strona Barssa",
+			"Kamienice od morelowej po miętową. Pudełko pasteli w skali 1:1.",
+			"Houses from apricot to mint. A box of pastels at full size."],
+	"rynek_zakrzewski": ["Rynek, Strona Zakrzewskiego",
+			"Od rynku poważna, od podwórza różowa.",
+			"Serious on the square, pink in the yard."],
+	"rynek_kollataj": ["Rynek, Strona Kołłątaja",
+			"Kominy wyższe niż ambicje sąsiadów.",
+			"Chimneys taller than the neighbours' ambitions."],
 	"rynek": ["Rynek Starego Miasta",
 			"Serce Starówki, odbudowane po wojnie z gruzów. Pod parasolami kawa, lody i turyści.",
 			"The heart of the Old Town, rebuilt from rubble after the war. Coffee, ice cream and tourists under umbrellas."],
@@ -2090,6 +2102,18 @@ const INFO := {
 	"bibl_krasinskich": ["Gmach Biblioteki Ordynacji Krasińskich",
 			"Dawna biblioteka przy Okólniku 9, z czterema kolumnami.",
 			"The former library at Okólnik 9, with four columns."],
+	"piekna_44": ["Piękna 44",
+			"Biała kamienica bez sąsiadów po bokach. Ma spokój od 1945.",
+			"A white tenement with no neighbours on either side. It has had peace since 1945."],
+	"piekna_46": ["Piękna 46",
+			"Szary biurowiec. W środku też szaro, ale jest ekspres do kawy.",
+			"A grey office block. Grey inside too, but there is a coffee machine."],
+	"willa_struvego": ["Willa Struvego",
+			"Mała willa w wielkich drzewach. Starsza od całego MDM.",
+			"A small villa under big trees. Older than the whole of MDM."],
+	"mokotowska_25": ["Mokotowska 25",
+			"Pół dachu czerwone, pół szare. Głosowali i był remis.",
+			"Half the roof is red, half is grey. They voted and it was a tie."],
 	"mdm": ["MDM",
 			"Marszałkowska Dzielnica Mieszkaniowa, socrealizm z lat 1950–1952.",
 			"The socialist-realist housing district of 1950–1952."],
@@ -2171,9 +2195,11 @@ const PARTS: Array[String] = [
 	"fronts",
 	"jarmark",
 	"karowa",
+	"karowa_yard",
 	"kaw",
 	"kladka",
 	"mdm",
+	"mdm_houses",
 	"mirek",
 	"muranow",
 	"niecala",
@@ -2198,6 +2224,7 @@ const PARTS: Array[String] = [
 	"plac3krzyzy",
 	"railway",
 	"river",
+	"rynek_houses",
 	"row230",
 	"row_231",
 	"row_232",
@@ -2216,8 +2243,10 @@ const PARTS: Array[String] = [
 	"wola",
 	"wola_offices",
 	"pepeo_tower",
+	"towarowa",
 	"fuel",
 	"works",
+	"powstancow",
 ]
 const PART_DIR := "res://scripts/landmarks/"
 
@@ -2661,6 +2690,7 @@ func _find_sites() -> void:
 	_run(&"_find_rynek", [])
 	# The city's Christmas 2026 on the Rynek (F, 2026-12-11): the rink, the canopy, the stalls.
 	_run(&"_find_rynek_swieta", [])
+	_run(&"_find_rynek_houses", [])
 	_run(&"_find_zamkowy_swieta", [])
 	_run(&"_find_arkadia", [])
 	_run(&"_find_forest", [])
@@ -3209,6 +3239,7 @@ func _find_sites() -> void:
 	_run(&"_find_smolna23", [])
 	# The University campus's escarpment wall and furniture (2026-11-15): quiet, so here.
 	_run(&"_find_uw_kampus_quiet", [])
+	_run(&"_find_karowa_yard", [])
 	_run(&"_find_polonia_trybuna", [])
 	_run(&"_find_desa_unicum", [])
 	# The formal garden before Pałac Krasińskich (F's photos, 2026-11-06).
@@ -3252,6 +3283,7 @@ func _find_sites() -> void:
 	_run(&"_find_n16_streets", [])
 	_run(&"_find_jagiellonska", [])
 	_run(&"_find_n18_frontages", [])
+	_run(&"_find_mdm_houses", [])
 	# Houses with street fronts read from F's photos (2026-11-06): game/data/photo_fronts.json.
 	_run(&"_find_photo_fronts", [])
 	# Street blocks with modelled fronts (Nowy Świat, 2026-11-06).
@@ -3274,6 +3306,10 @@ func _find_sites() -> void:
 	_run(&"_find_ratuszowa_targowa_west", [])
 	_run(&"_find_bankowy_east", [])
 	_run(&"_find_branicki_ns", [])
+	_run(&"_find_warecka_hotel", [])
+	_run(&"_find_powstancow_pergola", [])
+	_run(&"_find_powstancow_pavilion", [])
+	_run(&"_find_swietokrzyska14", [])
 	# Petrol stations (game/data/fuel_stations.json), quiet: after the existing picking IDs.
 	_run(&"_find_fuel", [])
 
@@ -3424,6 +3460,8 @@ func build(surface, near := Rect2(), only := "") -> void:
 				_run(&"_build_rynek", [s])
 			"syrenka":
 				_run(&"_build_syrenka", [s])
+			"rynek_dekerta", "rynek_barssa", "rynek_zakrzewski", "rynek_kollataj":
+				_run(&"_build_rynek_houses", [s])  # the houses round the square, a site a side
 			"rynek_swieta":
 				_run(&"_build_rynek_swieta", [s])
 			"zamkowy_swieta":
@@ -3720,6 +3758,18 @@ func build(surface, near := Rect2(), only := "") -> void:
 				_run(&"_build_stygmatow", [s])
 			"palac_sapiehow":
 				_run(&"_build_palac_sapiehow", [s])
+			"powstancow_pavilion":
+				_id = 0
+				_run(&"_build_powstancow_pavilion", [s])
+			"swietokrzyska14":
+				_id = 0
+				_run(&"_build_swietokrzyska14", [s])
+			"powstancow_pergola":
+				_id = 0
+				_run(&"_build_powstancow_pergola", [s])
+			"warecka_hotel":
+				_id = 0
+				_run(&"_build_warecka_hotel", [s])
 			"bonifraterska_10":
 				_id = 0
 				_run(&"_build_bonifraterska_10", [s])
@@ -4128,6 +4178,10 @@ func build(surface, near := Rect2(), only := "") -> void:
 				_run(&"_build_stara_buw", [s])
 			"auditorium_maximum":
 				_run(&"_build_auditorium_maximum", [s])
+			"karowa_yard":
+				_id = 0  # quiet: no card
+				_mark_zone(s)
+				_run(&"_build_karowa_yard", [s])
 			"uw_skarpa":
 				_id = 0  # the escarpment wall: no card, not on the picking grid
 				_run(&"_build_uw_skarpa", [s])
@@ -4602,6 +4656,16 @@ func build(surface, near := Rect2(), only := "") -> void:
 				_run(&"_build_dworzec_wodny", [s])
 			"mdm":
 				_run(&"_build_mdm", [s])
+			"piekna_44":
+				_run(&"_build_piekna_44", [s])
+			"piekna_46":
+				_run(&"_build_piekna_46", [s])
+			"willa_struvego":
+				_run(&"_build_willa_struvego", [s])
+			"mokotowska_25":
+				_run(&"_build_mokotowska_25", [s])
+			"koszykowa_35", "mokotowska_29a":
+				_run(&"_build_mh_kept", [s])  # laser shape kept (a skin); its flues and dormers
 			"mdm_wyzwolenia":
 				_run(&"_build_mdm_wyzwolenia", [s])
 			"vitkac":
