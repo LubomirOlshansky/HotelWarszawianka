@@ -623,12 +623,12 @@ func _build_mokotowska_12(site: Dictionary) -> void:
 	_collide(ring)
 	# Ribbed sheet in two tiers with a dark step between them (3D view, 2026-12-24).
 	var eave := kit_ccw(M12_ROOF_RING)
-	var step_out := _ring_out(eave, -1.3)
-	var step_in := _ring_out(eave, -1.8)
-	var upper := _ring_out(eave, -3.4)
+	var step_out := _ring_out(eave, -1.1)
+	var step_in := _ring_out(eave, -1.6)
+	var upper := _ring_out(eave, -2.7)   # further in, the short corner side folds over
 	_frustum(eave, g + M12_EAVE, step_out, g + 36.9, M12_ROOF)
 	_cap(step_out, g + 36.9, M12_ROOF.darkened(0.45))
-	_frustum(step_in, g + 36.9, upper, g + 38.4, M12_ROOF.darkened(0.06))
+	_frustum(step_in, g + 36.8, upper, g + 38.4, M12_ROOF.darkened(0.06))
 	_cap(upper, g + 38.4, M12_ROOF.darkened(0.3))
 	for i in eave.size():
 		var ribs := int(eave[i].distance_to(eave[(i + 1) % eave.size()]) / 2.4)
@@ -637,7 +637,7 @@ func _build_mokotowska_12(site: Dictionary) -> void:
 		for k in range(1, ribs):
 			var low := eave[i].lerp(eave[(i + 1) % eave.size()], float(k) / ribs)
 			var high := step_out[i].lerp(step_out[(i + 1) % step_out.size()], float(k) / ribs)
-			_beam(Vector3(low.x, g + M12_EAVE + 0.05, low.y), Vector3(high.x, g + 36.95, high.y), 0.13, M12_ROOF.darkened(0.28))
+			_beam(Vector3(low.x, g + M12_EAVE + 0.05, low.y), Vector3(high.x, g + 36.8, high.y), 0.13, M12_ROOF.darkened(0.28))
 	for flue: Array in [[Vector2(-371.4, 1522.0), 1.6], [Vector2(-374.6, 1513.0), 1.1], [Vector2(-372.0, 1507.0), 1.3]]:
 		_mh_box(flue[0], M12_LINE[1] - M12_LINE[0], Vector2(flue[1], 0.5), 37.4, 39.8, Color("#d8d3c8"), Color("#8b8f92"))
 	var width := _mok_front(M12_LINE[0], M12_LINE[1])
