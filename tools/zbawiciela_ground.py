@@ -73,6 +73,8 @@ CORNERS = [
 # The yard wings of Mokotowska 14 are a tenement; mapped as an office they got ribbon windows.
 YARD_HOUSE = (-352.3, 1512.8)
 YARD_KIND = "apartments"
+YARD_WALL = "#e2d8bf"
+YARD_ROOF = "#5f5d62"
 HEDGES = [
     [(-387.8, 1535.5), (-385.7, 1536.1), (-383.3, 1537.6), (-380.3, 1540.8)],
     [(-378.5, 1543.4), (-377.0, 1546.5), (-376.4, 1549.8), (-376.9, 1552.3)],
@@ -176,6 +178,8 @@ def apply(out):
     for b in out["buildings"]:
         if _near(b, [YARD_HOUSE]) and b["kind"] == "office":
             b["kind"] = YARD_KIND
+            b["c"] = YARD_WALL
+            b["rc"] = YARD_ROOF
     out[STAMP] = VERSION
     return (f"zbawiciela_ground: {len(BEDS)} beds, {len(CORNERS)} pavements to the kerb, {len(HEDGES)} hedges, "
             f"{len(TREES)} new trees, {len(MOVED)} moved, {len(tracks)} tracks without sleepers")

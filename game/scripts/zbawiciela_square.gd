@@ -45,7 +45,7 @@ func build() -> void:
 		_line(flat, HUB + way * 0.5, HUB + way * SPOKE)
 	for tip: Vector2 in LONG_SPOKES:
 		_line(flat, HUB + (tip - HUB).normalized() * (SPOKE + LINE_W), tip)
-	pour(flat, false, "ZbawicielaPattern", ANCHOR)
+	pour_summer(flat, false, "ZbawicielaPattern", ANCHOR)   # snow covers it in Zima
 
 	var st := _tool()
 	var cabin := _at(BOX, BOX_YAW)
