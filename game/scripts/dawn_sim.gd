@@ -42,6 +42,7 @@ const WIND := 1
 const LEAP := 2
 ## In the crowd that gathers while the sun is cranked: he waits, and burns on the drop.
 const WAIT := 3
+const HELD_S := 0.1
 ## The last two never look: one thumb after the other six times a second, both at once five times.
 const BOTS := ["perfect", "mid", "poor", "none", "mash", "both"]
 
@@ -56,8 +57,9 @@ class Vamp:
 	var t := 0.0
 	var stun := 0.0
 	var look := 0
-	## Where he stops in the waiting crowd.
+	## Where he stops in the waiting crowd, and how deep in it that is (who burns first).
 	var stop := 0.0
+	var depth := 0
 
 static var _table: Dictionary = {}
 
@@ -128,13 +130,14 @@ var events: Array[Dictionary] = []
 var _plan: Array[Dictionary] = []
 var _next_id := 0
 var _look := 0
-## A tap that came in the last moment of a whiff's lock is played when it ends (0 none).
-var _held := 0
+## Taps that came in the last moment of a whiff's lock (HELD_S), by side, are played when it ends.
+var _held: Array[int] = []
 ## The tick now and the one of the last swing at nobody: two thumbs in one tick are one moment, so the
 ## empty side does not take the other side's blow away.
 var _tick := 0
 var _whiff_tick := -1
 var _missed := 0
+var _combo_was := 0
 var _miss_t := 0.0
 var _bot := ""
 var _bot_rng := RandomNumberGenerator.new()
@@ -169,6 +172,16 @@ func cranked() -> float:
 ## The bonus lamps lit past a full crank, 0..4.
 func lamps() -> int:
 	return clampi((pulled - int(pulls[round_i])) / int(over_turns), 0, 4)
+
+
+## A tap now would count (or be held for the moment it does): the golden marks show only then.
+func ready() -> bool:
+	return phase == FIGHT and lock <= HELD_S
+
+
+## The game was interrupted: nothing tapped before it is played after it.
+func let_go() -> void:
+	_held.clear()
 
 
 ## Whom a tap on `side` would strike now (null nobody): the taps, the marks under the vampires and the
@@ -240,10 +253,11 @@ func tick() -> void:
 	_miss_t += DT
 	if lock > 0.0:
 		lock -= DT
-		if lock <= 0.0 and _held != 0:
-			var s := _held
-			_held = 0
-			tap(s)
+		if lock <= 0.0 and not _held.is_empty():
+			var hands := _held.duplicate()
+			_held.clear()
+			for s: int in hands:
+				tap(s)
 	var r: Array = ROUNDS[round_i]
 	# The next wave sets off while the last one still burns, so that it arrives on its beats.
 	while phase != CRANK and not _plan.is_empty() and float(_plan[0]["beat"]) <= beat:
@@ -307,9 +321,12 @@ func _bite() -> void:
 	var free := beat < grace_beats or (gentle and round_i == 0 and garlic <= 1)
 	if not free:
 		garlic -= 1
+	# Back a step, one behind the other on each side, so that they stay apart.
+	var rank := {-1: 0, 1: 0}
 	for v in vamps:
 		if v.d < 110.0 and v.state != LEAP:
-			v.d += knock * (1.0 - v.d / 160.0)
+			v.d = maxf(v.d, bite_at + knock + queue * float(rank[v.side]))
+			rank[v.side] = int(rank[v.side]) + 1
 			v.stun = 0.45
 			v.state = RUN
 	events.append({"name": "bite", "left": garlic, "free": free})
@@ -329,13 +346,16 @@ func tap(side: int) -> void:
 		pulled += 1
 		events.append({"name": "pull", "n": pulled, "full": pulled == int(pulls[round_i]), "lamp": lamps() > had})
 		return
+	if phase != FIGHT:
+		return  # the dance after the drop: nobody to strike, nothing to miss
 	if lock > 0.0 and _whiff_tick != _tick:
-		if lock < 0.1:
-			_held = side
+		if lock < HELD_S and not _held.has(side):
+			_held.append(side)
 		return
 	var hit := target(side)
 	if hit == null:
-		if phase == FIGHT and _whiff_tick != _tick:
+		if _whiff_tick != _tick:
+			_combo_was = combo
 			_whiff_tick = _tick
 			_missed = _missed + 1 if _miss_t < miss_s else 1
 			_miss_t = 0.0
@@ -344,12 +364,18 @@ func tap(side: int) -> void:
 			combo = maxi(0, combo - whiff_combo)
 			events.append({"name": "whiff", "side": side, "stumble": stumble})
 		return
+	if _whiff_tick == _tick:
+		# The other thumb hit the air a moment earlier in this tick: the same as the other way round.
+		combo = _combo_was
+		_strike(hit)
+		combo = maxi(0, combo - whiff_combo)
+		return
 	_strike(hit)
 
 
 func _strike(v: Vamp) -> void:
 	v.hp -= 1
-	var near := v.state == WIND and phase == FIGHT
+	var near := v.state == WIND
 	v.state = RUN
 	v.t = 0.0
 	if v.hp <= 0:
@@ -391,7 +417,7 @@ func _start_crank() -> void:
 	var n := int(crowd[round_i])
 	while vamps.size() < n:
 		_send(BIG if vamps.size() % 9 == 8 else WALKER, 1 if vamps.size() % 2 == 0 else -1, 150.0)
-	_held = 0
+	_held.clear()
 	_missed = 0
 	var k := {-1: 0, 1: 0}
 	for v in vamps:
@@ -401,6 +427,7 @@ func _start_crank() -> void:
 		v.speed = maxf(v.speed, 110.0)
 		if v.kind != BIG:
 			v.look = (int(k[v.side]) + v.side + 1) % 3  # no twins next to each other
+		v.depth = int(k[v.side])
 		k[v.side] = int(k[v.side]) + 1
 	events.append({"name": "crank"})
 
@@ -412,7 +439,7 @@ func _drop() -> void:
 	suns += 1
 	events.append({"name": "drop", "power": power, "round": round_i})
 	var n := int(ceil(vamps.size() * power))
-	vamps.sort_custom(func(a: Vamp, b: Vamp) -> bool: return a.d < b.d)
+	vamps.sort_custom(func(a: Vamp, b: Vamp) -> bool: return a.depth < b.depth or (a.depth == b.depth and a.id < b.id))
 	# Who burns is the nearest; the points are counted in the order they came, whatever the places.
 	var burn := vamps.slice(0, n)
 	vamps = vamps.slice(n)
@@ -497,6 +524,8 @@ func bot_input() -> void:
 		tap(1)
 		return
 	var near: Vamp = null
+	if phase != FIGHT:
+		return
 	for v in vamps:
 		if v.state != LEAP and v.d <= reach - 5.0 and (near == null or v.d < near.d):
 			near = v

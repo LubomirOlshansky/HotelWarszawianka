@@ -7051,7 +7051,7 @@
       }
     ],
     [
-      "STUKAJ",
+      "STUKNIJ",
       "TAP",
       {
         "only": "tap"
@@ -7247,22 +7247,22 @@
       }
     ],
     [
-      "STUKNIJ PO TEJ STRONIE, Z KTÓREJ IDZIE WAMPIR.",
-      "TAP THE SIDE THE VAMPIRE COMES FROM.",
+      "WAMPIR BLISKO? STUKNIJ PO JEGO STRONIE.",
+      "VAMPIRE CLOSE? TAP HIS SIDE OF THE SCREEN.",
       {
         "only": "how1"
       }
     ],
     [
-      "GDY BAS MILKNIE, STUKAJ JAK SZALONY. OTWORZYSZ SŁOŃCE!",
-      "WHEN THE BASS STOPS, TAP LIKE CRAZY. YOU'LL OPEN THE SUN!",
+      "KRĘĆ! TERAZ STUKAJ JAK SZALONY.",
+      "CRANK IT! NOW TAP LIKE CRAZY.",
       {
         "only": "how2"
       }
     ],
     [
-      "UGRYZIENIE ZABIERA CZOSNEK. WYTRZYMAJ DO ŚWITU.",
-      "EVERY BITE COSTS ONE GARLIC. LAST UNTIL DAWN.",
+      "UGRYZIENIE ZABIERA CZOSNEK. DOTRWAJ DO ŚWITU!",
+      "A BITE TAKES A GARLIC. LAST TILL DAWN!",
       {
         "only": "how3"
       }
@@ -7279,6 +7279,13 @@
       "TAP TO RESUME",
       {
         "only": "resume"
+      }
+    ],
+    [
+      "JESZCZE!",
+      "MORE!",
+      {
+        "only": "more"
       }
     ]
   ],

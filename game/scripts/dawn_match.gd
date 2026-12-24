@@ -52,18 +52,20 @@ const MID := [168.0, 34.0, 0.58]
 const BACK := [148.0, 21.0, 0.4]
 ## The receipt comes this long after a night that ended in the sun, or in bites.
 const DAWN_S := 4.2
-const FALL_S := 1.4
+const FALL_S := 2.2
+## The receipt takes no tap for this long: thumbs were still drumming.
+const SHOWN_S := 0.7
 const AUTO_DONE := 2.0
 ## A hero move: the wind-up, the hit and the follow-through's end (s).
 const MOVE_T := [0.017, 0.10, 0.18]
 const MOVES := ["cut", "rise", "kick", "cut", "spin"]
 const SUNNY := Color("#ffe2a8")
 const FLAME := [Color("#fff6d8"), Color("#ffc85a"), Color("#ff7a28")]
-const BORSCHT := Color("#c21f4e")
+const BORSCHT := Color("#ec2a62")
 ## Where each round is danced: [the wall, its light]. The hall's cyan is held back so the front line leads.
 const PLACES := [["hall", Color(0.8, 0.8, 0.84)], ["patio", Color(0.82, 0.8, 0.84)], ["red", Color(1.0, 1.0, 1.0)]]
 ## The next place comes this many beats after the drop, the wipe closing and opening this many round it.
-const MOVE_BEAT := 4.0
+const MOVE_BEAT := [4.0, 6.0, 6.0]
 const WIPE_BEATS := 0.8
 ## Someone struck stands for a moment, then he is ash (s).
 const HOLD_S := 0.045
@@ -139,6 +141,11 @@ var _place := 0
 var _sky := 0
 var _mult_said := 1
 var _streak_said := false
+## A blow at the last moment: its extra points, told with the kill that follows.
+var _shave := 0
+## Both thumbs struck in one moment: he spins, an arc on each side.
+var _twin := false
+var _shown_t := 0.0
 # what flies: ashes {who, x, y, vx, t, flip, sunk}, words {text, x, y, t, c, k}, sparks {x, y, vx, vy, t, c}
 var _ashes: Array[Dictionary] = []
 var _pops: Array[Dictionary] = []
@@ -193,6 +200,11 @@ func start(seed_value: int, first_night := false, card := true) -> void:
 	_sky = 0
 	_mult_said = 1
 	_streak_said = false
+	_shave = 0
+	_twin = false
+	_shown_t = 0.0
+	_move_n = 0
+	_pull_n = 0
 	_ashes.clear()
 	_pops.clear()
 	_sparks.clear()
@@ -362,8 +374,6 @@ func _crowd_setup() -> void:
 		for i in n:
 			var x := W * 0.5 + (i - (n - 1) * 0.5) * gap + r.randf_range(-row[2], row[2])
 			look = (look + r.randi_range(1, Art.LOOKS - 1)) % Art.LOOKS  # never the same dancer twice in a row
-			if look == Art.BLUE and absf(x - W * 0.5) < 48.0:
-				look = 0  # the blue tracksuit is as bright as the hunter: not behind him
 			(row[0] as Array).append([roundf(x), look, r.randi_range(0, 1) * 4, r.randi_range(-2, 2)])
 
 
@@ -463,9 +473,10 @@ func _fx(dt: float) -> void:
 	_move_t += dt
 	var stand := PULL_X if sim.phase == Sim.CRANK else (_step_to if _move_t < 0.1 else 0.0)
 	_step_x = lerpf(_step_x, stand, 1.0 - exp(-(40.0 if _move_t < 0.1 and sim.phase == Sim.FIGHT else 10.0) * dt))
-	if sim.phase == Sim.SUN and _place == sim.round_i and sim.beat >= float(Sim.ROUNDS[sim.round_i][3]) + MOVE_BEAT:
+	if sim.phase == Sim.SUN and _place == sim.round_i and sim.beat >= float(Sim.ROUNDS[sim.round_i][3]) + MOVE_BEAT[sim.round_i]:
 		_place = mini(sim.round_i + 1, PLACES.size() - 1)
 		_say(_w("round%d" % (_place + 1)), Kit.GOLD, 2.0)
+		_bub_t = 0.0  # said about the place before
 	var want := 0.0
 	if sim.phase == Sim.CRANK:
 		want = sim.cranked() * 0.8
@@ -514,8 +525,7 @@ func _on_event(n: String, e: Dictionary) -> void:
 				_pop(_w("stumble"), W * 0.5, LINE_Y - 70.0, Kit.ALERT)
 				Access.buzz(35, 0.5)
 		"close":
-			if int(e["n"]) % 5 == 1:
-				_pop(_w("close"), W * 0.5 + int(e["side"]) * 44.0, LINE_Y - 84.0, Kit.GO)
+			_shave = int(e["n"])
 		"bite":
 			_do("hurt", _face)
 			_mult_said = 1
@@ -527,9 +537,13 @@ func _on_event(n: String, e: Dictionary) -> void:
 			_snd("vamp_bite")
 			Access.buzz(60, 0.9)
 		"clove":
-			_pop("+1", 30.0, 26.0, Kit.GO)
+			var ins := _safe_canvas()
+			_pops.append({"text": "+1", "x": maxf(8.0, ins.x + 2.0) + cloves_w() + 46.0, "y": 8.0, "vy": 0.0, "t": -0.6, "c": Kit.GO})
 		"crank":
 			_sky = sim.round_i
+			_pull_n = 0
+			_move = ""
+			_face = 1
 			_call_t = 0.0
 			if sim.round_i == 0:
 				_kolek("crank")
@@ -546,7 +560,7 @@ func _on_event(n: String, e: Dictionary) -> void:
 			_on_drop(e)
 		"burned":
 			if int(e["points"]) > 0:
-				_pops.append({"text": "+%d" % int(e["points"]), "x": W * 0.5, "y": Art.sun.y + 6.0, "vy": -14.0, "t": -1.0, "c": Kit.GOLD, "k": 2})
+				_pops.append({"text": "+%d" % int(e["points"]), "x": W * 0.5 - 96.0, "y": 70.0, "vy": 0.0, "t": -1.0, "c": Kit.GOLD, "k": 2})
 		"over":
 			_done_t = 0.0
 			if bool(e["bitten"]):
@@ -579,14 +593,30 @@ func _on_slay(e: Dictionary) -> void:
 				"t": -float(e["d"]) / 520.0 if sunk else -HOLD_S, "flip": side > 0, "sunk": sunk})
 		_burst(x, LINE_Y - 34.0, 3 if sunk else 7, 1.0)
 	if not sunk:
-		# Points on one side stack up instead of lying over each other.
-		var y := LINE_Y - 62.0
-		for q: Dictionary in _pops:
-			if absf(float(q["x"]) - x) < 40.0:
-				y = minf(y, float(q["y"]) - 11.0)
-		_pop("+%d" % int(e["points"]), x, maxf(y, 70.0), Kit.LINE)
+		_points(side, int(e["points"]))
 	if not sunk:
 		_taught[side] = int(_taught[side]) + 1
+
+
+## One number a side: a kill right after another adds to it instead of printing over it. A blow at the last
+## moment is gold with its bonus in it, and every fifth is called.
+func _points(side: int, points: int) -> void:
+	var text := ""
+	var c := Kit.LINE
+	if _shave > 0:
+		points += int(sim.close)
+		c = Kit.GOLD
+		if _shave % 5 == 1:
+			text = _w("close") + " "
+		_shave = 0
+	for i in range(_pops.size() - 1, -1, -1):
+		if int(_pops[i].get("side", 0)) == side:
+			points += int(_pops[i]["n"])
+			text = str(_pops[i]["word"]) if text == "" else text
+			c = _pops[i]["c"] if c == Kit.LINE else c
+			_pops.remove_at(i)
+	_pops.append({"text": "%s+%d" % [text, points], "word": text, "n": points, "side": side, "x": W * 0.5 + side * 52.0, "y": LINE_Y - 80.0,
+			"vy": -22.0, "t": -0.25 if text != "" else 0.0, "c": c})
 
 
 func _on_drop(e: Dictionary) -> void:
@@ -616,9 +646,11 @@ func _on_drop(e: Dictionary) -> void:
 
 ## The hunter's next move towards `side`, the step he takes with it and the blow's sparks.
 func _strike(side: int, d: float) -> void:
-	_do(MOVES[_move_n % MOVES.size()], side)
+	var twin := _move_t == 0.0 and _move in MOVES and _face != side
+	_do("spin" if twin else MOVES[_move_n % MOVES.size()], side)
+	_twin = twin
 	_move_n += 1
-	_step_to = side * clampf(d - 34.0, 0.0, 26.0)
+	_step_to = 0.0 if twin else side * clampf(d - 34.0, 0.0, 26.0)
 	_burst(W * 0.5 + side * d, LINE_Y - 38.0, 4, 0.8)
 
 
@@ -652,6 +684,7 @@ func _settle() -> void:
 ## The receipt is up.
 func _show_result() -> void:
 	_shown = true
+	_shown_t = _t
 	_bub_t = 0.0
 	_call_t = 0.0
 	if int(_result["tier"]) >= 2 and not bool(_result["bitten"]):
@@ -672,6 +705,7 @@ func _notification(what: int) -> void:
 	if what == NOTIFICATION_APPLICATION_PAUSED or (what == NOTIFICATION_APPLICATION_FOCUS_OUT and auto_skill == ""):
 		_paused = true
 		_away = not _shown and not _how and not sim.over and auto_skill == ""
+		sim.let_go()
 		_acc = 0.0
 	elif (what == NOTIFICATION_APPLICATION_RESUMED or what == NOTIFICATION_APPLICATION_FOCUS_IN) and not _away:
 		_paused = false
@@ -734,6 +768,8 @@ func _press(p: Vector2) -> void:
 	if (z["quit"] as Rect2).has_point(p):
 		leave()
 	elif _shown:
+		if _t - _shown_t < SHOWN_S:
+			return
 		var c := _to_canvas(p)
 		if _again_rect.has_point(c):
 			_again()
@@ -834,6 +870,8 @@ func _draw_crowd(p: Kit) -> void:
 	for row: Array in [["b", _back, BACK], ["d", _mid, MID]]:
 		var k: float = row[2][2]
 		# The people light up when the sun comes in; on every kick a little too.
+		if sim.over and sim.bitten_out:
+			k *= 1.0 - 0.45 * clampf(_done_t / 0.4, 0.0, 1.0)  # the light goes with him
 		var kick := 0.0 if Access.calm or sim.phase == Sim.CRANK else 0.12 * (1.0 - fposmod(sim.beat, 1.0))
 		var mod := Color(k + kick, k + kick * 0.6, k * 1.2 + kick).lerp(Color(1.0, 0.86, 0.7), _warm * 0.8)
 		for d: Array in row[1]:
@@ -857,24 +895,55 @@ func _draw_line(p: Kit) -> void:
 		if t < 0.0:
 			key = "stand" if bool(a["sunk"]) else "hit"
 		Art.figure(p, "v%d_%s" % [int(a["who"]), key], float(a["x"]), float(a["y"]), bool(a["flip"]))
+	var fell := sim.over and sim.bitten_out
+	var rank := {-1: 0, 1: 0}
+	var ranks := {}
+	for v in sim.vamps:  # nearest first (the sim keeps them so)
+		ranks[v.id] = int(rank[v.side])
+		if v.state != Sim.LEAP and v.kind != Sim.BAT:
+			rank[v.side] = int(rank[v.side]) + 1
 	for i in range(sim.vamps.size() - 1, -1, -1):
-		if sim.vamps[i].state != Sim.WIND:
-			_draw_vamp(p, sim.vamps[i])
+		if sim.vamps[i].state != Sim.WIND or fell:
+			_draw_vamp(p, sim.vamps[i], int(ranks[sim.vamps[i].id]))
 	var x := cx + _step_x
 	if sim.phase == Sim.CRANK:
 		_draw_chain(p)
-	_shadow(p, x, 26.0)
-	Art.figure(p, _hero_key(), x, LINE_Y, _face < 0)
+	if not _how:
+		# A pool of light: on every floor he stands clear.
+		for i in 3:
+			p.disc(x, LINE_Y, 34.0 - i * 8.0, 6.0 - i * 1.5, Color(SUNNY, 0.09))
+		_shadow(p, x, 26.0)
+		Art.figure(p, _hero_key(), x, LINE_Y, _face < 0)
 	for v in sim.vamps:
-		if v.state == Sim.WIND:
-			_draw_vamp(p, v)
+		if v.state == Sim.WIND and not fell:
+			_draw_vamp(p, v, int(ranks[v.id]))
+	if sim.ready() and not _how:
+		for side: int in [-1, 1]:
+			var v := sim.target(side)
+			if v != null:
+				_mark(p, _x_of(v))
 	if _move in ["cut", "rise", "spin"] and _move_t >= MOVE_T[0] and _move_t < 0.15:
 		var i := clampi(int((_move_t - MOVE_T[0]) / 0.045), 0, 2)
 		if _move == "rise":
 			i = 2 - i  # the same arc, from below
-		Art.piece(p, "slash%d" % i, x + (-2.0 if _face > 0 else -54.0), LINE_Y - 66.0, Color.WHITE, _face < 0)
+		for f: int in [_face, -_face] if _twin else [_face]:
+			Art.piece(p, "slash%d" % i, x + (-2.0 if f > 0 else -54.0), LINE_Y - 66.0, Color.WHITE, f < 0)
 	for s: Dictionary in _sparks:
 		p.rect(float(s["x"]), float(s["y"]), 2, 2, s["c"])
+
+
+## Where he is drawn: never inside the hunter, so whoever bites leans over him from this near.
+func _x_of(v: Sim.Vamp) -> float:
+	return W * 0.5 + v.side * maxf(v.d, 38.0)
+
+
+## A tap on this side strikes him now: gold at his feet, over everybody, above the phone's home bar.
+func _mark(p: Kit, x: float, foot := LINE_Y) -> void:
+	for i in 6:
+		p.rect(x - 2 - i * 2, foot - 2 + i, 5 + i * 4, 1, Kit.INK)
+	for i in 4:
+		p.rect(x - 1 - i * 2, foot - 1 + i, 3 + i * 4, 1, Kit.GOLD)
+	p.rect(x - 9, foot + 3, 19, 1, Kit.GOLD)
 
 
 func _shadow(p: Kit, x: float, w: float) -> void:
@@ -914,17 +983,17 @@ func _hero_key() -> String:
 	return "h_idle%d" % (int(sim.beat * 4.0) % 4)
 
 
-func _draw_vamp(p: Kit, v: Sim.Vamp) -> void:
-	# Never drawn inside the hunter: whoever bites leans over him from this near.
-	var x := W * 0.5 + v.side * maxf(v.d, 30.0)
+## `rank`: how many stand between him and the hunter on his side.
+func _draw_vamp(p: Kit, v: Sim.Vamp, rank: int) -> void:
+	var x := _x_of(v)
 	var foot := LINE_Y
 	var flip := v.side > 0
-	var hit := sim.phase == Sim.FIGHT and sim.target(v.side) == v
 	var top := 62.0
-	var mod := Color.WHITE
+	# Behind the first one they are darker, so a queue is people and not a comb of heads.
+	var mod := Color.WHITE if rank == 0 or v.kind == Sim.BAT or v.d > 130.0 else Color(0.66, 0.66, 0.76)
 	if v.kind == Sim.BAT:
 		_shadow(p, x, 12.0)
-		Art.figure(p, "bat%d" % (int(_t * 14.0 + v.id) % 4), x, foot + roundf(sin(_t * 9.0 + v.id) * 5.0), flip)
+		Art.figure(p, "bat%d" % (int(_t * 14.0 + v.id) % 4), x, foot + 6.0 + roundf(sin(_t * 9.0 + v.id) * 5.0), flip)
 	else:
 		var key := "run%d" % posmod(int((Sim.START - v.d) / 8.0) + v.id * 2, 4)
 		if v.state == Sim.LEAP:
@@ -934,6 +1003,12 @@ func _draw_vamp(p: Kit, v: Sim.Vamp) -> void:
 			foot -= roundf(sin(t * PI) * 58.0)
 			key = "leap"
 			flip = not flip  # he looks where he flies
+		elif sim.over and sim.bitten_out:
+			# He is down: the nearest two on each side close in over him, the others stand and look.
+			var to := 28.0 + 19.0 * rank
+			key = "bite" if rank == 0 else "stand"
+			if rank < 2:
+				x = W * 0.5 + v.side * lerpf(maxf(v.d, 38.0), to, clampf(_done_t / 0.4, 0.0, 1.0))
 		elif v.stun > 0.0:
 			key = "hit"
 		elif v.state == Sim.WIND:
@@ -953,15 +1028,12 @@ func _draw_vamp(p: Kit, v: Sim.Vamp) -> void:
 			if sim.phase == Sim.FIGHT and v.state != Sim.WAIT:
 				for i in v.hp:
 					p.rect(x - v.hp * 3.0 + i * 6.0, LINE_Y - top - 6.0, 5, 3, Kit.ALERT)
-	if v.state == Sim.WIND:
-		# How long until he bites.
+	if v.state == Sim.WIND and not sim.over:
+		# How long until he bites (a pale edge: the last hall is as red as the bar).
 		var left := 1.0 - clampf(v.t / (sim.wind_big_s if v.kind == Sim.BIG else sim.wind_s), 0.0, 1.0)
+		p.rect(x - 12, LINE_Y - top - 1, 24, 7, Kit.LINE)
 		p.rect(x - 11, LINE_Y - top, 22, 5, Kit.INK)
 		p.rect(x - 10, LINE_Y - top + 1, roundf(20.0 * left), 3, Kit.ALERT)
-	if hit:
-		# A tap on this side strikes him now.
-		for i in 4:
-			p.rect(x - 1 - i * 2, LINE_Y + 3 + i, 3 + i * 4, 1, Kit.GOLD)
 
 
 ## Where the leaper will land.
@@ -998,20 +1070,22 @@ func _draw_beams(p: Kit) -> void:
 ## Over it all: the soup, the drop's white frame, a bite's red, the wipe between two places.
 func _draw_lights(p: Kit) -> void:
 	if _rain > 0.0 and _place == 1:
-		for i in 70:
+		for i in 120:
 			var x := fposmod(i * 73.0 + 11.0, float(W))
 			var y := fposmod(i * 41.0 + _t * (230.0 + (i % 5) * 20.0), H + 20.0) - 10.0
-			p.rect(x, y, 1, 6, Color(BORSCHT, 0.85))
+			p.rect(x, y, 2, 7, BORSCHT)
+			if i % 3 == 0:
+				p.rect(x + 20.0, 150.0 + fposmod(i * 29.0, 60.0), 3, 1, Color(BORSCHT, 0.9))
 	if _flash > 0.0:
 		p.rect(-4, -4, W + 8, H + 8, Color(1, 0.97, 0.88, 0.85 * _flash))
 	if _hurt > 0.0:
-		var e := Color(0.85, 0.05, 0.16, 0.5 * _hurt)
+		var e := Color(1.0, 0.9, 0.92, 0.8) if _hurt > 0.8 and not Access.calm else Color(0.85, 0.05, 0.16, 0.5 * _hurt)
 		p.rect(-4, -4, W + 8, 14, e)
 		p.rect(-4, H - 10, W + 8, 14, e)
 		p.rect(-4, 10, 12, H - 20, e)
 		p.rect(W - 8, 10, 12, H - 20, e)
 	if sim.phase == Sim.SUN:
-		var shut := clampf(1.3 - absf(sim.beat - float(Sim.ROUNDS[sim.round_i][3]) - MOVE_BEAT) / WIPE_BEATS, 0.0, 1.0)
+		var shut := clampf(1.3 - absf(sim.beat - float(Sim.ROUNDS[sim.round_i][3]) - float(MOVE_BEAT[sim.round_i])) / WIPE_BEATS, 0.0, 1.0)
 		if shut > 0.0:
 			var w := ceilf((W * 0.5 + 4.0) * shut)
 			p.rect(-4, -4, w, H + 8, Kit.INK)
@@ -1024,13 +1098,13 @@ func _draw_hud(p: Kit) -> void:
 	var ins := _safe_canvas()
 	var x0 := maxf(8.0, ins.x + 2.0)
 	var score := str(sim.score)
-	p.rect(x0 - 4, 4, maxf(cloves_w() + 40.0, Kit.text_w(score, 2) + 8.0), 40 if sim.mult() < 2 else 63, Color(Kit.INK, 0.62))
+	p.rect(x0 - 4, 4, maxf(cloves_w() + 40.0, Kit.text_w(score, 2) + 8.0), 40 if sim.mult() < 2 else 63, Color(Kit.INK, 0.85))
 	for i in sim.cloves:
 		Art.piece(p, "clove" if i < sim.garlic else "clove_off", x0 + i * 13.0, 8)
 	# The night's three suns: burned, now, still to come.
 	for i in Sim.ROUNDS.size():
 		var sx := x0 + cloves_w() + 7.0 + i * 11.0
-		p.disc(sx, 14, 4, 4, Kit.GOLD if i < sim.suns else Kit.SLATE_L)
+		p.disc(sx, 14, 4, 4, Kit.GOLD if i < sim.suns else Kit.CHALK_D)
 		if i >= sim.suns:
 			p.disc(sx, 14, 2, 2, Kit.ALERT if i == sim.suns and sim.phase == Sim.CRANK else Kit.INK)
 	p.text(score, x0, 23, Kit.LINE, 2, false, true)
@@ -1040,7 +1114,7 @@ func _draw_hud(p: Kit) -> void:
 		var k := int(e.get("k", 1))
 		var tw := float(Kit.text_w(str(e["text"]), k))
 		var ex := clampf(float(e["x"]), tw * 0.5 + 2.0, W - tw * 0.5 - 2.0)
-		if k > 1:
+		if k > 1 or str(e.get("word", "")) != "":
 			p.rect(ex - tw * 0.5 - 5, float(e["y"]) - 1, tw + 10, 9 * k + 3, Color(Kit.INK, 0.8))
 		p.text(str(e["text"]), ex, float(e["y"]), e["c"], k, true, true)
 	if first and sim.round_i == 0 and sim.phase == Sim.FIGHT:
@@ -1072,15 +1146,18 @@ func _shout(p: Kit, word: String, c: Color, big: int) -> void:
 ## four lamps light up, a bonus each.
 func _draw_crank(p: Kit) -> void:
 	var cx := W * 0.5
-	_shout(p, _w("crank"), Kit.LINE, 3 if int(_t * 8.0) % 2 == 0 or Access.calm else 2)
-	var w := 120.0
 	var full := sim.cranked() >= 1.0
+	_shout(p, _w("more") if full else _w("crank"), Kit.GO if full else Kit.LINE, 3 if int(_t * 8.0) % 2 == 0 or Access.calm else 2)
+	var w := 120.0
 	p.card(cx - w * 0.5 - 2, 33, w + 4, 10, Kit.INK, Kit.LINE)
 	p.rect(cx - w * 0.5, 35, w * sim.cranked(), 6, Kit.GO if full else Kit.GOLD)
-	for i in 4:
-		var lx := cx + w * 0.5 + 9.0 + i * 9.0
-		p.rect(lx - 1, 34, 8, 8, Kit.INK)
-		p.rect(lx, 35, 6, 6, SUNNY if i < sim.lamps() else Kit.SLATE_L)
+	if full:
+		for i in 4:
+			var lx := cx + w * 0.5 + 9.0 + i * 11.0
+			p.rect(lx - 2, 33, 10, 10, Kit.CHALK_D)
+			p.rect(lx - 1, 34, 8, 8, SUNNY if i < sim.lamps() else Kit.INK)
+	if sim.round_i > 0 or _pull_n >= 4:
+		return
 	var how := _w("crank_how")
 	var tw := float(Kit.text_w(how))
 	p.rect(cx - tw * 0.5 - 5, 46, tw + 10, 12, Color(Kit.INK, 0.8))
@@ -1093,14 +1170,16 @@ func _draw_teach(p: Kit) -> void:
 	for side: int in [-1, 1]:
 		if int(_taught[side]) >= 3:
 			continue
-		var near := sim.target(side) != null
+		var near := sim.ready() and sim.target(side) != null
 		var x := W * (0.17 if side < 0 else 0.83)
-		var c := Kit.GOLD if near else Color(Kit.LINE, 0.55)
+		var c := Kit.GOLD if near else Color(Kit.LINE, 0.35)
 		var r := 15.0 + (2.0 if near and int(_t * 8.0) % 2 == 0 else 0.0)
 		p.disc(x, 112, r, r, Color(Kit.INK, 0.6))
 		p.disc(x, 112, r, r, Color(c, 0.35 if near else 0.12))
 		for i in 8:  # an arrow head towards that side
 			p.rect(x + side * (4.0 - i) - 0.5, 112 - i, 2, i * 2 + 1, c)
+		if not near:
+			continue  # nobody to strike: no word that says so
 		var tw := float(Kit.text_w(_w("tap")))
 		p.rect(x - tw * 0.5 - 4, 132, tw + 8, 12, Color(Kit.INK, 0.85))
 		p.text(_w("tap"), x, 132, c, 1, true)
@@ -1109,7 +1188,7 @@ func _draw_teach(p: Kit) -> void:
 ## The first night's card (F, 2026-12-24: say what to tap): three small moving pictures of the whole game,
 ## and a tap anywhere starts it.
 func _draw_how(p: Kit) -> void:
-	p.rect(0, 0, W, H, Color(Kit.VOID, 0.62))
+	p.rect(0, 0, W, H, Color(Kit.VOID, 0.84))
 	var ins := _safe_canvas()
 	var room := W - ins.x - ins.y - 16.0
 	var pw := floorf(minf(140.0, room / 3.0 - 4.0))
@@ -1120,49 +1199,58 @@ func _draw_how(p: Kit) -> void:
 	for i in 3:
 		var x := x0 + i * (pw + 6.0)
 		var mid := x + pw * 0.5
-		var foot := 112.0
-		p.card(x, 44, pw, 124, Color(Kit.INK, 0.94), Kit.CHALK_D)
+		var foot := 116.0
+		p.card(x, 48, pw, 112, Color(Kit.INK, 0.94), Kit.CHALK_D)
 		p.rect(x + 3, foot, pw - 6, 1, Kit.SLATE_L)
 		match i:
 			0:
 				# Someone on one side, the finger on the same side, then the other way round.
 				var side := 1 if beat % 6 < 3 else -1
 				var step := beat % 3
-				p.rect(mid if side > 0 else x + 2, 46, pw * 0.5 - 2, 66, Color(Kit.GOLD, 0.16))
-				p.rect(mid, 46, 1, 66, Color(Kit.CHALK_D, 0.5))
-				Art.figure(p, "h_idle0" if step < 1 else "h_cut1", mid, foot, side < 0)
-				Art.figure(p, "v0_" + ["run1", "hit", "ash3"][step], mid + side * minf(44.0, pw * 0.34), foot, side > 0)
-				_finger(p, mid + side * pw * 0.32, 53, step == 1)
+				p.rect(mid if side > 0 else x + 2, 50, pw * 0.5 - 2, 66, Color(Kit.GOLD, 0.28))
+				p.rect(mid, 50, 1, 66, Color(Kit.CHALK_D, 0.5))
+				var vx := mid + side * minf(28.0, pw * 0.24)
+				Art.figure(p, "h_idle0" if step < 1 else "h_cut1", mid - side * 20.0, foot, side < 0)
+				Art.figure(p, "v0_" + ["run1", "hit", "ash3"][step], vx, foot, side > 0)
+				if step == 0:
+					_mark(p, vx, foot)
+				elif step == 1:
+					Art.piece(p, "slash1", mid + (-16.0 if side > 0 else -40.0), foot - 64.0, Color.WHITE, side < 0)
+				_finger(p, x + pw * (0.9 if side > 0 else 0.1), 62, step == 1)
 			1:
 				# The sun opens a step with every tap.
 				var turn := beat % 9
 				var sy := 78.0
-				p.disc(mid + 14, sy, 26, 26, Kit.INK)
-				p.disc(mid + 14, sy, 23, 23, Color("#5a4a86"))
-				p.disc(mid + 14, sy, 2.0 + turn * 2.5, 2.0 + turn * 2.5, Kit.GOLD)
-				Art.figure(p, "h_pull%d" % (turn % 4), mid - pw * 0.24, foot)
-				_finger(p, mid - pw * 0.34, 52, turn % 2 == 0)
-				_finger(p, mid - pw * 0.12, 52, turn % 2 == 1)
+				p.disc(mid + 18, sy, 26, 26, Kit.INK)
+				p.disc(mid + 18, sy, 23, 23, Color("#5a4a86"))
+				p.disc(mid + 18, sy, 2.0 + turn * 2.5, 2.0 + turn * 2.5, Kit.GOLD)
+				Art.figure(p, "h_pull%d" % (turn % 4), mid - pw * 0.2, foot)
+				_finger(p, x + pw * 0.12, 60, turn % 2 == 0)
+				_finger(p, x + pw * 0.88, 60, turn % 2 == 1)
 			2:
 				# Bitten: one garlic fewer.
 				var bit := beat % 6 >= 3
 				for k in sim.cloves:
-					Art.piece(p, "clove" if k < sim.cloves - int(bit) else "clove_off", mid - sim.cloves * 6.5 + k * 13.0, 46)
+					Art.piece(p, "clove" if k < sim.cloves - int(bit) else "clove_off", mid - sim.cloves * 6.5 + k * 13.0, 50)
 				Art.figure(p, "h_hurt0" if bit else "h_idle0", mid - 12, foot)
 				Art.figure(p, "v1_bite" if bit else "v1_run2", mid + (16.0 if bit else 34.0), foot, true)
 		var lines := Kit.wrap(_w("how%d" % (i + 1)), int(pw) - 8)
 		for k in lines.size():
-			p.text(lines[k], mid, 117 + k * 11, Kit.LINE, 1, true)
+			p.text(lines[k], mid, 121 + k * 11, Kit.LINE, 1, true)
 	if int(_t * 3.0) % 4 != 3 or Access.calm:
-		p.button(cx - 85, 178, 170, _w("how_go"), true)
+		p.button(cx - 85, 172, 170, _w("how_go"), true)
 
 
-## A fingertip on the glass, with a ring round it when it taps.
+## A thumb on the glass, its tip at (x, y), with a ring round it when it taps.
 func _finger(p: Kit, x: float, y: float, down: bool) -> void:
 	if down:
-		p.disc(x, y, 8, 8, Color(Kit.GOLD, 0.45))
-	p.disc(x, y, 5, 5, Kit.INK)
-	p.disc(x, y, 4, 4, Kit.LINE if not down else Kit.GOLD)
+		p.disc(x, y, 10, 10, Color(Kit.GOLD, 0.55))
+	var at := y if down else y + 4.0
+	for grow: int in [1, 0]:
+		var c := Kit.INK if grow == 1 else Color("#f0b48c")
+		p.disc(x, at + 1, 5 + grow, 5 + grow, c)
+		p.rect(x - 5 - grow, at + 1, 11 + grow * 2, 15 + grow, c)
+	p.rect(x - 3, at - 2, 7, 5, Color("#ffe4d2"))
 
 
 # --- the receipt ----------------------------------------------------------------------------------

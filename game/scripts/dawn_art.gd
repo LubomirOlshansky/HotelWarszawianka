@@ -18,8 +18,7 @@ const FRAMES := 8
 const LOOKS := 6
 const JUMP := 8
 const JUMP_FRAMES := 4
-## The dancer in the blue tracksuit, the brightest of them; the DJ's gestures.
-const BLUE := 5
+## The DJ's gestures.
 const DJ_FRAMES := 7
 
 static var _people: Texture2D

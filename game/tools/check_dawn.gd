@@ -31,7 +31,7 @@ const SEEDS := 40
 const ART_PIXELS_MAX := 1_600_000
 const UI_TAGS := ["title", "tap", "bite", "bite_free", "crank", "crank_how", "sun", "half_sun", "weak_sun", "dawn", "round2", "round3",
 		"fallen", "tier0", "tier1", "tier2", "tier3", "r_best", "r_record", "r_slain", "r_combo", "r_tip", "r_respect",
-		"r_paid", "b_again", "b_floor", "close", "stumble", "how_title", "how1", "how2", "how3", "how_go", "resume"]
+		"r_paid", "b_again", "b_floor", "close", "stumble", "how_title", "how1", "how2", "how3", "how_go", "resume", "more"]
 const WANT := {"club_dawn_ui": UI_TAGS, "club_dawn_kolek": ["start", "crank", "soup", "dawn", "last", "streak", "weak"],
 		"club_dawn_mati": ["early", "t0", "t1", "t2", "t3"]}
 const DRUG_WORDS := ["narkot", "kokain", "koks", "mdma", "ecstasy", "extasy", "dragi", "pigu", "cocaine", "drug", "amfetam", "molly"]
@@ -235,6 +235,24 @@ func _rules_more() -> void:
 		m.tap(-order)
 		if m.slain != 1 or _count(m, "whiff") != 1:
 			_fail("two thumbs at once, %d first: %d fell, %d whiffs" % [order, m.slain, _count(m, "whiff")])
+	var worth: Array = []
+	for order: int in [-1, 1]:
+		var m := _empty()
+		m.combo = m.mult_every - 1
+		m._send(Sim.WALKER, 1, 0.0).d = 40.0
+		m.tap(order)
+		m.tap(-order)
+		worth.append([m.score, m.combo])
+	if worth[0] != worth[1]:
+		_fail("two thumbs at once are worth %s, by which was first" % [worth])
+	# After the drop nobody can be struck before the next round, and nothing is marked.
+	var d := _empty(float(Sim.ROUNDS[0][3]) + 1.0)
+	d.phase = Sim.SUN
+	d._send(Sim.WALKER, 1, 0.0).d = 40.0
+	d.tap(1)
+	d.tap(-1)
+	if d.slain != 0 or d.ready() or _count(d, "whiff") != 0:
+		_fail("the dance after the drop: %d struck, %d whiffs" % [d.slain, _count(d, "whiff")])
 	# Swinging at nobody again and again ends in a stumble, longer than a whiff.
 	var w := _empty()
 	for i in w.misses:
@@ -242,6 +260,20 @@ func _rules_more() -> void:
 		if i < w.misses - 1:
 			for k in int(w.whiff_s * 60.0) + 2:
 				w.tick()
+	if w.ready():
+		_fail("the marks say tap while a stumble holds the hand")
+	w.lock = Sim.HELD_S * 0.5
+	w._send(Sim.WALKER, 1, 0.0).d = 40.0
+	w._send(Sim.WALKER, -1, 0.0).d = 40.0
+	w.tap(1)
+	w.tap(-1)
+	var stumble_s := w.lock
+	for i in 10:
+		w.tick()
+	if w.slain != 2:
+		_fail("two thumbs held through a whiff's last moment struck %d" % w.slain)
+	w.lock = stumble_s
+	w.lock = w.stumble_s
 	if not bool(w.events.filter(func(e: Dictionary) -> bool: return e["name"] == "whiff").back()["stumble"]) or w.lock <= w.whiff_s:
 		_fail("%d swings at nobody are no stumble (lock %.2f)" % [w.misses, w.lock])
 	# A blow while he is about to bite is worth more.
@@ -511,7 +543,7 @@ func _club() -> void:
 	club.dawn_bot = "none"
 	club.enter(world, "SMOŁA", "SMOŁA", -1)
 	_play(club)
-	if wallet.payments.size() != 2 or wallet.payments[1] != [0, 0, "club_dawn"] or talk.count("club_dawn_mati", "early") != 1:
+	if wallet.payments.size() != 1 or club._night_paid or talk.count("club_dawn_mati", "early") != 1:
 		_fail("club: a night nobody played paid %s" % [wallet.payments])
 	club.leave()
 	for n: Node in [club, world, hud, talk, wallet]:

@@ -36,6 +36,7 @@ SHEETS = {
     "vamp2": (4, 2, 334, 53), "big": (4, 2, 338, 66), "dj": (4, 2, 316, 30), "bat": (4, 1, 420, 32),
     "d0": (4, 3, 264, 47), "d1": (4, 3, 270, 49), "d2": (4, 3, 290, 50), "d3": (4, 3, 282, 47), "d4": (4, 3, 254, 48), "d5": (4, 3, 292, 49),
 }
+BLACK = ("d1", "d3", "d5")  # drawn in red, violet and blue
 BACK_K = 0.68  # the crowd's back row against its front row
 # The hunter's frames: sheet and cell.
 HERO = {
@@ -155,16 +156,14 @@ def figures(src, name, scales=(1.0,)):
     nx, ny, tall, ours = SHEETS[name]
     a = np.array(Image.open(os.path.join(src, name + ".png")).convert("RGB"))
     m = keyed(a)
+    if name in BLACK:
+        a = in_black(a, name, ny)
     pal = palette(a[~m][::5], 30)
-    if name == "bat":  # the fastest one, over a dark crowd: his violet lighter, the line and the eyes as they are
+    if name == "bat":  # the fastest one, over a dark crowd: bright violet, the line and the eyes as they are
         lit = pal.astype(int).sum(1) >= INK_SUM
-        pal[lit] = np.clip(pal[lit] * 1.45 + [40, 22, 44], 0, 255).astype(np.uint8)
-    if name == "d5":  # his tracksuit's stripes: nobody's brand
-        pal = np.vstack([pal, [[70, 120, 236]]]).astype(np.uint8)
+        pal[lit] = np.clip(pal[lit] * 1.8 + [46, 16, 58], 0, 255).astype(np.uint8)
     k = len(pal)
     ix = index(a, pal)
-    if name == "d5":
-        ix = plain_tracksuit(a, ix, k - 1, ny)
     ix[m] = k
     dark = [i for i in range(k) if pal[i].astype(int).sum() < INK_SUM]
     rgba = np.vstack([np.hstack([pal, np.full((k, 1), 255, np.uint8)]), [[0, 0, 0, 0]]]).astype(np.uint8)
@@ -227,14 +226,26 @@ def near(m):
     return o
 
 
-def plain_tracksuit(a, ix, blue, ny):
-    """White stripes between the head and the shoes become a lighter blue."""
-    light = a.astype(int).min(2) > 150
-    for x0, y0, x1, y1, own in split(~keyed(a), 4, ny):
-        y = int(y1 - (y1 - y0) * 0.13)
-        part = light[y0:y, x0:x1] & own[:y - y0]
-        ix[y0:y, x0:x1][part] = blue
-    return ix
+def in_black(a, name, ny):
+    """The club's own people wear plain black (F, 2026-12-24): what was drawn in colour becomes the same
+    shades of charcoal, loud hair a natural brown, white stripes on a tracksuit go with it."""
+    keep = keyed(a)
+    r, g, b = (a[..., i].astype(int) for i in range(3))
+    hi, lo = np.maximum(np.maximum(r, g), b), np.minimum(np.minimum(r, g), b)
+    vivid = (hi - lo > 0.55 * hi) & (hi > 60) & ~keep
+    cloth = {"d1": vivid & (r == hi) & (g < 0.42 * r),
+             "d3": vivid & (b >= 0.6 * r) & (g < 0.6 * b),
+             "d5": vivid & (b == hi)}[name]
+    hair = {"d1": np.zeros_like(cloth), "d3": vivid & (r == hi) & (g < 0.45 * r) & ~cloth, "d5": vivid & (r == hi) & (g < 0.56 * r)}[name]
+    out = a.copy()
+    if name == "d5":
+        light = a.astype(int).min(2) > 150
+        for x0, y0, x1, y1, own in split(~keep, 4, ny):
+            y = int(y1 - (y1 - y0) * 0.13)
+            out[y0:y, x0:x1][light[y0:y, x0:x1] & own[:y - y0]] = (66, 66, 78)
+    v = hi[..., None] / 255.0
+    out = np.where(cloth[..., None], np.clip(v * [58, 58, 70] + 8, 0, 255), out)
+    return np.where(hair[..., None], np.clip(v * [118, 82, 58], 0, 255), out).astype(np.uint8)
 
 
 def wall(src, name):
@@ -252,6 +263,24 @@ def wall(src, name):
 
 
 # --- the vampires' ashes --------------------------------------------------------------------------------
+
+def rim(cell):
+    """A pale line round a sprite, one pixel wide."""
+    px, pv = cell
+    w, h = len(px[0]), len(px)
+    im = Img(w + 2, h + 2)
+    for y in range(h):
+        for x in range(w):
+            if px[y][x] is not None:
+                for dx, dy in ((0, 1), (2, 1), (1, 0), (1, 2)):
+                    if im.get(x + dx, y + dy) is None:
+                        im.put(x + dx, y + dy, (226, 206, 255))
+    for y in range(h):
+        for x in range(w):
+            if px[y][x] is not None:
+                im.px[y + 1][x + 1] = px[y][x]
+    return im.px, [pv[0] + 1, pv[1] + 1]
+
 
 def ash(im, pivot, seed):
     """Burning away from the sun: glowing edges eat the body from the top, embers fly. Six frames of
@@ -456,7 +485,7 @@ def people(src):
         out["dj%d" % i] = cell("dj", i)
     for i in range(4):
         a, pv = sheets["bat"][0][i]
-        out["bat%d" % i] = trim(Img.of(a), [pv[0], pv[1] + 24])  # it flies at the hunter's chest
+        out["bat%d" % i] = rim(trim(Img.of(a), [pv[0], pv[1] + 24]))  # it flies at the hunter's chest
     out["white"] = blank()
     return out
 

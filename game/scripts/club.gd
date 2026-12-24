@@ -825,18 +825,22 @@ func start_night() -> void:
 func _on_night_finished(r: Dictionary) -> void:
 	var zl := 0
 	var resp := 0
-	if not _night_paid:
+	if wallet != null:
+		wallet.hold_save()
+	if not _night_paid and int(r["score"]) > 0:
+		# A night nobody played is no job done and leaves this visit's pay for a real one.
 		_night_paid = true
 		zl = int(r["tip"])
 		resp = int(r["respect"])
 		if wallet != null:
 			wallet.pay(zl, resp, "club_dawn")
-	_night.visit_paid = true
+	_night.visit_paid = _night_paid
 	_after = "early" if bool(r["bitten"]) else "t%d" % int(r["tier"])
 	if wallet != null:
 		wallet.keep["dawn_best"] = maxi(int(wallet.keep.get("dawn_best", 0)), int(r["score"]))
 		wallet.keep["dawn_nights"] = int(wallet.keep.get("dawn_nights", 0)) + 1
 		wallet.save()
+		wallet.release_save()
 		_night.best = int(wallet.keep["dawn_best"])
 	if dawn_log:
 		print("dawn: paid %d zł/%d, tier %d, score %d%s" % [zl, resp, int(r["tier"]), int(r["score"]), ", bitten" if bool(r["bitten"]) else ""])
