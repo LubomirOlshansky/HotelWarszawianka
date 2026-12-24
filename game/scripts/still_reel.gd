@@ -34,9 +34,11 @@ extends Node3D
 ## "slide": [[metres, degrees], ...] turns a mover's nose off its way, eased between the marks: a car that drifts on snow (+ to the right).
 ## "take": [first, last] seconds that are used, for a reel with a hard cut that never closes its loop: only they are checked.
 ## "season": "winter" (beside "fps") dresses everyone for snow. "streets": another reel's street card (tools/reel_traffic.py).
-## The winter props are meshes too: still_reel_winter.gd IDS.
-## A mover that rides on another says "on": its id. "y" is also "roof": the roof under the first key.
+## The winter props are meshes too: still_reel_winter.gd IDS; boats and what floats: still_reel_river.gd IDS.
+## A figure that rides on another says "on": its id. "y" is also "roof": the roof under the first key.
 ## Both take "paint", "shape" (the mesh family's shape; for people 0..1 picks trousers, +2 stands still), "scale", "up".
+## A rowing boat is four movers on one road: "eight" (the hull and cox) with "eight_crew", "eight_port" and
+## "eight_star" in the same place, each with "stroke": strokes a loop, in whole numbers, so all oars keep time.
 ## A van also takes "livery": 1 to 5, the courier paints of fleet_looks.gd LIVERIES (its "paint" is then not used).
 
 const Models := preload("res://scripts/models.gd")
@@ -48,6 +50,7 @@ const MotoModels := preload("res://scripts/moto_models.gd")
 const MapBuilder := preload("res://scripts/map_builder.gd")
 const BoarModels := preload("res://scripts/boar_models.gd")
 const Winter := preload("res://scripts/still_reel_winter.gd")
+const River := preload("res://scripts/still_reel_river.gd")
 const InstanceBuffers := preload("res://scripts/instance_buffers.gd")
 const DIR := "res://data/still_reels/"
 ## Samples along a road (m), and how far a line's corners and the ground's kerb steps are eased (m).
@@ -334,7 +337,10 @@ func figures(t: float) -> Array:
 			var fwd := b - a if m.get("back", false) else a - b
 			if m.has("slide"):
 				fwd = fwd.rotated(Vector3.UP, -deg_to_rad(_eased(m["slide"], s)))
-			out.append([m["id"], m["kind"], m["mesh"], _stand((a + b) * 0.5 + side, fwd, 0.0, m), _boar_step(m, s) if _is_boar(m["mesh"]) else _paint(m)])
+			var one := _stand((a + b) * 0.5 + side, fwd, 0.0, m)
+			if m.has("stroke"):
+				one *= River.stroke(str(m["mesh"]), TAU * float(m["stroke"]) * t / span + float(m.get("beat", 0.0)))
+			out.append([m["id"], m["kind"], m["mesh"], one, _boar_step(m, s) if _is_boar(m["mesh"]) else _paint(m)])
 	for c in cast:
 		if c.has("link"):
 			var ends: Array[Vector3] = []
@@ -460,6 +466,8 @@ func _keyed(c: Dictionary, t: float) -> Variant:
 static func _mesh(id: String) -> ArrayMesh:
 	if id in Winter.IDS:
 		return Winter.mesh(id)
+	if id in River.IDS:
+		return River.mesh(id)
 	if id.begins_with("show_"):  # the colourful cars made for the reels (show_cars.gd)
 		return (load("res://scripts/show_cars.gd") as GDScript).call("mesh", id.trim_prefix("show_"))
 	match id:
@@ -709,7 +717,7 @@ func faults() -> PackedStringArray:
 	var ids := {}
 	for m in movers + cast:
 		ids[m["id"]] = true
-	for m in movers:
+	for m: Dictionary in movers + cast:
 		if m.has("on"):
 			if not ids.has(m["on"]):  # a sledge whose boar was left out glides by itself
 				out.append("%s rides on %s, who is not in the cast" % [m["id"], m["on"]])
