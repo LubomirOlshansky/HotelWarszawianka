@@ -6,6 +6,7 @@
 - found: the Rynek is bare in summer: the eight white octagon parasols and the white tents are not built (docs/areas/rynek.md)
 - found: still festive in summer: the Christmas window among the Domy Towarowe screen's loops, the JARMARK board by the TR site, the bare winter oak on Plac Zamkowy
 - found: the far city's low-detail blocks (proxies) are baked with the Christmas tree and the stalls, so from far away a few grey boxes can show there before the near city loads
+- found: check_stream_race.gd run with a renderer (the cloud's software Vulkan, not the usual headless run) hung for good in one of five runs: the main thread waited in `_join_worker` for the worker's load of s_3_-2 while the check made and freed meshes; cause not looked for
 
 ## Evidence
 - Prebuilt city, 24 December, same camera before and after: 0 pixels differ on the Rynek, Plac Defilad, Pasaż Wiecha and Krakowskie by day, 61 on Plac Zamkowy (the clock's hands).
