@@ -272,10 +272,10 @@ func _next_leg(runaway: Traffic.Driver, patrol: Traffic.Driver) -> bool:
 func _calm(runaway: Traffic.Driver, patrol: Traffic.Driver) -> void:
 	out["done"] = true
 	_report(Exposure.Stage.CLEARED)
-	life.traffic.stop_racing(runaway)
+	life.traffic.to_town(runaway)
 	runaway.flees = false
 	runaway.persistent = false
-	life.traffic.stop_racing(patrol)
+	life.traffic.to_town(patrol)
 	life.traffic.set_lights(patrol, false)
 	_hush()
 	life._log("the pursuit calms down in view after %.0f s" % float(out["age"]))
@@ -288,7 +288,7 @@ func end(why: String) -> void:
 		var runaway: Traffic.Driver = out["runaway"]
 		if runaway.active and runaway.generation == (out["generations"] as Vector2i).x:
 			if life.traffic.on_screen(runaway.pos, runaway.size.y):
-				life.traffic.stop_racing(runaway)
+				life.traffic.to_town(runaway)
 				runaway.flees = false
 				runaway.persistent = false
 			else:

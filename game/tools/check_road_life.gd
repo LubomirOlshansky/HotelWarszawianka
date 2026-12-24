@@ -1504,7 +1504,8 @@ func _check_pursuit_ends(map: Node3D, digest: PackedStringArray) -> void:
 				_pursuit_view(bits, patrol.pos.x)
 				runaway.pos.x += Pursuit.PARTED + 20.0
 			life.step(0.25)
-			_want(not pursuit.running() and patrol.active and not patrol.lights and patrol.route.is_empty() and not runaway.flees,
+			_want(not pursuit.running() and patrol.active and not patrol.lights and patrol.route.is_empty() and not runaway.flees
+					and patrol.race_accel == 0.0 and runaway.race_accel == 0.0,
 					"pursuit (%s): it did not calm down" % mode)
 		elif mode == "stuck unseen":
 			pursuit.out["age"] = Pursuit.GIVE_UP

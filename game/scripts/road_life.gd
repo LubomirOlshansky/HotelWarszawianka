@@ -722,7 +722,7 @@ func _follow(dt: float, v: Array) -> void:
 		if there or float(run["age"]) > LIFE:
 			run["done"] = true
 			_run_exposure(Exposure.Stage.CLEARED)
-			traffic.stop_racing(d)
+			traffic.to_town(d)
 			traffic.set_lights(d, false)
 			reached = there
 			_log("%s at %s (%.0f s)" % [_what(), run["goal"], run["age"]] if there else "%s gave up after %.0f s" % [_what(), run["age"]])
@@ -844,7 +844,7 @@ func _end(why: String) -> void:
 	if d != null and d.active:
 		if bool(run.get("fire", false)):
 			if not d.route.is_empty():
-				traffic.stop_racing(d)
+				traffic.to_town(d)
 			traffic.set_lights(d, false)
 			if traffic.on_screen(d.pos, d.size.y):
 				d.persistent = false

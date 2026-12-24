@@ -2,6 +2,7 @@
 - Drive on and you may find the same car pulled over further up the road, with the officer at its window and the driver explaining himself.
 
 ## Backlog
+- fixed: a fire engine or a chased car that had calmed down kept a racer's pull and had none of the town's manners
 - found: at Busy traffic a street pursuit mostly gets stuck behind the queue and gives up unseen (Marszałkowska, 3 of 3); at Low and Normal it comes through
 - found: a Kebabulo call logged "Can't make active a Viewport that is already active" twice in one play-test run (no visible effect, cause not looked into)
 
