@@ -1481,6 +1481,7 @@ tvp_powstancow
 tyszkiewicz_potocki
 ufficio_primo
 ujazdowski
+ujazdowski_lab
 ujazdowskie47
 umschlagplatz
 underpass
