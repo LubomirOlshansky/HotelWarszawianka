@@ -19,7 +19,7 @@ const SPOKE := 4.2
 const LONG_SPOKES := [Vector2(-405.0, 1515.8), Vector2(-414.8, 1516.1)]
 const SETT := Color("#7d7468")
 const LINE_W := 0.24
-const LIFT := 0.075   # over the footways' slabs (map_builder.gd Y_PATH)
+const LIFT := 0.18   # the drawn pavement lies up to 0.15 m over the terrain (seen at 0.075: hidden)
 
 const PARASOLS := [Vector2(-377.6, 1543.4), Vector2(-380.0, 1543.6), Vector2(-376.7, 1546.4)]
 const CLOTH := Color("#f1efe9")
