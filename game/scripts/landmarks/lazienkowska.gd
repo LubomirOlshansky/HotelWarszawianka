@@ -73,14 +73,14 @@ func _build_torwar(site: Dictionary) -> void:
 	_torwar_house(g)
 	_torwar_portico(g)
 	_collide(ring)
-	_collide(_lpoly([[-58.5, -131.4], [-51.0, -131.4], [-51.0, -112.5], [-58.5, -112.5]]))
-	_collide(_lpoly([[-49.9, -97.0], [-40.0, -97.0], [-40.0, -56.3], [-49.9, -56.3]]))
 
 
-## A mass on a rectangle of the arena's frame: walls, a parapet's rim and a roof set in it.
+## A mass on a rectangle of the arena's frame: walls, a parapet's rim and a roof set in it. Solid where it is
+## drawn: the map's outline stands up to 8 m inside the annexes.
 func _tw_mass(u0: float, u1: float, v0: float, v1: float, g: float, top: float, wall: Color, roof: Color, rim := Color(0, 0, 0, 0)) -> void:
 	_ubox(u0, u1, v0, v1, g - 1.7, g + top, wall, M_STONE, rim if rim.a > 0.0 else wall)
 	_cap(_urect(u0 + 0.45, u1 - 0.45, v0 + 0.45, v1 - 0.45), g + top + 0.06, roof)
+	_collide(_urect(u0, u1, v0, v1))
 
 
 ## The hall: brick below, a pale storey of ten tall windows between pilasters above with a lattice in
@@ -93,6 +93,7 @@ func _torwar_hall(g: float) -> void:
 	var ring := _urect(u0, u1, v0, v1)
 	_prism(ring, g - 1.7, g + 5.6, TW_BRICK, Color(0, 0, 0, 0), M_STONE)
 	_prism(ring, g + 5.6, g + TW_EAVES, TW_WALL, Color(0, 0, 0, 0), M_STONE)
+	_collide(ring)  # drawn up to 1 m outside the map's outline
 	_band(kit_ccw(ring), 0.55, g + 12.5, g + TW_EAVES, TW_WHITE)
 	_band(kit_ccw(ring), 0.8, g + TW_EAVES, g + TW_EAVES + 0.55, TW_EAVE)
 	_cap(_urect(u0 - 0.7, u1 + 0.7, v0 - 0.7, v1 + 0.7), g + TW_EAVES + 0.5, TW_ROOF)
@@ -260,6 +261,7 @@ func _torwar_house(g: float) -> void:
 		curve.append([-22.0 - 14.5 * sin(t), -11.0 + 13.0 * cos(t)])
 	curve.append([-36.5, -13.2])
 	_prism(kit_ccw(_lpoly(curve)), g - 1.7, g + 5.2, TW_WHITE, Color("#a9b1ae"), M_STONE)
+	_collide(_lpoly(curve))
 
 
 ## A barrel along v between two u: `ribbed` draws the pale bars of a rooflight on it.

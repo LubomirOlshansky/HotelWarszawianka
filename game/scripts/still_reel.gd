@@ -845,10 +845,10 @@ func pops() -> PackedStringArray:
 			# Only what looks the same can be the same: a crowd of hundreds is not compared one by one.
 			var alike := {}
 			for f: Array in way[1]:
-				(alike.get_or_add([f[2], f[4]], []) as Array).append(f)
+				(alike.get_or_add(_same_look(f), []) as Array).append(f)
 			for f: Array in way[0]:
 				var at := _picture((f[3] as Transform3D).origin)
-				if not behind.has(f[0]) and f[1] != "line" and Rect2(0.0, 0.0, 1080.0, 1920.0).has_point(at) and not _stands(f, alike.get([f[2], f[4]], [])):
+				if not behind.has(f[0]) and f[1] != "line" and Rect2(0.0, 0.0, 1080.0, 1920.0).has_point(at) and not _stands(f, alike.get(_same_look(f), [])):
 					out.append("%s %s at %.1f s (picture %d, %d)" % [f[0], way[2], n / fps, at.x, at.y])
 		was = now
 	return out
@@ -858,11 +858,16 @@ func pops() -> PackedStringArray:
 static func _stands(f: Array, figs: Array) -> bool:
 	var a: Transform3D = f[3]
 	for g: Array in figs:
-		if g[2] == f[2] and (g[4] == f[4] or _is_boar(f[2])):  # a boar's own numbers are its stride
+		if _same_look(g) == _same_look(f):
 			var b: Transform3D = g[3]
 			if a.origin.distance_squared_to(b.origin) < 0.4 and a.basis.z.normalized().dot(b.basis.z.normalized()) > 0.95:
 				return true
 	return false
+
+
+## What has to be the same for two figures to be one: the mesh and its paint, but a boar's numbers are its stride.
+static func _same_look(f: Array) -> Array:
+	return [f[2]] if _is_boar(f[2]) else [f[2], f[4]]
 
 
 ## Where a place in the city lies in the 1080x1920 picture.
