@@ -430,6 +430,17 @@ func has_target() -> bool:
 	return _target != Vector3.INF
 
 
+## The player's horn at `_at` (main.gd `_honk`), for the activity whose run or offer is on.
+func honk(_at: Vector3) -> void:
+	pass
+
+
+## The pedals are this activity's while it wants them (a start line, a picture): called after the player's own
+## input, every frame.
+func hold_car(_car: Node) -> void:
+	pass
+
+
 func target_position() -> Vector3:
 	return _target
 
@@ -957,12 +968,16 @@ func _show_ring() -> void:
 	Access.buzz(60, 0.6)
 
 
-## The call card's line for a night run offered outside its hours ([] in them, or any-time runs).
+## Runs that open from this hour on are "tonight" on the call card.
+const EVENING := 17.0
+
+
+## The call card's line for a run with hours of its own, offered outside them ([] in them, or any-time runs).
 func _night_line() -> Array:
 	if run_hours.x < 0.0 or clock_node == null or not clock_node.has_method("local_clock") \
 			or GameTime.in_hours(float(clock_node.local_clock()["hour"]), run_hours):
 		return []
-	return QuestBook.fmt("call_night", ["%d:00" % int(run_hours.x)])
+	return QuestBook.fmt("call_night" if run_hours.x >= EVENING else "hello_later", ["%d:00" % int(run_hours.x)])
 
 
 func _offer() -> void:
@@ -1573,6 +1588,11 @@ func drive_player() -> bool:
 ## it there and back; the helicopter keeps its own height and takes only the point). The race back's grid by the Palm: both cars close, side by side.
 func close_shot(focus: Vector3) -> Vector4:
 	return Vector4(focus.x, focus.y, focus.z, 1.0)
+
+
+## The follow camera's yaw this frame (degrees; `yaw` is the camera's own): a picture is taken from its own side.
+func turn_view(yaw: float) -> float:
+	return yaw
 
 
 ## The camera's own tilt for a place that hides its ground at the player's angle (a stadium's pitch from the air):

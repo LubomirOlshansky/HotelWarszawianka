@@ -68,7 +68,7 @@ const JOB_COUNT := {"kebab": "kebab", "ride": "podwozka", "call": "rescue", "slo
 ## A questline's wallet.gd `jobs` key, where its runs are counted on their own ("" none: the coffee
 ## run and padel are paid as "trend", with the other trend jobs).
 const STORY_COUNT := {"boat": "boat_race", "rave": "rave", "dekalog": "dekalog_tour", "kino": "kino_tour", "meet": "meet_race",
-		"tesla": "ev_tow", "bokiem": "bokiem", "cow": "cow_lift", "striker": "striker_lift"}
+		"tesla": "ev_tow", "bokiem": "bokiem", "cow": "cow_lift", "striker": "striker_lift", "wedding": "wedding"}
 ## Each item's icon (game/art/quest_icons/<name>.png, made with Codex on 2026-11-17 for F's ask "an
 ## icon for each quest"): by questline id, job group, First step id or tab. A missing file draws the
 ## item's colour dot instead (`icon`).
@@ -86,9 +86,11 @@ const GOLD_KEY := StoryArc.GOLD_KEY
 const RUN_KEY := StoryArc.RUN_KEY
 ## The run mark's value for a replay of a chapter already done (`mark_run`; a first run writes 1).
 const RUN_REPLAY := 2
+## The side questlines that save their stage (wedding.gd): a run cut short by a closed app goes on from there.
+const RESUMING := ["wedding"]
 const ICONS := {"kebab": "kebab", "ride": "ride", "call": "rescue", "rescue": "rescue", "sloik": "jars", "lezak": "scooter",
 		"trend": "trend", "mlask": "foodvan", "drop": "drop", "peacock": "peacock", "cassette": "cassette", "garage": "garage", "crawl": "club", "chairs": "chair",
-		"boat": "boat", "rave": "rave", "smola": "club", "tajny": "kebab", "dekalog": "film_tour", "kawa": "coffee", "padel": "padel", "palety": "padel",
+		"boat": "boat", "rave": "rave", "smola": "club", "tajny": "kebab", "dekalog": "film_tour", "wedding": "film_tour", "kawa": "coffee", "padel": "padel", "palety": "padel",
 		"meet": "meet", "bokiem": "meet", "kino": "cinema", "tesla": "ev_tow", "cow": "cow", "striker": "striker", "race": "rivals", "rivals": "rivals", "final": "rivals",
 		"heli": "heli", "police": "police", "districts": "collection", "syrenki": "collection", "tapes": "cassette",
 		"places": "collection", "collection": "collection"}
@@ -202,9 +204,10 @@ static func cut_short(intro: Dictionary, id: String) -> bool:
 	return int(intro[RUN_KEY + id]) == RUN_REPLAY or (not is_done(intro, id) and not StoryArc.is_skipped(id, intro))
 
 
-## A story chapter after the opening (story_arc.gd: number 2 to 6).
+## Taken up again after a closed app: a story chapter after the opening (story_arc.gd: number 2 to 6), and a side
+## questline that keeps its own stage.
 static func resumable(id: String) -> bool:
-	return StoryArc.number(id) >= 2
+	return StoryArc.number(id) >= 2 or id in RESUMING
 
 
 ## Is questline `id` finished for good (`intro` is wallet.gd's)?

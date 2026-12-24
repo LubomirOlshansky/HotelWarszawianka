@@ -450,6 +450,13 @@ func close_shot(focus: Vector3) -> Vector4:
 	return Vector4(focus.x, focus.y, focus.z, 1.0)
 
 
+## The follow camera's `yaw` (degrees) with what an activity asks for (activity.gd `turn_view`).
+func turned(yaw: float) -> float:
+	for a in list:
+		yaw = a.turn_view(yaw)
+	return yaw
+
+
 ## The camera's `pitch` (main.gd's sign: minus degrees over the ground) with what a mission asks for (activity.gd
 ## `tilt`: a stadium is looked down into): never less steep than it came.
 func tilted(pitch: float) -> float:

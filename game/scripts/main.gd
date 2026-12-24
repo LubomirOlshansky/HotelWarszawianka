@@ -3027,7 +3027,7 @@ func _honk() -> void:
 		return
 	if buses != null and not buses.honk():
 		return  # too soon after the last honk
-	for owner: Node in [fans, crash_scenes, road_life, place_scenes]:  # the courier answers, an Elka's instructor sighs, a wedding honks back
+	for owner: Node in [fans, crash_scenes, road_life, place_scenes, activities.current()]:  # the courier answers, a wedding honks back, a quest's brama opens
 		if owner != null:
 			owner.honk(car.global_position)
 
@@ -6535,10 +6535,9 @@ func _read_input(dt: float) -> void:
 		stick_on = true
 	controls.arrows = hud.arrows()  # F 2026-11-13: the fixed arrow buttons (ramped in drive_controls.gd)
 	controls.drive(car, stick, stick_on, keys, hud.gas or Gamepad.gas(), hud.brake or Gamepad.brake(), cam_yaw, dt)
-	# The drag (street_meet.gd) holds the strip, any gas full gas; a race's start (rivals.gd) the line.
-	if meet != null: meet.hold_car(car)
-	if rivals != null: rivals.hold_car(car)
-	if tajny != null: tajny.hold_car(car)  # the race back's countdown by the Palm
+	# The drag (street_meet.gd) holds the strip, any gas full gas; a race's start (rivals.gd) the line; a wedding its picture.
+	for a in activities.list:
+		a.hold_car(car)
 	_lane_tick(dt)
 	# G13: the nitro (bought at the garage): the disc, Shift on a keyboard, LB or RB on a pad (N1: the
 	# press is a tap that fires a bottle; car.gd). Not N: N switches the time of day.
@@ -7054,6 +7053,7 @@ func _update_camera(dt: float) -> void:
 	else:
 		fcam.stop_turning()
 		cam_yaw = lerpf(cam_yaw, cam_yaw_target, 1.0 - exp(-8.0 * dt))
+	cam_yaw = cam_yaw if top_down or fcam.eyed() else activities.turned(cam_yaw)  # a quest's picture
 	_boat_look = boat_race.look(dt) if boat_race != null and not flying else Vector2.ZERO  # the Szprotka look
 	var basis := Basis.from_euler(Vector3(deg_to_rad(_view_pitch()), deg_to_rad(cam_yaw), deg_to_rad(_boat_look.y)))
 	var focus := vehicle.get_global_transform_interpolated().origin

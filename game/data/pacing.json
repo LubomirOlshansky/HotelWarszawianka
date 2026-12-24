@@ -205,6 +205,12 @@
 		"first_call": [540, 720],
 		"call_cool": 1800
 	},
+	"wedding": {
+		"_note": "Krzychu's wedding (wedding.gd): between these hours (a yes jumps to noon, so not at night); the first call after first_call s of play, then every call_cool s.",
+		"hours": [9, 19],
+		"first_call": [900, 1320],
+		"call_cool": 1800
+	},
 	"cow_lift": {
 		"_note": "Młody Pyza's flying cow (cow_lift.gd): between these hours (daylight for the beach and the video); the first call after first_call s of play once the helicopter is open, then every call_cool s.",
 		"hours": [8, 18],

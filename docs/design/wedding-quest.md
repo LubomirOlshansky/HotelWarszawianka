@@ -45,7 +45,7 @@ About 8 to 9 minutes the first time.
 One lead car ahead, the player second (the couple's car goes there), three guest cars behind. You only ever have to follow **one** car,
 and guests stuck at a light behind you are nobody's problem.
 
-**The Old Town's lanes**, by the map's walls: Plac Zamkowy to the Rynek along Świętojańska is at least 5 m wide all the way (280 m); the Rynek to Podwale by Wąski Dunaj narrows to 3-4 m (300 m), tight for a small car. The way out over the 5 m limit leads back the way you came (620 m). A test car drove both in the real game at a steady 28 km/h, from Plac Zamkowy to Podwale without touching a wall (2026-12-23, headless, one run, the pedestrian-zone limit off as by default). If Wąski Dunaj is no fun by hand, the couple leave by the way they came in.
+**The Old Town's lanes**, by the map's walls: Plac Zamkowy to the Rynek along Świętojańska is at least 5 m wide all the way (280 m); the Rynek to Podwale by Wąski Dunaj narrows to 3-4 m (300 m), tight for a small car. The way out over the 5 m limit leads back the way you came (620 m). A test car drove both in the real game at a steady 28 km/h, from Plac Zamkowy to Podwale without touching a wall (2026-12-23, headless, one run, the pedestrian-zone limit off as by default). If Wąski Dunaj is no fun by hand, the couple leave by the way they came in. Phase 2 measured the open ground at 0.5 m from the game's own colliders and laid both ways down its middle: nowhere under 3.4 m wide; driven with touches at 30 km/h, 38 s each, the second without one bump.
 
 Measured on the game's own streets and traffic with a throwaway bench (headless; a test driver that knows the way stands in for the player, one
 run per row, so these are indications, not pass marks):
@@ -120,7 +120,7 @@ aboard. The usual resume can't do it: it puts the car on the nearest traffic lan
 
 0. **Two looks before any code** (0.5 day): one game still per photo place with stand-in figures at the closer view. A place that doesn't read is moved; if Karowa fails, three stops remain.
 1. **The convoy alone** (2-2.5 days): `wedding_convoy.gd`, `--wedding-quest=convoy1|convoy2`, a bench in `check_wedding.gd` with the slow, average, stopping and wrong-turn drivers, several seeds, Low and Busy, the stop on the bridge included. It sets the pass marks. A56 script time with it on and off: over +0.25 ms it doesn't ship.
-2. **The quest without pictures** (2-2.5 days): call, stops, Old Town, guards, brama, save and resume at every beat, pay.
+2. **The quest without pictures** (2-2.5 days): call, stops, Old Town, guards, brama, save and resume at every beat, pay. **Built 2026-12-24** (`wedding.gd`, `check_wedding_quest.gd`): the couple take the picture themselves for now (about 8 s a stop); balloons on Krzychu's roof tell his white car from the others.
 3. **The photo** (2.5 days): couple, poses, viewfinder, verdicts, album.
 4. **Words, faces, sounds, play test** (1.5 days): Polish and English, portraits of Krzychu, Kinga, Igor and Bożenka by Codex image generation, agent `play-tester`.
 

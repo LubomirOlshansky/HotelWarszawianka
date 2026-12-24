@@ -4,7 +4,8 @@ extends SceneTree
 ## driver that knows the way stands in for the player. Skipped without map/centrum.json.
 ## - W1 `pace`: never rises with the gap, whole when close, nothing past FAR;
 ## - W2 each leg of data/wedding.json lies on this map: its streets in order, its length, a grid of five;
-## - W3 the convoy: with a slow, an average, a stopping, a lost and a vanished driver it gets to its stop
+## - W3 the convoy: with a slow, an average, a stopping, a lost and a vanished driver, and one who is at the stop
+##   first, on the other carriageway, it gets to its stop
 ##   within the time marks, waits, never leaves a present driver behind, keeps its guests, and gives the
 ##   traffic back as it was.
 ##   godot --headless --path game --script res://tools/check_wedding.gd
@@ -21,7 +22,7 @@ const DATA := "res://data/wedding.json"
 const DT := 1.0 / 60.0
 const LIMIT := 600.0
 ## The ghost's speed factor by driver (the race bench's: 1.0 keeps to the town's pace, 1.8 an average player).
-const KINDS := {"slow": 1.0, "average": 1.8, "stops": 1.8, "lost": 1.8, "gone": 1.8}
+const KINDS := {"slow": 1.0, "average": 1.8, "stops": 1.8, "lost": 1.8, "gone": 1.8, "back": 1.8}
 const LENGTH := 0.03
 ## W3's drives: leg, driver, traffic level, the longest it may take (s). Busy is the hard one: the convoy
 ## thins it, and without that the first leg took up to six minutes.
@@ -31,6 +32,7 @@ const DRIVES := [
 	["convoy2", "stops", 1, 220.0],
 	["convoy2", "lost", 1, 360.0],
 	["convoy2", "gone", 1, 200.0],
+	["convoy2", "back", 1, 160.0],
 ]
 ## The share of the way a driver who keeps up is with the leader, and the longest the leader is off screen.
 const TOGETHER_LEAST := 0.85
@@ -172,6 +174,15 @@ func _drive(id: String, kind: String, level: int, draw: int) -> Dictionary:
 		elif kind == "lost" and off and t > 65.0:
 			off = false
 			traffic.race_to(ghost, end, home)
+		if kind == "back" and t > 40.0:
+			if not off:
+				off = true
+				var at_stop := Vector2(convoy.stop_at.x, convoy.stop_at.z)
+				var across := graph.snap(at_stop, 25.0, -graph.direction(convoy.stop[0], convoy.stop[2]), true, false, false, false, convoy.stop_at.y)
+				_expect(not across.is_empty(), "W3 %s: no road back past the stop" % id)
+				if not across.is_empty():
+					traffic.teleport(ghost, across[0], across[1], across[2])
+			ghost.held = true
 		ghost.v_cap = convoy.manners(ghost)
 		_look(traffic, cam, ghost)
 		traffic._process(DT)

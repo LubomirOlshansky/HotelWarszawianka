@@ -154,6 +154,8 @@ const SPEED_OVER := 25.0 / 3.6
 const SPEED_REACH := 40.0
 const RED_REACH := 60.0
 const WRONG_WAY := 3.0
+## What a player with leave (`lenient`) may do: not a hit.
+const WAVED := ["speed", "red", "oneway"]
 const BUMP := 2.0
 const RAM := 6.0
 ## Sight: eye heights (m) and the farthest a unit sees.
@@ -298,6 +300,9 @@ var flying := false
 ## Loop MW-6: Spacer (spacer.gd, vision.md 4.3): the speed traps give the warning only, nothing
 ## chases (the gentle joke stays: the megaphone line).
 var gentle := false
+## () -> bool: the player drives with somebody the police wave through (the wedding quest's convoy, wedding.gd):
+## speeding, a red light and a one-way street are nothing, the guards neither talk nor clamp. A ram still counts.
+var lenient := Callable()
 ## StreetMeet owns the pedals from staging until its drag ends.
 var drag_active := false
 ## Flags (main.gd parses them; README's flags table).
@@ -947,6 +952,11 @@ func _may_offend() -> bool:
 
 
 ## Loop 3g-2 (police.md 8.1): a rescue in PICKUP or DROPOFF: the police see nothing, start nothing.
+## The quest's leave (`lenient`) is on now.
+func waved_through() -> bool:
+	return lenient.is_valid() and bool(lenient.call())
+
+
 func _rescue_on() -> bool:
 	return missions != null and missions.has_target()
 
@@ -1026,6 +1036,9 @@ func _offence(kind: String, u) -> void:
 			_ram_in_chase()
 		return
 	if phase != Phase.CALM:
+		return
+	if kind in WAVED and waved_through():
+		_log("%s seen, with a wedding (nothing)" % kind)
 		return
 	var why := ""
 	if kind == "ram":
@@ -2052,8 +2065,8 @@ func _traps_frame() -> void:
 		trap_flashes += 1
 		if phase != Phase.CALM:
 			continue
-		if _rescue_on():
-			_log("trap %d: %d km/h, on a rescue (nothing)" % [t["id"], roundi(speed * 3.6)])
+		if _rescue_on() or waved_through():
+			_log("trap %d: %d km/h, on a rescue or with a wedding (nothing)" % [t["id"], roundi(speed * 3.6)])
 			continue
 		if not _may_chase():
 			_log("trap %d: %d km/h in %d, %.1f m before the officer (%s)" % [t["id"], roundi(speed * 3.6),

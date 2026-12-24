@@ -77,6 +77,8 @@ var sees := Callable()
 var peers: Array[Callable] = []
 var hushed: Callable
 var enabled := true
+## Scenes that stay away for now (`hold`).
+var held := {}
 var log_on := false
 ## The bench: every scene awake and going, wherever the player is.
 var forced := false
@@ -114,6 +116,7 @@ static func make(ctx: Object, parent: Node, people: Node3D, driver_sees: Callabl
 	out.sees = driver_sees
 	out.forced = flag == "all"
 	out.log_on = flag == "log"
+	out.add_to_group("place_scenes")
 	parent.add_child(out)
 	out.setup()
 	return out
@@ -140,6 +143,15 @@ func add(entry: Dictionary) -> Show:
 	show.cast.setup(entry, map.ground_height if entry["surface"] == "top" else map.terrain_height)
 	shows.append(show)
 	return show
+
+
+## Scene `id` stays away while `on` (a quest plays at its place: the wedding quest on Karowa). One in view goes
+## once nobody looks. By the group "place_scenes".
+func hold(id: StringName, on: bool) -> void:
+	if on:
+		held[id] = true
+	else:
+		held.erase(id)
 
 
 func moment_status() -> Dictionary:
@@ -222,6 +234,8 @@ func step(dt: float) -> void:
 
 ## Daylight and dry: a scene keeps its hours, and people in their best clothes go home in the rain.
 func _open(show: Show) -> bool:
+	if held.has(show.id):
+		return false
 	if forced:
 		return true
 	var h := float(hour.call()) if hour.is_valid() else 12.0

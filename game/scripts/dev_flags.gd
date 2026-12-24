@@ -342,8 +342,9 @@ var chairs_flag := ""
 ## Closed-city racing (closed_race.gd): --closed-race=go (straight to the grid), =bot (the same, driven by
 ## itself), each with `:rivals:N` and `:course:ID` (closed_courses.json); --closed-race=0 (none).
 var closed_race_flag := ""
-## The wedding quest (wedding.gd): --wedding-quest=convoy1|convoy2, one leg of its convoy at once, with
-## `:bot` (it drives itself) and `:bot:alone` (the same drive without the convoy, for a bench).
+## The wedding quest (wedding.gd), off without its flag: --wedding-quest=on (Krzychu calls by the clock), =call (he
+## rings at once), =go (it starts), =zamkowy|rynek|brama|karowa|most (it starts at that stop), =convoy1|convoy2 (that
+## leg alone); `:bot` (it drives itself), `:bot:alone` (a leg's drive without the convoy, for a bench).
 var wedding_quest_flag := ""
 var chairs_log := false
 var _crawl_auto := false
@@ -1710,7 +1711,7 @@ func parse_with(args: PackedStringArray) -> void:
 		show_title = false  # loop 3h slice 4: --first10 and --end-card are test runs
 	# PT-71: --chairs= and --drift= start their test race at once; the title would sit over it.
 	if (chairs_flag != "" and chairs_flag != "0") or (drift_flag != "" and drift_flag != "0") \
-			or (closed_race_flag != "" and closed_race_flag != "0") or wedding_quest_flag != "":
+			or (closed_race_flag != "" and closed_race_flag != "0") or not wedding_quest_flag in ["", "0", "on"]:
 		show_title = false
 	# Loop MW-4: --zajac is Kolka's Wednesday evening (Live), --life-soak a Friday dusk.
 	if zajac_flag or life_soak or trend_job_flag > 0 or armchair_flag or dzemini_flag:
