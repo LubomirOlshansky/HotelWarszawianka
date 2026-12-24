@@ -15,6 +15,7 @@ extends Node3D
 ## MultiMesh of quads just in front of the glass (shaders/promo_pane.gdshader), each flat with its own
 ## lamp, warmth and curtains, so they read as homes. Nothing here runs without the flag.
 
+const TimeOfDay := preload("res://scripts/time_of_day.gd")
 const Models := preload("res://scripts/models.gd")
 const TramFleet := preload("res://scripts/tram_fleet.gd")
 const MlotekLights := preload("res://scripts/mlotek_lights.gd")
@@ -722,7 +723,7 @@ func _pose(t: float) -> void:
 	_head_lamp.visible = head > 0.01
 	for k in CARS.size():
 		_headlights[k].set_shader_parameter(&"level", _danced(_dance_extra + 1 + k, t) if not _dance.is_empty() else _breath(t, float(_score["dark"]) + 0.7 * float(_score.get("dark_run", 1.0)), _score["cars"][k]))
-	RenderingServer.global_shader_parameter_set("lights_on", _city_level(t))
+	TimeOfDay.film_lights(_city_level(t))
 	if _mist != null:
 		_mist.set_shader_parameter(&"phase", t / _length)
 		_mist.set_shader_parameter(&"city", _city_level(t))
@@ -753,10 +754,7 @@ func _pose(t: float) -> void:
 func _grade(env: Environment, sun: DirectionalLight3D, post: ShaderMaterial) -> void:
 	env.ambient_light_color = _night["ambient"]
 	sun.light_color = _night["sun"]
-	var sky: Color = _night["sky"]
-	RenderingServer.global_shader_parameter_set("sky_colour", Vector3(sky.r, sky.g, sky.b))
-	var dark := sky.srgb_to_linear()
-	RenderingServer.global_shader_parameter_set("night_sky", Vector3(dark.r, dark.g, dark.b))
+	TimeOfDay.film_sky(_night["sky"])
 	for key: String in ["sky_top", "sky_bottom"]:
 		var c := (_night[key] as Color).srgb_to_linear()
 		post.set_shader_parameter(key, Vector3(c.r, c.g, c.b))
