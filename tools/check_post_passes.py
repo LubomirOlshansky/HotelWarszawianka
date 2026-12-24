@@ -29,7 +29,7 @@ def canon(d):
 
 
 def passes(map_dir):
-    import road_fixes, lane_tapers, road_layers, open_passages, zamek_ramps, defilad_obelisk, kladka, lim_bridge, object_fixes, road_profiles, rail_covers, lane_links, parked_thin, object_types, varso_lot, barrier_gates, barrier_tiers, powisle_ground, quay_water, roof_parts, bankowy_ground, deska_ground, mlotek_carpark, praga_beach, karowa_road, ujazdowskie_ground, mdm_ground, florian_ground, powstancow_square, mdm_square_ground, heli_reel_ground, bulwar_syrenka_ground, krasinskich_ground
+    import road_fixes, lane_tapers, road_layers, open_passages, zamek_ramps, defilad_obelisk, kladka, lim_bridge, object_fixes, road_profiles, rail_covers, lane_links, parked_thin, object_types, varso_lot, barrier_gates, barrier_tiers, powisle_ground, quay_water, roof_parts, bankowy_ground, deska_ground, mlotek_carpark, praga_beach, karowa_road, ujazdowskie_ground, mdm_ground, florian_ground, powstancow_square, mdm_square_ground, heli_reel_ground, bulwar_syrenka_ground, krasinskich_ground, krzyzy_ground
     import signal_bindings
     import bake_furniture
     return [
@@ -64,6 +64,8 @@ def passes(map_dir):
         ("mdm_square_ground", lambda d: mdm_square_ground.apply(d)),
         # The park, trees, cars and house colours round St Florian's Cathedral (2026-12-23), same place
         ("florian_ground", lambda d: florian_ground.apply(d)),
+        # Plac Trzech Krzyży after its rebuild (2026-12-22), before barrier_gates (it reads the rails)
+        ("krzyzy_ground", lambda d: krzyzy_ground.apply(d)),
         ("powisle_ground", lambda d: powisle_ground.apply(d)),
         # Aleje Ujazdowskie before Pod Gigantami (2026-12-23), stamped, replaces its own tag
         ("ujazdowskie_ground", lambda d: ujazdowskie_ground.apply(d)),

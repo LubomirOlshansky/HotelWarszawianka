@@ -574,6 +574,7 @@ hotel_saski
 hotel_starowka
 hotel_warszawa
 houseboats
+hoza_1
 hub_b
 hub_c
 ibis_budget
@@ -680,6 +681,7 @@ krasinski
 krasinski_ogrod
 krongold
 kruczk_towers
+ksiazeca_6
 landau
 lawrynowicz
 legia
@@ -779,6 +781,11 @@ mokotowska_21
 mokotowska_23
 mokotowska_25
 mokotowska_29a
+mokotowska_64
+mokotowska_67
+mokotowska_69
+mokotowska_71
+mokotowska_73
 mokotowska_square
 monkey_love
 mostowski
@@ -824,6 +831,8 @@ nowogrodzka31
 nowolipie17b
 nowowiejska
 nowy_swiat15
+nowy_swiat_2
+nowy_swiat_4
 nozyce
 ns4a
 nsa
@@ -1176,6 +1185,7 @@ pf_b8916
 pf_b8977
 pf_b9042
 pf_b9065
+pf_b9080
 pf_b9083
 pf_b9084
 pf_b9090
@@ -1218,6 +1228,7 @@ pijana
 pilsudski
 pko_branch
 pko_marszalkowska
+plac3krzyzy_16
 plac3krzyzy_crosses
 plac_centralny
 plac_centralny_lamps

@@ -2264,6 +2264,14 @@ static func parked_mesh() -> ArrayMesh:
 	return mesh
 
 
+## One parked outline (PARKED_OUTLINES) in its plain vertex colours, for a place that dresses a car up
+## (krzyzy_square.gd's wedding car): no paint roles, so it needs no instance paint.
+static func parked_shape_plain(outline: int) -> Shape:
+	var s := _parked_saloon(PARKED_OUTLINES[outline])
+	s.uv.fill(Vector2(FIXED, 0.0))
+	return s
+
+
 static func _parked_saloon(profile: Array) -> Shape:
 	var s := Shape.new()
 	var body := fin(Color.WHITE, PARKED_BODY)

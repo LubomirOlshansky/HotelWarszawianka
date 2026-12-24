@@ -1579,7 +1579,7 @@ func _check_zones(marks, data: Dictionary) -> void:
 		problems.append("Solec: a replaced photo front is still a site")
 	# Row 76 claims each LoD2 bounds centre and leaves the nearby runs and frontage sites.
 	var row74_76_route := {
-		"pod_gryfami": [Vector2(-197.14, 472.76), [Vector2(-224.62, 458.62), Vector2(-168.24, 464.34)]],
+		"pod_gryfami": [Vector2(-197.14, 472.76), [Vector2(-224.62, 458.62)]],
 		"indigo": [Vector2(-187.06, 143.34), []],
 		"brzozowski": [Vector2(-458.214, 202.701), [Vector2(-437.14, 186.93)]],
 	}
@@ -1595,8 +1595,8 @@ func _check_zones(marks, data: Dictionary) -> void:
 		problems.append("indigo: the adjoining run no longer belongs to Smolna 38")
 	if _host_at(marks, Vector2(-450.255, 240.437), {}).get("key") != "kiersnowska":
 		problems.append("brzozowski: the adjoining run no longer belongs to Bracka 18")
-	if not marks.sites.any(func(s: Dictionary) -> bool: return s["key"] == "pf_b6926"):
-		problems.append("row 76: neighbouring site pf_b6926 is missing")
+	if not marks.sites.any(func(s: Dictionary) -> bool: return s["key"] == "plac3krzyzy_16"):
+		problems.append("row 76: neighbouring site plac3krzyzy_16 is missing")
 	# Behind the MDM blocks: each house owns its mapped block by the mean of its corners (the old white
 	# Piękna 44 stood through the new one: the mean of its U-shaped outline lies in the yard).
 	var behind_mdm := {"piekna_44": [Vector2(-666.48, 1174.26)], "piekna_46": [Vector2(-700.59, 1187.69), Vector2(-711.9, 1159.84)],
@@ -1604,6 +1604,15 @@ func _check_zones(marks, data: Dictionary) -> void:
 	for key: String in behind_mdm:
 		for at: Vector2 in behind_mdm[key]:
 			if _host_at(marks, at, {}).get("key") != key or marks.keeps_lod2_roof(at):
+				problems.append("%s: the old block or roof at %s would stay" % [key, at])
+	# Plac Trzech Krzyży: each house owns its mapped block and its measured roof (the middle of a bent
+	# outline's box falls in the yard: the old roof of Książęca 6 stood through the new one).
+	var krzyzy := {"ksiazeca_6": [Vector2(-83.21, 434.38), Vector2(-85.83, 435.62)], "nowy_swiat_2": [Vector2(-107.69, 437.04),
+			Vector2(-106.7, 436.95)], "nowy_swiat_4": [Vector2(-89.93, 408.88), Vector2(-95.98, 409.5)],
+			"plac3krzyzy_16": [Vector2(-168.24, 464.34)]}
+	for key: String in krzyzy:
+		for at: Vector2 in krzyzy[key]:
+			if _host_at(marks, at, {}).get("key") != key:
 				problems.append("%s: the old block or roof at %s would stay" % [key, at])
 	for at: Vector2 in [Vector2(-219.35, 165.64), Vector2(-246.72, 186.37), Vector2(-257.99, 155.35),
 			Vector2(-251.08, 149.28)]:
@@ -1983,7 +1992,7 @@ func _check_zones(marks, data: Dictionary) -> void:
 		if not marks.replaces(at) or marks.keeps_lod2_roof(at) or _host_at(marks, at, {}).get("key") != owner:
 			problems.append("Row 202: %s does not own the replacement at %s" % [owner, at])
 	for at: Vector2 in [Vector2(-255.93, 412.87), Vector2(-228.20, 387.31),
-			Vector2(-62.79, 402.59), Vector2(-95.98, 409.50), Vector2(-85.83, 435.62)]:
+			Vector2(-62.79, 402.59)]:
 		if marks.replaces(at):
 			problems.append("Row 202: the neighbouring building at %s would be dropped" % at)
 	if marks.sites.any(func(s: Dictionary) -> bool: return s["key"] == "pf_b9159"):

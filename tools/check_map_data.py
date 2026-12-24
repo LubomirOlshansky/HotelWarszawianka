@@ -54,6 +54,7 @@ from check_roads import Pieces, cum_of, pairs
 import mdm_square_ground
 import heli_reel_ground
 import krasinskich_ground
+import krzyzy_ground
 import mlotek_carpark
 import signal_bindings
 from bake_furniture import FIELDS
@@ -186,6 +187,8 @@ from check_furniture import verify_map as verify_furniture_map
 # Plac Krasińskich (2026-12-23, tools/krasinskich_ground.py): 22 trees the scan lacks (trees3d
 # 310596 -> 310728, trees3d_crown 51766 -> 51788), 33 parked cars (parked 22456 -> 22588), 2 slab
 # pavements (surfaces 1645 -> 1647), 16 red cycle strips the streets do not have (markings 19485 -> 19469).
+# Plac Trzech Krzyży after its rebuild (2026-12-22, tools/krzyzy_ground.py): 33 limes planted in 2023-2025
+# that the scan lacks (trees3d 310398 -> 310596, trees3d_crown 51733 -> 51766).
 EXPECTED = {"trees3d": 311472, "pois": 7552, "trees3d_crown": 51912, "parked": 22492,
             "surfaces": 1654, "markings": 19485, "symbols": 3840, "lamps": 11596,
             "tram_xings": 116, "tram_noses": 34, "kerbs": 9497}
@@ -352,6 +355,8 @@ def main() -> int:
     florian_check(data, report)
     square = mdm_square_ground.check(data)
     report("FAIL" if square else "OK", "plac Konstytucji", square or "young trees, slabs and the tram bed in place")
+    square = krzyzy_ground.check(data)
+    report("FAIL" if square else "OK", "plac Trzech Krzyzy", square or "limes, knee rails, slabs and the grey cycle path in place")
     praga_beach_check(data, report)
     bulwar_syrenka_check(data, report)
     carpark = mlotek_carpark.check(data)
