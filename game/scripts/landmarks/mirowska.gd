@@ -698,11 +698,11 @@ func _ms_face(u0: float, u1: float, n: int) -> void:
 			_kquad(c + 0.48, c + 0.58, y + 0.25, y + 2.35, 0.17, MS_LEDGE)
 			_kquad(c - 1.55, c + 1.55, y + 0.05, y + 0.85, 0.75, MS_LEDGE if (i + k) % 5 else MS_END.darkened(0.12))
 			_mode = M_STONE
-			_strip_quad(c - 1.55, c + 1.55, 0.05, 0.75, y + 0.85, MS_LEDGE)
+			_ms_ledge_top(c - 1.55, c + 1.55, 0.05, 0.75, y + 0.85, MS_LEDGE)
 
 
 ## A level quad on the current front between two u and two v: a balcony's top as seen from above.
-func _strip_quad(u0: float, u1: float, v0: float, v1: float, y: float, colour: Color) -> void:
+func _ms_ledge_top(u0: float, u1: float, v0: float, v1: float, y: float, colour: Color) -> void:
 	var p := [_w(u0, v0), _w(u1, v0), _w(u1, v1), _w(u0, v1)]
 	_quad(Vector3(p[0].x, y, p[0].y), Vector3(p[1].x, y, p[1].y), Vector3(p[2].x, y, p[2].y), Vector3(p[3].x, y, p[3].y),
 			Vector3.UP, colour)
