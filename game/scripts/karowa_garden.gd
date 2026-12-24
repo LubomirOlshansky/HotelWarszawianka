@@ -7,8 +7,7 @@ extends "res://scripts/place.gd"
 ## Private and calm: no people, no jokes.
 ##
 ## Beds, trees and sheds are laid on the garden's own frame (axis `AXIS`, along the long wall) and
-## only where the ground is free: a bed is dropped when it would touch a footpath of the map or a
-## building. Everything is poured (`pour`): zero draw calls, no new material.
+## only where the ground is free: a bed is dropped when it would touch the pyramid-roofed house. Everything is poured (`pour`): zero draw calls, no new material.
 
 const Props := preload("res://scripts/props.gd")
 
@@ -43,11 +42,8 @@ const COMPOST := Color("#3d2f22")
 
 
 func build() -> void:
-	var data: Dictionary = ctx.get("data", {})
-	if data.is_empty():
-		data = map.data
-	var foot := _near_paths(data)
-	var blds := _near_buildings(data)
+	var foot: Array = []  # no path lists here: the prebuilt city keeps none, and the footways inside the walls are gone (road_objects point_fixes karowa_garden)
+	var blds := _keep_out()
 	var st := SurfaceTool.new()
 	st.begin(Mesh.PRIMITIVE_TRIANGLES)
 	var rng := RandomNumberGenerator.new()
@@ -74,40 +70,15 @@ func _xf(u: float, v: float, extra_yaw := 0.0) -> Transform3D:
 
 
 ## Foot paths and service lanes whose points come within the garden's reach, as point lists.
-func _near_paths(data: Dictionary) -> Array:
-	var out: Array = []
-	for kind in ["paths", "roads"]:
-		for w: Dictionary in data.get(kind, []):
-			var pts: Array = w.get("p", [])
-			var keep := false
-			var line: PackedVector2Array = PackedVector2Array()
-			for i in range(0, pts.size() - 1, 2):
-				var q := Vector2(pts[i], pts[i + 1])
-				line.append(q)
-				if q.distance_to(CENTRE) < 40.0:
-					keep = true
-			if keep and line.size() >= 2:
-				out.append({"line": line, "half": float(w.get("w", 2.0)) * 0.5})
-	return out
-
-
-## Building outlines whose centre is near the garden.
-func _near_buildings(data: Dictionary) -> Array:
-	var out: Array = []
-	for b: Dictionary in data.get("buildings", []):
-		var pts: Array = b.get("p", [])
-		var poly := PackedVector2Array()
-		var c := Vector2.ZERO
-		for i in range(0, pts.size() - 1, 2):
-			var q := Vector2(pts[i], pts[i + 1])
-			poly.append(q)
-			c += q
-		if poly.size() < 3:
-			continue
-		c /= float(poly.size())
-		if c.distance_to(CENTRE) < 60.0:
-			out.append(poly)
-	return out
+## The yard house that borders the garden (karowa_yard.gd's pyramid-roofed house), as a rectangle:
+## the garden keeps clear of it. A constant, not the map's building list, so the prebuilt city
+## (which keeps no building list) builds the same garden.
+func _keep_out() -> Array:
+	var c := Vector2(-402.6, -888.5)
+	var ang := deg_to_rad(50.1)
+	var a := Vector2(cos(ang), sin(ang))
+	var b := Vector2(-a.y, a.x)
+	return [PackedVector2Array([c - a * 8.2 - b * 8.2, c + a * 8.2 - b * 8.2, c + a * 8.2 + b * 8.2, c - a * 8.2 + b * 8.2])]
 
 
 ## Is the ground at `p` free of every path (with a `margin`) and building?
@@ -174,9 +145,21 @@ func _beds(st: SurfaceTool, rng: RandomNumberGenerator, foot: Array, blds: Array
 			var vv := t if not along_u else 0.0
 			if not _free(_at(uu, vv), 0.2, foot, blds):
 				continue
-			var gxf := _xf(uu, vv)
-			Props._xbox(st, gxf, Vector3(0.0, 0.03, 0.0),
-					Vector3(2.0 if along_u else CROSS_U, 0.06, CROSS_V if along_u else 2.0), GRAVEL)
+			# the two paths cross in the middle: the across pass leaves that square to the along pass
+			var parts: Array = [[t - 1.0, t + 1.0]]
+			if not along_u:
+				var hv := CROSS_V * 0.5
+				parts = []
+				if t - 1.0 < -hv:
+					parts.append([t - 1.0, minf(t + 1.0, -hv)])
+				if t + 1.0 > hv:
+					parts.append([maxf(t - 1.0, hv), t + 1.0])
+			for pr: Array in parts:
+				var mid: float = (float(pr[0]) + float(pr[1])) * 0.5
+				var ln: float = float(pr[1]) - float(pr[0])
+				var gxf := _xf(mid if along_u else uu, vv if along_u else mid)
+				Props._xbox(st, gxf, Vector3(0.0, 0.03, 0.0),
+						Vector3(ln if along_u else CROSS_U, 0.06, CROSS_V if along_u else ln), GRAVEL)
 
 
 ## Fruit trees (apple, plum): a trunk and three leaf boxes, a few red fruits, in two rows along
@@ -195,15 +178,11 @@ func _fruit_trees(st: SurfaceTool, rng: RandomNumberGenerator, foot: Array, blds
 			continue
 		var xf := _xf(uv.x, uv.y, rng.randf() * TAU)
 		var h := rng.randf_range(2.4, 3.4)
-		Props._xbeam(st, xf, Vector3(0.0, 0.0, 0.0), Vector3(0.0, h * 0.6, 0.0), 0.2, 0.2, BARK)
-		for c in 3:
-			var col: Color = LEAF[rng.randi() % LEAF.size()]
-			var sz := rng.randf_range(1.5, 2.1)
-			Props._xbox(st, xf, Vector3(rng.randf_range(-0.35, 0.35), h * 0.6 + float(c) * 0.5, rng.randf_range(-0.35, 0.35)),
-					Vector3(sz, 1.1, sz * 0.9), col)
-		if rng.randf() < 0.6:
-			for f in 3:
-				Props._xbox(st, xf, Vector3(rng.randf_range(-0.8, 0.8), h * 0.6 + rng.randf_range(0.2, 0.9), 0.85), Vector3(0.14, 0.14, 0.14), FRUIT)
+		Props._xbox(st, xf, Vector3(0.0, h * 0.3, 0.0), Vector3(0.22, h * 0.6, 0.22), BARK)
+		# one crown box (a second one stacked on it made coplanar faces)
+		var sz := rng.randf_range(1.8, 2.3)
+		Props._xbox(st, xf, Vector3(rng.randf_range(-0.2, 0.2), h * 0.6 + 0.45, rng.randf_range(-0.2, 0.2)),
+				Vector3(sz, 1.7, sz * 0.9), LEAF[rng.randi() % LEAF.size()])
 		count += 1
 
 
@@ -217,9 +196,9 @@ func _tunnels(st: SurfaceTool, foot: Array, blds: Array) -> void:
 		for i in 4:
 			var a: Vector3 = pts[i]
 			var b: Vector3 = pts[i + 1]
-			Props._xbeam(st, xf, a + Vector3(-2.5, 0.0, 0.0), b + Vector3(-2.5, 0.0, 0.0), 0.05, 0.05, TUNNEL_RIB)
-			Props._xbeam(st, xf, a + Vector3(2.5, 0.0, 0.0), b + Vector3(2.5, 0.0, 0.0), 0.05, 0.05, TUNNEL_RIB)
-			Props._xbeam(st, xf, a, b, 5.0, 0.03, TUNNEL)
+			Props._xbeam(st, xf, a + Vector3(-2.56, 0.0, 0.0), b + Vector3(-2.56, 0.0, 0.0), 0.05, 0.05, TUNNEL_RIB)
+			Props._xbeam(st, xf, a + Vector3(2.56, 0.0, 0.0), b + Vector3(2.56, 0.0, 0.0), 0.05, 0.05, TUNNEL_RIB)
+			Props._xbeam(st, xf, a, b, 4.9, 0.03, TUNNEL)
 		count += 1
 
 
@@ -230,14 +209,14 @@ func _shed_and_compost(st: SurfaceTool, foot: Array, blds: Array) -> void:
 	if _free(_at(u, v), 1.8, foot, blds):
 		var xf := _xf(u, v)
 		Props._xbox(st, xf, Vector3(0.0, 1.0, 0.0), Vector3(3.0, 2.0, 2.2), SHED_WOOD)
-		Props._xbeam(st, xf, Vector3(-1.7, 2.35, 0.0), Vector3(1.7, 2.15, 0.0), 3.4, 0.08, SHED_ROOF)
+		Props._xbox(st, xf, Vector3(0.0, 2.06, 0.0), Vector3(3.4, 0.12, 2.6), SHED_ROOF)
 		Props._xbox(st, xf, Vector3(1.0, 0.85, -1.11), Vector3(0.7, 1.7, 0.05), SHED_WOOD.darkened(0.3))
 		count += 1
 	var cu := HALF_U - 5.2
 	var cv := HALF_V - 1.0
 	if _free(_at(cu, cv), 1.5, foot, blds):
 		var cxf := _xf(cu, cv)
-		Props._xbox(st, cxf, Vector3(0.0, 0.5, 0.0), Vector3(1.8, 1.0, 1.2), COMPOST)
+		Props._xbox(st, cxf, Vector3(0.0, 0.6, 0.0), Vector3(1.8, 0.8, 1.2), COMPOST)
 		Props._xbox(st, cxf, Vector3(0.0, 0.1, 0.0), Vector3(2.0, 0.2, 1.4), SHED_WOOD.darkened(0.2))
 		count += 1
 
