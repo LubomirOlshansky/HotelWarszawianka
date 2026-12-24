@@ -42,7 +42,8 @@ STREET = ((-425.6, -956.7), (-488.6, -919.6), (-540.4, -889.6), (-552.2, -880.7)
 HALF = 3.5                  # the two driving lanes
 STRIP = (3.4, 8.7)          # the angled parking, metres to the south of the line
 DOUBLE = 0.17               # the double line's halves this far off the centre
-ZEBRA_X = -487.8
+# The zebra's south end: the strip stops there and the pavement comes out to the kerb line.
+ZEBRA_BAY = (-486.2, -491.2)
 PANELS = ((-497.0, -491.5), (-486.5, -480.5))   # the red panels, west and east of the zebra
 PANEL_OFF, PANEL_W = 6.0, 2.8
 
@@ -260,9 +261,21 @@ def woods(out):
     return new
 
 
+def upper_karowa(r):
+    return r.get("name") == "Karowa" and math.dist((r["p"][0], r["p"][1]), (-355.8, -916.1)) < 0.5
+
+
+def far_edge(x0, x1, inner):
+    """The strip's kerb side from x0 west to x1, brought in to `inner` m at the zebra."""
+    a, b = ZEBRA_BAY
+    return along(x0, a, STRIP[1]) + south(a, inner) + south(b, inner) + along(b, x1, STRIP[1])
+
+
 def apply(out):
     if out.get(KEY) == VERSION:
         return "already applied"
+    if not any(upper_karowa(r) for r in out["roads"]):
+        return "no upper Karowa on this map"    # (a test's scratch bake: tools/corner_rules_test.py)
     # The playground.
     add = [{"k": "paving", "p": ribbon(list(w), WALK_W)} for w in WALKS]
     add.append({"k": "paving", "p": circle(PLAZA[0], PLAZA[1])})
@@ -287,12 +300,11 @@ def apply(out):
         crowns.append(100)
     # The street: parking strip, double line, red panels.
     out["surfaces"].append({"k": "parking", "p": along(-425.0, -541.0, STRIP[0]) +
-                            [v for p in pairs(along(-425.0, -541.0, STRIP[1]))[::-1] for v in p]})
+                            [v for p in pairs(far_edge(-425.0, -541.0, STRIP[0] + 0.05))[::-1] for v in p]})
     paint = []
     # The double line runs on the road's own points: paint and asphalt then cut the terrain into the same
     # pieces (with points of its own it sank under the road every 18 m).
-    road = next(r["p"] for r in out["roads"] if r.get("name") == "Karowa" and
-                math.dist((r["p"][0], r["p"][1]), (-355.8, -916.1)) < 0.5)
+    road = next(r["p"] for r in out["roads"] if upper_karowa(r))
     pts = pairs(road)
     mid = next(i for i, q in enumerate(pts) if math.dist(q, STREET[1]) < 0.5)
     west = next(i for i, q in enumerate(pts) if math.dist(q, STREET[-1]) < 0.5)
@@ -302,11 +314,7 @@ def apply(out):
     for x0, x1 in PANELS:
         paint.append({"k": "cyclefill", "w": PANEL_W, "p": along(x1, x0, PANEL_OFF)})
     out["markings"] = put(out["markings"], street_marking, paint)
-    # The zebra over the strip, and the south kerb behind it.
-    far = south(-484.3, STRIP[1])
-    for p in out["paths"]:
-        if p.get("k") == "zebra" and math.dist((p["p"][-2], p["p"][-1]), (-486.84, -916.62)) < 0.5:
-            p["p"] = p["p"][:-2] + far
+    # The south kerb, behind the parking strip.
     for k in out["kerbs"]:
         pts = pairs(k["p"])
         if any(math.dist(p, (-486.83, -916.58)) < 0.3 for p in pts):
@@ -334,7 +342,7 @@ def bay_kerb(pts):
     """The south kerb (west to east) moved behind the parking strip between x -541 and -424."""
     west = [p for p in pts if p[0] < -541.0]
     east = [p for p in pts if p[0] > -424.5]
-    bay = [south(-541.0, HALF)] + pairs(along(-425.0, -540.6, STRIP[1]))[::-1] + [south(-424.6, HALF)]
+    bay = [south(-541.0, HALF)] + pairs(far_edge(-425.0, -540.6, HALF))[::-1] + [south(-424.6, HALF)]
     return west + bay + east
 
 
