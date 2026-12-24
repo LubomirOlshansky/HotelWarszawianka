@@ -61,10 +61,12 @@ const HELI_LINES := ["striker", "cow"]
 ## The tabs that show even when empty.
 const ALWAYS := ["stories", "jobs", "rivals"]
 ## The side jobs' kinds, in the tab's order, and the wallet.gd `jobs` key that counts each ("" none).
-const JOB_KINDS := ["kebab", "ride", "call", "sloik", "lezak", "trend", "mlask", "drop", "peacock", "cassette", "garage", "crawl", "chairs"]
+const JOB_KINDS := ["kebab", "ride", "call", "sloik", "lezak", "trend", "mlask", "drop", "peacock", "cassette", "garage", "crawl", "chairs", "closed_race"]
+## The side jobs' rows that stand under RACES instead.
+const RACE_ROWS := ["job_chairs", "job_closed_race"]
 const JOB_COUNT := {"kebab": "kebab", "ride": "podwozka", "call": "rescue", "sloik": "sloik", "lezak": "roundup",
 		# Astra bug hunt 2026-12-07 A19: saved trend payouts do not identify the job played.
-		"trend": "", "mlask": "", "drop": "", "peacock": "", "cassette": "", "garage": "", "crawl": "crawl", "chairs": ""}
+		"trend": "", "mlask": "", "drop": "", "peacock": "", "cassette": "", "garage": "", "crawl": "crawl", "chairs": "", "closed_race": ""}
 ## A questline's wallet.gd `jobs` key, where its runs are counted on their own ("" none: the coffee
 ## run and padel are paid as "trend", with the other trend jobs).
 const STORY_COUNT := {"boat": "boat_race", "rave": "rave", "dekalog": "dekalog_tour", "kino": "kino_tour", "meet": "meet_race",
@@ -89,7 +91,7 @@ const RUN_REPLAY := 2
 ## The side questlines that save their stage (wedding.gd): a run cut short by a closed app goes on from there.
 const RESUMING := ["wedding"]
 const ICONS := {"kebab": "kebab", "ride": "ride", "call": "rescue", "rescue": "rescue", "sloik": "jars", "lezak": "scooter",
-		"trend": "trend", "mlask": "foodvan", "drop": "drop", "peacock": "peacock", "cassette": "cassette", "garage": "garage", "crawl": "club", "chairs": "chair",
+		"trend": "trend", "mlask": "foodvan", "drop": "drop", "peacock": "peacock", "cassette": "cassette", "garage": "garage", "crawl": "club", "chairs": "chair", "closed_race": "rivals",
 		"boat": "boat", "rave": "rave", "smola": "club", "tajny": "kebab", "dekalog": "film_tour", "wedding": "wedding", "kawa": "coffee", "padel": "padel", "palety": "padel",
 		"meet": "meet", "bokiem": "meet", "kino": "cinema", "tesla": "ev_tow", "cow": "cow", "striker": "striker", "race": "rivals", "rivals": "rivals", "final": "rivals",
 		"heli": "heli", "police": "police", "districts": "collection", "syrenki": "collection", "tapes": "cassette",
@@ -299,7 +301,7 @@ static func tabs(f: Dictionary) -> Array[Dictionary]:
 					t["new"] = int(t["new"]) + (1 if bool(it["new"]) else 0)
 			"jobs":
 				t["items"] = _jobs(f.get("entries", []), car, str(f.get("tracked", "")), f.get("jobs", {}), f.get("chairs", {}))
-				t["items"] = (t["items"] as Array).filter(func(it: Dictionary) -> bool: return str(it["id"]) != "job_chairs")
+				t["items"] = (t["items"] as Array).filter(func(it: Dictionary) -> bool: return not str(it["id"]) in RACE_ROWS)
 				_taxi_into(t["items"], f.get("taxi", {}))
 				for it: Dictionary in t["items"]:
 					t["new"] = int(t["new"]) + (1 if bool(it["new"]) else 0)
@@ -311,15 +313,15 @@ static func tabs(f: Dictionary) -> Array[Dictionary]:
 			"rivals":
 				t["items"] = _rivals(f.get("rivals", []), f.get("final", []), bool(f.get("night", false)), f.get("entries", []), car)
 				var tracked := str(f.get("tracked", ""))
-				var chair: Array = _jobs(f.get("entries", []), car, tracked, f.get("jobs", {}), f.get("chairs", {})).filter(
-						func(it: Dictionary) -> bool: return str(it["id"]) == "job_chairs")
-				for it: Dictionary in chair:
+				var side: Array = _jobs(f.get("entries", []), car, tracked, f.get("jobs", {}), f.get("chairs", {})).filter(
+						func(it: Dictionary) -> bool: return str(it["id"]) in RACE_ROWS)
+				for it: Dictionary in side:
 					it["tab"] = "rivals"
 				# What can be raced first; what an earlier chapter still locks after it.
-				var races: Array = _race_lines(f.get("stories", []), car, tracked, f.get("jobs", {})) + chair + t["items"]
+				var races: Array = _race_lines(f.get("stories", []), car, tracked, f.get("jobs", {})) + side + t["items"]
 				var waits := func(it: Dictionary) -> bool: return bool(it["future"])
 				t["items"] = races.filter(func(it: Dictionary) -> bool: return not waits.call(it)) + races.filter(waits)
-				for it: Dictionary in chair:
+				for it: Dictionary in side:
 					t["new"] = int(t["new"]) + (1 if bool(it["new"]) else 0)
 				var won := 0
 				for c: Dictionary in f.get("rivals", []):

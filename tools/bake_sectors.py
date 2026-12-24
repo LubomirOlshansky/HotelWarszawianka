@@ -165,6 +165,7 @@ SITE_KINDS = ("boat", "houseboat")
 # floating sauna, mapped as a pavilion; build 20 M5, 2026-12-10).
 SITE_BUILDING_NAMES = ("Sauna Wisła", "Pałac Kossakowskich")
 SITE_AREAS = [
+    (-470.0, -932.0, -400.0, -855.0),  # karowa_yard: the convent's work yard outbuildings (landmarks/karowa_yard.gd)
     (-667.5, 1173.3, -665.5, 1175.3),  # piekna_44 (landmarks/mdm_houses.gd)
     (-701.6, 1186.7, -699.6, 1188.7),  # piekna_46 (landmarks/mdm_houses.gd)
     (-712.9, 1158.8, -710.9, 1160.8),  # piekna_46 (landmarks/mdm_houses.gd)
@@ -595,6 +596,8 @@ SITE_AREAS = [
     (-1616, -2176, -1579, -2127), # jana_bozego, the two unnamed Bonifraterska wings
     (-1511, -2040, -1504, -2033), # bonifraterska_10
     (-745.0, -190.0, -718.0, -146.0),   # powstancow_pergola: the car park's two unnamed pavilions
+    (-704.0, -80.0, -691.0, -68.0),   # powstancow_pavilion (powstancow.gd): the car park's unnamed glass stairs
+    (-792.0, -279.0, -741.0, -245.0),   # swietokrzyska14 (powstancow.gd): the brown house's unnamed parts
     (-668.0, -87.0, -616.0, -56.0),   # warecka_hotel (powstancow.gd _find_warecka_hotel): the unnamed hotel outline
     (-1642, -2082, -1634, -2075), # bonifraterska_13
     (-1710, -2144, -1665, -2137), # bonifraterska_15 and its Muranowska arm
