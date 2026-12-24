@@ -44,7 +44,7 @@ enum Pattern { SOLID, DASHED, CHEQUER }
 ## The circle itself, without a person: `draw` it once, `refresh` it when colour-safe may have changed.
 class Circle:
 	extends MeshInstance3D
-	## No circle is drawn (`--no-circles`: stills and reels of the plain street).
+	## No circle is drawn, nor the person waiting in it (`--no-circles`: stills and reels of the plain street).
 	static var off := false
 	static var _material: ShaderMaterial
 	var colour := Color.WHITE
@@ -195,7 +195,7 @@ func place(at: Vector3, radius: float, circle := true, person := true) -> void:
 		_ring_radius = radius
 		_refresh()
 	_ring.visible = circle
-	_person.visible = person
+	_person.visible = person and not Circle.off
 	visible = true
 
 

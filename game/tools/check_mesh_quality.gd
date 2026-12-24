@@ -399,7 +399,8 @@ const BUDGET := {
 	# Browary + the Central Garden's gravel path, café clearings and the sedum roofs (2026-11-02).
 	"browary": 3900,   # 2026-11-03: paved main path and clearing edges (look check)
 	"koszyki": 1900,
-	"torwar": 1500,  # 2026-11-15 from photos, over its street block: the portico's columns, entablature, parapet and letters; pilasters and lattice panels round the hall
+	"torwar": 2700,  # 2026-12-24: the whole arena in one site (it stood over a street block of its own, about 500 more): hall, vault, annexes, cooling plant, portico
+	"legia_tennis": 2300, "uk_embassy": 1150,
 	"torwar2": 1150,
 	"ibis_styles": 1900,
 	"ibis_budget": 2200,
@@ -647,7 +648,7 @@ const BUDGET := {
 	"umschlagplatz": 250,
 	"pomnik_wschod": 1280,
 	"ochota": 1450,
-	"powisle": 8732,   # 7276 measured with the platform bank retaining edge +20 %
+	"powisle": 10800,   # 9000 measured with the hall's night interior, doors and platform lamps (2026-12-22) +20 %
 	"kruczk_towers": 6600,   # the viaduct's gate over Kruczkowskiego: 4 white houses with ball parapets, arched kit windows, the café terrace, bollards (2026-12-11, 6072; one surface, no new draw call)
 	"nordic_park": 3000,
 	"powisle_towers": 8000,   # the viaduct's Powiśle gate towers, arcade, open gallery, end pavilion and kiosk (2026-12-22, spec powisle_towers.md, 7963)

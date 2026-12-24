@@ -1061,11 +1061,11 @@ func _check_zones(marks, data: Dictionary) -> void:
 			for zone: PackedVector2Array in site["zone"]:
 				if Geometry2D.is_point_in_polygon(at, zone):
 					problems.append("torwar2: claims the neighbouring arena at %s" % at)
-	for key: String in ["torwar", "blk_25844922"]:
-		if not marks.sites.any(func(s: Dictionary) -> bool: return s["key"] == key):
-			problems.append("torwar2: the neighbouring site %s is missing" % key)
-	if marks.sites.any(func(s: Dictionary) -> bool: return s["key"] == "blk_25844884"):
-		problems.append("torwar2: the replaced rink street block is still a site")
+	if not marks.sites.any(func(s: Dictionary) -> bool: return s["key"] == "torwar"):
+		problems.append("torwar2: the neighbouring site torwar is missing")
+	for key: String in ["blk_25844884", "blk_25844922"]:
+		if marks.sites.any(func(s: Dictionary) -> bool: return s["key"] == key):
+			problems.append("torwar, torwar2: the replaced street block %s is still a site" % key)
 	# The adjoining avenue buildings replace their own main runs and attached parts.
 	var jerozolimskie := {
 		"jer85": [Vector2(-1591.50, 768.17), Vector2(-1588.93, 785.94)],
@@ -3286,7 +3286,7 @@ func _check_card(key: String, card: Array) -> void:
 ## block went to `_find_blocks`'s skip list (LM_BLOCKS, like CM_BLOCK, MP_BLOCK and UP_BLOCK); where
 ## the block is better the tower builds only its sign on it (TOWERS `on_block`). What is left draws
 ## on top of the block by design: the landmark is dress over the block's mass (its spec says so).
-const DRESSES_BLOCK := ["blk_25844922 torwar", "blk_2250406 dom_chlopa"]
+const DRESSES_BLOCK := ["blk_2250406 dom_chlopa"]
 ## Other sites inside a landmark's outline that are one scene by design (a statue on its square, a
 ## barge in its dock, a church in its precinct), as "guest host".
 const NESTED := ["bulwary_bary kopernik", "bulwar_plac bella_italia",

@@ -158,7 +158,6 @@ blk_24881932
 blk_24881933
 blk_24881936
 blk_24881938
-blk_25844922
 blk_2617355
 blk_266238051
 blk_27568844
@@ -1642,6 +1641,8 @@ zus_senatorska
 zygmunt
 zyletkowiec
 karowa_yard
+legia_tennis
+uk_embassy
 klopotowskiego_2
 okrzei_1a
 karowa_corner_pavilions
