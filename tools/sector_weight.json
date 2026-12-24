@@ -37,9 +37,9 @@
 			"bytes": 5278887
 		},
 		"s_-1_1": {
-			"nodes": 98,
-			"pieces": 81,
-			"bytes": 4022268
+			"nodes": 99,
+			"pieces": 82,
+			"bytes": 4483250
 		},
 		"s_-1_2": {
 			"nodes": 99,
@@ -272,14 +272,14 @@
 			"bytes": 1915732
 		},
 		"s_-6_-5": {
-			"nodes": 90,
-			"pieces": 72,
-			"bytes": 2447810
+			"nodes": 91,
+			"pieces": 74,
+			"bytes": 3285400
 		},
 		"s_-6_-6": {
 			"nodes": 43,
 			"pieces": 30,
-			"bytes": 940179
+			"bytes": 1156120
 		},
 		"s_-6_0": {
 			"nodes": 97,

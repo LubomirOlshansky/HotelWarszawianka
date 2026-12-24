@@ -61,8 +61,11 @@ MeshInstance3D as the old row south of the seam (the GUGiK trees add instances t
 tree MultiMeshes, not nodes), so no sector draws more than an old one. Old sectors' bytes move by
 a few KB (within the ratchet; not re-recorded).
 
-2026-12-23: recorded s_-6_-5 at 3238156 bytes (up from 2447810; 91 nodes and 74 pieces for 90 and 72,
-within the record) and s_-6_-6 at 1133002 (up from 940179). Rondo Radosława as a reel place: the estate at
+2026-12-24 (joined map batch 2): recorded s_-1_1 at 4483250 bytes (up from 4022268, +11 %; 99 nodes and 82 pieces for
+98 and 81): Plac Trzech Krzyży's rebuilt square, on top of Plac Konstytucji's in the same sector.
+
+2026-12-24: recorded s_-6_-5 at 3285400 bytes (up from 2447810; 91 nodes and 74 pieces for 90 and 72,
+within the record) and s_-6_-6 at 1156120 (up from 940179). Rondo Radosława as a reel place: the estate at
 Dzika 6 (28036 triangles) and Burakowska 16 (24778) join the sectors' landmark meshes in place of
 plain blocks, with the roundabout's 208 trees.
 
