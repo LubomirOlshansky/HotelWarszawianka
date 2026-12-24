@@ -13,7 +13,7 @@ and rows of parked cars line Zamenhofa, Lewartowskiego and Karmelicka, where the
 
 What this does on the finished map data (bake_osm.py calls `apply(out)`; also a command line tool
 for a baked map), every surface tagged TAG so a second run first takes out its own:
-- SETTS, INLAY, BEDS, BLUE: the plaza, its line, the mulch beds, the two blue places;
+- SETTS, INLAY, BEDS, BLUE, LAWNS: the plaza, its line, the mulch beds, the two blue places, the school's lawns;
 - WALK_TONE, PLAZA_TONE, DRIVE: tones of the walks, of the ones that cross the plaza, of the drive;
 - ROWS: parked cars (CARS_KEY keeps them) on strips of setts where they stand off the carriageway;
 - WIDER, TREES: the scan's crowns widened to the orthophoto's (GROWN_KEY keeps the scan's sizes) and
@@ -30,7 +30,7 @@ HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, HERE)
 MAP = os.path.join(os.path.dirname(HERE), "game", "map", "centrum.json")
 STAMP = "polin_ground"
-VERSION = 1
+VERSION = 2
 TAG = "polin"
 TREES_KEY = "polin_trees"
 CARS_KEY = "polin_cars"
@@ -57,6 +57,9 @@ BEDS = [[(-2039.5, -1767.4), (-2031.6, -1771.9), (-2024.3, -1761.3), (-2028.0, -
 BED_TONE = "#5c4a44"
 BLUE = [(-2053.0, -1667.2), (-2047.5, -1671.4), (-2044.8, -1667.2), (-2050.5, -1664.4)]
 BLUE_TONE = "#4d8fb4"
+# Lawns before the school and its clinic on Karmelicka, where the game had bare pavement.
+LAWNS = [[(-2328.3, -1828.3), (-2335.4, -1841.5), (-2330.1, -1844.4), (-2323.0, -1831.2)],
+         [(-2337.1, -1844.6), (-2351.6, -1871.4), (-2341.4, -1876.9), (-2326.9, -1850.1)]]
 PLAZA_BOX = (-2094.0, -1779.0, -2003.0, -1690.0)
 WALKS_BOX = (-2235.0, -1800.0, -1995.0, -1600.0)
 DRIVE_AT = [(-2140.7, -1787.6), (-2100.4, -1630.8), (-2055.0, -1645.7)]   # service ways, by their first point
@@ -69,7 +72,7 @@ ROWS = [
     ("Józefa Lewartowskiego", (-2150.0, -1794.0), (-2170.0, -1780.0), 6.9, True),
     ("Józefa Lewartowskiego", (-2186.5, -1766.5), (-2214.0, -1748.5), 6.9, True),
     ("Józefa Lewartowskiego", (-2158.0, -1771.0), (-2246.0, -1713.0), 4.65, False),
-    ("Karmelicka", (-2333.0, -1826.0), (-2360.0, -1876.0), 6.7, True),
+    ("Karmelicka", (-2333.0, -1826.0), (-2360.0, -1876.0), 6.2, True),
     ("Karmelicka", (-2322.0, -1770.0), (-2290.0, -1712.0), 4.65, False),
 ]
 HALF_ROAD = 3.5
@@ -259,7 +262,7 @@ def apply(out):
         return {"k": kind, "p": _flat(pts), "tone": tone, TAG: 1}
     out["surfaces"] += [surface("setts", p, SETT) for p in SETTS] + strips + [
         surface("garden", INLAY, INLAY_TONE), surface("garden", BLUE, BLUE_TONE)] + [
-        surface("garden", b, BED_TONE) for b in BEDS]
+        surface("garden", b, BED_TONE) for b in BEDS] + [{"k": "garden", "p": _flat(p), TAG: 1} for p in LAWNS]
     walks = 0
     for path in out.get("paths", []):
         if path.get("k") == "foot" and _box(path, WALKS_BOX):
@@ -279,7 +282,7 @@ def check(out):
         return None
     if out.get(STAMP) != VERSION:
         return "the map lacks the pass (stamp)"
-    if sum(1 for s in out["surfaces"] if s.get(TAG) == 1) != len(SETTS) + len(ROWS) + 2 + len(BEDS):
+    if sum(1 for s in out["surfaces"] if s.get(TAG) == 1) != len(SETTS) + len(ROWS) + 2 + len(BEDS) + len(LAWNS):
         return "a surface is missing or doubled"
     trees, parked = out["trees3d"], out["parked"]
     if len(out["trees3d_crown"]) * 6 != len(trees):

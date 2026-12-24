@@ -46,6 +46,7 @@ DOUBLE = 0.17               # the double line's halves this far off the centre
 ZEBRA_BAY = (-486.2, -491.2)
 PANELS = ((-497.0, -491.5), (-486.5, -480.5))   # the red panels, west and east of the zebra
 PANEL_OFF, PANEL_W = 6.0, 2.8
+ZEBRA_CLEAR = 2.6           # the double line stops this far from the zebra's middle (road_smooth ZEBRA_CUT 2.4)
 
 PLAY_AT = (-232.0, -915.0)  # inside the rubber outline, and nothing else of its kind nearby
 PLAZA = ((-238.6, -916.0), 5.2)
@@ -308,7 +309,8 @@ def apply(out):
     pts = pairs(road)
     mid = next(i for i, q in enumerate(pts) if math.dist(q, STREET[1]) < 0.5)
     west = next(i for i, q in enumerate(pts) if math.dist(q, STREET[-1]) < 0.5)
-    for run in (pts[:mid + 1], pts[mid:west + 1]):
+    # (the zebra crosses at STREET[1]: the line stops short of it on both sides)
+    for run in (short_of(pts[:mid + 1], ZEBRA_CLEAR), short_of(pts[mid:west + 1][::-1], ZEBRA_CLEAR)[::-1]):
         base = [v for q in run for v in q]
         paint += [{"k": "centre", "p": offset_line(base, off)} for off in (-DOUBLE, DOUBLE)]
     for x0, x1 in PANELS:
@@ -326,6 +328,16 @@ def apply(out):
     varso_lot.apply(out)
     out[KEY] = VERSION
     return "park, %d new trees, the street's parking strip and lines" % (len(NEW_TREES) + len(wood))
+
+
+def short_of(pts, gap):
+    """The polyline without its last `gap` metres."""
+    pts = list(pts)
+    while len(pts) > 2 and math.dist(pts[-2], pts[-1]) <= gap:
+        gap -= math.dist(pts[-2], pts.pop())
+    (ax, az), (bx, bz) = pts[-2:]
+    t = 1.0 - gap / math.dist(pts[-2], pts[-1])
+    return pts[:-1] + [(round(ax + (bx - ax) * t, 2), round(az + (bz - az) * t, 2))]
 
 
 def offset_line(flat, off):
