@@ -125,5 +125,5 @@ python3 -I tools/still_place.py take STATE.md NAME_winter OUT --season=winter   
   - Judge winter only at Max: at High and Low the snow is flat and grey. Max also renders in the cloud (a still in a minute, 8 seconds in about six), so drafts need no Mac.
   - White on white vanishes: put every pale prop (snowman, doves) in a patch of sun, or take a dark one (rooks). Snow half hides railings, so check that skis
     and sledges start on the right side of them.
-- What a place script draws only for summer goes through `pour_summer` (`place.gd`). There is no winter twin yet: Christmas trees and markets stand
-  all year, also in the August picture (seen on Plac Zamkowy). Until one exists, list them in `state.md`; don't film a summer reel over a Christmas tree.
+- **Always name the season** (`--season=summer` or `winter`, never only a date): summer has no Christmas things, winter always has them; without the flag they
+  follow the date (1 December to 14 February). A place's own summer things go through `pour_summer`, its Christmas pieces through `pour_xmas` and `part_xmas` (`place.gd`).

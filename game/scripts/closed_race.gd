@@ -35,6 +35,7 @@ const Traffic := preload("res://scripts/traffic.gd")
 const Settings := preload("res://scripts/settings.gd")
 const Ladder := preload("res://scripts/ladder.gd")
 const RacePlanner := preload("res://scripts/race_planner.gd")
+const RaceCast := preload("res://scripts/race_cast.gd")
 const RaceCuts := preload("res://scripts/race_cuts.gd")
 const RaceSignals := preload("res://scripts/race_signals.gd")
 const ClosedCourse := preload("res://scripts/closed_course.gd")
@@ -72,18 +73,7 @@ const SPOT_POLL := 0.25
 const BOARD_OFF := 1.7
 const GOLD := Color("#d4ff1f")
 const LOST := Color("#ff2fa0")
-## The rivals on the grid, best place first: the club's cars by number (ladder.gd CLUB; the words
-## night_meet `rival_k`), near one another in pace so that they race each other too. Each its paint,
-## which is its map dot.
-const FIELD := [
-	{"club": 3, "paint": Color("#ffb03a"), "shape": 1},
-	{"club": 1, "paint": Color("#38f6ff"), "shape": 2},
-	{"club": 4, "paint": Color("#b44cff"), "shape": 0},
-	{"club": 5, "paint": Color("#7cff3a"), "shape": 3},
-	{"club": 2, "paint": Color("#f2f2f2"), "shape": 1},
-	{"club": 0, "paint": Color("#ff3d6e"), "shape": 0},
-	{"club": 6, "paint": Color("#fff04a"), "shape": 2},
-]
+## How many rivals (race_cast.gd: who, how they race, what they drive).
 const RIVALS := 3
 ## The town's traffic on the course: never more than Settings' Low (the plan's first guess to try).
 const TRAFFIC_MOST: float = Settings.TRAFFIC[1]
@@ -116,6 +106,7 @@ var graph: LaneGraph
 var traffic: Node3D
 var police: Node
 var settings: Variant
+var tod: Node
 var sfx: Node
 var course: ClosedCourse
 var session: Session
@@ -200,6 +191,7 @@ func install(ctx: GameCtx) -> bool:
 	traffic = ctx.traffic
 	police = ctx.police
 	settings = ctx.settings
+	tod = ctx.tod
 	sfx = ctx.sfx
 	car = ctx.car
 	_walkers = ctx.walkers
@@ -219,7 +211,7 @@ func install(ctx: GameCtx) -> bool:
 	autopilot = ctx.flags.autopilot
 	for i in range(1, parts.size() - 1):
 		if parts[i] == "rivals":
-			rivals = clampi(int(parts[i + 1]), 1, FIELD.size())
+			rivals = clampi(int(parts[i + 1]), 1, RaceCast.table().size())
 		elif parts[i] == "course" and parts[i + 1] in COURSES:
 			_course_id = parts[i + 1]
 	for row: Dictionary in ClosedCourse.table():
@@ -675,21 +667,20 @@ func _set_grid() -> bool:
 	var mine: Array = spots[rivals]
 	var pc := Ladder.car_class(float(car.top_mult), float(car.accel_mult)) if "top_mult" in car else 0
 	var level := Ladder.level_of(settings)
+	var who := RaceCast.field(course.field, rivals)
 	for k in rivals:
-		var row: Dictionary = FIELD[k]
 		var at: Array = spots[k]
-		var d = traffic.add_car(at[0], at[1], at[2], int(row["shape"]), row["paint"])
-		if d == null:
-			_log("no car in the pool for rival %d" % k)
-			continue
+		var node := RaceCast.car(who[k])
+		_beacon.get_parent().add_child(node)
+		(node.get_node("beams") as Node3D).visible = tod != null and tod.lit()  # (main switches them only when the lights change)
+		var d = traffic.add_node_driver(node, RaceCast.size(who[k]), at[0], at[1], at[2])
+		d.paint = RaceCast.paint(who[k])
 		d.held = true
-		var who: int = row["club"]
-		session.enter_racer(d, str(who), Ladder.at_level(Ladder.club(who), level), Ladder.CLUB_PACE,
-				{"top": Ladder.class_top(0, pc), "dice": hash("closed/%d/%d" % [who, randi()]), "from": at[0]})
+		session.enter_racer(d, str(int(RaceCast.table()[who[k]]["club"])), RaceCast.skill(who[k], level), Ladder.CLUB_PACE,
+				{"top": Ladder.class_top(0, pc), "dice": hash("closed/%s/%d" % [who[k], randi()]), "from": at[0], "craft": RaceCast.craft(who[k])})
 		var lamps := RaceSignals.build(d.size)
-		lamps.physics_interpolation_mode = Node.PHYSICS_INTERPOLATION_MODE_OFF
 		lamps.visible = false
-		_beacon.get_parent().add_child(lamps)
+		node.add_child(lamps)
 		_lamps.append(lamps)
 	me = session.enter("")
 	var pose := course.pose(mine)
@@ -699,6 +690,9 @@ func _set_grid() -> bool:
 		_ghost = traffic.add_ghost(mine[0], mine[1], mine[2])
 		_ghost.held = true
 		_ghost_racer = session.add(_ghost, "bot", Ladder.club(3), Ladder.CLUB_PACE, {"top": Ladder.class_top(0, pc), "cuts": false, "from": mine[0]})
+		# It looks for a way past as the rivals do.
+		session.craft.leave(me.car)
+		me.car = session.craft.enter(_ghost, {}, randi())
 	session.prepare()
 	_scene.set_gate(1)
 	_log("grid: %d rivals, lap %.0f m, %d streets shut" % [session.entrants.size() - 1, course.length, course.shut.size()])
@@ -822,8 +816,9 @@ func _drop_field() -> void:
 		r.d.held = false
 		r.d.persistent = false
 		traffic.remove(r.d)
-	for l in _lamps:
-		l.queue_free()
+		if r.d.node != null:
+			r.d.node.queue_free()
+			r.d.node = null
 	_lamps.clear()
 	if _ghost != null:
 		car.collision_mask = _was.get("mask", car.collision_mask)
@@ -896,8 +891,8 @@ func _race_frame(dt: float) -> void:
 		var lit: bool = not r.home and r.d.visible
 		_lamps[k].visible = lit
 		if lit:
-			_lamps[k].global_transform = Transform3D(Basis(Vector3.UP, r.d.yaw), r.d.pos)
 			RaceSignals.show(_lamps[k], r.sig)
+			(r.d.node.get_node("body") as Node3D).rotation.y = r.sig.yaw  # a mistake's wobble
 	_care(dt)
 	_tick_t -= dt
 	if _tick_t > 0.0:

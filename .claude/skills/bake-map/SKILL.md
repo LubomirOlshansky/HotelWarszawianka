@@ -30,6 +30,9 @@ If they disagree, DEVELOPMENT.md wins: fix this file.
   under ODbL), GUGiK trees are CC BY 4.0. A new source needs a line in CREDITS.md and the
   in-game credit; ask the user before adding one.
 
+**Several places' changes at once** (each place's `tools/SLUG_ground.py`, or several open map branches): follow [batch.md](batch.md): one branch, one bake,
+one CI run, one audit read. A single map PR beside an open batch makes everyone bake again.
+
 ## Order (re-run everything below the step you changed)
 
 Loop 3d-1 (the demo box, docs/archive/DEVELOPMENT-full.md "Map data"): `tools/bake_all.sh` runs the whole chain (~10 min).
