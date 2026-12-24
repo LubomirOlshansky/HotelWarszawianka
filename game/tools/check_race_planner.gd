@@ -1420,8 +1420,18 @@ func _circle() -> void:
 	spec["situation"] = "heavy"
 	spec["traffic"] = 1
 	spec["player"] = "average"
-	var low: Dictionary = _bench.race(spec)
-	_expect(not low.has("error") and low["finished"] and float(low["time"]) <= float(clear["time"]) * CIRCLE_TRAFFIC and ends.has(int(low["edges"][low["edges"].size() - 1])),
+	# The middle of three draws of the town's cars: a single draw can cost the race over
+	# 20 s (12 draws took 59-81 s on the map before lane_lines.py and 59-87 s after, 70 and 66 s on average).
+	var draws: Array[Dictionary] = []
+	for draw in 3:
+		spec["seed"] = draw
+		draws.append(_bench.race(spec))
+		if draws[draw].has("error") or not draws[draw]["finished"]:
+			_expect(false, "in Low traffic with a player about she comes home, traffic draw %d (%s)" % [draw, draws[draw].get("error", "")])
+			return
+	draws.sort_custom(func(a: Dictionary, b: Dictionary) -> bool: return float(a["time"]) < float(b["time"]))
+	var low := draws[1]
+	_expect(float(low["time"]) <= float(clear["time"]) * CIRCLE_TRAFFIC and ends.has(int(low["edges"][low["edges"].size() - 1])),
 			"in Low traffic with a player about she is home on that road in %.1f s (%.1f s on clear roads, at most %d %% more)" % [low["time"], clear["time"], roundi((CIRCLE_TRAFFIC - 1.0) * 100.0)])
 	_notes.append("the Palace's circle: %d roads through, the plan %.0f s against %.0f s to the junction, the first race %.0f s (%.0f s in Low traffic with a player)" % [
 			ends.size(), t_c, t_j, clear["time"], low["time"]])

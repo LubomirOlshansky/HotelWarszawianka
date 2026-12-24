@@ -711,6 +711,30 @@ def into_hard(grid, old, new, g):
     return False
 
 
+def parked_cars(out):
+    """(the parked cars by 16 m cell, the whole graph's parked_thin.Lanes for its junctions)."""
+    flat, grid = out.get("parked", []), defaultdict(list)
+    for i in range(0, len(flat) - pt.STRIDE + 1, pt.STRIDE):
+        grid[(int(flat[i] // 16), int(flat[i + 1] // 16))].append(tuple(map(float, flat[i:i + 3])))
+    return grid, pt.Lanes(out)
+
+
+def into_parked(parked, e, old, new):
+    """Whether the edge `e` moved from `old` to `new` runs a lane into a parked car, or right past one at
+    a junction, that it kept clear of (parked_thin.py's rules). The lane stays then, not the car: lots.json
+    names the parked cars by their place in the list, so none may leave it here."""
+    grid, whole = parked
+    one = lambda p: pt.Lanes({"graph": {"edges": [dict(e, p=rs.flat_of(p), dk=-1)], "nodes": []}})
+    was, now = one(old), one(new)
+
+    def bad(lanes, car):
+        gaps = pt.lane_gaps(lanes, car)
+        return pt.in_lane(lanes, car) or bool(gaps) and min(gaps)[0] < pt.JUNCTION_EDGE and whole.near_junction(car[0], car[1], pt.JUNCTION_R)
+
+    cells = {(int(x // 16) + i, int(z // 16) + j) for x, z in dense(new) for i in (-1, 0, 1) for j in (-1, 0, 1)}
+    return any(bad(now, car) and not bad(was, car) for c in cells for car in grid.get(c, ()))
+
+
 def bend(out, ch):
     """Moves the lane graph's edges sideways along the drift, so that the cars keep to their lanes
     as drawn and cross the node without a jump, and the arrows in those lanes with them. Returns
@@ -765,6 +789,8 @@ def bend(out, ch):
             continue        # the drift does not fit this edge's own bends
         if e.get("br") or into_hard(ch.hard, pts, new, g):
             continue        # a deck keeps its parapets where they were
+        if into_parked(ch.parked, e, pts, new):
+            continue
         old_cum, new_cum = rs.cumulative(pts), rs.cumulative(new)
 
         def at(s):
@@ -828,12 +854,6 @@ def in_design(boxes, x, z):
     return any(b[0] <= x <= b[1] and b[2] <= z <= b[3] for b in boxes)
 
 
-def clear_lanes(out):
-    """Parked cars that a bent lane now runs into step out of it, or go where there is no room."""
-    drop, moves, _ = pt.plan(out, os.path.join(TOOLS, "..", "game", "map"))
-    pt.thin(out, {i: rule for i, rule in drop.items() if rule != "PINCH"}, moves)
-
-
 def run(out, dry=False, listing=None):
     """Redraws every lane change that is not done yet; `lane_lines` in the map remembers the done
     ones by node (their windows may run right up to the next one, so the finished paint cannot be
@@ -844,11 +864,11 @@ def run(out, dry=False, listing=None):
     done = out.get(KEY, {}).get("done", [])
     seen = set(zip(done[0::2], done[1::2]))
     opens = list(out.get(KEY, {}).get("ends", []))
-    cross, hard = crossings(out), hard_lines(out)
+    cross, hard, parked = crossings(out), hard_lines(out), parked_cars(out)
     count = Counter()
     todo = [ch for ch in changes(st) if ch.key not in seen]
     for ch in todo:                 # all read before any is painted or moved
-        ch.cross, ch.hard = cross, hard
+        ch.cross, ch.hard, ch.parked = cross, hard, parked
     for ch in todo:
         lines = read_lines(ch, [m for m in out["markings"] if own(m)])
         solve(ch, lines)
@@ -874,7 +894,6 @@ def run(out, dry=False, listing=None):
         mouths = rf.mouths(out, rf.junction_nodes(out), rf.Ribbons(out, lambda r: True))
         rf.cut_lines(out, rf.MouthIndex(mouths), main_ribbons)
         ll.apply(out)               # a bent edge meets the next at another angle: its links once more
-        clear_lanes(out)
     if not dry:
         out[KEY] = {"v": VERSION, "done": [v for key in sorted(seen) for v in key], "ends": opens}
     return count

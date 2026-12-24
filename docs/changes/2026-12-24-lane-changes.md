@@ -6,6 +6,7 @@
 - fixed: Prosta (-2059, 205), the kerb ran inside the tram bed, 1.5 m from the asphalt
 - fixed: the taper passes of 14 November widened asphalt and left the old kerb standing in it (about 640 stretches, 7.4 km); `tools/road_layers.py --check` now fails on a kerb off the edge of its road
 - fixed: `check_bike_riders` hung on random traffic (a queue on the street, a second bike close behind); it clears the street first
+- fixed: `check_race_planner` judged the first race in Low traffic by one draw of the town's cars (both maps go over the limit on some draws); it takes the middle of three
 - found: 126 lane changes the pass leaves as they were (`python3 -I tools/lane_lines.py --list`): 52 where OSM's two directions lie on top of each other, 46 with no lane lines, 28 others
 
 ## Evidence
