@@ -224,6 +224,10 @@ const SHOTS := {
 	"blade_slash": -7.0, "blade_whiff": -13.0, "blade_clang": -10.0, "vamp_bite": -6.0, "sun_crank": -10.0, "sun_blast": -4.0,
 	# The arcade pass (boat_race.gd, tools/make_sfx.py): a slap of spray off the hull, a duck's quack.
 	"boat_spray": -10.0, "quack": -12.0,
+	# The wedding quest (wedding.gd, tools/add_sfx.py from ElevenLabs takes, 2026-12-24): the guests' "Gorzko!", their
+	# cheer at a kiss and laugh at an outtake, the neighbours' accordion at the brama and at the album; a skater who
+	# can't stop on the Rynek, the gust that takes Aunt Bożenka's hat.
+	"wedding_gorzko": -9.0, "wedding_cheer": -9.0, "wedding_laugh": -11.0, "wedding_accordion": -11.0, "ice_skid": -7.0, "wind_gust": -7.0,
 	"boat_gate_tick": -13.0, "boat_charge_ready": -11.0, "boat_pass_whoosh": -10.0,
 }
 ## Loop 3g-2: the siren loop (one positional voice) and its level there.
@@ -273,6 +277,8 @@ const SHOT_RULES := {
 	"blade_slash": [HIGH, 2, 0.08], "blade_whiff": [NORMAL, 1, 0.1], "blade_clang": [HIGH, 1, 0.06], "vamp_bite": [HIGH, 1, 0.04],
 	"sun_crank": [NORMAL, 2, 0.06], "sun_blast": [HIGH, 1, 0.0],
 	"boat_spray": [LOW, 1, 0.08], "quack": [NORMAL, 1, 0.06],
+	"wedding_gorzko": [NORMAL, 1, 0.03], "wedding_cheer": [NORMAL, 1, 0.05], "wedding_laugh": [NORMAL, 1, 0.05],
+	"wedding_accordion": [NORMAL, 1, 0.0], "ice_skid": [NORMAL, 1, 0.05], "wind_gust": [NORMAL, 1, 0.05],
 	"boat_gate_tick": [NORMAL, 1, 0.04], "boat_charge_ready": [NORMAL, 1, 0.12], "boat_pass_whoosh": [NORMAL, 1, 0.12],
 }
 ## A sound may have more than one take: `name.wav`, then `name_2.wav` up to `name_4.wav` beside
@@ -1001,10 +1007,6 @@ func pub_bed(on: bool) -> void:
 		duck("pub")
 	else:
 		release("pub")
-
-
-func pub_inside() -> bool:
-	return _pub_on
 
 
 ## Birds now and then by day (not in the rain); at night, rarely, a far siren or a dog.
