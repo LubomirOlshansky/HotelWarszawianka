@@ -1558,8 +1558,10 @@ func _check_parcels(map: Node3D, digest: PackedStringArray) -> void:
 	ctx.graph = g
 	ctx.map = map
 	ctx.hour = func() -> float: return 12.0
+	var game := StartupMain.new()
 	ctx.flags = StartupMain.DevFlags.new()
-	ctx.flags.parcels_flag = 1.0
+	ctx.flags.m = game
+	ctx.flags.parse_with(PackedStringArray(["--parcels=1"]))
 	bench.pavement = cs.pavement
 	bench.install(ctx)
 	var shares := bench._small_shares()
@@ -1567,6 +1569,8 @@ func _check_parcels(map: Node3D, digest: PackedStringArray) -> void:
 		if shares[kind] != (1.0 if kind == "parcels" else 0.0):
 			problems.append("--parcels=1: the share of %s is %.2f" % [kind, shares[kind]])
 	bench.queue_free()
+	game.wet_streaks.free()
+	game.free()
 
 	var at := Vector2(500.0, kerb)
 	var from := Vector2(440.0, 1.6)
