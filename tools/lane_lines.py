@@ -46,7 +46,9 @@ sys.path.insert(0, TOOLS)
 import lane_changes as lc  # noqa: E402
 import lane_links as ll  # noqa: E402
 import lane_tapers as lt  # noqa: E402
+import bus_stops  # noqa: E402
 import parked_thin as pt  # noqa: E402
+import snap_props  # noqa: E402
 import road_fixes as rf  # noqa: E402
 import road_layers as rl  # noqa: E402
 import road_smooth as rs  # noqa: E402
@@ -747,6 +749,27 @@ def into_parked(parked, e, old, new):
     return any(bad(now, car) and not bad(was, car) for c in cells for car in grid.get(c, ()))
 
 
+def shelters(out):
+    """The points of every stop shelter's roof that may not stand in a lane (check_stops.py K3)."""
+    flat, half, points = out.get("shelters", []), snap_props.HALF_ROOF, []
+    for i in range(0, len(flat) - 2, 3):
+        x, z, yaw = flat[i:i + 3]
+        c, s = math.cos(yaw), math.sin(yaw)
+        points += [(x + c * u + s * w, z - s * u + c * w) for u in (0.15 - half, 0.0, half - 0.15) for w in (0.15 - snap_props.FRONT, 0.0, snap_props.BACK)]
+    return points
+
+
+def into_shelter(points, e, old, new):
+    """Whether the edge `e` moved from `old` to `new` runs a lane into a stop's shelter. The shelter
+    stays on its footway, the lane keeps its line."""
+    box = (min(p[0] for p in new) - 20.0, min(p[1] for p in new) - 20.0, max(p[0] for p in new) + 20.0, max(p[1] for p in new) + 20.0)
+    near = [q for q in points if box[0] < q[0] < box[2] and box[1] < q[1] < box[3]]
+    if not near:
+        return False
+    was, now = (snap_props.World({"graph": {"edges": [dict(e, p=rs.flat_of(p))]}}) for p in (old, new))
+    return any(now.in_lane(*q, 0.0) and not was.in_lane(*q, 0.0) for q in near)
+
+
 def bend(out, ch):
     """Moves the lane graph's edges sideways along the drift, so that the cars keep to their lanes
     as drawn and cross the node without a jump, and the arrows in those lanes with them. Returns
@@ -801,7 +824,7 @@ def bend(out, ch):
             continue        # the drift does not fit this edge's own bends
         if e.get("br") or into_hard(ch.hard, pts, new, g):
             continue        # a deck keeps its parapets where they were
-        if into_parked(ch.parked, e, pts, new) or any(math.dist(p, q) < LEDGE_R for p in dense(new) for q in LEDGES):
+        if into_parked(ch.parked, e, pts, new) or into_shelter(ch.shelters, e, pts, new) or any(math.dist(p, q) < LEDGE_R for p in dense(new) for q in LEDGES):
             continue
         old_cum, new_cum = rs.cumulative(pts), rs.cumulative(new)
 
@@ -876,11 +899,11 @@ def run(out, dry=False, listing=None):
     done = out.get(KEY, {}).get("done", [])
     seen = set(zip(done[0::2], done[1::2]))
     opens = list(out.get(KEY, {}).get("ends", []))
-    cross, hard, parked = crossings(out), hard_lines(out), parked_cars(out)
+    cross, hard, parked, stops = crossings(out), hard_lines(out), parked_cars(out), shelters(out)
     count = Counter()
     todo = [ch for ch in changes(st) if ch.key not in seen]
     for ch in todo:                 # all read before any is painted or moved
-        ch.cross, ch.hard, ch.parked = cross, hard, parked
+        ch.cross, ch.hard, ch.parked, ch.shelters = cross, hard, parked, stops
     for ch in todo:
         lines = read_lines(ch, [m for m in out["markings"] if own(m)])
         solve(ch, lines)
@@ -906,6 +929,7 @@ def run(out, dry=False, listing=None):
         mouths = rf.mouths(out, rf.junction_nodes(out), rf.Ribbons(out, lambda r: True))
         rf.cut_lines(out, rf.MouthIndex(mouths), main_ribbons)
         ll.apply(out)               # a bent edge meets the next at another angle: its links once more
+        bus_stops.apply(out)        # the stops' zigzags and yellow lines lie along the bent kerb lanes
     if not dry:
         out[KEY] = {"v": VERSION, "done": [v for key in sorted(seen) for v in key], "ends": opens}
     return count

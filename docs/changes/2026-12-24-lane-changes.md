@@ -7,6 +7,9 @@
 - fixed: the taper passes of 14 November widened asphalt and left the old kerb standing in it (about 640 stretches, 7.4 km); `tools/road_layers.py --check` now fails on a kerb off the edge of its road
 - fixed: `check_bike_riders` hung on random traffic (a queue on the street, a second bike close behind); it clears the street first
 - fixed: `check_race_planner` judged the first race in Low traffic by one draw of the town's cars (both maps go over the limit on some draws); it takes the middle of three
+- fixed: 34 yellow kerb lines were missing at bus stops, because `snap_props.py` `in_lane` took the ground past a street's end for its lane
+- fixed: `check_kebabulo_race` asked for no car driven through on one lucky draw of Low traffic
+- found: in Low traffic Kebabulo drives through a car in 16 of 20 draws on the old map and 15 of 20 on the new one, mostly on Nowy Świat about 16 s after the start
 - found: `check_walk` baseline recorded again, since the lanes are sampled up to 1.6 m aside: 2307 -> 2308 cells; the biggest change is a dip of 0.27 m that is now 0.50 m on Aleja Solidarności (-1000, -1380); four lanes on Nowy Zjazd and Błońska keep their old line, a drop of up to 1.2 m lies beside them (`LEDGES`)
 - found: 127 lane changes the pass leaves as they were (`python3 -I tools/lane_lines.py --list`): 52 where OSM's two directions lie on top of each other, 46 with no lane lines, Karowa with its hand-made double line, 28 others
 

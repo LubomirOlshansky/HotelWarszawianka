@@ -207,9 +207,10 @@ from check_furniture import verify_map as verify_furniture_map
 # markings 19473 -> 18952. The Praga bank by the Abakanowicz footbridge (tools/kladka_ground.py): 147 trees and
 # 125 bushes, trees3d 315714 -> 317346, trees3d_crown 52619 -> 52891.
 # Lane changes redrawn (2026-12-24, tools/lane_lines.py): 377 places, their lines in fewer or more
-# pieces, 637 kerbs back on the edge of the asphalt (markings 18952 -> 19009).
+# pieces, 637 kerbs back on the edge of the asphalt and 34 yellow kerb lines
+# back at the stops (snap_props.py in_lane took the ground past a street's end for its lane) (markings 18952 -> 19044).
 EXPECTED = {"trees3d": 317346, "pois": 7552, "trees3d_crown": 52891, "parked": 25500,
-            "surfaces": 1745, "markings": 19009, "symbols": 3840, "lamps": 11596,
+            "surfaces": 1745, "markings": 19044, "symbols": 3840, "lamps": 11596,
             "tram_xings": 116, "tram_noses": 34, "kerbs": 9497}
 # Street furniture pilot (2026-12-21): 44 supports and heads, 36 mapped rows suppressed,
 # and six D-6 boards sharing one payload.

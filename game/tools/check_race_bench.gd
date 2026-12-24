@@ -220,7 +220,7 @@ func _run() -> void:
 	else:
 		for p in _problems:
 			print("  PROBLEM " + p)
-		print("check_race_bench: %d problems" % _problems.size())
+		print("check_race_bench: %d problems, the first: %s" % [_problems.size(), _problems[0]])
 		quit(1)
 
 
