@@ -1099,7 +1099,7 @@ func _build_legia_main_stand(g: float) -> void:
 		var v := v0 + 1.5 + 1.9 * k
 		_quad(lean.call(u1, v - 0.22, 0.07), lean.call(u0, v - 0.22, 0.07), lean.call(u0, v + 0.22, 0.07),
 				lean.call(u1, v + 0.22, 0.07), up, Color("#a9b0b3"))
-	_lbox(u1 + 0.1, (v0 + v1) * 0.5, 0.25, (v1 - v0) * 0.5, g + 14.5, g + 15.0, Color("#d5d8d6"), M_STONE)
+	_lbox(u1 + 0.1, (v0 + v1) * 0.5, 0.25, (v1 - v0) * 0.5 + 0.1, g + 14.5, g + 15.0, Color("#d5d8d6"), M_STONE)
 	# The west face, u running north to south.
 	var width := kit_front(_w(u1, v0), _w(u1, v1))
 	kit_face(0.0)
@@ -1223,7 +1223,7 @@ func _build_legia_roof(g: float) -> void:
 				Vector3(h1.x, g + LEGIA_HOLE, h1.y), Vector3(h0.x, g + LEGIA_HOLE, h0.y), Vector3.UP, LEGIA_POLY)
 		# its steel: ribs across every 2.6 m or so, and two purlins along
 		var ribs := maxi(roundi(h0.distance_to(h1) / 2.6), 1)
-		for j in ribs + 1:
+		for j in ribs:  # the last one is the next side's first
 			var hp := h0.lerp(h1, float(j) / ribs)
 			var ip := i0.lerp(i1, float(j) / ribs)
 			var e := (h1 - h0).normalized() * 0.22
@@ -1231,9 +1231,9 @@ func _build_legia_roof(g: float) -> void:
 					Vector3(hp.x + e.x, g + LEGIA_HOLE + 0.08, hp.y + e.y), Vector3(hp.x - e.x, g + LEGIA_HOLE + 0.08, hp.y - e.y),
 					Vector3.UP, LEGIA_POLY_RIB)
 		for share: float in [0.3, 0.68]:
-			var y := g + lerpf(LEGIA_INNER, LEGIA_HOLE, share) + 0.1
-			var pa := i0.lerp(h0, share)
-			var pb := i1.lerp(h1, share)
+			var y := g + lerpf(LEGIA_INNER, LEGIA_HOLE, share) + 0.14
+			var pa := i0.lerp(h0, share).move_toward(i1.lerp(h1, share), 0.3)  # clear of the next side's at the corner
+			var pb := i1.lerp(h1, share).move_toward(i0.lerp(h0, share), 0.3)
 			var e := inward * 0.25
 			_quad(Vector3(pa.x - e.x, y, pa.y - e.y), Vector3(pb.x - e.x, y, pb.y - e.y), Vector3(pb.x + e.x, y, pb.y + e.y),
 					Vector3(pa.x + e.x, y, pa.y + e.y), Vector3.UP, LEGIA_POLY_RIB)

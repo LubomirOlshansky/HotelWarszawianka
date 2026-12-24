@@ -141,6 +141,7 @@ func _torwar_vault(g: float) -> void:
 	var rise: float = TW_ARCH[5]
 	_ubox(u0 - 0.6, u1 + 0.6, v0 - 0.6, v1 + 0.6, g + 13.7, foot, Color("#6a6e70"))
 	const N := 14
+	var none := Vector2(-1, -1)
 	var prof: Array[Vector2] = []
 	for k in N + 1:
 		var t := -1.0 + 2.0 * k / N
@@ -158,10 +159,13 @@ func _torwar_vault(g: float) -> void:
 		for face: Array in [[v0, -_b], [v1, _b]]:
 			var a := _w(prof[k].x, face[0])
 			var b := _w(prof[k + 1].x, face[0])
-			_wall(a, b, foot, foot + 0.02, face[1], TW_WHITE)
 			var out := Vector3((face[1] as Vector2).x, 0.0, (face[1] as Vector2).y)
-			_quad(Vector3(a.x, foot, a.y), Vector3(b.x, foot, b.y), Vector3(b.x, prof[k + 1].y, b.y), Vector3(a.x, prof[k].y, a.y),
-					out, Color("#f1f1ec"))
+			var low := Vector3(a.x, foot, a.y)
+			var end := Vector3(b.x, foot, b.y)
+			if k > 0:  # the crescent's tips are points
+				_tri(low, Vector3(b.x, prof[k + 1].y, b.y), Vector3(a.x, prof[k].y, a.y), out, Color("#f1f1ec"), none, none, none, -1.0)
+			if k < N - 1:
+				_tri(low, end, Vector3(b.x, prof[k + 1].y, b.y), out, Color("#f1f1ec"), none, none, none, -1.0)
 	# one expansion joint across the middle
 	for k in N:
 		var p0 := _w(prof[k].x, -78.0)
@@ -202,7 +206,7 @@ func _torwar_annexes(g: float) -> void:
 		for k in 4:
 			_tw_fans(-56.6 + r * 3.6, -128.6 + k * 4.4, g + 6.1)
 	for k in 5:
-		_tw_fans(-52.6, -84.0 + k * 4.4, g + 0.6)
+		_tw_fans(-52.6, -84.0 + k * 4.4, g)
 
 
 ## A cooling unit: a white box with two dark fans on top.
@@ -311,7 +315,7 @@ func _torwar_portico(g: float) -> void:
 	var prof: Array[Vector2] = []
 	for k in N + 1:
 		var t := -1.0 + 2.0 * k / N
-		prof.append(Vector2(mid + AW * t, top + 1.9 * pow(maxf(1.0 - t * t, 0.0), 0.6)))
+		prof.append(Vector2(mid + AW * t, top + 0.03 + 1.9 * pow(maxf(1.0 - t * t, 0.0), 0.6)))
 	for k in N:
 		var d := prof[k + 1] - prof[k]
 		var up := Vector2(-d.y, d.x).normalized()
