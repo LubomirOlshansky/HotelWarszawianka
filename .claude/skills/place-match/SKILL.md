@@ -18,7 +18,7 @@ a square's ground `area-pass`. Do it on the **joined** picture (all branches of 
 python3 -I tools/reel_frame.py --match=refs/NAME/match --key=KEY.txt --frame=NEW.png --real=refs/NAME/3dtiles/NAME_frame.png
 ```
 
-KEY.txt is the file behind F's numbered picture (still-reel step 3), so the numbers are the same everywhere. **Before the first run
+KEY.txt is the file behind F's numbered picture (still-reel step 4), so the numbers are the same everywhere. **Before the first run
 add what it leaves out**: every house over 0.5 % of the frame, yard houses, walls, towers behind roofs. The sheets show each
 thing twice at the same spot, magnified: real left, game right.
 
@@ -68,6 +68,8 @@ in the same file, or "none here, really".
 - Something smaller than about 8 px and not next to the action is skipped, and the row says so.
 
 ## When to stop
+
+When this is done the place goes on to the moving draft (`reel-life`) in the same hour; F's notes on the picture go in when they come.
 
 Two rounds a pass. Done = no 0, no 1 in the near half or beside the action, every row of the table answered. What is left after round 2
 goes to F in one line under the picture, not into a third round. Round 2 is marked by someone who did not build it (agent `art-director`, given the

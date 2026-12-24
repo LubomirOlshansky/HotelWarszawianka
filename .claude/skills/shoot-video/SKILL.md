@@ -10,7 +10,8 @@ argument-hint: "[reel|trailer|site] [shot names]"
 Ultra or High, never a cloud render. Drawn at full size: viewport 1080x1920 (the window may be half), `--lines=1920`, `AW_SS=2` (double drawing; so far only the still-reel rig and the night reel's rig read it),
 `--rendering-method forward_plus`. A take is good only if its log says `×1` and the full image size: 37 clips were once filmed at half size unseen.
 Keep a lossless master (libx264rgb -qp 0) and encode **once** at the end: CRF 14 or lower, veryslow, maxrate 23M. Still-shot reels have their own
-film script (pattern: `/mnt/project-files/karowa-reel/film/film.sh`) because `clip.sh` can't close a loop.
+film script (pattern: `/mnt/project-files/karowa-reel/film-draft3-wip/film.sh`) because `clip.sh` can't close a loop. They are filmed from main only:
+`python3 -I tools/still_place.py film STATE.md` must say `OK to film` first, and its `bake` replaces the script's own copy of the near bake.
 Lock the weather, freeze the clock, and see that the sun is out. Picture and sound start in the first second.
 
 The picture always comes from the game itself, rendered offline with Godot's Movie Maker
