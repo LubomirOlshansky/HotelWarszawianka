@@ -46,7 +46,7 @@ Seats: three rows 0.42 m high with a lit foot strip, then boards sloping up to a
 
 ## 4. Roof
 The deck is the roof: grey concrete (#bdb8af), the bays' timber (#7b5132 / #8e6140) and boardwalk
-(#b27b47), the meridian strip in red (#c3352b).
+(#98705a), the meridian strip in red (#c3352b).
 
 ## 5. Colour and material
 | Part | Colour | Material |
@@ -57,7 +57,7 @@ The deck is the roof: grey concrete (#bdb8af), the bays' timber (#7b5132 / #8e61
 | Handrail | #c9ccce | M_STONE |
 | LED strip, pile tops, floodlights | #f3d29a | M_LAMP (glows at night) |
 | Fascia | #e7e4dd | M_MEMBRANE+0.5 (floodlit) |
-| Seats, boardwalk, bench | #7b5132 / #b27b47 / #6d4a2f | M_STONE |
+| Seats, boardwalk, bench | #7b5132 / #98705a / #6d4a2f | M_STONE |
 | Piers | #e7e4dd, piles #4c3d2e | M_STONE |
 | Meridian | #c3352b | M_STONE |
 
